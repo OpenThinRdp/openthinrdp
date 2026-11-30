@@ -1339,5 +1339,14 @@ ok "kiosk: Connect after the session ended asks the password again, the name fil
 ok "power: the kiosk may switch off and restart also with an SSH session open; a refusal is written in the events (#239)" 'grep -q "power-off|reboot" /src/rootfs/etc/polkit-1/rules.d/49-openthinrdp-power.rules && grep -q "subject.user == \"kiosk\"" /src/rootfs/etc/polkit-1/rules.d/49-openthinrdp-power.rules && grep -q "|| ev \"\$act refused" $OTR/kiosk.sh'
 ok "kiosk: the USB speaker on sysdefault (FreeRDP opens its mixer: none on plughw, no sound at all), named in the events" 'grep -qF "snd=/sound:sys:alsa,dev:sysdefault:CARD=" $OTR/kiosk.sh && ! grep -qF "/sound:sys:alsa,dev:plughw" $OTR/kiosk.sh && grep -q "ev \"speaker: USB (\$card)\"" $OTR/kiosk.sh'
 ok "remote screen: a blue frame on every screen while it is on, clicks going through; the notice can be hidden, the frame stays; both again after X restarts (#4)" 'grep -q "OtrFrame" $OTR/ui.py && grep -q "input_shape_combine_region(cairo.Region())" $OTR/ui.py && grep -q "get_n_monitors" $OTR/ui.py && grep -q "lambda _b: win.hide()" $OTR/ui.py && grep -q -- "--t-hide=\"\$L_REMOTE_HIDE\"" $OTR/remote-screen.sh && grep -q "while \[ -f \"\$ON\" \]; do" $OTR/remote-screen.sh && for l in $OTR/lang/*.sh; do grep -q "^L_REMOTE_HIDE=" $l || exit 1; done'
+# system files owned by the kiosk account (ISOs built from a copied cache): back to root, su set-user-ID again, what the
+# kiosk owns by design left alone; a second run changes nothing
+id kiosk >/dev/null 2>&1 || useradd -M kiosk
+mkdir -p /home/kiosk; chown kiosk: /home/kiosk /etc/shells /usr/bin/su /var/log/openthinrdp/events.log; chmod 755 /usr/bin/su
+$OTR/fix-owners.sh
+ok "fix-owners: system files of the kiosk back to root, su set-user-ID again, its home and events.log left (#239)" '[ "$(stat -c %u:%g /etc/shells)" = 0:0 ] && [ "$(stat -c %u:%a /usr/bin/su)" = 0:4755 ] && [ "$(stat -c %U /home/kiosk)" = kiosk ] && [ "$(stat -c %U /var/log/openthinrdp/events.log)" = kiosk ] && grep -q "owned by the kiosk account given back to root" $OTR_EVENTS'
+n1=$(grep -c "given back to root" $OTR_EVENTS); $OTR/fix-owners.sh
+ok "fix-owners: nothing to do the second time, no event" '[ "$(grep -c "given back to root" $OTR_EVENTS)" = "$n1" ]'
+chown root: /var/log/openthinrdp/events.log
 echo "passed $PASS, failed $FAIL"
 [ $FAIL = 0 ]

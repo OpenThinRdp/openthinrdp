@@ -126,8 +126,16 @@ cp $B/image/lb/hook.chroot config/hooks/normal/0100-openthinrdp.hook.chroot
 sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIMEZONE|" -e "s|@ADMIN_HASH@|${ADMIN_PASSWORD_HASH:-!}|" \
   $B/image/lb/preseed.cfg.in > config/includes.binary/install/preseed.cfg
 chmod +x config/hooks/normal/*.hook.chroot
+# the cache of the base system (cache/bootstrap) copied by a normal user is no cache: its files belong to that user,
+# and in the image to the kiosk account, uid 1000 (the ISOs 0.3.0-0.3.7). Such a cache is dropped and made again
+if [ -d cache/bootstrap ] && [ -n "$(find cache/bootstrap -xdev ! -uid 0 -print -quit 2>/dev/null)" ]; then
+  echo "cache/bootstrap has files not owned by root: made again"; rm -rf cache/bootstrap
+fi
 echo "=== lb build $(date)"
 lb build
+# and the image is checked: outside /home no file may belong to a user account
+BAD=$(find chroot -xdev -uid +999 ! -path 'chroot/home/*' ! -path 'chroot/var/log/openthinrdp/*' 2>/dev/null | head -5)
+[ -z "$BAD" ] || { echo "ERROR: files of the image owned by a user account:"; echo "$BAD"; exit 1; }
 cp live-image-amd64.hybrid.iso /out/openthinrdp-$V.iso 2>/dev/null || cp openthinrdp*.iso /out/openthinrdp-$V.iso
 # the list of the packages of the image, published with each ISO (name and version, one per line)
 { cp live-image-amd64.packages /out/openthinrdp-$V.packages.txt 2>/dev/null && [ -s /out/openthinrdp-$V.packages.txt ]; } \

@@ -65,6 +65,8 @@ prog 75
 chmod -R u=rwX,go=rX rootfs
 cp -a --no-preserve=ownership rootfs/. /
 chmod 755 $OTR/*.sh; chmod 0440 /etc/sudoers.d/openthinrdp
+# files of the system owned by the kiosk account (some ISOs, built from a copied cache): back to root (0.3.11)
+bash $OTR/fix-owners.sh || log "fix-owners.sh failed (code $?)"
 # files of older versions that were renamed or dropped
 rm -f /etc/udev/rules.d/60-openthinrdp-link-up.rules   # 0.1.8: 90-openthinrdp-net.rules
 # /etc/skel only reaches new accounts: the kiosk account gets its Openbox settings here
