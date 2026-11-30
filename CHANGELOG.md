@@ -5,6 +5,12 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.12 (2026-11-30)
+
+- **No more crackling from USB speakers.** Since 0.3.10 the sound of the session went to a USB speaker through the
+  mixing layer of ALSA (dmix), which on these devices crackled every second or two. It now goes straight to the
+  card, with the format converted as needed and the volume control FreeRDP needs.
+
 ## 0.3.11 (2026-11-30)
 
 - **Security: system files owned by the kiosk account** ([#239](https://github.com/OpenThinRdp/openthinrdp/issues/239)).
