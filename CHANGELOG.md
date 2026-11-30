@@ -5,6 +5,22 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.11 (2026-11-30)
+
+- **Security: system files owned by the kiosk account** ([#239](https://github.com/OpenThinRdp/openthinrdp/issues/239)).
+  Recent ISOs (0.3.7 certainly) were built from a cache of the Debian base system that had been copied by a normal
+  user: about 8700 files of `/etc`, `/usr` and `/var` (`/etc/crontab`, `/etc/nsswitch.conf`, programs in `/usr/bin`...)
+  belonged to uid 1000, which on the device is the kiosk account. Someone who got a shell as the kiosk could have
+  changed what root runs. The update gives every such file back to root, sets again the special owners and modes
+  of the base system (`su`, `passwd`, `mount`, `unix_chkpwd`...) and writes how many it fixed in `events.log`; cron
+  works again (it ignored `/etc/crontab`). The build now remakes such a cache and refuses an image with files of a
+  user account outside `/home`. **Devices installed from an ISO should update now.**
+- **Remote assistance: a blue frame around the screen, and the notice can be hidden** ([Discussions #4](https://github.com/OpenThinRdp/openthinrdp/discussions/4)).
+  While an administrator can see the screen, a thin blue frame now runs around every monitor, above the session,
+  without catching any click. The notice in the corner has a *Hide* button, so it no longer covers what the user
+  needs: the frame stays until the remote screen ends, so the user always knows someone can see it. If the screen
+  of the device restarts during the assistance, notice and frame come back.
+
 ## 0.3.10 (2026-11-30)
 
 - **USB speakers play again** (headsets, speakerphones like the Jabra SPEAK 510). The session sent its sound to the
