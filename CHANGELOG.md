@@ -5,6 +5,14 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.11 (2026-11-30)
+
+- **Remote assistance: a blue frame around the screen, and the notice can be hidden** ([Discussions #4](https://github.com/OpenThinRdp/openthinrdp/discussions/4)).
+  While an administrator can see the screen, a thin blue frame now runs around every monitor, above the session,
+  without catching any click. The notice in the corner has a *Hide* button, so it no longer covers what the user
+  needs: the frame stays until the remote screen ends, so the user always knows someone can see it. If the screen
+  of the device restarts during the assistance, notice and frame come back.
+
 ## 0.3.10 (2026-11-30)
 
 - **USB speakers play again** (headsets, speakerphones like the Jabra SPEAK 510). The session sent its sound to the

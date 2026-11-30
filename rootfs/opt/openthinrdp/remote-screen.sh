@@ -47,7 +47,12 @@ case "$1" in
     ev "remote screen: started by an administrator over SSH (stops by itself after 2 hours)"
     stop_all(){ trap - TERM INT EXIT; kill $(jobs -p) 2>/dev/null; exit 0; }     # cleanup: ExecStopPost
     trap stop_all TERM INT EXIT
-    runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 python3 "$OTR/ui.py" toast --text="$L_REMOTE_SCREEN_ON" --while-file="$ON" >/dev/null 2>&1 &
+    # the notice and the blue frame around the screens (ui.py), again after the X session restarts (sign out of the
+    # kiosk, a crash) for as long as the remote screen is on: the frame must never be missing while someone watches
+    ( while [ -f "$ON" ]; do
+        runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 python3 "$OTR/ui.py" toast --text="$L_REMOTE_SCREEN_ON" --t-hide="$L_REMOTE_HIDE" --while-file="$ON" >/dev/null 2>&1
+        sleep 2
+      done ) &
     # as the kiosk account that owns the X session (as root the X server refuses its shared memory: BadAccess on
     # MIT-SHM, seen on the QEMU bench), and without root anyway. -forever: the viewer may reconnect; -shared: the
     # user keeps the mouse and keyboard

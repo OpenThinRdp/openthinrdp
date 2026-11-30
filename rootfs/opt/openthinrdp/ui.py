@@ -19,7 +19,8 @@
 #                        --update: progress of the software update that is installing; ends when it is over.
 #   ui.py toast ...      small notice in the top right corner with the progress of the software update; ends with it.
 #                        --while-file PATH: a plain notice (no bar, warning icon) that stays while PATH exists
-#                        (remote-screen.sh: "Remote assistance active").
+#                        (remote-screen.sh: "Remote assistance active"), with a blue frame around every screen that
+#                        stays as long; --t-hide LABEL: a button that hides the notice, the frame stays.
 #   ui.py ask ...        a question in a small window at the top, above whatever is on the screen (the remote desktop
 #                        too): --heading, --text, --button LABEL:CODE, --primary CODE, --timeout N (70 when it runs out).
 #                        With the mouse or the touch screen only: the session keeps the keyboard.
@@ -41,7 +42,7 @@ ap = argparse.ArgumentParser()
 for a in ('class', 'title', 'heading', 'text', 'small', 'info', 'note', 'user', 'logo', 'splash', 'top', 'bottom',
           'web', 'icon', 'timeout', 'primary', 'default', 'lang',
           't-user', 't-password', 't-signin', 't-shutdown', 't-restart', 't-settings', 't-diag', 't-power',
-          't-save', 't-close', 't-terminal', 't-net', 'hosts', 'host', 'image',
+          't-save', 't-close', 't-terminal', 't-net', 't-hide', 'hosts', 'host', 'image',
           'open-power'):     # open-power: tests only, the power menu open (for a screenshot)
     ap.add_argument('--' + a, default='')
 ap.add_argument('--button', action='append', default=[])
@@ -323,9 +324,33 @@ if MODE == 'toast':
     bar = Gtk.ProgressBar(); bar.set_size_request(dp(260), dp(-1))
     if not A.while_file: col.pack_start(bar, False, False, 0)
     box.pack_start(col, True, True, 0); win.add(box)
+    frame = []
+    if A.while_file:
+        # the remote screen: a blue frame around every screen while an administrator can see it (the colour of the
+        # project, not a warning), thin, above the session, the clicks going through it to what is under. The
+        # notice can be hidden (#4: on IGEL it can be moved, here it covered what the user needed); the frame stays
+        col.set_valign(Gtk.Align.CENTER)
+        if A.t_hide:
+            hb =Gtk.Button(label=A.t_hide); hb.get_style_context().add_class('secondary'); hb.set_can_focus(False)
+            hb.set_valign(Gtk.Align.CENTER); hb.connect('clicked', lambda _b: win.hide()); box.pack_start(hb, False, False, 0)
+        import cairo
+        T = dp(6); fc = rgb(ACCENT, ACCENT)
+        disp = scr.get_display()
+        for i in range(disp.get_n_monitors()):
+            g = disp.get_monitor(i).get_geometry()
+            for x, y, w, h in ((g.x, g.y, g.width, T), (g.x, g.y + g.height - T, g.width, T),
+                               (g.x, g.y, T, g.height), (g.x + g.width - T, g.y, T, g.height)):
+                f = Gtk.Window(type=Gtk.WindowType.POPUP); f.set_wmclass('OtrFrame', 'OtrFrame')
+                f.override_background_color(Gtk.StateFlags.NORMAL, fc)
+                f.set_default_size(w, h); f.set_size_request(w, h); f.move(x, y); f.show()
+                f.input_shape_combine_region(cairo.Region())
+                frame.append(f)
     def poll():
         if A.while_file:
             if not os.path.exists(A.while_file): leave(0); return False
+            # above a window shown after it (the session starting full screen, a dialog)
+            for f in frame + [win]:
+                if f.get_visible() and f.get_window(): f.get_window().raise_()
             return True
         p = update_progress()
         if p is None and not update_running():
