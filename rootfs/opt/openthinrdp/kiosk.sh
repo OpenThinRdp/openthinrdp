@@ -369,13 +369,13 @@ connect(){
   usb=$(usb_opt); o+=("$usb")
   [ -n "$(touch_ids)" ] && o+=(+multitouch)
   # microphone and speaker: those of a USB headset, speakerphone or webcam when there is one, else the built-in
-  # ones (see HASCAM); plughw converts to the rate and channels the session asks for. The speaker on sysdefault:
+  # ones (see HASCAM); plughw converts to the rate and channels the session asks for. The speaker on otrcard:
   # FreeRDP opens the mixer of the same device name, and with plughw ("Invalid CTL") it gave up the sound entirely:
-  # no USB speaker ever played (Jabra SPEAK 510, Discussions #3). sysdefault converts too and has a mixer
+  # no USB speaker ever played (Jabra SPEAK 510, Discussions #3). otrcard (/etc/alsa/conf.d): plughw with a mixer
   local snd=/sound:sys:alsa card
   if card=$(usb_sound_card c "$usb"); then o+=(/microphone:sys:alsa,dev:plughw:CARD="$card"); ev "microphone: USB ($card)"
   else o+=(/microphone:sys:alsa); fi
-  card=$(usb_sound_card p "$usb") && { snd=/sound:sys:alsa,dev:sysdefault:CARD="$card"; ev "speaker: USB ($card)"; }
+  card=$(usb_sound_card p "$usb") && { snd=/sound:sys:alsa,dev:otrcard:CARD="$card"; ev "speaker: USB ($card)"; }
   # the camera channel with its options (CAMERA_H264, CAMERA_HWACCEL, CAMERA_MAX): a FreeRDP without them ignores them
   [ $HASCAM = 1 ] && o+=(/dvc:rdpecam,h264:$(cfg CAMERA_H264),hwaccel:$(cfg CAMERA_HWACCEL),maxres:$(cam_maxres))
   read -ra extra <<< "$(cfg RDP_EXTRA)"
