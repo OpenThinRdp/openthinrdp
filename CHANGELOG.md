@@ -8,13 +8,13 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 ## 0.3.11 (2026-11-30)
 
 - **Security: system files owned by the kiosk account** ([#239](https://github.com/OpenThinRdp/openthinrdp/issues/239)).
-  The ISOs from 0.3.0 to 0.3.7 were built from a cache of the Debian base system that had been copied by a normal
+  Recent ISOs (0.3.7 certainly) were built from a cache of the Debian base system that had been copied by a normal
   user: about 8700 files of `/etc`, `/usr` and `/var` (`/etc/crontab`, `/etc/nsswitch.conf`, programs in `/usr/bin`...)
   belonged to uid 1000, which on the device is the kiosk account. Someone who got a shell as the kiosk could have
   changed what root runs. The update gives every such file back to root, sets again the special owners and modes
   of the base system (`su`, `passwd`, `mount`, `unix_chkpwd`...) and writes how many it fixed in `events.log`; cron
   works again (it ignored `/etc/crontab`). The build now remakes such a cache and refuses an image with files of a
-  user account outside `/home`; a new ISO follows. **Devices installed from those ISOs should update now.**
+  user account outside `/home`. **Devices installed from an ISO should update now.**
 - **Remote assistance: a blue frame around the screen, and the notice can be hidden** ([Discussions #4](https://github.com/OpenThinRdp/openthinrdp/discussions/4)).
   While an administrator can see the screen, a thin blue frame now runs around every monitor, above the session,
   without catching any click. The notice in the corner has a *Hide* button, so it no longer covers what the user

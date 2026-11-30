@@ -127,7 +127,7 @@ sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIME
   $B/image/lb/preseed.cfg.in > config/includes.binary/install/preseed.cfg
 chmod +x config/hooks/normal/*.hook.chroot
 # the cache of the base system (cache/bootstrap) copied by a normal user is no cache: its files belong to that user,
-# and in the image to the kiosk account, uid 1000 (the ISOs 0.3.0-0.3.7). Such a cache is dropped and made again
+# and in the image to the kiosk account, uid 1000 (the ISO 0.3.7 at least). Such a cache is dropped and made again
 if [ -d cache/bootstrap ] && [ -n "$(find cache/bootstrap -xdev ! -uid 0 -print -quit 2>/dev/null)" ]; then
   echo "cache/bootstrap has files not owned by root: made again"; rm -rf cache/bootstrap
 fi
