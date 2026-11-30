@@ -5,6 +5,12 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.10 (2026-11-30)
+
+- **USB speakers play again** (headsets, speakerphones like the Jabra SPEAK 510). The session sent its sound to the
+  USB device under a name FreeRDP could not open the volume control of, and then gave up the sound entirely: the
+  microphone worked, the speaker stayed silent. Nothing to do: the device uses the new name with this update.
+
 ## 0.3.9 (2026-11-30)
 
 - **Security: Connect after a session asks the password again** ([#240](https://github.com/OpenThinRdp/openthinrdp/issues/240)).
