@@ -5,6 +5,20 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.9 (2026-11-30)
+
+- **Security: Connect after a session asks the password again** ([#240](https://github.com/OpenThinRdp/openthinrdp/issues/240)).
+  When someone signed out of Windows or disconnected, *Connect* on the end-of-session screen opened the session again
+  with the password still in memory: the next person at the device could get into it without knowing the password.
+  Now *Connect* goes back to the sign-in screen with the name filled in, and the password is typed again. A session
+  that drops because of the network still comes back by itself, and a device with `REMEMBER_PASSWORD=on` still
+  connects its default user without asking, as at power on.
+- **Shut down works also while the manager is connected** ([#239](https://github.com/OpenThinRdp/openthinrdp/issues/239)).
+  With an SSH session open (remote screen, a command from the manager), Shut down and Restart on the screen were
+  refused by the system and the device stayed on with the logo. The kiosk may now always switch the device off or
+  restart it, and a refusal of any kind is written in `events.log`.
+- `events.log` names the USB speaker used by the session (`speaker: USB (...)`), as it already did for the microphone.
+
 ## 0.3.8 (2026-11-28)
 
 - **Barcode scanners no longer lose one of two equal digits** ([#233](https://github.com/OpenThinRdp/openthinrdp/issues/233)).
