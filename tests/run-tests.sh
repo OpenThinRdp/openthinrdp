@@ -1335,5 +1335,8 @@ ok "anonymous data: the first desktop sent at once, then marked" '[ "$(sent)" = 
 sleep 1; touch -d "-11 min" $L/stats-errors-sent; drop; OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data: the first desktop never again" '[ "$(sent)" = 8 ] && ! evs | grep -qw otr_first'
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -rf "$SB" $L/stats-sent $L/stats-version $L/stats-errors-sent $L/stats-errors-checked $L/stats-first-connection; : > $OTR_CONF; mv /tmp/events.keep $OTR_EVENTS
+ok "kiosk: Connect after the session ended asks the password again, the name filled in; the remembered password connects (#240)" 'grep -qF "remember.sh\" get 2>/dev/null)\" = \"\$U\"" $OTR/kiosk.sh && grep -qF "NEXTU=\$U; P=\"\"; OUT=\"\"; break" $OTR/kiosk.sh && grep -qF -- "--user=\"\${NEXTU:-\$DEF}\"" $OTR/kiosk.sh'
+ok "power: the kiosk may switch off and restart also with an SSH session open; a refusal is written in the events (#239)" 'grep -q "power-off|reboot" /src/rootfs/etc/polkit-1/rules.d/49-openthinrdp-power.rules && grep -q "subject.user == \"kiosk\"" /src/rootfs/etc/polkit-1/rules.d/49-openthinrdp-power.rules && grep -q "|| ev \"\$act refused" $OTR/kiosk.sh'
+ok "kiosk: the USB speaker is named in the events like the microphone" 'grep -q "ev \"speaker: USB (\$card)\"" $OTR/kiosk.sh'
 echo "passed $PASS, failed $FAIL"
 [ $FAIL = 0 ]

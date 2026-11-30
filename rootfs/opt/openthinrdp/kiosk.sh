@@ -373,7 +373,7 @@ connect(){
   local snd=/sound:sys:alsa card
   if card=$(usb_sound_card c "$usb"); then o+=(/microphone:sys:alsa,dev:plughw:CARD="$card"); ev "microphone: USB ($card)"
   else o+=(/microphone:sys:alsa); fi
-  card=$(usb_sound_card p "$usb") && snd=/sound:sys:alsa,dev:plughw:CARD="$card"
+  card=$(usb_sound_card p "$usb") && { snd=/sound:sys:alsa,dev:plughw:CARD="$card"; ev "speaker: USB ($card)"; }
   # the camera channel with its options (CAMERA_H264, CAMERA_HWACCEL, CAMERA_MAX): a FreeRDP without them ignores them
   [ $HASCAM = 1 ] && o+=(/dvc:rdpecam,h264:$(cfg CAMERA_H264),hwaccel:$(cfg CAMERA_HWACCEL),maxres:$(cam_maxres))
   read -ra extra <<< "$(cfg RDP_EXTRA)"
@@ -1383,7 +1383,8 @@ power_off(){
     ui message --icon=busy --heading="$(plain "$L_LIVE_SAVING_T")" --text="$(plain "$L_LIVE_SAVING")" --timeout=4 >/dev/null &
     sync; sleep 4
   fi
-  sleep 1; systemctl $act; exit 0
+  # refused (logind without the polkit rule of #239, an inhibitor): said in the events, not a silent logo on the screen
+  local err; sleep 1; err=$(systemctl $act 2>&1) || ev "$act refused: $(echo "$err" | head -1 | cut -c1-150)"; exit 0
 }
 # the live system started from a USB stick (not installed), and one that cannot keep its settings (Ventoy or another
 # boot manager, a CD, no room on the stick: persist.sh): everything set on it is lost at power off
@@ -1535,7 +1536,7 @@ while true; do
     WEBL=""; case "$WEB" in app|browser) WEBL=$(cfg WEB_LABEL) ;; kiosk) WEBL=$L_KIOSK ;; esac
     NOTE=$(printf '%b' "$KTXT" | sed 's/<[^>]*>//g; /^$/d')
     OUT=$(ui login --class=OtrLogin --heading="$L_LOGIN_HEADING" \
-          --info="$HOSTN${IPNOW:+  ·  $IPNOW}" --note="$NOTE" --user="$DEF" \
+          --info="$HOSTN${IPNOW:+  ·  $IPNOW}" --note="$NOTE" --user="${NEXTU:-$DEF}" \
           --web="$WEBL" --t-user="$L_USER" --t-password="$L_PASSWORD" \
           --t-signin="$L_SIGNIN" --t-shutdown="$L_SHUTDOWN" --t-restart="$L_RESTART" --t-settings="$L_SETTINGS" \
           --t-diag="$L_DIAG" --t-power="$L_POWER" --hosts="$(conn_hosts)" --host="$CONN" \
@@ -1546,10 +1547,11 @@ while true; do
     OUT=$(yad --form $IMG --class=OtrLogin --title="$TITLE" \
           --text="<b>$L_LOGIN_HEADING</b>   [ $HOSTN${IPNOW:+  -  IP $IPNOW} ]$KTXT" \
           --separator="|" --field="$L_USER" --field="$L_PASSWORD:H" --focus-field=2 --width=$(pxs 430) --center \
-          --button="$L_SHUTDOWN:5" --button="⚙:3" --button="ℹ:4" "${WEBBTN[@]}" --button="$L_SIGNIN:10" "$DEF" "" 2>/dev/null)
+          --button="$L_SHUTDOWN:5" --button="⚙:3" --button="ℹ:4" "${WEBBTN[@]}" --button="$L_SIGNIN:10" "${NEXTU:-$DEF}" "" 2>/dev/null)
     rc=$?
   fi
   # kiosk: nobody touched anything -> page; otherwise the form stays without countdown
+  NEXTU=""
   if [ -n "$KPID" ]; then
     kill $KPID 2>/dev/null; wait $KPID 2>/dev/null
     if [ -f $KEXP ]; then rm -f $KEXP; KSTOPPED=0; kiosk_page; continue; fi
@@ -1632,7 +1634,13 @@ while true; do
       ui message --icon=power --heading="$(plain "$L_END_TITLE")" --text="$(plain "$TXT")" "${TOPT[@]}" \
          --button="$L_SHUTDOWN:5" "${BOPT[@]}" --button="$L_CONNECT:10" --primary=10 --default=10
       rc=$?
-      { [ $rc -eq 10 ] || [ $rc -eq 0 ]; } && continue
+      if [ $rc -eq 10 ] || [ $rc -eq 0 ]; then
+        # Connect after a sign out or a disconnect: whoever is in front of the device now types the password again,
+        # the name stays filled in (#240). The password remembered for the default user (REMEMBER_PASSWORD=on)
+        # connects as at power on; a dropped connection never comes here (res 3 above)
+        [ "$(sudo -n "$OTR/remember.sh" get 2>/dev/null)" = "$U"$'\t'"$P" ] && continue
+        ev "session of $U ended: Connect asks the password again"; NEXTU=$U; P=""; OUT=""; break
+      fi
       { [ $rc -eq 5 ] || [ $rc -eq 70 ]; } && power_off "after the session ended"
       break
     elif [ $res -eq 1 ]; then
