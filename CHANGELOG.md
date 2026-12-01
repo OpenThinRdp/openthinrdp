@@ -5,6 +5,13 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.13 (2026-12-01)
+
+- **Shut down and Restart on the screen work** ([#239](https://github.com/OpenThinRdp/openthinrdp/issues/239)).
+  The image has no polkit, and without it the system lets only root switch off: the request of the kiosk was refused
+  ("Access denied", now written in `events.log` since 0.3.9) and the device stayed on with the logo. The kiosk now
+  asks through sudo, allowed for exactly these two commands. The fix of 0.3.9 (a polkit rule) did nothing here.
+
 ## 0.3.12 (2026-11-30)
 
 - **No more crackling from USB speakers.** Since 0.3.10 the sound of the session went to a USB speaker through the

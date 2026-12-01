@@ -1,4 +1,4 @@
-// The kiosk user may switch the device off and restart it (Shut down on the screen, kiosk.sh power_off) also while
+// Where polkit is installed (the image has none: there kiosk.sh goes through sudo, #239), the kiosk user may switch the device off and restart it also while
 // another session is open: an SSH session of the manager (remote screen, commands) made logind ask for an
 // administrator password nobody can type, and Shut down did nothing (#239).
 polkit.addRule(function(action, subject) {

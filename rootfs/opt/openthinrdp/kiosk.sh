@@ -1385,8 +1385,9 @@ power_off(){
     ui message --icon=busy --heading="$(plain "$L_LIVE_SAVING_T")" --text="$(plain "$L_LIVE_SAVING")" --timeout=4 >/dev/null &
     sync; sleep 4
   fi
-  # refused (logind without the polkit rule of #239, an inhibitor): said in the events, not a silent logo on the screen
-  local err; sleep 1; err=$(systemctl $act 2>&1) || ev "$act refused: $(echo "$err" | head -1 | cut -c1-150)"; exit 0
+  # through sudo (sudoers: these two commands only): the image has no polkit, and without it logind refused the kiosk
+  # ("Access denied", #239). A refusal of any kind is said in the events, not a silent logo on the screen
+  local err; sleep 1; err=$(sudo -n /usr/bin/systemctl $act 2>&1) || err=$(systemctl $act 2>&1) || ev "$act refused: $(echo "$err" | head -1 | cut -c1-150)"; exit 0
 }
 # the live system started from a USB stick (not installed), and one that cannot keep its settings (Ventoy or another
 # boot manager, a CD, no room on the stick: persist.sh): everything set on it is lost at power off
