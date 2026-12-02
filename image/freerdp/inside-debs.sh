@@ -26,7 +26,7 @@ if [ -f debian/patches/series ]; then
   done
   : > debian/patches/series
 fi
-sed -i '0,/dh_auto_configure --/s//dh_auto_configure -- -DWITH_RDPEUDP=ON -DWITH_FFMPEG_HWACCEL=ON/' debian/rules
+sed -i '0,/dh_auto_configure --/s//dh_auto_configure -- -DWITH_RDPEUDP=ON -DWITH_RDPEUDP_SERVER=OFF -DWITH_FFMPEG_HWACCEL=ON -DWITH_RDPECAM_GSTREAMER=OFF -DWITH_RDPECAM_MOVIE=OFF/' debian/rules
 grep -q WITH_RDPEUDP=ON debian/rules || { echo "debian/rules: could not turn UDP on"; exit 1; }
 V="$FREERDP_VERSION_BASE.$DATE.$SHORT+otr$FREERDP_OTR_REVISION"
 dch -b -v "$V" -D trixie-backports "OpenThinRDP: FreeRDP $FREERDP_COMMIT with the UDP transport (RDPEUDP)" </dev/null

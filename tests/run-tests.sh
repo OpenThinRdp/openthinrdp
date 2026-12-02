@@ -521,7 +521,7 @@ ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_
   sleep(){ :; }; xrandr(){ :; }; sudo(){ :; }; xfreerdp3(){ printf '%s\n' "$@" > /tmp/frdp.args; }
   # FreeRDP starts through setsid (no console): here it runs the stub above
   setsid(){ [ "$1" = -w ] && shift; "$@"; }
-  HASUDP=1 HASCAM=0 NTLMPKG=n KRBPKG=k
+  HASUDP=1 HASCAM=0 NTLMPKG=n KRBPKG=k MTUDP=(/multitransport:udp)
   cp $OTR_CONF /tmp/conf.save
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.none
   printf 'RDP_AUTH=ntlm\nRDP_GATEWAY=rdg.example.test\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.always
@@ -543,8 +543,11 @@ ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; touch /tmp/kiosk.udpstall; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.stalled
   printf 'RDP_AUTH=ntlm\nTRANSPORT=udp\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.stalledudp
   rm -f /tmp/kiosk.udpstall
+  # a FreeRDP before 3.34: /multitransport takes no value
+  printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; MTUDP=(); connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.oldmt; MTUDP=(/multitransport:udp)
   cp /tmp/conf.save $OTR_CONF
 )
+ok "FreeRDP 3.34: UDP with Soft-Sync asked with /multitransport:udp, never over TCP or through a gateway, never to an older FreeRDP" 'grep -qx "/multitransport:udp" /tmp/frdp.none && grep -qx "/multitransport:udp" /tmp/frdp.detect && grep -qx "/multitransport:udp" /tmp/frdp.stalledudp && ! grep -q "^/multitransport" /tmp/frdp.always && ! grep -q "^/multitransport" /tmp/frdp.stalled && ! grep -q "^/multitransport" /tmp/frdp.oldmt && grep -qx "/network:auto" /tmp/frdp.oldmt && grep -qF "grep -q '"'"'tcp-only|udp|udp-preferred'"'"' && MTUDP=(/multitransport:udp)" $OTR/kiosk.sh'
 ok "after a UDP stall: the next connections over TCP (auto), UDP stays when it is required" 'grep -qx -- "-multitransport" /tmp/frdp.stalled && grep -qx "/network:lan" /tmp/frdp.stalled && grep -qx "/network:auto" /tmp/frdp.stalledudp && ! grep -qx -- "-multitransport" /tmp/frdp.stalledudp'
 ok "watchdog 3: a UDP stall is FreeRDP sending for 60 s with nothing back, kept in session-hang.log, then TCP" 'grep -q "lut )) -ge 60" $OTR/kiosk.sh && grep -q "uo - luo)) -ge 20" $OTR/kiosk.sh && grep -q "received nothing over UDP" $OTR/kiosk.sh && grep -q "touch /tmp/kiosk.udpstall" $OTR/kiosk.sh && [ -n "$(udp_counts)" ]'
 ok "watchdog 4: a change of the clock (daylight saving time) opens the session again, so Windows shows the new time" 'grep -qF "tzo=\$(date +%z)" $OTR/kiosk.sh && grep -qF "[ \"\$(date +%z)\" != \"\$tzo\" ]; then ev" $OTR/kiosk.sh && grep -qF "opened again so Windows shows the new time\"; tzo=\$(date +%z); kill -9" $OTR/kiosk.sh'

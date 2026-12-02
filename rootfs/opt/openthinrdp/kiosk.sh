@@ -315,6 +315,10 @@ FRV=$(xfreerdp3 --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head
 NTLMPKG='ntlm,!kerberos'; KRBPKG='kerberos,!ntlm'
 { [ "${FRV%%.*}" -gt 3 ] || { [ "${FRV%%.*}" -eq 3 ] && [ "$(echo "$FRV" | cut -d. -f2)" -ge 17 ]; }; } 2>/dev/null && { NTLMPKG='none,ntlm'; KRBPKG='none,kerberos'; }
 HASUDP=0; xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=ON' && HASUDP=1
+# FreeRDP 3.34 and later: UDP with Soft-Sync (the dynamic channels move into the UDP tunnel, as before) only with
+# /multitransport:udp; without it the client offers the reliable transport alone. An older FreeRDP takes no value there
+# and would refuse it, so it is passed only when FreeRDP lists its values (tcp-only|udp|udp-preferred).
+MTUDP=(); [ $HASUDP = 1 ] && xfreerdp3 /help 2>/dev/null | grep -q 'tcp-only|udp|udp-preferred' && MTUDP=(/multitransport:udp)
 
 # connect USER PASSWORD BROKER: one xfreerdp3 run; its exit code is the result
 connect(){
@@ -353,7 +357,7 @@ connect(){
   fi
   if [ -n "$v" ] && [ "$(cfg RDP_GATEWAY_USE)" != detect ]; then :
   # auto after the UDP transport stalled in this run (watchdog 3, /tmp/kiosk.udpstall): TCP until the device restarts
-  elif [ $HASUDP = 1 ] && [ "$(cfg TRANSPORT)" != tcp ] && { [ "$(cfg TRANSPORT)" = udp ] || [ ! -f /tmp/kiosk.udpstall ]; }; then o+=(/network:auto)
+  elif [ $HASUDP = 1 ] && [ "$(cfg TRANSPORT)" != tcp ] && { [ "$(cfg TRANSPORT)" = udp ] || [ ! -f /tmp/kiosk.udpstall ]; }; then o+=(/network:auto "${MTUDP[@]}")
   elif [ $HASUDP = 1 ]; then o+=(/network:lan -multitransport)
   else o+=(/network:lan); fi
   v=$(cfg RDP_KEYBOARD); [ -n "$v" ] && o+=(/kbd:layout:"$v")
