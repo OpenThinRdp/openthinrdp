@@ -9,6 +9,10 @@ d-i console-setup/ask_detect boolean false
 d-i netcfg/enable boolean false
 d-i netcfg/get_hostname string thinclient
 d-i netcfg/hostname string thinclient
+# No firmware asked for during the installation: a network card whose driver wants a firmware file (Realtek
+# rtl8168g on the HP t620 and t730) made the installer ask for it on a removable medium, although the network is
+# not used here. The installed system has the firmware (packages.list) and loads it at the first boot.
+d-i hw-detect/load_firmware boolean false
 
 # No mirror: offline installation from the medium (live installer)
 d-i apt-setup/use_mirror boolean false

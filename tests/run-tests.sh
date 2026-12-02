@@ -1348,5 +1348,16 @@ ok "fix-owners: system files of the kiosk back to root, su set-user-ID again, it
 n1=$(grep -c "given back to root" $OTR_EVENTS); $OTR/fix-owners.sh
 ok "fix-owners: nothing to do the second time, no event" '[ "$(grep -c "given back to root" $OTR_EVENTS)" = "$n1" ]'
 chown root: /var/log/openthinrdp/events.log
+# USB_MODE=list (#245): usb_opt with the devices of the machine replaced
+(
+  eval "$(sed -n '/^usb_opt(){/,/^}/p' $OTR/kiosk.sh)"
+  usb_all_ids(){ echo "1111:2222"; }; usb_system_ids(){ :; }; CAMID=""; USBFILTER=",filter:03"
+  printf 'USB_MODE=list\nUSB_REDIRECT=AAAA:0001 bbbb:0002\n' > $OTR_CONF; usb_opt > /tmp/usb.list
+  printf 'USB_MODE=list\n' > $OTR_CONF; usb_opt > /tmp/usb.empty
+  printf 'USB_MODE=all\nUSB_REDIRECT=aaaa:0001\n' > $OTR_CONF; usb_opt > /tmp/usb.all
+  : > $OTR_CONF
+)
+ok "USB_MODE=list: only the listed devices, no auto, no class filter; nothing listed = no USB option; all as before (#245)" '[ "$(cat /tmp/usb.list)" = "/usb:id:aaaa:0001#bbbb:0002" ] && [ ! -s /tmp/usb.empty ] && grep -qx "/usb:auto,id:1111:2222#aaaa:0001,filter:03" /tmp/usb.all'
+ok "USB_MODE=list: no drives unless USB_LOCAL; saved from list or elenco; offered on the screen (#245)" 'grep -qF "[ \"\$(cfg USB_MODE)\" = list ] && [ -z \"\$(cfg USB_LOCAL)\" ] && DRIVES=()" $OTR/kiosk.sh && grep -qF "\"\${DRIVES[@]}\"" $OTR/kiosk.sh && printf "USB_MODE=Elenco\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "USB_MODE=list" && grep -q "USBV=(auto all disks list)" $OTR/kiosk.sh'
 echo "passed $PASS, failed $FAIL"
 [ $FAIL = 0 ]
