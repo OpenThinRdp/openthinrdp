@@ -5,6 +5,22 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.14 (2026-12-02)
+
+- **USB: only the devices you list** ([#245](https://github.com/OpenThinRdp/openthinrdp/issues/245)). New
+  `USB_MODE=list`: only the devices in `USB_REDIRECT` go to Windows, at sign-in and when plugged in during a session;
+  nothing else does, and no USB stick appears in the session as a drive unless it is in `USB_LOCAL`. For sites where
+  USB storage must not reach Windows. Keyboard, mouse and touch screen keep working on the device, headsets and
+  webcams through their own channels. In the manager (1.1.12) the devices plugged into a device are listed on its
+  *Peripherals* tab: *whole* adds one to the list, *default* takes it off, nothing to type.
+- **Sound: no more pauses and crackles at the start of a sound** (Discussions #3). FreeRDP started playing with
+  almost nothing queued and, for the first seconds of every sound, kept running dry. It now queues 100 ms of
+  silence first. New FreeRDP packages ([freerdp-02f4a29e9](https://github.com/OpenThinRdp/openthinrdp/releases/tag/freerdp-02f4a29e9)),
+  installed with this update.
+- **The installer no longer asks for network firmware.** On the HP t620 and t730 (Realtek network) it asked for the
+  firmware of the network card on a removable medium, although the installation does not use the network. The
+  installed system has that firmware and loads it at the first boot. Takes effect with the next ISO.
+
 ## 0.3.13 (2026-12-01)
 
 - **Shut down and Restart on the screen work** ([#239](https://github.com/OpenThinRdp/openthinrdp/issues/239)).

@@ -208,6 +208,7 @@ L_H_EAPSERVER="RADIUS 服务器证书中的名称，例如 nps.example.com。务
 L_STATIC="静态"
 L_USB_ALL="全部整机直通"
 L_USB_DISKS="磁盘"
+L_USB_LIST="仅限列表中的设备"
 L_USB_AUTO="自动：U 盘作磁盘，其他设备整机直通"
 L_TR_AUTO="UDP，必要时 TCP"
 L_TR_UDP="仅 UDP"

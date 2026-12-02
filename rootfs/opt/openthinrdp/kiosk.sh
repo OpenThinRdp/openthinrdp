@@ -228,7 +228,7 @@ if xfreerdp3 /help 2>/dev/null | grep -q 'filter:<class>'; then
 fi
 usb_opt(){
   local ids="$CAMID $(cfg USB_REDIRECT)" l="" i x scard loc=" $(cfg USB_LOCAL | tr 'A-F' 'a-f') "
-  [ "$(cfg USB_MODE)" != disks ] && ids="$ids $(usb_all_ids)"
+  case "$(cfg USB_MODE)" in disks|list) ;; *) ids="$ids $(usb_all_ids)" ;; esac
   # smart card readers never go as whole devices, even when listed in USB_REDIRECT (pcscd owns them); nor the disk
   # the system runs from (a Raspberry Pi booting from USB, the live system on a stick)
   scard=" $(for x in /sys/bus/usb/devices/*:*; do [ "$(cat "$x/bInterfaceClass" 2>/dev/null)" = 0b ] && echo "$(cat "${x%:*}/idVendor"):$(cat "${x%:*}/idProduct")"; done | sort -u | tr '\n' ' ') $(usb_system_ids | tr '\n' ' ') "
@@ -242,6 +242,10 @@ usb_opt(){
   # USB_MODE=auto: the same for devices plugged in during the session. FreeRDP's filter matches a class on any
   # interface, so a device with storage and something else plugged in then stays here too, its storage as a drive;
   # connected at sign-in it goes whole (usb_all_ids)
+  # USB_MODE=list (#245): only the devices of USB_REDIRECT, at sign-in and when plugged in during the session (FreeRDP
+  # registers the listed ids for hotplug too), nothing else: no "auto", no stick as a drive (see DRIVES). Nothing
+  # listed = no USB channel at all
+  if [ "$(cfg USB_MODE)" = list ]; then [ -n "$l" ] && echo "/usb:id:$l"; return 0; fi
   local f=$USBFILTER; [ -n "$f" ] && case "$(cfg USB_MODE)" in disks|auto) f="$f#08" ;; esac
   echo "/usb:auto${l:+,id:$l}$f"
 }
@@ -366,7 +370,10 @@ connect(){
     o+=(/scale-desktop:"$SCALE" /scale-device:$( [ "$SCALE" -ge 180 ] && echo 180 || { [ "$SCALE" -ge 140 ] && echo 140 || echo 100; } ))
   fi
   for dev in /dev/ttyUSB* /dev/ttyACM* /dev/ttyS0; do [ -e "$dev" ] && { o+=(/serial:"COM$i,$dev"); i=$((i+1)); }; done
-  usb=$(usb_opt); o+=("$usb")
+  usb=$(usb_opt); [ -n "$usb" ] && o+=("$usb")
+  # the drives of the sticks mounted here (usb-mount.sh); with USB_MODE=list only those of USB_LOCAL, so none
+  # without it: no USB storage reaches the session (#245)
+  local -a DRIVES=(/drive:hotplug,'*'); [ "$(cfg USB_MODE)" = list ] && [ -z "$(cfg USB_LOCAL)" ] && DRIVES=()
   [ -n "$(touch_ids)" ] && o+=(+multitouch)
   # microphone and speaker: those of a USB headset, speakerphone or webcam when there is one, else the built-in
   # ones (see HASCAM); plughw converts to the rate and channels the session asks for. The speaker on otrcard:
@@ -389,7 +396,7 @@ connect(){
   # -toggle-fullscreen: Ctrl+Alt+Enter no longer takes the session out of full screen (0.3.6, #201). Out of it the
   # window had a title bar: its X closed the session and the device switched off, its minimize hid the session.
   # RDP_EXTRA=+toggle-fullscreen gives it back
-  setsid -w xfreerdp3 "${o[@]}" /gdi:hw /bpp:32 /dynamic-resolution /f -toggle-fullscreen /smartcard /drive:hotplug,'*' \
+  setsid -w xfreerdp3 "${o[@]}" /gdi:hw /bpp:32 /dynamic-resolution /f -toggle-fullscreen /smartcard "${DRIVES[@]}" \
     "$snd" /clipboard "${extra[@]}" < /dev/null > /tmp/kiosk.log 2>&1
 }
 
@@ -610,7 +617,7 @@ settings_dialog(){
   [ -z "$IPC" ] && [ "$(net_state)" != none ] && IPC=$L_NO_ADDR
   st=$(printf "$L_STATUS_LINE" "${IPC:-$L_NO_NETWORK}" "$mac" "$(date +%H:%M)" "$sync" "$wst" "${rep:-$L_NEVER}")
 
-  local -a NETV=(dhcp static) NETL=("DHCP" "$L_STATIC") USBV=(auto all disks) USBL=("$L_USB_AUTO" "$L_USB_ALL" "$L_USB_DISKS")
+  local -a NETV=(dhcp static) NETL=("DHCP" "$L_STATIC") USBV=(auto all disks list) USBL=("$L_USB_AUTO" "$L_USB_ALL" "$L_USB_DISKS" "$L_USB_LIST")
   local -a ONV=(on off) ONL=("$L_ON" "$L_OFF") TRV=(auto udp tcp) TRL=("$L_TR_AUTO" "$L_TR_UDP" "$L_TR_TCP")
   local -a STV=(full errors off) STL=("$L_STATS_FULL" "$L_STATS_ERRORS" "$L_STATS_OFF")
   local -a WEBV=(none app browser kiosk) WEBL=("$L_WEB_NONE" "$L_WEB_APP" "$L_WEB_BROWSER" "$L_WEB_KIOSK")

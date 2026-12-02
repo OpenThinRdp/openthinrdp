@@ -207,6 +207,7 @@ L_H_EAPSERVER="De naam in het certificaat van de RADIUS server, bijvoorbeeld nps
 L_STATIC="Statisch"
 L_USB_ALL="Alle apparaten geheel"
 L_USB_DISKS="Schijven"
+L_USB_LIST="Alleen de apparaten in de lijst"
 L_USB_AUTO="Automatisch: usb-sticks as schijven, andere apparaten geheel"
 L_TR_AUTO="UDP, TCP wanneer vereist"
 L_TR_UDP="Alleen UDP"

@@ -204,6 +204,7 @@ L_H_EAPSERVER="Il nome nel certificato del server RADIUS, es. nps.example.com. V
 L_STATIC="Statico"
 L_USB_ALL="Tutti interi"
 L_USB_DISKS="Dischi"
+L_USB_LIST="Solo i dispositivi in elenco"
 L_USB_AUTO="Automatico: chiavette come dischi, il resto intero"
 L_TR_AUTO="UDP, se serve TCP"
 L_TR_UDP="Solo UDP"
