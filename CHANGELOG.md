@@ -5,6 +5,26 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.15 (2026-12-03)
+
+**Major update**: a new base of FreeRDP. Devices with a management folder install it once the manager releases it
+(Updates, *Release from GitHub*, best to a group of pilot devices first); devices without one ask on their screen.
+Worth trying first where USB devices go to Windows whole (instruments, label printers), through a gateway, and
+with a webcam.
+
+- **FreeRDP 3.34.1.** The FreeRDP of the devices moves from a base of October to 3.34.1, released on 1 December.
+  Almost everything OpenThinRDP carried on its own (UDP transport, gateway, USB and audio fixes) is part of FreeRDP
+  by now, and 3.34.1 adds the later UDP fixes, about twenty security fixes that concern the client, and fixes to smart
+  cards, USB and sound. The two fixes of the last days (no pauses at the start of a sound, no lost digits from barcode
+  scanners) are kept: both have been accepted into FreeRDP since. New packages
+  ([freerdp-9ca816c13](https://github.com/OpenThinRdp/openthinrdp/releases/tag/freerdp-9ca816c13)), installed with
+  this update.
+- **UDP as before.** FreeRDP 3.34.1 changed the option for UDP: without asking, it no longer offers the server
+  Soft-Sync, the part of UDP that carries the dynamic channels. The kiosk now asks for it with this FreeRDP, so the
+  session uses UDP as it did.
+- **Webcam settings unchanged.** `CAMERA_H264`, `CAMERA_HWACCEL` and the resolution limit work as before; inside
+  FreeRDP they now sit next to the camera options of FreeRDP itself.
+
 ## 0.3.14 (2026-12-02)
 
 - **USB: only the devices you list** ([#245](https://github.com/OpenThinRdp/openthinrdp/issues/245)). New
