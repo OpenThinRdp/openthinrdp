@@ -7,6 +7,11 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## 0.3.15 (2026-12-03)
 
+**Major update**: a new base of FreeRDP. Devices with a management folder install it once the manager releases it
+(Updates, *Release from GitHub*, best to a group of pilot devices first); devices without one ask on their screen.
+Worth trying first where USB devices go to Windows whole (instruments, label printers), through a gateway, and
+with a webcam.
+
 - **FreeRDP 3.34.1.** The FreeRDP of the devices moves from a base of October to 3.34.1, released on 1 December.
   Almost everything OpenThinRDP carried on its own (UDP transport, gateway, USB and audio fixes) is part of FreeRDP
   by now, and 3.34.1 adds the later UDP fixes, about twenty security fixes that concern the client, and fixes to smart
