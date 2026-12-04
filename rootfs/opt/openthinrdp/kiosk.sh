@@ -627,7 +627,7 @@ settings_dialog(){
   local -a WEBV=(none app browser kiosk) WEBL=("$L_WEB_NONE" "$L_WEB_APP" "$L_WEB_BROWSER" "$L_WEB_KIOSK")
   # every language that has a file in lang/. A value the list does not know falls back to the first (en): a language
   # missing here was silently turned into English at the first Save of the settings dialog.
-  local -a LNV=(en it nl zh) LNL=(English Italiano Nederlands 简体中文)
+  local -a LNV=(en de fr it nl zh) LNL=(English Deutsch Français Italiano Nederlands 简体中文)
   local -a WSECV=(psk peap tls) WSECL=("$L_WSEC_PSK" "$L_WSEC_PEAP" "$L_WSEC_TLS") D1XV=(off peap tls) D1XL=("$L_OFF" "$L_D1X_PEAP" "$L_D1X_TLS")
   local h u br brf dom lbi nm ip mask gw d1 d2 ntp off thr share mu mp um ur su an tz tr wb wu ku kr pon poff pdays wf ws wp ln
   local wsec d1x d1xs eid ean epw eca esn kind kind0 rem wmac conns vpn tss found="" bro br0 chk

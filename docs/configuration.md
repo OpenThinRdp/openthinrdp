@@ -374,7 +374,7 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 
 | Key | Default | Meaning |
 |---|---|---|
-| `LANGUAGE` | `en` | `en`, `it`, `nl`, `zh` (Simplified Chinese; any file in `/opt/openthinrdp/lang/`). A translation that misses a string falls back to English. The Chinese font is in every image (`fonts-wqy-microhei`) |
+| `LANGUAGE` | `en` | `en`, `de`, `fr`, `it`, `nl`, `zh` (Simplified Chinese; any file in `/opt/openthinrdp/lang/`). A translation that misses a string falls back to English. The Chinese font is in every image (`fonts-wqy-microhei`) |
 | `KEYBOARD` | `us` | X11 layout, e.g. `us`, `it`, `de`, `cn`. `cn` is a US keyboard with Chinese labels (the Chinese input method runs inside the Windows session). The text installer always gets `us` as its console keymap |
 | `TITLE` | `Remote desktop` | window titles |
 | `LOGO` | `/opt/openthinrdp/branding/logo.png` | logo in the dialogs. A logo in the management folder wins, see [management.md](management.md#logo-and-background-picture) |
