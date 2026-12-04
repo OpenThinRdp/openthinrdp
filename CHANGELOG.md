@@ -5,6 +5,17 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.16 (2026-12-04)
+
+- **German and French interface** (`LANGUAGE=de`, `LANGUAGE=fr`), the first translations from people outside the
+  project: German by [@Mario-Geissler](https://github.com/Mario-Geissler)
+  ([#253](https://github.com/OpenThinRdp/openthinrdp/pull/253)), French by
+  [@arnlav-dev](https://github.com/arnlav-dev), tested on an HP t620 and t730
+  ([#252](https://github.com/OpenThinRdp/openthinrdp/pull/252)). Thank you both. Every screen, message and setting,
+  with the day and month of the sign-in screen in the language ("Freitag, 4. Dezember", "Vendredi 4 décembre"). Both
+  are in the language list of the settings and, with manager 1.1.16, of the manager.
+- A language added later can no longer be left out of that list: a test checks that every language file is in it.
+
 ## 0.3.15 (2026-12-03)
 
 **Major update**: a new base of FreeRDP. Devices with a management folder install it once the manager releases it
