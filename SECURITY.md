@@ -3,6 +3,7 @@
 Please **do not** report security problems in public issues.
 
 Use GitHub's private reporting instead: on the repository page, **Security** → **Report a vulnerability**.
+If you cannot use it, write to [openthinrdp@gmail.com](mailto:openthinrdp@gmail.com).
 Describe what an attacker can do, on which version, and how to reproduce it. You will get an answer as soon as
 possible; fixes are released as a new version and announced in a security advisory, crediting you if you wish.
 
