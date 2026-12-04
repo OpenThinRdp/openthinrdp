@@ -156,6 +156,13 @@ The most useful contribution is simple: run it on your hardware and tell us what
 [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions) or an issue. Code, translations and how the
 repository is laid out: [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: privately, see [SECURITY.md](SECURITY.md).
 
+## Contact
+
+- Questions, ideas and test reports: the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions).
+- Something that does not work: an [issue](https://github.com/OpenThinRdp/openthinrdp/issues).
+- Anything else, or what you would rather not write in public: [openthinrdp@gmail.com](mailto:openthinrdp@gmail.com).
+  Security problems: see [SECURITY.md](SECURITY.md).
+
 ## License
 
 The thin client: GNU General Public License version 3 or later, see [LICENSE](LICENSE) and [NOTICE](NOTICE): anyone
