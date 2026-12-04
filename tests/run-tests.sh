@@ -63,6 +63,7 @@ ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
 ok "bad USB id refused" '! check x "USB_REDIRECT=1eaf:00x9"'
 ok "unknown language refused" '! check x "LANGUAGE=xx"'
 ok "Dutch accepted" 'check x "LANGUAGE=nl"'
+ok "German accepted" 'check x "LANGUAGE=de"'
 # the remote computer or broker: name:port too, the fallbacks and the other computers the same way (#182)
 ok "computer or broker: name:port and address:port accepted, also among the fallbacks" 'check x "BROKER=pc.example.test:3390" && check x "BROKER=192.0.2.10:3390" && check x "BROKER_FALLBACK=rdcb2.example.test:3391 192.0.2.11" && check x "$(printf "SETUP=workgroup\nBROKER=192.0.2.10:3390")"'
 ok "computer or broker: port 0, a port above 65535, an empty port and two colons refused" '! check x "BROKER=pc.example.test:0" && ! check x "BROKER=pc.example.test:65536" && ! check x "BROKER=pc.example.test:" && ! check x "BROKER=a:b:3390" && ! check x "BROKER_FALLBACK=rdcb2.example.test:x" && ! check x "CONNECTIONS=pc2:99999"'
@@ -431,7 +432,7 @@ dpkg -r otr-dummy >/dev/null 2>&1; rm -f /tmp/otr-dummy-2.deb; to ""
 ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=off"'
 ok "remote screen: with REMOTE_CONSENT=ask the question comes before x11vnc, and anything but a yes is ERROR=REFUSED" 'a=$(grep -n "cfg REMOTE_CONSENT)\" = ask" $OTR/remote-screen.sh | cut -d: -f1); b=$(grep -n "systemd-run --unit=\$U" $OTR/remote-screen.sh | cut -d: -f1); [ -n "$a" ] && [ "$a" -lt "$b" ] && grep -q "ui.py\" ask " $OTR/remote-screen.sh && grep -q "\[ \$a = 0 \] || {.*ERROR=REFUSED\"; exit 8; }" $OTR/remote-screen.sh'
 ok "ui.py: the question at the top (ask) compiles, a popup above the session, no keyboard focus" 'python3 -m py_compile $OTR/ui.py && grep -q "^if MODE == .ask.:" $OTR/ui.py && sed -n "/^if MODE == .ask.:/,/sys.exit(code)/p" $OTR/ui.py | grep -q "WindowType.POPUP" && sed -n "/^if MODE == .ask.:/,/sys.exit(code)/p" $OTR/ui.py | grep -q "set_can_focus(False)"'
-for l in en it nl; do ok "lang $l: the question of the remote screen" "grep -q '^L_REMOTE_ASK_T=' $OTR/lang/$l.sh && grep -q '^L_REMOTE_ASK=' $OTR/lang/$l.sh && grep -q '^L_REMOTE_ASK_YES=' $OTR/lang/$l.sh && grep -q '^L_REMOTE_ASK_NO=' $OTR/lang/$l.sh"; done
+for l in en de it nl; do ok "lang $l: the question of the remote screen" "grep -q '^L_REMOTE_ASK_T=' $OTR/lang/$l.sh && grep -q '^L_REMOTE_ASK=' $OTR/lang/$l.sh && grep -q '^L_REMOTE_ASK_YES=' $OTR/lang/$l.sh && grep -q '^L_REMOTE_ASK_NO=' $OTR/lang/$l.sh"; done
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
 ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=off"'
 eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ -f "\$m" \] || /p' $OTR/report.sh | sed 's/^    //')"
@@ -1218,7 +1219,7 @@ ok "auto-update: a check skipped because GitHub answered within 3 hours still sa
 # --- 0.3.6: the live system from a USB stick
 ok "kiosk: on a live stick no countdown at the end of a session (Back to sign-in), and power off writes to the stick with a message first" 'grep -q "if live_stick; then OFF=0; BOPT=(--button=\"\$L_BACK_LOGIN:1\"); fi" $OTR/kiosk.sh && sed -n "/^power_off(){/,/^}/p" $OTR/kiosk.sh | grep -q "L_LIVE_SAVING" && grep -q "live_unsaved && KTXT=" $OTR/kiosk.sh'
 ok "kiosk: a stick that cannot keep the settings (Ventoy, CD, no room) is told on the sign-in screen; installed never" '( eval "$(sed -n "/^live_stick(){/p;/^live_unsaved(){/p" $OTR/kiosk.sh)"; otr_installed(){ false; }; mkdir -p /run/live/medium; echo "not a live stick" > /run/openthinrdp-persist; live_unsaved && echo on > /run/openthinrdp-persist && ! live_unsaved && echo "no room" > /run/openthinrdp-persist && live_unsaved && otr_installed(){ true; } && ! live_unsaved ); r=$?; rm -rf /run/live /run/openthinrdp-persist; [ $r = 0 ]'
-for l in en it nl; do ok "language $l: the texts of 0.3.6" '( . $OTR/lang/'$l'.sh; [ -n "$V_HEALED" ] && [ -n "$V_WIFIKEYLOST" ] && [ -n "$L_LIVE_UNSAVED" ] && [ -n "$L_LIVE_SAVING" ] && [ -n "$L_LIVE_SAVING_T" ] )'; done
+for l in en de it nl; do ok "language $l: the texts of 0.3.6" '( . $OTR/lang/'$l'.sh; [ -n "$V_HEALED" ] && [ -n "$V_WIFIKEYLOST" ] && [ -n "$L_LIVE_UNSAVED" ] && [ -n "$L_LIVE_SAVING" ] && [ -n "$L_LIVE_SAVING_T" ] )'; done
 # --- 0.3.6: the new logo; the project's boot picture on its dark card on light background colours
 ok "logo: the project ships the transparent boot picture, the same on its card, and a dialog logo within 240 x 90" 'python3 -c "
 import struct, sys
@@ -1260,7 +1261,7 @@ ok "rdp-action.sh: lists the combination, a press of it leaves the flag and keep
 rm -f /tmp/kiosk.userclose; : > $OTR_CONF
 ok "rdp-action.sh: without a combination it watches nothing" '[ -z "$(bash $OTR/rdp-action.sh key)" ]'
 ok "kiosk: the bar and the action script only when set; closed with them = a disconnect (end page, no reconnection); a minimized session brought back" 'grep -q "\[ \"\$(cfg SESSION_BAR)\" = on \] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)" $OTR/kiosk.sh && grep -q "\[ -n \"\$(cfg SESSION_CLOSE_KEY)\" \] && o+=(/action-script:\"\$OTR/rdp-action.sh\")" $OTR/kiosk.sh && grep -q "if \[ -f /tmp/kiosk.userclose \] || { \[ \"\$(cfg SESSION_BAR)\" = on \] && \[ \"\$ec\" = 145 \] && grep -q CONNECT_CANCELLED /tmp/kiosk.log; }; then" $OTR/kiosk.sh && grep -q "grep -q Iconic && xdotool windowactivate" $OTR/kiosk.sh && grep -q "/tmp/kiosk.disconnect /tmp/kiosk.userclose" $OTR/kiosk.sh'
-for l in en it nl; do ok "language $l: the texts of the session bar and of the close key" '( . $OTR/lang/'$l'.sh; [ -n "$L_F_SESSIONBAR" ] && [ -n "$L_H_SESSIONBAR" ] && [ -n "$L_F_CLOSEKEY" ] && [ -n "$L_H_CLOSEKEY" ] && [ -n "$V_CLOSEKEY" ] )'; done
+for l in en de it nl; do ok "language $l: the texts of the session bar and of the close key" '( . $OTR/lang/'$l'.sh; [ -n "$L_F_SESSIONBAR" ] && [ -n "$L_H_SESSIONBAR" ] && [ -n "$L_F_CLOSEKEY" ] && [ -n "$L_H_CLOSEKEY" ] && [ -n "$V_CLOSEKEY" ] )'; done
 ok "kiosk: Ctrl+Alt+Enter does not take the session out of full screen (-toggle-fullscreen; RDP_EXTRA=+toggle-fullscreen gives it back)" 'grep -q " /f -toggle-fullscreen /smartcard " $OTR/kiosk.sh && grep -q "\"\${extra\[@\]}\"" $OTR/kiosk.sh'
 ok "kiosk: a minimized session is brought back also without the session bar" 'grep -B1 "for w in \$(xdotool search --pid \"\$fp\" 2>/dev/null); do xprop" $OTR/kiosk.sh | grep -q "if \[ \$s3 -eq 1 \]; then$"'
 ok "kiosk: the error names the computer of this connection (the one chosen in the list), with words for a broker and a PC" 'grep -q "printf \"\$L_T_DNS\" \"\${CONN:-\$(cfg BROKER)}\"" $OTR/kiosk.sh && ( . $OTR/lang/it.sh; [[ $L_T_DNS != *broker* ]] && [[ $L_E_DNS != *Broker* ]] )'
@@ -1295,7 +1296,7 @@ s = open("/opt/openthinrdp/ui.py").read()
 for x in ("WIFI + [\"known\"]", "WIFI + [\"forget\"]", "\"away\": True", "t(\"known_\" + k)", "== \"personal\")", "t(\"added\", s,"):
     assert x.replace("\"", chr(39)) in s, x
 PY'
-for l in en it nl; do ok "language $l: the texts of the saved Wi-Fi networks" '( . $OTR/lang/'$l'.sh; for v in L_WP_ADDED L_WP_FORGET L_WP_FORGOTTEN L_WP_AWAY L_WP_KNOWN_MAIN L_WP_KNOWN_EXTRA L_WP_KNOWN_PERSONAL; do [ -n "${!v}" ] || exit 1; done )'; done
+for l in en de it nl; do ok "language $l: the texts of the saved Wi-Fi networks" '( . $OTR/lang/'$l'.sh; for v in L_WP_ADDED L_WP_FORGET L_WP_FORGOTTEN L_WP_AWAY L_WP_KNOWN_MAIN L_WP_KNOWN_EXTRA L_WP_KNOWN_PERSONAL; do [ -n "${!v}" ] || exit 1; done )'; done
 ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'grep -q "echo \"WIFI_NETWORKS=" $OTR/report.sh && grep -q "p \$e wifi_networks" $OTR/stats.sh'
 rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 # --- 0.3.6: a secret the TPM does not give back at one start is kept and tried again (#201)
