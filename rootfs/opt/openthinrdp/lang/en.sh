@@ -1,6 +1,12 @@
 # OpenThinRDP interface texts: English (also the fallback for any string missing from a translation).
 # Strings with %s are printf formats. Markup: <b>bold</b>, <small>small</small>, \n new line.
-# To add a language: copy this file to lang/<code>.sh, translate the right side, set LANGUAGE=<code>.
+# To add a language: copy this file to <code>.sh (two letters), translate the right side and L_LANG_NAME, then try it:
+# put it in config\lang of the management folder (or Settings in the manager): the devices take it at their next
+# report. The file is read as text, never run: only lines KEY="text".
+
+# the name of the language, in the language itself, in the list of the settings
+L_LANG_NAME="English"
+L_LANG_UNSIGNED="%s (not signed)"
 
 # login form
 L_LOGIN_HEADING="Remote desktop sign-in"

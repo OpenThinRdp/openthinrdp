@@ -1,6 +1,9 @@
 # Testi dell'interfaccia OpenThinRDP: italiano. Le stringhe con %s sono formati printf.
 
 # form di accesso
+L_LANG_NAME="Italiano"
+L_LANG_UNSIGNED="%s (non firmata)"
+
 L_LOGIN_HEADING="Accesso al desktop remoto"
 L_USER="Utente"
 L_PASSWORD="Password"

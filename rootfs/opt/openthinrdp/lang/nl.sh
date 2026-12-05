@@ -2,6 +2,9 @@
 # A string still in English here, or missing, is shown in English (lang/en.sh).
 
 # login form
+L_LANG_NAME="Nederlands"
+L_LANG_UNSIGNED="%s (niet ondertekend)"
+
 L_LOGIN_HEADING="Remote desktop inloggen"
 L_USER="Gebruiker"
 L_PASSWORD="Wachtwoord"

@@ -95,11 +95,38 @@ krb_host(){
 # host and port of a "name[:port]" setting, separated by a space (3389 when there is no port)
 host_port(){ local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 3389" || echo "$h ${1##*:}"; }
 
-# interface language: English first, so a string missing from a translation stays readable
+# interface language: English first, so a string missing from a translation stays readable.
+# A language file is read as text, never run (0.3.17, #258): only lines L_KEY="text" / V_KEY="text", with the keys of
+# en.sh, the text as the shell would give it (\" \\ \$ \` and nothing else; \n stays for printf). A $(...) or a backtick
+# in a file stays text, and a file cannot set anything but its texts: a language from the management folder
+# (config\lang\xx.sh, copied to $OTR_LIB/lang by report.sh) is as safe as one of the image.
+OTR_LANG_USER=$OTR_LIB/lang
+declare -gA OTR_LANG_KEYS=()
+otr_lang_read(){   # <file> [keys]: keys = only the keys of en.sh (any other file); without it, every key (en.sh)
+  local line k v b=$'\x01'
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}; line=${line#$'\xEF\xBB\xBF'}
+    [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\"[[:space:]]*$ ]] || continue
+    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
+    if [ "$2" = keys ]; then [ -n "${OTR_LANG_KEYS[$k]+x}" ] || continue; else OTR_LANG_KEYS[$k]=1; fi
+    v=${v//\\\\/$b}; v=${v//\\\"/\"}; v=${v//\\\$/\$}; v=${v//\\\`/\`}; v=${v//$b/\\}
+    printf -v "$k" '%s' "$v"
+  done < "$1"
+}
+# the file of a language: the management folder's (it may improve one of the image), else the image's
+otr_lang_file(){ [[ $1 =~ ^[a-z]{2}$ ]] || return 1
+  if [ "$1" != en ] && [ -f "$OTR_LANG_USER/$1.sh" ]; then echo "$OTR_LANG_USER/$1.sh"; elif [ -f "$OTR/lang/$1.sh" ]; then echo "$OTR/lang/$1.sh"; else return 1; fi; }
+# signed = the file in use is the image's, or the same bytes
+otr_lang_signed(){ local f; f=$(otr_lang_file "$1") || return 1; [ "$f" = "$OTR/lang/$1.sh" ] || cmp -s "$f" "$OTR/lang/$1.sh"; }
+# every language there is a file for: en first, then the others by code
+otr_langs(){ { echo en; for f in "$OTR"/lang/*.sh "$OTR_LANG_USER"/*.sh; do [ -f "$f" ] && basename "$f" .sh; done | grep -xE '[a-z]{2}' | grep -vx en | sort -u; }; }
+# the name a language gives itself (L_LANG_NAME of its file), else its code
+otr_lang_name(){ local f n; f=$(otr_lang_file "$1") || { echo "$1"; return; }
+  n=$(sed -n 's/^L_LANG_NAME="\(.*\)"\r\{0,1\}$/\1/p' "$f" | head -1); echo "${n:-$1}"; }
 otr_lang(){
-  . "$OTR/lang/en.sh"
-  local l; l=$(cfg LANGUAGE)
-  [[ $l =~ ^[a-z]{2}$ ]] && [ "$l" != en ] && [ -f "$OTR/lang/$l.sh" ] && . "$OTR/lang/$l.sh"
+  otr_lang_read "$OTR/lang/en.sh"
+  local l f; l=$(cfg LANGUAGE)
+  [ "$l" != en ] && f=$(otr_lang_file "$l") && otr_lang_read "$f" keys
   return 0
 }
 

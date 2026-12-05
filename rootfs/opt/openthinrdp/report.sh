@@ -231,6 +231,24 @@ else
     unsigned(){ local m; m=$OTR_LIB/unsigned-$(printf '%s' "$1" | md5sum | cut -c1-8)
       if [ "$2" = ok ]; then rm -f "$m"; return 0; fi
       [ -f "$m" ] || { ev "central configuration: $1 is not signed with the site key: not taken, the last good settings stay"; touch "$m"; }; }
+    # languages of the management folder (config\lang\xx.sh, #258), before the settings that may choose one: copied
+    # for the language list and LANGUAGE, read as text and never run (lib/common.sh). Two letters, not en, 1 MB at
+    # most; with CONFIG_SIGNED=required only signed ones. Without CR and BOM, so a copy of an image's file is "signed".
+    # A file gone from the folder goes from the device too (back to the image's language, or English).
+    mkdir -p "$OTR_LANG_USER"
+    for f in "$MNT"/config/lang/*.sh; do
+      [ -f "$f" ] || continue; c=$(basename "$f" .sh)
+      [[ $c =~ ^[a-z]{2}$ ]] && [ "$c" != en ] && [ "$(stat -c %s "$f")" -le 1048576 ] || continue
+      if ! signed_ok "$f"; then unsigned "config/lang/$c.sh"; continue; fi
+      unsigned "config/lang/$c.sh" ok
+      sed '1s/^\xEF\xBB\xBF//' "$f" | tr -d '\r' > "$OTR_LANG_USER/.$c.new"
+      if cmp -s "$OTR_LANG_USER/.$c.new" "$OTR_LANG_USER/$c.sh"; then rm -f "$OTR_LANG_USER/.$c.new"
+      else chmod 644 "$OTR_LANG_USER/.$c.new"; mv -f "$OTR_LANG_USER/.$c.new" "$OTR_LANG_USER/$c.sh"; ev "language $c from the management folder$(otr_lang_signed "$c" || echo ' (not signed)')"; fi
+    done
+    for f in "$OTR_LANG_USER"/*.sh; do
+      [ -f "$f" ] || continue; c=$(basename "$f" .sh)
+      [ -f "$MNT/config/lang/$c.sh" ] || { rm -f "$f"; ev "language $c removed from the management folder"; }
+    done
     HF=$(ls "$MNT"/config/groups/*/"$H.conf" 2>/dev/null | head -1)
     if [ -n "$HF" ]; then G=$(basename "$(dirname "$HF")")
     else HF=$MNT/config/$H.conf; G=$(cfg DEVICE_GROUP)

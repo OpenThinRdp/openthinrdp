@@ -320,7 +320,7 @@ d=$(get POWER_ON_DAYS); [ -z "$(printf '%s' "$d" | tr -d '1-7 ,;')" ] || err "PO
 V[POWER_ON_DAYS]=$(printf '%s' "$d" | tr -cd '1-7' | fold -w1 | sort -u | tr -d '\n'); [ -z "${V[POWER_ON_DAYS]}" ] && V[POWER_ON_DAYS]=1234567
 
 # --- look and language
-V[LANGUAGE]=$(low "$(get LANGUAGE)"); { [[ ${V[LANGUAGE]} =~ ^[a-z]{2}$ ]] && [ -f "$OTR/lang/${V[LANGUAGE]}.sh" ]; } || err "LANGUAGE" "$V_LANGUAGE"
+V[LANGUAGE]=$(low "$(get LANGUAGE)"); otr_lang_file "${V[LANGUAGE]}" >/dev/null || err "LANGUAGE" "$V_LANGUAGE"   # of the image or of the management folder (#258)
 V[KEYBOARD]=$(get KEYBOARD); [[ ${V[KEYBOARD]} =~ ^[a-z][a-z0-9_-]{1,15}$ ]] || err "KEYBOARD" "$V_KEYBOARD"
 V[TITLE]=$(get TITLE); textok "${V[TITLE]}" || err "TITLE" "$V_TITLE"
 V[SUPPORT_TEXT]=$(get SUPPORT_TEXT); textok "${V[SUPPORT_TEXT]}" || err "SUPPORT_TEXT" "$V_SUPPORT"

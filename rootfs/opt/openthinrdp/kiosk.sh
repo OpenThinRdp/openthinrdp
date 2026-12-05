@@ -625,9 +625,12 @@ settings_dialog(){
   local -a ONV=(on off) ONL=("$L_ON" "$L_OFF") TRV=(auto udp tcp) TRL=("$L_TR_AUTO" "$L_TR_UDP" "$L_TR_TCP")
   local -a STV=(full errors off) STL=("$L_STATS_FULL" "$L_STATS_ERRORS" "$L_STATS_OFF")
   local -a WEBV=(none app browser kiosk) WEBL=("$L_WEB_NONE" "$L_WEB_APP" "$L_WEB_BROWSER" "$L_WEB_KIOSK")
-  # every language that has a file in lang/. A value the list does not know falls back to the first (en): a language
-  # missing here was silently turned into English at the first Save of the settings dialog.
-  local -a LNV=(en de fr it nl zh) LNL=(English Deutsch Français Italiano Nederlands 简体中文)
+  # every language that has a file, of the image or of the management folder (0.3.17, #258), by the name it gives
+  # itself; one that is not the image's says it is not signed. Built from the files: a value the list does not know
+  # fell back to the first (en), so a language missing from a fixed list was turned into English at the first Save.
+  local -a LNV=() LNL=(); local lc lnm
+  while read -r lc; do lnm=$(otr_lang_name "$lc"); lnm=${lnm//\!/}; lnm=${lnm//|/}; lnm=${lnm//=/}
+    otr_lang_signed "$lc" || lnm=$(printf "$L_LANG_UNSIGNED" "$lnm"); LNV+=("$lc"); LNL+=("$lnm"); done < <(otr_langs)
   local -a WSECV=(psk peap tls) WSECL=("$L_WSEC_PSK" "$L_WSEC_PEAP" "$L_WSEC_TLS") D1XV=(off peap tls) D1XL=("$L_OFF" "$L_D1X_PEAP" "$L_D1X_TLS")
   local h u br brf dom lbi nm ip mask gw d1 d2 ntp off thr share mu mp um ur su an tz tr wb wu ku kr pon poff pdays wf ws wp ln
   local wsec d1x d1xs eid ean epw eca esn kind kind0 rem wmac conns vpn tss found="" bro br0 chk
