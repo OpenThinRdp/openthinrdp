@@ -63,6 +63,9 @@ case "$1" in
     # device without Wi-Fi at every attempt (#201)
     f=$(mktemp); chmod 600 "$f"
     printf 'WIFI=on\nWIFI_SSID=%s\nWIFI_SECURITY=psk\nWIFI_PSK=%s\n' "$SSID" "$PSK" > "$f"
+    # for the kiosk save-config.sh reads its input with the kiosk's rights: the file is the kiosk's (what it could pass
+    # by itself, no more), or nothing is read
+    if otr_from_kiosk; then chown "$SUDO_UID" "$f"; fi
     msg=$("$OTR/save-config.sh" "$f" --print --heal 2>&1); r=$?; rm -f "$f"
     if [ $r -ne 0 ]; then ev "Wi-Fi from the page: $SSID not tried, the settings would be refused: $(echo "$msg" | tr '\n' ' ')"
       echo "result saveerror $(echo "$msg" | head -1)"; exit 0; fi
@@ -114,6 +117,7 @@ case "$1" in
       if [ $mode = main ]; then printf 'WIFI=on\nWIFI_SSID=%s\nWIFI_SECURITY=psk\nWIFI_PSK=%s\n' "$SSID" "$PSK" > "$f"
       else printf 'WIFI_PSK_%s=%s\n' "$slot" "$PSK" > "$f"; fi
       [ -z "$PIN" ] || printf 'SETTINGS_PIN=%s\n' "$PIN" >> "$f"
+      if otr_from_kiosk; then chown "$SUDO_UID" "$f"; fi
       msg=$("$OTR/save-config.sh" "$f" --heal 2>&1 9>&-); r=$?; rm -f "$f"
       if [ $r -ne 0 ]; then [ "$was_on" = on ] && up; echo "result saveerror $(echo "$msg" | head -1)"; exit 0; fi
     fi

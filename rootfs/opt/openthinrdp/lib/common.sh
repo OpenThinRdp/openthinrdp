@@ -36,14 +36,17 @@ else:
     key = s; d = hashlib.sha256(p).hexdigest()
 sys.exit(0 if hmac.compare_digest(d, key) else 1)' "$1" 2>/dev/null; }
 # otr_pin_check <PIN typed>: 0 = no PIN set, or the right one; 1 = wrong or missing; 2 = locked (5 wrong in a row: a
-# minute without tries). For the scripts the kiosk runs through sudo: the dialog asks the PIN, they check it again
-otr_pin_check(){ local h n=0 t=0 now f=$OTR_LIB/pin-fails
+# minute without tries, then twice as long at each new round of 5, at most an hour, until the right one). For the
+# scripts the kiosk runs through sudo: the dialog asks the PIN, they check it again
+otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
   h=$(cfg SETTINGS_PIN_SHA256); [ -n "$h" ] || return 0
-  now=$(date +%s); { read -r n t < "$f"; } 2>/dev/null; [[ $n =~ ^[0-9]{1,3}$ ]] || n=0; [[ $t =~ ^[0-9]{1,12}$ ]] || t=0
-  [ "$n" -ge 5 ] && [ $((now - t)) -lt 60 ] && return 2
+  now=$(date +%s); { read -r n t r < "$f"; } 2>/dev/null
+  [[ $n =~ ^[0-9]{1,3}$ ]] || n=0; [[ $t =~ ^[0-9]{1,12}$ ]] || t=0; [[ $r =~ ^[0-9]{1,2}$ ]] || r=0
+  w=$((60 << (r > 6 ? 6 : r))); [ "$w" -le 3600 ] || w=3600
+  [ "$n" -ge 5 ] && [ $((now - t)) -lt "$w" ] && return 2
   if [ -n "${1-}" ] && printf '%s' "$1" | otr_pin_match "$h"; then rm -f "$f"; return 0; fi
-  [ "$n" -ge 5 ] && n=0
-  [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
+  [ "$n" -ge 5 ] && { n=0; r=$((r + 1)); }
+  [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now $r" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
   return 1; }
 
 # cfg KEY: value of a setting. The first file that defines the key wins (device, then site, then defaults),

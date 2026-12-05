@@ -372,10 +372,14 @@ if [ -n "$E" ]; then printf '%s' "$E"; exit 1; fi
 if [ -n "$HEAL" ]; then
   H=$(mktemp); grep -vE "^($(printf '%s\n' $HEAL | sort -u | paste -sd '|'))=" "$F" > "$H"
   for k in $(printf '%s\n' $HEAL | sort -u); do echo "$k=$(sed -n "s/^$k=//p" "$OTR_DEFAULTS" | head -1 | tr -d '\r')" >> "$H"; done
-  OTR_HEALING="$(printf '%s\n' $HEAL | sort -u | paste -sd ' ')" "$BASH" "$0" "$H" ${PRINT:+--print}; r=$?; rm -f "$H"; exit $r
+  OTR_HEALING="$(printf '%s\n' $HEAL | sort -u | paste -sd ' ')" OTR_HEALING_KIOSK="$KIOSK" "$BASH" "$0" "$H" ${PRINT:+--print}; r=$?; rm -f "$H"; exit $r
 fi
 for k in SESSION_THRESHOLD SHUTDOWN_SECS KIOSK_RELOAD_MIN WAKE_WAIT; do V[$k]=$((10#${V[$k]})); done
 if [ -n "$PRINT" ]; then
+  # the kiosk account (wifi.sh checking before a try) needs only the answer valid or not: no value, no hash of a
+  # secret (a hash without salt is a password to guess offline)
+  # (OTR_HEALING_KIOSK: the second run that heals, started by this script; sudo drops it from the kiosk's environment)
+  [ -z "$KIOSK" ] && [ -z "${OTR_HEALING_KIOSK:-}" ] || exit 0
   for k in $(cfg_keys); do echo "$k=${V[$k]}"; done
   # secrets as a hash: central-apply.sh compares them, nobody can read them back (the kiosk user may run this)
   hs(){ [ -n "$1" ] && printf '%s' "$1" | sha256sum | cut -c1-64; }
