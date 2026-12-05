@@ -1,0 +1,52 @@
+name: Translation
+description: A new language, or a better one, for the devices and/or the manager
+labels: [translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! GitHub takes no `.sh` or `.psd1` attachments, so send your files in a `.zip`: the manager makes it
+        with *Settings > The site > Send to the project*. The zip holds the device file (`xx.sh`, a translation of
+        `rootfs/opt/openthinrdp/lang/en.sh`) and/or the manager file (`xx.psd1`, a translation of `lang\en.psd1` of the
+        manager). The files are read as text and checked: [the rules](https://github.com/OpenThinRdp/openthinrdp/blob/main/docs/configuration.md#languages).
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: Its name and its two-letter code, for example Português (pt)
+    validations:
+      required: true
+  - type: dropdown
+    id: files
+    attributes:
+      label: Which files
+      options:
+        - The devices (xx.sh)
+        - The manager (xx.psd1)
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: attach
+    attributes:
+      label: The files (.zip)
+      description: Drag the .zip here (made by the manager, or by hand with xx.sh and/or xx.psd1 in it)
+    validations:
+      required: true
+  - type: input
+    id: tested
+    attributes:
+      label: Tested on
+      description: The versions, and where you tried it (a device, a virtual machine, the manager)
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Words you were not sure about, texts too long for their place, anything else
+  - type: checkboxes
+    id: licence
+    attributes:
+      label: Licence
+      options:
+        - label: I wrote this translation myself and it may be published under the licence of the project
+          required: true

@@ -116,7 +116,8 @@ usage(){
 }
 
 # what went wrong since $1, one line per occurrence: a fixed kind, for FreeRDP the number of its exit code, for a crash
-# the name of the program. Never the text of a message (it holds users and servers)
+# the name of the program. Never the text of a message (it holds users and servers). The check after saving the
+# settings that finds the computer answering (rdp-answers) is the good outcome, not a problem.
 problems(){
   local from i last
   from=$(date -d "@$1" '+%Y-%m-%d %H:%M:%S')
@@ -130,7 +131,7 @@ problems(){
     -e 's/.*session of .* DROPPED after .*, code ([0-9]+)\): .*/session-dropped \1/p' \
     -e 's/.*session of .* dropped after .* before the desktop was ready \(code ([0-9]+)\).*/dropped-before-desktop \1/p' \
     -e 's/.*connection check of .*: (name|off|rdp-off|far|rdp-answers)$/cannot-connect \1/p' \
-    -e 's/.*connection check after saving: (name|off|rdp-off|far|rdp-answers)$/setup-check \1/p' \
+    -e 's/.*connection check after saving: (name|off|rdp-off|far)$/setup-check \1/p' \
     -e 's/.*connected after the connection help \(([a-z-]+)\).*/connected-after-help \1/p' \
     -e 's/.*sign-in refused for .* \(code ([0-9]+)\).*/sign-in-refused \1/p' \
     -e 's/.*software update .* FAILED.*/update-failed/p' \

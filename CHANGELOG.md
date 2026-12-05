@@ -5,6 +5,22 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.3.17 (unreleased)
+
+- **Languages from the management folder** (#258): a translation can be tried, or used, without building an image.
+  Put `xx.sh` in `config\lang` of the management folder (or, with manager 1.1.17, *Settings > The site > Add a
+  language for the devices*): every device takes it at its next report and lists it in its settings as *not
+  signed*. The language list of the settings is now built from the files, each with the name it gives itself.
+- Language files are read as text and **never run**, and a file from the folder is taken only when it holds nothing
+  but texts: one with a command, a `$` or a backtick, markup other than `<b>` `<small>` `<code>`, or no name is
+  refused whole, with the reason in the events. A text whose `%s` are not those of English stays English. A
+  language of the image is replaced from the folder only by a file signed with the key of the site. The rules:
+  [docs/configuration.md](docs/configuration.md#languages). A *Translation* issue form to send one to the project.
+- A language with no file on the device gives English instead of rejecting all the central settings.
+- The hardware test of a new device no longer says "Broker or PC: FAIL" before anything is set.
+- Dutch: a broken bold mark in the "virtual machine not available" message.
+- **Security**: several hardening fixes (details after devices are updated).
+
 ## 0.3.16 (2026-12-04)
 
 - **German and French interface** (`LANGUAGE=de`, `LANGUAGE=fr`), the first translations from people outside the
@@ -612,7 +628,7 @@ with a webcam.
 - **A narrow window works**: the column of the pages keeps only its icons under 1200 points, the group links sit
   under the count instead of over it, the note of the site is never cut, the help under the settings has no empty
   title line.
-- **Where a value comes from, said right**: a value set by the group of the device reads *group Pesa*, no longer
+- **Where a value comes from, said right**: a value set by the group of the device reads *group Sales*, no longer
   *common settings*; the others read *site* or *local*.
 
 ## 0.2.9 (2026-10-21)

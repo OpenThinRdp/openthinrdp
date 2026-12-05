@@ -412,7 +412,7 @@ combo(){ local cur=$1 i out=""; local -n vs=$2 ls=$3; local seen=0
   for i in "${!vs[@]}"; do out+="${out:+!}$([ "${vs[$i]}" = "$cur" ] && echo '^')${ls[$i]}"; [ "${vs[$i]}" = "$cur" ] && seen=1; done
   # a value the list does not know stays in the list as itself: yad would select the first entry and unlabel() would give
   # it back, so a Save wrote a value the device did not have (a language of a newer version, a mode of a newer manager)
-  # (soso192). An empty value is the first entry, as before
+  # (#201). An empty value is the first entry, as before
   [ $seen = 1 ] || [ -z "$cur" ] || out+="${out:+!}^${cur}"
   echo "$out"; }
 # unlabel LABEL VALUES_ARRAY LABELS_ARRAY: the value behind a label chosen in a combo
@@ -612,7 +612,7 @@ settings_dialog(){
   wli=$(wifi_nics | head -1)
   if [ -z "$wli" ]; then wst=$L_WIFI_NONE
   # iw is in /usr/sbin, outside the path of the kiosk user: the line said "not connected" on a connected Wi-Fi.
-  # One %s in the text (the name): the signal is added after it (soso192)
+  # One %s in the text (the name): the signal is added after it (#201)
   elif /usr/sbin/iw dev "$wli" link 2>/dev/null | grep -q Connected; then
     wst=$(printf "$L_WIFI_CONNECTED" "$(/usr/sbin/iw dev "$wli" link | sed -n 's/^[[:space:]]*SSID: //p')")
     wst="$wst · $(/usr/sbin/iw dev "$wli" link | sed -n 's/^[[:space:]]*signal: //p')"
@@ -1288,8 +1288,8 @@ session(){
     # page the countdown would have switched the device off)
     if [ -f /tmp/kiosk.desktop ] && ! { [ "$ec" = 1 ] && [ "$d" -lt 20 ]; }; then
       # A VM that is still booting or finishing an update accepts the session and drops it after ~22 s with the
-      # desktop never activated (ERRCONNECT_ACTIVATION_TIMEOUT; VM-MARIA 13/10/2026 after a feature update, 7 times
-      # in a row). The first one is retried at once, from the second on it is the wait for Windows; during the wait
+      # desktop never activated (ERRCONNECT_ACTIVATION_TIMEOUT; seen 7 times in a row after a Windows feature update).
+      # The first one is retried at once, from the second on it is the wait for Windows; during the wait
       # any early drop is part of it.
       if [ "$d" -lt 90 ] && ! deliberate "$ec" && { [ $vmwait -gt 0 ] || grep -q 'ERRCONNECT_ACTIVATION_TIMEOUT' /tmp/kiosk.log; }; then
         vmfails=$((vmfails+1))
@@ -1317,7 +1317,7 @@ session(){
     fi
     LAST_EC=$ec; LAST_ERR=$(err_class "$ec")
     # the broker answered and the VM refused twice in a row: it is restarting or updating, wait for it instead of
-    # spending the attempts (VM-MARIA 13/10/2026: 16 attempts and "desktop not available" during a Windows update)
+    # spending the attempts (16 attempts and "desktop not available" were seen during a Windows update)
     if [ "$LAST_ERR" = vm ]; then vmfails=$((vmfails+1)); else vmfails=0; fi
     if [ $vmwait -gt 0 ] || [ $vmfails -ge 2 ]; then
       [ $vmwait -eq 0 ] && ev "attempt $att for $U on $B failed after ${d}s (code $ec, $LAST_ERR): $(grep -m1 -E '\[ERROR\]' /tmp/kiosk.log | sed 's/.*\] - //' | cut -c1-150)"
@@ -1384,7 +1384,7 @@ power_off(){
   fi
   # apply.sh writes /etc/network/interfaces and the other files of the system in the background: switching off in the
   # middle of one of them is how a device comes back with a half-written file (no Wi-Fi, settings that look lost). Wait
-  # for its lock, then flush what is on the disk. 10 s at most: a power off must not hang on a stuck script. (soso192;
+  # for its lock, then flush what is on the disk. 10 s at most: a power off must not hang on a stuck script. (#201;
   # the lock opened for reading: the file is root's, this runs as the kiosk user, and flock needs no more)
   local i
   if [ -r /run/openthinrdp-apply.lock ]; then

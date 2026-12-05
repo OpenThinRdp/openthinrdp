@@ -101,7 +101,7 @@ screen**, **Logo and background...**, **Software version...**. Under it:
 **Export...** over the list writes every device with its state, addresses, hardware, peripherals and inventory to a
 CSV file Excel opens as a table (UTF-8, the list separator of your PC). **Manage groups... > Rules...** places the
 new devices by themselves: a device that is in no group goes to the group of the first rule it matches, by its
-network (`192.168.5.0/24`), its name (`CASSA*`) or its model (`*OptiPlex 3000*`). A device you moved by hand stays
+network (`192.168.5.0/24`), its name (`SHOP*`) or its model (`*OptiPlex 3000*`). A device you moved by hand stays
 where it is. The rules are applied by the manager of an administrator, and each move goes to the change log.
 
 ## Peripherals and inventory

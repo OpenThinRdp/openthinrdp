@@ -1,8 +1,12 @@
 # OpenThinRDP interface texts: English (also the fallback for any string missing from a translation).
-# Strings with %s are printf formats. Markup: <b>bold</b>, <small>small</small>, \n new line.
+# Strings with %s are printf formats. Markup: <b>bold</b>, <small>small</small>, <code>code</code>, \n new line.
 # To add a language: copy this file to <code>.sh (two letters), translate the right side and L_LANG_NAME, then try it:
-# put it in config\lang of the management folder (or Settings in the manager): the devices take it at their next
-# report. The file is read as text, never run: only lines KEY="text".
+# put it in config\lang of the management folder (in the manager: Settings > The site > Add a language for the
+# devices): the devices take it at their next report and list it as "not signed". It is read as text, never run.
+# The rules (docs/configuration.md#languages): only lines KEY="text", comments and empty lines; no $ and no backtick;
+# a " inside a text written \"; markup only <b> <small> <code>; L_LANG_NAME present; 128 KB at most. A file that
+# breaks one is refused whole, with the reason in the events of the device. A text with other %s than English
+# stays English, a key this version does not have is ignored. To share it with everybody: a "Translation" issue.
 
 # the name of the language, in the language itself, in the list of the settings
 L_LANG_NAME="English"

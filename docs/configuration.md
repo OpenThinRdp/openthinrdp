@@ -374,7 +374,7 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 
 | Key | Default | Meaning |
 |---|---|---|
-| `LANGUAGE` | `en` | `en`, `de`, `fr`, `it`, `nl`, `zh` (Simplified Chinese; any file in `/opt/openthinrdp/lang/`). A translation that misses a string falls back to English. The Chinese font is in every image (`fonts-wqy-microhei`) |
+| `LANGUAGE` | `en` | `en`, `de`, `fr`, `it`, `nl`, `zh` (Simplified Chinese), or a language added in the management folder (see [Languages](#languages)). A translation that misses a string falls back to English; a language with no file on the device (not there yet, or refused) gives English, and the rest of the settings is still applied. The Chinese font is in every image (`fonts-wqy-microhei`) |
 | `KEYBOARD` | `us` | X11 layout, e.g. `us`, `it`, `de`, `cn`. `cn` is a US keyboard with Chinese labels (the Chinese input method runs inside the Windows session). The text installer always gets `us` as its console keymap |
 | `TITLE` | `Remote desktop` | window titles |
 | `LOGO` | `/opt/openthinrdp/branding/logo.png` | logo in the dialogs. A logo in the management folder wins, see [management.md](management.md#logo-and-background-picture) |
@@ -384,3 +384,36 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 
 `HOSTNAME`, `DEFAULT_USER`, `NETMODE` and `IPADDR` identify a device: in central settings they are accepted
 only in `config\<hostname>.conf`, never in `config\common.conf`.
+
+### Languages
+
+The texts of the device are in `/opt/openthinrdp/lang/<code>.sh`, one file per language, `en.sh` the base of all of
+them. A new language, or one you are translating, can be tried without building an image: put the file in
+`config\lang\<code>.sh` of the management folder (in the manager: *Settings > The site > Add a language for the
+devices*). Every device takes it at its next report, lists it in its settings as *not signed* and can use it with
+`LANGUAGE=<code>`. A file deleted from the folder goes from the devices too (not with `CONFIG_SIGNED=required`:
+there only a signed file changes the settings).
+
+A language file is read as text and never run. A file from the folder is taken only when it holds nothing but texts;
+otherwise it is refused whole, and the reason is in the events of the device (and in the manager):
+
+| Rule | Refused with |
+|---|---|
+| The name: two lowercase letters, not `en` | `the name must be the two letters of the language, as pt.sh` |
+| UTF-8, at most 128 KB, lines of at most 4096 bytes | `not UTF-8 text`, `larger than 128 KB`, `line N is longer than 4096 bytes` |
+| Only `KEY="text"` lines (`L_...` or `V_...`), comments (`#`) and empty lines | `line N is not KEY="text" (looks like a command)` |
+| No `$` and no backtick in a text | `` line N: $ or ` (an attempt to run commands) `` |
+| A `"` inside a text written `\"` | `line N: a " not written as \" (the text would end there)` |
+| No control characters (a tab is fine) | `line N: a control character` |
+| Markup only `<b>`, `<small>`, `<code>` | `line N: markup <x> not allowed (only <b>, <small>, <code>)` |
+| `L_LANG_NAME="..."`, the name of the language in itself | `the line L_LANG_NAME="..." with the name of the language is missing` |
+
+Not a reason to refuse it, said in the events: a key this version does not have is ignored (a translation made for
+another version), and a text whose `%s`/`%d` are not as many as in English stays English (a missing `%s` would show
+the wrong value). A language of the image (`de`, `fr`, `it`, `nl`, `zh`) can be replaced from the folder only by a
+file signed with the key of the site, or by the same text: whoever can write in the folder must not change the
+words of the device's own languages.
+
+To give a translation to everybody: open a *Translation* issue in this repository and drag into it a `.zip` with the
+file (and the manager file `lang\<code>.psd1`, if you translated it): *Settings > The site > Send to the project* of
+the manager makes it. GitHub takes no `.sh` or `.psd1` attachments.

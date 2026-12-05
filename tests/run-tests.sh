@@ -61,7 +61,9 @@ ok "threshold out of range refused" '! check x "SESSION_THRESHOLD=200"'
 ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
 ok "bad USB id refused" '! check x "USB_REDIRECT=1eaf:00x9"'
-ok "unknown language refused" '! check x "LANGUAGE=xx"'
+ok "a language code that is not two letters refused" '! check x "LANGUAGE=x1" && ! check x "LANGUAGE=xyz"'
+# a language with no file here (central settings ahead of the language files): English, said in the events (0.3.17)
+ok "a language with no file on the device: saved as English, not refused" 'printf "LANGUAGE=xx\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "LANGUAGE=en"'
 ok "Dutch accepted" 'check x "LANGUAGE=nl"'
 ok "German accepted" 'check x "LANGUAGE=de"'
 ok "French accepted" 'check x "LANGUAGE=fr"'
@@ -71,15 +73,45 @@ printf 'L_SIGNIN="a $(touch /tmp/otr-pwn1) `touch /tmp/otr-pwn2` \$HOME \\"q\\""
 ok "language files: \$(...) and backticks stay text, nothing runs, no other variable is set, keys outside en.sh are ignored" '( OTR_LANG_KEYS=(); otr_lang_read $OTR/lang/en.sh; otr_lang_read /tmp/otr-evil.sh keys; [ "$L_SIGNIN" = "a \$(touch /tmp/otr-pwn1) \`touch /tmp/otr-pwn2\` \$HOME \"q\"" ] && [ "$PATH" != /nowhere ] && [ "$OTR" = /opt/openthinrdp ] && [ -z "${L_NOT_A_KEY+x}" ] && [ "$L_CONNECT" != "" ] ) && ! ls /tmp/otr-pwn* >/dev/null 2>&1'
 ok "every language of the image names itself (L_LANG_NAME) and has its days and months on the sign-in screen; the list of the settings comes from the files" '( for f in $OTR/lang/*.sh; do c=$(basename $f .sh); grep -q "^L_LANG_NAME=\"..*\"$" $f || { echo "no L_LANG_NAME: $c"; exit 1; }; [ $c = en ] || grep -q "^ *\(DAYS = {\)\?.$c.: (" $OTR/ui.py || { echo "missing in ui.py: $c"; exit 1; }; otr_langs | grep -qx $c || exit 1; done; [ "$(otr_lang_name de)" = Deutsch ] && grep -q "done < <(otr_langs)" $OTR/kiosk.sh && ! grep -q "local -a LNV=(en " $OTR/kiosk.sh )'
 mkdir -p $OTR_LIB/lang; sed 's/^L_LANG_NAME=.*/L_LANG_NAME="Esperanto"/; s/^L_SIGNIN=.*/L_SIGNIN="Ensaluti"/' $OTR/lang/en.sh > $OTR_LIB/lang/eo.sh; cp $OTR/lang/it.sh $OTR_LIB/lang/it.sh
-ok "a language of the management folder: in the list as not signed, accepted by LANGUAGE, its texts used; the same bytes as the image's is signed" '[ "$(otr_lang_file eo)" = $OTR_LIB/lang/eo.sh ] && ! otr_lang_signed eo && otr_lang_signed it && otr_lang_signed de && otr_langs | grep -qx eo && [ "$(otr_lang_name eo)" = Esperanto ] && check x "LANGUAGE=eo" && ! check x "LANGUAGE=xx" && ( printf "LANGUAGE=eo\n" > $OTR_CONF; otr_lang; [ "$L_SIGNIN" = Ensaluti ] && [ "$L_CONNECT" = Connect ] )'
+ok "a language of the management folder: in the list as not signed, accepted by LANGUAGE, its texts used; the same bytes as the image's is signed" '[ "$(otr_lang_file eo)" = $OTR_LIB/lang/eo.sh ] && ! otr_lang_signed eo && otr_lang_signed it && otr_lang_signed de && otr_langs | grep -qx eo && [ "$(otr_lang_name eo)" = Esperanto ] && check x "LANGUAGE=eo" && ! check x "LANGUAGE=e1" && ( printf "LANGUAGE=eo\n" > $OTR_CONF; otr_lang; [ "$L_SIGNIN" = Ensaluti ] && [ "$L_CONNECT" = Connect ] )'
+printf 'LANGUAGE=xx\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
+ok "a language with no file, saved: English, and the events say which one was missing" '[ "$(cfg LANGUAGE)" = en ] && grep -q "settings: language xx has no file on this device (not in the image, not in config.lang of the management folder): English" $OTR_EVENTS'
 : > $OTR_CONF; rm -rf $OTR_LIB/lang
-# report.sh: the copy from the folder, with its own signature check and the removal of a file gone
-LS=$(sed -n '/# languages of the management folder (config.lang.xx.sh, #258)/,/language \$c removed from the management folder/p' $OTR/report.sh; echo "    done")
-ok "report.sh: languages of the management folder copied without CR and BOM, a bad name or en skipped, unsigned ones not taken with CONFIG_SIGNED=required, a file gone removed" '( MNT=$(mktemp -d); mkdir -p $MNT/config/lang; ev(){ echo "$*" >> /tmp/otr-langev; }; : > /tmp/otr-langev; unsigned(){ [ "${2:-}" = ok ] || echo "unsigned $1" >> /tmp/otr-langev; }
-  printf "\xEF\xBB\xBFL_SIGNIN=\"Ensaluti\"\r\n" > $MNT/config/lang/eo.sh; cp $OTR/lang/en.sh $MNT/config/lang/en.sh; cp $OTR/lang/en.sh $MNT/config/lang/EVIL.sh; cp $OTR/lang/de.sh $MNT/config/lang/de.sh
-  signed_ok(){ true; }; eval "$LS"; [ "$(cat $OTR_LIB/lang/eo.sh)" = "L_SIGNIN=\"Ensaluti\"" ] && [ ! -e $OTR_LIB/lang/en.sh ] && [ ! -e $OTR_LIB/lang/EVIL.sh ] && otr_lang_signed de && grep -q "language eo from the management folder (not signed)" /tmp/otr-langev || exit 1
-  printf "L_SIGNIN=\"Changed\"\n" > $MNT/config/lang/eo.sh; signed_ok(){ false; }; eval "$LS"; grep -q "^L_SIGNIN=\"Ensaluti\"" $OTR_LIB/lang/eo.sh && grep -q "unsigned config/lang/eo.sh" /tmp/otr-langev || exit 1
-  rm $MNT/config/lang/eo.sh; eval "$LS"; [ ! -e $OTR_LIB/lang/eo.sh ] && grep -q "language eo removed" /tmp/otr-langev; r=$?; rm -rf $MNT $OTR_LIB/lang /tmp/otr-langev; exit $r )'
+# the checks of a language file before it is taken (otr_lang_check): every language of the image passes as it is; a
+# file with anything but texts is refused with the reason, the first one found
+ok "language check: every language of the image passes, with no note" '( for f in $OTR/lang/*.sh; do c=$(basename $f .sh); [ $c = en ] && c=""; o=$(otr_lang_check $f $c) || { echo "$f: $o"; exit 1; }; [ -z "$o" ] || { echo "$f: $o"; exit 1; }; done )'
+LC=$(mktemp -d); N='L_LANG_NAME="Test"'
+lc(){ printf '%s\n' "$N" "$@" > $LC/xx.sh; otr_lang_check $LC/xx.sh xx; }
+lcb(){ local o; o=$(lc "${@:2}") && return 1; [ "$o" = "$1" ] || { echo "got: $o"; return 1; }; }
+ok "language check: a wrong name, or en, refused" '[ "$(otr_lang_check $OTR/lang/it.sh IT)" = "the name must be the two letters of the language, as pt.sh (en is the image'"'"'s)" ] && ! otr_lang_check $OTR/lang/it.sh en >/dev/null && ! otr_lang_check $OTR/lang/it.sh xyz >/dev/null && [ "$(otr_lang_check $LC/none.sh xx)" = "no such file" ]'
+ok "language check: larger than 128 KB, not UTF-8, a line too long" '{ echo "$N"; head -c 140000 /dev/zero | tr "\0" "#"; } > $LC/xx.sh; [ "$(otr_lang_check $LC/xx.sh xx)" = "larger than 128 KB" ] && printf "L_LANG_NAME=\"\xff\xfe\"\n" > $LC/xx.sh && [ "$(otr_lang_check $LC/xx.sh xx)" = "not UTF-8 text" ] && lcb "line 2 is longer than 4096 bytes" "L_SIGNIN=\"$(head -c 5000 /dev/zero | tr "\0" a)\""'
+ok "language check: a command, \$( ), backticks, a variable refused, nothing runs" 'lcb "line 2 is not KEY=\"text\" (looks like a command)" "touch /tmp/otr-pwnc" && lcb "line 2 is not KEY=\"text\" (looks like a command)" "PATH=\"/tmp\"" && lcb "line 2: \$ or \` (an attempt to run commands)" "L_SIGNIN=\"\$(touch /tmp/otr-pwnc)\"" && lcb "line 2: \$ or \` (an attempt to run commands)" "L_SIGNIN=\"\`id\`\"" && lcb "line 2: \$ or \` (an attempt to run commands)" "L_SIGNIN=\"\$HOME\"" && lcb "line 2 is not KEY=\"text\" (looks like a command)" "L_SIGNIN=\"a\"; touch /tmp/otr-pwnc" && [ ! -e /tmp/otr-pwnc ]'
+ok "language check: a bare quote, a control character, markup other than <b> <small> <code> refused" 'lcb "line 2: a \" not written as \\\" (the text would end there)" "L_SIGNIN=\"a\" \"b\"" && lcb "line 2: a control character" "L_SIGNIN=\"a$(printf "\033")[31mb\"" && lcb "line 2: markup <img src=x onerror=y> not allowed (only <b>, <small>, <code>)" "L_SIGNIN=\"<img src=x onerror=y>\"" && lcb "line 2: markup <a not allowed (only <b>, <small>, <code>)" "L_SIGNIN=\"x <a\"" && lc "L_SIGNIN=\"<b>a</b> <small>b</small> <code>c</code> \\\"q\\\" 50%% %s\"" >/dev/null'
+ok "language check: the name of the language missing refused" '( N="# no name"; lcb "the line L_LANG_NAME=\"...\" with the name of the language is missing" "L_SIGNIN=\"x\"" )'
+K=$(grep -m1 -oE '^L_[A-Z0-9_]+="[^"]*%s' $OTR/lang/en.sh | cut -d= -f1)
+ok "language check: keys this version does not have and texts with other %s are only notes, the file is taken" 'o=$(lc "L_NOT_A_KEY=\"x\"" "$K=\"no place for the name\"") && [ "$o" = "$(printf "keys this version does not have, ignored: L_NOT_A_KEY\ntexts kept in English (not the same %%s as English): %s" "$K")" ]'
+ok "language files: a text with other %s than English is not read, the English one stays (no printf of a wrong text)" '( OTR_LANG_KEYS=(); otr_lang_read $OTR/lang/en.sh; e=${!K}; printf "%s\n" "$K=\"no place for the name\"" > $LC/xx.sh; otr_lang_read $LC/xx.sh keys; [ "${!K}" = "$e" ] )'
+rm -rf $LC; unset -f lc lcb
+# report.sh: the copy from the folder, with its own checks and signature, and the removal of a file gone. The helpers of
+# report.sh as they are (take, once, signed_ok); only the signature itself stands in (a .sig next to the file)
+HS=$(sed -n '/^    sig_ok(){ \[ -s/,/^      cp "\$MNT\/\$1" "\$d"/p' $OTR/report.sh)
+LS=$(sed -n '/# Languages of the management folder (config.lang.xx.sh, #258)/,/language \$c removed from the management folder/p' $OTR/report.sh; echo "    done")
+ok "report.sh: every file of the folder is copied first into a directory of root and used there; a file that cannot be copied gives nothing" '( MNT=$(mktemp -d); mkdir -p $MNT/config; echo a > $MNT/config/x.conf; echo s > $MNT/config/x.conf.sig; SIGNED=0; SK=/nonexistent; eval "$HS"; f=$(take config/x.conf) && [ "${f%/*}" = "$PRIV" ] && [ "$(stat -c %u:%a $PRIV)" = 0:700 ] && [ "$(cat $f)" = a ] && [ "$(cat $f.sig)" = s ] && echo b > $MNT/config/x.conf && [ "$(cat $f)" = a ] && ! take config/none.conf >/dev/null; r=$?; rm -rf $MNT; exit $r )'
+ok "report.sh: languages of the folder copied without CR and BOM, checked, an image language changed only signed, refused ones said once with the reason, a bad name or en skipped" '( MNT=$(mktemp -d); L=$MNT/config/lang; mkdir -p $L; E=/tmp/otr-langev; : > $E; ev(){ echo "$*" >> $E; }; SIGNED=0; SK=/nonexistent; eval "$HS"; unsigned(){ [ "${2:-}" = ok ] || echo "unsigned $1" >> $E; }; sig_ok(){ [ -f "$1.sig" ]; }
+  printf "\xEF\xBB\xBFL_LANG_NAME=\"Esperanto\"\r\nL_SIGNIN=\"Ensaluti\"\r\nL_NOT_A_KEY=\"x\"\r\n" > $L/eo.sh; cp $OTR/lang/en.sh $L/en.sh; cp $OTR/lang/en.sh $L/EVIL.sh; cp $OTR/lang/de.sh $L/de.sh
+  sed "s/^L_SIGNIN=.*/L_SIGNIN=\"Changed\"/" $OTR/lang/fr.sh > $L/fr.sh; printf "L_LANG_NAME=\"P\"\nL_SIGNIN=\"\$(touch /tmp/otr-pwnl)\"\n" > $L/pt.sh
+  eval "$LS"; [ "$(cat $OTR_LIB/lang/eo.sh)" = "$(printf "L_LANG_NAME=\"Esperanto\"\nL_SIGNIN=\"Ensaluti\"\nL_NOT_A_KEY=\"x\"")" ] && [ ! -e $OTR_LIB/lang/en.sh ] && [ ! -e $OTR_LIB/lang/EVIL.sh ] && otr_lang_signed de && [ ! -e $OTR_LIB/lang/fr.sh ] && [ ! -e $OTR_LIB/lang/pt.sh ] && [ ! -e /tmp/otr-pwnl ] || { echo files; exit 1; }
+  grep -qx "language eo from the management folder (not signed)" $E && grep -qx "language eo: keys this version does not have, ignored: L_NOT_A_KEY" $E && grep -qx "language fr: a language of the image is replaced only by a signed file" $E && grep -qxF "language pt from the management folder refused: line 2: \$ or \` (an attempt to run commands)" $E || { cat $E; exit 1; }
+  eval "$LS"; [ $(grep -c "^language fr: a language of the image" $E) = 1 ] && [ $(grep -c "^language pt from the management folder refused" $E) = 1 ] || { echo "said twice"; exit 1; }
+  touch $L/fr.sh.sig; eval "$LS"; grep -q "^L_SIGNIN=\"Changed\"" $OTR_LIB/lang/fr.sh && grep -qx "language fr from the management folder" $E || { echo "signed fr"; exit 1; }
+  printf "L_LANG_NAME=\"E\"\nrm -rf /\n" > $L/eo.sh; eval "$LS"; [ ! -e $OTR_LIB/lang/eo.sh ] && grep -qx "language eo from the management folder refused: line 2 is not KEY=\"text\" (looks like a command)" $E; r=$?
+  for c in eo fr pt de; do rm -f $OTR_LIB/said-$(printf lang-$c | md5sum | cut -c1-8); done; rm -rf $MNT $OTR_LIB/lang $E; exit $r )'
+ok "report.sh: with CONFIG_SIGNED=required an unsigned language is not taken and a file gone stays; without, a file gone goes" '( MNT=$(mktemp -d); L=$MNT/config/lang; mkdir -p $L; E=/tmp/otr-langev; : > $E; ev(){ echo "$*" >> $E; }; SIGNED=0; SK=/nonexistent; eval "$HS"; unsigned(){ [ "${2:-}" = ok ] || echo "unsigned $1" >> $E; }; sig_ok(){ [ -f "$1.sig" ]; }
+  printf "L_LANG_NAME=\"Esperanto\"\nL_SIGNIN=\"Ensaluti\"\n" > $L/eo.sh; printf "L_LANG_NAME=\"Ido\"\n" > $L/io.sh; touch $L/io.sh.sig; SIGNED=1; eval "$LS"
+  [ ! -e $OTR_LIB/lang/eo.sh ] && grep -qx "unsigned config/lang/eo.sh" $E && grep -qx "language io from the management folder" $E || { cat $E; exit 1; }
+  rm $L/io.sh $L/io.sh.sig; eval "$LS"; [ -e $OTR_LIB/lang/io.sh ] || { echo "io gone with signing on"; exit 1; }
+  SIGNED=0; eval "$LS"; [ ! -e $OTR_LIB/lang/io.sh ] && grep -qx "language io removed from the management folder" $E && [ -e $OTR_LIB/lang/eo.sh ]; r=$?
+  for c in eo io; do rm -f $OTR_LIB/said-$(printf lang-$c | md5sum | cut -c1-8); done; rm -rf $MNT $OTR_LIB/lang $E; exit $r )'
 # the remote computer or broker: name:port too, the fallbacks and the other computers the same way (#182)
 ok "computer or broker: name:port and address:port accepted, also among the fallbacks" 'check x "BROKER=pc.example.test:3390" && check x "BROKER=192.0.2.10:3390" && check x "BROKER_FALLBACK=rdcb2.example.test:3391 192.0.2.11" && check x "$(printf "SETUP=workgroup\nBROKER=192.0.2.10:3390")"'
 ok "computer or broker: port 0, a port above 65535, an empty port and two colons refused" '! check x "BROKER=pc.example.test:0" && ! check x "BROKER=pc.example.test:65536" && ! check x "BROKER=pc.example.test:" && ! check x "BROKER=a:b:3390" && ! check x "BROKER_FALLBACK=rdcb2.example.test:x" && ! check x "CONNECTIONS=pc2:99999"'
@@ -96,6 +128,7 @@ ok "screen: scale 150 and 150% kept, 300 and garbage become auto" 'printf "DISPL
 ST=$($OTR/selftest.sh 2>/dev/null)
 ok "selftest.sh: a report with its counts and its sections" 'echo "$ST" | grep -qE "^[0-9]+ OK, [0-9]+ warnings, [0-9]+ problems" && echo "$ST" | grep -q "^### Network" && echo "$ST" | grep -q "^### Remote desktop"'
 ok "selftest.sh: no IPv4 or MAC address in the report (and it never prints the host name)" '! echo "$ST" | grep -qE "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}" && ! grep -q hostname /src/rootfs/opt/openthinrdp/selftest.sh'
+ok "selftest.sh: no broker set yet is a warning, not a problem; host_port of nothing is nothing (it gave \" 3389\")" 'echo "$ST" | grep -qF -- "- \`WARN\` **Broker or PC**: not set yet" && ! echo "$ST" | grep -q "FAIL\` \*\*Broker" && [ -z "$(host_port "")" ]'
 # no folder, updates from the folder: refused without an account, accepted with the account only in the credentials
 # file (devices converted from another system have no MGMT_USER), as found on a production device (#97)
 ok "no folder and no account: folder updates refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
@@ -524,7 +557,7 @@ ok "computer or broker: an address that is no IPv6 address is refused (a:b:c, tw
 # the message says which value it refused: "Broker not valid" alone said nothing on the phone
 ok "broker refused: the message names the value" 'printf "BROKER=not a host\n" > "$T"; $OTR/save-config.sh "$T" 2>&1 | grep -q "Broker not valid.*not a host"'
 # the messages are printed with %s, not %b: a backslash in a refused value no longer cuts what follows it
-ok "save-config: a backslash in a refused value does not cut the messages after it" 'printf "BROKER_FALLBACK=x\\\\c\nLANGUAGE=xx\n" > "$T"; $OTR/save-config.sh "$T" 2>&1 | grep -q "Language not available"'
+ok "save-config: a backslash in a refused value does not cut the messages after it" 'printf "BROKER_FALLBACK=x\\\\c\nLANGUAGE=x1\n" > "$T"; $OTR/save-config.sh "$T" 2>&1 | grep -q "Language not available"'
 # echo treated "-n" as an option and printed nothing: POWER_ON_DAYS=-n was accepted as all days
 ok "days: a value that looks like an echo option is refused, not read as all days" '! check x "POWER_ON_DAYS=-n"'
 # cfg() drops the spaces around a value, as save-config.sh does: a site.conf edited on Windows must still apply
@@ -1021,6 +1054,8 @@ ok "anonymous data: a UDP stall and a power off in a session are kinds of their 
   echo "$n connected after the connection help (rdp-off)"; } > $OTR_EVENTS
 SP=$($OTR/stats.sh --print | grep "^otr_errors")
 ok "anonymous data: cannot-connect, setup-check, sign-in-refused and connected-after-help by kind; no computer, no user" 'has_all "$SP" otr_errors e_cannot_connect=1 "detail=cannot-connect rdp-off" e_setup_check=1 "detail=setup-check name" e_sign_in_refused=1 "detail=sign-in-refused 134" e_connected_after_help=1 "detail=connected-after-help rdp-off" && ! printf "%s\n" "$SP" | grep -qi "192.0.2\|mario"'
+echo "$n connection check after saving: rdp-answers" > $OTR_EVENTS
+ok "anonymous data: the check after saving that finds the computer answering is the good outcome, not a problem" '! $OTR/stats.sh --print | grep -q "setup-check"'
 # the first desktop of the device: once, with the minutes from its first start, the attempts that failed and the help
 # seen; a device that had a desktop before its version (an update) sends nothing; --print changes nothing
 FS=/var/lib/openthinrdp/stats-first-connection; rm -f $FS
@@ -1135,8 +1170,8 @@ ok "jobs: forced, a restart goes also with a session open (after the warning the
 pkill -P $XP; kill $XP 2>/dev/null; wait $XP 2>/dev/null
 printf 'j3|%s|daily||restart|%s|0|\n' "$PASTHM" "$ME" > $JF; sched
 ok "jobs: the session ended, the restart that waited runs" 'grep -qx "reboot" $S/systemctl.log && grep -q "^j3=done@" $OTR_LIB/jobs-last'
-echo cassa > $OTR_LIB/central-group-name
-printf 'j5|%s|weekly|%s|update|g:CASSA|0|\nj6|%s|weekly|%s|poweroff|g:cassa|0|\n' "$PASTHM" "$(date -d '-1 min' +%u)" "$PASTHM" "$(date -d '+1 day' +%u)" > $JF; sched
+echo shop > $OTR_LIB/central-group-name
+printf 'j5|%s|weekly|%s|update|g:SHOP|0|\nj6|%s|weekly|%s|poweroff|g:shop|0|\n' "$PASTHM" "$(date -d '-1 min' +%u)" "$PASTHM" "$(date -d '+1 day' +%u)" > $JF; sched
 ok "jobs: a group by its name (any case), on its days only; an update job asks now, past the window and the 3 hours; the results of jobs gone from the file dropped" 'grep -q "start --no-block openthinrdp-report.service" $S/systemctl.log && ! grep -q poweroff $S/systemctl.log && [ -f /run/openthinrdp-update-now ] && grep -q "^j5=done@" $OTR_LIB/jobs-last && ! grep -q "^j[34]=" $OTR_LIB/jobs-last'
 rm -f $OTR_LIB/central-group-name /run/openthinrdp-update-now
 printf 'j7|%s|once||restart|*|0|\n' "$(date -d '-4 hours' '+%Y-%m-%d %H:%M')" > $JF; sched
@@ -1178,7 +1213,7 @@ ok "outside the hours: the hours over midnight (on 22:00, off 06:00)" '( ON=22:0
 ok "outside the hours: the question at the top as high as its text (the width of a wrapped text is its minimum too)" 'grep -q "def fixed(l, text, chars): l.set_width_chars(min(chars, max(len(s) for s in text.split(" $OTR/ui.py && grep -q "tx = fixed(label(TX" $OTR/ui.py'
 sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; rm -f /run/openthinrdp-schedule-boot; : > $OTR_EVENTS
 rm -rf $S
-ok "jobs: copied from the folder only signed as the settings, removed with the file only when signing is off" 'grep -q "if \[ -f \"\$JF\" \] && ! signed_ok \"\$JF\"; then unsigned config/jobs.conf" $OTR/report.sh && grep -q "elif \[ \$SIGNED = 0 \]; then rm -f \"\$OTR_LIB/jobs.conf\"; fi" $OTR/report.sh'
+ok "jobs: copied from the folder only signed as the settings, removed with the file only when signing is off" 'grep -q "elif \[ -n \"\$JF\" \] && ! signed_ok \"\$JF\"; then unsigned config/jobs.conf" $OTR/report.sh && grep -qF "JF=\$(take config/jobs.conf) || JF=keep" $OTR/report.sh && grep -q "elif \[ \$SIGNED = 0 \]; then rm -f \"\$OTR_LIB/jobs.conf\"; fi" $OTR/report.sh'
 # --- the hours of the updates (UPDATE_HOURS), the report for the inventory and the peripherals, the sign-in times
 ok "UPDATE_HOURS: from-to hours or empty" 'printf "UPDATE_HOURS=2-5\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_HOURS=2-5" && printf "UPDATE_HOURS=02:00\n" > "$T" && ! $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
 ok "UPDATE_HOURS: outside the hours a managed device keeps the update downloaded for later; an update job installs at once" 'grep -q "installs between \$a:00 and \$b:00 (UPDATE_HOURS)" $OTR/auto-update.sh && grep -q "find /run/openthinrdp-update-now -mmin -60" $OTR/auto-update.sh'
@@ -1259,7 +1294,7 @@ assert "def icon(kind, size=22, color=None" in s and "def net_icon(kind=" in s a
 c = open("/opt/openthinrdp/lib/common.sh").read(); assert "-gt 127500 ]" in c
 PY'
 ok "logo: the pictures replaced by 0.3.6 are known to install.sh (a device still showing them gets the new ones)" 'grep -q db53949e775da810e22110aaea8c70f927da77d8bd43b5fcbe09a49bc8590366 /src/management/publish/install.sh && grep -q 502303aede93b009d1dd7dfb294478de11da555a7bf8817d0c2d53ea43f05270 /src/management/publish/install.sh'
-# --- 0.3.6: found by soso192 (#201): the device file froze site.conf and the defaults; unknown choices; interfaces
+# --- 0.3.6: found in #201: the device file froze site.conf and the defaults; unknown choices; interfaces
 : > $OTR_CONF; printf 'SHUTDOWN_SECS=10\nDEFAULT_USER=dora\nANON_STATS=full\nTRANSPORT=auto\n' > "$T"
 ok "settings: a value equal to what the device inherits is not written into the device file (site.conf and the defaults keep counting); ANON_STATS always" '$OTR/save-config.sh "$T" >/dev/null 2>&1 && grep -qx "DEFAULT_USER=dora" $OTR_CONF && ! grep -q "^SHUTDOWN_SECS=" $OTR_CONF && ! grep -q "^TRANSPORT=" $OTR_CONF && grep -qx "ANON_STATS=full" $OTR_CONF'
 printf 'SHUTDOWN_SECS=30\n' > $OTR_CONF; printf 'SHUTDOWN_SECS=10\n' > "$T"
@@ -1366,7 +1401,8 @@ mkdir -p /home/kiosk; chown kiosk: /home/kiosk /etc/shells /usr/bin/su /var/log/
 $OTR/fix-owners.sh
 ok "fix-owners: system files of the kiosk back to root, su set-user-ID again, its home and events.log left (#239)" '[ "$(stat -c %u:%g /etc/shells)" = 0:0 ] && [ "$(stat -c %u:%a /usr/bin/su)" = 0:4755 ] && [ "$(stat -c %U /home/kiosk)" = kiosk ] && [ "$(stat -c %U /var/log/openthinrdp/events.log)" = kiosk ] && grep -q "owned by the kiosk account given back to root" $OTR_EVENTS'
 n1=$(grep -c "given back to root" $OTR_EVENTS); $OTR/fix-owners.sh
-ok "fix-owners: nothing to do the second time, no event" '[ "$(grep -c "given back to root" $OTR_EVENTS)" = "$n1" ]'
+# (a /src owned by uid 1000, the kiosk here, is mounted read-only: found every time, the only file then)
+ok "fix-owners: nothing to do the second time, no event" '[ "$(grep -c "given back to root" $OTR_EVENTS)" = "$n1" ] || { [ "$(stat -c %u /src)" = "$(id -u kiosk)" ] && tail -1 $OTR_EVENTS | grep -q "given back to root: 1 (ISO"; }'
 chown root: /var/log/openthinrdp/events.log
 # USB_MODE=list (#245): usb_opt with the devices of the machine replaced
 (
@@ -1379,5 +1415,27 @@ chown root: /var/log/openthinrdp/events.log
 )
 ok "USB_MODE=list: only the listed devices, no auto, no class filter; nothing listed = no USB option; all as before (#245)" '[ "$(cat /tmp/usb.list)" = "/usb:id:aaaa:0001#bbbb:0002" ] && [ ! -s /tmp/usb.empty ] && grep -qx "/usb:auto,id:1111:2222#aaaa:0001,filter:03" /tmp/usb.all'
 ok "USB_MODE=list: no drives unless USB_LOCAL; saved from list or elenco; offered on the screen (#245)" 'grep -qF "[ \"\$(cfg USB_MODE)\" = list ] && [ -z \"\$(cfg USB_LOCAL)\" ] && DRIVES=()" $OTR/kiosk.sh && grep -qF "\"\${DRIVES[@]}\"" $OTR/kiosk.sh && printf "USB_MODE=Elenco\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "USB_MODE=list" && grep -q "USBV=(auto all disks list)" $OTR/kiosk.sh'
+# --- 0.3.17: hardening
+# the session quality in the status comes from a file the kiosk writes: numbers only, never evaluated as code (an
+# array index in bash arithmetic runs $(...) as root)
+QL=$(grep -A1 '^ *Q=(); read -r -a Q < /tmp/kiosk.quality' $OTR/report.sh)
+ok "status: the session quality only from numbers; a quality file with code in it runs nothing and gives no line" '( SU=x; printf "%s\n" "5 x[\$(touch /tmp/otr-pwnq)] 1 1 1 1 1" > /tmp/kiosk.quality; o=$(eval "$QL" 2>&1); [ -z "$o" ] && [ ! -e /tmp/otr-pwnq ] && printf "10 5000 0 1000 26000 0 5\n" > /tmp/kiosk.quality && o=$(eval "$QL") && [ "$o" = "SESSION_QUALITY=50.0 ms 40 kbit/s" ]; r=$?; rm -f /tmp/kiosk.quality /tmp/otr-pwnq; exit $r )'
+ok "sudo: plymouth only to quit keeping the splash (plymouth with other arguments runs commands as root)" 'grep -qF ", /usr/bin/plymouth quit --retain-splash," /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "/usr/bin/plymouth( \*)?(,|[[:space:]]*$)" /src/rootfs/etc/sudoers.d/openthinrdp && grep -qF "sudo -n /usr/bin/plymouth quit --retain-splash" $OTR/kiosk.sh && { ! command -v visudo >/dev/null || visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp; }'
+ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" 'grep -q -- "--bootappend-live \".* username=kiosk noroot " /src/image/lb/inside.sh'
+BL=$(sed -n '/^# The live system gives its user sudo for everything/,/gpasswd -d/p' $OTR/boot.sh)
+ok "boot: the sudo of the live system taken from the kiosk account (a stick with persistence from before noroot), other lines left" '( mkdir -p /etc/sudoers.d; printf "kiosk ALL=(ALL) NOPASSWD: ALL\n" > /etc/sudoers.d/live; groupadd -f sudo; usermod -aG sudo kiosk; eval "$BL"; [ ! -e /etc/sudoers.d/live ] && ! id -nG kiosk | tr " " "\n" | grep -qx sudo && grep -q "security: the sudo of the live system taken away from the kiosk account" $OTR_EVENTS || exit 1; printf "kiosk ALL=(ALL) NOPASSWD: ALL\nadmin ALL=(ALL) ALL\n" > /etc/sudoers.d/live; eval "$BL"; [ "$(cat /etc/sudoers.d/live)" = "admin ALL=(ALL) ALL" ]; r=$?; rm -f /etc/sudoers.d/live; exit $r )'
+ok "management folder and NETLOGON mounted for root only (0600/0700, no noperm): the kiosk can neither read nor swap the files root takes" '! grep -q noperm $OTR/report.sh && [ $(grep -c "uid=0,gid=0,file_mode=0600,dir_mode=0700" $OTR/report.sh) = 2 ] && grep -qF "mountpoint -q \"\$MNT\" || chmod 700 \"\$MNT\"" $OTR/report.sh'
+# USB storage (usb-mount.sh with blkid, udevadm and systemd-mount standing in)
+UB=$(mktemp -d)
+printf '#!/bin/bash\ncase "$*" in *TYPE*) cat %s/type ;; *LABEL*) echo STICK ;; esac\n' $UB > $UB/blkid
+printf '#!/bin/bash\nexit 0\n' > $UB/udevadm; printf '#!/bin/bash\necho "$*" > %s/mount\n' $UB > $UB/systemd-mount; chmod +x $UB/*
+um(){ echo $1 > $UB/type; rm -f $UB/mount; printf 'USB_MODE=disks\n' > $OTR_CONF; PATH=$UB:$PATH $OTR/usb-mount.sh sdz1; : > $OTR_CONF; cat $UB/mount 2>/dev/null; }
+ok "USB storage: FAT, exFAT and NTFS mounted nosuid,nodev,noexec for the kiosk, discs read-only as well" '[ "$(um vfat)" = "--no-block --collect -t vfat -o nosuid,nodev,noexec,uid=$(id -u kiosk),gid=$(id -g kiosk),umask=022,utf8,flush /dev/sdz1 /media/STICK" ] && um exfat | grep -q -- "-t exfat -o nosuid,nodev,noexec," && um ntfs | grep -q -- "-t ntfs3 -o nosuid,nodev,noexec,uid=" && um iso9660 | grep -q -- "-t iso9660 -o nosuid,nodev,noexec,ro /dev/sdz1"'
+ok "USB storage: ext4 and other Linux file systems not mounted (a set-user-ID shell on a stick), said in the events" '[ -z "$(um ext4)" ] && [ -z "$(um xfs)" ] && grep -q "USB storage sdz1 (ext4, STICK) not mounted: only FAT, exFAT, NTFS and discs (ISO 9660, UDF)" $OTR_EVENTS'
+rm -rf $UB /media/STICK; unset -f um
+# the browser outside app mode: no local files, no internal pages, no file dialogs (the real script: the installed one is a no-op here)
+bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
+ok "browser outside app mode: file://, view-source and the internal pages blocked (print and new tab left), no file dialogs, about:config closed; valid JSON" 'C=/etc/chromium/policies/managed/openthinrdp.json; F=/etc/firefox/policies/policies.json; python3 -m json.tool $C >/dev/null && python3 -m json.tool $F >/dev/null && grep -qF "\"URLBlocklist\": [\"file://*\", \"view-source:*\", \"chrome://*\", \"edge://*\", \"brave://*\"]" $C && grep -qF "\"URLAllowlist\": [\"chrome://print\"" $C && grep -qF "\"AllowFileSelectionDialogs\": false" $C && grep -qF "\"Block\": [\"file:///*\"]" $F && grep -qF "\"BlockAboutConfig\": true" $F && grep -qF "\"BlockAboutProfiles\": true" $F'
+ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
 echo "passed $PASS, failed $FAIL"
 [ $FAIL = 0 ]

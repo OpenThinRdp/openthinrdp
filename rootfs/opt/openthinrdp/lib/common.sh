@@ -92,26 +92,63 @@ krb_host(){
   n=$(getent hosts "$ip" 2>/dev/null | awk '{print $2; exit}')
   if [[ $n == *.* ]] && getent ahostsv4 "$n" 2>/dev/null | awk '{print $1}' | grep -qx "$ip"; then echo "$n$p"; else echo "$1"; fi
 }
-# host and port of a "name[:port]" setting, separated by a space (3389 when there is no port)
-host_port(){ local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 3389" || echo "$h ${1##*:}"; }
+# host and port of a "name[:port]" setting, separated by a space (3389 when there is no port); nothing for an empty one
+host_port(){ [ -n "$1" ] || return 0; local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 3389" || echo "$h ${1##*:}"; }
 
 # interface language: English first, so a string missing from a translation stays readable.
 # A language file is read as text, never run (0.3.17, #258): only lines L_KEY="text" / V_KEY="text", with the keys of
 # en.sh, the text as the shell would give it (\" \\ \$ \` and nothing else; \n stays for printf). A $(...) or a backtick
-# in a file stays text, and a file cannot set anything but its texts: a language from the management folder
-# (config\lang\xx.sh, copied to $OTR_LIB/lang by report.sh) is as safe as one of the image.
+# in a file stays text, and a file cannot set anything but its texts. A text whose printf directives (%s, %d) are not
+# as many as in English stays English (a missing %s would print the wrong value). A language from the management
+# folder (config\lang\xx.sh) is checked by otr_lang_check before report.sh copies it to $OTR_LIB/lang.
 OTR_LANG_USER=$OTR_LIB/lang
 declare -gA OTR_LANG_KEYS=()
 otr_lang_read(){   # <file> [keys]: keys = only the keys of en.sh (any other file); without it, every key (en.sh)
-  local line k v b=$'\x01'
+  local line k v t b=$'\x01'
   while IFS= read -r line || [ -n "$line" ]; do
     line=${line%$'\r'}; line=${line#$'\xEF\xBB\xBF'}
     [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\"[[:space:]]*$ ]] || continue
-    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
-    if [ "${2-}" = keys ]; then [ -n "${OTR_LANG_KEYS[$k]+x}" ] || continue; else OTR_LANG_KEYS[$k]=1; fi
+    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}; t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}
+    if [ "${2-}" = keys ]; then [ "${OTR_LANG_KEYS[$k]-x}" = "${#t}" ] || continue; else OTR_LANG_KEYS[$k]=${#t}; fi
     v=${v//\\\\/$b}; v=${v//\\\"/\"}; v=${v//\\\$/\$}; v=${v//\\\`/\`}; v=${v//$b/\\}
     printf -v "$k" '%s' "$v"
   done < "$1"
+}
+# The rules of a language file that does not come with the image (config\lang\xx.sh of the management folder; the
+# manager checks the same before it puts one there). Blocked = the whole file is not taken: the reason on stdout,
+# return 1. Otherwise the notes (keys this version does not have, texts kept in English), one per line, return 0.
+#   <file> [code]   code = the name it will have (two letters, not en)
+otr_lang_check(){
+  local f=$1 c=${2-} line k v t tag n=0 name="" LC_ALL=C b=$'\x01'
+  local re_kv='^([LV]_[A-Z0-9_]+)="(.*)"[[:blank:]]*$' re_tag='<[^>]*>?' re_ctl=$'[\x01-\x08\x0a-\x1f\x7f]'
+  local -A en=() ; local ign=() eng=()
+  if [ -n "$c" ]; then [[ $c =~ ^[a-z]{2}$ ]] && [ "$c" != en ] || { echo "the name must be the two letters of the language, as pt.sh (en is the image's)"; return 1; }; fi
+  [ -f "$f" ] || { echo "no such file"; return 1; }
+  [ "$(stat -c %s "$f")" -le 131072 ] || { echo "larger than 128 KB"; return 1; }
+  iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || { echo "not UTF-8 text"; return 1; }
+  while IFS= read -r line; do
+    [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\" ]] || continue; t=${BASH_REMATCH[2]//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; en[${BASH_REMATCH[1]}]=${#t}
+  done < "$OTR/lang/en.sh"
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1)); line=${line%$'\r'}; [ $n = 1 ] && line=${line#$'\xEF\xBB\xBF'}
+    [ ${#line} -le 4096 ] || { echo "line $n is longer than 4096 bytes"; return 1; }
+    [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
+    [[ $line =~ $re_kv ]] || { echo "line $n is not KEY=\"text\" (looks like a command)"; return 1; }
+    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
+    [[ $v == *[\$\`]* ]] && { echo "line $n: \$ or \` (an attempt to run commands)"; return 1; }
+    t=${v//\\\\/}; t=${t//\\\"/}; [[ $t == *\"* ]] && { echo "line $n: a \" not written as \\\" (the text would end there)"; return 1; }
+    [[ $v =~ $re_ctl ]] && { echo "line $n: a control character"; return 1; }
+    t=$v; while [[ $t =~ $re_tag ]]; do tag=${BASH_REMATCH[0]}
+      case $tag in '<b>'|'</b>'|'<small>'|'</small>'|'<code>'|'</code>') t=${t/"$tag"/} ;; *) echo "line $n: markup $tag not allowed (only <b>, <small>, <code>)"; return 1 ;; esac
+    done
+    [ "$k" = L_LANG_NAME ] && [ -n "$v" ] && name=1
+    if [ -z "${en[$k]+x}" ]; then ign+=("$k")
+    else t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; [ "${#t}" = "${en[$k]}" ] || eng+=("$k"); fi
+  done < "$f"
+  [ -n "$name" ] || { echo "the line L_LANG_NAME=\"...\" with the name of the language is missing"; return 1; }
+  [ ${#ign[@]} = 0 ] || echo "keys this version does not have, ignored: ${ign[*]:0:10}$([ ${#ign[@]} -le 10 ] || echo " and $(( ${#ign[@]} - 10 )) more")"
+  [ ${#eng[@]} = 0 ] || echo "texts kept in English (not the same %s as English): ${eng[*]:0:10}$([ ${#eng[@]} -le 10 ] || echo " and $(( ${#eng[@]} - 10 )) more")"
+  return 0
 }
 # the file of a language: the management folder's (it may improve one of the image), else the image's
 otr_lang_file(){ [[ $1 =~ ^[a-z]{2}$ ]] || return 1

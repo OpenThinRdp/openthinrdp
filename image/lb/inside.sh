@@ -37,7 +37,7 @@ CFG=(--distribution trixie --architectures amd64
   --apt-indices false
   --chroot-squashfs-compression-type zstd --chroot-squashfs-compression-level 15
   --iso-volume "OpenThinRDP $V" --iso-application OpenThinRDP --image-name openthinrdp
-  --bootappend-live "boot=live components persistence quiet splash loglevel=3 systemd.show_status=false username=kiosk hostname=thinclient vt.global_cursor_default=0")
+  --bootappend-live "boot=live components persistence quiet splash loglevel=3 systemd.show_status=false username=kiosk noroot hostname=thinclient vt.global_cursor_default=0")
 if [ "${AUTO_INSTALL:-yes}" = yes ]; then
   L=${LOCALE%%.*}
   # keymap= is the CONSOLE keymap of the installer, not the X11 layout of KEYBOARD (that one reaches the installed
@@ -120,7 +120,7 @@ printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nFREERDP_FROM=%q\nADMIN_PASSWORD_HAS
 cp $B/image/lb/hook.chroot config/hooks/normal/0100-openthinrdp.hook.chroot
 # after live-build's own 1020-create-locales-files, which writes LANG=C.UTF-8 into /etc/default/locale. The locale is
 # substituted here: the 0100 hook removes /etc/openthinrdp/build.env on purpose, so this one cannot read it.
-# Only for an image in Chinese (soso192): elsewhere the system keeps the C locale of live-build, which the scripts that
+# Only for an image in Chinese (#201): elsewhere the system keeps the C locale of live-build, which the scripts that
 # read the numbers of other programs expect (a decimal comma under it_IT, for one)
 [ "${LOCALE%%_*}" = zh ] && sed -e "s|@LOCALE@|$LOCALE|" $B/image/lb/locale.hook.chroot > config/hooks/normal/1030-openthinrdp-locale.hook.chroot
 sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIMEZONE|" -e "s|@ADMIN_HASH@|${ADMIN_PASSWORD_HASH:-!}|" \

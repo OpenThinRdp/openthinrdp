@@ -118,7 +118,7 @@ case "$1" in
     # The Wi-Fi was stopped for the try. Turned on now (it was off): save-config.sh applied it, and apply.sh restarts
     # the adapter in the background in a scope of its own: the address is waited for instead of bringing the interface
     # down a second time underneath that restart (two restarts at once left the Wi-Fi down after "Save", and the device
-    # looked as if it had lost its settings: soso192). Already on, or one more network of the device: nothing restarts
+    # looked as if it had lost its settings: #201). Already on, or one more network of the device: nothing restarts
     # it, so here at once. Still no address after 20 s: one restart of our own.
     [ "$was_on" = on ] && { timeout -s KILL 20 ifdown --force "$WL" >/dev/null 2>&1; up; }
     ipa=""

@@ -67,7 +67,8 @@ body(){
   out=$(for d in /sys/bus/usb/devices/[0-9]*-[0-9]*; do [ -f "$d/idVendor" ] && [ "$(cat "$d/bDeviceClass")" != 09 ] && printf '%s:%s %s; ' "$(cat "$d/idVendor")" "$(cat "$d/idProduct")" "$(rd "$d/product")"; done)
   r OK "USB devices" "${out:-none}"
   echo; echo "### Remote desktop"
-  local b p; b=$(cfg BROKER); read -r b p <<< "$(host_port "$b")"
+  # empty = not set yet (host_port of nothing gave " 3389": a FAIL on every new device, before any setting)
+  local b p=""; b=$(cfg BROKER); [ -z "$b" ] || read -r b p <<< "$(host_port "$b")"
   if [ -z "$b" ]; then r WARN "Broker or PC" "not set yet"
   elif timeout 4 bash -c "</dev/tcp/$b/$p" 2>/dev/null; then r OK "Broker or PC" "set, answers on port $p"
   else r FAIL "Broker or PC" "set, does not answer on port $p"; fi

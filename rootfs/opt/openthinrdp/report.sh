@@ -32,7 +32,7 @@ share_from_domain(){
   acc=$(sed -n 's/^username=//p' "$CRED" 2>/dev/null | head -1 | tr 'A-Z' 'a-z')
   [[ $dom =~ ^[A-Za-z0-9.-]+\.[A-Za-z0-9-]+$ ]] && [ -n "$acc" ] || return 0
   m=$(mktemp -d)
-  if timeout 20 mount -t cifs "//$dom/NETLOGON" "$m" -o "ro,credentials=$CRED,vers=3.0,sec=ntlmssp,iocharset=utf8" 2>>"$LOG"; then
+  if timeout 20 mount -t cifs "//$dom/NETLOGON" "$m" -o "ro,credentials=$CRED,vers=3.0,sec=ntlmssp,uid=0,gid=0,file_mode=0600,dir_mode=0700,iocharset=utf8" 2>>"$LOG"; then
     s=$(tr -d '\r' < "$m/OpenThinRDP/folders.conf" 2>/dev/null | awk -v a="$acc" '
       /^[ \t]*[#;]/ || index($0, "=") == 0 { next }
       { k = tolower(substr($0, 1, index($0, "=") - 1)); v = substr($0, index($0, "=") + 1)
@@ -99,7 +99,10 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = "Dell Inc." ] && { [ -d $F ] || modprobe -q dell-wmi-sysman 2>/dev/null; }
   [ -r $F/AcPwrRcvry/current_value ] && echo "FW_AC_RECOVERY=$(cat $F/AcPwrRcvry/current_value)"
   # the session now (kiosk.sh writes it every ~5 s): latency and what comes in
-  Q=($(cat /tmp/kiosk.quality 2>/dev/null)); [ -n "$SU" ] && [ "${Q[0]:-0}" -gt 0 ] && echo "SESSION_QUALITY=$(( Q[1] / Q[0] / 10 )).$(( Q[1] / Q[0] % 10 )) ms $(( (Q[4] - Q[3]) * 8 / 1000 / (Q[6] > 0 ? Q[6] : 1) )) kbit/s"
+  # the kiosk account writes the file and this runs as root: numbers only, checked before any arithmetic (bash would
+  # run a $(...) hidden in an array index of a value)
+  Q=(); read -r -a Q < /tmp/kiosk.quality 2>/dev/null; QN=0; for x in "${Q[@]:0:7}"; do [[ $x =~ ^(0|[1-9][0-9]{0,14})$ ]] && QN=$((QN + 1)); done
+  [ $QN = 7 ] && [ -n "$SU" ] && [ "${Q[0]}" -gt 0 ] && echo "SESSION_QUALITY=$(( Q[1] / Q[0] / 10 )).$(( Q[1] / Q[0] % 10 )) ms $(( (Q[4] - Q[3]) * 8 / 1000 / (Q[6] > 0 ? Q[6] : 1) )) kbit/s"
   # the scheduled jobs (schedule.sh): <id>=<result> <when>, the last of each
   echo "JOBS=$(tr '\n' ' ' < "$OTR_LIB/jobs-last" 2>/dev/null)"
   echo "TEMPERATURE=$(( ${TEMP:-0} / 1000 )) C"
@@ -193,9 +196,10 @@ fi
 if [ -z "$RS" ]; then echo "$(date '+%F %T') no management folder: status only in $OUT" > "$LOG"
 elif [ ! -f "$CRED" ]; then echo "$(date '+%F %T') no credentials in $CRED: status only in $OUT" > "$LOG"
 else
-  mkdir -p "$MNT"
+  # root only: the folder holds the Wi-Fi key and the passwords of the site, and the files of every other device
+  mkdir -p "$MNT"; mountpoint -q "$MNT" || chmod 700 "$MNT"
   mountpoint -q "$MNT" || timeout 20 mount -t cifs "$SHARE" "$MNT" \
-    -o "credentials=$CRED,vers=3.0,sec=ntlmssp,noperm,file_mode=0644,dir_mode=0755,iocharset=utf8" 2>>"$LOG"
+    -o "credentials=$CRED,vers=3.0,sec=ntlmssp,uid=0,gid=0,file_mode=0600,dir_mode=0700,iocharset=utf8" 2>>"$LOG"
   if mountpoint -q "$MNT"; then
     mkdir -p "$MNT/status" 2>/dev/null
     # renamed from the settings: remove the files with the old name
@@ -226,39 +230,66 @@ else
     # not taken: its last good copy stays, said once. A missing file does not release its settings either, so deleting
     # a file is no way around the signature: only a signed file changes the settings.
     SIGNED=0; [ "$(cfg CONFIG_SIGNED)" = required ] && SIGNED=1; SK=$OTR_ETC/update-key.asc
-    signed_ok(){ [ $SIGNED = 0 ] && return 0; [ -s "$SK" ] && [ -f "$1.sig" ] || return 1
+    # sig_ok: really signed with the key of the site; signed_ok: as the settings want it (anything without CONFIG_SIGNED)
+    sig_ok(){ [ -s "$SK" ] && [ -f "$1.sig" ] || return 1
       if command -v sqv >/dev/null; then sqv --keyring "$SK" "$1.sig" "$1" >/dev/null 2>&1; else gpgv --keyring "$SK" "$1.sig" "$1" >/dev/null 2>&1; fi; }
+    signed_ok(){ [ $SIGNED = 0 ] && return 0; sig_ok "$1"; }
     unsigned(){ local m; m=$OTR_LIB/unsigned-$(printf '%s' "$1" | md5sum | cut -c1-8)
       if [ "$2" = ok ]; then rm -f "$m"; return 0; fi
       [ -f "$m" ] || { ev "central configuration: $1 is not signed with the site key: not taken, the last good settings stay"; touch "$m"; }; }
-    # languages of the management folder (config\lang\xx.sh, #258), before the settings that may choose one: copied
-    # for the language list and LANGUAGE, read as text and never run (lib/common.sh). Two letters, not en, 1 MB at
-    # most; with CONFIG_SIGNED=required only signed ones. Without CR and BOM, so a copy of an image's file is "signed".
-    # A file gone from the folder goes from the device too (back to the image's language, or English).
+    # said once until the message changes (every report would repeat it); once <key> "" forgets it
+    once(){ local m; m=$OTR_LIB/said-$(printf '%s' "$1" | md5sum | cut -c1-8)
+      if [ -z "$2" ]; then rm -f "$m"; return 0; fi
+      [ "$(cat "$m" 2>/dev/null)" = "$2" ] || { printf '%s\n' "$2" > "$m"; ev "$2"; }; }
+    # Every file taken from the folder is copied first into a directory of root, and checked and used there: a file
+    # checked on the share and read again from it could be another one by then. take <path in the folder> prints the
+    # copy (its .sig next to it); 1 when it cannot be copied (the last good one stays).
+    PRIV=$(mktemp -d /run/openthinrdp-take.XXXXXX); chmod 700 "$PRIV"; trap 'rm -rf "$PRIV"' EXIT
+    take(){ local d; d=$PRIV/$(printf '%s' "$1" | tr '/' '_'); rm -f "$d" "$d.sig"
+      cp "$MNT/$1" "$d" 2>/dev/null || return 1; [ ! -f "$MNT/$1.sig" ] || cp "$MNT/$1.sig" "$d.sig" 2>/dev/null; echo "$d"; }
+    # Languages of the management folder (config\lang\xx.sh, #258), before the settings that may choose one: for the
+    # language list and LANGUAGE, read as text and never run (lib/common.sh). Taken only when otr_lang_check finds
+    # nothing but texts (the reason in the events otherwise, and a copy taken before goes); with CONFIG_SIGNED=required
+    # only signed ones. A language of the image is replaced only by a file signed with the key of the site (or the
+    # same text): whoever can write in the folder must not change the words of the device's own languages. Without CR
+    # and BOM, so a copy of an image's file is "signed". A file gone from the folder goes from the device too (back to
+    # the image's language, or English), but not with CONFIG_SIGNED=required: only a signed file changes it then.
     mkdir -p "$OTR_LANG_USER"
     for f in "$MNT"/config/lang/*.sh; do
       [ -f "$f" ] || continue; c=$(basename "$f" .sh)
-      [[ $c =~ ^[a-z]{2}$ ]] && [ "$c" != en ] && [ "$(stat -c %s "$f")" -le 1048576 ] || continue
-      if ! signed_ok "$f"; then unsigned "config/lang/$c.sh"; continue; fi
+      [[ $c =~ ^[a-z]{2}$ ]] && [ "$c" != en ] || continue
+      lf=$(take "config/lang/$c.sh") || continue
+      if ! signed_ok "$lf"; then unsigned "config/lang/$c.sh"; continue; fi
       unsigned "config/lang/$c.sh" ok
-      sed '1s/^\xEF\xBB\xBF//' "$f" | tr -d '\r' > "$OTR_LANG_USER/.$c.new"
+      sed '1s/^\xEF\xBB\xBF//' "$lf" | tr -d '\r' > "$OTR_LANG_USER/.$c.new"
+      if [ -f "$OTR/lang/$c.sh" ] && ! sig_ok "$lf" && ! cmp -s "$OTR_LANG_USER/.$c.new" "$OTR/lang/$c.sh"; then
+        rm -f "$OTR_LANG_USER/.$c.new" "$OTR_LANG_USER/$c.sh"; once "lang-$c" "language $c: a language of the image is replaced only by a signed file"; continue
+      fi
+      if ! why=$(otr_lang_check "$lf" "$c"); then
+        rm -f "$OTR_LANG_USER/.$c.new" "$OTR_LANG_USER/$c.sh"; once "lang-$c" "language $c from the management folder refused: $why"; continue
+      fi
+      once "lang-$c" ""
       if cmp -s "$OTR_LANG_USER/.$c.new" "$OTR_LANG_USER/$c.sh"; then rm -f "$OTR_LANG_USER/.$c.new"
-      else chmod 644 "$OTR_LANG_USER/.$c.new"; mv -f "$OTR_LANG_USER/.$c.new" "$OTR_LANG_USER/$c.sh"; ev "language $c from the management folder$(otr_lang_signed "$c" || echo ' (not signed)')"; fi
+      else chmod 644 "$OTR_LANG_USER/.$c.new"; mv -f "$OTR_LANG_USER/.$c.new" "$OTR_LANG_USER/$c.sh"
+        ev "language $c from the management folder$(otr_lang_signed "$c" || sig_ok "$lf" || echo ' (not signed)')"
+        [ -z "$why" ] || ev "language $c: ${why//$'\n'/; }"
+      fi
     done
     for f in "$OTR_LANG_USER"/*.sh; do
       [ -f "$f" ] || continue; c=$(basename "$f" .sh)
-      [ -f "$MNT/config/lang/$c.sh" ] || { rm -f "$f"; ev "language $c removed from the management folder"; }
+      [ -f "$MNT/config/lang/$c.sh" ] || [ $SIGNED = 1 ] || { rm -f "$f"; ev "language $c removed from the management folder"; }
     done
     HF=$(ls "$MNT"/config/groups/*/"$H.conf" 2>/dev/null | head -1)
     if [ -n "$HF" ]; then G=$(basename "$(dirname "$HF")")
     else HF=$MNT/config/$H.conf; G=$(cfg DEVICE_GROUP)
       [ -n "$G" ] || G=$(sed -n 's/^username=//p' "$CRED" 2>/dev/null | head -1 | tr 'A-Z' 'a-z'); fi
     GF=""; [[ $G =~ ^[A-Za-z0-9._-]{1,64}$ ]] && [ -f "$MNT/config/groups/$G/_group.conf" ] && GF=$MNT/config/groups/$G/_group.conf
-    for p in "common:$MNT/config/common.conf" "group:$GF" "host:$HF"; do
-      n=${p%%:*}; f=${p#*:}
-      if [ -n "$f" ] && [ -f "$f" ] && ! signed_ok "$f"; then unsigned "${f#$MNT/}"
-      elif [ -n "$f" ] && [ -f "$f" ]; then
-        unsigned "${f#$MNT/}" ok
+    for p in "common:config/common.conf" "group:${GF#$MNT/}" "host:${HF#$MNT/}"; do
+      n=${p%%:*}; r=${p#*:}; f=""
+      if [ -n "$r" ] && [ -f "$MNT/$r" ]; then f=$(take "$r") || continue; fi
+      if [ -n "$f" ] && ! signed_ok "$f"; then unsigned "$r"
+      elif [ -n "$f" ]; then
+        unsigned "$r" ok
         # 600: they may contain the Wi-Fi key
         ( umask 077; cp "$f" "$OTR_LIB/central-$n.conf.new" ) && mv -f "$OTR_LIB/central-$n.conf.new" "$OTR_LIB/central-$n.conf"
         [ $n = host ] && rm -f "$OTR_LIB/central-host.missing"
@@ -270,21 +301,27 @@ else
         [ -f "$OTR_LIB/central-host.missing" ] || { ev "central configuration: no file of this device in the folder ($H.conf), its last settings kept"; touch "$OTR_LIB/central-host.missing"; }
       else rm -f "$OTR_LIB/central-$n.conf"; fi
     done
+    # a language of the central settings with no file here: the device speaks English (save-config.sh), said once
+    CL=$(cat "$OTR_LIB/central-common.conf" "$OTR_LIB/central-group.conf" "$OTR_LIB/central-host.conf" 2>/dev/null | tr -d '\r' | sed -n 's/^[[:space:]]*LANGUAGE[[:space:]]*=[[:space:]]*//p' | tail -1 | tr 'A-Z' 'a-z')
+    if [[ $CL =~ ^[a-z]{2}$ ]] && ! otr_lang_file "$CL" >/dev/null; then
+      once lang-missing "language $CL of the central settings: no file on this device (not in the image, not in config\\lang of the management folder), English used"
+    else once lang-missing ""; fi
     # scheduled jobs (config\jobs.conf, schedule.sh runs them): signed as the settings are; gone from the folder = none
-    JF=$MNT/config/jobs.conf
-    if [ -f "$JF" ] && ! signed_ok "$JF"; then unsigned config/jobs.conf
-    elif [ -f "$JF" ]; then unsigned config/jobs.conf ok; cp "$JF" "$OTR_LIB/jobs.conf.new" && mv -f "$OTR_LIB/jobs.conf.new" "$OTR_LIB/jobs.conf"
+    JF=""; [ ! -f "$MNT/config/jobs.conf" ] || JF=$(take config/jobs.conf) || JF=keep
+    if [ "$JF" = keep ]; then :
+    elif [ -n "$JF" ] && ! signed_ok "$JF"; then unsigned config/jobs.conf
+    elif [ -n "$JF" ]; then unsigned config/jobs.conf ok; cp "$JF" "$OTR_LIB/jobs.conf.new" && mv -f "$OTR_LIB/jobs.conf.new" "$OTR_LIB/jobs.conf"
     elif [ $SIGNED = 0 ]; then rm -f "$OTR_LIB/jobs.conf"; fi
     # the certificates of the CAs the manager sends (config\ca\*.crt, Security > Enterprise CA; signed as the
     # settings): into the trust store of the system next to the ones of the image, as $OTR_ETC/ca/mgmt-*.crt, for
     # RDP_CERT=verify, 802.1X and the kiosk browser; gone from the folder = gone from the device
-    CANEW=""; for c in "$MNT"/config/ca/*.crt; do [ -f "$c" ] || continue
-      if ! signed_ok "$c"; then unsigned "config/ca/${c##*/}"; continue; fi; unsigned "config/ca/${c##*/}" ok
-      openssl x509 -in "$c" -noout 2>/dev/null && CANEW="$CANEW $c"; done
+    CANEW=""; for c in "$MNT"/config/ca/*.crt; do [ -f "$c" ] || continue; cl=$(take "config/ca/${c##*/}") || continue
+      if ! signed_ok "$cl"; then unsigned "config/ca/${c##*/}"; continue; fi; unsigned "config/ca/${c##*/}" ok
+      openssl x509 -in "$cl" -noout 2>/dev/null && CANEW="$CANEW $cl"; done
     CAH=$(for c in $CANEW; do sha256sum < "$c"; done | sha256sum | cut -c1-64)
     if [ "$CAH" != "$(cat "$OTR_LIB/central-ca.hash" 2>/dev/null)" ]; then
       mkdir -p "$OTR_ETC/ca"; rm -f "$OTR_ETC"/ca/mgmt-*.crt
-      for c in $CANEW; do cp "$c" "$OTR_ETC/ca/mgmt-${c##*/}"; done
+      for c in $CANEW; do n=${c##*/}; cp "$c" "$OTR_ETC/ca/mgmt-${n#config_ca_}"; done
       CAD=/usr/local/share/ca-certificates/openthinrdp; mkdir -p $CAD; rm -f $CAD/*.crt; cp "$OTR_ETC"/ca/*.crt $CAD/ 2>/dev/null
       update-ca-certificates --fresh >/dev/null 2>&1 && ev "certificate authorities of the site: $(ls $CAD/*.crt 2>/dev/null | wc -l) in the system trust store ($(echo $CANEW | wc -w) from the manager)"
       echo "$CAH" > "$OTR_LIB/central-ca.hash"
@@ -299,11 +336,13 @@ else
       mv -f "$OTR_LIB/authorized_keys.central" "$OTR_LIB/authorized_keys.central.old"
       ev "SSH keys of the management folder removed: back to the keys of the image"; "$OTR/apply.sh" now
     fi
-    if [ -f "$MNT/config/authorized_keys" ] && ! signed_ok "$MNT/config/authorized_keys"; then unsigned config/authorized_keys
-    elif [ -f "$MNT/config/authorized_keys" ]; then
+    AK=""; [ ! -f "$MNT/config/authorized_keys" ] || AK=$(take config/authorized_keys) || AK=keep
+    if [ "$AK" = keep ]; then :
+    elif [ -n "$AK" ] && ! signed_ok "$AK"; then unsigned config/authorized_keys
+    elif [ -n "$AK" ]; then
       unsigned config/authorized_keys ok
       touch "$OTR_LIB/authorized_keys.central"
-      sed '1s/^\xEF\xBB\xBF//' "$MNT/config/authorized_keys" | tr -d '\r' | grep -E '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh.com) [A-Za-z0-9+/=]+( .*)?$' > "$OTR_LIB/authorized_keys.new"
+      sed '1s/^\xEF\xBB\xBF//' "$AK" | tr -d '\r' | grep -E '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh.com) [A-Za-z0-9+/=]+( .*)?$' > "$OTR_LIB/authorized_keys.new"
       if ! cmp -s "$OTR_LIB/authorized_keys.new" "$OTR_ETC/authorized_keys"; then
         install -m644 "$OTR_LIB/authorized_keys.new" "$OTR_ETC/authorized_keys"; ev "SSH keys updated from the management folder ($(wc -l < "$OTR_ETC/authorized_keys"))"
         "$OTR/apply.sh" now

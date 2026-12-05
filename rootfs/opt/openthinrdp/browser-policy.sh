@@ -2,7 +2,8 @@
 # Browser policies from the settings (root: from save-config.sh, at build time, and after browser-install.sh).
 #   WEB_BUTTON=app      only WEB_URL and the sites in WEB_ALLOW can be opened
 #   browser, kiosk      free browsing (a kiosk page may load other sites)
-# Always: no sign-in, no sync, no extensions, no downloads, no developer tools, no guest or private windows.
+# Always: no sign-in, no sync, no extensions, no downloads, no developer tools, no guest or private windows, no
+# file:// pages (the files of the device) and no file dialogs.
 # The same rules for every browser that can be chosen (BROWSER): Chromium, Brave, Chrome and Edge read the same
 # JSON, each from its own folder; Firefox ESR has its own format. The URLs are validated by save-config.sh (no quotes
 # or backslashes), so they can go into JSON as they are.
@@ -21,9 +22,14 @@ put(){ mkdir -p "$(dirname "$1")"
     printf '  "URLAllowlist": ["%s"' "$(origin "$(cfg WEB_URL)")"
     for u in $(cfg WEB_ALLOW); do printf ', "%s"' "$u"; done
     echo ', "chrome://print"],'
+  else
+    # free browsing, never the files of the device (the settings, the logs) nor the pages of the browser itself
+    echo '  "URLBlocklist": ["file://*", "view-source:*", "chrome://*", "edge://*", "brave://*"],'
+    echo '  "URLAllowlist": ["chrome://print", "chrome://newtab", "chrome://new-tab-page", "edge://newtab", "brave://newtab"],'
   fi
   [ -n "$(cfg WEB_URL)" ] && printf '  "HomepageLocation": "%s",\n  "HomepageIsNewTabPage": false,\n' "$(cfg WEB_URL)"
   cat <<'J'
+  "AllowFileSelectionDialogs": false,
   "BrowserSignin": 0,
   "SyncDisabled": true,
   "BrowserGuestModeEnabled": false,
@@ -62,11 +68,15 @@ F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"
     printf '  "WebsiteFilter": { "Block": ["<all_urls>"], "Exceptions": ["%s/*"' "$(origin "$(cfg WEB_URL)")"
     for u in $(cfg WEB_ALLOW); do printf ', "%s*"' "$u"; done
     echo '] },'
+  else
+    echo '  "WebsiteFilter": { "Block": ["file:///*"] },'
   fi
   [ -n "$(cfg WEB_URL)" ] && printf '  "Homepage": { "URL": "%s", "StartPage": "homepage", "Locked": true },\n' "$(cfg WEB_URL)"
   c=""; for f in "$OTR_ETC"/ca/*.crt; do [ -f "$f" ] && c+="${c:+, }\"$f\""; done
   [ -n "$c" ] && printf '  "Certificates": { "Install": [%s] },\n' "$c"
   cat <<'J'
+  "BlockAboutConfig": true,
+  "BlockAboutProfiles": true,
   "DisableFirefoxAccounts": true,
   "DisableDeveloperTools": true,
   "DisablePrivateBrowsing": true,

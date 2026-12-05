@@ -18,7 +18,7 @@ has(){ grep -q "^$1=" "$F"; }
 # value from the input file if present, else the current setting
 get(){ if has "$1"; then sed -n "s/^$1=//p" "$F" | head -1 | tr -d '\r' | sed 's/^ *//; s/ *$//'; else cfg "$1"; fi; }
 # a value in lower case. printf, not echo: a value of "-n" or "-e" would otherwise vanish (POWER_ON_DAYS=-n was
-# accepted as "all days" instead of being refused) (soso192)
+# accepted as "all days" instead of being refused) (#201)
 low(){ printf '%s\n' "$1" | tr 'A-Z' 'a-z'; }
 onoff(){ case "$(low "$1")" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac; }
 
@@ -34,7 +34,7 @@ hostok(){ [[ $1 =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] && ! [[ $1 =
 nameok(){ [[ $1 =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\.?$ ]]; }
 # an IPv6 address as it is typed: hex groups separated by colons, one "::" at most and eight groups at most. Strict
 # enough that a value with a stray colon (a mistyped name:port) is refused instead of passing as an address. It is not
-# resolved here: a wrong address fails to connect and the sign-in screen says why. (soso192)
+# resolved here: a wrong address fails to connect and the sign-in screen says why. (#201)
 ipv6ok(){ local a=$1 pre post g n=0
   [[ $a =~ ^[0-9A-Fa-f:]+$ ]] && [[ $a == *:* ]] && [ ${#a} -le 45 ] || return 1
   case "$a" in
@@ -51,7 +51,7 @@ ipv6ok(){ local a=$1 pre post g n=0
   esac; }
 # a name or an address, optionally :port (1-65535): the remote computer or broker, the fallbacks, the other computers.
 # An IPv6 address may be written as it is (fd00::1) or in brackets with a port ([fd00::1]:3389): its own colons are not
-# a port, so a value with more than one colon and no brackets is the address alone. (soso192)
+# a port, so a value with more than one colon and no brackets is the address alone. (#201)
 hostportok(){ local h=$1 p="" port=""
   case "$h" in
     \[*\]:*) port=1; p=${h##*]:}; h=${h%%\]:*}; h=${h#\[} ;;
@@ -86,7 +86,7 @@ err(){ local k
     HEAL+=" $1"; return
   fi
   # a real newline, printed with %s below: with \n and printf %b a backslash in a refused value (\c) cut every message
-  # after it (soso192)
+  # after it (#201)
   E+="- $2"$'\n'; }
 declare -A V
 
@@ -320,7 +320,11 @@ d=$(get POWER_ON_DAYS); [ -z "$(printf '%s' "$d" | tr -d '1-7 ,;')" ] || err "PO
 V[POWER_ON_DAYS]=$(printf '%s' "$d" | tr -cd '1-7' | fold -w1 | sort -u | tr -d '\n'); [ -z "${V[POWER_ON_DAYS]}" ] && V[POWER_ON_DAYS]=1234567
 
 # --- look and language
-V[LANGUAGE]=$(low "$(get LANGUAGE)"); otr_lang_file "${V[LANGUAGE]}" >/dev/null || err "LANGUAGE" "$V_LANGUAGE"   # of the image or of the management folder (#258)
+# of the image or of the management folder (#258); two letters with no file (a language of the folder not there yet,
+# or refused): English, so the rest of the settings is not rejected for it (report.sh says it in the events)
+V[LANGUAGE]=$(low "$(get LANGUAGE)"); LANGLOST=""
+if [[ ${V[LANGUAGE]} =~ ^[a-z]{2}$ ]]; then otr_lang_file "${V[LANGUAGE]}" >/dev/null || { LANGLOST=${V[LANGUAGE]}; V[LANGUAGE]=en; }
+else err "LANGUAGE" "$V_LANGUAGE"; fi
 V[KEYBOARD]=$(get KEYBOARD); [[ ${V[KEYBOARD]} =~ ^[a-z][a-z0-9_-]{1,15}$ ]] || err "KEYBOARD" "$V_KEYBOARD"
 V[TITLE]=$(get TITLE); textok "${V[TITLE]}" || err "TITLE" "$V_TITLE"
 V[SUPPORT_TEXT]=$(get SUPPORT_TEXT); textok "${V[SUPPORT_TEXT]}" || err "SUPPORT_TEXT" "$V_SUPPORT"
@@ -353,7 +357,7 @@ fi
 # stored when its value differs from what the site file and the defaults already give (cfg_base), and dropped when it
 # no longer does. Before, the settings dialog sent every field back and the first Save froze all of them into the device
 # file: from then on a new site.conf (a newer image, the settings the manager writes) had no effect on that device, and a
-# value the site file had got wrong became the device's own (0.3.6, soso192, #201). ANON_STATS always: its presence says
+# value the site file had got wrong became the device's own (0.3.6, #201). ANON_STATS always: its presence says
 # the question of the first start was answered. Here-string, not a process substitution: this runs as root on a device
 # where /dev/fd may not be there (a chroot, an early boot), and a missing /dev/fd lost every stored key.
 mkdir -p "$OTR_ETC" 2>/dev/null
@@ -367,7 +371,7 @@ for k in $(cfg_keys); do
 done
 # A write that fails must be said, not swallowed: with a read-only or full filesystem (an ext4 that remounted itself
 # read-only after an I/O error, a full overlay) everything here failed and the script still ended with 0, so the dialog
-# said "settings saved" while nothing was on the disk and the settings came back as before at the next start. (soso192)
+# said "settings saved" while nothing was on the disk and the settings came back as before at the next start. (#201)
 T=$(mktemp "$OTR_ETC/.conf.XXXXXX" 2>/dev/null)
 if [ -z "$T" ]; then printf "$V_WRITE\n" "$OTR_ETC"; exit 1; fi
 # "true" closes the block: without it the status of the group is the status of the last test in the loop, which is false
@@ -408,6 +412,7 @@ if [ -n "${OTR_HEALING:-}" ]; then
   ev "settings: saved values not valid any more, back to the project default: $OTR_HEALING"
   printf "NOTE: $V_HEALED\n" "$OTR_HEALING"
 fi
+[ -z "$LANGLOST" ] || ev "settings: language $LANGLOST has no file on this device (not in the image, not in config\\lang of the management folder): English"
 if [ -n "$WKEYLOST" ]; then
   ev "settings: the Wi-Fi key of ${V[WIFI_SSID]} is not readable on this device (TPM: $(secret_mode)), other settings saved"
   printf "NOTE: $V_WIFIKEYLOST\n" "${V[WIFI_SSID]}"
