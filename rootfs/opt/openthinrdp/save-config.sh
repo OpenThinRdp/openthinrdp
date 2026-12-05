@@ -14,6 +14,13 @@
 otr_lang
 F="$1"; [ -f "$F" ] || { echo "$V_NODATA"; exit 1; }
 PRINT=""; HEALOK=""; for a in "${@:2}"; do case "$a" in --print) PRINT=1 ;; --heal) HEALOK=1 ;; esac; done
+# For the kiosk account (sudo): its file is read with its own rights (never a file of root it names), at most 64 KB.
+# The second run that heals is started by this script itself (OTR_HEALING; sudo drops it from the kiosk's environment)
+KIOSK=""; if otr_from_kiosk && [ -z "${OTR_HEALING+x}" ]; then
+  KIOSK=1; KF=$(mktemp); trap 'rm -f "$KF"' EXIT
+  setpriv --reuid="$SUDO_UID" --regid="${SUDO_GID:-$SUDO_UID}" --clear-groups -- head -c 65536 -- "$F" > "$KF" 2>/dev/null || { echo "$V_NODATA"; exit 1; }
+  F=$KF
+fi
 has(){ grep -q "^$1=" "$F"; }
 # value from the input file if present, else the current setting
 get(){ if has "$1"; then sed -n "s/^$1=//p" "$F" | head -1 | tr -d '\r' | sed 's/^ *//; s/ *$//'; else cfg "$1"; fi; }
@@ -89,6 +96,33 @@ err(){ local k
   # after it (#201)
   E+="- $2"$'\n'; }
 declare -A V
+
+# --- the kiosk account (the settings dialog, the Wi-Fi page) may save only what its screen allows: with a PIN set, the
+# PIN typed (SETTINGS_PIN=, checked here, never stored; the dialog checks it too, but sudo lets the kiosk run this
+# without the dialog). The first start may answer its two questions without one. With central settings, nothing the
+# management folder sets, and none of the keys that decide who controls the device, changes from here.
+KSEC="HOSTNAME CONFIG_SIGNED UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE_TO UPDATE_MAJOR UPDATE_HOURS SECURITY_UPDATES
+  SETTINGS_PIN_SHA256 MGMT_SHARE MGMT_USER MGMT_PASSWORD DEVICE_GROUP REPORT_INTERVAL SSH REMOTE_SCREEN REMOTE_CONSENT
+  RDP_CERT RDP_AUTH RDP_EXTRA RDP_GATEWAY RDP_GATEWAY_USE TPM_SECRETS DOT1X EAP_IDENTITY EAP_ANONYMOUS EAP_CA
+  EAP_SERVER_NAME EAP_PASSWORD VPN VPN_SERVER VPN_SERVER_KEY VPN_ADDRESS VPN_ROUTES VPN_DNS USB_MODE USB_REDIRECT
+  USB_LOCAL WEB_BUTTON WEB_URL WEB_ALLOW BROWSER KIOSK_URL ANON_STATS"
+if [ -n "$KIOSK" ]; then
+  KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$F" | tr -d = | grep -vx SETTINGS_PIN | sort -u)
+  FIRST=1; for k in $KEYS; do case $k in SETUP|ANON_STATS) ! grep -q "^$k=" "$OTR_CONF" 2>/dev/null || FIRST="" ;; *) FIRST="" ;; esac; done
+  if [ -z "$PRINT" ] && { [ -z "$KEYS" ] || [ -z "$FIRST" ]; }; then
+    otr_pin_check "$(sed -n 's/^SETTINGS_PIN=//p' "$F" | head -1 | tr -d '\r')"
+    case $? in 1) echo "$V_PIN_NEEDED"; exit 1 ;; 2) echo "$V_PIN_LOCKED"; exit 1 ;; esac
+  fi
+  if ls "$OTR_LIB"/central-*.conf >/dev/null 2>&1; then
+    LOCKED=""
+    for k in $KSEC $(sed -n 's/^[[:space:]]*\([A-Z][A-Z0-9_]*\)[[:space:]]*=.*/\1/p' "$OTR_LIB"/central-*.conf 2>/dev/null | sort -u); do
+      if [ "$k" = HOSTNAME ]; then has HOSTNAME && [ "$(get HOSTNAME)" != "$(hostname)" ] || continue   # not a stored key
+      else changed "$k" || continue; fi
+      [[ " $LOCKED " == *" $k "* ]] || LOCKED+="${LOCKED:+ }$k"
+    done
+    [ -z "$LOCKED" ] || { ev "settings from the kiosk refused: set by the management folder or kept for it ($LOCKED)"; printf "$V_CENTRAL_LOCKED\n" "$LOCKED"; exit 1; }
+  fi
+fi
 
 # --- remote desktop
 V[HOSTNAME]=$(get HOSTNAME); [ -z "${V[HOSTNAME]}" ] && V[HOSTNAME]=$(hostname)

@@ -2,7 +2,7 @@
 # Wi-Fi from the page of the kiosk (ui.py wifi). Runs as root (sudo from the kiosk user, see sudoers).
 #   wifi.sh scan      the networks around: "signal_dBm<TAB>security<TAB>ssid" per line, strongest first, one line per
 #                     name (security: psk, eap, open, wep). Exit 2 = no Wi-Fi adapter.
-#   wifi.sh connect   the name and the password on stdin (two lines). Tried FIRST with a wpa_supplicant of its own, the
+#   wifi.sh connect   the name, the password and the PIN of the settings (empty without one) on stdin. Tried FIRST with a wpa_supplicant of its own, the
 #                     settings untouched; only when the password is right they are saved (save-config.sh) and the
 #                     Wi-Fi started with them. Otherwise the Wi-Fi of before comes back as it was. Prints "step NAME"
 #                     lines while it works and ends with "result CODE [detail]":
@@ -14,7 +14,7 @@
 #                     networks of the device (lib/eap.sh wifi_known), the settings untouched: "result added <address>"
 #                     (or noip). One of the other networks of the settings (WIFI_SSID_2..4) gets its key saved again.
 #   wifi.sh known     the networks the device knows: "main|extra|personal<TAB>ssid" per line
-#   wifi.sh forget    one of the device's own networks (name on stdin) forgotten: "result forgotten" | notpersonal | busy
+#   wifi.sh forget    one of the device's own networks (name, then the PIN, on stdin) forgotten: "result forgotten" | notpersonal | busy
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/netif.sh"
 . "$OTR/lib/secrets.sh"
@@ -50,7 +50,10 @@ case "$1" in
     ;;
   connect)
     [ -n "$WL" ] || { echo "result nowifi"; exit 0; }
-    IFS= read -r SSID; IFS= read -r PSK
+    IFS= read -r SSID; IFS= read -r PSK; IFS= read -r PIN || PIN=""
+    # the kiosk account: the PIN of the settings typed on its screen (third line), checked here too (sudo lets the kiosk
+    # run this without the screen); passed on to save-config.sh, never stored
+    if otr_from_kiosk; then otr_pin_check "$PIN" || { echo "result pin"; exit 0; }; fi
     # the same rules as the settings (save-config.sh): a name of 1-32 characters, a password of 8-63, or the 64 hex
     # digits of a key already computed (some administrators paste those)
     if [ -z "$SSID" ] || [ ${#SSID} -gt 32 ]; then echo "result invalid"; exit 0; fi
@@ -110,6 +113,7 @@ case "$1" in
       f=$(mktemp); chmod 600 "$f"
       if [ $mode = main ]; then printf 'WIFI=on\nWIFI_SSID=%s\nWIFI_SECURITY=psk\nWIFI_PSK=%s\n' "$SSID" "$PSK" > "$f"
       else printf 'WIFI_PSK_%s=%s\n' "$slot" "$PSK" > "$f"; fi
+      [ -z "$PIN" ] || printf 'SETTINGS_PIN=%s\n' "$PIN" >> "$f"
       msg=$("$OTR/save-config.sh" "$f" --heal 2>&1 9>&-); r=$?; rm -f "$f"
       if [ $r -ne 0 ]; then [ "$was_on" = on ] && up; echo "result saveerror $(echo "$msg" | head -1)"; exit 0; fi
     fi
@@ -151,7 +155,8 @@ case "$1" in
     wifi_known_names | while IFS= read -r s; do [ -n "$s" ] && printf 'personal\t%s\n' "$s"; done
     ;;
   forget)
-    IFS= read -r SSID
+    IFS= read -r SSID; IFS= read -r PIN || PIN=""
+    if otr_from_kiosk; then otr_pin_check "$PIN" || { echo "result pin"; exit 0; }; fi
     exec 9>/run/openthinrdp-wifi.lock; flock -n 9 || { echo "result busy"; exit 0; }
     wifi_known_names | grep -qxF -- "$SSID" || { echo "result notpersonal"; exit 0; }
     wifi_known_forget "$SSID"; WIFI_FORCE=1 wifi_conf_update ""

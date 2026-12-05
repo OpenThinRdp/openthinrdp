@@ -16,6 +16,8 @@ chmod 755 $OTR/*.sh
 for s in apply.sh browser-policy.sh schedule.sh; do printf '#!/bin/bash\nexit 0\n' > $OTR/$s; done
 mkdir -p /etc/openthinrdp /var/lib/openthinrdp /var/log/openthinrdp; touch /var/log/openthinrdp/events.log
 . $OTR/lib/common.sh
+# the kiosk account and the directory of the files it writes for root (boot.sh makes it on a device)
+id kiosk >/dev/null 2>&1 || useradd -M kiosk; otr_krun
 PASS=0; FAIL=0
 ok(){ if eval "$2"; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1"; fi; }
 T=$(mktemp)
@@ -403,17 +405,17 @@ ok "no management folder: a newer release is offered on the device, not installe
 ok "no management folder: the changes since the installed version, as plain text" 'grep -qx -- "- New in 0.2.0" /run/openthinrdp-update-notes && grep -q between /run/openthinrdp-update-notes && ! grep -q "the image" /run/openthinrdp-update-notes && ! grep -q "\*\*" /run/openthinrdp-update-notes'
 touch -d "-11 min" /run/openthinrdp-update-offer; gh
 ok "no management folder: nobody answering on the device never installs it by itself" 'grep -q "asked on the device at the sign-in" $U/status && [ ! -f $U/attempts-0.2.0 ]'
-touch /tmp/openthinrdp-update-declined; $OTR/auto-update.sh check-github
+touch $OTR_KRUN/openthinrdp-update-declined; $OTR/auto-update.sh check-github
 ok "no management folder: not now on the device, kept until the next start" 'grep -q "^kept 0.1.0 by choice on the device" $U/status && [ ! -f $U/attempts-0.2.0 ] && [ ! -f /run/openthinrdp-update-offer ]'
-rm -f /tmp/openthinrdp-update-declined; echo 0.1.9 > /tmp/openthinrdp-update-accepted; gh
+rm -f $OTR_KRUN/openthinrdp-update-declined; echo 0.1.9 > $OTR_KRUN/openthinrdp-update-accepted; gh
 ok "no management folder: a yes for another version is not one for this" 'grep -q "asked on the device" $U/status && [ ! -f $U/attempts-0.2.0 ]'
-rm -f $U/attempts-0.2.0; echo 0.2.0 > /tmp/openthinrdp-update-accepted; gh
+rm -f $U/attempts-0.2.0; echo 0.2.0 > $OTR_KRUN/openthinrdp-update-accepted; gh
 ok "github: a release signed by the project key is taken" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ]'
 echo x > $U/status; $OTR/auto-update.sh check-github
 ok "github: asked again only after 3 hours" '[ "$(cat $U/status)" = x ]'
 rm -rf /tmp/otr-release; gh
 ok "github: not reachable is retried at the next run" 'grep -q "not reachable" $U/status && [ ! -f $U/github-checked ]'
-rm -rf $U/pkg-* $U/attempts-* /tmp/openthinrdp-update-accepted /run/openthinrdp-update-offer
+rm -rf $U/pkg-* $U/attempts-* $OTR_KRUN/openthinrdp-update-accepted /run/openthinrdp-update-offer
 # from here a managed device: central settings from the management folder, no question on the device
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf
 mkdir -p /tmp/share; release 0.3.0 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
@@ -484,10 +486,64 @@ ok "ui.py: the question at the top (ask) compiles, a popup above the session, no
 for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "grep -q '^L_REMOTE_ASK_T=' $OTR/lang/$l.sh && grep -q '^L_REMOTE_ASK=' $OTR/lang/$l.sh && grep -q '^L_REMOTE_ASK_YES=' $OTR/lang/$l.sh && grep -q '^L_REMOTE_ASK_NO=' $OTR/lang/$l.sh"; done
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
 ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=off"'
-eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ -f "\$m" \] || /p' $OTR/report.sh | sed 's/^    //')"
+eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ "\$(cat "\$m" 2>\/dev\/null)" = "\$t" \]/p' $OTR/report.sh | sed 's/^    //')"
 printf 'TITLE=signed\n' > /tmp/sc.conf; gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o /tmp/sc.conf.sig /tmp/sc.conf
 ok "signed configuration: a file signed with the site key taken, a changed one or one without signature not" 'SIGNED=1; signed_ok /tmp/sc.conf && { echo "TITLE=evil" >> /tmp/sc.conf; ! signed_ok /tmp/sc.conf; } && { rm -f /tmp/sc.conf.sig; ! signed_ok /tmp/sc.conf; } && { SIGNED=0; signed_ok /tmp/sc.conf; }'
-ok "signed configuration: a missing file keeps its last settings, the keys of the folder are not dropped either" 'grep -q "elif \[ \$SIGNED = 1 \] && \[ -f \"\$OTR_LIB/central-\$n.conf\" \]; then :" $OTR/report.sh && grep -q "authorized_keys.central\" \] && \[ \$SIGNED = 0 \]" $OTR/report.sh'
+# --- the signed manifest of the central configuration (config\MANIFEST.conf, 0.3.17): the part of report.sh that takes
+# config\, run as it is, one round per call, its state kept in $MT between rounds
+CS=$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^    # the pictures: as the files of config/p' $OTR/report.sh)
+mt(){ ( OTR_LIB=$MT/lib; OTR_LANG_USER=$MT/lib/lang; OTR_ETC=$MT/etc; OTR_CONF=$MT/etc/conf; OTR_EVENTS=$MT/ev; MNT=$MT/share; H=thin1; CRED=/nonexistent; eval "$CS" ) >/dev/null 2>&1; }
+mtnew(){ MT=$(mktemp -d); mkdir -p $MT/lib $MT/etc/ca $MT/share/config/groups/sales $MT/share/config/groups/admins; cp /etc/openthinrdp/update-key.asc $MT/etc/; : > $MT/etc/conf; : > $MT/ev; }
+sgn(){ gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o "$1.sig" "$1"; }
+put(){ printf "$2" > $MT/share/$1; rm -f $MT/share/$1.sig; [ "${3-}" = unsigned ] || sgn $MT/share/$1; }
+mkman(){ local s=$1 c=$2 f; shift 2; { echo "# test"; echo FORMAT=1; echo SERIAL=$s; echo CONFIG_SIGNED=$c; for f in "$@"; do echo "FILE $(sha256sum < $MT/share/$f | cut -c1-64) $f"; done; } > $MT/share/config/MANIFEST.conf; sgn $MT/share/config/MANIFEST.conf; }
+cc(){ sed -n "s/^TITLE=//p" $MT/lib/central-$1.conf 2>/dev/null; }
+mtnew; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'; put config/thin1.conf 'TITLE=host1\n'; mkman 100 required config/common.conf config/thin1.conf; mt
+ok "manifest: a valid one is taken, its files taken by their sha256, signing required kept on the device" '[ "$(cc common)" = one ] && [ "$(cc host)" = host1 ] && [ "$(cat $MT/lib/manifest.serial)" = 100 ] && [ -f $MT/lib/manifest.seen ] && [ -f $MT/lib/signed.required ]'
+put config/common.conf 'CONFIG_SIGNED=required\nTITLE=evil\n'; put config/jobs.conf '0 3 * * * reboot\n'; mt
+ok "manifest: a file with another sha256 than listed (even with its own .sig) and a file not listed are not taken, with the reason" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] && grep -q "config/common.conf is not the file the signed manifest lists (another sha256)" $MT/ev && grep -q "config/jobs.conf is not in the signed manifest" $MT/ev'
+mkman 50 required config/common.conf config/thin1.conf config/jobs.conf; mt
+ok "manifest: an older SERIAL is refused, and then nothing of config is taken, the last good copies stay" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] && [ "$(cat $MT/lib/manifest.serial)" = 100 ] && grep -q "manifest of the folder (config.MANIFEST.conf) not taken: older than the one already taken (SERIAL 50 < 100)" $MT/ev && grep -q "signing required and no valid manifest in the folder: nothing taken" $MT/ev'
+put config/common.conf 'CONFIG_SIGNED=required\nTITLE=two\n'; mkman 101 required config/common.conf config/thin1.conf config/jobs.conf; mt
+ok "manifest: a newer one takes what it lists" '[ "$(cc common)" = two ] && [ -f $MT/lib/jobs.conf ] && [ "$(cat $MT/lib/manifest.serial)" = 101 ]'
+rm $MT/share/config/jobs.conf*; mt
+ok "manifest: a file listed but missing from the folder keeps its last copy, said" '[ -f $MT/lib/jobs.conf ] && grep -q "in the signed manifest but not in the folder, their last copies kept: config/jobs.conf" $MT/ev'
+mkman 102 required config/common.conf config/thin1.conf; mt
+ok "manifest: a file the manifest leaves out and the folder lacks is removed (removed by the manager)" '[ ! -f $MT/lib/jobs.conf ]'
+rm $MT/share/config/MANIFEST.conf*; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=three\n'; mt
+ok "manifest: a device that took one and finds none takes nothing, even files with a good .sig" '[ "$(cc common)" = two ]'
+put config/groups/admins/_group.conf 'TITLE=admins\n'; cp $MT/share/config/thin1.conf $MT/share/config/groups/admins/thin1.conf; mkman 103 required config/common.conf config/thin1.conf config/groups/admins/_group.conf; mt
+ok "manifest: a copy of the file of the device put in the folder of another group does not move it there" '[ ! -f $MT/lib/central-group.conf ] && [ "$(cc host)" = host1 ]'
+rm -f $MT/share/config/groups/admins/thin1.conf
+printf 'FORMAT=1\nSERIAL=104\nCONFIG_SIGNED=required\nrm -rf /\n' > $MT/share/config/MANIFEST.conf; sgn $MT/share/config/MANIFEST.conf; mt
+ok "manifest: a line it does not know makes it invalid" 'grep -q "not taken: line 4 not understood" $MT/ev && [ "$(cat $MT/lib/manifest.serial)" = 103 ]'
+mkman 105 required config/common.conf config/thin1.conf; echo "x" >> $MT/share/config/MANIFEST.conf; mt
+ok "manifest: changed after it was signed, not taken" 'grep -q "not taken: not signed with the key of the site" $MT/ev && [ "$(cat $MT/lib/manifest.serial)" = 103 ]'
+put config/common.conf 'CONFIG_SIGNED=off\nTITLE=free\n'; mkman 106 off config/common.conf config/thin1.conf; mt
+ok "manifest: a valid one saying CONFIG_SIGNED=off turns signing off" '[ ! -f $MT/lib/signed.required ] && [ "$(cc common)" = free ]'
+rm -rf $MT
+# before any manifest (0.3.16 and a manager without manifest): every file with its .sig, and signing required sticks
+mtnew; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'; mt
+ok "no manifest: a signed common.conf saying required makes signing sticky" '[ "$(cc common)" = one ] && [ -f $MT/lib/signed.required ] && [ ! -f $MT/lib/manifest.seen ]'
+put config/common.conf 'TITLE=host1\n'; mt; put config/common.conf 'TITLE=unsigned\n' unsigned; mt
+ok "no manifest: a signed host file put as common.conf no longer turns signing off (an unsigned one after it is still refused)" '[ "$(cc common)" = host1 ] && [ -f $MT/lib/signed.required ] && grep -q "config/common.conf is not signed with the site key" $MT/ev'
+put config/common.conf 'CONFIG_SIGNED=off\nTITLE=off\n'; mt
+ok "no manifest: a common.conf signed with the key of the site saying CONFIG_SIGNED=off turns it off" '[ ! -f $MT/lib/signed.required ] && [ "$(cc common)" = off ] && grep -q "signing turned off by the signed common.conf" $MT/ev'
+put config/common.conf 'TITLE=plain\n' unsigned; put config/jobs.conf '0 3 * * * reboot\n' unsigned; mt
+ok "no signing: as before, every file taken, signed or not" '[ "$(cc common)" = plain ] && [ -f $MT/lib/jobs.conf ]'
+rm -rf $MT
+# the pictures (branding.sh) with a manifest in force: only the listed one with its sha256, from a copy of root
+python3 -c 'import zlib,struct
+def c(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
+for n,v in (("a",0),("b",255)): open("/tmp/otr-%s.png"%n,"wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBBB",1,1,8,0,0,0,0))+c(b"IDAT",zlib.compress(bytes([0,v])))+c(b"IEND",b""))'
+BM=$(mktemp -d); mkdir -p $BM/config/branding; cp /tmp/otr-b.png $BM/config/branding/logo.png; echo "$(sha256sum < /tmp/otr-a.png | cut -c1-64) config/branding/logo.png" > $BM/tab
+OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM
+ok "branding with a manifest: a picture with another sha256 than listed is refused" '! cmp -s $B/logo.png /tmp/otr-b.png && grep -q "logo of the management folder REJECTED (common): not the file the signed manifest lists" $OTR_EVENTS'
+cp /tmp/otr-a.png $BM/config/branding/logo.png; OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM
+ok "branding with a manifest: the listed picture taken; listed and missing, it stays" 'cmp -s $B/logo.png /tmp/otr-a.png && rm $BM/config/branding/logo.png && OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM && cmp -s $B/logo.png /tmp/otr-a.png'
+$OTR/branding.sh sync $BM; rm -rf $BM /tmp/otr-a.png /tmp/otr-b.png
+ok "branding: the picture is checked and used from a copy of root, not read twice from the folder" 'grep -qF "cp \"\$m/\$rel\" \"\$P/\$f.png\"" $OTR/branding.sh && grep -qF "png_ok \"\$src\"" $OTR/branding.sh'
+unset -f mt mtnew sgn put mkman cc
 rm -f /tmp/sc.conf /tmp/sc.conf.sig
 # major updates: LATEST.txt names the newest one (major=); crossing it needs UPDATE_MAJOR, written by the manager
 ok "UPDATE_MAJOR a version or empty" 'check x "UPDATE_MAJOR=0.4.1" && check x "UPDATE_MAJOR=" && ! check x "UPDATE_MAJOR=0.4 1!"'
@@ -576,13 +632,13 @@ ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.none
   printf 'RDP_AUTH=ntlm\nRDP_GATEWAY=rdg.example.test\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.always
   printf 'RDP_AUTH=ntlm\nRDP_GATEWAY=rdg.example.test:8443\nRDP_GATEWAY_USE=detect\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.detect
-  echo 10.9.9.9 > /tmp/kiosk.vm; vm_alive && echo alive > /tmp/frdp.vm || echo "not asked" > /tmp/frdp.vm
+  echo 10.9.9.9 > $OTR_KRUN/kiosk.vm; vm_alive && echo alive > /tmp/frdp.vm || echo "not asked" > /tmp/frdp.vm
   # a PC behind port forwarding (#182): FreeRDP gets name:port, and after a drop the VM is asked on that port
   printf 'RDP_AUTH=ntlm\nSETUP=workgroup\n' > $OTR_CONF; connect u p pc.example.test:3390; cp /tmp/frdp.args /tmp/frdp.port
   python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 3390)); s.listen(8); time.sleep(30)' & LP=$!
   for i in $(seq 1 25); do timeout 1 bash -c 'exec 3<>/dev/tcp/127.0.0.1/3390' 2>/dev/null && break; command sleep 0.2; done
-  echo 127.0.0.1:3390 > /tmp/kiosk.vm; vm_alive && echo alive > /tmp/frdp.vmport || echo dead > /tmp/frdp.vmport
-  echo 127.0.0.1:3391 > /tmp/kiosk.vm; vm_alive && echo alive >> /tmp/frdp.vmport || echo dead >> /tmp/frdp.vmport
+  echo 127.0.0.1:3390 > $OTR_KRUN/kiosk.vm; vm_alive && echo alive > /tmp/frdp.vmport || echo dead > /tmp/frdp.vmport
+  echo 127.0.0.1:3391 > $OTR_KRUN/kiosk.vm; vm_alive && echo alive >> /tmp/frdp.vmport || echo dead >> /tmp/frdp.vmport
   kill $LP 2>/dev/null; wait $LP 2>/dev/null
   # the scale of the screens to Windows (#183)
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; SCALE=200; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.s200
@@ -590,16 +646,16 @@ ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_
   SCALE=100; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.s100
   printf 'RDP_AUTH=ntlm\nRDP_EXTRA=/scale-desktop:150\n' > $OTR_CONF; SCALE=200; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.sextra; SCALE=100
   # after the UDP transport stalled (watchdog 3): TCP with auto, still UDP when UDP was asked for
-  printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; touch /tmp/kiosk.udpstall; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.stalled
+  printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; touch $OTR_KRUN/kiosk.udpstall; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.stalled
   printf 'RDP_AUTH=ntlm\nTRANSPORT=udp\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.stalledudp
-  rm -f /tmp/kiosk.udpstall
+  rm -f $OTR_KRUN/kiosk.udpstall
   # a FreeRDP before 3.34: /multitransport takes no value
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; MTUDP=(); connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.oldmt; MTUDP=(/multitransport:udp)
   cp /tmp/conf.save $OTR_CONF
 )
 ok "FreeRDP 3.34: UDP with Soft-Sync asked with /multitransport:udp, never over TCP or through a gateway, never to an older FreeRDP" 'grep -qx "/multitransport:udp" /tmp/frdp.none && grep -qx "/multitransport:udp" /tmp/frdp.detect && grep -qx "/multitransport:udp" /tmp/frdp.stalledudp && ! grep -q "^/multitransport" /tmp/frdp.always && ! grep -q "^/multitransport" /tmp/frdp.stalled && ! grep -q "^/multitransport" /tmp/frdp.oldmt && grep -qx "/network:auto" /tmp/frdp.oldmt && grep -qF "grep -q '"'"'tcp-only|udp|udp-preferred'"'"' && MTUDP=(/multitransport:udp)" $OTR/kiosk.sh'
 ok "after a UDP stall: the next connections over TCP (auto), UDP stays when it is required" 'grep -qx -- "-multitransport" /tmp/frdp.stalled && grep -qx "/network:lan" /tmp/frdp.stalled && grep -qx "/network:auto" /tmp/frdp.stalledudp && ! grep -qx -- "-multitransport" /tmp/frdp.stalledudp'
-ok "watchdog 3: a UDP stall is FreeRDP sending for 60 s with nothing back, kept in session-hang.log, then TCP" 'grep -q "lut )) -ge 60" $OTR/kiosk.sh && grep -q "uo - luo)) -ge 20" $OTR/kiosk.sh && grep -q "received nothing over UDP" $OTR/kiosk.sh && grep -q "touch /tmp/kiosk.udpstall" $OTR/kiosk.sh && [ -n "$(udp_counts)" ]'
+ok "watchdog 3: a UDP stall is FreeRDP sending for 60 s with nothing back, kept in session-hang.log, then TCP" 'grep -q "lut )) -ge 60" $OTR/kiosk.sh && grep -q "uo - luo)) -ge 20" $OTR/kiosk.sh && grep -q "received nothing over UDP" $OTR/kiosk.sh && grep -q "touch \$OTR_KRUN/kiosk.udpstall" $OTR/kiosk.sh && [ -n "$(udp_counts)" ]'
 ok "watchdog 4: a change of the clock (daylight saving time) opens the session again, so Windows shows the new time" 'grep -qF "tzo=\$(date +%z)" $OTR/kiosk.sh && grep -qF "[ \"\$(date +%z)\" != \"\$tzo\" ]; then ev" $OTR/kiosk.sh && grep -qF "opened again so Windows shows the new time\"; tzo=\$(date +%z); kill -9" $OTR/kiosk.sh'
 ok "camera channel: the options h264, hwaccel and maxres from CAMERA_H264, CAMERA_HWACCEL and CAMERA_MAX (off, on, auto by default)" 'grep -qF "/dvc:rdpecam,h264:\$(cfg CAMERA_H264),hwaccel:\$(cfg CAMERA_HWACCEL),maxres:\$(cam_maxres))" $OTR/kiosk.sh && grep -qx "CAMERA_H264=off" $OTR/defaults.conf && grep -qx "CAMERA_HWACCEL=on" $OTR/defaults.conf && grep -qx "CAMERA_MAX=auto" $OTR/defaults.conf'
 ok "connect without a gateway: no /gateway, /network:auto (UDP)" '! grep -q "^/gateway" /tmp/frdp.none && grep -qx "/network:auto" /tmp/frdp.none && ! grep -qx -- "-multitransport" /tmp/frdp.none'
@@ -655,7 +711,7 @@ ok "screen: monitors from left to right; side by side they stay side by side, in
 ok "ui.py: every size goes through the scale of the screens (no fixed pixels left)" '! grep -nE "set_size_request\([0-9]|[^_]spacing=[0-9]|margin=[0-9]|set_margin_[a-z]+\([0-9]|set_spacing\([0-9]" $OTR/ui.py && ! grep -nE "^[[:space:]]*dp *=|[^.a-z_]dp *= " $OTR/ui.py && python3 -m py_compile $OTR/ui.py'
 ok "browser.sh: the scale of the screens to Chromium (option) and Firefox (profile), not the GTK scale of the kiosk on top" 'grep -qF -- "--force-device-scale-factor=" $OTR/browser.sh && grep -qF "layout.css.devPixelsPerPx" $OTR/browser.sh && grep -qx "unset GDK_DPI_SCALE GDK_SCALE" $OTR/browser.sh'
 rm -f /tmp/disp.* /tmp/conf.save
-rm -f /tmp/frdp.* /tmp/conf.save /tmp/kiosk.vm
+rm -f /tmp/frdp.* /tmp/conf.save $OTR_KRUN/kiosk.vm
 
 # --- VPN (vpn.sh): validation, the DNS of the tunnel in front of resolv.conf and back, the OpenVPN profile and password
 WGK=xZdCoEDtS1ifk4PSADylZOMj2EMm3Ik7bFRPoRxrxAo=
@@ -870,12 +926,12 @@ printf '#!/bin/bash\nin="${@: -2:1}"; out="${@: -1}"; [ -f /tmp/faketpm ] || exi
 chmod 755 /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds
 . $OTR/lib/secrets.sh
 C=$OTR_ETC/smb.cred; R=/run/openthinrdp/secrets
-rm -rf $OTR_SEALED /run/openthinrdp; printf 'username=svc\npassword=Secret1\n' > $C; chmod 600 $C
+rm -rf $OTR_SEALED /run/openthinrdp; printf 'username=svc\npassword=Secret1\n' > $C; chmod 600 $C; otr_krun   # (the directory of the kiosk is in it)
 ok "secrets: without a TPM the plain file stays" '$OTR/secrets.sh && [ -f $C ] && [ ! -L $C ] && [ "$(secret_path smb.cred)" = $C ] && [ "$(secret_mode)" = "file (no TPM)" ]'
 touch /tmp/faketpm; : > $OTR_EVENTS
 ok "secrets: with a TPM the plain file moves into it, its path a link to memory" '$OTR/secrets.sh && [ -L $C ] && [ "$(readlink $C)" = $R/smb.cred ] && grep -qx password=Secret1 $C && [ -s $OTR_SEALED/smb.cred.cred ] && ! grep -q Secret1 $OTR_SEALED/smb.cred.cred && grep -q "secrets moved into the TPM: smb.cred" $OTR_EVENTS'
 ok "secrets: read back from memory, root only" '[ "$(secret_path smb.cred)" = $R/smb.cred ] && [ "$(stat -c %a $R/smb.cred)" = 600 ] && [ "$(secret_mode)" = tpm ]'
-rm -rf /run/openthinrdp
+rm -rf /run/openthinrdp; otr_krun
 ok "secrets: at the next start out of the TPM again, through the same path" '$OTR/secrets.sh && grep -qx password=Secret1 $C'
 rm -f $C; printf 'username=x\npassword=stray\n' > $C
 ok "secrets: a stray plain copy is replaced by the link" '$OTR/secrets.sh && [ -L $C ] && grep -qx password=Secret1 $C'
@@ -898,9 +954,9 @@ ok "secrets: off in the central settings counts before they are applied" '[ "$(s
 printf 'TPM_SECRETS=on\n' > $OTR_LIB/central-host.conf
 ok "secrets: on for this device in the central settings wins over the common off" '[ "$(secret_setting)" = on ] && $OTR/secrets.sh && [ -L $C ] && [ -s $OTR_SEALED/smb.cred.cred ]'
 rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf
-rm -f /tmp/faketpm; rm -rf /run/openthinrdp; : > $OTR_EVENTS
+rm -f /tmp/faketpm; rm -rf /run/openthinrdp; : > $OTR_EVENTS; otr_krun
 ok "secrets: a TPM that does not give them back is tried three times at a start, kept for the next starts, given up and reported once at the third (#201)" '$OTR/secrets.sh && [ -f $OTR_SEALED/smb.cred.cred ] && [ "$(cat $OTR_SEALED/smb.cred.fails)" = 1 ] && grep -q "not readable from the TPM at this start: smb.cred" $OTR_EVENTS && ! grep -q "NOT readable" $OTR_EVENTS && $OTR/secrets.sh && [ -f $OTR_SEALED/smb.cred.cred ] && $OTR/secrets.sh && [ -f $OTR_SEALED/smb.cred.cred.unreadable ] && [ ! -f $OTR_SEALED/smb.cred.cred ] && [ ! -e $OTR_SEALED/smb.cred.fails ] && [ ! -e $C ] && grep -q "NOT readable from the TPM: smb.cred" $OTR_EVENTS && $OTR/secrets.sh && [ "$(grep -c "NOT readable" $OTR_EVENTS)" = 1 ]'
-rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds /etc/ssh/sshd_config.d/00-openthinrdp-hostkeys.conf
+rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds /etc/ssh/sshd_config.d/00-openthinrdp-hostkeys.conf; otr_krun
 
 # --- USB devices held until the desktop is up (usb-hold.sh runs as root through sudo from the kiosk)
 ok "usb-hold: only VID:PID ids are accepted" '! $OTR/usb-hold.sh hold "abcd:1234" "1-1;reboot" 2>/dev/null && ! $OTR/usb-hold.sh hold ../x 2>/dev/null'
@@ -930,15 +986,15 @@ while s.recv(65536): pass' & READER=$!
 sleep 2
 ok "watchdog: recvq sees the bytes a process does not read" '[ "$(recvq $DEAF)" -gt 0 ]'
 ok "watchdog: recvq is 0 for a process that reads" '[ "$(recvq $READER)" -eq 0 ]'
-OTR_LOG=$(mktemp -d); touch /tmp/kiosk.log; hang_report $DEAF
+OTR_LOG=$(mktemp -d); touch $OTR_KRUN/kiosk.log; hang_report $DEAF
 ok "watchdog: hang_report keeps its sockets and threads in session-hang.log" 'grep -q "^=== .* FreeRDP $DEAF" $OTR_LOG/session-hang.log && grep -q "unread [1-9]" $OTR_LOG/session-hang.log && grep -q "wchan=" $OTR_LOG/session-hang.log'
 kill $SRV $DEAF $READER 2>/dev/null; rm -rf "${OTR_LOG:?}"; OTR_LOG=/var/log/openthinrdp
 ok "kiosk: no systemctl is-active on the collected update unit (journal noise every 5 s)" '! grep -q "is-active -q openthinrdp-update" $OTR/kiosk.sh && grep -q "^updating()" $OTR/lib/common.sh'
 
 # a connection can always be left: Cancel while it connects, a time limit, a stopped FreeRDP, never an empty user
-ok "kiosk: Cancel on the connecting screen kills the attempt and goes back to the sign-in" 'grep -q -- "--button=\"\$L_CANCEL:30\"" $OTR/kiosk.sh && grep -q "touch /tmp/kiosk.cancel" $OTR/kiosk.sh && grep -q "\[ \$res -eq 5 \] && break" $OTR/kiosk.sh'
-ok "kiosk: no desktop after the time limit, or FreeRDP stopped (state T): killed, said, not retried" 'grep -q "touch /tmp/kiosk.timeout" $OTR/kiosk.sh && grep -q "touch /tmp/kiosk.stopped" $OTR/kiosk.sh && grep -q "return 6" $OTR/kiosk.sh'
-ok "kiosk: FreeRDP without a console (setsid, stdin /dev/null): it can never wait for an answer on tty1" 'grep -q "setsid -w xfreerdp3" $OTR/kiosk.sh && grep -q "< /dev/null > /tmp/kiosk.log" $OTR/kiosk.sh'
+ok "kiosk: Cancel on the connecting screen kills the attempt and goes back to the sign-in" 'grep -q -- "--button=\"\$L_CANCEL:30\"" $OTR/kiosk.sh && grep -q "touch \$OTR_KRUN/kiosk.cancel" $OTR/kiosk.sh && grep -q "\[ \$res -eq 5 \] && break" $OTR/kiosk.sh'
+ok "kiosk: no desktop after the time limit, or FreeRDP stopped (state T): killed, said, not retried" 'grep -q "touch \$OTR_KRUN/kiosk.timeout" $OTR/kiosk.sh && grep -q "touch \$OTR_KRUN/kiosk.stopped" $OTR/kiosk.sh && grep -q "return 6" $OTR/kiosk.sh'
+ok "kiosk: FreeRDP without a console (setsid, stdin /dev/null): it can never wait for an answer on tty1" 'grep -q "setsid -w xfreerdp3" $OTR/kiosk.sh && grep -q "< /dev/null > \$OTR_KRUN/kiosk.log" $OTR/kiosk.sh'
 ok "kiosk: an empty user is the default one read again, else the name is asked" 'grep -q "U=\$(cfg DEFAULT_USER)" $OTR/kiosk.sh && grep -q "L_E_NOUSER" $OTR/kiosk.sh'
 # setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
 ok "setsid: no controlling terminal for the child" '! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null'
@@ -948,7 +1004,7 @@ ok "report: no file of this device = its last central settings kept, said once" 
 
 ok "ui: the buttons of a progress screen take no keyboard (an Enter after the password never presses Cancel)" 'grep -q "if A.progress: bt.set_can_focus(False)" $OTR/ui.py'
 
-ok "kiosk: a session disconnected from the manager goes back to the sign-in, never reconnects" 'grep -q "if \[ -f /tmp/kiosk.disconnect \]; then rm -f /tmp/kiosk.disconnect" $OTR/kiosk.sh'
+ok "kiosk: a session disconnected from the manager goes back to the sign-in, never reconnects" 'grep -q "if \[ -f \$OTR_KRUN/kiosk.disconnect \]; then rm -f \$OTR_KRUN/kiosk.disconnect" $OTR/kiosk.sh'
 
 # the Wi-Fi page: what iw scan says, read right (strongest first, one line per name, security, hidden names out)
 SCAN='BSS 11:22:33:44:55:66(on wlp2s0)
@@ -1084,7 +1140,7 @@ ok "connect_diag: same network, no answer on the port, ARP answered: Remote Desk
 ok "connect_diag: same network, nobody answers ARP: off or a wrong address" '[ "$(TCP=drop NEIGH=FAILED diag 10.0.0.5)" = off ] && [ "$(TCP=drop NEIGH= diag 10.0.0.5)" = off ] && [ "$(TCP=drop NEIGH="lladdr 52:54:00:12:34:56 STALE" diag 10.0.0.5)" = off ]'
 ok "connect_diag: another network: far, or Remote Desktop off when it answers ping" '[ "$(TCP=drop VIA=1 PING=0 diag 10.9.0.5)" = far ] && [ "$(TCP=drop VIA=1 PING=1 diag 10.9.0.5)" = rdp-off ]'
 # a session is open when its desktop appeared, not after SESSION_THRESHOLD seconds (#222)
-ok "kiosk: open = the desktop appeared (no threshold), the mark cleared at every attempt, the help to connect offered" 'grep -q "if \[ -f /tmp/kiosk.desktop \] && ! {" $OTR/kiosk.sh && ! grep -q "\"\$d\" -ge \"\$thr\"" $OTR/kiosk.sh && grep -q "rm -f /tmp/kiosk.vm /tmp/kiosk.quality /tmp/kiosk.desktop" $OTR/kiosk.sh && grep -q "help_screen \"\$DIAG\"" $OTR/kiosk.sh'
+ok "kiosk: open = the desktop appeared (no threshold), the mark cleared at every attempt, the help to connect offered" 'grep -q "if \[ -f \$OTR_KRUN/kiosk.desktop \] && ! {" $OTR/kiosk.sh && ! grep -q "\"\$d\" -ge \"\$thr\"" $OTR/kiosk.sh && grep -q "rm -f \$OTR_KRUN/kiosk.vm \$OTR_KRUN/kiosk.quality \$OTR_KRUN/kiosk.desktop" $OTR/kiosk.sh && grep -q "help_screen \"\$DIAG\"" $OTR/kiosk.sh'
 ok "the QR codes of the help: one per case, each a picture" '( for k in name off rdp-off far rdp-answers password; do [ "$(head -c 4 $OTR/help/qr-$k.png | tail -c 3)" = PNG ] || exit 1; done )'
 : > $OTR_EVENTS
 # a local server in place of PostHog records what really arrives (one JSON request per send)
@@ -1131,10 +1187,10 @@ ok "no client script calls curl (not in the image)" '! grep -nE "^[^#]*\bcurl " 
 ok "kiosk: a new device is asked about the anonymous data once (full ready), and the session quality says UDP or TCP" 'grep -qF "if ! anon_decided && [ \$GREETER = 1 ]; then" $OTR/kiosk.sh && grep -qF -- "--primary=31 --default=31" $OTR/kiosk.sh && grep -qF ", over \$([ \"\${q[7]:-0}\" = 1 ] && echo UDP || echo TCP)" $OTR/kiosk.sh && grep -qF "sign-in screen ready" $OTR/kiosk.sh'
 rm -rf "$SB" /var/lib/openthinrdp/stats-sent; mv /tmp/events.keep $OTR_EVENTS
 # at shutdown (openthinrdp-keep-log.service): the FreeRDP log kept, a FreeRDP still running said and its threads kept
-: > $OTR_EVENTS; rm -f /tmp/kiosk.log.prev; cp /bin/sleep /tmp/xfreerdp3; /tmp/xfreerdp3 30 & XF=$!; echo "session log line" > /tmp/kiosk.log
+: > $OTR_EVENTS; rm -f $OTR_KRUN/kiosk.log.prev; cp /bin/sleep /tmp/xfreerdp3; /tmp/xfreerdp3 30 & XF=$!; echo "session log line" > $OTR_KRUN/kiosk.log
 $OTR/keep-session-log.sh
 ok "at shutdown: the FreeRDP log kept as last-session.log; a session still open is said, its threads kept" 'grep -q "session log line" /var/log/openthinrdp/last-session.log && grep -q "power off with a session still open (FreeRDP $XF)" $OTR_EVENTS && grep -q "^=== .* FreeRDP $XF" /var/log/openthinrdp/session-hang.log'
-kill $XF 2>/dev/null; rm -f /tmp/xfreerdp3 /tmp/kiosk.log /tmp/kiosk.log.prev; : > $OTR_EVENTS; $OTR/keep-session-log.sh
+kill $XF 2>/dev/null; rm -f /tmp/xfreerdp3 $OTR_KRUN/kiosk.log $OTR_KRUN/kiosk.log.prev; : > $OTR_EVENTS; $OTR/keep-session-log.sh
 ok "at shutdown with no session since the start: the last kept log stays, nothing said" 'grep -q "session log line" /var/log/openthinrdp/last-session.log && ! grep -q "power off" $OTR_EVENTS && grep -q "openthinrdp-keep-log.service" /src/management/publish/install.sh'
 rm -f /var/log/openthinrdp/last-session.log; mv /tmp/events.keep $OTR_EVENTS
 
@@ -1213,7 +1269,7 @@ ok "outside the hours: the hours over midnight (on 22:00, off 06:00)" '( ON=22:0
 ok "outside the hours: the question at the top as high as its text (the width of a wrapped text is its minimum too)" 'grep -q "def fixed(l, text, chars): l.set_width_chars(min(chars, max(len(s) for s in text.split(" $OTR/ui.py && grep -q "tx = fixed(label(TX" $OTR/ui.py'
 sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; rm -f /run/openthinrdp-schedule-boot; : > $OTR_EVENTS
 rm -rf $S
-ok "jobs: copied from the folder only signed as the settings, removed with the file only when signing is off" 'grep -q "elif \[ -n \"\$JF\" \] && ! signed_ok \"\$JF\"; then unsigned config/jobs.conf" $OTR/report.sh && grep -qF "JF=\$(take config/jobs.conf) || JF=keep" $OTR/report.sh && grep -q "elif \[ \$SIGNED = 0 \]; then rm -f \"\$OTR_LIB/jobs.conf\"; fi" $OTR/report.sh'
+ok "jobs: copied from the folder only signed as the settings, removed with the file only when signing is off" 'grep -qF "elif [ -n \"\$JF\" ] && ! signed_ok \"\$JF\" config/jobs.conf; then unsigned config/jobs.conf" $OTR/report.sh && grep -qF "JF=\$(take config/jobs.conf) || JF=keep" $OTR/report.sh && grep -qF "elif ! gone_keep config/jobs.conf; then rm -f \"\$OTR_LIB/jobs.conf\"; fi" $OTR/report.sh'
 # --- the hours of the updates (UPDATE_HOURS), the report for the inventory and the peripherals, the sign-in times
 ok "UPDATE_HOURS: from-to hours or empty" 'printf "UPDATE_HOURS=2-5\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_HOURS=2-5" && printf "UPDATE_HOURS=02:00\n" > "$T" && ! $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
 ok "UPDATE_HOURS: outside the hours a managed device keeps the update downloaded for later; an update job installs at once" 'grep -q "installs between \$a:00 and \$b:00 (UPDATE_HOURS)" $OTR/auto-update.sh && grep -q "find /run/openthinrdp-update-now -mmin -60" $OTR/auto-update.sh'
@@ -1221,7 +1277,7 @@ $OTR/report.sh >/dev/null 2>&1
 ok "report: what a Dell does when the power comes back (FW_AC_RECOVERY), read through dell-wmi-sysman" 'grep -q "echo \"FW_AC_RECOVERY=\$(cat \$F/AcPwrRcvry/current_value)\"" $OTR/report.sh'
 ok "report: model, serial number and BIOS for the inventory, the peripherals by kind, the jobs" 'grep -q "^HW_MODEL=" /run/openthinrdp-status.txt && grep -q "^HW_SERIAL=" /run/openthinrdp-status.txt && grep -q "^BIOS=" /run/openthinrdp-status.txt && grep -q "^PERIPHERALS=" /run/openthinrdp-status.txt && grep -q "^JOBS=" /run/openthinrdp-status.txt'
 ok "kiosk: the sign-in in its phases and the quality of the session, in events the manager reads" 'grep -q "ev \"sign-in of \$U: \$(tenths \$((t3 - t0))) s (broker \$(tenths \$((t1 - t0))) s, VM \$(tenths \$((t2 - t1))) s, Windows \$(tenths \$((t3 - t2))) s)" $OTR/kiosk.sh && grep -q "^    quality_event \"\$U\"" $OTR/kiosk.sh'
-ok "kiosk: the quality event from the samples (latency in tenths of a ms, kbit/s over the session), none for a short session" '( eval "$(sed -n "/^duration(){/p; /^tenths(){/p; /^quality_event(){/,/kbit\/s average/p" $OTR/kiosk.sh)"; : > $OTR_EVENTS; echo "8 200 90 1000 3001000 9000 400" > /tmp/kiosk.quality; quality_event alice; echo "2 20 10 0 0 0 10" > /tmp/kiosk.quality; quality_event bob; [ "$(grep -c "session quality" $OTR_EVENTS)" = 1 ] && grep -q "session quality of alice: latency 2.5 ms (max 9.0 ms), 60 kbit/s average (peak 9000 kbit/s), 6 min" $OTR_EVENTS && [ ! -f /tmp/kiosk.quality ] )'
+ok "kiosk: the quality event from the samples (latency in tenths of a ms, kbit/s over the session), none for a short session" '( eval "$(sed -n "/^duration(){/p; /^tenths(){/p; /^quality_event(){/,/kbit\/s average/p" $OTR/kiosk.sh)"; : > $OTR_EVENTS; echo "8 200 90 1000 3001000 9000 400" > $OTR_KRUN/kiosk.quality; quality_event alice; echo "2 20 10 0 0 0 10" > $OTR_KRUN/kiosk.quality; quality_event bob; [ "$(grep -c "session quality" $OTR_EVENTS)" = 1 ] && grep -q "session quality of alice: latency 2.5 ms (max 9.0 ms), 60 kbit/s average (peak 9000 kbit/s), 6 min" $OTR_EVENTS && [ ! -f $OTR_KRUN/kiosk.quality ] )'
 # --- 0.3.1: parts installed only where they are used
 ok "browser: only with a web button or a kiosk page in the settings" '! web_used && printf "WEB_BUTTON=browser\nWEB_URL=https://example.com\n" > "$T" && $OTR/save-config.sh "$T" >/dev/null 2>&1 && web_used; r=$?; printf "WEB_BUTTON=none\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1; [ $r = 0 ] && ! web_used'
 ok "need.sh: only the parts it knows, none of them in the package list of the image" '$OTR/need.sh foo 2>/dev/null; [ $? = 2 ] && ! grep -qx -E "pcscd|bluez|openvpn|wireguard-tools|chromium" /src/image/lb/packages.list'
@@ -1264,7 +1320,7 @@ ok "Wi-Fi page: wpa_supplicant and the DHCP client started without its lock (it 
 ok "apply.sh: Wi-Fi on with its key not readable keeps the Wi-Fi block (a save does not cut the connection still running)" 'grep -q "elif \[ \"\$(cfg WIFI)\" = on \] && \[ -n \"\$(wifi_nics | head -1)\" \] && grep -qx \"allow-hotplug \$(wifi_nics | head -1)\" /etc/network/interfaces" /src/rootfs/opt/openthinrdp/apply.sh'
 ok "Wi-Fi page: the settings checked (save-config --print) before the Wi-Fi of now is stopped" 'a=$(grep -n "save-config.sh\" \"\$f\" --print --heal" $OTR/wifi.sh | cut -d: -f1); b=$(grep -n "echo \"step stop\"" $OTR/wifi.sh | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
 # --- 0.3.6: the first start of a device without a management folder installs the newest version first
-ok "kiosk: first start = no remote computer yet, not managed, updates on, a network: looks, then installs without asking; once per start" 'f=$(sed -n "/^first_update(){/,/^}/p" $OTR/kiosk.sh); echo "$f" | grep -q "\[ -z \"\$(cfg BROKER)\" \] || return 0" && echo "$f" | grep -q "managed || \[ \"\$(cfg UPDATE_FROM)\" = off \] && return 0" && echo "$f" | grep -q "net_ok || return 0" && echo "$f" | grep -q "update_install \"\$v\" \"at the first start" && echo "$f" | grep -q "/tmp/openthinrdp-first-update"'
+ok "kiosk: first start = no remote computer yet, not managed, updates on, a network: looks, then installs without asking; once per start" 'f=$(sed -n "/^first_update(){/,/^}/p" $OTR/kiosk.sh); echo "$f" | grep -q "\[ -z \"\$(cfg BROKER)\" \] || return 0" && echo "$f" | grep -q "managed || \[ \"\$(cfg UPDATE_FROM)\" = off \] && return 0" && echo "$f" | grep -q "net_ok || return 0" && echo "$f" | grep -q "update_install \"\$v\" \"at the first start" && echo "$f" | grep -q "\$OTR_KRUN/openthinrdp-first-update"'
 ok "kiosk: the first start looks again after the Wi-Fi page (settings and sign-in screen)" 'grep -q "13) wifi_page; first_update; settings_dialog; return ;;" $OTR/kiosk.sh && grep -q "pin_ok && { wifi_page; first_update; }; continue;" $OTR/kiosk.sh'
 ok "auto-update: a check skipped because GitHub answered within 3 hours still says it is checked (no 45 s wait)" 'grep -q "lt 10800 \] && { touch /run/openthinrdp-update-checked; exit 0; }" $OTR/auto-update.sh'
 # --- 0.3.6: the live system from a USB stick
@@ -1307,11 +1363,11 @@ ck(){ printf 'SESSION_CLOSE_KEY=%s\n' "$1" > "$T"; $OTR/save-config.sh "$T" --pr
 ok "session bar and close key: off and empty by default" '[ "$(cfg SESSION_BAR)" = off ] && [ -z "$(cfg SESSION_CLOSE_KEY)" ]'
 ok "close key: written in FreeRDP's form (lower case, shift ctrl alt super, then the key); Control and Win understood" '[ "$(ck "Ctrl+Alt+Q")" = ctrl+alt+q ] && [ "$(ck "alt + control + F12")" = ctrl+alt+f12 ] && [ "$(ck "Win+E")" = super+e ] && [ "$(ck "Ctrl+Shift+End")" = shift+ctrl+end ] && [ -z "$(ck "")" ]'
 ok "close key: Shift alone, no key, two keys or garbage refused" '! check x "SESSION_CLOSE_KEY=shift+q" && ! check x "SESSION_CLOSE_KEY=ctrl+alt+" && ! check x "SESSION_CLOSE_KEY=ctrl+x+q" && ! check x "SESSION_CLOSE_KEY=q" && ! check x "SESSION_CLOSE_KEY=ctrl+alt+é"'
-printf 'SESSION_CLOSE_KEY=ctrl+alt+q\n' > $OTR_CONF; rm -f /tmp/kiosk.userclose
-ok "rdp-action.sh: lists the combination, a press of it leaves the flag and keeps the keys from Windows, another combination nothing" '[ "$(bash $OTR/rdp-action.sh key)" = ctrl+alt+q ] && [ -z "$(bash $OTR/rdp-action.sh key ctrl+alt+x)" ] && [ ! -e /tmp/kiosk.userclose ] && [ "$(bash $OTR/rdp-action.sh key ctrl+alt+q)" = key-local ] && [ -e /tmp/kiosk.userclose ] && [ -z "$(bash $OTR/rdp-action.sh xevent)" ]'
-rm -f /tmp/kiosk.userclose; : > $OTR_CONF
+printf 'SESSION_CLOSE_KEY=ctrl+alt+q\n' > $OTR_CONF; rm -f $OTR_KRUN/kiosk.userclose
+ok "rdp-action.sh: lists the combination, a press of it leaves the flag and keeps the keys from Windows, another combination nothing" '[ "$(bash $OTR/rdp-action.sh key)" = ctrl+alt+q ] && [ -z "$(bash $OTR/rdp-action.sh key ctrl+alt+x)" ] && [ ! -e $OTR_KRUN/kiosk.userclose ] && [ "$(bash $OTR/rdp-action.sh key ctrl+alt+q)" = key-local ] && [ -e $OTR_KRUN/kiosk.userclose ] && [ -z "$(bash $OTR/rdp-action.sh xevent)" ]'
+rm -f $OTR_KRUN/kiosk.userclose; : > $OTR_CONF
 ok "rdp-action.sh: without a combination it watches nothing" '[ -z "$(bash $OTR/rdp-action.sh key)" ]'
-ok "kiosk: the bar and the action script only when set; closed with them = a disconnect (end page, no reconnection); a minimized session brought back" 'grep -q "\[ \"\$(cfg SESSION_BAR)\" = on \] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)" $OTR/kiosk.sh && grep -q "\[ -n \"\$(cfg SESSION_CLOSE_KEY)\" \] && o+=(/action-script:\"\$OTR/rdp-action.sh\")" $OTR/kiosk.sh && grep -q "if \[ -f /tmp/kiosk.userclose \] || { \[ \"\$(cfg SESSION_BAR)\" = on \] && \[ \"\$ec\" = 145 \] && grep -q CONNECT_CANCELLED /tmp/kiosk.log; }; then" $OTR/kiosk.sh && grep -q "grep -q Iconic && xdotool windowactivate" $OTR/kiosk.sh && grep -q "/tmp/kiosk.disconnect /tmp/kiosk.userclose" $OTR/kiosk.sh'
+ok "kiosk: the bar and the action script only when set; closed with them = a disconnect (end page, no reconnection); a minimized session brought back" 'grep -q "\[ \"\$(cfg SESSION_BAR)\" = on \] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)" $OTR/kiosk.sh && grep -q "\[ -n \"\$(cfg SESSION_CLOSE_KEY)\" \] && o+=(/action-script:\"\$OTR/rdp-action.sh\")" $OTR/kiosk.sh && grep -q "if \[ -f \$OTR_KRUN/kiosk.userclose \] || { \[ \"\$(cfg SESSION_BAR)\" = on \] && \[ \"\$ec\" = 145 \] && grep -q CONNECT_CANCELLED \$OTR_KRUN/kiosk.log; }; then" $OTR/kiosk.sh && grep -q "grep -q Iconic && xdotool windowactivate" $OTR/kiosk.sh && grep -q "\$OTR_KRUN/kiosk.disconnect \$OTR_KRUN/kiosk.userclose" $OTR/kiosk.sh'
 for l in en de fr it nl; do ok "language $l: the texts of the session bar and of the close key" '( . $OTR/lang/'$l'.sh; [ -n "$L_F_SESSIONBAR" ] && [ -n "$L_H_SESSIONBAR" ] && [ -n "$L_F_CLOSEKEY" ] && [ -n "$L_H_CLOSEKEY" ] && [ -n "$V_CLOSEKEY" ] )'; done
 ok "kiosk: Ctrl+Alt+Enter does not take the session out of full screen (-toggle-fullscreen; RDP_EXTRA=+toggle-fullscreen gives it back)" 'grep -q " /f -toggle-fullscreen /smartcard " $OTR/kiosk.sh && grep -q "\"\${extra\[@\]}\"" $OTR/kiosk.sh'
 ok "kiosk: a minimized session is brought back also without the session bar" 'grep -B1 "for w in \$(xdotool search --pid \"\$fp\" 2>/dev/null); do xprop" $OTR/kiosk.sh | grep -q "if \[ \$s3 -eq 1 \]; then$"'
@@ -1418,8 +1474,8 @@ ok "USB_MODE=list: no drives unless USB_LOCAL; saved from list or elenco; offere
 # --- 0.3.17: hardening
 # the session quality in the status comes from a file the kiosk writes: numbers only, never evaluated as code (an
 # array index in bash arithmetic runs $(...) as root)
-QL=$(grep -A1 '^ *Q=(); read -r -a Q < /tmp/kiosk.quality' $OTR/report.sh)
-ok "status: the session quality only from numbers; a quality file with code in it runs nothing and gives no line" '( SU=x; printf "%s\n" "5 x[\$(touch /tmp/otr-pwnq)] 1 1 1 1 1" > /tmp/kiosk.quality; o=$(eval "$QL" 2>&1); [ -z "$o" ] && [ ! -e /tmp/otr-pwnq ] && printf "10 5000 0 1000 26000 0 5\n" > /tmp/kiosk.quality && o=$(eval "$QL") && [ "$o" = "SESSION_QUALITY=50.0 ms 40 kbit/s" ]; r=$?; rm -f /tmp/kiosk.quality /tmp/otr-pwnq; exit $r )'
+QL=$(grep -A1 '^ *Q=(); read -r -a Q <<< "\$(kread kiosk.quality 256)"' $OTR/report.sh)
+ok "status: the session quality only from numbers; a quality file with code in it runs nothing and gives no line" '( SU=x; printf "%s\n" "5 x[\$(touch /tmp/otr-pwnq)] 1 1 1 1 1" > $OTR_KRUN/kiosk.quality; o=$(eval "$QL" 2>&1); [ -z "$o" ] && [ ! -e /tmp/otr-pwnq ] && printf "10 5000 0 1000 26000 0 5\n" > $OTR_KRUN/kiosk.quality && o=$(eval "$QL") && [ "$o" = "SESSION_QUALITY=50.0 ms 40 kbit/s" ]; r=$?; rm -f $OTR_KRUN/kiosk.quality /tmp/otr-pwnq; exit $r )'
 ok "sudo: plymouth only to quit keeping the splash (plymouth with other arguments runs commands as root)" 'grep -qF ", /usr/bin/plymouth quit --retain-splash," /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "/usr/bin/plymouth( \*)?(,|[[:space:]]*$)" /src/rootfs/etc/sudoers.d/openthinrdp && grep -qF "sudo -n /usr/bin/plymouth quit --retain-splash" $OTR/kiosk.sh && { ! command -v visudo >/dev/null || visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp; }'
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" 'grep -q -- "--bootappend-live \".* username=kiosk noroot " /src/image/lb/inside.sh'
 BL=$(sed -n '/^# The live system gives its user sudo for everything/,/gpasswd -d/p' $OTR/boot.sh)
@@ -1437,5 +1493,42 @@ rm -rf $UB /media/STICK; unset -f um
 bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
 ok "browser outside app mode: file://, view-source and the internal pages blocked (print and new tab left), no file dialogs, about:config closed; valid JSON" 'C=/etc/chromium/policies/managed/openthinrdp.json; F=/etc/firefox/policies/policies.json; python3 -m json.tool $C >/dev/null && python3 -m json.tool $F >/dev/null && grep -qF "\"URLBlocklist\": [\"file://*\", \"view-source:*\", \"chrome://*\", \"edge://*\", \"brave://*\"]" $C && grep -qF "\"URLAllowlist\": [\"chrome://print\"" $C && grep -qF "\"AllowFileSelectionDialogs\": false" $C && grep -qF "\"Block\": [\"file:///*\"]" $F && grep -qF "\"BlockAboutConfig\": true" $F && grep -qF "\"BlockAboutProfiles\": true" $F'
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
+# --- 0.3.17: the kiosk account. Its scripts run as root through sudo, which sets SUDO_UID (the kiosk cannot): asK calls
+# them as sudo does for the kiosk; root's own callers have no SUDO_UID
+KU=$(id -u kiosk); KG=$(id -g kiosk)
+asK(){ SUDO_UID=$KU SUDO_GID=$KG SUDO_USER=kiosk "$@"; }
+kf(){ local f; f=$(mktemp); printf "$1" > $f; chown kiosk: $f; echo $f; }
+ok "the directory of the files the kiosk writes for root: /run/openthinrdp of root, the kiosk's own inside, made at boot and by an update" '[ "$(stat -c %U:%a /run/openthinrdp)" = root:755 ] && [ "$(stat -c %U:%a $OTR_KRUN)" = kiosk:700 ] && grep -q "^otr_krun" $OTR/boot.sh && grep -q "otr_krun" /src/management/publish/install.sh'
+ok "kread: what the kiosk wrote, read with its rights: a link it put there to a file of root gives nothing, a size limit" '( printf "secret-of-root\n" > /root/otr-secret; chmod 600 /root/otr-secret; ln -sf /root/otr-secret $OTR_KRUN/kiosk.log; [ -z "$(kread kiosk.log 100)" ] && rm -f $OTR_KRUN/kiosk.log && printf "line\n%.0s" $(seq 1 100) > $OTR_KRUN/kiosk.log && [ "$(kread kiosk.log 10 | wc -c)" = 10 ] && [ "$(kread ../../../root/otr-secret 100)" = "" ]; r=$?; rm -f /root/otr-secret $OTR_KRUN/kiosk.log; exit $r )'
+ok "no script of root reads or writes the files of the kiosk in /tmp any more" '! grep -n "/tmp/kiosk\.\|/tmp/openthinrdp-\|/tmp/otr-policy" $OTR/*.sh $OTR/lib/*.sh $OTR/ui.py && grep -q "kread kiosk.log" $OTR/keep-session-log.sh && grep -q "kread kiosk.log" $OTR/diag-bundle.sh && grep -q "kread openthinrdp-update-accepted" $OTR/auto-update.sh'
+printf '10 5000 0 1000 26000 0 5\n' > /root/otr-q; chmod 600 /root/otr-q; ln -sf /root/otr-q $OTR_KRUN/kiosk.quality
+ok "status: a quality file that is a link to a file of root is not read" '( SU=x; [ -z "$(eval "$QL")" ] )'
+rm -f /root/otr-q $OTR_KRUN/kiosk.quality
+# save-config.sh for the kiosk: the PIN, its own file only, nothing of the management folder
+PINH=$(printf 1234 | sha256sum | cut -c1-64); printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; : > $OTR_CONF; rm -f $OTR_LIB/pin-fails
+ok "kiosk: with a PIN set, a save without it or with a wrong one is refused, with the right one taken; the PIN is never stored" 'f=$(kf "TITLE=a\n"); asK $OTR/save-config.sh $f | grep -q "PIN of the settings is missing or wrong" && [ "$(cfg TITLE)" != a ] && f=$(kf "TITLE=a\nSETTINGS_PIN=9999\n") && ! asK $OTR/save-config.sh $f >/dev/null && f=$(kf "TITLE=a\nSETTINGS_PIN=1234\n") && asK $OTR/save-config.sh $f >/dev/null && [ "$(cfg TITLE)" = a ] && ! grep -q "^SETTINGS_PIN=" $OTR_CONF && grep -q "settings: wrong PIN (save-config.sh for the kiosk account)" $OTR_EVENTS'
+ok "kiosk: the same save from root (central-apply.sh, the first boot) needs no PIN" 'printf "TITLE=b\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null && [ "$(cfg TITLE)" = b ]'
+ok "kiosk: five wrong PINs lock the PIN for a minute, the right one included" 'for i in 1 2 3 4 5; do asK $OTR/save-config.sh $(kf "TITLE=x\nSETTINGS_PIN=0000\n") >/dev/null; done; asK $OTR/save-config.sh $(kf "TITLE=c\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" && [ "$(cfg TITLE)" = b ] && rm -f $OTR_LIB/pin-fails && asK $OTR/save-config.sh $(kf "TITLE=c\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = c ]'
+ok "kiosk: a file of root named by the kiosk is not read (its own rights), nothing saved" '( f=$(mktemp); printf "TITLE=from-root\nSETTINGS_PIN=1234\n" > $f; chmod 600 $f; asK $OTR/save-config.sh $f | grep -q "Settings data missing" && [ "$(cfg TITLE)" = c ]; r=$?; rm -f $f; exit $r )'
+: > $OTR_CONF
+ok "kiosk: the two questions of the first start without the PIN, each once; after that the PIN again" 'asK $OTR/save-config.sh $(kf "SETUP=workgroup\n") >/dev/null && asK $OTR/save-config.sh $(kf "ANON_STATS=errors\n") >/dev/null && [ "$(cfg SETUP)" = workgroup ] && [ "$(cfg ANON_STATS)" = errors ] && asK $OTR/save-config.sh $(kf "SETUP=domain\n") | grep -q "PIN of the settings" && [ "$(cfg SETUP)" = workgroup ]'
+P2=$(python3 -c "import hashlib;print('pbkdf2-sha256:1000:'+'00'*16+':'+hashlib.pbkdf2_hmac('sha256',b'4321',bytes(16),1000).hex())")
+ok "PIN: the salted form and the plain SHA-256 both checked, in constant time (hmac)" 'printf 4321 | otr_pin_match "$P2" && ! printf 4322 | otr_pin_match "$P2" && printf 1234 | otr_pin_match "$PINH" && ! printf 12345 | otr_pin_match "$PINH" && grep -q "hmac.compare_digest" $OTR/lib/common.sh && grep -q "pin_match(){ otr_pin_match" $OTR/kiosk.sh'
+ok "PIN: the dialog and the Wi-Fi and Bluetooth pages send what was typed, never stored" 'grep -qF "printf '"'"'SETTINGS_PIN=%s\n'"'"' \"\$PIN_TYPED\"" $OTR/kiosk.sh && [ $(grep -cF "pinvalue \"\${PIN_TYPED-}\"" $OTR/kiosk.sh) = 2 ] && grep -qF "PIN = T.pop('"'"'pinvalue'"'"', '"'"''"'"')" $OTR/ui.py && grep -qF "input=PIN + " $OTR/ui.py'
+ok "wifi.sh and bt.sh for the kiosk: the PIN checked again (a wrong one: result pin), the right one goes on" 'printf "net\n9999\n" | asK $OTR/wifi.sh forget | grep -qx "result pin" && printf "net\n1234\n" | asK $OTR/wifi.sh forget | grep -qx "result notpersonal" && grep -q "otr_pin_check \"\$PIN\" || exit 5" $OTR/bt.sh'
+rm -f $OTR_LIB/pin-fails; : > $OTR_SITE; : > $OTR_CONF
+# a device with central settings: the kiosk changes nothing the folder sets, and none of the keys that decide who runs it
+printf 'BROKER=central.example.test\n' > $OTR_LIB/central-common.conf; printf 'BROKER=central.example.test\n' > $OTR_CONF
+ok "kiosk with central settings: a key of the folder not changed, said" 'asK $OTR/save-config.sh $(kf "BROKER=other.example.test\n") | grep -q "Set by the management folder, not changed on the device: BROKER" && [ "$(cfg BROKER)" = central.example.test ] && grep -q "settings from the kiosk refused" $OTR_EVENTS'
+ok "kiosk with central settings: the management folder, the updates, SSH, the PIN, the name refused even when the folder does not set them" 'o=$(asK $OTR/save-config.sh $(kf "MGMT_SHARE=//evil.example.test/share\nUPDATE_FROM=off\nSSH=on\nSETTINGS_PIN_SHA256=$(printf 1 | sha256sum | cut -c1-64)\nHOSTNAME=another1\n")); echo "$o" | grep -q "MGMT_SHARE" && echo "$o" | grep -q "UPDATE_FROM" && echo "$o" | grep -q "SSH" && echo "$o" | grep -q "SETTINGS_PIN_SHA256" && echo "$o" | grep -q "HOSTNAME" && [ -z "$(cfg MGMT_SHARE)" ] && [ "$(cfg SSH)" != on ]'
+ok "kiosk with central settings: the rest saved, the keys of the folder sent back unchanged too (the dialog sends every field)" 'asK $OTR/save-config.sh $(kf "BROKER=central.example.test\nTITLE=desk\nHOSTNAME=$(hostname)\n") >/dev/null && [ "$(cfg TITLE)" = desk ]'
+ok "root with central settings: unchanged (central-apply.sh writes the folder's values)" 'printf "BROKER=other.example.test\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null && [ "$(cfg BROKER)" = other.example.test ]'
+rm -f $OTR_LIB/central-common.conf; : > $OTR_CONF
+# the other scripts of the kiosk in sudoers
+ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a minute" 'rm -rf $OTR_LIB/diag; asK $OTR/diag-bundle.sh requested >/dev/null; asK $OTR/diag-bundle.sh device >/dev/null; [ $(ls $OTR_LIB/diag/*-device.tar.gz 2>/dev/null | wc -l) = 1 ] && ! ls $OTR_LIB/diag/*-requested.tar.gz >/dev/null 2>&1'
+rm -rf $OTR_LIB/diag
+ok "remember.sh mac: a name and a MAC address only, at most 256 computers" '( mkdir -p $OTR_LIB/wake; for i in $(seq 1 256); do echo aa:bb:cc:dd:ee:ff > $OTR_LIB/wake/pc$i; done; ! asK $OTR/remember.sh mac newpc aa:bb:cc:dd:ee:01 && [ ! -e $OTR_LIB/wake/newpc ] && ! asK $OTR/remember.sh mac "../x" aa:bb:cc:dd:ee:01 && ! asK $OTR/remember.sh mac pc1 "zz"; r=$?; rm -rf $OTR_LIB/wake; exit $r )'
+ok "sudoers: the scripts of the kiosk with their arguments checked (usb-hold VID:PID, need.sh only chromium, bt.sh a MAC)" '! printf x | asK $OTR/usb-hold.sh hold "1234:abcd;id" 2>/dev/null && grep -qF "/opt/openthinrdp/need.sh chromium," /src/rootfs/etc/sudoers.d/openthinrdp && grep -q "macok \"\$m\" || exit 2" $OTR/bt.sh'
+unset -f asK kf
 echo "passed $PASS, failed $FAIL"
 [ $FAIL = 0 ]

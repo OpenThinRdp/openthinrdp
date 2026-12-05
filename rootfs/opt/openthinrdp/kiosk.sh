@@ -121,7 +121,7 @@ update_watch(){
       elif [ "$(xprintidle 2>/dev/null || echo 60000)" -ge 10000 ]; then bsig=$nsig; pkill -f -- "--class=OtrLogin" 2>/dev/null; fi
     fi
     # not while the full screen power-off notice shows the same progress
-    if updating && ! pgrep -x xfreerdp3 >/dev/null && [ ! -f /tmp/openthinrdp-poweroff-pending ]; then
+    if updating && ! pgrep -x xfreerdp3 >/dev/null && [ ! -f $OTR_KRUN/openthinrdp-poweroff-pending ]; then
       if [ -z "$y" ] || ! kill -0 "$y" 2>/dev/null; then
         if [ $UIOK = 1 ]; then python3 "$OTR/ui.py" toast --text="$L_UPDATE_RUNNING (%p%)" 2>/dev/null & y=$!
         else
@@ -266,7 +266,7 @@ usb_sound_card(){
 # again (USBDEVFS_CONNECT, what libusb_attach_kernel_driver does; a USB reset does not, it only re-attaches the
 # drivers an interface had). An interface already taken by the driver of another one answers "busy". Never during
 # a session, once per device while the kiosk runs (connect runs in a subshell: the devices done are kept in a file).
-RECLAIMED=/tmp/kiosk.reclaimed; : > "$RECLAIMED"
+RECLAIMED=$OTR_KRUN/kiosk.reclaimed; : > "$RECLAIMED"
 usb_reclaim(){
   pgrep -x xfreerdp3 >/dev/null && return 0
   local d i c drv ifs id n done=0
@@ -356,8 +356,8 @@ connect(){
     else o+=(/gateway:g:"$v",type:auto,usage-method:direct /network:auto -multitransport); fi
   fi
   if [ -n "$v" ] && [ "$(cfg RDP_GATEWAY_USE)" != detect ]; then :
-  # auto after the UDP transport stalled in this run (watchdog 3, /tmp/kiosk.udpstall): TCP until the device restarts
-  elif [ $HASUDP = 1 ] && [ "$(cfg TRANSPORT)" != tcp ] && { [ "$(cfg TRANSPORT)" = udp ] || [ ! -f /tmp/kiosk.udpstall ]; }; then o+=(/network:auto "${MTUDP[@]}")
+  # auto after the UDP transport stalled in this run (watchdog 3, $OTR_KRUN/kiosk.udpstall): TCP until the device restarts
+  elif [ $HASUDP = 1 ] && [ "$(cfg TRANSPORT)" != tcp ] && { [ "$(cfg TRANSPORT)" = udp ] || [ ! -f $OTR_KRUN/kiosk.udpstall ]; }; then o+=(/network:auto "${MTUDP[@]}")
   elif [ $HASUDP = 1 ]; then o+=(/network:lan -multitransport)
   else o+=(/network:lan); fi
   v=$(cfg RDP_KEYBOARD); [ -n "$v" ] && o+=(/kbd:layout:"$v")
@@ -401,7 +401,7 @@ connect(){
   # window had a title bar: its X closed the session and the device switched off, its minimize hid the session.
   # RDP_EXTRA=+toggle-fullscreen gives it back
   setsid -w xfreerdp3 "${o[@]}" /gdi:hw /bpp:32 /dynamic-resolution /f -toggle-fullscreen /smartcard "${DRIVES[@]}" \
-    "$snd" /clipboard "${extra[@]}" < /dev/null > /tmp/kiosk.log 2>&1
+    "$snd" /clipboard "${extra[@]}" < /dev/null > $OTR_KRUN/kiosk.log 2>&1
 }
 
 # --- settings dialog ----------------------------------------------------------------------------
@@ -424,19 +424,11 @@ unlabel(){ local lab=$1 i; local -n vs=$2 ls=$3
 # the settings can be protected by a PIN (SETTINGS_PIN_SHA256): anyone at the device could change the broker.
 # The value is pbkdf2-sha256:<iterations>:<salt>:<key> (salted and slow: a short PIN is not reversed in seconds
 # by whoever gets the settings file) or, as set by 0.1.4 and earlier, the plain SHA-256 of the PIN.
-pin_match(){ # PIN on stdin, stored value in $1
-  case "$1" in
-    pbkdf2-sha256:*) python3 -c 'import hashlib, hmac, sys
-_, it, salt, key = sys.argv[1].split(":")
-d = hashlib.pbkdf2_hmac("sha256", sys.stdin.read().encode(), bytes.fromhex(salt), int(it)).hex()
-sys.exit(0 if hmac.compare_digest(d, key) else 1)' "$1" 2>/dev/null ;;
-    *) [ "$(sha256sum | cut -c1-64)" = "$1" ] ;;
-  esac
-}
+pin_match(){ otr_pin_match "$1"; }   # PIN on stdin, stored value in $1 (lib/common.sh)
 pin_ok(){
-  local h p r=99; h=$(cfg SETTINGS_PIN_SHA256); [ -z "$h" ] && return 0
+  local h p r=99; h=$(cfg SETTINGS_PIN_SHA256); [ -z "$h" ] && { PIN_TYPED=""; return 0; }
   # typed less than 2 minutes ago (from the settings to the Wi-Fi page and back): not asked again
-  [ "${PIN_UNTIL:-0}" -gt "$(date +%s)" ] && return 0
+  [ "${PIN_UNTIL:-0}" -gt "$(date +%s)" ] && return 0; PIN_TYPED=""
   if [ $GREETER = 1 ]; then
     p=$(ui pin --heading="$(plain "$L_PIN_ASK")" --t-save="$L_OK" --t-close="$L_CANCEL"); r=$?
     [ $r = 11 ] && return 1
@@ -446,7 +438,8 @@ pin_ok(){
   if [ $r != 0 ]; then
     p=$(yad --entry --hide-text $IMG --title="$TITLE" --center --text="$L_PIN_ASK" --button="$L_CANCEL:1" --button="$L_OK:0" 2>/dev/null) || return 1
   fi
-  printf "%s" "$p" | pin_match "$h" && { PIN_UNTIL=$(( $(date +%s) + 120 )); return 0; }
+  # kept in memory for those 2 minutes: the scripts that save (save-config.sh, wifi.sh, through sudo) check it again
+  printf "%s" "$p" | pin_match "$h" && { PIN_UNTIL=$(( $(date +%s) + 120 )); PIN_TYPED=$p; return 0; }
   ev "settings: wrong PIN"
   if [ $GREETER = 1 ]; then ui message --icon=error --heading="$(plain "$L_PIN_WRONG")" --timeout=3 >/dev/null
   else yad --error --center --timeout=3 --text="$L_PIN_WRONG" 2>/dev/null; fi
@@ -580,13 +573,14 @@ wifi_page(){
     invalid "$L_WP_INVALID" nowifi "$L_WP_NOWIFI" busy "$L_WP_BUSY" saveerror "$L_WP_SAVEERROR" central "$L_WP_CENTRAL" \
     added "$L_WP_ADDED" forget "$L_WP_FORGET" forgotten "$L_WP_FORGOTTEN" away "$L_WP_AWAY" \
     known_main "$L_WP_KNOWN_MAIN" known_extra "$L_WP_KNOWN_EXTRA" known_personal "$L_WP_KNOWN_PERSONAL" \
+    pin "$L_PIN_WRONG" pinvalue "${PIN_TYPED-}" \
     | ui wifi --heading="$(plain "$L_WP_HEADING")"
 }
 
 # The Bluetooth page (ui.py bt, bt.sh as root): headsets, keyboards, mice
 bt_page(){
   printf '%s\t%s\n' heading "$L_BT_HEADING" scanning "$L_BT_SCANNING" nonefound "$L_BT_NONEFOUND" paired "$L_BT_PAIRED" \
-    pair "$L_BT_PAIR" remove "$L_BT_REMOVE" refresh "$L_WP_REFRESH" close "$L_CLOSE" ok "$L_BT_OK" fail "$L_BT_FAIL" \
+    pair "$L_BT_PAIR" remove "$L_BT_REMOVE" refresh "$L_WP_REFRESH" close "$L_CLOSE" ok "$L_BT_OK" fail "$L_BT_FAIL" pinvalue "${PIN_TYPED-}" \
     | ui bt --heading="$(plain "$L_BT_HEADING")"
 }
 # The computers with Remote Desktop (port 3389) on this network (the /24 of the device's address), for the computer
@@ -737,6 +731,8 @@ settings_dialog(){
     [ -n "$wp" ] && printf 'WIFI_PSK=%s\n' "$wp" >> "$tmp"
     [ -n "$mp" ] && printf 'MGMT_PASSWORD=%s\n' "$mp" >> "$tmp"
     [ -n "$epw" ] && printf 'EAP_PASSWORD=%s\n' "$epw" >> "$tmp"
+    # the PIN typed (pin_ok), checked again by save-config.sh: never stored
+    [ -n "${PIN_TYPED-}" ] && printf 'SETTINGS_PIN=%s\n' "$PIN_TYPED" >> "$tmp"
     msg=$(sudo -n "$OTR/save-config.sh" "$tmp" --heal 2>&1); r=$?
     rm -f "$tmp"
     if [ $r -eq 0 ]; then
@@ -878,15 +874,15 @@ deliberate(){ case "$1" in 0|1|2|3|11|12) return 0 ;; *) return 1 ;; esac; }
 # (ERRCONNECT_/ERRINFO_), else its last error that is not the noise of the channels closing behind it. Plain "last
 # ERROR" named a smart card channel failing after the UDP tunnel broke down (measured 13/10/2026).
 last_error(){ local l
-  l=$(grep -a '\[ERROR\]' /tmp/kiosk.log 2>/dev/null | grep -a -E 'ERRCONNECT_|ERRINFO_' | tail -1)
-  [ -n "$l" ] || l=$(grep -a '\[ERROR\]' /tmp/kiosk.log 2>/dev/null | grep -a -v -E 'CHANNEL_RC_BAD|VirtualChannelWriteEx|LIBUSB_ERROR|QueryContextAttributes' | tail -1)
+  l=$(grep -a '\[ERROR\]' $OTR_KRUN/kiosk.log 2>/dev/null | grep -a -E 'ERRCONNECT_|ERRINFO_' | tail -1)
+  [ -n "$l" ] || l=$(grep -a '\[ERROR\]' $OTR_KRUN/kiosk.log 2>/dev/null | grep -a -v -E 'CHANNEL_RC_BAD|VirtualChannelWriteEx|LIBUSB_ERROR|QueryContextAttributes' | tail -1)
   l=$(echo "$l" | sed 's/.*\] - //' | tr -d '\r' | cut -c1-160); [ -n "$l" ] && echo " - $l"; }
 # The VM of the session (the watchdog writes its address:port while connected: a PC behind port forwarding answers
 # on another port than 3389) still accepts RDP, twice 5 s apart: it is not shutting down or restarting.
 # Through an RD Gateway the connection is to the gateway, and the VM cannot be reached to ask: code 1 then counts
 # as an ending, as with a VM that does not answer.
 vm_alive(){ local a p; [ -n "$(cfg RDP_GATEWAY)" ] && return 1
-  a=$(cat /tmp/kiosk.vm 2>/dev/null); [ -n "$a" ] || return 1
+  a=$(cat $OTR_KRUN/kiosk.vm 2>/dev/null); [ -n "$a" ] || return 1
   read -r a p <<< "$(host_port "$a")"
   sleep 3; timeout 3 bash -c "exec 3<>/dev/tcp/$a/$p" 2>/dev/null || return 1
   sleep 5; timeout 3 bash -c "exec 3<>/dev/tcp/$a/$p" 2>/dev/null; }
@@ -908,7 +904,7 @@ net_ok(){ ip -4 route show default 2>/dev/null | grep -v linkdown | grep -q . &&
 . "$OTR/lib/netif.sh"     # net_state: cable, wifi or none below a missing address
 err_class(){
   case "$1" in 139|140) echo dns; return ;; esac
-  if grep -qiE 'credssp|nla|license|ntlm|messageChannel|activation|redirect' /tmp/kiosk.log 2>/dev/null; then echo vm; return; fi
+  if grep -qiE 'credssp|nla|license|ntlm|messageChannel|activation|redirect' $OTR_KRUN/kiosk.log 2>/dev/null; then echo vm; return; fi
   case "$1" in 131|133|141|142|143|147|150) echo broker ;; *) echo other ;; esac; }
 # Why a computer cannot be reached (0.3.7, #222), in a few seconds, from what this device sees itself. One word:
 #   name         its name is not found (at home the names of Windows PCs often are not, their IP address is)
@@ -942,7 +938,7 @@ connect_diag(){ local h p a e i st
   done
   echo off; }
 # the check on a screen that says what is being checked (connect_diag takes up to ~15 s): prints its word
-diag_screen(){ local f=/tmp/kiosk.diag
+diag_screen(){ local f=$OTR_KRUN/kiosk.diag
   rm -f $f
   if [ $GREETER = 1 ]; then
     { trap '' PIPE; echo 15; connect_diag "$1" > $f; echo 100; } 2>/dev/null | ui message --progress --icon=busy \
@@ -972,7 +968,7 @@ help_screen(){ local d=$1 h=$2 m=$3 p t s; local -a b
     *)        b=(--button="$L_BACK_LOGIN:0" --button="$L_HX_CHANGE:11" --button="$L_HX_RETRY:10" --primary=10 --default=10) ;;
   esac
   # a connection that works after this help is counted as such (the event at the next desktop)
-  [ "$m" = setup ] || echo "$d" > /tmp/kiosk.helped
+  [ "$m" = setup ] || echo "$d" > $OTR_KRUN/kiosk.helped
   ev "connection help shown ($m): $d"
   ui message --icon=error --heading="$(plain "$t")" --text="$(plain "$s")" --image="$OTR/help/qr-$d.png" \
      --note="$(plain "$L_HX_QR")" --small="$(hostname)  ·  IP $(ipv4)" "${b[@]}"; }
@@ -1005,10 +1001,10 @@ show_err(){ local cl=$1 u=$2 before=$3 t sup h p
 duration(){ [ "$1" -lt 120 ] && echo "$1 s" || echo "$(( $1 / 60 )) min"; }
 # tenths of a second (or of a millisecond) written as 12.3
 tenths(){ echo "$(( $1 / 10 )).$(( $1 % 10 ))"; }
-# The quality of a session, sampled by the watchdog every ~5 s into /tmp/kiosk.quality ("<samples> <latency sum>
+# The quality of a session, sampled by the watchdog every ~5 s into $OTR_KRUN/kiosk.quality ("<samples> <latency sum>
 # <latency max> <bytes in at the start> <bytes in now> <peak kbit/s> <seconds>", latency in tenths of a ms): one
 # event at its end, read by the manager (Experience)
-quality_event(){ local q; read -r -a q < /tmp/kiosk.quality 2>/dev/null || return 0; rm -f /tmp/kiosk.quality
+quality_event(){ local q; read -r -a q < $OTR_KRUN/kiosk.quality 2>/dev/null || return 0; rm -f $OTR_KRUN/kiosk.quality
   [ "${q[0]:-0}" -ge 6 ] || return 0
   ev "session quality of $1: latency $(tenths $(( q[1] / q[0] ))) ms (max $(tenths "${q[2]}") ms), $(( (q[4] - q[3]) * 8 / 1000 / (q[6] > 0 ? q[6] : 1) )) kbit/s average (peak ${q[5]} kbit/s), $(duration "${q[6]}"), over $([ "${q[7]:-0}" = 1 ] && echo UDP || echo TCP)"; }
 # bytes received by the network adapters (not lo)
@@ -1075,7 +1071,7 @@ WOL
 session(){
   local U="$1" P="$2" att=0 max=8 txt="$L_P_CONNECTING" B BRHA st d ec xp udponly=0 noudp=0 vmfails=0 vmwait=0 vmlog=0 ctmo=150 ns nw netw0=0 netok=0 msg
   BRHA=${CONN:-$(cfg BROKER)}
-  rm -f /tmp/kiosk.cancel /tmp/kiosk.stopped /tmp/kiosk.timeout /tmp/kiosk.disconnect /tmp/kiosk.userclose
+  rm -f $OTR_KRUN/kiosk.cancel $OTR_KRUN/kiosk.stopped $OTR_KRUN/kiosk.timeout $OTR_KRUN/kiosk.disconnect $OTR_KRUN/kiosk.userclose
   [ "$3" = reconnect ] && { max=40; txt="$L_P_RECONNECTING"; }
   LAST_ERR=""; LAST_EC=""; DIAG=""
   if [ "$(cfg TRANSPORT)" = udp ]; then
@@ -1084,7 +1080,7 @@ session(){
   fi
   while [ $att -lt $max ]; do
     att=$((att+1))
-    rm -f /tmp/kiosk.noudp
+    rm -f $OTR_KRUN/kiosk.noudp
     # without a network calling the broker is pointless. Cable in or Wi-Fi on (#197): the address is on its way (DHCP,
     # a switch port that waits ~30 s after the link before it passes traffic): wait for it up to 2 minutes on a screen
     # with Cancel, the attempts do not count. No cable and no Wi-Fi: say so and retry in 5 s.
@@ -1112,11 +1108,11 @@ session(){
     fi
     [ $netw0 -gt 0 ] && [ $netok = 0 ] && { netok=1; ev "network ready after $(( $(date +%s) - netw0 )) s of waiting"; }
     # the log of the previous attempt or session stays as kiosk.log.prev: after a drop the next attempt starts at once
-    [ -s /tmp/kiosk.log ] && mv -f /tmp/kiosk.log /tmp/kiosk.log.prev; : > /tmp/kiosk.log; rm -f /tmp/kiosk.vm /tmp/kiosk.quality /tmp/kiosk.desktop
+    [ -s $OTR_KRUN/kiosk.log ] && mv -f $OTR_KRUN/kiosk.log $OTR_KRUN/kiosk.log.prev; : > $OTR_KRUN/kiosk.log; rm -f $OTR_KRUN/kiosk.vm $OTR_KRUN/kiosk.quality $OTR_KRUN/kiosk.desktop
     [ $att -eq 1 ] && [ "$3" != reconnect ] && { wake_pc || return 5; }
     st=$(date +%s)
     B=$(pick_broker $att "$BRHA")
-    ( connect "$U" "$P" "$B"; echo $? > /tmp/kiosk.rc ) &
+    ( connect "$U" "$P" "$B"; echo $? > $OTR_KRUN/kiosk.rc ) &
     xp=$!
     {
       echo "8"; echo "# $txt  ($(printf "$L_P_ATTEMPT" "$att")$([ "$B" != "$BRHA" ] && echo ", $B"))"
@@ -1135,7 +1131,7 @@ session(){
       while kill -0 $xp 2>/dev/null; do
         fp=$(pgrep -P $xp -x xfreerdp3 | head -1)
         # Cancel pressed before FreeRDP was there: it goes as soon as it is
-        [ -f /tmp/kiosk.cancel ] && [ -n "$fp" ] && kill -9 "$fp" 2>/dev/null
+        [ -f $OTR_KRUN/kiosk.cancel ] && [ -n "$fp" ] && kill -9 "$fp" 2>/dev/null
         if [ -n "$fp" ] && [ $s3 -eq 0 ]; then
           ips=$(ss -tnpH state established 2>/dev/null | grep "pid=$fp," | awk '{print $4}' | sed 's/:[0-9]*$//' | sort -u)
           [ -z "$first" ] && first=$(echo "$ips" | head -1)
@@ -1148,11 +1144,11 @@ session(){
             # anything still running after SESSION_THRESHOLD seconds was, and an attempt slow to fail was taken for a
             # session that dropped). The event makes report.sh send the status at once, so the other thin clients soon
             # know the user is connected here ("already active" warning)
-            : > /tmp/kiosk.desktop; ev "session of $U opened (broker $B)"
-            [ -f /tmp/kiosk.helped ] && { ev "connected after the connection help ($(cat /tmp/kiosk.helped))"; rm -f /tmp/kiosk.helped; }
+            : > $OTR_KRUN/kiosk.desktop; ev "session of $U opened (broker $B)"
+            [ -f $OTR_KRUN/kiosk.helped ] && { ev "connected after the connection help ($(cat $OTR_KRUN/kiosk.helped))"; rm -f $OTR_KRUN/kiosk.helped; }
             t3=$(date +%s%1N); t1=${t1:-$t3}; t2=${t2:-$t1}
             ev "sign-in of $U: $(tenths $((t3 - t0))) s (broker $(tenths $((t1 - t0))) s, VM $(tenths $((t2 - t1))) s, Windows $(tenths $((t3 - t2))) s)$([ "$3" = reconnect ] && echo ', reconnection')"
-            ( sleep 15; sudo -n "$OTR/usb-hold.sh" release >/dev/null 2>&1 ) & echo $! > /tmp/kiosk.usbrel
+            ( sleep 15; sudo -n "$OTR/usb-hold.sh" release >/dev/null 2>&1 ) & echo $! > $OTR_KRUN/kiosk.usbrel
             remember_ok "$U" "$P" "$first"; fi
         fi 2>/dev/null
         sleep 0.4; n=$((n + 1))
@@ -1173,11 +1169,11 @@ session(){
         # Stopped by the kernel (state T: it tried the console, or anything else that stops it) for 10 s: it never
         # goes on by itself. What it was doing kept, killed, the attempt ends with an error (not a drop to retry).
         if [ "$(awk '/^State/{print $2}' /proc/"$fp"/status 2>/dev/null)" = T ]; then stopped=$((stopped + 5))
-          if [ $stopped -ge 10 ]; then hang_report "$fp"; ev "watchdog: FreeRDP stopped (state T) for 10 s, killed"; touch /tmp/kiosk.stopped; kill -9 "$fp"; continue; fi
+          if [ $stopped -ge 10 ]; then hang_report "$fp"; ev "watchdog: FreeRDP stopped (state T) for 10 s, killed"; touch $OTR_KRUN/kiosk.stopped; kill -9 "$fp"; continue; fi
         else stopped=0; fi
         # No desktop yet after CONNECT_TIMEOUT seconds (a VM that starts takes one or two minutes): this attempt
         # ends, said on the screen. The Cancel button ends it earlier.
-        if [ $s3 -eq 0 ] && [ $(( $(date +%s) - st )) -ge "$ctmo" ]; then ev "connection of $U: no desktop after $ctmo s, stopped"; touch /tmp/kiosk.timeout; kill -9 "$fp"; continue; fi
+        if [ $s3 -eq 0 ] && [ $(( $(date +%s) - st )) -ge "$ctmo" ]; then ev "connection of $U: no desktop after $ctmo s, stopped"; touch $OTR_KRUN/kiosk.timeout; kill -9 "$fp"; continue; fi
         if ss -tnpH state established 2>/dev/null | grep -q "pid=$fp,"; then seen=1; lost=0
           # Watchdog 2: connected, but FreeRDP no longer reads. Data waits in its sockets and the queue never shrinks
           # for 60 s (a working FreeRDP empties it all the time, even under load). Seen during a call with
@@ -1199,7 +1195,7 @@ session(){
             if [ "$ui" != "$lui" ]; then lui=$ui; luo=$uo; lut=$(date +%s)
             elif [ $(( $(date +%s) - lut )) -ge 60 ] && [ $((uo - luo)) -ge 20 ]; then
               hang_report "$fp"; ev "watchdog: FreeRDP received nothing over UDP for $(( $(date +%s) - lut )) s while it sent $((uo - luo)) datagrams, killed: TCP until the device restarts (session-hang.log)"
-              [ "$(cfg TRANSPORT)" = auto ] && touch /tmp/kiosk.udpstall
+              [ "$(cfg TRANSPORT)" = auto ] && touch $OTR_KRUN/kiosk.udpstall
               kill -9 "$fp"; lui=""
             fi
           else lui=""; fi
@@ -1212,15 +1208,15 @@ session(){
             if [ $(( $(date +%s) - qlt )) -gt 0 ]; then r=$(( (qrx - qlr) * 8 / 1000 / ($(date +%s) - qlt) )); [ $r -gt $qpk ] && qpk=$r; qlr=$qrx; qlt=$(date +%s); fi
             # the session over UDP at least once (a UDP socket of FreeRDP), for the anonymous counts
             [ "${qu:-0}" = 1 ] || { ss -uanpH 2>/dev/null | grep -q "pid=$fp," && qu=1; }
-            [ $qn -gt 0 ] && echo "$qn $qs $qm $qrx0 $qrx $qpk $(( $(date +%s) - qt0 )) ${qu:-0}" > /tmp/kiosk.quality
+            [ $qn -gt 0 ] && echo "$qn $qs $qm $qrx0 $qrx $qpk $(( $(date +%s) - qt0 )) ${qu:-0}" > $OTR_KRUN/kiosk.quality
           fi
           # the server it is connected to now (address:port), after the broker's redirect the VM (vm_alive)
-          ss -tnpH state established 2>/dev/null | grep "pid=$fp," | awk '{print $4}' | sed 's/^\[::ffff:\([0-9.]*\)\]/\1/' | tail -1 > /tmp/kiosk.vm
+          ss -tnpH state established 2>/dev/null | grep "pid=$fp," | awk '{print $4}' | sed 's/^\[::ffff:\([0-9.]*\)\]/\1/' | tail -1 > $OTR_KRUN/kiosk.vm
           # TRANSPORT=udp: connected for 30 s without a UDP socket = UDP blocked, or FreeRDP fell back to TCP
           # after a UDP failure. The connection ends and counts as a failed attempt: the next one tries UDP.
           if [ $udponly = 1 ]; then
             if ss -uanpH 2>/dev/null | grep -q "pid=$fp,"; then tcponly=0; else tcponly=$((tcponly + 5)); fi
-            [ $tcponly -ge 30 ] && { ev "UDP only: the session of $U runs without UDP, closed"; touch /tmp/kiosk.noudp; kill -9 "$fp"; }
+            [ $tcponly -ge 30 ] && { ev "UDP only: the session of $U runs without UDP, closed"; touch $OTR_KRUN/kiosk.noudp; kill -9 "$fp"; }
           fi
         elif [ $seen = 1 ]; then
           lost=$((lost + 5))
@@ -1232,31 +1228,31 @@ session(){
           else yad --progress --auto-close --undecorated --skip-taskbar --center --width=$(pxs 470) \
             --title="$TITLE" --text="$L_P_TITLE" --button="$L_CANCEL:30" 2>/dev/null; fi
         # Cancel while it connects: this attempt ends now, back to the sign-in screen (no retry, no error)
-        if [ $? -eq 30 ]; then touch /tmp/kiosk.cancel; kill -9 $(pgrep -P $xp -x xfreerdp3) 2>/dev/null; fi; }
+        if [ $? -eq 30 ]; then touch $OTR_KRUN/kiosk.cancel; kill -9 $(pgrep -P $xp -x xfreerdp3) 2>/dev/null; fi; }
     wait $xp 2>/dev/null
     # ended before the USB devices came back: back now (a pending release must not hit the next connection)
-    kill "$(cat /tmp/kiosk.usbrel 2>/dev/null)" 2>/dev/null; rm -f /tmp/kiosk.usbrel
+    kill "$(cat $OTR_KRUN/kiosk.usbrel 2>/dev/null)" 2>/dev/null; rm -f $OTR_KRUN/kiosk.usbrel
     [ -s /run/openthinrdp-usb-held ] && sudo -n "$OTR/usb-hold.sh" release >/dev/null 2>&1
     pointer_idle_hide
-    d=$(( $(date +%s) - st )); ec=$(cat /tmp/kiosk.rc 2>/dev/null)
+    d=$(( $(date +%s) - st )); ec=$(cat $OTR_KRUN/kiosk.rc 2>/dev/null)
     SESS_SECS=$d
     quality_event "$U"
     # Ended by the Cancel button (5: back to the sign-in, no message), or killed stuck or without a desktop in
     # time (6: said on the screen, never retried by itself)
-    if [ -f /tmp/kiosk.cancel ]; then rm -f /tmp/kiosk.cancel /tmp/kiosk.stopped /tmp/kiosk.timeout; ev "connection of $U cancelled with the button after ${d}s"; return 5; fi
+    if [ -f $OTR_KRUN/kiosk.cancel ]; then rm -f $OTR_KRUN/kiosk.cancel $OTR_KRUN/kiosk.stopped $OTR_KRUN/kiosk.timeout; ev "connection of $U cancelled with the button after ${d}s"; return 5; fi
     # disconnected by an administrator from the manager (the flag, then FreeRDP ended): the session stays open on its
     # desktop, this device goes back to the sign-in and does not reconnect
-    if [ -f /tmp/kiosk.disconnect ]; then rm -f /tmp/kiosk.disconnect; ev "session of $U disconnected from the manager after $(duration $d)"; return 5; fi
+    if [ -f $OTR_KRUN/kiosk.disconnect ]; then rm -f $OTR_KRUN/kiosk.disconnect; ev "session of $U disconnected from the manager after $(duration $d)"; return 5; fi
     # closed on purpose on this device (0.3.6): the key combination of SESSION_CLOSE_KEY (rdp-action.sh leaves the
     # flag) or the close button of FreeRDP's bar (SESSION_BAR; it aborts the connection: 145, CONNECT_CANCELLED). As a
     # disconnect from Windows: the session stays open on its desktop, the end page here, no reconnection
-    if [ -f /tmp/kiosk.userclose ] || { [ "$(cfg SESSION_BAR)" = on ] && [ "$ec" = 145 ] && grep -q CONNECT_CANCELLED /tmp/kiosk.log; }; then
-      ev "session of $U ended after $(duration $d) (closed on the device with $([ -f /tmp/kiosk.userclose ] && echo 'the key' || echo 'the bar'))"
-      rm -f /tmp/kiosk.userclose; return 0
+    if [ -f $OTR_KRUN/kiosk.userclose ] || { [ "$(cfg SESSION_BAR)" = on ] && [ "$ec" = 145 ] && grep -q CONNECT_CANCELLED $OTR_KRUN/kiosk.log; }; then
+      ev "session of $U ended after $(duration $d) (closed on the device with $([ -f $OTR_KRUN/kiosk.userclose ] && echo 'the key' || echo 'the bar'))"
+      rm -f $OTR_KRUN/kiosk.userclose; return 0
     fi
-    if [ -f /tmp/kiosk.stopped ] || [ -f /tmp/kiosk.timeout ]; then
-      if [ -f /tmp/kiosk.stopped ]; then STOP_MSG=$L_E_STOPPED; else STOP_MSG=$(printf "$L_E_TIMEOUT" "$ctmo"); fi
-      rm -f /tmp/kiosk.stopped /tmp/kiosk.timeout; return 6
+    if [ -f $OTR_KRUN/kiosk.stopped ] || [ -f $OTR_KRUN/kiosk.timeout ]; then
+      if [ -f $OTR_KRUN/kiosk.stopped ]; then STOP_MSG=$L_E_STOPPED; else STOP_MSG=$(printf "$L_E_TIMEOUT" "$ctmo"); fi
+      rm -f $OTR_KRUN/kiosk.stopped $OTR_KRUN/kiosk.timeout; return 6
     fi
     # credentials: from the EXIT CODE and first, at any duration. Never retry a wrong password (the attempts
     # would lock the account). 134 = wrong password (measured), 132 authentication, 154 wrong password,
@@ -1272,8 +1268,8 @@ session(){
     if [ -n "$CRED_MSG" ]; then ev "sign-in refused for $U (code $ec)"; sudo -n "$OTR/remember.sh" forget >/dev/null 2>&1; return 1; fi
     # UDP only and closed for running without UDP: a failed attempt, also after a long session. Three in a
     # row = UDP does not get through: say so instead of cutting the user off every 30 s
-    if [ -f /tmp/kiosk.noudp ]; then
-      rm -f /tmp/kiosk.noudp; noudp=$((noudp + 1)); LAST_EC=$ec; LAST_ERR=udp
+    if [ -f $OTR_KRUN/kiosk.noudp ]; then
+      rm -f $OTR_KRUN/kiosk.noudp; noudp=$((noudp + 1)); LAST_EC=$ec; LAST_ERR=udp
       [ $noudp -ge 3 ] && break
       txt="$L_E_UDP, $L_P_RETRY"; sleep 5; continue
     fi
@@ -1286,12 +1282,12 @@ session(){
     # reconnections, then the sign-in screen without a word).
     # Exception: code 1 below 20 s stays an attempt (seen once while re-entering a session: with the shutdown
     # page the countdown would have switched the device off)
-    if [ -f /tmp/kiosk.desktop ] && ! { [ "$ec" = 1 ] && [ "$d" -lt 20 ]; }; then
+    if [ -f $OTR_KRUN/kiosk.desktop ] && ! { [ "$ec" = 1 ] && [ "$d" -lt 20 ]; }; then
       # A VM that is still booting or finishing an update accepts the session and drops it after ~22 s with the
       # desktop never activated (ERRCONNECT_ACTIVATION_TIMEOUT; seen 7 times in a row after a Windows feature update).
       # The first one is retried at once, from the second on it is the wait for Windows; during the wait
       # any early drop is part of it.
-      if [ "$d" -lt 90 ] && ! deliberate "$ec" && { [ $vmwait -gt 0 ] || grep -q 'ERRCONNECT_ACTIVATION_TIMEOUT' /tmp/kiosk.log; }; then
+      if [ "$d" -lt 90 ] && ! deliberate "$ec" && { [ $vmwait -gt 0 ] || grep -q 'ERRCONNECT_ACTIVATION_TIMEOUT' $OTR_KRUN/kiosk.log; }; then
         vmfails=$((vmfails+1))
         if [ $vmwait -gt 0 ] || [ $vmfails -ge 2 ]; then vm_wait && { att=$((att-1)); continue; }; break; fi
         ev "session of $U dropped after $(duration $d) before the desktop was ready (code $ec): trying again$(last_error)"
@@ -1320,11 +1316,11 @@ session(){
     # spending the attempts (16 attempts and "desktop not available" were seen during a Windows update)
     if [ "$LAST_ERR" = vm ]; then vmfails=$((vmfails+1)); else vmfails=0; fi
     if [ $vmwait -gt 0 ] || [ $vmfails -ge 2 ]; then
-      [ $vmwait -eq 0 ] && ev "attempt $att for $U on $B failed after ${d}s (code $ec, $LAST_ERR): $(grep -m1 -E '\[ERROR\]' /tmp/kiosk.log | sed 's/.*\] - //' | cut -c1-150)"
+      [ $vmwait -eq 0 ] && ev "attempt $att for $U on $B failed after ${d}s (code $ec, $LAST_ERR): $(grep -m1 -E '\[ERROR\]' $OTR_KRUN/kiosk.log | sed 's/.*\] - //' | cut -c1-150)"
       vm_wait && { att=$((att-1)); continue; }
       break
     fi
-    ev "attempt $att for $U on $B failed after ${d}s (code $ec, $LAST_ERR): $(grep -m1 -E '\[ERROR\]' /tmp/kiosk.log | sed 's/.*\] - //' | cut -c1-150)"
+    ev "attempt $att for $U on $B failed after ${d}s (code $ec, $LAST_ERR): $(grep -m1 -E '\[ERROR\]' $OTR_KRUN/kiosk.log | sed 's/.*\] - //' | cut -c1-150)"
     # why, checked once at the first failure (0.3.7, #222). With one PC (no domain) a clear cause ends the attempts at
     # once and the help says what to do; with a domain the brokers may come back: the attempts go on, the cause is
     # said at the end. Never while reconnecting a session that dropped (the network is coming back)
@@ -1377,7 +1373,7 @@ power_off(){
   ev "$([ $act = reboot ] && echo restart || echo 'power off') ($1)"
   if updating; then
     ev "$act waits for the software update to finish"
-    echo $act > /tmp/openthinrdp-poweroff-pending   # install.sh does not restart the X session, auto-update.sh does this
+    echo $act > $OTR_KRUN/openthinrdp-poweroff-pending   # install.sh does not restart the X session, auto-update.sh does this
     # full screen with the progress; ends when the update is over
     ui message --update --icon=update --heading="$(plain "$L_UPDATE_RUNNING")" --text="$(plain "$L_WAIT_UPDATE") (%p%)"
     wait_update
@@ -1425,9 +1421,9 @@ plain(){ printf '%s' "$1" | sed 's/<[^>]*>//g'; }
 managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 update_question(){
   local i v cur maj rc
-  [ -f /run/openthinrdp-update-offer ] && [ ! -f /tmp/openthinrdp-update-declined ] || return 0
+  [ -f /run/openthinrdp-update-offer ] && [ ! -f $OTR_KRUN/openthinrdp-update-declined ] || return 0
   read -r v cur maj < /run/openthinrdp-update-offer; [ -n "$v" ] || return 0
-  [ "$(cat /tmp/openthinrdp-update-accepted 2>/dev/null)" = "$v" ] && return 0
+  [ "$(cat $OTR_KRUN/openthinrdp-update-accepted 2>/dev/null)" = "$v" ] && return 0
   if [ -n "$maj" ]; then
     ui text --heading="$(plain "$(printf "$L_UPD_MAJOR_T" "$v")")" --text="$(plain "$(printf "$L_UPD_MAJOR" "$cur" "$v")")" \
        --t-close="$L_UPD_NOTNOW" --button="$(printf "$L_UPD_GET" "$v"):1" < /run/openthinrdp-update-notes
@@ -1438,14 +1434,14 @@ update_question(){
   rc=$?
   # 1 = install; 70 = 30 s without an answer (a normal update only: the major question has no timeout)
   if [ $rc != 1 ] && [ $rc != 70 ]; then
-    : > /tmp/openthinrdp-update-declined; ev "software update $v not now, on the device: staying on $cur until the next start"; return 0
+    : > $OTR_KRUN/openthinrdp-update-declined; ev "software update $v not now, on the device: staying on $cur until the next start"; return 0
   fi
   update_install "$v" "on the device$([ -n "$maj" ] && echo ' (major update)')"
 }
 # update_install VERSION WHY: the event starts report.sh, which installs it; the install restarts this kiosk with it
 update_install(){
   local v=$1 i
-  echo "$v" > /tmp/openthinrdp-update-accepted; ev "software update $v chosen $2"
+  echo "$v" > $OTR_KRUN/openthinrdp-update-accepted; ev "software update $v chosen $2"
   { echo "10"; echo "# $(printf "$L_UPD_GET" "$v")"
     for i in $(seq 1 120); do updating && break; sleep 0.5; done
     echo "100"; } | ui message --progress --icon=update --heading="$(plain "$L_UPDATE_RUNNING")" --text="$(plain "$(printf "$L_UPD_GET" "$v")")"
@@ -1470,10 +1466,10 @@ first_update(){
   local i v cur maj
   [ -z "$(cfg BROKER)" ] || return 0
   managed || [ "$(cfg UPDATE_FROM)" = off ] && return 0
-  [ -f /tmp/openthinrdp-first-update ] && return 0
+  [ -f $OTR_KRUN/openthinrdp-first-update ] && return 0
   for i in $(seq 1 20); do net_ok && break; sleep 0.5; done
   net_ok || return 0
-  : > /tmp/openthinrdp-first-update
+  : > $OTR_KRUN/openthinrdp-first-update
   if [ ! -f /run/openthinrdp-update-offer ]; then
     # the event starts report.sh at once, which asks the update source (an answer in seconds; 45 s at most)
     ev "first start: looking for a newer version"
@@ -1545,7 +1541,7 @@ while true; do
   # how long the device took from power on to its first sign-in screen (once per start; /tmp is new at every start).
   # Only within 10 minutes of power on: a kiosk restarted later (an update from a version without the mark) would
   # measure how long the device has been on (#199)
-  [ -e /tmp/kiosk.bootready ] || { : > /tmp/kiosk.bootready; up=$(cut -d. -f1 /proc/uptime)
+  [ -e $OTR_KRUN/kiosk.bootready ] || { : > $OTR_KRUN/kiosk.bootready; up=$(cut -d. -f1 /proc/uptime)
     [ "$up" -lt 600 ] && ev "sign-in screen ready $up s after power on"; }
   AUTOL=""; [ "$AUTO" = 1 ] && { AUTO=0; AUTOL=$(sudo -n "$OTR/remember.sh" get 2>/dev/null); }
   if [ -n "$AUTOL" ]; then OUT="${AUTOL%%$'\t'*}|${AUTOL#*$'\t'}"; rc=10; ev "automatic sign-in of ${AUTOL%%$'\t'*} (password remembered)"
@@ -1596,7 +1592,7 @@ while true; do
   { [ $rc -eq 10 ] || [ $rc -eq 0 ]; } || { sleep 1; continue; }
   U=$(echo "$OUT" | cut -d'|' -f1); P=$(echo "$OUT" | cut -d'|' -f2-); P=${P%|}
   # the computer chosen on the sign-in screen (several computers), else the main one
-  CONN=""; [ -f /tmp/kiosk.host ] && { CONN=$(cat /tmp/kiosk.host); rm -f /tmp/kiosk.host; }
+  CONN=""; [ -f $OTR_KRUN/kiosk.host ] && { CONN=$(cat $OTR_KRUN/kiosk.host); rm -f $OTR_KRUN/kiosk.host; }
   [ "$CONN" = "$(cfg BROKER)" ] && CONN=""
   # an empty field = the default user AS IT IS NOW (read again: the form may have been drawn before the central
   # settings brought it); still nobody = the name is asked, never a connection without a user (FreeRDP would ask for

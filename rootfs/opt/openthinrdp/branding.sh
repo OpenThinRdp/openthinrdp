@@ -23,30 +23,55 @@ png_ok(){ local f=$1 maxw=$2 maxh=$3 w h
 rgb(){ local h=${1#\#}
        awk -v h="$h" 'BEGIN{ for(i=0;i<3;i++){ x=substr(h,i*2+1,2); v=0; for(j=1;j<=2;j++){ c=index("0123456789abcdef", tolower(substr(x,j,1)))-1; v=v*16+c }; printf "%s%.3f", (i?", ":""), v/255 } }'; }
 
+# report.sh says how the files of config\ are taken (OTR_CENTRAL_MODE): free, sig (signing required, no manifest yet:
+# a picture with a .sig must match the key of the site, OTR_SIGN_KEY), manifest (only a picture listed in the signed
+# manifest, OTR_MANIFEST, with its sha256). Each picture is copied into a directory of root first and checked there.
+pic_ok(){ local want
+  case ${OTR_CENTRAL_MODE:-free} in
+    manifest) want=$(awk -v p="$1" '$2 == p {print $1; exit}' "${OTR_MANIFEST:-/nonexistent}" 2>/dev/null)
+      [ -n "$want" ] || { WHY="not in the signed manifest"; return 1; }
+      [ "$(sha256sum < "$2" | cut -c1-64)" = "$want" ] || { WHY="not the file the signed manifest lists"; return 1; } ;;
+    sig) [ -f "$2.sig" ] || return 0
+      [ -s "${OTR_SIGN_KEY:-}" ] && if command -v sqv >/dev/null; then sqv --keyring "$OTR_SIGN_KEY" "$2.sig" "$2" >/dev/null 2>&1
+        else gpgv --keyring "$OTR_SIGN_KEY" "$2.sig" "$2" >/dev/null 2>&1; fi || { WHY="its signature is not of the key of the site"; return 1; } ;;
+  esac; return 0; }
+# listed in the manifest (either place), the folder lacking it: a folder copied in part, the picture in use stays
+pic_listed(){ [ "${OTR_CENTRAL_MODE:-free}" = manifest ] && awk -v a="config/branding/$2/$1.png" -v b="config/branding/$1.png" '$2 == a || $2 == b {f=1} END{exit !f}' "${OTR_MANIFEST:-/nonexistent}" 2>/dev/null; }
+
 sync(){
-  local m=$1 h f src from what lim sig
+  local m=$1 h f rel src from what lim sig P
   h=$(hostname); mkdir -p "$BR"; : > "$BR/source.new"
+  P=$(mktemp -d /run/openthinrdp-branding.XXXXXX) || return 0; chmod 700 "$P"
   for f in logo splash; do
-    src=""; from=image
-    if [ -f "$m/config/branding/$h/$f.png" ]; then src=$m/config/branding/$h/$f.png; from=device
-    elif [ -f "$m/config/branding/$f.png" ]; then src=$m/config/branding/$f.png; from=common; fi
+    rel=""; src=""; from=image
+    if [ -f "$m/config/branding/$h/$f.png" ]; then rel=config/branding/$h/$f.png; from=device
+    elif [ -f "$m/config/branding/$f.png" ]; then rel=config/branding/$f.png; from=common; fi
     if [ $f = logo ]; then what="logo"; lim="400 240"; else what="background picture"; lim="1024 640"; fi
-    if [ -n "$src" ]; then
-      if ! png_ok "$src" $lim; then
+    if [ -n "$rel" ] && ! cp "$m/$rel" "$P/$f.png" 2>/dev/null; then
+      grep "^$f=" "$BR/source" 2>/dev/null >> "$BR/source.new"; continue
+    fi
+    if [ -n "$rel" ]; then
+      src=$P/$f.png; [ ! -f "$m/$rel.sig" ] || cp "$m/$rel.sig" "$src.sig" 2>/dev/null
+      WHY=""; pic_ok "$rel" "$src"
+      [ -n "$WHY" ] || png_ok "$src" $lim || WHY="not a PNG, or over 2 MB or ${lim/ /x} pixels"
+      if [ -n "$WHY" ]; then
         # reported once per file: the previous image stays
-        sig="$f $(stat -c '%s %Y' "$src")"
-        grep -qxF "$sig" "$BR/rejected" 2>/dev/null || { echo "$sig" >> "$BR/rejected"; ev "$what of the management folder REJECTED ($from): not a PNG, or over 2 MB or ${lim/ /x} pixels"; }
+        sig="$f $(sha256sum < "$src" | cut -c1-64)"
+        grep -qxF "$sig" "$BR/rejected" 2>/dev/null || { echo "$sig" >> "$BR/rejected"; ev "$what of the management folder REJECTED ($from): $WHY"; }
         grep "^$f=" "$BR/source" 2>/dev/null >> "$BR/source.new"; continue
       fi
       if ! cmp -s "$src" "$BR/$f.png"; then
         cp "$src" "$BR/$f.png.new" && chmod 644 "$BR/$f.png.new" && mv -f "$BR/$f.png.new" "$BR/$f.png" &&
           ev "$what from the management folder ($from)"
       fi
+    elif pic_listed $f "$h"; then
+      grep "^$f=" "$BR/source" 2>/dev/null >> "$BR/source.new"; continue
     elif [ -f "$BR/$f.png" ]; then
       rm -f "$BR/$f.png"; ev "$what removed from the management folder: back to the image's own"
     fi
     echo "$f=$from" >> "$BR/source.new"
   done
+  rm -rf "$P"
   mv -f "$BR/source.new" "$BR/source"
 }
 

@@ -12,6 +12,8 @@
 . /opt/openthinrdp/lib/common.sh
 origin(){ echo "$1" | sed -E 's#^(https?://[^/]+).*#\1#'; }
 APP=0; [ "$(cfg WEB_BUTTON)" = app ] && [ -n "$(cfg WEB_URL)" ] && APP=1
+# the policy written first in a file of its own (mktemp), never a fixed name in /tmp the kiosk could have made first
+PJ=$(mktemp); trap 'rm -f "$PJ"' EXIT
 # put FILE: written only when it changed
 put(){ mkdir -p "$(dirname "$1")"
   if cmp -s "$1.new" "$1"; then rm -f "$1.new"; else chmod 644 "$1.new"; mv -f "$1.new" "$1"; fi; }
@@ -54,11 +56,11 @@ put(){ mkdir -p "$(dirname "$1")"
   "ShowRecommendationsEnabled": false
 }
 J
-} > /tmp/otr-policy.json
+} > "$PJ"
 for d in /etc/chromium/policies/managed /etc/brave/policies/managed /etc/opt/chrome/policies/managed /etc/opt/edge/policies/managed; do
-  mkdir -p "$d"; cp /tmp/otr-policy.json "$d/openthinrdp.json.new"; put "$d/openthinrdp.json"
+  mkdir -p "$d"; cp "$PJ" "$d/openthinrdp.json.new"; put "$d/openthinrdp.json"
 done
-rm -f /tmp/otr-policy.json
+rm -f "$PJ"
 # Firefox ESR (Debian reads /etc/firefox/policies): the same rules in its words, the certificate authorities of the
 # organization too (Chromium takes them from NSS, browser.sh)
 F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"

@@ -66,8 +66,8 @@ if [ "$1" = install ]; then
   fi
   # Shut down was pressed during the install (kiosk.sh waits for it): switch off now that it is recorded
   # (the file says poweroff or reboot)
-  if [ -f /tmp/openthinrdp-poweroff-pending ]; then
-    a=$(cat /tmp/openthinrdp-poweroff-pending); [ "$a" = reboot ] || a=poweroff
+  if [ -f "$OTR_KRUN/openthinrdp-poweroff-pending" ]; then
+    a=$(kread openthinrdp-poweroff-pending 16); [ "$a" = reboot ] || a=poweroff
     ev "$a after the software update"; systemctl --no-block "$a"
   fi
   exit $rc
@@ -204,8 +204,8 @@ else
   # else decides, so every new version is asked on the device, at the sign-in screen, with its changes
   # (kiosk.sh update_question). A normal update installs after 30 s without an answer, a major one only with a yes;
   # "not now" lasts until the next start.
-  if [ "$(cat /tmp/openthinrdp-update-accepted 2>/dev/null)" != "$V" ]; then
-    [ -f /tmp/openthinrdp-update-declined ] && { rm -f $OFFER; echo "kept $CUR by choice on the device ($V available, $SRC), asked again at the next start" > $ST; exit 0; }
+  if [ "$(kread openthinrdp-update-accepted 64)" != "$V" ]; then
+    [ -f "$OTR_KRUN/openthinrdp-update-declined" ] && { rm -f $OFFER; echo "kept $CUR by choice on the device ($V available, $SRC), asked again at the next start" > $ST; exit 0; }
     notes "$CUR" "$V" > /run/openthinrdp-update-notes 2>/dev/null; chmod 644 /run/openthinrdp-update-notes
     printf '%s %s %s\n' "$V" "$CUR" "$CROSS" > $OFFER.new; chmod 644 $OFFER.new
     cmp -s $OFFER.new $OFFER && rm -f $OFFER.new || mv -f $OFFER.new $OFFER

@@ -9,6 +9,42 @@ OTR_LOG=/var/log/openthinrdp
 OTR_EVENTS=$OTR_LOG/events.log
 # the account that runs the X session and the kiosk (no password, no shell login over the network)
 OTR_KIOSK_USER=kiosk
+# the files the kiosk writes for root (its FreeRDP log, the quality of the session, an update accepted...): a directory
+# of its own, made by root at boot (otr_krun), never /tmp. Root reads them only with kread, as data.
+OTR_KRUN=/run/openthinrdp/kiosk
+# made by root (boot.sh, and install.sh after an update): /run/openthinrdp of root, the directory of the kiosk in it
+otr_krun(){ local u; u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) || return 0
+  install -d -m 755 -o root -g root /run/openthinrdp && install -d -m 700 -o "$u" -g "$(id -g "$OTR_KIOSK_USER")" "$OTR_KRUN"; }
+
+# kread <name> <bytes>: a file of OTR_KRUN, at most its last <bytes>, read with the rights of the kiosk account when
+# root reads it (a link the kiosk put there in place of its file, to a file of root, gives nothing)
+kread(){ local f=$OTR_KRUN/${1##*/} u g
+  if [ "$(id -u)" = 0 ]; then
+    u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) && g=$(id -g "$OTR_KIOSK_USER" 2>/dev/null) || return 1
+    setpriv --reuid="$u" --regid="$g" --clear-groups -- tail -c "$2" -- "$f" 2>/dev/null
+  else tail -c "$2" -- "$f" 2>/dev/null; fi; }
+# the script runs as root for the kiosk account, through sudo (sudo sets SUDO_UID, the kiosk cannot; root's own
+# callers, central-apply.sh, boot.sh, have none)
+otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
+# the PIN of the settings (SETTINGS_PIN_SHA256): pbkdf2-sha256:<iterations>:<salt>:<key>, or the plain SHA-256 of
+# 0.1.4 and earlier. otr_pin_match <stored value>, the PIN on stdin; compared in constant time
+otr_pin_match(){ python3 -c 'import hashlib, hmac, sys
+s = sys.argv[1]; p = sys.stdin.buffer.read(256)
+if s.startswith("pbkdf2-sha256:"):
+    _, it, salt, key = s.split(":"); d = hashlib.pbkdf2_hmac("sha256", p, bytes.fromhex(salt), int(it)).hex()
+else:
+    key = s; d = hashlib.sha256(p).hexdigest()
+sys.exit(0 if hmac.compare_digest(d, key) else 1)' "$1" 2>/dev/null; }
+# otr_pin_check <PIN typed>: 0 = no PIN set, or the right one; 1 = wrong or missing; 2 = locked (5 wrong in a row: a
+# minute without tries). For the scripts the kiosk runs through sudo: the dialog asks the PIN, they check it again
+otr_pin_check(){ local h n=0 t=0 now f=$OTR_LIB/pin-fails
+  h=$(cfg SETTINGS_PIN_SHA256); [ -n "$h" ] || return 0
+  now=$(date +%s); { read -r n t < "$f"; } 2>/dev/null; [[ $n =~ ^[0-9]{1,3}$ ]] || n=0; [[ $t =~ ^[0-9]{1,12}$ ]] || t=0
+  [ "$n" -ge 5 ] && [ $((now - t)) -lt 60 ] && return 2
+  if [ -n "${1-}" ] && printf '%s' "$1" | otr_pin_match "$h"; then rm -f "$f"; return 0; fi
+  [ "$n" -ge 5 ] && n=0
+  [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
+  return 1; }
 
 # cfg KEY: value of a setting. The first file that defines the key wins (device, then site, then defaults),
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,
@@ -224,7 +260,7 @@ PY
 recvq(){ ss -tunpH 2>/dev/null | grep "pid=$1," | awk '{s += $3} END {print s + 0}'; }
 # What a stuck FreeRDP was doing, before it is killed: its threads (state, where they sleep, the system call they
 # wait in), with eu-stack their stacks when it is installed, and the end of its log. Kept across a restart in
-# session-hang.log (prepared by boot.sh, at most 1 MB), read over SSH. The whole log of the session is in /tmp, and
+# session-hang.log (prepared by boot.sh, at most 1 MB), read over SSH. The whole log of the session is in OTR_KRUN, and
 # kept at shutdown as last-session.log (keep-session-log.sh). From the kiosk watchdog, and at shutdown.
 hang_report(){ local f=$OTR_LOG/session-hang.log t
   {
@@ -235,7 +271,7 @@ hang_report(){ local f=$OTR_LOG/session-hang.log t
         "$(cat "$t/wchan" 2>/dev/null)" "$(cut -d' ' -f1 "$t/syscall" 2>/dev/null)"
     done
     command -v eu-stack >/dev/null && timeout 20 eu-stack -p "$1" 2>&1 | head -400
-    echo "--- end of the FreeRDP log"; tail -80 /tmp/kiosk.log 2>/dev/null
+    echo "--- end of the FreeRDP log"; kread kiosk.log 200000 | tail -80
   } >> "$f" 2>/dev/null
   if [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt 1000000 ]; then tail -c 500000 "$f" > "$f.tmp" 2>/dev/null && cat "$f.tmp" > "$f"; rm -f "$f.tmp"; fi
   # and the whole diagnostics for the administrator, a few seconds later (FreeRDP gone, its log complete); not at

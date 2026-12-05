@@ -2,6 +2,7 @@
 # Boot service (openthinrdp-boot.service): bring the system to a known state from the settings.
 # Runs in parallel with the automatic login: nothing here may be needed before the login form.
 . /opt/openthinrdp/lib/common.sh
+otr_krun     # the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
 mkdir -p "$OTR_LIB" "$OTR_LOG"; touch "$OTR_EVENTS" "$OTR_LOG/session-hang.log"; chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
 
 # The live system gives its user sudo for everything (live-config, /etc/sudoers.d/live and the group sudo): never the

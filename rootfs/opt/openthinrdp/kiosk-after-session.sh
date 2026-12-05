@@ -6,7 +6,7 @@
 . /opt/openthinrdp/lib/common.sh
 while pgrep -x xfreerdp3 >/dev/null; do sleep 2; done
 for i in $(seq 1 7200); do
-  [ -f /tmp/openthinrdp-poweroff-pending ] && exit 0
+  [ -f $OTR_KRUN/openthinrdp-poweroff-pending ] && exit 0
   if pgrep -f -- '--class=OtrLogin' >/dev/null || pgrep -x xfreerdp3 >/dev/null; then
     ev "software update: new kiosk loaded after the session"
     pkill -x Xorg
