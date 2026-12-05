@@ -11,6 +11,7 @@ Everything that makes the image yours. Copy this folder to `image/site` (ignored
 | `ca/*.crt` | `/etc/openthinrdp/ca/` | certificate authorities trusted by the web button (PEM) |
 | `smb.cred` | `/etc/openthinrdp/smb.cred` | account for the management folder (`username=`, `password=`, `domain=`) |
 | `update-key.asc` | `/etc/openthinrdp/update-key.asc` | public key that signs your updates (management/publish) |
+| `update-key-mldsa.pem` | `/etc/openthinrdp/update-key-mldsa.pem` | its post-quantum half (ML-DSA-65), when you sign with one too ([management.md](../../docs/management.md#post-quantum-signatures)) |
 | `authorized_keys` | `/etc/openthinrdp/authorized_keys` | SSH keys of the administrators (with `SSH=on`) |
 | `debs/*.deb` | installed in the image | your own packages, e.g. a FreeRDP build |
 

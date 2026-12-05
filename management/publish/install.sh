@@ -94,6 +94,7 @@ if [ -d site ]; then
   # the boot splash follows by itself (branding.sh splash, at the next report): it rebuilds the initramfs
   ls site/ca/*.crt >/dev/null 2>&1 && { mkdir -p /etc/openthinrdp/ca; install -m644 site/ca/*.crt /etc/openthinrdp/ca/; }
   [ -f site/update-key.asc ] && install -m644 site/update-key.asc /etc/openthinrdp/update-key.asc
+  [ -f site/update-key-mldsa.pem ] && install -m644 site/update-key-mldsa.pem /etc/openthinrdp/update-key-mldsa.pem
   [ -f site/authorized_keys ] && install -m644 site/authorized_keys /etc/openthinrdp/authorized_keys
 fi
 # the project's boot picture on its own dark card (0.3.6), for light background colours (otr_splash): only next to

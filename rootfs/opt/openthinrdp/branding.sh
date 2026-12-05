@@ -33,7 +33,8 @@ pic_ok(){ local want
       [ "$(sha256sum < "$2" | cut -c1-64)" = "$want" ] || { WHY="not the file the signed manifest lists"; return 1; } ;;
     sig) [ -f "$2.sig" ] || return 0
       [ -s "${OTR_SIGN_KEY:-}" ] && if command -v sqv >/dev/null; then sqv --keyring "$OTR_SIGN_KEY" "$2.sig" "$2" >/dev/null 2>&1
-        else gpgv --keyring "$OTR_SIGN_KEY" "$2.sig" "$2" >/dev/null 2>&1; fi || { WHY="its signature is not of the key of the site"; return 1; } ;;
+        else gpgv --keyring "$OTR_SIGN_KEY" "$2.sig" "$2" >/dev/null 2>&1; fi || { WHY="its signature is not of the key of the site"; return 1; }
+      pq_check config "$2" "$OTR_PQ_SITE" || { WHY=$PQWHY; return 1; } ;;
   esac; return 0; }
 # listed in the manifest (either place), the folder lacking it: a folder copied in part, the picture in use stays
 pic_listed(){ [ "${OTR_CENTRAL_MODE:-free}" = manifest ] && awk -v a="config/branding/$2/$1.png" -v b="config/branding/$1.png" '$2 == a || $2 == b {f=1} END{exit !f}' "${OTR_MANIFEST:-/nonexistent}" 2>/dev/null; }
@@ -51,7 +52,7 @@ sync(){
       grep "^$f=" "$BR/source" 2>/dev/null >> "$BR/source.new"; continue
     fi
     if [ -n "$rel" ]; then
-      src=$P/$f.png; [ ! -f "$m/$rel.sig" ] || cp "$m/$rel.sig" "$src.sig" 2>/dev/null
+      src=$P/$f.png; [ ! -f "$m/$rel.sig" ] || cp "$m/$rel.sig" "$src.sig" 2>/dev/null; [ ! -f "$m/$rel.mldsa" ] || cp "$m/$rel.mldsa" "$src.mldsa" 2>/dev/null
       WHY=""; pic_ok "$rel" "$src"
       [ -n "$WHY" ] || png_ok "$src" $lim || WHY="not a PNG, or over 2 MB or ${lim/ /x} pixels"
       if [ -n "$WHY" ]; then

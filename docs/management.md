@@ -437,3 +437,45 @@ management/publish/make-update.sh -v 2026.10.1 -k it@example.com -o /mnt/thincli
 `-d <folder>` adds `.deb` files (e.g. your own FreeRDP build, installed only when newer); `-s image/site`
 ships your site files too. To keep FreeRDP as it is on one device, create `/etc/openthinrdp/freerdp-pinned`
 with the reason inside.
+
+### Post-quantum signatures
+
+Next to every OpenPGP (Ed25519) signature the devices check, a second, independent one with **ML-DSA-65** (FIPS 204):
+forging an update or a file of the central configuration then needs both broken. The Ed25519 signature stays required
+as before; the post-quantum one comes on top of it.
+
+| What | OpenPGP signature | Post-quantum signature |
+|---|---|---|
+| a release, an update package | `LATEST.txt.sig`, `versions\<version>.txt.sig` | `LATEST.txt.mldsa`, `versions\<version>.txt.mldsa` (the package is covered by its hash in `LATEST.txt`) |
+| the central configuration | `config\MANIFEST.conf.sig`, `<file>.sig` | `config\MANIFEST.conf.mldsa`, `<file>.mldsa` |
+
+**Format.** `<file>.mldsa` is a text file of two lines: `OTR-MLDSA65 1`, then the ML-DSA-65 signature (pure ML-DSA,
+empty context, 3309 bytes) of the exact bytes of `<file>`, in base64 on one line. The public keys are PEM files
+(SubjectPublicKeyInfo, what `openssl pkey -pubout` writes):
+
+| Key | On the device | Comes from |
+|---|---|---|
+| the project's | `/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem` | the image and every update, next to `openthinrdp-release.asc` |
+| your site's | `/etc/openthinrdp/update-key-mldsa.pem` | the manager, over SSH with the site key (`site-key.sh install-pq`), or your image (`update-key-mldsa.pem` in its site folder) |
+
+**What a device checks** (`SIGN_PQ`, [configuration.md](configuration.md)):
+
+- Without the post-quantum key of whoever signs, nothing changes: the OpenPGP signature alone, as before. Every
+  device of before this version, and every device until it gets a post-quantum key, works so.
+- With it, a `.mldsa` next to the file must be good, or the file is refused as with a bad `.sig`.
+- `SIGN_PQ=auto` (default): a file without `.mldsa` is still taken until the first good post-quantum signature comes
+  from that channel (GitHub, the updates of the management folder, the central configuration); from then on that
+  channel needs it for good (`/var/lib/openthinrdp/pq-required.<channel>`), so taking the `.mldsa` files away is no
+  way back to the OpenPGP signature alone. `SIGN_PQ=required`: always. There is no `off`.
+- The status file reports `SITE_KEY_PQ`, `PROJECT_KEY_PQ` (SHA-256 of the key, or `none`) and `PQ_REQUIRED`.
+
+**The manager** signs with ML-DSA-65 through Windows itself (CNG): Windows 11 24H2 or Windows Server 2025 with
+current updates. **Vault > Create the site key...** makes the post-quantum half too, kept in the vault next to the
+Ed25519 one; a vault with a site key of before gets it with **Vault > Create the post-quantum key...**. **Save the
+public key...** writes `update-key-mldsa.pem` next to `update-key.asc`, **Send to the devices...** sends both. On a
+Windows without ML-DSA the manager signs with Ed25519 alone and says so: the devices that already had good
+post-quantum signatures from it then refuse what it signs, until it signs on a Windows that can.
+
+**Your own packages**: `make-update.sh -q <key.pem>` writes `LATEST.txt.mldsa` with an ML-DSA-65 private key of
+OpenSSL 3.5 or later (made by `management/publish/make-mldsa-key.sh`); `-Sign` in the manager does it with the key
+of the vault.

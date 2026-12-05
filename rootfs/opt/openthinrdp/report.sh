@@ -120,6 +120,11 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "UPDATE_KEY=$(cfg UPDATE_KEY)"
   echo "UPDATE_TO=$(cfg UPDATE_TO)"
   echo "SITE_KEY=$(key_fingerprint "$OTR_ETC/update-key.asc" 2>/dev/null || echo none)"
+  # the post-quantum keys (ML-DSA-65, their SHA-256) and where a post-quantum signature is required by now
+  # (lib/common.sh pq_check): the manager sends the site one to the devices that report another or none
+  echo "SITE_KEY_PQ=$(pq_fingerprint "$OTR_PQ_SITE" 2>/dev/null || echo none)"
+  echo "PROJECT_KEY_PQ=$(pq_fingerprint "$OTR_PQ_PROJECT" 2>/dev/null || echo none)"
+  echo "PQ_REQUIRED=$(pq_required)"
   # the VPN: its state, and the WireGuard public key to add as a peer on the server (never the private one)
   echo "VPN=$("$OTR/vpn.sh" status 2>/dev/null)"
   [ "$(cfg VPN)" = wireguard ] && echo "VPN_PUBLIC_KEY=$("$OTR/vpn.sh" pubkey 2>/dev/null)"
@@ -232,12 +237,15 @@ else
     SIGNED=0; [ "$(cfg CONFIG_SIGNED)" = required ] && SIGNED=1; SK=$OTR_ETC/update-key.asc; MANV=""; declare -A MAN=()
     # sig_ok: really signed with the key of the site; site_signed: that, or the very file a valid manifest lists;
     # signed_ok <copy> <path in the folder>: as the settings want it (anything without CONFIG_SIGNED), WHY says why not
-    sig_ok(){ [ -s "$SK" ] && [ -f "$1.sig" ] || return 1
-      if command -v sqv >/dev/null; then sqv --keyring "$SK" "$1.sig" "$1" >/dev/null 2>&1; else gpgv --keyring "$SK" "$1.sig" "$1" >/dev/null 2>&1; fi; }
+    # (and its post-quantum signature, <file>.mldsa, as lib/common.sh pq_check wants it: once this device has the
+    # post-quantum key of the site, and always once the folder brought a good one)
+    sig_ok(){ [ -s "$SK" ] && [ -f "$1.sig" ] || { PQWHY=""; return 1; }
+      if command -v sqv >/dev/null; then sqv --keyring "$SK" "$1.sig" "$1" >/dev/null 2>&1; else gpgv --keyring "$SK" "$1.sig" "$1" >/dev/null 2>&1; fi || { PQWHY=""; return 1; }
+      pq_check config "$1" "$OTR_PQ_SITE"; }
     listed_ok(){ [ -n "${MANV-}" ] && [ -n "${2-}" ] && [ -n "${MAN[$2]-}" ] && [ "${MAN[$2]}" = "$(sha256sum < "$1" | cut -c1-64)" ]; }
     site_signed(){ sig_ok "$1" || listed_ok "$1" "${2-}"; }
     signed_ok(){ [ $SIGNED = 0 ] && return 0
-      if [ -z "${MANV-}" ]; then WHY="is not signed with the site key"; sig_ok "$1"; return; fi
+      if [ -z "${MANV-}" ]; then WHY="is not signed with the site key"; sig_ok "$1" && return 0; [ -z "${PQWHY-}" ] || WHY="is signed, but $PQWHY"; return 1; fi
       listed_ok "$1" "${2-}" && return 0
       if [ -n "${2-}" ] && [ -n "${MAN[$2]-}" ]; then WHY="is not the file the signed manifest lists (another sha256)"
       else WHY="is not in the signed manifest"; fi; return 1; }
@@ -256,8 +264,8 @@ else
     # checked on the share and read again from it could be another one by then. take <path in the folder> prints the
     # copy (its .sig next to it); 1 when it cannot be copied (the last good one stays).
     PRIV=$(mktemp -d /run/openthinrdp-take.XXXXXX); chmod 700 "$PRIV"; trap 'rm -rf "$PRIV"' EXIT
-    take(){ local d; d=$PRIV/$(printf '%s' "$1" | tr '/' '_'); rm -f "$d" "$d.sig"
-      cp "$MNT/$1" "$d" 2>/dev/null || return 1; [ ! -f "$MNT/$1.sig" ] || cp "$MNT/$1.sig" "$d.sig" 2>/dev/null; echo "$d"; }
+    take(){ local d; d=$PRIV/$(printf '%s' "$1" | tr '/' '_'); rm -f "$d" "$d.sig" "$d.mldsa"
+      cp "$MNT/$1" "$d" 2>/dev/null || return 1; [ ! -f "$MNT/$1.sig" ] || cp "$MNT/$1.sig" "$d.sig" 2>/dev/null; [ ! -f "$MNT/$1.mldsa" ] || cp "$MNT/$1.mldsa" "$d.mldsa" 2>/dev/null; echo "$d"; }
     # The signed manifest (config\MANIFEST.conf and its .sig, manager 1.1.17): every file of config\ with its sha256,
     # signed together with the key of the site, and a SERIAL that only grows. With signing required and a valid
     # manifest, a file is taken only as the manifest lists it (path and sha256), and one the manifest leaves out is
@@ -267,7 +275,7 @@ else
     # config\: every last good copy stays. A device that never took one checks the .sig of every file as before.
     man_read(){ local f=$1 line n=0 fmt="" ser="" cs="" last re_f='^FILE ([0-9a-f]{64}) (config/[A-Za-z0-9._/-]+)$'
       [ "$(stat -c %s "$f")" -le 1048576 ] || { MWHY="larger than 1 MB"; return 1; }
-      sig_ok "$f" || { MWHY="not signed with the key of the site"; return 1; }
+      sig_ok "$f" || { MWHY=${PQWHY:-not signed with the key of the site}; return 1; }
       while IFS= read -r line || [ -n "$line" ]; do
         n=$((n + 1)); line=${line%$'\r'}
         case $line in ''|'#'*) continue ;; FORMAT=*) fmt=${line#FORMAT=} ;; SERIAL=*) ser=${line#SERIAL=} ;; CONFIG_SIGNED=*) cs=${line#CONFIG_SIGNED=} ;;

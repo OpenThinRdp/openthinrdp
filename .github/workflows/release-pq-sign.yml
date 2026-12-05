@@ -1,0 +1,45 @@
+name: post-quantum signature of a release
+
+# Adds LATEST.txt.mldsa (ML-DSA-65, docs/management.md#post-quantum-signatures) to a published release, next to the
+# LATEST.txt.sig that the OpenPGP project key made on the build machine (make-update.sh -k): the two private keys never
+# sit in the same place. LATEST.txt is signed here only after its OpenPGP signature is found good with the project key
+# of this repository, and only with the ML-DSA key whose public half is in it (when it is there). The private key is
+# the repository secret MLDSA_PRIVATE_KEY_PEM (management/publish/make-mldsa-key.sh); without it (a fork) the job only
+# warns. OpenSSL 3.5 (ML-DSA) comes from a Debian 13 container: the Ubuntu runners have 3.0.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "tag of the release, e.g. v0.3.17"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  mldsa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign LATEST.txt with ML-DSA-65
+        env:
+          MLDSA_PRIVATE_KEY_PEM: ${{ secrets.MLDSA_PRIVATE_KEY_PEM }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if [ -z "$MLDSA_PRIVATE_KEY_PEM" ]; then
+            echo "::warning::no MLDSA_PRIVATE_KEY_PEM secret: release $TAG stays without a post-quantum signature"; exit 0
+          fi
+          W="$RUNNER_TEMP/pq"; mkdir -p "$W/r"; trap 'rm -f "$W/k.pem"' EXIT
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D "$W/r" -p LATEST.txt -p LATEST.txt.sig
+          ( umask 077; printf '%s\n' "$MLDSA_PRIVATE_KEY_PEM" > "$W/k.pem" )
+          docker run --rm -v "$GITHUB_WORKSPACE":/src:ro -v "$W":/w debian:trixie bash -c '
+            set -e; apt-get update -qq >/dev/null; apt-get install -y -qq sqv openssl >/dev/null
+            sqv --keyring /src/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc /w/r/LATEST.txt.sig /w/r/LATEST.txt >/dev/null ||
+              { echo "LATEST.txt of the release has no good signature of the project key: not signed"; exit 1; }
+            P=/src/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
+            if [ -f $P ]; then bash /src/management/publish/sign-mldsa.sh /w/k.pem /w/r/LATEST.txt $P
+            else bash /src/management/publish/sign-mldsa.sh /w/k.pem /w/r/LATEST.txt; fi'
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "$W/r/LATEST.txt.mldsa" --clobber
