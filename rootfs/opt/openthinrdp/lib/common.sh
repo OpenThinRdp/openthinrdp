@@ -108,7 +108,7 @@ otr_lang_read(){   # <file> [keys]: keys = only the keys of en.sh (any other fil
     line=${line%$'\r'}; line=${line#$'\xEF\xBB\xBF'}
     [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\"[[:space:]]*$ ]] || continue
     k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
-    if [ "$2" = keys ]; then [ -n "${OTR_LANG_KEYS[$k]+x}" ] || continue; else OTR_LANG_KEYS[$k]=1; fi
+    if [ "${2-}" = keys ]; then [ -n "${OTR_LANG_KEYS[$k]+x}" ] || continue; else OTR_LANG_KEYS[$k]=1; fi
     v=${v//\\\\/$b}; v=${v//\\\"/\"}; v=${v//\\\$/\$}; v=${v//\\\`/\`}; v=${v//$b/\\}
     printf -v "$k" '%s' "$v"
   done < "$1"
