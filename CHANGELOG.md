@@ -19,6 +19,12 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - A language with no file on the device gives English instead of rejecting all the central settings.
 - The hardware test of a new device no longer says "Broker or PC: FAIL" before anything is set.
 - Dutch: a broken bold mark in the "virtual machine not available" message.
+- **Post-quantum signatures** (ML-DSA-65, FIPS 204) next to the OpenPGP ones: updates, the signed central
+  configuration and its manifest can carry a `.mldsa` signature too. A device with an ML-DSA public key checks it
+  (`SIGN_PQ=auto`: once it has seen a good one it requires it from then on; `SIGN_PQ=required`: always); a device
+  without one works as before. Keys and tools: `make-mldsa-key.sh`, `sign-mldsa.sh`, `make-update.sh -q`,
+  `site-key.sh install-pq`; the manager signs with Windows (CNG). The rules:
+  [docs/management.md](docs/management.md#post-quantum-signatures).
 - **Security**: several hardening fixes (details after devices are updated).
 
 ## 0.3.16 (2026-12-04)

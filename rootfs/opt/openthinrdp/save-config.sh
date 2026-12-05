@@ -101,7 +101,7 @@ declare -A V
 # PIN typed (SETTINGS_PIN=, checked here, never stored; the dialog checks it too, but sudo lets the kiosk run this
 # without the dialog). The first start may answer its two questions without one. With central settings, nothing the
 # management folder sets, and none of the keys that decide who controls the device, changes from here.
-KSEC="HOSTNAME CONFIG_SIGNED UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE_TO UPDATE_MAJOR UPDATE_HOURS SECURITY_UPDATES
+KSEC="HOSTNAME CONFIG_SIGNED SIGN_PQ UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE_TO UPDATE_MAJOR UPDATE_HOURS SECURITY_UPDATES
   SETTINGS_PIN_SHA256 MGMT_SHARE MGMT_USER MGMT_PASSWORD DEVICE_GROUP REPORT_INTERVAL SSH REMOTE_SCREEN REMOTE_CONSENT
   RDP_CERT RDP_AUTH RDP_EXTRA RDP_GATEWAY RDP_GATEWAY_USE TPM_SECRETS DOT1X EAP_IDENTITY EAP_ANONYMOUS EAP_CA
   EAP_SERVER_NAME EAP_PASSWORD VPN VPN_SERVER VPN_SERVER_KEY VPN_ADDRESS VPN_ROUTES VPN_DNS USB_MODE USB_REDIRECT
@@ -320,6 +320,8 @@ case "$(low "$(get UPDATE_FROM)")" in share|cartella|folder) V[UPDATE_FROM]=shar
 [ "${V[UPDATE_FROM]}" = share ] && [ -z "${V[MGMT_SHARE]}" ] && [ -z "${V[MGMT_USER]}" ] && [ ! -s "$CRED" ] && err "UPDATE_FROM MGMT_SHARE MGMT_USER" "$V_UPDATE_SHARE"
 V[UPDATE_GITHUB]=$(get UPDATE_GITHUB); [[ ${V[UPDATE_GITHUB]} =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || err "UPDATE_GITHUB" "$V_UPDATE_GITHUB"
 case "$(low "$(get UPDATE_KEY)")" in site|sito) V[UPDATE_KEY]=site ;; *) V[UPDATE_KEY]=any ;; esac
+# post-quantum signatures: auto or required, never off (lib/common.sh pq_check)
+case "$(low "$(get SIGN_PQ)")" in required|on|yes|obbligatoria|richiesta|erforderlich|requis) V[SIGN_PQ]=required ;; *) V[SIGN_PQ]=auto ;; esac
 case "$(low "$(get CONFIG_SIGNED)")" in required|on|yes|obbligatoria|richiesta) V[CONFIG_SIGNED]=required ;; *) V[CONFIG_SIGNED]=off ;; esac
 V[UPDATE_TO]=$(low "$(get UPDATE_TO)")
 case "${V[UPDATE_TO]}" in ''|latest|ultima|ultimo) V[UPDATE_TO]=latest ;; *) [[ ${V[UPDATE_TO]} =~ ^[0-9a-z._-]+$ ]] || err "UPDATE_TO" "$V_UPDATE_TO" ;; esac

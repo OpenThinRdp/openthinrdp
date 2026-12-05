@@ -1,0 +1,27 @@
+#!/bin/bash
+# A new ML-DSA-65 key pair for the post-quantum signatures (docs/management.md#post-quantum-signatures), made with
+# OpenSSL 3.5 or later (Debian 13). Run it once, on a machine you trust; nothing is sent anywhere.
+#   make-mldsa-key.sh <folder>      writes <folder>/mldsa-private.pem (secret) and <folder>/mldsa-public.pem
+set -euo pipefail
+O=${1:-}
+[ -n "$O" ] || { echo "usage: $0 <folder for the two files>"; exit 2; }
+command -v openssl >/dev/null || { echo "openssl is missing"; exit 2; }
+mkdir -p "$O"; chmod 700 "$O"
+[ ! -e "$O/mldsa-private.pem" ] || { echo "$O/mldsa-private.pem exists already: not overwritten"; exit 1; }
+( umask 077; openssl genpkey -algorithm ML-DSA-65 -out "$O/mldsa-private.pem" ) 2>/dev/null || { echo "OpenSSL cannot make ML-DSA-65 keys (3.5 or later needed): $(openssl version)"; exit 2; }
+openssl pkey -in "$O/mldsa-private.pem" -pubout -out "$O/mldsa-public.pem"
+FP=$(openssl pkey -pubin -in "$O/mldsa-public.pem" -outform DER | sha256sum | cut -c1-64 | tr 'a-f' 'A-F')
+cat <<TXT
+ML-DSA-65 key made, fingerprint (SHA-256 of the public key) $FP
+
+$O/mldsa-public.pem (public, nothing secret):
+  the project key: rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem in this repository, and
+                   management/windows/openthinrdp-release-mldsa.pem in the repository of the manager
+  your own key:    update-key-mldsa.pem in the site folder of your image (image/site), or sent by the manager
+$O/mldsa-private.pem (SECRET, never in a repository, never on a device):
+  release signing on the build machine: make-update.sh -q $O/mldsa-private.pem
+  the signing workflow of the releases: the repository secret MLDSA_PRIVATE_KEY_PEM
+                   (gh secret set MLDSA_PRIVATE_KEY_PEM < $O/mldsa-private.pem)
+  the vault of the manager: Vault > Import the post-quantum key...
+  keep a copy offline; then delete the files you no longer need.
+TXT

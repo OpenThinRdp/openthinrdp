@@ -479,6 +479,54 @@ darch 1.5 amd64 $U/pkg-0.3.1/debs/amd64/otr-dummy_1.5_amd64.deb; darch 1.0 arm64
 $OTR/auto-update.sh install 0.3.1 downgrade
 ok "going back: the .deb of this architecture in debs/<arch>/ is put back, the other one ignored" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.5 ] && grep -q "^up to date: 0.3.1" $U/status'
 dpkg -r otr-dummy >/dev/null 2>&1; rm -f /tmp/otr-dummy-2.deb; to ""
+# --- post-quantum signatures (ML-DSA-65) next to the OpenPGP ones: throw-away keys of OpenSSL (lib/common.sh pq_check)
+PQ=$(mktemp -d); for n in project site stranger; do openssl genpkey -algorithm ML-DSA-65 -out $PQ/$n.key 2>/dev/null; openssl pkey -in $PQ/$n.key -pubout -out $PQ/$n.pem 2>/dev/null; done
+openssl genpkey -algorithm ed25519 -out $PQ/ed.key 2>/dev/null; openssl pkey -in $PQ/ed.key -pubout -out $PQ/ed.pem 2>/dev/null
+pqs(){ bash /src/management/publish/sign-mldsa.sh "$1" "$2" >/dev/null 2>&1; }
+pqclean(){ rm -rf $U/pkg-* $U/attempts-* $U/bad-signature; }
+ok "ML-DSA: the OpenSSL of the device checks ML-DSA-65 signatures (pq_verify); a changed file, another key, an Ed25519 key fail" 'echo data > $PQ/m && pqs $PQ/site.key $PQ/m && head -1 $PQ/m.mldsa | grep -qx "OTR-MLDSA65 1" && [ $(wc -l < $PQ/m.mldsa) = 2 ] && pq_verify $PQ/m $PQ/m.mldsa $PQ/site.pem && ! pq_verify $PQ/m $PQ/m.mldsa $PQ/stranger.pem && pq_verify $PQ/m $PQ/m.mldsa $PQ/stranger.pem $PQ/site.pem && pq_key_ok $PQ/site.pem && ! pq_key_ok $PQ/ed.pem && echo more >> $PQ/m && ! pq_verify $PQ/m $PQ/m.mldsa $PQ/site.pem'
+ok "ML-DSA: a signature made by Windows (CNG, the manager) verifies with the OpenSSL of the device, its key reads as ML-DSA-65" 'X=/src/tests/fixtures/mldsa; pq_key_ok $X/windows-cng-test-only.pem && pq_verify $X/windows-cng-message $X/windows-cng-message.mldsa $X/windows-cng-test-only.pem && [ "$(pq_fingerprint $X/windows-cng-test-only.pem)" = 31F60BB46E8A01132ACEAE28B75C07C821AF5C3DFE5D1376D21F2C331D48628C ] && ! pq_verify $X/windows-cng-message $X/windows-cng-message.mldsa $PQ/site.pem'
+ok "ML-DSA: a .mldsa without its header line, or cut short, is not good" 'echo data > $PQ/m && pqs $PQ/site.key $PQ/m && sed -n 2p $PQ/m.mldsa > $PQ/m.b && ! pq_verify $PQ/m $PQ/m.b $PQ/site.pem && { echo "OTR-MLDSA65 1"; sed -n 2p $PQ/m.mldsa | cut -c5-; } > $PQ/m.c && ! pq_verify $PQ/m $PQ/m.c $PQ/site.pem && { echo "OTR-MLDSA65 2"; sed -n 2p $PQ/m.mldsa; } > $PQ/m.d && ! pq_verify $PQ/m $PQ/m.d $PQ/site.pem'
+ok "SIGN_PQ auto or required, never off" 'printf "SIGN_PQ=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=required" && printf "SIGN_PQ=off\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=auto" && grep -q "^KSEC=\"HOSTNAME CONFIG_SIGNED SIGN_PQ " $OTR/save-config.sh'
+# the fleet of today: no post-quantum key on the device
+pqclean; release 0.6.0 s@example.invalid /tmp/share/updates; printf 'OTR-MLDSA65 1\ngarbage\n' > /tmp/share/updates/LATEST.txt.mldsa; $OTR/auto-update.sh check /tmp/share
+ok "no post-quantum key on the device (the devices of today): as before, a .mldsa is not even read" 'grep -q "^found 0.6.0 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ] && [ -z "$(pq_required)" ] && [ ! -e $U/LATEST.txt.mldsa ]'
+pqclean; printf 'SIGN_PQ=required\n' >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
+ok "SIGN_PQ=required on a device without a post-quantum key: nothing taken, said" 'grep -q "^IGNORED: LATEST.txt (share): SIGN_PQ=required but this device has no post-quantum key" $U/status && [ ! -d $U/pkg-0.6.0 ]'
+sed -i '/^SIGN_PQ=/d' $OTR_CONF
+# the post-quantum site key, sent by the manager over SSH (site-key.sh install-pq)
+ok "site-key.sh install-pq: an ML-DSA-65 public key installed, shown, logged" '[ "$($OTR/site-key.sh show-pq)" = none ] && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "^OK-PQ=" && [ "$($OTR/site-key.sh show-pq)" = "$(openssl pkey -pubin -in $PQ/site.pem -outform DER | sha256sum | cut -c1-64 | tr a-f A-F)" ] && grep -q "post-quantum site key of the updates: $($OTR/site-key.sh show-pq) (was none)" $OTR_EVENTS && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "already in place"'
+ok "site-key.sh install-pq: a private key, an Ed25519 key or garbage refused, the key in place stays" '! $OTR/site-key.sh install-pq < $PQ/stranger.key >/dev/null && ! $OTR/site-key.sh install-pq < $PQ/ed.pem >/dev/null && ! echo garbage | $OTR/site-key.sh install-pq >/dev/null && [ "$($OTR/site-key.sh show-pq)" = "$(pq_fingerprint $PQ/site.pem)" ]'
+pqclean; release 0.6.1 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
+ok "share, with the post-quantum site key, no .mldsa ever seen: still taken (SIGN_PQ=auto)" 'grep -q "^found 0.6.1 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ]'
+pqclean; release 0.6.2 s@example.invalid /tmp/share/updates; pqs $PQ/stranger.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
+ok "share: a .mldsa of another key is refused like a bad .sig" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.2 ] && grep -q "update from share refused: its post-quantum signature" $OTR_EVENTS'
+pqclean; pqs $PQ/site.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
+ok "share: a good .mldsa of the site key taken, and from then on required on this channel" 'grep -q "^found 0.6.2 (share)" $U/status && [ -f $OTR_LIB/pq-required.share ] && grep -q "post-quantum signature (share): a good one found, required from now on" $OTR_EVENTS && [ "$(pq_required)" = share ]'
+cp /tmp/share/updates/LATEST.txt.mldsa $PQ/old.mldsa; pqclean; release 0.6.3 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
+ok "share: the .mldsa taken away (back to the OpenPGP signature alone): refused" 'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature (.mldsa), and this device has had good ones" $U/status && [ ! -d $U/pkg-0.6.3 ]'
+cp $PQ/old.mldsa /tmp/share/updates/LATEST.txt.mldsa; pqclean; $OTR/auto-update.sh check /tmp/share
+ok "share: the good .mldsa of an older index next to a new one: refused" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.3 ]'
+release 0.6.3 s@example.invalid /tmp/r; pqs $PQ/site.key /tmp/r/LATEST.txt; mkdir -p /tmp/share/updates/versions; cp /tmp/r/*.tar.gz /tmp/share/updates/
+for x in "" .sig .mldsa; do cp /tmp/r/LATEST.txt$x /tmp/share/updates/versions/0.6.3.txt$x; done; to 0.6.3; $OTR/auto-update.sh check /tmp/share
+ok "share, UPDATE_TO: versions/<version>.txt.mldsa checked as LATEST.txt.mldsa" 'grep -q "^found 0.6.3 (share, UPDATE_TO=0.6.3)" $U/status'
+rm /tmp/share/updates/versions/0.6.3.txt.mldsa; to 0.6.3; $OTR/auto-update.sh check /tmp/share
+ok "share, UPDATE_TO: its .mldsa taken away, refused" 'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature" $U/status && [ ! -d $U/pkg-0.6.3 ]'
+to ""; cp $PQ/project.pem $OTR_PQ_PROJECT; printf 'UPDATE_KEY=site\n' >> $OTR_CONF; pqclean; release 0.6.4 s@example.invalid /tmp/share/updates; pqs $PQ/project.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
+ok "share, UPDATE_KEY=site: a .mldsa of the project key is not enough" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status'
+sed -i '/^UPDATE_KEY=/d' $OTR_CONF; pqclean; $OTR/auto-update.sh check /tmp/share
+ok "share, UPDATE_KEY=any: OpenPGP of the site and ML-DSA of the project, each a key this device trusts: taken" 'grep -q "^found 0.6.4 (share)" $U/status'
+# GitHub: the project post-quantum key in the image
+pqclean; release 0.7.0 p@example.invalid /tmp/otr-release; pqs $PQ/site.key /tmp/otr-release/LATEST.txt; gh
+ok "github: a .mldsa of the site key is not the project one: refused" 'grep -q "^IGNORED: LATEST.txt (github): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -e $OTR_LIB/pq-required.github ]'
+pqclean; pqs $PQ/project.key /tmp/otr-release/LATEST.txt; gh
+ok "github: a good .mldsa of the project key taken, required from now on" 'grep -q "^found 0.7.0 (github)" $U/status && [ -f $OTR_LIB/pq-required.github ]'
+$OTR/report.sh >/dev/null 2>&1
+ok "the status file: the post-quantum keys, where a post-quantum signature is required, SIGN_PQ" 'grep -qx "SITE_KEY_PQ=$(pq_fingerprint $PQ/site.pem)" /run/openthinrdp-status.txt && grep -qx "PROJECT_KEY_PQ=$(pq_fingerprint $PQ/project.pem)" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=github share" /run/openthinrdp-status.txt && grep -qx "CFG_SIGN_PQ=auto" /run/openthinrdp-status.txt'
+rm -f $OTR_PQ_PROJECT $OTR_PQ_SITE; pqclean; release 0.7.1 p@example.invalid /tmp/otr-release; gh
+ok "a device whose post-quantum keys are gone works on OpenPGP alone again (nothing to check with)" 'grep -q "^found 0.7.1 (github)" $U/status'
+rm -f $OTR_LIB/pq-required.*; pqclean; rm -rf /tmp/otr-release /tmp/r; $OTR/report.sh >/dev/null 2>&1
+ok "the status file without post-quantum keys: none" 'grep -qx "SITE_KEY_PQ=none" /run/openthinrdp-status.txt && grep -qx "PROJECT_KEY_PQ=none" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=" /run/openthinrdp-status.txt'
 # the user of the device asked before the remote screen (REMOTE_CONSENT=ask): no yes = nothing starts
 ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=off"'
 ok "remote screen: with REMOTE_CONSENT=ask the question comes before x11vnc, and anything but a yes is ERROR=REFUSED" 'a=$(grep -n "cfg REMOTE_CONSENT)\" = ask" $OTR/remote-screen.sh | cut -d: -f1); b=$(grep -n "systemd-run --unit=\$U" $OTR/remote-screen.sh | cut -d: -f1); [ -n "$a" ] && [ "$a" -lt "$b" ] && grep -q "ui.py\" ask " $OTR/remote-screen.sh && grep -q "\[ \$a = 0 \] || {.*ERROR=REFUSED\"; exit 8; }" $OTR/remote-screen.sh'
@@ -492,7 +540,7 @@ ok "signed configuration: a file signed with the site key taken, a changed one o
 # --- the signed manifest of the central configuration (config\MANIFEST.conf, 0.3.17): the part of report.sh that takes
 # config\, run as it is, one round per call, its state kept in $MT between rounds
 CS=$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^    # the pictures: as the files of config/p' $OTR/report.sh)
-mt(){ ( OTR_LIB=$MT/lib; OTR_LANG_USER=$MT/lib/lang; OTR_ETC=$MT/etc; OTR_CONF=$MT/etc/conf; OTR_EVENTS=$MT/ev; MNT=$MT/share; H=thin1; CRED=/nonexistent; eval "$CS" ) >/dev/null 2>&1; }
+mt(){ ( OTR_LIB=$MT/lib; OTR_LANG_USER=$MT/lib/lang; OTR_ETC=$MT/etc; OTR_PQ_SITE=$MT/etc/update-key-mldsa.pem; OTR_CONF=$MT/etc/conf; OTR_EVENTS=$MT/ev; MNT=$MT/share; H=thin1; CRED=/nonexistent; eval "$CS" ) >/dev/null 2>&1; }
 mtnew(){ MT=$(mktemp -d); mkdir -p $MT/lib $MT/etc/ca $MT/share/config/groups/sales $MT/share/config/groups/admins; cp /etc/openthinrdp/update-key.asc $MT/etc/; : > $MT/etc/conf; : > $MT/ev; }
 sgn(){ gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o "$1.sig" "$1"; }
 put(){ printf "$2" > $MT/share/$1; rm -f $MT/share/$1.sig; [ "${3-}" = unsigned ] || sgn $MT/share/$1; }
@@ -521,6 +569,23 @@ mkman 105 required config/common.conf config/thin1.conf; echo "x" >> $MT/share/c
 ok "manifest: changed after it was signed, not taken" 'grep -q "not taken: not signed with the key of the site" $MT/ev && [ "$(cat $MT/lib/manifest.serial)" = 103 ]'
 put config/common.conf 'CONFIG_SIGNED=off\nTITLE=free\n'; mkman 106 off config/common.conf config/thin1.conf; mt
 ok "manifest: a valid one saying CONFIG_SIGNED=off turns signing off" '[ ! -f $MT/lib/signed.required ] && [ "$(cc common)" = free ]'
+rm -rf $MT
+# the manifest with its post-quantum signature (config\MANIFEST.conf.mldsa), checked once the device has the post-quantum site key
+mtnew; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'; put config/thin1.conf 'TITLE=host1\n'; mkman 100 required config/common.conf config/thin1.conf; printf 'OTR-MLDSA65 1\ngarbage\n' > $MT/share/config/MANIFEST.conf.mldsa; mt
+ok "manifest, no post-quantum key on the device (the devices of today): as before, taken, its .mldsa not read" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/pq-required.config ]'
+cp $PQ/site.pem $MT/etc/update-key-mldsa.pem; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=two\n'; mkman 101 required config/common.conf config/thin1.conf; mt
+ok "manifest, with the post-quantum site key: a bad .mldsa makes it invalid, nothing taken" '[ "$(cc common)" = one ] && grep -q "not taken: its post-quantum signature (.mldsa) is not good" $MT/ev && [ "$(cat $MT/lib/manifest.serial)" = 100 ]'
+pqs $PQ/site.key $MT/share/config/MANIFEST.conf; mt
+ok "manifest: with a good .mldsa taken, and from then on the configuration needs one" '[ "$(cc common)" = two ] && [ -f $MT/lib/pq-required.config ]'
+put config/common.conf 'CONFIG_SIGNED=required\nTITLE=three\n'; mkman 102 required config/common.conf config/thin1.conf; rm -f $MT/share/config/MANIFEST.conf.mldsa; mt
+ok "manifest: without its .mldsa after a good one, not taken, the last good settings stay" '[ "$(cc common)" = two ] && grep -q "not taken: no post-quantum signature (.mldsa), and this device has had good ones" $MT/ev'
+rm -rf $MT
+# before any manifest: the .mldsa of each file, as its .sig
+mtnew; cp $PQ/site.pem $MT/etc/update-key-mldsa.pem; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'; mt
+put config/common.conf 'CONFIG_SIGNED=required\nTITLE=two\n'; pqs $PQ/site.key $MT/share/config/common.conf; mt
+ok "no manifest, the post-quantum site key: a file with a good .sig and .mldsa taken" '[ "$(cc common)" = two ] && [ -f $MT/lib/signed.required ] && [ -f $MT/lib/pq-required.config ]'
+put config/common.conf 'CONFIG_SIGNED=required\nTITLE=three\n'; rm -f $MT/share/config/common.conf.mldsa; mt
+ok "no manifest: then a file with its .sig but no .mldsa is refused, with the reason" '[ "$(cc common)" = two ] && grep -q "config/common.conf is signed, but no post-quantum signature (.mldsa)" $MT/ev'
 rm -rf $MT
 # before any manifest (0.3.16 and a manager without manifest): every file with its .sig, and signing required sticks
 mtnew; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'; mt
@@ -590,6 +655,15 @@ ok "make-update: the manager zip, named and hashed in the signed LATEST.txt" 'gr
 ok "make-update: the zip has the manager as released, MANIFEST.txt signed, the launcher in the zip but not in MANIFEST.txt" 'python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); n=z.namelist(); m=z.read(\"MANIFEST.txt\").decode(); sys.exit(not (\"OpenThinRDP-Manager.core\" in n and \"OpenThinRDP-Manager.exe\" in n and \"MANIFEST.txt.sig\" in n and \"lang/en.psd1\" in m and \"commands/health-probe.ps1\" in m and \".exe\" not in m and z.read(\"VERSION\").strip()==b\"9.0.3\"))" $MZ'
 ok "make-update -o: the index of the version in updates/versions" 'cmp -s /tmp/mu-share/updates/LATEST.txt /tmp/mu-share/updates/versions/9.0.3.txt && cmp -s /tmp/mu-share/updates/LATEST.txt.sig /tmp/mu-share/updates/versions/9.0.3.txt.sig'
 ok "make-update -o: the last 3 packages and the ones devices are set to are kept" '[ ! -e /tmp/mu-share/updates/openthinrdp-update-8.0.0.tar.gz ] && [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.1.tar.gz ] && [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz ]'
+# -q: the post-quantum signature too (sign-mldsa.sh)
+/tmp/mu/management/publish/make-update.sh -v 9.0.4 -k p@example.invalid -q $PQ/project.key -o /tmp/mu-share >/tmp/mu.log 2>&1
+ok "make-update -q: LATEST.txt.mldsa next to the index, in updates and updates/versions, good for the key" 'pq_verify /tmp/mu-share/updates/LATEST.txt /tmp/mu-share/updates/LATEST.txt.mldsa $PQ/project.pem && cmp -s /tmp/mu-share/updates/LATEST.txt.mldsa /tmp/mu-share/updates/versions/9.0.4.txt.mldsa && grep -qx version=9.0.4 /tmp/mu-share/updates/LATEST.txt'
+/tmp/mu/management/publish/make-update.sh -v 9.0.5 -k p@example.invalid -o /tmp/mu-share >/tmp/mu.log 2>&1
+ok "make-update without -q: no .mldsa of before left next to the new index" '[ ! -e /tmp/mu-share/updates/LATEST.txt.mldsa ] && [ ! -e /tmp/mu-share/updates/versions/9.0.5.txt.mldsa ] && grep -qx version=9.0.5 /tmp/mu-share/updates/LATEST.txt'
+ok "make-update -q without -k refused (the manager signs with both keys of its vault)" '! /tmp/mu/management/publish/make-update.sh -v 9.0.6 -q $PQ/project.key >/dev/null 2>&1'
+ok "sign-mldsa.sh: a key other than the one the devices have is refused, nothing written" 'echo x > $PQ/n && ! bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/n $PQ/project.pem >/dev/null 2>&1 && [ ! -e $PQ/n.mldsa ] && bash /src/management/publish/sign-mldsa.sh $PQ/project.key $PQ/n $PQ/project.pem >/dev/null && pq_verify $PQ/n $PQ/n.mldsa $PQ/project.pem'
+ok "make-mldsa-key.sh: a key pair that signs and verifies, the private half readable by its owner only" '( D=$(mktemp -d)/k; bash /src/management/publish/make-mldsa-key.sh $D >/dev/null && [ "$(stat -c %a $D/mldsa-private.pem)" = 600 ] && pq_key_ok $D/mldsa-public.pem && echo y > $D/m && bash /src/management/publish/sign-mldsa.sh $D/mldsa-private.pem $D/m $D/mldsa-public.pem >/dev/null && pq_verify $D/m $D/m.mldsa $D/mldsa-public.pem && ! bash /src/management/publish/make-mldsa-key.sh $D >/dev/null 2>&1; r=$?; rm -rf ${D%/k}; exit $r )'
+rm -rf $PQ
 # -f: the FreeRDP builds of every architecture, each in debs/<arch>/ (stand-in packages)
 FC=$(. /tmp/mu/image/freerdp/freerdp.conf; echo $FREERDP_COMMIT)
 mkdir -p /tmp/mu/out/freerdp/$FC; darch 9 amd64 /tmp/mu/out/freerdp/$FC/freerdp3-x11_9_amd64.deb; (cd /tmp/mu/out/freerdp/$FC && sha256sum *.deb > SHA256SUMS)

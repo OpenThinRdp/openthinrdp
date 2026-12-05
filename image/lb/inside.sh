@@ -107,7 +107,7 @@ IW=440; IH=$(( SH * IW / SW ))
   printf '<image x="%d" y="%d" width="%d" height="%d" xlink:href="data:image/png;base64,%s"/>\n</svg>\n' $(( (800 - IW) / 2 )) $(( (330 - IH) / 2 )) $IW $IH "$(base64 -w0 "$SPL")"
 } > config/bootloaders/splash.svg
 cp $S/ca/*.crt $C/etc/openthinrdp/ca/ 2>/dev/null || true
-for f in smb.cred update-key.asc authorized_keys; do [ -f $S/$f ] && cp $S/$f $C/etc/openthinrdp/; done
+for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] && cp $S/$f $C/etc/openthinrdp/; done
 cp $S/debs/*.deb config/packages.chroot/ 2>/dev/null || true
 # FreeRDP with UDP (build.sh fetched or built it); the debug symbols in debug/ stay out of the image
 if [ "$FREERDP_FROM" = openthinrdp ]; then
