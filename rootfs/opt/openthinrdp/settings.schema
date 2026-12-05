@@ -117,6 +117,7 @@ UPDATE_MAJOR        major
 UPDATE_HOURS        hours
 CONFIG_SIGNED       choice off required=on,yes,obbligatoria,richiesta
 SSH                 onoff
+SSH_PQ_ONLY         onoff
 REMOTE_SCREEN       onoff
 REMOTE_CONSENT      choice off ask=chiedi,vraag,on,yes
 

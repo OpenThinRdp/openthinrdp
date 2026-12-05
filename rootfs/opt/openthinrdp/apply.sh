@@ -174,6 +174,8 @@ if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then
   fi
 fi
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\nAuthorizedKeysFile %s\nAllowUsers otradmin\n' "$OTR_ETC/authorized_keys" > $S.new
+# SSH_PQ_ONLY=on (0.4.0): no classic key exchange at all. Off, OpenSSH 10 still takes ML-KEM with every client that has it
+[ "$(cfg SSH_PQ_ONLY)" = on ] && echo 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com' >> $S.new
 SC=0; cmp -s $S.new $S || { mv -f $S.new $S; SC=1; }; rm -f $S.new
 secret_sshd_hostkeys && SC=1
 if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then

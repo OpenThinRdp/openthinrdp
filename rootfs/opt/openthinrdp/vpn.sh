@@ -9,6 +9,7 @@
 #   vpn.sh profile       the OpenVPN profile on standard input (the manager, over SSH: it holds secrets and never goes
 #                        through the management folder, which every device can read)
 #   vpn.sh auth          user and password of the OpenVPN profile on standard input, two lines (the manager, over SSH)
+#   vpn.sh psk           the WireGuard pre-shared key on standard input, one line, empty = none (the manager, over SSH)
 #   vpn.sh dns           the DNS of the tunnel in front of resolv.conf again (dhcpcd hook)
 #   vpn.sh openvpn-run | openvpn-up | openvpn-down   openthinrdp-vpn.service and the scripts openvpn calls
 # WireGuard: the private key is made on the device and never leaves it (a secret, in the TPM when there is one); its
@@ -78,7 +79,7 @@ wg_down(){
   ev "VPN: WireGuard tunnel down"
 }
 wg_up(){
-  local server key addr routes ep sig gw dev r k allowed
+  local server key addr routes ep sig gw dev r k allowed psk
   server=$(cfg VPN_SERVER); key=$(cfg VPN_SERVER_KEY); addr=$(cfg VPN_ADDRESS); routes=$(cfg VPN_ROUTES)
   if [ -z "$server" ] || [ -z "$key" ] || [ -z "$addr" ]; then
     echo "wireguard: VPN_SERVER, VPN_SERVER_KEY and VPN_ADDRESS are needed" > "$RUN/state"; wg_down; return 0; fi
@@ -99,7 +100,9 @@ wg_up(){
     echo "$sig" > "$RUN/wg.sig"
     ev "VPN: WireGuard tunnel to $server ($ep), address $addr, routes $allowed"
   fi
-  wg set "$WG" private-key "$k" peer "$key" endpoint "$ep" allowed-ips "$allowed" persistent-keepalive 25
+  # the pre-shared key from the manager, when there is one (/dev/null takes it away)
+  psk=$(secret_path vpn-wg.psk); [ -s "$psk" ] || psk=/dev/null
+  wg set "$WG" private-key "$k" peer "$key" preshared-key "$psk" endpoint "$ep" allowed-ips "$allowed" persistent-keepalive 25
   ip link set "$WG" up
   if [ -z "$routes" ]; then
     # all the traffic: the server itself stays on the way it has now, the rest through the tunnel (two halves, so
@@ -119,7 +122,7 @@ wg_status(){
   ip link show "$WG" >/dev/null 2>&1 || { cat "$RUN/state" 2>/dev/null || echo "wireguard: down"; return; }
   hs=$(wg show "$WG" latest-handshakes 2>/dev/null | awk 'NR==1{print $2}'); now=$(date +%s)
   if [ -z "$hs" ] || [ "$hs" = 0 ]; then echo "wireguard: no answer from $(cfg VPN_SERVER) yet (is this device a peer of the server?)"
-  else echo "wireguard: up, last handshake $(( now - hs )) s ago"; fi
+  else echo "wireguard: up, last handshake $(( now - hs )) s ago, $(if [ -s "$(secret_path vpn-wg.psk)" ]; then echo "post-quantum (pre-shared key)"; else echo "classic key exchange (no pre-shared key)"; fi)"; fi
 }
 
 # --- OpenVPN
@@ -207,6 +210,24 @@ auth_in(){
   echo "OK=auth"
 }
 
+# the WireGuard pre-shared key (0.4.0) on standard input, one line (the manager, over SSH; empty = taken away): mixed
+# into every handshake, it keeps the tunnel safe from a future quantum computer, which Curve25519 alone is not. The
+# server must have the same key in the [Peer] of this device (the manager shows the lines).
+psk_in(){
+  local t l; l=$(head -c 200 | sed 's/\r$//; 1s/^\xEF\xBB\xBF//' | head -1 | tr -d '[:space:]')
+  if [ -z "$l" ]; then
+    rm -f "$OTR_SEALED/vpn-wg.psk.cred" "$OTR_SECRETS/vpn-wg.psk" "${OTR_SECRET_FILES[vpn-wg.psk]}"
+    ev "VPN: WireGuard pre-shared key taken away by the manager"
+  else
+    [[ $l =~ ^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$ ]] || { echo "ERROR=not a WireGuard key (44 characters of base64)"; exit 1; }
+    t=$(mktemp); ( umask 077; printf '%s\n' "$l" > "$t" ); install -d -m 700 "$(dirname "${OTR_SECRET_FILES[vpn-wg.psk]}")"
+    secret_store vpn-wg.psk "$t"
+    ev "VPN: WireGuard pre-shared key received from the manager (post-quantum)"
+  fi
+  rm -f "$RUN/wg.sig"; [ "$(cfg VPN)" = wireguard ] && { exec 8>"$RUN/lock"; flock 8; wg_up; }
+  echo "OK=psk"
+}
+
 # --- Tailscale (VPN=tailscale, 0.3.0): the PC at home reached from outside. No server to set: the device signs in
 # to the Tailscale account once, with the link it shows in the settings (opened on a phone). The state for the
 # settings screen in /run/openthinrdp-tailscale (one line, readable by the kiosk: no secret in it)
@@ -286,8 +307,9 @@ case "$1" in
   pubkey) p=$(secret_path vpn-wg.key); [ -s "$p" ] && command -v wg >/dev/null && wg pubkey < "$p" ;;
   profile) profile_in ;;
   auth) auth_in ;;
+  psk) psk_in ;;
   openvpn-run) ovpn_run ;;
   openvpn-up) ovpn_updown up ;;
   openvpn-down) ovpn_updown down ;;
-  *) echo "usage: $0 apply | check | status | pubkey | profile | auth | dns"; exit 2 ;;
+  *) echo "usage: $0 apply | check | status | pubkey | profile | auth | psk | dns"; exit 2 ;;
 esac
