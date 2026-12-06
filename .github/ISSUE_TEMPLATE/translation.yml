@@ -5,10 +5,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you! GitHub takes no `.sh` or `.psd1` attachments, so send your files in a `.zip`: the manager makes it
-        with *Settings > The site > Send to the project*. The zip holds the device file (`xx.sh`, a translation of
-        `rootfs/opt/openthinrdp/lang/en.sh`) and/or the manager file (`xx.psd1`, a translation of `lang\en.psd1` of the
-        manager). The files are read as text and checked: [the rules](https://github.com/OpenThinRdp/openthinrdp/blob/main/docs/configuration.md#languages).
+        Thank you! A translation is **one file**: the `.txt` of your language from
+        [translations/](https://github.com/OpenThinRdp/openthinrdp/tree/main/translations), with the texts of the devices
+        and of the manager (or the file the manager makes with *Settings > The site > Send to the project*). Drag it
+        below. It is read as text and checked: [the rules](https://github.com/OpenThinRdp/openthinrdp/blob/main/docs/configuration.md#languages).
   - type: input
     id: language
     attributes:
@@ -19,18 +19,18 @@ body:
   - type: dropdown
     id: files
     attributes:
-      label: Which files
+      label: What it translates
       options:
-        - The devices (xx.sh)
-        - The manager (xx.psd1)
+        - The devices ([devices])
+        - The manager ([manager])
         - Both
     validations:
       required: true
   - type: textarea
     id: attach
     attributes:
-      label: The files (.zip)
-      description: Drag the .zip here (made by the manager, or by hand with xx.sh and/or xx.psd1 in it)
+      label: The file (.txt)
+      description: Drag the .txt of your language here
     validations:
       required: true
   - type: input

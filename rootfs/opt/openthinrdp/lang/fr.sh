@@ -436,6 +436,9 @@ L_H_MULTIMON="Lorsque plusieurs moniteurs sont connectés, afficher le bureau di
 L_MM_ALL="Tous les moniteurs"
 L_MM_MAIN="Moniteur principal uniquement"
 V_RESOLUTION="Resolution not valid (native, or width x height such as 1920x1080)"
+V_CENTRAL_LOCKED="Défini par le dossier de gestion, non modifié sur l’appareil : %s"
+V_PIN_LOCKED="Trop de codes PIN erronés : réessayez dans une minute"
+V_PIN_NEEDED="Le code PIN des paramètres est absent ou erroné : rien n’a été enregistré"
 # the anonymous data for the project (0.3.3)
 L_F_ANON="Données anonymes pour le projet"
 L_H_ANON="Full : une fois par semaine, modèle, processeur, mémoire et versions, configuration et utilisation de l’appareil, rapidité de connexion ; erreurs dès leur apparition. Errors only : uniquement les erreurs, dès leur apparition. Off : rien. Jamais de noms, adresses, utilisateurs, serveurs ni données saisies. Liste complète : openthinrdp.github.io/privacy.html"

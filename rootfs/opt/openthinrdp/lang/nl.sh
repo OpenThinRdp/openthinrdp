@@ -435,6 +435,10 @@ L_H_MULTIMON="Met meer dan één monitor aangesloten: het externe bureaublad op 
 L_MM_ALL="Alle monitoren"
 L_MM_MAIN="Alleen de hoofdmonitor"
 V_RESOLUTION="Resolutie ongeldig (native, of breedte x hoogte zoals 1920x1080)"
+V_CENTRAL_LOCKED="Ingesteld door de beheermap, niet gewijzigd op het apparaat: %s"
+V_GROUP="Groep: alleen letters, cijfers, punt, streepje of underscore"
+V_PIN_LOCKED="Te veel verkeerde pincodes: probeer het over een minuut opnieuw"
+V_PIN_NEEDED="De pincode van de instellingen ontbreekt of is fout: er is niets opgeslagen"
 # de anonieme gegevens voor het project (0.3.3)
 L_F_ANON="Anonieme gegevens voor het project"
 L_H_ANON="Volledig: eens per week model, processor, geheugen en versies, hoe het apparaat is ingesteld en gebruikt, hoe snel het aanmelden gaat; wat er misgaat zodra het gebeurt. Alleen fouten: alleen wat er misgaat, zodra het gebeurt. Uit: niets. Nooit namen, adressen, gebruikers, servers of getypte tekst. De volledige lijst: openthinrdp.github.io/privacy.html"

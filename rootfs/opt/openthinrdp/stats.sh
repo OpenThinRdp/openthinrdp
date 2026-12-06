@@ -83,6 +83,8 @@ environment(){
     case $c in 0e) p $e usb camera ;; 0b) p $e usb smart-card ;; 01) p $e usb audio ;; 08) p $e usb storage ;; 07) p $e usb printer ;; esac
   done
   if grep -qw 'boot=live' /proc/cmdline; then p $e live_saved_settings "$(yn test -n "$(ls /run/live/persistence 2>/dev/null)")"
+    # why a stick keeps nothing (persist.sh): on, made, off, no-room, not-a-live-stick (a stick of Ventoy, a DVD)
+    p $e live_persistence "$(head -1 /run/openthinrdp-persist 2>/dev/null | tr -cd 'a-z ' | cut -c1-20 | tr ' ' -)"
   else p $e alongside_windows "$(yn grep -qs 'Windows Boot Manager' /boot/grub/grub.cfg)"; fi
 }
 

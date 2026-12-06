@@ -41,7 +41,7 @@ minutes). `stats.sh`, started by `report.sh`; the first time once its level is c
 | Web button and the browser chosen | `app`, `firefox` |
 | Screens: how many, class of the widest, resolution and scale chosen | `2`, `4k`, `native`, `auto` |
 | Kinds of USB devices plugged in (never which ones) | `camera`, `smart-card`, `audio`, `storage`, `printer` |
-| Installed alongside Windows; a live stick that keeps its settings | `yes` / `no` |
+| Installed alongside Windows; a live stick that keeps its settings, and if not why (no room on the stick, turned off, not a stick of its own) | `yes` / `no`; `on`, `made`, `off`, `no-room`, `not-a-live-stick` |
 | Sessions, days used, hours in session, sessions over UDP and over TCP | `12`, `5`, `31.5`, `10`, `2` |
 | Seconds from power on to the sign-in screen; sign-in in seconds, by step (broker, virtual machine, Windows) | `38`, `4.2` |
 | Latency of the sessions (median, ms) | `12.5` |

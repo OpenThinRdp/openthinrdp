@@ -402,7 +402,7 @@ pictures) with the SHA-256 of each, a `SERIAL` that only grows, and `CONFIG_SIGN
 
 | Key | Default | Meaning |
 |---|---|---|
-| `LANGUAGE` | `en` | `en`, `de`, `fr`, `it`, `nl`, `zh` (Simplified Chinese), or a language added in the management folder (see [Languages](#languages)). A translation that misses a string falls back to English; a language with no file on the device (not there yet, or refused) gives English, and the rest of the settings is still applied. The Chinese font is in every image (`fonts-wqy-microhei`) |
+| `LANGUAGE` | `en` | `en`, `de`, `es`, `fr`, `it`, `nl`, `zh` (Simplified Chinese), or a language added in the management folder (see [Languages](#languages)). A translation that misses a string falls back to English; a language with no file on the device (not there yet, or refused) gives English, and the rest of the settings is still applied. The Chinese font is in every image (`fonts-wqy-microhei`) |
 | `KEYBOARD` | `us` | X11 layout, e.g. `us`, `it`, `de`, `cn`. `cn` is a US keyboard with Chinese labels (the Chinese input method runs inside the Windows session). The text installer always gets `us` as its console keymap |
 | `TITLE` | `Remote desktop` | window titles |
 | `LOGO` | `/opt/openthinrdp/branding/logo.png` | logo in the dialogs. A logo in the management folder wins, see [management.md](management.md#logo-and-background-picture) |
@@ -417,8 +417,8 @@ only in `config\<hostname>.conf`, never in `config\common.conf`.
 
 The texts of the device are in `/opt/openthinrdp/lang/<code>.sh`, one file per language, `en.sh` the base of all of
 them. A new language, or one you are translating, can be tried without building an image: put the file in
-`config\lang\<code>.sh` of the management folder (in the manager: *Settings > The site > Add a language for the
-devices*). Every device takes it at its next report, lists it in its settings as *not signed* and can use it with
+`config\lang\<code>.sh` of the management folder (in the manager: *Settings > The site > Add a language...*, which
+also takes the one file of a language, below). Every device takes it at its next report, lists it in its settings as *not signed* and can use it with
 `LANGUAGE=<code>`. A file deleted from the folder goes from the devices too (not with `CONFIG_SIGNED=required`:
 there only a signed file changes the settings).
 
@@ -438,10 +438,14 @@ otherwise it is refused whole, and the reason is in the events of the device (an
 
 Not a reason to refuse it, said in the events: a key this version does not have is ignored (a translation made for
 another version), and a text whose `%s`/`%d` are not as many as in English stays English (a missing `%s` would show
-the wrong value). A language of the image (`de`, `fr`, `it`, `nl`, `zh`) can be replaced from the folder only by a
+the wrong value). A language of the image (`de`, `es`, `fr`, `it`, `nl`, `zh`) can be replaced from the folder only by a
 file signed with the key of the site, or by the same text: whoever can write in the folder must not change the
 words of the device's own languages.
 
-To give a translation to everybody: open a *Translation* issue in this repository and drag into it a `.zip` with the
-file (and the manager file `lang\<code>.psd1`, if you translated it): *Settings > The site > Send to the project* of
-the manager makes it. GitHub takes no `.sh` or `.psd1` attachments.
+**One file per language** ([translations/](../translations/)): `<code>.txt` holds the texts of the devices
+(`[devices]`, `KEY = text`, the same rules once made into `<code>.sh`) and of the manager (`[manager]`, a text on more
+lines goes on with lines that start with `|`). *Settings > The site > Add a language...* of the manager takes it as it
+is: the part of the devices goes to `config\lang\<code>.sh` (checked as above; a language of the image only with the
+key of the site), the part of the manager to its own `lang\` folder. To give a translation to everybody: open a
+*Translation* issue in this repository and drag the `.txt` into it (*Settings > The site > Send to the project* makes
+it from the languages added by hand), or send a pull request with the changed file.

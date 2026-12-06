@@ -5,6 +5,19 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.4.1 (unreleased)
+
+- **Spanish interface** (`LANGUAGE=es`): every screen, message and setting, with the date of the sign-in screen in
+  Spanish. Seven languages now, and the manager speaks Spanish, French and Chinese too ([manager 1.2.1](https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.1)).
+- **One file per language** ([translations/](translations/)): every text of the devices and of the manager in one
+  `.txt`, to translate and send in one go (a *Translation* issue takes it as it is). The manager adds it with
+  *Settings > The site > Add a language...*.
+- The PIN and central settings messages of 0.4.0 in German, French, Dutch and Chinese.
+- **Recent hardware**: the firmware of the Intel Wi-Fi 7 cards (BE200/BE201) and of the Intel NPU of Core Ultra
+  laptops, from the newer linux-firmware of trixie-backports, in new images and ISOs.
+- The anonymous counts of a live stick say why it keeps no settings (`live_persistence`: no room, turned off, a stick
+  of Ventoy...), to make the live stick keep its updates where it can ([privacy](docs/privacy.md)).
+
 ## 0.4.0 (2026-12-06)
 
 **Major update**: post-quantum security for the session, the management and the updates, turned on across your

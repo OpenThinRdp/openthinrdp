@@ -441,6 +441,9 @@ L_H_MULTIMON="连接多台显示器时，远程桌面显示在所有显示器上
 L_MM_ALL="所有显示器"
 L_MM_MAIN="仅主显示器"
 V_RESOLUTION="分辨率无效（原生，或 1920x1080 之类的宽x高）"
+V_CENTRAL_LOCKED="由管理文件夹设定，未在设备上更改：%s"
+V_PIN_LOCKED="PIN 错误次数过多：请一分钟后再试"
+V_PIN_NEEDED="设置的 PIN 缺失或错误：未保存任何内容"
 
 # the anonymous data for the project (0.3.3)
 L_F_ANON="项目的匿名数据"
