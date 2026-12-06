@@ -381,6 +381,8 @@ gpg -q --batch --passphrase '' --quick-gen-key "project <p@example.invalid>" ed2
 gpg -q --batch --passphrase '' --quick-gen-key "site <s@example.invalid>" ed25519 sign never 2>/dev/null
 gpg -q --batch --passphrase '' --quick-gen-key "stranger <x@example.invalid>" ed25519 sign never 2>/dev/null
 mkdir -p $OTR/keys; gpg -q --armor --export p@example.invalid > $OTR/keys/openthinrdp-release.asc
+# the post-quantum key of the project in the image is not one of these: away, the tests put their own when they need it
+rm -f $OTR/keys/openthinrdp-release-mldsa.pem
 gpg -q --armor --export s@example.invalid > /etc/openthinrdp/update-key.asc
 echo 0.1.0 > $OTR/VERSION
 # release VERSION signed by KEY into DIR [MAJOR: the newest major update, major= of LATEST.txt]

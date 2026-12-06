@@ -104,7 +104,8 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   Q=(); read -r -a Q <<< "$(kread kiosk.quality 256)"; QN=0; for x in "${Q[@]:0:7}"; do [[ $x =~ ^(0|[1-9][0-9]{0,14})$ ]] && QN=$((QN + 1)); done
   [ $QN = 7 ] && [ -n "$SU" ] && [ "${Q[0]}" -gt 0 ] && echo "SESSION_QUALITY=$(( Q[1] / Q[0] / 10 )).$(( Q[1] / Q[0] % 10 )) ms $(( (Q[4] - Q[3]) * 8 / 1000 / (Q[6] > 0 ? Q[6] : 1) )) kbit/s"
   # the scheduled jobs (schedule.sh): <id>=<result> <when>, the last of each
-  echo "JOBS=$(tr '\n' ' ' < "$OTR_LIB/jobs-last" 2>/dev/null)"
+  # (no job run yet: no file, and no error in the journal every 5 minutes)
+  echo "JOBS=$([ -r "$OTR_LIB/jobs-last" ] && tr '\n' ' ' < "$OTR_LIB/jobs-last")"
   echo "TEMPERATURE=$(( ${TEMP:-0} / 1000 )) C"
   echo "DISK_FREE=$(df -h / | awk 'NR==2{print $4}')"
   echo "RAM=$(free -m | awk '/^Mem/{print $3" / "$2" MB"}')"
@@ -203,8 +204,16 @@ elif [ ! -f "$CRED" ]; then echo "$(date '+%F %T') no credentials in $CRED: stat
 else
   # root only: the folder holds the Wi-Fi key and the passwords of the site, and the files of every other device
   mkdir -p "$MNT"; mountpoint -q "$MNT" || chmod 700 "$MNT"
-  mountpoint -q "$MNT" || timeout 20 mount -t cifs "$SHARE" "$MNT" \
-    -o "credentials=$CRED,vers=3.0,sec=ntlmssp,uid=0,gid=0,file_mode=0600,dir_mode=0700,iocharset=utf8" 2>>"$LOG"
+  mnt(){ timeout 20 mount -t cifs "$SHARE" "$MNT" \
+    -o "credentials=$CRED,vers=3.0,sec=ntlmssp,uid=0,gid=0,file_mode=0600,dir_mode=0700,iocharset=utf8" 2>>"$LOG"; }
+  mountpoint -q "$MNT" || mnt
+  # Right after boot (the first event starts this) the network may be up before names resolve: wait for the name of
+  # the server up to 30 s and try once more, instead of reading the central settings only 5 minutes later
+  if ! mountpoint -q "$MNT" && [ "$(cut -d. -f1 /proc/uptime)" -lt 180 ]; then
+    sh=${SHARE#//}; sh=${sh%%/*}
+    for _ in $(seq 15); do getent hosts "$sh" >/dev/null && break; sleep 2; done
+    mnt
+  fi
   if mountpoint -q "$MNT"; then
     mkdir -p "$MNT/status" 2>/dev/null
     # renamed from the settings: remove the files with the old name
