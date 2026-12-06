@@ -363,7 +363,7 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 
 ### The signed manifest
 
-With `CONFIG_SIGNED=required` the manager 2.0.0 also writes `config\MANIFEST.conf`, signed with the key of the site
+With `CONFIG_SIGNED=required` the manager 1.2.0 also writes `config\MANIFEST.conf`, signed with the key of the site
 (`MANIFEST.conf.sig`): the list of the files of `config\` (settings, groups, jobs, SSH keys, CAs, languages,
 pictures) with the SHA-256 of each, a `SERIAL` that only grows, and `CONFIG_SIGNED` itself.
 

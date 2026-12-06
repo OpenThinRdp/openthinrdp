@@ -8,14 +8,14 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 ## 0.4.0 (unreleased)
 
 **Major update**: post-quantum cryptography across the device, and hardening of how the session runs. Devices with a
-management folder install it once the manager released it (manager 2.0.0, best to a group of pilot devices first);
+management folder install it once the manager released it (manager 1.2.0, best to a group of pilot devices first);
 devices without one ask on their screen. What is post-quantum and how to turn it on everywhere:
 [docs/post-quantum.md](docs/post-quantum.md).
 
 - **Post-quantum SSH only** (`SSH_PQ_ONLY=on`): the SSH server of the device accepts only the hybrid ML-KEM and
-  Streamlined NTRU Prime key exchanges. Off by default; the manager 2.0.0 refuses to turn it on while its own SSH
+  Streamlined NTRU Prime key exchanges. Off by default; the manager 1.2.0 refuses to turn it on while its own SSH
   could not connect any more.
-- **WireGuard with a pre-shared key**: `vpn.sh psk` takes a pre-shared key (the manager 2.0.0 makes one per device and
+- **WireGuard with a pre-shared key**: `vpn.sh psk` takes a pre-shared key (the manager 1.2.0 makes one per device and
   shows the lines for the server), mixed into every handshake: what WireGuard has against a quantum computer. The
   VPN status says whether the tunnel has one.
 - **One description of the settings** (`settings.schema`): the device and the manager check every setting from the
@@ -23,7 +23,7 @@ devices without one ask on their screen. What is post-quantum and how to turn it
 - **The signed manifest of the central configuration**: with `CONFIG_SIGNED=required` a device takes only the files
   listed in `config\MANIFEST.conf`, as they are, and never an older version of them.
 - **Languages from the management folder** (#258): a translation can be tried, or used, without building an image.
-  Put `xx.sh` in `config\lang` of the management folder (or, with manager 2.0.0, *Settings > The site > Add a
+  Put `xx.sh` in `config\lang` of the management folder (or, with manager 1.2.0, *Settings > The site > Add a
   language for the devices*): every device takes it at its next report and lists it in its settings as *not
   signed*. The language list of the settings is now built from the files, each with the name it gives itself.
 - Language files are read as text and **never run**, and a file from the folder is taken only when it holds nothing

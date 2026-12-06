@@ -13,8 +13,8 @@ desktops, not only read in a datasheet.
 
 | Where | How | Since |
 |---|---|---|
-| **The remote desktop session** (device to Windows 11 / Windows Server 2025) | TLS 1.3 with the hybrid **X25519MLKEM768** key exchange (ML-KEM, FIPS 203, together with X25519). The device offers it on every connection; Windows takes it once the hybrid group is turned on (see below). Measured with FreeRDP 3.34.1 on the device: the desktop answered `X25519MLKEM768`, and older clients kept connecting | Debian 13 base; turned on from the manager 2.0.0 |
-| **SSH between the manager and the devices** | **mlkem768x25519** (OpenSSH 10 on the device). The manager uses an OpenSSH that has it, and offers to install Microsoft's OpenSSH 10 when Windows only has its own 9.5, which has none. `SSH_PQ_ONLY=on` makes the device refuse every classic key exchange | 0.4.0 / manager 2.0.0 |
+| **The remote desktop session** (device to Windows 11 / Windows Server 2025) | TLS 1.3 with the hybrid **X25519MLKEM768** key exchange (ML-KEM, FIPS 203, together with X25519). The device offers it on every connection; Windows takes it once the hybrid group is turned on (see below). Measured with FreeRDP 3.34.1 on the device: the desktop answered `X25519MLKEM768`, and older clients kept connecting | Debian 13 base; turned on from the manager 1.2.0 |
+| **SSH between the manager and the devices** | **mlkem768x25519** (OpenSSH 10 on the device). The manager uses an OpenSSH that has it, and offers to install Microsoft's OpenSSH 10 when Windows only has its own 9.5, which has none. `SSH_PQ_ONLY=on` makes the device refuse every classic key exchange | 0.4.0 / manager 1.2.0 |
 | **Updates and central settings** | every version index and configuration manifest carries a second signature, **ML-DSA-65** (FIPS 204), next to the classic one: a forgery has to break both. Once a device has seen a good one it never takes a file without it (`SIGN_PQ`, no "off"). The manager signs with the ML-DSA built into Windows (Windows 11 24H2 and Windows Server 2025 with current updates); the device checks with OpenSSL 3.5. Verified both ways | 0.4.0 |
 | **WireGuard VPN** | a **pre-shared key** made by the manager, mixed into every handshake: what WireGuard offers against a quantum computer. The manager shows the lines for the server | 0.4.0 |
 | **The vault of the manager** | AES-256 with keys derived from the code: symmetric cryptography, already out of reach of a quantum computer | always |
@@ -36,7 +36,7 @@ desktops, not only read in a datasheet.
 
 ## Turn it on
 
-1. Update the devices to 0.4.0 and the manager to 2.0.0.
+1. Update the devices to 0.4.0 and the manager to 1.2.0.
 2. Manager > Settings > Security: if the SSH line says "classic", press **Install post-quantum OpenSSH**.
 3. Same page, **Post-quantum TLS on the desktops**: **Read the desktops**, try **On one VM (test)** if you like, then
    **Enable via GPO**. **Undo (GPO)** takes it back.
