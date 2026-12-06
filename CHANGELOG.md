@@ -5,7 +5,7 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.4.1 (unreleased)
+## 0.4.1 (2026-12-06)
 
 - **Spanish interface** (`LANGUAGE=es`): every screen, message and setting, with the date of the sign-in screen in
   Spanish. Seven languages now, and the manager speaks Spanish, French and Chinese too ([manager 1.2.1](https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.1)).
