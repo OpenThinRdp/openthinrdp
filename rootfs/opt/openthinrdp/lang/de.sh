@@ -435,6 +435,9 @@ L_H_MULTIMON="Bei mehr als einem angeschlossenen Monitor: der Remotedesktop auf 
 L_MM_ALL="Alle Monitore"
 L_MM_MAIN="Nur Hauptmonitor"
 V_RESOLUTION="Auflösung ungültig (native oder Breite x Höhe wie 1920x1080)"
+V_CENTRAL_LOCKED="Vom Verwaltungsordner festgelegt, auf dem Gerät nicht geändert: %s"
+V_PIN_LOCKED="Zu viele falsche PINs: in einer Minute erneut versuchen"
+V_PIN_NEEDED="Die PIN der Einstellungen fehlt oder ist falsch: nichts wurde gespeichert"
 # the anonymous data for the project (0.3.3)
 L_F_ANON="Anonyme Daten für das Projekt"
 L_H_ANON="Vollständig: einmal pro Woche Modell, Prozessor, Arbeitsspeicher und Versionen, wie das Gerät eingerichtet ist und genutzt wird, wie schnell es sich anmeldet; Fehler, sobald sie auftreten. Nur Fehler: nur was schiefging, sobald es auftritt. Aus: nichts. Nie Namen, Adressen, Benutzer, Server oder Eingaben. Die vollständige Liste: openthinrdp.github.io/privacy.html"
