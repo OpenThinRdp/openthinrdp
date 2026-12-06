@@ -7,7 +7,8 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## 0.4.0 (unreleased)
 
-**Major update**: post-quantum cryptography across the device, and hardening of how the session runs. Devices with a
+**Major update**: post-quantum security for the session, the management and the updates, turned on across your
+Windows desktops from the manager, and a firmer way for the session to run. Devices with a
 management folder install it once the manager released it (manager 1.2.0, best to a group of pilot devices first);
 devices without one ask on their screen. What is post-quantum and how to turn it on everywhere:
 [docs/post-quantum.md](docs/post-quantum.md).
