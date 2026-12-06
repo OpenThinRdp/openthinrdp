@@ -46,6 +46,12 @@ if [ -n "$PQK" ]; then
   [ -n "$KEY" ] || { echo "-q needs -k: without -k, the manager signs LATEST.txt with both keys of its vault"; exit 2; }
   [ -f "$PQK" ] || { echo "the ML-DSA key $PQK is missing (-q)"; exit 2; }
 fi
+# a release of the project (signed with the project key) always carries its post-quantum signature: a manager or a
+# device that saw one refuses a newer release without it
+if [ -n "$KEY" ] && [ -z "$PQK" ] && [ -f "$PQPUB" ] &&
+   gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | grep -q '^fpr:.*:8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF:'; then
+  echo "signed with the project key: -q <project ML-DSA key> is needed too (LATEST.txt.mldsa)"; exit 2
+fi
 if [ -n "$FRDP" ]; then
   . "$ROOT/image/freerdp/freerdp.conf"
   FRDP=""   # "<architecture>:<folder>" of every FreeRDP build to ship
