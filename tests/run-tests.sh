@@ -64,12 +64,12 @@ ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
 ok "bad USB id refused" '! check x "USB_REDIRECT=1eaf:00x9"'
 ok "a language code that is not two letters refused" '! check x "LANGUAGE=x1" && ! check x "LANGUAGE=xyz"'
-# a language with no file here (central settings ahead of the language files): English, said in the events (0.3.17)
+# a language with no file here (central settings ahead of the language files): English, said in the events (0.4.0)
 ok "a language with no file on the device: saved as English, not refused" 'printf "LANGUAGE=xx\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "LANGUAGE=en"'
 ok "Dutch accepted" 'check x "LANGUAGE=nl"'
 ok "German accepted" 'check x "LANGUAGE=de"'
 ok "French accepted" 'check x "LANGUAGE=fr"'
-# --- 0.3.17: language files read as text, never run; languages from the management folder (#258)
+# --- 0.4.0: language files read as text, never run; languages from the management folder (#258)
 ok "language files: the reader gives every text exactly as running the file did, for every language of the image" '( for f in $OTR/lang/*.sh; do keys=$(grep -oE "^[LV]_[A-Z0-9_]+" $f); a=$( ( . $f; for k in $keys; do printf "%s=%s\n" "$k" "${!k}"; done ) | md5sum); b=$( ( OTR_LANG_KEYS=(); otr_lang_read $OTR/lang/en.sh; otr_lang_read $f keys; for k in $keys; do printf "%s=%s\n" "$k" "${!k}"; done ) | md5sum); [ "$a" = "$b" ] || { echo "differs: $f"; exit 1; }; done )'
 printf 'L_SIGNIN="a $(touch /tmp/otr-pwn1) `touch /tmp/otr-pwn2` \$HOME \\"q\\""\nPATH="/nowhere"\nL_NOT_A_KEY="x"\nL_CONNECT=$(touch /tmp/otr-pwn3)\nOTR="/tmp"\n' > /tmp/otr-evil.sh
 ok "language files: \$(...) and backticks stay text, nothing runs, no other variable is set, keys outside en.sh are ignored" '( OTR_LANG_KEYS=(); otr_lang_read $OTR/lang/en.sh; otr_lang_read /tmp/otr-evil.sh keys; [ "$L_SIGNIN" = "a \$(touch /tmp/otr-pwn1) \`touch /tmp/otr-pwn2\` \$HOME \"q\"" ] && [ "$PATH" != /nowhere ] && [ "$OTR" = /opt/openthinrdp ] && [ -z "${L_NOT_A_KEY+x}" ] && [ "$L_CONNECT" != "" ] ) && ! ls /tmp/otr-pwn* >/dev/null 2>&1'
@@ -537,7 +537,7 @@ ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $
 eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ "\$(cat "\$m" 2>\/dev\/null)" = "\$t" \]/p' $OTR/report.sh | sed 's/^    //')"
 printf 'TITLE=signed\n' > /tmp/sc.conf; gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o /tmp/sc.conf.sig /tmp/sc.conf
 ok "signed configuration: a file signed with the site key taken, a changed one or one without signature not" 'SIGNED=1; signed_ok /tmp/sc.conf && { echo "TITLE=evil" >> /tmp/sc.conf; ! signed_ok /tmp/sc.conf; } && { rm -f /tmp/sc.conf.sig; ! signed_ok /tmp/sc.conf; } && { SIGNED=0; signed_ok /tmp/sc.conf; }'
-# --- the signed manifest of the central configuration (config\MANIFEST.conf, 0.3.17): the part of report.sh that takes
+# --- the signed manifest of the central configuration (config\MANIFEST.conf, 0.4.0): the part of report.sh that takes
 # config\, run as it is, one round per call, its state kept in $MT between rounds
 CS=$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^    # the pictures: as the files of config/p' $OTR/report.sh)
 mt(){ ( OTR_LIB=$MT/lib; OTR_LANG_USER=$MT/lib/lang; OTR_ETC=$MT/etc; OTR_PQ_SITE=$MT/etc/update-key-mldsa.pem; OTR_CONF=$MT/etc/conf; OTR_EVENTS=$MT/ev; MNT=$MT/share; H=thin1; CRED=/nonexistent; eval "$CS" ) >/dev/null 2>&1; }
@@ -1551,7 +1551,7 @@ chown root: /var/log/openthinrdp/events.log
 )
 ok "USB_MODE=list: only the listed devices, no auto, no class filter; nothing listed = no USB option; all as before (#245)" '[ "$(cat /tmp/usb.list)" = "/usb:id:aaaa:0001#bbbb:0002" ] && [ ! -s /tmp/usb.empty ] && grep -qx "/usb:auto,id:1111:2222#aaaa:0001,filter:03" /tmp/usb.all'
 ok "USB_MODE=list: no drives unless USB_LOCAL; saved from list or elenco; offered on the screen (#245)" 'grep -qF "[ \"\$(cfg USB_MODE)\" = list ] && [ -z \"\$(cfg USB_LOCAL)\" ] && DRIVES=()" $OTR/kiosk.sh && grep -qF "\"\${DRIVES[@]}\"" $OTR/kiosk.sh && printf "USB_MODE=Elenco\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "USB_MODE=list" && grep -q "USBV=(auto all disks list)" $OTR/kiosk.sh'
-# --- 0.3.17: hardening
+# --- 0.4.0: hardening
 # the session quality in the status comes from a file the kiosk writes: numbers only, never evaluated as code (an
 # array index in bash arithmetic runs $(...) as root)
 QL=$(grep -A1 '^ *Q=(); read -r -a Q <<< "\$(kread kiosk.quality 256)"' $OTR/report.sh)
@@ -1573,7 +1573,7 @@ rm -rf $UB /media/STICK; unset -f um
 bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
 ok "browser outside app mode: file://, view-source and the internal pages blocked (print and new tab left), no file dialogs, about:config closed; valid JSON" 'C=/etc/chromium/policies/managed/openthinrdp.json; F=/etc/firefox/policies/policies.json; python3 -m json.tool $C >/dev/null && python3 -m json.tool $F >/dev/null && grep -qF "\"URLBlocklist\": [\"file://*\", \"view-source:*\", \"chrome://*\", \"edge://*\", \"brave://*\"]" $C && grep -qF "\"URLAllowlist\": [\"chrome://print\"" $C && grep -qF "\"AllowFileSelectionDialogs\": false" $C && grep -qF "\"Block\": [\"file:///*\"]" $F && grep -qF "\"BlockAboutConfig\": true" $F && grep -qF "\"BlockAboutProfiles\": true" $F'
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
-# --- 0.3.17: the kiosk account. Its scripts run as root through sudo, which sets SUDO_UID (the kiosk cannot): asK calls
+# --- 0.4.0: the kiosk account. Its scripts run as root through sudo, which sets SUDO_UID (the kiosk cannot): asK calls
 # them as sudo does for the kiosk; root's own callers have no SUDO_UID
 KU=$(id -u kiosk); KG=$(id -g kiosk)
 asK(){ SUDO_UID=$KU SUDO_GID=$KG SUDO_USER=kiosk "$@"; }
@@ -1614,7 +1614,7 @@ rm -rf $OTR_LIB/diag
 ok "remember.sh mac: a name and a MAC address only, at most 256 computers" '( mkdir -p $OTR_LIB/wake; for i in $(seq 1 256); do echo aa:bb:cc:dd:ee:ff > $OTR_LIB/wake/pc$i; done; ! asK $OTR/remember.sh mac newpc aa:bb:cc:dd:ee:01 && [ ! -e $OTR_LIB/wake/newpc ] && ! asK $OTR/remember.sh mac "../x" aa:bb:cc:dd:ee:01 && ! asK $OTR/remember.sh mac pc1 "zz"; r=$?; rm -rf $OTR_LIB/wake; exit $r )'
 ok "sudoers: the scripts of the kiosk with their arguments checked (usb-hold VID:PID, need.sh only chromium, bt.sh a MAC)" '! printf x | asK $OTR/usb-hold.sh hold "1234:abcd;id" 2>/dev/null && grep -qF "/opt/openthinrdp/need.sh chromium," /src/rootfs/etc/sudoers.d/openthinrdp && grep -q "macok \"\$m\" || exit 2" $OTR/bt.sh'
 unset -f asK kf
-# --- 0.3.17: settings.schema, the one description of the settings (save-config.sh and the manager read it)
+# --- 0.4.0: settings.schema, the one description of the settings (save-config.sh and the manager read it)
 SCH=$OTR/settings.schema
 ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi keys (never stored as settings), and nothing else" '[ "$(awk "/^[A-Z]/{print \$1}" $SCH | sort)" = "$( { cfg_keys; printf "WIFI_PSK\nWIFI_PSK_2\nWIFI_PSK_3\nWIFI_PSK_4\n"; } | sort)" ]'
 ok "schema: every message named is a text of the device, every pattern kind has its pattern" '( for m in $(awk "/^[A-Z]/ && \$3 ~ /^V_/ {print \$3}" $SCH | sort -u); do grep -q "^$m=" $OTR/lang/en.sh || { echo "no $m"; exit 1; }; done; for p in $(awk "/^[A-Z]/ && \$3 ~ /^V_/ && \$2 !~ /^(int|text)\$/ {sub(/\\?\$/, \"\", \$2); print \$2}" $SCH | sort -u); do grep -q "^@$p " $SCH || { echo "no @$p"; exit 1; }; done )'

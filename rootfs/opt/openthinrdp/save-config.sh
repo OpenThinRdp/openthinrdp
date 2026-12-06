@@ -29,7 +29,7 @@ get(){ if has "$1"; then sed -n "s/^$1=//p" "$F" | head -1 | tr -d '\r' | sed 's
 low(){ printf '%s\n' "$1" | tr 'A-Z' 'a-z'; }
 onoff(){ case "$(low "$1")" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac; }
 
-# What each setting may hold: settings.schema, the file the manager checks with too (manager 1.1.17). The patterns
+# What each setting may hold: settings.schema, the file the manager checks with too (manager 2.0.0). The patterns
 # (PAT), and for each key its kind (KIND) and the rest of its line (ARGS), in the order of the file (SKEYS). Without
 # the file nothing is saved: a check left out would let anything in.
 declare -A PAT KIND ARGS MACRO; SKEYS=()

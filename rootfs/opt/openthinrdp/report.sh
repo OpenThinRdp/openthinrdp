@@ -266,7 +266,7 @@ else
     PRIV=$(mktemp -d /run/openthinrdp-take.XXXXXX); chmod 700 "$PRIV"; trap 'rm -rf "$PRIV"' EXIT
     take(){ local d; d=$PRIV/$(printf '%s' "$1" | tr '/' '_'); rm -f "$d" "$d.sig" "$d.mldsa"
       cp "$MNT/$1" "$d" 2>/dev/null || return 1; [ ! -f "$MNT/$1.sig" ] || cp "$MNT/$1.sig" "$d.sig" 2>/dev/null; [ ! -f "$MNT/$1.mldsa" ] || cp "$MNT/$1.mldsa" "$d.mldsa" 2>/dev/null; echo "$d"; }
-    # The signed manifest (config\MANIFEST.conf and its .sig, manager 1.1.17): every file of config\ with its sha256,
+    # The signed manifest (config\MANIFEST.conf and its .sig, manager 2.0.0): every file of config\ with its sha256,
     # signed together with the key of the site, and a SERIAL that only grows. With signing required and a valid
     # manifest, a file is taken only as the manifest lists it (path and sha256), and one the manifest leaves out is
     # removed; an older manifest is never taken again. Signing required is sticky (signed.required): only a valid

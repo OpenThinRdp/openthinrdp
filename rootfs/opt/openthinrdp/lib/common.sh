@@ -135,7 +135,7 @@ krb_host(){
 host_port(){ [ -n "$1" ] || return 0; local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 3389" || echo "$h ${1##*:}"; }
 
 # interface language: English first, so a string missing from a translation stays readable.
-# A language file is read as text, never run (0.3.17, #258): only lines L_KEY="text" / V_KEY="text", with the keys of
+# A language file is read as text, never run (0.4.0, #258): only lines L_KEY="text" / V_KEY="text", with the keys of
 # en.sh, the text as the shell would give it (\" \\ \$ \` and nothing else; \n stays for printf). A $(...) or a backtick
 # in a file stays text, and a file cannot set anything but its texts. A text whose printf directives (%s, %d) are not
 # as many as in English stays English (a missing %s would print the wrong value). A language from the management

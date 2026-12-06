@@ -619,7 +619,7 @@ settings_dialog(){
   local -a ONV=(on off) ONL=("$L_ON" "$L_OFF") TRV=(auto udp tcp) TRL=("$L_TR_AUTO" "$L_TR_UDP" "$L_TR_TCP")
   local -a STV=(full errors off) STL=("$L_STATS_FULL" "$L_STATS_ERRORS" "$L_STATS_OFF")
   local -a WEBV=(none app browser kiosk) WEBL=("$L_WEB_NONE" "$L_WEB_APP" "$L_WEB_BROWSER" "$L_WEB_KIOSK")
-  # every language that has a file, of the image or of the management folder (0.3.17, #258), by the name it gives
+  # every language that has a file, of the image or of the management folder (0.4.0, #258), by the name it gives
   # itself; one that is not the image's says it is not signed. Built from the files: a value the list does not know
   # fell back to the first (en), so a language missing from a fixed list was turned into English at the first Save.
   local -a LNV=() LNL=(); local lc lnm

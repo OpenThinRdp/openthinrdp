@@ -5,10 +5,25 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.3.17 (unreleased)
+## 0.4.0 (unreleased)
 
+**Major update**: post-quantum cryptography across the device, and hardening of how the session runs. Devices with a
+management folder install it once the manager released it (manager 2.0.0, best to a group of pilot devices first);
+devices without one ask on their screen. What is post-quantum and how to turn it on everywhere:
+[docs/post-quantum.md](docs/post-quantum.md).
+
+- **Post-quantum SSH only** (`SSH_PQ_ONLY=on`): the SSH server of the device accepts only the hybrid ML-KEM and
+  Streamlined NTRU Prime key exchanges. Off by default; the manager 2.0.0 refuses to turn it on while its own SSH
+  could not connect any more.
+- **WireGuard with a pre-shared key**: `vpn.sh psk` takes a pre-shared key (the manager 2.0.0 makes one per device and
+  shows the lines for the server), mixed into every handshake: what WireGuard has against a quantum computer. The
+  VPN status says whether the tunnel has one.
+- **One description of the settings** (`settings.schema`): the device and the manager check every setting from the
+  same file, so the manager can no longer accept a value the device refuses.
+- **The signed manifest of the central configuration**: with `CONFIG_SIGNED=required` a device takes only the files
+  listed in `config\MANIFEST.conf`, as they are, and never an older version of them.
 - **Languages from the management folder** (#258): a translation can be tried, or used, without building an image.
-  Put `xx.sh` in `config\lang` of the management folder (or, with manager 1.1.17, *Settings > The site > Add a
+  Put `xx.sh` in `config\lang` of the management folder (or, with manager 2.0.0, *Settings > The site > Add a
   language for the devices*): every device takes it at its next report and lists it in its settings as *not
   signed*. The language list of the settings is now built from the files, each with the name it gives itself.
 - Language files are read as text and **never run**, and a file from the folder is taken only when it holds nothing
@@ -19,8 +34,8 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - A language with no file on the device gives English instead of rejecting all the central settings.
 - The hardware test of a new device no longer says "Broker or PC: FAIL" before anything is set.
 - Dutch: a broken bold mark in the "virtual machine not available" message.
-- **Post-quantum signatures** (ML-DSA-65, FIPS 204) next to the OpenPGP ones: updates, the signed central
-  configuration and its manifest can carry a `.mldsa` signature too. A device with an ML-DSA public key checks it
+- **Post-quantum signatures** (ML-DSA-65, FIPS 204) next to the OpenPGP ones: the updates of the project, the signed
+  central configuration and its manifest carry a `.mldsa` signature too. A device with an ML-DSA public key checks it
   (`SIGN_PQ=auto`: once it has seen a good one it requires it from then on; `SIGN_PQ=required`: always); a device
   without one works as before. Keys and tools: `make-mldsa-key.sh`, `sign-mldsa.sh`, `make-update.sh -q`,
   `site-key.sh install-pq`; the manager signs with Windows (CNG). The rules:

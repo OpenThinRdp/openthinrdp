@@ -1,4 +1,4 @@
-# The settings checked from settings.schema (0.3.17) as save-config.sh checked them by hand before: the same values
+# The settings checked from settings.schema (0.4.0) as save-config.sh checked them by hand before: the same values
 # give the same result (the values as stored, or the same messages, exit code included). Sourced by run-tests.sh when
 # OTR_COMPARE_OLD names the save-config.sh of before; not part of the usual run (it needs that file).
 #   docker run --rm -e OTR_COMPARE_OLD=/src/old/save-config.sh -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh
