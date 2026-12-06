@@ -26,6 +26,11 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `DOMAIN` | | Windows domain of the users |
 | `LOAD_BALANCE_INFO` | | RDS collection, as `loadbalanceinfo` in the .rdp file, e.g. `tsv://VMResource.1.VDI` |
 | `DEFAULT_USER` | | user name pre-filled in the sign-in form |
+| `SETUP` | | `domain` = an Active Directory domain (brokers, collections, central management); `workgroup` = computers not in a domain (one PC or virtual machine): the settings show only what applies. Empty = guessed: `domain` when a domain, a collection, a fallback broker, 802.1X or a management folder is set, `workgroup` otherwise. Asked at the first start |
+| `REMEMBER_PASSWORD` | `off` | `on` = the password of `DEFAULT_USER` is remembered, kept like the other secrets of the device (sealed in the TPM when there is one); at power on the session opens by itself. A password Windows refuses is forgotten, and asked again |
+| `CONNECTIONS` | | other computers to connect to, in a workgroup (names or addresses, optionally `:port`, separated by spaces): the sign-in screen then offers `BROKER` and these |
+| `WAKE_MAC` | | wake the PC before connecting: its MAC address, learned by the device at the first connection when the PC is on the same network (or written here). Empty = never woken |
+| `WAKE_WAIT` | `120` | seconds to wait for the PC after the magic packet (10-600) |
 | `TRANSPORT` | `auto` | `auto` = UDP, TCP when UDP is blocked or fails; `udp` = UDP only; `tcp` = TCP only. See [udp.md](udp.md) |
 | `RDP_AUTH` | `negotiate` | `negotiate` = Kerberos, NTLM when Kerberos is not available (`DOMAIN` must be the full DNS name, e.g. `example.local`); `kerberos` = Kerberos only: the sign-in fails instead of falling back to NTLM (for domains that turned NTLM off, and to see a broken Kerberos setup at once); `ntlm` = NTLM only. Behind an alias shared by several brokers the device connects to one of them by its own name, so that the Kerberos ticket is for the server it talks to |
 | `RDP_CERT` | `tofu` | `ignore`, `tofu` (trust on first use) or `verify` |
@@ -110,7 +115,7 @@ own input is used. A device listed in `USB_REDIRECT` is still passed whole.
 | `WIFI` | `off` | `on` = use Wi-Fi when no cable is connected |
 | `WIFI_SSID`, `WIFI_COUNTRY` | | network name, regulatory country (two letters) |
 | `WIFI_PSK` | | password or 64-hex key. Only in central settings or the dialog; stored only in `/etc/wpa_supplicant` |
-| `WIFI_SSID_2` .. `WIFI_SSID_4`, `WIFI_PSK_2` .. `WIFI_PSK_4` | | up to three more networks (WPA2-Personal) for every device, e.g. two buildings: their keys kept as `WIFI_PSK`. The device joins whichever is around, the strongest when more are, as well as the networks a user adds from its Wi-Fi page (up to 10, *Forget* there) |
+| `WIFI_SSID_2`, `WIFI_SSID_3`, `WIFI_SSID_4`, `WIFI_PSK_2`, `WIFI_PSK_3`, `WIFI_PSK_4` | | up to three more networks (WPA2-Personal) for every device, e.g. two buildings: their keys kept as `WIFI_PSK`. The device joins whichever is around, the strongest when more are, as well as the networks a user adds from its Wi-Fi page (up to 10, *Forget* there) |
 | `WIFI_SECURITY` | `psk` | `psk` = a password (WPA2-Personal, `WIFI_PSK`); `peap` or `tls` = WPA2/WPA3-Enterprise with the 802.1X settings below. See [802.1X and Wi-Fi Enterprise](#8021x-and-wi-fi-enterprise) |
 | `DOT1X` | `off` | 802.1X on the cable: `peap` (an account and its password) or `tls` (a certificate of the device). See [802.1X and Wi-Fi Enterprise](#8021x-and-wi-fi-enterprise) |
 | `EAP_IDENTITY` | | the identity: `DOMAIN\user`, `user@domain`, `host/name.domain`. With `tls`, empty = the common name of the certificate |
@@ -338,24 +343,47 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 | `MGMT_SHARE` | | management folder, e.g. `\\fileserver\thinclients`, see [management.md](management.md); empty with a domain account (`MGMT_USER`): the folder the manager names for that account in the domain ([manager.md](manager.md#settings--manager-language-and-local-copy)) |
 | `MGMT_USER` | | account of the management folder: `user`, `DOMAIN\user` or `user@domain`. Empty = `smb.cred` of the image |
 | `MGMT_PASSWORD` | | its password. Only in central settings or the dialog; stored only in `/etc/openthinrdp/smb.cred` |
+| `DEVICE_GROUP` | | the group of a device whose file is not in a group folder (`config\groups\<name>\`); empty = the group named as the account of the management folder |
+| `LIVE_PERSISTENCE` | `on` | the live system on a USB stick keeps its settings and updates: at the first start a partition "persistence" is made in the free space of the stick (1 GiB at least). `off` = every start as new |
 | `SECURITY_UPDATES` | `on` | Debian security updates, never FreeRDP, never a reboot |
 | `ANON_STATS` | `full` | anonymous data for the project: `full` = once a week what the device is, how it is set up and used and how fast it runs, and what went wrong as soon as it happens; `errors` = only what went wrong, as soon as it happens; `off` = nothing. Never names, addresses, users, servers or log text. A new device asks at its first start. `on` (before 0.3.3) = `full`. See [privacy.md](privacy.md) |
 | `TPM_SECRETS` | `on` | with a TPM 2.0: folder password, Wi-Fi key, SSH host keys, VPN and 802.1X secrets kept encrypted in it ([security.md](security.md)); `off` = root-only files, and back out of the TPM at the next start |
 | `UPDATE_FROM` | `github` | OpenThinRDP software updates: `github` (signed releases, checked every 3 hours), `share` (`updates\` of the management folder) or `off`, see [management.md](management.md#signed-updates) |
 | `UPDATE_GITHUB` | `OpenThinRdp/openthinrdp` | repository of the releases, `owner/repository` (for a fork) |
 | `UPDATE_KEY` | `any` | signature an update from the management folder needs: `any` (project key or site key) or `site` (only the site key, once the device has it), see [management.md](management.md#a-fleet-on-its-own-key) |
-| `CONFIG_SIGNED` | `off` | `required` = the device takes the files of the management folder (`config`, the group and its own file, `authorized_keys`) only with the signature of the site key the manager writes next to each; a file without it, or a missing one, leaves the last good settings. Set it in a signed `common.conf`: once set, only a signed file switches it off. See [management.md](management.md#signed-configuration) |
+| `SIGN_PQ` | `auto` | post-quantum signatures (ML-DSA-65) next to the OpenPGP ones of the updates and of the central configuration: `auto` = checked once the device has the post-quantum key of whoever signs, and required for good on a channel after its first good one; `required` = always required (a device without the key takes nothing). No `off`. See [management.md](management.md#post-quantum-signatures) |
+| `CONFIG_SIGNED` | `off` | `required` = the device takes the files of the management folder (`config`, the group and its own file, `authorized_keys`) only with the signature of the site key the manager writes next to each; a file without it, or a missing one, leaves the last good settings. Set it in a signed `common.conf`: once set, it stays on the device until a signed file switches it off ([the signed manifest](#the-signed-manifest)). See [management.md](management.md#signed-configuration) |
 | `UPDATE_TO` | `latest` | `latest` = the newest version published; a version (e.g. `0.2.0`) = exactly that one, also an older one (going back, FreeRDP included), and nothing newer until it changes. A pilot group: the current version in `common.conf`, `latest` for the pilot devices. Going back works to 0.2.0 or later. See [management.md](management.md#signed-updates) |
+| `UPDATE_MAJOR` | | major updates (a change to how a session connects or runs) are installed only up to this version: the manager writes it after its second confirmation. Empty = none. A device without a management folder asks on its screen instead |
 | `UPDATE_HOURS` | | `from-to`, e.g. `02-05` (also across midnight: `22-06`): an update installs only in those hours, downloaded before; empty = any time. Devices with a management folder only; a scheduled update job of the manager installs at once |
 | `SSH` | `off` | `on` = SSH for the `otradmin` account, key login only |
+| `SSH_PQ_ONLY` | `off` | `on` = SSH only with a post-quantum key exchange (`mlkem768x25519`, `sntrup761x25519`); the `ssh.exe` of Windows (OpenSSH 9.5) has none: turn it on only when the manager uses OpenSSH 10 (Settings > Security shows it). Off, the device still agrees ML-KEM with every client that offers it |
 | `REMOTE_SCREEN` | `on` | `off` = no remote screen from the manager ([management.md](management.md#remote-screen)); it needs `SSH=on` |
 | `REMOTE_CONSENT` | `off` | `ask` = the device asks its user before the remote screen starts; without *Allow* within a minute it does not start |
+
+### The signed manifest
+
+With `CONFIG_SIGNED=required` the manager 1.2.0 also writes `config\MANIFEST.conf`, signed with the key of the site
+(`MANIFEST.conf.sig`): the list of the files of `config\` (settings, groups, jobs, SSH keys, CAs, languages,
+pictures) with the SHA-256 of each, a `SERIAL` that only grows, and `CONFIG_SIGNED` itself.
+
+- A device takes a file of `config\` only if the manifest lists it with that SHA-256 (its own `.sig` is not needed
+  then). A file the manifest does not list is not taken; a file it lists that is missing from the folder keeps its
+  last copy (a folder copied in part); a file it leaves out, gone from the folder too, is removed.
+- A manifest with a `SERIAL` lower than the one the device already took is not taken.
+- A device that took a manifest once and finds no valid one takes nothing new from `config\`: it keeps its last good
+  settings, SSH keys, CAs, languages and pictures, and says so in its events.
+- Signing required is kept on the device: it goes off only with a valid manifest saying `CONFIG_SIGNED=off`, or,
+  where no manifest was ever taken, a `common.conf` signed with the key of the site that says `CONFIG_SIGNED=off`.
+- The per-file `.sig` stay, for devices that do not read the manifest yet; a device that never took a manifest
+  checks them as before.
 
 ## Web button and kiosk page
 
 | Key | Default | Meaning |
 |---|---|---|
 | `WEB_BUTTON` | `none` | `app` (only `WEB_URL` and `WEB_ALLOW`), `browser` (free browsing), `kiosk` (page full screen at power on) |
+| `BROWSER` | `chromium` | the browser of the web button and the kiosk page: `chromium` (in the image), `firefox` (Firefox ESR), `brave`, `chrome` or `edge` (Chrome and Edge on PCs only, not on a Raspberry Pi). Another than Chromium is installed only on the devices that choose it, and kept up to date with the security updates |
 | `WEB_LABEL` | `Web` | button label |
 | `WEB_URL` | | web address for `app` and `browser` |
 | `WEB_ALLOW` | | other sites allowed in `app` mode (URL prefixes) |
@@ -374,13 +402,46 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 
 | Key | Default | Meaning |
 |---|---|---|
-| `LANGUAGE` | `en` | `en`, `de`, `fr`, `it`, `nl`, `zh` (Simplified Chinese; any file in `/opt/openthinrdp/lang/`). A translation that misses a string falls back to English. The Chinese font is in every image (`fonts-wqy-microhei`) |
+| `LANGUAGE` | `en` | `en`, `de`, `fr`, `it`, `nl`, `zh` (Simplified Chinese), or a language added in the management folder (see [Languages](#languages)). A translation that misses a string falls back to English; a language with no file on the device (not there yet, or refused) gives English, and the rest of the settings is still applied. The Chinese font is in every image (`fonts-wqy-microhei`) |
 | `KEYBOARD` | `us` | X11 layout, e.g. `us`, `it`, `de`, `cn`. `cn` is a US keyboard with Chinese labels (the Chinese input method runs inside the Windows session). The text installer always gets `us` as its console keymap |
 | `TITLE` | `Remote desktop` | window titles |
 | `LOGO` | `/opt/openthinrdp/branding/logo.png` | logo in the dialogs. A logo in the management folder wins, see [management.md](management.md#logo-and-background-picture) |
 | `BG_TOP`, `BG_BOTTOM` | `#1b2733`, `#000000` | background gradient (boot splash and behind the form) |
 | `SUPPORT_TEXT` | | extra line in error messages, e.g. "Call the IT desk, ext. 123" |
-| `SETTINGS_PIN_SHA256` | | protects the settings dialog. Set it from the manager, which stores `pbkdf2-sha256:<iterations>:<salt>:<key>` (salted PBKDF2-SHA256); by hand: `python3 -c 'import hashlib,os,sys; s=os.urandom(16); print("pbkdf2-sha256:600000:"+s.hex()+":"+hashlib.pbkdf2_hmac("sha256",sys.argv[1].encode(),s,600000).hex())' 123456`. The plain SHA-256 of 0.1.4 and earlier still works. Never shown in the status files |
+| `SETTINGS_PIN_SHA256` | | protects the settings dialog. Set it from the manager, which stores `pbkdf2-sha256:<iterations>:<salt>:<key>` (salted PBKDF2-SHA256); by hand: `python3 -c 'import hashlib,os,sys; s=os.urandom(16); print("pbkdf2-sha256:600000:"+s.hex()+":"+hashlib.pbkdf2_hmac("sha256",sys.argv[1].encode(),s,600000).hex())' 123456`. The plain SHA-256 of 0.1.4 and earlier still works. Never shown in the status files. The device checks the PIN again when the settings, a Wi-Fi network or a Bluetooth device are saved from its screen; after 5 wrong PINs it waits a minute. With central settings, the keys the management folder sets, and the keys about management, updates, remote access, the PIN and network security, are not changed from the device screen |
 
 `HOSTNAME`, `DEFAULT_USER`, `NETMODE` and `IPADDR` identify a device: in central settings they are accepted
 only in `config\<hostname>.conf`, never in `config\common.conf`.
+
+### Languages
+
+The texts of the device are in `/opt/openthinrdp/lang/<code>.sh`, one file per language, `en.sh` the base of all of
+them. A new language, or one you are translating, can be tried without building an image: put the file in
+`config\lang\<code>.sh` of the management folder (in the manager: *Settings > The site > Add a language for the
+devices*). Every device takes it at its next report, lists it in its settings as *not signed* and can use it with
+`LANGUAGE=<code>`. A file deleted from the folder goes from the devices too (not with `CONFIG_SIGNED=required`:
+there only a signed file changes the settings).
+
+A language file is read as text and never run. A file from the folder is taken only when it holds nothing but texts;
+otherwise it is refused whole, and the reason is in the events of the device (and in the manager):
+
+| Rule | Refused with |
+|---|---|
+| The name: two lowercase letters, not `en` | `the name must be the two letters of the language, as pt.sh` |
+| UTF-8, at most 128 KB, lines of at most 4096 bytes | `not UTF-8 text`, `larger than 128 KB`, `line N is longer than 4096 bytes` |
+| Only `KEY="text"` lines (`L_...` or `V_...`), comments (`#`) and empty lines | `line N is not KEY="text" (looks like a command)` |
+| No `$` and no backtick in a text | `` line N: $ or ` (an attempt to run commands) `` |
+| A `"` inside a text written `\"` | `line N: a " not written as \" (the text would end there)` |
+| No control characters (a tab is fine) | `line N: a control character` |
+| Markup only `<b>`, `<small>`, `<code>` | `line N: markup <x> not allowed (only <b>, <small>, <code>)` |
+| `L_LANG_NAME="..."`, the name of the language in itself | `the line L_LANG_NAME="..." with the name of the language is missing` |
+
+Not a reason to refuse it, said in the events: a key this version does not have is ignored (a translation made for
+another version), and a text whose `%s`/`%d` are not as many as in English stays English (a missing `%s` would show
+the wrong value). A language of the image (`de`, `fr`, `it`, `nl`, `zh`) can be replaced from the folder only by a
+file signed with the key of the site, or by the same text: whoever can write in the folder must not change the
+words of the device's own languages.
+
+To give a translation to everybody: open a *Translation* issue in this repository and drag into it a `.zip` with the
+file (and the manager file `lang\<code>.psd1`, if you translated it): *Settings > The site > Send to the project* of
+the manager makes it. GitHub takes no `.sh` or `.psd1` attachments.

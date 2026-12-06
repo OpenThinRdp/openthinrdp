@@ -1,6 +1,16 @@
 # OpenThinRDP interface texts: English (also the fallback for any string missing from a translation).
-# Strings with %s are printf formats. Markup: <b>bold</b>, <small>small</small>, \n new line.
-# To add a language: copy this file to lang/<code>.sh, translate the right side, set LANGUAGE=<code>.
+# Strings with %s are printf formats. Markup: <b>bold</b>, <small>small</small>, <code>code</code>, \n new line.
+# To add a language: copy this file to <code>.sh (two letters), translate the right side and L_LANG_NAME, then try it:
+# put it in config\lang of the management folder (in the manager: Settings > The site > Add a language for the
+# devices): the devices take it at their next report and list it as "not signed". It is read as text, never run.
+# The rules (docs/configuration.md#languages): only lines KEY="text", comments and empty lines; no $ and no backtick;
+# a " inside a text written \"; markup only <b> <small> <code>; L_LANG_NAME present; 128 KB at most. A file that
+# breaks one is refused whole, with the reason in the events of the device. A text with other %s than English
+# stays English, a key this version does not have is ignored. To share it with everybody: a "Translation" issue.
+
+# the name of the language, in the language itself, in the list of the settings
+L_LANG_NAME="English"
+L_LANG_UNSIGNED="%s (not signed)"
 
 # login form
 L_LOGIN_HEADING="Remote desktop sign-in"
@@ -327,6 +337,9 @@ V_SUPPORT="Support text contains characters that are not allowed (angle brackets
 V_LOGO="Logo: full path of a .png file"
 V_COLOR="Color not valid (#rrggbb):"
 V_PIN="SETTINGS_PIN_SHA256: 64 hexadecimal characters or empty"
+V_PIN_NEEDED="The PIN of the settings is missing or wrong: nothing was saved"
+V_PIN_LOCKED="Too many wrong PINs: try again in a minute"
+V_CENTRAL_LOCKED="Set by the management folder, not changed on the device: %s"
 L_TEST="Hardware test"
 L_TEST_RUN="Testing the hardware and the network: a few seconds..."
 L_TEST_TEXT="What OpenThinRDP finds on this device. Nothing that identifies it or the network is in the report."

@@ -3,6 +3,9 @@
 # To add a language: copy this file to lang/<code>.sh, translate the right side, set LANGUAGE=<code>.
 
 # login form
+L_LANG_NAME="Français"
+L_LANG_UNSIGNED="%s (non signée)"
+
 L_LOGIN_HEADING="Connexion au bureau distant"
 L_USER="Utilisateur"
 L_PASSWORD="Mot de passe"

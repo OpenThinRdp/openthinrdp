@@ -30,6 +30,8 @@ case "$1" in
     h=$2; m=$(echo "$3" | tr 'A-F' 'a-f')
     [[ $h =~ ^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$ ]] && [[ $m =~ ^([0-9a-f]{2}:){5}[0-9a-f]{2}$ ]] || exit 1
     [ "$(cat "$OTR_LIB/wake/$h" 2>/dev/null)" = "$m" ] && exit 0
+    # (the kiosk may run this: at most 256 computers, never a disk filled with names)
+    [ -f "$OTR_LIB/wake/$h" ] || [ "$(ls "$OTR_LIB/wake" 2>/dev/null | wc -l)" -lt 256 ] || exit 1
     install -d "$OTR_LIB/wake"; echo "$m" > "$OTR_LIB/wake/$h"; ev "Wake-on-LAN: MAC address of $h learnt ($m)" ;;
   forget)
     f=${OTR_SECRET_FILES[rdp-login]}

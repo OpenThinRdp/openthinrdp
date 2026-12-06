@@ -9,6 +9,45 @@ OTR_LOG=/var/log/openthinrdp
 OTR_EVENTS=$OTR_LOG/events.log
 # the account that runs the X session and the kiosk (no password, no shell login over the network)
 OTR_KIOSK_USER=kiosk
+# the files the kiosk writes for root (its FreeRDP log, the quality of the session, an update accepted...): a directory
+# of its own, made by root at boot (otr_krun), never /tmp. Root reads them only with kread, as data.
+OTR_KRUN=/run/openthinrdp/kiosk
+# made by root (boot.sh, and install.sh after an update): /run/openthinrdp of root, the directory of the kiosk in it
+otr_krun(){ local u; u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) || return 0
+  install -d -m 755 -o root -g root /run/openthinrdp && install -d -m 700 -o "$u" -g "$(id -g "$OTR_KIOSK_USER")" "$OTR_KRUN"; }
+
+# kread <name> <bytes>: a file of OTR_KRUN, at most its last <bytes>, read with the rights of the kiosk account when
+# root reads it (a link the kiosk put there in place of its file, to a file of root, gives nothing)
+kread(){ local f=$OTR_KRUN/${1##*/} u g
+  if [ "$(id -u)" = 0 ]; then
+    u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) && g=$(id -g "$OTR_KIOSK_USER" 2>/dev/null) || return 1
+    setpriv --reuid="$u" --regid="$g" --clear-groups -- tail -c "$2" -- "$f" 2>/dev/null
+  else tail -c "$2" -- "$f" 2>/dev/null; fi; }
+# the script runs as root for the kiosk account, through sudo (sudo sets SUDO_UID, the kiosk cannot; root's own
+# callers, central-apply.sh, boot.sh, have none)
+otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
+# the PIN of the settings (SETTINGS_PIN_SHA256): pbkdf2-sha256:<iterations>:<salt>:<key>, or the plain SHA-256 of
+# 0.1.4 and earlier. otr_pin_match <stored value>, the PIN on stdin; compared in constant time
+otr_pin_match(){ python3 -c 'import hashlib, hmac, sys
+s = sys.argv[1]; p = sys.stdin.buffer.read(256)
+if s.startswith("pbkdf2-sha256:"):
+    _, it, salt, key = s.split(":"); d = hashlib.pbkdf2_hmac("sha256", p, bytes.fromhex(salt), int(it)).hex()
+else:
+    key = s; d = hashlib.sha256(p).hexdigest()
+sys.exit(0 if hmac.compare_digest(d, key) else 1)' "$1" 2>/dev/null; }
+# otr_pin_check <PIN typed>: 0 = no PIN set, or the right one; 1 = wrong or missing; 2 = locked (5 wrong in a row: a
+# minute without tries, then twice as long at each new round of 5, at most an hour, until the right one). For the
+# scripts the kiosk runs through sudo: the dialog asks the PIN, they check it again
+otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
+  h=$(cfg SETTINGS_PIN_SHA256); [ -n "$h" ] || return 0
+  now=$(date +%s); { read -r n t r < "$f"; } 2>/dev/null
+  [[ $n =~ ^[0-9]{1,3}$ ]] || n=0; [[ $t =~ ^[0-9]{1,12}$ ]] || t=0; [[ $r =~ ^[0-9]{1,2}$ ]] || r=0
+  w=$((60 << (r > 6 ? 6 : r))); [ "$w" -le 3600 ] || w=3600
+  [ "$n" -ge 5 ] && [ $((now - t)) -lt "$w" ] && return 2
+  if [ -n "${1-}" ] && printf '%s' "$1" | otr_pin_match "$h"; then rm -f "$f"; return 0; fi
+  [ "$n" -ge 5 ] && { n=0; r=$((r + 1)); }
+  [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now $r" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
+  return 1; }
 
 # cfg KEY: value of a setting. The first file that defines the key wins (device, then site, then defaults),
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,
@@ -92,14 +131,78 @@ krb_host(){
   n=$(getent hosts "$ip" 2>/dev/null | awk '{print $2; exit}')
   if [[ $n == *.* ]] && getent ahostsv4 "$n" 2>/dev/null | awk '{print $1}' | grep -qx "$ip"; then echo "$n$p"; else echo "$1"; fi
 }
-# host and port of a "name[:port]" setting, separated by a space (3389 when there is no port)
-host_port(){ local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 3389" || echo "$h ${1##*:}"; }
+# host and port of a "name[:port]" setting, separated by a space (3389 when there is no port); nothing for an empty one
+host_port(){ [ -n "$1" ] || return 0; local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 3389" || echo "$h ${1##*:}"; }
 
-# interface language: English first, so a string missing from a translation stays readable
+# interface language: English first, so a string missing from a translation stays readable.
+# A language file is read as text, never run (0.4.0, #258): only lines L_KEY="text" / V_KEY="text", with the keys of
+# en.sh, the text as the shell would give it (\" \\ \$ \` and nothing else; \n stays for printf). A $(...) or a backtick
+# in a file stays text, and a file cannot set anything but its texts. A text whose printf directives (%s, %d) are not
+# as many as in English stays English (a missing %s would print the wrong value). A language from the management
+# folder (config\lang\xx.sh) is checked by otr_lang_check before report.sh copies it to $OTR_LIB/lang.
+OTR_LANG_USER=$OTR_LIB/lang
+declare -gA OTR_LANG_KEYS=()
+otr_lang_read(){   # <file> [keys]: keys = only the keys of en.sh (any other file); without it, every key (en.sh)
+  local line k v t b=$'\x01'
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}; line=${line#$'\xEF\xBB\xBF'}
+    [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\"[[:space:]]*$ ]] || continue
+    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}; t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}
+    if [ "${2-}" = keys ]; then [ "${OTR_LANG_KEYS[$k]-x}" = "${#t}" ] || continue; else OTR_LANG_KEYS[$k]=${#t}; fi
+    v=${v//\\\\/$b}; v=${v//\\\"/\"}; v=${v//\\\$/\$}; v=${v//\\\`/\`}; v=${v//$b/\\}
+    printf -v "$k" '%s' "$v"
+  done < "$1"
+}
+# The rules of a language file that does not come with the image (config\lang\xx.sh of the management folder; the
+# manager checks the same before it puts one there). Blocked = the whole file is not taken: the reason on stdout,
+# return 1. Otherwise the notes (keys this version does not have, texts kept in English), one per line, return 0.
+#   <file> [code]   code = the name it will have (two letters, not en)
+otr_lang_check(){
+  local f=$1 c=${2-} line k v t tag n=0 name="" LC_ALL=C b=$'\x01'
+  local re_kv='^([LV]_[A-Z0-9_]+)="(.*)"[[:blank:]]*$' re_tag='<[^>]*>?' re_ctl=$'[\x01-\x08\x0a-\x1f\x7f]'
+  local -A en=() ; local ign=() eng=()
+  if [ -n "$c" ]; then [[ $c =~ ^[a-z]{2}$ ]] && [ "$c" != en ] || { echo "the name must be the two letters of the language, as pt.sh (en is the image's)"; return 1; }; fi
+  [ -f "$f" ] || { echo "no such file"; return 1; }
+  [ "$(stat -c %s "$f")" -le 131072 ] || { echo "larger than 128 KB"; return 1; }
+  iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || { echo "not UTF-8 text"; return 1; }
+  while IFS= read -r line; do
+    [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\" ]] || continue; t=${BASH_REMATCH[2]//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; en[${BASH_REMATCH[1]}]=${#t}
+  done < "$OTR/lang/en.sh"
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1)); line=${line%$'\r'}; [ $n = 1 ] && line=${line#$'\xEF\xBB\xBF'}
+    [ ${#line} -le 4096 ] || { echo "line $n is longer than 4096 bytes"; return 1; }
+    [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
+    [[ $line =~ $re_kv ]] || { echo "line $n is not KEY=\"text\" (looks like a command)"; return 1; }
+    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
+    [[ $v == *[\$\`]* ]] && { echo "line $n: \$ or \` (an attempt to run commands)"; return 1; }
+    t=${v//\\\\/}; t=${t//\\\"/}; [[ $t == *\"* ]] && { echo "line $n: a \" not written as \\\" (the text would end there)"; return 1; }
+    [[ $v =~ $re_ctl ]] && { echo "line $n: a control character"; return 1; }
+    t=$v; while [[ $t =~ $re_tag ]]; do tag=${BASH_REMATCH[0]}
+      case $tag in '<b>'|'</b>'|'<small>'|'</small>'|'<code>'|'</code>') t=${t/"$tag"/} ;; *) echo "line $n: markup $tag not allowed (only <b>, <small>, <code>)"; return 1 ;; esac
+    done
+    [ "$k" = L_LANG_NAME ] && [ -n "$v" ] && name=1
+    if [ -z "${en[$k]+x}" ]; then ign+=("$k")
+    else t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; [ "${#t}" = "${en[$k]}" ] || eng+=("$k"); fi
+  done < "$f"
+  [ -n "$name" ] || { echo "the line L_LANG_NAME=\"...\" with the name of the language is missing"; return 1; }
+  [ ${#ign[@]} = 0 ] || echo "keys this version does not have, ignored: ${ign[*]:0:10}$([ ${#ign[@]} -le 10 ] || echo " and $(( ${#ign[@]} - 10 )) more")"
+  [ ${#eng[@]} = 0 ] || echo "texts kept in English (not the same %s as English): ${eng[*]:0:10}$([ ${#eng[@]} -le 10 ] || echo " and $(( ${#eng[@]} - 10 )) more")"
+  return 0
+}
+# the file of a language: the management folder's (it may improve one of the image), else the image's
+otr_lang_file(){ [[ $1 =~ ^[a-z]{2}$ ]] || return 1
+  if [ "$1" != en ] && [ -f "$OTR_LANG_USER/$1.sh" ]; then echo "$OTR_LANG_USER/$1.sh"; elif [ -f "$OTR/lang/$1.sh" ]; then echo "$OTR/lang/$1.sh"; else return 1; fi; }
+# signed = the file in use is the image's, or the same bytes
+otr_lang_signed(){ local f; f=$(otr_lang_file "$1") || return 1; [ "$f" = "$OTR/lang/$1.sh" ] || cmp -s "$f" "$OTR/lang/$1.sh"; }
+# every language there is a file for: en first, then the others by code
+otr_langs(){ { echo en; for f in "$OTR"/lang/*.sh "$OTR_LANG_USER"/*.sh; do [ -f "$f" ] && basename "$f" .sh; done | grep -xE '[a-z]{2}' | grep -vx en | sort -u; }; }
+# the name a language gives itself (L_LANG_NAME of its file), else its code
+otr_lang_name(){ local f n; f=$(otr_lang_file "$1") || { echo "$1"; return; }
+  n=$(sed -n 's/^L_LANG_NAME="\(.*\)"\r\{0,1\}$/\1/p' "$f" | head -1); echo "${n:-$1}"; }
 otr_lang(){
-  . "$OTR/lang/en.sh"
-  local l; l=$(cfg LANGUAGE)
-  [[ $l =~ ^[a-z]{2}$ ]] && [ "$l" != en ] && [ -f "$OTR/lang/$l.sh" ] && . "$OTR/lang/$l.sh"
+  otr_lang_read "$OTR/lang/en.sh"
+  local l f; l=$(cfg LANGUAGE)
+  [ "$l" != en ] && f=$(otr_lang_file "$l") && otr_lang_read "$f" keys
   return 0
 }
 
@@ -156,11 +259,66 @@ print(hashlib.sha1(b'\x99' + len(body).to_bytes(2, 'big') + body).hexdigest().up
 PY
 }
 
+# ---- Post-quantum signatures: ML-DSA-65 (FIPS 204) next to the OpenPGP Ed25519 ones, so that a forgery needs both
+# broken. <file>.mldsa holds two lines: "OTR-MLDSA65 1", then the signature of the exact bytes of <file> (pure
+# ML-DSA-65, empty context, 3309 bytes) in base64 on one line. The public keys are PEM files (SubjectPublicKeyInfo,
+# what "openssl pkey -pubout" writes): the project one in the image, the one of the site sent by the manager over SSH
+# (site-key.sh install-pq) or built into the image. Without a key here a .mldsa is not checked: the device works on
+# the OpenPGP signature alone, as before. OpenSSL 3.5 (Debian 13) checks them.
+OTR_PQ_PROJECT=$OTR/keys/openthinrdp-release-mldsa.pem
+OTR_PQ_SITE=$OTR_ETC/update-key-mldsa.pem
+# pq_key_ok <PEM>: an ML-DSA-65 public key (its DER: the 22 bytes of the header with the OID 2.16.840.1.101.3.4.3.18,
+# then 1952 bytes of key)
+pq_key_ok(){ local d
+  [ -s "$1" ] || return 1
+  d=$(openssl pkey -pubin -in "$1" -outform DER 2>/dev/null | od -An -tx1 -v | tr -d ' \n')
+  [ ${#d} = 3948 ] && [ "${d:0:44}" = 308207b2300b0609608648016503040312038207a100 ]; }
+# pq_fingerprint <PEM>: the SHA-256 of the DER of the key, upper case (the manager shows the same)
+pq_fingerprint(){ pq_key_ok "$1" || return 1
+  openssl pkey -pubin -in "$1" -outform DER 2>/dev/null | sha256sum | cut -c1-64 | tr 'a-f' 'A-F'; }
+# pq_verify <file> <file.mldsa> <PEM>...: 0 = a good signature of the file by one of the keys
+pq_verify(){ local f=$1 s=$2 h="" b="" k t rc=1; shift 2
+  [ -f "$f" ] && [ -f "$s" ] && [ "$(stat -c %s "$s")" -le 8192 ] || return 1
+  { IFS= read -r h; IFS= read -r b; } < "$s"; h=${h%$'\r'}; b=${b%$'\r'}
+  [ "$h" = "OTR-MLDSA65 1" ] && [[ $b =~ ^[A-Za-z0-9+/]{4412}$ ]] || return 1
+  t=$(mktemp) || return 1
+  if printf '%s' "$b" | base64 -d > "$t" 2>/dev/null && [ "$(stat -c %s "$t")" = 3309 ]; then
+    for k; do
+      pq_key_ok "$k" || continue
+      openssl pkeyutl -verify -pubin -inkey "$k" -rawin -in "$f" -sigfile "$t" >/dev/null 2>&1 && { rc=0; break; }
+    done
+  fi
+  rm -f "$t"; return $rc; }
+# pq_check <channel> <file> <PEM>...: whether the file may be taken as far as ML-DSA goes, after its OpenPGP
+# signature was found good (PQWHY says why not). Channels: github, share (the updates), config (the central
+# configuration). With none of the keys on this device: yes, as before (SIGN_PQ=required: no). A .mldsa next to the
+# file must be good. Without one: yes only while this channel never brought a good one (SIGN_PQ=auto); a good one makes
+# it required from then on ($OTR_LIB/pq-required.<channel>, sticky: taking the .mldsa files away is no way back to
+# the OpenPGP signature alone); SIGN_PQ=required asks for it always.
+pq_check(){ local ch=$1 f=$2 k n=0 m; shift 2; PQWHY=""
+  m=$(cfg SIGN_PQ); [ "$m" = required ] || m=auto
+  for k; do pq_key_ok "$k" && n=$((n + 1)); done
+  if [ $n = 0 ]; then
+    [ $m = required ] && { PQWHY="SIGN_PQ=required but this device has no post-quantum key"; return 1; }
+    return 0
+  fi
+  if [ -f "$f.mldsa" ]; then
+    pq_verify "$f" "$f.mldsa" "$@" || { PQWHY="its post-quantum signature (.mldsa) is not good"; return 1; }
+    [ -f "$OTR_LIB/pq-required.$ch" ] || { mkdir -p "$OTR_LIB"; touch "$OTR_LIB/pq-required.$ch"
+      ev "post-quantum signature ($ch): a good one found, required from now on"; }
+    return 0
+  fi
+  [ $m = required ] && { PQWHY="no post-quantum signature (.mldsa), SIGN_PQ=required"; return 1; }
+  [ -f "$OTR_LIB/pq-required.$ch" ] && { PQWHY="no post-quantum signature (.mldsa), and this device has had good ones"; return 1; }
+  return 0; }
+# the channels whose post-quantum signature is required now (for the status file)
+pq_required(){ local c r=""; for c in github share config; do [ -f "$OTR_LIB/pq-required.$c" ] && r="$r $c"; done; echo "${r# }"; }
+
 # bytes waiting, unread, in the sockets of a process (TCP and UDP)
 recvq(){ ss -tunpH 2>/dev/null | grep "pid=$1," | awk '{s += $3} END {print s + 0}'; }
 # What a stuck FreeRDP was doing, before it is killed: its threads (state, where they sleep, the system call they
 # wait in), with eu-stack their stacks when it is installed, and the end of its log. Kept across a restart in
-# session-hang.log (prepared by boot.sh, at most 1 MB), read over SSH. The whole log of the session is in /tmp, and
+# session-hang.log (prepared by boot.sh, at most 1 MB), read over SSH. The whole log of the session is in OTR_KRUN, and
 # kept at shutdown as last-session.log (keep-session-log.sh). From the kiosk watchdog, and at shutdown.
 hang_report(){ local f=$OTR_LOG/session-hang.log t
   {
@@ -171,7 +329,7 @@ hang_report(){ local f=$OTR_LOG/session-hang.log t
         "$(cat "$t/wchan" 2>/dev/null)" "$(cut -d' ' -f1 "$t/syscall" 2>/dev/null)"
     done
     command -v eu-stack >/dev/null && timeout 20 eu-stack -p "$1" 2>&1 | head -400
-    echo "--- end of the FreeRDP log"; tail -80 /tmp/kiosk.log 2>/dev/null
+    echo "--- end of the FreeRDP log"; kread kiosk.log 200000 | tail -80
   } >> "$f" 2>/dev/null
   if [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt 1000000 ]; then tail -c 500000 "$f" > "$f.tmp" 2>/dev/null && cat "$f.tmp" > "$f"; rm -f "$f.tmp"; fi
   # and the whole diagnostics for the administrator, a few seconds later (FreeRDP gone, its log complete); not at

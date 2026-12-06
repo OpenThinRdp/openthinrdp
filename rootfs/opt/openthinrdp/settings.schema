@@ -1,0 +1,151 @@
+# OpenThinRDP: what each setting may hold. Read by save-config.sh on the device and by the manager (a copy next to it),
+# so the two check a value the same way. The defaults are in defaults.conf; docs/configuration.md describes each key.
+#
+#   @name REGEX                     a pattern (bash ERE and .NET read it the same; case-sensitive)
+#   [Section]                       where the manager shows the keys that follow ([-] = not shown)
+#   %kind choice ...                a kind of choice used by several keys (below: onoff)
+#   KEY onoff                       on or off: on, yes, true, 1, si... = on, anything else = off
+#   KEY choice V1[=alias,..] V2..   one of the values, in lower case (aliases from older files and other languages);
+#                                   anything else = V1 (- as V1: empty)
+#   KEY choice! V1 V2 ..            the values for the manager; the device has its own rule for this key
+#   KEY int MESSAGE MIN MAX         a whole number from MIN to MAX
+#   KEY text MESSAGE                text of at most 200 characters, none of @badtext
+#   KEY <pattern>[?] MESSAGE        a value that matches @<pattern>; with ? an empty value is accepted too
+#   KEY <kind>                      checked by hand on both sides (the network, the Wi-Fi, lists, secrets...)
+# MESSAGE: the text the device shows when the value is refused (lang/*.sh). One line per key, in the order of the manager.
+
+@host        ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$
+@name        ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\.?$
+@user        ^[A-Za-z0-9._@\\-]{1,104}$
+@url         ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]*)?$
+@badtext     [<>&|"`$\\]
+@share       ^(\\\\|//)[A-Za-z0-9.-]+[\\/][A-Za-z0-9 ._$\\/-]+$
+@extra       ^[A-Za-z0-9 /:+,._=#-]*$
+@time        ^([01][0-9]|2[0-3]):[0-5][0-9]$
+@collection  ^[A-Za-z0-9._:/#= -]*$
+@gfx         ^[A-Za-z0-9:,]*$
+@rdpkbd      ^(0x[0-9a-fA-F]{8})?$
+@kbd         ^[a-z][a-z0-9_-]{1,15}$
+@logo        ^(/[A-Za-z0-9._/-]+\.png)?$
+@color       ^#[0-9a-fA-F]{6}$
+@repo        ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$
+@group       ^[A-Za-z0-9._-]{1,64}$
+@eapid       ^[A-Za-z0-9._@\\/$ +-]{1,253}$
+
+%onoff       choice off on=yes,true,1,si,sì,attivo,acceso
+
+[SectionRemoteDesktop]
+SETUP               choice - domain=dominio workgroup=gruppo,nodomain
+HOSTNAME            host
+DEFAULT_USER        user? V_USER
+BROKER              hostport
+BROKER_FALLBACK     hostports
+DOMAIN              name? V_DOMAIN
+LOAD_BALANCE_INFO   collection V_COLLECTION
+TRANSPORT           choice auto udp tcp
+RDP_AUTH            choice negotiate kerberos ntlm
+RDP_CERT            choice tofu ignore verify
+RDP_GATEWAY         hostport
+RDP_GATEWAY_USE     choice always detect=rileva,auto
+RDP_GFX             gfx V_GFX
+RDP_KEYBOARD        rdpkbd V_RDPKBD
+MULTIMON            choice auto off=no,0
+DISPLAY_RESOLUTION  resolution
+DISPLAY_SCALE       choice! auto 100 125 150 175 200
+RDP_EXTRA           extra V_EXTRA
+SESSION_THRESHOLD   int V_THRESHOLD 5 120
+CONNECTIONS         hostports
+REMEMBER_PASSWORD   onoff
+WAKE_MAC            mac
+WAKE_WAIT           int V_WAKE_WAIT 10 600
+SHUTDOWN_SECS       int V_SHUTDOWN 0 3600
+SESSION_BAR         onoff
+SESSION_CLOSE_KEY   closekey
+
+[SectionUsb]
+USB_MODE            choice all auto disks=dischi list=elenco
+USB_REDIRECT        usb
+USB_LOCAL           usb
+CAMERA_H264         onoff
+CAMERA_HWACCEL      onoff
+CAMERA_MAX          choice! auto 720p=720,hd 1080p=1080,fhd,fullhd max=massima,maximum
+
+[SectionNetwork]
+NETMODE             choice dhcp static=statico
+IPADDR              ip
+NETMASK             mask
+GATEWAY             ip
+DNS1                ip
+DNS2                ip
+NTP                 names
+REPORT_INTERVAL     interval
+TIMEZONE            tz
+VPN                 choice off wireguard=wg openvpn=ovpn tailscale=ts
+VPN_SERVER          hostport
+VPN_SERVER_KEY      wgkey
+VPN_ADDRESS         cidr
+VPN_ROUTES          cidrs
+VPN_DNS             ips
+WIFI                onoff
+WIFI_SSID           ssid
+WIFI_COUNTRY        country
+WIFI_SECURITY       choice psk peap tls=eap-tls
+WIFI_PSK            psk
+WIFI_SSID_2         ssid
+WIFI_PSK_2          psk
+WIFI_SSID_3         ssid
+WIFI_PSK_3          psk
+WIFI_SSID_4         ssid
+WIFI_PSK_4          psk
+DOT1X               choice off peap tls=eap-tls
+EAP_IDENTITY        eapid? V_EAP_IDENTITY
+EAP_ANONYMOUS       eapid? V_EAP_ANONYMOUS
+EAP_CA              eapca
+EAP_SERVER_NAME     dnsnames
+
+[SectionManagement]
+MGMT_SHARE          share? V_SHARE
+MGMT_USER           user? V_MGMT_USER
+SECURITY_UPDATES    onoff
+LIVE_PERSISTENCE    onoff
+TPM_SECRETS         onoff
+UPDATE_FROM         choice github share=cartella,folder off=no,none,nessuno
+UPDATE_GITHUB       repo V_UPDATE_GITHUB
+UPDATE_KEY          choice any site=sito
+UPDATE_TO           updateto
+UPDATE_MAJOR        major
+UPDATE_HOURS        hours
+CONFIG_SIGNED       choice off required=on,yes,obbligatoria,richiesta
+SIGN_PQ             choice auto required=on,yes,obbligatoria,richiesta,erforderlich,requis
+SSH                 onoff
+SSH_PQ_ONLY         onoff
+REMOTE_SCREEN       onoff
+REMOTE_CONSENT      choice off ask=chiedi,vraag,on,yes
+
+[SectionWeb]
+WEB_BUTTON          choice none app=portale,portal browser=chrome,chromium kiosk
+BROWSER             choice chromium firefox=firefox-esr brave chrome=google-chrome edge=microsoft-edge
+WEB_LABEL           text V_WEBLABEL
+WEB_URL             url? V_WEBURL
+WEB_ALLOW           urls
+KIOSK_URL           url? V_KIOSKURL
+KIOSK_RELOAD_MIN    int V_RELOAD 0 1440
+
+[SectionPower]
+POWER_ON_TIME       time? V_POWERON
+POWER_OFF_TIME      time? V_POWEROFF
+POWER_ON_DAYS       days
+
+[SectionLook]
+LANGUAGE            lang
+KEYBOARD            kbd V_KEYBOARD
+TITLE               text V_TITLE
+LOGO                logo V_LOGO
+BG_TOP              color
+BG_BOTTOM           color
+SUPPORT_TEXT        text V_SUPPORT
+SETTINGS_PIN_SHA256 pin
+ANON_STATS          choice! full errors=errori,error,errors-only,fouten off=no,0,false,disattivato,spento,uit
+
+[-]
+DEVICE_GROUP        group? V_GROUP

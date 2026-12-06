@@ -2,6 +2,8 @@
 # Signed software updates, from GitHub or from the management folder (UPDATE_FROM=github|share|off).
 #   LATEST.txt       version=<version> / file=<package>.tar.gz / sha256=<hash>
 #   LATEST.txt.sig   detached OpenPGP signature of LATEST.txt
+#   LATEST.txt.mldsa its post-quantum signature (ML-DSA-65, lib/common.sh pq_check), checked once this device has the
+#                    post-quantum key of whoever signs: the project's in the image, the site's from the manager
 #   <package>.tar.gz contains install.sh (+ files and .deb packages); management/publish/make-update.sh builds it
 # Signatures accepted:
 #   github  only the project key, /opt/openthinrdp/keys/openthinrdp-release.asc (in the image and the updates)
@@ -21,6 +23,9 @@
 . /opt/openthinrdp/lib/common.sh
 PROJECT_KEY=$OTR/keys/openthinrdp-release.asc
 SITE_KEY=$OTR_ETC/update-key.asc
+# their post-quantum halves (ML-DSA-65): checked when present on the device, see pq_check
+PROJECT_PQ=$OTR_PQ_PROJECT
+SITE_PQ=$OTR_PQ_SITE
 W=$OTR_LIB/update
 ST=$W/status
 # a device without a management folder asks before installing (kiosk.sh update_question): "<new> <current> [<major>]"
@@ -66,8 +71,8 @@ if [ "$1" = install ]; then
   fi
   # Shut down was pressed during the install (kiosk.sh waits for it): switch off now that it is recorded
   # (the file says poweroff or reboot)
-  if [ -f /tmp/openthinrdp-poweroff-pending ]; then
-    a=$(cat /tmp/openthinrdp-poweroff-pending); [ "$a" = reboot ] || a=poweroff
+  if [ -f "$OTR_KRUN/openthinrdp-poweroff-pending" ]; then
+    a=$(kread openthinrdp-poweroff-pending 16); [ "$a" = reboot ] || a=poweroff
     ev "$a after the software update"; systemctl --no-block "$a"
   fi
   exit $rc
@@ -126,13 +131,13 @@ if [ "$TO" != latest ]; then
 fi
 case "$1" in
   check)
-    SRC=share; D="$2/updates"; KEYS=("$PROJECT_KEY" "$SITE_KEY")
-    [ "$(cfg UPDATE_KEY)" = site ] && [ -s "$SITE_KEY" ] && KEYS=("$SITE_KEY")
+    SRC=share; D="$2/updates"; KEYS=("$PROJECT_KEY" "$SITE_KEY"); PQKEYS=("$PROJECT_PQ" "$SITE_PQ")
+    [ "$(cfg UPDATE_KEY)" = site ] && [ -s "$SITE_KEY" ] && { KEYS=("$SITE_KEY"); PQKEYS=("$SITE_PQ"); }
     [ "$TO" != latest ] && IDX=versions/$TO.txt
     [ -f "$D/$IDX" ] || { if [ "$TO" = latest ]; then echo "no update published in the management folder" > $ST
       else echo "UPDATE_TO=$TO: this version is not in the management folder (updates\\versions)" > $ST; fi; exit 0; } ;;
   check-github)
-    SRC=github; KEYS=("$PROJECT_KEY")
+    SRC=github; KEYS=("$PROJECT_KEY"); PQKEYS=("$PROJECT_PQ")
     REPO=$(cfg UPDATE_GITHUB)
     if [ "$TO" = latest ]; then BASE=${OTR_UPDATE_BASE_URL:-https://github.com/$REPO/releases/latest/download}
     else BASE=$(printf "${OTR_UPDATE_TAG_URL:-https://github.com/$REPO/releases/download/v%s}" "$TO"); fi
@@ -145,7 +150,7 @@ case "$1" in
 esac
 [ -s "${KEYS[0]}" ] || [ -s "${KEYS[1]:-}" ] || { echo "updates disabled: no signing key" > $ST; exit 0; }
 systemctl is-active -q openthinrdp-update.service 2>/dev/null && exit 0      # an install is already running
-rm -f $W/LATEST.txt $W/LATEST.txt.sig
+rm -f $W/LATEST.txt $W/LATEST.txt.sig $W/LATEST.txt.mldsa
 get "$IDX" $W/LATEST.txt; rc=$?
 # GitHub answered (also "no release yet"): next question in 3 hours. No answer: at the next run
 [ $SRC = github ] && { [ $rc = 0 ] || [ $rc = 3 ]; } && echo "$TO" > $W/github-checked
@@ -158,6 +163,19 @@ if ! verify $W/LATEST.txt.sig $W/LATEST.txt; then
   S=$(md5sum < $W/LATEST.txt | cut -c1-32)
   [ "$(cat $W/bad-signature 2>/dev/null)" = "$S" ] || { ev "update from $SRC with an INVALID signature: ignored"; echo "$S" > $W/bad-signature; }
   echo "IGNORED: invalid signature on LATEST.txt ($SRC)" > $ST; exit 0
+fi
+# the post-quantum signature: fetched only when this device has a key to check it with (none = as before)
+# (GitHub not answering at all for it: asked again at the next run, not in 3 hours)
+for k in "${PQKEYS[@]}"; do
+  pq_key_ok "$k" || continue
+  get "$IDX.mldsa" $W/LATEST.txt.mldsa; rc=$?; [ $rc = 0 ] || rm -f $W/LATEST.txt.mldsa
+  [ $SRC = github ] && [ $rc = 1 ] && { rm -f $W/github-checked; echo "no update found (github $REPO, not reachable), $(date '+%d/%m %H:%M')" > $ST; exit 0; }
+  break
+done
+if ! pq_check $SRC $W/LATEST.txt "${PQKEYS[@]}"; then
+  S=$(md5sum < $W/LATEST.txt | cut -c1-32)
+  [ "$(cat $W/bad-signature 2>/dev/null)" = "pq $S" ] || { ev "update from $SRC refused: $PQWHY"; echo "pq $S" > $W/bad-signature; }
+  echo "IGNORED: LATEST.txt ($SRC): $PQWHY" > $ST; exit 0
 fi
 V=$(sed -n 's/^version=//p' $W/LATEST.txt | tr -d '\r' | head -1)
 F=$(sed -n 's/^file=//p' $W/LATEST.txt | tr -d '\r' | head -1)
@@ -204,8 +222,8 @@ else
   # else decides, so every new version is asked on the device, at the sign-in screen, with its changes
   # (kiosk.sh update_question). A normal update installs after 30 s without an answer, a major one only with a yes;
   # "not now" lasts until the next start.
-  if [ "$(cat /tmp/openthinrdp-update-accepted 2>/dev/null)" != "$V" ]; then
-    [ -f /tmp/openthinrdp-update-declined ] && { rm -f $OFFER; echo "kept $CUR by choice on the device ($V available, $SRC), asked again at the next start" > $ST; exit 0; }
+  if [ "$(kread openthinrdp-update-accepted 64)" != "$V" ]; then
+    [ -f "$OTR_KRUN/openthinrdp-update-declined" ] && { rm -f $OFFER; echo "kept $CUR by choice on the device ($V available, $SRC), asked again at the next start" > $ST; exit 0; }
     notes "$CUR" "$V" > /run/openthinrdp-update-notes 2>/dev/null; chmod 644 /run/openthinrdp-update-notes
     printf '%s %s %s\n' "$V" "$CUR" "$CROSS" > $OFFER.new; chmod 644 $OFFER.new
     cmp -s $OFFER.new $OFFER && rm -f $OFFER.new || mv -f $OFFER.new $OFFER

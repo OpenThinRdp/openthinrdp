@@ -26,7 +26,7 @@ cp "$( . "$T/opt/openthinrdp/lib/common.sh"; OTR=$T/opt/openthinrdp; otr_image_s
 cp $B/image/lb/plymouth/openthinrdp.plymouth "$T/usr/share/plymouth/themes/openthinrdp/"
 sed -e "s/@TOP@/$(rgb "$(get BG_TOP)")/" -e "s/@BOTTOM@/$(rgb "$(get BG_BOTTOM)")/" $B/image/lb/plymouth/openthinrdp.script > "$T/usr/share/plymouth/themes/openthinrdp/openthinrdp.script"
 cp $S/ca/*.crt "$T/etc/openthinrdp/ca/" 2>/dev/null || true
-for f in smb.cred update-key.asc authorized_keys; do [ -f $S/$f ] && cp $S/$f "$T/etc/openthinrdp/"; done
+for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] && cp $S/$f "$T/etc/openthinrdp/"; done
 
 # --- packages of the site and FreeRDP: only those built for arm64 or for every architecture
 mkdir -p "$T/tmp/otr-debs"

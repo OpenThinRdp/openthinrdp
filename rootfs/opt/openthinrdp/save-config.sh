@@ -14,13 +14,36 @@
 otr_lang
 F="$1"; [ -f "$F" ] || { echo "$V_NODATA"; exit 1; }
 PRINT=""; HEALOK=""; for a in "${@:2}"; do case "$a" in --print) PRINT=1 ;; --heal) HEALOK=1 ;; esac; done
+# For the kiosk account (sudo): its file is read with its own rights (never a file of root it names), at most 64 KB.
+# The second run that heals is started by this script itself (OTR_HEALING; sudo drops it from the kiosk's environment)
+KIOSK=""; if otr_from_kiosk && [ -z "${OTR_HEALING+x}" ]; then
+  KIOSK=1; KF=$(mktemp); trap 'rm -f "$KF"' EXIT
+  setpriv --reuid="$SUDO_UID" --regid="${SUDO_GID:-$SUDO_UID}" --clear-groups -- head -c 65536 -- "$F" > "$KF" 2>/dev/null || { echo "$V_NODATA"; exit 1; }
+  F=$KF
+fi
 has(){ grep -q "^$1=" "$F"; }
 # value from the input file if present, else the current setting
 get(){ if has "$1"; then sed -n "s/^$1=//p" "$F" | head -1 | tr -d '\r' | sed 's/^ *//; s/ *$//'; else cfg "$1"; fi; }
 # a value in lower case. printf, not echo: a value of "-n" or "-e" would otherwise vanish (POWER_ON_DAYS=-n was
-# accepted as "all days" instead of being refused) (soso192)
+# accepted as "all days" instead of being refused) (#201)
 low(){ printf '%s\n' "$1" | tr 'A-Z' 'a-z'; }
 onoff(){ case "$(low "$1")" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac; }
+
+# What each setting may hold: settings.schema, the file the manager checks with too (manager 1.2.0). The patterns
+# (PAT), and for each key its kind (KIND) and the rest of its line (ARGS), in the order of the file (SKEYS). Without
+# the file nothing is saved: a check left out would let anything in.
+declare -A PAT KIND ARGS MACRO; SKEYS=()
+[ -r "$OTR/settings.schema" ] || { echo "settings.schema missing"; exit 1; }
+while IFS= read -r line || [ -n "$line" ]; do
+  line=${line%$'\r'}
+  case $line in
+    ''|'#'*|'['*) ;;
+    @*|%*) n=${line%%[[:space:]]*}; r=${line#"$n"}; r=${r#"${r%%[![:space:]]*}"}
+           if [ "${n:0:1}" = @ ]; then PAT[${n:1}]=$r; else MACRO[${n:1}]=$r; fi ;;
+    *) read -r k t r <<< "$line"; [ -z "${MACRO[$t]-}" ] || read -r t r <<< "${MACRO[$t]}"
+       KIND[$k]=$t; ARGS[$k]=$r; SKEYS+=("$k") ;;
+  esac
+done < "$OTR/settings.schema"
 
 ipok(){
   [[ $1 =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
@@ -28,13 +51,13 @@ ipok(){
 }
 ip2int(){ local a b c d; IFS=. read -r a b c d <<< "$1"; echo $(( (10#$a<<24) | (10#$b<<16) | (10#$c<<8) | 10#$d )); }
 maskok(){ ipok "$1" || return 1; local m inv; m=$(ip2int "$1"); inv=$(( ~m & 0xFFFFFFFF )); [ "$m" -ne 0 ] && [ $(( inv & (inv + 1) )) -eq 0 ]; }
-hostok(){ [[ $1 =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] && ! [[ $1 =~ ^[0-9]+$ ]]; }
+hostok(){ [[ $1 =~ ${PAT[host]} ]] && ! [[ $1 =~ ^[0-9]+$ ]]; }
 # a DNS name: letters, digits, dots and hyphens, and the trailing dot of a fully qualified name as it is copied from
 # DNS. Never an underscore (not a host name, whatever the record) and never a bare number (a truncated address).
-nameok(){ [[ $1 =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\.?$ ]]; }
+nameok(){ [[ $1 =~ ${PAT[name]} ]]; }
 # an IPv6 address as it is typed: hex groups separated by colons, one "::" at most and eight groups at most. Strict
 # enough that a value with a stray colon (a mistyped name:port) is refused instead of passing as an address. It is not
-# resolved here: a wrong address fails to connect and the sign-in screen says why. (soso192)
+# resolved here: a wrong address fails to connect and the sign-in screen says why. (#201)
 ipv6ok(){ local a=$1 pre post g n=0
   [[ $a =~ ^[0-9A-Fa-f:]+$ ]] && [[ $a == *:* ]] && [ ${#a} -le 45 ] || return 1
   case "$a" in
@@ -51,7 +74,7 @@ ipv6ok(){ local a=$1 pre post g n=0
   esac; }
 # a name or an address, optionally :port (1-65535): the remote computer or broker, the fallbacks, the other computers.
 # An IPv6 address may be written as it is (fd00::1) or in brackets with a port ([fd00::1]:3389): its own colons are not
-# a port, so a value with more than one colon and no brackets is the address alone. (soso192)
+# a port, so a value with more than one colon and no brackets is the address alone. (#201)
 hostportok(){ local h=$1 p="" port=""
   case "$h" in
     \[*\]:*) port=1; p=${h##*]:}; h=${h%%\]:*}; h=${h#\[} ;;
@@ -65,14 +88,9 @@ hostportok(){ local h=$1 p="" port=""
   { ipok "$h" || ipv6ok "$h" || nameok "$h"; } || return 1
   [ -n "$port" ] || return 0
   [[ $p =~ ^[0-9]{1,5}$ ]] && [ $((10#$p)) -ge 1 ] && [ $((10#$p)) -le 65535 ]; }
-userok(){ [[ $1 =~ ^[A-Za-z0-9._@\\-]{1,104}$ ]]; }
-URLRE='^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]*)?$'
-urlok(){ [[ $1 =~ $URLRE ]]; }
-BADTEXT='[<>&|"`$\\]'
-textok(){ ! [[ $1 =~ $BADTEXT ]] && [ ${#1} -le 200 ]; }
-SHARERE='^(\\\\|//)[A-Za-z0-9.-]+[\\/][A-Za-z0-9 ._$\\/-]+$'
-EXTRARE='^[A-Za-z0-9 /:+,._=#-]*$'
-TIMERE='^([01][0-9]|2[0-3]):[0-5][0-9]$'
+userok(){ [[ $1 =~ ${PAT[user]} ]]; }
+urlok(){ [[ $1 =~ ${PAT[url]} ]]; }
+textok(){ ! [[ $1 =~ ${PAT[badtext]} ]] && [ ${#1} -le 200 ]; }
 # err "KEYS" MESSAGE: a value not valid, about the settings KEYS. A value saved earlier and not changed now (#201: a
 # rule made stricter by an update, a value written by hand or by another version) blocked every later save, and
 # nothing in the dialog could clear it: such keys go to HEAL instead and are saved again with the project default
@@ -86,16 +104,66 @@ err(){ local k
     HEAL+=" $1"; return
   fi
   # a real newline, printed with %s below: with \n and printf %b a backslash in a refused value (\c) cut every message
-  # after it (soso192)
+  # after it (#201)
   E+="- $2"$'\n'; }
 declare -A V
+
+# --- the kiosk account (the settings dialog, the Wi-Fi page) may save only what its screen allows: with a PIN set, the
+# PIN typed (SETTINGS_PIN=, checked here, never stored; the dialog checks it too, but sudo lets the kiosk run this
+# without the dialog). The first start may answer its two questions without one. With central settings, nothing the
+# management folder sets, and none of the keys that decide who controls the device, changes from here.
+KSEC="HOSTNAME CONFIG_SIGNED SIGN_PQ UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE_TO UPDATE_MAJOR UPDATE_HOURS SECURITY_UPDATES
+  SETTINGS_PIN_SHA256 MGMT_SHARE MGMT_USER MGMT_PASSWORD DEVICE_GROUP REPORT_INTERVAL SSH SSH_PQ_ONLY REMOTE_SCREEN REMOTE_CONSENT
+  RDP_CERT RDP_AUTH RDP_EXTRA RDP_GATEWAY RDP_GATEWAY_USE TPM_SECRETS DOT1X EAP_IDENTITY EAP_ANONYMOUS EAP_CA
+  EAP_SERVER_NAME EAP_PASSWORD VPN VPN_SERVER VPN_SERVER_KEY VPN_ADDRESS VPN_ROUTES VPN_DNS USB_MODE USB_REDIRECT
+  USB_LOCAL WEB_BUTTON WEB_URL WEB_ALLOW BROWSER KIOSK_URL ANON_STATS"
+if [ -n "$KIOSK" ]; then
+  KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$F" | tr -d = | grep -vx SETTINGS_PIN | sort -u)
+  FIRST=1; for k in $KEYS; do case $k in SETUP|ANON_STATS) ! grep -q "^$k=" "$OTR_CONF" 2>/dev/null || FIRST="" ;; *) FIRST="" ;; esac; done
+  if [ -z "$PRINT" ] && { [ -z "$KEYS" ] || [ -z "$FIRST" ]; }; then
+    otr_pin_check "$(sed -n 's/^SETTINGS_PIN=//p' "$F" | head -1 | tr -d '\r')"
+    case $? in 1) echo "$V_PIN_NEEDED"; exit 1 ;; 2) echo "$V_PIN_LOCKED"; exit 1 ;; esac
+  fi
+  if ls "$OTR_LIB"/central-*.conf >/dev/null 2>&1; then
+    LOCKED=""
+    for k in $KSEC $(sed -n 's/^[[:space:]]*\([A-Z][A-Z0-9_]*\)[[:space:]]*=.*/\1/p' "$OTR_LIB"/central-*.conf 2>/dev/null | sort -u); do
+      if [ "$k" = HOSTNAME ]; then has HOSTNAME && [ "$(get HOSTNAME)" != "$(hostname)" ] || continue   # not a stored key
+      else changed "$k" || continue; fi
+      [[ " $LOCKED " == *" $k "* ]] || LOCKED+="${LOCKED:+ }$k"
+    done
+    [ -z "$LOCKED" ] || { ev "settings from the kiosk refused: set by the management folder or kept for it ($LOCKED)"; printf "$V_CENTRAL_LOCKED\n" "$LOCKED"; exit 1; }
+  fi
+fi
+
+# --- the keys settings.schema checks by itself: a choice, on/off, a number in a range, a text, a pattern. The others
+# below, by hand (the network, the Wi-Fi, the lists, what depends on another key). These come first: the checks by hand
+# use their values (SETUP, WIFI, WEB_BUTTON...)
+for k in "${SKEYS[@]}"; do
+  t=${KIND[$k]}; a=${ARGS[$k]}
+  case $t in
+    choice)
+      # the first value when nothing matches (- = empty); "value=alias,alias"
+      v=$(low "$(get "$k")"); read -ra C <<< "$a"; V[$k]=${C[0]%%=*}; [ "${V[$k]}" != - ] || V[$k]=""
+      for c in "${C[@]}"; do
+        n=${c%%=*}; [ "$n" != - ] || continue
+        if [ "$v" = "$n" ] || { [ "$c" != "$n" ] && [[ ",${c#*=}," == *",$v,"* ]]; }; then V[$k]=$n; break; fi
+      done ;;
+    int)
+      read -r m lo hi <<< "$a"; V[$k]=$(get "$k")
+      { [[ ${V[$k]} =~ ^[0-9]{1,${#hi}}$ ]] && [ $((10#${V[$k]})) -ge "$lo" ] && [ $((10#${V[$k]})) -le "$hi" ]; } || err "$k" "${!m}" ;;
+    text)
+      V[$k]=$(get "$k"); textok "${V[$k]}" || err "$k" "${!a}" ;;
+    *)
+      # a pattern with the message of the device; with ? an empty value too. Without a message: checked by hand below
+      p=${t%\?}; [ -n "$a" ] && [ -n "${PAT[$p]-}" ] || continue
+      V[$k]=$(get "$k")
+      { [ "$p" != "$t" ] && [ -z "${V[$k]}" ]; } || [[ ${V[$k]} =~ ${PAT[$p]} ]] || err "$k" "${!a}" ;;
+  esac
+done
 
 # --- remote desktop
 V[HOSTNAME]=$(get HOSTNAME); [ -z "${V[HOSTNAME]}" ] && V[HOSTNAME]=$(hostname)
 hostok "${V[HOSTNAME]}" || err "HOSTNAME" "$V_HOSTNAME"
-V[DEFAULT_USER]=$(get DEFAULT_USER); [ -z "${V[DEFAULT_USER]}" ] || userok "${V[DEFAULT_USER]}" || err "DEFAULT_USER" "$V_USER"
-# the environment (empty = guessed, setup_kind in common.sh); the password remembered; waking the PC
-case "$(low "$(get SETUP)")" in domain|dominio) V[SETUP]=domain ;; workgroup|gruppo|nodomain) V[SETUP]=workgroup ;; *) V[SETUP]="" ;; esac
 # without a domain the field is the remote computer, and the message says so: there is no broker (#182)
 V[BROKER]=$(get BROKER)
 if [ -n "${V[BROKER]}" ] && ! hostportok "${V[BROKER]}"; then
@@ -103,39 +171,20 @@ if [ -n "${V[BROKER]}" ] && ! hostportok "${V[BROKER]}"; then
 fi
 V[BROKER_FALLBACK]=$(get BROKER_FALLBACK | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
 for t in ${V[BROKER_FALLBACK]}; do hostportok "$t" || err "BROKER_FALLBACK" "$V_FALLBACK $t"; done
-V[DOMAIN]=$(get DOMAIN); [ -z "${V[DOMAIN]}" ] || nameok "${V[DOMAIN]}" || err "DOMAIN" "$V_DOMAIN"
-V[REMEMBER_PASSWORD]=$(onoff "$(get REMEMBER_PASSWORD)")
-V[LIVE_PERSISTENCE]=$(onoff "$(get LIVE_PERSISTENCE)")
 V[WAKE_MAC]=$(get WAKE_MAC | tr 'A-F-' 'a-f:')
 [ -z "${V[WAKE_MAC]}" ] || [[ ${V[WAKE_MAC]} =~ ^([0-9a-f]{2}:){5}[0-9a-f]{2}$ ]] || err "WAKE_MAC" "$V_WAKE_MAC"
 V[CONNECTIONS]=$(get CONNECTIONS | tr -s " ,;" " " | sed "s/^ //; s/ $//")
 for t in ${V[CONNECTIONS]}; do hostportok "$t" || err "CONNECTIONS" "$V_CONNECTIONS $t"; done
-V[WAKE_WAIT]=$(get WAKE_WAIT)
-{ [[ ${V[WAKE_WAIT]} =~ ^[0-9]{1,3}$ ]] && [ $((10#${V[WAKE_WAIT]})) -ge 10 ] && [ $((10#${V[WAKE_WAIT]})) -le 600 ]; } || err "WAKE_WAIT" "$V_WAKE_WAIT"
-# spaces are allowed: a session collection is tsv://MS Terminal Services Plugin.1.<collection> (#76)
-RE_LBI='^[A-Za-z0-9._:/#= -]*$'
-V[LOAD_BALANCE_INFO]=$(get LOAD_BALANCE_INFO); [[ ${V[LOAD_BALANCE_INFO]} =~ $RE_LBI ]] || err "LOAD_BALANCE_INFO" "$V_COLLECTION"
-case "$(low "$(get TRANSPORT)")" in udp) V[TRANSPORT]=udp ;; tcp) V[TRANSPORT]=tcp ;; *) V[TRANSPORT]=auto ;; esac
-case "$(low "$(get RDP_AUTH)")" in ntlm) V[RDP_AUTH]=ntlm ;; kerberos) V[RDP_AUTH]=kerberos ;; *) V[RDP_AUTH]=negotiate ;; esac
-case "$(low "$(get RDP_CERT)")" in ignore) V[RDP_CERT]=ignore ;; verify) V[RDP_CERT]=verify ;; *) V[RDP_CERT]=tofu ;; esac
 V[RDP_GATEWAY]=$(get RDP_GATEWAY | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 # RD Gateway: a name or an address, optionally :port (1-65535; 443 when there is none)
 if [ -n "${V[RDP_GATEWAY]}" ] && ! hostportok "${V[RDP_GATEWAY]}"; then err "RDP_GATEWAY" "$V_RDP_GATEWAY ${V[RDP_GATEWAY]}"; fi
-case "$(low "$(get RDP_GATEWAY_USE)")" in detect|rileva|auto) V[RDP_GATEWAY_USE]=detect ;; *) V[RDP_GATEWAY_USE]=always ;; esac
-V[RDP_GFX]=$(get RDP_GFX); [[ ${V[RDP_GFX]} =~ ^[A-Za-z0-9:,]*$ ]] || err "RDP_GFX" "$V_GFX"
-V[RDP_KEYBOARD]=$(get RDP_KEYBOARD); [[ ${V[RDP_KEYBOARD]} =~ ^(0x[0-9a-fA-F]{8})?$ ]] || err "RDP_KEYBOARD" "$V_RDPKBD"
-V[RDP_EXTRA]=$(get RDP_EXTRA); [[ ${V[RDP_EXTRA]} =~ $EXTRARE ]] || err "RDP_EXTRA" "$V_EXTRA"
-case "$(low "$(get MULTIMON)")" in off|no|0) V[MULTIMON]=off ;; *) V[MULTIMON]=auto ;; esac
 # the screen (#183): native or WIDTHxHEIGHT; a scale of 100-200 in steps of 25, anything else auto
 V[DISPLAY_RESOLUTION]=$(low "$(get DISPLAY_RESOLUTION)" | tr -d ' ' | tr '*' 'x')
 case "${V[DISPLAY_RESOLUTION]}" in ""|native|nativa|auto) V[DISPLAY_RESOLUTION]=native ;; esac
 [ "${V[DISPLAY_RESOLUTION]}" = native ] || [[ ${V[DISPLAY_RESOLUTION]} =~ ^[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$ ]] || err "DISPLAY_RESOLUTION" "$V_RESOLUTION"
 case "$(get DISPLAY_SCALE | tr -d ' %')" in 100|125|150|175|200) V[DISPLAY_SCALE]=$(get DISPLAY_SCALE | tr -d ' %') ;; *) V[DISPLAY_SCALE]=auto ;; esac
-V[SESSION_THRESHOLD]=$(get SESSION_THRESHOLD)
-{ [[ ${V[SESSION_THRESHOLD]} =~ ^[0-9]{1,3}$ ]] && [ $((10#${V[SESSION_THRESHOLD]})) -ge 5 ] && [ $((10#${V[SESSION_THRESHOLD]})) -le 120 ]; } || err "SESSION_THRESHOLD" "$V_THRESHOLD"
 # closing the session from the device (0.3.6): FreeRDP's bar, a key combination in FreeRDP's form (lower case, the
 # modifiers in the order shift, ctrl, alt, super, then one key: "ctrl+alt+q"); Control, Win, Meta understood
-V[SESSION_BAR]=$(onoff "$(get SESSION_BAR)")
 ck=$(get SESSION_CLOSE_KEY | tr 'A-Z' 'a-z' | tr -d ' ')
 V[SESSION_CLOSE_KEY]=""
 if [ -n "$ck" ]; then
@@ -150,18 +199,14 @@ if [ -n "$ck" ]; then
     for x in shift ctrl alt super; do [[ $mods == *" $x "* ]] && V[SESSION_CLOSE_KEY]+="$x+"; done; V[SESSION_CLOSE_KEY]+=$key
   else err "SESSION_CLOSE_KEY" "$V_CLOSEKEY"; fi
 fi
-V[SHUTDOWN_SECS]=$(get SHUTDOWN_SECS)
-{ [[ ${V[SHUTDOWN_SECS]} =~ ^[0-9]{1,4}$ ]] && [ $((10#${V[SHUTDOWN_SECS]})) -le 3600 ]; } || err "SHUTDOWN_SECS" "$V_SHUTDOWN"
 
 # --- USB
-case "$(low "$(get USB_MODE)")" in disks|dischi) V[USB_MODE]=disks ;; auto) V[USB_MODE]=auto ;; list|elenco) V[USB_MODE]=list ;; *) V[USB_MODE]=all ;; esac
 V[USB_REDIRECT]=$(get USB_REDIRECT | tr -s ' ,;' ' ' | tr 'A-F' 'a-f' | sed 's/^ //; s/ $//')
 [[ ${V[USB_REDIRECT]} =~ ^([0-9a-f]{4}:[0-9a-f]{4}( [0-9a-f]{4}:[0-9a-f]{4})*)?$ ]] || err "USB_REDIRECT" "$V_USBLIST"
 V[USB_LOCAL]=$(get USB_LOCAL | tr -s ' ,;' ' ' | tr 'A-F' 'a-f' | sed 's/^ //; s/ $//')
 [[ ${V[USB_LOCAL]} =~ ^([0-9a-f]{4}:[0-9a-f]{4}( [0-9a-f]{4}:[0-9a-f]{4})*)?$ ]] || err "USB_LOCAL" "$V_USBLIST"
 
 # --- network
-case "$(low "$(get NETMODE)")" in static|statico) V[NETMODE]=static ;; *) V[NETMODE]=dhcp ;; esac
 V[IPADDR]=$(get IPADDR); V[NETMASK]=$(get NETMASK); V[GATEWAY]=$(get GATEWAY)
 V[DNS1]=$(get DNS1); V[DNS2]=$(get DNS2)
 if [ "${V[NETMODE]}" = static ]; then
@@ -191,7 +236,6 @@ V[REPORT_INTERVAL]=$(get REPORT_INTERVAL | tr -d ' '); [ -z "${V[REPORT_INTERVAL
 # manager sends over SSH (it is not a setting). Missing WireGuard settings are no error: VPN_ADDRESS is set per
 # device, and a device without it reports "settings incomplete" instead of refusing the whole central configuration
 cidrok(){ local a=${1%/*} p=${1#*/}; [ "$p" != "$1" ] && ipok "$a" && [[ $p =~ ^[0-9]{1,2}$ ]] && [ "$p" -le 32 ]; }
-case "$(low "$(get VPN)")" in wireguard|wg) V[VPN]=wireguard ;; openvpn|ovpn) V[VPN]=openvpn ;; tailscale|ts) V[VPN]=tailscale ;; *) V[VPN]=off ;; esac
 V[VPN_SERVER]=$(get VPN_SERVER | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 if [ -n "${V[VPN_SERVER]}" ] && ! hostportok "${V[VPN_SERVER]}"; then err "VPN_SERVER" "$V_VPN_SERVER ${V[VPN_SERVER]}"; fi
 V[VPN_SERVER_KEY]=$(get VPN_SERVER_KEY | tr -d '[:space:]')
@@ -217,7 +261,6 @@ BADSSID='["|\\]'
 [ -z "${V[WIFI_SSID]}" ] || { [ ${#V[WIFI_SSID]} -le 32 ] && ! [[ ${V[WIFI_SSID]} =~ $BADSSID ]]; } || err "WIFI_SSID" "$V_SSID"
 # the key already saved, valid only for the same network (a country change rewrites the file with it)
 OLDHEX=$(wifi_saved_psk "${V[WIFI_SSID]}")
-case "$(low "$(get WIFI_SECURITY)")" in peap) V[WIFI_SECURITY]=peap ;; tls|eap-tls) V[WIFI_SECURITY]=tls ;; *) V[WIFI_SECURITY]=psk ;; esac
 # Wi-Fi on without an adapter is not an error: a common configuration may enable Wi-Fi for every device,
 # and apply.sh simply does nothing on the wired-only ones. Enterprise (peap, tls) needs no key: the 802.1X settings below
 if [ "${V[WIFI]}" = on ]; then
@@ -252,9 +295,6 @@ done
 # --- 802.1X: on the cable (DOT1X, dot1x.sh) and for Wi-Fi Enterprise, one block of settings (lib/eap.sh). The password
 # lives ONLY in the TPM or a root-only file, like the Wi-Fi key; an empty one keeps the saved one. A missing password,
 # certificate or CA file is no error: the manager sends them later, and the device reports what is missing.
-case "$(low "$(get DOT1X)")" in peap) V[DOT1X]=peap ;; tls|eap-tls) V[DOT1X]=tls ;; *) V[DOT1X]=off ;; esac
-V[EAP_IDENTITY]=$(get EAP_IDENTITY); [ -z "${V[EAP_IDENTITY]}" ] || [[ ${V[EAP_IDENTITY]} =~ $EAP_IDRE ]] || err "EAP_IDENTITY" "$V_EAP_IDENTITY"
-V[EAP_ANONYMOUS]=$(get EAP_ANONYMOUS); [ -z "${V[EAP_ANONYMOUS]}" ] || [[ ${V[EAP_ANONYMOUS]} =~ $EAP_IDRE ]] || err "EAP_ANONYMOUS" "$V_EAP_ANONYMOUS"
 V[EAP_CA]=$(get EAP_CA)
 case "$(low "${V[EAP_CA]}")" in ''|system) V[EAP_CA]=system ;; *) [[ ${V[EAP_CA]} =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.crt$ ]] || err "EAP_CA" "$V_EAP_CA" ;; esac
 V[EAP_SERVER_NAME]=$(get EAP_SERVER_NAME | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
@@ -265,66 +305,42 @@ OLDEPW=$(head -1 "$(secret_path eap-password)" 2>/dev/null)
 { [ "${V[DOT1X]}" != off ] || { [ "${V[WIFI]}" = on ] && [ "${V[WIFI_SECURITY]}" != psk ]; }; } && ! command -v wpa_supplicant >/dev/null && err "DOT1X WIFI WIFI_SECURITY" "$V_NOWPA_8021X"
 
 # --- management
-V[DEVICE_GROUP]=$(get DEVICE_GROUP); [ -z "${V[DEVICE_GROUP]}" ] || [[ ${V[DEVICE_GROUP]} =~ ^[A-Za-z0-9._-]{1,64}$ ]] || err "DEVICE_GROUP" "$V_GROUP"
-V[MGMT_SHARE]=$(get MGMT_SHARE)
-[ -z "${V[MGMT_SHARE]}" ] || [[ ${V[MGMT_SHARE]} =~ $SHARERE ]] || err "MGMT_SHARE" "$V_SHARE"
 # account of the management folder: the user in the settings, the password ONLY in the TPM or a root-only file, like the
 # Wi-Fi key; an empty password keeps the saved one. DOMAIN\user, user@domain, or user (then the domain is DOMAIN).
 # Without MGMT_USER the file is left as it is (e.g. the smb.cred built into the image).
 CRED=$(secret_path smb.cred)
-V[MGMT_USER]=$(get MGMT_USER); [ -z "${V[MGMT_USER]}" ] || userok "${V[MGMT_USER]}" || err "MGMT_USER" "$V_MGMT_USER"
 MPW=$(sed -n 's/^MGMT_PASSWORD=//p' "$F" | head -1 | tr -d '\r')
 OLDPW=$(sed -n 's/^password=//p' "$CRED" 2>/dev/null | head -1)
 [ ${#MPW} -le 256 ] || err "MGMT_PASSWORD" "$V_MGMT_PASSWORD"
 [ -n "$MPW" ] && [ -z "${V[MGMT_USER]}" ] && err "MGMT_PASSWORD MGMT_USER" "$V_MGMT_NOUSER"
 [ -n "${V[MGMT_USER]}" ] && [ -z "$MPW" ] && [ -z "$OLDPW" ] && err "MGMT_USER" "$V_MGMT_NOPASSWORD"
-V[SECURITY_UPDATES]=$(onoff "$(get SECURITY_UPDATES)")
-V[TPM_SECRETS]=$(onoff "$(get TPM_SECRETS)")
-case "$(low "$(get UPDATE_FROM)")" in share|cartella|folder) V[UPDATE_FROM]=share ;; off|no|none|nessuno) V[UPDATE_FROM]=off ;; *) V[UPDATE_FROM]=github ;; esac
 # (without a folder, one named for the domain account: report.sh; the account may be only in the credentials
 # file, as on devices converted from another system, with no MGMT_USER)
 [ "${V[UPDATE_FROM]}" = share ] && [ -z "${V[MGMT_SHARE]}" ] && [ -z "${V[MGMT_USER]}" ] && [ ! -s "$CRED" ] && err "UPDATE_FROM MGMT_SHARE MGMT_USER" "$V_UPDATE_SHARE"
-V[UPDATE_GITHUB]=$(get UPDATE_GITHUB); [[ ${V[UPDATE_GITHUB]} =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || err "UPDATE_GITHUB" "$V_UPDATE_GITHUB"
-case "$(low "$(get UPDATE_KEY)")" in site|sito) V[UPDATE_KEY]=site ;; *) V[UPDATE_KEY]=any ;; esac
-case "$(low "$(get CONFIG_SIGNED)")" in required|on|yes|obbligatoria|richiesta) V[CONFIG_SIGNED]=required ;; *) V[CONFIG_SIGNED]=off ;; esac
 V[UPDATE_TO]=$(low "$(get UPDATE_TO)")
 case "${V[UPDATE_TO]}" in ''|latest|ultima|ultimo) V[UPDATE_TO]=latest ;; *) [[ ${V[UPDATE_TO]} =~ ^[0-9a-z._-]+$ ]] || err "UPDATE_TO" "$V_UPDATE_TO" ;; esac
 V[UPDATE_MAJOR]=$(low "$(get UPDATE_MAJOR)"); [ -z "${V[UPDATE_MAJOR]}" ] || [[ ${V[UPDATE_MAJOR]} =~ ^[0-9a-z._-]+$ ]] || err "UPDATE_MAJOR" "$V_UPDATE_TO"
 V[UPDATE_HOURS]=$(get UPDATE_HOURS | tr -d ' '); [ -z "${V[UPDATE_HOURS]}" ] || [[ ${V[UPDATE_HOURS]} =~ ^([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-4])$ ]] || err "UPDATE_HOURS" "$V_UPDATE_HOURS"
-V[SSH]=$(onoff "$(get SSH)")
-V[REMOTE_SCREEN]=$(onoff "$(get REMOTE_SCREEN)")
-case "$(low "$(get REMOTE_CONSENT)")" in ask|chiedi|vraag|on|yes) V[REMOTE_CONSENT]=ask ;; *) V[REMOTE_CONSENT]=off ;; esac
 V[ANON_STATS]=$(anon_level "$(get ANON_STATS)")
-V[CAMERA_H264]=$(onoff "$(get CAMERA_H264)")
-V[CAMERA_HWACCEL]=$(onoff "$(get CAMERA_HWACCEL)")
 case "$(low "$(get CAMERA_MAX)")" in 720*|hd) V[CAMERA_MAX]=720p ;; 1080*|fhd|fullhd) V[CAMERA_MAX]=1080p ;; max|massima|maximum) V[CAMERA_MAX]=max ;; *) V[CAMERA_MAX]=auto ;; esac
 
 # --- web button and kiosk page
-case "$(low "$(get WEB_BUTTON)")" in app|portale|portal) V[WEB_BUTTON]=app ;; browser|chrome|chromium) V[WEB_BUTTON]=browser ;; kiosk) V[WEB_BUTTON]=kiosk ;; *) V[WEB_BUTTON]=none ;; esac
-V[WEB_LABEL]=$(get WEB_LABEL); textok "${V[WEB_LABEL]}" || err "WEB_LABEL" "$V_WEBLABEL"
-V[WEB_URL]=$(get WEB_URL); [ -z "${V[WEB_URL]}" ] || urlok "${V[WEB_URL]}" || err "WEB_URL" "$V_WEBURL"
 case "${V[WEB_BUTTON]}" in app|browser) [ -n "${V[WEB_URL]}" ] || err "WEB_BUTTON WEB_URL" "$V_WEBURL_NEEDED" ;; esac
 V[WEB_ALLOW]=$(get WEB_ALLOW | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
 for t in ${V[WEB_ALLOW]}; do urlok "$t" || err "WEB_ALLOW" "$V_WEBALLOW $t"; done
-V[KIOSK_URL]=$(get KIOSK_URL); [ -z "${V[KIOSK_URL]}" ] || urlok "${V[KIOSK_URL]}" || err "KIOSK_URL" "$V_KIOSKURL"
 [ "${V[WEB_BUTTON]}" = kiosk ] && [ -z "${V[KIOSK_URL]}" ] && err "WEB_BUTTON KIOSK_URL" "$V_KIOSKURL_NEEDED"
-case "$(low "$(get BROWSER)")" in firefox|firefox-esr) V[BROWSER]=firefox ;; brave) V[BROWSER]=brave ;; chrome|google-chrome) V[BROWSER]=chrome ;; edge|microsoft-edge) V[BROWSER]=edge ;; *) V[BROWSER]=chromium ;; esac
 case "${V[BROWSER]}" in chrome|edge) [ "$(otr_arch)" = amd64 ] || err "BROWSER" "$V_BROWSER_ARCH" ;; esac
-V[KIOSK_RELOAD_MIN]=$(get KIOSK_RELOAD_MIN)
-{ [[ ${V[KIOSK_RELOAD_MIN]} =~ ^[0-9]{1,4}$ ]] && [ $((10#${V[KIOSK_RELOAD_MIN]})) -le 1440 ]; } || err "KIOSK_RELOAD_MIN" "$V_RELOAD"
 
 # --- power schedule
-V[POWER_ON_TIME]=$(get POWER_ON_TIME); [ -z "${V[POWER_ON_TIME]}" ] || [[ ${V[POWER_ON_TIME]} =~ $TIMERE ]] || err "POWER_ON_TIME" "$V_POWERON"
-V[POWER_OFF_TIME]=$(get POWER_OFF_TIME); [ -z "${V[POWER_OFF_TIME]}" ] || [[ ${V[POWER_OFF_TIME]} =~ $TIMERE ]] || err "POWER_OFF_TIME" "$V_POWEROFF"
 d=$(get POWER_ON_DAYS); [ -z "$(printf '%s' "$d" | tr -d '1-7 ,;')" ] || err "POWER_ON_DAYS" "$V_DAYS"
 V[POWER_ON_DAYS]=$(printf '%s' "$d" | tr -cd '1-7' | fold -w1 | sort -u | tr -d '\n'); [ -z "${V[POWER_ON_DAYS]}" ] && V[POWER_ON_DAYS]=1234567
 
 # --- look and language
-V[LANGUAGE]=$(low "$(get LANGUAGE)"); { [[ ${V[LANGUAGE]} =~ ^[a-z]{2}$ ]] && [ -f "$OTR/lang/${V[LANGUAGE]}.sh" ]; } || err "LANGUAGE" "$V_LANGUAGE"
-V[KEYBOARD]=$(get KEYBOARD); [[ ${V[KEYBOARD]} =~ ^[a-z][a-z0-9_-]{1,15}$ ]] || err "KEYBOARD" "$V_KEYBOARD"
-V[TITLE]=$(get TITLE); textok "${V[TITLE]}" || err "TITLE" "$V_TITLE"
-V[SUPPORT_TEXT]=$(get SUPPORT_TEXT); textok "${V[SUPPORT_TEXT]}" || err "SUPPORT_TEXT" "$V_SUPPORT"
-V[LOGO]=$(get LOGO); [[ ${V[LOGO]} =~ ^(/[A-Za-z0-9._/-]+\.png)?$ ]] || err "LOGO" "$V_LOGO"
+# of the image or of the management folder (#258); two letters with no file (a language of the folder not there yet,
+# or refused): English, so the rest of the settings is not rejected for it (report.sh says it in the events)
+V[LANGUAGE]=$(low "$(get LANGUAGE)"); LANGLOST=""
+if [[ ${V[LANGUAGE]} =~ ^[a-z]{2}$ ]]; then otr_lang_file "${V[LANGUAGE]}" >/dev/null || { LANGLOST=${V[LANGUAGE]}; V[LANGUAGE]=en; }
+else err "LANGUAGE" "$V_LANGUAGE"; fi
 for k in BG_TOP BG_BOTTOM; do V[$k]=$(get $k); [[ ${V[$k]} =~ ^#[0-9a-fA-F]{6}$ ]] || err "$k" "$V_COLOR $k"; done
 V[SETTINGS_PIN_SHA256]=$(low "$(get SETTINGS_PIN_SHA256)"); [[ ${V[SETTINGS_PIN_SHA256]} =~ ^([0-9a-f]{64}|pbkdf2-sha256:[0-9]{4,7}:[0-9a-f]{32}:[0-9a-f]{64})?$ ]] || err "SETTINGS_PIN_SHA256" "$V_PIN"
 
@@ -334,10 +350,14 @@ if [ -n "$E" ]; then printf '%s' "$E"; exit 1; fi
 if [ -n "$HEAL" ]; then
   H=$(mktemp); grep -vE "^($(printf '%s\n' $HEAL | sort -u | paste -sd '|'))=" "$F" > "$H"
   for k in $(printf '%s\n' $HEAL | sort -u); do echo "$k=$(sed -n "s/^$k=//p" "$OTR_DEFAULTS" | head -1 | tr -d '\r')" >> "$H"; done
-  OTR_HEALING="$(printf '%s\n' $HEAL | sort -u | paste -sd ' ')" "$BASH" "$0" "$H" ${PRINT:+--print}; r=$?; rm -f "$H"; exit $r
+  OTR_HEALING="$(printf '%s\n' $HEAL | sort -u | paste -sd ' ')" OTR_HEALING_KIOSK="$KIOSK" "$BASH" "$0" "$H" ${PRINT:+--print}; r=$?; rm -f "$H"; exit $r
 fi
-for k in SESSION_THRESHOLD SHUTDOWN_SECS KIOSK_RELOAD_MIN WAKE_WAIT; do V[$k]=$((10#${V[$k]})); done
+for k in "${SKEYS[@]}"; do [ "${KIND[$k]}" != int ] || V[$k]=$((10#${V[$k]})); done
 if [ -n "$PRINT" ]; then
+  # the kiosk account (wifi.sh checking before a try) needs only the answer valid or not: no value, no hash of a
+  # secret (a hash without salt is a password to guess offline)
+  # (OTR_HEALING_KIOSK: the second run that heals, started by this script; sudo drops it from the kiosk's environment)
+  [ -z "$KIOSK" ] && [ -z "${OTR_HEALING_KIOSK:-}" ] || exit 0
   for k in $(cfg_keys); do echo "$k=${V[$k]}"; done
   # secrets as a hash: central-apply.sh compares them, nobody can read them back (the kiosk user may run this)
   hs(){ [ -n "$1" ] && printf '%s' "$1" | sha256sum | cut -c1-64; }
@@ -353,7 +373,7 @@ fi
 # stored when its value differs from what the site file and the defaults already give (cfg_base), and dropped when it
 # no longer does. Before, the settings dialog sent every field back and the first Save froze all of them into the device
 # file: from then on a new site.conf (a newer image, the settings the manager writes) had no effect on that device, and a
-# value the site file had got wrong became the device's own (0.3.6, soso192, #201). ANON_STATS always: its presence says
+# value the site file had got wrong became the device's own (0.3.6, #201). ANON_STATS always: its presence says
 # the question of the first start was answered. Here-string, not a process substitution: this runs as root on a device
 # where /dev/fd may not be there (a chroot, an early boot), and a missing /dev/fd lost every stored key.
 mkdir -p "$OTR_ETC" 2>/dev/null
@@ -367,7 +387,7 @@ for k in $(cfg_keys); do
 done
 # A write that fails must be said, not swallowed: with a read-only or full filesystem (an ext4 that remounted itself
 # read-only after an I/O error, a full overlay) everything here failed and the script still ended with 0, so the dialog
-# said "settings saved" while nothing was on the disk and the settings came back as before at the next start. (soso192)
+# said "settings saved" while nothing was on the disk and the settings came back as before at the next start. (#201)
 T=$(mktemp "$OTR_ETC/.conf.XXXXXX" 2>/dev/null)
 if [ -z "$T" ]; then printf "$V_WRITE\n" "$OTR_ETC"; exit 1; fi
 # "true" closes the block: without it the status of the group is the status of the last test in the loop, which is false
@@ -408,6 +428,7 @@ if [ -n "${OTR_HEALING:-}" ]; then
   ev "settings: saved values not valid any more, back to the project default: $OTR_HEALING"
   printf "NOTE: $V_HEALED\n" "$OTR_HEALING"
 fi
+[ -z "$LANGLOST" ] || ev "settings: language $LANGLOST has no file on this device (not in the image, not in config\\lang of the management folder): English"
 if [ -n "$WKEYLOST" ]; then
   ev "settings: the Wi-Fi key of ${V[WIFI_SSID]} is not readable on this device (TPM: $(secret_mode)), other settings saved"
   printf "NOTE: $V_WIFIKEYLOST\n" "${V[WIFI_SSID]}"

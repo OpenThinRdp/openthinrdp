@@ -2,6 +2,9 @@
 # A string still in English here, or missing, is shown in English (lang/en.sh).
 
 # login form
+L_LANG_NAME="Nederlands"
+L_LANG_UNSIGNED="%s (niet ondertekend)"
+
 L_LOGIN_HEADING="Remote desktop inloggen"
 L_USER="Gebruiker"
 L_PASSWORD="Wachtwoord"
@@ -71,7 +74,7 @@ L_T_NET="Dit apparaat heeft geen netwerkverbinding: kabel niet ingeplugd, Wi-Fi 
 L_T_NOADDR="De kabel is aangesloten, maar in 2 minuten heeft het netwerk dit apparaat geen adres gegeven (DHCP).\nDe kabel is in orde: de netwerkapparatuur of de instellingen ervan zijn de oorzaak."
 L_T_DNS="De naam %s werd niet gevonden: de DNS servers geven geen antwoord\nof kennen de naam niet."
 L_T_BROKER="Het netwerk is actief, maar er is geen server die antwoord geeft\n(%s)."
-L_T_VM="De broker antwoorde maar de virtual machine van <b>%s</bis niet beschikbaar\n(uitgeschakeld, vastgelopen of aan het starten). Probeer het over een paar minuten opnieuw."
+L_T_VM="De broker antwoorde maar de virtual machine van <b>%s</b> is niet beschikbaar\n(uitgeschakeld, vastgelopen of aan het starten). Probeer het over een paar minuten opnieuw."
 L_T_OTHER="Fout %s. Probeer het opnieuw."
 L_T_UDP="The transport is set to UDP only, and UDP does not get through\n(firewall, VPN or a server without UDP 3389). With \"UDP, TCP if needed\" the session works over TCP."
 

@@ -101,7 +101,7 @@ screen**, **Logo and background...**, **Software version...**. Under it:
 **Export...** over the list writes every device with its state, addresses, hardware, peripherals and inventory to a
 CSV file Excel opens as a table (UTF-8, the list separator of your PC). **Manage groups... > Rules...** places the
 new devices by themselves: a device that is in no group goes to the group of the first rule it matches, by its
-network (`192.168.5.0/24`), its name (`CASSA*`) or its model (`*OptiPlex 3000*`). A device you moved by hand stays
+network (`192.168.5.0/24`), its name (`SHOP*`) or its model (`*OptiPlex 3000*`). A device you moved by hand stays
 where it is. The rules are applied by the manager of an administrator, and each move goes to the change log.
 
 ## Peripherals and inventory
@@ -140,6 +140,35 @@ common settings it lists the devices that would refuse them. Every save keeps a 
 </p>
 
 All the settings: [configuration.md](configuration.md).
+
+### Versions: compare and go back
+
+**Versions** on the settings page lists every state of the central configuration: a new version at every change
+(the settings, groups, languages, pictures, CAs, the update a device follows), and one copy of the day before kept
+whatever happens. Select one to see what differs from now, file by file and line by line; **Restore...** puts the whole
+`config\` of then back, and, if you tick it, the version of OpenThinRDP the devices followed then: almost a snapshot
+of the fleet. The history is encrypted and kept outside the management folder (a second copy where you choose, if
+you want one), so a folder deleted by mistake can be made again from it, or from a device that still has the last
+configuration.
+
+## Security: post-quantum and the certificates of the desktops
+
+**Settings > Security** holds what protects the way to the desktops:
+
+- **SSH to the devices**: the line says whether the manager reaches the devices with a post-quantum key exchange.
+  When the OpenSSH of Windows is too old for it, **Install post-quantum OpenSSH...** installs Microsoft's OpenSSH 10
+  (the signature of the package is checked first).
+- **Post-quantum TLS on the desktops**: **Read the desktops** shows which Windows have ML-KEM and whether it is on;
+  **On one VM (test)...** turns it on for one; **Enable via GPO** turns it on for all of them, at once on the running
+  ones and through the policy after every restart; **Undo (GPO)** takes it back. Older clients keep connecting.
+- **Bind the RDP certificates**: Windows desktops get a certificate from your CA but keep using their self-signed one
+  for RDP until it is bound. The manager binds it on every desktop and can install a small task that binds again
+  after every renewal. Without an enterprise CA, **Create the manager's own CA for RDP** makes one, and the Health Center
+  renews the certificate of a desktop from it.
+- **WireGuard post-quantum key...** (on a device with `VPN=wireguard`): a pre-shared key for that device, with the
+  lines to add to the server.
+
+What is post-quantum and how it was measured: [post-quantum.md](post-quantum.md).
 
 ## Updates: a few devices first, then all, and back when something breaks
 
@@ -398,6 +427,7 @@ Cluster Manager, Hyper-V Manager, Server Manager, SQL Server Management Studio a
 | **DNS** | every DNS server answers and how fast, every server name resolves to one address of its own and back (a storage or APIPA address registered under the name is the classic way of losing seconds at every connection), reverse lookups that are slow, reverse zones for the networks of the servers |
 | **SQL AlwaysOn** (when configured) | the listener and the primary, every replica connected and healthy, every database synchronized (or synchronizing on an asynchronous replica) and not suspended, the SQL services of every replica, the same active logins and SQL Agent jobs on every replica (AlwaysOn copies databases, not logins), failed jobs of the last 3 days, Windows-only authentication on one replica, the last full backup of every database |
 | **Hyper-V host, more** | network adapters (up, speed, driver and its date; a driver different from the other node is said), the UPS or battery when Windows sees one (on battery = a problem), the cluster volumes reachable from this node, the vTPM guardian keys |
+| **Desktops: their RDP certificate** (VMs of the broker that are running) | self-signed (an error once `RDP_CERT=verify` reaches their devices), expiring in 30 days (an error in 7), expired, a newer certificate of the CA on the VM than the one RDP uses, a name the device connects with that the certificate does not cover; the TLS key exchange each desktop answers with (post-quantum or classic). Repairs: *Bind the RDP certificate*, or *Renew* from the CA of the manager |
 | **Remote Desktop Gateway, RD Web** (on any server that has them) | the gateway service, its certificate (found, expired, expiring in 30 days), at least one connection and one resource authorization policy, port 443 answering, the failed connections of the last 24 hours; RD Web: the web server running |
 | **Devices** | ping, the TCP ports given, an SMB share, Wake-on-LAN; a device that is the file share witness of a cluster says so, and the state of the witness |
 | **Custom checks** | your own scripts, on the servers you choose (below) |

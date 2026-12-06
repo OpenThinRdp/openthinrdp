@@ -19,6 +19,10 @@ fi
 systemctl is-active -q bluetooth || { systemctl start bluetooth 2>/dev/null; sleep 1; }
 macok(){ [[ $1 =~ ^([0-9A-F]{2}:){5}[0-9A-F]{2}$ ]]; }
 m=$(echo "${2:-}" | tr 'a-f' 'A-F')
+# pairing and removing come from the settings, behind their PIN: for the kiosk account the PIN typed, on stdin (5)
+case "$1" in pair|remove)
+  if otr_from_kiosk; then IFS= read -r PIN || PIN=""; otr_pin_check "$PIN" || exit 5; fi ;;
+esac
 case "$1" in
   scan)
     rfkill unblock bluetooth 2>/dev/null; bluetoothctl power on >/dev/null 2>&1

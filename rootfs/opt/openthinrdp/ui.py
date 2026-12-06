@@ -649,6 +649,8 @@ if MODE == 'wifi':
         if k: T[k] = v.replace('\\n', '\n')
     t = lambda k, *a: (T.get(k, k) % a) if a else T.get(k, k)
     WIFI = ['sudo', '-n', '/opt/openthinrdp/wifi.sh']
+    # the PIN of the settings as typed in the kiosk (empty without one): wifi.sh checks it again before it saves
+    PIN = T.pop('pinvalue', '')
     card.set_size_request(dp(min(760, SW - 40)), dp(min(660, SH - 40))); card.set_spacing(dp(12))
     if sp: mid.remove(sp)
     card.pack_start(left_label(t('heading'), 'heading'), False, False, 0)
@@ -752,7 +754,7 @@ if MODE == 'wifi':
         def run():
             out = 'result busy'
             try:
-                p = subprocess.run(WIFI + ['forget'], input=n['ssid'] + '\n', capture_output=True, text=True, timeout=60)
+                p = subprocess.run(WIFI + ['forget'], input=n['ssid'] + '\n' + PIN + '\n', capture_output=True, text=True, timeout=60)
                 out = ([l for l in p.stdout.splitlines() if l.startswith('result ')] or [out])[-1]
             except Exception:
                 pass
@@ -761,7 +763,7 @@ if MODE == 'wifi':
                 if out.split()[1:2] == ['forgotten']:
                     state['msg'] = (t('forgotten', n['ssid']), 'result-ok'); code = 0; bfg.hide(); state['net'] = None; sel.set_text(t('choose')); scan()
                 else:
-                    say(t('busy'), 'result-err'); busy(False)
+                    say(t('pin') if out.split()[1:2] == ['pin'] else t('busy'), 'result-err'); busy(False)
                 return False
             GLib.idle_add(after)
         threading.Thread(target=run, daemon=True).start()
@@ -775,7 +777,7 @@ if MODE == 'wifi':
             out = 'result timeout'
             try:
                 p = subprocess.Popen(WIFI + ['connect'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-                p.stdin.write(n['ssid'] + '\n' + pw + '\n'); p.stdin.close()
+                p.stdin.write(n['ssid'] + '\n' + pw + '\n' + PIN + '\n'); p.stdin.close()
                 for l in p.stdout:
                     l = l.strip()
                     if l.startswith('step '): GLib.idle_add(lambda s=l[5:]: say(t('step_' + s, n['ssid']), 'result-busy') and False)
@@ -819,6 +821,7 @@ if MODE == 'bt':
         if k: T[k] = v.replace('\\n', '\n')
     t = lambda k: T.get(k, k)
     BT = ['sudo', '-n', '/opt/openthinrdp/bt.sh']
+    PIN = T.pop('pinvalue', '')   # the PIN of the settings as typed (empty without one): bt.sh checks it again
     card.set_size_request(dp(min(640, SW - 40)), dp(min(560, SH - 40))); card.set_spacing(dp(12))
     if sp: mid.remove(sp)
     card.pack_start(left_label(t('heading'), 'heading'), False, False, 0)
@@ -858,7 +861,7 @@ if MODE == 'bt':
         if not row: return
         busy(True); say(t('scanning') if what == 'pair' else '', 'result-busy')
         def run():
-            r = subprocess.run(BT + [what, row.mac], capture_output=True, text=True)
+            r = subprocess.run(BT + [what, row.mac], input=PIN + '\n', capture_output=True, text=True)
             def done():
                 if r.returncode == 0: scan(); say(t('ok'), 'result-ok')
                 else: busy(False); say(t('fail'), 'result-err')
@@ -915,7 +918,7 @@ card.set_size_request(dp(min(400, SW - 40)), dp(-1))
 lg = picture(A.logo, 240, 90) if A.logo and not sp else None
 if lg: lg.set_margin_bottom(dp(4)); card.pack_start(lg, False, False, 0)
 card.pack_start(label(A.heading, 'heading'), False, False, 4)
-# several computers (a workgroup with CONNECTIONS): which one, above the user; the choice goes to /tmp/kiosk.host
+# several computers (a workgroup with CONNECTIONS): which one, above the user; the choice goes to /run/openthinrdp/kiosk/kiosk.host
 hosts = [h for h in A.hosts.split('|') if h]
 if len(hosts) > 1:
     eh = Gtk.ComboBoxText()
@@ -932,7 +935,7 @@ if A.note: card.pack_start(label(A.note, 'note', chars=46), False, False, 2)
 def sign_in(*_):
     if ep.get_text():
         if len(hosts) > 1:
-            with open('/tmp/kiosk.host', 'w') as f: f.write(eh.get_active_id() or hosts[0])
+            with open('/run/openthinrdp/kiosk/kiosk.host', 'w') as f: f.write(eh.get_active_id() or hosts[0])
         leave(10, eu.get_text().strip() + "|" + ep.get_text() + "|")   # trailing | as the yad form: kiosk.sh strips it
     else:
         ep.grab_focus()

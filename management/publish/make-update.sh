@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build and sign an update package for the thin clients, and publish it in the management folder.
-#   make-update.sh -v <version> [-m <manager folder>] [-k <gpg key id>] [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>]
+#   make-update.sh -v <version> [-m <manager folder>] [-k <gpg key id>] [-q <ML-DSA key PEM>] [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>]
 #     -m  optional: the manager as released (build-release.ps1 of its own repository), in a zip of this version with
 #         MANIFEST.txt signed with -k, for the managers up to 0.2.27, which update themselves from the release of the
 #         devices. Since 1.0.0 the manager has releases of its own (publish-manager.sh of its repository)
@@ -14,6 +14,10 @@
 #         Without -k nothing is signed here: out/update-<version>/LATEST.txt is signed by the manager with the key
 #         kept in its vault (OpenThinRDP-Manager.exe -Sign <path>\LATEST.txt, or Vault > Sign an update), so the
 #         signing key never sits on the build machine.
+#     -q  with -k: the ML-DSA-65 private key (PEM of OpenSSL, make-mldsa-key.sh) that writes LATEST.txt.mldsa too,
+#         the post-quantum signature (sign-mldsa.sh, docs/management.md#post-quantum-signatures). With the project
+#         key (-k) it must be the key of rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem when that file
+#         is there; your own key for your own packages. Needs OpenSSL 3.5 or later (Debian 13)
 #     -f  ship the FreeRDP with UDP of image/freerdp/freerdp.conf (out/freerdp/<commit>, made by image/build.sh
 #         or image/freerdp/build-debs.sh): devices get it when it is newer than theirs. Every architecture built
 #         goes in debs/<architecture>/: amd64 (needed), arm64 when out/freerdp/<commit>-arm64 is there
@@ -23,19 +27,31 @@
 #     -s  site folder to ship too (site.conf, logos, ca/, update-key.asc, authorized_keys). Never in a release
 #     -o  management folder (mounted, e.g. /mnt/thinclients): the package goes to <folder>/updates.
 #         Without -o the result stays in out/update-<version>/.
-# A release (UPDATE_FROM=github) = the 4 files of out/update-<version>/ (package, manager zip, LATEST.txt and its
-# signature) attached to a GitHub release that is not
+# A release (UPDATE_FROM=github) = the files of out/update-<version>/ (package, manager zip, LATEST.txt and its
+# signatures) attached to a GitHub release that is not
 # a pre-release, signed with the project key:
-#   make-update.sh -v 0.1.1 -k <project key> -f      (or without -k, then -Sign in the manager)
+#   make-update.sh -v 0.1.1 -k <project key> -q <project ML-DSA key> -f      (or without -k, then -Sign in the manager)
 #   gh release create v0.1.1 out/update-0.1.1/* --title "OpenThinRDP 0.1.1" --notes "..."
 # With -o the index also goes to <folder>/updates/versions/<version>.txt (devices set to that version: UPDATE_TO).
 # Needs: bash, tar, gzip, sha256sum, python3 (the zip), gpg (Linux, WSL, or Git Bash with Gpg4win).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
-V=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; MDIR=""; ACERT=""
-while getopts "v:m:k:a:fd:s:o:" o; do
-  case $o in v) V=$OPTARG ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; *) exit 2 ;; esac
+V=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; MDIR=""; ACERT=""; PQK=""
+while getopts "v:m:k:q:a:fd:s:o:" o; do
+  case $o in v) V=$OPTARG ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; *) exit 2 ;; esac
 done
+# the post-quantum key: only with -k (without -k the manager signs both), and readable before anything is built
+PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
+if [ -n "$PQK" ]; then
+  [ -n "$KEY" ] || { echo "-q needs -k: without -k, the manager signs LATEST.txt with both keys of its vault"; exit 2; }
+  [ -f "$PQK" ] || { echo "the ML-DSA key $PQK is missing (-q)"; exit 2; }
+fi
+# a release of the project (signed with the project key) always carries its post-quantum signature: a manager or a
+# device that saw one refuses a newer release without it
+if [ -n "$KEY" ] && [ -z "$PQK" ] && [ -f "$PQPUB" ] &&
+   gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | grep -q '^fpr:.*:8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF:'; then
+  echo "signed with the project key: -q <project ML-DSA key> is needed too (LATEST.txt.mldsa)"; exit 2
+fi
 if [ -n "$FRDP" ]; then
   . "$ROOT/image/freerdp/freerdp.conf"
   FRDP=""   # "<architecture>:<folder>" of every FreeRDP build to ship
@@ -84,7 +100,7 @@ if [ -n "$DEBS" ]; then mkdir -p "$STAGE/debs"; cp "$DEBS"/*.deb "$STAGE/debs/";
 for x in $FRDP; do mkdir -p "$STAGE/debs/${x%%:*}"; cp "${x#*:}"/*.deb "$STAGE/debs/${x%%:*}/"; done
 if [ -n "$SITE" ]; then
   mkdir -p "$STAGE/site"
-  for f in site.conf logo.png splash.png update-key.asc authorized_keys; do [ -f "$SITE/$f" ] && cp "$SITE/$f" "$STAGE/site/"; done
+  for f in site.conf logo.png splash.png update-key.asc update-key-mldsa.pem authorized_keys; do [ -f "$SITE/$f" ] && cp "$SITE/$f" "$STAGE/site/"; done
   if ls "$SITE"/ca/*.crt >/dev/null 2>&1; then mkdir -p "$STAGE/site/ca"; cp "$SITE"/ca/*.crt "$STAGE/site/ca/"; fi
 fi
 # Unix line endings and modes, whatever the checkout did
@@ -154,6 +170,15 @@ if [ -z "$KEY" ]; then
 fi
 gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$OUT/LATEST.txt.sig" "$OUT/LATEST.txt"
 gpg --batch --verify "$OUT/LATEST.txt.sig" "$OUT/LATEST.txt"
+# the post-quantum signature (-q): signed by the project key, it must be the ML-DSA key the devices have
+ISPROJ=""; PFP=$(gpg --batch --with-colons --show-keys "$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')
+[ -n "$PFP" ] && gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | awk -F: '/^fpr/{print $10}' | grep -qx "$PFP" && ISPROJ=1
+if [ -n "$PQK" ]; then
+  "$HERE/sign-mldsa.sh" "$PQK" "$OUT/LATEST.txt" $([ -n "$ISPROJ" ] && [ -f "$PQPUB" ] && echo "$PQPUB")
+else
+  rm -f "$OUT/LATEST.txt.mldsa"
+  [ -n "$ISPROJ" ] && [ -f "$PQPUB" ] && echo "WARNING: LATEST.txt has no post-quantum signature (-q): devices with the project ML-DSA key that had one refuse this release until LATEST.txt.mldsa is added"
+fi
 echo "package ready in $OUT"
 [ -z "$DEST" ] && exit 0
 mkdir -p "$DEST/updates"
@@ -162,8 +187,10 @@ cp "$OUT/$F" "$DEST/updates/"
 [ "$(sha256sum "$DEST/updates/$F" | cut -c1-64)" = "$H" ] || { echo "the copy in $DEST/updates is not intact"; exit 1; }
 # the index of this version too, for the devices set to it (UPDATE_TO=<version>: pilot groups, going back)
 mkdir -p "$DEST/updates/versions"
-cp "$OUT/LATEST.txt.sig" "$DEST/updates/versions/$V.txt.sig"; cp "$OUT/LATEST.txt" "$DEST/updates/versions/$V.txt"
-cp "$OUT/LATEST.txt.sig" "$DEST/updates/"; cp "$OUT/LATEST.txt" "$DEST/updates/"
+# (a post-quantum signature of before never stays next to a new index: the devices would refuse the pair)
+pqput(){ if [ -f "$OUT/LATEST.txt.mldsa" ]; then cp "$OUT/LATEST.txt.mldsa" "$1"; else rm -f "$1"; fi; }
+cp "$OUT/LATEST.txt.sig" "$DEST/updates/versions/$V.txt.sig"; pqput "$DEST/updates/versions/$V.txt.mldsa"; cp "$OUT/LATEST.txt" "$DEST/updates/versions/$V.txt"
+cp "$OUT/LATEST.txt.sig" "$DEST/updates/"; pqput "$DEST/updates/LATEST.txt.mldsa"; cp "$OUT/LATEST.txt" "$DEST/updates/"
 # keep the last 3 packages, and every package a device is set to (UPDATE_TO in config\)
 KEEP=$(sed -n 's/^UPDATE_TO=\([0-9A-Za-z._-]*\).*/openthinrdp-update-\1.tar.gz/p' "$DEST"/config/*.conf 2>/dev/null | tr -d '\r' | sort -u)
 ls -t "$DEST"/updates/openthinrdp-update-*.tar.gz | tail -n +4 | while read -r p; do

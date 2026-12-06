@@ -2,6 +2,9 @@
 # Strings with %s are printf formats. Markup: <b>bold</b>, <small>small</small>, \n new line.
 
 # login form
+L_LANG_NAME="Deutsch"
+L_LANG_UNSIGNED="%s (nicht signiert)"
+
 L_LOGIN_HEADING="Anmeldung am Remotedesktop"
 L_USER="Benutzer"
 L_PASSWORD="Kennwort"

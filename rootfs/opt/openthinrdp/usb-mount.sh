@@ -18,10 +18,14 @@ LABEL=$(blkid -o value -s LABEL "$DEV" 2>/dev/null | tr -c 'A-Za-z0-9._-' '_' | 
 MP="/media/$LABEL"
 grep -q " $MP " /proc/mounts && MP="/media/$LABEL-$1"
 KU=$(id -u "$OTR_KIOSK_USER" 2>/dev/null || echo 1000); KG=$(id -g "$OTR_KIOSK_USER" 2>/dev/null || echo 1000)
+# only the file systems of sticks, disks and discs, and never a program, a device node or a set-user-ID file from them
+# (a stick formatted ext4 with a root shell on it would be root for anyone at the device)
+SAFE=nosuid,nodev,noexec
 case "$TYPE" in
-  vfat|exfat) OPT="uid=$KU,gid=$KG,umask=022,utf8,flush" ;;
-  ntfs|ntfs3) TYPE=ntfs3; OPT="uid=$KU,gid=$KG,umask=022" ;;
-  *)          OPT="" ;;
+  vfat|exfat)  OPT="$SAFE,uid=$KU,gid=$KG,umask=022,utf8,flush" ;;
+  ntfs|ntfs3)  TYPE=ntfs3; OPT="$SAFE,uid=$KU,gid=$KG,umask=022" ;;
+  iso9660|udf) OPT="$SAFE,ro" ;;
+  *)           ev "USB storage $1 ($TYPE, $LABEL) not mounted: only FAT, exFAT, NTFS and discs (ISO 9660, UDF)"; exit 0 ;;
 esac
 mkdir -p "$MP"
 # systemd-mount: the mount lives outside udev and goes away by itself when the stick is removed

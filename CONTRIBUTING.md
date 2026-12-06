@@ -30,8 +30,14 @@ Remove from logs and screenshots what you do not want public: domain, server nam
    For the image: `image/build.sh` and a try in a VM or on a device ([docs/building.md](docs/building.md)).
 5. Describe in the pull request what you tested and on what.
 
-Translations are welcome: one file in `rootfs/opt/openthinrdp/lang/` and one in `lang\` of the [manager](https://github.com/OpenThinRdp/openthinrdp-manager)
-(see the comments at the top of the English files).
+Translations are welcome: one file in `rootfs/opt/openthinrdp/lang/` for the devices and one in `lang\` of the
+[manager](https://github.com/OpenThinRdp/openthinrdp-manager), each a copy of the English one with the right sides
+translated (see the comments at the top of the English files). You can try yours without building anything: in the
+manager, *Settings > The site > Add a language for the devices* puts the device file in the management folder, and a
+manager file in its own `lang\` folder appears in its language list, both marked *not signed*. The files are read
+as text, never run, and checked: [the rules](docs/configuration.md#languages). To give it to everybody, open a
+*Translation* issue and drag into it a `.zip` with the files (*Settings > The site > Send to the project* of the manager
+makes it; GitHub takes no `.sh` or `.psd1` attachments), or send a pull request.
 
 By contributing you agree that your contribution is licensed under the GNU GPL version 3 or later, like the project.
 Please follow the [code of conduct](CODE_OF_CONDUCT.md).

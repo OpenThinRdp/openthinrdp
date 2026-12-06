@@ -3,6 +3,9 @@
 # To add a language: copy this file to lang/<code>.sh, translate the right side, set LANGUAGE=<code>.
 
 # login form
+L_LANG_NAME="简体中文"
+L_LANG_UNSIGNED="%s（未签名）"
+
 L_LOGIN_HEADING="远程桌面登录"
 L_USER="用户名"
 L_PASSWORD="密码"

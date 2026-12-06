@@ -2,7 +2,16 @@
 # Boot service (openthinrdp-boot.service): bring the system to a known state from the settings.
 # Runs in parallel with the automatic login: nothing here may be needed before the login form.
 . /opt/openthinrdp/lib/common.sh
+otr_krun     # the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
 mkdir -p "$OTR_LIB" "$OTR_LOG"; touch "$OTR_EVENTS" "$OTR_LOG/session-hang.log"; chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
+
+# The live system gives its user sudo for everything (live-config, /etc/sudoers.d/live and the group sudo): never the
+# kiosk account. The image boots with noroot since 0.4.0; a stick with persistence made before keeps the file.
+if grep -qs "^$OTR_KIOSK_USER[[:space:]]" /etc/sudoers.d/live; then
+  sed -i "/^$OTR_KIOSK_USER[[:space:]]/d" /etc/sudoers.d/live; grep -q '[^[:space:]]' /etc/sudoers.d/live || rm -f /etc/sudoers.d/live
+  ev "security: the sudo of the live system taken away from the $OTR_KIOSK_USER account"
+fi
+id -nG "$OTR_KIOSK_USER" 2>/dev/null | tr ' ' '\n' | grep -qx sudo && gpasswd -d "$OTR_KIOSK_USER" sudo >/dev/null 2>&1
 
 # A new device (installer, live system) is called "thinclient": it gets a name of its own from the MAC address of
 # its network card, so devices installed from the same image do not report over each other in the management

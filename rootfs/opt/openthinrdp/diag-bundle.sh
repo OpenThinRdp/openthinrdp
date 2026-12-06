@@ -11,9 +11,14 @@
 # An automatic one (watchdog, power-off) at most once an hour.
 . /opt/openthinrdp/lib/common.sh
 R=${1:-requested}; [[ $R =~ ^[a-z-]{1,20}$ ]] || R=requested
+# the kiosk account (sudo) only for its two reasons, the button at most once a minute
+if otr_from_kiosk; then case $R in device|watchdog) ;; *) R=device ;; esac; fi
 D=$OTR_LIB/diag; mkdir -p "$D"; chmod 700 "$D"
 if [ "$R" = watchdog ] || [ "$R" = power-off ]; then
   [ -n "$(find "$D" -maxdepth 1 -name "*-$R.tar.gz" -mmin -60 2>/dev/null | head -1)" ] && exit 0
+fi
+if [ "$R" = device ] && otr_from_kiosk; then
+  [ -n "$(find "$D" -maxdepth 1 -name "*-device.tar.gz" -mmin -1 2>/dev/null | head -1)" ] && exit 0
 fi
 H=$(hostname); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 # a setting with a secret in its name: its value removed
@@ -29,7 +34,8 @@ redact(){ sed -E 's/^([A-Z0-9_]*(PASSWORD|PSK|PIN|SECRET|PRIVATE|TOKEN)[A-Z0-9_]
 for f in "$OTR_EVENTS" "$OTR_LOG/session-hang.log" "$OTR_LOG/last-session.log" "$OTR_LIB/update/status" /run/openthinrdp-status.txt; do
   [ -s "$f" ] && tail -c 3000000 "$f" > "$T/$(basename "$f")"
 done
-[ -s /tmp/kiosk.log ] && tail -c 3000000 /tmp/kiosk.log > "$T/kiosk-session-now.log"
+# (written by the kiosk: read with its rights, kread)
+[ -s "$OTR_KRUN/kiosk.log" ] && kread kiosk.log 3000000 > "$T/kiosk-session-now.log"
 for f in $(ls -t "$OTR_LOG"/update-*.log 2>/dev/null | head -2); do tail -c 500000 "$f" > "$T/$(basename "$f")"; done
 journalctl -b 0 -q --no-pager -o short-iso 2>/dev/null | tail -n 5000 > "$T/journal-this-start.txt"
 journalctl -b -1 -q --no-pager -o short-iso 2>/dev/null | tail -n 5000 > "$T/journal-previous-start.txt"

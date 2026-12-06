@@ -67,6 +67,9 @@ cp -a --no-preserve=ownership rootfs/. /
 chmod 755 $OTR/*.sh; chmod 0440 /etc/sudoers.d/openthinrdp
 # files of the system owned by the kiosk account (some ISOs, built from a copied cache): back to root (0.3.11)
 bash $OTR/fix-owners.sh || log "fix-owners.sh failed (code $?)"
+# the directory of the files the kiosk writes for root (0.4.0): made at boot, made here too for the session that
+# restarts after this update without a new boot
+bash -c ". /opt/openthinrdp/lib/common.sh; otr_krun" || log "the directory of the kiosk could not be made"
 # files of older versions that were renamed or dropped
 rm -f /etc/udev/rules.d/60-openthinrdp-link-up.rules   # 0.1.8: 90-openthinrdp-net.rules
 # /etc/skel only reaches new accounts: the kiosk account gets its Openbox settings here
@@ -91,6 +94,7 @@ if [ -d site ]; then
   # the boot splash follows by itself (branding.sh splash, at the next report): it rebuilds the initramfs
   ls site/ca/*.crt >/dev/null 2>&1 && { mkdir -p /etc/openthinrdp/ca; install -m644 site/ca/*.crt /etc/openthinrdp/ca/; }
   [ -f site/update-key.asc ] && install -m644 site/update-key.asc /etc/openthinrdp/update-key.asc
+  [ -f site/update-key-mldsa.pem ] && install -m644 site/update-key-mldsa.pem /etc/openthinrdp/update-key-mldsa.pem
   [ -f site/authorized_keys ] && install -m644 site/authorized_keys /etc/openthinrdp/authorized_keys
 fi
 # the project's boot picture on its own dark card (0.3.6), for light background colours (otr_splash): only next to

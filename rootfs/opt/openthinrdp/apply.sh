@@ -70,7 +70,7 @@ done
 if ! cmp -s "$NEW" $OLD; then
   # a file of its own next to it, then mv: a copy straight over the file leaves it truncated if the power goes off
   # mid-copy (the device switches itself off after a session, and a half-written interfaces file means no network at the
-  # next start). mv within one directory is a rename. (0.3.6, soso192; the copy on disk before the rename)
+  # next start). mv within one directory is a rename. (0.3.6, #201; the copy on disk before the rename)
   if install -m 644 "$NEW" "$OLD.new" 2>/dev/null && { sync "$OLD.new" 2>/dev/null; mv -f "$OLD.new" "$OLD" 2>/dev/null; }; then
     sync -f "$OLD" 2>/dev/null
   else rm -f "$OLD.new"; ev "network: /etc/network/interfaces could not be written (read-only filesystem?): the settings are not in use"; fi
@@ -174,6 +174,8 @@ if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then
   fi
 fi
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\nAuthorizedKeysFile %s\nAllowUsers otradmin\n' "$OTR_ETC/authorized_keys" > $S.new
+# SSH_PQ_ONLY=on (0.4.0): no classic key exchange at all. Off, OpenSSH 10 still takes ML-KEM with every client that has it
+[ "$(cfg SSH_PQ_ONLY)" = on ] && echo 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com' >> $S.new
 SC=0; cmp -s $S.new $S || { mv -f $S.new $S; SC=1; }; rm -f $S.new
 secret_sshd_hostkeys && SC=1
 if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then

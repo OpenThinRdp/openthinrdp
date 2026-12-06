@@ -2,7 +2,8 @@
 # Browser policies from the settings (root: from save-config.sh, at build time, and after browser-install.sh).
 #   WEB_BUTTON=app      only WEB_URL and the sites in WEB_ALLOW can be opened
 #   browser, kiosk      free browsing (a kiosk page may load other sites)
-# Always: no sign-in, no sync, no extensions, no downloads, no developer tools, no guest or private windows.
+# Always: no sign-in, no sync, no extensions, no downloads, no developer tools, no guest or private windows, no
+# file:// pages (the files of the device) and no file dialogs.
 # The same rules for every browser that can be chosen (BROWSER): Chromium, Brave, Chrome and Edge read the same
 # JSON, each from its own folder; Firefox ESR has its own format. The URLs are validated by save-config.sh (no quotes
 # or backslashes), so they can go into JSON as they are.
@@ -11,6 +12,8 @@
 . /opt/openthinrdp/lib/common.sh
 origin(){ echo "$1" | sed -E 's#^(https?://[^/]+).*#\1#'; }
 APP=0; [ "$(cfg WEB_BUTTON)" = app ] && [ -n "$(cfg WEB_URL)" ] && APP=1
+# the policy written first in a file of its own (mktemp), never a fixed name in /tmp the kiosk could have made first
+PJ=$(mktemp); trap 'rm -f "$PJ"' EXIT
 # put FILE: written only when it changed
 put(){ mkdir -p "$(dirname "$1")"
   if cmp -s "$1.new" "$1"; then rm -f "$1.new"; else chmod 644 "$1.new"; mv -f "$1.new" "$1"; fi; }
@@ -21,9 +24,14 @@ put(){ mkdir -p "$(dirname "$1")"
     printf '  "URLAllowlist": ["%s"' "$(origin "$(cfg WEB_URL)")"
     for u in $(cfg WEB_ALLOW); do printf ', "%s"' "$u"; done
     echo ', "chrome://print"],'
+  else
+    # free browsing, never the files of the device (the settings, the logs) nor the pages of the browser itself
+    echo '  "URLBlocklist": ["file://*", "view-source:*", "chrome://*", "edge://*", "brave://*"],'
+    echo '  "URLAllowlist": ["chrome://print", "chrome://newtab", "chrome://new-tab-page", "edge://newtab", "brave://newtab"],'
   fi
   [ -n "$(cfg WEB_URL)" ] && printf '  "HomepageLocation": "%s",\n  "HomepageIsNewTabPage": false,\n' "$(cfg WEB_URL)"
   cat <<'J'
+  "AllowFileSelectionDialogs": false,
   "BrowserSignin": 0,
   "SyncDisabled": true,
   "BrowserGuestModeEnabled": false,
@@ -48,11 +56,11 @@ put(){ mkdir -p "$(dirname "$1")"
   "ShowRecommendationsEnabled": false
 }
 J
-} > /tmp/otr-policy.json
+} > "$PJ"
 for d in /etc/chromium/policies/managed /etc/brave/policies/managed /etc/opt/chrome/policies/managed /etc/opt/edge/policies/managed; do
-  mkdir -p "$d"; cp /tmp/otr-policy.json "$d/openthinrdp.json.new"; put "$d/openthinrdp.json"
+  mkdir -p "$d"; cp "$PJ" "$d/openthinrdp.json.new"; put "$d/openthinrdp.json"
 done
-rm -f /tmp/otr-policy.json
+rm -f "$PJ"
 # Firefox ESR (Debian reads /etc/firefox/policies): the same rules in its words, the certificate authorities of the
 # organization too (Chromium takes them from NSS, browser.sh)
 F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"
@@ -62,11 +70,15 @@ F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"
     printf '  "WebsiteFilter": { "Block": ["<all_urls>"], "Exceptions": ["%s/*"' "$(origin "$(cfg WEB_URL)")"
     for u in $(cfg WEB_ALLOW); do printf ', "%s*"' "$u"; done
     echo '] },'
+  else
+    echo '  "WebsiteFilter": { "Block": ["file:///*"] },'
   fi
   [ -n "$(cfg WEB_URL)" ] && printf '  "Homepage": { "URL": "%s", "StartPage": "homepage", "Locked": true },\n' "$(cfg WEB_URL)"
   c=""; for f in "$OTR_ETC"/ca/*.crt; do [ -f "$f" ] && c+="${c:+, }\"$f\""; done
   [ -n "$c" ] && printf '  "Certificates": { "Install": [%s] },\n' "$c"
   cat <<'J'
+  "BlockAboutConfig": true,
+  "BlockAboutProfiles": true,
   "DisableFirefoxAccounts": true,
   "DisableDeveloperTools": true,
   "DisablePrivateBrowsing": true,

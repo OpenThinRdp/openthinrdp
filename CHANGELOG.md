@@ -5,6 +5,44 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.4.0 (unreleased)
+
+**Major update**: post-quantum security for the session, the management and the updates, turned on across your
+Windows desktops from the manager, and a firmer way for the session to run. Devices with a
+management folder install it once the manager released it (manager 1.2.0, best to a group of pilot devices first);
+devices without one ask on their screen. What is post-quantum and how to turn it on everywhere:
+[docs/post-quantum.md](docs/post-quantum.md).
+
+- **Post-quantum SSH only** (`SSH_PQ_ONLY=on`): the SSH server of the device accepts only the hybrid ML-KEM and
+  Streamlined NTRU Prime key exchanges. Off by default; the manager 1.2.0 refuses to turn it on while its own SSH
+  could not connect any more.
+- **WireGuard with a pre-shared key**: `vpn.sh psk` takes a pre-shared key (the manager 1.2.0 makes one per device and
+  shows the lines for the server), mixed into every handshake: what WireGuard has against a quantum computer. The
+  VPN status says whether the tunnel has one.
+- **One description of the settings** (`settings.schema`): the device and the manager check every setting from the
+  same file, so the manager can no longer accept a value the device refuses.
+- **The signed manifest of the central configuration**: with `CONFIG_SIGNED=required` a device takes only the files
+  listed in `config\MANIFEST.conf`, as they are, and never an older version of them.
+- **Languages from the management folder** (#258): a translation can be tried, or used, without building an image.
+  Put `xx.sh` in `config\lang` of the management folder (or, with manager 1.2.0, *Settings > The site > Add a
+  language for the devices*): every device takes it at its next report and lists it in its settings as *not
+  signed*. The language list of the settings is now built from the files, each with the name it gives itself.
+- Language files are read as text and **never run**, and a file from the folder is taken only when it holds nothing
+  but texts: one with a command, a `$` or a backtick, markup other than `<b>` `<small>` `<code>`, or no name is
+  refused whole, with the reason in the events. A text whose `%s` are not those of English stays English. A
+  language of the image is replaced from the folder only by a file signed with the key of the site. The rules:
+  [docs/configuration.md](docs/configuration.md#languages). A *Translation* issue form to send one to the project.
+- A language with no file on the device gives English instead of rejecting all the central settings.
+- The hardware test of a new device no longer says "Broker or PC: FAIL" before anything is set.
+- Dutch: a broken bold mark in the "virtual machine not available" message.
+- **Post-quantum signatures** (ML-DSA-65, FIPS 204) next to the OpenPGP ones: the updates of the project, the signed
+  central configuration and its manifest carry a `.mldsa` signature too. A device with an ML-DSA public key checks it
+  (`SIGN_PQ=auto`: once it has seen a good one it requires it from then on; `SIGN_PQ=required`: always); a device
+  without one works as before. Keys and tools: `make-mldsa-key.sh`, `sign-mldsa.sh`, `make-update.sh -q`,
+  `site-key.sh install-pq`; the manager signs with Windows (CNG). The rules:
+  [docs/management.md](docs/management.md#post-quantum-signatures).
+- **Security**: several hardening fixes (details after devices are updated).
+
 ## 0.3.16 (2026-12-04)
 
 - **German and French interface** (`LANGUAGE=de`, `LANGUAGE=fr`), the first translations from people outside the
@@ -612,7 +650,7 @@ with a webcam.
 - **A narrow window works**: the column of the pages keeps only its icons under 1200 points, the group links sit
   under the count instead of over it, the note of the site is never cut, the help under the settings has no empty
   title line.
-- **Where a value comes from, said right**: a value set by the group of the device reads *group Pesa*, no longer
+- **Where a value comes from, said right**: a value set by the group of the device reads *group Sales*, no longer
   *common settings*; the others read *site* or *local*.
 
 ## 0.2.9 (2026-10-21)
