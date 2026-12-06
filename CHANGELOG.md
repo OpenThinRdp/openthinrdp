@@ -5,7 +5,7 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-06)
 
 **Major update**: post-quantum security for the session, the management and the updates, turned on across your
 Windows desktops from the manager, and a firmer way for the session to run. Devices with a
