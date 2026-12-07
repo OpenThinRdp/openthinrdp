@@ -131,6 +131,12 @@ ST=$($OTR/selftest.sh 2>/dev/null)
 ok "selftest.sh: a report with its counts and its sections" 'echo "$ST" | grep -qE "^[0-9]+ OK, [0-9]+ warnings, [0-9]+ problems" && echo "$ST" | grep -q "^### Network" && echo "$ST" | grep -q "^### Remote desktop"'
 ok "selftest.sh: no IPv4 or MAC address in the report (and it never prints the host name)" '! echo "$ST" | grep -qE "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}" && ! grep -q hostname /src/rootfs/opt/openthinrdp/selftest.sh'
 ok "selftest.sh: no broker set yet is a warning, not a problem; host_port of nothing is nothing (it gave \" 3389\")" 'echo "$ST" | grep -qF -- "- \`WARN\` **Broker or PC**: not set yet" && ! echo "$ST" | grep -q "FAIL\` \*\*Broker" && [ -z "$(host_port "")" ]'
+# the kernel errors listed (a count alone says nothing to fix): different messages once, MAC and IP taken out
+mkdir -p /tmp/fakejc && printf '#!/bin/sh\ncase "$*" in *"-p err"*) printf "%%s\n" "e1000e 0000:00:1f.6 eth0: NIC hang, mac 3c:52:82:aa:bb:cc" "e1000e 0000:00:1f.6 eth0: NIC hang, mac 3c:52:82:aa:bb:cc" "nfs: server 10.1.2.3 not responding" ;; esac\n' > /tmp/fakejc/journalctl && chmod +x /tmp/fakejc/journalctl
+ST2=$(PATH=/tmp/fakejc:$PATH $OTR/selftest.sh 2>/dev/null)
+ok "selftest.sh: the kernel errors listed under their count, each once, MAC and IP addresses taken out" 'echo "$ST2" | grep -qF "**Kernel errors**: 3 since boot" && [ "$(echo "$ST2" | grep -c "NIC hang, mac <mac>")" = 1 ] && echo "$ST2" | grep -qF "nfs: server <ip> not responding" && ! echo "$ST2" | grep -qE "3c:52:82|10\.1\.2\.3"'
+rm -rf /tmp/fakejc
+ok "hardware report: a problem or missing firmware opens an issue, all well a post in Show and tell of the Discussions" 'grep -qF "grep -qE '"'"'^- \`FAIL\`|^- \`WARN\` \*\*Missing firmware\*\*'"'"' \$f" $OTR/kiosk.sh && grep -qF "issues/new?labels=hardware-report" $OTR/kiosk.sh && grep -qF "discussions/new?category=show-and-tell" $OTR/kiosk.sh'
 # no folder, updates from the folder: refused without an account, accepted with the account only in the credentials
 # file (devices converted from another system have no MGMT_USER), as found on a production device (#97)
 ok "no folder and no account: folder updates refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
