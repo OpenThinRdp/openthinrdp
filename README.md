@@ -147,8 +147,19 @@ Every guide by what you want to do, step by step: **[the guides](docs/guides.md)
 
 ## What comes next
 
-Network installation (PXE) for many devices at once, native Proxmox sessions over SPICE and VNC, more tested hardware
-and more languages. Running Citrix or Omnissa Horizon, or a model we should add?
+**In progress: sign in with a PIN.** Shared workstations without shared passwords: everyone types their own short PIN
+on any thin client they are allowed on, and their desktop opens; walk to another device and the session comes with
+them. It is the smart card sign-in Windows already knows: a certificate from your own certificate authority, issued by
+the manager, its key locked in the TPM of the device, which stops answering after a few wrong PINs. Nothing to install
+on Windows, no extra server, through your RDS broker. Badges as an option, who may sign
+in where set in the manager, a complete access log of who is where, and your choice of what happens when someone walks
+away. Already working in our tests; users without a PIN keep their password.
+
+**Next: Microsoft Entra ID and Microsoft 365** sign-in, then Windows 365 and Azure Virtual Desktop: the cloud PC from
+the computers you already have.
+
+Then network installation (PXE) for many devices at once, native Proxmox sessions over SPICE and VNC, more tested
+hardware and more languages. Running Citrix or Omnissa Horizon, or a model we should add?
 [Tell us](https://github.com/OpenThinRdp/openthinrdp/issues): what users ask for comes first.
 
 ## Contributing
@@ -156,6 +167,16 @@ and more languages. Running Citrix or Omnissa Horizon, or a model we should add?
 The most useful contribution is simple: run it on your hardware and tell us what happened, in the
 [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions) or an issue. Code, translations and how the
 repository is laid out: [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: privately, see [SECURITY.md](SECURITY.md).
+
+## Support the project
+
+OpenThinRDP is free and stays free. If it saves you licences, a donation helps it grow: it buys used thin clients to
+test more models, and pays for the subscriptions and services that make every release better.
+
+- [Donate with PayPal](https://www.paypal.com/donate/?business=openthinrdp%40gmail.com&currency_code=EUR)
+- Used thin clients or mini PCs you no longer need? Each model we can test becomes one more on the
+  [hardware list](docs/hardware.md). Write to [openthinrdp@gmail.com](mailto:openthinrdp@gmail.com) and we will tell
+  you where to send it.
 
 ## Contact
 
