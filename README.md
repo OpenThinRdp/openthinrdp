@@ -173,7 +173,7 @@ repository is laid out: [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: p
 OpenThinRDP is free and stays free. If it saves you licences, a donation helps it grow: it buys used thin clients to
 test more models, and pays for the subscriptions and services that make every release better.
 
-- [Donate with PayPal](https://www.paypal.com/donate/?business=openthinrdp%40gmail.com&currency_code=EUR)
+- [Donate with PayPal](https://paypal.me/openthinrdp)
 - Used thin clients or mini PCs you no longer need? Each model we can test becomes one more on the
   [hardware list](docs/hardware.md). Write to [openthinrdp@gmail.com](mailto:openthinrdp@gmail.com) and we will tell
   you where to send it.
