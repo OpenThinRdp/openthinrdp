@@ -75,15 +75,24 @@ production fleet does not use them, so test them in your environment first:
   - the JEA endpoint for the Health Center and the Desktops, in the tests only: not yet registered on a real server
     ([manager.md](manager.md#without-administrator-rights-on-the-servers-jea)).
 
+## In progress
+
+- **Sign in with a PIN**: a short PIN instead of the password, on any thin client the user is allowed on. A smart
+  card sign-in with a certificate from your certificate authority, issued by the manager, its key locked in the TPM
+  of the device (a few wrong PINs and the TPM stops answering). Through the RDS broker (tested with personal
+  desktops), nothing to install on Windows. Three ways to use it (a shared station, a desktop that belongs to the
+  device, everyone's own desktop), badges as an option, who may sign in where in the manager, a complete access log,
+  and a choice of what happens when someone walks away. Working in our tests on Windows Server 2025; users without
+  a PIN keep their password.
+- **Next: Microsoft Entra ID and Microsoft 365** sign-in, then Windows 365 and Azure Virtual Desktop.
+
 ## Not available yet
 
 - **Network boot (PXE)**: planned.
 
 - **The Raspberry Pi 4 and 5**: the image exists and runs in QEMU, not tested on a real board yet.
-- **Azure Virtual Desktop and Windows 365**: not planned for now; they need Microsoft Entra ID sign-in and
-  Microsoft's gateway, which the kiosk does not do. An RDS deployment or Windows VMs in Azure work through an RD
-  Gateway or a VPN.
-- **Citrix, VMware/Omnissa Horizon** or any protocol other than RDP: out of scope.
+- **Native Proxmox sessions over SPICE and VNC**: planned.
+- **Citrix, VMware/Omnissa Horizon**: out of scope.
 - Disk encryption.
 
 Tell us what you need first in the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions).
