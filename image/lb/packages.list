@@ -59,6 +59,10 @@ wpasupplicant
 openssl
 iw
 ethtool
+# lspci and lsusb with the names of the devices: the hardware test (USB controllers, graphics card) and the
+# PCI and USB lists of the diagnostics (#266)
+pciutils
+usbutils
 iproute2
 cifs-utils
 sqv

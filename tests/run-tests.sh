@@ -646,6 +646,23 @@ ok "debs of an update package on amd64: its own and the ones for all" '[ "$(OTR_
 ok "debs of an update package on arm64: never an amd64 one" '[ "$(OTR_ARCH=arm64 pkg_debs $PD | xargs -n1 basename | sort | tr "\n" " ")" = "f_arm64.deb x_all.deb " ]'
 ok "install.sh takes the package list and the .deb files by architecture" 'grep -q "pkg_list \"\$ARCH\" packages.list" /src/management/publish/install.sh && grep -q "DEBS=\$(pkg_debs .)" /src/management/publish/install.sh && bash -n /src/management/publish/install.sh'
 rm -rf $PD /tmp/pl
+
+# --- #266: the firmware the installer of the 0.4.1 ISO removed comes back with the update (block 2a of install.sh,
+# with apt-get, debconf-set-selections and dpkg-query stand-ins)
+FWB=$(mktemp -d); mkdir -p /var/log/apt
+{ echo 'log(){ echo "$*"; }'; sed -n '/^# 2a)/,/^# 2) Debian/p' /src/management/publish/install.sh; } > $FWB/2a.sh
+printf '#!/bin/bash\necho "$*" >> %s/apt\n' $FWB > $FWB/apt-get; printf '#!/bin/bash\ncat >> %s/debconf\n' $FWB > $FWB/debconf-set-selections
+printf '#!/bin/bash\ncase "${@: -1}" in firmware-realtek) echo installed ;; *) echo not-installed ;; esac\n' > $FWB/dpkg-query; chmod 755 $FWB/apt-get $FWB/debconf-set-selections $FWB/dpkg-query
+printf 'Start-Date: x\nCommandline: apt-get --yes purge firmware-iwlwifi firmware-realtek\nPurge: firmware-iwlwifi:amd64 (20260916-1~bpo13+1), firmware-nvidia-gsp-535.274.02:amd64 (535.274.02-1~bpo13+1), firmware-realtek:amd64 (20260916-1~bpo13+1), live-boot:all (1:20250225.1~bpo13+1)\nEnd-Date: x\n\nStart-Date: y\nPurge: firmware-atheros:amd64 (20250410-2)\nEnd-Date: y\n' > /var/log/apt/history.log.1
+gzip -f /var/log/apt/history.log.1; : > /var/log/apt/history.log
+PATH=$FWB:$PATH bash $FWB/2a.sh > $FWB/out
+ok "firmware removed by the 0.4.1 installer: back from trixie-backports, those still missing, also from the rotated history" 'grep -qxF -e "-o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends -t trixie-backports firmware-iwlwifi firmware-nvidia-gsp-535.274.02" $FWB/apt && grep -q "firmware-ipw2x00/license/accepted boolean true" $FWB/debconf && grep -q "firmware-ivtv/license/accepted boolean true" $FWB/debconf'
+ok "firmware removed by the 0.4.1 installer: never a trixie firmware purged by hand, never another package" '! grep -q "firmware-atheros\|live-boot\|firmware-realtek" $FWB/apt'
+rm -f /var/log/apt/history.log*; : > $FWB/apt; PATH=$FWB:$PATH bash $FWB/2a.sh > $FWB/out
+ok "firmware removed by the 0.4.1 installer: on any other device nothing is done" '[ ! -s $FWB/apt ] && [ ! -s $FWB/out ]'
+rm -rf $FWB
+ok "the image: the installer removes no package from the disk, and the build checks it (#266)" 'grep -q "^sed -i .s/^diff chroot.packages.live chroot.packages.install |/true |/. \$M" /src/image/lb/inside.sh && grep -q "\[ ! -e binary/live/filesystem.packages-remove \] ||" /src/image/lb/inside.sh'
+ok "the image: lspci and lsusb for the hardware test and the diagnostics (#266)" 'pkg_list amd64 $PL | grep -qx pciutils && pkg_list arm64 $PL | grep -qx usbutils'
 ok "UPDATE_GITHUB must be owner/repository" '! check x "UPDATE_GITHUB=not a repo"'
 [ -f /src/management/windows/openthinrdp-release.asc ] && ok "the manager carries the same project key as the devices" 'cmp -s /src/management/windows/openthinrdp-release.asc /src/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc'
 # make-update.sh without -k: the package and LATEST.txt for the manager to sign (vault), never published unsigned

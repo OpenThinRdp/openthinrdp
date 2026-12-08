@@ -17,6 +17,14 @@ sed -i -e 's|-efi-boot-part --efi-boot-image"|-partition_offset 16 -append_parti
 V=$(cat $B/VERSION)
 # live-build's firmware list includes two packages that download their firmware in the postinst: see the script
 bash $B/image/lb/patch-chroot-firmware.sh
+# The installer removes from the disk the packages of live/filesystem.packages-remove, which live-build writes as
+# every package whose name OR VERSION differs between the end of the install pass and the end of the build. Any
+# package a hook installs or upgrades lands there: in 0.4.1 the firmware the hook takes from trixie-backports, so
+# disks installed from that ISO had no firmware at all (#266). OpenThinRDP has no live-only package (no
+# *.list.chroot_live): the installed system is the live one, the list stays empty, and the build checks it below.
+M=/usr/lib/live/build/binary_manifest
+grep -q '^diff chroot.packages.live chroot.packages.install |' $M || { echo "live-build: binary_manifest changed, check the list of packages the installer removes"; exit 1; }
+sed -i 's/^diff chroot.packages.live chroot.packages.install |/true |/' $M
 get(){ sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | grep -v '^$' | head -1; }
 # #rrggbb -> "r, g, b" between 0 and 1, as Plymouth wants it
 rgb(){ local h=${1#\#}
@@ -136,6 +144,8 @@ lb build
 # and the image is checked: outside /home no file may belong to a user account
 BAD=$(find chroot -xdev -uid +999 ! -path 'chroot/home/*' ! -path 'chroot/var/log/openthinrdp/*' 2>/dev/null | head -5)
 [ -z "$BAD" ] || { echo "ERROR: files of the image owned by a user account:"; echo "$BAD"; exit 1; }
+# and the installer removes nothing from the disk (#266)
+[ ! -e binary/live/filesystem.packages-remove ] || { echo "ERROR: the installer would remove these packages from the disk:"; cat binary/live/filesystem.packages-remove; exit 1; }
 cp live-image-amd64.hybrid.iso /out/openthinrdp-$V.iso 2>/dev/null || cp openthinrdp*.iso /out/openthinrdp-$V.iso
 # the list of the packages of the image, published with each ISO (name and version, one per line)
 { cp live-image-amd64.packages /out/openthinrdp-$V.packages.txt 2>/dev/null && [ -s /out/openthinrdp-$V.packages.txt ]; } \
