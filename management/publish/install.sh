@@ -21,6 +21,24 @@ visudo -cqf rootfs/etc/sudoers.d/openthinrdp || { log "ERROR: sudoers file not v
 ARCH=$(otr_arch)
 
 prog 15
+# 2a) the firmware the installer of the 0.4.1 ISO removed from the disk (#266): the Purge line of the apt history
+# names them, with the trixie-backports version the image had. They come back from trixie-backports, before step 2
+# below would install the older trixie ones of packages.list. Only those still missing, so nothing happens again
+# once they are back, and nothing on a device that never had that installation.
+FW=$(zcat -f /var/log/apt/history.log* 2>/dev/null | sed -n 's/^Purge: //p' | tr ',' '\n' \
+  | sed -n 's/^ *\(firmware-[a-z0-9.+-]*\):[a-z0-9]* ([^)]*~bpo[^)]*)$/\1/p' | sort -u \
+  | while read -r p; do [ "$(dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null)" = installed ] || echo "$p"; done | tr '\n' ' ')
+if [ -n "${FW// /}" ]; then
+  log "firmware removed by the installer of 0.4.1, installed again: $FW"
+  # two of them ask to accept their license, and refuse to install without a "yes" (which stops all the others):
+  # the image accepted them when it was built (live-build's chroot_firmware), the purge took the answer away
+  printf '%s\n' 'firmware-ivtv firmware-ivtv/license/accepted boolean true' \
+    'firmware-ipw2x00 firmware-ipw2x00/license/accepted boolean true' | debconf-set-selections
+  apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends -t trixie-backports $FW >/dev/null 2>&1 \
+    || log "WARNING: the firmware could not be installed (no Debian mirror?), next update: $FW"
+fi
+
 # 2) Debian packages the new version needs and that are missing (needs the Debian mirror). Those of this
 # architecture only: packages.list keeps the PC-only ones (GRUB, Intel drivers) and the Raspberry Pi ones apart.
 if [ -f packages.list ]; then

@@ -811,8 +811,15 @@ selftest_dialog(){
   t=$(printf 'Hardware report: %s %s' "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" \
       | python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.stdin.read().strip()))')
   b=$(head -c 6000 $f | python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.stdin.read()))')
-  ev "hardware report opened on GitHub to be sent"
-  "$OTR/browser.sh" kiosk "https://github.com/OpenThinRdp/openthinrdp/issues/new?labels=hardware-report&title=$t&body=$b"
+  # something to fix (a problem, firmware missing): an issue; all well: a new post in Show and tell of the
+  # Discussions, so the issues keep the faults
+  if grep -qE '^- `FAIL`|^- `WARN` \*\*Missing firmware\*\*' $f; then
+    ev "hardware report opened on GitHub to be sent (issue)"
+    "$OTR/browser.sh" kiosk "https://github.com/OpenThinRdp/openthinrdp/issues/new?labels=hardware-report&title=$t&body=$b"
+  else
+    ev "hardware report opened on GitHub to be sent (discussion)"
+    "$OTR/browser.sh" kiosk "https://github.com/OpenThinRdp/openthinrdp/discussions/new?category=show-and-tell&title=$t&body=$b"
+  fi
 }
 diag_text(){
   . "$OTR/lib/netif.sh"

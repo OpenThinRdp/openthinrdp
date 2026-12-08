@@ -39,10 +39,10 @@ Outside our fleet OpenThinRDP already runs on 39 different models, among them:
 
 | Family | Models |
 |---|---|
-| HP | t520, t530, t620, t655 |
+| HP | t520, t530, t620, t655, t730 |
 | Dell Wyse | 5070 |
 | Centerm | thin clients |
-| PCs | mini PCs and laptops |
+| PCs | mini PCs and laptops, such as the Lenovo ThinkPad T460s ([report](https://github.com/OpenThinRdp/openthinrdp/issues/264)) |
 | Virtual machines | Hyper-V, VMware, Proxmox, VirtualBox |
 
 ## Ready for it: models that meet the requirements

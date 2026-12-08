@@ -44,6 +44,13 @@ body(){
   [ -z "$fw" ] && r OK "Missing firmware" "none" || r WARN "Missing firmware" "$(echo "$fw" | tr '\n' ';')"
   local nerr; nerr=$(journalctl -k -b -p err --no-pager -q 2>/dev/null | wc -l)
   [ "$nerr" -eq 0 ] && r OK "Kernel errors" "none since boot" || r WARN "Kernel errors" "$nerr since boot (journalctl -k -p err)"
+  # which ones (a count alone says nothing to fix): the different messages, at most 8, shortened; MAC and IP
+  # addresses taken out, as the report promises nothing that identifies the device or the network
+  if [ "$nerr" -gt 0 ]; then
+    journalctl -k -b -p err --no-pager -q -o cat 2>/dev/null \
+      | sed -E 's/([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}/<mac>/g; s/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/<ip>/g; s/`//g' \
+      | cut -c1-140 | awk '!seen[$0]++' | head -8 | sed 's/^/    - `/; s/$/`/'
+  fi
   echo; echo "### Network"
   local i sp
   for i in $(wired_nics); do

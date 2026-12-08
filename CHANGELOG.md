@@ -5,6 +5,21 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.4.2
+
+- **Disks installed from the 0.4.1 ISO had no firmware** (#266): no Wi-Fi, and no firmware for Intel and AMD
+  graphics, sound, Bluetooth or Realtek network cards. The image build mistook the firmware taken from trixie-backports
+  for packages of the live system only, and the installer removed it from the disk. The ISO no longer has such
+  a list and the build checks it. The update puts the firmware back by itself on the devices installed from 0.4.1
+  (it needs the Debian mirror, as the security updates do). The live system and the devices installed earlier were
+  not affected.
+- **The hardware report lists the kernel errors** (once each, MAC and IP addresses taken out). It names the graphics
+  card and counts the USB controllers again: `lspci` and `lsusb` are back in the image, for the diagnostics too.
+- A hardware report with nothing to fix goes to *Show and tell* of the Discussions; one with a problem or missing
+  firmware stays an issue.
+- French: the validation messages and the texts of the usage counts, by @arnlav-dev (#252).
+- The HP t730 and the Lenovo ThinkPad T460s (#264) among the devices already running OpenThinRDP.
+
 ## 0.4.1 (2026-12-06)
 
 - **Spanish interface** (`LANGUAGE=es`): every screen, message and setting, with the date of the sign-in screen in
