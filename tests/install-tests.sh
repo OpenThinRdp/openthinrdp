@@ -1,0 +1,71 @@
+# The installation from the ISO (0.4.3): the partitions of the preseed, the end of the installation (install-finish.sh)
+# and the settings of the live stick brought onto the disk (persist.sh import). Sourced by run-tests.sh (ok, $OTR).
+IT=$(mktemp -d); chmod 755 $IT; mkdir -p $IT/repo $IT/build
+PS=/src/image/lb/preseed.cfg.in
+
+# --- the preseed
+ok "preseed: a recipe of our own, UEFI 300 MB EFI and the root, BIOS 1 MB of GRUB and a bootable root; no swap partition, no question for it" 'grep -q "expert_recipe .otr :: 300 300 300 free .primary{ } .iflabel{ msdos gpt } .reusemethod{ } method{ efi }" $PS && grep -q "expert_recipe .otr :: 1 1 1 free .iflabel{ gpt } .reusemethod{ } method{ biosgrub } . 1800 2000 -1 ext4 .bootable{ }" $PS && ! grep -q "linux-swap\|method{ swap }" $PS && grep -qx "d-i partman-basicfilesystems/no_swap boolean false" $PS && ! grep -q "choose_recipe" $PS'
+ok "preseed: no firmware copied by the installer, no password hash in the file, every line with its owner" 'grep -qx "d-i hw-detect/firmware-lookup string never" $PS && grep -qx "d-i passwd/user-password-crypted password !" $PS && ! grep -q "@ADMIN_HASH@\|ADMIN_HASH" $PS /src/image/lb/inside.sh && ! grep -qE "^[a-z-]+/[a-z]" $PS'
+ok "preseed: the end of the installation is install-finish.sh, given the stick and the firmware squashfs" 'grep -q "in-target /opt/openthinrdp/install-finish.sh \"\$CD\" \"\$FW\"" $PS && grep -q "\$2 == \"/cdrom\"" $PS && [ -x /src/rootfs/opt/openthinrdp/install-finish.sh ]'
+ok "image: zstd for the initramfs and zram instead of a swap partition, on every architecture; xinit no more" 'pkg_list amd64 $PL | grep -qx zstd && pkg_list arm64 $PL | grep -qx zstd && pkg_list amd64 $PL | grep -qx systemd-zram-generator && ! pkg_list amd64 $PL | grep -qx xinit && pkg_list amd64 $PL | grep -qx xauth && grep -qx "zram-size = min(ram / 2, 4096)" /src/rootfs/etc/systemd/zram-generator.conf && grep -qx "compression-algorithm = zstd" /src/rootfs/etc/systemd/zram-generator.conf'
+
+# --- install-finish.sh: real packages (built here), the files of the system elsewhere
+itpkg(){ # NAME [DEPENDS]
+  local d=$IT/build/$1; rm -rf "$d"; mkdir -p "$d/DEBIAN" "$d/usr/share/doc/$1"; echo "$1" > "$d/usr/share/doc/$1/test"
+  printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nDescription: test\n%s' "$1" "${2:+Depends: $2
+}" > "$d/DEBIAN/control"
+  dpkg-deb -b -Zgzip "$d" "$IT/repo/$1_1_all.deb" >/dev/null; }
+itpkg live-boot; itpkg live-config; itpkg live-config-systemd live-config; itpkg intel-microcode; itpkg amd64-microcode
+itpkg otr-needs-live-config live-config
+fi_env(){ printf 'MODULES=dep\nupdate_initramfs=yes\n' > $IT/ir.conf
+  printf '%s\n' 'UUID=1 / ext4 errors=remount-ro 0 1' '/dev/sr0        /media/cdrom0   udf,iso9660 user,noauto     0       0' '/dev/sdb1 /mnt/data ext4 defaults 0 2' > $IT/fstab
+  printf 'processor : 0\nvendor_id : GenuineIntel\n' > $IT/cpuinfo; echo "BOOT_IMAGE=/vmlinuz root=UUID=1 otr.dualboot=1" > $IT/cmdline
+  rm -f $OTR_LIB/.dualboot; : > $OTR_EVENTS; }
+firun(){ FI_IRCONF=$IT/ir.conf FI_FSTAB=$IT/fstab FI_CPUINFO=$IT/cpuinfo FI_CMDLINE=$IT/cmdline FI_NO_INITRAMFS=1 $OTR/install-finish.sh "" "" >/dev/null 2>&1; }
+dpkg -i $IT/repo/live-boot_1_all.deb $IT/repo/live-config_1_all.deb $IT/repo/live-config-systemd_1_all.deb $IT/repo/intel-microcode_1_all.deb $IT/repo/amd64-microcode_1_all.deb >/dev/null 2>&1
+fi_env; firun
+ok "install-finish: the live packages gone all at once, the microcode of the other maker (Intel CPU: the AMD one) gone, its own kept" '! dpkg -s live-boot >/dev/null 2>&1 && ! dpkg -s live-config >/dev/null 2>&1 && ! dpkg -s live-config-systemd >/dev/null 2>&1 && ! dpkg -s amd64-microcode >/dev/null 2>&1 && dpkg -s intel-microcode >/dev/null 2>&1'
+ok "install-finish: the CD line of the installer out of fstab, the rest as it was; the initramfs setting back; the dual boot mark; said" '! grep -q "^/dev/sr0" $IT/fstab && grep -q "^UUID=1 / ext4" $IT/fstab && grep -q "^/dev/sdb1 /mnt/data" $IT/fstab && grep -qx "update_initramfs=yes" $IT/ir.conf && grep -qx "MODULES=dep" $IT/ir.conf && [ -f $OTR_LIB/.dualboot ] && grep -q "installation: finished in" $OTR_EVENTS'
+# a package of the system needs a live one: nothing removed (apt would take it along), said
+dpkg -i $IT/repo/live-config_1_all.deb $IT/repo/otr-needs-live-config_1_all.deb >/dev/null 2>&1
+fi_env; printf 'vendor_id : AuthenticAMD\n' > $IT/cpuinfo; echo "BOOT_IMAGE=/vmlinuz" > $IT/cmdline; firun
+ok "install-finish: never what apt would take along (a package needing a live one), said; AMD CPU: the Intel microcode goes; no dual boot mark" 'dpkg -s live-config >/dev/null 2>&1 && dpkg -s otr-needs-live-config >/dev/null 2>&1 && grep -q "not removed, apt would take otr-needs-live-config" $OTR_EVENTS && ! dpkg -s intel-microcode >/dev/null 2>&1 && [ ! -f $OTR_LIB/.dualboot ]'
+ok "install-finish: the initramfs held while the packages go (update_initramfs=no), made once at the end" 'grep -q "s/^update_initramfs=.*/update_initramfs=no/" $OTR/install-finish.sh && grep -q "update-initramfs -u -k all" $OTR/install-finish.sh && [ $(grep -c "update-initramfs -u" $OTR/install-finish.sh) = 1 ]'
+dpkg --purge otr-needs-live-config live-config live-boot live-config-systemd intel-microcode amd64-microcode >/dev/null 2>&1
+
+# --- persist.sh import: the upper folder (rw) of a settings partition, onto a fake root
+mkrw(){ # DEVICE-ID-LINE (empty = no device.id, a stick before 0.4.3)
+  rm -rf $IT/rw $IT/root; mkdir -p $IT/rw/etc/openthinrdp/ca $IT/rw/etc/openthinrdp/sealed $IT/rw/etc/wpa_supplicant $IT/rw/var/lib/openthinrdp \
+    $IT/rw/var/lib/bluetooth/AA:BB $IT/rw/etc/ssh $IT/root/etc/openthinrdp
+  printf 'HOSTNAME=thinclient-ccddee\nBROKER=rdp.example\nLANGUAGE=it\n' > $IT/rw/etc/openthinrdp/openthinrdp.conf
+  echo "SITE=1" > $IT/rw/etc/openthinrdp/site.conf; echo cert > $IT/rw/etc/openthinrdp/ca/site.crt
+  echo key > $IT/rw/etc/openthinrdp/update-key.asc; echo sealed > $IT/rw/etc/openthinrdp/sealed/wifi.conf.cred
+  echo wifi > $IT/rw/etc/wpa_supplicant/openthinrdp-wifi.conf; echo it > $IT/rw/var/lib/openthinrdp/lang
+  echo "0.4.4" > $IT/rw/var/lib/openthinrdp/update-version; echo "at the installation" > $IT/rw/var/lib/openthinrdp/firmware-trimmed
+  echo "MGMT=1" > $IT/rw/var/lib/openthinrdp/central-common.conf; echo pair > $IT/rw/var/lib/bluetooth/AA:BB/info
+  echo hostkey > $IT/rw/etc/ssh/ssh_host_ed25519_key; chmod 600 $IT/rw/etc/ssh/ssh_host_ed25519_key; echo other > $IT/rw/etc/ssh/sshd_config
+  [ -n "$1" ] && echo "$1" > $IT/rw/var/lib/openthinrdp/device.id
+  # deleted in the live system: an overlay whiteout (a character device 0/0) over a file of the disk
+  echo old > $IT/root/etc/openthinrdp/smb.cred; mknod $IT/rw/etc/openthinrdp/smb.cred c 0 0 2>/dev/null
+  rm -rf $IT/sys; mkdir -p $IT/sys/class/dmi/id $IT/sys/class/net/eth0/device $IT/sys/class/net/lo
+  echo 4C4C4544-0042-3510-8051-B4C04F4A1234 > $IT/sys/class/dmi/id/product_uuid; echo 00:11:22:cc:dd:ee > $IT/sys/class/net/eth0/address
+  echo 00:00:00:00:00:00 > $IT/sys/class/net/lo/address; : > $OTR_EVENTS; }
+imp(){ PERSIST_SYS=$IT/sys IMP_ROOT=$IT/root $OTR/persist.sh import-dir $IT/rw >/dev/null 2>&1; }
+R=$IT/root
+mkrw "4c4c4544-0042-3510-8051-b4c04f4a1234 00:11:22:cc:dd:ee"; imp
+ok "import, the same machine: settings with its name, site, certificates, the sealed secrets, Wi-Fi, pairings, SSH host key, language" 'grep -qx "HOSTNAME=thinclient-ccddee" $R/etc/openthinrdp/openthinrdp.conf && [ -f $R/etc/openthinrdp/site.conf ] && [ -f $R/etc/openthinrdp/ca/site.crt ] && [ -f $R/etc/openthinrdp/sealed/wifi.conf.cred ] && [ -f $R/etc/wpa_supplicant/openthinrdp-wifi.conf ] && [ -f $R/var/lib/bluetooth/AA:BB/info ] && [ "$(stat -c %a $R/etc/ssh/ssh_host_ed25519_key)" = 600 ] && [ -f $R/var/lib/openthinrdp/lang ] && [ -f $R/var/lib/openthinrdp/central-common.conf ] && grep -q "set up live on this machine" $OTR_EVENTS'
+ok "import, the same machine: never the state of the updates, of the firmware, the machine id or another SSH file; a file deleted live deleted here" '[ ! -e $R/var/lib/openthinrdp/update-version ] && [ ! -e $R/var/lib/openthinrdp/firmware-trimmed ] && [ ! -e $R/var/lib/openthinrdp/device.id ] && [ ! -e $R/etc/ssh/sshd_config ] && { [ ! -c $IT/rw/etc/openthinrdp/smb.cred ] || { [ ! -e $R/etc/openthinrdp/smb.cred ] && grep -q "1 deleted there" $OTR_EVENTS; }; }'
+mkrw "11111111-2222-3333-4444-555555555555 00:aa:bb:cc:dd:ee"; imp
+ok "import, another machine (a stick to install many): settings without the name, site, certificates, update key, language; nothing of that device" '! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf && grep -qx "BROKER=rdp.example" $R/etc/openthinrdp/openthinrdp.conf && [ -f $R/etc/openthinrdp/site.conf ] && [ -f $R/etc/openthinrdp/ca/site.crt ] && [ -f $R/etc/openthinrdp/update-key.asc ] && [ -f $R/var/lib/openthinrdp/lang ] && [ ! -e $R/etc/openthinrdp/sealed ] && [ ! -e $R/etc/wpa_supplicant ] && [ ! -e $R/var/lib/bluetooth ] && [ ! -e $R/etc/ssh ] && [ ! -e $R/var/lib/openthinrdp/central-common.conf ] && [ -f $R/etc/openthinrdp/smb.cred ] && grep -q "set up live on another machine" $OTR_EVENTS'
+mkrw "03000200-0400-0500-0006-000700080009 00:11:22:cc:dd:ee"; echo 03000200-0400-0500-0006-000700080009 > $IT/sys/class/dmi/id/product_uuid; imp
+ok "import: a board UUID every unit shares tells nothing, the network card does (same machine)" 'grep -q "set up live on this machine" $OTR_EVENTS && [ -f $R/etc/openthinrdp/sealed/wifi.conf.cred ]'
+mkrw "03000200-0400-0500-0006-000700080009 00:99:99:99:99:99"; echo 03000200-0400-0500-0006-000700080009 > $IT/sys/class/dmi/id/product_uuid; imp
+ok "import: the same shared UUID and no card in common: another machine" 'grep -q "set up live on another machine" $OTR_EVENTS'
+mkrw ""; imp
+ok "import: a stick from before 0.4.3 (no machine id): the name the live system took from the MAC (thinclient-ccddee) is this machine" 'grep -q "set up live on this machine" $OTR_EVENTS'
+mkrw ""; sed -i "s/^HOSTNAME=.*/HOSTNAME=reception/" $IT/rw/etc/openthinrdp/openthinrdp.conf; imp
+ok "import: no machine id and a name of its own: another machine, to be safe" 'grep -q "set up live on another machine" $OTR_EVENTS && ! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf'
+rm -rf $IT/rw; : > $OTR_EVENTS; imp
+ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
+ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation" 'grep -q "echo \"\$id\" > \"\$OTR_LIB/device.id\"" $OTR/persist.sh'
+rm -rf $IT

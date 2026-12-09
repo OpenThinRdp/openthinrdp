@@ -693,6 +693,8 @@ rm -rf $PD /tmp/pl
 # --- the firmware of the device's own hardware and the room on the disk (0.4.3, #271): firmware.sh, lib/apt.sh.
 # It replaces block 2a of install.sh, the repair of #266, which put back every firmware of the image
 . /src/tests/firmware-tests.sh
+# --- the installation from the ISO (0.4.3): partitions, install-finish.sh, the settings of the live stick
+. /src/tests/install-tests.sh
 ok "the image: the installer removes no package from the disk, and the build checks it (#266)" 'grep -q "^sed -i .s/^diff chroot.packages.live chroot.packages.install |/true |/. \$M" /src/image/lb/inside.sh && grep -q "\[ ! -e binary/live/filesystem.packages-remove \] ||" /src/image/lb/inside.sh'
 ok "the image: lspci and lsusb for the hardware test and the diagnostics (#266)" 'pkg_list amd64 $PL | grep -qx pciutils && pkg_list arm64 $PL | grep -qx usbutils'
 ok "UPDATE_GITHUB must be owner/repository" '! check x "UPDATE_GITHUB=not a repo"'
@@ -881,12 +883,12 @@ ok "screen auto: 200 on a monitor 3840 pixels wide, 100 on two Full HD side by s
 ok "screen: a resolution the monitor offers is set on it; out_modes lists its modes" 'grep -qx -- "--output HDMI-1 --mode 1920x1080" /tmp/disp.fhd && [ "$(head -3 /tmp/disp.modes | paste -sd" ")" = "3840x2160 2560x1440 1920x1080" ]'
 ok "screen: a monitor without the resolution keeps its own, and the event log says so" 'grep -qx -- "--output HDMI-1 --auto" /tmp/disp.none && grep -q "HDMI-1 has no 1280x1024 mode" /tmp/disp.ev'
 ok "screen: monitors from left to right; side by side they stay side by side, in the same order" '[ "$(cat /tmp/disp.order)" = "DP-1 HDMI-1 " ] && grep -qx -- "--output DP-1 --mode 1280x720" /tmp/disp.two && grep -qx -- "--output HDMI-1 --right-of DP-1" /tmp/disp.two'
-ok "ui.py: every size goes through the scale of the screens (no fixed pixels left)" '! grep -nE "set_size_request\([0-9]|[^_]spacing=[0-9]|margin=[0-9]|set_margin_[a-z]+\([0-9]|set_spacing\([0-9]" $OTR/ui.py && ! grep -nE "^[[:space:]]*dp *=|[^.a-z_]dp *= " $OTR/ui.py && python3 -m py_compile $OTR/ui.py'
-ok "browser.sh: the scale of the screens to Chromium (option) and Firefox (profile), not the GTK scale of the kiosk on top" 'grep -qF -- "--force-device-scale-factor=" $OTR/browser.sh && grep -qF "layout.css.devPixelsPerPx" $OTR/browser.sh && grep -qx "unset GDK_DPI_SCALE GDK_SCALE" $OTR/browser.sh'
 # xr_scan, read by the shell (0.4.3): the order, the monitors without a picture, the widest, side by side, apart. X
 # starts monitors as a clone (all at 0,0) when one has no preferred mode that fits: one picture, not one desktop each
 xrs(){ ( kload; XRCSET=1; XRC=$(printf "%s\n" "$@"); xr_scan; echo "${XR_OUT[*]}|${XR_DARK[*]}|$XR_MAXW|$XR_SIDE|$XR_APART" ); }
 ok "screen: xr_scan gives the monitors from left to right, the dark ones, the widest; side by side, stacked, or a clone" '[ "$(xrs "A connected 1280x1024+1920+0 (normal) 0mm x 0mm" "   1280x1024 60.00*+" "B connected primary 1920x1080+0+0 (normal) 0mm x 0mm" "C connected (normal left inverted right x axis y axis)" "D disconnected (normal)")" = "B C A|C|1920|1|1" ] && [ "$(xrs "A connected 1920x1080+0+0 (normal)" "B connected primary 1920x1080+0+0 (normal)")" = "A B||1920|0|0" ] && [ "$(xrs "A connected 1920x1080+0+0 (normal)" "B connected 1920x1080+0+1080 (normal)")" = "A B||1920|0|1" ] && [ "$(xrs "A connected primary 3840x2160+0+0 (normal)")" = "A||3840|0|0" ] && [ "$(xrs "Screen 0: minimum 8 x 8")" = "||0|0|0" ]'
+ok "ui.py: every size goes through the scale of the screens (no fixed pixels left)" '! grep -nE "set_size_request\([0-9]|[^_]spacing=[0-9]|margin=[0-9]|set_margin_[a-z]+\([0-9]|set_spacing\([0-9]" $OTR/ui.py && ! grep -nE "^[[:space:]]*dp *=|[^.a-z_]dp *= " $OTR/ui.py && python3 -m py_compile $OTR/ui.py'
+ok "browser.sh: the scale of the screens to Chromium (option) and Firefox (profile), not the GTK scale of the kiosk on top" 'grep -qF -- "--force-device-scale-factor=" $OTR/browser.sh && grep -qF "layout.css.devPixelsPerPx" $OTR/browser.sh && grep -qx "unset GDK_DPI_SCALE GDK_SCALE" $OTR/browser.sh'
 rm -f /tmp/disp.* /tmp/conf.save
 rm -f /tmp/frdp.* /tmp/conf.save $OTR_KRUN/kiosk.vm
 
@@ -1063,12 +1065,12 @@ ok "802.1X off: the supplicants stopped, the status says off" '! pgrep -f "dot1x
   settings_read "$(printf 'DOT1X=peap\nEAP_PASSWORD=p w=x\nEAP_IDENTITY=EX\\u\nWIFI_SECURITY=tls\nEAP_SERVER_NAME=a.example b.example\nDISPLAY_RESOLUTION=1920x1080\nDISPLAY_SCALE=150\nMULTIMON=off\n')"
   echo "$d1x|$epw|$eid|$wsec|$esn|$dres|$dsc|$mm" > /tmp/spec.read
   kind=workgroup; settings_spec > /tmp/spec.wg
-)
-ok "settings screen: an 802.1X section with the state, the method, the identity, an empty password field" 'grep -qP "^S\t802.1X$" /tmp/spec && grep -qP "^F\tDOT1X_STATE\tro\t[^\t]+\teth0: authenticated \(EAP-TLS\)\t" /tmp/spec && grep -qP "^F\tDOT1X\tchoice\t[^\t]+\ttls\toff=Off\|peap=PEAP \(user and password\)\|tls=EAP-TLS \(certificate\)\t" /tmp/spec && grep -qP "^F\tEAP_IDENTITY\ttext\tIdentity\tEXAMPLE\\\\thin\t" /tmp/spec && grep -qP "^F\tEAP_PASSWORD\tpassword\t[^\t]+\t\t" /tmp/spec && grep -qP "^F\tWIFI_SECURITY\tchoice\t[^\t]+\tpeap\t" /tmp/spec'
   # SESSION_THRESHOLD: no longer on the screen (0.4.3, a session is open when its desktop shows, 0.3.7), never read back
   thr=keep; settings_read "SESSION_THRESHOLD=30"; echo "$thr" > /tmp/spec.thr
-ok "settings screen: the keyboard right after the language, with its value and its list, in both kinds of setup" 'for s in /tmp/spec /tmp/spec.wg; do grep -A1 -P "^F\tLANGUAGE\t" $s | tail -1 | grep -qP "^F\tKEYBOARD\tchoice\t[^\t]+\tde\tus=a\|de=b\t" || echo "no $s"; done | grep -q no; [ $? = 1 ]'
+)
 ok "settings screen: no SESSION_THRESHOLD on it, nor in what the dialog saves (it stays valid in the files)" '! grep -q SESSION_THRESHOLD /tmp/spec /tmp/spec.wg && [ "$(cat /tmp/spec.thr)" = keep ] && ! sed -n "/^settings_dialog(){/,/^}/p" $KSH | grep -q SESSION_THRESHOLD && grep -q "^SESSION_THRESHOLD" $OTR/settings.schema'
+ok "settings screen: an 802.1X section with the state, the method, the identity, an empty password field" 'grep -qP "^S\t802.1X$" /tmp/spec && grep -qP "^F\tDOT1X_STATE\tro\t[^\t]+\teth0: authenticated \(EAP-TLS\)\t" /tmp/spec && grep -qP "^F\tDOT1X\tchoice\t[^\t]+\ttls\toff=Off\|peap=PEAP \(user and password\)\|tls=EAP-TLS \(certificate\)\t" /tmp/spec && grep -qP "^F\tEAP_IDENTITY\ttext\tIdentity\tEXAMPLE\\\\thin\t" /tmp/spec && grep -qP "^F\tEAP_PASSWORD\tpassword\t[^\t]+\t\t" /tmp/spec && grep -qP "^F\tWIFI_SECURITY\tchoice\t[^\t]+\tpeap\t" /tmp/spec'
+ok "settings screen: the keyboard right after the language, with its value and its list, in both kinds of setup" 'for s in /tmp/spec /tmp/spec.wg; do grep -A1 -P "^F\tLANGUAGE\t" $s | tail -1 | grep -qP "^F\tKEYBOARD\tchoice\t[^\t]+\tde\tus=a\|de=b\t" || echo "no $s"; done | grep -q no; [ $? = 1 ]'
 ok "settings screen: what it gives back" '[ "$(cat /tmp/spec.read)" = "peap|p w=x|EX\\u|tls|a.example b.example|1920x1080|150|off" ]'
 ok "settings screen: a Screen section with the resolutions, the scale and the monitors, in both kinds of setup" 'grep -qP "^F\tDISPLAY_RESOLUTION\tchoice\t[^\t]+\tnative\tnative=Native \(3840x2160\)\|1920x1080=1920x1080\t" /tmp/spec && grep -qP "^F\tDISPLAY_SCALE\tchoice\t" /tmp/spec && grep -qP "^F\tMULTIMON\tchoice\t" /tmp/spec && grep -qP "^F\tDISPLAY_SCALE\tchoice\t" /tmp/spec.wg'
 ok "settings screen in a workgroup: the PC, the password remembered, Wake-on-LAN; no 802.1X, domain or management folder" 'grep -qP "^F\tSETUP\tchoice\t[^\t]+\tworkgroup\t" /tmp/spec.wg && grep -qP "^F\tREMEMBER_PASSWORD\t" /tmp/spec.wg && grep -qP "^F\tWAKE_MAC\t" /tmp/spec.wg && grep -qP "^F\tBROKER\tcombo\t[^\t]+\t[^\t]*\tpc1\|192\.168\.1\.20\t" /tmp/spec.wg && grep -qP "^F\tVPN\tchoice\t" /tmp/spec.wg && ! grep -qP "^F\t(DOT1X|DOMAIN|MGMT_SHARE|BROKER_FALLBACK)\t" /tmp/spec.wg'

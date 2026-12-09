@@ -131,7 +131,7 @@ cp $B/image/lb/hook.chroot config/hooks/normal/0100-openthinrdp.hook.chroot
 # Only for an image in Chinese (#201): elsewhere the system keeps the C locale of live-build, which the scripts that
 # read the numbers of other programs expect (a decimal comma under it_IT, for one)
 [ "${LOCALE%%_*}" = zh ] && sed -e "s|@LOCALE@|$LOCALE|" $B/image/lb/locale.hook.chroot > config/hooks/normal/1030-openthinrdp-locale.hook.chroot
-sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIMEZONE|" -e "s|@ADMIN_HASH@|${ADMIN_PASSWORD_HASH:-!}|" \
+sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIMEZONE|" \
   $B/image/lb/preseed.cfg.in > config/includes.binary/install/preseed.cfg
 chmod +x config/hooks/normal/*.hook.chroot
 # the cache of the base system (cache/bootstrap) copied by a normal user is no cache: its files belong to that user,

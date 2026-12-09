@@ -124,7 +124,7 @@ FW_SYS=$FWT/nosys fw install $FWT/fwsq
 ok "install: hardware not told, every firmware copied, nothing removed" '[ -f /usr/lib/firmware/ddd/d.bin ] && [ -f /usr/lib/firmware/aaa/a.bin ] && dpkg -s firmware-ddd firmware-sof-signed >/dev/null 2>&1 && grep -q "the hardware could not be told at the installation" $OTR_EVENTS'
 ok "install: without the firmware squashfs it says so and stops" '! fw install $FWT/nothing-here >/dev/null 2>&1'
 [ -n "${FWKV:-}" ] && rm -rf /lib/modules/6.12.0-otrtest
-ok "the ISO: the firmware in a squashfs of its own, the installer copies the rest; the end of the installation takes what the hardware uses" 'grep -q "^lb chroot$" /src/image/lb/inside.sh && grep -q "config/rootfs/excludes" /src/image/lb/inside.sh && grep -q "live/firmware.squashfs" /src/image/lb/inside.sh && grep -q "in-target /opt/openthinrdp/firmware.sh install /mnt/otr-firmware" /src/image/lb/preseed.cfg.in && ! grep -q "^lb build$" /src/image/lb/inside.sh'
+ok "the ISO: the firmware in a squashfs of its own, the installer copies the rest; the end of the installation takes what the hardware uses" 'grep -q "^lb chroot$" /src/image/lb/inside.sh && grep -q "config/rootfs/excludes" /src/image/lb/inside.sh && grep -q "live/firmware.squashfs" /src/image/lb/inside.sh && grep -q "mount -t squashfs -o loop,ro /cdrom/live/firmware.squashfs /target/mnt/otr-firmware && FW=/mnt/otr-firmware" /src/image/lb/preseed.cfg.in && grep -q "firmware.sh\" install \"\$FW\"" /src/rootfs/opt/openthinrdp/install-finish.sh && ! grep -q "^lb build$" /src/image/lb/inside.sh'
 
 # clean up: the rest of the suite runs on a "live system" without these packages
 dpkg --purge firmware-aaa firmware-bbb firmware-ccc firmware-ddd firmware-keepme firmware-sof-signed >/dev/null 2>&1

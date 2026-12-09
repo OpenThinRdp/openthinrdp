@@ -34,7 +34,7 @@ diagnostics (ℹ on the sign-in screen) show the network card, the address and w
 | CPU | 64-bit x86 (x86-64): Intel, AMD, VIA |
 | Firmware | UEFI, with or without Secure Boot, or a legacy BIOS |
 | Memory | 2 GB |
-| Storage | 8 GB to install; none to run it live from a USB stick |
+| Storage | 4 GB to install (0.4.3: a 300 MB EFI partition and the system, no swap partition: swap is in compressed memory); none to run it live from a USB stick |
 
 ## Tested
 

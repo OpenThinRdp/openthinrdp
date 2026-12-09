@@ -7,11 +7,88 @@
 #   persist.sh          at boot (boot.sh): the partition made when it is missing and there is room (1 GiB at least)
 #   persist.sh seed     at shutdown, after it was made: the settings of this first start copied onto it
 #   persist.sh status   one line: on (in use) / made (in use from the next start) / no room / off / not a live stick
+#   persist.sh import DEV   at the end of the installation (preseed late_command, in the installed system): DEV = the
+#                       device the installer read the image from; the settings partition of that stick, when there is
+#                       one, read-only, and what the live system kept goes onto the disk (0.4.3). Before this an
+#                       installation from a stick set up live started as a new device: every question again.
+#   persist.sh import-dir DIR   the same from the upper folder of a settings partition already mounted (rw/; the tests)
 . /opt/openthinrdp/lib/common.sh
 ST=/run/openthinrdp-persist
 in_use(){ grep -q ' /run/live/persistence/' /proc/mounts; }
 part(){ blkid -t LABEL=persistence -o device 2>/dev/null | while read -r p; do [ "/dev/$(lsblk -no PKNAME "$p" 2>/dev/null)" = "$1" ] && echo "$p"; done | head -1; }
+# This machine, as "<board UUID> <MAC> <MAC>...": written by the live system at every start into $OTR_LIB/device.id, so
+# the installation knows whether the stick was set up on this very machine. PERSIST_SYS: another /sys, for the tests.
+dev_id(){ local s=${PERSIST_SYS:-/sys} u="" a m=""; { read -r u < "$s/class/dmi/id/product_uuid"; } 2>/dev/null; printf '%s' "${u,,}"
+  for a in "$s"/class/net/*; do [ -e "$a/device" ] || continue; m=""; { read -r m < "$a/address"; } 2>/dev/null; [ -n "$m" ] && printf ' %s' "${m,,}"; done; }
+# Some boards give every unit the same UUID (or none): only a real one tells two machines apart
+uuid_ok(){ [[ $1 =~ ^[0-9a-f-]{36}$ ]] && [[ ! $1 =~ ^[0-]+$|^[f-]+$ ]] && [ "$1" != 03000200-0400-0500-0006-000700080009 ]; }
+# same_device RW: the stick of RW was set up live on this machine. A real board UUID decides; otherwise one network card
+# in common; a stick from before 0.4.3 (no device.id): the name the live system took from the MAC of its card
+# (thinclient-xxxxxx, boot.sh) ends like one of the cards here. Anything else counts as another machine.
+same_device(){ local me there u v m n
+  read -r -a me <<< "$(dev_id)"
+  if { read -r -a there < "$1/var/lib/openthinrdp/device.id"; } 2>/dev/null && [ ${#there[@]} -gt 0 ]; then
+    u=${me[0]-}; v=${there[0]-}
+    if uuid_ok "$u" && uuid_ok "$v"; then [ "$u" = "$v" ]; return; fi
+    for m in "${me[@]:1}"; do for n in "${there[@]:1}"; do [ "$m" = "$n" ] && return 0; done; done
+    return 1
+  fi
+  n=$(sed -n 's/^HOSTNAME=thinclient-\([0-9a-f]\{6\}\)\r\{0,1\}$/\1/p' "$1/etc/openthinrdp/openthinrdp.conf" 2>/dev/null | head -1)
+  [ -n "$n" ] || return 1
+  for m in "${me[@]:1}"; do [[ ${m//:/} == *"$n" ]] && return 0; done
+  return 1; }
+# import_dir RW: what the live system kept (the upper folder "rw" of its settings partition) onto this system (or onto
+# IMP_ROOT, the tests). The same machine: everything it set (settings, site, certificates, Wi-Fi, VPN, 802.1X, the
+# secrets sealed by its TPM, which the same TPM opens here: no PCRs, lib/secrets.sh; its SSH host keys, so the
+# manager still knows it; its Bluetooth pairings; the language). Another machine (a stick prepared on one device to
+# install many): the settings that are the same for all of them only (settings without the name, site, certificates,
+# the update keys, the SSH keys allowed in, the language); never the name, the secrets, the host keys, the pairings or
+# the state of that device. Never the state of the updates, of the firmware and of the boot menu: this installation
+# has its own. A file the live system deleted (an overlay whiteout) is deleted here too.
+import_dir(){ local src=$1 r=${IMP_ROOT:-} f n=0 w=0 same=0 what; local -a paths
+  [ -d "$src" ] || return 0
+  same_device "$src" && same=1
+  cd "$src" || return 0
+  if [ $same = 1 ]; then
+    paths=(etc/openthinrdp etc/wpa_supplicant/openthinrdp-wifi.conf var/lib/openthinrdp var/lib/bluetooth etc/timezone etc/localtime)
+    for f in etc/ssh/ssh_host_*; do [ -e "$f" ] || [ -L "$f" ] && paths+=("$f"); done
+  else
+    paths=(etc/openthinrdp/openthinrdp.conf etc/openthinrdp/site.conf etc/openthinrdp/ca etc/openthinrdp/update-key.asc
+      etc/openthinrdp/update-key-mldsa.pem etc/openthinrdp/authorized_keys etc/timezone etc/localtime)
+    for f in var/lib/openthinrdp/lang*; do [ -e "$f" ] && paths+=("$f"); done
+  fi
+  while IFS= read -r -d '' f; do
+    case "$f" in
+      var/lib/openthinrdp/update*|var/lib/openthinrdp/firmware*|var/lib/openthinrdp/.initramfs-*|var/lib/openthinrdp/.grub-*) continue ;;
+      var/lib/openthinrdp/.dualboot|var/lib/openthinrdp/.apt-updated|var/lib/openthinrdp/diag*|var/lib/openthinrdp/said-*) continue ;;
+      var/lib/openthinrdp/pin-fails|var/lib/openthinrdp/device.id|*.lock|*.new|etc/openthinrdp/build.env) continue ;;
+    esac
+    if [ -c "$f" ] && [ ! -L "$f" ]; then
+      [ "$(stat -c %t%T "$f" 2>/dev/null)" = 00 ] && rm -rf "$r/$f" 2>/dev/null && w=$((w + 1)); continue
+    fi
+    if [ -d "$f" ] && [ ! -L "$f" ]; then
+      mkdir -p "$r/$f" && chmod --reference="$f" "$r/$f" && chown --reference="$f" "$r/$f"; continue
+    fi
+    [ -f "$f" ] || [ -L "$f" ] || continue
+    mkdir -p "$r/${f%/*}" && cp -a --remove-destination "$f" "$r/$f" && n=$((n + 1))
+  done < <(find "${paths[@]}" -print0 2>/dev/null)
+  cd / || true
+  [ $((n + w)) -gt 0 ] || return 0
+  if [ $same = 1 ]; then what="set up live on this machine: everything kept"
+  else
+    sed -i '/^HOSTNAME=/d' "$r/etc/openthinrdp/openthinrdp.conf" 2>/dev/null
+    what="set up live on another machine: its settings and the site, without its name, passwords, keys and pairings (they are entered again here)"
+  fi
+  [ $w -gt 0 ] && n="$n files, $w deleted there" || n="$n files"
+  ev "installation: the settings of the live stick brought over ($n), $what"; }
 case "${1:-}" in
+  import)
+    dev=${2:-}; [ -b "$dev" ] || exit 0
+    pk=$(lsblk -no PKNAME "$dev" 2>/dev/null | head -1); disk=/dev/${pk:-${dev#/dev/}}
+    p=$(part "$disk"); [ -n "$p" ] || exit 0
+    m=$(mktemp -d); mount -o ro,noload "$p" "$m" 2>/dev/null || mount -o ro "$p" "$m" 2>/dev/null || { rmdir "$m"; exit 0; }
+    import_dir "$m/rw"; umount "$m"; rmdir "$m"; exit 0 ;;
+  import-dir) import_dir "${2:-}"; exit 0 ;;
   status) if in_use; then echo on; else cat "$ST" 2>/dev/null || echo "not a live stick"; fi; exit 0 ;;
   seed)
     p=$(cat "$ST.part" 2>/dev/null); [ -b "$p" ] || exit 0
@@ -23,6 +100,8 @@ case "${1:-}" in
     sync; umount "$m"; rmdir "$m"; exit 0 ;;
 esac
 [ -d /run/live/medium ] && ! otr_installed || exit 0
+# this machine, for an installation from this stick later (import above)
+id=$(dev_id); [ "$(cat "$OTR_LIB/device.id" 2>/dev/null)" = "$id" ] || echo "$id" > "$OTR_LIB/device.id"
 in_use && { echo on > "$ST"; exit 0; }
 [ "$(cfg LIVE_PERSISTENCE)" = off ] && { echo off > "$ST"; exit 0; }
 src=$(findmnt -no SOURCE /run/live/medium 2>/dev/null)

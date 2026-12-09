@@ -28,6 +28,18 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   `startx`, `.xinitrc` and Openbox's autostart. No shell of the kiosk account opens on tty1 any more, nothing of the
   start lives in the home folder of the kiosk account (where the account itself could change it), Python ignores the
   user's own packages, and systemd starts the screen again if it ever stops. The update moves a device to it by itself.
+- **The password of a session no longer passes on FreeRDP's command line**, which every process of the device can read
+  until FreeRDP blanks it: the arguments now reach FreeRDP through a pipe. The kiosk keeps no file in `/tmp` any more,
+  and the network test no longer builds a shell command out of a server name.
+- **A lighter kiosk**: the settings are read by the shell itself instead of five programs per value, and a session is
+  watched once a second instead of two and a half times: fewer processes before the sign-in screen and less CPU taken
+  from the session. The latency the manager shows (*Experience*) is the real round trip now, and data waiting on a UDP
+  connection counts too.
+- `USB_MODE=list`: the devices passed whole now wait for the Windows desktop before they go (a device that hangs while
+  Windows starts it no longer holds up the session's screen), and are kept out of the choice of the USB sound device, as with
+  `auto`; their list was not read before.
+- The kiosk script, 2100 lines in one file, is split by what each part does (`lib/kiosk-*.sh`: screen, FreeRDP,
+  session, settings, updates), the code moved unchanged.
 - **The update never changes the keys of a device in use**: one set up before 0.4.3 whose keyboard came from the old
   default (`us`) keeps it, written in its own settings, even when its language would give another layout (passwords
   are typed the same way the day after). Only a new device follows the language.
@@ -55,6 +67,23 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   Debian's security updates install only when they fit with 150 MB left free; otherwise they wait, and the status
   and the event log say how much room is missing, instead of filling the disk. A disk nearly full is reported at every
   start, and the packages downloaded by apt are deleted once installed.
+- **Installing from a live stick keeps what was set on it**: the settings the live system saved on the stick
+  (`LIVE_PERSISTENCE`) now come onto the disk, so the installed device starts as it was tried, with no question of the
+  first start again. Installed on the same machine that ran the stick: everything, its Wi-Fi, VPN, certificates,
+  pairings and its name included. A stick prepared once to install many machines brings the settings, the site and
+  the certificates only, never the name, passwords or keys of the machine it was set up on.
+- **Partitions made for a thin client**: an EFI partition of 300 MB and the system on the rest of the disk. Debian's
+  recipe, made for desktops, gave the EFI partition up to 1 GB and a swap partition as large as the memory: close to
+  half of a 4 GB eMMC. A kiosk never hibernates, so there is no swap partition any more; swap is now in compressed
+  memory (zram), on every device, also the ones updated, and nothing is written to the flash disk for it. A 4 GB disk
+  is enough. Installing alongside Windows still uses Windows' own EFI partition.
+- **A shorter end of the installation**: the startup image (initramfs) is made once instead of again for every live
+  package the installer removed, and it is compressed with zstd again (the tool was missing, so it fell back to gzip:
+  larger, slower to unpack at every start).
+- The installer no longer copies firmware files of its own onto the disk outside the packages, the microcode of the
+  other CPU maker is removed, and the line the installer wrote in `/etc/fstab` for a CD drive is gone (it let the kiosk
+  account mount a disc past the USB rules). The installer's file on the ISO no longer contains the hash of the
+  administrator password (the image has it already), and a line the installer ignored is fixed.
 - `RDP_KEYBOARD`: the documentation says to leave it empty unless Windows must use another layout than the device
   (#270, by @Mario-Geissler).
 
