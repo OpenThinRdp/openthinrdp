@@ -1,7 +1,8 @@
 [Unit]
 Description=OpenThinRDP: keep the log of the last session at shutdown
-# stopped before the kiosk (getty@tty1 runs it): FreeRDP is still there when ExecStop runs, /tmp still mounted
-After=tmp.mount getty@tty1.service local-fs.target
+# stopped before the kiosk (openthinrdp-session runs it; getty@tty1 before 0.4.3): FreeRDP is still there when ExecStop
+# runs, /tmp still mounted
+After=tmp.mount openthinrdp-session.service getty@tty1.service local-fs.target
 RequiresMountsFor=/var/log /tmp
 
 [Service]

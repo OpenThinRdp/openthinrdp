@@ -15,6 +15,15 @@ OTR_KRUN=/run/openthinrdp/kiosk
 # made by root (boot.sh, and install.sh after an update): /run/openthinrdp of root, the directory of the kiosk in it
 otr_krun(){ local u; u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) || return 0
   install -d -m 755 -o root -g root /run/openthinrdp && install -d -m 700 -o "$u" -g "$(id -g "$OTR_KIOSK_USER")" "$OTR_KRUN"; }
+# the X session of the kiosk again, with the files installed now (root: install.sh, kiosk-after-session.sh). The screen
+# is openthinrdp-session.service since 0.4.3; the first time after an update from an older version the session running
+# came from the automatic login on tty1 (getty, already disabled by the update): stopped, its X ended, then the
+# service started (Conflicts= keeps the two apart). With the service already running, X ending is enough: it restarts.
+otr_session_restart(){ local i
+  systemctl -q is-active getty@tty1.service && systemctl stop getty@tty1.service
+  pkill -x Xorg; for i in $(seq 1 50); do pgrep -x Xorg >/dev/null || break; sleep 0.1; done
+  rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
+  systemctl start openthinrdp-session.service; }
 
 # kread <name> <bytes>: a file of OTR_KRUN, at most its last <bytes>, read with the rights of the kiosk account when
 # root reads it (a link the kiosk put there in place of its file, to a file of root, gives nothing)

@@ -706,6 +706,7 @@ ErrTime = {0}：时间 hh:mm（例如 07:30）或留空
 ErrDays = 开机星期：数字 1（周一）到 7（周日），例如 12345
 ErrLanguage = 语言：两个字母（例如 en）
 ErrKeyboard = 键盘布局无效（例如 us、it、de）
+ErrKeyboardEmptyOld = 键盘留空（跟随语言）需要 OpenThinRDP 0.4.3 或更高版本：此设备为 {0}，会拒绝整个配置。请先更新，或选择一个布局
 ErrTimezone = 时区无效：应为 Europe/Amsterdam、Europe/Rome 或 UTC 之类的名称
 ErrLogo = 徽标：.png 文件的完整路径
 ErrColor = {0} 无效（#rrggbb）
@@ -3831,6 +3832,9 @@ HcW_RdpVmNotRebound = 自动注册已续订证书，但 RDP 没有采用：到�
 HcT_RdpVmName = RDP 证书对应另一个名称
 HcX_RdpVmName = RDP 证书未涵盖 {0}（涵盖：{1}）。{2}
 HcW_RdpVmName = 设备用该名称连接：验证证书的设备会拒绝它。
+HcT_VmGuestName = 域中名称未确认
+HcX_VmGuestName = 该虚拟机声称其名称为 {0}，但从这里 {0} 指向 {1}，而不是它的某个地址（{2}）：不会以该名称读取或绑定其 RDP 证书。
+HcW_VmGuestName = 该名称来自虚拟机内部：其本地管理员可以给它另一台计算机的名称。只有当名称指回此虚拟机时才会使用。未更新的 DNS 记录看起来也一样：请检查。
 HcC_RdpVmCert = 桌面的 RDP 证书
 HcFRdpVmCert = RDP 证书
 HcFRdpTls = RDP TLS
@@ -4322,6 +4326,7 @@ VerFolderStillWorks = 管理文件夹照常工作；只有版本功能在等待�
 VerWhyClosed = 版本使用保管库中的密钥加密：请打开保管库以查看版本并保存新版本。
 VerWhyLevel = 版本功能仅供管理员使用：此管理器以较低级别打开，因此不显示也不保存任何版本。
 VerWhyWrongKey = 此文件夹在这台电脑上的版本是用另一个保管库的密钥加密的，无法用此保管库读取。请打开那个保管库，或把此文件夹的历史记录（位于 %ProgramData%\OpenThinRDP\history）移走以重新开始。
+VerWhyVaultChanged = 此保管库在这里打开后被另一个管理器更改过，使用了本管理器没有的密钥：请关闭保管库并重新打开，以查看版本并保存新版本。
 VerUnreadable = 无法读取此版本：其文件丢失或已被更改。
 VerScopeSite = 所有设备（common.conf）
 VerScopeGroup = 分组 {0}
@@ -4412,7 +4417,7 @@ VerNoteAsk = 为 {0} 的版本添加备注（原因、用途）。
 VerRecreateAsk = 根据最新版本（{1}，{2}）重新创建 {0} 吗？
   | 
   | 将创建文件夹，按原样写入设置并签名，设备的账户也会重新获得其权限。
-VerRebuildIntro = 每台设备都保留着它从文件夹读取的内容的副本：common.conf、其分组的文件、它自己的文件、任务和 SSH 密钥。通过 SSH（以 otradmin 身份）读取并写入文件夹。其他设备自己的文件无从得知：那些设备会保留其最后的设置，直到重新设置为止。
+VerRebuildIntro = 每台设备都保留着它从文件夹读取的内容的副本：common.conf、其分组的文件、它自己的文件和任务。通过 SSH（以 otradmin 身份）读取，像保存时一样检查后写入文件夹。SSH 密钥除外：需要从管理器重新添加。其他设备自己的文件无从得知：那些设备会保留其最后的设置，直到重新设置为止。
 VerRebuildSecrets = 仅以哈希形式保存的机密（设置 PIN、以哈希保存的密码）仍然是哈希：它们在设备上有效，但无法恢复明文。Wi-Fi 密钥会按设备上的内容恢复。
 VerRebuildDevice = 设备
 VerRebuildAddr = 或其地址（IP 或名称）
@@ -4425,6 +4430,11 @@ VerRebuildConfirm = 从 {0} 读取到：{1}。
   | 
   | 签名后写入 {2} 吗？
 VerRebuildNoCentral = 该设备没有 common.conf 的副本：common.conf 将根据其自己的设置生成，去掉标识该设备的内容。请在其他设备获取它之前检查。
+VerRebuildBad = 从 {0} 读取的设置中有管理器不会保存的行：未写入任何内容。{1}
+VerRebuildLineErr = 第 {0} 行：{1}
+VerRebuildJobLine = 第 {0} 行既不是任务也不是注释（# ...）：{1}
+VerRebuildTrust = 设备将从哪里获取更新以及信任谁，按该设备上的原样（请检查：控制该设备的人可能更改过）：{0}
+VerRebuildNoKeys = SSH 密钥（authorized_keys）不会从设备获取：请随后立即从管理器（管理员的 SSH 密钥）重新添加。在此之前，设备会恢复使用其映像中的密钥。
 VerBtnRebuildRead = 读取
 VerBtnRebuildWrite = 写入文件夹
 VerSetNote = config\ 的每次更改都会作为加密版本保存在 {0} 中（仅 Administrators 和 SYSTEM 可访问）。

@@ -23,8 +23,28 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   itself (three times at most), and keeps to the broker that answered instead of trying another one for nothing.
 - The status of each device says the keyboard X really uses: the manager shows a device whose keys are not the ones
   set ([manager 1.2.3](https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.3)).
+- **A shorter, closed start of the screen**: X, Openbox and the sign-in screen are now one systemd service
+  (`openthinrdp-session.service`) instead of an automatic login on tty1 that went through the shell profile,
+  `startx`, `.xinitrc` and Openbox's autostart. No shell of the kiosk account opens on tty1 any more, nothing of the
+  start lives in the home folder of the kiosk account (where the account itself could change it), Python ignores the
+  user's own packages, and systemd starts the screen again if it ever stops. The update moves a device to it by itself.
+- **The update never changes the keys of a device in use**: one set up before 0.4.3 whose keyboard came from the old
+  default (`us`) keeps it, written in its own settings, even when its language would give another layout (passwords
+  are typed the same way the day after). Only a new device follows the language.
+- The settings dialog saves the keyboard it shows: the usual layout of the language as "follows the language", any
+  other as chosen, so changing only the language never changes the keys under the fingers.
+- *Shut down* pressed while an update installs: a device on 0.4.x started its screen again instead of switching off.
+  It switches off again.
+- After a Windows computer that restarted (above), a session that drops once its desktop was ready reconnects at
+  once, without waiting for the computer again.
+- With a settings PIN, the questions of the first start (kind of setup, usage counts) can be answered without it only
+  while the device really asks them: never on a device that already has a broker, or whose site chose them.
+- When the settings must be signed, a picture of the management folder without its signature is refused (with the
+  reason in the log), as a settings file is.
+- The firmware put back by 0.4.2 (#266) is tried again from trixie-backports at the next update when the mirror was
+  not reachable the first time.
 
-## 0.4.2
+## 0.4.2 (2026-12-08) (2026-12-08)
 
 - **Disks installed from the 0.4.1 ISO had no firmware** (#266): no Wi-Fi, and no firmware for Intel and AMD
   graphics, sound, Bluetooth or Realtek network cards. The image build mistook the firmware taken from trixie-backports

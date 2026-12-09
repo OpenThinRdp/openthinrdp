@@ -1,6 +1,7 @@
 #!/bin/bash
 # Boot service (openthinrdp-boot.service): bring the system to a known state from the settings.
-# Runs in parallel with the automatic login: nothing here may be needed before the login form.
+# Runs in parallel with the session of the kiosk (openthinrdp-session.service): nothing here may be needed before the
+# login form.
 . /opt/openthinrdp/lib/common.sh
 otr_krun     # the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
 mkdir -p "$OTR_LIB" "$OTR_LOG"; touch "$OTR_EVENTS" "$OTR_LOG/session-hang.log"; chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
@@ -12,6 +13,9 @@ if grep -qs "^$OTR_KIOSK_USER[[:space:]]" /etc/sudoers.d/live; then
   ev "security: the sudo of the live system taken away from the $OTR_KIOSK_USER account"
 fi
 id -nG "$OTR_KIOSK_USER" 2>/dev/null | tr ' ' '\n' | grep -qx sudo && gpasswd -d "$OTR_KIOSK_USER" sudo >/dev/null 2>&1
+# the automatic login on tty1 of before 0.4.3 (the screen is openthinrdp-session.service since): its setting goes, so
+# a getty on tty1 never opens a shell of the kiosk account again
+rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
 
 # A new device (installer, live system) is called "thinclient": it gets a name of its own from the MAC address of
 # its network card, so devices installed from the same image do not report over each other in the management
@@ -35,7 +39,7 @@ if [ "$(hostname)" = thinclient ]; then
     rm -f "$T"
   fi
 fi
-# the automatic login starts X only after this (/etc/skel/.bash_profile): X started under the old name keeps a
+# the screen of the kiosk starts X only after this (session.sh wait): X started under the old name keeps a
 # cookie for it, and after the rename no program can open the screen (the first start of a new device stayed black)
 touch /run/openthinrdp-name-ready
 

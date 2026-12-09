@@ -706,6 +706,7 @@ ErrTime = {0}: orario hh:mm (es. 07:30) o vuoto
 ErrDays = Giorni di accensione: cifre da 1 (lunedì) a 7 (domenica), es. 12345
 ErrLanguage = Lingua: due lettere (es. it)
 ErrKeyboard = Tastiera non valida (es. it, us, de)
+ErrKeyboardEmptyOld = La tastiera vuota (segue la lingua) richiede OpenThinRDP 0.4.3 o successivo: questo dispositivo ha la {0} e rifiuterebbe tutta la configurazione. Aggiornarlo prima, oppure scegliere un layout
 ErrTimezone = Fuso orario non valido: un nome come Europe/Rome, Europe/Amsterdam o UTC
 ErrLogo = Logo: percorso completo di un file .png
 ErrColor = {0}: colore non valido (#rrggbb)
@@ -3831,6 +3832,9 @@ HcW_RdpVmNotRebound = La registrazione automatica l'ha rinnovato, l'RDP non l'ha
 HcT_RdpVmName = Certificato RDP per un altro nome
 HcX_RdpVmName = Il certificato RDP non copre {0} (copre: {1}). {2}
 HcW_RdpVmName = I dispositivi si collegano con quel nome: quelli che verificano il certificato lo rifiutano.
+HcT_VmGuestName = Nome nel dominio non confermato
+HcX_VmGuestName = La VM dice di chiamarsi {0}, ma da qui {0} porta a {1}, non a uno dei suoi indirizzi ({2}): il suo certificato RDP non viene né letto né associato con quel nome.
+HcW_VmGuestName = Il nome viene da dentro la VM: un suo amministratore locale può darle il nome di un'altra macchina. Si usa solo quando riporta a questa VM. Un record DNS non aggiornato fa lo stesso: controllatelo.
 HcC_RdpVmCert = Certificato RDP del desktop
 HcFRdpVmCert = Certificato RDP
 HcFRdpTls = TLS dell'RDP
@@ -4322,6 +4326,7 @@ VerFolderStillWorks = La cartella di gestione funziona come sempre; solo le vers
 VerWhyClosed = Le versioni sono cifrate con una chiave della cassaforte: aprite la cassaforte per vederle e per salvarne di nuove.
 VerWhyLevel = Le versioni sono per gli amministratori: questo gestore è stato aperto a un livello più basso, quindi nessuna versione viene mostrata o salvata.
 VerWhyWrongKey = Le versioni di questa cartella su questo PC sono state cifrate con la chiave di un'altra cassaforte e con questa non si leggono. Aprite quella cassaforte, oppure spostate altrove la cronologia di questa cartella (in %ProgramData%\OpenThinRDP\history) per iniziarne una nuova.
+VerWhyVaultChanged = La cassaforte è stata cambiata da un altro gestore dopo che è stata aperta qui, con chiavi che questo non ha: chiudete la cassaforte e riapritela per vedere le versioni e salvarne di nuove.
 VerUnreadable = Questa versione non si può leggere: il suo file manca o è stato modificato.
 VerScopeSite = Tutte le postazioni (common.conf)
 VerScopeGroup = Gruppo {0}
@@ -4412,7 +4417,7 @@ VerNoteAsk = Una nota per la versione del {0} (perché, a cosa serviva).
 VerRecreateAsk = Ricreare {0} dall'ultima versione ({1}, {2})?
   | 
   | Vengono create le cartelle, scritte le impostazioni com'erano e firmate, e l'account delle postazioni riceve di nuovo i suoi diritti.
-VerRebuildIntro = Ogni postazione conserva una copia di quello che ha letto dalla cartella: common.conf, il file del suo gruppo, il suo file, i lavori e le chiavi SSH. Vengono letti via SSH (come otradmin) e scritti nella cartella. I file propri delle altre postazioni non si conoscono: quelle postazioni tengono le ultime impostazioni finché non vengono impostate di nuovo.
+VerRebuildIntro = Ogni postazione conserva una copia di quello che ha letto dalla cartella: common.conf, il file del suo gruppo, il suo file e i lavori. Vengono letti via SSH (come otradmin), controllati come in un salvataggio e scritti nella cartella. Le chiavi SSH no: si aggiungono di nuovo dal gestore. I file propri delle altre postazioni non si conoscono: quelle postazioni tengono le ultime impostazioni finché non vengono impostate di nuovo.
 VerRebuildSecrets = I segreti salvati solo come hash (il PIN delle impostazioni, le password salvate come hash) restano hash: sulle postazioni funzionano, ma il testo in chiaro non si recupera. Le chiavi Wi-Fi tornano come le ha la postazione.
 VerRebuildDevice = Postazione
 VerRebuildAddr = Oppure il suo indirizzo (IP o nome)
@@ -4425,6 +4430,11 @@ VerRebuildConfirm = Letti da {0}: {1}.
   | 
   | Scriverli in {2}, firmati?
 VerRebuildNoCentral = La postazione non aveva una copia di common.conf: common.conf viene creato dalle sue impostazioni, senza ciò che identifica la postazione. Controllatelo prima che lo prendano le altre postazioni.
+VerRebuildBad = Le impostazioni lette da {0} hanno righe che il gestore non salverebbe: non è stato scritto niente.{1}
+VerRebuildLineErr = Riga {0}: {1}
+VerRebuildJobLine = La riga {0} non è né un lavoro né un commento (# ...): {1}
+VerRebuildTrust = Da dove le postazioni prenderanno gli aggiornamenti e di chi si fideranno, come li aveva la postazione (controllateli: chi controlla quella postazione potrebbe averli cambiati):{0}
+VerRebuildNoKeys = Le chiavi SSH (authorized_keys) non vengono prese dalla postazione: aggiungetele di nuovo dal gestore (Chiavi SSH degli amministratori) subito dopo. Fino ad allora le postazioni tornano alle chiavi della loro immagine.
 VerBtnRebuildRead = Leggi
 VerBtnRebuildWrite = Scrivi nella cartella
 VerSetNote = Ogni modifica di config\ viene salvata come versione cifrata in {0} (solo Administrators e SYSTEM).

@@ -706,6 +706,7 @@ ErrTime = {0} : heure hh:mm (ex. 07:30) ou vide
 ErrDays = Jours de démarrage : chiffres de 1 (lundi) à 7 (dimanche), ex. 12345
 ErrLanguage = Langue : deux lettres (ex. en)
 ErrKeyboard = Disposition du clavier non valide (ex. us, it, de)
+ErrKeyboardEmptyOld = Un clavier vide (il suit la langue) demande OpenThinRDP 0.4.3 ou plus récent : cet appareil a la {0} et refuserait toute la configuration. Le mettre à jour d'abord, ou choisir une disposition
 ErrTimezone = Fuseau horaire non valide : un nom tel que Europe/Amsterdam, Europe/Rome ou UTC
 ErrLogo = Logo : chemin complet d'un fichier .png
 ErrColor = {0} non valide (#rrggbb)
@@ -3831,6 +3832,9 @@ HcW_RdpVmNotRebound = L'inscription automatique l'a renouvelé, RDP ne l'a pas p
 HcT_RdpVmName = Certificat RDP pour un autre nom
 HcX_RdpVmName = Le certificat RDP ne couvre pas {0} (il couvre : {1}). {2}
 HcW_RdpVmName = Les appareils se connectent avec ce nom : ceux qui vérifient le certificat le refusent.
+HcT_VmGuestName = Nom dans le domaine non confirmé
+HcX_VmGuestName = La VM donne comme nom {0}, mais d'ici {0} mène à {1}, pas à l'une de ses adresses ({2}) : son certificat RDP n'est ni lu ni lié sous ce nom.
+HcW_VmGuestName = Le nom vient de l'intérieur de la VM : un de ses administrateurs locaux peut lui donner le nom d'une autre machine. Il n'est utilisé que s'il ramène à cette VM. Un enregistrement DNS pas mis à jour donne la même chose : vérifiez-le.
 HcC_RdpVmCert = Certificat RDP du bureau
 HcFRdpVmCert = Certificat RDP
 HcFRdpTls = TLS RDP
@@ -4322,6 +4326,7 @@ VerFolderStillWorks = Le dossier de gestion fonctionne normalement ; seules les 
 VerWhyClosed = Les versions sont chiffrées avec une clé du coffre-fort : ouvrez le coffre-fort pour les voir et en conserver de nouvelles.
 VerWhyLevel = Les versions sont réservées aux administrateurs : ce gestionnaire a été ouvert à un niveau inférieur, aucune version n'est donc affichée ni conservée.
 VerWhyWrongKey = Les versions de ce dossier sur ce PC ont été chiffrées avec la clé d'un autre coffre-fort et ne peuvent pas être lues avec celui-ci. Ouvrez ce coffre-fort, ou déplacez l'historique de ce dossier (dans %ProgramData%\OpenThinRDP\history) pour en commencer un nouveau.
+VerWhyVaultChanged = Le coffre-fort a été modifié par un autre gestionnaire après son ouverture ici, avec des clés que celui-ci n'a pas : fermez le coffre-fort et rouvrez-le pour voir les versions et en conserver de nouvelles.
 VerUnreadable = Cette version ne peut pas être lue : son fichier est manquant ou a été modifié.
 VerScopeSite = Tous les appareils (common.conf)
 VerScopeGroup = Groupe {0}
@@ -4412,7 +4417,7 @@ VerNoteAsk = Une note pour la version du {0} (pourquoi, à quoi elle servait).
 VerRecreateAsk = Recréer {0} à partir de la dernière version ({1}, {2}) ?
   | 
   | Les dossiers sont créés, les paramètres écrits tels qu'ils étaient et signés, et le compte des appareils retrouve ses droits.
-VerRebuildIntro = Chaque appareil conserve une copie de ce qu'il a lu dans le dossier : common.conf, le fichier de son groupe, son propre fichier, les tâches et les clés SSH. Ils sont lus via SSH (en tant qu'otradmin) et écrits dans le dossier. Les fichiers propres des autres appareils ne sont pas connus : ces appareils conservent leurs derniers paramètres jusqu'à ce qu'ils soient redéfinis.
+VerRebuildIntro = Chaque appareil conserve une copie de ce qu'il a lu dans le dossier : common.conf, le fichier de son groupe, son propre fichier et les tâches. Ils sont lus via SSH (en tant qu'otradmin), vérifiés comme lors d'un enregistrement et écrits dans le dossier. Pas les clés SSH : elles sont ajoutées à nouveau depuis le gestionnaire. Les fichiers propres des autres appareils ne sont pas connus : ces appareils conservent leurs derniers paramètres jusqu'à ce qu'ils soient redéfinis.
 VerRebuildSecrets = Les secrets stockés uniquement sous forme de hachage (le code PIN des paramètres, les mots de passe enregistrés sous forme de hachage) restent un hachage : ils fonctionnent sur les appareils, mais le texte en clair ne peut pas être récupéré. Les clés Wi-Fi reviennent telles que l'appareil les possède.
 VerRebuildDevice = Appareil
 VerRebuildAddr = Ou son adresse (IP ou nom)
@@ -4425,6 +4430,11 @@ VerRebuildConfirm = Lu depuis {0} : {1}.
   | 
   | Les écrire dans {2}, signés ?
 VerRebuildNoCentral = L'appareil n'avait pas de copie de common.conf : common.conf est créé à partir de ses propres paramètres, sans ce qui identifie l'appareil. Vérifiez-le avant que les autres appareils ne le reprennent.
+VerRebuildBad = Les paramètres lus sur {0} contiennent des lignes que le gestionnaire n'enregistrerait pas : rien n'a été écrit.{1}
+VerRebuildLineErr = Ligne {0} : {1}
+VerRebuildJobLine = La ligne {0} n'est ni une tâche ni un commentaire (# ...) : {1}
+VerRebuildTrust = D'où les appareils prendront leurs mises à jour et à qui ils feront confiance, tel que l'appareil l'avait (vérifiez-le : celui qui contrôle cet appareil a pu le modifier) :{0}
+VerRebuildNoKeys = Les clés SSH (authorized_keys) ne sont pas reprises de l'appareil : ajoutez-les à nouveau depuis le gestionnaire (Clés SSH des administrateurs) juste après. D'ici là, les appareils reviennent aux clés de leur image.
 VerBtnRebuildRead = Lire
 VerBtnRebuildWrite = Écrire dans le dossier
 VerSetNote = Chaque modification de config\ est conservée sous forme de version chiffrée dans {0} (Administrateurs et SYSTEM uniquement).

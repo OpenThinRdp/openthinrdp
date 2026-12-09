@@ -706,6 +706,7 @@ ErrTime = {0}: time hh:mm (e.g. 07:30) or empty
 ErrDays = Power on days: digits 1 (Monday) to 7 (Sunday), e.g. 12345
 ErrLanguage = Language: two letters (e.g. en)
 ErrKeyboard = Keyboard layout not valid (e.g. us, it, de)
+ErrKeyboardEmptyOld = An empty keyboard (it follows the language) needs OpenThinRDP 0.4.3 or later: this device has {0} and would refuse the whole configuration. Update it first, or choose a layout
 ErrTimezone = Time zone not valid: a name such as Europe/Amsterdam, Europe/Rome or UTC
 ErrLogo = Logo: full path of a .png file
 ErrColor = {0} not valid (#rrggbb)
@@ -3831,6 +3832,9 @@ HcW_RdpVmNotRebound = Auto-enrolment renewed it, RDP did not take it: at the exp
 HcT_RdpVmName = RDP certificate for another name
 HcX_RdpVmName = The RDP certificate does not cover {0} (it covers: {1}). {2}
 HcW_RdpVmName = The devices connect with that name: the ones that verify the certificate refuse it.
+HcT_VmGuestName = Name in the domain not confirmed
+HcX_VmGuestName = The VM gives its name as {0}, but from here {0} leads to {1}, not to one of its addresses ({2}): its RDP certificate is neither read nor bound with that name.
+HcW_VmGuestName = The name comes from inside the VM: a local administrator of it can give it the name of another machine. It is used only when it leads back to this VM. A DNS record not updated looks the same: check it.
 HcC_RdpVmCert = RDP certificate of the desktop
 HcFRdpVmCert = RDP certificate
 HcFRdpTls = RDP TLS
@@ -4322,6 +4326,7 @@ VerFolderStillWorks = The management folder works as usual; only the versions wa
 VerWhyClosed = The versions are encrypted with a key in the vault: open the vault to see them and to keep new ones.
 VerWhyLevel = The versions are for administrators: this manager was opened at a lower level, so no version is shown or kept.
 VerWhyWrongKey = The versions of this folder on this PC were encrypted with the key of another vault and cannot be read with this one. Open that vault, or move away the history of this folder (in %ProgramData%\OpenThinRDP\history) to start a new one.
+VerWhyVaultChanged = The vault was changed by another manager after it was opened here, with keys this one does not have: close the vault and open it again to see the versions and keep new ones.
 VerUnreadable = This version cannot be read: its file is missing or was changed.
 VerScopeSite = All devices (common.conf)
 VerScopeGroup = Group {0}
@@ -4412,7 +4417,7 @@ VerNoteAsk = A note for the version of {0} (why, what it was for).
 VerRecreateAsk = Make {0} again from the latest version ({1}, {2})?
   | 
   | The folders are created, the settings written as they were and signed, and the account of the devices gets its rights again.
-VerRebuildIntro = Each device keeps a copy of what it read from the folder: common.conf, the file of its group, its own file, the jobs and the SSH keys. They are read over SSH (as otradmin) and written into the folder. The own files of the other devices are not known: those devices keep their last settings until they are set again.
+VerRebuildIntro = Each device keeps a copy of what it read from the folder: common.conf, the file of its group, its own file and the jobs. They are read over SSH (as otradmin), checked as a save checks them and written into the folder. Not the SSH keys: they are added again from the manager. The own files of the other devices are not known: those devices keep their last settings until they are set again.
 VerRebuildSecrets = Secrets stored only as a hash (the PIN of the settings, passwords saved as a hash) stay a hash: they work on the devices, but the clear text cannot be recovered. Wi-Fi keys come back as the device has them.
 VerRebuildDevice = Device
 VerRebuildAddr = Or its address (IP or name)
@@ -4425,6 +4430,11 @@ VerRebuildConfirm = Read from {0}: {1}.
   | 
   | Write them into {2}, signed?
 VerRebuildNoCentral = The device had no copy of common.conf: common.conf is made from its own settings, without what identifies the device. Check it before the other devices take it.
+VerRebuildBad = The settings read from {0} have lines the manager would not save: nothing was written.{1}
+VerRebuildLineErr = Line {0}: {1}
+VerRebuildJobLine = Line {0} is neither a job nor a comment (# ...): {1}
+VerRebuildTrust = Where the devices will take their updates from and whom they will trust, as the device had it (check it: whoever controls that device could have changed it):{0}
+VerRebuildNoKeys = The SSH keys (authorized_keys) are not taken from the device: add them again from the manager (SSH keys of the administrators) right after. Until then the devices go back to the keys of their image.
 VerBtnRebuildRead = Read
 VerBtnRebuildWrite = Write into the folder
 VerSetNote = Each change of config\ is kept as an encrypted version in {0} (Administrators and SYSTEM only).

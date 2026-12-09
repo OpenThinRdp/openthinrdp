@@ -706,6 +706,7 @@ ErrTime = {0}: Uhrzeit hh:mm (z. B. 07:30) oder leer
 ErrDays = Einschalttage: Ziffern 1 (Montag) bis 7 (Sonntag), z. B. 12345
 ErrLanguage = Sprache: zwei Buchstaben (z. B. de)
 ErrKeyboard = Tastaturlayout ungültig (z. B. de, us, ch)
+ErrKeyboardEmptyOld = Eine leere Tastatur (folgt der Sprache) erfordert OpenThinRDP 0.4.3 oder neuer: dieses Gerät hat {0} und würde die ganze Konfiguration ablehnen. Zuerst aktualisieren oder ein Layout wählen
 ErrTimezone = Zeitzone ungültig: ein Name wie Europe/Berlin, Europe/Vienna oder UTC
 ErrLogo = Logo: vollständiger Pfad einer .png-Datei
 ErrColor = {0} ungültig (#rrggbb)
@@ -3831,6 +3832,9 @@ HcW_RdpVmNotRebound = Die automatische Registrierung hat es erneuert, RDP hat es
 HcT_RdpVmName = RDP-Zertifikat für einen anderen Namen
 HcX_RdpVmName = Das RDP-Zertifikat deckt {0} nicht ab (es deckt ab: {1}). {2}
 HcW_RdpVmName = Die Geräte verbinden sich mit diesem Namen: Die, die das Zertifikat prüfen, lehnen es ab.
+HcT_VmGuestName = Name in der Domäne nicht bestätigt
+HcX_VmGuestName = Die VM gibt ihren Namen als {0} an, aber von hier führt {0} zu {1}, nicht zu einer ihrer Adressen ({2}): Ihr RDP-Zertifikat wird unter diesem Namen weder gelesen noch gebunden.
+HcW_VmGuestName = Der Name kommt aus der VM: Ein lokaler Administrator der VM kann ihr den Namen eines anderen Rechners geben. Er wird nur verwendet, wenn er zu dieser VM zurückführt. Ein nicht aktualisierter DNS-Eintrag sieht genauso aus: Prüfen Sie ihn.
 HcC_RdpVmCert = RDP-Zertifikat des Desktops
 HcFRdpVmCert = RDP-Zertifikat
 HcFRdpTls = TLS von RDP
@@ -4322,6 +4326,7 @@ VerFolderStillWorks = Der Verwaltungsordner funktioniert wie gewohnt; nur die Ve
 VerWhyClosed = Die Versionen sind mit einem Schlüssel im Tresor verschlüsselt: Öffnen Sie den Tresor, um sie zu sehen und neue aufzubewahren.
 VerWhyLevel = Die Versionen sind Administratoren vorbehalten: Dieser Manager wurde mit einer niedrigeren Stufe geöffnet, daher wird keine Version gezeigt oder aufbewahrt.
 VerWhyWrongKey = Die Versionen dieses Ordners auf diesem PC wurden mit dem Schlüssel eines anderen Tresors verschlüsselt und lassen sich mit diesem nicht lesen. Öffnen Sie jenen Tresor oder verschieben Sie den Verlauf dieses Ordners (in %ProgramData%\OpenThinRDP\history), um einen neuen zu beginnen.
+VerWhyVaultChanged = Der Tresor wurde von einem anderen Manager geändert, nachdem er hier geöffnet wurde, mit Schlüsseln, die dieser nicht hat: Schließen Sie den Tresor und öffnen Sie ihn erneut, um die Versionen zu sehen und neue aufzubewahren.
 VerUnreadable = Diese Version kann nicht gelesen werden: Ihre Datei fehlt oder wurde verändert.
 VerScopeSite = Alle Geräte (common.conf)
 VerScopeGroup = Gruppe {0}
@@ -4412,7 +4417,7 @@ VerNoteAsk = Eine Notiz zur Version vom {0} (warum, wofür).
 VerRecreateAsk = {0} aus der neuesten Version ({1}, {2}) wiederherstellen?
   | 
   | Die Ordner werden angelegt, die Einstellungen wie damals geschrieben und signiert, und das Gerätekonto erhält seine Rechte wieder.
-VerRebuildIntro = Jedes Gerät bewahrt eine Kopie dessen auf, was es aus dem Ordner gelesen hat: common.conf, die Datei seiner Gruppe, seine eigene Datei, die Aufträge und die SSH-Schlüssel. Sie werden per SSH (als otradmin) gelesen und in den Ordner geschrieben. Die eigenen Dateien der anderen Geräte sind nicht bekannt: Diese Geräte behalten ihre letzten Einstellungen, bis sie neu gesetzt werden.
+VerRebuildIntro = Jedes Gerät bewahrt eine Kopie dessen auf, was es aus dem Ordner gelesen hat: common.conf, die Datei seiner Gruppe, seine eigene Datei und die Aufträge. Sie werden per SSH (als otradmin) gelesen, wie beim Speichern geprüft und in den Ordner geschrieben. Die SSH-Schlüssel nicht: Sie werden im Manager neu hinzugefügt. Die eigenen Dateien der anderen Geräte sind nicht bekannt: Diese Geräte behalten ihre letzten Einstellungen, bis sie neu gesetzt werden.
 VerRebuildSecrets = Nur als Hash gespeicherte Geheimnisse (die PIN der Einstellungen, als Hash gespeicherte Passwörter) bleiben Hashes: Auf den Geräten funktionieren sie, der Klartext lässt sich aber nicht zurückgewinnen. WLAN-Schlüssel kommen so zurück, wie das Gerät sie hat.
 VerRebuildDevice = Gerät
 VerRebuildAddr = Oder seine Adresse (IP oder Name)
@@ -4425,6 +4430,11 @@ VerRebuildConfirm = Von {0} gelesen: {1}.
   | 
   | Signiert in {2} schreiben?
 VerRebuildNoCentral = Das Gerät hatte keine Kopie von common.conf: common.conf wird aus seinen eigenen Einstellungen erstellt, ohne das, was das Gerät kennzeichnet. Prüfen Sie es, bevor die anderen Geräte es übernehmen.
+VerRebuildBad = Die von {0} gelesenen Einstellungen enthalten Zeilen, die der Manager nicht speichern würde: Es wurde nichts geschrieben.{1}
+VerRebuildLineErr = Zeile {0}: {1}
+VerRebuildJobLine = Zeile {0} ist weder ein Auftrag noch ein Kommentar (# ...): {1}
+VerRebuildTrust = Woher die Geräte ihre Updates beziehen und wem sie vertrauen werden, so wie es das Gerät hatte (prüfen Sie es: Wer dieses Gerät kontrolliert, könnte es geändert haben):{0}
+VerRebuildNoKeys = Die SSH-Schlüssel (authorized_keys) werden nicht vom Gerät übernommen: Fügen Sie sie gleich danach im Manager wieder hinzu (SSH-Schlüssel der Administratoren). Bis dahin kehren die Geräte zu den Schlüsseln ihres Images zurück.
 VerBtnRebuildRead = Lesen
 VerBtnRebuildWrite = In den Ordner schreiben
 VerSetNote = Jede Änderung an config\ wird als verschlüsselte Version in {0} aufbewahrt (nur Administratoren und SYSTEM).

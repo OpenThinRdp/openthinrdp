@@ -93,12 +93,10 @@ bash $OTR/fix-owners.sh || log "fix-owners.sh failed (code $?)"
 bash -c ". /opt/openthinrdp/lib/common.sh; otr_krun" || log "the directory of the kiosk could not be made"
 # files of older versions that were renamed or dropped
 rm -f /etc/udev/rules.d/60-openthinrdp-link-up.rules   # 0.1.8: 90-openthinrdp-net.rules
-# /etc/skel only reaches new accounts: the kiosk account gets its Openbox settings and the start of X here
-install -D -m644 -o kiosk -g kiosk rootfs/etc/skel/.config/openbox/rc.xml /home/kiosk/.config/openbox/rc.xml
-install -m644 -o kiosk -g kiosk rootfs/etc/skel/.bash_profile /home/kiosk/.bash_profile
-# 0.4.3: X starts Openbox and session.sh itself (~/.bash_profile); the old way through ~/.xinitrc, openbox-session and
-# our /etc/xdg/openbox/autostart ran with dash (#270). Ours only: an autostart without the kiosk in it is Debian's.
-rm -f /home/kiosk/.xinitrc
+# 0.4.3: the screen of the kiosk is a service (openthinrdp-session.service, enabled in step 5), no longer the automatic
+# login on tty1 with ~/.bash_profile, ~/.xinitrc, openbox-session and our /etc/xdg/openbox/autostart, which ran with
+# dash (#270). That autostart goes now (ours only: one without the kiosk in it is Debian's); the files of the home
+# folder are still those of the session running now, the new session removes them (session.sh)
 grep -qs '/opt/openthinrdp/kiosk.sh' /etc/xdg/openbox/autostart && rm -f /etc/xdg/openbox/autostart
 [ -f VERSION ] && cp VERSION $OTR/VERSION
 # pictures of the project (logo, boot splash): a device still showing an OLDER project picture gets the current
@@ -152,6 +150,9 @@ prog 88
 # 5) services, rules and settings applied again
 systemctl daemon-reload
 systemctl enable openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1
+# the screen of the kiosk from the next start of X on (0.4.3); the automatic login on tty1 not at the next boot, but
+# still there for the X session running now until step 6 or kiosk-after-session.sh moves it (otr_session_restart)
+systemctl enable openthinrdp-session.service >/dev/null 2>&1; systemctl disable getty@tty1.service >/dev/null 2>&1
 systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1
 udevadm control --reload; udevadm trigger --subsystem-match=input --action=change
 $OTR/security-updates.sh >/dev/null
@@ -172,5 +173,5 @@ elif pgrep -x xfreerdp3 >/dev/null; then
   if systemd-run --unit=openthinrdp-kiosk-after-session --collect "$OTR/kiosk-after-session.sh" >/dev/null 2>&1; then
     log "remote session open: new kiosk when it is over"
   else log "remote session open: new kiosk at the next start"; fi
-else log "restarting the X session with the new kiosk"; sleep 1; pkill -x Xorg; fi
+else log "restarting the X session with the new kiosk"; sleep 1; otr_session_restart; fi
 exit 0

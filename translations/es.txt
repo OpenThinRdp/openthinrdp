@@ -706,6 +706,7 @@ ErrTime = {0}: hora hh:mm (p. ej., 07:30) o vacío
 ErrDays = Días de encendido: dígitos de 1 (lunes) a 7 (domingo), p. ej., 12345
 ErrLanguage = Idioma: dos letras (p. ej., es)
 ErrKeyboard = Distribución de teclado no válida (p. ej., us, es, de)
+ErrKeyboardEmptyOld = Un teclado vacío (sigue el idioma) requiere OpenThinRDP 0.4.3 o posterior: este dispositivo tiene la {0} y rechazaría toda la configuración. Actualícelo primero o elija una distribución
 ErrTimezone = Zona horaria no válida: un nombre como Europe/Madrid, Europe/Rome o UTC
 ErrLogo = Logotipo: ruta completa de un archivo .png
 ErrColor = {0} no válido (#rrggbb)
@@ -3831,6 +3832,9 @@ HcW_RdpVmNotRebound = La inscripción automática lo ha renovado, RDP no lo ha t
 HcT_RdpVmName = Certificado RDP para otro nombre
 HcX_RdpVmName = El certificado RDP no cubre {0} (cubre: {1}). {2}
 HcW_RdpVmName = Los dispositivos se conectan con ese nombre: los que verifican el certificado lo rechazan.
+HcT_VmGuestName = Nombre en el dominio no confirmado
+HcX_VmGuestName = La VM dice llamarse {0}, pero desde aquí {0} lleva a {1}, no a una de sus direcciones ({2}): su certificado RDP no se lee ni se vincula con ese nombre.
+HcW_VmGuestName = El nombre viene de dentro de la VM: un administrador local suyo puede darle el nombre de otra máquina. Solo se usa cuando lleva de vuelta a esta VM. Un registro DNS sin actualizar se ve igual: revísalo.
 HcC_RdpVmCert = Certificado RDP del escritorio
 HcFRdpVmCert = Certificado RDP
 HcFRdpTls = TLS de RDP
@@ -4322,6 +4326,7 @@ VerFolderStillWorks = La carpeta de administración funciona como siempre; solo 
 VerWhyClosed = Las versiones se cifran con una clave de la caja fuerte: abre la caja fuerte para verlas y para guardar nuevas.
 VerWhyLevel = Las versiones son para administradores: este gestor se abrió con un nivel inferior, así que no se muestra ni se guarda ninguna versión.
 VerWhyWrongKey = Las versiones de esta carpeta en este PC se cifraron con la clave de otra caja fuerte y no se pueden leer con esta. Abre esa caja fuerte, o aparta el historial de esta carpeta (en %ProgramData%\OpenThinRDP\history) para empezar uno nuevo.
+VerWhyVaultChanged = Otro gestor cambió la caja fuerte después de abrirla aquí, con claves que este no tiene: cierra la caja fuerte y vuelve a abrirla para ver las versiones y guardar nuevas.
 VerUnreadable = Esta versión no se puede leer: falta su archivo o se modificó.
 VerScopeSite = Todos los dispositivos (common.conf)
 VerScopeGroup = Grupo {0}
@@ -4412,7 +4417,7 @@ VerNoteAsk = Una nota para la versión de {0} (por qué, para qué servía).
 VerRecreateAsk = ¿Rehacer {0} a partir de la versión más reciente ({1}, {2})?
   | 
   | Se crean las carpetas, la configuración se escribe como estaba y se firma, y la cuenta de los dispositivos recupera sus permisos.
-VerRebuildIntro = Cada dispositivo guarda una copia de lo que leyó de la carpeta: common.conf, el archivo de su grupo, su propio archivo, las tareas y las claves SSH. Se leen por SSH (como otradmin) y se escriben en la carpeta. Los archivos propios de los demás dispositivos no se conocen: esos dispositivos mantienen su última configuración hasta que se vuelva a definir.
+VerRebuildIntro = Cada dispositivo guarda una copia de lo que leyó de la carpeta: common.conf, el archivo de su grupo, su propio archivo y las tareas. Se leen por SSH (como otradmin), se comprueban como al guardar y se escriben en la carpeta. Las claves SSH no: se añaden de nuevo desde el gestor. Los archivos propios de los demás dispositivos no se conocen: esos dispositivos mantienen su última configuración hasta que se vuelva a definir.
 VerRebuildSecrets = Los secretos guardados solo como hash (el PIN de la configuración, contraseñas guardadas como hash) siguen siendo un hash: funcionan en los dispositivos, pero el texto en claro no se puede recuperar. Las claves de Wi-Fi vuelven tal como las tiene el dispositivo.
 VerRebuildDevice = Dispositivo
 VerRebuildAddr = O su dirección (IP o nombre)
@@ -4425,6 +4430,11 @@ VerRebuildConfirm = Leído de {0}: {1}.
   | 
   | ¿Escribirlo en {2}, firmado?
 VerRebuildNoCentral = El dispositivo no tenía copia de common.conf: common.conf se crea a partir de su propia configuración, sin lo que identifica al dispositivo. Revísalo antes de que lo tomen los demás dispositivos.
+VerRebuildBad = La configuración leída de {0} tiene líneas que el gestor no guardaría: no se ha escrito nada.{1}
+VerRebuildLineErr = Línea {0}: {1}
+VerRebuildJobLine = La línea {0} no es ni una tarea ni un comentario (# ...): {1}
+VerRebuildTrust = De dónde tomarán los dispositivos sus actualizaciones y en quién confiarán, tal como lo tenía el dispositivo (revísalo: quien controle ese dispositivo podría haberlo cambiado):{0}
+VerRebuildNoKeys = Las claves SSH (authorized_keys) no se toman del dispositivo: vuelve a añadirlas desde el gestor (Claves SSH de los administradores) justo después. Hasta entonces los dispositivos vuelven a las claves de su imagen.
 VerBtnRebuildRead = Leer
 VerBtnRebuildWrite = Escribir en la carpeta
 VerSetNote = Cada cambio de config\ se guarda como versión cifrada en {0} (solo Administradores y SYSTEM).

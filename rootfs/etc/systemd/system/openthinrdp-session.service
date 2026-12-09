@@ -1,0 +1,29 @@
+[Unit]
+Description=OpenThinRDP: the screen of the kiosk on tty1 (X, Openbox, the kiosk)
+# In place of the automatic login on tty1 (getty and ~/.bash_profile, before 0.4.3): systemd opens the session of the
+# kiosk account itself, so nothing in the kiosk's own home folder runs at the start and no shell sits in between.
+# X starts after the splash was left on screen (plymouth-quit, --retain-splash) and inherits it (-background none).
+After=systemd-user-sessions.service plymouth-quit-wait.service systemd-logind.service
+Conflicts=getty@tty1.service
+# restarted every time it ends (an update, X stopped): never given up
+StartLimitIntervalSec=0
+
+[Service]
+User=kiosk
+WorkingDirectory=~
+# a login session on tty1 as getty gave it: seat, VT, XDG_RUNTIME_DIR (pam_systemd), the locale (pam_env)
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+# a new device renames itself first (boot.sh): X started under the old name could not be opened after it
+ExecStartPre=/opt/openthinrdp/session.sh wait
+ExecStart=/usr/bin/startx /usr/bin/openbox --config-file /opt/openthinrdp/openbox-rc.xml --startup /opt/openthinrdp/session.sh -- vt1 -keeptty -background none
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

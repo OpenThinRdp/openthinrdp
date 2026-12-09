@@ -23,7 +23,7 @@ apt-get install -y --no-install-recommends -t trixie-backports firmware-iwlwifi 
 # accounts: "kiosk" runs the X session without a password; "otradmin" administers (the Debian installer reserves "admin") (SSH with a key, sudo)
 id kiosk >/dev/null 2>&1 || useradd -m -s /bin/bash kiosk
 usermod -aG plugdev,video,audio,dialout,input kiosk
-# locked, NOT empty: the automatic login on tty1 does not need a password, while an empty one would let anybody
+# locked, NOT empty: the session of the kiosk (openthinrdp-session.service) needs no password, while an empty one would let anybody
 # log in as kiosk on a console
 passwd -l kiosk >/dev/null; usermod -s /bin/bash kiosk
 id otradmin >/dev/null 2>&1 || useradd -m -s /bin/bash otradmin
@@ -51,6 +51,8 @@ printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\n' "$KEYB
 # services
 systemctl enable openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer \
   openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service systemd-timesyncd
+# the screen of the kiosk: a service, not the automatic login on tty1 (0.4.3)
+systemctl enable openthinrdp-session.service; systemctl disable getty@tty1.service 2>/dev/null || true
 systemctl disable ssh 2>/dev/null || true          # apply.sh turns it on with SSH=on and a key
 systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
 for s in ModemManager bluetooth cups avahi-daemon; do systemctl disable "$s" 2>/dev/null || true; done

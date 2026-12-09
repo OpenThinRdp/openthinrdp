@@ -1,6 +1,6 @@
 #!/bin/bash
 # OpenThinRDP kiosk: login form, RDP session through the broker, reconnection, settings dialog.
-# Runs as the kiosk user inside the X session (X runs Openbox, Openbox runs session.sh, see ~/.bash_profile).
+# Runs as the kiosk user inside the X session (openthinrdp-session.service: X runs Openbox, Openbox runs session.sh).
 . /opt/openthinrdp/lib/common.sh
 . /opt/openthinrdp/lib/usb.sh
 otr_lang
