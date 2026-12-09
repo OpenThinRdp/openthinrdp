@@ -35,6 +35,19 @@
 #                        The languages and keyboards on stdin (see there), --lang and --kbd the ones to begin with.
 #                        Exit: 0 = Next ("language keyboard" on stdout).
 import argparse, locale, math, os, re, subprocess, sys, time
+# An error of this program before its screen runs ends it with 125 (0.4.3): kiosk.sh tells a screen that failed from a
+# choice by that code (1, the code of an uncaught error, is also the code of many buttons). An error in a callback of a
+# screen already running is printed and the screen goes on, as before.
+def failed(t, v, tb):
+    sys.__excepthook__(t, v, tb)
+    g = sys.modules.get('gi.repository.Gtk')
+    try:
+        if g is not None and g.main_level() > 0:
+            return
+    except Exception:
+        pass
+    sys.stderr.flush(); os._exit(125)
+sys.excepthook = failed
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
@@ -281,7 +294,10 @@ def update_progress():
 def update_running():
     if update_progress() is not None:
         return True
-    return subprocess.run(['systemctl', 'is-active', '-q', 'openthinrdp-update.service']).returncode == 0
+    # the same test as updating in lib/common.sh: root's auto-update.sh installing (systemctl is-active on the unit, once
+    # collected, made systemd log a line at every question)
+    return subprocess.run(['pgrep', '-u', '0', '-f', '--', '/opt/openthinrdp/auto-update.sh install'],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
 code = 1
 def leave(c, out=None):

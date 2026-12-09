@@ -23,3 +23,74 @@ net_state(){ local s=${NETSYS:-/sys/class/net} i
   for i in $(ls "$s" 2>/dev/null | grep -E '^(en|eth)'); do [ "$(cat "$s/$i/carrier" 2>/dev/null)" = 1 ] && { echo cable; return; }; done
   [ "$(cfg WIFI)" = on ] && ls "$s" 2>/dev/null | grep -qE '^wl' && { echo wifi; return; }
   echo none; }
+
+# --- addresses, routes and ports (0.4.3: moved here from kiosk.sh, read by the shell itself where it can) ---------------
+# the IPv4 address of the device (the first global one) without its prefix. IPv4 only: "hostname -I" may list an IPv6
+# one first, which is not what users or support look for
+ipv4(){ local a; while read -r _ _ _ a _; do echo "${a%/*}"; return 0; done < <(ip -4 -o addr show scope global 2>/dev/null); }
+# a network: a default route and an address. A default route on an adapter whose link is down (dhcpcd keeps it with
+# "persistent", marked linkdown) is no network
+net_ok(){ local l r=""
+  while IFS= read -r l; do [[ $l == *linkdown* ]] || { r=1; break; }; done < <(ip -4 route show default 2>/dev/null)
+  [ -n "$r" ] && [ -n "$(ipv4)" ]; }
+# the gateway of the default route (the word after "via": the third word is not one on a route with a "proto" first)
+default_gw(){ local -a w; local i
+  while read -ra w; do for ((i = 0; i + 1 < ${#w[@]}; i++)); do [ "${w[i]}" = via ] && { echo "${w[i + 1]}"; return 0; }; done; done \
+    < <(ip -4 route show default 2>/dev/null); }
+# the first IPv4 address of an adapter with its prefix (any scope: a link-local one too, as the settings show it)
+nic_addr(){ local a; [ -n "$1" ] || return 0
+  while read -r _ _ _ a _; do echo "$a"; return 0; done < <(ip -4 -o addr show dev "$1" 2>/dev/null); }
+# tcp_open HOST PORT SECS: a TCP connection to HOST:PORT opens within SECS seconds. HOST and PORT go to bash as
+# arguments, never inside the code it runs (0.4.3: a name from the settings or from DNS was pasted into "bash -c", where
+# a $( ) in it would have run). The error of a failed one on stderr (connect_diag tells "refused" from silence).
+tcp_open(){ [[ $2 =~ ^[0-9]{1,5}$ ]] || return 1
+  timeout "${3:-3}" bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "$1" "$2"; }
+# prefix /23 -> 255.255.254.0
+pfx2mask(){ local p=$1 m="" i o
+  [[ $p =~ ^[0-9]+$ ]] && [ "$p" -le 32 ] || return 1
+  for ((i = 0; i < 4; i++)); do
+    if [ "$p" -ge 8 ]; then o=255; p=$((p - 8)); else o=$(( (256 - (1 << (8 - p))) & 255 )); p=0; fi
+    m+="${m:+.}$o"
+  done; echo "$m"; }
+# Why a computer cannot be reached (0.3.7, #222), in a few seconds, from what this device sees itself. One word:
+#   name         its name is not found (at home the names of Windows PCs often are not, their IP address is)
+#   off          nothing answers at that address on this network: switched off, asleep, or a wrong address
+#   rdp-off      something answers at that address, not on its Remote Desktop port: Remote Desktop off, Windows Home,
+#                a firewall
+#   far          on another network (through a router) and its port does not answer: off, or not reachable from here
+#   rdp-answers  its Remote Desktop port answers: the cause is further on (security, the account, the VM)
+# On this network the answer to ARP tells whether a device is there: Windows answers it whatever its firewall does,
+# not ping. A connection refused at once (RST) comes from a device that is there too.
+connect_diag(){ local h p a e i st
+  read -r h p <<< "$(host_port "$1")"
+  if [[ $h =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then a=$h
+  else a=$(timeout 5 getent ahostsv4 "$h" 2>/dev/null | awk '{print $1; exit}'); [ -n "$a" ] || { echo name; return; }; fi
+  e=$(tcp_open "$a" "$p" 3 2>&1) && { echo rdp-answers; return; }
+  case "$e" in *[Rr]efused*) echo rdp-off; return ;; esac
+  if ip route get "$a" 2>/dev/null | grep -q ' via '; then
+    command -v ping >/dev/null && ping -c1 -W2 "$a" >/dev/null 2>&1 && { echo rdp-off; return; }
+    echo far; return
+  fi
+  # the connection above asked ARP for the address: its answer, within ~8 s (an entry left from earlier is probed
+  # again first). REACHABLE = it answered now; FAILED or no entry = nobody answered
+  for ((i = 1; i <= 16; i++)); do
+    st=$(ip neigh show "$a" 2>/dev/null | awk 'NF {print $NF; exit}')
+    case "$st" in
+      REACHABLE|PERMANENT) echo rdp-off; return ;;
+      FAILED|"") [ "$i" -ge 3 ] && { echo off; return; } ;;
+    esac
+    tcp_open "$a" "$p" 1 2>/dev/null
+    sleep 0.5
+  done
+  echo off; }
+# The computers with Remote Desktop (port 3389) on this network (the /24 of the device's address), for the computer
+# field of the settings: their names when the network's DNS knows them and leads back to them, else the address. 1-2 s.
+rdp_scan(){ local me a n
+  me=$(ipv4); [ -n "$me" ] || return 0
+  for ((a = 1; a < 255; a++)); do [ "${me%.*}.$a" = "$me" ] || echo "${me%.*}.$a"; done |
+    xargs -P 64 -n 1 timeout 1 bash -c 'exec 3<>"/dev/tcp/$0/3389" && echo "$0"' 2>/dev/null | sort -t. -k4 -n |
+    while read -r a; do
+      n=$(timeout 3 getent hosts "$a" 2>/dev/null | awk '{print $2}' | cut -d. -f1)
+      [ -n "$n" ] && timeout 3 getent ahostsv4 "$n" 2>/dev/null | awk '{print $1}' | grep -qxF -- "$a" && echo "$n" || echo "$a"
+    done | paste -sd'|'
+}
