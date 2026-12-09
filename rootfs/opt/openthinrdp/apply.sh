@@ -196,7 +196,7 @@ if [ "$CANEW" != "$CAOLD" ]; then
 fi
 
 # --- keyboard (console + X; X takes it at the next start of the session)
-K=$(cfg KEYBOARD)
+K=$(otr_keyboard)
 if [ -n "$K" ] && ! grep -qx "XKBLAYOUT=\"$K\"" /etc/default/keyboard 2>/dev/null; then
   printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\n' "$K" > /etc/default/keyboard
   setupcon -k --force >/dev/null 2>&1 || true

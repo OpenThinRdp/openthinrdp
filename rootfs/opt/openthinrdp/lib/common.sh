@@ -199,6 +199,11 @@ otr_langs(){ { echo en; for f in "$OTR"/lang/*.sh "$OTR_LANG_USER"/*.sh; do [ -f
 # the name a language gives itself (L_LANG_NAME of its file), else its code
 otr_lang_name(){ local f n; f=$(otr_lang_file "$1") || { echo "$1"; return; }
   n=$(sed -n 's/^L_LANG_NAME="\(.*\)"\r\{0,1\}$/\1/p' "$f" | head -1); echo "${n:-$1}"; }
+# The keyboard layout of the device (X and console): KEYBOARD, or when it is not set the usual one of the language
+# (#269: with a French interface the keyboard stayed American, typing the PIN was hard and a layout set by hand with
+# setxkbmap was gone after an update). Dutch and Chinese keyboards are American ones.
+otr_keyboard(){ local k; k=$(cfg KEYBOARD); [ -n "$k" ] && { echo "$k"; return; }
+  case "$(cfg LANGUAGE)" in it|de|fr|es) cfg LANGUAGE ;; *) echo us ;; esac; }
 otr_lang(){
   otr_lang_read "$OTR/lang/en.sh"
   local l f; l=$(cfg LANGUAGE)

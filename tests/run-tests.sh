@@ -724,8 +724,9 @@ ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_
   eval "$(sed -n '/^connect(){/,/^}/p; /^vm_alive(){/,/^  sleep 5/p' $OTR/kiosk.sh)"
   usb_reclaim(){ :; }; reset_cam(){ :; }; usb_opt(){ echo /usb:auto; }; touch_ids(){ :; }; usb_sound_card(){ return 1; }
   sleep(){ :; }; xrandr(){ :; }; sudo(){ :; }; xfreerdp3(){ printf '%s\n' "$@" > /tmp/frdp.args; }
-  # FreeRDP starts through setsid (no console): here it runs the stub above
+  # FreeRDP starts through setsid (no console) and stdbuf (its log line by line): here they run the stub above
   setsid(){ [ "$1" = -w ] && shift; "$@"; }
+  stdbuf(){ [ "$1" = -oL ] && shift; "$@"; }
   HASUDP=1 HASCAM=0 NTLMPKG=n KRBPKG=k MTUDP=(/multitransport:udp)
   cp $OTR_CONF /tmp/conf.save
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.none
@@ -978,7 +979,7 @@ ok "802.1X off: the supplicants stopped, the status says off" '! pgrep -f "dot1x
   NETV=(dhcp static) NETL=(a b) USBV=(all) USBL=(a) ONV=(on off) ONL=(a b) STV=(full errors off) STL=(a b c) TRV=(auto) TRL=(a) WEBV=(none) WEBL=(a) LNV=(en) LNL=(a)
   WSECV=(psk peap tls) WSECL=(a b c) D1XV=(off peap tls) D1XL=("$L_OFF" "$L_D1X_PEAP" "$L_D1X_TLS")
   h= u= br= brf= dom= lbi= tr=auto thr= off= sbar=off ckey= nm=dhcp ip= mask= gw= d1= d2= ntp= wf=on ws= wp= um=all ur= ul= wb=none wu= ku= kr=
-  pon= poff= pdays= share= mu= mp= su=on an=on tz= ln=en ean= epw= SETV=(domain workgroup) SETL=(a b) kind=domain rem=off wmac= found="pc1|192.168.1.20" conns= vpn=off tss= VPNV=(off tailscale) VPNL=(a b) bro=chromium BROV=(chromium firefox) BROL=(a b)
+  pon= poff= pdays= share= mu= mp= su=on an=on tz= ln=en kb=de KBV=(us de) KBL=(a b) ean= epw= SETV=(domain workgroup) SETL=(a b) kind=domain rem=off wmac= found="pc1|192.168.1.20" conns= vpn=off tss= VPNV=(off tailscale) VPNL=(a b) bro=chromium BROV=(chromium firefox) BROL=(a b)
   wsec=peap d1x=tls d1xs="eth0: authenticated (EAP-TLS)" eid='EXAMPLE\thin' eca=system esn=nps.example.test
   dres=native dsc=auto mm=auto RESV=(native 1920x1080) RESL=("Native (3840x2160)" 1920x1080) SCV=(auto 100 200) SCL=(a b c) MMV=(auto off) MML=(a b)
   settings_spec > /tmp/spec
@@ -987,6 +988,7 @@ ok "802.1X off: the supplicants stopped, the status says off" '! pgrep -f "dot1x
   kind=workgroup; settings_spec > /tmp/spec.wg
 )
 ok "settings screen: an 802.1X section with the state, the method, the identity, an empty password field" 'grep -qP "^S\t802.1X$" /tmp/spec && grep -qP "^F\tDOT1X_STATE\tro\t[^\t]+\teth0: authenticated \(EAP-TLS\)\t" /tmp/spec && grep -qP "^F\tDOT1X\tchoice\t[^\t]+\ttls\toff=Off\|peap=PEAP \(user and password\)\|tls=EAP-TLS \(certificate\)\t" /tmp/spec && grep -qP "^F\tEAP_IDENTITY\ttext\tIdentity\tEXAMPLE\\\\thin\t" /tmp/spec && grep -qP "^F\tEAP_PASSWORD\tpassword\t[^\t]+\t\t" /tmp/spec && grep -qP "^F\tWIFI_SECURITY\tchoice\t[^\t]+\tpeap\t" /tmp/spec'
+ok "settings screen: the keyboard right after the language, with its value and its list, in both kinds of setup" 'for s in /tmp/spec /tmp/spec.wg; do grep -A1 -P "^F\tLANGUAGE\t" $s | tail -1 | grep -qP "^F\tKEYBOARD\tchoice\t[^\t]+\tde\tus=a\|de=b\t" || echo "no $s"; done | grep -q no; [ $? = 1 ]'
 ok "settings screen: what it gives back" '[ "$(cat /tmp/spec.read)" = "peap|p w=x|EX\\u|tls|a.example b.example|1920x1080|150|off" ]'
 ok "settings screen: a Screen section with the resolutions, the scale and the monitors, in both kinds of setup" 'grep -qP "^F\tDISPLAY_RESOLUTION\tchoice\t[^\t]+\tnative\tnative=Native \(3840x2160\)\|1920x1080=1920x1080\t" /tmp/spec && grep -qP "^F\tDISPLAY_SCALE\tchoice\t" /tmp/spec && grep -qP "^F\tMULTIMON\tchoice\t" /tmp/spec && grep -qP "^F\tDISPLAY_SCALE\tchoice\t" /tmp/spec.wg'
 ok "settings screen in a workgroup: the PC, the password remembered, Wake-on-LAN; no 802.1X, domain or management folder" 'grep -qP "^F\tSETUP\tchoice\t[^\t]+\tworkgroup\t" /tmp/spec.wg && grep -qP "^F\tREMEMBER_PASSWORD\t" /tmp/spec.wg && grep -qP "^F\tWAKE_MAC\t" /tmp/spec.wg && grep -qP "^F\tBROKER\tcombo\t[^\t]+\t[^\t]*\tpc1\|192\.168\.1\.20\t" /tmp/spec.wg && grep -qP "^F\tVPN\tchoice\t" /tmp/spec.wg && ! grep -qP "^F\t(DOT1X|DOMAIN|MGMT_SHARE|BROKER_FALLBACK)\t" /tmp/spec.wg'
@@ -1014,6 +1016,71 @@ cp /etc/nsswitch.conf /tmp/nsswitch.keep; sed -i 's/^hosts:.*/hosts: files/' /et
 ok "Kerberos: an address with no name stays" '[ "$(krb_host 10.9.9.9)" = 10.9.9.9 ]'
 cp /tmp/nsswitch.keep /etc/nsswitch.conf
 ok "Kerberos: an unknown name stays" '[ "$(krb_host nowhere.example.test)" = nowhere.example.test ]'
+
+# --- the broker that answered is kept, the desktop told from the welcome screen, the failed attempt in words (09/12/2026)
+(
+  eval "$(sed -n '/^connect(){/,/^}/p; /^last_error(){/,/echo " - \$l"; }$/p; /^attempt_failed(){/,/failed after \${d}s/p; /^SHELLSEEN=/,/^shell_known(){/p' $OTR/kiosk.sh)"
+  usb_reclaim(){ :; }; reset_cam(){ :; }; usb_opt(){ :; }; touch_ids(){ :; }; usb_sound_card(){ return 1; }
+  sleep(){ :; }; xrandr(){ :; }; sudo(){ :; }; ev(){ echo "$*" >> /tmp/bp.ev; }
+  xfreerdp3(){ printf '%s\n' "$@" > /tmp/frdp.args; echo "${WLOG_FILTER:-}" > /tmp/frdp.wlog; }
+  setsid(){ [ "$1" = -w ] && shift; "$@"; }
+  stdbuf(){ [ "$1" = -oL ] && shift; "$@"; }
+  HASUDP=0 HASCAM=0 NTLMPKG=n KRBPKG=k MTUDP=()
+  cp $OTR_CONF /tmp/conf.save; : > /tmp/bp.ev
+  printf 'RDP_AUTH=negotiate\n' > $OTR_CONF
+  echo "rdbroker.example.test broker2.example.test" > $OTR_KRUN/kiosk.brpin
+  for i in 1 2 3 4 5 6 7 8; do connect u p rdbroker.example.test; grep -h "^/v:" /tmp/frdp.args; done | sort -u > /tmp/bp.pinned
+  cp $OTR_KRUN/kiosk.srv /tmp/bp.srv
+  echo "other.example.test broker2.example.test" > $OTR_KRUN/kiosk.brpin
+  for i in $(seq 1 20); do connect u p rdbroker.example.test; grep -h "^/v:" /tmp/frdp.args; done | sort -u > /tmp/bp.free
+  rm -f $OTR_KRUN/kiosk.brpin
+  # the failed attempt: what the manager reads up to the parenthesis, then the words, without the Kerberos notice
+  att=1 U=frank B=rdbroker.example.test d=22 ec=131 LAST_ERR=vm
+  echo "rdbroker.example.test broker1.example.test" > $OTR_KRUN/kiosk.srv
+  printf '%s\n' '[07:59:00:001] [1:2] [ERROR][com.winpr.sspi.Kerberos] - [kerberos_QueryContextAttributesCommon]: TODO: QueryContextAttributes implement ulAttribute=0x00000456' \
+    '[07:59:16:001] [1:2] [ERROR][com.freerdp.core] - [transport_connect]: ERRCONNECT_CONNECT_TRANSPORT_FAILED [0x0002000D]' > $OTR_KRUN/kiosk.log
+  attempt_failed > /tmp/bp.vm
+  LAST_ERR=broker; attempt_failed > /tmp/bp.broker
+  # the desktop: the text input channel in the log, the VM learned, known only on that VM and never through a gateway
+  SHELLSEEN=/tmp/bp.seen; rm -f $SHELLSEEN $OTR_KRUN/kiosk.shell
+  echo '[x] [DEBUG][com.freerdp.channels.drdynvc.client] - [drdynvc_process_create_request]: process_create_request: ChannelId=9 ChannelName=Microsoft::Windows::RDS::Input' > $OTR_KRUN/kiosk.log
+  echo 192.0.2.20:3389 > $OTR_KRUN/kiosk.vm
+  { shell_check && echo yes || echo no; shell_known && echo yes || echo no; } > /tmp/bp.welcome
+  echo '[x] [DEBUG][com.freerdp.channels.drdynvc.client] - [drdynvc_process_create_request]: no listener for '"'"'TextInput_ServerToClientDVC'"'"'' >> $OTR_KRUN/kiosk.log
+  { shell_check && echo yes || echo no; shell_learn; shell_learn; shell_known && echo yes || echo no; } > /tmp/bp.desktop
+  echo 192.0.2.21:3389 > $OTR_KRUN/kiosk.vm; { shell_known && echo yes || echo no; } >> /tmp/bp.desktop
+  echo 192.0.2.20:3389 > $OTR_KRUN/kiosk.vm; printf 'RDP_GATEWAY=rdg.example.test\n' > $OTR_CONF; { shell_known && echo yes || echo no; } >> /tmp/bp.desktop
+  rm -f $OTR_KRUN/kiosk.shell $OTR_KRUN/kiosk.srv $OTR_KRUN/kiosk.log $OTR_KRUN/kiosk.vm
+  cp /tmp/conf.save $OTR_CONF
+)
+ok "the broker that answered before is taken again: the alias no longer picks the other one" '[ "$(cat /tmp/bp.pinned)" = "/v:broker2.example.test" ] && grep -qx "rdbroker.example.test broker2.example.test" /tmp/bp.srv && grep -q "the broker that answered before" /tmp/bp.ev'
+ok "a pin for another alias is ignored: both brokers still get picked" '[ "$(wc -l < /tmp/bp.free)" = 2 ]'
+ok "FreeRDP logs the dynamic channels it is asked to open (the text input channel tells the desktop)" 'grep -qx "com.freerdp.channels.drdynvc.client:DEBUG" /tmp/frdp.wlog'
+ok "failed attempt: the manager still reads user, broker, code and where; vm says the broker answered, never the Kerberos notice" 'grep -qE "^attempt 1 for frank on rdbroker.example.test failed after 22s \(code 131, vm\): the broker broker1.example.test answered, the virtual machine was not ready - ERRCONNECT_CONNECT_TRANSPORT_FAILED" /tmp/bp.vm && grep -qE "^attempt 1 for frank on rdbroker.example.test failed after 22s \(code 131, broker\): ERRCONNECT_" /tmp/bp.broker && ! grep -q QueryContextAttributes /tmp/bp.vm /tmp/bp.broker'
+ok "desktop: not ready on the welcome screen, ready with the text input channel; the VM learned once, unknown elsewhere and through a gateway" '[ "$(tr "\n" " " < /tmp/bp.welcome)" = "no no " ] && [ "$(tr "\n" " " < /tmp/bp.desktop)" = "yes yes no no " ] && [ "$(cat /tmp/bp.seen)" = 192.0.2.20:3389 ]'
+# --- the keyboard (#269): it follows the language unless set, can be chosen on the device and applies at once
+cp $OTR_CONF /tmp/conf.save
+kbt(){ printf '%s\n' "$@" > $OTR_CONF; otr_keyboard; }
+ok "keyboard: not set it follows the language (it, de, fr, es; others us), set it wins" '[ "$(kbt LANGUAGE=fr)" = fr ] && [ "$(kbt LANGUAGE=it)" = it ] && [ "$(kbt LANGUAGE=nl)" = us ] && [ "$(kbt LANGUAGE=zh)" = us ] && [ "$(kbt LANGUAGE=en)" = us ] && [ "$(kbt LANGUAGE=fr KEYBOARD=ch)" = ch ]'
+cp /tmp/conf.save $OTR_CONF
+ok "keyboard: no layout fixed by the defaults or by the site file of the downloadable ISO" 'grep -qx "KEYBOARD=" $OTR/defaults.conf && ! grep -q "^KEYBOARD=" /src/image/site.example/site.conf'
+# block 4b of install.sh on the site file of the downloadable ISO, on one of a site and on one with a broker
+cp /etc/openthinrdp/site.conf /tmp/site.keep; KB4=$(mktemp)
+{ echo 'log(){ :; }'; sed -n '/^# 4b)/,/^fi$/p' /src/management/publish/install.sh; } > $KB4
+kb4(){ printf '%s\n' "$@" > /etc/openthinrdp/site.conf; bash $KB4; grep "KEYBOARD" /etc/openthinrdp/site.conf; }
+ISOHEAD='# The downloadable ISO is built with this file as it is: no broker, so every device opens its settings'
+ok "update: the KEYBOARD=us of the downloadable ISO's site file goes, a site's own keyboard and a file with a broker stay" '[ "$(kb4 "$ISOHEAD" LANGUAGE=en KEYBOARD=us)" = "#KEYBOARD=us" ] && [ "$(kb4 "# our site" KEYBOARD=us)" = "KEYBOARD=us" ] && [ "$(kb4 "$ISOHEAD" BROKER=rdcb.example.test KEYBOARD=us)" = "KEYBOARD=us" ] && [ "$(kb4 "$ISOHEAD" KEYBOARD=de)" = "KEYBOARD=de" ]'
+cp /tmp/site.keep /etc/openthinrdp/site.conf; rm -f $KB4
+ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" 'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x" && grep -qx "KEYBOARD            kbd? V_KEYBOARD" $OTR/settings.schema'
+# the keyboard block of apply.sh, run here (apply.sh is a no-op in the tests): /etc/default/keyboard is what the console
+# and every keyboard X adds later take (64-xorg-xkb.rules of xserver-xorg-core imports it into the device)
+KBD0=$(cat /etc/default/keyboard 2>/dev/null); cp $OTR_CONF /tmp/conf.kb
+kba(){ printf '%s\n' "$@" > $OTR_CONF; ( set +u; setupcon(){ :; }; eval "$(sed -n '/^# --- keyboard (console + X/,/^fi$/p' /src/rootfs/opt/openthinrdp/apply.sh)" ); sed -n 's/^XKBLAYOUT="\(.*\)"$/\1/p' /etc/default/keyboard; }
+ok "keyboard: apply.sh writes the layout in use for the console and new keyboards (the language's, or the one set)" '[ "$(kba LANGUAGE=fr)" = fr ] && [ "$(kba LANGUAGE=fr KEYBOARD=ch)" = ch ] && [ "$(kba LANGUAGE=nl)" = us ] && [ "$(kba LANGUAGE=de)" = de ]'
+if [ -n "$KBD0" ]; then printf '%s\n' "$KBD0" > /etc/default/keyboard; else rm -f /etc/default/keyboard; fi; cp /tmp/conf.kb $OTR_CONF
+ok "keyboard: X takes it at its start, and the sign-in screen again when it changes" 'grep -qF "setxkbmap \"\$(. /opt/openthinrdp/lib/common.sh; otr_keyboard)\"" /etc/xdg/openbox/autostart && grep -qF "KBNOW=\$(otr_keyboard); [ \"\$KBNOW\" = \"\${KBSET:-}\" ] || { setxkbmap" $OTR/kiosk.sh'
+ok "keyboard: in the settings of both kinds of setup, read back, saved only when changed there" '[ "$(grep -c "fld KEYBOARD choice \"\$L_F_KEYBOARD\" \"\$kb\" \"\$(chs KBV KBL)\" \"\$L_H_KEYBOARD\"" $OTR/kiosk.sh)" = 2 ] && grep -qF "KEYBOARD) kb=\$v ;;" $OTR/kiosk.sh && grep -qF "\"KEYBOARD=\$([ \"\$kb\" = \"\$kb0\" ] && cfg KEYBOARD || echo \"\$kb\")\"" $OTR/kiosk.sh && for l in $OTR/lang/*.sh; do grep -q "^L_F_KEYBOARD=" $l && grep -q "^L_H_KEYBOARD=" $l || echo "missing $l"; done | grep -q missing; [ $? = 1 ]'
+ok "code 1 before the desktop on a known VM waits for the VM and signs in again, before the rules of an open session, at most 3 times" 'a=$(grep -nF "if [ \"\$ec\" = 1 ] && [ -f \$OTR_KRUN/kiosk.desktop ] && ! shell_check && shell_known && [ \"\$d\" -ge 20 ] && [ \"\$d\" -lt 300 ] && [ \$noshell -lt 3 ]; then" $OTR/kiosk.sh | cut -d: -f1); b=$(grep -nF "if [ -f \$OTR_KRUN/kiosk.desktop ] && ! {" $OTR/kiosk.sh | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && sed -n "$a,$((a+5))p" $OTR/kiosk.sh | grep -q "vm_wait && { att=\$((att-1)); continue; }" && grep -q "rm -f \$OTR_KRUN/kiosk.vm \$OTR_KRUN/kiosk.quality \$OTR_KRUN/kiosk.desktop \$OTR_KRUN/kiosk.shell" $OTR/kiosk.sh'
 
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/secrets.sh'
 ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi)" 'grep -A2 "only disks on USB" /src/rootfs/opt/openthinrdp/apply.sh | grep -q "usb_of_block.*|| continue"'
@@ -1099,7 +1166,8 @@ ok "kiosk: no systemctl is-active on the collected update unit (journal noise ev
 # a connection can always be left: Cancel while it connects, a time limit, a stopped FreeRDP, never an empty user
 ok "kiosk: Cancel on the connecting screen kills the attempt and goes back to the sign-in" 'grep -q -- "--button=\"\$L_CANCEL:30\"" $OTR/kiosk.sh && grep -q "touch \$OTR_KRUN/kiosk.cancel" $OTR/kiosk.sh && grep -q "\[ \$res -eq 5 \] && break" $OTR/kiosk.sh'
 ok "kiosk: no desktop after the time limit, or FreeRDP stopped (state T): killed, said, not retried" 'grep -q "touch \$OTR_KRUN/kiosk.timeout" $OTR/kiosk.sh && grep -q "touch \$OTR_KRUN/kiosk.stopped" $OTR/kiosk.sh && grep -q "return 6" $OTR/kiosk.sh'
-ok "kiosk: FreeRDP without a console (setsid, stdin /dev/null): it can never wait for an answer on tty1" 'grep -q "setsid -w xfreerdp3" $OTR/kiosk.sh && grep -q "< /dev/null > \$OTR_KRUN/kiosk.log" $OTR/kiosk.sh'
+ok "kiosk: FreeRDP without a console (setsid, stdin /dev/null): it can never wait for an answer on tty1" 'grep -q "setsid -w stdbuf -oL xfreerdp3" $OTR/kiosk.sh && grep -q "< /dev/null > \$OTR_KRUN/kiosk.log" $OTR/kiosk.sh'
+ok "kiosk: the FreeRDP lines reach kiosk.log while the session runs (line by line, not in blocks of 4 KB)" 'command -v stdbuf >/dev/null && grep -q "setsid -w stdbuf -oL xfreerdp3" $OTR/kiosk.sh && { { echo early; sleep 2; echo late; } | stdbuf -oL tr x y > /tmp/lb.on & { echo early; sleep 2; echo late; } | tr x y > /tmp/lb.off & sleep 1; [ "$(cat /tmp/lb.on)" = early ] && [ ! -s /tmp/lb.off ]; }; r=$?; wait; [ $r = 0 ]'
 ok "kiosk: an empty user is the default one read again, else the name is asked" 'grep -q "U=\$(cfg DEFAULT_USER)" $OTR/kiosk.sh && grep -q "L_E_NOUSER" $OTR/kiosk.sh'
 # setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
 ok "setsid: no controlling terminal for the child" '! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null'

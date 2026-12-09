@@ -324,8 +324,16 @@ MTUDP=(); [ $HASUDP = 1 ] && xfreerdp3 /help 2>/dev/null | grep -q 'tcp-only|udp
 connect(){
   usb_reclaim; reset_cam; sleep 1
   local srv=$3
-  # Kerberos (negotiate) needs the server's own name, not a shared alias or an address: see krb_host
-  if [ "$(cfg RDP_AUTH)" != ntlm ]; then srv=$(krb_host "$3"); [ "$srv" != "$3" ] && ev "broker $3: connecting to $srv (Kerberos)"; fi
+  # Kerberos (negotiate) needs the server's own name, not a shared alias or an address: see krb_host. A broker that
+  # answered in an earlier attempt of this sign-in while the VM was not ready (kiosk.brpin, written by session) is
+  # taken again: the alias would pick one of the brokers at random, and the log read as if the first had failed
+  # (09/12/2026: attempt 1 on one broker, VM still starting; attempt 2 on the other one, read as a broker fault)
+  if [ "$(cfg RDP_AUTH)" != ntlm ]; then
+    local pin="" pinsrv=""; { read -r pin pinsrv < $OTR_KRUN/kiosk.brpin; } 2>/dev/null
+    if [ "$pin" = "$3" ] && [ -n "$pinsrv" ]; then srv=$pinsrv; else srv=$(krb_host "$3"); fi
+    [ "$srv" != "$3" ] && ev "broker $3: connecting to $srv (Kerberos$([ "$srv" = "$pinsrv" ] && echo ', the broker that answered before'))"
+  fi
+  echo "$3 $srv" > $OTR_KRUN/kiosk.srv
   local -a o=(/v:"$srv" /u:"$1" /p:"$2") extra
   local v i=1 dev usb mic
   v=$(cfg DOMAIN); [ -n "$v" ] && o+=(/d:"$v")
@@ -400,7 +408,14 @@ connect(){
   # -toggle-fullscreen: Ctrl+Alt+Enter no longer takes the session out of full screen (0.3.6, #201). Out of it the
   # window had a title bar: its X closed the session and the device switched off, its minimize hid the session.
   # RDP_EXTRA=+toggle-fullscreen gives it back
-  setsid -w xfreerdp3 "${o[@]}" /gdi:hw /bpp:32 /dynamic-resolution /f -toggle-fullscreen /smartcard "${DRIVES[@]}" \
+  # WLOG_FILTER: the dynamic channels the server opens go to the log (a few dozen lines per session, their data is not
+  # logged): Windows opens TextInput_ServerToClientDVC when the user's shell is up, which tells the desktop from the
+  # welcome or update screen in the same window (see shell_check)
+  # stdbuf -oL: FreeRDP writes its INFO and DEBUG lines to stdout, which into a file is written in blocks of 4 KB, so
+  # those lines reached kiosk.log only at the end of the session (or never, when FreeRDP is stopped at power off):
+  # line by line they are there while the session runs (shell_check, diag-bundle.sh, keep-session-log.sh). Seen
+  # 09/12/2026 on the QEMU bench: the channel opened on the desktop, the line not in the log 2 minutes later.
+  WLOG_FILTER=com.freerdp.channels.drdynvc.client:DEBUG setsid -w stdbuf -oL xfreerdp3 "${o[@]}" /gdi:hw /bpp:32 /dynamic-resolution /f -toggle-fullscreen /smartcard "${DRIVES[@]}" \
     "$snd" /clipboard "${extra[@]}" < /dev/null > $OTR_KRUN/kiosk.log 2>&1
 }
 
@@ -506,6 +521,7 @@ settings_spec(){
     sec "$L_SEC_SYSTEM"
     fld SECURITY_UPDATES choice "$L_F_UPDATES" "$su" "$(chs ONV ONL)" "$L_H_UPDATES"
     fld LANGUAGE choice "$L_F_LANGUAGE" "$ln" "$(chs LNV LNL)" "$L_H_LANGUAGE"
+    fld KEYBOARD choice "$L_F_KEYBOARD" "$kb" "$(chs KBV KBL)" "$L_H_KEYBOARD"
     fld ANON_STATS choice "$L_F_ANON" "$an" "$(chs STV STL)" "$L_H_ANON"
     return
   fi
@@ -537,6 +553,7 @@ settings_spec(){
   fld MGMT_PASSWORD password "$L_F_MGMTPW" "" "" "$L_H_MGMTPW"
   fld SECURITY_UPDATES choice "$L_F_UPDATES" "$su" "$(chs ONV ONL)" "$L_H_UPDATES"
   fld LANGUAGE choice "$L_F_LANGUAGE" "$ln" "$(chs LNV LNL)" "$L_H_LANGUAGE"
+  fld KEYBOARD choice "$L_F_KEYBOARD" "$kb" "$(chs KBV KBL)" "$L_H_KEYBOARD"
   fld ANON_STATS choice "$L_F_ANON" "$an" "$(chs STV STL)" "$L_H_ANON"
 }
 # KEY=value lines of the settings screen into the values of settings_dialog
@@ -555,7 +572,7 @@ settings_read(){
       WIFI_SECURITY) wsec=$v ;; DOT1X) d1x=$v ;; EAP_IDENTITY) eid=$v ;; EAP_ANONYMOUS) ean=$v ;; EAP_PASSWORD) epw=$v ;;
       EAP_CA) eca=$v ;; EAP_SERVER_NAME) esn=$v ;;
       SETUP) kind=$v ;; REMEMBER_PASSWORD) rem=$v ;; WAKE_MAC) wmac=$v ;; CONNECTIONS) conns=$v ;; VPN) vpn=$v ;; BROWSER) bro=$v ;;
-      DISPLAY_RESOLUTION) dres=$v ;; DISPLAY_SCALE) dsc=$v ;; MULTIMON) mm=$v ;;
+      DISPLAY_RESOLUTION) dres=$v ;; DISPLAY_SCALE) dsc=$v ;; MULTIMON) mm=$v ;; KEYBOARD) kb=$v ;;
     esac
   done <<< "$1"
 }
@@ -625,6 +642,15 @@ settings_dialog(){
   local -a LNV=() LNL=(); local lc lnm
   while read -r lc; do lnm=$(otr_lang_name "$lc"); lnm=${lnm//\!/}; lnm=${lnm//|/}; lnm=${lnm//=/}
     otr_lang_signed "$lc" || lnm=$(printf "$L_LANG_UNSIGNED" "$lnm"); LNV+=("$lc"); LNL+=("$lnm"); done < <(otr_langs)
+  # the keyboard (#269): the layouts by the name they have in their own language; the one in use selected, kept in
+  # the list when it is another one (set centrally). Saved only when changed here: a keyboard that follows the
+  # language (KEYBOARD empty) or the site keeps doing so after a Save
+  local -a KBV=(us gb it de fr es pt br ch be nl dk se no fi pl cz hu tr latam)
+  local -a KBL=("English (US)" "English (UK)" "Italiano" "Deutsch" "Français" "Español" "Português" "Português (Brasil)"
+    "Schweiz / Suisse" "Belgique / België" "Nederlands" "Dansk" "Svenska" "Norsk" "Suomi" "Polski" "Čeština" "Magyar"
+    "Türkçe" "Español (Latinoamérica)")
+  local kb kb0; kb=$(otr_keyboard); kb0=$kb
+  printf '%s\n' "${KBV[@]}" | grep -qx "$kb" || { KBV+=("$kb"); KBL+=("$kb"); }
   local -a WSECV=(psk peap tls) WSECL=("$L_WSEC_PSK" "$L_WSEC_PEAP" "$L_WSEC_TLS") D1XV=(off peap tls) D1XL=("$L_OFF" "$L_D1X_PEAP" "$L_D1X_TLS")
   local h u br brf dom lbi nm ip mask gw d1 d2 ntp off thr share mu mp um ur su an tz tr wb wu ku kr pon poff pdays wf ws wp ln
   local wsec d1x d1xs eid ean epw eca esn kind kind0 rem wmac conns vpn tss found="" bro br0 chk
@@ -727,7 +753,8 @@ settings_dialog(){
       "KIOSK_RELOAD_MIN=$kr" "POWER_ON_TIME=$pon" "POWER_OFF_TIME=$poff" "POWER_ON_DAYS=$pdays" "LANGUAGE=$ln" \
       "WIFI=$wf" "WIFI_SSID=$ws" "WIFI_SECURITY=$wsec" "DOT1X=$d1x" "EAP_IDENTITY=$eid" "EAP_ANONYMOUS=$ean" \
       "EAP_CA=$eca" "EAP_SERVER_NAME=$esn" "SETUP=$kind" "REMEMBER_PASSWORD=$rem" "WAKE_MAC=$wmac" \
-      "CONNECTIONS=$conns" "VPN=$vpn" "BROWSER=$bro" "DISPLAY_RESOLUTION=$dres" "DISPLAY_SCALE=$dsc" "MULTIMON=$mm" > "$tmp"
+      "CONNECTIONS=$conns" "VPN=$vpn" "BROWSER=$bro" "DISPLAY_RESOLUTION=$dres" "DISPLAY_SCALE=$dsc" "MULTIMON=$mm" \
+      "KEYBOARD=$([ "$kb" = "$kb0" ] && cfg KEYBOARD || echo "$kb")" > "$tmp"
     [ -n "$wp" ] && printf 'WIFI_PSK=%s\n' "$wp" >> "$tmp"
     [ -n "$mp" ] && printf 'MGMT_PASSWORD=%s\n' "$mp" >> "$tmp"
     [ -n "$epw" ] && printf 'EAP_PASSWORD=%s\n' "$epw" >> "$tmp"
@@ -738,6 +765,8 @@ settings_dialog(){
     if [ $r -eq 0 ]; then
       ev "settings saved from the dialog: hostname=$h user=$u network=$nm ip=$ip broker=$br"
       otr_lang     # the language may have changed
+      # the keyboard at once, for what is typed next (#269): it may have changed, or follow the language
+      KBNOW=$(otr_keyboard); setxkbmap "$KBNOW" 2>/dev/null && KBSET=$KBNOW
       if [ $GREETER = 1 ]; then ui message --icon=ok --heading="$(plain "$L_SAVED")" --timeout=2 >/dev/null
       else yad --center --undecorated --skip-taskbar --no-buttons --timeout=2 --width=$(pxs 300) --text="<b>$L_SAVED</b>" 2>/dev/null; fi
       # saved, with something to know: saved values back to their default, the Wi-Fi key no longer readable (#201)
@@ -884,6 +913,16 @@ last_error(){ local l
   l=$(grep -a '\[ERROR\]' $OTR_KRUN/kiosk.log 2>/dev/null | grep -a -E 'ERRCONNECT_|ERRINFO_' | tail -1)
   [ -n "$l" ] || l=$(grep -a '\[ERROR\]' $OTR_KRUN/kiosk.log 2>/dev/null | grep -a -v -E 'CHANNEL_RC_BAD|VirtualChannelWriteEx|LIBUSB_ERROR|QueryContextAttributes' | tail -1)
   l=$(echo "$l" | sed 's/.*\] - //' | tr -d '\r' | cut -c1-160); [ -n "$l" ] && echo " - $l"; }
+# The event of a failed attempt (uses the locals of session). Up to the closing parenthesis the manager reads it
+# (user, broker, code, where): keep it as it is. After it, for vm, in words that the broker did answer, and the
+# error last_error picks. Before, the text was the first error line, the Kerberos notice FreeRDP logs at every
+# sign-in, and "attempt 1 on one broker failed, attempt 2 on the other one opened" read as a broker fault while
+# the VM was still starting (09/12/2026).
+attempt_failed(){ local a="" srv="" e; { read -r a srv < $OTR_KRUN/kiosk.srv; } 2>/dev/null
+  [ "$srv" = "$B" ] && srv=""
+  e=$(last_error); e=${e# - }; e=${e#\[*\]: }
+  if [ "$LAST_ERR" = vm ]; then e="the broker${srv:+ $srv} answered, the virtual machine was not ready${e:+ - $e}"; fi
+  echo "attempt $att for $U on $B failed after ${d}s (code $ec, $LAST_ERR): ${e:-no error logged}"; }
 # The VM of the session (the watchdog writes its address:port while connected: a PC behind port forwarding answers
 # on another port than 3389) still accepts RDP, twice 5 s apart: it is not shutting down or restarting.
 # Through an RD Gateway the connection is to the gateway, and the VM cannot be reached to ask: code 1 then counts
@@ -893,6 +932,26 @@ vm_alive(){ local a p; [ -n "$(cfg RDP_GATEWAY)" ] && return 1
   read -r a p <<< "$(host_port "$a")"
   sleep 3; timeout 3 bash -c "exec 3<>/dev/tcp/$a/$p" 2>/dev/null || return 1
   sleep 5; timeout 3 bash -c "exec 3<>/dev/tcp/$a/$p" 2>/dev/null; }
+# The desktop of the user really on the screen, not only the window: Windows opens its text input channel
+# (TextInput_ServerToClientDVC) when the user's shell starts, 1-2 s after the desktop shows; at once when the
+# session was already open. The window itself opens with the welcome screen, or the screen of an update that
+# Windows finishes before the desktop. Measured 09/12/2026 on Windows 11: after a start, a sign-in, a sign-in
+# cut by a restart (never opened) and a return into an open session.
+# shell_check: the channel was opened in this session ($OTR_KRUN/kiosk.shell).
+# shell_learn, when the session ends: its VM (address:port of kiosk.vm, written by the watchdog) goes to the
+# list of the VMs that open it (SHELLSEEN, kept across restarts: the first session of the day matters most).
+# shell_known: the VM of this session is on that list. Only there does a missing channel mean that the desktop
+# was not ready; a server that never opens it keeps the earlier rules. Not through an RD Gateway: the address
+# is the gateway's, the same for every VM behind it.
+SHELLSEEN=$HOME/.openthinrdp-shell-seen
+shell_vm(){ [ -z "$(cfg RDP_GATEWAY)" ] || return 1; local a; a=$(cat $OTR_KRUN/kiosk.vm 2>/dev/null); [ -n "$a" ] && echo "$a"; }
+shell_check(){
+  [ -f $OTR_KRUN/kiosk.shell ] && return 0
+  grep -a -q 'TextInput_ServerToClientDVC' $OTR_KRUN/kiosk.log 2>/dev/null || return 1
+  : > $OTR_KRUN/kiosk.shell; }
+shell_learn(){ local v; shell_check && v=$(shell_vm) || return 0
+  grep -qxF "$v" "$SHELLSEEN" 2>/dev/null || echo "$v" >> "$SHELLSEEN"; }
+shell_known(){ local v; v=$(shell_vm) && grep -qxF "$v" "$SHELLSEEN" 2>/dev/null; }
 # Is the user already connected from ANOTHER thin client? Based on the thin clients' own reports
 # (report.sh writes $OTR_LIB/sessions-elsewhere: user|hostname|IP, only reports sent in the last 10 minutes),
 # NOT on the Windows sessions: a disconnected session stays on the VM and would warn at every return.
@@ -1076,9 +1135,9 @@ WOL
 # 2 = desktop not available after the attempts, 3 = session DROPPED (the caller reconnects without asking),
 # 4 = session taken over from another device (warn, never reconnect: the two devices would fight)
 session(){
-  local U="$1" P="$2" att=0 max=8 txt="$L_P_CONNECTING" B BRHA st d ec xp udponly=0 noudp=0 vmfails=0 vmwait=0 vmlog=0 ctmo=150 ns nw netw0=0 netok=0 msg
+  local U="$1" P="$2" att=0 max=8 txt="$L_P_CONNECTING" B BRHA st d ec xp udponly=0 noudp=0 vmfails=0 vmwait=0 vmlog=0 ctmo=150 ns nw netw0=0 netok=0 msg noshell=0
   BRHA=${CONN:-$(cfg BROKER)}
-  rm -f $OTR_KRUN/kiosk.cancel $OTR_KRUN/kiosk.stopped $OTR_KRUN/kiosk.timeout $OTR_KRUN/kiosk.disconnect $OTR_KRUN/kiosk.userclose
+  rm -f $OTR_KRUN/kiosk.cancel $OTR_KRUN/kiosk.stopped $OTR_KRUN/kiosk.timeout $OTR_KRUN/kiosk.disconnect $OTR_KRUN/kiosk.userclose $OTR_KRUN/kiosk.brpin
   [ "$3" = reconnect ] && { max=40; txt="$L_P_RECONNECTING"; }
   LAST_ERR=""; LAST_EC=""; DIAG=""
   if [ "$(cfg TRANSPORT)" = udp ]; then
@@ -1115,7 +1174,7 @@ session(){
     fi
     [ $netw0 -gt 0 ] && [ $netok = 0 ] && { netok=1; ev "network ready after $(( $(date +%s) - netw0 )) s of waiting"; }
     # the log of the previous attempt or session stays as kiosk.log.prev: after a drop the next attempt starts at once
-    [ -s $OTR_KRUN/kiosk.log ] && mv -f $OTR_KRUN/kiosk.log $OTR_KRUN/kiosk.log.prev; : > $OTR_KRUN/kiosk.log; rm -f $OTR_KRUN/kiosk.vm $OTR_KRUN/kiosk.quality $OTR_KRUN/kiosk.desktop
+    [ -s $OTR_KRUN/kiosk.log ] && mv -f $OTR_KRUN/kiosk.log $OTR_KRUN/kiosk.log.prev; : > $OTR_KRUN/kiosk.log; rm -f $OTR_KRUN/kiosk.vm $OTR_KRUN/kiosk.quality $OTR_KRUN/kiosk.desktop $OTR_KRUN/kiosk.shell
     [ $att -eq 1 ] && [ "$3" != reconnect ] && { wake_pc || return 5; }
     st=$(date +%s)
     B=$(pick_broker $att "$BRHA")
@@ -1158,6 +1217,12 @@ session(){
             ( sleep 15; sudo -n "$OTR/usb-hold.sh" release >/dev/null 2>&1 ) & echo $! > $OTR_KRUN/kiosk.usbrel
             remember_ok "$U" "$P" "$first"; fi
         fi 2>/dev/null
+        # the user's desktop ready (shell_check), looked for in the first 5 minutes after the window and said once
+        # with how long Windows took after it: the "Windows" time of the sign-in ends at the window, which may show
+        # only the welcome screen
+        if [ $s3 -eq 1 ] && [ ! -f $OTR_KRUN/kiosk.shell ] && [ $(( $(date +%s%1N) - t3 )) -lt 3000 ] && shell_check; then
+          ev "desktop of $U ready $(tenths $(( $(date +%s%1N) - t3 ))) s after the window"
+        fi
         sleep 0.4; n=$((n + 1))
         # Watchdog, every ~5 s: FreeRDP alive but without any TCP connection for 60 s = stuck. Seen with USB
         # redirection: a USB hotplug event during the disconnect deadlocks urbdrc against drdynvc and the
@@ -1244,6 +1309,7 @@ session(){
     d=$(( $(date +%s) - st )); ec=$(cat $OTR_KRUN/kiosk.rc 2>/dev/null)
     SESS_SECS=$d
     quality_event "$U"
+    shell_learn
     # Ended by the Cancel button (5: back to the sign-in, no message), or killed stuck or without a desktop in
     # time (6: said on the screen, never retried by itself)
     if [ -f $OTR_KRUN/kiosk.cancel ]; then rm -f $OTR_KRUN/kiosk.cancel $OTR_KRUN/kiosk.stopped $OTR_KRUN/kiosk.timeout; ev "connection of $U cancelled with the button after ${d}s"; return 5; fi
@@ -1283,6 +1349,20 @@ session(){
     # 5 = ERRINFO_DISCONNECTED_BY_OTHER_CONNECTION: same user signed in from another device. Never retry,
     # also during a reconnection: taking the session back would drop the other device, which would do the same
     if [ "$ec" = 5 ]; then ev "session of $U taken over by another device after $(duration $d) (code 5): no reconnection"; return 4; fi
+    # Code 1 with the window open but the user's desktop never ready (shell_check), on a VM that shows when it is
+    # (shell_known): the session never started for the user. Seen 09/12/2026: the broker started a VM switched off
+    # with its updates half done, the window opened on the welcome screen and Windows restarted 75 s later to finish
+    # them; the user saw nothing, then the end page and the password again. A shutdown or a disconnect by the
+    # administrator comes after the desktop and keeps its rules below. Here it is an attempt: wait for the VM (it is
+    # restarting) and sign in again with the same password. Within 5 minutes of the start, at most 3 times per
+    # sign-in (an administrator who switches the VM off again and again is obeyed at the fourth). Below 20 s the
+    # rule further down already makes it an attempt.
+    if [ "$ec" = 1 ] && [ -f $OTR_KRUN/kiosk.desktop ] && ! shell_check && shell_known && [ "$d" -ge 20 ] && [ "$d" -lt 300 ] && [ $noshell -lt 3 ]; then
+      noshell=$((noshell+1)); LAST_EC=$ec; LAST_ERR=vm
+      ev "session of $U closed by the server (code 1) $(duration $d) after it started, before the desktop was ready: the VM is restarting, signing in again"
+      vm_wait && { att=$((att-1)); continue; }
+      break
+    fi
     # a session whose desktop appeared was open: only the exit code counts. Without a desktop it is an attempt that
     # failed, however long FreeRDP took (0.3.7, #222: a PC with Remote Desktop off drops the packets, FreeRDP waited
     # for its timeout past SESSION_THRESHOLD, and the attempt was taken for a session that dropped: up to 20 silent
@@ -1319,15 +1399,18 @@ session(){
       ev "session of $U DROPPED after $(duration $d) ($(reason "$ec"), code $ec): reconnecting$(last_error)"; return 3
     fi
     LAST_EC=$ec; LAST_ERR=$(err_class "$ec")
+    # the broker answered and only the VM was missing: the next attempts go to the same broker (connect, kiosk.brpin).
+    # Any other failure lets the alias choose again
+    if [ "$LAST_ERR" = vm ]; then cp -f $OTR_KRUN/kiosk.srv $OTR_KRUN/kiosk.brpin 2>/dev/null; else rm -f $OTR_KRUN/kiosk.brpin; fi
     # the broker answered and the VM refused twice in a row: it is restarting or updating, wait for it instead of
     # spending the attempts (16 attempts and "desktop not available" were seen during a Windows update)
     if [ "$LAST_ERR" = vm ]; then vmfails=$((vmfails+1)); else vmfails=0; fi
     if [ $vmwait -gt 0 ] || [ $vmfails -ge 2 ]; then
-      [ $vmwait -eq 0 ] && ev "attempt $att for $U on $B failed after ${d}s (code $ec, $LAST_ERR): $(grep -m1 -E '\[ERROR\]' $OTR_KRUN/kiosk.log | sed 's/.*\] - //' | cut -c1-150)"
+      [ $vmwait -eq 0 ] && ev "$(attempt_failed)"
       vm_wait && { att=$((att-1)); continue; }
       break
     fi
-    ev "attempt $att for $U on $B failed after ${d}s (code $ec, $LAST_ERR): $(grep -m1 -E '\[ERROR\]' $OTR_KRUN/kiosk.log | sed 's/.*\] - //' | cut -c1-150)"
+    ev "$(attempt_failed)"
     # why, checked once at the first failure (0.3.7, #222). With one PC (no domain) a clear cause ends the attempts at
     # once and the help says what to do; with a domain the brokers may come back: the attempts go on, the cause is
     # said at the end. Never while reconnecting a session that dropped (the network is coming back)
@@ -1529,6 +1612,9 @@ while true; do
   # a new version offered to a device without a management folder: asked before the sign-in screen (update_question)
   update_question
   look
+  # the keyboard of the settings now, also when the management folder changed it (or the language it follows):
+  # before, only the start of X set it (#269)
+  KBNOW=$(otr_keyboard); [ "$KBNOW" = "${KBSET:-}" ] || { setxkbmap "$KBNOW" 2>/dev/null && KBSET=$KBNOW; }
   HOSTN=$(hostname 2>/dev/null)
   WEB=$(cfg WEB_BUTTON); WEBBTN=()
   case "$WEB" in app|browser) WEBBTN=(--button="$(cfg WEB_LABEL):7") ;; kiosk) WEBBTN=(--button="$L_KIOSK:7") ;; esac

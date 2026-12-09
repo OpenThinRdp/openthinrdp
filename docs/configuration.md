@@ -403,7 +403,7 @@ pictures) with the SHA-256 of each, a `SERIAL` that only grows, and `CONFIG_SIGN
 | Key | Default | Meaning |
 |---|---|---|
 | `LANGUAGE` | `en` | `en`, `de`, `es`, `fr`, `it`, `nl`, `zh` (Simplified Chinese), or a language added in the management folder (see [Languages](#languages)). A translation that misses a string falls back to English; a language with no file on the device (not there yet, or refused) gives English, and the rest of the settings is still applied. The Chinese font is in every image (`fonts-wqy-microhei`) |
-| `KEYBOARD` | `us` | X11 layout, e.g. `us`, `it`, `de`, `cn`. `cn` is a US keyboard with Chinese labels (the Chinese input method runs inside the Windows session). The text installer always gets `us` as its console keymap |
+| `KEYBOARD` | | keyboard layout of the device (X11 and console), e.g. `us`, `it`, `de`, `fr`, `ch`, `cn`. Empty = the usual one of `LANGUAGE`: `it`, `de`, `fr` and `es` their own, every other language `us`. Also in the settings of the device (Management section), applied as soon as they are saved. `cn` is a US keyboard with Chinese labels (the Chinese input method runs inside the Windows session). The keymap of the installer is the `KEYBOARD` of `build.conf` |
 | `TITLE` | `Remote desktop` | window titles |
 | `LOGO` | `/opt/openthinrdp/branding/logo.png` | logo in the dialogs. A logo in the management folder wins, see [management.md](management.md#logo-and-background-picture) |
 | `BG_TOP`, `BG_BOTTOM` | `#1b2733`, `#000000` | background gradient (boot splash and behind the form) |

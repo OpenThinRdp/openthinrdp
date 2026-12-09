@@ -115,6 +115,13 @@ if [ -d site ]; then
   [ -f site/update-key-mldsa.pem ] && install -m644 site/update-key-mldsa.pem /etc/openthinrdp/update-key-mldsa.pem
   [ -f site/authorized_keys ] && install -m644 site/authorized_keys /etc/openthinrdp/authorized_keys
 fi
+# 4b) the keyboard in the site file of the downloadable ISO (#269): it fixed KEYBOARD=us for every device, so the
+# keyboard never followed the language. Only that file (its own words at the top, no broker in it) and only that
+# line: a keyboard chosen on the device, or in a site file of your own, stays as it is.
+SF=/etc/openthinrdp/site.conf
+if [ -f $SF ] && grep -q "^# The downloadable ISO is built with this file as it is" $SF && ! grep -q "^BROKER=" $SF && grep -qx "KEYBOARD=us" $SF; then
+  sed -i 's/^KEYBOARD=us$/#KEYBOARD=us/' $SF && log "site.conf of the downloadable ISO: the keyboard follows the language now"
+fi
 # the project's boot picture on its own dark card (0.3.6), for light background colours (otr_splash): only next to
 # the project's own splash, never next to a picture of the site
 if [ -f project-branding/splash-card.png ]; then

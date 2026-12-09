@@ -138,7 +138,7 @@ POWER_ON_DAYS       days
 
 [SectionLook]
 LANGUAGE            lang
-KEYBOARD            kbd V_KEYBOARD
+KEYBOARD            kbd? V_KEYBOARD
 TITLE               text V_TITLE
 LOGO                logo V_LOGO
 BG_TOP              color
