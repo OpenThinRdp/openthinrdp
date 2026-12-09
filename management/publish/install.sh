@@ -90,8 +90,13 @@ bash $OTR/fix-owners.sh || log "fix-owners.sh failed (code $?)"
 bash -c ". /opt/openthinrdp/lib/common.sh; otr_krun" || log "the directory of the kiosk could not be made"
 # files of older versions that were renamed or dropped
 rm -f /etc/udev/rules.d/60-openthinrdp-link-up.rules   # 0.1.8: 90-openthinrdp-net.rules
-# /etc/skel only reaches new accounts: the kiosk account gets its Openbox settings here
+# /etc/skel only reaches new accounts: the kiosk account gets its Openbox settings and the start of X here
 install -D -m644 -o kiosk -g kiosk rootfs/etc/skel/.config/openbox/rc.xml /home/kiosk/.config/openbox/rc.xml
+install -m644 -o kiosk -g kiosk rootfs/etc/skel/.bash_profile /home/kiosk/.bash_profile
+# 0.4.3: X starts Openbox and session.sh itself (~/.bash_profile); the old way through ~/.xinitrc, openbox-session and
+# our /etc/xdg/openbox/autostart ran with dash (#270). Ours only: an autostart without the kiosk in it is Debian's.
+rm -f /home/kiosk/.xinitrc
+grep -qs '/opt/openthinrdp/kiosk.sh' /etc/xdg/openbox/autostart && rm -f /etc/xdg/openbox/autostart
 [ -f VERSION ] && cp VERSION $OTR/VERSION
 # pictures of the project (logo, boot splash): a device still showing an OLDER project picture gets the current
 # one. Only a file that is exactly a known project picture is replaced, so the pictures of your own image stay.

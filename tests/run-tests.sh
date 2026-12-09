@@ -1080,10 +1080,16 @@ KBD0=$(cat /etc/default/keyboard 2>/dev/null); cp $OTR_CONF /tmp/conf.kb
 kba(){ printf '%s\n' "$@" > $OTR_CONF; ( set +u; setupcon(){ :; }; eval "$(sed -n '/^# --- keyboard (console + X/,/^fi$/p' /src/rootfs/opt/openthinrdp/apply.sh)" ); sed -n 's/^XKBLAYOUT="\(.*\)"$/\1/p' /etc/default/keyboard; }
 ok "keyboard: apply.sh writes the layout in use for the console and new keyboards (the language's, or the one set)" '[ "$(kba LANGUAGE=fr)" = fr ] && [ "$(kba LANGUAGE=fr KEYBOARD=ch)" = ch ] && [ "$(kba LANGUAGE=nl)" = us ] && [ "$(kba LANGUAGE=de)" = de ]'
 if [ -n "$KBD0" ]; then printf '%s\n' "$KBD0" > /etc/default/keyboard; else rm -f /etc/default/keyboard; fi; cp /tmp/conf.kb $OTR_CONF
-# the setxkbmap line of the Openbox autostart, run as Openbox runs it: with dash (#270: common.sh is bash, sourced by
-# dash it stopped, setxkbmap got nothing and X fell back to us)
-kbx(){ printf '%s\n' "$@" > $OTR_CONF; dash -c "setxkbmap(){ echo \"\$1\"; }; $(grep '^setxkbmap ' /etc/xdg/openbox/autostart | sed 's/ &$//')" 2>&1; }
-ok "keyboard: the start of X (autostart, run by dash) gets the layout in use, never an empty one (#270)" 'command -v dash >/dev/null && [ "$(kbx LANGUAGE=fr)" = fr ] && [ "$(kbx LANGUAGE=it KEYBOARD=ch)" = ch ] && [ "$(kbx LANGUAGE=nl)" = us ]'
+# the start of X (#270: Debian's ~/.xinitrc, openbox-session and /etc/xdg/openbox/autostart run with dash, common.sh
+# is bash: sourced by dash it stopped, setxkbmap got nothing and X fell back to us). X runs Openbox, Openbox runs
+# session.sh itself; an update brings the new start to the kiosk account (/etc/skel only reaches new accounts)
+ok "start of X: X runs Openbox and Openbox session.sh (bash), nothing goes through sh (#270)" '[ ! -e /src/rootfs/etc/skel/.xinitrc ] && [ ! -e /src/rootfs/etc/xdg/openbox/autostart ] && grep -qxF "  exec startx /usr/bin/openbox --startup /opt/openthinrdp/session.sh -- -background none >/tmp/startx.log 2>&1" /src/rootfs/etc/skel/.bash_profile && head -1 $OTR/session.sh | grep -qx "#!/bin/bash" && [ -x /src/rootfs/opt/openthinrdp/session.sh ] && grep -qx "exec /opt/openthinrdp/kiosk.sh" $OTR/session.sh'
+ok "start of X: an update gives the kiosk account the new start and drops the old one through dash" 'grep -qxF "install -m644 -o kiosk -g kiosk rootfs/etc/skel/.bash_profile /home/kiosk/.bash_profile" /src/management/publish/install.sh && grep -qxF "rm -f /home/kiosk/.xinitrc" /src/management/publish/install.sh && grep -qxF "grep -qs '"'"'/opt/openthinrdp/kiosk.sh'"'"' /etc/xdg/openbox/autostart && rm -f /etc/xdg/openbox/autostart" /src/management/publish/install.sh'
+# session.sh run as Openbox runs it (directly, its first line decides the shell): setxkbmap and xset stubbed, the kiosk not started
+mkdir -p /tmp/kbx; printf '#!/bin/sh\necho "$1" > /tmp/kbx.out\n' > /tmp/kbx/setxkbmap; printf '#!/bin/sh\n' > /tmp/kbx/xset
+sed 's#^exec /opt/openthinrdp/kiosk.sh$#wait#' $OTR/session.sh > /tmp/kbx/session.sh; chmod +x /tmp/kbx/*
+kbx(){ printf '%s\n' "$@" > $OTR_CONF; rm -f /tmp/kbx.out; PATH=/tmp/kbx:$PATH /tmp/kbx/session.sh 2>&1; cat /tmp/kbx.out 2>/dev/null; }
+ok "keyboard: the start of X (session.sh) gets the layout in use, never an empty one (#270)" '[ "$(kbx LANGUAGE=fr)" = fr ] && [ "$(kbx LANGUAGE=it KEYBOARD=ch)" = ch ] && [ "$(kbx LANGUAGE=nl)" = us ]'
 cp /tmp/conf.kb $OTR_CONF
 ok "keyboard: the sign-in screen sets it again when it changes" 'grep -qxF "  [ \"\$(otr_keyboard)\" = \"\${KBSET:-}\" ] || kbd_set" $OTR/kiosk.sh && [ "$(grep -c "^ *kbd_set$" $OTR/kiosk.sh)" = 2 ] && ! grep -n "setxkbmap \"\$KBNOW\"" $OTR/kiosk.sh | grep -v "^[0-9]*:kbd_set(){"'
 # kbd_set of the kiosk with an X that has the layout set (or keeps us, as 0.4.0-0.4.2 did), and the status it gives

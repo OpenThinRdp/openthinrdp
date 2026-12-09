@@ -1,5 +1,0 @@
-xset s off -dpms s noblank &
-# Openbox runs this file with sh (dash), and lib/common.sh is bash since 0.4.0: sourced here it stopped at its first
-# bash line, setxkbmap got an empty layout and X fell back to us whatever KEYBOARD said (#270). Read through bash.
-setxkbmap "$(bash -c '. /opt/openthinrdp/lib/common.sh; otr_keyboard')" &
-exec /opt/openthinrdp/kiosk.sh
