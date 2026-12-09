@@ -44,7 +44,7 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - The firmware put back by 0.4.2 (#266) is tried again from trixie-backports at the next update when the mirror was
   not reachable the first time.
 
-## 0.4.2 (2026-12-08) (2026-12-08)
+## 0.4.2 (2026-12-08)
 
 - **Disks installed from the 0.4.1 ISO had no firmware** (#266): no Wi-Fi, and no firmware for Intel and AMD
   graphics, sound, Bluetooth or Realtek network cards. The image build mistook the firmware taken from trixie-backports

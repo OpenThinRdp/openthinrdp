@@ -1800,6 +1800,17 @@ trs(){ sed -n "s/^\(L_[A-Z0-9_]*\)=[\"']\(.*\)[\"']$/\1 = \2/p" $OTR/lang/$1.sh 
 trt(){ awk '/^\[devices\]/{d=1;next} /^\[/{d=0} d && /^L_/' /src/translations/$1.txt | tr -d '\r' | sort; }
 ok "release: translations/<language>.txt has every text of the devices as lang/<language>.sh (lang-file.ps1 -Export)" '( for f in $OTR/lang/*.sh; do l=$(basename $f .sh); [ -f /src/translations/$l.txt ] || { echo "no translations/$l.txt"; exit 1; }; [ "$(trs $l)" = "$(trt $l)" ] || { echo "translations/$l.txt differs"; exit 1; }; done )'
 ok "release: translations/ says the version it holds the texts of (the newest entry of the changelog)" 'head -1 /src/translations/en.txt | grep -qF "Texts of OpenThinRDP $TOPV "'
+# check-release.sh (after a release): the sha256 of a file read from the JSON of GitHub as it comes (the uploader of
+# each file has fields of its own, a file may have no digest), and its ML-DSA check the one of the devices
+CRS=/src/management/publish/check-release.sh
+eval "$(sed -n '/^digest(){/,/f = 1 }.; }$/p' $CRS)"
+printf '%s\n' '{"name": "v9", "assets": [ {"url": "u", "name": "a.tar.gz", "uploader": {"login": "x", "id": 1}, "size": 5,' \
+  ' "digest": "sha256:'"$(printf 'a%.0s' $(seq 64))"'"}, {"name": "b.iso", "uploader": {"login": "x"}, "digest": null},' \
+  ' {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
+ok "release: check-release.sh is valid bash and reads the sha256 of each file of a release, none when GitHub gives none" \
+  'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ]'
+ok "release: check-release.sh checks ML-DSA as the devices do (OTR-MLDSA65 1, 4412 characters, 3309 bytes, the project key)" \
+  'grep -q "OTR-MLDSA65 1" $CRS && grep -q "4412" $CRS && grep -q "3309" $CRS && grep -q "openthinrdp-release-mldsa.pem" $CRS && grep -q "pkeyutl -verify -pubin" $CRS'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
 [ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
 echo "passed $PASS, failed $FAIL"
