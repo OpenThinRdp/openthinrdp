@@ -645,10 +645,8 @@ settings_dialog(){
   # the keyboard (#269): the layouts by the name they have in their own language; the one in use selected, kept in
   # the list when it is another one (set centrally). Saved only when changed here: a keyboard that follows the
   # language (KEYBOARD empty) or the site keeps doing so after a Save
-  local -a KBV=(us gb it de fr es pt br ch be nl dk se no fi pl cz hu tr latam)
-  local -a KBL=("English (US)" "English (UK)" "Italiano" "Deutsch" "Français" "Español" "Português" "Português (Brasil)"
-    "Schweiz / Suisse" "Belgique / België" "Nederlands" "Dansk" "Svenska" "Norsk" "Suomi" "Polski" "Čeština" "Magyar"
-    "Türkçe" "Español (Latinoamérica)")
+  local -a KBV=() KBL=(); local kc kn
+  while IFS=$'\t' read -r kc kn; do KBV+=("$kc"); KBL+=("$kn"); done < <(otr_kbds)
   local kb kb0; kb=$(otr_keyboard); kb0=$kb
   printf '%s\n' "${KBV[@]}" | grep -qx "$kb" || { KBV+=("$kb"); KBL+=("$kb"); }
   local -a WSECV=(psk peap tls) WSECL=("$L_WSEC_PSK" "$L_WSEC_PEAP" "$L_WSEC_TLS") D1XV=(off peap tls) D1XL=("$L_OFF" "$L_D1X_PEAP" "$L_D1X_TLS")
@@ -766,7 +764,7 @@ settings_dialog(){
       ev "settings saved from the dialog: hostname=$h user=$u network=$nm ip=$ip broker=$br"
       otr_lang     # the language may have changed
       # the keyboard at once, for what is typed next (#269): it may have changed, or follow the language
-      KBNOW=$(otr_keyboard); setxkbmap "$KBNOW" 2>/dev/null && KBSET=$KBNOW
+      kbd_set
       if [ $GREETER = 1 ]; then ui message --icon=ok --heading="$(plain "$L_SAVED")" --timeout=2 >/dev/null
       else yad --center --undecorated --skip-taskbar --no-buttons --timeout=2 --width=$(pxs 300) --text="<b>$L_SAVED</b>" 2>/dev/null; fi
       # saved, with something to know: saved values back to their default, the Wi-Fi key no longer readable (#201)
@@ -1502,6 +1500,10 @@ ui(){ local m=$1; shift; python3 "$OTR/ui.py" "$m" --title="$TITLE" --lang="$(cf
         --splash="$SPLASH" --logo="$LOGO" "$@" 2>/dev/null; }
 # plain text for ui.py: no Pango tags
 plain(){ printf '%s' "$1" | sed 's/<[^>]*>//g'; }
+# The keyboard of the settings in X, now (#269), and the layout X really has after it, for the status (report.sh
+# KEYBOARD_X: the manager shows a device whose keys are not the ones set, #270)
+kbd_set(){ KBNOW=$(otr_keyboard); setxkbmap "$KBNOW" 2>/dev/null && KBSET=$KBNOW
+  setxkbmap -query 2>/dev/null | sed -n 's/^layout: *//p' > $OTR_KRUN/kiosk.kbd; }
 # --- updates of a device without a management folder: asked on its screen ----------------------------------------
 # With central settings (a management folder, the manager) the site decides and nothing is asked here. Without them
 # (the live system from the USB stick, an image of its own with site.conf only) nobody else decides: auto-update.sh
@@ -1571,7 +1573,33 @@ first_update(){
   read -r v cur maj < /run/openthinrdp-update-offer; [ -n "$v" ] || return 0
   update_install "$v" "at the first start (from $cur)"
 }
+# The language and the keyboard first, as Windows asks them (the first start of a new device, region_open): the
+# questions after it in the language chosen, and what is typed then (the network folder, the computer, a password)
+# with the keyboard that is really there. A site that set its language, a management folder, a device set up: not
+# asked. After first_update: a newer version asks it with its own screen.
+region_question(){
+  local l f lang kb tmp
+  [ $GREETER = 1 ] && region_open || return 0
+  read -r lang kb < <({ for l in $(otr_langs); do
+      f=$(otr_lang_file "$l") || continue
+      # every language with its own texts: a subshell, the texts of the device stay as they are
+      ( otr_lang_read "$OTR/lang/en.sh"; [ "$l" = en ] || otr_lang_read "$f" keys
+        printf 'L\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$l" "$(otr_lang_name "$l")" "$(otr_lang_kbd "$l")" \
+          "$(plain "$L_REGION_T")" "$(plain "$L_REGION")" "$L_F_LANGUAGE" "$L_F_KEYBOARD" "$L_REGION_TRY" "$L_NEXT" )
+    done; otr_kbds | sed 's/^/K\t/'; } | ui region --kbd="$(otr_keyboard)")
+  if otr_langs | grep -qx -- "${lang:-x}" && [[ ${kb:-} =~ ^[a-z][a-z0-9_-]{1,15}$ ]]; then
+    # the keyboard stored only when it is not the usual one of the language: then it keeps following the language
+    [ "$kb" = "$(otr_lang_kbd "$lang")" ] && kb=""
+    tmp=$(mktemp); printf 'LANGUAGE=%s\nKEYBOARD=%s\n' "$lang" "$kb" > "$tmp"
+    if sudo -n "$OTR/save-config.sh" "$tmp" --heal >/dev/null 2>&1; then ev "language and keyboard chosen at the first start: $lang ${kb:-$(otr_lang_kbd "$lang")}"
+    else ev "language and keyboard of the first start not saved ($lang ${kb:-$(otr_lang_kbd "$lang")})"; fi
+    rm -f "$tmp"; otr_lang
+  fi
+  # the keyboard of the settings again: the screen set the one tried last
+  kbd_set
+}
 start_update_check
+region_question
 # the live system (from the USB stick) tests the hardware at its first start: what anyone trying it wants to know.
 # The mark in the home folder: on a stick that keeps its settings it stays, and the test is not shown at every start
 otr_installed || [ -f "$HOME/.openthinrdp-selftest-shown" ] || { : > "$HOME/.openthinrdp-selftest-shown"; selftest_dialog; }
@@ -1614,7 +1642,7 @@ while true; do
   look
   # the keyboard of the settings now, also when the management folder changed it (or the language it follows):
   # before, only the start of X set it (#269)
-  KBNOW=$(otr_keyboard); [ "$KBNOW" = "${KBSET:-}" ] || { setxkbmap "$KBNOW" 2>/dev/null && KBSET=$KBNOW; }
+  [ "$(otr_keyboard)" = "${KBSET:-}" ] || kbd_set
   HOSTN=$(hostname 2>/dev/null)
   WEB=$(cfg WEB_BUTTON); WEBBTN=()
   case "$WEB" in app|browser) WEBBTN=(--button="$(cfg WEB_LABEL):7") ;; kiosk) WEBBTN=(--button="$L_KIOSK:7") ;; esac

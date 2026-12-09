@@ -38,7 +38,8 @@ options are Windows 11 on supported hardware, or a Linux desktop.
 
 1. Write the [ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) to a USB stick and start the old
    PC from it. It runs live: nothing is written to the disk.
-2. Choose *Workgroup* (home, small office) or *Domain*, set the computer or the broker to connect to, and sign in.
+2. Choose your language and keyboard, then *Workgroup* (home, small office) or *Domain*; set the computer or the
+   broker to connect to, and sign in.
 3. Happy with it? *Install* replaces Windows 10 on the disk, or *Install alongside Windows* keeps it on a laptop
    that still has room.
 

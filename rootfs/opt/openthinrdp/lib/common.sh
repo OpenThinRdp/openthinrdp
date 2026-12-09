@@ -202,8 +202,18 @@ otr_lang_name(){ local f n; f=$(otr_lang_file "$1") || { echo "$1"; return; }
 # The keyboard layout of the device (X and console): KEYBOARD, or when it is not set the usual one of the language
 # (#269: with a French interface the keyboard stayed American, typing the PIN was hard and a layout set by hand with
 # setxkbmap was gone after an update). Dutch and Chinese keyboards are American ones.
+otr_lang_kbd(){ case "$1" in it|de|fr|es) echo "$1" ;; *) echo us ;; esac; }
 otr_keyboard(){ local k; k=$(cfg KEYBOARD); [ -n "$k" ] && { echo "$k"; return; }
-  case "$(cfg LANGUAGE)" in it|de|fr|es) cfg LANGUAGE ;; *) echo us ;; esac; }
+  otr_lang_kbd "$(cfg LANGUAGE)"; }
+# the keyboards offered on the screens (settings, first start): "code<TAB>name", the name in its own language
+otr_kbds(){ printf '%s\t%s\n' us "English (US)" gb "English (UK)" it Italiano de Deutsch fr Français es Español \
+  pt Português br "Português (Brasil)" ch "Schweiz / Suisse" be "Belgique / België" nl Nederlands dk Dansk se Svenska \
+  no Norsk fi Suomi pl Polski cz Čeština hu Magyar tr Türkçe latam "Español (Latinoamérica)"; }
+# The question of the language and the keyboard at the first start is open (kiosk.sh region_question; save-config.sh
+# takes its answer without the PIN): a new device (no broker, no kind of setup chosen) without a management folder,
+# whose language neither the device nor its site file set
+region_open(){ [ -z "$(cfg BROKER)" ] && [ -z "$(setup_kind)" ] && [ ! -s "$OTR_LIB/central-common.conf" ] &&
+  ! grep -qs "^LANGUAGE=" "$OTR_CONF" "$OTR_SITE"; }
 otr_lang(){
   otr_lang_read "$OTR/lang/en.sh"
   local l f; l=$(cfg LANGUAGE)

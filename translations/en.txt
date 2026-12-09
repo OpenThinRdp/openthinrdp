@@ -1,4 +1,4 @@
-# OpenThinRDP: the texts of the devices and of the manager in English (en). Texts of OpenThinRDP 0.4.1 and of its manager 1.2.1.
+# OpenThinRDP: the texts of the devices and of the manager in English (en). Texts of OpenThinRDP 0.4.3 and of its manager 1.2.3.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. In [manager] a new line inside a text is the next line, starting with |.
@@ -132,6 +132,7 @@ L_F_POWERON = Power on at (hh∶mm)
 L_F_POWEROFF = Power off at (hh∶mm)
 L_F_DAYS = Power on days
 L_F_LANGUAGE = Language
+L_F_KEYBOARD = Keyboard
 L_F_STATUS = Status
 L_F_WIFI = Wi-Fi
 L_F_SSID = Wi-Fi network (SSID)
@@ -189,6 +190,7 @@ L_H_MGMTUSER = Account of the management folder, e.g. EXAMPLE\\svc-thinclients.
 L_H_MGMTPW = Empty = keep the saved one.
 L_H_UPDATES = Debian security updates, installed at night.
 L_H_LANGUAGE = Language of the screens of this device.
+L_H_KEYBOARD = Keyboard layout of this device, for the sign-in screen and the sessions. Unless chosen here or in the manager it follows the language.
 L_H_WIFISEC = A password (WPA2-Personal), or Enterprise (WPA2/WPA3) with the account or certificate of the 802.1X section.
 L_H_DOT1X = For a switch that opens the port only to an authenticated device. A port without 802.1X: after 15 s the network without it.
 L_H_EAPID = DOMAIN\\user, user@domain or host/name.domain. EAP-TLS: empty = the name in the certificate.
@@ -377,6 +379,10 @@ L_SETUP_DOMAIN = Active Directory domain
 L_SETUP_WORKGROUP = Workgroup (no domain)
 L_SETUP_ASK_T = Initial configuration
 L_SETUP_ASK = Select the environment of this device.\n\nActive Directory domain: remote desktops published through RD Connection Broker, domain accounts, central management.\n\nWorkgroup: direct connection to a single computer or virtual machine, with a local or Microsoft account.\n\nThe setting can be changed later in Settings.
+L_REGION_T = Language and keyboard
+L_REGION = Select the language of the screens and the layout of your keyboard. Both can be changed later in Settings.
+L_REGION_TRY = Type here to try the keyboard
+L_NEXT = Next
 L_F_PC = Remote computer
 L_H_PC = Name or IP address of the computer or virtual machine (optionally name:port).
 L_H_USER_WORKGROUP = Local account (user) or Microsoft account (name@outlook.com). Leave empty to enter it at sign-in.
@@ -630,6 +636,7 @@ StateFailedUnits = FAILED units
 StateRejected = config REJECTED
 StateUpdateError = update ERROR
 StateReboot = reboot recommended
+StateKeyboard = keyboard {0} instead of {1}
 StateOldName = old name (now {0})
 DurMinutes = {0} min
 DurHours = {0} hours
@@ -851,7 +858,7 @@ Help_POWER_ON_DAYS = Digits of the days: 1 = Monday ... 7 = Sunday (e.g. 12345 =
 Label_LANGUAGE = Language
 Help_LANGUAGE = Two letters: en, it or nl, or any language file added to the image.
 Label_KEYBOARD = Keyboard
-Help_KEYBOARD = Keyboard layout (X11/console), e.g. us, it, de, fr.
+Help_KEYBOARD = Keyboard layout (X11/console), e.g. us, it, de, fr, ch. Empty: the usual one of the language (it, de, fr, es their own, every other us).
 Label_TITLE = Title
 Help_TITLE = Window titles and login form heading.
 Label_LOGO = Logo
@@ -2805,6 +2812,9 @@ ConflictText = {0} was changed by someone else after this page showed it:
 ConflictNoLog = (no line about it in config\changes.log: changed by hand, or by an older manager)
 SumProblems = Problems (7 days)
 SumProblemsNone = none
+SumKeyboard = Keyboard
+SumKeyboardWrong = {0} set, {1} in use: the keys typed are not the ones on the keyboard
+SumKeyboardOld = {0} set, {1} in use (OpenThinRDP 0.4.0 to 0.4.2 start on us whatever is set; the update to 0.4.3 fixes it)
 SumProblemsValue = {0} frozen sessions ended by the watchdog, {1} dropped sessions, {2} switched off in a session (diagnostics in diag\)
 ErrInterval = Report interval not valid: minutes, from 2 to 30
 Label_REPORT_INTERVAL = Report interval (minutes)
@@ -4095,7 +4105,7 @@ SiteTzHelp = Type it or pick it from the list, for example Europe/Rome. Empty: e
 SiteLang = Language of the devices
 SiteLangHelp = The language of the screens of the device (sign-in, settings, messages).
 SiteKbd = Keyboard of the devices
-SiteKbdHelp = us = American, gb = British, de = German... Empty: each device keeps its own.
+SiteKbdHelp = us = American, gb = British, de = German... Empty: each device keeps its own (by default the usual one of its language).
 SiteMgrLang = Language of this manager
 SiteMgrLangHelp = For your account on this PC; it applies from the next start of the manager.
 SiteAll = All the settings of the devices

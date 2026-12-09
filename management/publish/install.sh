@@ -117,10 +117,13 @@ if [ -d site ]; then
 fi
 # 4b) the keyboard in the site file of the downloadable ISO (#269): it fixed KEYBOARD=us for every device, so the
 # keyboard never followed the language. Only that file (its own words at the top, no broker in it) and only that
-# line: a keyboard chosen on the device, or in a site file of your own, stays as it is.
+# line: a keyboard chosen on the device, or in a site file of your own, stays as it is. The same for its LANGUAGE=en
+# (0.4.3): set there, a new device never asked its language at the first start. English stays the default
+# (defaults.conf), so a device already set up sees no change.
 SF=/etc/openthinrdp/site.conf
-if [ -f $SF ] && grep -q "^# The downloadable ISO is built with this file as it is" $SF && ! grep -q "^BROKER=" $SF && grep -qx "KEYBOARD=us" $SF; then
-  sed -i 's/^KEYBOARD=us$/#KEYBOARD=us/' $SF && log "site.conf of the downloadable ISO: the keyboard follows the language now"
+if [ -f $SF ] && grep -q "^# The downloadable ISO is built with this file as it is" $SF && ! grep -q "^BROKER=" $SF; then
+  grep -qx "KEYBOARD=us" $SF && sed -i 's/^KEYBOARD=us$/#KEYBOARD=us/' $SF && log "site.conf of the downloadable ISO: the keyboard follows the language now"
+  grep -qx "LANGUAGE=en" $SF && sed -i 's/^LANGUAGE=en$/#LANGUAGE=en/' $SF && log "site.conf of the downloadable ISO: a new device asks its language now"
 fi
 # the project's boot picture on its own dark card (0.3.6), for light background colours (otr_splash): only next to
 # the project's own splash, never next to a picture of the site

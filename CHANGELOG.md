@@ -5,6 +5,25 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.4.3
+
+- **The keyboard of 0.4.0 to 0.4.2 was always American** (#270, found with @Mario-Geissler and @arnlav-dev): the start
+  of X read the setting with the wrong shell and fell back to `us`, whatever `KEYBOARD` said. Fixed, with a test that
+  runs that line as X does. The sign-in screen also sets the layout itself: one changed in the settings or by the
+  management folder applies at once, without a restart.
+- **The keyboard follows the language** (#269, by @arnlav-dev): `KEYBOARD` is empty by default and the layout is the
+  usual one of `LANGUAGE` (it, de, fr and es their own, every other us). A layout chosen in the settings (the new
+  *Keyboard* field) or in the manager still wins. The downloadable ISO no longer fixes `us`.
+- **Language and keyboard first**: a new device asks them before anything else, with a field to try the keyboard. The
+  screens change language at once, and the network folder, the computer and the passwords that follow are typed with
+  the keyboard that is really there. An image whose site file sets `LANGUAGE`, and a device with a management folder,
+  are not asked.
+- **Windows restarting right after the sign-in** (updates waiting on the computer): the session ended before the
+  desktop showed and the device asked for the password again. It now waits for the computer and signs in again by
+  itself (three times at most), and keeps to the broker that answered instead of trying another one for nothing.
+- The status of each device says the keyboard X really uses: the manager shows a device whose keys are not the ones
+  set ([manager 1.2.3](https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.3)).
+
 ## 0.4.2
 
 - **Disks installed from the 0.4.1 ISO had no firmware** (#266): no Wi-Fi, and no firmware for Intel and AMD

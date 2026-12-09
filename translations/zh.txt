@@ -1,4 +1,4 @@
-# OpenThinRDP: the texts of the devices and of the manager in 简体中文 (zh). Texts of OpenThinRDP 0.4.1 and of its manager 1.2.1.
+# OpenThinRDP: the texts of the devices and of the manager in 简体中文 (zh). Texts of OpenThinRDP 0.4.3 and of its manager 1.2.3.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. In [manager] a new line inside a text is the next line, starting with |.
@@ -132,6 +132,7 @@ L_F_POWERON = 开机时间（hh∶mm）
 L_F_POWEROFF = 关机时间（hh∶mm）
 L_F_DAYS = 开机星期
 L_F_LANGUAGE = 语言
+L_F_KEYBOARD = 键盘
 L_F_STATUS = 状态
 L_F_WIFI = Wi-Fi
 L_F_SSID = Wi-Fi 网络（SSID）
@@ -189,6 +190,7 @@ L_H_MGMTUSER = 管理共享目录的账户，例如 EXAMPLE\\svc-thinclients。
 L_H_MGMTPW = 留空 = 保留已保存的密码。
 L_H_UPDATES = Debian 安全更新，夜间安装。
 L_H_LANGUAGE = 本机各界面的语言。
+L_H_KEYBOARD = 本机的键盘布局，用于登录界面和会话。未在此处或管理器中选择时，跟随语言。
 L_H_WIFISEC = 密码（WPA2-Personal），或企业级（WPA2/WPA3），配合 802.1X 部分的账户或证书。
 L_H_DOT1X = 用于只对已认证设备开放端口的交换机。端口未启用 802.1X：15 秒后不带 802.1X 上网。
 L_H_EAPID = DOMAIN\\user、user@domain 或 host/name.domain。EAP-TLS：留空 = 使用证书中的名称。
@@ -377,6 +379,10 @@ L_SETUP_DOMAIN = Active Directory 域
 L_SETUP_WORKGROUP = 工作组（无域）
 L_SETUP_ASK_T = 初始配置
 L_SETUP_ASK = 请选择本机的运行环境。\n\nActive Directory 域：通过 RD 连接代理发布的远程桌面、域账户、集中管理。\n\n工作组：用本地或 Microsoft 账户直连单台电脑或虚拟机。\n\n该设置日后可在设置中修改。
+L_REGION_T = 语言和键盘
+L_REGION = 请选择界面语言和键盘布局。两者日后都可在设置中修改。
+L_REGION_TRY = 在此输入以测试键盘
+L_NEXT = 下一步
 L_F_PC = 远程计算机
 L_H_PC = 电脑或虚拟机的名称或 IP 地址（可选 名称:端口）。
 L_H_USER_WORKGROUP = 本地账户（用户名）或 Microsoft 账户（name@outlook.com）。留空则在登录时输入。
@@ -630,6 +636,7 @@ StateFailedUnits = 有失败的单元
 StateRejected = 配置被拒绝
 StateUpdateError = 更新出错
 StateReboot = 建议重启
+StateKeyboard = 键盘为 {0} 而非 {1}
 StateOldName = 旧名称（现为 {0}）
 DurMinutes = {0} 分钟
 DurHours = {0} 小时
@@ -851,7 +858,7 @@ Help_POWER_ON_DAYS = 星期的数字：1 = 周一 ... 7 = 周日（例如 12345 
 Label_LANGUAGE = 语言
 Help_LANGUAGE = 两个字母：en、it 或 nl，或添加到映像中的任何语言文件。
 Label_KEYBOARD = 键盘
-Help_KEYBOARD = 键盘布局（X11/控制台），例如 us、it、de、fr。
+Help_KEYBOARD = 键盘布局（X11/控制台），例如 us、it、de、fr、ch。留空：使用该语言的常用布局（it、de、fr、es 用各自的，其他语言用 us）。
 Label_TITLE = 标题
 Help_TITLE = 窗口标题和登录表单的标题。
 Label_LOGO = 徽标
@@ -2805,6 +2812,9 @@ ConflictText = 此页面显示 {0} 之后，它被其他人更改了：
 ConflictNoLog = （config\changes.log 中没有相关记录：被手动更改，或由较旧的管理器更改）
 SumProblems = 问题（7 天）
 SumProblemsNone = 无
+SumKeyboard = 键盘
+SumKeyboardWrong = 设置为 {0}，实际使用 {1}：输入的字符与键盘不符
+SumKeyboardOld = 设置为 {0}，实际使用 {1}（OpenThinRDP 0.4.0 至 0.4.2 无论设置如何都以 us 启动；更新到 0.4.3 即可修复）
 SumProblemsValue = {0} 个冻结的会话被看门狗结束，{1} 个会话中断，{2} 次在会话中关机（诊断信息在 diag\ 中）
 ErrInterval = 上报间隔无效：分钟数，2 到 30
 Label_REPORT_INTERVAL = 上报间隔（分钟）
@@ -4095,7 +4105,7 @@ SiteTzHelp = 输入或从列表中选择，例如 Europe/Rome。留空：每台�
 SiteLang = 设备的语言
 SiteLangHelp = 设备各界面的语言（登录、设置、消息）。
 SiteKbd = 设备的键盘
-SiteKbdHelp = us = 美式，gb = 英式，de = 德式... 留空：每台设备保留自己的设置。
+SiteKbdHelp = us = 美式，gb = 英式，de = 德式... 留空：每台设备保留自己的设置（默认为其语言的常用布局）。
 SiteMgrLang = 此管理器的语言
 SiteMgrLangHelp = 适用于你在这台电脑上的账户；从管理器下次启动起生效。
 SiteAll = 设备的所有设置

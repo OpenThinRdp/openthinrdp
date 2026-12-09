@@ -1,4 +1,4 @@
-# OpenThinRDP: the texts of the devices and of the manager in Italiano (it). Texts of OpenThinRDP 0.4.1 and of its manager 1.2.1.
+# OpenThinRDP: the texts of the devices and of the manager in Italiano (it). Texts of OpenThinRDP 0.4.3 and of its manager 1.2.3.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. In [manager] a new line inside a text is the next line, starting with |.
@@ -132,6 +132,7 @@ L_F_POWERON = Accensione alle (hh∶mm)
 L_F_POWEROFF = Spegnimento alle (hh∶mm)
 L_F_DAYS = Giorni di accensione
 L_F_LANGUAGE = Lingua
+L_F_KEYBOARD = Tastiera
 L_F_STATUS = Stato
 L_F_WIFI = Wi-Fi
 L_F_SSID = Rete Wi-Fi (SSID)
@@ -189,6 +190,7 @@ L_H_MGMTUSER = Account della cartella di gestione, es. AZIENDA\\svc-thinclient.
 L_H_MGMTPW = Vuota = resta quella salvata.
 L_H_UPDATES = Aggiornamenti di sicurezza di Debian, installati di notte.
 L_H_LANGUAGE = Lingua delle schermate di questa postazione.
+L_H_KEYBOARD = Disposizione della tastiera di questa postazione, per la schermata di accesso e le sessioni. Se non è scelta qui o dal gestore segue la lingua.
 L_H_WIFISEC = Una password (WPA2-Personal), oppure Enterprise (WPA2/WPA3) con l'account o il certificato della sezione 802.1X.
 L_H_DOT1X = Per uno switch che apre la porta solo a una postazione autenticata. Una porta senza 802.1X: dopo 15 s la rete senza.
 L_H_EAPID = DOMINIO\\utente, utente@dominio o host/nome.dominio. EAP-TLS: vuota = il nome nel certificato.
@@ -377,6 +379,10 @@ L_SETUP_DOMAIN = Dominio Active Directory
 L_SETUP_WORKGROUP = Gruppo di lavoro (senza dominio)
 L_SETUP_ASK_T = Configurazione iniziale
 L_SETUP_ASK = Selezionare l'ambiente di questo dispositivo.\n\nDominio Active Directory: desktop remoti pubblicati tramite Gestore connessioni Desktop remoto, account di dominio, gestione centralizzata.\n\nGruppo di lavoro: connessione diretta a un singolo computer o macchina virtuale, con account locale o Microsoft.\n\nL'impostazione è modificabile in seguito da Impostazioni.
+L_REGION_T = Lingua e tastiera
+L_REGION = Selezionare la lingua delle schermate e il layout della tastiera. Entrambi sono modificabili in seguito da Impostazioni.
+L_REGION_TRY = Scrivere qui per provare la tastiera
+L_NEXT = Avanti
 L_F_PC = Computer remoto
 L_H_PC = Nome o indirizzo IP del computer o della macchina virtuale (eventualmente nome:porta).
 L_H_USER_WORKGROUP = Account locale (utente) o account Microsoft (nome@outlook.com). Vuoto = inserito all'accesso.
@@ -630,6 +636,7 @@ StateFailedUnits = servizi IN ERRORE
 StateRejected = configurazione RIFIUTATA
 StateUpdateError = aggiornamento IN ERRORE
 StateReboot = riavvio consigliato
+StateKeyboard = tastiera {0} invece di {1}
 StateOldName = nome vecchio (ora {0})
 DurMinutes = {0} min
 DurHours = {0} ore
@@ -851,7 +858,7 @@ Help_POWER_ON_DAYS = Cifre dei giorni: 1 = lunedì ... 7 = domenica (es. 12345 =
 Label_LANGUAGE = Lingua
 Help_LANGUAGE = Due lettere: en, it o nl, o un altro file di lingua aggiunto all'immagine.
 Label_KEYBOARD = Tastiera
-Help_KEYBOARD = Layout della tastiera (X11/console), es. it, us, de, fr.
+Help_KEYBOARD = Layout della tastiera (X11/console), es. it, us, de, fr, ch. Vuoto: quello abituale della lingua (it, de, fr, es il proprio, le altre us).
 Label_TITLE = Titolo
 Help_TITLE = Titoli delle finestre e intestazione del form di accesso.
 Label_LOGO = Logo
@@ -2805,6 +2812,9 @@ ConflictText = {0} è stato modificato da qualcun altro dopo che questa pagina l
 ConflictNoLog = (nessuna riga in config\changes.log: modificato a mano, o da un gestore più vecchio)
 SumProblems = Problemi (7 giorni)
 SumProblemsNone = nessuno
+SumKeyboard = Tastiera
+SumKeyboardWrong = {0} impostata, {1} in uso: i tasti scritti non sono quelli della tastiera
+SumKeyboardOld = {0} impostata, {1} in uso (OpenThinRDP da 0.4.0 a 0.4.2 parte in us qualunque sia l'impostazione; l'aggiornamento a 0.4.3 lo corregge)
 SumProblemsValue = {0} sessioni bloccate chiuse dal watchdog, {1} sessioni cadute, {2} spegnimenti in sessione (diagnostica in diag\)
 ErrInterval = Intervallo dei report non valido: minuti, da 2 a 30
 Label_REPORT_INTERVAL = Intervallo dei report (minuti)
@@ -4095,7 +4105,7 @@ SiteTzHelp = Scrivi o scegli dall'elenco, per esempio Europe/Rome. Vuoto: ogni p
 SiteLang = Lingua delle postazioni
 SiteLangHelp = La lingua delle schermate della postazione (accesso, impostazioni, messaggi).
 SiteKbd = Tastiera delle postazioni
-SiteKbdHelp = it = italiana, us = americana, de = tedesca... Vuoto: ogni postazione tiene la sua.
+SiteKbdHelp = it = italiana, us = americana, de = tedesca... Vuoto: ogni postazione tiene la sua (di serie quella abituale della sua lingua).
 SiteMgrLang = Lingua di questo gestore
 SiteMgrLangHelp = Per il tuo account su questo PC; vale dalla prossima apertura del gestore.
 SiteAll = Tutte le impostazioni delle postazioni
