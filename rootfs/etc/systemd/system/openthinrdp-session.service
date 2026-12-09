@@ -1,29 +1,35 @@
 [Unit]
-Description=OpenThinRDP: the screen of the kiosk on tty1 (X, Openbox, the kiosk)
-# In place of the automatic login on tty1 (getty and ~/.bash_profile, before 0.4.3): systemd opens the session of the
-# kiosk account itself, so nothing in the kiosk's own home folder runs at the start and no shell sits in between.
-# X starts after the splash was left on screen (plymouth-quit, --retain-splash) and inherits it (-background none).
-After=systemd-user-sessions.service plymouth-quit-wait.service systemd-logind.service
-Conflicts=getty@tty1.service
+Description=OpenThinRDP: the screen of the kiosk on tty1 (X and the kiosk)
+# The whole start of the screen: systemd -> kiosk.sh -> Xorg. kiosk.sh starts the X server itself as xinit did (see
+# there) and Openbox beside it once X is there. No shell of Debian, no startx, no xinit, no wrapper of Xorg, nothing in
+# the home folder of the kiosk account (before 0.4.3: an automatic login on tty1 with ~/.bash_profile and ~/.xinitrc).
+# Plymouth hands the screen over as to a display manager: it lets go of it before X (deactivate) and quits keeping its
+# picture (--retain-splash) under X (-background none) until the sign-in screen draws; no wait for plymouth-quit.
+After=systemd-user-sessions.service systemd-logind.service plymouth-start.service
+Conflicts=getty@tty1.service plymouth-quit.service
+OnFailure=plymouth-quit.service
 # restarted every time it ends (an update, X stopped): never given up
 StartLimitIntervalSec=0
 
 [Service]
 User=kiosk
 WorkingDirectory=~
-# a login session on tty1 as getty gave it: seat, VT, XDG_RUNTIME_DIR (pam_systemd), the locale (pam_env)
-PAMName=login
+# the session of the kiosk account on tty1 (seat, VT, XDG_RUNTIME_DIR, the locale): /etc/pam.d/openthinrdp-session,
+# only what the screen needs
+PAMName=openthinrdp-session
 TTYPath=/dev/tty1
 StandardInput=tty
 StandardOutput=journal
 StandardError=journal
 UtmpIdentifier=tty1
 UtmpMode=user
-# a new device renames itself first (boot.sh): X started under the old name could not be opened after it
-ExecStartPre=/opt/openthinrdp/session.sh wait
-ExecStart=/usr/bin/startx /usr/bin/openbox --config-file /opt/openthinrdp/openbox-rc.xml --startup /opt/openthinrdp/session.sh -- vt1 -keeptty -background none
+ExecStartPre=-+/usr/bin/plymouth deactivate
+ExecStart=/opt/openthinrdp/kiosk.sh
+ExecStartPost=-+/usr/bin/plymouth quit --retain-splash
 Restart=always
 RestartSec=1
+# a stop ends every process of the screen: TERM, then KILL after 10 s (what xinit gave the X server)
+TimeoutStopSec=10
 
 [Install]
 WantedBy=multi-user.target

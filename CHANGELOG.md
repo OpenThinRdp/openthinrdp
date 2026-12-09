@@ -41,6 +41,8 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   while the device really asks them: never on a device that already has a broker, or whose site chose them.
 - When the settings must be signed, a picture of the management folder without its signature is refused (with the
   reason in the log), as a settings file is.
+- A device without a management folder no longer offers, after an update installed another way, the older
+  version it had found before it: the offer goes with the install.
 - The firmware put back by 0.4.2 (#266) is tried again from trixie-backports at the next update when the mirror was
   not reachable the first time.
 

@@ -95,9 +95,11 @@ bash -c ". /opt/openthinrdp/lib/common.sh; otr_krun" || log "the directory of th
 rm -f /etc/udev/rules.d/60-openthinrdp-link-up.rules   # 0.1.8: 90-openthinrdp-net.rules
 # 0.4.3: the screen of the kiosk is a service (openthinrdp-session.service, enabled in step 5), no longer the automatic
 # login on tty1 with ~/.bash_profile, ~/.xinitrc, openbox-session and our /etc/xdg/openbox/autostart, which ran with
-# dash (#270). That autostart goes now (ours only: one without the kiosk in it is Debian's); the files of the home
-# folder are still those of the session running now, the new session removes them (session.sh)
+# dash (#270). That autostart goes now (ours only: one without the kiosk in it is Debian's), and the files of the
+# old start in the home folder: as the kiosk account (root never follows a path the account could point elsewhere).
+# The session running now has them read already
 grep -qs '/opt/openthinrdp/kiosk.sh' /etc/xdg/openbox/autostart && rm -f /etc/xdg/openbox/autostart
+runuser -u "$OTR_KIOSK_USER" -- bash -c 'cd && rm -f .xinitrc .config/openbox/rc.xml && { ! grep -qs startx .bash_profile || rm -f .bash_profile; }' 2>/dev/null
 [ -f VERSION ] && cp VERSION $OTR/VERSION
 # pictures of the project (logo, boot splash): a device still showing an OLDER project picture gets the current
 # one. Only a file that is exactly a known project picture is replaced, so the pictures of your own image stay.
@@ -160,7 +162,10 @@ $OTR/browser-policy.sh
 $OTR/apply.sh now
 # the live system on a stick written with an older image: the settings partition from this update on (persist.sh)
 otr_installed || $OTR/persist.sh
-pgrep -x openbox >/dev/null && runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1
+# Openbox reads its settings again: only the one the kiosk starts with ours (0.4.3). The Openbox of a session of an
+# older version read ~/.config/openbox/rc.xml, gone with this update (step 4): told to read it again it would take
+# Debian's own settings, menu and shortcuts included, until the switch
+pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null && runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1
 
 prog 98
 # 6) the new kiosk: at once if nobody is connected (restart of the X session, synchronous: started in the

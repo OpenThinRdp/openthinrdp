@@ -1,27 +1,73 @@
 #!/bin/bash
 # OpenThinRDP kiosk: login form, RDP session through the broker, reconnection, settings dialog.
-# Runs as the kiosk user inside the X session (openthinrdp-session.service: X runs Openbox, Openbox runs session.sh).
+# openthinrdp-session.service runs this file, and this file starts the X server: systemd -> kiosk.sh -> Xorg (0.4.3;
+# before, xinit, Openbox and on older versions startx and the shells of Debian came first). Openbox, the window manager,
+# starts beside the kiosk once X is there, and nothing waits for it. The screen and the keyboard are set here.
 . /opt/openthinrdp/lib/common.sh
 . /opt/openthinrdp/lib/usb.sh
-otr_lang
-export DISPLAY=${DISPLAY:-:0}
-for i in $(seq 1 200); do xset q >/dev/null 2>&1 && break; sleep 0.1; done
+export DISPLAY=:0 PYTHONNOUSERSITE=1 XAUTHORITY=${XDG_RUNTIME_DIR:-/run/user/$UID}/Xauthority
+
+# --- the X server, started as xinit started it (its source, xinit.c, read line by line for this) -------------------
+# - The key of X first: an MIT-MAGIC-COOKIE-1 of 16 random bytes for any name of the device (FamilyWild: X tied to the
+#   name refused every new window after a rename), in the private folder of the session. Xorg reads it (-auth), the
+#   kiosk's programs too (XAUTHORITY), ~/.Xauthority points to it for what root starts as the kiosk (schedule.sh).
+# - Xorg started with SIGUSR1 ignored sends SIGUSR1 to its parent when it takes connections. The parent is a branch of
+#   this script (a fork, no program of its own) with its trap set before Xorg starts, so the signal is never lost
+#   (xinit blocks it before its fork); the branch tells the kiosk through a pipe. SIGTTIN and SIGTTOU ignored in Xorg,
+#   as xinit does. The branch sees Xorg end and ends the kiosk, systemd the rest, and starts it all again. A stop of
+#   the service ends every process of it: TERM, KILL after 10 s (TimeoutStopSec, xinit's 10 s).
+# - -noreset: xinit keeps a connection to X open to the end, so that X never resets when its last window closes (black
+#   screen and the keyboard layout lost between the sign-in form and the session). Xorg's own option does it.
+# - The wait: the signal, 15 s at most; without it a try to connect every second while Xorg lives, 120 at most
+#   (xinit's waitforserver). After the signal X takes connections at once: nothing more is tried.
+( umask 077; { printf '\xff\xff\x00\x00\x00\x01\x30\x00\x12MIT-MAGIC-COOKIE-1\x00\x10'; head -c 16 /dev/urandom; } > "$XAUTHORITY.new" &&
+  mv -f "$XAUTHORITY.new" "$XAUTHORITY" ) || { echo "the key of X could not be written: ${XAUTHORITY%/*}" >&2; exit 1; }
+[ "$HOME/.Xauthority" -ef "$XAUTHORITY" ] || ln -sfn "$XAUTHORITY" "$HOME/.Xauthority" 2>/dev/null
+exec {XFD}< <(
+  trap 'echo up' USR1
+  ( trap '' USR1 TTIN TTOU
+    exec /usr/lib/xorg/Xorg :0 vt1 -keeptty -background none -nolisten tcp -noreset -auth "$XAUTHORITY" >&2 ) &
+  x=$!
+  while wait $x; s=$?; [ $s -gt 128 ] && kill -0 $x 2>/dev/null; do :; done
+  echo "the X server ended (code $s): the kiosk ends with it, and systemd starts both again" >&2
+  kill -TERM $$ 2>/dev/null )
+otr_lang     # the texts, while Xorg starts
+if ! read -r -t 15 -u $XFD _; then
+  for i in $(seq 1 120); do xset q >/dev/null 2>&1 && break; sleep 1; done
+  xset q >/dev/null 2>&1 || { echo "no X server after 2 minutes" >&2; exit 1; }
+fi
+# Beside the kiosk, nothing waits for them: Openbox (full screen, the keyboard to the window in front, notices above;
+# it takes the windows already open when it comes; started again if it ever ends); the keyboard layout of the settings
+# at once (#270) and the one X really has then, for the status (report.sh KEYBOARD_X; kbd_set when it changes); no
+# screen saver or power saving of X; NumLock on (FreeRDP sends its state to Windows when connecting); and the kiosk's
+# own account allowed whatever key it has (a program root starts for it with an old ~/.Xauthority)
+hash openbox 2>/dev/null && { while :; do openbox --config-file "$OTR/openbox-rc.xml" >/dev/null 2>&1; sleep 1; done & }
+KBSET=$(otr_keyboard)
+{ setxkbmap "$KBSET"; setxkbmap -query | sed -n 's/^layout: *//p' > $OTR_KRUN/kiosk.kbd
+  xset s off -dpms s noblank; numlockx on; xhost +si:localuser:"$(id -un)"; } >/dev/null 2>&1 &
+# The sign-in screen and the other screens of ui.py (GTK); without the Python GTK bindings (a device updated without
+# the Debian mirror) the yad dialogs of the earlier versions. Their files are looked at: it was Python started only to
+# import GTK, a tenth of a second of a server before anything else (0.4.3). A sign-in screen that fails all the same
+# turns this off (main loop).
+GREETER=0
+[ -f /usr/lib/python3/dist-packages/gi/__init__.py ] && compgen -G '/usr/lib/*/girepository-1.0/Gtk-3.0.typelib' >/dev/null && GREETER=1
 
 # --- screen (#183) -------------------------------------------------------------------------------------------------
 # DISPLAY_RESOLUTION on every monitor that offers it (native = its own); DISPLAY_SCALE for the screens of the device
 # (ui.py: OTR_UI_SCALE; yad and the other GTK windows: GDK_DPI_SCALE), the web page (browser.sh) and the remote
 # desktop (connect). Applied at the start and before every sign-in form when the settings or the monitors changed.
-SCALE=100; DISP=""
-# what the monitors show now: X starts each on its preferred mode (+ in the list), a mode in use (*) that is not the
-# preferred one was set before (a kiosk started again in the same X session) and is put back when native is chosen
-DRES=$(xrandr --current 2>/dev/null | awk '/ connected/ {c = 1; next} /^[^ ]/ {c = 0} c && /\*/ && !/\+/ {n = 1} END {print (n ? "other" : "native")}')
+SCALE=100; DISP=""; DRES=""
+# What X says of the monitors (xrandr --current): asked once per look and kept in XRC while it lasts (look sets it,
+# display_modes asks again after changing a mode); elsewhere asked every time. It was asked up to eight times before
+# the first sign-in form (0.4.3).
+xr(){ if [ -n "${XRCSET:-}" ]; then printf '%s\n' "$XRC"; else xrandr --current 2>/dev/null; fi; }
 # the connected monitors from left to right, and the modes one of them offers (WIDTHxHEIGHT, one per line)
-outputs(){ xrandr --current 2>/dev/null | awk '/ connected/{x = 0; if (match($0, /[0-9]+x[0-9]+\+[0-9]+/)) { g = substr($0, RSTART, RLENGTH); sub(/.*\+/, "", g); x = g }; print x, $1}' | sort -n | awk '{print $2}'; }
-out_modes(){ xrandr --current 2>/dev/null | awk -v o="$1" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f {print $1}'; }
+outputs(){ xr | awk '/ connected/{x = 0; if (match($0, /[0-9]+x[0-9]+\+[0-9]+/)) { g = substr($0, RSTART, RLENGTH); sub(/.*\+/, "", g); x = g }; print x, $1}' | sort -n | awk '{print $2}'; }
+out_modes(){ xr | awk -v o="$1" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f {print $1}'; }
 # monitors side by side stay side by side, in the same order; one without the mode keeps its own resolution
 display_modes(){ local res o prev="" side=0
   res=$(cfg DISPLAY_RESOLUTION); [ -n "$res" ] || res=native
-  [ "$(xrandr --current 2>/dev/null | grep ' connected' | grep -oE '[0-9]+x[0-9]+\+[0-9]+' | cut -d+ -f2 | sort -u | wc -l)" -gt 1 ] && side=1
+  [ "$(xr | awk '/ connected/ && match($0, /[0-9]+x[0-9]+\+[0-9]+/) {g = substr($0, RSTART, RLENGTH); sub(/.*\+/, "", g); s[g] = 1} END {n = 0; for (k in s) n++; print n}')" -gt 1 ] && side=1
   for o in $(outputs); do
     if [ "$res" != native ] && out_modes "$o" | grep -qx "$res"; then xrandr --output "$o" --mode "$res" 2>/dev/null
     else
@@ -30,9 +76,10 @@ display_modes(){ local res o prev="" side=0
     fi
     [ $side = 1 ] && [ -n "$prev" ] && xrandr --output "$o" --right-of "$prev" 2>/dev/null
     prev=$o
-  done; }
+  done
+  [ -z "${XRCSET:-}" ] || XRC=$(xrandr --current 2>/dev/null); }
 # the width of the widest monitor as it shows now
-max_width(){ xrandr --current 2>/dev/null | grep ' connected' | grep -oE '[0-9]+x[0-9]+\+' | cut -dx -f1 | sort -n | tail -1; }
+max_width(){ xr | awk '/ connected/ && match($0, /[0-9]+x[0-9]+\+/) {w = substr($0, RSTART, RLENGTH) + 0; if (w > m) m = w} END {if (m) print m}'; }
 display_scale(){ local s; s=$(cfg DISPLAY_SCALE)
   case "$s" in 100|125|150|175|200) echo "$s" ;; *) [ "$(max_width)" -ge 3200 ] 2>/dev/null && echo 200 || echo 100 ;; esac; }
 display_apply(){ local res sig
@@ -43,7 +90,7 @@ display_apply(){ local res sig
   # the native resolution is what X starts with: nothing to change until another one is chosen
   if [ "$res" != native ] || [ "$DRES" != native ]; then display_modes; DRES=$res; fi
   SCALE=$(display_scale)
-  export OTR_UI_SCALE=$SCALE GDK_DPI_SCALE=$(awk -v s="$SCALE" 'BEGIN { printf "%.2f", s / 100 }')
+  export OTR_UI_SCALE=$SCALE GDK_DPI_SCALE=$((SCALE / 100)).$(printf '%02d' $((SCALE % 100)))
   { [ "$res" != native ] || [ "$SCALE" != 100 ]; } && ev "screen: resolution $res, scale $SCALE% ($(max_width) pixels wide)"
   return 0; }
 # a size in pixels for a window of yad at the scale of the screens
@@ -69,20 +116,20 @@ PY
 # (branding.sh) and new colors show up without restarting the kiosk; the screen settings too
 LOOK=""
 look(){
-  local now
+  local now XRCSET=1 XRC
+  XRC=$(xrandr --current 2>/dev/null)
+  # the first time, what the monitors show: X starts each on its preferred mode (+ in the list), a mode in use (*) that
+  # is not the preferred one was set before (a kiosk started again in the same X session) and is put back when native
+  # is chosen
+  [ -n "$DRES" ] || DRES=$(xr | awk '/ connected/ {c = 1; next} /^[^ ]/ {c = 0} c && /\*/ && !/\+/ {n = 1} END {print (n ? "other" : "native")}')
   display_apply
   TITLE=$(cfg TITLE); LOGO=$(otr_logo); IMG=""; [ -f "$LOGO" ] && IMG="--image=$LOGO"
   SPLASH=$(otr_splash)
   now="$SPLASH $(stat -c %Y "$SPLASH" 2>/dev/null) $(cfg BG_TOP) $(cfg BG_BOTTOM) $SCALE $(max_width)"
-  [ "$now" = "$LOOK" ] || { LOOK=$now; background; }
+  # the background drawn beside the kiosk: nothing waits for hsetroot
+  [ "$now" = "$LOOK" ] || { LOOK=$now; background & }
 }
 look
-sudo -n /usr/bin/plymouth quit --retain-splash 2>/dev/null
-xset s off -dpms s noblank 2>/dev/null
-numlockx on 2>/dev/null            # FreeRDP sends the NumLock state to Windows when connecting
-# The X authorization is tied to the hostname: after renaming the device from the settings dialog no new
-# window would open any more (every dialog failed as if "Shut down" had been pressed).
-xhost +si:localuser:"$(id -un)" >/dev/null 2>&1
 ev "kiosk started"
 
 # Screen always on. A monitor that powers on or wakes up AFTER X (slow HDMI, monitor off at boot) leaves X
@@ -106,9 +153,8 @@ monitor_watch &
 # Software update installing: a small notice in the top right corner while it lasts, so nobody switches the device
 # off in the middle (the Shut down button waits for it anyway). Not during a remote session: it would cover it.
 update_watch(){
-  local y="" w UIOK=0 bsig nsig
+  local y="" w bsig nsig
   bsig=$(stat -c %Y "$OTR_LIB"/branding/*.png 2>/dev/null | tr '\n' ' ')
-  python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2>/dev/null && UIOK=1
   while sleep 5; do
     # a new logo or background picture of the management folder, new settings (central-apply.sh writes them only
     # when something changes: a default user that came after the form was drawn), or a new version offered to a
@@ -123,7 +169,7 @@ update_watch(){
     # not while the full screen power-off notice shows the same progress
     if updating && ! pgrep -x xfreerdp3 >/dev/null && [ ! -f $OTR_KRUN/openthinrdp-poweroff-pending ]; then
       if [ -z "$y" ] || ! kill -0 "$y" 2>/dev/null; then
-        if [ $UIOK = 1 ]; then python3 "$OTR/ui.py" toast --text="$L_UPDATE_RUNNING (%p%)" 2>/dev/null & y=$!
+        if [ $GREETER = 1 ]; then python3 "$OTR/ui.py" toast --text="$L_UPDATE_RUNNING (%p%)" 2>/dev/null & y=$!
         else
           w=$(xrandr --current 2>/dev/null | sed -n 's/.*current \([0-9]*\) x.*/\1/p' | head -1)
           yad --undecorated --skip-taskbar --on-top --no-focus --no-buttons --borders=10 --width=$(pxs 360) \
@@ -153,9 +199,47 @@ DEF=$(cfg DEFAULT_USER)
 # ([MS-RDPECAM] with Video4Linux, as Debian builds it), the picture through that channel (/dvc:rdpecam). Without it
 # a webcam is still passed whole, for the picture. --buildconfig does not list channels: the client library is
 # looked at instead.
-HASCAM=0
-_L=$(ldd "$(command -v xfreerdp3)" 2>/dev/null | sed -n 's/.*libfreerdp-client3[^ ]* => \([^ ]*\).*/\1/p')
-[ -n "$_L" ] && grep -aq v4l_freerdp_rdpecam_client_subsystem_entry "$_L" && HASCAM=1
+# What this FreeRDP can do: the camera channel (HASCAM), the USB filter (USBFILTER, below), its version (FRV: the sign-in
+# packages, below), UDP (HASUDP, MTUDP). Asked once per FreeRDP build, no longer at every start of the kiosk: that was
+# xfreerdp3 run four times and its client library searched, most of a second of a thin client before the sign-in screen
+# (0.4.3). Kept in ~/.cache/openthinrdp/freerdp with what it was asked of: inode, size and time of xfreerdp3 and of its
+# library (dpkg gives a file the time of its build, never an install time: only a new inode tells an update). Nothing
+# before the sign-in needs it: a start without a valid file asks in the background, and what uses it calls frdp_caps.
+FRCAPS_F=$HOME/.cache/openthinrdp/freerdp
+frdp_set(){ local ma mi   # HASCAM USB-filter version UDP multitransport-values
+  HASCAM=$1 FRV=$3 HASUDP=$4 USBFILTER="" NTLMPKG='ntlm,!kerberos' KRBPKG='kerberos,!ntlm' MTUDP=()
+  [ "$2" = 1 ] && { USBFILTER=",filter:03#09#0b#e0#01"; [ "$1" = 1 ] && USBFILTER+="#0e"; }
+  if [[ $3 =~ ^([0-9]+)\.([0-9]+)\. ]]; then ma=${BASH_REMATCH[1]} mi=${BASH_REMATCH[2]}
+    (( 10#$ma > 3 || (10#$ma == 3 && 10#$mi >= 17) )) && { NTLMPKG='none,ntlm'; KRBPKG='none,kerberos'; }
+  fi
+  [ "$4" = 1 ] && [ "$5" = 1 ] && MTUDP=(/multitransport:udp)
+  FRCAPS=1; }
+frdp_key(){ local o; o=$(stat -Lc '%i:%s:%Y' -- "${@:2}" 2>/dev/null); printf -v "$1" '%s' "${o//$'\n'/ }"; }   # VAR FILE...
+frdp_caps_read(){ local b k v cur key="" lib="" cam="" usbf="" frv="" udp="" mt=""
+  hash xfreerdp3 2>/dev/null && b=${BASH_CMDS[xfreerdp3]} && [ -f "$FRCAPS_F" ] || return 1
+  while IFS='=' read -r k v; do
+    case "$k" in KEY) key=$v ;; LIB) lib=$v ;; HASCAM) cam=$v ;; USBF) usbf=$v ;; FRV) frv=$v ;; HASUDP) udp=$v ;; MT) mt=$v ;; esac
+  done < "$FRCAPS_F"
+  [[ $cam =~ ^[01]$ && $usbf =~ ^[01]$ && $udp =~ ^[01]$ && $mt =~ ^[01]$ && $frv =~ ^([0-9]+\.[0-9]+\.[0-9]+)?$ ]] || return 1
+  frdp_key cur "$b" ${lib:+"$lib"}; [ -n "$key" ] && [ "$key" = "$cur" ] || return 1
+  frdp_set "$cam" "$usbf" "$frv" "$udp" "$mt"; }
+frdp_ask(){ local b lib h cam=0 usbf=0 frv udp=0 mt=0 t k
+  hash xfreerdp3 2>/dev/null && b=${BASH_CMDS[xfreerdp3]} || { frdp_set 0 0 "" 0 0; return 0; }
+  lib=$(ldd "$b" 2>/dev/null | sed -n 's/.*libfreerdp-client3[^ ]* => \([^ ]*\).*/\1/p' | head -1)
+  [ -n "$lib" ] && grep -aq v4l_freerdp_rdpecam_client_subsystem_entry "$lib" && cam=1
+  h=$(xfreerdp3 /help 2>/dev/null)
+  [[ $h == *'filter:<class>'* ]] && usbf=1
+  [[ $h == *'tcp-only|udp|udp-preferred'* ]] && mt=1
+  frv=$(xfreerdp3 --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+  xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=ON' && udp=1
+  frdp_set $cam $usbf "$frv" $udp $mt
+  mkdir -p "${FRCAPS_F%/*}" 2>/dev/null && t=$(mktemp "$FRCAPS_F.XXXXXX" 2>/dev/null) || return 0
+  frdp_key k "$b" ${lib:+"$lib"}
+  printf 'KEY=%s\nLIB=%s\nHASCAM=%s\nUSBF=%s\nFRV=%s\nHASUDP=%s\nMT=%s\n' "$k" "$lib" $cam $usbf "$frv" $udp $mt > "$t" &&
+    mv -f "$t" "$FRCAPS_F" || rm -f "$t"
+  return 0; }
+frdp_caps(){ [ "${FRCAPS:-}" = 1 ] || frdp_caps_read || frdp_ask; }
+frdp_caps_read || { frdp_ask >/dev/null 2>&1 & }
 # The largest resolution of the webcam offered to Windows (CAMERA_MAX): an app picks the largest it is offered, a 2K
 # webcam more than a small processor reads and encodes in time. auto = 1080p when the video engine of the processor
 # encodes H.264 (VA-API) and CAMERA_HWACCEL is on, else 720p.
@@ -164,12 +248,11 @@ cam_maxres(){
     *) if [ "$(cfg CAMERA_HWACCEL)" = on ] && vainfo --display drm 2>/dev/null | grep -q 'H264.*EncSlice'; then echo 1920x1080; else echo 1280x720; fi ;;
   esac
 }
-CAMID=""
-if [ $HASCAM = 0 ]; then
-  _V=$(udevadm info -q property -n /dev/video0 2>/dev/null | sed -n 's/^ID_VENDOR_ID=//p')
-  _P=$(udevadm info -q property -n /dev/video0 2>/dev/null | sed -n 's/^ID_MODEL_ID=//p')
-  [ -n "$_V" ] && [ -n "$_P" ] && CAMID="$_V:$_P"
-fi
+# the webcam passed whole over USB (a FreeRDP without the camera channel): its VID:PID, looked at when connecting
+# (connect sets CAMID; it was read once at the start of the kiosk, and a webcam plugged in later was never passed)
+cam_id(){ frdp_caps; [ "$HASCAM" = 0 ] || return 0
+  udevadm info -q property -n /dev/video0 2>/dev/null | awk -F= '$1 == "ID_VENDOR_ID" {v = $2} $1 == "ID_MODEL_ID" {m = $2}
+    END {if (v != "" && m != "") print v ":" m}'; }
 
 # Touch screens (VID:PID) stay on the thin client and the touches go to Windows through the RDP touch channel
 # (+multitouch). Passed whole over USB a touch screen reaches the VM as a raw device that is not tied to the
@@ -219,13 +302,9 @@ usb_all_ids(){
     [ $skip = 0 ] && echo "$(cat "$d/idVendor"):$(cat "$d/idProduct")"
   done | sort -u | tr '\n' ' '
 }
-# FreeRDP with the filter: option (upstream since 3.33): devices plugged in during the session follow the same
-# rules, HID, hubs, smart card readers, Bluetooth and sound devices stay here (with the camera channel webcams
-# too), storage goes to Windows. A class matches the device or any of its interfaces.
-USBFILTER=""
-if xfreerdp3 /help 2>/dev/null | grep -q 'filter:<class>'; then
-  USBFILTER=",filter:03#09#0b#e0#01"; [ $HASCAM = 1 ] && USBFILTER="$USBFILTER#0e"
-fi
+# FreeRDP with the filter: option (upstream since 3.33, USBFILTER of frdp_set): devices plugged in during the session
+# follow the same rules, HID, hubs, smart card readers, Bluetooth and sound devices stay here (with the camera channel
+# webcams too), storage goes to Windows. A class matches the device or any of its interfaces.
 usb_opt(){
   local ids="$CAMID $(cfg USB_REDIRECT)" l="" i x scard loc=" $(cfg USB_LOCAL | tr 'A-F' 'a-f') "
   case "$(cfg USB_MODE)" in disks|list) ;; *) ids="$ids $(usb_all_ids)" ;; esac
@@ -309,19 +388,15 @@ reset_cam(){
   done
 }
 
-# NTLM only: since FreeRDP 3.17 "ntlm,!kerberos" no longer excludes Kerberos, "none,ntlm" does (FreeRDP #11818).
-# Kerberos only (RDP_AUTH=kerberos) the same way: the sign-in fails instead of falling back to NTLM
-FRV=$(xfreerdp3 --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-NTLMPKG='ntlm,!kerberos'; KRBPKG='kerberos,!ntlm'
-{ [ "${FRV%%.*}" -gt 3 ] || { [ "${FRV%%.*}" -eq 3 ] && [ "$(echo "$FRV" | cut -d. -f2)" -ge 17 ]; }; } 2>/dev/null && { NTLMPKG='none,ntlm'; KRBPKG='none,kerberos'; }
-HASUDP=0; xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=ON' && HASUDP=1
+# (frdp_set) NTLM only: since FreeRDP 3.17 "ntlm,!kerberos" no longer excludes Kerberos, "none,ntlm" does (FreeRDP
+# #11818). Kerberos only (RDP_AUTH=kerberos) the same way: the sign-in fails instead of falling back to NTLM.
 # FreeRDP 3.34 and later: UDP with Soft-Sync (the dynamic channels move into the UDP tunnel, as before) only with
 # /multitransport:udp; without it the client offers the reliable transport alone. An older FreeRDP takes no value there
 # and would refuse it, so it is passed only when FreeRDP lists its values (tcp-only|udp|udp-preferred).
-MTUDP=(); [ $HASUDP = 1 ] && xfreerdp3 /help 2>/dev/null | grep -q 'tcp-only|udp|udp-preferred' && MTUDP=(/multitransport:udp)
 
 # connect USER PASSWORD BROKER: one xfreerdp3 run; its exit code is the result
 connect(){
+  frdp_caps; local CAMID=${CAMID-$(cam_id)}
   usb_reclaim; reset_cam; sleep 1
   local srv=$3
   # Kerberos (negotiate) needs the server's own name, not a shared alias or an address: see krb_host. A broker that
@@ -849,7 +924,7 @@ selftest_dialog(){
   fi
 }
 diag_text(){
-  . "$OTR/lib/netif.sh"
+  . "$OTR/lib/netif.sh"; frdp_caps
   local IF GW h a s hn hp
   IF=$(main_nic); GW=$(ip -4 route show default 2>/dev/null | awk '{print $3}' | head -1)
   {
@@ -1134,7 +1209,7 @@ WOL
 # 4 = session taken over from another device (warn, never reconnect: the two devices would fight)
 session(){
   local U="$1" P="$2" att=0 max=8 txt="$L_P_CONNECTING" B BRHA st d ec xp udponly=0 noudp=0 vmfails=0 vmwait=0 vmlog=0 ctmo=150 ns nw netw0=0 netok=0 msg noshell=0
-  BRHA=${CONN:-$(cfg BROKER)}
+  BRHA=${CONN:-$(cfg BROKER)}; frdp_caps
   rm -f $OTR_KRUN/kiosk.cancel $OTR_KRUN/kiosk.stopped $OTR_KRUN/kiosk.timeout $OTR_KRUN/kiosk.disconnect $OTR_KRUN/kiosk.userclose $OTR_KRUN/kiosk.brpin
   [ "$3" = reconnect ] && { max=40; txt="$L_P_RECONNECTING"; }
   LAST_ERR=""; LAST_EC=""; DIAG=""
@@ -1494,10 +1569,6 @@ power_off(){
 # boot manager, a CD, no room on the stick: persist.sh): everything set on it is lost at power off
 live_stick(){ [ -d /run/live/medium ] && ! otr_installed; }
 live_unsaved(){ live_stick && case "$(cat /run/openthinrdp-persist 2>/dev/null)" in "not a live stick"|"no room") true ;; *) false ;; esac; }
-# the sign-in screen (login.py, GTK); without the Python GTK bindings (a device updated without the Debian mirror)
-# the yad form of the earlier versions
-GREETER=0
-python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null && GREETER=1
 # ui MODE ARGS...: the screens of ui.py (sign-in, messages, progress) with the colors and pictures of the site
 ui(){ local m=$1; shift; python3 "$OTR/ui.py" "$m" --title="$TITLE" --lang="$(cfg LANGUAGE)" --top="$(cfg BG_TOP)" --bottom="$(cfg BG_BOTTOM)" \
         --splash="$SPLASH" --logo="$LOGO" "$@" 2>/dev/null; }
@@ -1524,6 +1595,10 @@ update_question(){
   [ -f /run/openthinrdp-update-offer ] && [ ! -f $OTR_KRUN/openthinrdp-update-declined ] || return 0
   read -r v cur maj < /run/openthinrdp-update-offer; [ -n "$v" ] || return 0
   [ "$(cat $OTR_KRUN/openthinrdp-update-accepted 2>/dev/null)" = "$v" ] && return 0
+  # an offer of before the version running now (installed another way meanwhile: the manager, a job, by hand) is not
+  # one any more: never "update to" an older version (seen 09/12/2026, 0.3.15 -> 0.4.3 offered the 0.4.2 it had found)
+  i=$(cat "$OTR_LIB/update-version" 2>/dev/null || cat "$OTR/VERSION" 2>/dev/null)
+  [ -n "$i" ] && [ "$(printf '%s\n%s\n' "$v" "$i" | sort -V | tail -1)" = "$i" ] && return 0
   if [ -n "$maj" ]; then
     ui text --heading="$(plain "$(printf "$L_UPD_MAJOR_T" "$v")")" --text="$(plain "$(printf "$L_UPD_MAJOR" "$cur" "$v")")" \
        --t-close="$L_UPD_NOTNOW" --button="$(printf "$L_UPD_GET" "$v"):1" < /run/openthinrdp-update-notes
@@ -1651,7 +1726,7 @@ while true; do
   # the keyboard of the settings now, also when the management folder changed it (or the language it follows):
   # before, only the start of X set it (#269)
   [ "$(otr_keyboard)" = "${KBSET:-}" ] || kbd_set
-  HOSTN=$(hostname 2>/dev/null)
+  HOSTN=""; { read -r HOSTN; } 2>/dev/null < /proc/sys/kernel/hostname   # what hostname prints, without starting it
   WEB=$(cfg WEB_BUTTON); WEBBTN=()
   case "$WEB" in app|browser) WEBBTN=(--button="$(cfg WEB_LABEL):7") ;; kiosk) WEBBTN=(--button="$L_KIOSK:7") ;; esac
   KTXT=""; KPID=""; rm -f $KEXP
@@ -1670,9 +1745,10 @@ while true; do
   # how long the device took from power on to its first sign-in screen (once per start; /tmp is new at every start).
   # Only within 10 minutes of power on: a kiosk restarted later (an update from a version without the mark) would
   # measure how long the device has been on (#199)
-  [ -e $OTR_KRUN/kiosk.bootready ] || { : > $OTR_KRUN/kiosk.bootready; up=$(cut -d. -f1 /proc/uptime)
+  [ -e $OTR_KRUN/kiosk.bootready ] || { : > $OTR_KRUN/kiosk.bootready; read -r up _ < /proc/uptime; up=${up%%.*}
     [ "$up" -lt 600 ] && ev "sign-in screen ready $up s after power on"; }
-  AUTOL=""; [ "$AUTO" = 1 ] && { AUTO=0; AUTOL=$(sudo -n "$OTR/remember.sh" get 2>/dev/null); }
+  # (sudo only when the setting is on: remember.sh gives nothing otherwise, and sudo costs a start of its own)
+  AUTOL=""; [ "$AUTO" = 1 ] && { AUTO=0; [ "$(cfg REMEMBER_PASSWORD)" = on ] && AUTOL=$(sudo -n "$OTR/remember.sh" get 2>/dev/null); }
   if [ -n "$AUTOL" ]; then OUT="${AUTOL%%$'\t'*}|${AUTOL#*$'\t'}"; rc=10; ev "automatic sign-in of ${AUTOL%%$'\t'*} (password remembered)"
   elif [ $GREETER = 1 ]; then
     WEBL=""; case "$WEB" in app|browser) WEBL=$(cfg WEB_LABEL) ;; kiosk) WEBL=$L_KIOSK ;; esac
@@ -1684,6 +1760,9 @@ while true; do
           --t-diag="$L_DIAG" --t-power="$L_POWER" --hosts="$(conn_hosts)" --host="$CONN" \
           --t-net="$L_NET_CABLE|$L_NET_WIFI|$L_NET_NONE|$L_NET_NOIP" 2>/dev/null)
     rc=$?
+    # 1 or 2 = ui.py did not work (a Python error; the sign-in screen never ends so): the yad form from now on, a sign-in
+    # must always be possible
+    case $rc in 1|2) GREETER=0; ev "sign-in screen of ui.py failed (code $rc): the simple form from now on"; continue ;; esac
   else
     # Enter in the password field presses the LAST button: Sign in goes last with the highest code
     OUT=$(yad --form $IMG --class=OtrLogin --title="$TITLE" \

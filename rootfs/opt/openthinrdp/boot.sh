@@ -39,9 +39,7 @@ if [ "$(hostname)" = thinclient ]; then
     rm -f "$T"
   fi
 fi
-# the screen of the kiosk starts X only after this (session.sh wait): X started under the old name keeps a
-# cookie for it, and after the rename no program can open the screen (the first start of a new device stayed black)
-touch /run/openthinrdp-name-ready
+# (X no longer waits for the rename, as it did before 0.4.3: its key is for any name of the device, kiosk.sh)
 
 # network, DNS, time servers, updates, USB, SSH, keyboard
 "$OTR/apply.sh" boot

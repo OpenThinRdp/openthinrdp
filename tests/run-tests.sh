@@ -477,8 +477,17 @@ unset OTR_UPDATE_TAG_URL; rm -rf /tmp/otr-tags /tmp/r
 dummy(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: all\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" > $d/DEBIAN/control; dpkg-deb -b $d "$2" >/dev/null; }
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh; dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
+echo "0.3.0 0.2.9 " > /run/openthinrdp-update-offer; echo notes > /run/openthinrdp-update-notes
 $OTR/auto-update.sh install 0.3.1 downgrade
 ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
+ok "an install done: the offer waiting for the screen (of before it) is gone" '[ ! -f /run/openthinrdp-update-offer ] && [ ! -f /run/openthinrdp-update-notes ]'
+# the kiosk never asks for an offer that is not newer than the version running (installed another way meanwhile)
+eval "$(sed -n '/^update_question(){/,/^}/p' $OTR/kiosk.sh)"
+uq(){ rm -f $OTR_KRUN/openthinrdp-update-declined; ( otr_lang_read "$OTR/lang/en.sh"; ui(){ echo ASKED; return 0; }; ev(){ :; }; update_install(){ :; }; plain(){ echo "$1"; }
+  echo "$1 0.2.0 $2" > /run/openthinrdp-update-offer; : > /run/openthinrdp-update-notes; update_question ) 2>/dev/null; }
+rm -f $OTR_KRUN/openthinrdp-update-declined $OTR_KRUN/openthinrdp-update-accepted
+ok "kiosk: an offer of an older or the same version as the one running is never asked, a newer one is" '[ -z "$(uq 0.3.0)" ] && [ -z "$(uq 0.3.1 0.3.0)" ] && [ "$(uq 0.3.2)" = ASKED ] && [ "$(uq 0.10.0 0.4.0)" = ASKED ]'
+rm -f /run/openthinrdp-update-offer /run/openthinrdp-update-notes $OTR_KRUN/openthinrdp-update-declined
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 darch(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" "$2" > $d/DEBIAN/control; dpkg-deb -b $d "$3" >/dev/null; }

@@ -62,10 +62,18 @@ otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,
 # as save-config.sh does: a site.conf edited on Windows ("WIFI=on ") otherwise made [ "$(cfg WIFI)" = on ] false,
 # and the setting looked saved while nothing used it.
+# Bash alone (0.4.3): it was grep, sed, head, tr and sed again, five programs for every value, and the kiosk reads
+# dozens before its sign-in screen; the same result (the first line of the key, every CR out, the spaces around it
+# dropped), byte for byte (LC_ALL=C: a value that is not valid UTF-8 is read as sed read it).
 cfg(){
-  local f
+  local f c re=$'(^|\n)'"$1"$'=([^\n]*)(\n?)' LC_ALL=C BASH_REMATCH
+  [[ $1 =~ ^[A-Za-z0-9_]+$ ]] || return 0
   for f in "$OTR_CONF" "$OTR_SITE" "$OTR_DEFAULTS"; do
-    [ -f "$f" ] && grep -q "^$1=" "$f" && { sed -n "s/^$1=//p" "$f" | head -1 | tr -d '\r' | sed 's/^ *//; s/ *$//'; return; }
+    [ -f "$f" ] || continue
+    c=""; { IFS= read -r -d '' c; } 2>/dev/null < "$f"
+    [[ $c =~ $re ]] || continue
+    c=${BASH_REMATCH[2]//$'\r'/}; c=${c#"${c%%[! ]*}"}
+    printf '%s%s' "${c%"${c##*[! ]}"}" "${BASH_REMATCH[3]}"; return 0
   done
 }
 # cfg_num KEY DEFAULT: a number, or DEFAULT when the value is missing or not a number

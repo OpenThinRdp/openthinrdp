@@ -62,6 +62,8 @@ if [ "$1" = install ]; then
   rm -f /run/openthinrdp-update-progress
   if [ $rc = 0 ]; then
     echo "$V" > "$OTR_LIB/update-version"
+    # an offer waiting on the screen was of before this version: gone (the next check offers what is newer still)
+    rm -f $OFFER /run/openthinrdp-update-notes
     echo "up to date: $V ($(date '+%d/%m %H:%M'))" > $ST
     ev "software update $V installed"
     rm -rf "$P" "$W"/*.tar.gz "$W"/attempts-*
