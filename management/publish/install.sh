@@ -19,15 +19,18 @@ visudo -cqf rootfs/etc/sudoers.d/openthinrdp || { log "ERROR: sudoers file not v
 # the helpers of the NEW version (package list and .deb files by architecture)
 . rootfs/opt/openthinrdp/lib/common.sh
 ARCH=$(otr_arch)
+# the keyboard of the device before the update, from the files still installed (4c)
+KB_BEFORE=$(cfg KEYBOARD)
 
 prog 15
 # 2a) the firmware the installer of the 0.4.1 ISO removed from the disk (#266): the Purge line of the apt history
 # names them, with the trixie-backports version the image had. They come back from trixie-backports, before step 2
-# below would install the older trixie ones of packages.list. Only those still missing, so nothing happens again
+# below would install the older trixie ones of packages.list. Only those not back from trixie-backports yet (missing,
+# or the trixie one step 2 put there when the mirror failed), so nothing happens again
 # once they are back, and nothing on a device that never had that installation.
 FW=$(zcat -f /var/log/apt/history.log* 2>/dev/null | sed -n 's/^Purge: //p' | tr ',' '\n' \
   | sed -n 's/^ *\(firmware-[a-z0-9.+-]*\):[a-z0-9]* ([^)]*~bpo[^)]*)$/\1/p' | sort -u \
-  | while read -r p; do [ "$(dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null)" = installed ] || echo "$p"; done | tr '\n' ' ')
+  | while read -r p; do case "$(dpkg-query -W -f '${db:Status-Status} ${Version}' "$p" 2>/dev/null)" in "installed "*~bpo*) ;; *) echo "$p" ;; esac; done | tr '\n' ' ')
 if [ -n "${FW// /}" ]; then
   log "firmware removed by the installer of 0.4.1, installed again: $FW"
   # two of them ask to accept their license, and refuse to install without a "yes" (which stops all the others):
@@ -122,13 +125,21 @@ if [ -d site ]; then
 fi
 # 4b) the keyboard in the site file of the downloadable ISO (#269): it fixed KEYBOARD=us for every device, so the
 # keyboard never followed the language. Only that file (its own words at the top, no broker in it) and only that
-# line: a keyboard chosen on the device, or in a site file of your own, stays as it is. The same for its LANGUAGE=en
-# (0.4.3): set there, a new device never asked its language at the first start. English stays the default
-# (defaults.conf), so a device already set up sees no change.
+# line. The same for its LANGUAGE=en (0.4.3): set there, a new device never asked its language at the first start.
+# English stays the default (defaults.conf), so a device already set up sees no change.
 SF=/etc/openthinrdp/site.conf
 if [ -f $SF ] && grep -q "^# The downloadable ISO is built with this file as it is" $SF && ! grep -q "^BROKER=" $SF; then
   grep -qx "KEYBOARD=us" $SF && sed -i 's/^KEYBOARD=us$/#KEYBOARD=us/' $SF && log "site.conf of the downloadable ISO: the keyboard follows the language now"
   grep -qx "LANGUAGE=en" $SF && sed -i 's/^LANGUAGE=en$/#LANGUAGE=en/' $SF && log "site.conf of the downloadable ISO: a new device asks its language now"
+fi
+# 4c) a device already in use keeps the keyboard it had (0.4.3): KEYBOARD=us was inherited (4b, and defaults.conf
+# before 0.4.3), so a us chosen on the device was never stored, and an Italian or German device typing with us
+# (passwords too) would get its language's layout now. Only a new device (no broker, nothing set up) follows the
+# language; a keyboard in the device's own file is its choice and stays as it is.
+KB_NOW=$(otr_keyboard)
+if [[ $KB_BEFORE =~ ^[a-z][a-z0-9_-]{1,15}$ ]] && [ "$KB_NOW" != "$KB_BEFORE" ] && [ -f "$OTR_CONF" ] && ! grep -q "^KEYBOARD=" "$OTR_CONF" && ! region_open; then
+  [ -s "$OTR_CONF" ] && [ -n "$(tail -c1 "$OTR_CONF")" ] && echo >> "$OTR_CONF"
+  echo "KEYBOARD=$KB_BEFORE" >> "$OTR_CONF" && log "keyboard kept: $KB_BEFORE (the language's would be $KB_NOW)"
 fi
 # the project's boot picture on its own dark card (0.3.6), for light background colours (otr_splash): only next to
 # the project's own splash, never next to a picture of the site
@@ -155,7 +166,8 @@ prog 98
 # background inside the update unit it would be killed when the unit ends), otherwise as soon as the open session
 # is over (kiosk-after-session.sh, in a unit of its own) or at the next start
 # the Shut down button was pressed during the install: no restart (it would kill the kiosk that waits to switch off)
-if [ -f /tmp/openthinrdp-poweroff-pending ]; then log "power off requested during the install: auto-update.sh switches off"
+# (the kiosk running now is the one before the update: 0.4.0 and later write in /run/openthinrdp/kiosk, older ones in /tmp)
+if [ -f /run/openthinrdp/kiosk/openthinrdp-poweroff-pending ] || [ -f /tmp/openthinrdp-poweroff-pending ]; then log "power off requested during the install: auto-update.sh switches off"
 elif pgrep -x xfreerdp3 >/dev/null; then
   if systemd-run --unit=openthinrdp-kiosk-after-session --collect "$OTR/kiosk-after-session.sh" >/dev/null 2>&1; then
     log "remote session open: new kiosk when it is over"

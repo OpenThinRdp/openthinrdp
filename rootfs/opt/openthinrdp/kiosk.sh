@@ -752,7 +752,7 @@ settings_dialog(){
       "WIFI=$wf" "WIFI_SSID=$ws" "WIFI_SECURITY=$wsec" "DOT1X=$d1x" "EAP_IDENTITY=$eid" "EAP_ANONYMOUS=$ean" \
       "EAP_CA=$eca" "EAP_SERVER_NAME=$esn" "SETUP=$kind" "REMEMBER_PASSWORD=$rem" "WAKE_MAC=$wmac" \
       "CONNECTIONS=$conns" "VPN=$vpn" "BROWSER=$bro" "DISPLAY_RESOLUTION=$dres" "DISPLAY_SCALE=$dsc" "MULTIMON=$mm" \
-      "KEYBOARD=$([ "$kb" = "$kb0" ] && cfg KEYBOARD || echo "$kb")" > "$tmp"
+      "KEYBOARD=$(kbd_saved "$kb" "$kb0" "$ln")" > "$tmp"
     [ -n "$wp" ] && printf 'WIFI_PSK=%s\n' "$wp" >> "$tmp"
     [ -n "$mp" ] && printf 'MGMT_PASSWORD=%s\n' "$mp" >> "$tmp"
     [ -n "$epw" ] && printf 'EAP_PASSWORD=%s\n' "$epw" >> "$tmp"
@@ -1347,6 +1347,9 @@ session(){
     # 5 = ERRINFO_DISCONNECTED_BY_OTHER_CONNECTION: same user signed in from another device. Never retry,
     # also during a reconnection: taking the session back would drop the other device, which would do the same
     if [ "$ec" = 5 ]; then ev "session of $U taken over by another device after $(duration $d) (code 5): no reconnection"; return 4; fi
+    # the user's desktop was ready in this attempt (shell_check): the VM is up, so a wait for it before (vm_wait, the
+    # restart after the welcome screen below) is over, and a drop now is a drop to reconnect at once, not "VM not ready"
+    shell_check && { vmwait=0; vmfails=0; }
     # Code 1 with the window open but the user's desktop never ready (shell_check), on a VM that shows when it is
     # (shell_known): the session never started for the user. Seen 09/12/2026: the broker started a VM switched off
     # with its updates half done, the window opened on the welcome screen and Windows restarted 75 s later to finish
@@ -1504,6 +1507,11 @@ plain(){ printf '%s' "$1" | sed 's/<[^>]*>//g'; }
 # KEYBOARD_X: the manager shows a device whose keys are not the ones set, #270)
 kbd_set(){ KBNOW=$(otr_keyboard); setxkbmap "$KBNOW" 2>/dev/null && KBSET=$KBNOW
   setxkbmap -query 2>/dev/null | sed -n 's/^layout: *//p' > $OTR_KRUN/kiosk.kbd; }
+# KEYBOARD as the settings save it: <shown> <shown at the opening> <language saved>. Untouched with the language too: as
+# it was (empty = it follows the language). Otherwise what the field shows: empty when that is the language's own
+# layout, else the layout itself; so changing only the language never changes the keys under the fingers
+kbd_saved(){ if [ "$1" = "$2" ] && [ "$3" = "$(cfg LANGUAGE)" ]; then cfg KEYBOARD
+  elif [ "$1" = "$(otr_lang_kbd "$3")" ]; then echo ""; else echo "$1"; fi; }
 # --- updates of a device without a management folder: asked on its screen ----------------------------------------
 # With central settings (a management folder, the manager) the site decides and nothing is asked here. Without them
 # (the live system from the USB stick, an image of its own with site.conf only) nobody else decides: auto-update.sh

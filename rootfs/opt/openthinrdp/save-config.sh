@@ -111,7 +111,7 @@ declare -A V
 # --- the kiosk account (the settings dialog, the Wi-Fi page) may save only what its screen allows: with a PIN set, the
 # PIN typed (SETTINGS_PIN=, checked here, never stored; the dialog checks it too, but sudo lets the kiosk run this
 # without the dialog). The first start may answer its questions without one (language and keyboard, kind of setup,
-# anonymous data: region_open, and SETUP and ANON_STATS not stored yet). With central settings, nothing the
+# anonymous data: region_open, and SETUP and ANON_STATS while not chosen and no broker). With central settings, nothing the
 # management folder sets, and none of the keys that decide who controls the device, changes from here.
 KSEC="HOSTNAME CONFIG_SIGNED SIGN_PQ UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE_TO UPDATE_MAJOR UPDATE_HOURS SECURITY_UPDATES
   SETTINGS_PIN_SHA256 MGMT_SHARE MGMT_USER MGMT_PASSWORD DEVICE_GROUP REPORT_INTERVAL SSH SSH_PQ_ONLY REMOTE_SCREEN REMOTE_CONSENT
@@ -121,7 +121,9 @@ KSEC="HOSTNAME CONFIG_SIGNED SIGN_PQ UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE
 if [ -n "$KIOSK" ]; then
   KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$F" | tr -d = | grep -vx SETTINGS_PIN | sort -u)
   FIRST=1; for k in $KEYS; do case $k in
-    SETUP|ANON_STATS) ! grep -q "^$k=" "$OTR_CONF" 2>/dev/null || FIRST="" ;;
+    # only while the kiosk really asks them (its main loop): no broker yet, and not chosen by the device or its site
+    SETUP) [ -z "$(cfg BROKER)" ] && [ -z "$(setup_kind)" ] || FIRST="" ;;
+    ANON_STATS) [ -z "$(cfg BROKER)" ] && ! anon_decided || FIRST="" ;;
     LANGUAGE|KEYBOARD) region_open || FIRST="" ;;
     *) FIRST="" ;; esac; done
   if [ -z "$PRINT" ] && { [ -z "$KEYS" ] || [ -z "$FIRST" ]; }; then
