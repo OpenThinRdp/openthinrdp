@@ -3,7 +3,8 @@
 set -euo pipefail
 B=/build; S=$B/site
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq && apt-get install -y -qq live-build >/dev/null
+# squashfs-tools: the firmware squashfs and the checks of the ISO run here, not in the chroot (live-build has its own there)
+apt-get update -qq && apt-get install -y -qq live-build squashfs-tools >/dev/null
 # The stick keeps its settings on a partition of its own (persist.sh), and that needs the image mounted from a
 # partition: live-build's GPT for GRUB splits the image around efi.img, no partition holds all of it, live-boot
 # mounts the whole disk and the kernel then lets no partition of it be formatted or mounted. With GRUB as BIOS
