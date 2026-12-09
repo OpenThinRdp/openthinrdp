@@ -23,8 +23,22 @@ echo "deb [trusted=yes] file:$FWT/repo ./" > /etc/apt/sources.list.d/fwtest.list
 printf 'drv_a 16384 0 - Live 0x0\ndrv_b 16384 0 - Live 0x0\nsnd_sof_pci_intel_tgl 16384 0 - Live 0x0\nnouveau 16384 0 - Live 0x0\nplain 16384 0 - Live 0x0\n' > $FWT/modules
 cat > $FWT/bin/modinfo <<'EOF'
 #!/bin/bash
+# modinfo [-k VERSION] -F firmware MODULE...
+[ "$1" = -k ] && { [ "$2" = 6.12.0-otrtest ] || exit 1; shift 2; }
 [ "$1" = -F ] && [ "$2" = firmware ] || exit 1
-shift 2; for m in "$@"; do case $m in drv_a) echo aaa/a.bin ;; drv_b) echo 'bbb/b*.bin' ;; esac; done
+shift 2; for m in "$@"; do case $m in drv_a) echo aaa/a.bin ;; drv_b) echo 'bbb/b*.bin' ;; drv_dep) echo ccc/c.bin ;; esac; done
+EOF
+# modprobe -S VERSION -R ALIAS | --show-depends MODULE: the kernel of the installed system, as udev would resolve
+cat > $FWT/bin/modprobe <<'EOF'
+#!/bin/bash
+[ "$1" = -S ] && [ "$2" = 6.12.0-otrtest ] || exit 1
+case "$3 $4" in
+  "-R pci:v0000AAAAd00000001sv*") echo drv_a ;;
+  "-R usb:v0000BBBBp0002d*") echo drv_b ;;
+  "--show-depends drv_b") echo "insmod /lib/modules/6.12.0-otrtest/kernel/drv-dep.ko.xz"; echo "insmod /lib/modules/6.12.0-otrtest/kernel/drv_b.ko.xz" ;;
+  "--show-depends "*) echo "insmod /lib/modules/6.12.0-otrtest/kernel/$4.ko.xz" ;;
+  *) exit 1 ;;
+esac
 EOF
 cat > $FWT/bin/journalctl <<'EOF'
 #!/bin/bash
@@ -87,6 +101,30 @@ ok "apt_need_kb: nothing installed by measuring" '! dpkg -s firmware-ccc >/dev/n
 # an update installs no firmware from the package list (the hardware decides) and asks firmware.sh for what is missing
 ok "install.sh: no firmware from packages.list, the missing firmware through firmware.sh" 'grep -q "grep -v .\^firmware-" /src/management/publish/install.sh && grep -q "firmware.sh missing" /src/management/publish/install.sh && ! grep -q "Purge: " /src/management/publish/install.sh'
 ok "firmware: its timer enabled by the image and by an update" 'grep -q "openthinrdp-firmware.timer" /src/image/lb/hook.chroot && grep -q "openthinrdp-firmware.timer" /src/management/publish/install.sh && grep -q "^OnBootSec=5min" /src/rootfs/etc/systemd/system/openthinrdp-firmware.timer'
+
+# --- the end of the installation (preseed late_command): the disk got filesystem.squashfs only, so dpkg has every
+# firmware package and the disk none of their files; firmware.sh install takes from firmware.squashfs (here a folder)
+# what the hardware present uses. The devices from a fake /sys, resolved by the kernel of the installed system
+dpkg -i $FWT/repo/*.deb >/dev/null 2>&1
+mkdir -p $FWT/fwsq $FWT/sys/devices/pci0000:00/0000:00:02.0 $FWT/sys/devices/usb1/1-1 $FWT/sys/devices/platform/x
+printf 'pci:v0000AAAAd00000001sv*\n' > $FWT/sys/devices/pci0000:00/0000:00:02.0/modalias
+printf 'usb:v0000BBBBp0002d*\n' > $FWT/sys/devices/usb1/1-1/modalias
+printf 'platform:nothing-for-it\n' > $FWT/sys/devices/platform/x/modalias
+( cd / && tar -cf - usr/lib/firmware/aaa usr/lib/firmware/bbb usr/lib/firmware/ccc usr/lib/firmware/ddd usr/lib/firmware/keep usr/lib/firmware/intel ) | tar -C $FWT/fwsq -xf -
+rm -rf /usr/lib/firmware/aaa /usr/lib/firmware/bbb /usr/lib/firmware/ccc /usr/lib/firmware/ddd /usr/lib/firmware/keep /usr/lib/firmware/intel/sof
+[ -d /lib/modules/6.12.0-otrtest ] || { mkdir -p /lib/modules/6.12.0-otrtest; FWKV=1; }
+rm -f /var/lib/openthinrdp/firmware-trimmed; : > $OTR_EVENTS
+FW_SYS=$FWT/sys fw install $FWT/fwsq
+ok "install: the firmware of the devices present (and of what their drivers need) copied, FW_KEEP too" '[ -f "/usr/lib/firmware/aaa/with space.bin" ] && [ -f /usr/lib/firmware/bbb/b2.bin ] && [ -f /usr/lib/firmware/ccc/c.bin ] && [ -f /usr/lib/firmware/keep/k.bin ] && dpkg -s firmware-aaa firmware-bbb firmware-ccc firmware-keepme >/dev/null 2>&1'
+ok "install: the others left out of the disk and of dpkg" '[ ! -e /usr/lib/firmware/ddd/d.bin ] && [ ! -e /usr/lib/firmware/intel/sof/sof-tgl.ri ] && ! dpkg -s firmware-ddd >/dev/null 2>&1 && ! dpkg -s firmware-sof-signed >/dev/null 2>&1'
+ok "install: recorded (no trim again at the first start) and said" 'grep -qx "at the installation" /var/lib/openthinrdp/firmware-trimmed && grep -q "firmware: installed for this hardware: .*firmware-ccc.*; left out: .*firmware-ddd" $OTR_EVENTS'
+# no device seen (no /sys): nothing can be told, so everything is copied, as before 0.4.3
+dpkg -i $FWT/repo/*.deb >/dev/null 2>&1; rm -rf /usr/lib/firmware/ddd /usr/lib/firmware/aaa; mkdir -p $FWT/nosys
+FW_SYS=$FWT/nosys fw install $FWT/fwsq
+ok "install: hardware not told, every firmware copied, nothing removed" '[ -f /usr/lib/firmware/ddd/d.bin ] && [ -f /usr/lib/firmware/aaa/a.bin ] && dpkg -s firmware-ddd firmware-sof-signed >/dev/null 2>&1 && grep -q "the hardware could not be told at the installation" $OTR_EVENTS'
+ok "install: without the firmware squashfs it says so and stops" '! fw install $FWT/nothing-here >/dev/null 2>&1'
+[ -n "${FWKV:-}" ] && rm -rf /lib/modules/6.12.0-otrtest
+ok "the ISO: the firmware in a squashfs of its own, the installer copies the rest; the end of the installation takes what the hardware uses" 'grep -q "^lb chroot$" /src/image/lb/inside.sh && grep -q "config/rootfs/excludes" /src/image/lb/inside.sh && grep -q "live/firmware.squashfs" /src/image/lb/inside.sh && grep -q "in-target /opt/openthinrdp/firmware.sh install /mnt/otr-firmware" /src/image/lb/preseed.cfg.in && ! grep -q "^lb build$" /src/image/lb/inside.sh'
 
 # clean up: the rest of the suite runs on a "live system" without these packages
 dpkg --purge firmware-aaa firmware-bbb firmware-ccc firmware-ddd firmware-keepme firmware-sof-signed >/dev/null 2>&1

@@ -44,8 +44,10 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - A device without a management folder no longer offers, after an update installed another way, the older
   version it had found before it: the offer goes with the install.
 - **Only the firmware of its own hardware on the disk** (#271, found by @Mario-Geissler on a 4 GB IGEL): the ISO
-  keeps every firmware package for the live system (about 2 GB), but an installed device removes, once, those of
-  hardware it does not have, keeping what its drivers use and the firmware of USB network and Wi-Fi adapters. Firmware
+  keeps the firmware (1.1 GB, half of the system) in a file of its own, which the live system uses whole and the
+  installer does not copy to the disk: at the end of the installation it takes from it only the firmware of the
+  devices it finds and of USB network and Wi-Fi adapters. A device installed before removes, once, the firmware of
+  hardware it does not have. Firmware
   the kernel asks for later (new hardware, a disk moved to another PC) comes from the Debian mirror by itself, with
   an event; firmware an administrator removed by hand never comes back by itself. This replaces the repair of 0.4.2
   (#266), which brought back every firmware package of the image, also those removed by hand.

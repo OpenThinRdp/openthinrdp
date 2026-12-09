@@ -1,28 +1,34 @@
 #!/bin/bash
 # The firmware of THIS device's hardware on its disk, and no more (0.4.3, #271).
 #
-# The ISO carries every firmware package of Debian (about 2 GB unpacked), so the live system runs on any PC. Copied as
-# it is to a 4 GB flash disk that left little room, and the updates filled the rest (#271). So on an installed PC:
-#   - once, the firmware packages of hardware this device does not have are removed (trim), keeping those its
-#     drivers use and the network and USB adapter firmware of FW_KEEP (an adapter plugged in later needs its
-#     firmware to reach the network that would bring it);
+# The ISO carries every firmware package of Debian (1.1 GB unpacked, half of the system), so the live system runs on
+# any PC. Copied as it was to a 4 GB flash disk it left little room, and the updates filled the rest (#271). So:
+#   - the ISO keeps the firmware files in a squashfs of their own (live/firmware.squashfs, image/lb/inside.sh), which
+#     the installer does not copy; at the end of the installation (preseed late_command) "install" takes from it the
+#     packages the hardware of that device uses, plus the network and USB adapter firmware of FW_KEEP (an adapter
+#     plugged in later needs its firmware to reach the network that would bring it), and removes the others from
+#     dpkg's records;
+#   - a device installed before 0.4.3 removes, once, the firmware packages of hardware it does not have (trim);
 #   - from then on, when the kernel asks for firmware the disk does not have (hardware added later, a disk moved to
 #     another PC, a device installed from the 0.4.1 ISO whose installer removed the firmware, #266) its package comes
 #     from the Debian mirror, when there is a network and room on the disk;
 #   - firmware removed by hand (apt purge by an administrator) never comes back by itself.
 # Only packages called firmware-*, nothing else of the system.
 #
-# What the hardware uses: the firmware files the loaded drivers declare (modinfo -F firmware, the same list
-# initramfs-tools uses to put firmware in the initramfs), the files the kernel looked for and did not find since the
-# start (journal), and the families whose drivers declare nothing (FW_RULES). A file maps to its package through
-# $FW_MAP, written when the image is built (image/lb/hook.chroot, every firmware package installed) and brought up
-# to date here from dpkg: once a package is removed, dpkg forgets its files, the map does not.
+# What the hardware uses: the firmware files its drivers declare (modinfo -F firmware, the same list initramfs-tools
+# uses to put firmware in the initramfs), the files the kernel looked for and did not find since the start
+# (journal), and the families whose drivers declare nothing (FW_RULES). Its drivers: on a running system the modules
+# loaded; in the installer (whose own kernel loads few drivers, none for graphics) those the kernel of the installed
+# system would load for the devices present, from their modalias. A file maps to its package through $FW_MAP, written
+# when the image is built (image/lb/hook.chroot, every firmware package installed) and brought up to date here from
+# dpkg: once a package is removed, dpkg forgets its files, the map does not.
 #
-#   firmware.sh check     openthinrdp-firmware.timer: 5 minutes after the start (the drivers of what is plugged in are
-#                         loaded by then), then every hour while something is missing
-#   firmware.sh missing   only what is missing (install.sh of an update)
-#   firmware.sh map       the map from the packages installed (the image build)
-#   firmware.sh needed    the packages this hardware needs, one per line (diagnostics, the tests)
+#   firmware.sh check         openthinrdp-firmware.timer: 5 minutes after the start (the drivers of what is plugged
+#                             in are loaded by then), then every hour while something is missing
+#   firmware.sh missing       only what is missing (install.sh of an update)
+#   firmware.sh install DIR   the end of the installation, in the installed system: DIR is firmware.squashfs mounted
+#   firmware.sh map           the map from the packages installed (the image build)
+#   firmware.sh needed        the packages this hardware needs, one per line (diagnostics, the tests)
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/apt.sh"
 
@@ -30,9 +36,13 @@ FW_MAP=${FW_MAP:-$OTR_LIB/firmware.map}
 FW_BYHAND=${FW_BYHAND:-$OTR_LIB/firmware-by-hand}
 FW_TRIMMED=${FW_TRIMMED:-$OTR_LIB/firmware-trimmed}
 FW_MODULES=${FW_MODULES:-/proc/modules}
+FW_SYS=${FW_SYS:-/sys}
 FW_APT_HISTORY=${FW_APT_HISTORY:-/var/log/apt}
-# never removed by the trim: wired and Wi-Fi adapters on USB (Realtek, MediaTek, the old Atheros sticks) and the
-# small odds and ends of firmware-misc-nonfree (USB serial adapters, card readers)
+# FW_KVER: the kernel whose drivers count (install: the one of the installed system, not the installer's); empty =
+# the modules loaded now
+FW_KVER=${FW_KVER:-}
+# never removed: wired and Wi-Fi adapters on USB (Realtek, MediaTek, the old Atheros sticks) and the small odds and
+# ends of firmware-misc-nonfree (USB serial adapters, card readers)
 FW_KEEP=${FW_KEEP:-"firmware-realtek firmware-mediatek firmware-misc-nonfree firmware-ath9k-htc firmware-carl9170 firmware-linux-free"}
 # drivers that load firmware without declaring it (checked against Debian 13's kernel 6.12: none of the 494 files of
 # firmware-sof-signed, of the 32 of firmware-intel-sound or of the 21 of firmware-ti-connectivity is declared by any
@@ -49,13 +59,14 @@ FW_SAID=/run/openthinrdp-firmware-said
 fw_installed(){ dpkg-query -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' 2>/dev/null | awk '$1 == "installed" && $2 !~ /-installer$/ {print $2}'; }
 fw_is_installed(){ [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
 
-# fw_map_update [force]: "file package" for every file of the firmware packages installed now, over what the map knew:
-# a file now in another package (linux-firmware moves them between packages) takes its new one, files of packages
-# removed since stay. Only when dpkg changed since.
+# fw_map_update [force]: "file<TAB>package" (a tab: some file names hold spaces) for every file of the firmware
+# packages installed now, over what the map knew: a file now in another package (linux-firmware moves them between
+# packages) takes its new one, files of packages removed since stay. Only when dpkg changed since.
 fw_map_update(){
   [ "${1:-}" != force ] && [ -s "$FW_MAP" ] && [ "$FW_MAP" -nt /var/lib/dpkg/status ] && return 0
   local p f t; t=$(mktemp "$FW_MAP.XXXXXX") || return 1
   { for p in $(fw_installed); do
+      # (the names only: in the installer the files are not on the disk yet)
       dpkg-query -L "$p" 2>/dev/null | while IFS= read -r f; do
         [[ $f == */lib/firmware/?* ]] && [ ! -d "$f" ] || continue
         f=${f#*/lib/firmware/}; f=${f%.zst}; printf 'n\t%s\t%s\n' "${f%.xz}" "$p"
@@ -66,12 +77,23 @@ fw_map_update(){
   && chmod 644 "$t" && mv -f "$t" "$FW_MAP" || { rm -f "$t"; return 1; }
 }
 
+# fw_modules: the drivers of this hardware, one per line. With FW_KVER: every module that kernel would load for the
+# devices present (their modalias, as udev does it) and the modules those need; else the modules loaded now
+fw_modules(){
+  if [ -n "$FW_KVER" ]; then
+    find "$FW_SYS/devices" -name modalias -type f -exec cat {} + 2>/dev/null | sort -u \
+    | while IFS= read -r a; do modprobe -S "$FW_KVER" -R "$a" 2>/dev/null; done | sort -u \
+    | while IFS= read -r m; do echo "$m"; modprobe -S "$FW_KVER" --show-depends "$m" 2>/dev/null | sed -n 's|^insmod .*/\([^/]*\)\.ko.*|\1|p'; done \
+    | tr - _ | sort -u
+  else awk '{print $1}' "$FW_MODULES" 2>/dev/null; fi
+}
+
 # fw_needed: the firmware packages the hardware of this device uses, one per line
 fw_needed(){
   local mods m w i
-  mods=$(awk '{print $1}' "$FW_MODULES" 2>/dev/null | tr '\n' ' ')
-  { [ -n "${mods// /}" ] && modinfo -F firmware $mods 2>/dev/null | sed 's/^/f\t/'
-    journalctl -k -b -q --no-pager -o cat 2>/dev/null | sed -nE \
+  mods=$(fw_modules | tr '\n' ' ')
+  { [ -n "${mods// /}" ] && modinfo ${FW_KVER:+-k "$FW_KVER"} -F firmware $mods 2>/dev/null | sed 's/^/f\t/'
+    [ -n "$FW_KVER" ] || journalctl -k -b -q --no-pager -o cat 2>/dev/null | sed -nE \
       -e 's/.*Direct firmware load for ([^ ]+) failed.*/f\t\1/p' -e 's/.*firmware: failed to load ([^ ]+).*/f\t\1/p'
     # (read -a: a pattern of FW_RULES is never expanded against the files of the current folder)
     while read -r -a w; do
@@ -91,9 +113,28 @@ fw_needed(){
       $1 == "m" { if ($2 in want) { print $3; next } for (g in glob) if ($2 ~ g) { print $3; next } }' | sort -u
 }
 
+# fw_split: KEEP and DROP, the firmware packages installed that this hardware uses (or FW_KEEP has) and the others.
+# Nothing found in use at all means something is wrong (no module list, no device seen): then everything is kept.
+fw_split(){
+  local need p
+  KEEP=""; DROP=""; need=$(fw_needed)
+  for p in $(fw_installed); do
+    if [ -z "$need" ] || grep -qxF "$p" <<< "$need" || [[ " $FW_KEEP " == *" $p "* ]]; then KEEP="$KEEP $p"; else DROP="$DROP $p"; fi
+  done
+  [ -n "$need" ]
+}
+
+# fw_purge PACKAGES: removed with apt, which takes with them what depends on them (the firmware-linux* metapackages),
+# never anything else: checked first in apt's simulation
+fw_purge(){
+  local sim; sim=$(LC_ALL=C apt-get -s purge "$@" 2>/dev/null | awk '/^Purg /{print $2}' | grep -v '^firmware-')
+  [ -z "$sim" ] || { echo "apt would take more than firmware: $(echo $sim)"; return 1; }
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 purge -y -q "$@" >/dev/null 2>&1 || { echo "the removal failed"; return 1; }
+}
+
 # fw_byhand_update: the firmware packages an administrator removed by hand (apt with "Requested-By:" in its history,
-# that is through sudo; ours run as root from systemd) and did not install again since. Kept in a file of its own:
-# apt's history is rotated away after a year.
+# that is through sudo; ours run as root from systemd or the installer) and did not install again since. Kept in a
+# file of its own: apt's history is rotated away after a year.
 fw_byhand_update(){
   local f t; t=$(mktemp "$FW_BYHAND.XXXXXX") || return 1
   { [ -f "$FW_BYHAND" ] && sed 's/^/k /' "$FW_BYHAND"
@@ -144,35 +185,49 @@ fw_missing(){
   else fw_say failed "could not be installed:$have"; return 1; fi
 }
 
-# fw_trim: once, the firmware packages of hardware this device does not have go. Only on a PC installed from the
-# ISO: the live system keeps everything (it starts on any PC), the Raspberry Pi image has only the firmware of the Pi.
+# fw_trim: once, on a PC installed before 0.4.3 (with every firmware on its disk), the firmware packages of hardware
+# it does not have go. Only on a PC installed from the ISO: the live system keeps everything (it starts on any PC),
+# the Raspberry Pi image has only the firmware of the Pi. A disk installed by 0.4.3 or later did it at "install".
 fw_trim(){
   [ -f "$FW_TRIMMED" ] && return 0
   [ -f /etc/default/grub ] && [ -d /boot/grub ] || return 0
-  local need p drop="" kept="" before after sim
-  need=$(fw_needed)
-  # nothing at all from the drivers: something is wrong (no module list, a driver not loaded yet), nothing goes
-  [ -n "$need" ] || { fw_say trim "no firmware found in use, nothing removed"; return 0; }
-  for p in $(fw_installed); do
-    if grep -qxF "$p" <<< "$need" || [[ " $FW_KEEP " == *" $p "* ]]; then kept="$kept $p"; else drop="$drop $p"; fi
-  done
-  if [ -n "$drop" ]; then
-    # apt removes with them what depends on them, the firmware-linux* metapackages: never anything else
-    sim=$(LC_ALL=C apt-get -s purge $drop 2>/dev/null | awk '/^Purg /{print $2}' | grep -v '^firmware-')
-    [ -z "$sim" ] || { fw_say trim "nothing removed, apt would take more than firmware: $(echo $sim)"; return 1; }
+  local before r
+  fw_split || { fw_say trim "no firmware found in use, nothing removed"; return 0; }
+  if [ -n "$DROP" ]; then
     before=$(disk_free_kb /)
-    DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 purge -y -q $drop >/dev/null 2>&1 \
-      || { fw_say trim "the removal failed:$drop"; return 1; }
-    after=$(disk_free_kb /)
-    ev "firmware: only what this hardware uses is kept:$kept; removed:$drop ($(( (after - before) / 1024 )) MB freed)"
+    r=$(fw_purge $DROP) || { fw_say trim "nothing removed, $r:$DROP"; return 1; }
+    ev "firmware: only what this hardware uses is kept:$KEEP; removed:$DROP ($(( ($(disk_free_kb /) - before) / 1024 )) MB freed)"
   fi
-  { date '+%Y-%m-%d %H:%M:%S'; echo "kept:$kept"; echo "removed:$drop"; } > "$FW_TRIMMED"
+  { date '+%Y-%m-%d %H:%M:%S'; echo "kept:$KEEP"; echo "removed:$DROP"; } > "$FW_TRIMMED"
+}
+
+# fw_install DIR: the end of the installation, in the installed system (in-target). The disk has dpkg's records of
+# every firmware package, but none of their files (they stayed in firmware.squashfs, mounted at DIR): the files of
+# the packages this hardware uses come from there, the other packages are removed from the records. When the
+# hardware cannot be told (no device seen), every firmware file is copied, as before 0.4.3: a device that starts
+# without its firmware is worse than a full disk.
+fw_install(){
+  local src=$1 r
+  [ -d "$src/usr/lib/firmware" ] || { echo "firmware.sh install: no firmware in $src"; return 1; }
+  FW_KVER=$(ls -1 /lib/modules 2>/dev/null | sort -V | tail -1)
+  fw_map_update force
+  if ! fw_split; then KEEP="$KEEP$DROP"; DROP=""; ev "firmware: the hardware could not be told at the installation, every firmware copied"; fi
+  # dpkg's file names of the packages kept, as they are in the squashfs (/usr/lib/firmware, the image made them so)
+  dpkg-query -L $KEEP 2>/dev/null | sed -n 's|^/\(usr/\)\{0,1\}lib/firmware/|usr/lib/firmware/|p' | LC_ALL=C sort -u \
+    | while IFS= read -r f; do if [ -L "$src/$f" ] || [ -f "$src/$f" ]; then printf '%s\n' "$f"; fi; done > "$OTR_LIB/firmware.copy"
+  tar -C "$src" -cf - --verbatim-files-from -T "$OTR_LIB/firmware.copy" | tar -C / -xf - \
+    || { rm -f "$OTR_LIB/firmware.copy"; echo "firmware.sh install: the copy failed"; return 1; }
+  rm -f "$OTR_LIB/firmware.copy"
+  if [ -n "$DROP" ]; then r=$(fw_purge $DROP) || ev "firmware: at the installation, $r:$DROP"; fi
+  { date '+%Y-%m-%d %H:%M:%S'; echo "kept:$KEEP"; echo "removed:$DROP"; echo "at the installation"; } > "$FW_TRIMMED"
+  ev "firmware: installed for this hardware:$KEEP; left out:$DROP"
 }
 
 case "${1:-}" in
   map)     fw_map_update force ;;
   needed)  fw_map_update; fw_needed ;;
+  install) [ -n "${2:-}" ] || { echo "usage: $0 install <mounted firmware.squashfs>"; exit 2; }; fw_install "$2" ;;
   missing) otr_installed || exit 0; fw_map_update; fw_missing ;;
   check)   otr_installed || exit 0; fw_map_update; fw_missing; fw_trim ;;
-  *) echo "usage: $0 check | missing | map | needed"; exit 2 ;;
+  *) echo "usage: $0 check | missing | install DIR | map | needed"; exit 2 ;;
 esac

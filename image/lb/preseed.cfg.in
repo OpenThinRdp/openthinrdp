@@ -78,7 +78,19 @@ popularity-contest/participate boolean false
 # and grub-installer stops when it tries to remove it for grub-pc (the signed GRUB is a protected package). So with a
 # BIOS grub-installer is skipped (partman/early_command above) and here the EFI packages, useless without UEFI, are
 # removed, grub-pc comes from the medium and goes onto the disk the partitioning used.
+# First the firmware (0.4.3, #271): the installer copied filesystem.squashfs only, the firmware files are in
+# live/firmware.squashfs (image/lb/inside.sh). firmware.sh install, in the installed system, copies from it what the
+# hardware of this device uses and removes the other firmware packages from dpkg's records. The squashfs module is
+# loaded: the live installer used it for filesystem.squashfs.
 d-i preseed/late_command string \
+  if [ -f /cdrom/live/firmware.squashfs ]; then \
+    mkdir -p /target/mnt/otr-firmware; \
+    if mount -t squashfs -o loop,ro /cdrom/live/firmware.squashfs /target/mnt/otr-firmware; then \
+      in-target /opt/openthinrdp/firmware.sh install /mnt/otr-firmware; \
+      umount /target/mnt/otr-firmware; \
+    fi; \
+    rmdir /target/mnt/otr-firmware; \
+  fi; \
   if grep -q otr.dualboot /proc/cmdline; then mkdir -p /target/var/lib/openthinrdp; touch /target/var/lib/openthinrdp/.dualboot; fi; \
   if [ ! -d /sys/firmware/efi ]; then \
     DISK=$(debconf-get partman-auto/disk); \
