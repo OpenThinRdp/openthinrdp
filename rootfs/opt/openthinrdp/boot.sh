@@ -41,6 +41,11 @@ if [ "$(hostname)" = thinclient ]; then
 fi
 # (X no longer waits for the rename, as it did before 0.4.3: its key is for any name of the device, kiosk.sh)
 
+# a disk (nearly) full is said at every start, in the events the manager shows (#271): the updates wait for room
+# (lib/apt.sh), and before 0.4.3 a full disk ended in a black screen with nothing said anywhere
+. "$OTR/lib/apt.sh"
+disk_room 0 || ev "the disk is nearly full: $(( $(disk_free_kb /) / 1024 )) MB free, $OTR_DISK_RESERVE_MB MB are kept free; the updates wait until there is room"
+
 # network, DNS, time servers, updates, USB, SSH, keyboard
 "$OTR/apply.sh" boot
 

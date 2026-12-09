@@ -428,6 +428,12 @@ rm -rf $U/pkg-* $U/attempts-* $OTR_KRUN/openthinrdp-update-accepted /run/openthi
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf
 mkdir -p /tmp/share; release 0.3.0 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share: the site key is accepted" 'grep -q "^found 0.3.0 (share)" $U/status'
+# no room on the disk (#271): nothing downloaded, the reason in the status and once in the events, no attempt used up
+rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz; : > $OTR_EVENTS
+for i in 1 2; do OTR_DISK_RESERVE_MB=100000000 $OTR/auto-update.sh check /tmp/share; done
+ok "share: an update that does not fit waits, says why once, uses up no attempt" 'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status && [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] && [ ! -f $U/attempts-0.3.0 ] && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
+$OTR/auto-update.sh check /tmp/share
+ok "share: with room again it goes ahead" 'grep -q "^found 0.3.0 (share)" $U/status && [ ! -f $U/room-0.3.0 ]'
 rm -rf $U/pkg-* $U/attempts-*
 release 0.3.1 p@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share: a release copied by the manager (project key) is accepted" 'grep -q "^found 0.3.1 (share)" $U/status'
@@ -658,20 +664,9 @@ ok "debs of an update package on arm64: never an amd64 one" '[ "$(OTR_ARCH=arm64
 ok "install.sh takes the package list and the .deb files by architecture" 'grep -q "pkg_list \"\$ARCH\" packages.list" /src/management/publish/install.sh && grep -q "DEBS=\$(pkg_debs .)" /src/management/publish/install.sh && bash -n /src/management/publish/install.sh'
 rm -rf $PD /tmp/pl
 
-# --- #266: the firmware the installer of the 0.4.1 ISO removed comes back with the update (block 2a of install.sh,
-# with apt-get, debconf-set-selections and dpkg-query stand-ins)
-FWB=$(mktemp -d); mkdir -p /var/log/apt
-{ echo 'log(){ echo "$*"; }'; sed -n '/^# 2a)/,/^# 2) Debian/p' /src/management/publish/install.sh; } > $FWB/2a.sh
-printf '#!/bin/bash\necho "$*" >> %s/apt\n' $FWB > $FWB/apt-get; printf '#!/bin/bash\ncat >> %s/debconf\n' $FWB > $FWB/debconf-set-selections
-printf '#!/bin/bash\ncase "${@: -1}" in firmware-realtek) echo "installed 20260916-1~bpo13+1" ;; firmware-iwlwifi) echo "installed 20250410-2" ;; *) echo not-installed ;; esac\n' > $FWB/dpkg-query; chmod 755 $FWB/apt-get $FWB/debconf-set-selections $FWB/dpkg-query
-printf 'Start-Date: x\nCommandline: apt-get --yes purge firmware-iwlwifi firmware-realtek\nPurge: firmware-iwlwifi:amd64 (20260916-1~bpo13+1), firmware-nvidia-gsp-535.274.02:amd64 (535.274.02-1~bpo13+1), firmware-realtek:amd64 (20260916-1~bpo13+1), live-boot:all (1:20250225.1~bpo13+1)\nEnd-Date: x\n\nStart-Date: y\nPurge: firmware-atheros:amd64 (20250410-2)\nEnd-Date: y\n' > /var/log/apt/history.log.1
-gzip -f /var/log/apt/history.log.1; : > /var/log/apt/history.log
-PATH=$FWB:$PATH bash $FWB/2a.sh > $FWB/out
-ok "firmware removed by the 0.4.1 installer: back from trixie-backports, those missing or on the trixie version (mirror failed before), also from the rotated history" 'grep -qxF -e "-o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends -t trixie-backports firmware-iwlwifi firmware-nvidia-gsp-535.274.02" $FWB/apt && grep -q "firmware-ipw2x00/license/accepted boolean true" $FWB/debconf && grep -q "firmware-ivtv/license/accepted boolean true" $FWB/debconf'
-ok "firmware removed by the 0.4.1 installer: never a trixie firmware purged by hand, never another package" '! grep -q "firmware-atheros\|live-boot\|firmware-realtek" $FWB/apt'
-rm -f /var/log/apt/history.log*; : > $FWB/apt; PATH=$FWB:$PATH bash $FWB/2a.sh > $FWB/out
-ok "firmware removed by the 0.4.1 installer: on any other device nothing is done" '[ ! -s $FWB/apt ] && [ ! -s $FWB/out ]'
-rm -rf $FWB
+# --- the firmware of the device's own hardware and the room on the disk (0.4.3, #271): firmware.sh, lib/apt.sh.
+# It replaces block 2a of install.sh, the repair of #266, which put back every firmware of the image
+. /src/tests/firmware-tests.sh
 ok "the image: the installer removes no package from the disk, and the build checks it (#266)" 'grep -q "^sed -i .s/^diff chroot.packages.live chroot.packages.install |/true |/. \$M" /src/image/lb/inside.sh && grep -q "\[ ! -e binary/live/filesystem.packages-remove \] ||" /src/image/lb/inside.sh'
 ok "the image: lspci and lsusb for the hardware test and the diagnostics (#266)" 'pkg_list amd64 $PL | grep -qx pciutils && pkg_list arm64 $PL | grep -qx usbutils'
 ok "UPDATE_GITHUB must be owner/repository" '! check x "UPDATE_GITHUB=not a repo"'

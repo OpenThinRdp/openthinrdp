@@ -21,6 +21,7 @@
 # updates\versions\<version>.txt in the folder (the manager writes one for every version it publishes) or
 # LATEST.txt of the release v<version> on GitHub, signed as LATEST.txt is.
 . /opt/openthinrdp/lib/common.sh
+. "$OTR/lib/apt.sh"
 PROJECT_KEY=$OTR/keys/openthinrdp-release.asc
 SITE_KEY=$OTR_ETC/update-key.asc
 # their post-quantum halves (ML-DSA-65): checked when present on the device, see pq_check
@@ -199,13 +200,28 @@ N=$(cat "$W/attempts-$V" 2>/dev/null || echo 0)
 # at least 10 minutes between attempts: every event line starts report.sh, and without this pause the 3
 # attempts burned out in seconds (e.g. on a freshly installed device with apt busy)
 if [ "$N" -ge 1 ] && [ $(( $(date +%s) - $(stat -c %Y "$W/attempts-$V" 2>/dev/null || echo 0) )) -lt 600 ]; then exit 0; fi
+# Room on the disk (#271): a package of an older version still here goes first. Then the package must fit three
+# times over (the download, its unpacked copy, the files and packages it installs), with the reserve of lib/apt.sh
+# left free; its size is known from the management folder, from GitHub only once downloaded (50 MB until then).
+# Not enough: nothing downloaded, the reason in the status and once in the events, and tried again at every check.
+find "$W" -maxdepth 1 \( -name 'pkg-*' -o -name '*.tar.gz' -o -name '*.tar.gz.part' \) ! -name "pkg-$V" ! -name "$F" -exec rm -rf {} + 2>/dev/null
+room(){ # KB: fits, or the status says why
+  disk_room "$1" && { rm -f "$W/room-$V"; return 0; }
+  local m; m="SKIPPED $V: $(disk_short "$1") ($SRC)"; echo "$m" > $ST
+  [ -f "$W/room-$V" ] || { touch "$W/room-$V"; ev "software update $V waits: $(disk_short "$1")"; }
+  return 1; }
+SZ=51200; [ "$SRC" = share ] && SZ=$(( $(stat -c %s "$D/$F" 2>/dev/null || echo 52428800) / 1024 ))
+[ -f "$W/$F" ] && SZ=$(( $(stat -c %s "$W/$F") / 1024 ))
 # already here and whole (downloaded while waiting for the choice on the device): not again
 if [ ! -f "$W/$F" ] || [ "$(sha256sum < "$W/$F" | cut -c1-64)" != "$H" ]; then
+  room $(( SZ * 3 )) || exit 0
   get "$F" "$W/$F.part" || { rm -f "$W/$F.part"; echo "ERROR $V: download of $F failed ($SRC)" > $ST; exit 0; }
   if [ "$(sha256sum < "$W/$F.part" | cut -c1-64)" != "$H" ]; then
     rm -f "$W/$F.part"; echo "ERROR $V: package hash differs from LATEST.txt (incomplete copy?)" > $ST; exit 0; fi
   mv -f "$W/$F.part" "$W/$F"
 fi
+# downloaded: what it still needs, now that its size is known (the unpacked copy and the install)
+room $(( $(stat -c %s "$W/$F") / 1024 * 2 )) || exit 0
 rm -rf "$W/pkg-$V"; mkdir -p "$W/pkg-$V"
 tar -xzf "$W/$F" -C "$W/pkg-$V" || { echo "ERROR $V: package cannot be extracted" > $ST; exit 0; }
 # Major updates (a change to how a session connects or runs): LATEST.txt, signed, names the newest one in major=.

@@ -37,12 +37,12 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `RDP_GATEWAY` | | RD Gateway (Remote Desktop Gateway) for devices outside the office: `name[:port]`, 443 when no port. See [RD Gateway](#rd-gateway) |
 | `RDP_GATEWAY_USE` | `always` | `always` = every connection through the gateway; `detect` = a server on the local network straight, the others through the gateway |
 | `RDP_GFX` | `progressive,AVC420:off,AVC444:off` | `/gfx` options. Without a GPU on the server this keeps text pixel exact |
-| `RDP_KEYBOARD` | | keyboard layout id for Windows, e.g. `0x00000409`. Empty = taken from the X keyboard |
+| `RDP_KEYBOARD` | | keyboard layout id for Windows, e.g. `0x00000409`. Empty = taken from the keyboard of the device (`KEYBOARD`), which is right in almost every case: leave it empty unless Windows must use a layout different from the device's own. Set to the same layout as `KEYBOARD` it can make things worse, not better (with `de` on both, `Z` typed `y` and `=` could not be typed, #270) |
 | `MULTIMON` | `auto` | `auto` = every monitor when more than one is connected (`/multimon`), `off` = only the main one |
 | `DISPLAY_RESOLUTION` | `native` | `native` = what each monitor prefers, or `WIDTHxHEIGHT` (e.g. `1920x1080`) on every monitor that offers it; the others keep their own |
 | `DISPLAY_SCALE` | `auto` | size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale): `auto` = 200 on a monitor 3200 pixels wide or more (4K), 100 otherwise; or `100`, `125`, `150`, `175`, `200`. A `/scale` option in `RDP_EXTRA` wins for the remote desktop |
 | `RDP_EXTRA` | | extra xfreerdp3 options (letters, digits, `/:+,._=#-` and spaces only) |
-| `SESSION_THRESHOLD` | `10` | a session that ends within these seconds counts as a failed attempt |
+| `SESSION_THRESHOLD` | `10` | no longer used: a session counts as open once its desktop appeared on the screen (0.3.7, #222). Accepted so that older settings stay valid |
 | `SHUTDOWN_SECS` | `10` | after the user disconnects, switch off after these seconds (0 = never) |
 | `SESSION_BAR` | `off` | `on` = FreeRDP's bar at the top of the session, with a button that closes it (as a disconnect from Windows: the session stays open on the computer). Off: the session is left from Windows (Start > user > Disconnect or Sign out) |
 | `SESSION_CLOSE_KEY` | | a key combination that closes the session the same way, e.g. `Ctrl+Alt+Q`: Ctrl, Alt or Win (and Shift) with one key, not sent to Windows. Empty = none |

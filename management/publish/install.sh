@@ -16,42 +16,30 @@ for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh rootfs/opt/
   bash -n "$f" || { log "ERROR: syntax of $f"; exit 1; }
 done
 visudo -cqf rootfs/etc/sudoers.d/openthinrdp || { log "ERROR: sudoers file not valid"; exit 1; }
-# the helpers of the NEW version (package list and .deb files by architecture)
+# the helpers of the NEW version (package list and .deb files by architecture, room on the disk)
 . rootfs/opt/openthinrdp/lib/common.sh
+. rootfs/opt/openthinrdp/lib/apt.sh
 ARCH=$(otr_arch)
 # the keyboard of the device before the update, from the files still installed (4c)
 KB_BEFORE=$(cfg KEYBOARD)
 
 prog 15
-# 2a) the firmware the installer of the 0.4.1 ISO removed from the disk (#266): the Purge line of the apt history
-# names them, with the trixie-backports version the image had. They come back from trixie-backports, before step 2
-# below would install the older trixie ones of packages.list. Only those not back from trixie-backports yet (missing,
-# or the trixie one step 2 put there when the mirror failed), so nothing happens again
-# once they are back, and nothing on a device that never had that installation.
-FW=$(zcat -f /var/log/apt/history.log* 2>/dev/null | sed -n 's/^Purge: //p' | tr ',' '\n' \
-  | sed -n 's/^ *\(firmware-[a-z0-9.+-]*\):[a-z0-9]* ([^)]*~bpo[^)]*)$/\1/p' | sort -u \
-  | while read -r p; do case "$(dpkg-query -W -f '${db:Status-Status} ${Version}' "$p" 2>/dev/null)" in "installed "*~bpo*) ;; *) echo "$p" ;; esac; done | tr '\n' ' ')
-if [ -n "${FW// /}" ]; then
-  log "firmware removed by the installer of 0.4.1, installed again: $FW"
-  # two of them ask to accept their license, and refuse to install without a "yes" (which stops all the others):
-  # the image accepted them when it was built (live-build's chroot_firmware), the purge took the answer away
-  printf '%s\n' 'firmware-ivtv firmware-ivtv/license/accepted boolean true' \
-    'firmware-ipw2x00 firmware-ipw2x00/license/accepted boolean true' | debconf-set-selections
-  apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
-  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends -t trixie-backports $FW >/dev/null 2>&1 \
-    || log "WARNING: the firmware could not be installed (no Debian mirror?), next update: $FW"
-fi
-
 # 2) Debian packages the new version needs and that are missing (needs the Debian mirror). Those of this
 # architecture only: packages.list keeps the PC-only ones (GRUB, Intel drivers) and the Raspberry Pi ones apart.
+# Never the firmware of the list: which firmware a device has is up to its hardware (firmware.sh, step 5); taken
+# from the list, every update put back the firmware of hardware the device does not have (#271).
+# Only when they fit on the disk with room to spare (lib/apt.sh); otherwise at the next update.
 if [ -f packages.list ]; then
-  MISSING=$(pkg_list "$ARCH" packages.list | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
   if [ -n "${MISSING// /}" ]; then
-    log "installing missing packages: $MISSING"
-    apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
-    # without the recommended packages, as the image is built: wireguard-tools recommends wireguard-modules, which on
-    # a device without a Debian kernel package would bring a second kernel
-    DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends $MISSING >/dev/null 2>&1 || log "WARNING: some packages could not be installed: $MISSING"
+    apt_update
+    KB=$(apt_need_kb install --no-install-recommends $MISSING)
+    if [ -z "$KB" ]; then log "WARNING: apt refuses to install the missing packages (no Debian mirror?): $MISSING"
+    elif ! disk_room "$KB"; then log "WARNING: missing packages not installed, $(disk_short "$KB"): $MISSING"
+    else
+      log "installing missing packages: $MISSING"
+      apt_install $MISSING >/dev/null 2>&1 || log "WARNING: some packages could not be installed: $MISSING"
+    fi
   fi
 fi
 
@@ -71,8 +59,11 @@ if [ -n "$DEBS" ]; then
     { [ -z "$cur" ] || dpkg --compare-versions "$v" gt "$cur"; } && INST+=("$d")   # ./debs/...: a path for apt
   done
   if [ ${#INST[@]} -gt 0 ]; then
-    apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
-    if DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q "${INST[@]}" >/dev/null 2>&1; then log "installed: ${INST[*]}"
+    apt_update
+    # one that does not fit stops the update before any file of it is copied (auto-update.sh tries again later)
+    KB=$(apt_need_kb install "${INST[@]}")
+    [ -n "$KB" ] && ! disk_room "$KB" && { log "ERROR: $(disk_short "$KB") for ${INST[*]}"; exit 1; }
+    if apt_install "${INST[@]}" >/dev/null 2>&1; then log "installed: ${INST[*]}"
     else log "ERROR: installing ${INST[*]}"; exit 1; fi
   fi
 fi
@@ -151,13 +142,18 @@ fi
 prog 88
 # 5) services, rules and settings applied again
 systemctl daemon-reload
-systemctl enable openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1
+systemctl enable openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service openthinrdp-firmware.timer >/dev/null 2>&1
 # the screen of the kiosk from the next start of X on (0.4.3); the automatic login on tty1 not at the next boot, but
 # still there for the X session running now until step 6 or kiosk-after-session.sh moves it (otr_session_restart)
 systemctl enable openthinrdp-session.service >/dev/null 2>&1; systemctl disable getty@tty1.service >/dev/null 2>&1
 systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1
 udevadm control --reload; udevadm trigger --subsystem-match=input --action=change
 $OTR/security-updates.sh >/dev/null
+# the firmware this hardware uses and the disk lacks (0.4.3). It replaces the repair of 0.4.2 for the devices
+# installed from the 0.4.1 ISO (#266), which put back every firmware of the image: also the one of hardware the
+# device does not have, and the one an administrator had removed by hand (#271). The removal of the firmware of
+# other hardware, once, is up to openthinrdp-firmware.timer, from the next start
+$OTR/firmware.sh missing || log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
 $OTR/browser-policy.sh
 $OTR/apply.sh now
 # the live system on a stick written with an older image: the settings partition from this update on (persist.sh)

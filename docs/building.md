@@ -41,7 +41,10 @@ image/freerdp/build-debs.sh`, checked against `image/freerdp/SHA256SUMS.arm64`).
 See [image/site.example/README.md](../image/site.example/README.md). In short:
 
 - `build.conf`: `FIRMWARE` (`all`, the default: runs on any PC; `thinclient`: only the usual thin client firmware,
-  about 600 MB less), `INCLUDE_BROWSER`, installer language (`LOCALE`), `TIMEZONE`, `KEYBOARD`, `ADMIN_PASSWORD_HASH` (password
+  about 600 MB less, a smaller ISO). Both are fine for small disks: an installed device keeps only the firmware of its
+  own hardware ([hardware.md](hardware.md#drivers-all-of-debians)), so `all` no longer fills a 4 GB flash disk
+  (#271). With `thinclient`, firmware the image does not have cannot be found again for hardware added later.
+  `INCLUDE_BROWSER`, installer language (`LOCALE`), `TIMEZONE`, `KEYBOARD`, `ADMIN_PASSWORD_HASH` (password
   of `otradmin` for `su` in the Terminal of the settings dialog, from `mkpasswd -m yescrypt`; empty = SSH key only), `FREERDP_FROM` (`openthinrdp`, the
   default: FreeRDP with UDP, see [udp.md](udp.md); `backports`, `debian` or `site`), `AUTO_INSTALL`, and `MIRROR` /
   `MIRROR_SECURITY` (your own Debian mirror for a faster build, e.g. `https://mirrors.ustc.edu.cn/debian`; empty = the

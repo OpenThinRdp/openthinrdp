@@ -43,8 +43,18 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   reason in the log), as a settings file is.
 - A device without a management folder no longer offers, after an update installed another way, the older
   version it had found before it: the offer goes with the install.
-- The firmware put back by 0.4.2 (#266) is tried again from trixie-backports at the next update when the mirror was
-  not reachable the first time.
+- **Only the firmware of its own hardware on the disk** (#271, found by @Mario-Geissler on a 4 GB IGEL): the ISO
+  keeps every firmware package for the live system (about 2 GB), but an installed device removes, once, those of
+  hardware it does not have, keeping what its drivers use and the firmware of USB network and Wi-Fi adapters. Firmware
+  the kernel asks for later (new hardware, a disk moved to another PC) comes from the Debian mirror by itself, with
+  an event; firmware an administrator removed by hand never comes back by itself. This replaces the repair of 0.4.2
+  (#266), which brought back every firmware package of the image, also those removed by hand.
+- **Updates check the room on the disk first**: the software updates, the packages they bring, the firmware and
+  Debian's security updates install only when they fit with 150 MB left free; otherwise they wait, and the status
+  and the event log say how much room is missing, instead of filling the disk. A disk nearly full is reported at every
+  start, and the packages downloaded by apt are deleted once installed.
+- `RDP_KEYBOARD`: the documentation says to leave it empty unless Windows must use another layout than the device
+  (#270, by @Mario-Geissler).
 
 ## 0.4.2 (2026-12-08)
 

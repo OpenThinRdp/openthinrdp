@@ -13,6 +13,15 @@ the **complete Debian 13 kernel (Linux 6.12) with every driver module, and every
 Debian 13, or with the Ubuntu and Linux Mint releases of the same period, works the same here. Only an image you
 build yourself with `FIRMWARE=thinclient` keeps just the usual thin client firmware, to save about 600 MB.
 
+Once installed, a device keeps only the firmware **its own** hardware uses (0.4.3): about 5 minutes after the first
+start, the firmware packages of hardware it does not have are removed, once, keeping those its drivers use and the
+firmware of USB network and Wi-Fi adapters (Realtek, MediaTek, the older Atheros sticks) plus the small odds and ends
+of `firmware-misc-nonfree` (USB serial adapters, card readers). That leaves a few hundred MB instead of about 2 GB,
+which matters on a 4 GB flash disk (#271). Hardware added later (a PCIe card, a disk moved to another PC) is
+covered: when the kernel asks for firmware the disk does not have, its package comes from the Debian mirror (with a
+network and room on the disk; the event log says so, and the hardware works from the next start). Firmware an
+administrator removed by hand is never installed again by itself. The live system keeps everything.
+
 The quickest way to know: start the ISO **live** from a USB stick. Nothing is written to the disk, and the
 diagnostics (ℹ on the sign-in screen) show the network card, the address and whether the brokers answer.
 
