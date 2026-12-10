@@ -5,7 +5,12 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.4.3
+## 0.4.3 (2026-12-10)
+
+**Major update**: the screen starts in a new way (a systemd service instead of an automatic login), the password
+reaches FreeRDP through a pipe, the keyboard follows the language, and only the firmware of the device's own
+hardware stays on its disk. Devices with a management folder install it once the manager released it (manager 1.2.3,
+best to a group of pilot devices first); devices without one ask on their screen. Update the manager first.
 
 - **The keyboard of 0.4.0 to 0.4.2 was always American** (#270, found with @Mario-Geissler and @arnlav-dev): the start
   of X read the setting with the wrong shell and fell back to `us`, whatever `KEYBOARD` said. Fixed, with a test that
