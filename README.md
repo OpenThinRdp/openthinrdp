@@ -93,7 +93,7 @@ updates itself.
 
 | You need | |
 |---|---|
-| The device | any 64-bit x86 PC or thin client, UEFI (Secure Boot or not) or legacy BIOS, 2 GB of RAM, 8 GB of storage (none to run it live). TPM 2.0 optional ([hardware](docs/hardware.md)) |
+| The device | any 64-bit x86 PC or thin client, UEFI (Secure Boot or not) or legacy BIOS, 2 GB of RAM, 4 GB of storage (none to run it live). TPM 2.0 optional ([hardware](docs/hardware.md)) |
 | The Windows side | an RD Connection Broker (RDS session hosts or VDI), or any Windows PC, server or VM with Remote Desktop on (Pro, Enterprise, Education or Server): [Prepare the PC](docs/guides/pc-setup.md) checks and turns it on |
 
 ## How it compares

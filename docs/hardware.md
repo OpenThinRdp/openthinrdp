@@ -58,7 +58,7 @@ Outside our fleet OpenThinRDP already runs on 39 different models, among them:
 
 ## Ready for it: models that meet the requirements
 
-These common used thin clients have a 64-bit CPU, 2 GB of RAM or more and 8 GB of storage or more: everything
+These common used thin clients have a 64-bit CPU, 2 GB of RAM or more and 4 GB of storage or more: everything
 OpenThinRDP needs. Running one? A line in the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions/3)
 (model, how it went) moves it to the tables above.
 
@@ -69,7 +69,7 @@ OpenThinRDP needs. Running one? A line in the [discussions](https://github.com/O
 | Fujitsu Futro | S740, S940, S920 |
 | Lenovo, IGEL and others | ThinCentre M625q, IGEL UD3 (x86-64 models), any office mini PC |
 
-Some of them ship with less storage than 8 GB in their smallest version: run them live from a USB stick or put in a
+Some of them ship with less storage than 4 GB in their smallest version: run them live from a USB stick or put in a
 bigger module.
 
 ## Raspberry Pi and other processors

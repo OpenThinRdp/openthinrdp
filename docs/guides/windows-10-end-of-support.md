@@ -27,7 +27,7 @@ options are Windows 11 on supported hardware, or a Linux desktop.
 
 ## What you need
 
-- The old PC: 64-bit x86, 2 GB of RAM, 8 GB of disk; nearly every PC that ran Windows 10 qualifies
+- The old PC: 64-bit x86, 2 GB of RAM, 4 GB of disk; nearly every PC that ran Windows 10 qualifies
   ([hardware](../hardware.md)).
 - A Windows that accepts Remote Desktop: Windows 11 Pro, Enterprise or Education, Windows Server, or a Windows
   virtual machine. Windows Home cannot be connected to.
