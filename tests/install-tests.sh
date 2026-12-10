@@ -75,4 +75,10 @@ rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
 ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation" 'grep -q "echo \"\$id\" > \"\$OTR_LIB/device.id\"" $OTR/persist.sh'
 ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test mark (not shown again at the second start)" 'grep -q "^    for f in /etc/openthinrdp .* /var/lib/bluetooth /home/kiosk/.openthinrdp-selftest-shown; do" $OTR/persist.sh && grep -q "\$HOME/.openthinrdp-selftest-shown" $OTR/kiosk.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
+# --- install.sh (an update): never the Secure Boot chain on a PC started with a legacy BIOS (its installation removed
+# it, every update put it back); the restart of the kiosk by the update is not a start of the device
+IS=/src/management/publish/install.sh
+eval "$(grep '^efi_only(){' $IS)"
+ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a UEFI one keeps the list whole" '[ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed os-prober | INSTALL_EFI=/nonexistent efi_only | tr "\n" " ")" = "zstd os-prober " ] && mkdir -p $IT/efi && [ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed | INSTALL_EFI=$IT/efi efi_only | tr "\n" " ")" = "zstd shim-signed grub-efi-amd64-signed " ] && grep -q "grep -v .\^firmware-. | efi_only | while read -r p" $IS'
+ok "update: the kiosk restarted by an update does not log its start as the time from power on (the mark of this start made first)" 'a=$(grep -n "touch /run/openthinrdp/kiosk/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] && [ "$a" -lt "$b" ] && grep -q "\[ -e \"\$OTR_KRUN/kiosk.bootready\" \] ||" $OTR/kiosk.sh'
 rm -rf $IT

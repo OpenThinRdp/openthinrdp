@@ -89,6 +89,9 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   gives it, not only from the next sign-in screen.
 - A live stick no longer shows the hardware test again at its second start, and keeps the Bluetooth pairings made at
   its first one.
+- An update no longer puts the Secure Boot chain (`shim-signed`, `grub-efi-amd64-signed`) back on a PC started with a
+  legacy BIOS, whose installation removes it; and the restart of the screen during an update no longer counts as the
+  time from power on to the sign-in screen (a device updated from 0.3.x reported almost two minutes).
 - The installer no longer copies firmware files of its own onto the disk outside the packages, the microcode of the
   other CPU maker is removed, and the line the installer wrote in `/etc/fstab` for a CD drive is gone (it let the kiosk
   account mount a disc past the USB rules). The installer's file on the ISO no longer contains the hash of the

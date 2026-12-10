@@ -28,9 +28,12 @@ prog 15
 # architecture only: packages.list keeps the PC-only ones (GRUB, Intel drivers) and the Raspberry Pi ones apart.
 # Never the firmware of the list: which firmware a device has is up to its hardware (firmware.sh, step 5); taken
 # from the list, every update put back the firmware of hardware the device does not have (#271).
-# Only when they fit on the disk with room to spare (lib/apt.sh); otherwise at the next update.
+# Never the Secure Boot chain on a PC started with a legacy BIOS: its installation removed it (grub-pc boots it, the
+# preseed's late_command), and every update installed it again (0.4.3). Only when they fit on the disk with room to
+# spare (lib/apt.sh); otherwise at the next update. INSTALL_EFI: another /sys/firmware/efi, for the tests.
+efi_only(){ if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then cat; else grep -vxE 'shim-signed|grub-efi-amd64-signed'; fi; }
 if [ -f packages.list ]; then
-  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
   if [ -n "${MISSING// /}" ]; then
     apt_update
     KB=$(apt_need_kb install --no-install-recommends $MISSING)
@@ -82,6 +85,10 @@ bash $OTR/fix-owners.sh || log "fix-owners.sh failed (code $?)"
 # the directory of the files the kiosk writes for root (0.4.0): made at boot, made here too for the session that
 # restarts after this update without a new boot
 bash -c ". /opt/openthinrdp/lib/common.sh; otr_krun" || log "the directory of the kiosk could not be made"
+# the sign-in screen of this start was already there (an update installs on a device in use): the kiosk that restarts
+# must not count its own start as the time from power on to sign-in (from 0.3.x, whose kiosk kept that mark in /tmp,
+# a device logged "ready 110 s after power on" for the restart of the update, 0.4.3)
+[ -d /run/openthinrdp/kiosk ] && touch /run/openthinrdp/kiosk/kiosk.bootready
 # files of older versions that were renamed or dropped
 rm -f /etc/udev/rules.d/60-openthinrdp-link-up.rules   # 0.1.8: 90-openthinrdp-net.rules
 # 0.4.3: the screen of the kiosk is a service (openthinrdp-session.service, enabled in step 5), no longer the automatic
