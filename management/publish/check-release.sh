@@ -10,6 +10,7 @@
 # One line per check, "ok" or "FAIL" with what is wrong; exit 1 if anything failed. The site rebuilds itself every
 # 15 minutes and GitHub Pages serves for a few more: a FAIL of the site right after a release can be early, run it
 # again after 20 minutes.
+#   Also the line "Current release" at the top of README.md and README.it.md.
 # Needs: bash, curl, sha256sum, gpgv or sqv, openssl 3.5 or newer (ML-DSA), gh optional (Discussions, more requests).
 set -u
 V="" M="" ISO=""
@@ -92,6 +93,16 @@ if [ -n "$M" ]; then
   release OpenThinRdp/openthinrdp-manager "$M" LATEST.txt LATEST.txt.sig LATEST.txt.mldsa "openthinrdp-manager-$M.zip"
   main_ok OpenThinRdp/openthinrdp-manager "$M" ""
 fi
+
+# the line "Current release" at the top of the READMEs: search engines and AI assistants read the README, and they
+# keep GitHub's page of the releases weeks old
+echo "--- the READMEs"
+for f in README.md README.it.md; do
+  get "https://raw.githubusercontent.com/OpenThinRdp/openthinrdp/main/$f" "$T/$f" || { bad "$f not read"; continue; }
+  l=$(grep -m1 -i 'current release' "$T/$f")
+  [ -z "$V" ] || check "$f: the current release is $V" grep -qF ">OpenThinRDP $V</a>" <<<"$l"
+  [ -z "$M" ] || check "$f: the current manager is $M" grep -qF ">OpenThinRDP Manager $M</a>" <<<"$l"
+done
 
 echo "--- the site"
 for p in index.html changelog.html manager.html llms.txt llms-full.txt sitemap.xml; do get "$SITE/$p?$(date +%s)" "$T/site-$p" || bad "site: $p not read"; done
