@@ -20,18 +20,24 @@ itpkg otr-needs-live-config live-config
 fi_env(){ printf 'MODULES=dep\nupdate_initramfs=yes\n' > $IT/ir.conf
   printf '%s\n' 'UUID=1 / ext4 errors=remount-ro 0 1' '/dev/sr0        /media/cdrom0   udf,iso9660 user,noauto     0       0' '/dev/sdb1 /mnt/data ext4 defaults 0 2' > $IT/fstab
   printf 'processor : 0\nvendor_id : GenuineIntel\n' > $IT/cpuinfo; echo "BOOT_IMAGE=/vmlinuz root=UUID=1 otr.dualboot=1" > $IT/cmdline
-  rm -f $OTR_LIB/.dualboot; : > $OTR_EVENTS; }
-firun(){ FI_IRCONF=$IT/ir.conf FI_FSTAB=$IT/fstab FI_CPUINFO=$IT/cpuinfo FI_CMDLINE=$IT/cmdline FI_NO_INITRAMFS=1 $OTR/install-finish.sh "" "" >/dev/null 2>&1; }
+  printf '%s\n' 'GRUB_DEFAULT=0' 'GRUB_TIMEOUT=5' 'GRUB_DISTRIBUTOR=Debian' 'GRUB_CMDLINE_LINUX_DEFAULT="quiet"' '#GRUB_DISABLE_OS_PROBER=false' > $IT/grub
+  mkdir -p $IT/grubdir $IT/bin; printf '#!/bin/sh\necho ran >> %s/update-grub.ran\n' $IT > $IT/bin/update-grub; chmod +x $IT/bin/update-grub; rm -f $IT/update-grub.ran
+  rm -f $OTR_LIB/.dualboot $OTR_LIB/.grub-silent $OTR_LIB/.grub-dualboot; : > $OTR_EVENTS; }
+firun(){ PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir FI_IRCONF=$IT/ir.conf FI_FSTAB=$IT/fstab FI_CPUINFO=$IT/cpuinfo FI_CMDLINE=$IT/cmdline FI_NO_INITRAMFS=1 $OTR/install-finish.sh "" "" >/dev/null 2>&1; }
 dpkg -i $IT/repo/live-boot_1_all.deb $IT/repo/live-config_1_all.deb $IT/repo/live-config-systemd_1_all.deb $IT/repo/intel-microcode_1_all.deb $IT/repo/amd64-microcode_1_all.deb >/dev/null 2>&1
 fi_env; firun
 ok "install-finish: the live packages gone all at once, the microcode of the other maker (Intel CPU: the AMD one) gone, its own kept" '! dpkg -s live-boot >/dev/null 2>&1 && ! dpkg -s live-config >/dev/null 2>&1 && ! dpkg -s live-config-systemd >/dev/null 2>&1 && ! dpkg -s amd64-microcode >/dev/null 2>&1 && dpkg -s intel-microcode >/dev/null 2>&1'
 ok "install-finish: the CD line of the installer out of fstab, the rest as it was; the initramfs setting back; the dual boot mark; said" '! grep -q "^/dev/sr0" $IT/fstab && grep -q "^UUID=1 / ext4" $IT/fstab && grep -q "^/dev/sdb1 /mnt/data" $IT/fstab && grep -qx "update_initramfs=yes" $IT/ir.conf && grep -qx "MODULES=dep" $IT/ir.conf && [ -f $OTR_LIB/.dualboot ] && grep -q "installation: finished in" $OTR_EVENTS'
+ok "install-finish: the boot menu set at the installation (the first start silent too); alongside Windows the menu with Windows, one update-grub" 'grep -qx "GRUB_TIMEOUT=5" $IT/grub && grep -qx "GRUB_TIMEOUT_STYLE=menu" $IT/grub && grep -qx "GRUB_DISTRIBUTOR=OpenThinRDP" $IT/grub && grep -qx "GRUB_DISABLE_OS_PROBER=false" $IT/grub && grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=.quiet splash " $IT/grub && [ -f $OTR_LIB/.grub-silent ] && [ -f $OTR_LIB/.grub-dualboot ] && [ $(wc -l < $IT/update-grub.ran) = 1 ]'
 # a package of the system needs a live one: nothing removed (apt would take it along), said
 dpkg -i $IT/repo/live-config_1_all.deb $IT/repo/otr-needs-live-config_1_all.deb >/dev/null 2>&1
 fi_env; printf 'vendor_id : AuthenticAMD\n' > $IT/cpuinfo; echo "BOOT_IMAGE=/vmlinuz" > $IT/cmdline; firun
 ok "install-finish: never what apt would take along (a package needing a live one), said; AMD CPU: the Intel microcode goes; no dual boot mark" 'dpkg -s live-config >/dev/null 2>&1 && dpkg -s otr-needs-live-config >/dev/null 2>&1 && grep -q "not removed, apt would take otr-needs-live-config" $OTR_EVENTS && ! dpkg -s intel-microcode >/dev/null 2>&1 && [ ! -f $OTR_LIB/.dualboot ]'
+ok "install-finish: without Windows the boot menu hidden, no time to wait; boot.sh then has nothing left to do" 'grep -qx "GRUB_TIMEOUT=0" $IT/grub && grep -qx "GRUB_TIMEOUT_STYLE=hidden" $IT/grub && ! grep -q "^GRUB_DISABLE_OS_PROBER=false" $IT/grub && [ ! -f $OTR_LIB/.grub-dualboot ] && ( . $OTR/lib/common.sh; PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir grub_setup ) && [ $(wc -l < $IT/update-grub.ran) = 1 ] && grep -q "^  grub_setup$" $OTR/boot.sh && ! grep -q "GRUB_TIMEOUT" $OTR/boot.sh'
+ok "preseed: with a BIOS grub-pc goes in first, then install-finish.sh (its update-grub finds the boot loader in place)" 'b=$(grep -n "apt-install grub-pc" $PS | cut -d: -f1); f=$(grep -n "in-target /opt/openthinrdp/install-finish.sh" $PS | cut -d: -f1); [ -n "$b" ] && [ -n "$f" ] && [ "$b" -lt "$f" ]'
 ok "install-finish: the initramfs held while the packages go (update_initramfs=no), made once at the end" 'grep -q "s/^update_initramfs=.*/update_initramfs=no/" $OTR/install-finish.sh && grep -q "update-initramfs -u -k all" $OTR/install-finish.sh && [ $(grep -c "update-initramfs -u" $OTR/install-finish.sh) = 1 ]'
 dpkg --purge otr-needs-live-config live-config live-boot live-config-systemd intel-microcode amd64-microcode >/dev/null 2>&1
+rm -f $OTR_LIB/.dualboot $OTR_LIB/.grub-silent $OTR_LIB/.grub-dualboot
 
 # --- persist.sh import: the upper folder (rw) of a settings partition, onto a fake root
 mkrw(){ # DEVICE-ID-LINE (empty = no device.id, a stick before 0.4.3)
@@ -68,4 +74,5 @@ ok "import: no machine id and a name of its own: another machine, to be safe" 'g
 rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
 ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation" 'grep -q "echo \"\$id\" > \"\$OTR_LIB/device.id\"" $OTR/persist.sh'
+ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test mark (not shown again at the second start)" 'grep -q "^    for f in /etc/openthinrdp .* /var/lib/bluetooth /home/kiosk/.openthinrdp-selftest-shown; do" $OTR/persist.sh && grep -q "\$HOME/.openthinrdp-selftest-shown" $OTR/kiosk.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
 rm -rf $IT

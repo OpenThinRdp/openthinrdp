@@ -80,6 +80,15 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **A shorter end of the installation**: the startup image (initramfs) is made once instead of again for every live
   package the installer removed, and it is compressed with zstd again (the tool was missing, so it fell back to gzip:
   larger, slower to unpack at every start).
+- **The first start after the installation is silent too**: the boot menu (hidden, or with Windows when installed
+  alongside it) is set by the installation instead of at the first start, which showed the messages of the system
+  instead of the startup picture.
+- A virtual machine, whose devices need no firmware at all, keeps only the firmware of USB network adapters: it was
+  taken for hardware that could not be told and got all of it (1.1 GB).
+- The address under the name of the device on the sign-in screen follows the network: shown as soon as the network
+  gives it, not only from the next sign-in screen.
+- A live stick no longer shows the hardware test again at its second start, and keeps the Bluetooth pairings made at
+  its first one.
 - The installer no longer copies firmware files of its own onto the disk outside the packages, the microcode of the
   other CPU maker is removed, and the line the installer wrote in `/etc/fstab` for a CD drive is gone (it let the kiosk
   account mount a disc past the USB rules). The installer's file on the ISO no longer contains the hash of the

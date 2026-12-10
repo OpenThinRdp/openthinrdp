@@ -77,19 +77,8 @@ fi
 # built with the silent command line (/etc/default/raspi-extra-cmdline) and keeps Debian's initramfs (MODULES=most:
 # the SD card, USB disk and display drivers are all there, whatever the board boots from)
 if [ -f /etc/default/grub ] && [ -d /boot/grub ]; then
-  # direct and silent boot: no GRUB menu, no kernel or systemd messages, the splash until the login form
-  if [ ! -f "$OTR_LIB/.grub-silent" ]; then
-    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
-    grep -q '^GRUB_TIMEOUT_STYLE' /etc/default/grub || echo 'GRUB_TIMEOUT_STYLE=hidden' >> /etc/default/grub
-    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0"/' /etc/default/grub
-    update-grub 2>/dev/null && touch "$OTR_LIB/.grub-silent"
-  fi
-  # installed alongside Windows (the installer's "alongside Windows" entry): the menu stays, 5 s, with Windows in it
-  if [ -f "$OTR_LIB/.dualboot" ] && [ ! -f "$OTR_LIB/.grub-dualboot" ]; then
-    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/; s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=menu/; s/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=OpenThinRDP/; /^#*GRUB_DISABLE_OS_PROBER=/d' /etc/default/grub
-    echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
-    update-grub 2>/dev/null && touch "$OTR_LIB/.grub-dualboot"
-  fi
+  # the boot menu: silent, or with Windows (lib/common.sh; done at the installation since 0.4.3, here for the others)
+  grub_setup
   # initramfs with the drivers of THIS machine only (on a thin client 137 MB -> 18 MB, a few seconds less of
   # boot from eMMC). It has to happen on the device, not in the image. The graphics and wired network drivers in
   # use go in explicitly so the splash and an early network keep working. Never a Wi-Fi driver: nothing uses it

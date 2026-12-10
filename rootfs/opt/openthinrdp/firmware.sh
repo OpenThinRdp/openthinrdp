@@ -88,10 +88,11 @@ fw_modules(){
   else awk '{print $1}' "$FW_MODULES" 2>/dev/null; fi
 }
 
-# fw_needed: the firmware packages the hardware of this device uses, one per line
+# fw_needed [MODULES]: the firmware packages the hardware of this device uses, one per line (MODULES: what fw_modules
+# gave, when it was already asked: in the installer that takes a modprobe per device)
 fw_needed(){
   local mods m w i
-  mods=$(fw_modules | tr '\n' ' ')
+  mods=$(if [ -n "${1:-}" ]; then printf '%s\n' "$1"; else fw_modules; fi | tr '\n' ' ')
   { [ -n "${mods// /}" ] && modinfo ${FW_KVER:+-k "$FW_KVER"} -F firmware $mods 2>/dev/null | sed 's/^/f\t/'
     [ -n "$FW_KVER" ] || journalctl -k -b -q --no-pager -o cat 2>/dev/null | sed -nE \
       -e 's/.*Direct firmware load for ([^ ]+) failed.*/f\t\1/p' -e 's/.*firmware: failed to load ([^ ]+).*/f\t\1/p'
@@ -114,14 +115,17 @@ fw_needed(){
 }
 
 # fw_split: KEEP and DROP, the firmware packages installed that this hardware uses (or FW_KEEP has) and the others.
-# Nothing found in use at all means something is wrong (no module list, no device seen): then everything is kept.
+# No driver found at all means something is wrong (no module list, no device seen): then everything is kept. Drivers
+# found and none of them using firmware is a real answer: a virtual machine (e1000, virtio, bochs, hyperv_fb), which
+# keeps FW_KEEP only (before 0.4.3 counted as "cannot be told": all of the 1.1 GB copied onto its disk).
 fw_split(){
-  local need p
-  KEEP=""; DROP=""; need=$(fw_needed)
+  local mods need p
+  KEEP=""; DROP=""; mods=$(fw_modules)
+  [ -n "$mods" ] || { for p in $(fw_installed); do KEEP="$KEEP $p"; done; return 1; }
+  need=$(fw_needed "$mods")
   for p in $(fw_installed); do
-    if [ -z "$need" ] || grep -qxF "$p" <<< "$need" || [[ " $FW_KEEP " == *" $p "* ]]; then KEEP="$KEEP $p"; else DROP="$DROP $p"; fi
+    if grep -qxF "$p" <<< "$need" || [[ " $FW_KEEP " == *" $p "* ]]; then KEEP="$KEEP $p"; else DROP="$DROP $p"; fi
   done
-  [ -n "$need" ]
 }
 
 # fw_purge PACKAGES: removed with apt, which takes with them what depends on them (the firmware-linux* metapackages),
@@ -192,7 +196,7 @@ fw_trim(){
   [ -f "$FW_TRIMMED" ] && return 0
   [ -f /etc/default/grub ] && [ -d /boot/grub ] || return 0
   local before r
-  fw_split || { fw_say trim "no firmware found in use, nothing removed"; return 0; }
+  fw_split || { fw_say trim "no driver found, nothing removed"; return 0; }
   if [ -n "$DROP" ]; then
     before=$(disk_free_kb /)
     r=$(fw_purge $DROP) || { fw_say trim "nothing removed, $r:$DROP"; return 1; }

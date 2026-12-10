@@ -280,6 +280,27 @@ wait_update(){ local i; for ((i = 0; i < 180; i++)); do updating || return 0; sl
 # an installed system that boots its own initramfs (not the live system of the ISO): GRUB on a PC, the firmware
 # partition of the Raspberry Pi image (raspi-firmware copies every new initramfs there)
 otr_installed(){ { [ -f /etc/default/grub ] && [ -d /boot/grub ]; } || [ -f /boot/firmware/config.txt ]; }
+# grub_setup: the boot menu of a PC installed from the ISO, once. Direct and silent: no menu, no kernel or systemd
+# messages, the splash until the sign-in screen. Installed alongside Windows (the installer's entry of that name, the
+# mark $OTR_LIB/.dualboot): the menu stays, 5 s, with Windows in it. One update-grub for both; a failed one is tried
+# again at the next start. Since 0.4.3 at the end of the installation (install-finish.sh: the first start is silent
+# too, before it showed the messages of systemd) and at boot (boot.sh: a PC installed before). OTR_GRUB: the tests.
+grub_setup(){ local g=${OTR_GRUB:-/etc/default/grub} m="" k
+  [ -f "$g" ] && [ -d "${OTR_GRUB_DIR:-/boot/grub}" ] || return 0
+  if [ ! -f "$OTR_LIB/.grub-silent" ]; then
+    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' "$g"
+    grep -q '^GRUB_TIMEOUT_STYLE' "$g" || echo 'GRUB_TIMEOUT_STYLE=hidden' >> "$g"
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0"/' "$g"
+    m=.grub-silent
+  fi
+  if [ -f "$OTR_LIB/.dualboot" ] && [ ! -f "$OTR_LIB/.grub-dualboot" ]; then
+    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/; s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=menu/; s/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=OpenThinRDP/; /^#*GRUB_DISABLE_OS_PROBER=/d' "$g"
+    echo 'GRUB_DISABLE_OS_PROBER=false' >> "$g"
+    m="$m .grub-dualboot"
+  fi
+  [ -n "$m" ] || return 0
+  update-grub >/dev/null 2>&1 || return 1
+  for k in $m; do touch "$OTR_LIB/$k"; done; }
 # architecture of this device: amd64 on a PC, arm64 on a Raspberry Pi (OTR_ARCH: the tests)
 otr_arch(){ echo "${OTR_ARCH:-$(dpkg --print-architecture 2>/dev/null)}"; }
 # the packages of a package list (image/lb/packages.list) for one architecture: what is between "#if ARCHITECTURES

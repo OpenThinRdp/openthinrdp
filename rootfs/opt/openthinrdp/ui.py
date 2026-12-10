@@ -1073,6 +1073,11 @@ def tick():
     clk.set_text(time.strftime('%H:%M')); dt.set_text(today()); return True
 tick(); GLib.timeout_add_seconds(10, tick)
 tr = Gtk.Box(spacing=dp(10), halign=Gtk.Align.END, valign=Gtk.Align.START, margin=dp(22))
+# the name of the device and its address (--info "name  ·  address", bottom left): the address kept current with the
+# network below. At the start the form is often drawn before DHCP has answered: it showed no address until the next
+# sign-in screen (0.4.3)
+di = Gtk.Label(label=A.info, xalign=0) if A.info else None
+di_host = (A.info or '').split('  ·  ')[0]
 # the network, left of them, kept current: cable, Wi-Fi with its name and bars, or none (red). Pressed: the Wi-Fi
 # page (exit 8; kiosk.sh asks the PIN of the settings first). --t-net = "cable|Wi-Fi|no network|no address"
 if A.t_net:
@@ -1086,6 +1091,7 @@ if A.t_net:
         txt = tn[0] if k == 'wired' else ('%s · %s' % (tn[1], ssid) if ssid else tn[1]) if k == 'wifi' else tn[2]
         if k != 'none' and not ip: txt += ' · ' + tn[3]
         nlb.set_text(txt); nb.set_tooltip_text(ip or txt)
+        if di: di.set_text(di_host + ('  ·  ' + ip if ip else ''))
         down = k == 'none' or not ip
         ctx = nb.get_style_context(); (ctx.add_class if down else ctx.remove_class)('down')
         # on the red pill the icon is always white (also on light background colours, where it is dark otherwise)
@@ -1102,8 +1108,8 @@ bl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(8), halign=Gtk.Ali
 if A.web:
     wb = Gtk.Button(label=A.web); wb.get_style_context().add_class('webbtn'); wb.set_can_focus(False)
     wb.connect('clicked', lambda *_: leave(7)); wb.set_halign(Gtk.Align.START); bl.pack_start(wb, False, False, 0)
-if A.info:
-    di = Gtk.Label(label=A.info, xalign=0); di.get_style_context().add_class('device'); bl.pack_start(di, False, False, 0)
+if di:
+    di.get_style_context().add_class('device'); bl.pack_start(di, False, False, 0)
 ov.add_overlay(bl)
 pw = corner_button('power', A.t_power or 'Power', None)
 pop = Gtk.Popover(); pop.set_relative_to(pw); pop.set_position(Gtk.PositionType.TOP)

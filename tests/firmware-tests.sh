@@ -35,6 +35,7 @@ cat > $FWT/bin/modprobe <<'EOF'
 case "$3 $4" in
   "-R pci:v0000AAAAd00000001sv*") echo drv_a ;;
   "-R usb:v0000BBBBp0002d*") echo drv_b ;;
+  "-R pci:v0000EEEEd00000001sv*") echo plain ;;
   "--show-depends drv_b") echo "insmod /lib/modules/6.12.0-otrtest/kernel/drv-dep.ko.xz"; echo "insmod /lib/modules/6.12.0-otrtest/kernel/drv_b.ko.xz" ;;
   "--show-depends "*) echo "insmod /lib/modules/6.12.0-otrtest/kernel/$4.ko.xz" ;;
   *) exit 1 ;;
@@ -118,6 +119,11 @@ FW_SYS=$FWT/sys fw install $FWT/fwsq
 ok "install: the firmware of the devices present (and of what their drivers need) copied, FW_KEEP too" '[ -f "/usr/lib/firmware/aaa/with space.bin" ] && [ -f /usr/lib/firmware/bbb/b2.bin ] && [ -f /usr/lib/firmware/ccc/c.bin ] && [ -f /usr/lib/firmware/keep/k.bin ] && dpkg -s firmware-aaa firmware-bbb firmware-ccc firmware-keepme >/dev/null 2>&1'
 ok "install: the others left out of the disk and of dpkg" '[ ! -e /usr/lib/firmware/ddd/d.bin ] && [ ! -e /usr/lib/firmware/intel/sof/sof-tgl.ri ] && ! dpkg -s firmware-ddd >/dev/null 2>&1 && ! dpkg -s firmware-sof-signed >/dev/null 2>&1'
 ok "install: recorded (no trim again at the first start) and said" 'grep -qx "at the installation" /var/lib/openthinrdp/firmware-trimmed && grep -q "firmware: installed for this hardware: .*firmware-ccc.*; left out: .*firmware-ddd" $OTR_EVENTS'
+# a virtual machine: devices seen, their drivers use no firmware at all; only FW_KEEP (before: all of it copied)
+dpkg -i $FWT/repo/*.deb >/dev/null 2>&1; rm -rf /usr/lib/firmware/aaa /usr/lib/firmware/bbb /usr/lib/firmware/ccc /usr/lib/firmware/ddd /usr/lib/firmware/keep /usr/lib/firmware/intel/sof
+mkdir -p $FWT/vmsys/devices/pci0000:00/0000:00:03.0; printf 'pci:v0000EEEEd00000001sv*\n' > $FWT/vmsys/devices/pci0000:00/0000:00:03.0/modalias
+: > $OTR_EVENTS; FW_SYS=$FWT/vmsys fw install $FWT/fwsq
+ok "install: a virtual machine (drivers found, none using firmware) keeps FW_KEEP only" '[ -f /usr/lib/firmware/keep/k.bin ] && [ ! -e /usr/lib/firmware/aaa/a.bin ] && [ ! -e /usr/lib/firmware/ddd/d.bin ] && dpkg -s firmware-keepme >/dev/null 2>&1 && ! dpkg -s firmware-aaa >/dev/null 2>&1 && ! dpkg -s firmware-sof-signed >/dev/null 2>&1 && grep -q "firmware: installed for this hardware: firmware-keepme; left out: " $OTR_EVENTS && ! grep -q "could not be told" $OTR_EVENTS'
 # no device seen (no /sys): nothing can be told, so everything is copied, as before 0.4.3
 dpkg -i $FWT/repo/*.deb >/dev/null 2>&1; rm -rf /usr/lib/firmware/ddd /usr/lib/firmware/aaa; mkdir -p $FWT/nosys
 FW_SYS=$FWT/nosys fw install $FWT/fwsq

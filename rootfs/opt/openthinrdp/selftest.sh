@@ -29,7 +29,7 @@ body(){
   local mem; mem=$(awk '/^MemTotal/{printf "%.1f", $2/1048576}' /proc/meminfo)
   if awk -v m="$mem" 'BEGIN{exit !(m < 1.8)}'; then r FAIL "Memory" "$mem GB (2 GB needed)"; else r OK "Memory" "$mem GB"; fi
   local disk; disk=$(lsblk -dnbo NAME,SIZE,TRAN,TYPE 2>/dev/null | awk '$4=="disk" && $3!="usb" && $1!~/^(loop|sr|zram)/ && $1!~/(boot[0-9]|rpmb)$/ {printf "%s %.0f GB%s; ", $1, $2/1e9, ($3? " "$3 : "")}')
-  if [ -z "$disk" ]; then r WARN "Internal disk" "none found (fine for the live system, 8 GB needed to install)"; else r OK "Internal disk" "${disk%; }"; fi
+  if [ -z "$disk" ]; then r WARN "Internal disk" "none found (fine for the live system, 4 GB needed to install)"; else r OK "Internal disk" "${disk%; }"; fi
   if [ -e /dev/tpmrm0 ] || [ -e /dev/tpm0 ]; then r OK "TPM" "$(rd /sys/class/tpm/tpm0/tpm_version_major | sed 's/^2$/2.0/;s/^1$/1.2/') (secrets kept in it)"
   else r OK "TPM" "none (optional: the device works the same)"; fi
   echo; echo "### Graphics and screens"
