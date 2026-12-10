@@ -103,6 +103,8 @@ best to a group of pilot devices first); devices without one ask on their screen
   administrator password (the image has it already), and a line the installer ignored is fixed.
 - `RDP_KEYBOARD`: the documentation says to leave it empty unless Windows must use another layout than the device
   (#270, by @Mario-Geissler).
+- The log of an update on a device whose system files were owned by the kiosk account (fixed since 0.3.11) no longer
+  shows `tr: write error: Broken pipe`: harmless, the files were given back to root all the same.
 
 ## 0.4.2 (2026-12-08)
 

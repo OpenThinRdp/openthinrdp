@@ -1825,8 +1825,10 @@ ok "remote screen: a blue frame on every screen while it is on, clicks going thr
 # kiosk owns by design left alone; a second run changes nothing
 id kiosk >/dev/null 2>&1 || useradd -M kiosk
 mkdir -p /home/kiosk; chown kiosk: /home/kiosk /etc/shells /usr/bin/su /var/log/openthinrdp/events.log; chmod 755 /usr/bin/su
-$OTR/fix-owners.sh
+# run as the update runs it: in a systemd service, SIGPIPE ignored (a pipe into grep -q wrote "Broken pipe" in its log)
+( trap '' PIPE; $OTR/fix-owners.sh ) 2>/tmp/fix-owners.err
 ok "fix-owners: system files of the kiosk back to root, su set-user-ID again, its home and events.log left (#239)" '[ "$(stat -c %u:%g /etc/shells)" = 0:0 ] && [ "$(stat -c %u:%a /usr/bin/su)" = 0:4755 ] && [ "$(stat -c %U /home/kiosk)" = kiosk ] && [ "$(stat -c %U /var/log/openthinrdp/events.log)" = kiosk ] && grep -q "owned by the kiosk account given back to root" $OTR_EVENTS'
+ok "fix-owners: nothing on its error output with SIGPIPE ignored, the list read without a pipe" '[ ! -s /tmp/fix-owners.err ] && grep -q "^was(){ grep -qzxF -- \"\$1\" \"\$L\"; }" $OTR/fix-owners.sh'
 n1=$(grep -c "given back to root" $OTR_EVENTS); $OTR/fix-owners.sh
 # (a /src owned by uid 1000, the kiosk here, is mounted read-only: found every time, the only file then)
 ok "fix-owners: nothing to do the second time, no event" '[ "$(grep -c "given back to root" $OTR_EVENTS)" = "$n1" ] || { [ "$(stat -c %u /src)" = "$(id -u kiosk)" ] && tail -1 $OTR_EVENTS | grep -q "given back to root: 1 (ISO"; }'
