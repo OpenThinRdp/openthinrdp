@@ -4,7 +4,7 @@
 #   docker run --rm -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh
 set -u
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq >/dev/null && apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata >/dev/null 2>&1
+apt-get update -qq >/dev/null && apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth >/dev/null 2>&1
 # software updates are fetched from local files: no test ever talks to GitHub
 export OTR_UPDATE_BASE_URL=file:///tmp/otr-release
 # and no test sends anonymous counts (report.sh starts stats.sh): to a closed local port
@@ -21,6 +21,13 @@ id kiosk >/dev/null 2>&1 || useradd -M kiosk; otr_krun
 PASS=0; FAIL=0
 ok(){ if eval "$2"; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1"; fi; }
 T=$(mktemp)
+# kiosk.sh sourced in a subshell: its functions and its state as the kiosk has them, nothing run (main runs only when
+# the file itself is run), without set -u as the kiosk runs. The functions a test replaces are defined after it
+kload(){ set +u; . $OTR/kiosk.sh; }
+# kiosk.sh and its parts (0.4.3: lib/kiosk-*.sh, the code split by what it does) as one text, for the tests that read
+# the code: a line looked for is found in whichever part it went to, and counts and ranges stay as in one file
+KSH=/tmp/kiosk-all.sh; cat $OTR/kiosk.sh $OTR/lib/kiosk-*.sh > $KSH
+ok "kiosk.sh loads its five parts, which nothing else loads; they hold functions only" '[ "$(grep -cE "^\. /opt/openthinrdp/lib/kiosk-(x|rdp|session|settings|update)\.sh$" $OTR/kiosk.sh)" = 5 ] && [ "$(ls $OTR/lib/kiosk-*.sh | wc -l)" = 5 ] && ! grep -rlE "lib/kiosk-[a-z]+\.sh" $OTR --include=*.sh --include=*.py | grep -vx "$OTR/kiosk.sh" | grep -q . && ( for f in $OTR/lib/kiosk-*.sh; do bash -c "before=\$(compgen -v); . \"\$1\"; [ \"\$(compgen -v | grep -vxE \"before|PIPESTATUS\")\" = \"\$(printf \"%s\n\" \"\$before\" | grep -vxE \"before|PIPESTATUS\")\" ]" _ "$f" || exit 1; done )'
 
 # --- layers: device > site > defaults
 ok "default when nothing set" '[ "$(cfg TRANSPORT)" = auto ]'
@@ -73,7 +80,7 @@ ok "French accepted" 'check x "LANGUAGE=fr"'
 ok "language files: the reader gives every text exactly as running the file did, for every language of the image" '( for f in $OTR/lang/*.sh; do keys=$(grep -oE "^[LV]_[A-Z0-9_]+" $f); a=$( ( . $f; for k in $keys; do printf "%s=%s\n" "$k" "${!k}"; done ) | md5sum); b=$( ( OTR_LANG_KEYS=(); otr_lang_read $OTR/lang/en.sh; otr_lang_read $f keys; for k in $keys; do printf "%s=%s\n" "$k" "${!k}"; done ) | md5sum); [ "$a" = "$b" ] || { echo "differs: $f"; exit 1; }; done )'
 printf 'L_SIGNIN="a $(touch /tmp/otr-pwn1) `touch /tmp/otr-pwn2` \$HOME \\"q\\""\nPATH="/nowhere"\nL_NOT_A_KEY="x"\nL_CONNECT=$(touch /tmp/otr-pwn3)\nOTR="/tmp"\n' > /tmp/otr-evil.sh
 ok "language files: \$(...) and backticks stay text, nothing runs, no other variable is set, keys outside en.sh are ignored" '( OTR_LANG_KEYS=(); otr_lang_read $OTR/lang/en.sh; otr_lang_read /tmp/otr-evil.sh keys; [ "$L_SIGNIN" = "a \$(touch /tmp/otr-pwn1) \`touch /tmp/otr-pwn2\` \$HOME \"q\"" ] && [ "$PATH" != /nowhere ] && [ "$OTR" = /opt/openthinrdp ] && [ -z "${L_NOT_A_KEY+x}" ] && [ "$L_CONNECT" != "" ] ) && ! ls /tmp/otr-pwn* >/dev/null 2>&1'
-ok "every language of the image names itself (L_LANG_NAME) and has its days and months on the sign-in screen; the list of the settings comes from the files" '( for f in $OTR/lang/*.sh; do c=$(basename $f .sh); grep -q "^L_LANG_NAME=\"..*\"$" $f || { echo "no L_LANG_NAME: $c"; exit 1; }; [ $c = en ] || grep -q "^ *\(DAYS = {\)\?.$c.: (" $OTR/ui.py || { echo "missing in ui.py: $c"; exit 1; }; otr_langs | grep -qx $c || exit 1; done; [ "$(otr_lang_name de)" = Deutsch ] && grep -q "done < <(otr_langs)" $OTR/kiosk.sh && ! grep -q "local -a LNV=(en " $OTR/kiosk.sh )'
+ok "every language of the image names itself (L_LANG_NAME) and has its days and months on the sign-in screen; the list of the settings comes from the files" '( for f in $OTR/lang/*.sh; do c=$(basename $f .sh); grep -q "^L_LANG_NAME=\"..*\"$" $f || { echo "no L_LANG_NAME: $c"; exit 1; }; [ $c = en ] || grep -q "^ *\(DAYS = {\)\?.$c.: (" $OTR/ui.py || { echo "missing in ui.py: $c"; exit 1; }; otr_langs | grep -qx $c || exit 1; done; [ "$(otr_lang_name de)" = Deutsch ] && grep -q "done < <(otr_langs)" $KSH && ! grep -q "local -a LNV=(en " $KSH )'
 mkdir -p $OTR_LIB/lang; sed 's/^L_LANG_NAME=.*/L_LANG_NAME="Esperanto"/; s/^L_SIGNIN=.*/L_SIGNIN="Ensaluti"/' $OTR/lang/en.sh > $OTR_LIB/lang/eo.sh; cp $OTR/lang/it.sh $OTR_LIB/lang/it.sh
 ok "a language of the management folder: in the list as not signed, accepted by LANGUAGE, its texts used; the same bytes as the image's is signed" '[ "$(otr_lang_file eo)" = $OTR_LIB/lang/eo.sh ] && ! otr_lang_signed eo && otr_lang_signed it && otr_lang_signed de && otr_langs | grep -qx eo && [ "$(otr_lang_name eo)" = Esperanto ] && check x "LANGUAGE=eo" && ! check x "LANGUAGE=e1" && ( printf "LANGUAGE=eo\n" > $OTR_CONF; otr_lang; [ "$L_SIGNIN" = Ensaluti ] && [ "$L_CONNECT" = Connect ] )'
 printf 'LANGUAGE=xx\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
@@ -91,8 +98,12 @@ ok "language check: a command, \$( ), backticks, a variable refused, nothing run
 ok "language check: a bare quote, a control character, markup other than <b> <small> <code> refused" 'lcb "line 2: a \" not written as \\\" (the text would end there)" "L_SIGNIN=\"a\" \"b\"" && lcb "line 2: a control character" "L_SIGNIN=\"a$(printf "\033")[31mb\"" && lcb "line 2: markup <img src=x onerror=y> not allowed (only <b>, <small>, <code>)" "L_SIGNIN=\"<img src=x onerror=y>\"" && lcb "line 2: markup <a not allowed (only <b>, <small>, <code>)" "L_SIGNIN=\"x <a\"" && lc "L_SIGNIN=\"<b>a</b> <small>b</small> <code>c</code> \\\"q\\\" 50%% %s\"" >/dev/null'
 ok "language check: the name of the language missing refused" '( N="# no name"; lcb "the line L_LANG_NAME=\"...\" with the name of the language is missing" "L_SIGNIN=\"x\"" )'
 K=$(grep -m1 -oE '^L_[A-Z0-9_]+="[^"]*%s' $OTR/lang/en.sh | cut -d= -f1)
-ok "language check: keys this version does not have and texts with other %s are only notes, the file is taken" 'o=$(lc "L_NOT_A_KEY=\"x\"" "$K=\"no place for the name\"") && [ "$o" = "$(printf "keys this version does not have, ignored: L_NOT_A_KEY\ntexts kept in English (not the same %%s as English): %s" "$K")" ]'
+ok "language check: keys this version does not have and texts with other %s are only notes, the file is taken" 'o=$(lc "L_NOT_A_KEY=\"x\"" "$K=\"no place for the name\"") && [ "$o" = "$(printf "keys this version does not have, ignored: L_NOT_A_KEY\ntexts kept in English (not the same %%s as English, or a %% that is not %%s, %%d or %%%%): %s" "$K")" ]'
 ok "language files: a text with other %s than English is not read, the English one stays (no printf of a wrong text)" '( OTR_LANG_KEYS=(); otr_lang_read $OTR/lang/en.sh; e=${!K}; printf "%s\n" "$K=\"no place for the name\"" > $LC/xx.sh; otr_lang_read $LC/xx.sh keys; [ "${!K}" = "$e" ] )'
+# 0.4.3: the texts with a %s are formats of printf: any other % in them (50% off, %x) printed garbage or ate the value
+ok "language files: a format with a % that is not %s, %d or %% is kept in English, as a note; 50%% stays a text" '( OTR_LANG_KEYS=(); otr_lang_read $OTR/lang/en.sh; e=${!K}; printf "%s\n" "$K=\"%s at 50% off\"" > $LC/xx.sh; otr_lang_read $LC/xx.sh keys; [ "${!K}" = "$e" ] && printf "%s\n" "$K=\"%s at 50%% off\"" > $LC/xx.sh && otr_lang_read $LC/xx.sh keys && [ "${!K}" = "%s at 50%% off" ] ) && o=$(lc "$K=\"%x %s\"") && [ "$o" = "$(printf "texts kept in English (not the same %%s as English, or a %% that is not %%s, %%d or %%%%): %s" "$K")" ] && ! otr_pct_bad "a %s b %d c %%" && otr_pct_bad "%s 50% off" && otr_pct_bad "%x"'
+# every text the kiosk gives printf as its format has a %s or %d in English (else a translation is not checked as one)
+ok "kiosk: every text used as a printf format has a %s or %d in English" '( otr_lang_read $OTR/lang/en.sh; for k in $(grep -oE "printf (-v [a-zA-Z_]+ )?\"\\\$L_[A-Z0-9_]+\"" $KSH | grep -oE "L_[A-Z0-9_]+" | sort -u); do [[ ${!k} == *%[sd]* ]] || { echo "$k"; exit 1; }; done )'
 rm -rf $LC; unset -f lc lcb
 # report.sh: the copy from the folder, with its own checks and signature, and the removal of a file gone. The helpers of
 # report.sh as they are (take, once, signed_ok); only the signature itself stands in (a .sig next to the file)
@@ -136,7 +147,7 @@ mkdir -p /tmp/fakejc && printf '#!/bin/sh\ncase "$*" in *"-p err"*) printf "%%s\
 ST2=$(PATH=/tmp/fakejc:$PATH $OTR/selftest.sh 2>/dev/null)
 ok "selftest.sh: the kernel errors listed under their count, each once, MAC and IP addresses taken out" 'echo "$ST2" | grep -qF "**Kernel errors**: 3 since boot" && [ "$(echo "$ST2" | grep -c "NIC hang, mac <mac>")" = 1 ] && echo "$ST2" | grep -qF "nfs: server <ip> not responding" && ! echo "$ST2" | grep -qE "3c:52:82|10\.1\.2\.3"'
 rm -rf /tmp/fakejc
-ok "hardware report: a problem or missing firmware opens an issue, all well a post in Show and tell of the Discussions" 'grep -qF "grep -qE '"'"'^- \`FAIL\`|^- \`WARN\` \*\*Missing firmware\*\*'"'"' \$f" $OTR/kiosk.sh && grep -qF "issues/new?labels=hardware-report" $OTR/kiosk.sh && grep -qF "discussions/new?category=show-and-tell" $OTR/kiosk.sh'
+ok "hardware report: a problem or missing firmware opens an issue, all well a post in Show and tell of the Discussions" 'grep -qF "grep -qE '"'"'^- \`FAIL\`|^- \`WARN\` \*\*Missing firmware\*\*'"'"' \$f" $KSH && grep -qF "issues/new?labels=hardware-report" $KSH && grep -qF "discussions/new?category=show-and-tell" $KSH'
 # no folder, updates from the folder: refused without an account, accepted with the account only in the credentials
 # file (devices converted from another system have no MGMT_USER), as found on a production device (#97)
 ok "no folder and no account: folder updates refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
@@ -208,8 +219,19 @@ printf '%s\n' '22 1 8:2 / / rw - ext4 /dev/sda2 rw' '23 22 8:1 / /boot/firmware 
 ok "the USB disk of the system is found, a stick in /media is not" '[ "$(USB_DEVBLOCK=$UT/devblock USB_MOUNTINFO=$UT/mountinfo usb_system_ids)" = 1234:0006 ]'
 printf '%s\n' '22 1 8:34 / / rw - ext4 /dev/sdc2 rw' > $UT/mountinfo
 ok "a system on a disk that is not USB: no USB device to keep" '[ -z "$(USB_DEVBLOCK=$UT/devblock USB_MOUNTINFO=$UT/mountinfo usb_system_ids)" ]'
-ok "the kiosk never passes the disk of the system, also when listed in USB_REDIRECT" '( eval "$(sed -n "/^usb_opt(){/,/^}/p" $OTR/kiosk.sh)"; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ echo 1234:0006; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:abcd:0001" ] )'
-ok "USB_LOCAL keeps a device on the thin client, also listed in USB_REDIRECT, and is checked like it" '( eval "$(sed -n "/^usb_opt(){/,/^}/p" $OTR/kiosk.sh)"; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006 abcd:0001\nUSB_LOCAL=ABCD:0001\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:1234:0006" ] ) && ! check x "USB_LOCAL=12:34" && check x "USB_LOCAL=ABCD:0001,1234:5678"'
+ok "the kiosk never passes the disk of the system, also when listed in USB_REDIRECT" '( kload; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ echo 1234:0006; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:abcd:0001" ] )'
+ok "USB_LOCAL keeps a device on the thin client, also listed in USB_REDIRECT, and is checked like it" '( kload; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ :; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006 abcd:0001\nUSB_LOCAL=ABCD:0001\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:1234:0006" ] ) && ! check x "USB_LOCAL=12:34" && check x "USB_LOCAL=ABCD:0001,1234:5678"'
+# 0.4.3: the smart card readers of the tree given (USB_SYS), never passed whole even when listed; a * in USB_REDIRECT
+# is a word, not the names of the files where the kiosk runs
+echo 0004 > $UT/1-4/idProduct
+# as in /sys/bus/usb/devices, the interfaces (1-4:1.0) sit next to the devices, not only inside them
+for i in $UT/*/*:*; do ln -sfn "$i" "$UT/${i##*/}"; done
+ok "USB: the smart card readers are the ones of USB_SYS, and never passed whole even when listed" '[ "$(USB_SYS=$UT usb_scard_ids)" = "1234:0004 " ] && ( kload; USB_SYS=$UT; CAMID=""; USBFILTER=""; usb_all_ids(){ :; }; usb_system_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0004 abcd:0001\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:abcd:0001" ] )'
+ok "helpers that write into a variable of the caller: also with the names they use inside (usb_up d, usb_node n, usb_idv v, frdp_key o, rx_bytesv s)" '( kload; echo 3 > $UT/1-4/busnum; echo 7 > $UT/1-4/devnum; d=""; n=""; v=""; o=""; s=""; usb_up d "$UT/1-4/1-4:1.0" && [ "$d" = "$UT/1-4/1-4:1.0/.." ] && usb_node n "$UT/1-4" && [ "$n" = /dev/bus/usb/003/007 ] && usb_idv v "$UT/1-4" && [ "$v" = 1234:0004 ] && frdp_key o /etc/hostname && [ -n "$o" ] && rx_bytesv s && [[ $s =~ ^[0-9]+$ ]] ); r=$?; rm -f $UT/1-4/busnum $UT/1-4/devnum; [ $r = 0 ]'
+ok "USB: a * in USB_REDIRECT is not expanded to the files of the folder the kiosk runs in" '( kload; d=$(mktemp -d); cd $d; touch 1234:9999; CAMID=""; USBFILTER=""; usb_all_ids(){ :; }; usb_system_ids(){ :; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=*\n" > $OTR_CONF; o=$(usb_opt); cd /; rm -rf $d; [ "$o" = "/usb:auto" ] )'
+# the ids of a /usb option in both forms (0.4.3: the one of USB_MODE=list was not read): the sound card of a device
+# passed whole is never the one of the session
+ok "USB: the ids of a /usb option, auto and list form, and the sound card of a device passed whole is not used" '[ "$(usb_opt_ids "/usb:auto,id:1111:2222#aaaa:0001,filter:03")" = "1111:2222 aaaa:0001" ] && [ "$(usb_opt_ids "/usb:id:aaaa:0001#bbbb:0002")" = "aaaa:0001 bbbb:0002" ] && [ -z "$(usb_opt_ids /usb:auto)" ] && AS=$(mktemp -d) && mkdir -p $AS/card0 $AS/card1 && echo aaaa:0001 > $AS/card0/usbid && echo HEADSET > $AS/card0/id && touch $AS/card0/pcm0c $AS/card0/pcm0p && echo cccc:0003 > $AS/card1/usbid && echo CAM > $AS/card1/id && touch $AS/card1/pcm0c && [ "$(USB_ASOUND=$AS usb_sound_card c "/usb:id:aaaa:0001")" = CAM ] && [ "$(USB_ASOUND=$AS usb_sound_card c /usb:auto)" = HEADSET ] && ! USB_ASOUND=$AS usb_sound_card p "/usb:id:aaaa:0001" && rm -rf $AS'
 : > /etc/openthinrdp/openthinrdp.conf; rm -rf "$UT"
 printf 'NETMODE=Statico\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53\n' > "$T"
 ok "static alias normalized" '$OTR/save-config.sh "$T" --print 2>&1 | grep -qx "NETMODE=static"'
@@ -428,6 +450,12 @@ rm -rf $U/pkg-* $U/attempts-* $OTR_KRUN/openthinrdp-update-accepted /run/openthi
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf
 mkdir -p /tmp/share; release 0.3.0 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share: the site key is accepted" 'grep -q "^found 0.3.0 (share)" $U/status'
+# no room on the disk (#271): nothing downloaded, the reason in the status and once in the events, no attempt used up
+rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz; : > $OTR_EVENTS
+for i in 1 2; do OTR_DISK_RESERVE_MB=100000000 $OTR/auto-update.sh check /tmp/share; done
+ok "share: an update that does not fit waits, says why once, uses up no attempt" 'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status && [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] && [ ! -f $U/attempts-0.3.0 ] && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
+$OTR/auto-update.sh check /tmp/share
+ok "share: with room again it goes ahead" 'grep -q "^found 0.3.0 (share)" $U/status && [ ! -f $U/room-0.3.0 ]'
 rm -rf $U/pkg-* $U/attempts-*
 release 0.3.1 p@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share: a release copied by the manager (project key) is accepted" 'grep -q "^found 0.3.1 (share)" $U/status'
@@ -477,8 +505,19 @@ unset OTR_UPDATE_TAG_URL; rm -rf /tmp/otr-tags /tmp/r
 dummy(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: all\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" > $d/DEBIAN/control; dpkg-deb -b $d "$2" >/dev/null; }
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh; dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
+echo "0.3.0 0.2.9 " > /run/openthinrdp-update-offer; echo notes > /run/openthinrdp-update-notes
 $OTR/auto-update.sh install 0.3.1 downgrade
 ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
+ok "an install done: the offer waiting for the screen (of before it) is gone" '[ ! -f /run/openthinrdp-update-offer ] && [ ! -f /run/openthinrdp-update-notes ]'
+# the kiosk never asks for an offer that is not newer than the version running (installed another way meanwhile)
+uq(){ rm -f $OTR_KRUN/openthinrdp-update-declined; ( kload; otr_lang_read "$OTR/lang/en.sh"; ui(){ echo ASKED; return ${UQRC:-0}; }; ev(){ echo "EV $*"; }; update_install(){ echo "INSTALL $1"; }
+  echo "$1 0.2.0 $2" > /run/openthinrdp-update-offer; : > /run/openthinrdp-update-notes; update_question ) 2>/dev/null; }
+rm -f $OTR_KRUN/openthinrdp-update-declined $OTR_KRUN/openthinrdp-update-accepted
+ok "kiosk: an offer of an older or the same version as the one running is never asked, a newer one is" '[ -z "$(uq 0.3.0)" ] && [ -z "$(uq 0.3.1 0.3.0)" ] && [ "$(uq 0.3.2 | head -1)" = ASKED ] && [ "$(uq 0.10.0 0.4.0 | head -1)" = ASKED ]'
+# 0.4.3: no screen to ask on (ui gives UI_NONE, 125): a normal update installs as after 30 s without an answer, a major
+# one is not installed until the next start; never read as "not now" or as a yes
+ok "kiosk: without a screen a normal update installs, a major one waits for the next start" 'o=$(UQRC=125 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2" && [ ! -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=125 uq 0.3.2 0.3.0) && ! echo "$o" | grep -q INSTALL && echo "$o" | grep -q "^EV software update 0.3.2 (major) not installed: nobody can be asked" && [ -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=0 uq 0.3.2) && ! echo "$o" | grep -q INSTALL && o=$(UQRC=70 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2"'
+rm -f /run/openthinrdp-update-offer /run/openthinrdp-update-notes $OTR_KRUN/openthinrdp-update-declined
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 darch(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" "$2" > $d/DEBIAN/control; dpkg-deb -b $d "$3" >/dev/null; }
@@ -614,6 +653,8 @@ OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM
 ok "branding with a manifest: a picture with another sha256 than listed is refused" '! cmp -s $B/logo.png /tmp/otr-b.png && grep -q "logo of the management folder REJECTED (common): not the file the signed manifest lists" $OTR_EVENTS'
 cp /tmp/otr-a.png $BM/config/branding/logo.png; OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM
 ok "branding with a manifest: the listed picture taken; listed and missing, it stays" 'cmp -s $B/logo.png /tmp/otr-a.png && rm $BM/config/branding/logo.png && OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM && cmp -s $B/logo.png /tmp/otr-a.png'
+{ cat /tmp/otr-b.png; echo c; } > $BM/config/branding/logo.png; OTR_CENTRAL_MODE=sig OTR_SIGN_KEY=/nonexistent $OTR/branding.sh sync $BM   # another file: a refusal is said once per file
+ok "branding with signing required and no manifest yet: a picture without its signature is refused (as a settings file), the one in use stays" 'cmp -s $B/logo.png /tmp/otr-a.png && grep -q "logo of the management folder REJECTED (common): not signed with the key of the site" $OTR_EVENTS'
 $OTR/branding.sh sync $BM; rm -rf $BM /tmp/otr-a.png /tmp/otr-b.png
 ok "branding: the picture is checked and used from a copy of root, not read twice from the folder" 'grep -qF "cp \"\$m/\$rel\" \"\$P/\$f.png\"" $OTR/branding.sh && grep -qF "png_ok \"\$src\"" $OTR/branding.sh'
 unset -f mt mtnew sgn put mkman cc
@@ -632,7 +673,9 @@ rm -rf $U/pkg-* $U/attempts-*; echo 0.4.0 > $OTR_LIB/update-version; mv $OTR_LIB
 ok "major update, no management folder: offered on the device as a major one" 'grep -q "asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.4.2 0.4.0 0.4.1" ]'
 mv /tmp/cc2 $OTR_LIB/central-common.conf; rm -rf $U/pkg-* $U/attempts-* /run/openthinrdp-update-offer /run/openthinrdp-update-notes /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
-ok "kiosk: the update question only without central settings, at every sign-in round; the form redrawn for an offer" 'grep -q "^managed(){ \[ -s \"\$OTR_LIB/central-common.conf\" \]; }" $OTR/kiosk.sh && grep -q "^  managed || \[" $OTR/kiosk.sh && grep -A2 "^while true; do" $OTR/kiosk.sh | grep -q "^  update_question" && grep -q "OTR_CONF\" /run/openthinrdp-update-offer" $OTR/kiosk.sh'
+# the update question only without central settings, at every round of the sign-in loop; the sign-in screen drawn again
+# when an offer comes (form_sig: what the screen showing was drawn from, the watcher compares)
+ok "kiosk: the update question only without central settings, at every sign-in round; the form redrawn for an offer" '( kload; mv $OTR_LIB/central-common.conf /tmp/cc.m 2>/dev/null; ! managed && echo x=1 > $OTR_LIB/central-common.conf && managed; r=$?; rm -f $OTR_LIB/central-common.conf; mv /tmp/cc.m $OTR_LIB/central-common.conf 2>/dev/null; [ $r = 0 ] ) && sed -n "/^start_update_check(){/,/^}/p" $KSH | grep -q "^  managed || \[ \"\$u\" = off \] && return 0" && sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qx "    update_question" && ( kload; rm -f /run/openthinrdp-update-offer; a=$(form_sig); echo "0.9.9 0.4.3" > /run/openthinrdp-update-offer; b=$(form_sig); rm -f /run/openthinrdp-update-offer; [ "$a" != "$b" ] && [ -n "$a" ] )'
 
 # --- packages by architecture (lib/common.sh): the package list and the .deb files of an update package
 PL=/src/image/lb/packages.list
@@ -647,20 +690,11 @@ ok "debs of an update package on arm64: never an amd64 one" '[ "$(OTR_ARCH=arm64
 ok "install.sh takes the package list and the .deb files by architecture" 'grep -q "pkg_list \"\$ARCH\" packages.list" /src/management/publish/install.sh && grep -q "DEBS=\$(pkg_debs .)" /src/management/publish/install.sh && bash -n /src/management/publish/install.sh'
 rm -rf $PD /tmp/pl
 
-# --- #266: the firmware the installer of the 0.4.1 ISO removed comes back with the update (block 2a of install.sh,
-# with apt-get, debconf-set-selections and dpkg-query stand-ins)
-FWB=$(mktemp -d); mkdir -p /var/log/apt
-{ echo 'log(){ echo "$*"; }'; sed -n '/^# 2a)/,/^# 2) Debian/p' /src/management/publish/install.sh; } > $FWB/2a.sh
-printf '#!/bin/bash\necho "$*" >> %s/apt\n' $FWB > $FWB/apt-get; printf '#!/bin/bash\ncat >> %s/debconf\n' $FWB > $FWB/debconf-set-selections
-printf '#!/bin/bash\ncase "${@: -1}" in firmware-realtek) echo installed ;; *) echo not-installed ;; esac\n' > $FWB/dpkg-query; chmod 755 $FWB/apt-get $FWB/debconf-set-selections $FWB/dpkg-query
-printf 'Start-Date: x\nCommandline: apt-get --yes purge firmware-iwlwifi firmware-realtek\nPurge: firmware-iwlwifi:amd64 (20260916-1~bpo13+1), firmware-nvidia-gsp-535.274.02:amd64 (535.274.02-1~bpo13+1), firmware-realtek:amd64 (20260916-1~bpo13+1), live-boot:all (1:20250225.1~bpo13+1)\nEnd-Date: x\n\nStart-Date: y\nPurge: firmware-atheros:amd64 (20250410-2)\nEnd-Date: y\n' > /var/log/apt/history.log.1
-gzip -f /var/log/apt/history.log.1; : > /var/log/apt/history.log
-PATH=$FWB:$PATH bash $FWB/2a.sh > $FWB/out
-ok "firmware removed by the 0.4.1 installer: back from trixie-backports, those still missing, also from the rotated history" 'grep -qxF -e "-o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends -t trixie-backports firmware-iwlwifi firmware-nvidia-gsp-535.274.02" $FWB/apt && grep -q "firmware-ipw2x00/license/accepted boolean true" $FWB/debconf && grep -q "firmware-ivtv/license/accepted boolean true" $FWB/debconf'
-ok "firmware removed by the 0.4.1 installer: never a trixie firmware purged by hand, never another package" '! grep -q "firmware-atheros\|live-boot\|firmware-realtek" $FWB/apt'
-rm -f /var/log/apt/history.log*; : > $FWB/apt; PATH=$FWB:$PATH bash $FWB/2a.sh > $FWB/out
-ok "firmware removed by the 0.4.1 installer: on any other device nothing is done" '[ ! -s $FWB/apt ] && [ ! -s $FWB/out ]'
-rm -rf $FWB
+# --- the firmware of the device's own hardware and the room on the disk (0.4.3, #271): firmware.sh, lib/apt.sh.
+# It replaces block 2a of install.sh, the repair of #266, which put back every firmware of the image
+. /src/tests/firmware-tests.sh
+# --- the installation from the ISO (0.4.3): partitions, install-finish.sh, the settings of the live stick
+. /src/tests/install-tests.sh
 ok "the image: the installer removes no package from the disk, and the build checks it (#266)" 'grep -q "^sed -i .s/^diff chroot.packages.live chroot.packages.install |/true |/. \$M" /src/image/lb/inside.sh && grep -q "\[ ! -e binary/live/filesystem.packages-remove \] ||" /src/image/lb/inside.sh'
 ok "the image: lspci and lsusb for the hardware test and the diagnostics (#266)" 'pkg_list amd64 $PL | grep -qx pciutils && pkg_list arm64 $PL | grep -qx usbutils'
 ok "UPDATE_GITHUB must be owner/repository" '! check x "UPDATE_GITHUB=not a repo"'
@@ -720,14 +754,45 @@ ok "cfg drops the spaces a hand-edited site.conf leaves around a value" 'printf 
 # od without -v folds repeated lines into "*": a 32-byte name whose halves are equal lost half of its hex digits
 ok "wifi.sh: the name goes to wpa_supplicant in hex, od must not fold it" 'SSID=ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP; hex=$(printf "%s" "$SSID" | od -An -v -tx1 | tr -d " \n"); [ ${#hex} = 64 ] && grep -q "od -An -v -tx1" $OTR/wifi.sh'
 ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" && printf "RDP_GATEWAY_USE=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=always"'
-(
-  eval "$(sed -n '/^connect(){/,/^}/p; /^vm_alive(){/,/^  sleep 5/p' $OTR/kiosk.sh)"
-  usb_reclaim(){ :; }; reset_cam(){ :; }; usb_opt(){ echo /usb:auto; }; touch_ids(){ :; }; usb_sound_card(){ return 1; }
-  sleep(){ :; }; xrandr(){ :; }; sudo(){ :; }; xfreerdp3(){ printf '%s\n' "$@" > /tmp/frdp.args; }
-  # FreeRDP starts through setsid (no console): here it runs the stub above
+# FreeRDP as connect starts it (0.4.3): on its command line only /args-from:fd:3, its arguments in that pipe one per line
+# up to an empty one (client/common/cmdline.c, args_from_fp). The stand-in keeps the two apart: frdp.argv, frdp.args
+frdp(){
+  xfreerdp3(){ local l; printf '%s\n' "$@" > /tmp/frdp.argv; : > /tmp/frdp.args
+    [ "$*" = /args-from:fd:3 ] && while IFS= read -r l <&3 && [ -n "$l" ]; do printf '%s\n' "$l" >> /tmp/frdp.args; done
+    echo "${WLOG_FILTER:-}" > /tmp/frdp.wlog; return 0; }
+  # FreeRDP starts through setsid (no console) and stdbuf (its log line by line): here they run the stand-in
   setsid(){ [ "$1" = -w ] && shift; "$@"; }
-  HASUDP=1 HASCAM=0 NTLMPKG=n KRBPKG=k MTUDP=(/multitransport:udp)
-  cp $OTR_CONF /tmp/conf.save
+  stdbuf(){ [ "$1" = -oL ] && shift; "$@"; }; }
+(
+  kload
+  usb_reclaim(){ :; }; usb_reset_id(){ :; }; usb_opt(){ echo /usb:auto; }; touch_ids(){ :; }; usb_sound_card(){ return 1; }
+  sleep(){ :; }; xrandr(){ :; }; sudo(){ :; }; frdp
+  HASUDP=1 HASCAM=0 NTLMPKG=n KRBPKG=k MTUDP=(/multitransport:udp) FRCAPS=1 CAMID=""
+  cp $OTR_CONF /tmp/conf.save; cp $OTR_EVENTS /tmp/frdp.evkeep
+  # the password never on the command line of FreeRDP (every account reads /proc/<pid>/cmdline); one with a line break
+  # cannot go through the pipe: refused as a wrong password (134), FreeRDP not started
+  printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; connect u 'S3cret pass|w' rdbroker.example.test; echo $? > /tmp/frdp.rc; cp /tmp/frdp.argv /tmp/frdp.argv1; cp /tmp/frdp.args /tmp/frdp.pw
+  rm -f /tmp/frdp.argv; : > $OTR_EVENTS; connect u $'S3cret\npass' rdbroker.example.test; echo $? >> /tmp/frdp.rc; [ -e /tmp/frdp.argv ] && echo started >> /tmp/frdp.rc
+  grep -c "a value with a line break cannot be given to FreeRDP" $OTR_EVENTS >> /tmp/frdp.rc
+  # Cancel pressed while connect prepares (kiosk.cancel, or the time limit: kiosk.timeout): 130, FreeRDP not started
+  rm -f /tmp/frdp.argv; : > $OTR_KRUN/kiosk.cancel; connect u p rdbroker.example.test; echo $? > /tmp/frdp.cancel; [ -e /tmp/frdp.argv ] && echo started >> /tmp/frdp.cancel
+  rm -f $OTR_KRUN/kiosk.cancel; : > $OTR_KRUN/kiosk.timeout; connect u p rdbroker.example.test; echo $? >> /tmp/frdp.cancel; rm -f $OTR_KRUN/kiosk.timeout
+  # the camera channel with its options; the bar and the close key; USB_MODE=list without USB_LOCAL: no drives
+  HASCAM=1; printf 'RDP_AUTH=ntlm\nCAMERA_H264=on\nCAMERA_HWACCEL=off\nCAMERA_MAX=720p\nSESSION_BAR=on\nSESSION_CLOSE_KEY=ctrl+alt+q\nUSB_MODE=list\n' > $OTR_CONF
+  connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.cam; HASCAM=0
+  printf 'RDP_AUTH=ntlm\nUSB_MODE=list\nUSB_LOCAL=abcd:0001\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.local
+  # the speaker and the microphone of a USB sound device (otrcard: plughw with a mixer), said in the events
+  : > $OTR_EVENTS; usb_sound_card(){ echo HEADSET; }; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.snd; cp $OTR_EVENTS /tmp/frdp.sndev; usb_sound_card(){ return 1; }
+  # /multimon only for monitors that each show their own picture; two at 0,0 (X started them as a clone) are one screen
+  printf 'RDP_AUTH=ntlm\n' > $OTR_CONF
+  xrandr(){ printf '%s\n' "$XRT"; }
+  XRT=$'DP-1 connected primary 1920x1080+0+0 (normal) 530mm x 300mm\n   1920x1080     60.00*+\nHDMI-1 connected 1920x1080+1920+0 (normal) 530mm x 300mm\n   1920x1080     60.00*+'
+  connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.mmside
+  XRT=$'DP-1 connected primary 1920x1080+0+0 (normal) 530mm x 300mm\n   1920x1080     60.00*+\nHDMI-1 connected 1920x1080+0+0 (normal) 530mm x 300mm\n   1920x1080     60.00*+'
+  : > $OTR_EVENTS; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.mmclone; cp $OTR_EVENTS /tmp/frdp.mmev
+  XRT=$'DP-1 connected primary 1920x1080+0+0 (normal) 530mm x 300mm\n   1920x1080     60.00*+\nHDMI-1 connected 1920x1080+1920+0 (normal) 530mm x 300mm\n   1920x1080     60.00*+'
+  printf 'RDP_AUTH=ntlm\nMULTIMON=off\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.mmoff
+  xrandr(){ :; }; cp /tmp/frdp.evkeep $OTR_EVENTS
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.none
   printf 'RDP_AUTH=ntlm\nRDP_GATEWAY=rdg.example.test\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.always
   printf 'RDP_AUTH=ntlm\nRDP_GATEWAY=rdg.example.test:8443\nRDP_GATEWAY_USE=detect\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.detect
@@ -752,11 +817,21 @@ ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; MTUDP=(); connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.oldmt; MTUDP=(/multitransport:udp)
   cp /tmp/conf.save $OTR_CONF
 )
-ok "FreeRDP 3.34: UDP with Soft-Sync asked with /multitransport:udp, never over TCP or through a gateway, never to an older FreeRDP" 'grep -qx "/multitransport:udp" /tmp/frdp.none && grep -qx "/multitransport:udp" /tmp/frdp.detect && grep -qx "/multitransport:udp" /tmp/frdp.stalledudp && ! grep -q "^/multitransport" /tmp/frdp.always && ! grep -q "^/multitransport" /tmp/frdp.stalled && ! grep -q "^/multitransport" /tmp/frdp.oldmt && grep -qx "/network:auto" /tmp/frdp.oldmt && grep -qF "grep -q '"'"'tcp-only|udp|udp-preferred'"'"' && MTUDP=(/multitransport:udp)" $OTR/kiosk.sh'
+ok "FreeRDP 3.34: UDP with Soft-Sync asked with /multitransport:udp, never over TCP or through a gateway, never to an older FreeRDP" 'grep -qx "/multitransport:udp" /tmp/frdp.none && grep -qx "/multitransport:udp" /tmp/frdp.detect && grep -qx "/multitransport:udp" /tmp/frdp.stalledudp && ! grep -q "^/multitransport" /tmp/frdp.always && ! grep -q "^/multitransport" /tmp/frdp.stalled && ! grep -q "^/multitransport" /tmp/frdp.oldmt && grep -qx "/network:auto" /tmp/frdp.oldmt && ( kload; frdp_set 0 0 3.34.1 1 1; [ "${MTUDP[*]}" = /multitransport:udp ] && frdp_set 0 0 3.34.1 1 0 && [ ${#MTUDP[@]} = 0 ] && frdp_set 0 0 3.34.1 0 1 && [ ${#MTUDP[@]} = 0 ] )'
+# what this FreeRDP can do, from the same build: kept in a file with the inode, size and time of xfreerdp3; another
+# build (a new inode) is asked again; NTLM and Kerberos alone in the form of its version (FreeRDP #11818)
+ok "FreeRDP capabilities: NTLM or Kerberos alone as its version wants it, the USB filter with webcams when the camera channel is there" '( kload; frdp_set 1 1 3.16.0 1 0; [ "$NTLMPKG" = "ntlm,!kerberos" ] && [ "$KRBPKG" = "kerberos,!ntlm" ] && [ "$USBFILTER" = ",filter:03#09#0b#e0#01#0e" ] && frdp_set 0 1 3.17.0 1 0 && [ "$NTLMPKG" = none,ntlm ] && [ "$KRBPKG" = none,kerberos ] && [ "$USBFILTER" = ",filter:03#09#0b#e0#01" ] && frdp_set 0 0 "" 0 0 && [ "$NTLMPKG" = "ntlm,!kerberos" ] && [ -z "$USBFILTER" ] )'
+ok "FreeRDP capabilities: asked once per build of xfreerdp3, read back from the file, asked again for another build" '( kload; D=$(mktemp -d); FRCAPS_F=$D/caps; printf "#!/bin/sh\ncase \"\$1\" in /help) echo \"/usb:[dbg,][id:<vid>:<pid>#...,][addr:<bus>:<addr>#...,][auto][,filter:<class>] /multitransport[:tcp-only|udp|udp-preferred]\" ;; --version) echo \"This is FreeRDP version 3.34.1 (n/a)\" ;; --buildconfig) echo \"WITH_RDPEUDP=ON\" ;; esac\n" > $D/xfreerdp3; chmod +x $D/xfreerdp3; PATH=$D:$PATH; hash -r; frdp_ask; [ "$FRV $HASUDP $USBFILTER ${MTUDP[*]}" = "3.34.1 1 ,filter:03#09#0b#e0#01 /multitransport:udp" ] && grep -qx MT=1 $FRCAPS_F && FRCAPS="" FRV="" && frdp_caps_read && [ "$FRV" = 3.34.1 ] && cp $D/xfreerdp3 $D/x2 && mv -f $D/x2 $D/xfreerdp3 && hash -r && ! frdp_caps_read; r=$?; rm -rf $D; exit $r )'
+# the arguments through the pipe, the password never in argv; a line break refused; Cancel before FreeRDP started
+ok "connect: FreeRDP gets only /args-from:fd:3 on its command line, the password in the pipe; a line break refused as a wrong password" '[ "$(cat /tmp/frdp.argv1)" = /args-from:fd:3 ] && grep -qxF "/p:S3cret pass|w" /tmp/frdp.pw && grep -qx "/v:rdbroker.example.test" /tmp/frdp.pw && [ "$(tr "\n" " " < /tmp/frdp.rc)" = "0 134 1 " ]'
+ok "connect: stopped before FreeRDP starts when Cancel was pressed or the time is up (130)" '[ "$(tr "\n" " " < /tmp/frdp.cancel)" = "130 130 " ]'
+ok "connect: the camera channel with its options, the bar and the close key when set; USB_MODE=list drives only with USB_LOCAL" 'grep -qx "/dvc:rdpecam,h264:on,hwaccel:off,maxres:1280x720" /tmp/frdp.cam && grep -qx "/floatbar:sticky:off,default:visible,show:fullscreen" /tmp/frdp.cam && grep -qx "/action-script:$OTR/rdp-action.sh" /tmp/frdp.cam && ! grep -q "^/drive:" /tmp/frdp.cam && grep -qxF "/drive:hotplug,*" /tmp/frdp.local && ! grep -q "^/dvc:rdpecam" /tmp/frdp.local && ! grep -q "^/floatbar" /tmp/frdp.none && ! grep -q "^/action-script" /tmp/frdp.none && grep -qxF "/drive:hotplug,*" /tmp/frdp.none && grep -qx -- "-toggle-fullscreen" /tmp/frdp.none'
+ok "connect: a USB headset as microphone and speaker (otrcard), named in the events" 'grep -qx "/microphone:sys:alsa,dev:plughw:CARD=HEADSET" /tmp/frdp.snd && grep -qx "/sound:sys:alsa,dev:otrcard:CARD=HEADSET" /tmp/frdp.snd && grep -q "speaker: USB (HEADSET)" /tmp/frdp.sndev && grep -qx "/sound:sys:alsa" /tmp/frdp.none && grep -qx "/microphone:sys:alsa" /tmp/frdp.none'
+ok "connect: /multimon for monitors side by side, never for two showing the same picture (a clone), never with MULTIMON=off" 'grep -qx /multimon /tmp/frdp.mmside && ! grep -qx /multimon /tmp/frdp.mmclone && grep -q "2 monitors show the same picture" /tmp/frdp.mmev && ! grep -qx /multimon /tmp/frdp.mmoff && ! grep -qx /multimon /tmp/frdp.none'
 ok "after a UDP stall: the next connections over TCP (auto), UDP stays when it is required" 'grep -qx -- "-multitransport" /tmp/frdp.stalled && grep -qx "/network:lan" /tmp/frdp.stalled && grep -qx "/network:auto" /tmp/frdp.stalledudp && ! grep -qx -- "-multitransport" /tmp/frdp.stalledudp'
-ok "watchdog 3: a UDP stall is FreeRDP sending for 60 s with nothing back, kept in session-hang.log, then TCP" 'grep -q "lut )) -ge 60" $OTR/kiosk.sh && grep -q "uo - luo)) -ge 20" $OTR/kiosk.sh && grep -q "received nothing over UDP" $OTR/kiosk.sh && grep -q "touch \$OTR_KRUN/kiosk.udpstall" $OTR/kiosk.sh && [ -n "$(udp_counts)" ]'
-ok "watchdog 4: a change of the clock (daylight saving time) opens the session again, so Windows shows the new time" 'grep -qF "tzo=\$(date +%z)" $OTR/kiosk.sh && grep -qF "[ \"\$(date +%z)\" != \"\$tzo\" ]; then ev" $OTR/kiosk.sh && grep -qF "opened again so Windows shows the new time\"; tzo=\$(date +%z); kill -9" $OTR/kiosk.sh'
-ok "camera channel: the options h264, hwaccel and maxres from CAMERA_H264, CAMERA_HWACCEL and CAMERA_MAX (off, on, auto by default)" 'grep -qF "/dvc:rdpecam,h264:\$(cfg CAMERA_H264),hwaccel:\$(cfg CAMERA_HWACCEL),maxres:\$(cam_maxres))" $OTR/kiosk.sh && grep -qx "CAMERA_H264=off" $OTR/defaults.conf && grep -qx "CAMERA_HWACCEL=on" $OTR/defaults.conf && grep -qx "CAMERA_MAX=auto" $OTR/defaults.conf'
+ok "watchdog 3: a UDP stall is FreeRDP sending for 60 s with nothing back, kept in session-hang.log, then TCP" 'W=$(sed -n "/^session_watch(){/,/^}/p" $KSH); echo "$W" | grep -qF "elif [ \$(( EPOCHSECONDS - lut )) -ge 60 ] && [ \$(( UDP_OUT - luo )) -ge 20 ]; then" && echo "$W" | grep -q "received nothing over UDP" && echo "$W" | grep -qF "[ \"\$a\" = auto ] && : > \"\$OTR_KRUN/kiosk.udpstall\"" && [ -n "$(udp_counts)" ] && udp_countsv && [[ $UDP_IN =~ ^[0-9]+$ && $UDP_OUT =~ ^[0-9]+$ ]]'
+ok "watchdog 4: a change of the clock (daylight saving time) opens the session again, so Windows shows the new time" 'W=$(sed -n "/^session_watch(){/,/^}/p" $KSH); echo "$W" | grep -qF "tzo=\$(date +%z); tzt=\$EPOCHSECONDS" && echo "$W" | grep -qF "tzt=\$EPOCHSECONDS; a=\$(date +%z)" && echo "$W" | grep -qF "if [ \"\$a\" != \"\$tzo\" ]; then ev \"session of \$U: the time changed (\$tzo to \$a, daylight saving time), opened again so Windows shows the new time\"; tzo=\$a; kill -9 \"\$fp\"; continue; fi"'
+ok "camera channel: the options h264, hwaccel and maxres from CAMERA_H264, CAMERA_HWACCEL and CAMERA_MAX (off, on, auto by default)" 'grep -qx "/dvc:rdpecam,h264:on,hwaccel:off,maxres:1280x720" /tmp/frdp.cam && grep -qx "CAMERA_H264=off" $OTR/defaults.conf && grep -qx "CAMERA_HWACCEL=on" $OTR/defaults.conf && grep -qx "CAMERA_MAX=auto" $OTR/defaults.conf'
 ok "connect without a gateway: no /gateway, /network:auto (UDP)" '! grep -q "^/gateway" /tmp/frdp.none && grep -qx "/network:auto" /tmp/frdp.none && ! grep -qx -- "-multitransport" /tmp/frdp.none'
 ok "connect with RDP_GATEWAY: through it, same credentials, no UDP offered" 'grep -qx "/gateway:g:rdg.example.test,type:auto,usage-method:direct" /tmp/frdp.always && grep -qx -- "-multitransport" /tmp/frdp.always && [ "$(grep -cx "/network:auto" /tmp/frdp.always)" = 1 ] && grep -qx "/v:rdbroker.example.test" /tmp/frdp.always'
 ok "connect with RDP_GATEWAY_USE=detect: the gateway only when needed" 'grep -qx "/gateway:g:rdg.example.test:8443,type:auto,usage-method:detect" /tmp/frdp.detect && ! grep -qx -- "-multitransport" /tmp/frdp.detect && grep -qx "/network:auto" /tmp/frdp.detect'
@@ -768,7 +843,7 @@ ok "scale 125: desktop scale 125, device scale 100; at 100 no scale option at al
 ok "a /scale option in RDP_EXTRA wins over the scale of the screens" '! grep -q "^/scale-device" /tmp/frdp.sextra && [ "$(grep -c "^/scale-desktop" /tmp/frdp.sextra)" -le 1 ]'
 # the screen of the kiosk with a stand-in xrandr: which mode on which monitor, the scale auto
 (
-  eval "$(sed -n '/^outputs(){/p; /^out_modes(){/p; /^display_modes(){/,/^  done; }/p; /^max_width(){/p; /^display_scale(){/,/esac; }$/p' $OTR/kiosk.sh)"
+  kload
   ev(){ echo "$*" >> /tmp/disp.ev; }
   xrandr(){ if [ "$1" = --current ]; then printf '%s\n' "$XR"; else echo "$*" >> /tmp/disp.calls; fi; }
   cp $OTR_CONF /tmp/conf.save; rm -f /tmp/disp.*
@@ -779,8 +854,8 @@ HDMI-1 connected primary 3840x2160+0+0 (normal left inverted right x axis y axis
    1920x1080     60.00    50.00
    1920x1080i    60.00
 DP-1 disconnected (normal left inverted right x axis y axis)'
-  : > $OTR_CONF; display_scale > /tmp/disp.auto4k
-  printf 'DISPLAY_SCALE=150\n' > $OTR_CONF; display_scale > /tmp/disp.s150
+  : > $OTR_CONF; xr_scan; display_scale; echo $SCALE > /tmp/disp.auto4k
+  printf 'DISPLAY_SCALE=150\n' > $OTR_CONF; display_scale; echo $SCALE > /tmp/disp.s150
   printf 'DISPLAY_RESOLUTION=1920x1080\n' > $OTR_CONF; display_modes; mv /tmp/disp.calls /tmp/disp.fhd
   printf 'DISPLAY_RESOLUTION=1280x1024\n' > $OTR_CONF; display_modes; mv /tmp/disp.calls /tmp/disp.none
   out_modes HDMI-1 > /tmp/disp.modes
@@ -791,15 +866,16 @@ HDMI-1 connected 1920x1080+1920+0 (normal left inverted right x axis y axis) 530
 DP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 530mm x 300mm
    1920x1080     60.00*+
    1280x720      60.00'
-  : > $OTR_CONF; display_scale > /tmp/disp.autofhd; outputs | tr '\n' ' ' > /tmp/disp.order
+  : > $OTR_CONF; xr_scan; display_scale; echo $SCALE > /tmp/disp.autofhd; outputs | tr '\n' ' ' > /tmp/disp.order
   printf 'DISPLAY_RESOLUTION=1280x720\n' > $OTR_CONF; display_modes; mv /tmp/disp.calls /tmp/disp.two
   # at the start: monitors on their preferred mode = native; one on another mode (a kiosk started again) = other
-  eval "$(grep '^DRES=' $OTR/kiosk.sh)"; echo "$DRES" > /tmp/disp.dres1
+  display_apply(){ :; }; background(){ :; }; kiosk_state(){ :; }
+  DRES=""; look; echo "$DRES" > /tmp/disp.dres1
   XR='Screen 0: minimum 320 x 200, current 1920 x 1080, maximum 16384 x 16384
 HDMI-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 600mm x 340mm
    3840x2160     60.00 +  30.00
    1920x1080     60.00*   50.00'
-  eval "$(grep '^DRES=' $OTR/kiosk.sh)"; echo "$DRES" > /tmp/disp.dres2
+  DRES=""; look; echo "$DRES" > /tmp/disp.dres2
   cp /tmp/conf.save $OTR_CONF
 )
 ok "screen at the start: monitors on their preferred mode are native, one on another mode is put back when native is chosen" '[ "$(cat /tmp/disp.dres1)" = native ] && [ "$(cat /tmp/disp.dres2)" = other ]'
@@ -807,7 +883,12 @@ ok "screen auto: 200 on a monitor 3840 pixels wide, 100 on two Full HD side by s
 ok "screen: a resolution the monitor offers is set on it; out_modes lists its modes" 'grep -qx -- "--output HDMI-1 --mode 1920x1080" /tmp/disp.fhd && [ "$(head -3 /tmp/disp.modes | paste -sd" ")" = "3840x2160 2560x1440 1920x1080" ]'
 ok "screen: a monitor without the resolution keeps its own, and the event log says so" 'grep -qx -- "--output HDMI-1 --auto" /tmp/disp.none && grep -q "HDMI-1 has no 1280x1024 mode" /tmp/disp.ev'
 ok "screen: monitors from left to right; side by side they stay side by side, in the same order" '[ "$(cat /tmp/disp.order)" = "DP-1 HDMI-1 " ] && grep -qx -- "--output DP-1 --mode 1280x720" /tmp/disp.two && grep -qx -- "--output HDMI-1 --right-of DP-1" /tmp/disp.two'
+# xr_scan, read by the shell (0.4.3): the order, the monitors without a picture, the widest, side by side, apart. X
+# starts monitors as a clone (all at 0,0) when one has no preferred mode that fits: one picture, not one desktop each
+xrs(){ ( kload; XRCSET=1; XRC=$(printf "%s\n" "$@"); xr_scan; echo "${XR_OUT[*]}|${XR_DARK[*]}|$XR_MAXW|$XR_SIDE|$XR_APART" ); }
+ok "screen: xr_scan gives the monitors from left to right, the dark ones, the widest; side by side, stacked, or a clone" '[ "$(xrs "A connected 1280x1024+1920+0 (normal) 0mm x 0mm" "   1280x1024 60.00*+" "B connected primary 1920x1080+0+0 (normal) 0mm x 0mm" "C connected (normal left inverted right x axis y axis)" "D disconnected (normal)")" = "B C A|C|1920|1|1" ] && [ "$(xrs "A connected 1920x1080+0+0 (normal)" "B connected primary 1920x1080+0+0 (normal)")" = "A B||1920|0|0" ] && [ "$(xrs "A connected 1920x1080+0+0 (normal)" "B connected 1920x1080+0+1080 (normal)")" = "A B||1920|0|1" ] && [ "$(xrs "A connected primary 3840x2160+0+0 (normal)")" = "A||3840|0|0" ] && [ "$(xrs "Screen 0: minimum 8 x 8")" = "||0|0|0" ]'
 ok "ui.py: every size goes through the scale of the screens (no fixed pixels left)" '! grep -nE "set_size_request\([0-9]|[^_]spacing=[0-9]|margin=[0-9]|set_margin_[a-z]+\([0-9]|set_spacing\([0-9]" $OTR/ui.py && ! grep -nE "^[[:space:]]*dp *=|[^.a-z_]dp *= " $OTR/ui.py && python3 -m py_compile $OTR/ui.py'
+ok "ui.py: the address under the name of the device follows the network (the form is often up before DHCP answers)" 'grep -q "^di_host = (A.info or .\{0,2\}).split(" $OTR/ui.py && sed -n "/^    def net_tick():/,/return True/p" $OTR/ui.py | grep -q "if di: di.set_text(di_host + " && grep -q "^if di:$" $OTR/ui.py && grep -q -- "--info=\"\$HOSTN\${IPNOW:+  ·  \$IPNOW}\"" $OTR/kiosk.sh'
 ok "browser.sh: the scale of the screens to Chromium (option) and Firefox (profile), not the GTK scale of the kiosk on top" 'grep -qF -- "--force-device-scale-factor=" $OTR/browser.sh && grep -qF "layout.css.devPixelsPerPx" $OTR/browser.sh && grep -qx "unset GDK_DPI_SCALE GDK_SCALE" $OTR/browser.sh'
 rm -f /tmp/disp.* /tmp/conf.save
 rm -f /tmp/frdp.* /tmp/conf.save $OTR_KRUN/kiosk.vm
@@ -974,19 +1055,23 @@ printf 'DOT1X=off\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1; $OTR/dot1
 ok "802.1X off: the supplicants stopped, the status says off" '! pgrep -f "dot1x.sh run" >/dev/null && [ "$($OTR/dot1x.sh status)" = off ] && [ -z "$(ls /run/openthinrdp-dot1x/)" ]'
 # the settings screen of the device (kiosk.sh: the spec ui.py shows, and what comes back from it)
 (
-  eval "$(sed -n '/^settings_spec(){/,/^}/p; /^settings_read(){/,/^}/p' $OTR/kiosk.sh)"; otr_lang
+  kload; otr_lang
   NETV=(dhcp static) NETL=(a b) USBV=(all) USBL=(a) ONV=(on off) ONL=(a b) STV=(full errors off) STL=(a b c) TRV=(auto) TRL=(a) WEBV=(none) WEBL=(a) LNV=(en) LNL=(a)
   WSECV=(psk peap tls) WSECL=(a b c) D1XV=(off peap tls) D1XL=("$L_OFF" "$L_D1X_PEAP" "$L_D1X_TLS")
   h= u= br= brf= dom= lbi= tr=auto thr= off= sbar=off ckey= nm=dhcp ip= mask= gw= d1= d2= ntp= wf=on ws= wp= um=all ur= ul= wb=none wu= ku= kr=
-  pon= poff= pdays= share= mu= mp= su=on an=on tz= ln=en ean= epw= SETV=(domain workgroup) SETL=(a b) kind=domain rem=off wmac= found="pc1|192.168.1.20" conns= vpn=off tss= VPNV=(off tailscale) VPNL=(a b) bro=chromium BROV=(chromium firefox) BROL=(a b)
+  pon= poff= pdays= share= mu= mp= su=on an=on tz= ln=en kb=de KBV=(us de) KBL=(a b) ean= epw= SETV=(domain workgroup) SETL=(a b) kind=domain rem=off wmac= found="pc1|192.168.1.20" conns= vpn=off tss= VPNV=(off tailscale) VPNL=(a b) bro=chromium BROV=(chromium firefox) BROL=(a b)
   wsec=peap d1x=tls d1xs="eth0: authenticated (EAP-TLS)" eid='EXAMPLE\thin' eca=system esn=nps.example.test
   dres=native dsc=auto mm=auto RESV=(native 1920x1080) RESL=("Native (3840x2160)" 1920x1080) SCV=(auto 100 200) SCL=(a b c) MMV=(auto off) MML=(a b)
   settings_spec > /tmp/spec
   settings_read "$(printf 'DOT1X=peap\nEAP_PASSWORD=p w=x\nEAP_IDENTITY=EX\\u\nWIFI_SECURITY=tls\nEAP_SERVER_NAME=a.example b.example\nDISPLAY_RESOLUTION=1920x1080\nDISPLAY_SCALE=150\nMULTIMON=off\n')"
   echo "$d1x|$epw|$eid|$wsec|$esn|$dres|$dsc|$mm" > /tmp/spec.read
   kind=workgroup; settings_spec > /tmp/spec.wg
+  # SESSION_THRESHOLD: no longer on the screen (0.4.3, a session is open when its desktop shows, 0.3.7), never read back
+  thr=keep; settings_read "SESSION_THRESHOLD=30"; echo "$thr" > /tmp/spec.thr
 )
+ok "settings screen: no SESSION_THRESHOLD on it, nor in what the dialog saves (it stays valid in the files)" '! grep -q SESSION_THRESHOLD /tmp/spec /tmp/spec.wg && [ "$(cat /tmp/spec.thr)" = keep ] && ! sed -n "/^settings_dialog(){/,/^}/p" $KSH | grep -q SESSION_THRESHOLD && grep -q "^SESSION_THRESHOLD" $OTR/settings.schema'
 ok "settings screen: an 802.1X section with the state, the method, the identity, an empty password field" 'grep -qP "^S\t802.1X$" /tmp/spec && grep -qP "^F\tDOT1X_STATE\tro\t[^\t]+\teth0: authenticated \(EAP-TLS\)\t" /tmp/spec && grep -qP "^F\tDOT1X\tchoice\t[^\t]+\ttls\toff=Off\|peap=PEAP \(user and password\)\|tls=EAP-TLS \(certificate\)\t" /tmp/spec && grep -qP "^F\tEAP_IDENTITY\ttext\tIdentity\tEXAMPLE\\\\thin\t" /tmp/spec && grep -qP "^F\tEAP_PASSWORD\tpassword\t[^\t]+\t\t" /tmp/spec && grep -qP "^F\tWIFI_SECURITY\tchoice\t[^\t]+\tpeap\t" /tmp/spec'
+ok "settings screen: the keyboard right after the language, with its value and its list, in both kinds of setup" 'for s in /tmp/spec /tmp/spec.wg; do grep -A1 -P "^F\tLANGUAGE\t" $s | tail -1 | grep -qP "^F\tKEYBOARD\tchoice\t[^\t]+\tde\tus=a\|de=b\t" || echo "no $s"; done | grep -q no; [ $? = 1 ]'
 ok "settings screen: what it gives back" '[ "$(cat /tmp/spec.read)" = "peap|p w=x|EX\\u|tls|a.example b.example|1920x1080|150|off" ]'
 ok "settings screen: a Screen section with the resolutions, the scale and the monitors, in both kinds of setup" 'grep -qP "^F\tDISPLAY_RESOLUTION\tchoice\t[^\t]+\tnative\tnative=Native \(3840x2160\)\|1920x1080=1920x1080\t" /tmp/spec && grep -qP "^F\tDISPLAY_SCALE\tchoice\t" /tmp/spec && grep -qP "^F\tMULTIMON\tchoice\t" /tmp/spec && grep -qP "^F\tDISPLAY_SCALE\tchoice\t" /tmp/spec.wg'
 ok "settings screen in a workgroup: the PC, the password remembered, Wake-on-LAN; no 802.1X, domain or management folder" 'grep -qP "^F\tSETUP\tchoice\t[^\t]+\tworkgroup\t" /tmp/spec.wg && grep -qP "^F\tREMEMBER_PASSWORD\t" /tmp/spec.wg && grep -qP "^F\tWAKE_MAC\t" /tmp/spec.wg && grep -qP "^F\tBROKER\tcombo\t[^\t]+\t[^\t]*\tpc1\|192\.168\.1\.20\t" /tmp/spec.wg && grep -qP "^F\tVPN\tchoice\t" /tmp/spec.wg && ! grep -qP "^F\t(DOT1X|DOMAIN|MGMT_SHARE|BROKER_FALLBACK)\t" /tmp/spec.wg'
@@ -1015,13 +1100,154 @@ ok "Kerberos: an address with no name stays" '[ "$(krb_host 10.9.9.9)" = 10.9.9.
 cp /tmp/nsswitch.keep /etc/nsswitch.conf
 ok "Kerberos: an unknown name stays" '[ "$(krb_host nowhere.example.test)" = nowhere.example.test ]'
 
+# --- the broker that answered is kept, the desktop told from the welcome screen, the failed attempt in words (09/12/2026)
+(
+  kload
+  usb_reclaim(){ :; }; usb_reset_id(){ :; }; usb_opt(){ :; }; touch_ids(){ :; }; usb_sound_card(){ return 1; }
+  sleep(){ :; }; xrandr(){ :; }; sudo(){ :; }; ev(){ echo "$*" >> /tmp/bp.ev; }; frdp
+  HASUDP=0 HASCAM=0 NTLMPKG=n KRBPKG=k MTUDP=() FRCAPS=1 CAMID=""
+  cp $OTR_CONF /tmp/conf.save; : > /tmp/bp.ev
+  printf 'RDP_AUTH=negotiate\n' > $OTR_CONF
+  echo "rdbroker.example.test broker2.example.test" > $OTR_KRUN/kiosk.brpin
+  for i in 1 2 3 4 5 6 7 8; do connect u p rdbroker.example.test; grep -h "^/v:" /tmp/frdp.args; done | sort -u > /tmp/bp.pinned
+  cp $OTR_KRUN/kiosk.srv /tmp/bp.srv
+  echo "other.example.test broker2.example.test" > $OTR_KRUN/kiosk.brpin
+  for i in $(seq 1 20); do connect u p rdbroker.example.test; grep -h "^/v:" /tmp/frdp.args; done | sort -u > /tmp/bp.free
+  rm -f $OTR_KRUN/kiosk.brpin
+  # the failed attempt: what the manager reads up to the parenthesis, then the words, without the Kerberos notice
+  att=1 U=frank B=rdbroker.example.test d=22 ec=131 LAST_ERR=vm
+  echo "rdbroker.example.test broker1.example.test" > $OTR_KRUN/kiosk.srv
+  printf '%s\n' '[07:59:00:001] [1:2] [ERROR][com.winpr.sspi.Kerberos] - [kerberos_QueryContextAttributesCommon]: TODO: QueryContextAttributes implement ulAttribute=0x00000456' \
+    '[07:59:16:001] [1:2] [ERROR][com.freerdp.core] - [transport_connect]: ERRCONNECT_CONNECT_TRANSPORT_FAILED [0x0002000D]' > $OTR_KRUN/kiosk.log
+  attempt_failed > /tmp/bp.vm
+  LAST_ERR=broker; attempt_failed > /tmp/bp.broker
+  # the desktop: the text input channel in the log, the VM learned, known only on that VM and never through a gateway
+  SHELLSEEN=/tmp/bp.seen; rm -f $SHELLSEEN $OTR_KRUN/kiosk.shell
+  echo '[x] [DEBUG][com.freerdp.channels.drdynvc.client] - [drdynvc_process_create_request]: process_create_request: ChannelId=9 ChannelName=Microsoft::Windows::RDS::Input' > $OTR_KRUN/kiosk.log
+  echo 192.0.2.20:3389 > $OTR_KRUN/kiosk.vm
+  { shell_check && echo yes || echo no; shell_known && echo yes || echo no; } > /tmp/bp.welcome
+  echo '[x] [DEBUG][com.freerdp.channels.drdynvc.client] - [drdynvc_process_create_request]: no listener for '"'"'TextInput_ServerToClientDVC'"'"'' >> $OTR_KRUN/kiosk.log
+  { shell_check && echo yes || echo no; shell_learn; shell_learn; shell_known && echo yes || echo no; } > /tmp/bp.desktop
+  echo 192.0.2.21:3389 > $OTR_KRUN/kiosk.vm; { shell_known && echo yes || echo no; } >> /tmp/bp.desktop
+  echo 192.0.2.20:3389 > $OTR_KRUN/kiosk.vm; printf 'RDP_GATEWAY=rdg.example.test\n' > $OTR_CONF; { shell_known && echo yes || echo no; } >> /tmp/bp.desktop
+  rm -f $OTR_KRUN/kiosk.shell $OTR_KRUN/kiosk.srv $OTR_KRUN/kiosk.log $OTR_KRUN/kiosk.vm
+  cp /tmp/conf.save $OTR_CONF
+)
+ok "the broker that answered before is taken again: the alias no longer picks the other one" '[ "$(cat /tmp/bp.pinned)" = "/v:broker2.example.test" ] && grep -qx "rdbroker.example.test broker2.example.test" /tmp/bp.srv && grep -q "the broker that answered before" /tmp/bp.ev'
+ok "a pin for another alias is ignored: both brokers still get picked" '[ "$(wc -l < /tmp/bp.free)" = 2 ]'
+ok "FreeRDP logs the dynamic channels it is asked to open (the text input channel tells the desktop)" 'grep -qx "com.freerdp.channels.drdynvc.client:DEBUG" /tmp/frdp.wlog'
+ok "failed attempt: the manager still reads user, broker, code and where; vm says the broker answered, never the Kerberos notice" 'grep -qE "^attempt 1 for frank on rdbroker.example.test failed after 22s \(code 131, vm\): the broker broker1.example.test answered, the virtual machine was not ready - ERRCONNECT_CONNECT_TRANSPORT_FAILED" /tmp/bp.vm && grep -qE "^attempt 1 for frank on rdbroker.example.test failed after 22s \(code 131, broker\): ERRCONNECT_" /tmp/bp.broker && ! grep -q QueryContextAttributes /tmp/bp.vm /tmp/bp.broker'
+ok "desktop: not ready on the welcome screen, ready with the text input channel; the VM learned once, unknown elsewhere and through a gateway" '[ "$(tr "\n" " " < /tmp/bp.welcome)" = "no no " ] && [ "$(tr "\n" " " < /tmp/bp.desktop)" = "yes yes no no " ] && [ "$(cat /tmp/bp.seen)" = 192.0.2.20:3389 ]'
+# --- the keyboard (#269): it follows the language unless set, can be chosen on the device and applies at once
+cp $OTR_CONF /tmp/conf.save
+kbt(){ printf '%s\n' "$@" > $OTR_CONF; otr_keyboard; }
+ok "keyboard: not set it follows the language (it, de, fr, es; others us), set it wins" '[ "$(kbt LANGUAGE=fr)" = fr ] && [ "$(kbt LANGUAGE=it)" = it ] && [ "$(kbt LANGUAGE=nl)" = us ] && [ "$(kbt LANGUAGE=zh)" = us ] && [ "$(kbt LANGUAGE=en)" = us ] && [ "$(kbt LANGUAGE=fr KEYBOARD=ch)" = ch ]'
+cp /tmp/conf.save $OTR_CONF
+ok "keyboard and language: none fixed by the site file of the downloadable ISO (the language asked at the first start), no layout by the defaults" 'grep -qx "KEYBOARD=" $OTR/defaults.conf && ! grep -q "^KEYBOARD=" /src/image/site.example/site.conf && ! grep -q "^LANGUAGE=" /src/image/site.example/site.conf && grep -qx "LANGUAGE=en" $OTR/defaults.conf'
+# block 4b of install.sh on the site file of the downloadable ISO, on one of a site and on one with a broker
+cp /etc/openthinrdp/site.conf /tmp/site.keep; KB4=$(mktemp)
+{ echo 'log(){ :; }'; sed -n '/^# 4b)/,/^fi$/p' /src/management/publish/install.sh; } > $KB4
+kb4(){ printf '%s\n' "$@" > /etc/openthinrdp/site.conf; bash $KB4; grep "KEYBOARD" /etc/openthinrdp/site.conf; }
+ISOHEAD='# The downloadable ISO is built with this file as it is: no broker, so every device opens its settings'
+ok "update: the KEYBOARD=us of the downloadable ISO's site file goes, a site's own keyboard and a file with a broker stay" '[ "$(kb4 "$ISOHEAD" LANGUAGE=en KEYBOARD=us)" = "#KEYBOARD=us" ] && [ "$(kb4 "# our site" KEYBOARD=us)" = "KEYBOARD=us" ] && [ "$(kb4 "$ISOHEAD" BROKER=rdcb.example.test KEYBOARD=us)" = "KEYBOARD=us" ] && [ "$(kb4 "$ISOHEAD" KEYBOARD=de)" = "KEYBOARD=de" ]'
+kl4(){ printf '%s\n' "$@" > /etc/openthinrdp/site.conf; bash $KB4; grep "LANGUAGE" /etc/openthinrdp/site.conf; }
+ok "update: the LANGUAGE=en of the downloadable ISO's site file goes too (a new device asks it), a site's own language and a file with a broker stay" '[ "$(kl4 "$ISOHEAD" LANGUAGE=en KEYBOARD=us)" = "#LANGUAGE=en" ] && [ "$(kl4 "$ISOHEAD" LANGUAGE=it)" = "LANGUAGE=it" ] && [ "$(kl4 "# our site" LANGUAGE=en)" = "LANGUAGE=en" ] && [ "$(kl4 "$ISOHEAD" BROKER=rdcb.example.test LANGUAGE=en)" = "LANGUAGE=en" ]'
+# 4c: the keyboard a device in use had before the update (KB_BEFORE, read from the old files) is kept when the
+# language's would replace it; a keyboard of its own stays, a malformed one is never written
+cp $OTR_CONF /tmp/conf.k4c; KC4=$(mktemp); [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/cc.k4c
+{ echo 'log(){ :; }'; echo '. /opt/openthinrdp/lib/common.sh'; sed -n '/^# 4c)/,/^fi$/p' /src/management/publish/install.sh; } > $KC4
+kc4(){ local b=$1; shift; echo "# our site" > /etc/openthinrdp/site.conf; printf '%s\n' "$@" > $OTR_CONF; KB_BEFORE=$b bash $KC4; echo "$(grep "^KEYBOARD=" $OTR_CONF)|$(otr_keyboard)"; }
+ok "update: a device in use keeps its keyboard (an Italian one typing with us stays on us), its own choice stays, a new one follows the language" '[ "$(kc4 us LANGUAGE=it BROKER=rdcb.example.test)" = "KEYBOARD=us|us" ] && [ "$(kc4 us LANGUAGE=it KEYBOARD=de BROKER=rdcb.example.test)" = "KEYBOARD=de|de" ] && [ "$(kc4 us LANGUAGE=en BROKER=rdcb.example.test)" = "|us" ] && [ "$(kc4 us)" = "|us" ] && [ "$(kc4 "us;x" LANGUAGE=it BROKER=rdcb.example.test)" = "|it" ] && [ "$(kc4 "" LANGUAGE=it BROKER=rdcb.example.test)" = "|it" ]'
+ok "update: the keyboard kept is a line of its own, also after a file without a final line break" '( printf "LANGUAGE=de\nBROKER=rdcb.example.test" > $OTR_CONF; KB_BEFORE=us bash $KC4; [ "$(grep -cx "BROKER=rdcb.example.test" $OTR_CONF)" = 1 ] && [ "$(grep -cx "KEYBOARD=us" $OTR_CONF)" = 1 ] )'
+cp /tmp/conf.k4c $OTR_CONF; rm -f $KC4; [ -f /tmp/cc.k4c ] && mv /tmp/cc.k4c $OTR_LIB/central-common.conf
+ok "update: the keyboard before the update is read before the new files are copied" '[ "$(grep -n "^KB_BEFORE=\$(cfg KEYBOARD)$" /src/management/publish/install.sh | cut -d: -f1)" -lt "$(grep -n "^cp -a --no-preserve=ownership rootfs/. /$" /src/management/publish/install.sh | cut -d: -f1)" ]'
+cp /tmp/site.keep /etc/openthinrdp/site.conf; rm -f $KB4
+ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" 'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x" && grep -qx "KEYBOARD            kbd? V_KEYBOARD" $OTR/settings.schema'
+# the keyboard block of apply.sh, run here (apply.sh is a no-op in the tests): /etc/default/keyboard is what the console
+# and every keyboard X adds later take (64-xorg-xkb.rules of xserver-xorg-core imports it into the device)
+KBD0=$(cat /etc/default/keyboard 2>/dev/null); cp $OTR_CONF /tmp/conf.kb
+kba(){ printf '%s\n' "$@" > $OTR_CONF; ( set +u; setupcon(){ :; }; eval "$(sed -n '/^# --- keyboard (console + X/,/^fi$/p' /src/rootfs/opt/openthinrdp/apply.sh)" ); sed -n 's/^XKBLAYOUT="\(.*\)"$/\1/p' /etc/default/keyboard; }
+ok "keyboard: apply.sh writes the layout in use for the console and new keyboards (the language's, or the one set)" '[ "$(kba LANGUAGE=fr)" = fr ] && [ "$(kba LANGUAGE=fr KEYBOARD=ch)" = ch ] && [ "$(kba LANGUAGE=nl)" = us ] && [ "$(kba LANGUAGE=de)" = de ]'
+if [ -n "$KBD0" ]; then printf '%s\n' "$KBD0" > /etc/default/keyboard; else rm -f /etc/default/keyboard; fi; cp /tmp/conf.kb $OTR_CONF
+# the screen of the kiosk (0.4.3): a service, no longer the automatic login on tty1 (#270: Debian's ~/.xinitrc,
+# openbox-session and /etc/xdg/openbox/autostart ran with dash, common.sh is bash: sourced by dash it stopped and X
+# fell back to us). systemd -> kiosk.sh -> Xorg: no startx, no xinit, no shell of Debian in between, nothing of the
+# home folder (no ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start; Openbox beside the kiosk
+SVC=/src/rootfs/etc/systemd/system/openthinrdp-session.service
+ok "screen of the kiosk: a service on tty1 (a PAM session of its own) running kiosk.sh, which starts X; no session.sh" 'grep -qx "User=kiosk" $SVC && grep -qx "PAMName=openthinrdp-session" $SVC && [ -f /src/rootfs/etc/pam.d/openthinrdp-session ] && grep -qx "TTYPath=/dev/tty1" $SVC && grep -qx "Conflicts=getty@tty1.service plymouth-quit.service" $SVC && grep -qx "Restart=always" $SVC && grep -qx "StartLimitIntervalSec=0" $SVC && grep -qx "TimeoutStopSec=10" $SVC && grep -qx "ExecStart=/opt/openthinrdp/kiosk.sh" $SVC && grep -qx "ExecStartPre=-+/usr/bin/plymouth deactivate" $SVC && grep -qx "ExecStartPost=-+/usr/bin/plymouth quit --retain-splash" $SVC && ! grep -qE "^[^#]*(startx|xinit|session\.sh)" $SVC && grep -q "<openbox_config" $OTR/openbox-rc.xml && head -1 $OTR/kiosk.sh | grep -qx "#!/bin/bash" && [ -x /src/rootfs/opt/openthinrdp/kiosk.sh ] && [ ! -e /src/rootfs/opt/openthinrdp/session.sh ] && ! grep -rq "session\.sh" /src/rootfs/etc/systemd /src/rootfs/etc/sudoers.d'
+# the X server as kiosk.sh starts it, with a stand-in Xorg: what it is given, the signals it gets as xinit gives them
+# (SIGUSR1, SIGTTIN and SIGTTOU ignored, SIGPIPE not), its SIGUSR1 to its parent when it takes connections; one that
+# never sends it (a wait of 15 s, then xset), one that ends at once (the kiosk ends with it, systemd starts both again)
+XS=$(mktemp -d); mkdir -p $XS/bin; printf '#!/bin/sh\necho "$*" > %s/xset.calls\nexit 0\n' $XS > $XS/bin/xset
+printf '#!/bin/bash\necho $$ > %s/pid; printf "%%s\\n" "$@" > %s/args; grep "^SigIgn:" /proc/self/status > %s/sigign\n[ "$XUP" = 1 ] && kill -USR1 $PPID\n[ "$XUP" = die ] && exit 3\nexec sleep 30\n' $XS $XS $XS > $XS/Xorg; chmod +x $XS/Xorg $XS/bin/xset
+xst(){ rm -f $XS/args $XS/sigign $XS/xset.calls $XS/res $XS/err; ( kload; XORG=$XS/Xorg; HOME=$XS; XAUTHORITY=$XS/Xauthority; PATH=$XS/bin:$PATH; t=$EPOCHSECONDS
+  x_key; x_start 2>$XS/err; x_wait; r=$?; echo "rc=$r s=$(( EPOCHSECONDS - t )) fd=$([ -e /proc/$BASHPID/fd/$XFD ] && echo open || echo closed)" > $XS/res
+  kill "$(cat $XS/pid)" 2>/dev/null; command sleep 1; echo "still running" >> $XS/res ); echo "exit=$?" >> $XS/res; }
+XUP=1 xst; cp $XS/res $XS/res.up; cp $XS/args $XS/args.up; cp $XS/sigign $XS/sigign.up; [ -e $XS/xset.calls ] && cp $XS/xset.calls $XS/xset.up
+ok "X start: the key of X written for any name of the device (FamilyWild, MIT-MAGIC-COOKIE-1 of 16 random bytes), private, ~/.Xauthority on it" 'xauth -f $XS/Xauthority nlist | grep -qxE "ffff 0000 +0001 30 0012 4d49542d4d414749432d434f4f4b49452d31 0010 [0-9a-f]{32}" && [ "$(xauth -f $XS/Xauthority nlist | wc -l)" = 1 ] && [ "$(stat -c %a $XS/Xauthority)" = 600 ] && [ "$XS/.Xauthority" -ef "$XS/Xauthority" ]'
+ok "X start: Xorg on vt1 with the key, no TCP, no reset; SIGUSR1, SIGTTIN and SIGTTOU ignored, SIGPIPE not (as xinit starts it)" '[ "$(tr "\n" " " < $XS/args.up)" = ":0 vt1 -keeptty -background none -nolisten tcp -noreset -auth $XS/Xauthority " ] && m=$((16#$(sed "s/^SigIgn:[[:space:]]*//" $XS/sigign.up))) && (( m & (1 << 9) )) && (( m & (1 << 20) )) && (( m & (1 << 21) )) && ! (( m & (1 << 12) ))'
+ok "X start: the signal of Xorg ends the wait at once, the end of the pipe is closed after it, no xset asked; Xorg ending ends the kiosk" 'grep -qE "^rc=0 s=[0-2] fd=closed$" $XS/res.up && [ ! -e $XS/xset.up ] && ! grep -q "still running" $XS/res.up && grep -qx "exit=143" $XS/res.up'
+XUP=die xst; cp $XS/res $XS/res.die; cp $XS/err $XS/err.die
+ok "X start: an Xorg that ends at once ends the kiosk (systemd starts it again), said on stderr" '[ "$(cat $XS/res.die)" = exit=143 ] && grep -q "the X server ended (code 3): the kiosk ends with it" $XS/err.die'
+XUP=0 xst; cp $XS/res $XS/res.none
+ok "X start: an Xorg that never signals: 15 s, then xset tells when X takes connections" 'grep -qE "^rc=0 s=1[5-7] fd=closed$" $XS/res.none && [ -e $XS/xset.calls ]'
+# x_fail: said on stderr each time, in the events once per reason (and boot), then 10 s and the kiosk ends
+xf(){ ( kload; XFAIL=$XS/xfail; sleep(){ echo "sleep $*" >> $XS/xf.sleep; }; ev(){ echo "$*" >> $XS/xf.ev; }; x_fail "$1" ) 2>>$XS/xf.err; echo $?; }
+ok "X start: a failure in the events once per reason, every time on stderr, 10 s before the kiosk ends" '[ "$(xf "no X server after 2 minutes")$(xf "no X server after 2 minutes")$(xf "the key of X could not be written: /x")" = 111 ] && [ "$(wc -l < $XS/xf.ev)" = 2 ] && [ "$(grep -c "no X server after 2 minutes" $XS/xf.err)" = 2 ] && [ "$(sort -u $XS/xf.sleep)" = "sleep 10" ] && grep -q "kiosk tries again every 10 s (said once)" $XS/xf.ev'
+rm -rf $XS
+# the key of X is for any name: X no longer waits for the rename of a new device (boot.sh marked it before 0.4.3)
+ok "X start: no wait for the name of the device, nothing marks it" '! grep -q "name-ready" $OTR/boot.sh $KSH $SVC'
+ok "screen of the kiosk: nothing of the old start left in the image (no automatic login, no files in the home folder, no sh)" '[ ! -e /src/rootfs/etc/skel/.xinitrc ] && [ ! -e /src/rootfs/etc/skel/.bash_profile ] && [ ! -e /src/rootfs/etc/skel/.config/openbox/rc.xml ] && [ ! -e /src/rootfs/etc/xdg/openbox/autostart ] && [ ! -e /src/rootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ] && grep -qxF "systemctl enable openthinrdp-session.service; systemctl disable getty@tty1.service 2>/dev/null || true" /src/image/lb/hook.chroot'
+ok "screen of the kiosk: the screens run Python without the kiosk's own site folder" '( unset PYTHONNOUSERSITE; kload; [ "$(env | grep "^PYTHONNOUSERSITE=")" = PYTHONNOUSERSITE=1 ] && [ "$DISPLAY" = :0 ] )'
+ok "screen of the kiosk: an update enables it, the automatic login no longer at boot, the switch through otr_session_restart" 'grep -qxF "systemctl enable openthinrdp-session.service >/dev/null 2>&1; systemctl disable getty@tty1.service >/dev/null 2>&1" /src/management/publish/install.sh && grep -q "log \"restarting the X session with the new kiosk\"; sleep 1; otr_session_restart; fi" /src/management/publish/install.sh && ! grep -q "pkill -x Xorg" /src/management/publish/install.sh $OTR/kiosk-after-session.sh && grep -qx "    otr_session_restart" $OTR/kiosk-after-session.sh && grep -qxF "grep -qs '"'"'/opt/openthinrdp/kiosk.sh'"'"' /etc/xdg/openbox/autostart && rm -f /etc/xdg/openbox/autostart" /src/management/publish/install.sh && grep -qx "rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf" $OTR/boot.sh'
+# otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
+sr(){ ( GA=$1; systemctl(){ echo "systemctl $*" >> /tmp/sr.log; [ "$*" != "-q is-active getty@tty1.service" ] || [ "$GA" = 1 ]; }; pkill(){ echo "pkill $*" >> /tmp/sr.log; }; pgrep(){ return 1; }; : > /tmp/sr.log; otr_session_restart ); cat /tmp/sr.log; }
+ok "screen of the kiosk: the first switch after an update stops the automatic login and its X, then starts the service" '[ "$(sr 1 | tr "\n" "|")" = "systemctl -q is-active getty@tty1.service|systemctl stop getty@tty1.service|pkill -x Xorg|systemctl start openthinrdp-session.service|" ] && [ "$(sr 0 | tr "\n" "|")" = "systemctl -q is-active getty@tty1.service|pkill -x Xorg|systemctl start openthinrdp-session.service|" ]'
+rm -f /tmp/sr.log
+ok "after an update with a session open: a Shut down from the kiosk of before (0.4 or 0.3) is respected, X gone is restarted" 'grep -qF "[ -f \$OTR_KRUN/openthinrdp-poweroff-pending ] || [ -f /tmp/openthinrdp-poweroff-pending ] && exit 0" $OTR/kiosk-after-session.sh && grep -qF "|| ! pgrep -x Xorg >/dev/null; then" $OTR/kiosk-after-session.sh'
+# the keyboard of the settings at once when X is up (x_desktop, before anything waits for it): setxkbmap stubbed
+kbx(){ printf '%s\n' "$@" > $OTR_CONF; rm -f /tmp/kbx.out; ( kload; setxkbmap(){ [ "$1" = -query ] && return 0; echo "$1" > /tmp/kbx.out; }; openbox_loop(){ :; }; x_desktop; wait ) >/dev/null 2>&1; cat /tmp/kbx.out 2>/dev/null; }
+ok "keyboard: X gets the layout in use as soon as it is up, never an empty one (#270)" '[ "$(kbx LANGUAGE=fr)" = fr ] && [ "$(kbx LANGUAGE=it KEYBOARD=ch)" = ch ] && [ "$(kbx LANGUAGE=nl)" = us ] && sed -n "/^main(){/,/^}/p" $KSH | grep -A4 "^  x_wait$" | grep -qx "  x_desktop"'
+cp /tmp/conf.kb $OTR_CONF
+ok "keyboard: the sign-in screen sets it again when it changes, or when setting it failed before" 'sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qxF "    [ \"\$(otr_keyboard)\" = \"\$KBSET\" ] || kbd_set" && [ "$(grep -c "^ *kbd_set$" $KSH)" = 3 ] && [ "$(grep -c "setxkbmap \"\$KBNOW\"" $KSH)" = 1 ] && sed -n "/^kbd_set(){/,/; }$/p" $KSH | grep -qF "setxkbmap \"\$KBNOW\" 2>/dev/null && KBSET=\$KBNOW"'
+# kbd_set of the kiosk with an X that has the layout set (or keeps us, as 0.4.0-0.4.2 did), and the status it gives.
+# KBSET only when setxkbmap took it (0.4.3): a layout that failed is tried again at the next sign-in screen
+XL=us; setxkbmap(){ [ "$1" = -query ] && { printf 'rules:      evdev\nmodel:      pc105\nlayout:     %s\n' "$XL"; return; }; [ -n "${SXFAIL-}" ] && return 1; XL=$1; }
+KXL=$(grep -A1 '^ *echo "KEYBOARD=\$(otr_keyboard)"$' $OTR/report.sh)
+cp $OTR_CONF /tmp/conf.kx
+ok "keyboard: the kiosk writes the layout X really has after setting it, the status sends the one set and that one" '( kload; printf "LANGUAGE=it\n" > $OTR_CONF && KBSET="" && kbd_set && [ "$KBSET" = it ] && [ "$(cat $OTR_KRUN/kiosk.kbd)" = it ] && chown kiosk $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = "$(printf "KEYBOARD=it\nKEYBOARD_X=it")" ] && XL=us && printf "KEYBOARD=ch\n" > $OTR_CONF && KBSET=it && SXFAIL=1 kbd_set && [ -z "${SXFAIL-}" ] && [ "$KBSET" = it ] && [ "$KBNOW" = ch ] && [ "$(eval "$KXL")" = "$(printf "KEYBOARD=ch\nKEYBOARD_X=us")" ] )'
+ok "keyboard: the status takes from the file of the kiosk a layout name only, else no line" 'printf "it;touch /tmp/otr-pwnk\n" > $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ] && [ ! -e /tmp/otr-pwnk ] && : > $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ] && rm -f $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ]'
+unset -f setxkbmap; cp /tmp/conf.kx $OTR_CONF
+ok "keyboard: in the settings of both kinds of setup, read back, saved through kbd_saved" '[ "$(grep -c "spec_fld KEYBOARD choice \"\$L_F_KEYBOARD\" \"\$kb\" \"\$(spec_chs KBV KBL)\" \"\$L_H_KEYBOARD\"" $KSH)" = 2 ] && grep -qF "KEYBOARD) kb=\$v ;;" $KSH && sed -n "/^settings_dialog(){/,/^}/p" $KSH | grep -qF "\"KEYBOARD=\$(kbd_saved \"\$kb\" \"\$kb0\" \"\$ln\")\")" && for l in $OTR/lang/*.sh; do grep -q "^L_F_KEYBOARD=" $l && grep -q "^L_H_KEYBOARD=" $l || echo "missing $l"; done | grep -q missing; [ $? = 1 ]'
+# what the settings save: kbd_saved <shown> <shown at the opening> <language saved>, with the file as it was
+ks(){ local c=$1; shift; printf '%s\n' $c > $OTR_CONF; printf '[%s]' "$( ( kload; kbd_saved "$@" ) )"; }
+ok "keyboard: the settings save what the field shows; only the language changed never changes the layout" '[ "$(ks LANGUAGE=it it it it)" = "[]" ] && [ "$(ks "LANGUAGE=it KEYBOARD=it" it it it)" = "[it]" ] && [ "$(ks LANGUAGE=it it it en)" = "[it]" ] && [ "$(ks LANGUAGE=en us us it)" = "[us]" ] && [ "$(ks LANGUAGE=en de us en)" = "[de]" ] && [ "$(ks "LANGUAGE=it KEYBOARD=de" it de it)" = "[]" ] && [ "$(ks LANGUAGE=en fr us fr)" = "[]" ]'
+cp /tmp/conf.kx $OTR_CONF
+# the language and the keyboard of the first start (region_question), run with a screen that keeps what it is given
+# and answers as told; save-config.sh run as the kiosk's sudo runs it
+cp $OTR_CONF /tmp/conf.rq; cp $OTR_SITE /tmp/site.rq
+rq(){ : > $OTR_CONF; printf '%s\n' TITLE=x "${@:2}" > $OTR_SITE; rm -f /tmp/rq.in /tmp/rq.kb /tmp/rq.ev /tmp/rq.next
+  ( kload; GREETER=${RQG:-1}; RQ_OUT=$1
+    ui(){ echo "$*" > /tmp/rq.args; cat > /tmp/rq.in; [ -z "$RQ_OUT" ] || echo "$RQ_OUT"; }; sudo(){ [ "$1" = -n ] && shift; "$@"; }
+    ev(){ echo "$*" >> /tmp/rq.ev; }; setxkbmap(){ [ "$1" = -query ] && return 0; echo "$1" > /tmp/rq.kb; }
+    otr_lang; region_question; echo "$L_NEXT" > /tmp/rq.next ) >/dev/null 2>&1; }
+ok "first start: the screen gets every language in its own words with its usual keyboard, and the keyboards" 'rq "fr fr" && [ "$(grep -c "^L	" /tmp/rq.in)" = "$(otr_langs | wc -l)" ] && grep -qF "$(printf "L\tit\tItaliano\tit\tLingua e tastiera\t")" /tmp/rq.in && grep -q "	Avanti$" /tmp/rq.in && grep -q "^L	zh	.*	us	语言和键盘	.*	下一步$" /tmp/rq.in && grep -qxF "$(printf "K\tch\tSchweiz / Suisse")" /tmp/rq.in && [ "$(grep -c "^K	" /tmp/rq.in)" = "$(otr_kbds | wc -l)" ] && grep -q "^region --kbd=us$" /tmp/rq.args'
+ok "first start: the language chosen is saved and in use at once, its usual keyboard not stored (it keeps following the language)" 'rq "fr fr" && grep -qx "LANGUAGE=fr" $OTR_CONF && ! grep -q "^KEYBOARD=" $OTR_CONF && [ "$(cat /tmp/rq.kb)" = fr ] && [ "$(cat /tmp/rq.next)" = Suivant ] && grep -qx "language and keyboard chosen at the first start: fr fr" /tmp/rq.ev'
+ok "first start: another keyboard is stored and set" 'rq "it ch" && grep -qx "LANGUAGE=it" $OTR_CONF && grep -qx "KEYBOARD=ch" $OTR_CONF && [ "$(cat /tmp/rq.kb)" = ch ] && [ "$(cat /tmp/rq.next)" = Avanti ]'
+ok "first start: no answer (the screen failed) or an unknown language saves nothing, the keyboard of the settings back" 'rq "" && [ ! -s $OTR_CONF ] && [ "$(cat /tmp/rq.kb)" = us ] && [ ! -f /tmp/rq.ev ] && rq "xx us" && [ ! -s $OTR_CONF ] && rq "fr fr;x" && [ ! -s $OTR_CONF ]'
+ok "first start: not asked when the site set the language or a broker, or when a kind of setup is chosen, nor without the screens of ui.py" 'rq "fr fr" LANGUAGE=de && [ ! -f /tmp/rq.in ] && rq "fr fr" BROKER=pc1 && [ ! -f /tmp/rq.in ] && rq "fr fr" SETUP=workgroup && [ ! -f /tmp/rq.in ] && RQG=0 rq "fr fr" && [ ! -f /tmp/rq.in ] && [ ! -s $OTR_CONF ]'
+ok "first start: the language asked first, after the update check and before the hardware test and the other questions" 'M=$(sed -n "/^main(){/,/^}/p" $KSH); a=$(echo "$M" | grep -nx "  start_update_check" | cut -d: -f1); b=$(echo "$M" | grep -nx "  region_question" | cut -d: -f1); c=$(echo "$M" | grep -n "selftest_dialog$" | cut -d: -f1); f=$(echo "$M" | grep -nx "  first_start" | cut -d: -f1); [ -n "$a" ] && [ "$b" = $((a + 1)) ] && [ "$c" -gt "$b" ] && [ "$f" -gt "$c" ]'
+ok "first start: every language has the texts of the screen; ui.py has it, the field names reused" 'for l in $OTR/lang/*.sh; do for k in L_REGION_T L_REGION L_REGION_TRY L_NEXT; do grep -q "^$k=\"..*\"$" $l || echo "missing $k in $l"; done; done | grep -q missing; [ $? = 1 ] && grep -q "^if MODE == .region.:" $OTR/ui.py && grep -q "subprocess.run(\[.setxkbmap., k\]" $OTR/ui.py && python3 -m py_compile $OTR/ui.py'
+cp /tmp/conf.rq $OTR_CONF; cp /tmp/site.rq $OTR_SITE
+ok "code 1 before the desktop on a known VM waits for the VM and signs in again, before the rules of an open session, at most 3 times" 'S=$(sed -n "/^session(){/,/^}/p" $KSH); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check && shell_known && [ \"\$d\" -ge 20 ] && [ \"\$d\" -lt 300 ] && [ \$noshell -lt 3 ]; then" | cut -d: -f1); b=$(echo "$S" | grep -nF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && echo "$S" | sed -n "$a,$((a+5))p" | grep -q "vm_wait && { att=\$((att-1)); continue; }" && echo "$S" | grep -qF "rm -f \"\$OTR_KRUN/kiosk.vm\" \"\$OTR_KRUN/kiosk.quality\" \"\$OTR_KRUN/kiosk.desktop\" \"\$OTR_KRUN/kiosk.shell\""'
+ok "a desktop that was ready ends the wait for the VM: a drop after it reconnects at once, never as a VM not ready" 'S=$(sed -n "/^session(){/,/^}/p" $KSH); r=$(echo "$S" | grep -nxF "    shell_check && { vmwait=0; vmfails=0; }" | cut -d: -f1); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check" | cut -d: -f1); [ -n "$r" ] && [ -n "$a" ] && [ "$r" -lt "$a" ]'
+
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/secrets.sh'
 ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi)" 'grep -A2 "only disks on USB" /src/rootfs/opt/openthinrdp/apply.sh | grep -q "usb_of_block.*|| continue"'
 ok "apply.sh unmounts only what usb-mount.sh mounted in /media (a Pi booting from USB: /boot/firmware)" 'grep -A1 "only disks on USB" /src/rootfs/opt/openthinrdp/apply.sh | grep -qF "\$2 ~ \"^/media/\""'
 ok "a new device gets its name even when another setting is not valid, and the log says why (#80)" 'grep -qF "if R=\$(\"\$OTR/save-config.sh\" \"\$T\" 2>&1)" /src/rootfs/opt/openthinrdp/boot.sh && grep -qF "hostnamectl set-hostname \"\$N\"" /src/rootfs/opt/openthinrdp/boot.sh && grep -q "settings not valid" /src/rootfs/opt/openthinrdp/boot.sh'
 # the fallback really renames: an invalid setting in the device file, save-config.sh refuses, the name is set anyway
 ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "SESSION_THRESHOLD=200\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] && [ -n "$R" ]'
-ok "X starts after the device has its name (a rename under a running X leaves the screen black)" 'grep -q "touch /run/openthinrdp-name-ready" /src/rootfs/opt/openthinrdp/boot.sh && grep -q "openthinrdp-name-ready" /src/rootfs/etc/skel/.bash_profile && [ "$(grep -n "name-ready" /src/rootfs/opt/openthinrdp/boot.sh | cut -d: -f1)" -lt "$(grep -n "apply.sh. boot" /src/rootfs/opt/openthinrdp/boot.sh | cut -d: -f1)" ]'
 # --- secrets in the TPM (lib/secrets.sh, secrets.sh). A fake TPM: systemd-creds "seals" with base64 while
 # /tmp/faketpm exists (and gives back something else while /tmp/fakebad exists); systemd-analyze has-tpm2 answers
 # like a full TPM then, like "partial" (16) otherwise
@@ -1094,13 +1320,30 @@ ok "watchdog: recvq is 0 for a process that reads" '[ "$(recvq $READER)" -eq 0 ]
 OTR_LOG=$(mktemp -d); touch $OTR_KRUN/kiosk.log; hang_report $DEAF
 ok "watchdog: hang_report keeps its sockets and threads in session-hang.log" 'grep -q "^=== .* FreeRDP $DEAF" $OTR_LOG/session-hang.log && grep -q "unread [1-9]" $OTR_LOG/session-hang.log && grep -q "wchan=" $OTR_LOG/session-hang.log'
 kill $SRV $DEAF $READER 2>/dev/null; rm -rf "${OTR_LOG:?}"; OTR_LOG=/var/log/openthinrdp
-ok "kiosk: no systemctl is-active on the collected update unit (journal noise every 5 s)" '! grep -q "is-active -q openthinrdp-update" $OTR/kiosk.sh && grep -q "^updating()" $OTR/lib/common.sh'
+ok "kiosk: no systemctl is-active on the collected update unit (journal noise every 5 s)" '! grep -q "is-active -q openthinrdp-update" $KSH && grep -q "^updating()" $OTR/lib/common.sh'
 
 # a connection can always be left: Cancel while it connects, a time limit, a stopped FreeRDP, never an empty user
-ok "kiosk: Cancel on the connecting screen kills the attempt and goes back to the sign-in" 'grep -q -- "--button=\"\$L_CANCEL:30\"" $OTR/kiosk.sh && grep -q "touch \$OTR_KRUN/kiosk.cancel" $OTR/kiosk.sh && grep -q "\[ \$res -eq 5 \] && break" $OTR/kiosk.sh'
-ok "kiosk: no desktop after the time limit, or FreeRDP stopped (state T): killed, said, not retried" 'grep -q "touch \$OTR_KRUN/kiosk.timeout" $OTR/kiosk.sh && grep -q "touch \$OTR_KRUN/kiosk.stopped" $OTR/kiosk.sh && grep -q "return 6" $OTR/kiosk.sh'
-ok "kiosk: FreeRDP without a console (setsid, stdin /dev/null): it can never wait for an answer on tty1" 'grep -q "setsid -w xfreerdp3" $OTR/kiosk.sh && grep -q "< /dev/null > \$OTR_KRUN/kiosk.log" $OTR/kiosk.sh'
-ok "kiosk: an empty user is the default one read again, else the name is asked" 'grep -q "U=\$(cfg DEFAULT_USER)" $OTR/kiosk.sh && grep -q "L_E_NOUSER" $OTR/kiosk.sh'
+# Cancel on the connecting screen (session_screen, with its screen standing in): the FreeRDP of this attempt killed (a
+# child of connect, here a sleep named xfreerdp3), the mark left for session, which goes back to the sign-in (5)
+CX=$(mktemp -d); cp /bin/sleep $CX/xfreerdp3
+ok "kiosk: Cancel on the connecting screen kills the attempt and goes back to the sign-in" '( kload; rm -f $OTR_KRUN/kiosk.cancel; ui(){ cat > /dev/null; return 30; }; ( $CX/xfreerdp3 30; true ) & xp=$!; command sleep 0.3; t=$EPOCHSECONDS; echo 10 | session_screen; wait $xp; [ $(( EPOCHSECONDS - t )) -lt 5 ] && [ -f $OTR_KRUN/kiosk.cancel ] ); r=$?; rm -f $OTR_KRUN/kiosk.cancel; [ $r = 0 ] && sed -n "/^session(){/,/^}/p" $KSH | grep -qF "if [ -f \"\$OTR_KRUN/kiosk.cancel\" ]; then rm -f" && sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qF "[ \$res -eq 5 ] && break"'
+ok "kiosk: without the screens of ui.py the attempt runs without one, nothing is cancelled" '( kload; rm -f $OTR_KRUN/kiosk.cancel; GREETER=0; ( $CX/xfreerdp3 2; true ) & xp=$!; echo 10 | session_screen; wait $xp; [ ! -f $OTR_KRUN/kiosk.cancel ] )'
+rm -rf $CX
+# ui: GREETER=0 starts nothing, gives UI_NONE (125) and keeps the message for the emergency form; ui.py failing is
+# UI_NONE too (an event), its own answers (Cancel 1, a button) pass as they are; never a Cancel made up
+ok "ui: no screen = UI_NONE, the message kept for the emergency form; ui.py failing = UI_NONE with an event, its answers as they are" '( kload; ev(){ echo "EV $*" >> /tmp/ui.ev; }; : > /tmp/ui.ev; python3(){ echo RAN >> /tmp/ui.ev; return ${PYRC:-1}; }; GREETER=0; UI_LAST=""; ui message --heading="No network" --text="Check the cable" --timeout=2; [ $? = 125 ] && [ "$UI_LAST" = "No network - Check the cable" ] && ! grep -q RAN /tmp/ui.ev && GREETER=1 && PYRC=125 && { ui message --text=x; [ $? = 125 ]; } && grep -q "EV screen message of ui.py failed (code 125)" /tmp/ui.ev && PYRC=1 && { ui question --text=x; [ $? = 1 ]; } && PYRC=30 && { ui progress; [ $? = 30 ]; } && [ "$(grep -c "^EV" /tmp/ui.ev)" = 1 ] ); r=$?; rm -f /tmp/ui.ev; [ $r = 0 ]'
+ok "kiosk: every pgrep and pkill limited to the kiosk account (-u), never another account's processes" '[ -z "$(grep -E "^[^#]*\<(pgrep|pkill)\>" $KSH | grep -v -- "-u \"\?\$UID")" ] && grep -qE "^[^#]*\<pkill\>" $KSH'
+ok "ui text helpers: plain drops the Pango tags, markup escapes & < >" '( kload; [ "$(plain "<b>Hello</b> <i>a</i> & b")" = "Hello a & b" ] && [ "$(markup "a & <b>")" = "a &amp; &lt;b&gt;" ] )'
+ok "kiosk: no desktop after the time limit, or FreeRDP stopped (state T): killed, said, not retried" 'W=$(sed -n "/^session_watch(){/,/^}/p" $KSH); echo "$W" | grep -qF ": > \"\$OTR_KRUN/kiosk.timeout\"" && echo "$W" | grep -qF ": > \"\$OTR_KRUN/kiosk.stopped\"" && echo "$W" | grep -qF "if [ -n \"\$fp\" ]; then kill -9 \"\$fp\" 2>/dev/null; else pkill -TERM -u \"\$UID\" -P \"\$xp\" 2>/dev/null; fi" && sed -n "/^session(){/,/^}/p" $KSH | grep -q "return 6"'
+ok "kiosk: FreeRDP without a console (setsid, stdin /dev/null): it can never wait for an answer on tty1" 'grep -qF "setsid -w stdbuf -oL xfreerdp3 /args-from:fd:3 3< <(printf '"'"'%s'"'"' \"\$v\")" $KSH && grep -qF "< /dev/null > \"\$OTR_KRUN/kiosk.log\" 2>&1" $KSH'
+ok "kiosk: the arguments of FreeRDP through a pipe whatever their length (a here-string longer than the pipe is a file in /tmp)" '! grep -q "3<<<" $KSH && ( v=$(head -c 200000 /dev/zero | tr "\0" a); n=$(bash -c "wc -c <&3" 3< <(printf "%s" "$v")); [ "$n" = 200000 ] )'
+ok "kiosk: the signature of the sign-in screen written also when a file it looks at is missing (no update offered, no logos)" '( kload; OTR_SITE=/nonexistent/site.conf; form_sig > /dev/null )'
+ok "kiosk: a start of the screen forgets a session of the kiosk before it (the watcher would leave the screen alone)" 'sed -n "/^main(){/,/^}/p" $KSH | grep -qF "rm -f \"\$XFAIL\" \"\$INSESSION\""'
+ok "kiosk: the FreeRDP lines reach kiosk.log while the session runs (line by line, not in blocks of 4 KB)" 'command -v stdbuf >/dev/null && grep -q "setsid -w stdbuf -oL xfreerdp3" $KSH && { { echo early; sleep 2; echo late; } | stdbuf -oL tr x y > /tmp/lb.on & { echo early; sleep 2; echo late; } | tr x y > /tmp/lb.off & sleep 1; [ "$(cat /tmp/lb.on)" = early ] && [ ! -s /tmp/lb.off ]; }; r=$?; wait; [ $r = 0 ]'
+ok "kiosk: an empty user is the default one read again, else the name is asked" 'L=$(sed -n "/^sign_in_loop(){/,/^}/p" $KSH); echo "$L" | grep -qF "[ -z \"\$U\" ] && cfgv U DEFAULT_USER; [ -z \"\$P\" ] && continue" && echo "$L" | grep -q "L_E_NOUSER"'
+# what the sign-in screen gives back ("user|password|", the yad form too) and the password remembered (user TAB password):
+# a password with | in it, or ending with one, is kept whole (0.4.3: the remembered one lost a | at its end)
+ok "kiosk: user and password from the sign-in screen and from the password remembered, | in the password kept" 'L=$(sed -n "/^sign_in_loop(){/,/^}/p" $KSH); s=$(echo "$L" | grep -xF "    U=\${OUT%%|*}; P=\${OUT#*|}; P=\${P%|}"); a=$(echo "$L" | grep -F "OUT=\"\${AUTOL%%\$'"'"'\t'"'"'*}|\${AUTOL#*\$'"'"'\t'"'"'}|\"; rc=10"); [ -n "$s" ] && [ -n "$a" ] && ( ev(){ :; }; OUT="anna|pa|ss|"; eval "$s"; [ "$U/$P" = "anna/pa|ss" ] && AUTOL=$(printf "bruno\tpw|"); eval "${a%%; ev *}"; eval "$s"; [ "$U/$P" = "bruno/pw|" ] && OUT="|x|"; eval "$s"; [ "$U/$P" = "/x" ] )'
 # setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
 ok "setsid: no controlling terminal for the child" '! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null'
 
@@ -1109,7 +1352,7 @@ ok "report: no file of this device = its last central settings kept, said once" 
 
 ok "ui: the buttons of a progress screen take no keyboard (an Enter after the password never presses Cancel)" 'grep -q "if A.progress: bt.set_can_focus(False)" $OTR/ui.py'
 
-ok "kiosk: a session disconnected from the manager goes back to the sign-in, never reconnects" 'grep -q "if \[ -f \$OTR_KRUN/kiosk.disconnect \]; then rm -f \$OTR_KRUN/kiosk.disconnect" $OTR/kiosk.sh'
+ok "kiosk: a session disconnected from the manager goes back to the sign-in, never reconnects" 'sed -n "/^session(){/,/^}/p" $KSH | grep -qF "if [ -f \"\$OTR_KRUN/kiosk.disconnect\" ]; then rm -f \"\$OTR_KRUN/kiosk.disconnect\"; ev \"session of \$U disconnected from the manager after \$(duration \$d)\"; return 5; fi"'
 
 # the Wi-Fi page: what iw scan says, read right (strongest first, one line per name, security, hidden names out)
 SCAN='BSS 11:22:33:44:55:66(on wlp2s0)
@@ -1158,7 +1401,7 @@ need = 300 if os.path.exists('/usr/share/zoneinfo/zone1970.tab') else 1
 print('ok' if 'UTC' in z and len(z) >= need and z == sorted(z) else 'bad %d' % len(z))
 PY
 )
-ok "settings dialog: the time zone chosen from the list of tzdata, with a search" '[ "$TZN" = ok ] && grep -q "fld TIMEZONE tz " $OTR/kiosk.sh && grep -q "elif typ in (.tz., .combo.):" $OTR/ui.py'
+ok "settings dialog: the time zone chosen from the list of tzdata, with a search" '[ "$TZN" = ok ] && grep -q "fld TIMEZONE tz " $KSH && grep -q "elif typ in (.tz., .combo.):" $OTR/ui.py'
 
 # --- anonymous data: full by default, errors only, off; what each sends; nothing reaches PostHog (a local stand-in)
 # has_all TEXT EVENT ITEM...: every item is a line "EVENT ITEM" of TEXT; the missing ones are named
@@ -1231,8 +1474,13 @@ SPF=$($OTR/stats.sh --print | grep "^otr_first")
 ok "anonymous data: the first desktop, its minutes, failed attempts before it and the help seen; nothing of the messages" 'has_all "$SPF" otr_first minutes=7 failed_attempts=2 help=rdp-off "version=$(cat $OTR/VERSION)" && ! printf "%s\n" "$SPF" | grep -qi "mario\|pc-casa" && OTR_STATS_ANON=errors $OTR/stats.sh --print | grep -q "^otr_first minutes=7" && ! OTR_STATS_ANON=off $OTR/stats.sh --print | grep -q . && [ ! -f $FS ]'
 sed -i "s/^$n session of/2000-01-01 00:00:00 session of/" $OTR_EVENTS
 ok "anonymous data: a device whose first desktop came before its version sends no first desktop" '! $OTR/stats.sh --print | grep -q "^otr_first" && [ ! -f $FS ]'
-# why a computer cannot be reached (kiosk.sh connect_diag), with the name, the port, ARP and ping simulated
-eval "$(sed -n "/^connect_diag(){/,/^  echo off; }/p" $OTR/kiosk.sh)"
+# the network helpers the kiosk reads by the shell (lib/netif.sh, 0.4.3), with ip standing in
+nf(){ ip(){ case "$*" in "-4 route show default") [ -z "$RT" ] || echo "$RT" ;; "-4 -o addr show scope global"|"-4 -o addr show dev eth0") [ -z "$AD" ] || echo "$AD" ;; esac; }; }
+ok "netif: the address, the gateway (also after proto), the address of an adapter with its prefix" '( nf; RT="default via 10.0.0.1 dev eth0 proto dhcp src 10.0.0.5 metric 100"; AD="2: eth0    inet 10.0.0.5/23 brd 10.0.1.255 scope global dynamic eth0"; [ "$(default_gw)" = 10.0.0.1 ] && [ "$(ipv4)" = 10.0.0.5 ] && [ "$(nic_addr eth0)" = 10.0.0.5/23 ] && [ -z "$(nic_addr "")" ] && RT="default proto static via 10.0.0.9 dev eth0 metric 50" && [ "$(default_gw)" = 10.0.0.9 ] && RT="" && [ -z "$(default_gw)" ] )'
+ok "netif: pfx2mask for every prefix, garbage refused" '[ "$(pfx2mask 23)" = 255.255.254.0 ] && [ "$(pfx2mask 0)" = 0.0.0.0 ] && [ "$(pfx2mask 32)" = 255.255.255.255 ] && [ "$(pfx2mask 25)" = 255.255.255.128 ] && [ "$(pfx2mask 8)" = 255.0.0.0 ] && ! pfx2mask 33 && ! pfx2mask x && ! pfx2mask ""'
+# a host and a port go to bash as arguments: a $( ) in a name from the settings or from DNS never runs (0.4.3)
+ok "netif: tcp_open runs nothing of the host or the port it is given, and tells open from closed" '! tcp_open "\$(touch /tmp/otr-pwnt)" 3389 1 2>/dev/null && ! tcp_open "x;touch /tmp/otr-pwnt" 3389 1 2>/dev/null && ! tcp_open 127.0.0.1 "1;touch /tmp/otr-pwnt" 1 2>/dev/null && [ ! -e /tmp/otr-pwnt ] && ! tcp_open 127.0.0.1 1 1 2>/dev/null && ! grep -nE "bash -c [\"][^\"]*/dev/tcp/\\\$" $KSH $OTR/lib/*.sh'
+# why a computer cannot be reached (connect_diag, lib/netif.sh), with the name, the port, ARP and ping simulated
 diag(){ ( getent(){ [ "$RES" = 1 ] && echo "10.0.0.7 STREAM pc"; }
   timeout(){ shift; case "$1" in bash) case "$TCP" in ok) return 0 ;; refused) echo "bash: connect: Connection refused" >&2; return 1 ;; *) return 124 ;; esac ;; *) "$@" ;; esac; }
   ip(){ case "$1 $2" in "route get") if [ "$VIA" = 1 ]; then echo "$3 via 10.0.0.1 dev eth0"; else echo "$3 dev eth0 src 10.0.0.2"; fi ;; "neigh show") [ -n "$NEIGH" ] && echo "$3 dev eth0 $NEIGH" ;; esac; }
@@ -1245,7 +1493,7 @@ ok "connect_diag: same network, no answer on the port, ARP answered: Remote Desk
 ok "connect_diag: same network, nobody answers ARP: off or a wrong address" '[ "$(TCP=drop NEIGH=FAILED diag 10.0.0.5)" = off ] && [ "$(TCP=drop NEIGH= diag 10.0.0.5)" = off ] && [ "$(TCP=drop NEIGH="lladdr 52:54:00:12:34:56 STALE" diag 10.0.0.5)" = off ]'
 ok "connect_diag: another network: far, or Remote Desktop off when it answers ping" '[ "$(TCP=drop VIA=1 PING=0 diag 10.9.0.5)" = far ] && [ "$(TCP=drop VIA=1 PING=1 diag 10.9.0.5)" = rdp-off ]'
 # a session is open when its desktop appeared, not after SESSION_THRESHOLD seconds (#222)
-ok "kiosk: open = the desktop appeared (no threshold), the mark cleared at every attempt, the help to connect offered" 'grep -q "if \[ -f \$OTR_KRUN/kiosk.desktop \] && ! {" $OTR/kiosk.sh && ! grep -q "\"\$d\" -ge \"\$thr\"" $OTR/kiosk.sh && grep -q "rm -f \$OTR_KRUN/kiosk.vm \$OTR_KRUN/kiosk.quality \$OTR_KRUN/kiosk.desktop" $OTR/kiosk.sh && grep -q "help_screen \"\$DIAG\"" $OTR/kiosk.sh'
+ok "kiosk: open = the desktop appeared (no threshold), the mark cleared at every attempt, the help to connect offered" 'grep -qF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" $KSH && ! grep -q "\"\$d\" -ge \"\$thr\"" $KSH && grep -qF "rm -f \"\$OTR_KRUN/kiosk.vm\" \"\$OTR_KRUN/kiosk.quality\" \"\$OTR_KRUN/kiosk.desktop\"" $KSH && grep -q "help_screen \"\$DIAG\"" $KSH'
 ok "the QR codes of the help: one per case, each a picture" '( for k in name off rdp-off far rdp-answers password; do [ "$(head -c 4 $OTR/help/qr-$k.png | tail -c 3)" = PNG ] || exit 1; done )'
 : > $OTR_EVENTS
 # a local server in place of PostHog records what really arrives (one JSON request per send)
@@ -1289,7 +1537,14 @@ ok "report.sh: the anonymous data in a unit of their own (systemd-run): the ones
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -f /var/lib/openthinrdp/stats-sent; printf 'ANON_STATS=full\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh; : > $OTR_CONF
 ok "anonymous data: no answer = not marked as sent, tried again at the next report" '[ ! -e /var/lib/openthinrdp/stats-sent ]'
 ok "no client script calls curl (not in the image)" '! grep -nE "^[^#]*\bcurl " $OTR/*.sh $OTR/lib/*.sh'
-ok "kiosk: a new device is asked about the anonymous data once (full ready), and the session quality says UDP or TCP" 'grep -qF "if ! anon_decided && [ \$GREETER = 1 ]; then" $OTR/kiosk.sh && grep -qF -- "--primary=31 --default=31" $OTR/kiosk.sh && grep -qF ", over \$([ \"\${q[7]:-0}\" = 1 ] && echo UDP || echo TCP)" $OTR/kiosk.sh && grep -qF "sign-in screen ready" $OTR/kiosk.sh'
+ok "kiosk: a new device is asked about the anonymous data once (full ready), and the session quality says UDP or TCP" 'grep -qF "if ! anon_decided && [ \"\$GREETER\" = 1 ]; then" $KSH && grep -qF -- "--primary=31 --default=31" $KSH && grep -qF ", over \$([ \"\${q[7]:-0}\" = 1 ] && echo UDP || echo TCP)" $KSH && grep -qF "sign-in screen ready" $KSH'
+# the two questions of the first start with the answers given; a screen that could not open (UI_NONE) saves nothing
+# (0.4.3: it was saved as "without a domain" and as full anonymous data), and without the screens nothing is asked
+fs(){ cp $OTR_CONF /tmp/fs.conf; cp $OTR_SITE /tmp/fs.site; : > $OTR_CONF; : > $OTR_SITE; rm -f /tmp/fs.saved /tmp/fs.asked; ( kload; GREETER=$1; shift; FSR=("$@")
+  ui(){ echo asked >> /tmp/fs.asked; local r=${FSR[0]}; FSR=("${FSR[@]:1}"); return $r; }; save_keys(){ echo "$*" >> /tmp/fs.saved; }
+  settings_dialog(){ :; }; host_read(){ HOSTN=tc-1; }; ev(){ :; }; first_start ) >/dev/null 2>&1; cp /tmp/fs.conf $OTR_CONF; cp /tmp/fs.site $OTR_SITE
+  echo "$(cat /tmp/fs.asked 2>/dev/null | wc -l)|$(paste -sd" " /tmp/fs.saved 2>/dev/null)"; }
+ok "first start: the kind of setup and the anonymous data saved as answered, nothing when no screen opened or without the screens" '[ "$(fs 1 22 32)" = "2|SETUP=domain ANON_STATS=errors" ] && [ "$(fs 1 21 31)" = "2|SETUP=workgroup ANON_STATS=full" ] && [ "$(fs 1 125 125)" = "2|" ] && [ "$(fs 0)" = "0|" ]'
 rm -rf "$SB" /var/lib/openthinrdp/stats-sent; mv /tmp/events.keep $OTR_EVENTS
 # at shutdown (openthinrdp-keep-log.service): the FreeRDP log kept, a FreeRDP still running said and its threads kept
 : > $OTR_EVENTS; rm -f $OTR_KRUN/kiosk.log.prev; cp /bin/sleep /tmp/xfreerdp3; /tmp/xfreerdp3 30 & XF=$!; echo "session log line" > $OTR_KRUN/kiosk.log
@@ -1381,8 +1636,12 @@ ok "UPDATE_HOURS: outside the hours a managed device keeps the update downloaded
 $OTR/report.sh >/dev/null 2>&1
 ok "report: what a Dell does when the power comes back (FW_AC_RECOVERY), read through dell-wmi-sysman" 'grep -q "echo \"FW_AC_RECOVERY=\$(cat \$F/AcPwrRcvry/current_value)\"" $OTR/report.sh'
 ok "report: model, serial number and BIOS for the inventory, the peripherals by kind, the jobs" 'grep -q "^HW_MODEL=" /run/openthinrdp-status.txt && grep -q "^HW_SERIAL=" /run/openthinrdp-status.txt && grep -q "^BIOS=" /run/openthinrdp-status.txt && grep -q "^PERIPHERALS=" /run/openthinrdp-status.txt && grep -q "^JOBS=" /run/openthinrdp-status.txt'
-ok "kiosk: the sign-in in its phases and the quality of the session, in events the manager reads" 'grep -q "ev \"sign-in of \$U: \$(tenths \$((t3 - t0))) s (broker \$(tenths \$((t1 - t0))) s, VM \$(tenths \$((t2 - t1))) s, Windows \$(tenths \$((t3 - t2))) s)" $OTR/kiosk.sh && grep -q "^    quality_event \"\$U\"" $OTR/kiosk.sh'
-ok "kiosk: the quality event from the samples (latency in tenths of a ms, kbit/s over the session), none for a short session" '( eval "$(sed -n "/^duration(){/p; /^tenths(){/p; /^quality_event(){/,/kbit\/s average/p" $OTR/kiosk.sh)"; : > $OTR_EVENTS; echo "8 200 90 1000 3001000 9000 400" > $OTR_KRUN/kiosk.quality; quality_event alice; echo "2 20 10 0 0 0 10" > $OTR_KRUN/kiosk.quality; quality_event bob; [ "$(grep -c "session quality" $OTR_EVENTS)" = 1 ] && grep -q "session quality of alice: latency 2.5 ms (max 9.0 ms), 60 kbit/s average (peak 9000 kbit/s), 6 min" $OTR_EVENTS && [ ! -f $OTR_KRUN/kiosk.quality ] )'
+ok "kiosk: the sign-in in its phases and the quality of the session, in events the manager reads" 'grep -q "ev \"sign-in of \$U: \$(tenths \$((t3 - t0))) s (broker \$(tenths \$((t1 - t0))) s, VM \$(tenths \$((t2 - t1))) s, Windows \$(tenths \$((t3 - t2))) s)" $KSH && grep -q "^    quality_event \"\$U\"" $KSH'
+ok "kiosk: the quality event from the samples (latency in tenths of a ms, kbit/s over the session), none for a short session" '( kload; : > $OTR_EVENTS; echo "8 200 90 1000 3001000 9000 400" > $OTR_KRUN/kiosk.quality; quality_event alice; echo "2 20 10 0 0 0 10" > $OTR_KRUN/kiosk.quality; quality_event bob; [ "$(grep -c "session quality" $OTR_EVENTS)" = 1 ] && grep -q "session quality of alice: latency 2.5 ms (max 9.0 ms), 60 kbit/s average (peak 9000 kbit/s), 6 min" $OTR_EVENTS && [ ! -f $OTR_KRUN/kiosk.quality ] )'
+# the samples as the watch of the session takes them (0.4.3: by the shell): the latency of ss in tenths of a ms, the
+# time in tenths of a second whatever the decimal separator of the locale, the bytes in of the adapters
+ok "kiosk: latency and clock of the samples read by the shell: ms10 rounds as awk did, t10 and tms with any separator" '( kload; ms10 a 12.345; ms10 b 0.04; ms10 c 7; ms10 d 3.25; ms10 e x; ms10 f ""; [ "$a $b $c $d $e $f" = "123 0 70 33 0 0" ] && unset EPOCHREALTIME && EPOCHREALTIME=1700000000,123456 && t10 t && tms m && [ "$t" = 17000000001 ] && [ "$m" = 1700000000123 ] && EPOCHREALTIME=1700000000.987654 && t10 t && [ "$t" = 17000000009 ] )'
+ok "kiosk: the bytes in of the adapters without lo, read by the shell" '( kload; rx_bytesv v; e=$(awk -F"[: ]+" "NR > 2 && \$2 != \"lo\" {s += \$3} END {print s + 0}" /proc/net/dev); [ "$v" = "$e" ] && [ "$(rx_bytes)" = "$e" ] )'
 # --- 0.3.1: parts installed only where they are used
 ok "browser: only with a web button or a kiosk page in the settings" '! web_used && printf "WEB_BUTTON=browser\nWEB_URL=https://example.com\n" > "$T" && $OTR/save-config.sh "$T" >/dev/null 2>&1 && web_used; r=$?; printf "WEB_BUTTON=none\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1; [ $r = 0 ] && ! web_used'
 ok "need.sh: only the parts it knows, none of them in the package list of the image" '$OTR/need.sh foo 2>/dev/null; [ $? = 2 ] && ! grep -qx -E "pcscd|bluez|openvpn|wireguard-tools|chromium" /src/image/lb/packages.list'
@@ -1398,12 +1657,17 @@ ok "network: no cable, Wi-Fi on and an adapter for it = wifi (connecting)" '[ "$
 rm -rf $NS/wlan0
 ok "network: Wi-Fi on but no adapter = none" '[ "$(ns)" = none ]'
 rm -rf $NS
-ok "kiosk: with the cable in it waits for the address up to 2 minutes on one screen with Cancel, the attempts not spent" 'grep -q "if \[ \"\$ns\" != none \]; then" $OTR/kiosk.sh && grep -q "\[ \$n -lt 120 \] && ! net_ok; do" $OTR/kiosk.sh && grep -q "att=\$((att-1)); continue" $OTR/kiosk.sh && grep -q "ui message --progress --icon=busy --heading=\"\$(plain \"\$L_P_NETWAIT_T\")\"" $OTR/kiosk.sh'
-ok "kiosk: still no address after the wait, the message says the cable is fine (noaddr), the cable only without cable" 'grep -q "noaddr) t=\"\$L_T_NOADDR" $OTR/kiosk.sh && grep -q "\[ \"\$LAST_ERR\" = net \] && echo \"\$L_P_NONET\" || echo \"\$L_P_NOADDR\"" $OTR/kiosk.sh && grep -q "IPC=\$L_NO_ADDR" $OTR/kiosk.sh'
-ok "kiosk: a default route on an adapter with its link down (dhcpcd persistent, linkdown) is no network" 'grep -q "net_ok(){ ip -4 route show default 2>/dev/null | grep -v linkdown | grep -q ." $OTR/kiosk.sh'
+ok "kiosk: with the cable in it waits for the address up to 2 minutes on one screen with Cancel, the attempts not spent" 'grep -q "if \[ \"\$ns\" != none \]; then" $KSH && grep -q "\[ \$n -lt 120 \] && ! net_ok; do" $KSH && grep -q "att=\$((att-1)); continue" $KSH && grep -q "ui message --progress --icon=busy --heading=\"\$(plain \"\$L_P_NETWAIT_T\")\"" $KSH'
+ok "kiosk: still no address after the wait, the message says the cable is fine (noaddr), the cable only without cable" 'grep -qF "noaddr) t=\"\$L_T_NOADDR" $KSH && grep -qF "if [ \"\$LAST_ERR\" = net ]; then printf -v t \"\$L_P_NONET\" \"\$att\" \"\$max\"; else printf -v t \"\$L_P_NOADDR\" \"\$att\" \"\$max\"; fi" $KSH && grep -qF "IPC=\$L_NO_ADDR" $KSH'
+ok "kiosk: a default route on an adapter with its link down (dhcpcd persistent, linkdown) is no network" '( nf; AD="2: eth0    inet 10.0.0.5/24 brd 10.0.0.255 scope global eth0"; RT="default via 10.0.0.1 dev eth0 proto dhcp linkdown"; ! net_ok && RT=$(printf "%s\n" "default via 10.0.0.1 dev eth0 linkdown" "default via 192.168.1.1 dev wlan0") && net_ok && AD="" && ! net_ok && AD="2: eth0    inet 10.0.0.5/24 scope global eth0" && RT="" && ! net_ok )'
 # --- 0.3.5: the sign-in screen first on a device without a management folder (#199)
-ok "start: no wait for the network or the update source in front of the sign-in screen (only at the first start, 0.3.6); a later offer closes the screen only after 10 s without input (any redraw)" '[ "$(grep -c "for i in \$(seq 1 90); do \[ -f /run/openthinrdp-update-offer \]" $OTR/kiosk.sh)" = 1 ] && sed -n "/^first_update(){/,/^}/p" $OTR/kiosk.sh | grep -q "for i in \$(seq 1 90); do \[ -f /run/openthinrdp-update-offer \]" && grep -q "elif \[ \"\$(xprintidle 2>/dev/null || echo 60000)\" -ge 10000 \]; then bsig=\$nsig; pkill -f -- \"--class=OtrLogin\" 2>/dev/null; fi" $OTR/kiosk.sh && ! grep -q offer_watch $OTR/kiosk.sh'
-ok "start: the sign-in screen ready event only within 10 minutes of power on" 'grep -q "\[ \"\$up\" -lt 600 \] && ev \"sign-in screen ready \$up s after power on\"" $OTR/kiosk.sh'
+ok "start: no wait for the network or the update source in front of the sign-in screen (only at the first start, 0.3.6)" '[ "$(grep -c "for ((i = 0; i < 90; i++)); do \[ -f /run/openthinrdp-update-offer \]" $KSH)" = 1 ] && sed -n "/^first_update(){/,/^}/p" $KSH | grep -q "for ((i = 0; i < 90; i++)); do \[ -f /run/openthinrdp-update-offer \]" && ! grep -q offer_watch $KSH'
+# the sign-in screen closed to be drawn again (an offer, new settings or pictures, a monitor woken up): only after 10 s
+# without input, never under somebody typing; during a connection or a session nothing is closed
+FC=$(mktemp -d)
+ok "kiosk: the sign-in screen is closed to be drawn again only after 10 s without input, never during a session" '( kload; INSESSION=$FC/ins; pkill(){ echo "pkill $*" >> $FC/pk; }; xprintidle(){ echo 3000; }; ! form_close && [ ! -e $FC/pk ] && xprintidle(){ echo 12000; } && form_close && [ "$(cat $FC/pk)" = "pkill -u $UID -f -- --class=OtrLogin" ] && rm $FC/pk && : > $INSESSION && form_close && [ ! -e $FC/pk ] )'
+rm -rf $FC
+ok "start: the sign-in screen ready event only within 10 minutes of power on" 'grep -qF "[ \"\$up\" -lt 600 ] && ev \"sign-in screen ready \$up s after power on\"" $KSH'
 # --- 0.3.6: a saved value no longer valid blocked every save, and the Wi-Fi page dropped the Wi-Fi (#201)
 printf 'SHUTDOWN_SECS=abc\nDEFAULT_USER=anna\n' > $OTR_CONF; printf 'SHUTDOWN_SECS=abc\nDEFAULT_USER=bruno\n' > "$T"
 ok "settings: a saved value not valid any more and not changed now is back to the default, the rest saved, said with NOTE" 'out=$($OTR/save-config.sh "$T" --heal 2>&1) && grep -qx "DEFAULT_USER=bruno" $OTR_CONF && ! grep -q "^SHUTDOWN_SECS=" $OTR_CONF && [ "$(cfg SHUTDOWN_SECS)" = 10 ] && echo "$out" | grep -q "^NOTE: .*SHUTDOWN_SECS" && grep -q "back to the project default: SHUTDOWN_SECS" $OTR_EVENTS'
@@ -1420,17 +1684,17 @@ ok "settings: Wi-Fi on and its key no longer readable: the other settings saved,
 printf 'WIFI=on\nWIFI_SSID=Other\n' > "$T"
 ok "settings: another Wi-Fi network without its password is still refused" '! $OTR/save-config.sh "$T" --heal >/dev/null 2>&1 && grep -qx "WIFI_SSID=Office" $OTR_CONF'
 : > $OTR_CONF
-ok "kiosk: the dialog and the Wi-Fi page save with --heal (only they), after Save the NOTE lines are shown; the Wi-Fi line of the settings uses /usr/sbin/iw (not in the kiosk path)" 'grep -q "save-config.sh\" \"\$tmp\" --heal 2>&1" $OTR/kiosk.sh && ! grep -q -- "--heal" $OTR/central-apply.sh $OTR/boot.sh && grep -q "s/^NOTE: //p" $OTR/kiosk.sh && grep -q "elif /usr/sbin/iw dev" $OTR/kiosk.sh && ! grep -qE "[ (]iw dev" $OTR/kiosk.sh'
+ok "kiosk: the dialog and the Wi-Fi page save with --heal (only they), after Save the NOTE lines are shown; the Wi-Fi line of the settings uses /usr/sbin/iw (not in the kiosk path)" '( kload; sudo(){ [ "$1" = -n ] && shift; echo "$*" > /tmp/sk.args; cat "$2" > /tmp/sk.in; echo "NOTE: kept"; return 3; }; settings_load(){ :; }; ! save_keys "A=1" "B=x y" && [ "$SAVE_MSG" = "NOTE: kept" ] && grep -qx "$OTR/save-config.sh $OTR_KRUN/kiosk.save.[A-Za-z0-9]* --heal" /tmp/sk.args && [ "$(cat /tmp/sk.in)" = "$(printf "A=1\nB=x y")" ] && [ -z "$(ls $OTR_KRUN/kiosk.save.* 2>/dev/null)" ] ) && grep -q "save-config.sh\" \"\$f\" --heal 2>&1" $OTR/wifi.sh && ! grep -q -- "--heal" $OTR/central-apply.sh $OTR/boot.sh && grep -qF "[[ \$l == \"NOTE: \"* ]] && note+=" $KSH && grep -q "elif iwl=\$(/usr/sbin/iw dev" $KSH && ! grep -qE "[ (]iw dev" $KSH'
 ok "Wi-Fi page: wpa_supplicant and the DHCP client started without its lock (it said busy at every later try until a restart)" 'grep -q "^up(){ systemd-run --scope --quiet --collect ifup \"\$WL\" >/dev/null 2>&1 < /dev/null 9>&- || ifup \"\$WL\" >/dev/null 2>&1 9>&-; }" $OTR/wifi.sh'
 ok "apply.sh: Wi-Fi on with its key not readable keeps the Wi-Fi block (a save does not cut the connection still running)" 'grep -q "elif \[ \"\$(cfg WIFI)\" = on \] && \[ -n \"\$(wifi_nics | head -1)\" \] && grep -qx \"allow-hotplug \$(wifi_nics | head -1)\" /etc/network/interfaces" /src/rootfs/opt/openthinrdp/apply.sh'
 ok "Wi-Fi page: the settings checked (save-config --print) before the Wi-Fi of now is stopped" 'a=$(grep -n "save-config.sh\" \"\$f\" --print --heal" $OTR/wifi.sh | cut -d: -f1); b=$(grep -n "echo \"step stop\"" $OTR/wifi.sh | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
 # --- 0.3.6: the first start of a device without a management folder installs the newest version first
-ok "kiosk: first start = no remote computer yet, not managed, updates on, a network: looks, then installs without asking; once per start" 'f=$(sed -n "/^first_update(){/,/^}/p" $OTR/kiosk.sh); echo "$f" | grep -q "\[ -z \"\$(cfg BROKER)\" \] || return 0" && echo "$f" | grep -q "managed || \[ \"\$(cfg UPDATE_FROM)\" = off \] && return 0" && echo "$f" | grep -q "net_ok || return 0" && echo "$f" | grep -q "update_install \"\$v\" \"at the first start" && echo "$f" | grep -q "\$OTR_KRUN/openthinrdp-first-update"'
-ok "kiosk: the first start looks again after the Wi-Fi page (settings and sign-in screen)" 'grep -q "13) wifi_page; first_update; settings_dialog; return ;;" $OTR/kiosk.sh && grep -q "pin_ok && { wifi_page; first_update; }; continue;" $OTR/kiosk.sh'
+ok "kiosk: first start = no remote computer yet, not managed, updates on, a network: looks, then installs without asking; once per start" 'f=$(sed -n "/^first_update(){/,/^}/p" $KSH); echo "$f" | grep -qF "cfgv b BROKER; [ -z \"\$b\" ] || return 0" && echo "$f" | grep -qF "managed || [ \"\$u\" = off ] && return 0" && echo "$f" | grep -q "net_ok || return 0" && echo "$f" | grep -q "update_install \"\$v\" \"at the first start" && echo "$f" | grep -q "\$OTR_KRUN/openthinrdp-first-update"'
+ok "kiosk: the first start looks again after the Wi-Fi page (settings and sign-in screen)" 'grep -q "13) wifi_page; first_update; settings_dialog; return ;;" $KSH && grep -q "pin_ok && { wifi_page; first_update; }; continue;" $KSH'
 ok "auto-update: a check skipped because GitHub answered within 3 hours still says it is checked (no 45 s wait)" 'grep -q "lt 10800 \] && { touch /run/openthinrdp-update-checked; exit 0; }" $OTR/auto-update.sh'
 # --- 0.3.6: the live system from a USB stick
-ok "kiosk: on a live stick no countdown at the end of a session (Back to sign-in), and power off writes to the stick with a message first" 'grep -q "if live_stick; then OFF=0; BOPT=(--button=\"\$L_BACK_LOGIN:1\"); fi" $OTR/kiosk.sh && sed -n "/^power_off(){/,/^}/p" $OTR/kiosk.sh | grep -q "L_LIVE_SAVING" && grep -q "live_unsaved && KTXT=" $OTR/kiosk.sh'
-ok "kiosk: a stick that cannot keep the settings (Ventoy, CD, no room) is told on the sign-in screen; installed never" '( eval "$(sed -n "/^live_stick(){/p;/^live_unsaved(){/p" $OTR/kiosk.sh)"; otr_installed(){ false; }; mkdir -p /run/live/medium; echo "not a live stick" > /run/openthinrdp-persist; live_unsaved && echo on > /run/openthinrdp-persist && ! live_unsaved && echo "no room" > /run/openthinrdp-persist && live_unsaved && otr_installed(){ true; } && ! live_unsaved ); r=$?; rm -rf /run/live /run/openthinrdp-persist; [ $r = 0 ]'
+ok "kiosk: on a live stick no countdown at the end of a session (Back to sign-in), and power off writes to the stick with a message first" 'grep -q "if live_stick; then OFF=0; BOPT=(--button=\"\$L_BACK_LOGIN:1\"); fi" $KSH && sed -n "/^power_off(){/,/^}/p" $KSH | grep -q "L_LIVE_SAVING" && grep -q "live_unsaved && KTXT=" $KSH'
+ok "kiosk: a stick that cannot keep the settings (Ventoy, CD, no room) is told on the sign-in screen; installed never" '( otr_installed(){ false; }; mkdir -p /run/live/medium; echo "not a live stick" > /run/openthinrdp-persist; live_unsaved && echo on > /run/openthinrdp-persist && ! live_unsaved && echo "no room" > /run/openthinrdp-persist && live_unsaved && otr_installed(){ true; } && ! live_unsaved ); r=$?; rm -rf /run/live /run/openthinrdp-persist; [ $r = 0 ]'
 for l in en de fr it nl; do ok "language $l: the texts of 0.3.6" '( . $OTR/lang/'$l'.sh; [ -n "$V_HEALED" ] && [ -n "$V_WIFIKEYLOST" ] && [ -n "$L_LIVE_UNSAVED" ] && [ -n "$L_LIVE_SAVING" ] && [ -n "$L_LIVE_SAVING_T" ] )'; done
 # --- 0.3.6: the new logo; the project's boot picture on its dark card on light background colours
 ok "logo: the project ships the transparent boot picture, the same on its card, and a dialog logo within 240 x 90" 'python3 -c "
@@ -1461,7 +1725,8 @@ ok "settings: a value equal to what the device inherits is not written into the 
 printf 'SHUTDOWN_SECS=30\n' > $OTR_CONF; printf 'SHUTDOWN_SECS=10\n' > "$T"
 ok "settings: a key of the device file set back to the inherited value is dropped from it (it follows site.conf and the defaults again)" '$OTR/save-config.sh "$T" >/dev/null 2>&1 && ! grep -q "^SHUTDOWN_SECS=" $OTR_CONF && [ "$(cfg SHUTDOWN_SECS)" = 10 ]'
 : > $OTR_CONF
-ok "screens: a value a choice list does not know stays selected as it is (ui.py and the yad dialog), never the first item" 'grep -A3 "if not w.set_active_id(val):" $OTR/ui.py | grep -q "w.append(val, val)" && ( eval "$(sed -n "/^combo(){/,/; }$/p;/^unlabel(){/,/; fi; }$/p" $OTR/kiosk.sh)"; LV=(en it nl); LL=(English Italiano Nederlands); [ "$(combo zh LV LL)" = "English!Italiano!Nederlands!^zh" ] && [ "$(combo it LV LL)" = "English!^Italiano!Nederlands" ] && [ "$(unlabel zh LV LL)" = zh ] && [ "$(unlabel Italiano LV LL)" = it ] && [ "$(unlabel "" LV LL)" = en ] )'
+# (0.4.3: the yad settings dialog is gone, so its combo/unlabel helpers too; the screens are ui.py only)
+ok "screens: a value a choice list does not know stays selected as it is (ui.py), never the first item; no yad dialog helpers left" 'grep -A3 "if not w.set_active_id(val):" $OTR/ui.py | grep -q "w.append(val, val)" && ! grep -qE "^(combo|unlabel)\(\)" $KSH'
 ok "apply.sh: /etc/network/interfaces written whole or not at all (a copy next to it, then renamed)" 'grep -q "if install -m 644 \"\$NEW\" \"\$OLD.new\" 2>/dev/null && { sync \"\$OLD.new\" 2>/dev/null; mv -f \"\$OLD.new\" \"\$OLD\" 2>/dev/null; }; then" /src/rootfs/opt/openthinrdp/apply.sh && ! grep -q "|| cp \"\$NEW\" \$OLD$" /src/rootfs/opt/openthinrdp/apply.sh'
 # --- 0.3.6: closing the session from the device, both off by default
 ck(){ printf 'SESSION_CLOSE_KEY=%s\n' "$1" > "$T"; $OTR/save-config.sh "$T" --print 2>/dev/null | sed -n 's/^SESSION_CLOSE_KEY=//p'; }
@@ -1472,11 +1737,12 @@ printf 'SESSION_CLOSE_KEY=ctrl+alt+q\n' > $OTR_CONF; rm -f $OTR_KRUN/kiosk.userc
 ok "rdp-action.sh: lists the combination, a press of it leaves the flag and keeps the keys from Windows, another combination nothing" '[ "$(bash $OTR/rdp-action.sh key)" = ctrl+alt+q ] && [ -z "$(bash $OTR/rdp-action.sh key ctrl+alt+x)" ] && [ ! -e $OTR_KRUN/kiosk.userclose ] && [ "$(bash $OTR/rdp-action.sh key ctrl+alt+q)" = key-local ] && [ -e $OTR_KRUN/kiosk.userclose ] && [ -z "$(bash $OTR/rdp-action.sh xevent)" ]'
 rm -f $OTR_KRUN/kiosk.userclose; : > $OTR_CONF
 ok "rdp-action.sh: without a combination it watches nothing" '[ -z "$(bash $OTR/rdp-action.sh key)" ]'
-ok "kiosk: the bar and the action script only when set; closed with them = a disconnect (end page, no reconnection); a minimized session brought back" 'grep -q "\[ \"\$(cfg SESSION_BAR)\" = on \] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)" $OTR/kiosk.sh && grep -q "\[ -n \"\$(cfg SESSION_CLOSE_KEY)\" \] && o+=(/action-script:\"\$OTR/rdp-action.sh\")" $OTR/kiosk.sh && grep -q "if \[ -f \$OTR_KRUN/kiosk.userclose \] || { \[ \"\$(cfg SESSION_BAR)\" = on \] && \[ \"\$ec\" = 145 \] && grep -q CONNECT_CANCELLED \$OTR_KRUN/kiosk.log; }; then" $OTR/kiosk.sh && grep -q "grep -q Iconic && xdotool windowactivate" $OTR/kiosk.sh && grep -q "\$OTR_KRUN/kiosk.disconnect \$OTR_KRUN/kiosk.userclose" $OTR/kiosk.sh'
+# (the options themselves: the connect tests above, /tmp/frdp.cam and /tmp/frdp.none)
+ok "kiosk: closed with the bar or the key = a disconnect (end page, no reconnection); the flag cleared at each attempt" 'grep -qF "if [ -f \"\$OTR_KRUN/kiosk.userclose\" ] || { [ \"\$v\" = on ] && [ \"\$ec\" = 145 ] && grep -q CONNECT_CANCELLED \"\$OTR_KRUN/kiosk.log\"; }; then" $KSH && grep -qF "\"\$OTR_KRUN/kiosk.disconnect\" \"\$OTR_KRUN/kiosk.userclose\"" $KSH'
 for l in en de fr it nl; do ok "language $l: the texts of the session bar and of the close key" '( . $OTR/lang/'$l'.sh; [ -n "$L_F_SESSIONBAR" ] && [ -n "$L_H_SESSIONBAR" ] && [ -n "$L_F_CLOSEKEY" ] && [ -n "$L_H_CLOSEKEY" ] && [ -n "$V_CLOSEKEY" ] )'; done
-ok "kiosk: Ctrl+Alt+Enter does not take the session out of full screen (-toggle-fullscreen; RDP_EXTRA=+toggle-fullscreen gives it back)" 'grep -q " /f -toggle-fullscreen /smartcard " $OTR/kiosk.sh && grep -q "\"\${extra\[@\]}\"" $OTR/kiosk.sh'
-ok "kiosk: a minimized session is brought back also without the session bar" 'grep -B1 "for w in \$(xdotool search --pid \"\$fp\" 2>/dev/null); do xprop" $OTR/kiosk.sh | grep -q "if \[ \$s3 -eq 1 \]; then$"'
-ok "kiosk: the error names the computer of this connection (the one chosen in the list), with words for a broker and a PC" 'grep -q "printf \"\$L_T_DNS\" \"\${CONN:-\$(cfg BROKER)}\"" $OTR/kiosk.sh && ( . $OTR/lang/it.sh; [[ $L_T_DNS != *broker* ]] && [[ $L_E_DNS != *Broker* ]] )'
+ok "kiosk: Ctrl+Alt+Enter does not take the session out of full screen (-toggle-fullscreen; RDP_EXTRA=+toggle-fullscreen gives it back)" 'grep -q " /f -toggle-fullscreen /smartcard " $KSH && grep -q "\"\${extra\[@\]}\"" $KSH'
+ok "kiosk: a minimized session is brought back also without the session bar" 'grep -B1 -F "for w in \$(xdotool search --pid \"\$fp\" 2>/dev/null); do [[ \$(xprop -id \"\$w\" WM_STATE 2>/dev/null) == *Iconic* ]] && xdotool windowactivate" $KSH | grep -q "if \[ \$s3 -eq 1 \]; then$"'
+ok "kiosk: the error names the computer of this connection (the one chosen in the list), with words for a broker and a PC" 'grep -qF "printf -v t \"\$L_T_DNS\" \"\${CONN:-\$b}\"" $KSH && ( . $OTR/lang/it.sh; [[ $L_T_DNS != *broker* ]] && [[ $L_E_DNS != *Broker* ]] )'
 # --- 0.3.6: more Wi-Fi networks (the main one, three more of the settings, up to 10 of the device itself)
 WC=/etc/wpa_supplicant/openthinrdp-wifi.conf; rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 wf(){ ( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; "$@" ); }
@@ -1551,37 +1817,40 @@ ok "anonymous data: the first desktop sent at once, then marked" '[ "$(sent)" = 
 sleep 1; touch -d "-11 min" $L/stats-errors-sent; drop; OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data: the first desktop never again" '[ "$(sent)" = 8 ] && ! evs | grep -qw otr_first'
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -rf "$SB" $L/stats-sent $L/stats-version $L/stats-errors-sent $L/stats-errors-checked $L/stats-first-connection; : > $OTR_CONF; mv /tmp/events.keep $OTR_EVENTS
-ok "kiosk: Connect after the session ended asks the password again, the name filled in; the remembered password connects (#240)" 'grep -qF "remember.sh\" get 2>/dev/null)\" = \"\$U\"" $OTR/kiosk.sh && grep -qF "NEXTU=\$U; P=\"\"; OUT=\"\"; break" $OTR/kiosk.sh && grep -qF -- "--user=\"\${NEXTU:-\$DEF}\"" $OTR/kiosk.sh'
-ok "power: the kiosk switches off and restarts through sudo (no polkit in the image: Access denied), these two commands only; a refusal is written in the events (#239)" 'grep -qF "sudo -n /usr/bin/systemctl \$act" $OTR/kiosk.sh && grep -qF ", /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot" /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "systemctl( \*|\$|,)" /src/rootfs/etc/sudoers.d/openthinrdp && grep -q "|| ev \"\$act refused" $OTR/kiosk.sh'
-ok "kiosk: the USB speaker on otrcard (FreeRDP opens its mixer: none on plughw, no sound at all; no dmix: crackles), named in the events" 'grep -q "^ctl.otrcard" /etc/alsa/conf.d/60-openthinrdp-card.conf && grep -qF "snd=/sound:sys:alsa,dev:otrcard:CARD=" $OTR/kiosk.sh && ! grep -qF "/sound:sys:alsa,dev:plughw" $OTR/kiosk.sh && grep -q "ev \"speaker: USB (\$card)\"" $OTR/kiosk.sh'
+ok "kiosk: Connect after the session ended asks the password again, the name filled in; the remembered password connects (#240)" 'grep -qF "remember.sh\" get 2>/dev/null)\" = \"\$U\"" $KSH && grep -qF "NEXTU=\$U; P=\"\"; OUT=\"\"; break" $KSH && grep -qF -- "--user=\"\${NEXTU:-\$DEF}\"" $KSH'
+ok "power: the kiosk switches off and restarts through sudo (no polkit in the image: Access denied), these two commands only; a refusal is written in the events (#239)" 'grep -qF "sudo -n /usr/bin/systemctl \$act" $KSH && grep -qF ", /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot" /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "systemctl( \*|\$|,)" /src/rootfs/etc/sudoers.d/openthinrdp && grep -q "|| ev \"\$act refused" $KSH'
+ok "kiosk: the USB speaker on otrcard (FreeRDP opens its mixer: none on plughw, no sound at all; no dmix: crackles), named in the events" 'grep -q "^ctl.otrcard" /etc/alsa/conf.d/60-openthinrdp-card.conf && grep -qF "snd=/sound:sys:alsa,dev:otrcard:CARD=" $KSH && ! grep -qF "/sound:sys:alsa,dev:plughw" $KSH && grep -q "ev \"speaker: USB (\$card)\"" $KSH'
 ok "remote screen: a blue frame on every screen while it is on, clicks going through; the notice can be hidden, the frame stays; both again after X restarts (#4)" 'grep -q "OtrFrame" $OTR/ui.py && grep -q "input_shape_combine_region(cairo.Region())" $OTR/ui.py && grep -q "get_n_monitors" $OTR/ui.py && grep -q "lambda _b: win.hide()" $OTR/ui.py && grep -q -- "--t-hide=\"\$L_REMOTE_HIDE\"" $OTR/remote-screen.sh && grep -q "while \[ -f \"\$ON\" \]; do" $OTR/remote-screen.sh && for l in $OTR/lang/*.sh; do grep -q "^L_REMOTE_HIDE=" $l || exit 1; done'
 # system files owned by the kiosk account (ISOs built from a copied cache): back to root, su set-user-ID again, what the
 # kiosk owns by design left alone; a second run changes nothing
 id kiosk >/dev/null 2>&1 || useradd -M kiosk
 mkdir -p /home/kiosk; chown kiosk: /home/kiosk /etc/shells /usr/bin/su /var/log/openthinrdp/events.log; chmod 755 /usr/bin/su
-$OTR/fix-owners.sh
+# run as the update runs it: in a systemd service, SIGPIPE ignored (a pipe into grep -q wrote "Broken pipe" in its log)
+( trap '' PIPE; $OTR/fix-owners.sh ) 2>/tmp/fix-owners.err
 ok "fix-owners: system files of the kiosk back to root, su set-user-ID again, its home and events.log left (#239)" '[ "$(stat -c %u:%g /etc/shells)" = 0:0 ] && [ "$(stat -c %u:%a /usr/bin/su)" = 0:4755 ] && [ "$(stat -c %U /home/kiosk)" = kiosk ] && [ "$(stat -c %U /var/log/openthinrdp/events.log)" = kiosk ] && grep -q "owned by the kiosk account given back to root" $OTR_EVENTS'
+ok "fix-owners: no \"Broken pipe\" with SIGPIPE ignored, the list read without a pipe" '! grep -q "Broken pipe" /tmp/fix-owners.err && grep -q "^was(){ grep -qzxF -- \"\$1\" \"\$L\"; }" $OTR/fix-owners.sh'
 n1=$(grep -c "given back to root" $OTR_EVENTS); $OTR/fix-owners.sh
 # (a /src owned by uid 1000, the kiosk here, is mounted read-only: found every time, the only file then)
 ok "fix-owners: nothing to do the second time, no event" '[ "$(grep -c "given back to root" $OTR_EVENTS)" = "$n1" ] || { [ "$(stat -c %u /src)" = "$(id -u kiosk)" ] && tail -1 $OTR_EVENTS | grep -q "given back to root: 1 (ISO"; }'
 chown root: /var/log/openthinrdp/events.log
 # USB_MODE=list (#245): usb_opt with the devices of the machine replaced
 (
-  eval "$(sed -n '/^usb_opt(){/,/^}/p' $OTR/kiosk.sh)"
-  usb_all_ids(){ echo "1111:2222"; }; usb_system_ids(){ :; }; CAMID=""; USBFILTER=",filter:03"
+  kload
+  usb_all_ids(){ echo "1111:2222"; }; usb_system_ids(){ :; }; usb_scard_ids(){ :; }; CAMID=""; USBFILTER=",filter:03"
   printf 'USB_MODE=list\nUSB_REDIRECT=AAAA:0001 bbbb:0002\n' > $OTR_CONF; usb_opt > /tmp/usb.list
   printf 'USB_MODE=list\n' > $OTR_CONF; usb_opt > /tmp/usb.empty
   printf 'USB_MODE=all\nUSB_REDIRECT=aaaa:0001\n' > $OTR_CONF; usb_opt > /tmp/usb.all
   : > $OTR_CONF
 )
 ok "USB_MODE=list: only the listed devices, no auto, no class filter; nothing listed = no USB option; all as before (#245)" '[ "$(cat /tmp/usb.list)" = "/usb:id:aaaa:0001#bbbb:0002" ] && [ ! -s /tmp/usb.empty ] && grep -qx "/usb:auto,id:1111:2222#aaaa:0001,filter:03" /tmp/usb.all'
-ok "USB_MODE=list: no drives unless USB_LOCAL; saved from list or elenco; offered on the screen (#245)" 'grep -qF "[ \"\$(cfg USB_MODE)\" = list ] && [ -z \"\$(cfg USB_LOCAL)\" ] && DRIVES=()" $OTR/kiosk.sh && grep -qF "\"\${DRIVES[@]}\"" $OTR/kiosk.sh && printf "USB_MODE=Elenco\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "USB_MODE=list" && grep -q "USBV=(auto all disks list)" $OTR/kiosk.sh'
+ok "USB_MODE=list: no drives unless USB_LOCAL; saved from list or elenco; offered on the screen (#245)" 'grep -qF "DRIVES=(/drive:hotplug,'"'"'*'"'"'); [ \"\$m\" = list ] && [ -z \"\$loc\" ] && DRIVES=()" $KSH && grep -qF "\"\${DRIVES[@]}\"" $KSH && printf "USB_MODE=Elenco\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "USB_MODE=list" && grep -q "USBV=(auto all disks list)" $KSH'
 # --- 0.4.0: hardening
 # the session quality in the status comes from a file the kiosk writes: numbers only, never evaluated as code (an
 # array index in bash arithmetic runs $(...) as root)
 QL=$(grep -A1 '^ *Q=(); read -r -a Q <<< "\$(kread kiosk.quality 256)"' $OTR/report.sh)
 ok "status: the session quality only from numbers; a quality file with code in it runs nothing and gives no line" '( SU=x; printf "%s\n" "5 x[\$(touch /tmp/otr-pwnq)] 1 1 1 1 1" > $OTR_KRUN/kiosk.quality; o=$(eval "$QL" 2>&1); [ -z "$o" ] && [ ! -e /tmp/otr-pwnq ] && printf "10 5000 0 1000 26000 0 5\n" > $OTR_KRUN/kiosk.quality && o=$(eval "$QL") && [ "$o" = "SESSION_QUALITY=50.0 ms 40 kbit/s" ]; r=$?; rm -f $OTR_KRUN/kiosk.quality /tmp/otr-pwnq; exit $r )'
-ok "sudo: plymouth only to quit keeping the splash (plymouth with other arguments runs commands as root)" 'grep -qF ", /usr/bin/plymouth quit --retain-splash," /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "/usr/bin/plymouth( \*)?(,|[[:space:]]*$)" /src/rootfs/etc/sudoers.d/openthinrdp && grep -qF "sudo -n /usr/bin/plymouth quit --retain-splash" $OTR/kiosk.sh && { ! command -v visudo >/dev/null || visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp; }'
+# (0.4.3: the session service stops plymouth as root, ExecStartPre/Post: the kiosk account needs no plymouth at all)
+ok "sudo: no plymouth for the kiosk account (plymouth with other arguments runs commands as root), the kiosk calls none" '! grep -qE "^[^#]*plymouth" /src/rootfs/etc/sudoers.d/openthinrdp &&! grep -qE "^[^#]*plymouth" $KSH && { ! command -v visudo >/dev/null || visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp; }'
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" 'grep -q -- "--bootappend-live \".* username=kiosk noroot " /src/image/lb/inside.sh'
 BL=$(sed -n '/^# The live system gives its user sudo for everything/,/gpasswd -d/p' $OTR/boot.sh)
 ok "boot: the sudo of the live system taken from the kiosk account (a stick with persistence from before noroot), other lines left" '( mkdir -p /etc/sudoers.d; printf "kiosk ALL=(ALL) NOPASSWD: ALL\n" > /etc/sudoers.d/live; groupadd -f sudo; usermod -aG sudo kiosk; eval "$BL"; [ ! -e /etc/sudoers.d/live ] && ! id -nG kiosk | tr " " "\n" | grep -qx sudo && grep -q "security: the sudo of the live system taken away from the kiosk account" $OTR_EVENTS || exit 1; printf "kiosk ALL=(ALL) NOPASSWD: ALL\nadmin ALL=(ALL) ALL\n" > /etc/sudoers.d/live; eval "$BL"; [ "$(cat /etc/sudoers.d/live)" = "admin ALL=(ALL) ALL" ]; r=$?; rm -f /etc/sudoers.d/live; exit $r )'
@@ -1605,7 +1874,12 @@ asK(){ SUDO_UID=$KU SUDO_GID=$KG SUDO_USER=kiosk "$@"; }
 kf(){ local f; f=$(mktemp); printf "$1" > $f; chown kiosk: $f; echo $f; }
 ok "the directory of the files the kiosk writes for root: /run/openthinrdp of root, the kiosk's own inside, made at boot and by an update" '[ "$(stat -c %U:%a /run/openthinrdp)" = root:755 ] && [ "$(stat -c %U:%a $OTR_KRUN)" = kiosk:700 ] && grep -q "^otr_krun" $OTR/boot.sh && grep -q "otr_krun" /src/management/publish/install.sh'
 ok "kread: what the kiosk wrote, read with its rights: a link it put there to a file of root gives nothing, a size limit" '( printf "secret-of-root\n" > /root/otr-secret; chmod 600 /root/otr-secret; ln -sf /root/otr-secret $OTR_KRUN/kiosk.log; [ -z "$(kread kiosk.log 100)" ] && rm -f $OTR_KRUN/kiosk.log && printf "line\n%.0s" $(seq 1 100) > $OTR_KRUN/kiosk.log && [ "$(kread kiosk.log 10 | wc -c)" = 10 ] && [ "$(kread ../../../root/otr-secret 100)" = "" ]; r=$?; rm -f /root/otr-secret $OTR_KRUN/kiosk.log; exit $r )'
-ok "no script of root reads or writes the files of the kiosk in /tmp any more" '! grep -n "/tmp/kiosk\.\|/tmp/openthinrdp-\|/tmp/otr-policy" $OTR/*.sh $OTR/lib/*.sh $OTR/ui.py && grep -q "kread kiosk.log" $OTR/keep-session-log.sh && grep -q "kread kiosk.log" $OTR/diag-bundle.sh && grep -q "kread openthinrdp-update-accepted" $OTR/auto-update.sh'
+# the one exception: kiosk-after-session.sh, right after an update, asks only whether the kiosk of before (0.3.x)
+# left its Shut down mark there ([ -f ]): nothing read, nothing written
+ok "no script of root reads or writes the files of the kiosk in /tmp any more" '! grep -n "/tmp/kiosk\.\|/tmp/openthinrdp-\|/tmp/otr-policy" $OTR/*.sh $OTR/lib/*.sh $OTR/ui.py | grep -vxF "$OTR/kiosk-after-session.sh:10:  [ -f \$OTR_KRUN/openthinrdp-poweroff-pending ] || [ -f /tmp/openthinrdp-poweroff-pending ] && exit 0" && grep -q "kread kiosk.log" $OTR/keep-session-log.sh && grep -q "kread kiosk.log" $OTR/diag-bundle.sh && grep -q "kread openthinrdp-update-accepted" $OTR/auto-update.sh'
+# install.sh runs with the kiosk of before the update: Shut down pressed during the install is in /run/openthinrdp/kiosk
+# (0.4.0 and later) or /tmp (older), either way X is not restarted under the notice
+ok "update: Shut down pressed during the install, by a kiosk of 0.4 or of 0.3, keeps X running for the power off" '[ "$(grep -c "openthinrdp-poweroff-pending" /src/management/publish/install.sh)" = 1 ] && grep -qF "if [ -f /run/openthinrdp/kiosk/openthinrdp-poweroff-pending ] || [ -f /tmp/openthinrdp-poweroff-pending ]; then" /src/management/publish/install.sh && [ "$OTR_KRUN" = /run/openthinrdp/kiosk ]'
 printf '10 5000 0 1000 26000 0 5\n' > /root/otr-q; chmod 600 /root/otr-q; ln -sf /root/otr-q $OTR_KRUN/kiosk.quality
 ok "status: a quality file that is a link to a file of root is not read" '( SU=x; [ -z "$(eval "$QL")" ] )'
 rm -f /root/otr-q $OTR_KRUN/kiosk.quality
@@ -1616,10 +1890,16 @@ ok "kiosk: the same save from root (central-apply.sh, the first boot) needs no P
 ok "kiosk: five wrong PINs lock the PIN for a minute, the right one included" 'for i in 1 2 3 4 5; do asK $OTR/save-config.sh $(kf "TITLE=x\nSETTINGS_PIN=0000\n") >/dev/null; done; asK $OTR/save-config.sh $(kf "TITLE=c\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" && [ "$(cfg TITLE)" = b ] && rm -f $OTR_LIB/pin-fails && asK $OTR/save-config.sh $(kf "TITLE=c\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = c ]'
 ok "kiosk: a file of root named by the kiosk is not read (its own rights), nothing saved" '( f=$(mktemp); printf "TITLE=from-root\nSETTINGS_PIN=1234\n" > $f; chmod 600 $f; asK $OTR/save-config.sh $f | grep -q "Settings data missing" && [ "$(cfg TITLE)" = c ]; r=$?; rm -f $f; exit $r )'
 : > $OTR_CONF
+: > $OTR_CONF
+ok "kiosk: the language and the keyboard of the first start without the PIN while that question is open; then the PIN again" 'asK $OTR/save-config.sh $(kf "LANGUAGE=it\nKEYBOARD=ch\n") >/dev/null && [ "$(cfg LANGUAGE)" = it ] && [ "$(cfg KEYBOARD)" = ch ] && ! asK $OTR/save-config.sh $(kf "LANGUAGE=de\n") > /tmp/pl.out && grep -q PIN /tmp/pl.out && [ "$(cfg LANGUAGE)" = it ] && ! asK $OTR/save-config.sh $(kf "LANGUAGE=it\nTITLE=z\n") > /tmp/pl.out && grep -q PIN /tmp/pl.out && [ "$(cfg TITLE)" != z ]'
+ok "first start: the question of the language is open only on a new device without a management folder, a language of its own or of the site" ': > $OTR_CONF && region_open && printf "SETUP=workgroup\n" > $OTR_CONF && ! region_open && printf "LANGUAGE=en\n" > $OTR_CONF && ! region_open && : > $OTR_CONF && printf "x=1\n" > $OTR_LIB/central-common.conf && ! region_open && rm -f $OTR_LIB/central-common.conf && cp $OTR_SITE /tmp/site.ro && printf "BROKER=pc1\n" >> $OTR_SITE && ! region_open && cp /tmp/site.ro $OTR_SITE && printf "LANGUAGE=fr\n" >> $OTR_SITE && ! region_open && cp /tmp/site.ro $OTR_SITE && region_open'
 ok "kiosk: the two questions of the first start without the PIN, each once; after that the PIN again" 'asK $OTR/save-config.sh $(kf "SETUP=workgroup\n") >/dev/null && asK $OTR/save-config.sh $(kf "ANON_STATS=errors\n") >/dev/null && [ "$(cfg SETUP)" = workgroup ] && [ "$(cfg ANON_STATS)" = errors ] && asK $OTR/save-config.sh $(kf "SETUP=domain\n") | grep -q "PIN of the settings" && [ "$(cfg SETUP)" = workgroup ]'
+cp $OTR_CONF /tmp/conf.fq; cp $OTR_SITE /tmp/site.fq
+ok "kiosk: not without the PIN on a device set up (a broker), nor against the anonymous data the site chose" 'printf "BROKER=pc1\n" > $OTR_CONF && asK $OTR/save-config.sh $(kf "SETUP=domain\n") | grep -q "PIN of the settings" && [ -z "$(cfg SETUP)" ] && asK $OTR/save-config.sh $(kf "ANON_STATS=full\n") | grep -q "PIN of the settings" && : > $OTR_CONF && printf "ANON_STATS=off\n" >> $OTR_SITE && asK $OTR/save-config.sh $(kf "ANON_STATS=full\n") | grep -q "PIN of the settings" && [ "$(cfg ANON_STATS)" = off ]'
+cp /tmp/conf.fq $OTR_CONF; cp /tmp/site.fq $OTR_SITE
 P2=$(python3 -c "import hashlib;print('pbkdf2-sha256:1000:'+'00'*16+':'+hashlib.pbkdf2_hmac('sha256',b'4321',bytes(16),1000).hex())")
-ok "PIN: the salted form and the plain SHA-256 both checked, in constant time (hmac)" 'printf 4321 | otr_pin_match "$P2" && ! printf 4322 | otr_pin_match "$P2" && printf 1234 | otr_pin_match "$PINH" && ! printf 12345 | otr_pin_match "$PINH" && grep -q "hmac.compare_digest" $OTR/lib/common.sh && grep -q "pin_match(){ otr_pin_match" $OTR/kiosk.sh'
-ok "PIN: the dialog and the Wi-Fi and Bluetooth pages send what was typed, never stored" 'grep -qF "printf '"'"'SETTINGS_PIN=%s\n'"'"' \"\$PIN_TYPED\"" $OTR/kiosk.sh && [ $(grep -cF "pinvalue \"\${PIN_TYPED-}\"" $OTR/kiosk.sh) = 2 ] && grep -qF "PIN = T.pop('"'"'pinvalue'"'"', '"'"''"'"')" $OTR/ui.py && grep -qF "input=PIN + " $OTR/ui.py'
+ok "PIN: the salted form and the plain SHA-256 both checked, in constant time (hmac)" 'printf 4321 | otr_pin_match "$P2" && ! printf 4322 | otr_pin_match "$P2" && printf 1234 | otr_pin_match "$PINH" && ! printf 12345 | otr_pin_match "$PINH" && grep -q "hmac.compare_digest" $OTR/lib/common.sh && grep -q "pin_match(){ otr_pin_match" $KSH'
+ok "PIN: the dialog and the Wi-Fi and Bluetooth pages send what was typed, never stored" 'grep -qF "[ -n \"\${PIN_TYPED-}\" ] && kv+=(\"SETTINGS_PIN=\$PIN_TYPED\")" $KSH && [ $(grep -cF "pinvalue \"\${PIN_TYPED-}\"" $KSH) = 2 ] && grep -qF "PIN = T.pop('"'"'pinvalue'"'"', '"'"''"'"')" $OTR/ui.py && grep -qF "input=PIN + " $OTR/ui.py'
 ok "wifi.sh and bt.sh for the kiosk: the PIN checked again (a wrong one: result pin), the right one goes on" 'printf "net\n9999\n" | asK $OTR/wifi.sh forget | grep -qx "result pin" && printf "net\n1234\n" | asK $OTR/wifi.sh forget | grep -qx "result notpersonal" && grep -q "otr_pin_check \"\$PIN\" || exit 5" $OTR/bt.sh'
 ok "PIN: each new round of five wrong ones waits twice as long (second round two minutes), at most an hour" 'n=$(date +%s); echo "5 $((n - 90)) 1" > $OTR_LIB/pin-fails && asK $OTR/save-config.sh $(kf "TITLE=r\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" && echo "5 $((n - 130)) 1" > $OTR_LIB/pin-fails && asK $OTR/save-config.sh $(kf "TITLE=r\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = r ] && echo "5 $((n - 3500)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234; [ $? = 2 ] && echo "5 $((n - 3601)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234 && [ ! -e $OTR_LIB/pin-fails ]'
 ok "wifi.sh: what it hands to save-config.sh for the kiosk is a file of the kiosk (read with its rights), both times" '[ $(grep -cF "if otr_from_kiosk; then chown \"\$SUDO_UID\" \"\$f\"; fi" $OTR/wifi.sh) = 2 ]'
@@ -1649,6 +1929,26 @@ ok "schema: without the file nothing is saved" '( mv $SCH $SCH.away; printf "TIT
 # docs/configuration.md: every key in a table, with the default of defaults.conf when the row is about one key
 docrow(){ awk -F'|' -v k="\`$1\`" '/^\| `/ && index($2, k) { print; exit }' /src/docs/configuration.md; }
 ok "docs: every key of the settings has its row in docs/configuration.md, and its default there is the one of defaults.conf" '( for k in $(awk "/^[A-Z]/{print \$1}" $SCH); do r=$(docrow $k); [ -n "$r" ] || { echo "no row: $k"; exit 1; }; c1=$(echo "$r" | cut -d"|" -f2); c2=$(echo "$r" | cut -d"|" -f3 | sed "s/^ *//; s/ *$//; s/^\`//; s/\`$//"); [ "$(echo "$c1" | grep -o "\`" | wc -l)" = 2 ] && grep -q "^$k=" $OTR_DEFAULTS || continue; d=$(sed -n "s/^$k=//p" $OTR_DEFAULTS); [ "$c2" = "$d" ] || { echo "$k: docs \"$c2\", defaults \"$d\""; exit 1; }; done )'
+# --- a release is complete: the version has its dated entry in the changelog, the newest entry is never behind it, and
+# the one file per language (translations/, what translators get) holds the texts of the devices as they are now
+VER=$(tr -d '[:space:]' < /src/VERSION); TOPV=$(sed -n 's/^## \([0-9][0-9.]*\).*/\1/p' /src/CHANGELOG.md | head -1)
+ok "release: VERSION ($VER) has its dated entry in CHANGELOG.md, and the newest entry ($TOPV) is not older" 'grep -qE "^## ${VER//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" /src/CHANGELOG.md && [ "$(printf "%s\n%s\n" "$VER" "$TOPV" | sort -V | tail -1)" = "$TOPV" ]'
+ok "release: every entry of CHANGELOG.md below the newest one is dated (a release that went out has its day)" '[ -z "$(grep "^## " /src/CHANGELOG.md | tail -n +2 | grep -vE "^## [0-9][0-9.]* \([0-9]{4}-[0-9]{2}-[0-9]{2}(, pre-release)?\)$")" ]'
+trs(){ sed -n "s/^\(L_[A-Z0-9_]*\)=[\"']\(.*\)[\"']$/\1 = \2/p" $OTR/lang/$1.sh | sed 's/\\"/"/g' | sort; }
+trt(){ awk '/^\[devices\]/{d=1;next} /^\[/{d=0} d && /^L_/' /src/translations/$1.txt | tr -d '\r' | sort; }
+ok "release: translations/<language>.txt has every text of the devices as lang/<language>.sh (lang-file.ps1 -Export)" '( for f in $OTR/lang/*.sh; do l=$(basename $f .sh); [ -f /src/translations/$l.txt ] || { echo "no translations/$l.txt"; exit 1; }; [ "$(trs $l)" = "$(trt $l)" ] || { echo "translations/$l.txt differs"; exit 1; }; done )'
+ok "release: translations/ says the version it holds the texts of (the newest entry of the changelog)" 'head -1 /src/translations/en.txt | grep -qF "Texts of OpenThinRDP $TOPV "'
+# check-release.sh (after a release): the sha256 of a file read from the JSON of GitHub as it comes (the uploader of
+# each file has fields of its own, a file may have no digest), and its ML-DSA check the one of the devices
+CRS=/src/management/publish/check-release.sh
+eval "$(sed -n '/^digest(){/,/f = 1 }.; }$/p' $CRS)"
+printf '%s\n' '{"name": "v9", "assets": [ {"url": "u", "name": "a.tar.gz", "uploader": {"login": "x", "id": 1}, "size": 5,' \
+  ' "digest": "sha256:'"$(printf 'a%.0s' $(seq 64))"'"}, {"name": "b.iso", "uploader": {"login": "x"}, "digest": null},' \
+  ' {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
+ok "release: check-release.sh is valid bash and reads the sha256 of each file of a release, none when GitHub gives none" \
+  'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ]'
+ok "release: check-release.sh checks ML-DSA as the devices do (OTR-MLDSA65 1, 4412 characters, 3309 bytes, the project key)" \
+  'grep -q "OTR-MLDSA65 1" $CRS && grep -q "4412" $CRS && grep -q "3309" $CRS && grep -q "openthinrdp-release-mldsa.pem" $CRS && grep -q "pkeyutl -verify -pubin" $CRS'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
 [ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
 echo "passed $PASS, failed $FAIL"

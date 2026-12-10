@@ -1,4 +1,4 @@
-# OpenThinRDP: the texts of the devices and of the manager in Nederlands (nl). Texts of OpenThinRDP 0.4.1 and of its manager 1.2.1.
+# OpenThinRDP: the texts of the devices and of the manager in Nederlands (nl). Texts of OpenThinRDP 0.4.3 and of its manager 1.2.3.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. In [manager] a new line inside a text is the next line, starting with |.
@@ -132,6 +132,7 @@ L_F_POWERON = Aanzetten om (hh∶mm)
 L_F_POWEROFF = Uitzetten om (hh∶mm)
 L_F_DAYS = Aantal dagen aan
 L_F_LANGUAGE = Taal
+L_F_KEYBOARD = Toetsenbord
 L_F_STATUS = Status
 L_F_WIFI = Wi-Fi
 L_F_SSID = Wi-Fi netwerk (SSID)
@@ -189,6 +190,7 @@ L_H_MGMTUSER = Account of the management folder, bijvoorbeeld EXAMPLE\\svc-thinc
 L_H_MGMTPW = Leeg = behoud de opgeslagen gegevens.
 L_H_UPDATES = Debian beveiligingd updates, 's nachts geinstalleerd.
 L_H_LANGUAGE = Taal voor de schermen van dit apparaat.
+L_H_KEYBOARD = Toetsenbordindeling van dit apparaat, voor het aanmeldscherm en de sessies. Zonder keuze hier of in de manager volgt ze de taal.
 L_H_WIFISEC = Een wachtwoord (WPA2-Personal), of Enterprise (WPA2/WPA3) met de account of het certificaat van de 802.1X section.
 L_H_DOT1X = Voor een switch die de poort alleen beschikbaar maakt voor geauthenticeerde apparatuur. Een poort zonder 802.1X: na 15 s zonder netwerk.
 L_H_EAPID = DOMEIN\\gebruiker, gebruiker@domein or host/naam.domein. EAP-TLS: leeg = de naam in het certificaat.
@@ -377,6 +379,10 @@ L_SETUP_DOMAIN = Active Directory-domein
 L_SETUP_WORKGROUP = Werkgroep (geen domein)
 L_SETUP_ASK_T = Eerste configuratie
 L_SETUP_ASK = Selecteer de omgeving van dit apparaat.\n\nActive Directory-domein: externe bureaubladen gepubliceerd via RD Connection Broker, domeinaccounts, centraal beheer.\n\nWerkgroep: directe verbinding met één computer of virtuele machine, met een lokaal of Microsoft-account.\n\nDeze instelling kan later worden gewijzigd in Instellingen.
+L_REGION_T = Taal en toetsenbord
+L_REGION = Selecteer de taal van de schermen en de indeling van je toetsenbord. Beide kunnen later worden gewijzigd in Instellingen.
+L_REGION_TRY = Typ hier om het toetsenbord te testen
+L_NEXT = Volgende
 L_F_PC = Externe computer
 L_H_PC = Naam of IP-adres van de computer of virtuele machine (eventueel naam:poort).
 L_H_USER_WORKGROUP = Lokaal account (gebruiker) of Microsoft-account (naam@outlook.com). Leeg = invoeren bij aanmelden.
@@ -630,6 +636,7 @@ StateFailedUnits = FAILED units
 StateRejected = config REJECTED
 StateUpdateError = update ERROR
 StateReboot = reboot recommended
+StateKeyboard = keyboard {0} instead of {1}
 StateOldName = old name (now {0})
 DurMinutes = {0} min
 DurHours = {0} hours
@@ -699,6 +706,7 @@ ErrTime = {0}: time hh:mm (e.g. 07:30) or empty
 ErrDays = Power on days: digits 1 (Monday) to 7 (Sunday), e.g. 12345
 ErrLanguage = Language: two letters (e.g. en)
 ErrKeyboard = Keyboard layout not valid (e.g. us, it, de)
+ErrKeyboardEmptyOld = An empty keyboard (it follows the language) needs OpenThinRDP 0.4.3 or later: this device has {0} and would refuse the whole configuration. Update it first, or choose a layout
 ErrTimezone = Time zone not valid: a name such as Europe/Amsterdam, Europe/Rome or UTC
 ErrLogo = Logo: full path of a .png file
 ErrColor = {0} not valid (#rrggbb)
@@ -851,7 +859,7 @@ Help_POWER_ON_DAYS = Digits of the days: 1 = Monday ... 7 = Sunday (e.g. 12345 =
 Label_LANGUAGE = Language
 Help_LANGUAGE = Two letters: en, it or nl, or any language file added to the image.
 Label_KEYBOARD = Keyboard
-Help_KEYBOARD = Keyboard layout (X11/console), e.g. us, it, de, fr.
+Help_KEYBOARD = Keyboard layout (X11/console), e.g. us, it, de, fr, ch. Empty: the usual one of the language (it, de, fr, es their own, every other us).
 Label_TITLE = Title
 Help_TITLE = Window titles and login form heading.
 Label_LOGO = Logo
@@ -2805,6 +2813,9 @@ ConflictText = {0} was changed by someone else after this page showed it:
 ConflictNoLog = (no line about it in config\changes.log: changed by hand, or by an older manager)
 SumProblems = Problems (7 days)
 SumProblemsNone = none
+SumKeyboard = Keyboard
+SumKeyboardWrong = {0} set, {1} in use: the keys typed are not the ones on the keyboard
+SumKeyboardOld = {0} set, {1} in use (OpenThinRDP 0.4.0 to 0.4.2 start on us whatever is set; the update to 0.4.3 fixes it)
 SumProblemsValue = {0} frozen sessions ended by the watchdog, {1} dropped sessions, {2} switched off in a session (diagnostics in diag\)
 ErrInterval = Report interval not valid: minutes, from 2 to 30
 Label_REPORT_INTERVAL = Report interval (minutes)
@@ -3821,6 +3832,9 @@ HcW_RdpVmNotRebound = Auto-enrolment renewed it, RDP did not take it: at the exp
 HcT_RdpVmName = RDP certificate for another name
 HcX_RdpVmName = The RDP certificate does not cover {0} (it covers: {1}). {2}
 HcW_RdpVmName = The devices connect with that name: the ones that verify the certificate refuse it.
+HcT_VmGuestName = Name in the domain not confirmed
+HcX_VmGuestName = The VM gives its name as {0}, but from here {0} leads to {1}, not to one of its addresses ({2}): its RDP certificate is neither read nor bound with that name.
+HcW_VmGuestName = The name comes from inside the VM: a local administrator of it can give it the name of another machine. It is used only when it leads back to this VM. A DNS record not updated looks the same: check it.
 HcC_RdpVmCert = RDP certificate of the desktop
 HcFRdpVmCert = RDP certificate
 HcFRdpTls = RDP TLS
@@ -4095,7 +4109,7 @@ SiteTzHelp = Type it or pick it from the list, for example Europe/Rome. Empty: e
 SiteLang = Language of the devices
 SiteLangHelp = The language of the screens of the device (sign-in, settings, messages).
 SiteKbd = Keyboard of the devices
-SiteKbdHelp = us = American, gb = British, de = German... Empty: each device keeps its own.
+SiteKbdHelp = us = American, gb = British, de = German... Empty: each device keeps its own (by default the usual one of its language).
 SiteMgrLang = Language of this manager
 SiteMgrLangHelp = For your account on this PC; it applies from the next start of the manager.
 SiteAll = All the settings of the devices
@@ -4312,6 +4326,7 @@ VerFolderStillWorks = The management folder works as usual; only the versions wa
 VerWhyClosed = The versions are encrypted with a key in the vault: open the vault to see them and to keep new ones.
 VerWhyLevel = The versions are for administrators: this manager was opened at a lower level, so no version is shown or kept.
 VerWhyWrongKey = The versions of this folder on this PC were encrypted with the key of another vault and cannot be read with this one. Open that vault, or move away the history of this folder (in %ProgramData%\OpenThinRDP\history) to start a new one.
+VerWhyVaultChanged = The vault was changed by another manager after it was opened here, with keys this one does not have: close the vault and open it again to see the versions and keep new ones.
 VerUnreadable = This version cannot be read: its file is missing or was changed.
 VerScopeSite = All devices (common.conf)
 VerScopeGroup = Group {0}
@@ -4402,7 +4417,7 @@ VerNoteAsk = A note for the version of {0} (why, what it was for).
 VerRecreateAsk = Make {0} again from the latest version ({1}, {2})?
   | 
   | The folders are created, the settings written as they were and signed, and the account of the devices gets its rights again.
-VerRebuildIntro = Each device keeps a copy of what it read from the folder: common.conf, the file of its group, its own file, the jobs and the SSH keys. They are read over SSH (as otradmin) and written into the folder. The own files of the other devices are not known: those devices keep their last settings until they are set again.
+VerRebuildIntro = Each device keeps a copy of what it read from the folder: common.conf, the file of its group, its own file and the jobs. They are read over SSH (as otradmin), checked as a save checks them and written into the folder. Not the SSH keys: they are added again from the manager. The own files of the other devices are not known: those devices keep their last settings until they are set again.
 VerRebuildSecrets = Secrets stored only as a hash (the PIN of the settings, passwords saved as a hash) stay a hash: they work on the devices, but the clear text cannot be recovered. Wi-Fi keys come back as the device has them.
 VerRebuildDevice = Device
 VerRebuildAddr = Or its address (IP or name)
@@ -4415,6 +4430,11 @@ VerRebuildConfirm = Read from {0}: {1}.
   | 
   | Write them into {2}, signed?
 VerRebuildNoCentral = The device had no copy of common.conf: common.conf is made from its own settings, without what identifies the device. Check it before the other devices take it.
+VerRebuildBad = The settings read from {0} have lines the manager would not save: nothing was written.{1}
+VerRebuildLineErr = Line {0}: {1}
+VerRebuildJobLine = Line {0} is neither a job nor a comment (# ...): {1}
+VerRebuildTrust = Where the devices will take their updates from and whom they will trust, as the device had it (check it: whoever controls that device could have changed it):{0}
+VerRebuildNoKeys = The SSH keys (authorized_keys) are not taken from the device: add them again from the manager (SSH keys of the administrators) right after. Until then the devices go back to the keys of their image.
 VerBtnRebuildRead = Read
 VerBtnRebuildWrite = Write into the folder
 VerSetNote = Each change of config\ is kept as an encrypted version in {0} (Administrators and SYSTEM only).

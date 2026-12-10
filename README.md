@@ -23,7 +23,7 @@ Light, made for Windows Remote Desktop, and your desktop keeps moving when the n
 over UDP: with half the packets lost the desktop still runs at 19-21 frames per second, where TCP
 has frozen. Webcams up to 1080p at 30 fps in Teams and Zoom, headsets, signature keys and USB devices, as if they were
 plugged into Windows. It boots in seconds into a sign-in form and opens your Windows desktop in full screen, on a thin
-client, a mini PC or any PC from 2 GB of RAM. The first start asks one question:
+client, a mini PC or any PC from 2 GB of RAM. The first start asks your language and keyboard, then one question:
 
 - **At home, or one computer** (*Workgroup*): your Windows PC or virtual machine, found on the network, signed in by
   itself at power on and woken up if it is off; from anywhere with Tailscale. Try it from a USB stick that keeps your
@@ -93,7 +93,7 @@ updates itself.
 
 | You need | |
 |---|---|
-| The device | any 64-bit x86 PC or thin client, UEFI (Secure Boot or not) or legacy BIOS, 2 GB of RAM, 8 GB of storage (none to run it live). TPM 2.0 optional ([hardware](docs/hardware.md)) |
+| The device | any 64-bit x86 PC or thin client, UEFI (Secure Boot or not) or legacy BIOS, 2 GB of RAM, 4 GB of storage (none to run it live). TPM 2.0 optional ([hardware](docs/hardware.md)) |
 | The Windows side | an RD Connection Broker (RDS session hosts or VDI), or any Windows PC, server or VM with Remote Desktop on (Pro, Enterprise, Education or Server): [Prepare the PC](docs/guides/pc-setup.md) checks and turns it on |
 
 ## How it compares

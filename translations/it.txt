@@ -1,4 +1,4 @@
-# OpenThinRDP: the texts of the devices and of the manager in Italiano (it). Texts of OpenThinRDP 0.4.1 and of its manager 1.2.1.
+# OpenThinRDP: the texts of the devices and of the manager in Italiano (it). Texts of OpenThinRDP 0.4.3 and of its manager 1.2.3.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. In [manager] a new line inside a text is the next line, starting with |.
@@ -132,6 +132,7 @@ L_F_POWERON = Accensione alle (hh∶mm)
 L_F_POWEROFF = Spegnimento alle (hh∶mm)
 L_F_DAYS = Giorni di accensione
 L_F_LANGUAGE = Lingua
+L_F_KEYBOARD = Tastiera
 L_F_STATUS = Stato
 L_F_WIFI = Wi-Fi
 L_F_SSID = Rete Wi-Fi (SSID)
@@ -189,6 +190,7 @@ L_H_MGMTUSER = Account della cartella di gestione, es. AZIENDA\\svc-thinclient.
 L_H_MGMTPW = Vuota = resta quella salvata.
 L_H_UPDATES = Aggiornamenti di sicurezza di Debian, installati di notte.
 L_H_LANGUAGE = Lingua delle schermate di questa postazione.
+L_H_KEYBOARD = Disposizione della tastiera di questa postazione, per la schermata di accesso e le sessioni. Se non è scelta qui o dal gestore segue la lingua.
 L_H_WIFISEC = Una password (WPA2-Personal), oppure Enterprise (WPA2/WPA3) con l'account o il certificato della sezione 802.1X.
 L_H_DOT1X = Per uno switch che apre la porta solo a una postazione autenticata. Una porta senza 802.1X: dopo 15 s la rete senza.
 L_H_EAPID = DOMINIO\\utente, utente@dominio o host/nome.dominio. EAP-TLS: vuota = il nome nel certificato.
@@ -377,6 +379,10 @@ L_SETUP_DOMAIN = Dominio Active Directory
 L_SETUP_WORKGROUP = Gruppo di lavoro (senza dominio)
 L_SETUP_ASK_T = Configurazione iniziale
 L_SETUP_ASK = Selezionare l'ambiente di questo dispositivo.\n\nDominio Active Directory: desktop remoti pubblicati tramite Gestore connessioni Desktop remoto, account di dominio, gestione centralizzata.\n\nGruppo di lavoro: connessione diretta a un singolo computer o macchina virtuale, con account locale o Microsoft.\n\nL'impostazione è modificabile in seguito da Impostazioni.
+L_REGION_T = Lingua e tastiera
+L_REGION = Selezionare la lingua delle schermate e il layout della tastiera. Entrambi sono modificabili in seguito da Impostazioni.
+L_REGION_TRY = Scrivere qui per provare la tastiera
+L_NEXT = Avanti
 L_F_PC = Computer remoto
 L_H_PC = Nome o indirizzo IP del computer o della macchina virtuale (eventualmente nome:porta).
 L_H_USER_WORKGROUP = Account locale (utente) o account Microsoft (nome@outlook.com). Vuoto = inserito all'accesso.
@@ -630,6 +636,7 @@ StateFailedUnits = servizi IN ERRORE
 StateRejected = configurazione RIFIUTATA
 StateUpdateError = aggiornamento IN ERRORE
 StateReboot = riavvio consigliato
+StateKeyboard = tastiera {0} invece di {1}
 StateOldName = nome vecchio (ora {0})
 DurMinutes = {0} min
 DurHours = {0} ore
@@ -699,6 +706,7 @@ ErrTime = {0}: orario hh:mm (es. 07:30) o vuoto
 ErrDays = Giorni di accensione: cifre da 1 (lunedì) a 7 (domenica), es. 12345
 ErrLanguage = Lingua: due lettere (es. it)
 ErrKeyboard = Tastiera non valida (es. it, us, de)
+ErrKeyboardEmptyOld = La tastiera vuota (segue la lingua) richiede OpenThinRDP 0.4.3 o successivo: questo dispositivo ha la {0} e rifiuterebbe tutta la configurazione. Aggiornarlo prima, oppure scegliere un layout
 ErrTimezone = Fuso orario non valido: un nome come Europe/Rome, Europe/Amsterdam o UTC
 ErrLogo = Logo: percorso completo di un file .png
 ErrColor = {0}: colore non valido (#rrggbb)
@@ -851,7 +859,7 @@ Help_POWER_ON_DAYS = Cifre dei giorni: 1 = lunedì ... 7 = domenica (es. 12345 =
 Label_LANGUAGE = Lingua
 Help_LANGUAGE = Due lettere: en, it o nl, o un altro file di lingua aggiunto all'immagine.
 Label_KEYBOARD = Tastiera
-Help_KEYBOARD = Layout della tastiera (X11/console), es. it, us, de, fr.
+Help_KEYBOARD = Layout della tastiera (X11/console), es. it, us, de, fr, ch. Vuoto: quello abituale della lingua (it, de, fr, es il proprio, le altre us).
 Label_TITLE = Titolo
 Help_TITLE = Titoli delle finestre e intestazione del form di accesso.
 Label_LOGO = Logo
@@ -2805,6 +2813,9 @@ ConflictText = {0} è stato modificato da qualcun altro dopo che questa pagina l
 ConflictNoLog = (nessuna riga in config\changes.log: modificato a mano, o da un gestore più vecchio)
 SumProblems = Problemi (7 giorni)
 SumProblemsNone = nessuno
+SumKeyboard = Tastiera
+SumKeyboardWrong = {0} impostata, {1} in uso: i tasti scritti non sono quelli della tastiera
+SumKeyboardOld = {0} impostata, {1} in uso (OpenThinRDP da 0.4.0 a 0.4.2 parte in us qualunque sia l'impostazione; l'aggiornamento a 0.4.3 lo corregge)
 SumProblemsValue = {0} sessioni bloccate chiuse dal watchdog, {1} sessioni cadute, {2} spegnimenti in sessione (diagnostica in diag\)
 ErrInterval = Intervallo dei report non valido: minuti, da 2 a 30
 Label_REPORT_INTERVAL = Intervallo dei report (minuti)
@@ -3821,6 +3832,9 @@ HcW_RdpVmNotRebound = La registrazione automatica l'ha rinnovato, l'RDP non l'ha
 HcT_RdpVmName = Certificato RDP per un altro nome
 HcX_RdpVmName = Il certificato RDP non copre {0} (copre: {1}). {2}
 HcW_RdpVmName = I dispositivi si collegano con quel nome: quelli che verificano il certificato lo rifiutano.
+HcT_VmGuestName = Nome nel dominio non confermato
+HcX_VmGuestName = La VM dice di chiamarsi {0}, ma da qui {0} porta a {1}, non a uno dei suoi indirizzi ({2}): il suo certificato RDP non viene né letto né associato con quel nome.
+HcW_VmGuestName = Il nome viene da dentro la VM: un suo amministratore locale può darle il nome di un'altra macchina. Si usa solo quando riporta a questa VM. Un record DNS non aggiornato fa lo stesso: controllatelo.
 HcC_RdpVmCert = Certificato RDP del desktop
 HcFRdpVmCert = Certificato RDP
 HcFRdpTls = TLS dell'RDP
@@ -4095,7 +4109,7 @@ SiteTzHelp = Scrivi o scegli dall'elenco, per esempio Europe/Rome. Vuoto: ogni p
 SiteLang = Lingua delle postazioni
 SiteLangHelp = La lingua delle schermate della postazione (accesso, impostazioni, messaggi).
 SiteKbd = Tastiera delle postazioni
-SiteKbdHelp = it = italiana, us = americana, de = tedesca... Vuoto: ogni postazione tiene la sua.
+SiteKbdHelp = it = italiana, us = americana, de = tedesca... Vuoto: ogni postazione tiene la sua (di serie quella abituale della sua lingua).
 SiteMgrLang = Lingua di questo gestore
 SiteMgrLangHelp = Per il tuo account su questo PC; vale dalla prossima apertura del gestore.
 SiteAll = Tutte le impostazioni delle postazioni
@@ -4312,6 +4326,7 @@ VerFolderStillWorks = La cartella di gestione funziona come sempre; solo le vers
 VerWhyClosed = Le versioni sono cifrate con una chiave della cassaforte: aprite la cassaforte per vederle e per salvarne di nuove.
 VerWhyLevel = Le versioni sono per gli amministratori: questo gestore è stato aperto a un livello più basso, quindi nessuna versione viene mostrata o salvata.
 VerWhyWrongKey = Le versioni di questa cartella su questo PC sono state cifrate con la chiave di un'altra cassaforte e con questa non si leggono. Aprite quella cassaforte, oppure spostate altrove la cronologia di questa cartella (in %ProgramData%\OpenThinRDP\history) per iniziarne una nuova.
+VerWhyVaultChanged = La cassaforte è stata cambiata da un altro gestore dopo che è stata aperta qui, con chiavi che questo non ha: chiudete la cassaforte e riapritela per vedere le versioni e salvarne di nuove.
 VerUnreadable = Questa versione non si può leggere: il suo file manca o è stato modificato.
 VerScopeSite = Tutte le postazioni (common.conf)
 VerScopeGroup = Gruppo {0}
@@ -4402,7 +4417,7 @@ VerNoteAsk = Una nota per la versione del {0} (perché, a cosa serviva).
 VerRecreateAsk = Ricreare {0} dall'ultima versione ({1}, {2})?
   | 
   | Vengono create le cartelle, scritte le impostazioni com'erano e firmate, e l'account delle postazioni riceve di nuovo i suoi diritti.
-VerRebuildIntro = Ogni postazione conserva una copia di quello che ha letto dalla cartella: common.conf, il file del suo gruppo, il suo file, i lavori e le chiavi SSH. Vengono letti via SSH (come otradmin) e scritti nella cartella. I file propri delle altre postazioni non si conoscono: quelle postazioni tengono le ultime impostazioni finché non vengono impostate di nuovo.
+VerRebuildIntro = Ogni postazione conserva una copia di quello che ha letto dalla cartella: common.conf, il file del suo gruppo, il suo file e i lavori. Vengono letti via SSH (come otradmin), controllati come in un salvataggio e scritti nella cartella. Le chiavi SSH no: si aggiungono di nuovo dal gestore. I file propri delle altre postazioni non si conoscono: quelle postazioni tengono le ultime impostazioni finché non vengono impostate di nuovo.
 VerRebuildSecrets = I segreti salvati solo come hash (il PIN delle impostazioni, le password salvate come hash) restano hash: sulle postazioni funzionano, ma il testo in chiaro non si recupera. Le chiavi Wi-Fi tornano come le ha la postazione.
 VerRebuildDevice = Postazione
 VerRebuildAddr = Oppure il suo indirizzo (IP o nome)
@@ -4415,6 +4430,11 @@ VerRebuildConfirm = Letti da {0}: {1}.
   | 
   | Scriverli in {2}, firmati?
 VerRebuildNoCentral = La postazione non aveva una copia di common.conf: common.conf viene creato dalle sue impostazioni, senza ciò che identifica la postazione. Controllatelo prima che lo prendano le altre postazioni.
+VerRebuildBad = Le impostazioni lette da {0} hanno righe che il gestore non salverebbe: non è stato scritto niente.{1}
+VerRebuildLineErr = Riga {0}: {1}
+VerRebuildJobLine = La riga {0} non è né un lavoro né un commento (# ...): {1}
+VerRebuildTrust = Da dove le postazioni prenderanno gli aggiornamenti e di chi si fideranno, come li aveva la postazione (controllateli: chi controlla quella postazione potrebbe averli cambiati):{0}
+VerRebuildNoKeys = Le chiavi SSH (authorized_keys) non vengono prese dalla postazione: aggiungetele di nuovo dal gestore (Chiavi SSH degli amministratori) subito dopo. Fino ad allora le postazioni tornano alle chiavi della loro immagine.
 VerBtnRebuildRead = Leggi
 VerBtnRebuildWrite = Scrivi nella cartella
 VerSetNote = Ogni modifica di config\ viene salvata come versione cifrata in {0} (solo Administrators e SYSTEM).

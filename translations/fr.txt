@@ -1,4 +1,4 @@
-# OpenThinRDP: the texts of the devices and of the manager in Français (fr). Texts of OpenThinRDP 0.4.1 and of its manager 1.2.1.
+# OpenThinRDP: the texts of the devices and of the manager in Français (fr). Texts of OpenThinRDP 0.4.3 and of its manager 1.2.3.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. In [manager] a new line inside a text is the next line, starting with |.
@@ -132,6 +132,7 @@ L_F_POWERON = Démarrage à (hh∶mm)
 L_F_POWEROFF = Arrêt à (hh∶mm)
 L_F_DAYS = Jours de démarrage
 L_F_LANGUAGE = Langue
+L_F_KEYBOARD = Clavier
 L_F_STATUS = État
 L_F_WIFI = Wi-Fi
 L_F_SSID = Réseau Wi-Fi (SSID)
@@ -189,6 +190,7 @@ L_H_MGMTUSER = Compte du dossier de gestion, ex. EXAMPLE\\svc-thinclients.
 L_H_MGMTPW = Vide = conserver celui enregistré.
 L_H_UPDATES = Mises à jour de sécurité Debian, installées la nuit.
 L_H_LANGUAGE = Langue des écrans de cet appareil.
+L_H_KEYBOARD = Disposition du clavier de cet appareil, pour l'écran de connexion et les sessions. Sans choix ici ou dans le gestionnaire, elle suit la langue.
 L_H_WIFISEC = Un mot de passe (WPA2-Personal), ou Enterprise (WPA2/WPA3) avec le compte ou le certificat de la section 802.1X.
 L_H_DOT1X = Pour un commutateur qui n’ouvre le port qu’à un appareil authentifié. Sur un port sans 802.1X : accès au réseau sans authentification après 15 s.
 L_H_EAPID = DOMAIN\\user, user@domain ou host/name.domain. EAP-TLS : vide = nom figurant dans le certificat.
@@ -377,6 +379,10 @@ L_SETUP_DOMAIN = Domaine Active Directory
 L_SETUP_WORKGROUP = Groupe de travail (sans domaine)
 L_SETUP_ASK_T = Configuration initiale
 L_SETUP_ASK = Sélectionnez l’environnement de cet appareil.\n\nDomaine Active Directory : bureaux distants publiés via le broker de connexion RDS, comptes de domaine, gestion centralisée.\n\nGroupe de travail : connexion directe à un ordinateur ou une machine virtuelle, avec un compte local ou Microsoft.\n\nCe paramètre peut être modifié ultérieurement dans les paramètres.
+L_REGION_T = Langue et clavier
+L_REGION = Sélectionnez la langue des écrans et la disposition de votre clavier. Les deux peuvent être modifiées ultérieurement dans les paramètres.
+L_REGION_TRY = Tapez ici pour essayer le clavier
+L_NEXT = Suivant
 L_F_PC = Ordinateur distant
 L_H_PC = Nom ou adresse IP de l’ordinateur ou de la machine virtuelle (éventuellement nom:port).
 L_H_USER_WORKGROUP = Compte local (utilisateur) ou compte Microsoft (name@outlook.com). Laissez vide pour le saisir à la connexion.
@@ -630,6 +636,7 @@ StateFailedUnits = unités en ÉCHEC
 StateRejected = config. REJETÉE
 StateUpdateError = ERREUR de mise à jour
 StateReboot = redémarrage recommandé
+StateKeyboard = clavier {0} au lieu de {1}
 StateOldName = ancien nom (désormais {0})
 DurMinutes = {0} min
 DurHours = {0} heures
@@ -699,6 +706,7 @@ ErrTime = {0} : heure hh:mm (ex. 07:30) ou vide
 ErrDays = Jours de démarrage : chiffres de 1 (lundi) à 7 (dimanche), ex. 12345
 ErrLanguage = Langue : deux lettres (ex. en)
 ErrKeyboard = Disposition du clavier non valide (ex. us, it, de)
+ErrKeyboardEmptyOld = Un clavier vide (il suit la langue) demande OpenThinRDP 0.4.3 ou plus récent : cet appareil a la {0} et refuserait toute la configuration. Le mettre à jour d'abord, ou choisir une disposition
 ErrTimezone = Fuseau horaire non valide : un nom tel que Europe/Amsterdam, Europe/Rome ou UTC
 ErrLogo = Logo : chemin complet d'un fichier .png
 ErrColor = {0} non valide (#rrggbb)
@@ -851,7 +859,7 @@ Help_POWER_ON_DAYS = Chiffres des jours : 1 = lundi ... 7 = dimanche (ex. 12345 
 Label_LANGUAGE = Langue
 Help_LANGUAGE = Deux lettres : en, it ou nl, ou tout fichier de langue ajouté à l'image.
 Label_KEYBOARD = Clavier
-Help_KEYBOARD = Disposition du clavier (X11/console), ex. us, it, de, fr.
+Help_KEYBOARD = Disposition du clavier (X11/console), ex. us, it, de, fr, ch. Vide : celle habituelle de la langue (it, de, fr, es la leur, les autres us).
 Label_TITLE = Titre
 Help_TITLE = Titres des fenêtres et en-tête du formulaire de connexion.
 Label_LOGO = Logo
@@ -2805,6 +2813,9 @@ ConflictText = {0} a été modifié par quelqu'un d'autre après que cette page 
 ConflictNoLog = (aucune ligne à ce sujet dans config\changes.log : modifié à la main, ou par un gestionnaire plus ancien)
 SumProblems = Problèmes (7 jours)
 SumProblemsNone = aucun
+SumKeyboard = Clavier
+SumKeyboardWrong = {0} défini, {1} utilisé : les caractères tapés ne correspondent pas au clavier
+SumKeyboardOld = {0} défini, {1} utilisé (OpenThinRDP 0.4.0 à 0.4.2 démarre en us quel que soit le réglage ; la mise à jour vers 0.4.3 le corrige)
 SumProblemsValue = {0} sessions figées terminées par le watchdog, {1} sessions interrompues, {2} extinctions pendant une session (diagnostics dans diag\)
 ErrInterval = Intervalle des rapports non valide : minutes, de 2 à 30
 Label_REPORT_INTERVAL = Intervalle des rapports (minutes)
@@ -3821,6 +3832,9 @@ HcW_RdpVmNotRebound = L'inscription automatique l'a renouvelé, RDP ne l'a pas p
 HcT_RdpVmName = Certificat RDP pour un autre nom
 HcX_RdpVmName = Le certificat RDP ne couvre pas {0} (il couvre : {1}). {2}
 HcW_RdpVmName = Les appareils se connectent avec ce nom : ceux qui vérifient le certificat le refusent.
+HcT_VmGuestName = Nom dans le domaine non confirmé
+HcX_VmGuestName = La VM donne comme nom {0}, mais d'ici {0} mène à {1}, pas à l'une de ses adresses ({2}) : son certificat RDP n'est ni lu ni lié sous ce nom.
+HcW_VmGuestName = Le nom vient de l'intérieur de la VM : un de ses administrateurs locaux peut lui donner le nom d'une autre machine. Il n'est utilisé que s'il ramène à cette VM. Un enregistrement DNS pas mis à jour donne la même chose : vérifiez-le.
 HcC_RdpVmCert = Certificat RDP du bureau
 HcFRdpVmCert = Certificat RDP
 HcFRdpTls = TLS RDP
@@ -4095,7 +4109,7 @@ SiteTzHelp = Saisissez-le ou choisissez-le dans la liste, par exemple Europe/Rom
 SiteLang = Langue des appareils
 SiteLangHelp = La langue des écrans de l'appareil (connexion, paramètres, messages).
 SiteKbd = Clavier des appareils
-SiteKbdHelp = us = américain, gb = britannique, de = allemand... Vide : chaque appareil conserve le sien.
+SiteKbdHelp = us = américain, gb = britannique, de = allemand... Vide : chaque appareil conserve le sien (par défaut celui habituel de sa langue).
 SiteMgrLang = Langue de ce gestionnaire
 SiteMgrLangHelp = Pour votre compte sur ce PC ; elle s'applique à partir du prochain démarrage du gestionnaire.
 SiteAll = Tous les paramètres des appareils
@@ -4312,6 +4326,7 @@ VerFolderStillWorks = Le dossier de gestion fonctionne normalement ; seules les 
 VerWhyClosed = Les versions sont chiffrées avec une clé du coffre-fort : ouvrez le coffre-fort pour les voir et en conserver de nouvelles.
 VerWhyLevel = Les versions sont réservées aux administrateurs : ce gestionnaire a été ouvert à un niveau inférieur, aucune version n'est donc affichée ni conservée.
 VerWhyWrongKey = Les versions de ce dossier sur ce PC ont été chiffrées avec la clé d'un autre coffre-fort et ne peuvent pas être lues avec celui-ci. Ouvrez ce coffre-fort, ou déplacez l'historique de ce dossier (dans %ProgramData%\OpenThinRDP\history) pour en commencer un nouveau.
+VerWhyVaultChanged = Le coffre-fort a été modifié par un autre gestionnaire après son ouverture ici, avec des clés que celui-ci n'a pas : fermez le coffre-fort et rouvrez-le pour voir les versions et en conserver de nouvelles.
 VerUnreadable = Cette version ne peut pas être lue : son fichier est manquant ou a été modifié.
 VerScopeSite = Tous les appareils (common.conf)
 VerScopeGroup = Groupe {0}
@@ -4402,7 +4417,7 @@ VerNoteAsk = Une note pour la version du {0} (pourquoi, à quoi elle servait).
 VerRecreateAsk = Recréer {0} à partir de la dernière version ({1}, {2}) ?
   | 
   | Les dossiers sont créés, les paramètres écrits tels qu'ils étaient et signés, et le compte des appareils retrouve ses droits.
-VerRebuildIntro = Chaque appareil conserve une copie de ce qu'il a lu dans le dossier : common.conf, le fichier de son groupe, son propre fichier, les tâches et les clés SSH. Ils sont lus via SSH (en tant qu'otradmin) et écrits dans le dossier. Les fichiers propres des autres appareils ne sont pas connus : ces appareils conservent leurs derniers paramètres jusqu'à ce qu'ils soient redéfinis.
+VerRebuildIntro = Chaque appareil conserve une copie de ce qu'il a lu dans le dossier : common.conf, le fichier de son groupe, son propre fichier et les tâches. Ils sont lus via SSH (en tant qu'otradmin), vérifiés comme lors d'un enregistrement et écrits dans le dossier. Pas les clés SSH : elles sont ajoutées à nouveau depuis le gestionnaire. Les fichiers propres des autres appareils ne sont pas connus : ces appareils conservent leurs derniers paramètres jusqu'à ce qu'ils soient redéfinis.
 VerRebuildSecrets = Les secrets stockés uniquement sous forme de hachage (le code PIN des paramètres, les mots de passe enregistrés sous forme de hachage) restent un hachage : ils fonctionnent sur les appareils, mais le texte en clair ne peut pas être récupéré. Les clés Wi-Fi reviennent telles que l'appareil les possède.
 VerRebuildDevice = Appareil
 VerRebuildAddr = Ou son adresse (IP ou nom)
@@ -4415,6 +4430,11 @@ VerRebuildConfirm = Lu depuis {0} : {1}.
   | 
   | Les écrire dans {2}, signés ?
 VerRebuildNoCentral = L'appareil n'avait pas de copie de common.conf : common.conf est créé à partir de ses propres paramètres, sans ce qui identifie l'appareil. Vérifiez-le avant que les autres appareils ne le reprennent.
+VerRebuildBad = Les paramètres lus sur {0} contiennent des lignes que le gestionnaire n'enregistrerait pas : rien n'a été écrit.{1}
+VerRebuildLineErr = Ligne {0} : {1}
+VerRebuildJobLine = La ligne {0} n'est ni une tâche ni un commentaire (# ...) : {1}
+VerRebuildTrust = D'où les appareils prendront leurs mises à jour et à qui ils feront confiance, tel que l'appareil l'avait (vérifiez-le : celui qui contrôle cet appareil a pu le modifier) :{0}
+VerRebuildNoKeys = Les clés SSH (authorized_keys) ne sont pas reprises de l'appareil : ajoutez-les à nouveau depuis le gestionnaire (Clés SSH des administrateurs) juste après. D'ici là, les appareils reviennent aux clés de leur image.
 VerBtnRebuildRead = Lire
 VerBtnRebuildWrite = Écrire dans le dossier
 VerSetNote = Chaque modification de config\ est conservée sous forme de version chiffrée dans {0} (Administrateurs et SYSTEM uniquement).

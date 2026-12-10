@@ -13,7 +13,7 @@ licence per device.
 
 ## Will my thin client run it?
 
-Yes if it has a **64-bit x86 CPU** (Intel or AMD), **2 GB of RAM** and **8 GB of storage** (none to run it live from a
+Yes if it has a **64-bit x86 CPU** (Intel or AMD), **2 GB of RAM** and **4 GB of storage** (none to run it live from a
 USB stick). That covers nearly every x86 thin client sold since about 2014. Drivers are not a worry: the system has
 the complete Debian 13 kernel and every Debian firmware package ([hardware](../hardware.md)).
 
@@ -33,7 +33,7 @@ been tested by us yet: if you try one, a line in the
 | **Dell OptiPlex 3000 Thin Client** | Intel Pentium Silver / Celeron | tested: 14 devices in production, sign-in form about 6 s after the firmware |
 | **Dell Wyse 5070** | Intel Celeron J4105 / Pentium J5005 | the most common used thin client; RAM and M.2 SATA storage can be upgraded |
 | **Dell Wyse 5060** | AMD GX-424CC | older and slower, fine for office work |
-| **Dell Wyse 3040** | Intel Atom x5-Z8350, 2 GB soldered | at the minimum: 8 GB eMMC models are tight to install on, run them live or prefer the 16 GB ones |
+| **Dell Wyse 3040** | Intel Atom x5-Z8350, 2 GB soldered | at the minimum for memory (2 GB, soldered); its 8 GB eMMC is enough to install since 0.4.3 |
 | **HP t630** | AMD GX-420GI | two RAM slots and M.2 storage, quiet, no fan |
 | **HP t640** | AMD Ryzen R1505G | the fastest of this list, the one for video calls and several monitors |
 | **HP t620 / t520** | AMD GX series | older, fine for office applications |
@@ -60,4 +60,4 @@ PC rather than a thin client: [turning an old PC into a thin client](old-pc-thin
   shows it, so a Celeron is enough.
 - **For video calls, video and two large monitors**: a newer CPU helps (HP t640, Wyse 5070 Pentium, OptiPlex 3000).
 - **Wi-Fi**: many used thin clients come without the Wi-Fi card. A USB Wi-Fi adapter that works on Debian works here.
-- **Storage**: 8 GB is enough to install; a 16 GB or larger module leaves room for updates and the way back.
+- **Storage**: 4 GB is enough to install (since 0.4.3); 8 GB or more leaves room for updates and the way back.

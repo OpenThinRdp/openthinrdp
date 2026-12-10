@@ -14,7 +14,16 @@ A version is published only when every point below holds. A known defect is neve
    entry of the [CHANGELOG](../CHANGELOG.md) marked **Major update**. Devices with a management folder then install
    it only once the manager released it, with a second confirmation.
 6. **The CHANGELOG** says what changed in words an administrator understands, with what to do when something must
-   be done.
-7. **Signed** with the project key on the build machine (`make-update.sh -k`), checked with `gpg --verify`, and the
-   release created on GitHub with the update package, the manager, `LATEST.txt` and its signature.
-8. **After**: the site rebuilt, [known issues](known-issues.md) updated, and the issues it fixes answered.
+   be done. The tests refuse a `VERSION` without its dated entry, an older release left without its date, and a
+   [translations/](../translations/) behind the texts of the devices; the build of the manager
+   (`build-release.ps1 -Changelog`) refuses a version without its dated entry at the top of the manager's changelog.
+7. **A new ISO** is installed for real in a virtual machine, UEFI with Secure Boot and legacy BIOS, before it goes
+   out: the first start, the firmware on the disk, an update from the release before.
+8. **Signed** with the project key on the build machine (`make-update.sh -k -q`: OpenPGP and ML-DSA-65), and the
+   release created on GitHub with the update package, `LATEST.txt` and its two signatures (the ISO and its
+   `.sha256` when there is one). The manager first, then the devices, when they go out together.
+9. **After**: `management/publish/check-release.sh -v <version> [-m <manager version>] [-i]` checks from the outside
+   that everything is there: the releases are the latest ones, their files and both signatures good, the hashes
+   `LATEST.txt` signs the ones GitHub serves, the changelogs and `VERSION` on main, the site rebuilt with the new
+   version (home page, changelog, manager page, `llms.txt`, `llms-full.txt`, sitemap) and the announcement in the
+   Discussions. Then [known issues](known-issues.md) updated, and the issues it fixes answered.

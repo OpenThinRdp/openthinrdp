@@ -218,8 +218,8 @@ kernel can drive, so it adds little.
 
 1. Write the image to an SD card, boot with the monitor on HDMI 0, a USB keyboard and mouse, Ethernet.
 2. The boot splash (not systemd's messages), then the settings dialog without a black screen in between: note the
-   time from power on to the dialog. A black screen at the first boot only = the rename took longer than the 10 s
-   the automatic login waits for it (`/etc/skel/.bash_profile`).
+   time from power on to the dialog. Since 0.4.3 X no longer waits for the rename of a new device (its key is for
+   any name, made by `kiosk.sh` as it starts X): a black screen at the first boot is a bug to report.
 3. `SSH=on` + your key (or the Terminal of the dialog and `su otradmin`), then:
    `df -h /` (the root partition grew to the card), `systemctl --failed` (nothing),
    `journalctl -b -p err`, `cat /boot/firmware/cmdline.txt`, `ls /dev/dri` (card0/card1 and renderD128),

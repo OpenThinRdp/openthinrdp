@@ -103,6 +103,11 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   # run a $(...) hidden in an array index of a value)
   Q=(); read -r -a Q <<< "$(kread kiosk.quality 256)"; QN=0; for x in "${Q[@]:0:7}"; do [[ $x =~ ^(0|[1-9][0-9]{0,14})$ ]] && QN=$((QN + 1)); done
   [ $QN = 7 ] && [ -n "$SU" ] && [ "${Q[0]}" -gt 0 ] && echo "SESSION_QUALITY=$(( Q[1] / Q[0] / 10 )).$(( Q[1] / Q[0] % 10 )) ms $(( (Q[4] - Q[3]) * 8 / 1000 / (Q[6] > 0 ? Q[6] : 1) )) kbit/s"
+  # the keyboard: the one of the settings (KEYBOARD, else the usual one of the language), and the layout X really has,
+  # as the kiosk found it after setting it (kiosk.kbd, written by the kiosk account: a layout name or nothing). 0.4.0
+  # to 0.4.2 started X on us whatever was set (#270): the manager shows a device whose keys are not the ones set.
+  echo "KEYBOARD=$(otr_keyboard)"
+  KX=$(kread kiosk.kbd 64 | head -1); [[ $KX =~ ^[a-z][a-z0-9_,-]{0,40}$ ]] && echo "KEYBOARD_X=$KX"
   # the scheduled jobs (schedule.sh): <id>=<result> <when>, the last of each
   # (no job run yet: no file, and no error in the journal every 5 minutes)
   echo "JOBS=$([ -r "$OTR_LIB/jobs-last" ] && tr '\n' ' ' < "$OTR_LIB/jobs-last")"

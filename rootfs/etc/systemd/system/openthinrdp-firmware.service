@@ -1,0 +1,10 @@
+[Unit]
+Description=OpenThinRDP: the firmware of this device's hardware (missing firmware installed, the rest removed once)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/openthinrdp/firmware.sh check
+# in the background of whatever the device is doing: a removal rebuilds the initramfs
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle

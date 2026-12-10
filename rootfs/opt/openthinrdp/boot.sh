@@ -1,6 +1,7 @@
 #!/bin/bash
 # Boot service (openthinrdp-boot.service): bring the system to a known state from the settings.
-# Runs in parallel with the automatic login: nothing here may be needed before the login form.
+# Runs in parallel with the session of the kiosk (openthinrdp-session.service): nothing here may be needed before the
+# login form.
 . /opt/openthinrdp/lib/common.sh
 otr_krun     # the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
 mkdir -p "$OTR_LIB" "$OTR_LOG"; touch "$OTR_EVENTS" "$OTR_LOG/session-hang.log"; chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
@@ -12,6 +13,9 @@ if grep -qs "^$OTR_KIOSK_USER[[:space:]]" /etc/sudoers.d/live; then
   ev "security: the sudo of the live system taken away from the $OTR_KIOSK_USER account"
 fi
 id -nG "$OTR_KIOSK_USER" 2>/dev/null | tr ' ' '\n' | grep -qx sudo && gpasswd -d "$OTR_KIOSK_USER" sudo >/dev/null 2>&1
+# the automatic login on tty1 of before 0.4.3 (the screen is openthinrdp-session.service since): its setting goes, so
+# a getty on tty1 never opens a shell of the kiosk account again
+rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
 
 # A new device (installer, live system) is called "thinclient": it gets a name of its own from the MAC address of
 # its network card, so devices installed from the same image do not report over each other in the management
@@ -35,9 +39,12 @@ if [ "$(hostname)" = thinclient ]; then
     rm -f "$T"
   fi
 fi
-# the automatic login starts X only after this (/etc/skel/.bash_profile): X started under the old name keeps a
-# cookie for it, and after the rename no program can open the screen (the first start of a new device stayed black)
-touch /run/openthinrdp-name-ready
+# (X no longer waits for the rename, as it did before 0.4.3: its key is for any name of the device, kiosk.sh)
+
+# a disk (nearly) full is said at every start, in the events the manager shows (#271): the updates wait for room
+# (lib/apt.sh), and before 0.4.3 a full disk ended in a black screen with nothing said anywhere
+. "$OTR/lib/apt.sh"
+disk_room 0 || ev "the disk is nearly full: $(( $(disk_free_kb /) / 1024 )) MB free, $OTR_DISK_RESERVE_MB MB are kept free; the updates wait until there is room"
 
 # network, DNS, time servers, updates, USB, SSH, keyboard
 "$OTR/apply.sh" boot
@@ -70,19 +77,8 @@ fi
 # built with the silent command line (/etc/default/raspi-extra-cmdline) and keeps Debian's initramfs (MODULES=most:
 # the SD card, USB disk and display drivers are all there, whatever the board boots from)
 if [ -f /etc/default/grub ] && [ -d /boot/grub ]; then
-  # direct and silent boot: no GRUB menu, no kernel or systemd messages, the splash until the login form
-  if [ ! -f "$OTR_LIB/.grub-silent" ]; then
-    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
-    grep -q '^GRUB_TIMEOUT_STYLE' /etc/default/grub || echo 'GRUB_TIMEOUT_STYLE=hidden' >> /etc/default/grub
-    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0"/' /etc/default/grub
-    update-grub 2>/dev/null && touch "$OTR_LIB/.grub-silent"
-  fi
-  # installed alongside Windows (the installer's "alongside Windows" entry): the menu stays, 5 s, with Windows in it
-  if [ -f "$OTR_LIB/.dualboot" ] && [ ! -f "$OTR_LIB/.grub-dualboot" ]; then
-    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/; s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=menu/; s/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=OpenThinRDP/; /^#*GRUB_DISABLE_OS_PROBER=/d' /etc/default/grub
-    echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
-    update-grub 2>/dev/null && touch "$OTR_LIB/.grub-dualboot"
-  fi
+  # the boot menu: silent, or with Windows (lib/common.sh; done at the installation since 0.4.3, here for the others)
+  grub_setup
   # initramfs with the drivers of THIS machine only (on a thin client 137 MB -> 18 MB, a few seconds less of
   # boot from eMMC). It has to happen on the device, not in the image. The graphics and wired network drivers in
   # use go in explicitly so the splash and an early network keep working. Never a Wi-Fi driver: nothing uses it

@@ -11,8 +11,12 @@ d-i netcfg/get_hostname string thinclient
 d-i netcfg/hostname string thinclient
 # No firmware asked for during the installation: a network card whose driver wants a firmware file (Realtek
 # rtl8168g on the HP t620 and t730) made the installer ask for it on a removable medium, although the network is
-# not used here. The installed system has the firmware (packages.list) and loads it at the first boot.
+# not used here. The installed system has the firmware and loads it at the first boot.
 d-i hw-detect/load_firmware boolean false
+# Nor copied by the installer (0.4.3): its install-firmware hook copied the firmware files of the installer's own
+# system onto the disk, outside dpkg, and stopped half way on the link regulatory.db (an absolute link of the image's
+# alternatives, which leads nowhere from the installer); the firmware of the device is firmware.sh's (late_command)
+d-i hw-detect/firmware-lookup string never
 
 # No mirror: offline installation from the medium (live installer)
 d-i apt-setup/use_mirror boolean false
@@ -23,23 +27,32 @@ d-i clock-setup/utc boolean true
 d-i time/zone string @TIMEZONE@
 d-i clock-setup/ntp boolean false
 
-# Accounts: root disabled; "otradmin" (already in the image, with sudo) gets the console password of
-# build.conf, or a locked password (SSH with a key only)
+# Accounts: root disabled. The image already has its accounts ("kiosk", and "otradmin" with sudo and the console
+# password of build.conf, image/lb/hook.chroot), so the installer adds no user and sets no password: it skips that
+# step as soon as an account with a uid of 1000 or more exists (user-setup, is_system_user). These answers are here
+# only so that it asks nothing before it knows that; "!" is no password (the hash stays out of this file, 0.4.3).
 d-i passwd/root-login boolean false
 d-i passwd/make-user boolean true
 d-i passwd/user-fullname string Administrator
 d-i passwd/username string otradmin
-d-i passwd/user-password-crypted password @ADMIN_HASH@
+d-i passwd/user-password-crypted password !
 d-i user-setup/encrypt-home boolean false
 
 # Partitioning: the first INTERNAL disk (nvme0n1 / mmcblk0 / sda on SATA / vda), wiped completely. USB and
 # removable disks are never chosen: the installation stick, or a USB key left plugged in, is often sda. eMMC
+# boot and RPMB areas are not disks. No internal disk = no automatic choice: the installer asks.
 # "Install alongside Windows" (otr.dualboot): only the largest free space of that disk is used, Windows and its
 # partitions stay; Windows must be shrunk first (Disk Management, Shrink volume). There partman-auto/method and
 # partman-auto/disk stay empty: with both set (and with one disk the disk counts as set) partman-auto partitions the
 # whole disk and never looks at biggest_free. The installation stick is not a candidate (partman leaves out disks
 # with something mounted).
-# boot and RPMB areas are not disks. No internal disk = no automatic choice: the installer asks.
+# The partitions (0.4.3): a recipe of our own instead of Debian's, which are made for desktops: a 768-1024 MB EFI
+# partition and a swap partition as large as the memory took close to half of a 4 GB eMMC, and a kiosk never
+# hibernates. Here: UEFI = an EFI partition of 300 MB (Windows' own is used when installed alongside it, $reusemethod)
+# and the root on the rest; BIOS = the 1 MB of GRUB on a GPT disk and the root, marked bootable (some old BIOSes start
+# only from an active partition; grub-installer, which would set it, is skipped on BIOS). No swap partition: swap in
+# compressed memory instead (zram, /etc/systemd/zram-generator.conf). A disk smaller than the recipe (about 2 GB)
+# falls back to Debian's recipes.
 d-i partman/early_command string \
   DISK=""; \
   for d in $(list-devices disk); do \
@@ -53,13 +66,18 @@ d-i partman/early_command string \
     grep -q otr.dualboot /proc/cmdline || debconf-set partman-auto/disk "$DISK"; \
     debconf-set grub-installer/bootdev "$DISK"; \
   fi; \
-  [ -d /sys/firmware/efi ] || debconf-set grub-installer/skip true; \
+  if [ -d /sys/firmware/efi ]; then \
+    debconf-set partman-auto/expert_recipe 'otr :: 300 300 300 free $primary{ } $iflabel{ msdos gpt } $reusemethod{ } method{ efi } format{ } . 1800 2000 -1 ext4 method{ format } format{ } use_filesystem{ } filesystem{ ext4 } mountpoint{ / } .'; \
+  else \
+    debconf-set grub-installer/skip true; \
+    debconf-set partman-auto/expert_recipe 'otr :: 1 1 1 free $iflabel{ gpt } $reusemethod{ } method{ biosgrub } . 1800 2000 -1 ext4 $bootable{ } method{ format } format{ } use_filesystem{ } filesystem{ ext4 } mountpoint{ / } .'; \
+  fi; \
   if grep -q otr.dualboot /proc/cmdline; then \
     debconf-set partman-auto/method ""; \
     debconf-set partman-auto/init_automatically_partition biggest_free; \
   fi
 d-i partman-auto/method string regular
-d-i partman-auto/choose_recipe select atomic
+d-i partman-basicfilesystems/no_swap boolean false
 d-i partman/alignment string optimal
 d-i partman/choose_partition select finish
 # Writing to the disk is NOT preseeded: the installer shows the disk and the partitions it is going to erase
@@ -72,14 +90,16 @@ tasksel tasksel/first multiselect
 d-i pkgsel/include string
 d-i pkgsel/upgrade select none
 d-i pkgsel/update-policy select none
-popularity-contest/participate boolean false
 
+# The end of the installation: /opt/openthinrdp/install-finish.sh in the installed system (firmware of this hardware,
+# the settings of the live stick, the boot menu, the live packages, one initramfs). Given the device the image was
+# read from (its settings partition) and live/firmware.squashfs mounted: the installed system cannot see the ISO itself.
 # Legacy BIOS (no /sys/firmware/efi): the image carries the Secure Boot chain (shim-signed, grub-efi-amd64-signed),
 # and grub-installer stops when it tries to remove it for grub-pc (the signed GRUB is a protected package). So with a
-# BIOS grub-installer is skipped (partman/early_command above) and here the EFI packages, useless without UEFI, are
-# removed, grub-pc comes from the medium and goes onto the disk the partitioning used.
+# BIOS grub-installer is skipped (partman/early_command above) and here, first, the EFI packages, useless without
+# UEFI, are removed, grub-pc comes from the medium and goes onto the disk the partitioning used (apt-install: the
+# installer's); then install-finish.sh finds the boot loader in place, as with UEFI.
 d-i preseed/late_command string \
-  if grep -q otr.dualboot /proc/cmdline; then mkdir -p /target/var/lib/openthinrdp; touch /target/var/lib/openthinrdp/.dualboot; fi; \
   if [ ! -d /sys/firmware/efi ]; then \
     DISK=$(debconf-get partman-auto/disk); \
     [ -n "$DISK" ] || DISK=$(list-devices disk | head -n1); \
@@ -87,7 +107,15 @@ d-i preseed/late_command string \
     echo "grub-pc grub-pc/install_devices multiselect $DISK" > /target/tmp/grub-pc.seed; \
     in-target debconf-set-selections /tmp/grub-pc.seed; rm -f /target/tmp/grub-pc.seed; \
     apt-install grub-pc && in-target grub-install --target=i386-pc "$DISK" && in-target update-grub; \
-  fi
+  fi; \
+  CD=$(awk '$2 == "/cdrom" {print $1; exit}' /proc/mounts); FW=""; \
+  if [ -f /cdrom/live/firmware.squashfs ]; then \
+    mkdir -p /target/mnt/otr-firmware; \
+    mount -t squashfs -o loop,ro /cdrom/live/firmware.squashfs /target/mnt/otr-firmware && FW=/mnt/otr-firmware; \
+  fi; \
+  in-target /opt/openthinrdp/install-finish.sh "$CD" "$FW"; \
+  if [ -n "$FW" ]; then umount /target/mnt/otr-firmware; fi; \
+  rmdir /target/mnt/otr-firmware 2>/dev/null
 d-i grub-installer/only_debian boolean true
 d-i grub-installer/with_other_os boolean true
 d-i grub-installer/bootdev string default

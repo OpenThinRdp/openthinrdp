@@ -1,0 +1,13 @@
+# The session of the kiosk account on tty1 (openthinrdp-session.service): only what the screen needs. Not "login",
+# which at every start of X also ran the message of the day (uname and a Python script of unattended-upgrades),
+# looked for mail and kept the last login. Nobody signs in with it: systemd only opens the session.
+auth     required pam_deny.so
+account  required pam_unix.so
+password required pam_deny.so
+session  required pam_loginuid.so
+session  required pam_limits.so
+session  optional pam_umask.so
+session  required pam_unix.so
+session  optional pam_systemd.so
+session  required pam_env.so readenv=1
+session  required pam_env.so readenv=1 envfile=/etc/default/locale

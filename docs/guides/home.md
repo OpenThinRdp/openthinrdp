@@ -4,7 +4,8 @@ OpenThinRDP turns an old laptop, a mini PC or a Raspberry Pi into a terminal for
 have: a desktop PC in the study, a virtual machine on Hyper-V or Proxmox, the PC at the office. You sign in and get
 your Windows desktop with sound, microphone, webcam and USB keys; nothing is kept on the terminal.
 
-No domain, no server, no subscription. At the first start choose **Workgroup** and fill in two fields.
+No domain, no server, no subscription. At the first start choose your language and keyboard, then **Workgroup**, and
+fill in two fields.
 
 - [Set up in two minutes](#set-up-in-two-minutes)
 - [It feels like a computer of your own](#it-feels-like-a-computer-of-your-own)

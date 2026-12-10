@@ -5,7 +5,108 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.4.2
+## 0.4.3 (2026-12-10)
+
+**Major update**: the screen starts in a new way (a systemd service instead of an automatic login), the password
+reaches FreeRDP through a pipe, the keyboard follows the language, and only the firmware of the device's own
+hardware stays on its disk. Devices with a management folder install it once the manager released it (manager 1.2.3,
+best to a group of pilot devices first); devices without one ask on their screen. Update the manager first.
+
+- **The keyboard of 0.4.0 to 0.4.2 was always American** (#270, found with @Mario-Geissler and @arnlav-dev): the start
+  of X read the setting with the wrong shell and fell back to `us`, whatever `KEYBOARD` said. Fixed, with a test that
+  runs that line as X does. The sign-in screen also sets the layout itself: one changed in the settings or by the
+  management folder applies at once, without a restart.
+- **The keyboard follows the language** (#269, by @arnlav-dev): `KEYBOARD` is empty by default and the layout is the
+  usual one of `LANGUAGE` (it, de, fr and es their own, every other us). A layout chosen in the settings (the new
+  *Keyboard* field) or in the manager still wins. The downloadable ISO no longer fixes `us`.
+- **Language and keyboard first**: a new device asks them before anything else, with a field to try the keyboard. The
+  screens change language at once, and the network folder, the computer and the passwords that follow are typed with
+  the keyboard that is really there. An image whose site file sets `LANGUAGE`, and a device with a management folder,
+  are not asked.
+- **Windows restarting right after the sign-in** (updates waiting on the computer): the session ended before the
+  desktop showed and the device asked for the password again. It now waits for the computer and signs in again by
+  itself (three times at most), and keeps to the broker that answered instead of trying another one for nothing.
+- The status of each device says the keyboard X really uses: the manager shows a device whose keys are not the ones
+  set ([manager 1.2.3](https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.3)).
+- **A shorter, closed start of the screen**: X, Openbox and the sign-in screen are now one systemd service
+  (`openthinrdp-session.service`) instead of an automatic login on tty1 that went through the shell profile,
+  `startx`, `.xinitrc` and Openbox's autostart. No shell of the kiosk account opens on tty1 any more, nothing of the
+  start lives in the home folder of the kiosk account (where the account itself could change it), Python ignores the
+  user's own packages, and systemd starts the screen again if it ever stops. The update moves a device to it by itself.
+- **The password of a session no longer passes on FreeRDP's command line**, which every process of the device can read
+  until FreeRDP blanks it: the arguments now reach FreeRDP through a pipe. The kiosk keeps no file in `/tmp` any more,
+  and the network test no longer builds a shell command out of a server name.
+- **A lighter kiosk**: the settings are read by the shell itself instead of five programs per value, and a session is
+  watched once a second instead of two and a half times: fewer processes before the sign-in screen and less CPU taken
+  from the session. The latency the manager shows (*Experience*) is the real round trip now, and data waiting on a UDP
+  connection counts too.
+- `USB_MODE=list`: the devices passed whole now wait for the Windows desktop before they go (a device that hangs while
+  Windows starts it no longer holds up the session's screen), and are kept out of the choice of the USB sound device, as with
+  `auto`; their list was not read before.
+- The kiosk script, 2100 lines in one file, is split by what each part does (`lib/kiosk-*.sh`: screen, FreeRDP,
+  session, settings, updates), the code moved unchanged.
+- **The update never changes the keys of a device in use**: one set up before 0.4.3 whose keyboard came from the old
+  default (`us`) keeps it, written in its own settings, even when its language would give another layout (passwords
+  are typed the same way the day after). Only a new device follows the language.
+- The settings dialog saves the keyboard it shows: the usual layout of the language as "follows the language", any
+  other as chosen, so changing only the language never changes the keys under the fingers.
+- *Shut down* pressed while an update installs: a device on 0.4.x started its screen again instead of switching off.
+  It switches off again.
+- After a Windows computer that restarted (above), a session that drops once its desktop was ready reconnects at
+  once, without waiting for the computer again.
+- With a settings PIN, the questions of the first start (kind of setup, usage counts) can be answered without it only
+  while the device really asks them: never on a device that already has a broker, or whose site chose them.
+- When the settings must be signed, a picture of the management folder without its signature is refused (with the
+  reason in the log), as a settings file is.
+- A device without a management folder no longer offers, after an update installed another way, the older
+  version it had found before it: the offer goes with the install.
+- **Only the firmware of its own hardware on the disk** (#271, found by @Mario-Geissler on a 4 GB IGEL): the ISO
+  keeps the firmware (1.1 GB, half of the system) in a file of its own, which the live system uses whole and the
+  installer does not copy to the disk: at the end of the installation it takes from it only the firmware of the
+  devices it finds and of USB network and Wi-Fi adapters. A device installed before removes, once, the firmware of
+  hardware it does not have. Firmware
+  the kernel asks for later (new hardware, a disk moved to another PC) comes from the Debian mirror by itself, with
+  an event; firmware an administrator removed by hand never comes back by itself. This replaces the repair of 0.4.2
+  (#266), which brought back every firmware package of the image, also those removed by hand.
+- **Updates check the room on the disk first**: the software updates, the packages they bring, the firmware and
+  Debian's security updates install only when they fit with 150 MB left free; otherwise they wait, and the status
+  and the event log say how much room is missing, instead of filling the disk. A disk nearly full is reported at every
+  start, and the packages downloaded by apt are deleted once installed.
+- **Installing from a live stick keeps what was set on it**: the settings the live system saved on the stick
+  (`LIVE_PERSISTENCE`) now come onto the disk, so the installed device starts as it was tried, with no question of the
+  first start again. Installed on the same machine that ran the stick: everything, its Wi-Fi, VPN, certificates,
+  pairings and its name included. A stick prepared once to install many machines brings the settings, the site and
+  the certificates only, never the name, passwords or keys of the machine it was set up on.
+- **Partitions made for a thin client**: an EFI partition of 300 MB and the system on the rest of the disk. Debian's
+  recipe, made for desktops, gave the EFI partition up to 1 GB and a swap partition as large as the memory: close to
+  half of a 4 GB eMMC. A kiosk never hibernates, so there is no swap partition any more; swap is now in compressed
+  memory (zram), on every device, also the ones updated, and nothing is written to the flash disk for it. A 4 GB disk
+  is enough. Installing alongside Windows still uses Windows' own EFI partition.
+- **A shorter end of the installation**: the startup image (initramfs) is made once instead of again for every live
+  package the installer removed, and it is compressed with zstd again (the tool was missing, so it fell back to gzip:
+  larger, slower to unpack at every start).
+- **The first start after the installation is silent too**: the boot menu (hidden, or with Windows when installed
+  alongside it) is set by the installation instead of at the first start, which showed the messages of the system
+  instead of the startup picture.
+- A virtual machine, whose devices need no firmware at all, keeps only the firmware of USB network adapters: it was
+  taken for hardware that could not be told and got all of it (1.1 GB).
+- The address under the name of the device on the sign-in screen follows the network: shown as soon as the network
+  gives it, not only from the next sign-in screen.
+- A live stick no longer shows the hardware test again at its second start, and keeps the Bluetooth pairings made at
+  its first one.
+- An update no longer puts the Secure Boot chain (`shim-signed`, `grub-efi-amd64-signed`) back on a PC started with a
+  legacy BIOS, whose installation removes it; and the restart of the screen during an update no longer counts as the
+  time from power on to the sign-in screen (a device updated from 0.3.x reported almost two minutes).
+- The installer no longer copies firmware files of its own onto the disk outside the packages, the microcode of the
+  other CPU maker is removed, and the line the installer wrote in `/etc/fstab` for a CD drive is gone (it let the kiosk
+  account mount a disc past the USB rules). The installer's file on the ISO no longer contains the hash of the
+  administrator password (the image has it already), and a line the installer ignored is fixed.
+- `RDP_KEYBOARD`: the documentation says to leave it empty unless Windows must use another layout than the device
+  (#270, by @Mario-Geissler).
+- The log of an update on a device whose system files were owned by the kiosk account (fixed since 0.3.11) no longer
+  shows `tr: write error: Broken pipe`: harmless, the files were given back to root all the same.
+
+## 0.4.2 (2026-12-08)
 
 - **Disks installed from the 0.4.1 ISO had no firmware** (#266): no Wi-Fi, and no firmware for Intel and AMD
   graphics, sound, Bluetooth or Realtek network cards. The image build mistook the firmware taken from trixie-backports

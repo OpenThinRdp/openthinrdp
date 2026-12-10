@@ -3,7 +3,8 @@
 set -euo pipefail
 B=/build; S=$B/site
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq && apt-get install -y -qq live-build >/dev/null
+# squashfs-tools: the firmware squashfs and the checks of the ISO run here, not in the chroot (live-build has its own there)
+apt-get update -qq && apt-get install -y -qq live-build squashfs-tools >/dev/null
 # The stick keeps its settings on a partition of its own (persist.sh), and that needs the image mounted from a
 # partition: live-build's GPT for GRUB splits the image around efi.img, no partition holds all of it, live-boot
 # mounts the whole disk and the kernel then lets no partition of it be formatted or mounted. With GRUB as BIOS
@@ -131,7 +132,7 @@ cp $B/image/lb/hook.chroot config/hooks/normal/0100-openthinrdp.hook.chroot
 # Only for an image in Chinese (#201): elsewhere the system keeps the C locale of live-build, which the scripts that
 # read the numbers of other programs expect (a decimal comma under it_IT, for one)
 [ "${LOCALE%%_*}" = zh ] && sed -e "s|@LOCALE@|$LOCALE|" $B/image/lb/locale.hook.chroot > config/hooks/normal/1030-openthinrdp-locale.hook.chroot
-sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIMEZONE|" -e "s|@ADMIN_HASH@|${ADMIN_PASSWORD_HASH:-!}|" \
+sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIMEZONE|" \
   $B/image/lb/preseed.cfg.in > config/includes.binary/install/preseed.cfg
 chmod +x config/hooks/normal/*.hook.chroot
 # the cache of the base system (cache/bootstrap) copied by a normal user is no cache: its files belong to that user,
@@ -140,7 +141,40 @@ if [ -d cache/bootstrap ] && [ -n "$(find cache/bootstrap -xdev ! -uid 0 -print 
   echo "cache/bootstrap has files not owned by root: made again"; rm -rf cache/bootstrap
 fi
 echo "=== lb build $(date)"
-lb build
+# lb build in its stages (bootstrap, chroot, installer, binary), to split the firmware off in between (0.4.3, #271).
+# The firmware packages are about half of the system (1.1 of 2.3 GB in 0.4.2), and Debian's live installer copies
+# filesystem.squashfs to the disk whole (a tar of it, nothing can be left out) before anything else can run: on a
+# 4 GB flash disk that hardly fits, and left no room for updates. So the files of the firmware-* packages go into a
+# squashfs of their own, live/firmware.squashfs: live-boot stacks every .squashfs of live/ (no .module file), so the
+# live system has all of them as before, while the installer copies filesystem.squashfs only, and the end of the
+# installation (preseed late_command, firmware.sh install) takes from firmware.squashfs just what the hardware of
+# that device uses. Only the files of the firmware-* packages: /usr/lib/firmware also holds the microcode and
+# wireless-regdb's regulatory.db, which stay. Paths are made /usr/lib/... (dpkg may list /lib/..., a link in trixie:
+# a real lib/ in the firmware layer would hide that link in the live system).
+lb bootstrap
+lb chroot
+FWL=/lb/firmware.files
+dpkg-query --admindir=chroot/var/lib/dpkg -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' | awk '$1 == "installed" {print $2}' \
+  | xargs -r dpkg-query --admindir=chroot/var/lib/dpkg -L | sed -n 's|^/\(usr/\)\{0,1\}lib/firmware/|usr/lib/firmware/|p' | LC_ALL=C sort -u \
+  | while IFS= read -r f; do if [ -L "chroot/$f" ] || [ -f "chroot/$f" ]; then printf '%s\n' "$f"; fi; done > $FWL
+[ -s $FWL ] || { echo "ERROR: no firmware files found in the image"; exit 1; }
+# mksquashfs -wildcards: the characters it would take as a pattern are escaped (an exclude names one file exactly)
+mkdir -p config/rootfs && sed 's/[][*?\\]/\\&/g' $FWL > config/rootfs/excludes
+rm -rf /lb/firmware.tree /lb/firmware.squashfs && mkdir -p /lb/firmware.tree
+tar -C chroot -cf - --verbatim-files-from -T $FWL | tar -C /lb/firmware.tree -xf -
+mksquashfs /lb/firmware.tree /lb/firmware.squashfs -comp zstd -Xcompression-level 15 -no-progress -all-root >/dev/null
+rm -rf /lb/firmware.tree
+echo "firmware split off: $(wc -l < $FWL) files, $(du -m /lb/firmware.squashfs | cut -f1) MB compressed"
+# it goes into the ISO with a binary hook (after the image is made, before the checksums and the ISO itself)
+printf '#!/bin/sh\nset -e\ncp /lb/firmware.squashfs live/firmware.squashfs\n' > config/hooks/normal/9000-openthinrdp-firmware.hook.binary
+chmod +x config/hooks/normal/9000-openthinrdp-firmware.hook.binary
+lb installer
+lb binary
+# and checked: the installer's image without a single firmware file, the firmware layer with all of them
+[ -s binary/live/firmware.squashfs ] || { echo "ERROR: live/firmware.squashfs is missing from the ISO"; exit 1; }
+FIN=$(unsquashfs -l binary/live/filesystem.squashfs 2>/dev/null | sed 's|^squashfs-root/||' | LC_ALL=C sort | LC_ALL=C comm -12 - $FWL | head -3 || true)
+[ -z "$FIN" ] || { echo "ERROR: firmware files still in filesystem.squashfs: $FIN"; exit 1; }
+[ "$(unsquashfs -l binary/live/firmware.squashfs 2>/dev/null | grep -c .)" -ge "$(wc -l < $FWL)" ] || { echo "ERROR: firmware.squashfs lacks files"; exit 1; }
 # and the image is checked: outside /home no file may belong to a user account
 BAD=$(find chroot -xdev -uid +999 ! -path 'chroot/home/*' ! -path 'chroot/var/log/openthinrdp/*' 2>/dev/null | head -5)
 [ -z "$BAD" ] || { echo "ERROR: files of the image owned by a user account:"; echo "$BAD"; exit 1; }

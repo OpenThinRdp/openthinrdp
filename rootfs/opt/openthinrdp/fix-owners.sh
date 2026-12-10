@@ -16,7 +16,9 @@ for d in /tmp /var/tmp; do [ "$(stat -c %u "$d" 2>/dev/null)" = "$k" ] && printf
 n=$(tr -cd '\0' < "$L" | wc -c)
 [ "$n" -gt 0 ] || exit 0
 xargs -0 -r chown -h root:root < "$L"
-was(){ tr '\0' '\n' < "$L" | grep -qxF "$1"; }
+# the list read as it is (NUL-separated): no pipe, whose writer would complain when grep stops at the first match
+# (systemd ignores SIGPIPE in a service, so tr wrote "write error: Broken pipe" into the log of the update)
+was(){ grep -qzxF -- "$1" "$L"; }
 # the special ones of the Debian base system (dpkg-deb -c of its packages, and what their scripts set)
 for f in /usr/bin/chfn /usr/bin/chsh /usr/bin/gpasswd /usr/bin/mount /usr/bin/newgrp /usr/bin/passwd /usr/bin/su /usr/bin/umount; do
   was "$f" && [ -f "$f" ] && chmod 4755 "$f"

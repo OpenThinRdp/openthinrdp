@@ -31,7 +31,23 @@
 #                        code 0), more buttons (--button LABEL:CODE, --primary CODE has the focus) and --timeout N (70).
 #   ui.py wifi ...       the Wi-Fi: networks around, one chosen, its password, connect and the result here (wifi.sh).
 #                        Texts on stdin ("key<TAB>text"). Exit: 0 = a network joined, 11 = closed.
+#   ui.py region ...     the language and the keyboard at the first start: two lists and a field to try the keyboard.
+#                        The languages and keyboards on stdin (see there), --lang and --kbd the ones to begin with.
+#                        Exit: 0 = Next ("language keyboard" on stdout).
 import argparse, locale, math, os, re, subprocess, sys, time
+# An error of this program before its screen runs ends it with 125 (0.4.3): kiosk.sh tells a screen that failed from a
+# choice by that code (1, the code of an uncaught error, is also the code of many buttons). An error in a callback of a
+# screen already running is printed and the screen goes on, as before.
+def failed(t, v, tb):
+    sys.__excepthook__(t, v, tb)
+    g = sys.modules.get('gi.repository.Gtk')
+    try:
+        if g is not None and g.main_level() > 0:
+            return
+    except Exception:
+        pass
+    sys.stderr.flush(); os._exit(125)
+sys.excepthook = failed
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
@@ -43,7 +59,7 @@ for a in ('class', 'title', 'heading', 'text', 'small', 'info', 'note', 'user', 
           'web', 'icon', 'timeout', 'primary', 'default', 'lang',
           't-user', 't-password', 't-signin', 't-shutdown', 't-restart', 't-settings', 't-diag', 't-power',
           't-save', 't-close', 't-terminal', 't-net', 't-hide', 'hosts', 'host', 'image',
-          'open-power'):     # open-power: tests only, the power menu open (for a screenshot)
+          'open-power', 'kbd'):     # open-power: tests only, the power menu open (for a screenshot)
     ap.add_argument('--' + a, default='')
 ap.add_argument('--button', action='append', default=[])
 ap.add_argument('--progress', action='store_true')
@@ -159,6 +175,13 @@ def icon(kind, size=22, color=None, alpha=0.92):
         elif kind in ('busy', 'update'):
             cr.set_source_rgba(r, g, b, 0.18); cr.arc(c, c, s * 0.40, 0, 2 * math.pi); cr.stroke()
             cr.set_source_rgba(r, g, b, alpha); cr.arc(c, c, s * 0.40, state['a'], state['a'] + 1.6); cr.stroke()
+        elif kind == 'globe':
+            R = s * 0.42
+            cr.arc(c, c, R, 0, 2 * math.pi); cr.stroke()
+            cr.save(); cr.translate(c, c); cr.scale(0.45, 1); cr.arc(0, 0, R, 0, 2 * math.pi); cr.restore(); cr.stroke()
+            cr.move_to(c - R, c); cr.line_to(c + R, c); cr.stroke()
+            for y in (-0.5, 0.5):
+                w = R * math.sqrt(1 - y * y); cr.move_to(c - w, c + y * R); cr.line_to(c + w, c + y * R); cr.stroke()
         elif kind == 'gear':
             for i in range(8):
                 cr.save(); cr.translate(c, c); cr.rotate(i * math.pi / 4); cr.rectangle(-2, -s * 0.47, 4, s * 0.2)
@@ -271,7 +294,10 @@ def update_progress():
 def update_running():
     if update_progress() is not None:
         return True
-    return subprocess.run(['systemctl', 'is-active', '-q', 'openthinrdp-update.service']).returncode == 0
+    # the same test as updating in lib/common.sh: root's auto-update.sh installing (systemctl is-active on the unit, once
+    # collected, made systemd log a line at every question)
+    return subprocess.run(['pgrep', '-u', '0', '-f', '--', '/opt/openthinrdp/auto-update.sh install'],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
 code = 1
 def leave(c, out=None):
@@ -637,6 +663,66 @@ if MODE == 'pin':
     win.show_all(); ep.grab_focus()
     Gtk.main(); sys.exit(code)
 
+# --- the language and the keyboard (the first start) -----------------------------------------------------------
+# On stdin, tab separated:
+#   L  code  name  keyboard  heading  text  language  keyboard  try  next   one line per language: the name it gives
+#                                                                           itself, its usual keyboard, and the texts
+#                                                                           of this screen in it
+#   K  code  name                                                           one line per keyboard
+# A language chosen shows the screen in it at once and, until a keyboard is chosen by hand, its usual keyboard. A
+# keyboard chosen is set at once (setxkbmap), for the field where it is tried.
+if MODE == 'region':
+    langs, kbds = {}, []
+    for line in sys.stdin.read().split('\n'):
+        p = line.split('\t')
+        if p[0] == 'L' and len(p) >= 10: langs[p[1]] = p[2:10]
+        elif p[0] == 'K' and len(p) >= 3: kbds.append((p[1], p[2]))
+    if not langs: sys.exit(1)
+    card.set_size_request(dp(min(520, SW - 40)), dp(-1))
+    card.pack_start(icon('globe', 46, COLORS['info'], 1.0), False, False, 0)
+    head = label('', 'heading'); card.pack_start(head, False, False, 2)
+    tx = label('', 'text'); card.pack_start(tx, False, False, 0)
+    grid = Gtk.Grid(column_spacing=dp(16), row_spacing=dp(10)); grid.set_margin_top(dp(10))
+    fl, fk = Gtk.Label(xalign=0), Gtk.Label(xalign=0)
+    cl, ck = Gtk.ComboBoxText(), Gtk.ComboBoxText()
+    for c, v in langs.items(): cl.append(c, v[0])
+    for c, n in kbds: ck.append(c, n)
+    tr = Gtk.Entry()
+    for r, (f, w) in enumerate(((fl, cl), (fk, ck), (None, tr))):
+        if f:
+            f.get_style_context().add_class('field'); f.set_valign(Gtk.Align.CENTER); grid.attach(f, 0, r, 1, 1)
+        w.set_hexpand(True); grid.attach(w, 1, r, 1, 1)
+    card.pack_start(grid, False, False, 0)
+    row = Gtk.Box(spacing=dp(10), halign=Gtk.Align.END); row.set_margin_top(dp(8))
+    nx = button('', 'primary', lambda *_: leave(0, '%s %s' % (cl.get_active_id() or '', ck.get_active_id() or '')))
+    row.pack_start(nx, False, False, 0); card.pack_start(row, False, False, 0)
+    st = {'auto': True, 'busy': False}      # auto: the keyboard follows the language; busy: set from here, not by hand
+    def set_kbd(k):
+        st['busy'] = True
+        if not ck.set_active_id(k):
+            ck.append(k, k); ck.set_active_id(k)
+        st['busy'] = False
+    def lang_changed(*_):
+        v = langs.get(cl.get_active_id())
+        if not v: return
+        head.set_text(v[2].replace('\\n', '\n')); tx.set_text(v[3].replace('\\n', '\n'))
+        fl.set_text(v[4]); fk.set_text(v[5]); tr.set_placeholder_text(v[6]); nx.set_label(v[7])
+        if st['auto']: set_kbd(v[1])
+    def kbd_changed(*_):
+        k = ck.get_active_id()
+        if not k: return
+        if not st['busy']: st['auto'] = False
+        try: subprocess.run(['setxkbmap', k], timeout=5)
+        except Exception: pass
+    cl.connect('changed', lang_changed); ck.connect('changed', kbd_changed)
+    if not cl.set_active_id(A.lang): cl.set_active(0)
+    # a keyboard other than the usual one of the language (set by the site file): kept, and no longer following it
+    if A.kbd and A.kbd != langs[cl.get_active_id()][1]:
+        set_kbd(A.kbd); st['auto'] = False
+    code = 1
+    win.show_all(); cl.grab_focus()
+    Gtk.main(); sys.exit(code)
+
 # --- Wi-Fi: the networks around, one chosen, its password, connect and see the result here ------------------------
 # The texts on stdin, "key<TAB>text" per line (kiosk.sh, in the language of the device). wifi.sh (root, through
 # sudo) scans and connects: the network is tried first and saved only when it joins; a wrong password leaves the
@@ -987,6 +1073,11 @@ def tick():
     clk.set_text(time.strftime('%H:%M')); dt.set_text(today()); return True
 tick(); GLib.timeout_add_seconds(10, tick)
 tr = Gtk.Box(spacing=dp(10), halign=Gtk.Align.END, valign=Gtk.Align.START, margin=dp(22))
+# the name of the device and its address (--info "name  ·  address", bottom left): the address kept current with the
+# network below. At the start the form is often drawn before DHCP has answered: it showed no address until the next
+# sign-in screen (0.4.3)
+di = Gtk.Label(label=A.info, xalign=0) if A.info else None
+di_host = (A.info or '').split('  ·  ')[0]
 # the network, left of them, kept current: cable, Wi-Fi with its name and bars, or none (red). Pressed: the Wi-Fi
 # page (exit 8; kiosk.sh asks the PIN of the settings first). --t-net = "cable|Wi-Fi|no network|no address"
 if A.t_net:
@@ -1000,6 +1091,7 @@ if A.t_net:
         txt = tn[0] if k == 'wired' else ('%s · %s' % (tn[1], ssid) if ssid else tn[1]) if k == 'wifi' else tn[2]
         if k != 'none' and not ip: txt += ' · ' + tn[3]
         nlb.set_text(txt); nb.set_tooltip_text(ip or txt)
+        if di: di.set_text(di_host + ('  ·  ' + ip if ip else ''))
         down = k == 'none' or not ip
         ctx = nb.get_style_context(); (ctx.add_class if down else ctx.remove_class)('down')
         # on the red pill the icon is always white (also on light background colours, where it is dark otherwise)
@@ -1016,8 +1108,8 @@ bl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(8), halign=Gtk.Ali
 if A.web:
     wb = Gtk.Button(label=A.web); wb.get_style_context().add_class('webbtn'); wb.set_can_focus(False)
     wb.connect('clicked', lambda *_: leave(7)); wb.set_halign(Gtk.Align.START); bl.pack_start(wb, False, False, 0)
-if A.info:
-    di = Gtk.Label(label=A.info, xalign=0); di.get_style_context().add_class('device'); bl.pack_start(di, False, False, 0)
+if di:
+    di.get_style_context().add_class('device'); bl.pack_start(di, False, False, 0)
 ov.add_overlay(bl)
 pw = corner_button('power', A.t_power or 'Power', None)
 pop = Gtk.Popover(); pop.set_relative_to(pw); pop.set_position(Gtk.PositionType.TOP)

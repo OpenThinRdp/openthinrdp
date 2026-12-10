@@ -13,6 +13,17 @@ the **complete Debian 13 kernel (Linux 6.12) with every driver module, and every
 Debian 13, or with the Ubuntu and Linux Mint releases of the same period, works the same here. Only an image you
 build yourself with `FIRMWARE=thinclient` keeps just the usual thin client firmware, to save about 600 MB.
 
+An installed device keeps only the firmware **its own** hardware uses (0.4.3). The ISO holds the firmware in a
+file of its own (`live/firmware.squashfs`, about half of the system): the live system uses all of it, the installer
+copies the rest of the system to the disk and then, from that file, only the firmware of the devices it finds, plus
+that of USB network and Wi-Fi adapters (Realtek, MediaTek, the older Atheros sticks) and the small odds and ends of
+`firmware-misc-nonfree` (USB serial adapters, card readers). That is a few hundred MB instead of 1.1 GB, which
+matters on a 4 GB flash disk (#271). A device installed before 0.4.3 removes the firmware of hardware it does not
+have once, about 5 minutes after the first start with 0.4.3. Hardware added later (a PCIe card, a disk moved to another PC) is
+covered: when the kernel asks for firmware the disk does not have, its package comes from the Debian mirror (with a
+network and room on the disk; the event log says so, and the hardware works from the next start). Firmware an
+administrator removed by hand is never installed again by itself. The live system keeps everything.
+
 The quickest way to know: start the ISO **live** from a USB stick. Nothing is written to the disk, and the
 diagnostics (ℹ on the sign-in screen) show the network card, the address and whether the brokers answer.
 
@@ -23,7 +34,7 @@ diagnostics (ℹ on the sign-in screen) show the network card, the address and w
 | CPU | 64-bit x86 (x86-64): Intel, AMD, VIA |
 | Firmware | UEFI, with or without Secure Boot, or a legacy BIOS |
 | Memory | 2 GB |
-| Storage | 8 GB to install; none to run it live from a USB stick |
+| Storage | 4 GB to install (0.4.3: a 300 MB EFI partition and the system, no swap partition: swap is in compressed memory); none to run it live from a USB stick |
 
 ## Tested
 
@@ -47,7 +58,7 @@ Outside our fleet OpenThinRDP already runs on 39 different models, among them:
 
 ## Ready for it: models that meet the requirements
 
-These common used thin clients have a 64-bit CPU, 2 GB of RAM or more and 8 GB of storage or more: everything
+These common used thin clients have a 64-bit CPU, 2 GB of RAM or more and 4 GB of storage or more: everything
 OpenThinRDP needs. Running one? A line in the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions/3)
 (model, how it went) moves it to the tables above.
 
@@ -58,7 +69,7 @@ OpenThinRDP needs. Running one? A line in the [discussions](https://github.com/O
 | Fujitsu Futro | S740, S940, S920 |
 | Lenovo, IGEL and others | ThinCentre M625q, IGEL UD3 (x86-64 models), any office mini PC |
 
-Some of them ship with less storage than 8 GB in their smallest version: run them live from a USB stick or put in a
+Some of them ship with less storage than 4 GB in their smallest version: run them live from a USB stick or put in a
 bigger module.
 
 ## Raspberry Pi and other processors

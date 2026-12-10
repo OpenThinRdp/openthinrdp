@@ -15,6 +15,15 @@ OTR_KRUN=/run/openthinrdp/kiosk
 # made by root (boot.sh, and install.sh after an update): /run/openthinrdp of root, the directory of the kiosk in it
 otr_krun(){ local u; u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) || return 0
   install -d -m 755 -o root -g root /run/openthinrdp && install -d -m 700 -o "$u" -g "$(id -g "$OTR_KIOSK_USER")" "$OTR_KRUN"; }
+# the X session of the kiosk again, with the files installed now (root: install.sh, kiosk-after-session.sh). The screen
+# is openthinrdp-session.service since 0.4.3; the first time after an update from an older version the session running
+# came from the automatic login on tty1 (getty, already disabled by the update): stopped, its X ended, then the
+# service started (Conflicts= keeps the two apart). With the service already running, X ending is enough: it restarts.
+otr_session_restart(){ local i
+  systemctl -q is-active getty@tty1.service && systemctl stop getty@tty1.service
+  pkill -x Xorg; for i in $(seq 1 50); do pgrep -x Xorg >/dev/null || break; sleep 0.1; done
+  rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
+  systemctl start openthinrdp-session.service; }
 
 # kread <name> <bytes>: a file of OTR_KRUN, at most its last <bytes>, read with the rights of the kiosk account when
 # root reads it (a link the kiosk put there in place of its file, to a file of root, gives nothing)
@@ -53,14 +62,39 @@ otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,
 # as save-config.sh does: a site.conf edited on Windows ("WIFI=on ") otherwise made [ "$(cfg WIFI)" = on ] false,
 # and the setting looked saved while nothing used it.
-cfg(){
-  local f
+# Bash alone (0.4.3): it was grep, sed, head, tr and sed again, five programs for every value, and the kiosk reads
+# dozens before its sign-in screen; the same result (the first line of the key, every CR out, the spaces around it
+# dropped), byte for byte (LC_ALL=C: a value that is not valid UTF-8 is read as sed read it).
+cfg(){ local _cv _cn; _cfg_get "$1" && printf '%s%s' "$_cv" "$_cn"; return 0; }
+# cfgv VAR KEY: the same value into VAR (as $(cfg KEY) gives it: without the newline after it), with no subshell: every
+# $(cfg ...) is a fork of the shell, and the kiosk asks for dozens of values before each sign-in screen (0.4.3)
+cfgv(){ local _cv _cn; _cfg_get "$2" || _cv=""; printf -v "$1" '%s' "$_cv"; }
+# The three files read once into memory (0.4.3): cfg_load keeps them, and cfg and cfgv read that copy until cfg_load runs
+# again; cfg_unload goes back to the files. For a caller that asks for many values in a row and knows when the files
+# change (the kiosk: before each sign-in screen and each connection, after it saves). The same values byte for byte.
+_OTR_CFG=(); _OTR_CFGSET=""
+cfg_load(){ local f c i=0 LC_ALL=C; _OTR_CFG=(); _OTR_CFGSET=1
   for f in "$OTR_CONF" "$OTR_SITE" "$OTR_DEFAULTS"; do
-    [ -f "$f" ] && grep -q "^$1=" "$f" && { sed -n "s/^$1=//p" "$f" | head -1 | tr -d '\r' | sed 's/^ *//; s/ *$//'; return; }
+    if [ -f "$f" ]; then c=""; { IFS= read -r -d '' c; } 2>/dev/null < "$f"; _OTR_CFG[i]=$c; fi
+    i=$((i + 1))
+  done; }
+cfg_unload(){ _OTR_CFG=(); _OTR_CFGSET=""; }
+# KEY -> _cv (the value) and _cn (the newline after it in the file, or nothing), for cfg and cfgv; 1 = no file has it
+_cfg_get(){
+  local f c i=0 re=$'(^|\n)'"$1"$'=([^\n]*)(\n?)' LC_ALL=C
+  [[ $1 =~ ^[A-Za-z0-9_]+$ ]] || return 1
+  for f in "$OTR_CONF" "$OTR_SITE" "$OTR_DEFAULTS"; do
+    if [ -n "$_OTR_CFGSET" ]; then [ -n "${_OTR_CFG[i]+x}" ] || { i=$((i + 1)); continue; }; c=${_OTR_CFG[i]}
+    else [ -f "$f" ] || { i=$((i + 1)); continue; }; c=""; { IFS= read -r -d '' c; } 2>/dev/null < "$f"; fi
+    i=$((i + 1))
+    [[ $c =~ $re ]] || continue
+    c=${BASH_REMATCH[2]//$'\r'/}; c=${c#"${c%%[! ]*}"}
+    _cv=${c%"${c##*[! ]}"}; _cn=${BASH_REMATCH[3]}; return 0
   done
+  return 1
 }
 # cfg_num KEY DEFAULT: a number, or DEFAULT when the value is missing or not a number
-cfg_num(){ local v; v=$(cfg "$1"); [[ $v =~ ^[0-9]{1,6}$ ]] && echo $((10#$v)) || echo "$2"; }
+cfg_num(){ local v; cfgv v "$1"; [[ $v =~ ^[0-9]{1,6}$ ]] && echo $((10#$v)) || echo "$2"; }
 # cfgsrc KEY: the file a setting comes from (device, site or defaults), for a message that has to say where a value that
 # the validator refuses was set; empty when no file defines it
 cfgsrc(){
@@ -89,12 +123,20 @@ web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$
 anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; *) echo full ;; esac; }
 # chosen on this device or for the site: a new device that has neither is asked at its first start (kiosk.sh)
 anon_decided(){ grep -qs "^ANON_STATS=" "$OTR_CONF" "$OTR_SITE"; }
-setup_kind(){
-  case "$(cfg SETUP)" in domain|workgroup) cfg SETUP; return ;; esac
-  if [ -n "$(cfg DOMAIN)$(cfg LOAD_BALANCE_INFO)$(cfg BROKER_FALLBACK)$(cfg MGMT_SHARE)" ] || [ "$(cfg DOT1X)" = peap ] || [ "$(cfg DOT1X)" = tls ]; then echo domain
-  elif [ -n "$(cfg BROKER)" ]; then echo workgroup
+setup_kind(){ local s d l f m x
+  cfgv s SETUP; case "$s" in domain|workgroup) echo "$s"; return ;; esac
+  cfgv d DOMAIN; cfgv l LOAD_BALANCE_INFO; cfgv f BROKER_FALLBACK; cfgv m MGMT_SHARE; cfgv x DOT1X
+  if [ -n "$d$l$f$m" ] || [ "$x" = peap ] || [ "$x" = tls ]; then echo domain
+  elif cfgv s BROKER; [ -n "$s" ]; then echo workgroup
   fi
 }
+# a device with central settings (a management folder, the manager): the site decides, nothing is asked on the screen
+managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
+# the live system started from a USB stick (not installed), and one that cannot keep its settings (Ventoy or another
+# boot manager, a CD, no room on the stick: persist.sh): everything set on it is lost at power off
+live_stick(){ [ -d /run/live/medium ] && ! otr_installed; }
+live_unsaved(){ local s=""; live_stick || return 1; { IFS= read -r s < /run/openthinrdp-persist; } 2>/dev/null
+  case "$s" in "not a live stick"|"no room") return 0 ;; esac; return 1; }
 # every key that a configuration file may contain (the ones documented in defaults.conf + HOSTNAME)
 cfg_keys(){ echo HOSTNAME; grep -oE '^[A-Z][A-Z0-9_]*=' "$OTR_DEFAULTS" | tr -d '='; }
 
@@ -116,7 +158,8 @@ ev(){ echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$OTR_EVENTS" 2>/dev/null; }
 # a software update installing now (auto-update.sh install, started as the transient unit openthinrdp-update). Not
 # "systemctl is-active": once that unit is collected, every query makes systemd log "Failed to open
 # /run/systemd/transient/openthinrdp-update.service" (the kiosk asks every 5 s: 10000 lines a day)
-updating(){ pgrep -f -- "$OTR/auto-update.sh install" >/dev/null 2>&1; }
+# (root's process only: a command line of another account that names the script is not an update)
+updating(){ pgrep -u 0 -f -- "$OTR/auto-update.sh install" >/dev/null 2>&1; }
 
 # The name to connect to with Kerberos. The ticket is for TERMSRV/<server name>, and a name shared by several servers
 # (a round-robin alias for the brokers) or an IP address is nobody's: the Kerberos library then looks the address up
@@ -126,29 +169,37 @@ updating(){ pgrep -f -- "$OTR/auto-update.sh install" >/dev/null 2>&1; }
 krb_host(){
   local h=${1%:*} p="" ip n
   [ "$h" = "$1" ] || p=":${1##*:}"
-  ip=$(getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | shuf -n 1)
+  # each question to DNS 5 s at most (0.4.3): with the DNS servers down a lookup waited for the resolver's own
+  # timeouts, 20 s and more each, before the connection even started
+  ip=$(timeout 5 getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | shuf -n 1)
   [ -n "$ip" ] || { echo "$1"; return; }
-  n=$(getent hosts "$ip" 2>/dev/null | awk '{print $2; exit}')
-  if [[ $n == *.* ]] && getent ahostsv4 "$n" 2>/dev/null | awk '{print $1}' | grep -qx "$ip"; then echo "$n$p"; else echo "$1"; fi
+  n=$(timeout 5 getent hosts "$ip" 2>/dev/null | awk '{print $2; exit}')
+  if [[ $n == *.* ]] && timeout 5 getent ahostsv4 "$n" 2>/dev/null | awk '{print $1}' | grep -qx "$ip"; then echo "$n$p"; else echo "$1"; fi
 }
-# host and port of a "name[:port]" setting, separated by a space (3389 when there is no port); nothing for an empty one
-host_port(){ [ -n "$1" ] || return 0; local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 3389" || echo "$h ${1##*:}"; }
+# host and port of a "name[:port]" setting, separated by a space (3389 when there is no port, or the port given second:
+# 443 for an RD Gateway); nothing for an empty one
+host_port(){ [ -n "$1" ] || return 0; local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 ${2:-3389}" || echo "$h ${1##*:}"; }
 
 # interface language: English first, so a string missing from a translation stays readable.
 # A language file is read as text, never run (0.4.0, #258): only lines L_KEY="text" / V_KEY="text", with the keys of
 # en.sh, the text as the shell would give it (\" \\ \$ \` and nothing else; \n stays for printf). A $(...) or a backtick
 # in a file stays text, and a file cannot set anything but its texts. A text whose printf directives (%s, %d) are not
-# as many as in English stays English (a missing %s would print the wrong value). A language from the management
+# as many as in English stays English (a missing %s would print the wrong value), and so does one used as a printf
+# format (English has a %s or %d) with any other % in it (0.4.3: a %b, %q or %n would print something else or nothing;
+# a lone % breaks the line; such a text writes a literal % as %%). A language from the management
 # folder (config\lang\xx.sh) is checked by otr_lang_check before report.sh copies it to $OTR_LIB/lang.
 OTR_LANG_USER=$OTR_LIB/lang
 declare -gA OTR_LANG_KEYS=()
+# a text with a % that is not %s, %d or %% (a printf format may have only those)
+otr_pct_bad(){ local t=${1//%%/}; t=${t//%[sd]/}; [[ $t == *%* ]]; }
 otr_lang_read(){   # <file> [keys]: keys = only the keys of en.sh (any other file); without it, every key (en.sh)
   local line k v t b=$'\x01'
   while IFS= read -r line || [ -n "$line" ]; do
     line=${line%$'\r'}; line=${line#$'\xEF\xBB\xBF'}
     [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\"[[:space:]]*$ ]] || continue
     k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}; t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}
-    if [ "${2-}" = keys ]; then [ "${OTR_LANG_KEYS[$k]-x}" = "${#t}" ] || continue; else OTR_LANG_KEYS[$k]=${#t}; fi
+    if [ "${2-}" = keys ]; then [ "${OTR_LANG_KEYS[$k]-x}" = "${#t}" ] || continue; [ "${#t}" = 0 ] || ! otr_pct_bad "$v" || continue
+    else OTR_LANG_KEYS[$k]=${#t}; fi
     v=${v//\\\\/$b}; v=${v//\\\"/\"}; v=${v//\\\$/\$}; v=${v//\\\`/\`}; v=${v//$b/\\}
     printf -v "$k" '%s' "$v"
   done < "$1"
@@ -182,11 +233,11 @@ otr_lang_check(){
     done
     [ "$k" = L_LANG_NAME ] && [ -n "$v" ] && name=1
     if [ -z "${en[$k]+x}" ]; then ign+=("$k")
-    else t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; [ "${#t}" = "${en[$k]}" ] || eng+=("$k"); fi
+    else t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; [ "${#t}" = "${en[$k]}" ] && { [ "${#t}" = 0 ] || ! otr_pct_bad "$v"; } || eng+=("$k"); fi
   done < "$f"
   [ -n "$name" ] || { echo "the line L_LANG_NAME=\"...\" with the name of the language is missing"; return 1; }
   [ ${#ign[@]} = 0 ] || echo "keys this version does not have, ignored: ${ign[*]:0:10}$([ ${#ign[@]} -le 10 ] || echo " and $(( ${#ign[@]} - 10 )) more")"
-  [ ${#eng[@]} = 0 ] || echo "texts kept in English (not the same %s as English): ${eng[*]:0:10}$([ ${#eng[@]} -le 10 ] || echo " and $(( ${#eng[@]} - 10 )) more")"
+  [ ${#eng[@]} = 0 ] || echo "texts kept in English (not the same %s as English, or a % that is not %s, %d or %%): ${eng[*]:0:10}$([ ${#eng[@]} -le 10 ] || echo " and $(( ${#eng[@]} - 10 )) more")"
   return 0
 }
 # the file of a language: the management folder's (it may improve one of the image), else the image's
@@ -199,6 +250,21 @@ otr_langs(){ { echo en; for f in "$OTR"/lang/*.sh "$OTR_LANG_USER"/*.sh; do [ -f
 # the name a language gives itself (L_LANG_NAME of its file), else its code
 otr_lang_name(){ local f n; f=$(otr_lang_file "$1") || { echo "$1"; return; }
   n=$(sed -n 's/^L_LANG_NAME="\(.*\)"\r\{0,1\}$/\1/p' "$f" | head -1); echo "${n:-$1}"; }
+# The keyboard layout of the device (X and console): KEYBOARD, or when it is not set the usual one of the language
+# (#269: with a French interface the keyboard stayed American, typing the PIN was hard and a layout set by hand with
+# setxkbmap was gone after an update). Dutch and Chinese keyboards are American ones.
+otr_lang_kbd(){ case "$1" in it|de|fr|es) echo "$1" ;; *) echo us ;; esac; }
+otr_keyboard(){ local k; k=$(cfg KEYBOARD); [ -n "$k" ] && { echo "$k"; return; }
+  otr_lang_kbd "$(cfg LANGUAGE)"; }
+# the keyboards offered on the screens (settings, first start): "code<TAB>name", the name in its own language
+otr_kbds(){ printf '%s\t%s\n' us "English (US)" gb "English (UK)" it Italiano de Deutsch fr Français es Español \
+  pt Português br "Português (Brasil)" ch "Schweiz / Suisse" be "Belgique / België" nl Nederlands dk Dansk se Svenska \
+  no Norsk fi Suomi pl Polski cz Čeština hu Magyar tr Türkçe latam "Español (Latinoamérica)"; }
+# The question of the language and the keyboard at the first start is open (kiosk.sh region_question; save-config.sh
+# takes its answer without the PIN): a new device (no broker, no kind of setup chosen) without a management folder,
+# whose language neither the device nor its site file set
+region_open(){ [ -z "$(cfg BROKER)" ] && [ -z "$(setup_kind)" ] && ! managed &&
+  ! grep -qs "^LANGUAGE=" "$OTR_CONF" "$OTR_SITE"; }
 otr_lang(){
   otr_lang_read "$OTR/lang/en.sh"
   local l f; l=$(cfg LANGUAGE)
@@ -207,12 +273,34 @@ otr_lang(){
 }
 
 # never switch off in the middle of a software update (an interrupted install is only retried 10 minutes later):
-# wait for it, 15 minutes at most
-wait_update(){ local i; for i in $(seq 1 180); do systemctl is-active -q openthinrdp-update.service || return 0; sleep 5; done; }
+# wait for it, 15 minutes at most. The same test as updating (0.4.3: it asked systemctl, which logs a line for every
+# question about the unit once it is collected, see there)
+wait_update(){ local i; for ((i = 0; i < 180; i++)); do updating || return 0; sleep 5; done; }
 
 # an installed system that boots its own initramfs (not the live system of the ISO): GRUB on a PC, the firmware
 # partition of the Raspberry Pi image (raspi-firmware copies every new initramfs there)
 otr_installed(){ { [ -f /etc/default/grub ] && [ -d /boot/grub ]; } || [ -f /boot/firmware/config.txt ]; }
+# grub_setup: the boot menu of a PC installed from the ISO, once. Direct and silent: no menu, no kernel or systemd
+# messages, the splash until the sign-in screen. Installed alongside Windows (the installer's entry of that name, the
+# mark $OTR_LIB/.dualboot): the menu stays, 5 s, with Windows in it. One update-grub for both; a failed one is tried
+# again at the next start. Since 0.4.3 at the end of the installation (install-finish.sh: the first start is silent
+# too, before it showed the messages of systemd) and at boot (boot.sh: a PC installed before). OTR_GRUB: the tests.
+grub_setup(){ local g=${OTR_GRUB:-/etc/default/grub} m="" k
+  [ -f "$g" ] && [ -d "${OTR_GRUB_DIR:-/boot/grub}" ] || return 0
+  if [ ! -f "$OTR_LIB/.grub-silent" ]; then
+    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' "$g"
+    grep -q '^GRUB_TIMEOUT_STYLE' "$g" || echo 'GRUB_TIMEOUT_STYLE=hidden' >> "$g"
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0"/' "$g"
+    m=.grub-silent
+  fi
+  if [ -f "$OTR_LIB/.dualboot" ] && [ ! -f "$OTR_LIB/.grub-dualboot" ]; then
+    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/; s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=menu/; s/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=OpenThinRDP/; /^#*GRUB_DISABLE_OS_PROBER=/d' "$g"
+    echo 'GRUB_DISABLE_OS_PROBER=false' >> "$g"
+    m="$m .grub-dualboot"
+  fi
+  [ -n "$m" ] || return 0
+  update-grub >/dev/null 2>&1 || return 1
+  for k in $m; do touch "$OTR_LIB/$k"; done; }
 # architecture of this device: amd64 on a PC, arm64 on a Raspberry Pi (OTR_ARCH: the tests)
 otr_arch(){ echo "${OTR_ARCH:-$(dpkg --print-architecture 2>/dev/null)}"; }
 # the packages of a package list (image/lb/packages.list) for one architecture: what is between "#if ARCHITECTURES
@@ -338,4 +426,9 @@ hang_report(){ local f=$OTR_LOG/session-hang.log t
 }
 # UDP datagrams this device received and sent so far ("in out"), all sockets: on a thin client nearly all are the
 # UDP transport of FreeRDP; the rest (DNS, time) is a few datagrams now and then
-udp_counts(){ awk '/^Udp:/ {n++} n == 2 && /^Udp:/ {print $2, $5; exit}' /proc/net/snmp; }
+# (read by the shell itself: the watchdog asks every 5 s for as long as a session lasts)
+# udp_countsv: the same into UDP_IN and UDP_OUT, without a subshell
+udp_countsv(){ local k a b c d n=0; UDP_IN=""; UDP_OUT=""
+  while read -r k a b c d _; do [ "$k" = Udp: ] && { n=$((n + 1)); [ $n = 2 ] && { UDP_IN=$a; UDP_OUT=$d; return 0; }; }; done < /proc/net/snmp
+  return 1; }
+udp_counts(){ local UDP_IN UDP_OUT; udp_countsv && echo "$UDP_IN $UDP_OUT"; }

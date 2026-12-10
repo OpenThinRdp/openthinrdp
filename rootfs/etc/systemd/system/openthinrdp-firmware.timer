@@ -1,0 +1,12 @@
+[Unit]
+Description=OpenThinRDP: the firmware of this device's hardware, 5 minutes after the start, then every hour
+
+[Timer]
+# by then the drivers of what is plugged in are loaded and the network is up; every hour for hardware plugged in
+# later (a USB Wi-Fi adapter) and for a mirror that was not reachable (firmware.sh does nothing when nothing is missing)
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

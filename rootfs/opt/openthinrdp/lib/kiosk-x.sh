@@ -1,0 +1,267 @@
+# The screen of the kiosk: the X server it starts, the monitors and their layout, the watcher beside the sign-in
+# screen (monitors plugged in late, a sign-in screen drawn from what is no longer there, the notice of an update).
+# Part of kiosk.sh (0.4.3: the one file of 2100 lines split by what each part does, the code moved as it was);
+# sourced by kiosk.sh only, after its state (the variables at its top) and the other libraries.
+# --- the X server, started as xinit started it (its source, xinit.c, read line by line for this) -------------------
+# - The key of X first: an MIT-MAGIC-COOKIE-1 of 16 random bytes for any name of the device (FamilyWild: X tied to the
+#   name refused every new window after a rename), in the private folder of the session. Xorg reads it (-auth), the
+#   kiosk's programs too (XAUTHORITY), ~/.Xauthority points to it for what root starts as the kiosk (schedule.sh).
+# - Xorg started with SIGUSR1 ignored sends SIGUSR1 to its parent when it takes connections. The parent is a branch of
+#   this script (a fork, no program of its own) with its trap set before Xorg starts, so the signal is never lost
+#   (xinit blocks it before its fork); the branch tells the kiosk through a pipe. SIGTTIN and SIGTTOU ignored in Xorg,
+#   as xinit does. The branch sees Xorg end and ends the kiosk, systemd the rest, and starts it all again. A stop of
+#   the service ends every process of it: TERM, KILL after 10 s (TimeoutStopSec, xinit's 10 s).
+# - -noreset: xinit keeps a connection to X open to the end, so that X never resets when its last window closes (black
+#   screen and the keyboard layout lost between the sign-in form and the session). Xorg's own option does it.
+# - The wait: the signal, 15 s at most; without it a try to connect every second while Xorg lives, 120 at most
+#   (xinit's waitforserver). After the signal X takes connections at once: nothing more is tried.
+x_key(){
+  ( umask 077; { printf '\xff\xff\x00\x00\x00\x01\x30\x00\x12MIT-MAGIC-COOKIE-1\x00\x10'; head -c 16 /dev/urandom; } > "$XAUTHORITY.new" &&
+    mv -f "$XAUTHORITY.new" "$XAUTHORITY" ) || x_fail "the key of X could not be written: ${XAUTHORITY%/*}"
+  [ "$HOME/.Xauthority" -ef "$XAUTHORITY" ] || ln -sfn "$XAUTHORITY" "$HOME/.Xauthority" 2>/dev/null
+  return 0; }
+# The branch ignores SIGPIPE (0.4.3): the kiosk closes its end of the pipe once X is up, and a second signal of Xorg
+# written then would have ended the branch, which alone sees Xorg end (a kiosk left without X, never started again).
+# Xorg itself gets SIGPIPE back as it was. The kiosk to end is this shell ($BASHPID: also when it runs in a subshell).
+x_start(){ local me=$BASHPID
+  exec {XFD}< <(
+    trap '' PIPE
+    trap 'echo up 2>/dev/null' USR1
+    ( trap - PIPE; trap '' USR1 TTIN TTOU
+      exec "$XORG" :0 vt1 -keeptty -background none -nolisten tcp -noreset -auth "$XAUTHORITY" >&2 ) &
+    x=$!
+    while wait $x; s=$?; [ $s -gt 128 ] && kill -0 $x 2>/dev/null; do :; done
+    echo "the X server ended (code $s): the kiosk ends with it, and systemd starts both again" >&2
+    kill -TERM "$me" 2>/dev/null ); }
+# the end of the pipe is closed after the wait, whatever came (0.4.3: it stayed open in the kiosk and in every program
+# it started)
+x_wait(){ local i
+  if read -r -t 15 -u "$XFD" _; then exec {XFD}<&-; return 0; fi
+  exec {XFD}<&-
+  for ((i = 0; i < 120; i++)); do xset q >/dev/null 2>&1 && return 0; sleep 1; done
+  x_fail "no X server after 2 minutes"; }
+# X did not start: said on stderr (the journal) every time, in the events once per reason and boot, and a pause of
+# 10 s before systemd starts the kiosk again (0.4.3: a start a second, and an event each time, for as long as X failed)
+x_fail(){ echo "$1" >&2
+  if ! grep -qxF -- "$1" "$XFAIL" 2>/dev/null; then
+    echo "$1" >> "$XFAIL"; ev "screen: $1; the kiosk tries again every 10 s (said once)"
+  fi
+  sleep 10; exit 1; }
+# Beside the kiosk, nothing waits for them: Openbox (full screen, the keyboard to the window in front, notices above;
+# it takes the windows already open when it comes; started again if it ever ends); no screen saver or power saving of
+# X; NumLock on (FreeRDP sends its state to Windows when connecting); and the kiosk's own account allowed whatever key
+# it has (a program root starts for it with an old ~/.Xauthority). The keyboard layout of the settings at once (#270),
+# and the one X really has then, for the status (report.sh KEYBOARD_X): kbd_set, a few milliseconds.
+x_desktop(){
+  hash openbox 2>/dev/null && { openbox_loop & }
+  kbd_set
+  { xset s off -dpms s noblank; numlockx on; xhost +si:localuser:"$(id -un)"; } >/dev/null 2>&1 &
+}
+# Openbox started again when it ends: after a second when it ran a while; when it ends within a minute of its start,
+# after twice the wait of the time before, up to a minute (0.4.3: a broken Openbox was started every second for good)
+openbox_loop(){ local t d=1 said=""
+  while :; do
+    t=$EPOCHSECONDS
+    openbox --config-file "$OTR/openbox-rc.xml" >/dev/null 2>&1
+    if (( EPOCHSECONDS - t >= 60 )); then d=1
+    else d=$(( d * 2 > 60 ? 60 : d * 2 ))
+      [ -n "$said" ] || { said=1; ev "Openbox ended within a minute of its start: started again, after a longer wait each time (up to 60 s)"; }
+    fi
+    sleep "$d"
+  done; }
+
+# --- screen (#183) -------------------------------------------------------------------------------------------------
+# DISPLAY_RESOLUTION on every monitor that offers it (native = its own); DISPLAY_SCALE for the screens of the device
+# (ui.py: OTR_UI_SCALE; yad and the other GTK windows: GDK_DPI_SCALE), the web page (browser.sh) and the remote
+# desktop (connect). Applied at the start and before every sign-in form when the settings or the monitors changed.
+# What X says of the monitors (xrandr --current): asked once per look and kept in XRC while it lasts (look sets it,
+# display_modes asks again after changing a mode); elsewhere asked every time.
+xr(){ if [ -n "${XRCSET:-}" ]; then printf '%s\n' "$XRC"; else xrandr --current 2>/dev/null; fi; }
+# xr_scan: the connected monitors, read by the shell (0.4.3: an awk and a sort for each question):
+#   XR_OUT    their names from left to right (a monitor without a picture counts at 0)
+#   XR_DARK   the ones connected without a picture ("connected (normal ...": no mode)
+#   XR_MAXW   the width of the widest one as it shows now (0: none shows)
+#   XR_SIDE   1 = they show at different places from left to right (X starts them side by side, below)
+#   XR_APART  1 = no two of them show the same place: each its own picture. X puts the monitors side by side at its
+#             start when all have a preferred mode that fits (Xorg 21.1 xf86Crtc.c, xf86TargetRightOf), else it starts
+#             them all at 0,0, the same picture on each (clone, xf86TargetPreferred/Fallback)
+xr_scan(){ local l n x y w i j t a b re=' connected (primary )?([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)'
+  local -A xs=() ps=(); local -a pos=()
+  XR_OUT=(); XR_DARK=(); XR_MAXW=0; XR_SIDE=0; XR_APART=0
+  while IFS= read -r l; do
+    [[ $l == [!\ ]*' connected'* ]] || continue
+    n=${l%% *}
+    if [[ $l =~ $re ]]; then
+      w=${BASH_REMATCH[2]}; x=${BASH_REMATCH[4]}; y=${BASH_REMATCH[5]}
+      xs[$x]=1; ps[$x,$y]=1; (( w > XR_MAXW )) && XR_MAXW=$w
+    else
+      x=0; [[ $l =~ \ connected\ (primary\ )?\( ]] && XR_DARK+=("$n")
+    fi
+    pos+=("$x $n")
+  done <<< "$(xr)"
+  # left to right, the same name order as sort -n for monitors at the same place
+  for ((i = 1; i < ${#pos[@]}; i++)); do
+    t=${pos[i]}; j=$i
+    while (( j > 0 )); do
+      a=${t%% *}; b=${pos[j-1]%% *}
+      (( a < b )) || { (( a == b )) && [[ ${t#* } < ${pos[j-1]#* } ]]; } || break
+      pos[j]=${pos[j-1]}; j=$((j - 1))
+    done
+    pos[j]=$t
+  done
+  for t in "${pos[@]}"; do XR_OUT+=("${t#* }"); done
+  (( ${#xs[@]} > 1 )) && XR_SIDE=1
+  (( ${#ps[@]} > 1 && ${#ps[@]} == ${#XR_OUT[@]} - ${#XR_DARK[@]} )) && XR_APART=1
+  return 0; }
+# the connected monitors from left to right, and the modes one of them offers (WIDTHxHEIGHT, one per line)
+outputs(){ xr_scan; [ ${#XR_OUT[@]} = 0 ] || printf '%s\n' "${XR_OUT[@]}"; }
+out_modes(){ xr | awk -v o="$1" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f {print $1}'; }
+# the width of the widest monitor as it shows now
+max_width(){ xr_scan; [ "$XR_MAXW" = 0 ] || echo "$XR_MAXW"; }
+# monitors side by side stay side by side, in the same order; one without the mode keeps its own resolution
+display_modes(){ local res o prev="" side
+  cfgv res DISPLAY_RESOLUTION; [ -n "$res" ] || res=native
+  xr_scan; side=$XR_SIDE
+  for o in "${XR_OUT[@]}"; do
+    if [ "$res" != native ] && out_modes "$o" | grep -qxF -- "$res"; then xrandr --output "$o" --mode "$res" 2>/dev/null
+    else
+      [ "$res" != native ] && ev "screen $o has no $res mode: its own resolution kept"
+      xrandr --output "$o" --auto 2>/dev/null
+    fi
+    [ "$side" = 1 ] && [ -n "$prev" ] && xrandr --output "$o" --right-of "$prev" 2>/dev/null
+    prev=$o
+  done
+  [ -z "${XRCSET:-}" ] || XRC=$(xrandr --current 2>/dev/null)
+  return 0; }
+# SCALE: DISPLAY_SCALE, or auto: 200 on a monitor 3200 pixels wide and more (4K), else 100 (needs xr_scan)
+display_scale(){ local s; cfgv s DISPLAY_SCALE
+  case "$s" in 100|125|150|175|200) SCALE=$s ;; *) if (( XR_MAXW >= 3200 )); then SCALE=200; else SCALE=100; fi ;; esac; }
+display_apply(){ local res dsc sig
+  cfgv res DISPLAY_RESOLUTION; [ -n "$res" ] || res=native; cfgv dsc DISPLAY_SCALE
+  xr_scan; sig="$res|$dsc|${XR_OUT[*]}|$XR_MAXW"
+  [ "$sig" = "$DISP" ] && return 0
+  DISP=$sig
+  # the native resolution is what X starts with: nothing to change until another one is chosen
+  if [ "$res" != native ] || [ "$DRES" != native ]; then display_modes; DRES=$res; xr_scan; fi
+  display_scale
+  printf -v GDK_DPI_SCALE '%d.%02d' $((SCALE / 100)) $((SCALE % 100))
+  export OTR_UI_SCALE=$SCALE GDK_DPI_SCALE
+  { [ "$res" != native ] || [ "$SCALE" != 100 ]; } && ev "screen: resolution $res, scale $SCALE% ($XR_MAXW pixels wide)"
+  return 0; }
+
+# Background: the boot splash is always the image's own; from here on the background picture of the site
+# (management folder, otherwise the image's). Plymouth quits leaving its picture until X draws: no black gap.
+# On a scaled screen the picture grows with it: a copy made once per picture and scale, in the kiosk's own folder,
+# written whole under another name first (0.4.3: in /tmp under a fixed name, and two writers at once could leave half
+# a picture there).
+background(){ local s=$SPLASH t top bot
+  command -v hsetroot >/dev/null || return 0
+  if [ "$SCALE" != 100 ] && [ -f "$SPLASH" ]; then
+    s=$OTR_KRUN/splash-$SCALE${SPLASH//\//_}
+    if ! { [ -s "$s" ] && [ "$s" -nt "$SPLASH" ]; }; then
+      t=$s.$BASHPID
+      if python3 - "$SPLASH" "$t" "$SCALE" <<'PY' 2>/dev/null
+import sys, gi
+gi.require_version('GdkPixbuf', '2.0')
+from gi.repository import GdkPixbuf
+p = GdkPixbuf.Pixbuf.new_from_file(sys.argv[1]); k = int(sys.argv[3]) / 100
+p.scale_simple(int(p.get_width() * k), int(p.get_height() * k), GdkPixbuf.InterpType.HYPER).savev(sys.argv[2], 'png', [], [])
+PY
+      then mv -f "$t" "$s"; else rm -f "$t"; s=$SPLASH; fi
+    fi
+  fi
+  cfgv top BG_TOP; cfgv bot BG_BOTTOM
+  hsetroot -add "$top" -add "$bot" -gradient 0 -center "$s" 2>/dev/null; }
+# title, logo and background, read again before every form: a logo or background picture of the management folder
+# (branding.sh) and new colors show up without restarting the kiosk; the screen settings too
+look(){
+  local now t="" top bot XRCSET=1 XRC
+  XRC=$(xrandr --current 2>/dev/null)
+  # the first time, what the monitors show: X starts each on its preferred mode (+ in the list), a mode in use (*) that
+  # is not the preferred one was set before (a kiosk started again in the same X session) and is put back when native
+  # is chosen
+  [ -n "$DRES" ] || DRES=$(xr | awk '/ connected/ {c = 1; next} /^[^ ]/ {c = 0} c && /\*/ && !/\+/ {n = 1} END {print (n ? "other" : "native")}')
+  display_apply
+  cfgv TITLE TITLE; LOGO=$(otr_logo); IMG=(); [ -f "$LOGO" ] && IMG=(--image="$LOGO")
+  SPLASH=$(otr_splash)
+  t=$(stat -c %Y "$SPLASH" 2>/dev/null); cfgv top BG_TOP; cfgv bot BG_BOTTOM
+  now="$SPLASH $t $top $bot $SCALE $XR_MAXW"
+  # the background drawn beside the kiosk: nothing waits for hsetroot
+  [ "$now" = "$LOOK" ] || { LOOK=$now; background & }
+  kiosk_state; }
+# what the watcher needs of the kiosk (it runs beside it, with its own copy of the variables): the scale of the
+# screens, whether the screens of ui.py work, the language
+kiosk_state(){ local l; cfgv l LANGUAGE
+  printf '%s %s %s\n' "$SCALE" "$GREETER" "${l:-en}" > "$KSTATE.new" 2>/dev/null && mv -f "$KSTATE.new" "$KSTATE"; }
+
+# --- the watcher beside the kiosk: the monitors, a sign-in screen out of date, the notice of an update --------------
+# what the sign-in screen is drawn from, besides the settings the kiosk reads: the pictures of the management folder,
+# the settings files (central-apply.sh writes them only when something changes: a default user that came after the
+# form was drawn), a new version offered to a device without a management folder (update_question asks before the
+# form). The sign-in loop writes it to FORMSIG before it reads the settings; the watcher compares (0.4.3: the watcher
+# kept its own copy, which missed the files written while the kiosk was busy and saw the kiosk's own saves as news)
+# Always 0: stat ends with 1 when one of the files is missing (no update offered, no logos, no site.conf: the usual
+# case), and the sign-in loop, which wrote the signature only on success, never wrote it; nothing was drawn again
+form_sig(){ stat -c '%n %i %s %Y' "$OTR_LIB"/branding/*.png "$OTR_CONF" "$OTR_SITE" /run/openthinrdp-update-offer 2>/dev/null; return 0; }
+# The sign-in screen closed, so the sign-in loop draws it again: never under somebody typing (#199), only after 10 s
+# without input (1 = not now, try again); nothing to do during a session (the next screen is drawn after it)
+form_close(){ local idle
+  [ -f "$INSESSION" ] && return 0
+  idle=$(xprintidle 2>/dev/null) || idle=60000
+  [[ $idle =~ ^[0-9]+$ ]] && [ "$idle" -ge 10000 ] || return 1
+  pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null
+  return 0; }
+# Every 2 s:
+# - Screen always on. A monitor that powers on or wakes up AFTER X (slow HDMI, monitor off at boot) leaves X without
+#   a picture on it and the screen black for good: such a monitor is enabled, the background and the sign-in screen
+#   drawn again. Said once when it happens; while it stays dark tried again every minute, quietly (0.4.3: every 2 s,
+#   with an event each time, and the screen closed under somebody typing).
+# Every 5 s:
+# - The sign-in screen drawn from what is no longer there (form_sig): drawn again, not under somebody typing.
+# - Software update installing: a small notice in the top right corner while it lasts, so nobody switches the device
+#   off in the middle (the Shut down button waits for it anyway). Not during a connection or a session (it would cover
+#   it), not while the full screen power-off notice shows the same progress, and only with the screens of ui.py.
+watch_screen(){ local sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redraw="" y="" sig drawn XRCSET=1 XRC
+  trap '' PIPE
+  cfg_unload     # the files, not the copy of the kiosk at the time of the fork
+  while nap 2; do
+    { read -r sc gr lg; } 2>/dev/null < "$KSTATE"
+    [ -n "$lg" ] && [ "$lg" != "$lang" ] && { lang=$lg; otr_lang; }
+    XRC=$(xrandr --current 2>/dev/null); xr_scan; dark=${XR_DARK[*]}
+    if [ -n "$dark" ] && { [ "$dark" != "$was" ] || (( EPOCHSECONDS - tdark >= 60 )); }; then
+      [ "$dark" != "$was" ] && ev "monitor connected without picture ($dark): enabled"
+      tdark=$EPOCHSECONDS; n=${#XR_DARK[@]}
+      # --current does not probe the monitor (no flicker); --auto gives the dark one its mode, display_modes the
+      # resolution of the settings and the order side by side
+      xrandr --auto 2>/dev/null; display_modes; sleep 1
+      xset s off -dpms s noblank 2>/dev/null
+      XRC=$(xrandr --current 2>/dev/null); xr_scan
+      if (( ${#XR_DARK[@]} < n )); then
+        SCALE=$sc; SPLASH=$(otr_splash); background
+        redraw=1     # the form was drawn for the screens of before
+      fi
+      dark=${XR_DARK[*]}
+    fi
+    was=$dark
+    (( EPOCHSECONDS - t5 >= 5 )) || continue
+    t5=$EPOCHSECONDS
+    [ -n "$redraw" ] && form_close && redraw=""
+    if [ -f "$FORMSIG" ]; then
+      sig=$(form_sig); drawn=$(<"$FORMSIG")
+      [ "$sig" = "$drawn" ] || form_close
+    fi
+    if [ "$gr" = 1 ] && [ ! -f "$INSESSION" ] && [ ! -f "$OTR_KRUN/openthinrdp-poweroff-pending" ] && updating; then
+      if [ -z "$y" ] || ! kill -0 "$y" 2>/dev/null; then
+        OTR_UI_SCALE=$sc python3 "$OTR/ui.py" toast --text="$L_UPDATE_RUNNING (%p%)" >/dev/null 2>&1 & y=$!
+      fi
+    elif [ -n "$y" ]; then kill "$y" 2>/dev/null; y=""; fi
+  done; }
+
+# Pointer on the kiosk screens: hidden while the mouse is still, back as soon as it moves (unclutter-xfixes). Not in
+# the remote desktop, where Windows draws its own pointer: stopped as soon as the desktop window is on screen.
+# (This account's own only: a pgrep or pkill without -u looks at every account of the device, 0.4.3)
+pointer_idle_hide(){
+  command -v unclutter >/dev/null || return 0
+  pgrep -u "$UID" -x unclutter >/dev/null || { unclutter --timeout 2 --jitter 3 --start-hidden --hide-on-touch >/dev/null 2>&1 & }
+  return 0; }
+pointer_show(){ pkill -u "$UID" -x unclutter 2>/dev/null; return 0; }

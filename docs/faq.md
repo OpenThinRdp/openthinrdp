@@ -68,7 +68,7 @@ hardware and pull requests are welcome.
 
 ### Which hardware does it run on?
 
-Any 64-bit x86 PC or thin client with UEFI or a legacy BIOS, 2 GB of RAM and 8 GB of storage (none to run it live
+Any 64-bit x86 PC or thin client with UEFI or a legacy BIOS, 2 GB of RAM and 4 GB of storage (none to run it live
 from a USB stick). Tested: Dell OptiPlex 3000 Thin Client in production, QEMU/KVM with UEFI and with BIOS. Used thin
 clients such as Dell Wyse 5070, HP t630 or Fujitsu Futro S740 meet the requirements. See [hardware.md](hardware.md),
 and the guides [replacing Dell ThinOS](guides/replace-dell-thinos.md) and
@@ -77,7 +77,7 @@ and the guides [replacing Dell ThinOS](guides/replace-dell-thinos.md) and
 ### What OS can I put on a used Dell Wyse 5070, HP t630 or Fujitsu Futro S740?
 
 OpenThinRDP: a free thin client OS for Windows Remote Desktop, installed from a USB stick. They meet the
-requirements (64-bit x86, 2 GB of RAM, 8 GB of storage); the Wyse 3040 is at the minimum. Model by model and how
+requirements (64-bit x86, 2 GB of RAM, 4 GB of storage); the Wyse 3040 is at the minimum. Model by model and how
 to install: [which OS for a used thin client](guides/used-thin-client.md).
 
 ### What can I do with a PC that cannot run Windows 11?

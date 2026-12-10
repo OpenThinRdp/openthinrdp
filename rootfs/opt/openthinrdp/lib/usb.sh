@@ -48,3 +48,99 @@ usb_mount_here(){
     *) return 1 ;;
   esac
 }
+
+# --- the USB devices of a session (0.4.3: moved here from kiosk.sh, the files of sysfs read by the shell itself: it was
+# a cat, a readlink and a dirname for every value, a few hundred programs at each connection) ------------------------
+# usb_idv VAR DIR: VID:PID of the USB device in DIR into VAR (":" when DIR is no USB device)
+usb_idv(){ local _uiv="" _uip=""; { read -r _uiv < "$2/idVendor"; read -r _uip < "$2/idProduct"; } 2>/dev/null; printf -v "$1" '%s:%s' "$_uiv" "$_uip"; }
+# The helpers that write into a variable named by the caller (printf -v) keep their own variables under names no caller
+# uses (_<function>...): bash scopes are dynamic, and "usb_up d", with a local d inside, wrote into that local and the
+# caller never got the folder (the touch screens and the network adapters on USB were not found)
+# usb_up VAR PATH: the USB device PATH belongs to (PATH itself or a folder above it), into VAR; 1 = none. Up through
+# "/..": the kernel resolves it from the real folder, so a link (/sys/class/...) leads to where the device sits
+usb_up(){ local _uud=$2 _uun
+  for ((_uun = 0; _uun < 16; _uun++)); do [ -f "$_uud/idVendor" ] && { printf -v "$1" '%s' "$_uud"; return 0; }; [ -d "$_uud/.." ] || break; _uud+=/..; done
+  return 1; }
+# Touch screens (VID:PID) stay on the thin client and the touches go to Windows through the RDP touch channel
+# (+multitouch). Passed whole over USB a touch screen reaches the VM as a raw device that is not tied to the
+# session screen and does not work. Sources: $OTR_LIB/touch-usb (written by udev when the touch screen
+# appears, so it counts even while unplugged) + the input devices the kernel marks as direct (INPUT_PROP_DIRECT).
+# One per line, sorted. USB_INPUT: another /sys/class/input, for the tests.
+touch_ids(){ local i p d id; local -A s=()
+  if [ -f "$OTR_LIB/touch-usb" ]; then while read -r id; do s[${id,,}]=1; done < "$OTR_LIB/touch-usb"; fi
+  for i in "${USB_INPUT:-/sys/class/input}"/input*; do
+    p=""; { read -r p < "$i/properties"; } 2>/dev/null
+    [[ $p =~ ^[0-9a-fA-F]+$ ]] && (( 0x$p & 2 )) || continue
+    usb_up d "$i/device" && usb_idv id "$d" && s[${id,,}]=1
+  done
+  for id in "${!s[@]}"; do [[ $id =~ ^[0-9a-f]{4}:[0-9a-f]{4}$ ]] && echo "$id"; done | sort; }
+# the VID:PID of the smart card readers (an interface of class 0b), space separated: they go through /smartcard
+# (pcscd owns them), never as whole devices
+usb_scard_ids(){ local x c id; local -A s=()
+  for x in "$USB_SYS"/*:*; do c=""; { read -r c < "$x/bInterfaceClass"; } 2>/dev/null
+    [ "$c" = 0b ] && usb_idv id "${x%:*}" && s[$id]=1; done
+  [ ${#s[@]} = 0 ] || printf '%s ' "${!s[@]}"; }
+# the ids of a /usb option of FreeRDP ("/usb:auto,id:a#b,filter:..." or "/usb:id:a#b"): "a b". Both forms (0.4.3:
+# only ",id:" was read, and with USB_MODE=list the devices passed whole were neither held back for the desktop nor
+# kept out of the choice of the USB sound card)
+usb_opt_ids(){ [[ $1 =~ [:,]id:([^,]*) ]] && printf '%s' "${BASH_REMATCH[1]//#/ }"; return 0; }
+# ALSA card of a USB sound device kept on the thin client (see HASCAM in kiosk.sh): $1 = c for a microphone, p for a
+# speaker, $2 = the /usb option (a device listed there is passed whole and FreeRDP holds it). Prints the card id.
+# USB_ASOUND: another /proc/asound, for the tests.
+usb_sound_card(){ local ids=" $(usb_opt_ids "$2") " c u
+  for c in "${USB_ASOUND:-/proc/asound}"/card[0-9]*; do
+    u=""; { read -r u < "$c/usbid"; } 2>/dev/null; [ -n "$u" ] || continue
+    case "$ids" in *" $u "*) continue ;; esac
+    compgen -G "$c/pcm*$1" >/dev/null && { read -r u < "$c/id"; echo "$u"; return 0; }
+  done
+  return 1; }
+# the device node of a USB device (its sysfs folder) into VAR: /dev/bus/usb/BBB/DDD
+usb_node(){ local _unb="" _unn=""; { read -r _unb < "$2/busnum"; read -r _unn < "$2/devnum"; } 2>/dev/null
+  [[ $_unb =~ ^[0-9]+$ && $_unn =~ ^[0-9]+$ ]] || return 1; printf -v "$1" '/dev/bus/usb/%03d/%03d' "$((10#$_unb))" "$((10#$_unn))"; }
+# Webcams and USB sound devices kept on the thin client but left without their Linux driver: taken whole by an earlier
+# session, or by an older kiosk that passed them over USB, they come back unbound and the session would have no camera
+# and no USB microphone. The kernel is asked to attach its driver to those interfaces again (USBDEVFS_CONNECT, what
+# libusb_attach_kernel_driver does; a USB reset does not, it only re-attaches the drivers an interface had). An
+# interface already taken by the driver of another one answers "busy". Once per device: the ones done are kept in FILE.
+#   usb_reclaim FILE WEBCAMS   WEBCAMS = 1: webcams too (a FreeRDP with the camera channel keeps them here)
+usb_reclaim(){ local f=$1 cam=$2 d i c ifs id n p done=0; local -a seen=()
+  [ -f "$f" ] && mapfile -t seen < "$f"
+  for d in "$USB_SYS"/[0-9]*-[0-9]*; do
+    [ -f "$d/busnum" ] || continue
+    ifs=""
+    for i in "$d"/*:*; do
+      c=""; { read -r c < "$i/bInterfaceClass"; } 2>/dev/null || continue
+      case "$c" in 01) ;; 0e) [ "$cam" = 1 ] || continue ;; *) continue ;; esac
+      if [ ! -e "$i/driver" ] || [ "$i/driver" -ef /sys/bus/usb/drivers/usbfs ]; then n=""; { read -r n < "$i/bInterfaceNumber"; } 2>/dev/null; ifs+=" $n"; fi
+    done
+    [ -n "$ifs" ] || continue
+    usb_idv id "$d"; [[ " ${seen[*]} " == *" $id "* ]] && continue
+    seen+=("$id"); echo "$id" >> "$f"
+    usb_node n "$d" || continue
+    p=""; { read -r p < "$d/product"; } 2>/dev/null
+    # struct usbdevfs_ioctl { int ifno; int ioctl_code; void *data; } with USBDEVFS_CONNECT, through USBDEVFS_IOCTL
+    # shellcheck disable=SC2086
+    python3 - "$n" $ifs <<'PY' 2>/dev/null && { ev "USB: $p ($id) given back to the thin client"; done=1; }
+import errno, fcntl, struct, sys
+f = open(sys.argv[1], 'wb')
+for n in sys.argv[2:]:
+    try: fcntl.ioctl(f, 0xC0105512, struct.pack('iiQ', int(n, 16), 0x5517, 0))
+    except OSError as e:
+        if e.errno != errno.EBUSY: raise
+PY
+  done
+  # the drivers take a moment to bind and to make their devices (the sound card, /dev/video)
+  [ $done = 1 ] && sleep 2
+  return 0
+}
+# usb_reset_id VID:PID: a USB reset of that device (USBDEVFS_RESET); 1 = not there or not reset
+usb_reset_id(){ local d id n
+  for d in "$USB_SYS"/[0-9]*-[0-9]*; do
+    usb_idv id "$d"; [ "$id" = "${1,,}" ] || continue
+    usb_node n "$d" || return 1
+    python3 -c "import fcntl,sys;fcntl.ioctl(open(sys.argv[1],'wb'),0x5514,0)" "$n" 2>/dev/null; return
+  done
+  return 1; }
+# VID:PID of the first webcam (/dev/video0), or nothing
+usb_video_id(){ udevadm info -q property -n /dev/video0 2>/dev/null | awk -F= '$1 == "ID_VENDOR_ID" {v = $2} $1 == "ID_MODEL_ID" {m = $2}
+    END {if (v != "" && m != "") print tolower(v) ":" tolower(m)}'; }

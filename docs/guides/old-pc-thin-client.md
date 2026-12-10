@@ -18,7 +18,7 @@ desktop in full screen. Nothing is installed on the Windows side and there is no
 | CPU | 64-bit x86 (Intel or AMD from about 2010 on). 32-bit only CPUs, such as the first Atoms, cannot run it |
 | Firmware | UEFI, with or without Secure Boot, or a legacy BIOS |
 | Memory | 2 GB |
-| Disk | 8 GB (an old SSD, eMMC or hard disk); none to run it live from a USB stick |
+| Disk | 4 GB (an old SSD, eMMC or hard disk); none to run it live from a USB stick |
 | Network | its own card or Wi-Fi; a USB Ethernet adapter works too |
 
 Drivers are not a worry: the system is Debian 13 with its complete kernel and every firmware package

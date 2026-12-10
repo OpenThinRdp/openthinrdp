@@ -24,14 +24,14 @@ rgb(){ local h=${1#\#}
        awk -v h="$h" 'BEGIN{ for(i=0;i<3;i++){ x=substr(h,i*2+1,2); v=0; for(j=1;j<=2;j++){ c=index("0123456789abcdef", tolower(substr(x,j,1)))-1; v=v*16+c }; printf "%s%.3f", (i?", ":""), v/255 } }'; }
 
 # report.sh says how the files of config\ are taken (OTR_CENTRAL_MODE): free, sig (signing required, no manifest yet:
-# a picture with a .sig must match the key of the site, OTR_SIGN_KEY), manifest (only a picture listed in the signed
+# a picture needs its .sig, of the key of the site, OTR_SIGN_KEY, as the settings files do), manifest (only a picture listed in the signed
 # manifest, OTR_MANIFEST, with its sha256). Each picture is copied into a directory of root first and checked there.
 pic_ok(){ local want
   case ${OTR_CENTRAL_MODE:-free} in
     manifest) want=$(awk -v p="$1" '$2 == p {print $1; exit}' "${OTR_MANIFEST:-/nonexistent}" 2>/dev/null)
       [ -n "$want" ] || { WHY="not in the signed manifest"; return 1; }
       [ "$(sha256sum < "$2" | cut -c1-64)" = "$want" ] || { WHY="not the file the signed manifest lists"; return 1; } ;;
-    sig) [ -f "$2.sig" ] || return 0
+    sig) [ -f "$2.sig" ] || { WHY="not signed with the key of the site"; return 1; }
       [ -s "${OTR_SIGN_KEY:-}" ] && if command -v sqv >/dev/null; then sqv --keyring "$OTR_SIGN_KEY" "$2.sig" "$2" >/dev/null 2>&1
         else gpgv --keyring "$OTR_SIGN_KEY" "$2.sig" "$2" >/dev/null 2>&1; fi || { WHY="its signature is not of the key of the site"; return 1; }
       pq_check config "$2" "$OTR_PQ_SITE" || { WHY=$PQWHY; return 1; } ;;

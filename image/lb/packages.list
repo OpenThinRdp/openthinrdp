@@ -4,9 +4,8 @@
 # packages of one architecture only go between "#if ARCHITECTURES <arch>" and "#endif" (live-build's syntax,
 # no nesting).
 
-# X session and kiosk
+# X session and kiosk. No xinit since 0.4.3: kiosk.sh starts Xorg itself; xauth writes the cookie of the display
 xserver-xorg
-xinit
 xauth
 x11-xserver-utils
 x11-utils
@@ -82,6 +81,13 @@ fuse3
 keyboard-configuration
 console-setup
 locales
+# zstd: the initramfs is compressed as Debian's default says (initramfs.conf COMPRESS=zstd); without the program
+# update-initramfs fell back to gzip, a larger initramfs slower to unpack at every start (0.4.3)
+zstd
+# Swap in compressed memory instead of a swap partition (0.4.3): a kiosk never hibernates, a swap partition as large as
+# the memory (Debian's default recipe) took a good part of a small eMMC and wore it. Half the memory at most, zstd
+# (/etc/systemd/zram-generator.conf)
+systemd-zram-generator
 #if ARCHITECTURES amd64
 shim-signed
 grub-efi-amd64-signed
@@ -108,12 +114,10 @@ firmware-realtek
 
 # Raspberry Pi 4 (image/build-rpi.sh, docs/arm.md): Debian's kernel and the Pi boot firmware (raspi-firmware puts
 # kernel, initramfs and device trees on the FAT partition at every kernel update), the Wi-Fi firmware of the
-# board, sfdisk for the first boot (the root partition grows to the SD card), zstd for the initramfs (Debian's
-# default compression: without it the initramfs on the FAT partition is gzip, larger and slower to unpack)
+# board, sfdisk for the first boot (the root partition grows to the SD card); zstd is above, for every architecture
 #if ARCHITECTURES arm64
 linux-image-arm64
 raspi-firmware
 firmware-brcm80211
 fdisk
-zstd
 #endif

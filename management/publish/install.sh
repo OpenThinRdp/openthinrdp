@@ -16,39 +16,33 @@ for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh rootfs/opt/
   bash -n "$f" || { log "ERROR: syntax of $f"; exit 1; }
 done
 visudo -cqf rootfs/etc/sudoers.d/openthinrdp || { log "ERROR: sudoers file not valid"; exit 1; }
-# the helpers of the NEW version (package list and .deb files by architecture)
+# the helpers of the NEW version (package list and .deb files by architecture, room on the disk)
 . rootfs/opt/openthinrdp/lib/common.sh
+. rootfs/opt/openthinrdp/lib/apt.sh
 ARCH=$(otr_arch)
+# the keyboard of the device before the update, from the files still installed (4c)
+KB_BEFORE=$(cfg KEYBOARD)
 
 prog 15
-# 2a) the firmware the installer of the 0.4.1 ISO removed from the disk (#266): the Purge line of the apt history
-# names them, with the trixie-backports version the image had. They come back from trixie-backports, before step 2
-# below would install the older trixie ones of packages.list. Only those still missing, so nothing happens again
-# once they are back, and nothing on a device that never had that installation.
-FW=$(zcat -f /var/log/apt/history.log* 2>/dev/null | sed -n 's/^Purge: //p' | tr ',' '\n' \
-  | sed -n 's/^ *\(firmware-[a-z0-9.+-]*\):[a-z0-9]* ([^)]*~bpo[^)]*)$/\1/p' | sort -u \
-  | while read -r p; do [ "$(dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null)" = installed ] || echo "$p"; done | tr '\n' ' ')
-if [ -n "${FW// /}" ]; then
-  log "firmware removed by the installer of 0.4.1, installed again: $FW"
-  # two of them ask to accept their license, and refuse to install without a "yes" (which stops all the others):
-  # the image accepted them when it was built (live-build's chroot_firmware), the purge took the answer away
-  printf '%s\n' 'firmware-ivtv firmware-ivtv/license/accepted boolean true' \
-    'firmware-ipw2x00 firmware-ipw2x00/license/accepted boolean true' | debconf-set-selections
-  apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
-  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends -t trixie-backports $FW >/dev/null 2>&1 \
-    || log "WARNING: the firmware could not be installed (no Debian mirror?), next update: $FW"
-fi
-
 # 2) Debian packages the new version needs and that are missing (needs the Debian mirror). Those of this
 # architecture only: packages.list keeps the PC-only ones (GRUB, Intel drivers) and the Raspberry Pi ones apart.
+# Never the firmware of the list: which firmware a device has is up to its hardware (firmware.sh, step 5); taken
+# from the list, every update put back the firmware of hardware the device does not have (#271).
+# Never the Secure Boot chain on a PC started with a legacy BIOS: its installation removed it (grub-pc boots it, the
+# preseed's late_command), and every update installed it again (0.4.3). Only when they fit on the disk with room to
+# spare (lib/apt.sh); otherwise at the next update. INSTALL_EFI: another /sys/firmware/efi, for the tests.
+efi_only(){ if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then cat; else grep -vxE 'shim-signed|grub-efi-amd64-signed'; fi; }
 if [ -f packages.list ]; then
-  MISSING=$(pkg_list "$ARCH" packages.list | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
   if [ -n "${MISSING// /}" ]; then
-    log "installing missing packages: $MISSING"
-    apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
-    # without the recommended packages, as the image is built: wireguard-tools recommends wireguard-modules, which on
-    # a device without a Debian kernel package would bring a second kernel
-    DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends $MISSING >/dev/null 2>&1 || log "WARNING: some packages could not be installed: $MISSING"
+    apt_update
+    KB=$(apt_need_kb install --no-install-recommends $MISSING)
+    if [ -z "$KB" ]; then log "WARNING: apt refuses to install the missing packages (no Debian mirror?): $MISSING"
+    elif ! disk_room "$KB"; then log "WARNING: missing packages not installed, $(disk_short "$KB"): $MISSING"
+    else
+      log "installing missing packages: $MISSING"
+      apt_install $MISSING >/dev/null 2>&1 || log "WARNING: some packages could not be installed: $MISSING"
+    fi
   fi
 fi
 
@@ -68,8 +62,11 @@ if [ -n "$DEBS" ]; then
     { [ -z "$cur" ] || dpkg --compare-versions "$v" gt "$cur"; } && INST+=("$d")   # ./debs/...: a path for apt
   done
   if [ ${#INST[@]} -gt 0 ]; then
-    apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
-    if DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q "${INST[@]}" >/dev/null 2>&1; then log "installed: ${INST[*]}"
+    apt_update
+    # one that does not fit stops the update before any file of it is copied (auto-update.sh tries again later)
+    KB=$(apt_need_kb install "${INST[@]}")
+    [ -n "$KB" ] && ! disk_room "$KB" && { log "ERROR: $(disk_short "$KB") for ${INST[*]}"; exit 1; }
+    if apt_install "${INST[@]}" >/dev/null 2>&1; then log "installed: ${INST[*]}"
     else log "ERROR: installing ${INST[*]}"; exit 1; fi
   fi
 fi
@@ -88,10 +85,19 @@ bash $OTR/fix-owners.sh || log "fix-owners.sh failed (code $?)"
 # the directory of the files the kiosk writes for root (0.4.0): made at boot, made here too for the session that
 # restarts after this update without a new boot
 bash -c ". /opt/openthinrdp/lib/common.sh; otr_krun" || log "the directory of the kiosk could not be made"
+# the sign-in screen of this start was already there (an update installs on a device in use): the kiosk that restarts
+# must not count its own start as the time from power on to sign-in (from 0.3.x, whose kiosk kept that mark in /tmp,
+# a device logged "ready 110 s after power on" for the restart of the update, 0.4.3)
+[ -d /run/openthinrdp/kiosk ] && touch /run/openthinrdp/kiosk/kiosk.bootready
 # files of older versions that were renamed or dropped
 rm -f /etc/udev/rules.d/60-openthinrdp-link-up.rules   # 0.1.8: 90-openthinrdp-net.rules
-# /etc/skel only reaches new accounts: the kiosk account gets its Openbox settings here
-install -D -m644 -o kiosk -g kiosk rootfs/etc/skel/.config/openbox/rc.xml /home/kiosk/.config/openbox/rc.xml
+# 0.4.3: the screen of the kiosk is a service (openthinrdp-session.service, enabled in step 5), no longer the automatic
+# login on tty1 with ~/.bash_profile, ~/.xinitrc, openbox-session and our /etc/xdg/openbox/autostart, which ran with
+# dash (#270). That autostart goes now (ours only: one without the kiosk in it is Debian's), and the files of the
+# old start in the home folder: as the kiosk account (root never follows a path the account could point elsewhere).
+# The session running now has them read already
+grep -qs '/opt/openthinrdp/kiosk.sh' /etc/xdg/openbox/autostart && rm -f /etc/xdg/openbox/autostart
+runuser -u "$OTR_KIOSK_USER" -- bash -c 'cd && rm -f .xinitrc .config/openbox/rc.xml && { ! grep -qs startx .bash_profile || rm -f .bash_profile; }' 2>/dev/null
 [ -f VERSION ] && cp VERSION $OTR/VERSION
 # pictures of the project (logo, boot splash): a device still showing an OLDER project picture gets the current
 # one. Only a file that is exactly a known project picture is replaced, so the pictures of your own image stay.
@@ -115,6 +121,24 @@ if [ -d site ]; then
   [ -f site/update-key-mldsa.pem ] && install -m644 site/update-key-mldsa.pem /etc/openthinrdp/update-key-mldsa.pem
   [ -f site/authorized_keys ] && install -m644 site/authorized_keys /etc/openthinrdp/authorized_keys
 fi
+# 4b) the keyboard in the site file of the downloadable ISO (#269): it fixed KEYBOARD=us for every device, so the
+# keyboard never followed the language. Only that file (its own words at the top, no broker in it) and only that
+# line. The same for its LANGUAGE=en (0.4.3): set there, a new device never asked its language at the first start.
+# English stays the default (defaults.conf), so a device already set up sees no change.
+SF=/etc/openthinrdp/site.conf
+if [ -f $SF ] && grep -q "^# The downloadable ISO is built with this file as it is" $SF && ! grep -q "^BROKER=" $SF; then
+  grep -qx "KEYBOARD=us" $SF && sed -i 's/^KEYBOARD=us$/#KEYBOARD=us/' $SF && log "site.conf of the downloadable ISO: the keyboard follows the language now"
+  grep -qx "LANGUAGE=en" $SF && sed -i 's/^LANGUAGE=en$/#LANGUAGE=en/' $SF && log "site.conf of the downloadable ISO: a new device asks its language now"
+fi
+# 4c) a device already in use keeps the keyboard it had (0.4.3): KEYBOARD=us was inherited (4b, and defaults.conf
+# before 0.4.3), so a us chosen on the device was never stored, and an Italian or German device typing with us
+# (passwords too) would get its language's layout now. Only a new device (no broker, nothing set up) follows the
+# language; a keyboard in the device's own file is its choice and stays as it is.
+KB_NOW=$(otr_keyboard)
+if [[ $KB_BEFORE =~ ^[a-z][a-z0-9_-]{1,15}$ ]] && [ "$KB_NOW" != "$KB_BEFORE" ] && [ -f "$OTR_CONF" ] && ! grep -q "^KEYBOARD=" "$OTR_CONF" && ! region_open; then
+  [ -s "$OTR_CONF" ] && [ -n "$(tail -c1 "$OTR_CONF")" ] && echo >> "$OTR_CONF"
+  echo "KEYBOARD=$KB_BEFORE" >> "$OTR_CONF" && log "keyboard kept: $KB_BEFORE (the language's would be $KB_NOW)"
+fi
 # the project's boot picture on its own dark card (0.3.6), for light background colours (otr_splash): only next to
 # the project's own splash, never next to a picture of the site
 if [ -f project-branding/splash-card.png ]; then
@@ -125,25 +149,37 @@ fi
 prog 88
 # 5) services, rules and settings applied again
 systemctl daemon-reload
-systemctl enable openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1
+systemctl enable openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service openthinrdp-firmware.timer >/dev/null 2>&1
+# the screen of the kiosk from the next start of X on (0.4.3); the automatic login on tty1 not at the next boot, but
+# still there for the X session running now until step 6 or kiosk-after-session.sh moves it (otr_session_restart)
+systemctl enable openthinrdp-session.service >/dev/null 2>&1; systemctl disable getty@tty1.service >/dev/null 2>&1
 systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1
 udevadm control --reload; udevadm trigger --subsystem-match=input --action=change
 $OTR/security-updates.sh >/dev/null
+# the firmware this hardware uses and the disk lacks (0.4.3). It replaces the repair of 0.4.2 for the devices
+# installed from the 0.4.1 ISO (#266), which put back every firmware of the image: also the one of hardware the
+# device does not have, and the one an administrator had removed by hand (#271). The removal of the firmware of
+# other hardware, once, is up to openthinrdp-firmware.timer, from the next start
+$OTR/firmware.sh missing || log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
 $OTR/browser-policy.sh
 $OTR/apply.sh now
 # the live system on a stick written with an older image: the settings partition from this update on (persist.sh)
 otr_installed || $OTR/persist.sh
-pgrep -x openbox >/dev/null && runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1
+# Openbox reads its settings again: only the one the kiosk starts with ours (0.4.3). The Openbox of a session of an
+# older version read ~/.config/openbox/rc.xml, gone with this update (step 4): told to read it again it would take
+# Debian's own settings, menu and shortcuts included, until the switch
+pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null && runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1
 
 prog 98
 # 6) the new kiosk: at once if nobody is connected (restart of the X session, synchronous: started in the
 # background inside the update unit it would be killed when the unit ends), otherwise as soon as the open session
 # is over (kiosk-after-session.sh, in a unit of its own) or at the next start
 # the Shut down button was pressed during the install: no restart (it would kill the kiosk that waits to switch off)
-if [ -f /tmp/openthinrdp-poweroff-pending ]; then log "power off requested during the install: auto-update.sh switches off"
+# (the kiosk running now is the one before the update: 0.4.0 and later write in /run/openthinrdp/kiosk, older ones in /tmp)
+if [ -f /run/openthinrdp/kiosk/openthinrdp-poweroff-pending ] || [ -f /tmp/openthinrdp-poweroff-pending ]; then log "power off requested during the install: auto-update.sh switches off"
 elif pgrep -x xfreerdp3 >/dev/null; then
   if systemd-run --unit=openthinrdp-kiosk-after-session --collect "$OTR/kiosk-after-session.sh" >/dev/null 2>&1; then
     log "remote session open: new kiosk when it is over"
   else log "remote session open: new kiosk at the next start"; fi
-else log "restarting the X session with the new kiosk"; sleep 1; pkill -x Xorg; fi
+else log "restarting the X session with the new kiosk"; sleep 1; otr_session_restart; fi
 exit 0
