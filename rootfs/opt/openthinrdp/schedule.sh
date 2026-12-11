@@ -49,7 +49,8 @@ elif [ $AL -gt 0 ] && [ ! -f /run/openthinrdp-schedule-err ]; then
 fi
 [ "$1" = alarm ] && exit 0
 BOOTED=$(( NOW - $(cut -d. -f1 /proc/uptime) ))
-in_session(){ local p; for p in $(pgrep -x xfreerdp3); do tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -q '^/u:' && return 0; done; return 1; }
+# a remote session open (lib/common.sh otr_session)
+in_session(){ otr_session >/dev/null; }
 # a question over everything, the session too (ui.py ask): 0 = the first button, 70 = no answer in time
 ask(){ pgrep -x Xorg >/dev/null && id "$OTR_KIOSK_USER" >/dev/null 2>&1 || return 70
   runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 python3 "$OTR/ui.py" ask "$@" >/dev/null 2>&1 < /dev/null; }

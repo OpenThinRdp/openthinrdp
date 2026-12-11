@@ -297,7 +297,7 @@ main(){
   x_start
   otr_lang     # the texts, while Xorg starts
   x_wait
-  rm -f "$XFAIL" "$INSESSION"   # INSESSION: see at the top
+  rm -f "$XFAIL" "$INSESSION" "$OTR_KRUN/kiosk.user"   # INSESSION: see at the top; kiosk.user: lib/kiosk-rdp.sh connect
   exec {NAPFD}<> <(:)
   cfg_load
   x_desktop

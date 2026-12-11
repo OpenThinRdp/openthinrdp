@@ -151,7 +151,7 @@ conn_stopped(){ [ -f "$OTR_KRUN/kiosk.cancel" ] || [ -f "$OTR_KRUN/kiosk.timeout
 # 134 = a value FreeRDP cannot be given (a line break in the password), as a password refused.
 connect(){
   frdp_caps; local CAMID=${CAMID-$(cam_id)}
-  local srv=$3 v a b auth m loc pin="" pinsrv="" usb card snd=/sound:sys:alsa dev i=1
+  local srv=$3 v a b auth m loc pin="" pinsrv="" usb card snd=/sound:sys:alsa dev i=1 rc
   local -a o extra held DRIVES all
   # webcams and sound devices back to their drivers, never while a FreeRDP of this kiosk holds them
   pgrep -u "$UID" -x xfreerdp3 >/dev/null || usb_reclaim "$RECLAIMED" "$HASCAM"
@@ -276,8 +276,11 @@ connect(){
   # The list goes through a pipe of its own whatever its length (printf is the shell's own: no command line). Not a
   # here-string: bash makes one a pipe only while it fits in the pipe's buffer, a longer one (a long RDP_EXTRA, many
   # USB devices) a file in /tmp with the password in it.
+  # kiosk.user: who the session is for, now that the user is not on the command line either (the report, the power off
+  # hours and the jobs read it: lib/common.sh otr_session). Only the user, never the password.
+  printf '%s\n' "$1" > "$OTR_KRUN/kiosk.user"
   WLOG_FILTER=com.freerdp.channels.drdynvc.client:DEBUG setsid -w stdbuf -oL xfreerdp3 /args-from:fd:3 3< <(printf '%s' "$v") \
     < /dev/null > "$OTR_KRUN/kiosk.log" 2>&1
   # (not the last command of the function: the shell stays FreeRDP's parent, the watch of the session looks for it there)
-  return $?
+  rc=$?; rm -f "$OTR_KRUN/kiosk.user"; return $rc
 }

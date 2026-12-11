@@ -13,7 +13,7 @@ Light, made for Windows Remote Desktop, and your desktop keeps moving when the n
 &nbsp;·&nbsp; <a href="README.it.md">Italiano</a>
 </p>
 
-<p align="center"><sub>Current release: <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.4.3">OpenThinRDP 0.4.3</a> (2026-12-10) and <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.3">OpenThinRDP Manager 1.2.3</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What changed</a></sub></p>
+<p align="center"><sub>Current release: <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.4.4">OpenThinRDP 0.4.4</a> (2026-12-11) and <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.3">OpenThinRDP Manager 1.2.3</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What changed</a></sub></p>
 
 <p align="center">
 <img src="docs/screenshots/boot.png" alt="Boot menu: try it live or install" width="32%">
