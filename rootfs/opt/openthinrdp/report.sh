@@ -50,15 +50,14 @@ SHARE=$(echo "$RS" | tr '\\' '/')
 IPC=$(nic_ipv4 "$IF")
 # no address on the main adapter: the one of the default route (the device is reachable there)
 if [ -z "$IPC" ]; then R=$(route_nic); [ -n "$R" ] && IPC=$(nic_ipv4 "$R") && [ -n "$IPC" ] && IF=$R; fi
-# only an xfreerdp3 with /u: is a session (the kiosk also runs "xfreerdp3 --version")
-SU=""; for P in $(pgrep -x xfreerdp3); do
-  SU=$(tr '\0' '\n' < "/proc/$P/cmdline" 2>/dev/null | sed -n 's#^/u:##p' | head -1); [ -n "$SU" ] && break; done
+# a remote session open and its user (lib/common.sh otr_session)
+INS=0; SU=$(otr_session) && INS=1
 CAM=$(udevadm info -q property -n /dev/video0 2>/dev/null | awk -F= '/^ID_VENDOR_ID=/{v=$2} /^ID_MODEL_ID=/{m=$2} END{if(v) print v":"m}')
 MON=$(for c in /sys/class/drm/card*-*; do [ "$(cat "$c/status" 2>/dev/null)" = connected ] && printf '%s %s  ' "$(basename "$c" | cut -d- -f2-)" "$(head -1 "$c/modes")"; done)
 TEMP=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)
 FAILED=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
 NERR=$(journalctl -b -p err --no-pager -q 2>/dev/null | wc -l)
-INUSE="no session"; [ -n "$SU" ] && { ss -uanp 2>/dev/null | grep -q xfreerdp3 && INUSE=udp || INUSE=tcp; }
+INUSE="no session"; [ $INS = 1 ] && { ss -uanp 2>/dev/null | grep -q xfreerdp3 && INUSE=udp || INUSE=tcp; }
 # as a service there is no HOME, and without it xfreerdp3 prints nothing ("KNOWN_PATH_HOME is nullptr")
 HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=ON' || INUSE="$INUSE, FreeRDP without UDP"
 
@@ -74,7 +73,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "GATEWAY=$(ip -4 route show default 2>/dev/null | awk '{print $3}' | head -1)"
   echo "DNS=$(awk '/^nameserver/{printf "%s ", $2}' /etc/resolv.conf)"
   echo "DEFAULT_USER=$(cfg DEFAULT_USER)"
-  echo "SESSION=$([ -n "$SU" ] && echo "active ($SU)" || echo none)"
+  echo "SESSION=$([ $INS = 1 ] && echo "active${SU:+ ($SU)}" || echo none)"
   echo "TRANSPORT=$(cfg TRANSPORT) (in use: $INUSE)"
   echo "TIME_SYNC=$(timedatectl show -p NTPSynchronized --value 2>/dev/null)"
   echo "UPTIME=$(uptime -p | sed 's/^up //')"
@@ -102,7 +101,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   # the kiosk account writes the file and this runs as root: numbers only, checked before any arithmetic (bash would
   # run a $(...) hidden in an array index of a value)
   Q=(); read -r -a Q <<< "$(kread kiosk.quality 256)"; QN=0; for x in "${Q[@]:0:7}"; do [[ $x =~ ^(0|[1-9][0-9]{0,14})$ ]] && QN=$((QN + 1)); done
-  [ $QN = 7 ] && [ -n "$SU" ] && [ "${Q[0]}" -gt 0 ] && echo "SESSION_QUALITY=$(( Q[1] / Q[0] / 10 )).$(( Q[1] / Q[0] % 10 )) ms $(( (Q[4] - Q[3]) * 8 / 1000 / (Q[6] > 0 ? Q[6] : 1) )) kbit/s"
+  [ $QN = 7 ] && [ $INS = 1 ] && [ "${Q[0]}" -gt 0 ] && echo "SESSION_QUALITY=$(( Q[1] / Q[0] / 10 )).$(( Q[1] / Q[0] % 10 )) ms $(( (Q[4] - Q[3]) * 8 / 1000 / (Q[6] > 0 ? Q[6] : 1) )) kbit/s"
   # the keyboard: the one of the settings (KEYBOARD, else the usual one of the language), and the layout X really has,
   # as the kiosk found it after setting it (kiosk.kbd, written by the kiosk account: a layout name or nothing). 0.4.0
   # to 0.4.2 started X on us whatever was set (#270): the manager shows a device whose keys are not the ones set.

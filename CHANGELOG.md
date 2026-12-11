@@ -5,6 +5,27 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.4.4 (2026-12-11)
+
+A fix for 0.4.3: update every device that runs it. Not a major update: devices with a management folder install it by
+themselves, nothing to do in the manager.
+
+- **0.4.3 no longer saw an open session** ([manager #12](https://github.com/OpenThinRdp/openthinrdp-manager/issues/12),
+  found by @arnlav-dev). Since the password reaches FreeRDP through a pipe, the user does too, and two parts of the
+  device still looked for the user on FreeRDP's command line:
+  - the status said `SESSION=none` and `in use: no session` during a session, so the manager showed no user next to
+    the device;
+  - **the power off hours (`POWER_OFF_TIME`) and the scheduled restarts and power offs no longer waited for a session
+    to end**: after the 60-second warning, with nobody pressing *Cancel*, the device switched off with the user
+    signed in.
+
+  The kiosk now writes who the session is for (the user only, never the password) while FreeRDP runs, and the status
+  and the schedule ask one and the same check. The tests now start a session the way the kiosk does: those of 0.4.3
+  still used the old command line, which is why they passed.
+- **Show next to the passwords of the settings** (#275, by @arnlav-dev): the password of the management folder, of the
+  Wi-Fi and of 802.1X can be read before *Save*, at the first start and later. The fields still start empty: a
+  password saved is never shown.
+
 ## 0.4.3 (2026-12-10)
 
 **Major update**: the screen starts in a new way (a systemd service instead of an automatic login), the password

@@ -10,7 +10,7 @@ Leggero, gratuito, fatto per Desktop remoto Windows: il desktop resta fluido anc
 &nbsp;·&nbsp; <a href="README.md">English</a>
 </p>
 
-<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.4.3">OpenThinRDP 0.4.3</a> (2026-12-10) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.3">OpenThinRDP Manager 1.2.3</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
+<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.4.4">OpenThinRDP 0.4.4</a> (2026-12-11) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.3">OpenThinRDP Manager 1.2.3</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
 
 Questa pagina riassume il progetto in italiano. La documentazione completa e aggiornata è in inglese: i link qui sotto
 portano lì.

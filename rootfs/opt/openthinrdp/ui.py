@@ -58,7 +58,7 @@ ap = argparse.ArgumentParser()
 for a in ('class', 'title', 'heading', 'text', 'small', 'info', 'note', 'user', 'logo', 'splash', 'top', 'bottom',
           'web', 'icon', 'timeout', 'primary', 'default', 'lang',
           't-user', 't-password', 't-signin', 't-shutdown', 't-restart', 't-settings', 't-diag', 't-power',
-          't-save', 't-close', 't-terminal', 't-net', 't-hide', 'hosts', 'host', 'image',
+          't-save', 't-close', 't-terminal', 't-net', 't-hide', 't-show', 'hosts', 'host', 'image',
           'open-power', 'kbd'):     # open-power: tests only, the power menu open (for a screenshot)
     ap.add_argument('--' + a, default='')
 ap.add_argument('--button', action='append', default=[])
@@ -616,7 +616,14 @@ if MODE == 'form':
             fl = Gtk.Label(label=lab, xalign=0); fl.get_style_context().add_class('field'); fl.set_size_request(dp(230), dp(-1))
             fl.set_line_wrap(True); fl.set_max_width_chars(28); fl.set_margin_top(dp(10))
             w.set_margin_top(dp(10))
-            grid.attach(fl, 0, row, 1, 1); grid.attach(w, 1, row, 1, 1); row += 1
+            # a password with Show next to it (#275): what was typed can be read before Save (the field starts empty,
+            # the password saved is never put back in it)
+            cell = w
+            if typ == 'password':
+                cell = Gtk.Box(spacing=dp(10)); cell.set_hexpand(True); cell.pack_start(w, True, True, 0)
+                cs = Gtk.CheckButton(label=A.t_show or 'Show'); cs.set_valign(Gtk.Align.CENTER); cs.set_margin_top(dp(10))
+                cs.connect('toggled', lambda c, e=w: e.set_visibility(c.get_active())); cell.pack_start(cs, False, False, 0)
+            grid.attach(fl, 0, row, 1, 1); grid.attach(cell, 1, row, 1, 1); row += 1
             if hint:
                 grid.attach(left_label(hint, 'hint', 72), 1, row, 1, 1); row += 1
             if typ != 'ro': fields.append((key, typ, w))

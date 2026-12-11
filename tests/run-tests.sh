@@ -757,7 +757,7 @@ ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_
 # FreeRDP as connect starts it (0.4.3): on its command line only /args-from:fd:3, its arguments in that pipe one per line
 # up to an empty one (client/common/cmdline.c, args_from_fp). The stand-in keeps the two apart: frdp.argv, frdp.args
 frdp(){
-  xfreerdp3(){ local l; printf '%s\n' "$@" > /tmp/frdp.argv; : > /tmp/frdp.args
+  xfreerdp3(){ local l; printf '%s\n' "$@" > /tmp/frdp.argv; : > /tmp/frdp.args; cp $OTR_KRUN/kiosk.user /tmp/frdp.user 2>/dev/null || rm -f /tmp/frdp.user
     [ "$*" = /args-from:fd:3 ] && while IFS= read -r l <&3 && [ -n "$l" ]; do printf '%s\n' "$l" >> /tmp/frdp.args; done
     echo "${WLOG_FILTER:-}" > /tmp/frdp.wlog; return 0; }
   # FreeRDP starts through setsid (no console) and stdbuf (its log line by line): here they run the stand-in
@@ -771,7 +771,7 @@ frdp(){
   cp $OTR_CONF /tmp/conf.save; cp $OTR_EVENTS /tmp/frdp.evkeep
   # the password never on the command line of FreeRDP (every account reads /proc/<pid>/cmdline); one with a line break
   # cannot go through the pipe: refused as a wrong password (134), FreeRDP not started
-  printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; connect u 'S3cret pass|w' rdbroker.example.test; echo $? > /tmp/frdp.rc; cp /tmp/frdp.argv /tmp/frdp.argv1; cp /tmp/frdp.args /tmp/frdp.pw
+  printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; connect u 'S3cret pass|w' rdbroker.example.test; echo $? > /tmp/frdp.rc; cp /tmp/frdp.argv /tmp/frdp.argv1; cp /tmp/frdp.args /tmp/frdp.pw; cp /tmp/frdp.user /tmp/frdp.user1 2>/dev/null; [ -e $OTR_KRUN/kiosk.user ] && echo left > /tmp/frdp.user1
   rm -f /tmp/frdp.argv; : > $OTR_EVENTS; connect u $'S3cret\npass' rdbroker.example.test; echo $? >> /tmp/frdp.rc; [ -e /tmp/frdp.argv ] && echo started >> /tmp/frdp.rc
   grep -c "a value with a line break cannot be given to FreeRDP" $OTR_EVENTS >> /tmp/frdp.rc
   # Cancel pressed while connect prepares (kiosk.cancel, or the time limit: kiosk.timeout): 130, FreeRDP not started
@@ -823,6 +823,7 @@ ok "FreeRDP 3.34: UDP with Soft-Sync asked with /multitransport:udp, never over 
 ok "FreeRDP capabilities: NTLM or Kerberos alone as its version wants it, the USB filter with webcams when the camera channel is there" '( kload; frdp_set 1 1 3.16.0 1 0; [ "$NTLMPKG" = "ntlm,!kerberos" ] && [ "$KRBPKG" = "kerberos,!ntlm" ] && [ "$USBFILTER" = ",filter:03#09#0b#e0#01#0e" ] && frdp_set 0 1 3.17.0 1 0 && [ "$NTLMPKG" = none,ntlm ] && [ "$KRBPKG" = none,kerberos ] && [ "$USBFILTER" = ",filter:03#09#0b#e0#01" ] && frdp_set 0 0 "" 0 0 && [ "$NTLMPKG" = "ntlm,!kerberos" ] && [ -z "$USBFILTER" ] )'
 ok "FreeRDP capabilities: asked once per build of xfreerdp3, read back from the file, asked again for another build" '( kload; D=$(mktemp -d); FRCAPS_F=$D/caps; printf "#!/bin/sh\ncase \"\$1\" in /help) echo \"/usb:[dbg,][id:<vid>:<pid>#...,][addr:<bus>:<addr>#...,][auto][,filter:<class>] /multitransport[:tcp-only|udp|udp-preferred]\" ;; --version) echo \"This is FreeRDP version 3.34.1 (n/a)\" ;; --buildconfig) echo \"WITH_RDPEUDP=ON\" ;; esac\n" > $D/xfreerdp3; chmod +x $D/xfreerdp3; PATH=$D:$PATH; hash -r; frdp_ask; [ "$FRV $HASUDP $USBFILTER ${MTUDP[*]}" = "3.34.1 1 ,filter:03#09#0b#e0#01 /multitransport:udp" ] && grep -qx MT=1 $FRCAPS_F && FRCAPS="" FRV="" && frdp_caps_read && [ "$FRV" = 3.34.1 ] && cp $D/xfreerdp3 $D/x2 && mv -f $D/x2 $D/xfreerdp3 && hash -r && ! frdp_caps_read; r=$?; rm -rf $D; exit $r )'
 # the arguments through the pipe, the password never in argv; a line break refused; Cancel before FreeRDP started
+ok "connect: while FreeRDP runs kiosk.user says the user (the password never), gone when it ends (manager #12)" '[ "$(cat /tmp/frdp.user1)" = u ] && ! grep -q S3cret /tmp/frdp.user1'
 ok "connect: FreeRDP gets only /args-from:fd:3 on its command line, the password in the pipe; a line break refused as a wrong password" '[ "$(cat /tmp/frdp.argv1)" = /args-from:fd:3 ] && grep -qxF "/p:S3cret pass|w" /tmp/frdp.pw && grep -qx "/v:rdbroker.example.test" /tmp/frdp.pw && [ "$(tr "\n" " " < /tmp/frdp.rc)" = "0 134 1 " ]'
 ok "connect: stopped before FreeRDP starts when Cancel was pressed or the time is up (130)" '[ "$(tr "\n" " " < /tmp/frdp.cancel)" = "130 130 " ]'
 ok "connect: the camera channel with its options, the bar and the close key when set; USB_MODE=list drives only with USB_LOCAL" 'grep -qx "/dvc:rdpecam,h264:on,hwaccel:off,maxres:1280x720" /tmp/frdp.cam && grep -qx "/floatbar:sticky:off,default:visible,show:fullscreen" /tmp/frdp.cam && grep -qx "/action-script:$OTR/rdp-action.sh" /tmp/frdp.cam && ! grep -q "^/drive:" /tmp/frdp.cam && grep -qxF "/drive:hotplug,*" /tmp/frdp.local && ! grep -q "^/dvc:rdpecam" /tmp/frdp.local && ! grep -q "^/floatbar" /tmp/frdp.none && ! grep -q "^/action-script" /tmp/frdp.none && grep -qxF "/drive:hotplug,*" /tmp/frdp.none && grep -qx -- "-toggle-fullscreen" /tmp/frdp.none'
@@ -1569,21 +1570,39 @@ sed -i '/^WIFI_PSK=supersecretpsk/d; /^EAP_PASSWORD=hunter2pw/d; /^SETTINGS_PIN_
 S=/tmp/sched; rm -rf $S; mkdir -p $S/bin; cp /src/rootfs/opt/openthinrdp/schedule.sh $S/schedule.sh
 # systemctl: what it was asked; is-active = nothing running (no update to wait for)
 printf '#!/bin/bash\ncase "$1" in is-active) exit 3 ;; esac\necho "$*" >> /tmp/sched/systemctl.log\n' > $S/bin/systemctl; chmod +x $S/bin/systemctl
-# a remote session: a process called xfreerdp3 with /u: on its command line
+# a remote session as the kiosk starts it since 0.4.3: a process called xfreerdp3 with only /args-from:fd:3 on its
+# command line, its user in kiosk.user (lib/kiosk-rdp.sh connect). Before 0.4.4 these tests used /u:alice, the form of
+# 0.4.2 and earlier: they passed while the devices no longer saw any session (manager #12)
 printf '#!/bin/bash\nsleep 300\n' > $S/xfreerdp3; chmod +x $S/xfreerdp3
+sess_on(){ echo alice > $OTR_KRUN/kiosk.user; $S/xfreerdp3 /args-from:fd:3 & XP=$!; sleep 0.3; }
+sess_off(){ pkill -P $XP; kill $XP 2>/dev/null; wait $XP 2>/dev/null; rm -f $OTR_KRUN/kiosk.user; }
 ME=$(hostname); PAST=$(date -d '-1 min' '+%Y-%m-%d %H:%M'); PASTHM=$(date -d '-1 min' '+%H:%M'); JF=$OTR_LIB/jobs.conf
 sched(){ rm -f $S/systemctl.log; PATH=$S/bin:$PATH bash $S/schedule.sh >/dev/null 2>&1; }
+$S/xfreerdp3 --version & XP=$!; sleep 0.3
+ok "session: an xfreerdp3 without /args-from (FreeRDP asked its version, its options) is no session" '! otr_session >/dev/null'
+kill $XP 2>/dev/null; wait $XP 2>/dev/null
+sess_on
+ok "session: FreeRDP started by the kiosk is a session, its user from kiosk.user" '[ "$(otr_session)" = alice ]'
+printf 'al\033]0;x\007ice\nsecond\n' > $OTR_KRUN/kiosk.user
+ok "session: the user read as data: one line, no control characters" '[ "$(otr_session)" = "al]0;xice" ]'
+rm -f $OTR_KRUN/kiosk.user
+ok "session: a session whose user the kiosk did not say (started by the kiosk of before an update) is still one" 'otr_session >/dev/null && [ -z "$(otr_session)" ]'
+echo alice > $OTR_KRUN/kiosk.user; $OTR/report.sh >/dev/null 2>&1
+ok "report: a session open is in the status with its user, and the transport in use (manager #12)" 'grep -qx "SESSION=active (alice)" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: tcp" /run/openthinrdp-status.txt'
+sess_off; $OTR/report.sh >/dev/null 2>&1
+ok "report: no session, SESSION=none" 'grep -qx "SESSION=none" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: no session" /run/openthinrdp-status.txt'
+ok "session: one check for the report and the schedule, nothing looks for /u: on the command line of FreeRDP any more" 'grep -qF "SU=\$(otr_session) && INS=1" $OTR/report.sh && grep -qxF "in_session(){ otr_session >/dev/null; }" $S/schedule.sh && ! grep -rnE "\^/u:|#\^/u:#" $OTR --include=*.sh'
 rm -f $OTR_LIB/jobs-state $OTR_LIB/jobs-last; : > $OTR_EVENTS
 printf '#@j1 Riavvio\nj1|%s|once||restart|*|0|\nj2|%s|once||poweroff|other-device|0|\n' "$PAST" "$PAST" > $JF; sched
 ok "jobs: a restart for all runs at its time (after the 60 s warning, nobody there to see it); one for another device does not" 'grep -qx "reboot" $S/systemctl.log && ! grep -q poweroff $S/systemctl.log && grep -q "^j1=done@" $OTR_LIB/jobs-last && grep -q "job j1 (restart): done" $OTR_EVENTS'
 sched
 ok "jobs: a job done is not done again" '[ ! -s $S/systemctl.log ]'
-$S/xfreerdp3 /u:alice & XP=$!; sleep 0.3
+sess_on
 printf 'j3|%s|daily||restart|%s|0|\n' "$PASTHM" "$ME" > $JF; sched
 ok "jobs: with a remote session open a restart waits for it to end, said in the report" '[ ! -s $S/systemctl.log ] && grep -q "^j3=waiting@" $OTR_LIB/jobs-last && grep -q "job j3 (restart): waiting, remote session open" $OTR_EVENTS'
 printf 'j4|%s|daily||restart|%s|1|\n' "$PASTHM" "$ME" > $JF; sched
 ok "jobs: forced, a restart goes also with a session open (after the warning the user can cancel)" 'grep -qx "reboot" $S/systemctl.log && grep -q "^j4=done@" $OTR_LIB/jobs-last'
-pkill -P $XP; kill $XP 2>/dev/null; wait $XP 2>/dev/null
+sess_off
 printf 'j3|%s|daily||restart|%s|0|\n' "$PASTHM" "$ME" > $JF; sched
 ok "jobs: the session ended, the restart that waited runs" 'grep -qx "reboot" $S/systemctl.log && grep -q "^j3=done@" $OTR_LIB/jobs-last'
 echo shop > $OTR_LIB/central-group-name
@@ -1621,10 +1640,10 @@ back "$(hm '-3 hours')" "$(hm '-6 minutes')" 600 0
 ok "outside the hours: started inside the hours and still on after them, section 3 leaves it to the scheduled power off" '! grep -q poweroff $S/systemctl.log 2>/dev/null && [ ! -s $S/ask.log ]'
 back "$(hm '+2 hours')" "$(hm '+2 hours')" 120 0
 ok "outside the hours: the same time to switch on and off, nothing" '! grep -q poweroff $S/systemctl.log 2>/dev/null'
-$S/xfreerdp3 /u:alice & XP=$!; sleep 0.3
+sess_on
 back "$(hm '+2 hours')" "$(hm '+3 hours')" 120 0
 ok "outside the hours: a remote session open, it stays on" '! grep -q poweroff $S/systemctl.log 2>/dev/null && grep -q "a session is open, it stays on" $OTR_EVENTS'
-pkill -P $XP; kill $XP 2>/dev/null; wait $XP 2>/dev/null
+sess_off
 ok "outside the hours: the hours over midnight (on 22:00, off 06:00)" '( ON=22:00; OFFT=06:00; DAYS=1234567; eval "$(sed -n "/^in_hours(){/,/; fi; }$/p" $S/schedule.sh)"; in_hours $(date -d "today 23:00" +%s) && in_hours $(date -d "today 05:59" +%s) && ! in_hours $(date -d "today 06:00" +%s) && ! in_hours $(date -d "today 12:00" +%s) && DAYS=1 && in_hours $(date -d "next monday 23:00" +%s) && in_hours $(date -d "next tuesday 03:00" +%s) && ! in_hours $(date -d "next tuesday 23:00" +%s) )'
 ok "outside the hours: the question at the top as high as its text (the width of a wrapped text is its minimum too)" 'grep -q "def fixed(l, text, chars): l.set_width_chars(min(chars, max(len(s) for s in text.split(" $OTR/ui.py && grep -q "tx = fixed(label(TX" $OTR/ui.py'
 sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; rm -f /run/openthinrdp-schedule-boot; : > $OTR_EVENTS
@@ -1848,7 +1867,7 @@ ok "USB_MODE=list: no drives unless USB_LOCAL; saved from list or elenco; offere
 # the session quality in the status comes from a file the kiosk writes: numbers only, never evaluated as code (an
 # array index in bash arithmetic runs $(...) as root)
 QL=$(grep -A1 '^ *Q=(); read -r -a Q <<< "\$(kread kiosk.quality 256)"' $OTR/report.sh)
-ok "status: the session quality only from numbers; a quality file with code in it runs nothing and gives no line" '( SU=x; printf "%s\n" "5 x[\$(touch /tmp/otr-pwnq)] 1 1 1 1 1" > $OTR_KRUN/kiosk.quality; o=$(eval "$QL" 2>&1); [ -z "$o" ] && [ ! -e /tmp/otr-pwnq ] && printf "10 5000 0 1000 26000 0 5\n" > $OTR_KRUN/kiosk.quality && o=$(eval "$QL") && [ "$o" = "SESSION_QUALITY=50.0 ms 40 kbit/s" ]; r=$?; rm -f $OTR_KRUN/kiosk.quality /tmp/otr-pwnq; exit $r )'
+ok "status: the session quality only from numbers; a quality file with code in it runs nothing and gives no line" '( INS=1; printf "%s\n" "5 x[\$(touch /tmp/otr-pwnq)] 1 1 1 1 1" > $OTR_KRUN/kiosk.quality; o=$(eval "$QL" 2>&1); [ -z "$o" ] && [ ! -e /tmp/otr-pwnq ] && printf "10 5000 0 1000 26000 0 5\n" > $OTR_KRUN/kiosk.quality && o=$(eval "$QL") && [ "$o" = "SESSION_QUALITY=50.0 ms 40 kbit/s" ]; r=$?; rm -f $OTR_KRUN/kiosk.quality /tmp/otr-pwnq; exit $r )'
 # (0.4.3: the session service stops plymouth as root, ExecStartPre/Post: the kiosk account needs no plymouth at all)
 ok "sudo: no plymouth for the kiosk account (plymouth with other arguments runs commands as root), the kiosk calls none" '! grep -qE "^[^#]*plymouth" /src/rootfs/etc/sudoers.d/openthinrdp &&! grep -qE "^[^#]*plymouth" $KSH && { ! command -v visudo >/dev/null || visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp; }'
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" 'grep -q -- "--bootappend-live \".* username=kiosk noroot " /src/image/lb/inside.sh'

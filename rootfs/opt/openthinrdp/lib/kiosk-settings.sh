@@ -347,7 +347,7 @@ settings_dialog(){
     local -a wbt=(); [ -n "$wli" ] && wbt=(--button="$L_WIFI_PAGE:13")
     compgen -G '/sys/class/bluetooth/hci*' >/dev/null && wbt+=(--button="$L_BT_PAGE:14")
     out=$(settings_spec | ui form --heading="$(plain "$L_SETTINGS")" --small="$(plain "$st")" \
-            --t-save="$L_SAVE" --t-close="$L_CLOSE" --t-terminal="$L_TERMINAL" "${wbt[@]}"); r=$?
+            --t-save="$L_SAVE" --t-close="$L_CLOSE" --t-terminal="$L_TERMINAL" --t-show="$L_WP_SHOW" "${wbt[@]}"); r=$?
     case $r in
       0) wp=""; mp=""; epw=""; settings_read "$out" ;;
       13) wifi_page; first_update; settings_dialog; return ;;

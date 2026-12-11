@@ -1,4 +1,4 @@
-# OpenThinRDP: the texts of the devices and of the manager in Italiano (it). Texts of OpenThinRDP 0.4.3 and of its manager 1.2.3.
+# OpenThinRDP: the texts of the devices and of the manager in Italiano (it). Texts of OpenThinRDP 0.4.4 and of its manager 1.2.3.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. In [manager] a new line inside a text is the next line, starting with |.

@@ -32,6 +32,18 @@ kread(){ local f=$OTR_KRUN/${1##*/} u g
     u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) && g=$(id -g "$OTR_KIOSK_USER" 2>/dev/null) || return 1
     setpriv --reuid="$u" --regid="$g" --clear-groups -- tail -c "$2" -- "$f" 2>/dev/null
   else tail -c "$2" -- "$f" 2>/dev/null; fi; }
+# otr_session: 0 while a remote session is open, its user on stdout (empty if the kiosk did not say it). A session is
+# an xfreerdp3 started by the kiosk, which gives it its arguments through a pipe (/args-from:, since 0.4.3: the password
+# is no longer on the command line, the user neither). The user is the one the kiosk wrote in kiosk.user just before it
+# started FreeRDP (connect, in the RDP part of the kiosk), read as data, one line, no control characters. "xfreerdp3 --version"
+# and the like are no session. Before 0.4.4 report.sh and schedule.sh looked for /u: on the command line: since 0.4.3
+# the report said no session and the power off hours and the jobs did not wait for a session to end (manager #12).
+otr_session(){ local p u
+  for p in $(pgrep -x xfreerdp3); do
+    tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -q '^/args-from:' || continue
+    u=$(kread kiosk.user 256 | head -1 | tr -d '\000-\037\177'); printf '%s\n' "$u"; return 0
+  done
+  return 1; }
 # the script runs as root for the kiosk account, through sudo (sudo sets SUDO_UID, the kiosk cannot; root's own
 # callers, central-apply.sh, boot.sh, have none)
 otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
