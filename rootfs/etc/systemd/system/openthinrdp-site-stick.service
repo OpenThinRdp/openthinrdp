@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenThinRDP: the settings of the site written on the stick by the manager (live system)
+DefaultDependencies=no
+ConditionPathIsDirectory=/run/live/medium
+After=local-fs.target systemd-udev-trigger.service
+Before=openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-session.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/openthinrdp/site-stick.sh
+
+[Install]
+WantedBy=multi-user.target

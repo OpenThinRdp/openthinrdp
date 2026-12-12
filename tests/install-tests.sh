@@ -75,6 +75,25 @@ rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
 ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation" 'grep -q "echo \"\$id\" > \"\$OTR_LIB/device.id\"" $OTR/persist.sh'
 ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test mark (not shown again at the second start)" 'grep -q "^    for f in /etc/openthinrdp .* /var/lib/bluetooth /home/kiosk/.openthinrdp-selftest-shown; do" $OTR/persist.sh && grep -q "\$HOME/.openthinrdp-selftest-shown" $OTR/kiosk.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
+# --- site-stick.sh: the site the manager wrote on the stick (a tar after the image, MBR type 0xda)
+SS=$IT/site; ssrc(){ rm -rf $SS; mkdir -p $SS/ca; echo 1 > $SS/OPENTHINRDP-SITE; echo "MGMT_SHARE=\\\\fs\\thin" > $SS/site.conf
+  printf 'username=svc\npassword=p\n' > $SS/smb.cred; echo key > $SS/update-key.asc; echo ssh-ed25519 AAAA admin > $SS/authorized_keys; echo cert > $SS/ca/Site-CA.crt; }
+# as the manager writes it: ustar, the mark first, root/root, padded with zeros to the size of the partition
+star(){ ( cd $SS && tar --format=ustar --owner=root --group=root -cf $IT/site.tar OPENTHINRDP-SITE "$@" ) && truncate -s 16M $IT/site.tar; }
+ssapply(){ : > $OTR_EVENTS; rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp/sealed; IMP_ROOT=$IT/sroot $OTR/site-stick.sh apply $IT/site.tar; }
+ssrc; star site.conf smb.cred update-key.asc authorized_keys ca
+ok "site on the stick: the files of the site in their places, the folder password and the SSH keys for root only, said" 'ssapply && E=$IT/sroot/etc/openthinrdp && grep -qx "MGMT_SHARE=\\\\\\\\fs\\\\thin" $E/site.conf && [ "$(stat -c %a $E/smb.cred)" = 600 ] && [ "$(stat -c %a $E/authorized_keys)" = 600 ] && [ "$(stat -c %a $E/site.conf)" = 644 ] && [ -f $E/update-key.asc ] && [ "$(cat $E/ca/Site-CA.crt)" = cert ] && [ ! -e $E/OPENTHINRDP-SITE ] && grep -q "site: the settings of the site taken from the stick (5 files)" $OTR_EVENTS'
+ok "site on the stick: a folder password in the TPM is replaced by the one of the stick (the secrets seal it next)" 'rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp/sealed; echo old > $IT/sroot/etc/openthinrdp/sealed/smb.cred.cred; ln -s /run/openthinrdp/secrets/smb.cred $IT/sroot/etc/openthinrdp/smb.cred; IMP_ROOT=$IT/sroot $OTR/site-stick.sh apply $IT/site.tar && [ ! -e $IT/sroot/etc/openthinrdp/sealed/smb.cred.cred ] && [ ! -L $IT/sroot/etc/openthinrdp/smb.cred ] && grep -qx username=svc $IT/sroot/etc/openthinrdp/smb.cred'
+ssrc; echo x > $SS/passwd; star site.conf passwd
+ok "site on the stick: a member with another name, nothing at all taken, said" '! ssapply && [ ! -e $IT/sroot/etc/openthinrdp/site.conf ] && grep -q "holds other files: nothing taken" $OTR_EVENTS'
+ssrc; ln -sf /etc/shadow $SS/ca/Evil.crt; star site.conf ca/Evil.crt
+ok "site on the stick: a link (even with a good name) is never followed nor taken" '! ssapply && [ ! -e $IT/sroot/etc/openthinrdp/ca/Evil.crt ] && [ ! -e $IT/sroot/etc/openthinrdp/site.conf ]'
+ssrc; ( cd $SS && tar --format=ustar -cf $IT/site.tar site.conf OPENTHINRDP-SITE )
+ok "site on the stick: without the mark first it is not the site's" '! ssapply && [ ! -e $IT/sroot/etc/openthinrdp/site.conf ]'
+truncate -s 0 $IT/disk.img; truncate -s 4M $IT/disk.img; printf '\xda' | dd of=$IT/disk.img bs=1 seek=$((446 + 32 + 4)) conv=notrunc 2>/dev/null; printf '\xef' | dd of=$IT/disk.img bs=1 seek=$((446 + 16 + 4)) conv=notrunc 2>/dev/null
+ok "site on the stick: the type of each partition read from the MBR (3 = da, 2 = ef, 1 = none)" '( . $OTR/lib/common.sh; eval "$(grep "^part_type()" $OTR/site-stick.sh)"; [ "$(part_type $IT/disk.img 3)" = da ] && [ "$(part_type $IT/disk.img 2)" = ef ] && [ "$(part_type $IT/disk.img 1)" = 00 ] )'
+ok "site on the stick: the live system before the secrets, the boot and the session; taken again only when the stick changed; the installation before the live settings" 'U=/src/rootfs/etc/systemd/system/openthinrdp-site-stick.service; grep -q "^Before=openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-session.service" $U && grep -qx "ConditionPathIsDirectory=/run/live/medium" $U && grep -q "openthinrdp-site-stick.service" /src/image/lb/hook.chroot && grep -q "\[ \"\$(cat \"\$OTR_LIB/site-stick\" 2>/dev/null)\" = \"\$h\" \] && exit 0" $OTR/site-stick.sh && a=$(grep -n "site-stick.sh\" import" $OTR/install-finish.sh | cut -d: -f1) && b=$(grep -n "persist.sh\" import" $OTR/install-finish.sh | cut -d: -f1) && [ "$a" -lt "$b" ]'
+: > $OTR_EVENTS
 # --- install.sh (an update): never the Secure Boot chain on a PC started with a legacy BIOS (its installation removed
 # it, every update put it back); the restart of the kiosk by the update is not a start of the device
 IS=/src/management/publish/install.sh

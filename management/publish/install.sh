@@ -149,7 +149,7 @@ fi
 prog 88
 # 5) services, rules and settings applied again
 systemctl daemon-reload
-systemctl enable openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service openthinrdp-firmware.timer >/dev/null 2>&1
+systemctl enable openthinrdp-site-stick.service openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service openthinrdp-firmware.timer >/dev/null 2>&1
 # the screen of the kiosk from the next start of X on (0.4.3); the automatic login on tty1 not at the next boot, but
 # still there for the X session running now until step 6 or kiosk-after-session.sh moves it (otr_session_restart)
 systemctl enable openthinrdp-session.service >/dev/null 2>&1; systemctl disable getty@tty1.service >/dev/null 2>&1

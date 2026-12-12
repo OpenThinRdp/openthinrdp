@@ -52,7 +52,7 @@ ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime; echo "$TIMEZONE" > /etc/t
 printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\n' "$KEYBOARD" > /etc/default/keyboard
 
 # services
-systemctl enable openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer \
+systemctl enable openthinrdp-site-stick.service openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer \
   openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service openthinrdp-firmware.timer systemd-timesyncd
 # the screen of the kiosk: a service, not the automatic login on tty1 (0.4.3)
 systemctl enable openthinrdp-session.service; systemctl disable getty@tty1.service 2>/dev/null || true

@@ -10,7 +10,8 @@
 # Steps, each on its own: a failed one is said in the events and the others go on.
 #   1. the initramfs is not made while packages go (update_initramfs=no), once at the end
 #   2. the firmware of this hardware (firmware.sh install)
-#   3. the settings of the live stick (persist.sh import)
+#   3. the site the manager wrote on the stick (site-stick.sh import), then the settings of the live stick (persist.sh
+#      import): what was set live wins
 #   4. the boot menu (grub_setup, lib/common.sh): silent from the first start; installed alongside Windows, the menu
 #      with Windows in it (the mark .dualboot)
 #   5. the live packages removed here, all at once (the installer's 14remove-live-packages then finds none)
@@ -45,6 +46,7 @@ fi
 # 2.
 if [ -n "$FW" ]; then "$OTR/firmware.sh" install "$FW" || ev "installation: the firmware step failed"; fi
 # 3.
+if [ -n "$CD" ]; then "$OTR/site-stick.sh" import "$CD" || ev "installation: the site on the stick could not be read"; fi
 if [ -n "$CD" ]; then "$OTR/persist.sh" import "$CD" || ev "installation: the settings of the stick could not be read"; fi
 # 4.
 grep -qw otr.dualboot "$FI_CMDLINE" 2>/dev/null && { mkdir -p "$OTR_LIB"; touch "$OTR_LIB/.dualboot"; }
