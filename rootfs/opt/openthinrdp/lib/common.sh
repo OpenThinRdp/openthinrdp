@@ -192,76 +192,102 @@ krb_host(){
 # 443 for an RD Gateway); nothing for an empty one
 host_port(){ [ -n "$1" ] || return 0; local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 ${2:-3389}" || echo "$h ${1##*:}"; }
 
-# interface language: English first, so a string missing from a translation stays readable.
-# A language file is read as text, never run (0.4.0, #258): only lines L_KEY="text" / V_KEY="text", with the keys of
-# en.sh, the text as the shell would give it (\" \\ \$ \` and nothing else; \n stays for printf). A $(...) or a backtick
-# in a file stays text, and a file cannot set anything but its texts. A text whose printf directives (%s, %d) are not
-# as many as in English stays English (a missing %s would print the wrong value), and so does one used as a printf
-# format (English has a %s or %d) with any other % in it (0.4.3: a %b, %q or %n would print something else or nothing;
-# a lone % breaks the line; such a text writes a literal % as %%). A language from the management
-# folder (config\lang\xx.sh) is checked by otr_lang_check before report.sh copies it to $OTR_LIB/lang.
+# Interface language: English first, so a text missing from a translation stays readable. The texts are the one file
+# of each language (translations/<code>.txt of the project, the same file for every program of OpenThinRDP), in the
+# image as lang/<code>.txt; config\lang\<code>.txt of the management folder may add a language or improve one (checked
+# by otr_lang_check before report.sh copies it to $OTR_LIB/lang). "key = text" a line, a text on more lines goes on
+# with the next lines starting with |, # a comment. Read as text, never run: each text becomes the variable L_<key>,
+# only for the keys of English. A translated text stays English when it would print something else: printf directives
+# (%s, %d) not as many as in English (a missing %s would print the wrong value); one used as a printf format (English
+# has a %s or %d) with any other % in it (a %b, %q or %n would print something else or nothing; such a text writes a
+# literal % as %%); a <...> that is not the markup the screens take (<b>, <small>, <code>) where English has none.
 OTR_LANG_USER=$OTR_LIB/lang
-declare -gA OTR_LANG_KEYS=()
-# a text with a % that is not %s, %d or %% (a printf format may have only those)
-otr_pct_bad(){ local t=${1//%%/}; t=${t//%[sd]/}; [[ $t == *%* ]]; }
-otr_lang_read(){   # <file> [keys]: keys = only the keys of en.sh (any other file); without it, every key (en.sh)
-  local line k v t b=$'\x01'
-  while IFS= read -r line || [ -n "$line" ]; do
-    line=${line%$'\r'}; line=${line#$'\xEF\xBB\xBF'}
-    [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\"[[:space:]]*$ ]] || continue
-    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}; t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}
-    if [ "${2-}" = keys ]; then [ "${OTR_LANG_KEYS[$k]-x}" = "${#t}" ] || continue; [ "${#t}" = 0 ] || ! otr_pct_bad "$v" || continue
-    else OTR_LANG_KEYS[$k]=${#t}; fi
-    v=${v//\\\\/$b}; v=${v//\\\"/\"}; v=${v//\\\$/\$}; v=${v//\\\`/\`}; v=${v//$b/\\}
-    printf -v "$k" '%s' "$v"
-  done < "$1"
+# the rules of a text, in awk: the program that reads the files (otr_lang_texts) and the one that checks one
+# (otr_lang_check) share them
+OTR_LANG_AWK='
+function dirs(v,  t) { t = v; gsub(/%%/, "", t); return gsub(/%[sd]/, "", t) }
+function pct(v,  t) { t = v; gsub(/%%/, "", t); gsub(/%[sd]/, "", t); return index(t, "%") > 0 }
+# the <...> of a text that are not the markup the screens take (<b>, <small>, <code>): placeholders as <host>, which a
+# translation translates, as many as in English
+function odd(v,  t, g, n) {
+  t = v
+  while (match(t, /<[^>]*>?/)) {
+    g = substr(t, RSTART, RLENGTH); t = substr(t, RSTART + RLENGTH)
+    if (g != "<b>" && g != "</b>" && g != "<small>" && g != "</small>" && g != "<code>" && g != "</code>") n++
+  }
+  return n + 0
 }
-# The rules of a language file that does not come with the image (config\lang\xx.sh of the management folder; the
-# manager checks the same before it puts one there). Blocked = the whole file is not taken: the reason on stdout,
+function same(v, e,  n) { n = dirs(e); return dirs(v) == n && (n == 0 || !pct(v)) && odd(v) == odd(e) }
+# one line of a file: E = an entry (K key, V text), C = a continuation (V its text), B = blank or a comment, X = not
+# a line of the file, Z = a control character
+function line(l) {
+  if (l ~ /^[ \t]*(#|$)/) return "B"
+  if (l ~ /[\001-\010\013\014\016-\037\177]/) return "Z"
+  if (match(l, /^[ \t]*\|/)) { V = substr(l, RLENGTH + 1); sub(/^ /, "", V); return "C" }
+  if (match(l, /^[ \t]*[A-Za-z][A-Za-z0-9_]*[ \t]*=/)) {
+    K = substr(l, 1, RLENGTH - 1); gsub(/[ \t]/, "", K); V = substr(l, RLENGTH + 1); sub(/^ /, "", V); return "E"
+  }
+  if (l ~ /^[ \t]*\[[A-Za-z]+\][ \t]*$/) return "B"
+  return "X"
+}
+function clean(l) { if (FNR == 1 && substr(l, 1, 3) == "\357\273\277") l = substr(l, 4); sub(/\r$/, "", l); return l }'
+# otr_lang_texts <English> [<language>]: key \1 text \1 ..., every key of English, with the text of the language
+# where it has one that keeps the rules
+otr_lang_texts(){ LC_ALL=C awk "$OTR_LANG_AWK"'
+  FNR == 1 { f++; k = "" }
+  { y = line(clean($0)) }
+  y == "E" { k = K; if (f == 1) { if (!(k in E)) O[++n] = k; E[k] = V } else T[k] = V; next }
+  y == "C" && k != "" { if (f == 1) E[k] = E[k] "\n" V; else T[k] = T[k] "\n" V; next }
+  { k = "" }
+  END { for (i = 1; i <= n; i++) { k = O[i]; v = E[k]; if ((k in T) && T[k] != "" && same(T[k], E[k])) v = T[k]; printf "%s\001%s\001", k, v } }
+  ' "$@"; }
+# otr_lang_load <English> [<language>]: the texts as L_<key>. Through a here-string, not a pipe: bash reads a pipe for
+# mapfile one byte at a time (0.4 s for the 300 KB of texts), a here-string this long from a file of its own, in blocks
+otr_lang_load(){ local -a a; local i
+  mapfile -d $'\x01' -t a <<< "$(otr_lang_texts "$@")"
+  for ((i = 0; i + 1 < ${#a[@]}; i += 2)); do printf -v "L_${a[i]}" '%s' "${a[i + 1]}"; done; }
+# The rules of a language file that does not come with the image (config\lang\xx.txt of the management folder; the
+# manager checks the same before it puts one there). Refused = the whole file is not taken: the reason on stdout,
 # return 1. Otherwise the notes (keys this version does not have, texts kept in English), one per line, return 0.
 #   <file> [code]   code = the name it will have (two letters, not en)
 otr_lang_check(){
-  local f=$1 c=${2-} line k v t tag n=0 name="" LC_ALL=C b=$'\x01'
-  local re_kv='^([LV]_[A-Z0-9_]+)="(.*)"[[:blank:]]*$' re_tag='<[^>]*>?' re_ctl=$'[\x01-\x08\x0a-\x1f\x7f]'
-  local -A en=() ; local ign=() eng=()
-  if [ -n "$c" ]; then [[ $c =~ ^[a-z]{2}$ ]] && [ "$c" != en ] || { echo "the name must be the two letters of the language, as pt.sh (en is the image's)"; return 1; }; fi
+  local f=$1 c=${2-}
+  if [ -n "$c" ]; then [[ $c =~ ^[a-z]{2}$ ]] && [ "$c" != en ] || { echo "the name must be the two letters of the language, as pt.txt (en is the image's)"; return 1; }; fi
   [ -f "$f" ] || { echo "no such file"; return 1; }
-  [ "$(stat -c %s "$f")" -le 131072 ] || { echo "larger than 128 KB"; return 1; }
+  [ "$(stat -c %s "$f")" -le 2097152 ] || { echo "larger than 2 MB"; return 1; }
   iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || { echo "not UTF-8 text"; return 1; }
-  while IFS= read -r line; do
-    [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\" ]] || continue; t=${BASH_REMATCH[2]//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; en[${BASH_REMATCH[1]}]=${#t}
-  done < "$OTR/lang/en.sh"
-  while IFS= read -r line || [ -n "$line" ]; do
-    n=$((n + 1)); line=${line%$'\r'}; [ $n = 1 ] && line=${line#$'\xEF\xBB\xBF'}
-    [ ${#line} -le 4096 ] || { echo "line $n is longer than 4096 bytes"; return 1; }
-    [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
-    [[ $line =~ $re_kv ]] || { echo "line $n is not KEY=\"text\" (looks like a command)"; return 1; }
-    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
-    [[ $v == *[\$\`]* ]] && { echo "line $n: \$ or \` (an attempt to run commands)"; return 1; }
-    t=${v//\\\\/}; t=${t//\\\"/}; [[ $t == *\"* ]] && { echo "line $n: a \" not written as \\\" (the text would end there)"; return 1; }
-    [[ $v =~ $re_ctl ]] && { echo "line $n: a control character"; return 1; }
-    t=$v; while [[ $t =~ $re_tag ]]; do tag=${BASH_REMATCH[0]}
-      case $tag in '<b>'|'</b>'|'<small>'|'</small>'|'<code>'|'</code>') t=${t/"$tag"/} ;; *) echo "line $n: markup $tag not allowed (only <b>, <small>, <code>)"; return 1 ;; esac
-    done
-    [ "$k" = L_LANG_NAME ] && [ -n "$v" ] && name=1
-    if [ -z "${en[$k]+x}" ]; then ign+=("$k")
-    else t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; [ "${#t}" = "${en[$k]}" ] && { [ "${#t}" = 0 ] || ! otr_pct_bad "$v"; } || eng+=("$k"); fi
-  done < "$f"
-  [ -n "$name" ] || { echo "the line L_LANG_NAME=\"...\" with the name of the language is missing"; return 1; }
-  [ ${#ign[@]} = 0 ] || echo "keys this version does not have, ignored: ${ign[*]:0:10}$([ ${#ign[@]} -le 10 ] || echo " and $(( ${#ign[@]} - 10 )) more")"
-  [ ${#eng[@]} = 0 ] || echo "texts kept in English (not the same %s as English, or a % that is not %s, %d or %%): ${eng[*]:0:10}$([ ${#eng[@]} -le 10 ] || echo " and $(( ${#eng[@]} - 10 )) more")"
-  return 0
-}
+  LC_ALL=C awk "$OTR_LANG_AWK"'
+  function no(why) { print why; bad = 1; exit 1 }
+  function list(what, a, m,  i, s) { for (i = 1; i <= m && i <= 10; i++) s = s (i > 1 ? " " : "") a[i]; if (m > 10) s = s " and " (m - 10) " more"; if (m) print what ": " s }
+  FNR == 1 { f++; k = "" }
+  f == 1 { y = line(clean($0)); if (y == "E") { k = K; E[k] = V } else if (y == "C" && k != "") E[k] = E[k] "\n" V; else k = ""; next }
+  {
+    l = clean($0)
+    if (length(l) > 4096) no("line " FNR " is longer than 4096 bytes")
+    y = line(l)
+    if (y == "Z") no("line " FNR ": a control character")
+    if (y == "X") no("line " FNR " is not key = text")
+    if (y == "C") { if (k == "") no("line " FNR " goes on a text (|) with no text before it"); T[k] = T[k] "\n" V; next }
+    k = ""
+    if (y == "E") { k = K; if (!(k in T)) O[++n] = k; T[k] = V }
+  }
+  END {
+    if (bad) exit 1
+    if (T["LANG_NAME"] == "") { print "the line LANG_NAME = ... with the name of the language is missing"; exit 1 }
+    for (i = 1; i <= n; i++) { k = O[i]; if (!(k in E)) U[++u] = k; else if (T[k] != "" && !same(T[k], E[k])) G[++g] = k }
+    list("keys this version does not have, ignored", U, u)
+    list("texts kept in English (not the same %s as English, a % that is not %s, %d or %%, or a <...> English does not have)", G, g)
+  }' "$OTR/lang/en.txt" "$f"; }
 # the file of a language: the management folder's (it may improve one of the image), else the image's
 otr_lang_file(){ [[ $1 =~ ^[a-z]{2}$ ]] || return 1
-  if [ "$1" != en ] && [ -f "$OTR_LANG_USER/$1.sh" ]; then echo "$OTR_LANG_USER/$1.sh"; elif [ -f "$OTR/lang/$1.sh" ]; then echo "$OTR/lang/$1.sh"; else return 1; fi; }
+  if [ "$1" != en ] && [ -f "$OTR_LANG_USER/$1.txt" ]; then echo "$OTR_LANG_USER/$1.txt"; elif [ -f "$OTR/lang/$1.txt" ]; then echo "$OTR/lang/$1.txt"; else return 1; fi; }
 # signed = the file in use is the image's, or the same bytes
-otr_lang_signed(){ local f; f=$(otr_lang_file "$1") || return 1; [ "$f" = "$OTR/lang/$1.sh" ] || cmp -s "$f" "$OTR/lang/$1.sh"; }
+otr_lang_signed(){ local f; f=$(otr_lang_file "$1") || return 1; [ "$f" = "$OTR/lang/$1.txt" ] || cmp -s "$f" "$OTR/lang/$1.txt"; }
 # every language there is a file for: en first, then the others by code
-otr_langs(){ { echo en; for f in "$OTR"/lang/*.sh "$OTR_LANG_USER"/*.sh; do [ -f "$f" ] && basename "$f" .sh; done | grep -xE '[a-z]{2}' | grep -vx en | sort -u; }; }
-# the name a language gives itself (L_LANG_NAME of its file), else its code
+otr_langs(){ { echo en; for f in "$OTR"/lang/*.txt "$OTR_LANG_USER"/*.txt; do [ -f "$f" ] && basename "$f" .txt; done | grep -xE '[a-z]{2}' | grep -vx en | sort -u; }; }
+# the name a language gives itself (LANG_NAME of its file), else its code
 otr_lang_name(){ local f n; f=$(otr_lang_file "$1") || { echo "$1"; return; }
-  n=$(sed -n 's/^L_LANG_NAME="\(.*\)"\r\{0,1\}$/\1/p' "$f" | head -1); echo "${n:-$1}"; }
+  n=$(sed -n 's/^[ \t]*LANG_NAME[ \t]*= \{0,1\}\(.*\)\r\{0,1\}$/\1/p' "$f" | head -1); echo "${n:-$1}"; }
 # The keyboard layout of the device (X and console): KEYBOARD, or when it is not set the usual one of the language
 # (#269: with a French interface the keyboard stayed American, typing the PIN was hard and a layout set by hand with
 # setxkbmap was gone after an update). Dutch and Chinese keyboards are American ones.
@@ -277,12 +303,8 @@ otr_kbds(){ printf '%s\t%s\n' us "English (US)" gb "English (UK)" it Italiano de
 # whose language neither the device nor its site file set
 region_open(){ [ -z "$(cfg BROKER)" ] && [ -z "$(setup_kind)" ] && ! managed &&
   ! grep -qs "^LANGUAGE=" "$OTR_CONF" "$OTR_SITE"; }
-otr_lang(){
-  otr_lang_read "$OTR/lang/en.sh"
-  local l f; l=$(cfg LANGUAGE)
-  [ "$l" != en ] && f=$(otr_lang_file "$l") && otr_lang_read "$f" keys
-  return 0
-}
+otr_lang(){ local l f; l=$(cfg LANGUAGE)
+  if [ "$l" != en ] && f=$(otr_lang_file "$l"); then otr_lang_load "$OTR/lang/en.txt" "$f"; else otr_lang_load "$OTR/lang/en.txt"; fi; }
 
 # never switch off in the middle of a software update (an interrupted install is only retried 10 minutes later):
 # wait for it, 15 minutes at most. The same test as updating (0.4.3: it asked systemctl, which logs a line for every

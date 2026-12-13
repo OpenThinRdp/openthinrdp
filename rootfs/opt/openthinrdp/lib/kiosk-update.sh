@@ -96,7 +96,7 @@ region_question(){
   read -r lang kb < <({ for l in $(otr_langs); do
       f=$(otr_lang_file "$l") || continue
       # every language with its own texts: a subshell, the texts of the device stay as they are
-      ( otr_lang_read "$OTR/lang/en.sh"; [ "$l" = en ] || otr_lang_read "$f" keys
+      ( if [ "$l" = en ]; then otr_lang_load "$f"; else otr_lang_load "$OTR/lang/en.txt" "$f"; fi
         printf 'L\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$l" "$(otr_lang_name "$l")" "$(otr_lang_kbd "$l")" \
           "$(plain "$L_REGION_T")" "$(plain "$L_REGION")" "$L_F_LANGUAGE" "$L_F_KEYBOARD" "$L_REGION_TRY" "$L_NEXT" )
     done; otr_kbds | sed 's/^/K\t/'; } | ui region --kbd="$(otr_keyboard)")
@@ -133,7 +133,7 @@ first_start(){
   # the anonymous data for the project, asked once too, when neither the device nor its site chose: what each level
   # sends is said on the screen, Full is the one ready (stats.sh sends nothing before the answer)
   if ! anon_decided && [ "$GREETER" = 1 ]; then
-    ui message --icon=info --heading="$(plain "$L_STATS_ASK_T")" --text="$(plain "$L_STATS_ASK")" \
+    ui message --icon=info --heading="$(plain "$L_F_ANON")" --text="$(plain "$L_STATS_ASK")" \
        --button="$L_STATS_OFF:33" --button="$L_STATS_ERRORS:32" --button="$L_STATS_FULL:31" --primary=31 --default=31 >/dev/null
     case $? in 33) k=off ;; 32) k=errors ;; "$UI_NONE") k="" ;; *) k=full ;; esac
     [ -n "$k" ] && { save_keys "ANON_STATS=$k" >/dev/null; ev "anonymous data chosen at the first start: $k"; }

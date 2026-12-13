@@ -159,7 +159,7 @@ sign_in_loop(){
             --web="$WEBL" --t-user="$L_USER" --t-password="$L_PASSWORD" \
             --t-signin="$L_SIGNIN" --t-shutdown="$L_SHUTDOWN" --t-restart="$L_RESTART" --t-settings="$L_SETTINGS" \
             --t-diag="$L_DIAG" --t-power="$L_POWER" --hosts="$(conn_hosts)" --host="$CONN" \
-            --t-net="$L_NET_CABLE|$L_NET_WIFI|$L_NET_NONE|$L_NET_NOIP")
+            --t-net="$L_NET_CABLE|$L_F_WIFI|$L_NET_NONE|$L_NET_NOIP")
       rc=$?
       if ! login_code_ok $rc; then
         kiosk_timer_stop; GREETER=0; kiosk_state

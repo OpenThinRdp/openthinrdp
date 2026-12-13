@@ -92,6 +92,8 @@ mkdir -p config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d $C/etc/dpkg/
   > config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim
 cp config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim $C/etc/dpkg/dpkg.cfg.d/
 cp -a $B/rootfs/. $C/
+# the texts: the one file of each language (translations/), which every program of OpenThinRDP reads
+mkdir -p $C/opt/openthinrdp/lang && cp $B/translations/*.txt $C/opt/openthinrdp/lang/
 echo "$V" > $C/opt/openthinrdp/VERSION
 # site: settings, branding, certificates, credentials, keys, packages
 [ -f $S/site.conf ] && cp $S/site.conf $C/etc/openthinrdp/site.conf

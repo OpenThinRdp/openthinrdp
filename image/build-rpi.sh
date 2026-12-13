@@ -33,5 +33,6 @@ fi
 # packages run emulated, downloads and compression run at full speed
 "$ENGINE" run --rm --privileged \
   -v "$ROOT/rootfs":/build/rootfs:ro -v "$HERE":/build/image:ro -v "$SITE":/build/site:ro \
+  -v "$ROOT/translations":/build/translations:ro \
   -v "$ROOT/VERSION":/build/VERSION:ro -v "$ROOT/out":/out \
   debian:trixie bash /build/image/rpi/inside.sh

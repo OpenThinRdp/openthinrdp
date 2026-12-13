@@ -15,7 +15,7 @@ inch(){ chroot "$T" "$@"; }   # a command inside the new system
 # --- OpenThinRDP, site and branding (as image/lb/inside.sh)
 # owned by root and with the modes of the system whatever the checkout (as install.sh does on a device; live-build
 # copies its includes without the owner): a checkout owned by uid 1000 would give /etc to the kiosk account
-R=$(mktemp -d); cp -a $B/rootfs/. "$R/"; chmod -R u=rwX,go=rX "$R"
+R=$(mktemp -d); cp -a $B/rootfs/. "$R/"; mkdir -p "$R/opt/openthinrdp/lang"; cp $B/translations/*.txt "$R/opt/openthinrdp/lang/"; chmod -R u=rwX,go=rX "$R"
 cp -a --no-preserve=ownership "$R/." "$T/"; rm -rf "$R"
 echo "$V" > "$T/opt/openthinrdp/VERSION"
 mkdir -p "$T/etc/openthinrdp/ca" "$T/opt/openthinrdp/branding" "$T/usr/share/plymouth/themes/openthinrdp"

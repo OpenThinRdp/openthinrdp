@@ -12,7 +12,7 @@ prog(){ echo "$1 $(cat VERSION 2>/dev/null)" > /run/openthinrdp-update-progress 
 prog 5
 
 # 1) everything must be valid before anything is touched
-for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh rootfs/opt/openthinrdp/lang/*.sh; do
+for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh; do
   bash -n "$f" || { log "ERROR: syntax of $f"; exit 1; }
 done
 visudo -cqf rootfs/etc/sudoers.d/openthinrdp || { log "ERROR: sudoers file not valid"; exit 1; }
@@ -91,6 +91,7 @@ bash -c ". /opt/openthinrdp/lib/common.sh; otr_krun" || log "the directory of th
 [ -d /run/openthinrdp/kiosk ] && touch /run/openthinrdp/kiosk/kiosk.bootready
 # files of older versions that were renamed or dropped
 rm -f /etc/udev/rules.d/60-openthinrdp-link-up.rules   # 0.1.8: 90-openthinrdp-net.rules
+rm -f $OTR/lang/*.sh   # the texts are lang/<code>.txt now, the one file of each language
 # 0.4.3: the screen of the kiosk is a service (openthinrdp-session.service, enabled in step 5), no longer the automatic
 # login on tty1 with ~/.bash_profile, ~/.xinitrc, openbox-session and our /etc/xdg/openbox/autostart, which ran with
 # dash (#270). That autostart goes now (ours only: one without the kiosk in it is Debian's), and the files of the

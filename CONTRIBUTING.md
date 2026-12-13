@@ -34,8 +34,9 @@ Translations are welcome, and they are **one file per language**: [translations/
 the devices and of the manager in each language (`es.txt`, `fr.txt`...). Download yours, or `en.txt` for a new
 language, translate what comes after `=` (as much as you like: a line left in English stays English), and send the
 file: open a *Translation* issue and drag the `.txt` into it, or send a pull request. You can try it without building
-anything: in the manager, *Settings > The site > Add a language* takes the `.txt` as it is; the devices get their part
-at their next report and the manager offers its part in its language list, both marked *not signed*. The files are
+anything: in the manager, *Settings > The site > Add a language* takes the `.txt` as it is; the devices get it at their
+next report, and the manager offers it in its language list once half of the file is translated, both marked *not
+signed*. The files are
 read as text, never run, and checked: [the rules](docs/configuration.md#languages). *Settings > The site > Send to the
 project* of the manager makes the file of a language you added by hand.
 

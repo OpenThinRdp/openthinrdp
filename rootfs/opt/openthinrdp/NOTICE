@@ -13,7 +13,7 @@ Licence history: releases up to and including 0.2.5 were published under the Apa
 releases stay under it. From 0.2.6 the project is licensed under the GNU GPL version 3 or later.
 
 Parts under other licences, distributed with this program:
-- rootfs/opt/openthinrdp/lang/nl.sh: Dutch translation by @wvanommen, contributed under the Apache License 2.0
+- translations/nl.txt: Dutch translation by @wvanommen, contributed under the Apache License 2.0
   (compatible with the GPL version 3).
 - rootfs/opt/openthinrdp/novnc: the noVNC viewer, unmodified, MPL 2.0 and BSD (see the files in that folder).
 - FreeRDP (Apache License 2.0) and the Debian packages of the image, under their own licences.

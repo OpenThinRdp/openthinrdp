@@ -33,7 +33,8 @@ case "${1:-}" in
     # the rootfs of the repository into the thin client, as an update installs it (docker cp: a bind mount of the
     # host's disk would be unmounted by apply.sh, which takes every mounted /dev/sd* for a USB stick when the USB
     # rules change)
-    docker cp "$REPO/rootfs/." d1x-dev:/ && docker exec d1x-dev /lab/dev-install.sh ;;
+    docker cp "$REPO/rootfs/." d1x-dev:/ && for f in "$REPO"/translations/*.txt; do docker cp "$f" d1x-dev:/opt/openthinrdp/lang/; done &&
+      docker exec d1x-dev /lab/dev-install.sh ;;
   wifi-up)
     # two virtual radios, one in each container: the access point and the thin client
     lsmod | grep -q '^mac80211_hwsim' || modprobe mac80211_hwsim radios=2

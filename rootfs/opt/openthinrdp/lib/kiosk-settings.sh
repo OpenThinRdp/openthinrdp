@@ -155,7 +155,7 @@ settings_spec(){
   spec_fld DISPLAY_SCALE choice "$L_F_SCALE" "$dsc" "$(spec_chs SCV SCL)" "$L_H_SCALE"
   spec_fld MULTIMON choice "$L_F_MULTIMON" "$mm" "$(spec_chs MMV MML)" "$L_H_MULTIMON"
   spec_sec "$L_SEC_NETWORK"
-  spec_fld NETMODE choice "$L_F_NETWORK" "$nm" "$(spec_chs NETV NETL)" "$L_H_NETWORK"
+  spec_fld NETMODE choice "$L_SEC_NETWORK" "$nm" "$(spec_chs NETV NETL)" "$L_H_NETWORK"
   spec_fld IPADDR text "$L_F_IP" "$ip" "" "$L_H_IP"
   spec_fld NETMASK text "$L_F_NETMASK" "$mask" "" "$L_H_NETMASK"
   spec_fld GATEWAY text "$L_F_GATEWAY" "$gw" "" "$L_H_GATEWAY"
@@ -163,7 +163,7 @@ settings_spec(){
   spec_fld DNS2 text "$L_F_DNS2" "$d2" "" "$L_H_DNS2"
   spec_fld NTP text "$L_F_NTP" "$ntp" "" "$L_H_NTP"
   spec_fld TIMEZONE tz "$L_F_TZ" "$tz" "" "$L_H_TZ"
-  spec_sec "$L_SEC_WIFI"
+  spec_sec "$L_F_WIFI"
   spec_fld WIFI choice "$L_F_WIFI" "$wf" "$(spec_chs ONV ONL)" "$L_H_WIFI"
   spec_fld WIFI_SSID text "$L_F_SSID" "$ws" "" "$L_H_SSID"
   spec_fld WIFI_SECURITY choice "$L_F_WIFISEC" "$wsec" "$(spec_chs WSECV WSECL)" "$L_H_WIFISEC"
@@ -242,9 +242,9 @@ settings_read(){
 wifi_page(){ local w
   [ "$GREETER" = 1 ] || return 0
   w=$(wifi_nics); [ -n "$w" ] || { ui message --icon=warn --text="$(plain "$L_WP_NOWIFI")" --timeout=8 --button="$L_OK:0" --primary=0 --default=0; return 0; }
-  printf '%s\t%s\n' heading "$L_WP_HEADING" status_wifi "$L_WP_ST_WIFI" status_wired "$L_WP_ST_WIRED" status_none "$L_WP_ST_NONE" \
+  printf '%s\t%s\n' heading "$L_F_WIFI" status_wifi "$L_WP_ST_WIFI" status_wired "$L_WP_ST_WIRED" status_none "$L_WP_ST_NONE" \
     list "$L_WP_LIST" refresh "$L_WP_REFRESH" scanning "$L_WP_SCANNING" nonefound "$L_WP_NONEFOUND" choose "$L_WP_CHOOSE" \
-    chosen "$L_WP_CHOSEN" password "$L_PASSWORD" show "$L_WP_SHOW" connect "$L_WP_CONNECT" close "$L_CLOSE" current "$L_WP_CURRENT" \
+    chosen "$L_WP_CHOSEN" password "$L_PASSWORD" show "$L_WP_SHOW" connect "$L_CONNECT" close "$L_CLOSE" current "$L_WP_CURRENT" \
     sec_psk "$L_WP_SEC_PSK" sec_eap "$L_WP_SEC_EAP" sec_open "$L_WP_SEC_OPEN" sec_wep "$L_WP_SEC_WEP" \
     step_stop "$L_WP_STEP_STOP" step_test "$L_WP_STEP_TEST" step_save "$L_WP_STEP_SAVE" step_dhcp "$L_WP_STEP_DHCP" \
     ok "$L_WP_OK" noip "$L_WP_NOIP" wrongkey "$L_WP_WRONGKEY" notfound "$L_WP_NOTFOUND" timeout "$L_WP_TIMEOUT" \
@@ -252,7 +252,7 @@ wifi_page(){ local w
     added "$L_WP_ADDED" forget "$L_WP_FORGET" forgotten "$L_WP_FORGOTTEN" away "$L_WP_AWAY" \
     known_main "$L_WP_KNOWN_MAIN" known_extra "$L_WP_KNOWN_EXTRA" known_personal "$L_WP_KNOWN_PERSONAL" \
     pin "$L_PIN_WRONG" pinvalue "${PIN_TYPED-}" \
-    | ui wifi --heading="$(plain "$L_WP_HEADING")"
+    | ui wifi --heading="$(plain "$L_F_WIFI")"
   # what it saved, read again
   settings_load
 }
@@ -287,7 +287,7 @@ settings_dialog(){
   local -a NETV=(dhcp static) NETL=("DHCP" "$L_STATIC") USBV=(auto all disks list) USBL=("$L_USB_AUTO" "$L_USB_ALL" "$L_USB_DISKS" "$L_USB_LIST")
   local -a ONV=(on off) ONL=("$L_ON" "$L_OFF") TRV=(auto udp tcp) TRL=("$L_TR_AUTO" "$L_TR_UDP" "$L_TR_TCP")
   local -a STV=(full errors off) STL=("$L_STATS_FULL" "$L_STATS_ERRORS" "$L_STATS_OFF")
-  local -a WEBV=(none app browser kiosk) WEBL=("$L_WEB_NONE" "$L_WEB_APP" "$L_WEB_BROWSER" "$L_WEB_KIOSK")
+  local -a WEBV=(none app browser kiosk) WEBL=("$L_WEB_NONE" "$L_WEB_APP" "$L_F_BROWSER" "$L_KIOSK")
   # every language that has a file, of the image or of the management folder (0.4.0, #258), by the name it gives
   # itself; one that is not the image's says it is not signed. Built from the files: a value the list does not know
   # fell back to the first (en), so a language missing from a fixed list was turned into English at the first Save.

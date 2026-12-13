@@ -28,5 +28,6 @@ if [ "$(sed -n 's/^FREERDP_FROM=//p' "$SITE/build.conf" | tail -1)" = openthinrd
 fi
 "$ENGINE" run --rm --privileged \
   -v "$ROOT/rootfs":/build/rootfs:ro -v "$HERE":/build/image:ro -v "$SITE":/build/site:ro \
+  -v "$ROOT/translations":/build/translations:ro \
   -v "$ROOT/VERSION":/build/VERSION:ro -v "$ROOT/out":/out -v "$ROOT/out/cache":/lb/cache \
   debian:trixie bash /build/image/lb/inside.sh

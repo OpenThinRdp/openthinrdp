@@ -90,6 +90,8 @@ for f in "$ROOT"/rootfs/opt/openthinrdp/*.sh "$ROOT"/rootfs/opt/openthinrdp/lib/
 OUT="$ROOT/out/update-$V"; STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
 rm -rf "$OUT"; mkdir -p "$OUT"
 cp -a "$ROOT/rootfs" "$STAGE/rootfs"
+# the texts: the one file of each language (translations/), as the image has them
+mkdir -p "$STAGE/rootfs/opt/openthinrdp/lang"; cp "$ROOT"/translations/*.txt "$STAGE/rootfs/opt/openthinrdp/lang/"
 cp "$HERE/install.sh" "$STAGE/"; echo "$V" > "$STAGE/VERSION"
 # the changes, for the update question of a device without a management folder (auto-update.sh notes)
 cp "$ROOT/CHANGELOG.md" "$STAGE/"

@@ -415,37 +415,37 @@ only in `config\<hostname>.conf`, never in `config\common.conf`.
 
 ### Languages
 
-The texts of the device are in `/opt/openthinrdp/lang/<code>.sh`, one file per language, `en.sh` the base of all of
-them. A new language, or one you are translating, can be tried without building an image: put the file in
-`config\lang\<code>.sh` of the management folder (in the manager: *Settings > The site > Add a language...*, which
-also takes the one file of a language, below). Every device takes it at its next report, lists it in its settings as *not signed* and can use it with
-`LANGUAGE=<code>`. A file deleted from the folder goes from the devices too (not with `CONFIG_SIGNED=required`:
-there only a signed file changes the settings).
+Every text of OpenThinRDP is in **one file per language** ([translations/](../translations/), `<code>.txt`, `en.txt`
+the base of all of them): the screens of the devices, the windows of the manager and of OpenThinRDP Assistant, each
+text once. Every program reads the same file and takes the texts it needs; the image has the files as
+`/opt/openthinrdp/lang/<code>.txt`. A line is `key = text`, a text on more lines goes on with the next lines starting
+with `|`, `#` starts a comment; a key left out, or a text left empty, stays English. The device says a text as
+`$L_<key>`.
 
-A language file is read as text and never run. A file from the folder is taken only when it holds nothing but texts;
+A new language, or one you are translating, can be tried without building an image: put the file in
+`config\lang\<code>.txt` of the management folder (in the manager: *Settings > The site > Add a language...*, which
+also gives it to the manager when at least half of the file is translated). Every device takes it at its next report,
+lists it in its settings as *not signed* and can use it with `LANGUAGE=<code>`. A file deleted from the folder goes
+from the devices too (not with `CONFIG_SIGNED=required`: there only a signed file changes the settings).
+
+A language file is read as text and never run. A file from the folder is taken only when it is a language file;
 otherwise it is refused whole, and the reason is in the events of the device (and in the manager):
 
 | Rule | Refused with |
 |---|---|
-| The name: two lowercase letters, not `en` | `the name must be the two letters of the language, as pt.sh` |
-| UTF-8, at most 128 KB, lines of at most 4096 bytes | `not UTF-8 text`, `larger than 128 KB`, `line N is longer than 4096 bytes` |
-| Only `KEY="text"` lines (`L_...` or `V_...`), comments (`#`) and empty lines | `line N is not KEY="text" (looks like a command)` |
-| No `$` and no backtick in a text | `` line N: $ or ` (an attempt to run commands) `` |
-| A `"` inside a text written `\"` | `line N: a " not written as \" (the text would end there)` |
+| The name: two lowercase letters, not `en` | `the name must be the two letters of the language, as pt.txt` |
+| UTF-8, at most 2 MB, lines of at most 4096 bytes | `not UTF-8 text`, `larger than 2 MB`, `line N is longer than 4096 bytes` |
+| Only `key = text` lines, lines starting with `\|` after one, comments (`#`) and empty lines | `line N is not key = text`, `line N goes on a text (\|) with no text before it` |
 | No control characters (a tab is fine) | `line N: a control character` |
-| Markup only `<b>`, `<small>`, `<code>` | `line N: markup <x> not allowed (only <b>, <small>, <code>)` |
-| `L_LANG_NAME="..."`, the name of the language in itself | `the line L_LANG_NAME="..." with the name of the language is missing` |
+| `LANG_NAME = ...`, the name of the language in itself | `the line LANG_NAME = ... with the name of the language is missing` |
 
 Not a reason to refuse it, said in the events: a key this version does not have is ignored (a translation made for
-another version), and a text whose `%s`/`%d` are not as many as in English stays English (a missing `%s` would show
-the wrong value). A language of the image (`de`, `es`, `fr`, `it`, `nl`, `zh`) can be replaced from the folder only by a
-file signed with the key of the site, or by the same text: whoever can write in the folder must not change the
-words of the device's own languages.
+another version), and a text stays English when it would show something else: its `%s`/`%d` not as many as in
+English (a missing `%s` would show the wrong value), any other `%` in a text that has a `%s` or `%d` (write a percent
+sign there as `%%`), or a `<...>` that is not `<b>`, `<small>` or `<code>` where English has none. A language of the
+image (`de`, `es`, `fr`, `it`, `nl`, `zh`) can be replaced from the folder only by a file signed with the key of the
+site, or by the same text: whoever can write in the folder must not change the words of the device's own languages.
 
-**One file per language** ([translations/](../translations/)): `<code>.txt` holds the texts of the devices
-(`[devices]`, `KEY = text`, the same rules once made into `<code>.sh`) and of the manager (`[manager]`, a text on more
-lines goes on with lines that start with `|`). *Settings > The site > Add a language...* of the manager takes it as it
-is: the part of the devices goes to `config\lang\<code>.sh` (checked as above; a language of the image only with the
-key of the site), the part of the manager to its own `lang\` folder. To give a translation to everybody: open a
-*Translation* issue in this repository and drag the `.txt` into it (*Settings > The site > Send to the project* makes
-it from the languages added by hand), or send a pull request with the changed file.
+To give a translation to everybody: open a *Translation* issue in this repository and drag the `.txt` into it
+(*Settings > The site > Send to the project* of the manager gives the languages added by hand), or send a pull request
+with the changed file.
