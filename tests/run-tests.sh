@@ -1947,13 +1947,12 @@ VER=$(tr -d '[:space:]' < /src/VERSION); TOPV=$(sed -n 's/^## \([0-9][0-9.]*\).*
 ok "release: VERSION ($VER) has its dated entry in CHANGELOG.md, and the newest entry ($TOPV) is not older" 'grep -qE "^## ${VER//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" /src/CHANGELOG.md && [ "$(printf "%s\n%s\n" "$VER" "$TOPV" | sort -V | tail -1)" = "$TOPV" ]'
 ok "release: every entry of CHANGELOG.md below the newest one is dated (a release that went out has its day)" '[ -z "$(grep "^## " /src/CHANGELOG.md | tail -n +2 | grep -vE "^## [0-9][0-9.]* \([0-9]{4}-[0-9]{2}-[0-9]{2}(, pre-release)?\)$")" ]'
 # the one file of each language: every key once; a language has only keys of English; two keys never say the same
-# sentence in every language (one text, said where it is needed). The texts of OpenThinRDP Assistant (lower case) join
-# when it reads this file too.
+# sentence in every language (one text, said where it is needed).
 trk(){ grep -oE '^[A-Za-z][A-Za-z0-9_]* =' /src/translations/$1.txt | cut -d' ' -f1; }
 ok "translations: every key once in each file (small or capital letters alike: Windows reads them so), every key of a language one of English" '( for f in /src/translations/*.txt; do l=$(basename $f .txt); [ -z "$(trk $l | sort -f | uniq -di)" ] || { echo "twice in $l: $(trk $l | sort -f | uniq -di | head -3)"; exit 1; }; [ -z "$(comm -13 <(trk en | sort) <(trk $l | sort))" ] || { echo "not in English, $l: $(comm -13 <(trk en | sort) <(trk $l | sort) | head -3)"; exit 1; }; done )'
 trdup(){ ( cd /src/translations && LC_ALL=C awk '
   FNR == 1 { f = FILENAME; k = "" }
-  /^[A-Z][A-Za-z0-9_]* = / { k = $1; T[k] = T[k] "\001" f "=" substr($0, length(k) + 4); next }
+  /^[A-Za-z][A-Za-z0-9_]* = / { k = $1; T[k] = T[k] "\001" f "=" substr($0, length(k) + 4); next }
   /^[ \t]*\|/ { if (k != "") T[k] = T[k] "\n" $0; next }
   { k = "" }
   END { for (k in T) { if (T[k] in S) print S[T[k]], k; S[T[k]] = k } }' en.txt de.txt es.txt fr.txt it.txt nl.txt zh.txt ); }
