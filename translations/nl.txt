@@ -3108,7 +3108,6 @@ Help_UPDATE_HOURS = from-to, e.g. 02-05: an update installs only in these hours 
 ErrHours = {0}: from-to hours, e.g. 02-05
 NavExperience = Experience
 ExpPageNote = How long the sign-ins take, in their phases (broker, VM ready, Windows), and how the sessions go (latency, bandwidth, drops): today, 30 days, each user. Double-click a row: its device.
-LauncherGone = The manager closed before opening (exit code {0}).
 GuardChanged = The files of the manager are not the ones of its release:
   | {0}
   | 

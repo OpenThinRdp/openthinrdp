@@ -3108,7 +3108,6 @@ Help_UPDATE_HOURS = desde-hasta, p. ej. 02-05: una actualización se instala sol
 ErrHours = {0}: horas desde-hasta, p. ej. 02-05
 NavExperience = Experiencia
 ExpPageNote = Cuánto tardan los inicios de sesión, en sus fases (broker, VM lista, Windows), y cómo van las sesiones (latencia, ancho de banda, caídas): hoy, 30 días, cada usuario. Doble clic en una fila: su dispositivo.
-LauncherGone = El gestor se cerró antes de abrirse (código de salida {0}).
 GuardChanged = Los archivos del gestor no son los de su versión:
   | {0}
   | 

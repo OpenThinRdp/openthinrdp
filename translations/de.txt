@@ -3108,7 +3108,6 @@ Help_UPDATE_HOURS = von-bis, z. B. 02-05: Ein Update wird nur in diesen Stunden 
 ErrHours = {0}: Uhrzeiten von-bis, z. B. 02-05
 NavExperience = Erlebnis
 ExpPageNote = Wie lange die Anmeldungen dauern, in ihren Phasen (Broker, VM bereit, Windows), und wie die Sitzungen laufen (Latenz, Bandbreite, Abbrüche): heute, 30 Tage, jeder Benutzer. Doppelklick auf eine Zeile: ihr Gerät.
-LauncherGone = Der Manager wurde vor dem Öffnen beendet (Exitcode {0}).
 GuardChanged = Die Dateien des Managers sind nicht die seines Releases:
   | {0}
   | 

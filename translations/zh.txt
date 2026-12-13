@@ -3108,7 +3108,6 @@ Help_UPDATE_HOURS = 起-止，例如 02-05：更新只在这些小时内安装�
 ErrHours = {0}：起止小时，例如 02-05
 NavExperience = 体验
 ExpPageNote = 登录花了多长时间及各阶段（代理、虚拟机就绪、Windows），会话情况如何（延迟、带宽、中断）：今天、30 天、每个用户。双击一行：查看其设备。
-LauncherGone = 管理器在打开前已关闭（退出代码 {0}）。
 GuardChanged = 管理器的文件与其发布版本中的不一致：
   | {0}
   | 

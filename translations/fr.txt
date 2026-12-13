@@ -3108,7 +3108,6 @@ Help_UPDATE_HOURS = début-fin, ex. 02-05 : une mise à jour ne s'installe que p
 ErrHours = {0} : heures de début-fin, ex. 02-05
 NavExperience = Expérience
 ExpPageNote = Durée des connexions, par phase (broker, VM prête, Windows), et déroulement des sessions (latence, bande passante, interruptions) : aujourd'hui, 30 jours, chaque utilisateur. Double-clic sur une ligne : son appareil.
-LauncherGone = Le gestionnaire s'est fermé avant de s'ouvrir (code de sortie {0}).
 GuardChanged = Les fichiers du gestionnaire ne sont pas ceux de sa version :
   | {0}
   | 

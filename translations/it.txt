@@ -3108,7 +3108,6 @@ Help_UPDATE_HOURS = da-a, es. 02-05: un aggiornamento si installa solo in queste
 ErrHours = {0}: ore da-a, es. 02-05
 NavExperience = Esperienza
 ExpPageNote = Quanto ci mettono gli accessi, nelle loro fasi (broker, VM pronta, Windows), e come vanno le sessioni (latenza, banda, cadute): oggi, 30 giorni, ogni utente. Doppio clic su una riga: la sua postazione.
-LauncherGone = Il gestore si è chiuso prima di aprirsi (codice di uscita {0}).
 GuardChanged = I file del gestore non sono quelli della sua versione:
   | {0}
   | 
