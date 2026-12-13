@@ -1,4 +1,4 @@
-# OpenThinRDP: the texts of the devices and of the manager in English (en). Texts of OpenThinRDP 0.4.4 and of its manager 1.2.3.
+# OpenThinRDP: the texts of the devices and of the manager in English (en). Texts of OpenThinRDP 0.4.4.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. In [manager] a new line inside a text is the next line, starting with |.
@@ -524,6 +524,10 @@ RelNotValid = The LATEST.txt of the release is not valid: nothing copied.
 RelBadSignature = Release {0}: the signature is NOT the one of the project key. Nothing copied: do not use it, and report it in the project security advisories.
 RelNotNewer = Release {0} is not newer than the one already in updates\ ({1}): nothing to do.
 RelBadHash = The package {0} does not match the hash in LATEST.txt (incomplete download?): nothing copied.
+IsoNotRead = Could not read {0}: {1}
+IsoBadHashFile = The hash published with the ISO of {0} is missing or differs from the one GitHub gives: the ISO is not used.
+IsoBadHash = The downloaded {0} does not match its published hash (incomplete download?): deleted.
+IsoCancelled = Download cancelled.
 RelSigChecked = Signature of the project key: checked.
 RelSigNotChecked = Signature not checked here (openthinrdp-release.asc is not next to this tool): every device checks it before installing.
 RelConfirm = Copy release {0} into updates\ of the management folder?
@@ -2956,6 +2960,12 @@ PrivacyText = This manager: anonymous data for the project once a day (its versi
   | Both are Full by default: Settings > Manager sets those of the manager (Full, Errors only, Off), ANON_STATS those of the devices. More: {0}
   | 
   | This notice is shown once.
+AnonAskTitle = Be part of the project
+AnonAskText = We are a young project and we grow thanks to the people who use it. With anonymous usage data you help us understand which features really matter and fix problems sooner. It makes a big difference to us.
+  | 
+  | You can change your mind any time in Settings > Manager.
+  | 
+  | Would you like to contribute?
 JeaBlock = JEA: no administrator rights on the servers
 BtnJea = Set the JEA endpoint
 JeaNote = Infrastructure and Users go through an endpoint on each server that runs only what this manager sends: operators read and run the safe repairs, admins everything, without being administrators of the servers. Custom checks and LAPS never go through it.
@@ -3300,6 +3310,7 @@ HomeInviteLink = Discover OpenThinRDP
 HomeLoading = Loading the data...
 HomeCached = Data from {0}, the last this PC read: being updated...
 HomeCachedOld = Data from {0}: the new reading failed, Infrastructure says why.
+HomeReadIdle = The next reading starts by itself; Refresh reads now.
 HomeDeviceText = Device of {0}: its page says why.
 HomeExpText = Experience: the sign-ins and the sessions of today.
 HomePeriphText = A peripheral required on this device is not connected now.
@@ -4120,7 +4131,7 @@ LangWarnBtn = Change language
 LangTitleTag = (language not signed)
 LangUnsignedTag = {0} (not signed)
 SiteLangAdd = Add a language...
-SiteLangAddHelp = A translation for the devices (a copy of lang/en.sh of OpenThinRDP, for example pt.sh: it goes to config\lang of the management folder and the devices take it at their next check) or for this manager (a copy of lang\en.psd1, for example pt.psd1: it goes to lang\ next to the manager, then choose it in Language of this manager). Each is checked first and shown as not signed. To take one away, delete its file.
+SiteLangAddHelp = A translation for the devices (a copy of lang/en.sh of OpenThinRDP, for example pt.sh: it goes to config\lang of the management folder and the devices take it at their next check) or for this manager (a copy of lang\en.psd1, for example pt.txt: it goes to lang\ next to the manager, then choose it in Language of this manager). Each is checked first and shown as not signed. To take one away, delete its file.
 SiteLangSend = Send to the project...
 SiteLangSendHelp = Your translations added by hand, ready to send: they are put in a .zip, shown in a folder, with the page of a new translation on GitHub (drag the .zip into it). Or send it to openthinrdp@gmail.com.
 LangAddTitle = Add a language
@@ -4129,12 +4140,13 @@ LangFileSame = The texts of the manager in {0} are already these.
 LangFileSameDev = The texts of the devices in {0} are already these.
 LangFileImageSkip = The texts of the devices in {0} are left out: the devices have that language already, and its words change only with their updates or with the key of the site.
 LangFileEmpty = no text in it
-LangFileSection = line {0}: a text before [devices] or [manager]
+LangFileSection = line {0}: a text before [devices], [manager] or [home]
 LangFileDevKey = line {0}: {1} is not a key of the devices (L_... or V_...)
 LangFileCont = line {0} starts with | but follows no text of [manager]
-LangFileLine = line {0} is not KEY = text, a comment (#) or [devices] / [manager]
+LangFileLine = line {0} is not KEY = text, a comment (#) or [devices] / [manager] / [home]
 LangAddRefused = {0} was not added: {1}
-LangAddBadName = the name of the file must be the letters of the language, for example pt.sh or pt.psd1
+LangAddBadName = the name of the file must be the letters of the language, for example pt.sh or pt.txt
+LangAddOld = a language of this manager is now its one file, <xx>.txt (translations of OpenThinRDP): add that one
 LangAddEnglish = English is the base of every language and stays the one of the release
 LangAddUtf8 = the file is not UTF-8 text
 LangAddLine = line {0} is not KEY="text" (it looks like a command)
@@ -4455,3 +4467,193 @@ VerStartGone = The management folder {0} is not there, but this PC keeps version
   | 
   | Create it empty and open the manager? From there it is made again from the latest version (Recreate from the latest version).
 VerBtnRestoreNow = Restore
+NavTools = Tools
+ToolsNote = What the manager makes for this site.
+StickTitle = Installation stick of the site
+StickNote = The official signed OpenThinRDP image of the newest release that has one, with the settings of this site after it: a device started from this stick installs itself and reaches the management folder on its own.
+StickCarries = Besides the image: {0}.
+StickHasFolder = the management folder and its account
+StickHasSite = the site ({0})
+StickHasSsh = the SSH keys of the administrators
+StickHasKey = the update key of the site
+StickHasCa = {0} certificate authorities
+StickShare = Management folder
+StickShareHelp = The share as the devices reach it, \\server\share.
+StickUser = Account
+StickUserHelp = The account the devices read the folder with (DOMAIN\user or user).
+StickPass = Password
+StickPassHelp = Of that account: written only on the stick, never kept by the manager.
+StickDisk = USB stick
+StickDiskHelp = Everything on it is erased. At least 2 GB.
+StickDisksReading = Reading the USB disks...
+StickNoDisk = No USB stick: plug one in, then Read the disks again.
+StickPickDisk = Choose the stick
+StickWrite = Write the stick
+StickDisksAgain = Read the disks again
+StickWhy_boot = it is the disk Windows runs from
+StickWhy_sector = sectors of 4096 bytes are not supported
+StickWhy_small = smaller than 2 GB
+StickWhy_readonly = read only
+StickWhy_number = not usable
+StickNeedShare = A share: \\server\share.
+StickNeedUser = An account: letters, digits and . _ @ \ -
+StickNeedPass = The password of the account.
+StickNeedDisk = Choose a USB stick.
+StickConfirm = Everything on {0} will be erased and the installation stick of this site written on it. Continue?
+StickNoAdmin = Windows did not allow it: writing a stick needs an administrator (the question of Windows was answered no).
+StickNoIso = No release of OpenThinRDP has an image (ISO) to download now.
+StickNoHelper = The writing did not start (no answer from the helper in a minute).
+StickNotOurIso = The image is not one of OpenThinRDP: not written.
+StickTooSmall = The stick is too small for the image and the settings of the site.
+StickDiskChanged = The stick changed after it was chosen (unplugged or another one): nothing written.
+StickIsoChanged = The image changed after it was checked: nothing written.
+StickDone = Stick ready (OpenThinRDP {0}): unplug it and start the device from it.
+StickRunTitle = Stick on {0}
+StickRunTitleVer = Stick on {0}, OpenThinRDP {1}
+StickPhase_release = Looking for the newest image...
+StickPhase_download = Downloading the image
+StickPhase_check = Checking the image
+StickPhase_clear = Emptying the stick
+StickPhase_write = Writing the image
+StickPhase_site = Writing the settings of the site
+StickPhase_mbr = Finishing the stick
+StickPhase_verify = Reading the stick back
+BtnBrowse = Browse...
+WelTitle = Welcome to OpenThinRDP Manager
+WelText = Three steps and your thin clients are ready: the management folder, the site, the installation stick. You can skip at any time and do it later.
+WelStep1 = Step 1 of 3: the management folder
+WelHowNew = Create a new management folder
+WelHowExisting = Use a folder that is already there (point at it again or recover it: what it lacks is added)
+WelHowServers = Only the servers, no thin clients
+WelPath = Folder
+WelPathHelp = A share the thin clients reach (\\server\thinclients) or a folder of this PC.
+WelSkip = Skip
+WelNeedPath = Write the folder, or choose it with Browse.
+WelNotThere = {0} is not there.
+WelNotMade = {0} could not be prepared: {1}
+WelStep2 = Step 2 of 3: the site
+WelStep2Note = What every thin client of this site uses. The PIN and the way users sign in are not part of it: you set them later.
+WelNeedValue = Needed.
+WelTzHelp = Empty: the time zone the device already has.
+WelUpdates = Updates
+WelUpdatesHelp = Where the thin clients take their updates from.
+WelUpdGithub = From GitHub (the official releases)
+WelUpdShare = From the management folder (you release them from the manager)
+WelUpdOff = No automatic updates
+WelBroker = Remote Desktop server or broker
+WelBrokerHelp = The name (or address) the thin clients connect to, with :port when it is not 3389.
+WelDomain = Domain
+WelDomainHelp = The Windows domain of the users (empty: a workgroup).
+WelStep3 = Step 3 of 3: the installation stick
+WelStep3Text = The site is saved. Now plug in a USB stick: the page Tools writes on it the official image with the settings of this site, and every thin client started from it installs itself and joins on its own.
+WelFinish = Finish
+WelMakeStick = Make the stick
+ToolsWelcome = Site wizard
+ToolsWelcomeTip = The welcome steps again: the site and the stick.
+HomeSiteTitle = The site is not set up
+HomeSiteText = Without the site the thin clients know neither where to connect nor how to reach the management folder, and the manager has nothing to check. A few details are enough: the server or broker, the folder as the thin clients see it, its account.
+HomeSiteBtn = Set up the site
+DrTitle = Backup for disaster recovery
+DrCardText = Everything needed for a bare metal recovery, on a disk of one of the hosts or on a share: the VMs (copied where they are, none moves), the certificates of the virtual TPM (without them the VMs do not start elsewhere), the settings of VMs, hosts and cluster, the system of the hosts and the management folder. At the end the disk is taken offline and can be carried away.
+DrButton = Back up...
+DrLast = Last backup started from this PC: {0}, in {1}
+DrNoHosts = No Hyper-V host read by the Health Center yet: open it once and wait for its reading.
+DrReading = Reading the disks of the hosts...
+DrDest = Where
+DrDestDisk = {0}  {1}:  {2}  -  {3} GB free of {4} GB  -  {5}
+DrDestShare = A network share
+DrShareHelp = \\server\share: the computer accounts of the hosts must be allowed to write there.
+DrVms = VMs
+DrOs = The system of the hosts too (Windows Server Backup: bare metal recovery)
+DrOsMissing = Windows Server Backup is missing on {0} (Install-WindowsFeature Windows-Server-Backup, no restart): their system is not copied.
+DrFolder = The management folder too
+DrEject = Take the disk offline at the end (it can then be removed)
+DrWhen = When
+DrWhenAt = At this time (the hosts start by themselves, also with the manager closed)
+DrWhenNow = Now
+DrPass = Password of the certificates (written on the disk next to them)
+DrPassHelp = Who holds the disk already holds the virtual disks of the VMs in clear: the real protection is the disk kept apart and locked away.
+DrPassShort = At least 8 characters.
+DrText = Every host copies its own VMs where they are, through the account of its computer, with a task of its own: it goes on with the manager closed. A disk of a host is shared with the other hosts until the end. The certificates of the virtual TPM and the settings take a few KB: without the certificates the VMs with a virtual TPM do not start elsewhere. The certificates can go somewhere else than the VMs, with their password.
+DrPause = Each VM pauses for about a second while it is copied: whoever is connected to it sees the connection lost and comes back by itself. Better out of hours.
+DrUnread = Hosts that did not answer, left out: {0}
+DrNoSpace = Not enough space on {2}: about {0} GB are needed and {1} GB are free.
+DrConfWhere = Back up to {0}
+DrConfAt = Starts at {0}, by itself on the hosts.
+DrConfNow = Starts now.
+DrConfVms = {0} VMs (about {1} GB)
+DrConfCerts = the certificates of the virtual TPM, the settings of VMs, hosts and cluster
+DrConfOs = the system (bare metal, Windows Server Backup) of: {0}
+DrConfFolder = the management folder
+DrConfEject = at the end the disk is taken offline
+DrConfNote = The VMs stay where they are and keep working. Follow it with Backup log.
+DrSet = The backup is set on the hosts: it starts by itself at the time chosen.
+DrStarted = The backup has started and goes on by itself on the hosts, also with the manager closed: follow it with Backup log.
+HcStep_BackupVolumes = reads its disks
+HcStep_BackupPrepare = prepares the folder and the share on the disk
+DrReadme = OpenThinRDP - backup for disaster recovery, {0}
+  | 
+  | WHAT IS HERE
+  |   <HOST>\                    the VMs of each host, exported by Hyper-V (Import-VM)
+  |   CERTIFICATES-vTPM\<HOST>\  the certificates of the virtual TPM: without them a VM with a vTPM does not start on another host
+  |   SETTINGS\                  the VMs (static MAC, owners, priority, anti-affinity), each host (switches, adapters, addresses), the cluster
+  |   WindowsImageBackup\        at the root of the disk or of the share: the system of each host (Windows Server Backup)
+  |   MANAGEMENT-FOLDER\         the management folder of OpenThinRDP
+  |   backup-<HOST>.log          what each host did
+  | 
+  | {1}
+  | 
+  | BARE METAL RECOVERY
+  |   1. The host: start from the Windows Server installation media, Repair your computer > Troubleshoot >
+  |      System Image Recovery, with the image in WindowsImageBackup. Or install Windows Server with Hyper-V and a
+  |      virtual switch with the same name (SETTINGS\host-<HOST>.txt).
+  |   2. The certificates, before any VM:
+  |        $pw = Read-Host -AsSecureString
+  |        Get-ChildItem CERTIFICATES-vTPM\<HOST>\*.pfx | ForEach-Object {{ Import-PfxCertificate -FilePath $_.FullName -Password $pw -Exportable -CertStoreLocation 'Cert:\LocalMachine\Shielded VM Local Certificates' }}
+  |        Restart-Service vmms
+  |   3. Each VM: Import-VM -Path <the .vmcx file in <HOST>\<VM>\Virtual Machines> -Copy -VhdDestinationPath <folder> -VirtualMachinePath <folder>
+  |      A VM exported WITH its memory (its log says so): Remove-VMSavedState -VMName <VM> before starting it.
+  |   4. The MAC addresses come back as they were (licenses tied to them stay valid). In a TEST next to the VM still
+  |      running, change it, or the two collide. Cluster: Add-ClusterVirtualMachineRole, then owners and priority from SETTINGS.
+DrCerts = The certificates of the virtual TPM (without them the VMs with a virtual TPM do not start elsewhere)
+DrCertsTo = Somewhere else than the VMs (empty = with the VMs)
+DrCertsToHelp = \\server\share: kept apart from the disk of the VMs, with their password next to them. The computer accounts of the hosts must be allowed to write there.
+DrConfSettings = the settings of VMs, hosts and cluster
+DrConfCertsTo = the certificates of the virtual TPM apart, in {0}, with their password
+DrConfNoCerts = NOT the certificates of the virtual TPM: the VMs with a virtual TPM will not start elsewhere
+DrReadmeAway = PFX FILES AND THEIR PASSWORD: not here, kept apart in {0}
+  |   (README-CERTIFICATES.txt there says how to import them).
+DrReadmeNoCerts = CERTIFICATES OF THE VIRTUAL TPM: not copied in this backup.
+  |   The VMs with a virtual TPM start elsewhere only with the certificates of their host, exported apart.
+DrReadmeCerts = OpenThinRDP - certificates of the virtual TPM, backup of {0}
+  | 
+  | The VMs of this backup are in {1}
+  | Here, kept apart from them:
+  |   CERTIFICATES-vTPM\<HOST>\  the certificates of each host (PFX)
+  | 
+  | PASSWORD OF THE PFX FILES: {2}
+  | 
+  | On the new host, before importing any VM:
+  |   $pw = Read-Host -AsSecureString
+  |   Get-ChildItem CERTIFICATES-vTPM\<HOST>\*.pfx | ForEach-Object {{ Import-PfxCertificate -FilePath $_.FullName -Password $pw -Exportable -CertStoreLocation 'Cert:\LocalMachine\Shielded VM Local Certificates' }}
+  |   Restart-Service vmms
+DrReadmePass = PASSWORD OF THE PFX FILES: {0}
+  |   Written here on purpose: who holds this disk already holds the virtual disks of the VMs in clear.
+  |   The real protection is the disk kept apart and locked away.
+DrOsNoWsb = Windows Server Backup missing
+DrWipe = Empty the disk before the backup (everything on it is deleted)
+DrWipeHelp = Now on it: {0}.
+DrWipeEmpty = It is empty now.
+DrWipeMore = and {0} more
+DrNoSpaceWipe = Tick "Empty the disk" to delete what is on it first: it holds {0} GB in all.
+DrConfWipe = FIRST {0} is emptied: everything on it is deleted. {1}
+HcLim_DrDays = Backup for disaster recovery: remind after (days, 0 = never)
+HcT_DrOld = Backup for disaster recovery too old
+HcX_DrOld = The last good one was at {0} ({1} days ago), in {2}.
+HcW_DrOld = Tools > Backup for disaster recovery: the VMs, the certificates of the virtual TPM and the system of this host, to start again after a failure. The days are in the limits of the Health Center (DrDays).
+HcT_DrNever = No backup for disaster recovery
+HcX_DrNever = No good backup for disaster recovery is recorded on this host (the reminder comes every {0} days).
+HcW_DrNever = Tools > Backup for disaster recovery. Not wanted: DrDays=0 in the limits of the Health Center.
+HcT_DrFailed = The last backup for disaster recovery had errors
+HcX_DrFailed = At {0}: {1}
+HcW_DrFailed = Its log (backup-<host>.log, next to the backup) says what is missing: run it again once fixed.

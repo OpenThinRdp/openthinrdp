@@ -1,4 +1,4 @@
-# OpenThinRDP: the texts of the devices and of the manager in Deutsch (de). Texts of OpenThinRDP 0.4.4 and of its manager 1.2.3.
+# OpenThinRDP: the texts of the devices and of the manager in Deutsch (de). Texts of OpenThinRDP 0.4.4.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. In [manager] a new line inside a text is the next line, starting with |.
@@ -524,6 +524,10 @@ RelNotValid = Die LATEST.txt des Releases ist ungültig: nichts kopiert.
 RelBadSignature = Release {0}: Die Signatur stammt NICHT vom Projektschlüssel. Nichts kopiert: Verwenden Sie es nicht und melden Sie es in den Sicherheitshinweisen (Security Advisories) des Projekts.
 RelNotNewer = Release {0} ist nicht neuer als das bereits in updates\ vorhandene ({1}): nichts zu tun.
 RelBadHash = Das Paket {0} passt nicht zum Hash in LATEST.txt (Download unvollständig?): nichts kopiert.
+IsoNotRead = {0} konnte nicht gelesen werden: {1}
+IsoBadHashFile = Der mit der ISO von {0} veröffentlichte Hash fehlt oder weicht von dem bei GitHub ab: die ISO wird nicht verwendet.
+IsoBadHash = Die heruntergeladene Datei {0} passt nicht zu ihrem veröffentlichten Hash (Download unvollständig?): gelöscht.
+IsoCancelled = Download abgebrochen.
 RelSigChecked = Signatur des Projektschlüssels: geprüft.
 RelSigNotChecked = Signatur hier nicht geprüft (openthinrdp-release.asc liegt nicht neben diesem Programm): Jedes Gerät prüft sie vor der Installation.
 RelConfirm = Release {0} nach updates\ im Verwaltungsordner kopieren?
@@ -2956,6 +2960,12 @@ PrivacyText = Dieser Manager: einmal am Tag anonyme Daten für das Projekt (sein
   | Beide stehen standardmäßig auf Vollständig: Einstellungen > Manager legt die des Managers fest (Vollständig, Nur Fehler, Aus), ANON_STATS die der Geräte. Mehr: {0}
   | 
   | Dieser Hinweis wird einmal angezeigt.
+AnonAskTitle = Werden Sie Teil des Projekts
+AnonAskText = Wir sind ein junges Projekt und wachsen dank der Menschen, die es nutzen. Mit anonymen Nutzungsdaten helfen Sie uns zu verstehen, welche Funktionen wirklich gebraucht werden, und Probleme schneller zu beheben. Für uns macht das einen großen Unterschied.
+  | 
+  | Sie können das jederzeit unter Einstellungen > Manager ändern.
+  | 
+  | Möchten Sie beitragen?
 JeaBlock = JEA: keine Administratorrechte auf den Servern
 BtnJea = JEA-Endpunkt einrichten
 JeaNote = Infrastruktur und Benutzer laufen über einen Endpunkt auf jedem Server, der nur ausführt, was dieser Manager sendet: Operatoren lesen und führen die sicheren Reparaturen aus, Administratoren alles, ohne Administratoren der Server zu sein. Eigene Prüfungen und LAPS laufen nie darüber.
@@ -3300,6 +3310,7 @@ HomeInviteLink = OpenThinRDP entdecken
 HomeLoading = Die Daten werden geladen...
 HomeCached = Daten von {0}, die zuletzt von diesem PC gelesenen: werden aktualisiert...
 HomeCachedOld = Daten von {0}: Die neue Messung ist gescheitert, Infrastruktur sagt warum.
+HomeReadIdle = Die nächste Lesung startet von selbst; Aktualisieren liest sofort.
 HomeDeviceText = Gerät von {0}: Seine Seite sagt warum.
 HomeExpText = Erlebnis: die Anmeldungen und die Sitzungen von heute.
 HomePeriphText = Ein auf diesem Gerät erforderliches Peripheriegerät ist gerade nicht angeschlossen.
@@ -4120,7 +4131,7 @@ LangWarnBtn = Sprache ändern
 LangTitleTag = (Sprache nicht signiert)
 LangUnsignedTag = {0} (nicht signiert)
 SiteLangAdd = Sprache hinzufügen...
-SiteLangAddHelp = Eine Übersetzung für die Geräte (eine Kopie von lang/en.sh von OpenThinRDP, zum Beispiel pt.sh: Sie kommt nach config\lang des Verwaltungsordners, und die Geräte übernehmen sie bei ihrer nächsten Prüfung) oder für diesen Manager (eine Kopie von lang\en.psd1, zum Beispiel pt.psd1: Sie kommt nach lang\ neben dem Manager; dann unter Sprache dieses Managers wählen). Jede wird vorher geprüft und als nicht signiert angezeigt. Zum Entfernen die Datei löschen.
+SiteLangAddHelp = Eine Übersetzung für die Geräte (eine Kopie von lang/en.sh von OpenThinRDP, zum Beispiel pt.sh: Sie kommt nach config\lang des Verwaltungsordners, und die Geräte übernehmen sie bei ihrer nächsten Prüfung) oder für diesen Manager (eine Kopie von lang\en.psd1, zum Beispiel pt.txt: Sie kommt nach lang\ neben dem Manager; dann unter Sprache dieses Managers wählen). Jede wird vorher geprüft und als nicht signiert angezeigt. Zum Entfernen die Datei löschen.
 SiteLangSend = An das Projekt senden...
 SiteLangSendHelp = Ihre von Hand hinzugefügten Übersetzungen, bereit zum Senden: Sie kommen in eine .zip-Datei, die in einem Ordner angezeigt wird, zusammen mit der Seite einer neuen Übersetzung auf GitHub (die .zip-Datei hineinziehen). Oder senden Sie sie an openthinrdp@gmail.com.
 LangAddTitle = Sprache hinzufügen
@@ -4129,12 +4140,13 @@ LangFileSame = Die Texte des Managers in {0} sind bereits diese.
 LangFileSameDev = Die Gerätetexte in {0} sind bereits diese.
 LangFileImageSkip = Die Gerätetexte in {0} werden ausgelassen: Die Geräte haben diese Sprache bereits, und ihre Wörter ändern sich nur mit ihren Updates oder mit dem Schlüssel des Standorts.
 LangFileEmpty = enthält keinen Text
-LangFileSection = Zeile {0}: ein Text vor [devices] oder [manager]
+LangFileSection = Zeile {0}: ein Text vor [devices], [manager] oder [home]
 LangFileDevKey = Zeile {0}: {1} ist kein Schlüssel der Geräte (L_... oder V_...)
 LangFileCont = Zeile {0} beginnt mit |, folgt aber keinem Text aus [manager]
-LangFileLine = Zeile {0} ist weder SCHLÜSSEL = Text noch ein Kommentar (#) noch [devices] / [manager]
+LangFileLine = Zeile {0} ist weder SCHLÜSSEL = Text noch ein Kommentar (#) noch [devices] / [manager] / [home]
 LangAddRefused = {0} wurde nicht hinzugefügt: {1}
-LangAddBadName = der Dateiname müssen die Buchstaben der Sprache sein, zum Beispiel pt.sh oder pt.psd1
+LangAddBadName = der Dateiname müssen die Buchstaben der Sprache sein, zum Beispiel pt.sh oder pt.txt
+LangAddOld = eine Sprache dieses Managers ist jetzt ihre eine Datei, <xx>.txt (translations von OpenThinRDP): fügen Sie diese hinzu
 LangAddEnglish = Englisch ist die Grundlage jeder Sprache und bleibt die der Version
 LangAddUtf8 = die Datei ist kein UTF-8-Text
 LangAddLine = Zeile {0} ist kein SCHLÜSSEL="Text" (sieht aus wie ein Befehl)
@@ -4455,3 +4467,193 @@ VerStartGone = Der Verwaltungsordner {0} ist nicht da, aber dieser PC bewahrt Ve
   | 
   | Ihn leer anlegen und den Manager öffnen? Dort wird er aus der neuesten Version wiederhergestellt (Aus der neuesten Version wiederherstellen).
 VerBtnRestoreNow = Wiederherstellen
+NavTools = Werkzeuge
+ToolsNote = Was der Manager für diesen Standort erstellt.
+StickTitle = Installations-Stick des Standorts
+StickNote = Das offizielle signierte OpenThinRDP-Abbild der neuesten Version, die eines hat, dahinter die Einstellungen dieses Standorts: ein von diesem Stick gestartetes Gerät installiert sich und erreicht den Verwaltungsordner von selbst.
+StickCarries = Neben dem Abbild: {0}.
+StickHasFolder = der Verwaltungsordner und sein Konto
+StickHasSite = der Standort ({0})
+StickHasSsh = die SSH-Schlüssel der Administratoren
+StickHasKey = der Update-Schlüssel des Standorts
+StickHasCa = {0} Zertifizierungsstellen
+StickShare = Verwaltungsordner
+StickShareHelp = Die Freigabe, wie die Geräte sie erreichen, \\server\freigabe.
+StickUser = Konto
+StickUserHelp = Mit dem die Geräte den Ordner lesen (DOMÄNE\benutzer oder benutzer).
+StickPass = Passwort
+StickPassHelp = Dieses Kontos: nur auf den Stick geschrieben, der Manager speichert es nie.
+StickDisk = USB-Stick
+StickDiskHelp = Alles darauf wird gelöscht. Mindestens 2 GB.
+StickDisksReading = USB-Datenträger werden gelesen...
+StickNoDisk = Kein USB-Stick: einen einstecken, dann Datenträger neu lesen.
+StickPickDisk = Stick wählen
+StickWrite = Stick schreiben
+StickDisksAgain = Datenträger neu lesen
+StickWhy_boot = es ist der Datenträger, von dem Windows läuft
+StickWhy_sector = Sektoren mit 4096 Byte werden nicht unterstützt
+StickWhy_small = kleiner als 2 GB
+StickWhy_readonly = schreibgeschützt
+StickWhy_number = nicht verwendbar
+StickNeedShare = Eine Freigabe: \\server\freigabe.
+StickNeedUser = Ein Konto: Buchstaben, Ziffern und . _ @ \ -
+StickNeedPass = Das Passwort des Kontos.
+StickNeedDisk = Einen USB-Stick wählen.
+StickConfirm = Alles auf {0} wird gelöscht und der Installations-Stick dieses Standorts darauf geschrieben. Fortfahren?
+StickNoAdmin = Windows hat es nicht erlaubt: zum Schreiben eines Sticks braucht es einen Administrator (die Frage von Windows wurde mit Nein beantwortet).
+StickNoIso = Keine Version von OpenThinRDP hat derzeit ein Abbild (ISO) zum Herunterladen.
+StickNoHelper = Das Schreiben hat nicht begonnen (keine Antwort des Helfers in einer Minute).
+StickNotOurIso = Das Abbild ist keines von OpenThinRDP: nicht geschrieben.
+StickTooSmall = Der Stick ist zu klein für das Abbild und die Einstellungen des Standorts.
+StickDiskChanged = Der Stick hat sich nach der Auswahl geändert (abgezogen oder ein anderer): nichts geschrieben.
+StickIsoChanged = Das Abbild hat sich nach der Prüfung geändert: nichts geschrieben.
+StickDone = Stick fertig (OpenThinRDP {0}): abziehen und das Gerät davon starten.
+StickRunTitle = Stick auf {0}
+StickRunTitleVer = Stick auf {0}, OpenThinRDP {1}
+StickPhase_release = Neuestes Abbild wird gesucht...
+StickPhase_download = Abbild wird heruntergeladen
+StickPhase_check = Abbild wird geprüft
+StickPhase_clear = Stick wird geleert
+StickPhase_write = Abbild wird geschrieben
+StickPhase_site = Einstellungen des Standorts werden geschrieben
+StickPhase_mbr = Stick wird abgeschlossen
+StickPhase_verify = Stick wird zurückgelesen
+BtnBrowse = Durchsuchen...
+WelTitle = Willkommen bei OpenThinRDP Manager
+WelText = Drei Schritte und Ihre Thin Clients sind bereit: der Verwaltungsordner, der Standort, der Installations-Stick. Sie können jederzeit überspringen und es später tun.
+WelStep1 = Schritt 1 von 3: der Verwaltungsordner
+WelHowNew = Einen neuen Verwaltungsordner anlegen
+WelHowExisting = Einen vorhandenen Ordner verwenden (neu verweisen oder wiederherstellen: was fehlt, wird ergänzt)
+WelHowServers = Nur die Server, keine Thin Clients
+WelPath = Ordner
+WelPathHelp = Eine Freigabe, die die Thin Clients erreichen (\\server\thinclients), oder ein Ordner dieses PCs.
+WelSkip = Überspringen
+WelNeedPath = Den Ordner eingeben oder mit Durchsuchen wählen.
+WelNotThere = {0} ist nicht vorhanden.
+WelNotMade = {0} konnte nicht vorbereitet werden: {1}
+WelStep2 = Schritt 2 von 3: der Standort
+WelStep2Note = Was jeder Thin Client dieses Standorts verwendet. Die PIN und die Art der Anmeldung gehören nicht dazu: sie werden später eingestellt.
+WelNeedValue = Erforderlich.
+WelTzHelp = Leer: die Zeitzone, die das Gerät bereits hat.
+WelUpdates = Updates
+WelUpdatesHelp = Woher die Thin Clients ihre Updates beziehen.
+WelUpdGithub = Von GitHub (die offiziellen Versionen)
+WelUpdShare = Aus dem Verwaltungsordner (Sie geben sie im Manager frei)
+WelUpdOff = Keine automatischen Updates
+WelBroker = Remotedesktop-Server oder Broker
+WelBrokerHelp = Der Name (oder die Adresse), mit dem sich die Thin Clients verbinden, mit :Port, wenn nicht 3389.
+WelDomain = Domäne
+WelDomainHelp = Die Windows-Domäne der Benutzer (leer: Arbeitsgruppe).
+WelStep3 = Schritt 3 von 3: der Installations-Stick
+WelStep3Text = Der Standort ist gespeichert. Stecken Sie jetzt einen USB-Stick ein: die Seite Werkzeuge schreibt das offizielle Abbild mit den Einstellungen dieses Standorts darauf, und jeder davon gestartete Thin Client installiert sich und verbindet sich von selbst.
+WelFinish = Fertig
+WelMakeStick = Stick erstellen
+ToolsWelcome = Standort-Assistent
+ToolsWelcomeTip = Die Willkommensschritte erneut: der Standort und der Stick.
+HomeSiteTitle = Der Standort ist nicht eingerichtet
+HomeSiteText = Ohne Standort wissen die Thin Clients weder, wohin sie sich verbinden, noch wie sie den Verwaltungsordner erreichen, und der Manager hat nichts zu prüfen. Wenige Angaben genügen: der Server oder Broker, der Ordner, wie die Thin Clients ihn sehen, sein Konto.
+HomeSiteBtn = Standort einrichten
+DrTitle = Sicherung für die Notfallwiederherstellung
+DrCardText = Alles, was für eine Bare-Metal-Wiederherstellung nötig ist, auf einem Datenträger eines der Hosts oder auf einer Freigabe: die VMs (dort kopiert, wo sie sind, keine wird verschoben), die Zertifikate des virtuellen TPM (ohne sie starten die VMs anderswo nicht), die Einstellungen von VMs, Hosts und Cluster, das System der Hosts und der Verwaltungsordner. Am Ende wird der Datenträger offline geschaltet und kann mitgenommen werden.
+DrButton = Sichern...
+DrLast = Letzte von diesem PC gestartete Sicherung: {0}, in {1}
+DrNoHosts = Das Integritätscenter hat noch keinen Hyper-V-Host gelesen: einmal öffnen und die Lesung abwarten.
+DrReading = Die Datenträger der Hosts werden gelesen...
+DrDest = Wohin
+DrDestDisk = {0}  {1}:  {2}  ·  {3} GB frei von {4} GB  ·  {5}
+DrDestShare = Eine Netzwerkfreigabe
+DrShareHelp = \\server\freigabe: die Computerkonten der Hosts müssen dort schreiben dürfen.
+DrVms = VMs
+DrOs = Auch das System der Hosts (Windows Server-Sicherung: Bare-Metal-Wiederherstellung)
+DrOsMissing = Die Windows Server-Sicherung fehlt auf {0} (Install-WindowsFeature Windows-Server-Backup, ohne Neustart): deren System wird nicht kopiert.
+DrFolder = Auch den Verwaltungsordner
+DrEject = Datenträger am Ende offline schalten (danach entnehmbar)
+DrWhen = Wann
+DrWhenAt = Zu dieser Zeit (die Hosts starten von selbst, auch bei geschlossenem Manager)
+DrWhenNow = Jetzt
+DrPass = Kennwort der Zertifikate (auf dem Datenträger neben ihnen notiert)
+DrPassHelp = Wer den Datenträger hat, hat die virtuellen Festplatten der VMs bereits im Klartext: der echte Schutz ist der getrennte, verschlossene Datenträger.
+DrPassShort = Mindestens 8 Zeichen.
+DrText = Jeder Host kopiert seine VMs dort, wo sie sind, mit dem Konto seines Computers und einer eigenen Aufgabe: sie läuft auch bei geschlossenem Manager weiter. Ein Datenträger eines Hosts wird bis zum Ende für die anderen Hosts freigegeben. Die Zertifikate des virtuellen TPM und die Einstellungen sind wenige KB groß: ohne die Zertifikate starten VMs mit virtuellem TPM anderswo nicht. Die Zertifikate können an einen anderen Ort als die VMs, mit ihrem Kennwort.
+DrPause = Jede VM hält beim Kopieren etwa eine Sekunde an: wer verbunden ist, sieht Verbindung verloren und kommt von selbst zurück. Besser außerhalb der Arbeitszeit.
+DrUnread = Hosts ohne Antwort, ausgelassen: {0}
+DrNoSpace = Nicht genug Platz auf {2}: etwa {0} GB nötig, {1} GB frei.
+DrConfWhere = Sicherung nach {0}
+DrConfAt = Startet um {0}, von selbst auf den Hosts.
+DrConfNow = Startet jetzt.
+DrConfVms = {0} VMs (etwa {1} GB)
+DrConfCerts = die Zertifikate des virtuellen TPM, die Einstellungen von VMs, Hosts und Cluster
+DrConfOs = das System (Bare Metal, Windows Server-Sicherung) von: {0}
+DrConfFolder = der Verwaltungsordner
+DrConfEject = am Ende wird der Datenträger offline geschaltet
+DrConfNote = Die VMs bleiben, wo sie sind, und arbeiten weiter. Mit Sicherungsprotokoll verfolgen.
+DrSet = Die Sicherung ist auf den Hosts eingerichtet: sie startet von selbst zur gewählten Zeit.
+DrStarted = Die Sicherung läuft und geht auf den Hosts von selbst weiter, auch bei geschlossenem Manager: mit Sicherungsprotokoll verfolgen.
+HcStep_BackupVolumes = liest seine Datenträger
+HcStep_BackupPrepare = bereitet Ordner und Freigabe auf dem Datenträger vor
+DrReadme = OpenThinRDP - Sicherung für die Notfallwiederherstellung, {0}
+  | 
+  | WAS HIER LIEGT
+  |   <HOST>\                    die VMs jedes Hosts, von Hyper-V exportiert (Import-VM)
+  |   CERTIFICATES-vTPM\<HOST>\  die Zertifikate des virtuellen TPM: ohne sie startet eine VM mit vTPM auf keinem anderen Host
+  |   SETTINGS\                  die VMs (statische MAC, bevorzugte Besitzer, Priorität, Anti-Affinität), jeder Host (Switches, Adapter, Adressen), der Cluster
+  |   WindowsImageBackup\        im Stamm des Datenträgers oder der Freigabe: das System jedes Hosts (Windows Server-Sicherung)
+  |   MANAGEMENT-FOLDER\         der Verwaltungsordner von OpenThinRDP
+  |   backup-<HOST>.log          was jeder Host getan hat
+  | 
+  | {1}
+  | 
+  | BARE-METAL-WIEDERHERSTELLUNG
+  |   1. Der Host: vom Windows Server-Installationsmedium starten, Computerreparaturoptionen > Problembehandlung >
+  |      Systemimage-Wiederherstellung, mit dem Image in WindowsImageBackup. Oder Windows Server mit Hyper-V und einem
+  |      virtuellen Switch gleichen Namens installieren (SETTINGS\host-<HOST>.txt).
+  |   2. Die Zertifikate, vor jeder VM:
+  |        $pw = Read-Host -AsSecureString
+  |        Get-ChildItem CERTIFICATES-vTPM\<HOST>\*.pfx | ForEach-Object {{ Import-PfxCertificate -FilePath $_.FullName -Password $pw -Exportable -CertStoreLocation 'Cert:\LocalMachine\Shielded VM Local Certificates' }}
+  |        Restart-Service vmms
+  |   3. Jede VM: Import-VM -Path <die .vmcx-Datei in <HOST>\<VM>\Virtual Machines> -Copy -VhdDestinationPath <Ordner> -VirtualMachinePath <Ordner>
+  |      Eine MIT Arbeitsspeicher exportierte VM (ihr Protokoll sagt es): vor dem Start Remove-VMSavedState -VMName <VM>.
+  |   4. Die MAC-Adressen kommen wie vorher zurück (daran gebundene Lizenzen bleiben gültig). Bei einem TEST neben der
+  |      laufenden VM ändern, sonst kollidieren beide. Cluster: Add-ClusterVirtualMachineRole, dann Besitzer und Priorität aus SETTINGS.
+DrCerts = Die Zertifikate des virtuellen TPM (ohne sie starten VMs mit virtuellem TPM anderswo nicht)
+DrCertsTo = An einem anderen Ort als die VMs (leer = bei den VMs)
+DrCertsToHelp = \\server\freigabe: getrennt vom Datenträger der VMs, mit ihrem Kennwort daneben. Die Computerkonten der Hosts müssen dort schreiben dürfen.
+DrConfSettings = die Einstellungen von VMs, Hosts und Cluster
+DrConfCertsTo = die Zertifikate des virtuellen TPM getrennt, in {0}, mit ihrem Kennwort
+DrConfNoCerts = NICHT die Zertifikate des virtuellen TPM: VMs mit virtuellem TPM starten anderswo nicht
+DrReadmeAway = PFX-DATEIEN UND IHR KENNWORT: nicht hier, getrennt aufbewahrt in {0}
+  |   (README-CERTIFICATES.txt dort erklärt den Import).
+DrReadmeNoCerts = ZERTIFIKATE DES VIRTUELLEN TPM: in dieser Sicherung nicht kopiert.
+  |   VMs mit virtuellem TPM starten anderswo nur mit den Zertifikaten ihres Hosts, getrennt exportiert.
+DrReadmeCerts = OpenThinRDP - Zertifikate des virtuellen TPM, Sicherung vom {0}
+  | 
+  | Die VMs dieser Sicherung liegen in {1}
+  | Hier, getrennt davon:
+  |   CERTIFICATES-vTPM\<HOST>\  die Zertifikate jedes Hosts (PFX)
+  | 
+  | KENNWORT DER PFX-DATEIEN: {2}
+  | 
+  | Auf dem neuen Host, vor dem Import einer VM:
+  |   $pw = Read-Host -AsSecureString
+  |   Get-ChildItem CERTIFICATES-vTPM\<HOST>\*.pfx | ForEach-Object {{ Import-PfxCertificate -FilePath $_.FullName -Password $pw -Exportable -CertStoreLocation 'Cert:\LocalMachine\Shielded VM Local Certificates' }}
+  |   Restart-Service vmms
+DrReadmePass = KENNWORT DER PFX-DATEIEN: {0}
+  |   Absichtlich hier notiert: wer diesen Datenträger hat, hat die virtuellen Festplatten der VMs bereits im Klartext.
+  |   Der echte Schutz ist der getrennte, verschlossene Datenträger.
+DrOsNoWsb = Windows Server-Sicherung fehlt
+DrWipe = Datenträger vor der Sicherung leeren (alles darauf wird gelöscht)
+DrWipeHelp = Jetzt darauf: {0}.
+DrWipeEmpty = Er ist jetzt leer.
+DrWipeMore = und {0} weitere
+DrNoSpaceWipe = Hake "Datenträger leeren" an, um zuerst zu löschen, was darauf liegt: insgesamt hat er {0} GB.
+DrConfWipe = ZUERST wird {0} geleert: alles darauf wird gelöscht. {1}
+HcLim_DrDays = Sicherung für die Notfallwiederherstellung: erinnern nach (Tage, 0 = nie)
+HcT_DrOld = Sicherung für die Notfallwiederherstellung zu alt
+HcX_DrOld = Die letzte erfolgreiche war am {0} (vor {1} Tagen), in {2}.
+HcW_DrOld = Tools > Sicherung für die Notfallwiederherstellung: die VMs, die Zertifikate des virtuellen TPM und das System dieses Hosts, um nach einem Ausfall neu zu starten. Die Tage stehen in den Grenzwerten des Health Centers (DrDays).
+HcT_DrNever = Keine Sicherung für die Notfallwiederherstellung
+HcX_DrNever = Auf diesem Host ist keine erfolgreiche Sicherung für die Notfallwiederherstellung verzeichnet (die Erinnerung kommt alle {0} Tage).
+HcW_DrNever = Tools > Sicherung für die Notfallwiederherstellung. Nicht gewünscht: DrDays=0 in den Grenzwerten des Health Centers.
+HcT_DrFailed = Die letzte Sicherung für die Notfallwiederherstellung hatte Fehler
+HcX_DrFailed = Am {0}: {1}
+HcW_DrFailed = Ihr Protokoll (backup-<host>.log, neben der Sicherung) sagt, was fehlt: nach der Korrektur erneut ausführen.
