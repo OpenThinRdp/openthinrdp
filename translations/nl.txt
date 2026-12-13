@@ -3674,6 +3674,7 @@ SessNone = Er is verder niemand verbonden.
 WebSignOut = Afmelden
 WebAtPcOnly = Dit opent een programma op de pc van de manager: gebruik het vanuit het venster van de manager op die pc.
 WebServiceGone = De service van de manager op deze pc is gestopt: open de manager zo dadelijk opnieuw.
+WebPipeTaken = De service van de beheerder draait op deze pc, maar het kanaal met de vensters is bezet door een ander programma: {0}. De service neemt het terug zodra dat programma sluit (sluit het, of start de pc opnieuw). Intussen een eigen beheerder op deze pc openen, zonder de service?
 SvcBlock = Service
 SvcNoteOff = Niet geïnstalleerd. Geïnstalleerd start de manager met Windows onder een eigen account: hij leest de servers en verstuurt de meldingen zonder dat iemand is aangemeld, en hij opent in een browser van het interne netwerk (https). De vensters van deze pc en de browsers vragen altijd om aan te melden. Er is persoonlijke toegang nodig (Instellingen > Beveiliging).
 SvcInstall = Service installeren

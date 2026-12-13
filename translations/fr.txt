@@ -3674,6 +3674,7 @@ SessNone = Personne d'autre n'est connecté.
 WebSignOut = Se déconnecter
 WebAtPcOnly = Ceci ouvre un programme sur le PC du gestionnaire : utilisez-le depuis la fenêtre du gestionnaire sur ce PC.
 WebServiceGone = Le service du gestionnaire sur ce PC s'est arrêté : rouvrez le gestionnaire dans un instant.
+WebPipeTaken = Le service du gestionnaire tourne sur ce PC, mais son canal avec les fenêtres est occupé par un autre programme : {0}. Le service le reprend dès que ce programme se ferme (fermez-le, ou redémarrez le PC). Ouvrir en attendant un gestionnaire à part sur ce PC, sans le service ?
 SvcBlock = Service
 SvcNoteOff = Non installé. Installé, le gestionnaire démarre avec Windows sous un compte à lui : il lit les serveurs et envoie les avis sans personne de connecté, et il s'ouvre dans un navigateur du réseau interne (https). Les fenêtres de ce PC et les navigateurs demandent toujours la connexion. Il faut l'accès personnel (Paramètres > Sécurité).
 SvcInstall = Installer le service

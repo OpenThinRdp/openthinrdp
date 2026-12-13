@@ -3674,6 +3674,7 @@ SessNone = Nessun altro è collegato.
 WebSignOut = Esci
 WebAtPcOnly = Questo apre un programma sul PC del gestore: usalo dalla finestra del gestore su quel PC.
 WebServiceGone = Il servizio del gestore su questo PC si è fermato: riapri il gestore tra un momento.
+WebPipeTaken = Il servizio del gestore gira su questo PC, ma il suo canale con le finestre è occupato da un altro programma: {0}. Il servizio lo riprende appena quel programma si chiude (chiudilo, o riavvia il PC). Aprire intanto un gestore a sé su questo PC, senza il servizio?
 SvcBlock = Servizio
 SvcNoteOff = Non installato. Installato, il gestore parte con Windows con un account suo: legge i server e manda gli avvisi senza nessuno collegato, e si apre in un browser della rete interna (https). Le finestre di questo PC e i browser chiedono sempre l'accesso. Serve l'accesso personale (Impostazioni > Sicurezza).
 SvcInstall = Installa il servizio
