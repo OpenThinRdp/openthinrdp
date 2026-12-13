@@ -1,10 +1,9 @@
-# OpenThinRDP: the texts of the devices and of the manager in Français (fr). Texts of OpenThinRDP 0.4.4.
+# OpenThinRDP: every text in Français (fr), each once, for every program: the devices, OpenThinRDP Manager,
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.4.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
-# English. In [manager] a new line inside a text is the next line, starting with |.
+# English. A text on more lines goes on with the next lines, starting with |.
 # Send it back as it is: drag this .txt into a Translation issue of OpenThinRDP on GitHub, or a pull request.
-
-[devices]
 L_LANG_NAME = Français
 L_LANG_UNSIGNED = %s (non signée)
 L_LOGIN_HEADING = Connexion au bureau distant
@@ -459,8 +458,6 @@ L_DX_RDPOFF = %s répond sur le réseau, mais pas sur le port Bureau à distance
 L_DX_FAR = %s ne répond pas sur le port %s depuis ce réseau : appareil éteint ou inaccessible depuis ici.
 L_C_MSACCOUNT = Avec un compte Microsoft, saisissez l’adresse e-mail du compte et son mot de passe : le code PIN Windows Hello n’est pas accepté pour le Bureau à distance. Sous Windows 11, l’option autorisant uniquement Windows Hello pour les comptes Microsoft (Paramètres › Comptes › Options de connexion) doit être désactivée.
 L_HX_TOOL = Le plus simple : sur le PC, ouvrez openthinrdp.github.io/pc et téléchargez « Prepare the PC ». Cet outil vérifie et corrige tout automatiquement et indique quoi saisir ici.\n\nOu manuellement :
-
-[manager]
 WindowTitle = OpenThinRDP Manager - {0}
 TabDevices = Appareils
 BtnRefresh = Actualiser
@@ -4137,13 +4134,12 @@ SiteLangSendHelp = Vos traductions ajoutées à la main, prêtes à envoyer : el
 LangAddTitle = Ajouter une langue
 LangAddFilter = Langues (*.txt, *.sh, *.psd1)|*.txt;*.sh;*.psd1
 LangFileSame = Les textes du gestionnaire dans {0} sont déjà ceux-ci.
+LangFileFewMgr = {0} : moins de la moitié des textes du gestionnaire est traduite, ce n'est donc pas une de ses langues (les appareils prennent quand même leurs textes).
 LangFileSameDev = Les textes des appareils en {0} sont déjà ceux-ci.
 LangFileImageSkip = Les textes des appareils dans {0} sont ignorés : les appareils ont déjà cette langue, et ses mots ne changent qu'avec leurs mises à jour ou avec la clé du site.
 LangFileEmpty = aucun texte dedans
-LangFileSection = ligne {0} : un texte avant [devices], [manager] ou [home]
-LangFileDevKey = ligne {0} : {1} n'est pas une clé des appareils (L_... ou V_...)
 LangFileCont = la ligne {0} commence par | mais ne suit aucun texte de [manager]
-LangFileLine = la ligne {0} n'est pas CLÉ = texte, un commentaire (#) ou [devices] / [manager] / [home]
+LangFileLine = la ligne {0} n'est ni CLÉ = texte ni un commentaire (#)
 LangAddRefused = {0} n'a pas été ajouté : {1}
 LangAddBadName = le nom du fichier doit être les lettres de la langue, par exemple pt.sh ou pt.txt
 LangAddOld = une langue de ce gestionnaire est désormais son fichier unique, <xx>.txt (translations d'OpenThinRDP) : ajoutez celui-ci
@@ -4504,7 +4500,7 @@ StickNoAdmin = Windows ne l'a pas permis : écrire une clé demande un administr
 StickNoIso = Aucune version d'OpenThinRDP n'a pour l'instant d'image (ISO) à télécharger.
 StickNoHelper = L'écriture n'a pas commencé (aucune réponse de l'assistant en une minute).
 StickNotOurIso = L'image n'est pas une image OpenThinRDP : non écrite.
-StickTooSmall = La clé est trop petite pour l'image et les réglages du site.
+StickTooSmall = La clé est trop petite pour l'image et les paramètres.
 StickDiskChanged = La clé a changé après avoir été choisie (retirée ou une autre) : rien n'a été écrit.
 StickIsoChanged = L'image a changé après sa vérification : rien n'a été écrit.
 StickDone = Clé prête (OpenThinRDP {0}) : retirez-la et démarrez l'appareil depuis elle.
@@ -4515,7 +4511,7 @@ StickPhase_download = Téléchargement de l'image
 StickPhase_check = Vérification de l'image
 StickPhase_clear = Vidage de la clé
 StickPhase_write = Écriture de l'image
-StickPhase_site = Écriture des réglages du site
+StickPhase_site = Écriture des paramètres
 StickPhase_mbr = Finalisation de la clé
 StickPhase_verify = Relecture de la clé
 BtnBrowse = Parcourir...
@@ -4657,3 +4653,76 @@ HcW_DrNever = Outils > Sauvegarde pour la reprise après sinistre. Pas voulue : 
 HcT_DrFailed = La dernière sauvegarde pour la reprise après sinistre a eu des erreurs
 HcX_DrFailed = Le {0} : {1}
 HcW_DrFailed = Son journal (backup-<hôte>.log, à côté de la sauvegarde) dit ce qui manque : relancez-la une fois corrigé.
+title = Préparer le PC pour OpenThinRDP
+subtitle = Vérifie ce PC pour le Bureau à distance, corrige ce qu'il peut et indique quoi saisir sur l'appareil.
+checking = Vérification de ce PC...
+c_edition = Édition de Windows
+edition_ok = {0} : peut recevoir le Bureau à distance
+edition_home = {0} ne peut pas recevoir le Bureau à distance. Windows Pro est nécessaire : Paramètres › Système › Activation › Mettre à niveau votre édition de Windows.
+c_rdp = Bureau à distance
+rdp_ok = Activé
+rdp_bad = Désactivé
+c_listen = Service Bureau à distance
+listen_ok = Attend les connexions sur le port {0}
+listen_bad = N'attend pas de connexions sur le port {0} : le service est arrêté
+listen_wait = Démarre quand le Bureau à distance est activé
+c_firewall = Pare-feu Windows
+fw_ok = Bureau à distance autorisé
+fw_off = Pare-feu désactivé sur ce réseau
+fw_bad = Bloque le Bureau à distance sur ce réseau
+fw_unknown = Illisible : un autre pare-feu est peut-être en charge
+c_account = Votre compte
+acc_ms = Compte Microsoft {0} : connectez-vous avec cette adresse e-mail et son mot de passe, pas le code PIN
+acc_local = Compte local {0} : connectez-vous avec son mot de passe (un compte sans mot de passe ne peut pas se connecter : Paramètres › Comptes › Options de connexion › Mot de passe)
+acc_domain = Compte de domaine {0}
+c_hello = Connexion par mot de passe
+hello_ok = Autorisée
+hello_bad = Windows n'autorise que Windows Hello (code PIN, visage) pour les comptes Microsoft : le Bureau à distance a besoin du mot de passe
+hello_na = Inutile pour ce compte
+c_group = Droit de connexion à distance
+grp_admin = {0} est administrateur : autorisé
+grp_ok = {0} est dans Utilisateurs du Bureau à distance : autorisé
+grp_bad = {0} ne peut pas encore se connecter à distance
+grp_unknown = Décidé par le domaine
+c_sleep = Veille sur secteur
+sleep_ok = Jamais : le PC est toujours joignable
+sleep_warn = Se met en veille après {0} min : en veille, l'appareil ne peut pas le joindre
+c_network = Adresse de ce PC
+net_dhcp = {0}, donnée par le routeur : elle peut changer. Donnez au PC une adresse fixe dans le routeur (réservation DHCP).
+net_static = {0}, fixe
+net_none = Aucun réseau avec routeur : connectez le PC au réseau de l'appareil
+fix_all = Tout corriger
+fixing = Correction...
+guide = Guide
+fix_refused = Rien n'a été modifié : la confirmation administrateur de Windows n'a pas été donnée.
+fix_failed = Certaines choses n'ont pas pu être corrigées : {0}. Voir le guide.
+fixed_n = Corrigé : {0}.
+all_ok = Ce PC est prêt.
+to_fix = À corriger : {0}
+cannot = Ce PC ne peut pas recevoir le Bureau à distance.
+params = Sur l'appareil OpenThinRDP, dans les paramètres, saisissez :
+p_kind = Type de configuration
+p_kind_wg = Sans domaine
+p_kind_dom = Avec domaine ({0})
+p_pc = Ordinateur distant
+p_user = Utilisateur
+p_pass = Mot de passe
+p_pass_ms = le mot de passe du compte Microsoft (pas le code PIN)
+p_pass_local = le mot de passe de ce compte sur le PC
+p_outside = Hors de chez vous, avec Tailscale sur les deux : {0}
+p_home = Windows Pro est d'abord nécessaire sur ce PC.
+stats = Envoyer des données anonymes au projet : quelles vérifications ont échoué et ce qui a été corrigé. Jamais de noms, d’adresses ni de comptes.
+st_step1 = Étape 1 sur 2 : ce PC
+st_step2 = Étape 2 sur 2 : la clé pour l'appareil
+st_make = Créer la clé
+st_title = Créer la clé USB pour l'appareil
+st_note = L'image officielle signée d'OpenThinRDP, suivie des paramètres ci-dessous : un appareil démarré depuis cette clé s'installe tout seul et se connecte à ce PC. Tout ce qui se trouve sur la clé est effacé.
+st_pc = PC auquel se connecter
+st_pc_help = L'adresse de ce PC telle que l'appareil la joint, avec :port si ce n'est pas 3389.
+st_lang = Langue de l'appareil
+st_kbd = Clavier
+st_tz = Fuseau horaire
+st_tz_none = (celui de l'appareil)
+st_need_pc = Saisissez le nom ou l'adresse du PC, avec :port si besoin.
+st_confirm = Tout ce qui se trouve sur {0} sera effacé et la clé OpenThinRDP y sera écrite. Continuer ?
+st_net = GitHub n'a pas pu être joint pour télécharger l'image : {0}

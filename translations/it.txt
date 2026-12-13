@@ -1,10 +1,9 @@
-# OpenThinRDP: the texts of the devices and of the manager in Italiano (it). Texts of OpenThinRDP 0.4.4.
+# OpenThinRDP: every text in Italiano (it), each once, for every program: the devices, OpenThinRDP Manager,
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.4.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
-# English. In [manager] a new line inside a text is the next line, starting with |.
+# English. A text on more lines goes on with the next lines, starting with |.
 # Send it back as it is: drag this .txt into a Translation issue of OpenThinRDP on GitHub, or a pull request.
-
-[devices]
 L_LANG_NAME = Italiano
 L_LANG_UNSIGNED = %s (non firmata)
 L_LOGIN_HEADING = Accesso al desktop remoto
@@ -459,8 +458,6 @@ L_DX_RDPOFF = %s risponde in rete, ma non sulla porta di Desktop remoto (%s): De
 L_DX_FAR = %s non risponde sulla porta %s da questa rete: spento, oppure non raggiungibile da qui.
 L_C_MSACCOUNT = Con un account Microsoft inserire l'indirizzo email dell'account e la relativa password: il PIN di Windows Hello non è accettato da Desktop remoto. Su Windows 11 va disattivata l'opzione che consente solo Windows Hello per gli account Microsoft (Impostazioni › Account › Opzioni di accesso).
 L_HX_TOOL = Il modo più semplice: sul PC apri openthinrdp.github.io/pc e scarica «Prepara il PC». Controlla e sistema tutto da solo, e ti mostra cosa scrivere qui.\n\nOppure a mano:
-
-[manager]
 WindowTitle = Gestione OpenThinRDP - {0}
 TabDevices = Postazioni
 BtnRefresh = Aggiorna
@@ -4137,13 +4134,12 @@ SiteLangSendHelp = Le tue traduzioni aggiunte a mano, pronte da inviare: vengono
 LangAddTitle = Aggiungi una lingua
 LangAddFilter = Lingue (*.txt, *.sh, *.psd1)|*.txt;*.sh;*.psd1
 LangFileSame = I testi del gestore in {0} sono già questi.
+LangFileFewMgr = {0}: è tradotto meno della metà dei testi del gestore, quindi non è tra le sue lingue (i dispositivi prendono comunque i loro testi).
 LangFileSameDev = I testi dei dispositivi in {0} sono già questi.
 LangFileImageSkip = I testi dei dispositivi in {0} sono lasciati fuori: i dispositivi hanno già quella lingua, e le sue parole cambiano solo con i loro aggiornamenti o con la chiave del sito.
 LangFileEmpty = non contiene testi
-LangFileSection = riga {0}: un testo prima di [devices], [manager] o [home]
-LangFileDevKey = riga {0}: {1} non è una chiave dei dispositivi (L_... o V_...)
 LangFileCont = la riga {0} inizia con | ma non segue un testo di [manager]
-LangFileLine = la riga {0} non è CHIAVE = testo, un commento (#) o [devices] / [manager] / [home]
+LangFileLine = la riga {0} non è CHIAVE = testo né un commento (#)
 LangAddRefused = {0} non è stato aggiunto: {1}
 LangAddBadName = il nome del file devono essere le lettere della lingua, per esempio pt.sh o pt.txt
 LangAddOld = una lingua di questo gestore ora è il suo file unico, <xx>.txt (translations di OpenThinRDP): aggiungi quello
@@ -4504,7 +4500,7 @@ StickNoAdmin = Windows non l'ha permesso: per scrivere una chiavetta serve un am
 StickNoIso = Nessuna versione di OpenThinRDP ha un'immagine (ISO) da scaricare adesso.
 StickNoHelper = La scrittura non è partita (nessuna risposta dall'aiutante in un minuto).
 StickNotOurIso = L'immagine non è di OpenThinRDP: non scritta.
-StickTooSmall = La chiavetta è troppo piccola per l'immagine e le impostazioni del sito.
+StickTooSmall = La chiavetta è troppo piccola per l'immagine e le impostazioni.
 StickDiskChanged = La chiavetta è cambiata dopo averla scelta (tolta o un'altra): non è stato scritto niente.
 StickIsoChanged = L'immagine è cambiata dopo il controllo: non è stato scritto niente.
 StickDone = Chiavetta pronta (OpenThinRDP {0}): toglila e avvia il dispositivo da lì.
@@ -4515,7 +4511,7 @@ StickPhase_download = Scaricamento dell'immagine
 StickPhase_check = Controllo dell'immagine
 StickPhase_clear = Svuotamento della chiavetta
 StickPhase_write = Scrittura dell'immagine
-StickPhase_site = Scrittura delle impostazioni del sito
+StickPhase_site = Scrittura delle impostazioni
 StickPhase_mbr = Completamento della chiavetta
 StickPhase_verify = Rilettura della chiavetta
 BtnBrowse = Sfoglia...
@@ -4657,3 +4653,76 @@ HcW_DrNever = Strumenti > Backup per il disaster recovery. Se non serve: DrDays=
 HcT_DrFailed = L'ultimo backup per il disaster recovery ha avuto errori
 HcX_DrFailed = Il {0}: {1}
 HcW_DrFailed = Il suo log (backup-<host>.log, accanto al backup) dice cosa manca: rifallo dopo aver corretto.
+title = Prepara il PC per OpenThinRDP
+subtitle = Controlla questo PC per Desktop remoto, sistema quello che può e ti dice cosa scrivere sul dispositivo.
+checking = Controllo questo PC...
+c_edition = Edizione di Windows
+edition_ok = {0}: può ricevere Desktop remoto
+edition_home = {0} non può ricevere Desktop remoto. Serve Windows Pro: Impostazioni › Sistema › Attivazione › Aggiorna l'edizione di Windows.
+c_rdp = Desktop remoto
+rdp_ok = Attivo
+rdp_bad = Spento
+c_listen = Servizio Desktop remoto
+listen_ok = In attesa di connessioni sulla porta {0}
+listen_bad = Non attende connessioni sulla porta {0}: il servizio è fermo
+listen_wait = Parte quando Desktop remoto è attivo
+c_firewall = Firewall di Windows
+fw_ok = Desktop remoto consentito
+fw_off = Firewall spento su questa rete
+fw_bad = Blocca Desktop remoto su questa rete
+fw_unknown = Non leggibile: potrebbe esserci un altro firewall
+c_account = Il tuo account
+acc_ms = Account Microsoft {0}: si accede con questa email e la sua password, non con il PIN
+acc_local = Account locale {0}: si accede con la sua password (un account senza password non può collegarsi: Impostazioni › Account › Opzioni di accesso › Password)
+acc_domain = Account di dominio {0}
+c_hello = Accesso con la password
+hello_ok = Consentito
+hello_bad = Windows consente solo Windows Hello (PIN, volto) per gli account Microsoft: Desktop remoto ha bisogno della password
+hello_na = Non serve per questo account
+c_group = Permesso di collegarsi da remoto
+grp_admin = {0} è amministratore: consentito
+grp_ok = {0} è negli Utenti desktop remoto: consentito
+grp_bad = {0} non può ancora collegarsi da remoto
+grp_unknown = Lo decide il dominio
+c_sleep = Sospensione alla corrente
+sleep_ok = Mai: il PC è sempre raggiungibile
+sleep_warn = Va in sospensione dopo {0} min: addormentato, il dispositivo non lo raggiunge
+c_network = Indirizzo di questo PC
+net_dhcp = {0}, dato dal router: può cambiare. Nel router dai al PC un indirizzo fisso (prenotazione DHCP).
+net_static = {0}, fisso
+net_none = Nessuna rete con un router: collega il PC alla rete del dispositivo
+fix_all = Sistema tutto
+fixing = Sistemo...
+guide = Guida
+fix_refused = Non è cambiato niente: la conferma di amministratore di Windows non è stata data.
+fix_failed = Alcune cose non si sono potute sistemare: {0}. Vedi la guida.
+fixed_n = Sistemato: {0}.
+all_ok = Questo PC è pronto.
+to_fix = Da sistemare: {0}
+cannot = Questo PC non può ricevere Desktop remoto.
+params = Sul dispositivo OpenThinRDP, nelle impostazioni, scrivi:
+p_kind = Tipo di installazione
+p_kind_wg = Senza dominio
+p_kind_dom = Con dominio ({0})
+p_pc = Computer remoto
+p_user = Utente
+p_pass = Password
+p_pass_ms = la password dell'account Microsoft (non il PIN)
+p_pass_local = la password di questo account sul PC
+p_outside = Fuori casa, con Tailscale su entrambi: {0}
+p_home = Prima serve Windows Pro su questo PC.
+stats = Invia dati anonimi al progetto: quali controlli non andavano e cosa è stato sistemato. Mai nomi, indirizzi o account.
+st_step1 = Passo 1 di 2: questo PC
+st_step2 = Passo 2 di 2: la chiavetta per il dispositivo
+st_make = Crea la chiavetta
+st_title = Crea la chiavetta per il dispositivo
+st_note = L'immagine ufficiale firmata di OpenThinRDP, con dietro le impostazioni qui sotto: un dispositivo avviato da questa chiavetta si installa e si collega a questo PC. Tutto quello che c'è sulla chiavetta viene cancellato.
+st_pc = PC a cui collegarsi
+st_pc_help = L'indirizzo di questo PC come lo raggiunge il dispositivo, con :porta se non è 3389.
+st_lang = Lingua del dispositivo
+st_kbd = Tastiera
+st_tz = Fuso orario
+st_tz_none = (quello del dispositivo)
+st_need_pc = Scrivi il nome o l'indirizzo del PC, con :porta se serve.
+st_confirm = Tutto quello che c'è su {0} verrà cancellato e ci verrà scritta la chiavetta di OpenThinRDP. Continuare?
+st_net = Impossibile raggiungere GitHub per scaricare l'immagine: {0}

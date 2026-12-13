@@ -1,10 +1,9 @@
-# OpenThinRDP: the texts of the devices and of the manager in Deutsch (de). Texts of OpenThinRDP 0.4.4.
+# OpenThinRDP: every text in Deutsch (de), each once, for every program: the devices, OpenThinRDP Manager,
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.4.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
-# English. In [manager] a new line inside a text is the next line, starting with |.
+# English. A text on more lines goes on with the next lines, starting with |.
 # Send it back as it is: drag this .txt into a Translation issue of OpenThinRDP on GitHub, or a pull request.
-
-[devices]
 L_LANG_NAME = Deutsch
 L_LANG_UNSIGNED = %s (nicht signiert)
 L_LOGIN_HEADING = Anmeldung am Remotedesktop
@@ -459,8 +458,6 @@ L_DX_RDPOFF = %s antwortet im Netzwerk, aber nicht auf dem Remotedesktop-Port (%
 L_DX_FAR = %s antwortet aus diesem Netzwerk nicht auf Port %s: ausgeschaltet oder von hier nicht erreichbar.
 L_C_MSACCOUNT = Bei einem Microsoft-Konto die E-Mail-Adresse des Kontos und sein Kennwort eingeben: Die Windows Hello-PIN wird für Remotedesktop nicht akzeptiert. Unter Windows 11 muss die Option, die für Microsoft-Konten nur Windows Hello erlaubt (Einstellungen › Konten › Anmeldeoptionen), ausgeschaltet sein.
 L_HX_TOOL = Am einfachsten: Auf dem PC openthinrdp.github.io/pc öffnen und „Prepare the PC“ herunterladen. Es prüft und behebt alles selbst und zeigt, was hier einzugeben ist.\n\nOder von Hand:
-
-[manager]
 WindowTitle = OpenThinRDP Manager - {0}
 TabDevices = Geräte
 BtnRefresh = Aktualisieren
@@ -4137,13 +4134,12 @@ SiteLangSendHelp = Ihre von Hand hinzugefügten Übersetzungen, bereit zum Sende
 LangAddTitle = Sprache hinzufügen
 LangAddFilter = Sprachen (*.txt, *.sh, *.psd1)|*.txt;*.sh;*.psd1
 LangFileSame = Die Texte des Managers in {0} sind bereits diese.
+LangFileFewMgr = {0}: weniger als die Hälfte der Texte des Managers ist übersetzt, daher ist es keine seiner Sprachen (die Geräte übernehmen ihre Texte trotzdem).
 LangFileSameDev = Die Gerätetexte in {0} sind bereits diese.
 LangFileImageSkip = Die Gerätetexte in {0} werden ausgelassen: Die Geräte haben diese Sprache bereits, und ihre Wörter ändern sich nur mit ihren Updates oder mit dem Schlüssel des Standorts.
 LangFileEmpty = enthält keinen Text
-LangFileSection = Zeile {0}: ein Text vor [devices], [manager] oder [home]
-LangFileDevKey = Zeile {0}: {1} ist kein Schlüssel der Geräte (L_... oder V_...)
 LangFileCont = Zeile {0} beginnt mit |, folgt aber keinem Text aus [manager]
-LangFileLine = Zeile {0} ist weder SCHLÜSSEL = Text noch ein Kommentar (#) noch [devices] / [manager] / [home]
+LangFileLine = Zeile {0} ist weder SCHLÜSSEL = Text noch ein Kommentar (#)
 LangAddRefused = {0} wurde nicht hinzugefügt: {1}
 LangAddBadName = der Dateiname müssen die Buchstaben der Sprache sein, zum Beispiel pt.sh oder pt.txt
 LangAddOld = eine Sprache dieses Managers ist jetzt ihre eine Datei, <xx>.txt (translations von OpenThinRDP): fügen Sie diese hinzu
@@ -4504,7 +4500,7 @@ StickNoAdmin = Windows hat es nicht erlaubt: zum Schreiben eines Sticks braucht 
 StickNoIso = Keine Version von OpenThinRDP hat derzeit ein Abbild (ISO) zum Herunterladen.
 StickNoHelper = Das Schreiben hat nicht begonnen (keine Antwort des Helfers in einer Minute).
 StickNotOurIso = Das Abbild ist keines von OpenThinRDP: nicht geschrieben.
-StickTooSmall = Der Stick ist zu klein für das Abbild und die Einstellungen des Standorts.
+StickTooSmall = Der Stick ist zu klein für das Image und die Einstellungen.
 StickDiskChanged = Der Stick hat sich nach der Auswahl geändert (abgezogen oder ein anderer): nichts geschrieben.
 StickIsoChanged = Das Abbild hat sich nach der Prüfung geändert: nichts geschrieben.
 StickDone = Stick fertig (OpenThinRDP {0}): abziehen und das Gerät davon starten.
@@ -4515,7 +4511,7 @@ StickPhase_download = Abbild wird heruntergeladen
 StickPhase_check = Abbild wird geprüft
 StickPhase_clear = Stick wird geleert
 StickPhase_write = Abbild wird geschrieben
-StickPhase_site = Einstellungen des Standorts werden geschrieben
+StickPhase_site = Einstellungen werden geschrieben
 StickPhase_mbr = Stick wird abgeschlossen
 StickPhase_verify = Stick wird zurückgelesen
 BtnBrowse = Durchsuchen...
@@ -4657,3 +4653,76 @@ HcW_DrNever = Tools > Sicherung für die Notfallwiederherstellung. Nicht gewüns
 HcT_DrFailed = Die letzte Sicherung für die Notfallwiederherstellung hatte Fehler
 HcX_DrFailed = Am {0}: {1}
 HcW_DrFailed = Ihr Protokoll (backup-<host>.log, neben der Sicherung) sagt, was fehlt: nach der Korrektur erneut ausführen.
+title = Den PC für OpenThinRDP vorbereiten
+subtitle = Prüft diesen PC für Remotedesktop, behebt, was möglich ist, und zeigt, was am Gerät einzugeben ist.
+checking = Dieser PC wird geprüft...
+c_edition = Windows-Edition
+edition_ok = {0}: kann Remotedesktop empfangen
+edition_home = {0} kann keinen Remotedesktop empfangen. Windows Pro ist nötig: Einstellungen › System › Aktivierung › Windows-Edition aktualisieren.
+c_rdp = Remotedesktop
+rdp_ok = Ein
+rdp_bad = Aus
+c_listen = Remotedesktop-Dienst
+listen_ok = Wartet auf Verbindungen an Port {0}
+listen_bad = Wartet nicht auf Verbindungen an Port {0}: der Dienst ist angehalten
+listen_wait = Startet, wenn Remotedesktop eingeschaltet ist
+c_firewall = Windows-Firewall
+fw_ok = Remotedesktop erlaubt
+fw_off = Firewall in diesem Netzwerk aus
+fw_bad = Blockiert Remotedesktop in diesem Netzwerk
+fw_unknown = Nicht lesbar: vielleicht ist eine andere Firewall zuständig
+c_account = Ihr Konto
+acc_ms = Microsoft-Konto {0}: mit dieser E-Mail und ihrem Kennwort anmelden, nicht mit der PIN
+acc_local = Lokales Konto {0}: mit seinem Kennwort anmelden (ein Konto ohne Kennwort kann sich nicht verbinden: Einstellungen › Konten › Anmeldeoptionen › Kennwort)
+acc_domain = Domänenkonto {0}
+c_hello = Anmeldung mit dem Kennwort
+hello_ok = Erlaubt
+hello_bad = Windows erlaubt für Microsoft-Konten nur Windows Hello (PIN, Gesicht): Remotedesktop braucht das Kennwort
+hello_na = Für dieses Konto nicht nötig
+c_group = Recht auf Remoteverbindung
+grp_admin = {0} ist Administrator: erlaubt
+grp_ok = {0} ist in Remotedesktopbenutzer: erlaubt
+grp_bad = {0} darf sich noch nicht remote verbinden
+grp_unknown = Wird von der Domäne entschieden
+c_sleep = Energiesparmodus im Netzbetrieb
+sleep_ok = Nie: der PC ist immer erreichbar
+sleep_warn = Schläft nach {0} Min.: im Schlaf erreicht ihn das Gerät nicht
+c_network = Adresse dieses PCs
+net_dhcp = {0}, vom Router: sie kann sich ändern. Geben Sie dem PC im Router eine feste Adresse (DHCP-Reservierung).
+net_static = {0}, fest
+net_none = Kein Netzwerk mit Router: verbinden Sie den PC mit dem Netzwerk des Geräts
+fix_all = Alles beheben
+fixing = Wird behoben...
+guide = Anleitung
+fix_refused = Nichts wurde geändert: die Administratorbestätigung von Windows wurde nicht gegeben.
+fix_failed = Einiges ließ sich nicht beheben: {0}. Siehe die Anleitung.
+fixed_n = Behoben: {0}.
+all_ok = Dieser PC ist bereit.
+to_fix = Zu beheben: {0}
+cannot = Dieser PC kann keinen Remotedesktop empfangen.
+params = Am OpenThinRDP-Gerät in den Einstellungen eingeben:
+p_kind = Art der Einrichtung
+p_kind_wg = Ohne Domäne
+p_kind_dom = Mit Domäne ({0})
+p_pc = Remotecomputer
+p_user = Benutzer
+p_pass = Kennwort
+p_pass_ms = das Kennwort des Microsoft-Kontos (nicht die PIN)
+p_pass_local = das Kennwort dieses Kontos auf dem PC
+p_outside = Unterwegs, mit Tailscale auf beiden: {0}
+p_home = Auf diesem PC ist zuerst Windows Pro nötig.
+stats = Anonyme Daten an das Projekt senden: welche Prüfungen nicht stimmten und was behoben wurde. Nie Namen, Adressen oder Konten.
+st_step1 = Schritt 1 von 2: dieser PC
+st_step2 = Schritt 2 von 2: der Stick für das Gerät
+st_make = Stick erstellen
+st_title = Den Stick für das Gerät erstellen
+st_note = Das offizielle signierte Image von OpenThinRDP, dahinter die Einstellungen unten: ein Gerät, das von diesem Stick startet, installiert sich selbst und verbindet sich mit diesem PC. Alles auf dem Stick wird gelöscht.
+st_pc = PC für die Verbindung
+st_pc_help = Die Adresse dieses PCs, wie das Gerät ihn erreicht, mit :Port, wenn es nicht 3389 ist.
+st_lang = Sprache des Geräts
+st_kbd = Tastatur
+st_tz = Zeitzone
+st_tz_none = (die des Geräts)
+st_need_pc = Geben Sie den Namen oder die Adresse des PCs ein, bei Bedarf mit :Port.
+st_confirm = Alles auf {0} wird gelöscht und der OpenThinRDP-Stick darauf geschrieben. Fortfahren?
+st_net = GitHub war nicht erreichbar, um das Image herunterzuladen: {0}

@@ -1,10 +1,9 @@
-# OpenThinRDP: the texts of the devices and of the manager in English (en). Texts of OpenThinRDP 0.4.4.
+# OpenThinRDP: every text in English (en), each once, for every program: the devices, OpenThinRDP Manager,
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.4.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
-# English. In [manager] a new line inside a text is the next line, starting with |.
+# English. A text on more lines goes on with the next lines, starting with |.
 # Send it back as it is: drag this .txt into a Translation issue of OpenThinRDP on GitHub, or a pull request.
-
-[devices]
 L_LANG_NAME = English
 L_LANG_UNSIGNED = %s (not signed)
 L_LOGIN_HEADING = Remote desktop sign-in
@@ -459,8 +458,6 @@ L_DX_RDPOFF = %s answers on the network, but not on the Remote Desktop port (%s)
 L_DX_FAR = %s does not answer on port %s from this network: switched off, or not reachable from here.
 L_C_MSACCOUNT = With a Microsoft account, enter the account email address and its password: the Windows Hello PIN is not accepted for Remote Desktop. On Windows 11 the option that allows only Windows Hello for Microsoft accounts (Settings › Accounts › Sign-in options) must be off.
 L_HX_TOOL = The easiest way: on the PC open openthinrdp.github.io/pc and download “Prepare the PC”. It checks and fixes everything by itself, and shows what to type here.\n\nOr by hand:
-
-[manager]
 WindowTitle = OpenThinRDP Manager - {0}
 TabDevices = Devices
 BtnRefresh = Refresh
@@ -4137,13 +4134,12 @@ SiteLangSendHelp = Your translations added by hand, ready to send: they are put 
 LangAddTitle = Add a language
 LangAddFilter = Languages (*.txt, *.sh, *.psd1)|*.txt;*.sh;*.psd1
 LangFileSame = The texts of the manager in {0} are already these.
+LangFileFewMgr = {0}: less than half of the texts of the manager are translated, so it is not one of its languages (the devices take their texts all the same).
 LangFileSameDev = The texts of the devices in {0} are already these.
 LangFileImageSkip = The texts of the devices in {0} are left out: the devices have that language already, and its words change only with their updates or with the key of the site.
 LangFileEmpty = no text in it
-LangFileSection = line {0}: a text before [devices], [manager] or [home]
-LangFileDevKey = line {0}: {1} is not a key of the devices (L_... or V_...)
 LangFileCont = line {0} starts with | but follows no text of [manager]
-LangFileLine = line {0} is not KEY = text, a comment (#) or [devices] / [manager] / [home]
+LangFileLine = line {0} is not KEY = text or a comment (#)
 LangAddRefused = {0} was not added: {1}
 LangAddBadName = the name of the file must be the letters of the language, for example pt.sh or pt.txt
 LangAddOld = a language of this manager is now its one file, <xx>.txt (translations of OpenThinRDP): add that one
@@ -4504,7 +4500,7 @@ StickNoAdmin = Windows did not allow it: writing a stick needs an administrator 
 StickNoIso = No release of OpenThinRDP has an image (ISO) to download now.
 StickNoHelper = The writing did not start (no answer from the helper in a minute).
 StickNotOurIso = The image is not one of OpenThinRDP: not written.
-StickTooSmall = The stick is too small for the image and the settings of the site.
+StickTooSmall = The stick is too small for the image and the settings.
 StickDiskChanged = The stick changed after it was chosen (unplugged or another one): nothing written.
 StickIsoChanged = The image changed after it was checked: nothing written.
 StickDone = Stick ready (OpenThinRDP {0}): unplug it and start the device from it.
@@ -4515,7 +4511,7 @@ StickPhase_download = Downloading the image
 StickPhase_check = Checking the image
 StickPhase_clear = Emptying the stick
 StickPhase_write = Writing the image
-StickPhase_site = Writing the settings of the site
+StickPhase_site = Writing the settings
 StickPhase_mbr = Finishing the stick
 StickPhase_verify = Reading the stick back
 BtnBrowse = Browse...
@@ -4657,3 +4653,76 @@ HcW_DrNever = Tools > Backup for disaster recovery. Not wanted: DrDays=0 in the 
 HcT_DrFailed = The last backup for disaster recovery had errors
 HcX_DrFailed = At {0}: {1}
 HcW_DrFailed = Its log (backup-<host>.log, next to the backup) says what is missing: run it again once fixed.
+title = Prepare the PC for OpenThinRDP
+subtitle = Checks this PC for Remote Desktop, fixes what it can, and tells you what to type on the device.
+checking = Checking this PC...
+c_edition = Windows edition
+edition_ok = {0}: can receive Remote Desktop
+edition_home = {0} cannot receive Remote Desktop. Windows Pro is needed: Settings > System > Activation > Upgrade your edition of Windows.
+c_rdp = Remote Desktop
+rdp_ok = On
+rdp_bad = Off
+c_listen = Remote Desktop service
+listen_ok = Waiting for connections on port {0}
+listen_bad = Not waiting for connections on port {0}: the service is stopped
+listen_wait = Starts when Remote Desktop is on
+c_firewall = Windows firewall
+fw_ok = Remote Desktop allowed
+fw_off = Firewall off on this network
+fw_bad = Blocks Remote Desktop on this network
+fw_unknown = Could not be read: another firewall may be in charge
+c_account = Your account
+acc_ms = Microsoft account {0}: sign in with this email and its password, not the PIN
+acc_local = Local account {0}: sign in with its password (an account without a password cannot connect: Settings > Accounts > Sign-in options > Password)
+acc_domain = Domain account {0}
+c_hello = Sign-in with the password
+hello_ok = Allowed
+hello_bad = Windows allows only Windows Hello (PIN, face) for Microsoft accounts: Remote Desktop needs the password
+hello_na = Not needed for this account
+c_group = Right to connect remotely
+grp_admin = {0} is an administrator: allowed
+grp_ok = {0} is in Remote Desktop Users: allowed
+grp_bad = {0} may not connect remotely yet
+grp_unknown = Decided by the domain
+c_sleep = Sleep on mains power
+sleep_ok = Never: the PC is always reachable
+sleep_warn = Sleeps after {0} min: asleep, the device cannot reach it
+c_network = Address of this PC
+net_dhcp = {0}, from the router: it may change. Give the PC a fixed address in the router (DHCP reservation).
+net_static = {0}, fixed
+net_none = No network with a router: connect the PC to the network of the device
+fix_all = Fix everything
+fixing = Fixing...
+guide = Guide
+fix_refused = Nothing was changed: the administrator confirmation of Windows was not given.
+fix_failed = Some things could not be fixed: {0}. See the guide.
+fixed_n = Fixed: {0}.
+all_ok = This PC is ready.
+to_fix = To fix: {0}
+cannot = This PC cannot receive Remote Desktop.
+params = On the OpenThinRDP device, in the settings, type:
+p_kind = Kind of setup
+p_kind_wg = Without a domain
+p_kind_dom = With a domain ({0})
+p_pc = Remote computer
+p_user = User
+p_pass = Password
+p_pass_ms = the password of the Microsoft account (not the PIN)
+p_pass_local = the password of this account on the PC
+p_outside = Away from home, with Tailscale on both: {0}
+p_home = Windows Pro is needed on this PC first.
+stats = Send anonymous data to the project: which checks were not right and what was fixed. Never names, addresses or accounts.
+st_step1 = Step 1 of 2: this PC
+st_step2 = Step 2 of 2: the stick for the device
+st_make = Create the stick
+st_title = Create the stick for the device
+st_note = The official signed image of OpenThinRDP, with the settings below after it: a device started from this stick installs itself and connects to this PC. Everything on the stick is erased.
+st_pc = PC to connect to
+st_pc_help = The address of this PC as the device reaches it, with :port if it is not 3389.
+st_lang = Language of the device
+st_kbd = Keyboard
+st_tz = Time zone
+st_tz_none = (the one of the device)
+st_need_pc = Write the name or the address of the PC, with :port if needed.
+st_confirm = Everything on {0} will be erased and the OpenThinRDP stick written on it. Continue?
+st_net = GitHub could not be reached to download the image: {0}

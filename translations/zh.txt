@@ -1,10 +1,9 @@
-# OpenThinRDP: the texts of the devices and of the manager in 简体中文 (zh). Texts of OpenThinRDP 0.4.4.
+# OpenThinRDP: every text in 简体中文 (zh), each once, for every program: the devices, OpenThinRDP Manager,
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.4.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
-# English. In [manager] a new line inside a text is the next line, starting with |.
+# English. A text on more lines goes on with the next lines, starting with |.
 # Send it back as it is: drag this .txt into a Translation issue of OpenThinRDP on GitHub, or a pull request.
-
-[devices]
 L_LANG_NAME = 简体中文
 L_LANG_UNSIGNED = %s（未签名）
 L_LOGIN_HEADING = 远程桌面登录
@@ -459,8 +458,6 @@ L_DX_RDPOFF = %s 在网络上有响应，但远程桌面端口（%s）没有响�
 L_DX_FAR = 从此网络无法访问 %s 的端口 %s：已关机，或从这里无法访问。
 L_C_MSACCOUNT = 使用 Microsoft 账户时，请输入账户邮箱地址和密码：远程桌面不接受 Windows Hello PIN。在 Windows 11 上，需要关闭“仅允许 Microsoft 账户使用 Windows Hello 登录”选项（设置 › 账户 › 登录选项）。
 L_HX_TOOL = 最简单的方法：在电脑上打开 openthinrdp.github.io/pc，下载“准备电脑”。它会自动检查并修复所有设置，并显示需要在这里填写的内容。\n\n或者手动操作：
-
-[manager]
 WindowTitle = OpenThinRDP 管理器 - {0}
 TabDevices = 设备
 BtnRefresh = 刷新
@@ -4137,13 +4134,12 @@ SiteLangSendHelp = 你手动添加的翻译，可以直接发送：它们会被�
 LangAddTitle = 添加语言
 LangAddFilter = 语言 (*.txt, *.sh, *.psd1)|*.txt;*.sh;*.psd1
 LangFileSame = {0} 中的管理器文本已经是这些。
+LangFileFewMgr = {0}：管理器的文本翻译不到一半，因此不作为它的语言（设备仍会使用各自的文本）。
 LangFileSameDev = 设备的 {0} 文本已经是这些。
 LangFileImageSkip = {0} 中的设备文本被略过：设备已经有该语言，其用词只会随设备更新或通过站点密钥改变。
 LangFileEmpty = 其中没有文本
-LangFileSection = 第 {0} 行：文本位于 [devices], [manager] 或 [home] 之前
-LangFileDevKey = 第 {0} 行：{1} 不是设备的键（L_... 或 V_...）
 LangFileCont = 第 {0} 行以 | 开头，但前面没有 [manager] 的文本
-LangFileLine = 第 {0} 行不是 KEY = text、注释（#）或 [devices] / [manager] / [home]
+LangFileLine = 第 {0} 行不是 KEY = text，也不是注释（#）
 LangAddRefused = {0} 未添加：{1}
 LangAddBadName = 文件名必须是语言的字母代码，例如 pt.sh 或 pt.txt
 LangAddOld = 此管理器的语言现在是单一文件 <xx>.txt（OpenThinRDP 的 translations）：请添加该文件
@@ -4504,7 +4500,7 @@ StickNoAdmin = Windows 未允许：写入U盘需要管理员权限（对 Windows
 StickNoIso = 目前没有任何 OpenThinRDP 版本提供可下载的映像（ISO）。
 StickNoHelper = 写入未开始（一分钟内助手没有响应）。
 StickNotOurIso = 该映像不是 OpenThinRDP 映像：未写入。
-StickTooSmall = U盘太小，放不下映像和站点设置。
+StickTooSmall = U 盘太小，放不下镜像和设置。
 StickDiskChanged = 选择后U盘已改变（被拔出或换成另一个）：未写入任何内容。
 StickIsoChanged = 检查后映像已改变：未写入任何内容。
 StickDone = U盘已就绪（OpenThinRDP {0}）：拔下它，并从它启动设备。
@@ -4515,7 +4511,7 @@ StickPhase_download = 正在下载映像
 StickPhase_check = 正在检查映像
 StickPhase_clear = 正在清空U盘
 StickPhase_write = 正在写入映像
-StickPhase_site = 正在写入站点设置
+StickPhase_site = 正在写入设置
 StickPhase_mbr = 正在完成U盘
 StickPhase_verify = 正在回读U盘
 BtnBrowse = 浏览...
@@ -4656,3 +4652,76 @@ HcW_DrNever = 工具 > 灾难恢复备份。不需要：在健康中心的限制
 HcT_DrFailed = 最近一次灾难恢复备份有错误
 HcX_DrFailed = {0}：{1}
 HcW_DrFailed = 其日志（备份旁的 backup-<主机>.log）说明缺少什么：修正后重新执行。
+title = 为 OpenThinRDP 准备电脑
+subtitle = 检查这台电脑的远程桌面设置，自动修复能修复的问题，并告诉你在设备上填写什么。
+checking = 正在检查这台电脑...
+c_edition = Windows 版本
+edition_ok = {0}：可以接受远程桌面连接
+edition_home = {0} 无法接受远程桌面连接。需要 Windows 专业版：设置 › 系统 › 激活 › 升级你的 Windows 版本。
+c_rdp = 远程桌面
+rdp_ok = 已开启
+rdp_bad = 已关闭
+c_listen = 远程桌面服务
+listen_ok = 正在端口 {0} 上等待连接
+listen_bad = 没有在端口 {0} 上等待连接：服务已停止
+listen_wait = 远程桌面开启后启动
+c_firewall = Windows 防火墙
+fw_ok = 允许远程桌面
+fw_off = 此网络上防火墙已关闭
+fw_bad = 在此网络上阻止远程桌面
+fw_unknown = 无法读取：可能由其他防火墙管理
+c_account = 你的账户
+acc_ms = Microsoft 账户 {0}：请使用此邮箱和密码登录，而不是 PIN
+acc_local = 本地账户 {0}：请使用其密码登录（没有密码的账户无法连接：设置 › 账户 › 登录选项 › 密码）
+acc_domain = 域账户 {0}
+c_hello = 使用密码登录
+hello_ok = 已允许
+hello_bad = Windows 只允许 Microsoft 账户使用 Windows Hello（PIN、人脸）：远程桌面需要密码
+hello_na = 此账户不需要
+c_group = 远程连接权限
+grp_admin = {0} 是管理员：已允许
+grp_ok = {0} 在远程桌面用户组中：已允许
+grp_bad = {0} 还不能远程连接
+grp_unknown = 由域决定
+c_sleep = 接通电源时的睡眠
+sleep_ok = 从不：电脑始终可以访问
+sleep_warn = {0} 分钟后进入睡眠：睡眠时设备无法访问它
+c_network = 这台电脑的地址
+net_dhcp = {0}，由路由器分配：可能会变化。请在路由器中为电脑设置固定地址（DHCP 保留）。
+net_static = {0}，固定地址
+net_none = 没有连接到路由器的网络：请将电脑连接到设备所在的网络
+fix_all = 全部修复
+fixing = 正在修复...
+guide = 指南
+fix_refused = 没有做任何更改：未获得 Windows 管理员确认。
+fix_failed = 有些问题无法修复：{0}。请查看指南。
+fixed_n = 已修复：{0}。
+all_ok = 这台电脑已准备就绪。
+to_fix = 需要修复：{0}
+cannot = 这台电脑无法接受远程桌面连接。
+params = 在 OpenThinRDP 设备的设置中填写：
+p_kind = 安装类型
+p_kind_wg = 无域
+p_kind_dom = 有域（{0}）
+p_pc = 远程计算机
+p_user = 用户
+p_pass = 密码
+p_pass_ms = Microsoft 账户的密码（不是 PIN）
+p_pass_local = 此账户在电脑上的密码
+p_outside = 不在家时，两台设备都使用 Tailscale：{0}
+p_home = 这台电脑需要先升级到 Windows 专业版。
+stats = 向项目发送匿名数据：哪些检查未通过、修复了什么。绝不包含名称、地址或账户。
+st_step1 = 第 1 步，共 2 步：这台电脑
+st_step2 = 第 2 步，共 2 步：设备的 U 盘
+st_make = 制作 U 盘
+st_title = 为设备制作 U 盘
+st_note = OpenThinRDP 官方签名镜像，后面附带下面的设置：从此 U 盘启动的设备会自行安装并连接到这台电脑。U 盘上的所有内容都会被清除。
+st_pc = 要连接的电脑
+st_pc_help = 设备访问这台电脑所用的地址；端口不是 3389 时加上 :端口。
+st_lang = 设备的语言
+st_kbd = 键盘
+st_tz = 时区
+st_tz_none = （使用设备自己的）
+st_need_pc = 请填写电脑的名称或地址，需要时加上 :端口。
+st_confirm = {0} 上的所有内容都将被清除，并写入 OpenThinRDP U 盘。继续吗？
+st_net = 无法连接 GitHub 下载镜像：{0}
