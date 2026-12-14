@@ -2934,6 +2934,13 @@ BkConf = Sauvegarder {0} VM vers {1} ?
   | 
   | Hôtes : {2}. Chacun copie ses propres VM, en arrière-plan.
 BkNoLogs = Aucune sauvegarde lancée depuis ce PC pour l'instant.
+HcStep_BackupLog = lit le journal de sa sauvegarde
+BkLogReading = Lecture des journaux des hôtes...
+BkLogWhere = Dernière sauvegarde lancée depuis ce PC : {0}
+BkLogUnread = {0} : n'a pas répondu
+BkLogNone = {0} : encore aucune sauvegarde ici
+BkLogRunning = {0} : sauvegarde en cours
+BkLogEnded = {0} : sauvegarde terminée
 BkReadme1 = OpenThinRDP : sauvegarde des VM, {0}. Chaque hôte a écrit ses VM dans un dossier portant son nom, les paramètres de ses VM dans <HOST>-vms.json, les certificats de leur vTPM dans <HOST>-vtpm-N.pfx, son journal dans backup-<HOST>.log. Les VM :
 BkReadme2 = Pour restaurer une VM : Import-VM -Path <son .vmcx> -Copy -VhdDestinationPath <emplacement> (-GenerateNewId uniquement pour un test à côté de la vraie). Quatre pièges : (1) une VM exportée AVEC sa mémoire (le journal l'indique) a un état enregistré : Remove-VMSavedState avant de la démarrer, sinon son vTPM échoue (0xC000A002) ; (2) son adresse MAC statique l'accompagne : changez-la pour un test à côté de la vraie VM, conservez-la pour la vraie restauration (les licences y sont liées) ; (3) une VM avec un vTPM ne démarre que là où se trouvent ses certificats : importez d'abord le .pfx dans Cert:\LocalMachine\Shielded VM Local Certificates (mot de passe {0}) ; (4) un export encore en cours est effectué par le service Hyper-V : fermer une fenêtre ne l'arrête pas, vérifiez que le journal se termine par END.
 NavHome = Accueil

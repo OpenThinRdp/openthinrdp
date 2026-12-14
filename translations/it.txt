@@ -2934,6 +2934,13 @@ BkConf = Fare il backup di {0} VM in {1}?
   | 
   | Host: {2}. Ognuno copia le sue VM, in background.
 BkNoLogs = Nessun backup avviato ancora da questo PC.
+HcStep_BackupLog = legge il registro del suo backup
+BkLogReading = Leggo i registri degli host...
+BkLogWhere = Ultimo backup avviato da questo PC: {0}
+BkLogUnread = {0}: non ha risposto
+BkLogNone = {0}: ancora nessun backup qui
+BkLogRunning = {0}: backup in corso
+BkLogEnded = {0}: backup finito
 BkReadme1 = OpenThinRDP: backup delle VM, {0}. Ogni host ha scritto le sue VM in una cartella con il suo nome, le impostazioni delle sue VM in <HOST>-vms.json, i certificati del loro vTPM in <HOST>-vtpm-N.pfx, il suo registro in backup-<HOST>.log. Le VM:
 BkReadme2 = Per ripristinare una VM: Import-VM -Path <il suo .vmcx> -Copy -VhdDestinationPath <dove> (-GenerateNewId solo per una prova accanto a quella vera). Quattro trappole: (1) una VM esportata CON la sua memoria (il registro lo dice) ha uno stato salvato: Remove-VMSavedState prima di avviarla, altrimenti il vTPM fallisce (0xC000A002); (2) il suo MAC statico viaggia con lei: cambialo per una prova accanto alla VM vera, tienilo nel ripristino vero (le licenze ci sono agganciate); (3) una VM con vTPM parte solo dove ci sono i suoi certificati: importa prima i .pfx in Cert:\LocalMachine\Shielded VM Local Certificates (password {0}); (4) un'esportazione in corso la fa il servizio Hyper-V: chiudere una finestra non la ferma, controlla che il registro finisca con END.
 NavHome = Home

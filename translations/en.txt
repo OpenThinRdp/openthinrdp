@@ -2934,6 +2934,13 @@ BkConf = Back up {0} VMs to {1}?
   | 
   | Hosts: {2}. Each copies its own VMs, in the background.
 BkNoLogs = No backup started from this PC yet.
+HcStep_BackupLog = reads the log of its backup
+BkLogReading = Reading the logs of the hosts...
+BkLogWhere = Last backup started from this PC: {0}
+BkLogUnread = {0}: did not answer
+BkLogNone = {0}: no backup here yet
+BkLogRunning = {0}: backup running
+BkLogEnded = {0}: backup ended
 BkReadme1 = OpenThinRDP: backup of the VMs, {0}. Every host wrote its VMs in a folder with its name, the settings of its VMs in <HOST>-vms.json, the certificates of their vTPM in <HOST>-vtpm-N.pfx, its log in backup-<HOST>.log. The VMs:
 BkReadme2 = To restore a VM: Import-VM -Path <its .vmcx> -Copy -VhdDestinationPath <where> (-GenerateNewId only for a test next to the real one). Four traps: (1) a VM exported WITH its memory (the log says so) has a saved state: Remove-VMSavedState before starting it, else its vTPM fails (0xC000A002); (2) its static MAC comes with it: change it for a test next to the real VM, keep it for the real restore (licences are bound to it); (3) a VM with a vTPM starts only where its certificates are: import the .pfx in Cert:\LocalMachine\Shielded VM Local Certificates first (password {0}); (4) an export still running is done by the Hyper-V service: closing a window does not stop it, check the log ends with END.
 NavHome = Home

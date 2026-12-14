@@ -2934,6 +2934,13 @@ BkConf = {0} VMs nach {1} sichern?
   | 
   | Hosts: {2}. Jeder kopiert seine eigenen VMs, im Hintergrund.
 BkNoLogs = Von diesem PC wurde noch keine Sicherung gestartet.
+HcStep_BackupLog = liest das Protokoll seiner Sicherung
+BkLogReading = Die Protokolle der Hosts werden gelesen...
+BkLogWhere = Letzte Sicherung von diesem PC aus: {0}
+BkLogUnread = {0}: hat nicht geantwortet
+BkLogNone = {0}: hier noch keine Sicherung
+BkLogRunning = {0}: Sicherung läuft
+BkLogEnded = {0}: Sicherung beendet
 BkReadme1 = OpenThinRDP: Sicherung der VMs, {0}. Jeder Host hat seine VMs in einen Ordner mit seinem Namen geschrieben, die Einstellungen seiner VMs in <HOST>-vms.json, die Zertifikate ihres vTPM in <HOST>-vtpm-N.pfx, sein Protokoll in backup-<HOST>.log. Die VMs:
 BkReadme2 = Eine VM wiederherstellen: Import-VM -Path <ihre .vmcx> -Copy -VhdDestinationPath <wohin> (-GenerateNewId nur für einen Test neben der echten). Vier Fallen: (1) Eine MIT ihrem Arbeitsspeicher exportierte VM (das Protokoll sagt es) hat einen gespeicherten Zustand: Remove-VMSavedState vor dem Start, sonst scheitert ihr vTPM (0xC000A002); (2) ihre statische MAC kommt mit: Ändern Sie sie für einen Test neben der echten VM, behalten Sie sie für die echte Wiederherstellung (Lizenzen sind daran gebunden); (3) eine VM mit vTPM startet nur dort, wo ihre Zertifikate sind: Importieren Sie zuerst die .pfx in Cert:\LocalMachine\Shielded VM Local Certificates (Kennwort {0}); (4) ein noch laufender Export wird vom Hyper-V-Dienst ausgeführt: Das Schließen eines Fensters hält ihn nicht an; prüfen Sie, dass das Protokoll mit END endet.
 NavHome = Start

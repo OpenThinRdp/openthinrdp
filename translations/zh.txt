@@ -2934,6 +2934,13 @@ BkConf = 将 {0} 台虚拟机备份到 {1} 吗？
   | 
   | 主机：{2}。每台主机在后台复制自己的虚拟机。
 BkNoLogs = 还没有从这台电脑启动过备份。
+HcStep_BackupLog = 读取其备份日志
+BkLogReading = 正在读取主机的日志...
+BkLogWhere = 从此电脑启动的上一次备份：{0}
+BkLogUnread = {0}：没有响应
+BkLogNone = {0}：此处尚无备份
+BkLogRunning = {0}：备份进行中
+BkLogEnded = {0}：备份已结束
 BkReadme1 = OpenThinRDP：虚拟机备份，{0}。每台主机把其虚拟机写入以其名称命名的文件夹，虚拟机的设置写入 <HOST>-vms.json，vTPM 证书写入 <HOST>-vtpm-N.pfx，日志写入 backup-<HOST>.log。虚拟机：
 BkReadme2 = 还原虚拟机：Import-VM -Path <其 .vmcx> -Copy -VhdDestinationPath <目标位置>（-GenerateNewId 仅用于在真实虚拟机旁边测试）。四个陷阱：(1) 连同内存一起导出的虚拟机（日志会注明）带有保存状态：启动前先 Remove-VMSavedState，否则其 vTPM 会失败（0xC000A002）；(2) 其静态 MAC 会一起带过来：在真实虚拟机旁边测试时请更改，真正还原时请保留（许可证与其绑定）；(3) 带 vTPM 的虚拟机只能在有其证书的地方启动：请先把 .pfx 导入 Cert:\LocalMachine\Shielded VM Local Certificates（密码 {0}）；(4) 仍在进行的导出由 Hyper-V 服务执行：关闭窗口不会停止它，请检查日志是否以 END 结尾。
 NavHome = 主页
