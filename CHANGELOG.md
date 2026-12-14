@@ -12,6 +12,11 @@ Devices with a management folder install it once the manager released it
 ([manager 1.3.0](https://github.com/OpenThinRdp/openthinrdp-manager/releases)); devices without one ask on their screen.
 Update the manager first.
 
+- **OpenThinRDP Assistant 1.1.0: a device for your PC, automatic in two clicks.** The free program for the Windows PC
+  you connect to, at home or in a small office, in place of Prepare the PC. *Fix everything* gets the PC ready for
+  Remote Desktop (Remote Desktop, firewall, account, Windows Hello, sleep); *Create the stick* downloads the signed image
+  of this release, checks it and writes it already set to connect to this PC: boot the device from it and just sign in.
+  It writes the stick with the same code as the manager. [Download](docs/guides/pc-setup.md)
 - **Black screen with some DisplayPort to HDMI adapters** (#278, found and solved by @arnlav-dev on an HP t630): the
   video driver drove the cable at up to 16 bits per colour, more than the adapter or the monitor takes. Every monitor
   now gets at most 8 bits per colour, which is all a remote desktop ever sends: nothing is lost, the cable needs less
