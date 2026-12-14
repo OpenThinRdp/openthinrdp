@@ -142,8 +142,9 @@ The pages of [openthinrdp.github.io](https://openthinrdp.github.io/) count their
 with a small script of our own instead of the PostHog library. It sets no cookie and stores nothing in your browser;
 each page view carries a random identifier made for it alone, and the project keeps no IP address and no place from
 it. What is counted: the page, the site you came from (such as Google or GitHub) and the link that brought you, the
-language of the browser, the width of the screen and the clicks on the download buttons. Until November 2026 the
-website counted its visits on GoatCounter, in the same way.
+language of the browser, the width of the screen and the clicks on the download buttons. When you leave a page, also
+how many seconds it was in view (a tab in the background does not count) and how far down it was read, in percent.
+Until November 2026 the website counted its visits on GoatCounter, in the same way.
 
 ## Choosing or switching it off
 
