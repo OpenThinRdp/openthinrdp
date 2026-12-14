@@ -337,7 +337,8 @@ case "${V[WEB_BUTTON]}" in app|browser) [ -n "${V[WEB_URL]}" ] || err "WEB_BUTTO
 V[WEB_ALLOW]=$(get WEB_ALLOW | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
 for t in ${V[WEB_ALLOW]}; do urlok "$t" || err "WEB_ALLOW" "$L_BAD_WEBALLOW $t"; done
 [ "${V[WEB_BUTTON]}" = kiosk ] && [ -z "${V[KIOSK_URL]}" ] && err "WEB_BUTTON KIOSK_URL" "$L_BAD_KIOSKURL_NEEDED"
-case "${V[BROWSER]}" in chrome|edge) [ "$(otr_arch)" = amd64 ] || err "BROWSER" "$L_BAD_BROWSER_ARCH" ;; esac
+# a browser its maker does not build for this architecture (lib/browsers.sh: Chrome and Edge are amd64 only)
+if [ -n "${V[BROWSER]}" ]; then . "$OTR/lib/browsers.sh"; bro_names "$(otr_arch)" | grep -qx "${V[BROWSER]}" || err "BROWSER" "$L_BAD_BROWSER_ARCH"; fi
 
 # --- power schedule
 d=$(get POWER_ON_DAYS); [ -z "$(printf '%s' "$d" | tr -d '1-7 ,;')" ] || err "POWER_ON_DAYS" "$L_BAD_DAYS"

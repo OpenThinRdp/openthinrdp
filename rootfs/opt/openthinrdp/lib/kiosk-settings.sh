@@ -101,8 +101,7 @@ diag_text(){
 }
 
 # --- settings dialog ----------------------------------------------------------------------------
-# The settings, the Wi-Fi and the Bluetooth pages are screens of ui.py only (0.4.3: the yad dialog of the earlier
-# versions is gone). Without them the settings of the device come from the management folder or the manager.
+# The settings, the Wi-Fi and the Bluetooth pages are screens of ui.py only. Without them the settings of the device come from the management folder or the manager.
 # The settings can be protected by a PIN (SETTINGS_PIN_SHA256): anyone at the device could change the broker.
 # The value is pbkdf2-sha256:<iterations>:<salt>:<key> (salted and slow: a short PIN is not reversed in seconds
 # by whoever gets the settings file) or, as set by 0.1.4 and earlier, the plain SHA-256 of the PIN.
@@ -304,8 +303,8 @@ settings_dialog(){
   local -a WSECV=(psk peap tls) WSECL=("$L_WSEC_PSK" "$L_WSEC_PEAP" "$L_WSEC_TLS") D1XV=(off peap tls) D1XL=("$L_OFF" "$L_D1X_PEAP" "$L_D1X_TLS")
   local h u br brf dom lbi nm ip mask gw d1 d2 ntp off share mu mp="" um ur ul su an tz tr wb wu ku kr pon poff pdays wf ws wp="" ln
   local wsec d1x d1xs eid ean epw="" eca esn kind kind0 rem wmac conns vpn tss="" found="" bro br0 chk sbar ckey
-  local -a BROV=(chromium firefox brave chrome edge) BROL=(Chromium "Firefox ESR" Brave "Google Chrome" "Microsoft Edge")
-  [ "$(otr_arch)" = amd64 ] || { BROV=(chromium firefox brave); BROL=(Chromium "Firefox ESR" Brave); }
+  local -a BROV=() BROL=(); local bn; . "$OTR/lib/browsers.sh"
+  for bn in $(bro_names "$(otr_arch)"); do BROV+=("$bn"); BROL+=("$(bro "$bn" label)"); done
   cfgv bro BROWSER
   local -a SETV=(domain workgroup) SETL=("$L_SETUP_DOMAIN" "$L_SETUP_WORKGROUP") VPNV=(off tailscale) VPNL=("$L_OFF" "$L_ON")
   kind=$SETUP_KIND; [ -z "$kind" ] && kind=workgroup; kind0=$kind; cfgv rem REMEMBER_PASSWORD; cfgv wmac WAKE_MAC

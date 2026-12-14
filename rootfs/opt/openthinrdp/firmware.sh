@@ -8,10 +8,8 @@
 #     packages the hardware of that device uses, plus the network and USB adapter firmware of FW_KEEP (an adapter
 #     plugged in later needs its firmware to reach the network that would bring it), and removes the others from
 #     dpkg's records;
-#   - a device installed before 0.4.3 removes, once, the firmware packages of hardware it does not have (trim);
 #   - from then on, when the kernel asks for firmware the disk does not have (hardware added later, a disk moved to
-#     another PC, a device installed from the 0.4.1 ISO whose installer removed the firmware, #266) its package comes
-#     from the Debian mirror, when there is a network and room on the disk;
+#     another PC) its package comes from the Debian mirror, when there is a network and room on the disk;
 #   - firmware removed by hand (apt purge by an administrator) never comes back by itself.
 # Only packages called firmware-*, nothing else of the system.
 #
@@ -34,7 +32,7 @@
 
 FW_MAP=${FW_MAP:-$OTR_LIB/firmware.map}
 FW_BYHAND=${FW_BYHAND:-$OTR_LIB/firmware-by-hand}
-FW_TRIMMED=${FW_TRIMMED:-$OTR_LIB/firmware-trimmed}
+FW_TRIMMED=${FW_TRIMMED:-$OTR_LIB/firmware-trimmed}   # what the installation kept and left out (diagnostics)
 FW_MODULES=${FW_MODULES:-/proc/modules}
 FW_SYS=${FW_SYS:-/sys}
 FW_APT_HISTORY=${FW_APT_HISTORY:-/var/log/apt}
@@ -117,7 +115,7 @@ fw_needed(){
 # fw_split: KEEP and DROP, the firmware packages installed that this hardware uses (or FW_KEEP has) and the others.
 # No driver found at all means something is wrong (no module list, no device seen): then everything is kept. Drivers
 # found and none of them using firmware is a real answer: a virtual machine (e1000, virtio, bochs, hyperv_fb), which
-# keeps FW_KEEP only (before 0.4.3 counted as "cannot be told": all of the 1.1 GB copied onto its disk).
+# keeps FW_KEEP only.
 fw_split(){
   local mods need p
   KEEP=""; DROP=""; mods=$(fw_modules)
@@ -185,26 +183,10 @@ fw_missing(){
   else fw_say failed "could not be installed:$have"; return 1; fi
 }
 
-# fw_trim: once, on a PC installed before 0.4.3 (with every firmware on its disk), the firmware packages of hardware
-# it does not have go. Only on a PC installed from the ISO: the live system keeps everything (it starts on any PC),
-# the Raspberry Pi image has only the firmware of the Pi. A disk installed by 0.4.3 or later did it at "install".
-fw_trim(){
-  [ -f "$FW_TRIMMED" ] && return 0
-  [ -f /etc/default/grub ] && [ -d /boot/grub ] || return 0
-  local before r
-  fw_split || { fw_say trim "no driver found, nothing removed"; return 0; }
-  if [ -n "$DROP" ]; then
-    before=$(disk_free_kb /)
-    r=$(fw_purge $DROP) || { fw_say trim "nothing removed, $r:$DROP"; return 1; }
-    ev "firmware: only what this hardware uses is kept:$KEEP; removed:$DROP ($(( ($(disk_free_kb /) - before) / 1024 )) MB freed)"
-  fi
-  { date '+%Y-%m-%d %H:%M:%S'; echo "kept:$KEEP"; echo "removed:$DROP"; } > "$FW_TRIMMED"
-}
-
 # fw_install DIR: the end of the installation, in the installed system (in-target). The disk has dpkg's records of
 # every firmware package, but none of their files (they stayed in firmware.squashfs, mounted at DIR): the files of
 # the packages this hardware uses come from there, the other packages are removed from the records. When the
-# hardware cannot be told (no device seen), every firmware file is copied, as before 0.4.3: a device that starts
+# hardware cannot be told (no device seen), every firmware file is copied: a device that starts
 # without its firmware is worse than a full disk.
 fw_install(){
   local src=$1 r
@@ -228,6 +210,6 @@ case "${1:-}" in
   needed)  fw_map_update; fw_needed ;;
   install) [ -n "${2:-}" ] || { echo "usage: $0 install <mounted firmware.squashfs>"; exit 2; }; fw_install "$2" ;;
   missing) otr_installed || exit 0; fw_map_update; fw_missing ;;
-  check)   otr_installed || exit 0; fw_map_update; fw_missing; fw_trim ;;
+  check)   otr_installed || exit 0; fw_map_update; fw_missing ;;
   *) echo "usage: $0 check | missing | install DIR | map | needed"; exit 2 ;;
 esac

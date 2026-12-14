@@ -40,7 +40,7 @@ dpkg --purge otr-needs-live-config live-config live-boot live-config-systemd int
 rm -f $OTR_LIB/.dualboot $OTR_LIB/.grub-silent $OTR_LIB/.grub-dualboot
 
 # --- persist.sh import: the upper folder (rw) of a settings partition, onto a fake root
-mkrw(){ # DEVICE-ID-LINE (empty = no device.id, a stick before 0.4.3)
+mkrw(){ # DEVICE-ID-LINE (empty = no device.id)
   rm -rf $IT/rw $IT/root; mkdir -p $IT/rw/etc/openthinrdp/ca $IT/rw/etc/openthinrdp/sealed $IT/rw/etc/wpa_supplicant $IT/rw/var/lib/openthinrdp \
     $IT/rw/var/lib/bluetooth/AA:BB $IT/rw/etc/ssh $IT/root/etc/openthinrdp
   printf 'HOSTNAME=thinclient-ccddee\nBROKER=rdp.example\nLANGUAGE=it\n' > $IT/rw/etc/openthinrdp/openthinrdp.conf
@@ -68,9 +68,7 @@ ok "import: a board UUID every unit shares tells nothing, the network card does 
 mkrw "03000200-0400-0500-0006-000700080009 00:99:99:99:99:99"; echo 03000200-0400-0500-0006-000700080009 > $IT/sys/class/dmi/id/product_uuid; imp
 ok "import: the same shared UUID and no card in common: another machine" 'grep -q "set up live on another machine" $OTR_EVENTS'
 mkrw ""; imp
-ok "import: a stick from before 0.4.3 (no machine id): the name the live system took from the MAC (thinclient-ccddee) is this machine" 'grep -q "set up live on this machine" $OTR_EVENTS'
-mkrw ""; sed -i "s/^HOSTNAME=.*/HOSTNAME=reception/" $IT/rw/etc/openthinrdp/openthinrdp.conf; imp
-ok "import: no machine id and a name of its own: another machine, to be safe" 'grep -q "set up live on another machine" $OTR_EVENTS && ! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf'
+ok "import: no machine id, even with a name from a MAC of this machine: another machine, to be safe" 'grep -q "set up live on another machine" $OTR_EVENTS && ! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf'
 rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
 ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation" 'grep -q "echo \"\$id\" > \"\$OTR_LIB/device.id\"" $OTR/persist.sh'
@@ -99,5 +97,5 @@ ok "site on the stick: the live system before the secrets, the boot and the sess
 IS=/src/management/publish/install.sh
 eval "$(grep '^efi_only(){' $IS)"
 ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a UEFI one keeps the list whole" '[ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed os-prober | INSTALL_EFI=/nonexistent efi_only | tr "\n" " ")" = "zstd os-prober " ] && mkdir -p $IT/efi && [ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed | INSTALL_EFI=$IT/efi efi_only | tr "\n" " ")" = "zstd shim-signed grub-efi-amd64-signed " ] && grep -q "grep -v .\^firmware-. | efi_only | while read -r p" $IS'
-ok "update: the kiosk restarted by an update does not log its start as the time from power on (the mark of this start made first)" 'a=$(grep -n "touch /run/openthinrdp/kiosk/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] && [ "$a" -lt "$b" ] && grep -q "\[ -e \"\$OTR_KRUN/kiosk.bootready\" \] ||" $OTR/kiosk.sh'
+ok "update: the kiosk restarted by an update does not log its start as the time from power on (the mark of this start made first)" 'a=$(grep -n "touch \$OTR_KRUN/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] && [ "$a" -lt "$b" ] && grep -q "\[ -e \"\$OTR_KRUN/kiosk.bootready\" \] ||" $OTR/kiosk.sh'
 rm -rf $IT

@@ -1,0 +1,18 @@
+[Unit]
+Description=OpenThinRDP: the firewall (SSH, ping and the answers to what the device opened come in)
+# as Debian's nftables.service: loaded before any network comes up, stays when the network is restarted
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /opt/openthinrdp/firewall.nft
+# reload: the file replaces the table in one step (an update, install.sh)
+ExecReload=/usr/sbin/nft -f /opt/openthinrdp/firewall.nft
+ExecStop=/usr/sbin/nft delete table inet openthinrdp
+
+[Install]
+WantedBy=sysinit.target

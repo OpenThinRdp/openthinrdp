@@ -67,6 +67,7 @@ body(){
   if getent ahosts deb.debian.org >/dev/null 2>&1; then r OK "DNS" "names resolve"; else r FAIL "DNS" "names do not resolve"; fi
   if timeout 5 bash -c '</dev/tcp/github.com/443' 2>/dev/null; then r OK "Internet" "GitHub reachable (updates)"; else r WARN "Internet" "GitHub not reachable (fine with updates from your own folder)"; fi
   [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] && r OK "Clock" "synchronized" || r WARN "Clock" "not synchronized yet (Kerberos needs the right time)"
+  systemctl is-active -q openthinrdp-firewall.service 2>/dev/null && r OK "Firewall" "on: SSH and ping come in, and the answers to what the device opened" || r WARN "Firewall" "off: every port of the device is open (journalctl -u openthinrdp-firewall)"
   echo; echo "### Sound and USB"
   local snd; snd=$(sed -n 's/^ *[0-9]* \[[^]]*\]: //p' /proc/asound/cards 2>/dev/null | cut -d' ' -f1 | sort -u | tr '\n' ' ')
   [ -n "$snd" ] && r OK "Sound" "$snd" || r WARN "Sound" "no sound card"

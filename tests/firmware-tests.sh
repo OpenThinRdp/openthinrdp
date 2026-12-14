@@ -57,15 +57,15 @@ ok "firmware needed: declared by the drivers (a pattern too), looked for by the 
 # nothing happens on the live system (no GRUB on the disk)
 fw check; ok "firmware: nothing removed on the live system" 'dpkg -s firmware-ddd >/dev/null 2>&1 && [ ! -f /var/lib/openthinrdp/firmware-trimmed ]'
 
-# an installed PC: the trim, once
+# an installed PC: the hourly check only adds what is missing, it never removes (what is on the disk was chosen at
+# the installation; the trim of the devices installed before 0.4.3 is gone with them)
 mkdir -p /etc/default /boot/grub; [ -f /etc/default/grub ] || { touch /etc/default/grub; FWGRUB=1; }
 : > $OTR_EVENTS
 fw check
-ok "firmware trim: the packages of other hardware removed, those in use and FW_KEEP kept" '! dpkg -s firmware-ddd >/dev/null 2>&1 && dpkg -s firmware-aaa firmware-bbb firmware-ccc firmware-keepme firmware-sof-signed >/dev/null 2>&1'
-ok "firmware trim: an event with what was kept and removed, and a record of it" 'grep -q "firmware: only what this hardware uses is kept: .*firmware-keepme.*; removed: firmware-ddd (" $OTR_EVENTS && grep -qx "removed: firmware-ddd" /var/lib/openthinrdp/firmware-trimmed'
-ok "firmware trim: the map still knows the files of the package removed" 'grep -qxF "ddd/d.bin	firmware-ddd" /var/lib/openthinrdp/firmware.map'
-dpkg -i $FWT/repo/firmware-ddd_1_all.deb >/dev/null 2>&1; fw check
-ok "firmware trim: once only" 'dpkg -s firmware-ddd >/dev/null 2>&1'
+ok "firmware check: nothing removed on an installed PC, also the firmware of other hardware" 'dpkg -s firmware-aaa firmware-bbb firmware-ccc firmware-ddd firmware-keepme firmware-sof-signed >/dev/null 2>&1 && ! grep -q "firmware: only what" $OTR_EVENTS && ! grep -q "fw_trim" $OTR/firmware.sh'
+dpkg --purge firmware-ddd >/dev/null 2>&1; fw check
+ok "firmware map: still knows the files of a package removed (dpkg forgets them)" 'grep -qxF "ddd/d.bin	firmware-ddd" /var/lib/openthinrdp/firmware.map'
+dpkg -i $FWT/repo/firmware-ddd_1_all.deb >/dev/null 2>&1
 
 # missing: one removed by the installer (no Requested-By: comes back), one removed by hand (stays away)
 dpkg --purge firmware-ccc firmware-aaa >/dev/null 2>&1

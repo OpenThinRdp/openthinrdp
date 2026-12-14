@@ -26,7 +26,7 @@ Remove from logs and screenshots what you do not want public: domain, server nam
    `lang\*.psd1` of the [manager](https://github.com/OpenThinRdp/openthinrdp-manager) (an issue there with the file).
 3. A new setting goes into `defaults.conf` (with a comment), `save-config.sh` (validation), the manager
    (`New-Setting` and its texts), [docs/configuration.md](docs/configuration.md), and a test.
-4. Run the tests: `docker run --rm -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh`.
+4. Run the tests: `docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh`.
    For the image: `image/build.sh` and a try in a VM or on a device ([docs/building.md](docs/building.md)).
 5. Describe in the pull request what you tested and on what.
 

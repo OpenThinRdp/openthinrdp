@@ -1,0 +1,30 @@
+#!/usr/sbin/nft -f
+# The firewall of the device (0.4.5), loaded by openthinrdp-firewall.service before the network comes up. Nothing on
+# the device serves the network but SSH (the manager: settings, updates, diagnostics, and the remote screen through
+# its tunnel: x11vnc and the viewer's bridge listen on 127.0.0.1 only), so what comes in is: the answers to what the
+# device opened (RDP over TCP and UDP, the management folder, the VPN, updates, the clock), SSH, ping and the
+# messages of the network itself (ICMP errors, IPv6 neighbours and routers, DHCP). Everything else is dropped, and
+# nothing is forwarded (a thin client routes for no one). What goes out is not filtered.
+# Own table, made again at every load: the rules of others (Tailscale's own) are left alone.
+table inet openthinrdp
+delete table inet openthinrdp
+table inet openthinrdp {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    tcp dport 22 accept
+    icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } accept
+    # IPv6 needs ICMPv6 to work at all (neighbour discovery, router advertisements, packet too big)
+    meta l4proto ipv6-icmp accept
+    # DHCP and DHCPv6 answers (dhcpcd)
+    udp dport 68 accept
+    ip6 saddr fe80::/10 udp dport 546 accept
+    # Tailscale's direct connections between devices (VPN=tailscale)
+    udp dport 41641 accept
+  }
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+  }
+}

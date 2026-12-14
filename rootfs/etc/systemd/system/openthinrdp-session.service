@@ -2,7 +2,7 @@
 Description=OpenThinRDP: the screen of the kiosk on tty1 (X and the kiosk)
 # The whole start of the screen: systemd -> kiosk.sh -> Xorg. kiosk.sh starts the X server itself as xinit did (see
 # there) and Openbox beside it once X is there. No shell of Debian, no startx, no xinit, no wrapper of Xorg, nothing in
-# the home folder of the kiosk account (before 0.4.3: an automatic login on tty1 with ~/.bash_profile and ~/.xinitrc).
+# the home folder of the kiosk account.
 # Plymouth hands the screen over as to a display manager: it lets go of it before X (deactivate) and quits keeping its
 # picture (--retain-splash) under X (-background none) until the sign-in screen draws; no wait for plymouth-quit.
 After=systemd-user-sessions.service systemd-logind.service plymouth-start.service

@@ -68,6 +68,8 @@ ethtool
 pciutils
 usbutils
 iproute2
+# the firewall (openthinrdp-firewall.service, /opt/openthinrdp/firewall.nft)
+nftables
 cifs-utils
 sqv
 ca-certificates
