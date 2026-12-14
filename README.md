@@ -29,7 +29,7 @@ client, a mini PC or any PC from 2 GB of RAM. The first start asks your language
 
 - **At home, or one computer** (*Workgroup*): your Windows PC or virtual machine, found on the network, signed in by
   itself at power on and woken up if it is off; from anywhere with Tailscale. Try it from a USB stick that keeps your
-  settings, or install it next to Windows; [Prepare the PC](docs/guides/pc-setup.md) turns on Remote Desktop in one
+  settings, or install it next to Windows; [OpenThinRDP Assistant](docs/guides/pc-setup.md) turns on Remote Desktop in one
   click. **[OpenThinRDP at home](docs/guides/home.md)**
 - **In the office, on a domain**: RD Connection Brokers, session collections and VDI, devices that set themselves up
   from the domain, a whole fleet managed from a shared folder. **[For companies](docs/guides/business.md)** · **[Getting started](docs/guides/getting-started.md)**
@@ -85,8 +85,7 @@ updates itself.
 ## Try it in five minutes
 
 1. Make the USB stick: the [manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest) (a company)
-   or the OpenThinRDP Assistant (a PC at home or in a small office, in the
-   [releases of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases)) writes it already set for
+   or the [OpenThinRDP Assistant](docs/guides/pc-setup.md) (a PC at home or in a small office) writes it already set for
    your broker or your PC. Or [download the ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) and write
    it yourself (Rufus in DD mode, balenaEtcher, `dd`).
 2. Start the PC from the stick. The **live system** runs from the stick and **never writes to the disk**; with a
@@ -99,7 +98,7 @@ updates itself.
 | You need | |
 |---|---|
 | The device | any 64-bit x86 PC or thin client, UEFI (Secure Boot or not) or legacy BIOS, 2 GB of RAM, 4 GB of storage (none to run it live). TPM 2.0 optional ([hardware](docs/hardware.md)) |
-| The Windows side | an RD Connection Broker (RDS session hosts or VDI), or any Windows PC, server or VM with Remote Desktop on (Pro, Enterprise, Education or Server): [Prepare the PC](docs/guides/pc-setup.md) checks and turns it on |
+| The Windows side | an RD Connection Broker (RDS session hosts or VDI), or any Windows PC, server or VM with Remote Desktop on (Pro, Enterprise, Education or Server): [OpenThinRDP Assistant](docs/guides/pc-setup.md) checks and turns it on |
 
 ## How it compares
 
@@ -131,7 +130,7 @@ Every guide by what you want to do, step by step: **[the guides](docs/guides.md)
 - [Remote Desktop from Linux](docs/guides/linux-rdp-client.md): FreeRDP, Remmina or a thin client OS; slow RDP; Windows Home
 - [Raspberry Pi as a thin client](docs/guides/raspberry-pi-thin-client.md) (new)
 - [Can't connect?](docs/guides/cant-connect.md): every case, step by step, and what the device says
-- [Prepare the PC](docs/guides/pc-setup.md): Remote Desktop on your Windows PC in one click
+- [OpenThinRDP Assistant](docs/guides/pc-setup.md): Remote Desktop on your Windows PC in one click, and the stick of the device
 
 **In the office**
 - [OpenThinRDP for companies](docs/guides/business.md): RDS and VDI, zero-touch, updates you control, security, costs
