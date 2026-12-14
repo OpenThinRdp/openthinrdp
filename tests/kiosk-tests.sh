@@ -93,8 +93,9 @@ ok "screen of the kiosk: an update enables it, the switch through otr_session_re
 # the units: one list for the image and for an update (lib/units.sh), so what a new version enables or masks reaches
 # every device; systemctl faked, what it is asked written down
 mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' > /tmp/fakesc/systemctl && chmod +x /tmp/fakesc/systemctl
-( PATH=/tmp/fakesc:$PATH; . $OTR/lib/units.sh; units_set ); r=$?
+( PATH=/tmp/fakesc:$PATH; OTR_GENERATOR_DIR=/tmp/fakesc/gen; . $OTR/lib/units.sh; units_set ); r=$?
 ok "units: OpenThinRDP's services and the kiosk's screen on, no login on tty1, no sleep, no e2scrub, Debian's updates never masked" '[ $r = 0 ] && L=/tmp/fakesc/log && grep -q "^enable .*openthinrdp-session.service" $L && grep -q "^enable .*openthinrdp-firmware.timer" $L && grep -qx "disable getty@tty1.service" $L && grep -q "^mask sleep.target .*e2scrub_all.timer" $L && grep -qx "unmask apt-daily.timer apt-daily-upgrade.timer" $L'
+ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
 ok "units: the image and an update set the same list" 'grep -qxF ". \$OTR/lib/units.sh; units_set" /src/image/lb/hook.chroot && grep -q "^\. \$OTR/lib/units.sh; units_set " /src/management/publish/install.sh'
 rm -rf /tmp/fakesc
 # otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does

@@ -40,6 +40,9 @@ Update the manager first.
 - **No more false "missing firmware"** in the hardware test and the anonymous statistics: the files a driver only tries
   before the one it loads (the newer firmware of an Intel Wi-Fi card, its debug file, the per-side files of the Cirrus
   amplifier of HP laptops) are not listed when the file it falls back to is there.
+- **No more false "kernel errors" in the self test**: systemd's SSH generator (SSH over vsock for virtual machines,
+  not used here: the device has its own SSH) wrote "Failed to query local AF_VSOCK CID" at every reload, counted as
+  errors of the kernel. It is switched off on the image and by the update.
 - **The server of the session in the status** (`SESSION_SERVER`, manager #13, asked by @arnlav-dev): the session
   host or the VM the device is on, by its name in the DNS. The manager shows it on the Users page also without reading
   the brokers.
