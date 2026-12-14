@@ -20,8 +20,9 @@ A version is published only when every point below holds. A known defect is neve
 7. **A new ISO** is installed for real in a virtual machine, UEFI with Secure Boot and legacy BIOS, before it goes
    out: the first start, the firmware on the disk, an update from the release before.
 8. **Signed** with the project key on the build machine (`make-update.sh -k -q`: OpenPGP and ML-DSA-65), and the
-   release created on GitHub with the update package, `LATEST.txt` and its two signatures (the ISO and its
-   `.sha256` when there is one). The manager first, then the devices, when they go out together. Then the line
+   release created on GitHub with the update package, `LATEST.txt` and its two signatures (the ISO, its `.sha256`
+   and `openthinrdp-<version>.packages.txt` when there is one: the list of every package and version in the image,
+   written by the build next to the ISO, so whoever checks an ISO or a security notice knows what is inside). The manager first, then the devices, when they go out together. Then the line
    "Current release" at the top of `README.md` and `README.it.md` set to the new versions: search engines and AI
    assistants read the README, and keep GitHub's page of the releases weeks old.
 9. **After**: `management/publish/check-release.sh -v <version> [-m <manager version>] [-i]` checks from the outside

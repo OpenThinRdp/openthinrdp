@@ -25,7 +25,7 @@ id kiosk >/dev/null 2>&1 || useradd -m -s /bin/bash kiosk
 usermod -aG plugdev,video,audio,dialout,input kiosk
 # locked, NOT empty: the session of the kiosk (openthinrdp-session.service) needs no password, while an empty one would let anybody
 # log in as kiosk on a console
-passwd -l kiosk >/dev/null; usermod -s /bin/bash kiosk
+passwd -l kiosk >/dev/null
 id otradmin >/dev/null 2>&1 || useradd -m -s /bin/bash otradmin
 usermod -aG sudo otradmin
 if [ -n "$ADMIN_PASSWORD_HASH" ]; then usermod -p "$ADMIN_PASSWORD_HASH" otradmin; else usermod -p '!' otradmin; fi
@@ -46,24 +46,22 @@ $OTR/firmware.sh map
 # without a cable (with "timeout 0" it waited for ever and blocked ifdown)
 for o in noarp nodelay ipv4only 'timeout 0' background; do grep -qx "$o" /etc/dhcpcd.conf || echo "$o" >> /etc/dhcpcd.conf; done
 
-# language, time zone, keyboard
-sed -i "s/^# *\($LOCALE\)/\1/" /etc/locale.gen && locale-gen >/dev/null && update-locale LANG="$LOCALE"
+# language, time zone, keyboard. The locale of build.conf is generated (the programs that have its words use it through
+# LANGUAGE); the system's own is C.UTF-8, the one the scripts that read the numbers of other programs expect (a decimal
+# comma under it_IT, for one), except in an image in Chinese (#201). The same rule on both images: on the ISO
+# live-build's 1020 hook writes C.UTF-8 after this one and 1030-openthinrdp-locale puts the Chinese one back
+# (image/lb/inside.sh); the Raspberry Pi image has neither, this line decides (before 0.4.5 it kept the locale of
+# build.conf there, it_IT on an Italian Pi and C.UTF-8 on an Italian PC)
+sed -i "s/^# *\($LOCALE\)/\1/" /etc/locale.gen && locale-gen >/dev/null
+if [ "${LOCALE%%_*}" = zh ]; then update-locale LANG="$LOCALE"; else update-locale LANG=C.UTF-8; fi
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime; echo "$TIMEZONE" > /etc/timezone
 printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\n' "$KEYBOARD" > /etc/default/keyboard
 
-# services
-systemctl enable openthinrdp-site-stick.service openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer \
-  openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service openthinrdp-firmware.timer systemd-timesyncd
-# the screen of the kiosk: a service, not the automatic login on tty1 (0.4.3)
-systemctl enable openthinrdp-session.service; systemctl disable getty@tty1.service 2>/dev/null || true
+# services, timers and masked units: the list an update sets again too (lib/units.sh)
+. $OTR/lib/units.sh; units_set
 systemctl disable ssh 2>/dev/null || true          # apply.sh turns it on with SSH=on and a key
-systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
-for s in ModemManager bluetooth cups avahi-daemon; do systemctl disable "$s" 2>/dev/null || true; done
-systemctl mask NetworkManager-wait-online.service systemd-networkd-wait-online.service e2scrub_all.timer 2>/dev/null || true
-systemctl mask console-setup.service 2>/dev/null || true
 
-# security updates (FreeRDP excluded), browser policies, boot splash
-$OTR/security-updates.sh
+# browser policies (security updates: their settings are files of the rootfs, security-updates.sh), boot splash
 $OTR/browser-policy.sh
 plymouth-set-default-theme openthinrdp
 update-initramfs -u

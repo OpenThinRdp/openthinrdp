@@ -16,6 +16,7 @@
 # public key goes to the report, to be added as a peer on the server with VPN_ADDRESS. No wg-quick (it needs
 # resolvconf): interface, routes and DNS are set here. OpenVPN: the profile (and its user and password) are secrets too.
 . /opt/openthinrdp/lib/common.sh
+. "$OTR/lib/apt.sh"
 . "$OTR/lib/secrets.sh"
 WG=otr-wg; RUN=/run/openthinrdp/vpn; RES=/etc/resolv.conf
 mkdir -p "$RUN"; chmod 700 "$RUN"
@@ -243,16 +244,16 @@ ts_status(){
   esac; }
 # Tailscale is not in the image (it would weigh on every device for the few that use it): installed here when it is
 # turned on, from its signed repository (python3 fetches the key and the list: no curl), and kept up to date with the
-# security updates; removed with its repository when it is turned off (signing in again is then needed)
-ts_install(){ command -v tailscale >/dev/null && return 0
+# security updates; removed with its repository when it is turned off (signing in again is then needed). Measured
+# before it is installed, as every install of the device (lib/apt.sh, #271)
+ts_install(){ local why=""; command -v tailscale >/dev/null && return 0
   echo "tailscale: installing" > "$TSF"; chmod 644 "$TSF"
   python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
   python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" https://pkgs.tailscale.com/stable/debian/trixie.tailscale-keyring.list /etc/apt/sources.list.d/tailscale.list &&
-  apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1 &&
-  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends tailscale >/dev/null 2>&1 &&
+  apt_update now && why=$(apt_fits tailscale) && [ -z "$why" ] && apt_install tailscale >/dev/null 2>&1 &&
   printf 'Unattended-Upgrade::Origins-Pattern {\n        "site=pkgs.tailscale.com";\n};\n' > /etc/apt/apt.conf.d/54openthinrdp-tailscale &&
   { ev "Tailscale installed"; return 0; }
-  ev "Tailscale could not be installed (no Internet, or no package for $(dpkg --print-architecture))"; return 1; }
+  ev "Tailscale could not be installed (${why:-no Internet, or no package for $(dpkg --print-architecture)})"; return 1; }
 ts_up(){
   ts_install
   if command -v tailscale >/dev/null; then
@@ -263,7 +264,7 @@ ts_up(){
   ts_status > "$TSF"; chmod 644 "$TSF"; }
 ts_down(){ command -v tailscale >/dev/null || { rm -f "$TSF"; return 0; }
   systemctl is-active -q tailscaled.service && { tailscale down >/dev/null 2>&1; systemctl disable --now tailscaled.service >/dev/null 2>&1; }
-  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 purge -y -q tailscale >/dev/null 2>&1 &&
+  apt_purge tailscale >/dev/null 2>&1 &&
     { rm -f /etc/apt/sources.list.d/tailscale.list /usr/share/keyrings/tailscale-archive-keyring.gpg /etc/apt/apt.conf.d/54openthinrdp-tailscale; ev "Tailscale removed (turned off)"; }
   rm -f "$TSF"; }
 

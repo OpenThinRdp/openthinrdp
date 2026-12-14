@@ -71,7 +71,7 @@ SRC
   sed -i 's/^deb cdrom/# deb cdrom/' /etc/apt/sources.list 2>/dev/null
 fi
 # package lists never downloaded (offline install): fetch them once, in the background
-[ -z "$(ls /var/lib/apt/lists/ 2>/dev/null | grep -v -e lock -e partial -e auxfiles)" ] && { (sleep 60; apt-get update -q >/dev/null 2>&1) & }
+[ -z "$(ls /var/lib/apt/lists/ 2>/dev/null | grep -v -e lock -e partial -e auxfiles)" ] && { (sleep 60; apt_update now) & }
 
 # --- once, on a PC installed from the ISO only (not on the live image). A Raspberry Pi has no GRUB: its image is
 # built with the silent command line (/etc/default/raspi-extra-cmdline) and keeps Debian's initramfs (MODULES=most:

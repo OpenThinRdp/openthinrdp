@@ -449,6 +449,10 @@ for i in 1 2; do OTR_DISK_RESERVE_MB=100000000 $OTR/auto-update.sh check /tmp/sh
 ok "share: an update that does not fit waits, says why once, uses up no attempt" 'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status && [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] && [ ! -f $U/attempts-0.3.0 ] && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
 $OTR/auto-update.sh check /tmp/share
 ok "share: with room again it goes ahead" 'grep -q "^found 0.3.0 (share)" $U/status && [ ! -f $U/room-0.3.0 ]'
+# a live system without its settings partition in use: nothing downloaded into the memory, to be lost at the next start
+rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz; mkdir -p /run/live/medium; $OTR/auto-update.sh check /tmp/share; rm -rf /run/live
+ok "live system that keeps nothing: no update downloaded, the reason in the status" 'grep -q "^SKIPPED: a live system that keeps nothing" $U/status && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
+$OTR/auto-update.sh check /tmp/share
 rm -rf $U/pkg-* $U/attempts-*
 release 0.3.1 p@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share: a release copied by the manager (project key) is accepted" 'grep -q "^found 0.3.1 (share)" $U/status'
@@ -1191,9 +1195,16 @@ ok "X start: a failure in the events once per reason, every time on stderr, 10 s
 rm -rf $XS
 # the key of X is for any name: X no longer waits for the rename of a new device (boot.sh marked it before 0.4.3)
 ok "X start: no wait for the name of the device, nothing marks it" '! grep -q "name-ready" $OTR/boot.sh $KSH $SVC'
-ok "screen of the kiosk: nothing of the old start left in the image (no automatic login, no files in the home folder, no sh)" '[ ! -e /src/rootfs/etc/skel/.xinitrc ] && [ ! -e /src/rootfs/etc/skel/.bash_profile ] && [ ! -e /src/rootfs/etc/skel/.config/openbox/rc.xml ] && [ ! -e /src/rootfs/etc/xdg/openbox/autostart ] && [ ! -e /src/rootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ] && grep -qxF "systemctl enable openthinrdp-session.service; systemctl disable getty@tty1.service 2>/dev/null || true" /src/image/lb/hook.chroot'
+ok "screen of the kiosk: nothing of the old start left in the image (no automatic login, no files in the home folder, no sh)" '[ ! -e /src/rootfs/etc/skel/.xinitrc ] && [ ! -e /src/rootfs/etc/skel/.bash_profile ] && [ ! -e /src/rootfs/etc/skel/.config/openbox/rc.xml ] && [ ! -e /src/rootfs/etc/xdg/openbox/autostart ] && [ ! -e /src/rootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ] && grep -q "openthinrdp-session.service" $OTR/lib/units.sh'
 ok "screen of the kiosk: the screens run Python without the kiosk's own site folder" '( unset PYTHONNOUSERSITE; kload; [ "$(env | grep "^PYTHONNOUSERSITE=")" = PYTHONNOUSERSITE=1 ] && [ "$DISPLAY" = :0 ] )'
-ok "screen of the kiosk: an update enables it, the automatic login no longer at boot, the switch through otr_session_restart" 'grep -qxF "systemctl enable openthinrdp-session.service >/dev/null 2>&1; systemctl disable getty@tty1.service >/dev/null 2>&1" /src/management/publish/install.sh && grep -q "log \"restarting the X session with the new kiosk\"; sleep 1; otr_session_restart; fi" /src/management/publish/install.sh && ! grep -q "pkill -x Xorg" /src/management/publish/install.sh $OTR/kiosk-after-session.sh && grep -qx "    otr_session_restart" $OTR/kiosk-after-session.sh && grep -qxF "grep -qs '"'"'/opt/openthinrdp/kiosk.sh'"'"' /etc/xdg/openbox/autostart && rm -f /etc/xdg/openbox/autostart" /src/management/publish/install.sh && grep -qx "rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf" $OTR/boot.sh'
+ok "screen of the kiosk: an update enables it, the automatic login no longer at boot, the switch through otr_session_restart" 'grep -q "^\. \$OTR/lib/units.sh; units_set " /src/management/publish/install.sh && grep -q "log \"restarting the X session with the new kiosk\"; sleep 1; otr_session_restart; fi" /src/management/publish/install.sh && ! grep -q "pkill -x Xorg" /src/management/publish/install.sh $OTR/kiosk-after-session.sh && grep -qx "    otr_session_restart" $OTR/kiosk-after-session.sh && grep -qxF "grep -qs '"'"'/opt/openthinrdp/kiosk.sh'"'"' /etc/xdg/openbox/autostart && rm -f /etc/xdg/openbox/autostart" /src/management/publish/install.sh && grep -qx "rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf" $OTR/boot.sh'
+# the units: one list for the image and for an update (lib/units.sh), so what a new version enables or masks reaches
+# every device; systemctl faked, what it is asked written down
+mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' > /tmp/fakesc/systemctl && chmod +x /tmp/fakesc/systemctl
+( PATH=/tmp/fakesc:$PATH; . $OTR/lib/units.sh; units_set ); r=$?
+ok "units: OpenThinRDP's services and the kiosk's screen on, no login on tty1, no sleep, no e2scrub, Debian's updates never masked" '[ $r = 0 ] && L=/tmp/fakesc/log && grep -q "^enable .*openthinrdp-session.service" $L && grep -q "^enable .*openthinrdp-firmware.timer" $L && grep -qx "disable getty@tty1.service" $L && grep -q "^mask sleep.target .*e2scrub_all.timer" $L && grep -qx "unmask apt-daily.timer apt-daily-upgrade.timer" $L'
+ok "units: the image and an update set the same list" 'grep -qxF ". \$OTR/lib/units.sh; units_set" /src/image/lb/hook.chroot && grep -q "^\. \$OTR/lib/units.sh; units_set " /src/management/publish/install.sh'
+rm -rf /tmp/fakesc
 # otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
 sr(){ ( GA=$1; systemctl(){ echo "systemctl $*" >> /tmp/sr.log; [ "$*" != "-q is-active getty@tty1.service" ] || [ "$GA" = 1 ]; }; pkill(){ echo "pkill $*" >> /tmp/sr.log; }; pgrep(){ return 1; }; : > /tmp/sr.log; otr_session_restart ); cat /tmp/sr.log; }
 ok "screen of the kiosk: the first switch after an update stops the automatic login and its X, then starts the service" '[ "$(sr 1 | tr "\n" "|")" = "systemctl -q is-active getty@tty1.service|systemctl stop getty@tty1.service|pkill -x Xorg|systemctl start openthinrdp-session.service|" ] && [ "$(sr 0 | tr "\n" "|")" = "systemctl -q is-active getty@tty1.service|pkill -x Xorg|systemctl start openthinrdp-session.service|" ]'
@@ -1844,6 +1855,11 @@ ok "fix-owners: no \"Broken pipe\" with SIGPIPE ignored, the list read without a
 n1=$(grep -c "given back to root" $OTR_EVENTS); $OTR/fix-owners.sh
 # (a /src owned by uid 1000, the kiosk here, is mounted read-only: found every time, the only file then)
 ok "fix-owners: nothing to do the second time, no event" '[ "$(grep -c "given back to root" $OTR_EVENTS)" = "$n1" ] || { [ "$(stat -c %u /src)" = "$(id -u kiosk)" ] && tail -1 $OTR_EVENTS | grep -q "given back to root: 1 (ISO"; }'
+# done once: the mark once every file went back (not with the read-only /src of uid 1000 left), then no search at all
+ok "fix-owners: the mark of a device gone through it, written only when every file went back" '[ -f /var/lib/openthinrdp/fix-owners-done ] || [ "$(stat -c %u /src)" = "$(id -u kiosk)" ]'
+touch /var/lib/openthinrdp/fix-owners-done /etc/otr-fixowners-probe; chown kiosk: /etc/otr-fixowners-probe; n1=$(grep -c "given back to root" $OTR_EVENTS); $OTR/fix-owners.sh
+ok "fix-owners: with the mark, no search over the disk at the next updates" '[ "$(stat -c %U /etc/otr-fixowners-probe)" = kiosk ] && [ "$(grep -c "given back to root" $OTR_EVENTS)" = "$n1" ]'
+rm -f /etc/otr-fixowners-probe /var/lib/openthinrdp/fix-owners-done
 chown root: /var/log/openthinrdp/events.log
 # USB_MODE=list (#245): usb_opt with the devices of the machine replaced
 (

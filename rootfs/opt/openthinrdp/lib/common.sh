@@ -147,6 +147,8 @@ managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 # the live system started from a USB stick (not installed), and one that cannot keep its settings (Ventoy or another
 # boot manager, a CD, no room on the stick: persist.sh): everything set on it is lost at power off
 live_stick(){ [ -d /run/live/medium ] && ! otr_installed; }
+# the live system writes onto its settings partition (persist.sh): what it writes now is still there at the next start
+live_kept(){ grep -q ' /run/live/persistence/' /proc/mounts; }
 live_unsaved(){ local s=""; live_stick || return 1; { IFS= read -r s < /run/openthinrdp-persist; } 2>/dev/null
   case "$s" in "not a live stick"|"no room") return 0 ;; esac; return 1; }
 # every key that a configuration file may contain (the ones documented in defaults.conf + HOSTNAME)

@@ -4,8 +4,12 @@
 # (crontab, nsswitch.conf, /usr/bin...) belonged to uid 1000, which on the device is the kiosk account, so the kiosk
 # could change what root runs; and the copy had dropped the set-user-ID bits of su, passwd, mount... Every such file goes
 # back to root, then the owners and modes the Debian packages give the few special ones. Runs as root from install.sh
-# (every update). Nothing to do on a device without the problem: one find, no change, no event.
+# (every update), and does its work once: the system files of a device come from its ISO, and after that nothing gives
+# one to the kiosk again (packages are installed by root), so a device that went through it once (fixed, or found
+# clean) keeps a mark ($OTR_LIB/fix-owners-done) and is spared a find over the whole disk at every update.
 . /opt/openthinrdp/lib/common.sh
+D=$OTR_LIB/fix-owners-done
+[ -f "$D" ] && exit 0
 k=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) || exit 0
 L=$(mktemp); trap 'rm -f "$L"' EXIT
 # what the kiosk owns by design: its home, its logs (events.log), the temporary and runtime folders
@@ -14,8 +18,9 @@ find / -xdev \( -path /home -o -path /proc -o -path /sys -o -path /dev -o -path 
   -o -uid "$k" -print0 2>/dev/null > "$L"
 for d in /tmp /var/tmp; do [ "$(stat -c %u "$d" 2>/dev/null)" = "$k" ] && printf '%s\0' "$d" >> "$L"; done
 n=$(tr -cd '\0' < "$L" | wc -c)
-[ "$n" -gt 0 ] || exit 0
-xargs -0 -r chown -h root:root < "$L"
+[ "$n" -gt 0 ] || { touch "$D"; exit 0; }
+# the mark only when every file went back (one that could not is looked for again at the next update)
+back=1; xargs -0 -r chown -h root:root < "$L" || back=
 # the list read as it is (NUL-separated): no pipe, whose writer would complain when grep stops at the first match
 # (systemd ignores SIGPIPE in a service, so tr wrote "write error: Broken pipe" into the log of the update)
 was(){ grep -qzxF -- "$1" "$L"; }
@@ -32,3 +37,4 @@ dpkg-statoverride --list 2>/dev/null | while read -r u g m p; do
   was "$p" && [ -e "$p" ] && chown "$u:$g" "$p" && chmod "$m" "$p"
 done
 ev "system files owned by the kiosk account given back to root: $n (ISO built from a copied cache)"
+[ -n "$back" ] && touch "$D"

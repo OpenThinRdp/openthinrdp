@@ -1,6 +1,7 @@
 # Debian packages and room on the disk, for everything that installs on the device (0.4.3, #271): the software
-# updates (auto-update.sh, install.sh of a package), the firmware of the hardware (firmware.sh) and Debian's own
-# security updates (security-updates.sh room). Sourced after lib/common.sh.
+# updates (auto-update.sh, install.sh of a package), the firmware of the hardware (firmware.sh), Debian's own
+# security updates (security-updates.sh room), the parts installed at their first use (need.sh) and the browser
+# chosen (browser-install.sh). Sourced after lib/common.sh.
 #
 # Why: an IGEL with a 4 GB flash disk filled it up (#271). apt checks the room for what it downloads, never for what
 # dpkg then unpacks, and unattended-upgrades checks nothing: a disk full in the middle of dpkg leaves half-installed
@@ -62,11 +63,38 @@ apt_install(){
   return $rc
 }
 
-# apt_update: the package lists of the Debian mirror, fresh: at most 6 hours old (after an update of ours, or of
+# apt_update [now]: the package lists of the Debian mirror, fresh: at most 6 hours old (after an update of ours, or of
 # Debian's daily job), so the devices of a fleet that all update within minutes do not each ask the mirror again.
-# Not the age of the list files: apt gives them the date of the mirror's file, not of the download. Fails without
-# a mirror.
+# Not the age of the list files: apt gives them the date of the mirror's file, not of the download. "now": fetched
+# whatever their age (a repository just added has no list yet). Fails without a mirror.
 apt_update(){
-  [ -n "$(find "$OTR_LIB/.apt-updated" /var/lib/apt/periodic/update-success-stamp -mmin -360 2>/dev/null)" ] && return 0
+  [ "${1:-}" != now ] && [ -n "$(find "$OTR_LIB/.apt-updated" /var/lib/apt/periodic/update-success-stamp -mmin -360 2>/dev/null)" ] && return 0
   apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1 && touch "$OTR_LIB/.apt-updated"
+}
+
+# apt_fits ARGS...: "apt-get install ARGS" measured before it runs: nothing on the output when it fits on the disk,
+# otherwise why not (apt refuses it: an unknown package, no package lists; or the disk is too full), the same words
+# for every part that installs
+apt_fits(){
+  local kb; kb=$(apt_need_kb install --no-install-recommends "$@")
+  if [ -z "$kb" ]; then echo "apt refuses to install it (no Internet, or no such package)"
+  elif ! disk_room "$kb"; then disk_short "$kb"; fi
+}
+
+# apt_purge PACKAGES...: removed with their settings, waiting for an apt already running, as apt_install does
+apt_purge(){ DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 purge -y -q "$@"; }
+
+# apt_purge_only ALLOW PACKAGES...: those of PACKAGES installed, removed with their settings, and never anything else
+# apt would take with them (what depends on them) unless its name matches the extended regular expression ALLOW ('':
+# nothing else at all), checked first in apt's simulation. Nothing on the output when done (or nothing to do);
+# otherwise why not, and then nothing is removed. The firmware of other hardware (firmware.sh), the live packages at
+# the end of an installation (install-finish.sh), the packages the image no longer has (install.sh of an update).
+apt_purge_only(){
+  local allow=$1 p=() x other; shift
+  for x in "$@"; do dpkg-query -W -f '${db:Status-Abbrev}' "$x" 2>/dev/null | grep -q '^ii' && p+=("$x"); done
+  [ ${#p[@]} -gt 0 ] || return 0
+  other=$(LC_ALL=C apt-get -s purge "${p[@]}" 2>/dev/null | awk '/^Purg /{print $2}' | grep -vxF -f <(printf '%s\n' "${p[@]}"))
+  [ -n "$allow" ] && other=$(grep -vE "$allow" <<< "$other")
+  [ -z "$other" ] || { echo "apt would take $(echo $other) with them"; return 1; }
+  apt_purge "${p[@]}" >/dev/null 2>&1 || { echo "the removal of ${p[*]} failed"; return 1; }
 }

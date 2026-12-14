@@ -28,7 +28,9 @@ fonts-dejavu-core
 fonts-wqy-microhei
 libgl1-mesa-dri
 plymouth
-plymouth-themes
+# the splash (image/lb/plymouth) is a script theme: its plugin is in plymouth, the text of its messages needs the label
+# plugin; not plymouth-themes, eight themes and a font nobody sees
+plymouth-label
 
 # audio (PipeWire runs in the user session of the kiosk)
 pipewire
@@ -39,8 +41,11 @@ dbus-user-session
 # Installed only where they are used, the first time (need.sh, 0.3.1): Chromium (a web page in the settings),
 # Bluetooth (bluez, libspa-0.2-bluetooth: the Bluetooth page), smart cards (pcscd, libccid, opensc, pcsc-tools: a
 # reader plugged in), WireGuard and OpenVPN (the VPN chosen); Tailscale and the other browsers from their makers
-# Windows in the boot menu of a device installed alongside it (boot.sh, .dualboot)
+# Windows in the boot menu of a PC installed alongside it (lib/common.sh grub_setup, .dualboot: GRUB runs it there
+# only); a Raspberry Pi has no GRUB
+#if ARCHITECTURES amd64
 os-prober
+#endif
 
 
 # video decoding on Intel
@@ -75,7 +80,6 @@ python3-gi
 python3-gi-cairo
 gir1.2-gtk-3.0
 libnss3-tools
-fuse3
 
 # system
 keyboard-configuration

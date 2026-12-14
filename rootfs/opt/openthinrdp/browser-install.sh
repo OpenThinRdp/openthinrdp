@@ -8,6 +8,7 @@
 #   browser-install.sh status   "<browser>: installed" / "installing" / "failed" / "not available on <architecture>",
 #                               "none: ..." without a web page
 . /opt/openthinrdp/lib/common.sh
+. /opt/openthinrdp/lib/apt.sh
 ST=$OTR_LIB/browser-state
 K=/usr/share/keyrings; L=/etc/apt/sources.list.d; U=/etc/apt/apt.conf.d/53openthinrdp-browser
 # browser -> package, binary, repository (empty: Debian), key URL, architectures
@@ -27,13 +28,13 @@ exec 9>/run/openthinrdp-browser.lock; flock 9
 # no web page in the settings (web button, kiosk page): no browser at all on the device
 b=$(cfg BROWSER); [ -n "$b" ] || b=chromium; web_used || b=none
 purge_chromium(){ local c; c=$(dpkg-query -W -f='${Package} ${Status}\n' 'chromium*' 2>/dev/null | awk '/ installed$/ {print $1}')
-  [ -n "$c" ] && DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq $c >/dev/null 2>&1 && ev "browser: Chromium removed ($1)"; }
+  [ -n "$c" ] && apt_purge $c >/dev/null 2>&1 && ev "browser: Chromium removed ($1)"; }
 a=$(otr_arch)
 # the browsers of the makers not chosen (all of them without a web page): removed with their repository
 for o in firefox brave chrome edge; do
   [ "$o" = "$b" ] && continue
   # Brave brings its key as a package of its own (brave-keyring): it goes with it
-  dpkg -s "$(pkg $o)" >/dev/null 2>&1 && { apt-get purge -y -qq "$(pkg $o)" $([ $o = brave ] && dpkg -s brave-keyring >/dev/null 2>&1 && echo brave-keyring) >/dev/null 2>&1; ev "browser: $o removed"; }
+  dpkg -s "$(pkg $o)" >/dev/null 2>&1 && { apt_purge "$(pkg $o)" $([ $o = brave ] && dpkg -s brave-keyring >/dev/null 2>&1 && echo brave-keyring) >/dev/null 2>&1; ev "browser: $o removed"; }
   [ -n "$(list $o)" ] && rm -f "$L/$(list $o).list" "$K/otr-$o".*
 done
 if [ "$b" = none ]; then
@@ -57,9 +58,13 @@ if [ -n "$(repo "$b")" ]; then
   cp /etc/default/google-chrome /etc/default/microsoft-edge
   printf 'Unattended-Upgrade::Origins-Pattern {\n        "site=%s";\n};\n' "$(echo "$src" | sed -E 's#^https://([^/]+).*#\1#')" > "$U"
 else rm -f "$U"; fi
-if apt-get update -qq >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$(pkg "$b")" >/dev/null 2>&1; then
+# the lists fetched now when the maker's repository was just added (it has none yet), otherwise when they are old; the
+# browser measured before it is installed, as every install of the device (lib/apt.sh, #271)
+if [ -n "$(repo "$b")" ]; then apt_update now; else apt_update; fi
+why=$(apt_fits "$(pkg "$b")")
+if [ -z "$why" ] && apt_install "$(pkg "$b")" >/dev/null 2>&1; then
   echo "$b: installed" > "$ST"; ev "browser: $b installed"
   # Chromium is of no use any more: another browser is the one of this device
   purge_chromium "$b chosen"
   "$OTR/browser-policy.sh" nostart
-else echo "$b: failed" > "$ST"; ev "browser: installing $b failed (no Internet?), tried again at the next start"; exit 1; fi
+else echo "$b: failed" > "$ST"; ev "browser: installing $b failed (${why:-no Internet?}), tried again at the next start"; exit 1; fi

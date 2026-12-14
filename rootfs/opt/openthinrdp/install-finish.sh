@@ -20,6 +20,7 @@
 #      past the USB rules (USB_LOCAL); thin clients have no drive
 #   8. the initramfs, once
 . /opt/openthinrdp/lib/common.sh
+. "$OTR/lib/apt.sh"
 CD=${1:-}; FW=${2:-}
 # FI_*: other places, for the tests
 FI_IRCONF=${FI_IRCONF:-/etc/initramfs-tools/update-initramfs.conf}
@@ -27,15 +28,8 @@ FI_FSTAB=${FI_FSTAB:-/etc/fstab}
 FI_CPUINFO=${FI_CPUINFO:-/proc/cpuinfo}
 FI_CMDLINE=${FI_CMDLINE:-/proc/cmdline}
 t0=$SECONDS
-installed(){ dpkg-query -W -f '${db:Status-Abbrev}' "$1" 2>/dev/null | grep -q '^ii'; }
-# purge PKG...: only these packages, never what apt would take with them (checked first)
-purge(){ local p=() x other
-  for x in "$@"; do installed "$x" && p+=("$x"); done
-  [ ${#p[@]} -gt 0 ] || return 0
-  other=$(LC_ALL=C apt-get -s purge "${p[@]}" 2>/dev/null | awk '/^Purg /{print $2}' | grep -vxF -f <(printf '%s\n' "${p[@]}"))
-  [ -z "$other" ] || { ev "installation: ${p[*]} not removed, apt would take $(echo $other) with them"; return 1; }
-  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 purge -y -q "${p[@]}" >/dev/null 2>&1 \
-    || { ev "installation: the removal of ${p[*]} failed"; return 1; }; }
+# purge PKG...: only these packages, never what apt would take with them (lib/apt.sh)
+purge(){ local r; r=$(apt_purge_only '' "$@") || { ev "installation: $* not removed, $r"; return 1; }; }
 
 # 1.
 irv=""

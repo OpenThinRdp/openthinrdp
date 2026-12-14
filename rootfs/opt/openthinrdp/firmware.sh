@@ -128,13 +128,9 @@ fw_split(){
   done
 }
 
-# fw_purge PACKAGES: removed with apt, which takes with them what depends on them (the firmware-linux* metapackages),
-# never anything else: checked first in apt's simulation
-fw_purge(){
-  local sim; sim=$(LC_ALL=C apt-get -s purge "$@" 2>/dev/null | awk '/^Purg /{print $2}' | grep -v '^firmware-')
-  [ -z "$sim" ] || { echo "apt would take more than firmware: $(echo $sim)"; return 1; }
-  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 purge -y -q "$@" >/dev/null 2>&1 || { echo "the removal failed"; return 1; }
-}
+# fw_purge PACKAGES: removed with apt, with what depends on them among the firmware (the firmware-linux*
+# metapackages), never anything else (lib/apt.sh)
+fw_purge(){ apt_purge_only '^firmware-' "$@"; }
 
 # fw_byhand_update: the firmware packages an administrator removed by hand (apt with "Requested-By:" in its history,
 # that is through sudo; ours run as root from systemd or the installer) and did not install again since. Kept in a

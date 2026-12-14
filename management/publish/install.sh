@@ -44,7 +44,14 @@ if [ -f packages.list ]; then
       apt_install $MISSING >/dev/null 2>&1 || log "WARNING: some packages could not be installed: $MISSING"
     fi
   fi
+  # what the image has is never taken away by an autoremove, also when it came as a dependency of a package that goes
+  # (plymouth-label, with plymouth-themes until 0.4.5)
+  apt-mark manual $(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 && echo "$p"; done) >/dev/null 2>&1
 fi
+# packages the image no longer has (0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees): removed from the
+# devices too, and only when nothing else would go with them (a site that installed a program needing one keeps it)
+DROPPED="fuse3 plymouth-themes"
+r=$(apt_purge_only '' $DROPPED) || log "kept, $r: $DROPPED"
 
 prog 40
 # 3) .deb files shipped in the package (e.g. a FreeRDP build): only when newer than the installed ones.
@@ -92,6 +99,7 @@ bash -c ". /opt/openthinrdp/lib/common.sh; otr_krun" || log "the directory of th
 # files of older versions that were renamed or dropped
 rm -f /etc/udev/rules.d/60-openthinrdp-link-up.rules   # 0.1.8: 90-openthinrdp-net.rules
 rm -f $OTR/lang/*.sh   # the texts are lang/<code>.txt now, the one file of each language
+rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules   # 0.4.5: never used, the kiosk switches off through sudo (#239)
 # 0.4.3: the screen of the kiosk is a service (openthinrdp-session.service, enabled in step 5), no longer the automatic
 # login on tty1 with ~/.bash_profile, ~/.xinitrc, openbox-session and our /etc/xdg/openbox/autostart, which ran with
 # dash (#270). That autostart goes now (ours only: one without the kiosk in it is Debian's), and the files of the
@@ -150,13 +158,13 @@ fi
 prog 88
 # 5) services, rules and settings applied again
 systemctl daemon-reload
-systemctl enable openthinrdp-site-stick.service openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service openthinrdp-firmware.timer >/dev/null 2>&1
-# the screen of the kiosk from the next start of X on (0.4.3); the automatic login on tty1 not at the next boot, but
-# still there for the X session running now until step 6 or kiosk-after-session.sh moves it (otr_session_restart)
-systemctl enable openthinrdp-session.service >/dev/null 2>&1; systemctl disable getty@tty1.service >/dev/null 2>&1
+# the units as the image of this version sets them (lib/units.sh): the screen of the kiosk from the next start of X on
+# (0.4.3); the automatic login on tty1 not at the next boot, but still there for the X session running now until step
+# 6 or kiosk-after-session.sh moves it (otr_session_restart). Debian's security updates: their settings are files of
+# the rootfs since 0.4.5 (security-updates.sh), taken by the daemon-reload above
+. $OTR/lib/units.sh; units_set >/dev/null 2>&1 || log "WARNING: a unit of OpenThinRDP could not be enabled or masked"
 systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1
 udevadm control --reload; udevadm trigger --subsystem-match=input --action=change
-$OTR/security-updates.sh >/dev/null
 # the firmware this hardware uses and the disk lacks (0.4.3). It replaces the repair of 0.4.2 for the devices
 # installed from the 0.4.1 ISO (#266), which put back every firmware of the image: also the one of hardware the
 # device does not have, and the one an administrator had removed by hand (#271). The removal of the firmware of
