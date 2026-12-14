@@ -4272,7 +4272,7 @@ HcX_DrRunning = Die Sicherung dieses Hosts läuft: das Ergebnis kommt am Ende.
 HcW_DrRunning = Fortschritt unter Werkzeuge > Sicherung für die Notfallwiederherstellung.
 HcT_DrNever = Keine Sicherung für die Notfallwiederherstellung
 HcX_DrNever = Auf diesem Host ist keine erfolgreiche Sicherung für die Notfallwiederherstellung verzeichnet (die Erinnerung kommt alle {0} Tage).
-HcW_DrNever = Tools > Sicherung für die Notfallwiederherstellung. Nicht gewünscht: DrDays=0 in den Grenzwerten des Health Centers.
+HcW_DrNever = Tools > Sicherung für die Notfallwiederherstellung. Eine erfolgreiche Sicherung von Windows Server Backup zählt auch, auch von einem anderen Programm. Mit einem anderen Programm, das es nicht nutzt: DrDays=0 in den Grenzwerten des Health Centers.
 HcT_DrFailed = Die letzte Sicherung für die Notfallwiederherstellung hatte Fehler
 HcX_DrFailed = Am {0}: {1}
 HcW_DrFailed = Ihr Protokoll (backup-<host>.log, neben der Sicherung) sagt, was fehlt: nach der Korrektur erneut ausführen.

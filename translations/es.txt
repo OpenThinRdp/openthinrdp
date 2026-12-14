@@ -4272,7 +4272,7 @@ HcX_DrRunning = La copia de este host está en curso: el resultado llega al fina
 HcW_DrRunning = Sigue el avance en Herramientas > Copia para la recuperación ante desastres.
 HcT_DrNever = Ningún backup para recuperación ante desastres
 HcX_DrNever = En este host no consta ningún backup correcto para recuperación ante desastres (el recordatorio vuelve cada {0} días).
-HcW_DrNever = Herramientas > Backup para recuperación ante desastres. Si no hace falta: DrDays=0 en los límites del Centro de salud.
+HcW_DrNever = Herramientas > Backup para recuperación ante desastres. También cuenta un backup correcto de Windows Server Backup, aunque lo haga otro programa. Con otro programa que no lo usa: DrDays=0 en los límites del Centro de salud.
 HcT_DrFailed = El último backup para recuperación ante desastres tuvo errores
 HcX_DrFailed = El {0}: {1}
 HcW_DrFailed = Su registro (backup-<host>.log, junto al backup) dice qué falta: repítelo tras corregirlo.

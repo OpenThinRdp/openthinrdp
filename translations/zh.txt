@@ -4271,7 +4271,7 @@ HcX_DrRunning = 此主机的备份正在进行：结果在结束时给出。
 HcW_DrRunning = 在 工具 > 灾难恢复备份 中查看进度。
 HcT_DrNever = 没有灾难恢复备份
 HcX_DrNever = 此主机上没有记录任何成功的灾难恢复备份（每 {0} 天提醒一次）。
-HcW_DrNever = 工具 > 灾难恢复备份。不需要：在健康中心的限制中设置 DrDays=0。
+HcW_DrNever = 工具 > 灾难恢复备份。Windows Server Backup 的成功备份也算数，即使由其他程序完成。使用不依赖它的其他程序时：在健康中心的限制中设置 DrDays=0。
 HcT_DrFailed = 最近一次灾难恢复备份有错误
 HcX_DrFailed = {0}：{1}
 HcW_DrFailed = 其日志（备份旁的 backup-<主机>.log）说明缺少什么：修正后重新执行。

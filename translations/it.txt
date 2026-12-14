@@ -4272,7 +4272,7 @@ HcX_DrRunning = Il backup di questo host è in corso: il risultato arriva alla f
 HcW_DrRunning = Segui l'avanzamento in Strumenti > Backup per il disaster recovery.
 HcT_DrNever = Nessun backup per il disaster recovery
 HcX_DrNever = Su questo host non risulta nessun backup per il disaster recovery riuscito (il promemoria torna ogni {0} giorni).
-HcW_DrNever = Strumenti > Backup per il disaster recovery. Se non serve: DrDays=0 nei limiti del Centro salute.
+HcW_DrNever = Strumenti > Backup per il disaster recovery. Conta anche un backup riuscito di Windows Server Backup, pure se fatto da un altro programma. Con un altro programma che non lo usa: DrDays=0 nei limiti del Centro salute.
 HcT_DrFailed = L'ultimo backup per il disaster recovery ha avuto errori
 HcX_DrFailed = Il {0}: {1}
 HcW_DrFailed = Il suo log (backup-<host>.log, accanto al backup) dice cosa manca: rifallo dopo aver corretto.

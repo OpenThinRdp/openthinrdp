@@ -4272,7 +4272,7 @@ HcX_DrRunning = La sauvegarde de cet hôte est en cours : le résultat arrive à
 HcW_DrRunning = Suivez l'avancement dans Outils > Sauvegarde de reprise après sinistre.
 HcT_DrNever = Aucune sauvegarde pour la reprise après sinistre
 HcX_DrNever = Aucune sauvegarde réussie pour la reprise après sinistre n'est enregistrée sur cet hôte (le rappel revient tous les {0} jours).
-HcW_DrNever = Outils > Sauvegarde pour la reprise après sinistre. Pas voulue : DrDays=0 dans les limites du Centre de santé.
+HcW_DrNever = Outils > Sauvegarde pour la reprise après sinistre. Une sauvegarde réussie de Windows Server Backup compte aussi, même faite par un autre programme. Avec un autre programme qui ne l'utilise pas : DrDays=0 dans les limites du Centre de santé.
 HcT_DrFailed = La dernière sauvegarde pour la reprise après sinistre a eu des erreurs
 HcX_DrFailed = Le {0} : {1}
 HcW_DrFailed = Son journal (backup-<hôte>.log, à côté de la sauvegarde) dit ce qui manque : relancez-la une fois corrigé.

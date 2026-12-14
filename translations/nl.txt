@@ -4272,7 +4272,7 @@ HcX_DrRunning = De back-up van deze host is bezig: het resultaat komt aan het ei
 HcW_DrRunning = Volg de voortgang in Hulpmiddelen > Back-up voor noodherstel.
 HcT_DrNever = No backup for disaster recovery
 HcX_DrNever = No good backup for disaster recovery is recorded on this host (the reminder comes every {0} days).
-HcW_DrNever = Tools > Backup for disaster recovery. Not wanted: DrDays=0 in the limits of the Health Center.
+HcW_DrNever = Tools > Back-up voor noodherstel. Een geslaagde back-up van Windows Server Backup telt ook mee, ook door een ander programma gemaakt. Met een ander programma dat het niet gebruikt: DrDays=0 in de limieten van het Health Center.
 HcT_DrFailed = The last backup for disaster recovery had errors
 HcX_DrFailed = At {0}: {1}
 HcW_DrFailed = Its log (backup-<host>.log, next to the backup) says what is missing: run it again once fixed.
