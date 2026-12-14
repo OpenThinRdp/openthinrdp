@@ -42,6 +42,15 @@ echo "$n hardware test: 20 OK, 3 warnings, 2 problems" > $OTR_EVENTS
 SPH=$($OTR/stats.sh --print | grep "^otr_errors")
 ok "anonymous data: the hardware test by the names of its failed checks, sound or graphics missing and the firmware files; no address, nothing when it did not run" 'has_all "$SPH" otr_errors "detail=hardware-test-fail ip-address" "detail=hardware-test-fail dns" "detail=hardware-test-warn sound" "detail=missing-firmware iwlwifi-8265-36.ucode" "detail=missing-firmware i915_kbl_dmc_ver1_04.bin" e_hardware_test_fail=2 &&! printf "%s\n" "$SPH" | grep -qi "192.0.2\|internet\|github" && ! printf "%s\n" "$SPN" | grep -q "hardware-test"'
 if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
+# the files a driver only tries before the one it has are not missing (the statistics of 0.4.3-0.4.4: an HP ZBook with
+# its sound working, every iwlwifi device); the ones it has no fallback for still are
+FWD=$(mktemp -d); mkdir -p $FWD/cirrus; touch $FWD/iwlwifi-8265-36.ucode $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.bin $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.wmfw.zst
+eval "$(sed -n '/^fw_optional(){/,/^  return 1; }/p' $OTR/selftest.sh)"
+ok "hardware test: firmware a driver only tries first is not missing when what it falls back to is there" 'export FW_DIR=$FWD
+  fw_optional iwl-debug-yoyo.bin && fw_optional iwlwifi-8265-46.ucode && fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973-l0.bin &&
+  fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973-r0.wmfw && fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973.bincfg &&
+  ! fw_optional iwlwifi-8000C-22.ucode && ! fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8999-l0.bin && ! fw_optional i915/kbl_dmc_ver1_04.bin'
+rm -rf $FWD; unset FW_DIR
 echo "$n watchdog: FreeRDP received nothing over UDP for 75 s while it sent 40 datagrams, killed: TCP until the device restarts (session-hang.log)" > $OTR_EVENTS
 echo "$n power off with a session still open (FreeRDP 123): its threads in session-hang.log, its log in last-session.log" >> $OTR_EVENTS
 SP=$($OTR/stats.sh --print | grep "^otr_errors")

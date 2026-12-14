@@ -37,6 +37,9 @@ Update the manager first.
   the device (management folder, signatures, updates, SSH, the PIN) still change only in the manager. A **Test**
   button checks the management folder with the folder, user and password typed, before saving.
 - **The password can be shown** on the sign-in screen, with the eye in its field (#279, asked by @arnlav-dev).
+- **No more false "missing firmware"** in the hardware test and the anonymous statistics: the files a driver only tries
+  before the one it loads (the newer firmware of an Intel Wi-Fi card, its debug file, the per-side files of the Cirrus
+  amplifier of HP laptops) are not listed when the file it falls back to is there.
 - **The server of the session in the status** (`SESSION_SERVER`, manager #13, asked by @arnlav-dev): the session
   host or the VM the device is on, by its name in the DNS. The manager shows it on the Users page also without reading
   the brokers.
