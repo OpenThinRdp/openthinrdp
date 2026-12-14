@@ -65,6 +65,16 @@ if [ -n "$FRDP" ]; then
     FRDP="$FRDP $a:$d"
   done
 fi
+# xrandr, xset and xhost (image/x11-tools): in every package where built (image/build.sh and build-rpi.sh build them,
+# or image/x11-tools/build-deb.sh), so the devices drop x11-xserver-utils and the C preprocessor it brings; without a
+# build, the devices of that architecture keep x11-xserver-utils, which works as well
+X11T=""
+for a in amd64 arm64; do
+  d="$ROOT/out/x11-tools/$(sed -n 's/^VER=//p' "$ROOT/image/x11-tools/inside-deb.sh")"; [ $a = amd64 ] || d="$d-$a"
+  [ -f "$d/SHA256SUMS" ] || { echo "no $a openthinrdp-x11-tools in $d (ARCH=$a image/x11-tools/build-deb.sh): $a devices keep x11-xserver-utils"; continue; }
+  (cd "$d" && sha256sum -c --quiet SHA256SUMS) || { echo "openthinrdp-x11-tools in $d does not match its SHA256SUMS"; exit 2; }
+  X11T="$X11T $a:$d"
+done
 [[ $V =~ ^[0-9A-Za-z._-]+$ ]] || { echo "version missing or not valid (-v)"; exit 2; }
 if [ -n "$MDIR" ]; then
   [ -f "$MDIR/OpenThinRDP-Manager.core" ] || { echo "the manager as released is missing in $MDIR (-m <folder of build-release.ps1>)"; exit 2; }
@@ -90,6 +100,8 @@ for f in "$ROOT"/rootfs/opt/openthinrdp/*.sh "$ROOT"/rootfs/opt/openthinrdp/lib/
 OUT="$ROOT/out/update-$V"; STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
 rm -rf "$OUT"; mkdir -p "$OUT"
 cp -a "$ROOT/rootfs" "$STAGE/rootfs"
+# the texts: the one file of each language (translations/), as the image has them
+mkdir -p "$STAGE/rootfs/opt/openthinrdp/lang"; cp "$ROOT"/translations/*.txt "$STAGE/rootfs/opt/openthinrdp/lang/"
 cp "$HERE/install.sh" "$STAGE/"; echo "$V" > "$STAGE/VERSION"
 # the changes, for the update question of a device without a management folder (auto-update.sh notes)
 cp "$ROOT/CHANGELOG.md" "$STAGE/"
@@ -97,7 +109,7 @@ cp "$ROOT/image/lb/packages.list" "$STAGE/packages.list"
 # the project's pictures: install.sh puts them only where a device still shows an older project picture
 mkdir -p "$STAGE/project-branding"; cp "$ROOT"/image/branding/logo.png "$ROOT"/image/branding/splash.png "$ROOT"/image/branding/splash-card.png "$STAGE/project-branding/"
 if [ -n "$DEBS" ]; then mkdir -p "$STAGE/debs"; cp "$DEBS"/*.deb "$STAGE/debs/"; fi
-for x in $FRDP; do mkdir -p "$STAGE/debs/${x%%:*}"; cp "${x#*:}"/*.deb "$STAGE/debs/${x%%:*}/"; done
+for x in $FRDP $X11T; do mkdir -p "$STAGE/debs/${x%%:*}"; cp "${x#*:}"/*.deb "$STAGE/debs/${x%%:*}/"; done
 if [ -n "$SITE" ]; then
   mkdir -p "$STAGE/site"
   for f in site.conf logo.png splash.png update-key.asc update-key-mldsa.pem authorized_keys; do [ -f "$SITE/$f" ] && cp "$SITE/$f" "$STAGE/site/"; done

@@ -5,14 +5,15 @@
 #   browser.sh kiosk <url>  the kiosk page full screen (WEB_BUTTON=kiosk)
 # Closing the window goes back to the login form. Fixed profiles: cookies and saved passwords stay.
 . /opt/openthinrdp/lib/common.sh
+. /opt/openthinrdp/lib/browsers.sh
 otr_lang
 export DISPLAY=${DISPLAY:-:0}
 # the browser chosen (BROWSER) and only that one: no browser is in the image (0.3.1). Chromium is installed the first
 # time a page needs it (need.sh); another browser by browser-install.sh, started as root when the setting is saved or
 # at boot: here its install is waited for, with a progress screen, never Chromium instead
 b=$(cfg BROWSER); [ -n "$b" ] || b=chromium
-bin(){ case "$1" in firefox) command -v firefox-esr ;; brave) command -v brave-browser ;; chrome) command -v google-chrome-stable ;;
-  edge) command -v microsoft-edge-stable ;; *) command -v chromium || command -v chromium-browser ;; esac; }
+# the command of the browser (its package's name, lib/browsers.sh); Chromium also by its older name
+bin(){ case "$1" in chromium) command -v chromium || command -v chromium-browser ;; *) command -v "$(bro "$1" pkg)" ;; esac; }
 B=$(bin "$b")
 if [ -z "$B" ]; then
   { echo 10

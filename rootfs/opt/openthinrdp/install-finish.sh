@@ -10,7 +10,8 @@
 # Steps, each on its own: a failed one is said in the events and the others go on.
 #   1. the initramfs is not made while packages go (update_initramfs=no), once at the end
 #   2. the firmware of this hardware (firmware.sh install)
-#   3. the settings of the live stick (persist.sh import)
+#   3. the site the manager wrote on the stick (site-stick.sh import), then the settings of the live stick (persist.sh
+#      import): what was set live wins
 #   4. the boot menu (grub_setup, lib/common.sh): silent from the first start; installed alongside Windows, the menu
 #      with Windows in it (the mark .dualboot)
 #   5. the live packages removed here, all at once (the installer's 14remove-live-packages then finds none)
@@ -19,6 +20,7 @@
 #      past the USB rules (USB_LOCAL); thin clients have no drive
 #   8. the initramfs, once
 . /opt/openthinrdp/lib/common.sh
+. "$OTR/lib/apt.sh"
 CD=${1:-}; FW=${2:-}
 # FI_*: other places, for the tests
 FI_IRCONF=${FI_IRCONF:-/etc/initramfs-tools/update-initramfs.conf}
@@ -26,15 +28,8 @@ FI_FSTAB=${FI_FSTAB:-/etc/fstab}
 FI_CPUINFO=${FI_CPUINFO:-/proc/cpuinfo}
 FI_CMDLINE=${FI_CMDLINE:-/proc/cmdline}
 t0=$SECONDS
-installed(){ dpkg-query -W -f '${db:Status-Abbrev}' "$1" 2>/dev/null | grep -q '^ii'; }
-# purge PKG...: only these packages, never what apt would take with them (checked first)
-purge(){ local p=() x other
-  for x in "$@"; do installed "$x" && p+=("$x"); done
-  [ ${#p[@]} -gt 0 ] || return 0
-  other=$(LC_ALL=C apt-get -s purge "${p[@]}" 2>/dev/null | awk '/^Purg /{print $2}' | grep -vxF -f <(printf '%s\n' "${p[@]}"))
-  [ -z "$other" ] || { ev "installation: ${p[*]} not removed, apt would take $(echo $other) with them"; return 1; }
-  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 purge -y -q "${p[@]}" >/dev/null 2>&1 \
-    || { ev "installation: the removal of ${p[*]} failed"; return 1; }; }
+# purge PKG...: only these packages, never what apt would take with them (lib/apt.sh)
+purge(){ local r; r=$(apt_purge_only '' "$@") || { ev "installation: $* not removed, $r"; return 1; }; }
 
 # 1.
 irv=""
@@ -45,6 +40,7 @@ fi
 # 2.
 if [ -n "$FW" ]; then "$OTR/firmware.sh" install "$FW" || ev "installation: the firmware step failed"; fi
 # 3.
+if [ -n "$CD" ]; then "$OTR/site-stick.sh" import "$CD" || ev "installation: the site on the stick could not be read"; fi
 if [ -n "$CD" ]; then "$OTR/persist.sh" import "$CD" || ev "installation: the settings of the stick could not be read"; fi
 # 4.
 grep -qw otr.dualboot "$FI_CMDLINE" 2>/dev/null && { mkdir -p "$OTR_LIB"; touch "$OTR_LIB/.dualboot"; }

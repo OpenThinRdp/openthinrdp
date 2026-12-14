@@ -4,13 +4,13 @@
 Leggero, gratuito, fatto per Desktop remoto Windows: il desktop resta fluido anche quando la rete non lo è.</b></p>
 
 <p align="center">
-<a href="https://github.com/OpenThinRdp/openthinrdp/releases/latest"><b>Scarica l'ultima versione</b></a>
+<a href="https://openthinrdp.github.io/?from=readme-it#download"><b>Scarica</b></a> (il gestore o l'Assistant scrivono la chiavetta per te)
 &nbsp;·&nbsp; <a href="https://openthinrdp.github.io/?from=readme-it">Sito</a>
 &nbsp;·&nbsp; <a href="https://openthinrdp.github.io/manager.html?from=readme-it">Il gestore</a>
 &nbsp;·&nbsp; <a href="README.md">English</a>
 </p>
 
-<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.4.4">OpenThinRDP 0.4.4</a> (2026-12-11) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.2.3">OpenThinRDP Manager 1.2.3</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
+<p align="center"><sub>Versione attuale (current release): <a href="https://github.com/OpenThinRdp/openthinrdp/releases/tag/v0.4.5">OpenThinRDP 0.4.5</a> (2026-12-14) e <a href="https://github.com/OpenThinRdp/openthinrdp-manager/releases/tag/v1.3.0">OpenThinRDP Manager 1.3.0</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Cosa è cambiato</a></sub></p>
 
 Questa pagina riassume il progetto in italiano. La documentazione completa e aggiornata è in inglese: i link qui sotto
 portano lì.

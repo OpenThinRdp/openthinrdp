@@ -2,8 +2,11 @@
 # so the two check a value the same way. The defaults are in defaults.conf; docs/configuration.md describes each key.
 #
 #   @name REGEX                     a pattern (bash ERE and .NET read it the same; case-sensitive)
-#   [Section]                       where the manager shows the keys that follow ([-] = not shown)
+#   [TITLE]                         where the manager shows the keys that follow, under the text TITLE ([-] = not shown)
 #   %kind choice ...                a kind of choice used by several keys (below: onoff)
+#   &list KEY KEY ...               a list of keys (several lines add up); &fixed: the keys that decide who controls the
+#                                   device, never changed from its settings page while it follows a management folder,
+#                                   not even with its PIN, nor taken by the manager from a device (#280)
 #   KEY onoff                       on or off: on, yes, true, 1, si... = on, anything else = off
 #   KEY choice V1[=alias,..] V2..   one of the values, in lower case (aliases from older files and other languages);
 #                                   anything else = V1 (- as V1: empty)
@@ -12,7 +15,8 @@
 #   KEY text MESSAGE                text of at most 200 characters, none of @badtext
 #   KEY <pattern>[?] MESSAGE        a value that matches @<pattern>; with ? an empty value is accepted too
 #   KEY <kind>                      checked by hand on both sides (the network, the Wi-Fi, lists, secrets...)
-# MESSAGE: the text the device shows when the value is refused (lang/*.sh). One line per key, in the order of the manager.
+# MESSAGE, TITLE: the key of a text of translations/<language>.txt (the device says it as $L_<key>). One line per key, in
+# the order of the manager.
 
 @host        ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$
 @name        ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\.?$
@@ -27,6 +31,13 @@
 @rdpkbd      ^(0x[0-9a-fA-F]{8})?$
 @kbd         ^[a-z][a-z0-9_-]{1,15}$
 @logo        ^(/[A-Za-z0-9._/-]+\.png)?$
+@order       ^[1-8](,[1-8]){1,7}$
+
+&fixed HOSTNAME CONFIG_SIGNED SIGN_PQ UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE_TO UPDATE_MAJOR UPDATE_HOURS
+&fixed SECURITY_UPDATES SETTINGS_PIN_SHA256 MGMT_SHARE MGMT_USER MGMT_PASSWORD DEVICE_GROUP REPORT_INTERVAL SSH
+&fixed SSH_PQ_ONLY REMOTE_SCREEN REMOTE_CONSENT RDP_CERT RDP_AUTH RDP_EXTRA RDP_GATEWAY RDP_GATEWAY_USE TPM_SECRETS
+&fixed DOT1X EAP_IDENTITY EAP_ANONYMOUS EAP_CA EAP_SERVER_NAME EAP_PASSWORD VPN VPN_SERVER VPN_SERVER_KEY VPN_ADDRESS
+&fixed VPN_ROUTES VPN_DNS USB_MODE USB_REDIRECT USB_LOCAL WEB_BUTTON WEB_URL WEB_ALLOW BROWSER KIOSK_URL ANON_STATS
 @color       ^#[0-9a-fA-F]{6}$
 @repo        ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$
 @group       ^[A-Za-z0-9._-]{1,64}$
@@ -34,35 +45,39 @@
 
 %onoff       choice off on=yes,true,1,si,sì,attivo,acceso
 
-[SectionRemoteDesktop]
+[SEC_REMOTE]
 SETUP               choice - domain=dominio workgroup=gruppo,nodomain
 HOSTNAME            host
-DEFAULT_USER        user? V_USER
+DEFAULT_USER        user? BAD_USER
 BROKER              hostport
 BROKER_FALLBACK     hostports
-DOMAIN              name? V_DOMAIN
-LOAD_BALANCE_INFO   collection V_COLLECTION
+DOMAIN              name? BAD_DOMAIN
+LOAD_BALANCE_INFO   collection BAD_COLLECTION
 TRANSPORT           choice auto udp tcp
 RDP_AUTH            choice negotiate kerberos ntlm
 RDP_CERT            choice tofu ignore verify
 RDP_GATEWAY         hostport
 RDP_GATEWAY_USE     choice always detect=rileva,auto
-RDP_GFX             gfx V_GFX
-RDP_KEYBOARD        rdpkbd V_RDPKBD
+RDP_GFX             gfx BAD_GFX
+RDP_KEYBOARD        rdpkbd BAD_RDPKBD
 MULTIMON            choice auto off=no,0
 DISPLAY_RESOLUTION  resolution
 DISPLAY_SCALE       choice! auto 100 125 150 175 200
-RDP_EXTRA           extra V_EXTRA
-SESSION_THRESHOLD   int V_THRESHOLD 5 120
+DISPLAY_MAX_BPC     choice 8 auto 10 12 16
+DISPLAY_PRIMARY     choice auto 1 2 3 4 5 6 7 8
+DISPLAY_ORDER       order? BAD_ORDER
+SCREENS_BUTTON      onoff
+RDP_EXTRA           extra BAD_EXTRA
+SESSION_THRESHOLD   int BAD_THRESHOLD 5 120
 CONNECTIONS         hostports
 REMEMBER_PASSWORD   onoff
 WAKE_MAC            mac
-WAKE_WAIT           int V_WAKE_WAIT 10 600
-SHUTDOWN_SECS       int V_SHUTDOWN 0 3600
+WAKE_WAIT           int BAD_WAKE_WAIT 10 600
+SHUTDOWN_SECS       int BAD_SHUTDOWN 0 3600
 SESSION_BAR         onoff
 SESSION_CLOSE_KEY   closekey
 
-[SectionUsb]
+[SEC_USB]
 USB_MODE            choice all auto disks=dischi list=elenco
 USB_REDIRECT        usb
 USB_LOCAL           usb
@@ -70,7 +85,7 @@ CAMERA_H264         onoff
 CAMERA_HWACCEL      onoff
 CAMERA_MAX          choice! auto 720p=720,hd 1080p=1080,fhd,fullhd max=massima,maximum
 
-[SectionNetwork]
+[SEC_NETWORK]
 NETMODE             choice dhcp static=statico
 IPADDR              ip
 NETMASK             mask
@@ -98,19 +113,19 @@ WIFI_PSK_3          psk
 WIFI_SSID_4         ssid
 WIFI_PSK_4          psk
 DOT1X               choice off peap tls=eap-tls
-EAP_IDENTITY        eapid? V_EAP_IDENTITY
-EAP_ANONYMOUS       eapid? V_EAP_ANONYMOUS
+EAP_IDENTITY        eapid? BAD_EAP_IDENTITY
+EAP_ANONYMOUS       eapid? BAD_EAP_ANONYMOUS
 EAP_CA              eapca
 EAP_SERVER_NAME     dnsnames
 
-[SectionManagement]
-MGMT_SHARE          share? V_SHARE
-MGMT_USER           user? V_MGMT_USER
+[SEC_MGMT]
+MGMT_SHARE          share? BAD_SHARE
+MGMT_USER           user? BAD_MGMT_USER
 SECURITY_UPDATES    onoff
 LIVE_PERSISTENCE    onoff
 TPM_SECRETS         onoff
 UPDATE_FROM         choice github share=cartella,folder off=no,none,nessuno
-UPDATE_GITHUB       repo V_UPDATE_GITHUB
+UPDATE_GITHUB       repo BAD_UPDATE_GITHUB
 UPDATE_KEY          choice any site=sito
 UPDATE_TO           updateto
 UPDATE_MAJOR        major
@@ -125,27 +140,27 @@ REMOTE_CONSENT      choice off ask=chiedi,vraag,on,yes
 [SectionWeb]
 WEB_BUTTON          choice none app=portale,portal browser=chrome,chromium kiosk
 BROWSER             choice chromium firefox=firefox-esr brave chrome=google-chrome edge=microsoft-edge
-WEB_LABEL           text V_WEBLABEL
-WEB_URL             url? V_WEBURL
+WEB_LABEL           text BAD_WEBLABEL
+WEB_URL             url? BAD_WEBURL
 WEB_ALLOW           urls
-KIOSK_URL           url? V_KIOSKURL
-KIOSK_RELOAD_MIN    int V_RELOAD 0 1440
+KIOSK_URL           url? BAD_KIOSKURL
+KIOSK_RELOAD_MIN    int BAD_RELOAD 0 1440
 
 [SectionPower]
-POWER_ON_TIME       time? V_POWERON
-POWER_OFF_TIME      time? V_POWEROFF
+POWER_ON_TIME       time? BAD_POWERON
+POWER_OFF_TIME      time? BAD_POWEROFF
 POWER_ON_DAYS       days
 
 [SectionLook]
 LANGUAGE            lang
-KEYBOARD            kbd? V_KEYBOARD
-TITLE               text V_TITLE
-LOGO                logo V_LOGO
+KEYBOARD            kbd? BAD_KEYBOARD
+TITLE               text BAD_TITLE
+LOGO                logo BAD_LOGO
 BG_TOP              color
 BG_BOTTOM           color
-SUPPORT_TEXT        text V_SUPPORT
+SUPPORT_TEXT        text BAD_SUPPORT
 SETTINGS_PIN_SHA256 pin
 ANON_STATS          choice! full errors=errori,error,errors-only,fouten off=no,0,false,disattivato,spento,uit
 
 [-]
-DEVICE_GROUP        group? V_GROUP
+DEVICE_GROUP        group? BAD_GROUP

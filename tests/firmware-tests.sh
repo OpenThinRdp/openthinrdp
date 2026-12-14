@@ -57,15 +57,15 @@ ok "firmware needed: declared by the drivers (a pattern too), looked for by the 
 # nothing happens on the live system (no GRUB on the disk)
 fw check; ok "firmware: nothing removed on the live system" 'dpkg -s firmware-ddd >/dev/null 2>&1 && [ ! -f /var/lib/openthinrdp/firmware-trimmed ]'
 
-# an installed PC: the trim, once
+# an installed PC: the hourly check only adds what is missing, it never removes (what is on the disk was chosen at
+# the installation; the trim of the devices installed before 0.4.3 is gone with them)
 mkdir -p /etc/default /boot/grub; [ -f /etc/default/grub ] || { touch /etc/default/grub; FWGRUB=1; }
 : > $OTR_EVENTS
 fw check
-ok "firmware trim: the packages of other hardware removed, those in use and FW_KEEP kept" '! dpkg -s firmware-ddd >/dev/null 2>&1 && dpkg -s firmware-aaa firmware-bbb firmware-ccc firmware-keepme firmware-sof-signed >/dev/null 2>&1'
-ok "firmware trim: an event with what was kept and removed, and a record of it" 'grep -q "firmware: only what this hardware uses is kept: .*firmware-keepme.*; removed: firmware-ddd (" $OTR_EVENTS && grep -qx "removed: firmware-ddd" /var/lib/openthinrdp/firmware-trimmed'
-ok "firmware trim: the map still knows the files of the package removed" 'grep -qxF "ddd/d.bin	firmware-ddd" /var/lib/openthinrdp/firmware.map'
-dpkg -i $FWT/repo/firmware-ddd_1_all.deb >/dev/null 2>&1; fw check
-ok "firmware trim: once only" 'dpkg -s firmware-ddd >/dev/null 2>&1'
+ok "firmware check: nothing removed on an installed PC, also the firmware of other hardware" 'dpkg -s firmware-aaa firmware-bbb firmware-ccc firmware-ddd firmware-keepme firmware-sof-signed >/dev/null 2>&1 && ! grep -q "firmware: only what" $OTR_EVENTS && ! grep -q "fw_trim" $OTR/firmware.sh'
+dpkg --purge firmware-ddd >/dev/null 2>&1; fw check
+ok "firmware map: still knows the files of a package removed (dpkg forgets them)" 'grep -qxF "ddd/d.bin	firmware-ddd" /var/lib/openthinrdp/firmware.map'
+dpkg -i $FWT/repo/firmware-ddd_1_all.deb >/dev/null 2>&1
 
 # missing: one removed by the installer (no Requested-By: comes back), one removed by hand (stays away)
 dpkg --purge firmware-ccc firmware-aaa >/dev/null 2>&1
@@ -101,7 +101,7 @@ ok "apt_need_kb: nothing installed by measuring" '! dpkg -s firmware-ccc >/dev/n
 
 # an update installs no firmware from the package list (the hardware decides) and asks firmware.sh for what is missing
 ok "install.sh: no firmware from packages.list, the missing firmware through firmware.sh" 'grep -q "grep -v .\^firmware-" /src/management/publish/install.sh && grep -q "firmware.sh missing" /src/management/publish/install.sh && ! grep -q "Purge: " /src/management/publish/install.sh'
-ok "firmware: its timer enabled by the image and by an update" 'grep -q "openthinrdp-firmware.timer" /src/image/lb/hook.chroot && grep -q "openthinrdp-firmware.timer" /src/management/publish/install.sh && grep -q "^OnBootSec=5min" /src/rootfs/etc/systemd/system/openthinrdp-firmware.timer'
+ok "firmware: its timer enabled by the image and by an update" 'grep -q "openthinrdp-firmware.timer" $OTR/lib/units.sh && grep -q "^OnBootSec=5min" /src/rootfs/etc/systemd/system/openthinrdp-firmware.timer'
 
 # --- the end of the installation (preseed late_command): the disk got filesystem.squashfs only, so dpkg has every
 # firmware package and the disk none of their files; firmware.sh install takes from firmware.squashfs (here a folder)
@@ -130,7 +130,46 @@ FW_SYS=$FWT/nosys fw install $FWT/fwsq
 ok "install: hardware not told, every firmware copied, nothing removed" '[ -f /usr/lib/firmware/ddd/d.bin ] && [ -f /usr/lib/firmware/aaa/a.bin ] && dpkg -s firmware-ddd firmware-sof-signed >/dev/null 2>&1 && grep -q "the hardware could not be told at the installation" $OTR_EVENTS'
 ok "install: without the firmware squashfs it says so and stops" '! fw install $FWT/nothing-here >/dev/null 2>&1'
 [ -n "${FWKV:-}" ] && rm -rf /lib/modules/6.12.0-otrtest
-ok "the ISO: the firmware in a squashfs of its own, the installer copies the rest; the end of the installation takes what the hardware uses" 'grep -q "apt-get install -y -qq live-build squashfs-tools" /src/image/lb/inside.sh && grep -q "^lb chroot$" /src/image/lb/inside.sh &&grep -q "config/rootfs/excludes" /src/image/lb/inside.sh && grep -q "live/firmware.squashfs" /src/image/lb/inside.sh && grep -q "mount -t squashfs -o loop,ro /cdrom/live/firmware.squashfs /target/mnt/otr-firmware && FW=/mnt/otr-firmware" /src/image/lb/preseed.cfg.in && grep -q "firmware.sh\" install \"\$FW\"" /src/rootfs/opt/openthinrdp/install-finish.sh && ! grep -q "^lb build$" /src/image/lb/inside.sh'
+ok "the ISO: the firmware in a squashfs of its own, the installer copies the rest; the end of the installation takes what the hardware uses" 'grep -q "^bash \$B/image/lb/live-build.sh$" /src/image/lb/inside.sh && grep -q "^lb chroot$" /src/image/lb/inside.sh &&grep -q "config/rootfs/excludes" /src/image/lb/inside.sh && grep -q "live/firmware.squashfs" /src/image/lb/inside.sh && grep -q "mount -t squashfs -o loop,ro /cdrom/live/firmware.squashfs /target/mnt/otr-firmware && FW=/mnt/otr-firmware" /src/image/lb/preseed.cfg.in && grep -q "firmware.sh\" install \"\$FW\"" /src/rootfs/opt/openthinrdp/install-finish.sh && ! grep -q "^lb build$" /src/image/lb/inside.sh'
+
+# the parts installed at their first use (need.sh) measured as every install: a part that does not fit is not
+# installed, and the events say why; one that fits is. A package "openvpn" of the local archive stands for Debian's
+fwpkg openvpn 99 otr-need/openvpn.bin
+( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1; dpkg --purge openvpn >/dev/null 2>&1; : > $OTR_EVENTS
+OTR_DISK_RESERVE_MB=100000000 $OTR/need.sh openvpn >/dev/null 2>&1; rc=$?
+ok "need.sh: a part that does not fit on the disk is not installed, the reason in the events (#271)" '[ $rc = 1 ] && ! dpkg -s openvpn >/dev/null 2>&1 && grep -q "openvpn could not be installed: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed" $OTR_EVENTS && grep -qx "openvpn: failed" /run/openthinrdp-need-openvpn'
+$OTR/need.sh openvpn >/dev/null 2>&1; rc=$?
+ok "need.sh: a part that fits is installed, the downloads emptied" '[ $rc = 0 ] && dpkg -s openvpn >/dev/null 2>&1 && grep -q "openvpn installed" $OTR_EVENTS && [ ! -e /run/openthinrdp-need-openvpn ] && [ -z "$(ls /var/cache/apt/archives/*.deb 2>/dev/null)" ]'
+dpkg --purge openvpn >/dev/null 2>&1; rm -f /run/openthinrdp-need-openvpn
+# a package the image no longer has (install.sh of an update, apt_drop): it goes with what only it had brought; an
+# orphan of before stays, and a package something else still needs is not taken
+dpkgdep(){ # NAME DEPENDS
+  local d=$FWT/build/$1; rm -rf "$d"; mkdir -p "$d/DEBIAN"
+  printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nDescription: test\n%s' "$1" "${2:+Depends: $2
+}" > "$d/DEBIAN/control"; dpkg-deb -b -Zgzip "$d" "$FWT/repo/${1}_1_all.deb" >/dev/null; }
+dpkgdep otr-dropme otr-dropdep; dpkgdep otr-dropdep; dpkgdep otr-oldorphan; dpkgdep otr-keeper otr-shared; dpkgdep otr-shared; dpkgdep otr-sharer otr-shared
+( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
+apt-get install -y -q otr-dropme otr-oldorphan otr-keeper otr-sharer >/dev/null 2>&1; apt-mark auto otr-oldorphan >/dev/null
+r=$( . $OTR/lib/apt.sh; apt_drop otr-dropme otr-keeper ); rc=$?
+ok "apt_drop: the package and what only it brought go; an orphan of before and what another package needs stay" '[ $rc = 0 ] && [ -z "$r" ] && ! dpkg -s otr-dropme >/dev/null 2>&1 && ! dpkg -s otr-dropdep >/dev/null 2>&1 && ! dpkg -s otr-keeper >/dev/null 2>&1 && dpkg -s otr-shared otr-sharer otr-oldorphan >/dev/null 2>&1'
+# a package that takes the place of another (openthinrdp-x11-tools for x11-xserver-utils, install.sh of an update): apt
+# removes the other with it, then apt_drop_orphans takes what only the other had brought (the C preprocessor); an
+# orphan of before stays
+dpkgdep otr-cppx; dpkgdep otr-oldtools otr-cppx
+d=$FWT/build/otr-newtools; rm -rf "$d"; mkdir -p "$d/DEBIAN"
+printf 'Package: otr-newtools\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nConflicts: otr-oldtools\nReplaces: otr-oldtools\nDescription: test\n' > "$d/DEBIAN/control"
+dpkg-deb -b -Zgzip "$d" "$FWT/otr-newtools_1_all.deb" >/dev/null
+( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
+apt-get install -y -q otr-oldtools >/dev/null 2>&1
+r=$( . $OTR/lib/apt.sh; o=$(apt_orphans); apt_install $FWT/otr-newtools_1_all.deb >/dev/null 2>&1 && apt_drop_orphans "$o" ); rc=$?
+ok "apt_drop_orphans: a package that replaces another, then what only the other had brought goes; an orphan of before stays" '[ $rc = 0 ] && [ -z "$r" ] && dpkg -s otr-newtools >/dev/null 2>&1 && ! dpkg -s otr-oldtools >/dev/null 2>&1 && ! dpkg -s otr-cppx >/dev/null 2>&1 && dpkg -s otr-oldorphan >/dev/null 2>&1'
+dpkg --purge otr-newtools otr-sharer otr-shared otr-oldorphan >/dev/null 2>&1
+# every install, removal and update of the device through lib/apt.sh (the wait for an apt already running, the room on
+# the disk, the downloads emptied): the old way of calling apt is nowhere else
+ok "apt: every install, removal and update of the device through lib/apt.sh" '[ "$(grep -rlE "DEBIAN_FRONTEND=noninteractive apt-get|apt-get -o DPkg::Lock" $OTR --include=*.sh)" = "$OTR/lib/apt.sh" ]'
 
 # clean up: the rest of the suite runs on a "live system" without these packages
 dpkg --purge firmware-aaa firmware-bbb firmware-ccc firmware-ddd firmware-keepme firmware-sof-signed >/dev/null 2>&1

@@ -38,6 +38,18 @@ merge(){ local f=$1 scope=$2 line k
 merge "$COMMON" common
 merge "$GROUPF" common     # a group may not set what identifies a device either
 merge "$HOSTF" host
+# Changed on this device with its settings PIN (save-config.sh, #280): such a value stays over the central files until
+# the manager wrote it into the file of this device; once they give the same value it is no longer pending
+PEND=$OTR_LIB/local-pending.conf
+if [ -s "$PEND" ]; then
+  KEEPP=""
+  while IFS= read -r line; do k=${line%%=*}
+    [[ " $KEYS " == *" $k "* ]] || continue
+    if [ "${GIVEN[$k]+x}" ] && [ "${GIVEN[$k]}" = "${line#*=}" ]; then ev "settings changed with the PIN: $k is now in the file of this device"
+    else GIVEN[$k]=${line#*=}; KEEPP+="$line"$'\n'; fi
+  done < <(read_conf "$PEND")
+  if [ -n "$KEEPP" ]; then printf '%s' "$KEEPP" > "$PEND"; else rm -f "$PEND"; fi
+fi
 
 T=$(mktemp); E=$(mktemp); chmod 600 "$T" "$E"; trap 'rm -f "$T" "$E"' EXIT
 : > "$E"

@@ -1,0 +1,21 @@
+// OpenThinRDP (security-updates.sh): Debian SECURITY updates only, FreeRDP excluded, never an automatic reboot. On/off:
+// SECURITY_UPDATES in the settings (apply.sh writes 20auto-upgrades); the timing is in the drop-ins of apt-daily*.
+// "#clear" removes the default origins of 50unattended-upgrades (which also include the regular point release updates)
+#clear Unattended-Upgrade::Origins-Pattern;
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+};
+// FreeRDP is updated by hand after testing: a new version can change how sessions and devices behave
+Unattended-Upgrade::Package-Blacklist {
+        "freerdp";
+        "libfreerdp";
+        "libwinpr";
+        "winpr";
+};
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::MinimalSteps "true";
+// the packages downloaded are deleted once installed, and the cache emptied every day: on a 4 GB flash disk the
+// downloads of a year are what fills it (#271)
+APT::Keep-Downloaded-Packages "false";
+APT::Periodic::CleanInterval "1";

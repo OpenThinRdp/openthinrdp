@@ -8,3 +8,6 @@ out/
 # the launcher of the manager, built by management/windows/build-launcher.ps1 (and its arguments)
 management/windows/*.exe
 management/windows/*.args
+# Python bytecode (made when ui.py runs from the repository): never in git
+__pycache__/
+*.pyc

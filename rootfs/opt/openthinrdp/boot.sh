@@ -6,17 +6,6 @@
 otr_krun     # the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
 mkdir -p "$OTR_LIB" "$OTR_LOG"; touch "$OTR_EVENTS" "$OTR_LOG/session-hang.log"; chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
 
-# The live system gives its user sudo for everything (live-config, /etc/sudoers.d/live and the group sudo): never the
-# kiosk account. The image boots with noroot since 0.4.0; a stick with persistence made before keeps the file.
-if grep -qs "^$OTR_KIOSK_USER[[:space:]]" /etc/sudoers.d/live; then
-  sed -i "/^$OTR_KIOSK_USER[[:space:]]/d" /etc/sudoers.d/live; grep -q '[^[:space:]]' /etc/sudoers.d/live || rm -f /etc/sudoers.d/live
-  ev "security: the sudo of the live system taken away from the $OTR_KIOSK_USER account"
-fi
-id -nG "$OTR_KIOSK_USER" 2>/dev/null | tr ' ' '\n' | grep -qx sudo && gpasswd -d "$OTR_KIOSK_USER" sudo >/dev/null 2>&1
-# the automatic login on tty1 of before 0.4.3 (the screen is openthinrdp-session.service since): its setting goes, so
-# a getty on tty1 never opens a shell of the kiosk account again
-rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
-
 # A new device (installer, live system) is called "thinclient": it gets a name of its own from the MAC address of
 # its network card, so devices installed from the same image do not report over each other in the management
 # folder. Only while the name is still the default one: a name set later (dialog, central settings) stays.
@@ -39,10 +28,9 @@ if [ "$(hostname)" = thinclient ]; then
     rm -f "$T"
   fi
 fi
-# (X no longer waits for the rename, as it did before 0.4.3: its key is for any name of the device, kiosk.sh)
 
 # a disk (nearly) full is said at every start, in the events the manager shows (#271): the updates wait for room
-# (lib/apt.sh), and before 0.4.3 a full disk ended in a black screen with nothing said anywhere
+# (lib/apt.sh)
 . "$OTR/lib/apt.sh"
 disk_room 0 || ev "the disk is nearly full: $(( $(disk_free_kb /) / 1024 )) MB free, $OTR_DISK_RESERVE_MB MB are kept free; the updates wait until there is room"
 
@@ -71,7 +59,7 @@ SRC
   sed -i 's/^deb cdrom/# deb cdrom/' /etc/apt/sources.list 2>/dev/null
 fi
 # package lists never downloaded (offline install): fetch them once, in the background
-[ -z "$(ls /var/lib/apt/lists/ 2>/dev/null | grep -v -e lock -e partial -e auxfiles)" ] && { (sleep 60; apt-get update -q >/dev/null 2>&1) & }
+[ -z "$(ls /var/lib/apt/lists/ 2>/dev/null | grep -v -e lock -e partial -e auxfiles)" ] && { (sleep 60; apt_update now) & }
 
 # --- once, on a PC installed from the ISO only (not on the live image). A Raspberry Pi has no GRUB: its image is
 # built with the silent command line (/etc/default/raspi-extra-cmdline) and keeps Debian's initramfs (MODULES=most:
@@ -92,15 +80,7 @@ if [ -f /etc/default/grub ] && [ -d /boot/grub ]; then
       wifi_mod "$m" && continue
       grep -qx "$m" /etc/initramfs-tools/modules || echo "$m" >> /etc/initramfs-tools/modules
     done
-    flock -w 900 /run/openthinrdp-initramfs.lock update-initramfs -u >/dev/null 2>&1 && touch "$OTR_LIB/.initramfs-dep" "$OTR_LIB/.initramfs-nowifi"
-  fi
-  # devices set up before 0.1.8: take the Wi-Fi drivers out again (the next boot has the adapter back)
-  if [ ! -f "$OTR_LIB/.initramfs-nowifi" ]; then
-    W=$(grep -vE '^\s*(#|$)' /etc/initramfs-tools/modules 2>/dev/null | while read -r m; do wifi_mod "$m" && echo "$m"; done)
-    for m in $W; do sed -i "/^$m\$/d" /etc/initramfs-tools/modules; done
-    if [ -z "$W" ] || flock -w 900 /run/openthinrdp-initramfs.lock update-initramfs -u >/dev/null 2>&1; then
-      touch "$OTR_LIB/.initramfs-nowifi"; [ -n "$W" ] && ev "Wi-Fi driver taken out of the initramfs: $W"
-    fi
+    flock -w 900 /run/openthinrdp-initramfs.lock update-initramfs -u >/dev/null 2>&1 && touch "$OTR_LIB/.initramfs-dep"
   fi
 fi
 

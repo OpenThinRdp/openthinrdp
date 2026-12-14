@@ -5,6 +5,82 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.4.5 (2026-12-14)
+
+**Major update**: a firewall on every device, the screens at 8 bits per colour, and updates only from 0.4.3 or later.
+Devices with a management folder install it once the manager released it
+([manager 1.3.0](https://github.com/OpenThinRdp/openthinrdp-manager/releases)); devices without one ask on their screen.
+Update the manager first.
+
+- **OpenThinRDP Assistant 1.1.0: a device for your PC, automatic in two clicks.** The free program for the Windows PC
+  you connect to, at home or in a small office, in place of Prepare the PC. *Fix everything* gets the PC ready for
+  Remote Desktop (Remote Desktop, firewall, account, Windows Hello, sleep); *Create the stick* downloads the signed image
+  of this release, checks it and writes it already set to connect to this PC: boot the device from it and just sign in.
+  It writes the stick with the same code as the manager. [Download](docs/guides/pc-setup.md)
+- **Black screen with some DisplayPort to HDMI adapters** (#278, found and solved by @arnlav-dev on an HP t630): the
+  video driver drove the cable at up to 16 bits per colour, more than the adapter or the monitor takes. Every monitor
+  now gets at most 8 bits per colour, which is all a remote desktop ever sends: nothing is lost, the cable needs less
+  bandwidth and such adapters work without touching anything. `DISPLAY_MAX_BPC` (in the settings of the device and in
+  the manager) changes it: `auto` leaves it to the driver as before, or `10`, `12`, `16`. Applied when the screen
+  starts and when a monitor is plugged in; drivers without the setting are left as they are.
+- **Headsets and webcams plugged in during a session** (#282, reported by @arnlav-dev with a Jabra SPEAK 510): a
+  headset, a speakerphone or the microphone of a webcam becomes the speaker and the microphone of the session as soon
+  as it is plugged in, and the built-in ones are used again when it is unplugged, without reconnecting (the sound of
+  the session now follows PipeWire). A webcam plugged in or out makes the session reconnect after a short notice, so
+  that Windows sees it: a few seconds, the programs stay open.
+- **USB devices said, and sticks removed safely**: during a session every USB device plugged in or out is named for a
+  few seconds in the bottom right corner, just above the clock of Windows. While a USB stick is there as a drive, a
+  **Remove stick** button stays in that corner: every write finished, the stick unmounted and switched off, then
+  "You can take the stick out"; a stick with a file still open in Windows is said and left as it is.
+- **The main screen and the order of the screens** (#281, asked by @arnlav-dev): with two monitors or more the sign-in
+  screen has a Screens button. Each monitor shows its number, and anyone chooses there the main screen (where Windows
+  puts its taskbar) and the order from left to right, without the PIN; `SCREENS_BUTTON=off` takes the button away.
+  The same as settings, in the device and in the manager: `DISPLAY_PRIMARY`, `DISPLAY_ORDER`.
+- **Settings changed on a device with its PIN stay** (#280, asked by @arnlav-dev): on a device that follows a
+  management folder, who knows the PIN can change in its settings what the folder sets; the manager then writes it
+  into the file of that device, never into the settings of the site or of a group. The keys that decide who controls
+  the device (management folder, signatures, updates, SSH, the PIN) still change only in the manager. A **Test**
+  button checks the management folder with the folder, user and password typed, before saving.
+- **The password can be shown** on the sign-in screen, with the eye in its field (#279, asked by @arnlav-dev).
+- **No more false "missing firmware"** in the hardware test and the anonymous statistics: the files a driver only tries
+  before the one it loads (the newer firmware of an Intel Wi-Fi card, its debug file, the per-side files of the Cirrus
+  amplifier of HP laptops) are not listed when the file it falls back to is there.
+- **No more false "kernel errors" in the self test**: systemd's SSH generator (SSH over vsock for virtual machines,
+  not used here: the device has its own SSH) wrote "Failed to query local AF_VSOCK CID" at every reload, counted as
+  errors of the kernel. It is switched off on the image and by the update.
+- **The server of the session in the status** (`SESSION_SERVER`, manager #13, asked by @arnlav-dev): the session
+  host or the VM the device is on, by its name in the DNS. The manager shows it on the Users page also without reading
+  the brokers.
+- **A firewall on the device**: what comes in is only SSH (the manager), ping, the messages of the network itself
+  (DHCP, IPv6) and the answers to what the device opened: the session, the management folder, the VPN, the updates.
+  Everything else is dropped and nothing is forwarded; what goes out is not filtered. The update turns it on at once,
+  without closing the SSH connection of the manager, and the self test says when it is off.
+- **The site stick written on a USB stick of a device** (with manager 1.3.0): the manager can write the installation
+  stick of a site on a stick plugged into a thin client, from a remote session or from its web page, when the stick is
+  not on the computer of the manager. The image passes through the network and is written as it arrives, then read
+  back and compared: nothing is kept on the device. Only removable USB sticks are offered, never the disk the device
+  starts from; a stick passed to the remote session is not seen until it is taken back.
+- **The settings of a site taken from the stick**: the files the manager writes after the image (site file, network
+  folder account, certificates, update keys, SSH keys of the administrators) are on a small partition of their own; the
+  live system and the installation take them from there.
+- **Less on the disk**:
+  - the background of the screen is drawn by OpenThinRDP itself: hsetroot is gone, and with it Ghostscript, Poppler
+    and their fonts (about 60 MB);
+  - xrandr, xset and xhost come from a package of their own built from Debian's source: the eleven other programs of
+    `x11-xserver-utils` and the C preprocessor they need are gone (37 MB);
+  - `fuse3` and the eight Plymouth themes nobody sees are gone too.
+  The update takes them off the devices as well, with what only they had brought, and never a package something else
+  still needs.
+- **Updates only from 0.4.3 or later**: what older versions needed on the way stays in the 0.4.4 update. An older
+  device says so and installs nothing: install 0.4.4 first (`UPDATE_TO=0.4.4`), then this one.
+- **One file per language** for the devices, the manager and OpenThinRDP Assistant: every text once. A translation
+  added by hand is used by the manager when it covers at least half of its texts.
+- **Debian side, put in order**: every installation and removal of packages goes through one place that first checks
+  the room on the disk; the services of the image and of an update are one list; the journal is kept under 64 MB;
+  Debian's security updates are set by files of the image.
+- **The image is built with one fixed version of live-build**, checked by its SHA-256, and OpenThinRDP's few changes to
+  it are one patch that refuses any other version: the same source builds the same image.
+
 ## 0.4.4 (2026-12-11)
 
 A fix for 0.4.3: update every device that runs it. Not a major update: devices with a management folder install it by

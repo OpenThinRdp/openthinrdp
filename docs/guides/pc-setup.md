@@ -1,12 +1,18 @@
-# Prepare the PC: Remote Desktop on your Windows PC in one click
+# OpenThinRDP Assistant: your Windows PC ready, and the stick for the device
 
-**Prepare the PC** is a small free program for the Windows PC you want to reach from OpenThinRDP. Open it, press
-**Fix everything**, and it shows in large type what to type on the device: nothing to install, nothing to know.
+**OpenThinRDP Assistant** is a small free program for the Windows PC you want to reach from OpenThinRDP, at home or
+in a small office. In two steps it gets the PC ready for Remote Desktop and writes the USB stick of the device, already
+set to connect to this PC: nothing to install, nothing to know.
 
-**[⬇ Download Prepare the PC](https://github.com/OpenThinRdp/openthinrdp-manager/releases/download/pc-setup-v1.0.0/OpenThinRDP-PC-Setup.exe)**
+**[⬇ Download OpenThinRDP Assistant](https://github.com/OpenThinRdp/openthinrdp-manager/releases/download/assistant-v1.1.0/OpenThinRDP-Assistant.exe)**
 (Windows 10 and 11, one file)
 
-## What it checks, and fixes
+In a company with a domain, the [manager](https://github.com/OpenThinRdp/openthinrdp-manager) does the same for all the
+devices.
+
+## Step 1: the PC
+
+Press **Fix everything**: it fixes what it can and shows in large type what to type on the device.
 
 | Check | Fixed by the button |
 |---|---|
@@ -19,11 +25,7 @@
 | The PC goes to sleep on mains power, and the device can no longer reach it | Yes, never on mains power |
 | The address of the PC, and whether the router may change it | It tells you |
 
-Windows asks for the administrator confirmation only when you press **Fix everything**.
-
-## What to type on the device
-
-At the end the window says it in large type, for example:
+At the end the window says, for example:
 
 | On the device | Type |
 |---|---|
@@ -34,12 +36,21 @@ At the end the window says it in large type, for example:
 
 With Tailscale on the PC it also shows the address to use away from home.
 
+## Step 2: the stick
+
+Plug in a USB stick and press **Create the stick**. The Assistant downloads the official signed image of the newest
+OpenThinRDP, checks it, and writes it with the settings of this PC after it: the address of this PC, its language,
+keyboard and time zone. A device started from this stick connects to this PC by itself. **Everything on the stick is
+erased.** It is the same code that writes the stick in the manager.
+
+Windows asks for the administrator confirmation only when you press **Fix everything** or **Create the stick**.
+
 ## "Windows protected your PC"
 
 The program is signed by the project, not by a company Windows already knows, so the first time Windows may show a
 blue window *Windows protected your PC*: press **More info**, then **Run anyway**. It is published with the free
 manager, in [its releases on GitHub](https://github.com/OpenThinRdp/openthinrdp-manager/releases). It changes only what
-the window lists, and only when you press **Fix everything**.
+the window lists, and only when you press one of its buttons.
 
 ## Anonymous data
 

@@ -31,7 +31,7 @@ UI_NONE=125
 GREETER=0      # 1 = the screens of ui.py (GTK); 0 = only the emergency sign-in form of yad
 UI_LAST=""     # the last message that could not be shown (GREETER=0): the emergency form shows it
 NAPFD=""       # a pipe nobody writes to: read -t on it is a sleep without a program (nap)
-SCALE=100; DISP=""; DRES=""; LOOK=""          # the screens (look)
+SCALE=100; DISP=""; DRES=""; DLAY=""; LOOK=""          # the screens (look)
 TITLE=""; LOGO=""; SPLASH=""; IMG=()           # title, logo and background of the site (look)
 HOSTN=""; SETUP_KIND=""; DEF=""                # the name of the device, the kind of setup, the default user (settings_load)
 KBSET=""; KBNOW=""                             # the keyboard layout X has from the kiosk, and the one of the settings (kbd_set)
@@ -51,7 +51,9 @@ LAST_ERR=""; LAST_EC=""; LAST_EC1=0; DIAG=""; CRED_MSG=""; STOP_MSG=""; SESS_SEC
 # matter, every one of them runs from main below.
 . /opt/openthinrdp/lib/kiosk-x.sh
 . /opt/openthinrdp/lib/kiosk-rdp.sh
+. /opt/openthinrdp/lib/kiosk-connect.sh
 . /opt/openthinrdp/lib/kiosk-session.sh
+. /opt/openthinrdp/lib/kiosk-usb.sh
 . /opt/openthinrdp/lib/kiosk-settings.sh
 . /opt/openthinrdp/lib/kiosk-update.sh
 
@@ -107,10 +109,10 @@ save_keys(){ local t rc
 
 # --- the sign-in loop -----------------------------------------------------------------------------------------------
 # what the sign-in screen of ui.py returns: 10 sign in, 3 settings, 4 diagnostics, 5 shut down, 6 restart, 7 the web
-# button, 8 the network; 143 = closed by the kiosk (the watcher, the countdown of the kiosk page). Anything else is a
-# screen that failed: the emergency form of yad from then on (0.4.3: only 1 and 2 were, any other code went round the
-# loop again, a new screen every second)
-login_code_ok(){ case "$1" in 3|4|5|6|7|8|10|143) return 0 ;; *) return 1 ;; esac; }
+# button, 8 the network, 9 the screens (#281); 143 = closed by the kiosk (the watcher, the countdown of the kiosk
+# page). Anything else is a screen that failed: the emergency form of yad from then on (0.4.3: only 1 and 2 were, any
+# other code went round the loop again, a new screen every second)
+login_code_ok(){ case "$1" in 3|4|5|6|7|8|9|10|143) return 0 ;; *) return 1 ;; esac; }
 sign_in_loop(){
   local WEB WEBL KTXT NOTE IPNOW OUT rc U P OTHER MODE DROPS res up AUTOL k l OFF TXT HINT t
   local -a WEBBTN TOPT BOPT
@@ -158,8 +160,9 @@ sign_in_loop(){
             --info="$HOSTN${IPNOW:+  ·  $IPNOW}" --note="$NOTE" --user="${NEXTU:-$DEF}" \
             --web="$WEBL" --t-user="$L_USER" --t-password="$L_PASSWORD" \
             --t-signin="$L_SIGNIN" --t-shutdown="$L_SHUTDOWN" --t-restart="$L_RESTART" --t-settings="$L_SETTINGS" \
-            --t-diag="$L_DIAG" --t-power="$L_POWER" --hosts="$(conn_hosts)" --host="$CONN" \
-            --t-net="$L_NET_CABLE|$L_NET_WIFI|$L_NET_NONE|$L_NET_NOIP")
+            --t-diag="$L_DIAG" --t-power="$L_POWER" --t-show="$L_WP_SHOW" --hosts="$(conn_hosts)" --host="$CONN" \
+            --t-screens="$(screens_offered && printf '%s' "$L_SCREENS")" \
+            --t-net="$L_NET_CABLE|$L_F_WIFI|$L_NET_NONE|$L_NET_NOIP")
       rc=$?
       if ! login_code_ok $rc; then
         kiosk_timer_stop; GREETER=0; kiosk_state
@@ -182,7 +185,7 @@ sign_in_loop(){
     if kiosk_timer_stop; then
       if [ -f "$KEXP" ]; then rm -f "$KEXP"; KSTOPPED=0; kiosk_page; continue; fi
       # stopped only when a button closed the form: closed by the watcher (late monitor) = draw it again
-      case $rc in 0|3|4|5|6|7|8|10) [ $KSTOPPED -eq 0 ] && ev "kiosk page: start stopped by the user"; KSTOPPED=1 ;; *) continue ;; esac
+      case $rc in 0|3|4|5|6|7|8|9|10) [ $KSTOPPED -eq 0 ] && ev "kiosk page: start stopped by the user"; KSTOPPED=1 ;; *) continue ;; esac
     fi
     # the power menu of the sign-in screen is already a deliberate choice: no second question (neither on the
     # emergency form since 0.4.3)
@@ -192,6 +195,7 @@ sign_in_loop(){
     # the network on the sign-in screen pressed: the Wi-Fi page, behind the PIN of the settings
     [ $rc -eq 8 ] && { pin_ok && { wifi_page; first_update; }; continue; }
     [ $rc -eq 4 ] && { diag_dialog; continue; }
+    [ $rc -eq 9 ] && { screens_page; continue; }
     if [ $rc -eq 7 ]; then
       [ "$WEB" = kiosk ] && { KSTOPPED=0; kiosk_page; continue; }
       "$OTR/browser.sh"; continue

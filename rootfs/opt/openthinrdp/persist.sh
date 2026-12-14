@@ -23,19 +23,13 @@ dev_id(){ local s=${PERSIST_SYS:-/sys} u="" a m=""; { read -r u < "$s/class/dmi/
 # Some boards give every unit the same UUID (or none): only a real one tells two machines apart
 uuid_ok(){ [[ $1 =~ ^[0-9a-f-]{36}$ ]] && [[ ! $1 =~ ^[0-]+$|^[f-]+$ ]] && [ "$1" != 03000200-0400-0500-0006-000700080009 ]; }
 # same_device RW: the stick of RW was set up live on this machine. A real board UUID decides; otherwise one network card
-# in common; a stick from before 0.4.3 (no device.id): the name the live system took from the MAC of its card
-# (thinclient-xxxxxx, boot.sh) ends like one of the cards here. Anything else counts as another machine.
+# in common. Anything else (no device.id either) counts as another machine.
 same_device(){ local me there u v m n
   read -r -a me <<< "$(dev_id)"
-  if { read -r -a there < "$1/var/lib/openthinrdp/device.id"; } 2>/dev/null && [ ${#there[@]} -gt 0 ]; then
-    u=${me[0]-}; v=${there[0]-}
-    if uuid_ok "$u" && uuid_ok "$v"; then [ "$u" = "$v" ]; return; fi
-    for m in "${me[@]:1}"; do for n in "${there[@]:1}"; do [ "$m" = "$n" ] && return 0; done; done
-    return 1
-  fi
-  n=$(sed -n 's/^HOSTNAME=thinclient-\([0-9a-f]\{6\}\)\r\{0,1\}$/\1/p' "$1/etc/openthinrdp/openthinrdp.conf" 2>/dev/null | head -1)
-  [ -n "$n" ] || return 1
-  for m in "${me[@]:1}"; do [[ ${m//:/} == *"$n" ]] && return 0; done
+  { read -r -a there < "$1/var/lib/openthinrdp/device.id"; } 2>/dev/null && [ ${#there[@]} -gt 0 ] || return 1
+  u=${me[0]-}; v=${there[0]-}
+  if uuid_ok "$u" && uuid_ok "$v"; then [ "$u" = "$v" ]; return; fi
+  for m in "${me[@]:1}"; do for n in "${there[@]:1}"; do [ "$m" = "$n" ] && return 0; done; done
   return 1; }
 # import_dir RW: what the live system kept (the upper folder "rw" of its settings partition) onto this system (or onto
 # IMP_ROOT, the tests). The same machine: everything it set (settings, site, certificates, Wi-Fi, VPN, 802.1X, the
@@ -89,13 +83,17 @@ case "${1:-}" in
     m=$(mktemp -d); mount -o ro,noload "$p" "$m" 2>/dev/null || mount -o ro "$p" "$m" 2>/dev/null || { rmdir "$m"; exit 0; }
     import_dir "$m/rw"; umount "$m"; rmdir "$m"; exit 0 ;;
   import-dir) import_dir "${2:-}"; exit 0 ;;
-  status) if in_use; then echo on; else cat "$ST" 2>/dev/null || echo "not a live stick"; fi; exit 0 ;;
+  # the state is written at boot (boot.sh, beside the kiosk): the hardware test of the first start can ask before it
+  # is there, and would say "not a live stick" of a stick that is one (seen in the VM)
+  status) in_use && { echo on; exit 0; }
+    for _ in $(seq 60); do [ -f "$ST" ] || [ "$(systemctl is-active openthinrdp-boot 2>/dev/null)" != activating ] && break; sleep 1; done
+    cat "$ST" 2>/dev/null || echo "not a live stick"; exit 0 ;;
   seed)
     p=$(cat "$ST.part" 2>/dev/null); [ -b "$p" ] || exit 0
     m=$(mktemp -d); mount "$p" "$m" || exit 0
     mkdir -p "$m/rw"
-    # with the pairings and the mark of the hardware test already shown (before 0.4.3 it came up again at the second
-    # start: the first start's own writes go to memory, the partition is used from the next one)
+    # with the pairings and the mark of the hardware test already shown (the first start's own writes go to memory,
+    # the partition is used from the next one)
     for f in /etc/openthinrdp /var/lib/openthinrdp /etc/wpa_supplicant /etc/hostname /etc/hosts /etc/timezone /etc/localtime /etc/ssh/ssh_host_* /var/lib/bluetooth /home/kiosk/.openthinrdp-selftest-shown; do
       [ -e "$f" ] && cp -a --parents "$f" "$m/rw/" 2>/dev/null
     done
@@ -111,45 +109,9 @@ case "$src" in /dev/sd*|/dev/nvme*|/dev/mmcblk*) ;; *) echo "not a live stick" >
 # an ISO written to a stick is mounted whole (/dev/sda, iso9660 on the disk itself), not as one of its partitions
 pk=$(lsblk -no PKNAME "$src" 2>/dev/null | head -1); disk=${pk:+/dev/$pk}; disk=${disk:-$src}
 [ "$(lsblk -dno TRAN "$disk" 2>/dev/null)" = usb ] || { echo "not a live stick" > "$ST"; exit 0; }
-# A stick written with an image before 0.3.0 (GPT around efi.img, mounted whole): while the disk is mounted whole
-# no partition of it can be formatted or mounted, now or at the next start. Its table becomes the one of the
-# current images instead: an MBR, partition 1 from sector 0 over the whole image (type 0, as in Debian's images:
-# mountable, ignored by UEFI), partition 2 the EFI partition where it was. Nothing of the image moves, BIOS (GRUB
-# reads its blocks by address) and UEFI (the EFI partition) start the same. The MBR first, in one sector: from then
-# on the kernel and the firmware read it, the GPT headers wiped after are only left-overs. From the next start the
-# image is mounted from partition 1 and the settings partition is made as on a new stick.
-if [ "$src" = "$disk" ]; then
-  iso=$(( $(isosize "$disk" 2>/dev/null || echo 0) / 512 ))
-  if [ "$iso" -gt 0 ] && python3 - "$disk" "$iso" <<'PY'
-import sys, struct, json, subprocess
-disk, iso = sys.argv[1], int(sys.argv[2])
-t = json.loads(subprocess.run(["sfdisk", "-J", disk], capture_output=True, text=True, check=True).stdout)["partitiontable"]
-parts = t.get("partitions", [])
-efi = [p for p in parts if p["type"].upper() == "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"]
-if t.get("label") != "gpt" or not 1 <= len(parts) <= 3 or len(efi) != 1 or any(p["start"] + p["size"] > iso for p in parts):
-    sys.exit(1)
-e = efi[0]
-def entry(boot, typ, start, size):
-    return struct.pack("<B3sB3sII", boot, b"\x00\x01\x00" if start == 0 else b"\xfe\xff\xff", typ, b"\xfe\xff\xff", start, size)
-with open(disk, "r+b", buffering=0) as f:
-    mbr = bytearray(f.read(512))
-    lba1 = f.read(512)
-    mbr[446:510] = entry(0x80, 0x00, 0, iso) + entry(0, 0xef, e["start"], e["size"]) + bytes(32)
-    mbr[510:512] = b"\x55\xaa"
-    f.seek(0); f.write(mbr); f.flush()
-    import os; os.fsync(f.fileno())
-    # the GPT headers: the primary one (sector 1) and its backup (its address is in the primary)
-    if lba1[:8] == b"EFI PART":
-        alt = struct.unpack_from("<Q", lba1, 32)[0]
-        for s in (1, alt):
-            f.seek(s * 512); f.write(bytes(512))
-        os.fsync(f.fileno())
-PY
-  then
-    echo made > "$ST"; ev "live persistence: the stick now has the partition table of the current images, the settings partition is made at the next start"
-  else echo "not a live stick" > "$ST"; fi
-  exit 0
-fi
+# a stick mounted whole (not from partition 1 as the images write it: another tool, or an image of before 0.3.0): no
+# partition of it can be formatted or mounted while it is
+[ "$src" = "$disk" ] && { echo "not a live stick" > "$ST"; exit 0; }
 # made at an earlier start but not used (a boot entry without "persistence"): nothing more to do
 [ -n "$(part "$disk")" ] && { echo "made" > "$ST"; exit 0; }
 # the free space after the partitions of the image, in sectors of 512 bytes: from the end of the last one to the end
@@ -160,7 +122,7 @@ free=$(( $(blockdev --getsz "$disk" 2>/dev/null || echo 0) - end - 2048 ))
 [ -n "$free" ] && [ "$free" -ge 2097152 ] || { echo "no room" > "$ST"; exit 0; }
 echo ',,L' | sfdisk --append --no-reread --force -q "$disk" >/dev/null 2>&1
 # the new partition (the one starting after the image) handed to the kernel alone: "partx -u" would drop the EFI
-# partition of a converted stick (inside partition 1, libblkid leaves it out) and nothing else needs updating
+# partition (inside partition 1, libblkid leaves it out) and nothing else needs updating
 read -r p s < <(sfdisk -lq -o Device,Start "$disk" 2>/dev/null | awk '$2 ~ /^[0-9]+$/ && $2 > m {m = $2; d = $1} END {print d, m + 0}')
 n=${p##*[!0-9]}
 [ -n "$n" ] && [ "$s" -gt "$end" ] && partx -a -n "$n:$n" "$disk" 2>/dev/null; udevadm settle 2>/dev/null

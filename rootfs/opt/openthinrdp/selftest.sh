@@ -11,6 +11,17 @@ OK=0; WARN=0; FAIL=0
 r(){ case $1 in OK) OK=$((OK+1)); m='OK  ' ;; WARN) WARN=$((WARN+1)); m='WARN' ;; *) FAIL=$((FAIL+1)); m='FAIL' ;; esac
      printf -- '- `%s` **%s**: %s\n' "$m" "$2" "$3"; }
 rd(){ tr -d '\0' < "$1" 2>/dev/null | head -1 | sed 's/[[:space:]]*$//'; }
+# fw_optional FILE: a firmware file a driver only tries before the one it loads, so not missing when that one is on the
+# disk (FW_DIR: another firmware folder, for the tests). iwlwifi asks for its newest API first (-92, -91... before the
+# -89 it has) and for a debug file no device needs; a Cirrus amplifier (HP laptops) for its files per side and its
+# tuning before the common ones Debian has (cs35l41-...-103c8973-l0.bin before cs35l41-...-103c8973.bin). The
+# statistics showed them as missing on hardware that plays sound.
+fw_optional(){ local f=${1%.zst} d=${FW_DIR:-/lib/firmware}; f=${f%.xz}
+  [ "$f" = iwl-debug-yoyo.bin ] && return 0
+  [[ $f =~ ^(iwlwifi-.*-)[0-9]+\.ucode$ ]] && compgen -G "$d/${BASH_REMATCH[1]}[0-9]*.ucode*" >/dev/null && return 0
+  [[ $f =~ ^(cirrus/cs35l41-.*)-[lr][0-9]\.(bin|wmfw)$ ]] && compgen -G "$d/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}*" >/dev/null && return 0
+  [[ $f =~ ^(cirrus/cs35l41-.*)\.bincfg$ ]] && compgen -G "$d/${BASH_REMATCH[1]}.bin*" >/dev/null && return 0
+  return 1; }
 body(){
   echo "### System"
   r OK "OpenThinRDP" "$(cat "$OTR/VERSION" 2>/dev/null), $(otr_installed && echo installed || echo "live system, settings kept: $("$OTR/persist.sh" status)")"
@@ -40,7 +51,9 @@ body(){
   out=""; for c in /sys/class/drm/card*-*; do [ "$(cat "$c/status" 2>/dev/null)" = connected ] && out="$out$(basename "$c" | cut -d- -f2-) $(head -1 "$c/modes") "; done
   [ -n "$out" ] && r OK "Screens" "$out" || r WARN "Screens" "none reported as connected"
   echo; echo "### Firmware and drivers"
-  local fw; fw=$(journalctl -k -b --no-pager -q 2>/dev/null | grep -iE 'firmware: failed|direct firmware load .* failed' | sed -E 's/.*(firmware[^,]*)/\1/' | sort -u | head -5)
+  local fw; fw=$(journalctl -k -b --no-pager -q 2>/dev/null | grep -iE 'firmware: failed|direct firmware load .* failed' | sed -E 's/.*(firmware[^,]*)/\1/' | sort -u |
+    while IFS= read -r l; do f=$(sed -nE -e 's/.*failed to load ([^ ]+).*/\1/p' -e 's/.*load for ([^ ]+) failed.*/\1/p' <<< "$l")
+      [ -n "$f" ] && fw_optional "$f" && continue; echo "$l"; done | head -5)
   [ -z "$fw" ] && r OK "Missing firmware" "none" || r WARN "Missing firmware" "$(echo "$fw" | tr '\n' ';')"
   local nerr; nerr=$(journalctl -k -b -p err --no-pager -q 2>/dev/null | wc -l)
   [ "$nerr" -eq 0 ] && r OK "Kernel errors" "none since boot" || r WARN "Kernel errors" "$nerr since boot (journalctl -k -p err)"
@@ -67,6 +80,7 @@ body(){
   if getent ahosts deb.debian.org >/dev/null 2>&1; then r OK "DNS" "names resolve"; else r FAIL "DNS" "names do not resolve"; fi
   if timeout 5 bash -c '</dev/tcp/github.com/443' 2>/dev/null; then r OK "Internet" "GitHub reachable (updates)"; else r WARN "Internet" "GitHub not reachable (fine with updates from your own folder)"; fi
   [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] && r OK "Clock" "synchronized" || r WARN "Clock" "not synchronized yet (Kerberos needs the right time)"
+  systemctl is-active -q openthinrdp-firewall.service 2>/dev/null && r OK "Firewall" "on: SSH and ping come in, and the answers to what the device opened" || r WARN "Firewall" "off: every port of the device is open (journalctl -u openthinrdp-firewall)"
   echo; echo "### Sound and USB"
   local snd; snd=$(sed -n 's/^ *[0-9]* \[[^]]*\]: //p' /proc/asound/cards 2>/dev/null | cut -d' ' -f1 | sort -u | tr '\n' ' ')
   [ -n "$snd" ] && r OK "Sound" "$snd" || r WARN "Sound" "no sound card"

@@ -40,7 +40,7 @@ dpkg --purge otr-needs-live-config live-config live-boot live-config-systemd int
 rm -f $OTR_LIB/.dualboot $OTR_LIB/.grub-silent $OTR_LIB/.grub-dualboot
 
 # --- persist.sh import: the upper folder (rw) of a settings partition, onto a fake root
-mkrw(){ # DEVICE-ID-LINE (empty = no device.id, a stick before 0.4.3)
+mkrw(){ # DEVICE-ID-LINE (empty = no device.id)
   rm -rf $IT/rw $IT/root; mkdir -p $IT/rw/etc/openthinrdp/ca $IT/rw/etc/openthinrdp/sealed $IT/rw/etc/wpa_supplicant $IT/rw/var/lib/openthinrdp \
     $IT/rw/var/lib/bluetooth/AA:BB $IT/rw/etc/ssh $IT/root/etc/openthinrdp
   printf 'HOSTNAME=thinclient-ccddee\nBROKER=rdp.example\nLANGUAGE=it\n' > $IT/rw/etc/openthinrdp/openthinrdp.conf
@@ -68,17 +68,39 @@ ok "import: a board UUID every unit shares tells nothing, the network card does 
 mkrw "03000200-0400-0500-0006-000700080009 00:99:99:99:99:99"; echo 03000200-0400-0500-0006-000700080009 > $IT/sys/class/dmi/id/product_uuid; imp
 ok "import: the same shared UUID and no card in common: another machine" 'grep -q "set up live on another machine" $OTR_EVENTS'
 mkrw ""; imp
-ok "import: a stick from before 0.4.3 (no machine id): the name the live system took from the MAC (thinclient-ccddee) is this machine" 'grep -q "set up live on this machine" $OTR_EVENTS'
-mkrw ""; sed -i "s/^HOSTNAME=.*/HOSTNAME=reception/" $IT/rw/etc/openthinrdp/openthinrdp.conf; imp
-ok "import: no machine id and a name of its own: another machine, to be safe" 'grep -q "set up live on another machine" $OTR_EVENTS && ! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf'
+ok "import: no machine id, even with a name from a MAC of this machine: another machine, to be safe" 'grep -q "set up live on another machine" $OTR_EVENTS && ! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf'
 rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
 ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation" 'grep -q "echo \"\$id\" > \"\$OTR_LIB/device.id\"" $OTR/persist.sh'
 ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test mark (not shown again at the second start)" 'grep -q "^    for f in /etc/openthinrdp .* /var/lib/bluetooth /home/kiosk/.openthinrdp-selftest-shown; do" $OTR/persist.sh && grep -q "\$HOME/.openthinrdp-selftest-shown" $OTR/kiosk.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
+# the hardware test of the first start asks for the state while the boot still makes it: the answer waits for it
+PB=$(mktemp -d); printf '#!/bin/sh\n[ -f /run/openthinrdp-persist ] && echo active || echo activating\n' > $PB/systemctl; chmod +x $PB/systemctl
+rm -f /run/openthinrdp-persist; ( sleep 2; echo "no room" > /run/openthinrdp-persist ) &
+ok "persist.sh status: waits for the boot that writes the state (not \"not a live stick\" of a stick still being looked at)" '[ "$(PATH=$PB:$PATH $OTR/persist.sh status)" = "no room" ]'
+wait; rm -rf $PB /run/openthinrdp-persist
+# --- site-stick.sh: the site the manager wrote on the stick (a tar after the image, MBR type 0xda)
+SS=$IT/site; ssrc(){ rm -rf $SS; mkdir -p $SS/ca; echo 1 > $SS/OPENTHINRDP-SITE; echo "MGMT_SHARE=\\\\fs\\thin" > $SS/site.conf
+  printf 'username=svc\npassword=p\n' > $SS/smb.cred; echo key > $SS/update-key.asc; echo ssh-ed25519 AAAA admin > $SS/authorized_keys; echo cert > $SS/ca/Site-CA.crt; }
+# as the manager writes it: ustar, the mark first, root/root, padded with zeros to the size of the partition
+star(){ ( cd $SS && tar --format=ustar --owner=root --group=root -cf $IT/site.tar OPENTHINRDP-SITE "$@" ) && truncate -s 16M $IT/site.tar; }
+ssapply(){ : > $OTR_EVENTS; rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp/sealed; IMP_ROOT=$IT/sroot $OTR/site-stick.sh apply $IT/site.tar; }
+ssrc; star site.conf smb.cred update-key.asc authorized_keys ca
+ok "site on the stick: the files of the site in their places, the folder password for root only, the SSH keys readable by otradmin (sshd reads them as the user), said" 'ssapply && E=$IT/sroot/etc/openthinrdp && grep -qx "MGMT_SHARE=\\\\\\\\fs\\\\thin" $E/site.conf && [ "$(stat -c %a $E/smb.cred)" = 600 ] && [ "$(stat -c %a $E/authorized_keys)" = 644 ] && [ "$(stat -c %a $E/site.conf)" = 644 ] && [ -f $E/update-key.asc ] && [ "$(cat $E/ca/Site-CA.crt)" = cert ] && [ ! -e $E/OPENTHINRDP-SITE ] && grep -q "site: the settings of the site taken from the stick (5 files)" $OTR_EVENTS'
+ok "site on the stick: a folder password in the TPM is replaced by the one of the stick (the secrets seal it next)" 'rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp/sealed; echo old > $IT/sroot/etc/openthinrdp/sealed/smb.cred.cred; ln -s /run/openthinrdp/secrets/smb.cred $IT/sroot/etc/openthinrdp/smb.cred; IMP_ROOT=$IT/sroot $OTR/site-stick.sh apply $IT/site.tar && [ ! -e $IT/sroot/etc/openthinrdp/sealed/smb.cred.cred ] && [ ! -L $IT/sroot/etc/openthinrdp/smb.cred ] && grep -qx username=svc $IT/sroot/etc/openthinrdp/smb.cred'
+ssrc; echo x > $SS/passwd; star site.conf passwd
+ok "site on the stick: a member with another name, nothing at all taken, said" '! ssapply && [ ! -e $IT/sroot/etc/openthinrdp/site.conf ] && grep -q "holds other files: nothing taken" $OTR_EVENTS'
+ssrc; ln -sf /etc/shadow $SS/ca/Evil.crt; star site.conf ca/Evil.crt
+ok "site on the stick: a link (even with a good name) is never followed nor taken" '! ssapply && [ ! -e $IT/sroot/etc/openthinrdp/ca/Evil.crt ] && [ ! -e $IT/sroot/etc/openthinrdp/site.conf ]'
+ssrc; ( cd $SS && tar --format=ustar -cf $IT/site.tar site.conf OPENTHINRDP-SITE )
+ok "site on the stick: without the mark first it is not the site's" '! ssapply && [ ! -e $IT/sroot/etc/openthinrdp/site.conf ]'
+truncate -s 0 $IT/disk.img; truncate -s 4M $IT/disk.img; printf '\xda' | dd of=$IT/disk.img bs=1 seek=$((446 + 32 + 4)) conv=notrunc 2>/dev/null; printf '\xef' | dd of=$IT/disk.img bs=1 seek=$((446 + 16 + 4)) conv=notrunc 2>/dev/null
+ok "site on the stick: the type of each partition read from the MBR (3 = da, 2 = ef, 1 = none)" '( . $OTR/lib/common.sh; eval "$(grep "^part_type()" $OTR/site-stick.sh)"; [ "$(part_type $IT/disk.img 3)" = da ] && [ "$(part_type $IT/disk.img 2)" = ef ] && [ "$(part_type $IT/disk.img 1)" = 00 ] )'
+ok "site on the stick: the live system before the secrets, the boot and the session; taken again only when the stick changed; the installation before the live settings" 'U=/src/rootfs/etc/systemd/system/openthinrdp-site-stick.service; grep -q "^Before=openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-session.service" $U && grep -qx "ConditionPathIsDirectory=/run/live/medium" $U && grep -q "openthinrdp-site-stick.service" $OTR/lib/units.sh && grep -q "\[ \"\$(cat \"\$OTR_LIB/site-stick\" 2>/dev/null)\" = \"\$h\" \] && exit 0" $OTR/site-stick.sh && a=$(grep -n "site-stick.sh\" import" $OTR/install-finish.sh | cut -d: -f1) && b=$(grep -n "persist.sh\" import" $OTR/install-finish.sh | cut -d: -f1) && [ "$a" -lt "$b" ]'
+: > $OTR_EVENTS
 # --- install.sh (an update): never the Secure Boot chain on a PC started with a legacy BIOS (its installation removed
 # it, every update put it back); the restart of the kiosk by the update is not a start of the device
 IS=/src/management/publish/install.sh
 eval "$(grep '^efi_only(){' $IS)"
 ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a UEFI one keeps the list whole" '[ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed os-prober | INSTALL_EFI=/nonexistent efi_only | tr "\n" " ")" = "zstd os-prober " ] && mkdir -p $IT/efi && [ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed | INSTALL_EFI=$IT/efi efi_only | tr "\n" " ")" = "zstd shim-signed grub-efi-amd64-signed " ] && grep -q "grep -v .\^firmware-. | efi_only | while read -r p" $IS'
-ok "update: the kiosk restarted by an update does not log its start as the time from power on (the mark of this start made first)" 'a=$(grep -n "touch /run/openthinrdp/kiosk/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] && [ "$a" -lt "$b" ] && grep -q "\[ -e \"\$OTR_KRUN/kiosk.bootready\" \] ||" $OTR/kiosk.sh'
+ok "update: the kiosk restarted by an update does not log its start as the time from power on (the mark of this start made first)" 'a=$(grep -n "touch \$OTR_KRUN/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] && [ "$a" -lt "$b" ] && grep -q "\[ -e \"\$OTR_KRUN/kiosk.bootready\" \] ||" $OTR/kiosk.sh'
 rm -rf $IT

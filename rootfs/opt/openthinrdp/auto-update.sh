@@ -55,7 +55,7 @@ if [ "$1" = install ]; then
     done
     if [ ${#DG[@]} -gt 0 ]; then
       echo "going back: ${DG[*]##*/}" >> "$L"
-      DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q --allow-downgrades "${DG[@]}" >> "$L" 2>&1 \
+      apt_install --allow-downgrades "${DG[@]}" >> "$L" 2>&1 \
         || { echo "ERROR $V: putting back its packages failed (log $L)" > $ST; ev "software update $V FAILED: putting back its packages"; rm -f /run/openthinrdp-update-progress; exit 1; }
     fi
   fi
@@ -152,6 +152,12 @@ case "$1" in
   *) echo "usage: $0 check <mounted folder> | check-github | install <version> [downgrade]"; exit 2 ;;
 esac
 [ -s "${KEYS[0]}" ] || [ -s "${KEYS[1]:-}" ] || { echo "updates disabled: no signing key" > $ST; exit 0; }
+# a live system that keeps nothing (no settings partition in use: Ventoy, a CD, a stick without room, or the partition
+# made at this start, in use from the next one): an update would be downloaded and unpacked into the memory and be gone
+# at the next start, to be downloaded again then (0.4.5)
+if live_stick && ! live_kept; then
+  echo "SKIPPED: a live system that keeps nothing (no settings partition in use): an update now would be lost at the next start" > $ST; exit 0
+fi
 systemctl is-active -q openthinrdp-update.service 2>/dev/null && exit 0      # an install is already running
 rm -f $W/LATEST.txt $W/LATEST.txt.sig $W/LATEST.txt.mldsa
 get "$IDX" $W/LATEST.txt; rc=$?

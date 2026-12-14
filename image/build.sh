@@ -26,7 +26,10 @@ if [ "$(sed -n 's/^FREERDP_FROM=//p' "$SITE/build.conf" | tail -1)" = openthinrd
   fi
   [ -f "$FD/SHA256SUMS" ] || "$HERE/freerdp/build-debs.sh"
 fi
+# xrandr, xset and xhost without the rest of x11-xserver-utils (image/x11-tools)
+"$HERE/x11-tools/build-deb.sh"
 "$ENGINE" run --rm --privileged \
   -v "$ROOT/rootfs":/build/rootfs:ro -v "$HERE":/build/image:ro -v "$SITE":/build/site:ro \
+  -v "$ROOT/translations":/build/translations:ro \
   -v "$ROOT/VERSION":/build/VERSION:ro -v "$ROOT/out":/out -v "$ROOT/out/cache":/lb/cache \
   debian:trixie bash /build/image/lb/inside.sh

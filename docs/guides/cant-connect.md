@@ -3,7 +3,7 @@
 OpenThinRDP checks why it cannot reach your PC and tells you on its screen; the QR code there brings you here, to the
 same case. Almost always the cause is on the Windows PC, and it takes a minute to fix.
 
-**The easiest way: [Prepare the PC](pc-setup.md).** Download it on the Windows PC and open it: it checks Remote
+**The easiest way: [OpenThinRDP Assistant](pc-setup.md).** Download it on the Windows PC and open it: it checks Remote
 Desktop, the firewall, your account, sleep and the address, fixes what it can with one button, and shows in large type
 what to type on the device. Nothing to install.
 
@@ -83,7 +83,7 @@ on the router exposes it to the whole internet.
 5. Not an administrator of the PC? It has to be in the group *Remote Desktop Users*:
    *Settings › System › Remote Desktop › Remote Desktop users*.
 
-[Prepare the PC](pc-setup.md) does 2 and 5 for you, and tells you which account to type.
+[OpenThinRDP Assistant](pc-setup.md) does 2 and 5 for you, and tells you which account to type.
 
 <a id="other"></a>
 

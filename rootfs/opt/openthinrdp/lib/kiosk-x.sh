@@ -133,16 +133,74 @@ display_modes(){ local res o prev="" side
   done
   [ -z "${XRCSET:-}" ] || XRC=$(xrandr --current 2>/dev/null)
   return 0; }
+# The screens by number (#281): their place among the connected outputs as X lists them (the order of the connectors:
+# the same after a restart, whatever their place on the desk). One line each: NAME, and X Y W H when it shows a picture.
+xr_conn(){ local l re=' connected (primary )?([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)'
+  while IFS= read -r l; do
+    [[ $l == [!\ ]*' connected'* ]] || continue
+    if [[ $l =~ $re ]]; then printf '%s %s %s %s %s\n' "${l%% *}" "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+    else printf '%s\n' "${l%% *}"; fi
+  done <<< "$(xr)"; }
+# DISPLAY_ORDER (the numbers from left to right: 2,1) and DISPLAY_PRIMARY (the number of the main screen: Windows puts
+# its taskbar there; FreeRDP takes the primary output of X). The screens not in the order follow on the right in their
+# own order; one without a picture is left out. Without an order, monitors side by side go in the order of the
+# connectors (as X starts them), monitors showing the same picture stay so. DLAY: what was set before (back to auto =
+# laid out once more as X would).
+display_layout(){ local ord pri o n l prev=""; local -a c=() lit=() row=() args=()
+  cfgv ord DISPLAY_ORDER; cfgv pri DISPLAY_PRIMARY; [ "$pri" = auto ] && pri=""
+  [ -n "$ord$pri${DLAY:-}" ] || return 0
+  DLAY=$ord$pri
+  while IFS= read -r l; do [ -n "$l" ] || continue; c+=("${l%% *}"); [[ $l == *' '* ]] && lit+=("${l%% *}"); done <<< "$(xr_conn)"
+  (( ${#c[@]} > 1 )) || return 0
+  xr_scan
+  if [ -n "$ord" ] || [ "$XR_SIDE" = 1 ]; then
+    for n in ${ord//,/ } $(seq ${#c[@]}); do
+      o=${c[n-1]:-}; [ -n "$o" ] || continue
+      [[ " ${lit[*]} " == *" $o "* ]] && [[ " ${row[*]} " != *" $o "* ]] && row+=("$o")
+    done
+    for o in "${row[@]}"; do
+      if [ -z "$prev" ]; then args+=(--output "$o" --pos 0x0); else args+=(--output "$o" --right-of "$prev"); fi
+      prev=$o
+    done
+  fi
+  if [ -n "$pri" ] && [ -n "${c[pri-1]:-}" ]; then args+=(--output "${c[pri-1]}" --primary); else args+=(--noprimary); fi
+  xrandr "${args[@]}" 2>/dev/null || ev "screens: xrandr refused the order ${ord:-auto}, main screen ${pri:-auto}"
+  [ -z "${XRCSET:-}" ] || XRC=$(xrandr --current 2>/dev/null)
+  [ -z "$ord$pri" ] || ev "screens: from left to right ${row[*]:-as they are}, main screen ${pri:-auto}${pri:+ (${c[pri-1]:-not connected})}"
+  return 0; }
 # SCALE: DISPLAY_SCALE, or auto: 200 on a monitor 3200 pixels wide and more (4K), else 100 (needs xr_scan)
 display_scale(){ local s; cfgv s DISPLAY_SCALE
   case "$s" in 100|125|150|175|200) SCALE=$s ;; *) if (( XR_MAXW >= 3200 )); then SCALE=200; else SCALE=100; fi ;; esac; }
-display_apply(){ local res dsc sig
-  cfgv res DISPLAY_RESOLUTION; [ -n "$res" ] || res=native; cfgv dsc DISPLAY_SCALE
-  xr_scan; sig="$res|$dsc|${XR_OUT[*]}|$XR_MAXW"
+# DISPLAY_MAX_BPC: the most bits per colour on the cable of each monitor, where the driver has the setting (max bpc:
+# amdgpu, i915...), within what it allows; only when it differs (a change sets the mode again: the screen blinks).
+# The remote desktop is 8 bits per colour; more only asks the cable for more, and some adapters and monitors then show
+# nothing (#278). auto = left to the driver (what it chose at the start of X)
+display_bpc(){ local want l o="" cur="" v tab=$'\t'
+  cfgv want DISPLAY_MAX_BPC
+  case "$want" in auto) return 0 ;; 10|12|16) ;; *) want=8 ;; esac
+  # an output at the start of a line, its properties one tab in, the values of a property two tabs in (range: (8, 16))
+  while IFS= read -r l; do
+    if [[ $l == [![:space:]]* ]]; then o=""; cur=""; [[ $l == *' connected'* ]] && o=${l%% *}; continue; fi
+    [ -n "$o" ] || continue
+    if [[ $l =~ ^${tab}max\ bpc:\ ([0-9]+) ]]; then cur=${BASH_REMATCH[1]}
+    elif [[ $l == "$tab"[![:space:]]* ]]; then cur=""
+    elif [ -n "$cur" ] && [[ $l =~ range:\ \(([0-9]+),\ *([0-9]+)\) ]]; then
+      v=$want; (( v > BASH_REMATCH[2] )) && v=${BASH_REMATCH[2]}; (( v < BASH_REMATCH[1] )) && v=${BASH_REMATCH[1]}
+      [ "$v" = "$cur" ] || { xrandr --output "$o" --set "max bpc" "$v" 2>/dev/null && ev "screen $o: $v bits per colour (was $cur)"; }
+      cur=""
+    fi
+  done <<< "$(xrandr --current --prop 2>/dev/null)"
+  return 0; }
+display_apply(){ local res dsc bpc sig ord pri
+  cfgv res DISPLAY_RESOLUTION; [ -n "$res" ] || res=native; cfgv dsc DISPLAY_SCALE; cfgv bpc DISPLAY_MAX_BPC
+  cfgv ord DISPLAY_ORDER; cfgv pri DISPLAY_PRIMARY
+  xr_scan; sig="$res|$dsc|$bpc|$ord|$pri|${XR_OUT[*]}|$XR_MAXW"
   [ "$sig" = "$DISP" ] && return 0
   DISP=$sig
+  display_bpc
   # the native resolution is what X starts with: nothing to change until another one is chosen
   if [ "$res" != native ] || [ "$DRES" != native ]; then display_modes; DRES=$res; xr_scan; fi
+  display_layout; xr_scan
   display_scale
   printf -v GDK_DPI_SCALE '%d.%02d' $((SCALE / 100)) $((SCALE % 100))
   export OTR_UI_SCALE=$SCALE GDK_DPI_SCALE
@@ -155,7 +213,6 @@ display_apply(){ local res dsc sig
 # written whole under another name first (0.4.3: in /tmp under a fixed name, and two writers at once could leave half
 # a picture there).
 background(){ local s=$SPLASH t top bot
-  command -v hsetroot >/dev/null || return 0
   if [ "$SCALE" != 100 ] && [ -f "$SPLASH" ]; then
     s=$OTR_KRUN/splash-$SCALE${SPLASH//\//_}
     if ! { [ -s "$s" ] && [ "$s" -nt "$SPLASH" ]; }; then
@@ -171,7 +228,7 @@ PY
     fi
   fi
   cfgv top BG_TOP; cfgv bot BG_BOTTOM
-  hsetroot -add "$top" -add "$bot" -gradient 0 -center "$s" 2>/dev/null; }
+  python3 "$OTR/background.py" "$top" "$bot" "$s" 2>/dev/null; }
 # title, logo and background, read again before every form: a logo or background picture of the management folder
 # (branding.sh) and new colors show up without restarting the kiosk; the screen settings too
 look(){
@@ -186,7 +243,7 @@ look(){
   SPLASH=$(otr_splash)
   t=$(stat -c %Y "$SPLASH" 2>/dev/null); cfgv top BG_TOP; cfgv bot BG_BOTTOM
   now="$SPLASH $t $top $bot $SCALE $XR_MAXW"
-  # the background drawn beside the kiosk: nothing waits for hsetroot
+  # the background drawn beside the kiosk: nothing waits for it
   [ "$now" = "$LOOK" ] || { LOOK=$now; background & }
   kiosk_state; }
 # what the watcher needs of the kiosk (it runs beside it, with its own copy of the variables): the scale of the
@@ -233,7 +290,7 @@ watch_screen(){ local sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redra
       tdark=$EPOCHSECONDS; n=${#XR_DARK[@]}
       # --current does not probe the monitor (no flicker); --auto gives the dark one its mode, display_modes the
       # resolution of the settings and the order side by side
-      xrandr --auto 2>/dev/null; display_modes; sleep 1
+      xrandr --auto 2>/dev/null; display_modes; display_layout; display_bpc; sleep 1
       xset s off -dpms s noblank 2>/dev/null
       XRC=$(xrandr --current 2>/dev/null); xr_scan
       if (( ${#XR_DARK[@]} < n )); then

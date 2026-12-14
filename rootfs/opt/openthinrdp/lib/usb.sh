@@ -84,16 +84,25 @@ usb_scard_ids(){ local x c id; local -A s=()
 # only ",id:" was read, and with USB_MODE=list the devices passed whole were neither held back for the desktop nor
 # kept out of the choice of the USB sound card)
 usb_opt_ids(){ [[ $1 =~ [:,]id:([^,]*) ]] && printf '%s' "${BASH_REMATCH[1]//#/ }"; return 0; }
-# ALSA card of a USB sound device kept on the thin client (see HASCAM in kiosk.sh): $1 = c for a microphone, p for a
-# speaker, $2 = the /usb option (a device listed there is passed whole and FreeRDP holds it). Prints the card id.
-# USB_ASOUND: another /proc/asound, for the tests.
-usb_sound_card(){ local ids=" $(usb_opt_ids "$2") " c u
-  for c in "${USB_ASOUND:-/proc/asound}"/card[0-9]*; do
-    u=""; { read -r u < "$c/usbid"; } 2>/dev/null; [ -n "$u" ] || continue
-    case "$ids" in *" $u "*) continue ;; esac
-    compgen -G "$c/pcm*$1" >/dev/null && { read -r u < "$c/id"; echo "$u"; return 0; }
+# The webcams the camera channel can give the session now (#282), into VAR: the USB devices with a video interface
+# held by the Linux driver (uvcvideo), "port VID:PID" in the order of the ports. A webcam passed whole over USB is not
+# among them (FreeRDP holds it, its hotplug brings it to Windows).
+usb_cam_sigv(){ local _ucx _ucd _uci _ucs=""; local -A _ucseen=()
+  for _ucx in "$USB_SYS"/*:*; do
+    _ucd=${_ucx%:*}; [ -z "${_ucseen[$_ucd]-}" ] || continue
+    _uci=""; { read -r _uci < "$_ucx/bInterfaceClass"; } 2>/dev/null
+    [ "$_uci" = 0e ] && [ "$_ucx/driver" -ef "${USB_DRIVERS:-/sys/bus/usb/drivers}/uvcvideo" ] || continue
+    _ucseen[$_ucd]=1; usb_idv _uci "$_ucd"; _ucs+="${_ucs:+ }${_ucd##*/} $_uci"
   done
-  return 1; }
+  printf -v "$1" '%s' "$_ucs"; }
+# The speaker and the microphone the session uses now: the defaults of PipeWire, by the names it gives them
+# ("speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB"); none when PipeWire does not answer
+audio_defaults(){ local k d s=""
+  for k in SINK SOURCE; do
+    d=$(timeout 3 wpctl inspect "@DEFAULT_AUDIO_$k@" 2>/dev/null | sed -n 's/^[ *]*node.description = "\(.*\)"$/\1/p' | head -1)
+    s+="${s:+, }$([ $k = SINK ] && echo speaker || echo microphone) ${d:-none}"
+  done
+  printf '%s' "$s"; }
 # the device node of a USB device (its sysfs folder) into VAR: /dev/bus/usb/BBB/DDD
 usb_node(){ local _unb="" _unn=""; { read -r _unb < "$2/busnum"; read -r _unn < "$2/devnum"; } 2>/dev/null
   [[ $_unb =~ ^[0-9]+$ && $_unn =~ ^[0-9]+$ ]] || return 1; printf -v "$1" '/dev/bus/usb/%03d/%03d' "$((10#$_unb))" "$((10#$_unn))"; }

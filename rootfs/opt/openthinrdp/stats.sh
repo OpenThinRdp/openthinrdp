@@ -174,8 +174,7 @@ errors(){
 
 # When (0.3.6): what went wrong at once (the first error sent at the next report, which starts at every new event; more
 # errors grouped, at most one send every 10 minutes); the week every 7 days, and at once after an update (a version not
-# sent yet). Before, all of it once a week: an error waited up to 7 days, and a device updated from 0.3.2 or earlier
-# found the stamp of GoatCounter and sent nothing for a week.
+# sent yet). Once a week only, an error would wait up to 7 days.
 ESTAMP=$OTR_LIB/stats-errors-sent    # what went wrong is sent up to here
 VSTAMP=$OTR_LIB/stats-version        # the version of the last week sent
 CHECKED=$OTR_LIB/stats-errors-checked

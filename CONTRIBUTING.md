@@ -26,7 +26,7 @@ Remove from logs and screenshots what you do not want public: domain, server nam
    `lang\*.psd1` of the [manager](https://github.com/OpenThinRdp/openthinrdp-manager) (an issue there with the file).
 3. A new setting goes into `defaults.conf` (with a comment), `save-config.sh` (validation), the manager
    (`New-Setting` and its texts), [docs/configuration.md](docs/configuration.md), and a test.
-4. Run the tests: `docker run --rm -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh`.
+4. Run the tests: `docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh`.
    For the image: `image/build.sh` and a try in a VM or on a device ([docs/building.md](docs/building.md)).
 5. Describe in the pull request what you tested and on what.
 
@@ -34,8 +34,9 @@ Translations are welcome, and they are **one file per language**: [translations/
 the devices and of the manager in each language (`es.txt`, `fr.txt`...). Download yours, or `en.txt` for a new
 language, translate what comes after `=` (as much as you like: a line left in English stays English), and send the
 file: open a *Translation* issue and drag the `.txt` into it, or send a pull request. You can try it without building
-anything: in the manager, *Settings > The site > Add a language* takes the `.txt` as it is; the devices get their part
-at their next report and the manager offers its part in its language list, both marked *not signed*. The files are
+anything: in the manager, *Settings > The site > Add a language* takes the `.txt` as it is; the devices get it at their
+next report, and the manager offers it in its language list once half of the file is translated, both marked *not
+signed*. The files are
 read as text, never run, and checked: [the rules](docs/configuration.md#languages). *Settings > The site > Send to the
 project* of the manager makes the file of a language you added by hand.
 

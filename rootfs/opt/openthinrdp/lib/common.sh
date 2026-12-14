@@ -15,14 +15,10 @@ OTR_KRUN=/run/openthinrdp/kiosk
 # made by root (boot.sh, and install.sh after an update): /run/openthinrdp of root, the directory of the kiosk in it
 otr_krun(){ local u; u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) || return 0
   install -d -m 755 -o root -g root /run/openthinrdp && install -d -m 700 -o "$u" -g "$(id -g "$OTR_KIOSK_USER")" "$OTR_KRUN"; }
-# the X session of the kiosk again, with the files installed now (root: install.sh, kiosk-after-session.sh). The screen
-# is openthinrdp-session.service since 0.4.3; the first time after an update from an older version the session running
-# came from the automatic login on tty1 (getty, already disabled by the update): stopped, its X ended, then the
-# service started (Conflicts= keeps the two apart). With the service already running, X ending is enough: it restarts.
+# the X session of the kiosk again, with the files installed now (root: install.sh, kiosk-after-session.sh): its X
+# ended, openthinrdp-session.service restarts it (started here too, should it have been stopped)
 otr_session_restart(){ local i
-  systemctl -q is-active getty@tty1.service && systemctl stop getty@tty1.service
   pkill -x Xorg; for i in $(seq 1 50); do pgrep -x Xorg >/dev/null || break; sleep 0.1; done
-  rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
   systemctl start openthinrdp-session.service; }
 
 # kread <name> <bytes>: a file of OTR_KRUN, at most its last <bytes>, read with the rights of the kiosk account when
@@ -147,6 +143,8 @@ managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 # the live system started from a USB stick (not installed), and one that cannot keep its settings (Ventoy or another
 # boot manager, a CD, no room on the stick: persist.sh): everything set on it is lost at power off
 live_stick(){ [ -d /run/live/medium ] && ! otr_installed; }
+# the live system writes onto its settings partition (persist.sh): what it writes now is still there at the next start
+live_kept(){ grep -q ' /run/live/persistence/' /proc/mounts; }
 live_unsaved(){ local s=""; live_stick || return 1; { IFS= read -r s < /run/openthinrdp-persist; } 2>/dev/null
   case "$s" in "not a live stick"|"no room") return 0 ;; esac; return 1; }
 # every key that a configuration file may contain (the ones documented in defaults.conf + HOSTNAME)
@@ -192,97 +190,8 @@ krb_host(){
 # 443 for an RD Gateway); nothing for an empty one
 host_port(){ [ -n "$1" ] || return 0; local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 ${2:-3389}" || echo "$h ${1##*:}"; }
 
-# interface language: English first, so a string missing from a translation stays readable.
-# A language file is read as text, never run (0.4.0, #258): only lines L_KEY="text" / V_KEY="text", with the keys of
-# en.sh, the text as the shell would give it (\" \\ \$ \` and nothing else; \n stays for printf). A $(...) or a backtick
-# in a file stays text, and a file cannot set anything but its texts. A text whose printf directives (%s, %d) are not
-# as many as in English stays English (a missing %s would print the wrong value), and so does one used as a printf
-# format (English has a %s or %d) with any other % in it (0.4.3: a %b, %q or %n would print something else or nothing;
-# a lone % breaks the line; such a text writes a literal % as %%). A language from the management
-# folder (config\lang\xx.sh) is checked by otr_lang_check before report.sh copies it to $OTR_LIB/lang.
-OTR_LANG_USER=$OTR_LIB/lang
-declare -gA OTR_LANG_KEYS=()
-# a text with a % that is not %s, %d or %% (a printf format may have only those)
-otr_pct_bad(){ local t=${1//%%/}; t=${t//%[sd]/}; [[ $t == *%* ]]; }
-otr_lang_read(){   # <file> [keys]: keys = only the keys of en.sh (any other file); without it, every key (en.sh)
-  local line k v t b=$'\x01'
-  while IFS= read -r line || [ -n "$line" ]; do
-    line=${line%$'\r'}; line=${line#$'\xEF\xBB\xBF'}
-    [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\"[[:space:]]*$ ]] || continue
-    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}; t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}
-    if [ "${2-}" = keys ]; then [ "${OTR_LANG_KEYS[$k]-x}" = "${#t}" ] || continue; [ "${#t}" = 0 ] || ! otr_pct_bad "$v" || continue
-    else OTR_LANG_KEYS[$k]=${#t}; fi
-    v=${v//\\\\/$b}; v=${v//\\\"/\"}; v=${v//\\\$/\$}; v=${v//\\\`/\`}; v=${v//$b/\\}
-    printf -v "$k" '%s' "$v"
-  done < "$1"
-}
-# The rules of a language file that does not come with the image (config\lang\xx.sh of the management folder; the
-# manager checks the same before it puts one there). Blocked = the whole file is not taken: the reason on stdout,
-# return 1. Otherwise the notes (keys this version does not have, texts kept in English), one per line, return 0.
-#   <file> [code]   code = the name it will have (two letters, not en)
-otr_lang_check(){
-  local f=$1 c=${2-} line k v t tag n=0 name="" LC_ALL=C b=$'\x01'
-  local re_kv='^([LV]_[A-Z0-9_]+)="(.*)"[[:blank:]]*$' re_tag='<[^>]*>?' re_ctl=$'[\x01-\x08\x0a-\x1f\x7f]'
-  local -A en=() ; local ign=() eng=()
-  if [ -n "$c" ]; then [[ $c =~ ^[a-z]{2}$ ]] && [ "$c" != en ] || { echo "the name must be the two letters of the language, as pt.sh (en is the image's)"; return 1; }; fi
-  [ -f "$f" ] || { echo "no such file"; return 1; }
-  [ "$(stat -c %s "$f")" -le 131072 ] || { echo "larger than 128 KB"; return 1; }
-  iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || { echo "not UTF-8 text"; return 1; }
-  while IFS= read -r line; do
-    [[ $line =~ ^([LV]_[A-Z0-9_]+)=\"(.*)\" ]] || continue; t=${BASH_REMATCH[2]//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; en[${BASH_REMATCH[1]}]=${#t}
-  done < "$OTR/lang/en.sh"
-  while IFS= read -r line || [ -n "$line" ]; do
-    n=$((n + 1)); line=${line%$'\r'}; [ $n = 1 ] && line=${line#$'\xEF\xBB\xBF'}
-    [ ${#line} -le 4096 ] || { echo "line $n is longer than 4096 bytes"; return 1; }
-    [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
-    [[ $line =~ $re_kv ]] || { echo "line $n is not KEY=\"text\" (looks like a command)"; return 1; }
-    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
-    [[ $v == *[\$\`]* ]] && { echo "line $n: \$ or \` (an attempt to run commands)"; return 1; }
-    t=${v//\\\\/}; t=${t//\\\"/}; [[ $t == *\"* ]] && { echo "line $n: a \" not written as \\\" (the text would end there)"; return 1; }
-    [[ $v =~ $re_ctl ]] && { echo "line $n: a control character"; return 1; }
-    t=$v; while [[ $t =~ $re_tag ]]; do tag=${BASH_REMATCH[0]}
-      case $tag in '<b>'|'</b>'|'<small>'|'</small>'|'<code>'|'</code>') t=${t/"$tag"/} ;; *) echo "line $n: markup $tag not allowed (only <b>, <small>, <code>)"; return 1 ;; esac
-    done
-    [ "$k" = L_LANG_NAME ] && [ -n "$v" ] && name=1
-    if [ -z "${en[$k]+x}" ]; then ign+=("$k")
-    else t=${v//%%/}; t=${t//%[sd]/$b}; t=${t//[^$b]/}; [ "${#t}" = "${en[$k]}" ] && { [ "${#t}" = 0 ] || ! otr_pct_bad "$v"; } || eng+=("$k"); fi
-  done < "$f"
-  [ -n "$name" ] || { echo "the line L_LANG_NAME=\"...\" with the name of the language is missing"; return 1; }
-  [ ${#ign[@]} = 0 ] || echo "keys this version does not have, ignored: ${ign[*]:0:10}$([ ${#ign[@]} -le 10 ] || echo " and $(( ${#ign[@]} - 10 )) more")"
-  [ ${#eng[@]} = 0 ] || echo "texts kept in English (not the same %s as English, or a % that is not %s, %d or %%): ${eng[*]:0:10}$([ ${#eng[@]} -le 10 ] || echo " and $(( ${#eng[@]} - 10 )) more")"
-  return 0
-}
-# the file of a language: the management folder's (it may improve one of the image), else the image's
-otr_lang_file(){ [[ $1 =~ ^[a-z]{2}$ ]] || return 1
-  if [ "$1" != en ] && [ -f "$OTR_LANG_USER/$1.sh" ]; then echo "$OTR_LANG_USER/$1.sh"; elif [ -f "$OTR/lang/$1.sh" ]; then echo "$OTR/lang/$1.sh"; else return 1; fi; }
-# signed = the file in use is the image's, or the same bytes
-otr_lang_signed(){ local f; f=$(otr_lang_file "$1") || return 1; [ "$f" = "$OTR/lang/$1.sh" ] || cmp -s "$f" "$OTR/lang/$1.sh"; }
-# every language there is a file for: en first, then the others by code
-otr_langs(){ { echo en; for f in "$OTR"/lang/*.sh "$OTR_LANG_USER"/*.sh; do [ -f "$f" ] && basename "$f" .sh; done | grep -xE '[a-z]{2}' | grep -vx en | sort -u; }; }
-# the name a language gives itself (L_LANG_NAME of its file), else its code
-otr_lang_name(){ local f n; f=$(otr_lang_file "$1") || { echo "$1"; return; }
-  n=$(sed -n 's/^L_LANG_NAME="\(.*\)"\r\{0,1\}$/\1/p' "$f" | head -1); echo "${n:-$1}"; }
-# The keyboard layout of the device (X and console): KEYBOARD, or when it is not set the usual one of the language
-# (#269: with a French interface the keyboard stayed American, typing the PIN was hard and a layout set by hand with
-# setxkbmap was gone after an update). Dutch and Chinese keyboards are American ones.
-otr_lang_kbd(){ case "$1" in it|de|fr|es) echo "$1" ;; *) echo us ;; esac; }
-otr_keyboard(){ local k; k=$(cfg KEYBOARD); [ -n "$k" ] && { echo "$k"; return; }
-  otr_lang_kbd "$(cfg LANGUAGE)"; }
-# the keyboards offered on the screens (settings, first start): "code<TAB>name", the name in its own language
-otr_kbds(){ printf '%s\t%s\n' us "English (US)" gb "English (UK)" it Italiano de Deutsch fr Français es Español \
-  pt Português br "Português (Brasil)" ch "Schweiz / Suisse" be "Belgique / België" nl Nederlands dk Dansk se Svenska \
-  no Norsk fi Suomi pl Polski cz Čeština hu Magyar tr Türkçe latam "Español (Latinoamérica)"; }
-# The question of the language and the keyboard at the first start is open (kiosk.sh region_question; save-config.sh
-# takes its answer without the PIN): a new device (no broker, no kind of setup chosen) without a management folder,
-# whose language neither the device nor its site file set
-region_open(){ [ -z "$(cfg BROKER)" ] && [ -z "$(setup_kind)" ] && ! managed &&
-  ! grep -qs "^LANGUAGE=" "$OTR_CONF" "$OTR_SITE"; }
-otr_lang(){
-  otr_lang_read "$OTR/lang/en.sh"
-  local l f; l=$(cfg LANGUAGE)
-  [ "$l" != en ] && f=$(otr_lang_file "$l") && otr_lang_read "$f" keys
-  return 0
-}
+# the texts and the keyboard: lib/lang.sh (next to this file, also inside an update package)
+. "${BASH_SOURCE[0]%/*}/lang.sh"
 
 # never switch off in the middle of a software update (an interrupted install is only retried 10 minutes later):
 # wait for it, 15 minutes at most. The same test as updating (0.4.3: it asked systemctl, which logs a line for every
@@ -328,91 +237,8 @@ pkg_debs(){ local a d x; a=$(otr_arch)
     if [ "$x" = all ] || [ "$x" = "$a" ]; then echo "$d"; fi
   done; }
 
-# the fingerprint of the first key in an OpenPGP public key file (armored or binary), upper case, as the manager
-# shows it; fails when the file is missing or holds no version 4 key
-key_fingerprint(){
-  [ -s "$1" ] || return 1
-  python3 - "$1" <<'PY'
-import sys, base64, hashlib
-d = open(sys.argv[1], 'rb').read()
-if b'-----BEGIN PGP' in d:
-    t = d.decode('ascii', 'replace').replace('\r', '').split('\n')
-    i = next(n for n, l in enumerate(t) if l.startswith('-----BEGIN PGP'))
-    while t[i].strip(): i += 1
-    b = ''
-    for l in t[i + 1:]:
-        if l.startswith('-----END') or (l.startswith('=') and len(l.strip()) == 5): break
-        b += l.strip()
-    d = base64.b64decode(b)
-c = d[0]
-if c & 0x40:
-    tag, o = c & 0x3f, d[1]
-    if o < 192: n, s = o, 2
-    elif o < 224: n, s = ((o - 192) << 8) + d[2] + 192, 3
-    else: n, s = int.from_bytes(d[2:6], 'big'), 6
-else:
-    tag, lt = (c >> 2) & 0xf, c & 3
-    w = [1, 2, 4][lt]; n, s = int.from_bytes(d[1:1 + w], 'big'), 1 + w
-body = d[s:s + n]
-if tag != 6 or body[0] != 4: sys.exit(1)
-print(hashlib.sha1(b'\x99' + len(body).to_bytes(2, 'big') + body).hexdigest().upper())
-PY
-}
-
-# ---- Post-quantum signatures: ML-DSA-65 (FIPS 204) next to the OpenPGP Ed25519 ones, so that a forgery needs both
-# broken. <file>.mldsa holds two lines: "OTR-MLDSA65 1", then the signature of the exact bytes of <file> (pure
-# ML-DSA-65, empty context, 3309 bytes) in base64 on one line. The public keys are PEM files (SubjectPublicKeyInfo,
-# what "openssl pkey -pubout" writes): the project one in the image, the one of the site sent by the manager over SSH
-# (site-key.sh install-pq) or built into the image. Without a key here a .mldsa is not checked: the device works on
-# the OpenPGP signature alone, as before. OpenSSL 3.5 (Debian 13) checks them.
-OTR_PQ_PROJECT=$OTR/keys/openthinrdp-release-mldsa.pem
-OTR_PQ_SITE=$OTR_ETC/update-key-mldsa.pem
-# pq_key_ok <PEM>: an ML-DSA-65 public key (its DER: the 22 bytes of the header with the OID 2.16.840.1.101.3.4.3.18,
-# then 1952 bytes of key)
-pq_key_ok(){ local d
-  [ -s "$1" ] || return 1
-  d=$(openssl pkey -pubin -in "$1" -outform DER 2>/dev/null | od -An -tx1 -v | tr -d ' \n')
-  [ ${#d} = 3948 ] && [ "${d:0:44}" = 308207b2300b0609608648016503040312038207a100 ]; }
-# pq_fingerprint <PEM>: the SHA-256 of the DER of the key, upper case (the manager shows the same)
-pq_fingerprint(){ pq_key_ok "$1" || return 1
-  openssl pkey -pubin -in "$1" -outform DER 2>/dev/null | sha256sum | cut -c1-64 | tr 'a-f' 'A-F'; }
-# pq_verify <file> <file.mldsa> <PEM>...: 0 = a good signature of the file by one of the keys
-pq_verify(){ local f=$1 s=$2 h="" b="" k t rc=1; shift 2
-  [ -f "$f" ] && [ -f "$s" ] && [ "$(stat -c %s "$s")" -le 8192 ] || return 1
-  { IFS= read -r h; IFS= read -r b; } < "$s"; h=${h%$'\r'}; b=${b%$'\r'}
-  [ "$h" = "OTR-MLDSA65 1" ] && [[ $b =~ ^[A-Za-z0-9+/]{4412}$ ]] || return 1
-  t=$(mktemp) || return 1
-  if printf '%s' "$b" | base64 -d > "$t" 2>/dev/null && [ "$(stat -c %s "$t")" = 3309 ]; then
-    for k; do
-      pq_key_ok "$k" || continue
-      openssl pkeyutl -verify -pubin -inkey "$k" -rawin -in "$f" -sigfile "$t" >/dev/null 2>&1 && { rc=0; break; }
-    done
-  fi
-  rm -f "$t"; return $rc; }
-# pq_check <channel> <file> <PEM>...: whether the file may be taken as far as ML-DSA goes, after its OpenPGP
-# signature was found good (PQWHY says why not). Channels: github, share (the updates), config (the central
-# configuration). With none of the keys on this device: yes, as before (SIGN_PQ=required: no). A .mldsa next to the
-# file must be good. Without one: yes only while this channel never brought a good one (SIGN_PQ=auto); a good one makes
-# it required from then on ($OTR_LIB/pq-required.<channel>, sticky: taking the .mldsa files away is no way back to
-# the OpenPGP signature alone); SIGN_PQ=required asks for it always.
-pq_check(){ local ch=$1 f=$2 k n=0 m; shift 2; PQWHY=""
-  m=$(cfg SIGN_PQ); [ "$m" = required ] || m=auto
-  for k; do pq_key_ok "$k" && n=$((n + 1)); done
-  if [ $n = 0 ]; then
-    [ $m = required ] && { PQWHY="SIGN_PQ=required but this device has no post-quantum key"; return 1; }
-    return 0
-  fi
-  if [ -f "$f.mldsa" ]; then
-    pq_verify "$f" "$f.mldsa" "$@" || { PQWHY="its post-quantum signature (.mldsa) is not good"; return 1; }
-    [ -f "$OTR_LIB/pq-required.$ch" ] || { mkdir -p "$OTR_LIB"; touch "$OTR_LIB/pq-required.$ch"
-      ev "post-quantum signature ($ch): a good one found, required from now on"; }
-    return 0
-  fi
-  [ $m = required ] && { PQWHY="no post-quantum signature (.mldsa), SIGN_PQ=required"; return 1; }
-  [ -f "$OTR_LIB/pq-required.$ch" ] && { PQWHY="no post-quantum signature (.mldsa), and this device has had good ones"; return 1; }
-  return 0; }
-# the channels whose post-quantum signature is required now (for the status file)
-pq_required(){ local c r=""; for c in github share config; do [ -f "$OTR_LIB/pq-required.$c" ] && r="$r $c"; done; echo "${r# }"; }
+# fingerprints and post-quantum signatures: lib/signatures.sh (next to this file, also inside an update package)
+. "${BASH_SOURCE[0]%/*}/signatures.sh"
 
 # bytes waiting, unread, in the sockets of a process (TCP and UDP)
 recvq(){ ss -tunpH 2>/dev/null | grep "pid=$1," | awk '{s += $3} END {print s + 0}'; }

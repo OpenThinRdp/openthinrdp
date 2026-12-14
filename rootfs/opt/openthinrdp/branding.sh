@@ -4,9 +4,8 @@
 #                                       else the image's own: copied to /var/lib/openthinrdp/branding. The logo
 #                                       goes into the dialogs, splash.png behind the sign-in form.
 #   branding.sh splash                  the boot splash (Plymouth) always shows the image's own picture and colors
-#                                       (site.conf/defaults), never the management folder's: a device that took
-#                                       the folder's picture there (0.1.1) gets it back, the initramfs is rebuilt
-#                                       in the background (installed system only)
+#                                       (site.conf/defaults), never the management folder's; the initramfs is
+#                                       rebuilt in the background when it changes (installed system only)
 . /opt/openthinrdp/lib/common.sh
 BR=$OTR_LIB/branding
 THEME=/usr/share/plymouth/themes/openthinrdp

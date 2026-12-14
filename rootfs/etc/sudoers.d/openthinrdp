@@ -6,6 +6,6 @@
 # only for the default user, only with REMEMBER_PASSWORD=on), and pair Bluetooth devices (bt.sh), and switch the device off or restart it
 # (Shut down, Restart: the image has no polkit, and without it logind lets only root do it, #239)
 # (0.4.3: no longer plymouth: openthinrdp-session.service hands the screen over, as root)
-kiosk ALL=(root) NOPASSWD: /opt/openthinrdp/save-config.sh, /opt/openthinrdp/usb-hold.sh, /opt/openthinrdp/selftest.sh, /opt/openthinrdp/wifi.sh, /opt/openthinrdp/diag-bundle.sh, /opt/openthinrdp/remember.sh, /opt/openthinrdp/bt.sh, /opt/openthinrdp/need.sh chromium, /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
+kiosk ALL=(root) NOPASSWD: /opt/openthinrdp/save-config.sh, /opt/openthinrdp/share-test.sh, /opt/openthinrdp/usb-eject.sh, /opt/openthinrdp/usb-hold.sh, /opt/openthinrdp/selftest.sh, /opt/openthinrdp/wifi.sh, /opt/openthinrdp/diag-bundle.sh, /opt/openthinrdp/remember.sh, /opt/openthinrdp/bt.sh, /opt/openthinrdp/need.sh chromium, /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
 # otradmin logs in only with an SSH key (see apply.sh)
 otradmin ALL=(ALL:ALL) NOPASSWD: ALL

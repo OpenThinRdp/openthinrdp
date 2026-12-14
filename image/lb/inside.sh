@@ -3,33 +3,13 @@
 set -euo pipefail
 B=/build; S=$B/site
 export DEBIAN_FRONTEND=noninteractive
-# squashfs-tools: the firmware squashfs and the checks of the ISO run here, not in the chroot (live-build has its own there)
-apt-get update -qq && apt-get install -y -qq live-build squashfs-tools >/dev/null
-# The stick keeps its settings on a partition of its own (persist.sh), and that needs the image mounted from a
-# partition: live-build's GPT for GRUB splits the image around efi.img, no partition holds all of it, live-boot
-# mounts the whole disk and the kernel then lets no partition of it be formatted or mounted. With GRUB as BIOS
-# loader the layout becomes the one of Debian's own images: an MBR, partition 1 the whole image (mountable thanks
-# to -partition_offset 16), the EFI partition appended after it. Only where GRUB is the BIOS loader (not arm64).
-L=/usr/lib/live/build/binary_iso
-grep -q -- '-efi-boot-part --efi-boot-image' $L && grep -q -- ' -isohybrid-gpt-basdat -isohybrid-apm-hfsplus' $L || { echo "live-build: binary_iso changed, check the ISO layout"; exit 1; }
-sed -i -e 's|-efi-boot-part --efi-boot-image"|-partition_offset 16 -append_partition 2 0xef binary/boot/grub/efi.img"; OTR_MBR=1|' \
-  -e 's|^\(\t*\)\(XORRISO_OPTIONS="${XORRISO_OPTIONS} -isohybrid-gpt-basdat -isohybrid-apm-hfsplus"\)|\1[ -n "${OTR_MBR:-}" ] \|\| \2|' $L
 . "$S/build.conf"
 V=$(cat $B/VERSION)
-# live-build's firmware list includes two packages that download their firmware in the postinst: see the script
-bash $B/image/lb/patch-chroot-firmware.sh
-# The installer removes from the disk the packages of live/filesystem.packages-remove, which live-build writes as
-# every package whose name OR VERSION differs between the end of the install pass and the end of the build. Any
-# package a hook installs or upgrades lands there: in 0.4.1 the firmware the hook takes from trixie-backports, so
-# disks installed from that ISO had no firmware at all (#266). OpenThinRDP has no live-only package (no
-# *.list.chroot_live): the installed system is the live one, the list stays empty, and the build checks it below.
-M=/usr/lib/live/build/binary_manifest
-grep -q '^diff chroot.packages.live chroot.packages.install |' $M || { echo "live-build: binary_manifest changed, check the list of packages the installer removes"; exit 1; }
-sed -i 's/^diff chroot.packages.live chroot.packages.install |/true |/' $M
-get(){ sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | grep -v '^$' | head -1; }
-# #rrggbb -> "r, g, b" between 0 and 1, as Plymouth wants it
-rgb(){ local h=${1#\#}
-       awk -v h="$h" 'BEGIN{ for(i=0;i<3;i++){ x=substr(h,i*2+1,2); v=0; for(j=1;j<=2;j++){ c=index("0123456789abcdef", tolower(substr(x,j,1)))-1; v=v*16+c }; printf "%s%.3f", (i?", ":""), v/255 } }'; }
+# live-build at its one version, with OpenThinRDP's patch (image/lb/live-build.sh)
+apt-get update -qq && apt-get install -y -qq --no-install-recommends squashfs-tools >/dev/null
+bash $B/image/lb/live-build.sh
+# the installer removes no package from the disk: image/lb/keep-packages.hook.binary (#266), checked after the build
+. $B/image/common.sh   # get, rgb, dpkg_slim: the same in the Raspberry Pi image
 mkdir -p /lb && cd /lb
 # an array, not $( ... ): the install options contain spaces and must reach lb config as ONE argument,
 # otherwise the installer starts without the preseed and stops at the first question
@@ -76,22 +56,13 @@ cp $B/image/lb/packages.list config/package-lists/openthinrdp.list.chroot
 # optional parts (build.conf): Chromium for the web button, extra firmware
 { [ "${INCLUDE_BROWSER:-no}" = yes ] && printf 'chromium\nfonts-liberation2\nfonts-noto-color-emoji\n'
   for f in ${EXTRA_FIRMWARE:-}; do echo "$f"; done; } > config/package-lists/openthinrdp-site.list.chroot
-# no documentation, manuals or translations a thin client never shows (licenses and the build languages
-# kept). In place before the packages are installed, and kept in the system for later updates.
-# ${LOCALE%%.*} as well as ${LOCALE%%_*}: the gettext folder of a language is named after the whole locale (zh_CN,
-# pt_BR), so "zh" alone kept no Chinese message at all and the system stayed English with LANG=zh_CN.UTF-8;
-# the two-letter form keeps the folders of the languages that have only that (it, nl).
-LANGS="en it ${LOCALE%%.*} ${LOCALE%%_*}"
+# no documentation, manuals or translations a thin client never shows (image/common.sh), also for later updates
 mkdir -p config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d $C/etc/dpkg/dpkg.cfg.d
-{ echo "# OpenThinRDP: no documentation, manuals or translations on a thin client (licenses kept)"
-  # quoted: these are dpkg patterns, the shell must not expand them against the build container
-  printf 'path-exclude=%s\n' '/usr/share/doc/*' '/usr/share/man/*' '/usr/share/info/*' '/usr/share/help/*' \
-    '/usr/share/locale/*' '/usr/lib/chromium/locales/*'
-  echo "path-include=/usr/share/doc/*/copyright"; echo "path-include=/usr/share/locale/locale.alias"
-  for l in $(echo $LANGS | tr ' ' '\n' | sort -u); do echo "path-include=/usr/share/locale/$l/*"; echo "path-include=/usr/lib/chromium/locales/$l*.pak"; done; } \
-  > config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim
+dpkg_slim "$LOCALE" > config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim
 cp config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim $C/etc/dpkg/dpkg.cfg.d/
 cp -a $B/rootfs/. $C/
+# the texts: the one file of each language (translations/), which every program of OpenThinRDP reads
+mkdir -p $C/opt/openthinrdp/lang && cp $B/translations/*.txt $C/opt/openthinrdp/lang/
 echo "$V" > $C/opt/openthinrdp/VERSION
 # site: settings, branding, certificates, credentials, keys, packages
 [ -f $S/site.conf ] && cp $S/site.conf $C/etc/openthinrdp/site.conf
@@ -118,6 +89,10 @@ IW=440; IH=$(( SH * IW / SW ))
 cp $S/ca/*.crt $C/etc/openthinrdp/ca/ 2>/dev/null || true
 for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] && cp $S/$f $C/etc/openthinrdp/; done
 cp $S/debs/*.deb config/packages.chroot/ 2>/dev/null || true
+# xrandr, xset and xhost (build.sh built them: image/x11-tools)
+X11T=$(sed -n 's/^VER=//p' $B/image/x11-tools/inside-deb.sh)
+cp /out/x11-tools/$X11T/*.deb config/packages.chroot/
+echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot
 # FreeRDP with UDP (build.sh fetched or built it); the debug symbols in debug/ stay out of the image
 if [ "$FREERDP_FROM" = openthinrdp ]; then
   . $B/image/freerdp/freerdp.conf
@@ -168,6 +143,7 @@ echo "firmware split off: $(wc -l < $FWL) files, $(du -m /lb/firmware.squashfs |
 # it goes into the ISO with a binary hook (after the image is made, before the checksums and the ISO itself)
 printf '#!/bin/sh\nset -e\ncp /lb/firmware.squashfs live/firmware.squashfs\n' > config/hooks/normal/9000-openthinrdp-firmware.hook.binary
 chmod +x config/hooks/normal/9000-openthinrdp-firmware.hook.binary
+install -m 755 $B/image/lb/keep-packages.hook.binary config/hooks/normal/9010-openthinrdp-keep-packages.hook.binary
 lb installer
 lb binary
 # and checked: the installer's image without a single firmware file, the firmware layer with all of them

@@ -6,13 +6,13 @@ things in one window:
 - **A health center for your Windows infrastructure**, also without any OpenThinRDP device: Hyper-V hosts and failover
   clusters, Remote Desktop Services, domain controllers and DNS, SQL Server AlwaysOn, the backups of the VMs and Dell
   iDRAC. It finds what is wrong, says it in one sentence and repairs it when you confirm. No agent, no server, no
-  database; what it runs on your servers is readable. See [a health check for Hyper-V and Remote Desktop](guides/hyper-v-rds-health-check.md).
+  database; what it runs on your servers is shown before it runs. See [a health check for Hyper-V and Remote Desktop](guides/hyper-v-rds-health-check.md).
 - **The one place where you run a fleet of OpenThinRDP devices**. It works on the shared folder the devices report
   to: what you see is the files in that folder, and everything you change is a file in that folder too, with a backup
   and a line in the change log.
 
 Download: [its releases](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest) (or the zip in every
-release of OpenThinRDP). Free for any use, closed: [its license](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/LICENSE.md).
+release of OpenThinRDP). Free for any use: [its license](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/LICENSE.md).
 
 <p align="center">
 <img src="screenshots/manager-devices.png" alt="Devices page: every device with its state, user, version and last report; the selected device with its settings" width="100%">
@@ -373,7 +373,7 @@ well it is one green line, *Brokers and hosts: all OK*. A right click on a broke
   brokers** (the hosts give their permissions to it, never to single computers), more brokers or hosts if they are not
   found, or the page turned off.
 - How it reads them, and why not the RemoteDesktop cmdlets (blind on any server but the active management server):
-  `commands\vdi-probe.ps1` of the manager, readable.
+  the probe of the Desktops page (`vdi-probe.ps1`), sealed with the manager like every command it runs on servers.
 
 ### Broker self-repair
 
@@ -714,7 +714,8 @@ Which check of the original runbook script is where: [health-center-coverage.md]
 The manager runs as an account that administers the servers, with **WinRM** (5985) to the hosts, DCs, brokers and SQL
 replicas, NTP (UDP 123) from them to the PDC emulator, and a login on every SQL replica (Windows authentication). The
 probe only reads: `Get-*` commands, `repadmin /showrepl`, `w32tm /query`, `SELECT` on SQL; how it reads and why:
-`commands\health-probe.ps1` of the manager, readable, as every command it runs on servers (`commands\`, `rds\`).
+the probe of the Health Center (`health-probe.ps1`). An action shows its commands before it runs: **Show the
+commands** in its confirmation gives each step, the server, its arguments and the very script it sends.
 Without rights on a server the item says so in one
 sentence and the rest goes on.
 
@@ -812,8 +813,9 @@ the list of those files. The key is the one written in the launcher, not just an
 - The launchers are built again only from signed files.
 - The check covers the starts through the launcher. Who can write in the folder can still change the launcher on the
   share itself: start the manager from the copy `OpenThinRDP-Manager.exe -Install` puts on each PC (on its own disk).
-- The manager itself is sealed in `OpenThinRDP-Manager.core` and runs from memory; what it runs on your servers is in
-  `commands\` and `rds\`, readable, and checked against `MANIFEST.txt` before it is loaded.
+- The manager itself is sealed in `OpenThinRDP-Manager.core` and runs from memory, with the commands it runs on your
+  servers: each action shows them before it runs (**Show the commands** in its confirmation). The self-repair of the
+  brokers stays readable in `rds\`, since it is copied onto them as it is.
 
 ## Power and commands of a device
 
@@ -868,7 +870,7 @@ the list of those files. The key is the one written in the launcher, not just an
 - `OpenThinRDP-Manager.exe -HealthReport -Json <file>`: the Health Center once, without a window
   ([details](#notices-and-the-health-center-without-the-window)). With these three the launcher waits for the manager
   and gives back its exit code and its output, for Task Scheduler and scripts.
-- The manager is free for any use, closed, under [its own license](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/LICENSE.md); its releases and issues
+- The manager is free for any use, under [its own license](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/LICENSE.md); its releases and issues
   are on [its project](https://github.com/OpenThinRdp/openthinrdp-manager).
 
 What is in the folder, file by file, and how the devices use it: [management.md](management.md).
