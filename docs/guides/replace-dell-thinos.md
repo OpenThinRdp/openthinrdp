@@ -1,11 +1,14 @@
 # Replacing Dell ThinOS with OpenThinRDP on Dell thin clients
 
+**Your Dell thin clients still work, and they can do more: RDP over UDP, a sign-in with your logo, signed updates
+and a free manager, with no licence per device.**
+
 Dell OptiPlex Thin Clients and Wyse thin clients that run ThinOS are 64-bit x86 PCs with UEFI. OpenThinRDP runs
 on them like on any other PC: the production fleet OpenThinRDP comes from is Dell OptiPlex 3000 Thin Clients that ran
 ThinOS before, and they connect every day to a Windows 11 VDI through two RD Connection Brokers.
 
-This guide is for networks built on **Windows Remote Desktop** (RDS session hosts, a VDI collection, or Windows PCs).
-If your users need Citrix or Omnissa Horizon, keep ThinOS: OpenThinRDP does RDP only.
+This guide is for networks built on **Windows Remote Desktop** (RDS session hosts, a VDI collection, or Windows PCs),
+where OpenThinRDP does its best work. Citrix or Omnissa Horizon? [Tell us](https://github.com/OpenThinRdp/openthinrdp/issues): what users ask for comes first.
 
 - [1. Write down what ThinOS connects to](#1-write-down-what-thinos-connects-to)
 - [2. Firmware settings](#2-firmware-settings)

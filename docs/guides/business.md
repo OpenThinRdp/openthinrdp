@@ -1,5 +1,9 @@
 # OpenThinRDP for companies: free thin clients for Remote Desktop Services and VDI
 
+**A licence per device every year, a management server to keep alive, frozen screens on the Wi-Fi, users who call
+before you know what broke. We had all of it. OpenThinRDP is what our IT team built to make it stop, and it runs
+our own fleet every working day.**
+
 OpenThinRDP is the first open source thin client with RDP over UDP, made for organisations that publish Windows
 desktops with Remote Desktop: RDS session hosts, VDI collections behind an RD Connection Broker, or Windows VMs on
 Hyper-V, Proxmox, VMware or any cloud. Sessions keep moving on Wi-Fi, VPNs and lossy lines, webcams keep up in

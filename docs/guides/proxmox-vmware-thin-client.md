@@ -4,6 +4,11 @@ Your Windows desktops run on **Proxmox VE, VMware vSphere/ESXi, Nutanix AHV, XCP
 to them today. Remote Desktop is spoken by Windows inside the VM, so the hypervisor underneath does not matter: the
 same client, the same features, the same five-minute setup as on Hyper-V.
 
+**Your VMware renewal just doubled?** If you run Windows VMs, you most likely already pay for Windows Server
+Datacenter, and Hyper-V comes with it. Move the VMs with Microsoft's free conversion tools, and OpenThinRDP with
+its [free manager](../manager.md) takes it from there: the cluster, the virtual desktops and every thin client in one
+window. Staying on Proxmox or VMware works the same.
+
 - **RDP over UDP**: the desktop keeps moving on a lossy Wi-Fi or VPN where TCP freezes
   ([the numbers](../udp.md#on-a-lossy-line)).
 - **Everything a desk needs**: USB sticks and signature keys, webcams and headsets for Teams, smart cards, serial

@@ -1,5 +1,7 @@
 # Turning an old PC into a thin client for Windows Remote Desktop
 
+**Your old PCs aren't old. Their licence was. Turn them into terminals that boot in seconds, for free.**
+
 An office PC that cannot run Windows 11 now that Windows 10 support has ended
 ([what to do with it](windows-10-end-of-support.md)), or a used thin client bought for little
 ([which one](used-thin-client.md)), makes a good Remote Desktop client. OpenThinRDP turns it into a kiosk that starts straight into a sign-in form and opens the user's Windows

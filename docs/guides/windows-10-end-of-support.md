@@ -1,5 +1,7 @@
 # Windows 10 end of support: keep the old PCs as Remote Desktop terminals
 
+**Don't throw away PCs that still work. Give them a second life as terminals for a Windows that is up to date.**
+
 Windows 10 support ended on 14 October 2025, and the extended security updates for home users ended a year later.
 Many PCs cannot run Windows 11 (no TPM 2.0, a CPU older than the list). They still work, but connecting them to the
 Internet without security updates is a risk.

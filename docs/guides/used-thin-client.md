@@ -1,5 +1,7 @@
 # Which OS for a used thin client? Dell Wyse 5070, HP t630, t640, Fujitsu Futro S740
 
+**Bought a thin client for little, and its licence stayed with the old owner? Give it an OS that never expires.**
+
 Used thin clients sell for little once companies replace them, and they are quiet, small and frugal: good
 Remote Desktop terminals for an office or for home. Often they come without their operating system, or with a
 licence that ended with the old owner (ThinOS, IGEL OS, HP ThinPro). OpenThinRDP is a free thin client OS for
