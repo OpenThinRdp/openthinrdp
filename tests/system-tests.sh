@@ -88,6 +88,11 @@ ok "docs: every key of the settings has its row in docs/configuration.md, and it
 VER=$(tr -d '[:space:]' < /src/VERSION); TOPV=$(sed -n 's/^## \([0-9][0-9.]*\).*/\1/p' /src/CHANGELOG.md | head -1)
 ok "release: VERSION ($VER) has its dated entry in CHANGELOG.md, and the newest entry ($TOPV) is not older" 'grep -qE "^## ${VER//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" /src/CHANGELOG.md && [ "$(printf "%s\n%s\n" "$VER" "$TOPV" | sort -V | tail -1)" = "$TOPV" ]'
 ok "release: every entry of CHANGELOG.md below the newest one is dated (a release that went out has its day)" '[ -z "$(grep "^## " /src/CHANGELOG.md | tail -n +2 | grep -vE "^## [0-9][0-9.]* \([0-9]{4}-[0-9]{2}-[0-9]{2}(, pre-release)?\)$")" ]'
+# shellcheck at the level of errors on every script of the devices, the images and the update package (its warnings
+# are read by hand: the commas of FreeRDP options, "fi" the Finnish keyboard, globals of the kiosk across its files)
+apt-get install -y -qq --no-install-recommends shellcheck >/dev/null 2>&1
+SCF=$(cd /src && { find rootfs image management/publish -type f -name "*.sh"; grep -rlE "^#!/bin/(ba)?sh" rootfs/opt/openthinrdp rootfs/usr image --exclude="*.py" 2>/dev/null; } | sort -u)
+ok "shellcheck: no error in the scripts of the devices, the images and the update package" '[ -n "$SCF" ] && (cd /src && shellcheck -s bash -S error $SCF) > /tmp/sc.out 2>&1 || { cat /tmp/sc.out | head -20; false; }'
 # the one file of each language: every key once; a language has only keys of English; two keys never say the same
 # sentence in every language (one text, said where it is needed).
 trk(){ grep -oE '^[A-Za-z][A-Za-z0-9_]* =' /src/translations/$1.txt | cut -d' ' -f1; }

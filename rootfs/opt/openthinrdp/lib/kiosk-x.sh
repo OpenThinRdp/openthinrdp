@@ -140,15 +140,15 @@ display_scale(){ local s; cfgv s DISPLAY_SCALE
 # amdgpu, i915...), within what it allows; only when it differs (a change sets the mode again: the screen blinks).
 # The remote desktop is 8 bits per colour; more only asks the cable for more, and some adapters and monitors then show
 # nothing (#278). auto = left to the driver (what it chose at the start of X)
-display_bpc(){ local want l o="" cur="" v
+display_bpc(){ local want l o="" cur="" v tab=$'\t'
   cfgv want DISPLAY_MAX_BPC
   case "$want" in auto) return 0 ;; 10|12|16) ;; *) want=8 ;; esac
   # an output at the start of a line, its properties one tab in, the values of a property two tabs in (range: (8, 16))
   while IFS= read -r l; do
     if [[ $l == [![:space:]]* ]]; then o=""; cur=""; [[ $l == *' connected'* ]] && o=${l%% *}; continue; fi
     [ -n "$o" ] || continue
-    if [[ $l =~ ^$'\t'max\ bpc:\ ([0-9]+) ]]; then cur=${BASH_REMATCH[1]}
-    elif [[ $l == $'\t'[![:space:]]* ]]; then cur=""
+    if [[ $l =~ ^${tab}max\ bpc:\ ([0-9]+) ]]; then cur=${BASH_REMATCH[1]}
+    elif [[ $l == "$tab"[![:space:]]* ]]; then cur=""
     elif [ -n "$cur" ] && [[ $l =~ range:\ \(([0-9]+),\ *([0-9]+)\) ]]; then
       v=$want; (( v > BASH_REMATCH[2] )) && v=${BASH_REMATCH[2]}; (( v < BASH_REMATCH[1] )) && v=${BASH_REMATCH[1]}
       [ "$v" = "$cur" ] || { xrandr --output "$o" --set "max bpc" "$v" 2>/dev/null && ev "screen $o: $v bits per colour (was $cur)"; }

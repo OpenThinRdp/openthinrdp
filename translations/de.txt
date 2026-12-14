@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in Deutsch (de), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.4.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.5.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.

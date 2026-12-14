@@ -5,6 +5,49 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.4.5 (unreleased)
+
+**Major update**: a firewall on every device, the screens at 8 bits per colour, and updates only from 0.4.3 or later.
+Devices with a management folder install it once the manager released it
+([manager 1.3.0](https://github.com/OpenThinRdp/openthinrdp-manager/releases)); devices without one ask on their screen.
+Update the manager first.
+
+- **Black screen with some DisplayPort to HDMI adapters** (#278, found and solved by @arnlav-dev on an HP t630): the
+  video driver drove the cable at up to 16 bits per colour, more than the adapter or the monitor takes. Every monitor
+  now gets at most 8 bits per colour, which is all a remote desktop ever sends: nothing is lost, the cable needs less
+  bandwidth and such adapters work without touching anything. `DISPLAY_MAX_BPC` (in the settings of the device and in
+  the manager) changes it: `auto` leaves it to the driver as before, or `10`, `12`, `16`. Applied when the screen
+  starts and when a monitor is plugged in; drivers without the setting are left as they are.
+- **A firewall on the device**: what comes in is only SSH (the manager), ping, the messages of the network itself
+  (DHCP, IPv6) and the answers to what the device opened: the session, the management folder, the VPN, the updates.
+  Everything else is dropped and nothing is forwarded; what goes out is not filtered. The update turns it on at once,
+  without closing the SSH connection of the manager, and the self test says when it is off.
+- **The site stick written on a USB stick of a device** (with manager 1.3.0): the manager can write the installation
+  stick of a site on a stick plugged into a thin client, from a remote session or from its web page, when the stick is
+  not on the computer of the manager. The image passes through the network and is written as it arrives, then read
+  back and compared: nothing is kept on the device. Only removable USB sticks are offered, never the disk the device
+  starts from; a stick passed to the remote session is not seen until it is taken back.
+- **The settings of a site taken from the stick**: the files the manager writes after the image (site file, network
+  folder account, certificates, update keys, SSH keys of the administrators) are on a small partition of their own; the
+  live system and the installation take them from there.
+- **Less on the disk**:
+  - the background of the screen is drawn by OpenThinRDP itself: hsetroot is gone, and with it Ghostscript, Poppler
+    and their fonts (about 60 MB);
+  - xrandr, xset and xhost come from a package of their own built from Debian's source: the eleven other programs of
+    `x11-xserver-utils` and the C preprocessor they need are gone (37 MB);
+  - `fuse3` and the eight Plymouth themes nobody sees are gone too.
+  The update takes them off the devices as well, with what only they had brought, and never a package something else
+  still needs.
+- **Updates only from 0.4.3 or later**: what older versions needed on the way stays in the 0.4.4 update. An older
+  device says so and installs nothing: install 0.4.4 first (`UPDATE_TO=0.4.4`), then this one.
+- **One file per language** for the devices, the manager and OpenThinRDP Assistant: every text once. A translation
+  added by hand is used by the manager when it covers at least half of its texts.
+- **Debian side, put in order**: every installation and removal of packages goes through one place that first checks
+  the room on the disk; the services of the image and of an update are one list; the journal is kept under 64 MB;
+  Debian's security updates are set by files of the image.
+- **The image is built with one fixed version of live-build**, checked by its SHA-256, and OpenThinRDP's few changes to
+  it are one patch that refuses any other version: the same source builds the same image.
+
 ## 0.4.4 (2026-12-11)
 
 A fix for 0.4.3: update every device that runs it. Not a major update: devices with a management folder install it by
