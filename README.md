@@ -3,6 +3,9 @@
 <p align="center"><b>The first open source thin client with RDP over UDP.<br>
 Light, made for Windows Remote Desktop, and your desktop keeps moving when the network doesn't. Free: no licence, no server, no account.</b></p>
 
+<p align="center"><i>Your users just want to sign in. Your budget just wants to stop bleeding.<br>
+OpenThinRDP is the free thin client that sets itself up.</i></p>
+
 <p align="center">
 <a href="https://openthinrdp.github.io/?from=readme#download"><b>⬇ Download</b></a> (the manager or the Assistant writes the stick for you)
 &nbsp;·&nbsp; <a href="#try-it-in-five-minutes">Try it live, nothing installed</a>

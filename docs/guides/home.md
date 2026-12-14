@@ -1,5 +1,8 @@
 # OpenThinRDP at home: an old laptop as a terminal for your Windows PC
 
+**Your old laptop is not old: it just can't run the latest Windows. Make it the screen and keyboard of the PC you
+already have, set up by itself in two clicks with the [OpenThinRDP Assistant](pc-setup.md).**
+
 OpenThinRDP turns an old laptop, a mini PC or a Raspberry Pi into a terminal for the Windows computer you already
 have: a desktop PC in the study, a virtual machine on Hyper-V or Proxmox, the PC at the office. You sign in and get
 your Windows desktop with sound, microphone, webcam and USB keys; nothing is kept on the terminal.

@@ -3,6 +3,9 @@
 <p align="center"><b>Il primo thin client open source con RDP su UDP.<br>
 Leggero, gratuito, fatto per Desktop remoto Windows: il desktop resta fluido anche quando la rete non lo è.</b></p>
 
+<p align="center"><i>I tuoi utenti vogliono solo accedere. Il tuo budget vuole solo smettere di perdere soldi.<br>
+OpenThinRDP è il thin client gratuito che si configura da solo.</i></p>
+
 <p align="center">
 <a href="https://openthinrdp.github.io/?from=readme-it#download"><b>Scarica</b></a> (il gestore o l'Assistant scrivono la chiavetta per te)
 &nbsp;·&nbsp; <a href="https://openthinrdp.github.io/?from=readme-it">Sito</a>
