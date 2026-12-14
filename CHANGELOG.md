@@ -23,6 +23,10 @@ Update the manager first.
   as it is plugged in, and the built-in ones are used again when it is unplugged, without reconnecting (the sound of
   the session now follows PipeWire). A webcam plugged in or out makes the session reconnect after a short notice, so
   that Windows sees it: a few seconds, the programs stay open.
+- **USB devices said, and sticks removed safely**: during a session every USB device plugged in or out is named for a
+  few seconds in the bottom right corner, just above the clock of Windows. While a USB stick is there as a drive, a
+  **Remove stick** button stays in that corner: every write finished, the stick unmounted and switched off, then
+  "You can take the stick out"; a stick with a file still open in Windows is said and left as it is.
 - **The main screen and the order of the screens** (#281, asked by @arnlav-dev): with two monitors or more the sign-in
   screen has a Screens button. Each monitor shows its number, and anyone chooses there the main screen (where Windows
   puts its taskbar) and the order from left to right, without the PIN; `SCREENS_BUTTON=off` takes the button away.

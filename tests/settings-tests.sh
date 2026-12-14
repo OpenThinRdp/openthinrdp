@@ -200,6 +200,13 @@ US=$(mktemp -d); UD=$(mktemp -d); mkdir -p $UD/uvcvideo $UD/usbfs $UD/snd-usb-au
 for d in 1-2:046d:0825 1-3:328f:2015 1-4:0b0e:0422; do mkdir -p $US/${d%%:*}; IFS=: read -r p v i <<< "$d"; echo $v > $US/$p/idVendor; echo $i > $US/$p/idProduct; done
 for x in 1-2:1.0:0e:uvcvideo 1-2:1.1:0e:uvcvideo 1-2:1.2:01:snd-usb-audio 1-3:1.0:0e:usbfs 1-4:1.0:01:snd-usb-audio; do IFS=: read -r p f c dr <<< "$x"; mkdir -p $US/$p:$f; echo $c > $US/$p:$f/bInterfaceClass; ln -s $UD/$dr $US/$p:$f/driver; done
 ok "USB: the webcams of the session, by port and id, those held by FreeRDP and the headsets left out (#282)" '( USB_SYS=$US USB_DRIVERS=$UD usb_cam_sigv a; [ "$a" = "1-2 046d:0825" ] ) && rm -rf $US $UD'
+# the corner of the USB devices during a session (kiosk-usb.sh): each device by the name it gives (its id when it
+# gives none), the hubs and the interfaces left out; the button only for a stick mounted in /media
+US=$(mktemp -d); mkdir -p $US/1-2 $US/1-3 $US/1-4 $US/1-2:1.0 $US/usb1; echo "Jabra SPEAK 510 USB" > $US/1-2/product; echo 00 > $US/1-2/bDeviceClass
+echo 09 > $US/1-3/bDeviceClass; echo "USB2.0 Hub" > $US/1-3/product; echo 00 > $US/1-4/bDeviceClass; echo 0b0e > $US/1-4/idVendor; echo 0422 > $US/1-4/idProduct
+ok "USB corner: the devices plugged in by name or id, hubs and interfaces left out" '( . $OTR/lib/kiosk-usb.sh; USB_SYS=$US usb_names l; printf -v e "1-2\tJabra SPEAK 510 USB\n1-4\t0b0e:0422\n"; [ "$l" = "$e" ] ) && rm -rf $US'
+ok "USB corner: the button only while a stick is mounted here" '( . $OTR/lib/kiosk-usb.sh; m=$(mktemp); printf "/dev/sdb1 /media/DATI vfat rw 0 0\n" > $m; USB_MOUNTS=$m usb_sticks_mounted && printf "/dev/mmcblk0p1 /media/x vfat rw 0 0\n/dev/sda1 / ext4 rw 0 0\n" > $m && ! USB_MOUNTS=$m usb_sticks_mounted; r=$?; rm -f $m; exit $r )'
+ok "safe removal: a stick that does not unmount is said in use and never switched off" '( m=$(mktemp); b=$(mktemp -d); mkdir -p $b/sdb/device; : > $b/sdb/device/delete; printf "/dev/sdb1 /media/otr-test-nomount vfat rw 0 0\n/dev/sda1 / ext4 rw 0 0\n" > $m; o=$(USB_MOUNTS=$m USB_SYSBLOCK=$b $OTR/usb-eject.sh); [ "$o" = "BUSY otr-test-nomount" ] && [ ! -s $b/sdb/device/delete ]; r=$?; rm -rf $m $b; exit $r )'
 : > /etc/openthinrdp/openthinrdp.conf; rm -rf "$UT"
 printf 'NETMODE=Statico\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53\n' > "$T"
 ok "static alias normalized" '$OTR/save-config.sh "$T" --print 2>&1 | grep -qx "NETMODE=static"'

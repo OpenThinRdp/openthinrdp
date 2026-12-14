@@ -4,7 +4,7 @@
 Light, made for Windows Remote Desktop, and your desktop keeps moving when the network doesn't. Free: no licence, no server, no account.</b></p>
 
 <p align="center">
-<a href="https://github.com/OpenThinRdp/openthinrdp/releases/latest"><b>⬇ Download the ISO</b></a>
+<a href="https://openthinrdp.github.io/?from=readme#download"><b>⬇ Download</b></a> (the manager or the Assistant writes the stick for you)
 &nbsp;·&nbsp; <a href="#try-it-in-five-minutes">Try it live, nothing installed</a>
 &nbsp;·&nbsp; <a href="#the-free-manager-know-what-is-broken-before-your-users-call">The free manager</a>
 &nbsp;·&nbsp; <a href="docs/guides.md">Guides</a>
@@ -84,8 +84,11 @@ updates itself.
 
 ## Try it in five minutes
 
-1. [Download the ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) and write it to a USB stick (Rufus
-   in DD mode, balenaEtcher, `dd`).
+1. Make the USB stick: the [manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest) (a company)
+   or the OpenThinRDP Assistant (a PC at home or in a small office, in the
+   [releases of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases)) writes it already set for
+   your broker or your PC. Or [download the ISO](https://github.com/OpenThinRdp/openthinrdp/releases/latest) and write
+   it yourself (Rufus in DD mode, balenaEtcher, `dd`).
 2. Start the PC from the stick. The **live system** runs from the stick and **never writes to the disk**; with a
    network it offers the newest version, so the ISO does not need downloading again for every release.
 3. Choose *Workgroup* or *Domain*, set your Windows PC or your broker, and sign in. Not connecting? The device tells
@@ -103,7 +106,7 @@ updates itself.
 | | **OpenThinRDP** | Dell ThinOS | IGEL OS | Stratodesk NoTouch | ThinStation |
 |---|---|---|---|---|---|
 | Cost | free | comes with Dell thin clients | subscription per device | licence per device | free |
-| Source | client open (GPLv3), manager free but closed | closed | closed | closed | open |
+| Source | client open (GPLv3), manager free | closed | closed | closed | open |
 | Runs on | x86-64 PCs and thin clients, UEFI or BIOS; [Raspberry Pi 4](docs/guides/raspberry-pi-thin-client.md) (new) | Dell thin clients | many x86-64 devices | x86-64 PCs, Raspberry Pi | x86 PCs |
 | Protocols | RDP with UDP on by default, to Windows on any hypervisor or cloud, and xrdp; SPICE and VNC next | Citrix, Omnissa/VMware, Microsoft and more | Citrix, Omnissa/VMware, Microsoft and more | many | many (you build the image) |
 | Management | shared folder + Windows tool, no server | Wyse Management Suite | UMS server | NoTouch Center | configuration files on a network server |
@@ -192,8 +195,8 @@ test more models, and pays for the subscriptions and services that make every re
 The thin client: GNU General Public License version 3 or later, see [LICENSE](LICENSE) and [NOTICE](NOTICE): anyone
 may use, study, change and share it, and every copy or modified version that is distributed must stay under the same
 licence, with its source. The manager for Windows: from 0.2.23 a separate project,
-[openthinrdp-manager](https://github.com/OpenThinRdp/openthinrdp-manager), free for any use but closed
+[openthinrdp-manager](https://github.com/OpenThinRdp/openthinrdp-manager), free for any use
 ([its license](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/LICENSE.md)); the commands it runs on your
-servers stay readable. Included software under other licences: FreeRDP (Apache 2.0), the noVNC viewer for the remote
+servers can be read in it before they run. Included software under other licences: FreeRDP (Apache 2.0), the noVNC viewer for the remote
 screen (unmodified, MPL 2.0 and BSD) and the Debian packages, each under its own licence. Windows and Remote Desktop
 are trademarks of Microsoft; this project is not affiliated with Microsoft or with any vendor named above.

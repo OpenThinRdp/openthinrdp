@@ -53,6 +53,7 @@ LAST_ERR=""; LAST_EC=""; LAST_EC1=0; DIAG=""; CRED_MSG=""; STOP_MSG=""; SESS_SEC
 . /opt/openthinrdp/lib/kiosk-rdp.sh
 . /opt/openthinrdp/lib/kiosk-connect.sh
 . /opt/openthinrdp/lib/kiosk-session.sh
+. /opt/openthinrdp/lib/kiosk-usb.sh
 . /opt/openthinrdp/lib/kiosk-settings.sh
 . /opt/openthinrdp/lib/kiosk-update.sh
 

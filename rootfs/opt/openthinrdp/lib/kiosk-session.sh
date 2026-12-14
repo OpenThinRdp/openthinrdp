@@ -13,7 +13,7 @@
 session_watch(){
   trap '' PIPE
   local s1=0 s2=0 s3=0 s1w="" seen=0 lost=0 tcponly=0 fp="" first="" a lastq=0 stuck=0 stopped=0 w tk
-  local lui="" luo=0 lut=0 t0 t1="" t2="" t3=0 now wd dt usbrel=0 tzo tzt k v cams="" camt=0
+  local lui="" luo=0 lut=0 t0 t1="" t2="" t3=0 now wd dt usbrel=0 tzo tzt k v cams="" camt=0 ucp=""
   local qn=0 qs=0 qm=0 qrx0=0 qrx=0 qpk=0 qt0=0 qlr=0 qlt=0 qu=0 r
   local SSE SSQ SSU SSR SSP UDP_IN UDP_OUT; local -a SSPEERS
   echo "8"; echo "# $txt  ($(printf "$L_P_ATTEMPT" "$att")$([ "$B" != "$BRHA" ] && echo ", $B"))"
@@ -52,6 +52,8 @@ session_watch(){
         # the background whose number was kept in a file, and killed by number later: a number the system may have
         # given to another process meanwhile)
         usbrel=$EPOCHSECONDS
+        # the corner of the USB devices (kiosk-usb.sh): plugged in and out said, the button of the sticks
+        usb_corner >/dev/null 2>&1 & ucp=$!
         remember_ok "$U" "$P" "$first"
       fi 2>/dev/null
     fi
@@ -163,6 +165,7 @@ session_watch(){
       [ $lost -ge 60 ] && { ev "watchdog: FreeRDP alive without any connection for 60 s, killed"; kill -9 "$fp"; }
     fi
   done
+  [ -n "$ucp" ] && kill "$ucp" 2>/dev/null
   echo "100"; echo "# $L_P_READY"
 }
 # The screen while it connects (ui.py --progress, fed by session_watch). Cancel while it connects: this attempt ends

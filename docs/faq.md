@@ -43,8 +43,8 @@ the project key, and it updates itself. One computer at home does not need it. I
 
 ### Is it free?
 
-Yes. The client is under the GPLv3 and the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) is free for any use (closed, with the commands it
-runs on your servers readable): no cost per device, no subscription, no account. The ISO and the signed updates are on
+Yes. The client is under the GPLv3 and the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) is free for any use (the commands it
+runs on your servers can be read in it before they run): no cost per device, no subscription, no account. The ISO and the signed updates are on
 [GitHub](https://github.com/OpenThinRdp/openthinrdp/releases/latest).
 
 ### Is it not too young to use in production?
@@ -187,7 +187,9 @@ Yes:
   browser in the session see them. A headset plugged in during the session is used at once; a webcam plugged in
   during the session makes it reconnect for a few seconds, with the programs left open.
 - USB keys go to Windows as drives, or as whole devices: signature keys, tachograph keys and other special devices,
-  also when plugged in during the session.
+  also when plugged in during the session. Every device plugged in or out is named for a few seconds in the bottom
+  right corner, just above the clock of Windows; while a USB key is there as a drive, a **Remove stick** button stays
+  in that corner: it finishes every write and says when the key can be taken out (or that a file on it is still open).
 - Smart card readers through the smart card channel.
 
 ## Management

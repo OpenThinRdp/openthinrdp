@@ -59,7 +59,7 @@ for a in ('class', 'title', 'heading', 'text', 'small', 'info', 'note', 'user', 
           'web', 'icon', 'timeout', 'primary', 'default', 'lang',
           't-user', 't-password', 't-signin', 't-shutdown', 't-restart', 't-settings', 't-diag', 't-power',
           't-save', 't-close', 't-terminal', 't-net', 't-hide', 't-show', 'hosts', 'host', 'image',
-          't-screens', 'screens', 't-main', 't-order', 't-auto',
+          't-screens', 'screens', 't-main', 't-order', 't-auto', 'above',
           'open-power', 'kbd'):     # open-power: tests only, the power menu open (for a screenshot)
     ap.add_argument('--' + a, default='')
 ap.add_argument('--button', action='append', default=[])
@@ -137,6 +137,9 @@ stacksidebar row:hover:not(:selected) { background: #f1f5f9; }
            background-image: none; min-height: 44px; padding: 0 16px; font-size: 14px; text-shadow: none; }
 .netpill:hover { background: rgba(255,255,255,0.22); }
 .netpill.down { background: rgba(220,38,38,0.85); }
+.ejectbtn { background: rgba(17,24,39,0.82); color: #ffffff; border-radius: 16px; border: none; box-shadow: none;
+            background-image: none; min-height: 30px; padding: 0 12px; font-size: 12px; text-shadow: none; }
+.ejectbtn:hover { background: rgba(37,99,235,0.95); }
 .screennum { color: #ffffff; background: #2563eb; font-size: 120px; font-weight: bold; border-radius: 24px; }
 .wifirow { padding: 10px 12px; border-radius: 8px; }
 .wifiname { color: #111827; font-size: 15px; }
@@ -191,6 +194,9 @@ def icon(kind, size=22, color=None, alpha=0.92):
             cr.rectangle(s * 0.08, s * 0.34, s * 0.56, s * 0.40); cr.stroke()
             cr.move_to(s * 0.36, s * 0.74); cr.line_to(s * 0.36, s * 0.86); cr.stroke()
             cr.move_to(s * 0.22, s * 0.86); cr.line_to(s * 0.50, s * 0.86); cr.stroke()
+        elif kind == 'eject':
+            cr.move_to(c, s * 0.18); cr.line_to(s * 0.82, s * 0.58); cr.line_to(s * 0.18, s * 0.58); cr.close_path(); cr.fill()
+            cr.rectangle(s * 0.18, s * 0.68, s * 0.64, s * 0.12); cr.fill()
         elif kind == 'gear':
             for i in range(8):
                 cr.save(); cr.translate(c, c); cr.rotate(i * math.pi / 4); cr.rectangle(-2, -s * 0.47, 4, s * 0.2)
@@ -403,6 +409,40 @@ if MODE == 'toast':
     poll(); GLib.timeout_add(700, poll)
     win.show_all()
     w, h = win.get_size(); win.move(geo.x + geo.width - w - dp(24), geo.y + dp(24))
+    Gtk.main(); sys.exit(code)
+
+# --- the corner of the USB devices above the session (kiosk-usb.sh): bottom right of the main screen, just above the
+# clock of the taskbar of Windows (--above: its height in pixels), where it is in the way the least. --small: a notice
+# for a few seconds (a device plugged in or out, a stick removed or still in use); --text: the button that removes the
+# sticks, while one is mounted. Pressed: exit 0; the notice alone closes by itself after 6 s (exit 1)
+if MODE == 'corner':
+    win = Gtk.Window(type=Gtk.WindowType.POPUP)
+    col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(6))
+    nb = None
+    if A.small:
+        nb = Gtk.Box(); nb.get_style_context().add_class('toast'); nb.set_halign(Gtk.Align.END)
+        nb.pack_start(label(A.small, 'text', xalign=0, chars=34), False, False, 0); col.pack_start(nb, False, False, 0)
+    if A.text:
+        b = Gtk.Button(); b.get_style_context().add_class('ejectbtn'); b.set_can_focus(False); b.set_halign(Gtk.Align.END)
+        bx = Gtk.Box(spacing=dp(8)); bx.pack_start(icon('eject', 16, (1, 1, 1), 1.0), False, False, 0)
+        bx.pack_start(Gtk.Label(label=A.text), False, False, 0); b.add(bx); b.connect('clicked', lambda *_: leave(0))
+        col.pack_start(b, False, False, 0)
+    win.add(col)
+    t0 = time.time()
+    try: above = int(A.above or 0)
+    except ValueError: above = 0
+    def place():
+        w, h = win.get_size()
+        win.move(geo.x + geo.width - w - dp(8), geo.y + geo.height - above - h - dp(6))
+    def poll():
+        if nb is not None and nb.get_visible() and time.time() - t0 > 6:
+            if not A.text:
+                leave(1); return False
+            nb.hide(); win.resize(1, 1); GLib.idle_add(place)
+        if win.get_window(): win.get_window().raise_()
+        return True
+    win.show_all(); place()
+    GLib.timeout_add(500, poll)
     Gtk.main(); sys.exit(code)
 
 # --- a question at the top of the screen (remote-screen.sh: REMOTE_CONSENT=ask) --------------------------------
@@ -1106,10 +1146,23 @@ eu = Gtk.Entry(placeholder_text=A.t_user or 'User'); eu.set_text(A.user)
 ep = Gtk.Entry(placeholder_text=A.t_password or 'Password', visibility=False); ep.set_input_purpose(Gtk.InputPurpose.PASSWORD)
 # the eye in the field (#279), as on the sign-in of Windows: the password shows while it is on, hidden again by itself
 # when the screen leaves
+# drawn here as the other icons: the icons of the theme are SVG, and the image has no SVG loader for GTK (0.4.5: the eye
+# of the icon theme came out as a broken picture on the device, though the theme is there)
+def eye(shown):
+    import cairo
+    s = dp(18); c = s / 2
+    sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, s, s); cr = cairo.Context(sf)
+    cr.set_source_rgba(0.29, 0.33, 0.39, 1.0); cr.set_line_width(max(1.5, s / 12)); cr.set_line_cap(1)
+    cr.move_to(s * 0.06, c); cr.curve_to(s * 0.30, s * 0.16, s * 0.70, s * 0.16, s * 0.94, c)
+    cr.curve_to(s * 0.70, s * 0.84, s * 0.30, s * 0.84, s * 0.06, c); cr.stroke()
+    cr.arc(c, c, s * 0.15, 0, 2 * math.pi); cr.fill()
+    if shown:
+        cr.move_to(s * 0.14, s * 0.86); cr.line_to(s * 0.86, s * 0.14); cr.stroke()
+    return Gdk.pixbuf_get_from_surface(sf, 0, 0, s, s)
 def reveal(e, *_):
     e.set_visibility(not e.get_visibility())
-    e.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'view-conceal-symbolic' if e.get_visibility() else 'view-reveal-symbolic')
-ep.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'view-reveal-symbolic')
+    e.set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(e.get_visibility()))
+ep.set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(False))
 ep.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, A.t_show or 'Show')
 ep.connect('icon-press', reveal)
 card.pack_start(eu, False, False, 0); card.pack_start(ep, False, False, 0)

@@ -4,7 +4,7 @@
 Leggero, gratuito, fatto per Desktop remoto Windows: il desktop resta fluido anche quando la rete non lo è.</b></p>
 
 <p align="center">
-<a href="https://github.com/OpenThinRdp/openthinrdp/releases/latest"><b>Scarica l'ultima versione</b></a>
+<a href="https://openthinrdp.github.io/?from=readme-it#download"><b>Scarica</b></a> (il gestore o l'Assistant scrivono la chiavetta per te)
 &nbsp;·&nbsp; <a href="https://openthinrdp.github.io/?from=readme-it">Sito</a>
 &nbsp;·&nbsp; <a href="https://openthinrdp.github.io/manager.html?from=readme-it">Il gestore</a>
 &nbsp;·&nbsp; <a href="README.md">English</a>

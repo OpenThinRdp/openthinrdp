@@ -190,6 +190,7 @@ rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bi
 ok "usb-hold: only VID:PID ids are accepted" '! $OTR/usb-hold.sh hold "abcd:1234" "1-1;reboot" 2>/dev/null && ! $OTR/usb-hold.sh hold ../x 2>/dev/null'
 ok "usb-hold: a held entry that is not a hub port is never written" 'mkdir -p /tmp/x-port1; echo 1 > /tmp/x-port1/disable; printf "%s\n" /sys/devices/../../tmp/x-port1 /tmp/x-port1 > /run/openthinrdp-usb-held; $OTR/usb-hold.sh release && [ "$(cat /tmp/x-port1/disable)" = 1 ] && [ ! -e /run/openthinrdp-usb-held ]'
 ok "usb-hold: the kiosk may run it through sudo" 'grep -q "/opt/openthinrdp/usb-hold.sh" /etc/sudoers.d/openthinrdp'
+ok "USB corner: started with the desktop of the session, stopped with it; the removal through sudo" 'grep -q "usb_corner >/dev/null 2>&1 & ucp=\$!" $OTR/lib/kiosk-session.sh && grep -q "kill \"\$ucp\"" $OTR/lib/kiosk-session.sh && grep -q "^\. /opt/openthinrdp/lib/kiosk-usb.sh" $OTR/kiosk.sh && grep -qF "/opt/openthinrdp/usb-eject.sh," /etc/sudoers.d/openthinrdp && grep -q "sudo -n \"\$OTR/usb-eject.sh\"" $OTR/lib/kiosk-usb.sh'
 
 # #80: the address of the device comes from the default route when its main adapter has none
 . /opt/openthinrdp/lib/netif.sh

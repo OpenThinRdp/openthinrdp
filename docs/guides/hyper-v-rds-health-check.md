@@ -62,7 +62,7 @@ maintenance per item, and `-HealthReport -Json` for Task Scheduler or your monit
 - Not a replacement for a full monitoring suite with alerting on hundreds of servers: it is built for a site with a
   few hosts and the people who run them.
 - The manager runs on Windows; the hardware is read over Redfish (Dell, HPE, Lenovo, Supermicro).
-- Free for any use, also commercial, but not open source: [its license](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/LICENSE.md).
-  Everything it runs on your servers is readable.
+- Free for any use, also commercial: [its license](https://github.com/OpenThinRdp/openthinrdp-manager/blob/main/LICENSE.md).
+  Everything it runs on your servers can be read in it before it runs.
 
 The full guide of the manager: [manager](../manager.md).
