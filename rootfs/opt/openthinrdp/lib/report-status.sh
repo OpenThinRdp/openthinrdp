@@ -23,6 +23,15 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "DNS=$(awk '/^nameserver/{printf "%s ", $2}' /etc/resolv.conf)"
   echo "DEFAULT_USER=$(cfg DEFAULT_USER)"
   echo "SESSION=$([ $INS = 1 ] && echo "active${SU:+ ($SU)}" || echo none)"
+  # the server the session runs on: the session host or the VM after the broker's redirect (kiosk.vm, written by the
+  # watchdog of the kiosk: address:port), by its name in the DNS when it has one. The manager shows it without reading
+  # the brokers (manager #13). Read as data: an address only, the name only of the letters of a host name.
+  if [ $INS = 1 ]; then SA=$(kread kiosk.vm 80 | head -1); SA=${SA%:*}; SA=${SA#[}; SA=${SA%]}
+    if [[ $SA =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ || $SA =~ ^[0-9a-fA-F:]{2,39}$ ]]; then
+      SN=$(timeout 3 getent hosts "$SA" 2>/dev/null | awk '{print $2; exit}'); [[ $SN =~ ^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$ ]] || SN=""
+      echo "SESSION_SERVER=${SN:-$SA}"
+    fi
+  fi
   echo "TRANSPORT=$(cfg TRANSPORT) (in use: $INUSE)"
   echo "TIME_SYNC=$(timedatectl show -p NTPSynchronized --value 2>/dev/null)"
   echo "UPTIME=$(uptime -p | sed 's/^up //')"

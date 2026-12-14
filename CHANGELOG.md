@@ -37,6 +37,9 @@ Update the manager first.
   the device (management folder, signatures, updates, SSH, the PIN) still change only in the manager. A **Test**
   button checks the management folder with the folder, user and password typed, before saving.
 - **The password can be shown** on the sign-in screen, with the eye in its field (#279, asked by @arnlav-dev).
+- **The server of the session in the status** (`SESSION_SERVER`, manager #13, asked by @arnlav-dev): the session
+  host or the VM the device is on, by its name in the DNS. The manager shows it on the Users page also without reading
+  the brokers.
 - **A firewall on the device**: what comes in is only SSH (the manager), ping, the messages of the network itself
   (DHCP, IPv6) and the answers to what the device opened: the session, the management folder, the VPN, the updates.
   Everything else is dropped and nothing is forwarded; what goes out is not filtered. The update turns it on at once,
