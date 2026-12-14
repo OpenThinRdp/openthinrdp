@@ -136,11 +136,32 @@ display_modes(){ local res o prev="" side
 # SCALE: DISPLAY_SCALE, or auto: 200 on a monitor 3200 pixels wide and more (4K), else 100 (needs xr_scan)
 display_scale(){ local s; cfgv s DISPLAY_SCALE
   case "$s" in 100|125|150|175|200) SCALE=$s ;; *) if (( XR_MAXW >= 3200 )); then SCALE=200; else SCALE=100; fi ;; esac; }
-display_apply(){ local res dsc sig
-  cfgv res DISPLAY_RESOLUTION; [ -n "$res" ] || res=native; cfgv dsc DISPLAY_SCALE
-  xr_scan; sig="$res|$dsc|${XR_OUT[*]}|$XR_MAXW"
+# DISPLAY_MAX_BPC: the most bits per colour on the cable of each monitor, where the driver has the setting (max bpc:
+# amdgpu, i915...), within what it allows; only when it differs (a change sets the mode again: the screen blinks).
+# The remote desktop is 8 bits per colour; more only asks the cable for more, and some adapters and monitors then show
+# nothing (#278). auto = left to the driver (what it chose at the start of X)
+display_bpc(){ local want l o="" cur="" v
+  cfgv want DISPLAY_MAX_BPC
+  case "$want" in auto) return 0 ;; 10|12|16) ;; *) want=8 ;; esac
+  # an output at the start of a line, its properties one tab in, the values of a property two tabs in (range: (8, 16))
+  while IFS= read -r l; do
+    if [[ $l == [![:space:]]* ]]; then o=""; cur=""; [[ $l == *' connected'* ]] && o=${l%% *}; continue; fi
+    [ -n "$o" ] || continue
+    if [[ $l =~ ^$'\t'max\ bpc:\ ([0-9]+) ]]; then cur=${BASH_REMATCH[1]}
+    elif [[ $l == $'\t'[![:space:]]* ]]; then cur=""
+    elif [ -n "$cur" ] && [[ $l =~ range:\ \(([0-9]+),\ *([0-9]+)\) ]]; then
+      v=$want; (( v > BASH_REMATCH[2] )) && v=${BASH_REMATCH[2]}; (( v < BASH_REMATCH[1] )) && v=${BASH_REMATCH[1]}
+      [ "$v" = "$cur" ] || { xrandr --output "$o" --set "max bpc" "$v" 2>/dev/null && ev "screen $o: $v bits per colour (was $cur)"; }
+      cur=""
+    fi
+  done <<< "$(xrandr --current --prop 2>/dev/null)"
+  return 0; }
+display_apply(){ local res dsc bpc sig
+  cfgv res DISPLAY_RESOLUTION; [ -n "$res" ] || res=native; cfgv dsc DISPLAY_SCALE; cfgv bpc DISPLAY_MAX_BPC
+  xr_scan; sig="$res|$dsc|$bpc|${XR_OUT[*]}|$XR_MAXW"
   [ "$sig" = "$DISP" ] && return 0
   DISP=$sig
+  display_bpc
   # the native resolution is what X starts with: nothing to change until another one is chosen
   if [ "$res" != native ] || [ "$DRES" != native ]; then display_modes; DRES=$res; xr_scan; fi
   display_scale
@@ -232,7 +253,7 @@ watch_screen(){ local sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redra
       tdark=$EPOCHSECONDS; n=${#XR_DARK[@]}
       # --current does not probe the monitor (no flicker); --auto gives the dark one its mode, display_modes the
       # resolution of the settings and the order side by side
-      xrandr --auto 2>/dev/null; display_modes; sleep 1
+      xrandr --auto 2>/dev/null; display_modes; display_bpc; sleep 1
       xset s off -dpms s noblank 2>/dev/null
       XRC=$(xrandr --current 2>/dev/null); xr_scan
       if (( ${#XR_DARK[@]} < n )); then

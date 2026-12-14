@@ -153,6 +153,7 @@ settings_spec(){
   spec_fld DISPLAY_RESOLUTION choice "$L_F_RESOLUTION" "$dres" "$(spec_chs RESV RESL)" "$L_H_RESOLUTION"
   spec_fld DISPLAY_SCALE choice "$L_F_SCALE" "$dsc" "$(spec_chs SCV SCL)" "$L_H_SCALE"
   spec_fld MULTIMON choice "$L_F_MULTIMON" "$mm" "$(spec_chs MMV MML)" "$L_H_MULTIMON"
+  spec_fld DISPLAY_MAX_BPC choice "$L_F_BPC" "$bpc" "$(spec_chs BPCV BPCL)" "$L_H_BPC"
   spec_sec "$L_SEC_NETWORK"
   spec_fld NETMODE choice "$L_SEC_NETWORK" "$nm" "$(spec_chs NETV NETL)" "$L_H_NETWORK"
   spec_fld IPADDR text "$L_F_IP" "$ip" "" "$L_H_IP"
@@ -232,7 +233,7 @@ settings_read(){
       WIFI_SECURITY) wsec=$v ;; DOT1X) d1x=$v ;; EAP_IDENTITY) eid=$v ;; EAP_ANONYMOUS) ean=$v ;; EAP_PASSWORD) epw=$v ;;
       EAP_CA) eca=$v ;; EAP_SERVER_NAME) esn=$v ;;
       SETUP) kind=$v ;; REMEMBER_PASSWORD) rem=$v ;; WAKE_MAC) wmac=$v ;; CONNECTIONS) conns=$v ;; VPN) vpn=$v ;; BROWSER) bro=$v ;;
-      DISPLAY_RESOLUTION) dres=$v ;; DISPLAY_SCALE) dsc=$v ;; MULTIMON) mm=$v ;; KEYBOARD) kb=$v ;;
+      DISPLAY_RESOLUTION) dres=$v ;; DISPLAY_SCALE) dsc=$v ;; MULTIMON) mm=$v ;; DISPLAY_MAX_BPC) bpc=$v ;; KEYBOARD) kb=$v ;;
     esac
   done <<< "$1"
 }
@@ -331,8 +332,9 @@ settings_dialog(){
   cfgv pon POWER_ON_TIME; cfgv poff POWER_OFF_TIME; cfgv pdays POWER_ON_DAYS; cfgv wf WIFI; cfgv ws WIFI_SSID; cfgv ln LANGUAGE
   # the screen: native and the modes of the main monitor (once each, 1024 pixels wide and more), the value set centrally
   # even when this monitor lacks it; the scale with what auto means here now
-  local dres dsc mm o0 o pm XRCSET=1 XRC; local -a RESV=(native) RESL=() SCV=(auto 100 125 150 175 200) SCL=() MMV=(auto off) MML=("$L_MM_ALL" "$L_MM_MAIN")
-  cfgv dres DISPLAY_RESOLUTION; cfgv dsc DISPLAY_SCALE; cfgv mm MULTIMON
+  local dres dsc mm bpc o0 o pm XRCSET=1 XRC; local -a RESV=(native) RESL=() SCV=(auto 100 125 150 175 200) SCL=() MMV=(auto off) MML=("$L_MM_ALL" "$L_MM_MAIN")
+  local -a BPCV=(8 auto 10 12 16) BPCL=("$L_BPC_8" "$L_BPC_AUTO" 10 12 16)
+  cfgv dres DISPLAY_RESOLUTION; cfgv dsc DISPLAY_SCALE; cfgv mm MULTIMON; cfgv bpc DISPLAY_MAX_BPC
   XRC=$(xrandr --current 2>/dev/null); xr_scan; o0=${XR_OUT[0]-}
   # the preferred mode of the monitor (+ in the list of xrandr) is its native resolution
   pm=$(xr | awk -v o="$o0" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f && /\+/ {print $1; exit}')
@@ -362,7 +364,7 @@ settings_dialog(){
       "KIOSK_RELOAD_MIN=$kr" "POWER_ON_TIME=$pon" "POWER_OFF_TIME=$poff" "POWER_ON_DAYS=$pdays" "LANGUAGE=$ln" \
       "WIFI=$wf" "WIFI_SSID=$ws" "WIFI_SECURITY=$wsec" "DOT1X=$d1x" "EAP_IDENTITY=$eid" "EAP_ANONYMOUS=$ean" \
       "EAP_CA=$eca" "EAP_SERVER_NAME=$esn" "SETUP=$kind" "REMEMBER_PASSWORD=$rem" "WAKE_MAC=$wmac" \
-      "CONNECTIONS=$conns" "VPN=$vpn" "BROWSER=$bro" "DISPLAY_RESOLUTION=$dres" "DISPLAY_SCALE=$dsc" "MULTIMON=$mm" \
+      "CONNECTIONS=$conns" "VPN=$vpn" "BROWSER=$bro" "DISPLAY_RESOLUTION=$dres" "DISPLAY_SCALE=$dsc" "MULTIMON=$mm" "DISPLAY_MAX_BPC=$bpc" \
       "KEYBOARD=$(kbd_saved "$kb" "$kb0" "$ln")")
     [ -n "$wp" ] && kv+=("WIFI_PSK=$wp")
     [ -n "$mp" ] && kv+=("MGMT_PASSWORD=$mp")

@@ -1,0 +1,65 @@
+#!/bin/bash
+# The stick of a site written on a USB stick plugged into this device (manager > Devices > the device > OpenThinRDP
+# stick on its USB), run as root over SSH by an administrator (otradmin). The manager makes the bytes of the stick (the
+# ISO, the settings of the site, the table) as for a stick in its own PC and sends them here: nothing is kept on this
+# device, nothing is installed for it.
+#   list             the USB disks this device may write, one per line: DEVICE<tab>BYTES<tab>MODEL. Never a disk with
+#                    something mounted outside /media (the one this device starts from, its settings), nor a disk passed
+#                    whole to Windows (then it is no disk here)
+#   write DEV BYTES  DEV made empty for Linux (what of it is mounted unmounted, its first MiB zeroed), then BYTES bytes of
+#                    the standard input from its second sector on, then 512 more as its first sector, last: until then
+#                    it has no table and nothing of a stick half written is mounted. OK at the end
+#   sum DEV BYTES    the SHA-256 of its first BYTES bytes as the stick holds them (not the cache)
+. /opt/openthinrdp/lib/common.sh
+
+# the disks that hold something mounted outside /media (the system, the live medium, its settings, the swap)
+busy(){ local l n p m
+  while IFS= read -r l; do
+    [[ $l =~ ^([^ ]*)\ ([^ ]*)\ (.*)$ ]] || continue
+    n=${BASH_REMATCH[1]}; p=${BASH_REMATCH[2]}; m=${BASH_REMATCH[3]}
+    [ -n "$m" ] && [[ $m != /media/* ]] && echo "${p:-$n}"
+  done < <(lsblk -nrpo NAME,PKNAME,MOUNTPOINT 2>/dev/null) | sort -u; }
+
+list(){ local l n tp ty sz mo b
+  b=$(busy)
+  while IFS= read -r l; do
+    [[ $l =~ NAME=\"([^\"]*)\" ]] && n=${BASH_REMATCH[1]} || continue
+    [[ $l =~ TRAN=\"([^\"]*)\" ]] && tp=${BASH_REMATCH[1]} || tp=""
+    [[ $l =~ TYPE=\"([^\"]*)\" ]] && ty=${BASH_REMATCH[1]} || ty=""
+    [[ $l =~ SIZE=\"([0-9]+)\" ]] && sz=${BASH_REMATCH[1]} || sz=0
+    [[ $l =~ MODEL=\"([^\"]*)\" ]] && mo=${BASH_REMATCH[1]} || mo=""
+    [ "$tp" = usb ] && [ "$ty" = disk ] && (( sz > 0 )) || continue
+    grep -qxF -- "$n" <<< "$b" && continue
+    printf '%s\t%s\t%s\n' "$n" "$sz" "$(tr -cd '[:print:]' <<< "$mo" | sed 's/ *$//')"
+  done < <(lsblk -dnbpPo NAME,TRAN,TYPE,SIZE,MODEL 2>/dev/null); }
+
+# a disk of the list, or the reason it is not
+allowed(){ list | cut -f1 | grep -qxF -- "$1" || { echo "ERROR=$1 is not a USB disk this device may write"; exit 3; }; }
+unmount(){ local p; for p in $(lsblk -nrpo NAME "$1" 2>/dev/null); do findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && umount "$p" 2>/dev/null; done; }
+
+case "$1" in
+  list) list ;;
+  write)
+    DEV=$2; N=$3
+    [[ $N =~ ^[0-9]+$ ]] && (( N > 0 && N % 512 == 0 )) || { echo "ERROR=a size in sectors"; exit 2; }
+    allowed "$DEV"
+    SZ=$(list | awk -F'\t' -v d="$DEV" '$1 == d {print $2}')
+    (( N + 512 <= SZ )) || { echo "ERROR=the stick is too small"; exit 4; }
+    ev "OpenThinRDP stick: $DEV ($SZ bytes) written by the manager"
+    unmount "$DEV"
+    dd if=/dev/zero of="$DEV" bs=1M count=1 conv=fsync status=none 2>/dev/null
+    blockdev --rereadpt "$DEV" 2>/dev/null
+    # straight to the stick (oflag=direct): the bytes the manager has sent are the ones written, its progress true
+    head -c "$N" | dd of="$DEV" bs=4M iflag=fullblock seek=512 oflag=seek_bytes,direct conv=notrunc status=none || { echo "ERROR=writing $DEV failed"; exit 5; }
+    head -c 512 | dd of="$DEV" bs=512 count=1 conv=notrunc,fsync status=none || { echo "ERROR=writing the table of $DEV failed"; exit 5; }
+    # what a mount of the whole disk may have caught while it was written goes, then its partitions appear
+    udevadm settle 2>/dev/null; unmount "$DEV"; blockdev --rereadpt "$DEV" 2>/dev/null
+    echo OK ;;
+  sum)
+    DEV=$2; N=$3
+    [[ $N =~ ^[0-9]+$ ]] && (( N > 0 && N % 512 == 0 )) || { echo "ERROR=a size in sectors"; exit 2; }
+    allowed "$DEV"
+    blockdev --flushbufs "$DEV" 2>/dev/null
+    dd if="$DEV" bs=1M iflag=direct,count_bytes count="$N" status=none 2>/dev/null | sha256sum | cut -d' ' -f1 ;;
+  *) echo "usage: $0 list | write DEV BYTES | sum DEV BYTES"; exit 2 ;;
+esac

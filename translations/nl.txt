@@ -410,6 +410,10 @@ F_MULTIMON = Monitoren
 H_MULTIMON = Met meer dan één monitor aangesloten: het externe bureaublad op alle monitoren of alleen op de hoofdmonitor.
 MM_ALL = Alle monitoren
 MM_MAIN = Alleen de hoofdmonitor
+F_BPC = Kleurdiepte
+H_BPC = Bits per kleur naar de monitoren. 8 werkt met elke monitor en adapter, en het externe bureaublad stuurt nooit meer. Automatisch = wat het videostuurprogramma kiest, vanaf de volgende start.
+BPC_8 = 8 bits (aanbevolen)
+BPC_AUTO = Automatisch (videostuurprogramma)
 BAD_RESOLUTION = Resolutie ongeldig (native, of breedte x hoogte zoals 1920x1080)
 F_ANON = Anonieme gegevens voor het project
 H_ANON = Volledig: eens per week model, processor, geheugen en versies, hoe het apparaat is ingesteld en gebruikt, hoe snel het aanmelden gaat; wat er misgaat zodra het gebeurt. Alleen fouten: alleen wat er misgaat, zodra het gebeurt. Uit: niets. Nooit namen, adressen, gebruikers, servers of getypte tekst. De volledige lijst: openthinrdp.github.io/privacy.html
@@ -596,7 +600,21 @@ StateOk = ok
 StateOffline = off or offline ({0})
 StateFailedUnits = FAILED units
 StateRejected = config REJECTED
-StateUpdateError = update ERROR
+StateUpdateWhy = update mislukt: {0}
+UpdWhyShort_Sig = handtekening niet geaccepteerd
+UpdWhyShort_Pq = post-quantumhandtekening niet geaccepteerd
+UpdWhyShort_Pin = gevraagde versie niet beschikbaar
+UpdWhyShort_Tries = installatie 3 keer mislukt
+UpdWhyShort_Install = installatie mislukt
+UpdWhyShort_Copy = pakket ontbreekt of onvolledig
+UpdWhyShort_Other = zie de details
+UpdWhyFix_Sig = Het apparaat negeerde de update in de beheermap: de index (LATEST.txt) is niet ondertekend met een sleutel die het accepteert (met UPDATE_KEY = site alleen de sitesleutel). Updates > Opnieuw ondertekenen met de sitesleutel, met de kluis open.
+UpdWhyFix_Pq = Het apparaat negeerde de update in de beheermap: de post-quantumhandtekening van de index ontbreekt of is niet de verwachte. Updates > Opnieuw ondertekenen met de sitesleutel, met de kluis open.
+UpdWhyFix_Pin = Het apparaat krijgt een versie gevraagd die het niet kan nemen (UPDATE_TO van het apparaat, zijn groep of common.conf). Updates > Versie van de apparaten, of de versie van dit apparaat.
+UpdWhyFix_Tries = De installatie is drie keer mislukt en het apparaat probeert niet opnieuw: de reden staat in het genoemde logboek op het apparaat. Een nieuwere versie wordt opnieuw geprobeerd.
+UpdWhyFix_Install = De installatie is mislukt: de reden staat in het genoemde logboek op het apparaat. Het probeert opnieuw bij de volgende start (hoogstens drie keer).
+UpdWhyFix_Copy = Het pakket in updates\ ontbreekt, is onvolledig of beschadigd: kopieer de versie opnieuw via Updates.
+UpdWhyFix_Other = Het apparaat noemt de reden hieronder.
 StateReboot = reboot recommended
 StateKeyboard = keyboard {0} instead of {1}
 StateOldName = old name (now {0})
@@ -717,6 +735,8 @@ Label_DISPLAY_RESOLUTION = Screen resolution
 Help_DISPLAY_RESOLUTION = native = what each monitor prefers; or WIDTHxHEIGHT (e.g. 1920x1080) on every monitor that offers it, the others keep their own. Since 0.3.2.
 Label_DISPLAY_SCALE = Screen scale
 Help_DISPLAY_SCALE = Size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale). auto = 200 on a 4K monitor, 100 otherwise. Since 0.3.2.
+Label_DISPLAY_MAX_BPC = Bits per kleur
+Help_DISPLAY_MAX_BPC = Hoogstens zoveel bits per kleur op de kabel van elke monitor (de "max bpc" van het videostuurprogramma). 8 = werkt met elke monitor en adapter, en het externe bureaublad stuurt nooit meer; auto = wat het stuurprogramma kiest, vanaf de volgende start; of 10, 12, 16. Sinds 0.4.5.
 Label_RDP_EXTRA = Extra FreeRDP options
 Help_RDP_EXTRA = Appended to xfreerdp3 as they are (advanced). Letters, digits, space and / : + , . _ = # - only.
 Label_SESSION_THRESHOLD = Session threshold (s)
@@ -975,7 +995,14 @@ SumUpdateKeys = Update signatures
 SumUpdateKeysValue = from {0}, UPDATE_KEY = {1}, site key: {2}
 RelResign = It is signed again with the site key {0}: the devices with UPDATE_KEY = site accept only this signature.
 RelNoResign = Not signed again: no site key in the vault, or the vault is closed. The devices take it with the project signature.
-RelNoResignWarn = WARNING: common.conf has UPDATE_KEY = site and this release is NOT signed again with the site key (vault closed or without a site key): those devices will ignore it. Answer No and open the vault first.
+UpdSigRefused = LET OP: {0} negeren de gepubliceerde update, de handtekening is er geen die ze accepteren: Opnieuw ondertekenen met de sitesleutel.
+RelNeedSiteKey = De apparaten nemen alleen updates die met de sitesleutel ondertekend zijn (UPDATE_KEY = site in common.conf), maar de kluis is niet open of heeft geen sitesleutel: zo gekopieerd zouden alle apparaten hem negeren. Open de kluis en probeer opnieuw.
+ResignTitle = Opnieuw ondertekenen met de sitesleutel
+ResignNoKey = De sitesleutel staat in de kluis: open hem (of voeg een sitesleutel toe in Instellingen > Beveiliging) en probeer opnieuw.
+ResignConfirm = De indexen in updates\ die de sitesleutel {0} nog niet ondertekent, worden ermee ondertekend, elk alleen als de handtekening van het project erop hier gecontroleerd wordt. De pakketten veranderen niet. Doorgaan?
+ResignDone = Opnieuw ondertekend met de sitesleutel: {0}. De apparaten nemen de update bij hun volgende controle.
+ResignNone = Niets te ondertekenen: alles in updates\ heeft al de handtekening van de site.
+ResignRefused = Niet ondertekend (de handtekening van het project kan hier niet gecontroleerd worden): {0}. Kopieer die versies opnieuw via Updates.
 RelResignUnchecked = The project signature cannot be checked here (openthinrdp-release.asc is not next to this tool): a release is signed again with the site key only over a project signature checked here. Nothing copied.
 BtnVaultSignNew = Create the site key...
 BtnVaultSignExport = Save the public key...
@@ -4076,6 +4103,17 @@ StickPhase_write = De image schrijven
 StickPhase_site = De instellingen schrijven
 StickPhase_mbr = De stick afmaken
 StickPhase_verify = De stick teruglezen
+BtnStickThin = OpenThinRDP-stick hier
+TipStickThin = De stick van de site geschreven op een USB-stick in dit apparaat: geen stick in deze pc nodig, ook via het web.
+StickThinTitle = OpenThinRDP-stick op {0}
+StickThinBusy = Er wordt al een stick geschreven: wacht tot die klaar is (Hulpmiddelen).
+StickThinOld = {0} heeft een versie van vóór {1}: het kan nog geen stick schrijven. Werk het eerst bij.
+StickThinReading = USB-sticks van {0} lezen...
+StickThinNoList = {0} gaf zijn USB-sticks niet: {1}
+StickThinNone = {0} heeft geen USB-stick die het mag schrijven. Steek er een in; een stick die aan de Windows-sessie is doorgegeven ziet het apparaat niet: haal hem eerst uit de sessie.
+StickThinNote = De ISO haalt deze beheerder op en stuurt hem naar {0}, dat hem met de instellingen van de site op de stick schrijft: op het apparaat blijft niets. De voortgang staat op de pagina Hulpmiddelen.
+StickThinFailed = {0} heeft de stick niet geschreven: {1}
+StickThinVerify = De stick op {0} is niet gelijk aan wat verzonden is: {1}
 BtnBrowse = Browse...
 WelTitle = Welcome to OpenThinRDP Manager
 WelText = Three steps and your thin clients are ready: the management folder, the site, the installation stick. You can skip at any time and do it later.
@@ -4113,10 +4151,32 @@ DrTitle = Backup for disaster recovery
 DrCardText = Everything needed for a bare metal recovery, on a disk of one of the hosts or on a share: the VMs (copied where they are, none moves), the certificates of the virtual TPM (without them the VMs do not start elsewhere), the settings of VMs, hosts and cluster, the system of the hosts and the management folder. At the end the disk is taken offline and can be carried away.
 DrButton = Back up...
 DrLast = Last backup started from this PC: {0}, in {1}
+DrRunTitle = Back-up bezig
+DrRunReading = Bij de hosts lezen hoe ver de back-up is...
+DrRunSince = Begonnen om {0}, {1} verstreken
+DrRunLeft = nog ongeveer {0}
+DrRunLeftSoon = de schatting komt over een minuut
+DrRunAt = Back-up gepland voor {0}.
+DrRunOk = Laatste back-up om {0} zonder fouten klaar.
+DrRunErrors = Laatste back-up om {0} klaar met {1} fouten: open het logboek.
+DrRunStopped = De laatste back-up stopte voor het einde: open het logboek.
+DrPhStart = {0}: start
+DrPhVm = {0}: exporteert {1} ({2}%)
+DrPhCerts = {0}: certificaten en instellingen
+DrPhSystem = {0}: kopie van het systeem ({1}%)
+DrPhWait = {0}: wacht op de andere hosts
+DrPhFinish = {0}: leest de schijven terug en sluit af
+DrPhDone = {0}: klaar
+DrPhDoneErr = {0}: klaar, {1} fouten
+DrPhUnread = {0}: antwoordt niet
+DrSpanMin = {0} min
+DrSpanHours = {0} u {1} min
+DrGb = {0} / {1} GB
 DrNoHosts = No Hyper-V host read by the Health Center yet: open it once and wait for its reading.
 DrReading = Reading the disks of the hosts...
 DrDest = Where
 DrDestDisk = {0}  {1}:  {2}  -  {3} GB free of {4} GB  -  {5}
+DrDestOffline =   -  offline sinds de laatste back-up: voor deze weer online gezet
 DrDestShare = A network share
 DrShareHelp = \\server\share: the computer accounts of the hosts must be allowed to write there.
 DrVms = VMs
@@ -4207,6 +4267,9 @@ HcLim_DrDays = Backup for disaster recovery: remind after (days, 0 = never)
 HcT_DrOld = Backup for disaster recovery too old
 HcX_DrOld = The last good one was at {0} ({1} days ago), in {2}.
 HcW_DrOld = Tools > Backup for disaster recovery: the VMs, the certificates of the virtual TPM and the system of this host, to start again after a failure. The days are in the limits of the Health Center (DrDays).
+HcT_DrRunning = Back-up voor noodherstel bezig
+HcX_DrRunning = De back-up van deze host is bezig: het resultaat komt aan het eind.
+HcW_DrRunning = Volg de voortgang in Hulpmiddelen > Back-up voor noodherstel.
 HcT_DrNever = No backup for disaster recovery
 HcX_DrNever = No good backup for disaster recovery is recorded on this host (the reminder comes every {0} days).
 HcW_DrNever = Tools > Backup for disaster recovery. Not wanted: DrDays=0 in the limits of the Health Center.

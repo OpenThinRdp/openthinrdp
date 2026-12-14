@@ -410,6 +410,10 @@ F_MULTIMON = Monitor
 H_MULTIMON = Con più monitor collegati, il desktop remoto su tutti o solo su quello principale.
 MM_ALL = Tutti i monitor
 MM_MAIN = Solo il monitor principale
+F_BPC = Bit per colore
+H_BPC = Bit per colore mandati ai monitor. 8 va bene con ogni monitor e adattatore, e il desktop remoto non ne manda mai di più. Automatico = quelli che sceglie il driver video, dal prossimo avvio.
+BPC_8 = 8 bit (consigliato)
+BPC_AUTO = Automatico (driver video)
 BAD_RESOLUTION = Risoluzione non valida (nativa, oppure larghezza x altezza come 1920x1080)
 F_ANON = Dati anonimi per il progetto
 H_ANON = Completi: una volta a settimana modello, processore, memoria e versioni, come il dispositivo è configurato e usato, quanto è veloce l'accesso; cosa è andato storto appena succede. Solo errori: solo cosa è andato storto, appena succede. Disattivati: niente. Mai nomi, indirizzi, utenti, server o testo digitato. L'elenco completo: openthinrdp.github.io/privacy.html
@@ -596,7 +600,21 @@ StateOk = ok
 StateOffline = spenta o fuori rete ({0})
 StateFailedUnits = servizi IN ERRORE
 StateRejected = configurazione RIFIUTATA
-StateUpdateError = aggiornamento IN ERRORE
+StateUpdateWhy = aggiornamento non riuscito: {0}
+UpdWhyShort_Sig = firma non accettata
+UpdWhyShort_Pq = firma post-quantum non accettata
+UpdWhyShort_Pin = versione richiesta non disponibile
+UpdWhyShort_Tries = installazione fallita 3 volte
+UpdWhyShort_Install = installazione non riuscita
+UpdWhyShort_Copy = pacchetto mancante o incompleto
+UpdWhyShort_Other = vedi i dettagli
+UpdWhyFix_Sig = La postazione ha ignorato l'aggiornamento della cartella di gestione: il suo indice (LATEST.txt) non è firmato con una chiave che accetta (con UPDATE_KEY = site solo la chiave del sito). Aggiornamenti > Firma di nuovo con la chiave del sito, con la cassaforte aperta.
+UpdWhyFix_Pq = La postazione ha ignorato l'aggiornamento della cartella di gestione: la firma post-quantum del suo indice manca o non è quella che si aspetta. Aggiornamenti > Firma di nuovo con la chiave del sito, con la cassaforte aperta.
+UpdWhyFix_Pin = Alla postazione è chiesta una versione che non può prendere (UPDATE_TO della postazione, del suo gruppo o di common.conf). Aggiornamenti > Versione delle postazioni, o la versione di questa postazione.
+UpdWhyFix_Tries = L'installazione è fallita tre volte e la postazione non riprova: il motivo è nel registro indicato, sulla postazione. Con una release più nuova riprova.
+UpdWhyFix_Install = L'installazione non è riuscita: il motivo è nel registro indicato, sulla postazione. Riprova al prossimo avvio (al massimo tre volte).
+UpdWhyFix_Copy = Il pacchetto in updates\ manca, è incompleto o rovinato: copia di nuovo la release da Aggiornamenti.
+UpdWhyFix_Other = La postazione dice il motivo qui sotto.
 StateReboot = riavvio consigliato
 StateKeyboard = tastiera {0} invece di {1}
 StateOldName = nome vecchio (ora {0})
@@ -717,6 +735,8 @@ Label_DISPLAY_RESOLUTION = Risoluzione dello schermo
 Help_DISPLAY_RESOLUTION = native = quella preferita da ogni monitor; oppure LARGHEZZAxALTEZZA (es. 1920x1080) su ogni monitor che la offre, gli altri tengono la loro. Dalla 0.3.2.
 Label_DISPLAY_SCALE = Scala dello schermo
 Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sul dispositivo, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). auto = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
+Label_DISPLAY_MAX_BPC = Bit per colore
+Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). 8 = va bene con ogni monitor e adattatore, e il desktop remoto non ne manda mai di più; auto = quelli che sceglie il driver, dal prossimo avvio; oppure 10, 12, 16. Dalla 0.4.5.
 Label_RDP_EXTRA = Opzioni FreeRDP aggiuntive
 Help_RDP_EXTRA = Aggiunte così come sono a xfreerdp3 (avanzato). Solo lettere, cifre, spazio e / : + , . _ = # -
 Label_SESSION_THRESHOLD = Soglia sessione (s)
@@ -975,7 +995,14 @@ SumUpdateKeys = Firma aggiornamenti
 SumUpdateKeysValue = da {0}, UPDATE_KEY = {1}, chiave del sito: {2}
 RelResign = Viene rifirmata con la chiave del sito {0}: le postazioni con UPDATE_KEY = site accettano solo questa firma.
 RelNoResign = Non rifirmata: nessuna chiave del sito nella cassaforte, o cassaforte chiusa. Le postazioni la prendono con la firma del progetto.
-RelNoResignWarn = ATTENZIONE: common.conf ha UPDATE_KEY = site e questa release NON viene rifirmata con la chiave del sito (cassaforte chiusa o senza chiave del sito): quelle postazioni la ignoreranno. Rispondi No e apri prima la cassaforte.
+UpdSigRefused = ATTENZIONE: {0} ignorano l'aggiornamento pubblicato, la sua firma non è una che accettano: Firma di nuovo con la chiave del sito.
+RelNeedSiteKey = Le postazioni accettano solo aggiornamenti firmati con la chiave del sito (UPDATE_KEY = site in common.conf), ma la cassaforte non è aperta o non ha la chiave del sito: copiata così, tutte le postazioni la ignorerebbero. Apri la cassaforte e riprova.
+ResignTitle = Firma di nuovo con la chiave del sito
+ResignNoKey = La chiave del sito è nella cassaforte: aprila (o aggiungi una chiave del sito in Impostazioni > Sicurezza) e riprova.
+ResignConfirm = Gli indici in updates\ che la chiave del sito {0} non firma ancora vengono firmati con essa, ciascuno solo se la firma del progetto su di esso è verificata qui. I pacchetti non cambiano. Continuare?
+ResignDone = Firmati di nuovo con la chiave del sito: {0}. Le postazioni prendono l'aggiornamento al prossimo controllo.
+ResignNone = Niente da firmare: tutto in updates\ ha già la firma del sito.
+ResignRefused = Non firmati (la firma del progetto non si può verificare qui): {0}. Copia di nuovo quelle release da Aggiornamenti.
 RelResignUnchecked = La firma del progetto qui non si può controllare (openthinrdp-release.asc non è accanto a questo programma): una release si rifirma con la chiave del sito solo sopra una firma del progetto controllata qui. Non è stato copiato niente.
 BtnVaultSignNew = Crea la chiave del sito...
 BtnVaultSignExport = Salva la chiave pubblica...
@@ -4076,6 +4103,17 @@ StickPhase_write = Scrittura dell'immagine
 StickPhase_site = Scrittura delle impostazioni
 StickPhase_mbr = Completamento della chiavetta
 StickPhase_verify = Rilettura della chiavetta
+BtnStickThin = Chiavetta OpenThinRDP qui
+TipStickThin = La chiavetta del sito scritta su una chiavetta USB infilata in questa postazione: non serve una chiavetta in questo PC, anche dal web.
+StickThinTitle = Chiavetta OpenThinRDP su {0}
+StickThinBusy = Si sta già scrivendo una chiavetta: aspetta che finisca (Strumenti).
+StickThinOld = {0} ha una versione precedente alla {1}: non può ancora scrivere una chiavetta. Aggiornala prima.
+StickThinReading = Lettura delle chiavette USB di {0}...
+StickThinNoList = {0} non ha elencato le sue chiavette USB: {1}
+StickThinNone = {0} non ha chiavette USB che può scrivere. Infilane una; una chiavetta passata alla sessione Windows la postazione non la vede: toglila prima dalla sessione.
+StickThinNote = L'ISO la scarica questo gestore e la manda a {0}, che la scrive sulla chiavetta con le impostazioni del sito: sulla postazione non resta niente. L'avanzamento è nella pagina Strumenti.
+StickThinFailed = {0} non ha scritto la chiavetta: {1}
+StickThinVerify = La chiavetta su {0} non è uguale a quanto mandato: {1}
 BtnBrowse = Sfoglia...
 WelTitle = Benvenuto in OpenThinRDP Manager
 WelText = Tre passi e i tuoi thin client sono pronti: la cartella di gestione, il sito, la chiavetta di installazione. Puoi saltare in qualsiasi momento e farlo dopo.
@@ -4113,10 +4151,32 @@ DrTitle = Backup per il disaster recovery
 DrCardText = Tutto quello che serve per un ripristino bare metal, su un disco di uno degli host o su una condivisione: le VM (copiate dove sono, nessuna si sposta), i certificati del TPM virtuale (senza, le VM non si avviano altrove), le impostazioni di VM, host e cluster, il sistema degli host e la cartella di gestione. Alla fine il disco viene messo offline e si può portare via.
 DrButton = Fai il backup...
 DrLast = Ultimo backup avviato da questo PC: {0}, in {1}
+DrRunTitle = Backup in corso
+DrRunReading = Leggo dai nodi a che punto è il backup...
+DrRunSince = Iniziato alle {0}, trascorsi {1}
+DrRunLeft = mancano circa {0}
+DrRunLeftSoon = la stima arriva tra un minuto
+DrRunAt = Backup programmato per {0}.
+DrRunOk = Ultimo backup finito alle {0} senza errori.
+DrRunErrors = Ultimo backup finito alle {0} con {1} errori: apri il registro.
+DrRunStopped = L'ultimo backup si è fermato prima della fine: apri il registro.
+DrPhStart = {0}: avvio
+DrPhVm = {0}: esporta {1} ({2}%)
+DrPhCerts = {0}: certificati e impostazioni
+DrPhSystem = {0}: copia del sistema ({1}%)
+DrPhWait = {0}: aspetta gli altri host
+DrPhFinish = {0}: rilegge i dischi e chiude
+DrPhDone = {0}: finito
+DrPhDoneErr = {0}: finito, {1} errori
+DrPhUnread = {0}: non risponde
+DrSpanMin = {0} min
+DrSpanHours = {0} h {1} min
+DrGb = {0} / {1} GB
 DrNoHosts = Il Centro salute non ha ancora letto nessun host Hyper-V: aprilo una volta e attendi la lettura.
 DrReading = Leggo i dischi degli host...
 DrDest = Dove
 DrDestDisk = {0}  {1}:  {2}  ·  liberi {3} GB su {4} GB  ·  {5}
+DrDestOffline =   ·  scollegato dall'ultimo backup: lo ricollego per questo
 DrDestShare = Una condivisione di rete
 DrShareHelp = \\server\condivisione: gli account computer degli host devono poterci scrivere.
 DrVms = VM
@@ -4207,6 +4267,9 @@ HcLim_DrDays = Backup per il disaster recovery: ricorda dopo (giorni, 0 = mai)
 HcT_DrOld = Backup per il disaster recovery troppo vecchio
 HcX_DrOld = L'ultimo riuscito è del {0} ({1} giorni fa), in {2}.
 HcW_DrOld = Strumenti > Backup per il disaster recovery: le VM, i certificati del TPM virtuale e il sistema di questo host, per ripartire dopo un guasto. I giorni stanno nei limiti del Centro salute (DrDays).
+HcT_DrRunning = Backup per il disaster recovery in corso
+HcX_DrRunning = Il backup di questo host è in corso: il risultato arriva alla fine.
+HcW_DrRunning = Segui l'avanzamento in Strumenti > Backup per il disaster recovery.
 HcT_DrNever = Nessun backup per il disaster recovery
 HcX_DrNever = Su questo host non risulta nessun backup per il disaster recovery riuscito (il promemoria torna ogni {0} giorni).
 HcW_DrNever = Strumenti > Backup per il disaster recovery. Se non serve: DrDays=0 nei limiti del Centro salute.

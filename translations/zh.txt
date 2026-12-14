@@ -410,6 +410,10 @@ F_MULTIMON = 显示器
 H_MULTIMON = 连接多台显示器时，远程桌面显示在所有显示器上，还是仅主显示器。
 MM_ALL = 所有显示器
 MM_MAIN = 仅主显示器
+F_BPC = 色深
+H_BPC = 发送到显示器的每种颜色位数。8 适用于所有显示器和转接器，远程桌面从不发送更多。自动 = 由显卡驱动选择，下次启动起生效。
+BPC_8 = 8 位（推荐）
+BPC_AUTO = 自动（显卡驱动）
 BAD_RESOLUTION = 分辨率无效（原生，或 1920x1080 之类的宽x高）
 F_ANON = 项目的匿名数据
 H_ANON = 完全：每周一次上报型号、处理器、内存和版本、设备的设置与使用方式以及登录速度；出错情况一发生就上报。仅错误：只上报出错情况，一发生就上报。关闭：不上报。绝不上报名称、地址、用户、服务器或任何输入内容。完整列表：openthinrdp.github.io/privacy.html
@@ -596,7 +600,21 @@ StateOk = 正常
 StateOffline = 已关机或离线（{0}）
 StateFailedUnits = 有失败的单元
 StateRejected = 配置被拒绝
-StateUpdateError = 更新出错
+StateUpdateWhy = 更新失败：{0}
+UpdWhyShort_Sig = 签名未被接受
+UpdWhyShort_Pq = 后量子签名未被接受
+UpdWhyShort_Pin = 所需版本不可用
+UpdWhyShort_Tries = 安装失败 3 次
+UpdWhyShort_Install = 安装失败
+UpdWhyShort_Copy = 软件包缺失或不完整
+UpdWhyShort_Other = 请看详情
+UpdWhyFix_Sig = 设备忽略了管理文件夹中的更新：其索引（LATEST.txt）未用它接受的密钥签名（UPDATE_KEY = site 时只接受站点密钥）。更新 > 用站点密钥重新签名，需打开保险库。
+UpdWhyFix_Pq = 设备忽略了管理文件夹中的更新：其索引的后量子签名缺失或不是它期望的。更新 > 用站点密钥重新签名，需打开保险库。
+UpdWhyFix_Pin = 设备被要求使用它无法获取的版本（设备、其分组或 common.conf 的 UPDATE_TO）。更新 > 设备版本，或此设备的版本。
+UpdWhyFix_Tries = 安装已失败三次，设备不再重试：原因在设备上所示的日志中。较新的版本会再次尝试。
+UpdWhyFix_Install = 安装失败：原因在设备上所示的日志中。下次启动时会重试（最多三次）。
+UpdWhyFix_Copy = updates\ 中的软件包缺失、不完整或损坏：请在更新页面重新复制该版本。
+UpdWhyFix_Other = 设备在下方说明原因。
 StateReboot = 建议重启
 StateKeyboard = 键盘为 {0} 而非 {1}
 StateOldName = 旧名称（现为 {0}）
@@ -717,6 +735,8 @@ Label_DISPLAY_RESOLUTION = 屏幕分辨率
 Help_DISPLAY_RESOLUTION = native = 每台显示器的首选分辨率；或 宽x高（例如 1920x1080），应用到所有支持它的显示器，其余显示器保持自己的分辨率。自 0.3.2 起。
 Label_DISPLAY_SCALE = 屏幕缩放
 Help_DISPLAY_SCALE = 设备上、网页中和远程桌面中文字与按钮的大小（Windows 将其作为显示缩放）。auto = 4K 显示器上 200，其余 100。自 0.3.2 起。
+Label_DISPLAY_MAX_BPC = 每色位数
+Help_DISPLAY_MAX_BPC = 每台显示器线缆上每种颜色的最大位数（显卡驱动的 "max bpc"）。8 = 适用于所有显示器和转接器，远程桌面从不发送更多；auto = 由驱动选择，下次启动起生效；或 10、12、16。自 0.4.5 起。
 Label_RDP_EXTRA = FreeRDP 附加选项
 Help_RDP_EXTRA = 按原样附加到 xfreerdp3（高级）。只能有字母、数字、空格和 / : + , . _ = # -。
 Label_SESSION_THRESHOLD = 会话阈值（秒）
@@ -975,7 +995,14 @@ SumUpdateKeys = 更新签名
 SumUpdateKeysValue = 来自 {0}，UPDATE_KEY = {1}，站点密钥：{2}
 RelResign = 将用站点密钥 {0} 重新签名：UPDATE_KEY = site 的设备只接受此签名。
 RelNoResign = 未重新签名：保管库中没有站点密钥，或保管库已关闭。设备将按项目签名接受它。
-RelNoResignWarn = 警告：common.conf 中 UPDATE_KEY = site，而此版本未用站点密钥重新签名（保管库已关闭或没有站点密钥）：这些设备会忽略它。请回答“否”，先打开保管库。
+UpdSigRefused = 警告：{0} 忽略已发布的更新，其签名不是它们接受的：用站点密钥重新签名。
+RelNeedSiteKey = 设备只接受用站点密钥签名的更新（common.conf 中 UPDATE_KEY = site），但保险库未打开或没有站点密钥：这样复制，所有设备都会忽略它。请打开保险库后重试。
+ResignTitle = 用站点密钥重新签名
+ResignNoKey = 站点密钥在保险库中：请打开保险库（或在 设置 > 安全 中添加站点密钥）后重试。
+ResignConfirm = updates\ 中站点密钥 {0} 尚未签名的索引将用它签名，每个仅在此处验证了项目签名时才签名。软件包不变。继续吗？
+ResignDone = 已用站点密钥重新签名：{0}。设备在下次检查时获取更新。
+ResignNone = 无需签名：updates\ 中的所有内容已有站点签名。
+ResignRefused = 未签名（此处无法验证项目签名）：{0}。请在更新页面重新复制这些版本。
 RelResignUnchecked = 此处无法检查项目签名（openthinrdp-release.asc 不在本工具旁边）：只有在此处检查过项目签名的版本才会用站点密钥重新签名。未复制任何内容。
 BtnVaultSignNew = 创建站点密钥...
 BtnVaultSignExport = 保存公钥...
@@ -4076,6 +4103,17 @@ StickPhase_write = 正在写入映像
 StickPhase_site = 正在写入设置
 StickPhase_mbr = 正在完成U盘
 StickPhase_verify = 正在回读U盘
+BtnStickThin = 在此写入 OpenThinRDP 启动盘
+TipStickThin = 把站点启动盘写到插在此设备上的 U 盘：此电脑无需插 U 盘，网页上也可操作。
+StickThinTitle = {0} 上的 OpenThinRDP 启动盘
+StickThinBusy = 已有启动盘正在写入：请等待完成（工具）。
+StickThinOld = {0} 的版本早于 {1}：还不能写入启动盘。请先更新。
+StickThinReading = 正在读取 {0} 的 U 盘...
+StickThinNoList = {0} 未列出其 U 盘：{1}
+StickThinNone = {0} 没有可写入的 U 盘。请插入一个；转给 Windows 会话的 U 盘设备看不到：请先从会话中移除。
+StickThinNote = ISO 由此管理器下载并发送到 {0}，由它连同站点设置写入 U 盘：设备上不保留任何内容。进度显示在 工具 页面。
+StickThinFailed = {0} 未写入启动盘：{1}
+StickThinVerify = {0} 上的启动盘与发送的内容不一致：{1}
 BtnBrowse = 浏览...
 WelTitle = 欢迎使用 OpenThinRDP Manager
 WelText = 三步即可准备好瘦客户机：管理文件夹、站点、安装U盘。您可以随时跳过，稍后再做。
@@ -4113,10 +4151,32 @@ DrTitle = 灾难恢复备份
 DrCardText = 裸机恢复所需的一切，存放在某台主机的磁盘或网络共享上：虚拟机（就地复制，不移动任何一台）、虚拟 TPM 证书（没有它们虚拟机无法在别处启动）、虚拟机、主机和群集的设置、主机系统以及管理文件夹。结束时磁盘会脱机，可以带走。
 DrButton = 备份...
 DrLast = 从此电脑启动的上一次备份：{0}，位于 {1}
+DrRunTitle = 备份进行中
+DrRunReading = 正在从主机读取备份进度...
+DrRunSince = 开始于 {0}，已用 {1}
+DrRunLeft = 大约还剩 {0}
+DrRunLeftSoon = 一分钟后给出估计
+DrRunAt = 备份计划于 {0}。
+DrRunOk = 上次备份于 {0} 结束，没有错误。
+DrRunErrors = 上次备份于 {0} 结束，有 {1} 个错误：打开日志。
+DrRunStopped = 上次备份在结束前停止：打开日志。
+DrPhStart = {0}：启动
+DrPhVm = {0}：正在导出 {1}（{2}%）
+DrPhCerts = {0}：证书和设置
+DrPhSystem = {0}：系统副本（{1}%）
+DrPhWait = {0}：等待其他主机
+DrPhFinish = {0}：回读磁盘并收尾
+DrPhDone = {0}：完成
+DrPhDoneErr = {0}：完成，{1} 个错误
+DrPhUnread = {0}：无响应
+DrSpanMin = {0} 分钟
+DrSpanHours = {0} 小时 {1} 分钟
+DrGb = {0} / {1} GB
 DrNoHosts = 运行状况中心尚未读取任何 Hyper-V 主机：打开一次并等待读取完成。
 DrReading = 正在读取主机的磁盘...
 DrDest = 位置
 DrDestDisk = {0}  {1}:  {2}  ·  可用 {3} GB / 共 {4} GB  ·  {5}
+DrDestOffline =   ·  自上次备份后已脱机：本次备份时重新联机
 DrDestShare = 网络共享
 DrShareHelp = \\服务器\共享：主机的计算机帐户必须能写入。
 DrVms = 虚拟机
@@ -4206,6 +4266,9 @@ HcLim_DrDays = 灾难恢复备份：多少天后提醒（天，0 = 从不）
 HcT_DrOld = 灾难恢复备份太旧
 HcX_DrOld = 最近一次成功的备份在 {0}（{1} 天前），位于 {2}。
 HcW_DrOld = 工具 > 灾难恢复备份：此主机的虚拟机、虚拟 TPM 证书和系统，用于故障后重新启动。天数在健康中心的限制中设置（DrDays）。
+HcT_DrRunning = 灾难恢复备份进行中
+HcX_DrRunning = 此主机的备份正在进行：结果在结束时给出。
+HcW_DrRunning = 在 工具 > 灾难恢复备份 中查看进度。
 HcT_DrNever = 没有灾难恢复备份
 HcX_DrNever = 此主机上没有记录任何成功的灾难恢复备份（每 {0} 天提醒一次）。
 HcW_DrNever = 工具 > 灾难恢复备份。不需要：在健康中心的限制中设置 DrDays=0。

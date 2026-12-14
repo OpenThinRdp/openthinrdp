@@ -410,6 +410,10 @@ F_MULTIMON = Monitors
 H_MULTIMON = With more than one monitor connected, the remote desktop on all of them or only on the main one.
 MM_ALL = All monitors
 MM_MAIN = Main monitor only
+F_BPC = Colour depth
+H_BPC = Bits per colour sent to the monitors. 8 works with every monitor and adapter, and the remote desktop never sends more. Automatic = what the video driver chooses, from the next start.
+BPC_8 = 8 bits (recommended)
+BPC_AUTO = Automatic (video driver)
 BAD_RESOLUTION = Resolution not valid (native, or width x height such as 1920x1080)
 F_ANON = Anonymous data for the project
 H_ANON = Full: once a week the model, processor, memory and versions, how the device is set up and used, how fast it signs in; what went wrong as soon as it happens. Errors only: only what went wrong, as soon as it happens. Off: nothing. Never names, addresses, users, servers or anything typed. The full list: openthinrdp.github.io/privacy.html
@@ -596,7 +600,21 @@ StateOk = ok
 StateOffline = off or offline ({0})
 StateFailedUnits = FAILED units
 StateRejected = config REJECTED
-StateUpdateError = update ERROR
+StateUpdateWhy = update failed: {0}
+UpdWhyShort_Sig = signature not accepted
+UpdWhyShort_Pq = post-quantum signature not accepted
+UpdWhyShort_Pin = version asked not available
+UpdWhyShort_Tries = install failed 3 times
+UpdWhyShort_Install = install failed
+UpdWhyShort_Copy = package missing or incomplete
+UpdWhyShort_Other = see the details
+UpdWhyFix_Sig = The device ignored the update in the management folder: its index (LATEST.txt) is not signed with a key it accepts (with UPDATE_KEY = site only the site key). Updates > Sign again with the site key, with the vault open.
+UpdWhyFix_Pq = The device ignored the update in the management folder: the post-quantum signature of its index is missing or not the one it expects. Updates > Sign again with the site key, with the vault open.
+UpdWhyFix_Pin = The device is asked for a version it cannot take (UPDATE_TO of the device, of its group or of common.conf). Updates > Version of the devices, or the version of this device.
+UpdWhyFix_Tries = The install failed three times and the device does not try again: the reason is in the log it names, on the device. A newer release is tried again.
+UpdWhyFix_Install = The install failed: the reason is in the log it names, on the device. It tries again at the next start (at most three times).
+UpdWhyFix_Copy = The package in updates\ is missing, incomplete or damaged: copy the release again from Updates.
+UpdWhyFix_Other = The device says why below.
 StateReboot = reboot recommended
 StateKeyboard = keyboard {0} instead of {1}
 StateOldName = old name (now {0})
@@ -717,6 +735,8 @@ Label_DISPLAY_RESOLUTION = Screen resolution
 Help_DISPLAY_RESOLUTION = native = what each monitor prefers; or WIDTHxHEIGHT (e.g. 1920x1080) on every monitor that offers it, the others keep their own. Since 0.3.2.
 Label_DISPLAY_SCALE = Screen scale
 Help_DISPLAY_SCALE = Size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale). auto = 200 on a 4K monitor, 100 otherwise. Since 0.3.2.
+Label_DISPLAY_MAX_BPC = Bits per colour
+Help_DISPLAY_MAX_BPC = Most bits per colour on the cable of each monitor (the "max bpc" of the video driver). 8 = works with every monitor and adapter, and the remote desktop never sends more; auto = what the driver chooses, from the next start; or 10, 12, 16. Since 0.4.5.
 Label_RDP_EXTRA = Extra FreeRDP options
 Help_RDP_EXTRA = Appended to xfreerdp3 as they are (advanced). Letters, digits, space and / : + , . _ = # - only.
 Label_SESSION_THRESHOLD = Session threshold (s)
@@ -975,7 +995,14 @@ SumUpdateKeys = Update signatures
 SumUpdateKeysValue = from {0}, UPDATE_KEY = {1}, site key: {2}
 RelResign = It is signed again with the site key {0}: the devices with UPDATE_KEY = site accept only this signature.
 RelNoResign = Not signed again: no site key in the vault, or the vault is closed. The devices take it with the project signature.
-RelNoResignWarn = WARNING: common.conf has UPDATE_KEY = site and this release is NOT signed again with the site key (vault closed or without a site key): those devices will ignore it. Answer No and open the vault first.
+UpdSigRefused = WARNING: {0} ignore the update published, its signature is not one they accept: Sign again with the site key.
+RelNeedSiteKey = The devices take only updates signed with the site key (UPDATE_KEY = site in common.conf), but the vault is not open or has no site key: copied like this, every device would ignore it. Open the vault and try again.
+ResignTitle = Sign again with the site key
+ResignNoKey = The site key is in the vault: open the vault (or add a site key in Settings > Security) and try again.
+ResignConfirm = The indexes in updates\ that the site key {0} does not sign yet are signed with it, each only if the signature of the project on it is checked here. The packages do not change. Continue?
+ResignDone = Signed again with the site key: {0}. The devices take the update at their next check.
+ResignNone = Nothing to sign: everything in updates\ already has the signature of the site.
+ResignRefused = Not signed (the signature of the project cannot be checked here): {0}. Copy those releases again from Updates.
 RelResignUnchecked = The project signature cannot be checked here (openthinrdp-release.asc is not next to this tool): a release is signed again with the site key only over a project signature checked here. Nothing copied.
 BtnVaultSignNew = Create the site key...
 BtnVaultSignExport = Save the public key...
@@ -4076,6 +4103,17 @@ StickPhase_write = Writing the image
 StickPhase_site = Writing the settings
 StickPhase_mbr = Finishing the stick
 StickPhase_verify = Reading the stick back
+BtnStickThin = OpenThinRDP stick here
+TipStickThin = The stick of the site written on a USB stick plugged into this device: no stick in this PC needed, from the web too.
+StickThinTitle = OpenThinRDP stick on {0}
+StickThinBusy = A stick is being written already: wait for it to end (Tools).
+StickThinOld = {0} runs a version before {1}: it cannot write a stick yet. Update it first.
+StickThinReading = Reading the USB sticks of {0}...
+StickThinNoList = {0} did not list its USB sticks: {1}
+StickThinNone = {0} has no USB stick it may write. Plug one in; a stick passed to the Windows session is not seen by the device: take it out of the session first.
+StickThinNote = The ISO is fetched by this manager and sent to {0}, which writes it on the stick with the settings of the site: nothing is kept on the device. The progress is on the page Tools.
+StickThinFailed = {0} did not write the stick: {1}
+StickThinVerify = The stick on {0} is not the same as what was sent: {1}
 BtnBrowse = Browse...
 WelTitle = Welcome to OpenThinRDP Manager
 WelText = Three steps and your thin clients are ready: the management folder, the site, the installation stick. You can skip at any time and do it later.
@@ -4113,10 +4151,32 @@ DrTitle = Backup for disaster recovery
 DrCardText = Everything needed for a bare metal recovery, on a disk of one of the hosts or on a share: the VMs (copied where they are, none moves), the certificates of the virtual TPM (without them the VMs do not start elsewhere), the settings of VMs, hosts and cluster, the system of the hosts and the management folder. At the end the disk is taken offline and can be carried away.
 DrButton = Back up...
 DrLast = Last backup started from this PC: {0}, in {1}
+DrRunTitle = Backup running
+DrRunReading = Reading from the hosts how far the backup got...
+DrRunSince = Started at {0}, {1} so far
+DrRunLeft = about {0} left
+DrRunLeftSoon = the estimate comes in a minute
+DrRunAt = Backup set for {0}.
+DrRunOk = Last backup ended at {0} without errors.
+DrRunErrors = Last backup ended at {0} with {1} errors: open its log.
+DrRunStopped = The last backup stopped before its end: open its log.
+DrPhStart = {0}: starting
+DrPhVm = {0}: exporting {1} ({2}%)
+DrPhCerts = {0}: certificates and settings
+DrPhSystem = {0}: copy of the system ({1}%)
+DrPhWait = {0}: waiting for the other hosts
+DrPhFinish = {0}: reading the disks back and closing
+DrPhDone = {0}: done
+DrPhDoneErr = {0}: done, {1} errors
+DrPhUnread = {0}: does not answer
+DrSpanMin = {0} min
+DrSpanHours = {0} h {1} min
+DrGb = {0} / {1} GB
 DrNoHosts = No Hyper-V host read by the Health Center yet: open it once and wait for its reading.
 DrReading = Reading the disks of the hosts...
 DrDest = Where
 DrDestDisk = {0}  {1}:  {2}  -  {3} GB free of {4} GB  -  {5}
+DrDestOffline =   -  offline since the last backup: brought back online for this one
 DrDestShare = A network share
 DrShareHelp = \\server\share: the computer accounts of the hosts must be allowed to write there.
 DrVms = VMs
@@ -4207,6 +4267,9 @@ HcLim_DrDays = Backup for disaster recovery: remind after (days, 0 = never)
 HcT_DrOld = Backup for disaster recovery too old
 HcX_DrOld = The last good one was at {0} ({1} days ago), in {2}.
 HcW_DrOld = Tools > Backup for disaster recovery: the VMs, the certificates of the virtual TPM and the system of this host, to start again after a failure. The days are in the limits of the Health Center (DrDays).
+HcT_DrRunning = Backup for disaster recovery running
+HcX_DrRunning = The backup of this host is running: its result comes at the end.
+HcW_DrRunning = Follow it in Tools > Backup for disaster recovery.
 HcT_DrNever = No backup for disaster recovery
 HcX_DrNever = No good backup for disaster recovery is recorded on this host (the reminder comes every {0} days).
 HcW_DrNever = Tools > Backup for disaster recovery. Not wanted: DrDays=0 in the limits of the Health Center.

@@ -53,6 +53,7 @@ RDP_KEYBOARD        rdpkbd BAD_RDPKBD
 MULTIMON            choice auto off=no,0
 DISPLAY_RESOLUTION  resolution
 DISPLAY_SCALE       choice! auto 100 125 150 175 200
+DISPLAY_MAX_BPC     choice 8 auto 10 12 16
 RDP_EXTRA           extra BAD_EXTRA
 SESSION_THRESHOLD   int BAD_THRESHOLD 5 120
 CONNECTIONS         hostports

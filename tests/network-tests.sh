@@ -148,6 +148,44 @@ ok "screen auto: 200 on a monitor 3840 pixels wide, 100 on two Full HD side by s
 ok "screen: a resolution the monitor offers is set on it; out_modes lists its modes" 'grep -qx -- "--output HDMI-1 --mode 1920x1080" /tmp/disp.fhd && [ "$(head -3 /tmp/disp.modes | paste -sd" ")" = "3840x2160 2560x1440 1920x1080" ]'
 ok "screen: a monitor without the resolution keeps its own, and the event log says so" 'grep -qx -- "--output HDMI-1 --auto" /tmp/disp.none && grep -q "HDMI-1 has no 1280x1024 mode" /tmp/disp.ev'
 ok "screen: monitors from left to right; side by side they stay side by side, in the same order" '[ "$(cat /tmp/disp.order)" = "DP-1 HDMI-1 " ] && grep -qx -- "--output DP-1 --mode 1280x720" /tmp/disp.two && grep -qx -- "--output HDMI-1 --right-of DP-1" /tmp/disp.two'
+# the bits per colour on the cable (#278: a monitor behind a DisplayPort to HDMI adapter black at 16): what xrandr
+# --prop says of amdgpu, a monitor already at 8, one not connected, a driver without the setting, an Intel range up to 10
+(
+  kload
+  ev(){ echo "$*" >> /tmp/bpc.ev; }
+  xrandr(){ if [ "$1 $2" = "--current --prop" ]; then printf "$XP"; else echo "$*" >> /tmp/bpc.calls; fi; }
+  cp $OTR_CONF /tmp/conf.save; rm -f /tmp/bpc.*
+  XP='Screen 0: minimum 320 x 200, current 1920 x 1080, maximum 16384 x 16384
+DisplayPort-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 527mm x 296mm
+\tEDID: \n\t\t00ffffffffffff00\n\tmax bpc: 16 \n\t\trange: (8, 16)\n\tunderscan hborder: 0 \n\t\trange: (0, 128)
+   1920x1080     60.00*+
+HDMI-A-0 connected 1920x1080+1920+0 (normal left inverted right x axis y axis) 527mm x 296mm
+\tmax bpc: 8 \n\t\trange: (8, 16)
+   1920x1080     60.00*+
+DisplayPort-0 disconnected (normal left inverted right x axis y axis)
+\tmax bpc: 16 \n\t\trange: (8, 16)
+VGA-1 connected 1024x768+0+0 (normal left inverted right x axis y axis) 0mm x 0mm
+\tlink-status: Good \n\t\tsupported: Good, Bad\n\tunderscan vborder: 0 \n\t\trange: (0, 128)
+DP-2 connected 2560x1440+0+0 (normal left inverted right x axis y axis) 0mm x 0mm
+\tmax bpc: 6 \n\t\trange: (6, 10)
+'
+  : > $OTR_CONF; display_bpc; mv /tmp/bpc.calls /tmp/bpc.def 2>/dev/null; : > /tmp/bpc.def.x
+  printf 'DISPLAY_MAX_BPC=12\n' > $OTR_CONF; display_bpc; mv /tmp/bpc.calls /tmp/bpc.12
+  printf 'DISPLAY_MAX_BPC=auto\n' > $OTR_CONF; display_bpc; [ -f /tmp/bpc.calls ] && echo called > /tmp/bpc.auto
+  printf 'DISPLAY_MAX_BPC=99; reboot\n' > $OTR_CONF; display_bpc; mv /tmp/bpc.calls /tmp/bpc.bad
+  # a change of the setting applies again before the next form; the same settings do nothing more
+  XR='DisplayPort-1 connected primary 1920x1080+0+0 (normal) 527mm x 296mm
+   1920x1080     60.00*+'
+  display_bpc(){ echo bpc >> /tmp/bpc.apply; }; DRES=native; DISP=""
+  : > $OTR_CONF; display_apply; display_apply; printf 'DISPLAY_MAX_BPC=10\n' > $OTR_CONF; display_apply
+  cp /tmp/conf.save $OTR_CONF
+)
+ok "bits per colour: 8 by default on a monitor at 16, none on one already at 8, not connected or without the setting" '[ "$(cat /tmp/bpc.def)" = "--output DisplayPort-1 --set max bpc 8
+--output DP-2 --set max bpc 8" ] && grep -qx "screen DisplayPort-1: 8 bits per colour (was 16)" /tmp/bpc.ev'
+ok "bits per colour: within what the driver allows (12 on a range up to 10 = 10); auto touches nothing; garbage = 8" 'grep -qx -- "--output DP-2 --set max bpc 10" /tmp/bpc.12 && grep -qx -- "--output DisplayPort-1 --set max bpc 12" /tmp/bpc.12 && [ ! -f /tmp/bpc.auto ] && grep -qx -- "--output DisplayPort-1 --set max bpc 8" /tmp/bpc.bad'
+ok "bits per colour: set again when the setting changes, not at every form; also when a monitor comes back" '[ "$(wc -l < /tmp/bpc.apply)" = 2 ] && grep -q "display_modes; display_bpc;" $OTR/lib/kiosk-x.sh'
+ok "bits per colour: 8 by default, one of 8 auto 10 12 16 in the schema, on the settings screen and in the manager texts" 'grep -qx "DISPLAY_MAX_BPC=8" $OTR/defaults.conf && grep -qE "^DISPLAY_MAX_BPC +choice 8 auto 10 12 16$" $OTR/settings.schema && grep -q "spec_fld DISPLAY_MAX_BPC choice" $OTR/lib/kiosk-settings.sh && ( for f in /src/translations/*.txt; do grep -q "^Label_DISPLAY_MAX_BPC = " $f && grep -q "^H_BPC = " $f || exit 1; done )'
+rm -f /tmp/bpc.* /tmp/conf.save
 # xr_scan, read by the shell (0.4.3): the order, the monitors without a picture, the widest, side by side, apart. X
 # starts monitors as a clone (all at 0,0) when one has no preferred mode that fits: one picture, not one desktop each
 xrs(){ ( kload; XRCSET=1; XRC=$(printf "%s\n" "$@"); xr_scan; echo "${XR_OUT[*]}|${XR_DARK[*]}|$XR_MAXW|$XR_SIDE|$XR_APART" ); }
