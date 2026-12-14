@@ -73,6 +73,11 @@ rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
 ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation" 'grep -q "echo \"\$id\" > \"\$OTR_LIB/device.id\"" $OTR/persist.sh'
 ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test mark (not shown again at the second start)" 'grep -q "^    for f in /etc/openthinrdp .* /var/lib/bluetooth /home/kiosk/.openthinrdp-selftest-shown; do" $OTR/persist.sh && grep -q "\$HOME/.openthinrdp-selftest-shown" $OTR/kiosk.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
+# the hardware test of the first start asks for the state while the boot still makes it: the answer waits for it
+PB=$(mktemp -d); printf '#!/bin/sh\n[ -f /run/openthinrdp-persist ] && echo active || echo activating\n' > $PB/systemctl; chmod +x $PB/systemctl
+rm -f /run/openthinrdp-persist; ( sleep 2; echo "no room" > /run/openthinrdp-persist ) &
+ok "persist.sh status: waits for the boot that writes the state (not \"not a live stick\" of a stick still being looked at)" '[ "$(PATH=$PB:$PATH $OTR/persist.sh status)" = "no room" ]'
+wait; rm -rf $PB /run/openthinrdp-persist
 # --- site-stick.sh: the site the manager wrote on the stick (a tar after the image, MBR type 0xda)
 SS=$IT/site; ssrc(){ rm -rf $SS; mkdir -p $SS/ca; echo 1 > $SS/OPENTHINRDP-SITE; echo "MGMT_SHARE=\\\\fs\\thin" > $SS/site.conf
   printf 'username=svc\npassword=p\n' > $SS/smb.cred; echo key > $SS/update-key.asc; echo ssh-ed25519 AAAA admin > $SS/authorized_keys; echo cert > $SS/ca/Site-CA.crt; }

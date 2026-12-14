@@ -83,7 +83,11 @@ case "${1:-}" in
     m=$(mktemp -d); mount -o ro,noload "$p" "$m" 2>/dev/null || mount -o ro "$p" "$m" 2>/dev/null || { rmdir "$m"; exit 0; }
     import_dir "$m/rw"; umount "$m"; rmdir "$m"; exit 0 ;;
   import-dir) import_dir "${2:-}"; exit 0 ;;
-  status) if in_use; then echo on; else cat "$ST" 2>/dev/null || echo "not a live stick"; fi; exit 0 ;;
+  # the state is written at boot (boot.sh, beside the kiosk): the hardware test of the first start can ask before it
+  # is there, and would say "not a live stick" of a stick that is one (seen in the VM)
+  status) in_use && { echo on; exit 0; }
+    for _ in $(seq 60); do [ -f "$ST" ] || [ "$(systemctl is-active openthinrdp-boot 2>/dev/null)" != activating ] && break; sleep 1; done
+    cat "$ST" 2>/dev/null || echo "not a live stick"; exit 0 ;;
   seed)
     p=$(cat "$ST.part" 2>/dev/null); [ -b "$p" ] || exit 0
     m=$(mktemp -d); mount "$p" "$m" || exit 0

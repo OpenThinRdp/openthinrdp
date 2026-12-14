@@ -140,7 +140,8 @@ stacksidebar row:hover:not(:selected) { background: #f1f5f9; }
 .ejectbtn { background: rgba(17,24,39,0.82); color: #ffffff; border-radius: 16px; border: none; box-shadow: none;
             background-image: none; min-height: 30px; padding: 0 12px; font-size: 12px; text-shadow: none; }
 .ejectbtn:hover { background: rgba(37,99,235,0.95); }
-.screennum { color: #ffffff; background: #2563eb; font-size: 120px; font-weight: bold; border-radius: 24px; }
+/* square: without a compositor a window has no see-through corners */
+.screennum { color: #ffffff; background: #2563eb; font-size: 120px; font-weight: bold; }
 .wifirow { padding: 10px 12px; border-radius: 8px; }
 .wifiname { color: #111827; font-size: 15px; }
 .wifimeta { color: #64748b; font-size: 12px; }
@@ -417,11 +418,12 @@ if MODE == 'toast':
 # sticks, while one is mounted. Pressed: exit 0; the notice alone closes by itself after 6 s (exit 1)
 if MODE == 'corner':
     win = Gtk.Window(type=Gtk.WindowType.POPUP)
-    col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(6))
+    # one white card as the other notices (toast): the notice on one line (a wrapped label in a popup is given room for
+    # lines it does not use), the button under it
+    col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(10)); col.get_style_context().add_class('toast')
     nb = None
     if A.small:
-        nb = Gtk.Box(); nb.get_style_context().add_class('toast'); nb.set_halign(Gtk.Align.END)
-        nb.pack_start(label(A.small, 'text', xalign=0, chars=34), False, False, 0); col.pack_start(nb, False, False, 0)
+        nb = label(A.small, 'text', wrap=False, xalign=0); col.pack_start(nb, False, False, 0)
     if A.text:
         b = Gtk.Button(); b.get_style_context().add_class('ejectbtn'); b.set_can_focus(False); b.set_halign(Gtk.Align.END)
         bx = Gtk.Box(spacing=dp(8)); bx.pack_start(icon('eject', 16, (1, 1, 1), 1.0), False, False, 0)
@@ -767,6 +769,7 @@ if MODE == 'screens':
     nums = sorted(m[0] for m in mons)
     for n, x, y, w, h in mons:
         b = Gtk.Window(type=Gtk.WindowType.POPUP)
+        b.get_style_context().add_class('screennum')
         l = Gtk.Label(label=str(n)); l.get_style_context().add_class('screennum'); b.add(l)
         sz = max(dp(120), min(w, h) // 3); b.set_default_size(sz, sz)
         b.move(x + dp(30), y + dp(30)); b.show_all()
