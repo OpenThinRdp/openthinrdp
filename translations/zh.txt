@@ -4105,6 +4105,7 @@ StickPhase_mbr = 正在完成U盘
 StickPhase_verify = 正在回读U盘
 BtnStickThin = 在此写入 OpenThinRDP 启动盘
 TipStickThin = 把站点启动盘写到插在此设备上的 U 盘：此电脑无需插 U 盘，网页上也可操作。
+StickOnDevice = 也可写入插在设备上的 U 盘（0.4.5 或更高版本），在此处或浏览器中：设备 > 该设备 > 在此写入 OpenThinRDP 启动盘。
 StickThinTitle = {0} 上的 OpenThinRDP 启动盘
 StickThinBusy = 已有启动盘正在写入：请等待完成（工具）。
 StickThinOld = {0} 的版本早于 {1}：还不能写入启动盘。请先更新。

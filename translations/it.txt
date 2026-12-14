@@ -4105,6 +4105,7 @@ StickPhase_mbr = Completamento della chiavetta
 StickPhase_verify = Rilettura della chiavetta
 BtnStickThin = Chiavetta OpenThinRDP qui
 TipStickThin = La chiavetta del sito scritta su una chiavetta USB infilata in questa postazione: non serve una chiavetta in questo PC, anche dal web.
+StickOnDevice = Anche su una chiavetta USB infilata in una postazione (0.4.5 o successiva), da qui o dal browser: Postazioni > la postazione > Chiavetta OpenThinRDP qui.
 StickThinTitle = Chiavetta OpenThinRDP su {0}
 StickThinBusy = Si sta già scrivendo una chiavetta: aspetta che finisca (Strumenti).
 StickThinOld = {0} ha una versione precedente alla {1}: non può ancora scrivere una chiavetta. Aggiornala prima.

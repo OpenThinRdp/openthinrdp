@@ -4105,6 +4105,7 @@ StickPhase_mbr = Finishing the stick
 StickPhase_verify = Reading the stick back
 BtnStickThin = OpenThinRDP stick here
 TipStickThin = The stick of the site written on a USB stick plugged into this device: no stick in this PC needed, from the web too.
+StickOnDevice = Also on a USB stick plugged into a device (0.4.5 or later), from here or from a browser: Devices > the device > OpenThinRDP stick here.
 StickThinTitle = OpenThinRDP stick on {0}
 StickThinBusy = A stick is being written already: wait for it to end (Tools).
 StickThinOld = {0} runs a version before {1}: it cannot write a stick yet. Update it first.

@@ -4105,6 +4105,7 @@ StickPhase_mbr = Stick wird abgeschlossen
 StickPhase_verify = Stick wird zurückgelesen
 BtnStickThin = OpenThinRDP-Stick hier
 TipStickThin = Der Stick des Standorts auf einen USB-Stick in diesem Gerät geschrieben: kein Stick in diesem PC nötig, auch über das Web.
+StickOnDevice = Auch auf einem USB-Stick an einem Gerät (0.4.5 oder neuer), von hier oder aus einem Browser: Geräte > das Gerät > OpenThinRDP-Stick hier.
 StickThinTitle = OpenThinRDP-Stick auf {0}
 StickThinBusy = Es wird bereits ein Stick geschrieben: warten, bis er fertig ist (Werkzeuge).
 StickThinOld = {0} hat eine Version vor {1}: es kann noch keinen Stick schreiben. Zuerst aktualisieren.

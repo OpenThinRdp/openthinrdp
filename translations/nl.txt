@@ -4105,6 +4105,7 @@ StickPhase_mbr = De stick afmaken
 StickPhase_verify = De stick teruglezen
 BtnStickThin = OpenThinRDP-stick hier
 TipStickThin = De stick van de site geschreven op een USB-stick in dit apparaat: geen stick in deze pc nodig, ook via het web.
+StickOnDevice = Ook op een USB-stick in een apparaat (0.4.5 of nieuwer), van hier of vanuit een browser: Devices > het apparaat > OpenThinRDP-stick hier.
 StickThinTitle = OpenThinRDP-stick op {0}
 StickThinBusy = Er wordt al een stick geschreven: wacht tot die klaar is (Hulpmiddelen).
 StickThinOld = {0} heeft een versie van vóór {1}: het kan nog geen stick schrijven. Werk het eerst bij.

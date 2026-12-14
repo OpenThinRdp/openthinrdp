@@ -4105,6 +4105,7 @@ StickPhase_mbr = Finalisation de la clé
 StickPhase_verify = Relecture de la clé
 BtnStickThin = Clé OpenThinRDP ici
 TipStickThin = La clé du site écrite sur une clé USB branchée sur ce poste : pas besoin de clé sur ce PC, depuis le web aussi.
+StickOnDevice = Aussi sur une clé USB branchée sur un appareil (0.4.5 ou plus récent), d'ici ou depuis un navigateur : Appareils > l'appareil > Clé OpenThinRDP ici.
 StickThinTitle = Clé OpenThinRDP sur {0}
 StickThinBusy = Une clé est déjà en cours d'écriture : attendez la fin (Outils).
 StickThinOld = {0} a une version antérieure à {1} : il ne peut pas encore écrire de clé. Mettez-le à jour d'abord.

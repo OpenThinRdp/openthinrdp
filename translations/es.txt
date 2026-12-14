@@ -4105,6 +4105,7 @@ StickPhase_mbr = Terminando la memoria
 StickPhase_verify = Releyendo la memoria
 BtnStickThin = Memoria OpenThinRDP aquí
 TipStickThin = La memoria del sitio escrita en una memoria USB conectada a este equipo: no hace falta una memoria en este PC, también desde la web.
+StickOnDevice = También en una memoria USB conectada a un dispositivo (0.4.5 o posterior), desde aquí o desde un navegador: Dispositivos > el dispositivo > Memoria OpenThinRDP aquí.
 StickThinTitle = Memoria OpenThinRDP en {0}
 StickThinBusy = Ya se está escribiendo una memoria: espere a que termine (Herramientas).
 StickThinOld = {0} tiene una versión anterior a {1}: aún no puede escribir una memoria. Actualícelo primero.
