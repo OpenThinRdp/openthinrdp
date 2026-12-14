@@ -1,0 +1,47 @@
+OpenThinRDP's changes to live-build 1:20250505+deb13u1 (Debian trixie), the version image/lb/inside.sh installs (its
+SHA-256 checked); applied with patch, which refuses a file that is not that version's.
+
+binary_iso: the layout of Debian's own images. The stick keeps its settings on a partition of its own (persist.sh),
+which needs the image mounted from a partition; live-build's GPT for GRUB splits the image around efi.img, no
+partition holds all of it, live-boot mounts the whole disk and the kernel then lets no partition of it be formatted or
+mounted. With GRUB as the BIOS loader: an MBR, partition 1 the whole image (mountable thanks to -partition_offset 16),
+the EFI partition appended after it, and no GPT/APM hybrid.
+
+chroot_firmware: live-build puts every package with files in lib/firmware into the chroot, and two of them are no
+firmware: firmware-b43-installer and firmware-b43legacy-installer download the Broadcom blob from the internet in
+their postinst (github.com, downloads.openwrt.org). A build would depend on those sites, hang while they are slow, and
+give another image a week later. The b43 driver is for Broadcom Wi-Fi cards of about 2003-2009; without the blob the
+kernel says the firmware is missing and the rest of the device works.
+
+--- a/binary_iso
++++ b/binary_iso
+@@ -82,7 +82,7 @@
+ 	elif [ "${LB_BOOTLOADER_BIOS}" = "grub-pc" ]
+ 	then
+ 		XORRISO_OPTIONS="${XORRISO_OPTIONS} --grub2-boot-info --grub2-mbr /usr/lib/grub/i386-pc/boot_hybrid.img" 
+-		XORRISO_OPTIONS="${XORRISO_OPTIONS} -efi-boot-part --efi-boot-image"
++		XORRISO_OPTIONS="${XORRISO_OPTIONS} -partition_offset 16 -append_partition 2 0xef binary/boot/grub/efi.img"; OTR_MBR=1
+ 	else
+ 		Echo_error "iso-hybrid images not supported with ${LB_BOOTLOADER_BIOS} as BIOS bootloader"
+ 		exit 1
+@@ -164,7 +164,7 @@
+ 	grub-efi)
+ 		if [ -e binary/boot/grub/efi.img ]; then
+ 			XORRISO_OPTIONS="${XORRISO_OPTIONS} -e boot/grub/efi.img -no-emul-boot"
+-			XORRISO_OPTIONS="${XORRISO_OPTIONS} -isohybrid-gpt-basdat -isohybrid-apm-hfsplus"
++			[ -n "${OTR_MBR:-}" ] || XORRISO_OPTIONS="${XORRISO_OPTIONS} -isohybrid-gpt-basdat -isohybrid-apm-hfsplus"
+ 		else
+ 			Echo_message "No EFI boot code to include in the ISO"
+ 		fi
+--- a/chroot_firmware
++++ b/chroot_firmware
+@@ -93,6 +93,9 @@
+ 	echo $(echo ${_PACKAGE} | awk -F/ '{ print $NF }') >> chroot/root/packages.chroot
+ done
+ 
++# OpenThinRDP: no b43 installer, they download the firmware in their postinst (image/lb/live-build.patch)
++sed -i "/^firmware-b43.*installer$/d" chroot/root/packages.chroot
++
+ # Some known licenses required to be accepted
+ if grep --silent "^firmware-ivtv$" chroot/root/packages.chroot
+ then

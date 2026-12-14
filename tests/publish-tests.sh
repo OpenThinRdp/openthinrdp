@@ -1,6 +1,10 @@
 # Tests of the image package list, and the update package as make-update.sh builds it. Sourced by run-tests.sh (ok, $OTR
 # and what the parts before set up), in its order.
-ok "the image: the installer removes no package from the disk, and the build checks it (#266)" 'grep -q "^sed -i .s/^diff chroot.packages.live chroot.packages.install |/true |/. \$M" /src/image/lb/inside.sh && grep -q "\[ ! -e binary/live/filesystem.packages-remove \] ||" /src/image/lb/inside.sh'
+# live-build at its pinned version with its patch, for real: the package checked by its SHA-256, the patch applied
+ok "the image: live-build at its pinned version, live-build.patch applies to it" 'bash /src/image/lb/live-build.sh >/tmp/lbv.log 2>&1 && grep -q -- "-append_partition 2 0xef binary/boot/grub/efi.img" /usr/lib/live/build/binary_iso && grep -q "firmware-b43.*installer" /usr/lib/live/build/chroot_firmware'
+# the hook, run on a binary tree as live-build runs it (in binary/): the list goes, what was in it is said
+mkdir -p /tmp/bin-h/live && printf "firmware-x\n" > /tmp/bin-h/live/filesystem.packages-remove
+ok "the image: the installer removes no package from the disk, the build checks it (#266)" '( cd /tmp/bin-h && sh /src/image/lb/keep-packages.hook.binary ) >/tmp/bin-h.out && [ ! -e /tmp/bin-h/live/filesystem.packages-remove ] && grep -q firmware-x /tmp/bin-h.out && grep -q "keep-packages.hook.binary config/hooks/normal/" /src/image/lb/inside.sh && grep -q "\[ ! -e binary/live/filesystem.packages-remove \] ||" /src/image/lb/inside.sh'
 ok "the image: lspci and lsusb for the hardware test and the diagnostics (#266)" 'pkg_list amd64 $PL | grep -qx pciutils && pkg_list arm64 $PL | grep -qx usbutils'
 ok "UPDATE_GITHUB must be owner/repository" '! check x "UPDATE_GITHUB=not a repo"'
 [ -f /src/management/windows/openthinrdp-release.asc ] && ok "the manager carries the same project key as the devices" 'cmp -s /src/management/windows/openthinrdp-release.asc /src/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc'

@@ -1,0 +1,11 @@
+#!/bin/sh
+# A binary hook of live-build (run in binary/, after binary_manifest, before the checksums and the ISO): the list of the
+# packages the installer would remove from the disk goes. live-build writes there every package whose name OR VERSION
+# differs between the end of the install pass and the end of the build, and any package a hook installs or upgrades
+# lands there: in 0.4.1 the firmware the hook takes from trixie-backports, so disks installed from that ISO had no
+# firmware at all (#266). OpenThinRDP has no live-only package (no *.list.chroot_live): the installed system is the
+# live one. What was in the list is said in the log of the build.
+set -e
+F=live/filesystem.packages-remove
+if [ -s "$F" ]; then echo "packages-remove dropped:"; cat "$F"; fi
+rm -f "$F"

@@ -53,7 +53,7 @@ nouveau                       firmware-nvidia-gsp'
 # a second look at the same problem within the hour says nothing new: once per start
 FW_SAID=/run/openthinrdp-firmware-said
 
-# the firmware packages installed (the b43 "installers" are no firmware: they download it, image/lb/patch-chroot-firmware.sh)
+# the firmware packages installed (the b43 "installers" are no firmware: they download it, image/lb/live-build.patch)
 fw_installed(){ dpkg-query -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' 2>/dev/null | awk '$1 == "installed" && $2 !~ /-installer$/ {print $2}'; }
 fw_is_installed(){ [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
 
