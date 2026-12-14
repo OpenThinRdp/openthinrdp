@@ -7,7 +7,8 @@
 # X session and kiosk. No xinit since 0.4.3: kiosk.sh starts Xorg itself; xauth writes the cookie of the display
 xserver-xorg
 xauth
-x11-xserver-utils
+# xrandr, xset and xhost are openthinrdp-x11-tools (image/x11-tools), not x11-xserver-utils: that one brings eleven
+# programs the devices never run and, for xrdb, the C preprocessor (37 MB in all)
 x11-utils
 openbox
 yad

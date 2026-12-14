@@ -16,6 +16,10 @@ With `FREERDP_FROM=openthinrdp` the build first needs the FreeRDP packages of `i
 it downloads the prebuilt ones (checked against `image/freerdp/SHA256SUMS`) or, when they are not published,
 builds them with `image/freerdp/build-debs.sh` (15-40 minutes, once: they stay in `out/freerdp/`).
 
+Every build also makes `openthinrdp-x11-tools` with `image/x11-tools/build-deb.sh` (a minute, once: it stays in
+`out/x11-tools/`): xrandr, xset and xhost from Debian's source of x11-xserver-utils, checked by its SHA-256, without the
+eleven other programs of that package and the C preprocessor they need (37 MB). `make-update.sh` ships it too.
+
 ## A Chinese image
 
 Every image has the Chinese screens (`LANGUAGE=zh` in the settings). For an image that starts in Chinese, set in

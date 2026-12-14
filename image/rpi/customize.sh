@@ -7,9 +7,7 @@ set -euo pipefail
 T=$1; B=/build; S=$B/site
 . "$S/build.conf"
 V=$(cat $B/VERSION)
-get(){ sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | grep -v '^$' | head -1; }
-rgb(){ local h=${1#\#}
-       awk -v h="$h" 'BEGIN{ for(i=0;i<3;i++){ x=substr(h,i*2+1,2); v=0; for(j=1;j<=2;j++){ c=index("0123456789abcdef", tolower(substr(x,j,1)))-1; v=v*16+c }; printf "%s%.3f", (i?", ":""), v/255 } }'; }
+. $B/image/common.sh   # get, rgb: the same as the PC image
 inch(){ chroot "$T" "$@"; }   # a command inside the new system
 
 # --- OpenThinRDP, site and branding (as image/lb/inside.sh)
@@ -38,6 +36,8 @@ if [ "$FREERDP_FROM" = openthinrdp ]; then
   . $B/image/freerdp/freerdp.conf
   cp /out/freerdp/$FREERDP_COMMIT-arm64/*.deb "$T/tmp/otr-debs/"
 fi
+# xrandr, xset and xhost (build-rpi.sh built them: image/x11-tools)
+cp /out/x11-tools/$(sed -n 's/^VER=//p' $B/image/x11-tools/inside-deb.sh)-arm64/*.deb "$T/tmp/otr-debs/"
 if ls "$T"/tmp/otr-debs/*.deb >/dev/null 2>&1; then
   inch apt-get install -y -q $(cd "$T" && ls tmp/otr-debs/*.deb | sed 's|^|/|')
 fi

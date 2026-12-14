@@ -29,6 +29,8 @@ if [ "$(sed -n 's/^FREERDP_FROM=//p' "$SITE/build.conf" | tail -1)" = openthinrd
   fi
   [ -f "$FD/SHA256SUMS" ] || ARCH=arm64 "$HERE/freerdp/build-debs.sh"
 fi
+# xrandr, xset and xhost without the rest of x11-xserver-utils (image/x11-tools), built for arm64
+ARCH=arm64 "$HERE/x11-tools/build-deb.sh"
 # an amd64 container that builds an arm64 system (mmdebstrap --arch=arm64): only the maintainer scripts of the
 # packages run emulated, downloads and compression run at full speed
 "$ENGINE" run --rm --privileged \

@@ -103,9 +103,15 @@ apt_orphans(){ LC_ALL=C apt-get -s autoremove 2>/dev/null | awk '/^Remv /{print 
 # apt_drop PACKAGES...: packages the image no longer has, off the device (install.sh of an update): as apt_purge_only
 # with nothing else allowed, then what only they had brought with them, left needed by nothing now. An orphan of
 # before (something a site may still use by hand) stays. Output as apt_purge_only.
-apt_drop(){ local before new
+apt_drop(){ local before
   before=$(apt_orphans)
   apt_purge_only '' "$@" || return 1
-  new=$(apt_orphans | grep -vxF -f <(printf '%s\n' "$before"))
+  apt_drop_orphans "$before"
+}
+# apt_drop_orphans BEFORE: the orphans that are not in BEFORE (apt_orphans of before), removed as apt_drop does: what a
+# change of packages left needed by nothing (install.sh of an update: x11-xserver-utils replaced, the C preprocessor
+# it brought). Output as apt_purge_only.
+apt_drop_orphans(){ local new
+  new=$(apt_orphans | grep -vxF -f <(printf '%s\n' "$1"))
   [ -z "$new" ] || apt_purge_only '' $new
 }

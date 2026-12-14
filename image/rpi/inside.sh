@@ -23,15 +23,10 @@ PK="$(pkgs_for arm64 $B/image/lb/packages.list)"
 [ "${INCLUDE_BROWSER:-no}" = yes ] && PK="$PK chromium fonts-liberation2 fonts-noto-color-emoji"
 PK="$PK ${EXTRA_FIRMWARE:-}"
 
-# no documentation, manuals or translations a thin client never shows: the same dpkg filter as image/lb/inside.sh,
-# in place before the first package is unpacked
-LANGS="en it ${LOCALE%%.*} ${LOCALE%%_*}"
-{ echo "# OpenThinRDP: no documentation, manuals or translations on a thin client (licenses kept)"
-  printf 'path-exclude=%s\n' '/usr/share/doc/*' '/usr/share/man/*' '/usr/share/info/*' '/usr/share/help/*' \
-    '/usr/share/locale/*' '/usr/lib/chromium/locales/*'
-  echo "path-include=/usr/share/doc/*/copyright"; echo "path-include=/usr/share/locale/locale.alias"
-  for l in $(echo $LANGS | tr ' ' '\n' | sort -u); do echo "path-include=/usr/share/locale/$l/*"; echo "path-include=/usr/lib/chromium/locales/$l*.pak"; done; } \
-  > $W/01-openthinrdp-slim
+# no documentation, manuals or translations a thin client never shows (image/common.sh, as the PC image), in place
+# before the first package is unpacked
+. $B/image/common.sh
+dpkg_slim "$LOCALE" > $W/01-openthinrdp-slim
 
 M=http://deb.debian.org/debian; C="main contrib non-free non-free-firmware"
 echo "=== mmdebstrap $(date)"

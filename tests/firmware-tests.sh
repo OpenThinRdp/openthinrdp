@@ -154,7 +154,19 @@ apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
 apt-get install -y -q otr-dropme otr-oldorphan otr-keeper otr-sharer >/dev/null 2>&1; apt-mark auto otr-oldorphan >/dev/null
 r=$( . $OTR/lib/apt.sh; apt_drop otr-dropme otr-keeper ); rc=$?
 ok "apt_drop: the package and what only it brought go; an orphan of before and what another package needs stay" '[ $rc = 0 ] && [ -z "$r" ] && ! dpkg -s otr-dropme >/dev/null 2>&1 && ! dpkg -s otr-dropdep >/dev/null 2>&1 && ! dpkg -s otr-keeper >/dev/null 2>&1 && dpkg -s otr-shared otr-sharer otr-oldorphan >/dev/null 2>&1'
-dpkg --purge otr-sharer otr-shared otr-oldorphan >/dev/null 2>&1
+# a package that takes the place of another (openthinrdp-x11-tools for x11-xserver-utils, install.sh of an update): apt
+# removes the other with it, then apt_drop_orphans takes what only the other had brought (the C preprocessor); an
+# orphan of before stays
+dpkgdep otr-cppx; dpkgdep otr-oldtools otr-cppx
+d=$FWT/build/otr-newtools; rm -rf "$d"; mkdir -p "$d/DEBIAN"
+printf 'Package: otr-newtools\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nConflicts: otr-oldtools\nReplaces: otr-oldtools\nDescription: test\n' > "$d/DEBIAN/control"
+dpkg-deb -b -Zgzip "$d" "$FWT/otr-newtools_1_all.deb" >/dev/null
+( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
+apt-get install -y -q otr-oldtools >/dev/null 2>&1
+r=$( . $OTR/lib/apt.sh; o=$(apt_orphans); apt_install $FWT/otr-newtools_1_all.deb >/dev/null 2>&1 && apt_drop_orphans "$o" ); rc=$?
+ok "apt_drop_orphans: a package that replaces another, then what only the other had brought goes; an orphan of before stays" '[ $rc = 0 ] && [ -z "$r" ] && dpkg -s otr-newtools >/dev/null 2>&1 && ! dpkg -s otr-oldtools >/dev/null 2>&1 && ! dpkg -s otr-cppx >/dev/null 2>&1 && dpkg -s otr-oldorphan >/dev/null 2>&1'
+dpkg --purge otr-newtools otr-sharer otr-shared otr-oldorphan >/dev/null 2>&1
 # every install, removal and update of the device through lib/apt.sh (the wait for an apt already running, the room on
 # the disk, the downloads emptied): the old way of calling apt is nowhere else
 ok "apt: every install, removal and update of the device through lib/apt.sh" '[ "$(grep -rlE "DEBIAN_FRONTEND=noninteractive apt-get|apt-get -o DPkg::Lock" $OTR --include=*.sh)" = "$OTR/lib/apt.sh" ]'

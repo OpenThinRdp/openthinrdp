@@ -24,7 +24,9 @@ A version is published only when every point below holds. A known defect is neve
    its version or older than `FROM_MIN`.
 8. **A new ISO** is installed for real in a virtual machine, UEFI with Secure Boot and legacy BIOS, before it goes
    out: the first start, the firmware on the disk, an update from the release before.
-9. **Signed** with the project key on the build machine (`make-update.sh -k -q`: OpenPGP and ML-DSA-65), and the
+9. **Signed** with the project key on the build machine (`make-update.sh -k -q`: OpenPGP and ML-DSA-65), after the
+   builds of both images (they make `openthinrdp-x11-tools` for amd64 and arm64, which the package carries: it says
+   so when one is missing), and the
    release created on GitHub with the update package, `LATEST.txt` and its two signatures (the ISO, its `.sha256`
    and `openthinrdp-<version>.packages.txt` when there is one: the list of every package and version in the image,
    written by the build next to the ISO, so whoever checks an ISO or a security notice knows what is inside). The manager first, then the devices, when they go out together. Then the line

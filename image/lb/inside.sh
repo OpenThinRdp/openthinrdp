@@ -9,10 +9,7 @@ V=$(cat $B/VERSION)
 apt-get update -qq && apt-get install -y -qq --no-install-recommends squashfs-tools >/dev/null
 bash $B/image/lb/live-build.sh
 # the installer removes no package from the disk: image/lb/keep-packages.hook.binary (#266), checked after the build
-get(){ sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | grep -v '^$' | head -1; }
-# #rrggbb -> "r, g, b" between 0 and 1, as Plymouth wants it
-rgb(){ local h=${1#\#}
-       awk -v h="$h" 'BEGIN{ for(i=0;i<3;i++){ x=substr(h,i*2+1,2); v=0; for(j=1;j<=2;j++){ c=index("0123456789abcdef", tolower(substr(x,j,1)))-1; v=v*16+c }; printf "%s%.3f", (i?", ":""), v/255 } }'; }
+. $B/image/common.sh   # get, rgb, dpkg_slim: the same in the Raspberry Pi image
 mkdir -p /lb && cd /lb
 # an array, not $( ... ): the install options contain spaces and must reach lb config as ONE argument,
 # otherwise the installer starts without the preseed and stops at the first question
@@ -59,20 +56,9 @@ cp $B/image/lb/packages.list config/package-lists/openthinrdp.list.chroot
 # optional parts (build.conf): Chromium for the web button, extra firmware
 { [ "${INCLUDE_BROWSER:-no}" = yes ] && printf 'chromium\nfonts-liberation2\nfonts-noto-color-emoji\n'
   for f in ${EXTRA_FIRMWARE:-}; do echo "$f"; done; } > config/package-lists/openthinrdp-site.list.chroot
-# no documentation, manuals or translations a thin client never shows (licenses and the build languages
-# kept). In place before the packages are installed, and kept in the system for later updates.
-# ${LOCALE%%.*} as well as ${LOCALE%%_*}: the gettext folder of a language is named after the whole locale (zh_CN,
-# pt_BR), so "zh" alone kept no Chinese message at all and the system stayed English with LANG=zh_CN.UTF-8;
-# the two-letter form keeps the folders of the languages that have only that (it, nl).
-LANGS="en it ${LOCALE%%.*} ${LOCALE%%_*}"
+# no documentation, manuals or translations a thin client never shows (image/common.sh), also for later updates
 mkdir -p config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d $C/etc/dpkg/dpkg.cfg.d
-{ echo "# OpenThinRDP: no documentation, manuals or translations on a thin client (licenses kept)"
-  # quoted: these are dpkg patterns, the shell must not expand them against the build container
-  printf 'path-exclude=%s\n' '/usr/share/doc/*' '/usr/share/man/*' '/usr/share/info/*' '/usr/share/help/*' \
-    '/usr/share/locale/*' '/usr/lib/chromium/locales/*'
-  echo "path-include=/usr/share/doc/*/copyright"; echo "path-include=/usr/share/locale/locale.alias"
-  for l in $(echo $LANGS | tr ' ' '\n' | sort -u); do echo "path-include=/usr/share/locale/$l/*"; echo "path-include=/usr/lib/chromium/locales/$l*.pak"; done; } \
-  > config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim
+dpkg_slim "$LOCALE" > config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim
 cp config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim $C/etc/dpkg/dpkg.cfg.d/
 cp -a $B/rootfs/. $C/
 # the texts: the one file of each language (translations/), which every program of OpenThinRDP reads
@@ -103,6 +89,10 @@ IW=440; IH=$(( SH * IW / SW ))
 cp $S/ca/*.crt $C/etc/openthinrdp/ca/ 2>/dev/null || true
 for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] && cp $S/$f $C/etc/openthinrdp/; done
 cp $S/debs/*.deb config/packages.chroot/ 2>/dev/null || true
+# xrandr, xset and xhost (build.sh built them: image/x11-tools)
+X11T=$(sed -n 's/^VER=//p' $B/image/x11-tools/inside-deb.sh)
+cp /out/x11-tools/$X11T/*.deb config/packages.chroot/
+echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot
 # FreeRDP with UDP (build.sh fetched or built it); the debug symbols in debug/ stay out of the image
 if [ "$FREERDP_FROM" = openthinrdp ]; then
   . $B/image/freerdp/freerdp.conf

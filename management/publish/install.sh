@@ -3,7 +3,7 @@
 # Brings an installed thin client to the files of the package without interrupting a remote session:
 # if a session is open, the new kiosk starts at the next sign-in or boot.
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 OTR=/opt/openthinrdp
 log(){ echo "$(date '+%H:%M:%S') $*"; }
 log "### $(hostname), remote sessions open: $(pgrep -c xfreerdp3)"
@@ -65,7 +65,10 @@ prog 40
 # /etc/openthinrdp/freerdp-pinned (with the reason inside) keeps FreeRDP as it is on this device.
 # debs/*.deb and debs/<architecture>/*.deb (make-update.sh -f: FreeRDP for amd64 and arm64), only those built for
 # this architecture or for all.
+# openthinrdp-x11-tools (xrandr, xset, xhost) takes the place of x11-xserver-utils: apt removes that one with it, and
+# then what only it had brought (the C preprocessor, 0.4.5) goes as the dropped packages do
 DEBS=$(pkg_debs .)
+ORPH=$(apt_orphans)
 if [ -n "$DEBS" ]; then
   INST=()
   for d in $DEBS; do
@@ -82,6 +85,7 @@ if [ -n "$DEBS" ]; then
     [ -n "$KB" ] && ! disk_room "$KB" && { log "ERROR: $(disk_short "$KB") for ${INST[*]}"; exit 1; }
     if apt_install "${INST[@]}" >/dev/null 2>&1; then log "installed: ${INST[*]}"
     else log "ERROR: installing ${INST[*]}"; exit 1; fi
+    r=$(apt_drop_orphans "$ORPH") || log "kept, $r: what ${INST[*]} left needed by nothing"
   fi
 fi
 
