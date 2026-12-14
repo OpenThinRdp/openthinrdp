@@ -5,7 +5,7 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## 0.4.5 (unreleased)
+## 0.4.5 (2026-12-14)
 
 **Major update**: a firewall on every device, the screens at 8 bits per colour, and updates only from 0.4.3 or later.
 Devices with a management folder install it once the manager released it
