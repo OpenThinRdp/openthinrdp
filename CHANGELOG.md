@@ -18,6 +18,21 @@ Update the manager first.
   bandwidth and such adapters work without touching anything. `DISPLAY_MAX_BPC` (in the settings of the device and in
   the manager) changes it: `auto` leaves it to the driver as before, or `10`, `12`, `16`. Applied when the screen
   starts and when a monitor is plugged in; drivers without the setting are left as they are.
+- **Headsets and webcams plugged in during a session** (#282, reported by @arnlav-dev with a Jabra SPEAK 510): a
+  headset, a speakerphone or the microphone of a webcam becomes the speaker and the microphone of the session as soon
+  as it is plugged in, and the built-in ones are used again when it is unplugged, without reconnecting (the sound of
+  the session now follows PipeWire). A webcam plugged in or out makes the session reconnect after a short notice, so
+  that Windows sees it: a few seconds, the programs stay open.
+- **The main screen and the order of the screens** (#281, asked by @arnlav-dev): with two monitors or more the sign-in
+  screen has a Screens button. Each monitor shows its number, and anyone chooses there the main screen (where Windows
+  puts its taskbar) and the order from left to right, without the PIN; `SCREENS_BUTTON=off` takes the button away.
+  The same as settings, in the device and in the manager: `DISPLAY_PRIMARY`, `DISPLAY_ORDER`.
+- **Settings changed on a device with its PIN stay** (#280, asked by @arnlav-dev): on a device that follows a
+  management folder, who knows the PIN can change in its settings what the folder sets; the manager then writes it
+  into the file of that device, never into the settings of the site or of a group. The keys that decide who controls
+  the device (management folder, signatures, updates, SSH, the PIN) still change only in the manager. A **Test**
+  button checks the management folder with the folder, user and password typed, before saving.
+- **The password can be shown** on the sign-in screen, with the eye in its field (#279, asked by @arnlav-dev).
 - **A firewall on the device**: what comes in is only SSH (the manager), ping, the messages of the network itself
   (DHCP, IPv6) and the answers to what the device opened: the session, the management folder, the VPN, the updates.
   Everything else is dropped and nothing is forwarded; what goes out is not filtered. The update turns it on at once,

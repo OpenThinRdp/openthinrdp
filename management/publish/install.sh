@@ -104,6 +104,7 @@ chmod 755 $OTR/*.sh; chmod 0440 /etc/sudoers.d/openthinrdp
 # the version that made it needed, and goes when FROM_MIN passes that version (docs/release-checklist.md).
 rm -f $OTR/lang/*.sh   # 0.4.5: the texts are lang/<code>.txt, the one file of each language
 rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules   # 0.4.5: never used, the kiosk switches off through sudo (#239)
+rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf   # 0.4.5: the sound of the session follows PipeWire (#282)
 rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi   # 0.4.5: their work was done by 0.4.3
 [ -f VERSION ] && cp VERSION $OTR/VERSION
 # site files, when the package carries them (make-update.sh -s)

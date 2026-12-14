@@ -3,7 +3,7 @@
 # --- the broker that answered is kept, the desktop told from the welcome screen, the failed attempt in words (09/12/2026)
 (
   kload
-  usb_reclaim(){ :; }; usb_reset_id(){ :; }; usb_opt(){ :; }; touch_ids(){ :; }; usb_sound_card(){ return 1; }
+  usb_reclaim(){ :; }; usb_reset_id(){ :; }; usb_opt(){ :; }; touch_ids(){ :; }; audio_defaults(){ echo "speaker none, microphone none"; }
   sleep(){ :; }; xrandr(){ :; }; sudo(){ :; }; ev(){ echo "$*" >> /tmp/bp.ev; }; frdp
   HASUDP=0 HASCAM=0 NTLMPKG=n KRBPKG=k MTUDP=() FRCAPS=1 CAMID=""
   cp $OTR_CONF /tmp/conf.save; : > /tmp/bp.ev

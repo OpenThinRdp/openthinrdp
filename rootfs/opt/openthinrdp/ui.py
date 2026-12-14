@@ -34,7 +34,7 @@
 #   ui.py region ...     the language and the keyboard at the first start: two lists and a field to try the keyboard.
 #                        The languages and keyboards on stdin (see there), --lang and --kbd the ones to begin with.
 #                        Exit: 0 = Next ("language keyboard" on stdout).
-import argparse, locale, math, os, re, subprocess, sys, time
+import argparse, locale, math, os, re, subprocess, sys, threading, time
 # An error of this program before its screen runs ends it with 125 (0.4.3): kiosk.sh tells a screen that failed from a
 # choice by that code (1, the code of an uncaught error, is also the code of many buttons). An error in a callback of a
 # screen already running is printed and the screen goes on, as before.
@@ -59,6 +59,7 @@ for a in ('class', 'title', 'heading', 'text', 'small', 'info', 'note', 'user', 
           'web', 'icon', 'timeout', 'primary', 'default', 'lang',
           't-user', 't-password', 't-signin', 't-shutdown', 't-restart', 't-settings', 't-diag', 't-power',
           't-save', 't-close', 't-terminal', 't-net', 't-hide', 't-show', 'hosts', 'host', 'image',
+          't-screens', 'screens', 't-main', 't-order', 't-auto',
           'open-power', 'kbd'):     # open-power: tests only, the power menu open (for a screenshot)
     ap.add_argument('--' + a, default='')
 ap.add_argument('--button', action='append', default=[])
@@ -136,6 +137,7 @@ stacksidebar row:hover:not(:selected) { background: #f1f5f9; }
            background-image: none; min-height: 44px; padding: 0 16px; font-size: 14px; text-shadow: none; }
 .netpill:hover { background: rgba(255,255,255,0.22); }
 .netpill.down { background: rgba(220,38,38,0.85); }
+.screennum { color: #ffffff; background: #2563eb; font-size: 120px; font-weight: bold; border-radius: 24px; }
 .wifirow { padding: 10px 12px; border-radius: 8px; }
 .wifiname { color: #111827; font-size: 15px; }
 .wifimeta { color: #64748b; font-size: 12px; }
@@ -182,6 +184,13 @@ def icon(kind, size=22, color=None, alpha=0.92):
             cr.move_to(c - R, c); cr.line_to(c + R, c); cr.stroke()
             for y in (-0.5, 0.5):
                 w = R * math.sqrt(1 - y * y); cr.move_to(c - w, c + y * R); cr.line_to(c + w, c + y * R); cr.stroke()
+        elif kind == 'screens':
+            # two monitors side by side, the left one in front
+            cr.set_line_width(max(1.6, s / 14))
+            cr.rectangle(s * 0.36, s * 0.16, s * 0.56, s * 0.40); cr.stroke()
+            cr.rectangle(s * 0.08, s * 0.34, s * 0.56, s * 0.40); cr.stroke()
+            cr.move_to(s * 0.36, s * 0.74); cr.line_to(s * 0.36, s * 0.86); cr.stroke()
+            cr.move_to(s * 0.22, s * 0.86); cr.line_to(s * 0.50, s * 0.86); cr.stroke()
         elif kind == 'gear':
             for i in range(8):
                 cr.save(); cr.translate(c, c); cr.rotate(i * math.pi / 4); cr.rectangle(-2, -s * 0.47, 4, s * 0.2)
@@ -338,17 +347,19 @@ mon = scr.get_display().get_primary_monitor() or scr.get_display().get_monitor(0
 geo = mon.get_geometry(); SW, SH = int(geo.width / K), int(geo.height / K)   # in the units of the sizes here (K)
 
 # --- small notice in the corner (no background) ------------------------------------------------------------
+# the progress of an update; --while-file: the remote screen, while FILE is there; --timeout: a notice for that many
+# seconds (a webcam plugged in during the session, #282)
 if MODE == 'toast':
     win = Gtk.Window(type=Gtk.WindowType.POPUP)
-    win.set_wmclass('OtrToast', 'OtrToast')
     box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=dp(14)); box.get_style_context().add_class('toast')
-    kind = 'warn' if A.while_file else 'update'
+    kind = 'info' if A.timeout else 'warn' if A.while_file else 'update'
     box.pack_start(icon(kind, 28, COLORS[kind], 1.0), False, False, 0)
     col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(6))
     # one line for the remote screen notice: a wrapped label in a popup is given room for lines it does not use
     tl = label(A.text, 'text', wrap=not A.while_file, xalign=0, chars=34); col.pack_start(tl, False, False, 0)
     bar = Gtk.ProgressBar(); bar.set_size_request(dp(260), dp(-1))
-    if not A.while_file: col.pack_start(bar, False, False, 0)
+    if not A.while_file and not A.timeout: col.pack_start(bar, False, False, 0)
+    t0 = time.time()
     box.pack_start(col, True, True, 0); win.add(box)
     frame = []
     if A.while_file:
@@ -366,12 +377,16 @@ if MODE == 'toast':
             g = disp.get_monitor(i).get_geometry()
             for x, y, w, h in ((g.x, g.y, g.width, T), (g.x, g.y + g.height - T, g.width, T),
                                (g.x, g.y, T, g.height), (g.x + g.width - T, g.y, T, g.height)):
-                f = Gtk.Window(type=Gtk.WindowType.POPUP); f.set_wmclass('OtrFrame', 'OtrFrame')
+                f = Gtk.Window(type=Gtk.WindowType.POPUP)
                 f.override_background_color(Gtk.StateFlags.NORMAL, fc)
                 f.set_default_size(w, h); f.set_size_request(w, h); f.move(x, y); f.show()
                 f.input_shape_combine_region(cairo.Region())
                 frame.append(f)
     def poll():
+        if A.timeout:
+            if time.time() - t0 >= float(A.timeout): leave(0); return False
+            if win.get_window(): win.get_window().raise_()
+            return True
         if A.while_file:
             if not os.path.exists(A.while_file): leave(0); return False
             # above a window shown after it (the session starting full screen, a dialog)
@@ -384,6 +399,7 @@ if MODE == 'toast':
         if p:
             bar.set_fraction(p[0] / 100.0); tl.set_text(A.text.replace('%v', p[1]).replace('%p', str(p[0])))
         return True
+    if A.timeout and not A.timeout.replace('.', '', 1).isdigit(): A.timeout = '5'
     poll(); GLib.timeout_add(700, poll)
     win.show_all()
     w, h = win.get_size(); win.move(geo.x + geo.width - w - dp(24), geo.y + dp(24))
@@ -392,7 +408,6 @@ if MODE == 'toast':
 # --- a question at the top of the screen (remote-screen.sh: REMOTE_CONSENT=ask) --------------------------------
 if MODE == 'ask':
     win = Gtk.Window(type=Gtk.WindowType.POPUP)
-    win.set_wmclass('OtrAsk', 'OtrAsk')
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(10)); box.get_style_context().add_class('toast')
     head = Gtk.Box(spacing=dp(12)); head.pack_start(icon('warn', 28, COLORS['warn'], 1.0), False, False, 0)
     # a wrapped label in a popup gets the height of its narrowest width, lines it does not use: the width it needs as
@@ -425,7 +440,6 @@ if MODE == 'ask':
 
 # --- full screen: background, the picture of the site, a card ------------------------------------------------
 win = Gtk.Window(title=A.title or 'Remote desktop')
-win.set_wmclass('OtrLogin' if MODE == 'login' else 'OtrScreen', 'OtrLogin' if MODE == 'login' else 'OtrScreen')
 win.set_decorated(False); win.move(geo.x, geo.y); win.set_default_size(geo.width, geo.height); win.fullscreen()
 top, bottom = rgb(A.top, '#1b2733'), rgb(A.bottom, '#000000')
 ov = Gtk.Overlay(); win.add(ov)
@@ -564,7 +578,15 @@ if MODE in ('form', 'text') and sp:
 # On stdin, one line per section and per field, tab separated:
 #   S  title
 #   F  KEY  type  label  value  choices  hint        type: text, password, choice (choices "value=label|..."), tz, ro
+#   A  ACTION  label  KEYS  working                   a button that runs ACTION (only those of ACTIONS) with the values
+#                                                     of KEYS (comma separated) on its standard input, its answer under it
 # Save prints KEY=value for every field but ro, in their order. --small = a status line under the heading.
+# the actions a button of the settings may run: fixed here, never taken from the input
+ACTIONS = {'share-test': ['sudo', '-n', '/opt/openthinrdp/share-test.sh']}
+
+def field_value(typ, w):
+    return (w.get_active_id() or '') if typ == 'choice' else w.get_child().get_text() if typ in ('tz', 'combo') else w.get_text()
+
 if MODE == 'form':
     card.set_size_request(dp(min(1060, SW - 40)), dp(min(720, SH - 40))); card.set_spacing(dp(14))
     card.pack_start(left_label(A.heading, 'heading'), False, False, 0)
@@ -627,12 +649,34 @@ if MODE == 'form':
             if hint:
                 grid.attach(left_label(hint, 'hint', 72), 1, row, 1, 1); row += 1
             if typ != 'ro': fields.append((key, typ, w))
+        elif p[0] == 'A' and grid is not None and len(p) > 4 and p[1] in ACTIONS:
+            # run in a thread, the form stays usable; the answer replaces the text while it works
+            act, lab, keys, working = p[1:5]
+            ab = Gtk.Button(label=lab); ab.get_style_context().add_class('secondary'); ab.set_halign(Gtk.Align.START)
+            ab.set_margin_top(dp(10)); al = left_label('', 'hint', 72)
+            def run_action(b, act=act, keys=keys.split(','), working=working, al=al):
+                vals = {k: field_value(t, w) for k, t, w in fields}
+                stdin = ''.join('%s=%s\n' % (k, vals.get(k, '').replace('\n', ' ')) for k in keys)
+                b.set_sensitive(False); al.set_text(working)
+                def work():
+                    try:
+                        r = subprocess.run(ACTIONS[act], input=stdin, capture_output=True, text=True, timeout=60)
+                        out = (r.stdout.strip() or r.stderr.strip()).split('\n')[-1]
+                    except Exception as e:
+                        out = str(e)
+                    def done():
+                        al.set_text(out); b.set_sensitive(True); return False
+                    GLib.idle_add(done)
+                threading.Thread(target=work, daemon=True).start()
+            ab.connect('clicked', run_action)
+            grid.attach(ab, 1, row, 1, 1); row += 1
+            grid.attach(al, 1, row, 1, 1); row += 1
     body = Gtk.Box(spacing=dp(0)); body.pack_start(side, False, False, 0); body.pack_start(stack, True, True, 0)
     card.pack_start(body, True, True, 0)
     def save(*_):
         out = []
         for key, typ, w in fields:
-            v = (w.get_active_id() or '') if typ == 'choice' else w.get_child().get_text() if typ in ('tz', 'combo') else w.get_text()
+            v = field_value(typ, w)
             out.append('%s=%s' % (key, v.replace('\n', ' ')))
         leave(0, '\n'.join(out))
     bar = Gtk.Box(spacing=dp(10)); bar.set_margin_top(dp(4))
@@ -668,6 +712,46 @@ if MODE == 'pin':
     win.connect('key-press-event', lambda _w, e: e.keyval == Gdk.KEY_Escape and leave(11))
     code = 11
     win.show_all(); ep.grab_focus()
+    Gtk.main(); sys.exit(code)
+
+# --- the screens (#281) ------------------------------------------------------------------------------------------
+# --screens = "N X Y W H;..." the monitors with a picture by their number (their place among the connected outputs as X
+# lists them), --primary and --default = the main one (auto or a number) and the order (empty = auto, else "2,1").
+# Each monitor shows its number big for as long as the screen is open. Save prints "MAIN|ORDER" (exit 0); 11 = close.
+if MODE == 'screens':
+    import itertools
+    mons = []
+    for m in A.screens.split(';'):
+        p = m.split()
+        if len(p) == 5 and all(x.lstrip('-').isdigit() for x in p): mons.append([int(x) for x in p])
+    nums = sorted(m[0] for m in mons)
+    for n, x, y, w, h in mons:
+        b = Gtk.Window(type=Gtk.WindowType.POPUP)
+        l = Gtk.Label(label=str(n)); l.get_style_context().add_class('screennum'); b.add(l)
+        sz = max(dp(120), min(w, h) // 3); b.set_default_size(sz, sz)
+        b.move(x + dp(30), y + dp(30)); b.show_all()
+    card.set_size_request(dp(min(460, SW - 40)), dp(-1))
+    card.pack_start(icon('screens', 40, COLORS['info'], 1.0), False, False, 0)
+    card.pack_start(label(A.heading, 'heading'), False, False, 2)
+    if A.text: card.pack_start(label(A.text, 'text'), False, False, 0)
+    grid = Gtk.Grid(column_spacing=dp(12), row_spacing=dp(10), halign=Gtk.Align.CENTER)
+    main = Gtk.ComboBoxText(); main.append('auto', A.t_auto or 'Automatic')
+    for n in nums: main.append(str(n), str(n))
+    if not main.set_active_id(A.primary or 'auto'): main.set_active_id('auto')
+    order = Gtk.ComboBoxText(); order.append('', A.t_auto or 'Automatic')
+    for o in itertools.permutations(nums):
+        order.append(','.join(map(str, o)), '  →  '.join(map(str, o)))
+    if not order.set_active_id(A.default or ''): order.set_active_id('')
+    for i, (t, w) in enumerate(((A.t_main or 'Main screen', main), (A.t_order or 'From left to right', order))):
+        grid.attach(left_label(t, 'text'), 0, i, 1, 1); grid.attach(w, 1, i, 1, 1)
+    card.pack_start(grid, False, False, 4)
+    row = Gtk.Box(spacing=dp(10), halign=Gtk.Align.CENTER); row.set_margin_top(dp(6))
+    row.pack_start(button(A.t_close or 'Cancel', 'secondary', lambda *_: leave(11)), False, False, 0)
+    row.pack_start(button(A.t_save or 'Save', 'primary', lambda *_: leave(0, (main.get_active_id() or 'auto') + '|' + (order.get_active_id() or ''))), False, False, 0)
+    card.pack_start(row, False, False, 0)
+    win.connect('key-press-event', lambda _w, e: e.keyval == Gdk.KEY_Escape and leave(11))
+    code = 11
+    win.show_all()
     Gtk.main(); sys.exit(code)
 
 # --- the language and the keyboard (the first start) -----------------------------------------------------------
@@ -1020,6 +1104,14 @@ if len(hosts) > 1:
     card.pack_start(eh, False, False, 0)
 eu = Gtk.Entry(placeholder_text=A.t_user or 'User'); eu.set_text(A.user)
 ep = Gtk.Entry(placeholder_text=A.t_password or 'Password', visibility=False); ep.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+# the eye in the field (#279), as on the sign-in of Windows: the password shows while it is on, hidden again by itself
+# when the screen leaves
+def reveal(e, *_):
+    e.set_visibility(not e.get_visibility())
+    e.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'view-conceal-symbolic' if e.get_visibility() else 'view-reveal-symbolic')
+ep.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'view-reveal-symbolic')
+ep.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, A.t_show or 'Show')
+ep.connect('icon-press', reveal)
 card.pack_start(eu, False, False, 0); card.pack_start(ep, False, False, 0)
 bs = Gtk.Button(label=A.t_signin or 'Sign in'); bs.get_style_context().add_class('signin'); bs.set_margin_top(dp(6))
 card.pack_start(bs, False, False, 0)
@@ -1106,6 +1198,9 @@ if A.t_net:
         return True
     net_tick(); GLib.timeout_add_seconds(5, net_tick)
     tr.pack_start(nb, False, False, 0)
+# the screens (#281): which one is the main one and their order, without the PIN (exit 9; kiosk.sh offers it with two
+# or more monitors, unless SCREENS_BUTTON is off)
+if A.t_screens: tr.pack_start(corner_button('screens', A.t_screens, lambda *_: leave(9)), False, False, 0)
 tr.pack_start(corner_button('info', A.t_diag or 'Diagnostics', lambda *_: leave(4)), False, False, 0)
 tr.pack_start(corner_button('gear', A.t_settings or 'Settings', lambda *_: leave(3)), False, False, 0)
 ov.add_overlay(tr)

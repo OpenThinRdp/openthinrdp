@@ -193,7 +193,13 @@ ok "helpers that write into a variable of the caller: also with the names they u
 ok "USB: a * in USB_REDIRECT is not expanded to the files of the folder the kiosk runs in" '( kload; d=$(mktemp -d); cd $d; touch 1234:9999; CAMID=""; USBFILTER=""; usb_all_ids(){ :; }; usb_system_ids(){ :; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=*\n" > $OTR_CONF; o=$(usb_opt); cd /; rm -rf $d; [ "$o" = "/usb:auto" ] )'
 # the ids of a /usb option in both forms (0.4.3: the one of USB_MODE=list was not read): the sound card of a device
 # passed whole is never the one of the session
-ok "USB: the ids of a /usb option, auto and list form, and the sound card of a device passed whole is not used" '[ "$(usb_opt_ids "/usb:auto,id:1111:2222#aaaa:0001,filter:03")" = "1111:2222 aaaa:0001" ] && [ "$(usb_opt_ids "/usb:id:aaaa:0001#bbbb:0002")" = "aaaa:0001 bbbb:0002" ] && [ -z "$(usb_opt_ids /usb:auto)" ] && AS=$(mktemp -d) && mkdir -p $AS/card0 $AS/card1 && echo aaaa:0001 > $AS/card0/usbid && echo HEADSET > $AS/card0/id && touch $AS/card0/pcm0c $AS/card0/pcm0p && echo cccc:0003 > $AS/card1/usbid && echo CAM > $AS/card1/id && touch $AS/card1/pcm0c && [ "$(USB_ASOUND=$AS usb_sound_card c "/usb:id:aaaa:0001")" = CAM ] && [ "$(USB_ASOUND=$AS usb_sound_card c /usb:auto)" = HEADSET ] && ! USB_ASOUND=$AS usb_sound_card p "/usb:id:aaaa:0001" && rm -rf $AS'
+ok "USB: the ids of a /usb option, auto and list form" '[ "$(usb_opt_ids "/usb:auto,id:1111:2222#aaaa:0001,filter:03")" = "1111:2222 aaaa:0001" ] && [ "$(usb_opt_ids "/usb:id:aaaa:0001#bbbb:0002")" = "aaaa:0001 bbbb:0002" ] && [ -z "$(usb_opt_ids /usb:auto)" ]'
+# the webcams the camera channel gives the session (#282): a video interface held by uvcvideo, once per device; a
+# webcam passed whole (its interfaces on usbfs) and a headset are not among them
+US=$(mktemp -d); UD=$(mktemp -d); mkdir -p $UD/uvcvideo $UD/usbfs $UD/snd-usb-audio
+for d in 1-2:046d:0825 1-3:328f:2015 1-4:0b0e:0422; do mkdir -p $US/${d%%:*}; IFS=: read -r p v i <<< "$d"; echo $v > $US/$p/idVendor; echo $i > $US/$p/idProduct; done
+for x in 1-2:1.0:0e:uvcvideo 1-2:1.1:0e:uvcvideo 1-2:1.2:01:snd-usb-audio 1-3:1.0:0e:usbfs 1-4:1.0:01:snd-usb-audio; do IFS=: read -r p f c dr <<< "$x"; mkdir -p $US/$p:$f; echo $c > $US/$p:$f/bInterfaceClass; ln -s $UD/$dr $US/$p:$f/driver; done
+ok "USB: the webcams of the session, by port and id, those held by FreeRDP and the headsets left out (#282)" '( USB_SYS=$US USB_DRIVERS=$UD usb_cam_sigv a; [ "$a" = "1-2 046d:0825" ] ) && rm -rf $US $UD'
 : > /etc/openthinrdp/openthinrdp.conf; rm -rf "$UT"
 printf 'NETMODE=Statico\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53\n' > "$T"
 ok "static alias normalized" '$OTR/save-config.sh "$T" --print 2>&1 | grep -qx "NETMODE=static"'
@@ -241,6 +247,33 @@ ok "user in the settings, password not" 'grep -qx "MGMT_USER=EXAMPLE\\\\svc-tc" 
 printf 'MGMT_USER=other@corp.example\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "user@domain, an empty password keeps the saved one" 'grep -qx "username=other" $CRED && grep -qx "domain=corp.example" $CRED && grep -qx "password=p|w=x y" $CRED'
 sed -i '/^MGMT_USER=/d' $OTR_CONF
+# Test of the management folder from the settings (share-test.sh, #280): a stand-in for mount (no CIFS in this container)
+# answers as mount.cifs does; what the test reads, the account it takes and the words it says
+STB=$(mktemp -d); cat > $STB/mount <<'MNT'
+#!/bin/bash
+cp "$(sed -n 's/.*credentials=\([^,]*\),.*/\1/p' <<< "$6")" "$(dirname "$0")/cred"; echo "$*" > "$(dirname "$0")/args"
+case $(cat "$(dirname "$0")/mode") in
+  ok) mkdir -p "$4/config" ;; noconfig) : ;;
+  auth) echo "mount error(13): Permission denied" >&2; exit 32 ;;
+  path) echo "mount error(2): No such file or directory" >&2; exit 32 ;;
+  host) echo "mount error(112): Host is down" >&2; exit 32 ;;
+  name) echo "mount error: could not resolve address for nas: Unknown error" >&2; exit 32 ;;
+  odd) echo "mount error(95): Operation not supported" >&2; exit 32 ;;
+esac
+MNT
+chmod +x $STB/mount
+# a text as share-test.sh says it (the language of the device, as otr_lang reads it)
+LT(){ ( otr_lang; k=L_$1; printf '%s' "${!k}" ); }
+st(){ echo "$1" > $STB/mode; printf '%s\n' "${@:2}" | PATH=$STB:$PATH $OTR/share-test.sh; }
+r=$(st ok 'MGMT_SHARE=\\nas\otr' 'MGMT_USER=' 'MGMT_PASSWORD='); rc=$?
+ok "share test: OK with the saved account; read-only, mounted in a folder of its own and gone after" '[ $rc = 0 ] && [ "$r" = "$(LT SHARE_TEST_OK)" ] && grep -q "^-t cifs //nas/otr /run/otr-share-test\.[^ ]*/m -o ro,credentials=" $STB/args && grep -qx "username=other" $STB/cred && grep -qx "password=p|w=x y" $STB/cred && grep -qx "domain=corp.example" $STB/cred && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ] && grep -q "management folder tested from the settings: //nas/otr read" $OTR_EVENTS'
+r=$(st ok 'MGMT_SHARE=\\nas\otr' 'MGMT_USER=EXAMPLE\new' 'MGMT_PASSWORD=n3w'); rc=$?
+ok "share test: the account typed in the form, before Save" '[ $rc = 0 ] && grep -qx "username=new" $STB/cred && grep -qx "password=n3w" $STB/cred && grep -qx "domain=EXAMPLE" $STB/cred'
+ok "share test: a new user without its password is not tried with the saved one" '[ "$(st ok "MGMT_SHARE=\\\\nas\\otr" "MGMT_USER=someone" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NOACCOUNT)" ]'
+ok "share test: no folder typed" '[ "$(st ok "MGMT_SHARE=" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ] && [ "$(st ok "MGMT_SHARE=nas" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ]'
+ok "share test: the reason in words (no config folder, password, folder, name, server, any other)" '[ "$(st noconfig "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NOCONFIG)" ] && [ "$(st auth "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_AUTH)" ] && [ "$(st path "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_PATH)" ] && [ "$(st name "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NAME)" ] && [ "$(st host "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_HOST)" ] && [ "$(st odd "MGMT_SHARE=//nas/otr")" = "$(printf "$(LT SHARE_TEST_OTHER)" "mount error(95): Operation not supported")" ] && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ]'
+ok "share test: the settings screen has its button, ui.py runs only the actions it knows, the kiosk may run it as root" 'grep -q "^  spec_act share-test \"\$L_SHARE_TEST\" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN" $OTR/lib/kiosk-settings.sh && grep -q "^ACTIONS = {.share-test.: \[.sudo., .-n., ./opt/openthinrdp/share-test.sh.\]}" $OTR/ui.py && grep -q "p\[1\] in ACTIONS" $OTR/ui.py && grep -q "/opt/openthinrdp/share-test.sh," /etc/sudoers.d/openthinrdp'
+rm -rf $STB
 
 # --- central configuration: a file written on Windows (BOM, CRLF, spaces, case, commas)
 printf '\xEF\xBB\xBF; common settings\r\nUSB_MODE = Dischi\r\nUSB_REDIRECT=1EAF:0009, 346D:5678\r\nHOSTNAME=not-allowed-here\r\nNTP=a.example.com,b.example.com\r\n' > $OTR_LIB/central-common.conf

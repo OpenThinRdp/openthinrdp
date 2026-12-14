@@ -42,6 +42,9 @@ The reference with comments is [`rootfs/opt/openthinrdp/defaults.conf`](../rootf
 | `DISPLAY_RESOLUTION` | `native` | `native` = what each monitor prefers, or `WIDTHxHEIGHT` (e.g. `1920x1080`) on every monitor that offers it; the others keep their own |
 | `DISPLAY_SCALE` | `auto` | size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale): `auto` = 200 on a monitor 3200 pixels wide or more (4K), 100 otherwise; or `100`, `125`, `150`, `175`, `200`. A `/scale` option in `RDP_EXTRA` wins for the remote desktop |
 | `DISPLAY_MAX_BPC` | `8` | most bits per colour on the cable of each monitor (the `max bpc` of the video driver, e.g. amdgpu, i915): `8` works with every monitor and adapter and the remote desktop never sends more; `auto` = what the driver chooses, from the next start; or `10`, `12`, `16`. Since 0.4.5 |
+| `DISPLAY_PRIMARY` | `auto` | the main screen by its number (the place of its video output among the connected ones; the Screens button of the sign-in screen shows each number): Windows puts its taskbar there. `auto` = as the video driver chooses. Since 0.4.5 |
+| `DISPLAY_ORDER` | | the screens from left to right by number, e.g. `2,1` or `2,1,3`; screens not listed follow on the right. Empty = in the order of the video outputs. Since 0.4.5 |
+| `SCREENS_BUTTON` | `on` | with two monitors or more the sign-in screen has a Screens button: anyone chooses the main screen and the order there, without the PIN of the settings. Not shown when the management folder sets `DISPLAY_PRIMARY` or `DISPLAY_ORDER`. `off` = only from the settings. Since 0.4.5 |
 | `RDP_EXTRA` | | extra xfreerdp3 options (letters, digits, `/:+,._=#-` and spaces only) |
 | `SESSION_THRESHOLD` | `10` | no longer used: a session counts as open once its desktop appeared on the screen (0.3.7, #222). Accepted so that older settings stay valid |
 | `SHUTDOWN_SECS` | `10` | after the user disconnects, switch off after these seconds (0 = never) |
@@ -101,6 +104,11 @@ camera channel and appears in Windows as "*name* (redirected)", the microphone a
 audio channels ("Remote Audio"). Passed as whole USB devices they reach Windows as devices of the console session,
 and the apps of the remote session see no microphone at all. When there is no USB microphone the thin client's
 own input is used. A device listed in `USB_REDIRECT` is still passed whole.
+
+Plugged in or out during a session (0.4.5): a headset or speakerphone becomes the speaker and the microphone of the
+session at once, and the built-in ones are used again when it is unplugged, without reconnecting. A webcam plugged in
+or out makes the session reconnect after a short notice, so that Windows sees it: a few seconds, the programs stay
+open.
 
 ## Network
 

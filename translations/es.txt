@@ -179,6 +179,17 @@ H_DAYS = 1 = lunes ... 7 = domingo, p. ej. 12345 = días laborables.
 H_SHARE = \\servidor\recurso donde este dispositivo envía su estado y lee la configuración central. Vacío con una cuenta de dominio: la carpeta que el gestor indica para esa cuenta en el dominio.
 H_MGMTUSER = Cuenta de la carpeta de administración, p. ej. EXAMPLE\svc-thinclients.
 H_MGMTPW = Vacío = se conserva la guardada.
+SHARE_TEST = Probar
+SHARE_TESTING = Probando la carpeta...
+SHARE_TEST_OK = OK: la carpeta responde y esta cuenta la lee.
+SHARE_TEST_NOCONFIG = La carpeta responde y esta cuenta la lee, pero no tiene la carpeta config: ¿es la carpeta de gestión del gestor?
+SHARE_TEST_NONE = Escriba primero la carpeta, como \\servidor\recurso.
+SHARE_TEST_NOACCOUNT = Escriba primero el usuario y la contraseña de la cuenta.
+SHARE_TEST_AUTH = Rechazado: el usuario o la contraseña son incorrectos, o esta cuenta no puede leer la carpeta.
+SHARE_TEST_PATH = El servidor responde, pero esta carpeta no existe en él.
+SHARE_TEST_NAME = No se encuentra el nombre del servidor: compruebe el nombre o use su dirección.
+SHARE_TEST_HOST = El servidor no responde (apagado, otra red o un cortafuegos).
+SHARE_TEST_OTHER = No leída: %s
 H_UPDATES = Actualizaciones de seguridad de Debian, instaladas por la noche.
 H_LANGUAGE = Idioma de las pantallas de este dispositivo.
 H_KEYBOARD = Distribución del teclado de este dispositivo, para la pantalla de acceso y las sesiones. Si no se elige aquí o en el gestor, sigue el idioma.
@@ -280,6 +291,7 @@ BAD_EAP_CA = Entidad de certificación 802.1X no válida: system, o el nombre de
 BAD_EAP_SERVER = Nombre del servidor 802.1X no válido:
 BAD_NOWPA_8021X = 802.1X: falta el paquete wpasupplicant
 BAD_SHARE = Carpeta de administración no válida (p. ej. \\fileserver\thinclients)
+BAD_ORDER = Orden de las pantallas no válido: sus números de izquierda a derecha, p. ej. 2,1
 BAD_UPDATE_SHARE = Actualizaciones desde la carpeta de administración, pero no hay ninguna carpeta de administración configurada
 BAD_UPDATE_GITHUB = Repositorio de GitHub de las actualizaciones no válido (propietario/repositorio)
 BAD_UPDATE_TO = Versión de las actualizaciones no válida: latest, o una versión como 0.2.0
@@ -308,6 +320,7 @@ BAD_PIN = SETTINGS_PIN_SHA256: 64 caracteres hexadecimales o vacío
 BAD_PIN_NEEDED = Falta el PIN de configuración o es incorrecto: no se guardó nada
 BAD_PIN_LOCKED = Demasiados PIN incorrectos: vuelve a intentarlo en un minuto
 BAD_CENTRAL_LOCKED = Lo configura la carpeta de administración, no se ha cambiado en el dispositivo: %s
+PENDING_FOR_MANAGER = Definido por la carpeta de gestión y cambiado aquí con el PIN: el gestor lo escribe en el archivo de este dispositivo (nunca para el sitio ni un grupo): %s
 TEST = Prueba de hardware
 TEST_RUN = Probando el hardware y la red: unos segundos...
 TEST_TEXT = Lo que OpenThinRDP encuentra en este dispositivo. El informe no contiene nada que lo identifique a él ni a la red.
@@ -414,6 +427,10 @@ F_BPC = Profundidad de color
 H_BPC = Bits por color enviados a los monitores. 8 funciona con cualquier monitor y adaptador, y el escritorio remoto nunca envía más. Automático = lo que elige el controlador de vídeo, desde el próximo arranque.
 BPC_8 = 8 bits (recomendado)
 BPC_AUTO = Automático (controlador de vídeo)
+SCREENS = Pantallas
+SCREENS_TEXT = Cada pantalla muestra su número. Elija la principal, donde Windows pone la barra de tareas, y su orden de izquierda a derecha.
+AUTOMATIC = Automático
+CAM_RECONNECT = Webcam conectada o desconectada: se vuelve a conectar la sesión para que Windows la vea. Sus programas siguen abiertos.
 BAD_RESOLUTION = Resolución no válida (native, o ancho x alto como 1920x1080)
 F_ANON = Datos anónimos para el proyecto
 H_ANON = Completos: una vez por semana el modelo, el procesador, la memoria y las versiones, cómo está configurado y cómo se usa el dispositivo, cuánto tarda en iniciar sesión; los errores en cuanto se producen. Solo errores: solo lo que ha fallado, en cuanto se produce. Desactivado: nada. Nunca nombres, direcciones, usuarios, servidores ni nada de lo que se escribe. La lista completa: openthinrdp.github.io/privacy.html
@@ -477,6 +494,7 @@ ValPinSet = (PIN establecido)
 MarkSaved = (guardada)
 MarkSet = (establecido)
 StatusRenamed =    -   cambio de nombre completado: {0}
+PendingTaken = Cambiado con el PIN en el dispositivo, escrito en su propio archivo: {0}
 IgnoredKeysDevice = {0}.conf contiene claves que los dispositivos ignoran: {1}
 IgnoredKeysCommon = common.conf contiene claves que los dispositivos ignoran ahí: {0}
 SavedDevice = Guardado {0}: el dispositivo lo aplica en 5 minutos como máximo (resultado en la columna {1}).
@@ -737,6 +755,12 @@ Label_DISPLAY_SCALE = Escala de pantalla
 Help_DISPLAY_SCALE = Tamaño del texto y los botones en el dispositivo, en la página web y en el escritorio remoto (Windows la recibe como escala de pantalla). auto = 200 en un monitor 4K, 100 en los demás. Desde la 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits por color
 Help_DISPLAY_MAX_BPC = Máximo de bits por color en el cable de cada monitor (el "max bpc" del controlador de vídeo). 8 = funciona con cualquier monitor y adaptador, y el escritorio remoto nunca envía más; auto = lo que elige el controlador, desde el próximo arranque; o 10, 12, 16. Desde 0.4.5.
+Label_DISPLAY_PRIMARY = Pantalla principal
+Help_DISPLAY_PRIMARY = El número de la pantalla donde Windows pone la barra de tareas (el botón Pantallas de la pantalla de inicio de sesión muestra cada número). auto = como elija el controlador de vídeo.
+Label_DISPLAY_ORDER = Pantallas de izquierda a derecha
+Help_DISPLAY_ORDER = Los números de las pantallas de izquierda a derecha, p. ej. 2,1 o 2,1,3. Vacío = en el orden de las salidas de vídeo.
+Label_SCREENS_BUTTON = Botón Pantallas
+Help_SCREENS_BUTTON = on = con dos monitores o más la pantalla de inicio de sesión tiene un botón Pantallas: cualquiera puede elegir allí la pantalla principal y su orden, sin PIN. off = solo desde los ajustes.
 Label_RDP_EXTRA = Opciones adicionales de FreeRDP
 Help_RDP_EXTRA = Se añaden tal cual a xfreerdp3 (avanzado). Solo letras, dígitos, espacio y / : + , . _ = # -.
 Label_SESSION_THRESHOLD = Umbral de sesión (s)

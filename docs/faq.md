@@ -184,7 +184,8 @@ ask for comes first. Meanwhile, [the alternatives](alternatives.md).
 Yes:
 
 - Webcams through the RDP camera channel, and headsets through the RDP audio channels, so Teams, Zoom and the
-  browser in the session see them.
+  browser in the session see them. A headset plugged in during the session is used at once; a webcam plugged in
+  during the session makes it reconnect for a few seconds, with the programs left open.
 - USB keys go to Windows as drives, or as whole devices: signature keys, tachograph keys and other special devices,
   also when plugged in during the session.
 - Smart card readers through the smart card channel.

@@ -133,6 +133,41 @@ display_modes(){ local res o prev="" side
   done
   [ -z "${XRCSET:-}" ] || XRC=$(xrandr --current 2>/dev/null)
   return 0; }
+# The screens by number (#281): their place among the connected outputs as X lists them (the order of the connectors:
+# the same after a restart, whatever their place on the desk). One line each: NAME, and X Y W H when it shows a picture.
+xr_conn(){ local l re=' connected (primary )?([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)'
+  while IFS= read -r l; do
+    [[ $l == [!\ ]*' connected'* ]] || continue
+    if [[ $l =~ $re ]]; then printf '%s %s %s %s %s\n' "${l%% *}" "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+    else printf '%s\n' "${l%% *}"; fi
+  done <<< "$(xr)"; }
+# DISPLAY_ORDER (the numbers from left to right: 2,1) and DISPLAY_PRIMARY (the number of the main screen: Windows puts
+# its taskbar there; FreeRDP takes the primary output of X). The screens not in the order follow on the right in their
+# own order; one without a picture is left out. Without an order, monitors side by side go in the order of the
+# connectors (as X starts them), monitors showing the same picture stay so. DLAY: what was set before (back to auto =
+# laid out once more as X would).
+display_layout(){ local ord pri o n l prev=""; local -a c=() lit=() row=() args=()
+  cfgv ord DISPLAY_ORDER; cfgv pri DISPLAY_PRIMARY; [ "$pri" = auto ] && pri=""
+  [ -n "$ord$pri${DLAY:-}" ] || return 0
+  DLAY=$ord$pri
+  while IFS= read -r l; do [ -n "$l" ] || continue; c+=("${l%% *}"); [[ $l == *' '* ]] && lit+=("${l%% *}"); done <<< "$(xr_conn)"
+  (( ${#c[@]} > 1 )) || return 0
+  xr_scan
+  if [ -n "$ord" ] || [ "$XR_SIDE" = 1 ]; then
+    for n in ${ord//,/ } $(seq ${#c[@]}); do
+      o=${c[n-1]:-}; [ -n "$o" ] || continue
+      [[ " ${lit[*]} " == *" $o "* ]] && [[ " ${row[*]} " != *" $o "* ]] && row+=("$o")
+    done
+    for o in "${row[@]}"; do
+      if [ -z "$prev" ]; then args+=(--output "$o" --pos 0x0); else args+=(--output "$o" --right-of "$prev"); fi
+      prev=$o
+    done
+  fi
+  if [ -n "$pri" ] && [ -n "${c[pri-1]:-}" ]; then args+=(--output "${c[pri-1]}" --primary); else args+=(--noprimary); fi
+  xrandr "${args[@]}" 2>/dev/null || ev "screens: xrandr refused the order ${ord:-auto}, main screen ${pri:-auto}"
+  [ -z "${XRCSET:-}" ] || XRC=$(xrandr --current 2>/dev/null)
+  [ -z "$ord$pri" ] || ev "screens: from left to right ${row[*]:-as they are}, main screen ${pri:-auto}${pri:+ (${c[pri-1]:-not connected})}"
+  return 0; }
 # SCALE: DISPLAY_SCALE, or auto: 200 on a monitor 3200 pixels wide and more (4K), else 100 (needs xr_scan)
 display_scale(){ local s; cfgv s DISPLAY_SCALE
   case "$s" in 100|125|150|175|200) SCALE=$s ;; *) if (( XR_MAXW >= 3200 )); then SCALE=200; else SCALE=100; fi ;; esac; }
@@ -156,14 +191,16 @@ display_bpc(){ local want l o="" cur="" v tab=$'\t'
     fi
   done <<< "$(xrandr --current --prop 2>/dev/null)"
   return 0; }
-display_apply(){ local res dsc bpc sig
+display_apply(){ local res dsc bpc sig ord pri
   cfgv res DISPLAY_RESOLUTION; [ -n "$res" ] || res=native; cfgv dsc DISPLAY_SCALE; cfgv bpc DISPLAY_MAX_BPC
-  xr_scan; sig="$res|$dsc|$bpc|${XR_OUT[*]}|$XR_MAXW"
+  cfgv ord DISPLAY_ORDER; cfgv pri DISPLAY_PRIMARY
+  xr_scan; sig="$res|$dsc|$bpc|$ord|$pri|${XR_OUT[*]}|$XR_MAXW"
   [ "$sig" = "$DISP" ] && return 0
   DISP=$sig
   display_bpc
   # the native resolution is what X starts with: nothing to change until another one is chosen
   if [ "$res" != native ] || [ "$DRES" != native ]; then display_modes; DRES=$res; xr_scan; fi
+  display_layout; xr_scan
   display_scale
   printf -v GDK_DPI_SCALE '%d.%02d' $((SCALE / 100)) $((SCALE % 100))
   export OTR_UI_SCALE=$SCALE GDK_DPI_SCALE
@@ -253,7 +290,7 @@ watch_screen(){ local sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redra
       tdark=$EPOCHSECONDS; n=${#XR_DARK[@]}
       # --current does not probe the monitor (no flicker); --auto gives the dark one its mode, display_modes the
       # resolution of the settings and the order side by side
-      xrandr --auto 2>/dev/null; display_modes; display_bpc; sleep 1
+      xrandr --auto 2>/dev/null; display_modes; display_layout; display_bpc; sleep 1
       xset s off -dpms s noblank 2>/dev/null
       XRC=$(xrandr --current 2>/dev/null); xr_scan
       if (( ${#XR_DARK[@]} < n )); then

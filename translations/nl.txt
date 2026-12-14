@@ -179,6 +179,17 @@ H_DAYS = 1 = Maandag ... 7 = Zondag, ofwel 12345 = werk dagen.
 H_SHARE = \\server\share waar dit apparaat zijn status plaatst en de centrale instellingen leest.
 H_MGMTUSER = Account of the management folder, bijvoorbeeld EXAMPLE\svc-thinclients.
 H_MGMTPW = Leeg = behoud de opgeslagen gegevens.
+SHARE_TEST = Testen
+SHARE_TESTING = Map wordt getest...
+SHARE_TEST_OK = OK: de map antwoordt en dit account kan hem lezen.
+SHARE_TEST_NOCONFIG = De map antwoordt en dit account kan hem lezen, maar er is geen map config: is dit de beheermap van de manager?
+SHARE_TEST_NONE = Vul eerst de map in, als \\server\share.
+SHARE_TEST_NOACCOUNT = Vul eerst de gebruiker en het wachtwoord van het account in.
+SHARE_TEST_AUTH = Geweigerd: de gebruiker of het wachtwoord is fout, of dit account mag de map niet lezen.
+SHARE_TEST_PATH = De server antwoordt, maar deze map bestaat daar niet.
+SHARE_TEST_NAME = De naam van de server is niet gevonden: controleer de naam of gebruik het adres.
+SHARE_TEST_HOST = De server antwoordt niet (uit, ander netwerk of een firewall).
+SHARE_TEST_OTHER = Niet gelezen: %s
 H_UPDATES = Debian beveiligingd updates, 's nachts geinstalleerd.
 H_LANGUAGE = Taal voor de schermen van dit apparaat.
 H_KEYBOARD = Toetsenbordindeling van dit apparaat, voor het aanmeldscherm en de sessies. Zonder keuze hier of in de manager volgt ze de taal.
@@ -280,6 +291,7 @@ BAD_EAP_CA = 802.1X authoriteit niet geldig: systeem, of de naam van een .crt be
 BAD_EAP_SERVER = 802.1X server naam niet geldig:
 BAD_NOWPA_8021X = 802.1X: het wpasupplicant pakket is niet aanwezig
 BAD_SHARE = Beheer folder niet geldig (bijvoorbeeld \\fileserver\thinclients)
+BAD_ORDER = Volgorde van de schermen ongeldig: hun nummers van links naar rechts, bv. 2,1
 BAD_UPDATE_SHARE = Updates ingesteld vanuit de beheer folder, maar de beheer folder is niet ingesteld
 BAD_UPDATE_GITHUB = GitHub repository voor de updates is niet geldig (owner/repository)
 BAD_UPDATE_TO = Versie van de updates is niet geldig: laatste, of een versienummer zoals 0.2.0
@@ -308,6 +320,7 @@ BAD_PIN = INSTELLINGEN_PIN_SHA256: 64 hexadecimale tekens of leeg
 BAD_PIN_NEEDED = De pincode van de instellingen ontbreekt of is fout: er is niets opgeslagen
 BAD_PIN_LOCKED = Te veel verkeerde pincodes: probeer het over een minuut opnieuw
 BAD_CENTRAL_LOCKED = Ingesteld door de beheermap, niet gewijzigd op het apparaat: %s
+PENDING_FOR_MANAGER = Ingesteld door de beheermap en hier met de pincode gewijzigd: de manager schrijft het in het bestand van dit apparaat (nooit voor de site of een groep): %s
 TEST = Hardwaretest
 TEST_RUN = De hardware en het netwerk worden getest: een paar seconden...
 TEST_TEXT = Wat OpenThinRDP op dit apparaat vindt. Niets in het rapport identificeert het apparaat of het netwerk.
@@ -414,6 +427,10 @@ F_BPC = Kleurdiepte
 H_BPC = Bits per kleur naar de monitoren. 8 werkt met elke monitor en adapter, en het externe bureaublad stuurt nooit meer. Automatisch = wat het videostuurprogramma kiest, vanaf de volgende start.
 BPC_8 = 8 bits (aanbevolen)
 BPC_AUTO = Automatisch (videostuurprogramma)
+SCREENS = Schermen
+SCREENS_TEXT = Elk scherm toont zijn nummer. Kies het hoofdscherm, waar Windows de taakbalk plaatst, en hun volgorde van links naar rechts.
+AUTOMATIC = Automatisch
+CAM_RECONNECT = Webcam aangesloten of losgekoppeld: de sessie wordt opnieuw verbonden zodat Windows hem ziet. Uw programma's blijven open.
 BAD_RESOLUTION = Resolutie ongeldig (native, of breedte x hoogte zoals 1920x1080)
 F_ANON = Anonieme gegevens voor het project
 H_ANON = Volledig: eens per week model, processor, geheugen en versies, hoe het apparaat is ingesteld en gebruikt, hoe snel het aanmelden gaat; wat er misgaat zodra het gebeurt. Alleen fouten: alleen wat er misgaat, zodra het gebeurt. Uit: niets. Nooit namen, adressen, gebruikers, servers of getypte tekst. De volledige lijst: openthinrdp.github.io/privacy.html
@@ -477,6 +494,7 @@ ValPinSet = (PIN set)
 MarkSaved = (saved)
 MarkSet = (set)
 StatusRenamed =    -   rename completed: {0}
+PendingTaken = Met de pincode op het apparaat gewijzigd, in het eigen bestand geschreven: {0}
 IgnoredKeysDevice = {0}.conf contains keys the devices ignore: {1}
 IgnoredKeysCommon = common.conf contains keys the devices ignore there: {0}
 SavedDevice = Saved {0} - the device applies it within 5 minutes (result in the {1} column).
@@ -737,6 +755,12 @@ Label_DISPLAY_SCALE = Screen scale
 Help_DISPLAY_SCALE = Size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale). auto = 200 on a 4K monitor, 100 otherwise. Since 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits per kleur
 Help_DISPLAY_MAX_BPC = Hoogstens zoveel bits per kleur op de kabel van elke monitor (de "max bpc" van het videostuurprogramma). 8 = werkt met elke monitor en adapter, en het externe bureaublad stuurt nooit meer; auto = wat het stuurprogramma kiest, vanaf de volgende start; of 10, 12, 16. Sinds 0.4.5.
+Label_DISPLAY_PRIMARY = Hoofdscherm
+Help_DISPLAY_PRIMARY = Het nummer van het scherm waar Windows de taakbalk plaatst (de knop Schermen van het aanmeldscherm toont elk nummer). auto = zoals het videostuurprogramma kiest.
+Label_DISPLAY_ORDER = Schermen van links naar rechts
+Help_DISPLAY_ORDER = De nummers van de schermen van links naar rechts, bv. 2,1 of 2,1,3. Leeg = in de volgorde van de video-uitgangen.
+Label_SCREENS_BUTTON = Knop Schermen
+Help_SCREENS_BUTTON = on = met twee monitoren of meer heeft het aanmeldscherm een knop Schermen: iedereen kan daar het hoofdscherm en hun volgorde kiezen, zonder pincode. off = alleen via de instellingen.
 Label_RDP_EXTRA = Extra FreeRDP options
 Help_RDP_EXTRA = Appended to xfreerdp3 as they are (advanced). Letters, digits, space and / : + , . _ = # - only.
 Label_SESSION_THRESHOLD = Session threshold (s)

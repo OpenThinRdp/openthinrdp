@@ -122,7 +122,33 @@ pin_ok(){
 # the settings screen of ui.py (form): sections, and per field KEY type label value choices hint (tab separated)
 spec_sec(){ printf 'S\t%s\n' "$1"; }
 spec_fld(){ local t=$'\t'; printf 'F\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4//$t/ }" "$5" "$6"; }
+# a button in a section that tries the values of some fields before Save, its answer under it: ACTION (one ui.py knows),
+# its label, the keys of the fields it reads (comma separated), the text while it works
+spec_act(){ printf 'A\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4"; }
 # the choices of a field from two arrays (values, labels): "value=label|..."
+# The Screens button of the sign-in screen (#281): with two monitors or more, SCREENS_BUTTON on, and neither the main
+# screen nor the order set by the management folder (those change only there, or with the PIN in the settings)
+screens_offered(){ [ "$(cfg SCREENS_BUTTON)" = on ] && [ "$(xr_conn | grep -c .)" -ge 2 ] &&
+  ! grep -qsE '^[[:space:]]*DISPLAY_(PRIMARY|ORDER)[[:space:]]*=' "$OTR_LIB"/central-*.conf; }
+# its page: each screen with a picture shows its number; the main one and the order saved without the PIN
+# (save-config.sh takes these two keys so while SCREENS_BUTTON is on), then laid out at once
+screens_page(){ local l g="" n=0 pri ord out
+  while IFS= read -r l; do [ -n "$l" ] || continue; n=$((n + 1)); [[ $l == *' '* ]] && g+="${g:+;}$n ${l#* }"; done <<< "$(xr_conn)"
+  cfgv pri DISPLAY_PRIMARY; cfgv ord DISPLAY_ORDER
+  out=$(ui screens --heading="$L_SCREENS" --text="$L_SCREENS_TEXT" --screens="$g" --primary="$pri" --default="$ord" \
+        --t-main="$L_Label_DISPLAY_PRIMARY" --t-order="$L_Label_DISPLAY_ORDER" --t-auto="$L_AUTOMATIC" \
+        --t-save="$L_SAVE" --t-close="$L_CANCEL") || return 0
+  [ "$out" = "$pri|$ord" ] && return 0
+  if save_keys "DISPLAY_PRIMARY=${out%%|*}" "DISPLAY_ORDER=${out#*|}"; then
+    ev "screens chosen on the sign-in screen: main ${out%%|*}, order ${out#*|}"
+    display_apply
+  else
+    ui message --icon=error --heading="$(plain "$L_INVALID")" --text="$(plain "$SAVE_MSG")" --button="$L_OK:0" --primary=0 >/dev/null
+  fi; }
+# the orders of N screens from left to right (#281): 2,1,3 ... every one, up to 4 screens (24)
+screen_orders(){ local pre=$1 rest=$2 i
+  [ -n "$rest" ] || { local o=""; for ((i = 0; i < ${#pre}; i++)); do o+="${o:+,}${pre:i:1}"; done; echo "$o"; return; }
+  for ((i = 0; i < ${#rest}; i++)); do screen_orders "$pre${rest:i:1}" "${rest:0:i}${rest:i+1}"; done; }
 spec_chs(){ local -n vs=$1 ls=$2; local i o=""; for i in "${!vs[@]}"; do o+="${o:+|}${vs[$i]}=${ls[$i]}"; done; printf '%s' "$o"; }
 # Reads the values of settings_dialog (bash: the caller's locals are visible here)
 settings_spec(){
@@ -154,6 +180,9 @@ settings_spec(){
   spec_fld DISPLAY_SCALE choice "$L_F_SCALE" "$dsc" "$(spec_chs SCV SCL)" "$L_H_SCALE"
   spec_fld MULTIMON choice "$L_F_MULTIMON" "$mm" "$(spec_chs MMV MML)" "$L_H_MULTIMON"
   spec_fld DISPLAY_MAX_BPC choice "$L_F_BPC" "$bpc" "$(spec_chs BPCV BPCL)" "$L_H_BPC"
+  spec_fld DISPLAY_PRIMARY choice "$L_Label_DISPLAY_PRIMARY" "$dpri" "$(spec_chs PRIV PRIL)" "$L_Help_DISPLAY_PRIMARY"
+  spec_fld DISPLAY_ORDER choice "$L_Label_DISPLAY_ORDER" "$dord" "$(spec_chs ORDV ORDL)" "$L_Help_DISPLAY_ORDER"
+  spec_fld SCREENS_BUTTON choice "$L_Label_SCREENS_BUTTON" "$sbtn" "$(spec_chs ONV ONL)" "$L_Help_SCREENS_BUTTON"
   spec_sec "$L_SEC_NETWORK"
   spec_fld NETMODE choice "$L_SEC_NETWORK" "$nm" "$(spec_chs NETV NETL)" "$L_H_NETWORK"
   spec_fld IPADDR text "$L_F_IP" "$ip" "" "$L_H_IP"
@@ -211,6 +240,7 @@ settings_spec(){
   spec_fld MGMT_SHARE text "$L_F_SHARE" "$share" "" "$L_H_SHARE"
   spec_fld MGMT_USER text "$L_F_MGMTUSER" "$mu" "" "$L_H_MGMTUSER"
   spec_fld MGMT_PASSWORD password "$L_F_MGMTPW" "" "" "$L_H_MGMTPW"
+  spec_act share-test "$L_SHARE_TEST" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN "$L_SHARE_TESTING"
   spec_fld SECURITY_UPDATES choice "$L_F_UPDATES" "$su" "$(spec_chs ONV ONL)" "$L_H_UPDATES"
   spec_fld LANGUAGE choice "$L_F_LANGUAGE" "$ln" "$(spec_chs LNV LNL)" "$L_H_LANGUAGE"
   spec_fld KEYBOARD choice "$L_F_KEYBOARD" "$kb" "$(spec_chs KBV KBL)" "$L_H_KEYBOARD"
@@ -234,6 +264,7 @@ settings_read(){
       EAP_CA) eca=$v ;; EAP_SERVER_NAME) esn=$v ;;
       SETUP) kind=$v ;; REMEMBER_PASSWORD) rem=$v ;; WAKE_MAC) wmac=$v ;; CONNECTIONS) conns=$v ;; VPN) vpn=$v ;; BROWSER) bro=$v ;;
       DISPLAY_RESOLUTION) dres=$v ;; DISPLAY_SCALE) dsc=$v ;; MULTIMON) mm=$v ;; DISPLAY_MAX_BPC) bpc=$v ;; KEYBOARD) kb=$v ;;
+      DISPLAY_PRIMARY) dpri=$v ;; DISPLAY_ORDER) dord=$v ;; SCREENS_BUTTON) sbtn=$v ;;
     esac
   done <<< "$1"
 }
@@ -336,6 +367,15 @@ settings_dialog(){
   local -a BPCV=(8 auto 10 12 16) BPCL=("$L_BPC_8" "$L_BPC_AUTO" 10 12 16)
   cfgv dres DISPLAY_RESOLUTION; cfgv dsc DISPLAY_SCALE; cfgv mm MULTIMON; cfgv bpc DISPLAY_MAX_BPC
   XRC=$(xrandr --current 2>/dev/null); xr_scan; o0=${XR_OUT[0]-}
+  # the screens by number (#281): the main one and the orders of the screens connected now, and the values set even
+  # when fewer are connected
+  local dpri dord sbtn n; local -a PRIV=(auto) PRIL=("$L_AUTOMATIC") ORDV=("") ORDL=("$L_AUTOMATIC")
+  cfgv dpri DISPLAY_PRIMARY; cfgv dord DISPLAY_ORDER; cfgv sbtn SCREENS_BUTTON
+  n=$(xr_conn | grep -c .); (( n > 4 )) && n=4
+  for ((o = 1; o <= n; o++)); do PRIV+=("$o"); PRIL+=("$o"); done
+  [[ " ${PRIV[*]} " == *" $dpri "* ]] || { PRIV+=("$dpri"); PRIL+=("$dpri"); }
+  (( n > 1 )) && for o in $(screen_orders "" "$(seq -s "" "$n")"); do ORDV+=("$o"); ORDL+=("${o//,/ → }"); done
+  [ -z "$dord" ] || [[ " ${ORDV[*]} " == *" $dord "* ]] || { ORDV+=("$dord"); ORDL+=("${dord//,/ → }"); }
   # the preferred mode of the monitor (+ in the list of xrandr) is its native resolution
   pm=$(xr | awk -v o="$o0" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f && /\+/ {print $1; exit}')
   if [ -n "$pm" ]; then printf -v o "$L_RES_NATIVE" "$pm"; RESL=("$o"); else RESL=("$L_RES_NATIVE_PLAIN"); fi
@@ -365,6 +405,7 @@ settings_dialog(){
       "WIFI=$wf" "WIFI_SSID=$ws" "WIFI_SECURITY=$wsec" "DOT1X=$d1x" "EAP_IDENTITY=$eid" "EAP_ANONYMOUS=$ean" \
       "EAP_CA=$eca" "EAP_SERVER_NAME=$esn" "SETUP=$kind" "REMEMBER_PASSWORD=$rem" "WAKE_MAC=$wmac" \
       "CONNECTIONS=$conns" "VPN=$vpn" "BROWSER=$bro" "DISPLAY_RESOLUTION=$dres" "DISPLAY_SCALE=$dsc" "MULTIMON=$mm" "DISPLAY_MAX_BPC=$bpc" \
+      "DISPLAY_PRIMARY=$dpri" "DISPLAY_ORDER=$dord" "SCREENS_BUTTON=$sbtn" \
       "KEYBOARD=$(kbd_saved "$kb" "$kb0" "$ln")")
     [ -n "$wp" ] && kv+=("WIFI_PSK=$wp")
     [ -n "$mp" ] && kv+=("MGMT_PASSWORD=$mp")

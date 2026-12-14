@@ -151,7 +151,7 @@ conn_stopped(){ [ -f "$OTR_KRUN/kiosk.cancel" ] || [ -f "$OTR_KRUN/kiosk.timeout
 # 134 = a value FreeRDP cannot be given (a line break in the password), as a password refused.
 connect(){
   frdp_caps; local CAMID=${CAMID-$(cam_id)}
-  local srv=$3 v a b auth m loc pin="" pinsrv="" usb card snd=/sound:sys:alsa dev i=1 rc
+  local srv=$3 v a b auth m loc pin="" pinsrv="" usb snd=/sound:sys:alsa dev i=1 rc
   local -a o extra held DRIVES all
   # webcams and sound devices back to their drivers, never while a FreeRDP of this kiosk holds them
   pgrep -u "$UID" -x xfreerdp3 >/dev/null || usb_reclaim "$RECLAIMED" "$HASCAM"
@@ -235,13 +235,12 @@ connect(){
   cfgv m USB_MODE; cfgv loc USB_LOCAL
   DRIVES=(/drive:hotplug,'*'); [ "$m" = list ] && [ -z "$loc" ] && DRIVES=()
   [ -n "$(touch_ids)" ] && o+=(+multitouch)
-  # microphone and speaker: those of a USB headset, speakerphone or webcam when there is one, else the built-in
-  # ones (see HASCAM); plughw converts to the rate and channels the session asks for. The speaker on otrcard:
-  # FreeRDP opens the mixer of the same device name, and with plughw ("Invalid CTL") it gave up the sound entirely:
-  # no USB speaker ever played (Jabra SPEAK 510, Discussions #3). otrcard (/etc/alsa/conf.d): plughw with a mixer
-  if card=$(usb_sound_card c "$usb"); then o+=(/microphone:sys:alsa,dev:plughw:CARD="$card"); ev "microphone: USB ($card)"
-  else o+=(/microphone:sys:alsa); fi
-  card=$(usb_sound_card p "$usb") && { snd=/sound:sys:alsa,dev:otrcard:CARD="$card"; ev "speaker: USB ($card)"; }
+  # microphone and speaker (#282): the default of ALSA, which is PipeWire (pipewire-alsa). WirePlumber makes a USB
+  # headset, speakerphone or webcam microphone the default as soon as it is plugged in and the built-in ones again when
+  # it is unplugged (/etc/wireplumber/wireplumber.conf.d/91-openthinrdp-usb-first.conf), and the sound of the session
+  # follows without reconnecting; Bluetooth headsets the same way. Until 0.4.4 the USB card was chosen when
+  # connecting, and one plugged in later reached Windows only at the next connection. The devices in use, in the events
+  o+=(/microphone:sys:alsa); ev "sound: $(audio_defaults)"
   # the camera channel with its options (CAMERA_H264, CAMERA_HWACCEL, CAMERA_MAX): a FreeRDP without them ignores them
   if [ "$HASCAM" = 1 ]; then cfgv a CAMERA_H264; cfgv b CAMERA_HWACCEL; o+=("/dvc:rdpecam,h264:$a,hwaccel:$b,maxres:$(cam_maxres)"); fi
   # the USB devices passed whole wait for the desktop (usb-hold.sh): a device that hangs while Windows starts it

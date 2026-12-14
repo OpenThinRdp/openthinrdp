@@ -179,6 +179,17 @@ H_DAYS = 1 = Montag ... 7 = Sonntag, z. B. 12345 = Werktage.
 H_SHARE = \\server\freigabe, wohin dieses Gerät seinen Status meldet und woher es die zentralen Einstellungen liest. Leer bei einem Domänenkonto: der Ordner, den der Manager für dieses Konto in der Domäne festlegt.
 H_MGMTUSER = Konto für den Verwaltungsordner, z. B. EXAMPLE\svc-thinclients.
 H_MGMTPW = Leer = das gespeicherte behalten.
+SHARE_TEST = Testen
+SHARE_TESTING = Ordner wird getestet...
+SHARE_TEST_OK = OK: Der Ordner antwortet und dieses Konto kann ihn lesen.
+SHARE_TEST_NOCONFIG = Der Ordner antwortet und dieses Konto kann ihn lesen, aber er hat keinen Ordner config: Ist es der Verwaltungsordner des Managers?
+SHARE_TEST_NONE = Zuerst den Ordner eingeben, als \\server\freigabe.
+SHARE_TEST_NOACCOUNT = Zuerst Benutzer und Kennwort des Kontos eingeben.
+SHARE_TEST_AUTH = Abgelehnt: Benutzer oder Kennwort ist falsch, oder dieses Konto darf den Ordner nicht lesen.
+SHARE_TEST_PATH = Der Server antwortet, aber diesen Ordner gibt es dort nicht.
+SHARE_TEST_NAME = Der Name des Servers wird nicht gefunden: den Namen prüfen oder seine Adresse verwenden.
+SHARE_TEST_HOST = Der Server antwortet nicht (aus, anderes Netz oder eine Firewall).
+SHARE_TEST_OTHER = Nicht gelesen: %s
 H_UPDATES = Debian-Sicherheitsupdates, nachts installiert.
 H_LANGUAGE = Sprache der Bildschirme dieses Geräts.
 H_KEYBOARD = Tastaturlayout dieses Geräts, für die Anmeldung und die Sitzungen. Ohne Auswahl hier oder im Manager folgt es der Sprache.
@@ -280,6 +291,7 @@ BAD_EAP_CA = 802.1X-Zertifizierungsstelle ungültig: system oder der Name einer 
 BAD_EAP_SERVER = 802.1X-Servername ungültig:
 BAD_NOWPA_8021X = 802.1X: Das Paket wpasupplicant fehlt
 BAD_SHARE = Verwaltungsordner ungültig (z. B. \\fileserver\thinclients)
+BAD_ORDER = Reihenfolge der Bildschirme ungültig: ihre Nummern von links nach rechts, z. B. 2,1
 BAD_UPDATE_SHARE = Updates aus dem Verwaltungsordner, aber es ist kein Verwaltungsordner eingestellt
 BAD_UPDATE_GITHUB = GitHub-Repository für Updates ungültig (owner/repository)
 BAD_UPDATE_TO = Update-Version ungültig: latest oder eine Version wie 0.2.0
@@ -308,6 +320,7 @@ BAD_PIN = SETTINGS_PIN_SHA256: 64 Hexadezimalzeichen oder leer
 BAD_PIN_NEEDED = Die PIN der Einstellungen fehlt oder ist falsch: nichts wurde gespeichert
 BAD_PIN_LOCKED = Zu viele falsche PINs: in einer Minute erneut versuchen
 BAD_CENTRAL_LOCKED = Vom Verwaltungsordner festgelegt, auf dem Gerät nicht geändert: %s
+PENDING_FOR_MANAGER = Vom Verwaltungsordner gesetzt und hier mit der PIN geändert: Der Manager schreibt es in die Datei dieses Geräts (nie für den Standort oder eine Gruppe): %s
 TEST = Hardwaretest
 TEST_RUN = Hardware und Netzwerk werden getestet: einige Sekunden...
 TEST_TEXT = Was OpenThinRDP auf diesem Gerät findet. Nichts im Bericht identifiziert das Gerät oder das Netzwerk.
@@ -414,6 +427,10 @@ F_BPC = Farbtiefe
 H_BPC = Bits pro Farbe zu den Monitoren. 8 funktioniert mit jedem Monitor und Adapter, und der Remotedesktop sendet nie mehr. Automatisch = was der Grafiktreiber wählt, ab dem nächsten Start.
 BPC_8 = 8 Bit (empfohlen)
 BPC_AUTO = Automatisch (Grafiktreiber)
+SCREENS = Bildschirme
+SCREENS_TEXT = Jeder Bildschirm zeigt seine Nummer. Wählen Sie den Hauptbildschirm, auf dem Windows die Taskleiste anzeigt, und ihre Reihenfolge von links nach rechts.
+AUTOMATIC = Automatisch
+CAM_RECONNECT = Webcam angeschlossen oder getrennt: die Sitzung wird neu verbunden, damit Windows sie sieht. Ihre Programme bleiben geöffnet.
 BAD_RESOLUTION = Auflösung ungültig (native oder Breite x Höhe wie 1920x1080)
 F_ANON = Anonyme Daten für das Projekt
 H_ANON = Vollständig: einmal pro Woche Modell, Prozessor, Arbeitsspeicher und Versionen, wie das Gerät eingerichtet ist und genutzt wird, wie schnell es sich anmeldet; Fehler, sobald sie auftreten. Nur Fehler: nur was schiefging, sobald es auftritt. Aus: nichts. Nie Namen, Adressen, Benutzer, Server oder Eingaben. Die vollständige Liste: openthinrdp.github.io/privacy.html
@@ -477,6 +494,7 @@ ValPinSet = (PIN gesetzt)
 MarkSaved = (gespeichert)
 MarkSet = (gesetzt)
 StatusRenamed =    -   Umbenennung abgeschlossen: {0}
+PendingTaken = Am Gerät mit der PIN geändert, in seine eigene Datei geschrieben: {0}
 IgnoredKeysDevice = {0}.conf enthält Schlüssel, die die Geräte ignorieren: {1}
 IgnoredKeysCommon = common.conf enthält Schlüssel, die die Geräte dort ignorieren: {0}
 SavedDevice = {0} gespeichert - das Gerät übernimmt es innerhalb von 5 Minuten (Ergebnis in der Spalte {1}).
@@ -737,6 +755,12 @@ Label_DISPLAY_SCALE = Bildschirmskalierung
 Help_DISPLAY_SCALE = Größe von Text und Schaltflächen auf dem Gerät, auf der Webseite und im Remotedesktop (Windows erhält sie als Anzeigeskalierung). auto = 200 auf einem 4K-Monitor, sonst 100. Seit 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits pro Farbe
 Help_DISPLAY_MAX_BPC = Höchstens so viele Bits pro Farbe auf dem Kabel jedes Monitors ("max bpc" des Grafiktreibers). 8 = funktioniert mit jedem Monitor und Adapter, und der Remotedesktop sendet nie mehr; auto = was der Treiber wählt, ab dem nächsten Start; oder 10, 12, 16. Seit 0.4.5.
+Label_DISPLAY_PRIMARY = Hauptbildschirm
+Help_DISPLAY_PRIMARY = Die Nummer des Bildschirms, auf dem Windows die Taskleiste anzeigt (die Schaltfläche Bildschirme der Anmeldeseite zeigt jede Nummer). auto = wie der Grafiktreiber wählt.
+Label_DISPLAY_ORDER = Bildschirme von links nach rechts
+Help_DISPLAY_ORDER = Die Nummern der Bildschirme von links nach rechts, z. B. 2,1 oder 2,1,3. Leer = in der Reihenfolge der Videoausgänge.
+Label_SCREENS_BUTTON = Schaltfläche Bildschirme
+Help_SCREENS_BUTTON = on = ab zwei Monitoren hat die Anmeldeseite eine Schaltfläche Bildschirme: dort kann jeder den Hauptbildschirm und die Reihenfolge wählen, ohne PIN. off = nur in den Einstellungen.
 Label_RDP_EXTRA = Zusätzliche FreeRDP-Optionen
 Help_RDP_EXTRA = Werden unverändert an xfreerdp3 angehängt (für Fortgeschrittene). Nur Buchstaben, Ziffern, Leerzeichen und / : + , . _ = # -.
 Label_SESSION_THRESHOLD = Sitzungsschwelle (s)

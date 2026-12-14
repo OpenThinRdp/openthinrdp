@@ -66,7 +66,30 @@ ok "kiosk with central settings: a key of the folder not changed, said" 'asK $OT
 ok "kiosk with central settings: the management folder, the updates, SSH, the PIN, the name refused even when the folder does not set them" 'o=$(asK $OTR/save-config.sh $(kf "MGMT_SHARE=//evil.example.test/share\nUPDATE_FROM=off\nSSH=on\nSETTINGS_PIN_SHA256=$(printf 1 | sha256sum | cut -c1-64)\nHOSTNAME=another1\n")); echo "$o" | grep -q "MGMT_SHARE" && echo "$o" | grep -q "UPDATE_FROM" && echo "$o" | grep -q "SSH" && echo "$o" | grep -q "SETTINGS_PIN_SHA256" && echo "$o" | grep -q "HOSTNAME" && [ -z "$(cfg MGMT_SHARE)" ] && [ "$(cfg SSH)" != on ]'
 ok "kiosk with central settings: the rest saved, the keys of the folder sent back unchanged too (the dialog sends every field)" 'asK $OTR/save-config.sh $(kf "BROKER=central.example.test\nTITLE=desk\nHOSTNAME=$(hostname)\n") >/dev/null && [ "$(cfg TITLE)" = desk ]'
 ok "root with central settings: unchanged (central-apply.sh writes the folder's values)" 'printf "BROKER=other.example.test\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null && [ "$(cfg BROKER)" = other.example.test ]'
-rm -f $OTR_LIB/central-common.conf; : > $OTR_CONF
+# with a settings PIN (#280): who has it changes on the device what the folder sets, and it stays until the manager wrote it
+# into the file of this device; KSEC and the passwords stay refused
+printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; rm -f $OTR_LIB/pin-fails $OTR_LIB/local-pending.conf
+printf 'BROKER=central.example.test\nTITLE=Site\n' > $OTR_LIB/central-common.conf; $OTR/central-apply.sh
+o=$(asK $OTR/save-config.sh $(kf "BROKER=pin.example.test\nSETTINGS_PIN=1234\n"))
+ok "kiosk with a PIN and central settings: a key of the folder changed and kept for the manager, said; its key in the status" '[ "$(cfg BROKER)" = pin.example.test ] && grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf && [ "$(stat -c %a $OTR_LIB/local-pending.conf)" = 600 ] && grep -qF "NOTE: $(printf "$(otr_lang_load $OTR/lang/en.txt; echo "$L_PENDING_FOR_MANAGER")" BROKER)" <<< "$o" && grep -q "settings changed with the PIN over the management folder, kept for the file of this device in the folder: BROKER" $OTR_EVENTS && grep -q "^  echo \"LOCAL_PENDING=" $OTR/lib/report-status.sh'
+$OTR/central-apply.sh
+ok "central-apply.sh: a value changed with the PIN is not put back while the file of the device does not have it yet" '[ "$(cfg BROKER)" = pin.example.test ] && grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf'
+printf 'BROKER=pin.example.test\n' > $OTR_LIB/central-host.conf; $OTR/central-apply.sh
+ok "central-apply.sh: once the file of the device has it, it is no longer pending (the folder decides again)" '[ "$(cfg BROKER)" = pin.example.test ] && [ ! -e $OTR_LIB/local-pending.conf ] && grep -q "settings changed with the PIN: BROKER is now in the file of this device" $OTR_EVENTS'
+o=$(asK $OTR/save-config.sh $(kf "MGMT_SHARE=//evil.example.test/share\nSETTINGS_PIN=1234\n"))
+ok "kiosk with a PIN and central settings: the keys that decide who runs the device still refused, nothing pending" 'grep -q "Set by the management folder, not changed on the device: MGMT_SHARE" <<< "$o" && [ ! -e $OTR_LIB/local-pending.conf ]'
+# the Screens button of the sign-in screen (#281): the main screen and the order without the PIN while SCREENS_BUTTON is
+# on, nothing else with them; not when the folder sets them (refused, never kept for the manager without the PIN)
+rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf $OTR_LIB/central-managed $OTR_LIB/pin-fails $OTR_LIB/local-pending.conf
+printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; : > $OTR_CONF
+asK $OTR/save-config.sh $(kf "DISPLAY_ORDER=2,1\nDISPLAY_PRIMARY=2\n") >/dev/null; r1=$?
+asK $OTR/save-config.sh $(kf "DISPLAY_ORDER=1,2\nTITLE=x\n") >/dev/null; r2=$?
+ok "Screens button: main screen and order saved without the PIN, anything else with them still needs it" '[ $r1 = 0 ] && [ "$(cfg DISPLAY_ORDER)" = 2,1 ] && [ "$(cfg DISPLAY_PRIMARY)" = 2 ] && [ $r2 != 0 ] && [ "$(cfg TITLE)" != x ]'
+printf 'SCREENS_BUTTON=off\n' >> $OTR_SITE; asK $OTR/save-config.sh $(kf "DISPLAY_PRIMARY=1\n") >/dev/null; r3=$?
+printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; printf 'DISPLAY_ORDER=1,2\n' > $OTR_LIB/central-common.conf; $OTR/central-apply.sh
+o=$(asK $OTR/save-config.sh $(kf "DISPLAY_ORDER=2,1\n")); r4=$?
+ok "Screens button: off = the PIN again; set by the folder = refused without the PIN, nothing kept for the manager" '[ $r3 != 0 ] && [ "$(cfg DISPLAY_PRIMARY)" = 2 ] && [ $r4 != 0 ] && [ "$(cfg DISPLAY_ORDER)" = 1,2 ] && [ ! -e $OTR_LIB/local-pending.conf ]'
+rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf $OTR_LIB/central-managed $OTR_LIB/pin-fails; : > $OTR_SITE; : > $OTR_CONF
 # the other scripts of the kiosk in sudoers
 ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a minute" 'rm -rf $OTR_LIB/diag; asK $OTR/diag-bundle.sh requested >/dev/null; asK $OTR/diag-bundle.sh device >/dev/null; [ $(ls $OTR_LIB/diag/*-device.tar.gz 2>/dev/null | wc -l) = 1 ] && ! ls $OTR_LIB/diag/*-requested.tar.gz >/dev/null 2>&1'
 rm -rf $OTR_LIB/diag
@@ -79,6 +102,7 @@ ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi
 ok "schema: every message named is a text of the device, every pattern kind has its pattern" '( for m in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ {print \$3}" $SCH | sort -u) $(sed -n "s/^\[\([A-Za-z_]*\)\]$/\1/p" $SCH | grep -vx -- -); do grep -q "^$m = " $OTR/lang/en.txt || { echo "no $m"; exit 1; }; done; for p in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ && \$2 !~ /^(int|text)\$/ {sub(/\\?\$/, \"\", \$2); print \$2}" $SCH | sort -u); do grep -q "^@$p " $SCH || { echo "no @$p"; exit 1; }; done )'
 ok "schema: the 802.1X identity and the times of the jobs use the same patterns as the schema" '[ "$(sed -n "s/^@eapid *//p" $SCH)" = "$(sed -n "s/^EAP_IDRE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/lib/eap.sh)" ] && [ "$(sed -n "s/^@time *//p" $SCH)" = "$(sed -n "s/^TIMERE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/schedule.sh)" ]'
 ok "schema: on/off and the anonymous data as the device reads them at run time (onoff, anon_level)" '( for v in on yes true 1 si sì attivo acceso ON off no x ""; do printf "SSH=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH=//p")" = "$(case "$(echo "$v" | tr A-Z a-z)" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac)" ] || exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full x; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(anon_level "$v")" ] || exit 1; done )'
+ok "schema: &fixed lists only keys of the settings, every key of the management folder and of who controls the device among them" '( F=$(sed -n "s/^&fixed //p" $SCH | tr " " "\n"); for k in $F; do { grep -q "^$k " $SCH || cfg_keys | grep -qx $k || [[ $k == *_PASSWORD ]]; } || { echo "not a key: $k"; exit 1; }; done; for k in MGMT_SHARE MGMT_PASSWORD CONFIG_SIGNED UPDATE_KEY SETTINGS_PIN_SHA256 SSH DEVICE_GROUP HOSTNAME; do echo "$F" | grep -qx $k || { echo "missing: $k"; exit 1; }; done; ! grep -q "^KSEC=\"" $OTR/save-config.sh )'
 ok "schema: without the file nothing is saved" '( mv $SCH $SCH.away; printf "TITLE=no-schema\n" > "$T"; o=$($OTR/save-config.sh "$T"); r=$?; mv $SCH.away $SCH; [ $r != 0 ] && echo "$o" | grep -q "settings.schema missing" && [ "$(cfg TITLE)" != no-schema ] )'
 # docs/configuration.md: every key in a table, with the default of defaults.conf when the row is about one key
 docrow(){ awk -F'|' -v k="\`$1\`" '/^\| `/ && index($2, k) { print; exit }' /src/docs/configuration.md; }

@@ -179,6 +179,17 @@ H_DAYS = 1 = 周一 … 7 = 周日，例如 12345 = 工作日。
 H_SHARE = \\server\share：本机在此发送状态并读取集中设置。使用域账户时留空：使用管理器为该账户指定的域内目录。
 H_MGMTUSER = 管理共享目录的账户，例如 EXAMPLE\svc-thinclients。
 H_MGMTPW = 留空 = 保留已保存的密码。
+SHARE_TEST = 测试
+SHARE_TESTING = 正在测试文件夹...
+SHARE_TEST_OK = 正常：文件夹有响应，此账户可以读取。
+SHARE_TEST_NOCONFIG = 文件夹有响应，此账户可以读取，但其中没有 config 文件夹：这是管理器的管理文件夹吗？
+SHARE_TEST_NONE = 请先输入文件夹，格式为 \\服务器\共享。
+SHARE_TEST_NOACCOUNT = 请先输入账户的用户名和密码。
+SHARE_TEST_AUTH = 被拒绝：用户名或密码错误，或此账户无权读取该文件夹。
+SHARE_TEST_PATH = 服务器有响应，但该文件夹不存在。
+SHARE_TEST_NAME = 找不到服务器名称：请检查名称，或改用其地址。
+SHARE_TEST_HOST = 服务器无响应（已关机、不同网络或防火墙）。
+SHARE_TEST_OTHER = 未能读取：%s
 H_UPDATES = Debian 安全更新，夜间安装。
 H_LANGUAGE = 本机各界面的语言。
 H_KEYBOARD = 本机的键盘布局，用于登录界面和会话。未在此处或管理器中选择时，跟随语言。
@@ -280,6 +291,7 @@ BAD_EAP_CA = 802.1X 证书机构无效：system，或 /etc/openthinrdp/ca 下某
 BAD_EAP_SERVER = 802.1X 服务器名称无效：
 BAD_NOWPA_8021X = 802.1X：缺少 wpasupplicant 软件包
 BAD_SHARE = 管理共享目录无效（例如 \\fileserver\thinclients）
+BAD_ORDER = 屏幕顺序无效：从左到右的编号，例如 2,1
 BAD_UPDATE_SHARE = 更新来自管理共享目录，但未设置管理共享目录
 BAD_UPDATE_GITHUB = 更新的 GitHub 仓库无效（owner/repository）
 BAD_UPDATE_TO = 更新的版本无效：latest，或形如 0.2.0 的版本号
@@ -308,6 +320,7 @@ BAD_PIN = SETTINGS_PIN_SHA256：64 个十六进制字符或留空
 BAD_PIN_NEEDED = 设置的 PIN 缺失或错误：未保存任何内容
 BAD_PIN_LOCKED = PIN 错误次数过多：请一分钟后再试
 BAD_CENTRAL_LOCKED = 由管理文件夹设定，未在设备上更改：%s
+PENDING_FOR_MANAGER = 由管理文件夹设置，并在此处用 PIN 更改：管理器会将其写入此设备的文件（从不写入站点或组）：%s
 TEST = 硬件测试
 TEST_RUN = 正在测试硬件和网络：需要几秒钟…
 TEST_TEXT = OpenThinRDP 在本机发现的情况。报告中不含任何可识别本机或网络的信息。
@@ -414,6 +427,10 @@ F_BPC = 色深
 H_BPC = 发送到显示器的每种颜色位数。8 适用于所有显示器和转接器，远程桌面从不发送更多。自动 = 由显卡驱动选择，下次启动起生效。
 BPC_8 = 8 位（推荐）
 BPC_AUTO = 自动（显卡驱动）
+SCREENS = 屏幕
+SCREENS_TEXT = 每个屏幕显示其编号。选择主屏幕（Windows 在其上显示任务栏）以及它们从左到右的顺序。
+AUTOMATIC = 自动
+CAM_RECONNECT = 已插入或拔出网络摄像头：正在重新连接会话以便 Windows 识别。您的程序保持打开。
 BAD_RESOLUTION = 分辨率无效（原生，或 1920x1080 之类的宽x高）
 F_ANON = 项目的匿名数据
 H_ANON = 完全：每周一次上报型号、处理器、内存和版本、设备的设置与使用方式以及登录速度；出错情况一发生就上报。仅错误：只上报出错情况，一发生就上报。关闭：不上报。绝不上报名称、地址、用户、服务器或任何输入内容。完整列表：openthinrdp.github.io/privacy.html
@@ -477,6 +494,7 @@ ValPinSet = （已设置 PIN）
 MarkSaved = （已保存）
 MarkSet = （已设置）
 StatusRenamed =    -   重命名完成：{0}
+PendingTaken = 已在设备上用 PIN 更改，写入其自己的文件：{0}
 IgnoredKeysDevice = {0}.conf 包含设备会忽略的键：{1}
 IgnoredKeysCommon = common.conf 包含设备在其中会忽略的键：{0}
 SavedDevice = 已保存 {0} - 设备将在 5 分钟内应用（结果见 {1} 列）。
@@ -737,6 +755,12 @@ Label_DISPLAY_SCALE = 屏幕缩放
 Help_DISPLAY_SCALE = 设备上、网页中和远程桌面中文字与按钮的大小（Windows 将其作为显示缩放）。auto = 4K 显示器上 200，其余 100。自 0.3.2 起。
 Label_DISPLAY_MAX_BPC = 每色位数
 Help_DISPLAY_MAX_BPC = 每台显示器线缆上每种颜色的最大位数（显卡驱动的 "max bpc"）。8 = 适用于所有显示器和转接器，远程桌面从不发送更多；auto = 由驱动选择，下次启动起生效；或 10、12、16。自 0.4.5 起。
+Label_DISPLAY_PRIMARY = 主屏幕
+Help_DISPLAY_PRIMARY = Windows 显示任务栏的屏幕编号（登录界面的“屏幕”按钮会显示每个编号）。auto = 由显卡驱动决定。
+Label_DISPLAY_ORDER = 屏幕从左到右
+Help_DISPLAY_ORDER = 屏幕从左到右的编号，例如 2,1 或 2,1,3。留空 = 按视频输出的顺序。
+Label_SCREENS_BUTTON = “屏幕”按钮
+Help_SCREENS_BUTTON = on = 连接两台或更多显示器时，登录界面有“屏幕”按钮：任何人都可在此选择主屏幕及其顺序，无需 PIN。off = 仅在设置中。
 Label_RDP_EXTRA = FreeRDP 附加选项
 Help_RDP_EXTRA = 按原样附加到 xfreerdp3（高级）。只能有字母、数字、空格和 / : + , . _ = # -。
 Label_SESSION_THRESHOLD = 会话阈值（秒）

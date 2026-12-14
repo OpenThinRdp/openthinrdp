@@ -68,6 +68,9 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "SOFTWARE=$(cat "$OTR/VERSION" 2>/dev/null)"
   echo "UPDATE_VERSION=$(cat "$OTR_LIB/update-version" 2>/dev/null || echo none)"
   echo "CENTRAL_CONFIG=$(cat "$OTR_LIB/central-status" 2>/dev/null || echo 'never read')"
+  # settings changed here with the PIN over the management folder (#280): the keys only; the manager reads their values
+  # from the device itself over SSH, never from this file (any device of the folder could write one in its name)
+  echo "LOCAL_PENDING=$(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$OTR_LIB/local-pending.conf" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
   echo "UPDATE_FROM=$(cfg UPDATE_FROM)"
   # which signatures the updates from the folder need, and the site key this device has (its fingerprint): the
   # manager shows which devices have not got the site key yet

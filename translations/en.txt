@@ -179,6 +179,17 @@ H_DAYS = 1 = Monday ... 7 = Sunday, e.g. 12345 = working days.
 H_SHARE = \\server\share where this device sends its status and reads the central settings. Empty with a domain account: the folder the manager names for that account in the domain.
 H_MGMTUSER = Account of the management folder, e.g. EXAMPLE\svc-thinclients.
 H_MGMTPW = Empty = keep the saved one.
+SHARE_TEST = Test
+SHARE_TESTING = Testing the folder...
+SHARE_TEST_OK = OK: the folder answers and this account reads it.
+SHARE_TEST_NOCONFIG = The folder answers and this account reads it, but it has no config folder: is it the management folder of the manager?
+SHARE_TEST_NONE = Type the folder first, as \\server\share.
+SHARE_TEST_NOACCOUNT = Type the user and the password of the account first.
+SHARE_TEST_AUTH = Refused: the user or the password is wrong, or this account may not read the folder.
+SHARE_TEST_PATH = The server answers, but this folder does not exist on it.
+SHARE_TEST_NAME = The name of the server is not found: check its name, or use its address.
+SHARE_TEST_HOST = The server does not answer (off, another network, or a firewall).
+SHARE_TEST_OTHER = Not read: %s
 H_UPDATES = Debian security updates, installed at night.
 H_LANGUAGE = Language of the screens of this device.
 H_KEYBOARD = Keyboard layout of this device, for the sign-in screen and the sessions. Unless chosen here or in the manager it follows the language.
@@ -280,6 +291,7 @@ BAD_EAP_CA = 802.1X authority not valid: system, or the name of a .crt file in /
 BAD_EAP_SERVER = 802.1X server name not valid:
 BAD_NOWPA_8021X = 802.1X: the wpasupplicant package is missing
 BAD_SHARE = Management folder not valid (e.g. \\fileserver\thinclients)
+BAD_ORDER = Order of the screens not valid: their numbers from left to right, e.g. 2,1
 BAD_UPDATE_SHARE = Updates from the management folder, but no management folder is set
 BAD_UPDATE_GITHUB = GitHub repository of the updates not valid (owner/repository)
 BAD_UPDATE_TO = Version of the updates not valid: latest, or a version such as 0.2.0
@@ -308,6 +320,7 @@ BAD_PIN = SETTINGS_PIN_SHA256: 64 hexadecimal characters or empty
 BAD_PIN_NEEDED = The PIN of the settings is missing or wrong: nothing was saved
 BAD_PIN_LOCKED = Too many wrong PINs: try again in a minute
 BAD_CENTRAL_LOCKED = Set by the management folder, not changed on the device: %s
+PENDING_FOR_MANAGER = Set by the management folder and changed here with the PIN: the manager writes it into the file of this device (never for the site or a group): %s
 TEST = Hardware test
 TEST_RUN = Testing the hardware and the network: a few seconds...
 TEST_TEXT = What OpenThinRDP finds on this device. Nothing that identifies it or the network is in the report.
@@ -414,6 +427,10 @@ F_BPC = Colour depth
 H_BPC = Bits per colour sent to the monitors. 8 works with every monitor and adapter, and the remote desktop never sends more. Automatic = what the video driver chooses, from the next start.
 BPC_8 = 8 bits (recommended)
 BPC_AUTO = Automatic (video driver)
+SCREENS = Screens
+SCREENS_TEXT = Each screen shows its number. Choose the main one, where Windows puts its taskbar, and their order from left to right.
+AUTOMATIC = Automatic
+CAM_RECONNECT = Webcam plugged in or out: reconnecting the session so that Windows sees it. Your programs stay open.
 BAD_RESOLUTION = Resolution not valid (native, or width x height such as 1920x1080)
 F_ANON = Anonymous data for the project
 H_ANON = Full: once a week the model, processor, memory and versions, how the device is set up and used, how fast it signs in; what went wrong as soon as it happens. Errors only: only what went wrong, as soon as it happens. Off: nothing. Never names, addresses, users, servers or anything typed. The full list: openthinrdp.github.io/privacy.html
@@ -477,6 +494,7 @@ ValPinSet = (PIN set)
 MarkSaved = (saved)
 MarkSet = (set)
 StatusRenamed =    -   rename completed: {0}
+PendingTaken = Changed with the PIN on the device, written into its own file: {0}
 IgnoredKeysDevice = {0}.conf contains keys the devices ignore: {1}
 IgnoredKeysCommon = common.conf contains keys the devices ignore there: {0}
 SavedDevice = Saved {0} - the device applies it within 5 minutes (result in the {1} column).
@@ -737,6 +755,12 @@ Label_DISPLAY_SCALE = Screen scale
 Help_DISPLAY_SCALE = Size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale). auto = 200 on a 4K monitor, 100 otherwise. Since 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits per colour
 Help_DISPLAY_MAX_BPC = Most bits per colour on the cable of each monitor (the "max bpc" of the video driver). 8 = works with every monitor and adapter, and the remote desktop never sends more; auto = what the driver chooses, from the next start; or 10, 12, 16. Since 0.4.5.
+Label_DISPLAY_PRIMARY = Main screen
+Help_DISPLAY_PRIMARY = The number of the screen where Windows puts its taskbar (the Screens button of the sign-in screen shows each number). auto = as the video driver chooses.
+Label_DISPLAY_ORDER = Screens from left to right
+Help_DISPLAY_ORDER = The numbers of the screens from left to right, e.g. 2,1 or 2,1,3. Empty = in the order of the video outputs.
+Label_SCREENS_BUTTON = Screens button
+Help_SCREENS_BUTTON = on = with two monitors or more the sign-in screen has a Screens button: anyone may choose the main screen and their order there, without the PIN. off = only from the settings.
 Label_RDP_EXTRA = Extra FreeRDP options
 Help_RDP_EXTRA = Appended to xfreerdp3 as they are (advanced). Letters, digits, space and / : + , . _ = # - only.
 Label_SESSION_THRESHOLD = Session threshold (s)

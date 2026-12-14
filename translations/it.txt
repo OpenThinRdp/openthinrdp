@@ -179,6 +179,17 @@ H_DAYS = 1 = lunedì ... 7 = domenica, es. 12345 = giorni feriali.
 H_SHARE = \\server\condivisione dove la postazione invia lo stato e legge la configurazione centrale. Vuota con un account di dominio: la cartella che il gestore indica per quell'account nel dominio.
 H_MGMTUSER = Account della cartella di gestione, es. AZIENDA\svc-thinclient.
 H_MGMTPW = Vuota = resta quella salvata.
+SHARE_TEST = Prova
+SHARE_TESTING = Provo la cartella...
+SHARE_TEST_OK = OK: la cartella risponde e questo account la legge.
+SHARE_TEST_NOCONFIG = La cartella risponde e questo account la legge, ma non ha la cartella config: è la cartella di gestione del gestore?
+SHARE_TEST_NONE = Scrivi prima la cartella, come \\server\condivisione.
+SHARE_TEST_NOACCOUNT = Scrivi prima l'utente e la password dell'account.
+SHARE_TEST_AUTH = Rifiutato: l'utente o la password sono sbagliati, oppure questo account non può leggere la cartella.
+SHARE_TEST_PATH = Il server risponde, ma questa cartella non c'è.
+SHARE_TEST_NAME = Il nome del server non si trova: controlla il nome, oppure usa il suo indirizzo.
+SHARE_TEST_HOST = Il server non risponde (spento, un'altra rete, oppure un firewall).
+SHARE_TEST_OTHER = Non letta: %s
 H_UPDATES = Aggiornamenti di sicurezza di Debian, installati di notte.
 H_LANGUAGE = Lingua delle schermate di questa postazione.
 H_KEYBOARD = Disposizione della tastiera di questa postazione, per la schermata di accesso e le sessioni. Se non è scelta qui o dal gestore segue la lingua.
@@ -280,6 +291,7 @@ BAD_EAP_CA = Autorità 802.1X non valida: system, oppure il nome di un file .crt
 BAD_EAP_SERVER = Nome del server 802.1X non valido:
 BAD_NOWPA_8021X = 802.1X: manca il pacchetto wpasupplicant
 BAD_SHARE = Cartella di gestione non valida (es. \\fileserver\thinclient)
+BAD_ORDER = Ordine degli schermi non valido: i loro numeri da sinistra a destra, es. 2,1
 BAD_UPDATE_SHARE = Aggiornamenti dalla cartella di gestione, ma la cartella non è impostata
 BAD_UPDATE_GITHUB = Repository GitHub degli aggiornamenti non valido (proprietario/repository)
 BAD_UPDATE_TO = Versione degli aggiornamenti non valida: latest, oppure una versione come 0.2.0
@@ -308,6 +320,7 @@ BAD_PIN = SETTINGS_PIN_SHA256: 64 caratteri esadecimali o vuoto
 BAD_PIN_NEEDED = Il PIN delle impostazioni manca o è sbagliato: non è stato salvato niente
 BAD_PIN_LOCKED = Troppi PIN sbagliati: riprova fra un minuto
 BAD_CENTRAL_LOCKED = Impostato dalla cartella di gestione, non si cambia sul dispositivo: %s
+PENDING_FOR_MANAGER = Impostato dalla cartella di gestione e cambiato qui con il PIN: il gestore lo scrive nel file di questa postazione (mai per il sito o un gruppo): %s
 TEST = Test dell'hardware
 TEST_RUN = Prova dell'hardware e della rete: qualche secondo...
 TEST_TEXT = Cosa trova OpenThinRDP su questa postazione. Nel resoconto non c'è niente che la identifichi o identifichi la rete.
@@ -414,6 +427,10 @@ F_BPC = Bit per colore
 H_BPC = Bit per colore mandati ai monitor. 8 va bene con ogni monitor e adattatore, e il desktop remoto non ne manda mai di più. Automatico = quelli che sceglie il driver video, dal prossimo avvio.
 BPC_8 = 8 bit (consigliato)
 BPC_AUTO = Automatico (driver video)
+SCREENS = Schermi
+SCREENS_TEXT = Ogni schermo mostra il suo numero. Scegli quello principale, dove Windows mette la barra delle applicazioni, e il loro ordine da sinistra a destra.
+AUTOMATIC = Automatico
+CAM_RECONNECT = Webcam collegata o scollegata: ricollego la sessione perché Windows la veda. I programmi restano aperti.
 BAD_RESOLUTION = Risoluzione non valida (nativa, oppure larghezza x altezza come 1920x1080)
 F_ANON = Dati anonimi per il progetto
 H_ANON = Completi: una volta a settimana modello, processore, memoria e versioni, come il dispositivo è configurato e usato, quanto è veloce l'accesso; cosa è andato storto appena succede. Solo errori: solo cosa è andato storto, appena succede. Disattivati: niente. Mai nomi, indirizzi, utenti, server o testo digitato. L'elenco completo: openthinrdp.github.io/privacy.html
@@ -477,6 +494,7 @@ ValPinSet = (PIN impostato)
 MarkSaved = (salvata)
 MarkSet = (impostato)
 StatusRenamed =    -   cambio nome completato: {0}
+PendingTaken = Cambiato con il PIN sulla postazione, scritto nel suo file: {0}
 IgnoredKeysDevice = {0}.conf contiene chiavi che le postazioni ignorano: {1}
 IgnoredKeysCommon = common.conf contiene chiavi che lì le postazioni ignorano: {0}
 SavedDevice = Salvato {0} - la postazione lo applica entro 5 minuti (esito nella colonna {1}).
@@ -737,6 +755,12 @@ Label_DISPLAY_SCALE = Scala dello schermo
 Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sul dispositivo, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). auto = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
 Label_DISPLAY_MAX_BPC = Bit per colore
 Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). 8 = va bene con ogni monitor e adattatore, e il desktop remoto non ne manda mai di più; auto = quelli che sceglie il driver, dal prossimo avvio; oppure 10, 12, 16. Dalla 0.4.5.
+Label_DISPLAY_PRIMARY = Schermo principale
+Help_DISPLAY_PRIMARY = Il numero dello schermo dove Windows mette la barra delle applicazioni (il pulsante Schermi della pagina di accesso mostra ogni numero). auto = come sceglie il driver video.
+Label_DISPLAY_ORDER = Schermi da sinistra a destra
+Help_DISPLAY_ORDER = I numeri degli schermi da sinistra a destra, es. 2,1 o 2,1,3. Vuoto = nell'ordine delle uscite video.
+Label_SCREENS_BUTTON = Pulsante Schermi
+Help_SCREENS_BUTTON = on = con due monitor o più la pagina di accesso ha il pulsante Schermi: chiunque può scegliere lì lo schermo principale e il loro ordine, senza PIN. off = solo dalle impostazioni.
 Label_RDP_EXTRA = Opzioni FreeRDP aggiuntive
 Help_RDP_EXTRA = Aggiunte così come sono a xfreerdp3 (avanzato). Solo lettere, cifre, spazio e / : + , . _ = # -
 Label_SESSION_THRESHOLD = Soglia sessione (s)

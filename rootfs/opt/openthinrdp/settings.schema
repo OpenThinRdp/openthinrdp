@@ -4,6 +4,9 @@
 #   @name REGEX                     a pattern (bash ERE and .NET read it the same; case-sensitive)
 #   [TITLE]                         where the manager shows the keys that follow, under the text TITLE ([-] = not shown)
 #   %kind choice ...                a kind of choice used by several keys (below: onoff)
+#   &list KEY KEY ...               a list of keys (several lines add up); &fixed: the keys that decide who controls the
+#                                   device, never changed from its settings page while it follows a management folder,
+#                                   not even with its PIN, nor taken by the manager from a device (#280)
 #   KEY onoff                       on or off: on, yes, true, 1, si... = on, anything else = off
 #   KEY choice V1[=alias,..] V2..   one of the values, in lower case (aliases from older files and other languages);
 #                                   anything else = V1 (- as V1: empty)
@@ -28,6 +31,13 @@
 @rdpkbd      ^(0x[0-9a-fA-F]{8})?$
 @kbd         ^[a-z][a-z0-9_-]{1,15}$
 @logo        ^(/[A-Za-z0-9._/-]+\.png)?$
+@order       ^[1-8](,[1-8]){1,7}$
+
+&fixed HOSTNAME CONFIG_SIGNED SIGN_PQ UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE_TO UPDATE_MAJOR UPDATE_HOURS
+&fixed SECURITY_UPDATES SETTINGS_PIN_SHA256 MGMT_SHARE MGMT_USER MGMT_PASSWORD DEVICE_GROUP REPORT_INTERVAL SSH
+&fixed SSH_PQ_ONLY REMOTE_SCREEN REMOTE_CONSENT RDP_CERT RDP_AUTH RDP_EXTRA RDP_GATEWAY RDP_GATEWAY_USE TPM_SECRETS
+&fixed DOT1X EAP_IDENTITY EAP_ANONYMOUS EAP_CA EAP_SERVER_NAME EAP_PASSWORD VPN VPN_SERVER VPN_SERVER_KEY VPN_ADDRESS
+&fixed VPN_ROUTES VPN_DNS USB_MODE USB_REDIRECT USB_LOCAL WEB_BUTTON WEB_URL WEB_ALLOW BROWSER KIOSK_URL ANON_STATS
 @color       ^#[0-9a-fA-F]{6}$
 @repo        ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$
 @group       ^[A-Za-z0-9._-]{1,64}$
@@ -54,6 +64,9 @@ MULTIMON            choice auto off=no,0
 DISPLAY_RESOLUTION  resolution
 DISPLAY_SCALE       choice! auto 100 125 150 175 200
 DISPLAY_MAX_BPC     choice 8 auto 10 12 16
+DISPLAY_PRIMARY     choice auto 1 2 3 4 5 6 7 8
+DISPLAY_ORDER       order? BAD_ORDER
+SCREENS_BUTTON      onoff
 RDP_EXTRA           extra BAD_EXTRA
 SESSION_THRESHOLD   int BAD_THRESHOLD 5 120
 CONNECTIONS         hostports

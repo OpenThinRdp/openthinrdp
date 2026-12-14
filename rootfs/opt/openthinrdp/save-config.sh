@@ -30,16 +30,16 @@ low(){ printf '%s\n' "$1" | tr 'A-Z' 'a-z'; }
 onoff(){ case "$(low "$1")" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac; }
 
 # What each setting may hold: settings.schema, the file the manager checks with too (manager 1.2.0). The patterns
-# (PAT), and for each key its kind (KIND) and the rest of its line (ARGS), in the order of the file (SKEYS). Without
+# (PAT), the lists of keys (LIST), and for each key its kind (KIND) and the rest of its line (ARGS), in the order of the file (SKEYS). Without
 # the file nothing is saved: a check left out would let anything in.
-declare -A PAT KIND ARGS MACRO; SKEYS=()
+declare -A PAT KIND ARGS MACRO LIST; SKEYS=()
 [ -r "$OTR/settings.schema" ] || { echo "settings.schema missing"; exit 1; }
 while IFS= read -r line || [ -n "$line" ]; do
   line=${line%$'\r'}
   case $line in
     ''|'#'*|'['*) ;;
-    @*|%*) n=${line%%[[:space:]]*}; r=${line#"$n"}; r=${r#"${r%%[![:space:]]*}"}
-           if [ "${n:0:1}" = @ ]; then PAT[${n:1}]=$r; else MACRO[${n:1}]=$r; fi ;;
+    @*|%*|'&'*) n=${line%%[[:space:]]*}; r=${line#"$n"}; r=${r#"${r%%[![:space:]]*}"}
+           case ${n:0:1} in @) PAT[${n:1}]=$r ;; %) MACRO[${n:1}]=$r ;; *) LIST[${n:1}]="${LIST[${n:1}]:+${LIST[${n:1}]} }$r" ;; esac ;;
     *) read -r k t r <<< "$line"; [ -z "${MACRO[$t]-}" ] || read -r t r <<< "${MACRO[$t]}"
        KIND[$k]=$t; ARGS[$k]=$r; SKEYS+=("$k") ;;
   esac
@@ -115,11 +115,7 @@ declare -A V
 # without the dialog). The first start may answer its questions without one (language and keyboard, kind of setup,
 # anonymous data: region_open, and SETUP and ANON_STATS while not chosen and no broker). With central settings, nothing the
 # management folder sets, and none of the keys that decide who controls the device, changes from here.
-KSEC="HOSTNAME CONFIG_SIGNED SIGN_PQ UPDATE_FROM UPDATE_GITHUB UPDATE_KEY UPDATE_TO UPDATE_MAJOR UPDATE_HOURS SECURITY_UPDATES
-  SETTINGS_PIN_SHA256 MGMT_SHARE MGMT_USER MGMT_PASSWORD DEVICE_GROUP REPORT_INTERVAL SSH SSH_PQ_ONLY REMOTE_SCREEN REMOTE_CONSENT
-  RDP_CERT RDP_AUTH RDP_EXTRA RDP_GATEWAY RDP_GATEWAY_USE TPM_SECRETS DOT1X EAP_IDENTITY EAP_ANONYMOUS EAP_CA
-  EAP_SERVER_NAME EAP_PASSWORD VPN VPN_SERVER VPN_SERVER_KEY VPN_ADDRESS VPN_ROUTES VPN_DNS USB_MODE USB_REDIRECT
-  USB_LOCAL WEB_BUTTON WEB_URL WEB_ALLOW BROWSER KIOSK_URL ANON_STATS"
+KSEC=${LIST[fixed]}
 if [ -n "$KIOSK" ]; then
   KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$F" | tr -d = | grep -vx SETTINGS_PIN | sort -u)
   FIRST=1; for k in $KEYS; do case $k in
@@ -127,16 +123,30 @@ if [ -n "$KIOSK" ]; then
     SETUP) [ -z "$(cfg BROKER)" ] && [ -z "$(setup_kind)" ] || FIRST="" ;;
     ANON_STATS) [ -z "$(cfg BROKER)" ] && ! anon_decided || FIRST="" ;;
     LANGUAGE|KEYBOARD) region_open || FIRST="" ;;
+    # the Screens button of the sign-in screen (#281): the main screen and the order, by anyone when it is on
+    DISPLAY_PRIMARY|DISPLAY_ORDER) [ "$(cfg SCREENS_BUTTON)" = on ] || FIRST="" ;;
     *) FIRST="" ;; esac; done
+  PINOK=""
   if [ -z "$PRINT" ] && { [ -z "$KEYS" ] || [ -z "$FIRST" ]; }; then
     otr_pin_check "$(sed -n 's/^SETTINGS_PIN=//p' "$F" | head -1 | tr -d '\r')"
     case $? in 1) echo "$L_BAD_PIN_NEEDED"; exit 1 ;; 2) echo "$L_BAD_PIN_LOCKED"; exit 1 ;; esac
+    PINOK=1
   fi
   if ls "$OTR_LIB"/central-*.conf >/dev/null 2>&1; then
     LOCKED=""
+    # A device with a settings PIN (#280): who has the PIN may change here what the management folder sets for it,
+    # but never the keys of KSEC. Such a change is applied at once and kept in local-pending.conf: the manager reads it
+    # from the device over SSH (checked by the device's own key) and writes it into the file of this device only, never
+    # the settings of the site or of a group; until then central-apply.sh keeps it. The device never writes the folder.
+    PENDK=""
     for k in $KSEC $(sed -n 's/^[[:space:]]*\([A-Z][A-Z0-9_]*\)[[:space:]]*=.*/\1/p' "$OTR_LIB"/central-*.conf 2>/dev/null | sort -u); do
       if [ "$k" = HOSTNAME ]; then has HOSTNAME && [ "$(get HOSTNAME)" != "$(hostname)" ] || continue   # not a stored key
       else changed "$k" || continue; fi
+      # (never a password: the file of a device holds none of the device's own)
+      # (and only with the PIN typed: what the Screens button saves without it stays refused when the folder sets it)
+      if [ -n "$PINOK" ] && [ -n "$(cfg SETTINGS_PIN_SHA256)" ] && [[ " $KSEC WIFI_PSK WIFI_PSK_2 WIFI_PSK_3 WIFI_PSK_4 " != *" $k "* ]]; then
+        [[ " $PENDK " == *" $k "* ]] || PENDK+="${PENDK:+ }$k"; continue
+      fi
       [[ " $LOCKED " == *" $k "* ]] || LOCKED+="${LOCKED:+ }$k"
     done
     [ -z "$LOCKED" ] || { ev "settings from the kiosk refused: set by the management folder or kept for it ($LOCKED)"; printf "$L_BAD_CENTRAL_LOCKED\n" "$LOCKED"; exit 1; }
@@ -407,6 +417,14 @@ if ! { echo "# Settings of this device, written by save-config.sh. See /opt/open
 fi
 chmod 644 "$T"; sync "$T" 2>/dev/null
 mv -f "$T" "$OTR_CONF" 2>/dev/null || { rm -f "$T"; printf "$L_BAD_WRITE\n" "$OTR_CONF"; exit 1; }
+# changes made with the PIN over the management folder (#280, above): their values, as stored, for the manager
+if [ -n "${PENDK:-}" ]; then
+  PF=$OTR_LIB/local-pending.conf; PT=$(mktemp "$OTR_LIB/.pending.XXXXXX")
+  { grep -vE "^($(tr ' ' '|' <<< "$PENDK"))=" "$PF" 2>/dev/null; for k in $PENDK; do echo "$k=${V[$k]}"; done; } > "$PT"
+  chmod 600 "$PT"; mv -f "$PT" "$PF"
+  ev "settings changed with the PIN over the management folder, kept for the file of this device in the folder: $PENDK"
+  printf "NOTE: $L_PENDING_FOR_MANAGER\n" "$PENDK"
+fi
 
 # the 802.1X password (before the Wi-Fi file, which holds it for an enterprise network)
 if [ -n "$EPW" ] && [ "$EPW" != "$OLDEPW" ]; then

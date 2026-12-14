@@ -29,7 +29,7 @@ frdp(){
   stdbuf(){ [ "$1" = -oL ] && shift; "$@"; }; }
 (
   kload
-  usb_reclaim(){ :; }; usb_reset_id(){ :; }; usb_opt(){ echo /usb:auto; }; touch_ids(){ :; }; usb_sound_card(){ return 1; }
+  usb_reclaim(){ :; }; usb_reset_id(){ :; }; usb_opt(){ echo /usb:auto; }; touch_ids(){ :; }; audio_defaults(){ echo "speaker none, microphone none"; }
   sleep(){ :; }; xrandr(){ :; }; sudo(){ :; }; frdp
   HASUDP=1 HASCAM=0 NTLMPKG=n KRBPKG=k MTUDP=(/multitransport:udp) FRCAPS=1 CAMID=""
   cp $OTR_CONF /tmp/conf.save; cp $OTR_EVENTS /tmp/frdp.evkeep
@@ -45,8 +45,8 @@ frdp(){
   HASCAM=1; printf 'RDP_AUTH=ntlm\nCAMERA_H264=on\nCAMERA_HWACCEL=off\nCAMERA_MAX=720p\nSESSION_BAR=on\nSESSION_CLOSE_KEY=ctrl+alt+q\nUSB_MODE=list\n' > $OTR_CONF
   connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.cam; HASCAM=0
   printf 'RDP_AUTH=ntlm\nUSB_MODE=list\nUSB_LOCAL=abcd:0001\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.local
-  # the speaker and the microphone of a USB sound device (otrcard: plughw with a mixer), said in the events
-  : > $OTR_EVENTS; usb_sound_card(){ echo HEADSET; }; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.snd; cp $OTR_EVENTS /tmp/frdp.sndev; usb_sound_card(){ return 1; }
+  # the speaker and the microphone: the defaults of PipeWire, named in the events (#282)
+  : > $OTR_EVENTS; audio_defaults(){ echo "speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB"; }; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.snd; cp $OTR_EVENTS /tmp/frdp.sndev
   # /multimon only for monitors that each show their own picture; two at 0,0 (X started them as a clone) are one screen
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF
   xrandr(){ printf '%s\n' "$XRT"; }
@@ -91,7 +91,7 @@ ok "connect: while FreeRDP runs kiosk.user says the user (the password never), g
 ok "connect: FreeRDP gets only /args-from:fd:3 on its command line, the password in the pipe; a line break refused as a wrong password" '[ "$(cat /tmp/frdp.argv1)" = /args-from:fd:3 ] && grep -qxF "/p:S3cret pass|w" /tmp/frdp.pw && grep -qx "/v:rdbroker.example.test" /tmp/frdp.pw && [ "$(tr "\n" " " < /tmp/frdp.rc)" = "0 134 1 " ]'
 ok "connect: stopped before FreeRDP starts when Cancel was pressed or the time is up (130)" '[ "$(tr "\n" " " < /tmp/frdp.cancel)" = "130 130 " ]'
 ok "connect: the camera channel with its options, the bar and the close key when set; USB_MODE=list drives only with USB_LOCAL" 'grep -qx "/dvc:rdpecam,h264:on,hwaccel:off,maxres:1280x720" /tmp/frdp.cam && grep -qx "/floatbar:sticky:off,default:visible,show:fullscreen" /tmp/frdp.cam && grep -qx "/action-script:$OTR/rdp-action.sh" /tmp/frdp.cam && ! grep -q "^/drive:" /tmp/frdp.cam && grep -qxF "/drive:hotplug,*" /tmp/frdp.local && ! grep -q "^/dvc:rdpecam" /tmp/frdp.local && ! grep -q "^/floatbar" /tmp/frdp.none && ! grep -q "^/action-script" /tmp/frdp.none && grep -qxF "/drive:hotplug,*" /tmp/frdp.none && grep -qx -- "-toggle-fullscreen" /tmp/frdp.none'
-ok "connect: a USB headset as microphone and speaker (otrcard), named in the events" 'grep -qx "/microphone:sys:alsa,dev:plughw:CARD=HEADSET" /tmp/frdp.snd && grep -qx "/sound:sys:alsa,dev:otrcard:CARD=HEADSET" /tmp/frdp.snd && grep -q "speaker: USB (HEADSET)" /tmp/frdp.sndev && grep -qx "/sound:sys:alsa" /tmp/frdp.none && grep -qx "/microphone:sys:alsa" /tmp/frdp.none'
+ok "connect: speaker and microphone on the default of PipeWire, which a USB headset becomes when plugged in; named in the events (#282)" 'grep -qx "/microphone:sys:alsa" /tmp/frdp.snd && grep -qx "/sound:sys:alsa" /tmp/frdp.snd && ! grep -q "dev:" /tmp/frdp.snd && grep -q "sound: speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB" /tmp/frdp.sndev && grep -qx "/sound:sys:alsa" /tmp/frdp.none && grep -qx "/microphone:sys:alsa" /tmp/frdp.none'
 ok "connect: /multimon for monitors side by side, never for two showing the same picture (a clone), never with MULTIMON=off" 'grep -qx /multimon /tmp/frdp.mmside && ! grep -qx /multimon /tmp/frdp.mmclone && grep -q "2 monitors show the same picture" /tmp/frdp.mmev && ! grep -qx /multimon /tmp/frdp.mmoff && ! grep -qx /multimon /tmp/frdp.none'
 ok "after a UDP stall: the next connections over TCP (auto), UDP stays when it is required" 'grep -qx -- "-multitransport" /tmp/frdp.stalled && grep -qx "/network:lan" /tmp/frdp.stalled && grep -qx "/network:auto" /tmp/frdp.stalledudp && ! grep -qx -- "-multitransport" /tmp/frdp.stalledudp'
 ok "watchdog 3: a UDP stall is FreeRDP sending for 60 s with nothing back, kept in session-hang.log, then TCP" 'W=$(sed -n "/^session_watch(){/,/^}/p" $KSH); echo "$W" | grep -qF "elif [ \$(( EPOCHSECONDS - lut )) -ge 60 ] && [ \$(( UDP_OUT - luo )) -ge 20 ]; then" && echo "$W" | grep -q "received nothing over UDP" && echo "$W" | grep -qF "[ \"\$a\" = auto ] && : > \"\$OTR_KRUN/kiosk.udpstall\"" && [ -n "$(udp_counts)" ] && udp_countsv && [[ $UDP_IN =~ ^[0-9]+$ && $UDP_OUT =~ ^[0-9]+$ ]]'
@@ -183,9 +183,42 @@ DP-2 connected 2560x1440+0+0 (normal left inverted right x axis y axis) 0mm x 0m
 ok "bits per colour: 8 by default on a monitor at 16, none on one already at 8, not connected or without the setting" '[ "$(cat /tmp/bpc.def)" = "--output DisplayPort-1 --set max bpc 8
 --output DP-2 --set max bpc 8" ] && grep -qx "screen DisplayPort-1: 8 bits per colour (was 16)" /tmp/bpc.ev'
 ok "bits per colour: within what the driver allows (12 on a range up to 10 = 10); auto touches nothing; garbage = 8" 'grep -qx -- "--output DP-2 --set max bpc 10" /tmp/bpc.12 && grep -qx -- "--output DisplayPort-1 --set max bpc 12" /tmp/bpc.12 && [ ! -f /tmp/bpc.auto ] && grep -qx -- "--output DisplayPort-1 --set max bpc 8" /tmp/bpc.bad'
-ok "bits per colour: set again when the setting changes, not at every form; also when a monitor comes back" '[ "$(wc -l < /tmp/bpc.apply)" = 2 ] && grep -q "display_modes; display_bpc;" $OTR/lib/kiosk-x.sh'
+ok "bits per colour: set again when the setting changes, not at every form; also when a monitor comes back" '[ "$(wc -l < /tmp/bpc.apply)" = 2 ] && grep -q "display_modes; display_layout; display_bpc;" $OTR/lib/kiosk-x.sh'
 ok "bits per colour: 8 by default, one of 8 auto 10 12 16 in the schema, on the settings screen and in the manager texts" 'grep -qx "DISPLAY_MAX_BPC=8" $OTR/defaults.conf && grep -qE "^DISPLAY_MAX_BPC +choice 8 auto 10 12 16$" $OTR/settings.schema && grep -q "spec_fld DISPLAY_MAX_BPC choice" $OTR/lib/kiosk-settings.sh && ( for f in /src/translations/*.txt; do grep -q "^Label_DISPLAY_MAX_BPC = " $f && grep -q "^H_BPC = " $f || exit 1; done )'
 rm -f /tmp/bpc.* /tmp/conf.save
+# the screens by number (#281): the order of the connectors, the order chosen and the main screen in one call of xrandr;
+# back to automatic once; a monitor without a picture left out of the row; the Screens button and its page
+(
+  kload
+  ev(){ echo "$*" >> /tmp/lay.ev; }
+  xrandr(){ if [ "$1" = --current ]; then printf '%s\n' "$XR"; else echo "$*" >> /tmp/lay.calls; fi; }
+  cp $OTR_CONF /tmp/conf.save; rm -f /tmp/lay.*
+  XR='Screen 0: minimum 320 x 200, current 4480 x 1080, maximum 16384 x 16384
+DisplayPort-0 connected 1920x1080+2560+0 (normal left inverted right x axis y axis) 530mm x 300mm
+   1920x1080     60.00*+
+HDMI-A-0 disconnected (normal left inverted right x axis y axis)
+DisplayPort-1 connected primary 2560x1440+0+0 (normal left inverted right x axis y axis) 600mm x 340mm
+   2560x1440     59.95*+
+VGA-0 connected (normal left inverted right x axis y axis)
+   1024x768      60.00 +'
+  xr_conn > /tmp/lay.conn
+  DLAY=""; : > $OTR_CONF; display_layout; [ -f /tmp/lay.calls ] && echo called > /tmp/lay.none
+  printf 'DISPLAY_ORDER=2,1\nDISPLAY_PRIMARY=1\n' > $OTR_CONF; display_layout; mv /tmp/lay.calls /tmp/lay.21
+  printf 'DISPLAY_ORDER=3,1\nDISPLAY_PRIMARY=9\n' > $OTR_CONF; display_layout; mv /tmp/lay.calls /tmp/lay.dark
+  : > $OTR_CONF; display_layout; mv /tmp/lay.calls /tmp/lay.back; display_layout; [ -f /tmp/lay.calls ] && echo called > /tmp/lay.again
+  printf 'SCREENS_BUTTON=on\n' > $OTR_CONF; cfg_load 2>/dev/null; screens_offered && echo yes > /tmp/lay.btn
+  printf 'SCREENS_BUTTON=off\n' > $OTR_CONF; cfg_load 2>/dev/null; screens_offered || echo no > /tmp/lay.btnoff
+  screen_orders "" 123 | paste -sd" " > /tmp/lay.orders
+  cp /tmp/conf.save $OTR_CONF
+)
+ok "screens: numbered by connector (connected ones only), with their place when they show a picture" '[ "$(cat /tmp/lay.conn)" = "DisplayPort-0 2560 0 1920 1080
+DisplayPort-1 0 0 2560 1440
+VGA-0" ]'
+ok "screens: nothing set = xrandr untouched; 2,1 with main 1 = one call, screen 2 on the left, screen 1 primary" '[ ! -f /tmp/lay.none ] && [ "$(cat /tmp/lay.21)" = "--output DisplayPort-1 --pos 0x0 --output DisplayPort-0 --right-of DisplayPort-1 --output DisplayPort-0 --primary" ]'
+ok "screens: one without a picture stays out of the row, a main screen not connected = none; back to automatic laid out once as X does" '[ "$(cat /tmp/lay.dark)" = "--output DisplayPort-0 --pos 0x0 --output DisplayPort-1 --right-of DisplayPort-0 --noprimary" ] && [ "$(cat /tmp/lay.back)" = "--output DisplayPort-0 --pos 0x0 --output DisplayPort-1 --right-of DisplayPort-0 --noprimary" ] && [ ! -f /tmp/lay.again ]'
+ok "screens: the button with two monitors or more while SCREENS_BUTTON is on; every order of three screens" '[ "$(cat /tmp/lay.btn)" = yes ] && [ "$(cat /tmp/lay.btnoff)" = no ] && [ "$(cat /tmp/lay.orders)" = "1,2,3 1,3,2 2,1,3 2,3,1 3,1,2 3,2,1" ]'
+ok "screens: in the schema, the defaults, the settings page, the sign-in screen (code 9) and the texts of every language" 'grep -qE "^DISPLAY_PRIMARY +choice auto 1 2 3 4 5 6 7 8$" $OTR/settings.schema && grep -qE "^DISPLAY_ORDER +order\? BAD_ORDER$" $OTR/settings.schema && grep -qx "SCREENS_BUTTON=on" $OTR/defaults.conf && grep -q "spec_fld DISPLAY_ORDER choice" $OTR/lib/kiosk-settings.sh && grep -q "rc -eq 9 ] && { screens_page" $OTR/kiosk.sh && ( for f in /src/translations/*.txt; do for k in SCREENS SCREENS_TEXT AUTOMATIC BAD_ORDER Label_DISPLAY_PRIMARY Label_DISPLAY_ORDER Label_SCREENS_BUTTON Help_SCREENS_BUTTON; do grep -q "^$k = " $f || { echo "$f $k"; exit 1; }; done; done )'
+rm -f /tmp/lay.* /tmp/conf.save
 # xr_scan, read by the shell (0.4.3): the order, the monitors without a picture, the widest, side by side, apart. X
 # starts monitors as a clone (all at 0,0) when one has no preferred mode that fits: one picture, not one desktop each
 xrs(){ ( kload; XRCSET=1; XRC=$(printf "%s\n" "$@"); xr_scan; echo "${XR_OUT[*]}|${XR_DARK[*]}|$XR_MAXW|$XR_SIDE|$XR_APART" ); }
@@ -228,7 +261,7 @@ WGK=$(head -c 32 /dev/urandom | base64)
 ok "VPN WireGuard key: a pre-shared key stored root-only, a wrong one refused, empty takes it away" '( printf "%s\r\n" "$WGK" | $OTR/vpn.sh psk | grep -qx OK=psk && [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && [ "$(stat -c %a $OTR_ETC/vpn/wg.psk)" = 600 ] && printf "not a key\n" | $OTR/vpn.sh psk | grep -q "^ERROR=" && [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && printf "\n" | $OTR/vpn.sh psk | grep -qx OK=psk && [ ! -e $OTR_ETC/vpn/wg.psk ] )'
 ok "VPN WireGuard key: used in the tunnel when there is one (/dev/null takes it away), and the status says post-quantum or classic" 'grep -q "preshared-key \"\$psk\"" /src/rootfs/opt/openthinrdp/vpn.sh && grep -q "psk=/dev/null" /src/rootfs/opt/openthinrdp/vpn.sh && grep -q "post-quantum (pre-shared key)" /src/rootfs/opt/openthinrdp/vpn.sh'
 # 0.4.0: SSH only with a post-quantum key exchange (SSH_PQ_ONLY), off by default, not changed from the kiosk
-ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk, the KexAlgorithms line in apply.sh" '[ "$(cfg SSH_PQ_ONLY)" = off ] && printf "SSH_PQ_ONLY=yes\n" > "$T" && [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH_PQ_ONLY=//p")" = on ] && grep -q " SSH SSH_PQ_ONLY " $OTR/save-config.sh && grep -q "cfg SSH_PQ_ONLY)\" = on \] && echo .KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512" /src/rootfs/opt/openthinrdp/apply.sh'
+ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk, the KexAlgorithms line in apply.sh" '[ "$(cfg SSH_PQ_ONLY)" = off ] && printf "SSH_PQ_ONLY=yes\n" > "$T" && [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH_PQ_ONLY=//p")" = on ] && sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SSH_PQ_ONLY && grep -q "cfg SSH_PQ_ONLY)\" = on \] && echo .KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512" /src/rootfs/opt/openthinrdp/apply.sh'
 mkdir -p /usr/local/bin; printf '#!/bin/bash\necho "$*" > /tmp/ovpn.args\necho "AUTH: Received control message: AUTH_FAILED"\n' > /usr/local/bin/openvpn; chmod 755 /usr/local/bin/openvpn
 echo VPN_ROUTES=192.168.0.0/23 >> $OTR_CONF; : > $OTR_EVENTS
 ok "VPN OpenVPN: profile, password, routes and the scripts of vpn.sh on the command line" '$OTR/vpn.sh openvpn-run >/dev/null; grep -q -- "--config $OTR_ETC/vpn/openvpn.conf --auth-user-pass $OTR_ETC/vpn/openvpn.auth --route 192.168.0.0 255.255.254.0" /tmp/ovpn.args && grep -q -- "--auth-retry none" /tmp/ovpn.args && grep -q -- "--up /opt/openthinrdp/vpn.sh openvpn-up" /tmp/ovpn.args'

@@ -179,6 +179,17 @@ H_DAYS = 1 = lundi ... 7 = dimanche, ex. 12345 = jours ouvrés.
 H_SHARE = \\server\share où cet appareil transmet son état et lit les paramètres centralisés. Vide avec un compte de domaine : dossier désigné par le gestionnaire pour ce compte dans le domaine.
 H_MGMTUSER = Compte du dossier de gestion, ex. EXAMPLE\svc-thinclients.
 H_MGMTPW = Vide = conserver celui enregistré.
+SHARE_TEST = Tester
+SHARE_TESTING = Test du dossier...
+SHARE_TEST_OK = OK : le dossier répond et ce compte le lit.
+SHARE_TEST_NOCONFIG = Le dossier répond et ce compte le lit, mais il n'a pas de dossier config : est-ce le dossier de gestion du gestionnaire ?
+SHARE_TEST_NONE = Saisissez d'abord le dossier, comme \\serveur\partage.
+SHARE_TEST_NOACCOUNT = Saisissez d'abord l'utilisateur et le mot de passe du compte.
+SHARE_TEST_AUTH = Refusé : l'utilisateur ou le mot de passe est faux, ou ce compte ne peut pas lire le dossier.
+SHARE_TEST_PATH = Le serveur répond, mais ce dossier n'existe pas.
+SHARE_TEST_NAME = Le nom du serveur est introuvable : vérifiez le nom ou utilisez son adresse.
+SHARE_TEST_HOST = Le serveur ne répond pas (éteint, autre réseau ou pare-feu).
+SHARE_TEST_OTHER = Non lu : %s
 H_UPDATES = Mises à jour de sécurité Debian, installées la nuit.
 H_LANGUAGE = Langue des écrans de cet appareil.
 H_KEYBOARD = Disposition du clavier de cet appareil, pour l'écran de connexion et les sessions. Sans choix ici ou dans le gestionnaire, elle suit la langue.
@@ -280,6 +291,7 @@ BAD_EAP_CA = Autorité de certification 802.1X invalide : system, ou le nom d'un
 BAD_EAP_SERVER = Nom du serveur 802.1X invalide :
 BAD_NOWPA_8021X = 802.1X : le paquet wpasupplicant est manquant
 BAD_SHARE = Dossier de gestion invalide (ex. \\fileserver\thinclients)
+BAD_ORDER = Ordre des écrans non valide : leurs numéros de gauche à droite, p. ex. 2,1
 BAD_UPDATE_SHARE = Mises à jour depuis le dossier de gestion, mais aucun dossier de gestion n'est configuré
 BAD_UPDATE_GITHUB = Dépôt GitHub des mises à jour invalide (owner/repository)
 BAD_UPDATE_TO = Version des mises à jour invalide : latest, ou une version telle que 0.2.0
@@ -308,6 +320,7 @@ BAD_PIN = SETTINGS_PIN_SHA256 : 64 caractères hexadécimaux ou laisser vide
 BAD_PIN_NEEDED = Le code PIN des paramètres est absent ou erroné : rien n’a été enregistré
 BAD_PIN_LOCKED = Trop de codes PIN erronés : réessayez dans une minute
 BAD_CENTRAL_LOCKED = Défini par le dossier de gestion, non modifié sur l’appareil : %s
+PENDING_FOR_MANAGER = Défini par le dossier de gestion et changé ici avec le PIN : le gestionnaire l'écrit dans le fichier de cet appareil (jamais pour le site ou un groupe) : %s
 TEST = Test matériel
 TEST_RUN = Test du matériel et du réseau : quelques secondes...
 TEST_TEXT = Informations détectées par OpenThinRDP sur cet appareil. Le rapport ne contient aucun élément permettant de l’identifier ou d’identifier le réseau.
@@ -414,6 +427,10 @@ F_BPC = Profondeur de couleur
 H_BPC = Bits par couleur envoyés aux moniteurs. 8 fonctionne avec tout moniteur et adaptateur, et le bureau à distance n'en envoie jamais plus. Automatique = ce que choisit le pilote vidéo, au prochain démarrage.
 BPC_8 = 8 bits (recommandé)
 BPC_AUTO = Automatique (pilote vidéo)
+SCREENS = Écrans
+SCREENS_TEXT = Chaque écran affiche son numéro. Choisissez l'écran principal, où Windows place la barre des tâches, et leur ordre de gauche à droite.
+AUTOMATIC = Automatique
+CAM_RECONNECT = Webcam branchée ou débranchée : la session se reconnecte pour que Windows la voie. Vos programmes restent ouverts.
 BAD_RESOLUTION = Résolution invalide (native, ou largeur x hauteur tel que 1920x1080)
 F_ANON = Données anonymes pour le projet
 H_ANON = Complet : une fois par semaine, modèle, processeur, mémoire et versions, configuration et utilisation de l’appareil, rapidité de connexion ; erreurs dès leur apparition. Erreurs uniquement : uniquement les erreurs, dès leur apparition. Désactivé : rien. Jamais de noms, adresses, utilisateurs, serveurs ni données saisies. Liste complète : openthinrdp.github.io/privacy.html
@@ -477,6 +494,7 @@ ValPinSet = (code PIN défini)
 MarkSaved = (enregistré)
 MarkSet = (défini)
 StatusRenamed =    -   renommage terminé : {0}
+PendingTaken = Modifié avec le code PIN sur l'appareil, écrit dans son propre fichier : {0}
 IgnoredKeysDevice = {0}.conf contient des clés que les appareils ignorent : {1}
 IgnoredKeysCommon = common.conf contient des clés que les appareils y ignorent : {0}
 SavedDevice = {0} enregistré - l'appareil l'applique en 5 minutes (résultat dans la colonne {1}).
@@ -737,6 +755,12 @@ Label_DISPLAY_SCALE = Mise à l'échelle de l'écran
 Help_DISPLAY_SCALE = Taille du texte et des boutons sur l'appareil, sur la page Web et dans le bureau distant (Windows la reçoit comme mise à l'échelle de l'affichage). auto = 200 sur un moniteur 4K, 100 sinon. Depuis la 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits par couleur
 Help_DISPLAY_MAX_BPC = Maximum de bits par couleur sur le câble de chaque moniteur (le « max bpc » du pilote vidéo). 8 = fonctionne avec tout moniteur et adaptateur, et le bureau à distance n'en envoie jamais plus ; auto = ce que choisit le pilote, au prochain démarrage ; ou 10, 12, 16. Depuis 0.4.5.
+Label_DISPLAY_PRIMARY = Écran principal
+Help_DISPLAY_PRIMARY = Le numéro de l'écran où Windows place la barre des tâches (le bouton Écrans de l'écran de connexion affiche chaque numéro). auto = comme le choisit le pilote vidéo.
+Label_DISPLAY_ORDER = Écrans de gauche à droite
+Help_DISPLAY_ORDER = Les numéros des écrans de gauche à droite, p. ex. 2,1 ou 2,1,3. Vide = dans l'ordre des sorties vidéo.
+Label_SCREENS_BUTTON = Bouton Écrans
+Help_SCREENS_BUTTON = on = avec deux moniteurs ou plus, l'écran de connexion a un bouton Écrans : chacun peut y choisir l'écran principal et leur ordre, sans code PIN. off = seulement depuis les paramètres.
 Label_RDP_EXTRA = Options FreeRDP supplémentaires
 Help_RDP_EXTRA = Ajoutées telles quelles à xfreerdp3 (avancé). Lettres, chiffres, espace et / : + , . _ = # - uniquement.
 Label_SESSION_THRESHOLD = Seuil de session (s)

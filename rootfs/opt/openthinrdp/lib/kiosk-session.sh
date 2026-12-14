@@ -13,7 +13,7 @@
 session_watch(){
   trap '' PIPE
   local s1=0 s2=0 s3=0 s1w="" seen=0 lost=0 tcponly=0 fp="" first="" a lastq=0 stuck=0 stopped=0 w tk
-  local lui="" luo=0 lut=0 t0 t1="" t2="" t3=0 now wd dt usbrel=0 tzo tzt k v
+  local lui="" luo=0 lut=0 t0 t1="" t2="" t3=0 now wd dt usbrel=0 tzo tzt k v cams="" camt=0
   local qn=0 qs=0 qm=0 qrx0=0 qrx=0 qpk=0 qt0=0 qlr=0 qlt=0 qu=0 r
   local SSE SSQ SSU SSR SSP UDP_IN UDP_OUT; local -a SSPEERS
   echo "8"; echo "# $txt  ($(printf "$L_P_ATTEMPT" "$att")$([ "$B" != "$BRHA" ] && echo ", $B"))"
@@ -63,6 +63,21 @@ session_watch(){
     fi
     if [ "$usbrel" -gt 0 ] && (( EPOCHSECONDS - usbrel >= 15 )); then
       usbrel=-1; [ -s /run/openthinrdp-usb-held ] && sudo -n "$OTR/usb-hold.sh" release >/dev/null 2>&1
+    fi
+    # Watchdog 5 (#282): a webcam plugged in or out during the session. FreeRDP announces the cameras to Windows only
+    # when it connects (its camera channel has no hotplug): said on the screen, then the session is opened again at
+    # once, like after a drop (code 137, a few seconds, the programs stay open). Sound devices need nothing: the session
+    # follows PipeWire. Looked at from the release of the devices held for the desktop on; a change must last 3 s.
+    if [ $s3 -eq 1 ] && [ "$usbrel" = -1 ] && [ "$HASCAM" = 1 ] && [ -n "$fp" ]; then
+      usb_cam_sigv a
+      if [ -z "$cams" ]; then cams="=$a"
+      elif [ "=$a" = "$cams" ]; then camt=0
+      elif [ $camt = 0 ]; then camt=$EPOCHSECONDS
+        OTR_UI_SCALE=${SCALE:-100} python3 "$OTR/ui.py" toast --timeout=8 --text="$L_CAM_RECONNECT" >/dev/null 2>&1 &
+      elif (( EPOCHSECONDS - camt >= 3 )); then
+        ev "session of $U: webcams changed (${cams#=} to $a), opened again so that Windows sees them"
+        cams="=$a"; camt=0; kill -9 "$fp"; continue
+      fi
     fi
     if [ $s3 -eq 0 ]; then tk=0.4; else tk=1; fi
     nap "$tk"
