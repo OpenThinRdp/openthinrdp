@@ -155,7 +155,6 @@ display_apply(){ local res dsc sig
 # written whole under another name first (0.4.3: in /tmp under a fixed name, and two writers at once could leave half
 # a picture there).
 background(){ local s=$SPLASH t top bot
-  command -v hsetroot >/dev/null || return 0
   if [ "$SCALE" != 100 ] && [ -f "$SPLASH" ]; then
     s=$OTR_KRUN/splash-$SCALE${SPLASH//\//_}
     if ! { [ -s "$s" ] && [ "$s" -nt "$SPLASH" ]; }; then
@@ -171,7 +170,7 @@ PY
     fi
   fi
   cfgv top BG_TOP; cfgv bot BG_BOTTOM
-  hsetroot -add "$top" -add "$bot" -gradient 0 -center "$s" 2>/dev/null; }
+  python3 "$OTR/background.py" "$top" "$bot" "$s" 2>/dev/null; }
 # title, logo and background, read again before every form: a logo or background picture of the management folder
 # (branding.sh) and new colors show up without restarting the kiosk; the screen settings too
 look(){
@@ -186,7 +185,7 @@ look(){
   SPLASH=$(otr_splash)
   t=$(stat -c %Y "$SPLASH" 2>/dev/null); cfgv top BG_TOP; cfgv bot BG_BOTTOM
   now="$SPLASH $t $top $bot $SCALE $XR_MAXW"
-  # the background drawn beside the kiosk: nothing waits for hsetroot
+  # the background drawn beside the kiosk: nothing waits for it
   [ "$now" = "$LOOK" ] || { LOOK=$now; background & }
   kiosk_state; }
 # what the watcher needs of the kiosk (it runs beside it, with its own copy of the variables): the scale of the

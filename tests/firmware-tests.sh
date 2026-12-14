@@ -142,6 +142,19 @@ ok "need.sh: a part that does not fit on the disk is not installed, the reason i
 $OTR/need.sh openvpn >/dev/null 2>&1; rc=$?
 ok "need.sh: a part that fits is installed, the downloads emptied" '[ $rc = 0 ] && dpkg -s openvpn >/dev/null 2>&1 && grep -q "openvpn installed" $OTR_EVENTS && [ ! -e /run/openthinrdp-need-openvpn ] && [ -z "$(ls /var/cache/apt/archives/*.deb 2>/dev/null)" ]'
 dpkg --purge openvpn >/dev/null 2>&1; rm -f /run/openthinrdp-need-openvpn
+# a package the image no longer has (install.sh of an update, apt_drop): it goes with what only it had brought; an
+# orphan of before stays, and a package something else still needs is not taken
+dpkgdep(){ # NAME DEPENDS
+  local d=$FWT/build/$1; rm -rf "$d"; mkdir -p "$d/DEBIAN"
+  printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nDescription: test\n%s' "$1" "${2:+Depends: $2
+}" > "$d/DEBIAN/control"; dpkg-deb -b -Zgzip "$d" "$FWT/repo/${1}_1_all.deb" >/dev/null; }
+dpkgdep otr-dropme otr-dropdep; dpkgdep otr-dropdep; dpkgdep otr-oldorphan; dpkgdep otr-keeper otr-shared; dpkgdep otr-shared; dpkgdep otr-sharer otr-shared
+( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
+apt-get install -y -q otr-dropme otr-oldorphan otr-keeper otr-sharer >/dev/null 2>&1; apt-mark auto otr-oldorphan >/dev/null
+r=$( . $OTR/lib/apt.sh; apt_drop otr-dropme otr-keeper ); rc=$?
+ok "apt_drop: the package and what only it brought go; an orphan of before and what another package needs stay" '[ $rc = 0 ] && [ -z "$r" ] && ! dpkg -s otr-dropme >/dev/null 2>&1 && ! dpkg -s otr-dropdep >/dev/null 2>&1 && ! dpkg -s otr-keeper >/dev/null 2>&1 && dpkg -s otr-shared otr-sharer otr-oldorphan >/dev/null 2>&1'
+dpkg --purge otr-sharer otr-shared otr-oldorphan >/dev/null 2>&1
 # every install, removal and update of the device through lib/apt.sh (the wait for an apt already running, the room on
 # the disk, the downloads emptied): the old way of calling apt is nowhere else
 ok "apt: every install, removal and update of the device through lib/apt.sh" '[ "$(grep -rlE "DEBIAN_FRONTEND=noninteractive apt-get|apt-get -o DPkg::Lock" $OTR --include=*.sh)" = "$OTR/lib/apt.sh" ]'

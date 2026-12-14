@@ -54,10 +54,11 @@ if [ -f packages.list ]; then
   # (plymouth-label, with plymouth-themes until 0.4.5)
   apt-mark manual $(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 && echo "$p"; done) >/dev/null 2>&1
 fi
-# packages the image no longer has (0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees): removed from the
-# devices too, and only when nothing else would go with them (a site that installed a program needing one keeps it)
-DROPPED="fuse3 plymouth-themes"
-r=$(apt_purge_only '' $DROPPED) || log "kept, $r: $DROPPED"
+# packages the image no longer has (0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose
+# background background.py draws, with Ghostscript and Poppler under it): removed from the devices too, with what only
+# they had brought, and only when nothing else would go with them (a site that installed a program needing one keeps it)
+DROPPED="fuse3 plymouth-themes hsetroot"
+r=$(apt_drop $DROPPED) || log "kept, $r: $DROPPED"
 
 prog 40
 # 3) .deb files shipped in the package (e.g. a FreeRDP build): only when newer than the installed ones.

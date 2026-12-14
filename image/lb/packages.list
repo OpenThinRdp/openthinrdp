@@ -12,7 +12,6 @@ x11-utils
 openbox
 yad
 xterm
-hsetroot
 numlockx
 xprintidle
 xdotool

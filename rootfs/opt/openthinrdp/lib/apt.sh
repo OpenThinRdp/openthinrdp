@@ -98,3 +98,14 @@ apt_purge_only(){
   [ -z "$other" ] || { echo "apt would take $(echo $other) with them"; return 1; }
   apt_purge "${p[@]}" >/dev/null 2>&1 || { echo "the removal of ${p[*]} failed"; return 1; }
 }
+# the packages apt would remove as no longer needed (installed only for another package, which is gone), sorted
+apt_orphans(){ LC_ALL=C apt-get -s autoremove 2>/dev/null | awk '/^Remv /{print $2}' | sort; }
+# apt_drop PACKAGES...: packages the image no longer has, off the device (install.sh of an update): as apt_purge_only
+# with nothing else allowed, then what only they had brought with them, left needed by nothing now. An orphan of
+# before (something a site may still use by hand) stays. Output as apt_purge_only.
+apt_drop(){ local before new
+  before=$(apt_orphans)
+  apt_purge_only '' "$@" || return 1
+  new=$(apt_orphans | grep -vxF -f <(printf '%s\n' "$before"))
+  [ -z "$new" ] || apt_purge_only '' $new
+}

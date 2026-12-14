@@ -43,6 +43,8 @@ ok "kiosk.sh loads its six parts, which nothing else loads; they hold functions 
 . /src/tests/install-tests.sh
 # --- the firewall (0.4.5)
 . /src/tests/firewall-tests.sh
+# --- the background of X (0.4.5)
+. /src/tests/background-tests.sh
 . /src/tests/publish-tests.sh
 
 . /src/tests/network-tests.sh
