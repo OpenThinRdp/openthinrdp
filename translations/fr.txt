@@ -1154,6 +1154,8 @@ Dot1xErrNoCert = impossible de lire le certificat
 Dot1xErrExpired = le certificat a expiré le {0}
 Dot1xWarnEku = Ce certificat n'est pas destiné à l'authentification du client (Utilisation améliorée de la clé) : le serveur RADIUS risque de le refuser. L'envoyer quand même ?
 Help_UPDATE_TO = latest = la version publiée la plus récente (updates\LATEST.txt du dossier de gestion, ou la dernière version GitHub) ; une version, ex. 0.2.0 = exactement celle-ci, installée même si elle est plus ancienne que celle installée (pour revenir en arrière) et conservée jusqu'à modification de ce paramètre. Les appareils pilotes forment un groupe : latest pour le groupe tandis que tous les appareils restent sur une version (Version depuis GitHub, certains groupes). Un appareil dont la version ne connaît pas ce paramètre installe la plus récente.
+Label_UPDATE_CHANNEL = Canal des mises à jour
+Help_UPDATE_CHANNEL = stable = les versions publiées ; beta = aussi les versions bêta, avec les correctifs en test (la plus récente des deux). Depuis GitHub ; avec le dossier de gestion, c'est le gestionnaire qui décide.
 Label_UPDATE_MAJOR = Mise à jour majeure autorisée
 Help_UPDATE_MAJOR = Écrit par Version depuis GitHub après sa seconde confirmation : les appareils installent les mises à jour majeures jusqu'à cette version. Vide = aucune.
 ErrUpdateTo = Version à installer : latest, ou une version telle que 0.2.0 (lettres, chiffres, point, tiret, trait de soulignement ; sans le v de l'étiquette GitHub)
@@ -3797,6 +3799,7 @@ SvcRunsAlready = Le service fonctionne : arrêtez-le d'abord.
 SvcNeedsAccess = Le service ouvre le coffre avec un accès à lui : activez d'abord l'accès personnel, avec les niveaux (Paramètres > Sécurité).
 SvcOpenFolder = {0} peuvent modifier le gestionnaire dans {1} : le service exécuterait avec ses droits ce qu'ils y mettent. Installez le gestionnaire dans un dossier que seuls les administrateurs peuvent modifier (C:\Program Files\OpenThinRDP Manager) et installez le service depuis là.
 SvcFailed = Le service n'a pas été installé ou modifié : {0}
+SvcWorking = Installation et démarrage du service : son compte, son certificat et ses autorisations. Cela peut prendre jusqu'à deux minutes ; cette fenêtre se ferme toute seule.
 SvcInstalled = Le service fonctionne. Cette fenêtre se ferme : rouvrez le gestionnaire, il s'ouvre sur le service (avec connexion).
 SvcCertOf = {0} (jusqu'au {1})
 SvcCertSelf = Un nouveau fait par ce PC (les navigateurs avertissent)
@@ -4141,6 +4144,8 @@ NavTools = Outils
 ToolsNote = Ce que le gestionnaire prépare pour ce site.
 StickTitle = Clé d'installation du site
 StickNote = L'image officielle signée d'OpenThinRDP de la version la plus récente qui en a une, suivie des réglages de ce site : un appareil démarré depuis cette clé s'installe et rejoint seul le dossier de gestion.
+StickIsoVersion = Sur la clé : OpenThinRDP {0} (la dernière version avec une image d'installation).
+StickIsoNewest = Sur la clé : la dernière version d'OpenThinRDP avec une image d'installation.
 StickCarries = En plus de l'image : {0}.
 StickHasFolder = le dossier de gestion et son compte
 StickHasSite = le site ({0})

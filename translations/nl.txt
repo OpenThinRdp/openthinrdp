@@ -1154,6 +1154,8 @@ Dot1xErrNoCert = the certificate cannot be read
 Dot1xErrExpired = the certificate expired on {0}
 Dot1xWarnEku = This certificate is not meant for client authentication (Enhanced Key Usage): the RADIUS server may refuse it. Send it anyway?
 Help_UPDATE_TO = latest = the newest published version (updates\LATEST.txt of the management folder, or the latest GitHub release); a version, e.g. 0.2.0 = exactly that one, installed also when it is older than the installed one (to go back) and kept until this changes. Pilot devices are a group: latest for the group while all devices stay on a version (Release from GitHub, some groups). A device with a version that does not know this setting installs the newest.
+Label_UPDATE_CHANNEL = Updatekanaal
+Help_UPDATE_CHANNEL = stable = de uitgebrachte versies; beta = ook de bètaversies, met de correcties die getest worden (de nieuwste van de twee). Vanaf GitHub; bij de beheermap beslist de beheerder.
 Label_UPDATE_MAJOR = Major update released
 Help_UPDATE_MAJOR = Written by Release from GitHub after its second confirmation: the devices install major updates up to this version. Empty = none.
 ErrUpdateTo = Version to install: latest, or a version such as 0.2.0 (letters, digits, dot, dash, underscore; without the v of the GitHub tag)
@@ -3797,6 +3799,7 @@ SvcRunsAlready = De service draait: stop hem eerst.
 SvcNeedsAccess = De service opent de kluis met een eigen toegang: zet eerst persoonlijke toegang aan, met de niveaus (Instellingen > Beveiliging).
 SvcOpenFolder = {0} kunnen de beheerder in {1} wijzigen: de service zou met zijn rechten uitvoeren wat zij daar neerzetten. Installeer de beheerder in een map die alleen de beheerders kunnen wijzigen (C:\Program Files\OpenThinRDP Manager) en installeer de service vanaf daar.
 SvcFailed = De service is niet geïnstalleerd of gewijzigd: {0}
+SvcWorking = De service wordt geïnstalleerd en gestart: account, certificaat en rechten. Dit kan tot twee minuten duren; dit venster sluit vanzelf.
 SvcInstalled = De service draait. Dit venster sluit: open de manager opnieuw en hij opent op de service (met aanmelding).
 SvcCertOf = {0} (tot {1})
 SvcCertSelf = Een nieuw gemaakt door deze pc (de browsers waarschuwen)
@@ -4141,6 +4144,8 @@ NavTools = Tools
 ToolsNote = What the manager makes for this site.
 StickTitle = Installation stick of the site
 StickNote = The official signed OpenThinRDP image of the newest release that has one, with the settings of this site after it: a device started from this stick installs itself and reaches the management folder on its own.
+StickIsoVersion = Op de stick komt OpenThinRDP {0} (de nieuwste versie met een installatie-image).
+StickIsoNewest = Op de stick komt de nieuwste versie van OpenThinRDP met een installatie-image.
 StickCarries = Besides the image: {0}.
 StickHasFolder = the management folder and its account
 StickHasSite = the site ({0})

@@ -128,6 +128,7 @@ UPDATE_FROM         choice github share=cartella,folder off=no,none,nessuno
 UPDATE_GITHUB       repo BAD_UPDATE_GITHUB
 UPDATE_KEY          choice any site=sito
 UPDATE_TO           updateto
+UPDATE_CHANNEL      choice stable beta
 UPDATE_MAJOR        major
 UPDATE_HOURS        hours
 CONFIG_SIGNED       choice off required=on,yes,obbligatoria,richiesta

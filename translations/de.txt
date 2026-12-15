@@ -1154,6 +1154,8 @@ Dot1xErrNoCert = das Zertifikat kann nicht gelesen werden
 Dot1xErrExpired = das Zertifikat ist am {0} abgelaufen
 Dot1xWarnEku = Dieses Zertifikat ist nicht für die Clientauthentifizierung gedacht (Erweiterte Schlüsselverwendung): Der RADIUS-Server lehnt es möglicherweise ab. Trotzdem senden?
 Help_UPDATE_TO = latest = die neueste veröffentlichte Version (updates\LATEST.txt im Verwaltungsordner oder das neueste GitHub-Release); eine Version, z. B. 0.2.0 = genau diese, auch installiert, wenn sie älter ist als die installierte (um zurückzugehen), und beibehalten, bis sich das ändert. Pilotgeräte sind eine Gruppe: latest für die Gruppe, während alle Geräte auf einer Version bleiben (Release von GitHub, einige Gruppen). Ein Gerät mit einer Version, die diese Einstellung nicht kennt, installiert die neueste.
+Label_UPDATE_CHANNEL = Update-Kanal
+Help_UPDATE_CHANNEL = stable = die veröffentlichten Versionen; beta = auch die Beta-Versionen mit den Korrekturen im Test (die neueste von beiden). Von GitHub; beim Verwaltungsordner entscheidet der Manager.
 Label_UPDATE_MAJOR = Großes Update freigegeben
 Help_UPDATE_MAJOR = Wird von Release von GitHub nach der zweiten Bestätigung geschrieben: Die Geräte installieren große Updates bis zu dieser Version. Leer = keine.
 ErrUpdateTo = Zu installierende Version: latest oder eine Version wie 0.2.0 (Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich; ohne das v des GitHub-Tags)
@@ -3797,6 +3799,7 @@ SvcRunsAlready = Der Dienst läuft: zuerst beenden.
 SvcNeedsAccess = Der Dienst öffnet den Tresor mit einem eigenen Zugang: zuerst den persönlichen Zugang mit den Stufen einschalten (Einstellungen > Sicherheit).
 SvcOpenFolder = {0} können den Manager in {1} ändern: der Dienst würde mit seinen Rechten ausführen, was sie dort ablegen. Installieren Sie den Manager in einem Ordner, den nur die Administratoren ändern können (C:\Program Files\OpenThinRDP Manager), und den Dienst von dort.
 SvcFailed = Der Dienst wurde nicht installiert oder geändert: {0}
+SvcWorking = Der Dienst wird installiert und gestartet: Konto, Zertifikat und Berechtigungen. Das kann bis zu zwei Minuten dauern; dieses Fenster schließt sich von selbst.
 SvcInstalled = Der Dienst läuft. Dieses Fenster schließt sich: den Manager erneut öffnen, er öffnet sich auf dem Dienst (mit Anmeldung).
 SvcCertOf = {0} (bis {1})
 SvcCertSelf = Ein neues von diesem PC erstellt (die Browser warnen)
@@ -4141,6 +4144,8 @@ NavTools = Werkzeuge
 ToolsNote = Was der Manager für diesen Standort erstellt.
 StickTitle = Installations-Stick des Standorts
 StickNote = Das offizielle signierte OpenThinRDP-Abbild der neuesten Version, die eines hat, dahinter die Einstellungen dieses Standorts: ein von diesem Stick gestartetes Gerät installiert sich und erreicht den Verwaltungsordner von selbst.
+StickIsoVersion = Auf den Stick kommt OpenThinRDP {0} (die neueste Version mit Installationsabbild).
+StickIsoNewest = Auf den Stick kommt die neueste Version von OpenThinRDP mit Installationsabbild.
 StickCarries = Neben dem Abbild: {0}.
 StickHasFolder = der Verwaltungsordner und sein Konto
 StickHasSite = der Standort ({0})

@@ -1154,6 +1154,8 @@ Dot1xErrNoCert = 无法读取证书
 Dot1xErrExpired = 证书已于 {0} 过期
 Dot1xWarnEku = 此证书不用于客户端身份验证（增强型密钥用法）：RADIUS 服务器可能会拒绝。仍要发送吗？
 Help_UPDATE_TO = latest = 最新发布的版本（管理文件夹的 updates\LATEST.txt，或 GitHub 上的最新版本）；版本号，例如 0.2.0 = 恰好该版本，即使比已安装的版本旧也会安装（用于回退），并保持到此设置更改为止。试点设备是一个分组：所有设备停留在某个版本时，该分组使用 latest（从 GitHub 获取版本，部分分组）。版本不认识此设置的设备会安装最新版本。
+Label_UPDATE_CHANNEL = 更新通道
+Help_UPDATE_CHANNEL = stable = 正式发布的版本；beta = 也包括测试中的 beta 版本（取两者中较新的）。来自 GitHub；使用管理文件夹时由管理器决定。
 Label_UPDATE_MAJOR = 已放行的重大更新
 Help_UPDATE_MAJOR = 由“从 GitHub 获取版本”在第二次确认后写入：设备会安装到此版本为止的重大更新。留空 = 无。
 ErrUpdateTo = 要安装的版本：latest，或 0.2.0 之类的版本号（字母、数字、点、短横线、下划线；不带 GitHub 标记中的 v）
@@ -3797,6 +3799,7 @@ SvcRunsAlready = 服务正在运行：请先停止。
 SvcNeedsAccess = 服务使用其专用访问打开保险库：请先启用带级别的个人访问（设置 > 安全）。
 SvcOpenFolder = {0} 可以修改 {1} 中的管理器：服务会以其权限运行他们放在那里的任何内容。请将管理器安装到只有管理员可以修改的文件夹（C:\Program Files\OpenThinRDP Manager），再从那里安装服务。
 SvcFailed = 服务未能安装或更改：{0}
+SvcWorking = 正在安装并启动服务：账户、证书和权限。最多可能需要两分钟；此窗口会自动关闭。
 SvcInstalled = 服务正在运行。此窗口将关闭：重新打开管理器，它将在服务上打开（需登录）。
 SvcCertOf = {0}（有效期至 {1}）
 SvcCertSelf = 由本电脑生成新证书（浏览器会警告）
@@ -4141,6 +4144,8 @@ NavTools = 工具
 ToolsNote = 管理器为此站点准备的内容。
 StickTitle = 站点安装U盘
 StickNote = 最新一个提供映像的版本的 OpenThinRDP 官方签名映像，后面附带此站点的设置：从此U盘启动的设备会自行安装并自动连接到管理文件夹。
+StickIsoVersion = U 盘上写入 OpenThinRDP {0}（带安装映像的最新版本）。
+StickIsoNewest = U 盘上写入带安装映像的最新版 OpenThinRDP。
 StickCarries = 映像之外：{0}。
 StickHasFolder = 管理文件夹及其帐户
 StickHasSite = 站点（{0}）

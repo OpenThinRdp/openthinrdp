@@ -1154,6 +1154,8 @@ Dot1xErrNoCert = il certificato non si legge
 Dot1xErrExpired = il certificato è scaduto il {0}
 Dot1xWarnEku = Questo certificato non è fatto per l'autenticazione client (Utilizzo chiavi avanzato): il server RADIUS potrebbe rifiutarlo. Mandarlo lo stesso?
 Help_UPDATE_TO = latest = la versione più nuova pubblicata (updates\LATEST.txt della cartella di gestione, o l'ultima release di GitHub); una versione, es. 0.2.0 = proprio quella, installata anche se più vecchia di quella installata (per tornare indietro) e tenuta finché questa non cambia. Le postazioni pilota sono un gruppo: latest per il gruppo mentre tutte le postazioni restano su una versione (Release da GitHub, alcuni gruppi). Una postazione con una versione che non conosce questa impostazione installa la più nuova.
+Label_UPDATE_CHANNEL = Canale degli aggiornamenti
+Help_UPDATE_CHANNEL = stable = le versioni pubblicate; beta = anche le versioni beta, con le correzioni in prova (la più nuova delle due). Da GitHub; dalla cartella di gestione decide il gestore.
 Label_UPDATE_MAJOR = Aggiornamento importante rilasciato
 Help_UPDATE_MAJOR = Lo scrive Release da GitHub dopo la seconda conferma: le postazioni installano gli aggiornamenti importanti fino a questa versione. Vuoto = nessuno.
 ErrUpdateTo = Versione da installare: latest, o una versione come 0.2.0 (lettere, cifre, punto, trattino, trattino basso; senza la v del tag di GitHub)
@@ -3797,6 +3799,7 @@ SvcRunsAlready = Il servizio è in funzione: prima fermalo.
 SvcNeedsAccess = Il servizio apre la cassaforte con un accesso suo: prima attiva l'accesso personale, con i livelli (Impostazioni > Sicurezza).
 SvcOpenFolder = {0} possono modificare il gestore in {1}: il servizio farebbe girare con i suoi diritti qualunque cosa ci mettano. Installa il gestore in una cartella che solo gli amministratori possono modificare (C:\Program Files\OpenThinRDP Manager) e installa il servizio da lì.
 SvcFailed = Il servizio non è stato installato o modificato: {0}
+SvcWorking = Installo e avvio il servizio: account, certificato e permessi. Può richiedere fino a due minuti; questa finestra si chiude da sola.
 SvcInstalled = Il servizio è in funzione. Questa finestra si chiude: riapri il gestore e si apre sul servizio (con l'accesso).
 SvcCertOf = {0} (fino al {1})
 SvcCertSelf = Uno nuovo fatto da questo PC (i browser avvisano)
@@ -4141,6 +4144,8 @@ NavTools = Strumenti
 ToolsNote = Quello che il gestore prepara per questo sito.
 StickTitle = Chiavetta di installazione del sito
 StickNote = L'immagine ufficiale firmata di OpenThinRDP dell'ultima versione che ne ha una, con dietro le impostazioni di questo sito: un dispositivo avviato da questa chiavetta si installa e raggiunge da solo la cartella di gestione.
+StickIsoVersion = Sulla chiavetta va OpenThinRDP {0} (l'ultima versione con l'immagine di installazione).
+StickIsoNewest = Sulla chiavetta va l'ultima versione di OpenThinRDP con l'immagine di installazione.
 StickCarries = Oltre all'immagine: {0}.
 StickHasFolder = la cartella di gestione e il suo account
 StickHasSite = il sito ({0})

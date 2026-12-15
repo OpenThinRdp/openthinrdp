@@ -126,6 +126,10 @@ notes(){
 # bring back an updater that ignores it and goes straight up again: refused.
 MIN_TO=0.2.0
 TO=$(cfg UPDATE_TO); [ -z "$TO" ] && TO=latest
+# UPDATE_CHANNEL=beta: from GitHub, with UPDATE_TO=latest, the newest of the release and of the beta (0.4.7): the
+# release tagged "beta" holds the LATEST.txt of the newest pre-release and its package, signed as any release. A beta
+# is a version number of its own, so a newer release takes its place by itself.
+CH=$(cfg UPDATE_CHANNEL); [ "$CH" = beta ] || CH=stable
 IDX=LATEST.txt
 if [ "$TO" != latest ]; then
   [[ $TO =~ ^[0-9A-Za-z._-]+$ ]] || { echo "IGNORED: UPDATE_TO=$TO is not a version" > $ST; exit 0; }
@@ -148,7 +152,7 @@ case "$1" in
     # after boot, it simply tries again at the next run); a changed UPDATE_TO is asked at once
     # (an open offer is not held back: the answer from the device is waited for)
     # (OTR_UPDATE_NOW: a scheduled job of the manager asks now)
-    [ -z "$OTR_UPDATE_NOW" ] && [ -f $W/github-checked ] && [ "$(cat $W/github-checked)" = "$TO" ] && [ ! -f $OFFER ] && [ $(( $(date +%s) - $(stat -c %Y $W/github-checked) )) -lt 10800 ] && exit 0 ;;
+    [ -z "$OTR_UPDATE_NOW" ] && [ -f $W/github-checked ] && [ "$(cat $W/github-checked)" = "$TO $CH" ] && [ ! -f $OFFER ] && [ $(( $(date +%s) - $(stat -c %Y $W/github-checked) )) -lt 10800 ] && exit 0 ;;
   *) echo "usage: $0 check <mounted folder> | check-github | install <version> [downgrade]"; exit 2 ;;
 esac
 [ -s "${KEYS[0]}" ] || [ -s "${KEYS[1]:-}" ] || { echo "updates disabled: no signing key" > $ST; exit 0; }
@@ -161,8 +165,19 @@ fi
 systemctl is-active -q openthinrdp-update.service 2>/dev/null && exit 0      # an install is already running
 rm -f $W/LATEST.txt $W/LATEST.txt.sig $W/LATEST.txt.mldsa
 get "$IDX" $W/LATEST.txt; rc=$?
+# the beta channel: the index of the beta too, taken (with its signatures and its package, from there) when it names a
+# newer version than the release, or there is no release yet
+if [ $SRC = github ] && [ "$TO" = latest ] && [ $CH = beta ]; then
+  B0=$BASE; BASE=${OTR_UPDATE_BETA_URL:-https://github.com/$REPO/releases/download/beta}
+  rm -f $W/LATEST.beta; get "$IDX" $W/LATEST.beta; rb=$?
+  VS=$(sed -n 's/^version=//p' $W/LATEST.txt 2>/dev/null | tr -d '\r' | head -1)
+  VB=$(sed -n 's/^version=//p' $W/LATEST.beta 2>/dev/null | tr -d '\r' | head -1)
+  if [ $rb = 0 ] && [ -n "$VB" ] && { [ $rc != 0 ] || [ -z "$VS" ] || ! vle "$VB" "$VS"; }; then
+    mv -f $W/LATEST.beta $W/LATEST.txt; rc=0; SRC_BETA=1
+  else BASE=$B0; rm -f $W/LATEST.beta; [ $rc = 3 ] && [ $rb = 1 ] && rc=1; fi
+fi
 # GitHub answered (also "no release yet"): next question in 3 hours. No answer: at the next run
-[ $SRC = github ] && { [ $rc = 0 ] || [ $rc = 3 ]; } && echo "$TO" > $W/github-checked
+[ $SRC = github ] && { [ $rc = 0 ] || [ $rc = 3 ]; } && echo "$TO $CH" > $W/github-checked
 if [ $rc != 0 ]; then
   echo "no update found ($SRC$([ $SRC = github ] && echo " $REPO$([ $rc = 1 ] && echo ', not reachable')"), $(date '+%d/%m %H:%M'))" > $ST; exit 0; fi
 get "$IDX.sig" $W/LATEST.txt.sig || : > $W/LATEST.txt.sig
@@ -190,6 +205,7 @@ H=$(sed -n 's/^sha256=//p' $W/LATEST.txt | tr -d '\r' | head -1)
 { [[ $V =~ ^[0-9A-Za-z._-]+$ ]] && [[ $F =~ ^[0-9A-Za-z._-]+\.tar\.gz$ ]] && [[ $H =~ ^[0-9a-f]{64}$ ]]; } || { echo "IGNORED: LATEST.txt not valid" > $ST; exit 0; }
 [ "$TO" != latest ] && [ "$V" != "$TO" ] && { echo "IGNORED: UPDATE_TO=$TO but the index found is for $V ($SRC)" > $ST; exit 0; }
 PIN=""; [ "$TO" != latest ] && PIN=", UPDATE_TO=$TO"
+[ -n "${SRC_BETA:-}" ] && PIN=", beta"
 # the version installed: the last update, or the image itself when no update was ever installed
 CUR=$(cat "$OTR_LIB/update-version" 2>/dev/null || cat "$OTR/VERSION" 2>/dev/null)
 [ "$V" = "$CUR" ] && { rm -f $OFFER; echo "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))" > $ST; exit 0; }
