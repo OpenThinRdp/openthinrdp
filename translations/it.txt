@@ -1270,6 +1270,9 @@ GroupDone = Gruppo {0}: {1}
 SumUpdateTo = Versione da installare
 SumUpdateToReported = (la postazione: UPDATE_TO = {0}, aggiornamento installato: {1})
 SumUpdateToOld = (la postazione non riporta UPDATE_TO: la sua versione installa la più nuova)
+MgrInstall = Installa in Program Files
+MgrInstallNote = Questo gestore non gira da Program Files: il servizio si installa solo da lì, e solo lì è al riparo dagli altri utenti di questo PC.
+MgrInstalled = Installato in C:\Program Files\OpenThinRDP Manager, con il collegamento OpenThinRDP Manager sul desktop e nel menu Start. Chiudi questa finestra e apri il gestore da quel collegamento.
 MgrBlockTitle = Questo gestore
 MgrNote = Versione: {0}   -   cartella: {1}
   | {2}
@@ -3804,7 +3807,7 @@ SvcStopped = Non è in funzione: Avvia, o riavvia Windows.
 SvcStopFirst = Per modificarlo o toglierlo: fermalo, poi riapri il gestore su questo PC.
 SvcRunsAlready = Il servizio è in funzione: prima fermalo.
 SvcNeedsAccess = Il servizio apre la cassaforte con un accesso suo: prima attiva l'accesso personale, con i livelli (Impostazioni > Sicurezza).
-SvcOpenFolder = {0} possono modificare il gestore in {1}: il servizio farebbe girare con i suoi diritti qualunque cosa ci mettano. Installa il gestore in una cartella che solo gli amministratori possono modificare (C:\Program Files\OpenThinRDP Manager) e installa il servizio da lì.
+SvcOpenFolder = {0} possono modificare il gestore in {1}: il servizio farebbe girare con i suoi diritti qualunque cosa ci mettano. Installa il gestore in una cartella che solo gli amministratori possono modificare (C:\Program Files\OpenThinRDP Manager) e installa il servizio da lì. Aggiornamenti → Questo gestore → Installa in Program Files lo fa con un clic.
 SvcFailed = Il servizio non è stato installato o modificato: {0}
 SvcWorking = Installo e avvio il servizio: account, certificato e permessi. Può richiedere fino a due minuti; questa finestra si chiude da sola.
 SvcInstalled = Il servizio è in funzione. Questa finestra si chiude: riapri il gestore e si apre sul servizio (con l'accesso).

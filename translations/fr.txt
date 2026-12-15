@@ -1270,6 +1270,9 @@ GroupDone = Groupe {0} : {1}
 SumUpdateTo = Version à installer
 SumUpdateToReported = (l'appareil : UPDATE_TO = {0}, mise à jour installée : {1})
 SumUpdateToOld = (l'appareil ne signale pas UPDATE_TO : sa version installe la plus récente)
+MgrInstall = Installer dans Program Files
+MgrInstallNote = Ce gestionnaire ne tourne pas depuis Program Files : son service ne s'installe que de là, et ce n'est que là qu'il est à l'abri des autres utilisateurs de ce PC.
+MgrInstalled = Installé dans C:\Program Files\OpenThinRDP Manager, avec le raccourci OpenThinRDP Manager sur le bureau et dans le menu Démarrer. Fermez cette fenêtre et ouvrez le gestionnaire depuis ce raccourci.
 MgrBlockTitle = Ce gestionnaire
 MgrNote = Version : {0}   -   dossier : {1}
   | {2}
@@ -3804,7 +3807,7 @@ SvcStopped = Il ne fonctionne pas : Démarrer, ou redémarrez Windows.
 SvcStopFirst = Pour le modifier ou le retirer : arrêtez-le, puis rouvrez le gestionnaire sur ce PC.
 SvcRunsAlready = Le service fonctionne : arrêtez-le d'abord.
 SvcNeedsAccess = Le service ouvre le coffre avec un accès à lui : activez d'abord l'accès personnel, avec les niveaux (Paramètres > Sécurité).
-SvcOpenFolder = {0} peuvent modifier le gestionnaire dans {1} : le service exécuterait avec ses droits ce qu'ils y mettent. Installez le gestionnaire dans un dossier que seuls les administrateurs peuvent modifier (C:\Program Files\OpenThinRDP Manager) et installez le service depuis là.
+SvcOpenFolder = {0} peuvent modifier le gestionnaire dans {1} : le service exécuterait avec ses droits ce qu'ils y mettent. Installez le gestionnaire dans un dossier que seuls les administrateurs peuvent modifier (C:\Program Files\OpenThinRDP Manager) et installez le service depuis là. Mises à jour → Ce gestionnaire → Installer dans Program Files le fait en un clic.
 SvcFailed = Le service n'a pas été installé ou modifié : {0}
 SvcWorking = Installation et démarrage du service : son compte, son certificat et ses autorisations. Cela peut prendre jusqu'à deux minutes ; cette fenêtre se ferme toute seule.
 SvcInstalled = Le service fonctionne. Cette fenêtre se ferme : rouvrez le gestionnaire, il s'ouvre sur le service (avec connexion).

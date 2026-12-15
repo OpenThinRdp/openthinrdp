@@ -1270,6 +1270,9 @@ GroupDone = Grupo {0}: {1}
 SumUpdateTo = Versión que se instalará
 SumUpdateToReported = (el dispositivo: UPDATE_TO = {0}, actualización instalada: {1})
 SumUpdateToOld = (el dispositivo no informa UPDATE_TO: su versión instala la más reciente)
+MgrInstall = Instalar en Program Files
+MgrInstallNote = Este gestor no se ejecuta desde Program Files: su servicio solo se instala desde allí, y solo allí está a salvo de los demás usuarios de este PC.
+MgrInstalled = Instalado en C:\Program Files\OpenThinRDP Manager, con el acceso directo OpenThinRDP Manager en el escritorio y en el menú Inicio. Cierra esta ventana y abre el gestor desde ese acceso directo.
 MgrBlockTitle = Este gestor
 MgrNote = Versión: {0}   -   carpeta: {1}
   | {2}
@@ -3804,7 +3807,7 @@ SvcStopped = No está en marcha: Iniciar, o reinicie Windows.
 SvcStopFirst = Para cambiarlo o quitarlo: deténgalo y vuelva a abrir el gestor en este PC.
 SvcRunsAlready = El servicio está en marcha: deténgalo primero.
 SvcNeedsAccess = El servicio abre la caja fuerte con un acceso propio: active primero el acceso personal, con los niveles (Ajustes > Seguridad).
-SvcOpenFolder = {0} pueden modificar el gestor en {1}: el servicio ejecutaría con sus derechos lo que pongan ahí. Instala el gestor en una carpeta que solo los administradores puedan modificar (C:\Program Files\OpenThinRDP Manager) e instala el servicio desde allí.
+SvcOpenFolder = {0} pueden modificar el gestor en {1}: el servicio ejecutaría con sus derechos lo que pongan ahí. Instala el gestor en una carpeta que solo los administradores puedan modificar (C:\Program Files\OpenThinRDP Manager) e instala el servicio desde allí. Actualizaciones → Este gestor → Instalar en Program Files lo hace con un clic.
 SvcFailed = El servicio no se instaló ni se cambió: {0}
 SvcWorking = Instalando e iniciando el servicio: su cuenta, certificado y permisos. Puede tardar hasta dos minutos; esta ventana se cierra sola.
 SvcInstalled = El servicio está en marcha. Esta ventana se cierra: vuelva a abrir el gestor y se abrirá sobre el servicio (con acceso).

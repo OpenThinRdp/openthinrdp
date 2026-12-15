@@ -1270,6 +1270,9 @@ GroupDone = Gruppe {0}: {1}
 SumUpdateTo = Zu installierende Version
 SumUpdateToReported = (das Gerät: UPDATE_TO = {0}, Update installiert: {1})
 SumUpdateToOld = (das Gerät meldet UPDATE_TO nicht: Seine Version installiert die neueste)
+MgrInstall = In Program Files installieren
+MgrInstallNote = Dieser Manager läuft nicht aus Program Files: sein Dienst lässt sich nur von dort installieren, und nur dort ist er vor den anderen Benutzern dieses PCs geschützt.
+MgrInstalled = Installiert in C:\Program Files\OpenThinRDP Manager, mit der Verknüpfung OpenThinRDP Manager auf dem Desktop und im Startmenü. Schließe dieses Fenster und öffne den Manager über diese Verknüpfung.
 MgrBlockTitle = Dieser Manager
 MgrNote = Version: {0}   -   Ordner: {1}
   | {2}
@@ -3804,7 +3807,7 @@ SvcStopped = Er läuft nicht: Starten, oder Windows neu starten.
 SvcStopFirst = Zum Ändern oder Entfernen: beenden, dann den Manager auf diesem PC erneut öffnen.
 SvcRunsAlready = Der Dienst läuft: zuerst beenden.
 SvcNeedsAccess = Der Dienst öffnet den Tresor mit einem eigenen Zugang: zuerst den persönlichen Zugang mit den Stufen einschalten (Einstellungen > Sicherheit).
-SvcOpenFolder = {0} können den Manager in {1} ändern: der Dienst würde mit seinen Rechten ausführen, was sie dort ablegen. Installieren Sie den Manager in einem Ordner, den nur die Administratoren ändern können (C:\Program Files\OpenThinRDP Manager), und den Dienst von dort.
+SvcOpenFolder = {0} können den Manager in {1} ändern: der Dienst würde mit seinen Rechten ausführen, was sie dort ablegen. Installieren Sie den Manager in einem Ordner, den nur die Administratoren ändern können (C:\Program Files\OpenThinRDP Manager), und den Dienst von dort. Mit Updates → Dieser Manager → In Program Files installieren geht es mit einem Klick.
 SvcFailed = Der Dienst wurde nicht installiert oder geändert: {0}
 SvcWorking = Der Dienst wird installiert und gestartet: Konto, Zertifikat und Berechtigungen. Das kann bis zu zwei Minuten dauern; dieses Fenster schließt sich von selbst.
 SvcInstalled = Der Dienst läuft. Dieses Fenster schließt sich: den Manager erneut öffnen, er öffnet sich auf dem Dienst (mit Anmeldung).

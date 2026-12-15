@@ -1270,6 +1270,9 @@ GroupDone = Group {0}: {1}
 SumUpdateTo = Version to install
 SumUpdateToReported = (the device: UPDATE_TO = {0}, update installed: {1})
 SumUpdateToOld = (the device does not report UPDATE_TO: its version installs the newest)
+MgrInstall = Install in Program Files
+MgrInstallNote = This manager does not run from Program Files: its service can be installed only from there, and only there is it out of reach of the other users of this PC.
+MgrInstalled = Installed in C:\Program Files\OpenThinRDP Manager, with the shortcut OpenThinRDP Manager on the desktop and in the Start menu. Close this window and open the manager from that shortcut.
 MgrBlockTitle = This manager
 MgrNote = Version: {0}   -   folder: {1}
   | {2}
@@ -3804,7 +3807,7 @@ SvcStopped = It does not run: Start, or restart Windows.
 SvcStopFirst = To change it or remove it: stop it, then open the manager again on this PC.
 SvcRunsAlready = The service runs: stop it first.
 SvcNeedsAccess = The service opens the vault with an access of its own: first turn on personal access, with the levels (Settings > Security).
-SvcOpenFolder = {0} can change the manager in {1}: the service would run with its rights whatever they put there. Install the manager in a folder only the administrators can change (C:\Program Files\OpenThinRDP Manager) and install the service from there.
+SvcOpenFolder = {0} can change the manager in {1}: the service would run with its rights whatever they put there. Install the manager in a folder only the administrators can change (C:\Program Files\OpenThinRDP Manager) and install the service from there. Updates → This manager → Install in Program Files does it in one click.
 SvcFailed = The service was not installed or changed: {0}
 SvcWorking = Installing and starting the service: its account, certificate and permissions. It can take up to two minutes; this window closes by itself.
 SvcInstalled = The service runs. This window closes: open the manager again and it opens on the service (sign in).

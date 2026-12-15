@@ -1270,6 +1270,9 @@ GroupDone = Groep {0}: {1}
 SumUpdateTo = Version to install
 SumUpdateToReported = (the device: UPDATE_TO = {0}, update installed: {1})
 SumUpdateToOld = (the device does not report UPDATE_TO: its version installs the newest)
+MgrInstall = Installeren in Program Files
+MgrInstallNote = Deze manager draait niet vanuit Program Files: zijn service kan alleen van daaruit worden geïnstalleerd, en alleen daar is hij buiten bereik van de andere gebruikers van deze pc.
+MgrInstalled = Geïnstalleerd in C:\Program Files\OpenThinRDP Manager, met de snelkoppeling OpenThinRDP Manager op het bureaublad en in het Startmenu. Sluit dit venster en open de manager via die snelkoppeling.
 MgrBlockTitle = This manager
 MgrNote = Version: {0}   -   folder: {1}
   | {2}
@@ -3804,7 +3807,7 @@ SvcStopped = Hij draait niet: Starten, of start Windows opnieuw.
 SvcStopFirst = Om hem te wijzigen of te verwijderen: stop hem en open de manager opnieuw op deze pc.
 SvcRunsAlready = De service draait: stop hem eerst.
 SvcNeedsAccess = De service opent de kluis met een eigen toegang: zet eerst persoonlijke toegang aan, met de niveaus (Instellingen > Beveiliging).
-SvcOpenFolder = {0} kunnen de beheerder in {1} wijzigen: de service zou met zijn rechten uitvoeren wat zij daar neerzetten. Installeer de beheerder in een map die alleen de beheerders kunnen wijzigen (C:\Program Files\OpenThinRDP Manager) en installeer de service vanaf daar.
+SvcOpenFolder = {0} kunnen de beheerder in {1} wijzigen: de service zou met zijn rechten uitvoeren wat zij daar neerzetten. Installeer de beheerder in een map die alleen de beheerders kunnen wijzigen (C:\Program Files\OpenThinRDP Manager) en installeer de service vanaf daar. Updates → Deze manager → Installeren in Program Files doet het met één klik.
 SvcFailed = De service is niet geïnstalleerd of gewijzigd: {0}
 SvcWorking = De service wordt geïnstalleerd en gestart: account, certificaat en rechten. Dit kan tot twee minuten duren; dit venster sluit vanzelf.
 SvcInstalled = De service draait. Dit venster sluit: open de manager opnieuw en hij opent op de service (met aanmelding).
