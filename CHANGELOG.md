@@ -5,6 +5,38 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.4.7 (2026-12-16)
+
+- **The live USB stick starts like an installed device, and faster.** On a PC with enough memory (4 GB or more) the
+  system is copied into memory at start: after that it runs as fast as one installed, and the stick can even be pulled
+  out. The end of a session, the hardware test and the updates now behave as on an installed device.
+- **The network first.** A new device without a cable opens the Wi-Fi page before any question. A stick written by
+  the manager or by OpenThinRDP Assistant with a management folder reads the settings of its site at once (up to a
+  minute, on a screen that says so): a device set up by its site starts as one, without the setup asking again what
+  the site already says.
+- **A Wi-Fi card without a driver is named.** When the PC has a Wi-Fi card no driver took, the first start says which
+  card it is and asks for the cable, instead of showing an empty list.
+- **Broadcom Wi-Fi.** Broadcom's own driver (`wl`) is in the image, for the Broadcom cards no free driver runs (many
+  laptops of the Windows 7 and 8 years); it is loaded only for those. With Secure Boot on, which blocks it, the first
+  start says so. The Wi-Fi firmware of Texas Instruments is in the image too.
+- **The hardware test reaches the project.** Every device runs the hardware test once, by itself in the background
+  (no window, nothing on the screen), and sends its result with the anonymous data as soon as there is a network:
+  each check by name with OK, warning or error, and the network, Wi-Fi, graphics and sound cards with the driver that
+  took them. Never names, addresses, MAC or serial numbers ([privacy.md](docs/privacy.md)). A device with the
+  anonymous data off sends nothing.
+- **Anonymous data on by default, said instead of asked.** A new device no longer asks at its first start (almost
+  everyone said no to a question they knew nothing of yet): a notice in the corner says for 12 seconds that they are
+  on and where to switch them off. A choice already made stays as it is, also after this update, and so does one set
+  by the manager for a group or a site.
+- **Updates without a management folder install by themselves**, in the background, as on the devices with one: the
+  new version is there from the next session. Only a major update is still asked on the screen.
+- **Beta channel.** `UPDATE_CHANNEL=beta` gives a device the test releases as they come out, and the stable one again
+  when it is newer; never across a major update by itself. From the manager: a group set to "Beta"
+  ([manager 1.3.3](https://github.com/OpenThinRdp/openthinrdp-manager/releases)).
+- **The ISO builds in under 20 minutes** instead of 45: three steps of the build waited 9 minutes each for nothing.
+- Works with [manager 1.3.3](https://github.com/OpenThinRdp/openthinrdp-manager/releases): its service installs with
+  its own account and its rights on the servers, and is taken away completely when removed.
+
 ## 0.4.6 (2026-12-15)
 
 - **USB devices during a session, discreet and in the colours of OpenThinRDP.** A device plugged in or out is said for

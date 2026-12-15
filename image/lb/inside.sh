@@ -59,9 +59,6 @@ cp $B/image/lb/packages.list config/package-lists/openthinrdp.list.chroot
 # no documentation, manuals or translations a thin client never shows (image/common.sh), also for later updates
 mkdir -p config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d $C/etc/dpkg/dpkg.cfg.d
 dpkg_slim "$LOCALE" > config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim
-# the kernel of trixie-backports (rootfs/etc/apt/preferences.d/openthinrdp-kernel): there before the kernel is installed
-mkdir -p config/includes.chroot_before_packages/etc/apt/preferences.d
-cp $B/rootfs/etc/apt/preferences.d/openthinrdp-kernel config/includes.chroot_before_packages/etc/apt/preferences.d/
 cp config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim $C/etc/dpkg/dpkg.cfg.d/
 cp -a $B/rootfs/. $C/
 # the texts: the one file of each language (translations/), which every program of OpenThinRDP reads

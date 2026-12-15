@@ -81,7 +81,7 @@ version of the kernel. It tells which computers OpenThinRDP runs on and which ca
 |---|---|
 | A check of the test and its result | `t_ip_address`, `FAIL` |
 | A card by its PCI ids and its driver | `pci_wifi_1`, `8086:7740 none` |
-| The version of the kernel | `7.3.4` |
+| The version of the kernel | `6.12.57` |
 
 **The first desktop** (`otr_first`, *Full* and *Errors only*, once in the life of a device): the version, model and the
 rest as above, and how it got to its first desktop. With the new devices of the week it tells how many get that far.

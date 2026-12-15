@@ -22,33 +22,19 @@ apt-get install -y --no-install-recommends -t trixie-backports firmware-iwlwifi 
 # and the Wi-Fi cards of Texas Instruments (wl12xx, wl18xx), which live-build's set of firmware leaves out
 apt-get install -y --no-install-recommends -t trixie-backports firmware-ti-connectivity
 
-# Broadcom's own Wi-Fi driver (wl, broadcom-sta of trixie-backports, non-free) for the Broadcom cards no free driver
-# runs (wifi-broadcom.sh says which): built here for the kernel of the image, then only the module stays; the compiler,
-# the kernel headers and DKMS go away again (the packages this step added, and only those). A device updated later
-# keeps its kernel and this module with it. The package is only unpacked (installed, it builds at once and fails on
-# Linux 7.3, which has no strncpy any more): its sources get strscpy_pad in its place, then DKMS builds them.
+# Broadcom's own Wi-Fi driver (wl, broadcom-sta of Debian, non-free) for the Broadcom cards no free driver runs
+# (wifi-broadcom.sh says which): built here for the kernel of the image, then only the module stays; the compiler, the
+# kernel headers and DKMS go away again (the packages this step added, and only those). A device updated later keeps
+# its kernel and this module with it.
 K=$(ls /usr/lib/modules | sort -V | tail -1)
 dpkg-query -W -f '${Package}\n' | sort > /tmp/pkgs.before
-apt-get install -y --no-install-recommends -t trixie-backports "linux-headers-$K" dkms
-rm -rf /tmp/wlpkg && mkdir -p /tmp/wlpkg && (cd /tmp/wlpkg && apt-get download -t trixie-backports broadcom-sta-dkms && dpkg-deb -x broadcom-sta-dkms_*.deb .)
-WLD=$(ls -d /tmp/wlpkg/usr/src/broadcom-sta-* | head -1); WLV=${WLD##*broadcom-sta-}
-[ -f "$WLD/src/include/linuxver.h" ] || { echo "the sources of broadcom-sta are not where they were"; exit 1; }
-cat >> "$WLD/src/include/linuxver.h" <<'WLEOF'
-
-/* OpenThinRDP: Linux 7.3 has no strncpy any more; strscpy_pad copies, pads with zeros and always ends the string */
-#include <linux/string.h>
-#ifndef strncpy
-#define strncpy(d, s, n) ({ char *otr_d_ = (d); strscpy_pad(otr_d_, (s), (n)); otr_d_; })
-#endif
-WLEOF
-rm -rf "/usr/src/broadcom-sta-$WLV" && cp -a "$WLD" /usr/src/
-dkms add -m broadcom-sta -v "$WLV"
-dkms build -m broadcom-sta -v "$WLV" -k "$K" || { cat "/var/lib/dkms/broadcom-sta/$WLV/build/make.log" 2>/dev/null | tail -30; exit 1; }
-WL=$(find "/var/lib/dkms/broadcom-sta/$WLV/$K" -name 'wl.ko*' 2>/dev/null | head -1)
+apt-get install -y --no-install-recommends "linux-headers-$K" broadcom-sta-dkms
+WLV=$(dpkg-query -W -f '${Version}' broadcom-sta-dkms | cut -d- -f1)
+dkms status -m broadcom-sta -k "$K" | grep -q installed || dkms install -m broadcom-sta -v "$WLV" -k "$K" ||
+  { cat "/var/lib/dkms/broadcom-sta/$WLV/build/make.log" 2>/dev/null | tail -30; exit 1; }
+WL=$(find /var/lib/dkms/broadcom-sta "/usr/lib/modules/$K" -name 'wl.ko*' 2>/dev/null | grep -F "$K" | head -1)
 [ -n "$WL" ] || { echo "the Broadcom wl module was not built for the kernel $K"; exit 1; }
 cp "$WL" /tmp/; WLF=/tmp/${WL##*/}
-dkms remove -m broadcom-sta -v "$WLV" --all
-rm -rf "/usr/src/broadcom-sta-$WLV" /tmp/wlpkg
 dpkg-query -W -f '${Package}\n' | sort > /tmp/pkgs.after
 comm -13 /tmp/pkgs.before /tmp/pkgs.after | xargs -r apt-get purge -y
 install -D -m 644 "$WLF" "/usr/lib/modules/$K/extra/${WLF##*/}"
