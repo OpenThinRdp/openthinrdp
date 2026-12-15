@@ -3853,7 +3853,22 @@ SvcCert = 网页证书
 SvcCertHelp = 本计算机的服务器证书之一，或新证书。
 SvcInstallText = Windows 会要求管理员权限。服务以本电脑管理员身份运行，并以管理员身份打开保险库；其上的窗口和浏览器按登录者的级别操作，变更日志会记录其姓名。\n网页仅对内部网络和 VPN 开放。
 SvcStopAsk = 停止服务？读取、通知和网页将停止，直到从本电脑的窗口启动或 Windows 重新启动；其上的所有窗口都会关闭。
-SvcRemoveAsk = 移除服务？其计划任务、账户（如为本地）、网页地址和防火墙规则都将删除；其保险库访问也会移除（与移除任何访问一样会更换密钥）。 管理器创建的 gMSA 会保留在域中。
+SvcRemoveAsk = 删除服务以及管理器为它设置的所有内容？将删除：它的计划任务、网页地址、防火墙规则以及为它创建的证书；它的账户（本地账户，或管理器创建的 gMSA）及其组（如果是管理器创建的且已为空）；网络文件夹上的权限；它在 JEA 端点中的位置（如果端点是为它设置的且没有其他操作员，则删除端点本身）以及 SQL 中的读取权限；它对保险库的访问（新密钥，与删除任何访问相同）。个人账户会保留，但会去掉管理器授予的权限。
+SvcRemoving = 正在删除服务以及管理器为它设置的内容：本机、域、网络文件夹、服务器和 SQL。可能需要几分钟；此窗口会自动关闭。
+SvcUndoDone = 服务已删除，管理器为它设置的所有内容也已删除。
+SvcUndoFailedInstall = 服务未安装：{0}
+  | 
+  | 管理器已删除它已设置的内容。
+SvcUndoJeaOk = {0}：已将服务从 JEA 端点中移除
+SvcUndoJeaGone = {0}：已删除 JEA 端点（它是为服务设置的）
+SvcUndoJeaFail = {0}：JEA 端点未更新：{1}
+SvcUndoSqlOk = SQL {0}：已撤销读取权限
+SvcUndoSqlFail = SQL {0}：未能撤销读取权限：{1}
+SvcUndoGmsaOthers = {0} 保留在域中：其他计算机也在使用它（仅移除了本机）。
+SvcUndoGmsaNotOurs = {0} 保留在域中：它不是管理器创建的。
+SvcUndoGroupMembers = 组 {0} 保留：它还有其他成员。
+SvcUndoShare = 未能撤销 {0} 上的权限：{1}
+SvcUndoAd = 未能从域中删除 {0} 及其组：{1}
 SvcBadAccount = 账户的写法为 域\名称（gMSA 为 域\名称$）。
 SvcBadPort = 端口必须是 1 到 65535 之间的数字。
 SvcBadCert = 请选择证书。

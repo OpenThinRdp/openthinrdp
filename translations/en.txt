@@ -3853,7 +3853,22 @@ SvcCert = Certificate of the web
 SvcCertHelp = One of the certificates of this computer for servers, or a new one.
 SvcInstallText = Windows asks for the rights of an administrator. The service runs as an administrator of this PC and opens the vault as an administrator; the windows and the browsers on it act at the level of who signs in, and the changes log names them.\nThe web is open to the internal network and the VPN only.
 SvcStopAsk = Stop the service? Readings, notices and the web stop until it is started from the window of this PC or Windows starts again; every window on it closes.
-SvcRemoveAsk = Remove the service? Its task, its account (if local), its web address and its firewall rule go; its access to the vault too (new keys, as for any access taken away). A gMSA it made stays in the domain.
+SvcRemoveAsk = Remove the service and everything the manager put there for it? These go: its task, web address, firewall rule and the certificate made for it; its account (local, or the gMSA the manager made) and its group, if the manager made it and it is left empty; the rights on the network folders; its place in the JEA endpoint (the endpoint itself, if it was put there for it and has no other operators) and its reading in SQL; its access to the vault (new keys, as for any access taken away). An account of a person stays, without the rights the manager gave it.
+SvcRemoving = Removing the service and what the manager put there for it: this PC, the domain, the network folders, the servers and SQL. It can take a couple of minutes; this window closes by itself.
+SvcUndoDone = Service removed, with everything the manager put there for it.
+SvcUndoFailedInstall = The service was not installed: {0}
+  | 
+  | The manager removed what it had already put there.
+SvcUndoJeaOk = {0}: the service taken out of the JEA endpoint
+SvcUndoJeaGone = {0}: JEA endpoint removed (it was put there for the service)
+SvcUndoJeaFail = {0}: JEA endpoint not updated: {1}
+SvcUndoSqlOk = SQL {0}: reading taken away
+SvcUndoSqlFail = SQL {0}: reading not taken away: {1}
+SvcUndoGmsaOthers = {0} stays in the domain: other computers use it too (only this one taken away).
+SvcUndoGmsaNotOurs = {0} stays in the domain: the manager did not make it.
+SvcUndoGroupMembers = The group {0} stays: it has other members.
+SvcUndoShare = Rights on {0} not taken away: {1}
+SvcUndoAd = {0} and its group not removed from the domain: {1}
 SvcBadAccount = The account is written DOMAIN\name (a gMSA DOMAIN\name$).
 SvcBadPort = The port is a number from 1 to 65535.
 SvcBadCert = Choose a certificate.

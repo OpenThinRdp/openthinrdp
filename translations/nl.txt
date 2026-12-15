@@ -3853,7 +3853,22 @@ SvcCert = Certificaat van het web
 SvcCertHelp = Een van de servercertificaten van deze computer, of een nieuw.
 SvcInstallText = Windows vraagt om beheerdersrechten. De service draait als beheerder van deze pc en opent de kluis als beheerder; de vensters en browsers erop handelen op het niveau van wie zich aanmeldt, en het wijzigingslogboek noemt hen.\nHet web staat alleen open voor het interne netwerk en de VPN.
 SvcStopAsk = Service stoppen? Uitlezingen, meldingen en web stoppen totdat hij vanuit het venster van deze pc wordt gestart of Windows opnieuw start; elk venster erop sluit.
-SvcRemoveAsk = Service verwijderen? Zijn taak, zijn account (indien lokaal), zijn webadres en zijn firewallregel verdwijnen; ook zijn toegang tot de kluis (nieuwe sleutels, zoals bij elke ingetrokken toegang). Een gMSA die de manager aanmaakte, blijft in het domein.
+SvcRemoveAsk = De service verwijderen, met alles wat de beheerder ervoor heeft ingesteld? Weg gaan: de taak, het webadres, de firewallregel en het certificaat dat ervoor is gemaakt; het account (lokaal, of de gMSA die de beheerder maakte) en de groep, als de beheerder die maakte en hij leeg is; de rechten op de netwerkmappen; de plaats in het JEA-eindpunt (het eindpunt zelf, als het ervoor is ingesteld en geen andere operators heeft) en het leesrecht in SQL; de toegang tot de kluis (nieuwe sleutels, zoals bij elke ingetrokken toegang). Het account van een persoon blijft, zonder de rechten die de beheerder gaf.
+SvcRemoving = De service en wat de beheerder ervoor heeft ingesteld worden verwijderd: deze pc, het domein, de netwerkmappen, de servers en SQL. Dit kan een paar minuten duren; dit venster sluit vanzelf.
+SvcUndoDone = Service verwijderd, met alles wat de beheerder ervoor had ingesteld.
+SvcUndoFailedInstall = De service is niet geïnstalleerd: {0}
+  | 
+  | De beheerder heeft verwijderd wat hij al had ingesteld.
+SvcUndoJeaOk = {0}: service uit het JEA-eindpunt gehaald
+SvcUndoJeaGone = {0}: JEA-eindpunt verwijderd (het was voor de service ingesteld)
+SvcUndoJeaFail = {0}: JEA-eindpunt niet bijgewerkt: {1}
+SvcUndoSqlOk = SQL {0}: leesrecht ingetrokken
+SvcUndoSqlFail = SQL {0}: leesrecht niet ingetrokken: {1}
+SvcUndoGmsaOthers = {0} blijft in het domein: andere computers gebruiken het ook (alleen deze verwijderd).
+SvcUndoGmsaNotOurs = {0} blijft in het domein: de beheerder heeft het niet gemaakt.
+SvcUndoGroupMembers = De groep {0} blijft: hij heeft andere leden.
+SvcUndoShare = Rechten op {0} niet ingetrokken: {1}
+SvcUndoAd = {0} en zijn groep niet uit het domein verwijderd: {1}
 SvcBadAccount = Het account wordt geschreven als DOMEIN\naam (een gMSA DOMEIN\naam$).
 SvcBadPort = De poort is een getal van 1 tot 65535.
 SvcBadCert = Kies een certificaat.

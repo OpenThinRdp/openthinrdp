@@ -3853,7 +3853,22 @@ SvcCert = Zertifikat des Webs
 SvcCertHelp = Eines der Serverzertifikate dieses Computers, oder ein neues.
 SvcInstallText = Windows fragt nach Administratorrechten. Der Dienst läuft als Administrator dieses PCs und öffnet den Tresor als Administrator; die Fenster und Browser darauf handeln auf der Stufe dessen, der sich anmeldet, und das Änderungsprotokoll nennt ihn.\nDas Web ist nur für das interne Netz und das VPN offen.
 SvcStopAsk = Dienst beenden? Abfragen, Hinweise und Web stoppen, bis er im Fenster dieses PCs gestartet wird oder Windows neu startet; jedes Fenster darauf schließt sich.
-SvcRemoveAsk = Dienst entfernen? Seine Aufgabe, sein Konto (wenn lokal), seine Webadresse und seine Firewallregel werden entfernt; auch sein Zugang zum Tresor (neue Schlüssel, wie bei jedem entzogenen Zugang). Ein vom Manager angelegtes gMSA bleibt in der Domäne.
+SvcRemoveAsk = Den Dienst und alles entfernen, was der Manager dafür eingerichtet hat? Entfernt werden: Aufgabe, Webadresse, Firewallregel und das dafür erstellte Zertifikat; das Konto (lokal oder das vom Manager erstellte gMSA) und seine Gruppe, wenn der Manager sie erstellt hat und sie leer ist; die Rechte auf den Netzwerkordnern; sein Platz im JEA-Endpunkt (der Endpunkt selbst, wenn er dafür eingerichtet wurde und keine anderen Operatoren hat) und das Leserecht in SQL; sein Zugang zum Tresor (neue Schlüssel, wie bei jedem entfernten Zugang). Das Konto einer Person bleibt, ohne die vom Manager vergebenen Rechte.
+SvcRemoving = Der Dienst und alles, was der Manager dafür eingerichtet hat, wird entfernt: dieser PC, die Domäne, die Netzwerkordner, die Server und SQL. Das kann ein paar Minuten dauern; dieses Fenster schließt sich von selbst.
+SvcUndoDone = Dienst entfernt, mit allem, was der Manager dafür eingerichtet hatte.
+SvcUndoFailedInstall = Der Dienst wurde nicht installiert: {0}
+  | 
+  | Der Manager hat entfernt, was er bereits eingerichtet hatte.
+SvcUndoJeaOk = {0}: Dienst aus dem JEA-Endpunkt entfernt
+SvcUndoJeaGone = {0}: JEA-Endpunkt entfernt (er war für den Dienst eingerichtet)
+SvcUndoJeaFail = {0}: JEA-Endpunkt nicht aktualisiert: {1}
+SvcUndoSqlOk = SQL {0}: Leserecht entfernt
+SvcUndoSqlFail = SQL {0}: Leserecht nicht entfernt: {1}
+SvcUndoGmsaOthers = {0} bleibt in der Domäne: andere Computer nutzen es auch (nur dieser entfernt).
+SvcUndoGmsaNotOurs = {0} bleibt in der Domäne: es wurde nicht vom Manager erstellt.
+SvcUndoGroupMembers = Die Gruppe {0} bleibt: sie hat andere Mitglieder.
+SvcUndoShare = Rechte auf {0} nicht entfernt: {1}
+SvcUndoAd = {0} und seine Gruppe nicht aus der Domäne entfernt: {1}
 SvcBadAccount = Das Konto wird DOMÄNE\Name geschrieben (ein gMSA DOMÄNE\Name$).
 SvcBadPort = Der Port ist eine Zahl von 1 bis 65535.
 SvcBadCert = Ein Zertifikat wählen.

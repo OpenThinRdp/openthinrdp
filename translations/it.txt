@@ -3853,7 +3853,22 @@ SvcCert = Certificato del web
 SvcCertHelp = Uno dei certificati per server di questo computer, o uno nuovo.
 SvcInstallText = Windows chiede i permessi di amministratore. Il servizio gira come amministratore di questo PC e apre la cassaforte come amministratore; le finestre e i browser sopra agiscono al livello di chi accede, e il registro delle modifiche ne scrive il nome.\nIl web è aperto solo alla rete interna e alla VPN.
 SvcStopAsk = Fermare il servizio? Letture, avvisi e web si fermano finché non lo avvii dalla finestra di questo PC o Windows riparte; ogni finestra sopra si chiude.
-SvcRemoveAsk = Togliere il servizio? Se ne vanno la sua attività, il suo account (se locale), il suo indirizzo web e la sua regola del firewall; anche il suo accesso alla cassaforte (chiavi nuove, come per ogni accesso tolto). Un gMSA creato dal gestore resta nel dominio.
+SvcRemoveAsk = Togliere il servizio e tutto quello che il gestore aveva messo per lui? Se ne vanno: l'attività, l'indirizzo web, la regola del firewall e il certificato creato per lui; l'account (locale, o il gMSA creato dal gestore) e il suo gruppo, se l'ha creato il gestore ed è rimasto vuoto; i permessi sulle cartelle di rete; il suo posto nell'endpoint JEA (l'endpoint stesso, se era stato messo per lui e non ha altri operatori) e la lettura in SQL; il suo accesso alla cassaforte (chiavi nuove, come per ogni accesso tolto). Un account di una persona resta, senza i diritti dati dal gestore.
+SvcRemoving = Tolgo il servizio e quello che il gestore aveva messo per lui: questo PC, il dominio, le cartelle di rete, i server e SQL. Può richiedere un paio di minuti; questa finestra si chiude da sola.
+SvcUndoDone = Servizio tolto, con tutto quello che il gestore aveva messo per lui.
+SvcUndoFailedInstall = Il servizio non è stato installato: {0}
+  | 
+  | Il gestore ha tolto quello che aveva già messo.
+SvcUndoJeaOk = {0}: il servizio tolto dall'endpoint JEA
+SvcUndoJeaGone = {0}: endpoint JEA tolto (era stato messo per il servizio)
+SvcUndoJeaFail = {0}: endpoint JEA non aggiornato: {1}
+SvcUndoSqlOk = SQL {0}: lettura tolta
+SvcUndoSqlFail = SQL {0}: lettura non tolta: {1}
+SvcUndoGmsaOthers = {0} resta nel dominio: lo usano anche altri computer (tolto solo questo).
+SvcUndoGmsaNotOurs = {0} resta nel dominio: non l'ha creato il gestore.
+SvcUndoGroupMembers = Il gruppo {0} resta: ha altri membri.
+SvcUndoShare = Permessi su {0} non tolti: {1}
+SvcUndoAd = {0} e il suo gruppo non tolti dal dominio: {1}
 SvcBadAccount = L'account si scrive DOMINIO\nome (un gMSA DOMINIO\nome$).
 SvcBadPort = La porta è un numero da 1 a 65535.
 SvcBadCert = Scegli un certificato.
