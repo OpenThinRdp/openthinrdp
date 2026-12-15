@@ -4153,6 +4153,7 @@ StickConfirm = Everything on {0} will be erased and the installation stick of th
 StickNoAdmin = Windows did not allow it: writing a stick needs an administrator (the question of Windows was answered no).
 StickNoIso = No release of OpenThinRDP has an image (ISO) to download now.
 StickNoHelper = The writing did not start (no answer from the helper in a minute).
+StickHelperEnded = The writing stopped: the helper closed without saying how it ended. Try again.
 StickNotOurIso = The image is not one of OpenThinRDP: not written.
 StickTooSmall = The stick is too small for the image and the settings.
 StickDiskChanged = The stick changed after it was chosen (unplugged or another one): nothing written.

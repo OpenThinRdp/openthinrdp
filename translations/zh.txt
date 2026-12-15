@@ -4153,6 +4153,7 @@ StickConfirm = {0} 上的所有内容都将被清除，并写入此站点的安�
 StickNoAdmin = Windows 未允许：写入U盘需要管理员权限（对 Windows 的询问回答了“否”）。
 StickNoIso = 目前没有任何 OpenThinRDP 版本提供可下载的映像（ISO）。
 StickNoHelper = 写入未开始（一分钟内助手没有响应）。
+StickHelperEnded = 写入已中断：助手在未报告结果的情况下关闭了。请重试。
 StickNotOurIso = 该映像不是 OpenThinRDP 映像：未写入。
 StickTooSmall = U 盘太小，放不下镜像和设置。
 StickDiskChanged = 选择后U盘已改变（被拔出或换成另一个）：未写入任何内容。

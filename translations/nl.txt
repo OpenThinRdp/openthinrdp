@@ -4153,6 +4153,7 @@ StickConfirm = Everything on {0} will be erased and the installation stick of th
 StickNoAdmin = Windows stond het niet toe: een stick schrijven vraagt een beheerder (op de vraag van Windows is nee geantwoord).
 StickNoIso = Geen enkele versie van OpenThinRDP heeft nu een image (ISO) om te downloaden.
 StickNoHelper = Het schrijven is niet gestart (geen antwoord van de helper binnen een minuut).
+StickHelperEnded = Het schrijven is onderbroken: de helper is gestopt zonder te melden hoe het afliep. Probeer het opnieuw.
 StickNotOurIso = De image is geen image van OpenThinRDP: niet geschreven.
 StickTooSmall = De stick is te klein voor de image en de instellingen.
 StickDiskChanged = De stick is veranderd nadat hij gekozen was (eruit gehaald of een andere): niets geschreven.

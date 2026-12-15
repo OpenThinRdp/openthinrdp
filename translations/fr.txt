@@ -4153,6 +4153,7 @@ StickConfirm = Tout ce qui se trouve sur {0} sera effacé et la clé d'installat
 StickNoAdmin = Windows ne l'a pas permis : écrire une clé demande un administrateur (la question de Windows a reçu un non).
 StickNoIso = Aucune version d'OpenThinRDP n'a pour l'instant d'image (ISO) à télécharger.
 StickNoHelper = L'écriture n'a pas commencé (aucune réponse de l'assistant en une minute).
+StickHelperEnded = L'écriture s'est interrompue : l'assistant s'est fermé sans dire comment elle s'est terminée. Réessayez.
 StickNotOurIso = L'image n'est pas une image OpenThinRDP : non écrite.
 StickTooSmall = La clé est trop petite pour l'image et les paramètres.
 StickDiskChanged = La clé a changé après avoir été choisie (retirée ou une autre) : rien n'a été écrit.

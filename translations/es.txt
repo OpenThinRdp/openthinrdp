@@ -4153,6 +4153,7 @@ StickConfirm = Se borrará todo lo que hay en {0} y se escribirá en ella la mem
 StickNoAdmin = Windows no lo permitió: escribir una memoria requiere un administrador (a la pregunta de Windows se respondió que no).
 StickNoIso = Ninguna versión de OpenThinRDP tiene ahora una imagen (ISO) para descargar.
 StickNoHelper = La escritura no empezó (sin respuesta del ayudante en un minuto).
+StickHelperEnded = La escritura se interrumpió: el ayudante se cerró sin decir cómo terminó. Vuelva a intentarlo.
 StickNotOurIso = La imagen no es de OpenThinRDP: no se escribió.
 StickTooSmall = El USB es demasiado pequeño para la imagen y la configuración.
 StickDiskChanged = La memoria cambió después de elegirla (desconectada u otra): no se escribió nada.

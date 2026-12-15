@@ -4153,6 +4153,7 @@ StickConfirm = Tutto quello che c'è su {0} verrà cancellato e ci verrà scritt
 StickNoAdmin = Windows non l'ha permesso: per scrivere una chiavetta serve un amministratore (alla domanda di Windows è stato risposto no).
 StickNoIso = Nessuna versione di OpenThinRDP ha un'immagine (ISO) da scaricare adesso.
 StickNoHelper = La scrittura non è partita (nessuna risposta dall'aiutante in un minuto).
+StickHelperEnded = La scrittura si è interrotta: l'aiutante si è chiuso senza dire come è finita. Riprova.
 StickNotOurIso = L'immagine non è di OpenThinRDP: non scritta.
 StickTooSmall = La chiavetta è troppo piccola per l'immagine e le impostazioni.
 StickDiskChanged = La chiavetta è cambiata dopo averla scelta (tolta o un'altra): non è stato scritto niente.
