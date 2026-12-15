@@ -137,15 +137,15 @@ stacksidebar row:hover:not(:selected) { background: #f1f5f9; }
            background-image: none; min-height: 44px; padding: 0 16px; font-size: 14px; text-shadow: none; }
 .netpill:hover { background: rgba(255,255,255,0.22); }
 .netpill.down { background: rgba(220,38,38,0.85); }
-/* the corner of the USB devices: the notice as a blue card on two lines (what happened, and under it the device)
-   and the eject icon as a blue rounded square, in the font of the kiosk; the window is cut to those shapes (no
-   compositor: no see-through corners otherwise) */
+/* the corner of the USB devices: the notice as a blue card on two lines (what happened, and under it the device), the
+   removal as a thin blue tab on the edge of the screen that opens on "eject + remove" under the pointer; in the font of
+   the kiosk. Each window is cut to its shape (no compositor: no see-through corners otherwise) */
 window.cornerwin { background-color: #2563eb; }
 .cornerhead { color: #ffffff; font-size: 13px; font-weight: bold; }
 .cornerdetail { color: #dbeafe; font-size: 12px; }
-.ejecticon { background: #2563eb; border: none; border-radius: 0; box-shadow: none; background-image: none;
-             min-height: 28px; min-width: 28px; padding: 0; }
-.ejecticon:hover { background: #1d4ed8; }
+.ejecttab { background: #2563eb; border: none; border-radius: 0; box-shadow: none; background-image: none;
+            min-height: 0; padding: 0 12px 0 10px; color: #ffffff; font-size: 12px; text-shadow: none; }
+.ejecttab:hover { background: #1d4ed8; }
 /* square: without a compositor a window has no see-through corners */
 .screennum { color: #ffffff; background: #2563eb; font-size: 120px; font-weight: bold; }
 .wifirow { padding: 10px 12px; border-radius: 8px; }
@@ -431,17 +431,52 @@ if MODE == 'toast':
 # --- the corner of the USB devices above the session (kiosk-usb.sh): bottom right of the main screen, just above the
 # clock of the taskbar of Windows (--above: its height in pixels), where it is in the way the least. --small: a notice
 # for a few seconds (a device plugged in or out, a stick removed or still in use), one line "heading<TAB>detail" for
-# each event; --text: the eject icon that removes the sticks, while one is mounted (the text is its tooltip). A blue
-# card and a rounded blue square. Pressed: exit 0; the notice alone closes by itself after 6 s (exit 1)
+# each event; --text: while a stick is mounted, a thin tab on the edge of the screen that opens on "eject + the text"
+# under the pointer. Pressed: exit 0; the notice alone closes by itself after 6 s (exit 1)
 if MODE == 'corner':
     import cairo
-    win = Gtk.Window(type=Gtk.WindowType.POPUP); win.get_style_context().add_class('cornerwin')
-    row = Gtk.Box(spacing=dp(6)); row.set_valign(Gtk.Align.END)
-    shapes = []      # (widget, radius of its corners): the window is cut to them, the gap between them is see-through
-    nb = None
+    try: above = int(A.above or 0)
+    except ValueError: above = 0
+    def shaped(child, radius, left_only=False):
+        """A popup window around child, cut to a rectangle with round corners (the left ones only: on the edge of the
+        screen). The X server takes the cut only before the window is shown: laid out hidden, cut, then shown."""
+        w = Gtk.Window(type=Gtk.WindowType.POPUP); w.get_style_context().add_class('cornerwin')
+        w.add(child); child.show_all(); w.realize()
+        _, nat = w.get_preferred_size(); ww, hh = max(1, nat.width), max(1, nat.height)
+        r = Gdk.Rectangle(); r.x, r.y, r.width, r.height = 0, 0, ww, hh; w.resize(ww, hh); w.size_allocate(r)
+        m = cairo.ImageSurface(cairo.FORMAT_A1, ww, hh); cr = cairo.Context(m); k = min(radius, hh / 2, ww)
+        cr.new_sub_path()
+        if left_only:
+            cr.move_to(ww, 0); cr.line_to(ww, hh)
+        else:
+            cr.arc(ww - k, k, k, -math.pi / 2, 0); cr.arc(ww - k, hh - k, k, 0, math.pi / 2)
+        cr.arc(k, hh - k, k, math.pi / 2, math.pi); cr.arc(k, k, k, math.pi, 3 * math.pi / 2); cr.close_path(); cr.fill()
+        m.flush(); w.shape_combine_region(Gdk.cairo_region_create_from_surface(m))
+        return w, ww, hh
+    right, bottom = geo.x + geo.width, geo.y + geo.height - above - dp(6)
+    wins = []
+    note = tab = opened = None
+    if A.text:
+        # the tab: 8 px of blue on the edge; with the pointer on it the button on top of it, gone when the pointer leaves
+        stub = Gtk.Box(); stub.set_size_request(dp(8), dp(30))
+        tab, tw, th = shaped(stub, dp(6), left_only=True); tab.move(right - tw, bottom - th)
+        b = Gtk.Button(); b.get_style_context().add_class('ejecttab'); b.set_can_focus(False); b.set_size_request(-1, dp(30))
+        bx = Gtk.Box(spacing=dp(6)); bx.pack_start(icon('eject', 13, (1, 1, 1), 1.0), False, False, 0)
+        bx.pack_start(Gtk.Label(label=A.text), False, False, 0); b.add(bx); b.connect('clicked', lambda *_: leave(0))
+        opened, ow, oh = shaped(b, dp(6), left_only=True); opened.move(right - ow, bottom - oh)
+        # where the pointer is, not the enter and leave events (they do not come when a window appears under it)
+        pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+        def hover():
+            _, px, py = pointer.get_position()
+            inside = py >= bottom - oh and py < bottom and px >= right - (ow if opened.get_visible() else tw) and px < right
+            if inside and not opened.get_visible(): opened.show(); opened.get_window().raise_()
+            elif not inside and opened.get_visible(): opened.hide()
+            return True
+        GLib.timeout_add(150, hover)
+        tab.show(); wins.append(tab)
     if A.small:
         # one line "what happened<TAB>the device" for each event (kiosk-usb.sh): the first in bold, the second under it
-        nb = Gtk.Box(spacing=dp(10)); nb.set_valign(Gtk.Align.END)
+        nb = Gtk.Box(spacing=dp(10))
         ib = icon('usb', 18, (1, 1, 1), 1.0); ib.set_margin_start(dp(12)); ib.set_valign(Gtk.Align.CENTER)
         nb.pack_start(ib, False, False, 0)
         tx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(1))
@@ -452,42 +487,17 @@ if MODE == 'corner':
                 if not t: continue
                 l = Gtk.Label(label=t, xalign=0); l.get_style_context().add_class(cls); tx.pack_start(l, False, False, 0)
         nb.pack_start(tx, False, False, 0)
-        row.pack_start(nb, False, False, 0); shapes.append((nb, dp(10)))
-    if A.text:
-        b = Gtk.Button(); b.get_style_context().add_class('ejecticon'); b.set_can_focus(False)
-        b.set_valign(Gtk.Align.END)
-        b.add(icon('eject', 14, (1, 1, 1), 1.0)); b.set_tooltip_text(A.text); b.connect('clicked', lambda *_: leave(0))
-        row.pack_start(b, False, False, 0); shapes.append((b, dp(7)))
-    win.add(row)
-    def cut(ww, hh):
-        m = cairo.ImageSurface(cairo.FORMAT_A1, ww, hh); cr = cairo.Context(m)
-        for w, r in shapes:
-            if not w.get_visible(): continue
-            a = w.get_allocation(); x, y, aw, ah = a.x, a.y, a.width, a.height; r = min(r, ah / 2, aw / 2)
-            cr.new_sub_path()
-            cr.arc(x + aw - r, y + r, r, -math.pi / 2, 0); cr.arc(x + aw - r, y + ah - r, r, 0, math.pi / 2)
-            cr.arc(x + r, y + ah - r, r, math.pi / 2, math.pi); cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
-            cr.close_path()
-        cr.fill(); m.flush()
-        win.shape_combine_region(Gdk.cairo_region_create_from_surface(m))
-    try: above = int(A.above or 0)
-    except ValueError: above = 0
-    def show():
-        # the X server takes the cut only before the window is shown: laid out hidden, cut, placed, then shown
-        row.show(); win.realize(); _, nat = win.get_preferred_size(); ww, hh = max(1, nat.width), max(1, nat.height)
-        r = Gdk.Rectangle(); r.x, r.y, r.width, r.height = 0, 0, ww, hh; win.resize(ww, hh); win.size_allocate(r)
-        cut(ww, hh); win.move(geo.x + geo.width - ww - dp(6), geo.y + geo.height - above - hh - dp(6)); win.show()
+        note, nw, nh = shaped(nb, dp(10)); note.move(right - nw - (dp(16) if tab else dp(6)), bottom - nh)
+        note.show(); wins.append(note)
     t0 = time.time()
     def poll():
-        if nb is not None and nb.get_visible() and time.time() - t0 > 6:
+        if note is not None and note.get_visible() and time.time() - t0 > 6:
             if not A.text:
                 leave(1); return False
-            # the notice over: the icon alone, the window shown again with its shape
-            win.hide(); nb.hide(); show()
-        if win.get_window(): win.get_window().raise_()
+            note.hide()
+        for w in wins + [opened]:
+            if w is not None and w.get_visible() and w.get_window(): w.get_window().raise_()
         return True
-    for w, _ in shapes: w.show_all()
-    show()
     GLib.timeout_add(500, poll)
     Gtk.main(); sys.exit(code)
 
