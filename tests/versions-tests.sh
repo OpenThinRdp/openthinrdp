@@ -23,9 +23,12 @@ rm -f $OTR_KRUN/kiosk.user
 ok "session: a session whose user the kiosk did not say (started by the kiosk of before an update) is still one" 'otr_session >/dev/null && [ -z "$(otr_session)" ]'
 echo alice > $OTR_KRUN/kiosk.user; $OTR/report.sh >/dev/null 2>&1
 ok "report: a session open is in the status with its user, and the transport in use (manager #12)" 'grep -qx "SESSION=active (alice)" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: tcp" /run/openthinrdp-status.txt'
-echo "10.9.8.7:3389" > $OTR_KRUN/kiosk.vm; cp /etc/hosts /tmp/hosts.otr; echo "10.9.8.7 srvrds2.example.lan srvrds2" >> /etc/hosts; $OTR/report.sh >/dev/null 2>&1
+# the names only from /etc/hosts: the DNS of the machine running the tests may know a name for any address (the one
+# of the GitHub runners answered for 10.9.8.6 once, 16/12/2026)
+mkdir -p $S/hosts-only; printf '#!/bin/bash\n[ "$1" = hosts ] && awk -v a="$2" '"'"'$1 == a {print; f = 1} END {exit !f}'"'"' /etc/hosts\n' > $S/hosts-only/getent; chmod +x $S/hosts-only/getent
+echo "10.9.8.7:3389" > $OTR_KRUN/kiosk.vm; cp /etc/hosts /tmp/hosts.otr; echo "10.9.8.7 srvrds2.example.lan srvrds2" >> /etc/hosts; PATH=$S/hosts-only:$PATH $OTR/report.sh >/dev/null 2>&1
 ok "report: the server of the session by its name in the DNS (manager #13)" 'grep -qx "SESSION_SERVER=srvrds2.example.lan" /run/openthinrdp-status.txt'
-cp /tmp/hosts.otr /etc/hosts; echo "10.9.8.6:3389" > $OTR_KRUN/kiosk.vm; $OTR/report.sh >/dev/null 2>&1
+cp /tmp/hosts.otr /etc/hosts; echo "10.9.8.6:3389" > $OTR_KRUN/kiosk.vm; PATH=$S/hosts-only:$PATH $OTR/report.sh >/dev/null 2>&1
 ok "report: the server of the session by its address when the DNS has no name for it" 'grep -qx "SESSION_SERVER=10.9.8.6" /run/openthinrdp-status.txt'
 printf '%s\n' '$(touch /tmp/otr-pwnv):3389' > $OTR_KRUN/kiosk.vm; $OTR/report.sh >/dev/null 2>&1
 ok "report: a server file that is not an address gives no line and runs nothing" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && [ ! -e /tmp/otr-pwnv ]'
