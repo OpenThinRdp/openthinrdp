@@ -207,7 +207,7 @@ WU=$(PCISYS=$PS wifi_unbound)
 ok "netif: wifi_unbound names the Wi-Fi card without a network interface, never one with its own or its bus core's, or another kind of card" '[ "$(printf "%s\n" "$WU" | grep -c .)" = 1 ] && printf "%s\n" "$WU" | grep -qE "(0x8086:0x7740|Intel)"'
 rm -rf $PS
 # 0.4.7: Broadcom's driver (wl) for a Broadcom Wi-Fi card no free driver runs, never for one that runs or another maker's
-PS=$(mktemp -d); WA=$'pci:v000014E4d00004365sv*sd*bc02sc80i*\npci:v000014E4d00004331sv*sd*bc02sc80i*'
+PS=$(mktemp -d); WA='pci:v*d*sv*sd*bc02sc80i*'
 bc(){ mkdir -p "$PS/$1"; printf '%s\n' "$2" > "$PS/$1/vendor"; printf '0x028000\n' > "$PS/$1/class"; printf 'pci:v0000%sd0000%ssv00001028sd00000016bc02sc80i00\n' "$3" "$4" > "$PS/$1/modalias"; }
 mpl(){ printf '#!/bin/sh\necho "$*" >> %s\n' "$PS/mp.log" > "$PS/mp"; chmod +x "$PS/mp"; }; mpl
 bc 0000:00:14.3 0x8086 8086 7740

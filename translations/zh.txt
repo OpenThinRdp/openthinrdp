@@ -1259,6 +1259,13 @@ GroupVerConfirm = 组 {0} 从：{1}\n改为：{2}
 GroupStepConfirm = 该组有 {0} 台设备的版本低于 {1}：它们先安装 {2}，全部安装后管理器会自动将该组更新到 {3}。管理器读取设备时（打开时或作为服务运行时）过渡才会继续。
 GroupStepStarted = 组 {0}：先安装 {1}，然后自动更新到 {2}
 GroupStepDone = 组 {0}：所有设备已安装 {1}，现在安装 {2}
+GroupOptBeta = 测试版：测试版本一发布即获取（当前 {0}）
+GroupBetaNone = 没有比稳定版更新的测试版
+GroupBetaNote = 测试版本可能有缺陷：只给一组用于试用的设备。管理器会自动把该组升级到每个新测试版，稳定版更新时再回到稳定版。
+UpdGroupBeta = 测试版通道：自动获取每个新的测试版本。
+GroupBetaMoved = 组 {0}：升级到测试版 {1}
+GroupBetaMajor = 组 {0}：测试版 {1} 是重大更新，请在“更新到...”中选择
+GroupBetaNeedsVault = 测试版 {0} 已发布：请打开保险库，以便管理器为测试版通道的组签名。
 GroupDone = 组 {0}：{1}
 SumUpdateTo = 要安装的版本
 SumUpdateToReported = （设备：UPDATE_TO = {0}，已安装的更新：{1}）

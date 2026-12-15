@@ -1259,6 +1259,13 @@ GroupVerConfirm = Die Gruppe {0} wechselt von: {1}\nzu: {2}
 GroupStepConfirm = {0} Geräte der Gruppe haben eine Version älter als {1}: sie installieren zuerst {2}, dann bringt der Manager die Gruppe selbst auf {3}, sobald alle sie haben. Der Schritt geht weiter, wenn der Manager die Geräte liest (geöffnet oder als Dienst).
 GroupStepStarted = Gruppe {0}: zuerst {1}, dann selbst auf {2}
 GroupStepDone = Gruppe {0}: alle Geräte haben {1}, jetzt installieren sie {2}
+GroupOptBeta = Beta: die Testversionen, sobald sie erscheinen (jetzt {0})
+GroupBetaNone = keine Beta neuer als die stabile Version
+GroupBetaNote = Testversionen können Fehler haben: nur einer Gruppe von Geräten zum Ausprobieren geben. Der Manager bringt die Gruppe selbst auf jede neue Beta und wieder auf die stabile Version, wenn diese neuer ist.
+UpdGroupBeta = Beta-Kanal: erhält jede neue Testversion von selbst.
+GroupBetaMoved = Gruppe {0}: weiter zur Beta {1}
+GroupBetaMajor = Gruppe {0}: die Beta {1} ist ein großes Update, wähle sie unter Aktualisieren auf...
+GroupBetaNeedsVault = Die Beta {0} ist erschienen: öffne den Tresor, damit der Manager sie für die Gruppen im Beta-Kanal signiert.
 GroupDone = Gruppe {0}: {1}
 SumUpdateTo = Zu installierende Version
 SumUpdateToReported = (das Gerät: UPDATE_TO = {0}, Update installiert: {1})

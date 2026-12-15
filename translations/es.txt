@@ -1259,6 +1259,13 @@ GroupVerConfirm = El grupo {0} pasa de: {1}\na: {2}
 GroupStepConfirm = {0} equipos del grupo tienen una versión más antigua que la {1}: primero instalan la {2}, luego el gestor lleva solo el grupo a {3} en cuanto todos la tengan. El paso avanza cuando el gestor lee los equipos (abierto o como servicio).
 GroupStepStarted = Grupo {0}: primero la {1}, luego solo a {2}
 GroupStepDone = Grupo {0}: todos los equipos tienen la {1}, ahora instalan {2}
+GroupOptBeta = Beta: las versiones de prueba en cuanto salen (ahora {0})
+GroupBetaNone = ninguna beta más nueva que la versión estable
+GroupBetaNote = Las versiones de prueba pueden tener fallos: dalas solo a un grupo de equipos para probarlas. El gestor lleva el grupo solo a cada nueva beta, y de nuevo a la estable cuando es más nueva.
+UpdGroupBeta = Canal beta: recibe solo cada nueva versión de prueba.
+GroupBetaMoved = Grupo {0}: pasa a la beta {1}
+GroupBetaMajor = Grupo {0}: la beta {1} es una actualización importante, elígela en Actualizar a...
+GroupBetaNeedsVault = Ha salido la beta {0}: abre la caja fuerte para que el gestor la firme para los grupos del canal beta.
 GroupDone = Grupo {0}: {1}
 SumUpdateTo = Versión que se instalará
 SumUpdateToReported = (el dispositivo: UPDATE_TO = {0}, actualización instalada: {1})

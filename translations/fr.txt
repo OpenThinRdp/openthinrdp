@@ -1259,6 +1259,13 @@ GroupVerConfirm = Le groupe {0} passe de : {1}\nà : {2}
 GroupStepConfirm = {0} postes du groupe ont une version plus ancienne que la {1} : ils installent d'abord la {2}, puis le gestionnaire passe seul le groupe à {3} dès que tous l'ont. L'étape avance quand le gestionnaire lit les postes (ouvert ou en service).
 GroupStepStarted = Groupe {0} : d'abord la {1}, puis seul vers {2}
 GroupStepDone = Groupe {0} : tous les postes ont la {1}, ils installent maintenant {2}
+GroupOptBeta = Bêta : les versions de test dès leur sortie (maintenant {0})
+GroupBetaNone = aucune bêta plus récente que la version stable
+GroupBetaNote = Les versions de test peuvent avoir des défauts : ne les donnez qu'à un groupe de postes pour les essayer. Le gestionnaire passe le groupe tout seul à chaque nouvelle bêta, puis à nouveau à la stable quand elle est plus récente.
+UpdGroupBeta = Canal bêta : il reçoit tout seul chaque nouvelle version de test.
+GroupBetaMoved = Groupe {0} : passe à la bêta {1}
+GroupBetaMajor = Groupe {0} : la bêta {1} est une mise à jour majeure, choisissez-la dans Mettre à jour vers...
+GroupBetaNeedsVault = La bêta {0} est sortie : ouvrez le coffre pour que le gestionnaire la signe pour les groupes du canal bêta.
 GroupDone = Groupe {0} : {1}
 SumUpdateTo = Version à installer
 SumUpdateToReported = (l'appareil : UPDATE_TO = {0}, mise à jour installée : {1})

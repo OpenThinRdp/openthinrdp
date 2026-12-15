@@ -1259,6 +1259,13 @@ GroupVerConfirm = De groep {0} gaat van: {1}\nnaar: {2}
 GroupStepConfirm = {0} apparaten van de groep hebben een versie ouder dan {1}: ze installeren eerst {2}, daarna zet de manager de groep zelf door naar {3} zodra ze hem allemaal hebben. De stap gaat verder als de manager de apparaten leest (open of als dienst).
 GroupStepStarted = Groep {0}: eerst {1}, daarna zelf naar {2}
 GroupStepDone = Groep {0}: alle apparaten hebben {1}, nu installeren ze {2}
+GroupOptBeta = Bèta: de testversies zodra ze uitkomen (nu {0})
+GroupBetaNone = geen bèta nieuwer dan de stabiele versie
+GroupBetaNote = Testversies kunnen fouten hebben: geef ze alleen aan een groep apparaten om ze uit te proberen. De manager zet de groep zelf op elke nieuwe bèta, en weer op de stabiele versie als die nieuwer is.
+UpdGroupBeta = Bètakanaal: krijgt elke nieuwe testversie vanzelf.
+GroupBetaMoved = Groep {0}: door naar de bèta {1}
+GroupBetaMajor = Groep {0}: de bèta {1} is een grote update, kies hem bij Bijwerken naar...
+GroupBetaNeedsVault = De bèta {0} is uit: open de kluis zodat de manager hem ondertekent voor de groepen op het bètakanaal.
 GroupDone = Groep {0}: {1}
 SumUpdateTo = Version to install
 SumUpdateToReported = (the device: UPDATE_TO = {0}, update installed: {1})

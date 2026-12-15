@@ -1259,6 +1259,13 @@ GroupVerConfirm = The group {0} goes from: {1}\nto: {2}
 GroupStepConfirm = {0} devices of the group run a version older than {1}: they install {2} first, then the manager moves the group on to {3} by itself as soon as they all have it. The step moves on when the manager reads the devices (open or as a service).
 GroupStepStarted = Group {0}: {1} first, then on to {2} by itself
 GroupStepDone = Group {0}: all devices have {1}, now they install {2}
+GroupOptBeta = Beta: the test releases as they come out (now {0})
+GroupBetaNone = no beta newer than the stable release
+GroupBetaNote = Test releases can have faults: give them only to a group of devices for trying them out. The manager moves the group to every new beta by itself, and back to the stable release when that is newer.
+UpdGroupBeta = Beta channel: it gets every new test release by itself.
+GroupBetaMoved = Group {0}: on to the beta {1}
+GroupBetaMajor = Group {0}: the beta {1} is a major update, choose it from Update to...
+GroupBetaNeedsVault = The beta {0} is out: open the vault so the manager can sign it for the groups on the beta channel.
 GroupDone = Group {0}: {1}
 SumUpdateTo = Version to install
 SumUpdateToReported = (the device: UPDATE_TO = {0}, update installed: {1})

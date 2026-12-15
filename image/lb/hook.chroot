@@ -54,7 +54,8 @@ comm -13 /tmp/pkgs.before /tmp/pkgs.after | xargs -r apt-get purge -y
 install -D -m 644 "$WLF" "/usr/lib/modules/$K/extra/${WLF##*/}"
 rm -f /tmp/pkgs.before /tmp/pkgs.after "$WLF"
 depmod -a "$K"
-modinfo -k "$K" -F alias wl | grep -q '^pci:v000014E4' || { echo "the Broadcom wl module has no PCI aliases"; exit 1; }
+# its table takes the network cards of class "other" (bc02sc80) of any vendor; wifi-broadcom.sh loads it only for a Broadcom one
+modinfo -k "$K" -F alias wl | grep -q '^pci:.*bc02sc80' || { echo "the Broadcom wl module has no PCI aliases"; exit 1; }
 
 # accounts: "kiosk" runs the X session without a password; "otradmin" administers (the Debian installer reserves "admin") (SSH with a key, sudo)
 id kiosk >/dev/null 2>&1 || useradd -m -s /bin/bash kiosk

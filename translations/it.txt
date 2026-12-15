@@ -1259,6 +1259,13 @@ GroupVerConfirm = Il gruppo {0} passa da: {1}\na: {2}
 GroupStepConfirm = {0} postazioni del gruppo hanno una versione più vecchia della {1}: prima installano la {2}, poi il gestore porta da solo il gruppo alla {3} appena tutte l'hanno installata. Il passaggio avanza quando il gestore legge le postazioni (aperto o come servizio).
 GroupStepStarted = Gruppo {0}: prima la {1}, poi da solo alla {2}
 GroupStepDone = Gruppo {0}: tutte le postazioni hanno la {1}, ora installano {2}
+GroupOptBeta = Beta: le versioni di prova appena escono (ora {0})
+GroupBetaNone = nessuna beta più nuova della versione stabile
+GroupBetaNote = Le versioni di prova possono avere difetti: dalle solo a un gruppo di postazioni per provarle. Il gestore porta il gruppo da solo su ogni nuova beta, e di nuovo sulla stabile quando è più nuova.
+UpdGroupBeta = Canale beta: riceve da solo ogni nuova versione di prova.
+GroupBetaMoved = Gruppo {0}: passa alla beta {1}
+GroupBetaMajor = Gruppo {0}: la beta {1} è un aggiornamento importante, sceglila da Aggiorna a...
+GroupBetaNeedsVault = È uscita la beta {0}: apri la cassaforte così il gestore la firma per i gruppi sul canale beta.
 GroupDone = Gruppo {0}: {1}
 SumUpdateTo = Versione da installare
 SumUpdateToReported = (la postazione: UPDATE_TO = {0}, aggiornamento installato: {1})
