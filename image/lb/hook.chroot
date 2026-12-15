@@ -19,6 +19,27 @@ esac
 # Intel Wi-Fi 7 cards (BE200/BE201, iwlwifi-sc-*) and the Intel NPU of Core Ultra laptops (intel/vpu/vpu_50xx_*), both
 # asked by devices seen in the hardware tests
 apt-get install -y --no-install-recommends -t trixie-backports firmware-iwlwifi firmware-intel-misc
+# and the Wi-Fi cards of Texas Instruments (wl12xx, wl18xx), which live-build's set of firmware leaves out
+apt-get install -y --no-install-recommends -t trixie-backports firmware-ti-connectivity
+
+# Broadcom's own Wi-Fi driver (wl, broadcom-sta of trixie-backports, non-free) for the Broadcom cards no free driver
+# runs (wifi-broadcom.sh says which): built here for the kernel of the image, then only the module stays; the compiler,
+# the kernel headers and DKMS go away again (the packages this step added, and only those). A device updated later
+# keeps its kernel and this module with it.
+K=$(ls /usr/lib/modules | sort -V | tail -1)
+dpkg-query -W -f '${Package}\n' | sort > /tmp/pkgs.before
+apt-get install -y --no-install-recommends -t trixie-backports "linux-headers-$K" broadcom-sta-dkms
+WLV=$(dpkg-query -W -f '${Version}' broadcom-sta-dkms | cut -d- -f1)
+dkms status -m broadcom-sta -k "$K" | grep -q installed || dkms install -m broadcom-sta -v "$WLV" -k "$K"
+WL=$(find /var/lib/dkms/broadcom-sta "/usr/lib/modules/$K" -name 'wl.ko*' 2>/dev/null | grep -F "$K" | head -1)
+[ -n "$WL" ] || { echo "the Broadcom wl module was not built for the kernel $K"; exit 1; }
+cp "$WL" /tmp/; WLF=/tmp/${WL##*/}
+dpkg-query -W -f '${Package}\n' | sort > /tmp/pkgs.after
+comm -13 /tmp/pkgs.before /tmp/pkgs.after | xargs -r apt-get purge -y
+install -D -m 644 "$WLF" "/usr/lib/modules/$K/extra/${WLF##*/}"
+rm -f /tmp/pkgs.before /tmp/pkgs.after "$WLF"
+depmod -a "$K"
+modinfo -k "$K" -F alias wl | grep -q '^pci:v000014E4' || { echo "the Broadcom wl module has no PCI aliases"; exit 1; }
 
 # accounts: "kiosk" runs the X session without a password; "otradmin" administers (the Debian installer reserves "admin") (SSH with a key, sudo)
 id kiosk >/dev/null 2>&1 || useradd -m -s /bin/bash kiosk

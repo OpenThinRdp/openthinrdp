@@ -199,11 +199,25 @@ RN=$(route_nic)
 # 0.4.7: a Wi-Fi card that no driver took (Intel BE201 on Linux 6.12) is named, the others not; a card with its driver is not
 PS=$(mktemp -d); mkdir -p $PS/0000:00:14.3 $PS/0000:01:00.0 $PS/0000:02:00.0 $PS/0000:00:1f.6
 printf '0x028000\n' > $PS/0000:00:14.3/class; printf '0x8086\n' > $PS/0000:00:14.3/vendor; printf '0x7740\n' > $PS/0000:00:14.3/device
-printf '0x028000\n' > $PS/0000:01:00.0/class; ln -s /tmp $PS/0000:01:00.0/driver
+printf '0x028000\n' > $PS/0000:01:00.0/class; ln -s /tmp $PS/0000:01:00.0/driver; mkdir -p $PS/0000:01:00.0/net/wlp1s0
+mkdir -p $PS/0000:03:00.0/bcma0:1/net/wlan0; printf '0x028000\n' > $PS/0000:03:00.0/class
 printf '0x020000\n' > $PS/0000:00:1f.6/class
 printf '0x030000\n' > $PS/0000:02:00.0/class
 WU=$(PCISYS=$PS wifi_unbound)
-ok "netif: wifi_unbound names the Wi-Fi card no driver took, never one with its driver or another kind of card" '[ "$(printf "%s\n" "$WU" | grep -c .)" = 1 ] && printf "%s\n" "$WU" | grep -qE "(0x8086:0x7740|Intel)"'
+ok "netif: wifi_unbound names the Wi-Fi card without a network interface, never one with its own or its bus core's, or another kind of card" '[ "$(printf "%s\n" "$WU" | grep -c .)" = 1 ] && printf "%s\n" "$WU" | grep -qE "(0x8086:0x7740|Intel)"'
+rm -rf $PS
+# 0.4.7: Broadcom's driver (wl) for a Broadcom Wi-Fi card no free driver runs, never for one that runs or another maker's
+PS=$(mktemp -d); WA=$'pci:v000014E4d00004365sv*sd*bc02sc80i*\npci:v000014E4d00004331sv*sd*bc02sc80i*'
+bc(){ mkdir -p "$PS/$1"; printf '%s\n' "$2" > "$PS/$1/vendor"; printf '0x028000\n' > "$PS/$1/class"; printf 'pci:v0000%sd0000%ssv00001028sd00000016bc02sc80i00\n' "$3" "$4" > "$PS/$1/modalias"; }
+mpl(){ printf '#!/bin/sh\necho "$*" >> %s\n' "$PS/mp.log" > "$PS/mp"; chmod +x "$PS/mp"; }; mpl
+bc 0000:00:14.3 0x8086 8086 7740
+bc 0000:02:00.0 0x14e4 14E4 4727; mkdir -p "$PS/0000:02:00.0/bcma0:1/net/wlan0"
+PCISYS=$PS WL_ALIASES=$WA MODPROBE=$PS/mp $OTR/wifi-broadcom.sh; WB1=$(cat $PS/mp.log 2>/dev/null)
+bc 0000:03:00.0 0x14e4 14E4 4331
+PCISYS=$PS WL_ALIASES=$WA MODPROBE=$PS/mp $OTR/wifi-broadcom.sh; WB2=$(cat $PS/mp.log 2>/dev/null)
+ok "wifi-broadcom.sh: wl only for a Broadcom card without an interface that wl knows; the free drivers let go first" '[ -z "$WB1" ] && printf "%s\n" "$WB2" | grep -qx -- "-r b43 b43legacy brcmsmac bcma ssb" && printf "%s\n" "$WB2" | grep -qx wl'
+ok "wifi-broadcom.sh: wl never loads by itself, the service runs before the network settings of the boot" 'grep -qx "blacklist wl" /src/rootfs/etc/modprobe.d/openthinrdp-wl.conf && grep -q "^Before=openthinrdp-boot.service network-pre.target" /src/rootfs/etc/systemd/system/openthinrdp-broadcom.service && grep -q openthinrdp-broadcom.service $OTR/lib/units.sh'
+ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again" 'grep -q "broadcom-sta-dkms" /src/image/lb/hook.chroot && grep -qF "comm -13 /tmp/pkgs.before /tmp/pkgs.after | xargs -r apt-get purge -y" /src/image/lb/hook.chroot && grep -q "firmware-ti-connectivity" /src/image/lb/hook.chroot'
 rm -rf $PS
 ok "first start: without a network the Wi-Fi page, or the card without a driver named; the site settings waited for up to 60 s" 'F=$(sed -n "/^first_network(){/,/^}/p" $KSH); echo "$F" | grep -q "wifi_page" && echo "$F" | grep -q "wifi_unbound" && echo "$F" | grep -q "L_WP_NODRIVER" && echo "$F" | grep -qF "for ((i = 1; i <= 60; i++)); do managed && break" && echo "$F" | grep -q "! managed || return 0"'
 ok "first start: the hardware test runs in the background, once, with no screen" 'F=$(sed -n "/^first_hardware_test(){/,/^}/p" $KSH); echo "$F" | grep -qF "sudo -n \"\$OTR/selftest.sh\" --save" && echo "$F" | grep -q ") </dev/null >/dev/null 2>&1 &$" && ! echo "$F" | grep -q "ui message"'

@@ -356,6 +356,7 @@ WP_INVALID = Una contraseña Wi-Fi tiene de 8 a 63 caracteres.
 WP_NOWIFI = Este dispositivo no tiene adaptador Wi-Fi.
 WP_NODRIVER_T = Tarjeta Wi-Fi sin controlador
 WP_NODRIVER = La tarjeta Wi-Fi de este equipo aún no tiene controlador en este sistema:\n%s\n\nConecte el cable de red para continuar.
+WP_NODRIVER_SB = Para esta tarjeta hay que desactivar Secure Boot en la configuración de la BIOS: después funciona también sin cable.
 WP_BUSY = Hay otro intento en curso: espera unos segundos.
 WP_SAVEERROR = Conectado, pero no guardado: %s
 WP_CENTRAL = Nota: la Wi-Fi también se configura desde el gestor, que vuelve a poner su propia red en la siguiente comprobación.

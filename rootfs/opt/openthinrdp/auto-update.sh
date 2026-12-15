@@ -250,7 +250,7 @@ else
     notes "$CUR" "$V" > /run/openthinrdp-update-notes 2>/dev/null; chmod 644 /run/openthinrdp-update-notes
     printf '%s %s %s\n' "$V" "$CUR" "$CROSS" > $OFFER.new; chmod 644 $OFFER.new
     cmp -s $OFFER.new $OFFER && rm -f $OFFER.new || mv -f $OFFER.new $OFFER
-    echo "found $V ($SRC): asked on the device at the sign-in$([ -n "$CROSS" ] && echo ", major update")" > $ST; exit 0
+    echo "found $V ($SRC): asked on the device at the sign-in, major update" > $ST; exit 0
   fi
 fi
 # UPDATE_HOURS = the hours an update may install in (02-05, also across midnight: 22-06), managed devices only; the

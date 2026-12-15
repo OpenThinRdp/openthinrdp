@@ -356,6 +356,7 @@ WP_INVALID = Een wifi-wachtwoord heeft 8-63 tekens.
 WP_NOWIFI = Dit apparaat heeft geen wifi-adapter.
 WP_NODRIVER_T = Wi-Fi-kaart zonder stuurprogramma
 WP_NODRIVER = De Wi-Fi-kaart van deze computer heeft in dit systeem nog geen stuurprogramma:\n%s\n\nSluit de netwerkkabel aan om verder te gaan.
+WP_NODRIVER_SB = Voor deze kaart moet Secure Boot uit in de BIOS-instellingen: daarna werkt hij ook zonder kabel.
 WP_BUSY = Een andere poging loopt nog: wacht een paar seconden.
 WP_SAVEERROR = Verbonden, maar niet opgeslagen: %s
 WP_CENTRAL = Let op: de wifi wordt ook vanuit de beheertool ingesteld, die bij de volgende controle zijn eigen netwerk terugzet.

@@ -1,0 +1,14 @@
+[Unit]
+Description=OpenThinRDP: Broadcom's Wi-Fi driver (wl) for a Broadcom card no free driver runs
+DefaultDependencies=no
+After=systemd-udev-trigger.service systemd-modules-load.service local-fs.target
+Before=openthinrdp-boot.service network-pre.target
+Wants=systemd-udev-trigger.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/openthinrdp/wifi-broadcom.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

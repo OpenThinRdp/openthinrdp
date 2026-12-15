@@ -356,6 +356,7 @@ WP_INVALID = A Wi-Fi password has 8-63 characters.
 WP_NOWIFI = This device has no Wi-Fi adapter.
 WP_NODRIVER_T = Wi-Fi card without a driver
 WP_NODRIVER = The Wi-Fi card of this computer has no driver in this system yet:\n%s\n\nPlug in the network cable to go on.
+WP_NODRIVER_SB = This card needs Secure Boot switched off in the BIOS settings: then it works without the cable too.
 WP_BUSY = Another try is still running: wait a few seconds.
 WP_SAVEERROR = Connected, but not saved: %s
 WP_CENTRAL = Note: the Wi-Fi is also set from the manager, which puts its own network back at its next check.

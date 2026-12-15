@@ -107,6 +107,8 @@ first_network(){
       s=$(wifi_unbound | head -1)
       if [ -n "$s" ]; then
         ev "first start without a network: Wi-Fi card without a driver ($s)"
+        # Broadcom's driver refused with Secure Boot on (wifi-broadcom.sh): what to switch off instead of the cable
+        [ -e /run/openthinrdp-wl-secureboot ] && s+=$'\n\n'"$(plain "$L_WP_NODRIVER_SB")"
         ui message --icon=warn --heading="$(plain "$L_WP_NODRIVER_T")" --text="$(printf "$(plain "$L_WP_NODRIVER")" "$s")" \
           --button="$L_OK:0" --primary=0 --default=0 >/dev/null
       fi

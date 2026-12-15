@@ -356,6 +356,7 @@ WP_INVALID = Wi-Fi 密码为 8-63 个字符。
 WP_NOWIFI = 本机没有无线网卡。
 WP_NODRIVER_T = 无线网卡没有驱动
 WP_NODRIVER = 此计算机的无线网卡在本系统中还没有驱动：\n%s\n\n请插入网线以继续。
+WP_NODRIVER_SB = 此网卡需要在 BIOS 设置中关闭 Secure Boot（安全启动）：之后无需网线也能使用。
 WP_BUSY = 另一次尝试仍在进行：请稍等几秒。
 WP_SAVEERROR = 已连接，但未能保存：%s
 WP_CENTRAL = 注意：Wi-Fi 也由管理器设置，它会在下次检查时恢复自己的网络。
