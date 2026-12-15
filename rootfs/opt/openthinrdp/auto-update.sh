@@ -148,7 +148,7 @@ case "$1" in
     # after boot, it simply tries again at the next run); a changed UPDATE_TO is asked at once
     # (an open offer is not held back: the answer from the device is waited for)
     # (OTR_UPDATE_NOW: a scheduled job of the manager asks now)
-    [ -z "$OTR_UPDATE_NOW" ] && [ -f $W/github-checked ] && [ "$(cat $W/github-checked)" = "$TO" ] && [ ! -f $OFFER ] && [ $(( $(date +%s) - $(stat -c %Y $W/github-checked) )) -lt 10800 ] && { touch /run/openthinrdp-update-checked; exit 0; } ;;
+    [ -z "$OTR_UPDATE_NOW" ] && [ -f $W/github-checked ] && [ "$(cat $W/github-checked)" = "$TO" ] && [ ! -f $OFFER ] && [ $(( $(date +%s) - $(stat -c %Y $W/github-checked) )) -lt 10800 ] && exit 0 ;;
   *) echo "usage: $0 check <mounted folder> | check-github | install <version> [downgrade]"; exit 2 ;;
 esac
 [ -s "${KEYS[0]}" ] || [ -s "${KEYS[1]:-}" ] || { echo "updates disabled: no signing key" > $ST; exit 0; }
@@ -163,8 +163,6 @@ rm -f $W/LATEST.txt $W/LATEST.txt.sig $W/LATEST.txt.mldsa
 get "$IDX" $W/LATEST.txt; rc=$?
 # GitHub answered (also "no release yet"): next question in 3 hours. No answer: at the next run
 [ $SRC = github ] && { [ $rc = 0 ] || [ $rc = 3 ]; } && echo "$TO" > $W/github-checked
-# the kiosk waits for this at the first start (an answer, whatever it is)
-{ [ $rc = 0 ] || [ $rc = 3 ]; } && touch /run/openthinrdp-update-checked
 if [ $rc != 0 ]; then
   echo "no update found ($SRC$([ $SRC = github ] && echo " $REPO$([ $rc = 1 ] && echo ', not reachable')"), $(date '+%d/%m %H:%M'))" > $ST; exit 0; fi
 get "$IDX.sig" $W/LATEST.txt.sig || : > $W/LATEST.txt.sig
@@ -242,11 +240,12 @@ if [ -s "$OTR_LIB/central-common.conf" ]; then
     rm -f $OFFER; echo "found $V ($SRC): major update ($CROSS), installed once it is released from the manager" > $ST; exit 0
   fi
 else
-  # No management folder (the live system from the USB stick, an image of its own with site.conf only): nobody
-  # else decides, so every new version is asked on the device, at the sign-in screen, with its changes
-  # (kiosk.sh update_question). A normal update installs after 30 s without an answer, a major one only with a yes;
-  # "not now" lasts until the next start.
-  if [ "$(kread openthinrdp-update-accepted 64)" != "$V" ]; then
+  # No management folder (the live system from the USB stick, an image of its own with site.conf only): a normal
+  # update installs by itself, as on the devices of a folder: in the background, during a session too, and the next
+  # session has it (0.4.7: it was asked at the sign-in screen, and the first start waited for it). A major update
+  # only is asked on the device, at the sign-in screen, with its changes (kiosk.sh update_question): only with a yes,
+  # "not now" until the next start.
+  if [ -n "$CROSS" ] && [ "$(kread openthinrdp-update-accepted 64)" != "$V" ]; then
     [ -f "$OTR_KRUN/openthinrdp-update-declined" ] && { rm -f $OFFER; echo "kept $CUR by choice on the device ($V available, $SRC), asked again at the next start" > $ST; exit 0; }
     notes "$CUR" "$V" > /run/openthinrdp-update-notes 2>/dev/null; chmod 644 /run/openthinrdp-update-notes
     printf '%s %s %s\n' "$V" "$CUR" "$CROSS" > $OFFER.new; chmod 644 $OFFER.new

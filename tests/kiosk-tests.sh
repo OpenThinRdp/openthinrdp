@@ -134,7 +134,7 @@ ok "first start: the language chosen is saved and in use at once, its usual keyb
 ok "first start: another keyboard is stored and set" 'rq "it ch" && grep -qx "LANGUAGE=it" $OTR_CONF && grep -qx "KEYBOARD=ch" $OTR_CONF && [ "$(cat /tmp/rq.kb)" = ch ] && [ "$(cat /tmp/rq.next)" = Avanti ]'
 ok "first start: no answer (the screen failed) or an unknown language saves nothing, the keyboard of the settings back" 'rq "" && [ ! -s $OTR_CONF ] && [ "$(cat /tmp/rq.kb)" = us ] && [ ! -f /tmp/rq.ev ] && rq "xx us" && [ ! -s $OTR_CONF ] && rq "fr fr;x" && [ ! -s $OTR_CONF ]'
 ok "first start: not asked when the site set the language or a broker, or when a kind of setup is chosen, nor without the screens of ui.py" 'rq "fr fr" LANGUAGE=de && [ ! -f /tmp/rq.in ] && rq "fr fr" BROKER=pc1 && [ ! -f /tmp/rq.in ] && rq "fr fr" SETUP=workgroup && [ ! -f /tmp/rq.in ] && RQG=0 rq "fr fr" && [ ! -f /tmp/rq.in ] && [ ! -s $OTR_CONF ]'
-ok "first start: the language asked first, after the update check and before the hardware test and the other questions" 'M=$(sed -n "/^main(){/,/^}/p" $KSH); a=$(echo "$M" | grep -nx "  start_update_check" | cut -d: -f1); b=$(echo "$M" | grep -nx "  region_question" | cut -d: -f1); c=$(echo "$M" | grep -n "selftest_dialog$" | cut -d: -f1); f=$(echo "$M" | grep -nx "  first_start" | cut -d: -f1); [ -n "$a" ] && [ "$b" = $((a + 1)) ] && [ "$c" -gt "$b" ] && [ "$f" -gt "$c" ]'
+ok "first start: the language asked first, after the update check, then the hardware test (background), the network, the other questions" 'M=$(sed -n "/^main(){/,/^}/p" $KSH); a=$(echo "$M" | grep -nx "  start_update_check" | cut -d: -f1); b=$(echo "$M" | grep -nx "  region_question" | cut -d: -f1); c=$(echo "$M" | grep -nx "  first_hardware_test" | cut -d: -f1); n=$(echo "$M" | grep -nx "  first_network" | cut -d: -f1); f=$(echo "$M" | grep -nx "  first_start" | cut -d: -f1); [ -n "$a" ] && [ "$b" = $((a + 1)) ] && [ "$c" = $((b + 1)) ] && [ "$n" = $((c + 1)) ] && [ "$f" = $((n + 1)) ]'
 ok "first start: every language has the texts of the screen; ui.py has it, the field names reused" 'for l in $OTR/lang/*.txt; do for k in REGION_T REGION REGION_TRY NEXT; do grep -q "^$k = ..*$" $l || echo "missing $k in $l"; done; done | grep -q missing; [ $? = 1 ] && grep -q "^if MODE == .region.:" $OTR/ui.py && grep -q "subprocess.run(\[.setxkbmap., k\]" $OTR/ui.py && python3 -m py_compile $OTR/ui.py'
 cp /tmp/conf.rq $OTR_CONF; cp /tmp/site.rq $OTR_SITE
 ok "code 1 before the desktop on a known VM waits for the VM and signs in again, before the rules of an open session, at most 3 times" 'S=$(sed -n "/^session(){/,/^}/p" $KSH); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check && shell_known && [ \"\$d\" -ge 20 ] && [ \"\$d\" -lt 300 ] && [ \$noshell -lt 3 ]; then" | cut -d: -f1); b=$(echo "$S" | grep -nF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && echo "$S" | sed -n "$a,$((a+5))p" | grep -q "vm_wait && { att=\$((att-1)); continue; }" && echo "$S" | grep -qF "rm -f \"\$OTR_KRUN/kiosk.vm\" \"\$OTR_KRUN/kiosk.quality\" \"\$OTR_KRUN/kiosk.desktop\" \"\$OTR_KRUN/kiosk.shell\""'
@@ -196,6 +196,17 @@ ok "USB corner: started with the desktop of the session, stopped with it; the re
 # #80: the address of the device comes from the default route when its main adapter has none
 . /opt/openthinrdp/lib/netif.sh
 RN=$(route_nic)
+# 0.4.7: a Wi-Fi card that no driver took (Intel BE201 on Linux 6.12) is named, the others not; a card with its driver is not
+PS=$(mktemp -d); mkdir -p $PS/0000:00:14.3 $PS/0000:01:00.0 $PS/0000:02:00.0 $PS/0000:00:1f.6
+printf '0x028000\n' > $PS/0000:00:14.3/class; printf '0x8086\n' > $PS/0000:00:14.3/vendor; printf '0x7740\n' > $PS/0000:00:14.3/device
+printf '0x028000\n' > $PS/0000:01:00.0/class; ln -s /tmp $PS/0000:01:00.0/driver
+printf '0x020000\n' > $PS/0000:00:1f.6/class
+printf '0x030000\n' > $PS/0000:02:00.0/class
+WU=$(PCISYS=$PS wifi_unbound)
+ok "netif: wifi_unbound names the Wi-Fi card no driver took, never one with its driver or another kind of card" '[ "$(printf "%s\n" "$WU" | grep -c .)" = 1 ] && printf "%s\n" "$WU" | grep -qE "(0x8086:0x7740|Intel)"'
+rm -rf $PS
+ok "first start: without a network the Wi-Fi page, or the card without a driver named; the site settings waited for up to 60 s" 'F=$(sed -n "/^first_network(){/,/^}/p" $KSH); echo "$F" | grep -q "wifi_page" && echo "$F" | grep -q "wifi_unbound" && echo "$F" | grep -q "L_WP_NODRIVER" && echo "$F" | grep -qF "for ((i = 1; i <= 60; i++)); do managed && break" && echo "$F" | grep -q "! managed || return 0"'
+ok "first start: the hardware test runs in the background, once, with no screen" 'F=$(sed -n "/^first_hardware_test(){/,/^}/p" $KSH); echo "$F" | grep -qF "sudo -n \"\$OTR/selftest.sh\" --save" && echo "$F" | grep -q ") </dev/null >/dev/null 2>&1 &$" && ! echo "$F" | grep -q "ui message"'
 ok "netif: route_nic names the adapter of the default route" '[ -z "$(ip -4 route show default)" ] || [ -n "$RN" ]'
 ok "netif: nic_ipv4 of that adapter is an IPv4 with prefix" '[ -z "$RN" ] || [[ $(nic_ipv4 "$RN") =~ ^[0-9]+(\.[0-9]+){3}/[0-9]+$ ]]'
 ok "netif: nic_ipv4 of a missing adapter is empty" '[ -z "$(nic_ipv4 nosuchnic0)" ]'

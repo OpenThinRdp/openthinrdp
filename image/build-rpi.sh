@@ -33,7 +33,7 @@ fi
 ARCH=arm64 "$HERE/x11-tools/build-deb.sh"
 # an amd64 container that builds an arm64 system (mmdebstrap --arch=arm64): only the maintainer scripts of the
 # packages run emulated, downloads and compression run at full speed
-"$ENGINE" run --rm --privileged \
+"$ENGINE" run --rm --privileged --ulimit nofile=1024:524288 \
   -v "$ROOT/rootfs":/build/rootfs:ro -v "$HERE":/build/image:ro -v "$SITE":/build/site:ro \
   -v "$ROOT/translations":/build/translations:ro \
   -v "$ROOT/VERSION":/build/VERSION:ro -v "$ROOT/out":/out \

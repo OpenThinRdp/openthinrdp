@@ -68,10 +68,14 @@ release 0.2.0 s@example.invalid /tmp/otr-release; gh
 ok "github: the site key is not enough" 'grep -q "^IGNORED: invalid signature" $U/status'
 release 0.0.9 p@example.invalid /tmp/otr-release; gh
 ok "github: older than the image (no update installed yet) is ignored" 'grep -q "older: ignored" $U/status'
-# no management folder (no central settings): every new version is asked on the device, with its changes
+# no management folder (no central settings): a normal update installs by itself, as on the devices of a folder
+# (0.4.7); a major one is asked on the device, with its changes
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/cc.keep
 release 0.2.0 p@example.invalid /tmp/otr-release; gh
-ok "no management folder: a newer release is offered on the device, not installed" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 " ] && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f $U/attempts-0.2.0 ] && [ -f /run/openthinrdp-update-checked ]'
+ok "no management folder: a normal release installs by itself, nothing asked (0.4.7)" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-update-offer ]'
+rm -rf $U/pkg-* $U/attempts-*
+release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; gh
+ok "no management folder: a major release is offered on the device, not installed" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 0.2.0" ] && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f $U/attempts-0.2.0 ] && [ ! -e /run/openthinrdp-update-checked ]'
 ok "no management folder: the changes since the installed version, as plain text" 'grep -qx -- "- New in 0.2.0" /run/openthinrdp-update-notes && grep -q between /run/openthinrdp-update-notes && ! grep -q "the image" /run/openthinrdp-update-notes && ! grep -q "\*\*" /run/openthinrdp-update-notes'
 touch -d "-11 min" /run/openthinrdp-update-offer; gh
 ok "no management folder: nobody answering on the device never installs it by itself" 'grep -q "asked on the device at the sign-in" $U/status && [ ! -f $U/attempts-0.2.0 ]'

@@ -94,7 +94,7 @@ case "${1:-}" in
     mkdir -p "$m/rw"
     # with the pairings and the mark of the hardware test already shown (the first start's own writes go to memory,
     # the partition is used from the next one)
-    for f in /etc/openthinrdp /var/lib/openthinrdp /etc/wpa_supplicant /etc/hostname /etc/hosts /etc/timezone /etc/localtime /etc/ssh/ssh_host_* /var/lib/bluetooth /home/kiosk/.openthinrdp-selftest-shown; do
+    for f in /etc/openthinrdp /var/lib/openthinrdp /etc/wpa_supplicant /etc/hostname /etc/hosts /etc/timezone /etc/localtime /etc/ssh/ssh_host_* /var/lib/bluetooth /var/log/openthinrdp/selftest.md; do
       [ -e "$f" ] && cp -a --parents "$f" "$m/rw/" 2>/dev/null
     done
     sync; umount "$m"; rmdir "$m"; exit 0 ;;

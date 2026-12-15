@@ -477,7 +477,7 @@ if MODE == 'corner':
     if A.small:
         # one line "what happened<TAB>the device" for each event (kiosk-usb.sh): the first in bold, the second under it
         nb = Gtk.Box(spacing=dp(10))
-        ib = icon('usb', 18, (1, 1, 1), 1.0); ib.set_margin_start(dp(12)); ib.set_valign(Gtk.Align.CENTER)
+        ib = icon(A.icon if A.icon == 'info' else 'usb', 18, (1, 1, 1), 1.0); ib.set_margin_start(dp(12)); ib.set_valign(Gtk.Align.CENTER)
         nb.pack_start(ib, False, False, 0)
         tx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(1))
         tx.set_margin_top(dp(7)); tx.set_margin_bottom(dp(7)); tx.set_margin_end(dp(14))

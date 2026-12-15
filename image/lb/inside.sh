@@ -59,6 +59,9 @@ cp $B/image/lb/packages.list config/package-lists/openthinrdp.list.chroot
 # no documentation, manuals or translations a thin client never shows (image/common.sh), also for later updates
 mkdir -p config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d $C/etc/dpkg/dpkg.cfg.d
 dpkg_slim "$LOCALE" > config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim
+# the kernel of trixie-backports (rootfs/etc/apt/preferences.d/openthinrdp-kernel): there before the kernel is installed
+mkdir -p config/includes.chroot_before_packages/etc/apt/preferences.d
+cp $B/rootfs/etc/apt/preferences.d/openthinrdp-kernel config/includes.chroot_before_packages/etc/apt/preferences.d/
 cp config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim $C/etc/dpkg/dpkg.cfg.d/
 cp -a $B/rootfs/. $C/
 # the texts: the one file of each language (translations/), which every program of OpenThinRDP reads
@@ -111,9 +114,11 @@ sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIME
   $B/image/lb/preseed.cfg.in > config/includes.binary/install/preseed.cfg
 chmod +x config/hooks/normal/*.hook.chroot
 # the cache of the base system (cache/bootstrap) copied by a normal user is no cache: its files belong to that user,
-# and in the image to the kiosk account, uid 1000 (the ISO 0.3.7 at least). Such a cache is dropped and made again
-if [ -d cache/bootstrap ] && [ -n "$(find cache/bootstrap -xdev ! -uid 0 -print -quit 2>/dev/null)" ]; then
-  echo "cache/bootstrap has files not owned by root: made again"; rm -rf cache/bootstrap
+# and in the image to the kiosk account, uid 1000 (the ISO 0.3.7 at least). Such a cache is dropped and made again.
+# The files of the system accounts (systemd-network, uid below 1000) are the base system's own: with "not root" the
+# cache was dropped at every build (2 minutes more each time, 15/12/2026)
+if [ -d cache/bootstrap ] && [ -n "$(find cache/bootstrap -xdev -uid +999 ! -uid 65534 -print -quit 2>/dev/null)" ]; then
+  echo "cache/bootstrap has files of a user account: made again"; rm -rf cache/bootstrap
 fi
 echo "=== lb build $(date)"
 # lb build in its stages (bootstrap, chroot, installer, binary), to split the firmware off in between (0.4.3, #271).

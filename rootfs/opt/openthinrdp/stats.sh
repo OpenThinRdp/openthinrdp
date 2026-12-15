@@ -3,7 +3,8 @@
 #   full    (the default) once a week what the device is, how it is used and how well it runs; what went wrong at once
 #   errors  only what went wrong, at once: what went wrong and on what (version, model)
 #   off     nothing
-# From report.sh: a new device once it has chosen (the first start asks), then as said below (When).
+# From report.sh, as said below (When). On by default (full): a new device says so at its first start, in a corner of
+# the screen (0.4.7: it asked, and almost everyone said no to a question they knew nothing of yet).
 # Full, the week ("otr_week"): versions of OpenThinRDP and FreeRDP, maker and model, processor, memory in GB,
 #   architecture, live or installed, language; the environment (domain or workgroup, broker or one PC, RD Gateway
 #   yes/no, VPN kind, where updates come from, transport); what is used (password remembered, Wake-on-LAN, Bluetooth
@@ -18,7 +19,7 @@
 # Never: the name of the device, its addresses (IP, MAC), users, domain, servers, settings or anything typed.
 # Sent to PostHog in the EU (Frankfurt): each send has a random id made for it alone, no person profile, no place
 # from the address; the project keeps no IP address. The project sees totals, never a device over time.
-#   stats.sh          send when due (a new device that has not chosen yet: nothing)
+#   stats.sh          send when due
 #   stats.sh --print  print what would be sent ("event key=value", one per line), send nothing
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/netif.sh"
@@ -203,6 +204,25 @@ first_connection(){ local r a t0 t1 n h
   p otr_first failed_attempts "$n"; p otr_first help "$h"
   p otr_first setup "$(setup_kind)"
 }
+# The hardware test ("otr_hardware", 0.4.7, full and errors): what the device is made of and how its test went, once
+# for each run of the test (selftest.sh --save, by itself in the background at the first start), sent as soon as there
+# is a network: every check by its fixed name with OK, WARN or FAIL, and the controllers of the network, the Wi-Fi,
+# the graphics and the sound by their PCI id with the driver that took them ("none": the card is there and nothing
+# drives it, as the Wi-Fi of a laptop newer than the kernel). Never the details of a check.
+HSTAMP=$OTR_LIB/stats-hardware-sent
+hardware(){ local d c cl v dv drv k r n=0
+  [ -s "$OTR_LOG/selftest.md" ] && [ "$(mt "$OTR_LOG/selftest.md")" -gt "$(mt "$HSTAMP")" ] || return 0
+  sed -nE 's/^- `(OK|WARN|FAIL)` \*\*([^*]+)\*\*.*/\2\t\1/p' "$OTR_LOG/selftest.md" | while IFS=$'\t' read -r k r; do
+    k=$(printf '%s' "$k" | tr 'A-Z ' 'a-z_' | tr -cd 'a-z0-9_' | cut -c1-40); [ -n "$k" ] && p otr_hardware "t_$k" "$r"
+  done
+  for d in /sys/bus/pci/devices/*; do
+    { read -r c < "$d/class"; read -r v < "$d/vendor"; read -r dv < "$d/device"; } 2>/dev/null || continue
+    case ${c:2:4} in 0280) cl=wifi ;; 02*) cl=net ;; 03*) cl=gpu ;; 0401|0403) cl=audio ;; *) continue ;; esac
+    drv=$(readlink "$d/driver" 2>/dev/null); drv=${drv##*/}
+    n=$((n + 1)); p otr_hardware "pci_${cl}_$n" "${v#0x}:${dv#0x} ${drv:-none}"
+  done
+  p otr_hardware kernel "$(uname -r | cut -d- -f1)"
+}
 # since the week sent last; the first time, the week before
 week_since(){ if [ -f "$STAMP" ]; then mt "$STAMP"; else echo $(( NOW - 604800 )); fi; }
 week_due(){ [ ! -f "$STAMP" ] || [ $(( NOW - $(mt "$STAMP") )) -ge 604800 ] || [ "$(cat "$VSTAMP" 2>/dev/null)" != "$VER" ]; }
@@ -214,6 +234,8 @@ all(){
   e=$(errors "$3")
   f=$(first_connection)
   if [ -n "$f" ] && [ "$1" != off ]; then base otr_first; printf '%s\n' "$f"; fi
+  f=$(hardware)
+  if [ -n "$f" ] && [ "$1" != off ]; then base otr_hardware; printf '%s\n' "$f"; fi
   if [ "$1" = full ] && [ "$2" = 1 ]; then
     ws=$(week_since); if [ "$ws" = "$3" ]; then w=$e; else w=$(errors "$ws"); fi
     base otr_week; environment; usage "$(week_since)"; p otr_week problems "$(printf '%s\n' "$w" | grep -c "$(printf '\te_')")"
@@ -224,8 +246,6 @@ all(){
 LEVEL=$(anon_level "${OTR_STATS_ANON:-}")
 if [ "${1:-}" = --print ]; then PRINTING=1; all "$LEVEL" 1 "$(week_since)" | awk -F'\t' '{print $1 " " $2 "=" $3}'; exit 0; fi
 [ "$LEVEL" = off ] && exit 0
-# a new device that has not chosen yet: the first start asks (kiosk.sh), nothing leaves before the answer
-[ -z "$(cfg BROKER)" ] && ! anon_decided && exit 0
 # one send at a time (report.sh starts this every 5 minutes and at every new event)
 exec 9> "$OTR_LIB/stats.lock"; flock -n 9 || exit 0
 WEEK=""; week_due && WEEK=1
@@ -243,6 +263,7 @@ D=$(all "$LEVEL" "$WEEK" "$ES")
 if [ -z "$D" ]; then [ -n "$WEEK" ] && { touch -d "@$NOW" "$STAMP"; echo "$VER" > "$VSTAMP"; }; exit 0; fi
 SENT_E=""; printf '%s\n' "$D" | grep -q "^otr_errors" && SENT_E=1
 SENT_F=""; printf '%s\n' "$D" | grep -q "^otr_first" && SENT_F=1
+SENT_H=""; printf '%s\n' "$D" | grep -q "^otr_hardware" && SENT_H=1
 # python3 is in the image, curl is not. One request with every event: sent when PostHog answers 200, else tried again
 # at the next report
 if printf '%s\n' "$D" | python3 -c '
@@ -273,6 +294,7 @@ except Exception:
   [ -n "$WEEK" ] && { touch -d "@$NOW" "$STAMP"; echo "$VER" > "$VSTAMP"; }
   [ -n "$SENT_E" ] && touch -d "@$NOW" "$ESTAMP"
   [ -n "$SENT_F" ] && touch "$FSTAMP"
+  [ -n "$SENT_H" ] && touch -d "@$NOW" "$HSTAMP"
 else
   rm -f "$CHECKED"     # not sent (no internet): tried again at the next report
 fi

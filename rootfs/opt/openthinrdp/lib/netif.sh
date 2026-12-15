@@ -4,6 +4,16 @@
 # otherwise the first wired one. So a PC with a broken built-in port works with a USB adapter or Wi-Fi.
 wired_nics(){ ls /sys/class/net 2>/dev/null | grep -E '^(en|eth)'; }
 wifi_nics(){ ls /sys/class/net 2>/dev/null | grep -E '^wl'; }
+# the Wi-Fi cards (PCI class 0280) that no driver took: a card newer than the kernel (Intel Wi-Fi 7 BE201 on Linux 6.12),
+# or one whose firmware is missing. One line each, as lspci names it. PCI only: a USB Wi-Fi stick without a driver has
+# no class that tells it. PCISYS: another /sys/bus/pci/devices, for the tests.
+wifi_unbound(){ local d n
+  for d in "${PCISYS:-/sys/bus/pci/devices}"/*; do
+    case "$(cat "$d/class" 2>/dev/null)" in 0x0280*) ;; *) continue ;; esac
+    [ -e "$d/driver" ] && continue
+    n=$(lspci -s "${d##*/}" 2>/dev/null | sed 's/^[^ ]* [^:]*: //')
+    echo "${n:-$(cat "$d/vendor" 2>/dev/null):$(cat "$d/device" 2>/dev/null)}"
+  done; }
 main_nic(){
   local i
   for i in $(wired_nics); do [ "$(cat "/sys/class/net/$i/carrier" 2>/dev/null)" = 1 ] && { echo "$i"; return; }; done

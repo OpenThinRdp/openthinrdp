@@ -41,6 +41,11 @@ SPN=$($OTR/stats.sh --print | grep "^otr_errors")
 echo "$n hardware test: 20 OK, 3 warnings, 2 problems" > $OTR_EVENTS
 SPH=$($OTR/stats.sh --print | grep "^otr_errors")
 ok "anonymous data: the hardware test by the names of its failed checks, sound or graphics missing and the firmware files; no address, nothing when it did not run" 'has_all "$SPH" otr_errors "detail=hardware-test-fail ip-address" "detail=hardware-test-fail dns" "detail=hardware-test-warn sound" "detail=missing-firmware iwlwifi-8265-36.ucode" "detail=missing-firmware i915_kbl_dmc_ver1_04.bin" e_hardware_test_fail=2 &&! printf "%s\n" "$SPH" | grep -qi "192.0.2\|internet\|github" && ! printf "%s\n" "$SPN" | grep -q "hardware-test"'
+# 0.4.7: the hardware report, once per run of the test: each check by its name and result, the network, graphics and
+# sound cards by their PCI ids and drivers, the kernel; nothing of the network or the device that identifies it
+SPW=$($OTR/stats.sh --print | grep "^otr_hardware")
+ok "anonymous data: the hardware report (otr_hardware) of the test, by check names, PCI ids and the kernel; no address" 'printf "%s\n" "$SPW" | grep -qx "otr_hardware t_ip_address=FAIL" && printf "%s\n" "$SPW" | grep -qx "otr_hardware t_sound=WARN" && printf "%s\n" "$SPW" | grep -q "^otr_hardware kernel=" && ! printf "%s\n" "$SPW" | grep -qE "192\.0\.2|([0-9a-f]{2}:){5}"'
+ok "anonymous data: the hardware report is sent with every level but off, and not again once sent" '[ -n "$(OTR_STATS_ANON=errors $OTR/stats.sh --print | grep "^otr_hardware")" ] && [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ] && grep -qF "touch -d \"@\$NOW\" \"\$HSTAMP\"" $OTR/stats.sh'
 if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
 # the files a driver only tries before the one it has are not missing (the statistics of 0.4.3-0.4.4: an HP ZBook with
 # its sound working, every iwlwifi device); the ones it has no fallback for still are

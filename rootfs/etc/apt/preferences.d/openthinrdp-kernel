@@ -1,0 +1,6 @@
+# OpenThinRDP: the kernel of trixie-backports (as the firmware). The kernel of Debian 13 (6.12) has no driver for the
+# newest Wi-Fi cards (Intel Wi-Fi 7 BE201 and BE211 of the Intel Core Ultra 200 laptops: the driver iwlmld, 6.15)
+# and cannot load the firmware of trixie-backports for them, so those PCs had no Wi-Fi at all.
+Package: linux-image-amd64 linux-image-*-amd64 linux-modules-amd64 linux-modules-*-amd64 linux-binary-*-amd64 linux-base-amd64 linux-base-*-amd64 linux-base
+Pin: release n=trixie-backports
+Pin-Priority: 990

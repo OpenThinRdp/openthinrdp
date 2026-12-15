@@ -28,7 +28,10 @@ if [ "$(sed -n 's/^FREERDP_FROM=//p' "$SITE/build.conf" | tail -1)" = openthinrd
 fi
 # xrandr, xset and xhost without the rest of x11-xserver-utils (image/x11-tools)
 "$HERE/x11-tools/build-deb.sh"
-"$ENGINE" run --rm --privileged \
+# --ulimit nofile: Docker gives a container a limit of about a billion open files, and apt-get closes every one it could
+# have before it runs a program: "apt-get autoclean", which live-build runs after each of its stages, took 9 minutes of
+# one processor each time, half of the 45 minutes of a build (measured 15/12/2026). With a normal limit: seconds.
+"$ENGINE" run --rm --privileged --ulimit nofile=1024:524288 \
   -v "$ROOT/rootfs":/build/rootfs:ro -v "$HERE":/build/image:ro -v "$SITE":/build/site:ro \
   -v "$ROOT/translations":/build/translations:ro \
   -v "$ROOT/VERSION":/build/VERSION:ro -v "$ROOT/out":/out -v "$ROOT/out/cache":/lb/cache \
