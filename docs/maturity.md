@@ -52,7 +52,7 @@ laboratory, weighing stations, a wall screen on Wi-Fi). Since the first release 
 | sessions dropped by a lost network, reopened by themselves within 10 minutes (to 16 November) | 63 of 66 |
 | starts of the kiosk | 767 |
 
-**Outside our fleet**: 967 ISO downloads, more than 40 different models already running it (HP t520, t530, t620,
+**Outside our fleet**: 39 different models already running it ([the list](hardware.md#already-running-it)) (HP t520, t530, t620,
 t655, IGEL M340C, Dell Wyse 5070, Centerm and Wyse thin clients, mini PCs, laptops, virtual machines), and 7 devices in
 regular use outside our fleet. From 0.3.7 the devices also count, once, their first desktop: how many new devices get
 to a working session, and how long it takes.
