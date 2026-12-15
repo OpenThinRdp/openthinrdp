@@ -68,3 +68,11 @@ SQL, backup e hardware anche da solo.
 
 **Dove segnalo un problema?** Nelle [issue di GitHub](https://github.com/OpenThinRdp/openthinrdp/issues), in italiano o in
 inglese.
+
+## Sostieni il progetto
+
+OpenThinRDP è gratuito e resta gratuito. Se ti fa risparmiare licenze, una donazione lo aiuta a crescere: compra thin
+client usati per provare altri modelli e paga le macchine di build e di test.
+
+- [Sostienilo su Liberapay](https://liberapay.com/Ceschi-Ops), una volta o ogni mese
+- [Dona con PayPal](https://paypal.me/openthinrdp)
