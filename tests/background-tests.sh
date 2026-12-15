@@ -30,7 +30,7 @@ ok "background: the kiosk draws it with background.py; hsetroot gone from the im
 DISPLAY=:37 timeout 4 python3 $OTR/ui.py login --t-show=Show --heading=x > /dev/null 2> $BGD/login.err; r=$?
 ok "sign-in screen: the eye in the password field (#279) drawn by ui.py, no icon of the theme, the screen starts without an error" '[ $r = 124 ] && [ ! -s $BGD/login.err ] && ! grep -qE "from_icon_name|new_from_icon|-symbolic" $OTR/ui.py && grep -q "set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(False))" $OTR/ui.py && grep -q "ep.connect(.icon-press., reveal)" $OTR/ui.py && grep -q -- "--t-show=\"\$L_WP_SHOW\" --hosts" $OTR/kiosk.sh'
 # the corner of the USB devices (0.4.5): the notice alone closes by itself after 6 s, with the button it stays
-t=$EPOCHSECONDS; DISPLAY=:37 timeout 12 python3 $OTR/ui.py corner --above=48 --small="Plugged in: Jabra SPEAK 510 USB" > /dev/null 2> $BGD/corner.err; r=$?; t=$(( EPOCHSECONDS - t ))
+t=$EPOCHSECONDS; DISPLAY=:37 timeout 12 python3 $OTR/ui.py corner --above=48 --small="$(printf "Device plugged in\tJabra SPEAK 510 USB\nDevice unplugged\tSanDisk Ultra")" > /dev/null 2> $BGD/corner.err; r=$?; t=$(( EPOCHSECONDS - t ))
 DISPLAY=:37 timeout 3 python3 $OTR/ui.py corner --above=48 --small="x" --text="Remove stick" > /dev/null 2>> $BGD/corner.err; r2=$?
 ok "USB corner: a notice for a few seconds, the button of the sticks stays, no error" '[ $r = 1 ] && [ $t -ge 6 ] && [ $t -le 9 ] && [ $r2 = 124 ] && [ ! -s $BGD/corner.err ]'
 kill $BGX 2>/dev/null; wait $BGX 2>/dev/null; rm -rf $BGD
