@@ -102,6 +102,8 @@ systemctl disable ssh 2>/dev/null || true          # apply.sh turns it on with S
 $OTR/browser-policy.sh
 plymouth-set-default-theme openthinrdp
 update-initramfs -u
+# the copy of a live stick into memory (image/lb/live-toram.sh) is in the initramfs, else every start reads the stick
+for i in /boot/initrd.img-*; do lsinitramfs "$i" | grep -q "usr/lib/live/boot/9991-openthinrdp-toram.sh$" || { echo "the toram script is not in $i" >&2; exit 1; }; done
 
 # the build settings (with the admin password hash) are not needed on the device
 rm -f /etc/openthinrdp/build.env

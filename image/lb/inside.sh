@@ -75,6 +75,8 @@ for f in logo splash; do if [ -f $S/$f.png ]; then cp $S/$f.png $C/opt/openthinr
 SPL=$( . $C/opt/openthinrdp/lib/common.sh; OTR=$C/opt/openthinrdp; otr_image_splash "$(get BG_TOP)" "$(get BG_BOTTOM)" )
 cp "$SPL" $C/usr/share/plymouth/themes/openthinrdp/logo.png
 cp $B/image/lb/plymouth/openthinrdp.plymouth $C/usr/share/plymouth/themes/openthinrdp/
+# the system of a live stick copied into memory at start, when the PC has enough (in the initramfs: hook.chroot)
+mkdir -p $C/usr/lib/live/boot && install -m 0644 $B/image/lb/live-toram.sh $C/usr/lib/live/boot/9991-openthinrdp-toram.sh
 sed -e "s/@TOP@/$(rgb "$(get BG_TOP)")/" -e "s/@BOTTOM@/$(rgb "$(get BG_BOTTOM)")/" $B/image/lb/plymouth/openthinrdp.script > $C/usr/share/plymouth/themes/openthinrdp/openthinrdp.script
 # boot menu of the ISO: our menu files over live-build's templates (live system first, starting by itself), and a
 # background with the splash on the site colors instead of the Debian one (live-build renders config/bootloaders/
