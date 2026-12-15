@@ -5,6 +5,16 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## 0.4.6 (2026-12-15)
+
+- **USB devices during a session, discreet and in the colours of OpenThinRDP.** A device plugged in or out is said for
+  a few seconds in a small blue card just above the Windows clock: what happened in bold, the device under it. While a
+  stick is mounted, a thin blue tab on the edge of the screen opens on *Remove stick* when the pointer reaches it, and
+  closes again when it leaves: nothing big over your work any more.
+- **A stick still in use says which files to close**, on its own line under the notice.
+- Works with [manager 1.3.2](https://github.com/OpenThinRdp/openthinrdp-manager/releases), which also no longer stops
+  a slow USB stick halfway with a wrong error (#287).
+
 ## 0.4.5 (2026-12-14)
 
 **Major update**: a firewall on every device, the screens at 8 bits per colour, and updates only from 0.4.3 or later.
