@@ -21,17 +21,19 @@ usb_sticks_mounted(){ local d m _
   return 1; }
 
 usb_corner(){
-  local -A was=() now=(); local l k note="" nt=0 btn shown="" w="" r out a busy first=1
+  local -A was=() now=(); local l k note="" nt=0 btn shown="" w="" r out a i o busy first=1
   local above=$(( 48 * ${SCALE:-100} / 100 ))
   trap '[ -n "$w" ] && kill "$w" 2>/dev/null; exit 0' TERM
   while :; do
     usb_names l; now=()
     while IFS=$'\t' read -r k a; do [ -n "$k" ] && now[$k]=$a; done <<< "$l"
     if [ $first = 0 ]; then
-      a=""
-      for k in "${!now[@]}"; do [ -n "${was[$k]+x}" ] || a+="${a:+$'\n'}$(printf "$L_USB_IN" "${now[$k]}")"; done
-      for k in "${!was[@]}"; do [ -n "${now[$k]+x}" ] || a+="${a:+$'\n'}$(printf "$L_USB_OUT" "${was[$k]}")"; done
-      [ -n "$a" ] && { note=$a; nt=$EPOCHSECONDS; ev "USB in the session: ${a//$'\n'/, }"; }
+      # the notice: one line "what happened<TAB>the devices" for those plugged in, one for those unplugged
+      i=""; o=""
+      for k in "${!now[@]}"; do [ -n "${was[$k]+x}" ] || i+="${i:+, }${now[$k]}"; done
+      for k in "${!was[@]}"; do [ -n "${now[$k]+x}" ] || o+="${o:+, }${was[$k]}"; done
+      a=""; [ -n "$i" ] && a="$L_USB_IN"$'\t'"$i"; [ -n "$o" ] && a+="${a:+$'\n'}$L_USB_OUT"$'\t'"$o"
+      [ -n "$a" ] && { note=$a; nt=$EPOCHSECONDS; ev "USB in the session:${i:+ in $i}${o:+ out $o}"; }
     fi
     first=0; was=(); for k in "${!now[@]}"; do was[$k]=${now[$k]}; done
     # the notice lasts 6 s: then the window (if the button keeps it) has hidden it by itself
@@ -43,7 +45,7 @@ usb_corner(){
       if [ $r = 0 ] && [ "${shown%%|*}" = 1 ]; then
         out=$(sudo -n "$OTR/usb-eject.sh" 2>/dev/null); busy=""
         while read -r k a; do [ "$k" = BUSY ] && busy+="${busy:+, }$a"; done <<< "$out"
-        if [ -n "$busy" ]; then note=$(printf "$L_EJECT_BUSY" "$busy"); else note=$L_EJECT_OK; fi
+        if [ -n "$busy" ]; then note="$L_EJECT_BUSY"$'\t'"$(printf "$L_EJECT_BUSY_HINT" "$busy")"; else note=$L_EJECT_OK; fi
         nt=$EPOCHSECONDS; ev "USB sticks removed from the corner: ${out//$'\n'/, }"
         usb_sticks_mounted && btn=1 || btn=0
       fi
