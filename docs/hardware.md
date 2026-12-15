@@ -40,7 +40,7 @@ diagnostics (ℹ on the sign-in screen) show the network card, the address and w
 
 | Device | Firmware | Notes |
 |---|---|---|
-| Dell OptiPlex 3000 Thin Client (Intel Pentium Silver/Celeron, eMMC, Realtek NIC, Intel Wi-Fi) | UEFI, Secure Boot | the production fleet: 15 devices, boot to sign-in form in about 6 s after the firmware |
+| Dell OptiPlex 3000 Thin Client (Intel Pentium Silver/Celeron, eMMC, Realtek NIC, Intel Wi-Fi) | UEFI, Secure Boot | the production fleet: 12 devices, boot to sign-in form in about 6 s after the firmware |
 | QEMU/KVM virtual machine (OVMF) | UEFI, Secure Boot | every release: live system, automatic and confirmed installation, first update |
 | QEMU/KVM virtual machine (SeaBIOS) | legacy BIOS | live system and installation |
 

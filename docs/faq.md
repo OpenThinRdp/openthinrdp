@@ -50,7 +50,7 @@ runs on your servers can be read in it before they run): no cost per device, no 
 ### Is it not too young to use in production?
 
 It is young as a public project (October 2026), but not as a system. It comes from the thin client fleet of a
-company, where it replaced a commercial thin client OS. It runs there every day on 14 devices at desks, tills, a
+company, where it replaced a commercial thin client OS. It runs there every day on 12 devices at desks, tills, a
 laboratory and weighing stations, and every release reaches that fleet. On top of that:
 
 - 170+ system tests run on every commit;

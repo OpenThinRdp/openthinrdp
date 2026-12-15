@@ -116,7 +116,7 @@ Other versions should work: tell us what you run.
 
 | Device | Status |
 |---|---|
-| Dell OptiPlex 3000 Thin Client | production (14 devices, one of them on its built-in Wi-Fi) |
+| Dell OptiPlex 3000 Thin Client | production (12 devices, one of them on its built-in Wi-Fi) |
 | QEMU/KVM, UEFI with Secure Boot | tested at every release |
 | HP t520 Flexible Thin Client, Intel NUC | used by a second organisation, in testing (October 2026) |
 | Raspberry Pi 4 (arm64) | QEMU only |

@@ -32,7 +32,7 @@ been tested by us yet: if you try one, a line in the
 
 | Model | CPU | Notes |
 |---|---|---|
-| **Dell OptiPlex 3000 Thin Client** | Intel Pentium Silver / Celeron | tested: 14 devices in production, sign-in form about 6 s after the firmware |
+| **Dell OptiPlex 3000 Thin Client** | Intel Pentium Silver / Celeron | tested: 12 devices in production, sign-in form about 6 s after the firmware |
 | **Dell Wyse 5070** | Intel Celeron J4105 / Pentium J5005 | the most common used thin client; RAM and M.2 SATA storage can be upgraded |
 | **Dell Wyse 5060** | AMD GX-424CC | older and slower, fine for office work |
 | **Dell Wyse 3040** | Intel Atom x5-Z8350, 2 GB soldered | at the minimum for memory (2 GB, soldered); its 8 GB eMMC is enough to install since 0.4.3 |
