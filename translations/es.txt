@@ -1301,6 +1301,13 @@ MgrBadHash = El paquete del gestor {0} no coincide con el hash del LATEST.txt fi
 MgrBadZip = El paquete del gestor contiene una ruta fuera de su carpeta ({0}): no ha cambiado nada.
 MgrNotManager = El paquete del gestor no contiene OpenThinRDP-Manager.ps1 ni VERSION {0}: no ha cambiado nada.
 MgrNotWritable = No se puede escribir en la carpeta del gestor: {0}
+MgrByInstaller = 
+  | 
+  | El gestor está instalado en Program Files: lo actualiza el instalador y Windows pide la confirmación como administrador. No hace falta cerrar el gestor: se vuelve a abrir solo con la versión nueva (y el servicio, si lo hay, se reinicia).
+MgrInstallerFailed = El instalador no actualizó el gestor: {0}
+MgrAdminRefused = Actualización cancelada: Windows no recibió la confirmación como administrador. El gestor quedó como estaba.
+MgrAutoNeedsAdmin = Gestor {0} disponible: pulsa Actualizar en Actualizaciones (Windows pedirá la confirmación como administrador).
+MgrDoneInstalled = Gestor {0} instalado en {1}.
   | Actualízalo como un administrador que pueda escribir allí: esa copia es la que inicia cada PC.
 MgrBadCopy = {0} no se ha copiado entero
 MgrBackupFailed = No se han podido copiar los archivos del gestor en previous\ (no ha cambiado nada): {0}

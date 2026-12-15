@@ -1301,6 +1301,13 @@ MgrBadHash = Das Manager-Paket {0} passt nicht zum Hash in der signierten LATEST
 MgrBadZip = Das Manager-Paket enthält einen Pfad außerhalb seines Ordners ({0}): nichts geändert.
 MgrNotManager = Das Manager-Paket enthält nicht OpenThinRDP-Manager.ps1 und VERSION {0}: nichts geändert.
 MgrNotWritable = In den Ordner des Managers kann nicht geschrieben werden: {0}
+MgrByInstaller = 
+  | 
+  | Der Manager ist in Program Files installiert: Das Installationsprogramm aktualisiert ihn und Windows fragt nach der Bestätigung als Administrator. Der Manager muss nicht geschlossen werden: Er öffnet sich von selbst mit der neuen Version (und der Dienst, falls vorhanden, startet neu).
+MgrInstallerFailed = Das Installationsprogramm hat den Manager nicht aktualisiert: {0}
+MgrAdminRefused = Update abgebrochen: Windows hat keine Bestätigung als Administrator erhalten. Der Manager ist unverändert.
+MgrAutoNeedsAdmin = Manager {0} verfügbar: Drücken Sie Aktualisieren unter Updates (Windows fragt nach der Bestätigung als Administrator).
+MgrDoneInstalled = Manager {0} in {1} installiert.
   | Aktualisieren Sie ihn als Administrator mit Schreibrecht dort: Diese Kopie ist die, die jeder PC startet.
 MgrBadCopy = {0} wurde nicht vollständig kopiert
 MgrBackupFailed = Die Dateien des Managers konnten nicht nach previous\ kopiert werden (nichts geändert): {0}

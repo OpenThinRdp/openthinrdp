@@ -1301,6 +1301,13 @@ MgrBadHash = Le paquet du gestionnaire {0} ne correspond pas au hachage du LATES
 MgrBadZip = Le paquet du gestionnaire contient un chemin hors de son dossier ({0}) : rien n'a changé.
 MgrNotManager = Le paquet du gestionnaire ne contient pas OpenThinRDP-Manager.ps1 et VERSION {0} : rien n'a changé.
 MgrNotWritable = Impossible d'écrire dans le dossier du gestionnaire : {0}
+MgrByInstaller = 
+  | 
+  | Le gestionnaire est installé dans Program Files : c'est l'installateur qui le met à jour et Windows demande une confirmation en tant qu'administrateur. Inutile de fermer le gestionnaire : il se rouvre tout seul sur la nouvelle version (et le service, s'il y en a un, redémarre).
+MgrInstallerFailed = L'installateur n'a pas mis à jour le gestionnaire : {0}
+MgrAdminRefused = Mise à jour annulée : Windows n'a pas eu la confirmation en tant qu'administrateur. Le gestionnaire est resté tel quel.
+MgrAutoNeedsAdmin = Gestionnaire {0} disponible : appuyez sur Mettre à jour dans Mises à jour (Windows demandera une confirmation en tant qu'administrateur).
+MgrDoneInstalled = Gestionnaire {0} installé dans {1}.
   | Mettez-le à jour en tant qu'administrateur pouvant y écrire : c'est cette copie que chaque PC lance.
 MgrBadCopy = {0} n'a pas été copié intégralement
 MgrBackupFailed = Impossible de copier les fichiers du gestionnaire dans previous\ (rien n'a changé) : {0}

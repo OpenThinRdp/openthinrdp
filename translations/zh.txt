@@ -1301,6 +1301,13 @@ MgrBadHash = 管理器软件包 {0} 与已签名 LATEST.txt 中的哈希不符�
 MgrBadZip = 管理器软件包中有指向其文件夹之外的路径（{0}）：未做任何更改。
 MgrNotManager = 管理器软件包中没有 OpenThinRDP-Manager.ps1 和 VERSION {0}：未做任何更改。
 MgrNotWritable = 无法写入管理器所在的文件夹：{0}
+MgrByInstaller = 
+  | 
+  | 管理器安装在 Program Files 中：由安装程序进行更新，Windows 会要求以管理员身份确认。无需关闭管理器：它会自动以新版本重新打开（如有服务，也会重新启动）。
+MgrInstallerFailed = 安装程序未能更新管理器：{0}
+MgrAdminRefused = 更新已取消：Windows 未获得管理员确认。管理器保持不变。
+MgrAutoNeedsAdmin = 管理器 {0} 可用：请在“更新”中点击“更新”（Windows 会要求以管理员身份确认）。
+MgrDoneInstalled = 管理器 {0} 已安装到 {1}。
   | 请以能写入该文件夹的管理员身份更新：每台电脑启动的都是那个副本。
 MgrBadCopy = {0} 未完整复制
 MgrBackupFailed = 无法把管理器的文件复制到 previous\（未做任何更改）：{0}
