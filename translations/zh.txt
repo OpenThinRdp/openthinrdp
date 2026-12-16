@@ -2440,6 +2440,11 @@ CustomDesc = 含义
 CustomScript = 诊断脚本
 CustomRepair = 修复脚本
 HcBtnTree = 基础结构
+InfraTabState = 状态
+InfraTabBackup = 备份
+InfraTabCerts = 桌面证书
+InfraManyVms = 多台虚拟机
+InfraSetNote = 服务器及其账户、代理、阈值和检查；通知、状态页、命令和 JEA；自定义检查；桌面的 RDP 证书和后量子 TLS。
 HcErrLimit = 阈值无效：{0}。请使用 名称=整数，以 ; 分隔（名称和默认值：{1}）。
 HcNoVdi = 尚未读取桌面（代理），或此虚拟机不是某个用户的桌面。
 HcTipLaps = 显示此服务器本地管理员的密码（Windows LAPS）并复制；changes.log 会记录谁读取了它。
@@ -4233,9 +4238,7 @@ VerStartGone = 管理文件夹 {0} 不存在，但这台电脑保留着它的版
   | 
   | 创建一个空文件夹并打开管理器吗？之后可以根据最新版本重新创建（根据最新版本重新创建）。
 VerBtnRestoreNow = 还原
-NavTools = 工具
 HcOpenWith = 打开方式...
-ToolsNote = 管理器为此站点准备的内容。
 StickTitle = 站点安装U盘
 StickNote = 最新一个提供映像的版本的 OpenThinRDP 官方签名映像，后面附带此站点的设置：从此U盘启动的设备会自行安装并自动连接到管理文件夹。
 StickIsoVersion = U 盘上写入 OpenThinRDP {0}（带安装映像的最新版本）。

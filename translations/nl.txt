@@ -2440,6 +2440,11 @@ CustomDesc = What it means
 CustomScript = Diagnostic script
 CustomRepair = Repair script
 HcBtnTree = Infrastructure
+InfraTabState = Status
+InfraTabBackup = Back-up
+InfraTabCerts = Certificaten van de desktops
+InfraManyVms = Meerdere VM's
+InfraSetNote = De servers en hun accounts, de brokers, de drempels en de controles; de meldingen, de statuspagina, de opdrachten en JEA; de eigen controles; de RDP-certificaten van de desktops en post-quantum-TLS.
 HcErrLimit = Threshold not valid: {0}. Use name=whole number, separated by ; (the names and the defaults: {1}).
 HcNoVdi = The desktops (brokers) are not read yet, or this VM is not the desktop of a user.
 HcTipLaps = Shows the password of the local administrator of this server (Windows LAPS) and copies it; changes.log says who read it.
@@ -4233,9 +4238,7 @@ VerStartGone = The management folder {0} is not there, but this PC keeps version
   | 
   | Create it empty and open the manager? From there it is made again from the latest version (Recreate from the latest version).
 VerBtnRestoreNow = Restore
-NavTools = Tools
 HcOpenWith = Openen met...
-ToolsNote = What the manager makes for this site.
 StickTitle = Installation stick of the site
 StickNote = The official signed OpenThinRDP image of the newest release that has one, with the settings of this site after it: a device started from this stick installs itself and reaches the management folder on its own.
 StickIsoVersion = Op de stick komt OpenThinRDP {0} (de nieuwste versie met een installatie-image).

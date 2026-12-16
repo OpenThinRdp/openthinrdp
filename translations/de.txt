@@ -2440,6 +2440,11 @@ CustomDesc = Was es bedeutet
 CustomScript = Diagnoseskript
 CustomRepair = Reparaturskript
 HcBtnTree = Infrastruktur
+InfraTabState = Zustand
+InfraTabBackup = Sicherung
+InfraTabCerts = Zertifikate der Desktops
+InfraManyVms = Mehrere VMs
+InfraSetNote = Die Server und ihre Konten, die Broker, die Schwellenwerte und die Prüfungen; die Hinweise, die Statusseite, die Befehle und JEA; die eigenen Prüfungen; die RDP-Zertifikate der Desktops und Post-Quanten-TLS.
 HcErrLimit = Schwellwert ungültig: {0}. Verwenden Sie Name=ganze Zahl, getrennt durch ; (die Namen und die Standardwerte: {1}).
 HcNoVdi = Die Desktops (Broker) sind noch nicht gelesen, oder diese VM ist nicht der Desktop eines Benutzers.
 HcTipLaps = Zeigt das Kennwort des lokalen Administrators dieses Servers (Windows LAPS) und kopiert es; changes.log hält fest, wer es gelesen hat.
@@ -4233,9 +4238,7 @@ VerStartGone = Der Verwaltungsordner {0} ist nicht da, aber dieser PC bewahrt Ve
   | 
   | Ihn leer anlegen und den Manager öffnen? Dort wird er aus der neuesten Version wiederhergestellt (Aus der neuesten Version wiederherstellen).
 VerBtnRestoreNow = Wiederherstellen
-NavTools = Werkzeuge
 HcOpenWith = Öffnen mit...
-ToolsNote = Was der Manager für diesen Standort erstellt.
 StickTitle = Installations-Stick des Standorts
 StickNote = Das offizielle signierte OpenThinRDP-Abbild der neuesten Version, die eines hat, dahinter die Einstellungen dieses Standorts: ein von diesem Stick gestartetes Gerät installiert sich und erreicht den Verwaltungsordner von selbst.
 StickIsoVersion = Auf den Stick kommt OpenThinRDP {0} (die neueste Version mit Installationsabbild).
