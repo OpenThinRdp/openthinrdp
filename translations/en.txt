@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in English (en), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.6.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.7.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -39,8 +39,6 @@ REMOTE_ASK_T = Remote assistance
 REMOTE_ASK = An administrator wants to see and use this screen. Allow it? Without an answer within a minute, no.
 REMOTE_ASK_YES = Allow
 REMOTE_ASK_NO = Refuse
-UPD_CHECK_T = Checking for updates
-UPD_CHECK = Looking for the latest version of OpenThinRDP…
 UPD_OFFER_T = New version available
 UPD_OFFER = This device runs version %s. Version %s is available, with the changes below. Without an answer within 30 seconds it is installed.
 UPD_GET = Download and use %s
@@ -356,6 +354,9 @@ WP_NOTFOUND = %s does not answer any more: nothing changed. Move closer or press
 WP_TIMEOUT = %s did not answer in time: nothing changed. Try again.
 WP_INVALID = A Wi-Fi password has 8-63 characters.
 WP_NOWIFI = This device has no Wi-Fi adapter.
+WP_NODRIVER_T = Wi-Fi card without a driver
+WP_NODRIVER = The Wi-Fi card of this computer has no driver in this system yet:\n%s\n\nPlug in the network cable to go on.
+WP_NODRIVER_SB = This card needs Secure Boot switched off in the BIOS settings: then it works without the cable too.
 WP_BUSY = Another try is still running: wait a few seconds.
 WP_SAVEERROR = Connected, but not saved: %s
 WP_CENTRAL = Note: the Wi-Fi is also set from the manager, which puts its own network back at its next check.
@@ -439,8 +440,11 @@ EJECT_BUSY = Stick still in use
 EJECT_BUSY_HINT = Close the files open on it in Windows (%s) and try again
 BAD_RESOLUTION = Resolution not valid (native, or width x height such as 1920x1080)
 F_ANON = Anonymous data for the project
+FIRST_SITE_T = Reading the settings of the site
+FIRST_SITE = One moment: the stick names a management folder and its settings are coming now.
+ANON_NOTICE_T = Anonymous data on
+ANON_NOTICE = They help improve OpenThinRDP. To change them: Settings
 H_ANON = Full: once a week the model, processor, memory and versions, how the device is set up and used, how fast it signs in; what went wrong as soon as it happens. Errors only: only what went wrong, as soon as it happens. Off: nothing. Never names, addresses, users, servers or anything typed. The full list: openthinrdp.github.io/privacy.html
-STATS_ASK = OpenThinRDP is free. Anonymous data tells us which computers it runs on and what to fix first.\n\nFull: once a week the model, processor, memory and versions, how it is set up (domain or not, VPN, screens), how much it is used, how fast it signs in; and what went wrong, as soon as it happens.\nErrors only: only what went wrong, as soon as it happens, and on which model.\nOff: nothing.\n\nNever names, addresses, users, servers, passwords or anything typed. You can change it later in the settings.
 STATS_FULL = Full
 STATS_ERRORS = Errors only
 STATS_OFF = Off
@@ -1150,6 +1154,8 @@ Dot1xErrNoCert = the certificate cannot be read
 Dot1xErrExpired = the certificate expired on {0}
 Dot1xWarnEku = This certificate is not meant for client authentication (Enhanced Key Usage): the RADIUS server may refuse it. Send it anyway?
 Help_UPDATE_TO = latest = the newest published version (updates\LATEST.txt of the management folder, or the latest GitHub release); a version, e.g. 0.2.0 = exactly that one, installed also when it is older than the installed one (to go back) and kept until this changes. Pilot devices are a group: latest for the group while all devices stay on a version (Release from GitHub, some groups). A device with a version that does not know this setting installs the newest.
+Label_UPDATE_CHANNEL = Update channel
+Help_UPDATE_CHANNEL = stable = the released versions; beta = also the beta versions, with the fixes being tried (the newest of the two). From GitHub; from the management folder the manager decides.
 Label_UPDATE_MAJOR = Major update released
 Help_UPDATE_MAJOR = Written by Release from GitHub after its second confirmation: the devices install major updates up to this version. Empty = none.
 ErrUpdateTo = Version to install: latest, or a version such as 0.2.0 (letters, digits, dot, dash, underscore; without the v of the GitHub tag)
@@ -1253,10 +1259,20 @@ GroupVerConfirm = The group {0} goes from: {1}\nto: {2}
 GroupStepConfirm = {0} devices of the group run a version older than {1}: they install {2} first, then the manager moves the group on to {3} by itself as soon as they all have it. The step moves on when the manager reads the devices (open or as a service).
 GroupStepStarted = Group {0}: {1} first, then on to {2} by itself
 GroupStepDone = Group {0}: all devices have {1}, now they install {2}
+GroupOptBeta = Beta: the test releases as they come out (now {0})
+GroupBetaNone = no beta newer than the stable release
+GroupBetaNote = Test releases can have faults: give them only to a group of devices for trying them out. The manager moves the group to every new beta by itself, and back to the stable release when that is newer.
+UpdGroupBeta = Beta channel: it gets every new test release by itself.
+GroupBetaMoved = Group {0}: on to the beta {1}
+GroupBetaMajor = Group {0}: the beta {1} is a major update, choose it from Update to...
+GroupBetaNeedsVault = The beta {0} is out: open the vault so the manager can sign it for the groups on the beta channel.
 GroupDone = Group {0}: {1}
 SumUpdateTo = Version to install
 SumUpdateToReported = (the device: UPDATE_TO = {0}, update installed: {1})
 SumUpdateToOld = (the device does not report UPDATE_TO: its version installs the newest)
+MgrInstall = Install in Program Files
+MgrInstallNote = This manager does not run from Program Files: its service can be installed only from there, and only there is it out of reach of the other users of this PC.
+MgrInstalled = Installed in C:\Program Files\OpenThinRDP Manager, with the shortcut OpenThinRDP Manager on the desktop and in the Start menu. Close this window and open the manager from that shortcut.
 MgrBlockTitle = This manager
 MgrNote = Version: {0}   -   folder: {1}
   | {2}
@@ -1285,6 +1301,13 @@ MgrBadHash = The manager package {0} does not match the hash in the signed LATES
 MgrBadZip = The manager package holds a path outside its folder ({0}): nothing changed.
 MgrNotManager = The manager package does not hold OpenThinRDP-Manager.ps1 and VERSION {0}: nothing changed.
 MgrNotWritable = The folder of the manager cannot be written: {0}
+MgrByInstaller = 
+  | 
+  | The manager is installed in Program Files: the installer updates it and Windows asks you to confirm as administrator. No need to close the manager: it opens again by itself on the new version (and the service, if there is one, starts again).
+MgrInstallerFailed = The installer did not update the manager: {0}
+MgrAdminRefused = Update cancelled: Windows did not get the administrator confirmation. The manager is as it was.
+MgrAutoNeedsAdmin = Manager {0} available: press Update in Updates (Windows will ask you to confirm as administrator).
+MgrDoneInstalled = Manager {0} installed in {1}.
   | Update it as an administrator who can write there: that copy is the one every PC starts.
 MgrBadCopy = {0} was not copied whole
 MgrBackupFailed = The files of the manager could not be copied into previous\ (nothing changed): {0}
@@ -3791,14 +3814,15 @@ SvcStopped = It does not run: Start, or restart Windows.
 SvcStopFirst = To change it or remove it: stop it, then open the manager again on this PC.
 SvcRunsAlready = The service runs: stop it first.
 SvcNeedsAccess = The service opens the vault with an access of its own: first turn on personal access, with the levels (Settings > Security).
-SvcOpenFolder = {0} can change the manager in {1}: the service would run with its rights whatever they put there. Install the manager in a folder only the administrators can change (C:\Program Files\OpenThinRDP Manager) and install the service from there.
+SvcOpenFolder = {0} can change the manager in {1}: the service would run with its rights whatever they put there. Install the manager in a folder only the administrators can change (C:\Program Files\OpenThinRDP Manager) and install the service from there. Updates → This manager → Install in Program Files does it in one click.
 SvcFailed = The service was not installed or changed: {0}
-SvcInstalled = The service runs. This window closes: open the manager again and it opens on the service (sign in).
+SvcWorking = Installing and starting the service: its account, certificate and permissions. It can take up to two minutes; this window closes by itself.
+SvcInstalled = The service runs. This window closes and the manager opens again by itself on the service (sign in).
 SvcCertOf = {0} (until {1})
 SvcCertSelf = A new one made by this PC (the browsers warn)
 SvcAccountKind = Its account
 SvcAccount = The account
-SvcAccountHelp = It needs the rights of the readings on the servers, as you have them: an administrator of the domain reads everything.
+SvcAccountHelp = It needs the rights of the readings on the servers: the manager can give them below (Rights on the servers).
 SvcKindUser = An account of the domain (yours or another, with its password)
 SvcKindGroup = A service account of the domain made by the manager (gMSA: no password, Windows changes it by itself), in a group
 SvcAccountOther = Another account...
@@ -3807,16 +3831,44 @@ SvcPassword = Its password
 SvcPasswordOf = The password of {0}
 SvcPasswordHelp = Checked before anything is installed, then kept by Windows in the task of the service, not by the manager. When it changes, the service stops: Change, and the new one.
 SvcGroup = Its group
-SvcGroupHelp = The account {0} goes in it, usable by this PC only. OTR-Gestore (made when it is not there) gets the management folder; then make it an administrator of the servers to read (on the domain controllers and in SQL Server only an administrator of the domain reads everything). Domain Admins reads everything, as you do.
+SvcGroupHelp = The account {0} goes in it, usable by this PC only. OTR-Gestore (made when it is not there) gets the management folder and, with Rights on the servers, the endpoint of the manager and reading in SQL Server.
 SvcCertCaOf = A new one from the CA of the company (template {0}), asked in your name
 SvcWrongPassword = The password of {0} is not right, nothing was installed: {1}
 SvcNoVaultAccess = The service is installed, but {0} did not get its access to the vault: {1}. Change, to try again.
-SvcInstalledGroup = The service runs. This window closes: open the manager again and it opens on the service (sign in). Its group reads the servers where it is an administrator: the Health center says which ones refuse it.
+SvcInstalledGroup = The service runs. This window closes and the manager opens again by itself on the service (sign in). Its group reads the servers where it is an administrator: the Health center says which ones refuse it.
+SvcRights = Rights on the servers
+SvcRightsRead = Readings and safe repairs (recommended): the endpoint of the manager (JEA) on the servers of the Infrastructure, with its account among the operators; in SQL Server reading only
+SvcRightsAll = Everything: as above, with its account among the admins of the endpoint (also the actions that stop or restart)
+SvcRightsNone = None: I give them myself
+SvcRightsHelp = The manager gives them right after the installation, with your rights: nobody becomes an administrator of the servers. The endpoint runs only the readings and the actions of this manager.
+SvcRightsWorking = The service runs. Now it gets its rights on the servers: the endpoint on {0} servers (each restarts its remote management) and reading in SQL Server. This may take a few minutes; this window closes by itself.
+SvcRightsDone = Rights on the servers:
+SvcRightsJeaOk = {0}: endpoint registered
+SvcRightsJeaFail = {0}: endpoint not registered ({1})
+SvcRightsSqlOk = SQL Server {0}: reading given
+SvcRightsSqlFail = SQL Server {0}: reading not given ({1})
+SvcRightsNoServers = No servers in the Infrastructure: the endpoint was not registered. Add them in Settings > Infrastructure and servers, then register it from Checks and notices > JEA.
+JeaWorking = Registering the endpoint on the servers ticked: each restarts its remote management. This may take a minute; this window closes by itself.
 SvcCert = Certificate of the web
 SvcCertHelp = One of the certificates of this computer for servers, or a new one.
 SvcInstallText = Windows asks for the rights of an administrator. The service runs as an administrator of this PC and opens the vault as an administrator; the windows and the browsers on it act at the level of who signs in, and the changes log names them.\nThe web is open to the internal network and the VPN only.
 SvcStopAsk = Stop the service? Readings, notices and the web stop until it is started from the window of this PC or Windows starts again; every window on it closes.
-SvcRemoveAsk = Remove the service? Its task, its account (if local), its web address and its firewall rule go; its access to the vault too (new keys, as for any access taken away). A gMSA it made stays in the domain.
+SvcRemoveAsk = Remove the service and everything the manager put there for it? These go: its task, web address, firewall rule and the certificate made for it; its account (local, or the gMSA the manager made) and its group, if the manager made it and it is left empty; the rights on the network folders; its place in the JEA endpoint (the endpoint itself, if it was put there for it and has no other operators) and its reading in SQL; its access to the vault (new keys, as for any access taken away). An account of a person stays, without the rights the manager gave it.
+SvcRemoving = Removing the service and what the manager put there for it: this PC, the domain, the network folders, the servers and SQL. It can take a couple of minutes; this window closes by itself.
+SvcUndoDone = Service removed, with everything the manager put there for it.
+SvcUndoFailedInstall = The service was not installed: {0}
+  | 
+  | The manager removed what it had already put there.
+SvcUndoJeaOk = {0}: the service taken out of the JEA endpoint
+SvcUndoJeaGone = {0}: JEA endpoint removed (it was put there for the service)
+SvcUndoJeaFail = {0}: JEA endpoint not updated: {1}
+SvcUndoSqlOk = SQL {0}: reading taken away
+SvcUndoSqlFail = SQL {0}: reading not taken away: {1}
+SvcUndoGmsaOthers = {0} stays in the domain: other computers use it too (only this one taken away).
+SvcUndoGmsaNotOurs = {0} stays in the domain: the manager did not make it.
+SvcUndoGroupMembers = The group {0} stays: it has other members.
+SvcUndoShare = Rights on {0} not taken away: {1}
+SvcUndoAd = {0} and its group not removed from the domain: {1}
 SvcBadAccount = The account is written DOMAIN\name (a gMSA DOMAIN\name$).
 SvcBadPort = The port is a number from 1 to 65535.
 SvcBadCert = Choose a certificate.
@@ -4137,6 +4189,8 @@ NavTools = Tools
 ToolsNote = What the manager makes for this site.
 StickTitle = Installation stick of the site
 StickNote = The official signed OpenThinRDP image of the newest release that has one, with the settings of this site after it: a device started from this stick installs itself and reaches the management folder on its own.
+StickIsoVersion = OpenThinRDP {0} goes on the stick (the newest release with an installation image).
+StickIsoNewest = The newest release of OpenThinRDP with an installation image goes on the stick.
 StickCarries = Besides the image: {0}.
 StickHasFolder = the management folder and its account
 StickHasSite = the site ({0})

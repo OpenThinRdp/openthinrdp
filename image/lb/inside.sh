@@ -72,6 +72,8 @@ for f in logo splash; do if [ -f $S/$f.png ]; then cp $S/$f.png $C/opt/openthinr
 SPL=$( . $C/opt/openthinrdp/lib/common.sh; OTR=$C/opt/openthinrdp; otr_image_splash "$(get BG_TOP)" "$(get BG_BOTTOM)" )
 cp "$SPL" $C/usr/share/plymouth/themes/openthinrdp/logo.png
 cp $B/image/lb/plymouth/openthinrdp.plymouth $C/usr/share/plymouth/themes/openthinrdp/
+# the system of a live stick copied into memory at start, when the PC has enough (in the initramfs: hook.chroot)
+mkdir -p $C/usr/lib/live/boot && install -m 0644 $B/image/lb/live-toram.sh $C/usr/lib/live/boot/9991-openthinrdp-toram.sh
 sed -e "s/@TOP@/$(rgb "$(get BG_TOP)")/" -e "s/@BOTTOM@/$(rgb "$(get BG_BOTTOM)")/" $B/image/lb/plymouth/openthinrdp.script > $C/usr/share/plymouth/themes/openthinrdp/openthinrdp.script
 # boot menu of the ISO: our menu files over live-build's templates (live system first, starting by itself), and a
 # background with the splash on the site colors instead of the Debian one (live-build renders config/bootloaders/
@@ -111,9 +113,11 @@ sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIME
   $B/image/lb/preseed.cfg.in > config/includes.binary/install/preseed.cfg
 chmod +x config/hooks/normal/*.hook.chroot
 # the cache of the base system (cache/bootstrap) copied by a normal user is no cache: its files belong to that user,
-# and in the image to the kiosk account, uid 1000 (the ISO 0.3.7 at least). Such a cache is dropped and made again
-if [ -d cache/bootstrap ] && [ -n "$(find cache/bootstrap -xdev ! -uid 0 -print -quit 2>/dev/null)" ]; then
-  echo "cache/bootstrap has files not owned by root: made again"; rm -rf cache/bootstrap
+# and in the image to the kiosk account, uid 1000 (the ISO 0.3.7 at least). Such a cache is dropped and made again.
+# The files of the system accounts (systemd-network, uid below 1000) are the base system's own: with "not root" the
+# cache was dropped at every build (2 minutes more each time, 15/12/2026)
+if [ -d cache/bootstrap ] && [ -n "$(find cache/bootstrap -xdev -uid +999 ! -uid 65534 -print -quit 2>/dev/null)" ]; then
+  echo "cache/bootstrap has files of a user account: made again"; rm -rf cache/bootstrap
 fi
 echo "=== lb build $(date)"
 # lb build in its stages (bootstrap, chroot, installer, binary), to split the firmware off in between (0.4.3, #271).

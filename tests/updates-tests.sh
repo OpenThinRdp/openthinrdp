@@ -68,10 +68,14 @@ release 0.2.0 s@example.invalid /tmp/otr-release; gh
 ok "github: the site key is not enough" 'grep -q "^IGNORED: invalid signature" $U/status'
 release 0.0.9 p@example.invalid /tmp/otr-release; gh
 ok "github: older than the image (no update installed yet) is ignored" 'grep -q "older: ignored" $U/status'
-# no management folder (no central settings): every new version is asked on the device, with its changes
+# no management folder (no central settings): a normal update installs by itself, as on the devices of a folder
+# (0.4.7); a major one is asked on the device, with its changes
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/cc.keep
 release 0.2.0 p@example.invalid /tmp/otr-release; gh
-ok "no management folder: a newer release is offered on the device, not installed" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 " ] && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f $U/attempts-0.2.0 ] && [ -f /run/openthinrdp-update-checked ]'
+ok "no management folder: a normal release installs by itself, nothing asked (0.4.7)" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-update-offer ]'
+rm -rf $U/pkg-* $U/attempts-*
+release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; gh
+ok "no management folder: a major release is offered on the device, not installed" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 0.2.0" ] && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f $U/attempts-0.2.0 ] && [ ! -e /run/openthinrdp-update-checked ]'
 ok "no management folder: the changes since the installed version, as plain text" 'grep -qx -- "- New in 0.2.0" /run/openthinrdp-update-notes && grep -q between /run/openthinrdp-update-notes && ! grep -q "the image" /run/openthinrdp-update-notes && ! grep -q "\*\*" /run/openthinrdp-update-notes'
 touch -d "-11 min" /run/openthinrdp-update-offer; gh
 ok "no management folder: nobody answering on the device never installs it by itself" 'grep -q "asked on the device at the sign-in" $U/status && [ ! -f $U/attempts-0.2.0 ]'
@@ -83,6 +87,19 @@ rm -f $U/attempts-0.2.0; echo 0.2.0 > $OTR_KRUN/openthinrdp-update-accepted; gh
 ok "github: a release signed by the project key is taken" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ]'
 echo x > $U/status; $OTR/auto-update.sh check-github
 ok "github: asked again only after 3 hours" '[ "$(cat $U/status)" = x ]'
+# 0.4.7: the beta channel: the newest of the release and of the beta (tag "beta"), its package from there; stable never
+# sees the beta; a release newer than the beta wins
+rm -rf $U/pkg-* $U/attempts-*; release 0.2.0 p@example.invalid /tmp/otr-release; release 0.2.1 p@example.invalid /tmp/otr-beta
+export OTR_UPDATE_BETA_URL=file:///tmp/otr-beta
+gh
+ok "beta channel: a device on stable never sees the beta" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ ! -d $U/pkg-0.2.1 ]'
+rm -rf $U/pkg-* $U/attempts-*; echo UPDATE_CHANNEL=beta >> $OTR_CONF; gh
+ok "beta channel: a device on beta takes the newer beta, its package from the beta" 'grep -q "^found 0.2.1 (github, beta): install started" $U/status && [ -f $U/pkg-0.2.1/install.sh ]'
+rm -rf $U/pkg-* $U/attempts-*; release 0.2.2 p@example.invalid /tmp/otr-release; gh
+ok "beta channel: a release newer than the beta wins" 'grep -q "^found 0.2.2 (github): install started" $U/status'
+rm -rf $U/pkg-* $U/attempts-*; release 0.2.3 x@example.invalid /tmp/otr-beta; gh
+ok "beta channel: a beta signed by another key is refused as any release" 'grep -q "IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.3 ]'
+sed -i '/^UPDATE_CHANNEL=/d' $OTR_CONF; unset OTR_UPDATE_BETA_URL; rm -rf /tmp/otr-beta $U/pkg-* $U/attempts-*; release 0.2.0 p@example.invalid /tmp/otr-release
 rm -rf /tmp/otr-release; gh
 ok "github: not reachable is retried at the next run" 'grep -q "not reachable" $U/status && [ ! -f $U/github-checked ]'
 rm -rf $U/pkg-* $U/attempts-* $OTR_KRUN/openthinrdp-update-accepted /run/openthinrdp-update-offer

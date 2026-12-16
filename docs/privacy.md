@@ -12,8 +12,8 @@ this page lists all of it, item by item. Nothing on it can tell who you are, whe
 | **Errors only** | Only what went wrong, as soon as it happens, on which version and computer |
 | **Off** | Nothing |
 
-A new device asks at its first start, with *Full* ready and the three levels explained on the screen; nothing leaves
-it before the answer. Later: *Anonymous data for the project*, the last setting of the device, or `ANON_STATS` (`full`,
+*Full* is on from the first start (0.4.7): a new device does not ask, it says so for a few seconds in the corner of
+the screen, with where to change it. Then: *Anonymous data for the project*, the last setting of the device, or `ANON_STATS` (`full`,
 `errors`, `off`) for a whole site or group from the manager. The manager has the same three levels for itself
 (*Settings > Manager*). Devices and managers that sent anonymous counts before 0.3.3 and manager 1.1.7 send *Full*.
 
@@ -71,6 +71,17 @@ model, processor, memory, FreeRDP, live or installed and language as above, and
 Each kind with how many times it happened since the last send. Only the kind, the number of a code, the name of a
 program, the name of a check of the hardware test and the name of a firmware file leave the device, never the text of
 a message: those hold user and server names.
+
+**The hardware** (`otr_hardware`, *Full* and *Errors only*, after each run of the hardware test: by itself in the
+background at the first start of a device, and from *Diagnostics*): each check of the test by its name and result,
+the network, Wi-Fi, graphics and sound cards by their PCI ids and the driver that took them (or none), and the
+version of the kernel. It tells which computers OpenThinRDP runs on and which cards still lack a driver.
+
+| What | Example |
+|---|---|
+| A check of the test and its result | `t_ip_address`, `FAIL` |
+| A card by its PCI ids and its driver | `pci_wifi_1`, `8086:7740 none` |
+| The version of the kernel | `6.12.57` |
 
 **The first desktop** (`otr_first`, *Full* and *Errors only*, once in the life of a device): the version, model and the
 rest as above, and how it got to its first desktop. With the new devices of the week it tells how many get that far.
@@ -151,9 +162,10 @@ Until November 2026 the website counted its visits on GoatCounter, in the same w
 - **One device**: *Anonymous data for the project*, the last setting of the device: *Full*, *Errors only* or *Off*.
 - **Every device of a site**: the same setting in the manager, last in the *Settings* of the site (or of a group), or
   `ANON_STATS=off` (or `errors`) in `common.conf`.
-- **Before the first start**: `ANON_STATS=off` in `image/site/site.conf` of your own image: the question is not asked
-  and nothing is ever sent. `ANON_STATS` in `common.conf` holds from the moment a device has taken the central
-  settings: a new device sends its first data, with the level chosen on its screen, before that.
+- **Before the first start**: `ANON_STATS=off` (or `errors`) in `image/site/site.conf` of your own image, or in the
+  settings the manager and the Assistant write on a stick: nothing is ever sent (or only what went wrong) and the
+  corner does not say it. `ANON_STATS` in `common.conf` holds from the moment a device has taken the central settings:
+  a new device sends its first data before that, with *Full*.
 - **The manager**: *Settings > Manager > Anonymous data for the project*.
 
 When it is off, nothing is sent. A device with no internet sends nothing and tries again at its next report.

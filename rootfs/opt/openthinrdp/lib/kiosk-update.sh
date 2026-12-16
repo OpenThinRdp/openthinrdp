@@ -58,38 +58,12 @@ update_install(){
 start_update_check(){ local u
   cfgv u UPDATE_FROM
   managed || [ "$u" = off ] && return 0
-  first_update               # the first start: the newest version before anything else
-  update_question            # an offer already there (the kiosk restarted): asked now
-}
-# The FIRST start of a device without a management folder (nothing set up yet: the ISO someone is trying, a new
-# install): the newest version is installed before the hardware test and the setup, without asking. Whoever tries
-# OpenThinRDP tries the current version, not the one of the ISO with what was fixed since (#201). Only with a
-# network: a cable within 10 s; on Wi-Fi this runs again as soon as the Wi-Fi page connects. Once per start (the
-# install restarts the kiosk with the new version); the other starts never wait for the check (#199).
-first_update(){
-  local i v cur maj b u
-  cfgv b BROKER; [ -z "$b" ] || return 0
-  cfgv u UPDATE_FROM
-  managed || [ "$u" = off ] && return 0
-  [ -f "$OTR_KRUN/openthinrdp-first-update" ] && return 0
-  for ((i = 0; i < 20; i++)); do net_ok && break; sleep 0.5; done
-  net_ok || return 0
-  : > "$OTR_KRUN/openthinrdp-first-update"
-  if [ ! -f /run/openthinrdp-update-offer ]; then
-    # the event starts report.sh at once, which asks the update source (an answer in seconds; 45 s at most)
-    ev "first start: looking for a newer version"
-    { trap '' PIPE; echo "15"; echo "# $L_UPD_CHECK"
-      for ((i = 0; i < 90; i++)); do [ -f /run/openthinrdp-update-offer ] || [ -f /run/openthinrdp-update-checked ] && break; sleep 0.5; done
-      echo "100"; } 2>/dev/null | ui message --progress --icon=busy --heading="$(plain "$L_UPD_CHECK_T")" --text="$(plain "$L_UPD_CHECK")"
-  fi
-  [ -f /run/openthinrdp-update-offer ] || { ev "first start: no newer version found"; return 0; }
-  read -r v cur maj < /run/openthinrdp-update-offer; [ -n "$v" ] || return 0
-  update_install "$v" "at the first start (from $cur)"
+  update_question            # a major update already offered (the kiosk restarted): asked now
 }
 # The language and the keyboard first, as Windows asks them (the first start of a new device, region_open): the
 # questions after it in the language chosen, and what is typed then (the network folder, the computer, a password)
 # with the keyboard that is really there. A site that set its language, a management folder, a device set up: not
-# asked. After first_update: a newer version asks it with its own screen.
+# asked.
 region_question(){
   local l f lang="" kb=""
   [ "$GREETER" = 1 ] && region_open || return 0
@@ -109,6 +83,43 @@ region_question(){
   fi
   # the keyboard of the settings again: the screen set the one tried last
   kbd_set
+}
+# The hardware test of a new device at its first start, in the background and without a screen (on every device, the
+# live system as the installed one): the report goes to $OTR_LOG/selftest.md, and stats.sh sends it to the project
+# with the anonymous data (otr_hardware) as soon as there is a network, now or at a later start. The event after it
+# runs the report, which sends it. Diagnostics shows the test on request.
+first_hardware_test(){
+  [ -s "$OTR_LOG/selftest.md" ] && return 0
+  ( sudo -n "$OTR/selftest.sh" --save >/dev/null 2>&1 && ev "hardware test of the first start done" ) </dev/null >/dev/null 2>&1 &
+}
+# A new device gets its network before any question: without it the settings of its site (a stick written by the
+# manager or the Assistant) cannot be read, and it would be asked what the site already says. Up to 10 s for a
+# network that is coming up (the cable, DHCP); none: the Wi-Fi page, or, for a Wi-Fi card that no driver took, which
+# card it is and to use the cable. Then, when the stick names a management folder, its settings are read at once
+# (report.sh, after the event), up to 60 s: a device set up by its site starts as one, without the setup.
+first_network(){
+  local i b s
+  cfgv b BROKER; [ -z "$b" ] && [ "$GREETER" = 1 ] && ! managed || return 0
+  for ((i = 0; i < 20; i++)); do net_ok && break; sleep 0.5; done
+  if ! net_ok; then
+    if [ -n "$(wifi_nics)" ]; then ev "first start without a network: Wi-Fi page"; wifi_page
+    else
+      s=$(wifi_unbound | head -1)
+      if [ -n "$s" ]; then
+        ev "first start without a network: Wi-Fi card without a driver ($s)"
+        # Broadcom's driver refused with Secure Boot on (wifi-broadcom.sh): what to switch off instead of the cable
+        [ -e /run/openthinrdp-wl-secureboot ] && s+=$'\n\n'"$(plain "$L_WP_NODRIVER_SB")"
+        ui message --icon=warn --heading="$(plain "$L_WP_NODRIVER_T")" --text="$(printf "$(plain "$L_WP_NODRIVER")" "$s")" \
+          --button="$L_OK:0" --primary=0 --default=0 >/dev/null
+      fi
+    fi
+  fi
+  cfgv s MGMT_SHARE; [ -n "$s" ] && net_ok || return 0
+  ev "first start: reading the settings of the site"
+  { trap '' PIPE; for ((i = 1; i <= 60; i++)); do managed && break; echo $((i * 100 / 60)); sleep 1; done; echo 100; } 2>/dev/null \
+    | ui message --progress --icon=busy --heading="$(plain "$L_FIRST_SITE_T")" --text="$(plain "$L_FIRST_SITE")" >/dev/null
+  if managed; then ev "first start: the settings of the site taken"; settings_load; otr_lang
+  else ev "first start: the settings of the site not read within 60 s"; fi
 }
 # The first start of a device that has no remote computer yet: the settings open by themselves (they are its setup).
 # A new device takes its name from the MAC address in the boot service, which runs alongside: wait for it (20 s
@@ -130,13 +141,11 @@ first_start(){
     case $? in 22) k=domain ;; "$UI_NONE") k="" ;; *) k=workgroup ;; esac
     [ -n "$k" ] && { save_keys "SETUP=$k" >/dev/null; ev "kind of setup chosen at the first start: $k"; }
   fi
-  # the anonymous data for the project, asked once too, when neither the device nor its site chose: what each level
-  # sends is said on the screen, Full is the one ready (stats.sh sends nothing before the answer)
+  # the anonymous data for the project are on by default (ANON_STATS=full): not asked, said for 12 s in the corner, with
+  # where to change them, when neither the device nor its site chose
   if ! anon_decided && [ "$GREETER" = 1 ]; then
-    ui message --icon=info --heading="$(plain "$L_F_ANON")" --text="$(plain "$L_STATS_ASK")" \
-       --button="$L_STATS_OFF:33" --button="$L_STATS_ERRORS:32" --button="$L_STATS_FULL:31" --primary=31 --default=31 >/dev/null
-    case $? in 33) k=off ;; 32) k=errors ;; "$UI_NONE") k="" ;; *) k=full ;; esac
-    [ -n "$k" ] && { save_keys "ANON_STATS=$k" >/dev/null; ev "anonymous data chosen at the first start: $k"; }
+    timeout 12 env OTR_UI_SCALE="${SCALE:-100}" python3 "$OTR/ui.py" corner --icon=info \
+      --small="$L_ANON_NOTICE_T"$'\t'"$L_ANON_NOTICE" </dev/null >/dev/null 2>&1 &
   fi
   ev "no broker configured: settings dialog opened"; settings_dialog
 }

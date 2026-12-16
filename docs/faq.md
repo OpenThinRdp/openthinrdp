@@ -219,10 +219,10 @@ See [security.md](security.md) and [SECURITY.md](../SECURITY.md).
 
 ### Does it send anything to the project?
 
-You choose at the first start: *Full* (the default) sends once a week anonymous data on what the device is (model,
+*Full* is on from the first start, and the device says so in the corner of the screen: it sends once a week anonymous data on what the device is (model,
 processor, memory, versions), how it is set up and used and how fast it signs in, and what went wrong as soon as it
 happens; *Errors only* sends only what went wrong, as soon as it happens; *Off* sends nothing. Never names, addresses,
-users, servers, log text or anything typed. It can be changed any time (`ANON_STATS`); [privacy.md](privacy.md) lists everything, item by item.
+users, servers, log text or anything typed. *Errors only* or *Off* can be chosen any time (`ANON_STATS`); [privacy.md](privacy.md) lists everything, item by item.
 
 ### Does it boot over the network (PXE)?
 

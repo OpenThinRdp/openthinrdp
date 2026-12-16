@@ -391,7 +391,7 @@ settings_dialog(){
             --t-save="$L_SAVE" --t-close="$L_CLOSE" --t-terminal="$L_TERMINAL" --t-show="$L_WP_SHOW" "${wbt[@]}"); r=$?
     case $r in
       0) wp=""; mp=""; epw=""; settings_read "$out" ;;
-      13) wifi_page; first_update; settings_dialog; return ;;
+      13) wifi_page; settings_dialog; return ;;
       14) bt_page; settings_dialog; return ;;
       12) xterm -fa Monospace -fs 11 2>/dev/null; return 0 ;;
       11) return 0 ;;

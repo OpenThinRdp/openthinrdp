@@ -1,7 +1,7 @@
 #!/bin/bash
 # OpenThinRDP tests that need no hardware: settings layers, validation, central configuration, status file.
 # Runs as root inside a throw-away Debian 13 container (it installs the rootfs into /):
-#   docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh
+#   docker run --rm --cap-add NET_ADMIN --ulimit nofile=1024:524288 -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh
 # (NET_ADMIN: the firewall's rules are loaded into the container's own network, tests/firewall-tests.sh)
 set -u
 export DEBIAN_FRONTEND=noninteractive

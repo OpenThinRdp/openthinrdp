@@ -1,5 +1,5 @@
 # OpenThinRDP: every text in Français (fr), each once, for every program: the devices, OpenThinRDP Manager,
-# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.6.
+# OpenThinRDP Assistant. Each program takes the texts it needs. Texts of OpenThinRDP 0.4.7.
 # Translate what comes after "=". Keep {0}, {1}, %s, %d, \n and <b> <small> <code> as they are. Setting keys
 # (BROKER...), values (on, off...), file names and product names stay as they are. A line left in English stays
 # English. A text on more lines goes on with the next lines, starting with |.
@@ -39,8 +39,6 @@ REMOTE_ASK_T = Assistance à distance
 REMOTE_ASK = Un administrateur souhaite voir et utiliser cet écran. Autoriser ? Sans réponse dans la minute, la demande sera refusée.
 REMOTE_ASK_YES = Autoriser
 REMOTE_ASK_NO = Refuser
-UPD_CHECK_T = Recherche de mises à jour
-UPD_CHECK = Recherche de la dernière version d’OpenThinRDP…
 UPD_OFFER_T = Nouvelle version disponible
 UPD_OFFER = Cet appareil utilise la version %s. La version %s est disponible, avec les modifications ci-dessous. Sans réponse dans les 30 secondes, elle sera installée.
 UPD_GET = Télécharger et utiliser %s
@@ -356,6 +354,9 @@ WP_NOTFOUND = %s ne répond plus : rien n’a changé. Rapprochez-vous ou appuye
 WP_TIMEOUT = %s n’a pas répondu dans le délai imparti : rien n’a changé. Réessayez.
 WP_INVALID = Un mot de passe Wi-Fi comporte 8 à 63 caractères.
 WP_NOWIFI = Cet appareil ne possède aucun adaptateur Wi-Fi.
+WP_NODRIVER_T = Carte Wi-Fi sans pilote
+WP_NODRIVER = La carte Wi-Fi de cet ordinateur n'a pas encore de pilote dans ce système :\n%s\n\nBranchez le câble réseau pour continuer.
+WP_NODRIVER_SB = Pour cette carte, désactivez Secure Boot dans les paramètres du BIOS : elle fonctionnera alors aussi sans câble.
 WP_BUSY = Une autre tentative est en cours : patientez quelques secondes.
 WP_SAVEERROR = Connecté, mais non enregistré : %s
 WP_CENTRAL = Remarque : le Wi-Fi est également configuré depuis le gestionnaire, qui rétablira son propre réseau lors de sa prochaine vérification.
@@ -439,8 +440,11 @@ EJECT_BUSY = Clé USB encore utilisée
 EJECT_BUSY_HINT = Fermez les fichiers ouverts dans Windows (%s) et réessayez
 BAD_RESOLUTION = Résolution invalide (native, ou largeur x hauteur tel que 1920x1080)
 F_ANON = Données anonymes pour le projet
+FIRST_SITE_T = Lecture des paramètres du site
+FIRST_SITE = Un instant : la clé indique un dossier de gestion et ses paramètres arrivent maintenant.
+ANON_NOTICE_T = Données anonymes activées
+ANON_NOTICE = Elles aident à améliorer OpenThinRDP. Pour les modifier : Paramètres
 H_ANON = Complet : une fois par semaine, modèle, processeur, mémoire et versions, configuration et utilisation de l’appareil, rapidité de connexion ; erreurs dès leur apparition. Erreurs uniquement : uniquement les erreurs, dès leur apparition. Désactivé : rien. Jamais de noms, adresses, utilisateurs, serveurs ni données saisies. Liste complète : openthinrdp.github.io/privacy.html
-STATS_ASK = OpenThinRDP est gratuit. Les données anonymes nous indiquent sur quels ordinateurs il fonctionne et quels problèmes corriger en priorité.\n\nComplet : une fois par semaine, modèle, processeur, mémoire et versions, configuration (domaine ou non, VPN, écrans), fréquence d’utilisation, rapidité de connexion ; et erreurs dès leur apparition.\nErreurs uniquement : uniquement les erreurs, dès leur apparition, et le modèle concerné.\nDésactivé : rien.\n\nJamais de noms, adresses, utilisateurs, serveurs, mots de passe ni données saisies. Vous pouvez modifier ce choix ultérieurement dans les paramètres.
 STATS_FULL = Complet
 STATS_ERRORS = Erreurs uniquement
 STATS_OFF = Désactivé
@@ -1150,6 +1154,8 @@ Dot1xErrNoCert = impossible de lire le certificat
 Dot1xErrExpired = le certificat a expiré le {0}
 Dot1xWarnEku = Ce certificat n'est pas destiné à l'authentification du client (Utilisation améliorée de la clé) : le serveur RADIUS risque de le refuser. L'envoyer quand même ?
 Help_UPDATE_TO = latest = la version publiée la plus récente (updates\LATEST.txt du dossier de gestion, ou la dernière version GitHub) ; une version, ex. 0.2.0 = exactement celle-ci, installée même si elle est plus ancienne que celle installée (pour revenir en arrière) et conservée jusqu'à modification de ce paramètre. Les appareils pilotes forment un groupe : latest pour le groupe tandis que tous les appareils restent sur une version (Version depuis GitHub, certains groupes). Un appareil dont la version ne connaît pas ce paramètre installe la plus récente.
+Label_UPDATE_CHANNEL = Canal des mises à jour
+Help_UPDATE_CHANNEL = stable = les versions publiées ; beta = aussi les versions bêta, avec les correctifs en test (la plus récente des deux). Depuis GitHub ; avec le dossier de gestion, c'est le gestionnaire qui décide.
 Label_UPDATE_MAJOR = Mise à jour majeure autorisée
 Help_UPDATE_MAJOR = Écrit par Version depuis GitHub après sa seconde confirmation : les appareils installent les mises à jour majeures jusqu'à cette version. Vide = aucune.
 ErrUpdateTo = Version à installer : latest, ou une version telle que 0.2.0 (lettres, chiffres, point, tiret, trait de soulignement ; sans le v de l'étiquette GitHub)
@@ -1253,10 +1259,20 @@ GroupVerConfirm = Le groupe {0} passe de : {1}\nà : {2}
 GroupStepConfirm = {0} postes du groupe ont une version plus ancienne que la {1} : ils installent d'abord la {2}, puis le gestionnaire passe seul le groupe à {3} dès que tous l'ont. L'étape avance quand le gestionnaire lit les postes (ouvert ou en service).
 GroupStepStarted = Groupe {0} : d'abord la {1}, puis seul vers {2}
 GroupStepDone = Groupe {0} : tous les postes ont la {1}, ils installent maintenant {2}
+GroupOptBeta = Bêta : les versions de test dès leur sortie (maintenant {0})
+GroupBetaNone = aucune bêta plus récente que la version stable
+GroupBetaNote = Les versions de test peuvent avoir des défauts : ne les donnez qu'à un groupe de postes pour les essayer. Le gestionnaire passe le groupe tout seul à chaque nouvelle bêta, puis à nouveau à la stable quand elle est plus récente.
+UpdGroupBeta = Canal bêta : il reçoit tout seul chaque nouvelle version de test.
+GroupBetaMoved = Groupe {0} : passe à la bêta {1}
+GroupBetaMajor = Groupe {0} : la bêta {1} est une mise à jour majeure, choisissez-la dans Mettre à jour vers...
+GroupBetaNeedsVault = La bêta {0} est sortie : ouvrez le coffre pour que le gestionnaire la signe pour les groupes du canal bêta.
 GroupDone = Groupe {0} : {1}
 SumUpdateTo = Version à installer
 SumUpdateToReported = (l'appareil : UPDATE_TO = {0}, mise à jour installée : {1})
 SumUpdateToOld = (l'appareil ne signale pas UPDATE_TO : sa version installe la plus récente)
+MgrInstall = Installer dans Program Files
+MgrInstallNote = Ce gestionnaire ne tourne pas depuis Program Files : son service ne s'installe que de là, et ce n'est que là qu'il est à l'abri des autres utilisateurs de ce PC.
+MgrInstalled = Installé dans C:\Program Files\OpenThinRDP Manager, avec le raccourci OpenThinRDP Manager sur le bureau et dans le menu Démarrer. Fermez cette fenêtre et ouvrez le gestionnaire depuis ce raccourci.
 MgrBlockTitle = Ce gestionnaire
 MgrNote = Version : {0}   -   dossier : {1}
   | {2}
@@ -1285,6 +1301,13 @@ MgrBadHash = Le paquet du gestionnaire {0} ne correspond pas au hachage du LATES
 MgrBadZip = Le paquet du gestionnaire contient un chemin hors de son dossier ({0}) : rien n'a changé.
 MgrNotManager = Le paquet du gestionnaire ne contient pas OpenThinRDP-Manager.ps1 et VERSION {0} : rien n'a changé.
 MgrNotWritable = Impossible d'écrire dans le dossier du gestionnaire : {0}
+MgrByInstaller = 
+  | 
+  | Le gestionnaire est installé dans Program Files : c'est l'installateur qui le met à jour et Windows demande une confirmation en tant qu'administrateur. Inutile de fermer le gestionnaire : il se rouvre tout seul sur la nouvelle version (et le service, s'il y en a un, redémarre).
+MgrInstallerFailed = L'installateur n'a pas mis à jour le gestionnaire : {0}
+MgrAdminRefused = Mise à jour annulée : Windows n'a pas eu la confirmation en tant qu'administrateur. Le gestionnaire est resté tel quel.
+MgrAutoNeedsAdmin = Gestionnaire {0} disponible : appuyez sur Mettre à jour dans Mises à jour (Windows demandera une confirmation en tant qu'administrateur).
+MgrDoneInstalled = Gestionnaire {0} installé dans {1}.
   | Mettez-le à jour en tant qu'administrateur pouvant y écrire : c'est cette copie que chaque PC lance.
 MgrBadCopy = {0} n'a pas été copié intégralement
 MgrBackupFailed = Impossible de copier les fichiers du gestionnaire dans previous\ (rien n'a changé) : {0}
@@ -3791,14 +3814,15 @@ SvcStopped = Il ne fonctionne pas : Démarrer, ou redémarrez Windows.
 SvcStopFirst = Pour le modifier ou le retirer : arrêtez-le, puis rouvrez le gestionnaire sur ce PC.
 SvcRunsAlready = Le service fonctionne : arrêtez-le d'abord.
 SvcNeedsAccess = Le service ouvre le coffre avec un accès à lui : activez d'abord l'accès personnel, avec les niveaux (Paramètres > Sécurité).
-SvcOpenFolder = {0} peuvent modifier le gestionnaire dans {1} : le service exécuterait avec ses droits ce qu'ils y mettent. Installez le gestionnaire dans un dossier que seuls les administrateurs peuvent modifier (C:\Program Files\OpenThinRDP Manager) et installez le service depuis là.
+SvcOpenFolder = {0} peuvent modifier le gestionnaire dans {1} : le service exécuterait avec ses droits ce qu'ils y mettent. Installez le gestionnaire dans un dossier que seuls les administrateurs peuvent modifier (C:\Program Files\OpenThinRDP Manager) et installez le service depuis là. Mises à jour → Ce gestionnaire → Installer dans Program Files le fait en un clic.
 SvcFailed = Le service n'a pas été installé ou modifié : {0}
-SvcInstalled = Le service fonctionne. Cette fenêtre se ferme : rouvrez le gestionnaire, il s'ouvre sur le service (avec connexion).
+SvcWorking = Installation et démarrage du service : son compte, son certificat et ses autorisations. Cela peut prendre jusqu'à deux minutes ; cette fenêtre se ferme toute seule.
+SvcInstalled = Le service fonctionne. Cette fenêtre se ferme et le gestionnaire se rouvre tout seul sur le service (avec connexion).
 SvcCertOf = {0} (jusqu'au {1})
 SvcCertSelf = Un nouveau fait par ce PC (les navigateurs avertissent)
 SvcAccountKind = Son compte
 SvcAccount = Le compte
-SvcAccountHelp = Il lui faut les droits des lectures sur les serveurs, comme vous les avez : un administrateur du domaine lit tout.
+SvcAccountHelp = Il lui faut les droits des lectures sur les serveurs : le gestionnaire peut les donner ci-dessous (Droits sur les serveurs).
 SvcKindUser = Un compte du domaine (le vôtre ou un autre, avec son mot de passe)
 SvcKindGroup = Un compte de service du domaine créé par le gestionnaire (gMSA : aucun mot de passe, Windows le change seul), dans un groupe
 SvcAccountOther = Un autre compte...
@@ -3807,16 +3831,44 @@ SvcPassword = Son mot de passe
 SvcPasswordOf = Le mot de passe de {0}
 SvcPasswordHelp = Vérifié avant toute installation, puis gardé par Windows dans la tâche du service, pas par le gestionnaire. Quand il change, le service s'arrête : Modifier, et le nouveau.
 SvcGroup = Son groupe
-SvcGroupHelp = Le compte {0} y entre, utilisable par ce PC seulement. OTR-Gestore (créé s'il n'existe pas) reçoit le dossier de gestion ; faites-le ensuite administrateur des serveurs à lire (sur les contrôleurs de domaine et dans SQL Server, seul un administrateur du domaine lit tout). Domain Admins lit tout, comme vous.
+SvcGroupHelp = Le compte {0} y entre, utilisable par ce PC seulement. OTR-Gestore (créé s'il n'existe pas) reçoit le dossier de gestion et, avec Droits sur les serveurs, le point de terminaison du gestionnaire et la lecture dans SQL Server.
 SvcCertCaOf = Un nouveau de l'AC de l'entreprise (modèle {0}), demandé en votre nom
 SvcWrongPassword = Le mot de passe de {0} n'est pas bon, rien n'a été installé : {1}
 SvcNoVaultAccess = Le service est installé, mais {0} n'a pas reçu son accès au coffre : {1}. Modifier, pour réessayer.
-SvcInstalledGroup = Le service fonctionne. Cette fenêtre se ferme : rouvrez le gestionnaire, il s'ouvre sur le service (avec connexion). Son groupe lit les serveurs où il est administrateur : le Centre de santé dit lesquels le refusent.
+SvcInstalledGroup = Le service fonctionne. Cette fenêtre se ferme et le gestionnaire se rouvre tout seul sur le service (avec connexion). Son groupe lit les serveurs où il est administrateur : le Centre de santé dit lesquels le refusent.
+SvcRights = Droits sur les serveurs
+SvcRightsRead = Lecture et réparations sûres (recommandé) : le point de terminaison du gestionnaire (JEA) sur les serveurs de l'Infrastructure, avec son compte parmi les opérateurs ; dans SQL Server la lecture seule
+SvcRightsAll = Tout : comme ci-dessus, avec son compte parmi les admins du point de terminaison (aussi les actions qui arrêtent ou redémarrent)
+SvcRightsNone = Aucun : je les donne moi-même
+SvcRightsHelp = Le gestionnaire les donne juste après l'installation, avec tes droits : personne ne devient administrateur des serveurs. Le point de terminaison n'exécute que les lectures et les actions de ce gestionnaire.
+SvcRightsWorking = Le service tourne. Il reçoit maintenant ses droits sur les serveurs : le point de terminaison sur {0} serveurs (chacun redémarre sa gestion à distance) et la lecture dans SQL Server. Cela peut prendre quelques minutes ; cette fenêtre se ferme toute seule.
+SvcRightsDone = Droits sur les serveurs :
+SvcRightsJeaOk = {0} : point de terminaison enregistré
+SvcRightsJeaFail = {0} : point de terminaison non enregistré ({1})
+SvcRightsSqlOk = SQL Server {0} : lecture donnée
+SvcRightsSqlFail = SQL Server {0} : lecture non donnée ({1})
+SvcRightsNoServers = Aucun serveur dans l'Infrastructure : le point de terminaison n'a pas été enregistré. Ajoute-les dans Paramètres > Infrastructure et serveurs, puis enregistre-le depuis Contrôles et alertes > JEA.
+JeaWorking = Enregistrement du point de terminaison sur les serveurs cochés : chacun redémarre sa gestion à distance. Cela peut prendre une minute ; cette fenêtre se ferme toute seule.
 SvcCert = Certificat du web
 SvcCertHelp = Un des certificats serveur de cet ordinateur, ou un nouveau.
 SvcInstallText = Windows demande les droits d'administrateur. Le service tourne en administrateur de ce PC et ouvre le coffre en administrateur ; les fenêtres et les navigateurs dessus agissent au niveau de qui se connecte, et le journal des modifications le nomme.\nLe web n'est ouvert qu'au réseau interne et au VPN.
 SvcStopAsk = Arrêter le service ? Lectures, avis et web s'arrêtent jusqu'à ce qu'il soit démarré depuis la fenêtre de ce PC ou que Windows redémarre ; chaque fenêtre dessus se ferme.
-SvcRemoveAsk = Retirer le service ? Sa tâche, son compte (s'il est local), son adresse web et sa règle de pare-feu s'en vont ; son accès au coffre aussi (nouvelles clés, comme pour tout accès retiré). Un gMSA créé par le gestionnaire reste dans le domaine.
+SvcRemoveAsk = Supprimer le service et tout ce que le gestionnaire a mis en place pour lui ? Sont supprimés : sa tâche, son adresse web, sa règle de pare-feu et le certificat créé pour lui ; son compte (local, ou le gMSA créé par le gestionnaire) et son groupe, si le gestionnaire l'a créé et qu'il est resté vide ; les droits sur les dossiers réseau ; sa place dans le point de terminaison JEA (le point de terminaison lui-même, s'il a été mis en place pour lui et n'a pas d'autres opérateurs) et sa lecture dans SQL ; son accès au coffre (nouvelles clés, comme pour tout accès retiré). Le compte d'une personne reste, sans les droits donnés par le gestionnaire.
+SvcRemoving = Suppression du service et de ce que le gestionnaire a mis en place pour lui : ce PC, le domaine, les dossiers réseau, les serveurs et SQL. Cela peut prendre quelques minutes ; cette fenêtre se ferme toute seule.
+SvcUndoDone = Service supprimé, avec tout ce que le gestionnaire avait mis en place pour lui.
+SvcUndoFailedInstall = Le service n'a pas été installé : {0}
+  | 
+  | Le gestionnaire a supprimé ce qu'il avait déjà mis en place.
+SvcUndoJeaOk = {0} : service retiré du point de terminaison JEA
+SvcUndoJeaGone = {0} : point de terminaison JEA supprimé (il avait été mis en place pour le service)
+SvcUndoJeaFail = {0} : point de terminaison JEA non mis à jour : {1}
+SvcUndoSqlOk = SQL {0} : lecture retirée
+SvcUndoSqlFail = SQL {0} : lecture non retirée : {1}
+SvcUndoGmsaOthers = {0} reste dans le domaine : d'autres ordinateurs l'utilisent aussi (seul celui-ci a été retiré).
+SvcUndoGmsaNotOurs = {0} reste dans le domaine : ce n'est pas le gestionnaire qui l'a créé.
+SvcUndoGroupMembers = Le groupe {0} reste : il a d'autres membres.
+SvcUndoShare = Droits sur {0} non retirés : {1}
+SvcUndoAd = {0} et son groupe non supprimés du domaine : {1}
 SvcBadAccount = Le compte s'écrit DOMAINE\nom (un gMSA DOMAINE\nom$).
 SvcBadPort = Le port est un nombre de 1 à 65535.
 SvcBadCert = Choisissez un certificat.
@@ -4137,6 +4189,8 @@ NavTools = Outils
 ToolsNote = Ce que le gestionnaire prépare pour ce site.
 StickTitle = Clé d'installation du site
 StickNote = L'image officielle signée d'OpenThinRDP de la version la plus récente qui en a une, suivie des réglages de ce site : un appareil démarré depuis cette clé s'installe et rejoint seul le dossier de gestion.
+StickIsoVersion = Sur la clé : OpenThinRDP {0} (la dernière version avec une image d'installation).
+StickIsoNewest = Sur la clé : la dernière version d'OpenThinRDP avec une image d'installation.
 StickCarries = En plus de l'image : {0}.
 StickHasFolder = le dossier de gestion et son compte
 StickHasSite = le site ({0})

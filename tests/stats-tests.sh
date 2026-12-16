@@ -41,6 +41,11 @@ SPN=$($OTR/stats.sh --print | grep "^otr_errors")
 echo "$n hardware test: 20 OK, 3 warnings, 2 problems" > $OTR_EVENTS
 SPH=$($OTR/stats.sh --print | grep "^otr_errors")
 ok "anonymous data: the hardware test by the names of its failed checks, sound or graphics missing and the firmware files; no address, nothing when it did not run" 'has_all "$SPH" otr_errors "detail=hardware-test-fail ip-address" "detail=hardware-test-fail dns" "detail=hardware-test-warn sound" "detail=missing-firmware iwlwifi-8265-36.ucode" "detail=missing-firmware i915_kbl_dmc_ver1_04.bin" e_hardware_test_fail=2 &&! printf "%s\n" "$SPH" | grep -qi "192.0.2\|internet\|github" && ! printf "%s\n" "$SPN" | grep -q "hardware-test"'
+# 0.4.7: the hardware report, once per run of the test: each check by its name and result, the network, graphics and
+# sound cards by their PCI ids and drivers, the kernel; nothing of the network or the device that identifies it
+SPW=$($OTR/stats.sh --print | grep "^otr_hardware")
+ok "anonymous data: the hardware report (otr_hardware) of the test, by check names, PCI ids and the kernel; no address" 'printf "%s\n" "$SPW" | grep -qx "otr_hardware t_ip_address=FAIL" && printf "%s\n" "$SPW" | grep -qx "otr_hardware t_sound=WARN" && printf "%s\n" "$SPW" | grep -q "^otr_hardware kernel=" && ! printf "%s\n" "$SPW" | grep -qE "192\.0\.2|([0-9a-f]{2}:){5}"'
+ok "anonymous data: the hardware report is sent with every level but off, and not again once sent" '[ -n "$(OTR_STATS_ANON=errors $OTR/stats.sh --print | grep "^otr_hardware")" ] && [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ] && grep -qF "touch -d \"@\$NOW\" \"\$HSTAMP\"" $OTR/stats.sh'
 if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
 # the files a driver only tries before the one it has are not missing (the statistics of 0.4.3-0.4.4: an HP ZBook with
 # its sound working, every iwlwifi device); the ones it has no fallback for still are
@@ -118,9 +123,8 @@ sent(){ local n; n=$(grep -c . "$SB/sent" 2>/dev/null); echo "${n:-0}"; }
 printf 'ANON_STATS=off\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data: off = nothing sent" '[ ! -e "$SB/sent" ] && [ ! -e /var/lib/openthinrdp/stats-sent ]'
 : > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh
-ok "anonymous data: a new device that has not chosen yet (no broker, no choice) sends nothing before the question" '[ ! -e "$SB/sent" ] && [ ! -e /var/lib/openthinrdp/stats-sent ]'
-OTR_STATS_ANON=full OTR_STATS_URL=$GU $OTR/stats.sh
-ok "anonymous data: also with its own setting passed by report.sh, nothing before the question" '[ ! -e "$SB/sent" ]'
+ok "anonymous data: a new device that has not chosen sends Full, on by default with nothing asked (0.4.7)" '[ "$(sent)" = 1 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
+rm -f /var/lib/openthinrdp/stats-sent; : > "$SB/sent"
 printf 'ANON_STATS=full\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh; n1=$(sent); OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data: full = one request to PostHog the first time, then not again within the week" '[ "$n1" = 1 ] && [ "$(sent)" = 1 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
 ok "anonymous data: the request has the public project key, a random id of its own, no person profile and no place" 'python3 -c "
@@ -143,14 +147,15 @@ ok "report.sh: the anonymous data in a unit of their own (systemd-run): the ones
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -f /var/lib/openthinrdp/stats-sent; printf 'ANON_STATS=full\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh; : > $OTR_CONF
 ok "anonymous data: no answer = not marked as sent, tried again at the next report" '[ ! -e /var/lib/openthinrdp/stats-sent ]'
 ok "no client script calls curl (not in the image)" '! grep -nE "^[^#]*\bcurl " $OTR/*.sh $OTR/lib/*.sh'
-ok "kiosk: a new device is asked about the anonymous data once (full ready), and the session quality says UDP or TCP" 'grep -qF "if ! anon_decided && [ \"\$GREETER\" = 1 ]; then" $KSH && grep -qF -- "--primary=31 --default=31" $KSH && grep -qF ", over \$([ \"\${q[7]:-0}\" = 1 ] && echo UDP || echo TCP)" $KSH && grep -qF "sign-in screen ready" $KSH'
-# the two questions of the first start with the answers given; a screen that could not open (UI_NONE) saves nothing
-# (0.4.3: it was saved as "without a domain" and as full anonymous data), and without the screens nothing is asked
+ok "kiosk: a new device is not asked about the anonymous data, the corner says they are on; the session quality says UDP or TCP" 'grep -qF "if ! anon_decided && [ \"\$GREETER\" = 1 ]; then" $KSH && grep -qF "corner --icon=info" $KSH && ! grep -q "L_STATS_ASK" $KSH && grep -qF ", over \$([ \"\${q[7]:-0}\" = 1 ] && echo UDP || echo TCP)" $KSH && grep -qF "sign-in screen ready" $KSH'
+# the question of the first start with the answer given (0.4.7: the only one, the anonymous data are on by default);
+# a screen that could not open (UI_NONE) saves nothing (0.4.3: it was saved as "without a domain"), and without the
+# screens nothing is asked
 fs(){ cp $OTR_CONF /tmp/fs.conf; cp $OTR_SITE /tmp/fs.site; : > $OTR_CONF; : > $OTR_SITE; rm -f /tmp/fs.saved /tmp/fs.asked; ( kload; GREETER=$1; shift; FSR=("$@")
   ui(){ echo asked >> /tmp/fs.asked; local r=${FSR[0]}; FSR=("${FSR[@]:1}"); return $r; }; save_keys(){ echo "$*" >> /tmp/fs.saved; }
   settings_dialog(){ :; }; host_read(){ HOSTN=tc-1; }; ev(){ :; }; first_start ) >/dev/null 2>&1; cp /tmp/fs.conf $OTR_CONF; cp /tmp/fs.site $OTR_SITE
   echo "$(cat /tmp/fs.asked 2>/dev/null | wc -l)|$(paste -sd" " /tmp/fs.saved 2>/dev/null)"; }
-ok "first start: the kind of setup and the anonymous data saved as answered, nothing when no screen opened or without the screens" '[ "$(fs 1 22 32)" = "2|SETUP=domain ANON_STATS=errors" ] && [ "$(fs 1 21 31)" = "2|SETUP=workgroup ANON_STATS=full" ] && [ "$(fs 1 125 125)" = "2|" ] && [ "$(fs 0)" = "0|" ]'
+ok "first start: the kind of setup saved as answered, the anonymous data not asked; nothing when no screen opened or without the screens" '[ "$(fs 1 22)" = "1|SETUP=domain" ] && [ "$(fs 1 21)" = "1|SETUP=workgroup" ] && [ "$(fs 1 125)" = "1|" ] && [ "$(fs 0)" = "0|" ]'
 rm -rf "$SB" /var/lib/openthinrdp/stats-sent; mv /tmp/events.keep $OTR_EVENTS
 # at shutdown (openthinrdp-keep-log.service): the FreeRDP log kept, a FreeRDP still running said and its threads kept
 : > $OTR_EVENTS; rm -f $OTR_KRUN/kiosk.log.prev; cp /bin/sleep /tmp/xfreerdp3; /tmp/xfreerdp3 30 & XF=$!; echo "session log line" > $OTR_KRUN/kiosk.log

@@ -115,7 +115,7 @@ save_keys(){ local t rc
 login_code_ok(){ case "$1" in 3|4|5|6|7|8|9|10|143) return 0 ;; *) return 1 ;; esac; }
 sign_in_loop(){
   local WEB WEBL KTXT NOTE IPNOW OUT rc U P OTHER MODE DROPS res up AUTOL k l OFF TXT HINT t
-  local -a WEBBTN TOPT BOPT
+  local -a WEBBTN TOPT
   while true; do
     # what the screen is drawn from, before the settings are read: anything that changes after it draws it again
     form_sig > "$FORMSIG.new" 2>/dev/null && mv -f "$FORMSIG.new" "$FORMSIG"
@@ -193,7 +193,7 @@ sign_in_loop(){
     [ $rc -eq 5 ] && power_off "Shut down button"
     [ $rc -eq 3 ] && { settings_dialog; continue; }
     # the network on the sign-in screen pressed: the Wi-Fi page, behind the PIN of the settings
-    [ $rc -eq 8 ] && { pin_ok && { wifi_page; first_update; }; continue; }
+    [ $rc -eq 8 ] && { pin_ok && wifi_page; continue; }
     [ $rc -eq 4 ] && { diag_dialog; continue; }
     [ $rc -eq 9 ] && { screens_page; continue; }
     if [ $rc -eq 7 ]; then
@@ -254,15 +254,12 @@ sign_in_loop(){
         break
       fi
       if [ $res -eq 0 ]; then
-        OFF=$(cfg_num SHUTDOWN_SECS 10); TOPT=(); TXT=$L_END_ASK; BOPT=()
-        # the live system from a USB stick (someone trying OpenThinRDP, a laptop at home): no countdown, it is
-        # switched off only when asked, with the settings written to the stick first (power_off)
-        if live_stick; then OFF=0; BOPT=(--button="$L_BACK_LOGIN:1"); fi
+        OFF=$(cfg_num SHUTDOWN_SECS 10); TOPT=(); TXT=$L_END_ASK
         [ "$OFF" -gt 0 ] && { TOPT=(--timeout="$OFF"); printf -v TXT "$L_END_COUNTDOWN" "$OFF"; }
         # Enter = Connect. 10/0 = Connect, 5 = Shut down, 70 = countdown expired, anything else = login (also without
         # the screens of ui.py: nobody asked, nothing switched off)
         ui message --icon=power --heading="$(plain "$L_END_TITLE")" --text="$(plain "$TXT")" "${TOPT[@]}" \
-           --button="$L_SHUTDOWN:5" "${BOPT[@]}" --button="$L_CONNECT:10" --primary=10 --default=10
+           --button="$L_SHUTDOWN:5" --button="$L_CONNECT:10" --primary=10 --default=10
         rc=$?
         if [ $rc -eq 10 ] || [ $rc -eq 0 ]; then
           # Connect after a sign out or a disconnect: whoever is in front of the device now types the password again,
@@ -320,11 +317,8 @@ main(){
   frdp_caps_read || { frdp_ask >/dev/null 2>&1 & }
   start_update_check
   region_question
-  # the live system (from the USB stick) tests the hardware at its first start: what anyone trying it wants to know.
-  # The mark in the home folder: on a stick that keeps its settings it stays, and the test is not shown at every start
-  if [ "$GREETER" = 1 ] && ! otr_installed && [ ! -f "$HOME/.openthinrdp-selftest-shown" ]; then
-    : > "$HOME/.openthinrdp-selftest-shown"; selftest_dialog
-  fi
+  first_hardware_test
+  first_network
   first_start
   sign_in_loop
 }

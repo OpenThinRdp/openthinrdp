@@ -5,7 +5,7 @@
 
 # the services and timers of OpenThinRDP, and the clock; the screen of the kiosk is a service (0.4.3), not the
 # automatic login on tty1
-OTR_UNITS_ON="openthinrdp-firewall.service openthinrdp-site-stick.service openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service
+OTR_UNITS_ON="openthinrdp-broadcom.service openthinrdp-firewall.service openthinrdp-site-stick.service openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service
   openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service
   openthinrdp-firmware.timer openthinrdp-session.service systemd-timesyncd.service"
 # never: a kiosk does not sleep (its sessions would drop); e2scrub_all, a weekly check of LVM snapshots the device has

@@ -126,6 +126,10 @@ notes(){
 # bring back an updater that ignores it and goes straight up again: refused.
 MIN_TO=0.2.0
 TO=$(cfg UPDATE_TO); [ -z "$TO" ] && TO=latest
+# UPDATE_CHANNEL=beta: from GitHub, with UPDATE_TO=latest, the newest of the release and of the beta (0.4.7): the
+# release tagged "beta" holds the LATEST.txt of the newest pre-release and its package, signed as any release. A beta
+# is a version number of its own, so a newer release takes its place by itself.
+CH=$(cfg UPDATE_CHANNEL); [ "$CH" = beta ] || CH=stable
 IDX=LATEST.txt
 if [ "$TO" != latest ]; then
   [[ $TO =~ ^[0-9A-Za-z._-]+$ ]] || { echo "IGNORED: UPDATE_TO=$TO is not a version" > $ST; exit 0; }
@@ -148,7 +152,7 @@ case "$1" in
     # after boot, it simply tries again at the next run); a changed UPDATE_TO is asked at once
     # (an open offer is not held back: the answer from the device is waited for)
     # (OTR_UPDATE_NOW: a scheduled job of the manager asks now)
-    [ -z "$OTR_UPDATE_NOW" ] && [ -f $W/github-checked ] && [ "$(cat $W/github-checked)" = "$TO" ] && [ ! -f $OFFER ] && [ $(( $(date +%s) - $(stat -c %Y $W/github-checked) )) -lt 10800 ] && { touch /run/openthinrdp-update-checked; exit 0; } ;;
+    [ -z "$OTR_UPDATE_NOW" ] && [ -f $W/github-checked ] && [ "$(cat $W/github-checked)" = "$TO $CH" ] && [ ! -f $OFFER ] && [ $(( $(date +%s) - $(stat -c %Y $W/github-checked) )) -lt 10800 ] && exit 0 ;;
   *) echo "usage: $0 check <mounted folder> | check-github | install <version> [downgrade]"; exit 2 ;;
 esac
 [ -s "${KEYS[0]}" ] || [ -s "${KEYS[1]:-}" ] || { echo "updates disabled: no signing key" > $ST; exit 0; }
@@ -161,10 +165,19 @@ fi
 systemctl is-active -q openthinrdp-update.service 2>/dev/null && exit 0      # an install is already running
 rm -f $W/LATEST.txt $W/LATEST.txt.sig $W/LATEST.txt.mldsa
 get "$IDX" $W/LATEST.txt; rc=$?
+# the beta channel: the index of the beta too, taken (with its signatures and its package, from there) when it names a
+# newer version than the release, or there is no release yet
+if [ $SRC = github ] && [ "$TO" = latest ] && [ $CH = beta ]; then
+  B0=$BASE; BASE=${OTR_UPDATE_BETA_URL:-https://github.com/$REPO/releases/download/beta}
+  rm -f $W/LATEST.beta; get "$IDX" $W/LATEST.beta; rb=$?
+  VS=$(sed -n 's/^version=//p' $W/LATEST.txt 2>/dev/null | tr -d '\r' | head -1)
+  VB=$(sed -n 's/^version=//p' $W/LATEST.beta 2>/dev/null | tr -d '\r' | head -1)
+  if [ $rb = 0 ] && [ -n "$VB" ] && { [ $rc != 0 ] || [ -z "$VS" ] || ! vle "$VB" "$VS"; }; then
+    mv -f $W/LATEST.beta $W/LATEST.txt; rc=0; SRC_BETA=1
+  else BASE=$B0; rm -f $W/LATEST.beta; [ $rc = 3 ] && [ $rb = 1 ] && rc=1; fi
+fi
 # GitHub answered (also "no release yet"): next question in 3 hours. No answer: at the next run
-[ $SRC = github ] && { [ $rc = 0 ] || [ $rc = 3 ]; } && echo "$TO" > $W/github-checked
-# the kiosk waits for this at the first start (an answer, whatever it is)
-{ [ $rc = 0 ] || [ $rc = 3 ]; } && touch /run/openthinrdp-update-checked
+[ $SRC = github ] && { [ $rc = 0 ] || [ $rc = 3 ]; } && echo "$TO $CH" > $W/github-checked
 if [ $rc != 0 ]; then
   echo "no update found ($SRC$([ $SRC = github ] && echo " $REPO$([ $rc = 1 ] && echo ', not reachable')"), $(date '+%d/%m %H:%M'))" > $ST; exit 0; fi
 get "$IDX.sig" $W/LATEST.txt.sig || : > $W/LATEST.txt.sig
@@ -192,6 +205,7 @@ H=$(sed -n 's/^sha256=//p' $W/LATEST.txt | tr -d '\r' | head -1)
 { [[ $V =~ ^[0-9A-Za-z._-]+$ ]] && [[ $F =~ ^[0-9A-Za-z._-]+\.tar\.gz$ ]] && [[ $H =~ ^[0-9a-f]{64}$ ]]; } || { echo "IGNORED: LATEST.txt not valid" > $ST; exit 0; }
 [ "$TO" != latest ] && [ "$V" != "$TO" ] && { echo "IGNORED: UPDATE_TO=$TO but the index found is for $V ($SRC)" > $ST; exit 0; }
 PIN=""; [ "$TO" != latest ] && PIN=", UPDATE_TO=$TO"
+[ -n "${SRC_BETA:-}" ] && PIN=", beta"
 # the version installed: the last update, or the image itself when no update was ever installed
 CUR=$(cat "$OTR_LIB/update-version" 2>/dev/null || cat "$OTR/VERSION" 2>/dev/null)
 [ "$V" = "$CUR" ] && { rm -f $OFFER; echo "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))" > $ST; exit 0; }
@@ -242,16 +256,17 @@ if [ -s "$OTR_LIB/central-common.conf" ]; then
     rm -f $OFFER; echo "found $V ($SRC): major update ($CROSS), installed once it is released from the manager" > $ST; exit 0
   fi
 else
-  # No management folder (the live system from the USB stick, an image of its own with site.conf only): nobody
-  # else decides, so every new version is asked on the device, at the sign-in screen, with its changes
-  # (kiosk.sh update_question). A normal update installs after 30 s without an answer, a major one only with a yes;
-  # "not now" lasts until the next start.
-  if [ "$(kread openthinrdp-update-accepted 64)" != "$V" ]; then
+  # No management folder (the live system from the USB stick, an image of its own with site.conf only): a normal
+  # update installs by itself, as on the devices of a folder: in the background, during a session too, and the next
+  # session has it (0.4.7: it was asked at the sign-in screen, and the first start waited for it). A major update
+  # only is asked on the device, at the sign-in screen, with its changes (kiosk.sh update_question): only with a yes,
+  # "not now" until the next start.
+  if [ -n "$CROSS" ] && [ "$(kread openthinrdp-update-accepted 64)" != "$V" ]; then
     [ -f "$OTR_KRUN/openthinrdp-update-declined" ] && { rm -f $OFFER; echo "kept $CUR by choice on the device ($V available, $SRC), asked again at the next start" > $ST; exit 0; }
     notes "$CUR" "$V" > /run/openthinrdp-update-notes 2>/dev/null; chmod 644 /run/openthinrdp-update-notes
     printf '%s %s %s\n' "$V" "$CUR" "$CROSS" > $OFFER.new; chmod 644 $OFFER.new
     cmp -s $OFFER.new $OFFER && rm -f $OFFER.new || mv -f $OFFER.new $OFFER
-    echo "found $V ($SRC): asked on the device at the sign-in$([ -n "$CROSS" ] && echo ", major update")" > $ST; exit 0
+    echo "found $V ($SRC): asked on the device at the sign-in, major update" > $ST; exit 0
   fi
 fi
 # UPDATE_HOURS = the hours an update may install in (02-05, also across midnight: 22-06), managed devices only; the
