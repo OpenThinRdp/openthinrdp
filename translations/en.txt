@@ -2464,7 +2464,7 @@ LocalSame = The local copy must be a different folder from the management folder
 LocalSyncStarted = Local copy: update started in {0}.
 LocalTitle = Management folder not reachable
 LocalUseAsk = The management folder {0} is not reachable. Open the local copy {1} (updated: {2})? What you change in the copy stays in the copy.
-PageSettingsNote = The site (time zone, language, keyboard), the checks and the notices, this manager, the security and the custom checks. Every setting is in one place only.
+PageSettingsNote = The settings of the devices (the whole site and each group), the infrastructure, the checks and the notices, this manager, the security and the custom checks.
 SetTabHealth = Checks and notices
 SetTabManager = Manager
 HcSetCritical = Critical VMs
@@ -2924,7 +2924,6 @@ HcX_IdracHw = The iDRAC reports: {1} (overall state: {0}).
 HcW_IdracHw = The log of the iDRAC says which part.
 HcW_IdracHwEvents = From the hardware log of the iDRAC, the latest: {0}
 HcW_IdracHwNoEvents = The hardware log of the iDRAC has no warnings in the last 30 days: the state of each part is in the Hardware tab.
-HwTabLogTop = Hardware log ({0})
 WebZoom = Enlarge (Esc to go back)
 HcX_IdracNoCreds = Not read: this iDRAC has no account, or the vault is closed. Type it on its line in Settings > Infrastructure and servers > Hyper-V (Test button).
 IdracNoVault = Open the vault first: the account is kept there.
@@ -3326,7 +3325,7 @@ UpdHoursAsk = From-to hours, e.g. 02-05 (also across midnight: 22-06). Empty = a
 Help_UPDATE_HOURS = from-to, e.g. 02-05: an update installs only in these hours (downloaded before). Empty = any time. Devices with a management folder only.
 ErrHours = {0}: from-to hours, e.g. 02-05
 NavExperience = Experience
-ExpPageNote = How long the sign-ins take, in their phases (broker, VM ready, Windows), and how the sessions go (latency, bandwidth, drops): today, 30 days, each user. Double-click a row: its device.
+ExpPageNote = How long the sign-ins take, in their phases (broker, VM ready, Windows), and how the sessions go (latency, bandwidth, drops): today, 30 days, each user. A click on a row: its device. The limits are in Settings > Checks and notices.
 GuardChanged = The files of the manager are not the ones of its release:
   | {0}
   | 
@@ -3714,7 +3713,6 @@ AboutTitle = About
 AboutSite = The site of the project
 AboutManager = Releases and license of the manager
 AboutThin = The thin client on GitHub (open source)
-WebExpLimits = Limits
 BtnYes = Yes
 BtnNo = No
 VdiNoSignIns = No sign-in recorded
@@ -3940,20 +3938,14 @@ PickPathHelp = Where the manager reads or writes it, on its own PC: a folder of 
 PickPathBad = Write a whole path: D:\folder or \\server\share\folder.
 VaultKeyFileYours = The key is in the vault. The file {0} holds it without protection: delete it from your PC.
 WebJobsHint = A click on a job shows how it went on each device; double-click to change it, ... or right-click for the other actions.
-SetTabSite = Site
-SiteTitle = The site {0}
-SiteNote = The basic choices of all the devices of the site. A group or a device can have its own in its settings.
-SiteNow =  The devices use now: {0}.
-SiteEach = Each its own
 SiteTz = Time zone of the devices
-SiteTzHelp = Type it or pick it from the list, for example Europe/Rome. Empty: each device keeps its own.
 SiteLang = Language of the devices
-SiteLangHelp = The language of the screens of the device (sign-in, settings, messages).
 SiteKbd = Keyboard of the devices
-SiteKbdHelp = us = American, gb = British, de = German... Empty: each device keeps its own (by default the usual one of its language).
 SiteMgrLang = Language of this manager
 SiteMgrLangHelp = For your account on this PC; it applies from the next start of the manager.
-SiteAll = All the settings of the devices
+SetGroupsNote = A group can have values of its own:
+SetGroupSettings = Settings of the group {0}
+SetLangCard = Languages
 LangTitleTag = (language not signed)
 LangUnsignedTag = {0} (not signed)
 SiteLangAdd = Add a language...
