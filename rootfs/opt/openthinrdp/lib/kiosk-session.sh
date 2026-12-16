@@ -54,7 +54,7 @@ session_watch(){
         usbrel=$EPOCHSECONDS
         # the corner of the USB devices (kiosk-usb.sh): plugged in and out said, the button of the sticks
         usb_corner >/dev/null 2>&1 & ucp=$!
-        remember_ok "$U" "$P" "$first"
+        [ -n "$SIGNIN_KIND" ] || remember_ok "$U" "$P" "$first"
       fi 2>/dev/null
     fi
     # the user's desktop ready (shell_check), looked for in the first 5 minutes after the window and said once
@@ -83,6 +83,9 @@ session_watch(){
     fi
     if [ $s3 -eq 0 ]; then tk=0.4; else tk=1; fi
     nap "$tk"
+    # signed in with a PIN or a badge: a badge shown, or nobody at the device for SIGNIN_LOCK minutes, and the session
+    # leaves the device (kiosk-signin.sh)
+    [ $s3 -eq 1 ] && [ -n "$SIGNIN_KIND" ] && signin_leave_check "$fp" && continue
     # Watchdog, every 5 s at least: FreeRDP alive but without any TCP connection for 60 s = stuck. Seen with USB
     # redirection: a USB hotplug event during the disconnect deadlocks urbdrc against drdynvc and the
     # process never exits, so the screen stays frozen and nothing reconnects. Killed, it exits with 137
@@ -257,6 +260,14 @@ session(){
     # disconnected by an administrator from the manager (the flag, then FreeRDP ended): the session stays open on its
     # desktop, this device goes back to the sign-in and does not reconnect
     if [ -f "$OTR_KRUN/kiosk.disconnect" ]; then rm -f "$OTR_KRUN/kiosk.disconnect"; ev "session of $U disconnected from the manager after $(duration $d)"; return 5; fi
+    # signed in with a PIN or a badge, the session left the device (kiosk-signin.sh signin_leave_check): a badge shown
+    # (the next sign-in takes it) or nobody at the device. It stays open on its server; back to the sign-in, no message
+    if [ -f "$OTR_KRUN/kiosk.signinleft" ]; then
+      v=""; { read -r v < "$OTR_KRUN/kiosk.signinleft"; } 2>/dev/null; rm -f "$OTR_KRUN/kiosk.signinleft"
+      if [ "$v" = badge ]; then ev "session of $U left the device after $(duration $d): a badge was shown"
+      else ev "session of $U left the device after $(duration $d): ${v#idle } minutes without keyboard and mouse"; fi
+      return 5
+    fi
     # closed on purpose on this device (0.3.6): the key combination of SESSION_CLOSE_KEY (rdp-action.sh leaves the
     # flag) or the close button of FreeRDP's bar (SESSION_BAR; it aborts the connection: 145, CONNECT_CANCELLED). As a
     # disconnect from Windows: the session stays open on its desktop, the end page here, no reconnection
@@ -280,6 +291,11 @@ session(){
       151|157)     CRED_MSG=$L_C_DISABLED ;;
       155|156|158|159) CRED_MSG=$L_C_DENIED ;;
     esac
+    # signed in with a PIN or a badge: the TPM opened the credential, so the person was right; Windows refused what the
+    # device keeps (a certificate revoked or not mapped, a password changed since the enrolment): the administrator's
+    if [ -n "$CRED_MSG" ] && [ -n "$SIGNIN_KIND" ]; then
+      ev "sign-in refused for $U (code $ec): the $SIGNIN_KIND kept for $SIGNIN_ID on this device"; CRED_MSG=$L_SIGNIN_REFUSED; return 1
+    fi
     if [ -n "$CRED_MSG" ]; then ev "sign-in refused for $U (code $ec)"; sudo -n "$OTR/remember.sh" forget >/dev/null 2>&1; return 1; fi
     # UDP only and closed for running without UDP: a failed attempt, also after a long session. Three in a
     # row = UDP does not get through: say so instead of cutting the user off every 30 s

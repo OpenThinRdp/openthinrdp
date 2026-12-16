@@ -30,9 +30,14 @@ mkdir -p "$OUT"
 # another architecture: a build whose check failed is kept (SHA256SUMS.unchecked) and only checked again
 if [ -f "$OUT/SHA256SUMS.unchecked" ]; then echo "Built earlier, not checked yet: $OUT"
 else
+  # first the provider of the TPM for signing in with a PIN or a badge (inside-tpm2-openssl.sh), in a clean container
+  # of its own: its build dependencies do not mix with the ones of FreeRDP. Its package lands in the same folder
+  "$ENGINE" run --rm "${PLAT[@]}" -v "$HERE/inside-tpm2-openssl.sh":/inside-tpm2-openssl.sh:ro \
+    -v "$HERE/tpm2-openssl-endorsement-parent.patch":/tpm2-openssl-endorsement-parent.patch:ro -v "$OUT":/out "$IMG" bash /inside-tpm2-openssl.sh
   "$ENGINE" run --rm "${PLAT[@]}" -e FREERDP_REPO="$FREERDP_REPO" -e FREERDP_COMMIT="$FREERDP_COMMIT" \
     -e FREERDP_VERSION_BASE="$FREERDP_VERSION_BASE" -e FREERDP_OTR_REVISION="$FREERDP_OTR_REVISION" \
-    ${JOBS:+-e JOBS="$JOBS"} ${PLAT:+-e RETRIES=3} -v "$HERE/inside-debs.sh":/inside-debs.sh:ro -v "$OUT":/out "$IMG" bash /inside-debs.sh
+    ${JOBS:+-e JOBS="$JOBS"} ${PLAT:+-e RETRIES=3} -v "$HERE/inside-debs.sh":/inside-debs.sh:ro \
+    -v "$HERE/inside-krb5.sh":/inside-krb5.sh:ro -v "$OUT":/out "$IMG" bash /inside-debs.sh
   [ "$ARCH" = amd64 ] || mv "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.unchecked"
 fi
 if [ "$ARCH" != amd64 ]; then

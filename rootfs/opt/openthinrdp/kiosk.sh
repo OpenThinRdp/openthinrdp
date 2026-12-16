@@ -46,7 +46,17 @@ RDPSCAN=""; RDPSCAN_T=0                        # the computers with Remote Deskt
 SAVE_MSG=""    # what save-config.sh said (save_keys)
 # what the last session or attempt ended with (session), for the messages of the sign-in loop
 LAST_ERR=""; LAST_EC=""; LAST_EC1=0; DIAG=""; CRED_MSG=""; STOP_MSG=""; SESS_SECS=0
-
+# A sign-in with a PIN or a badge (lib/kiosk-signin.sh): sign_in_loop sets it, connect and session read it
+#   SIGNIN_UI     what the sign-in screen asks: "" (the password, as always), pin, badge, badge-pin
+#   SIGNIN_FIXED  1 = the desktop of the station: the user is DEFAULT_USER, shown and not changed
+#   SIGNIN_KIND   the credential of the person found: cert (the key in the TPM, a smart card sign-in) or password
+#   SIGNIN_ID     the person (the manager's id), for the events
+SIGNIN_UI=""; SIGNIN_FIXED=0; SIGNIN_KIND=""; SIGNIN_ID=""; SIGNIN_IDLE_T=0
+SIGNIN_DIR=$OTR_ETC/signin                     # the people enrolled on this device (signin-key.sh)
+SIGNIN_KRB=/usr/lib/openthinrdp/krb5           # the Kerberos of a sign-in with a certificate (openthinrdp-krb5)
+BADGE_TAP=$OTR_KRUN/badge.tap                  # the number of the badge shown last (lib/badge.py)
+BADGE_NEXT=$OTR_KRUN/badge.next                # a badge shown during a session: it signs in next
+BADGE_PID=""; BADGE_IDS=""                     # lib/badge.py running, and the readers it was given
 # The parts of the kiosk, by what they do (0.4.3; until then all in this file). Functions only: the order does not
 # matter, every one of them runs from main below.
 . /opt/openthinrdp/lib/kiosk-x.sh
@@ -56,6 +66,7 @@ LAST_ERR=""; LAST_EC=""; LAST_EC1=0; DIAG=""; CRED_MSG=""; STOP_MSG=""; SESS_SEC
 . /opt/openthinrdp/lib/kiosk-usb.sh
 . /opt/openthinrdp/lib/kiosk-settings.sh
 . /opt/openthinrdp/lib/kiosk-update.sh
+. /opt/openthinrdp/lib/kiosk-signin.sh
 
 # --- the screens of ui.py, and what they need --------------------------------------------------------------------
 # ui MODE ARGS...: the screens of ui.py (sign-in, messages, progress) with the colors and pictures of the site.
@@ -114,8 +125,8 @@ save_keys(){ local t rc
 # other code went round the loop again, a new screen every second)
 login_code_ok(){ case "$1" in 3|4|5|6|7|8|9|10|143) return 0 ;; *) return 1 ;; esac; }
 sign_in_loop(){
-  local WEB WEBL KTXT NOTE IPNOW OUT rc U P OTHER MODE DROPS res up AUTOL k l OFF TXT HINT t
-  local -a WEBBTN TOPT
+  local WEB WEBL KTXT NOTE IPNOW OUT rc U P OTHER MODE DROPS res up AUTOL k l OFF TXT HINT t PWL
+  local -a WEBBTN TOPT SIGNOPT
   while true; do
     # what the screen is drawn from, before the settings are read: anything that changes after it draws it again
     form_sig > "$FORMSIG.new" 2>/dev/null && mv -f "$FORMSIG.new" "$FORMSIG"
@@ -146,10 +157,19 @@ sign_in_loop(){
     # would measure how long the device has been on (#199)
     [ -e "$OTR_KRUN/kiosk.bootready" ] || { : > "$OTR_KRUN/kiosk.bootready"; read -r up _ < /proc/uptime; up=${up%%.*}
       [ "$up" -lt 600 ] && ev "sign-in screen ready $up s after power on"; }
+    # A PIN or a badge instead of the password (kiosk-signin.sh): what the screen asks, the user of the station fixed,
+    # the badge readers taken; a badge shown during the last session signs in now (BADGE_NEXT)
+    signin_ui; badge_watch
+    PWL=$L_PASSWORD; SIGNOPT=()
+    if [ -n "$SIGNIN_UI" ]; then
+      PWL=$L_SPIN; SIGNOPT=(--signin="$SIGNIN_UI" --t-badge="$L_SBADGE_SHOW" --t-badgepin="$L_SBADGE_THEN_PIN" --badge-file="$BADGE_TAP")
+      [ -s "$BADGE_NEXT" ] && mv -f "$BADGE_NEXT" "$BADGE_TAP"
+      [ "$SIGNIN_FIXED" = 1 ] && { SIGNOPT+=(--user-fixed); NEXTU=$DEF; }
+    fi
     # the password remembered: the first sign-in screen after the start signs in by itself (once: after a session or a
     # failure the screen is shown as always). sudo only when the setting is on: remember.sh gives nothing otherwise,
-    # and sudo costs a start of its own
-    AUTOL=""; [ "$AUTO" = 1 ] && { AUTO=0; cfgv k REMEMBER_PASSWORD; [ "$k" = on ] && AUTOL=$(sudo -n "$OTR/remember.sh" get 2>/dev/null); }
+    # and sudo costs a start of its own. Never with a PIN or a badge: the person in front of the device says who it is
+    AUTOL=""; [ "$AUTO" = 1 ] && { AUTO=0; cfgv k REMEMBER_PASSWORD; [ "$k" = on ] && [ -z "$SIGNIN_UI" ] && AUTOL=$(sudo -n "$OTR/remember.sh" get 2>/dev/null); }
     if [ -n "$AUTOL" ]; then
       # the form of the sign-in screen: "user|password|" (0.4.3: without the last |, a password ending in | lost it)
       OUT="${AUTOL%%$'\t'*}|${AUTOL#*$'\t'}|"; rc=10; ev "automatic sign-in of ${AUTOL%%$'\t'*} (password remembered)"
@@ -158,7 +178,7 @@ sign_in_loop(){
       while IFS= read -r l; do [ -n "$l" ] && t+="${t:+$'\n'}$l"; done <<< "$NOTE"; NOTE=$t
       OUT=$(ui login --class=OtrLogin --heading="$L_LOGIN_HEADING" \
             --info="$HOSTN${IPNOW:+  ·  $IPNOW}" --note="$NOTE" --user="${NEXTU:-$DEF}" \
-            --web="$WEBL" --t-user="$L_USER" --t-password="$L_PASSWORD" \
+            --web="$WEBL" --t-user="$L_USER" --t-password="$PWL" "${SIGNOPT[@]}" \
             --t-signin="$L_SIGNIN" --t-shutdown="$L_SHUTDOWN" --t-restart="$L_RESTART" --t-settings="$L_SETTINGS" \
             --t-diag="$L_DIAG" --t-power="$L_POWER" --t-show="$L_WP_SHOW" --hosts="$(conn_hosts)" --host="$CONN" \
             --t-screens="$(screens_offered && printf '%s' "$L_SCREENS")" \
@@ -175,7 +195,7 @@ sign_in_loop(){
       WEBBTN=(); [ -n "$WEBL" ] && WEBBTN=(--button="$WEBL:7")
       OUT=$(yad --form "${IMG[@]}" --class=OtrLogin --title="$TITLE" \
             --text="<b>$(markup "$L_LOGIN_HEADING")</b>   [ $(markup "$HOSTN")${IPNOW:+  -  IP $IPNOW} ]$KTXT${UI_LAST:+\n\n$(markup "$UI_LAST")}" \
-            --separator="|" --field="$L_USER" --field="$L_PASSWORD:H" --focus-field=2 --width=$(pxs 430) --center \
+            --separator="|" --field="$L_USER" --field="$PWL:H" --focus-field=2 --width=$(pxs 430) --center \
             --button="$L_SHUTDOWN:5" "${WEBBTN[@]}" --button="$L_SIGNIN:10" "${NEXTU:-$DEF}" "" 2>/dev/null)
       rc=$?; UI_LAST=""
       [ $rc = 127 ] && { kiosk_timer_stop; ev "no sign-in form can open (neither ui.py nor yad): trying again in 30 s"; sleep 30; continue; }
@@ -208,7 +228,15 @@ sign_in_loop(){
     # an empty field = the default user AS IT IS NOW (read again: the form may have been drawn before the central
     # settings brought it); still nobody = the name is asked, never a connection without a user (FreeRDP would ask for
     # it on the console nobody sees)
-    [ -z "$U" ] && cfgv U DEFAULT_USER; [ -z "$P" ] && continue
+    [ -z "$P" ] && continue
+    # a PIN or a badge: whose it is (as root, counted) gives the user and the credential. The user of the station is
+    # always DEFAULT_USER, whatever the screen sent; a badge alone on a personal desktop names nobody (the badge says who)
+    SIGNIN_KIND=""; SIGNIN_ID=""
+    if [ -n "$SIGNIN_UI" ]; then
+      [ "$SIGNIN_FIXED" = 1 ] && cfgv U DEFAULT_USER
+      signin_find "$U" "$P" || { P=""; NEXTU=$U; continue; }
+    fi
+    [ -z "$U" ] && cfgv U DEFAULT_USER
     if [ -z "$U" ]; then ui message --icon=warn --text="$(plain "$L_E_NOUSER")" --timeout=8 --button="$L_OK:0" --primary=0 --default=0; continue; fi
     OTHER=$(session_elsewhere "$U")
     if [ -n "$OTHER" ]; then
@@ -289,6 +317,8 @@ sign_in_loop(){
         show_err "$LAST_ERR" "$U"; break
       fi
     done
+    # the credential of a PIN or a badge leaves the memory with the session
+    [ -n "$SIGNIN_KIND" ] && { P=""; SIGNIN_KIND=""; SIGNIN_ID=""; }
   done
 }
 

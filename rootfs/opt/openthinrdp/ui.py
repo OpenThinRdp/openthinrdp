@@ -60,9 +60,11 @@ for a in ('class', 'title', 'heading', 'text', 'small', 'info', 'note', 'user', 
           't-user', 't-password', 't-signin', 't-shutdown', 't-restart', 't-settings', 't-diag', 't-power',
           't-save', 't-close', 't-terminal', 't-net', 't-hide', 't-show', 'hosts', 'host', 'image',
           't-screens', 'screens', 't-main', 't-order', 't-auto', 'above',
+          'signin', 't-badge', 't-badgepin', 'badge-file',
           'open-power', 'kbd'):     # open-power: tests only, the power menu open (for a screenshot)
     ap.add_argument('--' + a, default='')
 ap.add_argument('--button', action='append', default=[])
+ap.add_argument('--user-fixed', action='store_true')
 ap.add_argument('--progress', action='store_true')
 ap.add_argument('--update', action='store_true')
 ap.add_argument('--while-file', default='')
@@ -333,7 +335,7 @@ def update_running():
 
 code = 1
 def leave(c, out=None):
-    global code
+    global badge_code
     code = c
     if out is not None:
         print(out, flush=True)
@@ -1033,7 +1035,7 @@ if MODE == 'wifi':
             except Exception:
                 pass
             def after():
-                global code
+                global badge_code
                 if out.split()[1:2] == ['forgotten']:
                     state['msg'] = (t('forgotten', n['ssid']), 'result-ok'); code = 0; bfg.hide(); state['net'] = None; sel.set_text(t('choose')); scan()
                 else:
@@ -1062,7 +1064,7 @@ if MODE == 'wifi':
             GLib.idle_add(lambda: done(out) and False)
         threading.Thread(target=run, daemon=True).start()
     def done(out):
-        global code
+        global badge_code
         f = out.split()[1:] or ['timeout']; r = f[0]
         if r == 'ok':
             say(t('ok', state['net']['ssid'], f[1] if len(f) > 1 else '-') + ('\n' + t('central') if 'central' in f else ''), 'result-ok'); code = 0
@@ -1200,7 +1202,11 @@ if len(hosts) > 1:
     if not eh.set_active_id(A.host): eh.set_active(0)
     card.pack_start(eh, False, False, 0)
 eu = Gtk.Entry(placeholder_text=A.t_user or 'User'); eu.set_text(A.user)
-ep = Gtk.Entry(placeholder_text=A.t_password or 'Password', visibility=False); ep.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+# the desktop of the station (--user-fixed, SIGNIN_DESKTOP=station): its user shown, never changed here
+if A.user_fixed:
+    eu.set_editable(False); eu.set_can_focus(False); eu.get_style_context().add_class('readonly')
+ep = Gtk.Entry(placeholder_text=A.t_password or 'Password', visibility=False)
+ep.set_input_purpose(Gtk.InputPurpose.PIN if A.signin in ('pin', 'badge-pin') else Gtk.InputPurpose.PASSWORD)
 # the eye in the field (#279), as on the sign-in of Windows: the password shows while it is on, hidden again by itself
 # when the screen leaves
 # drawn here as the other icons: the icons of the theme are SVG, and the image has no SVG loader for GTK (0.4.5: the eye
@@ -1222,19 +1228,54 @@ def reveal(e, *_):
 ep.set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(False))
 ep.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, A.t_show or 'Show')
 ep.connect('icon-press', reveal)
-card.pack_start(eu, False, False, 0); card.pack_start(ep, False, False, 0)
+card.pack_start(eu, False, False, 0)
+# a badge (--signin badge or badge-pin, kiosk-signin.sh): no field for it, the reader is the device's own (lib/badge.py
+# writes the number into --badge-file). badge: the badge signs in; badge-pin: the badge, then the PIN in the field
+badge = A.signin in ('badge', 'badge-pin')
+badge_code = ''
+bl = label(A.t_badge or 'Show your badge', 'note', chars=46) if badge else None
+if bl: card.pack_start(bl, False, False, 2)
+card.pack_start(ep, False, False, 0)
 bs = Gtk.Button(label=A.t_signin or 'Sign in'); bs.get_style_context().add_class('signin'); bs.set_margin_top(dp(6))
 card.pack_start(bs, False, False, 0)
+if badge:
+    ep.set_no_show_all(True); bs.set_no_show_all(True)
 if A.note: card.pack_start(label(A.note, 'note', chars=46), False, False, 2)
 
+def send(secret):
+    if len(hosts) > 1:
+        with open('/run/openthinrdp/kiosk/kiosk.host', 'w') as f: f.write(eh.get_active_id() or hosts[0])
+    leave(10, eu.get_text().strip() + "|" + secret + "|")   # trailing | as the yad form: kiosk.sh strips it
+
 def sign_in(*_):
+    if badge and not badge_code:
+        return
     if ep.get_text():
-        if len(hosts) > 1:
-            with open('/run/openthinrdp/kiosk/kiosk.host', 'w') as f: f.write(eh.get_active_id() or hosts[0])
-        leave(10, eu.get_text().strip() + "|" + ep.get_text() + "|")   # trailing | as the yad form: kiosk.sh strips it
+        # badge-pin: one secret, the badge and the PIN with a + between (signin-key.sh reads one line)
+        send(badge_code + '+' + ep.get_text() if badge else ep.get_text())
     else:
         ep.grab_focus()
 bs.connect('clicked', sign_in); ep.connect('activate', sign_in); eu.connect('activate', lambda *_: ep.grab_focus())
+
+def badge_poll():
+    """The number of a badge shown (lib/badge.py), taken once: badge signs in, badge-pin asks the PIN next."""
+    global badge_code
+    try:
+        with open(A.badge_file) as f:
+            c = f.read().strip()
+        os.unlink(A.badge_file)
+    except OSError:
+        return True
+    if not c.isalnum():
+        return True
+    if A.signin == 'badge':
+        send(c); return False
+    badge_code = c
+    bl.set_text(A.t_badgepin or 'Badge read: now type your PIN')
+    ep.show(); bs.show(); ep.grab_focus()
+    return False
+if badge and A.badge_file:
+    GLib.timeout_add(250, badge_poll)
 
 # day and month in the language of the kiosk (LANGUAGE), not of the system: a system installed in English with
 # LANGUAGE=it would show "Monday 12 October"
@@ -1333,7 +1374,9 @@ pw.connect('clicked', lambda *_: pop.popup())
 br = Gtk.Box(halign=Gtk.Align.END, valign=Gtk.Align.END, margin=dp(22)); br.pack_start(pw, False, False, 0); ov.add_overlay(br)
 
 win.show_all()
-(ep if A.user else eu).grab_focus(); eu.select_region(0, 0)
+# the PIN or the password when the user is there (or fixed); a badge needs no focus: its reader is the device's own
+if not badge: (ep if A.user or A.user_fixed else eu).grab_focus()
+eu.select_region(0, 0)
 if A.open_power: GLib.timeout_add(300, lambda: pop.popup() and False)
 Gtk.main()
 sys.exit(code)

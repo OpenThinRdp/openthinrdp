@@ -259,6 +259,65 @@ When the fix is out, **Release from GitHub...** again, pilots first, and **Relea
 - Every published version keeps its signed index in `updates\versions\`; the newest 3 packages stay in the folder,
   plus every version a device is kept on. Details: [management.md](management.md#pilot-devices-and-going-back).
 
+## Access: PIN and badge instead of the Windows password
+
+**Access** lets people sign in at the devices with a **PIN**, a **badge**, a **QR card** or **badge and PIN**, instead
+of typing the Windows password. A device signs in so when its setting **Sign in with** (Access section of the settings
+of the device, a group or the site) says `pin`, `badge` or `badge-pin`, and it has a TPM 2.0 (without one it stays on
+the password, and the page says so).
+
+**The operating mode comes first** (the card at the top of the page): whose Windows account the PIN or the badge
+opens. It is a setting of the site (`SIGNIN_DESKTOP`), and a group or a device may have its own.
+
+- **Desktop of the station** (`station`, the default): the Windows account is the one of the device (its default
+  user), the same for everybody who works there. Every person allowed there opens it with their own PIN or badge; the
+  access log says who it was.
+- **Desktop of the person** (`personal`): the person types their Windows user (a badge alone says it), and their PIN
+  or badge opens their own desktop, from every device they are allowed at.
+
+Below it, the people of each mode in their own list: a person belongs to one mode and signs in only at the devices of
+that mode. For each person: a name, a PIN (made by the manager, or written by you; not 1111 or 1234), a badge, where
+they may sign in (every device, groups, devices) and, for the desktop of the person, their Windows user. PINs and badges
+are kept in the vault only: **Show the PIN** tells it again to somebody who forgot it, and a device whose TPM was cleared
+gets everybody back by itself. A change goes to the devices at once over SSH (the device needs SSH on and the SSH key of
+the vault); a device that is off takes it when it reports again (the manager tries every 5 minutes: the service when
+there is one, else the window). Switch off or remove a person: their keys leave every device.
+
+**QR card.** Right click on a person, **QR card**: the manager makes a code of 32 random digits, keeps it as the
+person's badge and saves a card the size of a credit card (PNG at 300 dpi) to print at actual size. The devices read it
+with a USB QR reader set as their badge reader: write its USB id in **Badge readers** (`BADGE_READER`); a barcode reader
+is never taken by its name, so the one of a till keeps typing into Windows. Printing the same card again keeps the code;
+a new code makes the old card worthless at every device. A QR card can be copied with a photo: where that matters, sign
+in with **badge and PIN**.
+
+**How the device knows the person.** The PIN or badge typed is matched through a fingerprint made by a key inside the
+TPM that works only when the device started as usual (Secure Boot state, PCR 7): a disk copied elsewhere or a system
+started from a stick cannot use it. The device counts the wrong ones in a row: from 5 on a wait of 1 minute that doubles
+each time, at 20 it takes no more until the manager unblocks it (**Unblock** on the device). The TPM keeps its own limit
+under that, with a lockout password of the manager kept in the vault.
+
+**Two ways to sign in Windows**, chosen by the manager:
+
+- **With certificates** (recommended, needs the company's certificate authority): each person gets on each device a
+  key made in its TPM, which never leaves it, and a certificate for the Windows user, issued by your authority on behalf
+  of that user (the manager signs the request as an *enrollment agent*). Windows sees a smart card sign-in; no Windows
+  password is on the device or on the network. Set it under **What the sign-in needs**: the authority (`server\name` as
+  certutil shows it), the template (a smart card logon template that accepts an enrollment agent) and the certificate of
+  the enrollment agent (a PFX, kept in the vault). The devices need the authority certificate in `ca\` of the
+  management folder, as for the other certificates.
+- **Without certificates**: the Windows password of the desktop user, written once in the manager (kept in the vault),
+  is sealed in the TPM of each device under each person's PIN or badge. Simpler, works without a domain too; honestly
+  weaker: the password exists and is in the memory of the device while it signs in. When the password changes in Windows,
+  write it again in the manager and the devices take the new one.
+
+**Access log.** Who signed in where and when, the wrong PINs, a device blocked or unblocked, a session that left the
+device (a badge shown, or minutes without use: setting **Leave the session after**), and what the administrators did
+(a person added, changed, switched off; with their name). The devices send their part with their reports; the manager
+keeps it in `health\signin\` of the folder for 1 year (or 6 months), each entry chained to the one before: an entry taken
+away or changed by hand shows as such on the page.
+
+Needs OpenThinRDP 0.5.0 on the devices.
+
 ## Remote screen
 
 **Remote screen**, in the header of a device, shows its screen in your browser and lets you use it: to see what a

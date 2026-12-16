@@ -223,6 +223,13 @@ V[USB_REDIRECT]=$(get USB_REDIRECT | tr -s ' ,;' ' ' | tr 'A-F' 'a-f' | sed 's/^
 [[ ${V[USB_REDIRECT]} =~ ^([0-9a-f]{4}:[0-9a-f]{4}( [0-9a-f]{4}:[0-9a-f]{4})*)?$ ]] || err "USB_REDIRECT" "$L_BAD_USBLIST"
 V[USB_LOCAL]=$(get USB_LOCAL | tr -s ' ,;' ' ' | tr 'A-F' 'a-f' | sed 's/^ //; s/ $//')
 [[ ${V[USB_LOCAL]} =~ ^([0-9a-f]{4}:[0-9a-f]{4}( [0-9a-f]{4}:[0-9a-f]{4})*)?$ ]] || err "USB_LOCAL" "$L_BAD_USBLIST"
+# the badge readers (sign-in with a badge): their USB ids, as the lists above
+V[BADGE_READER]=$(get BADGE_READER | tr -s ' ,;' ' ' | tr 'A-F' 'a-f' | sed 's/^ //; s/ $//')
+[[ ${V[BADGE_READER]} =~ ^([0-9a-f]{4}:[0-9a-f]{4}( [0-9a-f]{4}:[0-9a-f]{4})*)?$ ]] || err "BADGE_READER" "$L_BAD_USBLIST"
+
+# --- sign-in with a PIN or a badge: the domain controllers whose certificates the device accepts, DNS names
+V[SIGNIN_KDCS]=$(get SIGNIN_KDCS | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
+for t in ${V[SIGNIN_KDCS]}; do nameok "$t" || err "SIGNIN_KDCS" "$L_BAD_SIGNIN_KDCS $t"; done
 
 # --- network
 V[IPADDR]=$(get IPADDR); V[NETMASK]=$(get NETMASK); V[GATEWAY]=$(get GATEWAY)

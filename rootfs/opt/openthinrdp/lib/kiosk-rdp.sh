@@ -164,6 +164,8 @@ connect(){
   # taken again: the alias would pick one of the brokers at random, and the log read as if the first had failed
   # (09/12/2026: attempt 1 on one broker, VM still starting; attempt 2 on the other one, read as a broker fault)
   cfgv auth RDP_AUTH
+  # a sign-in with a certificate (kiosk-signin.sh) is Kerberos only, whatever RDP_AUTH says
+  [ "${SIGNIN_KIND-}" = cert ] && auth=kerberos
   if [ "$auth" != ntlm ]; then
     { read -r pin pinsrv < "$OTR_KRUN/kiosk.brpin"; } 2>/dev/null
     if [ "$pin" = "$3" ] && [ -n "$pinsrv" ]; then srv=$pinsrv; else srv=$(krb_host "$3"); fi
@@ -174,7 +176,8 @@ connect(){
   o=(/v:"$srv" /u:"$1" /p:"$2")
   cfgv v DOMAIN; [ -n "$v" ] && o+=(/d:"$v")
   cfgv v LOAD_BALANCE_INFO; [ -n "$v" ] && o+=(/load-balance-info:"$v")
-  case "$auth" in ntlm) o+=(/auth-pkg-list:"$NTLMPKG") ;; kerberos) o+=(/auth-pkg-list:"$KRBPKG") ;; esac
+  if [ "${SIGNIN_KIND-}" = cert ]; then signin_options
+  else case "$auth" in ntlm) o+=(/auth-pkg-list:"$NTLMPKG") ;; kerberos) o+=(/auth-pkg-list:"$KRBPKG") ;; esac; fi
   cfgv v RDP_CERT; case "$v" in ignore) o+=(/cert:ignore) ;; verify) o+=(/cert:deny) ;; *) o+=(/cert:tofu) ;; esac
   cfgv v RDP_GFX; [ -n "$v" ] && o+=(/gfx:"$v")
   # auto and udp: the server measures the line (/network:auto) and lowers frame rate and quality when the

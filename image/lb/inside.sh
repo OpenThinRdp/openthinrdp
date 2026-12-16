@@ -100,6 +100,10 @@ if [ "$FREERDP_FROM" = openthinrdp ]; then
   . $B/image/freerdp/freerdp.conf
   cp /out/freerdp/$FREERDP_COMMIT/*.deb config/packages.chroot/
   echo freerdp3-x11 >> config/package-lists/openthinrdp-site.list.chroot
+  # the Kerberos and the TPM provider of the sign-in with a PIN or a badge, built with FreeRDP (build-debs.sh)
+  for p in openthinrdp-krb5 tpm2-openssl; do
+    ls /out/freerdp/$FREERDP_COMMIT/${p}_*.deb >/dev/null 2>&1 && echo $p >> config/package-lists/openthinrdp-site.list.chroot
+  done
 fi
 # %q: the password hash is full of "$" and the hook sources this file (with %s the live system got a broken hash)
 printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nFREERDP_FROM=%q\nADMIN_PASSWORD_HASH=%q\n' "$LOCALE" "$TIMEZONE" "$KEYBOARD" "$FREERDP_FROM" "${ADMIN_PASSWORD_HASH:-}" > $C/etc/openthinrdp/build.env

@@ -48,5 +48,7 @@ cd /b
 mkdir -p /out/debug
 for p in freerdp3-x11 freerdp-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3; do cp ${p}_*.deb /out/; done
 for p in freerdp-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3; do cp ${p}-dbgsym_*.deb /out/debug/ 2>/dev/null || true; done
+# the Kerberos of the sign-in with a PIN or a badge (inside-krb5.sh): one more package next to FreeRDP
+bash /inside-krb5.sh
 cd /out && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS
 dpkg-deb -I freerdp-x11_*.deb | grep -E 'Version|Depends'

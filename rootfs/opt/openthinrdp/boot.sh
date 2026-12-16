@@ -5,6 +5,11 @@
 . /opt/openthinrdp/lib/common.sh
 otr_krun     # the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
 mkdir -p "$OTR_LIB" "$OTR_LOG"; touch "$OTR_EVENTS" "$OTR_LOG/session-hang.log"; chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
+# The TPM for signing in with a PIN or a badge (signin-key.sh): FreeRDP of the kiosk uses the key of the person kept
+# there. A device installed before gets the group here; the session of the kiosk has it from its next start.
+if getent group tss >/dev/null && ! id -nG "$OTR_KIOSK_USER" 2>/dev/null | tr ' ' '\n' | grep -qx tss; then
+  usermod -aG tss "$OTR_KIOSK_USER" && ev "sign-in with a PIN or a badge: the $OTR_KIOSK_USER account may use the TPM (group tss), from the next start of its session"
+fi
 
 # A new device (installer, live system) is called "thinclient": it gets a name of its own from the MAC address of
 # its network card, so devices installed from the same image do not report over each other in the management

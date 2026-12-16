@@ -142,6 +142,11 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "WIFI_NETWORKS=$(printf '%s|' "${WP[@]}" | sed 's/|$//; s/|/; /g')"
   SVA=$(cat /sys/class/rtc/rtc0/wakealarm 2>/dev/null)
   echo "NEXT_POWER_ON=$([ -n "$SVA" ] && date -d "@$SVA" '+%a %d/%m %H:%M' || echo none)"
+  # signing in with a PIN or a badge (signin-key.sh status): the TPM, its lockout, the wrong ones in a row, blocked,
+  # and who is enrolled here as ID:KIND:USER (never a secret, never a fingerprint)
+  SST=$("$OTR/signin-key.sh" status 2>/dev/null)
+  for k in tpm lockout fails blocked; do echo "SIGNIN_${k^^}=$(sed -n "s/^$k=//p" <<< "$SST")"; done
+  echo "SIGNIN_PEOPLE=$(sed -n 's/^person=//p' <<< "$SST" | awk '{print $1":"$2":"$3}' | paste -sd' ')"
   # effective settings, for the management tool: CFG_<KEY>=value. Never the Wi-Fi key; the PIN only as
   # "(set)": the folder is readable by many and the hash of a short PIN is reversed in no time
   for k in $(cfg_keys); do

@@ -38,9 +38,11 @@
 &fixed SSH_PQ_ONLY REMOTE_SCREEN REMOTE_CONSENT RDP_CERT RDP_AUTH RDP_EXTRA RDP_GATEWAY RDP_GATEWAY_USE TPM_SECRETS
 &fixed DOT1X EAP_IDENTITY EAP_ANONYMOUS EAP_CA EAP_SERVER_NAME EAP_PASSWORD VPN VPN_SERVER VPN_SERVER_KEY VPN_ADDRESS
 &fixed VPN_ROUTES VPN_DNS USB_MODE USB_REDIRECT USB_LOCAL WEB_BUTTON WEB_URL WEB_ALLOW BROWSER KIOSK_URL ANON_STATS
+&fixed SIGNIN SIGNIN_DESKTOP SIGNIN_LOCK SIGNIN_KDCS SIGNIN_NETBIOS BADGE_READER
 @color       ^#[0-9a-fA-F]{6}$
 @repo        ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$
 @group       ^[A-Za-z0-9._-]{1,64}$
+@netbios     ^[A-Za-z0-9]([A-Za-z0-9-]{0,13}[A-Za-z0-9])?$
 @eapid       ^[A-Za-z0-9._@\\/$ +-]{1,253}$
 
 %onoff       choice off on=yes,true,1,si,sì,attivo,acceso
@@ -76,6 +78,14 @@ WAKE_WAIT           int BAD_WAKE_WAIT 10 600
 SHUTDOWN_SECS       int BAD_SHUTDOWN 0 3600
 SESSION_BAR         onoff
 SESSION_CLOSE_KEY   closekey
+
+[SEC_SIGNIN]
+SIGNIN              choice password pin badge badge-pin=badge+pin
+SIGNIN_DESKTOP      choice station=postazione personal=personale
+SIGNIN_LOCK         int BAD_SIGNIN_LOCK 0 480
+SIGNIN_KDCS         names
+SIGNIN_NETBIOS      netbios? BAD_SIGNIN_NETBIOS
+BADGE_READER        usb
 
 [SEC_USB]
 USB_MODE            choice all auto disks=dischi list=elenco
