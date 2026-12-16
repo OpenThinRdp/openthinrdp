@@ -745,7 +745,10 @@ ErrKioskEmptyAll = 为所有设备设置了网页按钮 = kiosk，但展示页�
 ErrWifiEmptyAll = 为所有设备开启了 Wi-Fi，但网络名称（SSID）为空
 SectionWeb = 网页按钮和展示页
 SectionPower = 开关机时间
-SectionLook = 外观和语言
+SEC_ESSENTIALS = 基本设置
+SEC_DISPLAY = 屏幕和外观
+SEC_VPN = VPN 和远程桌面网关
+SEC_ADVANCED = 高级
 Label_HOSTNAME = 主机名
 Help_HOSTNAME = 字母、数字和连字符，不能全为数字（例如 thinclient21）。设备以新名称上报后，本工具会把其例外移到新文件中。
 Help_DEFAULT_USER = 登录表单中预填的用户名（例如 jdoe 或 EXAMPLE\jdoe）。
@@ -766,7 +769,7 @@ Help_RDP_KEYBOARD = 发送给 Windows 的布局（/kbd:layout），例如 0x0000
 Help_MULTIMON = auto = 连接多台显示器时会话使用所有显示器；off = 仅主显示器。
 Label_DISPLAY_RESOLUTION = 屏幕分辨率
 Help_DISPLAY_RESOLUTION = native = 每台显示器的首选分辨率；或 宽x高（例如 1920x1080），应用到所有支持它的显示器，其余显示器保持自己的分辨率。自 0.3.2 起。
-Label_DISPLAY_SCALE = 屏幕缩放
+Label_DISPLAY_SCALE = 屏幕缩放（%）
 Help_DISPLAY_SCALE = 设备上、网页中和远程桌面中文字与按钮的大小（Windows 将其作为显示缩放）。auto = 4K 显示器上 200，其余 100。自 0.3.2 起。
 Label_DISPLAY_MAX_BPC = 每色位数
 Help_DISPLAY_MAX_BPC = 每台显示器线缆上每种颜色的最大位数（显卡驱动的 "max bpc"）。8 = 适用于所有显示器和转接器，远程桌面从不发送更多；auto = 由驱动选择，下次启动起生效；或 10、12、16。自 0.4.5 起。
@@ -778,8 +781,12 @@ Label_SCREENS_BUTTON = “屏幕”按钮
 Help_SCREENS_BUTTON = on = 连接两台或更多显示器时，登录界面有“屏幕”按钮：任何人都可在此选择主屏幕及其顺序，无需 PIN。off = 仅在设置中。
 Label_RDP_EXTRA = FreeRDP 附加选项
 Help_RDP_EXTRA = 按原样附加到 xfreerdp3（高级）。只能有字母、数字、空格和 / : + , . _ = # -。
-Label_SESSION_THRESHOLD = 会话阈值（秒）
-Help_SESSION_THRESHOLD = 5-120：从登录起在此秒数内结束的会话算一次失败尝试并被重试。
+Label_SESSION_THRESHOLD = 会话阈值（秒），已不再使用
+Help_SESSION_THRESHOLD = 自 0.3.7 起不再使用：会话的桌面出现在屏幕上即算已打开。仍被接受，以便旧设置保持有效；可以删除。
+Label_NETMODE = 地址：DHCP 或静态
+Label_POWER_ON_DAYS = 开机日（1 = 星期一 … 7 = 星期日）
+Label_UPDATE_HOURS = 更新时段（从-到）
+Label_MGMT_SHARE = 设备的管理文件夹
 Help_SHUTDOWN_SECS = 用户断开连接后多少秒关机（0 = 从不，最大 3600）。
 Help_SESSION_BAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（会话仍在电脑上保持打开，与“断开连接”相同）。关闭：用户从 Windows 退出会话（开始 > 用户 > 断开连接或注销）。需要 OpenThinRDP 0.3.6。
 Help_SESSION_CLOSE_KEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键；这些按键不会发送给 Windows。留空 = 无。需要 OpenThinRDP 0.3.6。

@@ -745,7 +745,10 @@ ErrKioskEmptyAll = Pulsante web = kiosk per tutte le postazioni con la pagina ki
 ErrWifiEmptyAll = Wi-Fi on per tutte le postazioni con il nome della rete (SSID) vuoto
 SectionWeb = Pulsante web e pagina kiosk
 SectionPower = Accensione e spegnimento
-SectionLook = Aspetto e lingua
+SEC_ESSENTIALS = Essenziali
+SEC_DISPLAY = Schermo e aspetto
+SEC_VPN = VPN e RD Gateway
+SEC_ADVANCED = Avanzate
 Label_HOSTNAME = Nome macchina
 Help_HOSTNAME = Lettere, cifre e trattino, non solo cifre (es. thinclient21). Quando la postazione invia lo stato col nome nuovo, questo programma sposta le sue eccezioni nel file nuovo.
 Help_DEFAULT_USER = Utente proposto nel form di accesso (es. mrossi o ESEMPIO\mrossi).
@@ -766,7 +769,7 @@ Help_RDP_KEYBOARD = Layout inviato a Windows (/kbd:layout), es. 0x00000410. Vuot
 Help_MULTIMON = auto = la sessione usa tutti i monitor quando ne è collegato più di uno; off = solo il monitor principale.
 Label_DISPLAY_RESOLUTION = Risoluzione dello schermo
 Help_DISPLAY_RESOLUTION = native = quella preferita da ogni monitor; oppure LARGHEZZAxALTEZZA (es. 1920x1080) su ogni monitor che la offre, gli altri tengono la loro. Dalla 0.3.2.
-Label_DISPLAY_SCALE = Scala dello schermo
+Label_DISPLAY_SCALE = Scala dello schermo (%)
 Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sul dispositivo, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). auto = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
 Label_DISPLAY_MAX_BPC = Bit per colore
 Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). 8 = va bene con ogni monitor e adattatore, e il desktop remoto non ne manda mai di più; auto = quelli che sceglie il driver, dal prossimo avvio; oppure 10, 12, 16. Dalla 0.4.5.
@@ -778,8 +781,12 @@ Label_SCREENS_BUTTON = Pulsante Schermi
 Help_SCREENS_BUTTON = on = con due monitor o più la pagina di accesso ha il pulsante Schermi: chiunque può scegliere lì lo schermo principale e il loro ordine, senza PIN. off = solo dalle impostazioni.
 Label_RDP_EXTRA = Opzioni FreeRDP aggiuntive
 Help_RDP_EXTRA = Aggiunte così come sono a xfreerdp3 (avanzato). Solo lettere, cifre, spazio e / : + , . _ = # -
-Label_SESSION_THRESHOLD = Soglia sessione (s)
-Help_SESSION_THRESHOLD = 5-120: una sessione che finisce entro questi secondi dall'accesso conta come tentativo fallito e viene ritentata.
+Label_SESSION_THRESHOLD = Soglia sessione (s), non più usata
+Help_SESSION_THRESHOLD = Non più usata dalla 0.3.7: una sessione conta come aperta quando il suo desktop è comparso sullo schermo. Accettata perché le impostazioni vecchie restino valide; si può togliere.
+Label_NETMODE = Indirizzo: DHCP o statico
+Label_POWER_ON_DAYS = Giorni di accensione (1 = lunedì … 7 = domenica)
+Label_UPDATE_HOURS = Orari degli aggiornamenti (da-a)
+Label_MGMT_SHARE = Cartella di gestione delle postazioni
 Help_SHUTDOWN_SECS = Secondi prima di spegnere dopo la disconnessione dell'utente (0 = mai, max 3600).
 Help_SESSION_BAR = La barra di FreeRDP in alto nella sessione, con un pulsante che la chiude (la sessione resta aperta sul computer, come con Disconnetti). Spenta: dalla sessione si esce da Windows (Start > utente > Disconnetti o Esci). Serve OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Una combinazione di tasti che chiude la sessione allo stesso modo, ad esempio Ctrl+Alt+Q: Ctrl, Alt o Win (e Maiusc) con un tasto; i tasti non arrivano a Windows. Vuoto = nessuna. Serve OpenThinRDP 0.3.6.

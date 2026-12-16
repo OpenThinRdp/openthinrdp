@@ -745,7 +745,10 @@ ErrKioskEmptyAll = Bouton Web = kiosk pour tous les appareils avec une page kios
 ErrWifiEmptyAll = Wi-Fi activé pour tous les appareils avec un nom de réseau (SSID) vide
 SectionWeb = Bouton Web et page kiosque
 SectionPower = Démarrage et arrêt programmés
-SectionLook = Apparence et langue
+SEC_ESSENTIALS = L'essentiel
+SEC_DISPLAY = Écran et apparence
+SEC_VPN = VPN et passerelle RD
+SEC_ADVANCED = Avancé
 Label_HOSTNAME = Nom d'hôte
 Help_HOSTNAME = Lettres, chiffres et tiret, pas uniquement des chiffres (ex. thinclient21). Lorsque l'appareil envoie son état sous le nouveau nom, cet outil déplace ses exceptions vers le nouveau fichier.
 Help_DEFAULT_USER = Nom d'utilisateur prérempli dans le formulaire de connexion (ex. jdoe ou EXAMPLE\jdoe).
@@ -766,7 +769,7 @@ Help_RDP_KEYBOARD = Disposition envoyée à Windows (/kbd:layout), ex. 0x0000040
 Help_MULTIMON = auto = la session utilise tous les moniteurs lorsque plusieurs sont connectés ; off = uniquement le moniteur principal.
 Label_DISPLAY_RESOLUTION = Résolution de l'écran
 Help_DISPLAY_RESOLUTION = native = la résolution préférée de chaque moniteur ; ou LARGEURxHAUTEUR (ex. 1920x1080) sur chaque moniteur qui la propose, les autres conservent la leur. Depuis la 0.3.2.
-Label_DISPLAY_SCALE = Mise à l'échelle de l'écran
+Label_DISPLAY_SCALE = Mise à l'échelle de l'écran (%)
 Help_DISPLAY_SCALE = Taille du texte et des boutons sur l'appareil, sur la page Web et dans le bureau distant (Windows la reçoit comme mise à l'échelle de l'affichage). auto = 200 sur un moniteur 4K, 100 sinon. Depuis la 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits par couleur
 Help_DISPLAY_MAX_BPC = Maximum de bits par couleur sur le câble de chaque moniteur (le « max bpc » du pilote vidéo). 8 = fonctionne avec tout moniteur et adaptateur, et le bureau à distance n'en envoie jamais plus ; auto = ce que choisit le pilote, au prochain démarrage ; ou 10, 12, 16. Depuis 0.4.5.
@@ -778,8 +781,12 @@ Label_SCREENS_BUTTON = Bouton Écrans
 Help_SCREENS_BUTTON = on = avec deux moniteurs ou plus, l'écran de connexion a un bouton Écrans : chacun peut y choisir l'écran principal et leur ordre, sans code PIN. off = seulement depuis les paramètres.
 Label_RDP_EXTRA = Options FreeRDP supplémentaires
 Help_RDP_EXTRA = Ajoutées telles quelles à xfreerdp3 (avancé). Lettres, chiffres, espace et / : + , . _ = # - uniquement.
-Label_SESSION_THRESHOLD = Seuil de session (s)
-Help_SESSION_THRESHOLD = 5-120 : une session qui se termine dans ce délai en secondes après la connexion compte comme une tentative échouée et est relancée.
+Label_SESSION_THRESHOLD = Seuil de session (s), plus utilisé
+Help_SESSION_THRESHOLD = Plus utilisé depuis 0.3.7 : une session compte comme ouverte dès que son bureau est apparu à l'écran. Accepté pour que les anciens réglages restent valides ; peut être retiré.
+Label_NETMODE = Adresse : DHCP ou statique
+Label_POWER_ON_DAYS = Jours d'allumage (1 = lundi … 7 = dimanche)
+Label_UPDATE_HOURS = Heures des mises à jour (de-à)
+Label_MGMT_SHARE = Dossier de gestion des postes
 Help_SHUTDOWN_SECS = Délai en secondes avant extinction après la déconnexion de l'utilisateur (0 = jamais, max. 3600).
 Help_SESSION_BAR = Barre FreeRDP en haut de la session, avec un bouton permettant de la fermer (la session reste ouverte sur l'ordinateur, comme avec Déconnecter). Off : on quitte la session depuis Windows (Démarrer > utilisateur > Déconnecter ou Se déconnecter). Nécessite OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Une combinaison de touches qui ferme la session de la même façon, ex. Ctrl+Alt+Q : Ctrl, Alt ou Win (et Shift) avec une touche ; les touches ne sont pas transmises à Windows. Vide = aucun. Nécessite OpenThinRDP 0.3.6.

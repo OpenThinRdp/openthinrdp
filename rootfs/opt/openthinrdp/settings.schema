@@ -2,7 +2,8 @@
 # so the two check a value the same way. The defaults are in defaults.conf; docs/configuration.md describes each key.
 #
 #   @name REGEX                     a pattern (bash ERE and .NET read it the same; case-sensitive)
-#   [TITLE]                         where the manager shows the keys that follow, under the text TITLE ([-] = not shown)
+#   [TITLE]                         where the manager shows the keys that follow, under the text TITLE, a group that
+#                                   folds (the first one open); [-] = not shown
 #   %kind choice ...                a kind of choice used by several keys (below: onoff)
 #   &list KEY KEY ...               a list of keys (several lines add up); &fixed: the keys that decide who controls the
 #                                   device, never changed from its settings page while it follows a management folder,
@@ -47,7 +48,7 @@
 
 %onoff       choice off on=yes,true,1,si,sì,attivo,acceso
 
-[SEC_REMOTE]
+[SEC_ESSENTIALS]
 SETUP               choice - domain=dominio workgroup=gruppo,nodomain
 HOSTNAME            host
 DEFAULT_USER        user? BAD_USER
@@ -55,13 +56,15 @@ BROKER              hostport
 BROKER_FALLBACK     hostports
 DOMAIN              name? BAD_DOMAIN
 LOAD_BALANCE_INFO   collection BAD_COLLECTION
-TRANSPORT           choice auto udp tcp
-RDP_AUTH            choice negotiate kerberos ntlm
-RDP_CERT            choice tofu ignore verify
-RDP_GATEWAY         hostport
-RDP_GATEWAY_USE     choice always detect=rileva,auto
-RDP_GFX             gfx BAD_GFX
-RDP_KEYBOARD        rdpkbd BAD_RDPKBD
+LANGUAGE            lang
+KEYBOARD            kbd? BAD_KEYBOARD
+TIMEZONE            tz
+TITLE               text BAD_TITLE
+SUPPORT_TEXT        text BAD_SUPPORT
+REMEMBER_PASSWORD   onoff
+SHUTDOWN_SECS       int BAD_SHUTDOWN 0 3600
+
+[SEC_DISPLAY]
 MULTIMON            choice auto off=no,0
 DISPLAY_RESOLUTION  resolution
 DISPLAY_SCALE       choice! auto 100 125 150 175 200
@@ -69,15 +72,17 @@ DISPLAY_MAX_BPC     choice 8 auto 10 12 16
 DISPLAY_PRIMARY     choice auto 1 2 3 4 5 6 7 8
 DISPLAY_ORDER       order? BAD_ORDER
 SCREENS_BUTTON      onoff
-RDP_EXTRA           extra BAD_EXTRA
-SESSION_THRESHOLD   int BAD_THRESHOLD 5 120
-CONNECTIONS         hostports
-REMEMBER_PASSWORD   onoff
-WAKE_MAC            mac
-WAKE_WAIT           int BAD_WAKE_WAIT 10 600
-SHUTDOWN_SECS       int BAD_SHUTDOWN 0 3600
-SESSION_BAR         onoff
-SESSION_CLOSE_KEY   closekey
+LOGO                logo BAD_LOGO
+BG_TOP              color
+BG_BOTTOM           color
+
+[SEC_USB]
+USB_MODE            choice all auto disks=dischi list=elenco
+USB_REDIRECT        usb
+USB_LOCAL           usb
+CAMERA_H264         onoff
+CAMERA_HWACCEL      onoff
+CAMERA_MAX          choice! auto 720p=720,hd 1080p=1080,fhd,fullhd max=massima,maximum
 
 [SEC_SIGNIN]
 SIGNIN              choice password pin badge badge-pin=badge+pin
@@ -88,14 +93,6 @@ SIGNIN_KDCS         names
 SIGNIN_NETBIOS      netbios? BAD_SIGNIN_NETBIOS
 BADGE_READER        usb
 
-[SEC_USB]
-USB_MODE            choice all auto disks=dischi list=elenco
-USB_REDIRECT        usb
-USB_LOCAL           usb
-CAMERA_H264         onoff
-CAMERA_HWACCEL      onoff
-CAMERA_MAX          choice! auto 720p=720,hd 1080p=1080,fhd,fullhd max=massima,maximum
-
 [SEC_NETWORK]
 NETMODE             choice dhcp static=statico
 IPADDR              ip
@@ -104,14 +101,13 @@ GATEWAY             ip
 DNS1                ip
 DNS2                ip
 NTP                 names
-REPORT_INTERVAL     interval
-TIMEZONE            tz
-VPN                 choice off wireguard=wg openvpn=ovpn tailscale=ts
-VPN_SERVER          hostport
-VPN_SERVER_KEY      wgkey
-VPN_ADDRESS         cidr
-VPN_ROUTES          cidrs
-VPN_DNS             ips
+DOT1X               choice off peap tls=eap-tls
+EAP_IDENTITY        eapid? BAD_EAP_IDENTITY
+EAP_ANONYMOUS       eapid? BAD_EAP_ANONYMOUS
+EAP_CA              eapca
+EAP_SERVER_NAME     dnsnames
+
+[F_WIFI]
 WIFI                onoff
 WIFI_SSID           ssid
 WIFI_COUNTRY        country
@@ -123,31 +119,38 @@ WIFI_SSID_3         ssid
 WIFI_PSK_3          psk
 WIFI_SSID_4         ssid
 WIFI_PSK_4          psk
-DOT1X               choice off peap tls=eap-tls
-EAP_IDENTITY        eapid? BAD_EAP_IDENTITY
-EAP_ANONYMOUS       eapid? BAD_EAP_ANONYMOUS
-EAP_CA              eapca
-EAP_SERVER_NAME     dnsnames
 
-[SEC_MGMT]
-MGMT_SHARE          share? BAD_SHARE
-MGMT_USER           user? BAD_MGMT_USER
-SECURITY_UPDATES    onoff
-LIVE_PERSISTENCE    onoff
+[SEC_VPN]
+VPN                 choice off wireguard=wg openvpn=ovpn tailscale=ts
+VPN_SERVER          hostport
+VPN_SERVER_KEY      wgkey
+VPN_ADDRESS         cidr
+VPN_ROUTES          cidrs
+VPN_DNS             ips
+RDP_GATEWAY         hostport
+RDP_GATEWAY_USE     choice always detect=rileva,auto
+
+[SetTabSecurity]
+RDP_CERT            choice tofu ignore verify
+RDP_AUTH            choice negotiate kerberos ntlm
+SETTINGS_PIN_SHA256 pin
 TPM_SECRETS         onoff
-UPDATE_FROM         choice github share=cartella,folder off=no,none,nessuno
-UPDATE_GITHUB       repo BAD_UPDATE_GITHUB
-UPDATE_KEY          choice any site=sito
-UPDATE_TO           updateto
-UPDATE_CHANNEL      choice stable beta
-UPDATE_MAJOR        major
-UPDATE_HOURS        hours
-CONFIG_SIGNED       choice off required=on,yes,obbligatoria,richiesta
-SIGN_PQ             choice auto required=on,yes,obbligatoria,richiesta,erforderlich,requis
 SSH                 onoff
 SSH_PQ_ONLY         onoff
 REMOTE_SCREEN       onoff
 REMOTE_CONSENT      choice off ask=chiedi,vraag,on,yes
+CONFIG_SIGNED       choice off required=on,yes,obbligatoria,richiesta
+SIGN_PQ             choice auto required=on,yes,obbligatoria,richiesta,erforderlich,requis
+
+[NavUpdates]
+SECURITY_UPDATES    onoff
+UPDATE_FROM         choice github share=cartella,folder off=no,none,nessuno
+UPDATE_TO           updateto
+UPDATE_MAJOR        major
+UPDATE_HOURS        hours
+UPDATE_CHANNEL      choice stable beta
+UPDATE_KEY          choice any site=sito
+UPDATE_GITHUB       repo BAD_UPDATE_GITHUB
 
 [SectionWeb]
 WEB_BUTTON          choice none app=portale,portal browser=chrome,chromium kiosk
@@ -163,16 +166,22 @@ POWER_ON_TIME       time? BAD_POWERON
 POWER_OFF_TIME      time? BAD_POWEROFF
 POWER_ON_DAYS       days
 
-[SectionLook]
-LANGUAGE            lang
-KEYBOARD            kbd? BAD_KEYBOARD
-TITLE               text BAD_TITLE
-LOGO                logo BAD_LOGO
-BG_TOP              color
-BG_BOTTOM           color
-SUPPORT_TEXT        text BAD_SUPPORT
-SETTINGS_PIN_SHA256 pin
+[SEC_ADVANCED]
+TRANSPORT           choice auto udp tcp
+RDP_GFX             gfx BAD_GFX
+RDP_KEYBOARD        rdpkbd BAD_RDPKBD
+RDP_EXTRA           extra BAD_EXTRA
+SESSION_BAR         onoff
+SESSION_CLOSE_KEY   closekey
+CONNECTIONS         hostports
+WAKE_MAC            mac
+WAKE_WAIT           int BAD_WAKE_WAIT 10 600
+MGMT_SHARE          share? BAD_SHARE
+MGMT_USER           user? BAD_MGMT_USER
+REPORT_INTERVAL     interval
+LIVE_PERSISTENCE    onoff
 ANON_STATS          choice! full errors=errori,error,errors-only,fouten off=no,0,false,disattivato,spento,uit
+SESSION_THRESHOLD   int BAD_THRESHOLD 5 120
 
 [-]
 DEVICE_GROUP        group? BAD_GROUP
