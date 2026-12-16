@@ -72,7 +72,7 @@ T_UDP = Als Transport ist nur UDP eingestellt, und UDP kommt nicht durch\n(Firew
 C_INVALID = Benutzername oder Kennwort ungültig
 SPIN = PIN
 SBADGE = Ausweis
-SBADGE_SHOW = Halten Sie Ihren Ausweis an das Lesegerät
+SBADGE_SHOW = Halten Sie Ihren Ausweis oder Ihre QR-Karte an das Lesegerät
 SBADGE_THEN_PIN = Ausweis gelesen: Geben Sie jetzt Ihre PIN ein
 SIGNIN_WRONG = PIN oder Ausweis ungültig.
 SIGNIN_WAIT = Zu viele Fehlversuche: Versuchen Sie es in %s erneut.
@@ -782,7 +782,7 @@ Help_SHUTDOWN_SECS = Sekunden bis zum Ausschalten, nachdem der Benutzer die Verb
 Help_SESSION_BAR = Die Leiste von FreeRDP oben in der Sitzung, mit einer Schaltfläche zum Schließen (die Sitzung bleibt auf dem Computer offen, wie bei Trennen). Aus: Die Benutzer verlassen die Sitzung über Windows (Start > Benutzer > Trennen oder Abmelden). Braucht OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Eine Tastenkombination, die die Sitzung auf dieselbe Weise schließt, z. B. Strg+Alt+Q: Strg, Alt oder Win (und Umschalt) mit einer Taste; die Tasten werden nicht an Windows gesendet. Leer = keine. Braucht OpenThinRDP 0.3.6.
 Label_SIGNIN = Anmelden mit
-Help_SIGNIN = password = wie immer; pin = die PIN der Person; badge = der Ausweis der Person am Lesegerät; badge-pin = der Ausweis, dann die PIN. Personen werden auf der Seite Zugang registriert; ein Gerät ohne TPM 2.0 meldet sich mit dem Kennwort an. Erfordert OpenThinRDP 0.5.0.
+Help_SIGNIN = password = wie immer; pin = die PIN der Person; badge = der Ausweis oder die QR-Karte der Person am Lesegerät; badge-pin = der Ausweis oder die QR-Karte, dann die PIN. Personen werden auf der Seite Zugang des Managers registriert; ein Gerät ohne TPM 2.0 meldet sich mit dem Kennwort an. Erfordert OpenThinRDP 0.5.0.
 Label_SIGNIN_DESKTOP = Desktop, der sich öffnet
 Help_SIGNIN_DESKTOP = station = der Desktop des Geräts (sein Windows-Benutzer ist der Standardbenutzer, angezeigt und nicht änderbar): Jede berechtigte Person öffnet ihn mit ihrer eigenen PIN oder ihrem Ausweis; personal = der Desktop der Person, die ihren Benutzernamen eingibt (beim Ausweis allein nennt ihn der Ausweis).
 Label_SIGNIN_LOCK = Sitzung verlassen nach (Minuten)
@@ -4528,7 +4528,9 @@ SgnEditTitle = Person: {0}
 SgnName = Name
 SgnNameHelp = So wie das Zugangsprotokoll ihn anzeigt (z. B. Mario Rossi).
 SgnPinHelp = 4 bis 12 Ziffern, auf jedem Gerät der Person gleich. Hier wird eine vorgeschlagen: Geben Sie gern eine andere ein. Nicht 1111 oder 1234.
-SgnBadgeHelp = Die Nummer, die das Lesegerät beim Vorzeigen des Ausweises eingibt (mit einem Lesegerät an diesem PC in dieses Feld lesen). Leer = kein Ausweis.
+SgnBadgeHelp = Die Nummer, die das Lesegerät beim Vorzeigen des Ausweises eingibt (mit einem Lesegerät an diesem PC in dieses Feld lesen). Leer = kein Ausweis. Für eine QR-Karte: unten anhaken, oder QR-Karte im Menü der Person.
+SgnQrNew = QR-Karte erstellen (sie ersetzt den Ausweis): die Karte zum Drucken kommt nach dem Speichern
+SgnQrCell = QR-Karte
 SgnPlaces = Wo sie sich anmelden darf
 SgnEverywhere = jedes Gerät
 SgnUser = Windows-Benutzer
@@ -4573,8 +4575,8 @@ SgnDelText = Die Person wird aus der Liste und von jedem Gerät entfernt. Das Zu
 SgnColTpm = TPM
 SgnColFails = Fehler in Folge
 SgnColTodo = Zu tun
-SgnMode_badge = Nur Ausweis
-SgnMode_badgepin = Ausweis und PIN
+SgnMode_badge = Nur Ausweis oder QR-Karte
+SgnMode_badgepin = Ausweis oder QR-Karte, und PIN
 SgnModePassword = Kennwort (Personen noch hier registriert)
 SgnDesktopStation = Desktop des Geräts
 SgnDesktopPersonal = Desktop der Person

@@ -72,7 +72,7 @@ T_UDP = The transport is set to UDP only, and UDP does not get through\n(firewal
 C_INVALID = Gebruikersnaam of wachtwoord onjuist
 SPIN = PIN
 SBADGE = Badge
-SBADGE_SHOW = Houd uw badge voor de lezer
+SBADGE_SHOW = Houd uw badge of uw QR-kaart voor de lezer
 SBADGE_THEN_PIN = Badge gelezen: typ nu uw pincode
 SIGNIN_WRONG = Pincode of badge ongeldig.
 SIGNIN_WAIT = Te veel foute pogingen: probeer het over %s opnieuw.
@@ -782,7 +782,7 @@ Help_SHUTDOWN_SECS = Seconds before switching off after the user disconnects (0 
 Help_SESSION_BAR = FreeRDP's bar at the top of the session, with a button that closes it (the session stays open on the computer, as with Disconnect). Off: people leave the session from Windows (Start > user > Disconnect or Sign out). Needs OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = A key combination that closes the session the same way, e.g. Ctrl+Alt+Q: Ctrl, Alt or Win (and Shift) with one key; the keys are not sent to Windows. Empty = none. Needs OpenThinRDP 0.3.6.
 Label_SIGNIN = Inloggen met
-Help_SIGNIN = password = zoals altijd; pin = de pincode van de persoon; badge = de badge van de persoon op de lezer; badge-pin = de badge, daarna de pincode. Personen worden ingeschreven op de pagina Access; een apparaat zonder TPM 2.0 logt in met het wachtwoord. Vereist OpenThinRDP 0.5.0.
+Help_SIGNIN = password = zoals altijd; pin = de pincode van de persoon; badge = de badge of de QR-kaart van de persoon op de lezer; badge-pin = de badge of de QR-kaart, daarna de pincode. Personen worden ingeschreven op de pagina Access van de beheerder; een apparaat zonder TPM 2.0 logt in met het wachtwoord. Vereist OpenThinRDP 0.5.0.
 Label_SIGNIN_DESKTOP = Bureaublad dat opent
 Help_SIGNIN_DESKTOP = station = het bureaublad van het apparaat (de Windows-gebruiker ervan is de standaardgebruiker, getoond en niet te wijzigen): elke toegestane persoon opent het met de eigen pincode of badge; personal = het bureaublad van de persoon, die de eigen gebruikersnaam typt (bij alleen een badge geeft de badge die door).
 Label_SIGNIN_LOCK = Sessie verlaten na (minuten)
@@ -4528,7 +4528,9 @@ SgnEditTitle = Person: {0}
 SgnName = Name
 SgnNameHelp = As the access log shows it (e.g. Mario Rossi).
 SgnPinHelp = 4 to 12 digits, the same on every device of the person. One is made here: write another if you prefer. Not 1111 or 1234.
-SgnBadgeHelp = The number the reader types when the badge is shown (read it with a reader at this PC into this field). Empty = no badge.
+SgnBadgeHelp = The number the reader types when the badge is shown (read it with a reader at this PC into this field). Empty = no badge. For a QR card: tick below, or QR card in the menu of the person.
+SgnQrNew = Make a QR card (it takes the place of the badge): the card to print comes after saving
+SgnQrCell = QR card
 SgnPlaces = Where they may sign in
 SgnEverywhere = every device
 SgnUser = Windows user
@@ -4573,8 +4575,8 @@ SgnDelText = The person is removed from the list and from every device. The acce
 SgnColTpm = TPM
 SgnColFails = Wrong in a row
 SgnColTodo = To do
-SgnMode_badge = Badge alone
-SgnMode_badgepin = Badge and PIN
+SgnMode_badge = Badge or QR card alone
+SgnMode_badgepin = Badge or QR card, and PIN
 SgnModePassword = password (people still kept here)
 SgnDesktopStation = desktop of the station
 SgnDesktopPersonal = desktop of the person

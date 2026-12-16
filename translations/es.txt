@@ -72,7 +72,7 @@ T_UDP = El transporte está configurado como solo UDP, y UDP no pasa\n(firewall,
 C_INVALID = Nombre de usuario o contraseña no válidos
 SPIN = PIN
 SBADGE = Tarjeta
-SBADGE_SHOW = Acerque su tarjeta al lector
+SBADGE_SHOW = Acerque su tarjeta o su tarjeta QR al lector
 SBADGE_THEN_PIN = Tarjeta leída: ahora escriba su PIN
 SIGNIN_WRONG = PIN o tarjeta no válidos.
 SIGNIN_WAIT = Demasiados intentos fallidos: vuelva a intentarlo en %s.
@@ -782,7 +782,7 @@ Help_SHUTDOWN_SECS = Segundos antes de apagarse cuando el usuario se desconecta 
 Help_SESSION_BAR = La barra de FreeRDP en la parte superior de la sesión, con un botón que la cierra (la sesión sigue abierta en el equipo, como con Desconectar). Desactivada: los usuarios salen de la sesión desde Windows (Inicio > usuario > Desconectar o Cerrar sesión). Requiere OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Una combinación de teclas que cierra la sesión de la misma forma, p. ej., Ctrl+Alt+Q: Ctrl, Alt o Win (y Mayús) con una tecla; las teclas no se envían a Windows. Vacío = ninguna. Requiere OpenThinRDP 0.3.6.
 Label_SIGNIN = Iniciar sesión con
-Help_SIGNIN = password = como siempre; pin = el PIN de la persona; badge = la tarjeta de la persona en el lector; badge-pin = la tarjeta y luego el PIN. Las personas se inscriben en la página Acceso; un dispositivo sin TPM 2.0 inicia sesión con la contraseña. Requiere OpenThinRDP 0.5.0.
+Help_SIGNIN = password = como siempre; pin = el PIN de la persona; badge = la tarjeta o la tarjeta QR de la persona en el lector; badge-pin = la tarjeta o la tarjeta QR y luego el PIN. Las personas se inscriben en la página Acceso del gestor; un dispositivo sin TPM 2.0 inicia sesión con la contraseña. Requiere OpenThinRDP 0.5.0.
 Label_SIGNIN_DESKTOP = Escritorio que se abre
 Help_SIGNIN_DESKTOP = station = el escritorio del dispositivo (su usuario de Windows es el usuario predeterminado, que se muestra y no se cambia): cada persona autorizada lo abre con su propio PIN o tarjeta; personal = el escritorio de la persona, que escribe su nombre de usuario (con la tarjeta sola lo indica la tarjeta).
 Label_SIGNIN_LOCK = Dejar la sesión después de (minutos)
@@ -4528,7 +4528,9 @@ SgnEditTitle = Persona: {0}
 SgnName = Nombre
 SgnNameHelp = Como lo muestra el registro de accesos (p. ej. Mario Rossi).
 SgnPinHelp = De 4 a 12 cifras, el mismo en todos los dispositivos de la persona. Aquí se propone uno: escriba otro si lo prefiere. No 1111 ni 1234.
-SgnBadgeHelp = El número que escribe el lector al mostrar la tarjeta (léala con un lector conectado a este PC dentro de este campo). Vacío = sin tarjeta.
+SgnBadgeHelp = El número que escribe el lector al mostrar la tarjeta (léala con un lector conectado a este PC dentro de este campo). Vacío = sin tarjeta. Para una tarjeta QR: marque abajo, o Tarjeta QR en el menú de la persona.
+SgnQrNew = Crear una tarjeta QR (ocupa el lugar de la tarjeta): la tarjeta para imprimir llega después de guardar
+SgnQrCell = tarjeta QR
 SgnPlaces = Dónde puede iniciar sesión
 SgnEverywhere = todos los dispositivos
 SgnUser = Usuario de Windows
@@ -4573,8 +4575,8 @@ SgnDelText = La persona se quita de la lista y de todos los dispositivos. El reg
 SgnColTpm = TPM
 SgnColFails = Fallos seguidos
 SgnColTodo = Pendiente
-SgnMode_badge = Solo tarjeta
-SgnMode_badgepin = Tarjeta y PIN
+SgnMode_badge = Solo tarjeta o tarjeta QR
+SgnMode_badgepin = Tarjeta o tarjeta QR, y PIN
 SgnModePassword = contraseña (con personas aún inscritas aquí)
 SgnDesktopStation = escritorio del dispositivo
 SgnDesktopPersonal = escritorio de la persona

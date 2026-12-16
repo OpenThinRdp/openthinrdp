@@ -72,7 +72,7 @@ T_UDP = 传输方式设为仅 UDP，而 UDP 无法通过\n（防火墙、VPN 或
 C_INVALID = 用户名或密码错误
 SPIN = PIN
 SBADGE = 工卡
-SBADGE_SHOW = 请将工卡靠近读卡器
+SBADGE_SHOW = 请将工卡或二维码卡靠近读卡器
 SBADGE_THEN_PIN = 已读取工卡：请输入您的 PIN
 SIGNIN_WRONG = PIN 或工卡无效。
 SIGNIN_WAIT = 错误次数过多：请在 %s 后重试。
@@ -782,7 +782,7 @@ Help_SHUTDOWN_SECS = 用户断开连接后多少秒关机（0 = 从不，最大 
 Help_SESSION_BAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（会话仍在电脑上保持打开，与“断开连接”相同）。关闭：用户从 Windows 退出会话（开始 > 用户 > 断开连接或注销）。需要 OpenThinRDP 0.3.6。
 Help_SESSION_CLOSE_KEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键；这些按键不会发送给 Windows。留空 = 无。需要 OpenThinRDP 0.3.6。
 Label_SIGNIN = 登录方式
-Help_SIGNIN = password = 照常使用密码；pin = 本人的 PIN；badge = 本人在读卡器上刷工卡；badge-pin = 先刷工卡，再输入 PIN。人员在“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。
+Help_SIGNIN = password = 照常使用密码；pin = 本人的 PIN；badge = 本人在读卡器上刷工卡或二维码卡；badge-pin = 先刷工卡或二维码卡，再输入 PIN。人员在管理器的“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。
 Label_SIGNIN_DESKTOP = 打开的桌面
 Help_SIGNIN_DESKTOP = station = 设备的桌面（其 Windows 用户为默认用户，显示但不可更改）：每位获准的人员用自己的 PIN 或工卡打开它；personal = 人员自己的桌面，需输入自己的用户名（仅用工卡时由工卡提供）。
 Label_SIGNIN_LOCK = 离开会话前的时间（分钟）
@@ -4527,7 +4527,9 @@ SgnEditTitle = 人员：{0}
 SgnName = 姓名
 SgnNameHelp = 按访问日志中显示的方式填写（例如 Mario Rossi）。
 SgnPinHelp = 4 到 12 位数字，此人在所有设备上相同。这里已生成一个：如果愿意可以改写为其他的。不能是 1111 或 1234。
-SgnBadgeHelp = 刷工卡时读卡器输入的号码（用连接到本电脑的读卡器读入此字段）。留空 = 无工卡。
+SgnBadgeHelp = 刷工卡时读卡器输入的号码（用连接到本电脑的读卡器读入此字段）。留空 = 无工卡。二维码卡：勾选下方选项，或在人员菜单中选择“二维码卡”。
+SgnQrNew = 创建二维码卡（取代工卡）：保存后生成要打印的卡
+SgnQrCell = 二维码卡
 SgnPlaces = 可登录的位置
 SgnEverywhere = 所有设备
 SgnUser = Windows 用户
@@ -4572,8 +4574,8 @@ SgnDelText = 此人将从列表和所有设备中删除。访问日志会保留�
 SgnColTpm = TPM
 SgnColFails = 连续错误
 SgnColTodo = 待办
-SgnMode_badge = 仅工卡
-SgnMode_badgepin = 工卡和 PIN
+SgnMode_badge = 仅工卡或二维码卡
+SgnMode_badgepin = 工卡或二维码卡，加 PIN
 SgnModePassword = 密码（此处仍有已注册的人员）
 SgnDesktopStation = 设备的桌面
 SgnDesktopPersonal = 人员本人的桌面

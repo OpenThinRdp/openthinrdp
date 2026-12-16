@@ -72,7 +72,7 @@ T_UDP = Il trasporto è impostato su solo UDP e l'UDP non passa\n(firewall, VPN 
 C_INVALID = Utente o password non validi
 SPIN = PIN
 SBADGE = Badge
-SBADGE_SHOW = Avvicina il badge al lettore
+SBADGE_SHOW = Avvicina il badge o la tessera QR al lettore
 SBADGE_THEN_PIN = Badge letto: ora scrivi il tuo PIN
 SIGNIN_WRONG = PIN o badge non valido.
 SIGNIN_WAIT = Troppi tentativi sbagliati: riprova fra %s.
@@ -782,7 +782,7 @@ Help_SHUTDOWN_SECS = Secondi prima di spegnere dopo la disconnessione dell'utent
 Help_SESSION_BAR = La barra di FreeRDP in alto nella sessione, con un pulsante che la chiude (la sessione resta aperta sul computer, come con Disconnetti). Spenta: dalla sessione si esce da Windows (Start > utente > Disconnetti o Esci). Serve OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Una combinazione di tasti che chiude la sessione allo stesso modo, ad esempio Ctrl+Alt+Q: Ctrl, Alt o Win (e Maiusc) con un tasto; i tasti non arrivano a Windows. Vuoto = nessuna. Serve OpenThinRDP 0.3.6.
 Label_SIGNIN = Accesso con
-Help_SIGNIN = password = come sempre; pin = il PIN della persona; badge = il badge della persona sul lettore; badge-pin = il badge, poi il PIN. Le persone si iscrivono nella pagina Accessi; un dispositivo senza TPM 2.0 entra con la password. Serve OpenThinRDP 0.5.0.
+Help_SIGNIN = password = come sempre; pin = il PIN della persona; badge = il badge o la tessera QR della persona sul lettore; badge-pin = il badge o la tessera QR, poi il PIN. Le persone si iscrivono nella pagina Accesso del gestore; un dispositivo senza TPM 2.0 entra con la password. Serve OpenThinRDP 0.5.0.
 Label_SIGNIN_DESKTOP = Desktop che si apre
 Help_SIGNIN_DESKTOP = station = il desktop della postazione (il suo utente Windows è l'utente predefinito, mostrato e non modificabile): ogni persona abilitata lo apre con il proprio PIN o badge; personal = il desktop della persona, che scrive il suo nome utente (col solo badge lo dice il badge).
 Label_SIGNIN_LOCK = Lascia la sessione dopo (minuti)
@@ -4528,7 +4528,9 @@ SgnEditTitle = Persona: {0}
 SgnName = Nome
 SgnNameHelp = Come lo mostra il registro degli accessi (es. Mario Rossi).
 SgnPinHelp = Da 4 a 12 cifre, lo stesso su tutte le postazioni della persona. Qui ne viene proposto uno: scrivine un altro se preferisci. Non 1111 o 1234.
-SgnBadgeHelp = Il numero che il lettore scrive quando si appoggia il badge (leggilo con un lettore collegato a questo PC, dentro questo campo). Vuoto = niente badge.
+SgnBadgeHelp = Il numero che il lettore scrive quando si appoggia il badge (leggilo con un lettore collegato a questo PC, dentro questo campo). Vuoto = niente badge. Per una tessera QR: spunta qui sotto, o Tessera QR nel menu della persona.
+SgnQrNew = Crea una tessera QR (prende il posto del badge): la tessera da stampare arriva dopo il salvataggio
+SgnQrCell = tessera QR
 SgnPlaces = Dove può entrare
 SgnEverywhere = tutte le postazioni
 SgnUser = Utente Windows
@@ -4573,8 +4575,8 @@ SgnDelText = La persona viene tolta dall'elenco e da tutte le postazioni. Il reg
 SgnColTpm = TPM
 SgnColFails = Errori di fila
 SgnColTodo = Da fare
-SgnMode_badge = Solo badge
-SgnMode_badgepin = Badge e PIN
+SgnMode_badge = Solo badge o tessera QR
+SgnMode_badgepin = Badge o tessera QR, e PIN
 SgnModePassword = password (con persone ancora iscritte)
 SgnDesktopStation = desktop della postazione
 SgnDesktopPersonal = desktop della persona
