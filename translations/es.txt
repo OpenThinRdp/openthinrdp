@@ -74,6 +74,8 @@ SPIN = PIN
 SBADGE = Tarjeta
 SBADGE_SHOW = Acerque su tarjeta o su tarjeta QR al lector
 SBADGE_THEN_PIN = Tarjeta leída: ahora escriba su PIN
+SPASSWORD_INSTEAD = Iniciar sesión con la contraseña de Windows
+SPIN_INSTEAD = Iniciar sesión con el PIN o la tarjeta
 SIGNIN_WRONG = PIN o tarjeta no válidos.
 SIGNIN_WAIT = Demasiados intentos fallidos: vuelva a intentarlo en %s.
 SIGNIN_BLOCKED = Demasiados intentos fallidos: este dispositivo ya no acepta PIN ni tarjetas. Llame al administrador.
@@ -783,6 +785,8 @@ Help_SESSION_BAR = La barra de FreeRDP en la parte superior de la sesión, con u
 Help_SESSION_CLOSE_KEY = Una combinación de teclas que cierra la sesión de la misma forma, p. ej., Ctrl+Alt+Q: Ctrl, Alt o Win (y Mayús) con una tecla; las teclas no se envían a Windows. Vacío = ninguna. Requiere OpenThinRDP 0.3.6.
 Label_SIGNIN = Iniciar sesión con
 Help_SIGNIN = password = como siempre; pin = el PIN de la persona; badge = la tarjeta o la tarjeta QR de la persona en el lector; badge-pin = la tarjeta o la tarjeta QR y luego el PIN. Las personas se inscriben en la página Acceso del gestor; un dispositivo sin TPM 2.0 inicia sesión con la contraseña. Requiere OpenThinRDP 0.5.0.
+Label_SIGNIN_PASSWORD = También la contraseña de Windows
+Help_SIGNIN_PASSWORD = Con PIN o tarjeta: un enlace en la pantalla de inicio de sesión pide en su lugar la contraseña de Windows, para un inicio de sesión, cuando el PIN o la tarjeta no funcionan (una persona aún no inscrita, una tarjeta olvidada); queda en el registro de accesos. Evita el límite de PIN erróneos. Desactivado = solo PIN o tarjeta.
 Label_SIGNIN_DESKTOP = Escritorio que se abre
 Help_SIGNIN_DESKTOP = station = el escritorio del dispositivo (su usuario de Windows es el usuario predeterminado, que se muestra y no se cambia): cada persona autorizada lo abre con su propio PIN o tarjeta; personal = el escritorio de la persona, que escribe su nombre de usuario (con la tarjeta sola lo indica la tarjeta).
 Label_SIGNIN_LOCK = Dejar la sesión después de (minutos)
@@ -4716,6 +4720,9 @@ SgnModeTitle = Modo de funcionamiento del sitio
 SgnModeText = ¿La cuenta de Windows de quién abre el PIN o la tarjeta?
 SgnHowTitle = Cómo inician sesión los dispositivos del sitio
 SgnHowText = En lugar de la contraseña de Windows, o con la contraseña como siempre.
+SgnAlsoPwText = Si el PIN o la tarjeta no funcionan:
+SgnAlsoPwNo = Solo PIN o tarjeta (recomendado)
+SgnAlsoPwYes = También la contraseña de Windows, con un enlace en la pantalla de inicio de sesión (evita el límite de PIN erróneos)
 SgnModePasswordOnly = Contraseña de Windows (como siempre)
 SgnPeopleStation = Personas del escritorio del puesto
 SgnPeoplePersonal = Personas con su propio escritorio

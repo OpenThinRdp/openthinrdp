@@ -74,6 +74,8 @@ SPIN = PIN
 SBADGE = Ausweis
 SBADGE_SHOW = Halten Sie Ihren Ausweis oder Ihre QR-Karte an das Lesegerät
 SBADGE_THEN_PIN = Ausweis gelesen: Geben Sie jetzt Ihre PIN ein
+SPASSWORD_INSTEAD = Mit dem Windows-Kennwort anmelden
+SPIN_INSTEAD = Mit PIN oder Ausweis anmelden
 SIGNIN_WRONG = PIN oder Ausweis ungültig.
 SIGNIN_WAIT = Zu viele Fehlversuche: Versuchen Sie es in %s erneut.
 SIGNIN_BLOCKED = Zu viele Fehlversuche: Dieses Gerät nimmt keine PIN und keinen Ausweis mehr an. Wenden Sie sich an den Administrator.
@@ -783,6 +785,8 @@ Help_SESSION_BAR = Die Leiste von FreeRDP oben in der Sitzung, mit einer Schaltf
 Help_SESSION_CLOSE_KEY = Eine Tastenkombination, die die Sitzung auf dieselbe Weise schließt, z. B. Strg+Alt+Q: Strg, Alt oder Win (und Umschalt) mit einer Taste; die Tasten werden nicht an Windows gesendet. Leer = keine. Braucht OpenThinRDP 0.3.6.
 Label_SIGNIN = Anmelden mit
 Help_SIGNIN = password = wie immer; pin = die PIN der Person; badge = der Ausweis oder die QR-Karte der Person am Lesegerät; badge-pin = der Ausweis oder die QR-Karte, dann die PIN. Personen werden auf der Seite Zugang des Managers registriert; ein Gerät ohne TPM 2.0 meldet sich mit dem Kennwort an. Erfordert OpenThinRDP 0.5.0.
+Label_SIGNIN_PASSWORD = Auch das Windows-Kennwort
+Help_SIGNIN_PASSWORD = Mit PIN oder Ausweis: ein Link auf dem Anmeldebildschirm fragt stattdessen für eine Anmeldung nach dem Windows-Kennwort, wenn PIN oder Ausweis nicht funktionieren (eine noch nicht registrierte Person, ein vergessener Ausweis); steht im Zugangsprotokoll. Umgeht die Grenze der falschen PINs. Aus = nur PIN oder Ausweis.
 Label_SIGNIN_DESKTOP = Desktop, der sich öffnet
 Help_SIGNIN_DESKTOP = station = der Desktop des Geräts (sein Windows-Benutzer ist der Standardbenutzer, angezeigt und nicht änderbar): Jede berechtigte Person öffnet ihn mit ihrer eigenen PIN oder ihrem Ausweis; personal = der Desktop der Person, die ihren Benutzernamen eingibt (beim Ausweis allein nennt ihn der Ausweis).
 Label_SIGNIN_LOCK = Sitzung verlassen nach (Minuten)
@@ -4716,6 +4720,9 @@ SgnModeTitle = Betriebsart des Standorts
 SgnModeText = Wessen Windows-Konto öffnet die PIN oder der Ausweis?
 SgnHowTitle = Wie sich die Geräte des Standorts anmelden
 SgnHowText = Statt des Windows-Passworts, oder wie immer mit dem Passwort.
+SgnAlsoPwText = Wenn PIN oder Ausweis nicht funktionieren:
+SgnAlsoPwNo = Nur PIN oder Ausweis (empfohlen)
+SgnAlsoPwYes = Auch das Windows-Kennwort, mit einem Link auf dem Anmeldebildschirm (umgeht die Grenze der falschen PINs)
 SgnModePasswordOnly = Windows-Passwort (wie immer)
 SgnPeopleStation = Personen des Arbeitsplatz-Desktops
 SgnPeoplePersonal = Personen mit eigenem Desktop

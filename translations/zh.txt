@@ -74,6 +74,8 @@ SPIN = PIN
 SBADGE = 工卡
 SBADGE_SHOW = 请将工卡或二维码卡靠近读卡器
 SBADGE_THEN_PIN = 已读取工卡：请输入您的 PIN
+SPASSWORD_INSTEAD = 使用 Windows 密码登录
+SPIN_INSTEAD = 使用 PIN 或工卡登录
 SIGNIN_WRONG = PIN 或工卡无效。
 SIGNIN_WAIT = 错误次数过多：请在 %s 后重试。
 SIGNIN_BLOCKED = 错误次数过多：此设备不再接受 PIN 或工卡。请联系管理员。
@@ -783,6 +785,8 @@ Help_SESSION_BAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（�
 Help_SESSION_CLOSE_KEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键；这些按键不会发送给 Windows。留空 = 无。需要 OpenThinRDP 0.3.6。
 Label_SIGNIN = 登录方式
 Help_SIGNIN = password = 照常使用密码；pin = 本人的 PIN；badge = 本人在读卡器上刷工卡或二维码卡；badge-pin = 先刷工卡或二维码卡，再输入 PIN。人员在管理器的“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。
+Label_SIGNIN_PASSWORD = 也可用 Windows 密码
+Help_SIGNIN_PASSWORD = 使用 PIN 或工卡时：当 PIN 或工卡无法使用（人员尚未注册、忘带工卡）时，登录界面上的链接可改为输入 Windows 密码，仅限一次登录；会记入访问日志。它会绕过错误 PIN 的次数限制。关闭 = 仅 PIN 或工卡。
 Label_SIGNIN_DESKTOP = 打开的桌面
 Help_SIGNIN_DESKTOP = station = 设备的桌面（其 Windows 用户为默认用户，显示但不可更改）：每位获准的人员用自己的 PIN 或工卡打开它；personal = 人员自己的桌面，需输入自己的用户名（仅用工卡时由工卡提供）。
 Label_SIGNIN_LOCK = 离开会话前的时间（分钟）
@@ -4715,6 +4719,9 @@ SgnModeTitle = 站点的工作模式
 SgnModeText = PIN 或工卡打开谁的 Windows 帐户？
 SgnHowTitle = 站点设备的登录方式
 SgnHowText = 代替 Windows 密码，或像往常一样使用密码。
+SgnAlsoPwText = 如果 PIN 或工卡无法使用：
+SgnAlsoPwNo = 仅 PIN 或工卡（推荐）
+SgnAlsoPwYes = 也可用 Windows 密码，登录界面上有链接（会绕过错误 PIN 的次数限制）
 SgnModePasswordOnly = Windows 密码（与往常一样）
 SgnPeopleStation = 工位桌面的人员
 SgnPeoplePersonal = 拥有个人桌面的人员

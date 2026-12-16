@@ -74,6 +74,8 @@ SPIN = PIN
 SBADGE = Badge
 SBADGE_SHOW = Présentez votre badge ou votre carte QR au lecteur
 SBADGE_THEN_PIN = Badge lu : saisissez maintenant votre PIN
+SPASSWORD_INSTEAD = Se connecter avec le mot de passe Windows
+SPIN_INSTEAD = Se connecter avec le PIN ou le badge
 SIGNIN_WRONG = PIN ou badge non valide.
 SIGNIN_WAIT = Trop de tentatives erronées : réessayez dans %s.
 SIGNIN_BLOCKED = Trop de tentatives erronées : cet appareil n'accepte plus de PIN ni de badge. Appelez l'administrateur.
@@ -783,6 +785,8 @@ Help_SESSION_BAR = Barre FreeRDP en haut de la session, avec un bouton permettan
 Help_SESSION_CLOSE_KEY = Une combinaison de touches qui ferme la session de la même façon, ex. Ctrl+Alt+Q : Ctrl, Alt ou Win (et Shift) avec une touche ; les touches ne sont pas transmises à Windows. Vide = aucun. Nécessite OpenThinRDP 0.3.6.
 Label_SIGNIN = Se connecter avec
 Help_SIGNIN = password = comme toujours ; pin = le PIN de la personne ; badge = le badge ou la carte QR de la personne sur le lecteur ; badge-pin = le badge ou la carte QR, puis le PIN. Les personnes sont inscrites sur la page Accès du gestionnaire ; un appareil sans TPM 2.0 se connecte avec le mot de passe. Nécessite OpenThinRDP 0.5.0.
+Label_SIGNIN_PASSWORD = Aussi le mot de passe Windows
+Help_SIGNIN_PASSWORD = Avec PIN ou badge : un lien sur l'écran de connexion demande à la place le mot de passe Windows, pour une connexion, quand le PIN ou le badge ne fonctionne pas (une personne pas encore inscrite, un badge oublié) ; noté dans le journal des accès. Contourne la limite des PIN erronés. Désactivé = seulement PIN ou badge.
 Label_SIGNIN_DESKTOP = Bureau qui s'ouvre
 Help_SIGNIN_DESKTOP = station = le bureau de l'appareil (son utilisateur Windows est l'utilisateur par défaut, affiché et non modifiable) : chaque personne autorisée l'ouvre avec son propre PIN ou badge ; personal = le bureau de la personne, qui saisit son nom d'utilisateur (avec le badge seul, c'est le badge qui le donne).
 Label_SIGNIN_LOCK = Quitter la session après (minutes)
@@ -4716,6 +4720,9 @@ SgnModeTitle = Mode de fonctionnement du site
 SgnModeText = Le compte Windows de qui le PIN ou le badge ouvre-t-il ?
 SgnHowTitle = Comment les appareils du site se connectent
 SgnHowText = À la place du mot de passe Windows, ou avec le mot de passe comme toujours.
+SgnAlsoPwText = Si le PIN ou le badge ne fonctionne pas :
+SgnAlsoPwNo = Seulement PIN ou badge (recommandé)
+SgnAlsoPwYes = Aussi le mot de passe Windows, avec un lien sur l'écran de connexion (contourne la limite des PIN erronés)
 SgnModePasswordOnly = Mot de passe Windows (comme toujours)
 SgnPeopleStation = Personnes du bureau du poste
 SgnPeoplePersonal = Personnes avec leur propre bureau

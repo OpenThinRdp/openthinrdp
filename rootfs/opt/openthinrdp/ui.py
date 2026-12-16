@@ -60,7 +60,7 @@ for a in ('class', 'title', 'heading', 'text', 'small', 'info', 'note', 'user', 
           't-user', 't-password', 't-signin', 't-shutdown', 't-restart', 't-settings', 't-diag', 't-power',
           't-save', 't-close', 't-terminal', 't-net', 't-hide', 't-show', 'hosts', 'host', 'image',
           't-screens', 'screens', 't-main', 't-order', 't-auto', 'above',
-          'signin', 't-badge', 't-badgepin', 'badge-file',
+          'signin', 't-badge', 't-badgepin', 'badge-file', 't-other',
           'open-power', 'kbd'):     # open-power: tests only, the power menu open (for a screenshot)
     ap.add_argument('--' + a, default='')
 ap.add_argument('--button', action='append', default=[])
@@ -115,6 +115,9 @@ progressbar progress { min-height: 8px; border-radius: 4px; background: #2563eb;
 .webbtn { background: rgba(255,255,255,0.10); color: #ffffff; border-radius: 22px; border: none; box-shadow: none;
           background-image: none; min-height: 44px; padding: 0 18px; font-size: 14px; text-shadow: none; }
 .webbtn:hover { background: rgba(255,255,255,0.22); }
+.other { background: transparent; color: #2563eb; border: none; box-shadow: none; background-image: none; text-shadow: none;
+         font-size: 13px; min-height: 30px; }
+.other:hover { text-decoration: underline; background: transparent; }
 .clock { color: #ffffff; font-size: 34px; font-weight: 300; }
 .date, .device { color: rgba(255,255,255,0.75); font-size: 13px; }
 popover { background: #ffffff; border-radius: 10px; }
@@ -1240,6 +1243,12 @@ bs = Gtk.Button(label=A.t_signin or 'Sign in'); bs.get_style_context().add_class
 card.pack_start(bs, False, False, 0)
 if badge:
     ep.set_no_show_all(True); bs.set_no_show_all(True)
+# --t-other (SIGNIN_PASSWORD): the other way of signing in, the Windows password instead of the PIN or the badge, or back
+bo = None
+if A.t_other:
+    bo = Gtk.Button(label=A.t_other); bo.get_style_context().add_class('other'); bo.set_can_focus(False)
+    bo.connect('clicked', lambda *_: leave(11, ''))
+    card.pack_start(bo, False, False, 0)
 if A.note: card.pack_start(label(A.note, 'note', chars=46), False, False, 2)
 
 def send(secret):

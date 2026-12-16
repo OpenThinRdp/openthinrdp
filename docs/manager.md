@@ -269,7 +269,8 @@ the password, and the page says so).
 **The operating mode comes first** (the card at the top of the page): whose Windows account the PIN or the badge
 opens (`SIGNIN_DESKTOP`). **Where and how they sign in...** chooses the way (`SIGNIN`: the Windows password, PIN, badge,
 badge and PIN) and where: the whole site, some groups or some devices, ticked in a list as an update is installed;
-**Operating mode, and where...** does the same for the mode. Right click on a device in the list of the devices does it
+After a PIN or a badge it asks whether the Windows password stays as a way out (`SIGNIN_PASSWORD`, off by
+default: a link on the sign-in screen, for one sign-in, said in the access log). **Operating mode, and where...** does the same for the mode. Right click on a device in the list of the devices does it
 for that device alone. The list shows every device: how its settings say it signs in, its TPM, who it has, and what it
 still waits for (its next report, or OpenThinRDP 0.5.0).
 

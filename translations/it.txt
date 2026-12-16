@@ -74,6 +74,8 @@ SPIN = PIN
 SBADGE = Badge
 SBADGE_SHOW = Avvicina il badge o la tessera QR al lettore
 SBADGE_THEN_PIN = Badge letto: ora scrivi il tuo PIN
+SPASSWORD_INSTEAD = Entra con la password di Windows
+SPIN_INSTEAD = Entra con il PIN o il badge
 SIGNIN_WRONG = PIN o badge non valido.
 SIGNIN_WAIT = Troppi tentativi sbagliati: riprova fra %s.
 SIGNIN_BLOCKED = Troppi tentativi sbagliati: questa postazione non accetta più PIN né badge. Chiama l'amministratore.
@@ -783,6 +785,8 @@ Help_SESSION_BAR = La barra di FreeRDP in alto nella sessione, con un pulsante c
 Help_SESSION_CLOSE_KEY = Una combinazione di tasti che chiude la sessione allo stesso modo, ad esempio Ctrl+Alt+Q: Ctrl, Alt o Win (e Maiusc) con un tasto; i tasti non arrivano a Windows. Vuoto = nessuna. Serve OpenThinRDP 0.3.6.
 Label_SIGNIN = Accesso con
 Help_SIGNIN = password = come sempre; pin = il PIN della persona; badge = il badge o la tessera QR della persona sul lettore; badge-pin = il badge o la tessera QR, poi il PIN. Le persone si iscrivono nella pagina Accesso del gestore; un dispositivo senza TPM 2.0 entra con la password. Serve OpenThinRDP 0.5.0.
+Label_SIGNIN_PASSWORD = Anche la password di Windows
+Help_SIGNIN_PASSWORD = Con PIN o badge: un link nella schermata di accesso chiede invece la password di Windows, per un accesso, quando il PIN o il badge non vanno (una persona non ancora iscritta, un badge dimenticato); resta nel registro degli accessi. Aggira il limite dei PIN sbagliati. Spento = solo PIN o badge.
 Label_SIGNIN_DESKTOP = Desktop che si apre
 Help_SIGNIN_DESKTOP = station = il desktop della postazione (il suo utente Windows è l'utente predefinito, mostrato e non modificabile): ogni persona abilitata lo apre con il proprio PIN o badge; personal = il desktop della persona, che scrive il suo nome utente (col solo badge lo dice il badge).
 Label_SIGNIN_LOCK = Lascia la sessione dopo (minuti)
@@ -4716,6 +4720,9 @@ SgnModeTitle = Modo operativo del sito
 SgnModeText = Il PIN o il badge apre l'account Windows di chi?
 SgnHowTitle = Come entrano le postazioni del sito
 SgnHowText = Al posto della password di Windows, oppure la password come sempre.
+SgnAlsoPwText = Se il PIN o il badge non va:
+SgnAlsoPwNo = Solo PIN o badge (consigliato)
+SgnAlsoPwYes = Anche la password di Windows, con un link nella schermata di accesso (aggira il limite dei PIN sbagliati)
 SgnModePasswordOnly = Password di Windows (come sempre)
 SgnPeopleStation = Persone del desktop della postazione
 SgnPeoplePersonal = Persone con il proprio desktop

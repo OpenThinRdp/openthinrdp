@@ -74,6 +74,8 @@ SPIN = PIN
 SBADGE = Badge
 SBADGE_SHOW = Hold your badge or your QR card to the reader
 SBADGE_THEN_PIN = Badge read: now type your PIN
+SPASSWORD_INSTEAD = Sign in with the Windows password
+SPIN_INSTEAD = Sign in with the PIN or the badge
 SIGNIN_WRONG = PIN or badge not valid.
 SIGNIN_WAIT = Too many wrong attempts: try again in %s.
 SIGNIN_BLOCKED = Too many wrong attempts: this station takes no more PINs or badges. Call the administrator.
@@ -783,6 +785,8 @@ Help_SESSION_BAR = FreeRDP's bar at the top of the session, with a button that c
 Help_SESSION_CLOSE_KEY = A key combination that closes the session the same way, e.g. Ctrl+Alt+Q: Ctrl, Alt or Win (and Shift) with one key; the keys are not sent to Windows. Empty = none. Needs OpenThinRDP 0.3.6.
 Label_SIGNIN = Sign in with
 Help_SIGNIN = password = as always; pin = the PIN of the person; badge = the badge or the QR card of the person on the reader; badge-pin = the badge or the QR card, then the PIN. People are enrolled on the Access page of the manager; a device without a TPM 2.0 signs in with the password. Needs OpenThinRDP 0.5.0.
+Label_SIGNIN_PASSWORD = Also the Windows password
+Help_SIGNIN_PASSWORD = With a PIN or a badge: a link on the sign-in screen asks for the Windows password instead, for one sign-in, when the PIN or the badge does not work (a person not enrolled yet, a badge forgotten); said in the access log. It goes around the limit of the wrong PINs. Off = only the PIN or the badge.
 Label_SIGNIN_DESKTOP = Desktop that opens
 Help_SIGNIN_DESKTOP = station = the desktop of the station (its Windows user is the default user, shown and not changed): every person allowed opens it with their own PIN or badge; personal = the desktop of the person, who types their user name (a badge alone says it).
 Label_SIGNIN_LOCK = Leave the session after (minutes)
@@ -4716,6 +4720,9 @@ SgnModeTitle = Operating mode of the site
 SgnModeText = Whose Windows account does the PIN or the badge open?
 SgnHowTitle = How the devices of the site sign in
 SgnHowText = Instead of the Windows password, or the password as always.
+SgnAlsoPwText = If the PIN or the badge does not work:
+SgnAlsoPwNo = Only the PIN or the badge (recommended)
+SgnAlsoPwYes = The Windows password too, with a link on the sign-in screen (it goes around the limit of the wrong PINs)
 SgnModePasswordOnly = Windows password (as always)
 SgnPeopleStation = People of the desktop of the station
 SgnPeoplePersonal = People with their own desktop

@@ -123,9 +123,9 @@ save_keys(){ local t rc
 # button, 8 the network, 9 the screens (#281); 143 = closed by the kiosk (the watcher, the countdown of the kiosk
 # page). Anything else is a screen that failed: the emergency form of yad from then on (0.4.3: only 1 and 2 were, any
 # other code went round the loop again, a new screen every second)
-login_code_ok(){ case "$1" in 3|4|5|6|7|8|9|10|143) return 0 ;; *) return 1 ;; esac; }
+login_code_ok(){ case "$1" in 3|4|5|6|7|8|9|10|11|143) return 0 ;; *) return 1 ;; esac; }
 sign_in_loop(){
-  local WEB WEBL KTXT NOTE IPNOW OUT rc U P OTHER MODE DROPS res up AUTOL k l OFF TXT HINT t PWL
+  local WEB WEBL KTXT NOTE IPNOW OUT rc U P OTHER MODE DROPS res up AUTOL k l OFF TXT HINT t PWL OTHERL PWASK=0
   local -a WEBBTN TOPT SIGNOPT
   while true; do
     # what the screen is drawn from, before the settings are read: anything that changes after it draws it again
@@ -160,12 +160,21 @@ sign_in_loop(){
     # A PIN or a badge instead of the password (kiosk-signin.sh): what the screen asks, the user of the station fixed,
     # the badge readers taken; a badge shown during the last session signs in now (BADGE_NEXT)
     signin_ui; badge_watch
+    # SIGNIN_PASSWORD: the Windows password too, asked with the link of the screen for one sign-in (back the same way)
+    OTHERL=""
+    if [ -n "$SIGNIN_UI" ]; then
+      cfgv k SIGNIN_PASSWORD
+      if [ "$k" != on ]; then PWASK=0
+      elif [ "$PWASK" = 1 ]; then SIGNIN_UI=""; SIGNIN_FIXED=0; OTHERL=$L_SPIN_INSTEAD
+      else OTHERL=$L_SPASSWORD_INSTEAD; fi
+    fi
     PWL=$L_PASSWORD; SIGNOPT=()
     if [ -n "$SIGNIN_UI" ]; then
       PWL=$L_SPIN; SIGNOPT=(--signin="$SIGNIN_UI" --t-badge="$L_SBADGE_SHOW" --t-badgepin="$L_SBADGE_THEN_PIN" --badge-file="$BADGE_TAP")
       [ -s "$BADGE_NEXT" ] && mv -f "$BADGE_NEXT" "$BADGE_TAP"
       [ "$SIGNIN_FIXED" = 1 ] && { SIGNOPT+=(--user-fixed); NEXTU=$DEF; }
     fi
+    [ -n "$OTHERL" ] && SIGNOPT+=(--t-other="$OTHERL")
     # the password remembered: the first sign-in screen after the start signs in by itself (once: after a session or a
     # failure the screen is shown as always). sudo only when the setting is on: remember.sh gives nothing otherwise,
     # and sudo costs a start of its own. Never with a PIN or a badge: the person in front of the device says who it is
@@ -205,7 +214,7 @@ sign_in_loop(){
     if kiosk_timer_stop; then
       if [ -f "$KEXP" ]; then rm -f "$KEXP"; KSTOPPED=0; kiosk_page; continue; fi
       # stopped only when a button closed the form: closed by the watcher (late monitor) = draw it again
-      case $rc in 0|3|4|5|6|7|8|9|10) [ $KSTOPPED -eq 0 ] && ev "kiosk page: start stopped by the user"; KSTOPPED=1 ;; *) continue ;; esac
+      case $rc in 0|3|4|5|6|7|8|9|10|11) [ $KSTOPPED -eq 0 ] && ev "kiosk page: start stopped by the user"; KSTOPPED=1 ;; *) continue ;; esac
     fi
     # the power menu of the sign-in screen is already a deliberate choice: no second question (neither on the
     # emergency form since 0.4.3)
@@ -220,8 +229,16 @@ sign_in_loop(){
       [ "$WEB" = kiosk ] && { KSTOPPED=0; kiosk_page; continue; }
       "$OTR/browser.sh"; continue
     fi
+    # the link of SIGNIN_PASSWORD: the screen again, with the Windows password (said in the access log) or back to the PIN
+    if [ $rc -eq 11 ]; then
+      PWASK=$((1 - PWASK))
+      [ "$PWASK" = 1 ] && ev "sign-in with a PIN or a badge: the Windows password asked instead on the screen (SIGNIN_PASSWORD)"
+      continue
+    fi
     { [ $rc -eq 10 ] || [ $rc -eq 0 ]; } || { sleep 1; continue; }
     U=${OUT%%|*}; P=${OUT#*|}; P=${P%|}
+    # the password asked instead is for this sign-in only: the next screen asks for the PIN or the badge again
+    PWASK=0
     # the computer chosen on the sign-in screen (several computers), else the main one
     CONN=""; if [ -f "$OTR_KRUN/kiosk.host" ]; then { IFS= read -r CONN || :; } < "$OTR_KRUN/kiosk.host"; rm -f "$OTR_KRUN/kiosk.host"; fi
     cfgv k BROKER; [ "$CONN" = "$k" ] && CONN=""
