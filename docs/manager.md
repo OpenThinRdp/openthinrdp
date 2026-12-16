@@ -267,7 +267,11 @@ of the device, a group or the site) says `pin`, `badge` or `badge-pin`, and it h
 the password, and the page says so).
 
 **The operating mode comes first** (the card at the top of the page): whose Windows account the PIN or the badge
-opens. It is a setting of the site (`SIGNIN_DESKTOP`), and a group or a device may have its own.
+opens (`SIGNIN_DESKTOP`). **Where and how they sign in...** chooses the way (`SIGNIN`: the Windows password, PIN, badge,
+badge and PIN) and where: the whole site, some groups or some devices, ticked in a list as an update is installed;
+**Operating mode, and where...** does the same for the mode. Right click on a device in the list of the devices does it
+for that device alone. The list shows every device: how its settings say it signs in, its TPM, who it has, and what it
+still waits for (its next report, or OpenThinRDP 0.5.0).
 
 - **Desktop of the station** (`station`, the default): the Windows account is the one of the device (its default
   user), the same for everybody who works there. Every person allowed there opens it with their own PIN or badge; the
@@ -302,7 +306,7 @@ under that, with a lockout password of the manager kept in the vault.
   key made in its TPM, which never leaves it, and a certificate for the Windows user, issued by your authority on behalf
   of that user (the manager signs the request as an *enrollment agent*). Windows sees a smart card sign-in; no Windows
   password is on the device or on the network. Set it under **What the sign-in needs**: the authority (`server\name` as
-  certutil shows it), the template (a smart card logon template that accepts an enrollment agent) and the certificate of
+  certutil shows it; the manager proposes the one Active Directory publishes), the template (a smart card logon template that accepts an enrollment agent) and the certificate of
   the enrollment agent (a PFX, kept in the vault). The devices need the authority certificate in `ca\` of the
   management folder, as for the other certificates.
 - **Without certificates**: the Windows password of the desktop user, written once in the manager (kept in the vault),
