@@ -440,8 +440,8 @@ H_MULTIMON = Con más de un monitor conectado, el escritorio remoto en todos ell
 MM_ALL = Todos los monitores
 MM_MAIN = Solo el monitor principal
 F_BPC = Profundidad de color
-H_BPC = Bits por color enviados a los monitores. 8 funciona con cualquier monitor y adaptador, y el escritorio remoto nunca envía más. Automático = lo que elige el controlador de vídeo, desde el próximo arranque.
-BPC_8 = 8 bits (recomendado)
+H_BPC = Bits por color enviados a los monitores. Automático = lo que elige el controlador de vídeo. 8 para un monitor o adaptador que se queda en negro: el escritorio remoto nunca envía más. La vuelta a Automático vale desde el próximo arranque.
+BPC_8 = 8 bits
 BPC_AUTO = Automático (controlador de vídeo)
 SCREENS = Pantallas
 SCREENS_TEXT = Cada pantalla muestra su número. Elija la principal, donde Windows pone la barra de tareas, y su orden de izquierda a derecha.
@@ -774,7 +774,7 @@ Help_DISPLAY_RESOLUTION = native = la que prefiere cada monitor; o ANCHOxALTO (p
 Label_DISPLAY_SCALE = Escala de pantalla (%)
 Help_DISPLAY_SCALE = Tamaño del texto y los botones en el dispositivo, en la página web y en el escritorio remoto (Windows la recibe como escala de pantalla). auto = 200 en un monitor 4K, 100 en los demás. Desde la 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits por color
-Help_DISPLAY_MAX_BPC = Máximo de bits por color en el cable de cada monitor (el "max bpc" del controlador de vídeo). 8 = funciona con cualquier monitor y adaptador, y el escritorio remoto nunca envía más; auto = lo que elige el controlador, desde el próximo arranque; o 10, 12, 16. Desde 0.4.5.
+Help_DISPLAY_MAX_BPC = Máximo de bits por color en el cable de cada monitor (el "max bpc" del controlador de vídeo). auto = lo que elige el controlador, nada cambia al arrancar; 8 = para los monitores y adaptadores que con más se quedan en negro (el escritorio remoto nunca envía más); o 10, 12, 16. Un cambio hace que el monitor pierda la imagen un momento en cada arranque. La vuelta a auto vale desde el próximo arranque. Desde 0.4.5.
 Label_DISPLAY_PRIMARY = Pantalla principal
 Help_DISPLAY_PRIMARY = El número de la pantalla donde Windows pone la barra de tareas (el botón Pantallas de la pantalla de inicio de sesión muestra cada número). auto = como elija el controlador de vídeo.
 Label_DISPLAY_ORDER = Pantallas de izquierda a derecha

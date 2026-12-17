@@ -440,8 +440,8 @@ H_MULTIMON = Con più monitor collegati, il desktop remoto su tutti o solo su qu
 MM_ALL = Tutti i monitor
 MM_MAIN = Solo il monitor principale
 F_BPC = Bit per colore
-H_BPC = Bit per colore mandati ai monitor. 8 va bene con ogni monitor e adattatore, e il desktop remoto non ne manda mai di più. Automatico = quelli che sceglie il driver video, dal prossimo avvio.
-BPC_8 = 8 bit (consigliato)
+H_BPC = Bit per colore mandati ai monitor. Automatico = quelli che sceglie il driver video. 8 per un monitor o un adattatore che resta nero: il desktop remoto non ne manda mai di più. Il ritorno ad Automatico vale dal prossimo avvio.
+BPC_8 = 8 bit
 BPC_AUTO = Automatico (driver video)
 SCREENS = Schermi
 SCREENS_TEXT = Ogni schermo mostra il suo numero. Scegli quello principale, dove Windows mette la barra delle applicazioni, e il loro ordine da sinistra a destra.
@@ -774,7 +774,7 @@ Help_DISPLAY_RESOLUTION = native = quella preferita da ogni monitor; oppure LARG
 Label_DISPLAY_SCALE = Scala dello schermo (%)
 Help_DISPLAY_SCALE = Dimensione di testi e pulsanti sul dispositivo, nella pagina web e nel desktop remoto (Windows la riceve come sua scala). auto = 200 su un monitor 4K, 100 negli altri casi. Dalla 0.3.2.
 Label_DISPLAY_MAX_BPC = Bit per colore
-Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). 8 = va bene con ogni monitor e adattatore, e il desktop remoto non ne manda mai di più; auto = quelli che sceglie il driver, dal prossimo avvio; oppure 10, 12, 16. Dalla 0.4.5.
+Help_DISPLAY_MAX_BPC = Massimo di bit per colore sul cavo di ogni monitor (il "max bpc" del driver video). auto = quelli che sceglie il driver, niente cambia all'avvio; 8 = per i monitor e gli adattatori che con di più restano neri (il desktop remoto non ne manda mai di più); oppure 10, 12, 16. Un cambio fa perdere l'immagine al monitor per un attimo a ogni avvio. Il ritorno ad auto vale dal prossimo avvio. Dalla 0.4.5.
 Label_DISPLAY_PRIMARY = Schermo principale
 Help_DISPLAY_PRIMARY = Il numero dello schermo dove Windows mette la barra delle applicazioni (il pulsante Schermi della pagina di accesso mostra ogni numero). auto = come sceglie il driver video.
 Label_DISPLAY_ORDER = Schermi da sinistra a destra

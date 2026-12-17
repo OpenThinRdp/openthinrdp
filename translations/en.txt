@@ -440,8 +440,8 @@ H_MULTIMON = With more than one monitor connected, the remote desktop on all of 
 MM_ALL = All monitors
 MM_MAIN = Main monitor only
 F_BPC = Colour depth
-H_BPC = Bits per colour sent to the monitors. 8 works with every monitor and adapter, and the remote desktop never sends more. Automatic = what the video driver chooses, from the next start.
-BPC_8 = 8 bits (recommended)
+H_BPC = Bits per colour sent to the monitors. Automatic = what the video driver chooses. 8 for a monitor or adapter that stays black: the remote desktop never sends more. Back to Automatic from the next start.
+BPC_8 = 8 bits
 BPC_AUTO = Automatic (video driver)
 SCREENS = Screens
 SCREENS_TEXT = Each screen shows its number. Choose the main one, where Windows puts its taskbar, and their order from left to right.
@@ -774,7 +774,7 @@ Help_DISPLAY_RESOLUTION = native = what each monitor prefers; or WIDTHxHEIGHT (e
 Label_DISPLAY_SCALE = Screen scale (%)
 Help_DISPLAY_SCALE = Size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale). auto = 200 on a 4K monitor, 100 otherwise. Since 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits per colour
-Help_DISPLAY_MAX_BPC = Most bits per colour on the cable of each monitor (the "max bpc" of the video driver). 8 = works with every monitor and adapter, and the remote desktop never sends more; auto = what the driver chooses, from the next start; or 10, 12, 16. Since 0.4.5.
+Help_DISPLAY_MAX_BPC = Most bits per colour on the cable of each monitor (the "max bpc" of the video driver). auto = what the driver chooses, nothing changes at the start; 8 = for the monitors and adapters that stay black with more (the remote desktop never sends more); or 10, 12, 16. A change makes the monitor lose the picture for a moment at every start. Back to auto from the next start. Since 0.4.5.
 Label_DISPLAY_PRIMARY = Main screen
 Help_DISPLAY_PRIMARY = The number of the screen where Windows puts its taskbar (the Screens button of the sign-in screen shows each number). auto = as the video driver chooses.
 Label_DISPLAY_ORDER = Screens from left to right

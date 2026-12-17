@@ -68,7 +68,7 @@ SHUTDOWN_SECS       int BAD_SHUTDOWN 0 3600
 MULTIMON            choice auto off=no,0
 DISPLAY_RESOLUTION  resolution
 DISPLAY_SCALE       choice! auto 100 125 150 175 200
-DISPLAY_MAX_BPC     choice 8 auto 10 12 16
+DISPLAY_MAX_BPC     choice auto 8 10 12 16
 DISPLAY_PRIMARY     choice auto 1 2 3 4 5 6 7 8
 DISPLAY_ORDER       order? BAD_ORDER
 SCREENS_BUTTON      onoff

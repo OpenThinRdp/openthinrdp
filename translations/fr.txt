@@ -440,8 +440,8 @@ H_MULTIMON = Lorsque plusieurs moniteurs sont connectés, afficher le bureau dis
 MM_ALL = Tous les moniteurs
 MM_MAIN = Moniteur principal uniquement
 F_BPC = Profondeur de couleur
-H_BPC = Bits par couleur envoyés aux moniteurs. 8 fonctionne avec tout moniteur et adaptateur, et le bureau à distance n'en envoie jamais plus. Automatique = ce que choisit le pilote vidéo, au prochain démarrage.
-BPC_8 = 8 bits (recommandé)
+H_BPC = Bits par couleur envoyés aux moniteurs. Automatique = ce que choisit le pilote vidéo. 8 pour un moniteur ou un adaptateur qui reste noir : le bureau à distance n'en envoie jamais plus. Le retour à Automatique vaut dès le prochain démarrage.
+BPC_8 = 8 bits
 BPC_AUTO = Automatique (pilote vidéo)
 SCREENS = Écrans
 SCREENS_TEXT = Chaque écran affiche son numéro. Choisissez l'écran principal, où Windows place la barre des tâches, et leur ordre de gauche à droite.
@@ -774,7 +774,7 @@ Help_DISPLAY_RESOLUTION = native = la résolution préférée de chaque moniteur
 Label_DISPLAY_SCALE = Mise à l'échelle de l'écran (%)
 Help_DISPLAY_SCALE = Taille du texte et des boutons sur l'appareil, sur la page Web et dans le bureau distant (Windows la reçoit comme mise à l'échelle de l'affichage). auto = 200 sur un moniteur 4K, 100 sinon. Depuis la 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits par couleur
-Help_DISPLAY_MAX_BPC = Maximum de bits par couleur sur le câble de chaque moniteur (le « max bpc » du pilote vidéo). 8 = fonctionne avec tout moniteur et adaptateur, et le bureau à distance n'en envoie jamais plus ; auto = ce que choisit le pilote, au prochain démarrage ; ou 10, 12, 16. Depuis 0.4.5.
+Help_DISPLAY_MAX_BPC = Maximum de bits par couleur sur le câble de chaque moniteur (le « max bpc » du pilote vidéo). auto = ce que choisit le pilote, rien ne change au démarrage ; 8 = pour les moniteurs et adaptateurs qui restent noirs avec plus (le bureau à distance n'en envoie jamais plus) ; ou 10, 12, 16. Un changement fait perdre l'image au moniteur un instant à chaque démarrage. Le retour à auto vaut dès le prochain démarrage. Depuis 0.4.5.
 Label_DISPLAY_PRIMARY = Écran principal
 Help_DISPLAY_PRIMARY = Le numéro de l'écran où Windows place la barre des tâches (le bouton Écrans de l'écran de connexion affiche chaque numéro). auto = comme le choisit le pilote vidéo.
 Label_DISPLAY_ORDER = Écrans de gauche à droite

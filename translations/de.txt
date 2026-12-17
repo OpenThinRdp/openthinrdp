@@ -440,8 +440,8 @@ H_MULTIMON = Bei mehr als einem angeschlossenen Monitor: der Remotedesktop auf a
 MM_ALL = Alle Monitore
 MM_MAIN = Nur Hauptmonitor
 F_BPC = Farbtiefe
-H_BPC = Bits pro Farbe zu den Monitoren. 8 funktioniert mit jedem Monitor und Adapter, und der Remotedesktop sendet nie mehr. Automatisch = was der Grafiktreiber wählt, ab dem nächsten Start.
-BPC_8 = 8 Bit (empfohlen)
+H_BPC = Bits pro Farbe zu den Monitoren. Automatisch = was der Grafiktreiber wählt. 8 für einen Monitor oder Adapter, der schwarz bleibt: der Remotedesktop sendet nie mehr. Zurück zu Automatisch ab dem nächsten Start.
+BPC_8 = 8 Bit
 BPC_AUTO = Automatisch (Grafiktreiber)
 SCREENS = Bildschirme
 SCREENS_TEXT = Jeder Bildschirm zeigt seine Nummer. Wählen Sie den Hauptbildschirm, auf dem Windows die Taskleiste anzeigt, und ihre Reihenfolge von links nach rechts.
@@ -774,7 +774,7 @@ Help_DISPLAY_RESOLUTION = native = was jeder Monitor bevorzugt; oder BREITExHÖH
 Label_DISPLAY_SCALE = Bildschirmskalierung (%)
 Help_DISPLAY_SCALE = Größe von Text und Schaltflächen auf dem Gerät, auf der Webseite und im Remotedesktop (Windows erhält sie als Anzeigeskalierung). auto = 200 auf einem 4K-Monitor, sonst 100. Seit 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits pro Farbe
-Help_DISPLAY_MAX_BPC = Höchstens so viele Bits pro Farbe auf dem Kabel jedes Monitors ("max bpc" des Grafiktreibers). 8 = funktioniert mit jedem Monitor und Adapter, und der Remotedesktop sendet nie mehr; auto = was der Treiber wählt, ab dem nächsten Start; oder 10, 12, 16. Seit 0.4.5.
+Help_DISPLAY_MAX_BPC = Höchstens so viele Bits pro Farbe auf dem Kabel jedes Monitors ("max bpc" des Grafiktreibers). auto = was der Treiber wählt, beim Start ändert sich nichts; 8 = für Monitore und Adapter, die mit mehr schwarz bleiben (der Remotedesktop sendet nie mehr); oder 10, 12, 16. Eine Änderung lässt den Monitor bei jedem Start kurz das Bild verlieren. Zurück zu auto ab dem nächsten Start. Seit 0.4.5.
 Label_DISPLAY_PRIMARY = Hauptbildschirm
 Help_DISPLAY_PRIMARY = Die Nummer des Bildschirms, auf dem Windows die Taskleiste anzeigt (die Schaltfläche Bildschirme der Anmeldeseite zeigt jede Nummer). auto = wie der Grafiktreiber wählt.
 Label_DISPLAY_ORDER = Bildschirme von links nach rechts

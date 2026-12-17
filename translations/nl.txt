@@ -440,8 +440,8 @@ H_MULTIMON = Met meer dan één monitor aangesloten: het externe bureaublad op a
 MM_ALL = Alle monitoren
 MM_MAIN = Alleen de hoofdmonitor
 F_BPC = Kleurdiepte
-H_BPC = Bits per kleur naar de monitoren. 8 werkt met elke monitor en adapter, en het externe bureaublad stuurt nooit meer. Automatisch = wat het videostuurprogramma kiest, vanaf de volgende start.
-BPC_8 = 8 bits (aanbevolen)
+H_BPC = Bits per kleur naar de monitoren. Automatisch = wat het videostuurprogramma kiest. 8 voor een monitor of adapter die zwart blijft: het externe bureaublad stuurt nooit meer. Terug naar Automatisch vanaf de volgende start.
+BPC_8 = 8 bits
 BPC_AUTO = Automatisch (videostuurprogramma)
 SCREENS = Schermen
 SCREENS_TEXT = Elk scherm toont zijn nummer. Kies het hoofdscherm, waar Windows de taakbalk plaatst, en hun volgorde van links naar rechts.
@@ -774,7 +774,7 @@ Help_DISPLAY_RESOLUTION = native = what each monitor prefers; or WIDTHxHEIGHT (e
 Label_DISPLAY_SCALE = Schermschaal (%)
 Help_DISPLAY_SCALE = Size of text and buttons on the device, on the web page and in the remote desktop (Windows gets it as its display scale). auto = 200 on a 4K monitor, 100 otherwise. Since 0.3.2.
 Label_DISPLAY_MAX_BPC = Bits per kleur
-Help_DISPLAY_MAX_BPC = Hoogstens zoveel bits per kleur op de kabel van elke monitor (de "max bpc" van het videostuurprogramma). 8 = werkt met elke monitor en adapter, en het externe bureaublad stuurt nooit meer; auto = wat het stuurprogramma kiest, vanaf de volgende start; of 10, 12, 16. Sinds 0.4.5.
+Help_DISPLAY_MAX_BPC = Hoogstens zoveel bits per kleur op de kabel van elke monitor (de "max bpc" van het videostuurprogramma). auto = wat het stuurprogramma kiest, bij de start verandert niets; 8 = voor monitoren en adapters die met meer zwart blijven (het externe bureaublad stuurt nooit meer); of 10, 12, 16. Een wijziging laat de monitor bij elke start even het beeld verliezen. Terug naar auto vanaf de volgende start. Sinds 0.4.5.
 Label_DISPLAY_PRIMARY = Hoofdscherm
 Help_DISPLAY_PRIMARY = Het nummer van het scherm waar Windows de taakbalk plaatst (de knop Schermen van het aanmeldscherm toont elk nummer). auto = zoals het videostuurprogramma kiest.
 Label_DISPLAY_ORDER = Schermen van links naar rechts

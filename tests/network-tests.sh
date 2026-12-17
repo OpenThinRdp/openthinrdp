@@ -169,10 +169,10 @@ VGA-1 connected 1024x768+0+0 (normal left inverted right x axis y axis) 0mm x 0m
 DP-2 connected 2560x1440+0+0 (normal left inverted right x axis y axis) 0mm x 0mm
 \tmax bpc: 6 \n\t\trange: (6, 10)
 '
-  : > $OTR_CONF; display_bpc; mv /tmp/bpc.calls /tmp/bpc.def 2>/dev/null; : > /tmp/bpc.def.x
+  : > $OTR_CONF; display_bpc; [ -f /tmp/bpc.calls ] && mv /tmp/bpc.calls /tmp/bpc.def
+  printf 'DISPLAY_MAX_BPC=8\n' > $OTR_CONF; display_bpc; mv /tmp/bpc.calls /tmp/bpc.8
   printf 'DISPLAY_MAX_BPC=12\n' > $OTR_CONF; display_bpc; mv /tmp/bpc.calls /tmp/bpc.12
-  printf 'DISPLAY_MAX_BPC=auto\n' > $OTR_CONF; display_bpc; [ -f /tmp/bpc.calls ] && echo called > /tmp/bpc.auto
-  printf 'DISPLAY_MAX_BPC=99; reboot\n' > $OTR_CONF; display_bpc; mv /tmp/bpc.calls /tmp/bpc.bad
+  printf 'DISPLAY_MAX_BPC=99; reboot\n' > $OTR_CONF; display_bpc; [ -f /tmp/bpc.calls ] && mv /tmp/bpc.calls /tmp/bpc.bad
   # a change of the setting applies again before the next form; the same settings do nothing more
   XR='DisplayPort-1 connected primary 1920x1080+0+0 (normal) 527mm x 296mm
    1920x1080     60.00*+'
@@ -180,11 +180,12 @@ DP-2 connected 2560x1440+0+0 (normal left inverted right x axis y axis) 0mm x 0m
   : > $OTR_CONF; display_apply; display_apply; printf 'DISPLAY_MAX_BPC=10\n' > $OTR_CONF; display_apply
   cp /tmp/conf.save $OTR_CONF
 )
-ok "bits per colour: 8 by default on a monitor at 16, none on one already at 8, not connected or without the setting" '[ "$(cat /tmp/bpc.def)" = "--output DisplayPort-1 --set max bpc 8
+ok "bits per colour: by default nothing is touched (a change blacks the monitor out at every start), garbage neither" '[ ! -f /tmp/bpc.def ] && [ ! -f /tmp/bpc.bad ]'
+ok "bits per colour: 8 when asked on a monitor at 16, none on one already at 8, not connected or without the setting" '[ "$(cat /tmp/bpc.8)" = "--output DisplayPort-1 --set max bpc 8
 --output DP-2 --set max bpc 8" ] && grep -qx "screen DisplayPort-1: 8 bits per colour (was 16)" /tmp/bpc.ev'
-ok "bits per colour: within what the driver allows (12 on a range up to 10 = 10); auto touches nothing; garbage = 8" 'grep -qx -- "--output DP-2 --set max bpc 10" /tmp/bpc.12 && grep -qx -- "--output DisplayPort-1 --set max bpc 12" /tmp/bpc.12 && [ ! -f /tmp/bpc.auto ] && grep -qx -- "--output DisplayPort-1 --set max bpc 8" /tmp/bpc.bad'
+ok "bits per colour: within what the driver allows (12 on a range up to 10 = 10)" 'grep -qx -- "--output DP-2 --set max bpc 10" /tmp/bpc.12 && grep -qx -- "--output DisplayPort-1 --set max bpc 12" /tmp/bpc.12'
 ok "bits per colour: set again when the setting changes, not at every form; also when a monitor comes back" '[ "$(wc -l < /tmp/bpc.apply)" = 2 ] && grep -q "display_modes; display_layout; display_bpc;" $OTR/lib/kiosk-x.sh'
-ok "bits per colour: 8 by default, one of 8 auto 10 12 16 in the schema, on the settings screen and in the manager texts" 'grep -qx "DISPLAY_MAX_BPC=8" $OTR/defaults.conf && grep -qE "^DISPLAY_MAX_BPC +choice 8 auto 10 12 16$" $OTR/settings.schema && grep -q "spec_fld DISPLAY_MAX_BPC choice" $OTR/lib/kiosk-settings.sh && ( for f in /src/translations/*.txt; do grep -q "^Label_DISPLAY_MAX_BPC = " $f && grep -q "^H_BPC = " $f || exit 1; done )'
+ok "bits per colour: auto by default, one of auto 8 10 12 16 in the schema, on the settings screen and in the manager texts" 'grep -qx "DISPLAY_MAX_BPC=auto" $OTR/defaults.conf && grep -qE "^DISPLAY_MAX_BPC +choice auto 8 10 12 16$" $OTR/settings.schema && grep -q "spec_fld DISPLAY_MAX_BPC choice" $OTR/lib/kiosk-settings.sh && ( for f in /src/translations/*.txt; do grep -q "^Label_DISPLAY_MAX_BPC = " $f && grep -q "^H_BPC = " $f || exit 1; done )'
 rm -f /tmp/bpc.* /tmp/conf.save
 # the screens by number (#281): the order of the connectors, the order chosen and the main screen in one call of xrandr;
 # back to automatic once; a monitor without a picture left out of the row; the Screens button and its page

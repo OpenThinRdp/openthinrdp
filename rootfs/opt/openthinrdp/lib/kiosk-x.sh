@@ -172,12 +172,13 @@ display_layout(){ local ord pri o n l prev=""; local -a c=() lit=() row=() args=
 display_scale(){ local s; cfgv s DISPLAY_SCALE
   case "$s" in 100|125|150|175|200) SCALE=$s ;; *) if (( XR_MAXW >= 3200 )); then SCALE=200; else SCALE=100; fi ;; esac; }
 # DISPLAY_MAX_BPC: the most bits per colour on the cable of each monitor, where the driver has the setting (max bpc:
-# amdgpu, i915...), within what it allows; only when it differs (a change sets the mode again: the screen blinks).
-# The remote desktop is 8 bits per colour; more only asks the cable for more, and some adapters and monitors then show
-# nothing (#278). auto = left to the driver (what it chose at the start of X)
+# amdgpu, i915...), within what it allows; only when it differs. auto, the default, touches nothing: a change sets the
+# mode again and the monitor loses the picture for a moment, at every start (0.4.5-0.4.7 asked 8 of every monitor:
+# black until the sign-in screen). 8 is for the adapters and monitors that show nothing with more (#278); the remote
+# desktop never sends more than 8 anyway
 display_bpc(){ local want l o="" cur="" v tab=$'\t'
   cfgv want DISPLAY_MAX_BPC
-  case "$want" in auto) return 0 ;; 10|12|16) ;; *) want=8 ;; esac
+  case "$want" in 8|10|12|16) ;; *) return 0 ;; esac
   # an output at the start of a line, its properties one tab in, the values of a property two tabs in (range: (8, 16))
   while IFS= read -r l; do
     if [[ $l == [![:space:]]* ]]; then o=""; cur=""; [[ $l == *' connected'* ]] && o=${l%% *}; continue; fi

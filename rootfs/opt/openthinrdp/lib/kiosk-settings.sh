@@ -364,7 +364,7 @@ settings_dialog(){
   # the screen: native and the modes of the main monitor (once each, 1024 pixels wide and more), the value set centrally
   # even when this monitor lacks it; the scale with what auto means here now
   local dres dsc mm bpc o0 o pm XRCSET=1 XRC; local -a RESV=(native) RESL=() SCV=(auto 100 125 150 175 200) SCL=() MMV=(auto off) MML=("$L_MM_ALL" "$L_MM_MAIN")
-  local -a BPCV=(8 auto 10 12 16) BPCL=("$L_BPC_8" "$L_BPC_AUTO" 10 12 16)
+  local -a BPCV=(auto 8 10 12 16) BPCL=("$L_BPC_AUTO" "$L_BPC_8" 10 12 16)
   cfgv dres DISPLAY_RESOLUTION; cfgv dsc DISPLAY_SCALE; cfgv mm MULTIMON; cfgv bpc DISPLAY_MAX_BPC
   XRC=$(xrandr --current 2>/dev/null); xr_scan; o0=${XR_OUT[0]-}
   # the screens by number (#281): the main one and the orders of the screens connected now, and the values set even

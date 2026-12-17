@@ -440,8 +440,8 @@ H_MULTIMON = 连接多台显示器时，远程桌面显示在所有显示器上�
 MM_ALL = 所有显示器
 MM_MAIN = 仅主显示器
 F_BPC = 色深
-H_BPC = 发送到显示器的每种颜色位数。8 适用于所有显示器和转接器，远程桌面从不发送更多。自动 = 由显卡驱动选择，下次启动起生效。
-BPC_8 = 8 位（推荐）
+H_BPC = 发送到显示器的每种颜色位数。自动 = 由显卡驱动选择。显示器或转接器黑屏时选 8：远程桌面从不发送更多。改回自动在下次启动时生效。
+BPC_8 = 8 位
 BPC_AUTO = 自动（显卡驱动）
 SCREENS = 屏幕
 SCREENS_TEXT = 每个屏幕显示其编号。选择主屏幕（Windows 在其上显示任务栏）以及它们从左到右的顺序。
@@ -774,7 +774,7 @@ Help_DISPLAY_RESOLUTION = native = 每台显示器的首选分辨率；或 宽x�
 Label_DISPLAY_SCALE = 屏幕缩放（%）
 Help_DISPLAY_SCALE = 设备上、网页中和远程桌面中文字与按钮的大小（Windows 将其作为显示缩放）。auto = 4K 显示器上 200，其余 100。自 0.3.2 起。
 Label_DISPLAY_MAX_BPC = 每色位数
-Help_DISPLAY_MAX_BPC = 每台显示器线缆上每种颜色的最大位数（显卡驱动的 "max bpc"）。8 = 适用于所有显示器和转接器，远程桌面从不发送更多；auto = 由驱动选择，下次启动起生效；或 10、12、16。自 0.4.5 起。
+Help_DISPLAY_MAX_BPC = 每台显示器线缆上每种颜色的最大位数（显卡驱动的 "max bpc"）。auto = 由驱动选择，启动时不做改动；8 = 用于位数更高时黑屏的显示器和转接器（远程桌面从不发送更多）；或 10、12、16。更改会让显示器在每次启动时短暂失去画面。改回 auto 在下次启动时生效。自 0.4.5 起。
 Label_DISPLAY_PRIMARY = 主屏幕
 Help_DISPLAY_PRIMARY = Windows 显示任务栏的屏幕编号（登录界面的“屏幕”按钮会显示每个编号）。auto = 由显卡驱动决定。
 Label_DISPLAY_ORDER = 屏幕从左到右
