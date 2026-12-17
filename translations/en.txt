@@ -610,7 +610,7 @@ ErrRemoteTunnel = the SSH tunnel to the device could not be opened
 LogRemoteScreen = remote screen of {0}
 BrandTitleCommon = Logo and background: every device
 BrandTitleDevice = Logo and background: {0}
-BrandNoteCommon = Every device takes them within 5 minutes, unless it has its own (Devices tab). The logo shows in the dialogs, the background picture behind the sign-in form. The boot screen always keeps the picture of the image (OpenThinRDP, or yours if you build your own). Any picture is scaled down to fit and saved as PNG in config\branding\.
+BrandNoteCommon = Every device takes them within 5 minutes, unless it has its own (Logo and background... in the settings of the device). The logo shows in the dialogs, the background picture behind the sign-in form. The boot screen always keeps the picture of the image (OpenThinRDP, or yours if you build your own). Any picture is scaled down to fit and saved as PNG in config\branding\.
 BrandNoteDevice = Only for {0}: they win over the common ones. Remove = back to the common picture, or to the one of the image. Saved in config\branding\{0}\.
 BrandReported = The device reports: {0} (image = its own, common, device = this one).
 BrandLogo = Logo (dialogs and sign-in form)
@@ -643,7 +643,7 @@ UpdWhyShort_Copy = package missing or incomplete
 UpdWhyShort_Other = see the details
 UpdWhyFix_Sig = The device ignored the update in the management folder: its index (LATEST.txt) is not signed with a key it accepts (with UPDATE_KEY = site only the site key). Updates > Sign again with the site key, with the vault open.
 UpdWhyFix_Pq = The device ignored the update in the management folder: the post-quantum signature of its index is missing or not the one it expects. Updates > Sign again with the site key, with the vault open.
-UpdWhyFix_Pin = The device is asked for a version it cannot take (UPDATE_TO of the device, of its group or of common.conf). Updates > Version of the devices, or the version of this device.
+UpdWhyFix_Pin = The device is asked for a version it cannot take (UPDATE_TO of the device, of its group or of common.conf). Updates > Versions (Update to... on the group), or Software version... of this device.
 UpdWhyFix_Tries = The install failed three times and the device does not try again: the reason is in the log it names, on the device. A newer release is tried again.
 UpdWhyFix_Install = The install failed: the reason is in the log it names, on the device. It tries again at the next start (at most three times).
 UpdWhyFix_Copy = The package in updates\ is missing, incomplete or damaged: copy the release again from Updates.
@@ -1017,12 +1017,12 @@ SignPqNone = No post-quantum signature (.mldsa): the vault has no post-quantum k
 SendKeyPqRefused = the post-quantum key was refused: {0}
 RelBadPqSignature = Release {0}: the post-quantum signature (LATEST.txt.mldsa) is NOT the one of the project key. Nothing copied: do not use it, and report it in the project security advisories.
 RelNoPqSignature = Release {0}: it comes without the post-quantum signature that the releases before it had. Not taken: try again later; to go back to an older version, choose it by its number.
-VaultNoSigningKey = The vault holds no signing key: import it in Settings > Security.
+VaultNoSigningKey = The vault holds no signing key: import it in Updates > Key that signs the updates.
 VaultCreated = The vault is ready.
   | 
-  | A new SSH key for the remote screen was made inside it and added to the SSH keys list: Save there, and the devices take it within 5 minutes.
+  | A new SSH key for the remote screen was made inside it and added to the SSH keys list in Devices > the site > Keys and certificates: Save there, and the devices take it within 5 minutes.
   | 
-  | If you sign the updates, import the signing key in Settings > Security.
+  | If you sign the updates, import the signing key in Updates > Key that signs the updates.
 VaultCodeChanged = Access code changed: every administrator uses the new one from now on.
 VaultOpenText = The access code opens the SSH key of the remote screen and the key that signs the updates ({0}). Without it the settings can still be changed.
 VaultCreateTitle = New vault
@@ -1065,7 +1065,7 @@ RelNoResign = Not signed again: no site key in the vault, or the vault is closed
 UpdSigRefused = WARNING: {0} ignore the update published, its signature is not one they accept: Sign again with the site key.
 RelNeedSiteKey = The devices take only updates signed with the site key (UPDATE_KEY = site in common.conf), but the vault is not open or has no site key: copied like this, every device would ignore it. Open the vault and try again.
 ResignTitle = Sign again with the site key
-ResignNoKey = The site key is in the vault: open the vault (or add a site key in Settings > Security) and try again.
+ResignNoKey = The site key is in the vault: open the vault (or add a site key in Updates > Key that signs the updates) and try again.
 ResignConfirm = The indexes in updates\ that the site key {0} does not sign yet are signed with it, each only if the signature of the project on it is checked here. The packages do not change. Continue?
 ResignDone = Signed again with the site key: {0}. The devices take the update at their next check.
 ResignNone = Nothing to sign: everything in updates\ already has the signature of the site.
@@ -1194,7 +1194,7 @@ Help_UPDATE_MAJOR = Written by Release from GitHub after its second confirmation
 ErrUpdateTo = Version to install: latest, or a version such as 0.2.0 (letters, digits, dot, dash, underscore; without the v of the GitHub tag)
 NoteUpdateToMissing = Version to install {0}: updates\versions\{0}.txt (with its signature and package) is not in the management folder. The devices that update from the folder stay on what they have until it is there (Updates page, Version from GitHub...).
 NavUpdates = Updates
-PageUpdatesNote = Which version of OpenThinRDP each device has and which one it installs. Click a version to see who has it; with Install... it goes to the whole site, to some groups or to some devices, off ones too. Devices that are too old go through the bridge release by themselves.
+PageUpdatesNote = Which version of OpenThinRDP each device has and which one it installs. Click a version to see who has it; with Install... it goes to the whole site, to some groups or to some devices, off ones too. Devices that are too old go through the bridge release by themselves. On the right: the hours of the updates, the key that signs them and the update of this manager.
 MajorConfirm = {0} contains a major update ({1}): it changes how a session connects or runs.
   | 
   | The devices install it only now that it is released to them: {2}. Try it first on a group of pilot devices.
@@ -1682,7 +1682,7 @@ HcReplOk = no failures from {0} partners, last at {1}
 HcDnsAnswers = {0} answers ({1} ms)
 HcReplicaIs = {0}, {1}
 HcLoginsAlike = {0} logins, as on the other replicas
-HcBrokerUnread = not read (Desktops page)
+HcBrokerUnread = not read (Users page)
 HcBrokerActive = active management server; sign-ins today: {0} received, {1} failed
 HcBrokerIs = sign-ins today: {0} received, {1} failed
 HcPingMs = {0} ms
@@ -1744,7 +1744,7 @@ HcFBackupLast = Last backup
 HcVdi_HostPermissions = Broker permissions
 HcVdi_HostUnblock = RDVH agent
 HcVdi_HostOfflineAction = vTPM VMs would be saved
-HcW_Vdi = Found by the Desktops page: its fix is the same there.
+HcW_Vdi = Found by the Users page: its fix is the same there.
 HcT_Unreach = Not reachable
 HcX_Unreach = {0} does not answer: {1}
 HcW_Unreach = Its state is unknown: WinRM (port 5985) must answer from this PC. A server off or without network is a problem of its own.
@@ -2492,8 +2492,8 @@ HcInvClusterName = Name of the cluster
 HcNotConfigured = not configured
 HcT_NotConfigured = Not configured
 HcX_NotConfigured = {0}: nothing in the settings, so nothing is checked here.
-HcW_NotConfigured = Infrastructure finds no server by itself: servers can be on other networks or anywhere. Add them in Settings > Infrastructure.
-HcTipOpenSettings = Opens Settings > Infrastructure, where every server is entered by its role.
+HcW_NotConfigured = Infrastructure finds no server by itself: servers can be on other networks or anywhere. Add them in Infrastructure > Settings > Infrastructure and servers.
+HcTipOpenSettings = Opens Infrastructure > Settings > Infrastructure and servers, where every server is entered by its role.
 HcInv_HvHosts = Hyper-V hosts
 HcInv_DnsList = DNS servers (besides the domain controllers)
 HcInv_BrokerList = RD Connection Brokers
@@ -2523,7 +2523,7 @@ HcProbe_custom = custom checks
 HcBackupNoSource = source not configured
 HcT_BackupNoSource = Backup: source not configured
 HcX_BackupNoSource = No backup log is set in the settings, so the backups are not judged: no VM is said to have no backup.
-HcW_BackupNoSource = Set the backup log (a file or a folder, the text of a success, the hours) in Settings > Infrastructure: then the age of the backups is checked.
+HcW_BackupNoSource = Set the backup log (a file or a folder, the text of a success, the hours) in Infrastructure > Settings > Infrastructure and servers > Backup: then the age of the backups is checked.
 BtnAsText = Edit as text...
 TextTitle = {0} as text
 TextHint = The file as the devices read it: one KEY=value per line, # for comments. Passwords show as ********: leave them to keep them. Saved after the same checks as the page.
@@ -2620,7 +2620,7 @@ HcArea_hyperv = Hyper-V and cluster
 HcArea_domain = Domain and DNS
 HcArea_desktops = Remote desktops
 HcArea_servers = File and other servers
-HcArea_devices = Devices and appliances
+HcArea_devices = Network devices
 HcArea_backup = Backup
 HcAreaDesc_general = What applies to every server listed in the other areas: reachable, memory, disks, services, clock, pending restarts, errors in the log.
 HcAreaDesc_hyperv = The Hyper-V hosts, the failover cluster, the storage and the virtual machines running there.
@@ -2638,7 +2638,7 @@ HcAreaNeed_domain = Domain and DNS is on: add at least one domain controller, or
 HcAreaNeed_desktops = Remote desktops is on: add at least one broker, or switch it off.
 HcAreaNeed_sql = SQL Server is on: type the listener or add an instance, or switch it off.
 HcAreaNeed_servers = File and other servers is on: add at least one server, or switch it off.
-HcAreaNeed_devices = Devices and appliances is on: add at least one device, or switch it off.
+HcAreaNeed_devices = Network devices is on: add at least one device, or switch it off.
 HcAreaNeed_backup = Backup is on: type the folder of the backup log, or switch it off.
 HcSecServers = What to check
 HcSecLimits = Thresholds
@@ -2708,7 +2708,7 @@ AccLevelsPasswords = The accounts of the manager and the emergency code: the pas
 AccLevelsDone = The vault keeps the secrets by level.
 AccLevelsDoneLeft = The vault keeps the secrets by level. Read only until they get a new password (Settings > Security, their level): {0}.
 AccBadName = Not a valid name: 2 to 40 letters, digits, dot, dash or underscore (and not "emergency").
-AccCodeWindows = Opened with the Windows account: there is no code to change. An administrator changes passwords on Settings > Manager > Access.
+AccCodeWindows = Opened with the Windows account: there is no code to change. An administrator changes passwords on Settings > Security > Access to the manager.
 BtnAccAcl = Rights on the folder
 AccAclNone = No domain user or group has access yet: nothing to set on the management folder.
 AccAclWrite = may change
@@ -2721,7 +2721,7 @@ AccAclDone = Rights set on the management folder.
 AccAclFailed = Some rights could not be set:`r`n{0}
 BtnCustomSign = Sign
 CustomSignTitle = Sign a custom check
-CustomSignNoKey = The vault has no key of this site: create one in Settings > Security (Site key), then sign the custom checks.
+CustomSignNoKey = The vault has no key of this site: create one in Updates > Key that signs the updates, then sign the custom checks.
 CustomSignAsk = Sign {0} with the key of the site?
   | 
   | It then runs on the servers with administrator rights. Sign it only after reading its scripts: whoever changed them in the folder would run their code there.
@@ -2729,10 +2729,10 @@ CustomNotSigned = {0} (not signed: does not run)
 HcC_CustomUnsigned = Custom checks signed
 HcT_CustomUnsigned = Custom checks not signed
 HcX_CustomUnsigned = Not signed with the key of the site, or changed after: {0}. They do not run.
-HcW_CustomUnsigned = A custom check runs only once an administrator signed it (Settings > Custom checks, Sign) after reading it: a script changed in the folder by someone else does not run.
+HcW_CustomUnsigned = A custom check runs only once an administrator signed it (Infrastructure > Settings > Custom checks, Sign) after reading it: a script changed in the folder by someone else does not run.
 HcT_CustomNoKey = Custom checks without a site key
 HcX_CustomNoKey = The custom checks and commands do not run: this manager has no key of the site to check their signature (whoever writes their folder would otherwise run code on the servers).
-HcW_CustomNoKey = Create the key of the site in Settings > Security, then sign each custom check or command (open it and save it again).
+HcW_CustomNoKey = Create the key of the site in Updates > Key that signs the updates, then sign each custom check or command (open it and save it again).
 HcT_CustomClosed = Custom checks waiting for the vault
 HcX_CustomClosed = The vault is closed: the signatures of the custom checks cannot be checked, they do not run.
 HcW_CustomClosed = Open the vault: the custom checks signed with the key of the site run again.
@@ -2934,7 +2934,7 @@ HcW_IdracHw = The log of the iDRAC says which part.
 HcW_IdracHwEvents = From the hardware log of the iDRAC, the latest: {0}
 HcW_IdracHwNoEvents = The hardware log of the iDRAC has no warnings in the last 30 days: the state of each part is in the Hardware tab.
 WebZoom = Enlarge (Esc to go back)
-HcX_IdracNoCreds = Not read: this iDRAC has no account, or the vault is closed. Type it on its line in Settings > Infrastructure and servers > Hyper-V (Test button).
+HcX_IdracNoCreds = Not read: this iDRAC has no account, or the vault is closed. Type it on its line in Infrastructure > Settings > Infrastructure and servers > Hyper-V and cluster (Test button).
 IdracNoVault = Open the vault first: the account is kept there.
 HcT_LeftPlanned = Planned VMs left over
 HcX_LeftPlanned = {0} planned VMs of a move that did not finish: {1}.
@@ -2985,7 +2985,7 @@ DashCannot = {0} cannot sign in now
 DashAllCan = everyone can sign in
 DashWattsNow = W now
 DashPeak = peak in 24 h {0} W
-DashNoIdrac = No iDRAC read: add them, each with its own account, in Settings > Infrastructure and servers > Hyper-V (with the vault open).
+DashNoIdrac = No iDRAC read: add them, each with its own account, in Infrastructure > Settings > Infrastructure and servers > Hyper-V and cluster (with the vault open).
 DashPsu = Power {0}/{1}
 DashTemp = inlet {0} C
 DashFans = fans {0}
@@ -3008,7 +3008,7 @@ DashWorstFirst = the worst first
 DashNothing = Nothing to look at: every check is OK.
 DashServices = Services, 30 days
 DashAsUsers = as their users reach them
-DashNoServices = No service listed: add the web pages, ports and databases of your users in Settings > Infrastructure > Services.
+DashNoServices = No service listed: add the web pages, ports and databases of your users in Infrastructure > Settings > Infrastructure and servers > Services.
 DashDown = down
 Dash24h = Last 24 hours
 DashEachHour = one box an hour
@@ -3072,7 +3072,7 @@ FsmoGuideAfter = After taking them by force the old owner must never come back o
 CmdShowOnly = a guide
 CmdNone = No command for this item
 HcConfCommand = Run {0} on {1}?
-HcBlkCommandUnsigned = The command {0} is not signed with the key of the site (or changed after): it does not run. Settings > Infrastructure > Custom commands, Sign them all.
+HcBlkCommandUnsigned = The command {0} is not signed with the key of the site (or changed after): it does not run. Infrastructure > Settings > Checks and notices > Custom commands, Sign them all.
 CmdColName = Name
 CmdColWhere = For
 CmdColLevel = Level
@@ -3120,7 +3120,7 @@ BkReadme1 = OpenThinRDP: backup of the VMs, {0}. Every host wrote its VMs in a f
 BkReadme2 = To restore a VM: Import-VM -Path <its .vmcx> -Copy -VhdDestinationPath <where> (-GenerateNewId only for a test next to the real one). Four traps: (1) a VM exported WITH its memory (the log says so) has a saved state: Remove-VMSavedState before starting it, else its vTPM fails (0xC000A002); (2) its static MAC comes with it: change it for a test next to the real VM, keep it for the real restore (licences are bound to it); (3) a VM with a vTPM starts only where its certificates are: import the .pfx in Cert:\LocalMachine\Shielded VM Local Certificates first (password {0}); (4) an export still running is done by the Hyper-V service: closing a window does not stop it, check the log ends with END.
 NavHome = Home
 HomeNote = Everything at a glance: the servers, the devices, what to look at first, the sign-ins and the jobs of today. A click on an item opens it.
-HomeNoInfra = The infrastructure is not read: Settings > Infrastructure says which servers to read.
+HomeNoInfra = The infrastructure is not read: Infrastructure > Settings says which servers to read.
 FirstTitle = OpenThinRDP Manager
 FirstText = The manager checks and repairs your Windows servers (Hyper-V, clusters, Remote Desktop, SQL, backups, iDRAC) and manages OpenThinRDP devices.
   | 
@@ -3334,7 +3334,7 @@ UpdHoursAsk = From-to hours, e.g. 02-05 (also across midnight: 22-06). Empty = a
 Help_UPDATE_HOURS = from-to, e.g. 02-05: an update installs only in these hours (downloaded before). Empty = any time. Devices with a management folder only.
 ErrHours = {0}: from-to hours, e.g. 02-05
 NavExperience = Experience
-ExpPageNote = How long the sign-ins take, in their phases (broker, VM ready, Windows), and how the sessions go (latency, bandwidth, drops): today, 30 days, each user. A click on a row: its device. The limits are in Settings > Checks and notices.
+ExpPageNote = How long the sign-ins take, in their phases (broker, VM ready, Windows), and how the sessions go (latency, bandwidth, drops): today, 30 days, each user. A click on a row: its device. The limits are changed here (Change...).
 GuardChanged = The files of the manager are not the ones of its release:
   | {0}
   | 
@@ -3393,10 +3393,10 @@ HcT_CaUnread = CA not read
 HcX_CaUnread = The enterprise CA was not read: {0}
 HcT_PlatUnread = Not read
 HcX_PlatUnread = {0} does not answer or refuses the account: {1}
-HcW_PlatUnread = Check the address, the port, the account on its line (Settings > Infrastructure and servers, Test button) and that the server is on.
+HcW_PlatUnread = Check the address, the port, the account on its line (Infrastructure > Settings > Infrastructure and servers, Test button) and that the server is on.
 HcT_PlatNoCreds = No account
 HcX_PlatNoCreds = {0} is not read: its account is not in the vault, or the vault is closed.
-HcW_PlatNoCreds = Settings > Infrastructure and servers: the read-only account (or token) on the line of the server.
+HcW_PlatNoCreds = Infrastructure > Settings > Infrastructure and servers: the read-only account (or token) on the line of the server.
 HcFVersion = Version
 HcFPveNodes = Nodes and VMs
 HcPveNodes = {0} of {1} nodes online, {2} of {3} VMs and containers running
@@ -3480,13 +3480,13 @@ CaSent = {0} certificates in config\ca. The devices take them within 5 minutes.
   | 
   | When every RDP server is ready (below), set RDP_CERT=verify in the common settings: the devices will no longer connect to a server that cannot prove who it is.
 CaLineCa = CA: {0} on {1}, valid until {2}.
-CaLineNoCa = CA: not read yet (Health Center, Domain area).
+CaLineNoCa = CA: not read yet (Infrastructure, Domain and DNS area).
 CaLineSent = Devices: {0} CA certificates in config\ca.
 CaLineNotSent = Devices: the CA was not sent yet.
 CaLineRdp = RDP servers ready for RDP_CERT=verify: {0} of {1}.
 CaLineRdpBad = Not ready: {0}. For the VMs: the GPO "Server authentication certificate template" (Remote Desktop Services > Security) with a template of the CA.
 CaMore = and {0} more
-CaLineRdpNone = RDP servers: not read yet (Health Center).
+CaLineRdpNone = RDP servers: not read yet (Infrastructure).
 CaWhySelf = self-signed
 CaWhyChain = unknown CA
 CaWhyName = another name
@@ -3509,7 +3509,7 @@ CaRdpTplThere = The template {0} is there already: it is used as it is.
 CaRdpDoneTpl = Template {0} created.
 CaRdpDoneCa = Published on the CA: {0} (the CA takes it within a few minutes).
 CaRdpDoneGpo = GPO {0}: template of the RDP certificate set.
-CaRdpNext = The VMs take it at their next policy refresh. Below, after the next reading of the Health Center, you see them become ready; when all are: RDP_CERT=verify, the pilot groups first.
+CaRdpNext = The VMs take it at their next policy refresh. Below, after the next reading of Infrastructure, you see them become ready; when all are: RDP_CERT=verify, the pilot groups first.
 CaRdpFailed = It failed: {0}. It needs an administrator of the enterprise (templates and CA) and of the GPO.
 CaVerifyTitle = Verifying the RDP certificate on the devices
 CaVerifyText = With RDP_CERT=verify a device connects only to a server that presents a certificate of a CA it trusts, for its name. {0}
@@ -3531,8 +3531,8 @@ BtnCaBind = Bind the RDP certificates
 CaBindTitle = RDP certificates of the VMs
 CaBindNone = Every RDP server read presents a certificate of the CA for its name already.
 CaBindOk = bound
-CaBindAfter = At the next reading of the Health Center the VMs are ready. Without the task, after a renewal of the certificate (in about a year) a VM is not ready again: this button again.
-CaBindNoVms = The Health Center has not read the RDP certificate of any desktop yet: open it and wait for its reading.
+CaBindAfter = At the next reading of Infrastructure the VMs are ready. Without the task, after a renewal of the certificate (in about a year) a VM is not ready again: this button again.
+CaBindNoVms = Infrastructure has not read the RDP certificate of any desktop yet: open it and wait for its reading.
 CaBindAlready = bound already
 CaBindPick = {0} of the {1} desktops read are not ready for RDP_CERT=verify ({2}).
   | 
@@ -3549,8 +3549,8 @@ CaBindAsk_bind = On {0} desktops not ready ({1}), bind to RDP the certificate of
 CaBindAsk_remove = Remove the task 'OpenThinRDP RDP certificate' and its script from {0} desktops ({1})?
   | 
   | The certificate in use stays; after its next renewal RDP keeps the old one again.
-CaBindAfterTask = At the next reading of the Health Center the VMs are ready. When the CA renews a certificate, the task binds the new one by itself (log: C:\ProgramData\OpenThinRDP\rdp-certificate.log on the VM).
-CaBindAfterRemove = The renewed certificates are no longer bound by themselves: the Health Center says so (RDP certificate renewed and not bound).
+CaBindAfterTask = At the next reading of Infrastructure the VMs are ready. When the CA renews a certificate, the task binds the new one by itself (log: C:\ProgramData\OpenThinRDP\rdp-certificate.log on the VM).
+CaBindAfterRemove = The renewed certificates are no longer bound by themselves: Infrastructure says so (RDP certificate renewed and not bound).
 CaTask_installed = task installed
 CaTask_updated = task updated
 CaTask_unchanged = task already there
@@ -3567,7 +3567,7 @@ CaMiniHasEnterprise = This domain has an enterprise CA: with it the VMs get and 
   | Create it anyway?
 CaMiniAsk = The manager creates a CA of its own for the RDP certificates of the desktops of {0}: an RSA 3072 key, valid 10 years.
   | 
-  | Its key goes into the vault (a secret of the administrators), its certificate into {1}. Then each desktop makes its key and its request (the key never leaves the VM) and the manager signs it: 1 year, renewed from the Health Center.
+  | Its key goes into the vault (a secret of the administrators), its certificate into {1}. Then each desktop makes its key and its request (the key never leaves the VM) and the manager signs it: 1 year, renewed from Infrastructure.
   | 
   | Create it?
 CaMiniDone = CA of the manager created, valid until {0}.
@@ -3588,7 +3588,7 @@ CaMiniRootAdded = the CA of the manager added to the roots of the VM
 CaMiniSendHint = The devices do not know the CA of the manager yet: Send the CA to the devices, then RDP_CERT=verify.
 HcT_RdpVmSelfSigned = RDP with its self-signed certificate
 HcX_RdpVmSelfSigned = RDP presents the certificate the VM made for itself, which no device can verify. {0}
-HcW_RdpVmSelfSigned = Bind the certificate of the CA (Fix), or give the VMs one (Settings > Security).
+HcW_RdpVmSelfSigned = Bind the certificate of the CA (Fix), or give the VMs one (Infrastructure > Settings > Desktop certificates).
 HcT_RdpVmExpiring = RDP certificate of the VM expiring
 HcX_RdpVmExpiring = The RDP certificate expires on {0}, in {1} days.
 HcW_RdpVmExpiring = Expired, the devices that verify it no longer connect. A renewed one has to be bound to RDP.
@@ -3597,7 +3597,7 @@ HcX_RdpVmExpired = The RDP certificate expired on {0}.
 HcW_RdpVmExpired = The devices that verify the certificate do not connect, the others warn.
 HcT_RdpVmNotRebound = RDP certificate renewed and not bound
 HcX_RdpVmNotRebound = The VM has a newer certificate of the CA (until {0}), but RDP still uses the old one (until {1}).
-HcW_RdpVmNotRebound = Auto-enrolment renewed it, RDP did not take it: at the expiry the devices that verify it no longer connect. Fix binds it; the automatic re-bind (Settings > Security) does it by itself.
+HcW_RdpVmNotRebound = Auto-enrolment renewed it, RDP did not take it: at the expiry the devices that verify it no longer connect. Fix binds it; the automatic re-bind (Infrastructure > Settings > Desktop certificates) does it by itself.
 HcT_RdpVmName = RDP certificate for another name
 HcX_RdpVmName = The RDP certificate does not cover {0} (it covers: {1}). {2}
 HcW_RdpVmName = The devices connect with that name: the ones that verify the certificate refuse it.
@@ -3625,7 +3625,7 @@ HcBlkNoMiniCa = The manager has no CA of its own.
 PqBlock = Post-quantum TLS on the desktops
 PqNote = The RDP of the VMs can offer the hybrid key exchange X25519MLKEM768 (ML-KEM-768 with X25519) first: what is recorded today cannot be decrypted tomorrow by a quantum computer. The classic groups stay after it, for the clients that do not know it. It changes TLS of the whole VM.
 PqLineHandshake = Handshake in the last reading: {0} of {1} desktops post-quantum {2}
-PqLineNoHandshake = Handshake: not read yet (Health Center).
+PqLineNoHandshake = Handshake: not read yet (Infrastructure).
 PqLineRead = Desktops read at {0}: {1}.
 PqLineNotRead = Settings of the desktops: not read (Read the desktops).
 PqLineGpo = GPO: {0} sets the order with X25519_MLKEM768 first.
@@ -3648,7 +3648,7 @@ PqGpoAsk = In the GPO {0}: Network > SSL Configuration Settings > ECC Curve Orde
 PqGpoOld = These VMs have a Windows without X25519_MLKEM768 (update it first): {0}.
 PqGpoNotRead = Better: Read the desktops first, to see which Windows have it.
 PqGpoUndoAsk = Remove ECC Curve Order from the GPO {0}? The manager also takes X25519_MLKEM768 away at once on the VMs that are running; the others go back to the order of Windows (classic only) at their next restart.
-PqGpoDone = GPO {0}: order set. {1}The VMs that are off take it at their next start; the Health Center then shows each one post-quantum.
+PqGpoDone = GPO {0}: order set. {1}The VMs that are off take it at their next start; Infrastructure then shows each one post-quantum.
 PqGpoUndone = GPO {0}: order removed. {1}
 PqGpoNow = Applied at once on {0} of {1} VMs (the running ones). 
 PqGpoFailed = It failed: {0}. It needs an administrator of the GPO.
@@ -3657,7 +3657,7 @@ PqPilotOn = Enable X25519_MLKEM768 first
 PqPilotOff = Disable X25519_MLKEM768 (back to classic)
 PqPilotAskOn = On {0}: X25519_MLKEM768 first among the TLS groups, at once (over WinRM)? The classic ones stay after it.
 PqPilotAskOff = On {0}: take X25519_MLKEM768 away from the TLS groups, at once (over WinRM)?
-PqPilotDone = {0}: TLS groups now {1}. The next reading of the Health Center shows the handshake.
+PqPilotDone = {0}: TLS groups now {1}. The next reading of Infrastructure shows the handshake.
 WebNoEngine = The manager draws its pages with WebView2, the engine of Edge that Windows keeps up to date. This PC does not have it: install it now (about 150 MB from Microsoft, once)?
 WebEngineMissing = The manager has no window without WebView2, the engine of Edge that draws its pages, and this PC does not have it.
   | 
@@ -3901,7 +3901,7 @@ SvcGroupHelp = The account {0} goes in it, usable by this PC only. OTR-Gestore (
 SvcCertCaOf = A new one from the CA of the company (template {0}), asked in your name
 SvcWrongPassword = The password of {0} is not right, nothing was installed: {1}
 SvcNoVaultAccess = The service is installed, but {0} did not get its access to the vault: {1}. Change, to try again.
-SvcInstalledGroup = The service runs. This window closes and the manager opens again by itself on the service (sign in). Its group reads the servers where it is an administrator: the Health center says which ones refuse it.
+SvcInstalledGroup = The service runs. This window closes and the manager opens again by itself on the service (sign in). Its group reads the servers where it is an administrator: Infrastructure says which ones refuse it.
 SvcRights = Rights on the servers
 SvcRightsRead = Readings and safe repairs (recommended): the endpoint of the manager (JEA) on the servers of the Infrastructure, with its account among the operators; in SQL Server reading only
 SvcRightsAll = Everything: as above, with its account among the admins of the endpoint (also the actions that stop or restart)
@@ -3913,7 +3913,7 @@ SvcRightsJeaOk = {0}: endpoint registered
 SvcRightsJeaFail = {0}: endpoint not registered ({1})
 SvcRightsSqlOk = SQL Server {0}: reading given
 SvcRightsSqlFail = SQL Server {0}: reading not given ({1})
-SvcRightsNoServers = No servers in the Infrastructure: the endpoint was not registered. Add them in Settings > Infrastructure and servers, then register it from Checks and notices > JEA.
+SvcRightsNoServers = No servers in the Infrastructure: the endpoint was not registered. Add them in Infrastructure > Settings > Infrastructure and servers, then register it from Checks and notices > JEA.
 JeaWorking = Registering the endpoint on the servers ticked: each restarts its remote management. This may take a minute; this window closes by itself.
 SvcCert = Certificate of the web
 SvcCertHelp = One of the certificates of this computer for servers, or a new one.
@@ -4082,7 +4082,7 @@ WebHcNoData = The data shows as soon as the reading ends.
 HomeUpdDevTitle = New version for the devices: {0}
 HomeUpdMgrTitle = New version of the manager: {0}
 HomeUpdMgrText = Updates > This manager (it updates itself when the automatic update is on).
-HomeUpdDevText = It is on GitHub; the folder publishes {0}. Updates > Release from GitHub sends it to the devices.
+HomeUpdDevText = It is on GitHub; the folder publishes {0}. Updates > Versions, Install... sends it to the devices.
 Label_CAMERA_H264 = Webcam: its own H.264
 Help_CAMERA_H264 = off (default): the webcam is read in MJPEG and encoded by the device, which drops a late frame and keeps up. on: the H.264 the webcam makes itself goes to Windows as it is (no work here, but no frame can be dropped). From 0.2.26.
 Label_CAMERA_HWACCEL = Webcam: encoding on the video engine
@@ -4103,7 +4103,7 @@ HcTool_checkpoint = Create a checkpoint of the VM
 HcTool_newvm = New virtual machine on {0} (from an ISO)
 HcToolCheckpointDone = Checkpoint of {0} created: {1}
 HcNewVmTitle = New virtual machine on {0}
-HcNewVmText = Generation 2 with Secure Boot and a virtual TPM (ready for Windows 11), fixed memory, started from the ISO. The ISO path is the one the host sees. The console opens from the Tools of the VM.
+HcNewVmText = Generation 2 with Secure Boot and a virtual TPM (ready for Windows 11), fixed memory, started from the ISO. The ISO path is the one the host sees. The console opens from Open with... on the VM.
 HcNewVmIso = ISO file (path on the host)
 HcNewVmMem = Memory (GB)
 HcNewVmDisk = Disk (GB)
@@ -4302,12 +4302,12 @@ BtnStickThin = OpenThinRDP stick here
 TipStickThin = The stick of the site written on a USB stick plugged into this device: no stick in this PC needed, from the web too.
 StickOnDevice = The list also has the USB sticks plugged into the devices that are on (0.4.5 or later). From a browser: Devices > the device > OpenThinRDP stick here.
 StickThinTitle = OpenThinRDP stick on {0}
-StickThinBusy = A stick is being written already: wait for it to end (Tools).
+StickThinBusy = A stick is being written already: wait for it to end (Devices > the site > Add devices).
 StickThinOld = {0} runs a version before {1}: it cannot write a stick yet. Update it first.
 StickThinReading = Reading the USB sticks of {0}...
 StickThinNoList = {0} did not list its USB sticks: {1}
 StickThinNone = {0} has no USB stick it may write. Plug one in; a stick passed to the Windows session is not seen by the device: take it out of the session first.
-StickThinNote = The ISO is fetched by this manager and sent to {0}, which writes it on the stick with the settings of the site: nothing is kept on the device. The progress is on the page Tools.
+StickThinNote = The ISO is fetched by this manager and sent to {0}, which writes it on the stick with the settings of the site: nothing is kept on the device. The progress is in Devices > the site > Add devices.
 StickThinFailed = {0} did not write the stick: {1}
 StickThinVerify = The stick on {0} is not the same as what was sent: {1}
 BtnBrowse = Browse...
@@ -4335,7 +4335,7 @@ WelBroker = Remote Desktop server or broker
 WelBrokerHelp = The name (or address) the thin clients connect to, with :port when it is not 3389.
 WelDomainHelp = The Windows domain of the users (empty: a workgroup).
 WelStep3 = Step 3 of 3: the installation stick
-WelStep3Text = The site is saved. Now plug in a USB stick: the page Tools writes on it the official image with the settings of this site, and every thin client started from it installs itself and joins on its own.
+WelStep3Text = The site is saved. Now plug in a USB stick: Devices > the site > Add devices writes on it the official image with the settings of this site, and every thin client started from it installs itself and joins on its own.
 WelFinish = Finish
 WelMakeStick = Make the stick
 ToolsWelcome = Site wizard
@@ -4368,7 +4368,7 @@ DrPhUnread = {0}: does not answer
 DrSpanMin = {0} min
 DrSpanHours = {0} h {1} min
 DrGb = {0} / {1} GB
-DrNoHosts = No Hyper-V host read by the Health Center yet: open it once and wait for its reading.
+DrNoHosts = No Hyper-V host read by Infrastructure yet: open it once and wait for its reading.
 DrReading = Reading the disks of the hosts...
 DrDest = Where
 DrDestDisk = {0}  {1}:  {2}  -  {3} GB free of {4} GB  -  {5}
@@ -4462,13 +4462,13 @@ DrConfWipe = FIRST {0} is emptied: everything on it is deleted. {1}
 HcLim_DrDays = Backup for disaster recovery: remind after (days, 0 = never)
 HcT_DrOld = Backup for disaster recovery too old
 HcX_DrOld = The last good one was at {0} ({1} days ago), in {2}.
-HcW_DrOld = Tools > Backup for disaster recovery: the VMs, the certificates of the virtual TPM and the system of this host, to start again after a failure. The days are in the limits of the Health Center (DrDays).
+HcW_DrOld = Infrastructure > Backup: the VMs, the certificates of the virtual TPM and the system of this host, to start again after a failure. The days are in the limits of Infrastructure > Settings > Checks and notices (DrDays).
 HcT_DrRunning = Backup for disaster recovery running
 HcX_DrRunning = The backup of this host is running: its result comes at the end.
-HcW_DrRunning = Follow it in Tools > Backup for disaster recovery.
+HcW_DrRunning = Follow it in Infrastructure > Backup.
 HcT_DrNever = No backup for disaster recovery
 HcX_DrNever = No good backup for disaster recovery is recorded on this host (the reminder comes every {0} days).
-HcW_DrNever = Tools > Backup for disaster recovery. A good backup of Windows Server Backup counts too, also made by another program. With another program that does not use it: DrDays=0 in the limits of the Health Center.
+HcW_DrNever = Infrastructure > Backup. A good backup of Windows Server Backup counts too, also made by another program. With another program that does not use it: DrDays=0 in the limits of Infrastructure > Settings > Checks and notices.
 HcT_DrFailed = The last backup for disaster recovery had errors
 HcX_DrFailed = At {0}: {1}
 HcW_DrFailed = Its log (backup-<host>.log, next to the backup) says what is missing: run it again once fixed.

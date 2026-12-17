@@ -610,7 +610,7 @@ ErrRemoteTunnel = non è stato possibile aprire il tunnel SSH verso il dispositi
 LogRemoteScreen = schermo remoto di {0}
 BrandTitleCommon = Logo e sfondo: tutte le postazioni
 BrandTitleDevice = Logo e sfondo: {0}
-BrandNoteCommon = Ogni postazione li prende entro 5 minuti, se non ne ha di propri (scheda Postazioni). Il logo compare nelle finestre, l'immagine di sfondo dietro il modulo di accesso. La schermata di avvio tiene sempre l'immagine del sistema (OpenThinRDP, o la vostra se costruite la vostra immagine). Qualsiasi immagine viene rimpicciolita se serve e salvata come PNG in config\branding\.
+BrandNoteCommon = Ogni postazione li prende entro 5 minuti, se non ne ha di propri (Logo e sfondo... nelle impostazioni della postazione). Il logo compare nelle finestre, l'immagine di sfondo dietro il modulo di accesso. La schermata di avvio tiene sempre l'immagine del sistema (OpenThinRDP, o la vostra se costruite la vostra immagine). Qualsiasi immagine viene rimpicciolita se serve e salvata come PNG in config\branding\.
 BrandNoteDevice = Solo per {0}: vincono su quelli comuni. Rimuovi = si torna all'immagine comune, o a quella dell'immagine di sistema. Salvati in config\branding\{0}\.
 BrandReported = La postazione dichiara: {0} (image = la propria, common = comune, device = questa).
 BrandLogo = Logo (finestre e modulo di accesso)
@@ -643,7 +643,7 @@ UpdWhyShort_Copy = pacchetto mancante o incompleto
 UpdWhyShort_Other = vedi i dettagli
 UpdWhyFix_Sig = La postazione ha ignorato l'aggiornamento della cartella di gestione: il suo indice (LATEST.txt) non è firmato con una chiave che accetta (con UPDATE_KEY = site solo la chiave del sito). Aggiornamenti > Firma di nuovo con la chiave del sito, con la cassaforte aperta.
 UpdWhyFix_Pq = La postazione ha ignorato l'aggiornamento della cartella di gestione: la firma post-quantum del suo indice manca o non è quella che si aspetta. Aggiornamenti > Firma di nuovo con la chiave del sito, con la cassaforte aperta.
-UpdWhyFix_Pin = Alla postazione è chiesta una versione che non può prendere (UPDATE_TO della postazione, del suo gruppo o di common.conf). Aggiornamenti > Versione delle postazioni, o la versione di questa postazione.
+UpdWhyFix_Pin = Alla postazione è chiesta una versione che non può prendere (UPDATE_TO della postazione, del suo gruppo o di common.conf). Aggiornamenti > Versioni (Aggiorna a... sul gruppo), o Versione software... di questa postazione.
 UpdWhyFix_Tries = L'installazione è fallita tre volte e la postazione non riprova: il motivo è nel registro indicato, sulla postazione. Con una release più nuova riprova.
 UpdWhyFix_Install = L'installazione non è riuscita: il motivo è nel registro indicato, sulla postazione. Riprova al prossimo avvio (al massimo tre volte).
 UpdWhyFix_Copy = Il pacchetto in updates\ manca, è incompleto o rovinato: copia di nuovo la release da Aggiornamenti.
@@ -1017,12 +1017,12 @@ SignPqNone = Nessuna firma post-quantistica (.mldsa): la cassaforte non ha una c
 SendKeyPqRefused = la chiave post-quantistica è stata rifiutata: {0}
 RelBadPqSignature = Release {0}: la firma post-quantistica (LATEST.txt.mldsa) NON è quella della chiave del progetto. Non è stato copiato niente: non usatela e segnalatelo negli avvisi di sicurezza del progetto.
 RelNoPqSignature = Release {0}: arriva senza la firma post-quantistica che avevano le release precedenti. Non è stata presa: riprovate più tardi; per tornare a una versione vecchia sceglietela per numero.
-VaultNoSigningKey = La cassaforte non contiene la chiave di firma: importala in Impostazioni > Sicurezza.
+VaultNoSigningKey = La cassaforte non contiene la chiave di firma: importala in Aggiornamenti > Chiave che firma gli aggiornamenti.
 VaultCreated = La cassaforte è pronta.
   | 
-  | Dentro è stata creata una nuova chiave SSH per lo schermo remoto, aggiunta all'elenco delle chiavi SSH in Impostazioni > Sicurezza: salva lì e le postazioni la prendono entro 5 minuti.
+  | Dentro è stata creata una nuova chiave SSH per lo schermo remoto, aggiunta all'elenco delle chiavi SSH in Postazioni > il sito > Chiavi e certificati: salva lì e le postazioni la prendono entro 5 minuti.
   | 
-  | Se firmi gli aggiornamenti, importa la chiave di firma in Impostazioni > Sicurezza.
+  | Se firmi gli aggiornamenti, importa la chiave di firma in Aggiornamenti > Chiave che firma gli aggiornamenti.
 VaultCodeChanged = Codice di accesso cambiato: da ora tutti gli amministratori usano quello nuovo.
 VaultOpenText = Il codice di accesso apre la chiave SSH dello schermo remoto e la chiave che firma gli aggiornamenti ({0}). Senza codice le impostazioni si cambiano lo stesso.
 VaultCreateTitle = Nuova cassaforte
@@ -1065,7 +1065,7 @@ RelNoResign = Non rifirmata: nessuna chiave del sito nella cassaforte, o cassafo
 UpdSigRefused = ATTENZIONE: {0} ignorano l'aggiornamento pubblicato, la sua firma non è una che accettano: Firma di nuovo con la chiave del sito.
 RelNeedSiteKey = Le postazioni accettano solo aggiornamenti firmati con la chiave del sito (UPDATE_KEY = site in common.conf), ma la cassaforte non è aperta o non ha la chiave del sito: copiata così, tutte le postazioni la ignorerebbero. Apri la cassaforte e riprova.
 ResignTitle = Firma di nuovo con la chiave del sito
-ResignNoKey = La chiave del sito è nella cassaforte: aprila (o aggiungi una chiave del sito in Impostazioni > Sicurezza) e riprova.
+ResignNoKey = La chiave del sito è nella cassaforte: aprila (o aggiungi una chiave del sito in Aggiornamenti > Chiave che firma gli aggiornamenti) e riprova.
 ResignConfirm = Gli indici in updates\ che la chiave del sito {0} non firma ancora vengono firmati con essa, ciascuno solo se la firma del progetto su di esso è verificata qui. I pacchetti non cambiano. Continuare?
 ResignDone = Firmati di nuovo con la chiave del sito: {0}. Le postazioni prendono l'aggiornamento al prossimo controllo.
 ResignNone = Niente da firmare: tutto in updates\ ha già la firma del sito.
@@ -1194,7 +1194,7 @@ Help_UPDATE_MAJOR = Lo scrive Release da GitHub dopo la seconda conferma: le pos
 ErrUpdateTo = Versione da installare: latest, o una versione come 0.2.0 (lettere, cifre, punto, trattino, trattino basso; senza la v del tag di GitHub)
 NoteUpdateToMissing = Versione da installare {0}: updates\versions\{0}.txt (con firma e pacchetto) non è nella cartella di gestione. Le postazioni che si aggiornano dalla cartella restano su quella che hanno finché non c'è (pagina Aggiornamenti, Versione da GitHub...).
 NavUpdates = Aggiornamenti
-PageUpdatesNote = Quale versione di OpenThinRDP ha ogni postazione e quale installa. Tocca una versione per vedere chi ce l'ha; con Installa... la dai a tutto il sito, ad alcuni gruppi o ad alcune postazioni, anche spente. Le postazioni troppo vecchie passano da sole dalla versione ponte.
+PageUpdatesNote = Quale versione di OpenThinRDP ha ogni postazione e quale installa. Tocca una versione per vedere chi ce l'ha; con Installa... la dai a tutto il sito, ad alcuni gruppi o ad alcune postazioni, anche spente. Le postazioni troppo vecchie passano da sole dalla versione ponte. A destra: le ore degli aggiornamenti, la chiave che li firma e l'aggiornamento di questo gestore.
 MajorConfirm = La {0} contiene un aggiornamento importante ({1}): cambia come si apre o funziona una sessione.
   | 
   | Le postazioni lo installano solo ora che viene rilasciato a loro: {2}. Provatelo prima su un gruppo di postazioni pilota.
@@ -1682,7 +1682,7 @@ HcReplOk = nessun errore da {0} partner, l'ultima alle {1}
 HcDnsAnswers = {0} risponde ({1} ms)
 HcReplicaIs = {0}, {1}
 HcLoginsAlike = {0} login, come sulle altre repliche
-HcBrokerUnread = non letto (pagina Desktop)
+HcBrokerUnread = non letto (pagina Utenti)
 HcBrokerActive = server di gestione attivo; accessi oggi: {0} ricevuti, {1} falliti
 HcBrokerIs = accessi oggi: {0} ricevuti, {1} falliti
 HcPingMs = {0} ms
@@ -1744,7 +1744,7 @@ HcFBackupLast = Ultimo backup
 HcVdi_HostPermissions = Permessi dei broker
 HcVdi_HostUnblock = Agente RDVH
 HcVdi_HostOfflineAction = VM con vTPM salvate
-HcW_Vdi = Trovato dalla pagina Desktop: la riparazione è la stessa di là.
+HcW_Vdi = Trovato dalla pagina Utenti: la riparazione è la stessa di là.
 HcT_Unreach = Non raggiungibile
 HcX_Unreach = {0} non risponde: {1}
 HcW_Unreach = Il suo stato è sconosciuto: WinRM (porta 5985) deve rispondere da questo PC. Un server spento o senza rete è un problema a sé.
@@ -2492,8 +2492,8 @@ HcInvClusterName = Nome del cluster
 HcNotConfigured = non configurato
 HcT_NotConfigured = Non configurato
 HcX_NotConfigured = {0}: niente nelle impostazioni, quindi qui non si controlla niente.
-HcW_NotConfigured = L'Infrastruttura non trova nessun server da sola: i server possono stare su altre reti o ovunque. Aggiungili in Impostazioni > Infrastruttura.
-HcTipOpenSettings = Apre Impostazioni > Infrastruttura, dove ogni server si inserisce per ruolo.
+HcW_NotConfigured = L'Infrastruttura non trova nessun server da sola: i server possono stare su altre reti o ovunque. Aggiungili in Infrastruttura > Impostazioni > Infrastruttura e server.
+HcTipOpenSettings = Apre Infrastruttura > Impostazioni > Infrastruttura e server, dove ogni server si inserisce per ruolo.
 HcInv_HvHosts = Host Hyper-V
 HcInv_DnsList = Server DNS (oltre ai domain controller)
 HcInv_BrokerList = RD Connection Broker
@@ -2523,7 +2523,7 @@ HcProbe_custom = controlli personalizzati
 HcBackupNoSource = fonte non configurata
 HcT_BackupNoSource = Backup: fonte non configurata
 HcX_BackupNoSource = Nelle impostazioni non c'è un registro dei backup, quindi i backup non si giudicano: nessuna VM viene data senza backup.
-HcW_BackupNoSource = Imposta il registro dei backup (un file o una cartella, il testo di un successo, le ore) in Impostazioni > Infrastruttura: da lì si controlla l'età dei backup.
+HcW_BackupNoSource = Imposta il registro dei backup (un file o una cartella, il testo di un successo, le ore) in Infrastruttura > Impostazioni > Infrastruttura e server > Backup: da lì si controlla l'età dei backup.
 BtnAsText = Modifica come testo...
 TextTitle = {0} come testo
 TextHint = Il file come lo leggono le postazioni: una CHIAVE=valore per riga, # per i commenti. Le password appaiono come ********: lasciale così per tenerle. Si salva dopo gli stessi controlli della pagina.
@@ -2620,7 +2620,7 @@ HcArea_hyperv = Hyper-V e cluster
 HcArea_domain = Dominio e DNS
 HcArea_desktops = Desktop remoti
 HcArea_servers = File e altri server
-HcArea_devices = Postazioni e apparati
+HcArea_devices = Apparati di rete
 HcArea_backup = Backup
 HcAreaDesc_general = Quello che vale per ogni server elencato nelle altre aree: raggiungibile, memoria, dischi, servizi, orologio, riavvii in attesa, errori nel registro.
 HcAreaDesc_hyperv = Gli host Hyper-V, il cluster di failover, lo spazio di archiviazione e le macchine virtuali che girano lì.
@@ -2638,7 +2638,7 @@ HcAreaNeed_domain = Dominio e DNS è acceso: aggiungi almeno un domain controlle
 HcAreaNeed_desktops = Desktop remoti è acceso: aggiungi almeno un broker, oppure spegnilo.
 HcAreaNeed_sql = SQL Server è acceso: scrivi il listener oppure aggiungi un'istanza, oppure spegnilo.
 HcAreaNeed_servers = File e altri server è acceso: aggiungi almeno un server, oppure spegnilo.
-HcAreaNeed_devices = Postazioni e apparati è acceso: aggiungi almeno un apparato, oppure spegnilo.
+HcAreaNeed_devices = Apparati di rete è acceso: aggiungi almeno un apparato, oppure spegnilo.
 HcAreaNeed_backup = Backup è acceso: scrivi la cartella del registro dei backup, oppure spegnilo.
 HcSecServers = Da controllare
 HcSecLimits = Soglie
@@ -2708,7 +2708,7 @@ AccLevelsPasswords = Gli account del gestore e il codice di emergenza: la passwo
 AccLevelsDone = La cassaforte tiene i segreti per livello.
 AccLevelsDoneLeft = La cassaforte tiene i segreti per livello. In sola lettura finché non ricevono una password nuova (Impostazioni > Sicurezza, il loro livello): {0}.
 AccBadName = Nome non valido: da 2 a 40 lettere, cifre, punto, trattino o trattino basso (e non "emergency").
-AccCodeWindows = Aperto con l'account Windows: non c'è un codice da cambiare. Le password le cambia un amministratore in Impostazioni > Gestore > Accessi.
+AccCodeWindows = Aperto con l'account Windows: non c'è un codice da cambiare. Le password le cambia un amministratore in Impostazioni > Sicurezza > Accesso al gestore.
 BtnAccAcl = Permessi sulla cartella
 AccAclNone = Nessun utente o gruppo del dominio ha ancora accesso: niente da impostare sulla cartella di gestione.
 AccAclWrite = può modificare
@@ -2721,7 +2721,7 @@ AccAclDone = Permessi impostati sulla cartella di gestione.
 AccAclFailed = Alcuni permessi non sono stati impostati:`r`n{0}
 BtnCustomSign = Firma
 CustomSignTitle = Firma di un controllo personalizzato
-CustomSignNoKey = La cassaforte non ha una chiave di questo sito: creala in Impostazioni > Sicurezza (Chiave del sito), poi firma i controlli personalizzati.
+CustomSignNoKey = La cassaforte non ha una chiave di questo sito: creala in Aggiornamenti > Chiave che firma gli aggiornamenti, poi firma i controlli personalizzati.
 CustomSignAsk = Firmare {0} con la chiave del sito?
   | 
   | Poi gira sui server con diritti di amministratore. Firmatelo solo dopo averne letto gli script: chi li avesse cambiati nella cartella eseguirebbe lì il suo codice.
@@ -2729,10 +2729,10 @@ CustomNotSigned = {0} (non firmato: non gira)
 HcC_CustomUnsigned = Controlli personalizzati firmati
 HcT_CustomUnsigned = Controlli personalizzati non firmati
 HcX_CustomUnsigned = Non firmati con la chiave del sito, o cambiati dopo: {0}. Non girano.
-HcW_CustomUnsigned = Un controllo personalizzato gira solo dopo che un amministratore lo ha firmato (Impostazioni > Controlli personalizzati, Firma) leggendolo: uno script cambiato da altri nella cartella non gira.
+HcW_CustomUnsigned = Un controllo personalizzato gira solo dopo che un amministratore lo ha firmato (Infrastruttura > Impostazioni > Controlli personalizzati, Firma) leggendolo: uno script cambiato da altri nella cartella non gira.
 HcT_CustomNoKey = Controlli personalizzati senza chiave del sito
 HcX_CustomNoKey = I controlli e i comandi personalizzati non girano: questo gestore non ha una chiave del sito per controllarne la firma (altrimenti chi scrive nella loro cartella farebbe girare codice sui server).
-HcW_CustomNoKey = Crea la chiave del sito in Impostazioni > Sicurezza, poi firma ogni controllo o comando personalizzato (aprilo e salvalo di nuovo).
+HcW_CustomNoKey = Crea la chiave del sito in Aggiornamenti > Chiave che firma gli aggiornamenti, poi firma ogni controllo o comando personalizzato (aprilo e salvalo di nuovo).
 HcT_CustomClosed = Controlli personalizzati in attesa della cassaforte
 HcX_CustomClosed = La cassaforte è chiusa: le firme dei controlli personalizzati non si possono verificare, non girano.
 HcW_CustomClosed = Apri la cassaforte: i controlli personalizzati firmati con la chiave del sito tornano a girare.
@@ -2934,7 +2934,7 @@ HcW_IdracHw = Il registro dell'iDRAC dice quale pezzo.
 HcW_IdracHwEvents = Dal registro hardware dell'iDRAC, i più recenti: {0}
 HcW_IdracHwNoEvents = Nel registro hardware dell'iDRAC non ci sono avvisi degli ultimi 30 giorni: lo stato di ogni parte è nella scheda Hardware.
 WebZoom = Ingrandisci (Esc per tornare)
-HcX_IdracNoCreds = Non letto: manca l'account di questo iDRAC, o la cassaforte è chiusa. Scrivilo nella sua riga in Impostazioni > Infrastruttura e server > Hyper-V (tasto Prova).
+HcX_IdracNoCreds = Non letto: manca l'account di questo iDRAC, o la cassaforte è chiusa. Scrivilo nella sua riga in Infrastruttura > Impostazioni > Infrastruttura e server > Hyper-V e cluster (tasto Prova).
 IdracNoVault = Prima apri la cassaforte: l'account sta lì.
 HcT_LeftPlanned = VM pianificate rimaste
 HcX_LeftPlanned = {0} VM pianificate di uno spostamento non finito: {1}.
@@ -2985,7 +2985,7 @@ DashCannot = {0} non riescono ad accedere
 DashAllCan = tutti possono accedere
 DashWattsNow = W ora
 DashPeak = picco nelle 24 h {0} W
-DashNoIdrac = Nessun iDRAC letto: aggiungili, ognuno con il suo account, in Impostazioni > Infrastruttura e server > Hyper-V (con la cassaforte aperta).
+DashNoIdrac = Nessun iDRAC letto: aggiungili, ognuno con il suo account, in Infrastruttura > Impostazioni > Infrastruttura e server > Hyper-V e cluster (con la cassaforte aperta).
 DashPsu = Alimentatori {0}/{1}
 DashTemp = ingresso {0} °C
 DashFans = ventole {0}
@@ -3008,7 +3008,7 @@ DashWorstFirst = i più gravi prima
 DashNothing = Niente da guardare: ogni controllo è OK.
 DashServices = Servizi, 30 giorni
 DashAsUsers = come li raggiungono i loro utenti
-DashNoServices = Nessun servizio elencato: aggiungi le pagine web, le porte e i database dei tuoi utenti in Impostazioni > Infrastruttura > Servizi.
+DashNoServices = Nessun servizio elencato: aggiungi le pagine web, le porte e i database dei tuoi utenti in Infrastruttura > Impostazioni > Infrastruttura e server > Servizi.
 DashDown = giù
 Dash24h = Ultime 24 ore
 DashEachHour = una casella per ora
@@ -3072,7 +3072,7 @@ FsmoGuideAfter = Dopo averli presi a forza il vecchio proprietario non deve mai 
 CmdShowOnly = una guida
 CmdNone = Nessun comando per questo elemento
 HcConfCommand = Eseguire {0} su {1}?
-HcBlkCommandUnsigned = Il comando {0} non è firmato con la chiave del sito (o è cambiato dopo): non parte. Impostazioni > Infrastruttura > Comandi personalizzati, Firma tutti.
+HcBlkCommandUnsigned = Il comando {0} non è firmato con la chiave del sito (o è cambiato dopo): non parte. Infrastruttura > Impostazioni > Controlli e avvisi > Comandi personalizzati, Firma tutti.
 CmdColName = Nome
 CmdColWhere = Per
 CmdColLevel = Livello
@@ -3120,7 +3120,7 @@ BkReadme1 = OpenThinRDP: backup delle VM, {0}. Ogni host ha scritto le sue VM in
 BkReadme2 = Per ripristinare una VM: Import-VM -Path <il suo .vmcx> -Copy -VhdDestinationPath <dove> (-GenerateNewId solo per una prova accanto a quella vera). Quattro trappole: (1) una VM esportata CON la sua memoria (il registro lo dice) ha uno stato salvato: Remove-VMSavedState prima di avviarla, altrimenti il vTPM fallisce (0xC000A002); (2) il suo MAC statico viaggia con lei: cambialo per una prova accanto alla VM vera, tienilo nel ripristino vero (le licenze ci sono agganciate); (3) una VM con vTPM parte solo dove ci sono i suoi certificati: importa prima i .pfx in Cert:\LocalMachine\Shielded VM Local Certificates (password {0}); (4) un'esportazione in corso la fa il servizio Hyper-V: chiudere una finestra non la ferma, controlla che il registro finisca con END.
 NavHome = Home
 HomeNote = Tutto a colpo d'occhio: i server, le postazioni, cosa guardare per primo, gli accessi e i lavori di oggi. Un clic su una voce la apre.
-HomeNoInfra = L'infrastruttura non viene letta: Impostazioni > Infrastruttura dice quali server leggere.
+HomeNoInfra = L'infrastruttura non viene letta: Infrastruttura > Impostazioni dice quali server leggere.
 FirstTitle = Gestore OpenThinRDP
 FirstText = Il gestore controlla e ripara i tuoi server Windows (Hyper-V, cluster, Desktop remoto, SQL, backup, iDRAC) e gestisce le postazioni OpenThinRDP.
   | 
@@ -3334,7 +3334,7 @@ UpdHoursAsk = Ore da-a, es. 02-05 (anche a cavallo della mezzanotte: 22-06). Vuo
 Help_UPDATE_HOURS = da-a, es. 02-05: un aggiornamento si installa solo in queste ore (scaricato prima). Vuoto = a qualsiasi ora. Solo postazioni con cartella di gestione.
 ErrHours = {0}: ore da-a, es. 02-05
 NavExperience = Esperienza
-ExpPageNote = Quanto ci mettono gli accessi, nelle loro fasi (broker, VM pronta, Windows), e come vanno le sessioni (latenza, banda, cadute): oggi, 30 giorni, ogni utente. Un clic su una riga: la sua postazione. I limiti sono in Impostazioni > Controlli e avvisi.
+ExpPageNote = Quanto ci mettono gli accessi, nelle loro fasi (broker, VM pronta, Windows), e come vanno le sessioni (latenza, banda, cadute): oggi, 30 giorni, ogni utente. Un clic su una riga: la sua postazione. I limiti si cambiano qui (Cambia...).
 GuardChanged = I file del gestore non sono quelli della sua versione:
   | {0}
   | 
@@ -3393,10 +3393,10 @@ HcT_CaUnread = CA non letta
 HcX_CaUnread = La CA aziendale non è stata letta: {0}
 HcT_PlatUnread = Non letto
 HcX_PlatUnread = {0} non risponde o rifiuta l'accesso: {1}
-HcW_PlatUnread = Controlla l'indirizzo, la porta, l'account nella sua riga (Impostazioni > Infrastruttura e server, tasto Prova) e che il server sia acceso.
+HcW_PlatUnread = Controlla l'indirizzo, la porta, l'account nella sua riga (Infrastruttura > Impostazioni > Infrastruttura e server, tasto Prova) e che il server sia acceso.
 HcT_PlatNoCreds = Senza account
 HcX_PlatNoCreds = {0} non viene letto: manca l'account nella cassaforte, o la cassaforte è chiusa.
-HcW_PlatNoCreds = Impostazioni > Infrastruttura e server: l'account (o il token) di sola lettura nella riga del server.
+HcW_PlatNoCreds = Infrastruttura > Impostazioni > Infrastruttura e server: l'account (o il token) di sola lettura nella riga del server.
 HcFVersion = Versione
 HcFPveNodes = Nodi e VM
 HcPveNodes = {0} nodi su {1} online, {2} VM e container accesi su {3}
@@ -3480,13 +3480,13 @@ CaSent = {0} certificati in config\ca. Le postazioni li prendono entro 5 minuti.
   | 
   | Quando tutti i server RDP sono pronti (qui sotto), metti RDP_CERT=verify nelle impostazioni comuni: le postazioni non si collegheranno più a un server che non può dimostrare chi è.
 CaLineCa = CA: {0} su {1}, valida fino al {2}.
-CaLineNoCa = CA: non ancora letta (Centro salute, area Dominio).
+CaLineNoCa = CA: non ancora letta (Infrastruttura, area Dominio e DNS).
 CaLineSent = Postazioni: {0} certificati di CA in config\ca.
 CaLineNotSent = Postazioni: la CA non è ancora stata mandata.
 CaLineRdp = Server RDP pronti per RDP_CERT=verify: {0} su {1}.
 CaLineRdpBad = Non pronti: {0}. Per le VM: la GPO "Modello di certificato di autenticazione server" (Servizi Desktop remoto > Sicurezza) con un modello della CA.
 CaMore = e altre {0}
-CaLineRdpNone = Server RDP: non ancora letti (Centro salute).
+CaLineRdpNone = Server RDP: non ancora letti (Infrastruttura).
 CaWhySelf = certificato fatto da sé
 CaWhyChain = CA non riconosciuta
 CaWhyName = nome diverso
@@ -3509,7 +3509,7 @@ CaRdpTplThere = Il modello {0} esiste già: lo usa così com'è.
 CaRdpDoneTpl = Modello {0} creato.
 CaRdpDoneCa = Pubblicato sulla CA: {0} (la CA lo prende entro pochi minuti).
 CaRdpDoneGpo = GPO {0}: modello del certificato RDP impostato.
-CaRdpNext = Le VM lo prendono al prossimo aggiornamento dei criteri. Qui sotto, dopo la prossima lettura del Centro salute, le vedi diventare pronte; quando lo sono tutte: RDP_CERT=verify, prima sui gruppi pilota.
+CaRdpNext = Le VM lo prendono al prossimo aggiornamento dei criteri. Qui sotto, dopo la prossima lettura dell'Infrastruttura, le vedi diventare pronte; quando lo sono tutte: RDP_CERT=verify, prima sui gruppi pilota.
 CaRdpFailed = Non riuscito: {0}. Serve un amministratore dell'organizzazione (modelli e CA) e della GPO.
 CaVerifyTitle = Verifica del certificato RDP sulle postazioni
 CaVerifyText = Con RDP_CERT=verify una postazione si collega solo a un server che presenta un certificato di una CA di cui si fida, per il suo nome. {0}
@@ -3531,8 +3531,8 @@ BtnCaBind = Collega i certificati RDP
 CaBindTitle = Certificati RDP delle VM
 CaBindNone = Tutti i server RDP letti presentano già un certificato della CA per il loro nome.
 CaBindOk = collegato
-CaBindAfter = Alla prossima lettura del Centro salute le VM risultano pronte. Senza l'attività pianificata, dopo un rinnovo del certificato (tra circa un anno) la VM torna non pronta: di nuovo questo pulsante.
-CaBindNoVms = Il Centro salute non ha ancora letto il certificato RDP di nessun desktop: aprilo e attendi la sua lettura.
+CaBindAfter = Alla prossima lettura dell'Infrastruttura le VM risultano pronte. Senza l'attività pianificata, dopo un rinnovo del certificato (tra circa un anno) la VM torna non pronta: di nuovo questo pulsante.
+CaBindNoVms = L'Infrastruttura non ha ancora letto il certificato RDP di nessun desktop: aprila e attendi la sua lettura.
 CaBindAlready = già collegato
 CaBindPick = {0} dei {1} desktop letti non sono pronti per RDP_CERT=verify ({2}).
   | 
@@ -3549,8 +3549,8 @@ CaBindAsk_bind = Su {0} VM non pronte ({1}) collegare all'RDP il certificato del
 CaBindAsk_remove = Togliere l'attività 'OpenThinRDP RDP certificate' e il suo script da {0} desktop ({1})?
   | 
   | Il certificato in uso resta; dopo il prossimo rinnovo l'RDP torna a tenere il vecchio.
-CaBindAfterTask = Alla prossima lettura del Centro salute le VM risultano pronte. Quando la CA rinnova un certificato, l'attività collega da sola quello nuovo (registro: C:\ProgramData\OpenThinRDP\rdp-certificate.log sulla VM).
-CaBindAfterRemove = I certificati rinnovati non vengono più collegati da soli: il Centro salute lo segnala (certificato RDP rinnovato e non collegato).
+CaBindAfterTask = Alla prossima lettura dell'Infrastruttura le VM risultano pronte. Quando la CA rinnova un certificato, l'attività collega da sola quello nuovo (registro: C:\ProgramData\OpenThinRDP\rdp-certificate.log sulla VM).
+CaBindAfterRemove = I certificati rinnovati non vengono più collegati da soli: l'Infrastruttura lo segnala (certificato RDP rinnovato e non collegato).
 CaTask_installed = attività installata
 CaTask_updated = attività aggiornata
 CaTask_unchanged = attività già presente
@@ -3567,7 +3567,7 @@ CaMiniHasEnterprise = Questo dominio ha una CA aziendale: con quella le VM ricev
   | Crearla comunque?
 CaMiniAsk = Il gestore crea una CA tutta sua per i certificati RDP dei desktop di {0}: una chiave RSA 3072, valida 10 anni.
   | 
-  | La chiave va nella cassaforte (un segreto degli amministratori), il certificato in {1}. Poi ogni desktop crea la sua chiave e la sua richiesta (la chiave non esce mai dalla VM) e il gestore la firma: 1 anno, rinnovo dal Centro salute.
+  | La chiave va nella cassaforte (un segreto degli amministratori), il certificato in {1}. Poi ogni desktop crea la sua chiave e la sua richiesta (la chiave non esce mai dalla VM) e il gestore la firma: 1 anno, rinnovo dall'Infrastruttura.
   | 
   | Crearla?
 CaMiniDone = CA del gestore creata, valida fino al {0}.
@@ -3588,7 +3588,7 @@ CaMiniRootAdded = la CA del gestore aggiunta alle radici della VM
 CaMiniSendHint = I dispositivi non conoscono ancora la CA del gestore: Invia la CA ai dispositivi, poi RDP_CERT=verify.
 HcT_RdpVmSelfSigned = RDP con il certificato autofirmato
 HcX_RdpVmSelfSigned = L'RDP presenta il certificato che la VM si è fatta da sola, che nessun dispositivo può verificare. {0}
-HcW_RdpVmSelfSigned = Collega il certificato della CA (Ripara), oppure dai un certificato alle VM (Impostazioni > Sicurezza).
+HcW_RdpVmSelfSigned = Collega il certificato della CA (Ripara), oppure dai un certificato alle VM (Infrastruttura > Impostazioni > Certificati dei desktop).
 HcT_RdpVmExpiring = Certificato RDP della VM in scadenza
 HcX_RdpVmExpiring = Il certificato RDP scade il {0}, tra {1} giorni.
 HcW_RdpVmExpiring = Scaduto, i dispositivi che lo verificano non si collegano più. Quello rinnovato va collegato all'RDP.
@@ -3597,7 +3597,7 @@ HcX_RdpVmExpired = Il certificato RDP è scaduto il {0}.
 HcW_RdpVmExpired = I dispositivi che verificano il certificato non si collegano, gli altri avvisano.
 HcT_RdpVmNotRebound = Certificato RDP rinnovato e non collegato
 HcX_RdpVmNotRebound = La VM ha un certificato della CA più nuovo (fino al {0}), ma l'RDP usa ancora quello vecchio (fino al {1}).
-HcW_RdpVmNotRebound = La registrazione automatica l'ha rinnovato, l'RDP non l'ha preso: alla scadenza i dispositivi che lo verificano non si collegano più. Ripara lo collega; il ricollegamento automatico (Impostazioni > Sicurezza) lo fa da solo.
+HcW_RdpVmNotRebound = La registrazione automatica l'ha rinnovato, l'RDP non l'ha preso: alla scadenza i dispositivi che lo verificano non si collegano più. Ripara lo collega; il ricollegamento automatico (Infrastruttura > Impostazioni > Certificati dei desktop) lo fa da solo.
 HcT_RdpVmName = Certificato RDP per un altro nome
 HcX_RdpVmName = Il certificato RDP non copre {0} (copre: {1}). {2}
 HcW_RdpVmName = I dispositivi si collegano con quel nome: quelli che verificano il certificato lo rifiutano.
@@ -3625,7 +3625,7 @@ HcBlkNoMiniCa = Il gestore non ha una CA sua.
 PqBlock = TLS post-quantistico sui desktop
 PqNote = L'RDP delle VM può proporre per primo lo scambio di chiavi ibrido X25519MLKEM768 (ML-KEM-768 insieme a X25519): quello che viene registrato oggi non potrà essere decifrato domani da un computer quantistico. I gruppi classici restano dopo, per i client che non lo conoscono. Cambia il TLS di tutta la VM.
 PqLineHandshake = Negoziazione nell'ultima lettura: {0} desktop su {1} post-quantistici {2}
-PqLineNoHandshake = Negoziazione: non ancora letta (Centro salute).
+PqLineNoHandshake = Negoziazione: non ancora letta (Infrastruttura).
 PqLineRead = Desktop letti alle {0}: {1}.
 PqLineNotRead = Impostazioni dei desktop: non lette (Leggi i desktop).
 PqLineGpo = GPO: {0} imposta l'ordine con X25519_MLKEM768 per primo.
@@ -3648,7 +3648,7 @@ PqGpoAsk = Nella GPO {0}: Rete > Impostazioni di configurazione SSL > Ordine cur
 PqGpoOld = Queste VM hanno un Windows senza X25519_MLKEM768 (prima aggiornale): {0}.
 PqGpoNotRead = Meglio prima Leggi i desktop, per vedere quali Windows lo hanno.
 PqGpoUndoAsk = Togliere l'Ordine curve ECC dalla GPO {0}? Il gestore toglie subito X25519_MLKEM768 anche dalle VM accese; le altre tornano all'ordine di Windows (solo classici) al prossimo riavvio.
-PqGpoDone = GPO {0}: ordine impostato. {1}Le VM spente lo prendono alla prossima accensione; il Centro salute mostra poi ognuna post-quantistica.
+PqGpoDone = GPO {0}: ordine impostato. {1}Le VM spente lo prendono alla prossima accensione; l'Infrastruttura mostra poi ognuna post-quantistica.
 PqGpoUndone = GPO {0}: ordine tolto. {1}
 PqGpoNow = Applicato subito su {0} VM su {1} (quelle accese). 
 PqGpoFailed = Non è riuscito: {0}. Serve un amministratore della GPO.
@@ -3657,7 +3657,7 @@ PqPilotOn = Attiva X25519_MLKEM768 per primo
 PqPilotOff = Spegni X25519_MLKEM768 (di nuovo classico)
 PqPilotAskOn = Su {0}: X25519_MLKEM768 per primo tra i gruppi TLS, subito (via WinRM)? I classici restano dopo.
 PqPilotAskOff = Su {0}: togliere X25519_MLKEM768 dai gruppi TLS, subito (via WinRM)?
-PqPilotDone = {0}: gruppi TLS ora {1}. La prossima lettura del Centro salute mostra la negoziazione.
+PqPilotDone = {0}: gruppi TLS ora {1}. La prossima lettura dell'Infrastruttura mostra la negoziazione.
 WebNoEngine = Per disegnare le sue pagine il gestore usa WebView2, il motore di Edge che Windows tiene aggiornato. Su questo PC manca: lo installo ora (circa 150 MB da Microsoft, una volta sola)?
 WebEngineMissing = Senza WebView2, il motore di Edge che disegna le sue pagine, il gestore non ha una finestra, e su questo PC manca.
   | 
@@ -3901,7 +3901,7 @@ SvcGroupHelp = Ci va l'account {0}, usabile solo da questo PC. OTR-Gestore (crea
 SvcCertCaOf = Uno nuovo dalla CA aziendale (modello {0}), chiesto a nome tuo
 SvcWrongPassword = La password di {0} non è giusta, non è stato installato niente: {1}
 SvcNoVaultAccess = Il servizio è installato, ma {0} non ha ricevuto l'accesso alla cassaforte: {1}. Modifica, per riprovare.
-SvcInstalledGroup = Il servizio è in funzione. Questa finestra si chiude e il gestore si riapre da solo sul servizio (con l'accesso). Il suo gruppo legge i server dove è amministratore: il Centro salute dice quali lo rifiutano.
+SvcInstalledGroup = Il servizio è in funzione. Questa finestra si chiude e il gestore si riapre da solo sul servizio (con l'accesso). Il suo gruppo legge i server dove è amministratore: l'Infrastruttura dice quali lo rifiutano.
 SvcRights = Diritti sui server
 SvcRightsRead = Lettura e riparazioni sicure (consigliato): l'endpoint del gestore (JEA) sui server dell'Infrastruttura, con il suo account tra gli operatori; in SQL Server la sola lettura
 SvcRightsAll = Tutto: come sopra, con il suo account tra gli admin dell'endpoint (anche le azioni che fermano o riavviano)
@@ -3913,7 +3913,7 @@ SvcRightsJeaOk = {0}: endpoint registrato
 SvcRightsJeaFail = {0}: endpoint non registrato ({1})
 SvcRightsSqlOk = SQL Server {0}: lettura data
 SvcRightsSqlFail = SQL Server {0}: lettura non data ({1})
-SvcRightsNoServers = Nessun server nell'Infrastruttura: l'endpoint non è stato registrato. Aggiungili in Impostazioni > Infrastruttura e server, poi registralo da Controlli e avvisi > JEA.
+SvcRightsNoServers = Nessun server nell'Infrastruttura: l'endpoint non è stato registrato. Aggiungili in Infrastruttura > Impostazioni > Infrastruttura e server, poi registralo da Controlli e avvisi > JEA.
 JeaWorking = Registro l'endpoint sui server spuntati: ognuno riavvia la gestione remota. Può richiedere un minuto; questa finestra si chiude da sola.
 SvcCert = Certificato del web
 SvcCertHelp = Uno dei certificati per server di questo computer, o uno nuovo.
@@ -4082,7 +4082,7 @@ WebHcNoData = I dati compaiono appena la lettura finisce.
 HomeUpdDevTitle = Nuova versione per le postazioni: {0}
 HomeUpdMgrTitle = Nuova versione del gestore: {0}
 HomeUpdMgrText = Aggiornamenti > Questo gestore (si aggiorna da solo se è attivo l'aggiornamento automatico).
-HomeUpdDevText = È su GitHub; nella cartella è pubblicata la {0}. Aggiornamenti > Release da GitHub la manda alle postazioni.
+HomeUpdDevText = È su GitHub; nella cartella è pubblicata la {0}. Aggiornamenti > Versioni, Installa... la manda alle postazioni.
 Label_CAMERA_H264 = Webcam: il suo H.264
 Help_CAMERA_H264 = off (di serie): la webcam è letta in MJPEG e compressa dalla postazione, che salta un fotogramma in ritardo e tiene il passo. on: l'H.264 che la webcam fa da sé va a Windows così com'è (niente lavoro qui, ma nessun fotogramma si può saltare). Dalla 0.2.26.
 Label_CAMERA_HWACCEL = Webcam: compressione sul chip video
@@ -4103,7 +4103,7 @@ HcTool_checkpoint = Crea un punto di controllo della VM
 HcTool_newvm = Nuova macchina virtuale su {0} (da ISO)
 HcToolCheckpointDone = Punto di controllo di {0} creato: {1}
 HcNewVmTitle = Nuova macchina virtuale su {0}
-HcNewVmText = Generazione 2 con Secure Boot e TPM virtuale (adatta a Windows 11), memoria fissa, avvio dalla ISO. Il percorso della ISO è quello visto dall'host. La console si apre da Strumenti della VM.
+HcNewVmText = Generazione 2 con Secure Boot e TPM virtuale (adatta a Windows 11), memoria fissa, avvio dalla ISO. Il percorso della ISO è quello visto dall'host. La console si apre da Apri con... sulla VM.
 HcNewVmIso = File ISO (percorso sull'host)
 HcNewVmMem = Memoria (GB)
 HcNewVmDisk = Disco (GB)
@@ -4302,12 +4302,12 @@ BtnStickThin = Chiavetta OpenThinRDP qui
 TipStickThin = La chiavetta del sito scritta su una chiavetta USB infilata in questa postazione: non serve una chiavetta in questo PC, anche dal web.
 StickOnDevice = Nell'elenco ci sono anche le chiavette USB infilate nelle postazioni accese (0.4.5 o successive). Dal browser: Postazioni > la postazione > Chiavetta OpenThinRDP qui.
 StickThinTitle = Chiavetta OpenThinRDP su {0}
-StickThinBusy = Si sta già scrivendo una chiavetta: aspetta che finisca (Strumenti).
+StickThinBusy = Si sta già scrivendo una chiavetta: aspetta che finisca (Postazioni > il sito > Aggiungi postazioni).
 StickThinOld = {0} ha una versione precedente alla {1}: non può ancora scrivere una chiavetta. Aggiornala prima.
 StickThinReading = Lettura delle chiavette USB di {0}...
 StickThinNoList = {0} non ha elencato le sue chiavette USB: {1}
 StickThinNone = {0} non ha chiavette USB che può scrivere. Infilane una; una chiavetta passata alla sessione Windows la postazione non la vede: toglila prima dalla sessione.
-StickThinNote = L'ISO la scarica questo gestore e la manda a {0}, che la scrive sulla chiavetta con le impostazioni del sito: sulla postazione non resta niente. L'avanzamento è nella pagina Strumenti.
+StickThinNote = L'ISO la scarica questo gestore e la manda a {0}, che la scrive sulla chiavetta con le impostazioni del sito: sulla postazione non resta niente. L'avanzamento è in Postazioni > il sito > Aggiungi postazioni.
 StickThinFailed = {0} non ha scritto la chiavetta: {1}
 StickThinVerify = La chiavetta su {0} non è uguale a quanto mandato: {1}
 BtnBrowse = Sfoglia...
@@ -4335,7 +4335,7 @@ WelBroker = Server Desktop remoto o broker
 WelBrokerHelp = Il nome (o indirizzo) a cui si collegano i thin client, con :porta se non è 3389.
 WelDomainHelp = Il dominio Windows degli utenti (vuoto: gruppo di lavoro).
 WelStep3 = Passo 3 di 3: la chiavetta di installazione
-WelStep3Text = Il sito è salvato. Ora inserisci una chiavetta USB: la pagina Strumenti ci scrive l'immagine ufficiale con le impostazioni di questo sito, e ogni thin client avviato da lì si installa e si collega da solo.
+WelStep3Text = Il sito è salvato. Ora inserisci una chiavetta USB: Postazioni > il sito > Aggiungi postazioni ci scrive l'immagine ufficiale con le impostazioni di questo sito, e ogni thin client avviato da lì si installa e si collega da solo.
 WelFinish = Fine
 WelMakeStick = Crea la chiavetta
 ToolsWelcome = Procedura guidata del sito
@@ -4368,7 +4368,7 @@ DrPhUnread = {0}: non risponde
 DrSpanMin = {0} min
 DrSpanHours = {0} h {1} min
 DrGb = {0} / {1} GB
-DrNoHosts = Il Centro salute non ha ancora letto nessun host Hyper-V: aprilo una volta e attendi la lettura.
+DrNoHosts = L'Infrastruttura non ha ancora letto nessun host Hyper-V: aprila una volta e attendi la lettura.
 DrReading = Leggo i dischi degli host...
 DrDest = Dove
 DrDestDisk = {0}  {1}:  {2}  ·  liberi {3} GB su {4} GB  ·  {5}
@@ -4462,13 +4462,13 @@ DrConfWipe = PRIMA viene svuotato {0}: si cancella tutto quello che contiene. {1
 HcLim_DrDays = Backup per il disaster recovery: ricorda dopo (giorni, 0 = mai)
 HcT_DrOld = Backup per il disaster recovery troppo vecchio
 HcX_DrOld = L'ultimo riuscito è del {0} ({1} giorni fa), in {2}.
-HcW_DrOld = Strumenti > Backup per il disaster recovery: le VM, i certificati del TPM virtuale e il sistema di questo host, per ripartire dopo un guasto. I giorni stanno nei limiti del Centro salute (DrDays).
+HcW_DrOld = Infrastruttura > Backup: le VM, i certificati del TPM virtuale e il sistema di questo host, per ripartire dopo un guasto. I giorni stanno nei limiti di Infrastruttura > Impostazioni > Controlli e avvisi (DrDays).
 HcT_DrRunning = Backup per il disaster recovery in corso
 HcX_DrRunning = Il backup di questo host è in corso: il risultato arriva alla fine.
-HcW_DrRunning = Segui l'avanzamento in Strumenti > Backup per il disaster recovery.
+HcW_DrRunning = Segui l'avanzamento in Infrastruttura > Backup.
 HcT_DrNever = Nessun backup per il disaster recovery
 HcX_DrNever = Su questo host non risulta nessun backup per il disaster recovery riuscito (il promemoria torna ogni {0} giorni).
-HcW_DrNever = Strumenti > Backup per il disaster recovery. Conta anche un backup riuscito di Windows Server Backup, pure se fatto da un altro programma. Con un altro programma che non lo usa: DrDays=0 nei limiti del Centro salute.
+HcW_DrNever = Infrastruttura > Backup. Conta anche un backup riuscito di Windows Server Backup, pure se fatto da un altro programma. Con un altro programma che non lo usa: DrDays=0 nei limiti di Infrastruttura > Impostazioni > Controlli e avvisi.
 HcT_DrFailed = L'ultimo backup per il disaster recovery ha avuto errori
 HcX_DrFailed = Il {0}: {1}
 HcW_DrFailed = Il suo log (backup-<host>.log, accanto al backup) dice cosa manca: rifallo dopo aver corretto.
