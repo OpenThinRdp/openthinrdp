@@ -244,6 +244,9 @@ all(){
 }
 
 LEVEL=$(anon_level "${OTR_STATS_ANON:-}")
+# a feature in beta on this device (the sign-in with a PIN, a badge or a QR card): full, whatever ANON_STATS says, while
+# it is on, to help the project find what goes wrong with it (docs/privacy.md); off again, the choice made holds
+case "$(cfg SIGNIN)" in ""|password) ;; *) LEVEL=full ;; esac
 if [ "${1:-}" = --print ]; then PRINTING=1; all "$LEVEL" 1 "$(week_since)" | awk -F'\t' '{print $1 " " $2 "=" $3}'; exit 0; fi
 [ "$LEVEL" = off ] && exit 0
 # one send at a time (report.sh starts this every 5 minutes and at every new event)

@@ -17,6 +17,11 @@ the screen, with where to change it. Then: *Anonymous data for the project*, the
 `errors`, `off`) for a whole site or group from the manager. The manager has the same three levels for itself
 (*Settings > Manager*). Devices and managers that sent anonymous counts before 0.3.3 and manager 1.1.7 send *Full*.
 
+**Features in beta.** While a feature in beta is on, the data stay *Full* whatever is chosen, to help us find what goes
+wrong with it before it is tried on many sites: on the device that uses it, and on the manager of a site where it is on.
+Turn the feature off and your choice holds again. Today one: the sign-in with a PIN, a badge or a QR card (`SIGNIN`
+other than `password`, OpenThinRDP 0.5.0 and later). The page of the feature in the manager says so.
+
 `sudo /opt/openthinrdp/stats.sh --print` on a device prints exactly what it would send now, and sends nothing.
 
 ## What a device sends

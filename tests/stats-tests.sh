@@ -10,6 +10,11 @@ SP=$($OTR/stats.sh --print)
 AK='version|freerdp|model|cpu|ram_gb|arch|mode|language|first|wifi_adapter|wifi_networks|tpm|managed|setup|target|gateway|vpn|update_from|transport|remember_password|wake_on_lan|bluetooth_paired|network|web|browser|monitors|resolution_class|resolution_setting|scale_setting|usb|live_saved_settings|live_persistence|alongside_windows|sessions|days_used|session_hours|sessions_udp|sessions_tcp|latency_ms|signin_s|signin_broker_s|signin_vm_s|signin_windows_s|start_to_signin_s|problems'
 ok "anonymous data, full: one week event with only the listed items, no address, no name of the device; a week with no problem has no error event" '[ -n "$SP" ] && ! printf "%s\n" "$SP" | grep -vE "^otr_week ($AK)=" | grep -q . && printf "%s\n" "$SP" | grep -qx "otr_week problems=0" && printf "%s\n" "$SP" | grep -qx "otr_week sessions=0" && ! printf "%s\n" "$SP" | grep -q "^otr_errors" && ! printf "%s\n" "$SP" | grep -qE "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}|$(hostname)"'
 ok "anonymous data, errors only: nothing at all in a week with no problem" '[ -z "$(OTR_STATS_ANON=errors $OTR/stats.sh --print)" ] && [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ]'
+# a feature in beta on (the sign-in with a PIN): full whatever is chosen, while it is on
+cp $OTR_CONF /tmp/conf.beta.keep; printf 'SIGNIN=pin\n' >> $OTR_CONF
+SPB=$(OTR_STATS_ANON=off $OTR/stats.sh --print)
+cp /tmp/conf.beta.keep $OTR_CONF
+ok "anonymous data: a feature in beta on (SIGNIN=pin) sends full even with off chosen; with the password, off holds" 'printf "%s\n" "$SPB" | grep -q "^otr_week " && [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ]'
 # how the device was used and how fast it was: numbers from its event log, medians
 n=$(date '+%Y-%m-%d %H:%M:%S')
 { echo "$n sign-in screen ready 41 s after power on"
