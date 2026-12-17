@@ -361,3 +361,4 @@ ok "PIN hash not in the status" '! grep -q "$(printf 1234 | sha256sum | cut -c1-
 # (the names of the secret keys may appear in the events, "WIFI_PSK(hidden)": never their values)
 ok "no Wi-Fi key in the status" '! grep -qE "password123|$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")" /run/openthinrdp-status.txt && ! grep -q "^CFG_WIFI_PSK" /run/openthinrdp-status.txt'
 ok "no management password in the status" '! grep -qE "Central-Pw|p\|w=x" /run/openthinrdp-status.txt && ! grep -q "^CFG_MGMT_PASSWORD" /run/openthinrdp-status.txt'
+ok "selftest.sh: without an address DNS and the broker are not checked (one problem, not three)" 'grep -qF "r WARN \"DNS\" \"not checked: no address\"" $OTR/selftest.sh && grep -qF "r WARN \"Broker or PC\" \"set, not checked: no address\"" $OTR/selftest.sh && grep -qF "r FAIL \"IP address\" \"none on the main card\"; ip=0" $OTR/selftest.sh'

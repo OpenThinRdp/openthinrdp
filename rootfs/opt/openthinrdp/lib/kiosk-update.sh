@@ -87,10 +87,13 @@ region_question(){
 # The hardware test of a new device at its first start, in the background and without a screen (on every device, the
 # live system as the installed one): the report goes to $OTR_LOG/selftest.md, and stats.sh sends it to the project
 # with the anonymous data (otr_hardware) as soon as there is a network, now or at a later start. The event after it
-# runs the report, which sends it. Diagnostics shows the test on request.
+# runs the report, which sends it. Diagnostics shows the test on request. It waits for an address first, up to 3
+# minutes (the cable and DHCP, or the Wi-Fi page): started at once, it found none on almost every new device and sent
+# "IP address" and "DNS" as problems of hardware that had none (16/12/2026: 17 reports of 0.4.7 in one day).
 first_hardware_test(){
   [ -s "$OTR_LOG/selftest.md" ] && return 0
-  ( sudo -n "$OTR/selftest.sh" --save >/dev/null 2>&1 && ev "hardware test of the first start done" ) </dev/null >/dev/null 2>&1 &
+  ( for _ in $(seq 180); do ip -4 -o addr show dev "$(main_nic)" 2>/dev/null | grep -q inet && break; sleep 1; done
+    sudo -n "$OTR/selftest.sh" --save >/dev/null 2>&1 && ev "hardware test of the first start done" ) </dev/null >/dev/null 2>&1 &
 }
 # A new device gets its network before any question: without it the settings of its site (a stick written by the
 # manager or the Assistant) cannot be read, and it would be asked what the site already says. Up to 10 s for a

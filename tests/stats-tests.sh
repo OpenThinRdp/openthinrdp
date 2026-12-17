@@ -31,12 +31,13 @@ ok "anonymous data, full: sessions, days, hours, UDP or TCP, latency, sign-in by
   echo "$n watchdog: FreeRDP connected but no longer reading for 60 s (5 bytes waiting), killed (session-hang.log)"
   echo "$n session of mario.rossi DROPPED after 2 min (error 145, code 145): reconnecting - [x]: srv-secret.example"
   echo "$n session of mario.rossi DROPPED after 5 min (network lost, code 147): reconnecting"
+  echo "$n session of mario.rossi DROPPED after 45 min (VM restarting, code 255): reconnecting - [rdp_set_error_info]: ERRINFO_UNKNOWN [0x0001001A]"
   echo "$n attempt 1 for mario.rossi on srv-secret.example failed after 3s (code 131, ERRCONNECT_X): refused"
   echo "$n connection of mario.rossi: no desktop after 150 s, stopped"; } > $OTR_EVENTS
 SP=$($OTR/stats.sh --print)
 SPE=$(OTR_STATS_ANON=errors $OTR/stats.sh --print)
-ok "anonymous data: what went wrong by kind and code, with version and model; nothing of the messages" 'has_all "$SP" otr_errors e_session_frozen=1 e_session_dropped=2 e_connect_failed=1 e_connect_timeout=1 "detail=session-dropped 145" "detail=session-dropped 147" "detail=connect-failed 131" "version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" | grep -qx "otr_week problems=4" && ! printf "%s\n" "$SP" | grep -q "update_failed" && ! printf "%s\n" "$SP" | grep -qi "mario\|srv-secret\|ERRCONNECT\|refused"'
-ok "anonymous data, errors only: the same error event, and no week event" 'printf "%s\n" "$SPE" | grep -qx "otr_errors e_session_dropped=2" && ! printf "%s\n" "$SPE" | grep -q "^otr_week" && [ "$(printf "%s\n" "$SP" | grep "^otr_errors")" = "$SPE" ]'
+ok "anonymous data: what went wrong by kind and code, with version and model; nothing of the messages" 'has_all "$SP" otr_errors e_session_frozen=1 e_session_dropped=3 e_connect_failed=1 e_connect_timeout=1 "detail=session-dropped 145" "detail=session-dropped 147" "detail=session-dropped vm-restart" "detail=connect-failed 131" "version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" | grep -qx "otr_week problems=4" && ! printf "%s\n" "$SP" | grep -q "update_failed" && ! printf "%s\n" "$SP" | grep -qi "mario\|srv-secret\|ERRCONNECT\|refused"'
+ok "anonymous data, errors only: the same error event, and no week event" 'printf "%s\n" "$SPE" | grep -qx "otr_errors e_session_dropped=3" && ! printf "%s\n" "$SPE" | grep -q "^otr_week" && [ "$(printf "%s\n" "$SP" | grep "^otr_errors")" = "$SPE" ]'
 # the hardware test: the names of the checks that failed and of the firmware missing, never what a check found
 mkdir -p "$OTR_LOG"; cp "$OTR_LOG/selftest.md" /tmp/selftest.keep 2>/dev/null
 printf '%s\n' '### Network' '- `FAIL` **IP address**: none on the main card (192.0.2.77 expected)' '- `FAIL` **DNS**: names do not resolve' \

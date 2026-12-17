@@ -10,7 +10,15 @@
 reason(){ case "$1" in
   0) echo "closed" ;; 1) echo "VM shut down or disconnected by an administrator" ;; 2) echo "disconnected by an administrator" ;;
   3) echo "idle timeout" ;; 5) echo "session opened from another device" ;;
-  11|12) echo "user disconnect or sign out" ;; 137) echo "killed (watchdog or kill -9)" ;; 147) echo "network lost" ;; *) echo "error $1" ;; esac; }
+  11|12) echo "user disconnect or sign out" ;; 137) echo "killed (watchdog or kill -9)" ;; 147) echo "network lost" ;;
+  255) case "$(vm_going)" in shutdown) echo "VM shutting down" ;; restart) echo "VM restarting" ;; *) echo "error 255" ;; esac ;;
+  *) echo "error $1" ;; esac; }
+# Windows 11 ends a session with 255 when its VM shuts down or restarts: the server's error info 0x19 (shutting down)
+# or 0x1A (rebooting), MS-RDPBCGR 2.2.5.1.1, which FreeRDP 3.34 does not name ("ERRINFO_UNKNOWN [0x00010019]",
+# measured 15-16/12/2026 when the VMs restarted for their updates). Prints shutdown or restart, or nothing.
+vm_going(){
+  if grep -a -q 'ERRINFO_UNKNOWN \[0x00010019\]' "$OTR_KRUN/kiosk.log" 2>/dev/null; then echo shutdown
+  elif grep -a -q 'ERRINFO_UNKNOWN \[0x0001001A\]' "$OTR_KRUN/kiosk.log" 2>/dev/null; then echo restart; fi; }
 deliberate(){ case "$1" in 0|1|2|3|11|12) return 0 ;; *) return 1 ;; esac; }
 # Why FreeRDP ended this session, for the event of a drop (" - text", or nothing): its last connection error
 # (ERRCONNECT_/ERRINFO_), else its last error that is not the noise of the channels closing behind it. Plain "last

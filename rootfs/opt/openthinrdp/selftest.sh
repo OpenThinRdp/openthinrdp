@@ -74,10 +74,13 @@ body(){
   for i in $(wifi_nics); do drv=$(basename "$(readlink "/sys/class/net/$i/device/driver")" 2>/dev/null); r OK "Wi-Fi ($drv)" "adapter found"; done
   [ -z "$(wired_nics)$(wifi_nics)" ] && r FAIL "Network card" "none found: a driver or firmware is missing"
   i=$(main_nic)
-  if ip -4 -o addr show dev "$i" 2>/dev/null | grep -q inet; then r OK "IP address" "yes ($(cfg NETMODE))"; else r FAIL "IP address" "none on the main card"; fi
+  # without an address DNS, the Internet and the broker cannot answer: one problem, not four (the others are not checked)
+  local ip=1
+  if ip -4 -o addr show dev "$i" 2>/dev/null | grep -q inet; then r OK "IP address" "yes ($(cfg NETMODE))"; else r FAIL "IP address" "none on the main card"; ip=0; fi
   local gw; gw=$(ip -4 route show default 2>/dev/null | awk '{print $3}' | head -1)
   if [ -n "$gw" ] && ping -c1 -W2 "$gw" >/dev/null 2>&1; then r OK "Gateway" "answers"; elif [ -n "$gw" ]; then r WARN "Gateway" "does not answer to ping"; else r WARN "Gateway" "none"; fi
-  if getent ahosts deb.debian.org >/dev/null 2>&1; then r OK "DNS" "names resolve"; else r FAIL "DNS" "names do not resolve"; fi
+  if [ $ip = 0 ]; then r WARN "DNS" "not checked: no address"
+  elif getent ahosts deb.debian.org >/dev/null 2>&1; then r OK "DNS" "names resolve"; else r FAIL "DNS" "names do not resolve"; fi
   if timeout 5 bash -c '</dev/tcp/github.com/443' 2>/dev/null; then r OK "Internet" "GitHub reachable (updates)"; else r WARN "Internet" "GitHub not reachable (fine with updates from your own folder)"; fi
   [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] && r OK "Clock" "synchronized" || r WARN "Clock" "not synchronized yet (Kerberos needs the right time)"
   systemctl is-active -q openthinrdp-firewall.service 2>/dev/null && r OK "Firewall" "on: SSH and ping come in, and the answers to what the device opened" || r WARN "Firewall" "off: every port of the device is open (journalctl -u openthinrdp-firewall)"
@@ -91,6 +94,7 @@ body(){
   # empty = not set yet (host_port of nothing gave " 3389": a FAIL on every new device, before any setting)
   local b p=""; b=$(cfg BROKER); [ -z "$b" ] || read -r b p <<< "$(host_port "$b")"
   if [ -z "$b" ]; then r WARN "Broker or PC" "not set yet"
+  elif [ $ip = 0 ]; then r WARN "Broker or PC" "set, not checked: no address"
   elif timeout 4 bash -c "</dev/tcp/$b/$p" 2>/dev/null; then r OK "Broker or PC" "set, answers on port $p"
   else r FAIL "Broker or PC" "set, does not answer on port $p"; fi
   if [ -n "$(cfg MGMT_SHARE)$(cat "$OTR_LIB/share-from-domain" 2>/dev/null)" ]; then
