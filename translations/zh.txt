@@ -895,6 +895,11 @@ TipRemoteScreen = 在浏览器中显示此设备的屏幕（需要 SSH = on，�
 TabSummary = 摘要
 TabReport = 完整报告
 SumSecrets = 机密
+SumDisk = 可用磁盘
+DevGaugeCpuSub = 5 分钟平均
+DevGaugeRamSub = {0} / {1} GB
+DevGaugeTemp = 温度
+DevGaugeTempSub = 最高值
 SumSsh = SSH
 SumRemoteScreen = 远程屏幕
 ColInUse = 设备上正在使用

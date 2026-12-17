@@ -71,6 +71,8 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "TEMPERATURE=$(( ${TEMP:-0} / 1000 )) C"
   echo "DISK_FREE=$(df -h / | awk 'NR==2{print $4}')"
   echo "RAM=$(free -m | awk '/^Mem/{print $3" / "$2" MB"}')"
+  # how busy the processor is: the load of the last 5 minutes over its cores (100% = every core busy), e.g. 12% (0.48 / 4)
+  echo "CPU_LOAD=$(awk -v n="$(nproc 2>/dev/null || echo 1)" '{n = n > 0 ? n : 1; printf "%d%% (%s / %d)", $2 * 100 / n + 0.5, $2, n}' /proc/loadavg)"
   echo "FAILED_UNITS=${FAILED:-none}"
   echo "SYSTEM_ERRORS=$NERR"
   echo "FREERDP=$(dpkg-query -W -f '${Version}' libfreerdp-client3-3 2>/dev/null)"

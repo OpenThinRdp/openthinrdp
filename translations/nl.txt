@@ -895,6 +895,11 @@ TipRemoteScreen = Shows the screen of this device in your browser (needs SSH = o
 TabSummary = Summary
 TabReport = Full report
 SumSecrets = Secrets
+SumDisk = Vrije schijfruimte
+DevGaugeCpuSub = gemiddelde 5 minuten
+DevGaugeRamSub = {0} van {1} GB
+DevGaugeTemp = Temperatuur
+DevGaugeTempSub = de hoogste
 SumSsh = SSH
 SumRemoteScreen = Remote screen
 ColInUse = In use on the device
