@@ -338,7 +338,7 @@ def update_running():
 
 code = 1
 def leave(c, out=None):
-    global badge_code
+    global code
     code = c
     if out is not None:
         print(out, flush=True)
@@ -1038,7 +1038,7 @@ if MODE == 'wifi':
             except Exception:
                 pass
             def after():
-                global badge_code
+                global code
                 if out.split()[1:2] == ['forgotten']:
                     state['msg'] = (t('forgotten', n['ssid']), 'result-ok'); code = 0; bfg.hide(); state['net'] = None; sel.set_text(t('choose')); scan()
                 else:
@@ -1067,7 +1067,7 @@ if MODE == 'wifi':
             GLib.idle_add(lambda: done(out) and False)
         threading.Thread(target=run, daemon=True).start()
     def done(out):
-        global badge_code
+        global code
         f = out.split()[1:] or ['timeout']; r = f[0]
         if r == 'ok':
             say(t('ok', state['net']['ssid'], f[1] if len(f) > 1 else '-') + ('\n' + t('central') if 'central' in f else ''), 'result-ok'); code = 0
