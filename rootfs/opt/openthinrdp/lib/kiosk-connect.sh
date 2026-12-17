@@ -6,7 +6,9 @@
 # 1 = VM shut down or restarted, disconnected by an administrator, or (Windows 11) session taken over from another
 # device: vm_alive tells them apart, 147 = network lost, 5 = session taken
 # over from another device (inside a session the exit code is the ERRINFO code).
-# Only DELIBERATE endings lead to the shutdown page; everything else reconnects on its own.
+# Only DELIBERATE endings lead to the shutdown page; everything else reconnects on its own. A VM that shuts down is
+# one of them, as with code 1: 255 with the error info of vm_going (the broker would start it again). A VM that
+# restarts comes back by itself: the kiosk reconnects and waits for it.
 reason(){ case "$1" in
   0) echo "closed" ;; 1) echo "VM shut down or disconnected by an administrator" ;; 2) echo "disconnected by an administrator" ;;
   3) echo "idle timeout" ;; 5) echo "session opened from another device" ;;
@@ -15,11 +17,13 @@ reason(){ case "$1" in
   *) echo "error $1" ;; esac; }
 # Windows 11 ends a session with 255 when its VM shuts down or restarts: the server's error info 0x19 (shutting down)
 # or 0x1A (rebooting), MS-RDPBCGR 2.2.5.1.1, which FreeRDP 3.34 does not name ("ERRINFO_UNKNOWN [0x00010019]",
-# measured 15-16/12/2026 when the VMs restarted for their updates). Prints shutdown or restart, or nothing.
+# checked against the event 1074 of the VMs, 15-16/12/2026: Shut down and Restart from the Start menu, and a
+# shutdown by Windows itself; the kiosk reconnected every time and the broker started the VMs again). Prints
+# shutdown or restart, or nothing.
 vm_going(){
   if grep -a -q 'ERRINFO_UNKNOWN \[0x00010019\]' "$OTR_KRUN/kiosk.log" 2>/dev/null; then echo shutdown
   elif grep -a -q 'ERRINFO_UNKNOWN \[0x0001001A\]' "$OTR_KRUN/kiosk.log" 2>/dev/null; then echo restart; fi; }
-deliberate(){ case "$1" in 0|1|2|3|11|12) return 0 ;; *) return 1 ;; esac; }
+deliberate(){ case "$1" in 0|1|2|3|11|12) return 0 ;; 255) [ "$(vm_going)" = shutdown ] ;; *) return 1 ;; esac; }
 # Why FreeRDP ended this session, for the event of a drop (" - text", or nothing): its last connection error
 # (ERRCONNECT_/ERRINFO_), else its last error that is not the noise of the channels closing behind it. Plain "last
 # ERROR" named a smart card channel failing after the UDP tunnel broke down (measured 13/10/2026).

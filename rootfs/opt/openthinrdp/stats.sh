@@ -131,7 +131,6 @@ problems(){
     -e 's/.*watchdog: FreeRDP .*/session-frozen/p' \
     -e 's/.*no desktop after [0-9]+ s, stopped.*/connect-timeout/p' \
     -e 's/.*attempt [0-9]+ for .* failed after .*\(code ([0-9]+), .*/connect-failed \1/p' \
-    -e 's/.*session of .* DROPPED after .*\(VM shutting down, code [0-9]+\): .*/session-dropped vm-shutdown/p' \
     -e 's/.*session of .* DROPPED after .*\(VM restarting, code [0-9]+\): .*/session-dropped vm-restart/p' \
     -e 's/.*session of .* DROPPED after .*, code ([0-9]+)\): .*/session-dropped \1/p' \
     -e 's/.*session of .* dropped after .* before the desktop was ready \(code ([0-9]+)\).*/dropped-before-desktop \1/p' \

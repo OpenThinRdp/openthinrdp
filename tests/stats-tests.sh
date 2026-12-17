@@ -31,7 +31,8 @@ ok "anonymous data, full: sessions, days, hours, UDP or TCP, latency, sign-in by
   echo "$n watchdog: FreeRDP connected but no longer reading for 60 s (5 bytes waiting), killed (session-hang.log)"
   echo "$n session of mario.rossi DROPPED after 2 min (error 145, code 145): reconnecting - [x]: srv-secret.example"
   echo "$n session of mario.rossi DROPPED after 5 min (network lost, code 147): reconnecting"
-  echo "$n session of mario.rossi DROPPED after 45 min (VM restarting, code 255): reconnecting - [rdp_set_error_info]: ERRINFO_UNKNOWN [0x0001001A]"
+  echo "$n session of mario.rossi ended after 45 min (VM shutting down, code 255)"
+  echo "$n session of mario.rossi DROPPED after 50 min (VM restarting, code 255): reconnecting - [rdp_set_error_info]: ERRINFO_UNKNOWN [0x0001001A]"
   echo "$n attempt 1 for mario.rossi on srv-secret.example failed after 3s (code 131, ERRCONNECT_X): refused"
   echo "$n connection of mario.rossi: no desktop after 150 s, stopped"; } > $OTR_EVENTS
 SP=$($OTR/stats.sh --print)
