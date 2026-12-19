@@ -16,7 +16,17 @@ ok "days: a value that looks like an echo option is refused, not read as all day
 # cfg() drops the spaces around a value, as save-config.sh does: a site.conf edited on Windows must still apply
 ok "cfg drops the spaces a hand-edited site.conf leaves around a value" 'printf "WIFI=on \n" > /etc/openthinrdp/site.conf; q="$(cfg WIFI)"; : > /etc/openthinrdp/site.conf; [ "$q" = on ]'
 # od without -v folds repeated lines into "*": a 32-byte name whose halves are equal lost half of its hex digits
-ok "wifi.sh: the name goes to wpa_supplicant in hex, od must not fold it" 'SSID=ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP; hex=$(printf "%s" "$SSID" | od -An -v -tx1 | tr -d " \n"); [ ${#hex} = 64 ] && grep -q "od -An -v -tx1" $OTR/wifi.sh'
+# the real wifi.sh connect with fakes: ls adds wlan0, wpa_supplicant keeps the file it was given and reports a wrong key.
+# od -v: the name of 32 characters with two equal halves must reach the file as 64 hex digits (od alone folds the
+# repeated line into "*")
+WFB=$(mktemp -d)
+printf '#!/bin/sh\nif [ "$1" = /sys/class/net ]; then /bin/ls /sys/class/net; echo wlan0; else exec /bin/ls "$@"; fi\n' > $WFB/ls
+printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do case $1 in -c) c=$2;; -f) l=$2;; esac; shift; done\ncp "$c" %s/try.conf; echo "pre-shared key may be incorrect" > "$l"\n' $WFB > $WFB/wpa_supplicant
+chmod +x $WFB/ls $WFB/wpa_supplicant
+WFS=ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP
+wf_res=$(printf '%s\npassword123\n\n' "$WFS" | PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
+wf_hex=$(sed -n 's/^  ssid=//p' $WFB/try.conf); rm -rf $WFB /run/otr-wifi-test
+ok "wifi.sh: the name goes to wpa_supplicant in hex, od must not fold it" '[ "$wf_res" = "result wrongkey" ] && [ "$wf_hex" = "$(printf "%s" "$WFS" | od -An -v -tx1 | tr -d " \n")" ] && [ ${#wf_hex} = 64 ]'
 ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" && printf "RDP_GATEWAY_USE=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=always"'
 # FreeRDP as connect starts it: on its command line only /args-from:fd:3, its arguments in that pipe one per line
 # up to an empty one (client/common/cmdline.c, args_from_fp). The stand-in keeps the two apart: frdp.argv, frdp.args
@@ -278,7 +288,19 @@ ok "VPN password: two lines needed, stored root-only without the UTF-8 mark" '! 
 # the WireGuard pre-shared key from the manager (vpn.sh psk), post-quantum
 WGK=$(head -c 32 /dev/urandom | base64)
 ok "VPN WireGuard key: a pre-shared key stored root-only, a wrong one refused, empty takes it away" '( printf "%s\r\n" "$WGK" | $OTR/vpn.sh psk | grep -qx OK=psk && [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && [ "$(stat -c %a $OTR_ETC/vpn/wg.psk)" = 600 ] && printf "not a key\n" | $OTR/vpn.sh psk | grep -q "^ERROR=" && [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && printf "\n" | $OTR/vpn.sh psk | grep -qx OK=psk && [ ! -e $OTR_ETC/vpn/wg.psk ] )'
-ok "VPN WireGuard key: used in the tunnel when there is one (/dev/null takes it away), and the status says post-quantum or classic" 'grep -q "preshared-key \"\$psk\"" /src/rootfs/opt/openthinrdp/vpn.sh && grep -q "psk=/dev/null" /src/rootfs/opt/openthinrdp/vpn.sh && grep -q "post-quantum (pre-shared key)" /src/rootfs/opt/openthinrdp/vpn.sh'
+# the real vpn.sh with a fake wg and ip (they log what they are told): the pre-shared key goes into the tunnel when
+# there is one, /dev/null (none) when not, and the status follows
+WGB=$(mktemp -d); WGL=$WGB/wg.set
+printf '#!/bin/sh\ncase "$1" in genkey) echo privatekey ;; pubkey) cat >/dev/null; echo publickey ;; set) echo "$*" >> %s ;; show) echo "publickey 1700000000" ;; esac\n' "$WGL" > $WGB/wg
+printf '#!/bin/sh\nif [ "$1 $2" = "link show" ]; then [ -e %s/up ]; exit; fi\n[ "$1 $2" = "link add" ] && touch %s/up\nexit 0\n' $WGB $WGB > $WGB/ip
+chmod +x $WGB/wg $WGB/ip
+printf 'VPN=wireguard\nVPN_SERVER=192.0.2.10\nVPN_SERVER_KEY=%s\nVPN_ADDRESS=10.8.0.15/24\nVPN_ROUTES=10.1.0.0/16\n' "$WGK" >> $OTR_CONF
+wgrun(){ PATH=$WGB:$PATH $OTR/vpn.sh "$@"; }
+wgrun apply >/dev/null; wg_none=$(tail -1 $WGL); wg_st1=$(wgrun status)
+printf '%s\r\n' "$WGK" | wgrun psk >/dev/null; wg_psk=$(tail -1 $WGL); wg_st2=$(wgrun status)
+printf '\n' | wgrun psk >/dev/null; wg_gone=$(tail -1 $WGL); wg_st3=$(wgrun status)
+sed -i "/^VPN/d" $OTR_CONF; rm -rf $WGB /run/openthinrdp/vpn/wg.*
+ok "VPN WireGuard key: used in the tunnel when there is one (/dev/null takes it away), and the status says post-quantum or classic" '[[ $wg_none == *"preshared-key /dev/null "* ]] && [[ $wg_st1 == *"classic key exchange"* ]] && [[ $wg_psk == *"preshared-key $OTR_ETC/vpn/wg.psk "* ]] && [[ $wg_st2 == *"post-quantum (pre-shared key)"* ]] && [[ $wg_gone == *"preshared-key /dev/null "* ]] && [[ $wg_st3 == *"classic key exchange"* ]]'
 # SSH only with a post-quantum key exchange (SSH_PQ_ONLY), off by default, not changed from the kiosk
 ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk, the KexAlgorithms line in apply.sh" '[ "$(cfg SSH_PQ_ONLY)" = off ] && printf "SSH_PQ_ONLY=yes\n" > "$T" && [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH_PQ_ONLY=//p")" = on ] && sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SSH_PQ_ONLY && kexl(){ S=/tmp/sshd.kex; : > $S.new; ( set +u; eval "$(grep "^\[ \"\$(cfg SSH_PQ_ONLY)\" = on \] && echo .KexAlgorithms" /src/rootfs/opt/openthinrdp/apply.sh)" ); cat $S.new; rm -f $S.new; } && [ -z "$(kexl)" ] && cp $OTR_CONF /tmp/conf.kx && printf "SSH_PQ_ONLY=on\n" > $OTR_CONF && kexl | grep -qx "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com"; r=$?; cp /tmp/conf.kx $OTR_CONF; [ $r = 0 ]'
 mkdir -p /usr/local/bin; printf '#!/bin/bash\necho "$*" > /tmp/ovpn.args\necho "AUTH: Received control message: AUTH_FAILED"\n' > /usr/local/bin/openvpn; chmod 755 /usr/local/bin/openvpn

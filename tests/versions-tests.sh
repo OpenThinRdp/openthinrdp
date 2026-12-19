@@ -152,8 +152,15 @@ printf 'WIFI=on\nWIFI_SSID=Other\n' > "$T"
 ok "settings: another Wi-Fi network without its password is still refused" '! $OTR/save-config.sh "$T" --heal >/dev/null 2>&1 && grep -qx "WIFI_SSID=Office" $OTR_CONF'
 : > $OTR_CONF
 ok "kiosk: the dialog and the Wi-Fi page save with --heal (only they), after Save the NOTE lines are shown; the Wi-Fi line of the settings uses /usr/sbin/iw (not in the kiosk path)" '( kload; sudo(){ [ "$1" = -n ] && shift; echo "$*" > /tmp/sk.args; cat "$2" > /tmp/sk.in; echo "NOTE: kept"; return 3; }; settings_load(){ :; }; ! save_keys "A=1" "B=x y" && [ "$SAVE_MSG" = "NOTE: kept" ] && grep -qx "$OTR/save-config.sh $OTR_KRUN/kiosk.save.[A-Za-z0-9]* --heal" /tmp/sk.args && [ "$(cat /tmp/sk.in)" = "$(printf "A=1\nB=x y")" ] && [ -z "$(ls $OTR_KRUN/kiosk.save.* 2>/dev/null)" ] ) && grep -q "save-config.sh\" \"\$f\" --heal 2>&1" $OTR/wifi.sh && ! grep -q -- "--heal" $OTR/central-apply.sh $OTR/boot.sh && grep -qF "[[ \$l == \"NOTE: \"* ]] && note+=" $KSH && grep -q "elif iwl=\$(/usr/sbin/iw dev" $KSH && ! grep -qE "[ (]iw dev" $KSH'
-ok "Wi-Fi page: wpa_supplicant and the DHCP client started without its lock (it said busy at every later try until a restart)" 'grep -q "^up(){ systemd-run --scope --quiet --collect ifup \"\$WL\" >/dev/null 2>&1 < /dev/null 9>&- || ifup \"\$WL\" >/dev/null 2>&1 9>&-; }" $OTR/wifi.sh'
-ok "apply.sh: Wi-Fi on with its key not readable keeps the Wi-Fi block (a save does not cut the connection still running)" 'grep -q "elif \[ \"\$(cfg WIFI)\" = on \] && \[ -n \"\$(wifi_nics | head -1)\" \] && grep -qx \"allow-hotplug \$(wifi_nics | head -1)\" /etc/network/interfaces" /src/rootfs/opt/openthinrdp/apply.sh'
+# up() of wifi.sh with the lock of the script (fd 9) open: neither the scope nor the plain ifup may inherit it. The scope
+# is made to fail, so both run
+UPB=$(mktemp -d); exec 9>$UPB/lock
+printf '#!/bin/sh\n[ -e /proc/$$/fd/9 ] && echo "scope open" >> %s/fds || echo "scope closed" >> %s/fds\nexit 1\n' $UPB $UPB > $UPB/systemd-run
+printf '#!/bin/sh\n[ -e /proc/$$/fd/9 ] && echo "ifup open" >> %s/fds || echo "ifup closed" >> %s/fds\n' $UPB $UPB > $UPB/ifup
+chmod +x $UPB/systemd-run $UPB/ifup
+( eval "$(grep '^up(){' $OTR/wifi.sh)"; WL=wlan0; PATH=$UPB:$PATH up ); exec 9>&-
+up_fds=$(paste -sd, $UPB/fds); rm -rf $UPB
+ok "Wi-Fi page: wpa_supplicant and the DHCP client started without its lock (it said busy at every later try until a restart)" '[ "$up_fds" = "scope closed,ifup closed" ]'
 ok "Wi-Fi page: the settings checked (save-config --print) before the Wi-Fi of now is stopped" 'a=$(grep -n "save-config.sh\" \"\$f\" --print --heal" $OTR/wifi.sh | cut -d: -f1); b=$(grep -n "echo \"step stop\"" $OTR/wifi.sh | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
 # --- the first start of a new device: the network first, the settings of the site, the hardware test in the background
 ok "kiosk: first start = the hardware test in the background, then the network, then the settings; the anonymous data not asked, said in the corner" 'grep -q "^  first_hardware_test$" $OTR/kiosk.sh && grep -q "^  first_network$" $OTR/kiosk.sh && a=$(grep -n "^  first_network$" $OTR/kiosk.sh | cut -d: -f1) && b=$(grep -n "^  first_start$" $OTR/kiosk.sh | cut -d: -f1) && [ "$a" -lt "$b" ] && ! grep -q "L_STATS_ASK" $KSH && grep -q "corner --icon=info" $KSH'
@@ -192,7 +199,6 @@ ok "settings: a key of the device file set back to the inherited value is droppe
 : > $OTR_CONF
 # (the screens are ui.py only: no yad dialog, no combo/unlabel helpers)
 ok "screens: a value a choice list does not know stays selected as it is (ui.py), never the first item; no yad dialog helpers left" 'grep -A3 "if not w.set_active_id(val):" $OTR/ui.py | grep -q "w.append(val, val)" && ! grep -qE "^(combo|unlabel)\(\)" $KSH'
-ok "apply.sh: /etc/network/interfaces written whole or not at all (a copy next to it, then renamed)" 'grep -q "if install -m 644 \"\$NEW\" \"\$OLD.new\" 2>/dev/null && { sync \"\$OLD.new\" 2>/dev/null; mv -f \"\$OLD.new\" \"\$OLD\" 2>/dev/null; }; then" /src/rootfs/opt/openthinrdp/apply.sh && ! grep -q "|| cp \"\$NEW\" \$OLD$" /src/rootfs/opt/openthinrdp/apply.sh'
 # --- closing the session from the device, both off by default
 ck(){ printf 'SESSION_CLOSE_KEY=%s\n' "$1" > "$T"; $OTR/save-config.sh "$T" --print 2>/dev/null | sed -n 's/^SESSION_CLOSE_KEY=//p'; }
 ok "session bar and close key: off and empty by default" '[ "$(cfg SESSION_BAR)" = off ] && [ -z "$(cfg SESSION_CLOSE_KEY)" ]'

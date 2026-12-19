@@ -48,6 +48,24 @@ ok "apply.sh boot (second run, same settings): not one file of /etc rewritten" '
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' > "$OTR_CONF"
 : > "$AL"; apply_run boot; cp "$AL" "$AS/run3"
 ok "apply.sh boot: one setting changed (REPORT_INTERVAL) gives exactly one daemon-reload, the new interval, and nothing else is run" '[ "$(grep -c "^systemctl daemon-reload" "$AS/run3")" = 1 ] && grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf && ! grep -vE "$AQ|^systemctl daemon-reload" "$AS/run3" | grep -q .'
+# /etc/network/interfaces is written whole or not at all: when the copy next to it cannot be made, the file stays as it
+# was, the events say so, and no half copy is left; with it working, the new file is in place
+printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nNETMODE=static\nIPADDR=192.0.2.5\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1\n' > "$OTR_CONF"
+cp /etc/network/interfaces "$AS/if.before"; : > "$OTR_EVENTS"
+printf '#!/bin/sh\nexit 1\n' > "$AB/install"; chmod +x "$AB/install"
+apply_run boot; cmp -s /etc/network/interfaces "$AS/if.before"; if_same=$?; if_new=$(ls /etc/network/interfaces.new 2>/dev/null); grep -q "interfaces could not be written" "$OTR_EVENTS"; if_said=$?
+rm -f "$AB/install"; apply_run boot
+ok "apply.sh: /etc/network/interfaces written whole or not at all (a failed copy changes nothing and is said, a good one puts the new file in place)" '[ $if_same = 0 ] && [ -z "$if_new" ] && [ $if_said = 0 ] && grep -qx "    address 192.0.2.5" /etc/network/interfaces && [ ! -e /etc/network/interfaces.new ]'
+# Wi-Fi on with its key not readable (no wpa_supplicant file): the Wi-Fi block of the interfaces file stays, a save must
+# not cut the connection still running; with the Wi-Fi off it goes. wlan0 comes from an ls that adds it to /sys/class/net
+printf '#!/bin/sh\nif [ "$1" = /sys/class/net ]; then /bin/ls /sys/class/net; echo wlan0; else exec /bin/ls "$@"; fi\n' > "$AB/ls"; chmod +x "$AB/ls"
+rm -f /etc/wpa_supplicant/openthinrdp-wifi.conf
+printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nWIFI=on\n' > "$OTR_CONF"
+printf '\nallow-hotplug wlan0\niface wlan0 inet dhcp\n    wpa-conf /etc/wpa_supplicant/openthinrdp-wifi.conf\n' >> /etc/network/interfaces
+apply_run boot; grep -qx "allow-hotplug wlan0" /etc/network/interfaces; wl_kept=$?
+printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' > "$OTR_CONF"; apply_run boot; grep -q "wlan0" /etc/network/interfaces; wl_off=$?
+rm -f "$AB/ls"
+ok "apply.sh: Wi-Fi on with its key not readable keeps the Wi-Fi block (a save does not cut the connection still running); Wi-Fi off removes it" '[ $wl_kept = 0 ] && [ $wl_off = 1 ]'
 # the settings back to the ones before, the files of the system as they were
 rm -rf /etc/systemd/system/openthinrdp-report.timer.d /etc/udev/rules.d/71-openthinrdp-usb-whole.rules /etc/systemd/timesyncd.conf.d/openthinrdp.conf /etc/ssh/sshd_config.d/openthinrdp.conf /etc/ssh/ssh_host_ed25519_key
 for f in /etc/network/interfaces /etc/default/keyboard; do rm -f "$f"; [ ! -f "$AS/keep.${f//\//_}" ] || cp -a "$AS/keep.${f//\//_}" "$f"; done
