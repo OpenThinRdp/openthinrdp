@@ -39,6 +39,11 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   longer lose their last part as if it were a port.
 - **Files written whole**: the DNS servers, the status file and the copies in the management folder are written
   aside and moved in place; no line of the events is lost while the report shortens the log.
+- **Anonymous data: the site and the country.** A device managed from a folder sends the random id of its site
+  (`SITE_ID`, written once by the manager in the common settings; never which site), so the project can tell which
+  devices belong together; the country and city are kept, worked out by the analytics service from the connection,
+  never the address itself ([privacy](docs/privacy.md)).
+- The download of Tailscale gives up after two minutes instead of holding the VPN page.
 - The sign-in screen and the Wi-Fi page set their exit code again (a typo of the sign-in work).
 - An update removes the kernel pin of the builds between 0.4.6 and 0.4.7.
 - Inside: one function each for reading `KEY=value` files, checking a signature, trusting the authorities of the
