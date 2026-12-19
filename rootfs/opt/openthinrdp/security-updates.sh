@@ -4,7 +4,8 @@
 # in the settings, applied by apply.sh (20auto-upgrades and the timers). The rest is in files of the system, copied by
 # the image and by every update (0.4.5; before, this script wrote them): /etc/apt/apt.conf.d/52openthinrdp-security
 # (the origins, FreeRDP left out, the downloads emptied) and the drop-ins of apt-daily and apt-daily-upgrade in
-# /etc/systemd/system (the timing, the priority, the check below). No "apt-mark hold" on FreeRDP: a manual
+# /etc/systemd/system (the timing, the priority, the check below, then Broadcom's Wi-Fi driver for a new
+# kernel: wl-build.sh new). No "apt-mark hold" on FreeRDP: a manual
 # "apt full-upgrade" must still be able to update it.
 #   security-updates.sh room   before each run of Debian's updates (ExecCondition of apt-daily-upgrade.service): is
 #                              there room on the disk for them? unattended-upgrades checks nothing, and a disk that

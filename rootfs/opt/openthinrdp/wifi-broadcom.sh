@@ -6,18 +6,30 @@
 # the free drivers had their turn (udev), a Broadcom Wi-Fi card (PCI 14e4, class 0280) without a network interface
 # that wl knows is given to wl. wl never loads by itself (modprobe.d, blacklist): it would take the cards the free
 # brcmsmac and brcmfmac drivers run well. The module is not signed: with Secure Boot on the kernel refuses it, said in
-# the events and in /run/openthinrdp-wl-secureboot (the kiosk tells to switch Secure Boot off).
-# PCISYS: another /sys/bus/pci/devices, WL_ALIASES: the aliases of wl, MODPROBE: another modprobe (the tests).
+# the events and in /run/openthinrdp-wl-secureboot (the kiosk tells to switch Secure Boot off). The card given to wl is
+# remembered ($OTR_LIB/wl-card): a kernel Debian's security updates bring gets the module too (wl-build.sh new), and a
+# start on a kernel that has none yet is said in the events.
+# PCISYS: another /sys/bus/pci/devices, WL_ALIASES: the aliases of wl, MODPROBE: another modprobe, WL_CARD: another
+# mark (the tests).
 . /opt/openthinrdp/lib/common.sh
-A=${WL_ALIASES-$(modinfo -F alias wl 2>/dev/null)}
-[ -n "$A" ] || exit 0
-[ -n "${PCISYS:-}" ] || udevadm settle -t 20 2>/dev/null
+WL_CARD=${WL_CARD:-$OTR_LIB/wl-card}
 mp(){ ${MODPROBE:-modprobe} "$@"; }
-secure_boot(){ [ "$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')" = 1 ]; }
-want=""
+# the Broadcom Wi-Fi cards: most PCs have none, and nothing more is done (no wait for udev at every start)
+cards=()
 for d in "${PCISYS:-/sys/bus/pci/devices}"/*; do
   [ "$(cat "$d/vendor" 2>/dev/null)" = 0x14e4 ] || continue
-  case "$(cat "$d/class" 2>/dev/null)" in 0x0280*) ;; *) continue ;; esac
+  case "$(cat "$d/class" 2>/dev/null)" in 0x0280*) cards+=("$d") ;; esac
+done
+[ ${#cards[@]} -gt 0 ] || { rm -f "$WL_CARD"; exit 0; }
+A=${WL_ALIASES-$(modinfo -F alias wl 2>/dev/null)}
+if [ -z "$A" ]; then
+  [ -s "$WL_CARD" ] && ev "Wi-Fi: Broadcom card $(head -c 64 "$WL_CARD") needs Broadcom's driver (wl), not built for the kernel $(uname -r) yet: it is built after the next Debian updates, with a network (a cable)"
+  exit 0
+fi
+# the free drivers have their turn first (udev)
+[ -n "${PCISYS:-}" ] || udevadm settle -t 20 2>/dev/null
+want=""
+for d in "${cards[@]}"; do
   # a network interface of its own, or of the bus core under it (b43 on bcma): a free driver runs it
   compgen -G "$d/net/*" >/dev/null || compgen -G "$d/*/net/*" >/dev/null && continue
   m=$(cat "$d/modalias" 2>/dev/null); [ -n "$m" ] || continue
@@ -26,7 +38,9 @@ for d in "${PCISYS:-/sys/bus/pci/devices}"/*; do
     [ -n "$a" ] && [[ ${m,,} == ${a,,} ]] && { want="${d##*/}"; break 2; }
   done <<< "$A"
 done
-[ -n "$want" ] || exit 0
+# (wl already loaded: the card is its own now, with its interface)
+[ -n "$want" ] || { [ -d /sys/module/wl ] || rm -f "$WL_CARD"; exit 0; }
+echo "$want" > "$WL_CARD"
 # the free drivers that took it without running it let go; wl takes it
 mp -r b43 b43legacy brcmsmac bcma ssb >/dev/null 2>&1
 if mp wl 2>/dev/null; then

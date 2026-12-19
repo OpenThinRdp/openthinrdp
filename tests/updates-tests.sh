@@ -62,6 +62,8 @@ release(){ local v=$1 k=$2 d=$3 s; s=$(mktemp -d); rm -rf "$d"; mkdir -p "$d"
   [ -n "${4:-}" ] && echo "major=$4" >> "$d/LATEST.txt"
   gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"; }
 U=$OTR_LIB/update; gh(){ rm -f $U/github-checked; $OTR/auto-update.sh check-github; }
+# the unit of the install: a stand-in for systemd-run (no systemd in the container), refusing while /tmp/sdrun.fail is there
+printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\n[ ! -f /tmp/sdrun.fail ]\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
 release 0.2.0 x@example.invalid /tmp/otr-release; gh
 ok "github: a release signed by another key is ignored" 'grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.0 ]'
 release 0.2.0 s@example.invalid /tmp/otr-release; gh
@@ -75,7 +77,7 @@ release 0.2.0 p@example.invalid /tmp/otr-release; gh
 ok "no management folder: a normal release installs by itself, nothing asked (0.4.7)" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-update-offer ]'
 rm -rf $U/pkg-* $U/attempts-*
 release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; gh
-ok "no management folder: a major release is offered on the device, not installed" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 0.2.0" ] && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f $U/attempts-0.2.0 ] && [ ! -e /run/openthinrdp-update-checked ]'
+ok "no management folder: a major release is offered on the device, not installed (downloaded, not unpacked)" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 0.2.0" ] && [ -f $U/openthinrdp-update-0.2.0.tar.gz ] && [ ! -d $U/pkg-0.2.0 ] && [ ! -f $U/attempts-0.2.0 ] && [ ! -e /run/openthinrdp-update-checked ]'
 ok "no management folder: the changes since the installed version, as plain text" 'grep -qx -- "- New in 0.2.0" /run/openthinrdp-update-notes && grep -q between /run/openthinrdp-update-notes && ! grep -q "the image" /run/openthinrdp-update-notes && ! grep -q "\*\*" /run/openthinrdp-update-notes'
 touch -d "-11 min" /run/openthinrdp-update-offer; gh
 ok "no management folder: nobody answering on the device never installs it by itself" 'grep -q "asked on the device at the sign-in" $U/status && [ ! -f $U/attempts-0.2.0 ]'
@@ -143,7 +145,7 @@ MGMT_SHARE=
 ok "UPDATE_TO latest or a version" 'printf "UPDATE_TO=Ultima\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=latest" && printf "UPDATE_TO=0.1.20\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=0.1.20" && ! check x "UPDATE_TO=0.1 20!"'
 to(){ sed -i '/^UPDATE_TO=/d' $OTR_CONF; [ -n "$1" ] && echo "UPDATE_TO=$1" >> $OTR_CONF; rm -rf $U/pkg-* $U/attempts-*; }
 version_index(){ mkdir -p /tmp/share/updates/versions; cp /tmp/r/LATEST.txt /tmp/share/updates/versions/$1.txt; cp /tmp/r/LATEST.txt.sig /tmp/share/updates/versions/$1.txt.sig; cp /tmp/r/*.tar.gz /tmp/share/updates/; }
-release 0.3.1 p@example.invalid /tmp/r; version_index 0.3.1; echo 0.3.3 > $OTR_LIB/update-version
+release 0.3.1 p@example.invalid /tmp/r; version_index 0.3.1; echo 0.3.3 > $OTR/VERSION
 to 0.3.1; $OTR/auto-update.sh check /tmp/share
 ok "share, UPDATE_TO older than the installed version: going back" 'grep -q "^found 0.3.1 (share, UPDATE_TO=0.3.1): going back from 0.3.3, install started" $U/status && [ -f $U/pkg-0.3.1/install.sh ] && grep -q "going back from 0.3.3 to 0.3.1" $OTR_EVENTS'
 to 0.3.0; $OTR/auto-update.sh check /tmp/share
@@ -165,10 +167,11 @@ unset OTR_UPDATE_TAG_URL; rm -rf /tmp/otr-tags /tmp/r
 # going back puts back the .deb of that version (install.sh alone installs only newer ones)
 dummy(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: all\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" > $d/DEBIAN/control; dpkg-deb -b $d "$2" >/dev/null; }
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
-rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh; dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
+# (its install.sh puts its VERSION in place, as the real one does: the version running from then on)
+rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs; printf '#!/bin/bash\ncp VERSION /opt/openthinrdp/VERSION\n' > $U/pkg-0.3.1/install.sh; echo 0.3.1 > $U/pkg-0.3.1/VERSION; dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
 echo "0.3.0 0.2.9 " > /run/openthinrdp-update-offer; echo notes > /run/openthinrdp-update-notes
 $OTR/auto-update.sh install 0.3.1 downgrade
-ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
+ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] && [ "$(cat $OTR/VERSION)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
 ok "an install done: the offer waiting for the screen (of before it) is gone" '[ ! -f /run/openthinrdp-update-offer ] && [ ! -f /run/openthinrdp-update-notes ]'
 # the kiosk never asks for an offer that is not newer than the version running (installed another way meanwhile)
 uq(){ rm -f $OTR_KRUN/openthinrdp-update-declined; ( kload; otr_lang_load "$OTR/lang/en.txt"; ui(){ echo ASKED; return ${UQRC:-0}; }; ev(){ echo "EV $*"; }; update_install(){ echo "INSTALL $1"; }
@@ -322,18 +325,21 @@ unset -f mt mtnew sgn put mkman cc
 rm -f /tmp/sc.conf /tmp/sc.conf.sig
 # major updates: LATEST.txt names the newest one (major=); crossing it needs UPDATE_MAJOR, written by the manager
 ok "UPDATE_MAJOR a version or empty" 'check x "UPDATE_MAJOR=0.4.1" && check x "UPDATE_MAJOR=" && ! check x "UPDATE_MAJOR=0.4 1!"'
-echo 0.4.0 > $OTR_LIB/update-version; release 0.4.2 p@example.invalid /tmp/share/updates 0.4.1; $OTR/auto-update.sh check /tmp/share
-ok "major update, managed: crossing it without UPDATE_MAJOR from the manager, not installed" 'grep -q "^found 0.4.2 (share): major update (0.4.1), installed once it is released from the manager" $U/status && [ ! -f $U/attempts-0.4.2 ] && [ ! -f /run/openthinrdp-update-offer ]'
+echo 0.4.0 > $OTR/VERSION; release 0.4.2 p@example.invalid /tmp/share/updates 0.4.1; $OTR/auto-update.sh check /tmp/share
+ok "major update, managed: crossing it without UPDATE_MAJOR from the manager, not installed (nor unpacked at every check)" 'grep -q "^found 0.4.2 (share): major update (0.4.1), installed once it is released from the manager" $U/status && [ ! -f $U/attempts-0.4.2 ] && [ ! -f /run/openthinrdp-update-offer ] && [ ! -d $U/pkg-0.4.2 ]'
 echo UPDATE_MAJOR=0.4.0 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "major update, managed: an older UPDATE_MAJOR is not enough" 'grep -q "major update (0.4.1), installed once it is released" $U/status && [ ! -f $U/attempts-0.4.2 ]'
 sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; echo UPDATE_MAJOR=0.4.1 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "major update, managed: released by the manager (UPDATE_MAJOR), installed" 'grep -q "^found 0.4.2 (share): install started" $U/status'
-sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; rm -rf $U/pkg-* $U/attempts-*; echo 0.4.1 > $OTR_LIB/update-version; $OTR/auto-update.sh check /tmp/share
+sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; rm -rf $U/pkg-* $U/attempts-*; echo 0.4.1 > $OTR/VERSION; $OTR/auto-update.sh check /tmp/share
 ok "major update already installed: the next ones install by themselves" 'grep -q "^found 0.4.2 (share): install started" $U/status'
-rm -rf $U/pkg-* $U/attempts-*; echo 0.4.0 > $OTR_LIB/update-version; mv $OTR_LIB/central-common.conf /tmp/cc2; $OTR/auto-update.sh check /tmp/share
+rm -rf $U/pkg-* $U/attempts-*; : > /tmp/sdrun.fail; $OTR/auto-update.sh check /tmp/share; rm -f /tmp/sdrun.fail
+ok "an install systemd does not start uses up no attempt, and is said" 'grep -q "^ERROR 0.4.2: the install could not be started (systemd-run)" $U/status && [ ! -f $U/attempts-0.4.2 ]'
+rm -rf $U/pkg-* $U/attempts-*; echo 0.4.0 > $OTR/VERSION; mv $OTR_LIB/central-common.conf /tmp/cc2; $OTR/auto-update.sh check /tmp/share
 ok "major update, no management folder: offered on the device as a major one" 'grep -q "asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.4.2 0.4.0 0.4.1" ]'
 mv /tmp/cc2 $OTR_LIB/central-common.conf; rm -rf $U/pkg-* $U/attempts-* /run/openthinrdp-update-offer /run/openthinrdp-update-notes /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
+rm -f /usr/local/bin/systemd-run /tmp/sdrun.args
 # the update question only without central settings, at every round of the sign-in loop; the sign-in screen drawn again
 # when an offer comes (form_sig: what the screen showing was drawn from, the watcher compares)
 ok "kiosk: the update question only without central settings, at every sign-in round; the form redrawn for an offer" '( kload; mv $OTR_LIB/central-common.conf /tmp/cc.m 2>/dev/null; ! managed && echo x=1 > $OTR_LIB/central-common.conf && managed; r=$?; rm -f $OTR_LIB/central-common.conf; mv /tmp/cc.m $OTR_LIB/central-common.conf 2>/dev/null; [ $r = 0 ] ) && sed -n "/^start_update_check(){/,/^}/p" $KSH | grep -q "^  managed || \[ \"\$u\" = off \] && return 0" && sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qx "    update_question" && ( kload; rm -f /run/openthinrdp-update-offer; a=$(form_sig); echo "0.9.9 0.4.3" > /run/openthinrdp-update-offer; b=$(form_sig); rm -f /run/openthinrdp-update-offer; [ "$a" != "$b" ] && [ -n "$a" ] )'

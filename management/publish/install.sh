@@ -106,6 +106,7 @@ rm -f $OTR/lang/*.sh   # 0.4.5: the texts are lang/<code>.txt, the one file of e
 rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules   # 0.4.5: never used, the kiosk switches off through sudo (#239)
 rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf   # 0.4.5: the sound of the session follows PipeWire (#282)
 rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi   # 0.4.5: their work was done by 0.4.3
+rm -f /etc/apt/preferences.d/openthinrdp-kernel   # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
 [ -f VERSION ] && cp VERSION $OTR/VERSION
 # site files, when the package carries them (make-update.sh -s)
 if [ -d site ]; then
@@ -136,7 +137,9 @@ systemctl reload-or-restart openthinrdp-firewall.service >/dev/null 2>&1 || log 
 systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1
 udevadm control --reload; udevadm trigger --subsystem-match=input --action=change
 # the firmware this hardware uses and the disk lacks (firmware.sh; never every firmware of the image, #271)
-$OTR/firmware.sh missing || log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
+$OTR/firmware.sh check || log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
+# Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (wl-build.sh)
+$OTR/wl-build.sh new
 $OTR/browser-policy.sh
 $OTR/apply.sh now
 # Openbox reads its settings again (openbox-rc.xml of this version)

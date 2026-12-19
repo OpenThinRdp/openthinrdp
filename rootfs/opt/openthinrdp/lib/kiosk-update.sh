@@ -16,7 +16,7 @@ update_question(){
   { read -r i < "$OTR_KRUN/openthinrdp-update-accepted"; } 2>/dev/null; [ "$i" = "$v" ] && return 0
   # an offer of before the version running now (installed another way meanwhile: the manager, a job, by hand) is not
   # one any more: never "update to" an older version (seen 09/12/2026, 0.3.15 -> 0.4.3 offered the 0.4.2 it had found)
-  i=""; { read -r i < "$OTR_LIB/update-version"; } 2>/dev/null || { read -r i < "$OTR/VERSION"; } 2>/dev/null
+  i=""; { read -r i < "$OTR/VERSION"; } 2>/dev/null
   [ -n "$i" ] && [ "$(printf '%s\n%s\n' "$v" "$i" | sort -V | tail -1)" = "$i" ] && return 0
   if [ -n "$maj" ]; then
     printf -v h "$L_UPD_MAJOR_T" "$v"; printf -v t "$L_UPD_MAJOR" "$cur" "$v"

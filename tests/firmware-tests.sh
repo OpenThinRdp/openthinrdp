@@ -71,24 +71,24 @@ dpkg -i $FWT/repo/firmware-ddd_1_all.deb >/dev/null 2>&1
 dpkg --purge firmware-ccc firmware-aaa >/dev/null 2>&1
 printf 'Start-Date: 2026-12-01\nCommandline: apt-get --yes purge firmware-ccc\nPurge: firmware-ccc:amd64 (1)\nEnd-Date: 2026-12-01\n\nStart-Date: 2026-12-02\nCommandline: apt purge firmware-aaa\nRequested-By: otradmin (1000)\nPurge: firmware-aaa:amd64 (1)\nEnd-Date: 2026-12-02\n' > $FWT/hist/history.log
 rm -f /var/lib/openthinrdp/.apt-updated /run/openthinrdp-firmware-said; : > $OTR_EVENTS
-fw missing
+fw check
 ok "firmware missing: what the hardware uses comes back from the mirror" 'dpkg -s firmware-ccc >/dev/null 2>&1 && grep -q "firmware: installed for this hardware: firmware-ccc (in use from the next start)" $OTR_EVENTS'
 ok "firmware missing: what was removed by hand stays away, said once" '! dpkg -s firmware-aaa >/dev/null 2>&1 && grep -qx firmware-aaa /var/lib/openthinrdp/firmware-by-hand && grep -q "removed by hand, not installed again: firmware-aaa" $OTR_EVENTS'
-fw missing
+fw check
 ok "firmware missing: the same thing said once per start" '[ $(grep -c "removed by hand" $OTR_EVENTS) = 1 ]'
 ok "firmware missing: a package no archive has is named, the others still installed" 'grep -q "firmware: not in the Debian mirror: firmware-nvidia-gsp" $OTR_EVENTS'
 # installed again by hand: no longer "removed by hand", even when the history rotates away
 printf 'Start-Date: 2026-12-03\nRequested-By: otradmin (1000)\nInstall: firmware-aaa:amd64 (1)\nEnd-Date: 2026-12-03\n' | gzip > $FWT/hist/history.log.1.gz
 mv $FWT/hist/history.log $FWT/hist/history.log.2; gzip $FWT/hist/history.log.2
 printf 'Start-Date: 2026-12-04\nCommandline: apt list\nEnd-Date: 2026-12-04\n' > $FWT/hist/history.log
-dpkg -i $FWT/repo/firmware-aaa_1_all.deb >/dev/null 2>&1; fw missing
+dpkg -i $FWT/repo/firmware-aaa_1_all.deb >/dev/null 2>&1; fw check
 ok "firmware by hand: installed again by hand later, it is no longer kept away" '! grep -qx firmware-aaa /var/lib/openthinrdp/firmware-by-hand'
-rm -f $FWT/hist/history.log*; fw missing
+rm -f $FWT/hist/history.log*; fw check
 ok "firmware by hand: the record outlives the apt history" '! grep -qx firmware-aaa /var/lib/openthinrdp/firmware-by-hand'
 
 # no room on the disk: nothing installed, said why
 dpkg --purge firmware-ccc >/dev/null 2>&1; rm -f /run/openthinrdp-firmware-said; : > $OTR_EVENTS
-OTR_DISK_RESERVE_MB=100000000 fw missing
+OTR_DISK_RESERVE_MB=100000000 fw check
 ok "firmware missing: not enough room, nothing installed and the reason said" '! dpkg -s firmware-ccc >/dev/null 2>&1 && grep -q "firmware: missing: firmware-ccc, not enough room on the disk: [0-9]* MB free, [0-9]* MB needed" $OTR_EVENTS'
 
 # lib/apt.sh
@@ -100,7 +100,7 @@ ok "apt_need_kb: nothing installed by measuring" '! dpkg -s firmware-ccc >/dev/n
 ( . $OTR/lib/apt.sh; disk_room 1 && ! disk_room 999999999999 && [[ $(disk_short 2048) =~ ^not\ enough\ room\ on\ the\ disk:\ [0-9]+\ MB\ free,\ 152\ MB\ needed$ ]] ); ok "disk_room and disk_short" '[ $? = 0 ]'
 
 # an update installs no firmware from the package list (the hardware decides) and asks firmware.sh for what is missing
-ok "install.sh: no firmware from packages.list, the missing firmware through firmware.sh" 'grep -q "grep -v .\^firmware-" /src/management/publish/install.sh && grep -q "firmware.sh missing" /src/management/publish/install.sh && ! grep -q "Purge: " /src/management/publish/install.sh'
+ok "install.sh: no firmware from packages.list, the missing firmware through firmware.sh" 'grep -q "grep -v .\^firmware-" /src/management/publish/install.sh && grep -q "firmware.sh check" /src/management/publish/install.sh && ! grep -q "Purge: " /src/management/publish/install.sh'
 ok "firmware: its timer enabled by the image and by an update" 'grep -q "openthinrdp-firmware.timer" $OTR/lib/units.sh && grep -q "^OnBootSec=5min" /src/rootfs/etc/systemd/system/openthinrdp-firmware.timer'
 
 # --- the end of the installation (preseed late_command): the disk got filesystem.squashfs only, so dpkg has every

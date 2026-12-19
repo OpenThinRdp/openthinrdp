@@ -21,9 +21,8 @@
 # when the image is built (image/lb/hook.chroot, every firmware package installed) and brought up to date here from
 # dpkg: once a package is removed, dpkg forgets its files, the map does not.
 #
-#   firmware.sh check         openthinrdp-firmware.timer: 5 minutes after the start (the drivers of what is plugged
-#                             in are loaded by then), then every hour while something is missing
-#   firmware.sh missing       only what is missing (install.sh of an update)
+#   firmware.sh check         what is missing: openthinrdp-firmware.timer, 5 minutes after the start (the drivers of
+#                             what is plugged in are loaded by then), then every hour; install.sh of an update
 #   firmware.sh install DIR   the end of the installation, in the installed system: DIR is firmware.squashfs mounted
 #   firmware.sh map           the map from the packages installed (the image build)
 #   firmware.sh needed        the packages this hardware needs, one per line (diagnostics, the tests)
@@ -209,7 +208,6 @@ case "${1:-}" in
   map)     fw_map_update force ;;
   needed)  fw_map_update; fw_needed ;;
   install) [ -n "${2:-}" ] || { echo "usage: $0 install <mounted firmware.squashfs>"; exit 2; }; fw_install "$2" ;;
-  missing) otr_installed || exit 0; fw_map_update; fw_missing ;;
   check)   otr_installed || exit 0; fw_map_update; fw_missing ;;
-  *) echo "usage: $0 check | missing | install DIR | map | needed"; exit 2 ;;
+  *) echo "usage: $0 check | install DIR | map | needed"; exit 2 ;;
 esac

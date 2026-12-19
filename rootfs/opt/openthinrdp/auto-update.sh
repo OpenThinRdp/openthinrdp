@@ -62,6 +62,7 @@ if [ "$1" = install ]; then
   ( cd "$P" && timeout 1800 bash ./install.sh ) >> "$L" 2>&1; rc=$?
   rm -f /run/openthinrdp-update-progress
   if [ $rc = 0 ]; then
+    # the last update installed, for the status and the diagnostics; the version running is $OTR/VERSION (install.sh)
     echo "$V" > "$OTR_LIB/update-version"
     # an offer waiting on the screen was of before this version: gone (the next check offers what is newer still)
     rm -f $OFFER /run/openthinrdp-update-notes
@@ -86,8 +87,9 @@ get(){
   if [ "$SRC" = share ]; then cp "$D/$1" "$2" 2>/dev/null
   else
     # python3 is in the image, curl is not; GitHub answers with a redirect, which urllib follows.
-    # Exit 3 = the server answered with an error (e.g. 404, no release yet), 1 = no answer at all
-    python3 - "$BASE/$1" "$2" <<'PY' 2>/dev/null
+    # Exit 3 = the server answered with an error (e.g. 404, no release yet), 1 = no answer at all. The 60 s of urllib
+    # are for each read: a server that sends a trickle is cut after 30 minutes in all (report.sh waits for this)
+    timeout 1800 python3 - "$BASE/$1" "$2" <<'PY' 2>/dev/null
 import sys, urllib.request, urllib.error
 try:
     with urllib.request.urlopen(sys.argv[1], timeout=60) as r, open(sys.argv[2], "wb") as f:
@@ -102,25 +104,16 @@ except Exception:
 PY
   fi
 }
-# verify SIG FILE: sqv ships with Debian 13 (apt uses it); gpgv only if sqv is missing
-verify(){
-  local k a=()
-  for k in "${KEYS[@]}"; do [ -s "$k" ] && a+=(--keyring "$k"); done
-  [ ${#a[@]} -gt 0 ] || return 1
-  if command -v sqv >/dev/null; then sqv "${a[@]}" "$1" "$2" >/dev/null 2>&1
-  elif command -v gpgv >/dev/null; then gpgv "${a[@]}" "$1" "$2" >/dev/null 2>&1; else return 1; fi
-}
-
 # vle A B: version A is not newer than B (sort -V)
 vle(){ [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]; }
-# notes FROM TO: the changes of the versions after FROM up to TO, from the CHANGELOG.md of the package, as plain text
-# (the update question shows them)
+# notes FROM TO: the changes of the versions after FROM up to TO, from the CHANGELOG.md of the package (read out of it,
+# nothing unpacked), as plain text (the update question shows them)
 notes(){
   local l v keep=0
   while IFS= read -r l; do
     if [[ $l == "## "* ]]; then v=${l#\#\# }; v=${v%% *}; keep=0; ! vle "$v" "$1" && vle "$v" "$2" && keep=1; fi
     [ $keep = 1 ] && printf '%s\n' "$l"
-  done < "$W/pkg-$V/CHANGELOG.md" | sed 's/\*\*//g; s/`//g; s/^## //'
+  done < <(tar -xzOf "$W/$F" ./CHANGELOG.md 2>/dev/null) | sed 's/\*\*//g; s/`//g; s/^## //'
 }
 # UPDATE_TO: latest, or the one version to have. Going back below the first version that knows this setting would
 # bring back an updater that ignores it and goes straight up again: refused.
@@ -162,7 +155,7 @@ esac
 if live_stick && ! live_kept; then
   echo "SKIPPED: a live system that keeps nothing (no settings partition in use): an update now would be lost at the next start" > $ST; exit 0
 fi
-systemctl is-active -q openthinrdp-update.service 2>/dev/null && exit 0      # an install is already running
+updating && exit 0      # an install is already running
 rm -f $W/LATEST.txt $W/LATEST.txt.sig $W/LATEST.txt.mldsa
 get "$IDX" $W/LATEST.txt; rc=$?
 # the beta channel: the index of the beta too, taken (with its signatures and its package, from there) when it names a
@@ -170,8 +163,8 @@ get "$IDX" $W/LATEST.txt; rc=$?
 if [ $SRC = github ] && [ "$TO" = latest ] && [ $CH = beta ]; then
   B0=$BASE; BASE=${OTR_UPDATE_BETA_URL:-https://github.com/$REPO/releases/download/beta}
   rm -f $W/LATEST.beta; get "$IDX" $W/LATEST.beta; rb=$?
-  VS=$(sed -n 's/^version=//p' $W/LATEST.txt 2>/dev/null | tr -d '\r' | head -1)
-  VB=$(sed -n 's/^version=//p' $W/LATEST.beta 2>/dev/null | tr -d '\r' | head -1)
+  VS=$(kv version $W/LATEST.txt)
+  VB=$(kv version $W/LATEST.beta)
   if [ $rb = 0 ] && [ -n "$VB" ] && { [ $rc != 0 ] || [ -z "$VS" ] || ! vle "$VB" "$VS"; }; then
     mv -f $W/LATEST.beta $W/LATEST.txt; rc=0; SRC_BETA=1
   else BASE=$B0; rm -f $W/LATEST.beta; [ $rc = 3 ] && [ $rb = 1 ] && rc=1; fi
@@ -181,7 +174,7 @@ fi
 if [ $rc != 0 ]; then
   echo "no update found ($SRC$([ $SRC = github ] && echo " $REPO$([ $rc = 1 ] && echo ', not reachable')"), $(date '+%d/%m %H:%M'))" > $ST; exit 0; fi
 get "$IDX.sig" $W/LATEST.txt.sig || : > $W/LATEST.txt.sig
-if ! verify $W/LATEST.txt.sig $W/LATEST.txt; then
+if ! sig_verify $W/LATEST.txt.sig $W/LATEST.txt "${KEYS[@]}"; then
   S=$(md5sum < $W/LATEST.txt | cut -c1-32)
   [ "$(cat $W/bad-signature 2>/dev/null)" = "$S" ] || { ev "update from $SRC with an INVALID signature: ignored"; echo "$S" > $W/bad-signature; }
   echo "IGNORED: invalid signature on LATEST.txt ($SRC)" > $ST; exit 0
@@ -199,15 +192,16 @@ if ! pq_check $SRC $W/LATEST.txt "${PQKEYS[@]}"; then
   [ "$(cat $W/bad-signature 2>/dev/null)" = "pq $S" ] || { ev "update from $SRC refused: $PQWHY"; echo "pq $S" > $W/bad-signature; }
   echo "IGNORED: LATEST.txt ($SRC): $PQWHY" > $ST; exit 0
 fi
-V=$(sed -n 's/^version=//p' $W/LATEST.txt | tr -d '\r' | head -1)
-F=$(sed -n 's/^file=//p' $W/LATEST.txt | tr -d '\r' | head -1)
+V=$(kv version $W/LATEST.txt)
+F=$(kv file $W/LATEST.txt)
 H=$(sed -n 's/^sha256=//p' $W/LATEST.txt | tr -d '\r' | head -1)
 { [[ $V =~ ^[0-9A-Za-z._-]+$ ]] && [[ $F =~ ^[0-9A-Za-z._-]+\.tar\.gz$ ]] && [[ $H =~ ^[0-9a-f]{64}$ ]]; } || { echo "IGNORED: LATEST.txt not valid" > $ST; exit 0; }
 [ "$TO" != latest ] && [ "$V" != "$TO" ] && { echo "IGNORED: UPDATE_TO=$TO but the index found is for $V ($SRC)" > $ST; exit 0; }
 PIN=""; [ "$TO" != latest ] && PIN=", UPDATE_TO=$TO"
 [ -n "${SRC_BETA:-}" ] && PIN=", beta"
-# the version installed: the last update, or the image itself when no update was ever installed
-CUR=$(cat "$OTR_LIB/update-version" 2>/dev/null || cat "$OTR/VERSION" 2>/dev/null)
+# the version running: the one of the image or of the last package installed (install.sh writes it). Not the record
+# of the last update (update-version): a newer image over a kept /var/lib would still say the update of before
+CUR=$(cat "$OTR/VERSION" 2>/dev/null)
 [ "$V" = "$CUR" ] && { rm -f $OFFER; echo "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))" > $ST; exit 0; }
 DOWN=""
 if [ -n "$CUR" ] && [ "$(printf '%s\n%s\n' "$CUR" "$V" | sort -V | tail -1)" = "$CUR" ]; then
@@ -242,11 +236,9 @@ if [ ! -f "$W/$F" ] || [ "$(sha256sum < "$W/$F" | cut -c1-64)" != "$H" ]; then
 fi
 # downloaded: what it still needs, now that its size is known (the unpacked copy and the install)
 room $(( $(stat -c %s "$W/$F") / 1024 * 2 )) || exit 0
-rm -rf "$W/pkg-$V"; mkdir -p "$W/pkg-$V"
-tar -xzf "$W/$F" -C "$W/pkg-$V" || { echo "ERROR $V: package cannot be extracted" > $ST; exit 0; }
 # Major updates (a change to how a session connects or runs): LATEST.txt, signed, names the newest one in major=.
 # Going from below it to it or past it crosses it. Never by itself: through the manager, or asked on the device.
-MAJ=$(sed -n 's/^major=//p' $W/LATEST.txt | tr -d '\r' | head -1); [[ $MAJ =~ ^[0-9A-Za-z._-]+$ ]] || MAJ=""
+MAJ=$(kv major $W/LATEST.txt); [[ $MAJ =~ ^[0-9A-Za-z._-]+$ ]] || MAJ=""
 CROSS=""; [ -n "$MAJ" ] && [ -z "$DOWN" ] && ! vle "$MAJ" "$CUR" && vle "$MAJ" "$V" && CROSS=$MAJ
 if [ -s "$OTR_LIB/central-common.conf" ]; then
   # Managed (central settings from a management folder): updates as the site says, no question on the device. A
@@ -278,9 +270,17 @@ if [ -s "$OTR_LIB/central-common.conf" ] && [ -z "$OTR_UPDATE_NOW" ] && [[ $UH =
     echo "found $V ($SRC$PIN): installs between $a:00 and $b:00 (UPDATE_HOURS)" > $ST; exit 0
   fi
 fi
+# unpacked only now, to be installed: a package that waits (for its hours, for a major update to be released, for the
+# answer on the device) is not unpacked again at every check, every 5 minutes, on a disk that is often a small flash
+rm -rf "$W/pkg-$V"; mkdir -p "$W/pkg-$V"
+tar -xzf "$W/$F" -C "$W/pkg-$V" || { rm -rf "$W/pkg-$V"; echo "ERROR $V: package cannot be extracted" > $ST; exit 0; }
 rm -f $OFFER /run/openthinrdp-update-now
-echo $((N + 1)) > "$W/attempts-$V"
-if [ -n "$DOWN" ]; then echo "found $V ($SRC$PIN): going back from $CUR, install started" > $ST; ev "software update: going back from $CUR to $V (UPDATE_TO)"
+# the status before the start: the install, already running once systemd-run returns, writes its own after it
+if [ -n "$DOWN" ]; then echo "found $V ($SRC$PIN): going back from $CUR, install started" > $ST
 else echo "found $V ($SRC$PIN): install started" > $ST; fi
-systemd-run --unit=openthinrdp-update --collect --no-block --property=Nice=10 "$OTR/auto-update.sh" install "$V" $DOWN >/dev/null 2>&1
+# an attempt counts once the install started: systemd refusing it uses up none
+systemd-run --unit=openthinrdp-update --collect --no-block --property=Nice=10 "$OTR/auto-update.sh" install "$V" $DOWN >/dev/null 2>&1 \
+  || { echo "ERROR $V: the install could not be started (systemd-run), tried again at the next check" > $ST; exit 0; }
+echo $((N + 1)) > "$W/attempts-$V"
+[ -n "$DOWN" ] && ev "software update: going back from $CUR to $V (UPDATE_TO)"
 exit 0
