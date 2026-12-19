@@ -13,7 +13,11 @@ Every guide of OpenThinRDP, by what you want to do. Each link opens the page at 
 ## In the office
 
 - **[For companies](guides/business.md)**: RDS and VDI, zero-touch from the domain, updates you control.
-- **[Replacing Dell ThinOS](guides/replace-dell-thinos.md)**: the settings to copy, the firmware, a whole fleet in place.
+- **From another thin client OS**: [IGEL OS](guides/igel-alternative.md), [Dell ThinOS](guides/replace-dell-thinos.md)
+  (the settings to copy, the firmware, a whole fleet in place), [HP ThinPro](guides/hp-thinpro-alternative.md),
+  [zero clients](guides/zero-client.md); [every option compared](alternatives.md).
+- **Choosing**: [an RDP thin client](guides/rdp-thin-client.md), [a Linux thin client OS](guides/linux-thin-client.md),
+  [a FreeRDP kiosk](guides/freerdp-kiosk.md).
 - **[Proxmox, VMware and Nutanix](guides/proxmox-vmware-thin-client.md)**: Windows VMs on any hypervisor, Linux
   desktops through xrdp.
 - **[Used thin clients](guides/used-thin-client.md)** and **[old PCs](guides/old-pc-thin-client.md)**: which ones,

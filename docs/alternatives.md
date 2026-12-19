@@ -15,6 +15,7 @@ welcome in the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussi
 - [Stratodesk NoTouch](#stratodesk-notouch)
 - [ThinStation](#thinstation)
 - [openthinclient](#openthinclient)
+- [HP ThinPro](guides/hp-thinpro-alternative.md), [zero clients](guides/zero-client.md), [Linux thin client OSes](guides/linux-thin-client.md)
 - [What only OpenThinRDP does](#what-only-openthinrdp-does)
 
 ## Linux Mint, Ubuntu or Debian with Remmina
@@ -64,7 +65,8 @@ many x86-64 devices, with certified hardware and vendor support, and connects wi
 (VMware) Horizon, Microsoft AVD, Windows 365 and RDP.
 
 **Better for:** Citrix or Horizon, Azure Virtual Desktop and Windows 365, support contracts. **OpenThinRDP is for:**
-networks built on Windows Remote Desktop that do not want a cost per device or a management server.
+networks built on Windows Remote Desktop that do not want a cost per device or a management server. Since 2026 new
+IGEL licences are subscriptions only, and IGEL OS 11 is out of maintenance: [the free IGEL OS alternative](guides/igel-alternative.md).
 
 ## Dell ThinOS
 
@@ -72,17 +74,19 @@ The operating system of Dell (Wyse) thin clients, managed with Wyse Management S
 Microsoft clients. It runs only on Dell thin clients. OpenThinRDP runs on those same devices too: the production
 fleet it comes from is Dell OptiPlex 3000 Thin Clients that ran ThinOS before. It also runs on any other PC.
 
-**Better for:** a Dell-only fleet with Citrix or Horizon, under Dell support.
+**Better for:** a Dell-only fleet with Citrix or Horizon, under Dell support. Moving the same devices, the Wyse 5070
+included: [the free Dell ThinOS alternative](guides/replace-dell-thinos.md).
 
 ## Stratodesk NoTouch
 
-A commercial thin client operating system with a licence per device, managed by NoTouch Center. It runs on x86-64
+A commercial thin client operating system with a licence per device, managed by NoTouch Center, part of IGEL since
+May 2025. It runs on x86-64
 PCs and on Raspberry Pi, with many protocols. **Better for:** many protocols, a Raspberry Pi fleet today (OpenThinRDP
 has a [new Raspberry Pi 4 image](guides/raspberry-pi-thin-client.md)), vendor support.
 
 ## ThinStation
 
-An open source, long-standing thin client toolkit. You build your own image with the protocols you need, and the
+An open source, long-standing thin client toolkit (last release 6.3.2, October 2024). You build your own image with the protocols you need, and the
 devices boot it over the network (PXE) or from a USB stick or disk; the settings are files on a network server.
 **Better for:** network boot (PXE is on OpenThinRDP's list of what comes next), protocols other than RDP, and very old or very small
 devices. **OpenThinRDP gives you:**
