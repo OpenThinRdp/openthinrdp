@@ -27,8 +27,8 @@ DOM=$(cfg DOMAIN | tr 'A-Z' 'a-z'); [[ $DOM == *.* ]] || DOM=""
 # Wi-Fi only when enabled, with an adapter and a saved key (written by save-config.sh)
 WCF=/etc/wpa_supplicant/openthinrdp-wifi.conf; WL=""   # a link to the copy in memory when kept in the TPM (lib/secrets.sh)
 if [ "$(cfg WIFI)" = on ] && [ -s "$WCF" ] && command -v wpa_supplicant >/dev/null; then WL=$(wifi_nics | head -1)
-# the key no longer readable (#201: the copy kept in the TPM): the Wi-Fi block stays as it is, so a save does not cut
-# the connection still running; the settings dialog says to connect again from the Wi-Fi page
+# key not readable (the copy kept in the TPM): the Wi-Fi block stays as it is, so a save does not cut the connection
+# still running; the settings dialog says to connect again from the Wi-Fi page
 elif [ "$(cfg WIFI)" = on ] && [ -n "$(wifi_nics | head -1)" ] && grep -qx "allow-hotplug $(wifi_nics | head -1)" /etc/network/interfaces 2>/dev/null; then
   WL=$(wifi_nics | head -1)
 fi
@@ -58,9 +58,8 @@ NEW=$(mktemp)
   [ -n "$WL" ] && printf '\nallow-hotplug %s\niface %s inet dhcp\n    wpa-conf %s\n    post-up /usr/sbin/iw dev %s set power_save off || true\n' "$WL" "$WL" "$WCF" "$WL"
 } > "$NEW"
 # want on|off UNIT...: each unit enabled and running, or disabled and stopped, touching only what is not so yet.
-# (0.5.0: enable and disable at every start reloaded systemd even with nothing to change, four times, the enable of
-# ssh three of them through its SysV script; systemd starts nothing while it reloads, and the screen of the kiosk
-# waited about a second for it)
+# (enable and disable reload systemd even with nothing to change, and systemd starts nothing while it reloads: the
+# screen of the kiosk would wait for it at every start)
 want(){ local w=$1 u; shift
   for u; do
     if [ "$w" = on ]; then
@@ -85,7 +84,7 @@ done
 if ! cmp -s "$NEW" $OLD; then
   # a file of its own next to it, then mv: a copy straight over the file leaves it truncated if the power goes off
   # mid-copy (the device switches itself off after a session, and a half-written interfaces file means no network at the
-  # next start). mv within one directory is a rename. (0.3.6, #201; the copy on disk before the rename)
+  # next start). mv within one directory is a rename, and the copy is on disk before it.
   if install -m 644 "$NEW" "$OLD.new" 2>/dev/null && { sync "$OLD.new" 2>/dev/null; mv -f "$OLD.new" "$OLD" 2>/dev/null; }; then
     sync -f "$OLD" 2>/dev/null
   else rm -f "$OLD.new"; ev "network: /etc/network/interfaces could not be written (read-only filesystem?): the settings are not in use"; fi
@@ -182,8 +181,8 @@ S=/etc/ssh/sshd_config.d/openthinrdp.conf
 if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then
   # the image is built without host keys (every device must have its own): created on first use, and kept in the
   # TPM when there is one (lib/secrets.sh; sshd then reads them from memory)
-  # (two separate checks: one ls on both fails as soon as either is missing, and new keys replaced the ones just
-  # moved into the TPM, seen on the QEMU bench)
+  # (two separate checks: one ls on both fails as soon as either is missing, and new keys would replace the ones
+  # moved into the TPM)
   if ! ls /etc/ssh/ssh_host_*_key >/dev/null 2>&1 && ! ls "$OTR_SEALED"/ssh_host_*_key.cred >/dev/null 2>&1; then
     ssh-keygen -A >/dev/null 2>&1
     if secret_enabled; then
@@ -192,7 +191,7 @@ if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then
   fi
 fi
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\nAuthorizedKeysFile %s\nAllowUsers otradmin\n' "$OTR_ETC/authorized_keys" > $S.new
-# SSH_PQ_ONLY=on (0.4.0): no classic key exchange at all. Off, OpenSSH 10 still takes ML-KEM with every client that has it
+# SSH_PQ_ONLY=on: no classic key exchange at all. Off, OpenSSH 10 still takes ML-KEM with every client that has it
 [ "$(cfg SSH_PQ_ONLY)" = on ] && echo 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com' >> $S.new
 SC=0; cmp -s $S.new $S || { mv -f $S.new $S; SC=1; }; rm -f $S.new
 secret_sshd_hostkeys && SC=1
@@ -200,7 +199,7 @@ if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then
   want on ssh; [ $SC = 1 ] && systemctl try-reload-or-restart ssh >/dev/null 2>&1
 else want off ssh; fi
 
-# --- the kiosk account: locked, never an empty password (0.1.0 images had one: anybody could log in on a console)
+# --- the kiosk account: locked, never an empty password (anybody could log in on a console)
 [ "$(passwd -S "$OTR_KIOSK_USER" 2>/dev/null | awk '{print $2}')" = NP ] && passwd -l "$OTR_KIOSK_USER" >/dev/null 2>&1
 
 # --- certificate authorities of the site (/etc/openthinrdp/ca/*.crt, image or update): in the system trust store

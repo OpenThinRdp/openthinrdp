@@ -87,7 +87,7 @@ wg_up(){
   server=$(cfg VPN_SERVER); key=$(cfg VPN_SERVER_KEY); addr=$(cfg VPN_ADDRESS); routes=$(cfg VPN_ROUTES)
   if [ -z "$server" ] || [ -z "$key" ] || [ -z "$addr" ]; then
     echo "wireguard: VPN_SERVER, VPN_SERVER_KEY and VPN_ADDRESS are needed" > "$RUN/state"; wg_down; return 0; fi
-  # not in the image (0.3.1): installed the first time this VPN is chosen
+  # not in the image: installed the first time this VPN is chosen
   command -v wg >/dev/null || "$OTR/need.sh" wireguard || { echo "wireguard: wireguard-tools could not be installed (no Internet?)" > "$RUN/state"; return 0; }
   k=$(wg_key) || { echo "wireguard: key not made" > "$RUN/state"; return 0; }
   ep=$(wg_endpoint "$server")
@@ -214,7 +214,7 @@ auth_in(){
   echo "OK=auth"
 }
 
-# the WireGuard pre-shared key (0.4.0) on standard input, one line (the manager, over SSH; empty = taken away): mixed
+# the WireGuard pre-shared key on standard input, one line (the manager, over SSH; empty = taken away): mixed
 # into every handshake, it keeps the tunnel safe from a future quantum computer, which Curve25519 alone is not. The
 # server must have the same key in the [Peer] of this device (the manager shows the lines).
 psk_in(){
@@ -232,7 +232,7 @@ psk_in(){
   echo "OK=psk"
 }
 
-# --- Tailscale (VPN=tailscale, 0.3.0): the PC at home reached from outside. No server to set: the device signs in
+# --- Tailscale (VPN=tailscale): the PC at home reached from outside. No server to set: the device signs in
 # to the Tailscale account once, with the link it shows in the settings (opened on a phone). The state for the
 # settings screen in /run/openthinrdp-tailscale (one line, readable by the kiosk: no secret in it)
 TSF=/run/openthinrdp-tailscale
@@ -248,7 +248,7 @@ ts_status(){
 # Tailscale is not in the image (it would weigh on every device for the few that use it): installed here when it is
 # turned on, from its signed repository (python3 fetches the key and the list: no curl), and kept up to date with the
 # security updates; removed with its repository when it is turned off (signing in again is then needed). Measured
-# before it is installed, as every install of the device (lib/apt.sh, #271)
+# before it is installed, as every install of the device (lib/apt.sh)
 ts_install(){ local why=""; command -v tailscale >/dev/null && return 0
   echo "tailscale: installing" > "$TSF"; chmod 644 "$TSF"
   timeout 120 python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&

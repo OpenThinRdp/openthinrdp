@@ -23,8 +23,8 @@ if [ "$(hostname)" = thinclient ]; then
     if R=$("$OTR/save-config.sh" "$T" 2>&1); then ev "name of this device: $N (from its MAC address)"
     else
       # save-config.sh refuses everything when another setting of the device is not valid (a hand-written
-      # openthinrdp.conf, an image built with settings of its own): the device kept the shared name and nobody
-      # knew why. The name alone does not depend on them; the reason goes to the log.
+      # openthinrdp.conf, an image built with settings of its own): the device would keep the shared name and nobody
+      # would know why. The name alone does not depend on them; the reason goes to the log.
       hostnamectl set-hostname "$N" 2>/dev/null || hostname "$N"
       if grep -q '^127\.0\.1\.1' /etc/hosts; then sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$N/" /etc/hosts
       else printf '127.0.1.1\t%s\n' "$N" >> /etc/hosts; fi
@@ -34,7 +34,7 @@ if [ "$(hostname)" = thinclient ]; then
   fi
 fi
 
-# A device that found its management folder in the domain (an earlier version looked for it there) keeps it: the folder
+# A device that found its management folder in the domain (a file left by the old lookup) keeps it: the folder
 # becomes the setting, once, and the file that held it goes. Where the setting is already there, only the file goes.
 if [ -f "$OTR_LIB/share-from-domain" ]; then
   FD=$(head -1 "$OTR_LIB/share-from-domain" | tr -d '\r')
@@ -47,7 +47,7 @@ if [ -f "$OTR_LIB/share-from-domain" ]; then
   else rm -f "$OTR_LIB/share-from-domain"; fi
 fi
 
-# a disk (nearly) full is said at every start, in the events the manager shows (#271): the updates wait for room
+# a disk (nearly) full is said at every start, in the events the manager shows: the updates wait for room
 # (lib/apt.sh)
 . "$OTR/lib/apt.sh"
 disk_room 0 || ev "the disk is nearly full: $(( $(disk_free_kb /) / 1024 )) MB free, $OTR_DISK_RESERVE_MB MB are kept free; the updates wait until there is room"
@@ -83,13 +83,13 @@ fi
 # built with the silent command line (/etc/default/raspi-extra-cmdline) and keeps Debian's initramfs (MODULES=most:
 # the SD card, USB disk and display drivers are all there, whatever the board boots from)
 if [ -f /etc/default/grub ] && [ -d /boot/grub ]; then
-  # the boot menu: silent, or with Windows (lib/common.sh; done at the installation since 0.4.3, here for the others)
+  # the boot menu: silent, or with Windows (lib/common.sh; done at the installation, here for the other devices)
   grub_setup
   # initramfs with the drivers of THIS machine only (on a thin client 137 MB -> 18 MB, a few seconds less of
   # boot from eMMC). It has to happen on the device, not in the image. The graphics and wired network drivers in
   # use go in explicitly so the splash and an early network keep working. Never a Wi-Fi driver: nothing uses it
   # before the disk, and loaded there it misses the half it asks for later (iwlwifi without iwlmvm), so after a
-  # kernel update the device had no Wi-Fi adapter at all.
+  # kernel update the device would have no Wi-Fi adapter at all.
   wifi_mod(){ modinfo -F depends "$1" 2>/dev/null | tr ',' '\n' | grep -qx -E 'cfg80211|mac80211'; }
   if [ ! -f "$OTR_LIB/.initramfs-dep" ]; then
     sed -i 's/^MODULES=.*/MODULES=dep/' /etc/initramfs-tools/initramfs.conf

@@ -1,5 +1,5 @@
 # Tests of report.sh against a management folder that is a directory (mountpoint and umount are fakes at the front of
-# PATH, the folder is a symlink where report.sh mounts it), and of the one-time move of the old "folder from the domain"
+# PATH, the folder is a symlink where report.sh mounts it), and of the one-time move of a management folder found by an old version in the domain
 # into the settings (boot.sh). Sourced by run-tests.sh; it leaves the settings and the folders as it found them.
 cfg_unload   # the settings read from the files again (an earlier test may have kept them in memory)
 RT=$(mktemp -d); mkdir -p "$RT/bin" "$RT/folder"
@@ -34,7 +34,7 @@ if [ -f "$RT/conf.keep" ]; then cp -a "$RT/conf.keep" "$OTR_CONF"; else : > "$OT
 rm -f $OTR_LIB/events-sent "$RCF"
 
 # --- boot.sh: a folder found in the domain by an earlier version becomes the setting, once (the real block of boot.sh)
-MIG=$(sed -n '/^# A device that found its management folder in the domain/,/^fi$/p' $OTR/boot.sh)
+MIG=$(sed -n '/^if \[ -f "\$OTR_LIB\/share-from-domain" \]; then$/,/^fi$/p' $OTR/boot.sh)
 mig(){ ( eval "$MIG" ); }
 ok "boot.sh has the move of the folder found in the domain" '[ -n "$MIG" ] && printf "%s\n" "$MIG" | grep -q "save-config.sh"'
 : > "$OTR_CONF"; : > $OTR_EVENTS; printf '%s\r\n' '\\fs\Share\Devices' > $OTR_LIB/share-from-domain; mig
