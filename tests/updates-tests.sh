@@ -32,9 +32,9 @@ ok "first run: what the theme shows counts as applied, nothing rebuilt" '[ -s $B
 png $M/config/branding/splash.png 640 360; $OTR/branding.sh sync $M
 sed -i 's/^BG_TOP=.*/BG_TOP=#336699/' $OTR_CONF; $OTR/branding.sh splash
 ok "background picture and colors of the site never touch the boot splash" '[ "$(otr_splash)" = $B/splash.png ] && [ ! -f /tmp/systemd-run.args ] && cmp -s $OTR/branding/splash.png $TH/logo.png'
-# a device that put the folder's picture on the boot splash with 0.1.1
+# a device whose boot splash carries the folder's picture
 cp $M/config/branding/splash.png $TH/logo.png; rm -f $B/splash-applied; $OTR/branding.sh splash
-ok "a boot splash changed by 0.1.1 is rebuilt in the background" 'grep -q "branding.sh splash-now" /tmp/systemd-run.args'
+ok "a boot splash carrying the folder's picture is rebuilt in the background" 'grep -q "branding.sh splash-now" /tmp/systemd-run.args'
 $OTR/branding.sh splash-now; rm -f /tmp/systemd-run.args; $OTR/branding.sh splash
 ok "the image's own picture and colors again, initramfs rebuilt once, then in line" 'cmp -s $OTR/branding/splash.png $TH/logo.png && grep -q "^Window.SetBackgroundTopColor(0.106, 0.153, 0.200);" $TH/openthinrdp.script && [ "$(wc -l < /tmp/initramfs.runs)" = 1 ] && grep -q "boot splash: the image.s own again" $OTR_EVENTS && [ ! -f /tmp/systemd-run.args ]'
 sed -i '/^BG_/d' $OTR_CONF; rm -rf /boot/grub /etc/default/grub /usr/local/bin/systemd-run /usr/local/bin/update-initramfs
@@ -71,10 +71,10 @@ ok "github: the site key is not enough" 'grep -q "^IGNORED: invalid signature" $
 release 0.0.9 p@example.invalid /tmp/otr-release; gh
 ok "github: older than the image (no update installed yet) is ignored" 'grep -q "older: ignored" $U/status'
 # no management folder (no central settings): a normal update installs by itself, as on the devices of a folder
-# (0.4.7); a major one is asked on the device, with its changes
+#; a major one is asked on the device, with its changes
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/cc.keep
 release 0.2.0 p@example.invalid /tmp/otr-release; gh
-ok "no management folder: a normal release installs by itself, nothing asked (0.4.7)" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-update-offer ]'
+ok "no management folder: a normal release installs by itself, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-update-offer ]'
 rm -rf $U/pkg-* $U/attempts-*
 release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; gh
 ok "no management folder: a major release is offered on the device, not installed (downloaded, not unpacked)" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 0.2.0" ] && [ -f $U/openthinrdp-update-0.2.0.tar.gz ] && [ ! -d $U/pkg-0.2.0 ] && [ ! -f $U/attempts-0.2.0 ] && [ ! -e /run/openthinrdp-update-checked ]'
@@ -89,7 +89,9 @@ rm -f $U/attempts-0.2.0; echo 0.2.0 > $OTR_KRUN/openthinrdp-update-accepted; gh
 ok "github: a release signed by the project key is taken" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ]'
 echo x > $U/status; $OTR/auto-update.sh check-github
 ok "github: asked again only after 3 hours" '[ "$(cat $U/status)" = x ]'
-# 0.4.7: the beta channel: the newest of the release and of the beta (tag "beta"), its package from there; stable never
+rm -rf $U/pkg-* $U/attempts-*; touch -d "-4 hours" $U/github-checked; $OTR/auto-update.sh check-github
+ok "github: a check older than 3 hours asks again" '[ "$(cat $U/status)" != x ]'
+# the beta channel: the newest of the release and of the beta (tag "beta"), its package from there; stable never
 # sees the beta; a release newer than the beta wins
 rm -rf $U/pkg-* $U/attempts-*; release 0.2.0 p@example.invalid /tmp/otr-release; release 0.2.1 p@example.invalid /tmp/otr-beta
 export OTR_UPDATE_BETA_URL=file:///tmp/otr-beta
@@ -109,7 +111,7 @@ rm -rf $U/pkg-* $U/attempts-* $OTR_KRUN/openthinrdp-update-accepted /run/openthi
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf
 mkdir -p /tmp/share; release 0.3.0 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share: the site key is accepted" 'grep -q "^found 0.3.0 (share)" $U/status'
-# no room on the disk (#271): nothing downloaded, the reason in the status and once in the events, no attempt used up
+# no room on the disk: nothing downloaded, the reason in the status and once in the events, no attempt used up
 rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz; : > $OTR_EVENTS
 for i in 1 2; do OTR_DISK_RESERVE_MB=100000000 $OTR/auto-update.sh check /tmp/share; done
 ok "share: an update that does not fit waits, says why once, uses up no attempt" 'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status && [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] && [ ! -f $U/attempts-0.3.0 ] && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
@@ -178,7 +180,7 @@ uq(){ rm -f $OTR_KRUN/openthinrdp-update-declined; ( kload; otr_lang_load "$OTR/
   echo "$1 0.2.0 $2" > /run/openthinrdp-update-offer; : > /run/openthinrdp-update-notes; update_question ) 2>/dev/null; }
 rm -f $OTR_KRUN/openthinrdp-update-declined $OTR_KRUN/openthinrdp-update-accepted
 ok "kiosk: an offer of an older or the same version as the one running is never asked, a newer one is" '[ -z "$(uq 0.3.0)" ] && [ -z "$(uq 0.3.1 0.3.0)" ] && [ "$(uq 0.3.2 | head -1)" = ASKED ] && [ "$(uq 0.10.0 0.4.0 | head -1)" = ASKED ]'
-# 0.4.3: no screen to ask on (ui gives UI_NONE, 125): a normal update installs as after 30 s without an answer, a major
+# no screen to ask on (ui gives UI_NONE, 125): a normal update installs as after 30 s without an answer, a major
 # one is not installed until the next start; never read as "not now" or as a yes
 ok "kiosk: without a screen a normal update installs, a major one waits for the next start" 'o=$(UQRC=125 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2" && [ ! -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=125 uq 0.3.2 0.3.0) && ! echo "$o" | grep -q INSTALL && echo "$o" | grep -q "^EV software update 0.3.2 (major) not installed: nobody can be asked" && [ -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=0 uq 0.3.2) && ! echo "$o" | grep -q INSTALL && o=$(UQRC=70 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2"'
 rm -f /run/openthinrdp-update-offer /run/openthinrdp-update-notes $OTR_KRUN/openthinrdp-update-declined
@@ -248,7 +250,7 @@ ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $
 eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ "\$(cat "\$m" 2>\/dev\/null)" = "\$t" \]/p' $OTR/report.sh | sed 's/^    //')"
 printf 'TITLE=signed\n' > /tmp/sc.conf; gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o /tmp/sc.conf.sig /tmp/sc.conf
 ok "signed configuration: a file signed with the site key taken, a changed one or one without signature not" 'SIGNED=1; signed_ok /tmp/sc.conf && { echo "TITLE=evil" >> /tmp/sc.conf; ! signed_ok /tmp/sc.conf; } && { rm -f /tmp/sc.conf.sig; ! signed_ok /tmp/sc.conf; } && { SIGNED=0; signed_ok /tmp/sc.conf; }'
-# --- the signed manifest of the central configuration (config\MANIFEST.conf, 0.4.0): the part of report.sh that takes
+# --- the signed manifest of the central configuration (config\MANIFEST.conf): the part of report.sh that takes
 # config\, run as it is, one round per call, its state kept in $MT between rounds
 CS=$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^    # the pictures: as the files of config/p' $OTR/report.sh)
 mt(){ ( OTR_LIB=$MT/lib; OTR_LANG_USER=$MT/lib/lang; OTR_ETC=$MT/etc; OTR_PQ_SITE=$MT/etc/update-key-mldsa.pem; OTR_CONF=$MT/etc/conf; OTR_EVENTS=$MT/ev; MNT=$MT/share; H=thin1; CRED=/nonexistent; eval "$CS" ) >/dev/null 2>&1; }
@@ -298,7 +300,7 @@ ok "no manifest, the post-quantum site key: a file with a good .sig and .mldsa t
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=three\n'; rm -f $MT/share/config/common.conf.mldsa; mt
 ok "no manifest: then a file with its .sig but no .mldsa is refused, with the reason" '[ "$(cc common)" = two ] && grep -q "config/common.conf is signed, but no post-quantum signature (.mldsa)" $MT/ev'
 rm -rf $MT
-# before any manifest (0.3.16 and a manager without manifest): every file with its .sig, and signing required sticks
+# before any manifest (a manager that writes none): every file with its .sig, and signing required sticks
 mtnew; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'; mt
 ok "no manifest: a signed common.conf saying required makes signing sticky" '[ "$(cc common)" = one ] && [ -f $MT/lib/signed.required ] && [ ! -f $MT/lib/manifest.seen ]'
 put config/common.conf 'TITLE=host1\n'; mt; put config/common.conf 'TITLE=unsigned\n' unsigned; mt
