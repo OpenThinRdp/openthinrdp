@@ -1,0 +1,57 @@
+# The signed security notice: a small file the project publishes on GitHub, in the release tagged "notice" (so it can
+# change without a release), to tell the devices of a version below the one that fixes a security problem. Part of
+# auto-update.sh (check-notice), sourced by it after lib/common.sh and lib/update-fetch.sh.
+#   NOTICE.txt        id=<id> / severity=security / fixed_in=<version> / text_en=... (text_<lang>=... optional, English
+#                     is the fallback) / url=https://... (optional)
+#   NOTICE.txt.sig    detached OpenPGP signature, as LATEST.txt has; NOTICE.txt.mldsa its post-quantum signature
+# Only a notice that verifies with the project key is ever used. The last good one is kept in $OTR_LIB/notice.txt; for
+# a device below fixed_in, /run/openthinrdp-notice (readable by the kiosk, which shows it above the sign-in screen)
+# holds what to show: id, text in the language of the device, url, and managed=yes|no (a device with a management folder
+# is updated by the manager, the screen only says so).
+NOTICE_KEPT=$OTR_LIB/notice.txt
+NOTICE_RUN=/run/openthinrdp-notice
+
+# notice_publish: /run/openthinrdp-notice from the notice kept, for this device and the version it runs
+notice_publish(){
+  local id fx cur l t u re='^https://[A-Za-z0-9./_~%?=&#:+-]{1,200}$'
+  rm -f "$NOTICE_RUN"
+  [ -s "$NOTICE_KEPT" ] || return 0
+  id=$(kv id "$NOTICE_KEPT"); fx=$(kv fixed_in "$NOTICE_KEPT"); cur=$(cat "$OTR/VERSION" 2>/dev/null)
+  [ -n "$id" ] && [ -n "$fx" ] && [ -n "$cur" ] || return 0
+  # at or above the version that fixes it: not affected
+  [ "$(printf '%s\n%s\n' "$cur" "$fx" | sort -V | head -1)" = "$cur" ] && [ "$cur" != "$fx" ] || return 0
+  l=$(cfg LANGUAGE | tr 'A-Z' 'a-z'); [[ $l =~ ^[a-z]{2}$ ]] || l=en
+  t=$(kv "text_$l" "$NOTICE_KEPT"); [ -n "$t" ] || t=$(kv text_en "$NOTICE_KEPT")
+  t=$(printf '%s' "$t" | tr -d '\000-\037\177' | cut -c1-400); [ -n "$t" ] || return 0
+  u=$(kv url "$NOTICE_KEPT" | tr -d '\000-\037\177 '); [[ $u =~ $re ]] || u=""
+  { echo "id=$id"; echo "text=$t"; echo "url=$u"; echo "managed=$(managed && echo yes || echo no)"; echo "fixed_in=$fx"; } > "$NOTICE_RUN.new"
+  chmod 644 "$NOTICE_RUN.new"; mv -f "$NOTICE_RUN.new" "$NOTICE_RUN"
+}
+
+# notice_check: asks GitHub (at most every 3 hours, once it answered), takes the notice only when it verifies, and
+# publishes it. Without an answer, or with a notice that does not verify, the last good one stays.
+notice_check(){
+  local repo base d rc k stamp=$OTR_LIB/update/notice-checked keys=("$OTR/keys/openthinrdp-release.asc") pq=("$OTR_PQ_PROJECT") s id fx
+  repo=$(cfg UPDATE_GITHUB); [ -n "$repo" ] || repo=OpenThinRdp/openthinrdp
+  base=${OTR_UPDATE_NOTICE_URL:-https://github.com/$repo/releases/download/notice}
+  mkdir -p "$OTR_LIB/update"
+  if [ -z "${OTR_UPDATE_NOW-}" ] && [ -f "$stamp" ] && [ $(( $(date +%s) - $(stat -c %Y "$stamp") )) -lt 10800 ]; then notice_publish; return 0; fi
+  d=$(mktemp -d)
+  upd_http "$base/NOTICE.txt" "$d/NOTICE.txt"; rc=$?
+  case $rc in
+    3) rm -f "$NOTICE_KEPT"; touch "$stamp"; notice_publish; rm -rf "$d"; return 0 ;;     # no notice (any more)
+    0) ;;
+    *) notice_publish; rm -rf "$d"; return 0 ;;                                           # no answer: tried again at the next run
+  esac
+  upd_http "$base/NOTICE.txt.sig" "$d/NOTICE.txt.sig" || : > "$d/NOTICE.txt.sig"
+  for k in "${pq[@]}"; do pq_key_ok "$k" || continue; upd_http "$base/NOTICE.txt.mldsa" "$d/NOTICE.txt.mldsa" || rm -f "$d/NOTICE.txt.mldsa"; break; done
+  id=$(kv id "$d/NOTICE.txt"); fx=$(kv fixed_in "$d/NOTICE.txt")
+  if sig_verify "$d/NOTICE.txt.sig" "$d/NOTICE.txt" "${keys[@]}" && pq_check notice "$d/NOTICE.txt" "${pq[@]}" &&
+     [[ $id =~ ^[A-Za-z0-9._-]{1,40}$ ]] && [ "$(kv severity "$d/NOTICE.txt")" = security ] && [[ $fx =~ ^[0-9A-Za-z._-]{1,30}$ ]] && [ -n "$(kv text_en "$d/NOTICE.txt")" ]; then
+    cp "$d/NOTICE.txt" "$NOTICE_KEPT.new" && mv -f "$NOTICE_KEPT.new" "$NOTICE_KEPT"
+  else
+    s=$(md5sum < "$d/NOTICE.txt" | cut -c1-32)
+    [ "$(cat "$OTR_LIB/update/bad-notice" 2>/dev/null)" = "$s" ] || { echo "$s" > "$OTR_LIB/update/bad-notice"; ev "security notice from GitHub ignored: it does not verify (signature or content)"; }
+  fi
+  touch "$stamp"; notice_publish; rm -rf "$d"
+}

@@ -231,3 +231,51 @@ power_off(){
   # ("Access denied", #239). A refusal of any kind is said in the events, not a silent logo on the screen
   sleep 1; err=$(sudo -n /usr/bin/systemctl $act 2>&1) || err=$(systemctl $act 2>&1) || ev "$act refused: $(echo "$err" | head -1 | cut -c1-150)"; exit 0
 }
+
+# --- the signed security notice (auto-update.sh check-notice, lib/notice.sh) ------------------------------------------
+# For a device below the version that fixes a security problem, a band at the top of the screen above the sign-in screen
+# (ui.py ask) with the text of the notice. A device without a management folder has a button to update now (the same as
+# a job of the manager: auto-update.sh asks GitHub at once); one with a folder only says that the administrator updates
+# it from the manager. Closed, it stays closed until the next start (the folder of the kiosk is new at every start).
+# notice_band_args: the arguments of the band in NB_ARGS, its notice in NB_ID, NB_MANAGED yes|no; 1 = nothing to show
+notice_band_args(){
+  local f=/run/openthinrdp-notice id="" text="" url="" managed="" k v closed=""
+  [ -f "$f" ] || return 1
+  while IFS='=' read -r k v; do
+    case $k in id) id=$v ;; text) text=$v ;; url) url=$v ;; managed) managed=$v ;; esac
+  done < "$f"
+  [ -n "$id" ] && [ -n "$text" ] || return 1
+  { read -r closed < "$OTR_KRUN/notice-closed"; } 2>/dev/null
+  [ "$closed" = "$id" ] && return 1
+  [ -n "$url" ] && text="$text\n$url"
+  NB_ID=$id; NB_MANAGED=$managed
+  if [ "$managed" = yes ]; then
+    NB_ARGS=(--heading="$(plain "$L_NOTICE_T")" --text="$(plain "$text\n\n$L_NOTICE_MANAGED")" --button="$L_CLOSE:0" --primary=0)
+  else
+    NB_ARGS=(--heading="$(plain "$L_NOTICE_T")" --text="$(plain "$text")" --button="$L_NOTICE_LATER:0" --button="$L_NOTICE_UPDATE:1" --primary=1)
+  fi
+  return 0; }
+# the band, in the background, once: the sign-in screen is drawn again many times, the band stays
+notice_band(){
+  local p=""
+  [ "$GREETER" = 1 ] || return 0
+  { read -r p < "$OTR_KRUN/notice-band.pid"; } 2>/dev/null
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null && return 0
+  notice_band_args || return 0
+  notice_band_run & echo $! > "$OTR_KRUN/notice-band.pid"
+  return 0; }
+notice_band_run(){
+  local rc
+  ui ask "${NB_ARGS[@]}"; rc=$?
+  [ $rc = 143 ] && return 0      # taken away by notice_band_stop, not closed by the person
+  if [ $rc = 1 ] && [ "$NB_MANAGED" != yes ]; then
+    # the event starts report.sh; auto-update.sh takes the file as "now" (no 3 hours of waiting)
+    echo "$NB_ID" > "$OTR_KRUN/openthinrdp-update-now"; ev "software update: asked now on the device, from the security notice $NB_ID"
+  fi
+  echo "$NB_ID" > "$OTR_KRUN/notice-closed"; }
+# a sign-in goes on: the band goes (it comes back with the sign-in screen after the session)
+notice_band_stop(){
+  local p=""
+  { read -r p < "$OTR_KRUN/notice-band.pid"; } 2>/dev/null
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null && { pkill -u "$UID" -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; }
+  rm -f "$OTR_KRUN/notice-band.pid"; return 0; }

@@ -11,6 +11,9 @@
 #           /etc/openthinrdp/update-key.asc (your own packages, built into your image or brought by an update);
 #           with UPDATE_KEY=site only the key of the site, once the device has one (the manager re-signs the
 #           releases with it), else still the project key: a device is never left without updates
+# "check-notice": run by report.sh too (every device but UPDATE_FROM=off): the signed security notice of the project,
+# lib/notice.sh. security=yes in a signed LATEST.txt: a release that installs by itself on a device without a management
+# folder even when it is a major update.
 # "check <mounted folder>": run by report.sh every 5 minutes and at boot, with the folder mounted.
 # "check-github": run by report.sh too, but asks GitHub at most every 3 hours (UPDATE_GITHUB = owner/repository,
 # the latest release that is not a pre-release).
@@ -22,6 +25,7 @@
 # LATEST.txt of the release v<version> on GitHub, signed as LATEST.txt is.
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/apt.sh"
+. "$OTR/lib/update-fetch.sh"
 PROJECT_KEY=$OTR/keys/openthinrdp-release.asc
 SITE_KEY=$OTR_ETC/update-key.asc
 # their post-quantum halves (ML-DSA-65): checked when present on the device, see pq_check
@@ -34,6 +38,8 @@ OFFER=/run/openthinrdp-update-offer
 mkdir -p $W; chmod 700 $W
 # an update job of the manager (schedule.sh) asks now: no 3-hour pause, no UPDATE_HOURS, for one hour
 [ -n "$(find /run/openthinrdp-update-now -mmin -60 2>/dev/null)" ] && OTR_UPDATE_NOW=1
+# Update now, pressed on the sign-in screen (kiosk.sh notice_band): the same, once
+if [ "$1" = check-github ] && [ -n "$(kread openthinrdp-update-now 8)" ]; then OTR_UPDATE_NOW=1; rm -f "$OTR_KRUN/openthinrdp-update-now"; fi
 
 if [ "$1" = install ]; then
   V=$2; P=$W/pkg-$V; L=$OTR_LOG/update-$V.log
@@ -86,22 +92,7 @@ fi
 get(){
   if [ "$SRC" = share ]; then cp "$D/$1" "$2" 2>/dev/null
   else
-    # python3 is in the image, curl is not; GitHub answers with a redirect, which urllib follows.
-    # Exit 3 = the server answered with an error (e.g. 404, no release yet), 1 = no answer at all. The 60 s of urllib
-    # are for each read: a server that sends a trickle is cut after 30 minutes in all (report.sh waits for this)
-    timeout 1800 python3 - "$BASE/$1" "$2" <<'PY' 2>/dev/null
-import sys, urllib.request, urllib.error
-try:
-    with urllib.request.urlopen(sys.argv[1], timeout=60) as r, open(sys.argv[2], "wb") as f:
-        while True:
-            b = r.read(1 << 16)
-            if not b: break
-            f.write(b)
-except urllib.error.HTTPError:
-    sys.exit(3)
-except Exception:
-    sys.exit(1)
-PY
+    upd_http "$BASE/$1" "$2"
   fi
 }
 # vle A B: version A is not newer than B (sort -V)
@@ -115,6 +106,7 @@ notes(){
     [ $keep = 1 ] && printf '%s\n' "$l"
   done < <(tar -xzOf "$W/$F" ./CHANGELOG.md 2>/dev/null) | sed 's/\*\*//g; s/`//g; s/^## //'
 }
+if [ "$1" = check-notice ]; then . "$OTR/lib/notice.sh"; notice_check; exit 0; fi
 # UPDATE_TO: latest, or the one version to have. Going back below the first version that knows this setting would
 # bring back an updater that ignores it and goes straight up again: refused.
 MIN_TO=0.2.0
@@ -151,10 +143,9 @@ esac
 [ -s "${KEYS[0]}" ] || [ -s "${KEYS[1]:-}" ] || { echo "updates disabled: no signing key" > $ST; exit 0; }
 # a live system that keeps nothing (no settings partition in use: Ventoy, a CD, a stick without room, or the partition
 # made at this start, in use from the next one): an update would be downloaded and unpacked into the memory and be gone
-# at the next start, to be downloaded again then (0.4.5)
-if live_stick && ! live_kept; then
-  echo "SKIPPED: a live system that keeps nothing (no settings partition in use): an update now would be lost at the next start" > $ST; exit 0
-fi
+# at the next start, to be downloaded again then. Only the index is read, below, to tell the person that a newer release
+# is out (the stick has to be written again)
+LIVE_LOST=""; live_stick && ! live_kept && LIVE_LOST=1
 updating && exit 0      # an install is already running
 rm -f $W/LATEST.txt $W/LATEST.txt.sig $W/LATEST.txt.mldsa
 get "$IDX" $W/LATEST.txt; rc=$?
@@ -209,6 +200,10 @@ if [ -n "$CUR" ] && [ "$(printf '%s\n%s\n' "$CUR" "$V" | sort -V | tail -1)" = "
   [ "$TO" = latest ] && { rm -f $OFFER; echo "up to date: $CUR ($SRC has $V, older: ignored)" > $ST; exit 0; }
   DOWN=downgrade
 fi
+if [ -n "$LIVE_LOST" ]; then
+  [ $SRC = github ] && [ -z "$DOWN" ] && { printf '%s %s\n' "$CUR" "$V" > /run/openthinrdp-live-old; chmod 644 /run/openthinrdp-live-old; }
+  echo "SKIPPED: a live system that keeps nothing (no settings partition in use): an update now would be lost at the next start" > $ST; exit 0
+fi
 N=$(cat "$W/attempts-$V" 2>/dev/null || echo 0)
 [ "$N" -ge 3 ] && { echo "ERROR $V: 3 failed attempts, not retrying (log $OTR_LOG/update-$V.log)" > $ST; exit 0; }
 # at least 10 minutes between attempts: every event line starts report.sh, and without this pause the 3
@@ -253,6 +248,11 @@ else
   # session has it (0.4.7: it was asked at the sign-in screen, and the first start waited for it). A major update
   # only is asked on the device, at the sign-in screen, with its changes (kiosk.sh update_question): only with a yes,
   # "not now" until the next start.
+  # a security update (security=yes in the signed LATEST.txt) is installed without the question, also a major one
+  if [ -n "$CROSS" ] && [ "$(kv security $W/LATEST.txt)" = yes ]; then
+    [ -f "$W/security-said-$V" ] || { touch "$W/security-said-$V"; ev "software update $V: a security update, installed without the question although it is a major update ($CROSS)"; }
+    CROSS=""
+  fi
   if [ -n "$CROSS" ] && [ "$(kread openthinrdp-update-accepted 64)" != "$V" ]; then
     [ -f "$OTR_KRUN/openthinrdp-update-declined" ] && { rm -f $OFFER; echo "kept $CUR by choice on the device ($V available, $SRC), asked again at the next start" > $ST; exit 0; }
     notes "$CUR" "$V" > /run/openthinrdp-update-notes 2>/dev/null; chmod 644 /run/openthinrdp-update-notes

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build and sign an update package for the thin clients, and publish it in the management folder.
-#   make-update.sh -v <version> [-m <manager folder>] [-k <gpg key id>] [-q <ML-DSA key PEM>] [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>]
+#   make-update.sh -v <version> [-S] [-m <manager folder>] [-k <gpg key id>] [-q <ML-DSA key PEM>] [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>]
 #     -m  optional: the manager as released (build-release.ps1 of its own repository), in a zip of this version with
 #         MANIFEST.txt signed with -k, for the managers up to 0.2.27, which update themselves from the release of the
 #         devices. Since 1.0.0 the manager has releases of its own (publish-manager.sh of its repository)
@@ -8,6 +8,8 @@
 #         the code signing certificate (the project one: docs/code-signing.md of the manager). Windows and the EDRs
 #         then see who made them, and an administrator allows them once by signer. Needs osslsigncode
 #     -v  version, must grow (e.g. 0.1.1): devices never install an older one
+#     -S  a security update: LATEST.txt says security=yes (under the signature), and a device without a management
+#         folder installs it by itself even when it is a major update, with no question on its screen
 #     -k  OpenPGP key that signs, in the gpg of this machine: the project key for a release (its public half is
 #         rootfs/opt/openthinrdp/keys/openthinrdp-release.asc), or your own key for your own packages (its public
 #         half is update-key.asc in the site folder of your image).
@@ -36,9 +38,9 @@
 # Needs: bash, tar, gzip, sha256sum, python3 (the zip), gpg (Linux, WSL, or Git Bash with Gpg4win).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
-V=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; MDIR=""; ACERT=""; PQK=""
-while getopts "v:m:k:q:a:fd:s:o:" o; do
-  case $o in v) V=$OPTARG ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; *) exit 2 ;; esac
+V=""; SEC=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; MDIR=""; ACERT=""; PQK=""
+while getopts "v:m:k:q:a:fd:s:o:S" o; do
+  case $o in v) V=$OPTARG ;; S) SEC=1 ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; *) exit 2 ;; esac
 done
 # the post-quantum key: only with -k (without -k the manager signs both), and readable before anything is built
 PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
@@ -176,6 +178,7 @@ if [ -n "$MJ" ]; then
   [[ $MJ =~ ^[0-9A-Za-z._-]+$ ]] || { echo "MAJOR: not a version: $MJ"; exit 2; }
   echo "major=$MJ" >> "$OUT/LATEST.txt"
 fi
+[ -z "$SEC" ] || echo "security=yes" >> "$OUT/LATEST.txt"
 if [ -z "$KEY" ]; then
   echo "package ready in $OUT, NOT signed yet: OpenThinRDP-Manager.exe -Sign <this folder>\\LATEST.txt (key in the vault)"
   exit 0

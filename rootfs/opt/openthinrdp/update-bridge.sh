@@ -1,0 +1,46 @@
+#!/bin/bash
+# The step through an older release, for a device too old for the release it was offered (install.sh of the package:
+# before 0.4.3 an update cannot be installed directly). Fetches the release v<version> from GitHub, checks it as
+# auto-update.sh checks any release from there (the project key, its post-quantum signature, the hash of LATEST.txt),
+# and installs it with its own install.sh. Run by install.sh from the unpacked package, as root, on a device without a
+# management folder; it uses the libraries of the package, the device's own may be too old.
+#   update-bridge.sh <version>
+# 0 = that version is installed; anything else = it is not, the device is as it was.
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/lib/common.sh"
+. "$HERE/lib/apt.sh"
+. "$HERE/lib/update-fetch.sh"
+V=${1:-}
+[[ $V =~ ^[0-9A-Za-z._-]+$ ]] || { echo "usage: $0 <version>"; exit 2; }
+UPD=$OTR_LIB/update; W=$UPD/bridge
+rm -rf "$W"; mkdir -p "$W"; chmod 700 "$UPD" "$W"
+fail(){ echo "ERROR: $*"; ev "software update $V (the step before a newer release) FAILED: $*"; rm -rf "$W"; exit 1; }
+REPO=$(cfg UPDATE_GITHUB); [ -n "$REPO" ] || REPO=OpenThinRdp/openthinrdp
+BASE=$(printf "${OTR_UPDATE_TAG_URL:-https://github.com/$REPO/releases/download/v%s}" "$V")
+# the project key of the device and the one of the package (which the device's key has just verified)
+KEYS=("$OTR/keys/openthinrdp-release.asc" "$HERE/keys/openthinrdp-release.asc")
+PQKEYS=("$OTR_PQ_PROJECT" "$HERE/keys/openthinrdp-release-mldsa.pem")
+get(){ upd_http "$BASE/$1" "$W/$1"; }
+get LATEST.txt || fail "no index for $V on GitHub"
+get LATEST.txt.sig || : > "$W/LATEST.txt.sig"
+sig_verify "$W/LATEST.txt.sig" "$W/LATEST.txt" "${KEYS[@]}" || fail "the signature of LATEST.txt of $V is not good"
+for k in "${PQKEYS[@]}"; do
+  pq_key_ok "$k" || continue
+  get LATEST.txt.mldsa || rm -f "$W/LATEST.txt.mldsa"
+  break
+done
+pq_check github "$W/LATEST.txt" "${PQKEYS[@]}" || fail "LATEST.txt of $V: $PQWHY"
+F=$(kv file "$W/LATEST.txt"); H=$(sed -n 's/^sha256=//p' "$W/LATEST.txt" | tr -d '\r' | head -1)
+{ [ "$(kv version "$W/LATEST.txt")" = "$V" ] && [[ $F =~ ^[0-9A-Za-z._-]+\.tar\.gz$ ]] && [[ $H =~ ^[0-9a-f]{64}$ ]]; } || fail "LATEST.txt of $V is not valid"
+# the package must fit three times over (download, unpacked copy, what it installs), as in auto-update.sh
+disk_room $(( 51200 * 3 )) || fail "$(disk_short $(( 51200 * 3 )))"
+get "$F" || fail "download of $F failed"
+[ "$(sha256sum < "$W/$F" | cut -c1-64)" = "$H" ] || fail "the hash of $F differs from LATEST.txt"
+mkdir "$W/pkg"; tar -xzf "$W/$F" -C "$W/pkg" || fail "$F cannot be unpacked"
+rm -f "$W/$F"
+( cd "$W/pkg" && timeout 1500 bash ./install.sh ) || fail "its install.sh failed (code $?)"
+echo "$V" > "$UPD/update-version"
+rm -f "$UPD/github-checked"     # the check that follows, with the code of $V, is not held back for 3 hours
+ev "software update $V installed, as the step before a newer release"
+rm -rf "$W"
+exit 0

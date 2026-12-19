@@ -331,6 +331,9 @@ case "$(cfg UPDATE_FROM)" in
   github) "$OTR/auto-update.sh" check-github ;;
   off)    mkdir -p "$OTR_LIB/update"; echo "software updates off (UPDATE_FROM=off)" > "$OTR_LIB/update/status" ;;
 esac
+# the signed security notice of the project (lib/notice.sh), also on a device with a management folder: GitHub is read
+# for this alone. Not where the updates are off.
+[ "$(cfg UPDATE_FROM)" = off ] || "$OTR/auto-update.sh" check-notice
 # The anonymous counts in a unit of their own: this script runs as a oneshot service, and when it ends systemd stops
 # every process it started (KillMode=control-group), so counts started in the background never got out, on any
 # device (28/10/2026). Without systemd (tests, a container) in the background as before. $1: the setting decided now

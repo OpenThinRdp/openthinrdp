@@ -134,6 +134,7 @@ sign_in_loop(){
     settings_load
     # a new version offered to a device without a management folder: asked before the sign-in screen (update_question)
     update_question
+    notice_band
     look
     # the keyboard of the settings now, also when the management folder changed it (or the language it follows):
     # before, only the start of X set it (#269)
@@ -143,6 +144,8 @@ sign_in_loop(){
     KTXT=""; KPID=""; rm -f "$KEXP"
     cfgv k BROKER; [ -z "$k" ] && KTXT="\n<small>$L_NO_BROKER</small>"
     live_unsaved && KTXT="$KTXT\n<small>$L_LIVE_UNSAVED</small>"
+    # a newer release is out and this stick cannot update itself: written again with the Assistant (auto-update.sh)
+    if [ -s /run/openthinrdp-live-old ]; then read -r k t < /run/openthinrdp-live-old; printf -v k "$L_LIVE_OLD" "$k" "$t"; KTXT="$KTXT\n<small>$k</small>"; fi
     if [ "$WEB" = kiosk ]; then
       cfgv k KIOSK_URL
       if [ -z "$k" ]; then KTXT="\n<small>$L_K_NOPAGE</small>"
@@ -237,6 +240,7 @@ sign_in_loop(){
       continue
     fi
     { [ $rc -eq 10 ] || [ $rc -eq 0 ]; } || { sleep 1; continue; }
+    notice_band_stop
     U=${OUT%%|*}; P=${OUT#*|}; P=${P%|}
     # the password asked instead is for this sign-in only: the next screen asks for the PIN or the badge again
     PWASK=0

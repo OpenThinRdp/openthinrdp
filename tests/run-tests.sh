@@ -8,6 +8,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null && apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables >/dev/null 2>&1
 # software updates are fetched from local files: no test ever talks to GitHub
 export OTR_UPDATE_BASE_URL=file:///tmp/otr-release
+# nor does the check of the security notice: nothing there either
+export OTR_UPDATE_NOTICE_URL=file:///tmp/otr-notice-none
 # and no test sends anonymous counts (report.sh starts stats.sh): to a closed local port
 export OTR_STATS_URL=http://127.0.0.1:9/count
 cp -a /src/rootfs/. /
@@ -32,39 +34,45 @@ kload(){ set +u; . $OTR/kiosk.sh; }
 KSH=/tmp/kiosk-all.sh; cat $OTR/kiosk.sh $OTR/lib/kiosk-*.sh > $KSH
 ok "kiosk.sh loads its eight parts, which nothing else loads; they hold functions only" '[ "$(grep -cE "^\. /opt/openthinrdp/lib/kiosk-(x|rdp|connect|session|usb|settings|update|signin)\.sh$" $OTR/kiosk.sh)" = 8 ] && [ "$(ls $OTR/lib/kiosk-*.sh | wc -l)" = 8 ] && ! grep -rlE "lib/kiosk-[a-z]+\.sh" $OTR --include=*.sh --include=*.py | grep -vx "$OTR/kiosk.sh" | grep -q . && ( for f in $OTR/lib/kiosk-*.sh; do bash -c "before=\$(compgen -v); . \"\$1\"; [ \"\$(compgen -v | grep -vxE \"before|PIPESTATUS\")\" = \"\$(printf \"%s\n\" \"\$before\" | grep -vxE \"before|PIPESTATUS\")\" ]" _ "$f" || exit 1; done )'
 
-. /src/tests/settings-tests.sh
+# OTR_TESTS="updates-tests.sh notice-tests.sh" (docker run -e OTR_TESTS=...) runs only those files after the common
+# setup above, to iterate on a part; empty runs everything. Run the whole set before anything is committed
+t(){ case " ${OTR_TESTS:-$1} " in *" $1 "*) . /src/tests/$1;; esac; }
 
-. /src/tests/updates-tests.sh
+t settings-tests.sh
+
+t updates-tests.sh
 
 # --- the firmware of the device's own hardware and the room on the disk (0.4.3, #271): firmware.sh, lib/apt.sh.
 # It replaces block 2a of install.sh, the repair of #266, which put back every firmware of the image
-. /src/tests/firmware-tests.sh
+t firmware-tests.sh
 # --- the installation from the ISO (0.4.3): partitions, install-finish.sh, the settings of the live stick
-. /src/tests/install-tests.sh
+t install-tests.sh
 # --- the firewall (0.4.5)
-. /src/tests/firewall-tests.sh
+t firewall-tests.sh
 # --- the background of X (0.4.5)
-. /src/tests/background-tests.sh
+t background-tests.sh
 
-. /src/tests/usb-stick-tests.sh
-. /src/tests/publish-tests.sh
+t usb-stick-tests.sh
+t publish-tests.sh
 
-. /src/tests/network-tests.sh
+t network-tests.sh
 
-. /src/tests/kiosk-tests.sh
+t kiosk-tests.sh
 
-. /src/tests/stats-tests.sh
+t stats-tests.sh
 
-. /src/tests/versions-tests.sh
+t versions-tests.sh
 
-. /src/tests/system-tests.sh
+t system-tests.sh
 
-. /src/tests/signin-tests.sh
+t signin-tests.sh
 
-. /src/tests/report-tests.sh
+t notice-tests.sh
+
+t report-tests.sh
 
 # apply.sh itself (the real one, from /src) and the locks: last, it writes system files of the container
-. /src/tests/apply-tests.sh
+t apply-tests.sh
 
 echo "passed $PASS, failed $FAIL"
 [ $FAIL = 0 ]

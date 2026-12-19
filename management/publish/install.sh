@@ -13,11 +13,26 @@ prog 5
 
 # 1) everything must be valid before anything is touched
 # The versions this package updates: 0.4.3 and later. What an older one needed on the way (its migrations) is no
-# longer here; such a device goes through 0.4.4 first (UPDATE_TO=0.4.4), whose update still carries them.
+# longer here; such a device goes through 0.4.4 first, whose update still carries them. With a management folder the
+# manager does that step. Without one (updates from GitHub) this package does it itself (update-bridge.sh): it
+# installs 0.4.4, and the next update check of the device, now with the code of 0.4.4, brings it to the release.
 FROM_MIN=0.4.3
+BRIDGE=0.4.4
 FROM=$(cat $OTR/VERSION 2>/dev/null)
 if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
-  log "ERROR: this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: install 0.4.4 first (UPDATE_TO=0.4.4), then this one"
+  if [ ! -s /var/lib/openthinrdp/central-common.conf ] && [ -f rootfs/opt/openthinrdp/update-bridge.sh ]; then
+    log "this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: installing $BRIDGE first"
+    if bash rootfs/opt/openthinrdp/update-bridge.sh "$BRIDGE"; then
+      log "$BRIDGE installed: the next update check brings this device to the current release"; exit 0
+    fi
+    # the updater that runs this counts the attempts (3 per version, then it stops for good): not for this, which is
+    # retried at every check of GitHub until it works
+    sleep 5     # the updater writes its count just after starting this: afterwards
+    rm -f /var/lib/openthinrdp/update/attempts-*
+    log "ERROR: $BRIDGE could not be installed, tried again at the next check"
+    exit 1
+  fi
+  log "ERROR: this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: install $BRIDGE first (UPDATE_TO=$BRIDGE), then this one"
   exit 1
 fi
 for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh; do
