@@ -248,8 +248,8 @@ ts_status(){
 # before it is installed, as every install of the device (lib/apt.sh, #271)
 ts_install(){ local why=""; command -v tailscale >/dev/null && return 0
   echo "tailscale: installing" > "$TSF"; chmod 644 "$TSF"
-  python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
-  python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" https://pkgs.tailscale.com/stable/debian/trixie.tailscale-keyring.list /etc/apt/sources.list.d/tailscale.list &&
+  timeout 120 python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
+  timeout 120 python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" https://pkgs.tailscale.com/stable/debian/trixie.tailscale-keyring.list /etc/apt/sources.list.d/tailscale.list &&
   apt_update now && why=$(apt_fits tailscale) && [ -z "$why" ] && apt_install tailscale >/dev/null 2>&1 &&
   printf 'Unattended-Upgrade::Origins-Pattern {\n        "site=pkgs.tailscale.com";\n};\n' > /etc/apt/apt.conf.d/54openthinrdp-tailscale &&
   { ev "Tailscale installed"; return 0; }
