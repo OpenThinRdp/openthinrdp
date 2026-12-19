@@ -2,7 +2,7 @@
 # At shutdown, before the kiosk stops (openthinrdp-keep-log.service): the log of FreeRDP is in /run and would be gone
 # at the next start. Its end is kept as last-session.log, with the one of the attempt before.
 # A FreeRDP still running here was switched off in a session instead of signing out: often because the session was
-# frozen (23/10/2026: the switch was the only way out, and what FreeRDP was doing was lost). Its threads and sockets
+# frozen (the switch is then the only way out, and what FreeRDP was doing would be lost). Its threads and sockets
 # go to session-hang.log first, and the event says so.
 . /opt/openthinrdp/lib/common.sh
 fp=$(pgrep -x xfreerdp3 | head -1)

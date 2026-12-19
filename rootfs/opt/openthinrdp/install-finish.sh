@@ -1,9 +1,9 @@
 #!/bin/bash
-# The end of an installation from the ISO, in the installed system (0.4.3): the preseed late_command (image/lb/
+# The end of an installation from the ISO, in the installed system: the preseed late_command (image/lb/
 # preseed.cfg.in) runs it with in-target, after the installer copied the image and installed the boot loader, before
-# the installer's own last steps (it removes the live packages and reboots). Before 0.4.3 these were lines of shell in
-# the preseed, untested; the installer then made the initramfs two or three times over (once for every live package
-# it removed), about a minute of the installation.
+# the installer's own last steps (it removes the live packages and reboots). These are not lines of shell in
+# the preseed: they are tested here, and the installer does not make the initramfs two or three times over (once for
+# every live package it removes), about a minute of the installation.
 #   install-finish.sh CDROM [FIRMWARE]
 #     CDROM     the device the installer read the image from (the stick): its settings partition, if any, is read
 #     FIRMWARE  live/firmware.squashfs of the ISO, mounted by the late_command (the installer's own system has the ISO)

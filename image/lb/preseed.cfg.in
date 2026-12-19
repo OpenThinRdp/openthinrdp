@@ -13,7 +13,7 @@ d-i netcfg/hostname string thinclient
 # rtl8168g on the HP t620 and t730) made the installer ask for it on a removable medium, although the network is
 # not used here. The installed system has the firmware and loads it at the first boot.
 d-i hw-detect/load_firmware boolean false
-# Nor copied by the installer (0.4.3): its install-firmware hook copied the firmware files of the installer's own
+# Nor copied by the installer: its install-firmware hook copied the firmware files of the installer's own
 # system onto the disk, outside dpkg, and stopped half way on the link regulatory.db (an absolute link of the image's
 # alternatives, which leads nowhere from the installer); the firmware of the device is firmware.sh's (late_command)
 d-i hw-detect/firmware-lookup string never
@@ -30,7 +30,7 @@ d-i clock-setup/ntp boolean false
 # Accounts: root disabled. The image already has its accounts ("kiosk", and "otradmin" with sudo and the console
 # password of build.conf, image/lb/hook.chroot), so the installer adds no user and sets no password: it skips that
 # step as soon as an account with a uid of 1000 or more exists (user-setup, is_system_user). These answers are here
-# only so that it asks nothing before it knows that; "!" is no password (the hash stays out of this file, 0.4.3).
+# only so that it asks nothing before it knows that; "!" is no password (the hash stays out of this file).
 d-i passwd/root-login boolean false
 d-i passwd/make-user boolean true
 d-i passwd/user-fullname string Administrator
@@ -46,7 +46,7 @@ d-i user-setup/encrypt-home boolean false
 # partman-auto/disk stay empty: with both set (and with one disk the disk counts as set) partman-auto partitions the
 # whole disk and never looks at biggest_free. The installation stick is not a candidate (partman leaves out disks
 # with something mounted).
-# The partitions (0.4.3): a recipe of our own instead of Debian's, which are made for desktops: a 768-1024 MB EFI
+# The partitions: a recipe of our own instead of Debian's, which are made for desktops: a 768-1024 MB EFI
 # partition and a swap partition as large as the memory took close to half of a 4 GB eMMC, and a kiosk never
 # hibernates. Here: UEFI = an EFI partition of 300 MB (Windows' own is used when installed alongside it, $reusemethod)
 # and the root on the rest; BIOS = the 1 MB of GRUB on a GPT disk and the root, marked bootable (some old BIOSes start

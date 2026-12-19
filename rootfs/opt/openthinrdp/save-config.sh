@@ -5,8 +5,8 @@
 # before everything is valid; on error the messages go to stdout (one per line) and the exit code is 1.
 # --print: validate and print every setting in its stored (normalized) form, change nothing.
 # central-apply.sh uses it to compare like with like.
-# --heal: a saved value no longer valid and not changed now goes back to its default instead of refusing the save
-# (#201). Only where the person saving has no other way out: the settings dialog and the Wi-Fi page of the kiosk.
+# --heal: a saved value no longer valid and not changed now goes back to its default instead of refusing the save.
+# Only where the person saving has no other way out: the settings dialog and the Wi-Fi page of the kiosk.
 # The central settings stay strict (an invalid one is refused and reported to the manager), and so does the first boot.
 . /opt/openthinrdp/lib/common.sh
 . /opt/openthinrdp/lib/secrets.sh
@@ -25,7 +25,7 @@ has(){ grep -q "^$1=" "$F"; }
 # value from the input file if present, else the current setting
 get(){ if has "$1"; then kv "$1" "$F" | sed 's/^ *//; s/ *$//'; else cfg "$1"; fi; }
 # a value in lower case. printf, not echo: a value of "-n" or "-e" would otherwise vanish (POWER_ON_DAYS=-n was
-# accepted as "all days" instead of being refused) (#201)
+# accepted as "all days" instead of being refused)
 low(){ printf '%s\n' "$1" | tr 'A-Z' 'a-z'; }
 onoff(){ case "$(low "$1")" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac; }
 
@@ -57,7 +57,7 @@ hostok(){ [[ $1 =~ ${PAT[host]} ]] && ! [[ $1 =~ ^[0-9]+$ ]]; }
 nameok(){ [[ $1 =~ ${PAT[name]} ]]; }
 # an IPv6 address as it is typed: hex groups separated by colons, one "::" at most and eight groups at most. Strict
 # enough that a value with a stray colon (a mistyped name:port) is refused instead of passing as an address. It is not
-# resolved here: a wrong address fails to connect and the sign-in screen says why. (#201)
+# resolved here: a wrong address fails to connect and the sign-in screen says why.
 ipv6ok(){ local a=$1 pre post g n=0
   [[ $a =~ ^[0-9A-Fa-f:]+$ ]] && [[ $a == *:* ]] && [ ${#a} -le 45 ] || return 1
   case "$a" in
@@ -74,7 +74,7 @@ ipv6ok(){ local a=$1 pre post g n=0
   esac; }
 # a name or an address, optionally :port (1-65535): the remote computer or broker, the fallbacks, the other computers.
 # An IPv6 address may be written as it is (fd00::1) or in brackets with a port ([fd00::1]:3389): its own colons are not
-# a port, so a value with more than one colon and no brackets is the address alone. (#201)
+# a port, so a value with more than one colon and no brackets is the address alone.
 hostportok(){ local h=$1 p="" port=""
   case "$h" in
     \[*\]:*) port=1; p=${h##*]:}; h=${h%%\]:*}; h=${h#\[} ;;
@@ -93,8 +93,8 @@ urlok(){ [[ $1 =~ ${PAT[url]} ]]; }
 textok(){ ! [[ $1 =~ ${PAT[badtext]} ]] && [ ${#1} -le 200 ]; }
 # msg MESSAGE: the text of a message the schema names (the key of a text, said as $L_<key>)
 msg(){ local v=L_$1; printf '%s' "${!v-}"; }
-# err "KEYS" MESSAGE: a value not valid, about the settings KEYS. A value saved earlier and not changed now (#201: a
-# rule made stricter by an update, a value written by hand or by another version) blocked every later save, and
+# err "KEYS" MESSAGE: a value not valid, about the settings KEYS. A value saved earlier and not changed now (a
+# rule made stricter by an update, a value written by hand or by another version) would block every later save, and
 # nothing in the dialog could clear it: such keys go to HEAL instead and are saved again with the project default
 # (below), with --heal only. An error on a value changed now stays an error. OTR_HEALING: the second run, where
 # nothing is healed.
@@ -106,7 +106,7 @@ err(){ local k
     HEAL+=" $1"; return
   fi
   # a real newline, printed with %s below: with \n and printf %b a backslash in a refused value (\c) cut every message
-  # after it (#201)
+  # after it
   E+="- $2"$'\n'; }
 declare -A V
 
@@ -123,7 +123,7 @@ if [ -n "$KIOSK" ]; then
     SETUP) [ -z "$(cfg BROKER)" ] && [ -z "$(setup_kind)" ] || FIRST="" ;;
     ANON_STATS) [ -z "$(cfg BROKER)" ] && ! anon_decided || FIRST="" ;;
     LANGUAGE|KEYBOARD) region_open || FIRST="" ;;
-    # the Screens button of the sign-in screen (#281): the main screen and the order, by anyone when it is on
+    # the Screens button of the sign-in screen: the main screen and the order, by anyone when it is on
     DISPLAY_PRIMARY|DISPLAY_ORDER) [ "$(cfg SCREENS_BUTTON)" = on ] || FIRST="" ;;
     *) FIRST="" ;; esac; done
   PINOK=""
@@ -134,7 +134,7 @@ if [ -n "$KIOSK" ]; then
   fi
   if ls "$OTR_LIB"/central-*.conf >/dev/null 2>&1; then
     LOCKED=""
-    # A device with a settings PIN (#280): who has the PIN may change here what the management folder sets for it,
+    # A device with a settings PIN: who has the PIN may change here what the management folder sets for it,
     # but never the keys of KSEC. Such a change is applied at once and kept in local-pending.conf: the manager reads it
     # from the device over SSH (checked by the device's own key) and writes it into the file of this device only, never
     # the settings of the site or of a group; until then central-apply.sh keeps it. The device never writes the folder.
@@ -184,7 +184,7 @@ done
 # --- remote desktop
 V[HOSTNAME]=$(get HOSTNAME); [ -z "${V[HOSTNAME]}" ] && V[HOSTNAME]=$(hostname)
 hostok "${V[HOSTNAME]}" || err "HOSTNAME" "$L_BAD_HOSTNAME"
-# without a domain the field is the remote computer, and the message says so: there is no broker (#182)
+# without a domain the field is the remote computer, and the message says so: there is no broker
 V[BROKER]=$(get BROKER)
 if [ -n "${V[BROKER]}" ] && ! hostportok "${V[BROKER]}"; then
   if [ "${V[SETUP]:-$(setup_kind)}" = workgroup ]; then err "BROKER" "$L_BAD_PC ${V[BROKER]}"; else err "BROKER" "$L_BAD_BROKER ${V[BROKER]}"; fi
@@ -198,12 +198,12 @@ for t in ${V[CONNECTIONS]}; do hostportok "$t" || err "CONNECTIONS" "$L_BAD_CONN
 V[RDP_GATEWAY]=$(get RDP_GATEWAY | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 # RD Gateway: a name or an address, optionally :port (1-65535; 443 when there is none)
 if [ -n "${V[RDP_GATEWAY]}" ] && ! hostportok "${V[RDP_GATEWAY]}"; then err "RDP_GATEWAY" "$L_BAD_RDP_GATEWAY ${V[RDP_GATEWAY]}"; fi
-# the screen (#183): native or WIDTHxHEIGHT; a scale of 100-200 in steps of 25, anything else auto
+# the screen: native or WIDTHxHEIGHT; a scale of 100-200 in steps of 25, anything else auto
 V[DISPLAY_RESOLUTION]=$(low "$(get DISPLAY_RESOLUTION)" | tr -d ' ' | tr '*' 'x')
 case "${V[DISPLAY_RESOLUTION]}" in ""|native|nativa|auto) V[DISPLAY_RESOLUTION]=native ;; esac
 [ "${V[DISPLAY_RESOLUTION]}" = native ] || [[ ${V[DISPLAY_RESOLUTION]} =~ ^[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$ ]] || err "DISPLAY_RESOLUTION" "$L_BAD_RESOLUTION"
 case "$(get DISPLAY_SCALE | tr -d ' %')" in 100|125|150|175|200) V[DISPLAY_SCALE]=$(get DISPLAY_SCALE | tr -d ' %') ;; *) V[DISPLAY_SCALE]=auto ;; esac
-# closing the session from the device (0.3.6): FreeRDP's bar, a key combination in FreeRDP's form (lower case, the
+# closing the session from the device: FreeRDP's bar, a key combination in FreeRDP's form (lower case, the
 # modifiers in the order shift, ctrl, alt, super, then one key: "ctrl+alt+q"); Control, Win, Meta understood
 ck=$(get SESSION_CLOSE_KEY | tr 'A-Z' 'a-z' | tr -d ' ')
 V[SESSION_CLOSE_KEY]=""
@@ -294,13 +294,13 @@ if [ "${V[WIFI]}" = on ]; then
   [ -n "${V[WIFI_SSID]}" ] || err "WIFI WIFI_SSID" "$L_BAD_SSID"
   command -v wpa_supplicant >/dev/null || err "WIFI" "$L_BAD_NOWPA"
   # no key for the network: an error when the Wi-Fi is set now. When it was on already (the key kept in the TPM no
-  # longer readable, #201) the other settings are saved, the Wi-Fi is left as it is and the dialog says to connect again
+  # longer readable) the other settings are saved, the Wi-Fi is left as it is and the dialog says to connect again
   if [ "${V[WIFI_SECURITY]}" = psk ] && [ -z "$WHEX" ] && [ -z "$OLDHEX" ]; then
     if [ -z "$HEALOK" ] || changed WIFI || changed WIFI_SSID || changed WIFI_SECURITY; then E+="- $L_BAD_WIFIMISSING ${V[WIFI_SSID]}"$'\n'
     else WKEYLOST=1; fi
   fi
 fi
-# the other networks of the settings (0.3.6): WIFI_SSID_2..4 with WIFI_PSK_2..4, WPA2-Personal (two buildings, a branch
+# the other networks of the settings: WIFI_SSID_2..4 with WIFI_PSK_2..4, WPA2-Personal (two buildings, a branch
 # office); the keys as the main one's, only in the Wi-Fi file. A network without its key is an error when it is set
 # now; one already there whose key is not readable is left out of the file (lib/eap.sh)
 declare -A WIFI_NEWKEY
@@ -364,7 +364,7 @@ d=$(get POWER_ON_DAYS); [ -z "$(printf '%s' "$d" | tr -d '1-7 ,;')" ] || err "PO
 V[POWER_ON_DAYS]=$(printf '%s' "$d" | tr -cd '1-7' | fold -w1 | sort -u | tr -d '\n'); [ -z "${V[POWER_ON_DAYS]}" ] && V[POWER_ON_DAYS]=1234567
 
 # --- look and language
-# of the image or of the management folder (#258); two letters with no file (a language of the folder not there yet,
+# of the image or of the management folder; two letters with no file (a language of the folder not there yet,
 # or refused): English, so the rest of the settings is not rejected for it (report.sh says it in the events)
 V[LANGUAGE]=$(low "$(get LANGUAGE)"); LANGLOST=""
 if [[ ${V[LANGUAGE]} =~ ^[a-z]{2}$ ]]; then otr_lang_file "${V[LANGUAGE]}" >/dev/null || { LANGLOST=${V[LANGUAGE]}; V[LANGUAGE]=en; }
@@ -373,7 +373,7 @@ for k in BG_TOP BG_BOTTOM; do V[$k]=$(get $k); [[ ${V[$k]} =~ ^#[0-9a-fA-F]{6}$ 
 V[SETTINGS_PIN_SHA256]=$(low "$(get SETTINGS_PIN_SHA256)"); [[ ${V[SETTINGS_PIN_SHA256]} =~ ^([0-9a-f]{64}|pbkdf2-sha256:[0-9]{4,7}:[0-9a-f]{32}:[0-9a-f]{64})?$ ]] || err "SETTINGS_PIN_SHA256" "$L_BAD_PIN"
 
 if [ -n "$E" ]; then printf '%s' "$E"; exit 1; fi
-# saved values no longer valid: once more with the project default in their place (a default that is not valid
+# saved values not valid any more: once more with the project default in their place (a default that is not valid
 # either is then an error, as any other)
 if [ -n "$HEAL" ]; then
   H=$(mktemp); grep -vE "^($(printf '%s\n' $HEAL | sort -u | paste -sd '|'))=" "$F" > "$H"
@@ -400,11 +400,11 @@ fi
 
 # --- save: the device file holds the choices of THIS device, not a copy of the site file and the defaults. A key is
 # stored when its value differs from what the site file and the defaults already give (cfg_base), and dropped when it
-# no longer does. Before, the settings dialog sent every field back and the first Save froze all of them into the device
-# file: from then on a new site.conf (a newer image, the settings the manager writes) had no effect on that device, and a
-# value the site file had got wrong became the device's own (0.3.6, #201). ANON_STATS always: its presence says
+# stops differing. The settings dialog sends every field back, and storing them all would freeze all of them into the device
+# file: from then on a new site.conf (a newer image, the settings the manager writes) would have no effect on that device, and a
+# value the site file had got wrong would become the device's own. ANON_STATS always: its presence says
 # the question of the first start was answered. Here-string, not a process substitution: this runs as root on a device
-# where /dev/fd may not be there (a chroot, an early boot), and a missing /dev/fd lost every stored key.
+# where /dev/fd may not be there (a chroot, an early boot), and a missing /dev/fd would lose every stored key.
 mkdir -p "$OTR_ETC" 2>/dev/null
 declare -A OUT
 [ -f "$OTR_CONF" ] && while IFS='=' read -r k v; do [ -n "$k" ] && OUT[$k]=$v; done <<< "$(grep -E '^[A-Z][A-Z0-9_]*=' "$OTR_CONF")"
@@ -416,7 +416,7 @@ for k in $(cfg_keys); do
 done
 # A write that fails must be said, not swallowed: with a read-only or full filesystem (an ext4 that remounted itself
 # read-only after an I/O error, a full overlay) everything here failed and the script still ended with 0, so the dialog
-# said "settings saved" while nothing was on the disk and the settings came back as before at the next start. (#201)
+# said "settings saved" while nothing was on the disk and the settings came back as before at the next start.
 T=$(mktemp "$OTR_ETC/.conf.XXXXXX" 2>/dev/null)
 if [ -z "$T" ]; then printf "$L_BAD_WRITE\n" "$OTR_ETC"; exit 1; fi
 # "true" closes the block: without it the status of the group is the status of the last test in the loop, which is false
@@ -427,7 +427,7 @@ if ! { echo "# Settings of this device, written by save-config.sh. See /opt/open
 fi
 chmod 644 "$T"; sync "$T" 2>/dev/null
 mv -f "$T" "$OTR_CONF" 2>/dev/null || { rm -f "$T"; printf "$L_BAD_WRITE\n" "$OTR_CONF"; exit 1; }
-# changes made with the PIN over the management folder (#280, above): their values, as stored, for the manager
+# changes made with the PIN over the management folder (above): their values, as stored, for the manager
 if [ -n "${PENDK:-}" ]; then
   PF=$OTR_LIB/local-pending.conf; PT=$(mktemp "$OTR_LIB/.pending.XXXXXX")
   { grep -vE "^($(tr ' ' '|' <<< "$PENDK"))=" "$PF" 2>/dev/null; for k in $PENDK; do echo "$k=${V[$k]}"; done; } > "$PT"

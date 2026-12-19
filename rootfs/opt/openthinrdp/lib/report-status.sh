@@ -1,6 +1,5 @@
 # The status of this device (report.sh writes it to $OUT, then copies it to status\<hostname>.txt of the management
-# folder): KEY=value lines for the manager, then the last errors and events. Part of report.sh (moved out of it as it
-# was, 0.4.5): sourced there only, after the address, the adapter and the session of the device are known.
+# folder): KEY=value lines for the manager, then the last errors and events. Part of report.sh: sourced there only, after the address, the adapter and the session of the device are known.
 CAM=$(usb_dev_id /dev/video0)
 MON=$(for c in /sys/class/drm/card*-*; do [ "$(cat "$c/status" 2>/dev/null)" = connected ] && printf '%s %s  ' "$(basename "$c" | cut -d- -f2-)" "$(head -1 "$c/modes")"; done)
 TEMP=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)
@@ -25,7 +24,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "SESSION=$([ $INS = 1 ] && echo "active${SU:+ ($SU)}" || echo none)"
   # the server the session runs on: the session host or the VM after the broker's redirect (kiosk.vm, written by the
   # watchdog of the kiosk: address:port), by its name in the DNS when it has one. The manager shows it without reading
-  # the brokers (manager #13). Read as data: an address only, the name only of the letters of a host name.
+  # the brokers. Read as data: an address only, the name only of the letters of a host name.
   if [ $INS = 1 ]; then SA=$(kread kiosk.vm 80 | head -1); SA=${SA%:*}; SA=${SA#[}; SA=${SA%]}
     if [[ $SA =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ || $SA =~ ^[0-9a-fA-F:]{2,39}$ ]]; then
       SN=$(timeout 3 getent hosts "$SA" 2>/dev/null | awk '{print $2; exit}'); [[ $SN =~ ^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$ ]] || SN=""
@@ -51,7 +50,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "HW_SERIAL=$(cat /sys/class/dmi/id/product_serial 2>/dev/null)"
   echo "BIOS=$(cat /sys/class/dmi/id/bios_version 2>/dev/null) $(cat /sys/class/dmi/id/bios_date 2>/dev/null)"
   # what a Dell does when the power comes back (dell-wmi-sysman, read without the BIOS password): Off = it stays off,
-  # and the alarm of POWER_ON_TIME goes with the power (#194)
+  # and the alarm of POWER_ON_TIME goes with the power
   F=/sys/class/firmware-attributes/dell-wmi-sysman/attributes
   [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = "Dell Inc." ] && { [ -d $F ] || modprobe -q dell-wmi-sysman 2>/dev/null; }
   [ -r $F/AcPwrRcvry/current_value ] && echo "FW_AC_RECOVERY=$(cat $F/AcPwrRcvry/current_value)"
@@ -61,8 +60,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   Q=(); read -r -a Q <<< "$(kread kiosk.quality 256)"; QN=0; for x in "${Q[@]:0:7}"; do [[ $x =~ ^(0|[1-9][0-9]{0,14})$ ]] && QN=$((QN + 1)); done
   [ $QN = 7 ] && [ $INS = 1 ] && [ "${Q[0]}" -gt 0 ] && echo "SESSION_QUALITY=$(( Q[1] / Q[0] / 10 )).$(( Q[1] / Q[0] % 10 )) ms $(( (Q[4] - Q[3]) * 8 / 1000 / (Q[6] > 0 ? Q[6] : 1) )) kbit/s"
   # the keyboard: the one of the settings (KEYBOARD, else the usual one of the language), and the layout X really has,
-  # as the kiosk found it after setting it (kiosk.kbd, written by the kiosk account: a layout name or nothing). 0.4.0
-  # to 0.4.2 started X on us whatever was set (#270): the manager shows a device whose keys are not the ones set.
+  # as the kiosk found it after setting it (kiosk.kbd, written by the kiosk account: a layout name or nothing). The manager shows a device whose keys are not the ones set.
   echo "KEYBOARD=$(otr_keyboard)"
   KX=$(kread kiosk.kbd 64 | head -1); [[ $KX =~ ^[a-z][a-z0-9_,-]{0,40}$ ]] && echo "KEYBOARD_X=$KX"
   # the scheduled jobs (schedule.sh): <id>=<result> <when>, the last of each
@@ -79,7 +77,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "SOFTWARE=$(cat "$OTR/VERSION" 2>/dev/null)"
   echo "UPDATE_VERSION=$(cat "$OTR_LIB/update-version" 2>/dev/null || echo none)"
   echo "CENTRAL_CONFIG=$(cat "$OTR_LIB/central-status" 2>/dev/null || echo 'never read')"
-  # settings changed here with the PIN over the management folder (#280): the keys only; the manager reads their values
+  # settings changed here with the PIN over the management folder: the keys only; the manager reads their values
   # from the device itself over SSH, never from this file (any device of the folder could write one in its name)
   echo "LOCAL_PENDING=$(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$OTR_LIB/local-pending.conf" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
   echo "UPDATE_FROM=$(cfg UPDATE_FROM)"
@@ -135,7 +133,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
     WM=""; [ -n "$WE" ] && WM=$(eap_missing "$WSEC")
     echo "WIFI_STATUS=on but NOT connected ($(cfg WIFI_SSID))$WE${WM:+: 802.1X settings incomplete, $WM}"
   else echo "WIFI_STATUS=off"; fi
-  # the networks it knows, by name only (never a key): the main one, the other ones of the settings, its own (0.3.6)
+  # the networks it knows, by name only (never a key): the main one, the other ones of the settings, its own
   . "$OTR/lib/eap.sh"
   WN=$(for n in 2 3 4; do cfg WIFI_SSID_$n; done | grep . | paste -sd '|' | sed 's/|/, /g')
   WK=$(wifi_known_names | grep . | paste -sd '|' | sed 's/|/, /g')

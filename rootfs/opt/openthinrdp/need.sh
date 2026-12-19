@@ -1,10 +1,10 @@
 #!/bin/bash
-# Parts installed only where they are used (0.3.1): the image stays small, a device gets them from Debian the first
+# Parts installed only where they are used: the image stays small, a device gets them from Debian the first
 # time a feature needs them (Internet needed then). On a live stick with its settings partition they stay on the
 # stick; without one they come back at every start. Runs as root (sudo from the kiosk for chromium and bluetooth):
 #   need.sh <part>          installs what is missing; 0 = all there, 1 = could not install (no Internet...)
 #   need.sh <part> check    0 when it is all there, nothing installed
-# As every install of the device (lib/apt.sh): measured first, refused when the disk would be too full (#271).
+# As every install of the device (lib/apt.sh): measured first, refused when the disk would be too full.
 # Parts: chromium (web button, kiosk page), bluetooth (bt.sh), smartcard (a reader plugged in, udev),
 #        wireguard, openvpn (vpn.sh)
 . /opt/openthinrdp/lib/common.sh

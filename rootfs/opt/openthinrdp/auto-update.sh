@@ -119,7 +119,7 @@ notes(){
 # bring back an updater that ignores it and goes straight up again: refused.
 MIN_TO=0.2.0
 TO=$(cfg UPDATE_TO); [ -z "$TO" ] && TO=latest
-# UPDATE_CHANNEL=beta: from GitHub, with UPDATE_TO=latest, the newest of the release and of the beta (0.4.7): the
+# UPDATE_CHANNEL=beta: from GitHub, with UPDATE_TO=latest, the newest of the release and of the beta: the
 # release tagged "beta" holds the LATEST.txt of the newest pre-release and its package, signed as any release. A beta
 # is a version number of its own, so a newer release takes its place by itself.
 CH=$(cfg UPDATE_CHANNEL); [ "$CH" = beta ] || CH=stable
@@ -151,7 +151,7 @@ esac
 [ -s "${KEYS[0]}" ] || [ -s "${KEYS[1]:-}" ] || { echo "updates disabled: no signing key" > $ST; exit 0; }
 # a live system that keeps nothing (no settings partition in use: Ventoy, a CD, a stick without room, or the partition
 # made at this start, in use from the next one): an update would be downloaded and unpacked into the memory and be gone
-# at the next start, to be downloaded again then (0.4.5)
+# at the next start, to be downloaded again then
 if live_stick && ! live_kept; then
   echo "SKIPPED: a live system that keeps nothing (no settings partition in use): an update now would be lost at the next start" > $ST; exit 0
 fi
@@ -214,7 +214,7 @@ N=$(cat "$W/attempts-$V" 2>/dev/null || echo 0)
 # at least 10 minutes between attempts: every event line starts report.sh, and without this pause the 3
 # attempts burned out in seconds (e.g. on a freshly installed device with apt busy)
 if [ "$N" -ge 1 ] && [ $(( $(date +%s) - $(stat -c %Y "$W/attempts-$V" 2>/dev/null || echo 0) )) -lt 600 ]; then exit 0; fi
-# Room on the disk (#271): a package of an older version still here goes first. Then the package must fit three
+# Room on the disk: a package of an older version still here goes first. Then the package must fit three
 # times over (the download, its unpacked copy, the files and packages it installs), with the reserve of lib/apt.sh
 # left free; its size is known from the management folder, from GitHub only once downloaded (50 MB until then).
 # Not enough: nothing downloaded, the reason in the status and once in the events, and tried again at every check.
@@ -250,7 +250,7 @@ if [ -s "$OTR_LIB/central-common.conf" ]; then
 else
   # No management folder (the live system from the USB stick, an image of its own with site.conf only): a normal
   # update installs by itself, as on the devices of a folder: in the background, during a session too, and the next
-  # session has it (0.4.7: it was asked at the sign-in screen, and the first start waited for it). A major update
+  # session has it (not asked at the sign-in screen, where the first start would wait for it). A major update
   # only is asked on the device, at the sign-in screen, with its changes (kiosk.sh update_question): only with a yes,
   # "not now" until the next start.
   if [ -n "$CROSS" ] && [ "$(kread openthinrdp-update-accepted 64)" != "$V" ]; then

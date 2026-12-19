@@ -1,5 +1,5 @@
 # The signatures and the fingerprints of the keys of the updates and of the central configuration. Part of
-# lib/common.sh (moved out of it as it was, 0.4.5), sourced by it: whoever sources common.sh has these too.
+# lib/common.sh, sourced by it: whoever sources common.sh has these too.
 
 # sig_verify <file.sig> <file> <key>...: 0 = a good OpenPGP signature of the file by one of the keys (public key files;
 # a missing or empty one is left out). sqv ships with Debian 13 (apt uses it); gpgv only where it is missing

@@ -60,10 +60,10 @@ for o in noarp nodelay ipv4only 'timeout 0' background; do grep -qx "$o" /etc/dh
 
 # language, time zone, keyboard. The locale of build.conf is generated (the programs that have its words use it through
 # LANGUAGE); the system's own is C.UTF-8, the one the scripts that read the numbers of other programs expect (a decimal
-# comma under it_IT, for one), except in an image in Chinese (#201). The same rule on both images: on the ISO
+# comma under it_IT, for one), except in an image in Chinese. The same rule on both images: on the ISO
 # live-build's 1020 hook writes C.UTF-8 after this one and 1030-openthinrdp-locale puts the Chinese one back
-# (image/lb/inside.sh); the Raspberry Pi image has neither, this line decides (before 0.4.5 it kept the locale of
-# build.conf there, it_IT on an Italian Pi and C.UTF-8 on an Italian PC)
+# (image/lb/inside.sh); the Raspberry Pi image has neither, this line decides (without it the locale of
+# build.conf would stay there, it_IT on an Italian Pi and C.UTF-8 on an Italian PC)
 sed -i "s/^# *\($LOCALE\)/\1/" /etc/locale.gen && locale-gen >/dev/null
 if [ "${LOCALE%%_*}" = zh ]; then update-locale LANG="$LOCALE"; else update-locale LANG=C.UTF-8; fi
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime; echo "$TIMEZONE" > /etc/timezone

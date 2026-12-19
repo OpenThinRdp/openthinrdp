@@ -1,8 +1,8 @@
 #!/bin/bash
-# The firmware of THIS device's hardware on its disk, and no more (0.4.3, #271).
+# The firmware of THIS device's hardware on its disk, and no more.
 #
 # The ISO carries every firmware package of Debian (1.1 GB unpacked, half of the system), so the live system runs on
-# any PC. Copied as it was to a 4 GB flash disk it left little room, and the updates filled the rest (#271). So:
+# any PC. Copied as it was to a 4 GB flash disk it left little room, and the updates filled the rest. So:
 #   - the ISO keeps the firmware files in a squashfs of their own (live/firmware.squashfs, image/lb/inside.sh), which
 #     the installer does not copy; at the end of the installation (preseed late_command) "install" takes from it the
 #     packages the hardware of that device uses, plus the network and USB adapter firmware of FW_KEEP (an adapter

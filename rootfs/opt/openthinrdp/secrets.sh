@@ -19,7 +19,7 @@ for n in "${!OTR_SECRET_FILES[@]}"; do
   if secret_sealed "$n"; then
     # A TPM may answer late or fail once (a firmware TPM still busy at power on): three tries at this start, and a
     # secret is given up only after 3 starts in a row without it. Set aside at the first failure, the Wi-Fi key was
-    # lost for good after one bad start, and every save refused it from then on (0.3.6, #201)
+    # lost for good after one bad start, and every save refused it from then on
     if ! { secret_unseal "$n" || { sleep 2; secret_unseal "$n"; } || { sleep 5; secret_unseal "$n"; }; }; then
       f=$(( $(cat "$OTR_SEALED/$n.fails" 2>/dev/null || echo 0) + 1 ))
       if [ $f -ge 3 ]; then rm -f "$OTR_SEALED/$n.fails"; lost="$lost $n"
@@ -43,7 +43,7 @@ done
 [ -n "$moved" ] && ev "secrets moved into the TPM:$moved (plain files deleted; on flash memory old blocks may survive until overwritten)"
 [ -n "$back" ] && ev "secrets back to root-only files (TPM_SECRETS=off):$back"
 [ -n "$retry" ] && ev "secrets not readable from the TPM at this start:$retry (kept, tried again at the next start; given up after 3 starts in a row)"
-# not readable any more (TPM cleared or replaced, disk moved to another device): set aside, never retried at every
+# no longer readable (TPM cleared or replaced, disk moved to another device): set aside, never retried at every
 # start. SSH host keys are created again by apply.sh; the folder password and the Wi-Fi key must be set again.
 if [ -n "$lost" ]; then
   for n in $lost; do mv -f "$OTR_SEALED/$n.cred" "$OTR_SEALED/$n.cred.unreadable"; secret_linked "$n" && rm -f "${OTR_SECRET_FILES[$n]}"; done

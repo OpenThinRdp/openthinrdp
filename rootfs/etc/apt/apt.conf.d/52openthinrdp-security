@@ -16,6 +16,6 @@ Unattended-Upgrade::Automatic-Reboot "false";
 Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
 Unattended-Upgrade::MinimalSteps "true";
 // the packages downloaded are deleted once installed, and the cache emptied every day: on a 4 GB flash disk the
-// downloads of a year are what fills it (#271)
+// downloads of a year are what fills it
 APT::Keep-Downloaded-Packages "false";
 APT::Periodic::CleanInterval "1";

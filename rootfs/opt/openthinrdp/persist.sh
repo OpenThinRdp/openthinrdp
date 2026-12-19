@@ -1,5 +1,5 @@
 #!/bin/bash
-# The live system on a USB stick keeps its settings (LIVE_PERSISTENCE=on, 0.3.0), as other live distributions do:
+# The live system on a USB stick keeps its settings (LIVE_PERSISTENCE=on), as other live distributions do:
 # at the first start from a stick with free space a partition labelled "persistence" (live-boot, "/ union") is made
 # there; from the next start everything written (settings, updates, Wi-Fi, the password remembered) stays on it.
 # Never on an installed system, never on another disk than the stick the system started from, never on a stick
@@ -9,7 +9,7 @@
 #   persist.sh status   one line: on (in use) / made (in use from the next start) / no room / off / not a live stick
 #   persist.sh import DEV   at the end of the installation (preseed late_command, in the installed system): DEV = the
 #                       device the installer read the image from; the settings partition of that stick, when there is
-#                       one, read-only, and what the live system kept goes onto the disk (0.4.3). Before this an
+#                       one, read-only, and what the live system kept goes onto the disk. Before this an
 #                       installation from a stick set up live started as a new device: every question again.
 #   persist.sh import-dir DIR   the same from the upper folder of a settings partition already mounted (rw/; the tests)
 . /opt/openthinrdp/lib/common.sh
@@ -109,10 +109,10 @@ case "$src" in /dev/sd*|/dev/nvme*|/dev/mmcblk*) ;; *) echo "not a live stick" >
 # an ISO written to a stick is mounted whole (/dev/sda, iso9660 on the disk itself), not as one of its partitions
 pk=$(lsblk -no PKNAME "$src" 2>/dev/null | head -1); disk=${pk:+/dev/$pk}; disk=${disk:-$src}
 [ "$(lsblk -dno TRAN "$disk" 2>/dev/null)" = usb ] || { echo "not a live stick" > "$ST"; exit 0; }
-# a stick mounted whole (not from partition 1 as the images write it: another tool, or an image of before 0.3.0): no
+# a stick mounted whole (not from partition 1 as the images write it: another tool, or an old image): no
 # partition of it can be formatted or mounted while it is
 [ "$src" = "$disk" ] && { echo "not a live stick" > "$ST"; exit 0; }
-# made at an earlier start but not used (a boot entry without "persistence"): nothing more to do
+# made at a previous start but not used (a boot entry without "persistence"): nothing more to do
 [ -n "$(part "$disk")" ] && { echo "made" > "$ST"; exit 0; }
 # the free space after the partitions of the image, in sectors of 512 bytes: from the end of the last one to the end
 # of the stick (the ISO is GPT, and its table ends where the image ends: "sfdisk -F" sees no free space at all; the

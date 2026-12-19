@@ -10,7 +10,7 @@
 #                     invalid (name or password not acceptable) | nowifi | busy | saveerror <message>
 #                     A Wi-Fi also set centrally (central-*.conf) adds "central" to an ok: the manager will put its own
 #                     network back at the next check.
-#                     Several networks (0.3.6): with a main network already set (WIFI_SSID) another one is ADDED to the
+#                     Several networks: with a main network already set (WIFI_SSID) another one is ADDED to the
 #                     networks of the device (lib/eap.sh wifi_known), the settings untouched: "result added <address>"
 #                     (or noip). One of the other networks of the settings (WIFI_SSID_2..4) gets its key saved again.
 #   wifi.sh known     the networks the device knows: "main|extra|personal<TAB>ssid" per line
@@ -22,8 +22,8 @@
 WL=$(wifi_nics | head -1)
 # the Wi-Fi started in a scope of its own: wpa_supplicant and the DHCP client must outlive whatever started this script
 # (a transient service kills every process of its group when it ends: the Wi-Fi came up and went down again)
-# 9>&-: the lock of this script does not pass to them. wpa_supplicant kept it open for good, and every later try from
-# the Wi-Fi page in the same power on said "busy" (0.3.6)
+# 9>&-: the lock of this script does not pass to them. wpa_supplicant would keep it open for good, and every later try from
+# the Wi-Fi page in the same power on would say "busy"
 up(){ systemd-run --scope --quiet --collect ifup "$WL" >/dev/null 2>&1 < /dev/null 9>&- || ifup "$WL" >/dev/null 2>&1 9>&-; }
 
 # iw scan output -> the lines above (stdin to stdout); a function on its own for the tests
@@ -59,8 +59,8 @@ case "$1" in
     if [ -z "$SSID" ] || [ ${#SSID} -gt 32 ]; then echo "result invalid"; exit 0; fi
     if ! [[ $PSK =~ ^[0-9a-fA-F]{64}$ ]] && { [ ${#PSK} -lt 8 ] || [ ${#PSK} -gt 63 ]; }; then echo "result invalid"; exit 0; fi
     exec 9>/run/openthinrdp-wifi.lock; flock -n 9 || { echo "result busy"; exit 0; }
-    # the settings this will save, checked BEFORE the Wi-Fi of now is stopped: a save refused after the try left the
-    # device without Wi-Fi at every attempt (#201)
+    # the settings this will save, checked BEFORE the Wi-Fi of now is stopped: a save refused after the try would leave the
+    # device without Wi-Fi at every attempt
     f=$(mktemp); chmod 600 "$f"
     printf 'WIFI=on\nWIFI_SSID=%s\nWIFI_SECURITY=psk\nWIFI_PSK=%s\n' "$SSID" "$PSK" > "$f"
     # for the kiosk save-config.sh reads its input with the kiosk's rights: the file is the kiosk's (what it could pass
@@ -125,8 +125,8 @@ case "$1" in
     wl_ip(){ ip -4 -o addr show dev "$WL" scope global 2>/dev/null | awk '{print $4}' | head -1; }
     # The Wi-Fi was stopped for the try. Turned on now (it was off): save-config.sh applied it, and apply.sh restarts
     # the adapter in the background in a scope of its own: the address is waited for instead of bringing the interface
-    # down a second time underneath that restart (two restarts at once left the Wi-Fi down after "Save", and the device
-    # looked as if it had lost its settings: #201). Already on, or one more network of the device: nothing restarts
+    # down a second time underneath that restart (two restarts at once leave the Wi-Fi down after "Save", and the device
+    # looks as if it had lost its settings). Already on, or one more network of the device: nothing restarts
     # it, so here at once. Still no address after 20 s: one restart of our own.
     [ "$was_on" = on ] && { timeout -s KILL 20 ifdown --force "$WL" >/dev/null 2>&1; up; }
     ipa=""
@@ -135,7 +135,7 @@ case "$1" in
       timeout -s KILL 20 ifdown --force "$WL" >/dev/null 2>&1; up
       for i in $(seq 1 40); do ipa=$(wl_ip); [ -n "$ipa" ] && break; sleep 0.5; done
     fi
-    # Several networks around (0.3.6): wpa_supplicant joins the one it prefers, and the page said "connected" to the
+    # Several networks around: wpa_supplicant joins the one it prefers, and the page would say "connected" to the
     # one chosen with the address of the other. The one chosen here first, the others enabled again at once (for when
     # it goes away), and its own address
     W=(wpa_cli -p /run/wpa_supplicant -i "$WL")

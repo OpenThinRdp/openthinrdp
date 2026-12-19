@@ -1,5 +1,4 @@
-# The texts of the screens in the language of the device, and its keyboard. Part of lib/common.sh (moved out of it as it
-# was, 0.4.5), sourced by it: whoever sources common.sh has these too.
+# The texts of the screens in the language of the device, and its keyboard. Part of lib/common.sh, sourced by it: whoever sources common.sh has these too.
 
 # Interface language: English first, so a text missing from a translation stays readable. The texts are the one file
 # of each language (translations/<code>.txt of the project, the same file for every program of OpenThinRDP), in the
@@ -98,8 +97,8 @@ otr_langs(){ { echo en; for f in "$OTR"/lang/*.txt "$OTR_LANG_USER"/*.txt; do [ 
 otr_lang_name(){ local f n; f=$(otr_lang_file "$1") || { echo "$1"; return; }
   n=$(sed -n 's/^[ \t]*LANG_NAME[ \t]*= \{0,1\}\(.*\)\r\{0,1\}$/\1/p' "$f" | head -1); echo "${n:-$1}"; }
 # The keyboard layout of the device (X and console): KEYBOARD, or when it is not set the usual one of the language
-# (#269: with a French interface the keyboard stayed American, typing the PIN was hard and a layout set by hand with
-# setxkbmap was gone after an update). Dutch and Chinese keyboards are American ones.
+# (otherwise a French interface would keep an American keyboard, typing the PIN would be hard and a layout set by hand with
+# setxkbmap would be gone after an update). Dutch and Chinese keyboards are American ones.
 otr_lang_kbd(){ case "$1" in it|de|fr|es) echo "$1" ;; *) echo us ;; esac; }
 otr_keyboard(){ local k; k=$(cfg KEYBOARD); [ -n "$k" ] && { echo "$k"; return; }
   otr_lang_kbd "$(cfg LANGUAGE)"; }
