@@ -38,24 +38,25 @@ diagnostics (ℹ on the sign-in screen) show the network card, the address and w
 
 ## Models by brand
 
-OpenThinRDP already runs on 69 different models of PCs and thin clients, and in every common hypervisor. A
-**report** is a written test by a user, with what was tried; an **anonymous count** means a device with that model
-sent the [anonymous counts](privacy.md) (the model name only). Yours is missing? A line in the
+OpenThinRDP already runs on 69 different models of PCs and thin clients, and in every common hypervisor. The status
+says what was seen: a **report** is a written test by a user, with what was tried; **works** means a device of that
+model reached a Windows desktop, as its [anonymous counts](privacy.md) say, with Wi-Fi and more monitors when they
+were in use; **starts** means it started and got a network, without a session yet. Yours is missing? A line in the
 [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions/3) (model, how it went) adds it.
 
 The tables below hold the reports; [on the website](https://openthinrdp.com/hardware.html#models-by-brand) they also
-hold every model of the anonymous counts, with a search box, and grow by themselves.
+hold every model of the anonymous counts with its status, with a search box, and grow by themselves.
 
 ### Dell
 
-| Model | Kind | How we know |
+| Model | Kind | Status |
 |---|---|---|
 | Dell OptiPlex 3000 Thin Client | thin client | our production fleet: 12 devices, UEFI with Secure Boot, sign-in form about 6 s after the firmware |
 | Dell Wyse 5070 Thin Client | thin client | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20540787) |
 
 ### HP
 
-| Model | Kind | How we know |
+| Model | Kind | Status |
 |---|---|---|
 | HP t620 | thin client | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20023449) |
 | HP t630 | thin client | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20311390) |
@@ -63,7 +64,7 @@ hold every model of the anonymous counts, with a search box, and grow by themsel
 
 ### Lenovo
 
-| Model | Kind | How we know |
+| Model | Kind | Status |
 |---|---|---|
 | Lenovo ThinkCentre M900 | desktop | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20388002): two monitors, Jabra speakerphone and headset, Logitech webcam |
 | Lenovo ThinkCentre M700 | desktop | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20452603) |
@@ -71,7 +72,7 @@ hold every model of the anonymous counts, with a search box, and grow by themsel
 
 ### Virtual machines
 
-| Platform | Kind | How we know |
+| Platform | Kind | Status |
 |---|---|---|
 | QEMU/KVM, Proxmox (UEFI with Secure Boot) | virtual machine | every release: live system, installation, first update |
 | QEMU/KVM, Proxmox (legacy BIOS) | virtual machine | live system and installation |
