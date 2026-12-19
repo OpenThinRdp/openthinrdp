@@ -49,7 +49,6 @@ a French keyboard, the remote screen ([test reports](https://github.com/OpenThin
 | Source | closed | open source (GPLv3) |
 | Management | IGEL UMS server | a shared folder and a free Windows manager, no server |
 | Protocols | Citrix, Omnissa Horizon, AVD, Windows 365, RDP and more | RDP: Windows PCs, RDS, VDI |
-| RDP over UDP | | yes, on by default |
 | Hardware | x86-64 devices, a tested list | any 64-bit x86 PC or thin client, Raspberry Pi 4 (new) |
 | Updates | through UMS | signed, pilot devices first, one-click rollback |
 | Base | IGEL's Linux | Debian 13 |

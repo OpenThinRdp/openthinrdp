@@ -35,7 +35,6 @@ model ([HP](https://www.hp.com/us-en/tech-takes/business/glossary/thin-clients.h
 | Source | closed | open source (GPLv3) |
 | Hardware | HP thin clients | HP, Dell, Fujitsu, Lenovo, any 64-bit x86 PC, Raspberry Pi 4 (new) |
 | Protocols | Citrix, Omnissa Horizon, RDP and others | RDP: Windows PCs, RDS, VDI |
-| RDP over UDP | | yes, on by default |
 | Management | HP Device Manager | a shared folder and a free Windows manager, no server |
 | Updates | HP's images | signed, pilot devices first, one-click rollback |
 | Base | HP's Linux | Debian 13 with its security updates |
