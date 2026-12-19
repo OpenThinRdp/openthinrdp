@@ -24,7 +24,7 @@ ok "good static" 'check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=
 ok "bad netmask refused" '! check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.0.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53")"'
 ok "share with one backslash refused" '! check x "MGMT_SHARE=\\fileserver\\thinclients"'
 ok "salted PIN hash accepted" 'check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:$(printf %032d 0):$(printf 1234 | sha256sum | cut -c1-64)"'
-ok "PIN hash of 0.1.4 still accepted" 'check x "SETTINGS_PIN_SHA256=$(printf 1234 | sha256sum | cut -c1-64)"'
+ok "PIN hash of the first format still accepted" 'check x "SETTINGS_PIN_SHA256=$(printf 1234 | sha256sum | cut -c1-64)"'
 ok "malformed PIN hash refused" '! check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:short:$(printf 1234 | sha256sum | cut -c1-64)"'
 ok "good share" 'check x "MGMT_SHARE=\\\\fileserver\\thinclients"'
 ok "app button without URL refused" '! check x "WEB_BUTTON=app"'
@@ -35,21 +35,21 @@ ok "SSID with a quote refused" '! check x "$(printf "WIFI_SSID=a\"b")"'
 ok "SSID with a pipe refused" '! check x "$(printf "WIFI_SSID=a|b")"'
 ok "Wi-Fi password without SSID refused" '! check x "WIFI_PSK=password123"'
 ok "Wi-Fi on with SSID and password accepted (no adapter needed)" 'check x "$(printf "WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123")"'
-# a network set now without its key could never be joined: refused, the password is asked for. A Wi-Fi that was on and
-# whose key is lost later (TPM) is saved with the rest by the settings dialog (--heal): see the tests of 0.3.6 below
+# a network set without its key could never be joined: refused, the password is asked for. A Wi-Fi that was on and
+# whose key is lost later (TPM) is saved with the rest by the settings dialog (--heal): see the tests below
 ok "Wi-Fi set now without a key: refused" '! check x "$(printf "WIFI=on\nWIFI_SSID=Office")"'
 ok "threshold out of range refused" '! check x "SESSION_THRESHOLD=200"'
 ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
 ok "bad USB id refused" '! check x "USB_REDIRECT=1eaf:00x9"'
 ok "a language code that is not two letters refused" '! check x "LANGUAGE=x1" && ! check x "LANGUAGE=xyz"'
-# a language with no file here (central settings ahead of the language files): English, said in the events (0.4.0)
+# a language with no file here (central settings ahead of the language files): English, said in the events
 ok "a language with no file on the device: saved as English, not refused" 'printf "LANGUAGE=xx\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "LANGUAGE=en"'
 ok "Dutch accepted" 'check x "LANGUAGE=nl"'
 ok "German accepted" 'check x "LANGUAGE=de"'
 ok "French accepted" 'check x "LANGUAGE=fr"'
 # --- the texts: the one file of each language (translations/<code>.txt, in the image lang/<code>.txt), read as text and
-# never run; languages from the management folder (#258)
+# never run; languages from the management folder
 LK=$(grep -oE '^[A-Za-z][A-Za-z0-9_]* =' $OTR/lang/en.txt | tail -1 | cut -d' ' -f1)
 ok "language files: every text of English is L_<key>, a translation over it, English where it has none or an empty one; a text on more lines joined" '( otr_lang_load $OTR/lang/en.txt $OTR/lang/it.txt; k=L_$LK; [ "$L_SIGNIN" = Accedi ] && [ "$L_LANG_NAME" = Italiano ] && [ -n "${!k}" ] ) && ( printf "LANG_NAME = E\nSIGNIN = Sign in\nHELP_X = c\nNEXT = Next\n" > /tmp/otr-e.txt; printf "\xEF\xBB\xBFLANG_NAME = X\r\nSIGNIN =\r\n  HELP_X  =  a\r\n  | b\r\n|c\r\n[devices]\r\n" > /tmp/otr-l.txt; otr_lang_load /tmp/otr-e.txt /tmp/otr-l.txt; [ "$L_SIGNIN" = "Sign in" ] && [ "$L_LANG_NAME" = X ] && [ "$L_HELP_X" = " a$(printf "\nb\nc")" ] && [ "$L_NEXT" = Next ] )'
 printf 'LANG_NAME = E\nSIGNIN = a $(touch /tmp/otr-pwn1) `touch /tmp/otr-pwn2` $HOME "q" \\" %%s\nOTR = /tmp\nNOT_A_KEY = x\ntouch /tmp/otr-pwn3\nCONNECT = $(touch /tmp/otr-pwn4)\n' > /tmp/otr-evil.txt
@@ -76,7 +76,7 @@ ok "language check: the name of the language missing refused" '( N="# no name"; 
 K=$(grep -m1 -oE '^[A-Z][A-Z0-9_]* = [^%]*%s' $OTR/lang/en.txt | cut -d' ' -f1)
 ok "language check: keys this version does not have and texts with other %s are only notes, the file is taken" 'o=$(lc "NOT_A_KEY = x" "$K = no place for the name") && [ "$o" = "$(printf "keys this version does not have, ignored: NOT_A_KEY\n%s: %s" "$NOTE" "$K")" ]'
 ok "language files: a text with other %s than English is not read, the English one stays (no printf of a wrong text)" '( k=L_$K; otr_lang_load $OTR/lang/en.txt; e=${!k}; printf "%s\n" "$K = no place for the name" > $LC/xx.txt; otr_lang_load $OTR/lang/en.txt $LC/xx.txt; [ "${!k}" = "$e" ] )'
-# 0.4.3: the texts with a %s are formats of printf: any other % in them (50% off, %x) printed garbage or ate the value
+# the texts with a %s are formats of printf: any other % in them (50% off, %x) printed garbage or ate the value
 ok "language files: a format with a % that is not %s, %d or %% is kept in English, as a note; 50%% stays a text" '( k=L_$K; otr_lang_load $OTR/lang/en.txt; e=${!k}; printf "%s\n" "$K = %s at 50% off" > $LC/xx.txt; otr_lang_load $OTR/lang/en.txt $LC/xx.txt; [ "${!k}" = "$e" ] && printf "%s\n" "$K = %s at 50%% off" > $LC/xx.txt && otr_lang_load $OTR/lang/en.txt $LC/xx.txt && [ "${!k}" = "%s at 50%% off" ] ) && [ "$(lc "$K = %x %s")" = "$NOTE: $K" ]'
 # every text the kiosk gives printf as its format has a %s or %d in English (else a translation is not checked as one)
 ok "kiosk: every text used as a printf format has a %s or %d in English" '( otr_lang_load $OTR/lang/en.txt; for k in $(grep -oE "printf (-v [a-zA-Z_]+ )?\"\\\$L_[A-Za-z0-9_]+\"" $KSH | grep -oE "L_[A-Za-z0-9_]+" | sort -u); do [[ ${!k} == *%[sd]* ]] || { echo "$k"; exit 1; }; done )'
@@ -101,7 +101,7 @@ ok "report.sh: with CONFIG_SIGNED=required an unsigned language is not taken and
   rm $L/io.txt $L/io.txt.sig; eval "$LS"; [ -e $OTR_LIB/lang/io.txt ] || { echo "io gone with signing on"; exit 1; }
   SIGNED=0; eval "$LS"; [ ! -e $OTR_LIB/lang/io.txt ] && grep -qx "language io removed from the management folder" $E && [ -e $OTR_LIB/lang/eo.txt ]; r=$?
   for c in eo io; do rm -f $OTR_LIB/said-$(printf lang-$c | md5sum | cut -c1-8); done; rm -rf $MNT $OTR_LIB/lang $E; exit $r )'
-# the remote computer or broker: name:port too, the fallbacks and the other computers the same way (#182)
+# the remote computer or broker: name:port too, the fallbacks and the other computers the same way
 ok "computer or broker: name:port and address:port accepted, also among the fallbacks" 'check x "BROKER=pc.example.test:3390" && check x "BROKER=192.0.2.10:3390" && check x "BROKER_FALLBACK=rdcb2.example.test:3391 192.0.2.11" && check x "$(printf "SETUP=workgroup\nBROKER=192.0.2.10:3390")"'
 ok "computer or broker: port 0, a port above 65535, an empty port and two colons refused" '! check x "BROKER=pc.example.test:0" && ! check x "BROKER=pc.example.test:65536" && ! check x "BROKER=pc.example.test:" && ! check x "BROKER=a:b:3390" && ! check x "BROKER_FALLBACK=rdcb2.example.test:x" && ! check x "CONNECTIONS=pc2:99999"'
 ok "without a domain the message names the remote computer, with a domain the broker" 'printf "SETUP=workgroup\nBROKER=bad_name\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -q "Remote computer not valid" && printf "SETUP=domain\nBROKER=bad_name\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -q "^- Broker not valid"'
@@ -111,7 +111,7 @@ ok "host_port: an IPv6 address bare (no port), in brackets, in brackets with a p
 cp /etc/hosts /tmp/hosts.save; printf '192.0.2.77 rdcb1.example.test\n192.0.2.77 rdalias.example.test\n' >> /etc/hosts
 ok "krb_host: the server's own name keeps the port, a name it cannot resolve stays as it is" '[ "$(krb_host rdalias.example.test:3390)" = "rdcb1.example.test:3390" ] && [ "$(krb_host rdalias.example.test)" = "rdcb1.example.test" ] && [ "$(krb_host nothing.invalid:3390)" = "nothing.invalid:3390" ]'
 cat /tmp/hosts.save > /etc/hosts; rm -f /tmp/hosts.save
-# the screen (#183): native or WIDTHxHEIGHT, a scale of 100-200 in steps of 25, anything else auto
+# the screen: native or WIDTHxHEIGHT, a scale of 100-200 in steps of 25, anything else auto
 ok "screen: native (also nativa, empty), 1920x1080 and \"1920 x 1080\" accepted and normalized, garbage refused" 'printf "DISPLAY_RESOLUTION=Nativa\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_RESOLUTION=native" && printf "DISPLAY_RESOLUTION=1920 x 1080\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_RESOLUTION=1920x1080" && ! check x "DISPLAY_RESOLUTION=big" && ! check x "DISPLAY_RESOLUTION=0x0"'
 ok "screen: scale 150 and 150% kept, 300 and garbage become auto" 'printf "DISPLAY_SCALE=150%%\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=150" && printf "DISPLAY_SCALE=300\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=auto" && printf "DISPLAY_SCALE=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=auto"'
 # the hardware test: a report with its counts, and nothing in it that identifies the device or the network
@@ -126,13 +126,13 @@ ok "selftest.sh: the kernel errors listed under their count, each once, MAC and 
 rm -rf /tmp/fakejc
 ok "hardware report: a problem or missing firmware opens an issue, all well a post in Show and tell of the Discussions" 'grep -qF "grep -qE '"'"'^- \`FAIL\`|^- \`WARN\` \*\*Missing firmware\*\*'"'"' \$f" $KSH && grep -qF "issues/new?labels=hardware-report" $KSH && grep -qF "discussions/new?category=show-and-tell" $KSH'
 # no folder, updates from the folder: refused without an account, accepted with the account only in the credentials
-# file (devices converted from another system have no MGMT_USER), as found on a production device (#97)
+# file (devices converted from another system have no MGMT_USER), as found on a production device
 ok "no folder and no account: folder updates refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
 CF=$(. $OTR/lib/secrets.sh; secret_path smb.cred); mkdir -p "$(dirname "$CF")"; printf 'username=svc\npassword=x\n' > "$CF"
 ok "no folder, account only in the credentials file: folder updates accepted (folder from the domain)" 'check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
 rm -f "$CF"
 ok "RDP_EXTRA with shell characters refused" '! check x "RDP_EXTRA=/foo;reboot"'
-# the messages follow the language the device is using now
+# the messages follow the language the device is using
 printf 'LANGUAGE=it\n' > /etc/openthinrdp/openthinrdp.conf; printf 'HOSTNAME=12345\n' > "$T"
 ok "messages in Italian" '$OTR/save-config.sh "$T" --print 2>&1 | grep -q "Nome macchina non valido"'
 : > /etc/openthinrdp/openthinrdp.conf
@@ -192,7 +192,7 @@ printf '%s\n' '22 1 8:34 / / rw - ext4 /dev/sdc2 rw' > $UT/mountinfo
 ok "a system on a disk that is not USB: no USB device to keep" '[ -z "$(USB_DEVBLOCK=$UT/devblock USB_MOUNTINFO=$UT/mountinfo usb_system_ids)" ]'
 ok "the kiosk never passes the disk of the system, also when listed in USB_REDIRECT" '( kload; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ echo 1234:0006; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:abcd:0001" ] )'
 ok "USB_LOCAL keeps a device on the thin client, also listed in USB_REDIRECT, and is checked like it" '( kload; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ :; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006 abcd:0001\nUSB_LOCAL=ABCD:0001\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:1234:0006" ] ) && ! check x "USB_LOCAL=12:34" && check x "USB_LOCAL=ABCD:0001,1234:5678"'
-# 0.4.3: the smart card readers of the tree given (USB_SYS), never passed whole even when listed; a * in USB_REDIRECT
+# the smart card readers of the tree given (USB_SYS), never passed whole even when listed; a * in USB_REDIRECT
 # is a word, not the names of the files where the kiosk runs
 echo 0004 > $UT/1-4/idProduct
 # as in /sys/bus/usb/devices, the interfaces (1-4:1.0) sit next to the devices, not only inside them
@@ -200,15 +200,15 @@ for i in $UT/*/*:*; do ln -sfn "$i" "$UT/${i##*/}"; done
 ok "USB: the smart card readers are the ones of USB_SYS, and never passed whole even when listed" '[ "$(USB_SYS=$UT usb_scard_ids)" = "1234:0004 " ] && ( kload; USB_SYS=$UT; CAMID=""; USBFILTER=""; usb_all_ids(){ :; }; usb_system_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0004 abcd:0001\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:abcd:0001" ] )'
 ok "helpers that write into a variable of the caller: also with the names they use inside (usb_up d, usb_node n, usb_idv v, frdp_key o, rx_bytesv s)" '( kload; echo 3 > $UT/1-4/busnum; echo 7 > $UT/1-4/devnum; d=""; n=""; v=""; o=""; s=""; usb_up d "$UT/1-4/1-4:1.0" && [ "$d" = "$UT/1-4/1-4:1.0/.." ] && usb_node n "$UT/1-4" && [ "$n" = /dev/bus/usb/003/007 ] && usb_idv v "$UT/1-4" && [ "$v" = 1234:0004 ] && frdp_key o /etc/hostname && [ -n "$o" ] && rx_bytesv s && [[ $s =~ ^[0-9]+$ ]] ); r=$?; rm -f $UT/1-4/busnum $UT/1-4/devnum; [ $r = 0 ]'
 ok "USB: a * in USB_REDIRECT is not expanded to the files of the folder the kiosk runs in" '( kload; d=$(mktemp -d); cd $d; touch 1234:9999; CAMID=""; USBFILTER=""; usb_all_ids(){ :; }; usb_system_ids(){ :; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=*\n" > $OTR_CONF; o=$(usb_opt); cd /; rm -rf $d; [ "$o" = "/usb:auto" ] )'
-# the ids of a /usb option in both forms (0.4.3: the one of USB_MODE=list was not read): the sound card of a device
+# the ids of a /usb option in both forms (the one of USB_MODE=list is read too): the sound card of a device
 # passed whole is never the one of the session
 ok "USB: the ids of a /usb option, auto and list form" '[ "$(usb_opt_ids "/usb:auto,id:1111:2222#aaaa:0001,filter:03")" = "1111:2222 aaaa:0001" ] && [ "$(usb_opt_ids "/usb:id:aaaa:0001#bbbb:0002")" = "aaaa:0001 bbbb:0002" ] && [ -z "$(usb_opt_ids /usb:auto)" ]'
-# the webcams the camera channel gives the session (#282): a video interface held by uvcvideo, once per device; a
+# the webcams the camera channel gives the session: a video interface held by uvcvideo, once per device; a
 # webcam passed whole (its interfaces on usbfs) and a headset are not among them
 US=$(mktemp -d); UD=$(mktemp -d); mkdir -p $UD/uvcvideo $UD/usbfs $UD/snd-usb-audio
 for d in 1-2:046d:0825 1-3:328f:2015 1-4:0b0e:0422; do mkdir -p $US/${d%%:*}; IFS=: read -r p v i <<< "$d"; echo $v > $US/$p/idVendor; echo $i > $US/$p/idProduct; done
 for x in 1-2:1.0:0e:uvcvideo 1-2:1.1:0e:uvcvideo 1-2:1.2:01:snd-usb-audio 1-3:1.0:0e:usbfs 1-4:1.0:01:snd-usb-audio; do IFS=: read -r p f c dr <<< "$x"; mkdir -p $US/$p:$f; echo $c > $US/$p:$f/bInterfaceClass; ln -s $UD/$dr $US/$p:$f/driver; done
-ok "USB: the webcams of the session, by port and id, those held by FreeRDP and the headsets left out (#282)" '( USB_SYS=$US USB_DRIVERS=$UD usb_cam_sigv a; [ "$a" = "1-2 046d:0825" ] ) && rm -rf $US $UD'
+ok "USB: the webcams of the session, by port and id, those held by FreeRDP and the headsets left out" '( USB_SYS=$US USB_DRIVERS=$UD usb_cam_sigv a; [ "$a" = "1-2 046d:0825" ] ) && rm -rf $US $UD'
 # the corner of the USB devices during a session (kiosk-usb.sh): each device by the name it gives (its id when it
 # gives none), the hubs and the interfaces left out; the button only for a stick mounted in /media
 US=$(mktemp -d); mkdir -p $US/1-2 $US/1-3 $US/1-4 $US/1-2:1.0 $US/usb1; echo "Jabra SPEAK 510 USB" > $US/1-2/product; echo 00 > $US/1-2/bDeviceClass
@@ -240,8 +240,8 @@ ok "device file has no other keys" '[ "$(grep -c "^[A-Z]" $OTR_CONF)" = 2 ]'
 
 # The device file holds the choices of this device, not a copy of the site file and the defaults: a key whose value is
 # the one they already give is not stored, so a new site.conf (a newer image, the manager) still reaches the device for
-# everything it did not change. The settings dialog sends every field back, which used to freeze all the defaults on the
-# first Save and made a wrong value of the site file the device's own.
+# everything it did not change. The settings dialog sends every field back: storing them all would freeze the defaults on
+# the first Save and make a wrong value of the site file the device's own.
 : > /etc/openthinrdp/openthinrdp.conf
 printf 'LANGUAGE=zh\nKEYBOARD=cn\nTIMEZONE=Asia/Shanghai\nTITLE=远程桌面\n' > /etc/openthinrdp/site.conf
 : > "$T"; $OTR/save-config.sh "$T" --print > /tmp/all-fields.conf 2>/dev/null
@@ -263,7 +263,7 @@ ok "user in the settings, password not" 'grep -qx "MGMT_USER=EXAMPLE\\\\svc-tc" 
 printf 'MGMT_USER=other@corp.example\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "user@domain, an empty password keeps the saved one" 'grep -qx "username=other" $CRED && grep -qx "domain=corp.example" $CRED && grep -qx "password=p|w=x y" $CRED'
 sed -i '/^MGMT_USER=/d' $OTR_CONF
-# Test of the management folder from the settings (share-test.sh, #280): a stand-in for mount (no CIFS in this container)
+# Test of the management folder from the settings (share-test.sh): a stand-in for mount (no CIFS in this container)
 # answers as mount.cifs does; what the test reads, the account it takes and the words it says
 STB=$(mktemp -d); cat > $STB/mount <<'MNT'
 #!/bin/bash
@@ -380,4 +380,4 @@ ok "PIN hash not in the status" '! grep -q "$(printf 1234 | sha256sum | cut -c1-
 # (the names of the secret keys may appear in the events, "WIFI_PSK(hidden)": never their values)
 ok "no Wi-Fi key in the status" '! grep -qE "password123|$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")" /run/openthinrdp-status.txt && ! grep -q "^CFG_WIFI_PSK" /run/openthinrdp-status.txt'
 ok "no management password in the status" '! grep -qE "Central-Pw|p\|w=x" /run/openthinrdp-status.txt && ! grep -q "^CFG_MGMT_PASSWORD" /run/openthinrdp-status.txt'
-ok "selftest.sh: without an address DNS and the broker are not checked (one problem, not three)" 'grep -qF "r WARN \"DNS\" \"not checked: no address\"" $OTR/selftest.sh && grep -qF "r WARN \"Broker or PC\" \"set, not checked: no address\"" $OTR/selftest.sh && grep -qF "r FAIL \"IP address\" \"none on the main card\"; ip=0" $OTR/selftest.sh'
+ok "selftest.sh: without an address DNS and the broker are not checked (one problem, not three)" 'mkdir -p /tmp/fakeip && printf "#!/bin/sh\nexit 0\n" > /tmp/fakeip/ip && chmod +x /tmp/fakeip/ip && cp $OTR_CONF /tmp/conf.st && printf "BROKER=pc.example.test\n" > $OTR_CONF && S3=$(PATH=/tmp/fakeip:$PATH $OTR/selftest.sh 2>/dev/null); cp /tmp/conf.st $OTR_CONF; rm -rf /tmp/fakeip; echo "$S3" | grep -qF -- "- \`FAIL\` **IP address**: none on the main card" && echo "$S3" | grep -qF -- "- \`WARN\` **DNS**: not checked: no address" && echo "$S3" | grep -qF -- "- \`WARN\` **Broker or PC**: set, not checked: no address" && ! echo "$S3" | grep -qE "FAIL.*\*\*(DNS|Broker)"'
