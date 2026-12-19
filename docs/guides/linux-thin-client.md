@@ -10,7 +10,7 @@ options as they stand in December 2026.
 - [Why OpenThinRDP is built on Debian](#why-openthinrdp-is-built-on-debian)
 - [From a Linux desktop: FreeRDP or Remmina?](#from-a-linux-desktop-freerdp-or-remmina)
 - [Why is Remote Desktop slow from Linux?](#why-is-remote-desktop-slow-from-linux)
-- [Questions](#questions)
+- [More questions](#more-questions)
 
 ## The Linux thin client options
 
@@ -79,28 +79,10 @@ Windows, see [the FreeRDP kiosk, ready](freerdp-kiosk.md).
 4. **The server**: a busy session host or VM is slow from any client; the [manager's health check](https://openthinrdp.com/manager.html)
    shows it.
 
-## Questions
+## More questions
 
-### Which Linux thin client OS is free for a company?
-
-OpenThinRDP is free for any number of devices, with no account. ThinStation is free too, as a toolkit you build
-yourself. openthinclient's Community edition is free up to 24 devices.
-
-### Can I just use Ubuntu with Remmina?
-
-For one or two PCs whose users also need local programs, yes. For a fleet of Remote Desktop clients it means locking
-down a desktop by hand, no RDP over UDP and no central management
-([OpenThinRDP compared](../alternatives.md#linux-mint-ubuntu-or-debian-with-remmina)).
-
-### Can I connect to Windows Home?
-
-No: Windows Home cannot be connected to with Remote Desktop, from any client. Windows Pro, Enterprise, Education and
-Windows Server can (*Settings > System > Remote Desktop*); Home becomes Pro from *Settings > System > Activation*.
-
-### Which hardware should I buy?
-
-A used thin client such as the Dell Wyse 5070 or an HP t630: little money, a few watts, no fan
-([which one](used-thin-client.md)).
+Free for a company, Windows Home, Microsoft licences, Citrix and Horizon, which hardware: the
+[FAQ](../faq.md) answers them once for every page.
 
 *Facts about other projects and products from the public pages linked above, checked on 19 December 2026;
 corrections are welcome in the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions).*

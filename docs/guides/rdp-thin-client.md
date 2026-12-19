@@ -9,7 +9,7 @@ client with RDP over UDP.
 - [What makes a good RDP thin client](#what-makes-a-good-rdp-thin-client)
 - [The hardware](#the-hardware)
 - [Three ways to set it up](#three-ways-to-set-it-up)
-- [Questions](#questions)
+- [More questions](#more-questions)
 
 ## Where an RDP thin client connects
 
@@ -52,26 +52,8 @@ Raspberry Pi 4 with a new SD card image. A used thin client costs little, uses a
 3. **Replacing a commercial thin client OS:** the same devices, the same broker, no licence per device
    ([from Dell ThinOS](replace-dell-thinos.md), [compared with the others](../alternatives.md)).
 
-## Questions
+## More questions
 
-### Do I still need Windows Remote Desktop licences?
+Free for a company, Windows Home, Microsoft licences, Citrix and Horizon, which hardware: the
+[FAQ](../faq.md) answers them once for every page.
 
-Yes, as with any other thin client: Microsoft licenses the access, not the client. Session hosts and desktops behind
-an RD Connection Broker need RDS CALs (per user or per device), and Windows 10/11 virtual desktops also need the
-Windows virtual desktop rights (VDA, or Enterprise E3/E5 per user). A single Windows Pro PC reached by its own user
-needs nothing more.
-
-### Can a Windows Home PC be reached?
-
-Windows Home cannot accept Remote Desktop connections; Pro, Enterprise and Windows Server can
-([can't connect?](cant-connect.md)).
-
-### Is it free for a company?
-
-Yes, for any number of devices: no licence, no subscription, no account. The thin client is open source and the manager
-free for any use.
-
-### What about Citrix, Horizon, Azure Virtual Desktop?
-
-OpenThinRDP is built for RDP. Citrix and Omnissa Horizon have their own protocols. Azure Virtual Desktop and Windows
-365 sign in through Microsoft's own gateway and broker, and they are on the list of what comes next.

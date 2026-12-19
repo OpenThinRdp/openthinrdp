@@ -69,16 +69,13 @@ hardware and pull requests are welcome.
 ### Which hardware does it run on?
 
 Any 64-bit x86 PC or thin client with UEFI or a legacy BIOS, 2 GB of RAM and 4 GB of storage (none to run it live
-from a USB stick). Tested: Dell OptiPlex 3000 Thin Client in production, QEMU/KVM with UEFI and with BIOS. Used thin
-clients such as Dell Wyse 5070, HP t630 or Fujitsu Futro S740 meet the requirements. See [hardware.md](hardware.md),
-and the guides [replacing Dell ThinOS](guides/replace-dell-thinos.md) and
-[turning an old PC into a thin client](guides/old-pc-thin-client.md).
+from a USB stick). Old 32-bit thin clients do not run it, as they do not run Debian 13. Every model seen so far, and
+how far it got: [hardware](hardware.md#models-by-brand).
 
 ### What OS can I put on a used Dell Wyse 5070, HP t630 or Fujitsu Futro S740?
 
-OpenThinRDP: a free thin client OS for Windows Remote Desktop, installed from a USB stick. They meet the
-requirements (64-bit x86, 2 GB of RAM, 4 GB of storage); the Wyse 3040 is at the minimum. Model by model and how
-to install: [which OS for a used thin client](guides/used-thin-client.md).
+OpenThinRDP, installed from a USB stick: they meet the requirements. Model by model, which one to buy and how to
+install: [which OS for a used thin client](guides/used-thin-client.md).
 
 ### What can I do with a PC that cannot run Windows 11?
 
@@ -98,11 +95,6 @@ Yes, the Raspberry Pi 4: a new SD card image, ready to write
 ([Raspberry Pi as a thin client](guides/raspberry-pi-thin-client.md), [what to check](arm.md)). Be among the first to
 run it on a real board and tell us how it goes; the Pi 5 comes next. For a whole office today, a used x86 thin client
 is the proven choice.
-
-### Does it run on old 32-bit thin clients?
-
-It needs a 64-bit CPU, like Debian 13: the Dell Wyse 5070, HP t620, t630 and t640 and the Fujitsu Futro S740 all
-have one ([which ones](guides/used-thin-client.md)).
 
 ## Remote Desktop
 
@@ -132,13 +124,6 @@ RD Gateway, and its own WireGuard or OpenVPN for devices outside the office.
 Windows Home has no Remote Desktop host, whatever the client. Windows Pro, Enterprise, Education and Windows Server
 do, and so do most Windows virtual machines. Home can be upgraded to Pro from *Settings >
 System > Activation*.
-
-### Remmina or FreeRDP: which one?
-
-They are the same engine: Remmina is a desktop application built on FreeRDP. On a Linux PC used for other things
-too, Remmina is the simple choice. On a computer that should only open Windows, OpenThinRDP gives the same FreeRDP
-with UDP, a locked-down sign-in and central management:
-[FreeRDP, Remmina or a thin client OS](guides/linux-thin-client.md#from-a-linux-desktop-freerdp-or-remmina).
 
 ### Can it open my Windows desktop by itself at power on?
 
@@ -238,9 +223,10 @@ and on a switch without 802.1X the device goes on by itself. Setup with Windows 
 
 ### Why not just Linux Mint with Remmina?
 
-The hardware support is the same, but Remmina has no RDP over UDP. A desktop also has to be locked down and set up
-PC by PC, and its updates come without pilot devices or a way back. See
-[the alternatives](alternatives.md#linux-mint-ubuntu-or-debian-with-remmina).
+For a PC or two whose users also need local programs, it is the simple choice: Remmina is a desktop application on
+the same engine, FreeRDP. For a fleet, the FreeRDP of the distributions has no RDP over UDP, and the desktop has to be
+locked down and set up PC by PC ([FreeRDP, Remmina or a thin client OS](guides/linux-thin-client.md#from-a-linux-desktop-freerdp-or-remmina),
+[point by point](alternatives.md#linux-mint-ubuntu-or-debian-with-remmina)).
 
 ### How do I try it?
 

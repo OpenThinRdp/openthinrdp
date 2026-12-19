@@ -87,22 +87,8 @@ The whole path, up to a managed fleet: [getting started](getting-started.md).
 
 ## Questions
 
-### Is it really free?
-
-Yes, for any number of devices, with no account and nothing to register. The thin client is open source; the Windows
-manager is free for any use.
-
 ### Can I use my own FreeRDP options?
 
 Yes: `RDP_EXTRA` adds `xfreerdp3` options to every session, and a device can keep its FreeRDP as it is with
 `/etc/openthinrdp/freerdp-pinned`.
 
-### Does it run on a Raspberry Pi?
-
-On a Raspberry Pi 4, with a new SD card image ([Raspberry Pi thin client](raspberry-pi-thin-client.md)). On x86 it
-runs on any 64-bit PC or thin client with 2 GB of RAM ([hardware](../hardware.md)).
-
-### Does it do Citrix or Horizon?
-
-It is built for RDP: Windows Remote Desktop, RDS, VDI and single PCs. Citrix and Omnissa Horizon have their own
-protocols and clients.

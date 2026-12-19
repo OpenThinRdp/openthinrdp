@@ -81,9 +81,5 @@ to the [hardware list](../hardware.md).
 Protocols other than RDP, and the vendor's support contract. Support here is the project's GitHub, where reports get
 answers and fixes ship in the next release.
 
-### Is it really free for a company?
-
-Yes. No licence, subscription or account, for any number of devices. The Windows manager is free for any use too.
-
 *The facts about IGEL are from the public pages linked above, checked on 19 December 2026; corrections are welcome
 in the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions).*

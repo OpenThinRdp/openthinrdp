@@ -26,22 +26,28 @@ shows the network card, the address and whether your Windows server answers.
 
 ## Model by model
 
-Our production devices are Dell OptiPlex 3000 Thin Clients. The models below meet the requirements but have not
-been tested by us yet: if you try one, a line in the
-[discussions](https://github.com/OpenThinRdp/openthinrdp/discussions/3) moves it to the tested list.
+What each common model is like to buy and to use. Which ones have already been seen running it, and how far, is in
+the [hardware list](../hardware.md#models-by-brand), kept up to date from the anonymous counts; tried one? A line in
+the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions/3) adds it.
 
 | Model | CPU | Notes |
 |---|---|---|
-| **Dell OptiPlex 3000 Thin Client** | Intel Pentium Silver / Celeron | tested: 12 devices in production, sign-in form about 6 s after the firmware |
+| **Dell OptiPlex 3000 Thin Client** | Intel Pentium Silver / Celeron | the newest of the list (2022), the model our own fleet runs |
 | **Dell Wyse 5070** | Intel Celeron J4105 / Pentium J5005 | the most common used thin client; RAM and M.2 SATA storage can be upgraded |
 | **Dell Wyse 5060** | AMD GX-424CC | older and slower, fine for office work |
+| **Dell Wyse 5470** | Intel Celeron | the mobile and all-in-one Wyse: a thin client with its own screen |
 | **Dell Wyse 3040** | Intel Atom x5-Z8350, 2 GB soldered | at the minimum for memory (2 GB, soldered); its 8 GB eMMC is enough to install since 0.4.3 |
 | **HP t630** | AMD GX-420GI | two RAM slots and M.2 storage, quiet, no fan |
 | **HP t640** | AMD Ryzen R1505G | the fastest of this list, the one for video calls and several monitors |
+| **HP t540** | AMD Ryzen R1305G | the smaller sister of the t640 |
 | **HP t620 / t520** | AMD GX series | older, fine for office applications |
 | **Fujitsu Futro S740** | Intel Celeron J4105 | popular in Europe, one RAM slot, M.2 SATA |
 | **Fujitsu Futro S920 / S940** | AMD GX / Intel Celeron | as above |
+| **Lenovo ThinkCentre M625q, IGEL UD3** | 64-bit x86 | the x86-64 models; IGEL hardware loses its IGEL licence, not its use |
 | **Any office mini PC** | 64-bit x86 | Lenovo ThinkCentre Tiny, HP EliteDesk Mini, Dell OptiPlex Micro: more than enough |
+
+Some of them ship with less storage than 4 GB in their smallest version: run them live from a USB stick or put in a
+bigger module.
 
 ## How to install it
 

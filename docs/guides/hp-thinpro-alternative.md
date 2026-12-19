@@ -11,18 +11,12 @@ free Windows manager, with no licence per device. Three HP models have full publ
 
 ## Tested on HP thin clients
 
-From the reports of an administrator moving about 20 factory devices to OpenThinRDP
-([test reports](https://github.com/OpenThinRdp/openthinrdp/discussions/3)), connecting to a Windows Server 2022 RDS
-broker with RDP over UDP in use:
-
-| Model | Processor | What was tested and works |
-|---|---|---|
-| **HP t620** | AMD GX-415GA, 4 cores | two monitors (2 x 1920x1080), Logitech Brio webcam, Jabra Evolve2 30 headset, French keyboard, remote screen, a barcode scanner and a SafeNet eToken passed whole |
-| **HP t630** | AMD GX-420GI, 4 cores | installed, Intel Wi-Fi, Jabra SPEAK 510 and Evolve2 30 with microphones, webcam, remote screen |
-| **HP t730** | AMD RX-427BB, 4 cores | Jabra SPEAK 510 and Evolve2 30 with microphones, webcam, remote screen |
-
-The Realtek network card of these models needs no manual step: its firmware is in the system. OpenThinRDP also runs
-on the HP t520, t530 and t655, and the t640 and t540 meet the requirements ([hardware](../hardware.md)).
+An administrator moving about 20 factory devices to OpenThinRDP runs it on the **HP t620, t630 and t730**, to a
+Windows Server 2022 RDS broker over UDP: two monitors, webcams, Jabra headsets with their microphones, Intel Wi-Fi,
+the remote screen, a barcode scanner and a SafeNet eToken passed whole
+([the reports](https://github.com/OpenThinRdp/openthinrdp/discussions/3)). The Realtek network card of these models
+needs no manual step: its firmware is in the system. Every HP model seen so far, with what works:
+[hardware](../hardware.md#hp). Older 32-bit HP models do not run it.
 
 ## HP ThinPro and OpenThinRDP side by side
 
@@ -59,15 +53,6 @@ managed together.
 
 For RDP fleets, yes: settings for all devices, a group or one, signed updates and the screen of any device, from a
 shared folder and a Windows app ([the manager](../manager.md)).
-
-### What about older HP thin clients?
-
-Any HP model with a 64-bit processor, 2 GB of RAM and 4 GB of storage: the t520, t530, t620 and t730 already run it.
-Older 32-bit models do not.
-
-### Is it free for a company?
-
-Yes, for any number of devices: no licence, subscription or account.
 
 *The facts about HP ThinPro are from HP's public pages, checked on 19 December 2026; corrections are welcome in the
 [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions).*

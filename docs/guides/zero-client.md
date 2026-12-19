@@ -54,11 +54,6 @@ A used thin client such as a Dell Wyse 5070 or an HP t630 costs little, uses a f
 
 No: a PCoIP zero client has no PC inside to run another OS. Thin clients and PCs can, from a USB stick.
 
-### Do I need a server for it?
-
-Not for the thin clients: a shared folder is enough to manage them, with a free Windows manager. The desktops run
-where they run today, on Windows behind RDP.
-
 ### What about VMware Horizon or HP Anyware desktops?
 
 OpenThinRDP speaks RDP. Desktops on Windows can be reached over RDP; Horizon's Blast and PCoIP are other protocols.
