@@ -339,6 +339,7 @@ TEST_RUN = Test du matériel et du réseau : quelques secondes...
 TEST_TEXT = Informations détectées par OpenThinRDP sur cet appareil. Le rapport ne contient aucun élément permettant de l’identifier ou d’identifier le réseau.
 TEST_SEND = Envoyer au projet OpenThinRDP (GitHub)
 BAD_GROUP = Groupe : lettres, chiffres, point, tiret ou trait de soulignement uniquement
+BAD_SITE_ID = Id du site : un identifiant créé par le gestionnaire, à ne pas modifier à la main
 NET_CABLE = Filaire
 NET_NONE = Aucun réseau
 NET_NOIP = aucune adresse

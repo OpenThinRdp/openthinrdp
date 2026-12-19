@@ -47,6 +47,8 @@ base(){
   p "$e" arch "$(otr_arch)"
   if grep -qw 'boot=live' /proc/cmdline; then p "$e" mode live; else p "$e" mode installed; fi
   p "$e" language "$(cfg LANGUAGE)"
+  # the random id of the site the manager wrote (privacy.md): which devices are of one site, never which site
+  [[ $(cfg SITE_ID) =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] && p "$e" site "$(cfg SITE_ID)"
 }
 
 # the environment and what is used (full)

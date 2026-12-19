@@ -145,7 +145,10 @@ keeps; the address itself is not kept (devices from 0.5.0, managers from 1.3.4, 
 19/12/2026; before, not even the place). A manager from 1.3.4 sends, every day, the same random
 identifier of its installation: made at its first send, taken from nothing of the PC or of you, kept only on that PC
 (`%LOCALAPPDATA%\OpenThinRDP\install-id`; deleted, a new one is made). It tells the project how many managers, and so
-how many sites, use OpenThinRDP and how many devices each has, never which site or where. The project sees totals and averages, such as *HP t530: 12 devices,
+how many sites, use OpenThinRDP and how many devices each has, never which site or where. The first time it saves the
+common settings, the manager also writes a random identifier of the site in them (`SITE_ID`, taken from nothing of
+the site): its managers and its devices (from 0.5.0) send it, so that the project knows which devices belong to one
+site, never which site it is. The project sees totals and averages, such as *HP t530: 12 devices,
 sign-in 4.2 s*, never a device followed over time. Devices before 0.3.3 and managers before 1.1.7 sent fewer counts
 to GoatCounter, also without any IP address.
 
