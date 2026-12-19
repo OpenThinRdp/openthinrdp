@@ -19,9 +19,7 @@ arnlav-dev, 13 December 2026, in the [discussions](https://github.com/OpenThinRd
 His vote for the manager, from the manager itself: **5/5**, "easy to configure and efficient"
 ([#286](https://github.com/OpenThinRdp/openthinrdp/discussions/286)).
 
-What runs there, from his reports:
-
-| | |
+| What runs there | From his reports |
 |---|---|
 | Devices | HP [t620](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20023449), [t630](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20311390), [t730](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20056345), Lenovo ThinkCentre [M900](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20388002) and [M700](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20452603), Dell [Wyse 5070](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20540787) |
 | Windows side | a Windows Server 2022 RDS broker, two servers; RDP over UDP |
