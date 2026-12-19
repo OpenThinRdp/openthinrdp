@@ -278,7 +278,7 @@ now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 ev = {}
 for line in sys.stdin.read().splitlines():
     e, k, v = (line.split("\t") + ["", ""])[:3]
-    props = ev.setdefault(e, {"$process_person_profile": False, "$geoip_disable": True, "$lib": "openthinrdp"})
+    props = ev.setdefault(e, {"$process_person_profile": False, "$lib": "openthinrdp"})
     if v.lstrip("-").isdigit():
         v = int(v)
     elif v.replace(".", "", 1).lstrip("-").isdigit():

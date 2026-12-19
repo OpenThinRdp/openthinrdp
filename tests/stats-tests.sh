@@ -134,13 +134,13 @@ ok "anonymous data: a new device that has not chosen sends Full, on by default w
 rm -f /var/lib/openthinrdp/stats-sent; : > "$SB/sent"
 printf 'ANON_STATS=full\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh; n1=$(sent); OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data: full = one request to PostHog the first time, then not again within the week" '[ "$n1" = 1 ] && [ "$(sent)" = 1 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
-ok "anonymous data: the request has the public project key, a random id of its own, no person profile and no place" 'python3 -c "
+ok "anonymous data: the request has the public project key, a random id of its own, no person profile, the place left to PostHog (country, no address kept)" 'python3 -c "
 import json, sys, re
 b = json.loads(open(sys.argv[1]).readline())
 e = b[\"batch\"][0]; p = e[\"properties\"]
 assert b[\"api_key\"].startswith(\"phc_\") and e[\"event\"] == \"otr_week\"
 assert re.fullmatch(r\"[0-9a-f-]{36}\", e[\"distinct_id\"])
-assert p[\"\$process_person_profile\"] is False and p[\"\$geoip_disable\"] is True and isinstance(p[\"ram_gb\"], int)
+assert p[\"\$process_person_profile\"] is False and \"\$geoip_disable\" not in p and isinstance(p[\"ram_gb\"], int)
 " "$SB/sent"'
 rm -f /var/lib/openthinrdp/stats-sent; : > "$SB/sent"; printf 'ANON_STATS=errors\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data, errors only: a week with no problem sends nothing and counts as checked" '[ "$(sent)" = 0 ] && [ -e /var/lib/openthinrdp/stats-sent ]'

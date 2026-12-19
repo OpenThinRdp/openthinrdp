@@ -140,7 +140,9 @@ a session.
 
 To [PostHog](https://posthog.com/) in its European cloud (Frankfurt). The project is set to keep no IP address; each
 send of a device carries a random identifier made for it alone, kept nowhere and taken from nothing of the device or of
-you, no person profile and no place from the address. A manager from 1.3.4 sends, every day, the same random
+you and no person profile. From the address of the request PostHog finds the country and the city, which the project
+keeps; the address itself is not kept (devices from 0.5.0, managers from 1.3.4, the Assistant and this website from
+19/12/2026; before, not even the place). A manager from 1.3.4 sends, every day, the same random
 identifier of its installation: made at its first send, taken from nothing of the PC or of you, kept only on that PC
 (`%LOCALAPPDATA%\OpenThinRDP\install-id`; deleted, a new one is made). It tells the project how many managers, and so
 how many sites, use OpenThinRDP and how many devices each has, never which site or where. The project sees totals and averages, such as *HP t530: 12 devices,
@@ -157,10 +159,10 @@ Statuto dei lavoratori): tell the users, as for the other logs of the fleet.
 
 ## This website
 
-The pages of [openthinrdp.github.io](https://openthinrdp.github.io/) count their visits in the same PostHog project,
+The pages of [openthinrdp.com](https://openthinrdp.com/) count their visits in the same PostHog project,
 with a small script of our own instead of the PostHog library. It sets no cookie and stores nothing in your browser;
-each page view carries a random identifier made for it alone, and the project keeps no IP address and no place from
-it. What is counted: the page, the site you came from (such as Google or GitHub) and the link that brought you, the
+each page view carries a random identifier made for it alone, and the project keeps no IP address, only the country
+and the city PostHog finds from it. What is counted: the page, the site you came from (such as Google or GitHub) and the link that brought you, the
 language of the browser, the width of the screen and the clicks on the download buttons. When you leave a page, also
 how many seconds it was in view (a tab in the background does not count) and how far down it was read, in percent.
 Until November 2026 the website counted its visits on GoatCounter, in the same way.
