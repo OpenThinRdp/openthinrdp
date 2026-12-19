@@ -5,6 +5,46 @@ the start of an entry, and in the file MAJOR of the repository) changes how a se
 with a management folder installs it only once the manager released it, one without asks on its screen.
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
+## Unreleased
+
+- **Sign in with a PIN, a badge or a QR card** instead of the Windows password (`SIGNIN`, `SIGNIN_DESKTOP`,
+  `SIGNIN_PASSWORD`, `BADGE_READER`; beta). The device finds whose PIN or badge it is through a key inside its TPM
+  2.0, bound to a regular start; with the certificate authority of the site each person's key is made in the TPM and
+  never leaves it, otherwise the Windows password is sealed there. Wrong PINs make the device wait, then block it
+  until the manager unblocks it. People are enrolled from the manager.
+  - A badge is 4 to 64 digits and lower case letters, a PIN 4 to 12 digits (with `badge-pin`, the badge then the
+    PIN): one rule on the device and in the manager.
+  - With a badge on a personal desktop the badge says who signs in, never the name left in the field (another
+    person's badge was refused). With `badge-pin` the PIN field never appeared after the badge.
+  - A change of Secure Boot (switched, its keys updated) leaves the key of the fingerprints unusable: the report says
+    so (`SIGNIN_FP=broken`), and the manager enrols everybody again under a new key.
+  - Unblocking a device without a lockout password of the manager no longer locks the TPM for a day.
+  - A badge reader another program holds no longer leaves a file open behind it; it is tried again later.
+- **Screens: bits per colour left to the driver** (`DISPLAY_MAX_BPC=auto`, the new default): 0.4.5 asked 8 of every
+  monitor, the drivers start at 12, so every start set the mode again and the monitor went dark until the sign-in
+  screen. 8 stays for the adapters and monitors that need it (#278).
+- **Broadcom Wi-Fi survives the security updates.** Debian's kernel updates bring a new kernel, and Broadcom's driver
+  (`wl`) stayed built for the old one: after the next restart the Wi-Fi was gone. A device whose card runs with `wl`
+  now builds it for each new kernel right after the updates (a few minutes, the compiler removed again); a start on
+  a kernel without it says so in the events. A PC without a Broadcom card no longer waits for the hardware at start.
+- **Security: the test of the management folder asks the PIN of the settings**, as saving does. It could be run
+  without the settings screen and sent the saved password of the folder, as NTLM, to any server named.
+- **Updates**: a package that waits (its hours, a major update, an answer on the screen) is unpacked once, when it
+  installs, no longer at every check every 5 minutes (flash wear); an install systemd could not start uses up no
+  attempt; a download stuck for 30 minutes gives up; the version installed is read from one place.
+- **Central settings**: a group that has only its own file of settings is applied (it waited for a common file);
+  a secret that changed is said `(hidden)` by its name only, also `WIFI_PSK_2` and the like.
+- **Saving with the PIN after a repair of the settings** keeps the changes waiting for the manager.
+- **IPv6 addresses** in `BROKER`, Wake-on-LAN and the WireGuard server: `[fd00::1]:3389` and a bare address no
+  longer lose their last part as if it were a port.
+- **Files written whole**: the DNS servers, the status file and the copies in the management folder are written
+  aside and moved in place; no line of the events is lost while the report shortens the log.
+- The sign-in screen and the Wi-Fi page set their exit code again (a typo of the sign-in work).
+- An update removes the kernel pin of the builds between 0.4.6 and 0.4.7.
+- Inside: one function each for reading `KEY=value` files, checking a signature, trusting the authorities of the
+  site, mounting a folder of the site, the account of the folder, Secure Boot, forgetting a secret, the USB id of a
+  device; the scheduled power off asks through the same window as the jobs; code nobody called removed.
+
 ## 0.4.7 (2026-12-16)
 
 - **The live USB stick starts like an installed device, and faster.** On a PC with enough memory (4 GB or more) the
