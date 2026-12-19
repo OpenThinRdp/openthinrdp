@@ -156,11 +156,16 @@ Statuto dei lavoratori): tell the users, as for the other logs of the fleet.
 
 The pages of [openthinrdp.com](https://openthinrdp.com/) count their visits in the same PostHog project,
 with a small script of our own instead of the PostHog library. It sets no cookie and stores nothing in your browser;
-each page view carries a random identifier made for it alone, and the project keeps no IP address and no place from
-it. What is counted: the page, the site you came from (such as Google or GitHub) and the link that brought you, the
+each page view carries a random identifier made for it alone, and the project keeps no IP address, only the country
+and the city PostHog finds from it. What is counted: the page, the site you came from (such as Google or GitHub) and the link that brought you, the
 language of the browser, the width of the screen and the clicks on the download buttons. When you leave a page, also
 how many seconds it was in view (a tab in the background does not count) and how far down it was read, in percent.
 Until November 2026 the website counted its visits on GoatCounter, in the same way.
+
+The form of the [stories](stories.md#tell-your-story) sends, only when you press its button, what you wrote in it
+(the story; the name, the company, how many devices and what they replace only if you filled them in) and whether you
+allow us to publish it, to the same project and in the same way. We read the stories there; one is published on the
+stories page only when you allowed it, with the name and company you wrote, and never anything else about you.
 
 ## Choosing or switching it off
 
