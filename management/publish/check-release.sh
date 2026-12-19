@@ -18,7 +18,7 @@ while getopts "v:m:i" o; do case $o in v) V=$OPTARG ;; m) M=$OPTARG ;; i) ISO=1 
 [ -n "$V$M" ] || { echo "usage: $0 [-v <version>] [-m <manager version>] [-i]"; exit 2; }
 for x in "$V" "$M"; do [ -z "$x" ] || [[ $x =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $x"; exit 2; }; done
 KEYS=$(cd "$(dirname "$0")/../../rootfs/opt/openthinrdp/keys" 2>/dev/null && pwd) || { echo "run it from the repository (rootfs/opt/openthinrdp/keys)"; exit 2; }
-SITE=https://openthinrdp.github.io
+SITE=https://openthinrdp.com
 T=$(mktemp -d) || exit 2; trap 'rm -rf "$T"' EXIT
 FAILS=0
 ok(){ echo "ok    $1"; }
