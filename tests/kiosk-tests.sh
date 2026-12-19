@@ -140,8 +140,16 @@ ok "code 1 before the desktop on a known VM waits for the VM and signs in again,
 ok "a desktop that was ready ends the wait for the VM: a drop after it reconnects at once, never as a VM not ready" 'S=$(sed -n "/^session(){/,/^}/p" $KSH); r=$(echo "$S" | grep -nxF "    shell_check && { vmwait=0; vmfails=0; }" | cut -d: -f1); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check" | cut -d: -f1); [ -n "$r" ] && [ -n "$a" ] && [ "$r" -lt "$a" ]'
 
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/secrets.sh'
-ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi)" 'grep -q "only disks on USB (an internal SATA disk is sd\* too)" /src/rootfs/opt/openthinrdp/apply.sh && grep -A1 "\$2 ~ \"^/media/\"" /src/rootfs/opt/openthinrdp/apply.sh | grep -q "usb_of_block.*|| continue"'
-ok "apply.sh unmounts only what usb-mount.sh mounted in /media (a Pi booting from USB: /boot/firmware)" 'grep -qF "awk '"'"'\$1 ~ \"^/dev/sd\" && \$2 ~ \"^/media/\"" /src/rootfs/opt/openthinrdp/apply.sh'
+# the loop of apply.sh that unmounts the storage now passed whole to Windows, run on a list of mounts of its own
+APM=$(mktemp); printf '%s\n' '/dev/sda1 /boot/efi vfat rw 0 0' '/dev/sda2 /media/internal ext4 rw 0 0' '/dev/sdb1 /media/usbhold ext4 rw 0 0' '/dev/sdc1 /media/usbkeep ext4 rw 0 0' '/dev/sdd1 /media/usbnomount ext4 rw 0 0' '/dev/mmcblk0p1 /boot/firmware vfat rw 0 0' '/dev/sde1 /mnt/other ext4 rw 0 0' > $APM
+apm_run(){ rm -f /tmp/apm.calls /tmp/apm.asked; ( usb_of_block(){ echo "$1" >> /tmp/apm.asked; [ "$1" != sda2 ] && echo "usb-$1"; }
+  usb_mount_here(){ [ "$1" != usb-sdd1 ]; }; usb_dev_id(){ echo "id-${1#/dev/}"; }; usb_redirected(){ [ "$1" = id-sdb1 ]; }
+  systemd-mount(){ echo "$*" >> /tmp/apm.calls; }
+  eval "$(sed -n "/^  awk .\$1 ~ \"\^\/dev\/sd\" \&\& \$2 ~ \"\^\/media\/\"/,/^  done\$/p" /src/rootfs/opt/openthinrdp/apply.sh | sed "s#/proc/mounts#$APM#")" ); }
+apm_run
+ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi), the ones passed whole or no longer mountable here" '[ "$(sort /tmp/apm.asked | tr "\n" " ")" = "sda2 sdb1 sdc1 sdd1 " ] && [ "$(sort /tmp/apm.calls | tr "\n" ",")" = "--umount /media/usbhold,--umount /media/usbnomount," ]'
+ok "apply.sh unmounts only what usb-mount.sh mounted in /media (a Pi booting from USB: /boot/firmware, /boot/efi and other mounts untouched)" '! grep -q "boot\|/mnt/other" /tmp/apm.calls && [ -s /tmp/apm.calls ]'
+rm -f $APM
 ok "a new device gets its name even when another setting is not valid, and the log says why" 'grep -qF "if R=\$(\"\$OTR/save-config.sh\" \"\$T\" 2>&1)" /src/rootfs/opt/openthinrdp/boot.sh && grep -qF "hostnamectl set-hostname \"\$N\"" /src/rootfs/opt/openthinrdp/boot.sh && grep -q "settings not valid" /src/rootfs/opt/openthinrdp/boot.sh'
 # the fallback really renames: an invalid setting in the device file, save-config.sh refuses, the name is set anyway
 ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "SESSION_THRESHOLD=200\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] && [ -n "$R" ]'
@@ -235,7 +243,10 @@ rm -rf $HL /tmp/ht.*
 ok "netif: route_nic names the adapter of the default route" '[ -z "$(ip -4 route show default)" ] || [ -n "$RN" ]'
 ok "netif: nic_ipv4 of that adapter is an IPv4 with prefix" '[ -z "$RN" ] || [[ $(nic_ipv4 "$RN") =~ ^[0-9]+(\.[0-9]+){3}/[0-9]+$ ]]'
 ok "netif: nic_ipv4 of a missing adapter is empty" '[ -z "$(nic_ipv4 nosuchnic0)" ]'
-ok "report: falls back to the route when the main adapter has no address" 'grep -q "IPC=\$(nic_ipv4 \"\$R\")" /opt/openthinrdp/report.sh'
+ok "report: falls back to the route when the main adapter has no address (and then names that adapter)" '( L=$(grep "^if \[ -z \"\$IPC\" \]; then R=\$(route_nic)" $OTR/report.sh); [ -n "$L" ] || exit 1
+  nic_ipv4(){ case $1 in eth1) echo 10.0.0.5 ;; esac; }; route_nic(){ echo eth1; }
+  IF=eth0; IPC=""; eval "$L"; [ "$IPC" = 10.0.0.5 ] && [ "$IF" = eth1 ] || exit 1; IF=eth0; IPC=192.168.1.9; eval "$L"; [ "$IPC" = 192.168.1.9 ] && [ "$IF" = eth0 ] || exit 1
+  route_nic(){ echo; }; IF=eth0; IPC=""; eval "$L"; [ -z "$IPC" ] && [ "$IF" = eth0 ] )'
 
 # a FreeRDP that does not read any more: data waits in its socket, and what it was doing is kept (hang_report, lib/common.sh)
 python3 -c 'import socket,time
@@ -262,7 +273,16 @@ rm -rf $CX
 ok "ui: no screen = UI_NONE, the message kept for the emergency form; ui.py failing = UI_NONE with an event, its answers as they are" '( kload; ev(){ echo "EV $*" >> /tmp/ui.ev; }; : > /tmp/ui.ev; python3(){ echo RAN >> /tmp/ui.ev; return ${PYRC:-1}; }; GREETER=0; UI_LAST=""; ui message --heading="No network" --text="Check the cable" --timeout=2; [ $? = 125 ] && [ "$UI_LAST" = "No network - Check the cable" ] && ! grep -q RAN /tmp/ui.ev && GREETER=1 && PYRC=125 && { ui message --text=x; [ $? = 125 ]; } && grep -q "EV screen message of ui.py failed (code 125)" /tmp/ui.ev && PYRC=1 && { ui question --text=x; [ $? = 1 ]; } && PYRC=30 && { ui progress; [ $? = 30 ]; } && [ "$(grep -c "^EV" /tmp/ui.ev)" = 1 ] ); r=$?; rm -f /tmp/ui.ev; [ $r = 0 ]'
 ok "kiosk: every pgrep and pkill limited to the kiosk account (-u), never another account's processes" '[ -z "$(grep -E "^[^#]*\<(pgrep|pkill)\>" $KSH | grep -v -- "-u \"\?\$UID")" ] && grep -qE "^[^#]*\<pkill\>" $KSH'
 ok "ui text helpers: plain drops the Pango tags, markup escapes & < >" '( kload; [ "$(plain "<b>Hello</b> <i>a</i> & b")" = "Hello a & b" ] && [ "$(markup "a & <b>")" = "a &amp; &lt;b&gt;" ] )'
-ok "kiosk: no desktop after the time limit, or FreeRDP stopped (state T): killed, said, not retried" 'W=$(sed -n "/^session_watch(){/,/^}/p;/^sw_[a-z_]*(){/,/^}/p" $KSH); echo "$W" | grep -qF ": > \"\$OTR_KRUN/kiosk.timeout\"" && echo "$W" | grep -qF ": > \"\$OTR_KRUN/kiosk.stopped\"" && echo "$W" | grep -qF "if [ -n \"\$fp\" ]; then kill -9 \"\$fp\" 2>/dev/null; else pkill -TERM -u \"\$UID\" -P \"\$xp\" 2>/dev/null; fi" && sed -n "/^session(){/,/^}/p" $KSH | grep -q "return 6"'
+ok "kiosk: no desktop after the time limit (FreeRDP killed, or the steps of connect stopped when it is not there yet): said, not retried" '( kload; rm -f $OTR_KRUN/kiosk.timeout /tmp/sw.ev; ev(){ echo "$*" >> /tmp/sw.ev; }
+  U=frank; ctmo=150; s3=0; st=$((EPOCHSECONDS - 10)); sleep 60 & fp=$!; sw_timeout && kill -0 $fp && [ ! -e $OTR_KRUN/kiosk.timeout ] || exit 1
+  s3=1; st=$((EPOCHSECONDS - 200)); sw_timeout && kill -0 $fp || exit 1
+  s3=0; sw_timeout; r=$?; wait $fp 2>/dev/null; w=$?; [ $r = 1 ] && [ $w = 137 ] && [ -e $OTR_KRUN/kiosk.timeout ] && grep -q "no desktop after 150 s, stopped" /tmp/sw.ev || exit 1
+  rm -f $OTR_KRUN/kiosk.timeout; bash -c "sleep 60 & wait" & xp=$!; sleep 0.3; fp=""; sw_timeout; r=$?; sleep 0.3; [ $r = 1 ] && [ -z "$(pgrep -P $xp)" ] && [ -e $OTR_KRUN/kiosk.timeout ]; ec=$?; kill $xp 2>/dev/null; rm -f $OTR_KRUN/kiosk.timeout; exit $ec )'
+ok "kiosk: FreeRDP stopped by the kernel (state T) for 10 s: killed, said, the attempt ends with an error, not retried" '( kload; rm -f $OTR_KRUN/kiosk.stopped /tmp/sw.ev /tmp/sw.hang; ev(){ echo "$*" >> /tmp/sw.ev; }; hang_report(){ echo "$1" >> /tmp/sw.hang; }
+  sleep 60 & fp=$!; sleep 0.2; stopped=7; dt=5; sw_stopped && [ $stopped = 0 ] && [ ! -e $OTR_KRUN/kiosk.stopped ] || exit 1
+  kill -STOP $fp; sleep 0.3; sw_stopped && [ $stopped = 5 ] && kill -0 $fp || exit 1
+  sw_stopped; r=$?; wait $fp 2>/dev/null; w=$?; [ $r = 1 ] && [ $w = 137 ] && [ -e $OTR_KRUN/kiosk.stopped ] && grep -q "FreeRDP stopped (state T) for 10 s, killed" /tmp/sw.ev && [ "$(cat /tmp/sw.hang)" = $fp ]; ec=$?; rm -f $OTR_KRUN/kiosk.stopped; exit $ec )'
+ok "kiosk: the attempt that ends after the time limit or with FreeRDP stopped is an error of the session (return 6), not a drop" 'sed -n "/^session(){/,/^}/p" $KSH | grep -q "return 6"'
 ok "kiosk: FreeRDP without a console (setsid, stdin /dev/null): it can never wait for an answer on tty1" 'grep -qF "setsid -w stdbuf -oL xfreerdp3 /args-from:fd:3 3< <(printf '"'"'%s'"'"' \"\$v\")" $KSH && grep -qF "< /dev/null > \"\$OTR_KRUN/kiosk.log\" 2>&1" $KSH'
 ok "kiosk: the arguments of FreeRDP through a pipe whatever their length (a here-string longer than the pipe is a file in /tmp)" '! grep -q "3<<<" $KSH && ( v=$(head -c 200000 /dev/zero | tr "\0" a); n=$(bash -c "wc -c <&3" 3< <(printf "%s" "$v")); [ "$n" = 200000 ] )'
 ok "kiosk: the signature of the sign-in screen written also when a file it looks at is missing (no update offered, no logos)" '( kload; OTR_SITE=/nonexistent/site.conf; form_sig > /dev/null )'
