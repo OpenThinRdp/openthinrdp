@@ -79,7 +79,11 @@ mkrw ""; imp
 ok "import: no machine id, even with a name from a MAC of this machine: another machine, to be safe" 'grep -q "set up live on another machine" $OTR_EVENTS && ! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf'
 rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
-ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation" 'grep -q "echo \"\$id\" > \"\$OTR_LIB/device.id\"" $OTR/persist.sh'
+ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation, only when it changed" '( PS=$(mktemp -d); mkdir -p $PS/class/dmi/id $PS/class/net/eth0/device $PS/class/net/lo; echo 11111111-2222-3333-4444-555555555555 > $PS/class/dmi/id/product_uuid; echo AA:BB:CC:00:00:01 > $PS/class/net/eth0/address; echo 00:00:00:00:00:00 > $PS/class/net/lo/address
+  OTR_LIB=$(mktemp -d); PERSIST_SYS=$PS; eval "$(sed -n "/^dev_id(){/,/printf . %s. \"\${m,,}\"; done; }/p" $OTR/persist.sh)"; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"
+  [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:01" ] || exit 1
+  touch -d @978307200 $OTR_LIB/device.id; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(stat -c %Y $OTR_LIB/device.id)" = 978307200 ] || exit 1
+  echo AA:BB:CC:00:00:02 > $PS/class/net/eth0/address; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:02" ] )'
 ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test (not run again at the second start)" 'grep -q "^    for f in /etc/openthinrdp .* /var/lib/bluetooth /var/log/openthinrdp/selftest.md; do" $OTR/persist.sh && grep -qF "[ -s \"\$OTR_LOG/selftest.md\" ] && return 0" $OTR/lib/kiosk-update.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
 # the hardware test of the first start asks for the state while the boot still makes it: the answer waits for it
 PB=$(mktemp -d); printf '#!/bin/sh\n[ -f /run/openthinrdp-persist ] && echo active || echo activating\n' > $PB/systemctl; chmod +x $PB/systemctl
