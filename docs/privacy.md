@@ -117,7 +117,7 @@ starts the first time, then once a day while it is used.
 | What | Example |
 |---|---|
 | Manager version, Windows, language of the window | `1.1.7`, `Windows Server 2025 Datacenter`, `it` |
-| How many devices it manages, in ranges | `1-5`, `6-20`, `21-100`, `more than 100` |
+| How many devices it manages: in ranges, and from manager 1.3.4 the number | `1-5`, `6-20`, `21-100`, `more than 100`; `14` |
 | The size of what it reads, as counts: hosts, VMs, clusters, domain controllers, servers, brokers, SQL replicas, iDRAC, Proxmox, vCenter, Veeam, Citrix, custom checks | `2`, `22`, `1`, `2` |
 | The pages opened and the actions used since the last send, by their fixed names, with how many times | `health: 3`, `vm.start: 1` |
 
@@ -139,8 +139,11 @@ a session.
 ## Where it goes
 
 To [PostHog](https://posthog.com/) in its European cloud (Frankfurt). The project is set to keep no IP address; each
-send carries a random identifier made for it alone, kept nowhere and taken from nothing of the device or of you, no
-person profile and no place from the address. The project sees totals and averages, such as *HP t530: 12 devices,
+send of a device carries a random identifier made for it alone, kept nowhere and taken from nothing of the device or of
+you, no person profile and no place from the address. A manager from 1.3.4 sends, every day, the same random
+identifier of its installation: made at its first send, taken from nothing of the PC or of you, kept only on that PC
+(`%LOCALAPPDATA%\OpenThinRDP\install-id`; deleted, a new one is made). It tells the project how many managers, and so
+how many sites, use OpenThinRDP and how many devices each has, never which site or where. The project sees totals and averages, such as *HP t530: 12 devices,
 sign-in 4.2 s*, never a device followed over time. Devices before 0.3.3 and managers before 1.1.7 sent fewer counts
 to GoatCounter, also without any IP address.
 
