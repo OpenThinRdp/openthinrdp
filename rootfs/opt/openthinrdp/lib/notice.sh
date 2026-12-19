@@ -1,6 +1,8 @@
 # The signed security notice: a small file the project publishes on GitHub, in the release tagged "notice" (so it can
 # change without a release), to tell the devices of a version below the one that fixes a security problem. Part of
-# auto-update.sh (check-notice), sourced by it after lib/common.sh and lib/update-fetch.sh.
+# auto-update.sh (check-notice), sourced by it after lib/common.sh and lib/update-fetch.sh. A device without a
+# management folder reads it from GitHub; a device with one never contacts GitHub for it: the manager copies the three
+# files into updates\notice\ of the folder, and the device reads them there (report.sh, while the folder is mounted).
 #   NOTICE.txt        id=<id> / severity=security / fixed_in=<version> / text_en=... (text_<lang>=... optional, English
 #                     is the fallback) / url=https://... (optional)
 #   NOTICE.txt.sig    detached OpenPGP signature, as LATEST.txt has; NOTICE.txt.mldsa its post-quantum signature
@@ -28,30 +30,44 @@ notice_publish(){
   chmod 644 "$NOTICE_RUN.new"; mv -f "$NOTICE_RUN.new" "$NOTICE_RUN"
 }
 
-# notice_check: asks GitHub (at most every 3 hours, once it answered), takes the notice only when it verifies, and
-# publishes it. Without an answer, or with a notice that does not verify, the last good one stays.
+# notice_get <name> <destination>: one file of the notice, from the management folder when notice_check was given
+# its mount point, otherwise from GitHub. Like upd_http: 0 = got it, 3 = it is not there, 1 = no answer.
+notice_get(){
+  if [ -n "$NOTICE_DIR" ]; then
+    [ -f "$NOTICE_DIR/$1" ] || return 3
+    cp "$NOTICE_DIR/$1" "$2" 2>/dev/null || return 1
+  else upd_http "$NOTICE_BASE/$1" "$2"; fi
+}
+
+# notice_check [<mount point of the management folder>]: with the folder, reads updates/notice/ in it; without, asks
+# GitHub (at most every 3 hours, once it answered) and never on a device with a management folder, which only has
+# its kept notice published again. Takes the notice only when it verifies, and publishes it. Without an answer, or
+# with a notice that does not verify, the last good one stays.
 notice_check(){
-  local repo base d rc k stamp=$OTR_LIB/update/notice-checked keys=("$OTR/keys/openthinrdp-release.asc") pq=("$OTR_PQ_PROJECT") s id fx
+  local repo d rc k stamp=$OTR_LIB/update/notice-checked keys=("$OTR/keys/openthinrdp-release.asc") pq=("$OTR_PQ_PROJECT") s id fx
+  NOTICE_DIR=""
+  if [ -n "${1:-}" ]; then NOTICE_DIR=$1/updates/notice; stamp=""
+  elif managed; then notice_publish; return 0; fi
   repo=$(cfg UPDATE_GITHUB); [ -n "$repo" ] || repo=OpenThinRdp/openthinrdp
-  base=${OTR_UPDATE_NOTICE_URL:-https://github.com/$repo/releases/download/notice}
+  NOTICE_BASE=${OTR_UPDATE_NOTICE_URL:-https://github.com/$repo/releases/download/notice}
   mkdir -p "$OTR_LIB/update"
-  if [ -z "${OTR_UPDATE_NOW-}" ] && [ -f "$stamp" ] && [ $(( $(date +%s) - $(stat -c %Y "$stamp") )) -lt 10800 ]; then notice_publish; return 0; fi
+  if [ -n "$stamp" ] && [ -z "${OTR_UPDATE_NOW-}" ] && [ -f "$stamp" ] && [ $(( $(date +%s) - $(stat -c %Y "$stamp") )) -lt 10800 ]; then notice_publish; return 0; fi
   d=$(mktemp -d)
-  upd_http "$base/NOTICE.txt" "$d/NOTICE.txt"; rc=$?
+  notice_get NOTICE.txt "$d/NOTICE.txt"; rc=$?
   case $rc in
-    3) rm -f "$NOTICE_KEPT"; touch "$stamp"; notice_publish; rm -rf "$d"; return 0 ;;     # no notice (any more)
+    3) rm -f "$NOTICE_KEPT"; [ -z "$stamp" ] || touch "$stamp"; notice_publish; rm -rf "$d"; return 0 ;;     # no notice (any more)
     0) ;;
     *) notice_publish; rm -rf "$d"; return 0 ;;                                           # no answer: tried again at the next run
   esac
-  upd_http "$base/NOTICE.txt.sig" "$d/NOTICE.txt.sig" || : > "$d/NOTICE.txt.sig"
-  for k in "${pq[@]}"; do pq_key_ok "$k" || continue; upd_http "$base/NOTICE.txt.mldsa" "$d/NOTICE.txt.mldsa" || rm -f "$d/NOTICE.txt.mldsa"; break; done
+  notice_get NOTICE.txt.sig "$d/NOTICE.txt.sig" || : > "$d/NOTICE.txt.sig"
+  for k in "${pq[@]}"; do pq_key_ok "$k" || continue; notice_get NOTICE.txt.mldsa "$d/NOTICE.txt.mldsa" || rm -f "$d/NOTICE.txt.mldsa"; break; done
   id=$(kv id "$d/NOTICE.txt"); fx=$(kv fixed_in "$d/NOTICE.txt")
   if sig_verify "$d/NOTICE.txt.sig" "$d/NOTICE.txt" "${keys[@]}" && pq_check notice "$d/NOTICE.txt" "${pq[@]}" &&
      [[ $id =~ ^[A-Za-z0-9._-]{1,40}$ ]] && [ "$(kv severity "$d/NOTICE.txt")" = security ] && [[ $fx =~ ^[0-9A-Za-z._-]{1,30}$ ]] && [ -n "$(kv text_en "$d/NOTICE.txt")" ]; then
     cp "$d/NOTICE.txt" "$NOTICE_KEPT.new" && mv -f "$NOTICE_KEPT.new" "$NOTICE_KEPT"
   else
     s=$(md5sum < "$d/NOTICE.txt" | cut -c1-32)
-    [ "$(cat "$OTR_LIB/update/bad-notice" 2>/dev/null)" = "$s" ] || { echo "$s" > "$OTR_LIB/update/bad-notice"; ev "security notice from GitHub ignored: it does not verify (signature or content)"; }
+    [ "$(cat "$OTR_LIB/update/bad-notice" 2>/dev/null)" = "$s" ] || { echo "$s" > "$OTR_LIB/update/bad-notice"; ev "security notice ignored: it does not verify (signature or content)"; }
   fi
-  touch "$stamp"; notice_publish; rm -rf "$d"
+  [ -z "$stamp" ] || touch "$stamp"; notice_publish; rm -rf "$d"
 }

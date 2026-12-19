@@ -11,8 +11,8 @@
 #           /etc/openthinrdp/update-key.asc (your own packages, built into your image or brought by an update);
 #           with UPDATE_KEY=site only the key of the site, once the device has one (the manager re-signs the
 #           releases with it), else still the project key: a device is never left without updates
-# "check-notice": run by report.sh too (every device but UPDATE_FROM=off): the signed security notice of the project,
-# lib/notice.sh. security=yes in a signed LATEST.txt: a release that installs by itself on a device without a management
+# "check-notice [folder]": run by report.sh (every device but UPDATE_FROM=off): the signed security notice of the project
+# (lib/notice.sh), from GitHub, or from updates\notice\ of the management folder when its mount point is given. security=yes in a signed LATEST.txt: a release that installs by itself on a device without a management
 # folder even when it is a major update.
 # "check <mounted folder>": run by report.sh every 5 minutes and at boot, with the folder mounted.
 # "check-github": run by report.sh too, but asks GitHub at most every 3 hours (UPDATE_GITHUB = owner/repository,
@@ -106,7 +106,7 @@ notes(){
     [ $keep = 1 ] && printf '%s\n' "$l"
   done < <(tar -xzOf "$W/$F" ./CHANGELOG.md 2>/dev/null) | sed 's/\*\*//g; s/`//g; s/^## //'
 }
-if [ "$1" = check-notice ]; then . "$OTR/lib/notice.sh"; notice_check; exit 0; fi
+if [ "$1" = check-notice ]; then . "$OTR/lib/notice.sh"; notice_check "${2:-}"; exit 0; fi
 # UPDATE_TO: latest, or the one version to have. Going back below the first version that knows this setting would
 # bring back an updater that ignores it and goes straight up again: refused.
 MIN_TO=0.2.0

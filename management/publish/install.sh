@@ -22,14 +22,17 @@ FROM=$(cat $OTR/VERSION 2>/dev/null)
 if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
   if [ ! -s /var/lib/openthinrdp/central-common.conf ] && [ -f rootfs/opt/openthinrdp/update-bridge.sh ]; then
     log "this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: installing $BRIDGE first"
+    # The updater that runs this counts the attempts (3 per version, then it stops for good), writes its count before it
+    # starts this, and on success writes THIS release as the version installed. Neither is true here: the release is
+    # not installed, and a step is not an attempt to be counted. So the count is cleared in both cases, and the end is
+    # an error even when the step worked, which leaves the version the step wrote in place.
     if bash rootfs/opt/openthinrdp/update-bridge.sh "$BRIDGE"; then
-      log "$BRIDGE installed: the next update check brings this device to the current release"; exit 0
+      rm -f /var/lib/openthinrdp/update/attempts-*
+      log "$BRIDGE installed as the step before $(cat VERSION 2>/dev/null); that follows at the next check"
+    else
+      rm -f /var/lib/openthinrdp/update/attempts-*
+      log "ERROR: $BRIDGE could not be installed, tried again at the next check"
     fi
-    # the updater that runs this counts the attempts (3 per version, then it stops for good): not for this, which is
-    # retried at every check of GitHub until it works
-    sleep 5     # the updater writes its count just after starting this: afterwards
-    rm -f /var/lib/openthinrdp/update/attempts-*
-    log "ERROR: $BRIDGE could not be installed, tried again at the next check"
     exit 1
   fi
   log "ERROR: this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: install $BRIDGE first (UPDATE_TO=$BRIDGE), then this one"

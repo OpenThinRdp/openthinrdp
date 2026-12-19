@@ -6,6 +6,8 @@
 # management folder; it uses the libraries of the package, the device's own may be too old.
 #   update-bridge.sh <version>
 # 0 = that version is installed; anything else = it is not, the device is as it was.
+# Writes the version installed into $OTR_LIB/update-version itself: the updater that started the install of the release
+# would write the release there, which is not what is installed.
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/common.sh"
 . "$HERE/lib/apt.sh"
@@ -39,7 +41,7 @@ get "$F" || fail "download of $F failed"
 mkdir "$W/pkg"; tar -xzf "$W/$F" -C "$W/pkg" || fail "$F cannot be unpacked"
 rm -f "$W/$F"
 ( cd "$W/pkg" && timeout 1500 bash ./install.sh ) || fail "its install.sh failed (code $?)"
-echo "$V" > "$UPD/update-version"
+echo "$V" > "$OTR_LIB/update-version"     # the version installed, as the updater of the device reads it
 rm -f "$UPD/github-checked"     # the check that follows, with the code of $V, is not held back for 3 hours
 ev "software update $V installed, as the step before a newer release"
 rm -rf "$W"

@@ -321,6 +321,8 @@ else
       mv -f "$OTR_LIB/sessions-elsewhere.new" "$OTR_LIB/sessions-elsewhere"
     # signed updates in updates\ (copied now, while the folder is mounted; the install runs in the background)
     [ "$(cfg UPDATE_FROM)" = share ] && "$OTR/auto-update.sh" check "$MNT"
+    # the signed security notice, copied into updates\notice\ by the manager (a device with a folder never asks GitHub)
+    [ "$(cfg UPDATE_FROM)" = off ] || "$OTR/auto-update.sh" check-notice "$MNT"
     umount "$MNT"
   else
     echo "$(date '+%F %T') ERROR: management folder $SHARE not reachable" >> "$LOG"
@@ -331,8 +333,8 @@ case "$(cfg UPDATE_FROM)" in
   github) "$OTR/auto-update.sh" check-github ;;
   off)    mkdir -p "$OTR_LIB/update"; echo "software updates off (UPDATE_FROM=off)" > "$OTR_LIB/update/status" ;;
 esac
-# the signed security notice of the project (lib/notice.sh), also on a device with a management folder: GitHub is read
-# for this alone. Not where the updates are off.
+# the signed security notice of the project (lib/notice.sh): from GitHub on a device without a management folder (which
+# only publishes again the notice it has when it has one), not where the updates are off. The folder's own is read above.
 [ "$(cfg UPDATE_FROM)" = off ] || "$OTR/auto-update.sh" check-notice
 # The anonymous counts in a unit of their own: this script runs as a oneshot service, and when it ends systemd stops
 # every process it started (KillMode=control-group), so counts started in the background never got out, on any
