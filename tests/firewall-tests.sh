@@ -1,4 +1,4 @@
-# The firewall of the device (firewall.nft, openthinrdp-firewall.service, 0.4.5). Sourced by run-tests.sh (ok, $OTR).
+# The firewall of the device (firewall.nft, openthinrdp-firewall.service). Sourced by run-tests.sh (ok, $OTR).
 # The rules are loaded for real into the network of the test container, its own: the container needs
 # --cap-add NET_ADMIN (without it nft cannot read the kernel's tables, and the first test fails saying so).
 FWR=$OTR/firewall.nft
@@ -11,5 +11,6 @@ ok "firewall: in, nothing but SSH, ping, the network's own messages and the answ
 ok "firewall: the rules of others left alone (no flush of the whole ruleset)" '! grep -qE "^[[:space:]]*flush ruleset" $FWR && nft add table inet other && nft -f $FWR && nft list tables | grep -q "inet other" && nft delete table inet other'
 ok "firewall: the service loads this file before the network, reloads it, and its stop removes the table" 'U=/etc/systemd/system/openthinrdp-firewall.service && grep -qx "ExecStart=/usr/sbin/nft -f /opt/openthinrdp/firewall.nft" $U && grep -qx "ExecReload=/usr/sbin/nft -f /opt/openthinrdp/firewall.nft" $U && grep -qx "ExecStop=/usr/sbin/nft delete table inet openthinrdp" $U && grep -q "^Before=network-pre.target" $U && grep -qx "WantedBy=sysinit.target" $U'
 ok "firewall: on in the image and after an update (units.sh), loaded at once by the update, nftables in the package list" '( . $OTR/lib/units.sh; echo $OTR_UNITS_ON ) | grep -qw openthinrdp-firewall.service && grep -q "^systemctl reload-or-restart openthinrdp-firewall.service" /src/management/publish/install.sh && pkg_list amd64 /src/image/lb/packages.list | grep -qx nftables && pkg_list arm64 /src/image/lb/packages.list | grep -qx nftables'
-ok "firewall: the self test says when it is off" 'grep -q "r WARN \"Firewall\" \"off" $OTR/selftest.sh'
+FWL=$(grep 'systemctl is-active -q openthinrdp-firewall.service' $OTR/selftest.sh)
+ok "firewall: the self test says when it is off, and when it is on" '[ -n "$FWL" ] && [ "$( r(){ echo "$1|$2"; }; systemctl(){ return 3; }; eval "$FWL" )" = "WARN|Firewall" ] && [ "$( r(){ echo "$1|$2"; }; systemctl(){ return 0; }; eval "$FWL" )" = "OK|Firewall" ]'
 nft delete table inet openthinrdp 2>/dev/null; rm -f /tmp/fw.err
