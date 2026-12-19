@@ -52,7 +52,7 @@ ok "anonymous data: the hardware test by the names of its failed checks, sound o
 # sound cards by their PCI ids and drivers, the kernel; nothing of the network or the device that identifies it
 SPW=$($OTR/stats.sh --print | grep "^otr_hardware")
 ok "anonymous data: the hardware report (otr_hardware) of the test, by check names, PCI ids and the kernel; no address" 'printf "%s\n" "$SPW" | grep -qx "otr_hardware t_ip_address=FAIL" && printf "%s\n" "$SPW" | grep -qx "otr_hardware t_sound=WARN" && printf "%s\n" "$SPW" | grep -q "^otr_hardware kernel=" && ! printf "%s\n" "$SPW" | grep -qE "192\.0\.2|([0-9a-f]{2}:){5}"'
-ok "anonymous data: the hardware report is sent with every level but off, and not again once sent" '[ -n "$(OTR_STATS_ANON=errors $OTR/stats.sh --print | grep "^otr_hardware")" ] && [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ] && grep -qF "touch -d \"@\$NOW\" \"\$HSTAMP\"" $OTR/stats.sh'
+ok "anonymous data: the hardware report is sent with every level but off, and not again once sent" '[ -n "$(OTR_STATS_ANON=errors $OTR/stats.sh --print | grep "^otr_hardware")" ] && [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ] && grep -qF "stamp_set \"\$HSTAMP\"" $OTR/stats.sh'
 if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
 # the files a driver only tries before the one it has are not missing (the statistics of 0.4.3-0.4.4: an HP ZBook with
 # its sound working, every iwlwifi device); the ones it has no fallback for still are
@@ -142,6 +142,38 @@ assert b[\"api_key\"].startswith(\"phc_\") and e[\"event\"] == \"otr_week\"
 assert re.fullmatch(r\"[0-9a-f-]{36}\", e[\"distinct_id\"])
 assert p[\"\$process_person_profile\"] is False and \"\$geoip_disable\" not in p and isinstance(p[\"ram_gb\"], int)
 " "$SB/sent"'
+# the anonymous id of the device: made at the first send, the same in every send after, gone when the data are turned off
+dids(){ python3 -c 'import json, sys; print(" ".join(json.loads(l)["batch"][0]["distinct_id"] for l in open(sys.argv[1])))' "$SB/sent"; }
+AF=/var/lib/openthinrdp/anon-id
+ok "anonymous data: the id of a send is the one kept on the device, a random UUID, made at the first send and not from anything of the hardware" '[ "$(dids)" = "$(cat $AF)" ] && [[ $(cat $AF) =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]]'
+ID1=$(cat $AF); rm -f /var/lib/openthinrdp/stats-sent; : > "$SB/sent"; OTR_STATS_URL=$GU $OTR/stats.sh
+ok "anonymous data: the next send, days later, has the same id (a device can be followed over time)" '[ "$(dids)" = "$ID1" ] && [ "$(cat $AF)" = "$ID1" ]'
+rm -f /var/lib/openthinrdp/stats-sent; printf 'ANON_STATS=off\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh
+ok "anonymous data: turning them off deletes the id" '[ ! -e $AF ] && [ ! -e /run/openthinrdp/stats/anon-id ]'
+printf 'ANON_STATS=full\n' > $OTR_CONF; : > "$SB/sent"; OTR_STATS_URL=$GU $OTR/stats.sh
+ok "anonymous data: turned on again, the device has a new id" '[ -n "$(dids)" ] && [ "$(dids)" = "$(cat $AF)" ] && [ "$(cat $AF)" != "$ID1" ]'
+# the disk does not take the stamps (full: touch cannot create a missing file): the same data must not go again at every report
+unwritable(){ for f; do rm -f "$f"; ln -s /proc/no-such-dir/stamp "$f"; done; }
+writable(){ for f; do rm -f "$f"; done; rm -rf /run/openthinrdp/stats; }
+SL=/var/lib/openthinrdp; writable $SL/stats-sent $SL/stats-version $SL/stats-errors-sent $SL/stats-errors-checked
+unwritable $SL/stats-sent $SL/stats-version; : > "$SB/sent"; OTR_STATS_URL=$GU $OTR/stats.sh; n1=$(sent); OTR_STATS_URL=$GU $OTR/stats.sh; OTR_STATS_URL=$GU $OTR/stats.sh
+ok "anonymous data: stamps the disk does not take are kept in memory: the week goes once, not at every report" '[ "$n1" = 1 ] && [ "$(sent)" = 1 ] && [ -f /run/openthinrdp/stats/stats-sent ] && [ "$(cat /run/openthinrdp/stats/stats-version)" = "$(cat $OTR/VERSION)" ]'
+writable $SL/stats-sent $SL/stats-version; OTR_STATS_URL=$GU $OTR/stats.sh
+ok "anonymous data: the disk taking the stamps again, the copy in memory goes" '[ -f $SL/stats-sent ] && [ ! -e /run/openthinrdp/stats/stats-sent ]'
+printf 'ANON_STATS=errors\n' > $OTR_CONF; n=$(date '+%Y-%m-%d %H:%M:%S')
+echo "$n watchdog: FreeRDP connected but no longer reading for 60 s (5 bytes waiting), killed (session-hang.log)" > $OTR_EVENTS
+writable $SL/stats-errors-sent $SL/stats-errors-checked; touch -d '1 hour ago' $SL/stats-sent; unwritable $SL/stats-errors-sent; : > "$SB/sent"
+OTR_STATS_URL=$GU $OTR/stats.sh; n1=$(sent); echo "$n watchdog: FreeRDP connected but no longer reading for 60 s (9 bytes waiting), killed" >> $OTR_EVENTS
+rm -f $SL/stats-errors-checked; OTR_STATS_URL=$GU $OTR/stats.sh; rm -f $SL/stats-errors-checked; OTR_STATS_URL=$GU $OTR/stats.sh
+ok "anonymous data: the errors are not sent again every few minutes when their stamp cannot be written" '[ "$n1" = 1 ] && [ "$(sent)" = 1 ] && [ -f /run/openthinrdp/stats/stats-errors-sent ]'
+writable $SL/stats-errors-sent $SL/stats-errors-checked; : > $OTR_EVENTS
+# the disk full is said in the errors, once a day, with nothing else; a disk with room says nothing
+DS=$(mktemp -d); mkdir $DS/full $DS/room
+for k in full:4 room:90000000; do printf '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted on"\necho "/dev/x 100000000 1000 %s 1%% /"\n' "${k#*:}" > $DS/${k%:*}/df; chmod +x $DS/${k%:*}/df; done
+SPD=$(PATH=$DS/full:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print); SPG=$(PATH=$DS/room:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print)
+touch $SL/stats-errors-sent; SPR=$(PATH=$DS/full:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print); rm -f $SL/stats-errors-sent
+ok "anonymous data: a full disk is one property of the errors (disk_full=yes), once a day, with no counts or details; a disk with room says nothing" 'printf "%s\n" "$SPD" | grep -qx "otr_errors disk_full=yes" && ! printf "%s\n" "$SPD" | grep -q "^otr_errors \(e_\|detail\)" && [ -z "$SPG" ] && [ -z "$SPR" ]'
+rm -rf $DS; : > $OTR_CONF
 rm -f /var/lib/openthinrdp/stats-sent; : > "$SB/sent"; printf 'ANON_STATS=errors\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data, errors only: a week with no problem sends nothing and counts as checked" '[ "$(sent)" = 0 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
 # a new device: its first data with its own setting, before the central settings (ANON_STATS=off there) are applied

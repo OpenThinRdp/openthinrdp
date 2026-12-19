@@ -17,16 +17,21 @@
 #   shutdown, the checks of the hardware test that failed, firmware missing), with the exit code of FreeRDP, the name
 #   of the program, of the check or of the firmware file.
 # Never: the name of the device, its addresses (IP, MAC), users, domain, servers, settings or anything typed.
-# Sent to PostHog in the EU (Frankfurt): each send has a random id made for it alone, no person profile, no place
-# from the address; the project keeps no IP address. The project sees totals, never a device over time.
+# Sent to PostHog in the EU (Frankfurt): no person profile, no place from the address; the project keeps no IP address.
+# Every event carries the anonymous id of the device: a random number made on the device at its first send and kept in
+# $OTR_LIB/anon-id, nothing derived from the hardware, a name or an address. It lets the project follow a device over
+# time (does a fix help the device that had the problem?) and nothing more. Turning the data off deletes it, so turning
+# them on again gives a new one; a live system that keeps nothing makes a new one at every start.
 #   stats.sh          send when due
 #   stats.sh --print  print what would be sent ("event key=value", one per line), send nothing
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/netif.sh"
+. "$OTR/lib/apt.sh"
 URL=${OTR_STATS_URL:-https://eu.i.posthog.com/batch/}
 # the project key of PostHog: public, it can only send
 KEY=phc_BEG5o8qxzJmJpuRfKbA9EZ6TvTy35NeDUFGWfbQx2cFx
 STAMP=$OTR_LIB/stats-sent
+ANONID=$OTR_LIB/anon-id
 
 # printable, short, no line breaks: a value as it is sent
 clean(){ printf '%s' "$1" | tr -c 'A-Za-z0-9 ._()+-' ' ' | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-60; }
@@ -54,12 +59,12 @@ base(){
 # the environment and what is used (full)
 environment(){
   local e=otr_week w mons=0 maxw=0 c x res dev
-  p $e first "$([ -f "$STAMP" ] && echo no || echo yes)"
+  p $e first "$(stamp_has "$STAMP" && echo no || echo yes)"
   p $e wifi_adapter "$(yn test -n "$(wifi_nics | head -1)")"
   # how many Wi-Fi networks it knows (0.3.6): a number, never a name
   p $e wifi_networks "$( ( . "$OTR/lib/secrets.sh"; . "$OTR/lib/eap.sh"; { cfg WIFI_SSID; for n in 2 3 4; do cfg WIFI_SSID_$n; done; wifi_known_names; } 2>/dev/null | grep -c . ) )"
   p $e tpm "$(yn test -e /dev/tpmrm0 -o -e /dev/tpm0)"
-  p $e managed "$(yn test -n "$(cfg MGMT_SHARE)" -o -s "$OTR_LIB/share-from-domain")"
+  p $e managed "$(yn test -n "$(cfg MGMT_SHARE)")"
   x=$(setup_kind); p $e setup "${x:-unset}"
   if [ -z "$(cfg BROKER)" ]; then x=none; elif [ -n "$(cfg LOAD_BALANCE_INFO)" ]; then x=broker; else x=pc; fi; p $e target "$x"
   p $e gateway "$(yn test -n "$(cfg RDP_GATEWAY)")"
@@ -170,10 +175,12 @@ problems(){
 # what went wrong since $1: counts per kind, and each kind with its code or name (nothing when nothing went wrong)
 errors(){
   local t a b
-  problems "$1" | awk '{k[$1]++; if ($2 != "") c[$1 " " $2] = 1} END {for (i in k) print "K", k[i], i; for (i in c) print "C", i}' |
-  while read -r t a b; do
-    if [ "$t" = K ]; then p otr_errors "e_${b//-/_}" "$a"; else p otr_errors detail "$a $b"; fi
-  done | sort
+  { problems "$1" | awk '{k[$1]++; if ($2 != "") c[$1 " " $2] = 1} END {for (i in k) print "K", k[i], i; for (i in c) print "C", i}' |
+    while read -r t a b; do
+      if [ "$t" = K ]; then p otr_errors "e_${b//-/_}" "$a"; else p otr_errors detail "$a $b"; fi
+    done | sort
+    # the disk is full (lib/apt.sh): nothing can be written, which is why a device may repeat itself; once a day at most
+    disk_room 0 || [ $(( NOW - $(mt "$ESTAMP") )) -lt 86400 ] || p otr_errors disk_full yes; }
 }
 
 # When (0.3.6): what went wrong at once (the first error sent at the next report, which starts at every new event; more
@@ -184,7 +191,21 @@ VSTAMP=$OTR_LIB/stats-version        # the version of the last week sent
 CHECKED=$OTR_LIB/stats-errors-checked
 FSTAMP=$OTR_LIB/stats-first-connection
 NOW=$(date +%s); VER=$(cat "$OTR/VERSION" 2>/dev/null)
-mt(){ stat -c %Y "$1" 2>/dev/null || echo 0; }
+# The stamps are files whose time is the information (what was sent, up to when). On a full disk touch cannot create one
+# that is missing, and a short text cannot be written: the same counts were then sent again at every report. stamp_set
+# checks that the stamp really moved and keeps it in memory ($RUNST) when it did not; whatever reads a stamp takes the
+# newer of the two, and the copy in memory goes as soon as the disk takes the stamp again.
+RUNST=/run/openthinrdp/stats
+mt(){ local a b; a=$(stat -L -c %Y "$1" 2>/dev/null || echo 0); b=$(stat -L -c %Y "$RUNST/${1##*/}" 2>/dev/null || echo 0); echo $(( a > b ? a : b )); }
+stamp_has(){ [ -f "$1" ] || [ -f "$RUNST/${1##*/}" ]; }
+# stamp_text FILE: the text of the newer of the two copies
+stamp_text(){ local r=$RUNST/${1##*/}
+  if [ -f "$r" ] && [ "$(stat -L -c %Y "$r")" -gt "$(stat -L -c %Y "$1" 2>/dev/null || echo 0)" ]; then cat "$r"; else cat "$1" 2>/dev/null; fi; }
+# stamp_set FILE [TEXT]: FILE (with TEXT in it) dated now
+stamp_set(){ local f=$1 r=$RUNST/${1##*/}
+  { [ $# -lt 2 ] || printf '%s\n' "$2" > "$f"; } 2>/dev/null && touch -d "@$NOW" "$f" 2>/dev/null &&
+    [ "$(stat -L -c %Y "$f" 2>/dev/null)" = "$NOW" ] && { rm -f "$r"; return 0; }
+  mkdir -p "$RUNST" && { [ $# -lt 2 ] || printf '%s\n' "$2" > "$r"; } && touch -d "@$NOW" "$r"; }
 
 # The first desktop of this device ("otr_first", 0.3.7, full and errors): once, with how it got there: the minutes from
 # the start of its event log (its first start) to that desktop, the attempts that failed before it, the help to connect
@@ -193,7 +214,7 @@ mt(){ stat -c %Y "$1" 2>/dev/null || echo 0; }
 # is newer than that session) is only marked, nothing is sent. The live system without saved settings starts anew at
 # every start, both counts with it.
 first_connection(){ local r a t0 t1 n h
-  [ -f "$FSTAMP" ] && return 0
+  stamp_has "$FSTAMP" && return 0
   r=$(awk -v inst="$(date -d "@$(mt "$OTR/VERSION")" '+%Y-%m-%d %H:%M:%S')" '
     NR == 1 { t0 = substr($0, 1, 19) }
     / attempt [0-9]+ for .* failed after / { n++ }
@@ -202,7 +223,7 @@ first_connection(){ local r a t0 t1 n h
     END { if (t1 != "") print (t1 < inst ? "old" : "new") "|" t0 "|" t1 "|" n + 0 "|" (h == "" ? "none" : h) }' "$OTR_EVENTS" 2>/dev/null)
   [ -n "$r" ] || return 0
   IFS='|' read -r a t0 t1 n h <<< "$r"
-  [ "$a" = old ] && { [ -n "$PRINTING" ] || touch "$FSTAMP"; return 0; }
+  [ "$a" = old ] && { [ -n "$PRINTING" ] || stamp_set "$FSTAMP"; return 0; }
   p otr_first minutes "$(( ( $(date -d "$t1" +%s) - $(date -d "$t0" +%s) ) / 60 ))"
   p otr_first failed_attempts "$n"; p otr_first help "$h"
   p otr_first setup "$(setup_kind)"
@@ -227,8 +248,8 @@ hardware(){ local d c cl v dv drv k r n=0
   p otr_hardware kernel "$(uname -r | cut -d- -f1)"
 }
 # since the week sent last; the first time, the week before
-week_since(){ if [ -f "$STAMP" ]; then mt "$STAMP"; else echo $(( NOW - 604800 )); fi; }
-week_due(){ [ ! -f "$STAMP" ] || [ $(( NOW - $(mt "$STAMP") )) -ge 604800 ] || [ "$(cat "$VSTAMP" 2>/dev/null)" != "$VER" ]; }
+week_since(){ if stamp_has "$STAMP"; then mt "$STAMP"; else echo $(( NOW - 604800 )); fi; }
+week_due(){ ! stamp_has "$STAMP" || [ $(( NOW - $(mt "$STAMP") )) -ge 604800 ] || [ "$(stamp_text "$VSTAMP")" != "$VER" ]; }
 
 # everything due at level $1: the week (full, when $2 is 1), and what went wrong since $3 (full and errors, only when
 # something did). The count of problems of the week covers the whole week, the errors only what was not sent yet.
@@ -246,12 +267,23 @@ all(){
   if [ -n "$e" ] && [ "$1" != off ]; then base otr_errors; printf '%s\n' "$e"; fi
 }
 
+# the anonymous id of the device (see the top): made at the first send. Kept in memory ($RUNST) when the disk does not
+# take it, so the device keeps one id while it runs
+anon_id(){ local i f r=$RUNST/anon-id
+  for f in "$ANONID" "$r"; do i=$(cat "$f" 2>/dev/null); [[ $i =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] && { echo "$i"; return; }; done
+  i=$(cat /proc/sys/kernel/random/uuid)
+  if ! { printf '%s\n' "$i" > "$ANONID.new" && mv -f "$ANONID.new" "$ANONID"; } 2>/dev/null; then
+    rm -f "$ANONID.new"; mkdir -p "$RUNST" && printf '%s\n' "$i" > "$r"
+  fi
+  echo "$i"; }
+
 LEVEL=$(anon_level "${OTR_STATS_ANON:-}")
 # a feature in beta on this device (the sign-in with a PIN, a badge or a QR card): full, whatever ANON_STATS says, while
 # it is on, to help the project find what goes wrong with it (docs/privacy.md); off again, the choice made holds
 case "$(cfg SIGNIN)" in ""|password) ;; *) LEVEL=full ;; esac
 if [ "${1:-}" = --print ]; then PRINTING=1; all "$LEVEL" 1 "$(week_since)" | awk -F'\t' '{print $1 " " $2 "=" $3}'; exit 0; fi
-[ "$LEVEL" = off ] && exit 0
+# data off: the anonymous id goes, so turning them on again starts from a new one
+[ "$LEVEL" = off ] && { rm -f "$ANONID" "$ANONID.new" "$RUNST/anon-id"; exit 0; }
 # one send at a time (report.sh starts this every 5 minutes and at every new event)
 exec 9> "$OTR_LIB/stats.lock"; flock -n 9 || exit 0
 WEEK=""; week_due && WEEK=1
@@ -266,16 +298,17 @@ if [ -z "$WEEK" ]; then
 fi
 D=$(all "$LEVEL" "$WEEK" "$ES")
 # nothing to send (errors only, or nothing went wrong): the week is checked
-if [ -z "$D" ]; then [ -n "$WEEK" ] && { touch -d "@$NOW" "$STAMP"; echo "$VER" > "$VSTAMP"; }; exit 0; fi
+if [ -z "$D" ]; then [ -n "$WEEK" ] && { stamp_set "$STAMP"; stamp_set "$VSTAMP" "$VER"; }; exit 0; fi
 SENT_E=""; printf '%s\n' "$D" | grep -q "^otr_errors" && SENT_E=1
 SENT_F=""; printf '%s\n' "$D" | grep -q "^otr_first" && SENT_F=1
 SENT_H=""; printf '%s\n' "$D" | grep -q "^otr_hardware" && SENT_H=1
+AID=$(anon_id)
 # python3 is in the image, curl is not. One request with every event: sent when PostHog answers 200, else tried again
 # at the next report
 if printf '%s\n' "$D" | python3 -c '
-import json, sys, uuid, datetime, urllib.request
+import json, sys, datetime, urllib.request
 url, key = sys.argv[1], sys.argv[2]
-sid = str(uuid.uuid4())   # this send only: never kept, taken from nothing of the device
+sid = sys.argv[3]   # the anonymous id of the device, a random number made on it
 now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 ev = {}
 for line in sys.stdin.read().splitlines():
@@ -296,11 +329,11 @@ try:
     with urllib.request.urlopen(req, timeout=15) as r:
         sys.exit(0 if r.status == 200 else 1)
 except Exception:
-    sys.exit(1)' "$URL" "$KEY" 2>/dev/null; then
-  [ -n "$WEEK" ] && { touch -d "@$NOW" "$STAMP"; echo "$VER" > "$VSTAMP"; }
-  [ -n "$SENT_E" ] && touch -d "@$NOW" "$ESTAMP"
-  [ -n "$SENT_F" ] && touch "$FSTAMP"
-  [ -n "$SENT_H" ] && touch -d "@$NOW" "$HSTAMP"
+    sys.exit(1)' "$URL" "$KEY" "$AID" 2>/dev/null; then
+  [ -n "$WEEK" ] && { stamp_set "$STAMP"; stamp_set "$VSTAMP" "$VER"; }
+  [ -n "$SENT_E" ] && stamp_set "$ESTAMP"
+  [ -n "$SENT_F" ] && stamp_set "$FSTAMP"
+  [ -n "$SENT_H" ] && stamp_set "$HSTAMP"
 else
   rm -f "$CHECKED"     # not sent (no internet): tried again at the next report
 fi
