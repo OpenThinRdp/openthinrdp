@@ -3766,6 +3766,7 @@ SetChangedTip = 不是默认值
 RowOwnedBy = 在“{0}”中更改
 SetAlsoFrom = 也可在此更改：{0}
 WebSearchDevices = 搜索设备、用户、IP
+WebUnsaved = 有新数据：页面会等到你保存或按 F5（未保存的更改将会丢失）。
 Dash30d = 30 天
 WebHcChecks = 检查（{0}）
 WebHcFacts = 事实

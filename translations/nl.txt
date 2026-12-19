@@ -3766,6 +3766,7 @@ SetChangedTip = niet de standaardwaarde
 RowOwnedBy = Wordt gewijzigd in {0}
 SetAlsoFrom = Ook te wijzigen via: {0}
 WebSearchDevices = Search device, user, IP
+WebUnsaved = Er zijn nieuwe gegevens: de pagina wacht tot u opslaat of op F5 drukt (niet-opgeslagen wijzigingen zouden verloren gaan).
 Dash30d = 30 days
 WebHcChecks = Checks ({0})
 WebHcFacts = Facts
