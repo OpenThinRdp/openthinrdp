@@ -90,6 +90,11 @@ CONNECT_ANYWAY = Connect anyway
 TAKEN = <b>Session opened elsewhere</b>\n\nThe session of <b>%s</b> was opened from another device, or disconnected on the server.\nThis device switches off in 30 seconds.
 BACK_LOGIN = Back to sign-in
 LIVE_UNSAVED = This USB stick cannot keep the settings: they are lost at power off. To keep them, write the ISO to the stick with Rufus (DD mode), balenaEtcher or dd, not with Ventoy.
+NOTICE_T = Security notice
+NOTICE_UPDATE = Update now
+NOTICE_LATER = Not now
+NOTICE_MANAGED = Your administrator updates this device from the manager.
+LIVE_OLD = This stick runs %s, and %s is out. Write the stick again with OpenThinRDP Assistant (openthinrdp.com).
 LIVE_SAVING_T = Switching off
 LIVE_SAVING = Saving the settings on the USB stick. Do not remove it until the screen goes dark.
 RESUME_HERE = Resume here
@@ -460,7 +465,7 @@ FIRST_SITE_T = Reading the settings of the site
 FIRST_SITE = One moment: the stick names a management folder and its settings are coming now.
 ANON_NOTICE_T = Anonymous data on
 ANON_NOTICE = They help improve OpenThinRDP. To change them: Settings
-H_ANON = Full: once a week the model, processor, memory and versions, how the device is set up and used, how fast it signs in; what went wrong as soon as it happens. Errors only: only what went wrong, as soon as it happens. Off: nothing. Never names, addresses, users, servers or anything typed. The full list: openthinrdp.com/privacy.html
+H_ANON = Full: once a week the model, processor, memory and versions, how the device is set up and used, how fast it signs in; what went wrong as soon as it happens. Errors only: only what went wrong, as soon as it happens. Off: nothing. Never names, addresses, users, servers or anything typed. Each device has a random number made on it, nothing from the hardware, the names or the addresses, so the project can follow a device over time; Off deletes it. The full list: openthinrdp.com/privacy.html
 STATS_FULL = Full
 STATS_ERRORS = Errors only
 STATS_OFF = Off
@@ -849,7 +854,7 @@ Help_SSH = Remote administration: login as otradmin only with the keys of the SS
 Help_REMOTE_SCREEN = on = the Remote screen button can show and use the screen of the device (over SSH, with a notice on the device); off = never. Needs SSH = on.
 Label_SSH_PQ_ONLY = SSH post-quantum only
 Help_SSH_PQ_ONLY = on = the device takes SSH only with a post-quantum key exchange (ML-KEM); off = also classic. Turn it on only when this manager uses OpenSSH 10 (Settings > Security): with the ssh.exe of Windows the devices could not be reached any more.
-Help_ANON_STATS = full (default) = once a week the device sends anonymous data to the OpenThinRDP project: what it is (version, model, processor, memory, FreeRDP), how it is set up and used (domain or not, VPN, screens, sessions) and how fast it runs, and what went wrong. errors = only in a week when something went wrong. off = nothing. Never names, addresses, users or servers. A new device asks at its first start; a value here decides for it. Since 0.3.3 (before: on/off).
+Help_ANON_STATS = full (default) = once a week the device sends anonymous data to the OpenThinRDP project: what it is (version, model, processor, memory, FreeRDP), how it is set up and used (domain or not, VPN, screens, sessions) and how fast it runs, and what went wrong. errors = only in a week when something went wrong. off = nothing. Never names, addresses, users or servers. Every send carries a random number made on the device and kept there, nothing from the hardware, the names or the addresses, so the project can follow a device over time; off deletes it. A new device asks at its first start; a value here decides for it. Since 0.3.3 (before: on/off).
 Help_WEB_BUTTON = none = no button; app = web address as an app window, only allowed sites; browser = free browsing, web address as home page; kiosk = kiosk page full screen at power on (5 s to stop it from the login form).
 Label_WEB_LABEL = Web button label
 Help_WEB_LABEL = Text of the button. No angle brackets, &, |, quotes, dollar or backslash.
@@ -2554,26 +2559,19 @@ WarnTextIgnored = Keys the devices ignore in this file: {0}
 SavedText = Saved {0} - the devices apply it within 5 minutes.
 FolderBlock = Management folder
 FolderNote = This manager works on {0}.
-BtnFolderDomain = Name it in the domain
 BtnFolderMove = Move the folder...
 BtnFolderSwitch = Open another folder...
 FolderSwitchAsk = The manager opens again on {0}, without asking the access again. That folder then opens by itself at every start.
-FolderNoAccount = No account of the devices in the common settings (MGMT_USER): set it there first, the domain names the folder for that account.
-FolderNoDomain = This computer is not in a domain: the folder cannot be named there.
-FolderDomainIs = Named in the domain for {0}: {1}. A device with that account and no folder of its own finds it by itself, and follows it when it moves.
-FolderDomainNone = Not named in the domain for {0} yet: with Name it in the domain, a new device needs only domain, account and password.
-FolderDomainAsk = Write {0}={1} into {2}?{3}Every device signed in with {0} and without a folder of its own then reports there. Writing NETLOGON needs a domain administrator.
-FolderDomainFailed = Not written: {0}
-FolderDomainDone = The folder is named in the domain for {0}.
 FolderMoveAsk = New management folder (a network path, \\server\share\folder). Everything in {0} is copied there.
 FolderMoveConfirm = Move the management folder from {0} to {1}? Everything is copied; every device moves at its next report (those switched off when they start), and this manager works on the new folder. The old folder stays: remove it when no device reports there any more.
 FolderMoveBadPath = The folder must be a network path: \\server\share\folder.
 FolderMoveSame = That is already the management folder.
 FolderMoveLocal = The manager is working on the local copy: open the real folder to move it.
 FolderMoveFailed = Not moved: {0}
+FolderMoveCancelled = The copy was stopped before it ended: the management folder was not moved. What was already copied can stay, a new move starts again.
+FolderMoveTooLong = The copy took longer than {0} minutes and was stopped: the management folder was not moved. Check that the network share answers, then try again.
 FolderMoveCopied = Copied: {0} -> {1}.
 FolderMoveConf = MGMT_SHARE points to the new folder in both copies: the devices with a folder of their own move at their next report.
-FolderMoveDomain = Named in the domain for {0}: the devices on the domain follow too.
 FolderMoveAfter = Leave the old folder until every device reports in the new one (Devices page).
 PermFixAsk = Correct the permissions of {0} now? It gets read on the folder and below and modify on status\ only; write rights it has of its own elsewhere become read. Rights through groups (Everyone, Domain Users...) are not touched: remove them by hand if nobody needs them.
 PermFixNoWrite = write rights of the account removed on {0}
@@ -2741,6 +2739,7 @@ AccAclAsk = These rights go on the management folder (NTFS, icacls /grant):
   | Rights given by other groups stay as they are (Check permissions shows them). Apply?
 AccAclDone = Rights set on the management folder.
 AccAclFailed = Some rights could not be set:`r`n{0}
+AccAclBadName = {0}: not a valid account name, skipped.
 BtnCustomSign = Sign
 CustomSignTitle = Sign a custom check
 CustomSignNoKey = The vault has no key of this site: create one in Updates > Key that signs the updates, then sign the custom checks.
@@ -3028,6 +3027,25 @@ DashCsvFull = CSV full in ~{0} days
 DashLook = To look at
 DashWorstFirst = the worst first
 DashNothing = Nothing to look at: every check is OK.
+RecTitle = Recommended
+RecSub = only what applies to this site
+RecNone = Nothing to recommend: the settings of the site are as they should be.
+RecCertTitle = Verify the RDP certificates
+RecCertText = {0} accept any RDP server certificate (RDP_CERT=ignore) although the domain has its own certificate authority: a fake server would not be noticed.
+RecPilotTitle = No pilot group for updates
+RecPilotText = All {0} devices install every new release as soon as it is out. Keep the site on a fixed version and let one group or device take the latest first.
+RecTpmTitle = Keep the secrets of the devices in the TPM
+RecTpmText = {0} have a TPM but keep the folder password, the Wi-Fi key and the SSH host keys in plain files (TPM_SECRETS is off).
+RecSecUpdTitle = Turn the security updates on
+RecSecUpdText = The Debian security updates are off on {0}.
+RecOldOffTitle = Devices that cannot update by themselves
+RecOldOffText = {0} have updates off and run a version older than {1}.
+RecNoticeTitle = Get the problems by message
+RecNoticeText = No channel for notices is on: a problem is seen only when somebody opens this window.
+RecBtnSettings = Settings of the devices
+RecBtnNotices = Set up notices
+NoticeTitle = Security notice from the project
+NoticeDevices = Devices below version {1} ({0}): {2}
 DashServices = Services, 30 days
 DashAsUsers = as their users reach them
 DashNoServices = No service listed: add the web pages, ports and databases of your users in Infrastructure > Settings > Infrastructure and servers > Services.
@@ -3373,6 +3391,15 @@ GuardPqGone = This PC opened this manager before with its post-quantum signature
   | 
   | The manager does not start. Put the files of the latest release zip back (GitHub releases). If going back to an older version is wanted, delete:
   | {0}
+LauncherNotFound = The manager was not found: {0}.
+LauncherCoreUnreadable = The manager cannot be read: {0}
+LauncherOldCore = This manager is of before 1.3.0: start it with the launcher of its own release.
+LauncherRemoveAsk = Remove OpenThinRDP Manager from this PC?
+  | 
+  | Its vault (vault.otr) and the key of the site stay in {0}.
+LauncherCannotStart = The manager cannot start: {0}: {1}
+LauncherCannotStartDev = The manager could not be started: {0}
+WindowLinkTaken = The pipe {0} of the windows of this PC is taken by another program: {1}. The windows of the users open a manager of their own until it is free; the service takes it as soon as it is.
 HcArea_proxmox = Proxmox VE
 HcAreaDesc_proxmox = Proxmox VE clusters, from their API with a read-only token: nodes, quorum, memory, storage, HA, failed tasks (backups too), disks.
 HcAreaNeed_proxmox = It needs at least one Proxmox server, with its token on its line.
@@ -3990,7 +4017,7 @@ LangWarnBtn = Change language
 SiteLangAdd = Add a language...
 SiteLangAddHelp = The one file of a language (translations of OpenThinRDP, for example pt.txt): it goes to config\lang of the management folder, and the devices take it at their next check; when at least half of it is translated it goes to lang\ next to this manager too, then choose it in Language of this manager. It is checked first and shown as not signed. To take one away, delete its file.
 SiteLangSend = Send to the project...
-SiteLangSendHelp = Your translations added by hand, ready to send: one .txt for each language, shown in a folder, with the page of a new translation on GitHub (drag the files into it). Or send them to openthinrdp@gmail.com.
+SiteLangSendHelp = Your translations added by hand, ready to send: one .txt for each language, shown in a folder, with the page of a new translation on GitHub (drag the files into it). Or send them to info@openthinrdp.com.
 LangAddTitle = Add a language
 LangAddFilter = Languages (*.txt)|*.txt
 LangFileSame = The texts of the manager in {0} are already these.
@@ -4320,6 +4347,8 @@ StickNotOurIso = The image is not one of OpenThinRDP: not written.
 StickTooSmall = The stick is too small for the image and the settings.
 StickDiskChanged = The stick changed after it was chosen (unplugged or another one): nothing written.
 StickIsoChanged = The image changed after it was checked: nothing written.
+StickIsoNotTrusted = The image is not one this program downloaded and checked: nothing written.
+StickCancelled = Cancelled. The stick is incomplete and will not start a device: write it again.
 StickDone = Stick ready (OpenThinRDP {0}): unplug it and start the device from it.
 StickRunTitle = Stick on {0}
 StickRunTitleVer = Stick on {0}, OpenThinRDP {1}

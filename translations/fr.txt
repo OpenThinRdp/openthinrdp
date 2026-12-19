@@ -90,6 +90,11 @@ CONNECT_ANYWAY = Se connecter quand même
 TAKEN = <b>Session ouverte ailleurs</b>\n\nLa session de <b>%s</b> a été ouverte depuis un autre appareil ou déconnectée sur le serveur.\nCet appareil s’éteindra dans 30 secondes.
 BACK_LOGIN = Retour à la connexion
 LIVE_UNSAVED = Cette clé USB ne peut pas conserver les paramètres : ils seront perdus à l’arrêt. Pour les conserver, écrivez l’ISO sur la clé avec Rufus (mode DD), balenaEtcher ou dd, pas avec Ventoy.
+NOTICE_T = Avis de sécurité
+NOTICE_UPDATE = Mettre à jour maintenant
+NOTICE_LATER = Pas maintenant
+NOTICE_MANAGED = Votre administrateur met cet appareil à jour depuis le gestionnaire.
+LIVE_OLD = Cette clé exécute la %s et la %s est disponible. Réécrivez la clé avec OpenThinRDP Assistant (openthinrdp.com).
 LIVE_SAVING_T = Arrêt en cours
 LIVE_SAVING = Enregistrement des paramètres sur la clé USB. Ne la retirez pas avant que l’écran s’éteigne.
 RESUME_HERE = Reprendre ici
@@ -460,7 +465,7 @@ FIRST_SITE_T = Lecture des paramètres du site
 FIRST_SITE = Un instant : la clé indique un dossier de gestion et ses paramètres arrivent maintenant.
 ANON_NOTICE_T = Données anonymes activées
 ANON_NOTICE = Elles aident à améliorer OpenThinRDP. Pour les modifier : Paramètres
-H_ANON = Complet : une fois par semaine, modèle, processeur, mémoire et versions, configuration et utilisation de l’appareil, rapidité de connexion ; erreurs dès leur apparition. Erreurs uniquement : uniquement les erreurs, dès leur apparition. Désactivé : rien. Jamais de noms, adresses, utilisateurs, serveurs ni données saisies. Liste complète : openthinrdp.com/privacy.html
+H_ANON = Complet : une fois par semaine, modèle, processeur, mémoire et versions, configuration et utilisation de l’appareil, rapidité de connexion ; erreurs dès leur apparition. Erreurs uniquement : uniquement les erreurs, dès leur apparition. Désactivé : rien. Jamais de noms, adresses, utilisateurs, serveurs ni données saisies. Chaque appareil a un numéro aléatoire créé sur lui, rien tiré du matériel, des noms ou des adresses, afin que le projet puisse suivre un appareil dans le temps ; Désactivé le supprime. Liste complète : openthinrdp.com/privacy.html
 STATS_FULL = Complet
 STATS_ERRORS = Erreurs uniquement
 STATS_OFF = Désactivé
@@ -849,7 +854,7 @@ Help_SSH = Administration à distance : connexion en tant qu'otradmin uniquement
 Help_REMOTE_SCREEN = on = le bouton Écran à distance peut afficher et utiliser l'écran de l'appareil (via SSH, avec un avertissement sur l'appareil) ; off = jamais. Nécessite SSH = on.
 Label_SSH_PQ_ONLY = SSH post-quantique uniquement
 Help_SSH_PQ_ONLY = on = l'appareil n'accepte SSH qu'avec un échange de clés post-quantique (ML-KEM) ; off = également classique. Ne l'activez que si ce gestionnaire utilise OpenSSH 10 (Paramètres > Sécurité) : avec le ssh.exe de Windows, les appareils ne seraient plus joignables.
-Help_ANON_STATS = full (par défaut) = une fois par semaine, l'appareil envoie des données anonymes au projet OpenThinRDP : ce qu'il est (version, modèle, processeur, mémoire, FreeRDP), sa configuration et son utilisation (domaine ou non, VPN, écrans, sessions), sa rapidité et ce qui s'est mal passé. errors = uniquement les semaines où quelque chose s'est mal passé. off = rien. Jamais de noms, d'adresses, d'utilisateurs ni de serveurs. Un nouvel appareil pose la question à son premier démarrage ; une valeur ici décide pour lui. Depuis la 0.3.3 (avant : on/off).
+Help_ANON_STATS = full (par défaut) = une fois par semaine, l'appareil envoie des données anonymes au projet OpenThinRDP : ce qu'il est (version, modèle, processeur, mémoire, FreeRDP), sa configuration et son utilisation (domaine ou non, VPN, écrans, sessions), sa rapidité et ce qui s'est mal passé. errors = uniquement les semaines où quelque chose s'est mal passé. off = rien. Jamais de noms, d'adresses, d'utilisateurs ni de serveurs. Chaque envoi porte un numéro aléatoire créé sur l'appareil et conservé là, rien tiré du matériel, des noms ou des adresses, afin que le projet puisse suivre un appareil dans le temps ; off le supprime. Un nouvel appareil pose la question à son premier démarrage ; une valeur ici décide pour lui. Depuis la 0.3.3 (avant : on/off).
 Help_WEB_BUTTON = none = pas de bouton ; app = adresse Web dans une fenêtre d'application, uniquement les sites autorisés ; browser = navigation libre, adresse Web comme page d'accueil ; kiosk = page kiosque en plein écran au démarrage (5 s pour l'arrêter depuis le formulaire de connexion).
 Label_WEB_LABEL = Libellé du bouton Web
 Help_WEB_LABEL = Texte du bouton. Sans chevrons, &, |, guillemets, dollar ni barre oblique inverse.
@@ -2554,26 +2559,19 @@ WarnTextIgnored = Clés que les appareils ignorent dans ce fichier : {0}
 SavedText = {0} enregistré - les appareils l'appliquent en 5 minutes.
 FolderBlock = Dossier de gestion
 FolderNote = Ce gestionnaire travaille sur {0}.
-BtnFolderDomain = Le déclarer dans le domaine
 BtnFolderMove = Déplacer le dossier...
 BtnFolderSwitch = Ouvrir un autre dossier...
 FolderSwitchAsk = Le gestionnaire se rouvre sur {0}, sans redemander l'accès. Ce dossier s'ouvre ensuite automatiquement à chaque démarrage.
-FolderNoAccount = Aucun compte des appareils dans les paramètres communs (MGMT_USER) : définissez-le d'abord, le domaine désigne le dossier pour ce compte.
-FolderNoDomain = Cet ordinateur n'est pas dans un domaine : le dossier ne peut pas y être déclaré.
-FolderDomainIs = Déclaré dans le domaine pour {0} : {1}. Un appareil avec ce compte et sans dossier propre le trouve de lui-même, et le suit lorsqu'il est déplacé.
-FolderDomainNone = Pas encore déclaré dans le domaine pour {0} : avec Le déclarer dans le domaine, un nouvel appareil n'a besoin que du domaine, du compte et du mot de passe.
-FolderDomainAsk = Écrire {0}={1} dans {2} ?{3}Chaque appareil connecté avec {0} et sans dossier propre enverra alors son état à cet endroit. L'écriture dans NETLOGON nécessite un administrateur du domaine.
-FolderDomainFailed = Non écrit : {0}
-FolderDomainDone = Le dossier est déclaré dans le domaine pour {0}.
 FolderMoveAsk = Nouveau dossier de gestion (un chemin réseau, \\server\share\folder). Tout le contenu de {0} y est copié.
 FolderMoveConfirm = Déplacer le dossier de gestion de {0} vers {1} ? Tout est copié ; chaque appareil change de dossier à son prochain rapport (ceux qui sont éteints à leur démarrage), et ce gestionnaire travaille sur le nouveau dossier. L'ancien dossier reste : supprimez-le lorsque plus aucun appareil n'y envoie son état.
 FolderMoveBadPath = Le dossier doit être un chemin réseau : \\server\share\folder.
 FolderMoveSame = C'est déjà le dossier de gestion.
 FolderMoveLocal = Le gestionnaire travaille sur la copie locale : ouvrez le vrai dossier pour le déplacer.
 FolderMoveFailed = Non déplacé : {0}
+FolderMoveCancelled = La copie a été arrêtée avant la fin : le dossier de gestion n'a pas été déplacé. Ce qui est déjà copié peut rester, un nouveau déplacement repart de zéro.
+FolderMoveTooLong = La copie a duré plus de {0} minutes et a été arrêtée : le dossier de gestion n'a pas été déplacé. Vérifiez que le partage réseau répond, puis réessayez.
 FolderMoveCopied = Copié : {0} -> {1}.
 FolderMoveConf = MGMT_SHARE pointe vers le nouveau dossier dans les deux copies : les appareils ayant leur propre dossier changent à leur prochain rapport.
-FolderMoveDomain = Déclaré dans le domaine pour {0} : les appareils du domaine suivent aussi.
 FolderMoveAfter = Conservez l'ancien dossier jusqu'à ce que tous les appareils envoient leur état dans le nouveau (page Appareils).
 PermFixAsk = Corriger maintenant les autorisations de {0} ? Il obtient la lecture sur le dossier et ses sous-dossiers et la modification sur status\ uniquement ; les droits d'écriture qu'il possède en propre ailleurs deviennent de la lecture. Les droits obtenus via des groupes (Tout le monde, Utilisateurs du domaine...) ne sont pas touchés : supprimez-les à la main si personne n'en a besoin.
 PermFixNoWrite = droits d'écriture du compte supprimés sur {0}
@@ -2741,6 +2739,7 @@ AccAclAsk = Ces droits sont appliqués au dossier de gestion (NTFS, icacls /gran
   | Les droits accordés par d'autres groupes restent tels quels (Vérifier les autorisations les affiche). Appliquer ?
 AccAclDone = Droits définis sur le dossier de gestion.
 AccAclFailed = Certains droits n'ont pas pu être définis :`r`n{0}
+AccAclBadName = {0} : nom de compte non valide, ignoré.
 BtnCustomSign = Signer
 CustomSignTitle = Signer une vérification personnalisée
 CustomSignNoKey = Le coffre-fort n'a pas de clé de ce site : créez-en une dans Mises à jour > Clé qui signe les mises à jour, puis signez les vérifications personnalisées.
@@ -3028,6 +3027,25 @@ DashCsvFull = CSV plein dans ~{0} jours
 DashLook = À examiner
 DashWorstFirst = le plus grave en premier
 DashNothing = Rien à examiner : toutes les vérifications sont OK.
+RecTitle = Recommandé
+RecSub = seulement ce qui concerne ce site
+RecNone = Rien à recommander : les réglages du site sont en ordre.
+RecCertTitle = Vérifier les certificats RDP
+RecCertText = {0} acceptent n'importe quel certificat de serveur RDP (RDP_CERT=ignore) alors que le domaine a sa propre autorité de certification : un faux serveur passerait inaperçu.
+RecPilotTitle = Pas de groupe pilote pour les mises à jour
+RecPilotText = Les {0} appareils installent chaque nouvelle version dès sa sortie. Gardez le site sur une version fixe et laissez un groupe ou un appareil prendre la dernière en premier.
+RecTpmTitle = Garder les secrets des appareils dans le TPM
+RecTpmText = {0} ont un TPM mais gardent le mot de passe du dossier, la clé Wi-Fi et les clés d'hôte SSH dans de simples fichiers (TPM_SECRETS est off).
+RecSecUpdTitle = Activer les mises à jour de sécurité
+RecSecUpdText = Les mises à jour de sécurité de Debian sont désactivées sur {0}.
+RecOldOffTitle = Appareils qui ne se mettent pas à jour seuls
+RecOldOffText = {0} ont les mises à jour désactivées et tournent sous une version plus ancienne que la {1}.
+RecNoticeTitle = Recevoir les problèmes par message
+RecNoticeText = Aucun canal d'avis n'est activé : un problème ne se voit que lorsque quelqu'un ouvre cette fenêtre.
+RecBtnSettings = Réglages des appareils
+RecBtnNotices = Configurer les avis
+NoticeTitle = Avis de sécurité du projet
+NoticeDevices = Appareils sous la version {1} ({0}) : {2}
 DashServices = Services, 30 jours
 DashAsUsers = tels que leurs utilisateurs les atteignent
 DashNoServices = Aucun service listé : ajoutez les pages Web, ports et bases de données de vos utilisateurs dans Infrastructure > Paramètres > Infrastructure et serveurs > Services.
@@ -3373,6 +3391,15 @@ GuardPqGone = Ce PC a déjà ouvert ce gestionnaire avec sa signature post-quant
   | 
   | Le gestionnaire ne démarre pas. Remettez les fichiers du zip de la dernière version (versions GitHub). Si le retour à une version plus ancienne est voulu, supprimez :
   | {0}
+LauncherNotFound = Le gestionnaire est introuvable : {0}.
+LauncherCoreUnreadable = Le gestionnaire ne peut pas être lu : {0}
+LauncherOldCore = Ce gestionnaire est antérieur à la 1.3.0 : lancez-le avec le lanceur de sa propre version.
+LauncherRemoveAsk = Supprimer OpenThinRDP Manager de ce PC ?
+  | 
+  | Son coffre (vault.otr) et la clé du site restent dans {0}.
+LauncherCannotStart = Le gestionnaire ne peut pas démarrer : {0} : {1}
+LauncherCannotStartDev = Le gestionnaire n'a pas pu être lancé : {0}
+WindowLinkTaken = Le canal {0} des fenêtres de ce PC est occupé par un autre programme : {1}. Les fenêtres des utilisateurs ouvrent un gestionnaire à part tant qu'il n'est pas libre ; le service le reprend dès qu'il l'est.
 HcArea_proxmox = Proxmox VE
 HcAreaDesc_proxmox = Clusters Proxmox VE, via leur API avec un jeton en lecture seule : nœuds, quorum, mémoire, stockage, HA, tâches en échec (sauvegardes comprises), disques.
 HcAreaNeed_proxmox = Il faut au moins un serveur Proxmox, avec son jeton sur sa ligne.
@@ -3990,7 +4017,7 @@ LangWarnBtn = Changer de langue
 SiteLangAdd = Ajouter une langue...
 SiteLangAddHelp = Le fichier unique d'une langue (translations d'OpenThinRDP, par exemple pt.txt) : il va dans config\lang du dossier de gestion et les appareils le reprennent à leur prochaine vérification ; si au moins la moitié est traduite, il va aussi dans lang\ à côté de ce gestionnaire, puis choisissez-le dans Langue de ce gestionnaire. Il est d'abord vérifié et affiché comme non signé. Pour en retirer un, supprimez son fichier.
 SiteLangSend = Envoyer au projet...
-SiteLangSendHelp = Vos traductions ajoutées à la main, prêtes à envoyer : un .txt par langue, affiché dans un dossier, avec la page d'une nouvelle traduction sur GitHub (faites-y glisser les fichiers). Ou envoyez-les à openthinrdp@gmail.com.
+SiteLangSendHelp = Vos traductions ajoutées à la main, prêtes à envoyer : un .txt par langue, affiché dans un dossier, avec la page d'une nouvelle traduction sur GitHub (faites-y glisser les fichiers). Ou envoyez-les à info@openthinrdp.com.
 LangAddTitle = Ajouter une langue
 LangAddFilter = Langues (*.txt)|*.txt
 LangFileSame = Les textes du gestionnaire dans {0} sont déjà ceux-ci.
@@ -4320,6 +4347,8 @@ StickNotOurIso = L'image n'est pas une image OpenThinRDP : non écrite.
 StickTooSmall = La clé est trop petite pour l'image et les paramètres.
 StickDiskChanged = La clé a changé après avoir été choisie (retirée ou une autre) : rien n'a été écrit.
 StickIsoChanged = L'image a changé après sa vérification : rien n'a été écrit.
+StickIsoNotTrusted = L'image n'a pas été téléchargée et vérifiée par ce programme : rien n'a été écrit.
+StickCancelled = Annulé. La clé est incomplète et ne démarrera pas d'appareil : écrivez-la de nouveau.
 StickDone = Clé prête (OpenThinRDP {0}) : retirez-la et démarrez l'appareil depuis elle.
 StickRunTitle = Clé sur {0}
 StickRunTitleVer = Clé sur {0}, OpenThinRDP {1}

@@ -90,6 +90,11 @@ CONNECT_ANYWAY = Trotzdem verbinden
 TAKEN = <b>Sitzung an anderer Stelle geöffnet</b>\n\nDie Sitzung von <b>%s</b> wurde von einem anderen Gerät aus geöffnet oder auf dem Server getrennt.\nDieses Gerät schaltet sich in 30 Sekunden aus.
 BACK_LOGIN = Zurück zur Anmeldung
 LIVE_UNSAVED = Dieser USB-Stick kann die Einstellungen nicht speichern: Sie gehen beim Ausschalten verloren. Damit sie erhalten bleiben, das ISO mit Rufus (DD-Modus), balenaEtcher oder dd auf den Stick schreiben, nicht mit Ventoy.
+NOTICE_T = Sicherheitshinweis
+NOTICE_UPDATE = Jetzt aktualisieren
+NOTICE_LATER = Nicht jetzt
+NOTICE_MANAGED = Ihr Administrator aktualisiert dieses Gerät über den Manager.
+LIVE_OLD = Dieser Stick läuft mit %s, und %s ist erschienen. Schreiben Sie den Stick mit OpenThinRDP Assistant (openthinrdp.com) neu.
 LIVE_SAVING_T = Ausschalten
 LIVE_SAVING = Die Einstellungen werden auf dem USB-Stick gespeichert. Bitte den Stick erst abziehen, wenn der Bildschirm dunkel ist.
 RESUME_HERE = Hier fortsetzen
@@ -460,7 +465,7 @@ FIRST_SITE_T = Einstellungen des Standorts werden gelesen
 FIRST_SITE = Einen Moment: Der Stick nennt einen Verwaltungsordner, dessen Einstellungen jetzt kommen.
 ANON_NOTICE_T = Anonyme Daten aktiv
 ANON_NOTICE = Sie helfen, OpenThinRDP zu verbessern. Ändern unter: Einstellungen
-H_ANON = Vollständig: einmal pro Woche Modell, Prozessor, Arbeitsspeicher und Versionen, wie das Gerät eingerichtet ist und genutzt wird, wie schnell es sich anmeldet; Fehler, sobald sie auftreten. Nur Fehler: nur was schiefging, sobald es auftritt. Aus: nichts. Nie Namen, Adressen, Benutzer, Server oder Eingaben. Die vollständige Liste: openthinrdp.com/privacy.html
+H_ANON = Vollständig: einmal pro Woche Modell, Prozessor, Arbeitsspeicher und Versionen, wie das Gerät eingerichtet ist und genutzt wird, wie schnell es sich anmeldet; Fehler, sobald sie auftreten. Nur Fehler: nur was schiefging, sobald es auftritt. Aus: nichts. Nie Namen, Adressen, Benutzer, Server oder Eingaben. Jedes Gerät hat eine auf ihm erzeugte Zufallszahl, nichts aus Hardware, Namen oder Adressen, damit das Projekt ein Gerät über die Zeit verfolgen kann; Aus löscht sie. Die vollständige Liste: openthinrdp.com/privacy.html
 STATS_FULL = Vollständig
 STATS_ERRORS = Nur Fehler
 STATS_OFF = Aus
@@ -849,7 +854,7 @@ Help_SSH = Fernadministration: Anmeldung als otradmin nur mit den Schlüsseln de
 Help_REMOTE_SCREEN = on = die Schaltfläche Fernbildschirm kann den Bildschirm des Geräts anzeigen und bedienen (über SSH, mit einem Hinweis auf dem Gerät); off = nie. Braucht SSH = on.
 Label_SSH_PQ_ONLY = SSH nur Post-Quanten
 Help_SSH_PQ_ONLY = on = das Gerät nimmt SSH nur mit Post-Quanten-Schlüsselaustausch (ML-KEM) an; off = auch klassisch. Nur einschalten, wenn dieser Manager OpenSSH 10 verwendet (Einstellungen > Sicherheit): Mit dem ssh.exe von Windows wären die Geräte nicht mehr erreichbar.
-Help_ANON_STATS = full (Standard) = einmal pro Woche sendet das Gerät anonyme Daten an das OpenThinRDP-Projekt: was es ist (Version, Modell, Prozessor, Arbeitsspeicher, FreeRDP), wie es eingerichtet ist und genutzt wird (Domäne oder nicht, VPN, Bildschirme, Sitzungen), wie schnell es läuft und was schiefging. errors = nur in einer Woche, in der etwas schiefging. off = nichts. Nie Namen, Adressen, Benutzer oder Server. Ein neues Gerät fragt beim ersten Start; ein Wert hier entscheidet für es. Seit 0.3.3 (vorher: on/off).
+Help_ANON_STATS = full (Standard) = einmal pro Woche sendet das Gerät anonyme Daten an das OpenThinRDP-Projekt: was es ist (Version, Modell, Prozessor, Arbeitsspeicher, FreeRDP), wie es eingerichtet ist und genutzt wird (Domäne oder nicht, VPN, Bildschirme, Sitzungen), wie schnell es läuft und was schiefging. errors = nur in einer Woche, in der etwas schiefging. off = nichts. Nie Namen, Adressen, Benutzer oder Server. Jede Sendung trägt eine auf dem Gerät erzeugte und dort gespeicherte Zufallszahl, nichts aus Hardware, Namen oder Adressen, damit das Projekt ein Gerät über die Zeit verfolgen kann; off löscht sie. Ein neues Gerät fragt beim ersten Start; ein Wert hier entscheidet für es. Seit 0.3.3 (vorher: on/off).
 Help_WEB_BUTTON = none = keine Schaltfläche; app = Webadresse als App-Fenster, nur erlaubte Seiten; browser = freies Surfen, Webadresse als Startseite; kiosk = Kiosk-Seite im Vollbild beim Einschalten (5 s, um sie vom Anmeldeformular aus zu stoppen).
 Label_WEB_LABEL = Beschriftung der Web-Schaltfläche
 Help_WEB_LABEL = Text der Schaltfläche. Keine spitzen Klammern, &, |, Anführungszeichen, Dollar oder Backslash.
@@ -2554,26 +2559,19 @@ WarnTextIgnored = Schlüssel, die die Geräte in dieser Datei ignorieren: {0}
 SavedText = {0} gespeichert - die Geräte übernehmen es innerhalb von 5 Minuten.
 FolderBlock = Verwaltungsordner
 FolderNote = Dieser Manager arbeitet mit {0}.
-BtnFolderDomain = In der Domäne bekanntgeben
 BtnFolderMove = Ordner verschieben...
 BtnFolderSwitch = Anderen Ordner öffnen...
 FolderSwitchAsk = Der Manager öffnet sich erneut mit {0}, ohne erneut nach dem Zugang zu fragen. Dieser Ordner öffnet sich dann bei jedem Start von selbst.
-FolderNoAccount = Kein Konto der Geräte in den gemeinsamen Einstellungen (MGMT_USER): Tragen Sie es zuerst dort ein; die Domäne nennt den Ordner für dieses Konto.
-FolderNoDomain = Dieser Computer ist in keiner Domäne: Der Ordner kann dort nicht bekanntgegeben werden.
-FolderDomainIs = In der Domäne bekanntgegeben für {0}: {1}. Ein Gerät mit diesem Konto und ohne eigenen Ordner findet ihn von selbst und folgt ihm, wenn er verschoben wird.
-FolderDomainNone = Für {0} noch nicht in der Domäne bekanntgegeben: Mit In der Domäne bekanntgeben braucht ein neues Gerät nur Domäne, Konto und Kennwort.
-FolderDomainAsk = {0}={1} in {2} schreiben?{3}Jedes Gerät, das mit {0} angemeldet ist und keinen eigenen Ordner hat, meldet sich dann dort. Das Schreiben in NETLOGON erfordert einen Domänenadministrator.
-FolderDomainFailed = Nicht geschrieben: {0}
-FolderDomainDone = Der Ordner ist in der Domäne für {0} bekanntgegeben.
 FolderMoveAsk = Neuer Verwaltungsordner (ein Netzwerkpfad, \\server\share\folder). Alles in {0} wird dorthin kopiert.
 FolderMoveConfirm = Den Verwaltungsordner von {0} nach {1} verschieben? Alles wird kopiert; jedes Gerät wechselt bei seiner nächsten Meldung (ausgeschaltete beim Start), und dieser Manager arbeitet mit dem neuen Ordner. Der alte Ordner bleibt: Entfernen Sie ihn, wenn sich dort kein Gerät mehr meldet.
 FolderMoveBadPath = Der Ordner muss ein Netzwerkpfad sein: \\server\share\folder.
 FolderMoveSame = Das ist bereits der Verwaltungsordner.
 FolderMoveLocal = Der Manager arbeitet mit der lokalen Kopie: Öffnen Sie den echten Ordner, um ihn zu verschieben.
 FolderMoveFailed = Nicht verschoben: {0}
+FolderMoveCancelled = Das Kopieren wurde vor dem Ende abgebrochen: der Verwaltungsordner wurde nicht verschoben. Was schon kopiert ist, darf bleiben; ein neues Verschieben beginnt von vorn.
+FolderMoveTooLong = Das Kopieren dauerte länger als {0} Minuten und wurde abgebrochen: der Verwaltungsordner wurde nicht verschoben. Prüfen Sie, ob die Netzwerkfreigabe antwortet, und versuchen Sie es erneut.
 FolderMoveCopied = Kopiert: {0} -> {1}.
 FolderMoveConf = MGMT_SHARE zeigt in beiden Kopien auf den neuen Ordner: Die Geräte mit eigenem Ordner wechseln bei ihrer nächsten Meldung.
-FolderMoveDomain = In der Domäne für {0} bekanntgegeben: Die Geräte in der Domäne folgen ebenfalls.
 FolderMoveAfter = Lassen Sie den alten Ordner stehen, bis sich jedes Gerät im neuen meldet (Seite Geräte).
 PermFixAsk = Die Berechtigungen von {0} jetzt korrigieren? Es erhält Lesen auf den Ordner und darunter und Ändern nur auf status\; eigene Schreibrechte an anderen Stellen werden zu Lesen. Rechte über Gruppen (Jeder, Domänen-Benutzer...) werden nicht angefasst: Entfernen Sie sie von Hand, wenn niemand sie braucht.
 PermFixNoWrite = Schreibrechte des Kontos auf {0} entfernt
@@ -2741,6 +2739,7 @@ AccAclAsk = Diese Rechte werden auf den Verwaltungsordner gesetzt (NTFS, icacls 
   | Von anderen Gruppen vergebene Rechte bleiben, wie sie sind (Berechtigungen prüfen zeigt sie). Anwenden?
 AccAclDone = Rechte auf dem Verwaltungsordner gesetzt.
 AccAclFailed = Einige Rechte konnten nicht gesetzt werden:`r`n{0}
+AccAclBadName = {0}: kein gültiger Kontoname, übersprungen.
 BtnCustomSign = Signieren
 CustomSignTitle = Eigene Prüfung signieren
 CustomSignNoKey = Der Tresor hat keinen Schlüssel dieses Standorts: Legen Sie einen unter Updates > Schlüssel, der die Updates signiert an und signieren Sie dann die eigenen Prüfungen.
@@ -3028,6 +3027,25 @@ DashCsvFull = CSV voll in ~{0} Tagen
 DashLook = Zu prüfen
 DashWorstFirst = das Schlimmste zuerst
 DashNothing = Nichts zu prüfen: Jede Prüfung ist OK.
+RecTitle = Empfohlen
+RecSub = nur, was für diese Umgebung gilt
+RecNone = Nichts zu empfehlen: Die Einstellungen der Umgebung sind in Ordnung.
+RecCertTitle = RDP-Zertifikate prüfen lassen
+RecCertText = {0} akzeptieren jedes RDP-Serverzertifikat (RDP_CERT=ignore), obwohl die Domäne eine eigene Zertifizierungsstelle hat: Ein falscher Server würde nicht auffallen.
+RecPilotTitle = Keine Pilotgruppe für Updates
+RecPilotText = Alle {0} Geräte installieren jede neue Version, sobald sie erscheint. Halten Sie die Umgebung auf einer festen Version und lassen Sie zuerst eine Gruppe oder ein Gerät die neueste nehmen.
+RecTpmTitle = Geheimnisse der Geräte im TPM speichern
+RecTpmText = {0} haben ein TPM, speichern aber das Ordnerkennwort, den WLAN-Schlüssel und die SSH-Hostschlüssel in einfachen Dateien (TPM_SECRETS ist aus).
+RecSecUpdTitle = Sicherheitsupdates einschalten
+RecSecUpdText = Die Debian-Sicherheitsupdates sind auf {0} ausgeschaltet.
+RecOldOffTitle = Geräte, die sich nicht selbst aktualisieren
+RecOldOffText = {0} haben Updates ausgeschaltet und laufen mit einer älteren Version als {1}.
+RecNoticeTitle = Probleme per Nachricht erhalten
+RecNoticeText = Kein Kanal für Meldungen ist eingeschaltet: Ein Problem fällt nur auf, wenn jemand dieses Fenster öffnet.
+RecBtnSettings = Einstellungen der Geräte
+RecBtnNotices = Meldungen einrichten
+NoticeTitle = Sicherheitshinweis des Projekts
+NoticeDevices = Geräte unter Version {1} ({0}): {2}
 DashServices = Dienste, 30 Tage
 DashAsUsers = wie ihre Benutzer sie erreichen
 DashNoServices = Kein Dienst eingetragen: Fügen Sie die Webseiten, Ports und Datenbanken Ihrer Benutzer unter Infrastruktur > Einstellungen > Infrastruktur und Server > Dienste hinzu.
@@ -3373,6 +3391,15 @@ GuardPqGone = Dieser PC hat diesen Manager schon einmal mit seiner Post-Quanten-
   | 
   | Der Manager startet nicht. Stellen Sie die Dateien aus dem Zip des neuesten Releases wieder her (GitHub-Releases). Ist die Rückkehr zu einer älteren Version gewollt, löschen Sie:
   | {0}
+LauncherNotFound = Der Manager wurde nicht gefunden: {0}.
+LauncherCoreUnreadable = Der Manager kann nicht gelesen werden: {0}
+LauncherOldCore = Dieser Manager ist älter als 1.3.0: starten Sie ihn mit dem Startprogramm seiner eigenen Version.
+LauncherRemoveAsk = OpenThinRDP Manager von diesem PC entfernen?
+  | 
+  | Der Tresor (vault.otr) und der Schlüssel der Site bleiben in {0}.
+LauncherCannotStart = Der Manager kann nicht starten: {0}: {1}
+LauncherCannotStartDev = Der Manager konnte nicht gestartet werden: {0}
+WindowLinkTaken = Der Kanal {0} der Fenster dieses PCs ist von einem anderen Programm belegt: {1}. Die Fenster der Benutzer öffnen einen eigenen Manager, bis er frei ist; der Dienst übernimmt ihn, sobald er frei ist.
 HcArea_proxmox = Proxmox VE
 HcAreaDesc_proxmox = Proxmox-VE-Cluster, über ihre API mit einem Nur-Lese-Token: Knoten, Quorum, Arbeitsspeicher, Speicher, HA, fehlgeschlagene Aufgaben (auch Sicherungen), Datenträger.
 HcAreaNeed_proxmox = Es braucht mindestens einen Proxmox-Server, mit seinem Token in seiner Zeile.
@@ -3990,7 +4017,7 @@ LangWarnBtn = Sprache ändern
 SiteLangAdd = Sprache hinzufügen...
 SiteLangAddHelp = Die eine Datei einer Sprache (translations von OpenThinRDP, zum Beispiel pt.txt): Sie kommt nach config\lang des Verwaltungsordners, und die Geräte übernehmen sie bei ihrer nächsten Prüfung; ist mindestens die Hälfte übersetzt, kommt sie auch nach lang\ neben diesem Manager, dann unter Sprache dieses Managers wählen. Sie wird vorher geprüft und als nicht signiert angezeigt. Zum Entfernen die Datei löschen.
 SiteLangSend = An das Projekt senden...
-SiteLangSendHelp = Ihre von Hand hinzugefügten Übersetzungen, bereit zum Senden: eine .txt-Datei je Sprache, in einem Ordner angezeigt, zusammen mit der Seite einer neuen Übersetzung auf GitHub (die Dateien hineinziehen). Oder senden Sie sie an openthinrdp@gmail.com.
+SiteLangSendHelp = Ihre von Hand hinzugefügten Übersetzungen, bereit zum Senden: eine .txt-Datei je Sprache, in einem Ordner angezeigt, zusammen mit der Seite einer neuen Übersetzung auf GitHub (die Dateien hineinziehen). Oder senden Sie sie an info@openthinrdp.com.
 LangAddTitle = Sprache hinzufügen
 LangAddFilter = Sprachen (*.txt)|*.txt
 LangFileSame = Die Texte des Managers in {0} sind bereits diese.
@@ -4320,6 +4347,8 @@ StickNotOurIso = Das Abbild ist keines von OpenThinRDP: nicht geschrieben.
 StickTooSmall = Der Stick ist zu klein für das Image und die Einstellungen.
 StickDiskChanged = Der Stick hat sich nach der Auswahl geändert (abgezogen oder ein anderer): nichts geschrieben.
 StickIsoChanged = Das Abbild hat sich nach der Prüfung geändert: nichts geschrieben.
+StickIsoNotTrusted = Das Abbild stammt nicht aus dem Download und der Prüfung dieses Programms: nichts geschrieben.
+StickCancelled = Abgebrochen. Der Stick ist unvollständig und startet kein Gerät: bitte noch einmal schreiben.
 StickDone = Stick fertig (OpenThinRDP {0}): abziehen und das Gerät davon starten.
 StickRunTitle = Stick auf {0}
 StickRunTitleVer = Stick auf {0}, OpenThinRDP {1}
