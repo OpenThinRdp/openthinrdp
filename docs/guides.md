@@ -9,7 +9,7 @@ Every guide of OpenThinRDP, by what you want to do. Each link opens the page at 
 - **[At home](guides/home.md)**: your Windows PC from a laptop or a mini PC in two minutes, from anywhere with
   Tailscale.
 - **[Will my computer work?](hardware.md)**: the requirements, the models already running it, firmware settings.
-- **[Stories](stories.md)**: who runs it and how it went, such as a factory that left IGEL; and yours, in a few lines.
+- **[Stories](stories.md)**: who runs it and how it went, told by them; and yours, in a few lines.
 
 ## In the office
 
