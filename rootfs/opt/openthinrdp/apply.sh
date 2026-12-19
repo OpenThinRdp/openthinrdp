@@ -19,7 +19,8 @@ if [ "$1" = hotplug ]; then
   set -- now
 fi
 # one apply at a time (boot, settings dialog, central configuration and udev all start it)
-exec 9>/run/openthinrdp-apply.lock; flock 9
+exec 9>/run/openthinrdp-apply.lock
+flock -w "${OTR_LOCK_WAIT:-300}" 9 || { ev "apply: the lock of another apply was not released in time, gave up"; exit 1; }
 
 ALLIF=$(wired_nics); IF=$(main_nic); MODE=$(cfg NETMODE)
 DOM=$(cfg DOMAIN | tr 'A-Z' 'a-z'); [[ $DOM == *.* ]] || DOM=""
@@ -56,7 +57,6 @@ NEW=$(mktemp)
   # Power saving off: with power_save on the remote session stutters.
   [ -n "$WL" ] && printf '\nallow-hotplug %s\niface %s inet dhcp\n    wpa-conf %s\n    post-up /usr/sbin/iw dev %s set power_save off || true\n' "$WL" "$WL" "$WCF" "$WL"
 } > "$NEW"
-# block of one adapter in the file, to restart ONLY the adapters whose configuration changes
 # want on|off UNIT...: each unit enabled and running, or disabled and stopped, touching only what is not so yet.
 # (0.5.0: enable and disable at every start reloaded systemd even with nothing to change, four times, the enable of
 # ssh three of them through its SysV script; systemd starts nothing while it reloads, and the screen of the kiosk
@@ -71,6 +71,7 @@ want(){ local w=$1 u; shift
       systemctl is-active -q "$u" && systemctl stop --no-block "$u" >/dev/null 2>&1
     fi
   done; return 0; }
+# block of one adapter in the file, to restart ONLY the adapters whose configuration changes
 block(){ awk -v i="$2" '$0=="allow-hotplug "i{f=1;next} f&&/^$/{exit} f' "$1" 2>/dev/null; }
 CHANGED=""; ADDED=""
 for i in $ALLIF $WL $(awk '/^allow-hotplug /{print $2}' $OLD 2>/dev/null); do

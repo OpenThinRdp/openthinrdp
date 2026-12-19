@@ -17,7 +17,7 @@ K=/usr/share/keyrings; L=/etc/apt/sources.list.d; U=/etc/apt/apt.conf.d/53openth
 pkg(){ bro "$1" pkg; }; list(){ bro "$1" list; }
 
 [ "$1" = status ] && { cat "$ST" 2>/dev/null || echo "none: no browser (no web page in the settings)"; exit 0; }
-exec 9>/run/openthinrdp-browser.lock; flock 9
+exec 9>/run/openthinrdp-browser.lock; flock -w "${OTR_LOCK_WAIT:-300}" 9 || { ev "browser: another install did not finish in time, gave up"; exit 1; }
 # no web page in the settings (web button, kiosk page): no browser at all on the device
 b=$(cfg BROWSER); [ -n "$b" ] || b=chromium; web_used || b=none
 purge_chromium(){ local c; c=$(dpkg-query -W -f='${Package} ${Status}\n' 'chromium*' 2>/dev/null | awk '/ installed$/ {print $1}')

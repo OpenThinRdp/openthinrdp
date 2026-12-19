@@ -20,6 +20,9 @@
 . "$OTR/lib/secrets.sh"
 WG=otr-wg; RUN=/run/openthinrdp/vpn; RES=/etc/resolv.conf
 mkdir -p "$RUN"; chmod 700 "$RUN"
+# the lock of the tunnel (fd 8, opened by the caller): a run that cannot get it in time gives up, so a stuck one does not pile
+# up the others behind it
+vpn_lock(){ flock -w "${OTR_LOCK_WAIT:-300}" 8 || { ev "VPN: the lock of the tunnel was not released in time, gave up"; return 1; }; }
 DOM=$(cfg DOMAIN | tr 'A-Z' 'a-z'); [[ $DOM == *.* ]] || DOM=""
 
 # --- DNS of the tunnel: in front of resolv.conf while the tunnel is up, the earlier file kept in $RUN/resolv.before
@@ -225,7 +228,7 @@ psk_in(){
     secret_store vpn-wg.psk "$t"
     ev "VPN: WireGuard pre-shared key received from the manager (post-quantum)"
   fi
-  rm -f "$RUN/wg.sig"; [ "$(cfg VPN)" = wireguard ] && { exec 8>"$RUN/lock"; flock 8; wg_up; }
+  rm -f "$RUN/wg.sig"; [ "$(cfg VPN)" = wireguard ] && { exec 8>"$RUN/lock"; vpn_lock && wg_up; }
   echo "OK=psk"
 }
 
@@ -270,7 +273,7 @@ ts_down(){ command -v tailscale >/dev/null || { rm -f "$TSF"; return 0; }
 
 case "$1" in
   apply)
-    exec 8>"$RUN/lock"; flock 8
+    exec 8>"$RUN/lock"; vpn_lock || exit 1
     case "$(cfg VPN)" in
       wireguard) ts_down; ovpn_stop; wg_up ;;
       openvpn) ts_down; wg_down; ovpn_start ;;
