@@ -294,7 +294,7 @@ cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234
 STN=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); STNC=$([ -e $STB/cred ] && echo sent || echo none)
 STY=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//nas/otr" "MGMT_USER=" "MGMT_PASSWORD=" "SETTINGS_PIN=1234")
 cp /tmp/st.conf.save $OTR_CONF; rm -f /tmp/st.conf.save $OTR_LIB/pin-fails
-ok "share test: for the kiosk account only with the PIN of the settings, which the settings screen gives its actions" '[ "$STN" = "$(LT BAD_PIN_NEEDED)" ] && [ $STNC = none ] && [ "$STY" = "$(LT SHARE_TEST_OK)" ] && grep -qx "  spec_pin" $OTR/lib/kiosk-settings.sh && grep -qF "if pin: stdin += '"'"'SETTINGS_PIN=%s" $OTR/ui.py'
+ok "share test: for the kiosk account only with the PIN of the settings, which the settings screen gives its actions" '[ "$STN" = "$(LT BAD_PIN_NEEDED)" ] && [ $STNC = none ] && [ "$STY" = "$(LT SHARE_TEST_OK)" ] && grep -qx "  spec_pin" $OTR/lib/kiosk-settings.sh && grep -qF "if pin[0]: stdin += '"'"'SETTINGS_PIN=%s" $OTR/ui.py'
 rm -rf $STB
 
 # --- central configuration: a file written on Windows (BOM, CRLF, spaces, case, commas)
