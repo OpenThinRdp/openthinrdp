@@ -56,7 +56,9 @@ FAILS=$OTR_LIB/signin-fails
 TPMDEV=${OTR_TPM_DEV:-/dev/tpmrm0} TPMSYS=${OTR_TPM_SYS:-/sys/class/tpm/tpm0}
 export OPENSSL_CONF=$OTR/lib/openssl-tpm2.cnf TPM2OPENSSL_TCTI=device:$TPMDEV TPM2TOOLS_TCTI=device:$TPMDEV
 PROV=(-provider tpm2 -provider default)
-MAXWAIT=5 MAXBLOCK=20
+# wrong secrets in a row: from the 5th each one makes the next wait (1 minute, doubled each time, at most a day); at
+# 20 the device takes no more until the manager unblocks it
+WAIT_FROM=5 BLOCK_AT=20
 
 # --- small parts ------------------------------------------------------------------------------------------------------
 tpm_ok(){ [ -c "$TPMDEV" ] && [ "$(cat "$TPMSYS/tpm_version_major" 2>/dev/null)" = 2 ] && hash tpm2_hmac 2>/dev/null; }
@@ -112,7 +114,7 @@ fp_state(){ local r=0
 fails_read(){ FN=0 FU=0; { read -r FN FU < "$FAILS"; } 2>/dev/null
   [[ $FN =~ ^[0-9]{1,4}$ ]] || FN=0; [[ $FU =~ ^[0-9]{1,12}$ ]] || FU=0; }
 fails_add(){ local now; now=$(date +%s); FN=$((FN + 1)); FW=0
-  [ "$FN" -ge $MAXWAIT ] && [ "$FN" -lt $MAXBLOCK ] && { FW=$((60 << (FN - MAXWAIT))); [ $FW -le 86400 ] || FW=86400; }
+  [ "$FN" -ge $WAIT_FROM ] && [ "$FN" -lt $BLOCK_AT ] && { FW=$((60 << (FN - WAIT_FROM))); [ $FW -le 86400 ] || FW=86400; }
   FU=$((now + FW)); mkdir -p "$OTR_LIB"; ( umask 077; echo "$FN $FU" > "$FAILS" ); }
 
 # the people enrolled here: ID KIND USER DATE
@@ -138,7 +140,7 @@ case "${1-}" in
     else echo lockout=open; fi
     echo "fp=$(fp_state)"
     fails_read; now=$(date +%s); w=$((FU > now ? FU - now : 0))
-    echo "fails=$FN"; echo "wait=$w"; [ "$FN" -ge $MAXBLOCK ] && echo blocked=yes || echo blocked=no
+    echo "fails=$FN"; echo "wait=$w"; [ "$FN" -ge $BLOCK_AT ] && echo blocked=yes || echo blocked=no
     people | sed 's/^/person=/' ;;
 
   enroll)
@@ -223,7 +225,7 @@ case "${1-}" in
     # a badge alone nobody named (the badge says who)
     if [ "$(cfg SIGNIN_DESKTOP)" != personal ]; then want=$(cfg DEFAULT_USER); [ -n "$want" ] || exit 7; fi
     fails_read; now=$(date +%s)
-    [ "$FN" -ge $MAXBLOCK ] && exit 5
+    [ "$FN" -ge $BLOCK_AT ] && exit 5
     [ "$FU" -gt "$now" ] && { echo $((FU - now)); exit 4; }
     work; s=$(line); valid_secret "$s" || s=""
     primary || { ev "sign-in with a PIN or a badge: the TPM did not answer ($(head -c 200 "$W/err" | tr '\n' ' '))"; exit 6; }
@@ -241,7 +243,7 @@ case "${1-}" in
     fi
     if [ -z "$hit" ]; then
       fails_add; ev "sign-in with a PIN or a badge: secret of nobody for ${want:-a badge} ($FN wrong in a row)"
-      [ "$FN" -ge $MAXBLOCK ] && { ev "sign-in with a PIN or a badge: $MAXBLOCK wrong in a row, this device takes no more until the manager unblocks it"; exit 5; }
+      [ "$FN" -ge $BLOCK_AT ] && { ev "sign-in with a PIN or a badge: $BLOCK_AT wrong in a row, this device takes no more until the manager unblocks it"; exit 5; }
       echo "$FW"; exit 3
     fi
     read -r pid kind user <<< "$hit"
