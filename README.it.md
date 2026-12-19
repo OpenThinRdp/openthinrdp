@@ -54,7 +54,7 @@ l'interfaccia in italiano e in inglese, che non si installa. Fa due cose in una 
 Si aggiorna da solo dalle release firmate. Pagina del gestore: [openthinrdp.com/manager.html](https://openthinrdp.com/manager.html?from=readme-it) ·
 progetto: [OpenThinRdp/openthinrdp-manager](https://github.com/OpenThinRdp/openthinrdp-manager) ·
 guida: [docs/manager.md](docs/manager.md) ·
-[controllo di salute per Hyper-V e Desktop remoto](docs/guides/hyper-v-rds-health-check.md).
+[controllo di salute per Hyper-V e Desktop remoto](https://openthinrdp.com/manager.html).
 
 ## Domande rapide
 

@@ -17,7 +17,7 @@ Windows Server, English and Italian, nothing to install) with two parts in one w
 - Download: [latest release of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest)
 - Its page: [openthinrdp.com/manager.html](https://openthinrdp.com/manager.html)
 - Every page of it: [docs/manager.md](../../docs/manager.md)
-- A free health check for Hyper-V and Remote Desktop: [the guide](../../docs/guides/hyper-v-rds-health-check.md)
+- A free health check for Hyper-V and Remote Desktop: [the guide](https://openthinrdp.com/manager.html)
 - Questions and reports: [issues of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/issues)
 
 The manager of the releases up to and including 0.2.22 was published under the GNU GPL version 3 or later and stays

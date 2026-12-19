@@ -48,7 +48,7 @@ client, a mini PC or any PC from 2 GB of RAM. The first start asks your language
 | **Managed from one place** | settings, signed updates with pilot devices and a way back, remote screen, zero-touch from the domain: from a shared folder, no management server ([the manager](docs/manager.md)) |
 | **Everything Windows needs** | signature keys, tachographs and instruments passed whole, also mid-session; smart cards, several monitors, touch screens |
 | **Any hypervisor, any cloud** | Hyper-V, Proxmox VE, VMware vSphere, Nutanix AHV, XCP-ng, KVM, Azure, AWS, a physical PC; Linux desktops through xrdp ([Proxmox and VMware](docs/guides/proxmox-vmware-thin-client.md)) |
-| **Light, on what you have** | boots in seconds from 2 GB of RAM on any 64-bit PC or thin client: a used Dell Wyse 5070, HP t630 or Fujitsu Futro ([which ones](docs/guides/used-thin-client.md)), a mini PC, a laptop that cannot run Windows 11 ([after Windows 10](docs/guides/windows-10-end-of-support.md)) |
+| **Light, on what you have** | boots in seconds from 2 GB of RAM on any 64-bit PC or thin client: a used Dell Wyse 5070, HP t630 or Fujitsu Futro ([which ones](docs/guides/used-thin-client.md)), a mini PC, a laptop that cannot run Windows 11 ([after Windows 10](docs/guides/old-pc-thin-client.md#windows-10-end-of-support)) |
 | **Free** | no cost per device, no subscription, no account: the client is open source (GPLv3), the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) free for any use |
 
 > **In production every day.** OpenThinRDP runs the whole thin client fleet of the company it was built for:
@@ -117,7 +117,7 @@ updates itself.
 Need Citrix or Horizon? [Tell us](https://github.com/OpenThinRdp/openthinrdp/issues): what users ask for comes
 first. The comparison reflects
 public information and our understanding; product names are trademarks of their owners. In detail, with Linux Mint
-or Ubuntu with Remmina: [the alternatives](docs/alternatives.md) and [Remote Desktop from Linux](docs/guides/linux-rdp-client.md).
+or Ubuntu with Remmina: [the alternatives](docs/alternatives.md) and [Remote Desktop from Linux](docs/guides/linux-thin-client.md#from-a-linux-desktop-freerdp-or-remmina).
 
 > **Not openthinclient.** OpenThinRDP is a new, independent project, not affiliated with openthinclient: the names
 > sound alike, nothing else is shared.
@@ -129,8 +129,8 @@ Every guide by what you want to do, step by step: **[the guides](docs/guides.md)
 
 **At home and for one PC**
 - [OpenThinRDP at home](docs/guides/home.md): an old laptop as a terminal for your Windows PC
-- [Windows 10 end of support](docs/guides/windows-10-end-of-support.md): old PCs as terminals for an up-to-date Windows
-- [Remote Desktop from Linux](docs/guides/linux-rdp-client.md): FreeRDP, Remmina or a thin client OS; slow RDP; Windows Home
+- [Windows 10 end of support](docs/guides/old-pc-thin-client.md#windows-10-end-of-support): old PCs as terminals for an up-to-date Windows
+- [Linux thin client OS and Remote Desktop from Linux](docs/guides/linux-thin-client.md): FreeRDP, Remmina or a thin client OS; slow RDP; Windows Home
 - [Raspberry Pi as a thin client](docs/guides/raspberry-pi-thin-client.md) (new)
 - [Can't connect?](docs/guides/cant-connect.md): every case, step by step, and what the device says
 - [OpenThinRDP Assistant](docs/guides/pc-setup.md): Remote Desktop on your Windows PC in one click, and the stick of the device
@@ -142,7 +142,7 @@ Every guide by what you want to do, step by step: **[the guides](docs/guides.md)
 - [Turning an old PC into a thin client](docs/guides/old-pc-thin-client.md)
 - [Replacing Dell ThinOS](docs/guides/replace-dell-thinos.md)
 - [Proxmox, VMware and Nutanix](docs/guides/proxmox-vmware-thin-client.md)
-- [A free health check for Hyper-V and Remote Desktop](docs/guides/hyper-v-rds-health-check.md): the manager alone
+- [A free health check for Hyper-V and Remote Desktop](https://openthinrdp.com/manager.html): the manager alone
 
 **Reference**
 - [Every feature in detail](docs/features.md), [every setting](docs/configuration.md), [RDP over UDP](docs/udp.md),

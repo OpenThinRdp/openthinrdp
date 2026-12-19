@@ -59,7 +59,7 @@ The management folder, one shared folder that runs every device: **[managing the
 - **[The manager](https://openthinrdp.com/manager.html)**: a free health center for Hyper-V, Proxmox, vSphere,
   Remote Desktop, SQL, Veeam and certificates, and the fleet in the same window.
 - **[The manager, page by page](manager.md)**.
-- **[A free health check for Hyper-V and Remote Desktop](guides/hyper-v-rds-health-check.md)**: the manager alone,
+- **[A free health check for Hyper-V and Remote Desktop](https://openthinrdp.com/manager.html)**: the manager alone,
   in five minutes.
 
 ## Under the hood

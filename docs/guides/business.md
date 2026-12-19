@@ -39,7 +39,7 @@ already own, is managed from a shared folder you already have, and costs nothing
   version on a few pilot devices first, then on all; back to the version before in one click, for the fleet or one
   device ([management](../management.md)).
 - **A free manager for Windows** that shows every device, who cannot sign in and why, and the remote screen of any
-  device; and a [Health Center](hyper-v-rds-health-check.md) for the infrastructure behind the desktops: Hyper-V and
+  device; and a [Health Center](https://openthinrdp.com/manager.html) for the infrastructure behind the desktops: Hyper-V and
   clusters, brokers, AD and DNS, SQL Server, backups, iDRAC, Proxmox, vSphere, Veeam, Citrix and certificates
   ([the manager](https://openthinrdp.com/manager.html)).
 - **Help desk diagnostics** on every device without a PIN: network, brokers, time, management folder, last events.

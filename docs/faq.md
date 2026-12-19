@@ -84,7 +84,7 @@ to install: [which OS for a used thin client](guides/used-thin-client.md).
 
 Turn it into a terminal for a Windows that is up to date: your newer PC at home, or a server or virtual machine at
 work. The old PC gets a small system that updates itself and shows the Windows desktop; programs and data stay on
-the up-to-date computer. [Windows 10 end of support](guides/windows-10-end-of-support.md).
+the up-to-date computer. [Windows 10 end of support](guides/old-pc-thin-client.md#windows-10-end-of-support).
 
 ### Did it leave drivers out to be light?
 
@@ -119,7 +119,7 @@ where TCP was down to 0.6 at 20% ([udp.md](udp.md)).
 Most often because the session runs over TCP on a line that loses packets: Wi-Fi, a VPN, a busy link. Windows' own
 client switches to UDP; Linux clients based on a released FreeRDP do not. OpenThinRDP does, and falls back to TCP
 when UDP is blocked. Other causes and how to tell them apart:
-[Remote Desktop from Linux](guides/linux-rdp-client.md#why-is-remote-desktop-slow-from-linux).
+[Remote Desktop from Linux](guides/linux-thin-client.md#why-is-remote-desktop-slow-from-linux).
 
 ### Which Windows can it connect to?
 
@@ -138,7 +138,7 @@ System > Activation*.
 They are the same engine: Remmina is a desktop application built on FreeRDP. On a Linux PC used for other things
 too, Remmina is the simple choice. On a computer that should only open Windows, OpenThinRDP gives the same FreeRDP
 with UDP, a locked-down sign-in and central management:
-[FreeRDP, Remmina or a thin client OS](guides/linux-rdp-client.md).
+[FreeRDP, Remmina or a thin client OS](guides/linux-thin-client.md#from-a-linux-desktop-freerdp-or-remmina).
 
 ### Can it open my Windows desktop by itself at power on?
 
