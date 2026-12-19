@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The corner of the USB devices during a session (0.4.5): bottom right of the main screen, just above the clock of
+# The corner of the USB devices during a session: bottom right of the main screen, just above the clock of
 # Windows (ui.py corner). Every device plugged in or out is said there for a few seconds by its name (hubs are not:
 # they are only the way the others come); while a stick is mounted here (usb-mount.sh) the button that removes the
 # sticks safely stays there: every write finished, unmounted, the stick switched off (usb-eject.sh). A stick still in

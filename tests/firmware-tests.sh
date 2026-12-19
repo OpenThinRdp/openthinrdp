@@ -1,4 +1,4 @@
-# Firmware of the device's own hardware (firmware.sh, lib/apt.sh, 0.4.3, #271). Sourced by run-tests.sh (ok, $OTR).
+# Firmware of the device's own hardware (firmware.sh, lib/apt.sh). Sourced by run-tests.sh (ok, $OTR).
 # Real packages: small firmware-* packages built here with dpkg-deb, a local apt archive for the ones to install
 # again; the kernel side (modinfo, journalctl) is faked.
 FWT=$(mktemp -d); chmod 755 $FWT; mkdir -p $FWT/bin $FWT/repo   # 755: apt reads the archive as its own user
@@ -58,7 +58,7 @@ ok "firmware needed: declared by the drivers (a pattern too), looked for by the 
 fw check; ok "firmware: nothing removed on the live system" 'dpkg -s firmware-ddd >/dev/null 2>&1 && [ ! -f /var/lib/openthinrdp/firmware-trimmed ]'
 
 # an installed PC: the hourly check only adds what is missing, it never removes (what is on the disk was chosen at
-# the installation; the trim of the devices installed before 0.4.3 is gone with them)
+# the installation)
 mkdir -p /etc/default /boot/grub; [ -f /etc/default/grub ] || { touch /etc/default/grub; FWGRUB=1; }
 : > $OTR_EVENTS
 fw check
@@ -119,12 +119,12 @@ FW_SYS=$FWT/sys fw install $FWT/fwsq
 ok "install: the firmware of the devices present (and of what their drivers need) copied, FW_KEEP too" '[ -f "/usr/lib/firmware/aaa/with space.bin" ] && [ -f /usr/lib/firmware/bbb/b2.bin ] && [ -f /usr/lib/firmware/ccc/c.bin ] && [ -f /usr/lib/firmware/keep/k.bin ] && dpkg -s firmware-aaa firmware-bbb firmware-ccc firmware-keepme >/dev/null 2>&1'
 ok "install: the others left out of the disk and of dpkg" '[ ! -e /usr/lib/firmware/ddd/d.bin ] && [ ! -e /usr/lib/firmware/intel/sof/sof-tgl.ri ] && ! dpkg -s firmware-ddd >/dev/null 2>&1 && ! dpkg -s firmware-sof-signed >/dev/null 2>&1'
 ok "install: recorded (no trim again at the first start) and said" 'grep -qx "at the installation" /var/lib/openthinrdp/firmware-trimmed && grep -q "firmware: installed for this hardware: .*firmware-ccc.*; left out: .*firmware-ddd" $OTR_EVENTS'
-# a virtual machine: devices seen, their drivers use no firmware at all; only FW_KEEP (before: all of it copied)
+# a virtual machine: devices seen, their drivers use no firmware at all; only FW_KEEP
 dpkg -i $FWT/repo/*.deb >/dev/null 2>&1; rm -rf /usr/lib/firmware/aaa /usr/lib/firmware/bbb /usr/lib/firmware/ccc /usr/lib/firmware/ddd /usr/lib/firmware/keep /usr/lib/firmware/intel/sof
 mkdir -p $FWT/vmsys/devices/pci0000:00/0000:00:03.0; printf 'pci:v0000EEEEd00000001sv*\n' > $FWT/vmsys/devices/pci0000:00/0000:00:03.0/modalias
 : > $OTR_EVENTS; FW_SYS=$FWT/vmsys fw install $FWT/fwsq
 ok "install: a virtual machine (drivers found, none using firmware) keeps FW_KEEP only" '[ -f /usr/lib/firmware/keep/k.bin ] && [ ! -e /usr/lib/firmware/aaa/a.bin ] && [ ! -e /usr/lib/firmware/ddd/d.bin ] && dpkg -s firmware-keepme >/dev/null 2>&1 && ! dpkg -s firmware-aaa >/dev/null 2>&1 && ! dpkg -s firmware-sof-signed >/dev/null 2>&1 && grep -q "firmware: installed for this hardware: firmware-keepme; left out: " $OTR_EVENTS && ! grep -q "could not be told" $OTR_EVENTS'
-# no device seen (no /sys): nothing can be told, so everything is copied, as before 0.4.3
+# no device seen (no /sys): nothing can be told, so everything is copied
 dpkg -i $FWT/repo/*.deb >/dev/null 2>&1; rm -rf /usr/lib/firmware/ddd /usr/lib/firmware/aaa; mkdir -p $FWT/nosys
 FW_SYS=$FWT/nosys fw install $FWT/fwsq
 ok "install: hardware not told, every firmware copied, nothing removed" '[ -f /usr/lib/firmware/ddd/d.bin ] && [ -f /usr/lib/firmware/aaa/a.bin ] && dpkg -s firmware-ddd firmware-sof-signed >/dev/null 2>&1 && grep -q "the hardware could not be told at the installation" $OTR_EVENTS'
@@ -138,12 +138,12 @@ fwpkg openvpn 99 otr-need/openvpn.bin
 ( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
 apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1; dpkg --purge openvpn >/dev/null 2>&1; : > $OTR_EVENTS
 OTR_DISK_RESERVE_MB=100000000 $OTR/need.sh openvpn >/dev/null 2>&1; rc=$?
-ok "need.sh: a part that does not fit on the disk is not installed, the reason in the events (#271)" '[ $rc = 1 ] && ! dpkg -s openvpn >/dev/null 2>&1 && grep -q "openvpn could not be installed: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed" $OTR_EVENTS && grep -qx "openvpn: failed" /run/openthinrdp-need-openvpn'
+ok "need.sh: a part that does not fit on the disk is not installed, the reason in the events" '[ $rc = 1 ] && ! dpkg -s openvpn >/dev/null 2>&1 && grep -q "openvpn could not be installed: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed" $OTR_EVENTS && grep -qx "openvpn: failed" /run/openthinrdp-need-openvpn'
 $OTR/need.sh openvpn >/dev/null 2>&1; rc=$?
 ok "need.sh: a part that fits is installed, the downloads emptied" '[ $rc = 0 ] && dpkg -s openvpn >/dev/null 2>&1 && grep -q "openvpn installed" $OTR_EVENTS && [ ! -e /run/openthinrdp-need-openvpn ] && [ -z "$(ls /var/cache/apt/archives/*.deb 2>/dev/null)" ]'
 dpkg --purge openvpn >/dev/null 2>&1; rm -f /run/openthinrdp-need-openvpn
 # a package the image no longer has (install.sh of an update, apt_drop): it goes with what only it had brought; an
-# orphan of before stays, and a package something else still needs is not taken
+# orphan of an earlier install stays, and a package something else still needs is not taken
 dpkgdep(){ # NAME DEPENDS
   local d=$FWT/build/$1; rm -rf "$d"; mkdir -p "$d/DEBIAN"
   printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nDescription: test\n%s' "$1" "${2:+Depends: $2

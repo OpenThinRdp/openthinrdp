@@ -1,11 +1,11 @@
-# Debian packages and room on the disk, for everything that installs on the device (0.4.3, #271): the software
+# Debian packages and room on the disk, for everything that installs on the device: the software
 # updates (auto-update.sh, install.sh of a package), the firmware of the hardware (firmware.sh), Debian's own
 # security updates (security-updates.sh room), the parts installed at their first use (need.sh) and the browser
 # chosen (browser-install.sh). Sourced after lib/common.sh.
 #
-# Why: an IGEL with a 4 GB flash disk filled it up (#271). apt checks the room for what it downloads, never for what
+# Why: an IGEL with a 4 GB flash disk filled it up. apt checks the room for what it downloads, never for what
 # dpkg then unpacks, and unattended-upgrades checks nothing: a disk full in the middle of dpkg leaves half-installed
-# packages, and the session of the kiosk could not even write its key any more (a black screen). So every install
+# packages, and the session of the kiosk cannot even write its key any more (a black screen). So every install
 # asks first how much it needs and goes ahead only when that fits with a reserve left over.
 
 # what always stays free on / after an install: room for the logs, the settings and a session (MB)

@@ -1,6 +1,6 @@
 # Around a session of the kiosk: why it ended (exit codes, the computer still on), what the user is shown (errors,
 # help), the timing helpers, the broker picked, the computer woken and waited for, the sessions elsewhere.
-# Part of kiosk.sh (moved out of kiosk-session.sh as it was, 0.4.5); sourced by kiosk.sh only, before kiosk-session.sh.
+# Part of kiosk.sh; sourced by kiosk.sh only, before kiosk-session.sh.
 # --- session ------------------------------------------------------------------------------------
 # xfreerdp3 exit codes (measured with FreeRDP 3.31-3.33): 12 = Disconnect or Sign out from the Start menu,
 # 1 = VM shut down or restarted, disconnected by an administrator, or (Windows 11) session taken over from another
@@ -17,8 +17,8 @@ reason(){ case "$1" in
   *) echo "error $1" ;; esac; }
 # Windows 11 ends a session with 255 when its VM shuts down or restarts: the server's error info 0x19 (shutting down)
 # or 0x1A (rebooting), MS-RDPBCGR 2.2.5.1.1, which FreeRDP 3.34 does not name ("ERRINFO_UNKNOWN [0x00010019]",
-# checked against the event 1074 of the VMs, 15-16/12/2026: Shut down and Restart from the Start menu, and a
-# shutdown by Windows itself; the kiosk reconnected every time and the broker started the VMs again). Prints
+# the same code for Shut down and Restart from the Start menu and for a shutdown
+# by Windows itself; without telling them apart the kiosk reconnects and the broker starts the VM again). Prints
 # shutdown or restart, or nothing.
 vm_going(){
   if grep -a -q 'ERRINFO_UNKNOWN \[0x00010019\]' "$OTR_KRUN/kiosk.log" 2>/dev/null; then echo shutdown
@@ -26,16 +26,16 @@ vm_going(){
 deliberate(){ case "$1" in 0|1|2|3|11|12) return 0 ;; 255) [ "$(vm_going)" = shutdown ] ;; *) return 1 ;; esac; }
 # Why FreeRDP ended this session, for the event of a drop (" - text", or nothing): its last connection error
 # (ERRCONNECT_/ERRINFO_), else its last error that is not the noise of the channels closing behind it. Plain "last
-# ERROR" named a smart card channel failing after the UDP tunnel broke down (measured 13/10/2026).
+# ERROR" would name a smart card channel failing after the UDP tunnel broke down.
 last_error(){ local l
   l=$(grep -a '\[ERROR\]' "$OTR_KRUN/kiosk.log" 2>/dev/null | grep -a -E 'ERRCONNECT_|ERRINFO_' | tail -1)
   [ -n "$l" ] || l=$(grep -a '\[ERROR\]' "$OTR_KRUN/kiosk.log" 2>/dev/null | grep -a -v -E 'CHANNEL_RC_BAD|VirtualChannelWriteEx|LIBUSB_ERROR|QueryContextAttributes' | tail -1)
   l=${l##*\] - }; l=${l//$'\r'/}; l=${l:0:160}; [ -n "$l" ] && echo " - $l"; return 0; }
 # The event of a failed attempt (uses the locals of session). Up to the closing parenthesis the manager reads it
 # (user, broker, code, where): keep it as it is. After it, for vm, in words that the broker did answer, and the
-# error last_error picks. Before, the text was the first error line, the Kerberos notice FreeRDP logs at every
-# sign-in, and "attempt 1 on one broker failed, attempt 2 on the other one opened" read as a broker fault while
-# the VM was still starting (09/12/2026).
+# error last_error picks. The text is not the first error line (the Kerberos notice FreeRDP logs at every
+# sign-in), and "attempt 1 on one broker failed, attempt 2 on the other one opened" must not read as a broker fault while
+# the VM is still starting.
 attempt_failed(){ local a="" srv="" e; { read -r a srv < "$OTR_KRUN/kiosk.srv"; } 2>/dev/null
   [ "$srv" = "$B" ] && srv=""
   e=$(last_error); e=${e# - }; e=${e#\[*\]: }
@@ -53,13 +53,13 @@ vm_alive(){ local a="" p v; cfgv v RDP_GATEWAY; [ -n "$v" ] && return 1
 # The desktop of the user really on the screen, not only the window: Windows opens its text input channel
 # (TextInput_ServerToClientDVC) when the user's shell starts, 1-2 s after the desktop shows; at once when the
 # session was already open. The window itself opens with the welcome screen, or the screen of an update that
-# Windows finishes before the desktop. Measured 09/12/2026 on Windows 11: after a start, a sign-in, a sign-in
+# Windows finishes before the desktop. On Windows 11 this holds after a start, a sign-in, a sign-in
 # cut by a restart (never opened) and a return into an open session.
 # shell_check: the channel was opened in this session ($OTR_KRUN/kiosk.shell).
 # shell_learn, when the session ends: its VM (address:port of kiosk.vm, written by the watchdog) goes to the
 # list of the VMs that open it (SHELLSEEN, kept across restarts: the first session of the day matters most).
 # shell_known: the VM of this session is on that list. Only there does a missing channel mean that the desktop
-# was not ready; a server that never opens it keeps the earlier rules. Not through an RD Gateway: the address
+# was not ready; a server that never opens it keeps the rules without it. Not through an RD Gateway: the address
 # is the gateway's, the same for every VM behind it.
 shell_vm(){ local a="" v; cfgv v RDP_GATEWAY; [ -z "$v" ] || return 1
   { read -r a < "$OTR_KRUN/kiosk.vm"; } 2>/dev/null; [ -n "$a" ] && echo "$a"; }
@@ -94,7 +94,7 @@ diag_screen(){ local f=$OTR_KRUN/kiosk.diag w="" t
      --heading="$(plain "$L_HX_CHECK_T")" --text="$(plain "$t")" >/dev/null
   { read -r w < "$f"; } 2>/dev/null
   if [[ $w =~ ^[a-z-]+$ ]]; then echo "$w"; else echo rdp-answers; fi; }
-# The help to connect (0.3.7, #222), with one PC (no domain; the live USB stick too): what the check found, the steps
+# The help to connect, with one PC (no domain; the live USB stick too): what the check found, the steps
 # for that case, and a QR code to the same help on the site, to read on a phone. help_screen WORD HOST MODE
 #   connect   after a failed connection: 10 = try again, 11 = change the address, anything else = back
 #   setup     right after the address was saved: 10 = check again, 11 = back to the settings, anything else = go on
@@ -125,7 +125,7 @@ help_screen(){ local d=$1 h=$2 m=$3 p t s; local -a b
 err_title(){ case "$1" in net|noaddr) echo "$L_E_NET" ;; dns) echo "$L_E_DNS" ;; broker) echo "$L_E_BROKER" ;; vm) echo "$L_E_VM" ;; udp) echo "$L_E_UDP" ;; *) echo "$L_E_OTHER" ;; esac; }
 # final message after the last attempt: what happened and what to do. Stays 60 s (or until OK).
 show_err(){ local cl=$1 u=$2 before=${3-} t="" sup h p b bf
-  # with one PC nobody else is there to call: the help on the site instead (0.3.7)
+  # with one PC nobody else is there to call: the help on the site instead
   cfgv sup SUPPORT_TEXT; [ -z "$sup" ] && { [ "$SETUP_KIND" = domain ] && sup=$L_CALL_SUPPORT || sup=$L_HX_SITE; }
   cfgv b BROKER; cfgv bf BROKER_FALLBACK
   h=${CONN:-$b}; read -r _ p <<< "$(host_port "$h")"
@@ -140,7 +140,7 @@ show_err(){ local cl=$1 u=$2 before=${3-} t="" sup h p b bf
     net)    t="$L_T_NET" ;;
     noaddr) t="$L_T_NOADDR\n$sup" ;;
     # the computer of this connection: the one chosen on the sign-in screen (CONN), else the broker or remote computer
-    # (the message named BROKER also when another computer of the list was the one not found, 0.3.6)
+    # (the message names the computer of this connection, not always BROKER)
     dns)    printf -v t "$L_T_DNS" "${CONN:-$b}"; t+="\n$sup" ;;
     broker) printf -v t "$L_T_BROKER" "${CONN:-$b $bf}"; t+="\n$sup" ;;
     vm)     printf -v t "$L_T_VM" "$u"; t+="\n$sup" ;;
@@ -198,7 +198,7 @@ vm_wait(){ local now=$EPOCHSECONDS m rc t
   return 0; }
 
 # The desktop opened: the password is remembered (REMEMBER_PASSWORD=on, the default user only: remember.sh decides;
-# nothing asked of sudo when the setting is off, 0.4.3), and in a workgroup the MAC address of the PC is learnt for
+# nothing asked of sudo when the setting is off), and in a workgroup the MAC address of the PC is learnt for
 # Wake-on-LAN, when it is on this network (no gateway)
 remember_ok(){ ( local r w b m
   cfgv r REMEMBER_PASSWORD; [ "$r" = on ] && printf '%s' "$2" | sudo -n "$OTR/remember.sh" store "$1"
@@ -243,11 +243,11 @@ WOL
   done
   ev "$h still not answering after $w s: connecting anyway"; return 0; }
 
-# What ss sees of FreeRDP ($fp), for the watch of the session. Read by the shell from one ss each time (0.4.3: up to
+# What ss sees of FreeRDP ($fp), for the watch of the session. Read by the shell from one ss each time (not up to
 # six ss, each through grep, awk and sed, every 5 s of every session).
 #   ss_peers: SSPEERS = the address:port of its established TCP connections
 #   ss_scan:  SSE = 1 it has an established TCP connection; SSP = the peer of the last one; SSR = its round trip time
-#             (ms, the " rtt:" of ss -i: before, the last "rtt:" on the line was read, which is minrtt or rcv_rtt);
+#             (ms, the " rtt:" of ss -i, not the last "rtt:" on the line, which is minrtt or rcv_rtt);
 #             SSQ = the bytes waiting unread in its sockets, TCP and UDP; SSU = 1 it has a UDP socket
 ss_peers(){ local l a; SSPEERS=()
   while read -r _ _ _ a l; do [[ $l == *"pid=$fp,"* ]] && SSPEERS+=("$a"); done < <(ss -tnpH state established 2>/dev/null); }

@@ -6,8 +6,8 @@
 #   wl-build.sh new      on a device whose Broadcom card runs with wl (wifi-broadcom.sh, $OTR_LIB/wl-card, or wl
 #                        loaded now): for every kernel installed that has no wl, after Debian's security updates
 #                        (apt-daily-upgrade.service) and after an update of ours. A security update of the kernel is a
-#                        new kernel, with a folder of modules of its own: until 0.4.7 the module stayed with the kernel
-#                        of the image, and the first start on the new one had no Wi-Fi. A kernel removed since leaves
+#                        new kernel, with a folder of modules of its own: a module left with the kernel
+#                        of the image would give the first start on the new one no Wi-Fi. A kernel removed since leaves
 #                        no wl behind. What the last build printed: $OTR_LIB/wl-build.log.
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/apt.sh"

@@ -1,11 +1,11 @@
 #!/usr/bin/python3
 # The background of X behind the kiosk (the background of kiosk.sh): on every monitor the gradient of the site from
 # BG_TOP to BG_BOTTOM and the background picture in its middle, drawn once into the root window of X, which keeps it
-# when this program ends (0.4.5). It replaces hsetroot, which only did this and brought Ghostscript, Poppler and their
+# when this program ends. It replaces hsetroot, which only did this and brought Ghostscript, Poppler and their
 # fonts onto the disk (about 60 MB, through imlib2). The drawing is cairo's, the picture read by GdkPixbuf, the window
 # of X set through libX11: all already in the image for the screens of ui.py. Runs as the kiosk account:
 #   background.py TOP BOTTOM [PICTURE [FIT]]     colours as #rrggbb (the defaults of the site when not valid)
-# FIT (0.5.0): the picture made smaller when wider than FIT% of the monitor, as the boot splash does with the image's
+# FIT: the picture made smaller when wider than FIT% of the monitor, as the boot splash does with the image's
 # own logo (40), so the background drawn in its place looks the same. OTR_BG_WAIT=seconds: started with X, it loads
 # its libraries meanwhile and waits for X that long (the kiosk at its start).
 # Exit 0 drawn, 1 no X, 2 an X whose colours are not 24-bit true colour (nothing drawn: the screens draw their own).

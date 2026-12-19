@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bluetooth (0.3.0): headsets, keyboards, mice paired from the device (the Bluetooth page of the settings, ui.py bt;
+# Bluetooth: headsets, keyboards, mice paired from the device (the Bluetooth page of the settings, ui.py bt;
 # sudo from the kiosk). Runs as root:
 #   bt.sh scan         the devices around after 8 s of scanning, one per line: MAC<TAB>name<TAB>1 when paired
 #   bt.sh pair MAC     paired, trusted (it comes back by itself at every start) and connected
@@ -7,7 +7,7 @@
 # A device that asks for a code typed on it (some keyboards) cannot be paired from here: no agent shows it.
 . /opt/openthinrdp/lib/common.sh
 ls /sys/class/bluetooth/hci* >/dev/null 2>&1 || exit 3
-# not in the image (0.3.1): installed the first time this page is used; the audio of the session restarted so that it
+# not in the image: installed the first time this page is used; the audio of the session restarted so that it
 # sees the Bluetooth part of PipeWire (headsets)
 if ! command -v bluetoothctl >/dev/null; then
   "$OTR/need.sh" bluetooth || exit 4

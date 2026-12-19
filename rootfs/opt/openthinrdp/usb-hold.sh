@@ -6,7 +6,7 @@
 #                     running, and FreeRDP (/usb:auto) passes them to Windows
 # Why: Windows starts the redirected devices and the display of the session together. A device that hangs while
 # Windows starts it holds Plug and Play for 60 s, the display driver of the session cannot report ready, and
-# Windows closes the session (reason 15, "driver not ready"; FreeRDP #13719). Arriving after the desktop, a
+# Windows closes the session (reason 15, "driver not ready"). Arriving after the desktop, a
 # device that hangs fails on its own, as on a physical PC.
 # The port, not the device: a device only deauthorized (authorized=0) is still listed by libusb, FreeRDP takes it
 # without a configuration and Windows gets a broken device; given back it raises no "plugged in" event.

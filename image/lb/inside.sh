@@ -8,7 +8,7 @@ V=$(cat $B/VERSION)
 # live-build at its one version, with OpenThinRDP's patch (image/lb/live-build.sh)
 apt-get update -qq && apt-get install -y -qq --no-install-recommends squashfs-tools >/dev/null
 bash $B/image/lb/live-build.sh
-# the installer removes no package from the disk: image/lb/keep-packages.hook.binary (#266), checked after the build
+# the installer removes no package from the disk: image/lb/keep-packages.hook.binary, checked after the build
 . $B/image/common.sh   # get, rgb, dpkg_slim: the same in the Raspberry Pi image
 mkdir -p /lb && cd /lb
 # an array, not $( ... ): the install options contain spaces and must reach lb config as ONE argument,
@@ -110,24 +110,24 @@ printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nFREERDP_FROM=%q\nADMIN_PASSWORD_HAS
 cp $B/image/lb/hook.chroot config/hooks/normal/0100-openthinrdp.hook.chroot
 # after live-build's own 1020-create-locales-files, which writes LANG=C.UTF-8 into /etc/default/locale. The locale is
 # substituted here: the 0100 hook removes /etc/openthinrdp/build.env on purpose, so this one cannot read it.
-# Only for an image in Chinese (#201): elsewhere the system keeps the C locale of live-build, which the scripts that
+# Only for an image in Chinese: elsewhere the system keeps the C locale of live-build, which the scripts that
 # read the numbers of other programs expect (a decimal comma under it_IT, for one)
 [ "${LOCALE%%_*}" = zh ] && sed -e "s|@LOCALE@|$LOCALE|" $B/image/lb/locale.hook.chroot > config/hooks/normal/1030-openthinrdp-locale.hook.chroot
 sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIMEZONE|" \
   $B/image/lb/preseed.cfg.in > config/includes.binary/install/preseed.cfg
 chmod +x config/hooks/normal/*.hook.chroot
 # the cache of the base system (cache/bootstrap) copied by a normal user is no cache: its files belong to that user,
-# and in the image to the kiosk account, uid 1000 (the ISO 0.3.7 at least). Such a cache is dropped and made again.
+# and in the image to the kiosk account, uid 1000. Such a cache is dropped and made again.
 # The files of the system accounts (systemd-network, uid below 1000) are the base system's own: with "not root" the
-# cache was dropped at every build (2 minutes more each time, 15/12/2026)
+# cache would be dropped at every build (2 minutes more each time)
 if [ -d cache/bootstrap ] && [ -n "$(find cache/bootstrap -xdev -uid +999 ! -uid 65534 -print -quit 2>/dev/null)" ]; then
   echo "cache/bootstrap has files of a user account: made again"; rm -rf cache/bootstrap
 fi
 echo "=== lb build $(date)"
-# lb build in its stages (bootstrap, chroot, installer, binary), to split the firmware off in between (0.4.3, #271).
-# The firmware packages are about half of the system (1.1 of 2.3 GB in 0.4.2), and Debian's live installer copies
+# lb build in its stages (bootstrap, chroot, installer, binary), to split the firmware off in between.
+# The firmware packages are about half of the system (about 1.1 of 2.3 GB), and Debian's live installer copies
 # filesystem.squashfs to the disk whole (a tar of it, nothing can be left out) before anything else can run: on a
-# 4 GB flash disk that hardly fits, and left no room for updates. So the files of the firmware-* packages go into a
+# 4 GB flash disk that hardly fits, and would leave no room for updates. So the files of the firmware-* packages go into a
 # squashfs of their own, live/firmware.squashfs: live-boot stacks every .squashfs of live/ (no .module file), so the
 # live system has all of them as before, while the installer copies filesystem.squashfs only, and the end of the
 # installation (preseed late_command, firmware.sh install) takes from firmware.squashfs just what the hardware of
@@ -162,7 +162,7 @@ FIN=$(unsquashfs -l binary/live/filesystem.squashfs 2>/dev/null | sed 's|^squash
 # and the image is checked: outside /home no file may belong to a user account
 BAD=$(find chroot -xdev -uid +999 ! -path 'chroot/home/*' ! -path 'chroot/var/log/openthinrdp/*' 2>/dev/null | head -5)
 [ -z "$BAD" ] || { echo "ERROR: files of the image owned by a user account:"; echo "$BAD"; exit 1; }
-# and the installer removes nothing from the disk (#266)
+# and the installer removes nothing from the disk
 [ ! -e binary/live/filesystem.packages-remove ] || { echo "ERROR: the installer would remove these packages from the disk:"; cat binary/live/filesystem.packages-remove; exit 1; }
 cp live-image-amd64.hybrid.iso /out/openthinrdp-$V.iso 2>/dev/null || cp openthinrdp*.iso /out/openthinrdp-$V.iso
 # the list of the packages of the image, published with each ISO (name and version, one per line)

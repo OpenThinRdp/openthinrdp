@@ -155,8 +155,8 @@ ok "kiosk: a session left for a badge or for nobody at the device goes back to t
 )
 ok "kiosk: a badge shown during the session ends it here and signs in next; nobody at the device for SIGNIN_LOCK minutes ends it too" 'grep -qx left /tmp/lv.badge && grep -qx stays /tmp/lv.early && grep -qx left /tmp/lv.idle && grep -qx "idle 10" /tmp/lv.why && [ "$(grep -c "kill -TERM 4242" /tmp/lv.kill)" = 2 ]'
 ok "badge reader and sign-in screen: Python that compiles; the readers taken for the kiosk (EVIOCGRAB), the badge number never typed into Windows" 'python3 -m py_compile $OTR/lib/badge.py && python3 -m py_compile $OTR/ui.py && grep -q "EVIOCGRAB = 0x40044590" $OTR/lib/badge.py && grep -q ".--user-fixed., action=.store_true." $OTR/ui.py && grep -q "send(badge_code + .+. + ep.get_text()" $OTR/ui.py'
-# badge-pin: the note of the badge is changed when the badge is read (0.4.7 beta: a name taken again further down made it
-# a box of the screen, and the PIN field never came); a reader another program holds is let go, not kept open
+# badge-pin: the note of the badge is changed when the badge is read: the name has to be its own, or a later assignment of the same name turns it
+# into a box of the screen and the PIN field never comes; a reader another program holds is let go, not kept open
 ok "sign-in screen: the note of the badge has a name of its own; the badge read as signin-key.sh takes it; a reader that cannot be taken is closed" '[ "$(grep -c "^badge_label = " $OTR/ui.py)" = 1 ] && ! grep -q "^bl = label" $OTR/ui.py && grep -q "badge_label.set_text(" $OTR/ui.py && grep -qF "re.fullmatch(r'"'"'[0-9a-z]{4,64}'"'"', c)" $OTR/ui.py && grep -B3 "taken by another program" $OTR/lib/badge.py | grep -q "fcntl.ioctl(fd, EVIOCGRAB, 1)" && grep -q "os.close(fd)      # taken by another program" $OTR/lib/badge.py'
 # the user the kiosk asks signin-key.sh for: the station's, the one typed with a PIN, nobody with a badge on a personal desktop
 SUB=$(sed -n '/^      if \[ "\$SIGNIN_FIXED" = 1 \]; then cfgv U DEFAULT_USER$/,/^      elif/p' $KSH)

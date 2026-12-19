@@ -72,7 +72,7 @@ eap_block(){
 }
 
 # a network name in hex (any character is safe in the file of wpa_supplicant) and back
-wifi_hex(){ printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n'; }   # -v: od folds repeated lines into "*" (#201)
+wifi_hex(){ printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n'; }   # -v: od folds repeated lines into "*"
 wifi_unhex(){ printf "$(printf '%s' "$1" | sed 's/../\\x&/g')"; }
 
 # wifi_saved_psk SSID: the WPA key of that network in the Wi-Fi configuration (named in clear or in hex)
@@ -86,7 +86,7 @@ wifi_saved_psk(){
     l == "}" { if (s && p != "") { print p; exit } }' "$w" 2>/dev/null
 }
 
-# The networks this device keeps by itself (0.3.6): the ones joined from the Wi-Fi page while another one is the main
+# The networks this device keeps by itself: the ones joined from the Wi-Fi page while another one is the main
 # network of the settings. A secret like the Wi-Fi file (wifi-known): "<name in hex>\t<key in hex>" per line, the last
 # joined first, WIFI_KNOWN_MAX at most. They are the user's: the central settings never touch them.
 WIFI_KNOWN_MAX=10
@@ -110,7 +110,7 @@ wifi_known_forget(){ local h; h=$(wifi_hex "$1"); wifi_known | awk -F'\t' -v h="
 #     or the one saved; a network without a key is left out
 #   the networks of the device (wifi_known), but the ones above
 # wpa_supplicant joins by itself whichever of them is around, the strongest when more are. The main network set but not
-# usable (enterprise settings incomplete, its key not readable: #201) leaves the file as it is, unless the device's own
+# usable (enterprise settings incomplete, its key not readable) leaves the file as it is, unless the device's own
 # networks just changed (WIFI_FORCE=1, wifi.sh). Written only when it changes; wpa_supplicant reads it again at once.
 wifi_conf_update(){
   local ssid sec key t c wl n s k h body="" missing="" names

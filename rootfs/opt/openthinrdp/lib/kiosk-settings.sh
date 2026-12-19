@@ -1,6 +1,6 @@
 # The settings of the kiosk on its screen: the diagnostics (nothing changed there), the settings dialog with its PIN,
 # the keyboard layout of X.
-# Part of kiosk.sh (0.4.3: the one file of 2100 lines split by what each part does, the code moved as it was);
+# Part of kiosk.sh (split by what each part does);
 # sourced by kiosk.sh only, after its state (the variables at its top) and the other libraries.
 # --- diagnostics (no PIN: nothing can be changed here) ------------------------------------------
 # What the IT desk asks first on the phone: address, gateway, DNS, can the broker or PC be reached, time, the
@@ -33,7 +33,7 @@ selftest_dialog(){
   ui text --heading="$(plain "$L_TEST")" --text="$(plain "$L_TEST_TEXT")" --t-close="$L_CLOSE" --button="$L_TEST_SEND:21" < $f; rc=$?
   [ "$rc" = 21 ] || return 0
   { read -r v < /sys/class/dmi/id/sys_vendor; read -r p < /sys/class/dmi/id/product_name; } 2>/dev/null
-  # the title and the first 6000 bytes of the report for the address, both by one Python (0.4.3: two); a character
+  # the title and the first 6000 bytes of the report for the address, both by one Python; a character
   # cut in two at the end of the 6000 bytes is replaced, not an error that left the report out
   mapfile -t q < <(python3 - "$f" "Hardware report: $v $p" <<'PY' 2>/dev/null
 import sys, urllib.parse
@@ -104,7 +104,7 @@ diag_text(){
 # The settings, the Wi-Fi and the Bluetooth pages are screens of ui.py only. Without them the settings of the device come from the management folder or the manager.
 # The settings can be protected by a PIN (SETTINGS_PIN_SHA256): anyone at the device could change the broker.
 # The value is pbkdf2-sha256:<iterations>:<salt>:<key> (salted and slow: a short PIN is not reversed in seconds
-# by whoever gets the settings file) or, as set by 0.1.4 and earlier, the plain SHA-256 of the PIN.
+# by whoever gets the settings file) or, as the oldest settings have it, the plain SHA-256 of the PIN.
 pin_ok(){
   local h p r; cfgv h SETTINGS_PIN_SHA256; [ -z "$h" ] && { PIN_TYPED=""; return 0; }
   # typed less than 2 minutes ago (from the settings to the Wi-Fi page and back): not asked again
@@ -128,7 +128,7 @@ spec_act(){ printf 'A\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4"; }
 spec_pin(){ printf 'P\t%s\n' "${PIN_TYPED-}"; }
 # the choices of a field from two arrays (values, labels): "value=label|..."
 spec_chs(){ local -n vs=$1 ls=$2; local i o=""; for i in "${!vs[@]}"; do o+="${o:+|}${vs[$i]}=${ls[$i]}"; done; printf '%s' "$o"; }
-# The Screens button of the sign-in screen (#281): with two monitors or more, SCREENS_BUTTON on, and neither the main
+# The Screens button of the sign-in screen: with two monitors or more, SCREENS_BUTTON on, and neither the main
 # screen nor the order set by the management folder (those change only there, or with the PIN in the settings)
 screens_offered(){ [ "$(cfg SCREENS_BUTTON)" = on ] && [ "$(xr_conn | grep -c .)" -ge 2 ] &&
   ! grep -qsE '^[[:space:]]*DISPLAY_(PRIMARY|ORDER)[[:space:]]*=' "$OTR_LIB"/central-*.conf; }
@@ -147,7 +147,7 @@ screens_page(){ local l g="" n=0 pri ord out
   else
     ui message --icon=error --heading="$(plain "$L_INVALID")" --text="$(plain "$SAVE_MSG")" --button="$L_OK:0" --primary=0 >/dev/null
   fi; }
-# the orders of N screens from left to right (#281): 2,1,3 ... every one, up to 4 screens (24)
+# the orders of N screens from left to right: 2,1,3 ... every one, up to 4 screens (24)
 screen_orders(){ local pre=$1 rest=$2 i
   [ -n "$rest" ] || { local o=""; for ((i = 0; i < ${#pre}; i++)); do o+="${o:+,}${pre:i:1}"; done; echo "$o"; return; }
   for ((i = 0; i < ${#rest}; i++)); do screen_orders "$pre${rest:i:1}" "${rest:0:i}${rest:i+1}"; done; }
@@ -176,7 +176,7 @@ settings_spec(){
   spec_fld SHUTDOWN_SECS text "$L_F_SHUTDOWN" "$off" "" "$L_H_SHUTDOWN"
   spec_fld SESSION_BAR choice "$L_F_SESSIONBAR" "$sbar" "$(spec_chs ONV ONL)" "$L_H_SESSIONBAR"
   spec_fld SESSION_CLOSE_KEY text "$L_F_CLOSEKEY" "$ckey" "" "$L_H_CLOSEKEY"
-  # the screen (#183): the resolutions the main monitor offers, the scale, every monitor or the main one only
+  # the screen: the resolutions the main monitor offers, the scale, every monitor or the main one only
   spec_sec "$L_SEC_SCREEN"
   spec_fld DISPLAY_RESOLUTION choice "$L_F_RESOLUTION" "$dres" "$(spec_chs RESV RESL)" "$L_H_RESOLUTION"
   spec_fld DISPLAY_SCALE choice "$L_F_SCALE" "$dsc" "$(spec_chs SCV SCL)" "$L_H_SCALE"
@@ -249,7 +249,7 @@ settings_spec(){
   spec_fld ANON_STATS choice "$L_F_ANON" "$an" "$(spec_chs STV STL)" "$L_H_ANON"
 }
 # KEY=value lines of the settings screen into the values of settings_dialog. SESSION_THRESHOLD is not in the dialog
-# (0.4.3: since 0.3.7 the desktop on the screen tells an open session, not a number of seconds)
+# (the desktop on the screen tells an open session, not a number of seconds)
 settings_read(){
   local l v
   while IFS= read -r l; do
@@ -306,7 +306,7 @@ settings_dialog(){
   [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] && sync=$L_TIME_SYNC || sync=$L_TIME_NOSYNC
   wli=$(wifi_nics); wli=${wli%%$'\n'*}
   # iw is in /usr/sbin, outside the path of the kiosk user: the line said "not connected" on a connected Wi-Fi.
-  # One %s in the text (the name): the signal is added after it (#201). iw asked once (0.4.3: three times)
+  # One %s in the text (the name): the signal is added after it. iw is asked once
   if [ -z "$wli" ]; then wst=$L_WIFI_NONE
   elif iwl=$(/usr/sbin/iw dev "$wli" link 2>/dev/null) && [[ $iwl == *Connected* ]]; then
     while IFS= read -r l; do l=${l#"${l%%[![:space:]]*}"}
@@ -321,13 +321,13 @@ settings_dialog(){
   local -a ONV=(on off) ONL=("$L_ON" "$L_OFF") TRV=(auto udp tcp) TRL=("$L_TR_AUTO" "$L_TR_UDP" "$L_TR_TCP")
   local -a STV=(full errors off) STL=("$L_STATS_FULL" "$L_STATS_ERRORS" "$L_STATS_OFF")
   local -a WEBV=(none app browser kiosk) WEBL=("$L_WEB_NONE" "$L_WEB_APP" "$L_F_BROWSER" "$L_KIOSK")
-  # every language that has a file, of the image or of the management folder (0.4.0, #258), by the name it gives
+  # every language that has a file, of the image or of the management folder, by the name it gives
   # itself; one that is not the image's says it is not signed. Built from the files: a value the list does not know
-  # fell back to the first (en), so a language missing from a fixed list was turned into English at the first Save.
+  # falls back to the first (en), so a language missing from a fixed list would be turned into English at the first Save.
   local -a LNV=() LNL=(); local lc lnm
   while read -r lc; do lnm=$(otr_lang_name "$lc"); lnm=${lnm//\!/}; lnm=${lnm//|/}; lnm=${lnm//=/}
     otr_lang_signed "$lc" || printf -v lnm "$L_LANG_UNSIGNED" "$lnm"; LNV+=("$lc"); LNL+=("$lnm"); done < <(otr_langs)
-  # the keyboard (#269): the layouts by the name they have in their own language; the one in use selected, kept in
+  # the keyboard: the layouts by the name they have in their own language; the one in use selected, kept in
   # the list when it is another one (set centrally). Saved only when changed here: a keyboard that follows the
   # language (KEYBOARD empty) or the site keeps doing so after a Save
   local -a KBV=() KBL=(); local kc kn
@@ -346,7 +346,7 @@ settings_dialog(){
   # a VPN of the office (WireGuard, OpenVPN) set from the manager stays selectable as it is
   case "$vpn" in off|tailscale) ;; *) VPNV+=("$vpn"); VPNL+=("$vpn") ;; esac
   # in a workgroup the computers with Remote Desktop on this network, offered in the computer field: looked for once a
-  # minute at most (0.4.3: at every opening, also coming back from the Wi-Fi page)
+  # minute at most (not at every opening, also coming back from the Wi-Fi page)
   if [ "$kind" = workgroup ]; then
     (( EPOCHSECONDS - RDPSCAN_T < 60 )) || { RDPSCAN=$(rdp_scan); RDPSCAN_T=$EPOCHSECONDS; }
     found=$RDPSCAN
@@ -369,7 +369,7 @@ settings_dialog(){
   local -a BPCV=(auto 8 10 12 16) BPCL=("$L_BPC_AUTO" "$L_BPC_8" 10 12 16)
   cfgv dres DISPLAY_RESOLUTION; cfgv dsc DISPLAY_SCALE; cfgv mm MULTIMON; cfgv bpc DISPLAY_MAX_BPC
   XRC=$(xrandr --current 2>/dev/null); xr_scan; o0=${XR_OUT[0]-}
-  # the screens by number (#281): the main one and the orders of the screens connected now, and the values set even
+  # the screens by number: the main one and the orders of the screens connected now, and the values set even
   # when fewer are connected
   local dpri dord sbtn n; local -a PRIV=(auto) PRIL=("$L_AUTOMATIC") ORDV=("") ORDL=("$L_AUTOMATIC")
   cfgv dpri DISPLAY_PRIMARY; cfgv dord DISPLAY_ORDER; cfgv sbtn SCREENS_BUTTON
@@ -417,17 +417,17 @@ settings_dialog(){
     if save_keys "${kv[@]}"; then
       ev "settings saved from the dialog: hostname=$h user=$u network=$nm ip=$ip broker=$br"
       otr_lang     # the language may have changed
-      # the keyboard at once, for what is typed next (#269): it may have changed, or follow the language
+      # the keyboard at once, for what is typed next: it may have changed, or follow the language
       kbd_set
       ui message --icon=ok --heading="$(plain "$L_SAVED")" --timeout=2 >/dev/null
-      # saved, with something to know: saved values back to their default, the Wi-Fi key no longer readable (#201)
+      # saved, with something to know: saved values back to their default, the Wi-Fi key no longer readable
       note=""; while IFS= read -r l; do [[ $l == "NOTE: "* ]] && note+="${note:+$'\n'}${l#NOTE: }"; done <<< "$SAVE_MSG"
       [ -n "$note" ] && ui message --icon=warn --heading="$(plain "$L_SAVED")" --text="$(plain "$note")" --button="$L_OK:0" --primary=0 --default=0 >/dev/null
       # another kind of setup: the settings again at once, with the fields of that kind
       [ "$kind" != "$kind0" ] && { ev "kind of setup: $kind0 -> $kind"; settings_dialog; return; }
       # the password remembered no more: forgotten now
       [ "$rem" = off ] && sudo -n "$OTR/remember.sh" forget >/dev/null 2>&1
-      # one PC (0.3.7, #222): a new address is checked at once, so a wrong one or Remote Desktop off is said now and not
+      # one PC: a new address is checked at once, so a wrong one or Remote Desktop off is said now and not
       # at the first sign-in. Check again (10) after fixing the PC; back to the settings (11) to change it
       if [ "$kind" = workgroup ] && [ -n "$br" ] && [ "$br" != "$br0" ]; then
         while true; do
@@ -450,9 +450,9 @@ settings_dialog(){
 }
 
 # --- keyboard -------------------------------------------------------------------------------------------------------
-# The keyboard of the settings in X, now (#269), and the layout X really has after it, for the status (report.sh
-# KEYBOARD_X: the manager shows a device whose keys are not the ones set, #270). KBSET is the layout X took: only when
-# setxkbmap succeeded (0.4.3: also when it failed, and the sign-in loop never tried again)
+# The keyboard of the settings in X, now, and the layout X really has after it, for the status (report.sh
+# KEYBOARD_X: the manager shows a device whose keys are not the ones set). KBSET is the layout X took: only when
+# setxkbmap succeeded (set also on a failure, the sign-in loop would never try again)
 kbd_set(){ local k v l=""
   KBNOW=$(otr_keyboard)
   setxkbmap "$KBNOW" 2>/dev/null && KBSET=$KBNOW

@@ -5,7 +5,7 @@
 # save-config.sh runs it with "alarm" to reprogram only the power on at once.
 # Power on: RTC wake alarm. Works only if the firmware lets it through (on Dell: "Deep Sleep Control"
 #   disabled); with the device off no network is needed.
-# Switched on outside the hours (the power came back after a cut, or by hand): the same warning, then off (#194).
+# Switched on outside the hours (the power came back after a cut, or by hand): the same warning, then off.
 # Power off: within 5 minutes after the time, if the device was already on at that time (switched on by hand
 #   later = stays on). With an open remote session it waits for the session to end. A 60 s warning with
 #   "Cancel" comes first.
@@ -108,7 +108,7 @@ if [ -f "$JF" ]; then
   [ "$(wc -l < "$JS")" -gt 2000 ] && { tail -n 1000 "$JS" > "$JS.new"; mv -f "$JS.new" "$JS"; }
 fi
 
-# --- 3) switched on outside the hours (#194): the power came back after a cut (firmware "AC Recovery" = On), or
+# --- 3) switched on outside the hours: the power came back after a cut (firmware "AC Recovery" = On), or
 # someone pressed the button. Once per start, in its first 15 minutes, when the device started outside the hours and
 # it is still outside them: the warning with Cancel, then off. The alarm above was set with the power on, so the
 # device comes back at POWER_ON_TIME. Whoever switched it on by hand keeps it with Cancel; an open session keeps it.

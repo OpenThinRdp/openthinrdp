@@ -26,7 +26,7 @@ main_nic(){
 # really is on the network
 route_nic(){ ip -4 route show default 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit }}'; }
 nic_ipv4(){ [ -n "$1" ] && ip -4 -o addr show dev "$1" scope global 2>/dev/null | awk '{print $4}' | head -1; }
-# What is below the address (#197): cable = a wired adapter with its cable in, wifi = Wi-Fi on and an adapter for it
+# What is below the address: cable = a wired adapter with its cable in, wifi = Wi-Fi on and an adapter for it
 # (connected or still connecting), none = neither. With cable or wifi a missing address is on its way (DHCP, or a
 # switch port that passes traffic only after its spanning tree wait, ~30 s): the sign-in waits for it instead of
 # telling to check the cable. NETSYS: another /sys/class/net, for the tests.
@@ -35,7 +35,7 @@ net_state(){ local s=${NETSYS:-/sys/class/net} i
   [ "$(cfg WIFI)" = on ] && ls "$s" 2>/dev/null | grep -qE '^wl' && { echo wifi; return; }
   echo none; }
 
-# --- addresses, routes and ports (0.4.3: moved here from kiosk.sh, read by the shell itself where it can) ---------------
+# --- addresses, routes and ports (read by the shell itself where it can) ---------------
 # the IPv4 address of the device (the first global one) without its prefix. IPv4 only: "hostname -I" may list an IPv6
 # one first, which is not what users or support look for
 ipv4(){ local a; while read -r _ _ _ a _; do echo "${a%/*}"; return 0; done < <(ip -4 -o addr show scope global 2>/dev/null); }
@@ -52,8 +52,8 @@ default_gw(){ local -a w; local i
 nic_addr(){ local a; [ -n "$1" ] || return 0
   while read -r _ _ _ a _; do echo "$a"; return 0; done < <(ip -4 -o addr show dev "$1" 2>/dev/null); }
 # tcp_open HOST PORT SECS: a TCP connection to HOST:PORT opens within SECS seconds. HOST and PORT go to bash as
-# arguments, never inside the code it runs (0.4.3: a name from the settings or from DNS was pasted into "bash -c", where
-# a $( ) in it would have run). The error of a failed one on stderr (connect_diag tells "refused" from silence).
+# arguments, never inside the code it runs (a name from the settings or from DNS pasted into "bash -c" would run
+# a $( ) in it). The error of a failed one on stderr (connect_diag tells "refused" from silence).
 tcp_open(){ [[ $2 =~ ^[0-9]{1,5}$ ]] || return 1
   timeout "${3:-3}" bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "$1" "$2"; }
 # prefix /23 -> 255.255.254.0
@@ -63,7 +63,7 @@ pfx2mask(){ local p=$1 m="" i o
     if [ "$p" -ge 8 ]; then o=255; p=$((p - 8)); else o=$(( (256 - (1 << (8 - p))) & 255 )); p=0; fi
     m+="${m:+.}$o"
   done; echo "$m"; }
-# Why a computer cannot be reached (0.3.7, #222), in a few seconds, from what this device sees itself. One word:
+# Why a computer cannot be reached, in a few seconds, from what this device sees itself. One word:
 #   name         its name is not found (at home the names of Windows PCs often are not, their IP address is)
 #   off          nothing answers at that address on this network: switched off, asleep, or a wrong address
 #   rdp-off      something answers at that address, not on its Remote Desktop port: Remote Desktop off, Windows Home,

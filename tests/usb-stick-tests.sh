@@ -1,4 +1,4 @@
-# --- the stick of a site written on a USB stick of a device by the manager over SSH (usb-stick.sh, 0.4.5): a stand-in
+# --- the stick of a site written on a USB stick of a device by the manager over SSH (usb-stick.sh): a stand-in
 # lsblk (a USB stick, a disk inside, the live stick this device starts from), a file in place of the stick
 (
   S=/tmp/stk; rm -rf $S; mkdir -p $S/bin

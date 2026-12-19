@@ -2,7 +2,7 @@
 # Broadcom's own Wi-Fi driver (wl, broadcom-sta, built into the image by image/lb/hook.chroot) for a Broadcom card that
 # no free driver runs: the BCM4360/4352 and the BCM4311/4312/4321/4322/4331 of many laptops of the Windows 7 years
 # (Dell Wireless 1397, 1510, 1520..., the same chips under the names of HP, Lenovo and Apple). Their free driver, b43,
-# needs a firmware Debian may not ship, so those PCs had no Wi-Fi at all (0.4.7). At boot, before the network: once
+# needs a firmware Debian may not ship, so those PCs had no Wi-Fi at all. At boot, before the network: once
 # the free drivers had their turn (udev), a Broadcom Wi-Fi card (PCI 14e4, class 0280) without a network interface
 # that wl knows is given to wl. wl never loads by itself (modprobe.d, blacklist): it would take the cards the free
 # brcmsmac and brcmfmac drivers run well. The module is not signed: with Secure Boot on the kernel refuses it, said in

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Test of the management folder from the settings of the device (#280), run as root by the settings screen (sudo).
+# Test of the management folder from the settings of the device, run as root by the settings screen (sudo).
 # Standard input, one KEY=value per line: MGMT_SHARE, MGMT_USER, MGMT_PASSWORD, DOMAIN as the form holds them, before
 # Save, and SETTINGS_PIN, the PIN of the settings as typed. An empty password is the saved one (smb.cred, when the user
 # is the same or empty); an empty user is the saved account. For the kiosk account only with the PIN (when one is set),

@@ -7,7 +7,7 @@
 #   %kind choice ...                a kind of choice used by several keys (below: onoff)
 #   &list KEY KEY ...               a list of keys (several lines add up); &fixed: the keys that decide who controls the
 #                                   device, never changed from its settings page while it follows a management folder,
-#                                   not even with its PIN, nor taken by the manager from a device (#280)
+#                                   not even with its PIN, nor taken by the manager from a device
 #   KEY onoff                       on or off: on, yes, true, 1, si... = on, anything else = off
 #   KEY choice V1[=alias,..] V2..   one of the values, in lower case (aliases from older files and other languages);
 #                                   anything else = V1 (- as V1: empty)

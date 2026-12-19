@@ -1,4 +1,4 @@
-# The installation from the ISO (0.4.3): the partitions of the preseed, the end of the installation (install-finish.sh)
+# The installation from the ISO: the partitions of the preseed, the end of the installation (install-finish.sh)
 # and the settings of the live stick brought onto the disk (persist.sh import). Sourced by run-tests.sh (ok, $OTR).
 IT=$(mktemp -d); chmod 755 $IT; mkdir -p $IT/repo $IT/build
 PS=/src/image/lb/preseed.cfg.in
@@ -35,7 +35,15 @@ fi_env; printf 'vendor_id : AuthenticAMD\n' > $IT/cpuinfo; echo "BOOT_IMAGE=/vml
 ok "install-finish: never what apt would take along (a package needing a live one), said; AMD CPU: the Intel microcode goes; no dual boot mark" 'dpkg -s live-config >/dev/null 2>&1 && dpkg -s otr-needs-live-config >/dev/null 2>&1 && grep -q "not removed, apt would take otr-needs-live-config" $OTR_EVENTS && ! dpkg -s intel-microcode >/dev/null 2>&1 && [ ! -f $OTR_LIB/.dualboot ]'
 ok "install-finish: without Windows the boot menu hidden, no time to wait; boot.sh then has nothing left to do" 'grep -qx "GRUB_TIMEOUT=0" $IT/grub && grep -qx "GRUB_TIMEOUT_STYLE=hidden" $IT/grub && ! grep -q "^GRUB_DISABLE_OS_PROBER=false" $IT/grub && [ ! -f $OTR_LIB/.grub-dualboot ] && ( . $OTR/lib/common.sh; PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir grub_setup ) && [ $(wc -l < $IT/update-grub.ran) = 1 ] && grep -q "^  grub_setup$" $OTR/boot.sh && ! grep -q "GRUB_TIMEOUT" $OTR/boot.sh'
 ok "preseed: with a BIOS grub-pc goes in first, then install-finish.sh (its update-grub finds the boot loader in place)" 'b=$(grep -n "apt-install grub-pc" $PS | cut -d: -f1); f=$(grep -n "in-target /opt/openthinrdp/install-finish.sh" $PS | cut -d: -f1); [ -n "$b" ] && [ -n "$f" ] && [ "$b" -lt "$f" ]'
-ok "install-finish: the initramfs held while the packages go (update_initramfs=no), made once at the end" 'grep -q "s/^update_initramfs=.*/update_initramfs=no/" $OTR/install-finish.sh && grep -q "update-initramfs -u -k all" $OTR/install-finish.sh && [ $(grep -c "update-initramfs -u" $OTR/install-finish.sh) = 1 ]'
+# a live package whose removal records the initramfs setting of that moment; update-initramfs records its calls
+dpkg --purge otr-needs-live-config live-config >/dev/null 2>&1
+itpkg live-tools; printf '#!/bin/sh\nsed -n "s/^update_initramfs=//p" %s/ir.conf >> %s/ir.during\n' $IT $IT > $IT/build/live-tools/DEBIAN/postrm
+chmod 755 $IT/build/live-tools/DEBIAN/postrm; dpkg-deb -b -Zgzip $IT/build/live-tools $IT/repo/live-tools_1_all.deb >/dev/null; dpkg -i $IT/repo/live-tools_1_all.deb >/dev/null 2>&1
+printf '#!/bin/sh\necho "$* ir=$(sed -n "s/^update_initramfs=//p" %s/ir.conf)" >> %s/ir.calls\n' $IT $IT > $IT/bin/update-initramfs; chmod +x $IT/bin/update-initramfs
+fi_env; rm -f $IT/ir.during $IT/ir.calls
+PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir FI_IRCONF=$IT/ir.conf FI_FSTAB=$IT/fstab FI_CPUINFO=$IT/cpuinfo FI_CMDLINE=$IT/cmdline $OTR/install-finish.sh "" "" >/dev/null 2>&1
+ok "install-finish: the initramfs held while the packages go (update_initramfs=no), made once at the end with the setting back" '! dpkg -s live-tools >/dev/null 2>&1 && [ "$(sort -u $IT/ir.during)" = no ] && [ "$(cat $IT/ir.calls)" = "-u -k all ir=yes" ] && grep -qx "update_initramfs=yes" $IT/ir.conf'
+rm -f $IT/bin/update-initramfs
 dpkg --purge otr-needs-live-config live-config live-boot live-config-systemd intel-microcode amd64-microcode >/dev/null 2>&1
 rm -f $OTR_LIB/.dualboot $OTR_LIB/.grub-silent $OTR_LIB/.grub-dualboot
 
@@ -71,7 +79,11 @@ mkrw ""; imp
 ok "import: no machine id, even with a name from a MAC of this machine: another machine, to be safe" 'grep -q "set up live on another machine" $OTR_EVENTS && ! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf'
 rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
-ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation" 'grep -q "echo \"\$id\" > \"\$OTR_LIB/device.id\"" $OTR/persist.sh'
+ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation, only when it changed" '( PS=$(mktemp -d); mkdir -p $PS/class/dmi/id $PS/class/net/eth0/device $PS/class/net/lo; echo 11111111-2222-3333-4444-555555555555 > $PS/class/dmi/id/product_uuid; echo AA:BB:CC:00:00:01 > $PS/class/net/eth0/address; echo 00:00:00:00:00:00 > $PS/class/net/lo/address
+  OTR_LIB=$(mktemp -d); PERSIST_SYS=$PS; eval "$(sed -n "/^dev_id(){/,/printf . %s. \"\${m,,}\"; done; }/p" $OTR/persist.sh)"; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"
+  [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:01" ] || exit 1
+  touch -d @978307200 $OTR_LIB/device.id; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(stat -c %Y $OTR_LIB/device.id)" = 978307200 ] || exit 1
+  echo AA:BB:CC:00:00:02 > $PS/class/net/eth0/address; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:02" ] )'
 ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test (not run again at the second start)" 'grep -q "^    for f in /etc/openthinrdp .* /var/lib/bluetooth /var/log/openthinrdp/selftest.md; do" $OTR/persist.sh && grep -qF "[ -s \"\$OTR_LOG/selftest.md\" ] && return 0" $OTR/lib/kiosk-update.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
 # the hardware test of the first start asks for the state while the boot still makes it: the answer waits for it
 PB=$(mktemp -d); printf '#!/bin/sh\n[ -f /run/openthinrdp-persist ] && echo active || echo activating\n' > $PB/systemctl; chmod +x $PB/systemctl

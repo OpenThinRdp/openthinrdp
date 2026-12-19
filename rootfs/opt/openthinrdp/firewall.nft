@@ -1,5 +1,5 @@
 #!/usr/sbin/nft -f
-# The firewall of the device (0.4.5), loaded by openthinrdp-firewall.service before the network comes up. Nothing on
+# The firewall of the device, loaded by openthinrdp-firewall.service before the network comes up. Nothing on
 # the device serves the network but SSH (the manager: settings, updates, diagnostics, and the remote screen through
 # its tunnel: x11vnc and the viewer's bridge listen on 127.0.0.1 only), so what comes in is: the answers to what the
 # device opened (RDP over TCP and UDP, the management folder, the VPN, updates, the clock), SSH, ping and the

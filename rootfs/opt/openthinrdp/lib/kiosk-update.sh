@@ -1,6 +1,6 @@
 # The kiosk between sessions: the updates asked on the screen of a device without a management folder, the kiosk page
 # (WEB_BUTTON=kiosk), power off and restart.
-# Part of kiosk.sh (0.4.3: the one file of 2100 lines split by what each part does, the code moved as it was);
+# Part of kiosk.sh (split by what each part does);
 # sourced by kiosk.sh only, after its state (the variables at its top) and the other libraries.
 # --- updates of a device without a management folder: asked on its screen ----------------------------------------
 # With central settings (a management folder, the manager) the site decides and nothing is asked here. Without them
@@ -14,8 +14,8 @@ update_question(){
   [ -f /run/openthinrdp-update-offer ] && [ ! -f "$OTR_KRUN/openthinrdp-update-declined" ] || return 0
   read -r v cur maj < /run/openthinrdp-update-offer; [ -n "$v" ] || return 0
   { read -r i < "$OTR_KRUN/openthinrdp-update-accepted"; } 2>/dev/null; [ "$i" = "$v" ] && return 0
-  # an offer of before the version running now (installed another way meanwhile: the manager, a job, by hand) is not
-  # one any more: never "update to" an older version (seen 09/12/2026, 0.3.15 -> 0.4.3 offered the 0.4.2 it had found)
+  # an offer older than the version running now (installed another way meanwhile: the manager, a job, by hand) is not
+  # one any more: never "update to" an older version (a device updated meanwhile would be offered the older version it had found)
   i=""; { read -r i < "$OTR/VERSION"; } 2>/dev/null
   [ -n "$i" ] && [ "$(printf '%s\n%s\n' "$v" "$i" | sort -V | tail -1)" = "$i" ] && return 0
   if [ -n "$maj" ]; then
@@ -40,7 +40,7 @@ update_question(){
   update_install "$v" "on the device$([ -n "$maj" ] && echo ' (major update)')"
 }
 # update_install VERSION WHY: the event starts report.sh, which installs it; the install restarts this kiosk with it.
-# The wait for the install to start goes on without a screen too (its writes ignore SIGPIPE, 0.4.3)
+# The wait for the install to start goes on without a screen too (its writes ignore SIGPIPE)
 update_install(){
   local v=$1 i t
   echo "$v" > "$OTR_KRUN/openthinrdp-update-accepted"; ev "software update $v chosen $2"
@@ -51,8 +51,8 @@ update_install(){
   ui message --update --icon=update --heading="$(plain "$L_UPDATE_RUNNING")" --text="$(plain "$L_UPD_INSTALL") (%p%)"
   wait_update
 }
-# At the start of a device without a management folder (#199): the sign-in screen at once, never behind the update
-# check (it used to wait up to 20 s for a network and 45 s for the update source: a minute at every power on). The
+# At the start of a device without a management folder: the sign-in screen at once, never behind the update
+# check (waiting for a network and for the update source would take up to a minute at every power on). The
 # check runs in the background (report.sh at boot). A version offered later: the watcher closes the sign-in screen
 # once nobody has typed for 10 s (not in a session), and the sign-in loop asks (update_question) before drawing it again.
 start_update_check(){ local u
@@ -88,8 +88,8 @@ region_question(){
 # live system as the installed one): the report goes to $OTR_LOG/selftest.md, and stats.sh sends it to the project
 # with the anonymous data (otr_hardware) as soon as there is a network, now or at a later start. The event after it
 # runs the report, which sends it. Diagnostics shows the test on request. It waits for an address first, up to 3
-# minutes (the cable and DHCP, or the Wi-Fi page): started at once, it found none on almost every new device and sent
-# "IP address" and "DNS" as problems of hardware that had none (16/12/2026: 17 reports of 0.4.7 in one day).
+# minutes (the cable and DHCP, or the Wi-Fi page): started at once, it finds none on almost every new device and the report
+# would send "IP address" and "DNS" as problems of hardware that has none.
 first_hardware_test(){
   [ -s "$OTR_LOG/selftest.md" ] && return 0
   ( for _ in $(seq 180); do ip -4 -o addr show dev "$(main_nic)" 2>/dev/null | grep -q inet && break; sleep 1; done
@@ -137,7 +137,7 @@ first_start(){
   done
   settings_load
   # with a domain or without, asked once (also live from the USB stick): the settings then show only what it needs.
-  # Nothing saved when the screen could not open (0.4.3: a screen that failed was saved as "without a domain")
+  # Nothing saved when the screen could not open (a screen that failed would be saved as "without a domain")
   if [ -z "$SETUP_KIND" ] && [ "$GREETER" = 1 ]; then
     ui message --icon=info --heading="$(plain "$L_SETUP_ASK_T")" --text="$(plain "$L_SETUP_ASK")" \
        --button="$L_SETUP_DOMAIN:22" --button="$L_SETUP_WORKGROUP:21" --primary=21 --default=21 >/dev/null
@@ -156,7 +156,7 @@ first_start(){
 # --- kiosk page (WEB_BUTTON=kiosk) --------------------------------------------------------------
 # A page opened without a network would stay on the error: wait for the network up to 60 s. A page that closes at once
 # (a browser that cannot start, a broken address) does not come back every 5 s for good: the sign-in screen waits 30 s
-# without input before it, then twice as long each time, up to 10 minutes (0.4.3)
+# without input before it, then twice as long each time, up to 10 minutes
 kiosk_page(){
   local url i t
   cfgv url KIOSK_URL; [ -z "$url" ] && return 1
@@ -196,7 +196,7 @@ kiosk_idle(){
   : > "$KEXP"; pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null
 }
 # the countdown or the idle wait of the page stopped, before anything else the sign-in loop does after the form
-# (0.4.3: a path that went on before it left one running, which then closed a later screen). 1 = none was running
+# (a path that went on before it would leave one running, which then closes a later screen). 1 = none was running
 kiosk_timer_stop(){ [ -n "$KPID" ] || return 1; kill "$KPID" 2>/dev/null; wait "$KPID" 2>/dev/null; KPID=""; return 0; }
 
 # --- power ----------------------------------------------------------------------------------------------------------
@@ -213,8 +213,8 @@ power_off(){
   fi
   # apply.sh writes /etc/network/interfaces and the other files of the system in the background: switching off in the
   # middle of one of them is how a device comes back with a half-written file (no Wi-Fi, settings that look lost). Wait
-  # for its lock, then flush what is on the disk. 10 s at most: a power off must not hang on a stuck script. (#201;
-  # the lock opened for reading: the file is root's, this runs as the kiosk user, and flock needs no more)
+  # for its lock, then flush what is on the disk. 10 s at most: a power off must not hang on a stuck script
+  # (the lock opened for reading: the file is root's, this runs as the kiosk user, and flock needs no more)
   if [ -r /run/openthinrdp-apply.lock ]; then
     exec 8</run/openthinrdp-apply.lock
     for ((i = 0; i < 20; i++)); do flock -n 8 && break; sleep 0.5; done
@@ -227,8 +227,8 @@ power_off(){
     ui message --icon=busy --heading="$(plain "$L_LIVE_SAVING_T")" --text="$(plain "$L_LIVE_SAVING")" --timeout=4 >/dev/null &
     sync; sleep 4
   fi
-  # through sudo (sudoers: these two commands only): the image has no polkit, and without it logind refused the kiosk
-  # ("Access denied", #239). A refusal of any kind is said in the events, not a silent logo on the screen
+  # through sudo (sudoers: these two commands only): the image has no polkit, and without it logind refuses the kiosk
+  # ("Access denied"). A refusal of any kind is said in the events, not a silent logo on the screen
   sleep 1; err=$(sudo -n /usr/bin/systemctl $act 2>&1) || err=$(systemctl $act 2>&1) || ev "$act refused: $(echo "$err" | head -1 | cut -c1-150)"; exit 0
 }
 

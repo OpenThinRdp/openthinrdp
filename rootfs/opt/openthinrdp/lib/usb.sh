@@ -49,8 +49,8 @@ usb_mount_here(){
   esac
 }
 
-# --- the USB devices of a session (0.4.3: moved here from kiosk.sh, the files of sysfs read by the shell itself: it was
-# a cat, a readlink and a dirname for every value, a few hundred programs at each connection) ------------------------
+# --- the USB devices of a session (the files of sysfs read by the shell itself: cat, readlink and dirname
+# for every value would be a few hundred programs at each connection) ------------------------
 # usb_idv VAR DIR: VID:PID of the USB device in DIR into VAR (":" when DIR is no USB device)
 usb_idv(){ local _uiv="" _uip=""; { read -r _uiv < "$2/idVendor"; read -r _uip < "$2/idProduct"; } 2>/dev/null; printf -v "$1" '%s:%s' "$_uiv" "$_uip"; }
 # The helpers that write into a variable named by the caller (printf -v) keep their own variables under names no caller
@@ -80,11 +80,11 @@ usb_scard_ids(){ local x c id; local -A s=()
   for x in "$USB_SYS"/*:*; do c=""; { read -r c < "$x/bInterfaceClass"; } 2>/dev/null
     [ "$c" = 0b ] && usb_idv id "${x%:*}" && s[$id]=1; done
   [ ${#s[@]} = 0 ] || printf '%s ' "${!s[@]}"; }
-# the ids of a /usb option of FreeRDP ("/usb:auto,id:a#b,filter:..." or "/usb:id:a#b"): "a b". Both forms (0.4.3:
-# only ",id:" was read, and with USB_MODE=list the devices passed whole were neither held back for the desktop nor
+# the ids of a /usb option of FreeRDP ("/usb:auto,id:a#b,filter:..." or "/usb:id:a#b"): "a b". Both forms are read (with
+# USB_MODE=list the id comes without ",id:" and those devices must still be held back for the desktop and
 # kept out of the choice of the USB sound card)
 usb_opt_ids(){ [[ $1 =~ [:,]id:([^,]*) ]] && printf '%s' "${BASH_REMATCH[1]//#/ }"; return 0; }
-# The webcams the camera channel can give the session now (#282), into VAR: the USB devices with a video interface
+# The webcams the camera channel can give the session now, into VAR: the USB devices with a video interface
 # held by the Linux driver (uvcvideo), "port VID:PID" in the order of the ports. A webcam passed whole over USB is not
 # among them (FreeRDP holds it, its hotplug brings it to Windows).
 usb_cam_sigv(){ local _ucx _ucd _uci _ucs=""; local -A _ucseen=()
@@ -106,8 +106,8 @@ audio_defaults(){ local k d s=""
 # the device node of a USB device (its sysfs folder) into VAR: /dev/bus/usb/BBB/DDD
 usb_node(){ local _unb="" _unn=""; { read -r _unb < "$2/busnum"; read -r _unn < "$2/devnum"; } 2>/dev/null
   [[ $_unb =~ ^[0-9]+$ && $_unn =~ ^[0-9]+$ ]] || return 1; printf -v "$1" '/dev/bus/usb/%03d/%03d' "$((10#$_unb))" "$((10#$_unn))"; }
-# Webcams and USB sound devices kept on the thin client but left without their Linux driver: taken whole by an earlier
-# session, or by an older kiosk that passed them over USB, they come back unbound and the session would have no camera
+# Webcams and USB sound devices kept on the thin client but left without their Linux driver: taken whole by a previous
+# session, they come back unbound and the session would have no camera
 # and no USB microphone. The kernel is asked to attach its driver to those interfaces again (USBDEVFS_CONNECT, what
 # libusb_attach_kernel_driver does; a USB reset does not, it only re-attaches the drivers an interface had). An
 # interface already taken by the driver of another one answers "busy". Once per device: the ones done are kept in FILE.

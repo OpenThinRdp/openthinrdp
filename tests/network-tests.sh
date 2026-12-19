@@ -9,7 +9,7 @@ ok "computer or broker: an IPv6 address, plain or in brackets with a port, and a
 ok "computer or broker: an address that is no IPv6 address is refused (a:b:c, two groups and a port)" '! check x "BROKER=a:b:c" && ! check x "BROKER=a:b:3390"'
 # the message says which value it refused: "Broker not valid" alone said nothing on the phone
 ok "broker refused: the message names the value" 'printf "BROKER=not a host\n" > "$T"; $OTR/save-config.sh "$T" 2>&1 | grep -q "Broker not valid.*not a host"'
-# the messages are printed with %s, not %b: a backslash in a refused value no longer cuts what follows it
+# the messages are printed with %s, not %b: a backslash in a refused value does not cut what follows it
 ok "save-config: a backslash in a refused value does not cut the messages after it" 'printf "BROKER_FALLBACK=x\\\\c\nLANGUAGE=x1\n" > "$T"; $OTR/save-config.sh "$T" 2>&1 | grep -q "Language not available"'
 # echo treated "-n" as an option and printed nothing: POWER_ON_DAYS=-n was accepted as all days
 ok "days: a value that looks like an echo option is refused, not read as all days" '! check x "POWER_ON_DAYS=-n"'
@@ -18,7 +18,7 @@ ok "cfg drops the spaces a hand-edited site.conf leaves around a value" 'printf 
 # od without -v folds repeated lines into "*": a 32-byte name whose halves are equal lost half of its hex digits
 ok "wifi.sh: the name goes to wpa_supplicant in hex, od must not fold it" 'SSID=ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP; hex=$(printf "%s" "$SSID" | od -An -v -tx1 | tr -d " \n"); [ ${#hex} = 64 ] && grep -q "od -An -v -tx1" $OTR/wifi.sh'
 ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" && printf "RDP_GATEWAY_USE=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=always"'
-# FreeRDP as connect starts it (0.4.3): on its command line only /args-from:fd:3, its arguments in that pipe one per line
+# FreeRDP as connect starts it: on its command line only /args-from:fd:3, its arguments in that pipe one per line
 # up to an empty one (client/common/cmdline.c, args_from_fp). The stand-in keeps the two apart: frdp.argv, frdp.args
 frdp(){
   xfreerdp3(){ local l; printf '%s\n' "$@" > /tmp/frdp.argv; : > /tmp/frdp.args; cp $OTR_KRUN/kiosk.user /tmp/frdp.user 2>/dev/null || rm -f /tmp/frdp.user
@@ -45,7 +45,7 @@ frdp(){
   HASCAM=1; printf 'RDP_AUTH=ntlm\nCAMERA_H264=on\nCAMERA_HWACCEL=off\nCAMERA_MAX=720p\nSESSION_BAR=on\nSESSION_CLOSE_KEY=ctrl+alt+q\nUSB_MODE=list\n' > $OTR_CONF
   connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.cam; HASCAM=0
   printf 'RDP_AUTH=ntlm\nUSB_MODE=list\nUSB_LOCAL=abcd:0001\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.local
-  # the speaker and the microphone: the defaults of PipeWire, named in the events (#282)
+  # the speaker and the microphone: the defaults of PipeWire, named in the events
   : > $OTR_EVENTS; audio_defaults(){ echo "speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB"; }; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.snd; cp $OTR_EVENTS /tmp/frdp.sndev
   # /multimon only for monitors that each show their own picture; two at 0,0 (X started them as a clone) are one screen
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF
@@ -61,14 +61,14 @@ frdp(){
   printf 'RDP_AUTH=ntlm\nRDP_GATEWAY=rdg.example.test\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.always
   printf 'RDP_AUTH=ntlm\nRDP_GATEWAY=rdg.example.test:8443\nRDP_GATEWAY_USE=detect\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.detect
   echo 10.9.9.9 > $OTR_KRUN/kiosk.vm; vm_alive && echo alive > /tmp/frdp.vm || echo "not asked" > /tmp/frdp.vm
-  # a PC behind port forwarding (#182): FreeRDP gets name:port, and after a drop the VM is asked on that port
+  # a PC behind port forwarding: FreeRDP gets name:port, and after a drop the VM is asked on that port
   printf 'RDP_AUTH=ntlm\nSETUP=workgroup\n' > $OTR_CONF; connect u p pc.example.test:3390; cp /tmp/frdp.args /tmp/frdp.port
   python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 3390)); s.listen(8); time.sleep(30)' & LP=$!
   for i in $(seq 1 25); do timeout 1 bash -c 'exec 3<>/dev/tcp/127.0.0.1/3390' 2>/dev/null && break; command sleep 0.2; done
   echo 127.0.0.1:3390 > $OTR_KRUN/kiosk.vm; vm_alive && echo alive > /tmp/frdp.vmport || echo dead > /tmp/frdp.vmport
   echo 127.0.0.1:3391 > $OTR_KRUN/kiosk.vm; vm_alive && echo alive >> /tmp/frdp.vmport || echo dead >> /tmp/frdp.vmport
   kill $LP 2>/dev/null; wait $LP 2>/dev/null
-  # the scale of the screens to Windows (#183)
+  # the scale of the screens to Windows
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; SCALE=200; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.s200
   SCALE=125; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.s125
   SCALE=100; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.s100
@@ -83,19 +83,32 @@ frdp(){
 )
 ok "FreeRDP 3.34: UDP with Soft-Sync asked with /multitransport:udp, never over TCP or through a gateway, never to an older FreeRDP" 'grep -qx "/multitransport:udp" /tmp/frdp.none && grep -qx "/multitransport:udp" /tmp/frdp.detect && grep -qx "/multitransport:udp" /tmp/frdp.stalledudp && ! grep -q "^/multitransport" /tmp/frdp.always && ! grep -q "^/multitransport" /tmp/frdp.stalled && ! grep -q "^/multitransport" /tmp/frdp.oldmt && grep -qx "/network:auto" /tmp/frdp.oldmt && ( kload; frdp_set 0 0 3.34.1 1 1; [ "${MTUDP[*]}" = /multitransport:udp ] && frdp_set 0 0 3.34.1 1 0 && [ ${#MTUDP[@]} = 0 ] && frdp_set 0 0 3.34.1 0 1 && [ ${#MTUDP[@]} = 0 ] )'
 # what this FreeRDP can do, from the same build: kept in a file with the inode, size and time of xfreerdp3; another
-# build (a new inode) is asked again; NTLM and Kerberos alone in the form of its version (FreeRDP #11818)
+# build (a new inode) is asked again; NTLM and Kerberos alone in the form of its version (a FreeRDP quirk)
 ok "FreeRDP capabilities: NTLM or Kerberos alone as its version wants it, the USB filter with webcams when the camera channel is there" '( kload; frdp_set 1 1 3.16.0 1 0; [ "$NTLMPKG" = "ntlm,!kerberos" ] && [ "$KRBPKG" = "kerberos,!ntlm" ] && [ "$USBFILTER" = ",filter:03#09#0b#e0#01#0e" ] && frdp_set 0 1 3.17.0 1 0 && [ "$NTLMPKG" = none,ntlm ] && [ "$KRBPKG" = none,kerberos ] && [ "$USBFILTER" = ",filter:03#09#0b#e0#01" ] && frdp_set 0 0 "" 0 0 && [ "$NTLMPKG" = "ntlm,!kerberos" ] && [ -z "$USBFILTER" ] )'
 ok "FreeRDP capabilities: asked once per build of xfreerdp3, read back from the file, asked again for another build" '( kload; D=$(mktemp -d); FRCAPS_F=$D/caps; printf "#!/bin/sh\ncase \"\$1\" in /help) echo \"/usb:[dbg,][id:<vid>:<pid>#...,][addr:<bus>:<addr>#...,][auto][,filter:<class>] /multitransport[:tcp-only|udp|udp-preferred]\" ;; --version) echo \"This is FreeRDP version 3.34.1 (n/a)\" ;; --buildconfig) echo \"WITH_RDPEUDP=ON\" ;; esac\n" > $D/xfreerdp3; chmod +x $D/xfreerdp3; PATH=$D:$PATH; hash -r; frdp_ask; [ "$FRV $HASUDP $USBFILTER ${MTUDP[*]}" = "3.34.1 1 ,filter:03#09#0b#e0#01 /multitransport:udp" ] && grep -qx MT=1 $FRCAPS_F && FRCAPS="" FRV="" && frdp_caps_read && [ "$FRV" = 3.34.1 ] && cp $D/xfreerdp3 $D/x2 && mv -f $D/x2 $D/xfreerdp3 && hash -r && ! frdp_caps_read; r=$?; rm -rf $D; exit $r )'
 # the arguments through the pipe, the password never in argv; a line break refused; Cancel before FreeRDP started
-ok "connect: while FreeRDP runs kiosk.user says the user (the password never), gone when it ends (manager #12)" '[ "$(cat /tmp/frdp.user1)" = u ] && ! grep -q S3cret /tmp/frdp.user1'
+ok "connect: while FreeRDP runs kiosk.user says the user (the password never), gone when it ends (manager)" '[ "$(cat /tmp/frdp.user1)" = u ] && ! grep -q S3cret /tmp/frdp.user1'
 ok "connect: FreeRDP gets only /args-from:fd:3 on its command line, the password in the pipe; a line break refused as a wrong password" '[ "$(cat /tmp/frdp.argv1)" = /args-from:fd:3 ] && grep -qxF "/p:S3cret pass|w" /tmp/frdp.pw && grep -qx "/v:rdbroker.example.test" /tmp/frdp.pw && [ "$(tr "\n" " " < /tmp/frdp.rc)" = "0 134 1 " ]'
 ok "connect: stopped before FreeRDP starts when Cancel was pressed or the time is up (130)" '[ "$(tr "\n" " " < /tmp/frdp.cancel)" = "130 130 " ]'
 ok "connect: the camera channel with its options, the bar and the close key when set; USB_MODE=list drives only with USB_LOCAL" 'grep -qx "/dvc:rdpecam,h264:on,hwaccel:off,maxres:1280x720" /tmp/frdp.cam && grep -qx "/floatbar:sticky:off,default:visible,show:fullscreen" /tmp/frdp.cam && grep -qx "/action-script:$OTR/rdp-action.sh" /tmp/frdp.cam && ! grep -q "^/drive:" /tmp/frdp.cam && grep -qxF "/drive:hotplug,*" /tmp/frdp.local && ! grep -q "^/dvc:rdpecam" /tmp/frdp.local && ! grep -q "^/floatbar" /tmp/frdp.none && ! grep -q "^/action-script" /tmp/frdp.none && grep -qxF "/drive:hotplug,*" /tmp/frdp.none && grep -qx -- "-toggle-fullscreen" /tmp/frdp.none'
-ok "connect: speaker and microphone on the default of PipeWire, which a USB headset becomes when plugged in; named in the events (#282)" 'grep -qx "/microphone:sys:alsa" /tmp/frdp.snd && grep -qx "/sound:sys:alsa" /tmp/frdp.snd && ! grep -q "dev:" /tmp/frdp.snd && grep -q "sound: speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB" /tmp/frdp.sndev && grep -qx "/sound:sys:alsa" /tmp/frdp.none && grep -qx "/microphone:sys:alsa" /tmp/frdp.none'
+ok "connect: speaker and microphone on the default of PipeWire, which a USB headset becomes when plugged in; named in the events" 'grep -qx "/microphone:sys:alsa" /tmp/frdp.snd && grep -qx "/sound:sys:alsa" /tmp/frdp.snd && ! grep -q "dev:" /tmp/frdp.snd && grep -q "sound: speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB" /tmp/frdp.sndev && grep -qx "/sound:sys:alsa" /tmp/frdp.none && grep -qx "/microphone:sys:alsa" /tmp/frdp.none'
 ok "connect: /multimon for monitors side by side, never for two showing the same picture (a clone), never with MULTIMON=off" 'grep -qx /multimon /tmp/frdp.mmside && ! grep -qx /multimon /tmp/frdp.mmclone && grep -q "2 monitors show the same picture" /tmp/frdp.mmev && ! grep -qx /multimon /tmp/frdp.mmoff && ! grep -qx /multimon /tmp/frdp.none'
 ok "after a UDP stall: the next connections over TCP (auto), UDP stays when it is required" 'grep -qx -- "-multitransport" /tmp/frdp.stalled && grep -qx "/network:lan" /tmp/frdp.stalled && grep -qx "/network:auto" /tmp/frdp.stalledudp && ! grep -qx -- "-multitransport" /tmp/frdp.stalledudp'
-ok "watchdog 3: a UDP stall is FreeRDP sending for 60 s with nothing back, kept in session-hang.log, then TCP" 'W=$(sed -n "/^session_watch(){/,/^}/p" $KSH); echo "$W" | grep -qF "elif [ \$(( EPOCHSECONDS - lut )) -ge 60 ] && [ \$(( UDP_OUT - luo )) -ge 20 ]; then" && echo "$W" | grep -q "received nothing over UDP" && echo "$W" | grep -qF "[ \"\$a\" = auto ] && : > \"\$OTR_KRUN/kiosk.udpstall\"" && udp_countsv && [[ $UDP_IN =~ ^[0-9]+$ && $UDP_OUT =~ ^[0-9]+$ ]]'
-ok "watchdog 4: a change of the clock (daylight saving time) opens the session again, so Windows shows the new time" 'W=$(sed -n "/^session_watch(){/,/^}/p" $KSH); echo "$W" | grep -qF "tzo=\$(date +%z); tzt=\$EPOCHSECONDS" && echo "$W" | grep -qF "tzt=\$EPOCHSECONDS; a=\$(date +%z)" && echo "$W" | grep -qF "if [ \"\$a\" != \"\$tzo\" ]; then ev \"session of \$U: the time changed (\$tzo to \$a, daylight saving time), opened again so Windows shows the new time\"; tzo=\$a; kill -9 \"\$fp\"; continue; fi"'
+ok "watchdog 3: a UDP stall is FreeRDP sending for 60 s with nothing back: kept in session-hang.log, then TCP; an idle session is never one" '( kload; rm -f /tmp/sw.ev /tmp/sw.hang $OTR_KRUN/kiosk.udpstall; ev(){ echo "$*" >> /tmp/sw.ev; }; hang_report(){ echo "$1" >> /tmp/sw.hang; }
+  cfgv(){ printf -v "$1" %s "$FT"; }; udp_countsv(){ UDP_IN=$FIN; UDP_OUT=$FOUT; }; FT=auto; sleep 60 & fp=$!
+  SSU=1; lui=""; luo=0; lut=0; FIN=100; FOUT=5; sw_udp_stall; [ "$lui" = 100 ] && [ "$luo" = 5 ] && [ $lut -ge $((EPOCHSECONDS - 1)) ] || exit 1
+  lut=$((EPOCHSECONDS - 61)); FOUT=24; sw_udp_stall; kill -0 $fp && [ ! -e /tmp/sw.hang ] || exit 1
+  FIN=101; sw_udp_stall; [ "$lui" = 101 ] && [ $lut -ge $((EPOCHSECONDS - 1)) ] && kill -0 $fp || exit 1
+  lut=$((EPOCHSECONDS - 61)); FOUT=44; sw_udp_stall; wait $fp 2>/dev/null; [ $? = 137 ] && [ "$lui" = "" ] && [ -e $OTR_KRUN/kiosk.udpstall ] && [ "$(cat /tmp/sw.hang)" = $fp ] && grep -q "received nothing over UDP for 6[1-2] s while it sent 20 datagrams, killed: TCP until the device restarts" /tmp/sw.ev || exit 1
+  rm -f $OTR_KRUN/kiosk.udpstall; FT=udp; sleep 60 & fp=$!; lui=101; luo=0; lut=$((EPOCHSECONDS - 61)); FIN=101; FOUT=50; sw_udp_stall; wait $fp 2>/dev/null; [ $? = 137 ] && [ ! -e $OTR_KRUN/kiosk.udpstall ] || exit 1
+  SSU=0; lui=5; sw_udp_stall; [ -z "$lui" ] )'
+ok "watchdog 3: the UDP counters are read from the kernel (udp_countsv)" '( kload; udp_countsv && [[ $UDP_IN =~ ^[0-9]+$ && $UDP_OUT =~ ^[0-9]+$ ]] )'
+ok "watchdog 4: the clock changed (daylight saving time): the session is opened again once a minute at most, so Windows shows the new time" '( kload; rm -f /tmp/sw.ev; ev(){ echo "$*" >> /tmp/sw.ev; }; date(){ if [ "$1" = +%z ]; then echo "$TZNOW"; echo x >> /tmp/sw.date; else command date "$@"; fi; }
+  U=frank; s3=1; tzo=+0100; sleep 60 & fp=$!; TZNOW=+0200; rm -f /tmp/sw.date
+  tzt=$EPOCHSECONDS; sw_clock && [ ! -e /tmp/sw.date ] && kill -0 $fp || exit 1
+  tzt=$((EPOCHSECONDS - 61)); TZNOW=+0100; sw_clock && [ "$(wc -l < /tmp/sw.date)" = 1 ] && [ $tzt -ge $((EPOCHSECONDS - 1)) ] && kill -0 $fp || exit 1
+  tzt=$((EPOCHSECONDS - 61)); TZNOW=+0200; sw_clock; r=$?; wait $fp 2>/dev/null; w=$?; [ $r = 1 ] && [ $w = 137 ] && [ $tzo = +0200 ] && grep -q "the time changed (+0100 to +0200, daylight saving time), opened again so Windows shows the new time" /tmp/sw.ev )'
+ok "watchdog 4: the session starts with the UTC offset of the moment and the time of the check" 'sed -n "/^session_watch(){/,/^}/p" $KSH | grep -qF "tzo=\$(date +%z); tzt=\$EPOCHSECONDS"'
 ok "camera channel: the options h264, hwaccel and maxres from CAMERA_H264, CAMERA_HWACCEL and CAMERA_MAX (off, on, auto by default)" 'grep -qx "/dvc:rdpecam,h264:on,hwaccel:off,maxres:1280x720" /tmp/frdp.cam && grep -qx "CAMERA_H264=off" $OTR/defaults.conf && grep -qx "CAMERA_HWACCEL=on" $OTR/defaults.conf && grep -qx "CAMERA_MAX=auto" $OTR/defaults.conf'
 ok "connect without a gateway: no /gateway, /network:auto (UDP)" '! grep -q "^/gateway" /tmp/frdp.none && grep -qx "/network:auto" /tmp/frdp.none && ! grep -qx -- "-multitransport" /tmp/frdp.none'
 ok "connect with RDP_GATEWAY: through it, same credentials, no UDP offered" 'grep -qx "/gateway:g:rdg.example.test,type:auto,usage-method:direct" /tmp/frdp.always && grep -qx -- "-multitransport" /tmp/frdp.always && [ "$(grep -cx "/network:auto" /tmp/frdp.always)" = 1 ] && grep -qx "/v:rdbroker.example.test" /tmp/frdp.always'
@@ -148,7 +161,7 @@ ok "screen auto: 200 on a monitor 3840 pixels wide, 100 on two Full HD side by s
 ok "screen: a resolution the monitor offers is set on it; out_modes lists its modes" 'grep -qx -- "--output HDMI-1 --mode 1920x1080" /tmp/disp.fhd && [ "$(head -3 /tmp/disp.modes | paste -sd" ")" = "3840x2160 2560x1440 1920x1080" ]'
 ok "screen: a monitor without the resolution keeps its own, and the event log says so" 'grep -qx -- "--output HDMI-1 --auto" /tmp/disp.none && grep -q "HDMI-1 has no 1280x1024 mode" /tmp/disp.ev'
 ok "screen: monitors from left to right; side by side they stay side by side, in the same order" '[ "$(cat /tmp/disp.order)" = "DP-1 HDMI-1 " ] && grep -qx -- "--output DP-1 --mode 1280x720" /tmp/disp.two && grep -qx -- "--output HDMI-1 --right-of DP-1" /tmp/disp.two'
-# the bits per colour on the cable (#278: a monitor behind a DisplayPort to HDMI adapter black at 16): what xrandr
+# the bits per colour on the cable (a monitor behind a DisplayPort to HDMI adapter is black at 16): what xrandr
 # --prop says of amdgpu, a monitor already at 8, one not connected, a driver without the setting, an Intel range up to 10
 (
   kload
@@ -187,7 +200,7 @@ ok "bits per colour: within what the driver allows (12 on a range up to 10 = 10)
 ok "bits per colour: set again when the setting changes, not at every form; also when a monitor comes back" '[ "$(wc -l < /tmp/bpc.apply)" = 2 ] && grep -q "display_modes; display_layout; display_bpc;" $OTR/lib/kiosk-x.sh'
 ok "bits per colour: auto by default, one of auto 8 10 12 16 in the schema, on the settings screen and in the manager texts" 'grep -qx "DISPLAY_MAX_BPC=auto" $OTR/defaults.conf && grep -qE "^DISPLAY_MAX_BPC +choice auto 8 10 12 16$" $OTR/settings.schema && grep -q "spec_fld DISPLAY_MAX_BPC choice" $OTR/lib/kiosk-settings.sh && ( for f in /src/translations/*.txt; do grep -q "^Label_DISPLAY_MAX_BPC = " $f && grep -q "^H_BPC = " $f || exit 1; done )'
 rm -f /tmp/bpc.* /tmp/conf.save
-# the screens by number (#281): the order of the connectors, the order chosen and the main screen in one call of xrandr;
+# the screens by number: the order of the connectors, the order chosen and the main screen in one call of xrandr;
 # back to automatic once; a monitor without a picture left out of the row; the Screens button and its page
 (
   kload
@@ -220,13 +233,18 @@ ok "screens: one without a picture stays out of the row, a main screen not conne
 ok "screens: the button with two monitors or more while SCREENS_BUTTON is on; every order of three screens" '[ "$(cat /tmp/lay.btn)" = yes ] && [ "$(cat /tmp/lay.btnoff)" = no ] && [ "$(cat /tmp/lay.orders)" = "1,2,3 1,3,2 2,1,3 2,3,1 3,1,2 3,2,1" ]'
 ok "screens: in the schema, the defaults, the settings page, the sign-in screen (code 9) and the texts of every language" 'grep -qE "^DISPLAY_PRIMARY +choice auto 1 2 3 4 5 6 7 8$" $OTR/settings.schema && grep -qE "^DISPLAY_ORDER +order\? BAD_ORDER$" $OTR/settings.schema && grep -qx "SCREENS_BUTTON=on" $OTR/defaults.conf && grep -q "spec_fld DISPLAY_ORDER choice" $OTR/lib/kiosk-settings.sh && grep -q "rc -eq 9 ] && { screens_page" $OTR/kiosk.sh && ( for f in /src/translations/*.txt; do for k in SCREENS SCREENS_TEXT AUTOMATIC BAD_ORDER Label_DISPLAY_PRIMARY Label_DISPLAY_ORDER Label_SCREENS_BUTTON Help_SCREENS_BUTTON; do grep -q "^$k = " $f || { echo "$f $k"; exit 1; }; done; done )'
 rm -f /tmp/lay.* /tmp/conf.save
-# xr_scan, read by the shell (0.4.3): the order, the monitors without a picture, the widest, side by side, apart. X
+# xr_scan, read by the shell: the order, the monitors without a picture, the widest, side by side, apart. X
 # starts monitors as a clone (all at 0,0) when one has no preferred mode that fits: one picture, not one desktop each
 xrs(){ ( kload; XRCSET=1; XRC=$(printf "%s\n" "$@"); xr_scan; echo "${XR_OUT[*]}|${XR_DARK[*]}|$XR_MAXW|$XR_SIDE|$XR_APART" ); }
 ok "screen: xr_scan gives the monitors from left to right, the dark ones, the widest; side by side, stacked, or a clone" '[ "$(xrs "A connected 1280x1024+1920+0 (normal) 0mm x 0mm" "   1280x1024 60.00*+" "B connected primary 1920x1080+0+0 (normal) 0mm x 0mm" "C connected (normal left inverted right x axis y axis)" "D disconnected (normal)")" = "B C A|C|1920|1|1" ] && [ "$(xrs "A connected 1920x1080+0+0 (normal)" "B connected primary 1920x1080+0+0 (normal)")" = "A B||1920|0|0" ] && [ "$(xrs "A connected 1920x1080+0+0 (normal)" "B connected 1920x1080+0+1080 (normal)")" = "A B||1920|0|1" ] && [ "$(xrs "A connected primary 3840x2160+0+0 (normal)")" = "A||3840|0|0" ] && [ "$(xrs "Screen 0: minimum 8 x 8")" = "||0|0|0" ]'
 ok "ui.py: every size goes through the scale of the screens (no fixed pixels left)" '! grep -nE "set_size_request\([0-9]|[^_]spacing=[0-9]|margin=[0-9]|set_margin_[a-z]+\([0-9]|set_spacing\([0-9]" $OTR/ui.py && ! grep -nE "^[[:space:]]*dp *=|[^.a-z_]dp *= " $OTR/ui.py && python3 -m py_compile $OTR/ui.py'
 ok "ui.py: the address under the name of the device follows the network (the form is often up before DHCP answers)" 'grep -q "^di_host = (A.info or .\{0,2\}).split(" $OTR/ui.py && sed -n "/^    def net_tick():/,/return True/p" $OTR/ui.py | grep -q "if di: di.set_text(di_host + " && grep -q "^if di:$" $OTR/ui.py && grep -q -- "--info=\"\$HOSTN\${IPNOW:+  ·  \$IPNOW}\"" $OTR/kiosk.sh'
-ok "browser.sh: the scale of the screens to Chromium (option) and Firefox (profile), not the GTK scale of the kiosk on top" 'grep -qF -- "--force-device-scale-factor=" $OTR/browser.sh && grep -qF "layout.css.devPixelsPerPx" $OTR/browser.sh && grep -qx "unset GDK_DPI_SCALE GDK_SCALE" $OTR/browser.sh'
+BRD=$(mktemp -d); mkdir -p $BRD/bin $BRD/home
+for c in chromium firefox-esr; do printf '#!/bin/sh\n{ echo "$*"; echo "GDK_SCALE=${GDK_SCALE:-} GDK_DPI_SCALE=${GDK_DPI_SCALE:-}"; } > %s/$(basename $0).out\n' $BRD > $BRD/bin/$c; chmod +x $BRD/bin/$c; done
+brs(){ rm -f $BRD/*.out; cp $OTR_CONF /tmp/conf.br; printf 'WEB_BUTTON=app\nWEB_URL=https://app.example.test/\nBROWSER=%s\n' "$1" > $OTR_CONF; ( PATH=$BRD/bin:$PATH HOME=$BRD/home OTR_UI_SCALE=$2 GDK_SCALE=2 GDK_DPI_SCALE=2 $OTR/browser.sh >/dev/null 2>&1 ); cp /tmp/conf.br $OTR_CONF; }
+brs chromium 150; cp $BRD/chromium.out $BRD/ch150; brs chromium 100; cp $BRD/chromium.out $BRD/ch100; brs firefox 150; cp $BRD/firefox-esr.out $BRD/ff150.out; cp $BRD/home/.config/otr-web-ff/user.js $BRD/ff150.js; brs firefox 100; cp $BRD/home/.config/otr-web-ff/user.js $BRD/ff100.js
+ok "browser.sh: the scale of the screens to Chromium (option) and Firefox (profile), not the GTK scale of the kiosk on top" 'grep -q -- "--force-device-scale-factor=1.50" $BRD/ch150 && grep -q "GDK_SCALE= GDK_DPI_SCALE=$" $BRD/ch150 && ! grep -q -- "--force-device-scale-factor" $BRD/ch100 && ! grep -q -- "--force-device-scale-factor" $BRD/ff150.out && grep -qx "user_pref(\"layout.css.devPixelsPerPx\", \"1.50\");" $BRD/ff150.js && grep -qx "user_pref(\"layout.css.devPixelsPerPx\", \"-1.0\");" $BRD/ff100.js && [ "$(grep -c devPixelsPerPx $BRD/ff100.js)" = 1 ]'
+rm -rf $BRD
 rm -f /tmp/disp.* /tmp/conf.save
 rm -f /tmp/frdp.* /tmp/conf.save $OTR_KRUN/kiosk.vm
 
@@ -257,12 +275,12 @@ ok "VPN profile: one that runs a command is refused, nothing stored" 'printf "${
 ok "VPN profile: a file that is no client profile is refused" 'echo hello | $OTR/vpn.sh profile | grep -q "^ERROR=not an OpenVPN"'
 ok "VPN profile: stored root-only, without the Windows line ends and the UTF-8 mark" 'printf "\xef\xbb\xbf$P" | $OTR/vpn.sh profile | grep -qx OK=profile && [ "$(stat -c %a $OTR_ETC/vpn/openvpn.conf)" = 600 ] && head -1 $OTR_ETC/vpn/openvpn.conf | grep -qx client && ! grep -q $'"'"'\r'"'"' $OTR_ETC/vpn/openvpn.conf'
 ok "VPN password: two lines needed, stored root-only without the UTF-8 mark" '! printf "user\n" | $OTR/vpn.sh auth >/dev/null && printf "\xef\xbb\xbfmario\r\npass word\r\n" | $OTR/vpn.sh auth | grep -qx OK=auth && [ "$(head -1 $OTR_ETC/vpn/openvpn.auth)" = mario ] && [ "$(sed -n 2p $OTR_ETC/vpn/openvpn.auth)" = "pass word" ] && [ "$(stat -c %a $OTR_ETC/vpn/openvpn.auth)" = 600 ]'
-# 0.4.0: the WireGuard pre-shared key from the manager (vpn.sh psk), post-quantum
+# the WireGuard pre-shared key from the manager (vpn.sh psk), post-quantum
 WGK=$(head -c 32 /dev/urandom | base64)
 ok "VPN WireGuard key: a pre-shared key stored root-only, a wrong one refused, empty takes it away" '( printf "%s\r\n" "$WGK" | $OTR/vpn.sh psk | grep -qx OK=psk && [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && [ "$(stat -c %a $OTR_ETC/vpn/wg.psk)" = 600 ] && printf "not a key\n" | $OTR/vpn.sh psk | grep -q "^ERROR=" && [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && printf "\n" | $OTR/vpn.sh psk | grep -qx OK=psk && [ ! -e $OTR_ETC/vpn/wg.psk ] )'
 ok "VPN WireGuard key: used in the tunnel when there is one (/dev/null takes it away), and the status says post-quantum or classic" 'grep -q "preshared-key \"\$psk\"" /src/rootfs/opt/openthinrdp/vpn.sh && grep -q "psk=/dev/null" /src/rootfs/opt/openthinrdp/vpn.sh && grep -q "post-quantum (pre-shared key)" /src/rootfs/opt/openthinrdp/vpn.sh'
-# 0.4.0: SSH only with a post-quantum key exchange (SSH_PQ_ONLY), off by default, not changed from the kiosk
-ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk, the KexAlgorithms line in apply.sh" '[ "$(cfg SSH_PQ_ONLY)" = off ] && printf "SSH_PQ_ONLY=yes\n" > "$T" && [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH_PQ_ONLY=//p")" = on ] && sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SSH_PQ_ONLY && grep -q "cfg SSH_PQ_ONLY)\" = on \] && echo .KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512" /src/rootfs/opt/openthinrdp/apply.sh'
+# SSH only with a post-quantum key exchange (SSH_PQ_ONLY), off by default, not changed from the kiosk
+ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk, the KexAlgorithms line in apply.sh" '[ "$(cfg SSH_PQ_ONLY)" = off ] && printf "SSH_PQ_ONLY=yes\n" > "$T" && [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH_PQ_ONLY=//p")" = on ] && sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SSH_PQ_ONLY && kexl(){ S=/tmp/sshd.kex; : > $S.new; ( set +u; eval "$(grep "^\[ \"\$(cfg SSH_PQ_ONLY)\" = on \] && echo .KexAlgorithms" /src/rootfs/opt/openthinrdp/apply.sh)" ); cat $S.new; rm -f $S.new; } && [ -z "$(kexl)" ] && cp $OTR_CONF /tmp/conf.kx && printf "SSH_PQ_ONLY=on\n" > $OTR_CONF && kexl | grep -qx "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com"; r=$?; cp /tmp/conf.kx $OTR_CONF; [ $r = 0 ]'
 mkdir -p /usr/local/bin; printf '#!/bin/bash\necho "$*" > /tmp/ovpn.args\necho "AUTH: Received control message: AUTH_FAILED"\n' > /usr/local/bin/openvpn; chmod 755 /usr/local/bin/openvpn
 echo VPN_ROUTES=192.168.0.0/23 >> $OTR_CONF; : > $OTR_EVENTS
 ok "VPN OpenVPN: profile, password, routes and the scripts of vpn.sh on the command line" '$OTR/vpn.sh openvpn-run >/dev/null; grep -q -- "--config $OTR_ETC/vpn/openvpn.conf --auth-user-pass $OTR_ETC/vpn/openvpn.auth --route 192.168.0.0 255.255.254.0" /tmp/ovpn.args && grep -q -- "--auth-retry none" /tmp/ovpn.args && grep -q -- "--up /opt/openthinrdp/vpn.sh openvpn-up" /tmp/ovpn.args'
@@ -281,9 +299,9 @@ ok "802.1X: identities DOMAIN\\user, user@domain, host/name, a computer account;
 ok "802.1X: the CA is system (also when empty) or a .crt name of the site folder, never a path" 'printf "EAP_CA=\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx EAP_CA=system && check x "EAP_CA=System" && check x "EAP_CA=corp-root.crt" && ! check x "EAP_CA=../corp.crt" && ! check x "EAP_CA=/etc/ssl/corp.crt" && ! check x "EAP_CA=corp.pem"'
 ok "802.1X: server names normalized, a bad one refused" 'printf "EAP_SERVER_NAME=nps1.example.com, nps2.example.com;\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "EAP_SERVER_NAME=nps1.example.com nps2.example.com" && ! check x "EAP_SERVER_NAME=nps_1.example.com"'
 ok "802.1X: a missing password or certificate is no error (the device reports it)" 'check x "DOT1X=peap" && check x "DOT1X=tls" && check x "$(printf "WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=peap")"'
-# A Wi-Fi whose key is lost (TPM cleared, manager never sent it) used to refuse every save for ever: the settings
-# dialog and the Wi-Fi page (--heal) now save the rest and leave the Wi-Fi as it is (tests of 0.3.6 below). Set now
-# without a key it is still refused.
+# A Wi-Fi whose key is lost (TPM cleared, manager never sent it) must not refuse every save for ever: the settings
+# dialog and the Wi-Fi page (--heal) save the rest and leave the Wi-Fi as it is (tests below). Set without a key it
+# is refused.
 ok "Wi-Fi set now with no key: refused" '! check x "$(printf "WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=psk")"'
 ok "802.1X password: 256 characters at most, printed only as a hash" '! check x "EAP_PASSWORD=$(printf "%0257d" 0)" && printf "EAP_PASSWORD=Pw|with=all \$tuff\n" > "$T" && P=$($OTR/save-config.sh "$T" --print 2>&1) && ! echo "$P" | grep -q "tuff" && echo "$P" | grep -qx "EAP_PASSWORD=$(printf "Pw|with=all \$tuff" | sha256sum | cut -c1-64)"'
 # a test CA, a client of it, and the CA in the site folder
@@ -403,7 +421,7 @@ ok "802.1X off: the supplicants stopped, the status says off" '! pgrep -f "dot1x
   settings_read "$(printf 'DOT1X=peap\nEAP_PASSWORD=p w=x\nEAP_IDENTITY=EX\\u\nWIFI_SECURITY=tls\nEAP_SERVER_NAME=a.example b.example\nDISPLAY_RESOLUTION=1920x1080\nDISPLAY_SCALE=150\nMULTIMON=off\n')"
   echo "$d1x|$epw|$eid|$wsec|$esn|$dres|$dsc|$mm" > /tmp/spec.read
   kind=workgroup; settings_spec > /tmp/spec.wg
-  # SESSION_THRESHOLD: no longer on the screen (0.4.3, a session is open when its desktop shows, 0.3.7), never read back
+  # SESSION_THRESHOLD: not on the screen any more (a session is open when its desktop shows), never read back
   thr=keep; settings_read "SESSION_THRESHOLD=30"; echo "$thr" > /tmp/spec.thr
 )
 ok "settings screen: no SESSION_THRESHOLD on it, nor in what the dialog saves (it stays valid in the files)" '! grep -q SESSION_THRESHOLD /tmp/spec /tmp/spec.wg && [ "$(cat /tmp/spec.thr)" = keep ] && ! sed -n "/^settings_dialog(){/,/^}/p" $KSH | grep -q SESSION_THRESHOLD && grep -q "^SESSION_THRESHOLD" $OTR/settings.schema'
@@ -435,7 +453,7 @@ ok "Kerberos: shared alias becomes one broker's own name" '[[ $(krb_host rdbroke
 ok "Kerberos: both brokers get picked" 'for i in $(seq 1 40); do krb_host rdbroker.example.test; done | sort -u | [ $(wc -l) = 2 ]'
 ok "Kerberos: an address becomes its server's name" '[ "$(krb_host 10.9.9.2)" = broker2.example.test ]'
 # names from /etc/hosts only: the DNS of the CI runners (Azure) sometimes gives a name to any private address, and the
-# test failed now and then (24/11/2026)
+# test failed now and then
 cp /etc/nsswitch.conf /tmp/nsswitch.keep; sed -i 's/^hosts:.*/hosts: files/' /etc/nsswitch.conf
 ok "Kerberos: an address with no name stays" '[ "$(krb_host 10.9.9.9)" = 10.9.9.9 ]'
 cp /tmp/nsswitch.keep /etc/nsswitch.conf

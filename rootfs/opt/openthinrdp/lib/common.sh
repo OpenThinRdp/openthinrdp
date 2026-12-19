@@ -29,11 +29,11 @@ kread(){ local f=$OTR_KRUN/${1##*/} u g
     setpriv --reuid="$u" --regid="$g" --clear-groups -- tail -c "$2" -- "$f" 2>/dev/null
   else tail -c "$2" -- "$f" 2>/dev/null; fi; }
 # otr_session: 0 while a remote session is open, its user on stdout (empty if the kiosk did not say it). A session is
-# an xfreerdp3 started by the kiosk, which gives it its arguments through a pipe (/args-from:, since 0.4.3: the password
-# is no longer on the command line, the user neither). The user is the one the kiosk wrote in kiosk.user just before it
+# an xfreerdp3 started by the kiosk, which gives it its arguments through a pipe (/args-from:: neither the password
+# nor the user is on the command line). The user is the one the kiosk wrote in kiosk.user just before it
 # started FreeRDP (connect, in the RDP part of the kiosk), read as data, one line, no control characters. "xfreerdp3 --version"
-# and the like are no session. Before 0.4.4 report.sh and schedule.sh looked for /u: on the command line: since 0.4.3
-# the report said no session and the power off hours and the jobs did not wait for a session to end (manager #12).
+# and the like are no session. The command line cannot be used to find the user: report.sh and schedule.sh would see no
+# session, and the power off hours and the jobs would not wait for a session to end.
 otr_session(){ local p u
   for p in $(pgrep -x xfreerdp3); do
     tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -q '^/args-from:' || continue
@@ -43,8 +43,8 @@ otr_session(){ local p u
 # the script runs as root for the kiosk account, through sudo (sudo sets SUDO_UID, the kiosk cannot; root's own
 # callers, central-apply.sh, boot.sh, have none)
 otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
-# the PIN of the settings (SETTINGS_PIN_SHA256): pbkdf2-sha256:<iterations>:<salt>:<key>, or the plain SHA-256 of
-# 0.1.4 and earlier. otr_pin_match <stored value>, the PIN on stdin; compared in constant time
+# the PIN of the settings (SETTINGS_PIN_SHA256): pbkdf2-sha256:<iterations>:<salt>:<key>, or the plain SHA-256 (the form of
+# the oldest settings). otr_pin_match <stored value>, the PIN on stdin; compared in constant time
 otr_pin_match(){ python3 -c 'import hashlib, hmac, sys
 s = sys.argv[1]; p = sys.stdin.buffer.read(256)
 if s.startswith("pbkdf2-sha256:"):
@@ -70,16 +70,16 @@ otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,
 # as save-config.sh does: a site.conf edited on Windows ("WIFI=on ") otherwise made [ "$(cfg WIFI)" = on ] false,
 # and the setting looked saved while nothing used it.
-# Bash alone (0.4.3): it was grep, sed, head, tr and sed again, five programs for every value, and the kiosk reads
-# dozens before its sign-in screen; the same result (the first line of the key, every CR out, the spaces around it
-# dropped), byte for byte (LC_ALL=C: a value that is not valid UTF-8 is read as sed read it).
+# Bash alone: grep, sed, head, tr and sed again would be five programs for every value, and the kiosk reads
+# dozens before its sign-in screen. The value is the first line of the key, every CR out, the spaces around it
+# dropped (LC_ALL=C: a value that is not valid UTF-8 is read byte by byte).
 cfg(){ local _cv _cn; _cfg_get "$1" && printf '%s%s' "$_cv" "$_cn"; return 0; }
 # cfgv VAR KEY: the same value into VAR (as $(cfg KEY) gives it: without the newline after it), with no subshell: every
-# $(cfg ...) is a fork of the shell, and the kiosk asks for dozens of values before each sign-in screen (0.4.3)
+# $(cfg ...) is a fork of the shell, and the kiosk asks for dozens of values before each sign-in screen
 cfgv(){ local _cv _cn; _cfg_get "$2" || _cv=""; printf -v "$1" '%s' "$_cv"; }
-# The three files read once into memory (0.4.3): cfg_load keeps them, and cfg and cfgv read that copy until cfg_load runs
+# The three files read once into memory: cfg_load keeps them, and cfg and cfgv read that copy until cfg_load runs
 # again; cfg_unload goes back to the files. For a caller that asks for many values in a row and knows when the files
-# change (the kiosk: before each sign-in screen and each connection, after it saves). The same values byte for byte.
+# change (the kiosk: before each sign-in screen and each connection, after it saves). The same values as from the files.
 _OTR_CFG=(); _OTR_CFGSET=""
 cfg_load(){ local f c i=0 LC_ALL=C; _OTR_CFG=(); _OTR_CFGSET=1
   for f in "$OTR_CONF" "$OTR_SITE" "$OTR_DEFAULTS"; do
@@ -114,14 +114,14 @@ cfg_base(){ kv "$1" "$OTR_SITE" "$OTR_DEFAULTS" | sed 's/^ *//; s/ *$//'; }
 kv(){ local k=$1 f; shift; [[ $k =~ ^[A-Za-z0-9_]+$ ]] || return 1
   for f; do [ -f "$f" ] && grep -q "^$k=" "$f" && { sed -n "s/^$k=//p" "$f" | head -1 | tr -d '\r'; return 0; }; done
   return 1; }
-# a web page in the settings (web button or kiosk page): the only reason a device has a browser (0.3.1)
+# a web page in the settings (web button or kiosk page): the only reason a device has a browser
 web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }; }
-# the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the words of before 0.3.3 are
+# the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the older words for it are
 # full. $1 instead of the setting when given
 anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; *) echo full ;; esac; }
 # chosen on this device or for the site: a new device that has neither is asked at its first start (kiosk.sh)
 anon_decided(){ grep -qs "^ANON_STATS=" "$OTR_CONF" "$OTR_SITE"; }
-# The environment (0.3.0): domain (an Active Directory domain: brokers, collections, central management) or workgroup
+# The environment: domain (an Active Directory domain: brokers, collections, central management) or workgroup
 # (computers not in a domain: one PC or virtual machine). SETUP when set, else guessed from what is there: a device
 # with a domain keeps every setting in view, one in a workgroup sees only what applies. Empty = nothing set yet (the
 # first start asks).
@@ -153,7 +153,7 @@ bg_light(){ local c s=0 n=0; for c in "$1" "$2"; do [[ $c =~ ^#[0-9a-fA-F]{6}$ ]
   s=$(( s + 299 * 16#${c:1:2} + 587 * 16#${c:3:2} + 114 * 16#${c:5:2} )); n=$((n + 1)); done
   [ $n -gt 0 ] && [ $(( s / n )) -gt 127500 ]; }
 # the image's own boot picture for these colours: the project's logo is white and blue with a glow, transparent for
-# the dark backgrounds; on light ones it is washed out, so there the same logo on its dark card (0.3.6). A picture of
+# the dark backgrounds; on light ones it is washed out, so there the same logo on its dark card. A picture of
 # the site has no card next to it and is always used as it is.
 otr_image_splash(){ if [ -f "$OTR/branding/splash-card.png" ] && bg_light "$1" "$2"; then echo "$OTR/branding/splash-card.png"; else echo "$OTR/branding/splash.png"; fi; }
 
@@ -175,7 +175,7 @@ updating(){ pgrep -u 0 -f -- "$OTR/auto-update.sh install" >/dev/null 2>&1; }
 krb_host(){
   local h p ip n
   read -r h p <<< "$(host_port "$1" "")"; p=${p:+:$p}
-  # each question to DNS 5 s at most (0.4.3): with the DNS servers down a lookup waited for the resolver's own
+  # each question to DNS 5 s at most: with the DNS servers down a lookup waits for the resolver's own
   # timeouts, 20 s and more each, before the connection even started
   ip=$(timeout 5 getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | shuf -n 1)
   [ -n "$ip" ] || { echo "$1"; return; }
@@ -198,7 +198,7 @@ host_port(){ [ -n "$1" ] || return 0; local h=$1 p=${2-3389}
 . "${BASH_SOURCE[0]%/*}/lang.sh"
 
 # never switch off in the middle of a software update (an interrupted install is only retried 10 minutes later):
-# wait for it, 15 minutes at most. The same test as updating (0.4.3: it asked systemctl, which logs a line for every
+# wait for it, 15 minutes at most. The same test as updating (not systemctl, which logs a line for every
 # question about the unit once it is collected, see there)
 wait_update(){ local i; for ((i = 0; i < 180; i++)); do updating || return 0; sleep 5; done; }
 
@@ -221,8 +221,8 @@ ca_trust(){ local d=/usr/local/share/ca-certificates/openthinrdp
 # grub_setup: the boot menu of a PC installed from the ISO, once. Direct and silent: no menu, no kernel or systemd
 # messages, the splash until the sign-in screen. Installed alongside Windows (the installer's entry of that name, the
 # mark $OTR_LIB/.dualboot): the menu stays, 5 s, with Windows in it. One update-grub for both; a failed one is tried
-# again at the next start. Since 0.4.3 at the end of the installation (install-finish.sh: the first start is silent
-# too, before it showed the messages of systemd) and at boot (boot.sh: a PC installed before). OTR_GRUB: the tests.
+# again at the next start. At the end of the installation (install-finish.sh: the first start is silent
+# too, no messages of systemd) and at boot (boot.sh: a PC installed before). OTR_GRUB: the tests.
 grub_setup(){ local g=${OTR_GRUB:-/etc/default/grub} m="" k
   [ -f "$g" ] && [ -d "${OTR_GRUB_DIR:-/boot/grub}" ] || return 0
   if [ ! -f "$OTR_LIB/.grub-silent" ]; then

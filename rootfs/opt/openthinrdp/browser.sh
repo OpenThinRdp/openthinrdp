@@ -8,7 +8,7 @@
 . /opt/openthinrdp/lib/browsers.sh
 otr_lang
 export DISPLAY=${DISPLAY:-:0}
-# the browser chosen (BROWSER) and only that one: no browser is in the image (0.3.1). Chromium is installed the first
+# the browser chosen (BROWSER) and only that one: no browser is in the image. Chromium is installed the first
 # time a page needs it (need.sh); another browser by browser-install.sh, started as root when the setting is saved or
 # at boot: here its install is waited for, with a progress screen, never Chromium instead
 b=$(cfg BROWSER); [ -n "$b" ] || b=chromium
@@ -28,7 +28,7 @@ FF=0; [ "$b" = firefox ] && FF=1
 [ -z "$B" ] && { python3 "$OTR/ui.py" message --icon=error --lang="$(cfg LANGUAGE)" --heading="$L_NO_BROWSER" --text="$L_BROWSER_INSTALL_FAIL" \
   --timeout=8 2>/dev/null || yad --error --center --timeout=5 --text="$L_NO_BROWSER" 2>/dev/null; exit 1; }
 FLAGS=(--no-first-run --no-default-browser-check --password-store=basic --disable-features=Translate,MediaRouter)
-# the scale of the screens (DISPLAY_SCALE, from kiosk.sh as OTR_UI_SCALE, #183): Chromium and its kin by option,
+# the scale of the screens (DISPLAY_SCALE, from kiosk.sh as OTR_UI_SCALE): Chromium and its kin by option,
 # Firefox in its profile (1.0 at 100%: a value once written stays in prefs.js)
 S=${OTR_UI_SCALE:-100}; [[ $S =~ ^[0-9]{2,3}$ ]] || S=100
 K=$(awk -v s="$S" 'BEGIN { printf "%.2f", s / 100 }')
