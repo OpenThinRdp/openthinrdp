@@ -55,7 +55,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   F=/sys/class/firmware-attributes/dell-wmi-sysman/attributes
   [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = "Dell Inc." ] && { [ -d $F ] || modprobe -q dell-wmi-sysman 2>/dev/null; }
   [ -r $F/AcPwrRcvry/current_value ] && echo "FW_AC_RECOVERY=$(cat $F/AcPwrRcvry/current_value)"
-  # the session now (kiosk.sh writes it every ~5 s): latency and what comes in
+  # the session now (the watchdog of the kiosk session writes it every ~5 s): latency and what comes in
   # the kiosk account writes the file and this runs as root: numbers only, checked before any arithmetic (bash would
   # run a $(...) hidden in an array index of a value)
   Q=(); read -r -a Q <<< "$(kread kiosk.quality 256)"; QN=0; for x in "${Q[@]:0:7}"; do [[ $x =~ ^(0|[1-9][0-9]{0,14})$ ]] && QN=$((QN + 1)); done
