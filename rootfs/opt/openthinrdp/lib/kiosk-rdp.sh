@@ -1,5 +1,5 @@
 # FreeRDP for the kiosk: what the installed build can do, the devices and drives it gets, one connection.
-# Part of kiosk.sh (0.4.3: the one file of 2100 lines split by what each part does, the code moved as it was);
+# Part of kiosk.sh (split by what each part does);
 # sourced by kiosk.sh only, after its state (the variables at its top) and the other libraries.
 # --- FreeRDP: what it can do, the devices it gets -----------------------------------------------------------------
 # Webcams and USB sound devices (headsets, speakerphones, the microphone of a webcam). Passed whole over USB they
@@ -10,12 +10,12 @@
 # a webcam is still passed whole, for the picture. --buildconfig does not list channels: the client library is
 # looked at instead.
 # What this FreeRDP can do: the camera channel (HASCAM), the USB filter (USBFILTER, below), its version (FRV: the sign-in
-# packages, below), UDP (HASUDP, MTUDP). Asked once per FreeRDP build, no longer at every start of the kiosk: that was
-# xfreerdp3 run four times and its client library searched, most of a second of a thin client before the sign-in screen
-# (0.4.3). Kept in ~/.cache/openthinrdp/freerdp with what it was asked of: inode, size and time of xfreerdp3 and of its
+# packages, below), UDP (HASUDP, MTUDP). Asked once per FreeRDP build, not at every start of the kiosk: asking is
+# xfreerdp3 run four times and its client library searched, most of a second of a thin client before the sign-in screen.
+# Kept in ~/.cache/openthinrdp/freerdp with what it was asked of: inode, size and time of xfreerdp3 and of its
 # library (dpkg gives a file the time of its build, never an install time: only a new inode tells an update). Nothing
 # before the sign-in needs it: a start without a valid file asks in the background, and what uses it calls frdp_caps.
-# NTLM only: since FreeRDP 3.17 "ntlm,!kerberos" no longer excludes Kerberos, "none,ntlm" does (FreeRDP #11818).
+# NTLM only: from FreeRDP 3.17 on "ntlm,!kerberos" does not exclude Kerberos, "none,ntlm" does.
 # Kerberos only (RDP_AUTH=kerberos) the same way: the sign-in fails instead of falling back to NTLM.
 # FreeRDP 3.34 and later: UDP with Soft-Sync (the dynamic channels move into the UDP tunnel, as before) only with
 # /multitransport:udp; without it the client offers the reliable transport alone. An older FreeRDP takes no value there
@@ -55,8 +55,8 @@ frdp_ask(){ local b lib h cam=0 usbf=0 frv udp=0 mt=0 t k
     mv -f "$t" "$FRCAPS_F" || rm -f "$t"
   return 0; }
 frdp_caps(){ [ "${FRCAPS:-}" = 1 ] || frdp_caps_read || frdp_ask; }
-# The video engine of the processor encodes H.264 (VA-API): asked once per start of the device (0.4.3: vainfo, a
-# fraction of a second, at every connection)
+# The video engine of the processor encodes H.264 (VA-API): asked once per start of the device (vainfo takes a
+# fraction of a second, too much at every connection)
 va_h264(){ local v=""; { read -r v < "$OTR_KRUN/kiosk.vah264"; } 2>/dev/null
   if [ -z "$v" ]; then
     if vainfo --display drm 2>/dev/null | grep -q 'H264.*EncSlice'; then v=1; else v=0; fi
@@ -121,7 +121,7 @@ usb_opt(){
   # smart card readers never go as whole devices, even when listed in USB_REDIRECT (pcscd owns them); nor the disk
   # the system runs from (a Raspberry Pi booting from USB, the live system on a stick)
   s=" $(usb_scard_ids) $(usb_system_ids | tr '\n' ' ') "
-  # the words of the lists as they are, no file name expansion (0.4.3: an unquoted $ids expanded a * in USB_REDIRECT)
+  # the words of the lists as they are, no file name expansion (an unquoted $ids would expand a * in USB_REDIRECT)
   read -ra a <<< "${ids,,}"
   if [ ${#a[@]} -gt 0 ]; then
     while read -r i; do
@@ -131,11 +131,11 @@ usb_opt(){
   # auto = a device that disconnects and comes back (keys that restart in another mode once they see a PC) is
   # passed again instead of being lost. The channel is always open, also without devices at login.
   # USB_MODE=disks: storage (class 08) stays here too, also when plugged in during the session: usb-mount.sh
-  # mounts it and /drive:hotplug shows it in Windows. Without it FreeRDP took the stick whole (measured 13/10/2026).
+  # mounts it and /drive:hotplug shows it in Windows. Without it FreeRDP takes the stick whole.
   # USB_MODE=auto: the same for devices plugged in during the session. FreeRDP's filter matches a class on any
   # interface, so a device with storage and something else plugged in then stays here too, its storage as a drive;
   # connected at sign-in it goes whole (usb_all_ids)
-  # USB_MODE=list (#245): only the devices of USB_REDIRECT, at sign-in and when plugged in during the session (FreeRDP
+  # USB_MODE=list: only the devices of USB_REDIRECT, at sign-in and when plugged in during the session (FreeRDP
   # registers the listed ids for hotplug too), nothing else: no "auto", no stick as a drive (see DRIVES). Nothing
   # listed = no USB channel at all
   if [ "$m" = list ]; then [ -n "$l" ] && echo "/usb:id:$l"; return 0; fi
@@ -145,7 +145,7 @@ usb_opt(){
 
 # --- a connection ---------------------------------------------------------------------------------------------------
 # Stopped before FreeRDP started: the Cancel button, or the time limit of the attempt (session). connect looks between
-# its steps and gives up with 130 (0.4.3: a Cancel pressed while it prepared waited for it all, DNS included).
+# its steps and gives up with 130, so a Cancel pressed while it prepares does not wait for all of it, DNS included.
 conn_stopped(){ [ -f "$OTR_KRUN/kiosk.cancel" ] || [ -f "$OTR_KRUN/kiosk.timeout" ]; }
 # connect USER PASSWORD BROKER: one xfreerdp3 run; its exit code is the result. 130 = stopped before it started;
 # 134 = a value FreeRDP cannot be given (a line break in the password), as a password refused.
@@ -156,13 +156,13 @@ connect(){
   # webcams and sound devices back to their drivers, never while a FreeRDP of this kiosk holds them
   pgrep -u "$UID" -x xfreerdp3 >/dev/null || usb_reclaim "$RECLAIMED" "$HASCAM"
   # USB reset of the webcam before connecting: some webcams are not re-enumerated reliably otherwise. A second for it
-  # to come back only after a reset (0.4.3: a second at every connection)
+  # to come back, only after a reset (not at every connection)
   [ -n "$CAMID" ] && usb_reset_id "$CAMID" && sleep 1
   conn_stopped && return 130
   # Kerberos (negotiate) needs the server's own name, not a shared alias or an address: see krb_host. A broker that
-  # answered in an earlier attempt of this sign-in while the VM was not ready (kiosk.brpin, written by session) is
-  # taken again: the alias would pick one of the brokers at random, and the log read as if the first had failed
-  # (09/12/2026: attempt 1 on one broker, VM still starting; attempt 2 on the other one, read as a broker fault)
+  # answered in a previous attempt of this sign-in while the VM was not ready (kiosk.brpin, written by session) is
+  # taken again: the alias would pick one of the brokers at random, and the log would read as a fault of the broker
+  # that answered first, with the VM still starting
   cfgv auth RDP_AUTH
   # a sign-in with a certificate (kiosk-signin.sh) is Kerberos only, whatever RDP_AUTH says
   [ "${SIGNIN_KIND-}" = cert ] && auth=kerberos
@@ -195,7 +195,7 @@ connect(){
   # RD Gateway: the broker and the VM through it, over HTTPS, with the credentials of the session (FreeRDP's
   # default). FreeRDP carries no UDP through a gateway: with always no UDP is offered at all (-multitransport); with
   # detect FreeRDP declines it by itself when the connection goes through the gateway, and keeps it when the server
-  # is reached straight (FreeRDP dda5414; the earlier one declined it as soon as a gateway was set).
+  # is reached straight (FreeRDP dda5414 and later; older builds decline it as soon as a gateway is set).
   # /network:auto stays: the server adapts frame rate and quality to the line, which matters most from outside.
   cfgv v RDP_GATEWAY; cfgv a RDP_GATEWAY_USE; cfgv b TRANSPORT
   if [ -n "$v" ]; then
@@ -208,14 +208,14 @@ connect(){
   elif [ "$HASUDP" = 1 ]; then o+=(/network:lan -multitransport)
   else o+=(/network:lan); fi
   cfgv v RDP_KEYBOARD; [ -n "$v" ] && o+=(/kbd:layout:"$v")
-  # ways to close the session from the device (0.3.6, both off by default: in an office people leave from Windows):
+  # ways to close the session from the device (both off by default: in an office people leave from Windows):
   # FreeRDP's bar at the top of the screen (SESSION_BAR) with its close button, and a key combination of the site's
   # choice (SESSION_CLOSE_KEY, rdp-action.sh). Either ends like a disconnect from Windows (see the end of session())
   cfgv v SESSION_BAR; [ "$v" = on ] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)
   cfgv v SESSION_CLOSE_KEY; [ -n "$v" ] && o+=(/action-script:"$OTR/rdp-action.sh")
   # every monitor when more than one shows its own picture (with /f the session is full screen on all of them). Not
   # on monitors that show the same picture (X started them as a clone: xr_scan): FreeRDP would give Windows one
-  # desktop per monitor, drawn on top of each other (0.4.3: any two monitors connected)
+  # desktop per monitor, drawn on top of each other (whatever two monitors are connected)
   cfgv v MULTIMON
   if [ "$v" != off ]; then
     local XRCSET=1 XRC; XRC=$(xrandr --current 2>/dev/null); xr_scan
@@ -224,7 +224,7 @@ connect(){
       else ev "screen: ${#XR_OUT[@]} monitors show the same picture (X started them as a clone): the session on one screen"; fi
     fi
   fi
-  # the scale of the screens as the display scale of Windows (#183): the desktop as chosen, the device scale (store
+  # the scale of the screens as the display scale of Windows: the desktop as chosen, the device scale (store
   # apps) the nearest of 100, 140, 180. A /scale option in RDP_EXTRA wins.
   cfgv v RDP_EXTRA; read -ra extra <<< "$v"
   if [ "${SCALE:-100}" != 100 ] && [[ $v != */scale* ]]; then
@@ -234,15 +234,15 @@ connect(){
   for dev in /dev/ttyUSB* /dev/ttyACM* /dev/ttyS0; do [ -e "$dev" ] && { o+=(/serial:"COM$i,$dev"); i=$((i+1)); }; done
   usb=$(usb_opt); [ -n "$usb" ] && o+=("$usb")
   # the drives of the sticks mounted here (usb-mount.sh); with USB_MODE=list only those of USB_LOCAL, so none
-  # without it: no USB storage reaches the session (#245)
+  # without it: no USB storage reaches the session
   cfgv m USB_MODE; cfgv loc USB_LOCAL
   DRIVES=(/drive:hotplug,'*'); [ "$m" = list ] && [ -z "$loc" ] && DRIVES=()
   [ -n "$(touch_ids)" ] && o+=(+multitouch)
-  # microphone and speaker (#282): the default of ALSA, which is PipeWire (pipewire-alsa). WirePlumber makes a USB
+  # microphone and speaker: the default of ALSA, which is PipeWire (pipewire-alsa). WirePlumber makes a USB
   # headset, speakerphone or webcam microphone the default as soon as it is plugged in and the built-in ones again when
   # it is unplugged (/etc/wireplumber/wireplumber.conf.d/91-openthinrdp-usb-first.conf), and the sound of the session
-  # follows without reconnecting; Bluetooth headsets the same way. Until 0.4.4 the USB card was chosen when
-  # connecting, and one plugged in later reached Windows only at the next connection. The devices in use, in the events
+  # follows without reconnecting; Bluetooth headsets the same way. Choosing the USB card when
+  # connecting would leave one plugged in later out of Windows until the next connection. The devices in use, in the events
   o+=(/microphone:sys:alsa); ev "sound: $(audio_defaults)"
   # the camera channel with its options (CAMERA_H264, CAMERA_HWACCEL, CAMERA_MAX): a FreeRDP without them ignores them
   if [ "$HASCAM" = 1 ]; then cfgv a CAMERA_H264; cfgv b CAMERA_HWACCEL; o+=("/dvc:rdpecam,h264:$a,hwaccel:$b,maxres:$(cam_maxres)"); fi
@@ -250,13 +250,13 @@ connect(){
   # must not hold up the session's display. The watch of the session releases them 15 s after the window is up.
   read -ra held <<< "$(usb_opt_ids "$usb")"
   [ ${#held[@]} -gt 0 ] && sudo -n "$OTR/usb-hold.sh" hold "${held[@]}" >/dev/null 2>&1
-  # -toggle-fullscreen: Ctrl+Alt+Enter no longer takes the session out of full screen (0.3.6, #201). Out of it the
-  # window had a title bar: its X closed the session and the device switched off, its minimize hid the session.
+  # -toggle-fullscreen: Ctrl+Alt+Enter does not take the session out of full screen. Out of it the
+  # window has a title bar: its X closes the session and the device switches off, its minimize hides the session.
   # RDP_EXTRA=+toggle-fullscreen gives it back
   all=("${o[@]}" /gdi:hw /bpp:32 /dynamic-resolution /f -toggle-fullscreen /smartcard "${DRIVES[@]}" "$snd" /clipboard "${extra[@]}")
   # The arguments reach FreeRDP through a pipe, one per line (/args-from:fd:3, FreeRDP 3.0.0 and later, 9b67ef1a8), not
-  # on its command line (0.4.3): the password was in /proc/<pid>/cmdline, which every account of the device can read,
-  # until FreeRDP blanked it after it parsed it. In that form an argument is one line, and an empty line ends them all
+  # on its command line: there the password sits in /proc/<pid>/cmdline, which every account of the device can read,
+  # until FreeRDP blanks it after it parsed it. In that form an argument is one line, and an empty line ends them all
   # (cmdline.c, args_from_fp; the line breaks at its end are taken off): an empty one or one with a line break inside
   # cannot be passed as it is, and the attempt ends as a password refused (the only value that could have one).
   for v in "${all[@]}"; do
@@ -273,8 +273,8 @@ connect(){
   # welcome or update screen in the same window (see shell_check)
   # stdbuf -oL: FreeRDP writes its INFO and DEBUG lines to stdout, which into a file is written in blocks of 4 KB, so
   # those lines reached kiosk.log only at the end of the session (or never, when FreeRDP is stopped at power off):
-  # line by line they are there while the session runs (shell_check, diag-bundle.sh, keep-session-log.sh). Seen
-  # 09/12/2026 on the QEMU bench: the channel opened on the desktop, the line not in the log 2 minutes later.
+  # line by line they are there while the session runs (shell_check, diag-bundle.sh, keep-session-log.sh). The
+  # channel opens on the desktop and without it the line reaches the log minutes later.
   # The list goes through a pipe of its own whatever its length (printf is the shell's own: no command line). Not a
   # here-string: bash makes one a pipe only while it fits in the pipe's buffer, a longer one (a long RDP_EXTRA, many
   # USB devices) a file in /tmp with the password in it.

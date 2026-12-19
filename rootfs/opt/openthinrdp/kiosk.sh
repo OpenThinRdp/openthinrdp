@@ -1,10 +1,10 @@
 #!/bin/bash
 # OpenThinRDP kiosk: login form, RDP session through the broker, reconnection, settings dialog.
-# openthinrdp-session.service runs this file, and this file starts the X server: systemd -> kiosk.sh -> Xorg (0.4.3;
-# before, xinit, Openbox and on older versions startx and the shells of Debian came first). Openbox, the window manager,
+# openthinrdp-session.service runs this file, and this file starts the X server: systemd -> kiosk.sh -> Xorg (no xinit or startx
+# in between). Openbox, the window manager,
 # starts beside the kiosk once X is there, and nothing waits for it. The screen and the keyboard are set here.
 #
-# The file (0.4.3): the state of the kiosk in one block, then its functions by subject (X, the screens of ui.py, the
+# The file: the state of the kiosk in one block, then its functions by subject (X, the screens of ui.py, the
 # monitors, FreeRDP, a connection, a session, help and diagnostics, the settings, updates and the first start, the kiosk
 # page, power, the keyboard, the sign-in loop), main at the end. Sourced (the tests do), it only defines them.
 . /opt/openthinrdp/lib/common.sh
@@ -15,7 +15,7 @@
 export DISPLAY=:0 PYTHONNOUSERSITE=1 XAUTHORITY=${XDG_RUNTIME_DIR:-/run/user/$UID}/Xauthority
 XORG=/usr/lib/xorg/Xorg
 # The files of this kiosk are in its own folder, made by root at boot ($OTR_KRUN, lib/common.sh), never under a fixed
-# name in /tmp, where another account could have put a file or a link of its own first (0.4.3)
+# name in /tmp, where another account could have put a file or a link of its own first
 XFAIL=$OTR_KRUN/kiosk.xfail           # why X did not start: said once per reason and boot (x_fail)
 KSTATE=$OTR_KRUN/kiosk.state          # "scale screens language" of the kiosk, for its watcher (watch_screen)
 FORMSIG=$OTR_KRUN/kiosk.formsig       # what the sign-in screen showing now was drawn from (form_sig)
@@ -58,7 +58,7 @@ SIGNIN_KRB=/usr/lib/openthinrdp/krb5           # the Kerberos of a sign-in with 
 BADGE_TAP=$OTR_KRUN/badge.tap                  # the number of the badge shown last (lib/badge.py)
 BADGE_NEXT=$OTR_KRUN/badge.next                # a badge shown during a session: it signs in next
 BADGE_PID=""; BADGE_IDS=""                     # lib/badge.py running, and the readers it was given
-# The parts of the kiosk, by what they do (0.4.3; until then all in this file). Functions only: the order does not
+# The parts of the kiosk, by what they do. Functions only: the order does not
 # matter, every one of them runs from main below.
 . /opt/openthinrdp/lib/kiosk-x.sh
 . /opt/openthinrdp/lib/kiosk-rdp.sh
@@ -105,12 +105,12 @@ host_read(){ HOSTN=""; { IFS= read -r HOSTN; } 2>/dev/null < /proc/sys/kernel/ho
 # nap SECONDS: a pause without a program (read with a timeout on a pipe nobody writes to); sleep without the pipe
 nap(){ if [ -n "$NAPFD" ]; then read -r -t "$1" -u "$NAPFD" _ 2>/dev/null; else sleep "$1"; fi; return 0; }
 # The settings as they are now, read once into memory (cfg_load, lib/common.sh) with what the kiosk derives from them.
-# Before every sign-in screen, at every connection attempt, after every save: the kiosk asked the files for dozens of
-# values before each screen, a few programs each (0.4.3)
+# Before every sign-in screen, at every connection attempt, after every save: the kiosk reads the files once here, not
+# for each of the dozens of values asked before each screen
 settings_load(){ cfg_load; SETUP_KIND=$(setup_kind); cfgv DEF DEFAULT_USER; host_read; }
 # save_keys KEY=value...: saved through save-config.sh (with --heal, as root, which checks the PIN), its answer in
 # SAVE_MSG; then the settings read again. The values pass through a file of the kiosk's own folder ($OTR_KRUN, mode
-# 700), deleted at once: never /tmp, the passwords and the PIN are among them (0.4.3: mktemp in /tmp).
+# 700), deleted at once: never /tmp, the passwords and the PIN are among them.
 save_keys(){ local t rc
   t=$(mktemp "$OTR_KRUN/kiosk.save.XXXXXX" 2>/dev/null) || { SAVE_MSG="no room to write the settings"; return 1; }
   printf '%s\n' "$@" > "$t"
@@ -121,9 +121,9 @@ save_keys(){ local t rc
 
 # --- the sign-in loop -----------------------------------------------------------------------------------------------
 # what the sign-in screen of ui.py returns: 10 sign in, 3 settings, 4 diagnostics, 5 shut down, 6 restart, 7 the web
-# button, 8 the network, 9 the screens (#281); 143 = closed by the kiosk (the watcher, the countdown of the kiosk
-# page). Anything else is a screen that failed: the emergency form of yad from then on (0.4.3: only 1 and 2 were, any
-# other code went round the loop again, a new screen every second)
+# button, 8 the network, 9 the screens; 143 = closed by the kiosk (the watcher, the countdown of the kiosk
+# page). Anything else is a screen that failed: the emergency form of yad from then on (any
+# code taken as a retry would go round the loop again, a new screen every second)
 login_code_ok(){ case "$1" in 3|4|5|6|7|8|9|10|11|143) return 0 ;; *) return 1 ;; esac; }
 sign_in_loop(){
   local WEB WEBL KTXT NOTE IPNOW OUT rc U P OTHER MODE DROPS res up AUTOL k l OFF TXT HINT t PWL OTHERL PWASK=0
@@ -136,7 +136,7 @@ sign_in_loop(){
     update_question
     look
     # the keyboard of the settings now, also when the management folder changed it (or the language it follows):
-    # before, only the start of X set it (#269)
+    # the start of X is not the only place that sets it
     [ "$(otr_keyboard)" = "$KBSET" ] || kbd_set
     cfgv WEB WEB_BUTTON; WEBL=""
     case "$WEB" in app|browser) cfgv WEBL WEB_LABEL ;; kiosk) WEBL=$L_KIOSK ;; esac
@@ -155,7 +155,7 @@ sign_in_loop(){
     IPNOW=$(ipv4)
     # how long the device took from power on to its first sign-in screen (once per start; the folder is new at every
     # start). Only within 10 minutes of power on: a kiosk restarted later (an update from a version without the mark)
-    # would measure how long the device has been on (#199)
+    # would measure how long the device has been on
     [ -e "$OTR_KRUN/kiosk.bootready" ] || { : > "$OTR_KRUN/kiosk.bootready"; read -r up _ < /proc/uptime; up=${up%%.*}
       [ "$up" -lt 600 ] && ev "sign-in screen ready $up s after power on"; }
     # A PIN or a badge instead of the password (kiosk-signin.sh): what the screen asks, the user of the station fixed,
@@ -181,7 +181,7 @@ sign_in_loop(){
     # and sudo costs a start of its own. Never with a PIN or a badge: the person in front of the device says who it is
     AUTOL=""; [ "$AUTO" = 1 ] && { AUTO=0; cfgv k REMEMBER_PASSWORD; [ "$k" = on ] && [ -z "$SIGNIN_UI" ] && AUTOL=$(sudo -n "$OTR/remember.sh" get 2>/dev/null); }
     if [ -n "$AUTOL" ]; then
-      # the form of the sign-in screen: "user|password|" (0.4.3: without the last |, a password ending in | lost it)
+      # the form of the sign-in screen: "user|password|" (the last | keeps a password that ends in |)
       OUT="${AUTOL%%$'\t'*}|${AUTOL#*$'\t'}|"; rc=10; ev "automatic sign-in of ${AUTOL%%$'\t'*} (password remembered)"
     elif [ "$GREETER" = 1 ]; then
       printf -v NOTE '%b' "$KTXT"; NOTE=$(plain "$NOTE"); t=""
@@ -218,7 +218,7 @@ sign_in_loop(){
       case $rc in 0|3|4|5|6|7|8|9|10|11) [ $KSTOPPED -eq 0 ] && ev "kiosk page: start stopped by the user"; KSTOPPED=1 ;; *) continue ;; esac
     fi
     # the power menu of the sign-in screen is already a deliberate choice: no second question (neither on the
-    # emergency form since 0.4.3)
+    # emergency form)
     [ $rc -eq 6 ] && power_off "Restart button" reboot
     [ $rc -eq 5 ] && power_off "Shut down button"
     [ $rc -eq 3 ] && { settings_dialog; continue; }
@@ -312,7 +312,7 @@ sign_in_loop(){
         rc=$?
         if [ $rc -eq 10 ] || [ $rc -eq 0 ]; then
           # Connect after a sign out or a disconnect: whoever is in front of the device now types the password again,
-          # the name stays filled in (#240). The password remembered for the default user (REMEMBER_PASSWORD=on)
+          # the name stays filled in. The password remembered for the default user (REMEMBER_PASSWORD=on)
           # connects as at power on; a dropped connection never comes here (res 3 above)
           cfgv k REMEMBER_PASSWORD
           [ "$k" = on ] && [ "$(sudo -n "$OTR/remember.sh" get 2>/dev/null)" = "$U"$'\t'"$P" ] && continue
@@ -322,12 +322,12 @@ sign_in_loop(){
         break
       elif [ $res -eq 1 ]; then
         # without a domain: the Microsoft account and the PIN of Windows Hello are the usual cause, said with its steps
-        # and the help on the site (0.3.7); a locked, expired or disabled account as before
+        # and the help on the site; a locked, expired or disabled account gets its own message
         if [ "$SETUP_KIND" != domain ] && [ "${CRED_MSG:-$L_C_INVALID}" = "$L_C_INVALID" ]; then help_screen password "" password; break; fi
         HINT=""; [ "$SETUP_KIND" = workgroup ] && HINT="\n\n$L_C_MSACCOUNT"
         ui message --icon=error --text="$(plain "${CRED_MSG:-$L_C_INVALID}$HINT")" --timeout=20 --button="$L_OK:0" --primary=0 --default=0; break
       else
-        # one PC and a cause found: the help with its steps, Try again, Change the address (0.3.7, #222)
+        # one PC and a cause found: the help with its steps, Try again, Change the address
         if [ -n "$DIAG" ] && [ "$SETUP_KIND" != domain ]; then
           cfgv k BROKER
           help_screen "$DIAG" "${CONN:-$k}" connect; rc=$?
@@ -348,8 +348,8 @@ main(){
   x_key
   cfg_load
   x_start
-  # the background while Xorg starts (0.5.0): Python and its libraries loaded meanwhile, drawn the moment X takes
-  # connections, in place of the boot picture; before, X showed black until the kiosk was ready to draw it
+  # the background while Xorg starts: Python and its libraries loaded meanwhile, drawn the moment X takes
+  # connections, in place of the boot picture, so X never shows black while the kiosk gets ready to draw it
   SPLASH=$(otr_splash); OTR_BG_WAIT=15 background &
   otr_lang     # the texts, while Xorg starts
   x_wait
@@ -357,8 +357,8 @@ main(){
   exec {NAPFD}<> <(:)
   x_desktop
   # The sign-in screen and the other screens of ui.py (GTK); without the Python GTK bindings (a device updated without
-  # the Debian mirror) the emergency sign-in form of yad. Their files are looked at: it was Python started only to
-  # import GTK, a tenth of a second of a server before anything else (0.4.3). A sign-in screen that fails all the same
+  # the Debian mirror) the emergency sign-in form of yad. Their files are looked at, not Python started only to
+  # import GTK (a tenth of a second of a server before anything else). A sign-in screen that fails all the same
   # turns this off (sign_in_loop).
   GREETER=0
   [ -f /usr/lib/python3/dist-packages/gi/__init__.py ] && compgen -G '/usr/lib/*/girepository-1.0/Gtk-3.0.typelib' >/dev/null && GREETER=1
