@@ -70,8 +70,8 @@ release 0.2.0 s@example.invalid /tmp/otr-release; gh
 ok "github: the site key is not enough" 'grep -q "^IGNORED: invalid signature" $U/status'
 release 0.0.9 p@example.invalid /tmp/otr-release; gh
 ok "github: older than the image (no update installed yet) is ignored" 'grep -q "older: ignored" $U/status'
-# no management folder (no central settings): a normal update installs by itself, as on the devices of a folder
-#; a major one is asked on the device, with its changes
+# no management folder (no central settings): a normal update installs by itself, as on the devices of a folder;
+# a major one is asked on the device, with its changes
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/cc.keep
 release 0.2.0 p@example.invalid /tmp/otr-release; gh
 ok "no management folder: a normal release installs by itself, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-update-offer ]'
