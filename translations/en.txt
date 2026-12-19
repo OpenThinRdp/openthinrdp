@@ -1283,7 +1283,6 @@ BtnExtend = Extend to the whole site
 UpdLikeSite = like the site ({0})
 UpdGroupsNote = With Update to... a group takes a version of its own, the beta, or follows the site again.
 UpdNoGroups = No groups: every device follows the site.
-UpdColDevices = Devices
 UpdGroupsCard = Groups
 BtnFromGitHub = From GitHub...
 BtnApply = Apply

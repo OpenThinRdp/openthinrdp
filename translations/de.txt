@@ -1283,7 +1283,6 @@ BtnExtend = Auf den ganzen Standort ausweiten
 UpdLikeSite = wie der Standort ({0})
 UpdGroupsNote = Mit Aktualisieren auf... bekommt eine Gruppe eine eigene Version oder die Beta, oder sie folgt wieder dem Standort.
 UpdNoGroups = Keine Gruppen: Alle Geräte folgen dem Standort.
-UpdColDevices = Geräte
 UpdGroupsCard = Gruppen
 BtnFromGitHub = Von GitHub...
 BtnApply = Übernehmen

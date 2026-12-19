@@ -1283,7 +1283,6 @@ BtnExtend = 扩展到整个站点
 UpdLikeSite = 跟随站点（{0}）
 UpdGroupsNote = 通过“更新到...”，分组可以使用自己的版本、测试版，或重新跟随站点。
 UpdNoGroups = 没有分组：所有设备都跟随站点。
-UpdColDevices = 设备
 UpdGroupsCard = 分组
 BtnFromGitHub = 从 GitHub 获取...
 BtnApply = 应用

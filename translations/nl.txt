@@ -1283,7 +1283,6 @@ BtnExtend = Uitbreiden naar de hele locatie
 UpdLikeSite = zoals de locatie ({0})
 UpdGroupsNote = Met Bijwerken naar... krijgt een groep een eigen versie of de bèta, of volgt hij weer de locatie.
 UpdNoGroups = Geen groepen: alle apparaten volgen de locatie.
-UpdColDevices = Apparaten
 UpdGroupsCard = Groepen
 BtnFromGitHub = From GitHub...
 BtnApply = Apply
