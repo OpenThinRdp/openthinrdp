@@ -4571,6 +4571,7 @@ UsersTabSignin = PIN und Ausweis
 SgnNote = Die Personen, die sich an den Geräten mit PIN, Ausweis oder beidem statt mit dem Windows-Kennwort anmelden: wo sich jede anmelden darf, die Geräte, die sie kennen, wer sich wo angemeldet hat. Ein Gerät meldet so an, wenn seine Einstellung Anmelden mit (Abschnitt Zugang des Geräts, einer Gruppe oder des Standorts) es verlangt und es ein TPM 2.0 hat.
 SgnPeople = Personen
 SgnAdminOnly = Die Personen, ihre PINs und ihre Ausweise sind Geheimnisse der Administratoren: Öffnen Sie den Tresor als Administrator, um sie zu sehen.
+SgnNoVault = Die Personen, ihre PINs und Badges werden im Tresor aufbewahrt: Legen Sie ihn zuerst an (Einstellungen > Sicherheit).
 SgnNew = Neue Person...
 SgnDeliverNow = Jetzt übertragen
 SgnNewTitle = Neue Person

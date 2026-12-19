@@ -4571,6 +4571,7 @@ UsersTabSignin = PIN e badge
 SgnNote = Le persone che entrano nelle postazioni con un PIN, un badge o tutti e due, invece della password di Windows: dove può entrare ognuna, le postazioni che le hanno, chi è entrato dove. Una postazione entra così quando la sua impostazione Accesso con (sezione Accesso della postazione, di un gruppo o del sito) lo chiede e ha un TPM 2.0.
 SgnPeople = Persone
 SgnAdminOnly = Le persone, i loro PIN e i loro badge sono segreti degli amministratori: apri la cassaforte da amministratore per vederli.
+SgnNoVault = Le persone, i loro PIN e badge stanno nella cassaforte: creala prima (Impostazioni > Sicurezza).
 SgnNew = Nuova persona...
 SgnDeliverNow = Consegna ora
 SgnNewTitle = Nuova persona

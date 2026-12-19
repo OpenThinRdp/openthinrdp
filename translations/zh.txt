@@ -4570,6 +4570,7 @@ UsersTabSignin = PIN 和工卡
 SgnNote = 在设备上使用 PIN、工卡或两者代替 Windows 密码登录的人员：每人可在哪里登录、哪些设备保存了他们、谁在哪里登录过。当设备的“登录方式”设置（设备、组或站点的“访问”部分）要求如此，且设备具有 TPM 2.0 时，设备即以此方式登录。
 SgnPeople = 人员
 SgnAdminOnly = 人员及其 PIN 和工卡属于管理员的机密：请以管理员身份打开保管库查看。
+SgnNoVault = 人员及其 PIN 和工牌保存在保管库中：请先创建保管库（设置 > 安全）。
 SgnNew = 新建人员...
 SgnDeliverNow = 立即下发
 SgnNewTitle = 新建人员

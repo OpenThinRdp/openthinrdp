@@ -4571,6 +4571,7 @@ UsersTabSignin = PIN y tarjeta
 SgnNote = Las personas que inician sesión en los dispositivos con un PIN, una tarjeta o ambos, en lugar de la contraseña de Windows: dónde puede iniciar sesión cada una, los dispositivos que las tienen, quién inició sesión dónde. Un dispositivo inicia sesión así cuando su ajuste Iniciar sesión con (sección Acceso del dispositivo, de un grupo o del sitio) lo pide y tiene un TPM 2.0.
 SgnPeople = Personas
 SgnAdminOnly = Las personas, sus PIN y sus tarjetas son secretos de los administradores: abra la caja fuerte como administrador para verlos.
+SgnNoVault = Las personas, sus PIN y sus credenciales se guardan en la caja fuerte: créala primero (Configuración > Seguridad).
 SgnNew = Nueva persona...
 SgnDeliverNow = Enviar ahora
 SgnNewTitle = Nueva persona

@@ -4571,6 +4571,7 @@ UsersTabSignin = PIN and badge
 SgnNote = The people who sign in at the devices with a PIN, a badge or both, instead of the Windows password: where each may sign in, the devices that take them, who signed in where. A device signs in so when its setting Sign in with (Access section of the device, of a group or of the site) asks for it and it has a TPM 2.0.
 SgnPeople = People
 SgnAdminOnly = The people, their PINs and their badges are secrets of the administrators: open the vault as an administrator to see them.
+SgnNoVault = The people, their PINs and badges are kept in the vault: create it first (Settings > Security).
 SgnNew = New person...
 SgnDeliverNow = Deliver now
 SgnNewTitle = New person

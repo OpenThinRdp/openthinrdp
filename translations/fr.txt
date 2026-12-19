@@ -4571,6 +4571,7 @@ UsersTabSignin = PIN et badge
 SgnNote = Les personnes qui se connectent aux appareils avec un PIN, un badge ou les deux, au lieu du mot de passe Windows : où chacune peut se connecter, les appareils qui les connaissent, qui s'est connecté où. Un appareil se connecte ainsi quand son paramètre Se connecter avec (section Accès de l'appareil, d'un groupe ou du site) le demande et qu'il a un TPM 2.0.
 SgnPeople = Personnes
 SgnAdminOnly = Les personnes, leurs PIN et leurs badges sont des secrets des administrateurs : ouvrez le coffre-fort en tant qu'administrateur pour les voir.
+SgnNoVault = Les personnes, leurs codes PIN et leurs badges sont conservés dans le coffre : créez-le d'abord (Paramètres > Sécurité).
 SgnNew = Nouvelle personne...
 SgnDeliverNow = Envoyer maintenant
 SgnNewTitle = Nouvelle personne
