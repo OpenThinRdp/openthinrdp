@@ -48,14 +48,14 @@ SPN=$($OTR/stats.sh --print | grep "^otr_errors")
 echo "$n hardware test: 20 OK, 3 warnings, 2 problems" > $OTR_EVENTS
 SPH=$($OTR/stats.sh --print | grep "^otr_errors")
 ok "anonymous data: the hardware test by the names of its failed checks, sound or graphics missing and the firmware files; no address, nothing when it did not run" 'has_all "$SPH" otr_errors "detail=hardware-test-fail ip-address" "detail=hardware-test-fail dns" "detail=hardware-test-warn sound" "detail=missing-firmware iwlwifi-8265-36.ucode" "detail=missing-firmware i915_kbl_dmc_ver1_04.bin" e_hardware_test_fail=2 &&! printf "%s\n" "$SPH" | grep -qi "192.0.2\|internet\|github" && ! printf "%s\n" "$SPN" | grep -q "hardware-test"'
-# 0.4.7: the hardware report, once per run of the test: each check by its name and result, the network, graphics and
+# the hardware report, once per run of the test: each check by its name and result, the network, graphics and
 # sound cards by their PCI ids and drivers, the kernel; nothing of the network or the device that identifies it
 SPW=$($OTR/stats.sh --print | grep "^otr_hardware")
 ok "anonymous data: the hardware report (otr_hardware) of the test, by check names, PCI ids and the kernel; no address" 'printf "%s\n" "$SPW" | grep -qx "otr_hardware t_ip_address=FAIL" && printf "%s\n" "$SPW" | grep -qx "otr_hardware t_sound=WARN" && printf "%s\n" "$SPW" | grep -q "^otr_hardware kernel=" && ! printf "%s\n" "$SPW" | grep -qE "192\.0\.2|([0-9a-f]{2}:){5}"'
 ok "anonymous data: the hardware report is sent with every level but off, and not again once sent" '[ -n "$(OTR_STATS_ANON=errors $OTR/stats.sh --print | grep "^otr_hardware")" ] && [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ] && grep -qF "touch -d \"@\$NOW\" \"\$HSTAMP\"" $OTR/stats.sh'
 if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
-# the files a driver only tries before the one it has are not missing (the statistics of 0.4.3-0.4.4: an HP ZBook with
-# its sound working, every iwlwifi device); the ones it has no fallback for still are
+# the files a driver only tries before the one it has are not missing (a laptop with its sound working,
+# every iwlwifi device); the ones it has no fallback for still are
 FWD=$(mktemp -d); mkdir -p $FWD/cirrus; touch $FWD/iwlwifi-8265-36.ucode $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.bin $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.wmfw.zst
 eval "$(sed -n '/^fw_optional(){/,/^  return 1; }/p' $OTR/selftest.sh)"
 ok "hardware test: firmware a driver only tries first is not missing when what it falls back to is there" 'export FW_DIR=$FWD
@@ -67,7 +67,7 @@ echo "$n watchdog: FreeRDP received nothing over UDP for 75 s while it sent 40 d
 echo "$n power off with a session still open (FreeRDP 123): its threads in session-hang.log, its log in last-session.log" >> $OTR_EVENTS
 SP=$($OTR/stats.sh --print | grep "^otr_errors")
 ok "anonymous data: a UDP stall and a power off in a session are kinds of their own" 'printf "%s\n" "$SP" | grep -qx "otr_errors e_udp_stalled=1" && printf "%s\n" "$SP" | grep -qx "otr_errors e_switched_off_in_session=1" && ! printf "%s\n" "$SP" | grep -q session_frozen'
-# the help to connect (0.3.7, #222): why a computer could not be reached, the check after saving, a sign-in refused and
+# the help to connect: why a computer could not be reached, the check after saving, a sign-in refused and
 # a connection that worked after the help, by kind; never the computer or the user
 { echo "$n connection check of 192.0.2.5: rdp-off"
   echo "$n connection help shown (connect): rdp-off"
@@ -92,11 +92,11 @@ SPF=$($OTR/stats.sh --print | grep "^otr_first")
 ok "anonymous data: the first desktop, its minutes, failed attempts before it and the help seen; nothing of the messages" 'has_all "$SPF" otr_first minutes=7 failed_attempts=2 help=rdp-off "version=$(cat $OTR/VERSION)" && ! printf "%s\n" "$SPF" | grep -qi "mario\|pc-casa" && OTR_STATS_ANON=errors $OTR/stats.sh --print | grep -q "^otr_first minutes=7" && ! OTR_STATS_ANON=off $OTR/stats.sh --print | grep -q . && [ ! -f $FS ]'
 sed -i "s/^$n session of/2000-01-01 00:00:00 session of/" $OTR_EVENTS
 ok "anonymous data: a device whose first desktop came before its version sends no first desktop" '! $OTR/stats.sh --print | grep -q "^otr_first" && [ ! -f $FS ]'
-# the network helpers the kiosk reads by the shell (lib/netif.sh, 0.4.3), with ip standing in
+# the network helpers the kiosk reads by the shell (lib/netif.sh), with ip standing in
 nf(){ ip(){ case "$*" in "-4 route show default") [ -z "$RT" ] || echo "$RT" ;; "-4 -o addr show scope global"|"-4 -o addr show dev eth0") [ -z "$AD" ] || echo "$AD" ;; esac; }; }
 ok "netif: the address, the gateway (also after proto), the address of an adapter with its prefix" '( nf; RT="default via 10.0.0.1 dev eth0 proto dhcp src 10.0.0.5 metric 100"; AD="2: eth0    inet 10.0.0.5/23 brd 10.0.1.255 scope global dynamic eth0"; [ "$(default_gw)" = 10.0.0.1 ] && [ "$(ipv4)" = 10.0.0.5 ] && [ "$(nic_addr eth0)" = 10.0.0.5/23 ] && [ -z "$(nic_addr "")" ] && RT="default proto static via 10.0.0.9 dev eth0 metric 50" && [ "$(default_gw)" = 10.0.0.9 ] && RT="" && [ -z "$(default_gw)" ] )'
 ok "netif: pfx2mask for every prefix, garbage refused" '[ "$(pfx2mask 23)" = 255.255.254.0 ] && [ "$(pfx2mask 0)" = 0.0.0.0 ] && [ "$(pfx2mask 32)" = 255.255.255.255 ] && [ "$(pfx2mask 25)" = 255.255.255.128 ] && [ "$(pfx2mask 8)" = 255.0.0.0 ] && ! pfx2mask 33 && ! pfx2mask x && ! pfx2mask ""'
-# a host and a port go to bash as arguments: a $( ) in a name from the settings or from DNS never runs (0.4.3)
+# a host and a port go to bash as arguments: a $( ) in a name from the settings or from DNS never runs
 ok "netif: tcp_open runs nothing of the host or the port it is given, and tells open from closed" '! tcp_open "\$(touch /tmp/otr-pwnt)" 3389 1 2>/dev/null && ! tcp_open "x;touch /tmp/otr-pwnt" 3389 1 2>/dev/null && ! tcp_open 127.0.0.1 "1;touch /tmp/otr-pwnt" 1 2>/dev/null && [ ! -e /tmp/otr-pwnt ] && ! tcp_open 127.0.0.1 1 1 2>/dev/null && ! grep -nE "bash -c [\"][^\"]*/dev/tcp/\\\$" $KSH $OTR/lib/*.sh'
 # why a computer cannot be reached (connect_diag, lib/netif.sh), with the name, the port, ARP and ping simulated
 diag(){ ( getent(){ [ "$RES" = 1 ] && echo "10.0.0.7 STREAM pc"; }
@@ -110,7 +110,7 @@ ok "connect_diag: the port refused at once: a device is there, Remote Desktop is
 ok "connect_diag: same network, no answer on the port, ARP answered: Remote Desktop off" '[ "$(TCP=drop NEIGH="lladdr 52:54:00:12:34:56 REACHABLE" diag 10.0.0.5)" = rdp-off ]'
 ok "connect_diag: same network, nobody answers ARP: off or a wrong address" '[ "$(TCP=drop NEIGH=FAILED diag 10.0.0.5)" = off ] && [ "$(TCP=drop NEIGH= diag 10.0.0.5)" = off ] && [ "$(TCP=drop NEIGH="lladdr 52:54:00:12:34:56 STALE" diag 10.0.0.5)" = off ]'
 ok "connect_diag: another network: far, or Remote Desktop off when it answers ping" '[ "$(TCP=drop VIA=1 PING=0 diag 10.9.0.5)" = far ] && [ "$(TCP=drop VIA=1 PING=1 diag 10.9.0.5)" = rdp-off ]'
-# a session is open when its desktop appeared, not after SESSION_THRESHOLD seconds (#222)
+# a session is open when its desktop appeared, not after SESSION_THRESHOLD seconds
 ok "kiosk: open = the desktop appeared (no threshold), the mark cleared at every attempt, the help to connect offered" 'grep -qF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" $KSH && ! grep -q "\"\$d\" -ge \"\$thr\"" $KSH && grep -qF "rm -f \"\$OTR_KRUN/kiosk.vm\" \"\$OTR_KRUN/kiosk.quality\" \"\$OTR_KRUN/kiosk.desktop\"" $KSH && grep -q "help_screen \"\$DIAG\"" $KSH'
 ok "the QR codes of the help: one per case, each a picture" '( for k in name off rdp-off far rdp-answers password; do [ "$(head -c 4 $OTR/help/qr-$k.png | tail -c 3)" = PNG ] || exit 1; done )'
 : > $OTR_EVENTS
@@ -130,7 +130,7 @@ sent(){ local n; n=$(grep -c . "$SB/sent" 2>/dev/null); echo "${n:-0}"; }
 printf 'ANON_STATS=off\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data: off = nothing sent" '[ ! -e "$SB/sent" ] && [ ! -e /var/lib/openthinrdp/stats-sent ]'
 : > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh
-ok "anonymous data: a new device that has not chosen sends Full, on by default with nothing asked (0.4.7)" '[ "$(sent)" = 1 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
+ok "anonymous data: a new device that has not chosen sends Full, on by default with nothing asked" '[ "$(sent)" = 1 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
 rm -f /var/lib/openthinrdp/stats-sent; : > "$SB/sent"
 printf 'ANON_STATS=full\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh; n1=$(sent); OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data: full = one request to PostHog the first time, then not again within the week" '[ "$n1" = 1 ] && [ "$(sent)" = 1 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
@@ -155,8 +155,8 @@ kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -f /var/lib/openthinrdp/stats-sen
 ok "anonymous data: no answer = not marked as sent, tried again at the next report" '[ ! -e /var/lib/openthinrdp/stats-sent ]'
 ok "no client script calls curl (not in the image)" '! grep -nE "^[^#]*\bcurl " $OTR/*.sh $OTR/lib/*.sh'
 ok "kiosk: a new device is not asked about the anonymous data, the corner says they are on; the session quality says UDP or TCP" 'grep -qF "if ! anon_decided && [ \"\$GREETER\" = 1 ]; then" $KSH && grep -qF "corner --icon=info" $KSH && ! grep -q "L_STATS_ASK" $KSH && grep -qF ", over \$([ \"\${q[7]:-0}\" = 1 ] && echo UDP || echo TCP)" $KSH && grep -qF "sign-in screen ready" $KSH'
-# the question of the first start with the answer given (0.4.7: the only one, the anonymous data are on by default);
-# a screen that could not open (UI_NONE) saves nothing (0.4.3: it was saved as "without a domain"), and without the
+# the question of the first start with the answer given (the only one: the anonymous data are on by default);
+# a screen that could not open (UI_NONE) saves nothing and without the
 # screens nothing is asked
 fs(){ cp $OTR_CONF /tmp/fs.conf; cp $OTR_SITE /tmp/fs.site; : > $OTR_CONF; : > $OTR_SITE; rm -f /tmp/fs.saved /tmp/fs.asked; ( kload; GREETER=$1; shift; FSR=("$@")
   ui(){ echo asked >> /tmp/fs.asked; local r=${FSR[0]}; FSR=("${FSR[@]:1}"); return $r; }; save_keys(){ echo "$*" >> /tmp/fs.saved; }
