@@ -49,7 +49,7 @@ client, a mini PC or any PC from 2 GB of RAM. The first start asks your language
 | **Everything Windows needs** | signature keys, tachographs and instruments passed whole, also mid-session; smart cards, several monitors, touch screens |
 | **Any hypervisor, any cloud** | Hyper-V, Proxmox VE, VMware vSphere, Nutanix AHV, XCP-ng, KVM, Azure, AWS, a physical PC; Linux desktops through xrdp ([Proxmox and VMware](docs/guides/proxmox-vmware-thin-client.md)) |
 | **Light, on what you have** | boots in seconds from 2 GB of RAM on any 64-bit PC or thin client: a used Dell Wyse 5070, HP t630 or Fujitsu Futro ([which ones](docs/guides/used-thin-client.md)), a mini PC, a laptop that cannot run Windows 11 ([after Windows 10](docs/guides/old-pc-thin-client.md#windows-10-end-of-support)) |
-| **Free** | no cost per device, no subscription, no account: the client is open source (GPLv3), the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) free for any use |
+| **Free** | no cost per device, no subscription, no account: the client is open source, the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) free for any use |
 
 > **In production every day.** OpenThinRDP runs the whole thin client fleet of the company it was built for:
 > 15 Dell OptiPlex 3000 Thin Clients at desks, tills, a laboratory, weighing stations and a wall screen on Wi-Fi,
@@ -108,7 +108,7 @@ updates itself.
 | | **OpenThinRDP** | Dell ThinOS | IGEL OS | Stratodesk NoTouch | ThinStation |
 |---|---|---|---|---|---|
 | Cost | free | comes with Dell thin clients | subscription per device | licence per device | free |
-| Source | client open (GPLv3), manager free | closed | closed | closed | open |
+| Source | client open source, manager free | closed | closed | closed | open |
 | Runs on | x86-64 PCs and thin clients, UEFI or BIOS; [Raspberry Pi 4](docs/guides/raspberry-pi-thin-client.md) (new) | Dell thin clients | many x86-64 devices | x86-64 PCs, Raspberry Pi | x86 PCs |
 | Protocols | RDP with UDP on by default, to Windows on any hypervisor or cloud, and xrdp; SPICE and VNC next | Citrix, Omnissa/VMware, Microsoft and more | Citrix, Omnissa/VMware, Microsoft and more | many | many (you build the image) |
 | Management | shared folder + Windows tool, no server | Wyse Management Suite | UMS server | NoTouch Center | configuration files on a network server |

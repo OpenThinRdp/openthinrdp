@@ -67,7 +67,7 @@ what they do and adds RDP over UDP; for Citrix or Omnissa Horizon, keep them for
 
 ## What it costs
 
-Nothing per device, no subscription, no account: the thin client is open source (GPLv3), the manager free for any
+Nothing per device, no subscription, no account: the thin client is open source, the manager free for any
 use. Microsoft's licences apply as for any Remote Desktop client (RDS CALs, or VDA for Windows virtual desktops);
 OpenThinRDP adds none of its own. The hardware is often what you already have.
 

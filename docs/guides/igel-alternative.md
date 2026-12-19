@@ -46,7 +46,7 @@ a French keyboard, the remote screen ([test reports](https://github.com/OpenThin
 | | IGEL OS 12 | OpenThinRDP |
 |---|---|---|
 | Price | subscription per device (ISL) | free, any number of devices |
-| Source | closed | open source (GPLv3) |
+| Source | closed | open source |
 | Management | IGEL UMS server | a shared folder and a free Windows manager, no server |
 | Protocols | Citrix, Omnissa Horizon, AVD, Windows 365, RDP and more | RDP: Windows PCs, RDS, VDI |
 | Hardware | x86-64 devices, a tested list | any 64-bit x86 PC or thin client, Raspberry Pi 4 (new) |

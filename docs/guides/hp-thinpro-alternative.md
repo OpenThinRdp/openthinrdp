@@ -32,7 +32,7 @@ model ([HP](https://www.hp.com/us-en/tech-takes/business/glossary/thin-clients.h
 | | HP ThinPro | OpenThinRDP |
 |---|---|---|
 | Price | comes with HP thin clients | free, any device, any number |
-| Source | closed | open source (GPLv3) |
+| Source | closed | open source |
 | Hardware | HP thin clients | HP, Dell, Fujitsu, Lenovo, any 64-bit x86 PC, Raspberry Pi 4 (new) |
 | Protocols | Citrix, Omnissa Horizon, RDP and others | RDP: Windows PCs, RDS, VDI |
 | Management | HP Device Manager | a shared folder and a free Windows manager, no server |

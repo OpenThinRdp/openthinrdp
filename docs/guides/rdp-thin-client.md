@@ -68,7 +68,7 @@ Windows Home cannot accept Remote Desktop connections; Pro, Enterprise and Windo
 
 ### Is it free for a company?
 
-Yes, for any number of devices: no licence, no subscription, no account. The thin client is GPLv3 and the manager
+Yes, for any number of devices: no licence, no subscription, no account. The thin client is open source and the manager
 free for any use.
 
 ### What about Citrix, Horizon, Azure Virtual Desktop?

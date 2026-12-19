@@ -89,7 +89,7 @@ The whole path, up to a managed fleet: [getting started](getting-started.md).
 
 ### Is it really free?
 
-Yes, for any number of devices, with no account and nothing to register. The thin client is GPLv3; the Windows
+Yes, for any number of devices, with no account and nothing to register. The thin client is open source; the Windows
 manager is free for any use.
 
 ### Can I use my own FreeRDP options?
