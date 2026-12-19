@@ -21,6 +21,17 @@ DISPLAY=:37 OTR_BG_PNG=$BGD/bg.png python3 $OTR/background.py '#0000ff' '#00ff00
 ok "background: X takes it without an error; BG_TOP at the top, BG_BOTTOM at the bottom, the picture in the middle" '[ $r = 0 ] && [ "$(bgread "#0000ff" "#00ff00" "#ff0000")" = ok ]'
 rm -f $BGD/bg.png; DISPLAY=:37 OTR_BG_PNG=$BGD/bg.png python3 $OTR/background.py 'not a colour' '' /nonexistent.png; r=$?
 ok "background: colours not valid give the site defaults, a picture missing gives the gradient alone" '[ $r = 0 ] && [ "$(bgread "#1b2733" "#000000" "#0e141a")" = ok ]'
+# 0.5.0: the image's own picture as large as the boot splash has it (at most 40% of the width), the kiosk's start
+# waiting for X instead of giving up
+python3 -c "import gi; gi.require_version('GdkPixbuf', '2.0'); from gi.repository import GdkPixbuf; p = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 900, 100); p.fill(0xff0000ff); p.savev('$BGD/wide.png', 'png', [], [])" 2>/dev/null
+rm -f $BGD/fit.png; DISPLAY=:37 OTR_BG_PNG=$BGD/fit.png python3 $OTR/background.py '#000000' '#000000' $BGD/wide.png 40; r=$?
+ok "background: FIT 40 makes the picture no wider than 40% of the monitor, as the boot splash; the kiosk passes it for the image's own picture" '[ $r = 0 ] && python3 -c "
+import sys, cairo
+s = cairo.ImageSurface.create_from_png(sys.argv[1]); w, h = s.get_width(), s.get_height(); d = s.get_data(); st = s.get_stride()
+row = [d[(h // 2) * st + x * 4 + 2] > 200 for x in range(w)]
+n = sum(row); sys.exit(0 if abs(n - int(w * 0.4)) <= 2 else 1)" $BGD/fit.png && grep -qF "[ \"\${SPLASH%/*}\" = \"\$OTR/branding\" ]; then fit=40" $OTR/lib/kiosk-x.sh && grep -qF "SPLASH=\$(otr_splash); OTR_BG_WAIT=15 background &" $OTR/kiosk.sh'
+t0=$(date +%s%N); DISPLAY=:38 OTR_BG_WAIT=0.3 python3 $OTR/background.py '#000000' '#000000' 2>/dev/null; r=$?; t1=$(( ($(date +%s%N) - t0) / 1000000 ))
+ok "background: OTR_BG_WAIT waits for X that long, then gives up (exit 1)" '[ $r = 1 ] && [ $t1 -ge 300 ]'
 DISPLAY=:38 python3 $OTR/background.py '#000000' '#000000' 2>/dev/null; r=$?
 ok "background: no X, nothing drawn, exit 1" '[ $r = 1 ]'
 ok "background: the kiosk draws it with background.py; hsetroot gone from the image and taken off the devices" 'grep -qF "python3 \"\$OTR/background.py\" \"\$top\" \"\$bot\" \"\$s\"" $OTR/lib/kiosk-x.sh && ! grep -rq hsetroot $OTR/lib $OTR/*.sh /src/image/lb/packages.list && grep -q "^DROPPED=.*hsetroot" /src/management/publish/install.sh && grep -q "^r=\$(apt_drop \$DROPPED)" /src/management/publish/install.sh'

@@ -23,7 +23,9 @@ x_key(){
 # The branch ignores SIGPIPE (0.4.3): the kiosk closes its end of the pipe once X is up, and a second signal of Xorg
 # written then would have ended the branch, which alone sees Xorg end (a kiosk left without X, never started again).
 # Xorg itself gets SIGPIPE back as it was. The kiosk to end is this shell ($BASHPID: also when it runs in a subshell).
+# The boot picture lets go of the screen right before (screen-handover.sh, 0.5.0): until then it stays on.
 x_start(){ local me=$BASHPID
+  sudo -n "$OTR/screen-handover.sh" release >/dev/null 2>&1
   exec {XFD}< <(
     trap '' PIPE
     trap 'echo up 2>/dev/null' USR1
@@ -34,12 +36,13 @@ x_start(){ local me=$BASHPID
     echo "the X server ended (code $s): the kiosk ends with it, and systemd starts both again" >&2
     kill -TERM "$me" 2>/dev/null ); }
 # the end of the pipe is closed after the wait, whatever came (0.4.3: it stayed open in the kiosk and in every program
-# it started)
+# it started). X there: the boot picture ends, kept under X until the kiosk draws (screen-handover.sh, 0.5.0).
 x_wait(){ local i
-  if read -r -t 15 -u "$XFD" _; then exec {XFD}<&-; return 0; fi
+  if read -r -t 15 -u "$XFD" _; then exec {XFD}<&-; x_handed; return 0; fi
   exec {XFD}<&-
-  for ((i = 0; i < 120; i++)); do xset q >/dev/null 2>&1 && return 0; sleep 1; done
+  for ((i = 0; i < 120; i++)); do xset q >/dev/null 2>&1 && { x_handed; return 0; }; sleep 1; done
   x_fail "no X server after 2 minutes"; }
+x_handed(){ sudo -n "$OTR/screen-handover.sh" quit >/dev/null 2>&1 & }
 # X did not start: said on stderr (the journal) every time, in the events once per reason and boot, and a pause of
 # 10 s before systemd starts the kiosk again (0.4.3: a start a second, and an event each time, for as long as X failed)
 x_fail(){ echo "$1" >&2
@@ -206,12 +209,15 @@ display_apply(){ local res dsc bpc sig ord pri
   return 0; }
 
 # Background: the boot splash is always the image's own; from here on the background picture of the site
-# (management folder, otherwise the image's). Plymouth quits leaving its picture until X draws: no black gap.
+# (management folder, otherwise the image's). Plymouth quits leaving its picture until X draws: no black gap. The
+# image's own picture is drawn where and as large as the boot splash has it (at most 40% of the width, in the middle,
+# 0.5.0), so the change from one to the other cannot be seen; a picture of the site as it is.
 # On a scaled screen the picture grows with it: a copy made once per picture and scale, in the kiosk's own folder,
 # written whole under another name first (0.4.3: in /tmp under a fixed name, and two writers at once could leave half
 # a picture there).
-background(){ local s=$SPLASH t top bot
-  if [ "$SCALE" != 100 ] && [ -f "$SPLASH" ]; then
+background(){ local s=$SPLASH t top bot fit=""
+  if [ "${SPLASH%/*}" = "$OTR/branding" ]; then fit=40
+  elif [ "$SCALE" != 100 ] && [ -f "$SPLASH" ]; then
     s=$OTR_KRUN/splash-$SCALE${SPLASH//\//_}
     if ! { [ -s "$s" ] && [ "$s" -nt "$SPLASH" ]; }; then
       t=$s.$BASHPID
@@ -226,7 +232,7 @@ PY
     fi
   fi
   cfgv top BG_TOP; cfgv bot BG_BOTTOM
-  python3 "$OTR/background.py" "$top" "$bot" "$s" 2>/dev/null; }
+  python3 "$OTR/background.py" "$top" "$bot" "$s" $fit 2>/dev/null; }
 # title, logo and background, read again before every form: a logo or background picture of the management folder
 # (branding.sh) and new colors show up without restarting the kiosk; the screen settings too
 look(){

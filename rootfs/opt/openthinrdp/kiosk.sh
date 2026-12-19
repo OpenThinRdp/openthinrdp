@@ -346,12 +346,15 @@ sign_in_loop(){
 # --- main -------------------------------------------------------------------------------------------------------------
 main(){
   x_key
+  cfg_load
   x_start
+  # the background while Xorg starts (0.5.0): Python and its libraries loaded meanwhile, drawn the moment X takes
+  # connections, in place of the boot picture; before, X showed black until the kiosk was ready to draw it
+  SPLASH=$(otr_splash); OTR_BG_WAIT=15 background &
   otr_lang     # the texts, while Xorg starts
   x_wait
   rm -f "$XFAIL" "$INSESSION" "$OTR_KRUN/kiosk.user"   # INSESSION: see at the top; kiosk.user: lib/kiosk-rdp.sh connect
   exec {NAPFD}<> <(:)
-  cfg_load
   x_desktop
   # The sign-in screen and the other screens of ui.py (GTK); without the Python GTK bindings (a device updated without
   # the Debian mirror) the emergency sign-in form of yad. Their files are looked at: it was Python started only to

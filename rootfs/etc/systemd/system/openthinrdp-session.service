@@ -3,8 +3,10 @@ Description=OpenThinRDP: the screen of the kiosk on tty1 (X and the kiosk)
 # The whole start of the screen: systemd -> kiosk.sh -> Xorg. kiosk.sh starts the X server itself as xinit did (see
 # there) and Openbox beside it once X is there. No shell of Debian, no startx, no xinit, no wrapper of Xorg, nothing in
 # the home folder of the kiosk account.
-# Plymouth hands the screen over as to a display manager: it lets go of it before X (deactivate) and quits keeping its
-# picture (--retain-splash) under X (-background none) until the sign-in screen draws; no wait for plymouth-quit.
+# Plymouth hands the screen over as to a display manager, at the last moment and by the kiosk itself (0.5.0,
+# screen-handover.sh): it lets go of the screen right before X starts and quits keeping its picture (--retain-splash)
+# as soon as X is there, under X (-background none) until the kiosk draws; no wait for plymouth-quit. (Done here
+# before the session opened, it left the screen to the black text console for about two seconds.)
 After=systemd-user-sessions.service systemd-logind.service plymouth-start.service
 Conflicts=getty@tty1.service plymouth-quit.service
 OnFailure=plymouth-quit.service
@@ -23,9 +25,7 @@ StandardOutput=journal
 StandardError=journal
 UtmpIdentifier=tty1
 UtmpMode=user
-ExecStartPre=-+/usr/bin/plymouth deactivate
 ExecStart=/opt/openthinrdp/kiosk.sh
-ExecStartPost=-+/usr/bin/plymouth quit --retain-splash
 Restart=always
 RestartSec=1
 # a stop ends every process of the screen: TERM, then KILL after 10 s (what xinit gave the X server)

@@ -4,9 +4,12 @@
 # when this program ends (0.4.5). It replaces hsetroot, which only did this and brought Ghostscript, Poppler and their
 # fonts onto the disk (about 60 MB, through imlib2). The drawing is cairo's, the picture read by GdkPixbuf, the window
 # of X set through libX11: all already in the image for the screens of ui.py. Runs as the kiosk account:
-#   background.py TOP BOTTOM [PICTURE]     colours as #rrggbb (the defaults of the site when not valid)
+#   background.py TOP BOTTOM [PICTURE [FIT]]     colours as #rrggbb (the defaults of the site when not valid)
+# FIT (0.5.0): the picture made smaller when wider than FIT% of the monitor, as the boot splash does with the image's
+# own logo (40), so the background drawn in its place looks the same. OTR_BG_WAIT=seconds: started with X, it loads
+# its libraries meanwhile and waits for X that long (the kiosk at its start).
 # Exit 0 drawn, 1 no X, 2 an X whose colours are not 24-bit true colour (nothing drawn: the screens draw their own).
-import ctypes, os, sys
+import ctypes, os, sys, time
 import cairo, gi
 gi.require_version('Gdk', '3.0'); gi.require_version('GdkPixbuf', '2.0')
 from gi.repository import Gdk, GdkPixbuf
@@ -43,7 +46,14 @@ X.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
 X.XCloseDisplay.argtypes = [ctypes.c_void_p]
 
 dpy = X.XOpenDisplay(None)
+try: wait = float(os.environ.get('OTR_BG_WAIT') or 0)
+except ValueError: wait = 0
+end = time.monotonic() + wait
+while not dpy and time.monotonic() < end:
+    time.sleep(0.05); dpy = X.XOpenDisplay(None)
 if not dpy: sys.exit(1)
+try: fit = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+except ValueError: fit = 0
 scr = X.XDefaultScreen(dpy)
 if X.XDefaultDepth(dpy, scr) != 24: sys.exit(2)
 W, H = X.XDisplayWidth(dpy, scr), X.XDisplayHeight(dpy, scr)
@@ -65,7 +75,11 @@ for x, y, w, h in mons:
     g.add_color_stop_rgb(0, top.red, top.green, top.blue); g.add_color_stop_rgb(1, bottom.red, bottom.green, bottom.blue)
     cr.rectangle(x, y, w, h); cr.set_source(g); cr.fill()
     if pic:
-        Gdk.cairo_set_source_pixbuf(cr, pic, x + (w - pic.get_width()) // 2, y + (h - pic.get_height()) // 2)
+        p = pic
+        if 0 < fit < 100 and p.get_width() > w * fit / 100:
+            k = w * fit / 100 / p.get_width()
+            p = p.scale_simple(max(1, int(p.get_width() * k)), max(1, int(p.get_height() * k)), GdkPixbuf.InterpType.HYPER)
+        Gdk.cairo_set_source_pixbuf(cr, p, x + (w - p.get_width()) // 2, y + (h - p.get_height()) // 2)
         cr.rectangle(x, y, w, h); cr.fill()
 surf.flush()
 # the picture made, also as a PNG file (OTR_BG_PNG: the tests, which cannot read the root window of a virtual X back)
