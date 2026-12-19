@@ -19,7 +19,7 @@ diag_send(){ local s
   { trap '' PIPE; echo 30; echo "# $L_DIAG_COLLECT"; sudo -n "$OTR/diag-bundle.sh" device >/dev/null 2>&1; echo 100; } 2>/dev/null \
     | ui message --progress --icon=busy --heading="$(plain "$L_DIAG")" --text="$(plain "$L_DIAG_COLLECT")"
   cfgv s MGMT_SHARE
-  if [ -n "$s" ] || [ -s "$OTR_LIB/share-from-domain" ]; then
+  if [ -n "$s" ]; then
     ui message --icon=info --heading="$(plain "$L_DIAG")" --text="$(plain "$L_DIAG_SENT")" --button="$L_CLOSE:0" --primary=0 >/dev/null
   else ui message --icon=info --heading="$(plain "$L_DIAG")" --text="$(plain "$L_DIAG_LOCAL")" --button="$L_CLOSE:0" --primary=0 >/dev/null; fi
 }
@@ -93,7 +93,7 @@ diag_text(){
   echo "Transport       $v, FreeRDP ${FRV:-?}$([ "$HASUDP" = 1 ] && echo ' with UDP')"
   # the state of the tunnel as the last report saw it (vpn.sh runs as root)
   cfgv v VPN; [ "$v" != off ] && echo "VPN             $(kv VPN /run/openthinrdp-status.txt)"
-  cfgv s MGMT_SHARE; [ -z "$s" ] && s=$(cat "$OTR_LIB/share-from-domain" 2>/dev/null) && [ -n "$s" ] && s="$s (from the domain)"
+  cfgv s MGMT_SHARE
   echo "Management      ${s:-none}${s:+   last report: $(tail -1 "$OTR_LOG/report.log" 2>/dev/null | cut -c1-90)}"
   echo
   echo "Last events:"

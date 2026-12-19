@@ -96,7 +96,7 @@ body(){
   elif [ $ip = 0 ]; then r WARN "Broker or PC" "set, not checked: no address"
   elif timeout 4 bash -c "</dev/tcp/$b/$p" 2>/dev/null; then r OK "Broker or PC" "set, answers on port $p"
   else r FAIL "Broker or PC" "set, does not answer on port $p"; fi
-  if [ -n "$(cfg MGMT_SHARE)$(cat "$OTR_LIB/share-from-domain" 2>/dev/null)" ]; then
+  if [ -n "$(cfg MGMT_SHARE)" ]; then
     tail -1 "$OTR_LOG/report.log" 2>/dev/null | grep -q ' sent to ' && r OK "Management folder" "set, the last report was sent" || r WARN "Management folder" "set, the last report was not sent (see Diagnostics)"
   else r OK "Management folder" "not set (optional)"; fi
 }

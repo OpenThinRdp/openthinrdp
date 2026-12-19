@@ -61,6 +61,8 @@ ok "kiosk.sh loads its eight parts, which nothing else loads; they hold function
 
 . /src/tests/signin-tests.sh
 
+. /src/tests/report-tests.sh
+
 # apply.sh itself (the real one, from /src) and the locks: last, it writes system files of the container
 . /src/tests/apply-tests.sh
 

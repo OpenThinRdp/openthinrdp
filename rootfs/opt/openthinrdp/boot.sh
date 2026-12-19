@@ -34,6 +34,19 @@ if [ "$(hostname)" = thinclient ]; then
   fi
 fi
 
+# A device that found its management folder in the domain (an earlier version looked for it there) keeps it: the folder
+# becomes the setting, once, and the file that held it goes. Where the setting is already there, only the file goes.
+if [ -f "$OTR_LIB/share-from-domain" ]; then
+  FD=$(head -1 "$OTR_LIB/share-from-domain" | tr -d '\r')
+  if [ -n "$(cfg MGMT_SHARE)" ]; then rm -f "$OTR_LIB/share-from-domain"
+  elif [[ $FD =~ ^(\\\\|//)[A-Za-z0-9.-]+[\\/][A-Za-z0-9\ ._\$\\/-]+$ ]]; then
+    T=$(mktemp); printf 'MGMT_SHARE=%s\n' "$FD" > "$T"
+    if R=$("$OTR/save-config.sh" "$T" 2>&1); then ev "management folder $FD kept as a setting (it was found in the domain)"; rm -f "$OTR_LIB/share-from-domain"
+    else ev "management folder $FD found in the domain could not be kept as a setting, tried again at the next start: $(echo "$R" | sed 's/^- //' | paste -sd ';' -)"; fi
+    rm -f "$T"
+  else rm -f "$OTR_LIB/share-from-domain"; fi
+fi
+
 # a disk (nearly) full is said at every start, in the events the manager shows (#271): the updates wait for room
 # (lib/apt.sh)
 . "$OTR/lib/apt.sh"
@@ -44,7 +57,7 @@ disk_room 0 || ev "the disk is nearly full: $(( $(disk_free_kb /) / 1024 )) MB f
 
 # NTLM only (RDP_AUTH=ntlm): without a Kerberos configuration FreeRDP cannot try Kerberos at all
 if [ "$(cfg RDP_AUTH)" = ntlm ]; then grep -q '^KRB5_CONFIG=' /etc/environment || echo 'KRB5_CONFIG=/dev/null' >> /etc/environment
-else sed -i '/^KRB5_CONFIG=\/dev\/null$/d' /etc/environment; fi
+elif grep -qx 'KRB5_CONFIG=/dev/null' /etc/environment; then sed -i '/^KRB5_CONFIG=\/dev\/null$/d' /etc/environment; fi
 
 # APT sources: a system installed offline from the ISO only knows the cdrom
 if ! grep -qhsE '^(deb|URIs:) *https?://' /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null; then

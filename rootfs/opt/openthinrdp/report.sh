@@ -22,31 +22,6 @@ IF=$(main_nic)
 # the VPN first: outside the office the management folder is reached through it
 [ "$(cfg VPN)" != off ] && "$OTR/vpn.sh" check
 RS=$(cfg MGMT_SHARE)
-# No folder in the settings, only the domain account (#82): the folder named for that account in the domain. The
-# manager writes \\<domain>\NETLOGON\OpenThinRDP\folders.conf (lines <account>=<folder>): NETLOGON is on every DC and
-# every domain account reads it, over the SMB the device uses anyway (no LDAP, which signing or a missing LDAPS
-# certificate would refuse). The last folder found is kept for when no DC answers; a moved folder is followed.
-FROMDOM=$OTR_LIB/share-from-domain
-share_from_domain(){
-  local dom acc m s
-  dom=$(cfg DOMAIN); [[ $dom == *.* ]] || dom=$(kv domain "$CRED")
-  acc=$(kv username "$CRED" | tr 'A-Z' 'a-z')
-  [[ $dom =~ ^[A-Za-z0-9.-]+\.[A-Za-z0-9-]+$ ]] && [ -n "$acc" ] || return 0
-  m=$(mktemp -d)
-  if cifs_mount "//$dom/NETLOGON" "$m" "$CRED" ro 2>>"$LOG"; then
-    s=$(tr -d '\r' < "$m/OpenThinRDP/folders.conf" 2>/dev/null | awk -v a="$acc" '
-      /^[ \t]*[#;]/ || index($0, "=") == 0 { next }
-      { k = tolower(substr($0, 1, index($0, "=") - 1)); v = substr($0, index($0, "=") + 1)
-        gsub(/^[ \t]+|[ \t]+$/, "", k); gsub(/^[ \t]+|[ \t]+$/, "", v); if (k == a) f = v }
-      END { print f }')
-    umount "$m"
-    if [[ $s =~ ^(\\\\|//)[A-Za-z0-9.-]+[\\/][A-Za-z0-9\ ._\$\\/-]+$ ]] && [ "$s" != "$(cat "$FROMDOM" 2>/dev/null)" ]; then
-      echo "$s" > "$FROMDOM"; ev "management folder from the domain ($acc): $s"
-    fi
-  fi
-  rmdir "$m" 2>/dev/null
-}
-if [ -z "$RS" ] && [ -f "$CRED" ]; then share_from_domain; RS=$(cat "$FROMDOM" 2>/dev/null); fi
 SHARE=$(echo "$RS" | tr '\\' '/')
 IPC=$(nic_ipv4 "$IF")
 # no address on the main adapter: the one of the default route (the device is reachable there)
@@ -83,7 +58,15 @@ else
     [ -n "$OLD" ] && [ "$OLD" != "$H" ] && rm -f "$MNT/status/$OLD.txt" "$MNT/status/$OLD-events.log"
     # whole files only, the manager reads them at any moment: a copy under another name, put in place with one rename
     put(){ cp "$1" "$2.new" && mv -f "$2.new" "$2" || { rm -f "$2.new"; return 1; }; }
-    put "$OUT" "$MNT/status/$H.txt" && { [ -f "$OTR_EVENTS" ] && put "$OTR_EVENTS" "$MNT/status/$H-events.log"; echo "$H" > "$OTR_LIB/share-name"
+    # The status file goes at every run (the manager takes its time as "last seen"). The event log only when it changed
+    # since the last copy to this folder, or the copy there is missing or of another size: copied every time, the manager
+    # read it again at every run because its time had changed. The stamp: the folder and the hash of the log sent.
+    events_put(){ local d=$MNT/status/$H-events.log s
+      [ -f "$OTR_EVENTS" ] || return 0
+      s="$RS $(sha256sum < "$OTR_EVENTS" | cut -c1-64)"
+      [ "$(cat "$OTR_LIB/events-sent" 2>/dev/null)" = "$s" ] && [ "$(stat -c %s "$d" 2>/dev/null)" = "$(stat -c %s "$OTR_EVENTS")" ] && return 0
+      put "$OTR_EVENTS" "$d" && echo "$s" > "$OTR_LIB/events-sent"; }
+    put "$OUT" "$MNT/status/$H.txt" && { events_put; echo "$H" > "$OTR_LIB/share-name"
       echo "$(date '+%F %T') sent to $RS" > "$LOG"; }
     # diagnostics (diag-bundle.sh): asked by the manager (diag\<hostname>.request newer than the last one answered),
     # then every file waiting here goes to diag\ of the folder (the 3 last sent stay on the device)
