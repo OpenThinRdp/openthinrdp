@@ -17,7 +17,7 @@ window. Staying on Proxmox or VMware works the same.
   per device.
 - **The whole fleet from one window**: central settings, signed updates with pilot devices, power on, remote screen,
   without a management server.
-- **And the servers too**: the [manager](https://openthinrdp.github.io/manager.html) checks Proxmox (quorum, storage,
+- **And the servers too**: the [manager](https://openthinrdp.com/manager.html) checks Proxmox (quorum, storage,
   backups, failing disks) and vSphere (hosts, datastores) next to your Windows side, free.
 
 - [Three ways to connect](#three-ways-to-connect)
@@ -45,7 +45,7 @@ Server) and the users in *Remote Desktop Users*. Nothing to install on Proxmox, 
 3. Install it on the device from the boot menu when you like what you see.
 4. For a fleet, one file each: the management folder holds `config\common.conf` for what all devices share and
    `config\<device>.conf` with `BROKER=<its VM>` for each desk; the
-   [manager](https://openthinrdp.github.io/manager.html) writes them for you
+   [manager](https://openthinrdp.com/manager.html) writes them for you
    ([management](../management.md)).
 
 ## Linux desktops through xrdp

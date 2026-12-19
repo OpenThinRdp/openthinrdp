@@ -26,11 +26,6 @@ group in the manager).
 The ARM image starts and works in QEMU, but no real Raspberry Pi 4 or 5 has run it yet. If you have one, a report in
 the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions) helps a lot.
 
-## The manager updates itself only from 0.2.21
-
-A manager older than 0.2.21 offers the new version and waits for *Update the manager*; from 0.2.21 on it updates
-itself. Update it once by hand.
-
 ## The Mode box of the Health Center page is empty
 
 The mode of the Health Center (diagnosis only, or diagnosis and repair) is set in *Settings > Health Center*; the box

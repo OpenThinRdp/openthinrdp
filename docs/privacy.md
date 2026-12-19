@@ -149,7 +149,7 @@ Statuto dei lavoratori): tell the users, as for the other logs of the fleet.
 
 ## This website
 
-The pages of [openthinrdp.github.io](https://openthinrdp.github.io/) count their visits in the same PostHog project,
+The pages of [openthinrdp.com](https://openthinrdp.com/) count their visits in the same PostHog project,
 with a small script of our own instead of the PostHog library. It sets no cookie and stores nothing in your browser;
 each page view carries a random identifier made for it alone, and the project keeps no IP address and no place from
 it. What is counted: the page, the site you came from (such as Google or GitHub) and the link that brought you, the

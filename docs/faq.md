@@ -39,7 +39,7 @@ you confirm), and **the management of an OpenThinRDP fleet** from the shared fol
 PowerShell script that edits configuration files, as it was in its first weeks: since 1.0.0 (28 October 2026) it is a
 project of its own with [its own releases](https://github.com/OpenThinRdp/openthinrdp-manager/releases), signed with
 the project key, and it updates itself. One computer at home does not need it. Its page:
-[openthinrdp.github.io/manager.html](https://openthinrdp.github.io/manager.html).
+[openthinrdp.com/manager.html](https://openthinrdp.com/manager.html).
 
 ### Is it free?
 
@@ -171,7 +171,7 @@ Yes. RDP is spoken by Windows inside the VM, so the hypervisor underneath does n
 vSphere/ESXi, Nutanix AHV, XCP-ng, KVM or Hyper-V, each device to its own VM or to an RDS farm running there, with
 RDP over UDP, USB, webcams and the whole fleet managed centrally. Linux desktops connect through xrdp. Setup in
 [Proxmox and VMware](guides/proxmox-vmware-thin-client.md); and the
-[manager](https://openthinrdp.github.io/manager.html) checks the health of Proxmox and vSphere too.
+[manager](https://openthinrdp.com/manager.html) checks the health of Proxmox and vSphere too.
 
 ### Citrix or VMware/Omnissa Horizon?
 
@@ -196,7 +196,7 @@ Yes:
 
 ### Do I need a server to manage the devices?
 
-No. The devices report to a shared folder (SMB) and read their settings from it; the free [OpenThinRDP Manager](https://openthinrdp.github.io/manager.html) for Windows
+No. The devices report to a shared folder (SMB) and read their settings from it; the free [OpenThinRDP Manager](https://openthinrdp.com/manager.html) for Windows
 shows the whole fleet, changes settings for all devices or one, and opens the screen of any device in your browser.
 No agent, no database, no management server ([the manager](manager.md)).
 

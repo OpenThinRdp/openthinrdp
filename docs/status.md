@@ -14,6 +14,10 @@ Is it ready for your production? Area by area, with the evidence and what is sti
   handful of session hosts.
 - Every device was **converted in place** from the system it ran before, by an update package, with its settings
   carried over; none was reinstalled by hand.
+- **A second company** is moving its factory devices from IGEL OS, about 20 of them (HP t620, t630 and t730,
+  Lenovo ThinkCentre M700 and M900), connecting to an RDS broker with two servers, since December 2026: its
+  [test reports](https://github.com/OpenThinRdp/openthinrdp/discussions/3) and
+  [why it switched](https://github.com/OpenThinRdp/openthinrdp/discussions/4).
 - Updates reach them from the **management folder, signed with the key of the site**: the manager checks each GitHub
   release (project signature and hash) and signs it again with that key. Installed in the background during sessions
   and applied when the session is over. Until October 2026 the devices took the GitHub releases straight.
@@ -58,7 +62,7 @@ production fleet does not use them, so test them in your environment first:
 - **Raspberry Pi 4** (arm64), experimental: an SD card image
   ([pre-release](https://github.com/OpenThinRdp/openthinrdp/releases/tag/rpi-test-1)), tested only in QEMU arm64
   emulation, not yet on a real board ([what to check](arm.md)).
-- **New in 0.2.23**, in the tests of the manager and of the device, not yet a month in the fleet:
+- **Since 0.2.23**, in the tests of the manager and of the device:
   - the vault opened by the Windows account, with levels (read, operator, admin) for each account or group
     ([manager.md](manager.md#access-by-account-and-levels));
   - signed central configuration (`CONFIG_SIGNED=required`, [management.md](management.md#signed-configuration));
@@ -66,11 +70,6 @@ production fleet does not use them, so test them in your environment first:
   - the Health Center without the window (`-HealthReport -Json`), its notices by webhook or mail, the list of what
     repair mode would do before it goes on, and *Report a false positive*;
   - the user of the device asked before the remote screen (`REMOTE_CONSENT=ask`);
-  - a new look of the whole manager and a menu in a new order: Home first (everything at a glance, one list of what
-    to look at), Users with the experience (sign-in times in their phases, latency of the sessions, 30 days), the
-    scheduled jobs the devices run by themselves, the peripherals and the inventory of each device with the export to
-    CSV, rules that place new devices in groups, a status page for a phone, the hours of the updates, the change log
-    in History, the vault in Settings > Security with *Lock*;
   - maintenance, notices of what came and went, history and forecast, services, iDRAC, leftovers, the baseline, custom commands, the backup of the VMs;
   - the JEA endpoint for the Health Center and the Desktops, in the tests only: not yet registered on a real server
     ([manager.md](manager.md#without-administrator-rights-on-the-servers-jea)).

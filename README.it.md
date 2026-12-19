@@ -7,9 +7,9 @@ Leggero, gratuito, fatto per Desktop remoto Windows: il desktop resta fluido anc
 OpenThinRDP è il thin client gratuito che si configura da solo.</i></p>
 
 <p align="center">
-<a href="https://openthinrdp.github.io/?from=readme-it#download"><b>Scarica</b></a> (il gestore o l'Assistant scrivono la chiavetta per te)
-&nbsp;·&nbsp; <a href="https://openthinrdp.github.io/?from=readme-it">Sito</a>
-&nbsp;·&nbsp; <a href="https://openthinrdp.github.io/manager.html?from=readme-it">Il gestore</a>
+<a href="https://openthinrdp.com/?from=readme-it#download"><b>Scarica</b></a> (il gestore o l'Assistant scrivono la chiavetta per te)
+&nbsp;·&nbsp; <a href="https://openthinrdp.com/?from=readme-it">Sito</a>
+&nbsp;·&nbsp; <a href="https://openthinrdp.com/manager.html?from=readme-it">Il gestore</a>
 &nbsp;·&nbsp; <a href="README.md">English</a>
 </p>
 
@@ -51,7 +51,7 @@ l'interfaccia in italiano e in inglese, che non si installa. Fa due cose in una 
 - **Gestione della flotta OpenThinRDP**: stato di ogni postazione, impostazioni centrali, gruppi, aggiornamenti,
   sessioni e desktop, schermo remoto.
 
-Si aggiorna da solo dalle release firmate. Pagina del gestore: [openthinrdp.github.io/manager.html](https://openthinrdp.github.io/manager.html?from=readme-it) ·
+Si aggiorna da solo dalle release firmate. Pagina del gestore: [openthinrdp.com/manager.html](https://openthinrdp.com/manager.html?from=readme-it) ·
 progetto: [OpenThinRdp/openthinrdp-manager](https://github.com/OpenThinRdp/openthinrdp-manager) ·
 guida: [docs/manager.md](docs/manager.md) ·
 [controllo di salute per Hyper-V e Desktop remoto](docs/guides/hyper-v-rds-health-check.md).

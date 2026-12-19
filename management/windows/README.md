@@ -4,7 +4,7 @@ Up to OpenThinRDP 0.2.22 this folder held the manager for Windows as PowerShell 
 folder and wrote the `.conf` files of the devices. That is history: since 0.2.23 the manager is a project of its own,
 and since **1.0.0** (28 October 2026) it has releases of its own, signed with the project key, and updates itself.
 
-**[OpenThinRDP Manager](https://openthinrdp.github.io/manager.html)** is a free Windows application (Windows 10/11 and
+**[OpenThinRDP Manager](https://openthinrdp.com/manager.html)** is a free Windows application (Windows 10/11 and
 Windows Server, English and Italian, nothing to install) with two parts in one window:
 
 - a **health center for the Windows infrastructure**, also without any OpenThinRDP device: Hyper-V hosts and failover
@@ -15,7 +15,7 @@ Windows Server, English and Italian, nothing to install) with two parts in one w
   pilot devices and going back, the screen of any device in the browser.
 
 - Download: [latest release of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest)
-- Its page: [openthinrdp.github.io/manager.html](https://openthinrdp.github.io/manager.html)
+- Its page: [openthinrdp.com/manager.html](https://openthinrdp.com/manager.html)
 - Every page of it: [docs/manager.md](../../docs/manager.md)
 - A free health check for Hyper-V and Remote Desktop: [the guide](../../docs/guides/hyper-v-rds-health-check.md)
 - Questions and reports: [issues of the manager](https://github.com/OpenThinRdp/openthinrdp-manager/issues)

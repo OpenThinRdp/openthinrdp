@@ -34,7 +34,7 @@ The most common causes, in order:
    default, with the progressive codec that keeps text sharp on servers without a GPU (`RDP_GFX`).
 3. **The packaging**: a Flatpak or Snap of Remmina can be slower than the native package on some systems.
 4. **The server**: a busy session host or VM is slow from any client; the
-   [manager's health check](https://openthinrdp.github.io/hyper-v-rds-health-check.html) shows it.
+   [manager's health check](https://openthinrdp.com/hyper-v-rds-health-check.html) shows it.
 
 ## Can I connect to Windows Home?
 
