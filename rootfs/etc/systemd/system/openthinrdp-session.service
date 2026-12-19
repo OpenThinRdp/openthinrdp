@@ -7,7 +7,10 @@ Description=OpenThinRDP: the screen of the kiosk on tty1 (X and the kiosk)
 # screen-handover.sh): it lets go of the screen right before X starts and quits keeping its picture (--retain-splash)
 # as soon as X is there, under X (-background none) until the kiosk draws; no wait for plymouth-quit. (Done here
 # before the session opened, it left the screen to the black text console for about two seconds.)
-After=systemd-user-sessions.service systemd-logind.service plymouth-start.service
+# Ordered only after what the screen needs: logind (the seat and the VT), the boot picture and the secrets out of the
+# TPM. Not after systemd-user-sessions, which waits for network.target: the screen does not need the network to come
+# up (the form waits for it by itself), and the PAM session of the kiosk has no pam_nologin (0.5.0: about 0.5 s less).
+After=systemd-logind.service plymouth-start.service openthinrdp-secrets.service
 Conflicts=getty@tty1.service plymouth-quit.service
 OnFailure=plymouth-quit.service
 # restarted every time it ends (an update, X stopped): never given up

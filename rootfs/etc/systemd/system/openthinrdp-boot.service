@@ -6,6 +6,10 @@ Wants=network-pre.target
 [Service]
 Type=oneshot
 ExecStart=/opt/openthinrdp/boot.sh
+# runs while the screen of the kiosk starts: the screen comes first (the network waits on DHCP, not on the processor)
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
 RemainAfterExit=yes
 
 [Install]

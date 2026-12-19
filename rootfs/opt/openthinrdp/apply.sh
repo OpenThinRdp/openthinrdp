@@ -57,6 +57,20 @@ NEW=$(mktemp)
   [ -n "$WL" ] && printf '\nallow-hotplug %s\niface %s inet dhcp\n    wpa-conf %s\n    post-up /usr/sbin/iw dev %s set power_save off || true\n' "$WL" "$WL" "$WCF" "$WL"
 } > "$NEW"
 # block of one adapter in the file, to restart ONLY the adapters whose configuration changes
+# want on|off UNIT...: each unit enabled and running, or disabled and stopped, touching only what is not so yet.
+# (0.5.0: enable and disable at every start reloaded systemd even with nothing to change, four times, the enable of
+# ssh three of them through its SysV script; systemd starts nothing while it reloads, and the screen of the kiosk
+# waited about a second for it)
+want(){ local w=$1 u; shift
+  for u; do
+    if [ "$w" = on ]; then
+      [ "$(systemctl is-enabled "$u" 2>/dev/null)" = enabled ] || systemctl enable "$u" >/dev/null 2>&1
+      systemctl is-active -q "$u" || systemctl start --no-block "$u" >/dev/null 2>&1
+    else
+      [ "$(systemctl is-enabled "$u" 2>/dev/null)" = enabled ] && systemctl disable "$u" >/dev/null 2>&1
+      systemctl is-active -q "$u" && systemctl stop --no-block "$u" >/dev/null 2>&1
+    fi
+  done; return 0; }
 block(){ awk -v i="$2" '$0=="allow-hotplug "i{f=1;next} f&&/^$/{exit} f' "$1" 2>/dev/null; }
 CHANGED=""; ADDED=""
 for i in $ALLIF $WL $(awk '/^allow-hotplug /{print $2}' $OLD 2>/dev/null); do
@@ -128,8 +142,7 @@ if command -v unattended-upgrade >/dev/null; then
   NEWAU=$(printf 'APT::Periodic::Update-Package-Lists "%s";\nAPT::Periodic::Unattended-Upgrade "%s";' $AU $AU)
   [ "$NEWAU" != "$(cat /etc/apt/apt.conf.d/20auto-upgrades 2>/dev/null)" ] && echo "$NEWAU" > /etc/apt/apt.conf.d/20auto-upgrades
   # the timers always follow the key (not only when the file changes): the package already writes "1"
-  if [ $AU = 1 ]; then systemctl enable --now --no-block apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1
-  else systemctl disable --now --no-block apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1; fi
+  if [ $AU = 1 ]; then want on apt-daily.timer apt-daily-upgrade.timer; else want off apt-daily.timer apt-daily-upgrade.timer; fi
 fi
 
 # --- USB ownership. What goes whole to Windows (USB_MODE=all, USB_REDIRECT) pcscd must not open; SMART CARD
@@ -183,8 +196,8 @@ printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLo
 SC=0; cmp -s $S.new $S || { mv -f $S.new $S; SC=1; }; rm -f $S.new
 secret_sshd_hostkeys && SC=1
 if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then
-  systemctl enable --now --no-block ssh >/dev/null 2>&1; [ $SC = 1 ] && systemctl try-reload-or-restart ssh >/dev/null 2>&1
-else systemctl disable --now --no-block ssh >/dev/null 2>&1; fi
+  want on ssh; [ $SC = 1 ] && systemctl try-reload-or-restart ssh >/dev/null 2>&1
+else want off ssh; fi
 
 # --- the kiosk account: locked, never an empty password (0.1.0 images had one: anybody could log in on a console)
 [ "$(passwd -S "$OTR_KIOSK_USER" 2>/dev/null | awk '{print $2}')" = NP ] && passwd -l "$OTR_KIOSK_USER" >/dev/null 2>&1
