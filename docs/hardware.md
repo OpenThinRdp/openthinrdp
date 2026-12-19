@@ -36,25 +36,49 @@ diagnostics (ℹ on the sign-in screen) show the network card, the address and w
 | Memory | 2 GB |
 | Storage | 4 GB to install (0.4.3: a 300 MB EFI partition and the system, no swap partition: swap is in compressed memory); none to run it live from a USB stick |
 
-## Tested
+## Models by brand
 
-| Device | Firmware | Notes |
+OpenThinRDP already runs on 69 different models of PCs and thin clients, and in every common hypervisor. A
+**report** is a written test by a user, with what was tried; an **anonymous count** means a device with that model
+sent the [anonymous counts](privacy.md) (the model name only). Yours is missing? A line in the
+[discussions](https://github.com/OpenThinRdp/openthinrdp/discussions/3) (model, how it went) adds it.
+
+The tables below hold the reports; [on the website](https://openthinrdp.com/hardware.html#models-by-brand) they also
+hold every model of the anonymous counts, with a search box, and grow by themselves.
+
+### Dell
+
+| Model | Kind | How we know |
 |---|---|---|
-| Dell OptiPlex 3000 Thin Client (Intel Pentium Silver/Celeron, eMMC, Realtek NIC, Intel Wi-Fi) | UEFI, Secure Boot | the production fleet: 12 devices, boot to sign-in form in about 6 s after the firmware |
-| QEMU/KVM virtual machine (OVMF) | UEFI, Secure Boot | every release: live system, automatic and confirmed installation, first update |
-| QEMU/KVM virtual machine (SeaBIOS) | legacy BIOS | live system and installation |
+| Dell OptiPlex 3000 Thin Client | thin client | our production fleet: 12 devices, UEFI with Secure Boot, sign-in form about 6 s after the firmware |
+| Dell Wyse 5070 Thin Client | thin client | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20540787) |
 
-## Already running it
+### HP
 
-Outside our fleet OpenThinRDP already runs on 39 different models, among them:
+| Model | Kind | How we know |
+|---|---|---|
+| HP t620 | thin client | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20023449) |
+| HP t630 | thin client | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20311390) |
+| HP t730 | thin client | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20056345) |
 
-| Family | Models |
-|---|---|
-| HP | t520, t530, t620, t630 ([report](https://github.com/OpenThinRdp/openthinrdp/discussions/3)), t655, t730 |
-| Dell Wyse | 5070 |
-| Centerm | thin clients |
-| PCs | mini PCs and laptops, such as the Lenovo ThinkPad T460s ([report](https://github.com/OpenThinRdp/openthinrdp/issues/264)) and the Lenovo ThinkCentre M900 with two monitors, Jabra speakerphone and headset, Logitech webcam ([report](https://github.com/OpenThinRdp/openthinrdp/discussions/3)) |
-| Virtual machines | Hyper-V, VMware, Proxmox, VirtualBox |
+### Lenovo
+
+| Model | Kind | How we know |
+|---|---|---|
+| Lenovo ThinkCentre M900 | desktop | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20388002): two monitors, Jabra speakerphone and headset, Logitech webcam |
+| Lenovo ThinkCentre M700 | desktop | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20452603) |
+| Lenovo ThinkPad T460s (type 20F9) | laptop | [report](https://github.com/OpenThinRdp/openthinrdp/issues/264) |
+
+### Virtual machines
+
+| Platform | Kind | How we know |
+|---|---|---|
+| QEMU/KVM, Proxmox (UEFI with Secure Boot) | virtual machine | every release: live system, installation, first update |
+| QEMU/KVM, Proxmox (legacy BIOS) | virtual machine | live system and installation |
+| Hyper-V | virtual machine | anonymous count |
+| VMware | virtual machine | anonymous count |
+| VirtualBox | virtual machine | anonymous count |
+| Parallels | virtual machine | anonymous count |
 
 ## Ready for it: models that meet the requirements
 
@@ -64,10 +88,10 @@ OpenThinRDP needs. Running one? A line in the [discussions](https://github.com/O
 
 | Family | Examples |
 |---|---|
-| Dell Wyse | 3040, 5060, 5470 |
-| HP | t630, t640, t540 |
+| Dell Wyse | 5060, 5470 |
+| HP | t640, t540 |
 | Fujitsu Futro | S740, S940, S920 |
-| Lenovo, IGEL and others | ThinCentre M625q, IGEL UD3 (x86-64 models), any office mini PC |
+| Lenovo, IGEL and others | ThinkCentre M625q, IGEL UD3 (x86-64 models), any office mini PC |
 
 Some of them ship with less storage than 4 GB in their smallest version: run them live from a USB stick or put in a
 bigger module.

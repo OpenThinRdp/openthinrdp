@@ -139,6 +139,10 @@ person profile and no place from the address. The project sees totals and averag
 sign-in 4.2 s*, never a device followed over time. Devices before 0.3.3 and managers before 1.1.7 sent fewer counts
 to GoatCounter, also without any IP address.
 
+One thing is published: the **names of the models** seen, alone, make the list of
+[models by brand](hardware.md#models-by-brand) on the website, which grows by itself. Never how many devices of a
+model, nor anything else about them.
+
 ## What stays at your site
 
 Not sent anywhere, but worth knowing: to show the *experience* (0.2.23), each device writes in its event log how long
