@@ -53,6 +53,7 @@ LAST_ERR=""; LAST_EC=""; LAST_EC1=0; DIAG=""; CRED_MSG=""; STOP_MSG=""; SESS_SEC
 #   SIGNIN_ID     the person (the manager's id), for the events
 SIGNIN_UI=""; SIGNIN_FIXED=0; SIGNIN_KIND=""; SIGNIN_ID=""; SIGNIN_IDLE_T=0
 SIGNIN_DIR=$OTR_ETC/signin                     # the people enrolled on this device (signin-key.sh)
+SIGNIN_TPM=/dev/tpmrm0                         # the TPM their keys are in
 SIGNIN_KRB=/usr/lib/openthinrdp/krb5           # the Kerberos of a sign-in with a certificate (openthinrdp-krb5)
 BADGE_TAP=$OTR_KRUN/badge.tap                  # the number of the badge shown last (lib/badge.py)
 BADGE_NEXT=$OTR_KRUN/badge.next                # a badge shown during a session: it signs in next
@@ -242,17 +243,20 @@ sign_in_loop(){
     # the computer chosen on the sign-in screen (several computers), else the main one
     CONN=""; if [ -f "$OTR_KRUN/kiosk.host" ]; then { IFS= read -r CONN || :; } < "$OTR_KRUN/kiosk.host"; rm -f "$OTR_KRUN/kiosk.host"; fi
     cfgv k BROKER; [ "$CONN" = "$k" ] && CONN=""
+    # no password (no PIN, no badge): the sign-in screen again
+    [ -z "$P" ] && continue
+    # a PIN or a badge: whose it is (as root, counted) gives the user and the credential. The user of the station is
+    # always DEFAULT_USER, whatever the screen sent; with a badge on a personal desktop the badge says who, never the
+    # name in the field (the one of the last session, or DEFAULT_USER: another person's badge would be refused)
+    SIGNIN_KIND=""; SIGNIN_ID=""
+    if [ -n "$SIGNIN_UI" ]; then
+      if [ "$SIGNIN_FIXED" = 1 ]; then cfgv U DEFAULT_USER
+      elif [ "$SIGNIN_UI" != pin ]; then U=""; fi
+      signin_find "$U" "$P" || { P=""; NEXTU=$U; continue; }
+    fi
     # an empty field = the default user AS IT IS NOW (read again: the form may have been drawn before the central
     # settings brought it); still nobody = the name is asked, never a connection without a user (FreeRDP would ask for
     # it on the console nobody sees)
-    [ -z "$P" ] && continue
-    # a PIN or a badge: whose it is (as root, counted) gives the user and the credential. The user of the station is
-    # always DEFAULT_USER, whatever the screen sent; a badge alone on a personal desktop names nobody (the badge says who)
-    SIGNIN_KIND=""; SIGNIN_ID=""
-    if [ -n "$SIGNIN_UI" ]; then
-      [ "$SIGNIN_FIXED" = 1 ] && cfgv U DEFAULT_USER
-      signin_find "$U" "$P" || { P=""; NEXTU=$U; continue; }
-    fi
     [ -z "$U" ] && cfgv U DEFAULT_USER
     if [ -z "$U" ]; then ui message --icon=warn --text="$(plain "$L_E_NOUSER")" --timeout=8 --button="$L_OK:0" --primary=0 --default=0; continue; fi
     OTHER=$(session_elsewhere "$U")

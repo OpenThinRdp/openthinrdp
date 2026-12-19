@@ -10,6 +10,7 @@ printf 'TITLE=\n' >> /etc/openthinrdp/openthinrdp.conf
 ok "empty device value clears the site value" '[ -z "$(cfg TITLE)" ]'
 : > /etc/openthinrdp/openthinrdp.conf; : > /etc/openthinrdp/site.conf
 ok "cfg_num falls back on garbage" '[ "$(printf "SHUTDOWN_SECS=abc\n" > /etc/openthinrdp/openthinrdp.conf; cfg_num SHUTDOWN_SECS 10)" = 10 ]'
+ok "kv: the first line of the key in the first file that has it, CR out; a key is no pattern; nothing and 1 when none has it" '( printf "version=0.4.8\r\nversion=0.1\nfile=a.tgz\n" > /tmp/kv1; printf "file=b.tgz\nmajor=1\n" > /tmp/kv2; [ "$(kv version /tmp/kv1 /tmp/kv2)" = 0.4.8 ] && [ "$(kv major /tmp/none /tmp/kv1 /tmp/kv2)" = 1 ] && [ "$(kv file /tmp/kv1 /tmp/kv2)" = a.tgz ] && [ -z "$(kv "vers.*" /tmp/kv1)" ] && ! kv nothing /tmp/kv1 /tmp/kv2; r=$?; rm -f /tmp/kv1 /tmp/kv2; exit $r )'
 : > /etc/openthinrdp/openthinrdp.conf
 
 # --- validation (save-config.sh --print changes nothing)
@@ -82,7 +83,7 @@ ok "kiosk: every text used as a printf format has a %s or %d in English" '( otr_
 rm -rf $LC; unset -f lc lcb
 # report.sh: the copy from the folder, with its own checks and signature, and the removal of a file gone. The helpers of
 # report.sh as they are (take, once, signed_ok); only the signature itself stands in (a .sig next to the file)
-HS=$(sed -n '/^    sig_ok(){ \[ -s/,/^      cp "\$MNT\/\$1" "\$d"/p' $OTR/report.sh)
+HS=$(sed -n '/^    sig_ok(){ sig_verify/,/^      cp "\$MNT\/\$1" "\$d"/p' $OTR/report.sh)
 LS=$(sed -n '/# Languages of the management folder (config.lang.xx.txt, #258/,/language \$c removed from the management folder/p' $OTR/report.sh; echo "    done")
 ok "report.sh: every file of the folder is copied first into a directory of root and used there; a file that cannot be copied gives nothing" '( MNT=$(mktemp -d); mkdir -p $MNT/config; echo a > $MNT/config/x.conf; echo s > $MNT/config/x.conf.sig; SIGNED=0; SK=/nonexistent; eval "$HS"; f=$(take config/x.conf) && [ "${f%/*}" = "$PRIV" ] && [ "$(stat -c %u:%a $PRIV)" = 0:700 ] && [ "$(cat $f)" = a ] && [ "$(cat $f.sig)" = s ] && echo b > $MNT/config/x.conf && [ "$(cat $f)" = a ] && ! take config/none.conf >/dev/null; r=$?; rm -rf $MNT; exit $r )'
 ok "report.sh: languages of the folder copied without CR and BOM, checked, an image language changed only signed, refused ones said once with the reason, a bad name or en skipped, a copy of the old form (.sh) gone" '( MNT=$(mktemp -d); L=$MNT/config/lang; mkdir -p $L $OTR_LIB/lang; E=/tmp/otr-langev; : > $E; ev(){ echo "$*" >> $E; }; SIGNED=0; SK=/nonexistent; eval "$HS"; unsigned(){ [ "${2:-}" = ok ] || echo "unsigned $1" >> $E; }; sig_ok(){ [ -f "$1.sig" ]; }
@@ -105,6 +106,7 @@ ok "computer or broker: name:port and address:port accepted, also among the fall
 ok "computer or broker: port 0, a port above 65535, an empty port and two colons refused" '! check x "BROKER=pc.example.test:0" && ! check x "BROKER=pc.example.test:65536" && ! check x "BROKER=pc.example.test:" && ! check x "BROKER=a:b:3390" && ! check x "BROKER_FALLBACK=rdcb2.example.test:x" && ! check x "CONNECTIONS=pc2:99999"'
 ok "without a domain the message names the remote computer, with a domain the broker" 'printf "SETUP=workgroup\nBROKER=bad_name\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -q "Remote computer not valid" && printf "SETUP=domain\nBROKER=bad_name\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -q "^- Broker not valid"'
 ok "host_port: the port of name:port, 3389 without one" '[ "$(host_port pc.example.test:3390)" = "pc.example.test 3390" ] && [ "$(host_port 192.0.2.10)" = "192.0.2.10 3389" ]'
+ok "host_port: an IPv6 address bare (no port), in brackets, in brackets with a port; the default port given, or none" '[ "$(host_port fd00::1)" = "fd00::1 3389" ] && [ "$(host_port [fd00::1])" = "fd00::1 3389" ] && [ "$(host_port [fd00::1]:3390)" = "fd00::1 3390" ] && [ "$(host_port gw.example.test 443)" = "gw.example.test 443" ] && [ "$(host_port fd00::1 "")" = "fd00::1 " ] && [ "$(krb_host fd00::1)" = fd00::1 ] && [ "$(krb_host [fd00::1]:3390)" = "[fd00::1]:3390" ]'
 # /etc/hosts of a container is a bind mount: written in place and put back in place (no sed -i, no mv)
 cp /etc/hosts /tmp/hosts.save; printf '192.0.2.77 rdcb1.example.test\n192.0.2.77 rdalias.example.test\n' >> /etc/hosts
 ok "krb_host: the server's own name keeps the port, a name it cannot resolve stays as it is" '[ "$(krb_host rdalias.example.test:3390)" = "rdcb1.example.test:3390" ] && [ "$(krb_host rdalias.example.test)" = "rdcb1.example.test" ] && [ "$(krb_host nothing.invalid:3390)" = "nothing.invalid:3390" ]'
@@ -145,6 +147,13 @@ printf 'TIMEZONE=Europe/Amsterdam\n' > /etc/openthinrdp/openthinrdp.conf; : > $O
 ( set +u; eval "$(sed -n '/^# --- time zone/,/^fi$/p' /src/rootfs/opt/openthinrdp/apply.sh)" )
 ok "time zone: applied to the clock, said once in the events" '[ "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/Amsterdam ] && [ "$(cat /etc/timezone)" = Europe/Amsterdam ] && grep -q "time zone: Europe/Amsterdam" $OTR_EVENTS'
 : > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
+# DNS set by hand: resolv.conf written only when it changes, by one rename (its block run on files of its own here)
+RT=/tmp/rt; rm -rf $RT; mkdir -p $RT; echo "nameserver 10.0.0.1" > $RT/resolv.conf; : > $RT/dhcpcd.conf
+dnsa(){ printf 'DNS1=%s
+' "$1" > /etc/openthinrdp/openthinrdp.conf; ( set +u; DOM=example.test; eval "$(sed -n '/^# --- DNS: the configured servers/,/^fi$/p' /src/rootfs/opt/openthinrdp/apply.sh | sed "s#RC=/etc/resolv.conf#RC=$RT/resolv.conf#; s#/etc/dhcpcd.conf#$RT/dhcpcd.conf#g")" ); stat -c %i $RT/resolv.conf; }
+I1=$(dnsa 192.0.2.53); I2=$(dnsa 192.0.2.53); C2=$(cat $RT/resolv.conf); I3=$(dnsa 192.0.2.54)
+ok "DNS by hand: resolv.conf with the servers and the domain, rewritten (a new file, renamed) only when it changes, dhcpcd told to leave it" '[ "$C2" = "$(printf "# written by /opt/openthinrdp/apply.sh\nsearch example.test\nnameserver 192.0.2.53")" ] && [ "$I1" = "$I2" ] && [ "$I3" != "$I2" ] && grep -qx "nameserver 192.0.2.54" $RT/resolv.conf && grep -qx "nohook resolv.conf" $RT/dhcpcd.conf && [ "$(ls $RT)" = "$(printf "dhcpcd.conf\nresolv.conf")" ]'
+rm -rf $RT; : > /etc/openthinrdp/openthinrdp.conf
 # report interval: 2 to 30 minutes, applied as a drop-in of the timer; reports spread at random (a large fleet)
 ok "REPORT_INTERVAL: 2 to 30 minutes, 5 when empty" 'check x "REPORT_INTERVAL=10" && check x "REPORT_INTERVAL=" && ! check x "REPORT_INTERVAL=1" && ! check x "REPORT_INTERVAL=31" && ! check x "REPORT_INTERVAL=x"'
 printf 'REPORT_INTERVAL=10\n' > /etc/openthinrdp/openthinrdp.conf
@@ -280,6 +289,12 @@ ok "share test: a new user without its password is not tried with the saved one"
 ok "share test: no folder typed" '[ "$(st ok "MGMT_SHARE=" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ] && [ "$(st ok "MGMT_SHARE=nas" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ]'
 ok "share test: the reason in words (no config folder, password, folder, name, server, any other)" '[ "$(st noconfig "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NOCONFIG)" ] && [ "$(st auth "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_AUTH)" ] && [ "$(st path "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_PATH)" ] && [ "$(st name "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NAME)" ] && [ "$(st host "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_HOST)" ] && [ "$(st odd "MGMT_SHARE=//nas/otr")" = "$(printf "$(LT SHARE_TEST_OTHER)" "mount error(95): Operation not supported")" ] && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ]'
 ok "share test: the settings screen has its button, ui.py runs only the actions it knows, the kiosk may run it as root" 'grep -q "^  spec_act share-test \"\$L_SHARE_TEST\" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN" $OTR/lib/kiosk-settings.sh && grep -q "^ACTIONS = {.share-test.: \[.sudo., .-n., ./opt/openthinrdp/share-test.sh.\]}" $OTR/ui.py && grep -q "p\[1\] in ACTIONS" $OTR/ui.py && grep -q "/opt/openthinrdp/share-test.sh," /etc/sudoers.d/openthinrdp'
+# the kiosk account (sudo) with a settings PIN: the saved password goes to no server without the PIN typed
+cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF; rm -f $STB/cred
+STN=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); STNC=$([ -e $STB/cred ] && echo sent || echo none)
+STY=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//nas/otr" "MGMT_USER=" "MGMT_PASSWORD=" "SETTINGS_PIN=1234")
+cp /tmp/st.conf.save $OTR_CONF; rm -f /tmp/st.conf.save $OTR_LIB/pin-fails
+ok "share test: for the kiosk account only with the PIN of the settings, which the settings screen gives its actions" '[ "$STN" = "$(LT BAD_PIN_NEEDED)" ] && [ $STNC = none ] && [ "$STY" = "$(LT SHARE_TEST_OK)" ] && grep -qx "  spec_pin" $OTR/lib/kiosk-settings.sh && grep -qF "if pin: stdin += '"'"'SETTINGS_PIN=%s" $OTR/ui.py'
 rm -rf $STB
 
 # --- central configuration: a file written on Windows (BOM, CRLF, spaces, case, commas)
@@ -318,6 +333,10 @@ ok "group: may not set HOSTNAME or DEVICE_GROUP" '[ "$(hostname)" != from-group 
 rm -f $OTR_LIB/central-group.conf; printf 'HOSTNAME=kiosk-test\r\n' > $OTR_LIB/central-host.conf; $OTR/central-apply.sh
 ok "group: removed, its keys go back to common.conf" 'grep -qx "USB_MODE=disks" $OTR_CONF'
 ok "DEVICE_GROUP: a name, nothing else" 'check x "DEVICE_GROUP=shop-1" && ! check x "DEVICE_GROUP=a/b"'
+# the file of a group alone (no common.conf, no file of the device): applied as well
+mv $OTR_LIB/central-common.conf /tmp/cc.g; rm -f $OTR_LIB/central-host.conf; printf 'SHUTDOWN_SECS=46\r\n' > $OTR_LIB/central-group.conf; $OTR/central-apply.sh
+ok "group: the file of a group alone is applied" 'grep -qx "SHUTDOWN_SECS=46" $OTR_CONF && grep -q "^applied" $OTR_LIB/central-status'
+rm -f $OTR_LIB/central-group.conf; mv /tmp/cc.g $OTR_LIB/central-common.conf; printf 'HOSTNAME=kiosk-test\r\n' > $OTR_LIB/central-host.conf; $OTR/central-apply.sh
 
 # --- central values win over local changes; keys removed centrally go back to the defaults
 : > $OTR_LIB/central-host.conf
@@ -340,10 +359,10 @@ ok "the refused key stays managed for the next run" 'grep -qx WEB_URL $OTR_LIB/c
 : > $OTR_LIB/central-common.conf; $OTR/central-apply.sh
 ok "everything released when the central files are empty" '! grep -qE "^(WEB_BUTTON|WEB_URL|NTP)=" $OTR_CONF'
 # secrets from the central files: compared by hash, applied with their real value (not the hash)
-printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123\nMGMT_USER=svc\nMGMT_PASSWORD=Central-Pw\n' > $OTR_LIB/central-common.conf
+printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123\nWIFI_SSID_2=Branch\nWIFI_PSK_2=password456\nMGMT_USER=svc\nMGMT_PASSWORD=Central-Pw\n' > $OTR_LIB/central-common.conf
 $OTR/central-apply.sh
 ok "central Wi-Fi key applied with its real value" 'grep -q "psk=$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")" /etc/wpa_supplicant/openthinrdp-wifi.conf'
-ok "central management password applied, hidden in the events" 'grep -qx "password=Central-Pw" /etc/openthinrdp/smb.cred && grep -q "MGMT_PASSWORD(hidden)" $OTR_EVENTS && ! grep -q "Central-Pw" $OTR_EVENTS'
+ok "central management password applied, hidden in the events (each secret by its own name)" 'grep -qx "password=Central-Pw" /etc/openthinrdp/smb.cred && grep -q "MGMT_PASSWORD(hidden)" $OTR_EVENTS && ! grep -q "Central-Pw" $OTR_EVENTS && grep -q " WIFI_PSK_2(hidden)" $OTR_EVENTS && ! grep -q "(hidden)_2" $OTR_EVENTS'
 N=$(grep -c "central configuration applied" $OTR_EVENTS); $OTR/central-apply.sh
 ok "secrets in line: no loop" '[ "$(grep -c "central configuration applied" $OTR_EVENTS)" = "$N" ]'
 : > $OTR_LIB/central-common.conf; $OTR/central-apply.sh; sed -i '/^WIFI/d; /^MGMT_USER/d' $OTR_CONF

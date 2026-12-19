@@ -681,6 +681,8 @@ if MODE in ('form', 'text') and sp:
 #   F  KEY  type  label  value  choices  hint        type: text, password, choice (choices "value=label|..."), tz, ro
 #   A  ACTION  label  KEYS  working                   a button that runs ACTION (only those of ACTIONS) with the values
 #                                                     of KEYS (comma separated) on its standard input, its answer under it
+#   P  PIN                                            the PIN of the settings as typed (empty without one): the actions
+#                                                     get it as SETTINGS_PIN and check it again; never saved
 # Save prints KEY=value for every field but ro, in their order. --small = a status line under the heading.
 # the actions a button of the settings may run: fixed here, never taken from the input
 ACTIONS = {'share-test': ['sudo', '-n', '/opt/openthinrdp/share-test.sh']}
@@ -694,10 +696,12 @@ if MODE == 'form':
     if A.small: card.pack_start(left_label(A.small.replace('\\n', '\n'), 'small', 140), False, False, 0)
     stack = Gtk.Stack(); stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
     side = Gtk.StackSidebar(); side.set_stack(stack); side.set_size_request(dp(210), dp(-1))
-    fields, grid, row, n = [], None, 0, 0
+    fields, grid, row, n, pin = [], None, 0, 0, ''
     for line in sys.stdin.read().split('\n'):
         p = line.split('\t')
-        if p[0] == 'S' and len(p) > 1:
+        if p[0] == 'P' and len(p) > 1:
+            pin = p[1]
+        elif p[0] == 'S' and len(p) > 1:
             grid = Gtk.Grid(column_spacing=dp(22), row_spacing=dp(4)); grid.set_margin_start(dp(22)); grid.set_margin_end(dp(14))
             grid.set_margin_top(dp(4)); grid.set_margin_bottom(dp(10)); row = 0; n += 1
             sc = Gtk.ScrolledWindow(); sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); sc.add(grid)
@@ -758,6 +762,7 @@ if MODE == 'form':
             def run_action(b, act=act, keys=keys.split(','), working=working, al=al):
                 vals = {k: field_value(t, w) for k, t, w in fields}
                 stdin = ''.join('%s=%s\n' % (k, vals.get(k, '').replace('\n', ' ')) for k in keys)
+                if pin: stdin += 'SETTINGS_PIN=%s\n' % pin
                 b.set_sensitive(False); al.set_text(working)
                 def work():
                     try:
@@ -1231,13 +1236,14 @@ def reveal(e, *_):
 ep.set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(False))
 ep.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, A.t_show or 'Show')
 ep.connect('icon-press', reveal)
-card.pack_start(eu, False, False, 0)
 # a badge (--signin badge or badge-pin, kiosk-signin.sh): no field for it, the reader is the device's own (lib/badge.py
-# writes the number into --badge-file). badge: the badge signs in; badge-pin: the badge, then the PIN in the field
+# writes the number into --badge-file). badge: the badge signs in; badge-pin: the badge, then the PIN in the field.
+# The user only on the desktop of the station (shown, fixed): on a personal desktop the badge says who
 badge = A.signin in ('badge', 'badge-pin')
 badge_code = ''
-bl = label(A.t_badge or 'Show your badge', 'note', chars=46) if badge else None
-if bl: card.pack_start(bl, False, False, 2)
+if A.user_fixed or not badge: card.pack_start(eu, False, False, 0)
+badge_label = label(A.t_badge or 'Show your badge', 'note', chars=46) if badge else None
+if badge_label: card.pack_start(badge_label, False, False, 2)
 card.pack_start(ep, False, False, 0)
 bs = Gtk.Button(label=A.t_signin or 'Sign in'); bs.get_style_context().add_class('signin'); bs.set_margin_top(dp(6))
 card.pack_start(bs, False, False, 0)
@@ -1275,12 +1281,13 @@ def badge_poll():
         os.unlink(A.badge_file)
     except OSError:
         return True
-    if not c.isalnum():
+    # what lib/badge.py writes (the rule of the secret, signin-key.sh)
+    if not re.fullmatch(r'[0-9a-z]{4,64}', c):
         return True
     if A.signin == 'badge':
         send(c); return False
     badge_code = c
-    bl.set_text(A.t_badgepin or 'Badge read: now type your PIN')
+    badge_label.set_text(A.t_badgepin or 'Badge read: now type your PIN')
     ep.show(); bs.show(); ep.grab_focus()
     return False
 if badge and A.badge_file:

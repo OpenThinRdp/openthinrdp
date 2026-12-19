@@ -92,7 +92,7 @@ diag_text(){
   cfgv v TRANSPORT
   echo "Transport       $v, FreeRDP ${FRV:-?}$([ "$HASUDP" = 1 ] && echo ' with UDP')"
   # the state of the tunnel as the last report saw it (vpn.sh runs as root)
-  cfgv v VPN; [ "$v" != off ] && echo "VPN             $(sed -n 's/^VPN=//p' /run/openthinrdp-status.txt 2>/dev/null | head -1)"
+  cfgv v VPN; [ "$v" != off ] && echo "VPN             $(kv VPN /run/openthinrdp-status.txt)"
   cfgv s MGMT_SHARE; [ -z "$s" ] && s=$(cat "$OTR_LIB/share-from-domain" 2>/dev/null) && [ -n "$s" ] && s="$s (from the domain)"
   echo "Management      ${s:-none}${s:+   last report: $(tail -1 "$OTR_LOG/report.log" 2>/dev/null | cut -c1-90)}"
   echo
@@ -105,7 +105,6 @@ diag_text(){
 # The settings can be protected by a PIN (SETTINGS_PIN_SHA256): anyone at the device could change the broker.
 # The value is pbkdf2-sha256:<iterations>:<salt>:<key> (salted and slow: a short PIN is not reversed in seconds
 # by whoever gets the settings file) or, as set by 0.1.4 and earlier, the plain SHA-256 of the PIN.
-pin_match(){ otr_pin_match "$1"; }   # PIN on stdin, stored value in $1 (lib/common.sh)
 pin_ok(){
   local h p r; cfgv h SETTINGS_PIN_SHA256; [ -z "$h" ] && { PIN_TYPED=""; return 0; }
   # typed less than 2 minutes ago (from the settings to the Wi-Fi page and back): not asked again
@@ -114,7 +113,7 @@ pin_ok(){
   [ $r = "$UI_NONE" ] && ev "settings: the PIN cannot be asked, the screens of ui.py cannot open"
   [ $r = 0 ] || return 1
   # kept in memory for those 2 minutes: the scripts that save (save-config.sh, wifi.sh, through sudo) check it again
-  printf "%s" "$p" | pin_match "$h" && { PIN_UNTIL=$(( EPOCHSECONDS + 120 )); PIN_TYPED=$p; return 0; }
+  printf "%s" "$p" | otr_pin_match "$h" && { PIN_UNTIL=$(( EPOCHSECONDS + 120 )); PIN_TYPED=$p; return 0; }
   ev "settings: wrong PIN"
   ui message --icon=error --heading="$(plain "$L_PIN_WRONG")" --timeout=3 >/dev/null
   return 1
@@ -123,9 +122,12 @@ pin_ok(){
 spec_sec(){ printf 'S\t%s\n' "$1"; }
 spec_fld(){ local t=$'\t'; printf 'F\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4//$t/ }" "$5" "$6"; }
 # a button in a section that tries the values of some fields before Save, its answer under it: ACTION (one ui.py knows),
-# its label, the keys of the fields it reads (comma separated), the text while it works
+# its label, the keys of the fields it reads (comma separated), the text while it works. The action gets the PIN of the
+# settings too (spec_pin), and checks it again: sudo lets the kiosk account run it without the screen
 spec_act(){ printf 'A\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4"; }
+spec_pin(){ printf 'P\t%s\n' "${PIN_TYPED-}"; }
 # the choices of a field from two arrays (values, labels): "value=label|..."
+spec_chs(){ local -n vs=$1 ls=$2; local i o=""; for i in "${!vs[@]}"; do o+="${o:+|}${vs[$i]}=${ls[$i]}"; done; printf '%s' "$o"; }
 # The Screens button of the sign-in screen (#281): with two monitors or more, SCREENS_BUTTON on, and neither the main
 # screen nor the order set by the management folder (those change only there, or with the PIN in the settings)
 screens_offered(){ [ "$(cfg SCREENS_BUTTON)" = on ] && [ "$(xr_conn | grep -c .)" -ge 2 ] &&
@@ -149,9 +151,9 @@ screens_page(){ local l g="" n=0 pri ord out
 screen_orders(){ local pre=$1 rest=$2 i
   [ -n "$rest" ] || { local o=""; for ((i = 0; i < ${#pre}; i++)); do o+="${o:+,}${pre:i:1}"; done; echo "$o"; return; }
   for ((i = 0; i < ${#rest}; i++)); do screen_orders "$pre${rest:i:1}" "${rest:0:i}${rest:i+1}"; done; }
-spec_chs(){ local -n vs=$1 ls=$2; local i o=""; for i in "${!vs[@]}"; do o+="${o:+|}${vs[$i]}=${ls[$i]}"; done; printf '%s' "$o"; }
 # Reads the values of settings_dialog (bash: the caller's locals are visible here)
 settings_spec(){
+  spec_pin
   # domain or not first: without a domain (one PC or VM) only what that needs is shown, the rest keeps its value hidden
   spec_sec "$L_SEC_REMOTE"
   spec_fld SETUP choice "$L_F_SETUP" "$kind" "$(spec_chs SETV SETL)" "$L_H_SETUP"

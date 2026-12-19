@@ -5,11 +5,12 @@
 
 
 # signin_ui: SIGNIN_UI and SIGNIN_FIXED for the next sign-in screen. The PIN or the badge only on a device with a TPM 2.0
-# and somebody enrolled here (the folders of the people are listed for anyone, their content is root's)
+# and somebody enrolled here (the folders of the people are listed for anyone, their content is root's; a folder .new
+# is a person still waiting for the certificate, who cannot sign in yet)
 signin_ui(){ local v
   SIGNIN_UI=""; SIGNIN_FIXED=0
   cfgv v SIGNIN; case "$v" in pin|badge|badge-pin) ;; *) return 0 ;; esac
-  [ -c /dev/tpmrm0 ] && compgen -G "$SIGNIN_DIR/p/*/user" >/dev/null || return 0
+  [ -c "$SIGNIN_TPM" ] && compgen -G "$SIGNIN_DIR/p/*/user" | grep -qv '\.new/user$' || return 0
   SIGNIN_UI=$v
   cfgv v SIGNIN_DESKTOP; [ "$v" = personal ] || SIGNIN_FIXED=1; }
 
@@ -69,7 +70,7 @@ signin_krb5(){ local d r c=$OTR_KRUN/signin-ca.pem f=$OTR_KRUN/krb5-signin.conf 
 # Adds to the array o of connect; the authentication package list of RDP_AUTH is not added after it.
 signin_options(){ local d=$SIGNIN_DIR/p/$SIGNIN_ID
   o+=(/smartcard-logon:cert:"$d/cert.pem",key:"$d/key.tss" /sec:nla /kerberos:pkinit-anchors:FILE:"$OTR_KRUN/signin-ca.pem" /auth-pkg-list:"$KRBPKG")
-  export KRB5_CONFIG=$OTR_KRUN/krb5-signin.conf OPENSSL_CONF=$OTR/lib/openssl-tpm2.cnf TPM2OPENSSL_TCTI=device:/dev/tpmrm0
+  export KRB5_CONFIG=$OTR_KRUN/krb5-signin.conf OPENSSL_CONF=$OTR/lib/openssl-tpm2.cnf TPM2OPENSSL_TCTI=device:$SIGNIN_TPM
   [ -d "$SIGNIN_KRB/lib" ] && export LD_LIBRARY_PATH=$SIGNIN_KRB/lib
   return 0; }
 

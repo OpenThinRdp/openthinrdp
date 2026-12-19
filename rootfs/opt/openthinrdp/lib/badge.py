@@ -74,10 +74,14 @@ def main():
                     continue
                 try:
                     fd = os.open(p, os.O_RDONLY | os.O_NONBLOCK)
-                    fcntl.ioctl(fd, EVIOCGRAB, 1)
-                    open_[p] = (fd, [])
                 except OSError:
-                    pass
+                    continue
+                try:
+                    fcntl.ioctl(fd, EVIOCGRAB, 1)
+                except OSError:
+                    os.close(fd)      # taken by another program: tried again at the next look
+                    continue
+                open_[p] = (fd, [])
         if not open_:
             time.sleep(5)
             continue

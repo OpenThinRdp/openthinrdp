@@ -37,11 +37,17 @@ cp $OTR_CONF /tmp/signin.conf.save
 printf 'SIGNIN=pin\nSIGNIN_DESKTOP=station\nDEFAULT_USER=PESA-1\n' > $OTR_CONF
 
 ok "sign-in key: without a TPM 2.0 nothing is enrolled and nothing found (7), status says so" '[ "$($SK status | head -1)" = tpm=no ] && { echo 1234 | $SK enroll p1 password PESA-1 >/dev/null 2>&1; [ $? = 7 ]; } && { echo 1234 | $SK find >/dev/null 2>&1; [ $? = 7 ]; }'
-ok "sign-in key: an id is letters and digits, a user a user name, a secret 4 to 128 printable characters" '{ echo 1234 | skey enroll ../x password u >/dev/null 2>&1; [ $? = 2 ]; } && { echo 1234 | skey enroll p1 password "a b" >/dev/null 2>&1; [ $? = 2 ]; } && { printf "123\npw\n" | skey enroll p1 password u >/dev/null 2>&1; [ $? = 2 ]; } && { echo 1234 | skey enroll p1 other u >/dev/null 2>&1; [ $? = 2 ]; } && [ ! -d $SDIR/p/p1 ]'
+ok "sign-in key: an id is letters and digits, a user a user name, a secret a PIN, a badge (digits, lower case letters) or badge+PIN" '{ echo 1234 | skey enroll ../x password u >/dev/null 2>&1; [ $? = 2 ]; } && { echo 1234 | skey enroll p1 password "a b" >/dev/null 2>&1; [ $? = 2 ]; } && { printf "123\npw\n" | skey enroll p1 password u >/dev/null 2>&1; [ $? = 2 ]; } && { echo 1234 | skey enroll p1 other u >/dev/null 2>&1; [ $? = 2 ]; } && ( for b in 04A1B2C3 "04a1 b2" "04a1b2+12ab" "04a1b2+123" "#1234" ""; do printf "%s\npw\n" "$b" | skey enroll p1 password u >/dev/null 2>&1; [ $? = 2 ] || exit 1; done ) && [ ! -d $SDIR/p/p1 ]'
 printf '4826\nPassword.Pesa1\n' | skey enroll mario password PESA-1 > /tmp/en1.out 2>&1; EN1=$?
 printf '7731\nPassword.Pesa1\n' | skey enroll anna password PESA-1 > /tmp/en2.out 2>&1; EN2=$?
 printf '4826\nAltra\n' | skey enroll luca password PESA-1 > /tmp/en3.out 2>&1; EN3=$?
 ok "sign-in key: two people enrolled for the station, their passwords sealed; a third with the same PIN refused (8)" '[ $EN1 = 0 ] && [ $EN2 = 0 ] && [ $EN3 = 8 ] && [ ! -d $SDIR/p/luca ] && skey status | grep -qx "person=mario password PESA-1 .*" && skey status | grep -qx "person=anna password PESA-1 .*"'
+# a person waiting for the certificate (a folder .new): another with the same secret refused, the person herself enrolled again
+cp -r $SDIR/p/anna $SDIR/p/zeta.new; printf '7731\nAltra\n' | skey enroll luca password PESA-1 >/dev/null 2>&1; EP1=$?; rm -rf $SDIR/p/zeta.new
+cp -r $SDIR/p/anna $SDIR/p/anna.new; printf '7731\nPassword.Pesa1\n' | skey enroll anna password PESA-1 >/dev/null 2>&1; EP2=$?
+printf 'SIGNIN=badge-pin\n' > $OTR_CONF; printf '04a1b2c3+2468\nPw\n' | skey enroll bea password PESA-1 >/dev/null 2>&1; EP3=$?; skey forget bea
+printf 'SIGNIN=pin\nSIGNIN_DESKTOP=station\nDEFAULT_USER=PESA-1\n' > $OTR_CONF
+ok "sign-in key: the same secret as a person waiting for the certificate is refused; a person enrolled again is not refused by her own last try; badge+PIN taken" '[ $EP1 = 8 ] && [ ! -d $SDIR/p/luca ] && [ $EP2 = 0 ] && [ ! -d $SDIR/p/anna.new ] && [ -d $SDIR/p/anna ] && [ $EP3 = 0 ]'
 ok "sign-in key: the fingerprint key, the fingerprints, the users and the sealed passwords are root s alone; the folders listed for the kiosk" '[ "$(stat -c %a $SDIR/fp.priv)" = 600 ] && [ "$(stat -c %a $SDIR/p/mario/tag)" = 600 ] && [ "$(stat -c %a $SDIR/p/mario/user)" = 600 ] && [ "$(stat -c %a $SDIR/p/mario/pw.priv)" = 600 ] && [ "$(stat -c %a $SDIR/p/mario)" = 755 ] && [ "$(stat -c %a $SDIR/p)" = 755 ]'
 ok "sign-in key: the secret is in no file, not even its hash; what the TPM gets is its authorization (32 characters)" '! grep -rq 4826 $SDIR && ! grep -rq "$(printf 4826 | sha256sum | cut -c1-64)" $SDIR && [ "$(head -1 $SDIR/p/mario/pw.priv | tr -d "\n" | wc -c)" = 32 ]'
 F1=$(echo 7731 | skey find PESA-1); FR1=$?
@@ -55,12 +61,15 @@ echo "19 0" > /var/lib/openthinrdp/signin-fails; echo 0000 | skey find >/dev/nul
 ok "sign-in key: at 20 wrong in a row the device takes no more PINs (5), the right one neither, until the manager unblocks it" '[ $B20 = 5 ] && [ $B21 = 5 ] && skey status | grep -qx blocked=yes && grep -q "20 wrong in a row, this device takes no more" /var/log/openthinrdp/events.log'
 echo whatever | skey unlock >/dev/null 2>&1; UL=$?; echo 4826 | skey find > /tmp/ul.out 2>&1; UF=$?
 ok "sign-in key: unlock brings the count back to zero; the right PIN works again and a success clears the count" '[ $UL = 0 ] && [ $UF = 0 ] && [ "$(head -1 /tmp/ul.out)" = "password mario PESA-1" ] && [ ! -e /var/lib/openthinrdp/signin-fails ]'
-: > $TS/pcrbad; echo 4826 | skey find >/dev/null 2>&1; PB=$?; rm -f $TS/pcrbad
-ok "sign-in key: when the TPM makes no fingerprint (another start: PCR 7 changed) nothing is found and nothing counted (6)" '[ $PB = 6 ] && [ ! -e /var/lib/openthinrdp/signin-fails ]'
+FPOK=$(skey status | grep ^fp=)
+: > $TS/pcrbad; echo 4826 | skey find >/dev/null 2>&1; PB=$?; FPB=$(skey status | grep ^fp=); printf '9999\npw\n' | skey enroll eva password PESA-1 > /tmp/pb.out 2>&1; PBE=$?; rm -f $TS/pcrbad
+ok "sign-in key: when the TPM makes no fingerprint (another start: PCR 7 changed) nothing is found and nothing counted (6); status says fp=broken, enroll asks for forget all" '[ $PB = 6 ] && [ ! -e /var/lib/openthinrdp/signin-fails ] && [ "$FPOK" = fp=ok ] && [ "$FPB" = fp=broken ] && [ $PBE = 6 ] && grep -q "forget all, then enrol everybody again" /tmp/pb.out && [ ! -d $SDIR/p/eva ] && grep -q "fingerprint key answers no more on this start" /var/log/openthinrdp/events.log'
 echo short | skey lockout >/dev/null 2>&1; LS=$?; echo 0123456789abcdef0123 | skey lockout >/dev/null 2>&1; LO=$?
 ok "sign-in key: the lockout of the TPM gets the password of the manager (16 characters at least) and its limits above ours" '[ $LS = 2 ] && [ $LO = 0 ] && [ "$(cat $TS/lockout)" = 0123456789abcdef0123 ] && [ "$(cat $TS/da)" = "32 7200" ] && skey status | grep -qx lockout=ours'
-echo wrongpassword123456 | skey unlock >/dev/null 2>&1; UW=$?; echo 0123456789abcdef0123 | skey unlock >/dev/null 2>&1; UR=$?
-ok "sign-in key: unlocking the TPM needs that password" '[ $UW = 6 ] && [ $UR = 0 ] && [ "$(cat $TS/da)" = cleared ]'
+echo "3 0" > /var/lib/openthinrdp/signin-fails; echo - | skey unlock >/dev/null 2>&1; UN=$?; UNDA=$(cat $TS/da); UNF=$([ -e /var/lib/openthinrdp/signin-fails ] && echo kept || echo cleared)
+echo "3 0" > /var/lib/openthinrdp/signin-fails; echo wrongpassword123456 | skey unlock >/dev/null 2>&1; UW=$?; UWF=$([ -e /var/lib/openthinrdp/signin-fails ] && echo kept || echo cleared)
+echo 0123456789abcdef0123 | skey unlock >/dev/null 2>&1; UR=$?
+ok "sign-in key: unlocking the TPM needs that password; without one (- or empty) the TPM is not tried, and the count of the device goes back to zero in any case" '[ $UN = 0 ] && [ "$UNDA" = "32 7200" ] && [ $UNF = cleared ] && [ $UW = 6 ] && [ $UWF = cleared ] && [ $UR = 0 ] && [ "$(cat $TS/da)" = cleared ]'
 rm -f $SDIR/lockout; LF=$(skey status | grep ^lockout=)
 ok "sign-in key: a lockout password set by another system is said (foreign), and no new one taken over it" '[ "$LF" = lockout=foreign ] && { echo 0123456789abcdef0123 | skey lockout >/dev/null 2>&1; [ $? = 7 ]; }'
 rm -f $TS/lockout $TS/da
@@ -80,7 +89,10 @@ skey install cert1 < /tmp/c1.pem >/dev/null 2>&1; CI2=$?
 ok "sign-in key: a person waiting for the certificate is not listed; only the certificate of the request is installed, readable by the kiosk" '[ $HALF = 0 ] && [ $CI1 = 2 ] && [ $CI2 = 0 ] && [ -s $SDIR/p/cert1/cert.pem ] && [ "$(stat -c %a $SDIR/p/cert1/cert.pem)" = 644 ] && skey status | grep -q "^person=cert1 cert PESA-1 "'
 RS=$(sed -n '/^  SST=\$("\$OTR\/signin-key.sh" status/,/^  echo "SIGNIN_PEOPLE=/p' $OTR/lib/report-status.sh)
 ( export OTR_TPM_DEV=/dev/null OTR_TPM_SYS=$TS/sys PATH=$TS/bin:$PATH; eval "$RS" ) > /tmp/rs.out 2>&1
-ok "report: the sign-in of the device for the manager: the TPM, its lockout, the wrong ones, blocked, who is enrolled (id, kind, user only)" '[ "$(echo "$RS" | wc -l)" = 3 ] && grep -qx SIGNIN_TPM=yes /tmp/rs.out && grep -qx SIGNIN_LOCKOUT=open /tmp/rs.out && grep -qx SIGNIN_FAILS=0 /tmp/rs.out && grep -qx SIGNIN_BLOCKED=no /tmp/rs.out && grep -qx "SIGNIN_PEOPLE=cert1:cert:PESA-1 mario:password:PESA-1 rossi:password:ROSSI" /tmp/rs.out && ! grep -q "4826\|deadbeef" /tmp/rs.out'
+ok "report: the sign-in of the device for the manager: the TPM, its lockout, the fingerprint key, the wrong ones, blocked, who is enrolled (id, kind, user only)" '[ "$(echo "$RS" | wc -l)" = 3 ] && grep -qx SIGNIN_TPM=yes /tmp/rs.out && grep -qx SIGNIN_FP=ok /tmp/rs.out && grep -qx SIGNIN_LOCKOUT=open /tmp/rs.out && grep -qx SIGNIN_FAILS=0 /tmp/rs.out && grep -qx SIGNIN_BLOCKED=no /tmp/rs.out && grep -qx "SIGNIN_PEOPLE=cert1:cert:PESA-1 mario:password:PESA-1 rossi:password:ROSSI" /tmp/rs.out && ! grep -q "4826\|deadbeef" /tmp/rs.out'
+cp -a $SDIR /tmp/signin.keep; skey forget all; FA=$(skey status | grep ^fp=); printf '4826\nPassword.Pesa1\n' | skey enroll mario password PESA-1 >/dev/null 2>&1; FAE=$?
+ok "sign-in key: forget all takes everybody away with the fingerprint key; the next enrolment makes a new one" '[ "$FA" = fp=none ] && [ $FAE = 0 ] && skey status | grep -qx fp=ok && [ "$(skey status | grep -c ^person=)" = 1 ] && grep -q "every person and the fingerprint key removed" /var/log/openthinrdp/events.log'
+rm -rf $SDIR; mv /tmp/signin.keep $SDIR
 ok "sign-in key: the key is made by the TPM, its authorization read on stdin, never the secret, never an argument" '! grep -q "user-auth:" $SK && grep -qF "python3 \"\$OTR/lib/signin-keygen.py\" \"\$SD/p/\$id.new/key.tss\" < \"\$W/auth\"" $SK && { echo 1234 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss >/dev/null 2>&1; [ $? != 0 ]; } && [ ! -s /tmp/k.tss ] && grep -qF "(b\"parent\", b\"0x4000000B\")" $OTR/lib/signin-keygen.py'
 ok "sign-in key: the kiosk may only ask whose secret it is (sudo signin-key.sh find), the rest is the manager s (root over SSH)" 'grep -qF ", /opt/openthinrdp/signin-key.sh find, /opt/openthinrdp/signin-key.sh find *," /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "signin-key.sh (status|enroll|install|forget|lockout|unlock)" /src/rootfs/etc/sudoers.d/openthinrdp && grep -qx "getent group tss >/dev/null && usermod -aG tss kiosk" /src/image/lb/hook.chroot && grep -qF "usermod -aG tss \"\$OTR_KIOSK_USER\"" $OTR/boot.sh'
 ok "sign-in settings: password by default, the Windows password as a way out off; the values (anything but on is off), the minutes, the NetBIOS name and the domain controllers checked; kept for the management folder" '[ "$(cfg SIGNIN)" != x ] && grep -q "^SIGNIN=password$" $OTR_DEFAULTS && grep -q "^SIGNIN_PASSWORD=off$" $OTR_DEFAULTS && grep -q "^SIGNIN_DESKTOP=station$" $OTR_DEFAULTS && check x "$(printf "SIGNIN=badge-pin\nSIGNIN_PASSWORD=on\nSIGNIN_DESKTOP=personal\nSIGNIN_LOCK=15\nSIGNIN_KDCS=dc1.example.test dc2.example.test\nSIGNIN_NETBIOS=EXAMPLE\nBADGE_READER=ffff:0035")" && [ "$(printf "SIGNIN_PASSWORD=maybe\n" > $T; $OTR/save-config.sh $T --print 2>/dev/null | grep "^SIGNIN_PASSWORD=")" = SIGNIN_PASSWORD=off ] && ! check x "SIGNIN_LOCK=999" && ! check x "SIGNIN_NETBIOS=ABCDEFGHIJKLMNOP" && ! check x "SIGNIN_KDCS=dc1.example.test bad/name" && ! check x "BADGE_READER=nope" && grep -q "^&fixed SIGNIN SIGNIN_PASSWORD SIGNIN_DESKTOP SIGNIN_LOCK SIGNIN_KDCS SIGNIN_NETBIOS BADGE_READER$" $OTR/settings.schema'
@@ -91,12 +103,15 @@ ok "sign-in settings: password by default, the Windows password as a way out off
   ui(){ printf '%s\n' "$@" > /tmp/ui.args; return 0; }
   # SIGNIN off, or nobody enrolled: the password as always
   printf 'SIGNIN=password\n' > $OTR_CONF; cfg_load; signin_ui; echo "[$SIGNIN_UI]" > /tmp/ui.off
-  # (the container has no TPM: its device stood in for in signin_ui)
-  eval "$(declare -f signin_ui | sed 's#-c /dev/tpmrm0#-c /dev/null#')"
+  # (the container has no TPM: its device stood in for)
+  SIGNIN_TPM=/dev/null
   printf 'SIGNIN=pin\nDEFAULT_USER=PESA-1\n' > $OTR_CONF; cfg_load
-  mv $SDIR/p /tmp/p.away; signin_ui; echo "[$SIGNIN_UI]" > /tmp/ui.nobody; mv /tmp/p.away $SDIR/p
+  mv $SDIR/p /tmp/p.away; signin_ui; echo "[$SIGNIN_UI]" > /tmp/ui.nobody
+  # only a person waiting for the certificate: nobody can sign in yet
+  mkdir -p $SDIR/p/wait.new; : > $SDIR/p/wait.new/user; signin_ui; echo "[$SIGNIN_UI]" > /tmp/ui.waiting; rm -rf $SDIR/p; mv /tmp/p.away $SDIR/p
   signin_ui; echo "[$SIGNIN_UI] $SIGNIN_FIXED" > /tmp/ui.pin
   printf 'SIGNIN=badge\nSIGNIN_DESKTOP=personal\n' > $OTR_CONF; cfg_load; signin_ui; echo "[$SIGNIN_UI] $SIGNIN_FIXED" > /tmp/ui.badge
+  SIGNIN_TPM=/dev/tpmrm0
   # signin_find through sudo (stood in for: the answer of signin-key.sh find)
   sudo(){ if [ "$3" = find ]; then cat > /tmp/sf.in; printf "$SF_OUT"; return $SF_RC; fi; command sudo "$@"; }
   U=x P=y SF_OUT='password mario PESA-1\nPassword.Pesa1\n' SF_RC=0; signin_find x 4826 && echo "$SIGNIN_KIND|$SIGNIN_ID|$U|$P" > /tmp/sf.ok; cp /tmp/sf.in /tmp/sf.in1
@@ -120,7 +135,7 @@ ok "sign-in settings: password by default, the Windows password as a way out off
   SIGNIN_KIND=""; ( connect u1 secret rdbroker.example.test ); cp /tmp/frdp.args /tmp/frdp.pw; cp /tmp/frdp.env /tmp/frdp.pwenv
   rm -rf /etc/openthinrdp/ca /tmp/ca.key
 )
-ok "kiosk: the PIN or the badge only with SIGNIN set, a TPM and somebody enrolled; the station fixes its user, a personal desktop does not" '[ "$(cat /tmp/ui.off)" = "[]" ] && [ "$(cat /tmp/ui.nobody)" = "[]" ] && [ "$(cat /tmp/ui.pin)" = "[pin] 1" ] && [ "$(cat /tmp/ui.badge)" = "[badge] 0" ]'
+ok "kiosk: the PIN or the badge only with SIGNIN set, a TPM and somebody enrolled; the station fixes its user, a personal desktop does not" '[ "$(cat /tmp/ui.off)" = "[]" ] && [ "$(cat /tmp/ui.nobody)" = "[]" ] && [ "$(cat /tmp/ui.waiting)" = "[]" ] && [ "$(cat /tmp/ui.pin)" = "[pin] 1" ] && [ "$(cat /tmp/ui.badge)" = "[badge] 0" ]'
 ok "kiosk: whose secret it is comes from signin-key.sh find (the secret on stdin): kind, person, user, credential" '[ "$(cat /tmp/sf.ok)" = "password|mario|PESA-1|Password.Pesa1" ] && [ "$(cat /tmp/sf.in1)" = 4826 ]'
 ok "kiosk: a wrong PIN, a wait (said in minutes), a device blocked: each said, back to the sign-in" '[ "$(cat /tmp/sf.wait)" = "rc=1 1" ] && grep -qx blocked /tmp/sf.blocked && grep -qx wrong /tmp/sf.wrong'
 ok "kiosk: a sign-in with a certificate needs the authority of the site on the device" 'grep -qx refused /tmp/sk.noca'
@@ -140,6 +155,13 @@ ok "kiosk: a session left for a badge or for nobody at the device goes back to t
 )
 ok "kiosk: a badge shown during the session ends it here and signs in next; nobody at the device for SIGNIN_LOCK minutes ends it too" 'grep -qx left /tmp/lv.badge && grep -qx stays /tmp/lv.early && grep -qx left /tmp/lv.idle && grep -qx "idle 10" /tmp/lv.why && [ "$(grep -c "kill -TERM 4242" /tmp/lv.kill)" = 2 ]'
 ok "badge reader and sign-in screen: Python that compiles; the readers taken for the kiosk (EVIOCGRAB), the badge number never typed into Windows" 'python3 -m py_compile $OTR/lib/badge.py && python3 -m py_compile $OTR/ui.py && grep -q "EVIOCGRAB = 0x40044590" $OTR/lib/badge.py && grep -q ".--user-fixed., action=.store_true." $OTR/ui.py && grep -q "send(badge_code + .+. + ep.get_text()" $OTR/ui.py'
+# badge-pin: the note of the badge is changed when the badge is read (0.4.7 beta: a name taken again further down made it
+# a box of the screen, and the PIN field never came); a reader another program holds is let go, not kept open
+ok "sign-in screen: the note of the badge has a name of its own; the badge read as signin-key.sh takes it; a reader that cannot be taken is closed" '[ "$(grep -c "^badge_label = " $OTR/ui.py)" = 1 ] && ! grep -q "^bl = label" $OTR/ui.py && grep -q "badge_label.set_text(" $OTR/ui.py && grep -qF "re.fullmatch(r'"'"'[0-9a-z]{4,64}'"'"', c)" $OTR/ui.py && grep -B3 "taken by another program" $OTR/lib/badge.py | grep -q "fcntl.ioctl(fd, EVIOCGRAB, 1)" && grep -q "os.close(fd)      # taken by another program" $OTR/lib/badge.py'
+# the user the kiosk asks signin-key.sh for: the station's, the one typed with a PIN, nobody with a badge on a personal desktop
+SUB=$(sed -n '/^      if \[ "\$SIGNIN_FIXED" = 1 \]; then cfgv U DEFAULT_USER$/,/^      elif/p' $KSH)
+subu(){ ( SIGNIN_UI=$1 SIGNIN_FIXED=$2 U=typed; cfgv(){ printf -v "$1" '%s' STATION; }; eval "$SUB"; echo "$U" ); }
+ok "kiosk: the user asked for a PIN or a badge: the station s always, the one typed with a PIN, nobody with a badge on a personal desktop" '[ "$(echo "$SUB" | wc -l)" = 2 ] && [ "$(subu pin 1)" = STATION ] && [ "$(subu badge 1)" = STATION ] && [ "$(subu pin 0)" = typed ] && [ "$(subu badge 0)" = "" ] && [ "$(subu badge-pin 0)" = "" ]'
 # SIGNIN_PASSWORD: the block of the sign-in screen that offers the Windows password instead, for one sign-in
 PWB=$(sed -n '/^    OTHERL=""$/,/^    fi$/p' $KSH)
 pwcase(){ ( SIGNIN_UI=$1; SIGNIN_FIXED=1; PWASK=$3; L_SPIN_INSTEAD=back; L_SPASSWORD_INSTEAD=pw
@@ -147,5 +169,5 @@ pwcase(){ ( SIGNIN_UI=$1; SIGNIN_FIXED=1; PWASK=$3; L_SPIN_INSTEAD=back; L_SPASS
 ok "sign-in screen: SIGNIN_PASSWORD offers the Windows password for one sign-in (said in the access log) and back; off, only the PIN or the badge" '[ "$(echo "$PWB" | wc -l)" -ge 6 ] && [ "$(pwcase pin off 1)" = "pin|1||0" ] && [ "$(pwcase badge on 0)" = "badge|1|pw|0" ] && [ "$(pwcase pin on 1)" = "|0|back|1" ] && [ "$(pwcase "" on 1)" = "|1||1" ] && grep -qF "3|4|5|6|7|8|9|10|11|143" $KSH && grep -qx "      PWASK=\$((1 - PWASK))" $KSH && grep -qF "ev \"sign-in with a PIN or a badge: the Windows password asked instead" $KSH && grep -A3 "^    U=\${OUT%%|\*}" $KSH | grep -qx "    PWASK=0" && grep -qF "leave(11, " $OTR/ui.py && grep -qx "SIGNIN_PASSWORD=off" $OTR/defaults.conf'
 ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qx "bash /inside-krb5.sh" /src/image/freerdp/inside-debs.sh && grep -qF "inside-krb5.sh\":/inside-krb5.sh:ro" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh && grep -q "for p in openthinrdp-krb5 tpm2-openssl; do" /src/image/lb/inside.sh && grep -qx "tpm2-tools" /src/image/lb/packages.list && grep -q "case TPM2_RH_ENDORSEMENT:" /src/image/freerdp/tpm2-openssl-endorsement-parent.patch'
 ok "OpenSSL for the TPM keeps everything else on the default provider" 'grep -qx "default_properties = ?provider=default" $OTR/lib/openssl-tpm2.cnf && [ "$(grep -c "^activate = 1" $OTR/lib/openssl-tpm2.cnf)" = 2 ] && OPENSSL_CONF=$OTR/lib/openssl-tpm2.cnf openssl dgst -sha256 /etc/hostname >/dev/null 2>&1'
-rm -rf $SDIR /var/lib/openthinrdp/signin-fails $TS /tmp/c1.* /tmp/c2.* /tmp/frdp.* /tmp/sf.* /tmp/ui.* /tmp/lv.* /tmp/rs.out /tmp/sk.* /tmp/en*.out /tmp/w*.out /tmp/ul.out
+rm -rf $SDIR /var/lib/openthinrdp/signin-fails $TS /tmp/c1.* /tmp/c2.* /tmp/frdp.* /tmp/sf.* /tmp/ui.* /tmp/lv.* /tmp/rs.out /tmp/sk.* /tmp/en*.out /tmp/w*.out /tmp/ul.out /tmp/pb.out
 cp /tmp/signin.conf.save $OTR_CONF; cfg_load

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Signing in with a PIN or a badge (SIGNIN=pin, badge, badge+pin): what the person types or shows, the "secret", opens a
+# Signing in with a PIN or a badge (SIGNIN=pin, badge, badge-pin): what the person types or shows, the "secret", opens a
 # credential kept in the TPM 2.0 of this device for the Windows user it is meant for. The manager enrols every person on
 # every device where they may sign in (over SSH, as root); the kiosk only asks (sudo, "find").
 #
@@ -13,22 +13,35 @@
 # Whose secret is it: a fingerprint of it (HMAC) made by a key that lives in the TPM and works only while the device
 # started as it always does (PCR 7, the state of Secure Boot): another system started from a stick, or the disk read
 # elsewhere, cannot make it. The fingerprint finds the person; their key is tried once. A secret that matches nobody
-# never reaches the keys: the TPM counts nothing, this script does (below).
+# never reaches the keys: the TPM counts nothing, this script does (below). When the start changes for good (Secure Boot
+# switched, its keys or its list of revoked ones updated) the key answers no more: status says fp=broken, and the manager
+# takes everybody away with the key ("forget all") and enrols them again under a new one.
+#
+# The secret, one rule for the manager and the device: a PIN is 4 to 12 digits; a badge 4 to 64 digits and lower case
+# letters, as lib/badge.py reads it (a reader types as a US keyboard, its letters without Shift); with SIGNIN=badge-pin
+# the badge, a + and the PIN.
 #
 # The wrong secrets of this device in a row (whatever the person): from 5 on a wait of 1 minute that doubles at every
 # new one, at 20 the device stops taking secrets until the manager unblocks it ("unlock"). The TPM keeps its own
 # limit below that: the manager gives its lockout a password of its own ("lockout"), so nobody on the device can clear
 # its counter.
 #
-#   signin-key.sh status                 tpm=yes|no|foreign, lockout=ours|open|foreign, fails=N, wait=S, blocked=yes|no,
-#                                        then one line per person: person=ID KIND USER ENROLLED-AT
+#   signin-key.sh status                 tpm=yes|no|foreign, lockout=ours|open|foreign, fp=none|ok|broken|unknown (the
+#                                        fingerprint key: none made yet, it answers, refused on this start, the TPM did
+#                                        not answer now), fails=N, wait=S, blocked=yes|no, then one line per person:
+#                                        person=ID KIND USER ENROLLED-AT
 #   signin-key.sh enroll ID KIND USER    stdin: the secret; for KIND=password a second line, the Windows password.
 #                                        cert: a key made in the TPM and its certificate request (PEM) on stdout;
 #                                        password: sealed at once
 #   signin-key.sh install ID             stdin: the certificate (PEM) issued for the request of "enroll ID cert"
-#   signin-key.sh forget ID|all          the credentials of a person, or of everybody, go
+#   signin-key.sh forget ID|all          the credentials of a person go; all: of everybody, and the fingerprint key with
+#                                        them (fp=broken: the next enrolment makes a new one)
 #   signin-key.sh lockout                stdin: a password for the lockout of the TPM, given while it has none
-#   signin-key.sh unlock                 stdin: that password. The counters of the TPM and of this script back to zero
+#   signin-key.sh unlock                 the counter of this script back to zero; stdin: the password of the lockout,
+#                                        which brings the counter of the TPM back to zero too, or an empty line when the
+#                                        manager has none (anything shorter than a lockout password is not tried: a
+#                                        wrong one locks the lockout of the TPM for a day). 6 = the TPM refused it (the
+#                                        counter of this script is back to zero all the same)
 #   signin-key.sh find [USER]            (the kiosk) stdin: the secret. Exit 0 and on stdout "KIND ID USER" then the
 #                                        credential (the PIN of the key, or the password); 3 nobody's (counted);
 #                                        4 wait, the seconds on stdout; 5 blocked; 6 the TPM failed; 7 not on this device
@@ -52,8 +65,8 @@ W=""; work(){ W=$(mktemp -d /run/signin.XXXXXX) && chmod 700 "$W" && trap 'rm -r
 line(){ local l; IFS= read -r l || true; printf '%s' "${l%$'\r'}"; }
 valid_id(){ [[ $1 =~ ^[a-z0-9]{1,32}$ ]]; }
 valid_user(){ [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._@\\-]{0,103}$ ]]; }
-# a secret: printable, 4 to 128 characters (a PIN of digits, the number of a badge, or "badge+PIN")
-valid_secret(){ [ ${#1} -ge 4 ] && [ ${#1} -le 128 ] && [[ $1 != *[$'\001'-$'\011\013'-$'\037\177']* ]]; }
+# a secret: a PIN, a badge, or the badge + the PIN (above)
+valid_secret(){ [[ $1 =~ ^[0-9a-z]{4,64}(\+[0-9]{4,12})?$ ]]; }
 # the authorization of the credentials: never the secret itself (Windows gets it as the PIN of the smart card), 32
 # characters of its SHA-256, the most a TPM takes
 auth_of(){ printf 'openthinrdp-signin\n%s' "$1" | sha256sum | cut -c1-32 | tr -d '\n'; }
@@ -76,8 +89,8 @@ fp_make(){ local b
   echo "$b" > "$SD/fp.bank.new"
   mv -f "$SD/fp.pub.new" "$SD/fp.pub"; mv -f "$SD/fp.priv.new" "$SD/fp.priv"; mv -f "$SD/fp.bank.new" "$SD/fp.bank"
   ev "sign-in with a PIN or a badge: fingerprint key made in the TPM (PCR 7, $b)"; }
-# fingerprint SECRET: its HMAC, in hex. 1 = the TPM did not make it (PCR 7 changed: the start is not the usual one, or
-# Secure Boot was switched; or the TPM failed)
+# fingerprint SECRET: its HMAC, in hex. 1 = the TPM failed; 2 = it refused (TPM_RC_POLICY_FAIL, 0x99d: PCR 7 is not the
+# one of the key, the start is not the usual one or changed for good)
 fingerprint(){ local b r=0
   read -r b < "$SD/fp.bank" 2>/dev/null; [ -n "$b" ] || return 1
   tpm2_load -Q -C "$W/prim.ctx" -u "$SD/fp.pub" -r "$SD/fp.priv" -c "$W/fp.ctx" 2>>"$W/err" || return 1
@@ -86,7 +99,14 @@ fingerprint(){ local b r=0
     printf 'tag\n%s' "$1" | tpm2_hmac -Q -c "$W/fp.ctx" -p "session:$W/s.ctx" -g sha256 -o "$W/tag" 2>>"$W/err" || r=1
   else r=1; fi
   tpm2_flushcontext "$W/s.ctx" 2>/dev/null
+  [ $r = 1 ] && grep -qi '0x99d' "$W/err" && r=2
   [ $r = 0 ] && hex < "$W/tag"; return $r; }
+# the fingerprint key as status says it: none, ok, broken (refused on this start), unknown (the TPM did not answer)
+fp_state(){ local r=0
+  [ -s "$SD/fp.priv" ] || { echo none; return; }
+  tpm_ok && work && primary || { echo unknown; return; }
+  fingerprint probe >/dev/null || r=$?
+  case $r in 0) echo ok ;; 2) echo broken ;; *) echo unknown ;; esac; }
 
 # the count of wrong secrets: "N UNTIL" (the time the wait ends); fails_add counts one more, FW = the wait it brings
 fails_read(){ FN=0 FU=0; { read -r FN FU < "$FAILS"; } 2>/dev/null
@@ -116,6 +136,7 @@ case "${1-}" in
     if [ -f "$SD/lockout" ] && lockout_set; then echo lockout=ours
     elif lockout_set; then echo lockout=foreign
     else echo lockout=open; fi
+    echo "fp=$(fp_state)"
     fails_read; now=$(date +%s); w=$((FU > now ? FU - now : 0))
     echo "fails=$FN"; echo "wait=$w"; [ "$FN" -ge $MAXBLOCK ] && echo blocked=yes || echo blocked=no
     people | sed 's/^/person=/' ;;
@@ -130,9 +151,12 @@ case "${1-}" in
     primary || { cat "$W/err" >&2; exit 6; }
     install -d -m 755 "$SD"
     [ -s "$SD/fp.priv" ] || fp_make || { cat "$W/err" >&2; exit 6; }
-    tag=$(fingerprint "$s") || { cat "$W/err" >&2; exit 6; }
-    # another person of this device with the same secret: the fingerprint would not tell them apart
-    for d in "$SD"/p/*/; do [ -s "$d/tag" ] && [ "$(basename "$d")" != "$id" ] && [ "$(cat "$d/tag")" = "$tag" ] \
+    tag=$(fingerprint "$s"); r=$?
+    [ $r = 2 ] && { echo "the fingerprint key of this device answers no more on this start (PCR 7 changed: Secure Boot or its keys): forget all, then enrol everybody again" >&2; exit 6; }
+    [ $r = 0 ] || { cat "$W/err" >&2; exit 6; }
+    # another person of this device with the same secret, enrolled or waiting for the certificate: the fingerprint would
+    # not tell them apart. The person's own folders are made again (a new enrolment, or one tried again)
+    for d in "$SD"/p/*/; do b=$(basename "$d"); [ "${b%.new}" != "$id" ] && [ -s "$d/tag" ] && [ "$(cat "$d/tag")" = "$tag" ] \
       && { echo "another person of this device has the same secret" >&2; exit 8; }; done
     person_new "$id"
     if [ "$kind" = password ]; then
@@ -165,7 +189,8 @@ case "${1-}" in
     ev "sign-in with a PIN or a badge: certificate of $id installed (valid until $(openssl x509 -in "$SD/p/$id/cert.pem" -noout -enddate | cut -d= -f2))" ;;
 
   forget)
-    if [ "${2-}" = all ]; then [ -d "$SD/p" ] || exit 0; rm -rf "$SD/p"; ev "sign-in with a PIN or a badge: every person removed from this device"
+    if [ "${2-}" = all ]; then [ -d "$SD/p" ] || [ -e "$SD/fp.priv" ] || exit 0
+      rm -rf "$SD/p" "$SD"/fp.*; ev "sign-in with a PIN or a badge: every person and the fingerprint key removed from this device"
     else valid_id "${2-}" || exit 2; [ -d "$SD/p/$2" ] || [ -d "$SD/p/$2.new" ] || exit 0
       rm -rf "$SD/p/$2" "$SD/p/$2.new"; ev "sign-in with a PIN or a badge: $2 removed from this device"; fi ;;
 
@@ -184,11 +209,11 @@ case "${1-}" in
     ev "sign-in with a PIN or a badge: the lockout of the TPM has the password of the manager" ;;
 
   unlock)
+    rm -f "$FAILS"; ev "sign-in with a PIN or a badge: unblocked by the manager"
     work; ( umask 077; line > "$W/la" )
-    if tpm_ok && [ -f "$SD/lockout" ] && lockout_set; then
-      tpm2_dictionarylockout -Q -c -p "file:$W/la" 2>"$W/err" || { cat "$W/err" >&2; exit 6; }
-    fi
-    rm -f "$FAILS"; ev "sign-in with a PIN or a badge: unblocked by the manager" ;;
+    [ "$(wc -c < "$W/la")" -ge 16 ] && tpm_ok && [ -f "$SD/lockout" ] && lockout_set || exit 0
+    tpm2_dictionarylockout -Q -c -p "file:$W/la" 2>"$W/err" || { cat "$W/err" >&2; exit 6; }
+    ev "sign-in with a PIN or a badge: the counter of the TPM back to zero" ;;
 
   find)
     [ "$(id -u)" = 0 ] || exit 2
@@ -202,7 +227,10 @@ case "${1-}" in
     [ "$FU" -gt "$now" ] && { echo $((FU - now)); exit 4; }
     work; s=$(line); valid_secret "$s" || s=""
     primary || { ev "sign-in with a PIN or a badge: the TPM did not answer ($(head -c 200 "$W/err" | tr '\n' ' '))"; exit 6; }
-    tag=""; [ -n "$s" ] && { tag=$(fingerprint "$s") || { ev "sign-in with a PIN or a badge: no fingerprint (the start was not the usual one: PCR 7 changed?) $(head -c 200 "$W/err" | tr '\n' ' ')"; exit 6; }; }
+    tag=""; [ -n "$s" ] && { tag=$(fingerprint "$s") || { r=$?
+      if [ $r = 2 ]; then ev "sign-in with a PIN or a badge: the fingerprint key answers no more on this start (PCR 7 changed: Secure Boot or its keys); the manager enrols everybody again"
+      else ev "sign-in with a PIN or a badge: the TPM made no fingerprint ($(head -c 200 "$W/err" | tr '\n' ' '))"; fi
+      exit 6; }; }
     hit=""
     if [ -n "$tag" ]; then
       while read -r pid kind user _; do

@@ -1,7 +1,7 @@
 # The status of this device (report.sh writes it to $OUT, then copies it to status\<hostname>.txt of the management
 # folder): KEY=value lines for the manager, then the last errors and events. Part of report.sh (moved out of it as it
 # was, 0.4.5): sourced there only, after the address, the adapter and the session of the device are known.
-CAM=$(udevadm info -q property -n /dev/video0 2>/dev/null | awk -F= '/^ID_VENDOR_ID=/{v=$2} /^ID_MODEL_ID=/{m=$2} END{if(v) print v":"m}')
+CAM=$(usb_dev_id /dev/video0)
 MON=$(for c in /sys/class/drm/card*-*; do [ "$(cat "$c/status" 2>/dev/null)" = connected ] && printf '%s %s  ' "$(basename "$c" | cut -d- -f2-)" "$(head -1 "$c/modes")"; done)
 TEMP=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)
 FAILED=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
@@ -99,7 +99,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   # 802.1X on the cable, adapter by adapter: authenticated, failed (why), no authenticator, incomplete, or off
   echo "DOT1X=$("$OTR/dot1x.sh" status 2>/dev/null)"
   # the account of the management folder (never the password): the manager checks what it may write there
-  MA=$(sed -n 's/^username=//p' "$CRED" 2>/dev/null | head -1); MD=$(sed -n 's/^domain=//p' "$CRED" 2>/dev/null | head -1)
+  MA=$(kv username "$CRED"); MD=$(kv domain "$CRED")
   case "$MA" in *\\*|*@*) MD="" ;; esac
   echo "MGMT_ACCOUNT=${MD:+$MD\\}${MA:-none}"
   echo "GROUP=$(cat "$OTR_LIB/central-group-name" 2>/dev/null)"
@@ -144,10 +144,11 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo "WIFI_NETWORKS=$(printf '%s|' "${WP[@]}" | sed 's/|$//; s/|/; /g')"
   SVA=$(cat /sys/class/rtc/rtc0/wakealarm 2>/dev/null)
   echo "NEXT_POWER_ON=$([ -n "$SVA" ] && date -d "@$SVA" '+%a %d/%m %H:%M' || echo none)"
-  # signing in with a PIN or a badge (signin-key.sh status): the TPM, its lockout, the wrong ones in a row, blocked,
-  # and who is enrolled here as ID:KIND:USER (never a secret, never a fingerprint)
+  # signing in with a PIN or a badge (signin-key.sh status): the TPM, its lockout, the fingerprint key (broken: the
+  # manager enrols everybody again), the wrong ones in a row, blocked, and who is enrolled here as ID:KIND:USER (never a
+  # secret, never a fingerprint)
   SST=$("$OTR/signin-key.sh" status 2>/dev/null)
-  for k in tpm lockout fails blocked; do echo "SIGNIN_${k^^}=$(sed -n "s/^$k=//p" <<< "$SST")"; done
+  for k in tpm lockout fp fails blocked; do echo "SIGNIN_${k^^}=$(sed -n "s/^$k=//p" <<< "$SST")"; done
   echo "SIGNIN_PEOPLE=$(sed -n 's/^person=//p' <<< "$SST" | awk '{print $1":"$2":"$3}' | paste -sd' ')"
   # effective settings, for the management tool: CFG_<KEY>=value. Never the Wi-Fi key; the PIN only as
   # "(set)": the folder is readable by many and the hash of a short PIN is reversed in no time
@@ -164,4 +165,6 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   echo
   echo "--- last events"
   tail -n 15 "$OTR_EVENTS" 2>/dev/null
-} > "$OUT"
+} > "$OUT.new"
+# whole, for whoever reads it meanwhile (the settings of the kiosk, the manager over SSH)
+mv -f "$OUT.new" "$OUT"
