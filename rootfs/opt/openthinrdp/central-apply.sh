@@ -80,7 +80,7 @@ if [ -n "$RELEASED" ]; then
 fi
 # from now on the keys of the central files (plus any that could not be released yet) are the managed ones
 { for k in "${!GIVEN[@]}" ${KEEP:-}; do echo "$k"; done; } | sort -u > "$MANAGED"
-[ -f "$COMMON" ] || [ -f "$HOSTF" ] || { echo "no central configuration${RELEASED:+ (released:$RELEASED)}" > "$ST"; exit 0; }
+[ -f "$COMMON" ] || [ -f "$GROUPF" ] || [ -f "$HOSTF" ] || { echo "no central configuration${RELEASED:+ (released:$RELEASED)}" > "$ST"; exit 0; }
 # current settings, stored form
 : > "$E"
 declare -A CUR NEW
@@ -97,14 +97,14 @@ else
   # (a secret goes as written in the central file: its stored form here is only a hash)
   for k in $DIFF; do if [[ " $SECRETS " == *" $k "* ]]; then echo "$k=${GIVEN[$k]}"; else echo "$k=${NEW[$k]}"; fi; done > "$T"
   MSG=$("$OTR/save-config.sh" "$T" 2>&1) && {
-    SHOWN=$DIFF; for s in $SECRETS; do SHOWN=${SHOWN/ $s/ $s(hidden)}; done
+    SHOWN=""; for k in $DIFF; do [[ " $SECRETS " == *" $k "* ]] && k+="(hidden)"; SHOWN+=" $k"; done
     ev "central configuration applied:$SHOWN"
     echo "applied $(date '+%Y-%m-%d %H:%M'):$DIFF" > "$ST"
     rm -f "$OTR_LIB/central-rejected"
     exit 0; }
 fi
 # the same wrong configuration is reported once, not every 5 minutes
-SIG=$(cat "$COMMON" "$HOSTF" 2>/dev/null | md5sum | cut -c1-32)
+SIG=$(cat "$COMMON" "$GROUPF" "$HOSTF" 2>/dev/null | md5sum | cut -c1-32)
 if [ "$(cat "$OTR_LIB/central-rejected" 2>/dev/null)" != "$SIG" ]; then
   ev "central configuration REJECTED (the previous one stays): $(echo "$MSG" | tr '\n' ' ')"
   echo "$SIG" > "$OTR_LIB/central-rejected"

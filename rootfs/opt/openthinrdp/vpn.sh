@@ -68,7 +68,7 @@ wg_key(){   # the path of the private key, made the first time
 }
 wg_endpoint(){   # name:port -> address:port (51820 when no port)
   local s=$1 h p a
-  h=${s%:*}; p=${s##*:}; [ "$h" = "$s" ] && p=51820
+  read -r h p <<< "$(host_port "$s" 51820)"
   a=$(getent ahostsv4 "$h" 2>/dev/null | awk 'NR==1{print $1}')
   [ -n "$a" ] && echo "$a:$p"
 }
@@ -217,7 +217,7 @@ auth_in(){
 psk_in(){
   local t l; l=$(head -c 200 | sed 's/\r$//; 1s/^\xEF\xBB\xBF//' | head -1 | tr -d '[:space:]')
   if [ -z "$l" ]; then
-    rm -f "$OTR_SEALED/vpn-wg.psk.cred" "$OTR_SECRETS/vpn-wg.psk" "${OTR_SECRET_FILES[vpn-wg.psk]}"
+    secret_forget vpn-wg.psk
     ev "VPN: WireGuard pre-shared key taken away by the manager"
   else
     [[ $l =~ ^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$ ]] || { echo "ERROR=not a WireGuard key (44 characters of base64)"; exit 1; }

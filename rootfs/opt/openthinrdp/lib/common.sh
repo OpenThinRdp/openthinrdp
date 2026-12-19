@@ -103,27 +103,17 @@ _cfg_get(){
 }
 # cfg_num KEY DEFAULT: a number, or DEFAULT when the value is missing or not a number
 cfg_num(){ local v; cfgv v "$1"; [[ $v =~ ^[0-9]{1,6}$ ]] && echo $((10#$v)) || echo "$2"; }
-# cfgsrc KEY: the file a setting comes from (device, site or defaults), for a message that has to say where a value that
-# the validator refuses was set; empty when no file defines it
-cfgsrc(){
-  local f
-  for f in "$OTR_CONF" "$OTR_SITE" "$OTR_DEFAULTS"; do
-    [ -f "$f" ] && grep -q "^$1=" "$f" && { echo "$f"; return; }
-  done
-}
 # cfg_base KEY: what the device would have if it did not set the key itself (site file, then defaults). save-config.sh
 # stores a key only when its value differs from this one, so the device file holds the choices of this device and not a
 # copy of every default: a new site.conf still reaches the device for everything it did not change.
-cfg_base(){
-  local f
-  for f in "$OTR_SITE" "$OTR_DEFAULTS"; do
-    [ -f "$f" ] && grep -q "^$1=" "$f" && { sed -n "s/^$1=//p" "$f" | head -1 | tr -d '\r' | sed 's/^ *//; s/ *$//'; return; }
-  done
-}
-# The environment (0.3.0): domain (an Active Directory domain: brokers, collections, central management) or workgroup
-# (computers not in a domain: one PC or virtual machine). SETUP when set, else guessed from what is there: a device
-# with a domain keeps every setting in view, one in a workgroup sees only what applies. Empty = nothing set yet (the
-# first start asks).
+cfg_base(){ kv "$1" "$OTR_SITE" "$OTR_DEFAULTS" | sed 's/^ *//; s/ *$//'; }
+# kv KEY FILE...: the value of the first KEY= line in the first FILE that has the key, every CR out (a file edited on
+# Windows); nothing, and 1, when none has it. KEY is a name (letters, digits, _), anything else is refused, never taken
+# as a pattern. For the files of KEY=value lines that are not the settings of the device (cfg reads those): an update's
+# LATEST.txt, the account of the folder, the status files
+kv(){ local k=$1 f; shift; [[ $k =~ ^[A-Za-z0-9_]+$ ]] || return 1
+  for f; do [ -f "$f" ] && grep -q "^$k=" "$f" && { sed -n "s/^$k=//p" "$f" | head -1 | tr -d '\r'; return 0; }; done
+  return 1; }
 # a web page in the settings (web button or kiosk page): the only reason a device has a browser (0.3.1)
 web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }; }
 # the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the words of before 0.3.3 are
@@ -131,6 +121,10 @@ web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$
 anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; *) echo full ;; esac; }
 # chosen on this device or for the site: a new device that has neither is asked at its first start (kiosk.sh)
 anon_decided(){ grep -qs "^ANON_STATS=" "$OTR_CONF" "$OTR_SITE"; }
+# The environment (0.3.0): domain (an Active Directory domain: brokers, collections, central management) or workgroup
+# (computers not in a domain: one PC or virtual machine). SETUP when set, else guessed from what is there: a device
+# with a domain keeps every setting in view, one in a workgroup sees only what applies. Empty = nothing set yet (the
+# first start asks).
 setup_kind(){ local s d l f m x
   cfgv s SETUP; case "$s" in domain|workgroup) echo "$s"; return ;; esac
   cfgv d DOMAIN; cfgv l LOAD_BALANCE_INFO; cfgv f BROKER_FALLBACK; cfgv m MGMT_SHARE; cfgv x DOT1X
@@ -163,8 +157,10 @@ bg_light(){ local c s=0 n=0; for c in "$1" "$2"; do [[ $c =~ ^#[0-9a-fA-F]{6}$ ]
 # the site has no card next to it and is always used as it is.
 otr_image_splash(){ if [ -f "$OTR/branding/splash-card.png" ] && bg_light "$1" "$2"; then echo "$OTR/branding/splash-card.png"; else echo "$OTR/branding/splash.png"; fi; }
 
-# event log: one line per event, English, sent to the management folder by report.sh
-ev(){ echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$OTR_EVENTS" 2>/dev/null; }
+# event log: one line per event, English, sent to the management folder by report.sh. Written under a lock of the file
+# (flock), which report.sh takes too when it cuts the log: a line written meanwhile is never lost
+ev(){ local t; printf -v t '%(%Y-%m-%d %H:%M:%S)T' -1
+  { flock -w 5 9; printf '%s %s\n' "$t" "$*" >&9; } 9>>"$OTR_EVENTS" 2>/dev/null; }
 # a software update installing now (auto-update.sh install, started as the transient unit openthinrdp-update). Not
 # "systemctl is-active": once that unit is collected, every query makes systemd log "Failed to open
 # /run/systemd/transient/openthinrdp-update.service" (the kiosk asks every 5 s: 10000 lines a day)
@@ -177,8 +173,8 @@ updating(){ pgrep -u 0 -f -- "$OTR/auto-update.sh install" >/dev/null 2>&1; }
 # SEC_E_INTERNAL_ERROR). So the device picks one of the addresses and uses that server's own name, when its address
 # leads back to it; otherwise the name stays as it is. A :port stays on the result.
 krb_host(){
-  local h=${1%:*} p="" ip n
-  [ "$h" = "$1" ] || p=":${1##*:}"
+  local h p ip n
+  read -r h p <<< "$(host_port "$1" "")"; p=${p:+:$p}
   # each question to DNS 5 s at most (0.4.3): with the DNS servers down a lookup waited for the resolver's own
   # timeouts, 20 s and more each, before the connection even started
   ip=$(timeout 5 getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | shuf -n 1)
@@ -187,8 +183,16 @@ krb_host(){
   if [[ $n == *.* ]] && timeout 5 getent ahostsv4 "$n" 2>/dev/null | awk '{print $1}' | grep -qx "$ip"; then echo "$n$p"; else echo "$1"; fi
 }
 # host and port of a "name[:port]" setting, separated by a space (3389 when there is no port, or the port given second:
-# 443 for an RD Gateway); nothing for an empty one
-host_port(){ [ -n "$1" ] || return 0; local h=${1%:*}; [ "$h" = "$1" ] && echo "$1 ${2:-3389}" || echo "$h ${1##*:}"; }
+# 443 for an RD Gateway, "" for none); nothing for an empty one. An IPv6 address as save-config.sh takes it: in brackets
+# with a port ([fd00::1]:3389) or without, or bare (more than one colon: the address alone)
+host_port(){ [ -n "$1" ] || return 0; local h=$1 p=${2-3389}
+  case "$h" in
+    \[*\]:*) p=${h##*\]:}; h=${h%%\]:*}; h=${h#\[} ;;
+    \[*\])   h=${h#\[}; h=${h%\]} ;;
+    *:*:*)   ;;
+    *:*)     p=${h##*:}; h=${h%:*} ;;
+  esac
+  echo "$h $p"; }
 
 # the texts and the keyboard: lib/lang.sh (next to this file, also inside an update package)
 . "${BASH_SOURCE[0]%/*}/lang.sh"
@@ -201,6 +205,19 @@ wait_update(){ local i; for ((i = 0; i < 180; i++)); do updating || return 0; sl
 # an installed system that boots its own initramfs (not the live system of the ISO): GRUB on a PC, the firmware
 # partition of the Raspberry Pi image (raspi-firmware copies every new initramfs there)
 otr_installed(){ { [ -f /etc/default/grub ] && [ -d /boot/grub ]; } || [ -f /boot/firmware/config.txt ]; }
+# Secure Boot on (UEFI's variable SecureBoot is 1): the kernel then loads only signed modules (Broadcom's wl is not)
+secure_boot(){ [ "$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')" = 1 ]; }
+# cifs_mount SHARE DIR CREDENTIALS [ro]: a folder of the site mounted as every script does it (report.sh, share-test.sh):
+# SMB 3 with NTLMv2, the files root's alone, 20 s at most; the error of mount.cifs on stderr
+cifs_mount(){ timeout 20 mount -t cifs "$1" "$2" -o "${4:+$4,}credentials=$3,vers=3.0,sec=ntlmssp,uid=0,gid=0,file_mode=0600,dir_mode=0700,iocharset=utf8"; }
+# ca_trust [NOTE]: the certificate authorities of the site ($OTR_ETC/ca/*.crt: of the image, of an update, the manager's)
+# in the system trust store too, not only in Chromium, so FreeRDP (RDP_CERT=verify), curl and Python trust them. Only
+# when they changed (apply.sh, report.sh); NOTE goes into the event
+ca_trust(){ local d=/usr/local/share/ca-certificates/openthinrdp
+  [ "$(cat "$OTR_ETC"/ca/*.crt 2>/dev/null | sha256sum)" != "$(cat $d/*.crt 2>/dev/null | sha256sum)" ] || return 0
+  mkdir -p $d; rm -f $d/*.crt; cp "$OTR_ETC"/ca/*.crt $d/ 2>/dev/null
+  update-ca-certificates --fresh >/dev/null 2>&1 && ev "certificate authorities of the site: $(ls $d/*.crt 2>/dev/null | wc -l) in the system trust store${1:+ ($1)}"
+}
 # grub_setup: the boot menu of a PC installed from the ISO, once. Direct and silent: no menu, no kernel or systemd
 # messages, the splash until the sign-in screen. Installed alongside Windows (the installer's entry of that name, the
 # mark $OTR_LIB/.dualboot): the menu stays, 5 s, with Windows in it. One update-grub for both; a failed one is tried
@@ -240,8 +257,6 @@ pkg_debs(){ local a d x; a=$(otr_arch)
 # fingerprints and post-quantum signatures: lib/signatures.sh (next to this file, also inside an update package)
 . "${BASH_SOURCE[0]%/*}/signatures.sh"
 
-# bytes waiting, unread, in the sockets of a process (TCP and UDP)
-recvq(){ ss -tunpH 2>/dev/null | grep "pid=$1," | awk '{s += $3} END {print s + 0}'; }
 # What a stuck FreeRDP was doing, before it is killed: its threads (state, where they sleep, the system call they
 # wait in), with eu-stack their stacks when it is installed, and the end of its log. Kept across a restart in
 # session-hang.log (prepared by boot.sh, at most 1 MB), read over SSH. The whole log of the session is in OTR_KRUN, and
@@ -262,11 +277,9 @@ hang_report(){ local f=$OTR_LOG/session-hang.log t
   # shutdown (keep-session-log.sh collects them itself, OTR_NO_DIAG)
   [ -n "${OTR_NO_DIAG:-}" ] || { ( sleep 5; sudo -n "$OTR/diag-bundle.sh" watchdog ) >/dev/null 2>&1 < /dev/null & }
 }
-# UDP datagrams this device received and sent so far ("in out"), all sockets: on a thin client nearly all are the
-# UDP transport of FreeRDP; the rest (DNS, time) is a few datagrams now and then
-# (read by the shell itself: the watchdog asks every 5 s for as long as a session lasts)
-# udp_countsv: the same into UDP_IN and UDP_OUT, without a subshell
+# udp_countsv: the UDP datagrams this device received and sent so far, into UDP_IN and UDP_OUT; all sockets: on a thin
+# client nearly all are the UDP transport of FreeRDP, the rest (DNS, time) is a few datagrams now and then. Read by the
+# shell itself, without a subshell: the watchdog asks every 5 s for as long as a session lasts
 udp_countsv(){ local k a b c d n=0; UDP_IN=""; UDP_OUT=""
   while read -r k a b c d _; do [ "$k" = Udp: ] && { n=$((n + 1)); [ $n = 2 ] && { UDP_IN=$a; UDP_OUT=$d; return 0; }; }; done < /proc/net/snmp
   return 1; }
-udp_counts(){ local UDP_IN UDP_OUT; udp_countsv && echo "$UDP_IN $UDP_OUT"; }

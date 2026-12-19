@@ -23,7 +23,7 @@ KIOSK=""; if otr_from_kiosk && [ -z "${OTR_HEALING+x}" ]; then
 fi
 has(){ grep -q "^$1=" "$F"; }
 # value from the input file if present, else the current setting
-get(){ if has "$1"; then sed -n "s/^$1=//p" "$F" | head -1 | tr -d '\r' | sed 's/^ *//; s/ *$//'; else cfg "$1"; fi; }
+get(){ if has "$1"; then kv "$1" "$F" | sed 's/^ *//; s/ *$//'; else cfg "$1"; fi; }
 # a value in lower case. printf, not echo: a value of "-n" or "-e" would otherwise vanish (POWER_ON_DAYS=-n was
 # accepted as "all days" instead of being refused) (#201)
 low(){ printf '%s\n' "$1" | tr 'A-Z' 'a-z'; }
@@ -128,7 +128,7 @@ if [ -n "$KIOSK" ]; then
     *) FIRST="" ;; esac; done
   PINOK=""
   if [ -z "$PRINT" ] && { [ -z "$KEYS" ] || [ -z "$FIRST" ]; }; then
-    otr_pin_check "$(sed -n 's/^SETTINGS_PIN=//p' "$F" | head -1 | tr -d '\r')"
+    otr_pin_check "$(kv SETTINGS_PIN "$F")"
     case $? in 1) echo "$L_BAD_PIN_NEEDED"; exit 1 ;; 2) echo "$L_BAD_PIN_LOCKED"; exit 1 ;; esac
     PINOK=1
   fi
@@ -152,6 +152,8 @@ if [ -n "$KIOSK" ]; then
     [ -z "$LOCKED" ] || { ev "settings from the kiosk refused: set by the management folder or kept for it ($LOCKED)"; printf "$L_BAD_CENTRAL_LOCKED\n" "$LOCKED"; exit 1; }
   fi
 fi
+# the second run that heals (below) is not the kiosk's: the keys the first one found changed with the PIN come with it
+[ -n "${OTR_HEALING+x}" ] && PENDK=${OTR_HEALING_PENDK-}
 
 # --- the keys settings.schema checks by itself: a choice, on/off, a number in a range, a text, a pattern. The others
 # below, by hand (the network, the Wi-Fi, the lists, what depends on another key). These come first: the checks by hand
@@ -275,7 +277,7 @@ for t in ${V[VPN_DNS]}; do ipok "$t" || err "VPN_DNS" "$L_BAD_VPN_DNS $t"; done
 # --- Wi-Fi: the key lives ONLY in the TPM or in a root-only file (lib/secrets.sh); an empty password keeps the saved one
 V[WIFI]=$(onoff "$(get WIFI)"); V[WIFI_SSID]=$(get WIFI_SSID)
 V[WIFI_COUNTRY]=$(get WIFI_COUNTRY | tr 'a-z' 'A-Z'); [[ ${V[WIFI_COUNTRY]} =~ ^([A-Z]{2})?$ ]] || err "WIFI_COUNTRY" "$L_BAD_COUNTRY"
-WPIN=$(sed -n 's/^WIFI_PSK=//p' "$F" | head -1 | tr -d '\r'); WHEX=""
+WPIN=$(kv WIFI_PSK "$F"); WHEX=""
 if [ -n "$WPIN" ]; then
   if [[ $WPIN =~ ^[0-9a-fA-F]{64}$ ]]; then WHEX=$(low "$WPIN")
   elif [ ${#WPIN} -ge 8 ] && [ ${#WPIN} -le 63 ]; then WHEX=$(wpa_passphrase "${V[WIFI_SSID]}" "$WPIN" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
@@ -324,7 +326,7 @@ V[EAP_CA]=$(get EAP_CA)
 case "$(low "${V[EAP_CA]}")" in ''|system) V[EAP_CA]=system ;; *) [[ ${V[EAP_CA]} =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.crt$ ]] || err "EAP_CA" "$L_BAD_EAP_CA" ;; esac
 V[EAP_SERVER_NAME]=$(get EAP_SERVER_NAME | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
 for t in ${V[EAP_SERVER_NAME]}; do nameok "$t" || err "EAP_SERVER_NAME" "$L_BAD_EAP_SERVER $t"; done
-EPW=$(sed -n 's/^EAP_PASSWORD=//p' "$F" | head -1 | tr -d '\r')
+EPW=$(kv EAP_PASSWORD "$F")
 OLDEPW=$(head -1 "$(secret_path eap-password)" 2>/dev/null)
 [ ${#EPW} -le 256 ] || err "EAP_PASSWORD" "$L_BAD_EAP_PASSWORD"
 { [ "${V[DOT1X]}" != off ] || { [ "${V[WIFI]}" = on ] && [ "${V[WIFI_SECURITY]}" != psk ]; }; } && ! command -v wpa_supplicant >/dev/null && err "DOT1X WIFI WIFI_SECURITY" "$L_BAD_NOWPA_8021X"
@@ -334,8 +336,8 @@ OLDEPW=$(head -1 "$(secret_path eap-password)" 2>/dev/null)
 # Wi-Fi key; an empty password keeps the saved one. DOMAIN\user, user@domain, or user (then the domain is DOMAIN).
 # Without MGMT_USER the file is left as it is (e.g. the smb.cred built into the image).
 CRED=$(secret_path smb.cred)
-MPW=$(sed -n 's/^MGMT_PASSWORD=//p' "$F" | head -1 | tr -d '\r')
-OLDPW=$(sed -n 's/^password=//p' "$CRED" 2>/dev/null | head -1)
+MPW=$(kv MGMT_PASSWORD "$F")
+OLDPW=$(kv password "$CRED")
 [ ${#MPW} -le 256 ] || err "MGMT_PASSWORD" "$L_BAD_MGMT_PASSWORD"
 [ -n "$MPW" ] && [ -z "${V[MGMT_USER]}" ] && err "MGMT_PASSWORD MGMT_USER" "$L_BAD_MGMT_NOUSER"
 [ -n "${V[MGMT_USER]}" ] && [ -z "$MPW" ] && [ -z "$OLDPW" ] && err "MGMT_USER" "$L_BAD_MGMT_NOPASSWORD"
@@ -375,8 +377,9 @@ if [ -n "$E" ]; then printf '%s' "$E"; exit 1; fi
 # either is then an error, as any other)
 if [ -n "$HEAL" ]; then
   H=$(mktemp); grep -vE "^($(printf '%s\n' $HEAL | sort -u | paste -sd '|'))=" "$F" > "$H"
-  for k in $(printf '%s\n' $HEAL | sort -u); do echo "$k=$(sed -n "s/^$k=//p" "$OTR_DEFAULTS" | head -1 | tr -d '\r')" >> "$H"; done
-  OTR_HEALING="$(printf '%s\n' $HEAL | sort -u | paste -sd ' ')" OTR_HEALING_KIOSK="$KIOSK" "$BASH" "$0" "$H" ${PRINT:+--print}; r=$?; rm -f "$H"; exit $r
+  for k in $(printf '%s\n' $HEAL | sort -u); do echo "$k=$(kv "$k" "$OTR_DEFAULTS")" >> "$H"; done
+  OTR_HEALING="$(printf '%s\n' $HEAL | sort -u | paste -sd ' ')" OTR_HEALING_KIOSK="$KIOSK" OTR_HEALING_PENDK="${PENDK-}" \
+    "$BASH" "$0" "$H" ${PRINT:+--print}; r=$?; rm -f "$H"; exit $r
 fi
 for k in "${SKEYS[@]}"; do [ "${KIND[$k]}" != int ] || V[$k]=$((10#${V[$k]})); done
 if [ -n "$PRINT" ]; then
@@ -442,10 +445,9 @@ fi
 wifi_conf_update "$WHEX"
 # account of the management folder (only with MGMT_USER: otherwise the file of the image stays)
 if [ -n "${V[MGMT_USER]}" ]; then
-  MU=${V[MGMT_USER]}; MD=${V[DOMAIN]}
-  case "$MU" in *\\*) MD=${MU%%\\*}; MU=${MU#*\\} ;; *@*) MD=${MU#*@}; MU=${MU%%@*} ;; esac
+  smb_account "${V[MGMT_USER]}" "${V[DOMAIN]}"
   NC=$(mktemp "$OTR_ETC/.cred.XXXXXX"); chmod 600 "$NC"
-  { echo "username=$MU"; echo "password=${MPW:-$OLDPW}"; [ -n "$MD" ] && echo "domain=$MD"; } > "$NC"
+  { echo "username=$SMB_U"; echo "password=${MPW:-$OLDPW}"; [ -n "$SMB_D" ] && echo "domain=$SMB_D"; } > "$NC"
   if cmp -s "$NC" "$CRED"; then rm -f "$NC"; else secret_store smb.cred "$NC"; fi
 fi
 # hostname, and /etc/hosts always matching it (otherwise sudo and X look the name up on the network)

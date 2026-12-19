@@ -72,7 +72,7 @@ cam_maxres(){ local m h; cfgv m CAMERA_MAX; cfgv h CAMERA_HWACCEL
   esac; }
 # the webcam passed whole over USB (a FreeRDP without the camera channel): its VID:PID, looked at when connecting
 # (connect sets CAMID; it was read once at the start of the kiosk, and a webcam plugged in later was never passed)
-cam_id(){ frdp_caps; [ "$HASCAM" = 0 ] || return 0; usb_video_id; }
+cam_id(){ frdp_caps; [ "$HASCAM" = 0 ] || return 0; usb_dev_id /dev/video0; }
 # Every connected USB device except keyboards and mice (HID boot protocol 1/2), hubs, Bluetooth, smart card
 # readers, touch screens, network adapters, sound devices and, with the camera channel, webcams (see HASCAM).
 # With USB_MODE=auto also the devices that are only storage: they stay here as drives (lib/usb.sh)

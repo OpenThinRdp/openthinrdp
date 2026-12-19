@@ -246,7 +246,7 @@ client_in(){
   dirs; d=$(mktemp -d); chmod 700 "$d"
   fail(){ rm -rf "$d"; echo "ERROR=$*"; exit 1; }
   head -c 262144 | sed 's/\r$//; 1s/^\xEF\xBB\xBF//' > "$d/in"
-  pw=$(sed -n 's/^PASSWORD=//p' "$d/in" | head -1)
+  pw=$(kv PASSWORD "$d/in")
   # the passwords to openssl through a descriptor, never on its command line (ps shows it to every account)
   if grep -q '^PKCS12=' "$d/in"; then
     sed -n 's/^PKCS12=//p' "$d/in" | head -1 | base64 -d > "$d/p12" 2>/dev/null || fail "the PKCS#12 file is not valid base64"

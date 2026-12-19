@@ -45,7 +45,7 @@ echo "$b: installing" > "$ST"; ev "browser: installing $b"
 src=$(bro "$b" repo)
 if [ -n "$src" ]; then
   key=$(bro "$b" key); ext=$(bro "$b" keyfmt)
-  python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$key" "$K/otr-$b.$ext.new" 2>/dev/null && mv -f "$K/otr-$b.$ext.new" "$K/otr-$b.$ext" || { echo "$b: failed" > "$ST"; ev "browser: the key of $b could not be fetched"; exit 1; }
+  timeout 120 python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$key" "$K/otr-$b.$ext.new" 2>/dev/null && mv -f "$K/otr-$b.$ext.new" "$K/otr-$b.$ext" || { echo "$b: failed" > "$ST"; ev "browser: the key of $b could not be fetched"; exit 1; }
   echo "deb [arch=$a signed-by=$K/otr-$b.$ext] $src" > "$L/$(list "$b").list"
   # Chrome and Edge rewrite their list from a daily job unless told not to
   printf 'repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n' > /etc/default/google-chrome

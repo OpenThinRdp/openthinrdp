@@ -30,8 +30,7 @@ body(){
   else r WARN "FreeRDP" "${frv:-not found}, without the UDP transport"; fi
   r OK "Kernel" "$(uname -r), $(otr_arch)"
   if [ -d /sys/firmware/efi ]; then
-    local sb; sb=$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')
-    r OK "Firmware" "UEFI, Secure Boot $([ "$sb" = 1 ] && echo on || echo off)"
+    r OK "Firmware" "UEFI, Secure Boot $(secure_boot && echo on || echo off)"
   else r OK "Firmware" "legacy BIOS"; fi
   echo; echo "### Hardware"
   r OK "Model" "$(rd /sys/class/dmi/id/sys_vendor) $(rd /sys/class/dmi/id/product_name) $(rd /sys/class/dmi/id/product_version)"

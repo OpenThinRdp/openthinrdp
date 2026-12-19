@@ -10,6 +10,7 @@
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/netif.sh"
 . "$OTR/lib/secrets.sh"
+. "$OTR/lib/usb.sh"
 CRED=$(secret_path smb.cred)
 LOG=$OTR_LOG/report.log
 OUT=/run/openthinrdp-status.txt
@@ -28,11 +29,11 @@ RS=$(cfg MGMT_SHARE)
 FROMDOM=$OTR_LIB/share-from-domain
 share_from_domain(){
   local dom acc m s
-  dom=$(cfg DOMAIN); [[ $dom == *.* ]] || dom=$(sed -n 's/^domain=//p' "$CRED" 2>/dev/null | head -1)
-  acc=$(sed -n 's/^username=//p' "$CRED" 2>/dev/null | head -1 | tr 'A-Z' 'a-z')
+  dom=$(cfg DOMAIN); [[ $dom == *.* ]] || dom=$(kv domain "$CRED")
+  acc=$(kv username "$CRED" | tr 'A-Z' 'a-z')
   [[ $dom =~ ^[A-Za-z0-9.-]+\.[A-Za-z0-9-]+$ ]] && [ -n "$acc" ] || return 0
   m=$(mktemp -d)
-  if timeout 20 mount -t cifs "//$dom/NETLOGON" "$m" -o "ro,credentials=$CRED,vers=3.0,sec=ntlmssp,uid=0,gid=0,file_mode=0600,dir_mode=0700,iocharset=utf8" 2>>"$LOG"; then
+  if cifs_mount "//$dom/NETLOGON" "$m" "$CRED" ro 2>>"$LOG"; then
     s=$(tr -d '\r' < "$m/OpenThinRDP/folders.conf" 2>/dev/null | awk -v a="$acc" '
       /^[ \t]*[#;]/ || index($0, "=") == 0 { next }
       { k = tolower(substr($0, 1, index($0, "=") - 1)); v = substr($0, index($0, "=") + 1)
@@ -55,9 +56,10 @@ INS=0; SU=$(otr_session) && INS=1
 # the status file ($OUT): lib/report-status.sh
 . "$OTR/lib/report-status.sh"
 
-# event log: keep the last 2000 lines
+# event log: keep the last 2000 lines. The same file (its owner, the kiosk, writes it too), under the lock of ev
 if [ -f "$OTR_EVENTS" ] && [ "$(wc -l < "$OTR_EVENTS")" -gt 3000 ]; then
-  tail -n 2000 "$OTR_EVENTS" > "$OTR_EVENTS.tmp" && cat "$OTR_EVENTS.tmp" > "$OTR_EVENTS" && rm -f "$OTR_EVENTS.tmp"
+  { flock -w 10 9 && tail -n 2000 "$OTR_EVENTS" > "$OTR_EVENTS.tmp" && cat "$OTR_EVENTS.tmp" > "$OTR_EVENTS"; } 9>>"$OTR_EVENTS"
+  rm -f "$OTR_EVENTS.tmp"
 fi
 
 if [ -z "$RS" ]; then echo "$(date '+%F %T') no management folder: status only in $OUT" > "$LOG"
@@ -65,8 +67,7 @@ elif [ ! -f "$CRED" ]; then echo "$(date '+%F %T') no credentials in $CRED: stat
 else
   # root only: the folder holds the Wi-Fi key and the passwords of the site, and the files of every other device
   mkdir -p "$MNT"; mountpoint -q "$MNT" || chmod 700 "$MNT"
-  mnt(){ timeout 20 mount -t cifs "$SHARE" "$MNT" \
-    -o "credentials=$CRED,vers=3.0,sec=ntlmssp,uid=0,gid=0,file_mode=0600,dir_mode=0700,iocharset=utf8" 2>>"$LOG"; }
+  mnt(){ cifs_mount "$SHARE" "$MNT" "$CRED" 2>>"$LOG"; }
   mountpoint -q "$MNT" || mnt
   # Right after boot (the first event starts this) the network may be up before names resolve: wait for the name of
   # the server up to 30 s and try once more, instead of reading the central settings only 5 minutes later
@@ -80,7 +81,9 @@ else
     # renamed from the settings: remove the files with the old name
     OLD=$(cat "$OTR_LIB/share-name" 2>/dev/null)
     [ -n "$OLD" ] && [ "$OLD" != "$H" ] && rm -f "$MNT/status/$OLD.txt" "$MNT/status/$OLD-events.log"
-    cp "$OUT" "$MNT/status/$H.txt" && { [ -f "$OTR_EVENTS" ] && cp "$OTR_EVENTS" "$MNT/status/$H-events.log"; echo "$H" > "$OTR_LIB/share-name"
+    # whole files only, the manager reads them at any moment: a copy under another name, put in place with one rename
+    put(){ cp "$1" "$2.new" && mv -f "$2.new" "$2" || { rm -f "$2.new"; return 1; }; }
+    put "$OUT" "$MNT/status/$H.txt" && { [ -f "$OTR_EVENTS" ] && put "$OTR_EVENTS" "$MNT/status/$H-events.log"; echo "$H" > "$OTR_LIB/share-name"
       echo "$(date '+%F %T') sent to $RS" > "$LOG"; }
     # diagnostics (diag-bundle.sh): asked by the manager (diag\<hostname>.request newer than the last one answered),
     # then every file waiting here goes to diag\ of the folder (the 3 last sent stay on the device)
@@ -109,8 +112,7 @@ else
     # signed_ok <copy> <path in the folder>: as the settings want it (anything without CONFIG_SIGNED), WHY says why not
     # (and its post-quantum signature, <file>.mldsa, as lib/common.sh pq_check wants it: once this device has the
     # post-quantum key of the site, and always once the folder brought a good one)
-    sig_ok(){ [ -s "$SK" ] && [ -f "$1.sig" ] || { PQWHY=""; return 1; }
-      if command -v sqv >/dev/null; then sqv --keyring "$SK" "$1.sig" "$1" >/dev/null 2>&1; else gpgv --keyring "$SK" "$1.sig" "$1" >/dev/null 2>&1; fi || { PQWHY=""; return 1; }
+    sig_ok(){ sig_verify "$1.sig" "$1" "$SK" || { PQWHY=""; return 1; }
       pq_check config "$1" "$OTR_PQ_SITE"; }
     listed_ok(){ [ -n "${MANV-}" ] && [ -n "${2-}" ] && [ -n "${MAN[$2]-}" ] && [ "${MAN[$2]}" = "$(sha256sum < "$1" | cut -c1-64)" ]; }
     site_signed(){ sig_ok "$1" || listed_ok "$1" "${2-}"; }
@@ -225,7 +227,7 @@ else
     else HF=$(ls "$MNT"/config/groups/*/"$H.conf" 2>/dev/null | head -1); fi
     if [ -n "$HF" ]; then G=$(basename "$(dirname "$HF")")
     else HF=$MNT/config/$H.conf; G=$(cfg DEVICE_GROUP)
-      [ -n "$G" ] || G=$(sed -n 's/^username=//p' "$CRED" 2>/dev/null | head -1 | tr 'A-Z' 'a-z'); fi
+      [ -n "$G" ] || G=$(kv username "$CRED" | tr 'A-Z' 'a-z'); fi
     GF=""; [[ $G =~ ^[A-Za-z0-9._-]{1,64}$ ]] && [ -f "$MNT/config/groups/$G/_group.conf" ] && GF=$MNT/config/groups/$G/_group.conf
     for p in "common:config/common.conf" "group:${GF#$MNT/}" "host:${HF#$MNT/}"; do
       n=${p%%:*}; r=${p#*:}; f=""
@@ -276,8 +278,7 @@ else
     if [ $CAKEEP = 0 ] && [ "$CAH" != "$(cat "$OTR_LIB/central-ca.hash" 2>/dev/null)" ]; then
       mkdir -p "$OTR_ETC/ca"; rm -f "$OTR_ETC"/ca/mgmt-*.crt
       for c in $CANEW; do n=${c##*/}; cp "$c" "$OTR_ETC/ca/mgmt-${n#config_ca_}"; done
-      CAD=/usr/local/share/ca-certificates/openthinrdp; mkdir -p $CAD; rm -f $CAD/*.crt; cp "$OTR_ETC"/ca/*.crt $CAD/ 2>/dev/null
-      update-ca-certificates --fresh >/dev/null 2>&1 && ev "certificate authorities of the site: $(ls $CAD/*.crt 2>/dev/null | wc -l) in the system trust store ($(echo $CANEW | wc -w) from the manager)"
+      ca_trust "$(echo $CANEW | wc -w) from the manager"
       echo "$CAH" > "$OTR_LIB/central-ca.hash"
     fi
     if [ "$MODE" = hold ]; then :
@@ -314,7 +315,7 @@ else
       echo "STATE;HOSTNAME;IP;MAC;NETWORK;DEFAULT_USER;SESSION;UPDATED;TIME_SYNC;MONITORS;FAILED_UNITS;SOFTWARE;FREERDP;CENTRAL_CONFIG"
       for f in "$MNT"/status/*.txt; do
         [ -f "$f" ] || continue
-        g(){ sed -n "s/^$1=//p" "$f" | head -1 | tr -d '\r;'; }
+        g(){ kv "$1" "$f" | tr -d ';'; }
         A=$(g UPDATED); T=$(date -d "$A" +%s 2>/dev/null || echo 0); MIN=$(( (NOW - T) / 60 ))
         FS=$(g FAILED_UNITS)
         if [ $MIN -gt 15 ]; then S="NOT UPDATED for $MIN min (off or offline)"
@@ -328,7 +329,7 @@ else
     # switched off abruptly does not block anybody). The kiosk reads it locally: no wait for the share.
     for f in "$MNT"/status/*.txt; do
       [ -f "$f" ] || continue
-      g(){ sed -n "s/^$1=//p" "$f" | head -1 | tr -d '\r'; }
+      g(){ kv "$1" "$f"; }
       [ "$(g HOSTNAME)" = "$H" ] && continue
       T=$(date -d "$(g UPDATED)" +%s 2>/dev/null || echo 0); [ $(( (NOW - T) / 60 )) -le 10 ] || continue
       u=$(g SESSION | sed -n 's/^active (\(.*\))$/\1/p' | tr 'A-Z' 'a-z' | sed 's/^.*\\//; s/@.*//')
@@ -364,7 +365,7 @@ stats_start(){
 # apply the central settings (also when the folder does not answer: the last good copy is used). Not while an
 # update is installing: with half the files new and half old, a valid setting was rejected (13/10/2026, "colour
 # not valid: BG_BOTTOM" three seconds into 0.1.6); the next run, at most 5 minutes later, applies it.
-systemctl is-active -q openthinrdp-update.service 2>/dev/null || "$OTR/central-apply.sh"
+updating || "$OTR/central-apply.sh"
 # boot splash: always the image's own
 "$OTR/branding.sh" splash
 # anonymous data for the project (ANON_STATS full or errors; stats.sh decides what is due): apart, a slow internet never holds the report

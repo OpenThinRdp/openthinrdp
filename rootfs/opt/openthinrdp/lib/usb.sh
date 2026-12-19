@@ -150,6 +150,11 @@ usb_reset_id(){ local d id n
     python3 -c "import fcntl,sys;fcntl.ioctl(open(sys.argv[1],'wb'),0x5514,0)" "$n" 2>/dev/null; return
   done
   return 1; }
-# VID:PID of the first webcam (/dev/video0), or nothing
-usb_video_id(){ udevadm info -q property -n /dev/video0 2>/dev/null | awk -F= '$1 == "ID_VENDOR_ID" {v = $2} $1 == "ID_MODEL_ID" {m = $2}
+# usb_dev_id NODE: VID:PID, lower case, of the USB device a device node is on (/dev/sdb1, /dev/video0: the first
+# webcam), or nothing
+usb_dev_id(){ udevadm info -q property -n "$1" 2>/dev/null | awk -F= '$1 == "ID_VENDOR_ID" {v = $2} $1 == "ID_MODEL_ID" {m = $2}
     END {if (v != "" && m != "") print tolower(v) ":" tolower(m)}'; }
+# usb_redirected VID:PID: the device goes whole to Windows (USB_REDIRECT, stored in lower case): nothing of it is
+# mounted here
+usb_redirected(){ local u; local -a l; [ -n "$1" ] || return 1; read -ra l <<< "$(cfg USB_REDIRECT)"
+  for u in "${l[@]}"; do [ "$u" = "$1" ] && return 0; done; return 1; }

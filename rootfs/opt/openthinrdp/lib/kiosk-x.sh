@@ -113,11 +113,8 @@ xr_scan(){ local l n x y w i j t a b re=' connected (primary )?([0-9]+)x([0-9]+)
   (( ${#xs[@]} > 1 )) && XR_SIDE=1
   (( ${#ps[@]} > 1 && ${#ps[@]} == ${#XR_OUT[@]} - ${#XR_DARK[@]} )) && XR_APART=1
   return 0; }
-# the connected monitors from left to right, and the modes one of them offers (WIDTHxHEIGHT, one per line)
-outputs(){ xr_scan; [ ${#XR_OUT[@]} = 0 ] || printf '%s\n' "${XR_OUT[@]}"; }
+# the modes a monitor offers (WIDTHxHEIGHT, one per line)
 out_modes(){ xr | awk -v o="$1" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f {print $1}'; }
-# the width of the widest monitor as it shows now
-max_width(){ xr_scan; [ "$XR_MAXW" = 0 ] || echo "$XR_MAXW"; }
 # monitors side by side stay side by side, in the same order; one without the mode keeps its own resolution
 display_modes(){ local res o prev="" side
   cfgv res DISPLAY_RESOLUTION; [ -n "$res" ] || res=native

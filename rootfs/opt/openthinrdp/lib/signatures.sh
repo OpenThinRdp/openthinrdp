@@ -1,5 +1,14 @@
-# The fingerprints and the post-quantum signatures of the updates and of the central configuration. Part of
+# The signatures and the fingerprints of the keys of the updates and of the central configuration. Part of
 # lib/common.sh (moved out of it as it was, 0.4.5), sourced by it: whoever sources common.sh has these too.
+
+# sig_verify <file.sig> <file> <key>...: 0 = a good OpenPGP signature of the file by one of the keys (public key files;
+# a missing or empty one is left out). sqv ships with Debian 13 (apt uses it); gpgv only where it is missing
+sig_verify(){ local s=$1 f=$2 k; local -a a=(); shift 2
+  for k; do [ -s "$k" ] && a+=(--keyring "$k"); done
+  [ ${#a[@]} -gt 0 ] && [ -f "$s" ] || return 1
+  if command -v sqv >/dev/null; then sqv "${a[@]}" "$s" "$f" >/dev/null 2>&1
+  elif command -v gpgv >/dev/null; then gpgv "${a[@]}" "$s" "$f" >/dev/null 2>&1
+  else return 1; fi; }
 
 # the fingerprint of the first key in an OpenPGP public key file (armored or binary), upper case, as the manager
 # shows it; fails when the file is missing or holds no version 4 key

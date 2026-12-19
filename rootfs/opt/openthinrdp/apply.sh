@@ -77,18 +77,24 @@ if ! cmp -s "$NEW" $OLD; then
 fi
 rm -f "$NEW"
 
-# --- DNS: the configured servers, or the ones from DHCP when DNS1 is empty
-D1=$(cfg DNS1); D2=$(cfg DNS2)
+# --- DNS: the configured servers, or the ones from DHCP when DNS1 is empty. Written only when it changes, as a file of
+# its own put in place with one rename: never a moment without resolv.conf, where a name looked up failed (in place
+# only where it cannot be renamed over: a mount point, as in a container). Immutable while it is ours: dhcpcd leaves it
+D1=$(cfg DNS1); D2=$(cfg DNS2); RC=/etc/resolv.conf
 if [ -n "$D1" ]; then
   grep -qx 'nohook resolv.conf' /etc/dhcpcd.conf 2>/dev/null || echo 'nohook resolv.conf' >> /etc/dhcpcd.conf
-  chattr -i /etc/resolv.conf 2>/dev/null; rm -f /etc/resolv.conf
+  RN=$(mktemp "$RC.XXXXXX")
   { echo "# written by /opt/openthinrdp/apply.sh"; [ -n "$DOM" ] && echo "search $DOM"
-    for d in "$D1" "$D2"; do [ -n "$d" ] && echo "nameserver $d"; done; } > /etc/resolv.conf
-  chattr +i /etc/resolv.conf 2>/dev/null
+    for d in "$D1" "$D2"; do [ -n "$d" ] && echo "nameserver $d"; done; } > "$RN"; chmod 644 "$RN"
+  if [ -L "$RC" ] || ! cmp -s "$RN" "$RC"; then
+    chattr -i "$RC" 2>/dev/null
+    mv -f "$RN" "$RC" 2>/dev/null || cat "$RN" > "$RC"
+  fi
+  rm -f "$RN"; chattr +i "$RC" 2>/dev/null
 elif grep -qx 'nohook resolv.conf' /etc/dhcpcd.conf 2>/dev/null; then
   # back to the DHCP servers: dhcpcd writes resolv.conf again from the next lease
   sed -i '/^nohook resolv.conf$/d' /etc/dhcpcd.conf
-  chattr -i /etc/resolv.conf 2>/dev/null
+  chattr -i "$RC" 2>/dev/null
   [ "$1" = now ] && dhcpcd -n >/dev/null 2>&1
 fi
 
@@ -146,15 +152,13 @@ if ! cmp -s "$NEWR" "$R"; then
   udevadm trigger --subsystem-match=usb --action=change 2>/dev/null
   systemctl try-restart pcscd.service 2>/dev/null
   # storage already mounted from devices now passed whole: unmount it, Windows will use it. Only what usb-mount.sh
-  # mounted (/media): a system disk on SATA or USB (/, /boot/efi, /boot/firmware of a Raspberry Pi) is never touched
+  # mounted (/media), and only disks on USB (an internal SATA disk is sd* too): a system disk is never touched (/,
+  # /boot/efi; /boot/firmware of a Raspberry Pi booting from USB)
   . "$OTR/lib/usb.sh"
-  # only what usb-mount.sh mounted (/media): a system on a USB disk (a Raspberry Pi booting from USB: /,
-  # /boot/firmware) is never touched. And only disks on USB: an internal SATA disk is sd* too (/boot/efi)
   awk '$1 ~ "^/dev/sd" && $2 ~ "^/media/" {print $1" "$2}' /proc/mounts | while read -r d mp; do
     ub=$(usb_of_block "${d#/dev/}") || continue
     usb_mount_here "$ub" || { systemd-mount --umount "$mp" 2>/dev/null; continue; }
-    id=$(udevadm info -q property -n "$d" | awk -F= '/^ID_VENDOR_ID=/{v=$2} /^ID_MODEL_ID=/{m=$2} END{print tolower(v":"m)}')
-    for u in $(cfg USB_REDIRECT); do [ "$id" = "$u" ] && systemd-mount --umount "$mp" 2>/dev/null; done
+    usb_redirected "$(usb_dev_id "$d")" && systemd-mount --umount "$mp" 2>/dev/null
   done
 fi
 rm -f "$NEWR"
@@ -185,15 +189,8 @@ else systemctl disable --now --no-block ssh >/dev/null 2>&1; fi
 # --- the kiosk account: locked, never an empty password (0.1.0 images had one: anybody could log in on a console)
 [ "$(passwd -S "$OTR_KIOSK_USER" 2>/dev/null | awk '{print $2}')" = NP ] && passwd -l "$OTR_KIOSK_USER" >/dev/null 2>&1
 
-# --- certificate authorities of the site (/etc/openthinrdp/ca/*.crt, image or update): in the system trust
-# store too, not only in Chromium, so FreeRDP (RDP_CERT=verify), curl and Python trust them
-CAD=/usr/local/share/ca-certificates/openthinrdp
-mkdir -p $CAD
-CANEW=$(cat "$OTR_ETC"/ca/*.crt 2>/dev/null | sha256sum | cut -c1-64); CAOLD=$(cat $CAD/*.crt 2>/dev/null | sha256sum | cut -c1-64)
-if [ "$CANEW" != "$CAOLD" ]; then
-  rm -f $CAD/*.crt; cp "$OTR_ETC"/ca/*.crt $CAD/ 2>/dev/null
-  update-ca-certificates --fresh >/dev/null 2>&1 && ev "certificate authorities of the site: $(ls $CAD/*.crt 2>/dev/null | wc -l) in the system trust store"
-fi
+# --- certificate authorities of the site (/etc/openthinrdp/ca/*.crt, image or update): in the system trust store
+ca_trust
 
 # --- keyboard (console + X; X takes it at the next start of the session)
 K=$(otr_keyboard)

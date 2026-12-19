@@ -141,8 +141,8 @@ ok "code 1 before the desktop on a known VM waits for the VM and signs in again,
 ok "a desktop that was ready ends the wait for the VM: a drop after it reconnects at once, never as a VM not ready" 'S=$(sed -n "/^session(){/,/^}/p" $KSH); r=$(echo "$S" | grep -nxF "    shell_check && { vmwait=0; vmfails=0; }" | cut -d: -f1); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check" | cut -d: -f1); [ -n "$r" ] && [ -n "$a" ] && [ "$r" -lt "$a" ]'
 
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/secrets.sh'
-ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi)" 'grep -A2 "only disks on USB" /src/rootfs/opt/openthinrdp/apply.sh | grep -q "usb_of_block.*|| continue"'
-ok "apply.sh unmounts only what usb-mount.sh mounted in /media (a Pi booting from USB: /boot/firmware)" 'grep -A1 "only disks on USB" /src/rootfs/opt/openthinrdp/apply.sh | grep -qF "\$2 ~ \"^/media/\""'
+ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi)" 'grep -q "only disks on USB (an internal SATA disk is sd\* too)" /src/rootfs/opt/openthinrdp/apply.sh && grep -A1 "\$2 ~ \"^/media/\"" /src/rootfs/opt/openthinrdp/apply.sh | grep -q "usb_of_block.*|| continue"'
+ok "apply.sh unmounts only what usb-mount.sh mounted in /media (a Pi booting from USB: /boot/firmware)" 'grep -qF "awk '"'"'\$1 ~ \"^/dev/sd\" && \$2 ~ \"^/media/\"" /src/rootfs/opt/openthinrdp/apply.sh'
 ok "a new device gets its name even when another setting is not valid, and the log says why (#80)" 'grep -qF "if R=\$(\"\$OTR/save-config.sh\" \"\$T\" 2>&1)" /src/rootfs/opt/openthinrdp/boot.sh && grep -qF "hostnamectl set-hostname \"\$N\"" /src/rootfs/opt/openthinrdp/boot.sh && grep -q "settings not valid" /src/rootfs/opt/openthinrdp/boot.sh'
 # the fallback really renames: an invalid setting in the device file, save-config.sh refuses, the name is set anyway
 ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "SESSION_THRESHOLD=200\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] && [ -n "$R" ]'
@@ -212,12 +212,19 @@ bc(){ mkdir -p "$PS/$1"; printf '%s\n' "$2" > "$PS/$1/vendor"; printf '0x028000\
 mpl(){ printf '#!/bin/sh\necho "$*" >> %s\n' "$PS/mp.log" > "$PS/mp"; chmod +x "$PS/mp"; }; mpl
 bc 0000:00:14.3 0x8086 8086 7740
 bc 0000:02:00.0 0x14e4 14E4 4727; mkdir -p "$PS/0000:02:00.0/bcma0:1/net/wlan0"
-PCISYS=$PS WL_ALIASES=$WA MODPROBE=$PS/mp $OTR/wifi-broadcom.sh; WB1=$(cat $PS/mp.log 2>/dev/null)
+wb(){ PCISYS=$PS WL_ALIASES=${1-$WA} MODPROBE=$PS/mp WL_CARD=$PS/card $OTR/wifi-broadcom.sh; }
+wb; WB1=$(cat $PS/mp.log 2>/dev/null); [ -e $PS/card ] && WB1+=" card"
 bc 0000:03:00.0 0x14e4 14E4 4331
-PCISYS=$PS WL_ALIASES=$WA MODPROBE=$PS/mp $OTR/wifi-broadcom.sh; WB2=$(cat $PS/mp.log 2>/dev/null)
+wb; WB2=$(cat $PS/mp.log 2>/dev/null); WBC=$(cat $PS/card 2>/dev/null)
+# a start on a kernel without wl (a new one of Debian's security updates, not built yet): said
+: > $OTR_EVENTS; wb ""; WBK=$(cat $OTR_EVENTS)
+# the disk in a PC without a Broadcom card: nothing remembered
+mkdir $PS/x.away; mv $PS/0000:02:00.0 $PS/0000:03:00.0 $PS/x.away/
+wb; [ -e $PS/card ] && WBG=kept || WBG=gone
 ok "wifi-broadcom.sh: wl only for a Broadcom card without an interface that wl knows; the free drivers let go first" '[ -z "$WB1" ] && printf "%s\n" "$WB2" | grep -qx -- "-r b43 b43legacy brcmsmac bcma ssb" && printf "%s\n" "$WB2" | grep -qx wl'
 ok "wifi-broadcom.sh: wl never loads by itself, the service runs before the network settings of the boot" 'grep -qx "blacklist wl" /src/rootfs/etc/modprobe.d/openthinrdp-wl.conf && grep -q "^Before=openthinrdp-boot.service network-pre.target" /src/rootfs/etc/systemd/system/openthinrdp-broadcom.service && grep -q openthinrdp-broadcom.service $OTR/lib/units.sh'
-ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again" 'grep -q "broadcom-sta-dkms" /src/image/lb/hook.chroot && grep -qF "comm -13 /tmp/pkgs.before /tmp/pkgs.after | xargs -r apt-get purge -y" /src/image/lb/hook.chroot && grep -q "firmware-ti-connectivity" /src/image/lb/hook.chroot'
+ok "wifi-broadcom.sh: the card given to wl remembered, a start on a kernel without wl said, nothing remembered without the card" '[ "$WBC" = 0000:03:00.0 ] && echo "$WBK" | grep -q "Broadcom card 0000:03:00.0 needs Broadcom.s driver (wl), not built for the kernel" && [ "$WBG" = gone ] && grep -q "^\[ \${#cards\[@\]} -gt 0 \] || { rm -f \"\$WL_CARD\"; exit 0; }" $OTR/wifi-broadcom.sh && [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ] && grep -q secure_boot $OTR/selftest.sh && ! grep -q SecureBoot- $OTR/selftest.sh $OTR/wifi-broadcom.sh'
+ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again; built again for each kernel of the security updates" 'grep -qx "bash \$OTR/wl-build.sh \"\$K\".*" /src/image/lb/hook.chroot && grep -q "apt_install \"linux-headers-\$k\" broadcom-sta-dkms" $OTR/wl-build.sh && grep -qF "apt_purge \$(comm -13 <(echo \"\$before\") <(dpkg-query" $OTR/wl-build.sh && grep -q "firmware-ti-connectivity" /src/image/lb/hook.chroot && grep -qx "ExecStopPost=-/opt/openthinrdp/wl-build.sh new" /src/rootfs/etc/systemd/system/apt-daily-upgrade.service.d/openthinrdp.conf && grep -qx "\$OTR/wl-build.sh new" /src/management/publish/install.sh && [ "$($OTR/wl-build.sh; echo $?)" != 0 ]'
 rm -rf $PS
 ok "first start: without a network the Wi-Fi page, or the card without a driver named; the site settings waited for up to 60 s" 'F=$(sed -n "/^first_network(){/,/^}/p" $KSH); echo "$F" | grep -q "wifi_page" && echo "$F" | grep -q "wifi_unbound" && echo "$F" | grep -q "L_WP_NODRIVER" && echo "$F" | grep -qF "for ((i = 1; i <= 60; i++)); do managed && break" && echo "$F" | grep -q "! managed || return 0"'
 ok "first start: the hardware test runs in the background, once, with no screen" 'F=$(sed -n "/^first_hardware_test(){/,/^}/p" $KSH); echo "$F" | grep -qF "sudo -n \"\$OTR/selftest.sh\" --save" && echo "$F" | grep -q ") </dev/null >/dev/null 2>&1 &$" && ! echo "$F" | grep -q "ui message"'
@@ -226,24 +233,17 @@ ok "netif: nic_ipv4 of that adapter is an IPv4 with prefix" '[ -z "$RN" ] || [[ 
 ok "netif: nic_ipv4 of a missing adapter is empty" '[ -z "$(nic_ipv4 nosuchnic0)" ]'
 ok "report: falls back to the route when the main adapter has no address" 'grep -q "IPC=\$(nic_ipv4 \"\$R\")" /opt/openthinrdp/report.sh'
 
-# a FreeRDP that no longer reads: data waits in its socket (kiosk.sh recvq), and what it was doing is kept (hang_report)
-: # recvq and hang_report come from lib/common.sh
+# a FreeRDP that no longer reads: data waits in its socket, and what it was doing is kept (hang_report, lib/common.sh)
 python3 -c 'import socket,time
-s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 47123)); s.listen(2)
-for i in range(2):
-    c,_=s.accept(); c.sendall(b"x" * 60000)
+s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 47123)); s.listen(1)
+c,_=s.accept(); c.sendall(b"x" * 60000)
 time.sleep(30)' & SRV=$!
 sleep 1
 python3 -c 'import socket,time; s=socket.create_connection(("127.0.0.1", 47123)); time.sleep(30)' & DEAF=$!
-python3 -c 'import socket,time
-s=socket.create_connection(("127.0.0.1", 47123))
-while s.recv(65536): pass' & READER=$!
 sleep 2
-ok "watchdog: recvq sees the bytes a process does not read" '[ "$(recvq $DEAF)" -gt 0 ]'
-ok "watchdog: recvq is 0 for a process that reads" '[ "$(recvq $READER)" -eq 0 ]'
 OTR_LOG=$(mktemp -d); touch $OTR_KRUN/kiosk.log; hang_report $DEAF
 ok "watchdog: hang_report keeps its sockets and threads in session-hang.log" 'grep -q "^=== .* FreeRDP $DEAF" $OTR_LOG/session-hang.log && grep -q "unread [1-9]" $OTR_LOG/session-hang.log && grep -q "wchan=" $OTR_LOG/session-hang.log'
-kill $SRV $DEAF $READER 2>/dev/null; rm -rf "${OTR_LOG:?}"; OTR_LOG=/var/log/openthinrdp
+kill $SRV $DEAF 2>/dev/null; rm -rf "${OTR_LOG:?}"; OTR_LOG=/var/log/openthinrdp
 ok "kiosk: no systemctl is-active on the collected update unit (journal noise every 5 s)" '! grep -q "is-active -q openthinrdp-update" $KSH && grep -q "^updating()" $OTR/lib/common.sh'
 
 # a connection can always be left: Cancel while it connects, a time limit, a stopped FreeRDP, never an empty user

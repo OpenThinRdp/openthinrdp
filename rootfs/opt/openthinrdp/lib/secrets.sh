@@ -46,6 +46,11 @@ secret_setting(){ local f v
 secret_enabled(){ [ "$(secret_setting)" != off ] && secret_tpm; }
 secret_sealed(){ [ -s "$OTR_SEALED/$1.cred" ]; }
 secret_linked(){ [[ " $OTR_SECRET_LINKED " == *" $1 "* ]]; }
+# smb_account USER DOMAIN: the account of a folder of the site as mount.cifs takes it, into SMB_U and SMB_D: DOMAIN\user
+# and user@domain are split, and their domain wins over DOMAIN (save-config.sh, share-test.sh)
+smb_account(){ SMB_U=$1 SMB_D=$2
+  case "$SMB_U" in *\\*) SMB_D=${SMB_U%%\\*}; SMB_U=${SMB_U#*\\} ;; *@*) SMB_D=${SMB_U#*@}; SMB_U=${SMB_U%%@*} ;; esac
+}
 
 # secret_path NAME: the file to read the secret from (the copy in memory, or the plain file). It may not exist.
 secret_path(){
@@ -76,6 +81,13 @@ secret_plain(){
   local p=${OTR_SECRET_FILES[$1]}
   install -d "$(dirname "$p")"; rm -f "$p"; chmod 600 "$2"; mv -f "$2" "$p"
   rm -f "$OTR_SEALED/$1.cred" "$OTR_SECRETS/$1"
+}
+
+# secret_forget NAME: the secret gone from everywhere (the plain file or its link, the copy in the TPM, the one in
+# memory); 1 = there was none
+secret_forget(){ local p=${OTR_SECRET_FILES[$1]}
+  [ -e "$p" ] || [ -L "$p" ] || [ -e "$OTR_SEALED/$1.cred" ] || return 1
+  rm -f "$p" "$OTR_SEALED/$1.cred" "$OTR_SECRETS/$1"
 }
 
 # secret_store NAME FILE: FILE (new content) becomes the secret; FILE is consumed. Into the TPM when enabled: the

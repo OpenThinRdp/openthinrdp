@@ -34,8 +34,6 @@ case "$1" in
     [ -f "$OTR_LIB/wake/$h" ] || [ "$(ls "$OTR_LIB/wake" 2>/dev/null | wc -l)" -lt 256 ] || exit 1
     install -d "$OTR_LIB/wake"; echo "$m" > "$OTR_LIB/wake/$h"; ev "Wake-on-LAN: MAC address of $h learnt ($m)" ;;
   forget)
-    f=${OTR_SECRET_FILES[rdp-login]}
-    [ -e "$f" ] || [ -e "$OTR_SEALED/rdp-login.cred" ] || exit 0
-    rm -f "$f" "$OTR_SEALED/rdp-login.cred" "$OTR_SECRETS/rdp-login"; ev "remembered password forgotten" ;;
+    secret_forget rdp-login && ev "remembered password forgotten"; exit 0 ;;
   *) echo "usage: remember.sh store USER | get | mac HOST MAC | forget" >&2; exit 2 ;;
 esac

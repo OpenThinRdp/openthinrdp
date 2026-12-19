@@ -31,8 +31,7 @@ pic_ok(){ local want
       [ -n "$want" ] || { WHY="not in the signed manifest"; return 1; }
       [ "$(sha256sum < "$2" | cut -c1-64)" = "$want" ] || { WHY="not the file the signed manifest lists"; return 1; } ;;
     sig) [ -f "$2.sig" ] || { WHY="not signed with the key of the site"; return 1; }
-      [ -s "${OTR_SIGN_KEY:-}" ] && if command -v sqv >/dev/null; then sqv --keyring "$OTR_SIGN_KEY" "$2.sig" "$2" >/dev/null 2>&1
-        else gpgv --keyring "$OTR_SIGN_KEY" "$2.sig" "$2" >/dev/null 2>&1; fi || { WHY="its signature is not of the key of the site"; return 1; }
+      sig_verify "$2.sig" "$2" "${OTR_SIGN_KEY:-}" || { WHY="its signature is not of the key of the site"; return 1; }
       pq_check config "$2" "$OTR_PQ_SITE" || { WHY=$PQWHY; return 1; } ;;
   esac; return 0; }
 # listed in the manifest (either place), the folder lacking it: a folder copied in part, the picture in use stays
@@ -76,10 +75,7 @@ sync(){
 }
 
 # colors of the image: site.conf, then the defaults (not the device settings nor the central ones)
-img_cfg(){ local f
-  for f in "$OTR_SITE" "$OTR_DEFAULTS"; do
-    [ -f "$f" ] && grep -q "^$1=" "$f" && { sed -n "s/^$1=//p" "$f" | head -1 | tr -d '\r'; return; }
-  done; }
+img_cfg(){ kv "$1" "$OTR_SITE" "$OTR_DEFAULTS"; }
 IMG_SPLASH=$(otr_image_splash "$(img_cfg BG_TOP)" "$(img_cfg BG_BOTTOM)")   # the card on light colours (lib/common.sh)
 # what the boot splash should show: picture + colors of the image, as one fingerprint
 splash_want(){ { cat "$IMG_SPLASH"; echo "$(rgb "$(img_cfg BG_TOP)")|$(rgb "$(img_cfg BG_BOTTOM)")"; } | sha256sum | cut -c1-64; }

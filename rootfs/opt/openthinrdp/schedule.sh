@@ -149,15 +149,9 @@ if in_session; then
   [[ $STATE == *" due" ]] && { ev "power off at $OFFT postponed: remote session open, switching off when it ends"; echo "${STATE%% *} postponed" > $STF; }
   exit 0
 fi
-# warning with Cancel (whoever is using the device keeps it on; without keyboard and mouse it switches off)
-RC=70
-if pgrep -x Xorg >/dev/null && id "$OTR_KIOSK_USER" >/dev/null 2>&1; then
-  runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 yad --title="$(cfg TITLE)" --center --on-top --sticky --width=420 \
-    --timeout=60 --timeout-indicator=bottom --text="<b>$(printf "$L_SCHED_TITLE" "$OFFT")</b>\n$L_SCHED_TEXT" \
-    --button="$L_CANCEL:1" >/dev/null 2>&1
-  RC=$?
-fi
-# 70 = expired; 1 = Cancel; anything else (X not reachable, dialog closed by the kiosk) = switch off anyway
+# warning with Cancel, the question of the jobs (whoever is using the device keeps it on; nobody there: it switches off)
+ask --heading="$(printf "$L_SCHED_TITLE" "$OFFT")" --text="$L_SCHED_TEXT" --button="$L_CANCEL:1" --timeout=60; RC=$?
+# 70 = expired or no screen; 1 = Cancel; anything else (the question closed by the kiosk) = switch off anyway
 if [ $RC -eq 1 ]; then ev "power off at $OFFT cancelled by the user"; echo "$TODAY cancelled" > $STF; exit 0; fi
 # a session may have started during the warning
 in_session && { ev "power off at $OFFT postponed: session opened during the warning"; echo "${STATE%% *} postponed" > $STF; exit 0; }

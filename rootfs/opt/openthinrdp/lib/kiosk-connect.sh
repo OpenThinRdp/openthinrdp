@@ -161,12 +161,12 @@ ms10(){ local _m10i=${2%%.*} _m10f=""; [[ $2 == *.* ]] && _m10f=${2#*.}; _m10f=$
   if [[ $_m10i =~ ^[0-9]+$ && ${_m10f:0:2} =~ ^[0-9]{2}$ ]]; then printf -v "$1" '%s' "$(( 10#$_m10i * 10 + 10#${_m10f:0:1} + (10#${_m10f:1:1} >= 5) ))"
   else printf -v "$1" 0; fi; }
 # The quality of a session, sampled by the watchdog every ~5 s into $OTR_KRUN/kiosk.quality ("<samples> <latency sum>
-# <latency max> <bytes in at the start> <bytes in now> <peak kbit/s> <seconds>", latency in tenths of a ms): one
-# event at its end, read by the manager (Experience)
+# <latency max> <bytes in at the start> <bytes in now> <peak kbit/s> <seconds> <1: over UDP>", latency in tenths of a
+# ms): one event at its end, read by the manager (Experience)
 quality_event(){ local q; read -r -a q < "$OTR_KRUN/kiosk.quality" 2>/dev/null || return 0; rm -f "$OTR_KRUN/kiosk.quality"
   [ "${q[0]:-0}" -ge 6 ] || return 0
   ev "session quality of $1: latency $(tenths $(( q[1] / q[0] ))) ms (max $(tenths "${q[2]}") ms), $(( (q[4] - q[3]) * 8 / 1000 / (q[6] > 0 ? q[6] : 1) )) kbit/s average (peak ${q[5]} kbit/s), $(duration "${q[6]}"), over $([ "${q[7]:-0}" = 1 ] && echo UDP || echo TCP)"; }
-# bytes received by the network adapters (not lo), into VAR; rx_bytes prints them
+# bytes received by the network adapters (not lo), into VAR
 rx_bytesv(){ local _rxl _rxn=0 _rxs=0 _rxi; local -a _rxw
   while IFS= read -r _rxl; do
     _rxn=$((_rxn + 1)); [ $_rxn -gt 2 ] || continue
@@ -174,7 +174,6 @@ rx_bytesv(){ local _rxl _rxn=0 _rxs=0 _rxi; local -a _rxw
     read -ra _rxw <<< "${_rxl#*:}"; [[ ${_rxw[0]-} =~ ^[0-9]+$ ]] && _rxs=$((_rxs + _rxw[0]))
   done < /proc/net/dev
   printf -v "$1" '%s' "$_rxs"; }
-rx_bytes(){ local v; rx_bytesv v; echo "$v"; }
 # Broker for attempt n: the first 2 on BROKER, then in turn on BROKER_FALLBACK, so one broken broker
 # does not lock anybody out while DNS round robin keeps sending half of the devices to it
 pick_broker(){ local n=$1 ha=$2 v k; local -a f; cfgv v BROKER_FALLBACK; read -ra f <<< "$v"
@@ -220,10 +219,10 @@ conn_hosts(){ local b c h o=""; local -a a; local -A s=()
   echo "$o"; }
 # Wake-on-LAN, in a workgroup: the PC does not answer on its RDP port -> magic packet, then a wait (WAKE_WAIT, with
 # Cancel) until it answers. 1 = cancelled by the user. No MAC, or a domain: nothing to do.
-wake_pc(){ local h port=3389 mac w t0 rc b t
+wake_pc(){ local h port mac w t0 rc b t
   [ "$SETUP_KIND" = workgroup ] || return 0
   cfgv b BROKER; h=${CONN:-$b}; mac=$(wake_mac "$h"); [ -n "$mac" ] || return 0
-  [[ $h == *:* ]] && { port=${h##*:}; h=${h%:*}; }
+  read -r h port <<< "$(host_port "$h")"
   tcp_open "$h" "$port" 2 2>/dev/null && return 0
   w=$(cfg_num WAKE_WAIT 120); t0=$EPOCHSECONDS
   ev "$h does not answer on port $port: Wake-on-LAN to $mac, waiting up to $w s"

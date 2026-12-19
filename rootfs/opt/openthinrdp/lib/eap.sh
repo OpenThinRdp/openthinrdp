@@ -96,7 +96,7 @@ wifi_known_names(){ local h k; wifi_known | while IFS=$'\t' read -r h k; do wifi
 wifi_known_store(){
   local t; t=$(mktemp); chmod 600 "$t"; cat > "$t"
   if [ -s "$t" ]; then secret_store wifi-known "$t"
-  else rm -f "$t" "$OTR_SEALED/wifi-known.cred" "$OTR_SECRETS/wifi-known" "${OTR_SECRET_FILES[wifi-known]}"; fi
+  else rm -f "$t"; secret_forget wifi-known; fi
 }
 wifi_known_add(){ local h; h=$(wifi_hex "$1"); { printf '%s\t%s\n' "$h" "$2"; wifi_known | awk -F'\t' -v h="$h" '$1 != h'; } | head -n $WIFI_KNOWN_MAX | wifi_known_store; }
 wifi_known_forget(){ local h; h=$(wifi_hex "$1"); wifi_known | awk -F'\t' -v h="$h" '$1 != h' | wifi_known_store; }

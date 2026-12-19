@@ -11,8 +11,7 @@ TYPE=$(blkid -o value -s TYPE "$DEV" 2>/dev/null)
 [ -n "$TYPE" ] || exit 0
 usb_mount_here "$(usb_of_block "$1")" || exit 0
 # devices passed whole to Windows (USB_REDIRECT): Windows uses them, not mounted here
-ID=$(udevadm info -q property -n "$DEV" 2>/dev/null | awk -F= '/^ID_VENDOR_ID=/{v=$2} /^ID_MODEL_ID=/{m=$2} END{print tolower(v":"m)}')
-for u in $(cfg USB_REDIRECT); do [ "$u" = "$ID" ] && exit 0; done
+usb_redirected "$(usb_dev_id "$DEV")" && exit 0
 LABEL=$(blkid -o value -s LABEL "$DEV" 2>/dev/null | tr -c 'A-Za-z0-9._-' '_' | sed 's/_*$//')
 [ -n "$LABEL" ] || LABEL="USB-$1"
 MP="/media/$LABEL"
