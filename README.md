@@ -183,14 +183,14 @@ test more models, and pays for the subscriptions and services that make every re
 - [Support it on Liberapay](https://liberapay.com/Ceschi-Ops), once or every month
 - [Donate with PayPal](https://paypal.me/openthinrdp)
 - Used thin clients or mini PCs you no longer need? Each model we can test becomes one more on the
-  [hardware list](docs/hardware.md). Write to [openthinrdp@gmail.com](mailto:openthinrdp@gmail.com) and we will tell
+  [hardware list](docs/hardware.md). Write to [info@openthinrdp.com](mailto:info@openthinrdp.com) and we will tell
   you where to send it.
 
 ## Contact
 
 - Questions, ideas and test reports: the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions).
 - Something that does not work: an [issue](https://github.com/OpenThinRdp/openthinrdp/issues).
-- Anything else, or what you would rather not write in public: [openthinrdp@gmail.com](mailto:openthinrdp@gmail.com).
+- Anything else, or what you would rather not write in public: [info@openthinrdp.com](mailto:info@openthinrdp.com).
   Security problems: see [SECURITY.md](SECURITY.md).
 
 ## License
