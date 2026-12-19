@@ -3,12 +3,11 @@
 Who runs OpenThinRDP, and how it went, told by the people who run it. Run it too?
 [Tell your story](#tell-your-story): a few lines, no account.
 
-## Where it started: 12 Dell OptiPlex 3000 thin clients on Hyper-V VDI
+## Our own fleet: 12 Dell OptiPlex 3000 thin clients on Hyper-V VDI
 
-OpenThinRDP was written for a real fleet first, and still runs it every day: 12 Dell OptiPlex 3000 Thin Clients
-signing in to Windows 11 virtual desktops on a Hyper-V cluster, through an RDS broker, over UDP. The sign-in form is
-up about 6 seconds after the firmware, every release goes to these devices from the [manager](manager.md), and what
-breaks there is fixed in the next release, not in a ticket queue.
+OpenThinRDP runs every day on our own fleet: 12 Dell OptiPlex 3000 Thin Clients signing in to Windows 11 virtual
+desktops on a Hyper-V cluster, through an RDS broker, over UDP. The sign-in form is up about 6 seconds after the
+firmware.
 
 ## Tell your story
 
