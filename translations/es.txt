@@ -3231,6 +3231,7 @@ FlHighLatency = sesión de {0} con una latencia de {1} ms
 NavJobs = Programado
 JobsNote = Lo que hacen los dispositivos a una hora: reiniciar, apagar, mostrar un mensaje, instalar actualizaciones. Los dispositivos las ejecutan solos, también con el gestor cerrado; un reinicio o un apagado espera mientras haya una sesión abierta (3 horas como máximo).
 JobsNone = Aún no hay ninguna tarea: Nueva tarea.
+JobsUnread = No se pueden leer las tareas programadas: {0}
 BtnJobNew = Nueva tarea...
 BtnJobEdit = Cambiar...
 BtnJobDelete = Eliminar

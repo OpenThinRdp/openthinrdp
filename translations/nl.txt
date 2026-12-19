@@ -3231,6 +3231,7 @@ FlHighLatency = session of {0} with a latency of {1} ms
 NavJobs = Scheduled
 JobsNote = What the devices do at a time: restart, switch off, show a message, install updates. The devices run them by themselves, with the manager closed too; a restart or a power off waits while a session is open (3 hours at most).
 JobsNone = No job yet: New job.
+JobsUnread = De geplande taken kunnen niet worden gelezen: {0}
 BtnJobNew = New job...
 BtnJobEdit = Change...
 BtnJobDelete = Delete

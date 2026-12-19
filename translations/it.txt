@@ -3231,6 +3231,7 @@ FlHighLatency = sessione di {0} con latenza di {1} ms
 NavJobs = Pianificati
 JobsNote = Cosa fanno le postazioni a un orario: riavvio, spegnimento, un messaggio, gli aggiornamenti. Li eseguono le postazioni da sole, anche a gestore chiuso; un riavvio o uno spegnimento aspetta che la sessione aperta finisca (al massimo 3 ore).
 JobsNone = Ancora nessun lavoro: Nuovo lavoro.
+JobsUnread = Non si riescono a leggere i lavori pianificati: {0}
 BtnJobNew = Nuovo lavoro...
 BtnJobEdit = Modifica...
 BtnJobDelete = Elimina

@@ -3231,6 +3231,7 @@ FlHighLatency = session de {0} avec une latence de {1} ms
 NavJobs = Planifié
 JobsNote = Ce que les appareils font à une heure donnée : redémarrer, éteindre, afficher un message, installer les mises à jour. Les appareils les exécutent d'eux-mêmes, même gestionnaire fermé ; un redémarrage ou une extinction attend tant qu'une session est ouverte (3 heures au maximum).
 JobsNone = Aucune tâche pour l'instant : Nouvelle tâche.
+JobsUnread = Les tâches planifiées ne peuvent pas être lues : {0}
 BtnJobNew = Nouvelle tâche...
 BtnJobEdit = Modifier...
 BtnJobDelete = Supprimer

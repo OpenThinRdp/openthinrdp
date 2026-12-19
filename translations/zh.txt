@@ -3231,6 +3231,7 @@ FlHighLatency = {0} 的会话延迟 {1} 毫秒
 NavJobs = 计划任务
 JobsNote = 设备在指定时间执行的操作：重启、关机、显示消息、安装更新。设备自行执行，管理器关闭时也一样；有会话打开时，重启或关机会等待（最多 3 小时）。
 JobsNone = 还没有任务：新建任务。
+JobsUnread = 无法读取计划任务：{0}
 BtnJobNew = 新建任务...
 BtnJobEdit = 更改...
 BtnJobDelete = 删除

@@ -3231,6 +3231,7 @@ FlHighLatency = Sitzung von {0} mit einer Latenz von {1} ms
 NavJobs = Geplant
 JobsNote = Was die Geräte zu einer bestimmten Zeit tun: neu starten, ausschalten, eine Nachricht anzeigen, Updates installieren. Die Geräte führen sie selbst aus, auch bei geschlossenem Manager; ein Neustart oder Ausschalten wartet, solange eine Sitzung offen ist (höchstens 3 Stunden).
 JobsNone = Noch kein Auftrag: Neuer Auftrag.
+JobsUnread = Die geplanten Aufträge können nicht gelesen werden: {0}
 BtnJobNew = Neuer Auftrag...
 BtnJobEdit = Ändern...
 BtnJobDelete = Löschen
