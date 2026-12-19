@@ -11,7 +11,7 @@ program gets the same file and takes the texts it needs. One file to translate, 
 | [es.txt](es.txt) | Español |
 | [fr.txt](fr.txt) | Français |
 | [it.txt](it.txt) | Italiano |
-| [nl.txt](nl.txt) | Nederlands (the devices and the Assistant; the manager waits for its translator) |
+| [nl.txt](nl.txt) | Nederlands |
 | [zh.txt](zh.txt) | 简体中文 |
 
 ## A new language, or a better one
