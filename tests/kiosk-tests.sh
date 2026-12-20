@@ -384,7 +384,6 @@ ok "kiosk: FreeRDP stopped by the kernel (state T) for 10 s: killed, said, the a
   sleep 60 & fp=$!; sleep 0.2; stopped=7; dt=5; sw_stopped && [ $stopped = 0 ] && [ ! -e $OTR_KRUN/kiosk.stopped ] || exit 1
   kill -STOP $fp; sleep 0.3; sw_stopped && [ $stopped = 5 ] && kill -0 $fp || exit 1
   sw_stopped; r=$?; wait $fp 2>/dev/null; w=$?; [ $r = 1 ] && [ $w = 137 ] && [ -e $OTR_KRUN/kiosk.stopped ] && grep -q "FreeRDP stopped (state T) for 10 s, killed" /tmp/sw.ev && [ "$(cat /tmp/sw.hang)" = $fp ]; ec=$?; rm -f $OTR_KRUN/kiosk.stopped; exit $ec )'
-ok "kiosk: the attempt that ends after the time limit or with FreeRDP stopped is an error of the session (return 6), not a drop" '[ "$(sess_case timeout 0)" = "6 1" ] && [ "$(sess_case stopped 0)" = "6 1" ]'
 ok "kiosk: FreeRDP without a console (setsid, stdin /dev/null): it can never wait for an answer on tty1; its output in kiosk.log" '[ "$(cat /tmp/frdp.setsid)" = "-w stdbuf -oL xfreerdp3 /args-from:fd:3" ] &&
   [ "$(cat /tmp/frdp.stdin)" = /dev/null ] && [ "$(cat /tmp/frdp.stdout)" = $OTR_KRUN/kiosk.log ]'
 ok "kiosk: the arguments of FreeRDP through a pipe whatever their length (a here-string longer than the pipe is a file in /tmp)" '! grep -q "3<<<" $KSH &&
@@ -421,6 +420,7 @@ sess_case(){ ( cf=$1 ce=$2; kload; rm -f $OTR_KRUN/kiosk.* /tmp/sess.n; : > $OTR
     for f in $3; do : > $OTR_KRUN/kiosk.$f; done
     session u p > /dev/null 2>&1; echo "$? $(wc -l < /tmp/sess.n)" ); }
 ok "kiosk: a session disconnected from the manager goes back to the sign-in (5), never reconnects, the flag gone" '[ "$(sess_case disconnect 0)" = "5 1" ] && grep -q "disconnected from the manager" $OTR_EVENTS && [ ! -e $OTR_KRUN/kiosk.disconnect ]'
+ok "kiosk: the attempt that ends after the time limit or with FreeRDP stopped is an error of the session (return 6), not a drop" '[ "$(sess_case timeout 0)" = "6 1" ] && [ "$(sess_case stopped 0)" = "6 1" ]'
 
 # the Wi-Fi page: what iw scan says, read right (strongest first, one line per name, security, hidden names out)
 SCAN='BSS 11:22:33:44:55:66(on wlp2s0)

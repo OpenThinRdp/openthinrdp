@@ -220,7 +220,7 @@ printf '%s\n' '{"name": "v9", "assets": [ {"url": "u", "name": "a.tar.gz", "uplo
   ' {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
 ok "release: check-release.sh is valid bash and reads the sha256 of each file of a release, none when GitHub gives none" \
   'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ]'
-ok "release: check-release.sh checks ML-DSA as the devices do (OTR-MLDSA65 1, 4412 characters, 3309 bytes, the project key)" \
-  'grep -q "OTR-MLDSA65 1" $CRS && grep -q "4412" $CRS && grep -q "3309" $CRS && grep -q "openthinrdp-release-mldsa.pem" $CRS && grep -q "pkeyutl -verify -pubin" $CRS'
+ok "release: check-release.sh checks ML-DSA with the pq_verify of the devices (signatures.sh), against the project key; nothing of the format of its own" \
+  'grep -q "lib/signatures.sh" $CRS && grep -q "pq_verify \"\$1\" \"\$2\" \"\$KEYS/openthinrdp-release-mldsa.pem\"" $CRS && ! grep -qE "4412|3309|pkeyutl" $CRS'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
 [ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
