@@ -211,7 +211,7 @@ else
     if [ -n "$HF" ]; then G=$(basename "$(dirname "$HF")")
     else HF=$MNT/config/$H.conf; G=$(cfg DEVICE_GROUP)
       [ -n "$G" ] || G=$(kv username "$CRED" | tr 'A-Z' 'a-z'); fi
-    GF=""; [[ $G =~ ^[A-Za-z0-9._-]{1,64}$ ]] && [ -f "$MNT/config/groups/$G/_group.conf" ] && GF=$MNT/config/groups/$G/_group.conf
+    GF=""; [[ $G =~ ^[A-Za-z0-9._-]{1,64}$ ]] && otr_name_ok "$G" && [ -f "$MNT/config/groups/$G/_group.conf" ] && GF=$MNT/config/groups/$G/_group.conf
     for p in "common:config/common.conf" "group:${GF#$MNT/}" "host:${HF#$MNT/}"; do
       n=${p%%:*}; r=${p#*:}; f=""
       if [ -n "$r" ] && [ -f "$MNT/$r" ]; then f=$(take "$r") || continue; fi

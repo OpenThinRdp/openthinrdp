@@ -13,7 +13,8 @@ usb_mount_here "$(usb_of_block "$1")" || exit 0
 # devices passed whole to Windows (USB_REDIRECT): Windows uses them, not mounted here
 usb_redirected "$(usb_dev_id "$DEV")" && exit 0
 LABEL=$(blkid -o value -s LABEL "$DEV" 2>/dev/null | tr -c 'A-Za-z0-9._-' '_' | sed 's/_*$//')
-[ -n "$LABEL" ] || LABEL="USB-$1"
+# a label that is not one safe name for a path ("..", a leading dot) would mount outside /media: the device name instead
+otr_name_ok "$LABEL" || LABEL="USB-$1"
 MP="/media/$LABEL"
 grep -q " $MP " /proc/mounts && MP="/media/$LABEL-$1"
 KU=$(id -u "$OTR_KIOSK_USER" 2>/dev/null || echo 1000); KG=$(id -g "$OTR_KIOSK_USER" 2>/dev/null || echo 1000)

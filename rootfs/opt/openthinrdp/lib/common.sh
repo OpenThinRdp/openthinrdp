@@ -112,6 +112,9 @@ otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
 # otr_bytes TEXT: its length in bytes. ${#x} counts characters in the UTF-8 locale of the image, and the limits of the Wi-Fi
 # (a name of 32, a passphrase of 8-63) are bytes.
 otr_bytes(){ local LC_ALL=C; echo ${#1}; }
+# otr_name_ok NAME: a name from outside (a stick label, a group, a file name) is safe to put in a path as one name: not
+# empty, no "/", no control character, no leading dot (so never "." or "..", which would walk out of the directory)
+otr_name_ok(){ [[ -n ${1-} && $1 != .* && $1 != */* && $1 != *[[:cntrl:]]* ]]; }
 
 # cfg KEY: value of a setting. The first file that defines the key wins (device, then site, then defaults),
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,

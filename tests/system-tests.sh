@@ -31,14 +31,18 @@ ok "management folder mounted for root only (0600/0700, no noperm): the kiosk ca
   grep -qF "mountpoint -q \"\$MNT\" || chmod 700 \"\$MNT\"" $OTR/report.sh'
 # USB storage (usb-mount.sh with blkid, udevadm and systemd-mount standing in)
 UB=$(mktemp -d)
-printf '#!/bin/bash\ncase "$*" in *TYPE*) cat %s/type ;; *LABEL*) echo STICK ;; esac\n' $UB > $UB/blkid
+printf '#!/bin/bash\ncase "$*" in *TYPE*) cat %s/type ;; *LABEL*) cat %s/label ;; esac\n' $UB $UB > $UB/blkid; echo STICK > $UB/label
 printf '#!/bin/bash\nexit 0\n' > $UB/udevadm; printf '#!/bin/bash\necho "$*" > %s/mount\n' $UB > $UB/systemd-mount; chmod +x $UB/*
 um(){ echo $1 > $UB/type; rm -f $UB/mount; printf 'USB_MODE=disks\n' > $OTR_CONF; PATH=$UB:$PATH $OTR/usb-mount.sh sdz1; : > $OTR_CONF; cat $UB/mount 2>/dev/null; }
 ok "USB storage: FAT, exFAT and NTFS mounted nosuid,nodev,noexec for the kiosk, discs read-only as well" '[ "$(um vfat)" = "--no-block --collect -t vfat -o nosuid,nodev,noexec,uid=$(id -u kiosk),gid=$(id -g kiosk),umask=022,utf8,flush /dev/sdz1 /media/STICK" ] &&
   um exfat | grep -q -- "-t exfat -o nosuid,nodev,noexec," && um ntfs | grep -q -- "-t ntfs3 -o nosuid,nodev,noexec,uid=" && um iso9660 | grep -q -- "-t iso9660 -o nosuid,nodev,noexec,ro /dev/sdz1"'
 ok "USB storage: ext4 and other Linux file systems not mounted (a set-user-ID shell on a stick), said in the events" '[ -z "$(um ext4)" ] && [ -z "$(um xfs)" ] &&
   grep -q "USB storage sdz1 (ext4, STICK) not mounted: only FAT, exFAT, NTFS and discs (ISO 9660, UDF)" $OTR_EVENTS'
-rm -rf $UB /media/STICK; unset -f um
+# a label made only of dots, or with a leading dot, would mount on /media/.. (the root) or hide: the device name is used
+ok "USB storage: a label of dots ('..', '...', '.x') or an empty one never becomes the mount point (/media/.. is /); the device name is used" '[ "$(for l in .. ... .hid ""; do echo "$l" > $UB/label; um vfat; done | grep -c " /dev/sdz1 /media/USB-sdz1$")" = 4 ] &&
+  echo "A.B-1" > $UB/label && [[ $(um vfat) == *" /dev/sdz1 /media/A.B-1" ]] && echo STICK > $UB/label &&
+  ( . $OTR/lib/common.sh; otr_name_ok "A.b" && otr_name_ok "x..y" && ! otr_name_ok ".." && ! otr_name_ok "." && ! otr_name_ok "..." && ! otr_name_ok "" && ! otr_name_ok ".a" && ! otr_name_ok "a/b" )'
+rm -rf $UB /media/STICK /media/A.B-1 /media/USB-sdz1; unset -f um
 # the browser outside app mode: no local files, no internal pages, no file dialogs (the real script: the installed one is a no-op here)
 bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
 ok "browser outside app mode: file://, view-source and the internal pages blocked (print and new tab left), no file dialogs, about:config closed; valid JSON" 'C=/etc/chromium/policies/managed/openthinrdp.json; F=/etc/firefox/policies/policies.json; python3 -m json.tool $C >/dev/null &&
