@@ -7,6 +7,19 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## Unreleased
 
+- **Security: the PIN of the settings cannot be guessed offline.** Its hash was in a settings file every account of the
+  device reads, so whoever sat at the kiosk could try a 4 to 6 digit PIN against it at leisure. It now lives in a file
+  of root; the dialog asks root to check what is typed (`settings-pin.sh`, with the lockout of five wrong PINs). The plain
+  SHA-256 of the oldest settings is no longer taken on a save; one already on a device is replaced by the salted form the
+  first time the right PIN is typed.
+- **A failed copy ends an update with an error.** The files of a package were copied unchecked and `VERSION` written
+  after them: a full or read-only disk still recorded the release as installed. `VERSION` is now the last file written.
+- **Wi-Fi names and passphrases are measured in bytes** (32, and 8 to 63), not characters: 17 accented letters passed as
+  a name. The try of the Wi-Fi page no longer leaves its lock to the supplicant it starts.
+- A key the management folder sets is never healed back to its default by the settings dialog; a password with a tab at
+  either end is remembered as typed.
+- Inside: one function checks a release index for the updater and for the step through 0.4.4; the checks of
+  `save-config.sh` are one function for each part of the settings.
 - **Sign in with a PIN, a badge or a QR card** instead of the Windows password (`SIGNIN`, `SIGNIN_DESKTOP`,
   `SIGNIN_PASSWORD`, `BADGE_READER`; beta). The device finds whose PIN or badge it is through a key inside its TPM
   2.0, bound to a regular start; with the certificate authority of the site each person's key is made in the TPM and

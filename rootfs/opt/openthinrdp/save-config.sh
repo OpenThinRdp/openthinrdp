@@ -93,6 +93,8 @@ hostportok(){ local h=$1 p="" port=""
   [[ $p =~ ^[0-9]{1,5}$ ]] && [ $((10#$p)) -ge 1 ] && [ $((10#$p)) -le 65535 ]; }
 urlok(){ [[ $1 =~ ${PAT[url]} ]]; }
 textok(){ ! [[ $1 =~ ${PAT[badtext]} ]] && [ ${#1} -le 200 ]; }
+# a network and its prefix length: 192.0.2.0/24 (the VPN)
+cidrok(){ local a=${1%/*} p=${1#*/}; [ "$p" != "$1" ] && ipok "$a" && [[ $p =~ ^[0-9]{1,2}$ ]] && [ "$p" -le 32 ]; }
 # msg MESSAGE: the text of a message the schema names (the key of a text, said as $L_<key>)
 msg(){ local v=L_$1; printf '%s' "${!v-}"; }
 # err "KEYS" MESSAGE: a value not valid, about the settings KEYS. A value saved earlier and not changed now (a
@@ -115,12 +117,15 @@ err(){ local k
   # after it
   E+="- $2"$'\n'; }
 declare -A V
+declare -A WIFI_NEWKEY   # the keys of the other networks, filled by check_wifi
 
 # --- the kiosk account (the settings dialog, the Wi-Fi page) may save only what its screen allows: with a PIN set, the
 # PIN typed (SETTINGS_PIN=, checked here, never stored; the dialog checks it too, but sudo lets the kiosk run this
 # without the dialog). The first start may answer its questions without one (language and keyboard, kind of setup,
 # anonymous data: region_open, and SETUP and ANON_STATS while not chosen and no broker). With central settings, nothing the
 # management folder sets, and none of the keys that decide who controls the device, changes from here.
+# kiosk_gate: what the kiosk account may save, as said above; it ends the script itself when it may not
+kiosk_gate(){ local KEYS FIRST LOCKED k
 KSEC=${LIST[fixed]}
 if [ -n "$KIOSK" ]; then
   KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$F" | tr -d = | grep -vx SETTINGS_PIN | sort -u)
@@ -158,12 +163,15 @@ if [ -n "$KIOSK" ]; then
     [ -z "$LOCKED" ] || { ev "settings from the kiosk refused: set by the management folder or kept for it ($LOCKED)"; printf "$L_BAD_CENTRAL_LOCKED\n" "$LOCKED"; exit 1; }
   fi
 fi
-# the second run that heals (below) is not the kiosk's: the keys the first one found changed with the PIN come with it
-[ -n "${OTR_HEALING+x}" ] && PENDK=${OTR_HEALING_PENDK-}
+}
+
+# --- the checks: one function for each part of the settings, called below in this order. Each reads its values (get), keeps them
+# in their stored form in V and says what is wrong through err (the messages come out in the order of the calls).
 
 # --- the keys settings.schema checks by itself: a choice, on/off, a number in a range, a text, a pattern. The others
 # below, by hand (the network, the Wi-Fi, the lists, what depends on another key). These come first: the checks by hand
 # use their values (SETUP, WIFI, WEB_BUTTON...)
+check_schema(){ local k t a c n v m lo hi p; local -a C
 for k in "${SKEYS[@]}"; do
   t=${KIND[$k]}; a=${ARGS[$k]}
   case $t in
@@ -186,8 +194,10 @@ for k in "${SKEYS[@]}"; do
       { [ "$p" != "$t" ] && [ -z "${V[$k]}" ]; } || [[ ${V[$k]} =~ ${PAT[$p]} ]] || err "$k" "$(msg "$a")" ;;
   esac
 done
+}
 
 # --- remote desktop
+check_remote(){ local t
 V[HOSTNAME]=$(get HOSTNAME); [ -z "${V[HOSTNAME]}" ] && V[HOSTNAME]=$(hostname)
 hostok "${V[HOSTNAME]}" || err "HOSTNAME" "$L_BAD_HOSTNAME"
 # without a domain the field is the remote computer, and the message says so: there is no broker
@@ -204,7 +214,10 @@ for t in ${V[CONNECTIONS]}; do hostportok "$t" || err "CONNECTIONS" "$L_BAD_CONN
 V[RDP_GATEWAY]=$(get RDP_GATEWAY | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 # RD Gateway: a name or an address, optionally :port (1-65535; 443 when there is none)
 if [ -n "${V[RDP_GATEWAY]}" ] && ! hostportok "${V[RDP_GATEWAY]}"; then err "RDP_GATEWAY" "$L_BAD_RDP_GATEWAY ${V[RDP_GATEWAY]}"; fi
+}
+
 # the screen: native or WIDTHxHEIGHT; a scale of 100-200 in steps of 25, anything else auto
+check_display(){ local ck key mods ok x; local -a P
 V[DISPLAY_RESOLUTION]=$(low "$(get DISPLAY_RESOLUTION)" | tr -d ' ' | tr '*' 'x')
 case "${V[DISPLAY_RESOLUTION]}" in ""|native|nativa|auto) V[DISPLAY_RESOLUTION]=native ;; esac
 [ "${V[DISPLAY_RESOLUTION]}" = native ] || [[ ${V[DISPLAY_RESOLUTION]} =~ ^[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$ ]] || err "DISPLAY_RESOLUTION" "$L_BAD_RESOLUTION"
@@ -225,8 +238,10 @@ if [ -n "$ck" ]; then
     for x in shift ctrl alt super; do [[ $mods == *" $x "* ]] && V[SESSION_CLOSE_KEY]+="$x+"; done; V[SESSION_CLOSE_KEY]+=$key
   else err "SESSION_CLOSE_KEY" "$L_BAD_CLOSEKEY"; fi
 fi
+}
 
 # --- USB
+check_usb(){ 
 V[USB_REDIRECT]=$(get USB_REDIRECT | tr -s ' ,;' ' ' | tr 'A-F' 'a-f' | sed 's/^ //; s/ $//')
 [[ ${V[USB_REDIRECT]} =~ ^([0-9a-f]{4}:[0-9a-f]{4}( [0-9a-f]{4}:[0-9a-f]{4})*)?$ ]] || err "USB_REDIRECT" "$L_BAD_USBLIST"
 V[USB_LOCAL]=$(get USB_LOCAL | tr -s ' ,;' ' ' | tr 'A-F' 'a-f' | sed 's/^ //; s/ $//')
@@ -234,12 +249,16 @@ V[USB_LOCAL]=$(get USB_LOCAL | tr -s ' ,;' ' ' | tr 'A-F' 'a-f' | sed 's/^ //; s
 # the badge readers (sign-in with a badge): their USB ids, as the lists above
 V[BADGE_READER]=$(get BADGE_READER | tr -s ' ,;' ' ' | tr 'A-F' 'a-f' | sed 's/^ //; s/ $//')
 [[ ${V[BADGE_READER]} =~ ^([0-9a-f]{4}:[0-9a-f]{4}( [0-9a-f]{4}:[0-9a-f]{4})*)?$ ]] || err "BADGE_READER" "$L_BAD_USBLIST"
+}
 
 # --- sign-in with a PIN or a badge: the domain controllers whose certificates the device accepts, DNS names
+check_signin(){ local t
 V[SIGNIN_KDCS]=$(get SIGNIN_KDCS | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
 for t in ${V[SIGNIN_KDCS]}; do nameok "$t" || err "SIGNIN_KDCS" "$L_BAD_SIGNIN_KDCS $t"; done
+}
 
 # --- network
+check_network(){ local m t
 V[IPADDR]=$(get IPADDR); V[NETMASK]=$(get NETMASK); V[GATEWAY]=$(get GATEWAY)
 V[DNS1]=$(get DNS1); V[DNS2]=$(get DNS2)
 if [ "${V[NETMODE]}" = static ]; then
@@ -264,11 +283,12 @@ V[TIMEZONE]=$(get TIMEZONE | tr -d " ")
 [ -z "${V[TIMEZONE]}" ] || { [[ ${V[TIMEZONE]} =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$ ]] && [ -f "/usr/share/zoneinfo/${V[TIMEZONE]}" ]; } || err "TIMEZONE" "$L_BAD_TZ ${V[TIMEZONE]}"
 V[REPORT_INTERVAL]=$(get REPORT_INTERVAL | tr -d ' '); [ -z "${V[REPORT_INTERVAL]}" ] && V[REPORT_INTERVAL]=5
 { [[ ${V[REPORT_INTERVAL]} =~ ^[0-9]{1,2}$ ]] && [ $((10#${V[REPORT_INTERVAL]})) -ge 2 ] && [ $((10#${V[REPORT_INTERVAL]})) -le 30 ]; } || err "REPORT_INTERVAL" "$L_BAD_INTERVAL"
+}
 
 # --- VPN (vpn.sh). WireGuard needs the server, its key and the address of the device; OpenVPN its profile, which the
 # manager sends over SSH (it is not a setting). Missing WireGuard settings are no error: VPN_ADDRESS is set per
 # device, and a device without it reports "settings incomplete" instead of refusing the whole central configuration
-cidrok(){ local a=${1%/*} p=${1#*/}; [ "$p" != "$1" ] && ipok "$a" && [[ $p =~ ^[0-9]{1,2}$ ]] && [ "$p" -le 32 ]; }
+check_vpn(){ local t
 V[VPN_SERVER]=$(get VPN_SERVER | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 if [ -n "${V[VPN_SERVER]}" ] && ! hostportok "${V[VPN_SERVER]}"; then err "VPN_SERVER" "$L_BAD_VPN_SERVER ${V[VPN_SERVER]}"; fi
 V[VPN_SERVER_KEY]=$(get VPN_SERVER_KEY | tr -d '[:space:]')
@@ -279,8 +299,10 @@ V[VPN_ROUTES]=$(get VPN_ROUTES | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
 for t in ${V[VPN_ROUTES]}; do cidrok "$t" || err "VPN_ROUTES" "$L_BAD_VPN_ROUTE $t"; done
 V[VPN_DNS]=$(get VPN_DNS | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
 for t in ${V[VPN_DNS]}; do ipok "$t" || err "VPN_DNS" "$L_BAD_VPN_DNS $t"; done
+}
 
 # --- Wi-Fi: the key lives ONLY in the TPM or in a root-only file (lib/secrets.sh); an empty password keeps the saved one
+check_wifi(){ local n s p
 V[WIFI]=$(onoff "$(get WIFI)"); V[WIFI_SSID]=$(get WIFI_SSID)
 V[WIFI_COUNTRY]=$(get WIFI_COUNTRY | tr 'a-z' 'A-Z'); [[ ${V[WIFI_COUNTRY]} =~ ^([A-Z]{2})?$ ]] || err "WIFI_COUNTRY" "$L_BAD_COUNTRY"
 WPIN=$(kv WIFI_PSK "$F"); WHEX=""
@@ -310,7 +332,6 @@ fi
 # the other networks of the settings: WIFI_SSID_2..4 with WIFI_PSK_2..4, WPA2-Personal (two buildings, a branch
 # office); the keys as the main one's, only in the Wi-Fi file. A network without its key is an error when it is set
 # now; one already there whose key is not readable is left out of the file (lib/eap.sh)
-declare -A WIFI_NEWKEY
 for n in 2 3 4; do
   s=$(get WIFI_SSID_$n); V[WIFI_SSID_$n]=$s
   [ -z "$s" ] || { [ $(otr_bytes "$s") -le 32 ] && ! [[ $s =~ $BADSSID ]]; } || err "WIFI_SSID_$n" "$L_BAD_SSID $s"
@@ -325,10 +346,12 @@ for n in 2 3 4; do
     err "WIFI_SSID_$n" "$L_BAD_WIFIMISSING $s"
   fi
 done
+}
 
 # --- 802.1X: on the cable (DOT1X, dot1x.sh) and for Wi-Fi Enterprise, one block of settings (lib/eap.sh). The password
 # lives ONLY in the TPM or a root-only file, like the Wi-Fi key; an empty one keeps the saved one. A missing password,
 # certificate or CA file is no error: the manager sends them later, and the device reports what is missing.
+check_8021x(){ local t
 V[EAP_CA]=$(get EAP_CA)
 case "$(low "${V[EAP_CA]}")" in ''|system) V[EAP_CA]=system ;; *) [[ ${V[EAP_CA]} =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.crt$ ]] || err "EAP_CA" "$L_BAD_EAP_CA" ;; esac
 V[EAP_SERVER_NAME]=$(get EAP_SERVER_NAME | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
@@ -337,11 +360,13 @@ EPW=$(kv EAP_PASSWORD "$F")
 OLDEPW=$(head -1 "$(secret_path eap-password)" 2>/dev/null)
 [ ${#EPW} -le 256 ] || err "EAP_PASSWORD" "$L_BAD_EAP_PASSWORD"
 { [ "${V[DOT1X]}" != off ] || { [ "${V[WIFI]}" = on ] && [ "${V[WIFI_SECURITY]}" != psk ]; }; } && ! command -v wpa_supplicant >/dev/null && err "DOT1X WIFI WIFI_SECURITY" "$L_BAD_NOWPA_8021X"
+}
 
 # --- management
 # account of the management folder: the user in the settings, the password ONLY in the TPM or a root-only file, like the
 # Wi-Fi key; an empty password keeps the saved one. DOMAIN\user, user@domain, or user (then the domain is DOMAIN).
 # Without MGMT_USER the file is left as it is (e.g. the smb.cred built into the image).
+check_management(){ 
 CRED=$(secret_path smb.cred)
 MPW=$(kv MGMT_PASSWORD "$F")
 OLDPW=$(kv password "$CRED")
@@ -355,22 +380,28 @@ V[UPDATE_MAJOR]=$(low "$(get UPDATE_MAJOR)"); [ -z "${V[UPDATE_MAJOR]}" ] || [[ 
 V[UPDATE_HOURS]=$(get UPDATE_HOURS | tr -d ' '); [ -z "${V[UPDATE_HOURS]}" ] || [[ ${V[UPDATE_HOURS]} =~ ^([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-4])$ ]] || err "UPDATE_HOURS" "$L_BAD_UPDATE_HOURS"
 V[ANON_STATS]=$(anon_level "$(get ANON_STATS)")
 case "$(low "$(get CAMERA_MAX)")" in 720*|hd) V[CAMERA_MAX]=720p ;; 1080*|fhd|fullhd) V[CAMERA_MAX]=1080p ;; max|massima|maximum) V[CAMERA_MAX]=max ;; *) V[CAMERA_MAX]=auto ;; esac
+}
 
 # --- web button and kiosk page
+check_web(){ local t
 case "${V[WEB_BUTTON]}" in app|browser) [ -n "${V[WEB_URL]}" ] || err "WEB_BUTTON WEB_URL" "$L_BAD_WEBURL_NEEDED" ;; esac
 V[WEB_ALLOW]=$(get WEB_ALLOW | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//')
 for t in ${V[WEB_ALLOW]}; do urlok "$t" || err "WEB_ALLOW" "$L_BAD_WEBALLOW $t"; done
 [ "${V[WEB_BUTTON]}" = kiosk ] && [ -z "${V[KIOSK_URL]}" ] && err "WEB_BUTTON KIOSK_URL" "$L_BAD_KIOSKURL_NEEDED"
 # a browser its maker does not build for this architecture (lib/browsers.sh: Chrome and Edge are amd64 only)
 if [ -n "${V[BROWSER]}" ]; then . "$OTR/lib/browsers.sh"; bro_names "$(otr_arch)" | grep -qx "${V[BROWSER]}" || err "BROWSER" "$L_BAD_BROWSER_ARCH"; fi
+}
 
 # --- power schedule
+check_power(){ local d
 d=$(get POWER_ON_DAYS); [ -z "$(printf '%s' "$d" | tr -d '1-7 ,;')" ] || err "POWER_ON_DAYS" "$L_BAD_DAYS"
 V[POWER_ON_DAYS]=$(printf '%s' "$d" | tr -cd '1-7' | fold -w1 | sort -u | tr -d '\n'); [ -z "${V[POWER_ON_DAYS]}" ] && V[POWER_ON_DAYS]=1234567
+}
 
 # --- look and language
 # of the image or of the management folder; two letters with no file (a language of the folder not there yet,
 # or refused): English, so the rest of the settings is not rejected for it (report.sh says it in the events)
+check_look(){ local k
 V[LANGUAGE]=$(low "$(get LANGUAGE)"); LANGLOST=""
 if [[ ${V[LANGUAGE]} =~ ^[a-z]{2}$ ]]; then otr_lang_file "${V[LANGUAGE]}" >/dev/null || { LANGLOST=${V[LANGUAGE]}; V[LANGUAGE]=en; }
 else err "LANGUAGE" "$L_BAD_LANGUAGE"; fi
@@ -380,6 +411,25 @@ for k in BG_TOP BG_BOTTOM; do V[$k]=$(get $k); [[ ${V[$k]} =~ ^#[0-9a-fA-F]{6}$ 
 V[SETTINGS_PIN_SHA256]=$(low "$(get SETTINGS_PIN_SHA256)")
 PINRE='^(pbkdf2-sha256:[0-9]{4,7}:[0-9a-f]{32}:[0-9a-f]{64})?$'; PINPLAIN='^[0-9a-f]{64}$'
 [[ ${V[SETTINGS_PIN_SHA256]} =~ $PINRE ]] || { [[ ${V[SETTINGS_PIN_SHA256]} =~ $PINPLAIN ]] && ! changed SETTINGS_PIN_SHA256; } || err "SETTINGS_PIN_SHA256" "$L_BAD_PIN"
+}
+
+kiosk_gate
+# the second run that heals (below) is not the kiosk's: the keys the first one found changed with the PIN come with it
+[ -n "${OTR_HEALING+x}" ] && PENDK=${OTR_HEALING_PENDK-}
+# these come first: the checks by hand use the values of the schema ones (SETUP, WIFI, WEB_BUTTON...)
+check_schema
+check_remote
+check_display
+check_usb
+check_signin
+check_network
+check_vpn
+check_wifi
+check_8021x
+check_management
+check_web
+check_power
+check_look
 
 if [ -n "$E" ]; then printf '%s' "$E"; exit 1; fi
 # saved values not valid any more: once more with the project default in their place (a default that is not valid
