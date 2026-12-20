@@ -54,6 +54,8 @@ t install-tests.sh
 t firewall-tests.sh
 # --- the background of X
 t background-tests.sh
+# --- the Wi-Fi page, used with clicks and keys
+t wifi-page-tests.sh
 
 t usb-stick-tests.sh
 t publish-tests.sh
