@@ -193,6 +193,14 @@ printf '%s\n' '22 1 8:34 / / rw - ext4 /dev/sdc2 rw' > $UT/mountinfo
 ok "a system on a disk that is not USB: no USB device to keep" '[ -z "$(USB_DEVBLOCK=$UT/devblock USB_MOUNTINFO=$UT/mountinfo usb_system_ids)" ]'
 ok "the kiosk never passes the disk of the system, also when listed in USB_REDIRECT" '( kload; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ echo 1234:0006; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:abcd:0001" ] )'
 ok "USB_LOCAL keeps a device on the thin client, also listed in USB_REDIRECT, and is checked like it" '( kload; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ :; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006 abcd:0001\nUSB_LOCAL=ABCD:0001\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:1234:0006" ] ) && ! check x "USB_LOCAL=12:34" && check x "USB_LOCAL=ABCD:0001,1234:5678"'
+# usb_reclaim: a webcam interface without a driver. A regular file stands in for the device node: the ioctl fails
+# with ENOTTY, which the log says; a python3 that succeeds gives the one line of a device given back
+RC=$(mktemp -d); mkdir -p $RC/1-9/1-9:1.0 $RC/bin; touch $RC/node
+echo 3 > $RC/1-9/busnum; echo 7 > $RC/1-9/devnum; echo 1234 > $RC/1-9/idVendor; echo 0abc > $RC/1-9/idProduct; echo Cam > $RC/1-9/product
+echo 0e > $RC/1-9/1-9:1.0/bInterfaceClass; echo 00 > $RC/1-9/1-9:1.0/bInterfaceNumber
+printf '#!/bin/bash\nexit 0\n' > $RC/bin/python3; chmod +x $RC/bin/python3
+ok "usb_reclaim: an interface that cannot be given back is logged with its number and the error; one that can, said once" '( kload; USB_SYS=$RC; usb_node(){ printf -v "$1" %s $RC/node; }; : > $OTR_EVENTS; usb_reclaim $RC/seen1 1; [ "$(wc -l < $OTR_EVENTS)" = 1 ] && grep -q "USB: Cam (1234:0abc) not given back: interface 00: ENOTTY$" $OTR_EVENTS && : > $OTR_EVENTS && PATH=$RC/bin:$PATH usb_reclaim $RC/seen2 1 && [ "$(wc -l < $OTR_EVENTS)" = 1 ] && grep -q "USB: Cam (1234:0abc) given back to the thin client$" $OTR_EVENTS )'
+rm -rf $RC
 # the smart card readers of the tree given (USB_SYS), never passed whole even when listed; a * in USB_REDIRECT
 # is a word, not the names of the files where the kiosk runs
 echo 0004 > $UT/1-4/idProduct

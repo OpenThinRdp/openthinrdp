@@ -112,7 +112,7 @@ usb_node(){ local _unb="" _unn=""; { read -r _unb < "$2/busnum"; read -r _unn < 
 # libusb_attach_kernel_driver does; a USB reset does not, it only re-attaches the drivers an interface had). An
 # interface already taken by the driver of another one answers "busy". Once per device: the ones done are kept in FILE.
 #   usb_reclaim FILE WEBCAMS   WEBCAMS = 1: webcams too (a FreeRDP with the camera channel keeps them here)
-usb_reclaim(){ local f=$1 cam=$2 d i c ifs id n p done=0; local -a seen=()
+usb_reclaim(){ local f=$1 cam=$2 d i c ifs id n p r done=0; local -a seen=()
   [ -f "$f" ] && mapfile -t seen < "$f"
   for d in "$USB_SYS"/[0-9]*-[0-9]*; do
     [ -f "$d/busnum" ] || continue
@@ -127,16 +127,23 @@ usb_reclaim(){ local f=$1 cam=$2 d i c ifs id n p done=0; local -a seen=()
     seen+=("$id"); echo "$id" >> "$f"
     usb_node n "$d" || continue
     p=""; { read -r p < "$d/product"; } 2>/dev/null
-    # struct usbdevfs_ioctl { int ifno; int ioctl_code; void *data; } with USBDEVFS_CONNECT, through USBDEVFS_IOCTL
+    # struct usbdevfs_ioctl { int ifno; int ioctl_code; void *data; } with USBDEVFS_CONNECT, through USBDEVFS_IOCTL;
+    # on failure the script says the interface and the error (EBUSY: a driver already has it, no failure)
     # shellcheck disable=SC2086
-    python3 - "$n" $ifs <<'PY' 2>/dev/null && { ev "USB: $p ($id) given back to the thin client"; done=1; }
+    if r=$(python3 - "$n" $ifs 2>&1 <<'PY'
 import errno, fcntl, struct, sys
-f = open(sys.argv[1], 'wb')
+try:
+    f = open(sys.argv[1], 'wb')
+except OSError as e:
+    sys.exit('open: ' + errno.errorcode.get(e.errno, str(e.errno)))
 for n in sys.argv[2:]:
     try: fcntl.ioctl(f, 0xC0105512, struct.pack('iiQ', int(n, 16), 0x5517, 0))
     except OSError as e:
-        if e.errno != errno.EBUSY: raise
+        if e.errno != errno.EBUSY: sys.exit('interface %s: %s' % (n, errno.errorcode.get(e.errno, str(e.errno))))
+    except ValueError: sys.exit('interface %r: not a number' % n)
 PY
+    ); then ev "USB: $p ($id) given back to the thin client"; done=1
+    else ev "USB: $p ($id) not given back: ${r:-failed}"; fi
   done
   # the drivers take a moment to bind and to make their devices (the sound card, /dev/video)
   [ $done = 1 ] && sleep 2
