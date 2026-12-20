@@ -375,6 +375,11 @@ MPW=$(kv MGMT_PASSWORD "$F")
 OLDPW=$(kv password "$CRED")
 [ ${#MPW} -le 256 ] || err "MGMT_PASSWORD" "$L_BAD_MGMT_PASSWORD"
 [ -n "$MPW" ] && [ -z "${V[MGMT_USER]}" ] && err "MGMT_PASSWORD MGMT_USER" "$L_BAD_MGMT_NOUSER"
+# from the kiosk (sudo), without a password typed now, the saved one stays with the saved server: the kiosk may name any
+# server in MGMT_SHARE, and report.sh would mount it with the saved account. Saves as root (central-apply.sh moves the
+# folder, the devices follow with their saved account) are not asked.
+if otr_from_kiosk && [ -z "$MPW" ] && [ -n "$OLDPW" ] && [ -n "${V[MGMT_SHARE]}" ] &&
+   [ "$(smb_share_server "${V[MGMT_SHARE]}")" != "$(smb_share_server "$(cfg MGMT_SHARE)")" ]; then err "MGMT_SHARE MGMT_PASSWORD" "$L_BAD_MGMT_SHARE_NOPASSWORD"; fi
 [ -n "${V[MGMT_USER]}" ] && [ -z "$MPW" ] && [ -z "$OLDPW" ] && err "MGMT_USER" "$L_BAD_MGMT_NOPASSWORD"
 [ "${V[UPDATE_FROM]}" = share ] && [ -z "${V[MGMT_SHARE]}" ] && err "UPDATE_FROM MGMT_SHARE" "$L_BAD_UPDATE_SHARE"
 V[UPDATE_TO]=$(low "$(get UPDATE_TO)")

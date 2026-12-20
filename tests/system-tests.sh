@@ -77,6 +77,29 @@ ok "kiosk: five wrong PINs lock the PIN for a minute, the right one included" 'f
   [ "$(cfg TITLE)" = b ] && rm -f $OTR_LIB/pin-fails && asK $OTR/save-config.sh $(kf "TITLE=c\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = c ]'
 ok "kiosk: a file of root named by the kiosk is not read (its own rights), nothing saved" '( f=$(mktemp); printf "TITLE=from-root\nSETTINGS_PIN=1234\n" > $f; chmod 600 $f; asK $OTR/save-config.sh $f | grep -q "Settings data missing" &&
   [ "$(cfg TITLE)" = c ]; r=$?; rm -f $f; exit $r )'
+# The saved password of the management folder stays with the saved server. The kiosk may name any server in MGMT_SHARE (the
+# settings screen is its own), and report.sh would mount the new one with the saved account: a save from the kiosk that names
+# another server without a password typed now is refused, with a PIN set (the right one typed) and without. One of root
+# (central-apply.sh moves the folder, the devices follow with their saved account) is not asked, nor a folder of the same server.
+MPS=/tmp/mgmt-pinstate; rm -rf $MPS; mkdir $MPS; for f in OTR_SITE OTR_PIN OTR_PIN_SITE; do [ -e "${!f}" ] && cp -a "${!f}" $MPS/$f; done
+cp $OTR_CONF $MPS/conf; [ -e $OTR_ETC/smb.cred ] && cp -a $OTR_ETC/smb.cred $MPS/cred
+mcred(){ printf 'username=svc\npassword=%s\n' "$1" > $OTR_ETC/smb.cred; chmod 600 $OTR_ETC/smb.cred; printf 'MGMT_SHARE=//nas/otr\nMGMT_USER=svc\n' > $OTR_CONF; }
+rm -f $OTR_LIB/pin-fails; mcred Saved1
+MG1=$(asK $OTR/save-config.sh $(kf "MGMT_SHARE=//attacker/x\nMGMT_USER=svc\nSETTINGS_PIN=1234\n")); MR1=$?; MS1=$(cfg MGMT_SHARE)
+rm -f $OTR_PIN $OTR_PIN_SITE $OTR_LIB/pin-fails; : > $OTR_SITE
+MG2=$(asK $OTR/save-config.sh $(kf "MGMT_SHARE=//Attacker.example/x\nMGMT_USER=svc\n")); MR2=$?; MS2=$(cfg MGMT_SHARE)
+MG2B=$(asK $OTR/save-config.sh $(kf "MGMT_SHARE=\\\\\\\\attacker\\\\x\nMGMT_USER=svc\n")); MR2B=$?
+ok "kiosk: another server in MGMT_SHARE without a password typed is refused (a PIN set and typed, or none), the saved password stays where it was" '[ $MR1 != 0 ] && [ $MR2 != 0 ] && [ $MR2B != 0 ] &&
+  grep -q "For a different management server" <<< "$MG1" && grep -q "For a different management server" <<< "$MG2" && grep -q "For a different management server" <<< "$MG2B" &&
+  [ "$MS1" = //nas/otr ] && [ "$MS2" = //nas/otr ] && grep -qx password=Saved1 $OTR_ETC/smb.cred'
+asK $OTR/save-config.sh $(kf "MGMT_SHARE=//NAS/other\nMGMT_USER=svc\n") >/dev/null; MS3=$(cfg MGMT_SHARE)
+ok "kiosk: another folder of the same server keeps the saved password" '[ "$MS3" = //NAS/other ] && grep -qx password=Saved1 $OTR_ETC/smb.cred'
+asK $OTR/save-config.sh $(kf "MGMT_SHARE=//newsrv/x\nMGMT_USER=svc\nMGMT_PASSWORD=Typed1\n") >/dev/null; MS4=$(cfg MGMT_SHARE)
+ok "kiosk: another server with its password typed is saved, with that password" '[ "$MS4" = //newsrv/x ] && grep -qx password=Typed1 $OTR_ETC/smb.cred'
+printf 'MGMT_SHARE=//moved/x\n' > $T; $OTR/save-config.sh $T >/dev/null; MS5=$(cfg MGMT_SHARE)
+ok "root (central-apply.sh, the first boot): the folder moves to another server and the saved account follows" '[ "$MS5" = //moved/x ] && grep -qx password=Typed1 $OTR_ETC/smb.cred'
+rm -f $OTR_ETC/smb.cred $OTR_LIB/pin-fails; for f in OTR_SITE OTR_PIN OTR_PIN_SITE; do if [ -e $MPS/$f ]; then cp -a $MPS/$f "${!f}"; else rm -f "${!f}"; fi; done
+cp $MPS/conf $OTR_CONF; [ -e $MPS/cred ] && cp -a $MPS/cred $OTR_ETC/smb.cred; rm -rf $MPS
 : > $OTR_CONF
 : > $OTR_CONF
 ok "kiosk: the language and the keyboard of the first start without the PIN while that question is open; then the PIN again" 'asK $OTR/save-config.sh $(kf "LANGUAGE=it\nKEYBOARD=ch\n") >/dev/null &&

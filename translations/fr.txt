@@ -316,6 +316,7 @@ BAD_MGMT_USER = Utilisateur du dossier de gestion invalide (user, DOMAIN\\user o
 BAD_MGMT_PASSWORD = Mot de passe du dossier de gestion trop long
 BAD_MGMT_NOUSER = Mot de passe du dossier de gestion sans utilisateur
 BAD_MGMT_NOPASSWORD = Utilisateur du dossier de gestion sans mot de passe
+BAD_MGMT_SHARE_NOPASSWORD = Pour un autre serveur de gestion, saisissez le mot de passe : celui enregistré ne vaut que pour le serveur enregistré
 BAD_WEBLABEL = Le libellé du bouton Web contient des caractères non autorisés
 BAD_WEBURL = Adresse Web invalide (ex. https://intranet.example.com/)
 BAD_WEBURL_NEEDED = Le bouton Web nécessite une adresse Web

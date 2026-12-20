@@ -316,6 +316,7 @@ BAD_MGMT_USER = Utente della cartella di gestione non valido (utente, DOMINIO\\u
 BAD_MGMT_PASSWORD = Password della cartella di gestione troppo lunga
 BAD_MGMT_NOUSER = Password della cartella di gestione senza utente
 BAD_MGMT_NOPASSWORD = Utente della cartella di gestione senza password
+BAD_MGMT_SHARE_NOPASSWORD = Per un altro server di gestione digita la password: quella salvata vale solo per il server salvato
 BAD_WEBLABEL = L'etichetta del pulsante web contiene caratteri non ammessi
 BAD_WEBURL = Indirizzo web non valido (es. https://intranet.esempio.it/)
 BAD_WEBURL_NEEDED = Il pulsante web ha bisogno di un indirizzo web

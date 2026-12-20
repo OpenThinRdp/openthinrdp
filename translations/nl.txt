@@ -316,6 +316,7 @@ BAD_MGMT_USER = Beheer folder gebruiker niet geldig (gebruiker, DOMEIN\\gebruike
 BAD_MGMT_PASSWORD = Beheer folder wachtwoord te lang
 BAD_MGMT_NOUSER = Beheer folder wachtwoord zonder gebruiker
 BAD_MGMT_NOPASSWORD = Beheer folder gebruiker zonder wachtwoord
+BAD_MGMT_SHARE_NOPASSWORD = Typ voor een andere beheerserver het wachtwoord: het opgeslagen wachtwoord geldt alleen voor de opgeslagen server
 BAD_WEBLABEL = Webbutton label bevat tekens die niet zijn toegestaan
 BAD_WEBURL = Webadres niet geldig (bijvoorbeeld https://intranet.voorbeeld.com/)
 BAD_WEBURL_NEEDED = De webknop heeft een webadres nodig
