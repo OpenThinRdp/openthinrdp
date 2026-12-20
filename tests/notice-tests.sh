@@ -107,6 +107,7 @@ mknotice -i sec-2 -f 0.5.1 -t "Second notice."; rm -f $NS/NOTICE.txt.mldsa; noti
 ok "notice: without its post-quantum signature, once the device has the project key, it is not taken" '[ "$(nrun id)" = sec-1 ]'
 mknotice -i sec-2 -f 0.5.1 -t "Second notice."; rm -f $OTR_LIB/pq-required.notice; notice_now
 ok "notice: a good new one replaces the old" '[ "$(nrun id)" = sec-2 ] && [ "$(nrun text)" = "Second notice." ]'
+ok "notice: the channel is among the ones the status file says require a post-quantum signature (PQ_REQUIRED)" '[ -f $OTR_LIB/pq-required.notice ] && pq_required | grep -qw notice'
 rm -f $NS/NOTICE.txt $NS/NOTICE.txt.sig $NS/NOTICE.txt.mldsa; $OTR/auto-update.sh check-notice
 ok "notice: asked again only after 3 hours (what is gone from GitHub is kept until then)" '[ "$(nrun id)" = sec-2 ]'
 notice_now
