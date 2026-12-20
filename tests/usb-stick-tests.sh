@@ -31,6 +31,8 @@ EOS
   echo | $OTR/usb-stick.sh write /tmp/stk/sdb 1000 > $S/odd
 )
 ok "USB stick of a device: only its USB disks, never one with something mounted outside /media (the live stick) nor a disc" '[ "$(cat /tmp/stk/list)" = "$(printf "/tmp/stk/sdb\t8388608\tUltra Fit\n/tmp/stk/sdd\t1048576\tTiny")" ]'
-ok "USB stick of a device: written from its second sector, its first sector last, read back the same; OK at the end" '[ "$(cat /tmp/stk/w.rc)" = 0 ] && grep -qx OK /tmp/stk/w.out && [ -f /tmp/stk/same ] && [ "$(cat /tmp/stk/sum)" = "$(cat /tmp/stk/want)" ] && grep -q "OpenThinRDP stick: /tmp/stk/sdb (8388608 bytes) written by the manager" /var/log/openthinrdp/events.log'
-ok "USB stick of a device: the disk inside and the live stick refused, a stick too small or a size not in sectors too" '[ "$(grep -c "is not a USB disk this device may write" /tmp/stk/refused)" = 2 ] && grep -q "rc 3" /tmp/stk/refused && grep -qx "ERROR=the stick is too small" /tmp/stk/small && grep -qx "ERROR=a size in sectors" /tmp/stk/odd'
+ok "USB stick of a device: written from its second sector, its first sector last, read back the same; OK at the end" '[ "$(cat /tmp/stk/w.rc)" = 0 ] && grep -qx OK /tmp/stk/w.out &&
+  [ -f /tmp/stk/same ] && [ "$(cat /tmp/stk/sum)" = "$(cat /tmp/stk/want)" ] && grep -q "OpenThinRDP stick: /tmp/stk/sdb (8388608 bytes) written by the manager" /var/log/openthinrdp/events.log'
+ok "USB stick of a device: the disk inside and the live stick refused, a stick too small or a size not in sectors too" '[ "$(grep -c "is not a USB disk this device may write" /tmp/stk/refused)" = 2 ] &&
+  grep -q "rc 3" /tmp/stk/refused && grep -qx "ERROR=the stick is too small" /tmp/stk/small && grep -qx "ERROR=a size in sectors" /tmp/stk/odd'
 rm -rf /tmp/stk

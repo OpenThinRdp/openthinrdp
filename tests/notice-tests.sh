@@ -35,12 +35,15 @@ rm -f $OTR_LIB/update-version; echo 1 > $NU/attempts-0.5.0
 R=$(bridge); RC=$?
 [ $RC = 0 ] && echo 0.5.0 > $OTR_LIB/update-version
 CUR=$(cat $OTR_LIB/update-version 2>/dev/null || cat $OTR/VERSION)
-ok "install.sh, a device before 0.4.3 without a management folder: 0.4.4 is fetched, checked and installed by itself" '[ "$(cat $OTR/VERSION)" = 0.4.4 ] && ! printf "%s\n" "$R" | grep -q FELLTHROUGH && [ ! -f $NU/github-checked ] && grep -q "software update 0.4.4 installed, as the step before a newer release" $OTR_EVENTS'
-ok "install.sh: the package ends with an error even then, its last line says why, so the old updater does not record the release as installed" '[ $RC != 0 ] && [ "$(printf "%s\n" "$R" | tail -1)" = "0.4.4 installed as the step before 0.5.0; that follows at the next check" ]'
+ok "install.sh, a device before 0.4.3 without a management folder: 0.4.4 is fetched, checked and installed by itself" '[ "$(cat $OTR/VERSION)" = 0.4.4 ] &&
+  ! printf "%s\n" "$R" | grep -q FELLTHROUGH && [ ! -f $NU/github-checked ] && grep -q "software update 0.4.4 installed, as the step before a newer release" $OTR_EVENTS'
+ok "install.sh: the package ends with an error even then, its last line says why, so the old updater does not record the release as installed" '[ $RC != 0 ] &&
+  [ "$(printf "%s\n" "$R" | tail -1)" = "0.4.4 installed as the step before 0.5.0; that follows at the next check" ]'
 ok "install.sh: what a 0.4.4 updater reads as the version installed is 0.4.4, not the release; the attempts of the release are not counted" '[ "$CUR" = 0.4.4 ] && [ "$(cat $OTR_LIB/update-version)" = 0.4.4 ] && [ ! -f $NU/attempts-0.5.0 ]'
 echo 0.3.15 > $OTR/VERSION; mkrel 0.4.4 x@example.invalid /tmp/otr-tags/v0.4.4; touch $NU/attempts-0.5.0; : > $OTR_EVENTS
 R=$(bridge)
-ok "install.sh: a 0.4.4 signed by another key is not installed; the attempts counter of the updater is cleared, so the package is tried again" '[ "$(cat $OTR/VERSION)" = 0.3.15 ] && printf "%s\n" "$R" | grep -q "could not be installed" && [ ! -f $NU/attempts-0.5.0 ] && grep -q "signature of LATEST.txt of 0.4.4 is not good" $OTR_EVENTS'
+ok "install.sh: a 0.4.4 signed by another key is not installed; the attempts counter of the updater is cleared, so the package is tried again" '[ "$(cat $OTR/VERSION)" = 0.3.15 ] &&
+  printf "%s\n" "$R" | grep -q "could not be installed" && [ ! -f $NU/attempts-0.5.0 ] && grep -q "signature of LATEST.txt of 0.4.4 is not good" $OTR_EVENTS'
 mkrel 0.4.4 p@example.invalid /tmp/otr-tags/v0.4.4; echo tampered >> /tmp/otr-tags/v0.4.4/openthinrdp-update-0.4.4.tar.gz; : > $OTR_EVENTS
 R=$(bridge)
 ok "install.sh: a 0.4.4 package that is not the one LATEST.txt names (hash) is not installed" '[ "$(cat $OTR/VERSION)" = 0.3.15 ] && grep -q "hash of openthinrdp-update-0.4.4.tar.gz differs" $OTR_EVENTS'
@@ -70,9 +73,11 @@ notice_now(){ rm -f $NU/notice-checked; $OTR/auto-update.sh check-notice; }
 nrun(){ sed -n "s/^$1=//p" /run/openthinrdp-notice 2>/dev/null; }
 K=p@example.invalid; echo 0.5.0 > $OTR/VERSION; : > $OTR_EVENTS
 mknotice -i sec-1 -f 0.5.1 -t "Update soon: a flaw in sign-in." -l it="Aggiorna presto: un difetto nell'accesso." -u https://example.org/sec-1
-ok "make-notice.sh: NOTICE.txt with its signatures, the fields as the devices read them" 'grep -qx "id=sec-1" $NS/NOTICE.txt && grep -qx "severity=security" $NS/NOTICE.txt && grep -qx "fixed_in=0.5.1" $NS/NOTICE.txt && grep -q "^text_it=" $NS/NOTICE.txt && [ -s $NS/NOTICE.txt.sig ] && [ -s $NS/NOTICE.txt.mldsa ]'
+ok "make-notice.sh: NOTICE.txt with its signatures, the fields as the devices read them" 'grep -qx "id=sec-1" $NS/NOTICE.txt && grep -qx "severity=security" $NS/NOTICE.txt &&
+  grep -qx "fixed_in=0.5.1" $NS/NOTICE.txt && grep -q "^text_it=" $NS/NOTICE.txt && [ -s $NS/NOTICE.txt.sig ] && [ -s $NS/NOTICE.txt.mldsa ]'
 notice_now
-ok "notice: verified, the device is below fixed_in: it is published for the screen (id, text in English, link, not managed)" '[ "$(nrun id)" = sec-1 ] && [ "$(nrun text)" = "Update soon: a flaw in sign-in." ] && [ "$(nrun url)" = https://example.org/sec-1 ] && [ "$(nrun managed)" = no ]'
+ok "notice: verified, the device is below fixed_in: it is published for the screen (id, text in English, link, not managed)" '[ "$(nrun id)" = sec-1 ] &&
+  [ "$(nrun text)" = "Update soon: a flaw in sign-in." ] && [ "$(nrun url)" = https://example.org/sec-1 ] && [ "$(nrun managed)" = no ]'
 printf 'LANGUAGE=it\n' > "$OTR_CONF"; notice_now; L1=$(nrun text); printf 'LANGUAGE=nl\n' > "$OTR_CONF"; notice_now; L2=$(nrun text); : > "$OTR_CONF"
 ok "notice: the text in the language of the device, the English one when it has none" '[ "$L1" = "Aggiorna presto: un difetto nell'"'"'accesso." ] && [ "$L2" = "Update soon: a flaw in sign-in." ]'
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; notice_now
@@ -108,14 +113,17 @@ notice_now
 ok "notice: taken off GitHub (no file there), the device drops it" '[ ! -e /run/openthinrdp-notice ] && [ ! -e $OTR_LIB/notice.txt ]'
 # the band of the sign-in screen: unmanaged has the button, managed only says so; closed once, closed until the next start
 mknotice -i sec-3 -f 0.5.1 -t "Third notice."; notice_now; rm -f /tmp/nb.ev $OTR_KRUN/openthinrdp-update-now $OTR_KRUN/notice-closed
-ok "kiosk: the band of a notice for an unmanaged device has Update now and Not now, with the text" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args && [ "$NB_ID" = sec-3 ] && [[ "${NB_ARGS[*]}" == *"--button=Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"Third notice."* ]] )'
+ok "kiosk: the band of a notice for an unmanaged device has Update now and Not now, with the text" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args &&
+  [ "$NB_ID" = sec-3 ] && [[ "${NB_ARGS[*]}" == *"--button=Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"Third notice."* ]] )'
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; notice_now
-ok "kiosk: the band of a managed device has Close only, and says the administrator updates it" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args && [[ "${NB_ARGS[*]}" != *"Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"Admin"* ]] )'
+ok "kiosk: the band of a managed device has Close only, and says the administrator updates it" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args &&
+  [[ "${NB_ARGS[*]}" != *"Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"Admin"* ]] )'
 ( kload; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
 ok "kiosk: a managed device pressing the only button asks nothing of auto-update.sh" '[ ! -e $OTR_KRUN/openthinrdp-update-now ] && [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ]'
 rm -f $OTR_LIB/central-common.conf $OTR_KRUN/notice-closed; notice_now
 ( kload; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
-ok "kiosk: Update now on the band asks auto-update.sh to check at once (the file of the kiosk) and closes the band for this start" '[ "$(cat $OTR_KRUN/openthinrdp-update-now)" = sec-3 ] && [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ] && grep -q "from the security notice sec-3" /tmp/nb.ev && ( kload; ! notice_band_args )'
+ok "kiosk: Update now on the band asks auto-update.sh to check at once (the file of the kiosk) and closes the band for this start" '[ "$(cat $OTR_KRUN/openthinrdp-update-now)" = sec-3 ] &&
+  [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ] && grep -q "from the security notice sec-3" /tmp/nb.ev && ( kload; ! notice_band_args )'
 rm -f $OTR_KRUN/notice-closed
 ( kload; ev(){ :; }; rm -f $OTR_KRUN/openthinrdp-update-now; ui(){ return 0; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
 ok "kiosk: Not now closes the band for this start, nothing is asked of auto-update.sh" '[ ! -e $OTR_KRUN/openthinrdp-update-now ] && [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ]'
@@ -134,7 +142,8 @@ rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_L
 echo 0.1.0 > $OTR/VERSION; rm -rf /tmp/otr-release /run/openthinrdp-update-offer; nclean; : > $OTR_EVENTS
 secrel(){ release "$1" p@example.invalid /tmp/otr-release "$1"; echo "security=yes" >> /tmp/otr-release/LATEST.txt; gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o /tmp/otr-release/LATEST.txt.sig /tmp/otr-release/LATEST.txt; }
 secrel 0.2.0; gh
-ok "security=yes in the signed LATEST.txt: a major release installs by itself on a device without a management folder, said in the events, no question" 'grep -q "^found 0.2.0 (github): install started" $NU/status && [ ! -f /run/openthinrdp-update-offer ] && grep -q "0.2.0: a security update, installed without the question although it is a major update" $OTR_EVENTS'
+ok "security=yes in the signed LATEST.txt: a major release installs by itself on a device without a management folder, said in the events, no question" 'grep -q "^found 0.2.0 (github): install started" $NU/status &&
+  [ ! -f /run/openthinrdp-update-offer ] && grep -q "0.2.0: a security update, installed without the question although it is a major update" $OTR_EVENTS'
 nclean; release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; gh
 ok "without security=yes the same major release is only offered on the device" 'grep -q "asked on the device at the sign-in, major update" $NU/status && [ -f /run/openthinrdp-update-offer ]'
 nclean; rm -f /run/openthinrdp-update-offer; printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; secrel 0.2.0; gh
@@ -143,13 +152,15 @@ rm -f $OTR_LIB/central-common.conf; nclean
 
 # --- C: a live stick that keeps nothing cannot update: the line for the person, from the index alone
 echo 0.1.0 > $OTR/VERSION; release 0.9.0 p@example.invalid /tmp/otr-release; mkdir -p /run/live/medium; rm -f /run/openthinrdp-live-old; gh
-ok "live stick that keeps nothing: a newer release on GitHub is not downloaded, the old and the new version are written for the sign-in screen" 'grep -q "^SKIPPED: a live system that keeps nothing" $NU/status && [ "$(cat /run/openthinrdp-live-old)" = "0.1.0 0.9.0" ] && ! ls $NU/openthinrdp-update-*.tar.gz >/dev/null 2>&1 && [ ! -d $NU/pkg-0.9.0 ]'
+ok "live stick that keeps nothing: a newer release on GitHub is not downloaded, the old and the new version are written for the sign-in screen" 'grep -q "^SKIPPED: a live system that keeps nothing" $NU/status &&
+  [ "$(cat /run/openthinrdp-live-old)" = "0.1.0 0.9.0" ] && ! ls $NU/openthinrdp-update-*.tar.gz >/dev/null 2>&1 && [ ! -d $NU/pkg-0.9.0 ]'
 rm -f /run/openthinrdp-live-old; release 0.1.0 p@example.invalid /tmp/otr-release; gh
 ok "live stick: with no newer release there is no line" '[ ! -e /run/openthinrdp-live-old ]'
 release 0.9.0 x@example.invalid /tmp/otr-release; gh
 ok "live stick: an index that does not verify gives no line either" '[ ! -e /run/openthinrdp-live-old ] && grep -q "^IGNORED: invalid signature" $NU/status'
 rm -rf /run/live /tmp/otr-release
-ok "the line for a live stick says the two versions and the Assistant, in every language" 'for l in en it de fr es nl zh; do t=$(sed -n "s/^LIVE_OLD = //p" $OTR/lang/$l.txt); [[ $t == *%s*%s* ]] && [[ $t == *"OpenThinRDP Assistant"* ]] || exit 1; done'
+ok "the line for a live stick says the two versions and the Assistant, in every language" 'for l in en it de fr es nl zh; do t=$(sed -n "s/^LIVE_OLD = //p" $OTR/lang/$l.txt); [[ $t == *%s*%s* ]] &&
+  [[ $t == *"OpenThinRDP Assistant"* ]] || exit 1; done'
 
 # put back
 echo "$NV" > $OTR/VERSION; nclean; rm -f $NU/notice-checked $NU/bad-notice /run/openthinrdp-update-offer

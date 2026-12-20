@@ -28,7 +28,8 @@ rm -f $OTR_LIB/events-sent; touch -d 2020-01-01 "$RST/$RH-events.log"; rrun
 ok "report.sh: without the stamp of the last copy the log is copied once, and the stamp is written" '[ "$(stat -c %Y "$RST/$RH-events.log")" -gt "$(date -d 2021-01-01 +%s)" ] && [ -s $OTR_LIB/events-sent ]'
 # the folder is not looked for in the domain any more: no folder in the settings, only the credentials, nothing is mounted
 rm -f "$RT/mount.calls" $OTR_LIB/share-from-domain; : > "$OTR_CONF"; PATH=$RT/bin:$PATH $OTR/report.sh >/dev/null 2>&1
-ok "report.sh: no folder in the settings and an account in the credentials: nothing is mounted, no folder is looked for in the domain" '[ ! -e "$RT/mount.calls" ] && [ ! -e $OTR_LIB/share-from-domain ] && grep -q "no management folder" $OTR_LOG/report.log'
+ok "report.sh: no folder in the settings and an account in the credentials: nothing is mounted, no folder is looked for in the domain" '[ ! -e "$RT/mount.calls" ] &&
+  [ ! -e $OTR_LIB/share-from-domain ] && grep -q "no management folder" $OTR_LOG/report.log'
 rm -f /run/openthinrdp-share; rm -rf "$RT/folder"
 if [ -f "$RT/conf.keep" ]; then cp -a "$RT/conf.keep" "$OTR_CONF"; else : > "$OTR_CONF"; fi
 rm -f $OTR_LIB/events-sent "$RCF"
@@ -38,7 +39,8 @@ MIG=$(sed -n '/^if \[ -f "\$OTR_LIB\/share-from-domain" \]; then$/,/^fi$/p' $OTR
 mig(){ ( eval "$MIG" ); }
 ok "boot.sh has the move of the folder found in the domain" '[ -n "$MIG" ] && printf "%s\n" "$MIG" | grep -q "save-config.sh"'
 : > "$OTR_CONF"; : > $OTR_EVENTS; printf '%s\r\n' '\\fs\Share\Devices' > $OTR_LIB/share-from-domain; mig
-ok "boot.sh: no folder in the settings and one found in the domain: it becomes MGMT_SHARE, is said in the events, the file goes" '[ "$(cfg MGMT_SHARE)" = "\\\\fs\\Share\\Devices" ] && [ ! -e $OTR_LIB/share-from-domain ] && grep -q "management folder .* kept as a setting" $OTR_EVENTS'
+ok "boot.sh: no folder in the settings and one found in the domain: it becomes MGMT_SHARE, is said in the events, the file goes" '[ "$(cfg MGMT_SHARE)" = "\\\\fs\\Share\\Devices" ] &&
+  [ ! -e $OTR_LIB/share-from-domain ] && grep -q "management folder .* kept as a setting" $OTR_EVENTS'
 : > $OTR_EVENTS; mig
 ok "boot.sh: at the next start nothing is done again" '[ "$(cfg MGMT_SHARE)" = "\\\\fs\\Share\\Devices" ] && [ ! -s $OTR_EVENTS ]'
 printf 'MGMT_SHARE=//fs/own\n' > "$OTR_CONF"; echo '//fs/other/folder' > $OTR_LIB/share-from-domain; mig

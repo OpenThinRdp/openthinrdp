@@ -32,7 +32,10 @@ kload(){ set +u; . $OTR/kiosk.sh; }
 # kiosk.sh and its parts (lib/kiosk-*.sh, the code split by what it does) as one text, for the tests that read
 # the code: a line looked for is found in whichever part it went to, and counts and ranges stay as in one file
 KSH=/tmp/kiosk-all.sh; cat $OTR/kiosk.sh $OTR/lib/kiosk-*.sh > $KSH
-ok "kiosk.sh loads its eight parts, which nothing else loads; they hold functions only" '[ "$(grep -cE "^\. /opt/openthinrdp/lib/kiosk-(x|rdp|connect|session|usb|settings|update|signin)\.sh$" $OTR/kiosk.sh)" = 8 ] && [ "$(ls $OTR/lib/kiosk-*.sh | wc -l)" = 8 ] && ! grep -rlE "lib/kiosk-[a-z]+\.sh" $OTR --include=*.sh --include=*.py | grep -vx "$OTR/kiosk.sh" | grep -q . && ( for f in $OTR/lib/kiosk-*.sh; do bash -c "before=\$(compgen -v); . \"\$1\"; [ \"\$(compgen -v | grep -vxE \"before|PIPESTATUS\")\" = \"\$(printf \"%s\n\" \"\$before\" | grep -vxE \"before|PIPESTATUS\")\" ]" _ "$f" || exit 1; done )'
+ok "kiosk.sh loads its eight parts, which nothing else loads; they hold functions only" '[ "$(grep -cE "^\. /opt/openthinrdp/lib/kiosk-(x|rdp|connect|session|usb|settings|update|signin)\.sh$" $OTR/kiosk.sh)" = 8 ] &&
+  [ "$(ls $OTR/lib/kiosk-*.sh | wc -l)" = 8 ] && ! grep -rlE "lib/kiosk-[a-z]+\.sh" $OTR --include=*.sh --include=*.py | grep -vx "$OTR/kiosk.sh" | grep -q . &&
+  ( for f in $OTR/lib/kiosk-*.sh; do bash -c "before=\$(compgen -v); . \"\$1\"; [ \"\$(compgen -v | grep -vxE \"before|PIPESTATUS\")\" = \"\$(printf \"%s\n\" \"\$before\" | grep -vxE \"before|PIPESTATUS\")\" ]" _ "$f" ||
+  exit 1; done )'
 
 # OTR_TESTS="updates-tests.sh notice-tests.sh" (docker run -e OTR_TESTS=...) runs only those files after the common
 # setup above, to iterate on a part; empty runs everything. Run the whole set before anything is committed
