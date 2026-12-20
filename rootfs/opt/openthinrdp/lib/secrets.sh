@@ -95,7 +95,7 @@ secret_forget(){ local p=${OTR_SECRET_FILES[$1]}
 secret_store(){
   local n=$1 f=$2 c
   if secret_enabled; then
-    install -d -m 700 "$OTR_SEALED" "$OTR_SECRETS"; c=$(mktemp)
+    install -d -m 700 "$OTR_SEALED" "$OTR_SECRETS"; c=$(mktemp -p "$OTR_SECRETS" check.XXXXXX)   # the copy to compare: in memory, root only, as the one secret_unseal makes
     if systemd-creds encrypt --with-key=tpm2 --tpm2-pcrs= --name="$n" "$f" "$OTR_SEALED/$n.cred.new" >/dev/null 2>&1 &&
        systemd-creds decrypt --name="$n" "$OTR_SEALED/$n.cred.new" "$c" >/dev/null 2>&1 && cmp -s "$f" "$c"; then
       rm -f "$c"; chmod 600 "$OTR_SEALED/$n.cred.new"; mv -f "$OTR_SEALED/$n.cred.new" "$OTR_SEALED/$n.cred"
