@@ -223,7 +223,8 @@ if [ "$1" = now ]; then
     # ifup always, not only when the file has the adapter: an adapter that lost its block above would otherwise be
     # flushed and never brought up again (no Wi-Fi, no address, until the next reboot). ifup on an interface that the
     # file does not know says nothing and exits.
-    setsid bash -c "pkill -9 -f '^/usr/sbin/ifup .*[ =]$i\$'; timeout -s KILL 20 ifdown --force $i; dhcpcd -x $i; ip addr flush dev $i; ifup $i" 9>&- >/dev/null 2>&1 < /dev/null &
+    # (dhcpcd -x only while dhcpcd runs: ifdown usually stopped it, and without it dhcpcd logs an error)
+    setsid bash -c "pkill -9 -f '^/usr/sbin/ifup .*[ =]$i\$'; timeout -s KILL 20 ifdown --force $i; ! pgrep -x dhcpcd >/dev/null || dhcpcd -x $i; ip addr flush dev $i; ifup $i" 9>&- >/dev/null 2>&1 < /dev/null &
   done
 elif [ "$1" = boot ]; then
   for i in $ADDED; do setsid ifup "$i" 9>&- >/dev/null 2>&1 < /dev/null & done
