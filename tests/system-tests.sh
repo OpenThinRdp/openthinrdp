@@ -107,6 +107,13 @@ ok "PIN: each new round of five wrong ones waits twice as long (second round two
   echo "5 $((n - 3601)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234 && [ ! -e $OTR_LIB/pin-fails ]'
 ok "wifi.sh: what it hands to save-config.sh for the kiosk is a file of the kiosk (read with its rights), both times" '[ $(grep -cF "if otr_from_kiosk; then chown \"\$SUDO_UID\" \"\$f\"; fi" $OTR/wifi.sh) = 2 ]'
 rm -f $OTR_LIB/pin-fails
+# wrong PINs in parallel (sudo calls of the kiosk at the same time): each is counted, the count is not read by all from the
+# same number; a lock held by one that is still counting is waited for, not skipped (2 = locked when it is not given in time)
+rm -f $OTR_LIB/pin-fails; for i in 1 2 3 4; do ( otr_pin_check 000$i >/dev/null ) & done; wait
+ok "PIN: four wrong ones tried at the same time are four in the count (a lock around the count)" '[ "$(cut -d" " -f1 $OTR_LIB/pin-fails)" = 4 ]'
+rm -f $OTR_LIB/pin-fails; flock /run/openthinrdp-pin.lock sleep 4 & sleep 0.5; OTR_LOCK_WAIT=1 otr_pin_check 1234; PLR=$?; wait
+ok "PIN: while another try holds the lock and does not let go in time, the answer is locked (2) and the count is untouched" '[ $PLR = 2 ] && [ ! -e $OTR_LIB/pin-fails ]'
+rm -f $OTR_LIB/pin-fails
 # The PIN hash is a secret of root: the kiosk account reads the settings files, so it is in none of them. What is typed is
 # checked by settings-pin.sh (sudo), with the lockout; the plain SHA-256 of the oldest settings is no longer taken on a
 # save, and one already there is made the salted form by root when the right PIN is typed.

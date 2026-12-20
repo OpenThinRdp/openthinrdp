@@ -224,6 +224,10 @@ case "${1-}" in
     # station: only the user of the station (DEFAULT_USER), whatever the kiosk asks; personal: the user typed, or with
     # a badge alone nobody named (the badge says who)
     if [ "$(cfg SIGNIN_DESKTOP)" != personal ]; then want=$(cfg DEFAULT_USER); [ -n "$want" ] || exit 7; fi
+    # the count is read here and written at the end of a wrong try, the TPM answering in between: under a lock, or tries in
+    # parallel would each count one more from the same number and the limits of 5 and 20 (the only ones: the fingerprint
+    # needs no authorization of the TPM) would never be reached
+    exec 9>/run/openthinrdp-signin.lock; flock -w "${OTR_LOCK_WAIT:-30}" 9 || exit 6
     fails_read; now=$(date +%s)
     [ "$FN" -ge $BLOCK_AT ] && exit 5
     [ "$FU" -gt "$now" ] && { echo $((FU - now)); exit 4; }
