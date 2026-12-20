@@ -224,7 +224,7 @@ ok "logo: dark colours (the default, #1b2533 to black) = transparent picture, li
 ok "logo: the boot splash, the ISO menu and the update follow the same choice; the card never next to a site picture" 'grep -q "IMG_SPLASH=\$(otr_image_splash \"\$(img_cfg BG_TOP)\" \"\$(img_cfg BG_BOTTOM)\")" $OTR/branding.sh &&
   grep -q "\[ -f \$S/splash.png \] || cp \$B/image/branding/splash-card.png" /src/image/lb/inside.sh &&
   grep -q "otr_image_splash \"\$(get BG_TOP)\" \"\$(get BG_BOTTOM)\"" /src/image/lb/inside.sh /src/image/rpi/customize.sh &&
-  grep -q "if cmp -s project-branding/splash.png \$OTR/branding/splash.png; then install -m644 project-branding/splash-card.png" /src/management/publish/install.sh &&
+  grep -q "if cmp -s project-branding/splash.png \$OTR/branding/splash.png; then must install -m644 project-branding/splash-card.png" /src/management/publish/install.sh &&
   grep -q "image/branding/splash-card.png \"\$STAGE/project-branding/\"" /src/management/publish/make-update.sh'
 ok "screens: on light background colours dark text and icons, by the same rule as the logo; white icon on the red network pill" 'python3 - <<"PY"
 import re
