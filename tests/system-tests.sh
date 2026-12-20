@@ -160,6 +160,9 @@ ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a mi
 rm -rf $OTR_LIB/diag
 ok "remember.sh mac: a name and a MAC address only, at most 256 computers" '( mkdir -p $OTR_LIB/wake; for i in $(seq 1 256); do echo aa:bb:cc:dd:ee:ff > $OTR_LIB/wake/pc$i; done; ! asK $OTR/remember.sh mac newpc aa:bb:cc:dd:ee:01 &&
   [ ! -e $OTR_LIB/wake/newpc ] && ! asK $OTR/remember.sh mac "../x" aa:bb:cc:dd:ee:01 && ! asK $OTR/remember.sh mac pc1 "zz"; r=$?; rm -rf $OTR_LIB/wake; exit $r )'
+ok "remember.sh: a password with a tab at each end comes back as typed (the split is at the first tab only), a newline at its end is kept in the file" '( cp $OTR_CONF /tmp/conf.rm; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; pw=$(printf "\t pass\tword \t"); rm -f $(secret_path rdp-login)
+  printf "%s" "$pw" | $OTR/remember.sh store anna && [ "$($OTR/remember.sh get)" = "anna"$'"'"'\t'"'"'"$pw" ] && printf "ab\n" | $OTR/remember.sh store anna && [ "$(wc -c < $(secret_path rdp-login))" = 8 ]; r=$?
+  $OTR/remember.sh forget; cp /tmp/conf.rm $OTR_CONF; rm -f /tmp/conf.rm; exit $r )'
 ok "sudoers: the scripts of the kiosk with their arguments checked (usb-hold VID:PID, need.sh only chromium, bt.sh a MAC)" '! printf x | asK $OTR/usb-hold.sh hold "1234:abcd;id" 2>/dev/null &&
   grep -qF "/opt/openthinrdp/need.sh chromium," /src/rootfs/etc/sudoers.d/openthinrdp && grep -q "macok \"\$m\" || exit 2" $OTR/bt.sh'
 unset -f asK kf

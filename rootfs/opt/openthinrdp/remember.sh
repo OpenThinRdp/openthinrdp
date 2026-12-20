@@ -13,7 +13,8 @@ case "$1" in
   store)
     on || exit 1
     u=$2; [ -n "$u" ] && [ "$u" = "$(cfg DEFAULT_USER)" ] || exit 1
-    p=$(head -c 1024); [ -n "$p" ] || exit 1
+    # exactly what was typed: a command substitution drops the newlines at the end, the "x" keeps them
+    p=$(head -c 1024; echo x); p=${p%x}; [ -n "$p" ] || exit 1
     t=$(mktemp); chmod 600 "$t"; printf '%s\t%s' "$u" "$p" > "$t"
     # the same one again: nothing written (a TPM write at every sign-in for nothing)
     f=$(secret_path rdp-login)
@@ -22,7 +23,9 @@ case "$1" in
   get)
     on || exit 1
     f=$(secret_path rdp-login); [ -s "$f" ] || exit 1
-    IFS=$'\t' read -r u p < "$f"
+    # split at the FIRST tab and nowhere else: read with IFS=tab would strip the tabs at both ends of the password
+    IFS= read -r line < "$f"; [[ $line == *$'\t'* ]] || exit 1
+    u=${line%%$'\t'*}; p=${line#*$'\t'}
     [ -n "$p" ] && [ "$u" = "$(cfg DEFAULT_USER)" ] || exit 1
     printf '%s\t%s\n' "$u" "$p" ;;
   mac)
