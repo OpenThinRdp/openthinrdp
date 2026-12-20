@@ -198,6 +198,11 @@ ok "kiosk: without a screen a normal update installs, a major one waits for the 
   [ ! -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=125 uq 0.3.2 0.3.0) && ! echo "$o" | grep -q INSTALL &&
   echo "$o" | grep -q "^EV software update 0.3.2 (major) not installed: nobody can be asked" && [ -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=0 uq 0.3.2) && ! echo "$o" | grep -q INSTALL &&
   o=$(UQRC=70 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2"'
+# the notes file missing: the failed redirect of the screen must never be read as the button "Get" (code 1)
+unq(){ rm -f $OTR_KRUN/openthinrdp-update-declined; ( kload; otr_lang_load "$OTR/lang/en.txt"; ui(){ echo ASKED; return 0; }; ev(){ echo "EV $*"; }; update_install(){ echo "INSTALL $1"; }
+  echo "$1 0.2.0 $2" > /run/openthinrdp-update-offer; rm -f /run/openthinrdp-update-notes; update_question ) 2>/dev/null; }
+ok "kiosk: notes of an update missing: the screen is still asked and nothing is installed without a yes (normal and major)" 'o=$(unq 0.3.2 0.3.0) && echo "$o" | grep -qx ASKED && ! echo "$o" | grep -q INSTALL &&
+  o=$(unq 0.3.2) && echo "$o" | grep -qx ASKED && ! echo "$o" | grep -q INSTALL'
 rm -f /run/openthinrdp-update-offer /run/openthinrdp-update-notes $OTR_KRUN/openthinrdp-update-declined
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1

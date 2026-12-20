@@ -50,6 +50,17 @@ ok "install-finish: without Windows the boot menu hidden, no time to wait; boot.
   [ $(wc -l < $IT/update-grub.ran) = 1 ] && grep -q "^  grub_setup$" $OTR/boot.sh && ! grep -q "GRUB_TIMEOUT" $OTR/boot.sh'
 ok "preseed: with a BIOS grub-pc goes in first, then install-finish.sh (its update-grub finds the boot loader in place)" 'b=$(grep -n "apt-install grub-pc" $PS | cut -d: -f1); f=$(grep -n "in-target /opt/openthinrdp/install-finish.sh" $PS | cut -d: -f1); [ -n "$b" ] &&
   [ -n "$f" ] && [ "$b" -lt "$f" ]'
+# BIOS, "install alongside Windows": partman-auto/disk is empty; grub-pc goes to the disk chosen in the early command
+# (grub-installer/bootdev), never to "the first disk" of list-devices (it can be the installation stick); none chosen: nothing
+LC=$(sed -n '/^d-i preseed\/late_command string/,/^  CD=/p' $PS | sed '1d;$d; s/ \\$//; s|! -d /sys/firmware/efi|1 = 1|')
+lcrun(){ ( b=$(mktemp -d); printf '#!/bin/sh\ncase "$1" in partman-auto/disk) echo "$PD" ;; grub-installer/bootdev) echo "$BD" ;; esac\n' > $b/debconf-get
+    printf '#!/bin/sh\necho "$*" >> %s/calls\n' $b > $b/in-target; cp $b/in-target $b/apt-install; cp $b/in-target $b/logger
+    printf '#!/bin/sh\necho "list-devices used" >> %s/calls\necho /dev/sdb\n' $b > $b/list-devices
+    chmod +x $b/*; mkdir -p /target/tmp; PATH=$b:$PATH; eval "$LC"; cat $b/calls 2>/dev/null; rm -rf $b ) 2>/dev/null; }
+ok "preseed: BIOS late_command without partman-auto/disk uses the disk of the early command, never the first disk of list-devices" '[ -n "$LC" ] && ! grep -q "list-devices disk | head" $PS &&
+  o=$(PD="" BD=/dev/sda lcrun) && echo "$o" | grep -q "grub-install --target=i386-pc /dev/sda" && ! echo "$o" | grep -q "list-devices used" && ! echo "$o" | grep -q /dev/sdb &&
+  o=$(PD=/dev/nvme0n1 BD=/dev/sda lcrun) && echo "$o" | grep -q "grub-install --target=i386-pc /dev/nvme0n1" &&
+  o=$(PD="" BD="" lcrun) && ! echo "$o" | grep -q "grub-install" && ! echo "$o" | grep -q "list-devices used" && echo "$o" | grep -q "grub-pc not installed"'
 # a live package whose removal records the initramfs setting of that moment; update-initramfs records its calls
 dpkg --purge otr-needs-live-config live-config >/dev/null 2>&1
 itpkg live-tools; printf '#!/bin/sh\nsed -n "s/^update_initramfs=//p" %s/ir.conf >> %s/ir.during\n' $IT $IT > $IT/build/live-tools/DEBIAN/postrm

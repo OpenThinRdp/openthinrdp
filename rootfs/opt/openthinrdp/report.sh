@@ -211,7 +211,7 @@ else
     if [ -n "$HF" ]; then G=$(basename "$(dirname "$HF")")
     else HF=$MNT/config/$H.conf; G=$(cfg DEVICE_GROUP)
       [ -n "$G" ] || G=$(kv username "$CRED" | tr 'A-Z' 'a-z'); fi
-    GF=""; [[ $G =~ ^[A-Za-z0-9._-]{1,64}$ ]] && [ -f "$MNT/config/groups/$G/_group.conf" ] && GF=$MNT/config/groups/$G/_group.conf
+    GF=""; [[ $G =~ ^[A-Za-z0-9._-]{1,64}$ ]] && otr_name_ok "$G" && [ -f "$MNT/config/groups/$G/_group.conf" ] && GF=$MNT/config/groups/$G/_group.conf
     for p in "common:config/common.conf" "group:${GF#$MNT/}" "host:${HF#$MNT/}"; do
       n=${p%%:*}; r=${p#*:}; f=""
       if [ -n "$r" ] && [ -f "$MNT/$r" ]; then f=$(take "$r") || continue; fi
@@ -283,7 +283,9 @@ else
       unsigned config/authorized_keys ok
       touch "$OTR_LIB/authorized_keys.central"
       sed '1s/^\xEF\xBB\xBF//' "$AK" | tr -d '\r' | grep -E '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh.com) [A-Za-z0-9+/=]+( .*)?$' > "$OTR_LIB/authorized_keys.new"
-      if ! cmp -s "$OTR_LIB/authorized_keys.new" "$OTR_ETC/authorized_keys"; then
+      # no valid key line in the signed file: the file in use stays (an empty authorized_keys locks the administrators out)
+      if [ ! -s "$OTR_LIB/authorized_keys.new" ]; then ev "SSH keys of the management folder: no valid key line in config\\authorized_keys, the keys in use are kept"
+      elif ! cmp -s "$OTR_LIB/authorized_keys.new" "$OTR_ETC/authorized_keys"; then
         install -m644 "$OTR_LIB/authorized_keys.new" "$OTR_ETC/authorized_keys"; ev "SSH keys updated from the management folder ($(wc -l < "$OTR_ETC/authorized_keys"))"
         "$OTR/apply.sh" now
       fi

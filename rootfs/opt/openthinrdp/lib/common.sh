@@ -121,6 +121,10 @@ otr_bytes(){ local LC_ALL=C; echo ${#1}; }
 otr_wifi_psk(){ printf '%s' "$2" | python3 -c 'import hashlib, os, sys
 sys.stdout.write(hashlib.pbkdf2_hmac("sha1", sys.stdin.buffer.read(), os.fsencode(sys.argv[1]), 4096, 32).hex())' "$1" 2>/dev/null; }
 
+# otr_name_ok NAME: a name from outside (a stick label, a group, a file name) is safe to put in a path as one name: not
+# empty, no "/", no control character, no leading dot (so never "." or "..", which would walk out of the directory)
+otr_name_ok(){ [[ -n ${1-} && $1 != .* && $1 != */* && $1 != *[[:cntrl:]]* ]]; }
+
 # cfg KEY: value of a setting. The first file that defines the key wins (device, then site, then defaults),
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,
 # as save-config.sh does: a site.conf edited on Windows ("WIFI=on ") otherwise made [ "$(cfg WIFI)" = on ] false,

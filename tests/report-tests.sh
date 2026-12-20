@@ -50,3 +50,17 @@ ok "boot.sh: a file that holds no folder is dropped, nothing is set" '[ -z "$(cf
 if [ -f "$RT/conf.keep" ]; then cp -a "$RT/conf.keep" "$OTR_CONF"; else : > "$OTR_CONF"; fi
 rm -f $OTR_LIB/central-*.conf; mv "$RT"/central/* $OTR_LIB/ 2>/dev/null
 : > $OTR_EVENTS; rm -rf "$RT"
+
+# --- report.sh: the SSH keys of the management folder (the real block of report.sh, with its helpers as stand-ins)
+AKB=$(sed -n '/^    AK=""; \[ ! -f "\$MNT\/config\/authorized_keys" \]/,/^    # the pictures: /p' $OTR/report.sh | sed '$d')
+akrun(){ ( OTR=$RT/akotr; OTR_ETC=$RT/aketc; OTR_LIB=$RT/aklib; MNT=$RT/akmnt; MODE=normal
+    take(){ echo "$MNT/$1"; }; signed_ok(){ return 0; }; unsigned(){ :; }; gone_keep(){ return 1; }; eval "$AKB" ) >/dev/null 2>&1; }
+mkdir -p $RT/akotr $RT/aketc $RT/aklib $RT/akmnt/config; printf '#!/bin/sh\necho x >> %s/apply.calls\n' "$RT" > $RT/akotr/apply.sh; chmod +x $RT/akotr/apply.sh
+ok "report.sh has the block of the SSH keys of the folder" '[ -n "$AKB" ] && printf "%s\n" "$AKB" | grep -q "authorized_keys.new"'
+echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOldKeyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx old" > $RT/aketc/authorized_keys
+cp $RT/aketc/authorized_keys $RT/ak.old
+printf '# nothing here is a key\nnot a key line\n' > $RT/akmnt/config/authorized_keys; akrun
+ok "report.sh: a signed authorized_keys with no valid key line keeps the keys in use (the administrators are not locked out)" 'cmp -s $RT/aketc/authorized_keys $RT/ak.old && [ -s $RT/aketc/authorized_keys ]'
+printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINewKeyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx new\n' > $RT/akmnt/config/authorized_keys; akrun
+ok "report.sh: a signed authorized_keys with a valid key line replaces the keys in use" 'grep -q " new$" $RT/aketc/authorized_keys && ! grep -q " old$" $RT/aketc/authorized_keys'
+rm -rf $RT/akotr $RT/aketc $RT/aklib $RT/akmnt $RT/ak.old $RT/apply.calls
