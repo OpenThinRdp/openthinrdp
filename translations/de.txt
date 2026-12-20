@@ -989,6 +989,7 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = Der Projektschlüssel: Die Geräte, die von GitHub aktualisieren, installieren, was er signiert.
 VaultRole_own = Der Schlüssel dieses Standorts: Die Geräte akzeptieren ihn, sobald sie seine öffentliche Hälfte haben (update-key.asc), und mit UPDATE_KEY = site nichts anderes. Release von GitHub signiert die Releases damit erneut.
+VaultRole_unknown = Die Rolle dieses Schlüssels ist unbekannt: Die Datei des Projektschlüssels konnte nicht gelesen werden. Mit ihm wird nichts neu signiert, bis die Datei lesbar ist.
 BtnVaultSign = Ein Update signieren...
 BtnVaultSignImport = Den Schlüssel importieren...
 VaultSignImportTitle = Von gpg exportierter Signaturschlüssel
@@ -4329,6 +4330,7 @@ StickDiskChanged = Der Stick hat sich nach der Auswahl geändert (abgezogen oder
 StickIsoChanged = Das Abbild hat sich nach der Prüfung geändert: nichts geschrieben.
 StickIsoNotTrusted = Das Abbild stammt nicht aus dem Download und der Prüfung dieses Programms: nichts geschrieben.
 StickCancelled = Abgebrochen. Der Stick ist unvollständig und startet kein Gerät: bitte noch einmal schreiben.
+StickFailed = Der Stick wurde nicht geschrieben: {0}
 StickDone = Stick fertig (OpenThinRDP {0}): abziehen und das Gerät davon starten.
 StickRunTitle = Stick auf {0}
 StickRunTitleVer = Stick auf {0}, OpenThinRDP {1}

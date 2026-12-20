@@ -989,6 +989,7 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = La clave del proyecto: los dispositivos que se actualizan desde GitHub instalan lo que ella firma.
 VaultRole_own = La clave de este sitio: los dispositivos la aceptan cuando tienen su mitad pública (update-key.asc) y, con UPDATE_KEY = site, no aceptan ninguna otra. Versión desde GitHub vuelve a firmar las versiones con ella.
+VaultRole_unknown = Se desconoce el papel de esta clave: no se pudo leer el archivo de la clave del proyecto. No se vuelve a firmar nada con ella hasta que el archivo se pueda leer.
 BtnVaultSign = Firmar una actualización...
 BtnVaultSignImport = Importar la clave...
 VaultSignImportTitle = Clave de firma exportada por gpg
@@ -4329,6 +4330,7 @@ StickDiskChanged = La memoria cambió después de elegirla (desconectada u otra)
 StickIsoChanged = La imagen cambió después de comprobarla: no se escribió nada.
 StickIsoNotTrusted = La imagen no es una que este programa haya descargado y comprobado: no se escribió nada.
 StickCancelled = Cancelado. La memoria USB está incompleta y no arrancará un dispositivo: vuelve a escribirla.
+StickFailed = No se escribió la memoria USB: {0}
 StickDone = Memoria lista (OpenThinRDP {0}): desconéctela y arranque el dispositivo desde ella.
 StickRunTitle = Memoria en {0}
 StickRunTitleVer = Memoria en {0}, OpenThinRDP {1}

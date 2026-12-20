@@ -989,6 +989,7 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = 项目密钥：从 GitHub 更新的设备会安装它签名的内容。
 VaultRole_own = 本站点的密钥：设备拥有其公钥部分（update-key.asc）后即接受它，且在 UPDATE_KEY = site 时只接受它。“从 GitHub 获取版本”会用它重新签名发布版本。
+VaultRole_unknown = 此密钥的角色未知：无法读取项目密钥文件。在该文件可读之前，不会用它重新签名任何内容。
 BtnVaultSign = 签名更新...
 BtnVaultSignImport = 导入密钥...
 VaultSignImportTitle = 由 gpg 导出的签名密钥
@@ -4329,6 +4330,7 @@ StickDiskChanged = 选择后U盘已改变（被拔出或换成另一个）：未
 StickIsoChanged = 检查后映像已改变：未写入任何内容。
 StickIsoNotTrusted = 该映像不是本程序下载并检查过的：未写入任何内容。
 StickCancelled = 已取消。U 盘不完整，无法启动设备：请重新写入。
+StickFailed = U 盘未能写入：{0}
 StickDone = U盘已就绪（OpenThinRDP {0}）：拔下它，并从它启动设备。
 StickRunTitle = {0} 上的U盘
 StickRunTitleVer = {0} 上的U盘，OpenThinRDP {1}

@@ -989,6 +989,7 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = La clé du projet : les appareils qui se mettent à jour depuis GitHub installent ce qu'elle signe.
 VaultRole_own = La clé de ce site : les appareils l'acceptent dès qu'ils ont sa partie publique (update-key.asc), et avec UPDATE_KEY = site rien d'autre. Version depuis GitHub signe à nouveau les versions avec elle.
+VaultRole_unknown = Le rôle de cette clé est inconnu : le fichier de la clé du projet n'a pas pu être lu. Rien n'est signé de nouveau avec elle tant que le fichier n'est pas lisible.
 BtnVaultSign = Signer une mise à jour...
 BtnVaultSignImport = Importer la clé...
 VaultSignImportTitle = Clé de signature exportée par gpg
@@ -4329,6 +4330,7 @@ StickDiskChanged = La clé a changé après avoir été choisie (retirée ou une
 StickIsoChanged = L'image a changé après sa vérification : rien n'a été écrit.
 StickIsoNotTrusted = L'image n'a pas été téléchargée et vérifiée par ce programme : rien n'a été écrit.
 StickCancelled = Annulé. La clé est incomplète et ne démarrera pas d'appareil : écrivez-la de nouveau.
+StickFailed = La clé n'a pas été écrite : {0}
 StickDone = Clé prête (OpenThinRDP {0}) : retirez-la et démarrez l'appareil depuis elle.
 StickRunTitle = Clé sur {0}
 StickRunTitleVer = Clé sur {0}, OpenThinRDP {1}

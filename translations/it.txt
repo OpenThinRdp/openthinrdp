@@ -989,6 +989,7 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = La chiave del progetto: le postazioni che si aggiornano da GitHub installano quello che firma.
 VaultRole_own = La chiave di questo sito: le postazioni la accettano quando hanno la sua parte pubblica (update-key.asc), e con UPDATE_KEY = site solo lei. Release da GitHub rifirma con lei le release.
+VaultRole_unknown = Il ruolo di questa chiave non è noto: il file della chiave del progetto non si è potuto leggere. Con questa chiave non si rifirma nulla finché il file non si legge.
 BtnVaultSign = Firma un aggiornamento...
 BtnVaultSignImport = Importa la chiave...
 VaultSignImportTitle = Chiave di firma esportata da gpg
@@ -4329,6 +4330,7 @@ StickDiskChanged = La chiavetta è cambiata dopo averla scelta (tolta o un'altra
 StickIsoChanged = L'immagine è cambiata dopo il controllo: non è stato scritto niente.
 StickIsoNotTrusted = L'immagine non è una di quelle scaricate e controllate da questo programma: non è stato scritto niente.
 StickCancelled = Annullato. La chiavetta è incompleta e non avvierà un dispositivo: scrivila di nuovo.
+StickFailed = La chiavetta non è stata scritta: {0}
 StickDone = Chiavetta pronta (OpenThinRDP {0}): toglila e avvia il dispositivo da lì.
 StickRunTitle = Chiavetta su {0}
 StickRunTitleVer = Chiavetta su {0}, OpenThinRDP {1}

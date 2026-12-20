@@ -989,6 +989,7 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = De projectsleutel: de apparaten die via GitHub bijwerken installeren wat zij ondertekent.
 VaultRole_own = De sleutel van deze site: de apparaten accepteren hem zodra ze zijn openbare helft hebben (update-key.asc), en met UPDATE_KEY = site niets anders. Release van GitHub ondertekent de releases er opnieuw mee.
+VaultRole_unknown = De rol van deze sleutel is onbekend: het bestand van de projectsleutel kon niet worden gelezen. Er wordt niets opnieuw mee ondertekend zolang het bestand niet leesbaar is.
 BtnVaultSign = Een update ondertekenen...
 BtnVaultSignImport = De sleutel importeren...
 VaultSignImportTitle = Ondertekeningssleutel geëxporteerd door gpg
@@ -4329,6 +4330,7 @@ StickDiskChanged = De stick is veranderd nadat hij gekozen was (eruit gehaald of
 StickIsoChanged = De image is veranderd na de controle: niets geschreven.
 StickIsoNotTrusted = De image is niet door dit programma gedownload en gecontroleerd: niets geschreven.
 StickCancelled = Geannuleerd. De stick is onvolledig en start geen apparaat: schrijf hem opnieuw.
+StickFailed = De stick is niet geschreven: {0}
 StickDone = Stick klaar (OpenThinRDP {0}): haal hem eruit en start het apparaat ervan.
 StickRunTitle = Stick op {0}
 StickRunTitleVer = Stick op {0}, OpenThinRDP {1}
