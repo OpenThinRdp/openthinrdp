@@ -10,7 +10,7 @@
 # to how a session connects or runs): only with a yes. Not now: until the next start. The install restarts the kiosk.
 # Without the screens of ui.py nobody can answer: a normal update installs as after 30 s, a major one waits.
 update_question(){
-  local i="" v cur maj rc t h
+  local i="" v cur maj rc t h nf=/run/openthinrdp-update-notes
   [ -f /run/openthinrdp-update-offer ] && [ ! -f "$OTR_KRUN/openthinrdp-update-declined" ] || return 0
   read -r v cur maj < /run/openthinrdp-update-offer; [ -n "$v" ] || return 0
   { read -r i < "$OTR_KRUN/openthinrdp-update-accepted"; } 2>/dev/null; [ "$i" = "$v" ] && return 0
@@ -18,14 +18,17 @@ update_question(){
   # one any more: never "update to" an older version (a device updated meanwhile would be offered the older version it had found)
   i=""; { read -r i < "$OTR/VERSION"; } 2>/dev/null
   [ -n "$i" ] && [ "$(printf '%s\n%s\n' "$v" "$i" | sort -V | tail -1)" = "$i" ] && return 0
+  # the notes are the input of the screen: a missing or unreadable file must not fail the redirect (its code 1 is the
+  # button "Get", a yes): no notes, the same question with an empty text
+  [ -r "$nf" ] || nf=/dev/null
   if [ -n "$maj" ]; then
     printf -v h "$L_UPD_MAJOR_T" "$v"; printf -v t "$L_UPD_MAJOR" "$cur" "$v"
     ui text --heading="$(plain "$h")" --text="$(plain "$t")" \
-       --t-close="$L_UPD_NOTNOW" --button="$(printf "$L_UPD_GET" "$v"):1" < /run/openthinrdp-update-notes
+       --t-close="$L_UPD_NOTNOW" --button="$(printf "$L_UPD_GET" "$v"):1" < "$nf"
   else
     printf -v t "$L_UPD_OFFER" "$cur" "$v"
     ui text --heading="$(plain "$L_UPD_OFFER_T")" --text="$(plain "$t")" --timeout=30 \
-       --t-close="$L_UPD_NOTNOW" --button="$(printf "$L_UPD_GET" "$v"):1" --primary=1 < /run/openthinrdp-update-notes
+       --t-close="$L_UPD_NOTNOW" --button="$(printf "$L_UPD_GET" "$v"):1" --primary=1 < "$nf"
   fi
   rc=$?
   # 1 = install; 70 = 30 s without an answer (a normal update only: the major question has no timeout)
