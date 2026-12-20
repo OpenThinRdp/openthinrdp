@@ -34,7 +34,7 @@
 #   ui.py region ...     the language and the keyboard at the first start: two lists and a field to try the keyboard.
 #                        The languages and keyboards on stdin (see there), --lang and --kbd the ones to begin with.
 #                        Exit: 0 = Next ("language keyboard" on stdout).
-import argparse, locale, math, os, re, subprocess, sys, threading, time
+import argparse, locale, math, os, re, subprocess, sys, threading, time, types
 # An error of this program before its screen runs ends it with 125: kiosk.sh tells a screen that failed from a
 # choice by that code (1, the code of an uncaught error, is also the code of many buttons). An error in a callback of a
 # screen already running is printed and the screen goes on.
@@ -963,174 +963,224 @@ if MODE == 'region': run_region()
 # The texts on stdin, "key<TAB>text" per line (kiosk.sh, in the language of the device). wifi.sh (root, through
 # sudo) scans and connects: the network is tried first and saved only when it joins; a wrong password leaves the
 # Wi-Fi it had. Exit: 0 = a network joined here, 11 = closed without.
-def run_wifi():
-    global code
-    import threading
+def stdin_texts():
+    """The texts of an admin page on stdin, "key<TAB>text" per line (\\n in a text is a line break)."""
     T = {}
     for line in sys.stdin.read().split('\n'):
         k, _, v = line.partition('\t')
         if k: T[k] = v.replace('\\n', '\n')
+    return T
+
+def wifi_show_state(w, t):
+    """Where the device is now, on the line at the top. True: the timer that calls it keeps running."""
+    k, ssid, lv, ip = net_state()
+    w.sico.st['kind'], w.sico.st['bars'] = k, lv; w.sico.queue_draw()
+    w.slab.set_text(t('status_wifi', ssid, ip or '-') if k == 'wifi' else t('status_wired', ip or '-') if k == 'wired' else t('status_none'))
+    return True
+
+def wifi_build(t, act):
+    """The Wi-Fi page in the card: where the device is now, the networks around, the one chosen with its password, the
+    result line and the buttons. act holds what the buttons run (scan, connect, forget), filled by the caller after
+    this returns. Returns the widgets."""
+    w = types.SimpleNamespace()
+    card.set_size_request(dp(min(760, SW - 40)), dp(min(660, SH - 40))); card.set_spacing(dp(12))
+    if sp: mid.remove(sp)
+    card.pack_start(left_label(t('heading'), 'heading'), False, False, 0)
+    srow = Gtk.Box(spacing=dp(10)); w.sico = net_icon('none', 0, 20, (0.15, 0.39, 0.92)); w.slab = left_label('', 'text', 80)
+    srow.pack_start(w.sico, False, False, 0); srow.pack_start(w.slab, True, True, 0); card.pack_start(srow, False, False, 0)
+    wifi_show_state(w, t); GLib.timeout_add_seconds(4, wifi_show_state, w, t)
+    hrow = Gtk.Box(spacing=dp(10)); hrow.pack_start(left_label(t('list'), 'field'), True, True, 0)
+    w.brf = button(t('refresh'), 'secondary', lambda *_: act['scan']()); hrow.pack_end(w.brf, False, False, 0)
+    card.pack_start(hrow, False, False, 0)
+    w.lb = Gtk.ListBox(); w.lb.set_selection_mode(Gtk.SelectionMode.SINGLE)
+    sc = Gtk.ScrolledWindow(); sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); sc.add(w.lb)
+    sc.set_min_content_height(200); card.pack_start(sc, True, True, 0)
+    w.sel = left_label(t('choose'), 'text', 80); card.pack_start(w.sel, False, False, 0)
+    w.prow = Gtk.Box(spacing=dp(10))
+    w.ep = Gtk.Entry(placeholder_text=t('password'), visibility=False); w.ep.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+    w.cshow = Gtk.CheckButton(label=t('show')); w.cshow.connect('toggled', lambda c: w.ep.set_visibility(c.get_active()))
+    w.prow.pack_start(w.ep, True, True, 0); w.prow.pack_start(w.cshow, False, False, 0); card.pack_start(w.prow, False, False, 0)
+    w.res = left_label('', 'text', 90); card.pack_start(w.res, False, False, 0)
+    bar = Gtk.Box(spacing=dp(10))
+    w.bcn = button(t('connect'), 'primary', lambda *_: act['connect']()); w.bcl = button(t('close'), 'secondary', lambda *_: leave(code))
+    # Forget: only a network the device keeps by itself (added here); the ones of the settings change there
+    w.bfg = button(t('forget'), 'secondary', lambda *_: act['forget']()); w.bfg.set_no_show_all(True)
+    bar.pack_start(w.bfg, False, False, 0)
+    bar.pack_end(w.bcn, False, False, 0); bar.pack_end(w.bcl, False, False, 0); card.pack_start(bar, False, False, 0)
+    return w
+
+def wifi_say(w, text, cls):
+    """The text on the result line, in the style of cls (result-ok, result-err, result-busy or text)."""
+    w.res.set_text(text)
+    for c in ('result-ok', 'result-err', 'result-busy', 'text'): w.res.get_style_context().remove_class(c)
+    w.res.get_style_context().add_class(cls)
+
+def wifi_busy(w, state, on):
+    """While wifi.sh works nothing on the page can be touched."""
+    state['busy'] = on
+    for x in (w.brf, w.bcn, w.bcl, w.bfg, w.lb, w.ep, w.cshow): x.set_sensitive(not on)
+
+def wifi_pick(w, state, t, row):
+    """A network chosen in the list: what can be done with it (join with a password, only forget, nothing)."""
+    if row is None: return
+    n = row.net; state['net'] = n
+    w.bfg.set_visible(state['known'].get(n['ssid']) == 'personal')
+    if n.get('away'):
+        # a saved network not around now: nothing to join, it can only be forgotten
+        w.sel.set_text(t('chosen', n['ssid']) + '  —  ' + t('away')); w.prow.set_sensitive(False); w.bcn.set_sensitive(False)
+    elif n['sec'] == 'psk':
+        w.sel.set_text(t('chosen', n['ssid'])); w.prow.set_sensitive(True); w.bcn.set_sensitive(not state['busy']); w.ep.grab_focus()
+    else:
+        w.sel.set_text(t('chosen', n['ssid']) + '  —  ' + t('sec_' + n['sec'])); w.prow.set_sensitive(False); w.bcn.set_sensitive(False)
+
+def wifi_row(n, kn, cur, t):
+    """A row of the list: the signal, the name, and under it the security, whether the device knows it and whether it
+    is the network in use."""
+    row = Gtk.ListBoxRow(); row.net = n; box = Gtk.Box(spacing=dp(12)); box.get_style_context().add_class('wifirow')
+    box.pack_start(net_icon('wifi', 0 if n.get('away') else bars(n['dbm']), 20, (0.15, 0.39, 0.92)), False, False, 0)
+    col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    nm = Gtk.Label(label=n['ssid'], xalign=0); nm.get_style_context().add_class('wifiname'); col.pack_start(nm, False, False, 0)
+    k = kn.get(n['ssid'])
+    meta = (t('away') if n.get('away') else t('sec_' + n['sec'])) + ('  ·  ' + t('known_' + k) if k else '') + ('  ·  ' + t('current') if n['ssid'] == cur else '')
+    mt = Gtk.Label(label=meta, xalign=0); mt.get_style_context().add_class('wifimeta'); col.pack_start(mt, False, False, 0)
+    box.pack_start(col, True, True, 0); row.add(box)
+    return row
+
+def wifi_fill(w, state, t, nets):
+    """The list drawn from the networks found, the saved ones not around after them (they can be forgotten from
+    anywhere), and the page free again."""
+    for r in w.lb.get_children(): w.lb.remove(r)
+    cur = net_state()[1]; kn = state['known']
+    seen = {n['ssid'] for n in nets}
+    nets = nets + [{'dbm': -100, 'sec': 'psk', 'ssid': s, 'away': True} for s in kn if s not in seen]
+    for n in nets:
+        row = wifi_row(n, kn, cur, t); w.lb.add(row)
+        if n['ssid'] == cur: w.lb.select_row(row)
+    w.lb.show_all()
+    if not nets: wifi_say(w, t('nonefound'), 'result-err')
+    elif state.get('msg'): wifi_say(w, *state.pop('msg'))     # what was just done stays on the page after the new search
+    elif w.res.get_text() == t('scanning'): wifi_say(w, '', 'text')
+    wifi_busy(w, state, False)
+    if state['net'] is None or state['net']['sec'] != 'psk': w.bcn.set_sensitive(False)
+
+def wifi_scan(WIFI, state):
+    """wifi.sh scan and known (blocking: runs in a thread). Keeps the networks and the known ones in state. Returns
+    (the networks found, True when the device has no Wi-Fi adapter); after a failure, what was read so far."""
+    nets = []
+    try:
+        p = subprocess.run(WIFI + ['scan'], capture_output=True, text=True, timeout=40)
+        if p.returncode == 2: return [], True
+        for l in p.stdout.splitlines():
+            f = l.split('\t', 2)
+            if len(f) == 3: nets.append({'dbm': int(f[0]), 'sec': f[1], 'ssid': f[2]})
+        state['nets'] = nets
+        # the networks the device knows: main (settings), extra (settings), personal (added here)
+        kn = {}
+        q = subprocess.run(WIFI + ['known'], capture_output=True, text=True, timeout=20)
+        for l in q.stdout.splitlines():
+            k, _, s = l.partition('\t')
+            if s and s not in kn: kn[s] = k
+        state['known'] = kn
+    except Exception:
+        pass
+    return nets, False
+
+def wifi_forget(WIFI, ssid, pin):
+    """wifi.sh forget (blocking: runs in a thread). Returns its "result ..." line."""
+    out = 'result busy'
+    try:
+        p = subprocess.run(WIFI + ['forget'], input=ssid + '\n' + pin + '\n', capture_output=True, text=True, timeout=60)
+        out = ([l for l in p.stdout.splitlines() if l.startswith('result ')] or [out])[-1]
+    except Exception:
+        pass
+    return out
+
+def wifi_connect(WIFI, ssid, pw, pin, on_step):
+    """wifi.sh connect (blocking: runs in a thread). on_step gets the name of each step it reports. Returns its
+    "result ..." line."""
+    out = 'result timeout'
+    try:
+        p = subprocess.Popen(WIFI + ['connect'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        p.stdin.write(ssid + '\n' + pw + '\n' + pin + '\n'); p.stdin.close()
+        for l in p.stdout:
+            l = l.strip()
+            if l.startswith('step '): on_step(l[5:])
+            elif l.startswith('result '): out = l
+        p.wait(timeout=120)
+    except Exception:
+        pass
+    return out
+
+def wifi_forgotten(w, state, t, n, out, scan):
+    """The answer of forget, on the page: the list searched again after one forgotten. False: an idle callback."""
+    global code
+    if out.split()[1:2] == ['forgotten']:
+        state['msg'] = (t('forgotten', n['ssid']), 'result-ok'); code = 0; w.bfg.hide(); state['net'] = None; w.sel.set_text(t('choose')); scan()
+    else:
+        wifi_say(w, t('pin') if out.split()[1:2] == ['pin'] else t('busy'), 'result-err'); wifi_busy(w, state, False)
+    return False
+
+def wifi_done(w, state, t, T, out):
+    """The answer of connect, on the page and in the exit code (0 once something was saved or joined)."""
+    global code
+    f = out.split()[1:] or ['timeout']; r = f[0]
+    if r == 'ok':
+        wifi_say(w, t('ok', state['net']['ssid'], f[1] if len(f) > 1 else '-') + ('\n' + t('central') if 'central' in f else ''), 'result-ok'); code = 0
+    elif r == 'added':
+        # the list drawn again with the network now saved (and Forget for it), without a new search
+        s = state['net']['ssid']; state['known'][s] = 'personal'
+        state['msg'] = (t('added', s, f[1] if len(f) > 1 else '-'), 'result-ok'); code = 0; wifi_fill(w, state, t, state.get('nets', []))
+    elif r == 'noip':
+        wifi_say(w, t('noip', state['net']['ssid']) + ('\n' + t('central') if 'central' in f else ''), 'result-err'); code = 0
+    elif r == 'saveerror':
+        wifi_say(w, t('saveerror', ' '.join(f[1:])), 'result-err')
+    else:
+        wifi_say(w, t(r, state['net']['ssid']) if '%s' in T.get(r, '') else t(r), 'result-err')
+    wifi_busy(w, state, False); wifi_show_state(w, t)
+    if r in ('wrongkey', 'invalid'): w.ep.select_region(0, -1); w.ep.grab_focus()
+
+def run_wifi():
+    global code
+    T = stdin_texts()
     t = lambda k, *a: (T.get(k, k) % a) if a else T.get(k, k)
     WIFI = ['sudo', '-n', '/opt/openthinrdp/wifi.sh']
     # the PIN of the settings as typed in the kiosk (empty without one): wifi.sh checks it again before it saves
     PIN = T.pop('pinvalue', '')
-    card.set_size_request(dp(min(760, SW - 40)), dp(min(660, SH - 40))); card.set_spacing(dp(12))
-    if sp: mid.remove(sp)
-    card.pack_start(left_label(t('heading'), 'heading'), False, False, 0)
-    # where the device is now
-    srow = Gtk.Box(spacing=dp(10)); sico = net_icon('none', 0, 20, (0.15, 0.39, 0.92)); slab = left_label('', 'text', 80)
-    srow.pack_start(sico, False, False, 0); srow.pack_start(slab, True, True, 0); card.pack_start(srow, False, False, 0)
-    def show_state():
-        k, ssid, lv, ip = net_state()
-        sico.st['kind'], sico.st['bars'] = k, lv; sico.queue_draw()
-        slab.set_text(t('status_wifi', ssid, ip or '-') if k == 'wifi' else t('status_wired', ip or '-') if k == 'wired' else t('status_none'))
-        return True
-    show_state(); GLib.timeout_add_seconds(4, show_state)
-    # the networks around
-    hrow = Gtk.Box(spacing=dp(10)); hrow.pack_start(left_label(t('list'), 'field'), True, True, 0)
-    brf = button(t('refresh'), 'secondary', lambda *_: scan()); hrow.pack_end(brf, False, False, 0)
-    card.pack_start(hrow, False, False, 0)
-    lb = Gtk.ListBox(); lb.set_selection_mode(Gtk.SelectionMode.SINGLE)
-    sc = Gtk.ScrolledWindow(); sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); sc.add(lb)
-    sc.set_min_content_height(200); card.pack_start(sc, True, True, 0)
-    # the one chosen, its password
-    sel = left_label(t('choose'), 'text', 80); card.pack_start(sel, False, False, 0)
-    prow = Gtk.Box(spacing=dp(10))
-    ep = Gtk.Entry(placeholder_text=t('password'), visibility=False); ep.set_input_purpose(Gtk.InputPurpose.PASSWORD)
-    cshow = Gtk.CheckButton(label=t('show')); cshow.connect('toggled', lambda c: ep.set_visibility(c.get_active()))
-    prow.pack_start(ep, True, True, 0); prow.pack_start(cshow, False, False, 0); card.pack_start(prow, False, False, 0)
-    res = left_label('', 'text', 90); card.pack_start(res, False, False, 0)
-    bar = Gtk.Box(spacing=dp(10))
-    bcn = button(t('connect'), 'primary', lambda *_: connect()); bcl = button(t('close'), 'secondary', lambda *_: leave(code))
-    # Forget: only a network the device keeps by itself (added here); the ones of the settings change there
-    bfg = button(t('forget'), 'secondary', lambda *_: forget()); bfg.set_no_show_all(True)
-    bar.pack_start(bfg, False, False, 0)
-    bar.pack_end(bcn, False, False, 0); bar.pack_end(bcl, False, False, 0); card.pack_start(bar, False, False, 0)
+    act = {}
+    w = wifi_build(t, act)
     state = {'busy': False, 'net': None, 'known': {}}
-    def say(text, cls):
-        res.set_text(text)
-        for c in ('result-ok', 'result-err', 'result-busy', 'text'): res.get_style_context().remove_class(c)
-        res.get_style_context().add_class(cls)
-    def busy(on):
-        state['busy'] = on
-        for w in (brf, bcn, bcl, bfg, lb, ep, cshow): w.set_sensitive(not on)
-    def pick(_lb, row):
-        if row is None: return
-        n = row.net; state['net'] = n
-        bfg.set_visible(state['known'].get(n['ssid']) == 'personal')
-        if n.get('away'):
-            # a saved network not around now: nothing to join, it can only be forgotten
-            sel.set_text(t('chosen', n['ssid']) + '  —  ' + t('away')); prow.set_sensitive(False); bcn.set_sensitive(False)
-        elif n['sec'] == 'psk':
-            sel.set_text(t('chosen', n['ssid'])); prow.set_sensitive(True); bcn.set_sensitive(not state['busy']); ep.grab_focus()
-        else:
-            sel.set_text(t('chosen', n['ssid']) + '  —  ' + t('sec_' + n['sec'])); prow.set_sensitive(False); bcn.set_sensitive(False)
-    lb.connect('row-selected', pick)
-    def fill(nets):
-        for r in lb.get_children(): lb.remove(r)
-        cur = net_state()[1]; kn = state['known']
-        # the saved networks not around are listed too, after the others: they can be forgotten from anywhere
-        seen = {n['ssid'] for n in nets}
-        nets = nets + [{'dbm': -100, 'sec': 'psk', 'ssid': s, 'away': True} for s in kn if s not in seen]
-        for n in nets:
-            row = Gtk.ListBoxRow(); row.net = n; box = Gtk.Box(spacing=dp(12)); box.get_style_context().add_class('wifirow')
-            box.pack_start(net_icon('wifi', 0 if n.get('away') else bars(n['dbm']), 20, (0.15, 0.39, 0.92)), False, False, 0)
-            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            nm = Gtk.Label(label=n['ssid'], xalign=0); nm.get_style_context().add_class('wifiname'); col.pack_start(nm, False, False, 0)
-            k = kn.get(n['ssid'])
-            meta = (t('away') if n.get('away') else t('sec_' + n['sec'])) + ('  ·  ' + t('known_' + k) if k else '') + ('  ·  ' + t('current') if n['ssid'] == cur else '')
-            mt = Gtk.Label(label=meta, xalign=0); mt.get_style_context().add_class('wifimeta'); col.pack_start(mt, False, False, 0)
-            box.pack_start(col, True, True, 0); row.add(box); lb.add(row)
-            if n['ssid'] == cur: lb.select_row(row)
-        lb.show_all()
-        if not nets: say(t('nonefound'), 'result-err')
-        elif state.get('msg'): say(*state.pop('msg'))     # what was just done stays on the page after the new search
-        elif res.get_text() == t('scanning'): say('', 'text')
-        busy(False)
-        if state['net'] is None or state['net']['sec'] != 'psk': bcn.set_sensitive(False)
     def scan():
-        busy(True); say(t('scanning'), 'result-busy')
+        wifi_busy(w, state, True); wifi_say(w, t('scanning'), 'result-busy')
         def run():
-            nets = []
-            try:
-                p = subprocess.run(WIFI + ['scan'], capture_output=True, text=True, timeout=40)
-                if p.returncode == 2: GLib.idle_add(lambda: (say(t('nowifi'), 'result-err'), busy(False)) and False); return
-                for l in p.stdout.splitlines():
-                    f = l.split('\t', 2)
-                    if len(f) == 3: nets.append({'dbm': int(f[0]), 'sec': f[1], 'ssid': f[2]})
-                state['nets'] = nets
-                # the networks the device knows: main (settings), extra (settings), personal (added here)
-                kn = {}
-                q = subprocess.run(WIFI + ['known'], capture_output=True, text=True, timeout=20)
-                for l in q.stdout.splitlines():
-                    k, _, s = l.partition('\t')
-                    if s and s not in kn: kn[s] = k
-                state['known'] = kn
-            except Exception:
-                pass
-            GLib.idle_add(lambda: fill(nets) and False)
+            nets, nowifi = wifi_scan(WIFI, state)
+            if nowifi: GLib.idle_add(lambda: (wifi_say(w, t('nowifi'), 'result-err'), wifi_busy(w, state, False)) and False)
+            else: GLib.idle_add(lambda: wifi_fill(w, state, t, nets) and False)
         threading.Thread(target=run, daemon=True).start()
     def forget():
         n = state['net']
         if not n or state['known'].get(n['ssid']) != 'personal': return
-        busy(True)
+        wifi_busy(w, state, True)
         def run():
-            out = 'result busy'
-            try:
-                p = subprocess.run(WIFI + ['forget'], input=n['ssid'] + '\n' + PIN + '\n', capture_output=True, text=True, timeout=60)
-                out = ([l for l in p.stdout.splitlines() if l.startswith('result ')] or [out])[-1]
-            except Exception:
-                pass
-            def after():
-                global code
-                if out.split()[1:2] == ['forgotten']:
-                    state['msg'] = (t('forgotten', n['ssid']), 'result-ok'); code = 0; bfg.hide(); state['net'] = None; sel.set_text(t('choose')); scan()
-                else:
-                    say(t('pin') if out.split()[1:2] == ['pin'] else t('busy'), 'result-err'); busy(False)
-                return False
-            GLib.idle_add(after)
+            out = wifi_forget(WIFI, n['ssid'], PIN)
+            GLib.idle_add(lambda: wifi_forgotten(w, state, t, n, out, scan))
         threading.Thread(target=run, daemon=True).start()
     def connect():
         n = state['net']
-        if not n or n['sec'] != 'psk': say(t('choose'), 'result-err'); return
-        pw = ep.get_text()
-        if not 8 <= len(pw) <= 63: say(t('invalid'), 'result-err'); ep.grab_focus(); return
-        busy(True); say(t('step_stop', n['ssid']), 'result-busy')
+        if not n or n['sec'] != 'psk': wifi_say(w, t('choose'), 'result-err'); return
+        pw = w.ep.get_text()
+        if not 8 <= len(pw) <= 63: wifi_say(w, t('invalid'), 'result-err'); w.ep.grab_focus(); return
+        wifi_busy(w, state, True); wifi_say(w, t('step_stop', n['ssid']), 'result-busy')
+        step = lambda s: GLib.idle_add(lambda: wifi_say(w, t('step_' + s, n['ssid']), 'result-busy') and False)
         def run():
-            out = 'result timeout'
-            try:
-                p = subprocess.Popen(WIFI + ['connect'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-                p.stdin.write(n['ssid'] + '\n' + pw + '\n' + PIN + '\n'); p.stdin.close()
-                for l in p.stdout:
-                    l = l.strip()
-                    if l.startswith('step '): GLib.idle_add(lambda s=l[5:]: say(t('step_' + s, n['ssid']), 'result-busy') and False)
-                    elif l.startswith('result '): out = l
-                p.wait(timeout=120)
-            except Exception:
-                pass
-            GLib.idle_add(lambda: done(out) and False)
+            out = wifi_connect(WIFI, n['ssid'], pw, PIN, step)
+            GLib.idle_add(lambda: wifi_done(w, state, t, T, out) and False)
         threading.Thread(target=run, daemon=True).start()
-    def done(out):
-        global code
-        f = out.split()[1:] or ['timeout']; r = f[0]
-        if r == 'ok':
-            say(t('ok', state['net']['ssid'], f[1] if len(f) > 1 else '-') + ('\n' + t('central') if 'central' in f else ''), 'result-ok'); code = 0
-        elif r == 'added':
-            # the list drawn again with the network now saved (and Forget for it), without a new search
-            s = state['net']['ssid']; state['known'][s] = 'personal'
-            state['msg'] = (t('added', s, f[1] if len(f) > 1 else '-'), 'result-ok'); code = 0; fill(state.get('nets', []))
-        elif r == 'noip':
-            say(t('noip', state['net']['ssid']) + ('\n' + t('central') if 'central' in f else ''), 'result-err'); code = 0
-        elif r == 'saveerror':
-            say(t('saveerror', ' '.join(f[1:])), 'result-err')
-        else:
-            say(t(r, state['net']['ssid']) if '%s' in T.get(r, '') else t(r), 'result-err')
-        busy(False); show_state()
-        if r in ('wrongkey', 'invalid'): ep.select_region(0, -1); ep.grab_focus()
-    ep.connect('activate', lambda *_: connect())
+    act.update(scan=scan, connect=connect, forget=forget)
+    w.lb.connect('row-selected', lambda _lb, row: wifi_pick(w, state, t, row))
+    w.ep.connect('activate', lambda *_: connect())
     win.connect('key-press-event', lambda _w, e: e.keyval == Gdk.KEY_Escape and not state['busy'] and leave(code))
     code = 11
-    win.show_all(); prow.set_sensitive(False); bcn.set_sensitive(False)
+    win.show_all(); w.prow.set_sensitive(False); w.bcn.set_sensitive(False)
     scan()
     Gtk.main(); sys.exit(code)
 
@@ -1140,11 +1190,7 @@ if MODE == 'wifi': run_wifi()
 # Strings on stdin as for the Wi-Fi page: heading, scanning, nonefound, paired, pair, remove, refresh, close, ok, fail
 def run_bt():
     global code
-    import threading
-    T = {}
-    for line in sys.stdin.read().split('\n'):
-        k, _, v = line.partition('\t')
-        if k: T[k] = v.replace('\\n', '\n')
+    T = stdin_texts()
     t = lambda k: T.get(k, k)
     BT = ['sudo', '-n', '/opt/openthinrdp/bt.sh']
     PIN = T.pop('pinvalue', '')   # the PIN of the settings as typed (empty without one): bt.sh checks it again
