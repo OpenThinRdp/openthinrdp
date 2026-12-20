@@ -59,8 +59,8 @@ else
     # whole files only, the manager reads them at any moment: a copy under another name, put in place with one rename
     put(){ cp "$1" "$2.new" && mv -f "$2.new" "$2" || { rm -f "$2.new"; return 1; }; }
     # The status file goes at every run (the manager takes its time as "last seen"). The event log only when it changed
-    # since the last copy to this folder, or the copy there is missing or of another size: copied every time, the manager
-    # read it again at every run because its time had changed. The stamp: the folder and the hash of the log sent.
+    # since the last copy to this folder, or the copy there is missing or of another size (a copy at every run would
+    # change its time, and the manager would read it again every time). The stamp: the folder and the hash of the log sent.
     events_put(){ local d=$MNT/status/$H-events.log s
       [ -f "$OTR_EVENTS" ] || return 0
       s="$RS $(sha256sum < "$OTR_EVENTS" | cut -c1-64)"
@@ -121,7 +121,7 @@ else
     PRIV=$(mktemp -d /run/openthinrdp-take.XXXXXX); chmod 700 "$PRIV"; trap 'rm -rf "$PRIV"' EXIT
     take(){ local d; d=$PRIV/$(printf '%s' "$1" | tr '/' '_'); rm -f "$d" "$d.sig" "$d.mldsa"
       cp "$MNT/$1" "$d" 2>/dev/null || return 1; [ ! -f "$MNT/$1.sig" ] || cp "$MNT/$1.sig" "$d.sig" 2>/dev/null; [ ! -f "$MNT/$1.mldsa" ] || cp "$MNT/$1.mldsa" "$d.mldsa" 2>/dev/null; echo "$d"; }
-    # The signed manifest (config\MANIFEST.conf and its .sig, manager 1.2.0): every file of config\ with its sha256,
+    # The signed manifest (config\MANIFEST.conf and its .sig): every file of config\ with its sha256,
     # signed together with the key of the site, and a SERIAL that only grows. With signing required and a valid
     # manifest, a file is taken only as the manifest lists it (path and sha256), and one the manifest leaves out is
     # removed; an older manifest is never taken again. Signing required is sticky (signed.required): only a valid
@@ -169,7 +169,7 @@ else
       miss=$(for k in "${!MAN[@]}"; do [ -f "$MNT/$k" ] || echo "$k"; done | sort | head -5 | tr '\n' ' ')
       once manifest-missing "${miss:+central configuration: in the signed manifest but not in the folder, their last copies kept: $miss}"
     fi
-    # Languages of the management folder (config\lang\xx.txt, #258: the one file of a language, as translations/ has
+    # Languages of the management folder (config\lang\xx.txt: the one file of a language, as translations/ has
     # it), before the settings that may choose one: for the language list and LANGUAGE, read as text and never run
     # (lib/common.sh). Taken only when otr_lang_check finds nothing but texts (the reason in the events otherwise, and a
     # copy taken before goes); with CONFIG_SIGNED=required only signed ones. A language of the image is replaced only by
@@ -177,7 +177,7 @@ else
     # words of the device's own languages. Without CR and BOM, so a copy of an image's file is "signed". A file gone
     # from the folder goes from the device too (back to the image's language, or English), but not with
     # CONFIG_SIGNED=required: only a signed file changes it then.
-    # The copies of the old form (xx.sh, KEY="text") are not read any more.
+    # Copies of the old form (xx.sh, KEY="text") are not read, and are removed.
     mkdir -p "$OTR_LANG_USER"; rm -f "$OTR_LANG_USER"/*.sh
     for f in "$MNT"/config/lang/*.txt; do
       [ -f "$f" ] || continue; c=$(basename "$f" .txt)
@@ -231,8 +231,8 @@ else
       elif gone_keep "$r" && [ -f "$OTR_LIB/central-$n.conf" ]; then :
       elif [ $n = host ] && [ -f "$OTR_LIB/central-host.conf" ]; then
         # The file of this device was there and is not any more (moved by hand, a folder copied in part, a group
-        # this version did not know): its last settings stay, said once. No exceptions any more = an EMPTY file
-        # (the manager writes one): never a missing one, which lost a default user and a kiosk on 21/10.
+        # this version does not know): its last settings stay, said once. No exceptions = an EMPTY file (the manager
+        # writes one), never a missing one: a missing file must not drop a default user or a kiosk.
         [ -f "$OTR_LIB/central-host.missing" ] || { ev "central configuration: no file of this device in the folder ($H.conf), its last settings kept"; touch "$OTR_LIB/central-host.missing"; }
       else rm -f "$OTR_LIB/central-$n.conf"; fi
     done
@@ -337,8 +337,8 @@ esac
 # only publishes again the notice it has when it has one), not where the updates are off. The folder's own is read above.
 [ "$(cfg UPDATE_FROM)" = off ] || "$OTR/auto-update.sh" check-notice
 # The anonymous counts in a unit of their own: this script runs as a oneshot service, and when it ends systemd stops
-# every process it started (KillMode=control-group), so counts started in the background never got out, on any
-# device (28/10/2026). Without systemd (tests, a container) in the background as before. $1: the setting decided now
+# every process it started (KillMode=control-group), so counts started in the background would never get out.
+# Without systemd (tests, a container) they run in the background. $1: the setting decided now
 stats_start(){
   if [ -d /run/systemd/system ] && command -v systemd-run >/dev/null 2>&1 &&
      systemd-run --no-block --quiet --collect --unit="openthinrdp-stats-$$-$RANDOM" ${1:+--setenv=OTR_STATS_ANON=$1} "$OTR/stats.sh" >/dev/null 2>&1; then
@@ -351,8 +351,8 @@ stats_start(){
 # an update (docs/privacy.md says so)
 [ -f "$OTR_LIB/stats-sent" ] || [ -f "$OTR_LIB/central-common.conf" ] || stats_start "$(cfg ANON_STATS)"
 # apply the central settings (also when the folder does not answer: the last good copy is used). Not while an
-# update is installing: with half the files new and half old, a valid setting was rejected (13/10/2026, "colour
-# not valid: BG_BOTTOM" three seconds into 0.1.6); the next run, at most 5 minutes later, applies it.
+# update is installing: with half the files new and half old, a valid setting could be rejected; the next run, at
+# most 5 minutes later, applies it.
 updating || "$OTR/central-apply.sh"
 # boot splash: always the image's own
 "$OTR/branding.sh" splash

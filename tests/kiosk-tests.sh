@@ -156,7 +156,22 @@ apm_run
 ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi), the ones passed whole or no longer mountable here" '[ "$(sort /tmp/apm.asked | tr "\n" " ")" = "sda2 sdb1 sdc1 sdd1 " ] && [ "$(sort /tmp/apm.calls | tr "\n" ",")" = "--umount /media/usbhold,--umount /media/usbnomount," ]'
 ok "apply.sh unmounts only what usb-mount.sh mounted in /media (a Pi booting from USB: /boot/firmware, /boot/efi and other mounts untouched)" '! grep -q "boot\|/mnt/other" /tmp/apm.calls && [ -s /tmp/apm.calls ]'
 rm -f $APM
-ok "a new device gets its name even when another setting is not valid, and the log says why" 'grep -qF "if R=\$(\"\$OTR/save-config.sh\" \"\$T\" 2>&1)" /src/rootfs/opt/openthinrdp/boot.sh && grep -qF "hostnamectl set-hostname \"\$N\"" /src/rootfs/opt/openthinrdp/boot.sh && grep -q "settings not valid" /src/rootfs/opt/openthinrdp/boot.sh'
+# the first block of boot.sh (the name from the MAC address) run for real, with its own copy of the libraries, a
+# save-config.sh that accepts or refuses, and fakes for hostname and hostnamectl
+HNB=$(mktemp -d); mkdir -p $HNB/lib $HNB/bin; cp $OTR/lib/netif.sh $HNB/lib/
+sed -n '/^if \[ "\$(hostname)" = thinclient \]; then$/,/^fi$/p' $OTR/boot.sh | sed "s#/etc/hosts#$HNB/hosts#g" > $HNB/block.sh
+printf '#!/bin/sh\necho "$*" >> %s/hostname.set\n' $HNB > $HNB/bin/hostnamectl
+printf '#!/bin/sh\n[ -n "$1" ] && { echo "$1" >> %s/hostname.set; exit 0; }\ncat %s/hostname\n' $HNB $HNB > $HNB/bin/hostname
+printf '#!/bin/sh\ngrep -q "^HOSTNAME=" "$1" && cp "$1" %s/saved\n[ -f %s/refuse ] && { echo "- BROKER is not valid"; exit 1; }; exit 0\n' $HNB $HNB > $HNB/save-config.sh
+chmod +x $HNB/bin/* $HNB/save-config.sh
+hn_run(){ rm -f $HNB/hostname.set $HNB/saved; printf '127.0.0.1\tlocalhost\n127.0.1.1\tthinclient\n' > $HNB/hosts; : > $OTR_EVENTS
+  ( OTR=$HNB; PATH=$HNB/bin:$PATH; . $HNB/block.sh ); }
+MACN=thinclient-$(tr -d ':' < /sys/class/net/$(. $OTR/lib/netif.sh; main_nic)/address | cut -c7-)
+echo thinclient > $HNB/hostname; hn_run; grep -qx "HOSTNAME=$MACN" $HNB/saved; hn_saved=$?; [ ! -e $HNB/hostname.set ]; hn_noset=$?; grep -q "name of this device: $MACN (from its MAC address)" $OTR_EVENTS; hn_ev=$?
+touch $HNB/refuse; hn_run; hn_set=$(cat $HNB/hostname.set); hn_hosts=$(grep -c "^127.0.1.1.$MACN$" $HNB/hosts); grep -q "settings not valid, fix them in the settings dialog: BROKER is not valid" $OTR_EVENTS; hn_why=$?
+rm -f $HNB/refuse; echo mypc > $HNB/hostname; hn_run; [ ! -e $HNB/saved ] && [ ! -s $OTR_EVENTS ]; hn_own=$?
+rm -rf $HNB
+ok "a new device gets its name even when another setting is not valid, and the log says why" '[ $hn_saved = 0 ] && [ $hn_noset = 0 ] && [ $hn_ev = 0 ] && [ "$hn_set" = "set-hostname $MACN" ] && [ "$hn_hosts" = 1 ] && [ $hn_why = 0 ] && [ $hn_own = 0 ]'
 # the fallback really renames: an invalid setting in the device file, save-config.sh refuses, the name is set anyway
 ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "SESSION_THRESHOLD=200\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] && [ -n "$R" ]'
 # --- secrets in the TPM (lib/secrets.sh, secrets.sh). A fake TPM: systemd-creds "seals" with base64 while

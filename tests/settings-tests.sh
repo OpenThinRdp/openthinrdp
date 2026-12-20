@@ -84,7 +84,7 @@ rm -rf $LC; unset -f lc lcb
 # report.sh: the copy from the folder, with its own checks and signature, and the removal of a file gone. The helpers of
 # report.sh as they are (take, once, signed_ok); only the signature itself stands in (a .sig next to the file)
 HS=$(sed -n '/^    sig_ok(){ sig_verify/,/^      cp "\$MNT\/\$1" "\$d"/p' $OTR/report.sh)
-LS=$(sed -n '/# Languages of the management folder (config.lang.xx.txt, #258/,/language \$c removed from the management folder/p' $OTR/report.sh; echo "    done")
+LS=$(sed -n '/^    mkdir -p "\$OTR_LANG_USER"; rm -f/,/language \$c removed from the management folder/p' $OTR/report.sh; echo "    done")
 ok "report.sh: every file of the folder is copied first into a directory of root and used there; a file that cannot be copied gives nothing" '( MNT=$(mktemp -d); mkdir -p $MNT/config; echo a > $MNT/config/x.conf; echo s > $MNT/config/x.conf.sig; SIGNED=0; SK=/nonexistent; eval "$HS"; f=$(take config/x.conf) && [ "${f%/*}" = "$PRIV" ] && [ "$(stat -c %u:%a $PRIV)" = 0:700 ] && [ "$(cat $f)" = a ] && [ "$(cat $f.sig)" = s ] && echo b > $MNT/config/x.conf && [ "$(cat $f)" = a ] && ! take config/none.conf >/dev/null; r=$?; rm -rf $MNT; exit $r )'
 ok "report.sh: languages of the folder copied without CR and BOM, checked, an image language changed only signed, refused ones said once with the reason, a bad name or en skipped, a copy of the old form (.sh) gone" '( MNT=$(mktemp -d); L=$MNT/config/lang; mkdir -p $L $OTR_LIB/lang; E=/tmp/otr-langev; : > $E; ev(){ echo "$*" >> $E; }; SIGNED=0; SK=/nonexistent; eval "$HS"; unsigned(){ [ "${2:-}" = ok ] || echo "unsigned $1" >> $E; }; sig_ok(){ [ -f "$1.sig" ]; }
   printf "\xEF\xBB\xBFLANG_NAME = Esperanto\r\nSIGNIN = Ensaluti\r\nNOT_A_KEY = x\r\n" > $L/eo.txt; cp $OTR/lang/en.txt $L/en.txt; cp $OTR/lang/en.txt $L/EVIL.txt; cp $OTR/lang/de.txt $L/de.txt; echo "L_SIGNIN=\"x\"" > $OTR_LIB/lang/eo.sh
@@ -125,12 +125,13 @@ ST2=$(PATH=/tmp/fakejc:$PATH $OTR/selftest.sh 2>/dev/null)
 ok "selftest.sh: the kernel errors listed under their count, each once, MAC and IP addresses taken out" 'echo "$ST2" | grep -qF "**Kernel errors**: 3 since boot" && [ "$(echo "$ST2" | grep -c "NIC hang, mac <mac>")" = 1 ] && echo "$ST2" | grep -qF "nfs: server <ip> not responding" && ! echo "$ST2" | grep -qE "3c:52:82|10\.1\.2\.3"'
 rm -rf /tmp/fakejc
 ok "hardware report: a problem or missing firmware opens an issue, all well a post in Show and tell of the Discussions" 'grep -qF "grep -qE '"'"'^- \`FAIL\`|^- \`WARN\` \*\*Missing firmware\*\*'"'"' \$f" $KSH && grep -qF "issues/new?labels=hardware-report" $KSH && grep -qF "discussions/new?category=show-and-tell" $KSH'
-# no folder, updates from the folder: refused without an account, accepted with the account only in the credentials
-# file (devices converted from another system have no MGMT_USER), as found on a production device
+# updates from the folder need the folder itself: refused without one, with or without an account (the account alone
+# does not name a folder), accepted with it
 ok "no folder and no account: folder updates refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
 CF=$(. $OTR/lib/secrets.sh; secret_path smb.cred); mkdir -p "$(dirname "$CF")"; printf 'username=svc\npassword=x\n' > "$CF"
-ok "no folder, account only in the credentials file: folder updates accepted (folder from the domain)" 'check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
+ok "no folder, account only in the credentials file: folder updates still refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
 rm -f "$CF"
+ok "a folder set: folder updates accepted" 'check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=//fs.example.test/Devices")"'
 ok "RDP_EXTRA with shell characters refused" '! check x "RDP_EXTRA=/foo;reboot"'
 # the messages follow the language the device is using
 printf 'LANGUAGE=it\n' > /etc/openthinrdp/openthinrdp.conf; printf 'HOSTNAME=12345\n' > "$T"

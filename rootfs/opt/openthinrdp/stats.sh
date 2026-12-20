@@ -4,7 +4,7 @@
 #   errors  only what went wrong, at once: what went wrong and on what (version, model)
 #   off     nothing
 # From report.sh, as said below (When). On by default (full): a new device says so at its first start, in a corner of
-# the screen (0.4.7: it asked, and almost everyone said no to a question they knew nothing of yet).
+# the screen (a question would mostly get "no" from people who know nothing of it yet).
 # Full, the week ("otr_week"): versions of OpenThinRDP and FreeRDP, maker and model, processor, memory in GB,
 #   architecture, live or installed, language; the environment (domain or workgroup, broker or one PC, RD Gateway
 #   yes/no, VPN kind, where updates come from, transport); what is used (password remembered, Wake-on-LAN, Bluetooth
@@ -61,7 +61,7 @@ environment(){
   local e=otr_week w mons=0 maxw=0 c x res dev
   p $e first "$(stamp_has "$STAMP" && echo no || echo yes)"
   p $e wifi_adapter "$(yn test -n "$(wifi_nics | head -1)")"
-  # how many Wi-Fi networks it knows (0.3.6): a number, never a name
+  # how many Wi-Fi networks it knows: a number, never a name
   p $e wifi_networks "$( ( . "$OTR/lib/secrets.sh"; . "$OTR/lib/eap.sh"; { cfg WIFI_SSID; for n in 2 3 4; do cfg WIFI_SSID_$n; done; wifi_known_names; } 2>/dev/null | grep -c . ) )"
   p $e tpm "$(yn test -e /dev/tpmrm0 -o -e /dev/tpm0)"
   p $e managed "$(yn test -n "$(cfg MGMT_SHARE)")"
@@ -183,7 +183,7 @@ errors(){
     disk_room 0 || [ $(( NOW - $(mt "$ESTAMP") )) -lt 86400 ] || p otr_errors disk_full yes; }
 }
 
-# When (0.3.6): what went wrong at once (the first error sent at the next report, which starts at every new event; more
+# When: what went wrong at once (the first error sent at the next report, which starts at every new event; more
 # errors grouped, at most one send every 10 minutes); the week every 7 days, and at once after an update (a version not
 # sent yet). Once a week only, an error would wait up to 7 days.
 ESTAMP=$OTR_LIB/stats-errors-sent    # what went wrong is sent up to here
@@ -192,7 +192,7 @@ CHECKED=$OTR_LIB/stats-errors-checked
 FSTAMP=$OTR_LIB/stats-first-connection
 NOW=$(date +%s); VER=$(cat "$OTR/VERSION" 2>/dev/null)
 # The stamps are files whose time is the information (what was sent, up to when). On a full disk touch cannot create one
-# that is missing, and a short text cannot be written: the same counts were then sent again at every report. stamp_set
+# that is missing, and a short text cannot be written: the same counts would be sent again at every report. stamp_set
 # checks that the stamp really moved and keeps it in memory ($RUNST) when it did not; whatever reads a stamp takes the
 # newer of the two, and the copy in memory goes as soon as the disk takes the stamp again.
 RUNST=/run/openthinrdp/stats
@@ -207,7 +207,7 @@ stamp_set(){ local f=$1 r=$RUNST/${1##*/}
     [ "$(stat -L -c %Y "$f" 2>/dev/null)" = "$NOW" ] && { rm -f "$r"; return 0; }
   mkdir -p "$RUNST" && { [ $# -lt 2 ] || printf '%s\n' "$2" > "$r"; } && touch -d "@$NOW" "$r"; }
 
-# The first desktop of this device ("otr_first", 0.3.7, full and errors): once, with how it got there: the minutes from
+# The first desktop of this device ("otr_first", full and errors): once, with how it got there: the minutes from
 # the start of its event log (its first start) to that desktop, the attempts that failed before it, the help to connect
 # it saw last (none, name, off, rdp-off, far, rdp-answers, password). With the new devices of the week (first=yes) it
 # gives the share of devices that get to a desktop. A device that had a desktop before this version (its VERSION file
@@ -228,7 +228,7 @@ first_connection(){ local r a t0 t1 n h
   p otr_first failed_attempts "$n"; p otr_first help "$h"
   p otr_first setup "$(setup_kind)"
 }
-# The hardware test ("otr_hardware", 0.4.7, full and errors): what the device is made of and how its test went, once
+# The hardware test ("otr_hardware", full and errors): what the device is made of and how its test went, once
 # for each run of the test (selftest.sh --save, by itself in the background at the first start), sent as soon as there
 # is a network: every check by its fixed name with OK, WARN or FAIL, and the controllers of the network, the Wi-Fi,
 # the graphics and the sound by their PCI id with the driver that took them ("none": the card is there and nothing
@@ -277,13 +277,11 @@ anon_id(){ local i f r=$RUNST/anon-id
   fi
   echo "$i"; }
 
-LEVEL=$(anon_level "${OTR_STATS_ANON:-}")
-# a feature in beta on this device (the sign-in with a PIN, a badge or a QR card): full, whatever ANON_STATS says, while
-# it is on, to help the project find what goes wrong with it (docs/privacy.md); off again, the choice made holds
-case "$(cfg SIGNIN)" in ""|password) ;; *) LEVEL=full ;; esac
+# a feature in beta (the sign-in with a PIN, a badge or a QR card) makes it full, whatever ANON_STATS says (anon_effective)
+LEVEL=$(anon_effective "${OTR_STATS_ANON:-}")
 if [ "${1:-}" = --print ]; then PRINTING=1; all "$LEVEL" 1 "$(week_since)" | awk -F'\t' '{print $1 " " $2 "=" $3}'; exit 0; fi
 # data off: the anonymous id goes, so turning them on again starts from a new one
-[ "$LEVEL" = off ] && { rm -f "$ANONID" "$ANONID.new" "$RUNST/anon-id"; exit 0; }
+[ "$LEVEL" = off ] && { anon_forget; exit 0; }
 # one send at a time (report.sh starts this every 5 minutes and at every new event)
 exec 9> "$OTR_LIB/stats.lock"; flock -n 9 || exit 0
 WEEK=""; week_due && WEEK=1

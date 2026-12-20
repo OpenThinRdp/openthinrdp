@@ -1,16 +1,16 @@
 # Tests of hardening, the kiosk account, settings.schema, a release complete. Sourced by run-tests.sh (ok, $OTR and what
 # the parts before set up), in its order.
-# --- 0.4.0: hardening
+# --- hardening
 # the session quality in the status comes from a file the kiosk writes: numbers only, never evaluated as code (an
 # array index in bash arithmetic runs $(...) as root)
 QL=$(grep -A1 '^ *Q=(); read -r -a Q <<< "\$(kread kiosk.quality 256)"' $OTR/lib/report-status.sh)
 ok "status: the session quality only from numbers; a quality file with code in it runs nothing and gives no line" '( INS=1; printf "%s\n" "5 x[\$(touch /tmp/otr-pwnq)] 1 1 1 1 1" > $OTR_KRUN/kiosk.quality; o=$(eval "$QL" 2>&1); [ -z "$o" ] && [ ! -e /tmp/otr-pwnq ] && printf "10 5000 0 1000 26000 0 5\n" > $OTR_KRUN/kiosk.quality && o=$(eval "$QL") && [ "$o" = "SESSION_QUALITY=50.0 ms 40 kbit/s" ]; r=$?; rm -f $OTR_KRUN/kiosk.quality /tmp/otr-pwnq; exit $r )'
-# (0.4.3: the kiosk account needs no plymouth at all; 0.5.0: the screen handed over at the last moment by the kiosk,
+# (the kiosk account needs no plymouth at all; the screen is handed over at the last moment by the kiosk,
 # through screen-handover.sh with two fixed words, never plymouth itself)
 ok "sudo: no plymouth for the kiosk account (plymouth with other arguments runs commands as root), the kiosk calls none" '! grep -qE "^[^#]*plymouth" /src/rootfs/etc/sudoers.d/openthinrdp &&! grep -qE "^[^#]*plymouth" $KSH && { ! command -v visudo >/dev/null || visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp; }'
 ok "screen handover: the kiosk lets the boot picture go right before X and ends it once X is there, through two fixed words; anything else refused" 'grep -qF "/opt/openthinrdp/screen-handover.sh release, /opt/openthinrdp/screen-handover.sh quit," /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "screen-handover.sh \\*" /src/rootfs/etc/sudoers.d/openthinrdp && [ -x /src/rootfs/opt/openthinrdp/screen-handover.sh ] && grep -q "^  sudo -n \"\$OTR/screen-handover.sh\" release" $OTR/lib/kiosk-x.sh && grep -q "^x_handed(){ sudo -n \"\$OTR/screen-handover.sh\" quit" $OTR/lib/kiosk-x.sh && [ $(grep -n "screen-handover.sh\" release" $OTR/lib/kiosk-x.sh | cut -d: -f1) -lt $(grep -n "exec \"\$XORG\"" $OTR/lib/kiosk-x.sh | cut -d: -f1) ] && ( PATH=/tmp/otr-sh-bin:$PATH; mkdir -p /tmp/otr-sh-bin; printf "#!/bin/sh\necho 1\n" > /tmp/otr-sh-bin/pidof; printf "#!/bin/sh\necho \"\$*\" >> /tmp/otr-sh-args\n" > /tmp/otr-sh-bin/plymouth; chmod +x /tmp/otr-sh-bin/*; rm -f /tmp/otr-sh-args; sed "s#/usr/bin/plymouth#plymouth#" /src/rootfs/opt/openthinrdp/screen-handover.sh > /tmp/otr-sh.sh; bash /tmp/otr-sh.sh release && bash /tmp/otr-sh.sh quit && ! bash /tmp/otr-sh.sh "ask-for-password --command=id" 2>/dev/null; r=$?; [ "$(cat /tmp/otr-sh-args)" = "$(printf "deactivate\nquit --retain-splash")" ]; r2=$?; rm -rf /tmp/otr-sh-bin /tmp/otr-sh.sh /tmp/otr-sh-args; [ $r = 0 ] && [ $r2 = 0 ] )'
-# 0.5.0: apply.sh at every start enabled ssh and the apt timers again, and each enable reloaded systemd (ssh three times,
-# through its SysV script): the screen of the kiosk waited about a second. Now only what is not so yet is touched.
+# apply.sh at every start must not enable ssh and the apt timers again: each enable reloads systemd (ssh three times,
+# through its SysV script) and the screen of the kiosk waits for it. Only what is not so yet is touched.
 ok "apply: units enabled or disabled only when not so yet (no reload of systemd at every start)" '( eval "$(sed -n "/^want(){/,/done; return 0; }/p" /src/rootfs/opt/openthinrdp/apply.sh)"; systemctl(){ echo "$*" >> /tmp/otr-want; case "$1" in is-enabled) [ "$2" = on.service ] && echo enabled || echo disabled ;; is-active) [ "$3" = on.service ] ;; esac; }; rm -f /tmp/otr-want; want on on.service; want off off.service; a=$(grep -cE "^(enable|disable|start|stop)" /tmp/otr-want); want on off.service; b=$(grep -E "^(enable|start)" /tmp/otr-want | tr "\n" ";"); rm -f /tmp/otr-want; [ "$a" = 0 ] && [ "$b" = "enable off.service;start --no-block off.service;" ] && ! grep -qE "systemctl (enable|disable) --now" /src/rootfs/opt/openthinrdp/apply.sh )'
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" 'grep -q -- "--bootappend-live \".* username=kiosk noroot " /src/image/lb/inside.sh'
 ok "management folder mounted for root only (0600/0700, no noperm): the kiosk can neither read nor swap the files root takes" '! grep -q noperm $OTR/report.sh $OTR/lib/common.sh && grep -q "^cifs_mount(){ .*uid=0,gid=0,file_mode=0600,dir_mode=0700" $OTR/lib/common.sh && [ $(grep -c "cifs_mount " $OTR/report.sh) = 1 ] && grep -q "cifs_mount " $OTR/share-test.sh && grep -qF "mountpoint -q \"\$MNT\" || chmod 700 \"\$MNT\"" $OTR/report.sh'
@@ -26,18 +26,18 @@ rm -rf $UB /media/STICK; unset -f um
 bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
 ok "browser outside app mode: file://, view-source and the internal pages blocked (print and new tab left), no file dialogs, about:config closed; valid JSON" 'C=/etc/chromium/policies/managed/openthinrdp.json; F=/etc/firefox/policies/policies.json; python3 -m json.tool $C >/dev/null && python3 -m json.tool $F >/dev/null && grep -qF "\"URLBlocklist\": [\"file://*\", \"view-source:*\", \"chrome://*\", \"edge://*\", \"brave://*\"]" $C && grep -qF "\"URLAllowlist\": [\"chrome://print\"" $C && grep -qF "\"AllowFileSelectionDialogs\": false" $C && grep -qF "\"Block\": [\"file:///*\"]" $F && grep -qF "\"BlockAboutConfig\": true" $F && grep -qF "\"BlockAboutProfiles\": true" $F'
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
-# --- 0.4.0: the kiosk account. Its scripts run as root through sudo, which sets SUDO_UID (the kiosk cannot): asK calls
+# --- the kiosk account. Its scripts run as root through sudo, which sets SUDO_UID (the kiosk cannot): asK calls
 # them as sudo does for the kiosk; root's own callers have no SUDO_UID
 KU=$(id -u kiosk); KG=$(id -g kiosk)
 asK(){ SUDO_UID=$KU SUDO_GID=$KG SUDO_USER=kiosk "$@"; }
 kf(){ local f; f=$(mktemp); printf "$1" > $f; chown kiosk: $f; echo $f; }
 ok "the directory of the files the kiosk writes for root: /run/openthinrdp of root, the kiosk's own inside, made at every boot" '[ "$(stat -c %U:%a /run/openthinrdp)" = root:755 ] && [ "$(stat -c %U:%a $OTR_KRUN)" = kiosk:700 ] && grep -q "^otr_krun" $OTR/boot.sh'
 ok "kread: what the kiosk wrote, read with its rights: a link it put there to a file of root gives nothing, a size limit" '( printf "secret-of-root\n" > /root/otr-secret; chmod 600 /root/otr-secret; ln -sf /root/otr-secret $OTR_KRUN/kiosk.log; [ -z "$(kread kiosk.log 100)" ] && rm -f $OTR_KRUN/kiosk.log && printf "line\n%.0s" $(seq 1 100) > $OTR_KRUN/kiosk.log && [ "$(kread kiosk.log 10 | wc -c)" = 10 ] && [ "$(kread ../../../root/otr-secret 100)" = "" ]; r=$?; rm -f /root/otr-secret $OTR_KRUN/kiosk.log; exit $r )'
-# the one exception: kiosk-after-session.sh, right after an update, asks only whether the kiosk of before (0.3.x)
+# the one exception: kiosk-after-session.sh, right after an update, asks only whether the kiosk of before the update
 # left its Shut down mark there ([ -f ]): nothing read, nothing written
 ok "no script of root reads or writes the files of the kiosk in /tmp any more" '! grep -n "/tmp/kiosk\.\|/tmp/openthinrdp-\|/tmp/otr-policy" $OTR/*.sh $OTR/lib/*.sh $OTR/ui.py && grep -q "kread kiosk.log" $OTR/keep-session-log.sh && grep -q "kread kiosk.log" $OTR/diag-bundle.sh && grep -q "kread openthinrdp-update-accepted" $OTR/auto-update.sh'
 # install.sh runs with the kiosk of before the update: Shut down pressed during the install is in /run/openthinrdp/kiosk
-# (0.4.0 and later) or /tmp (older), either way X is not restarted under the notice
+# (an older kiosk: /tmp), either way X is not restarted under the notice
 ok "update: Shut down pressed during the install keeps X running for the power off" '[ "$(grep -c "openthinrdp-poweroff-pending" /src/management/publish/install.sh)" = 1 ] && grep -qF "if [ -f \$OTR_KRUN/openthinrdp-poweroff-pending ]; then" /src/management/publish/install.sh && [ "$OTR_KRUN" = /run/openthinrdp/kiosk ]'
 printf '10 5000 0 1000 26000 0 5\n' > /root/otr-q; chmod 600 /root/otr-q; ln -sf /root/otr-q $OTR_KRUN/kiosk.quality
 ok "status: a quality file that is a link to a file of root is not read" '( SU=x; [ -z "$(eval "$QL")" ] )'
@@ -71,7 +71,7 @@ ok "kiosk with central settings: a key of the folder not changed, said" 'asK $OT
 ok "kiosk with central settings: the management folder, the updates, SSH, the PIN, the name refused even when the folder does not set them" 'o=$(asK $OTR/save-config.sh $(kf "MGMT_SHARE=//evil.example.test/share\nUPDATE_FROM=off\nSSH=on\nSETTINGS_PIN_SHA256=$(printf 1 | sha256sum | cut -c1-64)\nHOSTNAME=another1\n")); echo "$o" | grep -q "MGMT_SHARE" && echo "$o" | grep -q "UPDATE_FROM" && echo "$o" | grep -q "SSH" && echo "$o" | grep -q "SETTINGS_PIN_SHA256" && echo "$o" | grep -q "HOSTNAME" && [ -z "$(cfg MGMT_SHARE)" ] && [ "$(cfg SSH)" != on ]'
 ok "kiosk with central settings: the rest saved, the keys of the folder sent back unchanged too (the dialog sends every field)" 'asK $OTR/save-config.sh $(kf "BROKER=central.example.test\nTITLE=desk\nHOSTNAME=$(hostname)\n") >/dev/null && [ "$(cfg TITLE)" = desk ]'
 ok "root with central settings: unchanged (central-apply.sh writes the folder's values)" 'printf "BROKER=other.example.test\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null && [ "$(cfg BROKER)" = other.example.test ]'
-# with a settings PIN (#280): who has it changes on the device what the folder sets, and it stays until the manager wrote it
+# with a settings PIN: who has it changes on the device what the folder sets, and it stays until the manager wrote it
 # into the file of this device; KSEC and the passwords stay refused
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; rm -f $OTR_LIB/pin-fails $OTR_LIB/local-pending.conf
 printf 'BROKER=central.example.test\nTITLE=Site\n' > $OTR_LIB/central-common.conf; $OTR/central-apply.sh
@@ -87,7 +87,7 @@ printf 'BROKER=pin.example.test\n' > $OTR_LIB/central-host.conf; $OTR/central-ap
 ok "central-apply.sh: once the file of the device has it, it is no longer pending (the folder decides again)" '[ "$(cfg BROKER)" = pin.example.test ] && [ ! -e $OTR_LIB/local-pending.conf ] && grep -q "settings changed with the PIN: BROKER is now in the file of this device" $OTR_EVENTS'
 o=$(asK $OTR/save-config.sh $(kf "MGMT_SHARE=//evil.example.test/share\nSETTINGS_PIN=1234\n"))
 ok "kiosk with a PIN and central settings: the keys that decide who runs the device still refused, nothing pending" 'grep -q "Set by the management folder, not changed on the device: MGMT_SHARE" <<< "$o" && [ ! -e $OTR_LIB/local-pending.conf ]'
-# the Screens button of the sign-in screen (#281): the main screen and the order without the PIN while SCREENS_BUTTON is
+# the Screens button of the sign-in screen: the main screen and the order without the PIN while SCREENS_BUTTON is
 # on, nothing else with them; not when the folder sets them (refused, never kept for the manager without the PIN)
 rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf $OTR_LIB/central-managed $OTR_LIB/pin-fails $OTR_LIB/local-pending.conf
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; : > $OTR_CONF
@@ -105,7 +105,7 @@ rm -rf $OTR_LIB/diag
 ok "remember.sh mac: a name and a MAC address only, at most 256 computers" '( mkdir -p $OTR_LIB/wake; for i in $(seq 1 256); do echo aa:bb:cc:dd:ee:ff > $OTR_LIB/wake/pc$i; done; ! asK $OTR/remember.sh mac newpc aa:bb:cc:dd:ee:01 && [ ! -e $OTR_LIB/wake/newpc ] && ! asK $OTR/remember.sh mac "../x" aa:bb:cc:dd:ee:01 && ! asK $OTR/remember.sh mac pc1 "zz"; r=$?; rm -rf $OTR_LIB/wake; exit $r )'
 ok "sudoers: the scripts of the kiosk with their arguments checked (usb-hold VID:PID, need.sh only chromium, bt.sh a MAC)" '! printf x | asK $OTR/usb-hold.sh hold "1234:abcd;id" 2>/dev/null && grep -qF "/opt/openthinrdp/need.sh chromium," /src/rootfs/etc/sudoers.d/openthinrdp && grep -q "macok \"\$m\" || exit 2" $OTR/bt.sh'
 unset -f asK kf
-# --- 0.4.0: settings.schema, the one description of the settings (save-config.sh and the manager read it)
+# --- settings.schema, the one description of the settings (save-config.sh and the manager read it)
 SCH=$OTR/settings.schema
 ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi keys (never stored as settings), and nothing else" '[ "$(awk "/^[A-Z]/{print \$1}" $SCH | sort)" = "$( { cfg_keys; printf "WIFI_PSK\nWIFI_PSK_2\nWIFI_PSK_3\nWIFI_PSK_4\n"; } | sort)" ]'
 ok "schema: every message named is a text of the device, every pattern kind has its pattern" '( for m in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ {print \$3}" $SCH | sort -u) $(sed -n "s/^\[\([A-Za-z_]*\)\]$/\1/p" $SCH | grep -vx -- -); do grep -q "^$m = " $OTR/lang/en.txt || { echo "no $m"; exit 1; }; done; for p in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ && \$2 !~ /^(int|text)\$/ {sub(/\\?\$/, \"\", \$2); print \$2}" $SCH | sort -u); do grep -q "^@$p " $SCH || { echo "no @$p"; exit 1; }; done )'

@@ -29,7 +29,7 @@ T=$(mktemp)
 # kiosk.sh sourced in a subshell: its functions and its state as the kiosk has them, nothing run (main runs only when
 # the file itself is run), without set -u as the kiosk runs. The functions a test replaces are defined after it
 kload(){ set +u; . $OTR/kiosk.sh; }
-# kiosk.sh and its parts (0.4.3: lib/kiosk-*.sh, the code split by what it does) as one text, for the tests that read
+# kiosk.sh and its parts (lib/kiosk-*.sh, the code split by what it does) as one text, for the tests that read
 # the code: a line looked for is found in whichever part it went to, and counts and ranges stay as in one file
 KSH=/tmp/kiosk-all.sh; cat $OTR/kiosk.sh $OTR/lib/kiosk-*.sh > $KSH
 ok "kiosk.sh loads its eight parts, which nothing else loads; they hold functions only" '[ "$(grep -cE "^\. /opt/openthinrdp/lib/kiosk-(x|rdp|connect|session|usb|settings|update|signin)\.sh$" $OTR/kiosk.sh)" = 8 ] && [ "$(ls $OTR/lib/kiosk-*.sh | wc -l)" = 8 ] && ! grep -rlE "lib/kiosk-[a-z]+\.sh" $OTR --include=*.sh --include=*.py | grep -vx "$OTR/kiosk.sh" | grep -q . && ( for f in $OTR/lib/kiosk-*.sh; do bash -c "before=\$(compgen -v); . \"\$1\"; [ \"\$(compgen -v | grep -vxE \"before|PIPESTATUS\")\" = \"\$(printf \"%s\n\" \"\$before\" | grep -vxE \"before|PIPESTATUS\")\" ]" _ "$f" || exit 1; done )'
@@ -42,14 +42,14 @@ t settings-tests.sh
 
 t updates-tests.sh
 
-# --- the firmware of the device's own hardware and the room on the disk (0.4.3, #271): firmware.sh, lib/apt.sh.
-# It replaces block 2a of install.sh, the repair of #266, which put back every firmware of the image
+# --- the firmware of the device's own hardware and the room on the disk: firmware.sh, lib/apt.sh.
+# Only the firmware the hardware needs is installed, not every firmware of the image
 t firmware-tests.sh
-# --- the installation from the ISO (0.4.3): partitions, install-finish.sh, the settings of the live stick
+# --- the installation from the ISO: partitions, install-finish.sh, the settings of the live stick
 t install-tests.sh
-# --- the firewall (0.4.5)
+# --- the firewall
 t firewall-tests.sh
-# --- the background of X (0.4.5)
+# --- the background of X
 t background-tests.sh
 
 t usb-stick-tests.sh

@@ -1,7 +1,7 @@
 #!/bin/bash
-# The browser chosen (BROWSER, 0.3.0): installed only on the devices that choose it, from its maker's signed repository
+# The browser chosen (BROWSER): installed only on the devices that choose it, from its maker's signed repository
 # (Firefox ESR from Debian), kept up to date with the security updates (SECURITY_UPDATES: its repository is added to
-# the origins of unattended-upgrades). Only the browser chosen is on a device: no browser is in the image (0.3.1),
+# the origins of unattended-upgrades). Only the browser chosen is on a device: no browser is in the image,
 # Chromium (the default) is installed when a page first needs it, and removed once another browser is in. Runs as
 # root, in the background (browser-policy.sh starts it as a transient unit):
 #   browser-install.sh          the browser of the settings installed, the one chosen before removed
@@ -53,7 +53,7 @@ if [ -n "$src" ]; then
   printf 'Unattended-Upgrade::Origins-Pattern {\n        "site=%s";\n};\n' "$(echo "$src" | sed -E 's#^https://([^/]+).*#\1#')" > "$U"
 else rm -f "$U"; fi
 # the lists fetched now when the maker's repository was just added (it has none yet), otherwise when they are old; the
-# browser measured before it is installed, as every install of the device (lib/apt.sh, #271)
+# browser measured before it is installed, as every install of the device (lib/apt.sh)
 if [ -n "$src" ]; then apt_update now; else apt_update; fi
 why=$(apt_fits "$(pkg "$b")")
 if [ -z "$why" ] && apt_install "$(pkg "$b")" >/dev/null 2>&1; then
