@@ -11,6 +11,7 @@
 #                    it has no table and nothing of a stick half written is mounted. OK at the end
 #   sum DEV BYTES    the SHA-256 of its first BYTES bytes as the stick holds them (not the cache)
 . /opt/openthinrdp/lib/common.sh
+. /opt/openthinrdp/lib/usb.sh
 
 # the disks that hold something mounted outside /media (the system, the live medium, its settings, the swap)
 busy(){ local l n p m
@@ -19,6 +20,12 @@ busy(){ local l n p m
     n=${BASH_REMATCH[1]}; p=${BASH_REMATCH[2]}; m=${BASH_REMATCH[3]}
     [ -n "$m" ] && [[ $m != /media/* ]] && echo "${p:-$n}"
   done < <(lsblk -nrpo NAME,PKNAME,MOUNTPOINT 2>/dev/null) | sort -u; }
+
+# a disk the kiosk passes whole to Windows (USB_REDIRECT, unless USB_LOCAL keeps it here, as usb_opt does): Windows uses
+# it, it is not a disk to write here
+whole(){ local id; id=$(usb_dev_id "$1"); [ -n "$id" ] || return 1
+  case " $(cfg USB_LOCAL | tr 'A-F' 'a-f') " in *" $id "*) return 1 ;; esac
+  usb_redirected "$id"; }
 
 list(){ local l n tp ty sz mo b
   b=$(busy)
@@ -30,12 +37,14 @@ list(){ local l n tp ty sz mo b
     [[ $l =~ MODEL=\"([^\"]*)\" ]] && mo=${BASH_REMATCH[1]} || mo=""
     [ "$tp" = usb ] && [ "$ty" = disk ] && (( sz > 0 )) || continue
     grep -qxF -- "$n" <<< "$b" && continue
+    whole "$n" && continue
     printf '%s\t%s\t%s\n' "$n" "$sz" "$(tr -cd '[:print:]' <<< "$mo" | sed 's/ *$//')"
   done < <(lsblk -dnbpPo NAME,TRAN,TYPE,SIZE,MODEL 2>/dev/null); }
 
 # a disk of the list, or the reason it is not
 allowed(){ list | cut -f1 | grep -qxF -- "$1" || { echo "ERROR=$1 is not a USB disk this device may write"; exit 3; }; }
-unmount(){ local p; for p in $(lsblk -nrpo NAME "$1" 2>/dev/null); do findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && umount "$p" 2>/dev/null; done; }
+# unmount DISK: what of it is mounted unmounted; 1 when something of it is still mounted
+unmount(){ local p r=0; for p in $(lsblk -nrpo NAME "$1" 2>/dev/null); do findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && { umount "$p" 2>/dev/null || r=1; }; done; return $r; }
 
 case "$1" in
   list) list ;;
@@ -46,7 +55,7 @@ case "$1" in
     SZ=$(list | awk -F'\t' -v d="$DEV" '$1 == d {print $2}')
     (( N + 512 <= SZ )) || { echo "ERROR=the stick is too small"; exit 4; }
     ev "OpenThinRDP stick: $DEV ($SZ bytes) written by the manager"
-    unmount "$DEV"
+    unmount "$DEV" || { echo "ERROR=$DEV is in use and cannot be unmounted"; exit 6; }
     dd if=/dev/zero of="$DEV" bs=1M count=1 conv=fsync status=none 2>/dev/null
     blockdev --rereadpt "$DEV" 2>/dev/null
     # straight to the stick (oflag=direct): the bytes the manager has sent are the ones written, its progress true
