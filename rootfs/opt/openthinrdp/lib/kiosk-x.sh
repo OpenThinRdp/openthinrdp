@@ -61,11 +61,13 @@ x_desktop(){
   { xset s off -dpms s noblank; numlockx on; xhost +si:localuser:"$(id -un)"; } >/dev/null 2>&1 &
 }
 # Openbox started again when it ends: after a second when it ran a while; when it ends within a minute of its start,
-# after twice the wait of the time before, up to a minute (a broken Openbox is not started every second for good)
+# after twice the wait of the time before, up to a minute (a broken Openbox is not started every second for good).
+# When X itself is gone (the switch after an update ends it), Openbox ended with it: the loop ends, nothing to say.
 openbox_loop(){ local t d=1 said=""
   while :; do
     t=$EPOCHSECONDS
     openbox --config-file "$OTR/openbox-rc.xml" >/dev/null 2>&1
+    xset q >/dev/null 2>&1 || return 0
     if (( EPOCHSECONDS - t >= 60 )); then d=1
     else d=$(( d * 2 > 60 ? 60 : d * 2 ))
       [ -n "$said" ] || { said=1; ev "Openbox ended within a minute of its start: started again, after a longer wait each time (up to 60 s)"; }

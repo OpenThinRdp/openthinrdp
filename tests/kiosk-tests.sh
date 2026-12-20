@@ -102,6 +102,12 @@ sr(){ ( systemctl(){ echo "systemctl $*" >> /tmp/sr.log; }; pkill(){ echo "pkill
 ok "screen of the kiosk: the switch after an update ends X, then starts the service should it be stopped" '[ "$(sr | tr "\n" "|")" = "pkill -x Xorg|systemctl start openthinrdp-session.service|" ]'
 rm -f /tmp/sr.log
 ok "after an update with a session open: a Shut down from the kiosk of before is respected, X gone is restarted" 'grep -qxF "  [ -f \$OTR_KRUN/openthinrdp-poweroff-pending ] && exit 0" $OTR/kiosk-after-session.sh && grep -qF "|| ! pgrep -x Xorg >/dev/null; then" $OTR/kiosk-after-session.sh'
+# openbox_loop with openbox, xset, sleep and ev stand-ins: an Openbox that ends at once is started again and said once;
+# one that ends with X (xset q fails) ends the loop with nothing said
+obl(){ ( kload; n=0; openbox(){ n=$((n+1)); [ $n -ge 9 ] && exit 0; [ $n -ge 3 ] && XGONE=1; return 0; }; xset(){ [ -z "${XGONE-}" ]; }; sleep(){ :; }
+  ev(){ echo "ev $*" >> /tmp/obl.log; }; : > /tmp/obl.log; XGONE=${1-}; openbox_loop; echo "starts $n" >> /tmp/obl.log ); cat /tmp/obl.log; }
+ok "Openbox: one that ends at once is started again and said once; when X is gone the loop ends without a word" '[ "$(obl | grep -c "^ev Openbox ended within a minute")" = 1 ] && obl | grep -qx "starts 3" && [ "$(obl gone)" = "starts 1" ]'
+rm -f /tmp/obl.log
 # the keyboard of the settings at once when X is up (x_desktop, before anything waits for it): setxkbmap stubbed
 kbx(){ printf '%s\n' "$@" > $OTR_CONF; rm -f /tmp/kbx.out; ( kload; setxkbmap(){ [ "$1" = -query ] && return 0; echo "$1" > /tmp/kbx.out; }; openbox_loop(){ :; }; x_desktop; wait ) >/dev/null 2>&1; cat /tmp/kbx.out 2>/dev/null; }
 ok "keyboard: X gets the layout in use as soon as it is up, never an empty one" '[ "$(kbx LANGUAGE=fr)" = fr ] && [ "$(kbx LANGUAGE=it KEYBOARD=ch)" = ch ] && [ "$(kbx LANGUAGE=nl)" = us ] && sed -n "/^main(){/,/^}/p" $KSH | grep -A4 "^  x_wait$" | grep -qx "  x_desktop"'
