@@ -26,12 +26,17 @@ ok "good static" 'check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=
 ok "bad netmask refused" '! check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.0.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53")"'
 ok "share with one backslash refused" '! check x "MGMT_SHARE=\\fileserver\\thinclients"'
 ok "salted PIN hash accepted" 'check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:$(printf %032d 0):$(printf 1234 | sha256sum | cut -c1-64)"'
-ok "PIN hash of the first format still accepted" 'check x "SETTINGS_PIN_SHA256=$(printf 1234 | sha256sum | cut -c1-64)"'
+PLAIN=$(printf 1234 | sha256sum | cut -c1-64)
+ok "PIN hash of the first format (plain SHA-256) refused on a new save: a short PIN is reversed from it in seconds" '! check x "SETTINGS_PIN_SHA256=$PLAIN"'
+# one already on a device is not an error of every later save (it stays until the right PIN upgrades it, lib/common.sh)
+printf 'SETTINGS_PIN_SHA256=%s\n' "$PLAIN" > $OTR_SITE
+ok "PIN hash of the first format already on the device: kept as it is, no error, the value of the file of root" 'check x "TITLE=a" && check x "SETTINGS_PIN_SHA256=$PLAIN" && [ "$(otr_pin_hash)" = "$PLAIN" ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_SITE'
+: > $OTR_SITE; rm -f $OTR_PIN $OTR_PIN_SITE
 ok "malformed PIN hash refused" '! check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:short:$(printf 1234 | sha256sum | cut -c1-64)"'
 # the limits of the Wi-Fi are bytes: a name of 32, a passphrase of 8-63 (the image runs in UTF-8, where ${#x} counts characters)
 E17=$(printf '\xc3\xa9%.0s' $(seq 1 17)); E16=$(printf '\xc3\xa9%.0s' $(seq 1 16)); E32=$(printf '\xc3\xa9%.0s' $(seq 1 32)); E31=$(printf '\xc3\xa9%.0s' $(seq 1 31))
 ok "Wi-Fi name: counted in bytes (17 accented letters = 34 refused, 16 = 32 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "WIFI_SSID=$E17" && LC_ALL=C.UTF-8 check x "WIFI_SSID=$E16" &&
-  ! LC_ALL=C.UTF-8 check x "WIFI_SSID_2=$E17" && LC_ALL=C.UTF-8 check x "WIFI_SSID_2=$E16"'
+  printf "WIFI_SSID_2=%s\n" "$E17" > "$T" && LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$(otr_lang; printf %s "$L_BAD_SSID")" && printf "WIFI_SSID_2=%s\n" "$E16" > "$T" && ! LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$(otr_lang; printf %s "$L_BAD_SSID")"'
 ok "Wi-Fi passphrase: counted in bytes (32 accented letters = 64 refused, 31 = 62 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E31")" &&
   ! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E31")"'
 ok "good share" 'check x "MGMT_SHARE=\\\\fileserver\\thinclients"'
@@ -370,7 +375,7 @@ ok "share test: the settings screen has its button, ui.py runs only the actions 
 cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF; rm -f $STB/cred
 STN=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); STNC=$([ -e $STB/cred ] && echo sent || echo none)
 STY=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//nas/otr" "MGMT_USER=" "MGMT_PASSWORD=" "SETTINGS_PIN=1234")
-cp /tmp/st.conf.save $OTR_CONF; rm -f /tmp/st.conf.save $OTR_LIB/pin-fails
+cp /tmp/st.conf.save $OTR_CONF; rm -f /tmp/st.conf.save $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
 ok "share test: for the kiosk account only with the PIN of the settings, which the settings screen gives its actions" '[ "$STN" = "$(LT BAD_PIN_NEEDED)" ] && [ $STNC = none ] &&
   [ "$STY" = "$(LT SHARE_TEST_OK)" ] && grep -qx "  spec_pin" $OTR/lib/kiosk-settings.sh && grep -qF "if pin[0]: stdin += '"'"'SETTINGS_PIN=%s" $OTR/ui.py'
 rm -rf $STB
@@ -456,6 +461,7 @@ printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $
 $OTR/report.sh >/dev/null 2>&1
 ok "status written" '[ -s /run/openthinrdp-status.txt ]'
 ok "PIN hash not in the status" '! grep -q "$(printf 1234 | sha256sum | cut -c1-64)" /run/openthinrdp-status.txt && grep -qx "CFG_SETTINGS_PIN_SHA256=(set)" /run/openthinrdp-status.txt'
+sed -i '/^SETTINGS_PIN_SHA256=/d' $OTR_CONF; rm -f $OTR_PIN $OTR_PIN_SITE
 # (the names of the secret keys may appear in the events, "WIFI_PSK(hidden)": never their values)
 ok "no Wi-Fi key in the status" '! grep -qE "password123|$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")" /run/openthinrdp-status.txt && ! grep -q "^CFG_WIFI_PSK" /run/openthinrdp-status.txt'
 ok "no management password in the status" '! grep -qE "Central-Pw|p\|w=x" /run/openthinrdp-status.txt && ! grep -q "^CFG_MGMT_PASSWORD" /run/openthinrdp-status.txt'

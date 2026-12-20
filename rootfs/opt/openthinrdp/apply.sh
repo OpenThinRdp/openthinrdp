@@ -21,6 +21,7 @@ fi
 # one apply at a time (boot, settings dialog, central configuration and udev all start it)
 exec 9>/run/openthinrdp-apply.lock
 flock -w "${OTR_LOCK_WAIT:-300}" 9 || { ev "apply: the lock of another apply was not released in time, gave up"; exit 1; }
+otr_pin_migrate   # a PIN hash that came in a settings file (the site stick, a package) goes to its file of root
 
 ALLIF=$(wired_nics); IF=$(main_nic); MODE=$(cfg NETMODE)
 DOM=$(cfg DOMAIN | tr 'A-Z' 'a-z'); [[ $DOM == *.* ]] || DOM=""

@@ -102,20 +102,24 @@ diag_text(){
 
 # --- settings dialog ----------------------------------------------------------------------------
 # The settings, the Wi-Fi and the Bluetooth pages are screens of ui.py only. Without them the settings of the device come from the management folder or the manager.
-# The settings can be protected by a PIN (SETTINGS_PIN_SHA256): anyone at the device could change the broker.
-# The value is pbkdf2-sha256:<iterations>:<salt>:<key> (salted and slow: a short PIN is not reversed in seconds
-# by whoever gets the settings file) or, as the oldest settings have it, the plain SHA-256 of the PIN.
+# The settings can be protected by a PIN: anyone at the device could change the broker. Its hash is readable by root only
+# (lib/common.sh): what is typed is checked by settings-pin.sh (sudo), which keeps the lockout of the other scripts that check
+# the PIN and puts the salted form in place of an old plain hash. The kiosk only knows that a PIN is set (otr_pin_isset).
 pin_ok(){
-  local h p r; cfgv h SETTINGS_PIN_SHA256; [ -z "$h" ] && { PIN_TYPED=""; return 0; }
+  local p r a; otr_pin_isset || { PIN_TYPED=""; return 0; }
   # typed less than 2 minutes ago (from the settings to the Wi-Fi page and back): not asked again
   [ "${PIN_UNTIL:-0}" -gt "$EPOCHSECONDS" ] && return 0; PIN_TYPED=""
   p=$(ui pin --heading="$(plain "$L_PIN_ASK")" --t-save="$L_OK" --t-close="$L_CANCEL"); r=$?
   [ $r = "$UI_NONE" ] && ev "settings: the PIN cannot be asked, the screens of ui.py cannot open"
   [ $r = 0 ] || return 1
-  # kept in memory for those 2 minutes: the scripts that save (save-config.sh, wifi.sh, through sudo) check it again
-  printf "%s" "$p" | otr_pin_match "$h" && { PIN_UNTIL=$(( EPOCHSECONDS + 120 )); PIN_TYPED=$p; return 0; }
-  ev "settings: wrong PIN"
-  ui message --icon=error --heading="$(plain "$L_PIN_WRONG")" --timeout=3 >/dev/null
+  a=$(printf '%s\n' "$p" | sudo -n "$OTR/settings-pin.sh" check 2>/dev/null)
+  case $a in
+    # kept in memory for those 2 minutes: the scripts that save (save-config.sh, wifi.sh, through sudo) check it again
+    ok) PIN_UNTIL=$(( EPOCHSECONDS + 120 )); PIN_TYPED=$p; return 0 ;;
+    locked) ui message --icon=error --heading="$(plain "$L_BAD_PIN_LOCKED")" --timeout=3 >/dev/null ;;
+    *) [ "$a" = wrong ] || ev "settings: the PIN could not be checked (settings-pin.sh gave no answer)"
+       ui message --icon=error --heading="$(plain "$L_PIN_WRONG")" --timeout=3 >/dev/null ;;
+  esac
   return 1
 }
 # the settings screen of ui.py (form): sections, and per field KEY type label value choices hint (tab separated)

@@ -3,11 +3,12 @@
 # run the hardware test (selftest.sh: reads only, writes its report) and the Wi-Fi page (wifi.sh: scans; tries a network
 # with its own wpa_supplicant and saves it through save-config.sh only when it joins), and collect its diagnostics
 # (diag-bundle.sh: reads, writes them in /var/lib/openthinrdp/diag), and keep the remembered password (remember.sh:
-# only for the default user, only with REMEMBER_PASSWORD=on), and pair Bluetooth devices (bt.sh), and find whose PIN or badge
+# only for the default user, only with REMEMBER_PASSWORD=on), and check the PIN of the settings (settings-pin.sh check: the PIN on stdin,
+# the answer ok, wrong or locked; the hash stays readable by root only), and pair Bluetooth devices (bt.sh), and find whose PIN or badge
 # was given (signin-key.sh find: counts the wrong ones, gives only the credential of the person found), and switch the device off or restart it
 # (Shut down, Restart: the image has no polkit, and without it logind lets only root do it)
 # (the screen is handed over by screen-handover.sh, as root, started from openthinrdp-session.service)
-kiosk ALL=(root) NOPASSWD: /opt/openthinrdp/save-config.sh, /opt/openthinrdp/share-test.sh, /opt/openthinrdp/usb-eject.sh, /opt/openthinrdp/usb-hold.sh, /opt/openthinrdp/selftest.sh, /opt/openthinrdp/wifi.sh, /opt/openthinrdp/diag-bundle.sh, /opt/openthinrdp/remember.sh, /opt/openthinrdp/bt.sh, /opt/openthinrdp/signin-key.sh find, /opt/openthinrdp/signin-key.sh find *, /opt/openthinrdp/need.sh chromium, /opt/openthinrdp/screen-handover.sh release, /opt/openthinrdp/screen-handover.sh quit, /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
+kiosk ALL=(root) NOPASSWD: /opt/openthinrdp/save-config.sh, /opt/openthinrdp/share-test.sh, /opt/openthinrdp/usb-eject.sh, /opt/openthinrdp/usb-hold.sh, /opt/openthinrdp/selftest.sh, /opt/openthinrdp/wifi.sh, /opt/openthinrdp/diag-bundle.sh, /opt/openthinrdp/remember.sh, /opt/openthinrdp/settings-pin.sh check, /opt/openthinrdp/bt.sh, /opt/openthinrdp/signin-key.sh find, /opt/openthinrdp/signin-key.sh find *, /opt/openthinrdp/need.sh chromium, /opt/openthinrdp/screen-handover.sh release, /opt/openthinrdp/screen-handover.sh quit, /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
 # otradmin: the manager's admin tools run arbitrary diagnostics over SSH as root, so no password and no command list;
 # it logs in only with an SSH key (see apply.sh)
 otradmin ALL=(ALL:ALL) NOPASSWD: ALL

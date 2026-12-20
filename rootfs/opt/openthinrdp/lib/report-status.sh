@@ -153,7 +153,7 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   for k in $(cfg_keys); do
     case $k in
       HOSTNAME) ;;
-      SETTINGS_PIN_SHA256) echo "CFG_$k=$([ -n "$(cfg $k)" ] && echo '(set)')" ;;
+      SETTINGS_PIN_SHA256) echo "CFG_$k=$(otr_pin_isset && echo '(set)')" ;;
       *) echo "CFG_$k=$(cfg "$k")" ;;
     esac
   done

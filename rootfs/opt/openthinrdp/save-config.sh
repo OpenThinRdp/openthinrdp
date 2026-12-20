@@ -12,6 +12,7 @@
 . /opt/openthinrdp/lib/secrets.sh
 . /opt/openthinrdp/lib/eap.sh
 otr_lang
+otr_pin_migrate   # a PIN hash left in a settings file (a package, the site stick) goes to its file of root first
 F="$1"; [ -f "$F" ] || { echo "$L_BAD_NODATA"; exit 1; }
 PRINT=""; HEALOK=""; for a in "${@:2}"; do case "$a" in --print) PRINT=1 ;; --heal) HEALOK=1 ;; esac; done
 # For the kiosk account (sudo): its file is read with its own rights (never a file of root it names), at most 64 KB.
@@ -23,7 +24,9 @@ KIOSK=""; if otr_from_kiosk && [ -z "${OTR_HEALING+x}" ]; then
 fi
 has(){ grep -q "^$1=" "$F"; }
 # value from the input file if present, else the current setting
-get(){ if has "$1"; then kv "$1" "$F" | sed 's/^ *//; s/ *$//'; else cfg "$1"; fi; }
+get(){ if has "$1"; then kv "$1" "$F" | sed 's/^ *//; s/ *$//'; else cur "$1"; fi; }
+# the saved value of a key, as the device has it now. The PIN hash is not in the settings files (otr_pin_hash)
+cur(){ if [ "$1" = SETTINGS_PIN_SHA256 ]; then otr_pin_hash; else cfg "$1"; fi; }
 # a value in lower case. printf, not echo: a value of "-n" or "-e" would otherwise vanish (POWER_ON_DAYS=-n was
 # accepted as "all days" instead of being refused)
 low(){ printf '%s\n' "$1" | tr 'A-Z' 'a-z'; }
@@ -100,7 +103,7 @@ msg(){ local v=L_$1; printf '%s' "${!v-}"; }
 # A key of the management folder is never healed, changed or not (the settings dialog sends it back as it is, with --heal): the
 # central settings stay strict, the value is refused and the manager is told by central-apply.sh.
 E=""; HEAL=""; WKEYLOST=""
-changed(){ has "$1" && [ "$(get "$1")" != "$(cfg "$1" | sed 's/^ *//; s/ *$//')" ]; }
+changed(){ has "$1" && [ "$(get "$1")" != "$(cur "$1")" ]; }
 # a key the management folder sets (a line of central-*.conf): never healed, see err()
 central_key(){ grep -qE "^[[:space:]]*$1[[:space:]]*=" "$OTR_LIB"/central-*.conf 2>/dev/null; }
 err(){ local k
@@ -147,7 +150,7 @@ if [ -n "$KIOSK" ]; then
       else changed "$k" || continue; fi
       # (never a password: the file of a device holds none of the device's own)
       # (and only with the PIN typed: what the Screens button saves without it stays refused when the folder sets it)
-      if [ -n "$PINOK" ] && [ -n "$(cfg SETTINGS_PIN_SHA256)" ] && [[ " $KSEC WIFI_PSK WIFI_PSK_2 WIFI_PSK_3 WIFI_PSK_4 " != *" $k "* ]]; then
+      if [ -n "$PINOK" ] && otr_pin_isset && [[ " $KSEC WIFI_PSK WIFI_PSK_2 WIFI_PSK_3 WIFI_PSK_4 " != *" $k "* ]]; then
         [[ " $PENDK " == *" $k "* ]] || PENDK+="${PENDK:+ }$k"; continue
       fi
       [[ " $LOCKED " == *" $k "* ]] || LOCKED+="${LOCKED:+ }$k"
@@ -372,7 +375,11 @@ V[LANGUAGE]=$(low "$(get LANGUAGE)"); LANGLOST=""
 if [[ ${V[LANGUAGE]} =~ ^[a-z]{2}$ ]]; then otr_lang_file "${V[LANGUAGE]}" >/dev/null || { LANGLOST=${V[LANGUAGE]}; V[LANGUAGE]=en; }
 else err "LANGUAGE" "$L_BAD_LANGUAGE"; fi
 for k in BG_TOP BG_BOTTOM; do V[$k]=$(get $k); [[ ${V[$k]} =~ ^#[0-9a-fA-F]{6}$ ]] || err "$k" "$L_BAD_COLOR $k"; done
-V[SETTINGS_PIN_SHA256]=$(low "$(get SETTINGS_PIN_SHA256)"); [[ ${V[SETTINGS_PIN_SHA256]} =~ ^([0-9a-f]{64}|pbkdf2-sha256:[0-9]{4,7}:[0-9a-f]{32}:[0-9a-f]{64})?$ ]] || err "SETTINGS_PIN_SHA256" "$L_BAD_PIN"
+# The PIN hash: the salted form only. The plain SHA-256 of the oldest settings is not taken on a save any more (a short PIN is
+# reversed in seconds from it); one already on the device, not changed now, stays valid until the right PIN upgrades it.
+V[SETTINGS_PIN_SHA256]=$(low "$(get SETTINGS_PIN_SHA256)")
+PINRE='^(pbkdf2-sha256:[0-9]{4,7}:[0-9a-f]{32}:[0-9a-f]{64})?$'; PINPLAIN='^[0-9a-f]{64}$'
+[[ ${V[SETTINGS_PIN_SHA256]} =~ $PINRE ]] || { [[ ${V[SETTINGS_PIN_SHA256]} =~ $PINPLAIN ]] && ! changed SETTINGS_PIN_SHA256; } || err "SETTINGS_PIN_SHA256" "$L_BAD_PIN"
 
 if [ -n "$E" ]; then printf '%s' "$E"; exit 1; fi
 # saved values not valid any more: once more with the project default in their place (a default that is not valid
@@ -408,10 +415,17 @@ fi
 # the question of the first start was answered. Here-string, not a process substitution: this runs as root on a device
 # where /dev/fd may not be there (a chroot, an early boot), and a missing /dev/fd would lose every stored key.
 mkdir -p "$OTR_ETC" 2>/dev/null
+# The PIN hash is a file of root (lib/common.sh), never a line of the settings file that the kiosk account reads: when it is
+# set now or the device has one of its own, it is stored when it differs from what the site gives, and dropped when it stops differing.
+if has SETTINGS_PIN_SHA256 || [ -e "$OTR_PIN" ]; then
+  if [ "${V[SETTINGS_PIN_SHA256]}" = "$(otr_pin_base)" ]; then rm -f "$OTR_PIN"
+  elif ! otr_pin_write "$OTR_PIN" "${V[SETTINGS_PIN_SHA256]}"; then printf "$L_BAD_WRITE\n" "$OTR_PIN"; exit 1; fi
+fi
 declare -A OUT
 [ -f "$OTR_CONF" ] && while IFS='=' read -r k v; do [ -n "$k" ] && OUT[$k]=$v; done <<< "$(grep -E '^[A-Z][A-Z0-9_]*=' "$OTR_CONF")"
 for k in $(cfg_keys); do
   [ "$k" = HOSTNAME ] && continue
+  [ "$k" = SETTINGS_PIN_SHA256 ] && continue   # not in this file: below
   # not being set now and not in the device file: it keeps following the site file and the defaults
   { has "$k" || [ -n "${OUT[$k]+x}" ]; } || continue
   if [ "$k" != ANON_STATS ] && [ "${V[$k]}" = "$(cfg_base "$k")" ]; then unset "OUT[$k]"; else OUT[$k]=${V[$k]}; fi

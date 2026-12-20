@@ -96,7 +96,7 @@ ok "kiosk: not without the PIN on a device set up (a broker), nor against the an
 cp /tmp/conf.fq $OTR_CONF; cp /tmp/site.fq $OTR_SITE
 P2=$(python3 -c "import hashlib;print('pbkdf2-sha256:1000:'+'00'*16+':'+hashlib.pbkdf2_hmac('sha256',b'4321',bytes(16),1000).hex())")
 ok "PIN: the salted form and the plain SHA-256 both checked, in constant time (hmac)" 'printf 4321 | otr_pin_match "$P2" && ! printf 4322 | otr_pin_match "$P2" &&
-  printf 1234 | otr_pin_match "$PINH" && ! printf 12345 | otr_pin_match "$PINH" && grep -q "hmac.compare_digest" $OTR/lib/common.sh && grep -q "| otr_pin_match \"\$h\"" $KSH'
+  printf 1234 | otr_pin_match "$PINH" && ! printf 12345 | otr_pin_match "$PINH" && grep -q "hmac.compare_digest" $OTR/lib/common.sh && grep -q "settings-pin.sh\" check" $KSH && ! grep -q "otr_pin_match" $KSH'
 ok "PIN: the dialog and the Wi-Fi and Bluetooth pages send what was typed, never stored" 'grep -qF "[ -n \"\${PIN_TYPED-}\" ] && kv+=(\"SETTINGS_PIN=\$PIN_TYPED\")" $KSH &&
   [ $(grep -cF "pinvalue \"\${PIN_TYPED-}\"" $KSH) = 2 ] && grep -qF "PIN = T.pop('"'"'pinvalue'"'"', '"'"''"'"')" $OTR/ui.py && grep -qF "input=PIN + " $OTR/ui.py'
 ok "wifi.sh and bt.sh for the kiosk: the PIN checked again (a wrong one: result pin), the right one goes on" 'printf "net\n9999\n" | asK $OTR/wifi.sh forget | grep -qx "result pin" &&
@@ -107,10 +107,39 @@ ok "PIN: each new round of five wrong ones waits twice as long (second round two
   echo "5 $((n - 3601)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234 && [ ! -e $OTR_LIB/pin-fails ]'
 ok "wifi.sh: what it hands to save-config.sh for the kiosk is a file of the kiosk (read with its rights), both times" '[ $(grep -cF "if otr_from_kiosk; then chown \"\$SUDO_UID\" \"\$f\"; fi" $OTR/wifi.sh) = 2 ]'
 rm -f $OTR_LIB/pin-fails
+# The PIN hash is a secret of root: the kiosk account reads the settings files, so it is in none of them. What is typed is
+# checked by settings-pin.sh (sudo), with the lockout; the plain SHA-256 of the oldest settings is no longer taken on a
+# save, and one already there is made the salted form by root when the right PIN is typed.
+rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE; : > $OTR_CONF; printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE
+pinsh(){ printf '%s\n' "$1" | asK $OTR/settings-pin.sh check; }
+sp1=$(pinsh 9999); sp2=$(pinsh 1234); for i in 1 2 3 4 5; do pinsh 0000 >/dev/null; done; sp3=$(pinsh 1234); rm -f $OTR_LIB/pin-fails
+ok "settings-pin.sh check (the kiosk's way to check the PIN): ok for the right one, wrong for another, locked after five wrong ones, the right one included" '[ "$sp1" = wrong ] && [ "$sp2" = ok ] && [ "$sp3" = locked ] &&
+  grep -q "^kiosk ALL=.* /opt/openthinrdp/settings-pin.sh check," /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "settings-pin.sh( \*|,|$)" /src/rootfs/etc/sudoers.d/openthinrdp'
+ok "the hash is moved out of the settings file into a file of root (600), the right PIN makes the plain SHA-256 the salted form (600000 rounds, new salt)" '! grep -q SETTINGS_PIN_SHA256 $OTR_SITE $OTR_CONF && [ "$(stat -c %a:%U $OTR_PIN_SITE)" = 600:root ] &&
+  grep -qE "^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$" $OTR_PIN_SITE && ! grep -q "^$PINH" $OTR_PIN_SITE && printf 1234 | otr_pin_match "$(cat $OTR_PIN_SITE)" &&
+  grep -q "settings: the PIN hash is in the salted form now" $OTR_EVENTS && [ "$(pinsh 1234)" = ok ]'
+ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" '[ -z "$(runuser -u kiosk -- cat $OTR_PIN_SITE 2>/dev/null)" ] &&
+  [ -z "$(runuser -u kiosk -- grep -rs SETTINGS_PIN_SHA256 /etc/openthinrdp /var/lib/openthinrdp)" ] &&
+  runuser -u kiosk -- bash -c ". /opt/openthinrdp/lib/common.sh; otr_pin_isset && [ -z \"\$(cfg SETTINGS_PIN_SHA256)\" ]" && grep -q "umask 077; cp \"\$f\" \"\$OTR_LIB/central-\$n.conf.new\"" $OTR/report.sh'
+# a new save: the salted form only; stored in the file of root, no line in the settings file; dropped when it is the site's again
+printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > "$T"; $OTR/save-config.sh "$T" > /tmp/pin.plain; r1=$?
+printf 'SETTINGS_PIN_SHA256=%s\nTITLE=pin1\n' "$P2" > "$T"; $OTR/save-config.sh "$T" >/dev/null; r2=$?
+ok "save-config.sh: the plain SHA-256 is refused on a new save; the salted form is stored in the file of root, never in the settings file" '[ $r1 = 1 ] && grep -q "PIN" /tmp/pin.plain && [ $r2 = 0 ] && [ "$(cat $OTR_PIN)" = "$P2" ] &&
+  [ "$(stat -c %a:%U $OTR_PIN)" = 600:root ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF && [ "$(cfg TITLE)" = pin1 ] && [ "$(pinsh 4321)" = ok ] && [ "$(pinsh 1234)" = wrong ]'
+printf 'SETTINGS_PIN_SHA256=%s\n' "$(cat $OTR_PIN_SITE)" > "$T"; $OTR/save-config.sh "$T" >/dev/null; r3=$?; e3=$([ -e $OTR_PIN ] && echo yes)
+ok "save-config.sh: the PIN of the site given again drops the one of the device; given empty it clears the PIN for this device" '[ $r3 = 0 ] && [ -z "$e3" ] && [ "$(pinsh 1234)" = ok ] && printf "SETTINGS_PIN_SHA256=\n" > "$T" &&
+  $OTR/save-config.sh "$T" >/dev/null && [ -e $OTR_PIN ] && [ ! -s $OTR_PIN ] && [ "$(pinsh anything)" = ok ] && ! otr_pin_isset && ! asK $OTR/save-config.sh $(kf "TITLE=q\nSETTINGS_PIN=x\n") | grep -q "PIN"'
+rm -f $OTR_PIN $OTR_PIN_SITE $OTR_LIB/pin-fails; : > $OTR_SITE; : > $OTR_CONF
+# the kiosk checks what is typed through the helper (the PIN dialog of the settings, pin_ok)
+printf '%s' "$P2" > $OTR_PIN
+pk(){ ( kload; ui(){ case $1 in pin) printf '%s' "$TYPED"; return 0 ;; message) echo "$*" >> /tmp/pin.msg; return 0 ;; esac; }; sudo(){ shift; "$@"; }; PIN_UNTIL=0; pin_ok; r=$?; echo "$r:${PIN_TYPED-}" ); }
+rm -f /tmp/pin.msg; k1=$(TYPED=4321 pk); k2=$(TYPED=1111 pk); k2m=$(cat /tmp/pin.msg); echo "5 $(date +%s) 0" > $OTR_LIB/pin-fails; k3=$(TYPED=4321 pk); rm -f $OTR_LIB/pin-fails $OTR_PIN; k4=$(TYPED=1111 pk)
+ok "kiosk pin_ok: the PIN typed is checked by the helper of root (right: in, wrong: refused and said, locked: refused even with the right one); no PIN set: not asked" '[ "$k1" = 0:4321 ] && [ "$k2" = 1:"" ] && grep -q -- "--icon=error" <<< "$k2m" && [ "$k3" = 1:"" ] && [ "$k4" = 0:"" ]'
+rm -f /tmp/pin.msg /tmp/pin.plain $OTR_PIN
 ok "save-config.sh --print for the kiosk: valid or not and nothing else (no value, no hash of a secret); for root the hashes as before" '[ -z "$(asK $OTR/save-config.sh $(kf "TITLE=p\n") --print)" ] &&
   asK $OTR/save-config.sh $(kf "TITLE=p\n") --print && printf "TITLE=p\n" > "$T" && $OTR/save-config.sh "$T" --print | grep -q "^MGMT_PASSWORD=" &&
   grep -q "OTR_HEALING_KIOSK=\"\$KIOSK\"" $OTR/save-config.sh'
-rm -f $OTR_LIB/pin-fails; : > $OTR_SITE; : > $OTR_CONF
+rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE; : > $OTR_SITE; : > $OTR_CONF
 # a device with central settings: the kiosk changes nothing the folder sets, and none of the keys that decide who runs it
 printf 'BROKER=central.example.test\n' > $OTR_LIB/central-common.conf; printf 'BROKER=central.example.test\n' > $OTR_CONF
 ok "kiosk with central settings: a key of the folder not changed, said" 'asK $OTR/save-config.sh $(kf "BROKER=other.example.test\n") | grep -q "Set by the management folder, not changed on the device: BROKER" &&
@@ -153,14 +182,14 @@ printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; printf 'DISPLAY_ORDER=1,2
 o=$(asK $OTR/save-config.sh $(kf "DISPLAY_ORDER=2,1\n")); r4=$?
 ok "Screens button: off = the PIN again; set by the folder = refused without the PIN, nothing kept for the manager" '[ $r3 != 0 ] && [ "$(cfg DISPLAY_PRIMARY)" = 2 ] && [ $r4 != 0 ] &&
   [ "$(cfg DISPLAY_ORDER)" = 1,2 ] && [ ! -e $OTR_LIB/local-pending.conf ]'
-rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf $OTR_LIB/central-managed $OTR_LIB/pin-fails; : > $OTR_SITE; : > $OTR_CONF
+rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf $OTR_LIB/central-managed $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE; : > $OTR_SITE; : > $OTR_CONF
 # the other scripts of the kiosk in sudoers
 ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a minute" 'rm -rf $OTR_LIB/diag; asK $OTR/diag-bundle.sh requested >/dev/null; asK $OTR/diag-bundle.sh device >/dev/null; [ $(ls $OTR_LIB/diag/*-device.tar.gz 2>/dev/null | wc -l) = 1 ] &&
   ! ls $OTR_LIB/diag/*-requested.tar.gz >/dev/null 2>&1'
 rm -rf $OTR_LIB/diag
 ok "remember.sh mac: a name and a MAC address only, at most 256 computers" '( mkdir -p $OTR_LIB/wake; for i in $(seq 1 256); do echo aa:bb:cc:dd:ee:ff > $OTR_LIB/wake/pc$i; done; ! asK $OTR/remember.sh mac newpc aa:bb:cc:dd:ee:01 &&
   [ ! -e $OTR_LIB/wake/newpc ] && ! asK $OTR/remember.sh mac "../x" aa:bb:cc:dd:ee:01 && ! asK $OTR/remember.sh mac pc1 "zz"; r=$?; rm -rf $OTR_LIB/wake; exit $r )'
-ok "remember.sh: a password with a tab at each end comes back as typed (the split is at the first tab only), a newline at its end is kept in the file" '( cp $OTR_CONF /tmp/conf.rm; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; pw=$(printf "\t pass\tword \t"); rm -f $(secret_path rdp-login)
+ok "remember.sh: a password with a tab at each end comes back as typed (the split is at the first tab only), a newline at its end is kept in the file" '( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rm; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; pw=$(printf "\t pass\tword \t"); rm -f $(secret_path rdp-login)
   printf "%s" "$pw" | $OTR/remember.sh store anna && [ "$($OTR/remember.sh get)" = "anna"$'"'"'\t'"'"'"$pw" ] && printf "ab\n" | $OTR/remember.sh store anna && [ "$(wc -c < $(secret_path rdp-login))" = 8 ]; r=$?
   $OTR/remember.sh forget; cp /tmp/conf.rm $OTR_CONF; rm -f /tmp/conf.rm; exit $r )'
 ok "sudoers: the scripts of the kiosk with their arguments checked (usb-hold VID:PID, need.sh only chromium, bt.sh a MAC)" '! printf x | asK $OTR/usb-hold.sh hold "1234:abcd;id" 2>/dev/null &&

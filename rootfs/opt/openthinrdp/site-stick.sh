@@ -49,6 +49,8 @@ apply_dir(){ local d=$1 f n=0 e=$R/etc/openthinrdp
   for f in site.conf update-key.asc update-key-mldsa.pem; do
     [ -f "$d/$f" ] && install -m 644 "$d/$f" "$e/$f" && n=$((n + 1))
   done
+  # a PIN hash in the new site.conf is moved to its file of root at the next start (boot.sh); the one of the old site goes now
+  [ -f "$d/site.conf" ] && rm -f "$e/settings-pin-site"
   # the keys of the administrators are public, and sshd reads them as otradmin (AuthorizedKeysFile): 644 as in the image
   [ -f "$d/authorized_keys" ] && install -m 644 "$d/authorized_keys" "$e/authorized_keys" && n=$((n + 1))
   if [ -f "$d/smb.cred" ]; then

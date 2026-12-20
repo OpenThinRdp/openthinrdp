@@ -43,8 +43,41 @@ otr_session(){ local p u
 # the script runs as root for the kiosk account, through sudo (sudo sets SUDO_UID, the kiosk cannot; root's own
 # callers, central-apply.sh, boot.sh, have none)
 otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
-# the PIN of the settings (SETTINGS_PIN_SHA256): pbkdf2-sha256:<iterations>:<salt>:<key>, or the plain SHA-256 (the form of
-# the oldest settings). otr_pin_match <stored value>, the PIN on stdin; compared in constant time
+# The PIN of the settings: its hash is a secret of root. The kiosk account reads the settings files (everything else in them
+# is its own business), so the hash is never in them: it lives in $OTR_PIN (the PIN of this device) and $OTR_PIN_SITE (the one
+# the site sets, as a default: the file of the device wins, even empty = no PIN), both mode 600. The kiosk only learns that
+# a PIN is set (otr_pin_isset: stat does not need the right to read) and asks root to check what was typed
+# (settings-pin.sh check, sudo). The value is pbkdf2-sha256:<iterations>:<salt>:<key> (salted and slow). The plain SHA-256 of
+# the oldest settings is no longer taken on a save; one already on a device keeps working, and root puts the salted form
+# in its place the first time the right PIN is typed (otr_pin_upgrade).
+OTR_PIN=$OTR_ETC/settings-pin
+OTR_PIN_SITE=$OTR_ETC/settings-pin-site
+otr_pin_isset(){ local f
+  for f in "$OTR_PIN" "$OTR_PIN_SITE"; do [ -e "$f" ] && { [ -s "$f" ]; return; }; done
+  [ -n "$(cfg SETTINGS_PIN_SHA256)" ]; }
+# the hash (root): the file of the device, else the one of the site, else a line still in the settings files
+# (otr_pin_migrate has not run yet)
+otr_pin_hash(){ local f
+  for f in "$OTR_PIN" "$OTR_PIN_SITE"; do [ -e "$f" ] && { tr -d '\r\n ' < "$f"; return 0; }; done
+  cfg SETTINGS_PIN_SHA256; }
+# what the device has when it sets no PIN of its own
+otr_pin_base(){ if [ -e "$OTR_PIN_SITE" ]; then tr -d '\r\n ' < "$OTR_PIN_SITE"; else cfg_base SETTINGS_PIN_SHA256; fi; }
+# otr_pin_write FILE VALUE: whole or not at all, root only
+otr_pin_write(){ local t; t=$(mktemp "$OTR_ETC/.pin.XXXXXX" 2>/dev/null) && chmod 600 "$t" && printf '%s' "$2" > "$t" && mv -f "$t" "$1" || { rm -f "$t"; return 1; }; }
+# A hash that came in a settings file (a site.conf of an update or of the site stick, a device file of before this version):
+# into its file of root, and the line out of the settings file. Root, idempotent, cheap when there is nothing to do.
+otr_pin_migrate(){ local v
+  [ "$(id -u)" = 0 ] && grep -qs '^SETTINGS_PIN_SHA256=' "$OTR_CONF" "$OTR_SITE" || return 0
+  if grep -qs '^SETTINGS_PIN_SHA256=' "$OTR_CONF"; then
+    v=$(kv SETTINGS_PIN_SHA256 "$OTR_CONF" | sed 's/^ *//; s/ *$//')
+    otr_pin_write "$OTR_PIN" "$v" && sed -i '/^SETTINGS_PIN_SHA256=/d' "$OTR_CONF"
+  fi
+  if grep -qs '^SETTINGS_PIN_SHA256=' "$OTR_SITE"; then
+    v=$(kv SETTINGS_PIN_SHA256 "$OTR_SITE" | sed 's/^ *//; s/ *$//')
+    otr_pin_write "$OTR_PIN_SITE" "$v" && sed -i '/^SETTINGS_PIN_SHA256=/d' "$OTR_SITE"
+  fi
+  return 0; }
+# otr_pin_match <stored value>, the PIN on stdin; compared in constant time
 otr_pin_match(){ python3 -c 'import hashlib, hmac, sys
 s = sys.argv[1]; p = sys.stdin.buffer.read(256)
 if s.startswith("pbkdf2-sha256:"):
@@ -52,16 +85,26 @@ if s.startswith("pbkdf2-sha256:"):
 else:
     key = s; d = hashlib.sha256(p).hexdigest()
 sys.exit(0 if hmac.compare_digest(d, key) else 1)' "$1" 2>/dev/null; }
+# otr_pin_upgrade <plain hash> <PIN>: the right PIN was typed, so the salted form is made now (new salt, 600000 rounds) and
+# put where the plain one was: the file of the site if that is the one that has it, else the one of the device
+otr_pin_upgrade(){ local n f=$OTR_PIN
+  [[ $1 =~ ^[0-9a-fA-F]{64}$ ]] || return 0
+  [ -e "$OTR_PIN" ] || [ ! -e "$OTR_PIN_SITE" ] || f=$OTR_PIN_SITE
+  n=$(printf '%s' "$2" | python3 -c 'import hashlib, os, sys
+p = sys.stdin.buffer.read(256); s = os.urandom(16)
+print("pbkdf2-sha256:600000:%s:%s" % (s.hex(), hashlib.pbkdf2_hmac("sha256", p, s, 600000).hex()))' 2>/dev/null)
+  [[ $n =~ ^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$ ]] && otr_pin_write "$f" "$n" && ev "settings: the PIN hash is in the salted form now"
+  return 0; }
 # otr_pin_check <PIN typed>: 0 = no PIN set, or the right one; 1 = wrong or missing; 2 = locked (5 wrong in a row: a
 # minute without tries, then twice as long at each new round of 5, at most an hour, until the right one). For the
 # scripts the kiosk runs through sudo: the dialog asks the PIN, they check it again
 otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
-  h=$(cfg SETTINGS_PIN_SHA256); [ -n "$h" ] || return 0
+  otr_pin_migrate; h=$(otr_pin_hash); [ -n "$h" ] || return 0
   now=$(date +%s); { read -r n t r < "$f"; } 2>/dev/null
   [[ $n =~ ^[0-9]{1,3}$ ]] || n=0; [[ $t =~ ^[0-9]{1,12}$ ]] || t=0; [[ $r =~ ^[0-9]{1,2}$ ]] || r=0
   w=$((60 << (r > 6 ? 6 : r))); [ "$w" -le 3600 ] || w=3600
   [ "$n" -ge 5 ] && [ $((now - t)) -lt "$w" ] && return 2
-  if [ -n "${1-}" ] && printf '%s' "$1" | otr_pin_match "$h"; then rm -f "$f"; return 0; fi
+  if [ -n "${1-}" ] && printf '%s' "$1" | otr_pin_match "$h"; then rm -f "$f"; otr_pin_upgrade "$h" "$1"; return 0; fi
   [ "$n" -ge 5 ] && { n=0; r=$((r + 1)); }
   [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now $r" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
   return 1; }

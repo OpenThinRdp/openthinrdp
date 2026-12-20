@@ -155,7 +155,7 @@ rm -rf $IT
 # the files step of install.sh, run from a scratch package with the copy of the rootfs replaced: a copy that fails ends the
 # package with an error and VERSION is not written (the updater would record the release as installed); a good one writes it last
 IP=$(mktemp -d); mkdir -p $IP/pkg/rootfs $IP/otr; echo 9.9.9 > $IP/pkg/VERSION
-{ echo 'log(){ echo "$*"; }; set -u; cp(){ [ "$1" = -a ] && return ${CPRC:-0}; command cp "$@"; }'; echo "OTR=$IP/otr; OTR_KRUN=/nonexistent; OTR_LIB=/nonexistent"
+{ echo 'log(){ echo "$*"; }; set -u; otr_pin_migrate(){ :; }; cp(){ [ "$1" = -a ] && return ${CPRC:-0}; command cp "$@"; }'; echo "OTR=$IP/otr; OTR_KRUN=/nonexistent; OTR_LIB=/nonexistent"
   sed -n '/^must(){/,/^\[ -f VERSION \] && must cp/p' $IS; } > $IP/files.sh
 ipkg(){ rm -f $IP/otr/VERSION; ( cd $IP/pkg && CPRC=$1 bash $IP/files.sh ) > $IP/out 2>&1; echo $? > $IP/rc; }
 ipkg 1; r1=$(cat $IP/rc); v1=$(cat $IP/otr/VERSION 2>/dev/null); o1=$(cat $IP/out)

@@ -16,6 +16,8 @@ keyboard is untrusted and that the management folder is readable by the devices 
   reachability of the remote desktop hosts and the last events, never a setting or a secret.
 - **Settings dialog behind a PIN** (`SETTINGS_PIN_SHA256`). Without a PIN anyone at the device can point it to
   another broker. The "Terminal" button of the dialog opens a shell as the `kiosk` user.
+  The hash of the PIN is readable by root only (not in the settings files the `kiosk` user reads): the dialog asks
+  root to check what is typed, with the lockout of five wrong PINs, so a short PIN cannot be reversed offline.
 - **`kiosk` has one root privilege:** `save-config.sh`, which validates every value before touching the system.
 - **No password in the image.** `root` is locked; `otradmin` has no password unless you set a hash in
   `build.conf`; SSH is off by default and accepts only keys.

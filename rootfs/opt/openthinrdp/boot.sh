@@ -4,6 +4,7 @@
 # login form.
 . /opt/openthinrdp/lib/common.sh
 otr_krun     # the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
+otr_pin_migrate   # a hash of the PIN in a settings file goes to its file of root before the kiosk reads anything
 mkdir -p "$OTR_LIB" "$OTR_LOG"; touch "$OTR_EVENTS" "$OTR_LOG/session-hang.log"; chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
 # The TPM for signing in with a PIN or a badge (signin-key.sh): FreeRDP of the kiosk uses the key of the person kept
 # there. A device installed before gets the group here; the session of the kiosk has it from its next start.

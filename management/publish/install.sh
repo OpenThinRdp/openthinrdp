@@ -130,7 +130,8 @@ rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi   #
 rm -f /etc/apt/preferences.d/openthinrdp-kernel   # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
 # site files, when the package carries them (make-update.sh -s)
 if [ -d site ]; then
-  [ -f site/site.conf ] && must install -m644 site/site.conf /etc/openthinrdp/site.conf
+  # (a PIN hash in it goes to its file of root at once, in place of the one the site had before: lib/common.sh)
+  [ -f site/site.conf ] && { must install -m644 site/site.conf /etc/openthinrdp/site.conf; rm -f $OTR_PIN_SITE; }
   for f in logo splash; do [ -f site/$f.png ] && must install -m644 site/$f.png $OTR/branding/$f.png; done
   # the boot splash follows by itself (branding.sh splash, at the next report): it rebuilds the initramfs
   ls site/ca/*.crt >/dev/null 2>&1 && { mkdir -p /etc/openthinrdp/ca; must install -m644 site/ca/*.crt /etc/openthinrdp/ca/; }
@@ -144,6 +145,7 @@ if [ -f project-branding/splash-card.png ]; then
   if cmp -s project-branding/splash.png $OTR/branding/splash.png; then must install -m644 project-branding/splash-card.png $OTR/branding/splash-card.png
   else rm -f $OTR/branding/splash-card.png; fi
 fi
+otr_pin_migrate   # a PIN hash a device of before 0.5.0 still has in its settings file goes to its file of root
 # the version last of the files: it says the package is installed, so it is never there before the files are
 [ -f VERSION ] && must cp VERSION $OTR/VERSION
 

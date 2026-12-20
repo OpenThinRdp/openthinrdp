@@ -47,7 +47,7 @@ import_dir(){ local src=$1 r=${IMP_ROOT:-} f n=0 w=0 same=0 what; local -a paths
     paths=(etc/openthinrdp etc/wpa_supplicant/openthinrdp-wifi.conf var/lib/openthinrdp var/lib/bluetooth etc/timezone etc/localtime)
     for f in etc/ssh/ssh_host_*; do [ -e "$f" ] || [ -L "$f" ] && paths+=("$f"); done
   else
-    paths=(etc/openthinrdp/openthinrdp.conf etc/openthinrdp/site.conf etc/openthinrdp/ca etc/openthinrdp/update-key.asc
+    paths=(etc/openthinrdp/openthinrdp.conf etc/openthinrdp/site.conf etc/openthinrdp/settings-pin etc/openthinrdp/settings-pin-site etc/openthinrdp/ca etc/openthinrdp/update-key.asc
       etc/openthinrdp/update-key-mldsa.pem etc/openthinrdp/authorized_keys etc/timezone etc/localtime)
     for f in var/lib/openthinrdp/lang*; do [ -e "$f" ] && paths+=("$f"); done
   fi
