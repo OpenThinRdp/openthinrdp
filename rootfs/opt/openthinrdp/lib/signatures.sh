@@ -74,7 +74,8 @@ pq_verify(){ local f=$1 s=$2 h="" b="" k t rc=1; shift 2
   rm -f "$t"; return $rc; }
 # pq_check <channel> <file> <PEM>...: whether the file may be taken as far as ML-DSA goes, after its OpenPGP
 # signature was found good (PQWHY says why not). Channels: github, share (the updates), config (the central
-# configuration). With none of the keys on this device: yes, as before (SIGN_PQ=required: no). A .mldsa next to the
+# configuration), notice (the security notice, lib/notice.sh). With none of the keys on this device: yes, as before
+# (SIGN_PQ=required: no). A .mldsa next to the
 # file must be good. Without one: yes only while this channel never brought a good one (SIGN_PQ=auto); a good one makes
 # it required from then on ($OTR_LIB/pq-required.<channel>, sticky: taking the .mldsa files away is no way back to
 # the OpenPGP signature alone); SIGN_PQ=required asks for it always.
@@ -95,4 +96,4 @@ pq_check(){ local ch=$1 f=$2 k n=0 m; shift 2; PQWHY=""
   [ -f "$OTR_LIB/pq-required.$ch" ] && { PQWHY="no post-quantum signature (.mldsa), and this device has had good ones"; return 1; }
   return 0; }
 # the channels whose post-quantum signature is required now (for the status file)
-pq_required(){ local c r=""; for c in github share config; do [ -f "$OTR_LIB/pq-required.$c" ] && r="$r $c"; done; echo "${r# }"; }
+pq_required(){ local c r=""; for c in github share config notice; do [ -f "$OTR_LIB/pq-required.$c" ] && r="$r $c"; done; echo "${r# }"; }

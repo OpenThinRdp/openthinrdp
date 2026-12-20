@@ -2,10 +2,11 @@
 # Test of the management folder from the settings of the device, run as root by the settings screen (sudo).
 # Standard input, one KEY=value per line: MGMT_SHARE, MGMT_USER, MGMT_PASSWORD, DOMAIN as the form holds them, before
 # Save, and SETTINGS_PIN, the PIN of the settings as typed. An empty password is the saved one (smb.cred, when the user
-# is the same or empty); an empty user is the saved account. For the kiosk account only with the PIN (when one is set),
-# as save-config.sh: sudo lets it run this without the settings screen, and the saved password would go, as NTLM, to
-# whatever server it named. The folder is mounted read-only in a folder of its own, read and unmounted at once: nothing is written,
-# nothing stays. One line on the output, in the language of the device: OK, or the reason. Exit 0 only when it was read.
+# and the folder are the saved ones, or the user empty); an empty user is the saved account. For the kiosk account only
+# with the PIN (when one is set), as save-config.sh: sudo lets it run this without the settings screen, and the saved
+# password would go, as NTLM, to whatever server it named. The folder is mounted read-only in a folder of its own, read
+# and unmounted at once: nothing is written, nothing stays. One line on the output, in the language of the device: OK, or
+# the reason. Exit 0 only when it was read.
 . /opt/openthinrdp/lib/common.sh
 . /opt/openthinrdp/lib/secrets.sh
 otr_lang
@@ -19,8 +20,9 @@ SH=$(tr '\\' '/' <<< "${V[MGMT_SHARE]}")
 CRED=$(secret_path smb.cred)
 smb_account "${V[MGMT_USER]}" "${V[DOMAIN]}"; MU=$SMB_U MD=$SMB_D
 PW=${V[MGMT_PASSWORD]}
-# the saved password goes with the saved account only: a new user typed without its password is not tried with it
-if [ -z "$PW" ] && { [ -z "$MU" ] || [ "$MU" = "$(kv username "$CRED")" ]; }; then PW=$(kv password "$CRED"); fi
+# the saved password goes with the saved account and the saved folder only: a new user, or another folder, typed without
+# the password is not tried with it (the folder named is the kiosk's to choose: the saved password would go to it as NTLM)
+if [ -z "$PW" ] && { [ -z "$MU" ] || [ "$MU" = "$(kv username "$CRED")" ]; } && [ -n "$(cfg MGMT_SHARE)" ] && [ "$(smb_share_key "$SH")" = "$(smb_share_key "$(cfg MGMT_SHARE)")" ]; then PW=$(kv password "$CRED"); fi
 [ -n "$MU" ] || { MU=$(kv username "$CRED"); MD=${MD:-$(kv domain "$CRED")}; }
 [ -n "$MU" ] && [ -n "$PW" ] || { echo "$L_SHARE_TEST_NOACCOUNT"; exit 1; }
 D=$(mktemp -d /run/otr-share-test.XXXXXX); chmod 700 "$D"; mkdir "$D/m"; C="$D/cred"

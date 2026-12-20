@@ -46,6 +46,10 @@ secret_setting(){ local f v
 secret_enabled(){ [ "$(secret_setting)" != off ] && secret_tpm; }
 secret_sealed(){ [ -s "$OTR_SEALED/$1.cred" ]; }
 secret_linked(){ [[ " $OTR_SECRET_LINKED " == *" $1 "* ]]; }
+# smb_share_key SHARE: a share as one comparable text: slashes for backslashes, lower case, none at the end;
+# smb_share_server SHARE: only its server
+smb_share_key(){ local s=${1//\\//}; s=${s,,}; while [[ $s == */ ]]; do s=${s%/}; done; printf '%s' "$s"; }
+smb_share_server(){ local s; s=$(smb_share_key "$1"); s=${s#//}; printf '%s' "${s%%/*}"; }
 # smb_account USER DOMAIN: the account of a folder of the site as mount.cifs takes it, into SMB_U and SMB_D: DOMAIN\user
 # and user@domain are split, and their domain wins over DOMAIN (save-config.sh, share-test.sh)
 smb_account(){ SMB_U=$1 SMB_D=$2
@@ -95,7 +99,7 @@ secret_forget(){ local p=${OTR_SECRET_FILES[$1]}
 secret_store(){
   local n=$1 f=$2 c
   if secret_enabled; then
-    install -d -m 700 "$OTR_SEALED" "$OTR_SECRETS"; c=$(mktemp)
+    install -d -m 700 "$OTR_SEALED" "$OTR_SECRETS"; c=$(mktemp -p "$OTR_SECRETS" check.XXXXXX)   # the copy to compare: in memory, root only, as the one secret_unseal makes
     if systemd-creds encrypt --with-key=tpm2 --tpm2-pcrs= --name="$n" "$f" "$OTR_SEALED/$n.cred.new" >/dev/null 2>&1 &&
        systemd-creds decrypt --name="$n" "$OTR_SEALED/$n.cred.new" "$c" >/dev/null 2>&1 && cmp -s "$f" "$c"; then
       rm -f "$c"; chmod 600 "$OTR_SEALED/$n.cred.new"; mv -f "$OTR_SEALED/$n.cred.new" "$OTR_SEALED/$n.cred"

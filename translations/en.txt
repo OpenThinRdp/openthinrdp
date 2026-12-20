@@ -316,6 +316,7 @@ BAD_MGMT_USER = Management folder user not valid (user, DOMAIN\\user or user@dom
 BAD_MGMT_PASSWORD = Management folder password too long
 BAD_MGMT_NOUSER = Management folder password without a user
 BAD_MGMT_NOPASSWORD = Management folder user without a password
+BAD_MGMT_SHARE_NOPASSWORD = For a different management server, type the password: the saved one is kept for the saved server only
 BAD_WEBLABEL = Web button label contains characters that are not allowed
 BAD_WEBURL = Web address not valid (e.g. https://intranet.example.com/)
 BAD_WEBURL_NEEDED = The web button needs a web address

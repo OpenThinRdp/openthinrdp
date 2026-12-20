@@ -316,6 +316,7 @@ BAD_MGMT_USER = 管理目录账户无效（user、DOMAIN\\user 或 user@domain�
 BAD_MGMT_PASSWORD = 管理目录密码过长
 BAD_MGMT_NOUSER = 有管理目录密码但没有用户
 BAD_MGMT_NOPASSWORD = 有管理目录用户但没有密码
+BAD_MGMT_SHARE_NOPASSWORD = 更换管理服务器时请输入密码：已保存的密码只用于已保存的服务器
 BAD_WEBLABEL = 网页按钮标签含有不允许的字符
 BAD_WEBURL = 网页地址无效（例如 https://intranet.example.com/）
 BAD_WEBURL_NEEDED = 网页按钮需要网页地址

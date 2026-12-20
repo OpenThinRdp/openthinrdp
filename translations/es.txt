@@ -316,6 +316,7 @@ BAD_MGMT_USER = Usuario de la carpeta de administración no válido (usuario, DO
 BAD_MGMT_PASSWORD = Contraseña de la carpeta de administración demasiado larga
 BAD_MGMT_NOUSER = Contraseña de la carpeta de administración sin usuario
 BAD_MGMT_NOPASSWORD = Usuario de la carpeta de administración sin contraseña
+BAD_MGMT_SHARE_NOPASSWORD = Para otro servidor de administración, escriba la contraseña: la guardada solo vale para el servidor guardado
 BAD_WEBLABEL = La etiqueta del botón web contiene caracteres no permitidos
 BAD_WEBURL = Dirección web no válida (p. ej. https://intranet.example.com/)
 BAD_WEBURL_NEEDED = El botón web necesita una dirección web

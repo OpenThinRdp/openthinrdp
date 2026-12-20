@@ -84,7 +84,7 @@ if s.startswith("pbkdf2-sha256:"):
     _, it, salt, key = s.split(":"); d = hashlib.pbkdf2_hmac("sha256", p, bytes.fromhex(salt), int(it)).hex()
 else:
     key = s; d = hashlib.sha256(p).hexdigest()
-sys.exit(0 if hmac.compare_digest(d, key) else 1)' "$1" 2>/dev/null; }
+sys.exit(0 if hmac.compare_digest(d, key) else 1)' "$1" 2>/dev/null 7>&-; }
 # otr_pin_upgrade <plain hash> <PIN>: the right PIN was typed, so the salted form is made now (new salt, 600000 rounds) and
 # put where the plain one was: the file of the site if that is the one that has it, else the one of the device
 otr_pin_upgrade(){ local n f=$OTR_PIN
@@ -92,13 +92,16 @@ otr_pin_upgrade(){ local n f=$OTR_PIN
   [ -e "$OTR_PIN" ] || [ ! -e "$OTR_PIN_SITE" ] || f=$OTR_PIN_SITE
   n=$(printf '%s' "$2" | python3 -c 'import hashlib, os, sys
 p = sys.stdin.buffer.read(256); s = os.urandom(16)
-print("pbkdf2-sha256:600000:%s:%s" % (s.hex(), hashlib.pbkdf2_hmac("sha256", p, s, 600000).hex()))' 2>/dev/null)
+print("pbkdf2-sha256:600000:%s:%s" % (s.hex(), hashlib.pbkdf2_hmac("sha256", p, s, 600000).hex()))' 2>/dev/null 7>&-)
   [[ $n =~ ^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$ ]] && otr_pin_write "$f" "$n" && ev "settings: the PIN hash is in the salted form now"
   return 0; }
 # otr_pin_check <PIN typed>: 0 = no PIN set, or the right one; 1 = wrong or missing; 2 = locked (5 wrong in a row: a
 # minute without tries, then twice as long at each new round of 5, at most an hour, until the right one). For the
-# scripts the kiosk runs through sudo: the dialog asks the PIN, they check it again
-otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
+# scripts the kiosk runs through sudo: the dialog asks the PIN, they check it again. The count is read, changed and written
+# under a lock (a file in /run, fd 7): sudo calls in parallel would each read the same count and never reach the 5.
+# A lock not given in time is "locked" (2).
+otr_pin_check(){ ( flock -w "${OTR_LOCK_WAIT:-30}" 7 || exit 2; _otr_pin_check "$@" ) 7>/run/openthinrdp-pin.lock; }
+_otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
   otr_pin_migrate; h=$(otr_pin_hash); [ -n "$h" ] || return 0
   now=$(date +%s); { read -r n t r < "$f"; } 2>/dev/null
   [[ $n =~ ^[0-9]{1,3}$ ]] || n=0; [[ $t =~ ^[0-9]{1,12}$ ]] || t=0; [[ $r =~ ^[0-9]{1,2}$ ]] || r=0
@@ -112,6 +115,11 @@ otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
 # otr_bytes TEXT: its length in bytes. ${#x} counts characters in the UTF-8 locale of the image, and the limits of the Wi-Fi
 # (a name of 32, a passphrase of 8-63) are bytes.
 otr_bytes(){ local LC_ALL=C; echo ${#1}; }
+# otr_wifi_psk SSID PASSPHRASE: the 64 hex digits of the key, as wpa_passphrase computes it (PBKDF2-HMAC-SHA1, the name as
+# salt, 4096 rounds). The passphrase goes in on standard input: wpa_passphrase takes it as an argument, which any process
+# list would show. Nothing on the output when it fails.
+otr_wifi_psk(){ printf '%s' "$2" | python3 -c 'import hashlib, os, sys
+sys.stdout.write(hashlib.pbkdf2_hmac("sha1", sys.stdin.buffer.read(), os.fsencode(sys.argv[1]), 4096, 32).hex())' "$1" 2>/dev/null; }
 
 # cfg KEY: value of a setting. The first file that defines the key wins (device, then site, then defaults),
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,

@@ -316,6 +316,7 @@ BAD_MGMT_USER = Benutzer des Verwaltungsordners ungültig (user, DOMAIN\\user od
 BAD_MGMT_PASSWORD = Kennwort des Verwaltungsordners zu lang
 BAD_MGMT_NOUSER = Kennwort des Verwaltungsordners ohne Benutzer
 BAD_MGMT_NOPASSWORD = Benutzer des Verwaltungsordners ohne Kennwort
+BAD_MGMT_SHARE_NOPASSWORD = Für einen anderen Verwaltungsserver das Kennwort eingeben: das gespeicherte gilt nur für den gespeicherten Server
 BAD_WEBLABEL = Beschriftung der Web-Schaltfläche enthält unzulässige Zeichen
 BAD_WEBURL = Webadresse ungültig (z. B. https://intranet.example.com/)
 BAD_WEBURL_NEEDED = Die Web-Schaltfläche braucht eine Webadresse

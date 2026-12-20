@@ -38,6 +38,7 @@ printf 'SIGNIN=pin\nSIGNIN_DESKTOP=station\nDEFAULT_USER=PESA-1\n' > $OTR_CONF
 
 ok "sign-in key: without a TPM 2.0 nothing is enrolled and nothing found (7), status says so" '[ "$($SK status | head -1)" = tpm=no ] &&
   { echo 1234 | $SK enroll p1 password PESA-1 >/dev/null 2>&1; [ $? = 7 ]; } && { echo 1234 | $SK find >/dev/null 2>&1; [ $? = 7 ]; }'
+ok "sign-in key: a secret refused says the rule valid_secret holds (PIN 4-12 digits, badge 4-64 digits and letters, badge+PIN), not another one" 'm=$(echo 12 | skey enroll p1 password u 2>&1); [ "$(echo "$m" | wc -l)" = 1 ] && grep -q "PIN of 4 to 12 digits, a badge of 4 to 64" <<< "$m" && ! grep -q "128" <<< "$m"'
 ok "sign-in key: an id is letters and digits, a user a user name, a secret a PIN, a badge (digits, lower case letters) or badge+PIN" '{ echo 1234 | skey enroll ../x password u >/dev/null 2>&1; [ $? = 2 ]; } &&
   { echo 1234 | skey enroll p1 password "a b" >/dev/null 2>&1; [ $? = 2 ]; } && { printf "123\npw\n" | skey enroll p1 password u >/dev/null 2>&1; [ $? = 2 ]; } &&
   { echo 1234 | skey enroll p1 other u >/dev/null 2>&1; [ $? = 2 ]; } &&
@@ -63,6 +64,11 @@ F1=$(echo 7731 | skey find PESA-1); FR1=$?
 ok "sign-in key: the PIN finds its person, the password of the station comes out" '[ $FR1 = 0 ] && [ "$F1" = "$(printf "password anna PESA-1\nPassword.Pesa1")" ]'
 F2=$(echo 7731 | skey find SOMEONE-ELSE); FR2=$?
 ok "sign-in key: on the desktop of a station the user is always DEFAULT_USER, whatever the kiosk asks" '[ $FR2 = 0 ] && [ "$(echo "$F2" | head -1)" = "password anna PESA-1" ]'
+# the same at the same time: four wrong secrets are four in the count; a lock not given in time is a failure (6), nothing counted
+rm -f /var/lib/openthinrdp/signin-fails; for i in 1 2 3 4; do ( echo 0000 | skey find >/dev/null 2>&1 ) & done; wait; PAR=$(cut -d" " -f1 /var/lib/openthinrdp/signin-fails)
+rm -f /var/lib/openthinrdp/signin-fails; flock /run/openthinrdp-signin.lock sleep 4 & sleep 0.5; echo 0000 | OTR_LOCK_WAIT=1 skey find >/dev/null 2>&1; LKR=$?; wait
+ok "sign-in key: wrong secrets tried at the same time are all counted; with the lock held and not let go the answer is 6 and nothing is counted" '[ "$PAR" = 4 ] && [ $LKR = 6 ] && [ ! -e /var/lib/openthinrdp/signin-fails ]'
+rm -f /var/lib/openthinrdp/signin-fails
 for i in 1 2 3 4; do echo 0000 | skey find >/dev/null 2>&1; done; echo 0000 | skey find > /tmp/w5.out 2>&1; W5=$?
 echo 7731 | skey find > /tmp/w6.out 2>&1; W6=$?
 ok "sign-in key: 4 wrong PINs are only counted; the 5th brings a minute of wait, in which even the right PIN waits (4, the seconds)" '[ $W5 = 3 ] && [ "$(cat /tmp/w5.out)" = 60 ] && [ $W6 = 4 ] &&

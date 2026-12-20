@@ -311,7 +311,7 @@ V[WIFI_COUNTRY]=$(get WIFI_COUNTRY | tr 'a-z' 'A-Z'); [[ ${V[WIFI_COUNTRY]} =~ ^
 WPIN=$(kv WIFI_PSK "$F"); WHEX=""
 if [ -n "$WPIN" ]; then
   if [[ $WPIN =~ ^[0-9a-fA-F]{64}$ ]]; then WHEX=$(low "$WPIN")
-  elif [ $(otr_bytes "$WPIN") -ge 8 ] && [ $(otr_bytes "$WPIN") -le 63 ]; then WHEX=$(wpa_passphrase "${V[WIFI_SSID]}" "$WPIN" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
+  elif [ $(otr_bytes "$WPIN") -ge 8 ] && [ $(otr_bytes "$WPIN") -le 63 ]; then WHEX=$(otr_wifi_psk "${V[WIFI_SSID]}" "$WPIN")
   else err "WIFI_PSK" "$L_BAD_WIFIPSK"; fi
   [ -n "${V[WIFI_SSID]}" ] || err "WIFI_PSK WIFI_SSID" "$L_BAD_WIFINOSSID"
 fi
@@ -341,7 +341,7 @@ for n in 2 3 4; do
   p=$(sed -n "s/^WIFI_PSK_$n=//p" "$F" | head -1 | tr -d '\r')
   if [ -n "$p" ]; then
     if [[ $p =~ ^[0-9a-fA-F]{64}$ ]]; then WIFI_NEWKEY[$n]=$(low "$p")
-    elif [ $(otr_bytes "$p") -ge 8 ] && [ $(otr_bytes "$p") -le 63 ]; then WIFI_NEWKEY[$n]=$(wpa_passphrase "$s" "$p" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
+    elif [ $(otr_bytes "$p") -ge 8 ] && [ $(otr_bytes "$p") -le 63 ]; then WIFI_NEWKEY[$n]=$(otr_wifi_psk "$s" "$p")
     else err "WIFI_PSK_$n" "$L_BAD_WIFIPSK"; fi
     [ -n "$s" ] || err "WIFI_PSK_$n WIFI_SSID_$n" "$L_BAD_WIFINOSSID"
   fi
@@ -375,6 +375,11 @@ MPW=$(kv MGMT_PASSWORD "$F")
 OLDPW=$(kv password "$CRED")
 [ ${#MPW} -le 256 ] || err "MGMT_PASSWORD" "$L_BAD_MGMT_PASSWORD"
 [ -n "$MPW" ] && [ -z "${V[MGMT_USER]}" ] && err "MGMT_PASSWORD MGMT_USER" "$L_BAD_MGMT_NOUSER"
+# from the kiosk (sudo), without a password typed now, the saved one stays with the saved server: the kiosk may name any
+# server in MGMT_SHARE, and report.sh would mount it with the saved account. Saves as root (central-apply.sh moves the
+# folder, the devices follow with their saved account) are not asked.
+if otr_from_kiosk && [ -z "$MPW" ] && [ -n "$OLDPW" ] && [ -n "${V[MGMT_SHARE]}" ] &&
+   [ "$(smb_share_server "${V[MGMT_SHARE]}")" != "$(smb_share_server "$(cfg MGMT_SHARE)")" ]; then err "MGMT_SHARE MGMT_PASSWORD" "$L_BAD_MGMT_SHARE_NOPASSWORD"; fi
 [ -n "${V[MGMT_USER]}" ] && [ -z "$MPW" ] && [ -z "$OLDPW" ] && err "MGMT_USER" "$L_BAD_MGMT_NOPASSWORD"
 [ "${V[UPDATE_FROM]}" = share ] && [ -z "${V[MGMT_SHARE]}" ] && err "UPDATE_FROM MGMT_SHARE" "$L_BAD_UPDATE_SHARE"
 V[UPDATE_TO]=$(low "$(get UPDATE_TO)")

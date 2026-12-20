@@ -356,6 +356,8 @@ chmod +x $STB/mount
 # a text as share-test.sh says it (the language of the device, as otr_lang reads it)
 LT(){ ( otr_lang; k=L_$1; printf '%s' "${!k}" ); }
 st(){ echo "$1" > $STB/mode; printf '%s\n' "${@:2}" | PATH=$STB:$PATH $OTR/share-test.sh; }
+# the saved folder, which the saved password goes with (and with no other)
+cp $OTR_CONF /tmp/st.conf.share; printf '%s\n' 'MGMT_SHARE=\\nas\otr' >> $OTR_CONF
 r=$(st ok 'MGMT_SHARE=\\nas\otr' 'MGMT_USER=' 'MGMT_PASSWORD='); rc=$?
 ok "share test: OK with the saved account; read-only, mounted in a folder of its own and gone after" '[ $rc = 0 ] && [ "$r" = "$(LT SHARE_TEST_OK)" ] &&
   grep -q "^-t cifs //nas/otr /run/otr-share-test\.[^ ]*/m -o ro,credentials=" $STB/args && grep -qx "username=other" $STB/cred && grep -qx "password=p|w=x y" $STB/cred &&
@@ -376,6 +378,20 @@ cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234
 STN=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); STNC=$([ -e $STB/cred ] && echo sent || echo none)
 STY=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//nas/otr" "MGMT_USER=" "MGMT_PASSWORD=" "SETTINGS_PIN=1234")
 cp /tmp/st.conf.save $OTR_CONF; rm -f /tmp/st.conf.save $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
+# the saved password goes to the saved folder only: the folder named in the form is the kiosk's to choose, with a PIN set (the
+# right one typed) or none; a password typed goes where it is typed, the same server with another folder is another folder
+stk(){ SUDO_UID=$(id -u kiosk) st "$@"; }
+rm -f $STB/cred; SO1=$(st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); SC1=$([ -e $STB/cred ] && echo sent || echo none)
+SO2=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=other" "MGMT_PASSWORD="); SC2=$([ -e $STB/cred ] && echo sent || echo none)
+SO3=$(stk ok "MGMT_SHARE=//nas/otr2" "MGMT_USER=" "MGMT_PASSWORD="); SC3=$([ -e $STB/cred ] && echo sent || echo none)
+printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF
+SO4=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD=" "SETTINGS_PIN=1234"); SC4=$([ -e $STB/cred ] && echo sent || echo none)
+rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE; cp /tmp/st.conf.share $OTR_CONF; printf '%s\n' 'MGMT_SHARE=\\nas\otr' >> $OTR_CONF
+ok "share test: another folder than the saved one is not tried with the saved password (the kiosk account, a PIN set or none)" '[ "$SO1" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ "$SO2" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ "$SO3" = "$(LT SHARE_TEST_NOACCOUNT)" ] &&
+  [ "$SO4" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ $SC1 = none ] && [ $SC2 = none ] && [ $SC3 = none ] && [ $SC4 = none ]'
+SO5=$(stk ok "MGMT_SHARE=//NAS/otr/" "MGMT_USER=" "MGMT_PASSWORD="); SO6=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD=typed1")
+ok "share test: the saved folder written another way (case, slashes) keeps the saved password; a password typed goes where it is typed" '[ "$SO5" = "$(LT SHARE_TEST_OK)" ] && [ "$SO6" = "$(LT SHARE_TEST_OK)" ] && grep -qx password=typed1 $STB/cred'
+cp /tmp/st.conf.share $OTR_CONF; rm -f /tmp/st.conf.share
 ok "share test: for the kiosk account only with the PIN of the settings, which the settings screen gives its actions" '[ "$STN" = "$(LT BAD_PIN_NEEDED)" ] && [ $STNC = none ] &&
   [ "$STY" = "$(LT SHARE_TEST_OK)" ] && grep -qx "  spec_pin" $OTR/lib/kiosk-settings.sh && grep -qF "if pin[0]: stdin += '"'"'SETTINGS_PIN=%s" $OTR/ui.py'
 rm -rf $STB
