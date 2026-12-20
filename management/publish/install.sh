@@ -112,8 +112,11 @@ prog 75
 # smb.cred, keys) are not in the rootfs, so they are never overwritten.
 # cp -a also gives /, /etc, /opt... the modes of the package's folders: always 755/644 here, whatever the package
 # was built with (a package built with umask 002 made /etc group-writable, and sshd refused every key).
-chmod -R u=rwX,go=rX rootfs
-cp -a --no-preserve=ownership rootfs/. /
+# A copy that fails (disk full, read-only filesystem) ends the package with an error before VERSION is written: the updater
+# then does not record the release as installed and tries again at the next check (the copy is safe to repeat).
+must(){ "$@" || { log "ERROR: $* failed, the update is not installed (the next check tries again)"; exit 1; }; }
+must chmod -R u=rwX,go=rX rootfs
+must cp -a --no-preserve=ownership rootfs/. /
 chmod 755 $OTR/*.sh; chmod 0440 /etc/sudoers.d/openthinrdp
 # the kiosk restarted by this update is not a start of the device: it must not log its sign-in screen as the time from
 # power on (the mark of this start, made now should the update come before the first sign-in screen)
@@ -125,23 +128,24 @@ rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules   # 0.4.5: never used, th
 rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf   # 0.4.5: the sound of the session follows PipeWire (#282)
 rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi   # 0.4.5: their work was done by 0.4.3
 rm -f /etc/apt/preferences.d/openthinrdp-kernel   # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
-[ -f VERSION ] && cp VERSION $OTR/VERSION
 # site files, when the package carries them (make-update.sh -s)
 if [ -d site ]; then
-  [ -f site/site.conf ] && install -m644 site/site.conf /etc/openthinrdp/site.conf
-  for f in logo splash; do [ -f site/$f.png ] && install -m644 site/$f.png $OTR/branding/$f.png; done
+  [ -f site/site.conf ] && must install -m644 site/site.conf /etc/openthinrdp/site.conf
+  for f in logo splash; do [ -f site/$f.png ] && must install -m644 site/$f.png $OTR/branding/$f.png; done
   # the boot splash follows by itself (branding.sh splash, at the next report): it rebuilds the initramfs
-  ls site/ca/*.crt >/dev/null 2>&1 && { mkdir -p /etc/openthinrdp/ca; install -m644 site/ca/*.crt /etc/openthinrdp/ca/; }
-  [ -f site/update-key.asc ] && install -m644 site/update-key.asc /etc/openthinrdp/update-key.asc
-  [ -f site/update-key-mldsa.pem ] && install -m644 site/update-key-mldsa.pem /etc/openthinrdp/update-key-mldsa.pem
-  [ -f site/authorized_keys ] && install -m644 site/authorized_keys /etc/openthinrdp/authorized_keys
+  ls site/ca/*.crt >/dev/null 2>&1 && { mkdir -p /etc/openthinrdp/ca; must install -m644 site/ca/*.crt /etc/openthinrdp/ca/; }
+  [ -f site/update-key.asc ] && must install -m644 site/update-key.asc /etc/openthinrdp/update-key.asc
+  [ -f site/update-key-mldsa.pem ] && must install -m644 site/update-key-mldsa.pem /etc/openthinrdp/update-key-mldsa.pem
+  [ -f site/authorized_keys ] && must install -m644 site/authorized_keys /etc/openthinrdp/authorized_keys
 fi
 # the project's boot picture on its own dark card (0.3.6), for light background colours (otr_splash): only next to
 # the project's own splash, never next to a picture of the site
 if [ -f project-branding/splash-card.png ]; then
-  if cmp -s project-branding/splash.png $OTR/branding/splash.png; then install -m644 project-branding/splash-card.png $OTR/branding/splash-card.png
+  if cmp -s project-branding/splash.png $OTR/branding/splash.png; then must install -m644 project-branding/splash-card.png $OTR/branding/splash-card.png
   else rm -f $OTR/branding/splash-card.png; fi
 fi
+# the version last of the files: it says the package is installed, so it is never there before the files are
+[ -f VERSION ] && must cp VERSION $OTR/VERSION
 
 prog 88
 # 5) services, rules and settings applied again
@@ -159,7 +163,7 @@ $OTR/firmware.sh check || log "WARNING: missing firmware not installed now (see 
 # Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (wl-build.sh)
 $OTR/wl-build.sh new
 $OTR/browser-policy.sh
-$OTR/apply.sh now
+$OTR/apply.sh now || log "WARNING: apply.sh did not finish, the settings are applied again at the next start and report"
 # Openbox reads its settings again (openbox-rc.xml of this version)
 pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null && runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1
 

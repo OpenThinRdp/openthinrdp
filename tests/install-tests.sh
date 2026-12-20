@@ -152,3 +152,16 @@ ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a
 ok "update: the kiosk restarted by an update does not log its start as the time from power on (the mark of this start made first)" 'a=$(grep -n "touch \$OTR_KRUN/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] &&
   [ "$a" -lt "$b" ] && grep -q "\[ -e \"\$OTR_KRUN/kiosk.bootready\" \] ||" $OTR/kiosk.sh'
 rm -rf $IT
+# the files step of install.sh, run from a scratch package with the copy of the rootfs replaced: a copy that fails ends the
+# package with an error and VERSION is not written (the updater would record the release as installed); a good one writes it last
+IP=$(mktemp -d); mkdir -p $IP/pkg/rootfs $IP/otr; echo 9.9.9 > $IP/pkg/VERSION
+{ echo 'log(){ echo "$*"; }; set -u; cp(){ [ "$1" = -a ] && return ${CPRC:-0}; command cp "$@"; }'; echo "OTR=$IP/otr; OTR_KRUN=/nonexistent; OTR_LIB=/nonexistent"
+  sed -n '/^must(){/,/^\[ -f VERSION \] && must cp/p' $IS; } > $IP/files.sh
+ipkg(){ rm -f $IP/otr/VERSION; ( cd $IP/pkg && CPRC=$1 bash $IP/files.sh ) > $IP/out 2>&1; echo $? > $IP/rc; }
+ipkg 1; r1=$(cat $IP/rc); v1=$(cat $IP/otr/VERSION 2>/dev/null); o1=$(cat $IP/out)
+ipkg 0; r0=$(cat $IP/rc); v0=$(cat $IP/otr/VERSION 2>/dev/null)
+ok "update: a failed copy of the files ends install.sh with an error, said, and VERSION is not written; a good one writes it" '[ "$r1" = 1 ] && [ -z "$v1" ] && grep -q "ERROR: cp -a --no-preserve=ownership rootfs/. / failed" <<< "$o1" && [ "$r0" = 0 ] && [ "$v0" = 9.9.9 ]'
+ok "update: VERSION is written after every other file of the package, apply.sh failing is a warning" '( a=$(grep -n "must cp VERSION" $IS | cut -d: -f1); [ "$(grep -c "must cp VERSION" $IS)" = 1 ] &&
+  for p in "must cp -a --no-preserve" "must install -m644 site/site.conf" "must install -m644 project-branding" "must install -m644 site/authorized_keys"; do [ "$(grep -n "$p" $IS | head -1 | cut -d: -f1)" -lt "$a" ] || exit 1; done &&
+  grep -q "^\$OTR/apply.sh now || log \"WARNING" $IS )'
+rm -rf $IP

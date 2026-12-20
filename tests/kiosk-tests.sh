@@ -56,8 +56,8 @@ IS=/src/management/publish/install.sh; FM=$(mktemp -d)
 fl(){ if [ -n "$1" ]; then echo "$1" > $FM/VERSION; else rm -f $FM/VERSION; fi; bash $FM/floor.sh; }
 ok "update: from the minimum version or later only; an older device is told to install the intermediate release first, nothing touched" '[ -z "$(fl 0.4.3)" ] && [ -z "$(fl 0.4.4)" ] &&
   [ -z "$(fl 0.10.0)" ] && fl 0.4.2 | grep -q "has OpenThinRDP 0.4.2, this update needs 0.4.3 or later: install 0.4.4 first (UPDATE_TO=0.4.4)" && ! fl 0.3.15 >/dev/null && ! fl "" >/dev/null &&
-  [ "$(grep -n "^FROM_MIN=" $IS | cut -d: -f1)" -lt "$(grep -n "^apt_update\|^  *apt_update\|^cp -a " $IS | head -1 | cut -d: -f1)" ]'
-ok "update: every migration says the version that made it needed, none older than FROM_MIN" '( m=$(sed -n "/^# Migrations:/,/^\[ -f VERSION \]/p" $IS | grep "^rm "); [ -n "$m" ] &&
+  [ "$(grep -n "^FROM_MIN=" $IS | cut -d: -f1)" -lt "$(grep -n "^apt_update\|^  *apt_update\|^must cp -a " $IS | head -1 | cut -d: -f1)" ]'
+ok "update: every migration says the version that made it needed, none older than FROM_MIN" '( m=$(sed -n "/^# Migrations:/,/^# the version last/p" $IS | grep "^rm "); [ -n "$m" ] &&
   ! echo "$m" | grep -v "   # [0-9]*\.[0-9]*\.[0-9]*:" && for v in $(echo "$m" | sed "s/.*   # \([0-9.]*\):.*/\1/"); do dpkg --compare-versions "$v" ge "$(sed -n "s/^FROM_MIN=//p" $IS)" ||
   exit 1; done )'
 rm -rf $FM
