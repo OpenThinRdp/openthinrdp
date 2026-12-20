@@ -119,6 +119,11 @@ web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$
 # the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the older words for it are
 # full. $1 instead of the setting when given
 anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; *) echo full ;; esac; }
+# the level the data are sent at now: the setting (or $1), but full while a feature in beta is on (the sign-in with a PIN, a
+# badge or a QR card), to help the project find what goes wrong with it (docs/privacy.md)
+anon_effective(){ case "$(cfg SIGNIN)" in ""|password) anon_level "$@" ;; *) echo full ;; esac; }
+# the stable anonymous id of stats.sh goes with the data, so turning them on again starts from a new one
+anon_forget(){ rm -f "$OTR_LIB/anon-id" "$OTR_LIB/anon-id.new" /run/openthinrdp/stats/anon-id; }
 # chosen on this device or for the site: a new device that has neither is asked at its first start (kiosk.sh)
 anon_decided(){ grep -qs "^ANON_STATS=" "$OTR_CONF" "$OTR_SITE"; }
 # The environment: domain (an Active Directory domain: brokers, collections, central management) or workgroup

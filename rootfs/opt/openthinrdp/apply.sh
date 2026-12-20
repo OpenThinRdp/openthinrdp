@@ -136,6 +136,9 @@ if [ -n "$Z" ] && [ -f "/usr/share/zoneinfo/$Z" ] && [ "$(readlink /etc/localtim
   [ "$1" = now ] && "$OTR/schedule.sh" alarm >/dev/null 2>&1
 fi
 
+# --- anonymous data off: the anonymous id goes now, not at the next run of stats.sh (turning them on again starts from a new one)
+[ "$(anon_effective)" = off ] && anon_forget
+
 # --- Debian security updates (FreeRDP excluded, see security-updates.sh): SECURITY_UPDATES=on|off
 if command -v unattended-upgrade >/dev/null; then
   if [ "$(cfg SECURITY_UPDATES)" = off ]; then AU=0; else AU=1; fi

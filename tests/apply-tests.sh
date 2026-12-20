@@ -66,6 +66,16 @@ apply_run boot; grep -qx "allow-hotplug wlan0" /etc/network/interfaces; wl_kept=
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' > "$OTR_CONF"; apply_run boot; grep -q "wlan0" /etc/network/interfaces; wl_off=$?
 rm -f "$AB/ls"
 ok "apply.sh: Wi-Fi on with its key not readable keeps the Wi-Fi block (a save does not cut the connection still running); Wi-Fi off removes it" '[ $wl_kept = 0 ] && [ $wl_off = 1 ]'
+# the anonymous data switched off: the stable id is deleted by apply.sh at once; on (or errors only, or a beta feature
+# keeping them on) it stays
+AID=11111111-2222-4333-8444-555555555555
+printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nANON_STATS=errors\n' > "$OTR_CONF"; echo $AID > $OTR_LIB/anon-id
+apply_run boot; [ "$(cat $OTR_LIB/anon-id 2>/dev/null)" = $AID ]; an_kept=$?
+printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nANON_STATS=off\nSIGNIN=pin\n' > "$OTR_CONF"
+apply_run boot; [ "$(cat $OTR_LIB/anon-id 2>/dev/null)" = $AID ]; an_beta=$?
+printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nANON_STATS=off\n' > "$OTR_CONF"; mkdir -p /run/openthinrdp/stats; echo $AID > /run/openthinrdp/stats/anon-id
+apply_run boot; [ ! -e $OTR_LIB/anon-id ] && [ ! -e /run/openthinrdp/stats/anon-id ]; an_gone=$?
+ok "apply.sh: the anonymous id goes the moment the data are switched off, and stays while they are on" '[ $an_kept = 0 ] && [ $an_beta = 0 ] && [ $an_gone = 0 ]'
 # the settings back to the ones before, the files of the system as they were
 rm -rf /etc/systemd/system/openthinrdp-report.timer.d /etc/udev/rules.d/71-openthinrdp-usb-whole.rules /etc/systemd/timesyncd.conf.d/openthinrdp.conf /etc/ssh/sshd_config.d/openthinrdp.conf /etc/ssh/ssh_host_ed25519_key
 for f in /etc/network/interfaces /etc/default/keyboard; do rm -f "$f"; [ ! -f "$AS/keep.${f//\//_}" ] || cp -a "$AS/keep.${f//\//_}" "$f"; done

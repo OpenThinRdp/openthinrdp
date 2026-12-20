@@ -341,9 +341,7 @@ OLDPW=$(kv password "$CRED")
 [ ${#MPW} -le 256 ] || err "MGMT_PASSWORD" "$L_BAD_MGMT_PASSWORD"
 [ -n "$MPW" ] && [ -z "${V[MGMT_USER]}" ] && err "MGMT_PASSWORD MGMT_USER" "$L_BAD_MGMT_NOUSER"
 [ -n "${V[MGMT_USER]}" ] && [ -z "$MPW" ] && [ -z "$OLDPW" ] && err "MGMT_USER" "$L_BAD_MGMT_NOPASSWORD"
-# (without a folder, one named for the domain account: report.sh; the account may be only in the credentials
-# file, as on devices converted from another system, with no MGMT_USER)
-[ "${V[UPDATE_FROM]}" = share ] && [ -z "${V[MGMT_SHARE]}" ] && [ -z "${V[MGMT_USER]}" ] && [ ! -s "$CRED" ] && err "UPDATE_FROM MGMT_SHARE MGMT_USER" "$L_BAD_UPDATE_SHARE"
+[ "${V[UPDATE_FROM]}" = share ] && [ -z "${V[MGMT_SHARE]}" ] && err "UPDATE_FROM MGMT_SHARE" "$L_BAD_UPDATE_SHARE"
 V[UPDATE_TO]=$(low "$(get UPDATE_TO)")
 case "${V[UPDATE_TO]}" in ''|latest|ultima|ultimo) V[UPDATE_TO]=latest ;; *) [[ ${V[UPDATE_TO]} =~ ^[0-9a-z._-]+$ ]] || err "UPDATE_TO" "$L_BAD_UPDATE_TO" ;; esac
 V[UPDATE_MAJOR]=$(low "$(get UPDATE_MAJOR)"); [ -z "${V[UPDATE_MAJOR]}" ] || [[ ${V[UPDATE_MAJOR]} =~ ^[0-9a-z._-]+$ ]] || err "UPDATE_MAJOR" "$L_BAD_UPDATE_TO"

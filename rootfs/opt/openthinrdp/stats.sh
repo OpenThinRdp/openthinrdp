@@ -277,13 +277,11 @@ anon_id(){ local i f r=$RUNST/anon-id
   fi
   echo "$i"; }
 
-LEVEL=$(anon_level "${OTR_STATS_ANON:-}")
-# a feature in beta on this device (the sign-in with a PIN, a badge or a QR card): full, whatever ANON_STATS says, while
-# it is on, to help the project find what goes wrong with it (docs/privacy.md); off again, the choice made holds
-case "$(cfg SIGNIN)" in ""|password) ;; *) LEVEL=full ;; esac
+# a feature in beta (the sign-in with a PIN, a badge or a QR card) makes it full, whatever ANON_STATS says (anon_effective)
+LEVEL=$(anon_effective "${OTR_STATS_ANON:-}")
 if [ "${1:-}" = --print ]; then PRINTING=1; all "$LEVEL" 1 "$(week_since)" | awk -F'\t' '{print $1 " " $2 "=" $3}'; exit 0; fi
 # data off: the anonymous id goes, so turning them on again starts from a new one
-[ "$LEVEL" = off ] && { rm -f "$ANONID" "$ANONID.new" "$RUNST/anon-id"; exit 0; }
+[ "$LEVEL" = off ] && { anon_forget; exit 0; }
 # one send at a time (report.sh starts this every 5 minutes and at every new event)
 exec 9> "$OTR_LIB/stats.lock"; flock -n 9 || exit 0
 WEEK=""; week_due && WEEK=1
