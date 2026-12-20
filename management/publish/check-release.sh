@@ -37,13 +37,9 @@ digest(){ tr -d ' \r\n' < "$1" | grep -o '"\(name\|digest\)":\("[^"]*"\|null\)' 
 pgp_ok(){ local kr="$T/kr.gpg"; [ -s "$kr" ] || gpg --dearmor < "$KEYS/openthinrdp-release.asc" > "$kr" 2>/dev/null
   if command -v sqv >/dev/null; then sqv --keyring "$KEYS/openthinrdp-release.asc" "$2" "$1" >/dev/null 2>&1
   else gpgv --keyring "$kr" "$2" "$1" >/dev/null 2>&1; fi; }
-# as pq_verify of lib/common.sh: two lines, "OTR-MLDSA65 1" and the signature in Base64, checked with the project key
-pq_ok(){ local h b
-  { IFS= read -r h; IFS= read -r b; } < "$2"; h=${h%$'\r'}; b=${b%$'\r'}
-  # (the length apart: the regex of Git Bash refuses a count over 255)
-  [ "$h" = "OTR-MLDSA65 1" ] && [ ${#b} -eq 4412 ] && [[ $b =~ ^[A-Za-z0-9+/]+$ ]] || return 1
-  printf '%s' "$b" | base64 -d > "$T/sig.bin" 2>/dev/null && [ "$(wc -c < "$T/sig.bin")" -eq 3309 ] || return 1
-  openssl pkeyutl -verify -pubin -inkey "$KEYS/openthinrdp-release-mldsa.pem" -rawin -in "$1" -sigfile "$T/sig.bin" >/dev/null 2>&1; }
+# the signature format and its check are the device's own (pq_verify of lib/signatures.sh; it reads OTR and OTR_ETC)
+OTR=$KEYS/..; OTR_ETC=/nonexistent; . "$OTR/lib/signatures.sh"
+pq_ok(){ pq_verify "$1" "$2" "$KEYS/openthinrdp-release-mldsa.pem"; }
 # the newest entry of a CHANGELOG.md is "## <version> (yyyy-mm-dd)"
 top_entry(){ grep -m1 '^## ' "$1"; }
 

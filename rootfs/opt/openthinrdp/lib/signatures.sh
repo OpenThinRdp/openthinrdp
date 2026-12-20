@@ -62,7 +62,8 @@ pq_fingerprint(){ pq_key_ok "$1" || return 1
 pq_verify(){ local f=$1 s=$2 h="" b="" k t rc=1; shift 2
   [ -f "$f" ] && [ -f "$s" ] && [ "$(stat -c %s "$s")" -le 8192 ] || return 1
   { IFS= read -r h; IFS= read -r b; } < "$s"; h=${h%$'\r'}; b=${b%$'\r'}
-  [ "$h" = "OTR-MLDSA65 1" ] && [[ $b =~ ^[A-Za-z0-9+/]{4412}$ ]] || return 1
+  # (the length apart: the regex of Git Bash, where check-release.sh runs, refuses a count over 255)
+  [ "$h" = "OTR-MLDSA65 1" ] && [ ${#b} -eq 4412 ] && [[ $b =~ ^[A-Za-z0-9+/]+$ ]] || return 1
   t=$(mktemp) || return 1
   if printf '%s' "$b" | base64 -d > "$t" 2>/dev/null && [ "$(stat -c %s "$t")" = 3309 ]; then
     for k; do

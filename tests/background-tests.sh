@@ -34,12 +34,16 @@ t0=$(date +%s%N); DISPLAY=:38 OTR_BG_WAIT=0.3 python3 $OTR/background.py '#00000
 ok "background: OTR_BG_WAIT waits for X that long, then gives up (exit 1)" '[ $r = 1 ] && [ $t1 -ge 300 ]'
 DISPLAY=:38 python3 $OTR/background.py '#000000' '#000000' 2>/dev/null; r=$?
 ok "background: no X, nothing drawn, exit 1" '[ $r = 1 ]'
-ok "background: the kiosk draws it with background.py; hsetroot gone from the image and taken off the devices" 'grep -qF "python3 \"\$OTR/background.py\" \"\$top\" \"\$bot\" \"\$s\"" $OTR/lib/kiosk-x.sh && ! grep -rq hsetroot $OTR/lib $OTR/*.sh /src/image/lb/packages.list && grep -q "^DROPPED=.*hsetroot" /src/management/publish/install.sh && grep -q "^r=\$(apt_drop \$DROPPED)" /src/management/publish/install.sh'
+ok "background: the kiosk draws it with background.py; hsetroot gone from the image and taken off the devices" 'grep -qF "python3 \"\$OTR/background.py\" \"\$top\" \"\$bot\" \"\$s\"" $OTR/lib/kiosk-x.sh &&
+  ! grep -rq hsetroot $OTR/lib $OTR/*.sh /src/image/lb/packages.list && grep -q "^DROPPED=.*hsetroot" /src/management/publish/install.sh &&
+  grep -q "^r=\$(apt_drop \$DROPPED)" /src/management/publish/install.sh'
 # the eye in the password field of the sign-in screen: the screen starts on X without an error, the eye is drawn
 # by ui.py itself (no icon of the theme: those are SVG, and the image has no SVG loader for GTK, so the eye of the theme
 # came out as a broken picture on the device) and is wired to show the password and hide it again
 DISPLAY=:37 timeout 4 python3 $OTR/ui.py login --t-show=Show --heading=x > /dev/null 2> $BGD/login.err; r=$?
-ok "sign-in screen: the eye in the password field drawn by ui.py, no icon of the theme, the screen starts without an error" '[ $r = 124 ] && [ ! -s $BGD/login.err ] && ! grep -qE "from_icon_name|new_from_icon|-symbolic" $OTR/ui.py && grep -q "set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(False))" $OTR/ui.py && grep -q "ep.connect(.icon-press., reveal)" $OTR/ui.py && grep -q -- "--t-show=\"\$L_WP_SHOW\" --hosts" $OTR/kiosk.sh'
+ok "sign-in screen: the eye in the password field drawn by ui.py, no icon of the theme, the screen starts without an error" '[ $r = 124 ] && [ ! -s $BGD/login.err ] &&
+  ! grep -qE "from_icon_name|new_from_icon|-symbolic" $OTR/ui.py && grep -q "set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(False))" $OTR/ui.py &&
+  grep -q "ep.connect(.icon-press., reveal)" $OTR/ui.py && grep -q -- "--t-show=\"\$L_WP_SHOW\" --hosts" $OTR/kiosk.sh'
 # the corner of the USB devices: the notice alone closes by itself after 6 s, with the button it stays
 t=$EPOCHSECONDS; DISPLAY=:37 timeout 12 python3 $OTR/ui.py corner --above=48 --small="$(printf "Device plugged in\tJabra SPEAK 510 USB\nDevice unplugged\tSanDisk Ultra")" > /dev/null 2> $BGD/corner.err; r=$?; t=$(( EPOCHSECONDS - t ))
 DISPLAY=:37 timeout 3 python3 $OTR/ui.py corner --above=48 --small="x" --text="Remove stick" > /dev/null 2>> $BGD/corner.err; r2=$?

@@ -36,7 +36,9 @@ ok "background picture and colors of the site never touch the boot splash" '[ "$
 cp $M/config/branding/splash.png $TH/logo.png; rm -f $B/splash-applied; $OTR/branding.sh splash
 ok "a boot splash carrying the folder's picture is rebuilt in the background" 'grep -q "branding.sh splash-now" /tmp/systemd-run.args'
 $OTR/branding.sh splash-now; rm -f /tmp/systemd-run.args; $OTR/branding.sh splash
-ok "the image's own picture and colors again, initramfs rebuilt once, then in line" 'cmp -s $OTR/branding/splash.png $TH/logo.png && grep -q "^Window.SetBackgroundTopColor(0.106, 0.153, 0.200);" $TH/openthinrdp.script && [ "$(wc -l < /tmp/initramfs.runs)" = 1 ] && grep -q "boot splash: the image.s own again" $OTR_EVENTS && [ ! -f /tmp/systemd-run.args ]'
+ok "the image's own picture and colors again, initramfs rebuilt once, then in line" 'cmp -s $OTR/branding/splash.png $TH/logo.png &&
+  grep -q "^Window.SetBackgroundTopColor(0.106, 0.153, 0.200);" $TH/openthinrdp.script && [ "$(wc -l < /tmp/initramfs.runs)" = 1 ] && grep -q "boot splash: the image.s own again" $OTR_EVENTS &&
+  [ ! -f /tmp/systemd-run.args ]'
 sed -i '/^BG_/d' $OTR_CONF; rm -rf /boot/grub /etc/default/grub /usr/local/bin/systemd-run /usr/local/bin/update-initramfs
 rm -rf $M/config/branding/$H $M/config/branding/*.png; $OTR/branding.sh sync $M
 ok "removed from the folder: back to the image's own" '[ ! -f $B/logo.png ] && [ ! -f $B/splash.png ] && [ "$(otr_logo)" = "$(cfg LOGO)" ] && grep -q "logo removed from the management folder" $OTR_EVENTS'
@@ -77,8 +79,11 @@ release 0.2.0 p@example.invalid /tmp/otr-release; gh
 ok "no management folder: a normal release installs by itself, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-update-offer ]'
 rm -rf $U/pkg-* $U/attempts-*
 release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; gh
-ok "no management folder: a major release is offered on the device, not installed (downloaded, not unpacked)" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 0.2.0" ] && [ -f $U/openthinrdp-update-0.2.0.tar.gz ] && [ ! -d $U/pkg-0.2.0 ] && [ ! -f $U/attempts-0.2.0 ] && [ ! -e /run/openthinrdp-update-checked ]'
-ok "no management folder: the changes since the installed version, as plain text" 'grep -qx -- "- New in 0.2.0" /run/openthinrdp-update-notes && grep -q between /run/openthinrdp-update-notes && ! grep -q "the image" /run/openthinrdp-update-notes && ! grep -q "\*\*" /run/openthinrdp-update-notes'
+ok "no management folder: a major release is offered on the device, not installed (downloaded, not unpacked)" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in, major update$" $U/status &&
+  [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 0.2.0" ] && [ -f $U/openthinrdp-update-0.2.0.tar.gz ] && [ ! -d $U/pkg-0.2.0 ] && [ ! -f $U/attempts-0.2.0 ] &&
+  [ ! -e /run/openthinrdp-update-checked ]'
+ok "no management folder: the changes since the installed version, as plain text" 'grep -qx -- "- New in 0.2.0" /run/openthinrdp-update-notes && grep -q between /run/openthinrdp-update-notes &&
+  ! grep -q "the image" /run/openthinrdp-update-notes && ! grep -q "\*\*" /run/openthinrdp-update-notes'
 touch -d "-11 min" /run/openthinrdp-update-offer; gh
 ok "no management folder: nobody answering on the device never installs it by itself" 'grep -q "asked on the device at the sign-in" $U/status && [ ! -f $U/attempts-0.2.0 ]'
 touch $OTR_KRUN/openthinrdp-update-declined; $OTR/auto-update.sh check-github
@@ -114,7 +119,8 @@ ok "share: the site key is accepted" 'grep -q "^found 0.3.0 (share)" $U/status'
 # no room on the disk: nothing downloaded, the reason in the status and once in the events, no attempt used up
 rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz; : > $OTR_EVENTS
 for i in 1 2; do OTR_DISK_RESERVE_MB=100000000 $OTR/auto-update.sh check /tmp/share; done
-ok "share: an update that does not fit waits, says why once, uses up no attempt" 'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status && [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] && [ ! -f $U/attempts-0.3.0 ] && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
+ok "share: an update that does not fit waits, says why once, uses up no attempt" 'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status &&
+  [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] && [ ! -f $U/attempts-0.3.0 ] && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
 $OTR/auto-update.sh check /tmp/share
 ok "share: with room again it goes ahead" 'grep -q "^found 0.3.0 (share)" $U/status && [ ! -f $U/room-0.3.0 ]'
 # a live system without its settings partition in use: nothing downloaded into the memory, to be lost at the next start
@@ -136,20 +142,25 @@ ok "share, UPDATE_KEY=site on a device without a site key: the project key still
 mv /tmp/site-key.asc /etc/openthinrdp/update-key.asc; sed -i '/^UPDATE_KEY=/d' $OTR_CONF; rm -rf $U/pkg-* $U/attempts-*
 ok "the device reports the fingerprint of its site key" '[ "$(key_fingerprint /etc/openthinrdp/update-key.asc)" = "$(gpg --with-colons --fingerprint s@example.invalid | awk -F: "/^fpr/{print \$10; exit}")" ] && ! key_fingerprint /nonexistent'
 gpg -q --armor --export x@example.invalid > /tmp/x-pub.asc; cp /etc/openthinrdp/update-key.asc /tmp/s-pub.asc; : > $OTR_EVENTS
-ok "site-key.sh: a public key sent by the manager is installed and logged" '$OTR/site-key.sh install < /tmp/x-pub.asc | grep -q "^OK=" && [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ] && grep -q "site key of the updates: $(key_fingerprint /tmp/x-pub.asc)" $OTR_EVENTS'
-ok "site-key.sh: a secret key or anything else is refused, the key in place stays" 'gpg -q --batch --pinentry-mode loopback --passphrase "" --armor --export-secret-keys x@example.invalid > /tmp/x-sec.asc; ! $OTR/site-key.sh install < /tmp/x-sec.asc >/dev/null && ! echo garbage | $OTR/site-key.sh install >/dev/null && [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ]'
+ok "site-key.sh: a public key sent by the manager is installed and logged" '$OTR/site-key.sh install < /tmp/x-pub.asc | grep -q "^OK=" &&
+  [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ] && grep -q "site key of the updates: $(key_fingerprint /tmp/x-pub.asc)" $OTR_EVENTS'
+ok "site-key.sh: a secret key or anything else is refused, the key in place stays" 'gpg -q --batch --pinentry-mode loopback --passphrase "" --armor --export-secret-keys x@example.invalid > /tmp/x-sec.asc; ! $OTR/site-key.sh install < /tmp/x-sec.asc >/dev/null &&
+  ! echo garbage | $OTR/site-key.sh install >/dev/null && [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ]'
 $OTR/site-key.sh install < /tmp/s-pub.asc >/dev/null; rm -f /tmp/x-pub.asc /tmp/x-sec.asc /tmp/s-pub.asc
-ok "UPDATE_KEY site or any" '$OTR/save-config.sh "$T" --print >/dev/null 2>&1; printf "UPDATE_KEY=Sito\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=site" && printf "UPDATE_KEY=garbage\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=any"'
+ok "UPDATE_KEY site or any" '$OTR/save-config.sh "$T" --print >/dev/null 2>&1; printf "UPDATE_KEY=Sito\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=site" &&
+  printf "UPDATE_KEY=garbage\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=any"'
 ok "UPDATE_FROM share needs a management folder, an account in the credentials file does not replace it" 'CF=$(. $OTR/lib/secrets.sh; secret_path smb.cred); [ -f "$CF" ] && mv "$CF" "$CF.k"; ! check x "$(printf "UPDATE_FROM=share
 MGMT_SHARE=
 ")"; r=$?; [ -f "$CF.k" ] && mv "$CF.k" "$CF"; [ $r = 0 ]'
 # UPDATE_TO: one version, also an older one (pilot groups, going back)
-ok "UPDATE_TO latest or a version" 'printf "UPDATE_TO=Ultima\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=latest" && printf "UPDATE_TO=0.1.20\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=0.1.20" && ! check x "UPDATE_TO=0.1 20!"'
+ok "UPDATE_TO latest or a version" 'printf "UPDATE_TO=Ultima\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=latest" && printf "UPDATE_TO=0.1.20\n" > "$T" &&
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=0.1.20" && ! check x "UPDATE_TO=0.1 20!"'
 to(){ sed -i '/^UPDATE_TO=/d' $OTR_CONF; [ -n "$1" ] && echo "UPDATE_TO=$1" >> $OTR_CONF; rm -rf $U/pkg-* $U/attempts-*; }
 version_index(){ mkdir -p /tmp/share/updates/versions; cp /tmp/r/LATEST.txt /tmp/share/updates/versions/$1.txt; cp /tmp/r/LATEST.txt.sig /tmp/share/updates/versions/$1.txt.sig; cp /tmp/r/*.tar.gz /tmp/share/updates/; }
 release 0.3.1 p@example.invalid /tmp/r; version_index 0.3.1; echo 0.3.3 > $OTR/VERSION
 to 0.3.1; $OTR/auto-update.sh check /tmp/share
-ok "share, UPDATE_TO older than the installed version: going back" 'grep -q "^found 0.3.1 (share, UPDATE_TO=0.3.1): going back from 0.3.3, install started" $U/status && [ -f $U/pkg-0.3.1/install.sh ] && grep -q "going back from 0.3.3 to 0.3.1" $OTR_EVENTS'
+ok "share, UPDATE_TO older than the installed version: going back" 'grep -q "^found 0.3.1 (share, UPDATE_TO=0.3.1): going back from 0.3.3, install started" $U/status &&
+  [ -f $U/pkg-0.3.1/install.sh ] && grep -q "going back from 0.3.3 to 0.3.1" $OTR_EVENTS'
 to 0.3.0; $OTR/auto-update.sh check /tmp/share
 ok "share, UPDATE_TO a version not in the folder: said, nothing installed" 'grep -q "^UPDATE_TO=0.3.0: this version is not in the management folder" $U/status && [ ! -d $U/pkg-0.3.0 ]'
 cp /tmp/share/updates/versions/0.3.1.txt /tmp/share/updates/versions/0.3.0.txt; cp /tmp/share/updates/versions/0.3.1.txt.sig /tmp/share/updates/versions/0.3.0.txt.sig; $OTR/auto-update.sh check /tmp/share
@@ -173,7 +184,8 @@ dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs; printf '#!/bin/bash\ncp VERSION /opt/openthinrdp/VERSION\n' > $U/pkg-0.3.1/install.sh; echo 0.3.1 > $U/pkg-0.3.1/VERSION; dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
 echo "0.3.0 0.2.9 " > /run/openthinrdp-update-offer; echo notes > /run/openthinrdp-update-notes
 $OTR/auto-update.sh install 0.3.1 downgrade
-ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] && [ "$(cat $OTR/VERSION)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
+ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] &&
+  [ "$(cat $OTR/VERSION)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
 ok "an install done: the offer waiting for the screen (of before it) is gone" '[ ! -f /run/openthinrdp-update-offer ] && [ ! -f /run/openthinrdp-update-notes ]'
 # the kiosk never asks for an offer that is not newer than the version running (installed another way meanwhile)
 uq(){ rm -f $OTR_KRUN/openthinrdp-update-declined; ( kload; otr_lang_load "$OTR/lang/en.txt"; ui(){ echo ASKED; return ${UQRC:-0}; }; ev(){ echo "EV $*"; }; update_install(){ echo "INSTALL $1"; }
@@ -182,7 +194,10 @@ rm -f $OTR_KRUN/openthinrdp-update-declined $OTR_KRUN/openthinrdp-update-accepte
 ok "kiosk: an offer of an older or the same version as the one running is never asked, a newer one is" '[ -z "$(uq 0.3.0)" ] && [ -z "$(uq 0.3.1 0.3.0)" ] && [ "$(uq 0.3.2 | head -1)" = ASKED ] && [ "$(uq 0.10.0 0.4.0 | head -1)" = ASKED ]'
 # no screen to ask on (ui gives UI_NONE, 125): a normal update installs as after 30 s without an answer, a major
 # one is not installed until the next start; never read as "not now" or as a yes
-ok "kiosk: without a screen a normal update installs, a major one waits for the next start" 'o=$(UQRC=125 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2" && [ ! -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=125 uq 0.3.2 0.3.0) && ! echo "$o" | grep -q INSTALL && echo "$o" | grep -q "^EV software update 0.3.2 (major) not installed: nobody can be asked" && [ -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=0 uq 0.3.2) && ! echo "$o" | grep -q INSTALL && o=$(UQRC=70 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2"'
+ok "kiosk: without a screen a normal update installs, a major one waits for the next start" 'o=$(UQRC=125 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2" &&
+  [ ! -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=125 uq 0.3.2 0.3.0) && ! echo "$o" | grep -q INSTALL &&
+  echo "$o" | grep -q "^EV software update 0.3.2 (major) not installed: nobody can be asked" && [ -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=0 uq 0.3.2) && ! echo "$o" | grep -q INSTALL &&
+  o=$(UQRC=70 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2"'
 rm -f /run/openthinrdp-update-offer /run/openthinrdp-update-notes $OTR_KRUN/openthinrdp-update-declined
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
@@ -197,10 +212,18 @@ PQ=$(mktemp -d); for n in project site stranger; do openssl genpkey -algorithm M
 openssl genpkey -algorithm ed25519 -out $PQ/ed.key 2>/dev/null; openssl pkey -in $PQ/ed.key -pubout -out $PQ/ed.pem 2>/dev/null
 pqs(){ bash /src/management/publish/sign-mldsa.sh "$1" "$2" >/dev/null 2>&1; }
 pqclean(){ rm -rf $U/pkg-* $U/attempts-* $U/bad-signature; }
-ok "ML-DSA: the OpenSSL of the device checks ML-DSA-65 signatures (pq_verify); a changed file, another key, an Ed25519 key fail" 'echo data > $PQ/m && pqs $PQ/site.key $PQ/m && head -1 $PQ/m.mldsa | grep -qx "OTR-MLDSA65 1" && [ $(wc -l < $PQ/m.mldsa) = 2 ] && pq_verify $PQ/m $PQ/m.mldsa $PQ/site.pem && ! pq_verify $PQ/m $PQ/m.mldsa $PQ/stranger.pem && pq_verify $PQ/m $PQ/m.mldsa $PQ/stranger.pem $PQ/site.pem && pq_key_ok $PQ/site.pem && ! pq_key_ok $PQ/ed.pem && echo more >> $PQ/m && ! pq_verify $PQ/m $PQ/m.mldsa $PQ/site.pem'
-ok "ML-DSA: a signature made by Windows (CNG, the manager) verifies with the OpenSSL of the device, its key reads as ML-DSA-65" 'X=/src/tests/fixtures/mldsa; pq_key_ok $X/windows-cng-test-only.pem && pq_verify $X/windows-cng-message $X/windows-cng-message.mldsa $X/windows-cng-test-only.pem && [ "$(pq_fingerprint $X/windows-cng-test-only.pem)" = 31F60BB46E8A01132ACEAE28B75C07C821AF5C3DFE5D1376D21F2C331D48628C ] && ! pq_verify $X/windows-cng-message $X/windows-cng-message.mldsa $PQ/site.pem'
-ok "ML-DSA: a .mldsa without its header line, or cut short, is not good" 'echo data > $PQ/m && pqs $PQ/site.key $PQ/m && sed -n 2p $PQ/m.mldsa > $PQ/m.b && ! pq_verify $PQ/m $PQ/m.b $PQ/site.pem && { echo "OTR-MLDSA65 1"; sed -n 2p $PQ/m.mldsa | cut -c5-; } > $PQ/m.c && ! pq_verify $PQ/m $PQ/m.c $PQ/site.pem && { echo "OTR-MLDSA65 2"; sed -n 2p $PQ/m.mldsa; } > $PQ/m.d && ! pq_verify $PQ/m $PQ/m.d $PQ/site.pem'
-ok "SIGN_PQ auto or required, never off" 'printf "SIGN_PQ=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=required" && printf "SIGN_PQ=off\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=auto" && sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SIGN_PQ'
+ok "ML-DSA: the OpenSSL of the device checks ML-DSA-65 signatures (pq_verify); a changed file, another key, an Ed25519 key fail" 'echo data > $PQ/m && pqs $PQ/site.key $PQ/m &&
+  head -1 $PQ/m.mldsa | grep -qx "OTR-MLDSA65 1" && [ $(wc -l < $PQ/m.mldsa) = 2 ] && pq_verify $PQ/m $PQ/m.mldsa $PQ/site.pem && ! pq_verify $PQ/m $PQ/m.mldsa $PQ/stranger.pem &&
+  pq_verify $PQ/m $PQ/m.mldsa $PQ/stranger.pem $PQ/site.pem && pq_key_ok $PQ/site.pem && ! pq_key_ok $PQ/ed.pem && echo more >> $PQ/m && ! pq_verify $PQ/m $PQ/m.mldsa $PQ/site.pem'
+ok "ML-DSA: a signature made by Windows (CNG, the manager) verifies with the OpenSSL of the device, its key reads as ML-DSA-65" 'X=/src/tests/fixtures/mldsa; pq_key_ok $X/windows-cng-test-only.pem &&
+  pq_verify $X/windows-cng-message $X/windows-cng-message.mldsa $X/windows-cng-test-only.pem &&
+  [ "$(pq_fingerprint $X/windows-cng-test-only.pem)" = 31F60BB46E8A01132ACEAE28B75C07C821AF5C3DFE5D1376D21F2C331D48628C ] &&
+  ! pq_verify $X/windows-cng-message $X/windows-cng-message.mldsa $PQ/site.pem'
+ok "ML-DSA: a .mldsa without its header line, or cut short, is not good" 'echo data > $PQ/m && pqs $PQ/site.key $PQ/m && sed -n 2p $PQ/m.mldsa > $PQ/m.b && ! pq_verify $PQ/m $PQ/m.b $PQ/site.pem &&
+  { echo "OTR-MLDSA65 1"; sed -n 2p $PQ/m.mldsa | cut -c5-; } > $PQ/m.c && ! pq_verify $PQ/m $PQ/m.c $PQ/site.pem && { echo "OTR-MLDSA65 2"; sed -n 2p $PQ/m.mldsa; } > $PQ/m.d &&
+  ! pq_verify $PQ/m $PQ/m.d $PQ/site.pem'
+ok "SIGN_PQ auto or required, never off" 'printf "SIGN_PQ=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=required" && printf "SIGN_PQ=off\n" > "$T" &&
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=auto" && sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SIGN_PQ'
 # the fleet of today: no post-quantum key on the device
 pqclean; release 0.6.0 s@example.invalid /tmp/share/updates; printf 'OTR-MLDSA65 1\ngarbage\n' > /tmp/share/updates/LATEST.txt.mldsa; $OTR/auto-update.sh check /tmp/share
 ok "no post-quantum key on the device (the devices of today): as before, a .mldsa is not even read" 'grep -q "^found 0.6.0 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ] && [ -z "$(pq_required)" ] && [ ! -e $U/LATEST.txt.mldsa ]'
@@ -208,14 +231,19 @@ pqclean; printf 'SIGN_PQ=required\n' >> $OTR_CONF; $OTR/auto-update.sh check /tm
 ok "SIGN_PQ=required on a device without a post-quantum key: nothing taken, said" 'grep -q "^IGNORED: LATEST.txt (share): SIGN_PQ=required but this device has no post-quantum key" $U/status && [ ! -d $U/pkg-0.6.0 ]'
 sed -i '/^SIGN_PQ=/d' $OTR_CONF
 # the post-quantum site key, sent by the manager over SSH (site-key.sh install-pq)
-ok "site-key.sh install-pq: an ML-DSA-65 public key installed, shown, logged" '[ "$($OTR/site-key.sh show-pq)" = none ] && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "^OK-PQ=" && [ "$($OTR/site-key.sh show-pq)" = "$(openssl pkey -pubin -in $PQ/site.pem -outform DER | sha256sum | cut -c1-64 | tr a-f A-F)" ] && grep -q "post-quantum site key of the updates: $($OTR/site-key.sh show-pq) (was none)" $OTR_EVENTS && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "already in place"'
-ok "site-key.sh install-pq: a private key, an Ed25519 key or garbage refused, the key in place stays" '! $OTR/site-key.sh install-pq < $PQ/stranger.key >/dev/null && ! $OTR/site-key.sh install-pq < $PQ/ed.pem >/dev/null && ! echo garbage | $OTR/site-key.sh install-pq >/dev/null && [ "$($OTR/site-key.sh show-pq)" = "$(pq_fingerprint $PQ/site.pem)" ]'
+ok "site-key.sh install-pq: an ML-DSA-65 public key installed, shown, logged" '[ "$($OTR/site-key.sh show-pq)" = none ] && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "^OK-PQ=" &&
+  [ "$($OTR/site-key.sh show-pq)" = "$(openssl pkey -pubin -in $PQ/site.pem -outform DER | sha256sum | cut -c1-64 | tr a-f A-F)" ] &&
+  grep -q "post-quantum site key of the updates: $($OTR/site-key.sh show-pq) (was none)" $OTR_EVENTS && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "already in place"'
+ok "site-key.sh install-pq: a private key, an Ed25519 key or garbage refused, the key in place stays" '! $OTR/site-key.sh install-pq < $PQ/stranger.key >/dev/null &&
+  ! $OTR/site-key.sh install-pq < $PQ/ed.pem >/dev/null && ! echo garbage | $OTR/site-key.sh install-pq >/dev/null && [ "$($OTR/site-key.sh show-pq)" = "$(pq_fingerprint $PQ/site.pem)" ]'
 pqclean; release 0.6.1 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share, with the post-quantum site key, no .mldsa ever seen: still taken (SIGN_PQ=auto)" 'grep -q "^found 0.6.1 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ]'
 pqclean; release 0.6.2 s@example.invalid /tmp/share/updates; pqs $PQ/stranger.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
-ok "share: a .mldsa of another key is refused like a bad .sig" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.2 ] && grep -q "update from share refused: its post-quantum signature" $OTR_EVENTS'
+ok "share: a .mldsa of another key is refused like a bad .sig" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.2 ] &&
+  grep -q "update from share refused: its post-quantum signature" $OTR_EVENTS'
 pqclean; pqs $PQ/site.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
-ok "share: a good .mldsa of the site key taken, and from then on required on this channel" 'grep -q "^found 0.6.2 (share)" $U/status && [ -f $OTR_LIB/pq-required.share ] && grep -q "post-quantum signature (share): a good one found, required from now on" $OTR_EVENTS && [ "$(pq_required)" = share ]'
+ok "share: a good .mldsa of the site key taken, and from then on required on this channel" 'grep -q "^found 0.6.2 (share)" $U/status && [ -f $OTR_LIB/pq-required.share ] &&
+  grep -q "post-quantum signature (share): a good one found, required from now on" $OTR_EVENTS && [ "$(pq_required)" = share ]'
 cp /tmp/share/updates/LATEST.txt.mldsa $PQ/old.mldsa; pqclean; release 0.6.3 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share: the .mldsa taken away (back to the OpenPGP signature alone): refused" 'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature (.mldsa), and this device has had good ones" $U/status && [ ! -d $U/pkg-0.6.3 ]'
 cp $PQ/old.mldsa /tmp/share/updates/LATEST.txt.mldsa; pqclean; $OTR/auto-update.sh check /tmp/share
@@ -235,21 +263,28 @@ ok "github: a .mldsa of the site key is not the project one: refused" 'grep -q "
 pqclean; pqs $PQ/project.key /tmp/otr-release/LATEST.txt; gh
 ok "github: a good .mldsa of the project key taken, required from now on" 'grep -q "^found 0.7.0 (github)" $U/status && [ -f $OTR_LIB/pq-required.github ]'
 $OTR/report.sh >/dev/null 2>&1
-ok "the status file: the post-quantum keys, where a post-quantum signature is required, SIGN_PQ" 'grep -qx "SITE_KEY_PQ=$(pq_fingerprint $PQ/site.pem)" /run/openthinrdp-status.txt && grep -qx "PROJECT_KEY_PQ=$(pq_fingerprint $PQ/project.pem)" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=github share" /run/openthinrdp-status.txt && grep -qx "CFG_SIGN_PQ=auto" /run/openthinrdp-status.txt'
+ok "the status file: the post-quantum keys, where a post-quantum signature is required, SIGN_PQ" 'grep -qx "SITE_KEY_PQ=$(pq_fingerprint $PQ/site.pem)" /run/openthinrdp-status.txt &&
+  grep -qx "PROJECT_KEY_PQ=$(pq_fingerprint $PQ/project.pem)" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=github share" /run/openthinrdp-status.txt &&
+  grep -qx "CFG_SIGN_PQ=auto" /run/openthinrdp-status.txt'
 rm -f $OTR_PQ_PROJECT $OTR_PQ_SITE; pqclean; release 0.7.1 p@example.invalid /tmp/otr-release; gh
 ok "a device whose post-quantum keys are gone works on OpenPGP alone again (nothing to check with)" 'grep -q "^found 0.7.1 (github)" $U/status'
 rm -f $OTR_LIB/pq-required.*; pqclean; rm -rf /tmp/otr-release /tmp/r; $OTR/report.sh >/dev/null 2>&1
 ok "the status file without post-quantum keys: none" 'grep -qx "SITE_KEY_PQ=none" /run/openthinrdp-status.txt && grep -qx "PROJECT_KEY_PQ=none" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=" /run/openthinrdp-status.txt'
 # the user of the device asked before the remote screen (REMOTE_CONSENT=ask): no yes = nothing starts
-ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=off"'
-ok "remote screen: with REMOTE_CONSENT=ask the question comes before x11vnc, and anything but a yes is ERROR=REFUSED" 'a=$(grep -n "cfg REMOTE_CONSENT)\" = ask" $OTR/remote-screen.sh | cut -d: -f1); b=$(grep -n "systemd-run --unit=\$U" $OTR/remote-screen.sh | cut -d: -f1); [ -n "$a" ] && [ "$a" -lt "$b" ] && grep -q "ui.py\" ask " $OTR/remote-screen.sh && grep -q "\[ \$a = 0 \] || {.*ERROR=REFUSED\"; exit 8; }" $OTR/remote-screen.sh'
-ok "ui.py: the question at the top (ask) compiles, a popup above the session, no keyboard focus" 'python3 -m py_compile $OTR/ui.py && grep -q "^if MODE == .ask.:" $OTR/ui.py && sed -n "/^if MODE == .ask.:/,/sys.exit(code)/p" $OTR/ui.py | grep -q "WindowType.POPUP" && sed -n "/^if MODE == .ask.:/,/sys.exit(code)/p" $OTR/ui.py | grep -q "set_can_focus(False)"'
+ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" &&
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=off"'
+ok "remote screen: with REMOTE_CONSENT=ask the question comes before x11vnc, and anything but a yes is ERROR=REFUSED" 'a=$(grep -n "cfg REMOTE_CONSENT)\" = ask" $OTR/remote-screen.sh | cut -d: -f1); b=$(grep -n "systemd-run --unit=\$U" $OTR/remote-screen.sh | cut -d: -f1); [ -n "$a" ] &&
+  [ "$a" -lt "$b" ] && grep -q "ui.py\" ask " $OTR/remote-screen.sh && grep -q "\[ \$a = 0 \] || {.*ERROR=REFUSED\"; exit 8; }" $OTR/remote-screen.sh'
+ok "ui.py: the question at the top (ask) compiles, a popup above the session, no keyboard focus" 'python3 -m py_compile $OTR/ui.py && grep -q "^if MODE == .ask.:" $OTR/ui.py &&
+  sed -n "/^if MODE == .ask.:/,/sys.exit(code)/p" $OTR/ui.py | grep -q "WindowType.POPUP" && sed -n "/^if MODE == .ask.:/,/sys.exit(code)/p" $OTR/ui.py | grep -q "set_can_focus(False)"'
 for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "grep -q '^REMOTE_ASK_T = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_YES = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_NO = ' $OTR/lang/$l.txt"; done
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
-ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=off"'
+ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" &&
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=off"'
 eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ "\$(cat "\$m" 2>\/dev\/null)" = "\$t" \]/p' $OTR/report.sh | sed 's/^    //')"
 printf 'TITLE=signed\n' > /tmp/sc.conf; gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o /tmp/sc.conf.sig /tmp/sc.conf
-ok "signed configuration: a file signed with the site key taken, a changed one or one without signature not" 'SIGNED=1; signed_ok /tmp/sc.conf && { echo "TITLE=evil" >> /tmp/sc.conf; ! signed_ok /tmp/sc.conf; } && { rm -f /tmp/sc.conf.sig; ! signed_ok /tmp/sc.conf; } && { SIGNED=0; signed_ok /tmp/sc.conf; }'
+ok "signed configuration: a file signed with the site key taken, a changed one or one without signature not" 'SIGNED=1; signed_ok /tmp/sc.conf &&
+  { echo "TITLE=evil" >> /tmp/sc.conf; ! signed_ok /tmp/sc.conf; } && { rm -f /tmp/sc.conf.sig; ! signed_ok /tmp/sc.conf; } && { SIGNED=0; signed_ok /tmp/sc.conf; }'
 # --- the signed manifest of the central configuration (config\MANIFEST.conf): the part of report.sh that takes
 # config\, run as it is, one round per call, its state kept in $MT between rounds
 CS=$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^    # the pictures: as the files of config/p' $OTR/report.sh)
@@ -260,11 +295,15 @@ put(){ printf "$2" > $MT/share/$1; rm -f $MT/share/$1.sig; [ "${3-}" = unsigned 
 mkman(){ local s=$1 c=$2 f; shift 2; { echo "# test"; echo FORMAT=1; echo SERIAL=$s; echo CONFIG_SIGNED=$c; for f in "$@"; do echo "FILE $(sha256sum < $MT/share/$f | cut -c1-64) $f"; done; } > $MT/share/config/MANIFEST.conf; sgn $MT/share/config/MANIFEST.conf; }
 cc(){ sed -n "s/^TITLE=//p" $MT/lib/central-$1.conf 2>/dev/null; }
 mtnew; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'; put config/thin1.conf 'TITLE=host1\n'; mkman 100 required config/common.conf config/thin1.conf; mt
-ok "manifest: a valid one is taken, its files taken by their sha256, signing required kept on the device" '[ "$(cc common)" = one ] && [ "$(cc host)" = host1 ] && [ "$(cat $MT/lib/manifest.serial)" = 100 ] && [ -f $MT/lib/manifest.seen ] && [ -f $MT/lib/signed.required ]'
+ok "manifest: a valid one is taken, its files taken by their sha256, signing required kept on the device" '[ "$(cc common)" = one ] && [ "$(cc host)" = host1 ] &&
+  [ "$(cat $MT/lib/manifest.serial)" = 100 ] && [ -f $MT/lib/manifest.seen ] && [ -f $MT/lib/signed.required ]'
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=evil\n'; put config/jobs.conf '0 3 * * * reboot\n'; mt
-ok "manifest: a file with another sha256 than listed (even with its own .sig) and a file not listed are not taken, with the reason" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] && grep -q "config/common.conf is not the file the signed manifest lists (another sha256)" $MT/ev && grep -q "config/jobs.conf is not in the signed manifest" $MT/ev'
+ok "manifest: a file with another sha256 than listed (even with its own .sig) and a file not listed are not taken, with the reason" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] &&
+  grep -q "config/common.conf is not the file the signed manifest lists (another sha256)" $MT/ev && grep -q "config/jobs.conf is not in the signed manifest" $MT/ev'
 mkman 50 required config/common.conf config/thin1.conf config/jobs.conf; mt
-ok "manifest: an older SERIAL is refused, and then nothing of config is taken, the last good copies stay" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] && [ "$(cat $MT/lib/manifest.serial)" = 100 ] && grep -q "manifest of the folder (config.MANIFEST.conf) not taken: older than the one already taken (SERIAL 50 < 100)" $MT/ev && grep -q "signing required and no valid manifest in the folder: nothing taken" $MT/ev'
+ok "manifest: an older SERIAL is refused, and then nothing of config is taken, the last good copies stay" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] &&
+  [ "$(cat $MT/lib/manifest.serial)" = 100 ] && grep -q "manifest of the folder (config.MANIFEST.conf) not taken: older than the one already taken (SERIAL 50 < 100)" $MT/ev &&
+  grep -q "signing required and no valid manifest in the folder: nothing taken" $MT/ev'
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=two\n'; mkman 101 required config/common.conf config/thin1.conf config/jobs.conf; mt
 ok "manifest: a newer one takes what it lists" '[ "$(cc common)" = two ] && [ -f $MT/lib/jobs.conf ] && [ "$(cat $MT/lib/manifest.serial)" = 101 ]'
 rm $MT/share/config/jobs.conf*; mt
@@ -304,7 +343,8 @@ rm -rf $MT
 mtnew; put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'; mt
 ok "no manifest: a signed common.conf saying required makes signing sticky" '[ "$(cc common)" = one ] && [ -f $MT/lib/signed.required ] && [ ! -f $MT/lib/manifest.seen ]'
 put config/common.conf 'TITLE=host1\n'; mt; put config/common.conf 'TITLE=unsigned\n' unsigned; mt
-ok "no manifest: a signed host file put as common.conf no longer turns signing off (an unsigned one after it is still refused)" '[ "$(cc common)" = host1 ] && [ -f $MT/lib/signed.required ] && grep -q "config/common.conf is not signed with the site key" $MT/ev'
+ok "no manifest: a signed host file put as common.conf no longer turns signing off (an unsigned one after it is still refused)" '[ "$(cc common)" = host1 ] && [ -f $MT/lib/signed.required ] &&
+  grep -q "config/common.conf is not signed with the site key" $MT/ev'
 put config/common.conf 'CONFIG_SIGNED=off\nTITLE=off\n'; mt
 ok "no manifest: a common.conf signed with the key of the site saying CONFIG_SIGNED=off turns it off" '[ ! -f $MT/lib/signed.required ] && [ "$(cc common)" = off ] && grep -q "signing turned off by the signed common.conf" $MT/ev'
 put config/common.conf 'TITLE=plain\n' unsigned; put config/jobs.conf '0 3 * * * reboot\n' unsigned; mt
@@ -318,9 +358,11 @@ BM=$(mktemp -d); mkdir -p $BM/config/branding; cp /tmp/otr-b.png $BM/config/bran
 OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM
 ok "branding with a manifest: a picture with another sha256 than listed is refused" '! cmp -s $B/logo.png /tmp/otr-b.png && grep -q "logo of the management folder REJECTED (common): not the file the signed manifest lists" $OTR_EVENTS'
 cp /tmp/otr-a.png $BM/config/branding/logo.png; OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM
-ok "branding with a manifest: the listed picture taken; listed and missing, it stays" 'cmp -s $B/logo.png /tmp/otr-a.png && rm $BM/config/branding/logo.png && OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM && cmp -s $B/logo.png /tmp/otr-a.png'
+ok "branding with a manifest: the listed picture taken; listed and missing, it stays" 'cmp -s $B/logo.png /tmp/otr-a.png && rm $BM/config/branding/logo.png &&
+  OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM && cmp -s $B/logo.png /tmp/otr-a.png'
 { cat /tmp/otr-b.png; echo c; } > $BM/config/branding/logo.png; OTR_CENTRAL_MODE=sig OTR_SIGN_KEY=/nonexistent $OTR/branding.sh sync $BM   # another file: a refusal is said once per file
-ok "branding with signing required and no manifest yet: a picture without its signature is refused (as a settings file), the one in use stays" 'cmp -s $B/logo.png /tmp/otr-a.png && grep -q "logo of the management folder REJECTED (common): not signed with the key of the site" $OTR_EVENTS'
+ok "branding with signing required and no manifest yet: a picture without its signature is refused (as a settings file), the one in use stays" 'cmp -s $B/logo.png /tmp/otr-a.png &&
+  grep -q "logo of the management folder REJECTED (common): not signed with the key of the site" $OTR_EVENTS'
 $OTR/branding.sh sync $BM; rm -rf $BM /tmp/otr-a.png /tmp/otr-b.png
 ok "branding: the picture is checked and used from a copy of root, not read twice from the folder" 'grep -qF "cp \"\$m/\$rel\" \"\$P/\$f.png\"" $OTR/branding.sh && grep -qF "png_ok \"\$src\"" $OTR/branding.sh'
 unset -f mt mtnew sgn put mkman cc
@@ -328,7 +370,8 @@ rm -f /tmp/sc.conf /tmp/sc.conf.sig
 # major updates: LATEST.txt names the newest one (major=); crossing it needs UPDATE_MAJOR, written by the manager
 ok "UPDATE_MAJOR a version or empty" 'check x "UPDATE_MAJOR=0.4.1" && check x "UPDATE_MAJOR=" && ! check x "UPDATE_MAJOR=0.4 1!"'
 echo 0.4.0 > $OTR/VERSION; release 0.4.2 p@example.invalid /tmp/share/updates 0.4.1; $OTR/auto-update.sh check /tmp/share
-ok "major update, managed: crossing it without UPDATE_MAJOR from the manager, not installed (nor unpacked at every check)" 'grep -q "^found 0.4.2 (share): major update (0.4.1), installed once it is released from the manager" $U/status && [ ! -f $U/attempts-0.4.2 ] && [ ! -f /run/openthinrdp-update-offer ] && [ ! -d $U/pkg-0.4.2 ]'
+ok "major update, managed: crossing it without UPDATE_MAJOR from the manager, not installed (nor unpacked at every check)" 'grep -q "^found 0.4.2 (share): major update (0.4.1), installed once it is released from the manager" $U/status &&
+  [ ! -f $U/attempts-0.4.2 ] && [ ! -f /run/openthinrdp-update-offer ] && [ ! -d $U/pkg-0.4.2 ]'
 echo UPDATE_MAJOR=0.4.0 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "major update, managed: an older UPDATE_MAJOR is not enough" 'grep -q "major update (0.4.1), installed once it is released" $U/status && [ ! -f $U/attempts-0.4.2 ]'
 sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; echo UPDATE_MAJOR=0.4.1 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
@@ -344,20 +387,34 @@ if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else 
 rm -f /usr/local/bin/systemd-run /tmp/sdrun.args
 # the update question only without central settings, at every round of the sign-in loop; the sign-in screen drawn again
 # when an offer comes (form_sig: what the screen showing was drawn from, the watcher compares)
-ok "kiosk: the update question only without central settings, at every sign-in round; the form redrawn for an offer" '( kload; mv $OTR_LIB/central-common.conf /tmp/cc.m 2>/dev/null; ! managed && echo x=1 > $OTR_LIB/central-common.conf && managed; r=$?; rm -f $OTR_LIB/central-common.conf; mv /tmp/cc.m $OTR_LIB/central-common.conf 2>/dev/null; [ $r = 0 ] ) && sed -n "/^start_update_check(){/,/^}/p" $KSH | grep -q "^  managed || \[ \"\$u\" = off \] && return 0" && sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qx "    update_question" && ( kload; rm -f /run/openthinrdp-update-offer; a=$(form_sig); echo "0.9.9 0.4.3" > /run/openthinrdp-update-offer; b=$(form_sig); rm -f /run/openthinrdp-update-offer; [ "$a" != "$b" ] && [ -n "$a" ] )'
+ok "kiosk: the update question only without central settings, at every sign-in round; the form redrawn for an offer" '( kload; mv $OTR_LIB/central-common.conf /tmp/cc.m 2>/dev/null; ! managed &&
+  echo x=1 > $OTR_LIB/central-common.conf && managed; r=$?; rm -f $OTR_LIB/central-common.conf; mv /tmp/cc.m $OTR_LIB/central-common.conf 2>/dev/null; [ $r = 0 ] ) &&
+  sed -n "/^start_update_check(){/,/^}/p" $KSH | grep -q "^  managed || \[ \"\$u\" = off \] && return 0" && sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qx "    update_question" &&
+  ( kload; rm -f /run/openthinrdp-update-offer; a=$(form_sig); echo "0.9.9 0.4.3" > /run/openthinrdp-update-offer; b=$(form_sig); rm -f /run/openthinrdp-update-offer; [ "$a" != "$b" ] && [ -n "$a" ] )'
 
 # --- packages by architecture (lib/common.sh): the package list and the .deb files of an update package
 PL=/src/image/lb/packages.list
-ok "package list on amd64: GRUB, shim and the Intel driver, nothing of the Raspberry Pi" 'pkg_list amd64 $PL | grep -qx grub-efi-amd64-signed && pkg_list amd64 $PL | grep -qx shim-signed && pkg_list amd64 $PL | grep -qx intel-media-va-driver && ! pkg_list amd64 $PL | grep -qx raspi-firmware && ! pkg_list amd64 $PL | grep -q "^#"'
-ok "package list on arm64: the Pi firmware and kernel, nothing of the PC" 'pkg_list arm64 $PL | grep -qx raspi-firmware && pkg_list arm64 $PL | grep -qx linux-image-arm64 && ! pkg_list arm64 $PL | grep -qE "^(grub|shim|intel-|firmware-intel|firmware-sof)"'
+ok "package list on amd64: GRUB, shim and the Intel driver, nothing of the Raspberry Pi" 'pkg_list amd64 $PL | grep -qx grub-efi-amd64-signed && pkg_list amd64 $PL | grep -qx shim-signed &&
+  pkg_list amd64 $PL | grep -qx intel-media-va-driver && ! pkg_list amd64 $PL | grep -qx raspi-firmware && ! pkg_list amd64 $PL | grep -q "^#"'
+ok "package list on arm64: the Pi firmware and kernel, nothing of the PC" 'pkg_list arm64 $PL | grep -qx raspi-firmware && pkg_list arm64 $PL | grep -qx linux-image-arm64 &&
+  ! pkg_list arm64 $PL | grep -qE "^(grub|shim|intel-|firmware-intel|firmware-sof)"'
 ok "package list: what is not tied to an architecture is in both" '( for a in amd64 arm64; do pkg_list $a $PL | grep -qx xserver-xorg && pkg_list $a $PL | grep -qx openssh-server && pkg_list $a $PL | grep -qx firmware-realtek || exit 1; done )'
-ok "package list: #nif, and #if with more architectures" 'printf "a\n#if ARCHITECTURES arm64 armhf\nb\n#endif\n#nif ARCHITECTURES arm64\nc\n#endif\nd\n" > /tmp/pl && [ "$(pkg_list armhf /tmp/pl | tr "\n" " ")" = "a b c d " ] && [ "$(pkg_list arm64 /tmp/pl | tr "\n" " ")" = "a b d " ] && [ "$(pkg_list amd64 /tmp/pl | tr "\n" " ")" = "a c d " ]'
+ok "package list: #nif, and #if with more architectures" 'printf "a\n#if ARCHITECTURES arm64 armhf\nb\n#endif\n#nif ARCHITECTURES arm64\nc\n#endif\nd\n" > /tmp/pl &&
+  [ "$(pkg_list armhf /tmp/pl | tr "\n" " ")" = "a b c d " ] && [ "$(pkg_list arm64 /tmp/pl | tr "\n" " ")" = "a b d " ] && [ "$(pkg_list amd64 /tmp/pl | tr "\n" " ")" = "a c d " ]'
 PD=/tmp/pd; rm -rf $PD; mkdir -p $PD/debs/amd64 $PD/debs/arm64
 darch 1 all $PD/debs/x_all.deb; darch 1 amd64 $PD/debs/site_amd64.deb; darch 1 amd64 $PD/debs/amd64/f_amd64.deb; darch 1 arm64 $PD/debs/arm64/f_arm64.deb
 ok "debs of an update package on amd64: its own and the ones for all" '[ "$(OTR_ARCH=amd64 pkg_debs $PD | xargs -n1 basename | sort | tr "\n" " ")" = "f_amd64.deb site_amd64.deb x_all.deb " ]'
 ok "debs of an update package on arm64: never an amd64 one" '[ "$(OTR_ARCH=arm64 pkg_debs $PD | xargs -n1 basename | sort | tr "\n" " ")" = "f_arm64.deb x_all.deb " ]'
-ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images and every update, x11-xserver-utils is not in the image" '! grep -qx "x11-xserver-utils" /src/image/lb/packages.list && grep -q "x11-tools/build-deb.sh" /src/image/build.sh && grep -q "ARCH=arm64 \"\$HERE/x11-tools/build-deb.sh\"" /src/image/build-rpi.sh && grep -qx "echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot" /src/image/lb/inside.sh && grep -q "out/x11-tools/.*-arm64/\*.deb" /src/image/rpi/customize.sh && grep -q "for x in \$FRDP \$X11T; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$ORPH\"" /src/management/publish/install.sh && grep -q "^Conflicts: x11-xserver-utils" /src/image/x11-tools/inside-deb.sh'
+ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images and every update, x11-xserver-utils is not in the image" '! grep -qx "x11-xserver-utils" /src/image/lb/packages.list &&
+  grep -q "x11-tools/build-deb.sh" /src/image/build.sh && grep -q "ARCH=arm64 \"\$HERE/x11-tools/build-deb.sh\"" /src/image/build-rpi.sh &&
+  grep -qx "echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot" /src/image/lb/inside.sh && grep -q "out/x11-tools/.*-arm64/\*.deb" /src/image/rpi/customize.sh &&
+  grep -q "for x in \$FRDP \$X11T; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$ORPH\"" /src/management/publish/install.sh &&
+  grep -q "^Conflicts: x11-xserver-utils" /src/image/x11-tools/inside-deb.sh'
 SL=$( . /src/image/common.sh; dpkg_slim zh_CN.UTF-8 )
-ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] && grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" && grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" && grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" && grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/lb/inside.sh && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/rpi/inside.sh && [ "$(grep -l "^get()\|^rgb()" -r /src/image)" = /src/image/common.sh ]'
-ok "install.sh takes the package list and the .deb files by architecture" 'grep -q "pkg_list \"\$ARCH\" packages.list" /src/management/publish/install.sh && grep -q "DEBS=\$(pkg_debs .)" /src/management/publish/install.sh && bash -n /src/management/publish/install.sh'
+ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
+  grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" && grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" && grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
+  grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/lb/inside.sh && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/rpi/inside.sh &&
+  [ "$(grep -l "^get()\|^rgb()" -r /src/image)" = /src/image/common.sh ]'
+ok "install.sh takes the package list and the .deb files by architecture" 'grep -q "pkg_list \"\$ARCH\" packages.list" /src/management/publish/install.sh &&
+  grep -q "DEBS=\$(pkg_debs .)" /src/management/publish/install.sh && bash -n /src/management/publish/install.sh'
 rm -rf $PD /tmp/pl

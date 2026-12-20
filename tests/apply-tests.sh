@@ -40,14 +40,17 @@ cp -a "$OTR_CONF" "$AS/conf.keep" 2>/dev/null; cp -a "$OTR_ETC/authorized_keys" 
 printf 'SSH=on\nREPORT_INTERVAL=5\nUSB_MODE=all\n' > "$OTR_CONF"
 echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDummyKeyForTheTestOnlyxxxxxxxxxxxxxxxxxxxxx test" > "$OTR_ETC/authorized_keys"
 : > "$AL"; apply_run boot; cp "$AL" "$AS/run1"
-ok "apply.sh boot (first run): the system is brought to the settings: SSH enabled and started, the udev rules written and loaded, the report interval in a drop-in" 'grep -qx "systemctl enable ssh" "$AS/run1" && grep -qx "systemctl start --no-block ssh" "$AS/run1" && grep -q "^udevadm control --reload" "$AS/run1" && grep -qx "OnUnitActiveSec=5min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf && [ -s /etc/udev/rules.d/71-openthinrdp-usb-whole.rules ]'
+ok "apply.sh boot (first run): the system is brought to the settings: SSH enabled and started, the udev rules written and loaded, the report interval in a drop-in" 'grep -qx "systemctl enable ssh" "$AS/run1" &&
+  grep -qx "systemctl start --no-block ssh" "$AS/run1" && grep -q "^udevadm control --reload" "$AS/run1" &&
+  grep -qx "OnUnitActiveSec=5min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf && [ -s /etc/udev/rules.d/71-openthinrdp-usb-whole.rules ]'
 sleep 1.1; touch "$AS/marker"; sleep 1.1
 : > "$AL"; apply_run boot; cp "$AL" "$AS/run2"
 ok "apply.sh boot (second run, same settings): no enable, disable, start, stop, restart or daemon-reload, nothing else run" '! grep -vE "$AQ" "$AS/run2" | grep -q .'
 ok "apply.sh boot (second run, same settings): not one file of /etc rewritten" '[ -z "$(find /etc -xdev -type f -newer "$AS/marker" 2>/dev/null)" ]'
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' > "$OTR_CONF"
 : > "$AL"; apply_run boot; cp "$AL" "$AS/run3"
-ok "apply.sh boot: one setting changed (REPORT_INTERVAL) gives exactly one daemon-reload, the new interval, and nothing else is run" '[ "$(grep -c "^systemctl daemon-reload" "$AS/run3")" = 1 ] && grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf && ! grep -vE "$AQ|^systemctl daemon-reload" "$AS/run3" | grep -q .'
+ok "apply.sh boot: one setting changed (REPORT_INTERVAL) gives exactly one daemon-reload, the new interval, and nothing else is run" '[ "$(grep -c "^systemctl daemon-reload" "$AS/run3")" = 1 ] &&
+  grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf && ! grep -vE "$AQ|^systemctl daemon-reload" "$AS/run3" | grep -q .'
 # /etc/network/interfaces is written whole or not at all: when the copy next to it cannot be made, the file stays as it
 # was, the events say so, and no half copy is left; with it working, the new file is in place
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nNETMODE=static\nIPADDR=192.0.2.5\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1\n' > "$OTR_CONF"
@@ -55,7 +58,8 @@ cp /etc/network/interfaces "$AS/if.before"; : > "$OTR_EVENTS"
 printf '#!/bin/sh\nexit 1\n' > "$AB/install"; chmod +x "$AB/install"
 apply_run boot; cmp -s /etc/network/interfaces "$AS/if.before"; if_same=$?; if_new=$(ls /etc/network/interfaces.new 2>/dev/null); grep -q "interfaces could not be written" "$OTR_EVENTS"; if_said=$?
 rm -f "$AB/install"; apply_run boot
-ok "apply.sh: /etc/network/interfaces written whole or not at all (a failed copy changes nothing and is said, a good one puts the new file in place)" '[ $if_same = 0 ] && [ -z "$if_new" ] && [ $if_said = 0 ] && grep -qx "    address 192.0.2.5" /etc/network/interfaces && [ ! -e /etc/network/interfaces.new ]'
+ok "apply.sh: /etc/network/interfaces written whole or not at all (a failed copy changes nothing and is said, a good one puts the new file in place)" '[ $if_same = 0 ] && [ -z "$if_new" ] &&
+  [ $if_said = 0 ] && grep -qx "    address 192.0.2.5" /etc/network/interfaces && [ ! -e /etc/network/interfaces.new ]'
 # Wi-Fi on with its key not readable (no wpa_supplicant file): the Wi-Fi block of the interfaces file stays, a save must
 # not cut the connection still running; with the Wi-Fi off it goes. wlan0 comes from an ls that adds it to /sys/class/net
 printf '#!/bin/sh\nif [ "$1" = /sys/class/net ]; then /bin/ls /sys/class/net; echo wlan0; else exec /bin/ls "$@"; fi\n' > "$AB/ls"; chmod +x "$AB/ls"
