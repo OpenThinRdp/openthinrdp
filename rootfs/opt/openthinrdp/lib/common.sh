@@ -112,6 +112,11 @@ otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
 # otr_bytes TEXT: its length in bytes. ${#x} counts characters in the UTF-8 locale of the image, and the limits of the Wi-Fi
 # (a name of 32, a passphrase of 8-63) are bytes.
 otr_bytes(){ local LC_ALL=C; echo ${#1}; }
+# otr_wifi_psk SSID PASSPHRASE: the 64 hex digits of the key, as wpa_passphrase computes it (PBKDF2-HMAC-SHA1, the name as
+# salt, 4096 rounds). The passphrase goes in on standard input: wpa_passphrase takes it as an argument, which any process
+# list would show. Nothing on the output when it fails.
+otr_wifi_psk(){ printf '%s' "$2" | python3 -c 'import hashlib, os, sys
+sys.stdout.write(hashlib.pbkdf2_hmac("sha1", sys.stdin.buffer.read(), os.fsencode(sys.argv[1]), 4096, 32).hex())' "$1" 2>/dev/null; }
 
 # cfg KEY: value of a setting. The first file that defines the key wins (device, then site, then defaults),
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,

@@ -524,6 +524,17 @@ ok "Wi-Fi back to a password: the key must be given again" '! check x "$(printf 
 printf 'WIFI_SECURITY=psk\nWIFI_PSK=password123\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "Wi-Fi personal: the file exactly as before" '[ "$(cat $W)" = "$(printf "ctrl_interface=/run/wpa_supplicant\ncountry=IT\nnetwork={\n\tssid=\"Corp\"\n\tpsk=%s\n\tkey_mgmt=WPA-PSK\n\tieee80211w=1\n}" "$(wpa_passphrase Corp password123 |
   sed -n "s/^[[:space:]]*psk=//p")")" ]'
+# the key of the passphrase is made without wpa_passphrase, which takes the passphrase as an argument (any process list
+# shows it): a stand-in on the PATH marks every call, and the keys must be the ones wpa_passphrase gives
+WPAREAL=$(command -v wpa_passphrase); mkdir -p /tmp/wpastub; printf '#!/bin/bash\ntouch /tmp/wpastub/called\n' > /tmp/wpastub/wpa_passphrase; chmod 755 /tmp/wpastub/wpa_passphrase
+PSKCASES=("Corp|password123" "$(printf 'Caf\xc3\xa9 Bar')|$(printf 'p\xc3\xa4\xc3\x9f\xc3\xb6rd-12345')" "a b|it's a \"pass\" \$x\\ 1" "N|$(printf 'x%.0s' $(seq 1 63))" "$(printf 's%.0s' $(seq 1 32))|12345678")
+ok "Wi-Fi key from a passphrase: the same as wpa_passphrase's (names and passphrases with accents, spaces, quotes, 63 bytes)" '( for c in "${PSKCASES[@]}"; do
+  [ "$(LC_ALL=C.UTF-8 otr_wifi_psk "${c%%|*}" "${c#*|}")" = "$(LC_ALL=C.UTF-8 $WPAREAL "${c%%|*}" "${c#*|}" | sed -n "s/^[[:space:]]*psk=//p")" ] || exit 1; done )'
+rm -f /tmp/wpastub/called; printf 'WIFI_SECURITY=psk\nWIFI_PSK=p\xc3\xa4ssword-123\n' > "$T"; PATH=/tmp/wpastub:$PATH LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" >/dev/null 2>&1
+ok "Wi-Fi passphrase saved: its key is the one wpa_passphrase gives, and wpa_passphrase is never called" '[ ! -e /tmp/wpastub/called ] &&
+  grep -qx "	psk=$(LC_ALL=C.UTF-8 $WPAREAL Corp "$(printf "p\xc3\xa4ssword-123")" | sed -n "s/^[[:space:]]*psk=//p")" $W'
+ok "no script runs wpa_passphrase any more (it would show the passphrase in a process list)" '! grep -rhE "^[^#]*\bwpa_passphrase\b" $OTR/*.sh $OTR/lib/*.sh'
+rm -rf /tmp/wpastub; printf 'WIFI_SECURITY=psk\nWIFI_PSK=password123\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 # central settings: the password applied once, compared by hash; a Wi-Fi key left there does not loop on enterprise
 printf 'EAP_PASSWORD=Central-Eap1\r\nWIFI_SECURITY=peap\r\nWIFI_PSK=password123\r\n' > $OTR_LIB/central-common.conf; : > $OTR_EVENTS
 $OTR/central-apply.sh; $OTR/central-apply.sh

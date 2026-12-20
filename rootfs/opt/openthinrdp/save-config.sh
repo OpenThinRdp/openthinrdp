@@ -311,7 +311,7 @@ V[WIFI_COUNTRY]=$(get WIFI_COUNTRY | tr 'a-z' 'A-Z'); [[ ${V[WIFI_COUNTRY]} =~ ^
 WPIN=$(kv WIFI_PSK "$F"); WHEX=""
 if [ -n "$WPIN" ]; then
   if [[ $WPIN =~ ^[0-9a-fA-F]{64}$ ]]; then WHEX=$(low "$WPIN")
-  elif [ $(otr_bytes "$WPIN") -ge 8 ] && [ $(otr_bytes "$WPIN") -le 63 ]; then WHEX=$(wpa_passphrase "${V[WIFI_SSID]}" "$WPIN" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
+  elif [ $(otr_bytes "$WPIN") -ge 8 ] && [ $(otr_bytes "$WPIN") -le 63 ]; then WHEX=$(otr_wifi_psk "${V[WIFI_SSID]}" "$WPIN")
   else err "WIFI_PSK" "$L_BAD_WIFIPSK"; fi
   [ -n "${V[WIFI_SSID]}" ] || err "WIFI_PSK WIFI_SSID" "$L_BAD_WIFINOSSID"
 fi
@@ -341,7 +341,7 @@ for n in 2 3 4; do
   p=$(sed -n "s/^WIFI_PSK_$n=//p" "$F" | head -1 | tr -d '\r')
   if [ -n "$p" ]; then
     if [[ $p =~ ^[0-9a-fA-F]{64}$ ]]; then WIFI_NEWKEY[$n]=$(low "$p")
-    elif [ $(otr_bytes "$p") -ge 8 ] && [ $(otr_bytes "$p") -le 63 ]; then WIFI_NEWKEY[$n]=$(wpa_passphrase "$s" "$p" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
+    elif [ $(otr_bytes "$p") -ge 8 ] && [ $(otr_bytes "$p") -le 63 ]; then WIFI_NEWKEY[$n]=$(otr_wifi_psk "$s" "$p")
     else err "WIFI_PSK_$n" "$L_BAD_WIFIPSK"; fi
     [ -n "$s" ] || err "WIFI_PSK_$n WIFI_SSID_$n" "$L_BAD_WIFINOSSID"
   fi

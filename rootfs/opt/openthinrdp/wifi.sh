@@ -75,12 +75,12 @@ case "$1" in
     echo "step stop"
     ifdown --force "$WL" >/dev/null 2>&1; pkill -f "wpa_supplicant.*-i *$WL( |$)" 2>/dev/null; sleep 1
     ip link set "$WL" up 2>/dev/null
-    # the network for the try: its name in hex (any character is safe), the key as wpa_passphrase computes it.
+    # the network for the try: its name in hex (any character is safe), the key as wpa_passphrase computes it (otr_wifi_psk).
     # od -v: without it od folds the repeated lines into "*", and a 32-byte name whose two halves are equal
     # became 33 characters with a "*" in them (the supplicant refused the file, the page timed out).
     hex=$(printf '%s' "$SSID" | od -An -v -tx1 | tr -d ' \n')
     if [[ $PSK =~ ^[0-9a-fA-F]{64}$ ]]; then key=$(printf '%s' "$PSK" | tr 'A-F' 'a-f')
-    else key=$(wpa_passphrase "$SSID" "$PSK" 2>/dev/null | sed -n 's/^[[:space:]]*psk=\([0-9a-f]\{64\}\)$/\1/p'); fi
+    else key=$(otr_wifi_psk "$SSID" "$PSK"); fi
     [ -n "$key" ] || { echo "result invalid"; rm -rf "$T"; [ "$was_on" = on ] && up; exit 0; }
     ( umask 077; printf 'ctrl_interface=%s/ctrl\ncountry=%s\nnetwork={\n  ssid=%s\n  scan_ssid=1\n  psk=%s\n}\n' "$T" "$(cfg WIFI_COUNTRY)" "$hex" "$key" > "$T/conf" )
     [ -n "$(cfg WIFI_COUNTRY)" ] || sed -i '/^country=$/d' "$T/conf"
