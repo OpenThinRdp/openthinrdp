@@ -108,9 +108,12 @@ E=""; HEAL=""; WKEYLOST=""
 changed(){ has "$1" && [ "$(get "$1")" != "$(cur "$1")" ]; }
 # a key the management folder sets (a line of central-*.conf): never healed, see err()
 central_key(){ grep -qE "^[[:space:]]*$1[[:space:]]*=" "$OTR_LIB"/central-*.conf 2>/dev/null; }
-err(){ local k
+err(){ local k c=1
   if [ -n "$HEALOK" ] && [ -z "${OTR_HEALING+x}" ]; then
-    for k in $1; do { changed "$k" || central_key "$k"; } && { E+="- $2"$'\n'; return; }; done
+    for k in $1; do changed "$k" && { E+="- $2"$'\n'; return; }; central_key "$k" || c=""; done
+    # a value the management folder sets is not the person's at the device to mend, nor the default's to replace: it is
+    # left as it is and saved as it was (the folder is told by central-apply.sh, which refuses it: "REJECTED" event)
+    [ -n "$c" ] && return
     HEAL+=" $1"; return
   fi
   # a real newline, printed with %s below: with \n and printf %b a backslash in a refused value (\c) cut every message
