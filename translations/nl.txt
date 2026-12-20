@@ -3374,6 +3374,9 @@ GuardPqGone = Deze pc heeft deze manager eerder geopend met zijn post-quantum ha
   | 
   | De manager start niet. Zet de bestanden van de nieuwste release-zip terug (GitHub-releases). Als teruggaan naar een oudere versie de bedoeling is, verwijder dan:
   | {0}
+GuardNoKey = De sleutel van het project ({0}) staat niet naast de manager, dus de bestanden kunnen niet worden gecontroleerd.
+  | 
+  | De manager start niet. Zet de bestanden van de release-zip terug (GitHub-releases).
 LauncherNotFound = De manager is niet gevonden: {0}.
 LauncherCoreUnreadable = De manager kan niet worden gelezen: {0}
 LauncherOldCore = Deze manager is van vóór 1.3.0: start hem met de launcher van zijn eigen release.

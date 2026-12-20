@@ -3374,6 +3374,9 @@ GuardPqGone = This PC opened this manager before with its post-quantum signature
   | 
   | The manager does not start. Put the files of the latest release zip back (GitHub releases). If going back to an older version is wanted, delete:
   | {0}
+GuardNoKey = The key of the project ({0}) is not next to the manager, so its files cannot be checked.
+  | 
+  | The manager does not start. Put the files of the release zip back (GitHub releases).
 LauncherNotFound = The manager was not found: {0}.
 LauncherCoreUnreadable = The manager cannot be read: {0}
 LauncherOldCore = This manager is of before 1.3.0: start it with the launcher of its own release.

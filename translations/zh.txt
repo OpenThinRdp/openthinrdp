@@ -3374,6 +3374,9 @@ GuardPqGone = 这台电脑之前打开此管理器时带有后量子签名（MAN
   | 
   | 管理器不会启动。请放回最新发布版本 zip 中的文件（GitHub releases）。如果确实要回到旧版本，请删除：
   | {0}
+GuardNoKey = 项目密钥（{0}）不在管理器旁边，因此无法检查其文件。
+  | 
+  | 管理器不会启动。请放回发布版本 zip 中的文件（GitHub releases）。
 LauncherNotFound = 找不到管理器：{0}。
 LauncherCoreUnreadable = 无法读取管理器：{0}
 LauncherOldCore = 此管理器早于 1.3.0：请用它自己版本的启动程序来启动。

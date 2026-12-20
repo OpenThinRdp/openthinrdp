@@ -3374,6 +3374,9 @@ GuardPqGone = Ce PC a déjà ouvert ce gestionnaire avec sa signature post-quant
   | 
   | Le gestionnaire ne démarre pas. Remettez les fichiers du zip de la dernière version (versions GitHub). Si le retour à une version plus ancienne est voulu, supprimez :
   | {0}
+GuardNoKey = La clé du projet ({0}) n'est pas à côté du gestionnaire : ses fichiers ne peuvent donc pas être vérifiés.
+  | 
+  | Le gestionnaire ne démarre pas. Remettez les fichiers du zip de la version (versions GitHub).
 LauncherNotFound = Le gestionnaire est introuvable : {0}.
 LauncherCoreUnreadable = Le gestionnaire ne peut pas être lu : {0}
 LauncherOldCore = Ce gestionnaire est antérieur à la 1.3.0 : lancez-le avec le lanceur de sa propre version.

@@ -188,6 +188,14 @@ o=$(asK $OTR/save-config.sh $(kf "DISPLAY_ORDER=2,1\n")); r4=$?
 ok "Screens button: off = the PIN again; set by the folder = refused without the PIN, nothing kept for the manager" '[ $r3 != 0 ] && [ "$(cfg DISPLAY_PRIMARY)" = 2 ] && [ $r4 != 0 ] &&
   [ "$(cfg DISPLAY_ORDER)" = 1,2 ] && [ ! -e $OTR_LIB/local-pending.conf ]'
 rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf $OTR_LIB/central-managed $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE; : > $OTR_SITE; : > $OTR_CONF
+# a PIN set by the folder: applied once, kept apart from the settings (root's only), the same at every later run (never
+# taken for a change and applied again and again)
+P="pbkdf2-sha256:600000:$(printf 'a%.0s' {1..32}):$(printf 'b%.0s' {1..64})"
+printf 'TITLE=Pin\nSETTINGS_PIN_SHA256=%s\n' "$P" > $OTR_LIB/central-common.conf; $OTR/central-apply.sh >/dev/null 2>&1
+n1=$(grep -c "central configuration applied" $OTR_EVENTS); $OTR/central-apply.sh >/dev/null 2>&1; n2=$(grep -c "central configuration applied" $OTR_EVENTS)
+ok "central-apply.sh: a PIN of the folder applied once, kept apart from the settings and only for root, the same at the next run" '[ "$(cat $OTR_PIN)" = "$P" ] && [ "$(stat -c %a $OTR_PIN)" = 600 ] &&
+  [ "$(cfg TITLE)" = Pin ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF && [ "$n1" -ge 1 ] && [ "$n1" = "$n2" ]'
+rm -f $OTR_LIB/central-common.conf $OTR_PIN; : > $OTR_CONF
 # the other scripts of the kiosk in sudoers
 ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a minute" 'rm -rf $OTR_LIB/diag; asK $OTR/diag-bundle.sh requested >/dev/null; asK $OTR/diag-bundle.sh device >/dev/null; [ $(ls $OTR_LIB/diag/*-device.tar.gz 2>/dev/null | wc -l) = 1 ] &&
   ! ls $OTR_LIB/diag/*-requested.tar.gz >/dev/null 2>&1'

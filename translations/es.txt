@@ -3374,6 +3374,9 @@ GuardPqGone = Este PC ya abrió este gestor con su firma poscuántica (MANIFEST.
   | 
   | El gestor no se inicia. Vuelve a poner los archivos del zip de la última versión (GitHub releases). Si quieres volver a propósito a una versión anterior, elimina:
   | {0}
+GuardNoKey = La clave del proyecto ({0}) no está junto al gestor, así que sus archivos no se pueden comprobar.
+  | 
+  | El gestor no se inicia. Vuelve a poner los archivos del zip de la versión (GitHub releases).
 LauncherNotFound = No se encontró el gestor: {0}.
 LauncherCoreUnreadable = No se puede leer el gestor: {0}
 LauncherOldCore = Este gestor es anterior a la 1.3.0: ejecútalo con el lanzador de su propia versión.

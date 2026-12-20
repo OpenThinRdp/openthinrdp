@@ -3374,6 +3374,9 @@ GuardPqGone = Questo PC ha già aperto questo gestore con la firma post-quantist
   | 
   | Il gestore non parte. Rimetti i file dallo zip dell'ultima versione (release su GitHub). Se tornare a una versione più vecchia è voluto, cancella:
   | {0}
+GuardNoKey = La chiave del progetto ({0}) non è accanto al gestore, quindi i suoi file non si possono controllare.
+  | 
+  | Il gestore non parte. Rimetti i file dallo zip della versione (release su GitHub).
 LauncherNotFound = Il gestore non è stato trovato: {0}.
 LauncherCoreUnreadable = Il gestore non si può leggere: {0}
 LauncherOldCore = Questo gestore è precedente alla 1.3.0: avvialo con il programma di avvio della sua versione.

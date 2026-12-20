@@ -3374,6 +3374,9 @@ GuardPqGone = Dieser PC hat diesen Manager schon einmal mit seiner Post-Quanten-
   | 
   | Der Manager startet nicht. Stellen Sie die Dateien aus dem Zip des neuesten Releases wieder her (GitHub-Releases). Ist die Rückkehr zu einer älteren Version gewollt, löschen Sie:
   | {0}
+GuardNoKey = Der Schlüssel des Projekts ({0}) liegt nicht neben dem Manager, daher können seine Dateien nicht geprüft werden.
+  | 
+  | Der Manager startet nicht. Stellen Sie die Dateien aus dem Zip des Releases wieder her (GitHub-Releases).
 LauncherNotFound = Der Manager wurde nicht gefunden: {0}.
 LauncherCoreUnreadable = Der Manager kann nicht gelesen werden: {0}
 LauncherOldCore = Dieser Manager ist älter als 1.3.0: starten Sie ihn mit dem Startprogramm seiner eigenen Version.
