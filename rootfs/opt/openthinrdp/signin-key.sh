@@ -148,7 +148,7 @@ case "${1-}" in
     valid_id "$id" && valid_user "$user" && { [ "$kind" = cert ] || [ "$kind" = password ]; } || { echo "usage: enroll ID cert|password USER" >&2; exit 2; }
     tpm_ok || { echo "no TPM 2.0 on this device: no sign-in with a PIN or a badge" >&2; exit 7; }
     foreign_tpm && { echo "the endorsement hierarchy of the TPM has a password set by another system: clear the TPM in the firmware setup" >&2; exit 7; }
-    work; s=$(line); valid_secret "$s" || { echo "the secret must be 4 to 128 printable characters" >&2; exit 2; }
+    work; s=$(line); valid_secret "$s" || { echo "the secret is a PIN of 4 to 12 digits, a badge of 4 to 64 digits and lower case letters, or a badge, a + and a PIN" >&2; exit 2; }
     ( umask 077; auth_of "$s" > "$W/auth" )
     primary || { cat "$W/err" >&2; exit 6; }
     install -d -m 755 "$SD"

@@ -38,6 +38,7 @@ printf 'SIGNIN=pin\nSIGNIN_DESKTOP=station\nDEFAULT_USER=PESA-1\n' > $OTR_CONF
 
 ok "sign-in key: without a TPM 2.0 nothing is enrolled and nothing found (7), status says so" '[ "$($SK status | head -1)" = tpm=no ] &&
   { echo 1234 | $SK enroll p1 password PESA-1 >/dev/null 2>&1; [ $? = 7 ]; } && { echo 1234 | $SK find >/dev/null 2>&1; [ $? = 7 ]; }'
+ok "sign-in key: a secret refused says the rule valid_secret holds (PIN 4-12 digits, badge 4-64 digits and letters, badge+PIN), not another one" 'm=$(echo 12 | skey enroll p1 password u 2>&1); [ "$(echo "$m" | wc -l)" = 1 ] && grep -q "PIN of 4 to 12 digits, a badge of 4 to 64" <<< "$m" && ! grep -q "128" <<< "$m"'
 ok "sign-in key: an id is letters and digits, a user a user name, a secret a PIN, a badge (digits, lower case letters) or badge+PIN" '{ echo 1234 | skey enroll ../x password u >/dev/null 2>&1; [ $? = 2 ]; } &&
   { echo 1234 | skey enroll p1 password "a b" >/dev/null 2>&1; [ $? = 2 ]; } && { printf "123\npw\n" | skey enroll p1 password u >/dev/null 2>&1; [ $? = 2 ]; } &&
   { echo 1234 | skey enroll p1 other u >/dev/null 2>&1; [ $? = 2 ]; } &&
