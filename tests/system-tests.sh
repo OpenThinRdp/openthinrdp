@@ -129,6 +129,11 @@ ok "save-config.sh: the plain SHA-256 is refused on a new save; the salted form 
 printf 'SETTINGS_PIN_SHA256=%s\n' "$(cat $OTR_PIN_SITE)" > "$T"; $OTR/save-config.sh "$T" >/dev/null; r3=$?; e3=$([ -e $OTR_PIN ] && echo yes)
 ok "save-config.sh: the PIN of the site given again drops the one of the device; given empty it clears the PIN for this device" '[ $r3 = 0 ] && [ -z "$e3" ] && [ "$(pinsh 1234)" = ok ] && printf "SETTINGS_PIN_SHA256=\n" > "$T" &&
   $OTR/save-config.sh "$T" >/dev/null && [ -e $OTR_PIN ] && [ ! -s $OTR_PIN ] && [ "$(pinsh anything)" = ok ] && ! otr_pin_isset && ! asK $OTR/save-config.sh $(kf "TITLE=q\nSETTINGS_PIN=x\n") | grep -q "PIN"'
+# a hash in the file of the device from before this version (and an empty line, which cleared the PIN of the site) is moved too
+printf 'SETTINGS_PIN_SHA256=%s\nTITLE=legacy\n' "$PINH" > $OTR_CONF; rm -f $OTR_PIN; otr_pin_migrate; m1=$(cat $OTR_PIN 2>/dev/null)
+printf 'TITLE=legacy\nSETTINGS_PIN_SHA256=\n' > $OTR_CONF; otr_pin_migrate
+ok "PIN: a hash left in the file of the device is moved to the file of root, the line out; an empty line there clears the PIN of the site for this device" '[ "$m1" = "$PINH" ] && grep -qx "TITLE=legacy" $OTR_CONF && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF &&
+  [ "$(stat -c %a:%U $OTR_PIN)" = 600:root ] && [ ! -s $OTR_PIN ] && ! otr_pin_isset && [ -s $OTR_PIN_SITE ]'
 rm -f $OTR_PIN $OTR_PIN_SITE $OTR_LIB/pin-fails; : > $OTR_SITE; : > $OTR_CONF
 # the kiosk checks what is typed through the helper (the PIN dialog of the settings, pin_ok)
 printf '%s' "$P2" > $OTR_PIN
