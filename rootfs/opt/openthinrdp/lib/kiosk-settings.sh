@@ -242,7 +242,7 @@ settings_spec(){
   spec_fld MGMT_SHARE text "$L_F_SHARE" "$share" "" "$L_H_SHARE"
   spec_fld MGMT_USER text "$L_F_MGMTUSER" "$mu" "" "$L_H_MGMTUSER"
   spec_fld MGMT_PASSWORD password "$L_F_MGMTPW" "" "" "$L_H_MGMTPW"
-  spec_act share-test "$L_SHARE_TEST" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN "$L_SHARE_TESTING"
+  spec_act share-test "$L_TestBtn" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN "$L_SHARE_TESTING"
   spec_fld SECURITY_UPDATES choice "$L_F_UPDATES" "$su" "$(spec_chs ONV ONL)" "$L_H_UPDATES"
   spec_fld LANGUAGE choice "$L_F_LANGUAGE" "$ln" "$(spec_chs LNV LNL)" "$L_H_LANGUAGE"
   spec_fld KEYBOARD choice "$L_F_KEYBOARD" "$kb" "$(spec_chs KBV KBL)" "$L_H_KEYBOARD"
