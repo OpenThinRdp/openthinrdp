@@ -421,9 +421,9 @@ rm -rf $PD /tmp/pl
 # one place checks a release index: the signature, the post-quantum one, its fields (lib/update-fetch.sh), for the updater of
 # the device and for the step through 0.4.4 (update-bridge.sh, which runs from its package on a device of before 0.4.3: it takes the
 # library of that package, never the one installed)
-ok "release index: auto-update.sh and update-bridge.sh check it with the same two functions; the bridge sources the library of its own package" '! grep -qE "sig_verify|pq_check|pq_key_ok" $OTR/auto-update.sh $OTR/update-bridge.sh &&
+ok "release index: auto-update.sh and update-bridge.sh check it with the same two functions; the bridge sources the library of its own package" '! cat $OTR/auto-update.sh $OTR/update-bridge.sh | grep -v "^[[:space:]]*#" | grep -qE "sig_verify|pq_check|pq_key_ok" &&
   grep -q "^upd_verify_index get" $OTR/auto-update.sh $OTR/update-bridge.sh && grep -q "upd_index_fields" $OTR/auto-update.sh $OTR/update-bridge.sh &&
-  grep -qxF ". \"\$HERE/lib/update-fetch.sh\"" $OTR/update-bridge.sh && ! grep -q "/opt/openthinrdp/lib\|\$OTR/lib" $OTR/update-bridge.sh &&
+  grep -qxF ". \"\$HERE/lib/update-fetch.sh\"" $OTR/update-bridge.sh && ! grep -v "^[[:space:]]*#" $OTR/update-bridge.sh | grep -q "/opt/openthinrdp/lib\|\$OTR/lib" &&
   grep -q "^HERE=\$(cd \"\$(dirname \"\$0\")\" && pwd)" $OTR/update-bridge.sh && grep -q "bash rootfs/opt/openthinrdp/update-bridge.sh \"\$BRIDGE\"" /src/management/publish/install.sh'
 ui=/tmp/ui.idx; printf 'version=1.2.3\nfile=openthinrdp-update-1.2.3.tar.gz\nsha256=%s\n' "$(printf x | sha256sum | cut -c1-64)" > $ui
 ok "release index fields: version, package and hash read, anything else than a name, a .tar.gz and 64 hex digits refused" '( . $OTR/lib/update-fetch.sh; upd_index_fields $ui && [ "$UPD_V $UPD_F" = "1.2.3 openthinrdp-update-1.2.3.tar.gz" ] && [ ${#UPD_H} = 64 ] &&
