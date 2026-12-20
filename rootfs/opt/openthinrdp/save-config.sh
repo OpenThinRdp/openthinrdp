@@ -88,7 +88,6 @@ hostportok(){ local h=$1 p="" port=""
   { ipok "$h" || ipv6ok "$h" || nameok "$h"; } || return 1
   [ -n "$port" ] || return 0
   [[ $p =~ ^[0-9]{1,5}$ ]] && [ $((10#$p)) -ge 1 ] && [ $((10#$p)) -le 65535 ]; }
-userok(){ [[ $1 =~ ${PAT[user]} ]]; }
 urlok(){ [[ $1 =~ ${PAT[url]} ]]; }
 textok(){ ! [[ $1 =~ ${PAT[badtext]} ]] && [ ${#1} -le 200 ]; }
 # msg MESSAGE: the text of a message the schema names (the key of a text, said as $L_<key>)
