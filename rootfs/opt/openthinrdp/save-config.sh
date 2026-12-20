@@ -97,11 +97,15 @@ msg(){ local v=L_$1; printf '%s' "${!v-}"; }
 # nothing in the dialog could clear it: such keys go to HEAL instead and are saved again with the project default
 # (below), with --heal only. An error on a value changed now stays an error. OTR_HEALING: the second run, where
 # nothing is healed.
+# A key of the management folder is never healed, changed or not (the settings dialog sends it back as it is, with --heal): the
+# central settings stay strict, the value is refused and the manager is told by central-apply.sh.
 E=""; HEAL=""; WKEYLOST=""
 changed(){ has "$1" && [ "$(get "$1")" != "$(cfg "$1" | sed 's/^ *//; s/ *$//')" ]; }
+# a key the management folder sets (a line of central-*.conf): never healed, see err()
+central_key(){ grep -qE "^[[:space:]]*$1[[:space:]]*=" "$OTR_LIB"/central-*.conf 2>/dev/null; }
 err(){ local k
   if [ -n "$HEALOK" ] && [ -z "${OTR_HEALING+x}" ]; then
-    for k in $1; do changed "$k" && { E+="- $2"$'\n'; return; }; done
+    for k in $1; do { changed "$k" || central_key "$k"; } && { E+="- $2"$'\n'; return; }; done
     HEAL+=" $1"; return
   fi
   # a real newline, printed with %s below: with \n and printf %b a backslash in a refused value (\c) cut every message
