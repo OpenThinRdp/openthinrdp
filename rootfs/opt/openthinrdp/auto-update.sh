@@ -164,29 +164,22 @@ fi
 [ $SRC = github ] && { [ $rc = 0 ] || [ $rc = 3 ]; } && echo "$TO $CH" > $W/github-checked
 if [ $rc != 0 ]; then
   echo "no update found ($SRC$([ $SRC = github ] && echo " $REPO$([ $rc = 1 ] && echo ', not reachable')"), $(date '+%d/%m %H:%M'))" > $ST; exit 0; fi
-get "$IDX.sig" $W/LATEST.txt.sig || : > $W/LATEST.txt.sig
-if ! sig_verify $W/LATEST.txt.sig $W/LATEST.txt "${KEYS[@]}"; then
+upd_verify_index get "$IDX" $SRC $W KEYS PQKEYS; VR=$?
+if [ $VR = 1 ]; then
   S=$(md5sum < $W/LATEST.txt | cut -c1-32)
   [ "$(cat $W/bad-signature 2>/dev/null)" = "$S" ] || { ev "update from $SRC with an INVALID signature: ignored"; echo "$S" > $W/bad-signature; }
   echo "IGNORED: invalid signature on LATEST.txt ($SRC)" > $ST; exit 0
 fi
-# the post-quantum signature: fetched only when this device has a key to check it with (none = as before)
+# the post-quantum signature: fetched only when this device has a key to check it with (none = as before), by upd_verify_index
 # (GitHub not answering at all for it: asked again at the next run, not in 3 hours)
-for k in "${PQKEYS[@]}"; do
-  pq_key_ok "$k" || continue
-  get "$IDX.mldsa" $W/LATEST.txt.mldsa; rc=$?; [ $rc = 0 ] || rm -f $W/LATEST.txt.mldsa
-  [ $SRC = github ] && [ $rc = 1 ] && { rm -f $W/github-checked; echo "no update found (github $REPO, not reachable), $(date '+%d/%m %H:%M')" > $ST; exit 0; }
-  break
-done
-if ! pq_check $SRC $W/LATEST.txt "${PQKEYS[@]}"; then
+[ $SRC = github ] && [ "$UPD_PQ_RC" = 1 ] && { rm -f $W/github-checked; echo "no update found (github $REPO, not reachable), $(date '+%d/%m %H:%M')" > $ST; exit 0; }
+if [ $VR = 3 ]; then
   S=$(md5sum < $W/LATEST.txt | cut -c1-32)
   [ "$(cat $W/bad-signature 2>/dev/null)" = "pq $S" ] || { ev "update from $SRC refused: $PQWHY"; echo "pq $S" > $W/bad-signature; }
   echo "IGNORED: LATEST.txt ($SRC): $PQWHY" > $ST; exit 0
 fi
-V=$(kv version $W/LATEST.txt)
-F=$(kv file $W/LATEST.txt)
-H=$(sed -n 's/^sha256=//p' $W/LATEST.txt | tr -d '\r' | head -1)
-{ [[ $V =~ ^[0-9A-Za-z._-]+$ ]] && [[ $F =~ ^[0-9A-Za-z._-]+\.tar\.gz$ ]] && [[ $H =~ ^[0-9a-f]{64}$ ]]; } || { echo "IGNORED: LATEST.txt not valid" > $ST; exit 0; }
+upd_index_fields $W/LATEST.txt || { echo "IGNORED: LATEST.txt not valid" > $ST; exit 0; }
+V=$UPD_V; F=$UPD_F; H=$UPD_H
 [ "$TO" != latest ] && [ "$V" != "$TO" ] && { echo "IGNORED: UPDATE_TO=$TO but the index found is for $V ($SRC)" > $ST; exit 0; }
 PIN=""; [ "$TO" != latest ] && PIN=", UPDATE_TO=$TO"
 [ -n "${SRC_BETA:-}" ] && PIN=", beta"

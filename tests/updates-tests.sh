@@ -418,3 +418,25 @@ ok "images: one dpkg filter for both (image/common.sh), the languages en, it and
 ok "install.sh takes the package list and the .deb files by architecture" 'grep -q "pkg_list \"\$ARCH\" packages.list" /src/management/publish/install.sh &&
   grep -q "DEBS=\$(pkg_debs .)" /src/management/publish/install.sh && bash -n /src/management/publish/install.sh'
 rm -rf $PD /tmp/pl
+# one place checks a release index: the signature, the post-quantum one, its fields (lib/update-fetch.sh), for the updater of
+# the device and for the step through 0.4.4 (update-bridge.sh, which runs from its package on a device of before 0.4.3: it takes the
+# library of that package, never the one installed)
+ok "release index: auto-update.sh and update-bridge.sh check it with the same two functions; the bridge sources the library of its own package" '! grep -qE "sig_verify|pq_check|pq_key_ok" $OTR/auto-update.sh $OTR/update-bridge.sh &&
+  grep -q "^upd_verify_index get" $OTR/auto-update.sh $OTR/update-bridge.sh && grep -q "upd_index_fields" $OTR/auto-update.sh $OTR/update-bridge.sh &&
+  grep -qxF ". \"\$HERE/lib/update-fetch.sh\"" $OTR/update-bridge.sh && ! grep -q "/opt/openthinrdp/lib\|\$OTR/lib" $OTR/update-bridge.sh &&
+  grep -q "^HERE=\$(cd \"\$(dirname \"\$0\")\" && pwd)" $OTR/update-bridge.sh && grep -q "bash rootfs/opt/openthinrdp/update-bridge.sh \"\$BRIDGE\"" /src/management/publish/install.sh'
+ui=/tmp/ui.idx; printf 'version=1.2.3\nfile=openthinrdp-update-1.2.3.tar.gz\nsha256=%s\n' "$(printf x | sha256sum | cut -c1-64)" > $ui
+ok "release index fields: version, package and hash read, anything else than a name, a .tar.gz and 64 hex digits refused" '( . $OTR/lib/update-fetch.sh; upd_index_fields $ui && [ "$UPD_V $UPD_F" = "1.2.3 openthinrdp-update-1.2.3.tar.gz" ] && [ ${#UPD_H} = 64 ] &&
+  ! { sed "s/^version=.*/version=1 2/" $ui > $ui.b; upd_index_fields $ui.b; } && ! { sed "s/^file=.*/file=..\/x.tar.gz/" $ui > $ui.b; upd_index_fields $ui.b; } &&
+  ! { sed "s/^file=.*/file=x.zip/" $ui > $ui.b; upd_index_fields $ui.b; } && ! { sed "s/^sha256=\(.\{63\}\).*/sha256=\1/" $ui > $ui.b; upd_index_fields $ui.b; } && ! upd_index_fields /nonexistent )'
+rm -f $ui $ui.b
+# upd_verify_index with stand-ins for the checks themselves (tested with the real keys above): its order and its answers
+ok "release index: a bad signature ends it before anything post-quantum is fetched (1); a bad post-quantum one is 3; no answer for it is said in UPD_PQ_RC; no key, nothing fetched" '( . $OTR/lib/update-fetch.sh; d=$(mktemp -d); echo x > $d/LATEST.txt; KS=(k1); PS=(p1); GOT=""
+  get(){ GOT+="$1 "; [ "${GETRC:-0}" = 0 ] && echo got > "$2"; return ${GETRC:-0}; }
+  sig_verify(){ [ "${SIGOK:-1}" = 1 ]; }; pq_key_ok(){ [ "${PQKEY:-1}" = 1 ]; }; pq_check(){ PQWHY="no good"; [ "${PQOK:-1}" = 1 ]; }
+  upd_verify_index get versions/1.2.txt github $d KS PS; a=$?; ga=$GOT; GOT=""
+  SIGOK=0 upd_verify_index get LATEST.txt github $d KS PS; b=$?; gb=$GOT; GOT=""
+  PQOK=0 upd_verify_index get LATEST.txt github $d KS PS; c=$?; GOT=""
+  GETRC=1 upd_verify_index get LATEST.txt github $d KS PS; e=$?; erc=$UPD_PQ_RC; GOT=""
+  PQKEY=0 upd_verify_index get LATEST.txt share $d KS PS; f=$?; gf=$GOT; frc=$UPD_PQ_RC; rm -rf $d
+  [ $a = 0 ] && [ "$ga" = "versions/1.2.txt.sig versions/1.2.txt.mldsa " ] && [ $b = 1 ] && [ "$gb" = "LATEST.txt.sig " ] && [ $c = 3 ] && [ $e = 0 ] && [ $erc = 1 ] && [ $f = 0 ] && [ "$gf" = "LATEST.txt.sig " ] && [ $frc = 0 ] )'

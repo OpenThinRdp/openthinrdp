@@ -24,16 +24,12 @@ KEYS=("$OTR/keys/openthinrdp-release.asc" "$HERE/keys/openthinrdp-release.asc")
 PQKEYS=("$OTR_PQ_PROJECT" "$HERE/keys/openthinrdp-release-mldsa.pem")
 get(){ upd_http "$BASE/$1" "$W/$1"; }
 get LATEST.txt || fail "no index for $V on GitHub"
-get LATEST.txt.sig || : > "$W/LATEST.txt.sig"
-sig_verify "$W/LATEST.txt.sig" "$W/LATEST.txt" "${KEYS[@]}" || fail "the signature of LATEST.txt of $V is not good"
-for k in "${PQKEYS[@]}"; do
-  pq_key_ok "$k" || continue
-  get LATEST.txt.mldsa || rm -f "$W/LATEST.txt.mldsa"
-  break
-done
-pq_check github "$W/LATEST.txt" "${PQKEYS[@]}" || fail "LATEST.txt of $V: $PQWHY"
-F=$(kv file "$W/LATEST.txt"); H=$(sed -n 's/^sha256=//p' "$W/LATEST.txt" | tr -d '\r' | head -1)
-{ [ "$(kv version "$W/LATEST.txt")" = "$V" ] && [[ $F =~ ^[0-9A-Za-z._-]+\.tar\.gz$ ]] && [[ $H =~ ^[0-9a-f]{64}$ ]]; } || fail "LATEST.txt of $V is not valid"
+# the signatures and the fields of the index: as auto-update.sh checks any release from GitHub (lib/update-fetch.sh)
+upd_verify_index get LATEST.txt github "$W" KEYS PQKEYS; r=$?
+[ $r != 1 ] || fail "the signature of LATEST.txt of $V is not good"
+[ $r != 3 ] || fail "LATEST.txt of $V: $PQWHY"
+{ upd_index_fields "$W/LATEST.txt" && [ "$UPD_V" = "$V" ]; } || fail "LATEST.txt of $V is not valid"
+F=$UPD_F; H=$UPD_H
 # the package must fit three times over (download, unpacked copy, what it installs), as in auto-update.sh
 disk_room $(( 51200 * 3 )) || fail "$(disk_short $(( 51200 * 3 )))"
 get "$F" || fail "download of $F failed"

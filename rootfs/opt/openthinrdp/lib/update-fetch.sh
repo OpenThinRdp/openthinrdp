@@ -19,3 +19,25 @@ except Exception:
     sys.exit(1)
 PY
 }
+# upd_verify_index GET IDX SRC DIR KEYS PQKEYS: the index DIR/LATEST.txt (fetched by the caller) checked as every release index
+# is: its signature with one of the keys (the names of two arrays), then, when the device has a post-quantum key of whoever
+# signs, its ML-DSA signature (lib/signatures.sh). GET NAME DEST is the caller's function that fetches one file of the source;
+# IDX is the name of the index there (LATEST.txt, or versions/<v>.txt in the folder), its signatures IDX.sig and IDX.mldsa,
+# kept as DIR/LATEST.txt.sig and .mldsa. 0 = good; 1 = the signature is not good; 3 = the post-quantum check failed (PQWHY
+# says why). UPD_PQ_RC is what fetching the ML-DSA file said (1 = no answer from the server at all: the caller decides whether
+# that ends the check), for a device that has a key to check it with.
+upd_verify_index(){ local get=$1 idx=$2 src=$3 d=$4 k; local -n _vk=$5 _vpq=$6
+  UPD_PQ_RC=0
+  "$get" "$idx.sig" "$d/LATEST.txt.sig" || : > "$d/LATEST.txt.sig"
+  sig_verify "$d/LATEST.txt.sig" "$d/LATEST.txt" "${_vk[@]}" || return 1
+  for k in "${_vpq[@]}"; do
+    pq_key_ok "$k" || continue
+    "$get" "$idx.mldsa" "$d/LATEST.txt.mldsa"; UPD_PQ_RC=$?; [ $UPD_PQ_RC = 0 ] || rm -f "$d/LATEST.txt.mldsa"
+    break
+  done
+  pq_check "$src" "$d/LATEST.txt" "${_vpq[@]}" || return 3
+  return 0; }
+# upd_index_fields FILE: the version, the package and its hash of an index, into UPD_V, UPD_F, UPD_H; 1 when any of them is
+# not what an index holds (names of letters, digits and . _ -, a .tar.gz package, 64 hex digits of SHA-256)
+upd_index_fields(){ UPD_V=$(kv version "$1"); UPD_F=$(kv file "$1"); UPD_H=$(sed -n 's/^sha256=//p' "$1" | tr -d '\r' | head -1)
+  [[ $UPD_V =~ ^[0-9A-Za-z._-]+$ ]] && [[ $UPD_F =~ ^[0-9A-Za-z._-]+\.tar\.gz$ ]] && [[ $UPD_H =~ ^[0-9a-f]{64}$ ]]; }
