@@ -191,7 +191,7 @@ H_RELOAD = Si ricarica ogni tanti minuti quando nessuno la usa (0 = mai).
 H_POWERON = hh:mm, vuoto = mai. Il PC si accende da solo con la sveglia del suo orologio (RTC): il firmware deve supportarla.
 H_POWEROFF = hh:mm, vuoto = mai.
 H_DAYS = 1 = lunedì ... 7 = domenica, es. 12345 = giorni feriali.
-H_SHARE = \\server\condivisione dove la postazione invia lo stato e legge la configurazione centrale. Vuota con un account di dominio: la cartella che il gestore indica per quell'account nel dominio.
+H_SHARE = \\server\condivisione dove la postazione invia lo stato e legge la configurazione centrale.
 H_MGMTUSER = Account della cartella di gestione, es. AZIENDA\svc-thinclient.
 H_MGMTPW = Vuota = resta quella salvata.
 SHARE_TEST = Prova
@@ -840,7 +840,7 @@ Help_WIFI_PSK_3 = La password della rete 3.
 Label_WIFI_SSID_4 = Rete Wi-Fi 4 (SSID)
 Label_WIFI_PSK_4 = Password Wi-Fi 4
 Help_WIFI_PSK_4 = La password della rete 4.
-Help_MGMT_SHARE = Dove le postazioni inviano lo stato e leggono questa configurazione (\\server\share). Un valore sbagliato taglia fuori le postazioni da questo programma. Vuota, con un account di dominio in MGMT_USER: la cartella indicata per quell'account nel dominio (Impostazioni > Gestore > Cartella di gestione).
+Help_MGMT_SHARE = Dove le postazioni inviano lo stato e leggono questa configurazione (\\server\share). Un valore sbagliato taglia fuori le postazioni da questo programma.
 Label_MGMT_USER = Utente della cartella di gestione
 Help_MGMT_USER = Account con cui le postazioni usano questa cartella: utente, DOMINIO\utente o utente@dominio. La password si imposta sulla postazione (configurazione) o come MGMT_PASSWORD nel file .conf, e resta solo in /etc/openthinrdp/smb.cred. Vuoto = l'account incluso nell'immagine.
 Help_SECURITY_UPDATES = Aggiornamenti di sicurezza di Debian (FreeRDP non viene mai aggiornato in automatico).

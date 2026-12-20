@@ -191,7 +191,7 @@ H_RELOAD = Wird alle so viele Minuten neu geladen, solange niemand es benutzt (0
 H_POWERON = hh:mm, leer = nie. Der PC weckt sich mit seinem Uhr-Alarm (RTC) selbst: Die Firmware muss das unterstützen.
 H_POWEROFF = hh:mm, leer = nie.
 H_DAYS = 1 = Montag ... 7 = Sonntag, z. B. 12345 = Werktage.
-H_SHARE = \\server\freigabe, wohin dieses Gerät seinen Status meldet und woher es die zentralen Einstellungen liest. Leer bei einem Domänenkonto: der Ordner, den der Manager für dieses Konto in der Domäne festlegt.
+H_SHARE = \\server\freigabe, wohin dieses Gerät seinen Status meldet und woher es die zentralen Einstellungen liest.
 H_MGMTUSER = Konto für den Verwaltungsordner, z. B. EXAMPLE\svc-thinclients.
 H_MGMTPW = Leer = das gespeicherte behalten.
 SHARE_TEST = Testen
@@ -840,7 +840,7 @@ Help_WIFI_PSK_3 = Das Kennwort von Netz 3.
 Label_WIFI_SSID_4 = WLAN-Netz 4 (SSID)
 Label_WIFI_PSK_4 = WLAN-Kennwort 4
 Help_WIFI_PSK_4 = Das Kennwort von Netz 4.
-Help_MGMT_SHARE = Wo sich die Geräte melden und diese Konfiguration lesen (\\server\freigabe). Ein falscher Wert trennt die Geräte von diesem Programm. Leer, mit einem Domänenkonto in MGMT_USER: der Ordner, der in der Domäne für dieses Konto festgelegt ist (Einstellungen > Manager > Verwaltungsordner).
+Help_MGMT_SHARE = Wo sich die Geräte melden und diese Konfiguration lesen (\\server\freigabe). Ein falscher Wert trennt die Geräte von diesem Programm.
 Label_MGMT_USER = Benutzer des Verwaltungsordners
 Help_MGMT_USER = Konto, mit dem die Geräte auf diesen Ordner zugreifen: benutzer, DOMAIN\benutzer oder benutzer@domäne. Das Kennwort wird am Gerät (Einstellungsdialog) oder als MGMT_PASSWORD in der .conf-Datei gesetzt und nur in /etc/openthinrdp/smb.cred gespeichert. Leer = das im Image enthaltene Konto.
 Help_SECURITY_UPDATES = Debian-Sicherheitsupdates (FreeRDP wird nie automatisch aktualisiert).

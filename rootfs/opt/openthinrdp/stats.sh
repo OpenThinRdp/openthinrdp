@@ -17,7 +17,8 @@
 #   shutdown, the checks of the hardware test that failed, firmware missing), with the exit code of FreeRDP, the name
 #   of the program, of the check or of the firmware file.
 # Never: the name of the device, its addresses (IP, MAC), users, domain, servers, settings or anything typed.
-# Sent to PostHog in the EU (Frankfurt): no person profile, no place from the address; the project keeps no IP address.
+# Sent to PostHog in the EU (Frankfurt): no person profile; the country and city PostHog finds from the address are
+# kept, the address is not (the project keeps no IP address).
 # Every event carries the anonymous id of the device: a random number made on the device at its first send and kept in
 # $OTR_LIB/anon-id, nothing derived from the hardware, a name or an address. It lets the project follow a device over
 # time (does a fix help the device that had the problem?) and nothing more. Turning the data off deletes it, so turning

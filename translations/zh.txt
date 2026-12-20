@@ -191,7 +191,7 @@ H_RELOAD = 无人使用时每隔这么多分钟刷新一次（0 = 从不）。
 H_POWERON = hh:mm，留空 = 从不。电脑用时钟闹钟（RTC）自行唤醒：固件必须支持。
 H_POWEROFF = hh:mm，留空 = 从不。
 H_DAYS = 1 = 周一 … 7 = 周日，例如 12345 = 工作日。
-H_SHARE = \\server\share：本机在此发送状态并读取集中设置。使用域账户时留空：使用管理器为该账户指定的域内目录。
+H_SHARE = \\server\share：本机在此发送状态并读取集中设置。
 H_MGMTUSER = 管理共享目录的账户，例如 EXAMPLE\svc-thinclients。
 H_MGMTPW = 留空 = 保留已保存的密码。
 SHARE_TEST = 测试
@@ -840,7 +840,7 @@ Help_WIFI_PSK_3 = 网络 3 的密码。
 Label_WIFI_SSID_4 = Wi-Fi 网络 4（SSID）
 Label_WIFI_PSK_4 = Wi-Fi 密码 4
 Help_WIFI_PSK_4 = 网络 4 的密码。
-Help_MGMT_SHARE = 设备上报并读取此配置的位置（\\server\share）。值错误会使设备与本工具失去联系。留空且 MGMT_USER 为域账户时：使用域中为该账户指定的文件夹（设置 > 管理器 > 管理文件夹）。
+Help_MGMT_SHARE = 设备上报并读取此配置的位置（\\server\share）。值错误会使设备与本工具失去联系。
 Label_MGMT_USER = 管理文件夹用户
 Help_MGMT_USER = 设备访问此文件夹所用的账户：user、DOMAIN\user 或 user@domain。其密码在设备上（设置对话框）或在 .conf 文件中以 MGMT_PASSWORD 设置，只保存在 /etc/openthinrdp/smb.cred 中。留空 = 映像中内置的账户。
 Help_SECURITY_UPDATES = Debian 安全更新（FreeRDP 永远不会自动更新）。

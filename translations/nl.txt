@@ -840,7 +840,7 @@ Help_WIFI_PSK_3 = Het wachtwoord van netwerk 3.
 Label_WIFI_SSID_4 = Wi-Fi-netwerk 4 (SSID)
 Label_WIFI_PSK_4 = Wi-Fi-wachtwoord 4
 Help_WIFI_PSK_4 = Het wachtwoord van netwerk 4.
-Help_MGMT_SHARE = Waar de apparaten deze configuratie rapporteren en lezen (\\server\share). Een verkeerde waarde snijdt de apparaten af van dit programma. Leeg, met een domeinaccount in MGMT_USER: de map met de naam van dat account in het domein (Instellingen > Manager > Beheermap).
+Help_MGMT_SHARE = Waar de apparaten deze configuratie rapporteren en lezen (\\server\share). Een verkeerde waarde snijdt de apparaten af van dit programma.
 Label_MGMT_USER = Gebruiker van de beheermap
 Help_MGMT_USER = Account dat de apparaten voor deze map gebruiken: gebruiker, DOMEIN\gebruiker of gebruiker@domein. Het wachtwoord wordt op het apparaat ingesteld (instellingendialoog) of als MGMT_PASSWORD in het .conf-bestand en wordt alleen bewaard in /etc/openthinrdp/smb.cred. Leeg = het account dat in het image is ingebouwd.
 Help_SECURITY_UPDATES = Beveiligingsupdates van Debian (FreeRDP wordt nooit automatisch bijgewerkt).

@@ -191,7 +191,7 @@ H_RELOAD = Reloaded every these minutes while nobody is using it (0 = never).
 H_POWERON = hh:mm, empty = never. The PC wakes itself with its clock alarm (RTC): the firmware must support it.
 H_POWEROFF = hh:mm, empty = never.
 H_DAYS = 1 = Monday ... 7 = Sunday, e.g. 12345 = working days.
-H_SHARE = \\server\share where this device sends its status and reads the central settings. Empty with a domain account: the folder the manager names for that account in the domain.
+H_SHARE = \\server\share where this device sends its status and reads the central settings.
 H_MGMTUSER = Account of the management folder, e.g. EXAMPLE\svc-thinclients.
 H_MGMTPW = Empty = keep the saved one.
 SHARE_TEST = Test
@@ -840,7 +840,7 @@ Help_WIFI_PSK_3 = The password of network 3.
 Label_WIFI_SSID_4 = Wi-Fi network 4 (SSID)
 Label_WIFI_PSK_4 = Wi-Fi password 4
 Help_WIFI_PSK_4 = The password of network 4.
-Help_MGMT_SHARE = Where the devices report and read this configuration (\\server\share). A wrong value cuts the devices off from this tool. Empty, with a domain account in MGMT_USER: the folder named for that account in the domain (Settings > Manager > Management folder).
+Help_MGMT_SHARE = Where the devices report and read this configuration (\\server\share). A wrong value cuts the devices off from this tool.
 Label_MGMT_USER = Management folder user
 Help_MGMT_USER = Account the devices use for this folder: user, DOMAIN\user or user@domain. Its password is set on the device (settings dialog) or as MGMT_PASSWORD in the .conf file, and is kept only in /etc/openthinrdp/smb.cred. Empty = the account built into the image.
 Help_SECURITY_UPDATES = Debian security updates (FreeRDP is never updated automatically).
