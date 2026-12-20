@@ -28,6 +28,12 @@ ok "share with one backslash refused" '! check x "MGMT_SHARE=\\fileserver\\thinc
 ok "salted PIN hash accepted" 'check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:$(printf %032d 0):$(printf 1234 | sha256sum | cut -c1-64)"'
 ok "PIN hash of the first format still accepted" 'check x "SETTINGS_PIN_SHA256=$(printf 1234 | sha256sum | cut -c1-64)"'
 ok "malformed PIN hash refused" '! check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:short:$(printf 1234 | sha256sum | cut -c1-64)"'
+# the limits of the Wi-Fi are bytes: a name of 32, a passphrase of 8-63 (the image runs in UTF-8, where ${#x} counts characters)
+E17=$(printf '\xc3\xa9%.0s' $(seq 1 17)); E16=$(printf '\xc3\xa9%.0s' $(seq 1 16)); E32=$(printf '\xc3\xa9%.0s' $(seq 1 32)); E31=$(printf '\xc3\xa9%.0s' $(seq 1 31))
+ok "Wi-Fi name: counted in bytes (17 accented letters = 34 refused, 16 = 32 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "WIFI_SSID=$E17" && LC_ALL=C.UTF-8 check x "WIFI_SSID=$E16" &&
+  ! LC_ALL=C.UTF-8 check x "WIFI_SSID_2=$E17" && LC_ALL=C.UTF-8 check x "WIFI_SSID_2=$E16"'
+ok "Wi-Fi passphrase: counted in bytes (32 accented letters = 64 refused, 31 = 62 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E31")" &&
+  ! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E31")"'
 ok "good share" 'check x "MGMT_SHARE=\\\\fileserver\\thinclients"'
 ok "app button without URL refused" '! check x "WEB_BUTTON=app"'
 ok "kiosk without page refused" '! check x "WEB_BUTTON=kiosk"'

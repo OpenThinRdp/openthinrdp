@@ -279,12 +279,13 @@ V[WIFI_COUNTRY]=$(get WIFI_COUNTRY | tr 'a-z' 'A-Z'); [[ ${V[WIFI_COUNTRY]} =~ ^
 WPIN=$(kv WIFI_PSK "$F"); WHEX=""
 if [ -n "$WPIN" ]; then
   if [[ $WPIN =~ ^[0-9a-fA-F]{64}$ ]]; then WHEX=$(low "$WPIN")
-  elif [ ${#WPIN} -ge 8 ] && [ ${#WPIN} -le 63 ]; then WHEX=$(wpa_passphrase "${V[WIFI_SSID]}" "$WPIN" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
+  elif [ $(otr_bytes "$WPIN") -ge 8 ] && [ $(otr_bytes "$WPIN") -le 63 ]; then WHEX=$(wpa_passphrase "${V[WIFI_SSID]}" "$WPIN" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
   else err "WIFI_PSK" "$L_BAD_WIFIPSK"; fi
   [ -n "${V[WIFI_SSID]}" ] || err "WIFI_PSK WIFI_SSID" "$L_BAD_WIFINOSSID"
 fi
+# SSID and passphrase lengths are bytes (the standard counts bytes; the image runs in UTF-8, where ${#x} counts characters)
 BADSSID='["|\\]'
-[ -z "${V[WIFI_SSID]}" ] || { [ ${#V[WIFI_SSID]} -le 32 ] && ! [[ ${V[WIFI_SSID]} =~ $BADSSID ]]; } || err "WIFI_SSID" "$L_BAD_SSID"
+[ -z "${V[WIFI_SSID]}" ] || { [ $(otr_bytes "${V[WIFI_SSID]}") -le 32 ] && ! [[ ${V[WIFI_SSID]} =~ $BADSSID ]]; } || err "WIFI_SSID" "$L_BAD_SSID"
 # the key already saved, valid only for the same network (a country change rewrites the file with it)
 OLDHEX=$(wifi_saved_psk "${V[WIFI_SSID]}")
 # Wi-Fi on without an adapter is not an error: a common configuration may enable Wi-Fi for every device,
@@ -305,11 +306,11 @@ fi
 declare -A WIFI_NEWKEY
 for n in 2 3 4; do
   s=$(get WIFI_SSID_$n); V[WIFI_SSID_$n]=$s
-  [ -z "$s" ] || { [ ${#s} -le 32 ] && ! [[ $s =~ $BADSSID ]]; } || err "WIFI_SSID_$n" "$L_BAD_SSID $s"
+  [ -z "$s" ] || { [ $(otr_bytes "$s") -le 32 ] && ! [[ $s =~ $BADSSID ]]; } || err "WIFI_SSID_$n" "$L_BAD_SSID $s"
   p=$(sed -n "s/^WIFI_PSK_$n=//p" "$F" | head -1 | tr -d '\r')
   if [ -n "$p" ]; then
     if [[ $p =~ ^[0-9a-fA-F]{64}$ ]]; then WIFI_NEWKEY[$n]=$(low "$p")
-    elif [ ${#p} -ge 8 ] && [ ${#p} -le 63 ]; then WIFI_NEWKEY[$n]=$(wpa_passphrase "$s" "$p" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
+    elif [ $(otr_bytes "$p") -ge 8 ] && [ $(otr_bytes "$p") -le 63 ]; then WIFI_NEWKEY[$n]=$(wpa_passphrase "$s" "$p" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
     else err "WIFI_PSK_$n" "$L_BAD_WIFIPSK"; fi
     [ -n "$s" ] || err "WIFI_PSK_$n WIFI_SSID_$n" "$L_BAD_WIFINOSSID"
   fi

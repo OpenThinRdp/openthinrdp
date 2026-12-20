@@ -21,12 +21,19 @@ ok "cfg drops the spaces a hand-edited site.conf leaves around a value" 'printf 
 # repeated line into "*")
 WFB=$(mktemp -d)
 printf '#!/bin/sh\nif [ "$1" = /sys/class/net ]; then /bin/ls /sys/class/net; echo wlan0; else exec /bin/ls "$@"; fi\n' > $WFB/ls
-printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do case $1 in -c) c=$2;; -f) l=$2;; esac; shift; done\ncp "$c" %s/try.conf; echo "pre-shared key may be incorrect" > "$l"\n' $WFB > $WFB/wpa_supplicant
+printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do case $1 in -c) c=$2;; -f) l=$2;; esac; shift; done\ncp "$c" %s/try.conf; echo "pre-shared key may be incorrect" > "$l"\n[ -e /proc/$$/fd/9 ] && echo open > %s/fd9 || echo closed > %s/fd9\n' $WFB $WFB $WFB > $WFB/wpa_supplicant
 chmod +x $WFB/ls $WFB/wpa_supplicant
 WFS=ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP
 wf_res=$(printf '%s\npassword123\n\n' "$WFS" | PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
-wf_hex=$(sed -n 's/^  ssid=//p' $WFB/try.conf); rm -rf $WFB /run/otr-wifi-test
+wf_hex=$(sed -n 's/^  ssid=//p' $WFB/try.conf); wf_fd9=$(cat $WFB/fd9)
+# names and passwords count in bytes (the image runs in UTF-8): 17 accented letters are 34 bytes, 16 are 32
+wf_long=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 17))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
+wf_fit=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 16))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
+wf_pl=$(printf '%s\n%s\n\n' Net "$(printf '\xc3\xa9%.0s' $(seq 1 32))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
+rm -rf $WFB /run/otr-wifi-test
 ok "wifi.sh: the name goes to wpa_supplicant in hex, od must not fold it" '[ "$wf_res" = "result wrongkey" ] && [ "$wf_hex" = "$(printf "%s" "$WFS" | od -An -v -tx1 | tr -d " \n")" ] && [ ${#wf_hex} = 64 ]'
+ok "wifi.sh: the supplicant of the try does not inherit the lock of the script (fd 9), as the comment of up() says" '[ "$wf_fd9" = closed ]'
+ok "wifi.sh: the name counts in bytes (17 accented letters = 34 are refused, 16 = 32 go on), so does the password (32 = 64 bytes refused)" '[ "$wf_long" = "result invalid" ] && [ "$wf_fit" = "result wrongkey" ] && [ "$wf_pl" = "result invalid" ]'
 ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" &&
   printf "RDP_GATEWAY_USE=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=always"'
 # FreeRDP as connect starts it: on its command line only /args-from:fd:3, its arguments in that pipe one per line

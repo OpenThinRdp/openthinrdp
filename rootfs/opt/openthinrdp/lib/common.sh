@@ -66,6 +66,10 @@ otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
   [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now $r" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
   return 1; }
 
+# otr_bytes TEXT: its length in bytes. ${#x} counts characters in the UTF-8 locale of the image, and the limits of the Wi-Fi
+# (a name of 32, a passphrase of 8-63) are bytes.
+otr_bytes(){ local LC_ALL=C; echo ${#1}; }
+
 # cfg KEY: value of a setting. The first file that defines the key wins (device, then site, then defaults),
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,
 # as save-config.sh does: a site.conf edited on Windows ("WIFI=on ") otherwise made [ "$(cfg WIFI)" = on ] false,

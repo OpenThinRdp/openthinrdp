@@ -54,10 +54,10 @@ case "$1" in
     # the kiosk account: the PIN of the settings typed on its screen (third line), checked here too (sudo lets the kiosk
     # run this without the screen); passed on to save-config.sh, never stored
     if otr_from_kiosk; then otr_pin_check "$PIN" || { echo "result pin"; exit 0; }; fi
-    # the same rules as the settings (save-config.sh): a name of 1-32 characters, a password of 8-63, or the 64 hex
+    # the same rules as the settings (save-config.sh): a name of 1-32 bytes, a password of 8-63 bytes, or the 64 hex
     # digits of a key already computed (some administrators paste those)
-    if [ -z "$SSID" ] || [ ${#SSID} -gt 32 ]; then echo "result invalid"; exit 0; fi
-    if ! [[ $PSK =~ ^[0-9a-fA-F]{64}$ ]] && { [ ${#PSK} -lt 8 ] || [ ${#PSK} -gt 63 ]; }; then echo "result invalid"; exit 0; fi
+    if [ -z "$SSID" ] || [ $(otr_bytes "$SSID") -gt 32 ]; then echo "result invalid"; exit 0; fi
+    if ! [[ $PSK =~ ^[0-9a-fA-F]{64}$ ]] && { [ $(otr_bytes "$PSK") -lt 8 ] || [ $(otr_bytes "$PSK") -gt 63 ]; }; then echo "result invalid"; exit 0; fi
     exec 9>/run/openthinrdp-wifi.lock; flock -n 9 || { echo "result busy"; exit 0; }
     # the settings this will save, checked BEFORE the Wi-Fi of now is stopped: a save refused after the try would leave the
     # device without Wi-Fi at every attempt
@@ -85,7 +85,7 @@ case "$1" in
     ( umask 077; printf 'ctrl_interface=%s/ctrl\ncountry=%s\nnetwork={\n  ssid=%s\n  scan_ssid=1\n  psk=%s\n}\n' "$T" "$(cfg WIFI_COUNTRY)" "$hex" "$key" > "$T/conf" )
     [ -n "$(cfg WIFI_COUNTRY)" ] || sed -i '/^country=$/d' "$T/conf"
     echo "step test"
-    wpa_supplicant -B -i "$WL" -D nl80211,wext -c "$T/conf" -f "$T/log" -P "$T/pid" >/dev/null 2>&1
+    wpa_supplicant -B -i "$WL" -D nl80211,wext -c "$T/conf" -f "$T/log" -P "$T/pid" >/dev/null 2>&1 9>&-
     res=timeout; nf=0
     for i in $(seq 1 50); do
       sleep 0.5
