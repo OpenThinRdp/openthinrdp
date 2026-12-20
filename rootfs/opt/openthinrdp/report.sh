@@ -236,6 +236,7 @@ else
         [ -f "$OTR_LIB/central-host.missing" ] || { ev "central configuration: no file of this device in the folder ($H.conf), its last settings kept"; touch "$OTR_LIB/central-host.missing"; }
       else rm -f "$OTR_LIB/central-$n.conf"; fi
     done
+    central_keys_write
     # a language of the central settings with no file here: the device speaks English (save-config.sh), said once
     CL=$(cat "$OTR_LIB/central-common.conf" "$OTR_LIB/central-group.conf" "$OTR_LIB/central-host.conf" 2>/dev/null | tr -d '\r' | sed -n 's/^[[:space:]]*LANGUAGE[[:space:]]*=[[:space:]]*//p' | tail -1 | tr 'A-Z' 'a-z')
     if [[ $CL =~ ^[a-z]{2}$ ]] && ! otr_lang_file "$CL" >/dev/null; then

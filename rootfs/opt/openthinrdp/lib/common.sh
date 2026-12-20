@@ -186,6 +186,12 @@ setup_kind(){ local s d l f m x
 }
 # a device with central settings (a management folder, the manager): the site decides, nothing is asked on the screen
 managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
+# The names of the keys the management folder sets, without their values: central-*.conf are root's only (they may hold
+# the Wi-Fi key), and the kiosk needs to know what the folder decides (the Screens button). $OTR_LIB/central-keys, one
+# name per line, readable by all; written by report.sh after it copies the files of the folder.
+central_keys_write(){ cat "$OTR_LIB"/central-*.conf 2>/dev/null | tr -d '\r' | sed 's/^\xEF\xBB\xBF//' |
+  sed -n 's/^[[:space:]]*\([A-Z][A-Z0-9_]*\)[[:space:]]*=.*/\1/p' | sort -u > "$OTR_LIB/central-keys.new" &&
+  chmod 644 "$OTR_LIB/central-keys.new" && mv -f "$OTR_LIB/central-keys.new" "$OTR_LIB/central-keys"; }
 # the live system started from a USB stick (not installed), and one that cannot keep its settings (Ventoy or another
 # boot manager, a CD, no room on the stick: persist.sh): everything set on it is lost at power off
 live_stick(){ [ -d /run/live/medium ] && ! otr_installed; }

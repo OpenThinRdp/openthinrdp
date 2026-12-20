@@ -262,6 +262,13 @@ VGA-0 connected (normal left inverted right x axis y axis)
   : > $OTR_CONF; display_layout; mv /tmp/lay.calls /tmp/lay.back; display_layout; [ -f /tmp/lay.calls ] && echo called > /tmp/lay.again
   printf 'SCREENS_BUTTON=on\n' > $OTR_CONF; cfg_load 2>/dev/null; screens_offered && echo yes > /tmp/lay.btn
   printf 'SCREENS_BUTTON=off\n' > $OTR_CONF; cfg_load 2>/dev/null; screens_offered || echo no > /tmp/lay.btnoff
+  # the folder sets the order: the names of its keys (never the values, the files stay root's) tell the kiosk
+  printf 'SCREENS_BUTTON=on\n' > $OTR_CONF; cfg_load 2>/dev/null; mkdir -p /tmp/lay.cbak; mv $OTR_LIB/central-* /tmp/lay.cbak/ 2>/dev/null
+  printf '\xEF\xBB\xBFDISPLAY_ORDER = 2,1\r\nWIFI_PSK=secret-psk\r\n' > $OTR_LIB/central-host.conf; chmod 600 $OTR_LIB/central-host.conf
+  central_keys_write; screens_offered || echo no > /tmp/lay.btncentral
+  { stat -c %a $OTR_LIB/central-keys; runuser -u kiosk -- cat $OTR_LIB/central-keys; } > /tmp/lay.keys 2>&1
+  rm -f $OTR_LIB/central-host.conf; central_keys_write; screens_offered && echo yes > /tmp/lay.btnfree
+  rm -f $OTR_LIB/central-keys; mv /tmp/lay.cbak/* $OTR_LIB/ 2>/dev/null; rmdir /tmp/lay.cbak
   screen_orders "" 123 | paste -sd" " > /tmp/lay.orders
   cp /tmp/conf.save $OTR_CONF
 )
@@ -273,6 +280,10 @@ ok "screens: nothing set = xrandr untouched; 2,1 with main 1 = one call, screen 
 ok "screens: one without a picture stays out of the row, a main screen not connected = none; back to automatic laid out once as X does" '[ "$(cat /tmp/lay.dark)" = "--output DisplayPort-0 --pos 0x0 --output DisplayPort-1 --right-of DisplayPort-0 --noprimary" ] &&
   [ "$(cat /tmp/lay.back)" = "--output DisplayPort-0 --pos 0x0 --output DisplayPort-1 --right-of DisplayPort-0 --noprimary" ] && [ ! -f /tmp/lay.again ]'
 ok "screens: the button with two monitors or more while SCREENS_BUTTON is on; every order of three screens" '[ "$(cat /tmp/lay.btn)" = yes ] && [ "$(cat /tmp/lay.btnoff)" = no ] && [ "$(cat /tmp/lay.orders)" = "1,2,3 1,3,2 2,1,3 2,3,1 3,1,2 3,2,1" ]'
+ok "screens: no button when the management folder sets the order, read by the kiosk from the names of the central keys (readable by all, never a value), the button back when the folder no longer sets it" '[ "$(cat /tmp/lay.btncentral)" = no ] && [ "$(cat /tmp/lay.btnfree)" = yes ] &&
+  [ "$(cat /tmp/lay.keys)" = "644
+DISPLAY_ORDER
+WIFI_PSK" ]'
 ok "screens: in the schema, the defaults, the settings page, the sign-in screen (code 9) and the texts of every language" 'grep -qE "^DISPLAY_PRIMARY +choice auto 1 2 3 4 5 6 7 8$" $OTR/settings.schema &&
   grep -qE "^DISPLAY_ORDER +order\? BAD_ORDER$" $OTR/settings.schema && grep -qx "SCREENS_BUTTON=on" $OTR/defaults.conf && grep -q "spec_fld DISPLAY_ORDER choice" $OTR/lib/kiosk-settings.sh &&
   grep -q "rc -eq 9 ] && { screens_page" $OTR/kiosk.sh &&

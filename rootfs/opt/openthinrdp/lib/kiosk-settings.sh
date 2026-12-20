@@ -135,7 +135,7 @@ spec_chs(){ local -n vs=$1 ls=$2; local i o=""; for i in "${!vs[@]}"; do o+="${o
 # The Screens button of the sign-in screen: with two monitors or more, SCREENS_BUTTON on, and neither the main
 # screen nor the order set by the management folder (those change only there, or with the PIN in the settings)
 screens_offered(){ [ "$(cfg SCREENS_BUTTON)" = on ] && [ "$(xr_conn | grep -c .)" -ge 2 ] &&
-  ! grep -qsE '^[[:space:]]*DISPLAY_(PRIMARY|ORDER)[[:space:]]*=' "$OTR_LIB"/central-*.conf; }
+  ! grep -qsxE 'DISPLAY_(PRIMARY|ORDER)' "$OTR_LIB/central-keys"; }   # (the names only: the files are root's)
 # its page: each screen with a picture shows its number; the main one and the order saved without the PIN
 # (save-config.sh takes these two keys so while SCREENS_BUTTON is on), then laid out at once
 screens_page(){ local l g="" n=0 pri ord out
