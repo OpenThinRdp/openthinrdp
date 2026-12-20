@@ -107,6 +107,9 @@ CSS = b"""
              box-shadow: none; background-image: none; text-shadow: none; padding: 0 18px; }
 .secondary:hover { background: #e2e8f0; }
 .primary:focus, .secondary:focus { outline-color: #93c5fd; }
+/* a button that cannot be pressed now looks so */
+.signin:disabled, .primary:disabled { background: #a5bff5; color: #eef2ff; }
+.secondary:disabled { background: #f3f5f8; color: #9ca3af; }
 progressbar trough { min-height: 8px; border-radius: 4px; background: #e5e7eb; border: none; }
 progressbar progress { min-height: 8px; border-radius: 4px; background: #2563eb; border: none; }
 .corner { background: rgba(255,255,255,0.10); border-radius: 22px; border: none; box-shadow: none; background-image: none;
@@ -1000,7 +1003,8 @@ def wifi_build(t, act):
     w.ep = Gtk.Entry(placeholder_text=t('password'), visibility=False); w.ep.set_input_purpose(Gtk.InputPurpose.PASSWORD)
     w.cshow = Gtk.CheckButton(label=t('show')); w.cshow.connect('toggled', lambda c: w.ep.set_visibility(c.get_active()))
     w.prow.pack_start(w.ep, True, True, 0); w.prow.pack_start(w.cshow, False, False, 0); card.pack_start(w.prow, False, False, 0)
-    w.res = left_label('', 'text', 90); card.pack_start(w.res, False, False, 0)
+    # (asks for no width of its own: a long result wraps at the width of the card instead of widening it)
+    w.res = left_label('', 'text', 1); card.pack_start(w.res, False, False, 0)
     bar = Gtk.Box(spacing=dp(10))
     w.bcn = button(t('connect'), 'primary', lambda *_: act['connect']()); w.bcl = button(t('close'), 'secondary', lambda *_: leave(code))
     # Forget: only a network the device keeps by itself (added here); the ones of the settings change there
@@ -1023,7 +1027,10 @@ def wifi_busy(w, state, on):
 def wifi_pick(w, state, t, row):
     """A network chosen in the list: what can be done with it (join with a password, only forget, nothing)."""
     if row is None: return
-    n = row.net; state['net'] = n
+    n = row.net
+    # a password typed is for the network it was typed for (the same one marked again after a search keeps it)
+    if state['net'] is None or state['net']['ssid'] != n['ssid']: w.ep.set_text('')
+    state['net'] = n
     w.bfg.set_visible(state['known'].get(n['ssid']) == 'personal')
     if n.get('away'):
         # a saved network not around now: nothing to join, it can only be forgotten
@@ -1048,14 +1055,19 @@ def wifi_row(n, kn, cur, t):
 
 def wifi_fill(w, state, t, nets):
     """The list drawn from the networks found, the saved ones not around after them (they can be forgotten from
-    anywhere), and the page free again."""
+    anywhere), and the page free again. The network chosen stays chosen (Connect and Forget act on the one marked);
+    without one, the network in use is marked."""
     for r in w.lb.get_children(): w.lb.remove(r)
     cur = net_state()[1]; kn = state['known']
+    want = state['net']['ssid'] if state['net'] else cur
     seen = {n['ssid'] for n in nets}
     nets = nets + [{'dbm': -100, 'sec': 'psk', 'ssid': s, 'away': True} for s in kn if s not in seen]
     for n in nets:
         row = wifi_row(n, kn, cur, t); w.lb.add(row)
-        if n['ssid'] == cur: w.lb.select_row(row)
+        if n['ssid'] == want: w.lb.select_row(row)
+    if state['net'] and not any(n['ssid'] == want for n in nets):
+        # the one chosen is gone (not around and not saved): nothing chosen any more
+        state['net'] = None; w.sel.set_text(t('choose')); w.bfg.hide(); w.prow.set_sensitive(False); w.ep.set_text('')
     w.lb.show_all()
     if not nets: wifi_say(w, t('nonefound'), 'result-err')
     elif state.get('msg'): wifi_say(w, *state.pop('msg'))     # what was just done stays on the page after the new search
@@ -1115,7 +1127,7 @@ def wifi_forgotten(w, state, t, n, out, scan):
     """The answer of forget, on the page: the list searched again after one forgotten. False: an idle callback."""
     global code
     if out.split()[1:2] == ['forgotten']:
-        state['msg'] = (t('forgotten', n['ssid']), 'result-ok'); code = 0; w.bfg.hide(); state['net'] = None; w.sel.set_text(t('choose')); scan()
+        state['msg'] = (t('forgotten', n['ssid']), 'result-ok'); code = 0; w.bfg.hide(); state['net'] = None; w.sel.set_text(t('choose')); w.ep.set_text(''); scan()
     else:
         wifi_say(w, t('pin') if out.split()[1:2] == ['pin'] else t('busy'), 'result-err'); wifi_busy(w, state, False)
     return False
