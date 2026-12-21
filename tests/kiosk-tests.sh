@@ -481,3 +481,50 @@ ok "drop: 255 with the error info 0x19/0x1A of Windows is the VM shutting down/r
   [ "$b" = "VM shutting down" ] && [ "$c" = "error 255" ] && [ "$d" = "network lost" ] && [ "$e" = 1.2.3.4 ] )'
 ok "first start: the hardware test waits for an address first (up to 3 minutes), not run before DHCP" 'F=$(sed -n "/^first_hardware_test(){/,/^}/p" $KSH); echo "$F" | grep -qF "for _ in \$(seq 180); do ip -4 -o addr show dev \"\$(main_nic)\"" &&
   echo "$F" | grep -q "break; sleep 1; done"'
+# --- the kiosk block of the audit (settings PIN window, Wake-on-LAN, the wait after a session, the redaction, texts)
+# the settings PIN: typed once for the dialog; when the dialog is over (Save, Cancel, a return) it no longer counts
+t_pin_window(){ ( kload; GREETER=1; ev(){ :; }; n=0
+  pin_ok(){ PIN_UNTIL=$(( EPOCHSECONDS + 120 )); PIN_TYPED=1234; return 0; }
+  settings_page(){ n=$((n + 1)); [ $n = 1 ] && return 100; return 0; }
+  settings_dialog; [ "$n" = 2 ] && [ "$PIN_UNTIL" = 0 ] && [ -z "$PIN_TYPED" ] ); }
+ok "settings dialog: the PIN window ends with the dialog, the Wi-Fi and Bluetooth round trip draws the page again by a loop" 't_pin_window &&
+  grep -q "13) PIN_UNTIL=" $KSH && grep -q "14) PIN_UNTIL=" $KSH && ! grep -q "settings_dialog; return" $KSH'
+# Wake-on-LAN: a MAC address checked before the packet, a name with a slash has none learnt
+t_wake_mac(){ ( kload; mkdir -p $OTR_LIB/wake; cp $OTR_CONF /tmp/wm.conf; echo aa:bb:cc:dd:ee:01 > $OTR_LIB/wake/pc2
+  printf 'BROKER=pc1.example.test\nWAKE_MAC=zz\n' > $OTR_CONF; a=$(wake_mac pc1.example.test)
+  printf 'BROKER=pc1.example.test\nWAKE_MAC=AA:BB:CC:DD:EE:02\n' > $OTR_CONF; b=$(wake_mac pc1.example.test)
+  printf 'BROKER=pc1.example.test\n' > $OTR_CONF; c=$(wake_mac pc2); d=$(wake_mac "a/b")
+  cp /tmp/wm.conf $OTR_CONF; rm -rf $OTR_LIB/wake /tmp/wm.conf
+  [ -z "$a" ] && [ "$b" = AA:BB:CC:DD:EE:02 ] && [ "$c" = aa:bb:cc:dd:ee:01 ] && [ -z "$d" ] ); }
+ok "Wake-on-LAN: a WAKE_MAC that is not a MAC address sends nothing and is said, the name rule is the one of remember.sh" 't_wake_mac && grep -q "is not a MAC address" $OTR_EVENTS'
+# the wait after a session ends after the limit, said in the events (a fake FreeRDP that never ends)
+t_after_wait(){ ( d=$(mktemp -d); printf '#!/bin/sh\nexit 0\n' > $d/pgrep; printf '#!/bin/sh\nexit 0\n' > $d/sleep; cp $d/sleep $d/pkill; cp $d/sleep $d/systemctl
+  chmod +x $d/*; : > $OTR_EVENTS; PATH=$d:$PATH OTR_AFTER_WAIT=2 timeout 20 $OTR/kiosk-after-session.sh; r=$?; rm -rf $d; [ $r = 0 ] ); }
+ok "after an update with a session open: a session that never ends does not hold the new kiosk back for ever" 't_after_wait && grep -q "the session did not end in 2 hours" $OTR_EVENTS'
+# the diagnostics bundle: the secrets of a settings file removed, with blanks or export before the name, and the values
+# of a web address that look like one
+t_redact(){ ( eval "$(sed -n "/^redact(){/,/}; }\$/p" $OTR/diag-bundle.sh)"
+  o=$(printf '  export WIFI_PSK=abc123\nKIOSK_URL=https://x.example.test/p?token=tok99&a=1&Key=kk88\nTITLE=plain\n' | redact)
+  ! grep -qE "abc123|tok99|kk88" <<< "$o" && grep -q "a=1" <<< "$o" && grep -q "TITLE=plain" <<< "$o" ); }
+ok "diagnostics bundle: a secret behind blanks, export or in a web address query is removed, the rest stays" 't_redact'
+# the hardware report: an IPv6 address, a UUID and the name of the computer are not in it
+t_report_words(){ ( l=$(grep -n "<uuid>" $OTR/selftest.sh | head -1 | cut -d: -f1); [ -n "$l" ] || exit 1
+  sed -n "${l}p" $OTR/selftest.sh | sed -E "s/^ *\| //; s/ \\\\$//" > /tmp/rw.sh
+  o=$(printf "disk 123e4567-e89b-12d3-a456-426614174000 at fe80::1c2:3d4 and 2001:db8:0:0:0:0:0:1\n" | bash /tmp/rw.sh); rm -f /tmp/rw.sh
+  [[ $o == *"<uuid>"* ]] && [[ $o != *"fe80"* ]] && [[ $o != *"2001:db8"* ]]
+  eval "$(sed -n "/^own_words_out(){/,/printf .%s.n. \"\$x\"; }/p" $OTR/selftest.sh)"
+  h=$(hostname); [ "${#h}" -ge 3 ] && [ "$(echo "error on $h now" | own_words_out)" = "error on <name> now" ]; ); }
+ok "hardware report: UUIDs, IPv6 addresses and the name of the computer are taken out of the kernel messages" 't_report_words'
+# the report in the address: at most 2000 bytes of it, cut at the end of a line and said
+t_report_url(){ ( d=$(mktemp -d); for i in $(seq 1 400); do echo "- line $i of the report with some text in it"; done > $d/r.md
+  sed -n "/<<'PY' 2>\/dev\/null/,/^PY/p" $KSH | sed '1d;$d' > $d/p.py
+  python3 $d/p.py $d/r.md "Hardware report: x" > $d/o.txt; l=$(sed -n 2p $d/o.txt); n=${#l}; rm -rf $d
+  [ "$n" -lt 8000 ] && [ "$n" -gt 1000 ] && [[ $l == *report%20cut* ]] ); }
+ok "hardware report: the address carries a short part of the report (a long one may be refused), the cut said in the text" 't_report_url'
+# the dark monitor: each dark output is set by name, the resolution and the layout only when the set changes
+ok "screen of the kiosk: a dark monitor is set by name, not every output every minute" 'grep -q "for o in \"\${XR_DARK\[@\]}\"; do xrandr --output \"\$o\" --auto" $OTR/lib/kiosk-x.sh &&
+  ! grep -q "^      xrandr --auto" $OTR/lib/kiosk-x.sh && grep -q "if \[ \"\$dark\" != \"\$was\" \]; then display_modes" $OTR/lib/kiosk-x.sh'
+ok "screen order: only the numbers 1 to 9 are used as an index, the badge ids go as an array after --" 'grep -q "\[\[ \$n =~ \^\[1-9\]\$ \]\] || continue" $OTR/lib/kiosk-x.sh && grep -q "read -ra idsa" $OTR/lib/kiosk-signin.sh &&
+  grep -q -- "-- \"\${idsa\[@\]}\"" $OTR/lib/kiosk-signin.sh'
+ok "texts of the footer, the address and the Wi-Fi signal come from the translation files of every language" '( for f in /src/translations/*.txt; do for k in HOST_FOOTER HOST_IP IP_SUFFIX WIFI_SIGNAL; do grep -q "^$k = " $f || exit 1; done; done ) &&
+  ! grep -q "·  IP" $OTR/kiosk.sh $OTR/lib/kiosk-connect.sh'

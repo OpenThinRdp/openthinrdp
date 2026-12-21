@@ -7,7 +7,7 @@
 . /opt/openthinrdp/lib/common.sh
 # the session of now: at most 2 hours (a FreeRDP that never ends must not hold the new kiosk back for ever)
 ev "software update: waiting for the session to end before the new kiosk is loaded"
-for i in $(seq 1 3600); do pgrep -x xfreerdp3 >/dev/null || break; sleep 2; done
+for i in $(seq 1 "${OTR_AFTER_WAIT:-3600}"); do pgrep -x xfreerdp3 >/dev/null || break; sleep 2; done
 pgrep -x xfreerdp3 >/dev/null && ev "software update: the session did not end in 2 hours, the new kiosk is loaded anyway"
 for i in $(seq 1 7200); do
   [ -f $OTR_KRUN/openthinrdp-poweroff-pending ] && exit 0

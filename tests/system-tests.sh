@@ -303,3 +303,11 @@ ok "release: check-release.sh checks ML-DSA with the pq_verify of the devices (s
   'grep -q "lib/signatures.sh" $CRS && grep -q "pq_verify \"\$1\" \"\$2\" \"\$KEYS/openthinrdp-release-mldsa.pem\"" $CRS && ! grep -qE "4412|3309|pkeyutl" $CRS'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
 [ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
+# a password with a newline inside comes back whole (store and get agree), and the file for the store is made in /run
+t_rem_nl(){ ( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rn; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; rm -f $(secret_path rdp-login)
+  pw=$(printf "ab\ncd"); printf "%s" "$pw" | $OTR/remember.sh store anna; g=$($OTR/remember.sh get); $OTR/remember.sh forget; cp /tmp/conf.rn $OTR_CONF; rm -f /tmp/conf.rn
+  [ "$g" = "$(printf 'anna\tab\ncd')" ] ); }
+ok "remember.sh: a password with a newline inside comes back whole; the file made for the store is in /run, removed at every exit" 't_rem_nl && grep -q "mktemp -p /run" $OTR/remember.sh && grep -q "trap .rm -f \"\$t\". EXIT" $OTR/remember.sh'
+# save-config.sh for the kiosk: a link is not followed
+t_cfg_link(){ f=$(kf "TITLE=x\n"); ln -sf $f /tmp/kf.lnk; chown -h kiosk: /tmp/kf.lnk; o=$(asK $OTR/save-config.sh /tmp/kf.lnk --print); r=$?; rm -f /tmp/kf.lnk $f; [ $r != 0 ] && [ -z "$(grep -c TITLE <<< "$o" | grep -v '^0$')" ]; }
+ok "save-config.sh for the kiosk: a link to a file is refused, never followed" 't_cfg_link'
