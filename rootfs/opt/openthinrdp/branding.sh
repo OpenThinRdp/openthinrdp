@@ -37,10 +37,12 @@ pic_ok(){ local want
 # listed in the manifest (either place), the folder lacking it: a folder copied in part, the picture in use stays
 pic_listed(){ [ "${OTR_CENTRAL_MODE:-free}" = manifest ] && awk -v a="config/branding/$2/$1.png" -v b="config/branding/$1.png" '$2 == a || $2 == b {f=1} END{exit !f}' "${OTR_MANIFEST:-/nonexistent}" 2>/dev/null; }
 
-sync(){
+sync_folder(){
   local m=$1 h f rel src from what lim sig P
-  h=$(hostname); mkdir -p "$BR"; : > "$BR/source.new"
+  h=$(hostname)
   P=$(mktemp -d /run/openthinrdp-branding.XXXXXX) || return 0; chmod 700 "$P"
+  # after the temporary folder: a return above leaves no empty source.new, which would be taken for "no pictures"
+  mkdir -p "$BR"; : > "$BR/source.new"
   for f in logo splash; do
     rel=""; src=""; from=image
     if [ -f "$m/config/branding/$h/$f.png" ]; then rel=config/branding/$h/$f.png; from=device
@@ -104,7 +106,7 @@ splash_now(){
 }
 
 case "$1" in
-  sync) [ -d "$2" ] && sync "$2" ;;
+  sync) [ -d "$2" ] && sync_folder "$2" ;;
   splash) splash ;;
   splash-now) splash_now ;;
   *) echo "usage: $0 sync <folder> | splash" >&2; exit 2 ;;

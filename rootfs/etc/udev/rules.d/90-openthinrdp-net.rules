@@ -4,5 +4,7 @@
 # adapter) is still "eth0" in its "add" event and gets its final name (enx...) there, so KERNEL=="en*" would never
 # match it and a USB adapter would stay without an address until the settings were saved.
 # KillMode=process: the unit ends with apply.sh, the ifup it started in the background has to stay.
+# The unit name has the event number too: two adds of one adapter (a driver that loads late) must not collide, systemd-run
+# would refuse the second and its configuration would be lost; apply.sh takes a lock, so the runs follow each other.
 ACTION=="add", SUBSYSTEM=="net", NAME=="en*", RUN+="/usr/sbin/ip link set $name up"
-ACTION=="add", SUBSYSTEM=="net", NAME=="en*|wl*", RUN+="/usr/bin/systemd-run --no-block --collect -p KillMode=process --unit=openthinrdp-apply-$name /opt/openthinrdp/apply.sh hotplug"
+ACTION=="add", SUBSYSTEM=="net", NAME=="en*|wl*", RUN+="/usr/bin/systemd-run --no-block --collect -p KillMode=process --unit=openthinrdp-apply-$name-$env{SEQNUM} /opt/openthinrdp/apply.sh hotplug"

@@ -18,35 +18,38 @@ ON=$(cfg POWER_ON_TIME); OFFT=$(cfg POWER_OFF_TIME)
 DAYS=$(cfg POWER_ON_DAYS | tr -cd '1-7'); [ -z "$DAYS" ] && DAYS=1234567
 NOW=$(date +%s); TODAY=$(date +%F)
 
-# --- 1) alarm: next POWER_ON_TIME on one of the chosen days, at least 3 minutes from now
-AL=0
-if [[ $ON =~ $TIMERE ]]; then
-  for d in 0 1 2 3 4 5 6 7; do
-    t=$(date -d "$(date -d "today + $d days" +%F) $ON" +%s 2>/dev/null) || continue
-    [ "$t" -gt $((NOW + 180)) ] && [[ $DAYS == *$(date -d "@$t" +%u)* ]] && { AL=$t; break; }
-  done
-fi
-if [ -w $RTC ]; then
-  # the RTC normally keeps UTC on Linux; if it keeps local time the alarm moves by the UTC offset
-  ALR=$AL
-  if [ $AL -gt 0 ] && [ "$(timedatectl show -p LocalRTC --value 2>/dev/null)" = yes ]; then
-    Z=$(date -d "@$AL" +%z); ALR=$(( AL + ${Z:0:1}1 * (10#${Z:1:2} * 3600 + 10#${Z:3:2} * 60) ))
+# --- 1) alarm: next POWER_ON_TIME on one of the chosen days, at least 3 minutes from now (sets AL: 0 = none)
+alarm(){
+  AL=0
+  if [[ $ON =~ $TIMERE ]]; then
+    for d in 0 1 2 3 4 5 6 7; do
+      t=$(date -d "$(date -d "today + $d days" +%F) $ON" +%s 2>/dev/null) || continue
+      [ "$t" -gt $((NOW + 180)) ] && [[ $DAYS == *$(date -d "@$t" +%u)* ]] && { AL=$t; break; }
+    done
   fi
-  CUR=$(cat $RTC 2>/dev/null)
-  if [ "${CUR:-0}" != "$ALR" ]; then
-    echo 0 > $RTC 2>/dev/null
-    if [ $AL -gt 0 ]; then
-      echo $ALR > $RTC 2>/dev/null
-      if [ "$(cat $RTC 2>/dev/null)" = "$ALR" ]; then ev "power on scheduled: $(date -d "@$AL" '+%a %d/%m %H:%M')"
-      # alarm refused by the clock: reported once
-      elif [ "$(cat /run/openthinrdp-schedule-err 2>/dev/null)" != "$AL" ]; then
-        ev "ERROR: the RTC does not accept the alarm for $(date -d "@$AL" '+%d/%m %H:%M')"; echo $AL > /run/openthinrdp-schedule-err
-      fi
-    elif [ -n "$CUR" ]; then ev "scheduled power on removed"; fi
+  if [ -w $RTC ]; then
+    # the RTC normally keeps UTC on Linux; if it keeps local time the alarm moves by the UTC offset
+    ALR=$AL
+    if [ $AL -gt 0 ] && [ "$(timedatectl show -p LocalRTC --value 2>/dev/null)" = yes ]; then
+      Z=$(date -d "@$AL" +%z); ALR=$(( AL + ${Z:0:1}1 * (10#${Z:1:2} * 3600 + 10#${Z:3:2} * 60) ))
+    fi
+    CUR=$(cat $RTC 2>/dev/null)
+    if [ "${CUR:-0}" != "$ALR" ]; then
+      echo 0 > $RTC 2>/dev/null
+      if [ $AL -gt 0 ]; then
+        echo $ALR > $RTC 2>/dev/null
+        if [ "$(cat $RTC 2>/dev/null)" = "$ALR" ]; then ev "power on scheduled: $(date -d "@$AL" '+%a %d/%m %H:%M')"
+        # alarm refused by the clock: reported once
+        elif [ "$(cat /run/openthinrdp-schedule-err 2>/dev/null)" != "$AL" ]; then
+          ev "ERROR: the RTC does not accept the alarm for $(date -d "@$AL" '+%d/%m %H:%M')"; echo $AL > /run/openthinrdp-schedule-err
+        fi
+      elif [ -n "$CUR" ]; then ev "scheduled power on removed"; fi
+    fi
+  elif [ $AL -gt 0 ] && [ ! -f /run/openthinrdp-schedule-err ]; then
+    ev "ERROR: scheduled power on impossible, this device has no RTC alarm (rtc0)"; touch /run/openthinrdp-schedule-err
   fi
-elif [ $AL -gt 0 ] && [ ! -f /run/openthinrdp-schedule-err ]; then
-  ev "ERROR: scheduled power on impossible, this device has no RTC alarm (rtc0)"; touch /run/openthinrdp-schedule-err
-fi
+}
+alarm
 [ "$1" = alarm ] && exit 0
 BOOTED=$(( NOW - $(cut -d. -f1 /proc/uptime) ))
 # a remote session open (lib/common.sh otr_session)
@@ -63,9 +66,10 @@ ask(){ pgrep -x Xorg >/dev/null && id "$OTR_KIOSK_USER" >/dev/null 2>&1 || retur
 JF=$OTR_LIB/jobs.conf; JS=$OTR_LIB/jobs-state; JL=$OTR_LIB/jobs-last
 job_last(){ { grep -v "^$1=" "$JL" 2>/dev/null; echo "$1=$3@$(date -d "@$2" '+%Y-%m-%dT%H:%M')"; } > "$JL.new"; mv -f "$JL.new" "$JL"; }
 job_result(){ echo "$1@$2 $3" >> "$JS"; ev "job $1 ($4): $3${5:+, $5}"; job_last "$1" "$2" "$3"; }
-if [ -f "$JF" ]; then
+run_jobs(){
+  [ -f "$JF" ] || return 0
   touch "$JS"; ME=$(hostname | tr 'A-Z' 'a-z'); G=$(tr 'A-Z' 'a-z' < "$OTR_LIB/central-group-name" 2>/dev/null)
-  IDS=" "
+  IDS=" "; local l
   while IFS='|' read -r id when rep days act tgt force text; do
     id=$(printf '%s' "$id" | tr -d ' \r'); [[ $id =~ ^[A-Za-z0-9_-]{1,40}$ ]] || continue; IDS="$IDS$id "
     text=${text%$'\r'}; act=$(printf '%s' "$act" | tr -d ' '); force=$(printf '%s' "$force" | tr -d ' ')
@@ -89,24 +93,28 @@ if [ -f "$JF" ]; then
       message)
         setsid runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 python3 "$OTR/ui.py" ask --heading="$(cfg TITLE)" --text="$text" \
           --button="OK:0" --primary=0 --timeout=900 >/dev/null 2>&1 < /dev/null &
-        job_result "$id" "$t" done "$act" ;;
+        job_result "$id" "$t" "done" "$act" ;;
       update)
         rm -f "$OTR_LIB/update/github-checked"; touch /run/openthinrdp-update-now
-        systemctl start --no-block openthinrdp-report.service; job_result "$id" "$t" done "$act" ;;
+        systemctl start --no-block openthinrdp-report.service; job_result "$id" "$t" "done" "$act" ;;
       restart|poweroff)
         if in_session && [ "$force" != 1 ]; then [ -z "$res" ] && { echo "$id@$t waiting" >> "$JS"; job_last "$id" "$t" waiting; ev "job $id ($act): waiting, remote session open"; }; continue; fi
         if [ "$act" = restart ]; then H=$L_JOB_RESTART; else H=$L_JOB_POWEROFF; fi
         ask --heading="$H" --text="${text:-$L_JOB_IN60}" --button="$L_CANCEL:1" --timeout=60; RC=$?
         [ $RC -eq 1 ] && { job_result "$id" "$t" cancelled "$act" "by the user of the device"; continue; }
         [ "$force" != 1 ] && in_session && continue
-        job_result "$id" "$t" done "$act"; wait_update; sleep 2
+        job_result "$id" "$t" "done" "$act"; wait_update; sleep 2
         if [ "$act" = restart ]; then systemctl reboot; else systemctl poweroff; fi; exit 0 ;;
     esac
   done < <(sed '1s/^\xEF\xBB\xBF//' "$JF" | grep -v '^[[:space:]]*[#;]')
   # the results of jobs no longer in the file go; the runs of the last 40 days stay
-  if [ -s "$JL" ]; then grep -E "^(${IDS// /|}x)=" "$JL" > "$JL.new" 2>/dev/null; mv -f "$JL.new" "$JL"; fi
+  if [ -s "$JL" ]; then
+    : > "$JL.new"
+    while IFS= read -r l; do case "$IDS" in *" ${l%%=*} "*) printf '%s\n' "$l" >> "$JL.new" ;; esac; done < "$JL"
+    mv -f "$JL.new" "$JL"
+  fi
   [ "$(wc -l < "$JS")" -gt 2000 ] && { tail -n 1000 "$JS" > "$JS.new"; mv -f "$JS.new" "$JS"; }
-fi
+}
 
 # --- 3) switched on outside the hours: the power came back after a cut (firmware "AC Recovery" = On), or
 # someone pressed the button. Once per start, in its first 15 minutes, when the device started outside the hours and
@@ -118,7 +126,8 @@ in_hours(){ local m d on off; m=$(date -d "@$1" +%H:%M); d=$(date -d "@$1" +%u);
   [ "$on" = "$off" ] && return 0
   if [[ $on < $off ]]; then [[ $DAYS == *$d* ]] && [[ ! $m < $on ]] && [[ $m < $off ]]
   else { [[ $DAYS == *$d* ]] && [[ ! $m < $on ]]; } || { [[ $DAYS == *$(date -d "@$(( $1 - 86400 ))" +%u)* ]] && [[ $m < $off ]]; }; fi; }
-if [ ! -f $BF ] && [[ $ON =~ $TIMERE ]] && [[ $OFFT =~ $TIMERE ]] && [ "$AL" -gt 0 ]; then
+boot_warning(){
+  [ ! -f $BF ] && [[ $ON =~ $TIMERE ]] && [[ $OFFT =~ $TIMERE ]] && [ "$AL" -gt 0 ] || return 0
   UP=$(cut -d. -f1 /proc/uptime)
   if [ "$UP" -ge 900 ] || in_hours "$BOOTED" || in_hours "$NOW"; then touch $BF
   # the screen first, so whoever pressed the button sees the warning (at most 15 minutes)
@@ -133,29 +142,36 @@ if [ ! -f $BF ] && [[ $ON =~ $TIMERE ]] && [[ $OFFT =~ $TIMERE ]] && [ "$AL" -gt
       else ev "switched on outside the hours ($ON-$OFFT): switched off, on again $NEXT"; wait_update; sleep 2; systemctl poweroff; exit 0; fi
     fi
   fi
-fi
+}
 
 # --- 4) power off
-[[ $OFFT =~ $TIMERE ]] || exit 0
-T=$(date -d "today $OFFT" +%s)
-STATE=$(cat $STF 2>/dev/null)
-# the time has just passed (5 minutes of margin if the timer is late) and the device was already on then
-if [ "$NOW" -ge "$T" ] && [ "$NOW" -lt $((T + 300)) ] && [ "$BOOTED" -lt "$T" ] && [[ $STATE != "$TODAY "* ]]; then
-  echo "$TODAY due" > $STF; STATE="$TODAY due"
-fi
-# power off pending (also from last night, if the session ended after midnight)
-case "$STATE" in *" due"|*" postponed") ;; *) exit 0 ;; esac
-if in_session; then
-  [[ $STATE == *" due" ]] && { ev "power off at $OFFT postponed: remote session open, switching off when it ends"; echo "${STATE%% *} postponed" > $STF; }
+power_off(){
+  [[ $OFFT =~ $TIMERE ]] || exit 0
+  T=$(date -d "today $OFFT" +%s)
+  STATE=$(cat $STF 2>/dev/null)
+  # the time has just passed (5 minutes of margin if the timer is late) and the device was already on then
+  if [ "$NOW" -ge "$T" ] && [ "$NOW" -lt $((T + 300)) ] && [ "$BOOTED" -lt "$T" ] && [[ $STATE != "$TODAY "* ]]; then
+    echo "$TODAY due" > $STF; STATE="$TODAY due"
+  fi
+  # power off pending (also from last night, if the session ended after midnight)
+  case "$STATE" in *" due"|*" postponed") ;; *) exit 0 ;; esac
+  if in_session; then
+    [[ $STATE == *" due" ]] && { ev "power off at $OFFT postponed: remote session open, switching off when it ends"; echo "${STATE%% *} postponed" > $STF; }
+    exit 0
+  fi
+  # warning with Cancel, the question of the jobs (whoever is using the device keeps it on; nobody there: it switches off)
+  ask --heading="$(printf "$L_SCHED_TITLE" "$OFFT")" --text="$L_SCHED_TEXT" --button="$L_CANCEL:1" --timeout=60; RC=$?
+  # 70 = expired or no screen; 1 = Cancel; anything else (the question closed by the kiosk) = switch off anyway
+  if [ $RC -eq 1 ]; then ev "power off at $OFFT cancelled by the user"; echo "$TODAY cancelled" > $STF; exit 0; fi
+  # a session may have started during the warning
+  in_session && { ev "power off at $OFFT postponed: session opened during the warning"; echo "${STATE%% *} postponed" > $STF; exit 0; }
+  echo "$TODAY done" > $STF
+  ev "scheduled power off ($OFFT)"
+  wait_update; sleep 2; systemctl poweroff
   exit 0
-fi
-# warning with Cancel, the question of the jobs (whoever is using the device keeps it on; nobody there: it switches off)
-ask --heading="$(printf "$L_SCHED_TITLE" "$OFFT")" --text="$L_SCHED_TEXT" --button="$L_CANCEL:1" --timeout=60; RC=$?
-# 70 = expired or no screen; 1 = Cancel; anything else (the question closed by the kiosk) = switch off anyway
-if [ $RC -eq 1 ]; then ev "power off at $OFFT cancelled by the user"; echo "$TODAY cancelled" > $STF; exit 0; fi
-# a session may have started during the warning
-in_session && { ev "power off at $OFFT postponed: session opened during the warning"; echo "${STATE%% *} postponed" > $STF; exit 0; }
-echo "$TODAY done" > $STF
-ev "scheduled power off ($OFFT)"
-wait_update; sleep 2; systemctl poweroff
-exit 0
+}
+
+# the sections in order (each one ends the run itself when it has switched the device off or has nothing more to do)
+run_jobs
+boot_warning
+power_off

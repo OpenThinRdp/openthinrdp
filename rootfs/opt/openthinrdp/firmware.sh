@@ -96,6 +96,7 @@ fw_needed(){
     # (read -a: a pattern of FW_RULES is never expanded against the files of the current folder)
     while read -r -a w; do
       for m in $mods; do
+        # shellcheck disable=SC2053  # the words of the list are patterns on purpose
         for (( i = 0; i < ${#w[@]} - 1; i++ )); do [[ $m == ${w[i]} ]] && { printf 'p\t%s\n' "${w[-1]}"; break 2; }; done
       done
     done <<< "$FW_RULES"

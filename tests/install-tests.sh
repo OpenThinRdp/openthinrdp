@@ -112,6 +112,10 @@ mkrw "03000200-0400-0500-0006-000700080009 00:99:99:99:99:99"; echo 03000200-040
 ok "import: the same shared UUID and no card in common: another machine" 'grep -q "set up live on another machine" $OTR_EVENTS'
 mkrw ""; imp
 ok "import: no machine id, even with a name from a MAC of this machine: another machine, to be safe" 'grep -q "set up live on another machine" $OTR_EVENTS && ! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf'
+mkrw "11111111-2222-3333-4444-555555555555 00:aa:bb:cc:dd:ee"; printf 'ssh-ed25519 AAAAC3Nza admin@pc\ncommand="rm -rf /" ssh-rsa AAAA evil\nnot a key\n' > $IT/rw/etc/openthinrdp/authorized_keys
+ln -s /etc/hostname $IT/rw/etc/openthinrdp/update-key-mldsa.pem; printf 'BROKER=bad host;reboot\nLANGUAGE=it\n' > $IT/rw/etc/openthinrdp/openthinrdp.conf; imp
+ok "import, a stick prepared elsewhere: only regular files (a link on it is not copied), the settings checked as the settings dialog does, only well-formed SSH key lines" '[ ! -e $R/etc/openthinrdp/update-key-mldsa.pem ] && [ ! -L $R/etc/openthinrdp/update-key-mldsa.pem ] &&
+  [ ! -e $R/etc/openthinrdp/openthinrdp.conf ] && grep -q "settings of the live stick are not valid" $OTR_EVENTS && [ "$(cat $R/etc/openthinrdp/authorized_keys)" = "ssh-ed25519 AAAAC3Nza admin@pc" ]'
 rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
 ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation, only when it changed" '( PS=$(mktemp -d); mkdir -p $PS/class/dmi/id $PS/class/net/eth0/device $PS/class/net/lo; echo 11111111-2222-3333-4444-555555555555 > $PS/class/dmi/id/product_uuid; echo AA:BB:CC:00:00:01 > $PS/class/net/eth0/address; echo 00:00:00:00:00:00 > $PS/class/net/lo/address
@@ -119,6 +123,12 @@ ok "persist.sh: the live system writes the id of its machine (board UUID and car
   [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:01" ] || exit 1
   touch -d @978307200 $OTR_LIB/device.id; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(stat -c %Y $OTR_LIB/device.id)" = 978307200 ] || exit 1
   echo AA:BB:CC:00:00:02 > $PS/class/net/eth0/address; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:02" ] )'
+ok "persist.sh: the first start's copy onto the stick leaves out the secrets that are plain files (folder password, Wi-Fi key, SSH host keys, VPN and 802.1X secrets), keeps the settings and the sealed ones, and the folder is for root only" '( . $OTR/lib/common.sh; eval "$(sed -n "/^seed_strip(){/,/chmod 700 \"\$1\"; }/p" $OTR/persist.sh)"; D=$(mktemp -d)
+  mkdir -p $D/etc/openthinrdp/sealed $D/etc/openthinrdp/vpn $D/etc/openthinrdp/dot1x $D/etc/wpa_supplicant $D/etc/ssh
+  for f in etc/openthinrdp/smb.cred etc/openthinrdp/vpn/wg.key etc/openthinrdp/dot1x/password etc/openthinrdp/rdp-login etc/wpa_supplicant/openthinrdp-wifi.conf etc/ssh/ssh_host_ed25519_key; do echo secret > $D/$f; done
+  echo s > $D/etc/openthinrdp/sealed/smb.cred.cred; echo BROKER=x > $D/etc/openthinrdp/openthinrdp.conf; echo pub > $D/etc/ssh/ssh_host_ed25519_key.pub; chmod 755 $D
+  seed_strip $D; r=0; for f in etc/openthinrdp/smb.cred etc/openthinrdp/vpn/wg.key etc/openthinrdp/dot1x/password etc/openthinrdp/rdp-login etc/wpa_supplicant/openthinrdp-wifi.conf etc/ssh/ssh_host_ed25519_key; do [ ! -e $D/$f ] || r=1; done
+  [ $r = 0 ] && [ -f $D/etc/openthinrdp/sealed/smb.cred.cred ] && [ -f $D/etc/openthinrdp/openthinrdp.conf ] && [ -f $D/etc/ssh/ssh_host_ed25519_key.pub ] && [ "$(stat -c %a $D)" = 700 ]; r=$?; rm -rf $D; exit $r )'
 ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test (not run again at the second start)" 'grep -q "^    for f in /etc/openthinrdp .* /var/lib/bluetooth /var/log/openthinrdp/selftest.md; do" $OTR/persist.sh &&
   grep -qF "[ -s \"\$OTR_LOG/selftest.md\" ] && return 0" $OTR/lib/kiosk-update.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
 # the hardware test of the first start asks for the state while the boot still makes it: the answer waits for it
@@ -137,6 +147,12 @@ ok "site on the stick: the files of the site in their places, the folder passwor
   E=$IT/sroot/etc/openthinrdp && grep -qx "MGMT_SHARE=\\\\\\\\fs\\\\thin" $E/site.conf && [ "$(stat -c %a $E/smb.cred)" = 600 ] && [ "$(stat -c %a $E/authorized_keys)" = 644 ] &&
   [ "$(stat -c %a $E/site.conf)" = 644 ] && [ -f $E/update-key.asc ] && [ "$(cat $E/ca/Site-CA.crt)" = cert ] && [ ! -e $E/OPENTHINRDP-SITE ] &&
   grep -q "site: the settings of the site taken from the stick (5 files)" $OTR_EVENTS'
+# a stick that answers differently the second time: the list is checked on one read, the files are taken from the same one
+ok "site on the stick: read once; a source that changes after its list was checked gives the files of what was checked" '( ssrc; star site.conf; EV=$IT/evil; rm -rf $EV; mkdir -p $EV; echo 1 > $EV/OPENTHINRDP-SITE; echo "SECRET=1" > $IT/secret; ln -s $IT/secret $EV/site.conf
+  ( cd $EV && tar --format=ustar --owner=root --group=root -cf $IT/evil.tar OPENTHINRDP-SITE site.conf ) && truncate -s 16M $IT/evil.tar; mkdir -p $IT/tbin
+  printf "#!/bin/bash\n/usr/bin/tar \"\$@\"; r=\$?\n[ \"\$1\" = -tvf ] && [ \"\$2\" != $IT/evil.tar ] && [ ! -e $IT/swapped ] && { touch $IT/swapped; cp $IT/evil.tar $IT/site.tar.next; mv -f $IT/site.tar.next $IT/site.tar; }\nexit \$r\n" > $IT/tbin/tar; chmod +x $IT/tbin/tar; rm -f $IT/swapped
+  : > $OTR_EVENTS; rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp; PATH=$IT/tbin:$PATH IMP_ROOT=$IT/sroot $OTR/site-stick.sh apply $IT/site.tar; E=$IT/sroot/etc/openthinrdp
+  [ -e $IT/swapped ] && grep -qx "MGMT_SHARE=\\\\\\\\fs\\\\thin" $E/site.conf && ! grep -q SECRET $E/site.conf; r=$?; rm -rf $IT/tbin $IT/swapped $EV; exit $r )'
 ok "site on the stick: a folder password in the TPM is replaced by the one of the stick (the secrets seal it next)" 'rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp/sealed; echo old > $IT/sroot/etc/openthinrdp/sealed/smb.cred.cred; ln -s /run/openthinrdp/secrets/smb.cred $IT/sroot/etc/openthinrdp/smb.cred; IMP_ROOT=$IT/sroot $OTR/site-stick.sh apply $IT/site.tar &&
   [ ! -e $IT/sroot/etc/openthinrdp/sealed/smb.cred.cred ] && [ ! -L $IT/sroot/etc/openthinrdp/smb.cred ] && grep -qx username=svc $IT/sroot/etc/openthinrdp/smb.cred'
 ssrc; echo x > $SS/passwd; star site.conf passwd

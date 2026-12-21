@@ -91,6 +91,12 @@ import_dir(){ local src=$1 r=${IMP_ROOT:-} f n=0 w=0 same=0 what; local -a paths
   fi
   [ $w -gt 0 ] && n="$n files, $w deleted there" || n="$n files"
   ev "installation: the settings of the live stick brought over ($n), $what"; }
+# seed_strip DIR: what the copy of the first start must not leave on the stick (an ext4 with no encryption): the secrets that
+# are plain files here (no TPM, or TPM_SECRETS=off; lib/secrets.sh). The ones in the TPM stay as they are kept (sealed, only
+# this TPM opens them).
+seed_strip(){ local f; . "$OTR/lib/secrets.sh"
+  for f in "${OTR_SECRET_FILES[@]}"; do rm -f "$1$f"; done
+  chmod 700 "$1"; }
 case "${1:-}" in
   import)
     dev=${2:-}; [ -b "$dev" ] || exit 0
@@ -113,11 +119,7 @@ case "${1:-}" in
     for f in /etc/openthinrdp /var/lib/openthinrdp /etc/wpa_supplicant /etc/hostname /etc/hosts /etc/timezone /etc/localtime /etc/ssh/ssh_host_* /var/lib/bluetooth /var/log/openthinrdp/selftest.md; do
       [ -e "$f" ] && cp -a --parents "$f" "$m/rw/" 2>/dev/null
     done
-    # the stick is an ext4 with no encryption: the secrets that are plain files here (no TPM, or TPM_SECRETS=off) are
-    # not copied onto it. The ones in the TPM go as they are kept (sealed, only this TPM opens them)
-    . "$OTR/lib/secrets.sh"
-    for f in "${OTR_SECRET_FILES[@]}"; do rm -f "$m/rw$f"; done
-    chmod 700 "$m/rw"
+    seed_strip "$m/rw"
     sync; umount "$m"; rmdir "$m"; exit 0 ;;
 esac
 [ -d /run/live/medium ] && ! otr_installed || exit 0

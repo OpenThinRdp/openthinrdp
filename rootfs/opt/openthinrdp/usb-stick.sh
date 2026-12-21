@@ -13,13 +13,18 @@
 . /opt/openthinrdp/lib/common.sh
 . /opt/openthinrdp/lib/usb.sh
 
-# the disks that hold something mounted outside /media (the system, the live medium, its settings, the swap)
-busy(){ local l n p m
+# the disks that hold something mounted outside /media (the system, the live medium, its settings, the swap): the device
+# itself and every ancestor of it (a partition under LVM or LUKS: the mapper device, the partition, the disk)
+busy(){ local l n p; local -A par=() mnt=()
   while IFS= read -r l; do
     [[ $l =~ ^([^ ]*)\ ([^ ]*)\ (.*)$ ]] || continue
-    n=${BASH_REMATCH[1]}; p=${BASH_REMATCH[2]}; m=${BASH_REMATCH[3]}
-    [ -n "$m" ] && [[ $m != /media/* ]] && echo "${p:-$n}"
-  done < <(lsblk -nrpo NAME,PKNAME,MOUNTPOINT 2>/dev/null) | sort -u; }
+    n=${BASH_REMATCH[1]}; par[$n]=${BASH_REMATCH[2]}
+    [ -n "${BASH_REMATCH[3]}" ] && [[ ${BASH_REMATCH[3]} != /media/* ]] && mnt[$n]=1
+  done < <(lsblk -nrpo NAME,PKNAME,MOUNTPOINT 2>/dev/null)
+  for n in "${!mnt[@]}"; do
+    p=$n
+    while [ -n "$p" ]; do echo "$p"; p=${par[$p]-}; [ "$p" != "$n" ] || break; done
+  done | sort -u; }
 
 # a disk the kiosk passes whole to Windows (USB_REDIRECT, unless USB_LOCAL keeps it here, as usb_opt does): Windows uses
 # it, it is not a disk to write here
@@ -58,8 +63,12 @@ case "$1" in
     unmount "$DEV" || { echo "ERROR=$DEV is in use and cannot be unmounted"; exit 6; }
     dd if=/dev/zero of="$DEV" bs=1M count=1 conv=fsync status=none 2>/dev/null
     blockdev --rereadpt "$DEV" 2>/dev/null
-    # straight to the stick (oflag=direct): the bytes the manager has sent are the ones written, its progress true
-    head -c "$N" | dd of="$DEV" bs=4M iflag=fullblock seek=512 oflag=seek_bytes,direct conv=notrunc status=none || { echo "ERROR=writing $DEV failed"; exit 5; }
+    # straight to the stick (oflag=direct): the bytes the manager has sent are the ones written, its progress true.
+    # dd's own count is read: a standard input that stops early gives less than BYTES and no table is written
+    DS=$(mktemp)
+    head -c "$N" | LC_ALL=C dd of="$DEV" bs=4M iflag=fullblock seek=512 oflag=seek_bytes,direct conv=notrunc 2> "$DS" || { rm -f "$DS"; echo "ERROR=writing $DEV failed"; exit 5; }
+    GOT=$(awk '/ bytes/ {print $1; exit}' "$DS"); rm -f "$DS"
+    [ "$GOT" = "$N" ] || { echo "ERROR=only ${GOT:-0} of $N bytes arrived for $DEV"; exit 5; }
     head -c 512 | dd of="$DEV" bs=512 count=1 conv=notrunc,fsync status=none || { echo "ERROR=writing the table of $DEV failed"; exit 5; }
     # what a mount of the whole disk may have caught while it was written goes, then its partitions appear
     udevadm settle 2>/dev/null; unmount "$DEV"; blockdev --rereadpt "$DEV" 2>/dev/null

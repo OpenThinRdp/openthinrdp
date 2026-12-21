@@ -25,10 +25,13 @@ purge_chromium(){ local c; c=$(dpkg-query -W -f='${Package} ${Status}\n' 'chromi
 a=$(otr_arch)
 # the browsers of the makers not chosen (all of them without a web page): removed with their repository
 for o in $(bro_names); do
-  [ "$o" = "$b" ] || [ "$o" = chromium ] && continue
+  { [ "$o" = "$b" ] || [ "$o" = chromium ]; } && continue
   # Brave brings its key as a package of its own (brave-keyring): it goes with it
-  dpkg -s "$(pkg $o)" >/dev/null 2>&1 && { apt_purge "$(pkg $o)" $([ $o = brave ] && dpkg -s brave-keyring >/dev/null 2>&1 && echo brave-keyring) >/dev/null 2>&1; ev "browser: $o removed"; }
-  [ -n "$(list $o)" ] && rm -f "$L/$(list $o).list" "$K/otr-$o".*
+  if dpkg -s "$(pkg "$o")" >/dev/null 2>&1; then
+    pk=("$(pkg "$o")"); [ "$o" = brave ] && dpkg -s brave-keyring >/dev/null 2>&1 && pk+=(brave-keyring)
+    apt_purge "${pk[@]}" >/dev/null 2>&1; ev "browser: $o removed"
+  fi
+  [ -n "$(list "$o")" ] && rm -f "$L/$(list "$o").list" "$K/otr-$o".*
 done
 if [ "$b" = none ]; then
   rm -f "$U"; purge_chromium "no web page in the settings"
@@ -46,10 +49,13 @@ src=$(bro "$b" repo)
 if [ -n "$src" ]; then
   key=$(bro "$b" key); ext=$(bro "$b" keyfmt)
   timeout 120 python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$key" "$K/otr-$b.$ext.new" 2>/dev/null && mv -f "$K/otr-$b.$ext.new" "$K/otr-$b.$ext" || { echo "$b: failed" > "$ST"; ev "browser: the key of $b could not be fetched"; exit 1; }
+  # the key only when it holds the maker's pinned main keys and nothing else (lib/browsers.sh): apt trusts every key of the file
+  bro_key_ok "$b" "$K/otr-$b.$ext" || { rm -f "$K/otr-$b.$ext"; echo "$b: failed" > "$ST"; ev "browser: the key of $b is not the one expected (fingerprint)"; exit 1; }
   echo "deb [arch=$a signed-by=$K/otr-$b.$ext] $src" > "$L/$(list "$b").list"
-  # Chrome and Edge rewrite their list from a daily job unless told not to
-  printf 'repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n' > /etc/default/google-chrome
-  cp /etc/default/google-chrome /etc/default/microsoft-edge
+  # Chrome and Edge rewrite their list from a daily job unless told not to (the files are theirs: no other browser reads them)
+  if [ "$b" = chrome ] || [ "$b" = edge ]; then
+    printf 'repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n' > "/etc/default/$([ "$b" = chrome ] && echo google-chrome || echo microsoft-edge)"
+  fi
   printf 'Unattended-Upgrade::Origins-Pattern {\n        "site=%s";\n};\n' "$(echo "$src" | sed -E 's#^https://([^/]+).*#\1#')" > "$U"
 else rm -f "$U"; fi
 # the lists fetched now when the maker's repository was just added (it has none yet), otherwise when they are old; the

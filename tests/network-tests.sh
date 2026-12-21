@@ -595,6 +595,16 @@ ok "browsers: one table, the schema takes its names, the settings page and the c
   [ "$(bro_names arm64 | tr "\n" " ")" = "chromium firefox brave " ] && [ "$(bro chrome pkg)" = google-chrome-stable ] && [ "$(bro brave list)" = brave-browser-release ] &&
   [ -z "$(bro firefox repo)" ] && ! bro nope pkg ) && printf "BROWSER=brave\n" > "$T" && OTR_ARCH=arm64 $OTR/save-config.sh "$T" >/dev/null 2>&1 && sed -i "/^BROWSER=/d" $OTR_CONF &&
   ! grep -rnE "firefox-esr|google-chrome-stable|microsoft-edge-stable|brave-browser\b" $OTR/browser.sh $OTR/browser-install.sh $OTR/lib/kiosk-settings.sh $OTR/save-config.sh'
+# the key of a browser repository is taken only when it holds the pinned main keys and no other (browser-install.sh): the
+# fingerprints are read by lib/pgp-fpr.py (no gpg on the device), from an armored or a binary key file
+ok "browser keys: the fingerprints of an armored and of a binary key file are read; a key of the pins is taken, another one or an extra key is refused" '( . $OTR/lib/browsers.sh; F=/src/tests/fixtures; A=5C2CB92015758D6A9AA5FFC2623D2D4B367E743C; B=A33E76C42F50770EBA266522C339CCB29394D399
+  OTR_BROWSERS="t1|T|t|amd64|r|k|asc|l|$A
+t2|T|t|amd64|r|k|asc|l|$B
+t3|T|t|amd64|r|k|asc|l|$A $B
+t4|T|t|amd64|r|k|asc|l|"
+  [ "$(python3 $OTR/lib/pgp-fpr.py $F/pgp-test-key1.txt)" = $A ] && [ "$(python3 $OTR/lib/pgp-fpr.py $F/pgp-test-key1.bin)" = $A ] &&
+  bro_key_ok t1 $F/pgp-test-key1.txt && bro_key_ok t1 $F/pgp-test-key1.bin && ! bro_key_ok t1 $F/pgp-test-key2.txt && ! bro_key_ok t4 $F/pgp-test-key1.txt &&
+  cat $F/pgp-test-key1.txt $F/pgp-test-key2.txt > /tmp/pgp-two && ! bro_key_ok t1 /tmp/pgp-two && bro_key_ok t3 /tmp/pgp-two && ! bro_key_ok t1 /nonexistent; r=$?; rm -f /tmp/pgp-two; exit $r )'
 
 sed -i '/^SETUP=/d; /^WAKE_MAC=/d; /^CONNECTIONS=/d; /^VPN=/d' $OTR_CONF
 rm -rf /usr/local/sbin/wpa_supplicant /usr/local/sbin/wpa_cli /usr/local/sbin/systemctl /tmp/sys /tmp/wpa.* /tmp/wpa_cli.log /tmp/spec* $X $OTR_ETC/dot1x /etc/openthinrdp/ca

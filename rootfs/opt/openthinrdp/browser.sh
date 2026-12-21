@@ -3,7 +3,8 @@
 #   browser.sh              WEB_BUTTON=app: WEB_URL as an app window (only the allowed sites, see browser-policy.sh)
 #                           WEB_BUTTON=browser: free browsing, WEB_URL as home page
 #   browser.sh kiosk <url>  the kiosk page full screen (WEB_BUTTON=kiosk)
-# Closing the window goes back to the login form. Fixed profiles: cookies and saved passwords stay.
+# Closing the window goes back to the login form. Fixed profiles: cookies stay; the browser keeps no passwords (a device
+# used by several people: the next one could open them), see PasswordManagerEnabled in browser-policy.sh.
 . /opt/openthinrdp/lib/common.sh
 . /opt/openthinrdp/lib/browsers.sh
 otr_lang
@@ -27,7 +28,7 @@ fi
 FF=0; [ "$b" = firefox ] && FF=1
 [ -z "$B" ] && { python3 "$OTR/ui.py" message --icon=error --lang="$(cfg LANGUAGE)" --heading="$L_NO_BROWSER" --text="$L_BROWSER_INSTALL_FAIL" \
   --timeout=8 2>/dev/null || yad --error --center --timeout=5 --text="$L_NO_BROWSER" 2>/dev/null; exit 1; }
-FLAGS=(--no-first-run --no-default-browser-check --password-store=basic --disable-features=Translate,MediaRouter)
+FLAGS=(--no-first-run --no-default-browser-check --password-store=basic "--disable-features=Translate,MediaRouter")
 # the scale of the screens (DISPLAY_SCALE, from kiosk.sh as OTR_UI_SCALE): Chromium and its kin by option,
 # Firefox in its profile (1.0 at 100%: a value once written stays in prefs.js)
 S=${OTR_UI_SCALE:-100}; [[ $S =~ ^[0-9]{2,3}$ ]] || S=100
@@ -54,11 +55,12 @@ fi
 clean_exit(){ sed -i 's/"exit_type":"Crashed"/"exit_type":"Normal"/; s/"exited_cleanly":false/"exited_cleanly":true/' "$1/Default/Preferences" 2>/dev/null; }
 stop_profile(){ pkill -f -- "--user-data-dir=$1|--profile $1" 2>/dev/null; sleep 1; pkill -9 -f -- "--user-data-dir=$1|--profile $1" 2>/dev/null; }
 
-if [ "$1" = kiosk ]; then
+# kiosk_page URL: the kiosk page full screen (browser.sh kiosk URL), until it is closed or its settings change
+kiosk_page(){
   # Every 15 s the settings are read again: if WEB_BUTTON or KIOSK_URL change (dialog, central settings) the
   # page closes and the kiosk reopens it with the new values. Ctrl+Shift+W (or a crash) closes it: back to the
   # login form with its 5 s countdown. Reload every KIOSK_RELOAD_MIN minutes if nobody is using it.
-  URL="$2"; PROF="$HOME/.config/otr-kiosk"
+  URL="$1"; PROF="$HOME/.config/otr-kiosk"
   stop_profile "$PROF"; clean_exit "$PROF"
   if [ $FF = 1 ]; then ff "$PROF-ff" --class OtrKiosk --kiosk "$URL" &
   else "$B" --user-data-dir="$PROF" --class=OtrKiosk --kiosk "$URL" "${FLAGS[@]}" --noerrdialogs --disable-infobars \
@@ -79,18 +81,23 @@ if [ "$1" = kiosk ]; then
   done
   stop_profile "$PROF"; stop_profile "$PROF-ff"
   exit 0
-fi
+}
 
-URL=$(cfg WEB_URL); PROF="$HOME/.config/otr-web"
-stop_profile "$PROF"; clean_exit "$PROF"     # a browser left open would take the request and this launch would end at once
-if [ $FF = 1 ]; then
-  # Firefox has no app window: the page in a full window; in "app" mode its policies allow only the sites set
-  ev "$(cfg WEB_BUTTON) opened with Firefox: $URL"; ff "$PROF-ff" --class OtrWeb "$URL"; stop_profile "$PROF-ff"; exit 0
-fi
-case "$(cfg WEB_BUTTON)" in
-  browser) ev "browser opened"; "$B" --user-data-dir="$PROF" --class=OtrWeb "$URL" --start-maximized "${FLAGS[@]}" >/dev/null 2>&1 ;;
-  *)       ev "web app opened: $URL"; "$B" --user-data-dir="$PROF" --class=OtrWeb --app="$URL" --start-maximized "${FLAGS[@]}" >/dev/null 2>&1 ;;
-esac
-# closed: no browser window may stay behind the login form
-stop_profile "$PROF"
-exit 0
+# web_page: WEB_URL as an app window or a free browser (WEB_BUTTON), until it is closed
+web_page(){
+  URL=$(cfg WEB_URL); PROF="$HOME/.config/otr-web"
+  stop_profile "$PROF"; clean_exit "$PROF"     # a browser left open would take the request and this launch would end at once
+  if [ $FF = 1 ]; then
+    # Firefox has no app window: the page in a full window; in "app" mode its policies allow only the sites set
+    ev "$(cfg WEB_BUTTON) opened with Firefox: $URL"; ff "$PROF-ff" --class OtrWeb "$URL"; stop_profile "$PROF-ff"; exit 0
+  fi
+  case "$(cfg WEB_BUTTON)" in
+    browser) ev "browser opened"; "$B" --user-data-dir="$PROF" --class=OtrWeb "$URL" --start-maximized "${FLAGS[@]}" >/dev/null 2>&1 ;;
+    *)       ev "web app opened: $URL"; "$B" --user-data-dir="$PROF" --class=OtrWeb --app="$URL" --start-maximized "${FLAGS[@]}" >/dev/null 2>&1 ;;
+  esac
+  # closed: no browser window may stay behind the login form
+  stop_profile "$PROF"
+  exit 0
+}
+
+if [ "$1" = kiosk ]; then kiosk_page "$2"; else web_page; fi
