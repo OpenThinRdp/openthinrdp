@@ -207,7 +207,7 @@ sign_in_loop(){
       # button: Sign in goes last with the highest code
       WEBBTN=(); [ -n "$WEBL" ] && WEBBTN=(--button="$WEBL:7")
       OUT=$(yad --form "${IMG[@]}" --class=OtrLogin --title="$TITLE" \
-            --text="<b>$(markup "$L_LOGIN_HEADING")</b>   [ $(markup "$HOSTN")${IPNOW:+  $(printf "$L_IP_SUFFIX" "$IPNOW")} ]$KTXT${UI_LAST:+\n\n$(markup "$UI_LAST")}" \
+            --text="<b>$(markup "$L_LOGIN_HEADING")</b>   [ $(markup "$HOSTN")${IPNOW:+  -  $(printf "$L_IP_SHOWN" "$IPNOW")} ]$KTXT${UI_LAST:+\n\n$(markup "$UI_LAST")}" \
             --separator="|" --field="$L_USER" --field="$PWL:H" --focus-field=2 --width="$(pxs 430)" --center \
             --button="$L_SHUTDOWN:5" "${WEBBTN[@]}" --button="$L_SIGNIN:10" "${NEXTU:-$DEF}" "" 2>/dev/null)
       rc=$?; UI_LAST=""

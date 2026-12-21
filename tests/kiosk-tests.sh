@@ -497,10 +497,26 @@ t_wake_mac(){ ( kload; mkdir -p $OTR_LIB/wake; cp $OTR_CONF /tmp/wm.conf; echo a
   cp /tmp/wm.conf $OTR_CONF; rm -rf $OTR_LIB/wake /tmp/wm.conf
   [ -z "$a" ] && [ "$b" = AA:BB:CC:DD:EE:02 ] && [ "$c" = aa:bb:cc:dd:ee:01 ] && [ -z "$d" ] ); }
 ok "Wake-on-LAN: a WAKE_MAC that is not a MAC address sends nothing and is said, the name rule is the one of remember.sh" 't_wake_mac && grep -q "is not a MAC address" $OTR_EVENTS'
-# the wait after a session ends after the limit, said in the events (a fake FreeRDP that never ends)
-t_after_wait(){ ( d=$(mktemp -d); printf '#!/bin/sh\nexit 0\n' > $d/pgrep; printf '#!/bin/sh\nexit 0\n' > $d/sleep; cp $d/sleep $d/pkill; cp $d/sleep $d/systemctl
-  chmod +x $d/*; : > $OTR_EVENTS; PATH=$d:$PATH OTR_AFTER_WAIT=2 timeout 20 $OTR/kiosk-after-session.sh; r=$?; rm -rf $d; [ $r = 0 ] ); }
-ok "after an update with a session open: a session that never ends does not hold the new kiosk back for ever" 't_after_wait && grep -q "the session did not end in 2 hours" $OTR_EVENTS'
+# the wait after a session never restarts X while FreeRDP runs (a fake one: a file says it is alive); it is said at
+# the start and once after the limit (OTR_AFTER_WAIT, 12 hours by default); when FreeRDP ends the restart is called
+t_after_wait(){ ( d=$(mktemp -d); touch $d/alive
+  printf '#!/bin/sh\ncase "$*" in *xfreerdp3*) [ -e %s/alive ] ;; *) exit 1 ;; esac\n' $d > $d/pgrep
+  printf '#!/bin/sh\nexec /bin/sleep 0.1\n' > $d/sleep; printf '#!/bin/sh\nexit 0\n' > $d/pkill
+  printf '#!/bin/sh\necho "$*" >> %s/restart\n' $d > $d/systemctl; chmod +x $d/*; : > $OTR_EVENTS
+  PATH=$d:$PATH OTR_AFTER_WAIT=2 $OTR/kiosk-after-session.sh & p=$!; /bin/sleep 2
+  a=0; [ ! -e $d/restart ] && kill -0 $p 2>/dev/null && a=1
+  n1=$(grep -c "still open after 12 hours" $OTR_EVENTS); rm -f $d/alive; wait $p; r=$?
+  b=0; [ -e $d/restart ] && b=1; rm -rf $d
+  [ $a = 1 ] && [ "$n1" = 1 ] && [ $r = 0 ] && [ $b = 1 ] ); }
+ok "after an update with a session open: the wait never restarts X while the session runs, and restarts it when it ends" 't_after_wait && [ "$(grep -c "still open after 12 hours" $OTR_EVENTS)" = 1 ]'
+# every text of the translations that the code uses as a printf format prints without error in every language (one
+# that starts with a dash would be taken for an option)
+t_printf_texts(){ ( keys=$(grep -rhoE 'printf( -v [A-Za-z_]+)? "\$L_[A-Za-z0-9_]+"' /src/rootfs | grep -oE 'L_[A-Za-z0-9_]+' | sort -u)
+  for f in /src/translations/*.txt; do for k in $keys; do v=$(sed -n "s/^${k#L_} = //p" $f | head -1); [ -n "$v" ] || continue
+    [[ $v == -* ]] && { echo "dash: $f $k"; exit 1; }
+    e=$(printf "$v" 1 1 1 1 1 1 1 1 2>&1 >/dev/null) ; [ -z "$e" ] || { echo "error: $f $k $e"; exit 1; }
+  done; done ); }
+ok "texts used as a printf format: none starts with a dash, none prints an error, in all 7 languages" 't_printf_texts'
 # the diagnostics bundle: the secrets of a settings file removed, with blanks or export before the name, and the values
 # of a web address that look like one
 t_redact(){ ( eval "$(sed -n "/^redact(){/,/; }\$/p" $OTR/diag-bundle.sh)"
@@ -526,5 +542,5 @@ ok "screen of the kiosk: a dark monitor is set by name, not every output every m
   ! grep -q "^      xrandr --auto" $OTR/lib/kiosk-x.sh && grep -q "if \[ \"\$dark\" != \"\$was\" \]; then display_modes" $OTR/lib/kiosk-x.sh'
 ok "screen order: only the numbers 1 to 9 are used as an index, the badge ids go as an array after --" 'grep -q "\[\[ \$n =~ \^\[1-9\]\$ \]\] || continue" $OTR/lib/kiosk-x.sh && grep -q "read -ra idsa" $OTR/lib/kiosk-signin.sh &&
   grep -q -- "-- \"\${idsa\[@\]}\"" $OTR/lib/kiosk-signin.sh'
-ok "texts of the footer, the address and the Wi-Fi signal come from the translation files of every language" '( for f in /src/translations/*.txt; do for k in HOST_FOOTER HOST_IP IP_SUFFIX WIFI_SIGNAL; do grep -q "^$k = " $f || exit 1; done; done ) &&
+ok "texts of the footer, the address and the Wi-Fi signal come from the translation files of every language" '( for f in /src/translations/*.txt; do for k in HOST_FOOTER HOST_IP IP_SHOWN WIFI_SIGNAL; do grep -q "^$k = " $f || exit 1; done; done ) &&
   ! grep -q "·  IP" $OTR/kiosk.sh $OTR/lib/kiosk-connect.sh'
