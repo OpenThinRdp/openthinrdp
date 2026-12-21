@@ -212,8 +212,9 @@ connect(){
   # ways to close the session from the device (both off by default: in an office people leave from Windows):
   # FreeRDP's bar at the top of the screen (SESSION_BAR) with its close button, and a key combination of the site's
   # choice (SESSION_CLOSE_KEY, rdp-action.sh). Either ends like a disconnect from Windows (see the end of session())
+  cfgv v SESSION_BAR
   # shellcheck disable=SC2054  # the comma is part of the FreeRDP option (sticky:off,default:visible), not an array separator
-  cfgv v SESSION_BAR; [ "$v" = on ] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)
+  [ "$v" = on ] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)
   cfgv v SESSION_CLOSE_KEY; [ -n "$v" ] && o+=(/action-script:"$OTR/rdp-action.sh")
   # every monitor when more than one shows its own picture (with /f the session is full screen on all of them). Not
   # on monitors that show the same picture (X started them as a clone: xr_scan): FreeRDP would give Windows one

@@ -141,6 +141,7 @@ screens_offered(){ [ "$(cfg SCREENS_BUTTON)" = on ] && [ "$(xr_conn | grep -c .)
   ! grep -qsxE 'DISPLAY_(PRIMARY|ORDER)' "$OTR_LIB/central-keys"; }   # (the names only: the files are root's)
 # its page: each screen with a picture shows its number; the main one and the order saved without the PIN
 # (save-config.sh takes these two keys so while SCREENS_BUTTON is on), then laid out at once
+# shellcheck disable=SC2154  # the L_Label_ and L_Help_ texts are loaded by name from the language file, every one of them
 screens_page(){ local l g="" n=0 pri ord out
   while IFS= read -r l; do [ -n "$l" ] || continue; n=$((n + 1)); [[ $l == *' '* ]] && g+="${g:+;}$n ${l#* }"; done <<< "$(xr_conn)"
   cfgv pri DISPLAY_PRIMARY; cfgv ord DISPLAY_ORDER
@@ -159,6 +160,7 @@ screen_orders(){ local pre=$1 rest=$2 i
   [ -n "$rest" ] || { local o=""; for ((i = 0; i < ${#pre}; i++)); do o+="${o:+,}${pre:i:1}"; done; echo "$o"; return; }
   for ((i = 0; i < ${#rest}; i++)); do screen_orders "$pre${rest:i:1}" "${rest:0:i}${rest:i+1}"; done; }
 # Reads the values of settings_dialog (bash: the caller's locals are visible here)
+# shellcheck disable=SC2154  # the L_Label_, L_Help_ and L_TestBtn texts are loaded by name from the language file
 settings_spec(){
   spec_pin
   # domain or not first: without a domain (one PC or VM) only what that needs is shown, the rest keeps its value hidden
