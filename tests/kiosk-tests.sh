@@ -332,7 +332,7 @@ ok "image: wl built for the kernel of the image, then the compiler, headers and 
   grep -qx "\$OTR/wl-build.sh new" /src/management/publish/install.sh && [ "$($OTR/wl-build.sh; echo $?)" != 0 ]'
 rm -rf $PS
 ok "first start: without a network the Wi-Fi page, or the card without a driver named; the site settings waited for up to 60 s" 'F=$(sed -n "/^first_network(){/,/^}/p" $KSH); echo "$F" | grep -q "wifi_page" &&
-  echo "$F" | grep -q "wifi_unbound" && echo "$F" | grep -q "L_WP_NODRIVER" && echo "$F" | grep -qF "for ((i = 1; i <= 60; i++)); do managed && break" && echo "$F" | grep -q "! managed || return 0"'
+  echo "$F" | grep -q "wifi_unbound" && echo "$F" | grep -q "L_WP_NODRIVER" && echo "$F" | grep -qF "for ((i = 1; i <= 60; i++)); do managed && break" && echo "$F" | grep -qF "if [ -n \"\$b\" ] || [ \"\$GREETER\" != 1 ] || managed; then return 0; fi"'
 rm -f /tmp/ht.*; HL=$(mktemp -d)
 ( kload; OTR_LOG=$HL; ip(){ echo "2: eth0 inet 192.0.2.5/24"; }; main_nic(){ echo eth0; }; sleep(){ :; }; sudo(){ echo "$*" >> /tmp/ht.sudo; }; ev(){ echo "$*" >> /tmp/ht.ev; }
   first_hardware_test; wait; cp /tmp/ht.sudo /tmp/ht.sudo1; echo "# report" > $HL/selftest.md; rm -f /tmp/ht.sudo; first_hardware_test; wait; [ -e /tmp/ht.sudo ] && echo again > /tmp/ht.second )
@@ -503,7 +503,7 @@ t_after_wait(){ ( d=$(mktemp -d); printf '#!/bin/sh\nexit 0\n' > $d/pgrep; print
 ok "after an update with a session open: a session that never ends does not hold the new kiosk back for ever" 't_after_wait && grep -q "the session did not end in 2 hours" $OTR_EVENTS'
 # the diagnostics bundle: the secrets of a settings file removed, with blanks or export before the name, and the values
 # of a web address that look like one
-t_redact(){ ( eval "$(sed -n "/^redact(){/,/}; }\$/p" $OTR/diag-bundle.sh)"
+t_redact(){ ( eval "$(sed -n "/^redact(){/,/; }\$/p" $OTR/diag-bundle.sh)"
   o=$(printf '  export WIFI_PSK=abc123\nKIOSK_URL=https://x.example.test/p?token=tok99&a=1&Key=kk88\nTITLE=plain\n' | redact)
   ! grep -qE "abc123|tok99|kk88" <<< "$o" && grep -q "a=1" <<< "$o" && grep -q "TITLE=plain" <<< "$o" ); }
 ok "diagnostics bundle: a secret behind blanks, export or in a web address query is removed, the rest stays" 't_redact'
@@ -517,7 +517,7 @@ t_report_words(){ ( l=$(grep -n "<uuid>" $OTR/selftest.sh | head -1 | cut -d: -f
 ok "hardware report: UUIDs, IPv6 addresses and the name of the computer are taken out of the kernel messages" 't_report_words'
 # the report in the address: at most 2000 bytes of it, cut at the end of a line and said
 t_report_url(){ ( d=$(mktemp -d); for i in $(seq 1 400); do echo "- line $i of the report with some text in it"; done > $d/r.md
-  sed -n "/<<'PY' 2>\/dev\/null/,/^PY/p" $KSH | sed '1d;$d' > $d/p.py
+  sed -n "/<<'PY' 2>\/dev\/null/,/^PY/p" $OTR/lib/kiosk-settings.sh | sed '1d;$d' > $d/p.py
   python3 $d/p.py $d/r.md "Hardware report: x" > $d/o.txt; l=$(sed -n 2p $d/o.txt); n=${#l}; rm -rf $d
   [ "$n" -lt 8000 ] && [ "$n" -gt 1000 ] && [[ $l == *report%20cut* ]] ); }
 ok "hardware report: the address carries a short part of the report (a long one may be refused), the cut said in the text" 't_report_url'

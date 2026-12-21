@@ -394,7 +394,7 @@ rm -f /usr/local/bin/systemd-run /tmp/sdrun.args
 # when an offer comes (form_sig: what the screen showing was drawn from, the watcher compares)
 ok "kiosk: the update question only without central settings, at every sign-in round; the form redrawn for an offer" '( kload; mv $OTR_LIB/central-common.conf /tmp/cc.m 2>/dev/null; ! managed &&
   echo x=1 > $OTR_LIB/central-common.conf && managed; r=$?; rm -f $OTR_LIB/central-common.conf; mv /tmp/cc.m $OTR_LIB/central-common.conf 2>/dev/null; [ $r = 0 ] ) &&
-  sed -n "/^start_update_check(){/,/^}/p" $KSH | grep -q "^  managed || \[ \"\$u\" = off \] && return 0" && sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qx "    update_question" &&
+  sed -n "/^start_update_check(){/,/^}/p" $KSH | grep -qF "  if managed || [ \"\$u\" = off ]; then return 0; fi" && sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qx "    update_question" &&
   ( kload; rm -f /run/openthinrdp-update-offer; a=$(form_sig); echo "0.9.9 0.4.3" > /run/openthinrdp-update-offer; b=$(form_sig); rm -f /run/openthinrdp-update-offer; [ "$a" != "$b" ] && [ -n "$a" ] )'
 
 # --- packages by architecture (lib/common.sh): the package list and the .deb files of an update package

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Hardware and system test of this device, as root: what the project needs to know whether OpenThinRDP runs well on
-# it. Runs by itself at the first start of every device (first_hardware_test, lib/kiosk-update.sh), and from
+# it. Runs by itself at the first start of every device (first_hardware_test of the kiosk), and from
 # Diagnostics on any device.
 #   selftest.sh          the report on stdout (Markdown, one line per check: OK, WARN or FAIL)
 #   selftest.sh --save   also in /run/openthinrdp-selftest.md (readable by the kiosk) and $OTR_LOG/selftest.md
@@ -11,7 +11,7 @@
 OK=0; WARN=0; FAIL=0
 # Takes the host name and the serial number of this computer out of a text (kernel messages can carry them)
 own_words_out(){ local w x; x=$(cat)
-  for w in "$(hostname 2>/dev/null)" "$(cat /sys/class/dmi/id/product_serial 2>/dev/null)"; do
+  for w in "$(uname -n 2>/dev/null)" "$(cat /sys/class/dmi/id/product_serial 2>/dev/null)"; do
     [ "${#w}" -ge 3 ] && x=${x//"$w"/<name>}
   done
   printf '%s\n' "$x"; }
