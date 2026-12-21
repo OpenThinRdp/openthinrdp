@@ -17,6 +17,16 @@ release(){ local p
     [[ $p =~ ^/sys/devices/[A-Za-z0-9:./_-]+-port[0-9]+$ ]] && [[ $p != *..* ]] && [ -f "$p/disable" ] && echo 0 > "$p/disable"
   done
   rm -f "$H"; }
+# a device with a keyboard or mouse interface (HID, boot protocol 1 or 2): the person at the device types on it, it is
+# never switched off here, whatever ids were asked (FreeRDP does not pass these whole either: usb_all_ids)
+hid_boot(){ local i c p
+  for i in "$1"/*:*; do
+    c=""; { read -r c < "$i/bInterfaceClass"; } 2>/dev/null
+    [ "$c" = 03 ] || continue
+    p=""; { read -r p < "$i/bInterfaceProtocol"; } 2>/dev/null
+    case "$p" in 01|02) return 0 ;; esac
+  done
+  return 1; }
 case "$1" in
   hold)
     shift
@@ -24,9 +34,10 @@ case "$1" in
     release   # anything still held from a previous connection
     systemctl stop openthinrdp-usb-release.timer >/dev/null 2>&1
     . "$OTR/lib/usb.sh"; SYS=" $(usb_system_ids | tr '\n' ' ') "
-    for d in /sys/bus/usb/devices/[0-9]*-[0-9]*; do
+    for d in "${USB_SYS:-/sys/bus/usb/devices}"/[0-9]*-[0-9]*; do
       n=${d##*/}; [[ $n =~ ^[0-9]+-[0-9.]+$ ]] && [ -f "$d/idVendor" ] || continue
       [ "$(cat "$d/bDeviceClass" 2>/dev/null)" = 09 ] && continue          # never a hub
+      hid_boot "$d" && continue                                                  # never a keyboard or a mouse
       [[ $SYS == *" $(cat "$d/idVendor"):$(cat "$d/idProduct") "* ]] && continue   # never the disk of the system
       [[ " $* " == *" $(cat "$d/idVendor"):$(cat "$d/idProduct") "* ]] || continue
       p=$(readlink -f "$d/port") && [ -f "$p/disable" ] || continue

@@ -7,8 +7,12 @@
 # the answer ok, wrong or locked; the hash stays readable by root only), and pair Bluetooth devices (bt.sh), and find whose PIN or badge
 # was given (signin-key.sh find: counts the wrong ones, gives only the credential of the person found), and switch the device off or restart it
 # (Shut down, Restart: the image has no polkit, and without it logind lets only root do it)
+# Every command is listed with its arguments: sudo takes a command written without arguments with ANY arguments. "" = none;
+# a word is exact; * = the argument checked by the script itself (save-config.sh: its own rules and the file read with the
+# rights of the kiosk; usb-hold.sh: VID:PID only; remember.sh store/mac: the default user; bt.sh pair/remove: a MAC and the PIN
+# of the settings on stdin; signin-key.sh find: its own check). Anything else is refused by sudo.
 # (the screen is handed over by screen-handover.sh, as root, started from openthinrdp-session.service)
-kiosk ALL=(root) NOPASSWD: /opt/openthinrdp/save-config.sh, /opt/openthinrdp/share-test.sh, /opt/openthinrdp/usb-eject.sh, /opt/openthinrdp/usb-hold.sh, /opt/openthinrdp/selftest.sh, /opt/openthinrdp/wifi.sh, /opt/openthinrdp/diag-bundle.sh, /opt/openthinrdp/remember.sh, /opt/openthinrdp/settings-pin.sh check, /opt/openthinrdp/bt.sh, /opt/openthinrdp/signin-key.sh find, /opt/openthinrdp/signin-key.sh find *, /opt/openthinrdp/need.sh chromium, /opt/openthinrdp/screen-handover.sh release, /opt/openthinrdp/screen-handover.sh quit, /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
+kiosk ALL=(root) NOPASSWD: /opt/openthinrdp/save-config.sh *, /opt/openthinrdp/share-test.sh "", /opt/openthinrdp/usb-eject.sh "", /opt/openthinrdp/usb-hold.sh hold *, /opt/openthinrdp/usb-hold.sh release, /opt/openthinrdp/selftest.sh --save, /opt/openthinrdp/wifi.sh scan, /opt/openthinrdp/wifi.sh known, /opt/openthinrdp/wifi.sh forget, /opt/openthinrdp/wifi.sh connect, /opt/openthinrdp/diag-bundle.sh device, /opt/openthinrdp/diag-bundle.sh watchdog, /opt/openthinrdp/remember.sh get, /opt/openthinrdp/remember.sh forget, /opt/openthinrdp/remember.sh store *, /opt/openthinrdp/remember.sh mac *, /opt/openthinrdp/settings-pin.sh check, /opt/openthinrdp/bt.sh scan, /opt/openthinrdp/bt.sh pair *, /opt/openthinrdp/bt.sh remove *, /opt/openthinrdp/signin-key.sh find, /opt/openthinrdp/signin-key.sh find *, /opt/openthinrdp/need.sh chromium, /opt/openthinrdp/screen-handover.sh release, /opt/openthinrdp/screen-handover.sh quit, /usr/bin/systemctl poweroff "", /usr/bin/systemctl reboot ""
 # otradmin: the manager's admin tools run arbitrary diagnostics over SSH as root, so no password and no command list;
 # it logs in only with an SSH key (see apply.sh)
 otradmin ALL=(ALL:ALL) NOPASSWD: ALL

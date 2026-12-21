@@ -120,7 +120,7 @@ usb_reclaim(){ local f=$1 cam=$2 d i c ifs id n p r done=0; local -a seen=()
     for i in "$d"/*:*; do
       c=""; { read -r c < "$i/bInterfaceClass"; } 2>/dev/null || continue
       case "$c" in 01) ;; 0e) [ "$cam" = 1 ] || continue ;; *) continue ;; esac
-      if [ ! -e "$i/driver" ] || [ "$i/driver" -ef /sys/bus/usb/drivers/usbfs ]; then n=""; { read -r n < "$i/bInterfaceNumber"; } 2>/dev/null; ifs+=" $n"; fi
+      if [ ! -e "$i/driver" ] || [ "$i/driver" -ef "${USB_DRIVERS:-/sys/bus/usb/drivers}/usbfs" ]; then n=""; { read -r n < "$i/bInterfaceNumber"; } 2>/dev/null; ifs+=" $n"; fi
     done
     [ -n "$ifs" ] || continue
     usb_idv id "$d"; [[ " ${seen[*]} " == *" $id "* ]] && continue

@@ -377,7 +377,7 @@ kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -rf "$SB" $L/stats-sent $L/stats-
 ok "kiosk: Connect after the session ended asks the password again, the name filled in; the remembered password connects" 'grep -qF "remember.sh\" get 2>/dev/null)\" = \"\$U\"" $KSH &&
   grep -qF "NEXTU=\$U; P=\"\"; OUT=\"\"; break" $KSH && grep -qF -- "--user=\"\${NEXTU:-\$DEF}\"" $KSH'
 ok "power: the kiosk switches off and restarts through sudo (no polkit in the image: Access denied), these two commands only; a refusal is written in the events" 'grep -qF "sudo -n /usr/bin/systemctl \$act" $KSH &&
-  grep -qF ", /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot" /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "systemctl( \*|\$|,)" /src/rootfs/etc/sudoers.d/openthinrdp &&
+  grep -qF ", /usr/bin/systemctl poweroff \"\", /usr/bin/systemctl reboot \"\"" /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "systemctl( \*|\$|,)" /src/rootfs/etc/sudoers.d/openthinrdp &&
   grep -q "|| ev \"\$act refused" $KSH'
 ok "kiosk: USB sound first in WirePlumber, the old fixed card gone from the devices; a webcam plugged in during the session reopens it, said first" 'W=/src/rootfs/etc/wireplumber/wireplumber.conf.d/91-openthinrdp-usb-first.conf; grep -q "node.name = \"~alsa_output.usb-" $W &&
   grep -q "node.name = \"~alsa_input.usb-" $W && grep -q "priority.session = 3000" $W && [ ! -e /src/rootfs/etc/alsa/conf.d/60-openthinrdp-card.conf ] &&

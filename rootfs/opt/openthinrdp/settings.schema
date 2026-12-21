@@ -8,6 +8,9 @@
 #   &list KEY KEY ...               a list of keys (several lines add up); &fixed: the keys that decide who controls the
 #                                   device, never changed from its settings page while it follows a management folder,
 #                                   not even with its PIN, nor taken by the manager from a device
+#                                   Not in it on purpose: BROKER, BROKER_FALLBACK, DOMAIN, UPDATE_CHANNEL (the device is
+#                                   moved, or its channel chosen, from its own page when the folder says nothing; a value the
+#                                   folder sets is written again at every run of central-apply.sh, as for all other keys)
 #   KEY onoff                       on or off: on, yes, true, 1, si... = on, anything else = off
 #   KEY choice V1[=alias,..] V2..   one of the values, in lower case (aliases from older files and other languages);
 #                                   anything else = V1 (- as V1: empty)

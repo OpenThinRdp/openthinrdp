@@ -6,11 +6,12 @@ Unattended-Upgrade::Origins-Pattern {
         "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
 };
 // FreeRDP is updated by hand after testing: a new version can change how sessions and devices behave
+// (patterns matched from the start of the package name: freerdp3-x11, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3...)
 Unattended-Upgrade::Package-Blacklist {
-        "freerdp";
-        "libfreerdp";
-        "libwinpr";
-        "winpr";
+        "^freerdp";
+        "^libfreerdp";
+        "^libwinpr";
+        "^winpr";
 };
 Unattended-Upgrade::Automatic-Reboot "false";
 Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
