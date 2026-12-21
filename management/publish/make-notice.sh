@@ -16,6 +16,8 @@
 #   gh release upload notice <folder>/NOTICE.txt <folder>/NOTICE.txt.sig <folder>/NOTICE.txt.mldsa --clobber
 # To withdraw it: gh release delete-asset notice NOTICE.txt (and the .sig and .mldsa): the devices drop it at their next check.
 set -euo pipefail
+# characters are counted as the devices count them (UTF-8)
+export LC_ALL=C.UTF-8
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
 ID=""; FIX=""; TXT=""; URL=""; KEY=""; PQK=""; OUT="$ROOT/out/notice"; LT=()
 while getopts "i:f:t:l:u:k:q:o:" o; do
@@ -38,5 +40,6 @@ mkdir -p "$OUT"
   [ -z "$URL" ] || echo "url=$URL"; } > "$OUT/NOTICE.txt"
 gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
 gpg --batch --verify "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
-"$HERE/sign-mldsa.sh" "$PQK" "$OUT/NOTICE.txt" $([ -f "$PQPUB" ] && echo "$PQPUB")
+PQP=(); [ -f "$PQPUB" ] && PQP=("$PQPUB")
+"$HERE/sign-mldsa.sh" "$PQK" "$OUT/NOTICE.txt" "${PQP[@]}"
 echo "notice ready in $OUT: gh release upload notice $OUT/NOTICE.txt $OUT/NOTICE.txt.sig $OUT/NOTICE.txt.mldsa --clobber"

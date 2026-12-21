@@ -30,10 +30,11 @@ api(){ if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then gh ap
 get(){ curl -fsSL --retry 2 -o "$2" "$1"; }
 # a value of the JSON of the API, without jq: "key": "value" or "key": true/false/number (first one)
 jv(){ grep -o "\"$2\": *\(\"[^\"]*\"\|[a-z0-9.]*\)" "$1" | head -1 | sed 's/^[^:]*: *//; s/^"//; s/"$//'; }
-# the sha256 GitHub gives each file of a release ("digest": "sha256:..."): the first digest after its name (the
-# uploader inside each asset has no "name", the release itself no "digest"); empty when GitHub gives none
+# the sha256 GitHub gives each file of a release ("digest": "sha256:..."): the first digest after its name, and none
+# when the next "name" comes first (an asset without a digest never takes the one of the next asset; the uploader
+# inside each asset has no "name", the release itself no "digest"); empty when GitHub gives none
 digest(){ tr -d ' \r\n' < "$1" | grep -o '"\(name\|digest\)":\("[^"]*"\|null\)' \
-  | awk -v n="\"name\":\"$2\"" 'f && /^"digest"/ { if (match($0, /sha256:[0-9a-f]+/)) print substr($0, RSTART + 7, RLENGTH - 7); exit } $0 == n { f = 1 }'; }
+  | awk -v n="\"name\":\"$2\"" '$0 == n { f = 1; next } f && /^"name"/ { exit } f && /^"digest"/ { if (match($0, /sha256:[0-9a-f]+/)) print substr($0, RSTART + 7, RLENGTH - 7); exit }'; }
 pgp_ok(){ local kr="$T/kr.gpg"; [ -s "$kr" ] || gpg --dearmor < "$KEYS/openthinrdp-release.asc" > "$kr" 2>/dev/null
   if command -v sqv >/dev/null; then sqv --keyring "$KEYS/openthinrdp-release.asc" "$2" "$1" >/dev/null 2>&1
   else gpgv --keyring "$kr" "$2" "$1" >/dev/null 2>&1; fi; }
@@ -42,6 +43,8 @@ OTR=$KEYS/..; OTR_ETC=/nonexistent; . "$OTR/lib/signatures.sh"
 pq_ok(){ pq_verify "$1" "$2" "$KEYS/openthinrdp-release-mldsa.pem"; }
 # the newest entry of a CHANGELOG.md is "## <version> (yyyy-mm-dd)"
 top_entry(){ grep -m1 '^## ' "$1"; }
+# entry_ok <entry> <version>: the entry is "## <version> (yyyy-mm-dd)" (the quoted part is matched as it is)
+entry_ok(){ [[ $1 =~ ^"## $2 ("[0-9]{4}-[0-9]{2}-[0-9]{2}")"$ ]]; }
 
 # release <repo> <version> <files...>: the release is out, the latest, its files there; LATEST.txt signed both ways
 release(){ local repo=$1 v=$2 r="$T/rel-${1//\//-}" f; shift 2
@@ -68,7 +71,7 @@ release(){ local repo=$1 v=$2 r="$T/rel-${1//\//-}" f; shift 2
 main_ok(){ local repo=$1 v=$2 c="$T/cl-${1//\//-}.md" e
   get "https://raw.githubusercontent.com/$repo/main/CHANGELOG.md" "$c" || { bad "$repo: CHANGELOG.md not read"; return; }
   e=$(top_entry "$c")
-  check "$repo: CHANGELOG.md starts with the dated entry of $v (it is \"$e\")" eval '[[ $e =~ ^"## $v ("[0-9]{4}-[0-9]{2}-[0-9]{2}")"$ ]]'
+  check "$repo: CHANGELOG.md starts with the dated entry of $v (it is \"$e\")" entry_ok "$e" "$v"
   if [ "$3" = VERSION ]; then
     get "https://raw.githubusercontent.com/$repo/main/VERSION" "$T/VERSION" || { bad "$repo: VERSION not read"; return; }
     check "$repo: VERSION on main is $v" [ "$(tr -d '[:space:]' < "$T/VERSION")" = "$v" ]
@@ -120,9 +123,10 @@ check "site: its last build ended well ($(jv "$T/runs.json" conclusion))" [ "$(j
 
 # the announcement: a discussion in Announcements of the repository of the devices, with the version in its title
 if [ -n "$V" ] && command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
-  A=$(gh api graphql -f query='{ repository(owner:"OpenThinRdp", name:"openthinrdp") { discussions(first:10, orderBy:{field:CREATED_AT, direction:DESC}) { nodes { title category { name } } } } }' \
-    --jq '.data.repository.discussions.nodes[] | select(.category.name == "Announcements") | .title' 2>/dev/null)
-  check "Discussions: an announcement of $V" grep -qF "$V" <<< "$A"
+  A=$(gh api graphql -f query='{ repository(owner:"OpenThinRdp", name:"openthinrdp") { discussions(first:100, orderBy:{field:CREATED_AT, direction:DESC}) { nodes { title category { name } } } } }' \
+    --jq '.data.repository.discussions.nodes[] | select(.category.name == "Announcements") | .title' 2>"$T/graphql.err"); GQ=$?
+  if [ $GQ != 0 ]; then bad "Discussions: the GraphQL request failed ($(head -c 200 "$T/graphql.err" | tr '\n' ' '))"
+  else check "Discussions: an announcement of $V" grep -qF "$V" <<< "$A"; fi
 else [ -z "$V" ] || echo "--    Discussions: not checked (gh not signed in)"; fi
 
 echo "--- $([ $FAILS = 0 ] && echo "all good" || echo "$FAILS FAILED")"

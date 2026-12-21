@@ -22,6 +22,9 @@ HOST_ONLY="HOSTNAME DEFAULT_USER NETMODE IPADDR VPN_ADDRESS DEVICE_GROUP"
 KEYS="$(cfg_keys | tr '\n' ' ')WIFI_PSK WIFI_PSK_2 WIFI_PSK_3 WIFI_PSK_4 MGMT_PASSWORD EAP_PASSWORD"
 # secrets: compared through their hash (save-config.sh --print), applied with the value of the central file
 SECRETS="WIFI_PSK WIFI_PSK_2 WIFI_PSK_3 WIFI_PSK_4 MGMT_PASSWORD EAP_PASSWORD"
+# hide TEXT: the message of save-config.sh about a refused value may repeat it; a secret never goes to the events or to
+# central-status (report.sh copies it to the shared folder)
+hide(){ local s=$1 k v; for k in $SECRETS; do v=${GIVEN[$k]-}; [ ${#v} -lt 3 ] || s=${s//"$v"/(hidden)}; done; printf '%s' "$s"; }
 
 [ -f "$COMMON" ] || [ -f "$GROUPF" ] || [ -f "$HOSTF" ] || [ -s "$MANAGED" ] || { echo "no central configuration" > "$ST"; exit 0; }
 
@@ -71,7 +74,7 @@ if [ -n "$RELEASED" ]; then
     mv -f "$OTR_CONF.central-backup" "$OTR_CONF"
     # reported once per set of keys; they stay managed and are retried at the next run
     if [ "$(cat "$OTR_LIB/central-release-failed" 2>/dev/null)" != "$RELEASED" ]; then
-      ev "central configuration: keys removed centrally NOT released, the result would be invalid:$RELEASED ($(echo "$MSG" | tr '\n' ' '))"
+      ev "central configuration: keys removed centrally NOT released, the result would be invalid:$RELEASED ($(hide "$MSG" | tr '\n' ' '))"
       echo "$RELEASED" > "$OTR_LIB/central-release-failed"
     fi
     KEEP=$RELEASED
@@ -106,8 +109,8 @@ fi
 # the same wrong configuration is reported once, not every 5 minutes
 SIG=$(cat "$COMMON" "$GROUPF" "$HOSTF" 2>/dev/null | md5sum | cut -c1-32)
 if [ "$(cat "$OTR_LIB/central-rejected" 2>/dev/null)" != "$SIG" ]; then
-  ev "central configuration REJECTED (the previous one stays): $(echo "$MSG" | tr '\n' ' ')"
+  ev "central configuration REJECTED (the previous one stays): $(hide "$MSG" | tr '\n' ' ')"
   echo "$SIG" > "$OTR_LIB/central-rejected"
 fi
-echo "REJECTED $(date '+%Y-%m-%d %H:%M'): $(echo "$MSG" | tr '\n' ' ' | cut -c1-120)" > "$ST"
+echo "REJECTED $(date '+%Y-%m-%d %H:%M'): $(hide "$MSG" | tr '\n' ' ' | cut -c1-120)" > "$ST"
 exit 0

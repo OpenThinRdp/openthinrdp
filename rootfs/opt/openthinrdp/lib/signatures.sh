@@ -79,6 +79,10 @@ pq_verify(){ local f=$1 s=$2 h="" b="" k t rc=1; shift 2
 # file must be good. Without one: yes only while this channel never brought a good one (SIGN_PQ=auto); a good one makes
 # it required from then on ($OTR_LIB/pq-required.<channel>, sticky: taking the .mldsa files away is no way back to
 # the OpenPGP signature alone); SIGN_PQ=required asks for it always.
+# By design a device that has never seen a good .mldsa of a channel accepts an index without one (a release made before
+# the key existed, a folder not yet signed). The window is narrow: GitHub answering with anything but "not there" for the
+# .mldsa (blocked, rate limited, a server error) ends the check (auto-update.sh), and the first good one closes it for
+# good. A site that wants no window sets SIGN_PQ=required.
 pq_check(){ local ch=$1 f=$2 k n=0 m; shift 2; PQWHY=""
   m=$(cfg SIGN_PQ); [ "$m" = required ] || m=auto
   for k; do pq_key_ok "$k" && n=$((n + 1)); done

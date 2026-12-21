@@ -19,6 +19,7 @@ prog 5
 FROM_MIN=0.4.3
 BRIDGE=0.4.4
 FROM=$(cat $OTR/VERSION 2>/dev/null)
+# (the Debian rule, as ver_le in lib/common.sh, which is not sourced yet here)
 if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
   if [ ! -s /var/lib/openthinrdp/central-common.conf ] && [ -f rootfs/opt/openthinrdp/update-bridge.sh ]; then
     log "this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: installing $BRIDGE first"
@@ -58,19 +59,24 @@ prog 15
 efi_only(){ if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then cat; else grep -vxE 'shim-signed|grub-efi-amd64-signed'; fi; }
 if [ -f packages.list ]; then
   MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+  rm -f "$OTR_LIB/packages-missing"
   if [ -n "${MISSING// /}" ]; then
     apt_update
     KB=$(apt_need_kb install --no-install-recommends $MISSING)
-    if [ -z "$KB" ]; then log "WARNING: apt refuses to install the missing packages (no Debian mirror?): $MISSING"
-    elif ! disk_room "$KB"; then log "WARNING: missing packages not installed, $(disk_short "$KB"): $MISSING"
+    # a package that stays missing is written down (packages-missing): the update says DEGRADED in its status and the
+    # next checks try again (auto-update.sh retry_missing)
+    miss(){ echo "$MISSING" > "$OTR_LIB/packages-missing"; ev "software update: packages missing, the device runs without them: $MISSING"; }
+    if [ -z "$KB" ]; then log "WARNING: apt refuses to install the missing packages (no Debian mirror?): $MISSING"; miss
+    elif ! disk_room "$KB"; then log "WARNING: missing packages not installed, $(disk_short "$KB"): $MISSING"; miss
     else
       log "installing missing packages: $MISSING"
-      apt_install $MISSING >/dev/null 2>&1 || log "WARNING: some packages could not be installed: $MISSING"
+      apt_install $MISSING >/dev/null 2>&1 || { log "WARNING: some packages could not be installed: $MISSING"; miss; }
     fi
   fi
   # what the image has is never taken away by an autoremove, also when it came as a dependency of a package that goes
   # (plymouth-label, with plymouth-themes until 0.4.5)
-  apt-mark manual $(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 && echo "$p"; done) >/dev/null 2>&1
+  mapfile -t HAVE < <(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 && echo "$p"; done)
+  [ ${#HAVE[@]} -eq 0 ] || apt-mark manual "${HAVE[@]}" >/dev/null 2>&1
 fi
 # packages the image no longer has (0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose
 # background background.py draws, with Ghostscript and Poppler under it): removed from the devices too, with what only
@@ -158,13 +164,14 @@ systemctl daemon-reload
 # the firewall (0.4.5) at once, its rules of this version: the SSH connection of the manager that may be running this
 # update stays (established), every other port is closed from now on
 systemctl reload-or-restart openthinrdp-firewall.service >/dev/null 2>&1 || log "WARNING: the firewall could not be loaded"
-systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1
+systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1 \
+  || log "WARNING: the reporting timers, the schedule timer or the log keeper could not be started"
 udevadm control --reload; udevadm trigger --subsystem-match=input --action=change
 # the firmware this hardware uses and the disk lacks (firmware.sh; never every firmware of the image, #271)
 $OTR/firmware.sh check || log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
 # Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (wl-build.sh)
-$OTR/wl-build.sh new
-$OTR/browser-policy.sh
+$OTR/wl-build.sh new || log "WARNING: the Broadcom Wi-Fi driver could not be built now (see the events)"
+$OTR/browser-policy.sh || log "WARNING: the browser policy could not be written"
 $OTR/apply.sh now || log "WARNING: apply.sh did not finish, the settings are applied again at the next start and report"
 # Openbox reads its settings again (openbox-rc.xml of this version)
 pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null && runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1

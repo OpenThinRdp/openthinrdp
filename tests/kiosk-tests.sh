@@ -329,7 +329,7 @@ ok "image: wl built for the kernel of the image, then the compiler, headers and 
   grep -q "apt_install \"linux-headers-\$k\" broadcom-sta-dkms" $OTR/wl-build.sh && grep -qF "apt_purge \$(comm -13 <(echo \"\$before\") <(dpkg-query" $OTR/wl-build.sh &&
   grep -q "firmware-ti-connectivity" /src/image/lb/hook.chroot &&
   grep -qx "ExecStopPost=-/opt/openthinrdp/wl-build.sh new" /src/rootfs/etc/systemd/system/apt-daily-upgrade.service.d/openthinrdp.conf &&
-  grep -qx "\$OTR/wl-build.sh new" /src/management/publish/install.sh && [ "$($OTR/wl-build.sh; echo $?)" != 0 ]'
+  grep -q "^\$OTR/wl-build.sh new" /src/management/publish/install.sh && [ "$($OTR/wl-build.sh; echo $?)" != 0 ]'
 rm -rf $PS
 ok "first start: without a network the Wi-Fi page, or the card without a driver named; the site settings waited for up to 60 s" 'F=$(sed -n "/^first_network(){/,/^}/p" $KSH); echo "$F" | grep -q "wifi_page" &&
   echo "$F" | grep -q "wifi_unbound" && echo "$F" | grep -q "L_WP_NODRIVER" && echo "$F" | grep -qF "for ((i = 1; i <= 60; i++)); do managed && break" && echo "$F" | grep -q "! managed || return 0"'
@@ -407,7 +407,7 @@ ok "kiosk: user and password from the sign-in screen and from the password remem
 ok "setsid: no controlling terminal for the child" '! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null'
 
 # the file of a device gone from the folder: its last settings stay (a default user and a kiosk must not be lost)
-ok "report: no file of this device = its last central settings kept, said once" 'grep -q "central-host.missing" $OTR/report.sh && grep -q "its last settings kept" $OTR/report.sh'
+ok "report: no file of this device = its last central settings kept, said once" 'grep -q "central-host.missing" $OTR/lib/report-settings.sh && grep -q "its last settings kept" $OTR/lib/report-settings.sh'
 
 ok "ui: the buttons of a progress screen take no keyboard (an Enter after the password never presses Cancel)" 'grep -q "if A.progress: bt.set_can_focus(False)" $OTR/ui.py'
 

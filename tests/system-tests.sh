@@ -154,7 +154,7 @@ ok "the hash is moved out of the settings file into a file of root (600), the ri
   grep -q "settings: the PIN hash is in the salted form now" $OTR_EVENTS && [ "$(pinsh 1234)" = ok ]'
 ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" '[ -z "$(runuser -u kiosk -- cat $OTR_PIN_SITE 2>/dev/null)" ] &&
   [ -z "$(runuser -u kiosk -- grep -rs SETTINGS_PIN_SHA256 /etc/openthinrdp /var/lib/openthinrdp)" ] &&
-  runuser -u kiosk -- bash -c ". /opt/openthinrdp/lib/common.sh; otr_pin_isset && [ -z \"\$(cfg SETTINGS_PIN_SHA256)\" ]" && grep -q "umask 077; cp \"\$f\" \"\$OTR_LIB/central-\$n.conf.new\"" $OTR/report.sh'
+  runuser -u kiosk -- bash -c ". /opt/openthinrdp/lib/common.sh; otr_pin_isset && [ -z \"\$(cfg SETTINGS_PIN_SHA256)\" ]" && grep -q "umask 077; cp \"\$f\" \"\$OTR_LIB/central-\$n.conf.new\"" $OTR/lib/report-settings.sh'
 # a new save: the salted form only; stored in the file of root, no line in the settings file; dropped when it is the site's again
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > "$T"; $OTR/save-config.sh "$T" > /tmp/pin.plain; r1=$?
 printf 'SETTINGS_PIN_SHA256=%s\nTITLE=pin1\n' "$P2" > "$T"; $OTR/save-config.sh "$T" >/dev/null; r2=$?
@@ -293,12 +293,12 @@ ok "release: every file of translations/ says the version it holds the texts of 
 # check-release.sh (after a release): the sha256 of a file read from the JSON of GitHub as it comes (the uploader of
 # each file has fields of its own, a file may have no digest), and its ML-DSA check the one of the devices
 CRS=/src/management/publish/check-release.sh
-eval "$(sed -n '/^digest(){/,/f = 1 }.; }$/p' $CRS)"
+eval "$(sed -n '/^digest(){/,/exit }.; }$/p' $CRS)"
 printf '%s\n' '{"name": "v9", "assets": [ {"url": "u", "name": "a.tar.gz", "uploader": {"login": "x", "id": 1}, "size": 5,' \
   ' "digest": "sha256:'"$(printf 'a%.0s' $(seq 64))"'"}, {"name": "b.iso", "uploader": {"login": "x"}, "digest": null},' \
-  ' {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
+  ' {"name": "e.txt", "uploader": {"login": "x"}}, {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
 ok "release: check-release.sh is valid bash and reads the sha256 of each file of a release, none when GitHub gives none" \
-  'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ]'
+  'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ] && [ -z "$(digest /tmp/crs.json e.txt)" ]'
 ok "release: check-release.sh checks ML-DSA with the pq_verify of the devices (signatures.sh), against the project key; nothing of the format of its own" \
   'grep -q "lib/signatures.sh" $CRS && grep -q "pq_verify \"\$1\" \"\$2\" \"\$KEYS/openthinrdp-release-mldsa.pem\"" $CRS && ! grep -qE "4412|3309|pkeyutl" $CRS'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)

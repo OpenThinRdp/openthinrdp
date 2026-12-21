@@ -38,7 +38,7 @@
 # Needs: bash, tar, gzip, sha256sum, python3 (the zip), gpg (Linux, WSL, or Git Bash with Gpg4win).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
-V=""; SEC=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; MDIR=""; ACERT=""; PQK=""
+V=""; SEC=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; FRDPA=(); X11T=(); MDIR=""; ACERT=""; PQK=""
 while getopts "v:m:k:q:a:fd:s:o:S" o; do
   case $o in v) V=$OPTARG ;; S) SEC=1 ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; *) exit 2 ;; esac
 done
@@ -48,15 +48,19 @@ if [ -n "$PQK" ]; then
   [ -n "$KEY" ] || { echo "-q needs -k: without -k, the manager signs LATEST.txt with both keys of its vault"; exit 2; }
   [ -f "$PQK" ] || { echo "the ML-DSA key $PQK is missing (-q)"; exit 2; }
 fi
+# is_project_key: -k is the project key, the one in rootfs/opt/openthinrdp/keys/openthinrdp-release.asc (its
+# fingerprint is read from there, so a rotation of the key needs no change here)
+is_project_key(){ local pfp
+  pfp=$(gpg --batch --with-colons --show-keys "$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')
+  [ -n "$pfp" ] && gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | awk -F: '/^fpr/{print $10}' | grep -qx "$pfp"; }
 # a release of the project (signed with the project key) always carries its post-quantum signature: a manager or a
 # device that saw one refuses a newer release without it
-if [ -n "$KEY" ] && [ -z "$PQK" ] && [ -f "$PQPUB" ] &&
-   gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | grep -q '^fpr:.*:8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF:'; then
+if [ -n "$KEY" ] && [ -z "$PQK" ] && [ -f "$PQPUB" ] && is_project_key; then
   echo "signed with the project key: -q <project ML-DSA key> is needed too (LATEST.txt.mldsa)"; exit 2
 fi
 if [ -n "$FRDP" ]; then
   . "$ROOT/image/freerdp/freerdp.conf"
-  FRDP=""   # "<architecture>:<folder>" of every FreeRDP build to ship
+  # "<architecture>:<folder>" of every FreeRDP build to ship (FRDPA)
   for a in amd64 arm64; do
     d="$ROOT/out/freerdp/$FREERDP_COMMIT"; [ $a = amd64 ] || d="$d-$a"
     if [ ! -f "$d/SHA256SUMS" ]; then
@@ -64,18 +68,17 @@ if [ -n "$FRDP" ]; then
       echo "no $a FreeRDP packages in $d (ARCH=$a image/freerdp/build-debs.sh): $a devices keep the FreeRDP they have"; continue
     fi
     (cd "$d" && sha256sum -c --quiet SHA256SUMS) || { echo "FreeRDP packages in $d do not match their SHA256SUMS"; exit 2; }
-    FRDP="$FRDP $a:$d"
+    FRDPA+=("$a:$d")
   done
 fi
 # xrandr, xset and xhost (image/x11-tools): in every package where built (image/build.sh and build-rpi.sh build them,
 # or image/x11-tools/build-deb.sh), so the devices drop x11-xserver-utils and the C preprocessor it brings; without a
 # build, the devices of that architecture keep x11-xserver-utils, which works as well
-X11T=""
 for a in amd64 arm64; do
   d="$ROOT/out/x11-tools/$(sed -n 's/^VER=//p' "$ROOT/image/x11-tools/inside-deb.sh")"; [ $a = amd64 ] || d="$d-$a"
   [ -f "$d/SHA256SUMS" ] || { echo "no $a openthinrdp-x11-tools in $d (ARCH=$a image/x11-tools/build-deb.sh): $a devices keep x11-xserver-utils"; continue; }
   (cd "$d" && sha256sum -c --quiet SHA256SUMS) || { echo "openthinrdp-x11-tools in $d does not match its SHA256SUMS"; exit 2; }
-  X11T="$X11T $a:$d"
+  X11T+=("$a:$d")
 done
 [[ $V =~ ^[0-9A-Za-z._-]+$ ]] || { echo "version missing or not valid (-v)"; exit 2; }
 if [ -n "$MDIR" ]; then
@@ -111,7 +114,7 @@ cp "$ROOT/image/lb/packages.list" "$STAGE/packages.list"
 # the project's pictures: install.sh puts them only where a device still shows an older project picture
 mkdir -p "$STAGE/project-branding"; cp "$ROOT"/image/branding/logo.png "$ROOT"/image/branding/splash.png "$ROOT"/image/branding/splash-card.png "$STAGE/project-branding/"
 if [ -n "$DEBS" ]; then mkdir -p "$STAGE/debs"; cp "$DEBS"/*.deb "$STAGE/debs/"; fi
-for x in $FRDP $X11T; do mkdir -p "$STAGE/debs/${x%%:*}"; cp "${x#*:}"/*.deb "$STAGE/debs/${x%%:*}/"; done
+for x in "${FRDPA[@]}" "${X11T[@]}"; do mkdir -p "$STAGE/debs/${x%%:*}"; cp "${x#*:}"/*.deb "$STAGE/debs/${x%%:*}/"; done
 if [ -n "$SITE" ]; then
   mkdir -p "$STAGE/site"
   for f in site.conf logo.png splash.png update-key.asc update-key-mldsa.pem authorized_keys; do [ -f "$SITE/$f" ] && cp "$SITE/$f" "$STAGE/site/"; done
@@ -129,7 +132,8 @@ tar -czf "$OUT/$F" --owner=0 --group=0 -C "$STAGE" .
 H=$(sha256sum "$OUT/$F" | cut -c1-64)
 if [ -n "$MDIR" ]; then
 # The manager of the same version, for its own update (Update the manager): the files of management/windows and a
-# VERSION, not the launcher .exe (built on each PC by build-launcher.ps1) nor anything an administrator made there.
+# VERSION, and nothing an administrator made there. The launcher .exe is in the zip (a first install) but not in the
+# MANIFEST.txt: each PC builds its own copy (build-launcher.ps1).
 # Its name and hash go into LATEST.txt, so the one signature covers it too.
 MZ="openthinrdp-manager-$V.zip"
 # MANIFEST.txt in the zip: the SHA-256 of each of its files, and with -k its signature (MANIFEST.txt.sig, the project
@@ -140,7 +144,7 @@ import hashlib, os, sys
 src, ver, mf = sys.argv[1:4]
 skip_ext = ('.exe', '.args', '.old'); skip = {'vault.otr', 'previous', 'VERSION', 'MANIFEST.txt', 'MANIFEST.txt.sig'}
 lines = [hashlib.sha256((ver + '\n').encode()).hexdigest() + '  VERSION']
-# the launcher itself goes in (the release builds it: no source to build it from), its copy .launcher too
+# the launcher .exe is not listed (each PC builds its own copy), nor are .args and .old
 for d, dirs, names in os.walk(src):
     dirs[:] = sorted(x for x in dirs if x not in skip)
     for f in sorted(names):
@@ -186,13 +190,14 @@ fi
 gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$OUT/LATEST.txt.sig" "$OUT/LATEST.txt"
 gpg --batch --verify "$OUT/LATEST.txt.sig" "$OUT/LATEST.txt"
 # the post-quantum signature (-q): signed by the project key, it must be the ML-DSA key the devices have
-ISPROJ=""; PFP=$(gpg --batch --with-colons --show-keys "$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')
-[ -n "$PFP" ] && gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | awk -F: '/^fpr/{print $10}' | grep -qx "$PFP" && ISPROJ=1
+ISPROJ=""; is_project_key && ISPROJ=1
 if [ -n "$PQK" ]; then
-  "$HERE/sign-mldsa.sh" "$PQK" "$OUT/LATEST.txt" $([ -n "$ISPROJ" ] && [ -f "$PQPUB" ] && echo "$PQPUB")
+  PQP=(); [ -n "$ISPROJ" ] && [ -f "$PQPUB" ] && PQP=("$PQPUB")
+  "$HERE/sign-mldsa.sh" "$PQK" "$OUT/LATEST.txt" "${PQP[@]}"
 else
   rm -f "$OUT/LATEST.txt.mldsa"
-  [ -n "$ISPROJ" ] && [ -f "$PQPUB" ] && echo "WARNING: LATEST.txt has no post-quantum signature (-q): devices with the project ML-DSA key that had one refuse this release until LATEST.txt.mldsa is added"
+  # (the same case as the check at the top, kept as an error here too: no release of the project without -q)
+  if [ -n "$ISPROJ" ] && [ -f "$PQPUB" ]; then echo "ERROR: LATEST.txt has no post-quantum signature (-q): devices with the project ML-DSA key that had one refuse this release"; exit 2; fi
 fi
 echo "package ready in $OUT"
 [ -z "$DEST" ] && exit 0
@@ -203,9 +208,12 @@ cp "$OUT/$F" "$DEST/updates/"
 # the index of this version too, for the devices set to it (UPDATE_TO=<version>: pilot groups, going back)
 mkdir -p "$DEST/updates/versions"
 # (a post-quantum signature of before never stays next to a new index: the devices would refuse the pair)
-pqput(){ if [ -f "$OUT/LATEST.txt.mldsa" ]; then cp "$OUT/LATEST.txt.mldsa" "$1"; else rm -f "$1"; fi; }
-cp "$OUT/LATEST.txt.sig" "$DEST/updates/versions/$V.txt.sig"; pqput "$DEST/updates/versions/$V.txt.mldsa"; cp "$OUT/LATEST.txt" "$DEST/updates/versions/$V.txt"
-cp "$OUT/LATEST.txt.sig" "$DEST/updates/"; pqput "$DEST/updates/LATEST.txt.mldsa"; cp "$OUT/LATEST.txt" "$DEST/updates/"
+# Each file is copied under another name and renamed into place (a device reading the folder never sees a half-written
+# one): the index first, its signatures last.
+putf(){ cp "$1" "$2.new" && mv -f "$2.new" "$2"; }
+pqput(){ if [ -f "$OUT/LATEST.txt.mldsa" ]; then putf "$OUT/LATEST.txt.mldsa" "$1"; else rm -f "$1"; fi; }
+putf "$OUT/LATEST.txt" "$DEST/updates/versions/$V.txt"; pqput "$DEST/updates/versions/$V.txt.mldsa"; putf "$OUT/LATEST.txt.sig" "$DEST/updates/versions/$V.txt.sig"
+putf "$OUT/LATEST.txt" "$DEST/updates/LATEST.txt"; pqput "$DEST/updates/LATEST.txt.mldsa"; putf "$OUT/LATEST.txt.sig" "$DEST/updates/LATEST.txt.sig"
 # keep the last 3 packages, and every package a device is set to (UPDATE_TO in config\)
 KEEP=$(sed -n 's/^UPDATE_TO=\([0-9A-Za-z._-]*\).*/openthinrdp-update-\1.tar.gz/p' "$DEST"/config/*.conf 2>/dev/null | tr -d '\r' | sort -u)
 ls -t "$DEST"/updates/openthinrdp-update-*.tar.gz | tail -n +4 | while read -r p; do

@@ -173,6 +173,9 @@ cfg_base(){ kv "$1" "$OTR_SITE" "$OTR_DEFAULTS" | sed 's/^ *//; s/ *$//'; }
 kv(){ local k=$1 f; shift; [[ $k =~ ^[A-Za-z0-9_]+$ ]] || return 1
   for f; do [ -f "$f" ] && grep -q "^$k=" "$f" && { sed -n "s/^$k=//p" "$f" | head -1 | tr -d '\r'; return 0; }; done
   return 1; }
+# ver_le A B: version A is not newer than B, by the Debian rule (dpkg): the one comparison of the updater, the notice and
+# the installer (management/publish/install.sh, which runs before this file is sourced, calls dpkg the same way)
+ver_le(){ dpkg --compare-versions "$1" le "$2" 2>/dev/null; }
 # a web page in the settings (web button or kiosk page): the only reason a device has a browser
 web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }; }
 # the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the older words for it are

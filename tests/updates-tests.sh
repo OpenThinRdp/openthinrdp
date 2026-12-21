@@ -65,7 +65,7 @@ release(){ local v=$1 k=$2 d=$3 s; s=$(mktemp -d); rm -rf "$d"; mkdir -p "$d"
   gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"; }
 U=$OTR_LIB/update; gh(){ rm -f $U/github-checked; $OTR/auto-update.sh check-github; }
 # the unit of the install: a stand-in for systemd-run (no systemd in the container), refusing while /tmp/sdrun.fail is there
-printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\n[ ! -f /tmp/sdrun.fail ]\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
+printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\nls /var/lib/openthinrdp/update/attempts-* >/dev/null 2>&1 && echo counted >> /tmp/sdrun.att\n[ ! -f /tmp/sdrun.fail ]\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
 release 0.2.0 x@example.invalid /tmp/otr-release; gh
 ok "github: a release signed by another key is ignored" 'grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.0 ]'
 release 0.2.0 s@example.invalid /tmp/otr-release; gh
@@ -209,7 +209,9 @@ dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 darch(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" "$2" > $d/DEBIAN/control; dpkg-deb -b $d "$3" >/dev/null; }
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs/amd64 $U/pkg-0.3.1/debs/arm64; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh
 darch 1.5 amd64 $U/pkg-0.3.1/debs/amd64/otr-dummy_1.5_amd64.deb; darch 1.0 arm64 $U/pkg-0.3.1/debs/arm64/otr-dummy_1.0_arm64.deb
-$OTR/auto-update.sh install 0.3.1 downgrade
+echo "stand-in-package" > $OTR_LIB/packages-missing; $OTR/auto-update.sh install 0.3.1 downgrade
+ok "an install that left packages missing says so in its status at once, not only at the next check" 'grep -q "^up to date: 0.3.1 .*DEGRADED: missing packages stand-in-package" $U/status'
+rm -f $OTR_LIB/packages-missing
 ok "going back: the .deb of this architecture in debs/<arch>/ is put back, the other one ignored" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.5 ] && grep -q "^up to date: 0.3.1" $U/status'
 dpkg -r otr-dummy >/dev/null 2>&1; rm -f /tmp/otr-dummy-2.deb; to ""
 # --- post-quantum signatures (ML-DSA-65) next to the OpenPGP ones: throw-away keys of OpenSSL (lib/common.sh pq_check)
@@ -261,7 +263,9 @@ ok "share, UPDATE_TO: its .mldsa taken away, refused" 'grep -q "^IGNORED: LATEST
 to ""; cp $PQ/project.pem $OTR_PQ_PROJECT; printf 'UPDATE_KEY=site\n' >> $OTR_CONF; pqclean; release 0.6.4 s@example.invalid /tmp/share/updates; pqs $PQ/project.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
 ok "share, UPDATE_KEY=site: a .mldsa of the project key is not enough" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status'
 sed -i '/^UPDATE_KEY=/d' $OTR_CONF; pqclean; $OTR/auto-update.sh check /tmp/share
-ok "share, UPDATE_KEY=any: OpenPGP of the site and ML-DSA of the project, each a key this device trusts: taken" 'grep -q "^found 0.6.4 (share)" $U/status'
+ok "share, UPDATE_KEY=any: OpenPGP of the site with the ML-DSA of the project (two keys that do not belong together): refused" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.4 ]'
+pqclean; pqs $PQ/site.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
+ok "share, UPDATE_KEY=any: OpenPGP and ML-DSA of the same signer (the site): taken" 'grep -q "^found 0.6.4 (share)" $U/status'
 # GitHub: the project post-quantum key in the image
 pqclean; release 0.7.0 p@example.invalid /tmp/otr-release; pqs $PQ/site.key /tmp/otr-release/LATEST.txt; gh
 ok "github: a .mldsa of the site key is not the project one: refused" 'grep -q "^IGNORED: LATEST.txt (github): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -e $OTR_LIB/pq-required.github ]'
@@ -286,13 +290,14 @@ for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "gre
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
 ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=off"'
-eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ "\$(cat "\$m" 2>\/dev\/null)" = "\$t" \]/p' $OTR/report.sh | sed 's/^    //')"
+eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ "\$(cat "\$m" 2>\/dev\/null)" = "\$t" \]/p' $OTR/lib/report-trust.sh | sed 's/^    //')"
 printf 'TITLE=signed\n' > /tmp/sc.conf; gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o /tmp/sc.conf.sig /tmp/sc.conf
 ok "signed configuration: a file signed with the site key taken, a changed one or one without signature not" 'SIGNED=1; signed_ok /tmp/sc.conf &&
   { echo "TITLE=evil" >> /tmp/sc.conf; ! signed_ok /tmp/sc.conf; } && { rm -f /tmp/sc.conf.sig; ! signed_ok /tmp/sc.conf; } && { SIGNED=0; signed_ok /tmp/sc.conf; }'
 # --- the signed manifest of the central configuration (config\MANIFEST.conf): the part of report.sh that takes
 # config\, run as it is, one round per call, its state kept in $MT between rounds
-CS=$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^    # the pictures: as the files of config/p' $OTR/report.sh)
+# (the bodies of the parts of report.sh, in the order it runs them)
+CS=$(for p in trust lang settings ca keys; do sed -n "/^report_$p(){/,/^}/p" $OTR/lib/report-$p.sh | sed '1d;$d'; done)
 mt(){ ( OTR_LIB=$MT/lib; OTR_LANG_USER=$MT/lib/lang; OTR_ETC=$MT/etc; OTR_PQ_SITE=$MT/etc/update-key-mldsa.pem; OTR_CONF=$MT/etc/conf; OTR_EVENTS=$MT/ev; MNT=$MT/share; H=thin1; CRED=/nonexistent; eval "$CS" ) >/dev/null 2>&1; }
 mtnew(){ MT=$(mktemp -d); mkdir -p $MT/lib $MT/etc/ca $MT/share/config/groups/sales $MT/share/config/groups/admins; cp /etc/openthinrdp/update-key.asc $MT/etc/; : > $MT/etc/conf; : > $MT/ev; }
 sgn(){ gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o "$1.sig" "$1"; }
@@ -381,15 +386,21 @@ echo UPDATE_MAJOR=0.4.0 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "major update, managed: an older UPDATE_MAJOR is not enough" 'grep -q "major update (0.4.1), installed once it is released" $U/status && [ ! -f $U/attempts-0.4.2 ]'
 sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; echo UPDATE_MAJOR=0.4.1 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "major update, managed: released by the manager (UPDATE_MAJOR), installed" 'grep -q "^found 0.4.2 (share): install started" $U/status'
-sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; rm -rf $U/pkg-* $U/attempts-*; echo 0.4.1 > $OTR/VERSION; $OTR/auto-update.sh check /tmp/share
+sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; rm -rf $U/pkg-* $U/attempts-*; echo 0.4.1 > $OTR/VERSION; rm -f /tmp/sdrun.att; $OTR/auto-update.sh check /tmp/share
 ok "major update already installed: the next ones install by themselves" 'grep -q "^found 0.4.2 (share): install started" $U/status'
+ok "the attempt is counted before systemd-run starts the install (its failure message reads the count)" '[ -s /tmp/sdrun.att ]'
 rm -rf $U/pkg-* $U/attempts-*; : > /tmp/sdrun.fail; $OTR/auto-update.sh check /tmp/share; rm -f /tmp/sdrun.fail
 ok "an install systemd does not start uses up no attempt, and is said" 'grep -q "^ERROR 0.4.2: the install could not be started (systemd-run)" $U/status && [ ! -f $U/attempts-0.4.2 ]'
+rm -rf $U/pkg-* $U/attempts-*; echo 0.4.2 > $OTR/VERSION; echo "stand-in-package" > $OTR_LIB/packages-missing; touch $U/packages-retry; $OTR/auto-update.sh check /tmp/share
+ok "an update that left packages missing says so in its status (DEGRADED)" 'grep -q "^up to date: 0.4.2 .*DEGRADED: missing packages stand-in-package" $U/status'
+rm -f $OTR_LIB/packages-missing $U/packages-retry
+r=0; for a in "install ../x" "install 1.0 sideways"; do $OTR/auto-update.sh $a >/dev/null 2>&1 && r=1; done
+ok "auto-update.sh install refuses a version that is not a version, and a mode that is not downgrade" '[ $r = 0 ]'
 rm -rf $U/pkg-* $U/attempts-*; echo 0.4.0 > $OTR/VERSION; mv $OTR_LIB/central-common.conf /tmp/cc2; $OTR/auto-update.sh check /tmp/share
 ok "major update, no management folder: offered on the device as a major one" 'grep -q "asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.4.2 0.4.0 0.4.1" ]'
 mv /tmp/cc2 $OTR_LIB/central-common.conf; rm -rf $U/pkg-* $U/attempts-* /run/openthinrdp-update-offer /run/openthinrdp-update-notes /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
-rm -f /usr/local/bin/systemd-run /tmp/sdrun.args
+rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
 # the update question only without central settings, at every round of the sign-in loop; the sign-in screen drawn again
 # when an offer comes (form_sig: what the screen showing was drawn from, the watcher compares)
 ok "kiosk: the update question only without central settings, at every sign-in round; the form redrawn for an offer" '( kload; mv $OTR_LIB/central-common.conf /tmp/cc.m 2>/dev/null; ! managed &&
@@ -413,7 +424,7 @@ ok "debs of an update package on arm64: never an amd64 one" '[ "$(OTR_ARCH=arm64
 ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images and every update, x11-xserver-utils is not in the image" '! grep -qx "x11-xserver-utils" /src/image/lb/packages.list &&
   grep -q "x11-tools/build-deb.sh" /src/image/build.sh && grep -q "ARCH=arm64 \"\$HERE/x11-tools/build-deb.sh\"" /src/image/build-rpi.sh &&
   grep -qx "echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot" /src/image/lb/inside.sh && grep -q "out/x11-tools/.*-arm64/\*.deb" /src/image/rpi/customize.sh &&
-  grep -q "for x in \$FRDP \$X11T; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$ORPH\"" /src/management/publish/install.sh &&
+  grep -q "for x in \"\${FRDPA\[@\]}\" \"\${X11T\[@\]}\"; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$ORPH\"" /src/management/publish/install.sh &&
   grep -q "^Conflicts: x11-xserver-utils" /src/image/x11-tools/inside-deb.sh'
 SL=$( . /src/image/common.sh; dpkg_slim zh_CN.UTF-8 )
 ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
@@ -427,7 +438,7 @@ rm -rf $PD /tmp/pl
 # the device and for the step through 0.4.4 (update-bridge.sh, which runs from its package on a device of before 0.4.3: it takes the
 # library of that package, never the one installed)
 ok "release index: auto-update.sh and update-bridge.sh check it with the same two functions; the bridge sources the library of its own package" '! cat $OTR/auto-update.sh $OTR/update-bridge.sh | grep -v "^[[:space:]]*#" | grep -qE "sig_verify|pq_check|pq_key_ok" &&
-  grep -q "^upd_verify_index get" $OTR/auto-update.sh $OTR/update-bridge.sh && grep -q "upd_index_fields" $OTR/auto-update.sh $OTR/update-bridge.sh &&
+  grep -q "^ *upd_verify_index get" $OTR/auto-update.sh $OTR/update-bridge.sh && grep -q "upd_index_fields" $OTR/auto-update.sh $OTR/update-bridge.sh &&
   grep -qxF ". \"\$HERE/lib/update-fetch.sh\"" $OTR/update-bridge.sh && ! grep -v "^[[:space:]]*#" $OTR/update-bridge.sh | grep -q "/opt/openthinrdp/lib\|\$OTR/lib" &&
   grep -q "^HERE=\$(cd \"\$(dirname \"\$0\")\" && pwd)" $OTR/update-bridge.sh && grep -q "bash rootfs/opt/openthinrdp/update-bridge.sh \"\$BRIDGE\"" /src/management/publish/install.sh'
 ui=/tmp/ui.idx; printf 'version=1.2.3\nfile=openthinrdp-update-1.2.3.tar.gz\nsha256=%s\n' "$(printf x | sha256sum | cut -c1-64)" > $ui

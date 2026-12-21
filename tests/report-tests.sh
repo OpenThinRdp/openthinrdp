@@ -52,8 +52,8 @@ rm -f $OTR_LIB/central-*.conf; mv "$RT"/central/* $OTR_LIB/ 2>/dev/null
 : > $OTR_EVENTS; rm -rf "$RT"
 
 # --- report.sh: the SSH keys of the management folder (the real block of report.sh, with its helpers as stand-ins)
-AKB=$(sed -n '/^    AK=""; \[ ! -f "\$MNT\/config\/authorized_keys" \]/,/^    # the pictures: /p' $OTR/report.sh | sed '$d')
-akrun(){ ( OTR=$RT/akotr; OTR_ETC=$RT/aketc; OTR_LIB=$RT/aklib; MNT=$RT/akmnt; MODE=normal
+AKB=$(sed -n '/^    # SSH keys of the administrators: config/,$p' $OTR/lib/report-keys.sh | sed '$d')
+akrun(){ ( OTR=$RT/akotr; OTR_ETC=$RT/aketc; OTR_LIB=$RT/aklib; MNT=$RT/akmnt; MODE=normal; SIGNED=${AKSIGNED-0}
     take(){ echo "$MNT/$1"; }; signed_ok(){ return 0; }; unsigned(){ :; }; gone_keep(){ return 1; }; eval "$AKB" ) >/dev/null 2>&1; }
 mkdir -p $RT/akotr $RT/aketc $RT/aklib $RT/akmnt/config; printf '#!/bin/sh\necho x >> %s/apply.calls\n' "$RT" > $RT/akotr/apply.sh; chmod +x $RT/akotr/apply.sh
 ok "report.sh has the block of the SSH keys of the folder" '[ -n "$AKB" ] && printf "%s\n" "$AKB" | grep -q "authorized_keys.new"'
@@ -63,4 +63,16 @@ printf '# nothing here is a key\nnot a key line\n' > $RT/akmnt/config/authorized
 ok "report.sh: a signed authorized_keys with no valid key line keeps the keys in use (the administrators are not locked out)" 'cmp -s $RT/aketc/authorized_keys $RT/ak.old && [ -s $RT/aketc/authorized_keys ]'
 printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINewKeyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx new\n' > $RT/akmnt/config/authorized_keys; akrun
 ok "report.sh: a signed authorized_keys with a valid key line replaces the keys in use" 'grep -q " new$" $RT/aketc/authorized_keys && ! grep -q " old$" $RT/aketc/authorized_keys'
+KEYA='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeyAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx a'
+KEYB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeyBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b'
+printf '%s\n%s\n' "$KEYA" "$KEYB" > $RT/akmnt/config/authorized_keys; akrun
+ok "report.sh: a file with two valid keys installs exactly those two lines" '[ "$(wc -l < $RT/aketc/authorized_keys)" = 2 ] && grep -qx "$KEYA" $RT/aketc/authorized_keys && grep -qx "$KEYB" $RT/aketc/authorized_keys'
+rm -f $RT/akmnt/config/authorized_keys; akrun
+ok "report.sh: a file missing from an unsigned folder does not revoke the keys at the first report" 'grep -qx "$KEYA" $RT/aketc/authorized_keys && [ -f $RT/aklib/authorized_keys.gone ]'
+akrun
+ok "report.sh: missing at two reports in a row, the keys go back to the ones of the image" 'grep -q " old$" $RT/aketc/authorized_keys && ! grep -q " a$" $RT/aketc/authorized_keys'
+printf '%s\n' "$KEYA" > $RT/akmnt/config/authorized_keys; akrun; rm -f $RT/akmnt/config/authorized_keys; AKSIGNED=1 akrun
+ok "report.sh: with signing on, a file the signed manifest no longer lists revokes at once" 'grep -q " old$" $RT/aketc/authorized_keys'
+printf '%s\n' "$KEYB" | iconv -f UTF-8 -t UTF-16 > $RT/akmnt/config/authorized_keys; akrun
+ok "report.sh: a file saved as UTF-16 is read, not taken as empty" 'grep -qx "$KEYB" $RT/aketc/authorized_keys'
 rm -rf $RT/akotr $RT/aketc $RT/aklib $RT/akmnt $RT/ak.old $RT/apply.calls
