@@ -28,7 +28,7 @@ for n in "${!OTR_SECRET_FILES[@]}"; do
     fi
     rm -f "$OTR_SEALED/$n.fails"
     if [ $OFF = 1 ]; then
-      t=$(mktemp); cp "$OTR_SECRETS/$n" "$t" && secret_plain "$n" "$t" && back="$back $n"; rm -f "$t"
+      t=$(mktemp -p "$OTR_SECRETS" tmp.XXXXXX); cp "$OTR_SECRETS/$n" "$t" && secret_plain "$n" "$t" && back="$back $n"; rm -f "$t"
     elif secret_linked "$n"; then
       secret_link "$n"
     elif [ -e "$p" ]; then
@@ -37,7 +37,7 @@ for n in "${!OTR_SECRET_FILES[@]}"; do
       rm -f "$p"
     fi
   elif [ $ON = 1 ] && [ -f "$p" ] && [ ! -L "$p" ] && [ -s "$p" ]; then
-    t=$(mktemp); cp -p "$p" "$t" && secret_store "$n" "$t" && secret_sealed "$n" && moved="$moved $n"; rm -f "$t"
+    t=$(mktemp -p "$OTR_SECRETS" tmp.XXXXXX); cp -p "$p" "$t" && secret_store "$n" "$t" && secret_sealed "$n" && moved="$moved $n"; rm -f "$t"
   fi
 done
 [ -n "$moved" ] && ev "secrets moved into the TPM:$moved (plain files deleted; on flash memory old blocks may survive until overwritten)"

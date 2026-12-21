@@ -90,10 +90,11 @@ apt_purge(){ DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 p
 # otherwise why not, and then nothing is removed. The firmware of other hardware (firmware.sh), the live packages at
 # the end of an installation (install-finish.sh), the packages the image no longer has (install.sh of an update).
 apt_purge_only(){
-  local allow=$1 p=() x other; shift
+  local allow=$1 p=() x other sim; shift
   for x in "$@"; do dpkg-query -W -f '${db:Status-Abbrev}' "$x" 2>/dev/null | grep -q '^ii' && p+=("$x"); done
   [ ${#p[@]} -gt 0 ] || return 0
-  other=$(LC_ALL=C apt-get -s purge "${p[@]}" 2>/dev/null | awk '/^Purg /{print $2}' | grep -vxF -f <(printf '%s\n' "${p[@]}"))
+  sim=$(LC_ALL=C apt-get -s purge "${p[@]}" 2>&1) || { echo "apt simulation failed: $sim"; return 1; }
+  other=$(awk '/^Purg /{print $2}' <<< "$sim" | grep -vxF -f <(printf '%s\n' "${p[@]}"))
   [ -n "$allow" ] && other=$(grep -vE "$allow" <<< "$other")
   [ -z "$other" ] || { echo "apt would take $(echo $other) with them"; return 1; }
   apt_purge "${p[@]}" >/dev/null 2>&1 || { echo "the removal of ${p[*]} failed"; return 1; }
