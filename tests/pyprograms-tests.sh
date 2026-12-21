@@ -193,15 +193,21 @@ def run_main(grab_fails):
     def fsel(rl, wl, xl, t):
         if grab_fails or calls.get('looped'): raise Stop()
         calls['looped'] = 1; return (rl, [], [])
+    realopen = os.open
+    def fopen(p, *a): return r if p == '/dev/input/fake' else realopen(p, *a)
     b.readers = lambda ids, sysdir='/sys/class/input': ['/dev/input/fake']
-    b.os.open = lambda p, fl: r; b.fcntl.ioctl = fioctl; b.os.close = fclose; b.select.select = fsel
+    b.os.open = fopen; b.fcntl.ioctl = fioctl; b.os.close = fclose; b.select.select = fsel
     b.time.sleep = lambda s: (_ for _ in ()).throw(Stop())
     sys.argv = ['badge.py', f2]
     try: b.main()
     except Stop: pass
     return calls, f2
-c, f2 = run_main(True); check('main-grab-failed-closed', c['grab'] == 1 and len(c['closed']) == 1 and not os.path.exists(f2))
-c, f2 = run_main(False); check('main-grab-and-badge', c['grab'] == 1 and os.path.exists(f2) and open(f2).read() == '1234\n')
+try:
+    c, f2 = run_main(True); check('main-grab-failed-closed', c['grab'] == 1 and len(c['closed']) == 1 and not os.path.exists(f2))
+except Exception as e: check('main-grab-failed-closed', False); print('main test:', repr(e), file=sys.stderr)
+try:
+    c, f2 = run_main(False); check('main-grab-and-badge', c['grab'] == 1 and os.path.exists(f2) and open(f2).read() == '1234\n')
+except Exception as e: check('main-grab-and-badge', False); print('main test:', repr(e), file=sys.stderr)
 print('\n'.join(res))
 PY
 python3 -I $PD/badge.py $OTR $PD > $PD/badge.out 2> $PD/badge.err
