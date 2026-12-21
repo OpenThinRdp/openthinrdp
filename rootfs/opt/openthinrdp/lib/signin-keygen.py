@@ -45,8 +45,15 @@ try:
 except OSError as e:
     sys.exit("cannot write %s: %s" % (sys.argv[1], e.strerror))
 
+def drop_file():
+    try:
+        os.unlink(sys.argv[1])      # no empty or partial key file is left behind
+    except OSError:
+        pass
+
 for name in (b"tpm2", b"default"):
     if not c.OSSL_PROVIDER_load(None, name):
+        drop_file()
         sys.exit("the OpenSSL provider %s is missing" % name.decode())
 ctx = c.EVP_PKEY_CTX_new_from_name(None, b"RSA", b"provider=tpm2")
 key = vp()
@@ -65,8 +72,5 @@ if ctx:
 if not ok:
     c.ERR_print_errors_fp(libc.fdopen(2, b"w"))      # the OpenSSL error queue: missing provider, TPM busy, bad parent
     libc.fflush(None)
-    try:
-        os.unlink(sys.argv[1])      # no partial key file is left behind
-    except OSError:
-        pass
+    drop_file()
 sys.exit(0 if ok else "the TPM did not make the key")

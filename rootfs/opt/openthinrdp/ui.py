@@ -42,7 +42,7 @@
 #                        Exit: 0 = Next ("language keyboard" on stdout).
 #   Any other mode, or a text argument that a screen needs and is missing: exit 2 (an argument error). An error of the
 #   program before its screen runs: 125. --timeout N (decimals allowed) is read the same way in every screen.
-import argparse, locale, math, os, re, subprocess, sys, threading, time, types
+import argparse, locale, math, os, re, select, subprocess, sys, threading, time, types
 # An error of this program before its screen runs ends it with 125: kiosk.sh tells a screen that failed from a
 # choice by that code (1, the code of an uncaught error, is also the code of many buttons). An error in a callback of a
 # screen already running is printed and the screen goes on.
@@ -382,6 +382,16 @@ def update_running():
     return subprocess.run(['pgrep', '-u', '0', '-f', '--', '^([^ ]*/(ba)?sh )?/opt/openthinrdp/auto-update.sh install'],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
+# one look at the software update for a screen that shows it: the bar and the text (%v the version, %p the percent) follow
+# it, and the screen ends with 0 when it is over. False: it ended, the timer stops
+def update_poll(bar, lab, text):
+    p = update_progress()
+    if p is None and not update_running():
+        leave(0); return False
+    if p:
+        bar.set_fraction(p[0] / 100.0); lab.set_text(text.replace('%v', p[1]).replace('%p', str(p[0])))
+    return True
+
 code = 1
 def leave(c, out=None):
     global code
@@ -438,7 +448,7 @@ geo = mon.get_geometry(); SW, SH = int(geo.width / K), int(geo.height / K)   # i
 # --- small notice in the corner (no background) ------------------------------------------------------------
 # the progress of an update; --while-file: the remote screen, while FILE is there; --timeout: a notice for that many
 # seconds (a webcam plugged in during the session)
-if MODE == 'toast':
+def run_toast():
     win = Gtk.Window(type=Gtk.WindowType.POPUP)
     box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=dp(14)); box.get_style_context().add_class('toast')
     kind = 'info' if A.timeout else 'warn' if A.while_file else 'update'
@@ -482,23 +492,20 @@ if MODE == 'toast':
             for f in frame + [win]:
                 if f.get_visible() and f.get_window(): f.get_window().raise_()
             return True
-        p = update_progress()
-        if p is None and not update_running():
-            leave(0); return False
-        if p:
-            bar.set_fraction(p[0] / 100.0); tl.set_text(A.text.replace('%v', p[1]).replace('%p', str(p[0])))
-        return True
+        return update_poll(bar, tl, A.text)
     poll(); GLib.timeout_add(700, poll)
     win.show_all()
     w, h = win.get_size(); win.move(geo.x + geo.width - w - dp(24), geo.y + dp(24))
     Gtk.main(); sys.exit(code)
+
+if MODE == 'toast': run_toast()
 
 # --- the corner of the USB devices above the session (kiosk-usb.sh): bottom right of the main screen, just above the
 # clock of the taskbar of Windows (--above: its height in pixels), where it is in the way the least. --small: a notice
 # for a few seconds (a device plugged in or out, a stick removed or still in use), one line "heading<TAB>detail" for
 # each event; --text: while a stick is mounted, a thin tab on the edge of the screen that opens on "eject + the text"
 # under the pointer. Pressed: exit 0; the notice alone closes by itself after 6 s (exit 1)
-if MODE == 'corner':
+def run_corner():
     import cairo
     try: above = int(A.above or 0)
     except ValueError: above = 0
@@ -566,8 +573,10 @@ if MODE == 'corner':
     GLib.timeout_add(500, poll)
     Gtk.main(); sys.exit(code)
 
+if MODE == 'corner': run_corner()
+
 # --- a question at the top of the screen (remote-screen.sh: REMOTE_CONSENT=ask) --------------------------------
-if MODE == 'ask':
+def run_ask():
     win = Gtk.Window(type=Gtk.WindowType.POPUP)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(10)); box.get_style_context().add_class('toast')
     head = Gtk.Box(spacing=dp(12)); head.pack_start(icon('warn', 28, COLORS['warn'], 1.0), False, False, 0)
@@ -593,6 +602,8 @@ if MODE == 'ask':
     w, h = win.get_size(); win.move(geo.x + (geo.width - w) // 2, geo.y + dp(24))
     Gtk.main(); sys.exit(code)
 
+if MODE == 'ask': run_ask()
+
 # --- full screen: background, the picture of the site, a card ------------------------------------------------
 win = Gtk.Window(title=A.title or 'OpenThinRDP')
 win.set_decorated(False); win.move(geo.x, geo.y); win.set_default_size(geo.width, geo.height); win.fullscreen()
@@ -614,7 +625,7 @@ mid.pack_start(card, False, False, 0)
 ov.add_overlay(mid)
 win.connect('delete-event', lambda *_: True)        # only the buttons close it
 
-if MODE == 'message':
+def run_message():
     # a picture beside the text (the help to connect): wider, the steps left aligned and the picture on the right; on a
     # narrow screen the picture goes below them
     qr = picture(A.image, 164, 164) if A.image else None
@@ -684,19 +695,15 @@ if MODE == 'message':
         GLib.io_add_watch(sys.stdin, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, on_input)
     if A.update:
         base = A.text.replace('\\n', '\n')
-        def poll():
-            p = update_progress()
-            if p is None and not update_running():
-                leave(0); return False
-            if p:
-                bar.set_fraction(p[0] / 100.0); tx.set_text(base.replace('%v', p[1]).replace('%p', str(p[0])))
-            return True
+        poll = lambda: update_poll(bar, tx, base)
         poll(); GLib.timeout_add(700, poll)
     win.show_all()
     if A.progress: pass                     # no button takes the keyboard there (above)
     elif A.default in buttons: buttons[A.default].grab_focus()
     elif buttons: list(buttons.values())[0].grab_focus()
     Gtk.main(); sys.exit(code)
+
+if MODE == 'message': run_message()
 
 def tz_list():
     # UTC and every zone of tzdata (zone1970.tab, the list timedatectl shows), sorted
@@ -1161,34 +1168,57 @@ def wifi_forget(WIFI, ssid, pin):
         out = 'result error'
     return out
 
+WIFI_DEADLINE = 120      # seconds a connect may take, wifi.sh's own waits included
+
+# a WPA2 passphrase: 8 to 63 printable ASCII characters (bytes, not characters: no accented letters)
+def wifi_password_ok(pw):
+    return pw.isascii() and pw.isprintable() and 8 <= len(pw) <= 63
+
+# the text key for what wifi.sh answered to forget: pin, notpersonal (kept by the settings, not by this page), busy; any
+# other answer (an error in the call) has its own text
+def wifi_forget_key(out):
+    r = (out.split()[1:2] or ['error'])[0]
+    return r if r in ('pin', 'notpersonal', 'busy') else 'error'
+
 def wifi_connect(WIFI, ssid, pw, pin, on_step):
     """wifi.sh connect (blocking: runs in a thread). on_step gets the name of each step it reports. Returns its
-    "result ..." line."""
+    "result ..." line. At WIFI_DEADLINE seconds it is stopped and the answer is the timeout: a wifi.sh that stops
+    printing without ending would keep the page busy for ever (Close and Escape are off meanwhile)."""
     out = 'result timeout'
     p = None
     try:
-        p = subprocess.Popen(WIFI + ['connect'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        # a deadline for the whole call: a wifi.sh that stops printing without ending would keep the page busy for
-        # ever (Close and Escape are off meanwhile). terminate: sudo passes it on to wifi.sh; the read then ends
-        stop = threading.Timer(120, p.terminate); stop.start()
+        p = subprocess.Popen(WIFI + ['connect'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         try:
-            try:
-                p.stdin.write(ssid + '\n' + pw + '\n' + pin + '\n'); p.stdin.close()
-            except BrokenPipeError:
-                pass        # it ended before reading: what it printed is read below
-            for l in p.stdout:
-                l = l.strip()
+            p.stdin.write((ssid + '\n' + pw + '\n' + pin + '\n').encode()); p.stdin.close()
+        except BrokenPipeError:
+            pass        # it ended before reading: what it printed is read below
+        # read with a deadline (not "for line in p.stdout": that waits for the end of the output, which a child that
+        # outlives wifi.sh can hold open)
+        end = time.monotonic() + WIFI_DEADLINE; buf = b''; fd = p.stdout.fileno()
+        while True:
+            left = end - time.monotonic()
+            if left <= 0:
+                p.terminate()      # sudo passes it on to wifi.sh
+                break
+            if not select.select([fd], [], [], left)[0]:
+                continue
+            d = os.read(fd, 4096)
+            if not d:
+                break
+            buf += d
+            while b'\n' in buf:
+                l, _, buf = buf.partition(b'\n'); l = l.decode('utf-8', 'replace').strip()
                 if l.startswith('step '): on_step(l[5:])
                 elif l.startswith('result '): out = l
-            p.wait(timeout=10)
-        finally:
-            stop.cancel()
+        p.wait(timeout=10)
     except Exception as e:
         print('ui.py wifi: connect failed: %s' % e, file=sys.stderr, flush=True)
         out = 'result error'
     finally:
-        if p is not None and p.poll() is None:
-            p.kill(); p.wait()
+        if p is not None:
+            if p.poll() is None:
+                p.kill(); p.wait()
+            p.stdout.close()
     return out
 
 def wifi_forgotten(w, state, t, n, out, scan):
@@ -1197,10 +1227,7 @@ def wifi_forgotten(w, state, t, n, out, scan):
     if out.split()[1:2] == ['forgotten']:
         state['msg'] = (t('forgotten', n['ssid']), 'result-ok'); code = 0; w.bfg.hide(); state['net'] = None; w.sel.set_text(t('choose')); w.ep.set_text(''); scan()
     else:
-        # the text of the code wifi.sh answered: pin, notpersonal (kept by the settings, not by this page), busy; any
-        # other answer (an error in the call) has its own text
-        r = (out.split()[1:2] or ['error'])[0]
-        wifi_say(w, t(r if r in ('pin', 'notpersonal', 'busy') else 'error'), 'result-err'); wifi_busy(w, state, False)
+        wifi_say(w, t(wifi_forget_key(out)), 'result-err'); wifi_busy(w, state, False)
     return False
 
 def wifi_done(w, state, t, T, out):
@@ -1252,8 +1279,7 @@ def run_wifi():
         n = state['net']
         if not n or n['sec'] != 'psk': wifi_say(w, t('choose'), 'result-err'); return
         pw = w.ep.get_text()
-        # a WPA2 passphrase: 8 to 63 printable ASCII characters (bytes, not characters: no accented letters)
-        if not (pw.isascii() and pw.isprintable() and 8 <= len(pw) <= 63): wifi_say(w, t('invalid'), 'result-err'); w.ep.grab_focus(); return
+        if not wifi_password_ok(pw): wifi_say(w, t('invalid'), 'result-err'); w.ep.grab_focus(); return
         wifi_busy(w, state, True); wifi_say(w, t('step_stop', n['ssid']), 'result-busy')
         step = lambda s: GLib.idle_add(lambda: wifi_say(w, t('step_' + s, n['ssid']), 'result-busy') and False)
         def run():
@@ -1374,25 +1400,6 @@ def run_text():
 
 if MODE == 'text': run_text()
 
-# --- sign-in screen --------------------------------------------------------------------------------------------
-card.set_size_request(dp(min(400, SW - 40)), dp(-1))
-# the logo in the card only when the background picture is not shown above it: the same mark twice looks odd
-lg = picture(A.logo, 240, 90) if A.logo and not sp else None
-if lg: lg.set_margin_bottom(dp(4)); card.pack_start(lg, False, False, 0)
-card.pack_start(label(A.heading, 'heading'), False, False, 4)
-# several computers (a workgroup with CONNECTIONS): which one, above the user; the choice goes to /run/openthinrdp/kiosk/kiosk.host
-hosts = [h for h in A.hosts.split('|') if h]
-if len(hosts) > 1:
-    eh = Gtk.ComboBoxText()
-    for h in hosts: eh.append(h, h)
-    if not eh.set_active_id(A.host): eh.set_active(0)
-    card.pack_start(eh, False, False, 0)
-eu = Gtk.Entry(placeholder_text=txt('t_user')); eu.set_text(A.user)
-# the desktop of the station (--user-fixed, SIGNIN_DESKTOP=station): its user shown, never changed here
-if A.user_fixed:
-    eu.set_editable(False); eu.set_can_focus(False); eu.get_style_context().add_class('readonly')
-ep = Gtk.Entry(placeholder_text=txt('t_password'), visibility=False)
-ep.set_input_purpose(Gtk.InputPurpose.PIN if A.signin in ('pin', 'badge-pin') else Gtk.InputPurpose.PASSWORD)
 # the eye in the field, as on the sign-in of Windows: the password shows while it is on, hidden again by itself
 # when the screen leaves
 # drawn here as the other icons: the icons of the theme are SVG, and the image has no SVG loader for GTK (the eye of
@@ -1411,82 +1418,6 @@ def eye(shown):
 def reveal(e, *_):
     e.set_visibility(not e.get_visibility())
     e.set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(e.get_visibility()))
-ep.set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(False))
-ep.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, txt('t_show'))
-ep.connect('icon-press', reveal)
-# a badge (--signin badge or badge-pin, kiosk-signin.sh): no field for it, the reader is the device's own (lib/badge.py
-# writes the number into --badge-file). badge: the badge signs in; badge-pin: the badge, then the PIN in the field.
-# The user only on the desktop of the station (shown, fixed): on a personal desktop the badge says who
-badge = A.signin in ('badge', 'badge-pin')
-badge_code = ''
-if badge: txt('t_badgepin')      # used later from a callback: a missing one is an argument error now
-if A.user_fixed or not badge: card.pack_start(eu, False, False, 0)
-badge_label = label(txt('t_badge'), 'note', chars=46) if badge else None
-if badge_label: card.pack_start(badge_label, False, False, 2)
-card.pack_start(ep, False, False, 0)
-bs = Gtk.Button(label=txt('t_signin')); bs.get_style_context().add_class('signin'); bs.set_margin_top(dp(6))
-card.pack_start(bs, False, False, 0)
-if badge:
-    ep.set_no_show_all(True); bs.set_no_show_all(True)
-# --t-other (SIGNIN_PASSWORD): the other way of signing in, the Windows password instead of the PIN or the badge, or back
-bo = None
-if A.t_other:
-    bo = Gtk.Button(label=A.t_other); bo.get_style_context().add_class('other'); bo.set_can_focus(False)
-    bo.connect('clicked', lambda *_: leave(11, ''))
-    card.pack_start(bo, False, False, 0)
-if A.note: card.pack_start(label(A.note, 'note', chars=46), False, False, 2)
-# what stops a sign-in (a user name kiosk.sh could not read, the computer's choice not saved): said on the card
-t_baduser, t_hosterror = txt('t_baduser'), txt('t_hosterror')
-problem = label('', 'result-err', chars=46); problem.set_no_show_all(True); card.pack_start(problem, False, False, 2)
-def say_problem(text):
-    problem.set_text(text); problem.show()
-
-def send(secret):
-    user = eu.get_text().strip()
-    # kiosk.sh takes the user as what comes before the first | : a | in the name would move its rest into the password
-    if '|' in user or any(ord(ch) < 32 or ord(ch) == 127 for ch in user):
-        say_problem(t_baduser); eu.grab_focus(); return
-    if len(hosts) > 1:
-        # written through a temporary name and renamed: kiosk.sh never reads half a name
-        hf = '/run/openthinrdp/kiosk/kiosk.host'
-        try:
-            with open(hf + '.new', 'w') as f: f.write(eh.get_active_id() or hosts[0])
-            os.replace(hf + '.new', hf)
-        except OSError as e:
-            print('ui.py: cannot save the choice of the computer: %s' % e, file=sys.stderr, flush=True)
-            say_problem(t_hosterror); return
-    leave(10, user + "|" + secret + "|")   # trailing | as the yad form: kiosk.sh strips it
-
-def sign_in(*_):
-    if badge and not badge_code:
-        return
-    if ep.get_text():
-        # badge-pin: one secret, the badge and the PIN with a + between (signin-key.sh reads one line)
-        send(badge_code + '+' + ep.get_text() if badge else ep.get_text())
-    else:
-        ep.grab_focus()
-bs.connect('clicked', sign_in); ep.connect('activate', sign_in); eu.connect('activate', lambda *_: ep.grab_focus())
-
-def badge_poll():
-    """The number of a badge shown (lib/badge.py), taken once: badge signs in, badge-pin asks the PIN next."""
-    global badge_code
-    try:
-        with open(A.badge_file) as f:
-            c = f.read().strip()
-        os.unlink(A.badge_file)
-    except OSError:
-        return True
-    # what lib/badge.py writes (the rule of the secret, signin-key.sh)
-    if not re.fullmatch(r'[0-9a-z]{4,64}', c):
-        return True
-    if A.signin == 'badge':
-        send(c); return False
-    badge_code = c
-    badge_label.set_text(txt('t_badgepin'))
-    ep.show(); bs.show(); ep.grab_focus()
-    return False
-if badge and A.badge_file:
-    GLib.timeout_add(250, badge_poll)
 
 # day and month in the language of the kiosk (LANGUAGE), not of the system: a system installed in English with
 # LANGUAGE=it would show "Monday 12 October"
@@ -1527,69 +1458,169 @@ def corner_button(kind, tip, cb):
     if cb: b.connect("clicked", cb)
     return b
 
-# top left: clock and date; top right: information and settings
-tl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.START, valign=Gtk.Align.START, margin=dp(26))
-clk = Gtk.Label(xalign=0); clk.get_style_context().add_class('clock')
-dt = Gtk.Label(xalign=0); dt.get_style_context().add_class('date')
-tl.pack_start(clk, False, False, 0); tl.pack_start(dt, False, False, 0); ov.add_overlay(tl)
-def tick():
-    clk.set_text(time.strftime('%H:%M')); dt.set_text(today()); return True
-tick(); GLib.timeout_add_seconds(10, tick)
-tr = Gtk.Box(spacing=dp(10), halign=Gtk.Align.END, valign=Gtk.Align.START, margin=dp(22))
-# the name of the device and its address (--info "name  ·  address", bottom left): the address kept current with the
-# network below. At the start the form is often drawn before DHCP has answered, so without this it would show no
-# address until the next sign-in screen
-di = Gtk.Label(label=A.info, xalign=0) if A.info else None
-di_host = (A.info or '').split('  ·  ')[0]
-# the network, left of them, kept current: cable, Wi-Fi with its name and bars, or none (red). Pressed: the Wi-Fi
-# page (exit 8; kiosk.sh asks the PIN of the settings first). --t-net = "cable|Wi-Fi|no network|no address"
-if A.t_net:
-    tn = (A.t_net.split('|') + ['', '', '', ''])[:4]
-    nb = Gtk.Button(); nb.get_style_context().add_class('netpill'); nb.set_can_focus(False)
-    nbx = Gtk.Box(spacing=dp(8)); nic = net_icon('none', 0, 20); nlb = Gtk.Label(); nbx.pack_start(nic, False, False, 0); nbx.pack_start(nlb, False, False, 0)
-    nb.add(nbx); nb.connect('clicked', lambda *_: leave(8))
-    def net_tick(st=None):
-        k, ssid, lv, ip = st or net_state()
-        nic.st['kind'], nic.st['bars'] = k, lv; nic.queue_draw()
-        txt = tn[0] if k == 'wired' else ('%s · %s' % (tn[1], ssid) if ssid else tn[1]) if k == 'wifi' else tn[2]
-        if k != 'none' and not ip: txt += ' · ' + tn[3]
-        nlb.set_text(txt); nb.set_tooltip_text(ip or txt)
-        if di: di.set_text(di_host + ('  ·  ' + ip if ip else ''))
-        down = k == 'none' or not ip
-        ctx = nb.get_style_context(); (ctx.add_class if down else ctx.remove_class)('down')
-        # on the red pill the icon is always white (also on light background colours, where it is dark otherwise)
-        nic.st['color'] = (1, 1, 1) if down else FG
-        return True
-    net_tick(); GLib.timeout_add_seconds(5, lambda: net_state_async(net_tick))
-    tr.pack_start(nb, False, False, 0)
-# the screens: which one is the main one and their order, without the PIN (exit 9; kiosk.sh offers it with two
-# or more monitors, unless SCREENS_BUTTON is off)
-if A.t_screens: tr.pack_start(corner_button('screens', A.t_screens, lambda *_: leave(9)), False, False, 0)
-tr.pack_start(corner_button('info', txt('t_diag'), lambda *_: leave(4)), False, False, 0)
-tr.pack_start(corner_button('gear', txt('t_settings'), lambda *_: leave(3)), False, False, 0)
-ov.add_overlay(tr)
 
-# bottom left: web button and the name of the device; bottom right: power with its menu
-bl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(8), halign=Gtk.Align.START, valign=Gtk.Align.END, margin=dp(24))
-if A.web:
-    wb = Gtk.Button(label=A.web); wb.get_style_context().add_class('webbtn'); wb.set_can_focus(False)
-    wb.connect('clicked', lambda *_: leave(7)); wb.set_halign(Gtk.Align.START); bl.pack_start(wb, False, False, 0)
-if di:
-    di.get_style_context().add_class('device'); bl.pack_start(di, False, False, 0)
-ov.add_overlay(bl)
-pw = corner_button('power', txt('t_power'), None)
-pop = Gtk.Popover(); pop.set_relative_to(pw); pop.set_position(Gtk.PositionType.TOP)
-pb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=dp(6))
-for text, c in ((txt('t_restart'), 6), (txt('t_shutdown'), 5)):
-    b = Gtk.Button(label=text, xalign=0); b.connect('clicked', lambda _b, c=c: leave(c)); pb.pack_start(b, False, False, 0)
-pb.show_all(); pop.add(pb)
-pw.connect('clicked', lambda *_: pop.popup())
-br = Gtk.Box(halign=Gtk.Align.END, valign=Gtk.Align.END, margin=dp(22)); br.pack_start(pw, False, False, 0); ov.add_overlay(br)
+# --- sign-in screen --------------------------------------------------------------------------------------------
+def run_login():
+    card.set_size_request(dp(min(400, SW - 40)), dp(-1))
+    # the logo in the card only when the background picture is not shown above it: the same mark twice looks odd
+    lg = picture(A.logo, 240, 90) if A.logo and not sp else None
+    if lg: lg.set_margin_bottom(dp(4)); card.pack_start(lg, False, False, 0)
+    card.pack_start(label(A.heading, 'heading'), False, False, 4)
+    # several computers (a workgroup with CONNECTIONS): which one, above the user; the choice goes to /run/openthinrdp/kiosk/kiosk.host
+    hosts = [h for h in A.hosts.split('|') if h]
+    if len(hosts) > 1:
+        eh = Gtk.ComboBoxText()
+        for h in hosts: eh.append(h, h)
+        if not eh.set_active_id(A.host): eh.set_active(0)
+        card.pack_start(eh, False, False, 0)
+    eu = Gtk.Entry(placeholder_text=txt('t_user')); eu.set_text(A.user)
+    # the desktop of the station (--user-fixed, SIGNIN_DESKTOP=station): its user shown, never changed here
+    if A.user_fixed:
+        eu.set_editable(False); eu.set_can_focus(False); eu.get_style_context().add_class('readonly')
+    ep = Gtk.Entry(placeholder_text=txt('t_password'), visibility=False)
+    ep.set_input_purpose(Gtk.InputPurpose.PIN if A.signin in ('pin', 'badge-pin') else Gtk.InputPurpose.PASSWORD)
+    ep.set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, eye(False))
+    ep.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, txt('t_show'))
+    ep.connect('icon-press', reveal)
+    # a badge (--signin badge or badge-pin, kiosk-signin.sh): no field for it, the reader is the device's own (lib/badge.py
+    # writes the number into --badge-file). badge: the badge signs in; badge-pin: the badge, then the PIN in the field.
+    # The user only on the desktop of the station (shown, fixed): on a personal desktop the badge says who
+    badge = A.signin in ('badge', 'badge-pin')
+    badge_code = ''
+    if badge: txt('t_badgepin')      # used later from a callback: a missing one is an argument error now
+    if A.user_fixed or not badge: card.pack_start(eu, False, False, 0)
+    badge_label = label(txt('t_badge'), 'note', chars=46) if badge else None
+    if badge_label: card.pack_start(badge_label, False, False, 2)
+    card.pack_start(ep, False, False, 0)
+    bs = Gtk.Button(label=txt('t_signin')); bs.get_style_context().add_class('signin'); bs.set_margin_top(dp(6))
+    card.pack_start(bs, False, False, 0)
+    if badge:
+        ep.set_no_show_all(True); bs.set_no_show_all(True)
+    # --t-other (SIGNIN_PASSWORD): the other way of signing in, the Windows password instead of the PIN or the badge, or back
+    bo = None
+    if A.t_other:
+        bo = Gtk.Button(label=A.t_other); bo.get_style_context().add_class('other'); bo.set_can_focus(False)
+        bo.connect('clicked', lambda *_: leave(11, ''))
+        card.pack_start(bo, False, False, 0)
+    if A.note: card.pack_start(label(A.note, 'note', chars=46), False, False, 2)
+    # what stops a sign-in (a user name kiosk.sh could not read, the computer's choice not saved): said on the card
+    t_baduser, t_hosterror = txt('t_baduser'), txt('t_hosterror')
+    problem = label('', 'result-err', chars=46); problem.set_no_show_all(True); card.pack_start(problem, False, False, 2)
+    def say_problem(text):
+        problem.set_text(text); problem.show()
 
-win.show_all()
-# the PIN or the password when the user is there (or fixed); a badge needs no focus: its reader is the device's own
-if not badge: (ep if A.user or A.user_fixed else eu).grab_focus()
-eu.select_region(0, 0)
-if A.open_power: GLib.timeout_add(300, lambda: pop.popup() and False)
-Gtk.main()
-sys.exit(code)
+    def send(secret):
+        user = eu.get_text().strip()
+        # kiosk.sh takes the user as what comes before the first | : a | in the name would move its rest into the password
+        if '|' in user or any(ord(ch) < 32 or ord(ch) == 127 for ch in user):
+            say_problem(t_baduser); eu.grab_focus(); return
+        if len(hosts) > 1:
+            # written through a temporary name and renamed: kiosk.sh never reads half a name
+            hf = '/run/openthinrdp/kiosk/kiosk.host'
+            try:
+                with open(hf + '.new', 'w') as f: f.write(eh.get_active_id() or hosts[0])
+                os.replace(hf + '.new', hf)
+            except OSError as e:
+                print('ui.py: cannot save the choice of the computer: %s' % e, file=sys.stderr, flush=True)
+                say_problem(t_hosterror); return
+        leave(10, user + "|" + secret + "|")   # trailing | as the yad form: kiosk.sh strips it
+
+    def sign_in(*_):
+        if badge and not badge_code:
+            return
+        if ep.get_text():
+            # badge-pin: one secret, the badge and the PIN with a + between (signin-key.sh reads one line)
+            send(badge_code + '+' + ep.get_text() if badge else ep.get_text())
+        else:
+            ep.grab_focus()
+    bs.connect('clicked', sign_in); ep.connect('activate', sign_in); eu.connect('activate', lambda *_: ep.grab_focus())
+
+    def badge_poll():
+        """The number of a badge shown (lib/badge.py), taken once: badge signs in, badge-pin asks the PIN next."""
+        nonlocal badge_code
+        try:
+            with open(A.badge_file) as f:
+                c = f.read().strip()
+            os.unlink(A.badge_file)
+        except OSError:
+            return True
+        # what lib/badge.py writes (the rule of the secret, signin-key.sh)
+        if not re.fullmatch(r'[0-9a-z]{4,64}', c):
+            return True
+        if A.signin == 'badge':
+            send(c); return False
+        badge_code = c
+        badge_label.set_text(txt('t_badgepin'))
+        ep.show(); bs.show(); ep.grab_focus()
+        return False
+    if badge and A.badge_file:
+        GLib.timeout_add(250, badge_poll)
+
+    # top left: clock and date; top right: information and settings
+    tl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.START, valign=Gtk.Align.START, margin=dp(26))
+    clk = Gtk.Label(xalign=0); clk.get_style_context().add_class('clock')
+    dt = Gtk.Label(xalign=0); dt.get_style_context().add_class('date')
+    tl.pack_start(clk, False, False, 0); tl.pack_start(dt, False, False, 0); ov.add_overlay(tl)
+    def tick():
+        clk.set_text(time.strftime('%H:%M')); dt.set_text(today()); return True
+    tick(); GLib.timeout_add_seconds(10, tick)
+    tr = Gtk.Box(spacing=dp(10), halign=Gtk.Align.END, valign=Gtk.Align.START, margin=dp(22))
+    # the name of the device and its address (--info "name  ·  address", bottom left): the address kept current with the
+    # network below. At the start the form is often drawn before DHCP has answered, so without this it would show no
+    # address until the next sign-in screen
+    di = Gtk.Label(label=A.info, xalign=0) if A.info else None
+    di_host = (A.info or '').split('  ·  ')[0]
+    # the network, left of them, kept current: cable, Wi-Fi with its name and bars, or none (red). Pressed: the Wi-Fi
+    # page (exit 8; kiosk.sh asks the PIN of the settings first). --t-net = "cable|Wi-Fi|no network|no address"
+    if A.t_net:
+        tn = (A.t_net.split('|') + ['', '', '', ''])[:4]
+        nb = Gtk.Button(); nb.get_style_context().add_class('netpill'); nb.set_can_focus(False)
+        nbx = Gtk.Box(spacing=dp(8)); nic = net_icon('none', 0, 20); nlb = Gtk.Label(); nbx.pack_start(nic, False, False, 0); nbx.pack_start(nlb, False, False, 0)
+        nb.add(nbx); nb.connect('clicked', lambda *_: leave(8))
+        def net_tick(st=None):
+            k, ssid, lv, ip = st or net_state()
+            nic.st['kind'], nic.st['bars'] = k, lv; nic.queue_draw()
+            txt = tn[0] if k == 'wired' else ('%s · %s' % (tn[1], ssid) if ssid else tn[1]) if k == 'wifi' else tn[2]
+            if k != 'none' and not ip: txt += ' · ' + tn[3]
+            nlb.set_text(txt); nb.set_tooltip_text(ip or txt)
+            if di: di.set_text(di_host + ('  ·  ' + ip if ip else ''))
+            down = k == 'none' or not ip
+            ctx = nb.get_style_context(); (ctx.add_class if down else ctx.remove_class)('down')
+            # on the red pill the icon is always white (also on light background colours, where it is dark otherwise)
+            nic.st['color'] = (1, 1, 1) if down else FG
+            return True
+        net_tick(); GLib.timeout_add_seconds(5, lambda: net_state_async(net_tick))
+        tr.pack_start(nb, False, False, 0)
+    # the screens: which one is the main one and their order, without the PIN (exit 9; kiosk.sh offers it with two
+    # or more monitors, unless SCREENS_BUTTON is off)
+    if A.t_screens: tr.pack_start(corner_button('screens', A.t_screens, lambda *_: leave(9)), False, False, 0)
+    tr.pack_start(corner_button('info', txt('t_diag'), lambda *_: leave(4)), False, False, 0)
+    tr.pack_start(corner_button('gear', txt('t_settings'), lambda *_: leave(3)), False, False, 0)
+    ov.add_overlay(tr)
+
+    # bottom left: web button and the name of the device; bottom right: power with its menu
+    bl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=dp(8), halign=Gtk.Align.START, valign=Gtk.Align.END, margin=dp(24))
+    if A.web:
+        wb = Gtk.Button(label=A.web); wb.get_style_context().add_class('webbtn'); wb.set_can_focus(False)
+        wb.connect('clicked', lambda *_: leave(7)); wb.set_halign(Gtk.Align.START); bl.pack_start(wb, False, False, 0)
+    if di:
+        di.get_style_context().add_class('device'); bl.pack_start(di, False, False, 0)
+    ov.add_overlay(bl)
+    pw = corner_button('power', txt('t_power'), None)
+    pop = Gtk.Popover(); pop.set_relative_to(pw); pop.set_position(Gtk.PositionType.TOP)
+    pb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=dp(6))
+    for text, c in ((txt('t_restart'), 6), (txt('t_shutdown'), 5)):
+        b = Gtk.Button(label=text, xalign=0); b.connect('clicked', lambda _b, c=c: leave(c)); pb.pack_start(b, False, False, 0)
+    pb.show_all(); pop.add(pb)
+    pw.connect('clicked', lambda *_: pop.popup())
+    br = Gtk.Box(halign=Gtk.Align.END, valign=Gtk.Align.END, margin=dp(22)); br.pack_start(pw, False, False, 0); ov.add_overlay(br)
+
+    win.show_all()
+    # the PIN or the password when the user is there (or fixed); a badge needs no focus: its reader is the device's own
+    if not badge: (ep if A.user or A.user_fixed else eu).grab_focus()
+    eu.select_region(0, 0)
+    if A.open_power: GLib.timeout_add(300, lambda: pop.popup() and False)
+    Gtk.main()
+    sys.exit(code)
+
+if MODE == 'login': run_login()

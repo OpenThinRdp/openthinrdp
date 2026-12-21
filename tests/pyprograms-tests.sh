@@ -1,0 +1,328 @@
+# The Python programs of the thin client, run as they are: the VNC bridge of the remote screen (vncbridge.py), the badge
+# reader (lib/badge.py), the key made by the TPM (lib/signin-keygen.py), the background of X (background.py) and the
+# screens of ui.py (its modes, its arguments, its Wi-Fi helpers). Sourced by run-tests.sh (ok, $OTR).
+apt-get install -y -qq --no-install-recommends xvfb xdotool x11-xserver-utils procps python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core >/dev/null 2>&1
+PD=$(mktemp -d)
+
+# --- vncbridge.py: started against a stand-in for x11vnc, spoken to with raw WebSocket frames ------------------------
+mkdir -p $PD/web/empty; echo '<html>viewer</html>' > $PD/web/index.html
+cat > $PD/bridge.py <<'PY'
+import base64, hashlib, os, socket, struct, subprocess, sys, threading, time
+OTR, PD = sys.argv[1], sys.argv[2]
+res = []
+def check(name, cond): res.append(('OK ' if cond else 'BAD ') + name)
+def free():
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+# the stand-in for x11vnc: says RFB, keeps what it is sent, sends back what it is told to
+got = bytearray(); conns = []
+vs = socket.socket(); vs.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); vs.bind(('127.0.0.1', 0)); vs.listen(8)
+VPORT = vs.getsockname()[1]
+def vnc_loop():
+    while True:
+        try: c, _ = vs.accept()
+        except OSError: return
+        conns.append(c); c.sendall(b'RFB 003.008\n')
+        def rd(c=c):
+            while True:
+                try: d = c.recv(65536)
+                except OSError: return
+                if not d: return
+                got.extend(d)
+        threading.Thread(target=rd, daemon=True).start()
+threading.Thread(target=vnc_loop, daemon=True).start()
+LPORT = free()
+br = subprocess.Popen(['python3', OTR + '/vncbridge.py', str(LPORT), str(VPORT), PD + '/web'], stderr=subprocess.PIPE)
+for _ in range(50):
+    try: socket.create_connection(('127.0.0.1', LPORT), timeout=1).close(); break
+    except OSError: time.sleep(0.1)
+KEY = 'dGhlIHNhbXBsZSBub25jZQ=='
+def handshake(host=None, origin=None, key=KEY):
+    s = socket.create_connection(('127.0.0.1', LPORT), timeout=5)
+    h = 'GET / HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n' % (host or '127.0.0.1:%d' % LPORT, key)
+    if origin: h += 'Origin: %s\r\n' % origin
+    s.sendall((h + '\r\n').encode())
+    buf = b''
+    while b'\r\n\r\n' not in buf:
+        d = s.recv(4096)
+        if not d: break
+        buf += d
+    head, _, rest = buf.partition(b'\r\n\r\n')
+    return s, head.decode(errors='replace'), rest
+def mframe(op, data, fin=True, rsv=0, mask=b'\x01\x02\x03\x04'):
+    n = len(data)
+    b0 = (0x80 if fin else 0) | rsv | op
+    if n < 126: head = struct.pack('>BB', b0, 0x80 | n)
+    elif n < 65536: head = struct.pack('>BBH', b0, 0x80 | 126, n)
+    else: head = struct.pack('>BBQ', b0, 0x80 | 127, n)
+    return head + mask + bytes(c ^ mask[i & 3] for i, c in enumerate(data))
+def read_frame(s, rest=b''):
+    buf = bytearray(rest)
+    def need(n):
+        while len(buf) < n:
+            d = s.recv(65536)
+            if not d: raise EOFError
+            buf.extend(d)
+    need(2); op, n = buf[0] & 0x0F, buf[1] & 0x7F; o = 2
+    if n == 126: need(4); n = struct.unpack('>H', bytes(buf[2:4]))[0]; o = 4
+    elif n == 127: need(10); n = struct.unpack('>Q', bytes(buf[2:10]))[0]; o = 10
+    need(o + n); return op, bytes(buf[o:o + n]), bytes(buf[o + n:])
+def closed(s):
+    s.settimeout(3)
+    try:
+        while True:
+            if not s.recv(65536): return True
+    except socket.timeout: return False
+    except OSError: return True
+first = None
+# the handshake: the Sec-WebSocket-Accept of the example of RFC 6455, and the banner of x11vnc arriving as a binary frame
+s, head, rest = handshake()
+check('accept', '101' in head.split('\r\n')[0] and 's3pPLMBiTxaQ9kYGzzhZRbK+xOo=' in head)
+op, data, rest = read_frame(s, rest)
+check('banner', op == 2 and data == b'RFB 003.008\n')
+# a masked frame goes to x11vnc unmasked, in the three length forms
+for n, name in ((5, 'short'), (300, 'len126'), (70000, 'len127')):
+    payload = bytes(range(256)) * (n // 256 + 1); payload = payload[:n]
+    before = len(got); s.sendall(mframe(2, payload))
+    for _ in range(50):
+        if len(got) - before >= n: break
+        time.sleep(0.1)
+    check('frame-' + name, bytes(got[before:before + n]) == payload)
+# what x11vnc sends comes back as one frame, also over 64 KB in the two parts it is read in
+conns[-1].sendall(b'X' * 200)
+op, data, rest = read_frame(s); check('to-browser', op == 2 and data == b'X' * 200)
+# a ping is answered with a pong of the same payload
+s.sendall(mframe(9, b'ping!')); op, data, rest = read_frame(s); check('pong', op == 10 and data == b'ping!'); s.close()
+# a frame above the bound, one with a reserved bit and a fragment end the connection
+s.sendall(struct.pack('>BBQ', 0x82, 0x80 | 127, 2 << 20) + b'\0\0\0\0'); check('huge-refused', closed(s))
+s, _, _ = handshake(); s.sendall(mframe(2, b'abcd', rsv=0x40)); check('rsv-refused', closed(s))
+s, _, _ = handshake(); s.sendall(mframe(2, b'abcd', fin=False)); check('fragment-refused', closed(s))
+# when the browser leaves, the connection to x11vnc is closed at once (shutdown before close)
+s, _, rest = handshake(); n0 = len(conns); time.sleep(0.5); mine = conns[-1]
+s.sendall(mframe(8, b'')); s.close()
+mine.settimeout(3)
+try:
+    while True:
+        if not mine.recv(65536): fin = True; break
+except socket.timeout: fin = False
+except OSError: fin = True
+check('vnc-closed-on-leave', fin)
+# a Host that is not this machine (a rebound name) and an Origin of another site are refused; the tunnel's own port is fine
+s, head, _ = handshake(host='evil.example:%d' % LPORT); check('foreign-host', ' 403 ' in head.split('\r\n')[0])
+s, head, _ = handshake(origin='http://evil.example'); check('foreign-origin', ' 403 ' in head.split('\r\n')[0])
+s, head, _ = handshake(host='localhost:%d' % (LPORT + 1), origin='http://localhost:%d' % (LPORT + 1)); check('tunnel-port-ok', ' 101 ' in head.split('\r\n')[0]); s.close()
+# the viewer folder serves its page, never a list of a folder
+def get(path):
+    s = socket.create_connection(('127.0.0.1', LPORT), timeout=5)
+    s.sendall(('GET %s HTTP/1.0\r\nHost: 127.0.0.1:%d\r\n\r\n' % (path, LPORT)).encode()); d = b''
+    while True:
+        x = s.recv(4096)
+        if not x: break
+        d += x
+    return d.decode(errors='replace')
+check('page', ' 200 ' in get('/').split('\r\n')[0] and 'viewer' in get('/'))
+check('no-listing', ' 404 ' in get('/empty/').split('\r\n')[0])
+# at most four viewers at a time: the fifth is refused (503)
+time.sleep(1)
+held = [handshake()[0] for _ in range(4)]
+s5, head, _ = handshake(); check('viewer-cap', ' 503 ' in head.split('\r\n')[0])
+for h in held: h.close()
+br.terminate(); err = br.stderr.read().decode(); br.wait()
+check('logged-refusals', 'refused a frame of' in err and 'refused a request with Host' in err)
+# x11vnc not there: said on stderr, the browser's connection closed
+LP2 = free(); b2 = subprocess.Popen(['python3', OTR + '/vncbridge.py', str(LP2), str(free()), PD + '/web'], stderr=subprocess.PIPE)
+for _ in range(50):
+    try: socket.create_connection(('127.0.0.1', LP2), timeout=1).close(); break
+    except OSError: time.sleep(0.1)
+LPORT = LP2; s, head, _ = handshake(); closed(s); b2.terminate(); e2 = b2.stderr.read().decode(); b2.wait()
+check('x11vnc-down-logged', 'cannot reach x11vnc' in e2)
+print('\n'.join(res))
+PY
+python3 -I $PD/bridge.py $OTR $PD > $PD/bridge.out 2> $PD/bridge.err
+for n in accept banner frame-short frame-len126 frame-len127 to-browser pong huge-refused rsv-refused fragment-refused vnc-closed-on-leave foreign-host foreign-origin tunnel-port-ok page no-listing viewer-cap logged-refusals x11vnc-down-logged; do
+  ok "vncbridge: $n" 'grep -qx "OK $n" $PD/bridge.out || { cat $PD/bridge.err; false; }'
+done
+python3 $OTR/vncbridge.py >/dev/null 2>$PD/usage.err; r=$?
+ok "vncbridge: without its three arguments it says how it is used and ends with 2, no traceback" '[ $r = 2 ] && grep -q "^usage: vncbridge.py" $PD/usage.err && ! grep -q Traceback $PD/usage.err'
+ok "remote-screen.sh: what the bridge says goes to a file of the one-time folder, not to /dev/null" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" >/dev/null 2>>\"\$RD/bridge.log\"" $OTR/remote-screen.sh'
+
+# --- lib/badge.py: the events, the file, the readers ------------------------------------------------------------------
+cat > $PD/badge.py <<'PY'
+import importlib.util, os, struct, sys, tempfile
+OTR, PD = sys.argv[1], sys.argv[2]
+sp = importlib.util.spec_from_file_location('badge', OTR + '/lib/badge.py'); b = importlib.util.module_from_spec(sp); sp.loader.exec_module(b)
+res = []
+def check(name, cond): res.append(('OK ' if cond else 'BAD ') + name)
+def ev(*codes, value=1): return b''.join(struct.pack('llHHi', 0, 0, 1, c, value) for c in codes)
+# 1 2 3 4 Enter, a short number (dropped), letters and the keypad, a key release (ignored), more than 64 keys (cut at 64)
+buf = []; check('feed-digits', b.feed(buf, ev(2, 3, 4, 5, 28)) == ['1234'])
+check('feed-short-dropped', b.feed(buf, ev(2, 3, 28)) == [] and buf == [])
+check('feed-letters-keypad', b.feed(buf, ev(30, 48, 79, 80, 96)) == ['ab12'])
+check('feed-release-ignored', b.feed(buf, ev(2, 3, 4, 5, 28, value=0)) == [] and buf == [])
+check('feed-split-reads', b.feed(buf, ev(2, 3)) == [] and b.feed(buf, ev(4, 5, 28)) == ['1234'])
+check('feed-cut-at-64', len(b.feed(buf, ev(*([2] * 70), 28))[0]) == 64)
+# the file: mode 600, replaced whole, nothing left beside it, a link planted at the old fixed name not followed
+d = tempfile.mkdtemp(dir=PD); f = d + '/badge.tap'; target = d + '/target'; open(target, 'w').write('keep')
+os.symlink(target, f + '.new')
+b.write(f, '12345678'); check('write-content', open(f).read() == '12345678\n')
+check('write-mode-600', oct(os.stat(f).st_mode & 0o777) == '0o600')
+check('write-no-leftover', sorted(os.listdir(d)) == ['badge.tap', 'badge.tap.new', 'target'])
+check('write-link-not-followed', open(target).read() == 'keep')
+b.write(f, '87654321'); check('write-replaces', open(f).read() == '87654321\n')
+try: b.write(d + '/nodir/badge.tap', '1234'); check('write-error-raised', False)
+except OSError: check('write-error-raised', True)
+# the readers: by USB id, else by name, a keyboard with a reader in it never by its name
+sysd = d + '/sys'
+def dev(n, vid, pid, name):
+    p = '%s/event%d/device' % (sysd, n); os.makedirs(p + '/id')
+    for k, v in (('id/vendor', vid), ('id/product', pid), ('name', name)): open(p + '/' + k, 'w').write(v + '\n')
+dev(0, '1111', '2222', 'Sycreader RFID Reader'); dev(1, '046d', 'c31c', 'Logitech USB Keyboard'); dev(2, '0c2e', '0200', 'Honeywell scanner')
+dev(3, '3333', '4444', 'Combo ID card keyboard'); dev(4, '5555', '6666', 'Reader 13.56MHz'); dev(5, '7777', '8888', 'Thing 13.56')
+check('readers-by-name', b.readers(set(), sysd) == ['/dev/input/event0', '/dev/input/event4'])
+check('readers-by-id', b.readers({'0c2e:0200'}, sysd) == ['/dev/input/event2'])
+check('readers-by-id-keyboard-ok', b.readers({'3333:4444'}, sysd) == ['/dev/input/event3'])
+print('\n'.join(res))
+PY
+python3 -I $PD/badge.py $OTR $PD > $PD/badge.out 2> $PD/badge.err
+for n in feed-digits feed-short-dropped feed-letters-keypad feed-release-ignored feed-split-reads feed-cut-at-64 write-content write-mode-600 write-no-leftover write-link-not-followed write-replaces write-error-raised readers-by-name readers-by-id readers-by-id-keyboard-ok; do
+  ok "badge.py: $n" 'grep -qx "OK $n" $PD/badge.out || { cat $PD/badge.err; false; }'
+done
+ok "badge.py: a number that cannot be written is said on stderr and the reader goes on; kiosk-signin.sh keeps that text" 'grep -q "cannot write %s" $OTR/lib/badge.py && grep -q "badge.py\" \"\$BADGE_TAP\" \$ids >/dev/null 2>>\"\$OTR_KRUN/badge.log\"" $OTR/lib/kiosk-signin.sh'
+
+# --- lib/signin-keygen.py: what can be tested without a TPM -----------------------------------------------------------
+python3 $OTR/lib/signin-keygen.py >/dev/null 2>$PD/k1.err; k1=$?
+echo 1234 | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k2.err; k2=$?
+echo 0123456789abcdef0123456789abcdef | python3 $OTR/lib/signin-keygen.py $PD/nodir/k.tss >/dev/null 2>$PD/k3.err; k3=$?
+echo 0123456789ABCDEF0123456789abcdef | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k4.err; k4=$?
+echo 0123456789abcdef0123456789abcdef | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k5.err; k5=$?
+ok "signin-keygen: the usage, a bad authorization (length, capitals) and an unwritable file are told as what they are, each ends with a code" '[ $k1 = 1 ] && grep -q "^usage: signin-keygen.py FILE" $PD/k1.err && [ $k2 = 1 ] && grep -q "32 hexadecimal" $PD/k2.err &&
+  [ $k4 = 1 ] && grep -q "32 hexadecimal" $PD/k4.err && [ $k3 = 1 ] && grep -q "cannot write .*nodir/k.tss" $PD/k3.err && ! grep -q "TPM" $PD/k3.err'
+ok "signin-keygen: with no TPM it ends with the reason, leaves no key file, and the file would have been made 0600 (umask 077 first)" '[ $k5 = 1 ] && [ ! -e $PD/k.tss ] && grep -q "missing\|did not make" $PD/k5.err &&
+  grep -q "^os.umask(0o077)" $OTR/lib/signin-keygen.py'
+ok "signin-key.sh: the wrapped key is 640 for the kiosk group only (FreeRDP of the kiosk reads it), no longer 644" '! grep -q "chmod 644 .*key.tss" $OTR/signin-key.sh && grep -q "chmod 640 \"\$SD/p/\$id.new/key.tss\"" $OTR/signin-key.sh'
+
+# --- background.py, more -----------------------------------------------------------------------------------------------
+Xvfb :39 -screen 0 400x300x16 -nolisten tcp >/dev/null 2>&1 & PX16=$!
+Xvfb :40 -screen 0 800x300x24 +extension RANDR -nolisten tcp >/dev/null 2>&1 & PX2=$!
+for _ in $(seq 100); do [ -e /tmp/.X11-unix/X39 ] && [ -e /tmp/.X11-unix/X40 ] && break; sleep 0.1; done
+DISPLAY=:39 OTR_BG_PNG=$PD/b16.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null; r16=$?
+ok "background: an X that is not 24-bit colour (16) gives exit 2 and draws nothing" '[ $r16 = 2 ] && [ ! -e $PD/b16.png ]'
+python3 -c 'import cairo, sys; s = cairo.ImageSurface(cairo.FORMAT_RGB24, 40, 20); s.write_to_png(sys.argv[1])' $PD/pic.png
+DISPLAY=:40 python3 $OTR/background.py '#0000ff' '#00ff00' /nonexistent.png 2> $PD/bgpic.err; r=$?
+ok "background: a picture that cannot be read is said on stderr in one line and the gradient is drawn all the same (exit 0)" '[ $r = 0 ] && [ "$(wc -l < $PD/bgpic.err)" = 1 ] && grep -q "cannot read the picture /nonexistent.png" $PD/bgpic.err'
+for w in inf nan 1e999; do
+  t0=$(date +%s%N); DISPLAY=:41 OTR_BG_WAIT=$w timeout 20 python3 $OTR/background.py '#000000' '#000000' 2>/dev/null; r=$?; t1=$(( ($(date +%s%N) - t0) / 1000000 ))
+  ok "background: OTR_BG_WAIT=$w is no wait at all (exit 1 with no X, not a loop for ever)" '[ $r = 1 ] && [ $t1 -lt 8000 ]'
+done
+mkdir -p /var/tmp/bgcheck; rm -f /var/tmp/bgcheck/x.png /tmp/bgpng-ok.png
+DISPLAY=:40 OTR_BG_PNG=/var/tmp/bgcheck/x.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null
+DISPLAY=:40 OTR_BG_PNG=/tmp/bgpng-ok.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null
+ok "background: the test PNG is written under /tmp only, not to any path the environment names" '[ ! -e /var/tmp/bgcheck/x.png ] && [ -s /tmp/bgpng-ok.png ]'
+# two monitors side by side, the right one shorter: each has its own gradient (the right one ends at its own bottom)
+xrandr --display :40 --setmonitor left 400/100x300/100+0+0 none >/dev/null 2>&1; xrandr --display :40 --setmonitor right 400/100x150/100+400+0 none >/dev/null 2>&1
+rm -f $PD/two.png; DISPLAY=:40 OTR_BG_PNG=$PD/two.png python3 $OTR/background.py '#ff0000' '#0000ff' 2>/dev/null; r=$?
+ok "background: with two monitors the gradient runs again on each (the shorter one is at the bottom colour at its own bottom)" '[ $r = 0 ] && python3 - $PD/two.png <<"PY"
+import sys, cairo
+s = cairo.ImageSurface.create_from_png(sys.argv[1]); d = s.get_data(); st = s.get_stride()
+at = lambda x, y: (d[y * st + x * 4 + 2], d[y * st + x * 4 + 1], d[y * st + x * 4])
+near = lambda a, b: all(abs(x - y) <= 6 for x, y in zip(a, b))
+sys.exit(0 if near(at(405, 148), (0, 0, 255)) and near(at(5, 148), (127, 0, 127)) else 1)
+PY'
+kill $PX16 $PX2 2>/dev/null; wait $PX16 $PX2 2>/dev/null
+ok "background: when X cannot make the image it ends with 3 (no crash on a NULL image)" 'grep -q "^if not img: sys.exit(3)" $OTR/background.py'
+
+# --- ui.py: the arguments, the helpers and the modes as a person uses them -------------------------------------------
+python3 $OTR/ui.py mesage --heading=x >/dev/null 2>$PD/mode.err; r=$?
+ok "ui.py: a mode that does not exist (misspelled) ends with 2, it does not fall through to the sign-in card" '[ $r = 2 ] && grep -q "unknown mode mesage" $PD/mode.err'
+cat > $PD/uifn.py <<'PY'
+import ast, math, os, subprocess, sys, tempfile, threading, time
+OTR, PD = sys.argv[1], sys.argv[2]
+tree = ast.parse(open(OTR + '/ui.py').read())
+want = {'timeout_seconds', 'wifi_forget', 'wifi_connect', 'wifi_password_ok', 'wifi_forget_key', 'update_running', 'update_progress'}
+consts = {'WIFI_DEADLINE', 'PROGRESS_FILE'}
+body = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name in want) or
+        (isinstance(n, ast.Assign) and any(getattr(t, 'id', None) in consts for t in n.targets))]
+ns = {'math': math, 'os': os, 'select': __import__('select'), 'subprocess': subprocess, 'sys': sys, 'threading': threading, 'time': time}
+exec(compile(ast.Module(body, []), 'ui.py', 'exec'), ns)
+res = []
+def check(name, cond): res.append(('OK ' if cond else 'BAD ') + name)
+t = ns['timeout_seconds']
+check('timeout-parse', t('') == 0.0 and t('2.5') == 2.5 and t('7') == 7.0 and t('abc') == 5.0 and t('inf') == 5.0 and t('nan') == 5.0 and t('-3') == 5.0)
+ok = ns['wifi_password_ok']
+check('wpa-password', ok('12345678') and ok('x' * 63) and not ok('x' * 64) and not ok('short') and not ok('pässwörd1') and not ok('with\ttab12') and not ok('ünïcode' * 2))
+k = ns['wifi_forget_key']
+check('forget-keys', k('result notpersonal') == 'notpersonal' and k('result pin') == 'pin' and k('result busy') == 'busy' and k('result error') == 'error' and k('') == 'error' and k('result zzz') == 'error')
+def script(name, text):
+    p = '%s/%s' % (PD, name); open(p, 'w').write('#!/bin/bash\n' + text); os.chmod(p, 0o755); return [p]
+check('forget-error-not-busy', ns['wifi_forget'](['/nonexistent/wifi.sh'], 'Net', '1234') == 'result error')
+check('forget-notpersonal', ns['wifi_forget'](script('fnp.sh', 'read s; read p; echo "result notpersonal"\n'), 'Net', '1234') == 'result notpersonal')
+check('connect-error-not-timeout', ns['wifi_connect'](['/nonexistent/wifi.sh'], 'Net', 'password1', '', lambda s: None) == 'result error')
+steps = []
+r = ns['wifi_connect'](script('c1.sh', 'read a; read b; read c; echo "step stop"; echo "result ok 1.2.3.4"\n'), 'Net', 'password1', '', steps.append)
+check('connect-ok', r == 'result ok 1.2.3.4' and steps == ['stop'])
+check('connect-ends-without-reading', ns['wifi_connect'](script('c2.sh', 'echo "result wrongkey"\n'), 'Net', 'password1', '', lambda s: None) == 'result wrongkey')
+# a wifi.sh that prints a step and then neither prints nor ends: stopped at the deadline, the answer is the timeout
+ns['WIFI_DEADLINE'] = 1; t0 = time.time()
+r = ns['wifi_connect'](script('c3.sh', 'read a; read b; read c; echo "step stop"; sleep 60\n'), 'Net', 'password1', '', steps.append)
+check('connect-deadline', r == 'result timeout' and time.time() - t0 < 15)
+# the update test: a process with that command line counts, one that only mentions it does not
+subprocess.Popen(['bash', '-c', 'exec -a "/bin/bash /opt/openthinrdp/auto-update.sh install" sleep 30'])
+subprocess.Popen(['sleep', '30', '/opt/openthinrdp/auto-update.sh install'])
+time.sleep(1); ns['PROGRESS_FILE'] = PD + '/none'
+check('update-running-real', ns['update_running']() is True)
+subprocess.run(['pkill', '-f', '^/bin/bash /opt/openthinrdp/auto-update.sh install'])
+time.sleep(1)
+check('update-running-mention-not', ns['update_running']() is False)
+subprocess.run(['pkill', '-f', 'sleep 30']); subprocess.run(['pkill', '-f', 'sleep 60'])
+print('\n'.join(res))
+PY
+python3 -I $PD/uifn.py $OTR $PD > $PD/uifn.out 2> $PD/uifn.err
+for n in timeout-parse wpa-password forget-keys forget-error-not-busy forget-notpersonal connect-error-not-timeout connect-ok connect-ends-without-reading connect-deadline update-running-real update-running-mention-not; do
+  ok "ui.py helpers: $n" 'grep -qx "OK $n" $PD/uifn.out || { cat $PD/uifn.err; false; }'
+done
+( . $OTR/lib/common.sh; bash -c 'exec -a "/bin/bash /opt/openthinrdp/auto-update.sh install" sleep 5' & sleep 1; updating ) ; r1=$?
+( . $OTR/lib/common.sh; sleep 5 "/opt/openthinrdp/auto-update.sh install" & sleep 1; updating ); r2=$?
+ok "common.sh updating: root's auto-update.sh install counts, a process that only has the text in its arguments does not" '[ $r1 = 0 ] && [ $r2 != 0 ]'
+pkill -f "auto-update.sh install" 2>/dev/null
+
+# the screens, on a real X server: --timeout with decimals, the progress read in pieces, the sign-in with its checks
+Xvfb :42 -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & PXU=$!
+for _ in $(seq 100); do [ -e /tmp/.X11-unix/X42 ] && break; sleep 0.1; done
+export DISPLAY=:42
+uiwait(){ local _; for _ in $(seq 50); do eval "$1" && return 0; sleep 0.2; done; return 1; }
+uifocus(){ uiwait 'UW=$(xdotool search --onlyvisible --name . 2>/dev/null | head -1); [ -n "$UW" ]' && xdotool windowfocus --sync "$UW"; sleep 1; }
+t0=$(date +%s%N); python3 $OTR/ui.py message --heading=x --text=y --timeout=2.5 --button=OK:0 >/dev/null 2>$PD/m1.err; r=$?; t1=$(( ($(date +%s%N) - t0) / 1000000 ))
+ok "ui.py message: --timeout=2.5 (decimals) runs 2 seconds and ends with 70, not an error 125" '[ $r = 70 ] && [ $t1 -ge 1900 ] && [ ! -s $PD/m1.err ]'
+t0=$(date +%s%N); python3 $OTR/ui.py ask --heading=x --text=y --timeout=abc --button=OK:0 >/dev/null 2>$PD/m2.err; r=$?; t1=$(( ($(date +%s%N) - t0) / 1000000 ))
+ok "ui.py ask: --timeout=abc counts as 5 seconds in every screen (ends with 70 after 5 s)" '[ $r = 70 ] && [ $t1 -ge 4800 ] && [ $t1 -lt 9000 ] && [ ! -s $PD/m2.err ]'
+# the progress protocol with lines cut across reads: 50 and a text come in two pieces, then 100 ends it with 0
+( printf '5'; sleep 0.5; printf '0\n# the tex'; sleep 0.5; printf 't\n'; sleep 0.5; printf '100\n'; sleep 2 ) | python3 $OTR/ui.py message --progress --heading=x --text=y >$PD/p.out 2>$PD/p.err; r=$?
+ok "ui.py message --progress: lines split across reads are put together and 100 ends the screen with 0" '[ $r = 0 ] && [ ! -s $PD/p.err ]'
+# the sign-in screen: a text the caller must pass; the sign-in output user|password|; a | in the user refused
+LOGIN="--heading=Hello --t-user=User --t-password=Password --t-signin=Go --t-show=Show --t-baduser=Bad --t-hosterror=Host --t-diag=D --t-settings=S --t-power=P --t-restart=R --t-shutdown=O"
+python3 $OTR/ui.py login --heading=Hello >/dev/null 2>$PD/l0.err; r=$?
+ok "ui.py login: a text the screen needs and the caller did not pass is an argument error (2), not an English text on the screen" '[ $r = 2 ] && grep -q "missing --t-" $PD/l0.err'
+python3 $OTR/ui.py login $LOGIN --user= >$PD/l1.out 2>$PD/l1.err & LP=$!; uifocus
+xdotool type --delay 30 alice; xdotool key Tab; xdotool type --delay 30 secret; xdotool key Return; wait $LP; r=$?
+ok "ui.py login: user and password come out as user|password| and the screen ends with 10" '[ $r = 10 ] && [ "$(cat $PD/l1.out)" = "alice|secret|" ] && [ ! -s $PD/l1.err ]'
+python3 $OTR/ui.py login $LOGIN --user= >$PD/l2.out 2>$PD/l2.err & LP=$!; uifocus
+xdotool type --delay 30 'a|b'; xdotool key Tab; xdotool type --delay 30 secret; xdotool key Return; sleep 1
+alive=1; kill -0 $LP 2>/dev/null || alive=0; kill $LP 2>/dev/null; wait $LP 2>/dev/null
+ok "ui.py login: a | in the user name is refused on the screen, nothing is sent" '[ $alive = 1 ] && [ ! -s $PD/l2.out ]'
+# a badge (the number written to the file by badge.py), then the PIN: one secret joined with +, the file taken once
+rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --t-badgepin=Pin --signin=badge-pin --badge-file=$PD/tap >$PD/l3.out 2>$PD/l3.err & LP=$!; uifocus
+echo 12345678 > $PD/tap; sleep 1.5; gone=0; [ ! -e $PD/tap ] && gone=1
+xdotool type --delay 30 9999; xdotool key Return; wait $LP; r=$?
+ok "ui.py login badge-pin: the badge number and the PIN join as badge+PIN, the badge file is taken once (removed)" '[ $r = 10 ] && [ $gone = 1 ] && [ "$(cat $PD/l3.out)" = "|12345678+9999|" ] && [ ! -s $PD/l3.err ]'
+rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --t-badgepin=Pin --signin=badge --badge-file=$PD/tap >$PD/l4.out 2>$PD/l4.err & LP=$!; uifocus
+echo ab12cd34 > $PD/tap; wait $LP; r=$?
+ok "ui.py login badge: the badge alone signs in (|number|), ends with 10" '[ $r = 10 ] && [ "$(cat $PD/l4.out)" = "|ab12cd34|" ] && [ ! -s $PD/l4.err ]'
+rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --signin=badge --badge-file=$PD/tap >/dev/null 2>$PD/l5.err; r=$?
+ok "ui.py login badge: --t-badgepin missing is an argument error at the start, not an error in a callback later" '[ $r = 2 ] && grep -q "missing --t-badgepin" $PD/l5.err'
+# a hosts list whose file cannot be written: the sign-in does not go on and says so (the folder of the file is not there)
+python3 $OTR/ui.py login $LOGIN --user=bob --hosts='h1|h2' --host=h1 >$PD/l6.out 2>$PD/l6.err & LP=$!; uifocus
+xdotool key Tab Tab; xdotool type --delay 30 secret; xdotool key Return; sleep 1
+alive=1; kill -0 $LP 2>/dev/null || alive=0; kill $LP 2>/dev/null; wait $LP 2>/dev/null
+ok "ui.py login: if the choice of the computer cannot be saved the screen stays and the error goes to stderr (no 10)" '[ $alive = 1 ] && [ ! -s $PD/l6.out ] && grep -q "cannot save the choice of the computer" $PD/l6.err'
+kill $PXU 2>/dev/null; wait $PXU 2>/dev/null; unset DISPLAY
+ok "ui.py: the date uses fixed English names for English and for languages without names, not the system locale" 'grep -q "lang = A.lang if A.lang in DAYS else .en." $OTR/ui.py && ! grep -q "strftime(.%A" $OTR/ui.py'
+rm -rf $PD /var/tmp/bgcheck /tmp/bgpng-ok.png
