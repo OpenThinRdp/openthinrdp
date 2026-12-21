@@ -12,7 +12,7 @@ EOF
 cat > $WPD/wifi.sh <<EOF
 #!/bin/bash
 case \$1 in
-scan) [ -f $WPD/gone ] || printf -- '-45\tpsk\tUfficio\n'; printf -- '-70\topen\tOspiti\n-80\teap\tAzienda\n';;
+scan) echo scan >> $WPD/scans; [ -f $WPD/gone ] || printf -- '-45\tpsk\tUfficio\n'; printf -- '-70\topen\tOspiti\n-80\teap\tAzienda\n';;
 known) [ -f $WPD/added ] && printf 'personal\tUfficio\n'; printf 'main\tAzienda\npersonal\tVecchia\n';;
 connect) read -r s; read -r p; read -r pin; echo "\$s|\$p|\$pin" > $WPD/conn; echo "step stop"; echo "step dhcp"; touch $WPD/added; echo "result added 192.168.1.50";;
 forget) read -r s; read -r pin; echo "\$s|\$pin" > $WPD/forgot; rm -f $WPD/added; echo "result forgotten";;
@@ -20,7 +20,7 @@ esac
 EOF
 chmod +x $WPD/bin/sudo $WPD/wifi.sh
 # the texts as kiosk-settings.sh passes them, in English
-wptx(){ printf '%s\t%s\n' "$1" "$(sed -n "s/^$2 = //p" /src/translations/en.txt | head -1)"; }
+wptx(){ local t; t=$(sed -n "s/^$2 = //p" $OTR/lang/en.txt | head -1); [ -n "$t" ] || echo "ERROR: the text $2 is not in the English texts" >&2; printf "%s\t%s\n" "$1" "$t"; }
 { wptx heading F_WIFI; wptx status_wifi WP_ST_WIFI; wptx status_wired WP_ST_WIRED; wptx status_none WP_ST_NONE; wptx list WP_LIST
   wptx refresh WP_REFRESH; wptx scanning WP_SCANNING; wptx nonefound WP_NONEFOUND; wptx choose WP_CHOOSE; wptx chosen WP_CHOSEN
   wptx password PASSWORD; wptx show WP_SHOW; wptx connect CONNECT; wptx close CLOSE; wptx current WP_CURRENT; wptx sec_psk WP_SEC_PSK
@@ -39,7 +39,7 @@ wpwait 'WPW=$(xdotool search --onlyvisible --name . 2>/dev/null | head -1); [ -n
 # Ufficio chosen with a password, then gone at the next search: chosen no more, so Connect joins nothing
 wpclick 236 230; wpclick 470 584; xdotool type --delay 20 altra-password
 touch $WPD/gone; wpclick 811 170; sleep 2; wpclick 805 667; sleep 1
-ok "Wi-Fi page: a network chosen that a new search no longer finds is chosen no more, so Connect does not join it" '[ ! -e $WPD/conn ]'
+ok "Wi-Fi page: a network chosen that a new search no longer finds is chosen no more, so Connect does not join it (the page ran: its window, two searches)" 'command -v xdotool >/dev/null && [ -e /tmp/.X11-unix/X38 ] && [ -n "$WPW" ] && kill -0 $WPP && [ "$(wc -l < $WPD/scans)" -ge 2 ] && [ ! -e $WPD/conn ]'
 # back again: Ufficio chosen, its password typed, Connect
 rm -f $WPD/gone; wpclick 811 170; sleep 2
 wpclick 236 230; wpclick 470 584; xdotool type --delay 20 parola-segreta; wpclick 805 667
