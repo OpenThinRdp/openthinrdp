@@ -223,7 +223,7 @@ rm -rf $HNB
 ok "a new device gets its name even when another setting is not valid, and the log says why" '[ $hn_saved = 0 ] && [ $hn_noset = 0 ] && [ $hn_ev = 0 ] && [ "$hn_set" = "set-hostname $MACN" ] &&
   [ "$hn_hosts" = 1 ] && [ $hn_why = 0 ] && [ $hn_own = 0 ]'
 # the fallback really renames: an invalid setting in the device file, save-config.sh refuses, the name is set anyway
-ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "SESSION_THRESHOLD=200\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] &&
+ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "WAKE_MAC=zz\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] &&
   [ -n "$R" ]'
 # --- secrets in the TPM (lib/secrets.sh, secrets.sh). A fake TPM: systemd-creds "seals" with base64 while
 # /tmp/faketpm exists (and gives back something else while /tmp/fakebad exists); systemd-analyze has-tpm2 answers

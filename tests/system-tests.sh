@@ -303,3 +303,15 @@ ok "release: check-release.sh checks ML-DSA with the pq_verify of the devices (s
   'grep -q "lib/signatures.sh" $CRS && grep -q "pq_verify \"\$1\" \"\$2\" \"\$KEYS/openthinrdp-release-mldsa.pem\"" $CRS && ! grep -qE "4412|3309|pkeyutl" $CRS'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
 [ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
+
+# the certificate authorities of the site in the system trust store: a copy that fails leaves the store as it was
+CAB=$(mktemp -d); CAD=/usr/local/share/ca-certificates/openthinrdp; mkdir -p $OTR_ETC/ca; rm -rf $CAD $CAD.new
+printf '#!/bin/sh\nexit 0\n' > $CAB/update-ca-certificates; chmod +x $CAB/update-ca-certificates
+echo A > $OTR_ETC/ca/zz-test-a.crt; ( PATH=$CAB:$PATH; ca_trust ); ca_first=$(cat $CAD/zz-test-a.crt 2>/dev/null)
+echo B > $OTR_ETC/ca/zz-test-b.crt; printf '#!/bin/sh\nexit 1\n' > $CAB/cp; chmod +x $CAB/cp
+( PATH=$CAB:$PATH; ca_trust ); ca_rc=$?; ca_list=$(ls $CAD); ca_new=$(ls -d $CAD.new 2>/dev/null)
+rm -f $CAB/cp; ( PATH=$CAB:$PATH; ca_trust ); ca_list2=$(ls $CAD | tr '\n' ' ')
+rm -f $OTR_ETC/ca/zz-test-a.crt $OTR_ETC/ca/zz-test-b.crt; ( PATH=$CAB:$PATH; ca_trust ); ca_list3=$(ls $CAD 2>/dev/null)
+rm -rf $CAB $CAD $CAD.new
+ok "certificate authorities: a copy that fails leaves the trust store as it was (and no folder behind); once it works the new set is in; no files at all is an empty set" '[ "$ca_first" = A ] && [ $ca_rc = 1 ] && [ "$ca_list" = zz-test-a.crt ] && [ -z "$ca_new" ] &&
+  [ "$ca_list2" = "zz-test-a.crt zz-test-b.crt " ] && [ -z "$ca_list3" ]'

@@ -51,7 +51,10 @@ ok "Wi-Fi on with SSID and password accepted (no adapter needed)" 'check x "$(pr
 # a network set without its key could never be joined: refused, the password is asked for. A Wi-Fi that was on and
 # whose key is lost later (TPM) is saved with the rest by the settings dialog (--heal): see the tests below
 ok "Wi-Fi set now without a key: refused" '! check x "$(printf "WIFI=on\nWIFI_SSID=Office")"'
-ok "threshold out of range refused" '! check x "SESSION_THRESHOLD=200"'
+printf '#!/bin/bash\nexit 1\n' > $OTR/apply.sh; printf "TITLE=apply-fails\n" > "$T"; ap_out=$($OTR/save-config.sh "$T" 2>&1); ap_rc=$?
+printf '#!/bin/bash\nexit 0\n' > $OTR/apply.sh; sed -i '/^TITLE=/d' $OTR_CONF
+ok "save: apply.sh failing does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $(. $OTR/lib/common.sh; otr_lang; echo "$L_BAD_APPLY")" ] && grep -q "saved, but not all of them are in use yet: apply.sh failed" $OTR_EVENTS'
+ok "SESSION_THRESHOLD is no longer a setting: a value of it is not checked" 'check x "SESSION_THRESHOLD=200"'
 ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
 ok "bad USB id refused" '! check x "USB_REDIRECT=1eaf:00x9"'

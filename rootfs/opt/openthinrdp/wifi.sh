@@ -56,8 +56,8 @@ case "$1" in
     if otr_from_kiosk; then otr_pin_check "$PIN" || { echo "result pin"; exit 0; }; fi
     # the same rules as the settings (save-config.sh): a name of 1-32 bytes, a password of 8-63 bytes, or the 64 hex
     # digits of a key already computed (some administrators paste those)
-    if [ -z "$SSID" ] || [ $(otr_bytes "$SSID") -gt 32 ]; then echo "result invalid"; exit 0; fi
-    if ! [[ $PSK =~ ^[0-9a-fA-F]{64}$ ]] && { [ $(otr_bytes "$PSK") -lt 8 ] || [ $(otr_bytes "$PSK") -gt 63 ]; }; then echo "result invalid"; exit 0; fi
+    if [ -z "$SSID" ] || [ "$(otr_bytes "$SSID")" -gt 32 ]; then echo "result invalid"; exit 0; fi
+    if ! [[ $PSK =~ ^[0-9a-fA-F]{64}$ ]] && { [ "$(otr_bytes "$PSK")" -lt 8 ] || [ "$(otr_bytes "$PSK")" -gt 63 ]; }; then echo "result invalid"; exit 0; fi
     exec 9>/run/openthinrdp-wifi.lock; flock -n 9 || { echo "result busy"; exit 0; }
     # the settings this will save, checked BEFORE the Wi-Fi of now is stopped: a save refused after the try would leave the
     # device without Wi-Fi at every attempt

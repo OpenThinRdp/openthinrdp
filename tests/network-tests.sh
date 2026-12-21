@@ -587,8 +587,9 @@ ok "802.1X off: the supplicants stopped, the status says off" '! pgrep -f "dot1x
   # SESSION_THRESHOLD: not on the screen any more (a session is open when its desktop shows), never read back
   thr=keep; settings_read "SESSION_THRESHOLD=30"; echo "$thr" > /tmp/spec.thr
 )
-ok "settings screen: no SESSION_THRESHOLD on it, nor in what the dialog saves (it stays valid in the files)" '! grep -q SESSION_THRESHOLD /tmp/spec /tmp/spec.wg && [ "$(cat /tmp/spec.thr)" = keep ] &&
-  ! sed -n "/^settings_dialog(){/,/^}/p" $KSH | grep -q SESSION_THRESHOLD && grep -q "^SESSION_THRESHOLD" $OTR/settings.schema'
+ok "settings screen: no SESSION_THRESHOLD on it, nor in what the dialog saves; a value of it in a file is ignored, not checked" '! grep -q SESSION_THRESHOLD /tmp/spec /tmp/spec.wg && [ "$(cat /tmp/spec.thr)" = keep ] &&
+  ! sed -n "/^settings_dialog(){/,/^}/p" $KSH | grep -q SESSION_THRESHOLD && ! grep -q "SESSION_THRESHOLD" $OTR/settings.schema $OTR/defaults.conf &&
+  printf "SESSION_THRESHOLD=999\n" > "$T" && $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
 ok "settings screen: an 802.1X section with the state, the method, the identity, an empty password field" 'grep -qP "^S\t802.1X$" /tmp/spec &&
   grep -qP "^F\tDOT1X_STATE\tro\t[^\t]+\teth0: authenticated \(EAP-TLS\)\t" /tmp/spec &&
   grep -qP "^F\tDOT1X\tchoice\t[^\t]+\ttls\toff=Off\|peap=PEAP \(user and password\)\|tls=EAP-TLS \(certificate\)\t" /tmp/spec &&
