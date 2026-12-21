@@ -11,6 +11,11 @@
 #                       device the installer read the image from; the settings partition of that stick, when there is
 #                       one, read-only, and what the live system kept goes onto the disk. Before this an
 #                       installation from a stick set up live started as a new device: every question again.
+# What the stick keeps (its ext4 is not encrypted, whoever has the stick reads it): the settings, the site, the secrets
+# sealed by the TPM (they open only in this device). Not the secrets that are plain files (the folder password, the
+# Wi-Fi key, the 802.1X and VPN secrets, the SSH host keys; lib/secrets.sh): the copy of the first start leaves them out,
+# and a device without a TPM (or with TPM_SECRETS=off) enters them again. What the live system writes later goes through
+# the overlay as it is: for secrets on a stick, TPM_SECRETS=on with a TPM is the way.
 #   persist.sh import-dir DIR   the same from the upper folder of a settings partition already mounted (rw/; the tests)
 . /opt/openthinrdp/lib/common.sh
 ST=/run/openthinrdp-persist
@@ -58,12 +63,23 @@ import_dir(){ local src=$1 r=${IMP_ROOT:-} f n=0 w=0 same=0 what; local -a paths
       var/lib/openthinrdp/pin-fails|var/lib/openthinrdp/device.id|*.lock|*.new|etc/openthinrdp/build.env) continue ;;
     esac
     if [ -c "$f" ] && [ ! -L "$f" ]; then
-      [ "$(stat -c %t%T "$f" 2>/dev/null)" = 00 ] && rm -rf "$r/$f" 2>/dev/null && w=$((w + 1)); continue
+      [ "$(stat -c %t%T "$f" 2>/dev/null)" = 00 ] && rm -rf "${r:-}/${f:?}" 2>/dev/null && w=$((w + 1)); continue
     fi
     if [ -d "$f" ] && [ ! -L "$f" ]; then
       mkdir -p "$r/$f" && chmod --reference="$f" "$r/$f" && chown --reference="$f" "$r/$f"; continue
     fi
-    [ -f "$f" ] || [ -L "$f" ] || continue
+    # regular files only: a link on a stick prepared elsewhere could point at a file of this system. (The secrets that
+    # are links to their copy in memory are made again at the start: secrets.sh)
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    case "$f" in
+      etc/openthinrdp/openthinrdp.conf)
+        # a stick of another machine holds a file nobody checked: the same rules as the settings dialog (save-config.sh)
+        [ $same = 1 ] || "$OTR/save-config.sh" "$f" --print >/dev/null 2>&1 || { ev "installation: the settings of the live stick are not valid, not taken"; continue; } ;;
+      etc/openthinrdp/authorized_keys)
+        # only well-formed public key lines, as the manager's folder gets them (report.sh)
+        mkdir -p "$r/${f%/*}" && tr -d '\r' < "$f" | grep -E '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh.com) [A-Za-z0-9+/=]+( .*)?$' > "$r/$f.new" && [ -s "$r/$f.new" ] &&
+          install -m 644 "$r/$f.new" "$r/$f" && n=$((n + 1)); rm -f "$r/$f.new"; continue ;;
+    esac
     mkdir -p "$r/${f%/*}" && cp -a --remove-destination "$f" "$r/$f" && n=$((n + 1))
   done < <(find "${paths[@]}" -print0 2>/dev/null)
   cd / || true
@@ -75,6 +91,12 @@ import_dir(){ local src=$1 r=${IMP_ROOT:-} f n=0 w=0 same=0 what; local -a paths
   fi
   [ $w -gt 0 ] && n="$n files, $w deleted there" || n="$n files"
   ev "installation: the settings of the live stick brought over ($n), $what"; }
+# seed_strip DIR: what the copy of the first start must not leave on the stick (an ext4 with no encryption): the secrets that
+# are plain files here (no TPM, or TPM_SECRETS=off; lib/secrets.sh). The ones in the TPM stay as they are kept (sealed, only
+# this TPM opens them).
+seed_strip(){ local f; . "$OTR/lib/secrets.sh"
+  for f in "${OTR_SECRET_FILES[@]}"; do rm -f "$1$f"; done
+  chmod 700 "$1"; }
 case "${1:-}" in
   import)
     dev=${2:-}; [ -b "$dev" ] || exit 0
@@ -97,6 +119,7 @@ case "${1:-}" in
     for f in /etc/openthinrdp /var/lib/openthinrdp /etc/wpa_supplicant /etc/hostname /etc/hosts /etc/timezone /etc/localtime /etc/ssh/ssh_host_* /var/lib/bluetooth /var/log/openthinrdp/selftest.md; do
       [ -e "$f" ] && cp -a --parents "$f" "$m/rw/" 2>/dev/null
     done
+    seed_strip "$m/rw"
     sync; umount "$m"; rmdir "$m"; exit 0 ;;
 esac
 [ -d /run/live/medium ] && ! otr_installed || exit 0

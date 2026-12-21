@@ -31,7 +31,7 @@ fi
 want=""
 for d in "${cards[@]}"; do
   # a network interface of its own, or of the bus core under it (b43 on bcma): a free driver runs it
-  compgen -G "$d/net/*" >/dev/null || compgen -G "$d/*/net/*" >/dev/null && continue
+  { compgen -G "$d/net/*" >/dev/null || compgen -G "$d/*/net/*" >/dev/null; } && continue
   m=$(cat "$d/modalias" 2>/dev/null); [ -n "$m" ] || continue
   while IFS= read -r a; do
     # shellcheck disable=SC2053  # the alias is a pattern

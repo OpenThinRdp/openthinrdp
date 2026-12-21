@@ -319,3 +319,61 @@ ok "certificate authorities: a copy that fails leaves the trust store as it was 
 printf '\xef\xbb\xbfWIFI_SSID=Office\r\nTITLE=x\r\n' > $OTR_LIB/central-zz1.conf; printf '\xef\xbb\xbfWIFI_SSID_2=Other\r\n' > $OTR_LIB/central-zz2.conf
 cc_out=$(central_conf); rm -f $OTR_LIB/central-zz1.conf $OTR_LIB/central-zz2.conf
 ok "central_conf: the central files as one text without CR and without the UTF-8 mark of any of them" '[ "$(grep -cx "WIFI_SSID=Office" <<< "$cc_out")" = 1 ] && grep -qx "WIFI_SSID_2=Other" <<< "$cc_out" && ! grep -q $(printf "\r") <<< "$cc_out"'
+# the package policy names FreeRDP's packages as they are called (Debian: freerdp3-x11, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3)
+ok "security updates: the blacklist covers freerdp, libfreerdp, libwinpr and winpr, matched from the start of the name" '( for p in freerdp libfreerdp libwinpr winpr; do grep -q "^ *\"^$p\";" /src/rootfs/etc/apt/apt.conf.d/52openthinrdp-security || exit 1; done )'
+# --- the checks that guard the system, each with the stand-ins of the commands it calls: the check fails the run when its guard is taken out
+G=/tmp/guards; rm -rf $G; mkdir -p $G/bin
+cat > $G/bin/apt-get <<'EOS'
+#!/bin/bash
+if [ "$1" = -s ]; then   # the simulation
+  [ -f /tmp/guards/simfail ] && { echo "E: the simulation failed" >&2; exit 100; }
+  cat /tmp/guards/sim 2>/dev/null; exit 0
+fi
+echo "$*" >> /tmp/guards/real.log
+EOS
+printf '#!/bin/bash\necho "ii "\n' > $G/bin/dpkg-query
+printf '#!/bin/bash\nprintf "Size: 1048576000\\nInstalled-Size: 100000\\n"\n' > $G/bin/apt-cache
+cat > $G/bin/df <<'EOS'
+#!/bin/bash
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 1000 1 %s 1 /\n' "$(cat /tmp/guards/avail)"
+EOS
+cat > $G/bin/ethtool <<'EOS'
+#!/bin/bash
+[ "$1" = -s ] && { echo "$*" >> /tmp/guards/ethtool.log; exit 0; }
+case "$1" in eth9) echo "Supports Wake-on: pumbg" ;; eth8) echo "Supports Wake-on: d" ;; esac
+EOS
+chmod +x $G/bin/*
+ok "apt_purge_only: apt's simulation failing stops the removal (nothing is purged on a failed check); another package taken stops it; a clean one removes" '( export PATH=$G/bin:$PATH; . $OTR/lib/apt.sh
+  : > $G/real.log; touch $G/simfail; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"apt simulation failed"* ]] && [ ! -s $G/real.log ] || exit 1
+  rm -f $G/simfail; printf "Purg foo [1] ()\nPurg bar [1] ()\n" > $G/sim; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"would take bar"* ]] && [ ! -s $G/real.log ] || exit 1
+  printf "Purg foo [1] ()\n" > $G/sim; apt_purge_only "" foo; [ $? = 0 ] && grep -q "purge -y -q foo" $G/real.log )'
+ok "security-updates.sh room: no room on the disk for the updates = the run is refused (exit 1) and the event written once; room = exit 0" '( export PATH=$G/bin:$PATH; printf "Inst foo [1] (2 Debian-Security)\n" > $G/sim
+  echo 1000 > $G/avail; : > $OTR_EVENTS; rm -f /run/openthinrdp-security-room; $OTR/security-updates.sh room; [ $? = 1 ] || exit 1; $OTR/security-updates.sh room; [ $? = 1 ] || exit 1
+  [ "$(grep -c "Debian security updates wait" $OTR_EVENTS)" = 1 ] || exit 1
+  echo 99999999 > $G/avail; $OTR/security-updates.sh room; r=$?; rm -f /run/openthinrdp-security-room; exit $r )'
+ok "wol.sh: Wake-on-LAN is switched on for a wired adapter with a device behind it that supports it, nothing else" '( export PATH=$G/bin:$PATH; N=$G/net; mkdir -p $N/eth9/device $N/eth8/device $N/eth7; : > $G/ethtool.log
+  NETSYS=$N $OTR/wol.sh > $G/wol.out; grep -qx "eth9: wake-on-lan on" $G/wol.out && [ "$(cat $G/ethtool.log)" = "-s eth9 wol g" ] )'
+cat > $G/rdp-listen.py <<'EOS'
+import socket, sys, time
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.5", 3389)); s.listen(5); open("/tmp/guards/listening", "w").close()
+time.sleep(30)
+EOS
+ok "rdp_scan: the computers of the /24 that answer on port 3389 are listed (by address when no name leads back to it), the others not" '( . $OTR/lib/netif.sh; ipv4(){ echo 127.0.0.1; }; rm -f $G/listening; python3 $G/rdp-listen.py & P=$!
+  for _ in $(seq 20); do [ -f $G/listening ] && break; sleep 0.25; done; o=$(rdp_scan); kill $P 2>/dev/null; [ "$o" = 127.0.0.5 ] )'
+cat > $G/bin/dpkg-query.wl <<'EOS'
+#!/bin/bash
+case "$*" in
+  *Package*) n=$(cat /tmp/guards/pk.n 2>/dev/null || echo 0); echo $((n + 1)) > /tmp/guards/pk.n; echo a; [ "$n" -ge 1 ] && echo newpkg ;;
+  *Status-Abbrev*) echo "ii " ;;
+  *Version*) echo 1.0-1 ;;
+esac
+EOS
+printf '#!/bin/bash\n[ "$1" = status ] && echo "broadcom-sta, 1.0, 9.9-test, x86_64: installed"\nexit 0\n' > $G/bin/dkms; printf '#!/bin/bash\nexit 0\n' > $G/bin/depmod; chmod +x $G/bin/dkms $G/bin/depmod $G/bin/dpkg-query.wl
+wlrun(){ rm -rf /usr/lib/modules/9.9-test; mkdir -p /usr/lib/modules/9.9-test/updates; echo wl > /usr/lib/modules/9.9-test/updates/wl.ko; : > $G/real.log; rm -f $G/pk.n; printf '%s' "$1" > $G/sim
+  ( export PATH=$G/bin:$PATH; mkdir -p $G/b2; cp $G/bin/dpkg-query.wl $G/b2/dpkg-query; cp $G/bin/apt-get $G/bin/apt-cache $G/bin/dkms $G/bin/depmod $G/b2/; PATH=$G/b2:$PATH $OTR/wl-build.sh 9.9-test > $G/wl.out 2>&1 ); echo $? > $G/wl.rc; rm -rf /usr/lib/modules/9.9-test; }
+wlrun $'Purg newpkg [1] ()\nPurg other [1] ()\n'; cp $G/real.log $G/wl-refused.log; cp $G/wl.out $G/wl-refused.out
+wlrun $'Purg newpkg [1] ()\n'; cp $G/real.log $G/wl-clean.log
+ok "wl-build.sh: the packages the build added are purged only with nothing else apt would take with them (checked first in its simulation); another package taken leaves them and says so" '! grep -q purge $G/wl-refused.log && grep -q "the packages the build added stayed: apt would take other" $G/wl-refused.out && grep -q "purge -y -q newpkg" $G/wl-clean.log'
+ok "wl-build.sh: a kernel name that is not one folder name is refused" '! $OTR/wl-build.sh "6.1/../.." >/dev/null 2>&1 && [ "$($OTR/wl-build.sh "6.1/../.." 2>&1 | tail -1)" = "usage: wl-build.sh new | KERNEL" ]'
+ok "sudoers: every command of the kiosk is listed with its arguments (\"\" = none, a word, or * checked by the script), none bare" '[ -z "$(grep "^kiosk ALL" /src/rootfs/etc/sudoers.d/openthinrdp | sed "s/^[^:]*: //" | tr "," "\n" | sed "s/^ *//" | grep -E "^[^ ]+$")" ]'

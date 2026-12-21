@@ -281,9 +281,14 @@ rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bi
 ok "usb-hold: only VID:PID ids are accepted" '! $OTR/usb-hold.sh hold "abcd:1234" "1-1;reboot" 2>/dev/null && ! $OTR/usb-hold.sh hold ../x 2>/dev/null'
 ok "usb-hold: a held entry that is not a hub port is never written" 'mkdir -p /tmp/x-port1; echo 1 > /tmp/x-port1/disable; printf "%s\n" /sys/devices/../../tmp/x-port1 /tmp/x-port1 > /run/openthinrdp-usb-held; $OTR/usb-hold.sh release &&
   [ "$(cat /tmp/x-port1/disable)" = 1 ] && [ ! -e /run/openthinrdp-usb-held ]'
-ok "usb-hold: the kiosk may run it through sudo" 'grep -q "/opt/openthinrdp/usb-hold.sh" /etc/sudoers.d/openthinrdp'
+ok "usb-hold: the kiosk may run it through sudo, with hold or release only" 'grep -qE "/opt/openthinrdp/usb-hold.sh hold \*, /opt/openthinrdp/usb-hold.sh release," /etc/sudoers.d/openthinrdp'
+ok "usb-hold: a keyboard or mouse (HID boot protocol) is never switched off, whatever ids are asked; another device is" 'U=/tmp/uh-sys; rm -rf $U; for n in 1-1 1-2; do mkdir -p $U/$n/port-$n $U/$n/$n:1.0; echo 0 > $U/$n/port-$n/disable; ln -s $U/$n/port-$n $U/$n/port; echo 00 > $U/$n/bDeviceClass; done
+  echo 1111 > $U/1-1/idVendor; echo aaaa > $U/1-1/idProduct; echo 03 > $U/1-1/1-1:1.0/bInterfaceClass; echo 01 > $U/1-1/1-1:1.0/bInterfaceProtocol
+  echo 2222 > $U/1-2/idVendor; echo bbbb > $U/1-2/idProduct; echo 08 > $U/1-2/1-2:1.0/bInterfaceClass
+  USB_SYS=$U $OTR/usb-hold.sh hold 1111:aaaa 2222:bbbb; r=$?; k=$(cat $U/1-1/port-1-1/disable); o=$(cat $U/1-2/port-1-2/disable); rm -rf $U /run/openthinrdp-usb-held
+  [ $r = 0 ] && [ "$k" = 0 ] && [ "$o" = 1 ]'
 ok "USB corner: started with the desktop of the session, stopped with it; the removal through sudo" 'grep -q "usb_corner >/dev/null 2>&1 & ucp=\$!" $OTR/lib/kiosk-session.sh &&
-  grep -q "kill \"\$ucp\"" $OTR/lib/kiosk-session.sh && grep -q "^\. /opt/openthinrdp/lib/kiosk-usb.sh" $OTR/kiosk.sh && grep -qF "/opt/openthinrdp/usb-eject.sh," /etc/sudoers.d/openthinrdp &&
+  grep -q "kill \"\$ucp\"" $OTR/lib/kiosk-session.sh && grep -q "^\. /opt/openthinrdp/lib/kiosk-usb.sh" $OTR/kiosk.sh && grep -qF "/opt/openthinrdp/usb-eject.sh \"\"," /etc/sudoers.d/openthinrdp &&
   grep -q "sudo -n \"\$OTR/usb-eject.sh\"" $OTR/lib/kiosk-usb.sh'
 
 # the address of the device comes from the default route when its main adapter has none
@@ -326,7 +331,7 @@ ok "wifi-broadcom.sh: the card given to wl remembered, a start on a kernel witho
   [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ] && grep -q secure_boot $OTR/selftest.sh &&
   ! grep -q SecureBoot- $OTR/selftest.sh $OTR/wifi-broadcom.sh'
 ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again; built again for each kernel of the security updates" 'grep -qx "bash \$OTR/wl-build.sh \"\$K\".*" /src/image/lb/hook.chroot &&
-  grep -q "apt_install \"linux-headers-\$k\" broadcom-sta-dkms" $OTR/wl-build.sh && grep -qF "apt_purge \$(comm -13 <(echo \"\$before\") <(dpkg-query" $OTR/wl-build.sh &&
+  grep -q "apt_install \"linux-headers-\$k\" broadcom-sta-dkms" $OTR/wl-build.sh && grep -qF "apt_purge_only \"\" \$(comm -13 <(echo \"\$before\") <(dpkg-query" $OTR/wl-build.sh &&
   grep -q "firmware-ti-connectivity" /src/image/lb/hook.chroot &&
   grep -qx "ExecStopPost=-/opt/openthinrdp/wl-build.sh new" /src/rootfs/etc/systemd/system/apt-daily-upgrade.service.d/openthinrdp.conf &&
   grep -q "^\$OTR/wl-build.sh new" /src/management/publish/install.sh && [ "$($OTR/wl-build.sh; echo $?)" != 0 ]'

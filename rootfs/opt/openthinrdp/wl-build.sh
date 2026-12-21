@@ -19,7 +19,7 @@ wl_has(){ compgen -G "/usr/lib/modules/$1/extra/wl.ko*" >/dev/null; }
 
 # wl_build KERNEL: built and in place (0), or not (1, and why on the last line of the output)
 wl_build(){
-  local k=$1 v wl t before why=""
+  local k=$1 v wl t before gone why=""
   t=$(mktemp -d) || return 1
   before=$(dpkg-query -W -f '${Package}\n' | sort)
   if apt_install "linux-headers-$k" broadcom-sta-dkms; then
@@ -31,8 +31,9 @@ wl_build(){
     else cp "$wl" "$t/" || why="the module could not be copied"; fi
   else why="the kernel headers or broadcom-sta-dkms could not be installed"; fi
   # what the build added goes away again (its module too, from where DKMS put it); the copy takes its place
+  # (apt_purge_only: nothing else goes with them; when apt would take another package the added ones stay, and it is said)
   # shellcheck disable=SC2046  # one package name per word
-  apt_purge $(comm -13 <(echo "$before") <(dpkg-query -W -f '${Package}\n' | sort)) >/dev/null 2>&1
+  gone=$(apt_purge_only "" $(comm -13 <(echo "$before") <(dpkg-query -W -f '${Package}\n' | sort))) || echo "the packages the build added stayed: $gone" >&2
   if [ -z "$why" ]; then
     wl=$(ls "$t"/wl.ko*)
     install -D -m 644 "$wl" "/usr/lib/modules/$k/extra/${wl##*/}" && depmod -a "$k" || why="the module could not be put in place"
@@ -59,6 +60,8 @@ case "${1:-}" in
       else ev "Wi-Fi: Broadcom's driver (wl) not built for the kernel $k: $why; tried again after the next Debian updates"; fi
     done ;;
   [0-9]*)
+    # a kernel version only, as a name of one folder of /usr/lib/modules
+    [[ $1 =~ ^[0-9][0-9A-Za-z._+-]*$ ]] || { echo "usage: wl-build.sh new | KERNEL"; exit 2; }
     [ -d "/usr/lib/modules/$1" ] || { echo "wl-build.sh: no kernel $1"; exit 1; }
     wl_build "$1" ;;
   *) echo "usage: wl-build.sh new | KERNEL"; exit 2 ;;

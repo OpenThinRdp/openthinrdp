@@ -78,7 +78,8 @@ SRC
   sed -i 's/^deb cdrom/# deb cdrom/' /etc/apt/sources.list 2>/dev/null
 fi
 # package lists never downloaded (offline install): fetch them once, in the background
-[ -z "$(ls /var/lib/apt/lists/ 2>/dev/null | grep -v -e lock -e partial -e auxfiles)" ] && { (sleep 60; apt_update now) & }
+have_lists=0; for f in /var/lib/apt/lists/*; do case ${f##*/} in *lock*|*partial*|*auxfiles*) ;; *) have_lists=1 ;; esac; done
+[ $have_lists = 0 ] && { ( sleep 60; apt_update now && ev "package lists fetched in the background" || ev "package lists could not be fetched in the background (no mirror?), tried again at the next update" ) & }
 
 # --- once, on a PC installed from the ISO only (not on the live image). A Raspberry Pi has no GRUB: its image is
 # built with the silent command line (/etc/default/raspi-extra-cmdline) and keeps Debian's initramfs (MODULES=most:
@@ -99,7 +100,8 @@ if [ -f /etc/default/grub ] && [ -d /boot/grub ]; then
       wifi_mod "$m" && continue
       grep -qx "$m" /etc/initramfs-tools/modules || echo "$m" >> /etc/initramfs-tools/modules
     done
-    flock -w 900 /run/openthinrdp-initramfs.lock update-initramfs -u >/dev/null 2>&1 && touch "$OTR_LIB/.initramfs-dep"
+    if flock -w 900 /run/openthinrdp-initramfs.lock update-initramfs -u >/dev/null 2>&1; then touch "$OTR_LIB/.initramfs-dep"
+    else ev "initramfs for this machine not built (another update held the lock, or update-initramfs failed): tried again at the next start"; fi
   fi
 fi
 

@@ -97,12 +97,12 @@ usb_cam_sigv(){ local _ucx _ucd _uci _ucs=""; local -A _ucseen=()
   printf -v "$1" '%s' "$_ucs"; }
 # The speaker and the microphone the session uses now: the defaults of PipeWire, by the names it gives them
 # ("speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB"); none when PipeWire does not answer
-audio_defaults(){ local k d s=""
+audio_defaults(){ local k d res=""
   for k in SINK SOURCE; do
     d=$(timeout 3 wpctl inspect "@DEFAULT_AUDIO_$k@" 2>/dev/null | sed -n 's/^[ *]*node.description = "\(.*\)"$/\1/p' | head -1)
-    s+="${s:+, }$([ $k = SINK ] && echo speaker || echo microphone) ${d:-none}"
+    res+="${res:+, }$([ $k = SINK ] && echo speaker || echo microphone) ${d:-none}"
   done
-  printf '%s' "$s"; }
+  printf '%s' "$res"; }
 # the device node of a USB device (its sysfs folder) into VAR: /dev/bus/usb/BBB/DDD
 usb_node(){ local _unb="" _unn=""; { read -r _unb < "$2/busnum"; read -r _unn < "$2/devnum"; } 2>/dev/null
   [[ $_unb =~ ^[0-9]+$ && $_unn =~ ^[0-9]+$ ]] || return 1; printf -v "$1" '/dev/bus/usb/%03d/%03d' "$((10#$_unb))" "$((10#$_unn))"; }
@@ -120,7 +120,7 @@ usb_reclaim(){ local f=$1 cam=$2 d i c ifs id n p r done=0; local -a seen=()
     for i in "$d"/*:*; do
       c=""; { read -r c < "$i/bInterfaceClass"; } 2>/dev/null || continue
       case "$c" in 01) ;; 0e) [ "$cam" = 1 ] || continue ;; *) continue ;; esac
-      if [ ! -e "$i/driver" ] || [ "$i/driver" -ef /sys/bus/usb/drivers/usbfs ]; then n=""; { read -r n < "$i/bInterfaceNumber"; } 2>/dev/null; ifs+=" $n"; fi
+      if [ ! -e "$i/driver" ] || [ "$i/driver" -ef "${USB_DRIVERS:-/sys/bus/usb/drivers}/usbfs" ]; then n=""; { read -r n < "$i/bInterfaceNumber"; } 2>/dev/null; ifs+=" $n"; fi
     done
     [ -n "$ifs" ] || continue
     usb_idv id "$d"; [[ " ${seen[*]} " == *" $id "* ]] && continue

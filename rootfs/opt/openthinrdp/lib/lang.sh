@@ -105,7 +105,7 @@ otr_keyboard(){ local k; k=$(cfg KEYBOARD); [ -n "$k" ] && { echo "$k"; return; 
 # the keyboards offered on the screens (settings, first start): "code<TAB>name", the name in its own language
 otr_kbds(){ printf '%s\t%s\n' us "English (US)" gb "English (UK)" it Italiano de Deutsch fr Français es Español \
   pt Português br "Português (Brasil)" ch "Schweiz / Suisse" be "Belgique / België" nl Nederlands dk Dansk se Svenska \
-  no Norsk fi Suomi pl Polski cz Čeština hu Magyar tr Türkçe latam "Español (Latinoamérica)"; }
+  no Norsk "fi" Suomi pl Polski cz Čeština hu Magyar tr Türkçe latam "Español (Latinoamérica)"; }
 # The question of the language and the keyboard at the first start is open (kiosk.sh region_question; save-config.sh
 # takes its answer without the PIN): a new device (no broker, no kind of setup chosen) without a management folder,
 # whose language neither the device nor its site file set

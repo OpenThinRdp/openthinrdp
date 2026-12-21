@@ -5,10 +5,10 @@ FWR=$OTR/firewall.nft
 nft -f $FWR 2>/tmp/fw.err; r=$?
 ok "firewall: the rules load (the container needs --cap-add NET_ADMIN: $(head -c 200 /tmp/fw.err))" '[ $r = 0 ]'
 nft -f $FWR 2>>/tmp/fw.err; r=$?
-ok "firewall: loaded again (an update) the table is made again, not added twice" '[ $r = 0 ] && [ "$(nft list tables | grep -c "inet openthinrdp")" = 1 ] && [ "$(nft list chain inet openthinrdp input | grep -c "tcp dport 22 accept")" = 1 ]'
+ok "firewall: loaded again (an update) the table is made again, not added twice" '[ $r = 0 ] && [ "$(nft list tables | grep -c "inet openthinrdp")" = 1 ] && [ "$(nft list chain inet openthinrdp input | grep -c "tcp dport 22 ct state new limit rate 30/minute burst 20 packets accept")" = 1 ]'
 FL=$(nft list table inet openthinrdp 2>/dev/null)
 ok "firewall: in, nothing but SSH, ping, the network's own messages and the answers; nothing forwarded" 'echo "$FL" | grep -q "hook input priority filter; policy drop;" &&
-  echo "$FL" | grep -q "hook forward priority filter; policy drop;" && echo "$FL" | grep -q "ct state established,related accept" && [ "$(echo "$FL" | grep -cE "dport [0-9]+ accept")" = 4 ] &&
+  echo "$FL" | grep -q "hook forward priority filter; policy drop;" && echo "$FL" | grep -q "ct state established,related accept" && [ "$(echo "$FL" | grep -cE "dport [0-9]+ accept")" = 3 ] && echo "$FL" | grep -q "tcp dport 22 ct state new limit rate" && ! echo "$FL" | grep -q "tcp dport 22 accept" &&
   echo "$FL" | grep -q "udp dport 68 accept" && ! echo "$FL" | grep -qE "dport (5900|6080) "'
 ok "firewall: the rules of others left alone (no flush of the whole ruleset)" '! grep -qE "^[[:space:]]*flush ruleset" $FWR && nft add table inet other && nft -f $FWR && nft list tables | grep -q "inet other" && nft delete table inet other'
 ok "firewall: the service loads this file before the network, reloads it, and its stop removes the table" 'U=/etc/systemd/system/openthinrdp-firewall.service &&

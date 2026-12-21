@@ -14,7 +14,8 @@ table inet openthinrdp {
     iif lo accept
     ct state established,related accept
     ct state invalid drop
-    tcp dport 22 accept
+    # SSH is the manager's way in: open, but new connections are limited (guessing, floods)
+    tcp dport 22 ct state new limit rate 30/minute burst 20 packets accept
     icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } accept
     # IPv6 needs ICMPv6 to work at all (neighbour discovery, router advertisements, packet too big)
     meta l4proto ipv6-icmp accept

@@ -13,6 +13,7 @@
 origin(){ echo "$1" | sed -E 's#^(https?://[^/]+).*#\1#'; }
 APP=0; [ "$(cfg WEB_BUTTON)" = app ] && [ -n "$(cfg WEB_URL)" ] && APP=1
 # the policy written first in a file of its own (mktemp), never a fixed name in /tmp the kiosk could have made first
+set -f   # the words of WEB_ALLOW as they are: no file name expansion in the loops below
 PJ=$(mktemp); trap 'rm -f "$PJ"' EXIT
 # put FILE: FILE.new in its place, only when it changed
 put(){
@@ -40,7 +41,7 @@ put(){
   "DeveloperToolsAvailability": 2,
   "DownloadRestrictions": 3,
   "ExtensionInstallBlocklist": ["*"],
-  "PasswordManagerEnabled": true,
+  "PasswordManagerEnabled": false,
   "DefaultBrowserSettingEnabled": false,
   "MetricsReportingEnabled": false,
   "PromotionalTabsEnabled": false,
@@ -88,7 +89,7 @@ F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"
   "OverrideFirstRunPage": "",
   "OverridePostUpdatePage": "",
   "ExtensionSettings": { "*": { "installation_mode": "blocked" } },
-  "PasswordManagerEnabled": true
+  "PasswordManagerEnabled": false
 } }
 J
 } > "$F.new"; put "$F"

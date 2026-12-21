@@ -31,7 +31,9 @@ case "$1" in
     # VNC authentication uses 8 characters at most
     PW=$(tr -dc 'A-HJ-NP-Za-km-z2-9' < /dev/urandom | head -c 8)
     rm -rf "$RD"; install -d -m 700 -o "$OTR_KIOSK_USER" "$RD"
-    runuser -u "$OTR_KIOSK_USER" -- x11vnc -storepasswd "$PW" "$PF" >/dev/null 2>&1 || { echo "ERROR=password"; exit 6; }
+    # the password goes into a file of the kiosk account (mode 600, in the folder above), read by x11vnc as -passwdfile: never
+    # on a command line, where "ps" would show it (x11vnc -storepasswd takes it as an argument)
+    ( umask 077; printf '%s\n' "$PW" > "$PF" ) && chown "$OTR_KIOSK_USER" "$PF" || { echo "ERROR=password"; exit 6; }
     # systemd cleans up after the unit whatever ends it (stop, the 2 hours, a crash): notice off, password gone, event
     systemd-run --unit=$U --collect -p RuntimeMaxSec=7200 -p ExecStopPost="$0 cleanup" "$0" run >/dev/null 2>&1
     for i in $(seq 1 40); do
@@ -45,6 +47,7 @@ case "$1" in
   run)
     touch "$ON"
     ev "remote screen: started by an administrator over SSH (stops by itself after 2 hours)"
+    # shellcheck disable=SC2046  # one process number per word
     stop_all(){ trap - TERM INT EXIT; kill $(jobs -p) 2>/dev/null; exit 0; }     # cleanup: ExecStopPost
     trap stop_all TERM INT EXIT
     # the notice and the blue frame around the screens (ui.py), again after the X session restarts (sign out of the
@@ -56,7 +59,7 @@ case "$1" in
     # as the kiosk account that owns the X session (as root the X server refuses its shared memory: BadAccess on
     # MIT-SHM, seen on the QEMU bench), and without root anyway. -forever: the viewer may reconnect; -shared: the
     # user keeps the mouse and keyboard
-    runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 x11vnc -localhost -rfbport 5900 -rfbauth "$PF" -forever -shared -noxdamage -quiet >/dev/null 2>&1 &
+    runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 x11vnc -localhost -rfbport 5900 -passwdfile "$PF" -forever -shared -noxdamage -quiet >/dev/null 2>&1 &
     XV=$!
     runuser -u "$OTR_KIOSK_USER" -- python3 "$OTR/vncbridge.py" 6080 5900 "$OTR/novnc" >/dev/null 2>&1 &
     BR=$!

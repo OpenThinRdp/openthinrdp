@@ -23,6 +23,8 @@ KU=$(id -u "$OTR_KIOSK_USER" 2>/dev/null || echo 1000); KG=$(id -g "$OTR_KIOSK_U
 SAFE=nosuid,nodev,noexec
 case "$TYPE" in
   vfat|exfat)  OPT="$SAFE,uid=$KU,gid=$KG,umask=022,utf8,flush" ;;
+  # NTFS is read by the kernel driver (ntfs3), a parser of a file system written by anyone: accepted, as sticks from
+  # Windows PCs are often NTFS; nosuid,nodev,noexec limit what a bad image can do with the files, not the parser
   ntfs|ntfs3)  TYPE=ntfs3; OPT="$SAFE,uid=$KU,gid=$KG,umask=022" ;;
   iso9660|udf) OPT="$SAFE,ro" ;;
   *)           ev "USB storage $1 ($TYPE, $LABEL) not mounted: only FAT, exFAT, NTFS and discs (ISO 9660, UDF)"; exit 0 ;;

@@ -377,7 +377,7 @@ ok "share test: the reason in words (no config folder, password, folder, name, s
   [ "$(st odd "MGMT_SHARE=//nas/otr")" = "$(printf "$(LT SHARE_TEST_OTHER)" "mount error(95): Operation not supported")" ] && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ]'
 ok "share test: the settings screen has its button, ui.py runs only the actions it knows, the kiosk may run it as root" 'grep -q "^  spec_act share-test \"\$L_TestBtn\" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN" $OTR/lib/kiosk-settings.sh &&
   grep -q "^ACTIONS = {.share-test.: \[.sudo., .-n., ./opt/openthinrdp/share-test.sh.\]}" $OTR/ui.py && grep -q "p\[1\] in ACTIONS" $OTR/ui.py &&
-  grep -q "/opt/openthinrdp/share-test.sh," /etc/sudoers.d/openthinrdp'
+  grep -qF "/opt/openthinrdp/share-test.sh \"\"," /etc/sudoers.d/openthinrdp'
 # the kiosk account (sudo) with a settings PIN: the saved password goes to no server without the PIN typed
 cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF; rm -f $STB/cred
 STN=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); STNC=$([ -e $STB/cred ] && echo sent || echo none)
