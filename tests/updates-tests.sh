@@ -261,7 +261,9 @@ ok "share, UPDATE_TO: its .mldsa taken away, refused" 'grep -q "^IGNORED: LATEST
 to ""; cp $PQ/project.pem $OTR_PQ_PROJECT; printf 'UPDATE_KEY=site\n' >> $OTR_CONF; pqclean; release 0.6.4 s@example.invalid /tmp/share/updates; pqs $PQ/project.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
 ok "share, UPDATE_KEY=site: a .mldsa of the project key is not enough" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status'
 sed -i '/^UPDATE_KEY=/d' $OTR_CONF; pqclean; $OTR/auto-update.sh check /tmp/share
-ok "share, UPDATE_KEY=any: OpenPGP of the site and ML-DSA of the project, each a key this device trusts: taken" 'grep -q "^found 0.6.4 (share)" $U/status'
+ok "share, UPDATE_KEY=any: OpenPGP of the site with the ML-DSA of the project (two keys that do not belong together): refused" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.4 ]'
+pqclean; pqs $PQ/site.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
+ok "share, UPDATE_KEY=any: OpenPGP and ML-DSA of the same signer (the site): taken" 'grep -q "^found 0.6.4 (share)" $U/status'
 # GitHub: the project post-quantum key in the image
 pqclean; release 0.7.0 p@example.invalid /tmp/otr-release; pqs $PQ/site.key /tmp/otr-release/LATEST.txt; gh
 ok "github: a .mldsa of the site key is not the project one: refused" 'grep -q "^IGNORED: LATEST.txt (github): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -e $OTR_LIB/pq-required.github ]'
