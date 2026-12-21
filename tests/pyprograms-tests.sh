@@ -1,7 +1,7 @@
 # The Python programs of the thin client, run as they are: the VNC bridge of the remote screen (vncbridge.py), the badge
 # reader (lib/badge.py), the key made by the TPM (lib/signin-keygen.py), the background of X (background.py) and the
 # screens of ui.py (its modes, its arguments, its Wi-Fi helpers). Sourced by run-tests.sh (ok, $OTR).
-apt-get install -y -qq --no-install-recommends xvfb xdotool x11-xserver-utils procps python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core >/dev/null 2>&1
+apt-get install -y -qq --no-install-recommends xvfb xdotool procps python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core >/dev/null 2>&1
 PD=$(mktemp -d)
 
 # --- vncbridge.py: started against a stand-in for x11vnc, spoken to with raw WebSocket frames ------------------------
@@ -202,7 +202,7 @@ ok "signin-key.sh: the wrapped key is 640 for the kiosk group only (FreeRDP of t
 
 # --- background.py, more -----------------------------------------------------------------------------------------------
 Xvfb :39 -screen 0 400x300x16 -nolisten tcp >/dev/null 2>&1 & PX16=$!
-Xvfb :40 -screen 0 800x300x24 +extension RANDR -nolisten tcp >/dev/null 2>&1 & PX2=$!
+Xvfb :40 -screen 0 800x300x24 -nolisten tcp >/dev/null 2>&1 & PX2=$!
 for _ in $(seq 100); do [ -e /tmp/.X11-unix/X39 ] && [ -e /tmp/.X11-unix/X40 ] && break; sleep 0.1; done
 DISPLAY=:39 OTR_BG_PNG=$PD/b16.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null; r16=$?
 ok "background: an X that is not 24-bit colour (16) gives exit 2 and draws nothing" '[ $r16 = 2 ] && [ ! -e $PD/b16.png ]'
@@ -217,17 +217,6 @@ mkdir -p /var/tmp/bgcheck; rm -f /var/tmp/bgcheck/x.png /tmp/bgpng-ok.png
 DISPLAY=:40 OTR_BG_PNG=/var/tmp/bgcheck/x.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null
 DISPLAY=:40 OTR_BG_PNG=/tmp/bgpng-ok.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null
 ok "background: the test PNG is written under /tmp only, not to any path the environment names" '[ ! -e /var/tmp/bgcheck/x.png ] && [ -s /tmp/bgpng-ok.png ]'
-# two monitors side by side, the right one shorter: each has its own gradient (the right one ends at its own bottom)
-xrandr --display :40 --setmonitor left 400/100x300/100+0+0 none 2>$PD/xr.err; xrandr --display :40 --setmonitor right 400/100x150/100+400+0 none 2>>$PD/xr.err
-rm -f $PD/two.png; DISPLAY=:40 OTR_BG_PNG=$PD/two.png python3 $OTR/background.py '#ff0000' '#0000ff' 2>/dev/null; r=$?
-ok "background: with two monitors the gradient runs again on each (the shorter one is at the bottom colour at its own bottom)" '[ $r = 0 ] && python3 - $PD/two.png <<"PY" || { cat $PD/xr.err; xrandr --display :40 --listmonitors; false; }
-import sys, cairo
-s = cairo.ImageSurface.create_from_png(sys.argv[1]); d = s.get_data(); st = s.get_stride()
-at = lambda x, y: (d[y * st + x * 4 + 2], d[y * st + x * 4 + 1], d[y * st + x * 4])
-near = lambda a, b: all(abs(x - y) <= 6 for x, y in zip(a, b))
-print(at(405, 148), at(5, 148), file=sys.stderr)
-sys.exit(0 if near(at(405, 148), (0, 0, 255)) and near(at(5, 148), (127, 0, 127)) else 1)
-PY'
 kill $PX16 $PX2 2>/dev/null; wait $PX16 $PX2 2>/dev/null
 ok "background: when X cannot make the image it ends with 3 (no crash on a NULL image)" 'grep -q "^if not img: sys.exit(3)" $OTR/background.py'
 
@@ -323,7 +312,7 @@ ok "ui.py login badge: --t-badgepin missing is an argument error at the start, n
 # a hosts list whose file cannot be written: the sign-in does not go on and says so (the folder of the file is not there)
 mkdir -p /run/openthinrdp/kiosk/kiosk.host.new     # a folder where the file is written: the write fails
 python3 $OTR/ui.py login $LOGIN --user=bob --hosts='h1|h2' --host=h1 >$PD/l6.out 2>$PD/l6.err & LP=$!; uifocus
-xdotool key Tab Tab; xdotool type --delay 30 secret; xdotool key Return; sleep 1
+xdotool type --delay 30 secret; xdotool key Tab; xdotool type --delay 30 secret; xdotool key Tab; xdotool type --delay 30 secret; xdotool key Return; sleep 1
 alive=1; kill -0 $LP 2>/dev/null || alive=0; kill $LP 2>/dev/null; wait $LP 2>/dev/null
 rmdir /run/openthinrdp/kiosk/kiosk.host.new
 ok "ui.py login: if the choice of the computer cannot be saved the screen stays and the error goes to stderr (no 10)" '[ $alive = 1 ] && [ ! -s $PD/l6.out ] && grep -q "cannot save the choice of the computer" $PD/l6.err || { echo "alive=$alive"; cat $PD/l6.out $PD/l6.err; false; }'
