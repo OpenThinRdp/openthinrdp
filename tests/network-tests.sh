@@ -134,7 +134,7 @@ ok "connect: the camera channel with its options, the bar and the close key when
   grep -qx "/floatbar:sticky:off,default:visible,show:fullscreen" /tmp/frdp.cam && grep -qx "/action-script:$OTR/rdp-action.sh" /tmp/frdp.cam && ! grep -q "^/drive:" /tmp/frdp.cam &&
   grep -qxF "/drive:hotplug,*" /tmp/frdp.local && ! grep -q "^/dvc:rdpecam" /tmp/frdp.local && ! grep -q "^/floatbar" /tmp/frdp.none && ! grep -q "^/action-script" /tmp/frdp.none &&
   grep -qxF "/drive:hotplug,*" /tmp/frdp.none && grep -qx -- "-toggle-fullscreen" /tmp/frdp.none'
-ok "connect: the arguments of FreeRDP through a pipe whatever their length (a value of 200000 characters arrives whole), no here-string" '! grep -q "3<<<" $KSH && grep -qx "/p:$(head -c 200000 /dev/zero | tr "\0" a)" /tmp/frdp.longpw'
+ok "connect: the arguments of FreeRDP through a pipe whatever their length (a value of 200000 characters arrives whole), no here-string" '! grep -q "3<<<" $KSH && grep -qxF "/p:$(head -c 200000 /dev/zero | tr "\0" a)" /tmp/frdp.longpw'
 ok "connect: speaker and microphone on the default of PipeWire, which a USB headset becomes when plugged in; named in the events" 'grep -qx "/microphone:sys:alsa" /tmp/frdp.snd &&
   grep -qx "/sound:sys:alsa" /tmp/frdp.snd && ! grep -q "dev:" /tmp/frdp.snd && grep -q "sound: speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB" /tmp/frdp.sndev &&
   grep -qx "/sound:sys:alsa" /tmp/frdp.none && grep -qx "/microphone:sys:alsa" /tmp/frdp.none'
@@ -672,5 +672,4 @@ cp /etc/nsswitch.conf /tmp/nsswitch.keep; sed -i 's/^hosts:.*/hosts: files/' /et
 ok "Kerberos: an address with no name stays" '[ "$(krb_host 10.9.9.9)" = 10.9.9.9 ]'
 cp /tmp/nsswitch.keep /etc/nsswitch.conf
 ok "Kerberos: an unknown name stays" '[ "$(krb_host nowhere.example.test)" = nowhere.example.test ]'
-# the names of this section leave with it (cat, not mv: /etc/hosts of a container is a mount)
-cat /tmp/hosts.keep > /etc/hosts; rm -f /tmp/hosts.keep
+# the broker names stay in /etc/hosts for the kiosk tests that follow; kiosk-tests.sh puts /etc/hosts back at its end

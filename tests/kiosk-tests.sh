@@ -555,3 +555,5 @@ ok "screen order: only the numbers 1 to 9 are used as an index, the badge ids go
   grep -q -- "-- \"\${idsa\[@\]}\"" $OTR/lib/kiosk-signin.sh'
 ok "texts of the footer, the address and the Wi-Fi signal come from the translation files of every language" '( for f in /src/translations/*.txt; do for k in HOST_FOOTER HOST_IP IP_SHOWN WIFI_SIGNAL; do grep -q "^$k = " $f || exit 1; done; done ) &&
   ! grep -q "·  IP" $OTR/kiosk.sh $OTR/lib/kiosk-connect.sh'
+# the names put in /etc/hosts by network-tests.sh go (cat, not mv: /etc/hosts of a container is a mount)
+[ -f /tmp/hosts.keep ] && { cat /tmp/hosts.keep > /etc/hosts; rm -f /tmp/hosts.keep; }
