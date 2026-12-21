@@ -66,7 +66,7 @@ ok "keyboard: the settings take it empty (it follows the language) or a layout, 
 # the keyboard block of apply.sh, run here (apply.sh is a no-op in the tests): /etc/default/keyboard is what the console
 # and every keyboard X adds later take (64-xorg-xkb.rules of xserver-xorg-core imports it into the device)
 KBD0=$(cat /etc/default/keyboard 2>/dev/null); cp $OTR_CONF /tmp/conf.kb
-kba(){ printf '%s\n' "$@" > $OTR_CONF; ( set +u; setupcon(){ :; }; eval "$(sed -n '/^ap_keyboard(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_keyboard ); sed -n 's/^XKBLAYOUT="\(.*\)"$/\1/p' /etc/default/keyboard; }
+kba(){ printf '%s\n' "$@" > $OTR_CONF; ( set +u; setupcon(){ :; }; eval "$(xsed -n '/^ap_keyboard(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_keyboard ); sed -n 's/^XKBLAYOUT="\(.*\)"$/\1/p' /etc/default/keyboard; }
 ok "keyboard: apply.sh writes the layout in use for the console and new keyboards (the language's, or the one set)" '[ "$(kba LANGUAGE=fr)" = fr ] && [ "$(kba LANGUAGE=fr KEYBOARD=ch)" = ch ] &&
   [ "$(kba LANGUAGE=nl)" = us ] && [ "$(kba LANGUAGE=de)" = de ]'
 if [ -n "$KBD0" ]; then printf '%s\n' "$KBD0" > /etc/default/keyboard; else rm -f /etc/default/keyboard; fi; cp /tmp/conf.kb $OTR_CONF
@@ -199,7 +199,7 @@ APM=$(mktemp); printf '%s\n' '/dev/sda1 /boot/efi vfat rw 0 0' '/dev/sda2 /media
 apm_run(){ rm -f /tmp/apm.calls /tmp/apm.asked; ( usb_of_block(){ echo "$1" >> /tmp/apm.asked; [ "$1" != sda2 ] && echo "usb-$1"; }
   usb_mount_here(){ [ "$1" != usb-sdd1 ]; }; usb_dev_id(){ echo "id-${1#/dev/}"; }; usb_redirected(){ [ "$1" = id-sdb1 ]; }
   systemd-mount(){ echo "$*" >> /tmp/apm.calls; }
-  eval "$(sed -n "/^    awk .\$1 ~ \"\^\/dev\/sd\" \&\& \$2 ~ \"\^\/media\/\"/,/^    done\$/p" /src/rootfs/opt/openthinrdp/apply.sh | sed "s#/proc/mounts#$APM#")" ); }
+  eval "$(xsed -n "/^    awk .\$1 ~ \"\^\/dev\/sd\" \&\& \$2 ~ \"\^\/media\/\"/,/^    done\$/p" /src/rootfs/opt/openthinrdp/apply.sh | sed "s#/proc/mounts#$APM#")" ); }
 apm_run
 ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi), the ones passed whole or no longer mountable here" '[ "$(sort /tmp/apm.asked | tr "\n" " ")" = "sda2 sdb1 sdc1 sdd1 " ] &&
   [ "$(sort /tmp/apm.calls | tr "\n" ",")" = "--umount /media/usbhold,--umount /media/usbnomount," ]'
@@ -463,7 +463,7 @@ BSS aa:bb:cc:dd:ee:04(on wlp2s0)
 	signal: -40.00 dBm
 	SSID: 
 	RSN:	 * Version: 1'
-WS=$(eval "$(sed -n '/^parse_scan(){/,/^}/p' $OTR/wifi.sh)"; printf '%s\n' "$SCAN" | parse_scan)
+WS=$(eval "$(xsed -n '/^parse_scan(){/,/^}/p' $OTR/wifi.sh)"; printf '%s\n' "$SCAN" | parse_scan)
 ok "wifi.sh: scan read right: strongest first, one line per name, psk/eap/open/wep, hidden names out" '[ "$(printf "%s\n" "$WS" | head -1)" = "$(printf "%s\t%s\t%s" -52 psk "Office Work")" ] &&
   [ $(printf "%s\n" "$WS" | grep -c "Office Work") -eq 1 ] && printf "%s\n" "$WS" | grep -q "eap	Office Corp" && printf "%s\n" "$WS" | grep -q "open	Guest" &&
   printf "%s\n" "$WS" | grep -q "wep	Old Router" && [ $(printf "%s\n" "$WS" | grep -c .) -eq 4 ]'
@@ -530,7 +530,7 @@ t_printf_texts(){ ( keys=$(grep -rhoE 'printf( -v [A-Za-z_]+)? "\$L_[A-Za-z0-9_]
 ok "texts used as a printf format: none starts with a dash, none prints an error, in all 7 languages" 't_printf_texts'
 # the diagnostics bundle: the secrets of a settings file removed, with blanks or export before the name, and the values
 # of a web address that look like one
-t_redact(){ ( eval "$(sed -n "/^redact(){/,/; }\$/p" $OTR/diag-bundle.sh)"
+t_redact(){ ( eval "$(xsed -n "/^redact(){/,/; }\$/p" $OTR/diag-bundle.sh)"
   o=$(printf '  export WIFI_PSK=abc123\nKIOSK_URL=https://x.example.test/p?token=tok99&a=1&Key=kk88\nTITLE=plain\n' | redact)
   ! grep -qE "abc123|tok99|kk88" <<< "$o" && grep -q "a=1" <<< "$o" && grep -q "TITLE=plain" <<< "$o" ); }
 ok "diagnostics bundle: a secret behind blanks, export or in a web address query is removed, the rest stays" 't_redact'
@@ -539,7 +539,7 @@ t_report_words(){ ( l=$(grep -n "<uuid>" $OTR/selftest.sh | head -1 | cut -d: -f
   sed -n "${l}p" $OTR/selftest.sh | sed -E "s/^ *\| //; s/ \\\\$//" > /tmp/rw.sh
   o=$(printf "disk 123e4567-e89b-12d3-a456-426614174000 at fe80::1c2:3d4 and 2001:db8:0:0:0:0:0:1\n" | bash /tmp/rw.sh); rm -f /tmp/rw.sh
   [[ $o == *"<uuid>"* ]] && [[ $o != *"fe80"* ]] && [[ $o != *"2001:db8"* ]]
-  eval "$(sed -n "/^own_words_out(){/,/printf .%s.n. \"\$x\"; }/p" $OTR/selftest.sh)"
+  eval "$(xsed -n "/^own_words_out(){/,/printf .%s.n. \"\$x\"; }/p" $OTR/selftest.sh)"
   h=$(hostname); [ "${#h}" -ge 3 ] && [ "$(echo "error on $h now" | own_words_out)" = "error on <name> now" ]; ); }
 ok "hardware report: UUIDs, IPv6 addresses and the name of the computer are taken out of the kernel messages" 't_report_words'
 # the report in the address: at most 2000 bytes of it, cut at the end of a line and said

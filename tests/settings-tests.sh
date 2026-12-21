@@ -208,7 +208,7 @@ ok "time zone: applied to the clock, said once in the events" '[ "$(readlink /et
 # DNS set by hand: resolv.conf written only when it changes, by one rename (its block run on files of its own here)
 RT=/tmp/rt; rm -rf $RT; mkdir -p $RT; echo "nameserver 10.0.0.1" > $RT/resolv.conf; : > $RT/dhcpcd.conf
 dnsa(){ printf 'DNS1=%s
-' "$1" > /etc/openthinrdp/openthinrdp.conf; ( set +u; DOM=example.test; eval "$(sed -n '/^ap_dns(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | sed "s#RC=/etc/resolv.conf#RC=$RT/resolv.conf#; s#/etc/dhcpcd.conf#$RT/dhcpcd.conf#g")"; ap_dns ); stat -c %i $RT/resolv.conf; }
+' "$1" > /etc/openthinrdp/openthinrdp.conf; ( set +u; DOM=example.test; eval "$(xsed -n '/^ap_dns(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | sed "s#RC=/etc/resolv.conf#RC=$RT/resolv.conf#; s#/etc/dhcpcd.conf#$RT/dhcpcd.conf#g")"; ap_dns ); stat -c %i $RT/resolv.conf; }
 I1=$(dnsa 192.0.2.53); I2=$(dnsa 192.0.2.53); C2=$(cat $RT/resolv.conf); I3=$(dnsa 192.0.2.54)
 ok "DNS by hand: resolv.conf with the servers and the domain, rewritten (a new file, renamed) only when it changes, dhcpcd told to leave it" '[ "$C2" = "$(printf "# written by /opt/openthinrdp/apply.sh\nsearch example.test\nnameserver 192.0.2.53")" ] &&
   [ "$I1" = "$I2" ] && [ "$I3" != "$I2" ] && grep -qx "nameserver 192.0.2.54" $RT/resolv.conf && grep -qx "nohook resolv.conf" $RT/dhcpcd.conf &&

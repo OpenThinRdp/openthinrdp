@@ -68,7 +68,7 @@ if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md";
 # the files a driver only tries before the one it has are not missing (a laptop with its sound working,
 # every iwlwifi device); the ones it has no fallback for still are
 FWD=$(mktemp -d); mkdir -p $FWD/cirrus; touch $FWD/iwlwifi-8265-36.ucode $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.bin $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.wmfw.zst
-eval "$(sed -n '/^fw_optional(){/,/^  return 1; }/p' $OTR/selftest.sh)"
+eval "$(xsed -n '/^fw_optional(){/,/^  return 1; }/p' $OTR/selftest.sh)"
 ok "hardware test: firmware a driver only tries first is not missing when what it falls back to is there" 'export FW_DIR=$FWD
   fw_optional iwl-debug-yoyo.bin && fw_optional iwlwifi-8265-46.ucode && fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973-l0.bin &&
   fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973-r0.wmfw && fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973.bincfg &&

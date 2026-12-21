@@ -30,6 +30,8 @@ ok(){ if eval "$2"; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1
 # xne: code cut out of a script of the system to be evaluated (eval "$(sed -n ... | xne)"): nothing cut out is an error said, not an
 # empty eval that tests nothing; the code goes on unchanged
 xne(){ local t; t=$(cat); [ -n "$t" ] || { echo "ERROR: nothing was cut out of the code under test" >&2; echo "false"; return 0; }; printf "%s\n" "$t"; }
+# xsed: sed that cuts code out of a script, nothing cut out is an error said (see xne)
+xsed(){ sed "$@" | xne; }
 # none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a pass,
 # which "! grep" would call a pass
 none(){ grep -q "$@" 2>/dev/null; [ $? = 1 ]; }

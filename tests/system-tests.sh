@@ -296,7 +296,7 @@ ok "release: every file of translations/ says the version it holds the texts of 
 # check-release.sh (after a release): the sha256 of a file read from the JSON of GitHub as it comes (the uploader of
 # each file has fields of its own, a file may have no digest), and its ML-DSA check the one of the devices
 CRS=/src/management/publish/check-release.sh
-eval "$(sed -n '/^digest(){/,/exit }.; }$/p' $CRS)"
+eval "$(xsed -n '/^digest(){/,/exit }.; }$/p' $CRS)"
 printf '%s\n' '{"name": "v9", "assets": [ {"url": "u", "name": "a.tar.gz", "uploader": {"login": "x", "id": 1}, "size": 5,' \
   ' "digest": "sha256:'"$(printf 'a%.0s' $(seq 64))"'"}, {"name": "b.iso", "uploader": {"login": "x"}, "digest": null},' \
   ' {"name": "e.txt", "uploader": {"login": "x"}}, {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
