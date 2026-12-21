@@ -36,8 +36,8 @@ ok "make-update: the manager zip, named and hashed in the signed LATEST.txt" 'gr
 ok "make-update: the zip has the manager as released, MANIFEST.txt signed, the launcher in the zip but not in MANIFEST.txt" 'python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); n=z.namelist(); m=z.read(\"MANIFEST.txt\").decode(); sys.exit(not (\"OpenThinRDP-Manager.core\" in n and \"OpenThinRDP-Manager.exe\" in n and \"MANIFEST.txt.sig\" in n and \"lang/en.psd1\" in m and \"commands/health-probe.ps1\" in m and \".exe\" not in m and z.read(\"VERSION\").strip()==b\"9.0.3\"))" $MZ'
 ok "make-update -o: the index of the version in updates/versions" 'cmp -s /tmp/mu-share/updates/LATEST.txt /tmp/mu-share/updates/versions/9.0.3.txt && cmp -s /tmp/mu-share/updates/LATEST.txt.sig /tmp/mu-share/updates/versions/9.0.3.txt.sig'
 ok "make-update -o: the last 3 packages and the ones devices are set to are kept" '[ ! -e /tmp/mu-share/updates/openthinrdp-update-8.0.0.tar.gz ] &&
-  [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.1.tar.gz ] && [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz ]
-  && [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.2.tar.gz ] && [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.0.tar.gz ]'
+  [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.1.tar.gz ] && [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz ] &&
+[ -e /tmp/mu-share/updates/openthinrdp-update-9.0.2.tar.gz ] && [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.0.tar.gz ]'
 # -q: the post-quantum signature too (sign-mldsa.sh)
 /tmp/mu/management/publish/make-update.sh -v 9.0.4 -k p@example.invalid -q $PQ/project.key -o /tmp/mu-share >/tmp/mu.log 2>&1
 ok "make-update -q: LATEST.txt.mldsa next to the index, in updates and updates/versions, good for the key" 'pq_verify /tmp/mu-share/updates/LATEST.txt /tmp/mu-share/updates/LATEST.txt.mldsa $PQ/project.pem &&
