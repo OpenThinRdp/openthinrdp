@@ -221,7 +221,7 @@ kill $PX16 $PX2 2>/dev/null; wait $PX16 $PX2 2>/dev/null
 ok "background: when X cannot make the image it ends with 3 (no crash on a NULL image)" 'grep -q "^if not img: sys.exit(3)" $OTR/background.py'
 
 # --- ui.py: the arguments, the helpers and the modes as a person uses them -------------------------------------------
-python3 $OTR/ui.py mesage --heading=x >/dev/null 2>$PD/mode.err; r=$?
+timeout 10 python3 $OTR/ui.py mesage --heading=x >/dev/null 2>$PD/mode.err; r=$?
 ok "ui.py: a mode that does not exist (misspelled) ends with 2, it does not fall through to the sign-in card" '[ $r = 2 ] && grep -q "unknown mode mesage" $PD/mode.err'
 cat > $PD/uifn.py <<'PY'
 import ast, math, os, subprocess, sys, tempfile, threading, time
@@ -290,7 +290,7 @@ ok "ui.py ask: --timeout=abc counts as 5 seconds in every screen (ends with 70 a
 ok "ui.py message --progress: lines split across reads are put together and 100 ends the screen with 0" '[ $r = 0 ] && [ ! -s $PD/p.err ]'
 # the sign-in screen: a text the caller must pass; the sign-in output user|password|; a | in the user refused
 LOGIN="--heading=Hello --t-user=User --t-password=Password --t-signin=Go --t-show=Show --t-baduser=Bad --t-hosterror=Host --t-diag=D --t-settings=S --t-power=P --t-restart=R --t-shutdown=O"
-python3 $OTR/ui.py login --heading=Hello >/dev/null 2>$PD/l0.err; r=$?
+timeout 10 python3 $OTR/ui.py login --heading=Hello >/dev/null 2>$PD/l0.err; r=$?
 ok "ui.py login: a text the screen needs and the caller did not pass is an argument error (2), not an English text on the screen" '[ $r = 2 ] && grep -q "missing --t-" $PD/l0.err'
 python3 $OTR/ui.py login $LOGIN --user= >$PD/l1.out 2>$PD/l1.err & LP=$!; uifocus
 xdotool type --delay 30 alice; xdotool key Tab; xdotool type --delay 30 secret; xdotool key Return; wait $LP; r=$?
@@ -307,7 +307,7 @@ ok "ui.py login badge-pin: the badge number and the PIN join as badge+PIN, the b
 rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --t-badgepin=Pin --signin=badge --badge-file=$PD/tap >$PD/l4.out 2>$PD/l4.err & LP=$!; uifocus
 echo ab12cd34 > $PD/tap; wait $LP; r=$?
 ok "ui.py login badge: the badge alone signs in (|number|), ends with 10" '[ $r = 10 ] && [ "$(cat $PD/l4.out)" = "|ab12cd34|" ] && [ ! -s $PD/l4.err ]'
-rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --signin=badge --badge-file=$PD/tap >/dev/null 2>$PD/l5.err; r=$?
+rm -f $PD/tap; timeout 10 python3 $OTR/ui.py login $LOGIN --t-badge=Badge --signin=badge --badge-file=$PD/tap >/dev/null 2>$PD/l5.err; r=$?
 ok "ui.py login badge: --t-badgepin missing is an argument error at the start, not an error in a callback later" '[ $r = 2 ] && grep -q "missing --t-badgepin" $PD/l5.err'
 # a hosts list whose file cannot be written: the sign-in does not go on and says so (the folder of the file is not there)
 mkdir -p /run/openthinrdp/kiosk/kiosk.host.new     # a folder where the file is written: the write fails
