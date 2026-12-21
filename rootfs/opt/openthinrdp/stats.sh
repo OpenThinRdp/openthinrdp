@@ -46,6 +46,9 @@ base(){
   m=$(clean "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null) $(cat /sys/class/dmi/id/product_name 2>/dev/null)")
   # the vendor names that say nothing more ("To be filled by O.E.M.", "System manufacturer")
   case "$m" in ""|*"O.E.M"*|*"System manufacturer"*|*"Default string"*) m=unknown ;; esac
+  # the maker and model, as docs/privacy.md says, and nothing a person typed: both names are free text in the firmware
+  # of a PC built by hand (a name, a site), so only a known maker keeps its model; any other is "other"
+  case "${m,,}" in dell*|hp\ *|hp|hewlett*|lenovo*|asus*|acer*|fujitsu*|intel*|gigabyte*|msi*|micro-star*|supermicro*|apple*|microsoft*|samsung*|toshiba*|wyse*|igel*|raspberry*|vmware*|qemu*|innotek*|xen*|google*|zotac*|asrock*|shuttle*|advantech*|kontron*|medion*|beelink*|minisforum*|nec*|sony*|panasonic*|lg\ *|huawei*|futro*|hyper-v*|parallels*|kvm*|bochs*|unknown|"") ;; *) m=other ;; esac
   c=$(clean "$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1)"); [ -n "$c" ] || c=$(clean "$(uname -m)")
   f=$(HOME=/root xfreerdp3 --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
   p "$e" version "$v"; p "$e" freerdp "${f:-unknown}"; p "$e" model "$m"; p "$e" cpu "$c"
@@ -167,7 +170,15 @@ problems(){
     -e 's/.*(GPU HANG|gpu hang|ring [a-z0-9]+ timeout).*/graphics-hang/p' \
     -e 's/.*(Oops|BUG: |Kernel panic|general protection fault).*/kernel-error/p'
   # a start after a stop that was no shutdown: a power cut, or frozen and switched off by hand
-  for i in $(journalctl --list-boots -q --no-pager 2>/dev/null | awk '$1 < 0 {print $1}' | tail -n 30); do
+  # (only the boots that ended after $1, from one list of the boots; the older way when this journalctl has no JSON list)
+  boots=$(journalctl --list-boots -q --no-pager -o json 2>/dev/null | python3 -c 'import sys, json
+since = float(sys.argv[1])
+try: b = json.load(sys.stdin)
+except Exception: sys.exit(1)
+for x in b[-31:]:
+    if x.get("index", 0) < 0 and x.get("last_entry", 0) / 1e6 >= since: print(x["index"])' "$1" 2>/dev/null) ||
+    boots=$(journalctl --list-boots -q --no-pager 2>/dev/null | awk '$1 < 0 {print $1}' | tail -n 30)
+  for i in $boots; do
     last=$(journalctl -b "$i" -n 1 -q --no-pager -o short-unix 2>/dev/null)
     [ "${last%%.*}" -ge "$1" ] 2>/dev/null && [[ $last != *"Journal stopped"* ]] && echo "stopped-without-shutdown"
   done

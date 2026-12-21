@@ -21,10 +21,11 @@ notice_publish(){
   id=$(kv id "$NOTICE_KEPT"); fx=$(kv fixed_in "$NOTICE_KEPT"); cur=$(cat "$OTR/VERSION" 2>/dev/null)
   [ -n "$id" ] && [ -n "$fx" ] && [ -n "$cur" ] || return 0
   # at or above the version that fixes it: not affected
-  [ "$(printf '%s\n%s\n' "$cur" "$fx" | sort -V | head -1)" = "$cur" ] && [ "$cur" != "$fx" ] || return 0
+  ver_le "$cur" "$fx" && [ "$cur" != "$fx" ] || return 0
   l=$(cfg LANGUAGE | tr 'A-Z' 'a-z'); [[ $l =~ ^[a-z]{2}$ ]] || l=en
   t=$(kv "text_$l" "$NOTICE_KEPT"); [ -n "$t" ] || t=$(kv text_en "$NOTICE_KEPT")
-  t=$(printf '%s' "$t" | tr -d '\000-\037\177' | cut -c1-400); [ -n "$t" ] || return 0
+  # cut by characters (a byte-wise cut would split a multibyte character of zh or de in half)
+  t=$(printf '%s' "$t" | tr -d '\000-\037\177' | python3 -c 'import sys; sys.stdout.buffer.write(sys.stdin.buffer.read().decode("utf-8", "replace")[:400].encode("utf-8"))'); [ -n "$t" ] || return 0
   u=$(kv url "$NOTICE_KEPT" | tr -d '\000-\037\177 '); [[ $u =~ $re ]] || u=""
   { echo "id=$id"; echo "text=$t"; echo "url=$u"; echo "managed=$(managed && echo yes || echo no)"; echo "fixed_in=$fx"; } > "$NOTICE_RUN.new"
   chmod 644 "$NOTICE_RUN.new"; mv -f "$NOTICE_RUN.new" "$NOTICE_RUN"
@@ -55,8 +56,11 @@ notice_check(){
   d=$(mktemp -d)
   notice_get NOTICE.txt "$d/NOTICE.txt"; rc=$?
   case $rc in
-    3) rm -f "$NOTICE_KEPT"; [ -z "$stamp" ] || touch "$stamp"; notice_publish; rm -rf "$d"; return 0 ;;     # no notice (any more)
-    0) ;;
+    # no notice (any more): the kept one goes at the second "not there" in a row (a release upload that replaces the
+    # files can answer 404 for a moment)
+    3) if [ -f "$OTR_LIB/update/notice-gone" ]; then rm -f "$NOTICE_KEPT" "$OTR_LIB/update/notice-gone"; else touch "$OTR_LIB/update/notice-gone"; fi
+       [ -z "$stamp" ] || touch "$stamp"; notice_publish; rm -rf "$d"; return 0 ;;
+    0) rm -f "$OTR_LIB/update/notice-gone" ;;
     *) notice_publish; rm -rf "$d"; return 0 ;;                                           # no answer: tried again at the next run
   esac
   notice_get NOTICE.txt.sig "$d/NOTICE.txt.sig" || : > "$d/NOTICE.txt.sig"

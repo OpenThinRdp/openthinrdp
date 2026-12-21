@@ -93,6 +93,8 @@ K=x@example.invalid; mknotice -o $FM/updates/notice -i evil -f 9.9.9 -t "Install
 $OTR/auto-update.sh check-notice $FM
 ok "notice: a notice of the folder signed by another key is ignored, the last good one stays" '[ "$(nrun id)" = sec-fold ]'
 rm -f $FM/updates/notice/NOTICE.txt*; $OTR/auto-update.sh check-notice $FM
+ok "notice: nothing in the folder at one check: the kept notice stays (an upload that replaces the files can leave it out for a moment)" '[ -e $OTR_LIB/notice.txt ]'
+$OTR/auto-update.sh check-notice $FM
 ok "notice: nothing in the folder (any more): the device drops the notice" '[ ! -e /run/openthinrdp-notice ] && [ ! -e $OTR_LIB/notice.txt ]'
 rm -f $OTR_LIB/central-common.conf $NU/bad-notice; mknotice -i sec-1 -f 0.5.1 -t "Update soon: a flaw in sign-in."; notice_now
 echo 0.5.1 > $OTR/VERSION; notice_now
@@ -110,6 +112,8 @@ ok "notice: a good new one replaces the old" '[ "$(nrun id)" = sec-2 ] && [ "$(n
 ok "notice: the channel is among the ones the status file says require a post-quantum signature (PQ_REQUIRED)" '[ -f $OTR_LIB/pq-required.notice ] && pq_required | grep -qw notice'
 rm -f $NS/NOTICE.txt $NS/NOTICE.txt.sig $NS/NOTICE.txt.mldsa; $OTR/auto-update.sh check-notice
 ok "notice: asked again only after 3 hours (what is gone from GitHub is kept until then)" '[ "$(nrun id)" = sec-2 ]'
+notice_now
+ok "notice: no file on GitHub at one check: the notice stays" '[ -e $OTR_LIB/notice.txt ]'
 notice_now
 ok "notice: taken off GitHub (no file there), the device drops it" '[ ! -e /run/openthinrdp-notice ] && [ ! -e $OTR_LIB/notice.txt ]'
 # the band of the sign-in screen: unmanaged has the button, managed only says so; closed once, closed until the next start

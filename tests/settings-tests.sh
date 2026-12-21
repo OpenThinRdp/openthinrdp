@@ -418,6 +418,11 @@ printf 'SHUTDOWN_SECS=99999\r\n' > $OTR_LIB/central-host.conf
 $OTR/central-apply.sh; $OTR/central-apply.sh
 ok "invalid central refused once" 'grep -q "^REJECTED" $OTR_LIB/central-status && [ "$(grep -c "REJECTED" $OTR_EVENTS)" = 1 ]'
 ok "previous configuration kept" 'grep -qx "USB_MODE=disks" $OTR_CONF'
+# a refused value that is also a secret never reaches the events or the status (which is copied to the shared folder)
+printf 'MGMT_PASSWORD=hunter2zz:bad\r\nBROKER_FALLBACK=hunter2zz:bad\r\n' > $OTR_LIB/central-host.conf
+$OTR/central-apply.sh
+ok "a refused value that is a secret is hidden in the events and the status" 'grep -q "^REJECTED" $OTR_LIB/central-status && ! grep -q "hunter2zz" $OTR_LIB/central-status $OTR_EVENTS'
+printf 'SHUTDOWN_SECS=99999\r\n' > $OTR_LIB/central-host.conf
 printf 'HOSTNAME=kiosk-test\r\n' > $OTR_LIB/central-host.conf
 $OTR/central-apply.sh
 ok "host file may set HOSTNAME" 'grep -q "^applied" $OTR_LIB/central-status'

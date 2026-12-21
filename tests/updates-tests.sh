@@ -413,7 +413,7 @@ ok "debs of an update package on arm64: never an amd64 one" '[ "$(OTR_ARCH=arm64
 ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images and every update, x11-xserver-utils is not in the image" '! grep -qx "x11-xserver-utils" /src/image/lb/packages.list &&
   grep -q "x11-tools/build-deb.sh" /src/image/build.sh && grep -q "ARCH=arm64 \"\$HERE/x11-tools/build-deb.sh\"" /src/image/build-rpi.sh &&
   grep -qx "echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot" /src/image/lb/inside.sh && grep -q "out/x11-tools/.*-arm64/\*.deb" /src/image/rpi/customize.sh &&
-  grep -q "for x in \$FRDP \$X11T; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$ORPH\"" /src/management/publish/install.sh &&
+  grep -q "for x in \"\${FRDPA\[@\]}\" \"\${X11T\[@\]}\"; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$ORPH\"" /src/management/publish/install.sh &&
   grep -q "^Conflicts: x11-xserver-utils" /src/image/x11-tools/inside-deb.sh'
 SL=$( . /src/image/common.sh; dpkg_slim zh_CN.UTF-8 )
 ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&

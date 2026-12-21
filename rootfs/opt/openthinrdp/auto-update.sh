@@ -42,7 +42,9 @@ mkdir -p $W; chmod 700 $W
 if [ "$1" = check-github ] && [ -n "$(kread openthinrdp-update-now 8)" ]; then OTR_UPDATE_NOW=1; rm -f "$OTR_KRUN/openthinrdp-update-now"; fi
 
 if [ "$1" = install ]; then
-  V=$2; P=$W/pkg-$V; L=$OTR_LOG/update-$V.log
+  V=${2-}
+  [[ $V =~ ^[0-9A-Za-z._-]+$ ]] && { [ -z "${3-}" ] || [ "${3-}" = downgrade ]; } || { echo "usage: $0 install <version> [downgrade]"; exit 2; }
+  P=$W/pkg-$V; L=$OTR_LOG/update-$V.log
   [ -f "$P/install.sh" ] || { echo "ERROR $V: package not found" > $ST; exit 1; }
   echo "installing: $V (since $(date '+%d/%m %H:%M'))" > $ST
   ev "software update $V: installing"
@@ -52,7 +54,7 @@ if [ "$1" = install ]; then
   # older package knows nothing of going back. So the FreeRDP of that version is put back here first (the reason to go
   # back is often FreeRDP itself), unless FreeRDP is pinned on this device.
   # (the packages of this device's architecture only: lib/common.sh pkg_debs)
-  if [ "$3" = downgrade ] && [ -n "$(pkg_debs "$P")" ]; then
+  if [ "${3-}" = downgrade ] && [ -n "$(pkg_debs "$P")" ]; then
     DG=()
     for d in $(pkg_debs "$P"); do
       n=$(dpkg-deb -f "$d" Package); v=$(dpkg-deb -f "$d" Version)
@@ -72,8 +74,8 @@ if [ "$1" = install ]; then
     echo "$V" > "$OTR_LIB/update-version"
     # an offer waiting on the screen was of before this version: gone (the next check offers what is newer still)
     rm -f $OFFER /run/openthinrdp-update-notes
-    echo "up to date: $V ($(date '+%d/%m %H:%M'))" > $ST
-    ev "software update $V installed"
+    echo "up to date: $V ($(date '+%d/%m %H:%M'))$(missing_note)" > $ST
+    ev "software update $V installed$(missing_note)"
     rm -rf "$P" "$W"/*.tar.gz "$W"/attempts-*
   else
     echo "ERROR $V: install failed (code $rc, attempt $(cat "$W/attempts-$V" 2>/dev/null)/3, log $L)" > $ST
@@ -88,6 +90,16 @@ if [ "$1" = install ]; then
   exit $rc
 fi
 
+# Packages the last update could not install (install.sh writes their names to packages-missing): said in the status,
+# and tried again here, at most once an hour, until they are in
+missing_note(){ [ -s "$OTR_LIB/packages-missing" ] && printf ', DEGRADED: missing packages %s' "$(cat "$OTR_LIB/packages-missing")"; }
+retry_missing(){ local f=$OTR_LIB/packages-missing m kb
+  [ -s "$f" ] || return 0
+  [ -z "$(find "$W/packages-retry" -mmin -60 2>/dev/null)" ] || return 0
+  touch "$W/packages-retry"; m=$(cat "$f"); apt_update
+  kb=$(apt_need_kb install --no-install-recommends $m)
+  if [ -n "$kb" ] && disk_room "$kb" && apt_install $m >/dev/null 2>&1; then
+    rm -f "$f"; ev "software update: the packages that were missing are installed now: $m"; fi; }
 # get NAME DEST: one file of the update source (management folder or GitHub release)
 get(){
   if [ "$SRC" = share ]; then cp "$D/$1" "$2" 2>/dev/null
@@ -95,8 +107,8 @@ get(){
     upd_http "$BASE/$1" "$2"
   fi
 }
-# vle A B: version A is not newer than B (sort -V)
-vle(){ [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]; }
+# vle A B: version A is not newer than B (lib/common.sh ver_le, the Debian rule)
+vle(){ ver_le "$1" "$2"; }
 # notes FROM TO: the changes of the versions after FROM up to TO, from the CHANGELOG.md of the package (read out of it,
 # nothing unpacked), as plain text (the update question shows them)
 notes(){
@@ -118,7 +130,7 @@ CH=$(cfg UPDATE_CHANNEL); [ "$CH" = beta ] || CH=stable
 IDX=LATEST.txt
 if [ "$TO" != latest ]; then
   [[ $TO =~ ^[0-9A-Za-z._-]+$ ]] || { echo "IGNORED: UPDATE_TO=$TO is not a version" > $ST; exit 0; }
-  [ "$(printf '%s\n%s\n' "$TO" "$MIN_TO" | sort -V | head -1)" = "$MIN_TO" ] || {
+  ver_le "$MIN_TO" "$TO" || {
     echo "IGNORED: UPDATE_TO=$TO, going back is possible to $MIN_TO or later" > $ST; exit 0; }
 fi
 case "$1" in
@@ -147,6 +159,8 @@ esac
 # is out (the stick has to be written again)
 LIVE_LOST=""; live_stick && ! live_kept && LIVE_LOST=1
 updating && exit 0      # an install is already running
+# one check at a time (a manual run over SSH can overlap the timer's): the second one leaves at once
+exec 7>"$W/check.lock"; flock -n 7 || exit 0
 rm -f $W/LATEST.txt $W/LATEST.txt.sig $W/LATEST.txt.mldsa
 get "$IDX" $W/LATEST.txt; rc=$?
 # the beta channel: the index of the beta too, taken (with its signatures and its package, from there) when it names a
@@ -186,9 +200,9 @@ PIN=""; [ "$TO" != latest ] && PIN=", UPDATE_TO=$TO"
 # the version running: the one of the image or of the last package installed (install.sh writes it). Not the record
 # of the last update (update-version): a newer image over a kept /var/lib would still say the update of before
 CUR=$(cat "$OTR/VERSION" 2>/dev/null)
-[ "$V" = "$CUR" ] && { rm -f $OFFER; echo "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))" > $ST; exit 0; }
+[ "$V" = "$CUR" ] && { rm -f $OFFER; retry_missing; echo "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))$(missing_note)" > $ST; exit 0; }
 DOWN=""
-if [ -n "$CUR" ] && [ "$(printf '%s\n%s\n' "$CUR" "$V" | sort -V | tail -1)" = "$CUR" ]; then
+if [ -n "$CUR" ] && vle "$V" "$CUR"; then
   # older than the installed one: only when asked for by UPDATE_TO
   [ "$TO" = latest ] && { rm -f $OFFER; echo "up to date: $CUR ($SRC has $V, older: ignored)" > $ST; exit 0; }
   DOWN=downgrade
@@ -272,8 +286,10 @@ rm -f $OFFER /run/openthinrdp-update-now
 if [ -n "$DOWN" ]; then echo "found $V ($SRC$PIN): going back from $CUR, install started" > $ST
 else echo "found $V ($SRC$PIN): install started" > $ST; fi
 # an attempt counts once the install started: systemd refusing it uses up none
-systemd-run --unit=openthinrdp-update --collect --no-block --property=Nice=10 "$OTR/auto-update.sh" install "$V" $DOWN >/dev/null 2>&1 \
-  || { echo "ERROR $V: the install could not be started (systemd-run), tried again at the next check" > $ST; exit 0; }
+# (the count is written first, the install reads it in its failure message; put back when systemd-run refuses)
 echo $((N + 1)) > "$W/attempts-$V"
+systemd-run --unit=openthinrdp-update --collect --no-block --property=Nice=10 "$OTR/auto-update.sh" install "$V" $DOWN >/dev/null 2>&1 \
+  || { if [ "$N" = 0 ]; then rm -f "$W/attempts-$V"; else echo "$N" > "$W/attempts-$V"; fi
+       echo "ERROR $V: the install could not be started (systemd-run), tried again at the next check" > $ST; exit 0; }
 [ -n "$DOWN" ] && ev "software update: going back from $CUR to $V (UPDATE_TO)"
 exit 0

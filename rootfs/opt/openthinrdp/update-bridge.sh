@@ -14,6 +14,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/update-fetch.sh"
 V=${1:-}
 [[ $V =~ ^[0-9A-Za-z._-]+$ ]] || { echo "usage: $0 <version>"; exit 2; }
+# one step only: the install.sh of the release it brings must not bridge again (it would loop); it runs with
+# OTR_BRIDGE_DEPTH set, and a second bridge refuses
+[ -z "${OTR_BRIDGE_DEPTH-}" ] || { echo "ERROR: update-bridge.sh called from inside a bridge"; exit 1; }
 UPD=$OTR_LIB/update; W=$UPD/bridge
 rm -rf "$W"; mkdir -p "$W"; chmod 700 "$UPD" "$W"
 fail(){ echo "ERROR: $*"; ev "software update $V (the step before a newer release) FAILED: $*"; rm -rf "$W"; exit 1; }
@@ -36,7 +39,7 @@ get "$F" || fail "download of $F failed"
 [ "$(sha256sum < "$W/$F" | cut -c1-64)" = "$H" ] || fail "the hash of $F differs from LATEST.txt"
 mkdir "$W/pkg"; tar -xzf "$W/$F" -C "$W/pkg" || fail "$F cannot be unpacked"
 rm -f "$W/$F"
-( cd "$W/pkg" && timeout 1500 bash ./install.sh ) || fail "its install.sh failed (code $?)"
+( cd "$W/pkg" && OTR_BRIDGE_DEPTH=1 timeout 1500 bash ./install.sh ) || fail "its install.sh failed (code $?)"
 echo "$V" > "$OTR_LIB/update-version"     # the version installed, as the updater of the device reads it
 rm -f "$UPD/github-checked"     # the check that follows, with the code of $V, is not held back for 3 hours
 ev "software update $V installed, as the step before a newer release"

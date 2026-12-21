@@ -8,7 +8,11 @@ O=${1:-}
 command -v openssl >/dev/null || { echo "openssl is missing"; exit 2; }
 mkdir -p "$O"; chmod 700 "$O"
 [ ! -e "$O/mldsa-private.pem" ] || { echo "$O/mldsa-private.pem exists already: not overwritten"; exit 1; }
-( umask 077; openssl genpkey -algorithm ML-DSA-65 -out "$O/mldsa-private.pem" ) 2>/dev/null || { echo "OpenSSL cannot make ML-DSA-65 keys (3.5 or later needed): $(openssl version)"; exit 2; }
+# written under a temporary name and moved into place on success: a failure leaves no empty key behind
+T=$(mktemp "$O/.mldsa-private.XXXXXX"); trap 'rm -f "$T"' EXIT
+ERR=$( umask 077; openssl genpkey -algorithm ML-DSA-65 -out "$T" 2>&1 ) || { echo "OpenSSL cannot make ML-DSA-65 keys (3.5 or later needed): $(openssl version)"; echo "$ERR"; exit 2; }
+chmod 600 "$T"; mv "$T" "$O/mldsa-private.pem"
+[ "$(stat -c %a "$O/mldsa-private.pem" 2>/dev/null || echo 600)" = 600 ] || echo "WARNING: $O/mldsa-private.pem is not mode 600"
 openssl pkey -in "$O/mldsa-private.pem" -pubout -out "$O/mldsa-public.pem"
 FP=$(openssl pkey -pubin -in "$O/mldsa-public.pem" -outform DER | sha256sum | cut -c1-64 | tr 'a-f' 'A-F')
 cat <<TXT
@@ -24,4 +28,6 @@ $O/mldsa-private.pem (SECRET, never in a repository, never on a device):
                    (gh secret set MLDSA_PRIVATE_KEY_PEM < $O/mldsa-private.pem)
   the vault of the manager: Vault > Import the post-quantum key...
   keep a copy offline; then delete the files you no longer need.
+  NOTE: the private key file has NO passphrase, its only protection is the file mode 600 and where you keep it:
+  keep the copy offline in an encrypted place (for example: openssl pkey -in mldsa-private.pem -aes-256-cbc -out <file>).
 TXT

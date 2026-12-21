@@ -124,17 +124,17 @@ HOME=${HOME:-/root} xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=
   # Wi-Fi (the key never leaves the device: only network, signal, address)
   # (Enterprise: the method, and what is missing while it cannot connect)
   WLI=$(wifi_nics | head -1); WSEC=$(cfg WIFI_SECURITY); WE=""
-  case "$WSEC" in peap|tls) . "$OTR/lib/eap.sh"; WE=" (802.1X $(echo "$WSEC" | tr a-z A-Z)$(eap_warning | sed 's/^/, /'))" ;; esac
+  . "$OTR/lib/eap.sh"
+  case "$WSEC" in peap|tls) WE=" (802.1X $(echo "$WSEC" | tr a-z A-Z)$(eap_warning | sed 's/^/, /'))" ;; esac
   if [ -z "$WLI" ]; then echo "WIFI_STATUS=no adapter"
   elif iw dev "$WLI" link 2>/dev/null | grep -q Connected; then
     L=$(iw dev "$WLI" link)
-    echo "WIFI_STATUS=connected to $(echo "$L" | sed -n 's/^[[:space:]]*SSID: //p')$WE, signal $(echo "$L" | sed -n 's/^[[:space:]]*signal: //p'), IP $(ip -4 -o addr show dev "$WLI" | awk '{print $4}')"
+    echo "WIFI_STATUS=connected to $(echo "$L" | sed -n 's/^[[:space:]]*SSID: //p' | tr -d '\000-\037')$WE, signal $(echo "$L" | sed -n 's/^[[:space:]]*signal: //p'), IP $(ip -4 -o addr show dev "$WLI" | awk '{print $4}')"
   elif [ "$(cfg WIFI)" = on ]; then
     WM=""; [ -n "$WE" ] && WM=$(eap_missing "$WSEC")
     echo "WIFI_STATUS=on but NOT connected ($(cfg WIFI_SSID))$WE${WM:+: 802.1X settings incomplete, $WM}"
   else echo "WIFI_STATUS=off"; fi
   # the networks it knows, by name only (never a key): the main one, the other ones of the settings, its own
-  . "$OTR/lib/eap.sh"
   WN=$(for n in 2 3 4; do cfg WIFI_SSID_$n; done | grep . | paste -sd '|' | sed 's/|/, /g')
   WK=$(wifi_known_names | grep . | paste -sd '|' | sed 's/|/, /g')
   WMN=$(cfg WIFI_SSID); WP=()

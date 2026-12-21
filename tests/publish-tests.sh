@@ -59,3 +59,9 @@ echo broken >> /tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 ok "make-update -f refuses an arm64 build that does not match its SHA256SUMS" '! /tmp/mu/management/publish/make-update.sh -v 9.0.6 -m $(mgr 9.0.6) -f >/dev/null 2>&1'
 rm -rf /tmp/mu /tmp/mu-share /tmp/mu.log /tmp/mgr-*
 ok "make-update refuses to build without the manager as released (-m)" '! /src/management/publish/make-update.sh -v 9.0.7 >/dev/null 2>&1'
+ok "make-update.sh reads the project key's fingerprint from the key file, none is written into the script" '! grep -qi "8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF" /src/management/publish/make-update.sh'
+# a failed key generation leaves no empty private key behind (a stand-in openssl that creates its output and fails)
+MKB=$(mktemp -d); printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && : > "$2"; shift; done\necho boom >&2\nexit 1\n' > $MKB/openssl; chmod +x $MKB/openssl
+ok "make-mldsa-key.sh: when OpenSSL fails no empty mldsa-private.pem is left, and its error is shown" '! PATH=$MKB:$PATH bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&
+  [ ! -e $MKB/k/mldsa-private.pem ] && grep -q boom $MKB/out'
+rm -rf $MKB
