@@ -9,11 +9,16 @@ Every guide of OpenThinRDP, by what you want to do. Each link opens the page at 
 - **[At home](guides/home.md)**: your Windows PC from a laptop or a mini PC in two minutes, from anywhere with
   Tailscale.
 - **[Will my computer work?](hardware.md)**: the requirements, the models already running it, firmware settings.
+- **[Stories](stories.md)**: who runs it and how it went, told by them; and yours, in a few lines.
 
 ## In the office
 
 - **[For companies](guides/business.md)**: RDS and VDI, zero-touch from the domain, updates you control.
-- **[Replacing Dell ThinOS](guides/replace-dell-thinos.md)**: the settings to copy, the firmware, a whole fleet in place.
+- **From another thin client OS**: [IGEL OS](guides/igel-alternative.md), [Dell ThinOS](guides/replace-dell-thinos.md)
+  (the settings to copy, the firmware, a whole fleet in place), [HP ThinPro](guides/hp-thinpro-alternative.md),
+  [zero clients](guides/zero-client.md); [every option compared](alternatives.md).
+- **Choosing**: [an RDP thin client](guides/rdp-thin-client.md), [a Linux thin client OS](guides/linux-thin-client.md),
+  [a FreeRDP kiosk](guides/freerdp-kiosk.md).
 - **[Proxmox, VMware and Nutanix](guides/proxmox-vmware-thin-client.md)**: Windows VMs on any hypervisor, Linux
   desktops through xrdp.
 - **[Used thin clients](guides/used-thin-client.md)** and **[old PCs](guides/old-pc-thin-client.md)**: which ones,
@@ -52,10 +57,10 @@ The management folder, one shared folder that runs every device: **[managing the
 
 ## The manager
 
-- **[The manager](https://openthinrdp.github.io/manager.html)**: a free health center for Hyper-V, Proxmox, vSphere,
+- **[The manager](https://openthinrdp.com/manager.html)**: a free health center for Hyper-V, Proxmox, vSphere,
   Remote Desktop, SQL, Veeam and certificates, and the fleet in the same window.
 - **[The manager, page by page](manager.md)**.
-- **[A free health check for Hyper-V and Remote Desktop](guides/hyper-v-rds-health-check.md)**: the manager alone,
+- **[A free health check for Hyper-V and Remote Desktop](https://openthinrdp.com/manager.html)**: the manager alone,
   in five minutes.
 
 ## Under the hood

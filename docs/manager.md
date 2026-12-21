@@ -6,7 +6,7 @@ things in one window:
 - **A health center for your Windows infrastructure**, also without any OpenThinRDP device: Hyper-V hosts and failover
   clusters, Remote Desktop Services, domain controllers and DNS, SQL Server AlwaysOn, the backups of the VMs and Dell
   iDRAC. It finds what is wrong, says it in one sentence and repairs it when you confirm. No agent, no server, no
-  database; what it runs on your servers is shown before it runs. See [a health check for Hyper-V and Remote Desktop](guides/hyper-v-rds-health-check.md).
+  database; what it runs on your servers is shown before it runs. See [a health check for Hyper-V and Remote Desktop](https://openthinrdp.com/manager.html).
 - **The one place where you run a fleet of OpenThinRDP devices**. It works on the shared folder the devices report
   to: what you see is the files in that folder, and everything you change is a file in that folder too, with a backup
   and a line in the change log.

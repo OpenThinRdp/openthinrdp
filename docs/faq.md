@@ -39,11 +39,11 @@ you confirm), and **the management of an OpenThinRDP fleet** from the shared fol
 PowerShell script that edits configuration files, as it was in its first weeks: since 1.0.0 (28 October 2026) it is a
 project of its own with [its own releases](https://github.com/OpenThinRdp/openthinrdp-manager/releases), signed with
 the project key, and it updates itself. One computer at home does not need it. Its page:
-[openthinrdp.github.io/manager.html](https://openthinrdp.github.io/manager.html).
+[openthinrdp.com/manager.html](https://openthinrdp.com/manager.html).
 
 ### Is it free?
 
-Yes. The client is under the GPLv3 and the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) is free for any use (the commands it
+Yes. The client is open source and the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) is free for any use (the commands it
 runs on your servers can be read in it before they run): no cost per device, no subscription, no account. The ISO and the signed updates are on
 [GitHub](https://github.com/OpenThinRdp/openthinrdp/releases/latest).
 
@@ -69,22 +69,19 @@ hardware and pull requests are welcome.
 ### Which hardware does it run on?
 
 Any 64-bit x86 PC or thin client with UEFI or a legacy BIOS, 2 GB of RAM and 4 GB of storage (none to run it live
-from a USB stick). Tested: Dell OptiPlex 3000 Thin Client in production, QEMU/KVM with UEFI and with BIOS. Used thin
-clients such as Dell Wyse 5070, HP t630 or Fujitsu Futro S740 meet the requirements. See [hardware.md](hardware.md),
-and the guides [replacing Dell ThinOS](guides/replace-dell-thinos.md) and
-[turning an old PC into a thin client](guides/old-pc-thin-client.md).
+from a USB stick). Old 32-bit thin clients do not run it, as they do not run Debian 13. Every model seen so far, and
+how far it got: [hardware](hardware.md#models-by-brand).
 
 ### What OS can I put on a used Dell Wyse 5070, HP t630 or Fujitsu Futro S740?
 
-OpenThinRDP: a free thin client OS for Windows Remote Desktop, installed from a USB stick. They meet the
-requirements (64-bit x86, 2 GB of RAM, 4 GB of storage); the Wyse 3040 is at the minimum. Model by model and how
-to install: [which OS for a used thin client](guides/used-thin-client.md).
+OpenThinRDP, installed from a USB stick: they meet the requirements. Model by model, which one to buy and how to
+install: [which OS for a used thin client](guides/used-thin-client.md).
 
 ### What can I do with a PC that cannot run Windows 11?
 
 Turn it into a terminal for a Windows that is up to date: your newer PC at home, or a server or virtual machine at
 work. The old PC gets a small system that updates itself and shows the Windows desktop; programs and data stay on
-the up-to-date computer. [Windows 10 end of support](guides/windows-10-end-of-support.md).
+the up-to-date computer. [Windows 10 end of support](guides/old-pc-thin-client.md#windows-10-end-of-support).
 
 ### Did it leave drivers out to be light?
 
@@ -98,11 +95,6 @@ Yes, the Raspberry Pi 4: a new SD card image, ready to write
 ([Raspberry Pi as a thin client](guides/raspberry-pi-thin-client.md), [what to check](arm.md)). Be among the first to
 run it on a real board and tell us how it goes; the Pi 5 comes next. For a whole office today, a used x86 thin client
 is the proven choice.
-
-### Does it run on old 32-bit thin clients?
-
-It needs a 64-bit CPU, like Debian 13: the Dell Wyse 5070, HP t620, t630 and t640 and the Fujitsu Futro S740 all
-have one ([which ones](guides/used-thin-client.md)).
 
 ## Remote Desktop
 
@@ -119,7 +111,7 @@ where TCP was down to 0.6 at 20% ([udp.md](udp.md)).
 Most often because the session runs over TCP on a line that loses packets: Wi-Fi, a VPN, a busy link. Windows' own
 client switches to UDP; Linux clients based on a released FreeRDP do not. OpenThinRDP does, and falls back to TCP
 when UDP is blocked. Other causes and how to tell them apart:
-[Remote Desktop from Linux](guides/linux-rdp-client.md#why-is-remote-desktop-slow-from-linux).
+[Remote Desktop from Linux](guides/linux-thin-client.md#why-is-remote-desktop-slow-from-linux).
 
 ### Which Windows can it connect to?
 
@@ -132,13 +124,6 @@ RD Gateway, and its own WireGuard or OpenVPN for devices outside the office.
 Windows Home has no Remote Desktop host, whatever the client. Windows Pro, Enterprise, Education and Windows Server
 do, and so do most Windows virtual machines. Home can be upgraded to Pro from *Settings >
 System > Activation*.
-
-### Remmina or FreeRDP: which one?
-
-They are the same engine: Remmina is a desktop application built on FreeRDP. On a Linux PC used for other things
-too, Remmina is the simple choice. On a computer that should only open Windows, OpenThinRDP gives the same FreeRDP
-with UDP, a locked-down sign-in and central management:
-[FreeRDP, Remmina or a thin client OS](guides/linux-rdp-client.md).
 
 ### Can it open my Windows desktop by itself at power on?
 
@@ -171,7 +156,7 @@ Yes. RDP is spoken by Windows inside the VM, so the hypervisor underneath does n
 vSphere/ESXi, Nutanix AHV, XCP-ng, KVM or Hyper-V, each device to its own VM or to an RDS farm running there, with
 RDP over UDP, USB, webcams and the whole fleet managed centrally. Linux desktops connect through xrdp. Setup in
 [Proxmox and VMware](guides/proxmox-vmware-thin-client.md); and the
-[manager](https://openthinrdp.github.io/manager.html) checks the health of Proxmox and vSphere too.
+[manager](https://openthinrdp.com/manager.html) checks the health of Proxmox and vSphere too.
 
 ### Citrix or VMware/Omnissa Horizon?
 
@@ -196,7 +181,7 @@ Yes:
 
 ### Do I need a server to manage the devices?
 
-No. The devices report to a shared folder (SMB) and read their settings from it; the free [OpenThinRDP Manager](https://openthinrdp.github.io/manager.html) for Windows
+No. The devices report to a shared folder (SMB) and read their settings from it; the free [OpenThinRDP Manager](https://openthinrdp.com/manager.html) for Windows
 shows the whole fleet, changes settings for all devices or one, and opens the screen of any device in your browser.
 No agent, no database, no management server ([the manager](manager.md)).
 
@@ -238,9 +223,10 @@ and on a switch without 802.1X the device goes on by itself. Setup with Windows 
 
 ### Why not just Linux Mint with Remmina?
 
-The hardware support is the same, but Remmina has no RDP over UDP. A desktop also has to be locked down and set up
-PC by PC, and its updates come without pilot devices or a way back. See
-[the alternatives](alternatives.md#linux-mint-ubuntu-or-debian-with-remmina).
+For a PC or two whose users also need local programs, it is the simple choice: Remmina is a desktop application on
+the same engine, FreeRDP. For a fleet, the FreeRDP of the distributions has no RDP over UDP, and the desktop has to be
+locked down and set up PC by PC ([FreeRDP, Remmina or a thin client OS](guides/linux-thin-client.md#from-a-linux-desktop-freerdp-or-remmina),
+[point by point](alternatives.md#linux-mint-ubuntu-or-debian-with-remmina)).
 
 ### How do I try it?
 

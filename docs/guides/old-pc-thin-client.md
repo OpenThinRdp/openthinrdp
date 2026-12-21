@@ -3,15 +3,34 @@
 **Your old PCs aren't old. Their licence was. Turn them into terminals that boot in seconds, for free.**
 
 An office PC that cannot run Windows 11 now that Windows 10 support has ended
-([what to do with it](windows-10-end-of-support.md)), or a used thin client bought for little
+([below](#windows-10-end-of-support)), or a used thin client bought for little
 ([which one](used-thin-client.md)), makes a good Remote Desktop client. OpenThinRDP turns it into a kiosk that starts straight into a sign-in form and opens the user's Windows
 desktop in full screen. Nothing is installed on the Windows side and there is no licence per device.
 
+- [Windows 10 end of support](#windows-10-end-of-support)
 - [What the PC needs](#what-the-pc-needs)
 - [What it connects to](#what-it-connects-to)
 - [Step by step](#step-by-step)
 - [Making it a good thin client](#making-it-a-good-thin-client)
 - [When it is not the right choice](#when-it-is-not-the-right-choice)
+
+## Windows 10 end of support
+
+Windows 10 support ended on 14 October 2025, and the extended security updates for home users a year later. Many PCs
+cannot run Windows 11 (no TPM 2.0, a CPU older than the list): they still work, but online without security updates
+they are a risk. The third way between throwing them away and keeping them unpatched: **terminals for a Windows that
+is up to date**. OpenThinRDP replaces Windows 10 with a small, locked-down system that updates itself, and opens a
+Windows 11 or Windows Server desktop over Remote Desktop; programs and data stay on the up-to-date computer.
+
+| You have | Connect the old PCs to |
+|---|---|
+| **At home**: one newer PC with Windows 11 Pro, and an old laptop | that PC, from another room or from outside ([at home](home.md)) |
+| **A small office**: a Windows Server or a few Windows 11 Pro PCs | Remote Desktop Services on the server, or each user's PC |
+| **A company with a domain**: RDS or VDI on Hyper-V, Proxmox or VMware | the RD Connection Broker: a managed fleet of thin clients ([getting started](getting-started.md)) |
+
+What it saves: new hardware (a terminal needs far less than a Windows PC), updates on every PC (Windows, programs and
+antivirus are updated in one place; the terminals update themselves, signed, with a way back), and licences (no cost
+per device). On a laptop with room to spare, *Install alongside Windows* keeps Windows 10 next to it.
 
 ## What the PC needs
 

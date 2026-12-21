@@ -152,6 +152,11 @@ site, never which site it is. The project sees totals and averages, such as *HP 
 sign-in 4.2 s*, never a device followed over time. Devices before 0.3.3 and managers before 1.1.7 sent fewer counts
 to GoatCounter, also without any IP address.
 
+One thing is published, by model: the **names of the models** seen make the list of
+[models by brand](hardware.md#models-by-brand) on the website, which grows by itself, each with what its counts
+show: whether a device of that model reached a Windows desktop, used Wi-Fi, ran more than one monitor. Never how many
+devices of a model, nor anything about one device.
+
 ## What stays at your site
 
 Not sent anywhere, but worth knowing: to show the *experience* (0.2.23), each device writes in its event log how long
@@ -169,6 +174,11 @@ and the city PostHog finds from it. What is counted: the page, the site you came
 language of the browser, the width of the screen and the clicks on the download buttons. When you leave a page, also
 how many seconds it was in view (a tab in the background does not count) and how far down it was read, in percent.
 Until November 2026 the website counted its visits on GoatCounter, in the same way.
+
+The form of the [stories](stories.md#tell-your-story) sends, only when you press its button, what you wrote in it
+(the story; the name, the company, how many devices and what they replace only if you filled them in) and whether you
+allow us to publish it, to the same project and in the same way. We read the stories there; one is published on the
+stories page only when you allowed it, with the name and company you wrote, and never anything else about you.
 
 ## Choosing or switching it off
 

@@ -7,11 +7,11 @@ Light, made for Windows Remote Desktop, and your desktop keeps moving when the n
 OpenThinRDP is the free thin client that sets itself up.</i></p>
 
 <p align="center">
-<a href="https://openthinrdp.github.io/?from=readme#download"><b>⬇ Download</b></a> (the manager or the Assistant writes the stick for you)
+<a href="https://openthinrdp.com/?from=readme#download"><b>⬇ Download</b></a> (the manager or the Assistant writes the stick for you)
 &nbsp;·&nbsp; <a href="#try-it-in-five-minutes">Try it live, nothing installed</a>
 &nbsp;·&nbsp; <a href="#the-free-manager-know-what-is-broken-before-your-users-call">The free manager</a>
 &nbsp;·&nbsp; <a href="docs/guides.md">Guides</a>
-&nbsp;·&nbsp; <a href="https://openthinrdp.github.io/?from=readme">Website</a>
+&nbsp;·&nbsp; <a href="https://openthinrdp.com/?from=readme">Website</a>
 &nbsp;·&nbsp; <a href="docs/faq.md">FAQ</a>
 &nbsp;·&nbsp; <a href="README.it.md">Italiano</a>
 </p>
@@ -48,8 +48,8 @@ client, a mini PC or any PC from 2 GB of RAM. The first start asks your language
 | **Managed from one place** | settings, signed updates with pilot devices and a way back, remote screen, zero-touch from the domain: from a shared folder, no management server ([the manager](docs/manager.md)) |
 | **Everything Windows needs** | signature keys, tachographs and instruments passed whole, also mid-session; smart cards, several monitors, touch screens |
 | **Any hypervisor, any cloud** | Hyper-V, Proxmox VE, VMware vSphere, Nutanix AHV, XCP-ng, KVM, Azure, AWS, a physical PC; Linux desktops through xrdp ([Proxmox and VMware](docs/guides/proxmox-vmware-thin-client.md)) |
-| **Light, on what you have** | boots in seconds from 2 GB of RAM on any 64-bit PC or thin client: a used Dell Wyse 5070, HP t630 or Fujitsu Futro ([which ones](docs/guides/used-thin-client.md)), a mini PC, a laptop that cannot run Windows 11 ([after Windows 10](docs/guides/windows-10-end-of-support.md)) |
-| **Free** | no cost per device, no subscription, no account: the client is open source (GPLv3), the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) free for any use |
+| **Light, on what you have** | boots in seconds from 2 GB of RAM on any 64-bit PC or thin client: a used Dell Wyse 5070, HP t630 or Fujitsu Futro ([which ones](docs/guides/used-thin-client.md)), a mini PC, a laptop that cannot run Windows 11 ([after Windows 10](docs/guides/old-pc-thin-client.md#windows-10-end-of-support)) |
+| **Free** | no cost per device, no subscription, no account: the client is open source, the [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) free for any use |
 
 > **In production every day.** OpenThinRDP runs the whole thin client fleet of the company it was built for:
 > 15 Dell OptiPlex 3000 Thin Clients at desks, tills, a laboratory, weighing stations and a wall screen on Wi-Fi,
@@ -60,7 +60,7 @@ client, a mini PC or any PC from 2 GB of RAM. The first start asks your language
 
 ## The free manager: know what is broken before your users call
 
-The [OpenThinRDP Manager](https://openthinrdp.github.io/manager.html?from=readme) is a free Windows application that checks
+The [OpenThinRDP Manager](https://openthinrdp.com/manager.html?from=readme) is a free Windows application that checks
 **your whole infrastructure in 30 seconds**: Hyper-V hosts and failover clusters, Storage Spaces Direct, Proxmox,
 vSphere, Remote Desktop brokers and session hosts, Citrix, domain controllers and DNS, SQL Server Always On, Veeam
 and VM backups, Dell iDRAC and every certificate. Each problem in a plain sentence, the worst first, with a repair
@@ -83,7 +83,7 @@ updates itself.
 </p>
 
 **[⬇ Download the free manager](https://github.com/OpenThinRdp/openthinrdp-manager/releases/latest)** ·
-[its page](https://openthinrdp.github.io/manager.html?from=readme) · [page by page](docs/manager.md)
+[its page](https://openthinrdp.com/manager.html?from=readme) · [page by page](docs/manager.md)
 
 ## Try it in five minutes
 
@@ -108,7 +108,7 @@ updates itself.
 | | **OpenThinRDP** | Dell ThinOS | IGEL OS | Stratodesk NoTouch | ThinStation |
 |---|---|---|---|---|---|
 | Cost | free | comes with Dell thin clients | subscription per device | licence per device | free |
-| Source | client open (GPLv3), manager free | closed | closed | closed | open |
+| Source | client open source, manager free | closed | closed | closed | open |
 | Runs on | x86-64 PCs and thin clients, UEFI or BIOS; [Raspberry Pi 4](docs/guides/raspberry-pi-thin-client.md) (new) | Dell thin clients | many x86-64 devices | x86-64 PCs, Raspberry Pi | x86 PCs |
 | Protocols | RDP with UDP on by default, to Windows on any hypervisor or cloud, and xrdp; SPICE and VNC next | Citrix, Omnissa/VMware, Microsoft and more | Citrix, Omnissa/VMware, Microsoft and more | many | many (you build the image) |
 | Management | shared folder + Windows tool, no server | Wyse Management Suite | UMS server | NoTouch Center | configuration files on a network server |
@@ -117,7 +117,7 @@ updates itself.
 Need Citrix or Horizon? [Tell us](https://github.com/OpenThinRdp/openthinrdp/issues): what users ask for comes
 first. The comparison reflects
 public information and our understanding; product names are trademarks of their owners. In detail, with Linux Mint
-or Ubuntu with Remmina: [the alternatives](docs/alternatives.md) and [Remote Desktop from Linux](docs/guides/linux-rdp-client.md).
+or Ubuntu with Remmina: [the alternatives](docs/alternatives.md) and [Remote Desktop from Linux](docs/guides/linux-thin-client.md#from-a-linux-desktop-freerdp-or-remmina).
 
 > **Not openthinclient.** OpenThinRDP is a new, independent project, not affiliated with openthinclient: the names
 > sound alike, nothing else is shared.
@@ -125,12 +125,12 @@ or Ubuntu with Remmina: [the alternatives](docs/alternatives.md) and [Remote Des
 ## Guides
 
 Every guide by what you want to do, step by step: **[the guides](docs/guides.md)**, also on the website with a menu:
-**[openthinrdp.github.io/guides](https://openthinrdp.github.io/guides.html?from=readme)**.
+**[openthinrdp.com/guides](https://openthinrdp.com/guides.html?from=readme)**.
 
 **At home and for one PC**
 - [OpenThinRDP at home](docs/guides/home.md): an old laptop as a terminal for your Windows PC
-- [Windows 10 end of support](docs/guides/windows-10-end-of-support.md): old PCs as terminals for an up-to-date Windows
-- [Remote Desktop from Linux](docs/guides/linux-rdp-client.md): FreeRDP, Remmina or a thin client OS; slow RDP; Windows Home
+- [Windows 10 end of support](docs/guides/old-pc-thin-client.md#windows-10-end-of-support): old PCs as terminals for an up-to-date Windows
+- [Linux thin client OS and Remote Desktop from Linux](docs/guides/linux-thin-client.md): FreeRDP, Remmina or a thin client OS; slow RDP; Windows Home
 - [Raspberry Pi as a thin client](docs/guides/raspberry-pi-thin-client.md) (new)
 - [Can't connect?](docs/guides/cant-connect.md): every case, step by step, and what the device says
 - [OpenThinRDP Assistant](docs/guides/pc-setup.md): Remote Desktop on your Windows PC in one click, and the stick of the device
@@ -142,7 +142,7 @@ Every guide by what you want to do, step by step: **[the guides](docs/guides.md)
 - [Turning an old PC into a thin client](docs/guides/old-pc-thin-client.md)
 - [Replacing Dell ThinOS](docs/guides/replace-dell-thinos.md)
 - [Proxmox, VMware and Nutanix](docs/guides/proxmox-vmware-thin-client.md)
-- [A free health check for Hyper-V and Remote Desktop](docs/guides/hyper-v-rds-health-check.md): the manager alone
+- [A free health check for Hyper-V and Remote Desktop](https://openthinrdp.com/manager.html): the manager alone
 
 **Reference**
 - [Every feature in detail](docs/features.md), [every setting](docs/configuration.md), [RDP over UDP](docs/udp.md),
@@ -183,14 +183,14 @@ test more models, and pays for the subscriptions and services that make every re
 - [Support it on Liberapay](https://liberapay.com/Ceschi-Ops), once or every month
 - [Donate with PayPal](https://paypal.me/openthinrdp)
 - Used thin clients or mini PCs you no longer need? Each model we can test becomes one more on the
-  [hardware list](docs/hardware.md). Write to [openthinrdp@gmail.com](mailto:openthinrdp@gmail.com) and we will tell
+  [hardware list](docs/hardware.md). Write to [info@openthinrdp.com](mailto:info@openthinrdp.com) and we will tell
   you where to send it.
 
 ## Contact
 
 - Questions, ideas and test reports: the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions).
 - Something that does not work: an [issue](https://github.com/OpenThinRdp/openthinrdp/issues).
-- Anything else, or what you would rather not write in public: [openthinrdp@gmail.com](mailto:openthinrdp@gmail.com).
+- Anything else, or what you would rather not write in public: [info@openthinrdp.com](mailto:info@openthinrdp.com).
   Security problems: see [SECURITY.md](SECURITY.md).
 
 ## License

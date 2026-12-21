@@ -1,0 +1,28 @@
+name: site
+
+# The website openthinrdp.com is built from these documents (README, docs, CHANGELOG) and from the releases. GitHub
+# starts the schedule of the website only every few hours, so a change here tells it at once: the build of the
+# website waits the few minutes GitHub needs to serve the new files, then publishes. The token (SITE_BUILD_TOKEN) can
+# only start the workflows of the website's repository; without it nothing happens here and the schedule stays.
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - CHANGELOG.md
+      - docs/**
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  tell-the-website:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the build of the website
+        env:
+          GH_TOKEN: ${{ secrets.SITE_BUILD_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "no SITE_BUILD_TOKEN: the website waits for its schedule"; exit 0; fi
+          gh workflow run build -R OpenThinRdp/openthinrdp.github.io && echo "the website builds now"

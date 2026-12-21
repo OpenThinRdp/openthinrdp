@@ -1,4 +1,4 @@
-# Replacing Dell ThinOS with OpenThinRDP on Dell thin clients
+# Free Dell ThinOS alternative: OpenThinRDP on Wyse and OptiPlex thin clients
 
 **Your Dell thin clients still work, and they can do more: RDP over UDP, a sign-in with your logo, signed updates
 and a free manager, with no licence per device.**
@@ -6,6 +6,23 @@ and a free manager, with no licence per device.**
 Dell OptiPlex Thin Clients and Wyse thin clients that run ThinOS are 64-bit x86 PCs with UEFI. OpenThinRDP runs
 on them like on any other PC: the production fleet OpenThinRDP comes from is Dell OptiPlex 3000 Thin Clients that ran
 ThinOS before, and they connect every day to a Windows 11 VDI through two RD Connection Brokers.
+
+**Proven on the Wyse 5070**, the most common used thin client: installed, two screens, Wi-Fi and cable, RDP over UDP
+to an RDS broker, Jabra SPEAK 510 and Evolve2 30 with their microphones and a Logitech webcam, all working
+([the report](https://github.com/OpenThinRdp/openthinrdp/discussions/3), December 2026).
+
+### Why companies look for a ThinOS alternative
+
+As Dell's own pages put it (checked December 2026):
+- **ThinOS 10** (since February 2025) is managed with Wyse Management Suite, and Dell's release notes say plainly
+  that non-Dell hardware is not supported
+  ([ThinOS 10 2605](https://www.dell.com/community/en/conversations/wyse-thinos/thinos-10-2605-released/6a4e388c30ba7b5c1ccde618)).
+- A device converted to ThinOS, or bought without an OS, needs a **ThinOS activation licence**
+  ([Dell](https://www.dell.com/support/manuals/en-us/optiplex-7410-65w-aio/thinos_installation_tal/when-is-a-thinos-activation-license-required)).
+- Older models leave the newest ThinOS behind: check yours in Dell's
+  [thin client OS lifecycle matrix](https://www.delltechnologies.com/resources/en-us/asset/technical-guides-support-information/products/thin-clients/wyse-thin-clients-os-lifecycle-matrix.pdf).
+
+OpenThinRDP gives the same devices a current Debian 13 with security updates, for free, managed from a shared folder.
 
 This guide is for networks built on **Windows Remote Desktop** (RDS session hosts, a VDI collection, or Windows PCs),
 where OpenThinRDP does its best work. Citrix or Omnissa Horizon? [Tell us](https://github.com/OpenThinRdp/openthinrdp/issues): what users ask for comes first.

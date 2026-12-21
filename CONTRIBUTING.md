@@ -51,7 +51,7 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 | `image/` | the ISO build (live-build in a container), the FreeRDP build and the example site folder |
 | `management/publish/` | building and signing update packages |
 | `tests/` | tests that run in a Debian container |
-| `docs/` | the documentation, also published as the [website](https://openthinrdp.github.io/) |
+| `docs/` | the documentation, also published as the [website](https://openthinrdp.com/) |
 
 The Windows manager is a separate project: [openthinrdp-manager](https://github.com/OpenThinRdp/openthinrdp-manager).
 
