@@ -209,7 +209,9 @@ dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 darch(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" "$2" > $d/DEBIAN/control; dpkg-deb -b $d "$3" >/dev/null; }
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs/amd64 $U/pkg-0.3.1/debs/arm64; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh
 darch 1.5 amd64 $U/pkg-0.3.1/debs/amd64/otr-dummy_1.5_amd64.deb; darch 1.0 arm64 $U/pkg-0.3.1/debs/arm64/otr-dummy_1.0_arm64.deb
-$OTR/auto-update.sh install 0.3.1 downgrade
+echo "stand-in-package" > $OTR_LIB/packages-missing; $OTR/auto-update.sh install 0.3.1 downgrade
+ok "an install that left packages missing says so in its status at once, not only at the next check" 'grep -q "^up to date: 0.3.1 .*DEGRADED: missing packages stand-in-package" $U/status'
+rm -f $OTR_LIB/packages-missing
 ok "going back: the .deb of this architecture in debs/<arch>/ is put back, the other one ignored" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.5 ] && grep -q "^up to date: 0.3.1" $U/status'
 dpkg -r otr-dummy >/dev/null 2>&1; rm -f /tmp/otr-dummy-2.deb; to ""
 # --- post-quantum signatures (ML-DSA-65) next to the OpenPGP ones: throw-away keys of OpenSSL (lib/common.sh pq_check)

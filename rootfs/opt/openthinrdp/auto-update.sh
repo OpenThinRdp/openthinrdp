@@ -41,6 +41,8 @@ mkdir -p $W; chmod 700 $W
 # Update now, pressed on the sign-in screen (kiosk.sh notice_band): the same, once
 if [ "$1" = check-github ] && [ -n "$(kread openthinrdp-update-now 8)" ]; then OTR_UPDATE_NOW=1; rm -f "$OTR_KRUN/openthinrdp-update-now"; fi
 
+# Packages the last update could not install (install.sh writes their names to packages-missing): said in the status
+missing_note(){ [ -s "$OTR_LIB/packages-missing" ] && printf ', DEGRADED: missing packages %s' "$(cat "$OTR_LIB/packages-missing")"; }
 if [ "$1" = install ]; then
   V=${2-}
   [[ $V =~ ^[0-9A-Za-z._-]+$ ]] && { [ -z "${3-}" ] || [ "${3-}" = downgrade ]; } || { echo "usage: $0 install <version> [downgrade]"; exit 2; }
@@ -90,9 +92,7 @@ if [ "$1" = install ]; then
   exit $rc
 fi
 
-# Packages the last update could not install (install.sh writes their names to packages-missing): said in the status,
-# and tried again here, at most once an hour, until they are in
-missing_note(){ [ -s "$OTR_LIB/packages-missing" ] && printf ', DEGRADED: missing packages %s' "$(cat "$OTR_LIB/packages-missing")"; }
+# the packages still missing (missing_note) tried again, at most once an hour, until they are in
 retry_missing(){ local f=$OTR_LIB/packages-missing m kb
   [ -s "$f" ] || return 0
   [ -z "$(find "$W/packages-retry" -mmin -60 2>/dev/null)" ] || return 0
