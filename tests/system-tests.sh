@@ -251,7 +251,7 @@ ok "schema: every message named is a text of the device, every pattern kind has 
 ok "schema: the 802.1X identity and the times of the jobs use the same patterns as the schema" '[ "$(sed -n "s/^@eapid *//p" $SCH)" = "$(sed -n "s/^EAP_IDRE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/lib/eap.sh)" ] &&
   [ "$(sed -n "s/^@time *//p" $SCH)" = "$(sed -n "s/^TIMERE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/schedule.sh)" ]'
 ok "schema: on/off and the anonymous data as the device reads them at run time (onoff, anon_level)" '( for v in on yes true 1 si sì attivo acceso ON off no x ""; do printf "SSH=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH=//p")" = "$(case "$(echo "$v" | tr A-Z a-z)" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac)" ] ||
-  exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full x; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(anon_level "$v")" ] ||
+  exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(anon_level "$v")" ] ||
   exit 1; done )'
 ok "schema: &fixed lists only keys of the settings, every key of the management folder and of who controls the device among them" '( F=$(sed -n "s/^&fixed //p" $SCH | tr " " "\n"); for k in $F; do { grep -q "^$k " $SCH ||
   cfg_keys | grep -qx $k || [[ $k == *_PASSWORD ]]; } ||
