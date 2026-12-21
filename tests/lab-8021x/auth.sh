@@ -9,6 +9,8 @@
 #   auth.sh flap                  link down and up (cable out and in), the port closed again
 #   auth.sh wlan SERVER KEYMGMT PMF   hostapd as a Wi-Fi access point on wlan0 (mac80211_hwsim), WPA-Enterprise
 L=/lab; O=/lab/out; mkdir -p $O
+# the certificate name of a scenario: one of the three the PKI makes, nothing else goes into a path
+server_name(){ case "$1" in server|rogue-server|other-server) ;; *) echo "auth.sh: unknown server certificate $1" >&2; exit 2 ;; esac; }
 ts(){ date '+%H:%M:%S.%3N'; }
 close_port(){ nft flush set inet lab ok 2>/dev/null; echo "$(ts) port closed" >> $O/port.log; }
 case "$1" in
@@ -28,7 +30,7 @@ NFT
     echo setup ;;
   hostapd)
     pkill -x hostapd; pkill -f 'hostapd_cli -i eth0'; sleep 0.5; close_port
-    S=${2:-server}
+    S=${2:-server}; server_name "$S"
     {
       echo "interface=eth0"; echo "driver=wired"; echo "ctrl_interface=/run/hostapd"
       echo "logger_stdout=-1"; echo "logger_stdout_level=1"
@@ -42,8 +44,10 @@ NFT
     } > /tmp/hostapd-wired.conf
     echo "$(ts) ----- hostapd $S ${3:-internal}" >> $O/hostapd.log
     hostapd -t /tmp/hostapd-wired.conf >> $O/hostapd.log 2>&1 &
-    sleep 1
-    hostapd_cli -i eth0 -p /run/hostapd -a $L/hostapd-action.sh -B >/dev/null
+    # the control socket of hostapd (up to 10 s), then hostapd_cli on it: no socket = no managed port, said, not ignored
+    for _ in $(seq 1 50); do [ -S /run/hostapd/eth0 ] && break; sleep 0.2; done
+    [ -S /run/hostapd/eth0 ] || { echo "auth.sh: hostapd did not open its control socket" >&2; exit 1; }
+    hostapd_cli -i eth0 -p /run/hostapd -a $L/hostapd-action.sh -B >/dev/null || { echo "auth.sh: hostapd_cli did not start" >&2; exit 1; }
     echo "hostapd $S" ;;
   nohostapd)
     pkill -x hostapd; pkill -f 'hostapd_cli -i eth0'; sleep 0.5
@@ -54,7 +58,7 @@ NFT
     close_port; ip link set eth0 down; sleep "${2:-2}"; ip link set eth0 up; echo "$(ts) link flapped" >> $O/port.log ;;
   wlan)
     pkill -f 'hostapd -t /tmp/hostapd-wlan'; sleep 0.5
-    S=${2:-server}; K=${3:-WPA-EAP WPA-EAP-SHA256}; P=${4:-1}
+    S=${2:-server}; server_name "$S"; K=${3:-WPA-EAP WPA-EAP-SHA256}; P=${4:-1}
     ip addr add 10.78.0.1/24 dev wlan0 2>/dev/null
     cat > /tmp/hostapd-wlan.conf <<EOF
 interface=wlan0

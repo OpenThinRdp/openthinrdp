@@ -31,6 +31,7 @@ fi_env(){ printf 'MODULES=dep\nupdate_initramfs=yes\n' > $IT/ir.conf
   rm -f $OTR_LIB/.dualboot $OTR_LIB/.grub-silent $OTR_LIB/.grub-dualboot; : > $OTR_EVENTS; }
 firun(){ PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir FI_IRCONF=$IT/ir.conf FI_FSTAB=$IT/fstab FI_CPUINFO=$IT/cpuinfo FI_CMDLINE=$IT/cmdline FI_NO_INITRAMFS=1 $OTR/install-finish.sh "" "" >/dev/null 2>&1; }
 dpkg -i $IT/repo/live-boot_1_all.deb $IT/repo/live-config_1_all.deb $IT/repo/live-config-systemd_1_all.deb $IT/repo/intel-microcode_1_all.deb $IT/repo/amd64-microcode_1_all.deb >/dev/null 2>&1
+for p in live-boot live-config live-config-systemd intel-microcode amd64-microcode; do dpkg -s $p >/dev/null 2>&1 || echo "ERROR: $p was not installed before install-finish.sh" >&2; done   # the removals below start from them
 fi_env; firun
 ok "install-finish: the live packages gone all at once, the microcode of the other maker (Intel CPU: the AMD one) gone, its own kept" '! dpkg -s live-boot >/dev/null 2>&1 &&
   ! dpkg -s live-config >/dev/null 2>&1 && ! dpkg -s live-config-systemd >/dev/null 2>&1 && ! dpkg -s amd64-microcode >/dev/null 2>&1 && dpkg -s intel-microcode >/dev/null 2>&1'
@@ -51,16 +52,18 @@ ok "install-finish: without Windows the boot menu hidden, no time to wait; boot.
 ok "preseed: with a BIOS grub-pc goes in first, then install-finish.sh (its update-grub finds the boot loader in place)" 'b=$(grep -n "apt-install grub-pc" $PS | cut -d: -f1); f=$(grep -n "in-target /opt/openthinrdp/install-finish.sh" $PS | cut -d: -f1); [ -n "$b" ] &&
   [ -n "$f" ] && [ "$b" -lt "$f" ]'
 # BIOS, "install alongside Windows": partman-auto/disk is empty; grub-pc goes to the disk chosen in the early command
-# (grub-installer/bootdev), never to "the first disk" of list-devices (it can be the installation stick); none chosen: nothing
+# (grub-installer/bootdev), never to "the first disk" of list-devices (it can be the installation stick); none chosen:
+# nothing is written and the late command fails. A failing step (grub-install, update-grub) fails it too.
 LC=$(sed -n '/^d-i preseed\/late_command string/,/^  CD=/p' $PS | sed '1d;$d; s/ \\$//; s|! -d /sys/firmware/efi|1 = 1|')
-lcrun(){ ( b=$(mktemp -d); printf '#!/bin/sh\ncase "$1" in partman-auto/disk) echo "$PD" ;; grub-installer/bootdev) echo "$BD" ;; esac\n' > $b/debconf-get
-    printf '#!/bin/sh\necho "$*" >> %s/calls\n' $b > $b/in-target; cp $b/in-target $b/apt-install; cp $b/in-target $b/logger
+lcrun(){ ( b=$(mktemp -d); printf '#!/bin/sh\ncase "$1" in grub-installer/bootdev) echo "$BD" ;; esac\n' > $b/debconf-get
+    printf '#!/bin/sh\necho "$*" >> %s/calls\ncase "$*" in *"$FAILON"*) [ -n "$FAILON" ] && exit 1 ;; esac\nexit 0\n' $b > $b/in-target; cp $b/in-target $b/apt-install; cp $b/in-target $b/logger
     printf '#!/bin/sh\necho "list-devices used" >> %s/calls\necho /dev/sdb\n' $b > $b/list-devices
-    chmod +x $b/*; mkdir -p /target/tmp; PATH=$b:$PATH; eval "$LC"; cat $b/calls 2>/dev/null; rm -rf $b ) 2>/dev/null; }
-ok "preseed: BIOS late_command without partman-auto/disk uses the disk of the early command, never the first disk of list-devices" '[ -n "$LC" ] && ! grep -q "list-devices disk | head" $PS &&
-  o=$(PD="" BD=/dev/sda lcrun) && echo "$o" | grep -q "grub-install --target=i386-pc /dev/sda" && ! echo "$o" | grep -q "list-devices used" && ! echo "$o" | grep -q /dev/sdb &&
-  o=$(PD=/dev/nvme0n1 BD=/dev/sda lcrun) && echo "$o" | grep -q "grub-install --target=i386-pc /dev/nvme0n1" &&
-  o=$(PD="" BD="" lcrun) && ! echo "$o" | grep -q "grub-install" && ! echo "$o" | grep -q "list-devices used" && echo "$o" | grep -q "grub-pc not installed"'
+    chmod +x $b/*; mkdir -p /target/tmp; PATH=$b:$PATH; ( eval "$LC" ) 2>/dev/null; echo "rc=$?"; cat $b/calls 2>/dev/null; rm -rf $b ); }
+ok "preseed: BIOS late_command uses the disk of the early command, never the first disk of list-devices; no disk or a failed step fails it" '[ -n "$LC" ] && ! grep -q "list-devices disk | head" $PS &&
+  o=$(BD=/dev/sda FAILON="" lcrun) && echo "$o" | grep -q "^rc=0" && echo "$o" | grep -q "grub-install --target=i386-pc /dev/sda" && ! echo "$o" | grep -q "list-devices used" && ! echo "$o" | grep -q /dev/sdb &&
+  o=$(BD="" FAILON="" lcrun) && echo "$o" | grep -q "^rc=1" && ! echo "$o" | grep -q "grub-install" && echo "$o" | grep -q "grub-pc not installed" &&
+  o=$(BD=/dev/sda FAILON="grub-install" lcrun) && echo "$o" | grep -q "^rc=1" && echo "$o" | grep -q "the boot loader was not installed on /dev/sda" && ! echo "$o" | grep -q "update-grub" &&
+  o=$(BD=/dev/sda FAILON="update-grub" lcrun) && echo "$o" | grep -q "^rc=1"'
 # a live package whose removal records the initramfs setting of that moment; update-initramfs records its calls
 dpkg --purge otr-needs-live-config live-config >/dev/null 2>&1
 itpkg live-tools; printf '#!/bin/sh\nsed -n "s/^update_initramfs=//p" %s/ir.conf >> %s/ir.during\n' $IT $IT > $IT/build/live-tools/DEBIAN/postrm
@@ -87,7 +90,7 @@ mkrw(){ # DEVICE-ID-LINE (empty = no device.id)
   echo hostkey > $IT/rw/etc/ssh/ssh_host_ed25519_key; chmod 600 $IT/rw/etc/ssh/ssh_host_ed25519_key; echo other > $IT/rw/etc/ssh/sshd_config
   [ -n "$1" ] && echo "$1" > $IT/rw/var/lib/openthinrdp/device.id
   # deleted in the live system: an overlay whiteout (a character device 0/0) over a file of the disk
-  echo old > $IT/root/etc/openthinrdp/smb.cred; mknod $IT/rw/etc/openthinrdp/smb.cred c 0 0 2>/dev/null
+  echo old > $IT/root/etc/openthinrdp/smb.cred; WO=1; mknod $IT/rw/etc/openthinrdp/smb.cred c 0 0 2>/dev/null; [ -c $IT/rw/etc/openthinrdp/smb.cred ] || { WO=0; echo "NOTE: no whiteout here (mknod is not allowed in this container): the deleted-file checks are skipped" >&2; }
   rm -rf $IT/sys; mkdir -p $IT/sys/class/dmi/id $IT/sys/class/net/eth0/device $IT/sys/class/net/lo
   echo 4C4C4544-0042-3510-8051-B4C04F4A1234 > $IT/sys/class/dmi/id/product_uuid; echo 00:11:22:cc:dd:ee > $IT/sys/class/net/eth0/address
   echo 00:00:00:00:00:00 > $IT/sys/class/net/lo/address; : > $OTR_EVENTS; }
@@ -99,8 +102,8 @@ ok "import, the same machine: settings with its name, site, certificates, the se
   [ -f $R/var/lib/bluetooth/AA:BB/info ] && [ "$(stat -c %a $R/etc/ssh/ssh_host_ed25519_key)" = 600 ] && [ -f $R/var/lib/openthinrdp/lang ] && [ -f $R/var/lib/openthinrdp/central-common.conf ] &&
   grep -q "set up live on this machine" $OTR_EVENTS'
 ok "import, the same machine: never the state of the updates, of the firmware, the machine id or another SSH file; a file deleted live deleted here" '[ ! -e $R/var/lib/openthinrdp/update-version ] &&
-  [ ! -e $R/var/lib/openthinrdp/firmware-trimmed ] && [ ! -e $R/var/lib/openthinrdp/device.id ] && [ ! -e $R/etc/ssh/sshd_config ] && { [ ! -c $IT/rw/etc/openthinrdp/smb.cred ] ||
-  { [ ! -e $R/etc/openthinrdp/smb.cred ] && grep -q "1 deleted there" $OTR_EVENTS; }; }'
+  [ ! -e $R/var/lib/openthinrdp/firmware-trimmed ] && [ ! -e $R/var/lib/openthinrdp/device.id ] && [ ! -e $R/etc/ssh/sshd_config ] && { [ "$WO" = 0 ] || { [ -c $IT/rw/etc/openthinrdp/smb.cred ] &&
+  [ ! -e $R/etc/openthinrdp/smb.cred ] && grep -q "1 deleted there" $OTR_EVENTS; }; }'
 mkrw "11111111-2222-3333-4444-555555555555 00:aa:bb:cc:dd:ee"; imp
 ok "import, another machine (a stick to install many): settings without the name, site, certificates, update key, language; nothing of that device" '! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf &&
   grep -qx "BROKER=rdp.example" $R/etc/openthinrdp/openthinrdp.conf && [ -f $R/etc/openthinrdp/site.conf ] && [ -f $R/etc/openthinrdp/ca/site.crt ] && [ -f $R/etc/openthinrdp/update-key.asc ] &&
@@ -119,7 +122,7 @@ ok "import, a stick prepared elsewhere: only regular files (a link on it is not 
 rm -rf $IT/rw; : > $OTR_EVENTS; imp
 ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
 ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation, only when it changed" '( PS=$(mktemp -d); mkdir -p $PS/class/dmi/id $PS/class/net/eth0/device $PS/class/net/lo; echo 11111111-2222-3333-4444-555555555555 > $PS/class/dmi/id/product_uuid; echo AA:BB:CC:00:00:01 > $PS/class/net/eth0/address; echo 00:00:00:00:00:00 > $PS/class/net/lo/address
-  OTR_LIB=$(mktemp -d); PERSIST_SYS=$PS; eval "$(sed -n "/^dev_id(){/,/printf . %s. \"\${m,,}\"; done; }/p" $OTR/persist.sh)"; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"
+  OTR_LIB=$(mktemp -d); PERSIST_SYS=$PS; eval "$(xsed -n "/^dev_id(){/,/printf . %s. \"\${m,,}\"; done; }/p" $OTR/persist.sh)"; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"
   [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:01" ] || exit 1
   touch -d @978307200 $OTR_LIB/device.id; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(stat -c %Y $OTR_LIB/device.id)" = 978307200 ] || exit 1
   echo AA:BB:CC:00:00:02 > $PS/class/net/eth0/address; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:02" ] )'
@@ -168,6 +171,14 @@ ok "site on the stick: the live system before the secrets, the boot and the sess
   grep -qx "ConditionPathIsDirectory=/run/live/medium" $U && grep -q "openthinrdp-site-stick.service" $OTR/lib/units.sh &&
   grep -q "\[ \"\$(cat \"\$OTR_LIB/site-stick\" 2>/dev/null)\" = \"\$h\" \] && exit 0" $OTR/site-stick.sh && a=$(grep -n "site-stick.sh\" import" $OTR/install-finish.sh | cut -d: -f1) &&
   b=$(grep -n "persist.sh\" import" $OTR/install-finish.sh | cut -d: -f1) && [ "$a" -lt "$b" ]'
+# the live system's start: the partition of the site hashed, taken again only when it changed. The copy of the script has only
+# the lines that find the stick replaced (the live medium, its device, the partition: a file); the rule under test is its own
+SSC=$IT/site-stick-copy.sh; sed -e 's#^\[ -d /run/live/medium \] && ! otr_installed || exit 0#:#' -e 's#^src=\$(findmnt.*#src=/dev/x1#' -e 's#^case "\$src" in /dev/sd.*#:#' -e "s#^p=\$(site_part \"\$(disk_of \"\$src\")\") || exit 0#p=$IT/site.tar#" $OTR/site-stick.sh > $SSC
+ssboot(){ rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp/sealed; IMP_ROOT=$IT/sroot bash $SSC >/dev/null 2>&1; }
+ssn(){ grep -c "site: the settings of the site taken from the stick" $OTR_EVENTS; }
+ssrc; star site.conf; rm -f $OTR_LIB/site-stick; : > $OTR_EVENTS; ssboot; n1=$(ssn); ssboot; n2=$(ssn)
+ssrc; echo "X=1" >> $SS/site.conf; star site.conf; ssboot; n3=$(ssn); ssboot; n4=$(ssn); rm -f $OTR_LIB/site-stick
+ok "site on the stick: at the start of the live system taken once, not again while the stick is as it was, again when it changed" '[ "$(grep -c "^p=.*site.tar$" $SSC)" = 1 ] && [ "$n1" = 1 ] && [ "$n2" = 1 ] && [ "$n3" = 2 ] && [ "$n4" = 2 ]'
 : > $OTR_EVENTS
 # --- install.sh (an update): never the Secure Boot chain on a PC started with a legacy BIOS (its installation removed
 # it, every update put it back); the restart of the kiosk by the update is not a start of the device
@@ -176,8 +187,15 @@ eval "$(grep '^efi_only(){' $IS)"
 ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a UEFI one keeps the list whole" '[ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed os-prober | INSTALL_EFI=/nonexistent efi_only | tr "\n" " ")" = "zstd os-prober " ] &&
   mkdir -p $IT/efi && [ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed | INSTALL_EFI=$IT/efi efi_only | tr "\n" " ")" = "zstd shim-signed grub-efi-amd64-signed " ] &&
   grep -q "grep -v .\^firmware-. | efi_only | while read -r p" $IS'
+# the line of the kiosk that measures the time from power on, run on its own (the uptime file replaced by a test one):
+# a kiosk restarted by an update finds the mark of this start (install.sh makes it) and says nothing; a start of the device says
+BR=$(sed -n '/^  \[ -e "\$OTR_KRUN\/kiosk.bootready" \] || {/,/^    \[ "\$up" -lt 600 \] && ev /p' $OTR/kiosk.sh | sed "s#/proc/uptime#$IT/uptime#")
+brun(){ ( OTR_KRUN=$IT/krun; mkdir -p $OTR_KRUN; rm -f $OTR_KRUN/kiosk.bootready; [ "${2:-}" = mark ] && : > $OTR_KRUN/kiosk.bootready; echo "$1 0" > $IT/uptime; : > $IT/bev
+    ev(){ echo "$*" >> $IT/bev; }; eval "$BR"; [ -e $OTR_KRUN/kiosk.bootready ] && echo marked >> $IT/bev; cat $IT/bev ); }
 ok "update: the kiosk restarted by an update does not log its start as the time from power on (the mark of this start made first)" 'a=$(grep -n "touch \$OTR_KRUN/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] &&
   [ "$a" -lt "$b" ] && grep -q "\[ -e \"\$OTR_KRUN/kiosk.bootready\" \] ||" $OTR/kiosk.sh'
+ok "update: the kiosk restarted by an update does not log its start as the time from power on; a start of the device does, within 10 minutes of it" '[ "$(echo "$BR" | wc -l)" = 2 ] && [ "$(brun 42.5)" = "sign-in screen ready 42 s after power on
+marked" ] && [ "$(brun 42.5 mark)" = "marked" ] && [ "$(brun 700.1)" = "marked" ]'
 rm -rf $IT
 # the files step of install.sh, run from a scratch package with the copy of the rootfs replaced: a copy that fails ends the
 # package with an error and VERSION is not written (the updater would record the release as installed); a good one writes it last

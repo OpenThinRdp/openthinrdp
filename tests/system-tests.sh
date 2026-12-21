@@ -9,8 +9,8 @@ ok "status: the session quality only from numbers; a quality file with code in i
   [ "$o" = "SESSION_QUALITY=50.0 ms 40 kbit/s" ]; r=$?; rm -f $OTR_KRUN/kiosk.quality /tmp/otr-pwnq; exit $r )'
 # (the kiosk account needs no plymouth at all; the screen is handed over at the last moment by the kiosk,
 # through screen-handover.sh with two fixed words, never plymouth itself)
-ok "sudo: no plymouth for the kiosk account (plymouth with other arguments runs commands as root), the kiosk calls none" '! grep -qE "^[^#]*plymouth" /src/rootfs/etc/sudoers.d/openthinrdp &&! grep -qE "^[^#]*plymouth" $KSH &&
-  { ! command -v visudo >/dev/null || visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp; }'
+ok "sudo: no plymouth for the kiosk account (plymouth with other arguments runs commands as root), the kiosk calls none" 'none -E "^[^#]*plymouth" /src/rootfs/etc/sudoers.d/openthinrdp && none -E "^[^#]*plymouth" $KSH &&
+  command -v visudo >/dev/null && visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp'
 ok "screen handover: the kiosk lets the boot picture go right before X and ends it once X is there, through two fixed words; anything else refused" 'grep -qF "/opt/openthinrdp/screen-handover.sh release, /opt/openthinrdp/screen-handover.sh quit," /src/rootfs/etc/sudoers.d/openthinrdp &&
   ! grep -qE "screen-handover.sh \\*" /src/rootfs/etc/sudoers.d/openthinrdp && [ -x /src/rootfs/opt/openthinrdp/screen-handover.sh ] &&
   grep -q "^  sudo -n \"\$OTR/screen-handover.sh\" release" $OTR/lib/kiosk-x.sh && grep -q "^x_handed(){ sudo -n \"\$OTR/screen-handover.sh\" quit" $OTR/lib/kiosk-x.sh &&
@@ -21,7 +21,7 @@ ok "screen handover: the kiosk lets the boot picture go right before X and ends 
   [ $r2 = 0 ] )'
 # apply.sh at every start must not enable ssh and the apt timers again: each enable reloads systemd (ssh three times,
 # through its SysV script) and the screen of the kiosk waits for it. Only what is not so yet is touched.
-ok "apply: units enabled or disabled only when not so yet (no reload of systemd at every start)" '( eval "$(sed -n "/^want(){/,/done; return 0; }/p" /src/rootfs/opt/openthinrdp/apply.sh)"; systemctl(){ echo "$*" >> /tmp/otr-want; case "$1" in is-enabled) [ "$2" = on.service ] &&
+ok "apply: units enabled or disabled only when not so yet (no reload of systemd at every start)" '( eval "$(sed -n "/^want(){/,/done; return 0; }/p" /src/rootfs/opt/openthinrdp/apply.sh | xne)"; systemctl(){ echo "$*" >> /tmp/otr-want; case "$1" in is-enabled) [ "$2" = on.service ] &&
   echo enabled ||
   echo disabled ;; is-active) [ "$3" = on.service ] ;; esac; }; rm -f /tmp/otr-want; want on on.service; want off off.service; a=$(grep -cE "^(enable|disable|start|stop)" /tmp/otr-want); want on off.service; b=$(grep -E "^(enable|start)" /tmp/otr-want | tr "\n" ";"); rm -f /tmp/otr-want; [ "$a" = 0 ] &&
   [ "$b" = "enable off.service;start --no-block off.service;" ] && ! grep -qE "systemctl (enable|disable) --now" /src/rootfs/opt/openthinrdp/apply.sh )'
@@ -33,6 +33,7 @@ ok "management folder mounted for root only (0600/0700, no noperm): the kiosk ca
 UB=$(mktemp -d)
 printf '#!/bin/bash\ncase "$*" in *TYPE*) cat %s/type ;; *LABEL*) cat %s/label ;; esac\n' $UB $UB > $UB/blkid; echo STICK > $UB/label
 printf '#!/bin/bash\nexit 0\n' > $UB/udevadm; printf '#!/bin/bash\necho "$*" > %s/mount\n' $UB > $UB/systemd-mount; chmod +x $UB/*
+cp -a $OTR_CONF $UB/conf.keep 2>/dev/null || : > $UB/conf.keep   # the settings file as it was, put back after the USB checks
 um(){ echo $1 > $UB/type; rm -f $UB/mount; printf 'USB_MODE=disks\n' > $OTR_CONF; PATH=$UB:$PATH $OTR/usb-mount.sh sdz1; : > $OTR_CONF; cat $UB/mount 2>/dev/null; }
 ok "USB storage: FAT, exFAT and NTFS mounted nosuid,nodev,noexec for the kiosk, discs read-only as well" '[ "$(um vfat)" = "--no-block --collect -t vfat -o nosuid,nodev,noexec,uid=$(id -u kiosk),gid=$(id -g kiosk),umask=022,utf8,flush /dev/sdz1 /media/STICK" ] &&
   um exfat | grep -q -- "-t exfat -o nosuid,nodev,noexec," && um ntfs | grep -q -- "-t ntfs3 -o nosuid,nodev,noexec,uid=" && um iso9660 | grep -q -- "-t iso9660 -o nosuid,nodev,noexec,ro /dev/sdz1"'
@@ -42,19 +43,21 @@ ok "USB storage: ext4 and other Linux file systems not mounted (a set-user-ID sh
 ok "USB storage: a label of dots ('..', '...', '.x') or an empty one never becomes the mount point (/media/.. is /); the device name is used" '[ "$(for l in .. ... .hid ""; do echo "$l" > $UB/label; um vfat; done | grep -c " /dev/sdz1 /media/USB-sdz1$")" = 4 ] &&
   echo "A.B-1" > $UB/label && [[ $(um vfat) == *" /dev/sdz1 /media/A.B-1" ]] && echo STICK > $UB/label &&
   ( . $OTR/lib/common.sh; otr_name_ok "A.b" && otr_name_ok "x..y" && ! otr_name_ok ".." && ! otr_name_ok "." && ! otr_name_ok "..." && ! otr_name_ok "" && ! otr_name_ok ".a" && ! otr_name_ok "a/b" )'
-rm -rf $UB /media/STICK /media/A.B-1 /media/USB-sdz1; unset -f um
+cp -a $UB/conf.keep $OTR_CONF; rm -rf $UB /media/STICK /media/A.B-1 /media/USB-sdz1; unset -f um
 # the browser outside app mode: no local files, no internal pages, no file dialogs (the real script: the installed one is a no-op here)
-bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
+rm -f /etc/chromium/policies/managed/openthinrdp.json /etc/firefox/policies/policies.json   # not the files of an earlier install
+bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart; BPRC=$?
 ok "browser outside app mode: file://, view-source and the internal pages blocked (print and new tab left), no file dialogs, about:config closed; valid JSON" 'C=/etc/chromium/policies/managed/openthinrdp.json; F=/etc/firefox/policies/policies.json; python3 -m json.tool $C >/dev/null &&
   python3 -m json.tool $F >/dev/null && grep -qF "\"URLBlocklist\": [\"file://*\", \"view-source:*\", \"chrome://*\", \"edge://*\", \"brave://*\"]" $C &&
   grep -qF "\"URLAllowlist\": [\"chrome://print\"" $C && grep -qF "\"AllowFileSelectionDialogs\": false" $C && grep -qF "\"Block\": [\"file:///*\"]" $F && grep -qF "\"BlockAboutConfig\": true" $F &&
-  grep -qF "\"BlockAboutProfiles\": true" $F'
+  grep -qF "\"BlockAboutProfiles\": true" $F && [ $BPRC = 0 ]'
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
 # --- the kiosk account. Its scripts run as root through sudo, which sets SUDO_UID (the kiosk cannot): asK calls
 # them as sudo does for the kiosk; root's own callers have no SUDO_UID
 KU=$(id -u kiosk); KG=$(id -g kiosk)
 asK(){ SUDO_UID=$KU SUDO_GID=$KG SUDO_USER=kiosk "$@"; }
-kf(){ local f; f=$(mktemp); printf "$1" > $f; chown kiosk: $f; echo $f; }
+KFD=$(mktemp -d); chmod 755 $KFD   # the files of kf are all in this folder, removed with it at the end of this file
+kf(){ local f; f=$(mktemp -p $KFD); printf "$1" > $f; chown kiosk: $f; echo $f; }
 ok "the directory of the files the kiosk writes for root: /run/openthinrdp of root, the kiosk's own inside, made at every boot" '[ "$(stat -c %U:%a /run/openthinrdp)" = root:755 ] &&
   [ "$(stat -c %U:%a $OTR_KRUN)" = kiosk:700 ] && grep -q "^otr_krun" $OTR/boot.sh'
 ok "kread: what the kiosk wrote, read with its rights: a link it put there to a file of root gives nothing, a size limit" '( printf "secret-of-root\n" > /root/otr-secret; chmod 600 /root/otr-secret; ln -sf /root/otr-secret $OTR_KRUN/kiosk.log; [ -z "$(kread kiosk.log 100)" ] &&
@@ -69,7 +72,7 @@ ok "no script of root reads or writes the files of the kiosk in /tmp any more" '
 ok "update: Shut down pressed during the install keeps X running for the power off" '[ "$(grep -c "openthinrdp-poweroff-pending" /src/management/publish/install.sh)" = 1 ] &&
   grep -qF "if [ -f \$OTR_KRUN/openthinrdp-poweroff-pending ]; then" /src/management/publish/install.sh && [ "$OTR_KRUN" = /run/openthinrdp/kiosk ]'
 printf '10 5000 0 1000 26000 0 5\n' > /root/otr-q; chmod 600 /root/otr-q; ln -sf /root/otr-q $OTR_KRUN/kiosk.quality
-ok "status: a quality file that is a link to a file of root is not read" '( SU=x; [ -z "$(eval "$QL")" ] )'
+ok "status: a quality file that is a link to a file of root is not read (the same file as a plain one is)" '( SU=x; INS=1; printf "10 5000 0 1000 26000 0 5\n" > /root/otr-q; chmod 600 /root/otr-q; rm -f $OTR_KRUN/kiosk.quality; ln -s /root/otr-q $OTR_KRUN/kiosk.quality; [ -z "$(eval "$QL")" ] && rm -f $OTR_KRUN/kiosk.quality && cat /root/otr-q > $OTR_KRUN/kiosk.quality && [ -n "$(eval "$QL")" ]; r=$?; rm -f $OTR_KRUN/kiosk.quality /root/otr-q; exit $r )'
 rm -f /root/otr-q $OTR_KRUN/kiosk.quality
 # save-config.sh for the kiosk: the PIN, its own file only, nothing of the management folder
 PINH=$(printf 1234 | sha256sum | cut -c1-64); printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; : > $OTR_CONF; rm -f $OTR_LIB/pin-fails
@@ -104,7 +107,6 @@ printf 'MGMT_SHARE=//moved/x\n' > $T; $OTR/save-config.sh $T >/dev/null; MS5=$(c
 ok "root (central-apply.sh, the first boot): the folder moves to another server and the saved account follows" '[ "$MS5" = //moved/x ] && grep -qx password=Typed1 $OTR_ETC/smb.cred'
 rm -f $OTR_ETC/smb.cred $OTR_LIB/pin-fails; for f in OTR_SITE OTR_PIN OTR_PIN_SITE; do if [ -e $MPS/$f ]; then cp -a $MPS/$f "${!f}"; else rm -f "${!f}"; fi; done
 cp $MPS/conf $OTR_CONF; [ -e $MPS/cred ] && cp -a $MPS/cred $OTR_ETC/smb.cred; rm -rf $MPS
-: > $OTR_CONF
 : > $OTR_CONF
 ok "kiosk: the language and the keyboard of the first start without the PIN while that question is open; then the PIN again" 'asK $OTR/save-config.sh $(kf "LANGUAGE=it\nKEYBOARD=ch\n") >/dev/null &&
   [ "$(cfg LANGUAGE)" = it ] && [ "$(cfg KEYBOARD)" = ch ] && ! asK $OTR/save-config.sh $(kf "LANGUAGE=de\n") > /tmp/pl.out && grep -q PIN /tmp/pl.out && [ "$(cfg LANGUAGE)" = it ] &&
@@ -152,7 +154,7 @@ ok "settings-pin.sh check (the kiosk's way to check the PIN): ok for the right o
 ok "the hash is moved out of the settings file into a file of root (600), the right PIN makes the plain SHA-256 the salted form (600000 rounds, new salt)" '! grep -q SETTINGS_PIN_SHA256 $OTR_SITE $OTR_CONF && [ "$(stat -c %a:%U $OTR_PIN_SITE)" = 600:root ] &&
   grep -qE "^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$" $OTR_PIN_SITE && ! grep -q "^$PINH" $OTR_PIN_SITE && printf 1234 | otr_pin_match "$(cat $OTR_PIN_SITE)" &&
   grep -q "settings: the PIN hash is in the salted form now" $OTR_EVENTS && [ "$(pinsh 1234)" = ok ]'
-ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" '[ -z "$(runuser -u kiosk -- cat $OTR_PIN_SITE 2>/dev/null)" ] &&
+ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" 'runuser -u kiosk -- true && [ -s $OTR_PIN_SITE ] && { runuser -u kiosk -- cat $OTR_PIN_SITE >/dev/null 2>&1; [ $? = 1 ]; } && grep -q . $OTR_PIN_SITE &&
   [ -z "$(runuser -u kiosk -- grep -rs SETTINGS_PIN_SHA256 /etc/openthinrdp /var/lib/openthinrdp)" ] &&
   runuser -u kiosk -- bash -c ". /opt/openthinrdp/lib/common.sh; otr_pin_isset && [ -z \"\$(cfg SETTINGS_PIN_SHA256)\" ]" && grep -q "umask 077; cp \"\$f\" \"\$OTR_LIB/central-\$n.conf.new\"" $OTR/lib/report-settings.sh'
 # a new save: the salted form only; stored in the file of root, no line in the settings file; dropped when it is the site's again
@@ -251,7 +253,7 @@ ok "schema: every message named is a text of the device, every pattern kind has 
 ok "schema: the 802.1X identity and the times of the jobs use the same patterns as the schema" '[ "$(sed -n "s/^@eapid *//p" $SCH)" = "$(sed -n "s/^EAP_IDRE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/lib/eap.sh)" ] &&
   [ "$(sed -n "s/^@time *//p" $SCH)" = "$(sed -n "s/^TIMERE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/schedule.sh)" ]'
 ok "schema: on/off and the anonymous data as the device reads them at run time (onoff, anon_level)" '( for v in on yes true 1 si sì attivo acceso ON off no x ""; do printf "SSH=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH=//p")" = "$(case "$(echo "$v" | tr A-Z a-z)" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac)" ] ||
-  exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(anon_level "$v")" ] ||
+  exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(case "$v" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; full) echo full ;; esac)" ] ||
   exit 1; done )'
 ok "schema: &fixed lists only keys of the settings, every key of the management folder and of who controls the device among them" '( F=$(sed -n "s/^&fixed //p" $SCH | tr " " "\n"); for k in $F; do { grep -q "^$k " $SCH ||
   cfg_keys | grep -qx $k || [[ $k == *_PASSWORD ]]; } ||
@@ -270,7 +272,7 @@ VER=$(tr -d '[:space:]' < /src/VERSION); TOPV=$(sed -n 's/^## \([0-9][0-9.]*\).*
 ok "release: VERSION ($VER) has its dated entry in CHANGELOG.md, and the newest entry ($TOPV) is not older" 'grep -qE "^## ${VER//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" /src/CHANGELOG.md &&
   [ "$(printf "%s\n%s\n" "$VER" "$TOPV" | sort -V | tail -1)" = "$TOPV" ]'
 ok "release: every entry of CHANGELOG.md below the newest one is dated (a release that went out has its day)" '[ -z "$(grep "^## " /src/CHANGELOG.md | tail -n +2 | grep -vE "^## [0-9][0-9.]* \([0-9]{4}-[0-9]{2}-[0-9]{2}(, pre-release)?\)$")" ]'
-# shellcheck at the level of errors on every script of the devices, the images and the update package (its warnings
+# ShellCheck at the level of errors on every script of the devices, the images and the update package (its warnings
 # are read by hand: the commas of FreeRDP options, "fi" the Finnish keyboard, globals of the kiosk across its files)
 apt-get install -y -qq --no-install-recommends shellcheck >/dev/null 2>&1
 SCF=$(cd /src && { find rootfs image management/publish -type f -name "*.sh"; grep -rlE "^#!/bin/(ba)?sh" rootfs/opt/openthinrdp rootfs/usr image --exclude="*.py" 2>/dev/null; } | sort -u)
@@ -278,9 +280,10 @@ ok "shellcheck: no error in the scripts of the devices, the images and the updat
 # the one file of each language: every key once; a language has only keys of English; two keys never say the same
 # sentence in every language (one text, said where it is needed).
 trk(){ grep -oE '^[A-Za-z][A-Za-z0-9_]* =' /src/translations/$1.txt | cut -d' ' -f1; }
-ok "translations: every key once in each file (small or capital letters alike: Windows reads them so), every key of a language one of English" '( for f in /src/translations/*.txt; do l=$(basename $f .txt); [ -z "$(trk $l | sort -f | uniq -di)" ] ||
+ok "translations: every key once in each file (small or capital letters alike: Windows reads them so), every key of a language one of English, and every key of English in every language" '( for f in /src/translations/*.txt; do l=$(basename $f .txt); [ -z "$(trk $l | sort -f | uniq -di)" ] ||
   { echo "twice in $l: $(trk $l | sort -f | uniq -di | head -3)"; exit 1; }; [ -z "$(comm -13 <(trk en | sort) <(trk $l | sort))" ] ||
-  { echo "not in English, $l: $(comm -13 <(trk en | sort) <(trk $l | sort) | head -3)"; exit 1; }; done )'
+  { echo "not in English, $l: $(comm -13 <(trk en | sort) <(trk $l | sort) | head -3)"; exit 1; }; [ -z "$(comm -23 <(trk en | sort) <(trk $l | sort))" ] ||
+  { echo "missing from $l: $(comm -23 <(trk en | sort) <(trk $l | sort) | head -3)"; exit 1; }; done )'
 trdup(){ ( cd /src/translations && LC_ALL=C awk '
   FNR == 1 { f = FILENAME; k = "" }
   /^[A-Za-z][A-Za-z0-9_]* = / { k = $1; T[k] = T[k] "\001" f "=" substr($0, length(k) + 4); next }
@@ -293,14 +296,18 @@ ok "release: every file of translations/ says the version it holds the texts of 
 # check-release.sh (after a release): the sha256 of a file read from the JSON of GitHub as it comes (the uploader of
 # each file has fields of its own, a file may have no digest), and its ML-DSA check the one of the devices
 CRS=/src/management/publish/check-release.sh
-eval "$(sed -n '/^digest(){/,/exit }.; }$/p' $CRS)"
+eval "$(xsed -n '/^digest(){/,/exit }.; }$/p' $CRS)"
 printf '%s\n' '{"name": "v9", "assets": [ {"url": "u", "name": "a.tar.gz", "uploader": {"login": "x", "id": 1}, "size": 5,' \
   ' "digest": "sha256:'"$(printf 'a%.0s' $(seq 64))"'"}, {"name": "b.iso", "uploader": {"login": "x"}, "digest": null},' \
   ' {"name": "e.txt", "uploader": {"login": "x"}}, {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
 ok "release: check-release.sh is valid bash and reads the sha256 of each file of a release, none when GitHub gives none" \
   'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ] && [ -z "$(digest /tmp/crs.json e.txt)" ]'
-ok "release: check-release.sh checks ML-DSA with the pq_verify of the devices (signatures.sh), against the project key; nothing of the format of its own" \
-  'grep -q "lib/signatures.sh" $CRS && grep -q "pq_verify \"\$1\" \"\$2\" \"\$KEYS/openthinrdp-release-mldsa.pem\"" $CRS && ! grep -qE "4412|3309|pkeyutl" $CRS'
+ok "release: check-release.sh checks ML-DSA with the pq_verify of the devices, against the project key: a good signature passes, another key's and a changed file fail" '( C=$(mktemp -d); trap "rm -rf $C" EXIT; mkdir $C/keys; OTR=/src/rootfs/opt/openthinrdp; OTR_ETC=/nonexistent; . $OTR/lib/signatures.sh
+  eval "$(grep "^pq_ok()" $CRS)"; KEYS=$C/keys
+  for n in project stranger; do openssl genpkey -algorithm ML-DSA-65 -out $C/$n.key 2>/dev/null && openssl pkey -in $C/$n.key -pubout -out $C/$n.pem 2>/dev/null || exit 1; done
+  cp $C/project.pem $KEYS/openthinrdp-release-mldsa.pem; echo "version=9.9.9" > $C/L; cp $C/L $C/L2
+  bash /src/management/publish/sign-mldsa.sh $C/project.key $C/L >/dev/null 2>&1 && bash /src/management/publish/sign-mldsa.sh $C/stranger.key $C/L2 >/dev/null 2>&1 || exit 1
+  pq_ok $C/L $C/L.mldsa && ! pq_ok $C/L2 $C/L2.mldsa && echo more >> $C/L && ! pq_ok $C/L $C/L.mldsa )'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
 [ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
 
@@ -385,3 +392,4 @@ ok "remember.sh: a password with a newline inside comes back whole; the file mad
 # save-config.sh for the kiosk: a link is not followed
 t_cfg_link(){ f=$(kf "TITLE=x\n"); ln -sf $f /tmp/kf.lnk; chown -h kiosk: /tmp/kf.lnk; o=$(asK $OTR/save-config.sh /tmp/kf.lnk --print); r=$?; rm -f /tmp/kf.lnk $f; [ $r != 0 ] && [ -z "$(grep -c TITLE <<< "$o" | grep -v '^0$')" ]; }
 ok "save-config.sh for the kiosk: a link to a file is refused, never followed" 't_cfg_link'
+rm -rf $KFD

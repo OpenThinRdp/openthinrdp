@@ -21,19 +21,19 @@ printf 'al\033]0;x\007ice\nsecond\n' > $OTR_KRUN/kiosk.user
 ok "session: the user read as data: one line, no control characters" '[ "$(otr_session)" = "al]0;xice" ]'
 rm -f $OTR_KRUN/kiosk.user
 ok "session: a session whose user the kiosk did not say (started by the kiosk of before an update) is still one" 'otr_session >/dev/null && [ -z "$(otr_session)" ]'
-echo alice > $OTR_KRUN/kiosk.user; $OTR/report.sh >/dev/null 2>&1
+echo alice > $OTR_KRUN/kiosk.user; reportrun
 ok "report: a session open is in the status with its user, and the transport in use" 'grep -qx "SESSION=active (alice)" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: tcp" /run/openthinrdp-status.txt'
 # the names only from /etc/hosts: the DNS of the machine running the tests may know a name for any address (the one
 # of the GitHub runners answered for 10.9.8.6 once)
 mkdir -p $S/hosts-only; printf '#!/bin/bash\n[ "$1" = hosts ] && awk -v a="$2" '"'"'$1 == a {print; f = 1} END {exit !f}'"'"' /etc/hosts\n' > $S/hosts-only/getent; chmod +x $S/hosts-only/getent
-echo "10.9.8.7:3389" > $OTR_KRUN/kiosk.vm; cp /etc/hosts /tmp/hosts.otr; echo "10.9.8.7 srvrds2.example.lan srvrds2" >> /etc/hosts; PATH=$S/hosts-only:$PATH $OTR/report.sh >/dev/null 2>&1
+echo "10.9.8.7:3389" > $OTR_KRUN/kiosk.vm; cp /etc/hosts /tmp/hosts.otr; echo "10.9.8.7 srvrds2.example.lan srvrds2" >> /etc/hosts; PATH=$S/hosts-only:$PATH reportrun
 ok "report: the server of the session by its name in the DNS" 'grep -qx "SESSION_SERVER=srvrds2.example.lan" /run/openthinrdp-status.txt'
-cp /tmp/hosts.otr /etc/hosts; echo "10.9.8.6:3389" > $OTR_KRUN/kiosk.vm; PATH=$S/hosts-only:$PATH $OTR/report.sh >/dev/null 2>&1
+cp /tmp/hosts.otr /etc/hosts; echo "10.9.8.6:3389" > $OTR_KRUN/kiosk.vm; PATH=$S/hosts-only:$PATH reportrun
 ok "report: the server of the session by its address when the DNS has no name for it" 'grep -qx "SESSION_SERVER=10.9.8.6" /run/openthinrdp-status.txt'
-printf '%s\n' '$(touch /tmp/otr-pwnv):3389' > $OTR_KRUN/kiosk.vm; $OTR/report.sh >/dev/null 2>&1
+printf '%s\n' '$(touch /tmp/otr-pwnv):3389' > $OTR_KRUN/kiosk.vm; reportrun
 ok "report: a server file that is not an address gives no line and runs nothing" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && [ ! -e /tmp/otr-pwnv ]'
 rm -f $OTR_KRUN/kiosk.vm /tmp/hosts.otr
-sess_off; $OTR/report.sh >/dev/null 2>&1
+sess_off; reportrun
 ok "report: no session, SESSION=none" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && grep -qx "SESSION=none" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: no session" /run/openthinrdp-status.txt'
 ok "session: one check for the report and the schedule, nothing looks for /u: on the command line of FreeRDP any more" 'grep -qF "SU=\$(otr_session) && INS=1" $OTR/report.sh &&
   grep -qxF "in_session(){ otr_session >/dev/null; }" $S/schedule.sh && ! grep -rnE "\^/u:|#\^/u:#" $OTR --include=*.sh'
@@ -107,7 +107,7 @@ ok "jobs: copied from the folder only signed as the settings, removed with the f
 ok "UPDATE_HOURS: from-to hours or empty" 'printf "UPDATE_HOURS=2-5\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_HOURS=2-5" && printf "UPDATE_HOURS=02:00\n" > "$T" && ! $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
 ok "UPDATE_HOURS: outside the hours a managed device keeps the update downloaded for later; an update job installs at once" 'grep -q "installs between \$a:00 and \$b:00 (UPDATE_HOURS)" $OTR/auto-update.sh &&
   grep -q "find /run/openthinrdp-update-now -mmin -60" $OTR/auto-update.sh'
-$OTR/report.sh >/dev/null 2>&1
+reportrun
 ok "report: what a Dell does when the power comes back (FW_AC_RECOVERY), read through dell-wmi-sysman, the module loaded only on a Dell" '( D=$(mktemp -d); mkdir -p $D/dmi; M=$D/mod; L=$(sed -n "/^  F=\/sys\/class\/firmware-attributes/,/FW_AC_RECOVERY=/p" $OTR/lib/report-status.sh | sed "s#/sys/class/firmware-attributes/dell-wmi-sysman/attributes#$D/attr#; s#/sys/class/dmi/id/sys_vendor#$D/dmi/vendor#"); [ -n "$L" ] || exit 1
   modprobe(){ echo "$*" >> $M; }; echo "Dell Inc." > $D/dmi/vendor; [ -z "$(eval "$L")" ] && [ "$(cat $M)" = "-q dell-wmi-sysman" ] || exit 1
   mkdir -p $D/attr/AcPwrRcvry; echo Off > $D/attr/AcPwrRcvry/current_value; rm -f $M; [ "$(eval "$L")" = FW_AC_RECOVERY=Off ] && [ ! -e $M ] || exit 1
@@ -123,7 +123,7 @@ ok "kiosk: the quality event from the samples (latency in tenths of a ms, kbit/s
 # time in tenths of a second whatever the decimal separator of the locale, the bytes in of the adapters
 ok "kiosk: latency and clock of the samples read by the shell: ms10 rounds as awk did, t10 and tms with any separator" '( kload; ms10 a 12.345; ms10 b 0.04; ms10 c 7; ms10 d 3.25; ms10 e x; ms10 f ""; [ "$a $b $c $d $e $f" = "123 0 70 33 0 0" ] &&
   unset EPOCHREALTIME && EPOCHREALTIME=1700000000,123456 && t10 t && tms m && [ "$t" = 17000000001 ] && [ "$m" = 1700000000123 ] && EPOCHREALTIME=1700000000.987654 && t10 t && [ "$t" = 17000000009 ] )'
-ok "kiosk: the bytes in of the adapters without lo, read by the shell" '( kload; rx_bytesv v; e=$(awk -F"[: ]+" "NR > 2 && \$2 != \"lo\" {s += \$3} END {print s + 0}" /proc/net/dev); [ "$v" = "$e" ] )'
+ok "kiosk: the bytes in of the adapters without lo, read by the shell" '( kload; sm(){ awk -F"[: ]+" "NR > 2 && \$2 != \"lo\" {s += \$3} END {print s + 0}" /proc/net/dev; }; e1=$(sm); rx_bytesv v; e2=$(sm); [ "$v" -ge "$e1" ] && [ "$v" -le "$e2" ] )'
 # --- parts installed only where they are used
 ok "browser: only with a web button or a kiosk page in the settings" '! web_used && printf "WEB_BUTTON=browser\nWEB_URL=https://example.com\n" > "$T" && $OTR/save-config.sh "$T" >/dev/null 2>&1 &&
   web_used; r=$?; printf "WEB_BUTTON=none\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1; [ $r = 0 ] && ! web_used'
@@ -211,7 +211,7 @@ ok "kiosk: a live stick ends a session as an installed device, and power off wri
 ok "kiosk: a stick that cannot keep the settings (Ventoy, CD, no room) is told on the sign-in screen; installed never" '( otr_installed(){ false; }; mkdir -p /run/live/medium; echo "not a live stick" > /run/openthinrdp-persist; live_unsaved &&
   echo on > /run/openthinrdp-persist && ! live_unsaved && echo "no room" > /run/openthinrdp-persist && live_unsaved && otr_installed(){ true; } &&
   ! live_unsaved ); r=$?; rm -rf /run/live /run/openthinrdp-persist; [ $r = 0 ]'
-for l in en de fr it nl; do ok "language $l: the texts of 0.3.6" '( otr_lang_load $OTR/lang/'$l'.txt; [ -n "$L_BAD_HEALED" ] && [ -n "$L_BAD_WIFIKEYLOST" ] && [ -n "$L_LIVE_UNSAVED" ] && [ -n "$L_LIVE_SAVING" ] && [ -n "$L_LIVE_SAVING_T" ] )'; done
+for l in en de fr it nl; do ok "language $l: the bad-session, saved-Wi-Fi-key and live-stick texts are set" '( otr_lang_load $OTR/lang/'$l'.txt; [ -n "$L_BAD_HEALED" ] && [ -n "$L_BAD_WIFIKEYLOST" ] && [ -n "$L_LIVE_UNSAVED" ] && [ -n "$L_LIVE_SAVING" ] && [ -n "$L_LIVE_SAVING_T" ] )'; done
 # --- the logo; the project's boot picture on its dark card on light background colours
 ok "logo: the project ships the transparent boot picture, the same on its card, and a dialog logo within 240 x 90" 'python3 -c "
 import struct, sys
@@ -284,7 +284,6 @@ ok "Wi-Fi: at most 10 networks of the device, the oldest dropped" '[ "$(wf wifi_
 for i in $(seq 1 12); do wf wifi_known_forget "Net $i"; done
 ok "Wi-Fi: forgetting the last one removes the secret" '[ -z "$(wf wifi_known)" ] && [ ! -e /etc/openthinrdp/wifi-known ]'
 printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_SECURITY=psk\nWIFI_SSID_2=Office B\n' > $OTR_CONF
-declare -A WIFI_NEWKEY 2>/dev/null
 ( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; declare -A WIFI_NEWKEY=([2]=$K2); wifi_known_add "Home" "$K3"; wifi_known_add "Office" "$K1"; wifi_conf_update "$K1" )
 ok "Wi-Fi: the file has the main network, the other one of the settings, the device's own; a name only once" '[ "$(grep -c "^network={" $WC)" = 3 ] && grep -q "ssid=\"Office\"" $WC &&
   grep -q "ssid=$(wf wifi_hex "Office B")" $WC && grep -q "ssid=$(wf wifi_hex Home)" $WC && grep -q "psk=$K3" $WC'
@@ -320,6 +319,8 @@ rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 # --- a secret the TPM does not give back at one start is kept and tried again
 # a fake TPM that seals, then never gives back (the decrypt calls counted); sleep made instant
 SB=$(mktemp -d); printf '#!/bin/bash\nexit 0\n' > $SB/sleep
+# the real systemd-analyze and systemd-creds of /usr/local/bin, if any, are put back after these tests
+for b in systemd-analyze systemd-creds; do [ -e /usr/local/bin/$b ] && cp -p /usr/local/bin/$b /tmp/$b.keep; done
 printf '#!/bin/bash\nin="${@: -2:1}"; out="${@: -1}"\ncase "$1" in\n  encrypt) { echo SEALED; base64 -w0 "$in"; } > "$out" ;;\n  decrypt) tail -n +2 "$in" | base64 -d > "$out" ;;\n  *) exit 1 ;;\nesac\n' > /tmp/creds.real
 printf '#!/bin/bash\n[ "$1" = decrypt ] && { echo x >> /tmp/unseal.tries; exit 1; }\nexec /tmp/creds.real "$@"\n' > $SB/systemd-creds
 printf '#!/bin/bash\n[ "$1" = has-tpm2 ] || exit 1\nexit 0\n' > /usr/local/bin/systemd-analyze
@@ -335,6 +336,7 @@ sk; sk
 ok "secrets: given up only after 3 starts in a row, set aside, the event says so" '[ ! -e $OTR_SEALED/smb.cred.cred ] && [ -e $OTR_SEALED/smb.cred.cred.unreadable ] &&
   [ ! -e $OTR_SEALED/smb.cred.fails ] && grep -q "secrets NOT readable from the TPM: smb.cred" $OTR_EVENTS'
 rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds /tmp/creds.real /tmp/unseal.tries /tmp/faketpm $OTR_ETC/smb.cred $SB; otr_krun
+for b in systemd-analyze systemd-creds; do [ -e /tmp/$b.keep ] && mv /tmp/$b.keep /usr/local/bin/$b; done
 ok "secrets: the Wi-Fi list of the device is one of the secrets kept in the TPM" '( . $OTR/lib/secrets.sh; [ -n "${OTR_SECRET_FILES[wifi-known]:-}" ] )'
 # --- what went wrong, sent at once
 cp $OTR_EVENTS /tmp/events.keep; : > $OTR_EVENTS; L=/var/lib/openthinrdp
@@ -383,11 +385,11 @@ ok "kiosk: USB sound first in WirePlumber, the old fixed card gone from the devi
   grep -q "node.name = \"~alsa_input.usb-" $W && [ "$(grep -A9 "alsa_input.usb-" $W | grep -oE "priority.session = [0-9]+")" = "priority.session = 4000" ] &&
   [ "$(grep -A9 "alsa_output.usb-" $W | grep -oE "priority.session = [0-9]+" | head -1)" = "priority.session = 3000" ] && [ ! -e /src/rootfs/etc/alsa/conf.d/60-openthinrdp-card.conf ] &&
   grep -q "^rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf" /src/management/publish/install.sh && grep -q "usb_cam_sigv a" $OTR/lib/kiosk-session.sh &&
-  grep -q "toast --timeout=8 --text=\"\$L_CAM_RECONNECT\"" $OTR/lib/kiosk-session.sh && for l in /src/translations/*.txt; do grep -q "^CAM_RECONNECT = " $l || exit 1; done'
+  grep -q "toast --timeout=8 --text=\"\$L_CAM_RECONNECT\"" $OTR/lib/kiosk-session.sh && ( for l in /src/translations/*.txt; do grep -q "^CAM_RECONNECT = " $l || exit 1; done )'
 ok "remote screen: a blue frame on every screen while it is on, clicks going through; the notice can be hidden, the frame stays; both again after X restarts" 'grep -q "f = Gtk.Window(type=Gtk.WindowType.POPUP)" $OTR/ui.py &&
   grep -q "input_shape_combine_region(cairo.Region())" $OTR/ui.py && grep -q "get_n_monitors" $OTR/ui.py && grep -q "lambda _b: win.hide()" $OTR/ui.py &&
-  grep -q -- "--t-hide=\"\$L_REMOTE_HIDE\"" $OTR/remote-screen.sh && grep -q "while \[ -f \"\$ON\" \]; do" $OTR/remote-screen.sh && for l in $OTR/lang/*.txt; do grep -q "^REMOTE_HIDE = " $l ||
-  exit 1; done'
+  grep -q -- "--t-hide=\"\$L_REMOTE_HIDE\"" $OTR/remote-screen.sh && grep -q "while \[ -f \"\$ON\" \]; do" $OTR/remote-screen.sh && ( for l in $OTR/lang/*.txt; do grep -q "^REMOTE_HIDE = " $l ||
+  exit 1; done )'
 # system files owned by the kiosk account (ISOs built from a copied cache): the build of the image refuses such
 # files, so no device gets them
 id kiosk >/dev/null 2>&1 || useradd -M kiosk

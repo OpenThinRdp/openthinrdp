@@ -146,6 +146,8 @@ ok "the ISO: the firmware in a squashfs of its own, the installer copies the res
 # installed, and the events say why; one that fits is. A package "openvpn" of the local archive stands for Debian's
 fwpkg openvpn 99 otr-need/openvpn.bin
 ( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+# the real name openvpn is the one need.sh is asked for: its state before the test is kept and put back after it
+OVPN_WAS=$(dpkg-query -W -f "\${Version}" openvpn 2>/dev/null)
 apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1; dpkg --purge openvpn >/dev/null 2>&1; : > $OTR_EVENTS
 OTR_DISK_RESERVE_MB=100000000 $OTR/need.sh openvpn >/dev/null 2>&1; rc=$?
 ok "need.sh: a part that does not fit on the disk is not installed, the reason in the events" '[ $rc = 1 ] && ! dpkg -s openvpn >/dev/null 2>&1 &&
@@ -154,6 +156,7 @@ $OTR/need.sh openvpn >/dev/null 2>&1; rc=$?
 ok "need.sh: a part that fits is installed, the downloads emptied" '[ $rc = 0 ] && dpkg -s openvpn >/dev/null 2>&1 && grep -q "openvpn installed" $OTR_EVENTS &&
   [ ! -e /run/openthinrdp-need-openvpn ] && [ -z "$(ls /var/cache/apt/archives/*.deb 2>/dev/null)" ]'
 dpkg --purge openvpn >/dev/null 2>&1; rm -f /run/openthinrdp-need-openvpn
+[ -z "$OVPN_WAS" ] || [ "$OVPN_WAS" = 99 ] || apt-get install -y -q "openvpn=$OVPN_WAS" >/dev/null 2>&1
 # a package the image no longer has (install.sh of an update, apt_drop): it goes with what only it had brought; an
 # orphan of an earlier install stays, and a package something else still needs is not taken
 dpkgdep(){ # NAME DEPENDS
@@ -176,14 +179,15 @@ printf 'Package: otr-newtools\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t
 dpkg-deb -b -Zgzip "$d" "$FWT/otr-newtools_1_all.deb" >/dev/null
 ( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
 apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
-apt-get install -y -q otr-oldtools >/dev/null 2>&1
+pre=0; apt-get install -y -q otr-oldtools >$FWT/oldtools.log 2>&1 && dpkg -s otr-oldtools otr-cppx >/dev/null 2>&1 && pre=1   # the packages to be replaced and dropped ARE there first
 r=$( . $OTR/lib/apt.sh; o=$(apt_orphans); apt_install $FWT/otr-newtools_1_all.deb >/dev/null 2>&1 && apt_drop_orphans "$o" ); rc=$?
-ok "apt_drop_orphans: a package that replaces another, then what only the other had brought goes; an orphan of before stays" '[ $rc = 0 ] && [ -z "$r" ] && dpkg -s otr-newtools >/dev/null 2>&1 &&
+ok "apt_drop_orphans: a package that replaces another, then what only the other had brought goes; an orphan of before stays" '[ $pre = 1 ] && [ $rc = 0 ] && [ -z "$r" ] && dpkg -s otr-newtools >/dev/null 2>&1 &&
   ! dpkg -s otr-oldtools >/dev/null 2>&1 && ! dpkg -s otr-cppx >/dev/null 2>&1 && dpkg -s otr-oldorphan >/dev/null 2>&1'
 dpkg --purge otr-newtools otr-sharer otr-shared otr-oldorphan >/dev/null 2>&1
 # every install, removal and update of the device through lib/apt.sh (the wait for an apt already running, the room on
 # the disk, the downloads emptied): the old way of calling apt is nowhere else
-ok "apt: every install, removal and update of the device through lib/apt.sh" '[ "$(grep -rlE "DEBIAN_FRONTEND=noninteractive apt-get|apt-get -o DPkg::Lock" $OTR --include=*.sh)" = "$OTR/lib/apt.sh" ]'
+ok "apt: every install, removal and update of the device through lib/apt.sh (the command search finds apt.sh itself, and nothing else)" 'A="(^|[;&|]|[$][(]) *(sudo +)?([A-Z_]+=[^ ]+ +)*(apt|apt-get) +(-[^ ]+ +)*(install|remove|purge|update|upgrade|full-upgrade|autoremove)"
+  [ "$(grep -rlE "$A" $OTR --include=*.sh)" = "$OTR/lib/apt.sh" ] && [ -z "$(grep -rlE "DEBIAN_FRONTEND=noninteractive apt-get|apt-get -o DPkg::Lock" $OTR --include=*.sh | grep -vx "$OTR/lib/apt.sh")" ]'
 
 # clean up: the rest of the suite runs on a "live system" without these packages
 dpkg --purge firmware-aaa firmware-bbb firmware-ccc firmware-ddd firmware-keepme firmware-sof-signed >/dev/null 2>&1

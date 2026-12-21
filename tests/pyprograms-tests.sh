@@ -180,10 +180,38 @@ dev(3, '3333', '4444', 'Combo ID card keyboard'); dev(4, '5555', '6666', 'Reader
 check('readers-by-name', b.readers(set(), sysd) == ['/dev/input/event0', '/dev/input/event4'])
 check('readers-by-id', b.readers({'0c2e:0200'}, sysd) == ['/dev/input/event2'])
 check('readers-by-id-keyboard-ok', b.readers({'3333:4444'}, sysd) == ['/dev/input/event3'])
+# main(): the reader is taken (EVIOCGRAB) and its badge goes to the file; a reader another program holds is closed again, not kept
+class Stop(Exception): pass
+def run_main(grab_fails):
+    r, w = os.pipe(); calls = {'grab': 0, 'closed': []}; f2 = d + '/main.tap'
+    if not grab_fails: os.write(w, ev(2, 3, 4, 5, 28))
+    def fioctl(fd, req, arg):
+        calls['grab'] += 1
+        if grab_fails: raise OSError('busy')
+    realclose = os.close
+    def fclose(fd): calls['closed'].append(fd); realclose(fd)
+    def fsel(rl, wl, xl, t):
+        if grab_fails or calls.get('looped'): raise Stop()
+        calls['looped'] = 1; return (rl, [], [])
+    realopen = os.open
+    def fopen(p, *a): return r if p == '/dev/input/fake' else realopen(p, *a)
+    b.readers = lambda ids, sysdir='/sys/class/input': ['/dev/input/fake']
+    b.os.open = fopen; b.fcntl.ioctl = fioctl; b.os.close = fclose; b.select.select = fsel
+    b.time.sleep = lambda s: (_ for _ in ()).throw(Stop())
+    sys.argv = ['badge.py', f2]
+    try: b.main()
+    except Stop: pass
+    return calls, f2
+try:
+    c, f2 = run_main(True); check('main-grab-failed-closed', c['grab'] == 1 and len(c['closed']) == 1 and not os.path.exists(f2))
+except Exception as e: check('main-grab-failed-closed', False); print('main test:', repr(e), file=sys.stderr)
+try:
+    c, f2 = run_main(False); check('main-grab-and-badge', c['grab'] == 1 and os.path.exists(f2) and open(f2).read() == '1234\n')
+except Exception as e: check('main-grab-and-badge', False); print('main test:', repr(e), file=sys.stderr)
 print('\n'.join(res))
 PY
 python3 -I $PD/badge.py $OTR $PD > $PD/badge.out 2> $PD/badge.err
-for n in feed-digits feed-short-dropped feed-letters-keypad feed-release-ignored feed-split-reads feed-cut-at-64 write-content write-mode-600 write-no-leftover write-link-not-followed write-replaces write-error-raised readers-by-name readers-by-id readers-by-id-keyboard-ok; do
+for n in feed-digits feed-short-dropped feed-letters-keypad feed-release-ignored feed-split-reads feed-cut-at-64 write-content write-mode-600 write-no-leftover write-link-not-followed write-replaces write-error-raised readers-by-name readers-by-id readers-by-id-keyboard-ok main-grab-failed-closed main-grab-and-badge; do
   ok "badge.py: $n" 'grep -qx "OK $n" $PD/badge.out || { cat $PD/badge.err; false; }'
 done
 ok "badge.py: a number that cannot be written is said on stderr and the reader goes on; kiosk-signin.sh keeps that text" 'grep -q "cannot write %s" $OTR/lib/badge.py && grep -qF '\''badge.py" "$BADGE_TAP" -- "${idsa[@]}" >/dev/null 2>>"$OTR_KRUN/badge.log"'\'' $OTR/lib/kiosk-signin.sh'

@@ -23,6 +23,8 @@ sub client2 "host/thin2.lab.example" ca "$CLI"
 # the client as the manager sends it: PEM with an encrypted key, PKCS#12 (current and legacy algorithms)
 openssl pkey -in client.key -aes256 -passout pass:Key-Pw1 -out client-enc.key
 openssl pkcs12 -export -inkey client.key -in client.crt -certfile ca.crt -passout pass:Pfx-Pw1 -out client.p12
-openssl pkcs12 -export -legacy -inkey client.key -in client.crt -passout pass:Pfx-Pw1 -out client-legacy.p12 2>/dev/null || true
-chmod 644 *
+openssl pkcs12 -export -legacy -inkey client.key -in client.crt -passout pass:Pfx-Pw1 -out client-legacy.p12 2>legacy.err \
+  || { echo "pki.sh: the legacy PKCS#12 could not be made: $(tr "\n" " " < legacy.err)" >&2; exit 1; }
+rm -f legacy.err
+chmod 644 *.crt; chmod 600 *.key *.p12
 ls

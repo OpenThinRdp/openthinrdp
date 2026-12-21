@@ -6,6 +6,11 @@ name: post-quantum signature of a release
 # of this repository, and only with the ML-DSA key whose public half is in it (when it is there). The private key is
 # the repository secret MLDSA_PRIVATE_KEY_PEM (management/publish/make-mldsa-key.sh); without it (a fork) the job only
 # warns. OpenSSL 3.5 (ML-DSA) comes from a Debian 13 container: the Ubuntu runners have 3.0.
+#
+# Who can get the key: the secret belongs to the environment "release-signing" (Settings > Environments: required
+# reviewers, and deployment branches limited to the default branch), not to the repository, so a branch that changes
+# this file or the script cannot read it. The job also refuses a manual run from any ref but the default branch, and
+# always checks out and runs the signing script of the default branch, never the ref that was dispatched.
 on:
   release:
     types: [published]
@@ -20,9 +25,14 @@ permissions:
 
 jobs:
   mldsa:
+    # a published release, or a manual run from the default branch only
+    if: github.event_name == 'release' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: release-signing
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - name: Sign LATEST.txt with ML-DSA-65
         env:
           MLDSA_PRIVATE_KEY_PEM: ${{ secrets.MLDSA_PRIVATE_KEY_PEM }}

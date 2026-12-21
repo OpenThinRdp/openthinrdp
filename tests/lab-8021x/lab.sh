@@ -39,14 +39,16 @@ case "${1:-}" in
     # two virtual radios, one in each container: the access point and the thin client
     lsmod | grep -q '^mac80211_hwsim' || modprobe mac80211_hwsim radios=2
     n=0
-    for p in $(ls /sys/class/ieee80211/); do
+    for pd in /sys/class/ieee80211/*; do
+      p=${pd##*/}
       [ -n "$(ls /sys/class/ieee80211/$p/device/net/ 2>/dev/null)" ] || continue
       t=d1x-auth; [ $n = 1 ] && t=d1x-dev
       iw phy "$p" set netns "$(pid $t)" && n=$((n + 1))
       [ $n = 2 ] && break
     done
     for t in d1x-auth d1x-dev; do
-      docker exec $t bash -c 'w=$(ls /sys/class/net | grep -E "^wlan" | head -1); [ -n "$w" ] && [ "$w" != wlan0 ] && ip link set $w name wlan0; true'
+      docker exec $t bash -c 'w=$(ls /sys/class/net | grep -E "^wlan" | head -1); [ -n "$w" ] || { echo "no wlan interface" >&2; exit 1; }; [ "$w" = wlan0 ] || ip link set $w name wlan0' \
+        || { echo "wifi-up: the radio of $t could not be renamed to wlan0" >&2; exit 1; }
     done
     echo "wifi-up ($n radios)" ;;
   down)

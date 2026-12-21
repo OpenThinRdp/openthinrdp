@@ -5,7 +5,7 @@
 # (NET_ADMIN: the firewall's rules are loaded into the container's own network, tests/firewall-tests.sh)
 set -u
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq >/dev/null && apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables >/dev/null 2>&1
+apt-get update -qq >/dev/null && apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo >/dev/null 2>&1
 # software updates are fetched from local files: no test ever talks to GitHub
 export OTR_UPDATE_BASE_URL=file:///tmp/otr-release
 # nor does the check of the security notice: nothing there either
@@ -25,9 +25,21 @@ mkdir -p /etc/openthinrdp /var/lib/openthinrdp /var/log/openthinrdp; touch /var/
 id kiosk >/dev/null 2>&1 || useradd -M kiosk; otr_krun
 PASS=0; FAIL=0
 ok(){ if eval "$2"; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1"; fi; }
+# report.sh with a new status file: the old one is removed first, so what the checks read was written by THIS run; REPORT_RC is
+# the status of report.sh (an error is said, and the tests that read the file then find it missing or incomplete)
+# xne: code cut out of a script of the system to be evaluated (eval "$(sed -n ... | xne)"): nothing cut out is an error said, not an
+# empty eval that tests nothing; the code goes on unchanged
+xne(){ local t; t=$(cat); [ -n "$t" ] || { echo "ERROR: nothing was cut out of the code under test" >&2; echo "false"; return 0; }; printf "%s\n" "$t"; }
+# xsed: sed that cuts code out of a script, nothing cut out is an error said (see xne)
+xsed(){ sed "$@" | xne; }
+# none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a pass,
+# which "! grep" would call a pass
+none(){ grep -q "$@" 2>/dev/null; [ $? = 1 ]; }
+reportrun(){ rm -f /run/openthinrdp-status.txt; $OTR/report.sh >/dev/null 2>&1; REPORT_RC=$?; [ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ] || echo "ERROR: report.sh ended with $REPORT_RC or wrote no status file" >&2; }
 T=$(mktemp)
 # kiosk.sh sourced in a subshell: its functions and its state as the kiosk has them, nothing run (main runs only when
 # the file itself is run), without set -u as the kiosk runs. The functions a test replaces are defined after it
+# shellcheck source=/dev/null   # the kiosk script is the one under test, found by $OTR
 kload(){ set +u; . $OTR/kiosk.sh; }
 # kiosk.sh and its parts (lib/kiosk-*.sh, the code split by what it does) as one text, for the tests that read
 # the code: a line looked for is found in whichever part it went to, and counts and ranges stay as in one file

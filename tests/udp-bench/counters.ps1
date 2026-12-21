@@ -11,8 +11,14 @@ $n = @{
 }[$Names]
 $paths = @(0..4 | ForEach-Object { "\$Network(*)\$($n[$_])" }) + @(5..6 | ForEach-Object { "\$Graphics(*)\$($n[$_])" })
 $sb = { param($paths, $samples, $interval)
+  $empty = 0
   for ($k = 0; $k -lt $samples; $k++) {
-    $s = (Get-Counter -Counter $paths -SampleInterval $interval -MaxSamples 1 -ErrorAction SilentlyContinue).CounterSamples | Where-Object InstanceName -notmatch '_total'
+    $cs = $null
+    $cs = (Get-Counter -Counter $paths -SampleInterval $interval -MaxSamples 1 -ErrorAction SilentlyContinue -ErrorVariable ev).CounterSamples
+    if ($ev) { Write-Warning "counter read: $($ev[0].Exception.Message)" }
+    if (-not $cs) { $empty++; if ($empty -ge 3) { Write-Error 'three counter reads in a row gave nothing: the counter names (see -Names) or the session host are wrong'; return }; continue }
+    $empty = 0
+    $s = $cs | Where-Object InstanceName -notmatch '_total'
     $v = @(foreach ($p in $paths) { $x = $s | Where-Object { $_.Path -like "*$(($p -split '\\')[-1])" } | Select-Object -First 1; if ($x) { [math]::Round($x.CookedValue, 1) } else { '-' } })
     '{0:HH:mm:ss}  UDP {1} kbps  sent {2}  RTT {3} ms  loss {4}%  retransmitted {5}%  fps {6}  skipped (network) {7}' -f (Get-Date), $v[0], $v[1], $v[2], $v[3], $v[4], $v[5], $v[6] } }
 if ($ComputerName -in 'localhost', '.', $env:COMPUTERNAME) { & $sb $paths $Samples $Interval }

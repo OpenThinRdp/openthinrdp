@@ -30,7 +30,7 @@ it starts, and for that instant arm64 programs cannot start. `sudo systemctl res
 `qemu-user-binfmt`) brings the entry back if it is gone; then build again.
 
 With `FREERDP_FROM=openthinrdp` (the default) the image needs the arm64 build of the FreeRDP of
-`image/freerdp/freerdp.conf`. `build-rpi.sh` downloads it when `image/freerdp/SHA256SUMS.arm64` names an archive of
+`image/freerdp/freerdp.conf`. `build-rpi.sh` downloads it when `image/freerdp/SHA256SUMS.arm64` (absent until the arm64 archive of the pinned commit is attached to its release) names an archive of
 the release, otherwise it builds it first:
 
 ```

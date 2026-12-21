@@ -14,8 +14,10 @@ if [ "$(uname -m)" != aarch64 ] && ! grep -qs '^flags:.*F' /proc/sys/fs/binfmt_m
 fi
 mkdir -p "$ROOT/out"
 # FREERDP_FROM=openthinrdp (default): the arm64 build of the FreeRDP of image/freerdp/freerdp.conf. The prebuilt
-# archive of the release when image/freerdp/SHA256SUMS.arm64 names one, otherwise built here (a few hours, once).
-if [ "$(sed -n 's/^FREERDP_FROM=//p' "$SITE/build.conf" | tail -1)" = openthinrdp ]; then
+# archive of the release when image/freerdp/SHA256SUMS.arm64 names one of this commit (tests/publish-tests.sh checks the
+# name), otherwise built here (a few hours, once).
+# the same reading of build.conf as the containers (inside.sh): sourced, in a subshell
+if [ "$(. "$SITE/build.conf"; echo "${FREERDP_FROM:-}")" = openthinrdp ]; then
   . "$HERE/freerdp/freerdp.conf"
   FD=$ROOT/out/freerdp/$FREERDP_COMMIT-arm64
   if [ ! -f "$FD/SHA256SUMS" ] && [ -s "$HERE/freerdp/SHA256SUMS.arm64" ]; then

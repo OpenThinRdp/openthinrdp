@@ -7,8 +7,15 @@
 # Installed in the initramfs as /usr/lib/live/boot/9991-openthinrdp-toram.sh (image/lb/inside.sh): live-boot reads its
 # scripts in order, and this one wraps Verify_checksums, the step live-boot runs on the medium just before using it.
 
-# live-boot's own Verify_checksums, kept under another name
-eval "$(sed -n '/^Verify_checksums ()/,$p' /usr/lib/live/boot/0030-verify-checksums | sed '1s/^Verify_checksums ()/Lb_verify_checksums ()/')"
+# live-boot's own Verify_checksums, kept under another name. When live-boot has no such function in that file (another
+# version), say so on the console and leave live-boot's step alone: the system then starts from the stick, as without
+# this script, not with a call to a function that does not exist.
+eval "$(sed -n '/^Verify_checksums ()/,$p' /usr/lib/live/boot/0030-verify-checksums 2>/dev/null | sed '1s/^Verify_checksums ()/Lb_verify_checksums ()/')"
+if ! type Lb_verify_checksums >/dev/null 2>&1
+then
+	echo "OpenThinRDP: Verify_checksums not found in live-boot, the system is not copied into memory" >&2
+	return 0 2>/dev/null || exit 0
+fi
 
 Verify_checksums ()
 {
@@ -36,15 +43,17 @@ Otr_toram ()
 	mkdir -p "${_otr_ram}"
 	mount -t tmpfs -o size=$(( _otr_size + 16384 ))k,mode=0755 tmpfs "${_otr_ram}" || { rmdir "${_otr_ram}"; return 0; }
 	mkdir -p "${_otr_ram}/${LIVE_MEDIA_PATH:-live}"
+	_otr_lnfail=
 	for _otr_f in "${_otr_src}"/*
 	do
-		[ "${_otr_f}" = "${_otr_sys}" ] || ln -s "${_otr_f}" "${_otr_ram}/${LIVE_MEDIA_PATH:-live}/"
+		[ "${_otr_f}" = "${_otr_sys}" ] || ln -s "${_otr_f}" "${_otr_ram}/${LIVE_MEDIA_PATH:-live}/" || _otr_lnfail=1
 	done
-	if cp "${_otr_sys}" "${_otr_ram}/${LIVE_MEDIA_PATH:-live}/filesystem.squashfs"
+	if [ -z "${_otr_lnfail:-}" ] && cp "${_otr_sys}" "${_otr_ram}/${LIVE_MEDIA_PATH:-live}/filesystem.squashfs"
 	then
 		# the images are taken from here now (live-boot's Live() uses this variable next)
 		livefs_root="${_otr_ram}"
 	else
+		echo "OpenThinRDP: the system could not be copied into memory, it starts from the stick" >&2
 		umount "${_otr_ram}"
 		rmdir "${_otr_ram}"
 	fi

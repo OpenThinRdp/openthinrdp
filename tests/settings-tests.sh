@@ -67,8 +67,8 @@ ok "French accepted" 'check x "LANGUAGE=fr"'
 # --- the texts: the one file of each language (translations/<code>.txt, in the image lang/<code>.txt), read as text and
 # never run; languages from the management folder
 LK=$(grep -oE '^[A-Za-z][A-Za-z0-9_]* =' $OTR/lang/en.txt | tail -1 | cut -d' ' -f1)
-ok "language files: every text of English is L_<key>, a translation over it, English where it has none or an empty one; a text on more lines joined" '( otr_lang_load $OTR/lang/en.txt $OTR/lang/it.txt; k=L_$LK; [ "$L_SIGNIN" = Accedi ] &&
-  [ "$L_LANG_NAME" = Italiano ] && [ -n "${!k}" ] ) &&
+ok "language files: every text of English is L_<key>, a translation over it, English where it has none or an empty one; a text on more lines joined" '( otr_lang_load $OTR/lang/en.txt $OTR/lang/it.txt; k=L_$LK; [ -n "$L_SIGNIN" ] && [ "$L_SIGNIN" != "Sign in" ] &&
+  [ -n "$L_LANG_NAME" ] && [ "$L_LANG_NAME" != English ] && [ -n "${!k}" ] ) &&
   ( printf "LANG_NAME = E\nSIGNIN = Sign in\nHELP_X = c\nNEXT = Next\n" > /tmp/otr-e.txt; printf "\xEF\xBB\xBFLANG_NAME = X\r\nSIGNIN =\r\n  HELP_X  =  a\r\n  | b\r\n|c\r\n[devices]\r\n" > /tmp/otr-l.txt; otr_lang_load /tmp/otr-e.txt /tmp/otr-l.txt; [ "$L_SIGNIN" = "Sign in" ] &&
   [ "$L_LANG_NAME" = X ] && [ "$L_HELP_X" = " a$(printf "\nb\nc")" ] && [ "$L_NEXT" = Next ] )'
 printf 'LANG_NAME = E\nSIGNIN = a $(touch /tmp/otr-pwn1) `touch /tmp/otr-pwn2` $HOME "q" \\" %%s\nOTR = /tmp\nNOT_A_KEY = x\ntouch /tmp/otr-pwn3\nCONNECT = $(touch /tmp/otr-pwn4)\n' > /tmp/otr-evil.txt
@@ -166,7 +166,10 @@ ok "screen: scale 150 and 150% kept, 300 and garbage become auto" 'printf "DISPL
 # the hardware test: a report with its counts, and nothing in it that identifies the device or the network
 ST=$($OTR/selftest.sh 2>/dev/null)
 ok "selftest.sh: a report with its counts and its sections" 'echo "$ST" | grep -qE "^[0-9]+ OK, [0-9]+ warnings, [0-9]+ problems" && echo "$ST" | grep -q "^### Network" && echo "$ST" | grep -q "^### Remote desktop"'
-ok "selftest.sh: no IPv4 or MAC address in the report (and it never prints the host name)" '! echo "$ST" | grep -qE "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}" && ! grep -q hostname /src/rootfs/opt/openthinrdp/selftest.sh'
+mkdir -p /tmp/hn-bin; printf '#!/bin/sh\necho otr-secret-name-7\n' > /tmp/hn-bin/hostname; printf '#!/bin/sh\n[ "$1" = -n ] && echo otr-secret-name-7 || exec /usr/bin/uname "$@"\n' > /tmp/hn-bin/uname; chmod +x /tmp/hn-bin/*
+ST2=$(HOSTNAME=otr-secret-name-7 PATH=/tmp/hn-bin:$PATH $OTR/selftest.sh 2>/dev/null); rm -rf /tmp/hn-bin
+ok "selftest.sh: no IPv4 or MAC address in the report, and never the name of the device (run with a known name; the real one is absent too)" '! echo "$ST" | grep -qE "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}" && echo "$ST2" | grep -qE "^[0-9]+ OK, [0-9]+ warnings" &&
+  ! echo "$ST2" | grep -qF otr-secret-name-7 && ! echo "$ST" | grep -qF "$(cat /proc/sys/kernel/hostname)"'
 ok "selftest.sh: no broker set yet is a warning, not a problem; host_port of nothing is nothing (it gave \" 3389\")" 'echo "$ST" | grep -qF -- "- \`WARN\` **Broker or PC**: not set yet" &&
   ! echo "$ST" | grep -q "FAIL\` \*\*Broker" && [ -z "$(host_port "")" ]'
 # the kernel errors listed (a count alone says nothing to fix): different messages once, MAC and IP taken out
@@ -199,13 +202,13 @@ ok "aliases and separators normalized" 'echo "$P" | grep -qx "USB_MODE=disks" &&
 ok "time zone: Europe/Amsterdam and UTC accepted, a made-up zone or a path refused" 'check x "TIMEZONE=Europe/Amsterdam" && check x "TIMEZONE=UTC" && check x "TIMEZONE=" &&
   ! check x "TIMEZONE=Mars/Base" && ! check x "TIMEZONE=../../etc/passwd" && ! check x "TIMEZONE=Europe/../../etc/passwd"'
 printf 'TIMEZONE=Europe/Amsterdam\n' > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
-( set +u; eval "$(sed -n '/^ap_timezone(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_timezone )
+( set +u; eval "$(sed -n '/^ap_timezone(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | xne)"; ap_timezone )
 ok "time zone: applied to the clock, said once in the events" '[ "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/Amsterdam ] && [ "$(cat /etc/timezone)" = Europe/Amsterdam ] && grep -q "time zone: Europe/Amsterdam" $OTR_EVENTS'
 : > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
 # DNS set by hand: resolv.conf written only when it changes, by one rename (its block run on files of its own here)
 RT=/tmp/rt; rm -rf $RT; mkdir -p $RT; echo "nameserver 10.0.0.1" > $RT/resolv.conf; : > $RT/dhcpcd.conf
 dnsa(){ printf 'DNS1=%s
-' "$1" > /etc/openthinrdp/openthinrdp.conf; ( set +u; DOM=example.test; eval "$(sed -n '/^ap_dns(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | sed "s#RC=/etc/resolv.conf#RC=$RT/resolv.conf#; s#/etc/dhcpcd.conf#$RT/dhcpcd.conf#g")"; ap_dns ); stat -c %i $RT/resolv.conf; }
+' "$1" > /etc/openthinrdp/openthinrdp.conf; ( set +u; DOM=example.test; eval "$(xsed -n '/^ap_dns(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | sed "s#RC=/etc/resolv.conf#RC=$RT/resolv.conf#; s#/etc/dhcpcd.conf#$RT/dhcpcd.conf#g")"; ap_dns ); stat -c %i $RT/resolv.conf; }
 I1=$(dnsa 192.0.2.53); I2=$(dnsa 192.0.2.53); C2=$(cat $RT/resolv.conf); I3=$(dnsa 192.0.2.54)
 ok "DNS by hand: resolv.conf with the servers and the domain, rewritten (a new file, renamed) only when it changes, dhcpcd told to leave it" '[ "$C2" = "$(printf "# written by /opt/openthinrdp/apply.sh\nsearch example.test\nnameserver 192.0.2.53")" ] &&
   [ "$I1" = "$I2" ] && [ "$I3" != "$I2" ] && grep -qx "nameserver 192.0.2.54" $RT/resolv.conf && grep -qx "nohook resolv.conf" $RT/dhcpcd.conf &&
@@ -214,7 +217,7 @@ rm -rf $RT; : > /etc/openthinrdp/openthinrdp.conf
 # report interval: 2 to 30 minutes, applied as a drop-in of the timer; reports spread at random (a large fleet)
 ok "REPORT_INTERVAL: 2 to 30 minutes, 5 when empty" 'check x "REPORT_INTERVAL=10" && check x "REPORT_INTERVAL=" && ! check x "REPORT_INTERVAL=1" && ! check x "REPORT_INTERVAL=31" && ! check x "REPORT_INTERVAL=x"'
 printf 'REPORT_INTERVAL=10\n' > /etc/openthinrdp/openthinrdp.conf
-( set +u; systemctl(){ :; }; eval "$(sed -n '/^ap_report_interval(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_report_interval )
+( set +u; systemctl(){ :; }; eval "$(sed -n '/^ap_report_interval(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | xne)"; ap_report_interval )
 ok "REPORT_INTERVAL: the timer of the reports every 10 minutes, a minute at random on top" 'grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf &&
   grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && grep -q "REPORT_INTERVAL=\$(cfg_num REPORT_INTERVAL 5)" $OTR/lib/report-status.sh'
 : > /etc/openthinrdp/openthinrdp.conf; rm -rf /etc/systemd/system/openthinrdp-report.timer.d
@@ -470,7 +473,8 @@ ok "everything released when the central files are empty" '! grep -qE "^(WEB_BUT
 # secrets from the central files: compared by hash, applied with their real value (not the hash)
 printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123\nWIFI_SSID_2=Branch\nWIFI_PSK_2=password456\nMGMT_USER=svc\nMGMT_PASSWORD=Central-Pw\n' > $OTR_LIB/central-common.conf
 $OTR/central-apply.sh
-ok "central Wi-Fi key applied with its real value" 'grep -q "psk=$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")" /etc/wpa_supplicant/openthinrdp-wifi.conf'
+PSK1=$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p"); PSK2=$(wpa_passphrase Branch password456 | sed -n "s/^[[:space:]]*psk=//p")
+ok "central Wi-Fi key applied with its real value (the expected hash made first; the second central network too)" '[ "${#PSK1}" = 64 ] && [ "${#PSK2}" = 64 ] && grep -q "psk=$PSK1" /etc/wpa_supplicant/openthinrdp-wifi.conf && grep -q "psk=$PSK2" /etc/wpa_supplicant/openthinrdp-wifi.conf'
 ok "central management password applied, hidden in the events (each secret by its own name)" 'grep -qx "password=Central-Pw" /etc/openthinrdp/smb.cred && grep -q "MGMT_PASSWORD(hidden)" $OTR_EVENTS &&
   ! grep -q "Central-Pw" $OTR_EVENTS && grep -q " WIFI_PSK_2(hidden)" $OTR_EVENTS && ! grep -q "(hidden)_2" $OTR_EVENTS'
 N=$(grep -c "central configuration applied" $OTR_EVENTS); $OTR/central-apply.sh
@@ -484,8 +488,8 @@ ok "a management folder set centrally is never released" 'grep -qx "MGMT_SHARE=/
 sed -i '/^MGMT_SHARE=/d' $OTR_CONF; : > $OTR_LIB/central-managed
 # --- status file: no Wi-Fi key, PIN only as (set)
 printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF
-$OTR/report.sh >/dev/null 2>&1
-ok "status written" '[ -s /run/openthinrdp-status.txt ]'
+reportrun
+ok "status written (by this run of report.sh, which ended well)" '[ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ]'
 ok "PIN hash not in the status" '! grep -q "$(printf 1234 | sha256sum | cut -c1-64)" /run/openthinrdp-status.txt && grep -qx "CFG_SETTINGS_PIN_SHA256=(set)" /run/openthinrdp-status.txt'
 sed -i '/^SETTINGS_PIN_SHA256=/d' $OTR_CONF; rm -f $OTR_PIN $OTR_PIN_SITE
 # (the names of the secret keys may appear in the events, "WIFI_PSK(hidden)": never their values)

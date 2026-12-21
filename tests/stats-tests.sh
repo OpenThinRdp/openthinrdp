@@ -3,7 +3,7 @@
 # --- anonymous data: full by default, errors only, off; what each sends; nothing reaches PostHog (a local stand-in)
 # has_all TEXT EVENT ITEM...: every item is a line "EVENT ITEM" of TEXT; the missing ones are named
 has_all(){ local s=$1 e=$2 x m=""; shift 2; for x in "$@"; do printf "%s
-" "$s" | grep -qx "$e $x" || m="$m [$x]"; done; [ -z "$m" ] || echo "missing:$m"; [ -z "$m" ]; }
+" "$s" | grep -Fqx "$e $x" || m="$m [$x]"; done; [ -z "$m" ] || echo "missing:$m"; [ -z "$m" ]; }
 ok "anonymous data: full by default; on is full, no is off, errori is errors (save-config)" '[ "$(cfg ANON_STATS)" = full ] && printf "ANON_STATS=No\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>/dev/null | grep -qx "ANON_STATS=off" && printf "ANON_STATS=on\n" > "$T" && $OTR/save-config.sh "$T" --print 2>/dev/null | grep -qx "ANON_STATS=full" &&
   printf "ANON_STATS=Errori\n" > "$T" && $OTR/save-config.sh "$T" --print 2>/dev/null | grep -qx "ANON_STATS=errors"'
@@ -63,12 +63,12 @@ SPW=$($OTR/stats.sh --print | grep "^otr_hardware")
 ok "anonymous data: the hardware report (otr_hardware) of the test, by check names, PCI ids and the kernel; no address" 'printf "%s\n" "$SPW" | grep -qx "otr_hardware t_ip_address=FAIL" &&
   printf "%s\n" "$SPW" | grep -qx "otr_hardware t_sound=WARN" && printf "%s\n" "$SPW" | grep -q "^otr_hardware kernel=" && ! printf "%s\n" "$SPW" | grep -qE "192\.0\.2|([0-9a-f]{2}:){5}"'
 ok "anonymous data: the hardware report is sent with every level but off, and not again once sent" '[ -n "$(OTR_STATS_ANON=errors $OTR/stats.sh --print | grep "^otr_hardware")" ] &&
-  [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ] && grep -qF "stamp_set \"\$HSTAMP\"" $OTR/stats.sh'
+  [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ]'
 if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
 # the files a driver only tries before the one it has are not missing (a laptop with its sound working,
 # every iwlwifi device); the ones it has no fallback for still are
 FWD=$(mktemp -d); mkdir -p $FWD/cirrus; touch $FWD/iwlwifi-8265-36.ucode $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.bin $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.wmfw.zst
-eval "$(sed -n '/^fw_optional(){/,/^  return 1; }/p' $OTR/selftest.sh)"
+eval "$(xsed -n '/^fw_optional(){/,/^  return 1; }/p' $OTR/selftest.sh)"
 ok "hardware test: firmware a driver only tries first is not missing when what it falls back to is there" 'export FW_DIR=$FWD
   fw_optional iwl-debug-yoyo.bin && fw_optional iwlwifi-8265-46.ucode && fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973-l0.bin &&
   fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973-r0.wmfw && fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973.bincfg &&
@@ -90,7 +90,7 @@ SP=$($OTR/stats.sh --print | grep "^otr_errors")
 ok "anonymous data: cannot-connect, setup-check, sign-in-refused and connected-after-help by kind; no computer, no user" 'has_all "$SP" otr_errors e_cannot_connect=1 "detail=cannot-connect rdp-off" e_setup_check=1 "detail=setup-check name" e_sign_in_refused=1 "detail=sign-in-refused 134" e_connected_after_help=1 "detail=connected-after-help rdp-off" &&
   ! printf "%s\n" "$SP" | grep -qi "192.0.2\|mario"'
 echo "$n connection check after saving: rdp-answers" > $OTR_EVENTS
-ok "anonymous data: the check after saving that finds the computer answering is the good outcome, not a problem" '! $OTR/stats.sh --print | grep -q "setup-check"'
+ok "anonymous data: the check after saving that finds the computer answering is the good outcome, not a problem" 'o=$($OTR/stats.sh --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && ! echo "$o" | grep -q "setup-check"'
 # the first desktop of the device: once, with the minutes from its first start, the attempts that failed and the help
 # seen; a device that had a desktop before its version (an update) sends nothing; --print changes nothing
 FS=/var/lib/openthinrdp/stats-first-connection; rm -f $FS
@@ -106,7 +106,7 @@ ok "anonymous data: the first desktop, its minutes, failed attempts before it an
   ! printf "%s\n" "$SPF" | grep -qi "mario\|pc-casa" && OTR_STATS_ANON=errors $OTR/stats.sh --print | grep -q "^otr_first minutes=7" && ! OTR_STATS_ANON=off $OTR/stats.sh --print | grep -q . &&
   [ ! -f $FS ]'
 sed -i "s/^$n session of/2000-01-01 00:00:00 session of/" $OTR_EVENTS
-ok "anonymous data: a device whose first desktop came before its version sends no first desktop" '! $OTR/stats.sh --print | grep -q "^otr_first" && [ ! -f $FS ]'
+ok "anonymous data: a device whose first desktop came before its version sends no first desktop" 'o=$($OTR/stats.sh --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && ! echo "$o" | grep -q "^otr_first" && [ ! -f $FS ]'
 # the network helpers the kiosk reads by the shell (lib/netif.sh), with ip standing in
 nf(){ ip(){ case "$*" in "-4 route show default") [ -z "$RT" ] || echo "$RT" ;; "-4 -o addr show scope global"|"-4 -o addr show dev eth0") [ -z "$AD" ] || echo "$AD" ;; esac; }; }
 ok "netif: the address, the gateway (also after proto), the address of an adapter with its prefix" '( nf; RT="default via 10.0.0.1 dev eth0 proto dhcp src 10.0.0.5 metric 100"; AD="2: eth0    inet 10.0.0.5/23 brd 10.0.1.255 scope global dynamic eth0"; [ "$(default_gw)" = 10.0.0.1 ] &&
@@ -115,9 +115,12 @@ ok "netif: the address, the gateway (also after proto), the address of an adapte
 ok "netif: pfx2mask for every prefix, garbage refused" '[ "$(pfx2mask 23)" = 255.255.254.0 ] && [ "$(pfx2mask 0)" = 0.0.0.0 ] && [ "$(pfx2mask 32)" = 255.255.255.255 ] &&
   [ "$(pfx2mask 25)" = 255.255.255.128 ] && [ "$(pfx2mask 8)" = 255.0.0.0 ] && ! pfx2mask 33 && ! pfx2mask x && ! pfx2mask ""'
 # a host and a port go to bash as arguments: a $( ) in a name from the settings or from DNS never runs
-ok "netif: tcp_open runs nothing of the host or the port it is given, and tells open from closed" '! tcp_open "\$(touch /tmp/otr-pwnt)" 3389 1 2>/dev/null &&
+printf 'import socket,time\ns=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1], flush=True); s.listen(5); time.sleep(20)\n' > /tmp/lis.py
+python3 /tmp/lis.py > /tmp/lis.port & TLP=$!; for i in $(seq 1 25); do [ -s /tmp/lis.port ] && break; sleep 0.2; done; TPORT=$(cat /tmp/lis.port)
+ok "netif: tcp_open runs nothing of the host or the port it is given, and tells open from closed (a listener is open)" 'tcp_open 127.0.0.1 $TPORT 2 && ! tcp_open "\$(touch /tmp/otr-pwnt)" 3389 1 2>/dev/null &&
   ! tcp_open "x;touch /tmp/otr-pwnt" 3389 1 2>/dev/null && ! tcp_open 127.0.0.1 "1;touch /tmp/otr-pwnt" 1 2>/dev/null && [ ! -e /tmp/otr-pwnt ] && ! tcp_open 127.0.0.1 1 1 2>/dev/null &&
   ! grep -nE "bash -c [\"][^\"]*/dev/tcp/\\\$" $KSH $OTR/lib/*.sh'
+kill $TLP 2>/dev/null; rm -f /tmp/lis.py /tmp/lis.port
 # why a computer cannot be reached (connect_diag, lib/netif.sh), with the name, the port, ARP and ping simulated
 diag(){ ( getent(){ [ "$RES" = 1 ] && echo "10.0.0.7 STREAM pc"; }
   timeout(){ shift; case "$1" in bash) case "$TCP" in ok) return 0 ;; refused) echo "bash: connect: Connection refused" >&2; return 1 ;; *) return 124 ;; esac ;; *) "$@" ;; esac; }
@@ -209,6 +212,15 @@ ra=$(grep -n '|| stats_start "$(cfg ANON_STATS)"' $OTR/report.sh | cut -d: -f1);
 ok "report.sh: a new device (no data sent, no central settings taken) sends before the central settings; off on the device = nothing" '[ ! -s "$SB/sent" ] && [ -n "$ra" ] && [ -n "$rb" ] && [ "$ra" -lt "$rb" ]'
 ok "report.sh: the anonymous data in a unit of their own (systemd-run): the oneshot service stops what it leaves in the background" 'grep -qF "systemd-run --no-block --quiet --collect" $OTR/report.sh &&
   [ $(grep -c "stats_start" $OTR/report.sh) -eq 3 ]'
+# the hardware report really sent: once per run of the test (its stamp), not again at the next report
+# the send looks only when the event log is newer than the last look: made newer before each run
+ev5(){ touch -d "@$(( $(date +%s) + 5 ))" $OTR_EVENTS; }
+cp "$OTR_LOG/selftest.md" /tmp/selftest.keep2 2>/dev/null; printf '%s\n' '### Network' '- `FAIL` **IP address**: none' > "$OTR_LOG/selftest.md"
+rm -f $SL/stats-hardware-sent; printf 'ANON_STATS=full\n' > $OTR_CONF; : > "$SB/sent"; ev5; OTR_STATS_URL=$GU $OTR/stats.sh; h1=$(grep -o otr_hardware "$SB/sent" | wc -l); ev5; OTR_STATS_URL=$GU $OTR/stats.sh; h2=$(grep -o otr_hardware "$SB/sent" | wc -l)
+touch "$OTR_LOG/selftest.md"; sleep 1; touch "$OTR_LOG/selftest.md"; ev5; OTR_STATS_URL=$GU $OTR/stats.sh; h3=$(grep -o otr_hardware "$SB/sent" | wc -l)
+if [ -f /tmp/selftest.keep2 ]; then mv /tmp/selftest.keep2 "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
+ok "anonymous data: the hardware report goes out once for a run of the test: not again at the next report, again after a new run" '[ "$h1" -gt 0 ] && [ "$h2" = "$h1" ] && [ "$h3" -gt "$h2" ]'
+touch $OTR_EVENTS
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -f /var/lib/openthinrdp/stats-sent; printf 'ANON_STATS=full\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh; : > $OTR_CONF
 ok "anonymous data: no answer = not marked as sent, tried again at the next report" '[ ! -e /var/lib/openthinrdp/stats-sent ]'
 ok "no client script calls curl (not in the image)" '! grep -nE "^[^#]*\bcurl " $OTR/*.sh $OTR/lib/*.sh'
@@ -223,7 +235,7 @@ fs(){ cp $OTR_CONF /tmp/fs.conf; cp $OTR_SITE /tmp/fs.site; : > $OTR_CONF; : > $
   echo "$(cat /tmp/fs.asked 2>/dev/null | wc -l)|$(paste -sd" " /tmp/fs.saved 2>/dev/null)"; }
 ok "first start: the kind of setup saved as answered, the anonymous data not asked; nothing when no screen opened or without the screens" '[ "$(fs 1 22)" = "1|SETUP=domain" ] &&
   [ "$(fs 1 21)" = "1|SETUP=workgroup" ] && [ "$(fs 1 125)" = "1|" ] && [ "$(fs 0)" = "0|" ]'
-rm -rf "$SB" /var/lib/openthinrdp/stats-sent; mv /tmp/events.keep $OTR_EVENTS
+rm -rf "$SB" /var/lib/openthinrdp/stats-sent; cp /tmp/events.keep $OTR_EVENTS
 # at shutdown (openthinrdp-keep-log.service): the FreeRDP log kept, a FreeRDP still running said and its threads kept
 : > $OTR_EVENTS; rm -f $OTR_KRUN/kiosk.log.prev; cp /bin/sleep /tmp/xfreerdp3; /tmp/xfreerdp3 30 & XF=$!; echo "session log line" > $OTR_KRUN/kiosk.log
 $OTR/keep-session-log.sh
@@ -236,7 +248,7 @@ rm -f /var/log/openthinrdp/last-session.log; mv /tmp/events.keep $OTR_EVENTS
 
 
 # --- diagnostics (diag-bundle.sh): one file for the administrator, without the secrets; asked by the manager
-printf 'WIFI_PSK=supersecretpsk\nEAP_PASSWORD=hunter2pw\nSETTINGS_PIN_SHA256=abcabc\nDEFAULT_USER=mario\n' >> $OTR_CONF; echo "$(date '+%F %T') an event" >> $OTR_EVENTS
+cp -a $OTR_CONF /tmp/conf.keep3; printf 'WIFI_PSK=supersecretpsk\nEAP_PASSWORD=hunter2pw\nSETTINGS_PIN_SHA256=abcabc\nDEFAULT_USER=mario\n' >> $OTR_CONF; echo "$(date '+%F %T') an event" >> $OTR_EVENTS
 rm -rf $OTR_LIB/diag /tmp/db; DB=$($OTR/diag-bundle.sh requested); mkdir -p /tmp/db; tar -xzf "$DB" -C /tmp/db 2>/dev/null
 ok "diagnostics: one file with summary, events, journal and settings; passwords, keys and PIN removed, names kept" '[ -f /tmp/db/summary.txt ] && grep -q "an event" /tmp/db/events.log &&
   [ -f /tmp/db/journal-this-start.txt ] && grep -qx "WIFI_PSK=(removed)" /tmp/db/settings.txt && grep -qx "EAP_PASSWORD=(removed)" /tmp/db/settings.txt &&
@@ -247,4 +259,4 @@ ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(
 ok "diagnostics: asked by the manager (diag\<hostname>.request), sent to diag\ of the folder; automatic after a watchdog and at a power off in a session" 'grep -q "MNT/diag/\$H.request\" -nt \"\$OTR_LIB/diag-request-done\"" $OTR/lib/report-send.sh &&
   grep -q "cp \"\$f\" \"\$MNT/diag/\"" $OTR/lib/report-send.sh && grep -q "diag-bundle.sh\" watchdog" $OTR/lib/common.sh && grep -q "diag-bundle.sh\" power-off" $OTR/keep-session-log.sh &&
   grep -q "/opt/openthinrdp/diag-bundle.sh" /etc/sudoers.d/openthinrdp'
-sed -i '/^WIFI_PSK=supersecretpsk/d; /^EAP_PASSWORD=hunter2pw/d; /^SETTINGS_PIN_SHA256=abcabc/d; /^DEFAULT_USER=mario/d' $OTR_CONF; rm -f $OTR_PIN $OTR_PIN_SITE; rm -rf $OTR_LIB/diag /tmp/db
+cp -a /tmp/conf.keep3 $OTR_CONF; rm -f /tmp/conf.keep3; rm -f $OTR_PIN $OTR_PIN_SITE; rm -rf $OTR_LIB/diag /tmp/db

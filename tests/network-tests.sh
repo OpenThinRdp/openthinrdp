@@ -60,6 +60,8 @@ frdp(){
   # the password never on the command line of FreeRDP (every account reads /proc/<pid>/cmdline); one with a line break
   # cannot go through the pipe: refused as a wrong password (134), FreeRDP not started
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; connect u 'S3cret pass|w' rdbroker.example.test; echo $? > /tmp/frdp.rc; cp /tmp/frdp.argv /tmp/frdp.argv1; cp /tmp/frdp.args /tmp/frdp.pw; cp /tmp/frdp.user /tmp/frdp.user1 2>/dev/null; [ -e $OTR_KRUN/kiosk.user ] && echo left > /tmp/frdp.user1
+  # a very long value (200000 characters, far more than a pipe holds at once) reaches FreeRDP whole, as one line
+  connect u "$(head -c 200000 /dev/zero | tr '\0' a)" rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.longpw
   rm -f /tmp/frdp.argv; : > $OTR_EVENTS; connect u $'S3cret\npass' rdbroker.example.test; echo $? >> /tmp/frdp.rc; [ -e /tmp/frdp.argv ] && echo started >> /tmp/frdp.rc
   grep -c "a value with a line break cannot be given to FreeRDP" $OTR_EVENTS >> /tmp/frdp.rc
   # Cancel pressed while connect prepares (kiosk.cancel, or the time limit: kiosk.timeout): 130, FreeRDP not started
@@ -84,13 +86,20 @@ frdp(){
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.none
   printf 'RDP_AUTH=ntlm\nRDP_GATEWAY=rdg.example.test\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.always
   printf 'RDP_AUTH=ntlm\nRDP_GATEWAY=rdg.example.test:8443\nRDP_GATEWAY_USE=detect\n' > $OTR_CONF; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.detect
-  echo 10.9.9.9 > $OTR_KRUN/kiosk.vm; vm_alive && echo alive > /tmp/frdp.vm || echo "not asked" > /tmp/frdp.vm
-  # a PC behind port forwarding: FreeRDP gets name:port, and after a drop the VM is asked on that port
-  printf 'RDP_AUTH=ntlm\nSETUP=workgroup\n' > $OTR_CONF; connect u p pc.example.test:3390; cp /tmp/frdp.args /tmp/frdp.port
-  python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 3390)); s.listen(8); time.sleep(30)' & LP=$!
-  for i in $(seq 1 25); do timeout 1 bash -c 'exec 3<>/dev/tcp/127.0.0.1/3390' 2>/dev/null && break; command sleep 0.2; done
-  echo 127.0.0.1:3390 > $OTR_KRUN/kiosk.vm; vm_alive && echo alive > /tmp/frdp.vmport || echo dead > /tmp/frdp.vmport
-  echo 127.0.0.1:3391 > $OTR_KRUN/kiosk.vm; vm_alive && echo alive >> /tmp/frdp.vmport || echo dead >> /tmp/frdp.vmport
+  # the probe of the VM counted by a stand-in of tcp_open: none through a gateway, two (5 s apart) without one
+  echo 10.9.9.9 > $OTR_KRUN/kiosk.vm; TCPO=$(declare -f tcp_open); tcp_open(){ echo "$*" >> /tmp/frdp.probes; }
+  rm -f /tmp/frdp.probes; vm_alive; echo "rc=$? probes=$(cat /tmp/frdp.probes 2>/dev/null | wc -l)" > /tmp/frdp.vm
+  printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; rm -f /tmp/frdp.probes; vm_alive; echo "rc=$? probes=$(cat /tmp/frdp.probes 2>/dev/null | wc -l)" >> /tmp/frdp.vm
+  eval "$TCPO"
+  # a PC behind port forwarding: FreeRDP gets name:port, and after a drop the VM is asked on that port. The listener
+  # takes a free port (0) and says which; the port nobody listens on is another free one
+  python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1], flush=True); s.listen(8); time.sleep(30)' > /tmp/frdp.lport & LP=$!
+  for i in $(seq 1 25); do [ -s /tmp/frdp.lport ] && break; command sleep 0.2; done
+  LPORT=$(cat /tmp/frdp.lport); DPORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+  printf 'RDP_AUTH=ntlm\nSETUP=workgroup\n' > $OTR_CONF; connect u p pc.example.test:$LPORT; cp /tmp/frdp.args /tmp/frdp.port
+  for i in $(seq 1 25); do timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$LPORT" 2>/dev/null && break; command sleep 0.2; done
+  echo 127.0.0.1:$LPORT > $OTR_KRUN/kiosk.vm; vm_alive && echo alive > /tmp/frdp.vmport || echo dead > /tmp/frdp.vmport
+  echo 127.0.0.1:$DPORT > $OTR_KRUN/kiosk.vm; vm_alive && echo alive >> /tmp/frdp.vmport || echo dead >> /tmp/frdp.vmport
   kill $LP 2>/dev/null; wait $LP 2>/dev/null
   # the scale of the screens to Windows
   printf 'RDP_AUTH=ntlm\n' > $OTR_CONF; SCALE=200; connect u p rdbroker.example.test; cp /tmp/frdp.args /tmp/frdp.s200
@@ -125,6 +134,7 @@ ok "connect: the camera channel with its options, the bar and the close key when
   grep -qx "/floatbar:sticky:off,default:visible,show:fullscreen" /tmp/frdp.cam && grep -qx "/action-script:$OTR/rdp-action.sh" /tmp/frdp.cam && ! grep -q "^/drive:" /tmp/frdp.cam &&
   grep -qxF "/drive:hotplug,*" /tmp/frdp.local && ! grep -q "^/dvc:rdpecam" /tmp/frdp.local && ! grep -q "^/floatbar" /tmp/frdp.none && ! grep -q "^/action-script" /tmp/frdp.none &&
   grep -qxF "/drive:hotplug,*" /tmp/frdp.none && grep -qx -- "-toggle-fullscreen" /tmp/frdp.none'
+ok "connect: the arguments of FreeRDP through a pipe whatever their length (a value of 200000 characters arrives whole), no here-string" '! grep -q "3<<<" $KSH && [ "$(grep -c "^/p:" /tmp/frdp.longpw)" = 1 ] && [ "$(grep "^/p:" /tmp/frdp.longpw | wc -c)" = 200004 ] && [ "$(grep "^/p:" /tmp/frdp.longpw | cut -c4- | tr -d "a\n" | wc -c)" = 0 ]'
 ok "connect: speaker and microphone on the default of PipeWire, which a USB headset becomes when plugged in; named in the events" 'grep -qx "/microphone:sys:alsa" /tmp/frdp.snd &&
   grep -qx "/sound:sys:alsa" /tmp/frdp.snd && ! grep -q "dev:" /tmp/frdp.snd && grep -q "sound: speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB" /tmp/frdp.sndev &&
   grep -qx "/sound:sys:alsa" /tmp/frdp.none && grep -qx "/microphone:sys:alsa" /tmp/frdp.none'
@@ -133,16 +143,16 @@ ok "connect: /multimon for monitors side by side, never for two showing the same
 ok "after a UDP stall: the next connections over TCP (auto), UDP stays when it is required" 'grep -qx -- "-multitransport" /tmp/frdp.stalled && grep -qx "/network:lan" /tmp/frdp.stalled &&
   grep -qx "/network:auto" /tmp/frdp.stalledudp && ! grep -qx -- "-multitransport" /tmp/frdp.stalledudp'
 ok "watchdog 3: a UDP stall is FreeRDP sending for 60 s with nothing back: kept in session-hang.log, then TCP; an idle session is never one" '( kload; rm -f /tmp/sw.ev /tmp/sw.hang $OTR_KRUN/kiosk.udpstall; ev(){ echo "$*" >> /tmp/sw.ev; }; hang_report(){ echo "$1" >> /tmp/sw.hang; }
-  cfgv(){ printf -v "$1" %s "$FT"; }; udp_countsv(){ UDP_IN=$FIN; UDP_OUT=$FOUT; }; FT=auto; sleep 60 & fp=$!
+  cfgv(){ printf -v "$1" %s "$FT"; }; udp_countsv(){ UDP_IN=$FIN; UDP_OUT=$FOUT; }; FT=auto; sleep 60 & fp=$!; trap "kill $fp 2>/dev/null" EXIT
   SSU=1; lui=""; luo=0; lut=0; FIN=100; FOUT=5; sw_udp_stall; [ "$lui" = 100 ] && [ "$luo" = 5 ] && [ $lut -ge $((EPOCHSECONDS - 1)) ] || exit 1
   lut=$((EPOCHSECONDS - 61)); FOUT=24; sw_udp_stall; kill -0 $fp && [ ! -e /tmp/sw.hang ] || exit 1
   FIN=101; sw_udp_stall; [ "$lui" = 101 ] && [ $lut -ge $((EPOCHSECONDS - 1)) ] && kill -0 $fp || exit 1
   lut=$((EPOCHSECONDS - 61)); FOUT=44; sw_udp_stall; wait $fp 2>/dev/null; [ $? = 137 ] && [ "$lui" = "" ] && [ -e $OTR_KRUN/kiosk.udpstall ] && [ "$(cat /tmp/sw.hang)" = $fp ] && grep -q "received nothing over UDP for 6[1-2] s while it sent 20 datagrams, killed: TCP until the device restarts" /tmp/sw.ev || exit 1
-  rm -f $OTR_KRUN/kiosk.udpstall; FT=udp; sleep 60 & fp=$!; lui=101; luo=0; lut=$((EPOCHSECONDS - 61)); FIN=101; FOUT=50; sw_udp_stall; wait $fp 2>/dev/null; [ $? = 137 ] && [ ! -e $OTR_KRUN/kiosk.udpstall ] || exit 1
+  rm -f $OTR_KRUN/kiosk.udpstall; FT=udp; sleep 60 & fp=$!; trap "kill $fp 2>/dev/null" EXIT; lui=101; luo=0; lut=$((EPOCHSECONDS - 61)); FIN=101; FOUT=50; sw_udp_stall; wait $fp 2>/dev/null; [ $? = 137 ] && [ ! -e $OTR_KRUN/kiosk.udpstall ] || exit 1
   SSU=0; lui=5; sw_udp_stall; [ -z "$lui" ] )'
 ok "watchdog 3: the UDP counters are read from the kernel (udp_countsv)" '( kload; udp_countsv && [[ $UDP_IN =~ ^[0-9]+$ && $UDP_OUT =~ ^[0-9]+$ ]] )'
 ok "watchdog 4: the clock changed (daylight saving time): the session is opened again once a minute at most, so Windows shows the new time" '( kload; rm -f /tmp/sw.ev; ev(){ echo "$*" >> /tmp/sw.ev; }; date(){ if [ "$1" = +%z ]; then echo "$TZNOW"; echo x >> /tmp/sw.date; else command date "$@"; fi; }
-  U=frank; s3=1; tzo=+0100; sleep 60 & fp=$!; TZNOW=+0200; rm -f /tmp/sw.date
+  U=frank; s3=1; tzo=+0100; sleep 60 & fp=$!; trap "kill $fp 2>/dev/null" EXIT; TZNOW=+0200; rm -f /tmp/sw.date
   tzt=$EPOCHSECONDS; sw_clock && [ ! -e /tmp/sw.date ] && kill -0 $fp || exit 1
   tzt=$((EPOCHSECONDS - 61)); TZNOW=+0100; sw_clock && [ "$(wc -l < /tmp/sw.date)" = 1 ] && [ $tzt -ge $((EPOCHSECONDS - 1)) ] && kill -0 $fp || exit 1
   tzt=$((EPOCHSECONDS - 61)); TZNOW=+0200; sw_clock; r=$?; wait $fp 2>/dev/null; w=$?; [ $r = 1 ] && [ $w = 137 ] && [ $tzo = +0200 ] && grep -q "the time changed (+0100 to +0200, daylight saving time), opened again so Windows shows the new time" /tmp/sw.ev )'
@@ -154,8 +164,8 @@ ok "connect with RDP_GATEWAY: through it, same credentials, no UDP offered" 'gre
   grep -qx -- "-multitransport" /tmp/frdp.always && [ "$(grep -cx "/network:auto" /tmp/frdp.always)" = 1 ] && grep -qx "/v:rdbroker.example.test" /tmp/frdp.always'
 ok "connect with RDP_GATEWAY_USE=detect: the gateway only when needed" 'grep -qx "/gateway:g:rdg.example.test:8443,type:auto,usage-method:detect" /tmp/frdp.detect &&
   ! grep -qx -- "-multitransport" /tmp/frdp.detect && grep -qx "/network:auto" /tmp/frdp.detect'
-ok "through a gateway the VM is not probed after a drop" 'grep -qx "not asked" /tmp/frdp.vm'
-ok "a PC on another port: FreeRDP gets name:port" 'grep -qx "/v:pc.example.test:3390" /tmp/frdp.port'
+ok "through a gateway the VM is not probed after a drop (no probe at all), without one it is (two probes, answered)" '[ "$(sed -n 1p /tmp/frdp.vm)" = "rc=1 probes=0" ] && [ "$(sed -n 2p /tmp/frdp.vm)" = "rc=0 probes=2" ]'
+ok "a PC on another port: FreeRDP gets name:port" 'grep -qx "/v:pc.example.test:$(cat /tmp/frdp.lport)" /tmp/frdp.port'
 ok "after a drop the VM is asked on the port of the session, not on 3389" '[ "$(cat /tmp/frdp.vmport | tr "\n" " ")" = "alive dead " ]'
 ok "scale 200: Windows gets desktop scale 200 and device scale 180" 'grep -qx "/scale-desktop:200" /tmp/frdp.s200 && grep -qx "/scale-device:180" /tmp/frdp.s200'
 ok "scale 125: desktop scale 125, device scale 100; at 100 no scale option at all" 'grep -qx "/scale-desktop:125" /tmp/frdp.s125 && grep -qx "/scale-device:100" /tmp/frdp.s125 && ! grep -q "^/scale" /tmp/frdp.s100'
@@ -329,7 +339,7 @@ ok "VPN: a bad server, key, address, route or DNS is refused" '! check x "VPN_SE
 ok "VPN: WireGuard without its settings is no error (the address comes per device)" 'check x "VPN=wireguard"'
 (
   RUN=/tmp/vpnrun; RES=/tmp/vpnres; OURS='# OpenThinRDP VPN (vpn.sh)'; DOM=example.test; mkdir -p $RUN
-  eval "$(sed -n '/^res_write(){/,/^}/p; /^dns_on(){/,/^}/p; /^dns_off(){/,/^}/p' $OTR/vpn.sh)"
+  eval "$(xsed -n '/^res_write(){/,/^}/p; /^dns_on(){/,/^}/p; /^dns_off(){/,/^}/p' $OTR/vpn.sh)"
   printf 'search lan\nnameserver 192.0.2.1\nnameserver 192.0.2.2\n' > $RES; cp $RES /tmp/vpnres.orig
   dns_on 10.8.0.1 192.0.2.2; cp $RES /tmp/vpnres.on; cp $RUN/resolv.before /tmp/vpnres.before1
   dns_on 10.8.0.1 192.0.2.2; cmp -s $RES /tmp/vpnres.on && cmp -s $RUN/resolv.before /tmp/vpnres.before1 && echo same > /tmp/vpnres.again
@@ -458,7 +468,7 @@ rm -f /tmp/wpa.stop; IF=x
 while [ $# -gt 0 ]; do case "$1" in -c) cp "$2" /tmp/wpa.conf ;; -i) IF=$2 ;; esac; shift; done
 echo start >> /tmp/wpa.starts
 [ -f /tmp/wpa.script ] && while IFS= read -r l; do sleep 0.2; echo "$IF: $l"; done < /tmp/wpa.script
-while [ ! -f /tmp/wpa.stop ]; do sleep 0.2; done
+n=0; while [ ! -f /tmp/wpa.stop ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done   # 60 s at most: never for ever
 STUB
 cat > /usr/local/sbin/wpa_cli <<'STUB'
 #!/bin/bash
@@ -498,7 +508,8 @@ ok "802.1X PEAP: the configuration of the wired supplicant" 'grep -qx "ap_scan=0
   grep -qx "	ca_cert=\"/etc/openthinrdp/ca/test-ca.crt\"" /tmp/wpa.conf && grep -qx "	domain_suffix_match=\"nps1.example.test;nps2.example.test\"" /tmp/wpa.conf &&
   grep -qx "	phase2=\"auth=MSCHAPV2\"" /tmp/wpa.conf'
 ok "802.1X PEAP: the password as hex, exactly (quotes, backslash, spaces)" '[ "$(sed -n "s/^	password=//p" /tmp/wpa.conf)" = "$(printf "Pw \"x\" \\\\ y" | od -An -v -tx1 | tr -d " \n")" ] && [ "$(stat -c %a /run/openthinrdp/dot1x/eth9.conf)" = 600 ]'
-ok "802.1X: the real wpa_supplicant reads the wired configuration (and refuses a broken one)" '! timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.conf 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:" &&
+wpa_ctl(){ printf "bogus line\n" > /tmp/wpa.ctl; timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.ctl 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:"; }   # the control: a broken file IS refused with that text
+ok "802.1X: the real wpa_supplicant reads the wired configuration (and refuses a broken one)" '[ -x /usr/sbin/wpa_supplicant ] && wpa_ctl && ! timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.conf 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:" &&
   sed "s/eap=PEAP/eap=PEAPX/" /tmp/wpa.conf > /tmp/wpa.bad && timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.bad 2>&1 | grep -qE "^Line [0-9]+:"'
 ok "802.1X: the state readable by all, without secrets" '[ "$(stat -c %a /run/openthinrdp-dot1x/eth9)" = 644 ] && [ "$($OTR/dot1x.sh status)" = "eth9: authenticated (PEAP, server nps1.example.test)" ]'
 scen
@@ -535,7 +546,7 @@ scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "CTRL-EVENT-EAP-SUCCESS
 ok "802.1X EAP-TLS: the certificate and key, the identity from the certificate" '[ "$(st)" = "authenticated (EAP-TLS)" ] && grep -qx "	eap=TLS" /tmp/wpa.conf &&
   grep -qx "	identity=\"host/thin1.example.test\"" /tmp/wpa.conf && grep -qx "	client_cert=\"/etc/openthinrdp/dot1x/client.crt\"" /tmp/wpa.conf &&
   grep -qx "	private_key=\"/etc/openthinrdp/dot1x/client.key\"" /tmp/wpa.conf && ! grep -q "password=" /tmp/wpa.conf &&
-  ! timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.conf 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:"'
+  [ -x /usr/sbin/wpa_supplicant ] && wpa_ctl && ! timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.conf 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:"'
 mv $OTR_ETC/dot1x/client.crt /tmp/client.crt.save; scen
 ok "802.1X EAP-TLS without a certificate: says what is missing, DHCP at once" 'st | grep -q "^incomplete: no client certificate" && [ $WAITED -le 2 ] && grep -q "802.1X: settings incomplete on eth9: no client certificate" $OTR_EVENTS'
 mv /tmp/client.crt.save $OTR_ETC/dot1x/client.crt
@@ -550,7 +561,7 @@ ok "Wi-Fi Enterprise EAP-TLS: WPA2/WPA3 (WPA-EAP and SHA256, PMF when offered), 
   [ "$(stat -c %a $W)" = 600 ]'
 printf 'WIFI_SECURITY=peap\nEAP_IDENTITY=EXAMPLE\\thin\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "Wi-Fi Enterprise PEAP: the 802.1X password, read by the real wpa_supplicant" 'grep -qx "	eap=PEAP" $W && grep -q "^	password=$(printf New-Pw2 | od -An -v -tx1 | tr -d " \n")$" $W &&
-  ! timeout 3 /usr/sbin/wpa_supplicant -D nl80211 -i lo -c $W 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:"'
+  [ -x /usr/sbin/wpa_supplicant ] && wpa_ctl && ! timeout 3 /usr/sbin/wpa_supplicant -D nl80211 -i lo -c $W 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:"'
 printf 'WIFI_SECURITY=psk\n' > "$T"
 # the key is not there any more: it must be given again
 ok "Wi-Fi back to a password: the key must be given again" '! check x "$(printf "WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=psk")"'
@@ -574,7 +585,7 @@ $OTR/central-apply.sh; $OTR/central-apply.sh
 ok "802.1X: the central password applied once (hidden in the events), then in line" '[ "$(cat $OTR_ETC/dot1x/password)" = Central-Eap1 ] &&
   [ "$(grep -c "central configuration applied" $OTR_EVENTS)" = 1 ] && grep -q "EAP_PASSWORD(hidden)" $OTR_EVENTS && grep -q "^in line" $OTR_LIB/central-status'
 rm -f $OTR_LIB/central-common.conf; : > $OTR_LIB/central-managed
-$OTR/report.sh >/dev/null 2>&1
+reportrun
 ok "802.1X: the report has the state, never the password or the key" 'grep -q "^DOT1X=eth9: " /run/openthinrdp-status.txt && grep -qx "CFG_DOT1X=tls" /run/openthinrdp-status.txt &&
   ! grep -qE "Central-Eap1|New-Pw2|PRIVATE KEY|$(printf Central-Eap1 | od -An -v -tx1 | tr -d " \n")" /run/openthinrdp-status.txt $OTR_CONF $OTR_EVENTS &&
   ! grep -q "^CFG_EAP_PASSWORD" /run/openthinrdp-status.txt'
@@ -585,6 +596,7 @@ ok "802.1X off: the supplicants stopped, the status says off" '! pgrep -f "dot1x
   kload; otr_lang
   NETV=(dhcp static) NETL=(a b) USBV=(all) USBL=(a) ONV=(on off) ONL=(a b) STV=(full errors off) STL=(a b c) TRV=(auto) TRL=(a) WEBV=(none) WEBL=(a) LNV=(en) LNL=(a)
   WSECV=(psk peap tls) WSECL=(a b c) D1XV=(off peap tls) D1XL=("$L_OFF" "$L_D1X_PEAP" "$L_D1X_TLS")
+  # shellcheck disable=SC1007   # the empty values are meant: each name is set to nothing
   h= u= br= brf= dom= lbi= tr=auto thr= off= sbar=off ckey= nm=dhcp ip= mask= gw= d1= d2= ntp= wf=on ws= wp= um=all ur= ul= wb=none wu= ku= kr=
   pon= poff= pdays= share= mu= mp= su=on an=on tz= ln=en kb=de KBV=(us de) KBL=(a b) ean= epw= SETV=(domain workgroup) SETL=(a b) kind=domain rem=off wmac= found="pc1|192.168.1.20" conns= vpn=off tss= VPNV=(off tailscale) VPNL=(a b) bro=chromium BROV=(chromium firefox) BROL=(a b)
   wsec=peap d1x=tls d1xs="eth0: authenticated (EAP-TLS)" eid='EXAMPLE\thin' eca=system esn=nps.example.test
@@ -621,7 +633,8 @@ printf 'BROWSER=Firefox-ESR\nWEB_BUTTON=app\nWEB_URL=https://portal.example.test
 ok "browser: Firefox ESR chosen, the same rules for every browser (valid JSON, only the sites allowed)" '[ "$(cfg BROWSER)" = firefox ] &&
   for f in /etc/chromium/policies/managed/openthinrdp.json /etc/brave/policies/managed/openthinrdp.json /etc/opt/edge/policies/managed/openthinrdp.json /etc/firefox/policies/policies.json; do python3 -m json.tool "$f" >/dev/null 2>&1 ||
   echo bad; done | grep -q bad; [ $? = 1 ] && grep -q "\"Exceptions\": \[\"https://portal.example.test/\*\", \"https://docs.example.test/\*\"\]" /etc/firefox/policies/policies.json'
-ok "browser: Chrome and Edge refused where they do not exist (arm64)" 'printf "BROWSER=edge\n" > "$T"; ! OTR_ARCH=arm64 $OTR/save-config.sh "$T" >/dev/null 2>&1'
+ok "browser: Chrome and Edge refused where they do not exist (arm64), with the reason; Firefox is accepted there" 'printf "BROWSER=edge\n" > "$T"; o=$(OTR_ARCH=arm64 LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" 2>&1); r=$?; [ $r != 0 ] && echo "$o" | grep -qF "$(otr_lang; printf %s "$L_BAD_BROWSER_ARCH")" &&
+  printf "BROWSER=firefox\n" > "$T" && OTR_ARCH=arm64 $OTR/save-config.sh "$T" >/dev/null 2>&1; k=$?; sed -i "/^BROWSER=/d" $OTR_CONF; [ $k = 0 ]'
 sed -i '/^BROWSER=/d; /^WEB_BUTTON=/d; /^WEB_URL=/d; /^WEB_ALLOW=/d' $OTR_CONF; $OTR/browser-policy.sh nostart
 # the browsers: one table (lib/browsers.sh) for the installer, the start of a page, the settings page and the check of
 # the settings; the schema takes the same names
@@ -642,9 +655,12 @@ t4|T|t|amd64|r|k|asc|l|"
 
 sed -i '/^SETUP=/d; /^WAKE_MAC=/d; /^CONNECTIONS=/d; /^VPN=/d' $OTR_CONF
 rm -rf /usr/local/sbin/wpa_supplicant /usr/local/sbin/wpa_cli /usr/local/sbin/systemctl /tmp/sys /tmp/wpa.* /tmp/wpa_cli.log /tmp/spec* $X $OTR_ETC/dot1x /etc/openthinrdp/ca
+# no stand-in supplicant or dot1x loop of these scenarios outlives them
+$OTR/dot1x.sh stop eth9 >/dev/null 2>&1; touch /tmp/wpa.stop; pkill -f /usr/local/sbin/wpa_supplicant 2>/dev/null; pkill -f 'dot1x.sh run' 2>/dev/null; true
 sed -i '/^WIFI/d; /^DOT1X/d; /^EAP_/d' $OTR_CONF; rm -f $W; unset OTR_DOT1X_SYS OTR_DOT1X_NOAUTH OTR_DOT1X_WAIT OTR_DOT1X_HOLD
 
 # --- Kerberos: a server's own name instead of an alias shared by two brokers, or an address
+cp /etc/hosts /tmp/hosts.keep
 printf '%s\n' '10.9.9.1 broker1.example.test broker1' '10.9.9.2 broker2.example.test broker2' \
   '10.9.9.1 rdbroker.example.test' '10.9.9.2 rdbroker.example.test' >> /etc/hosts
 ok "Kerberos: shared alias becomes one broker's own name" '[[ $(krb_host rdbroker.example.test) =~ ^broker[12]\.example\.test$ ]]'
@@ -656,3 +672,4 @@ cp /etc/nsswitch.conf /tmp/nsswitch.keep; sed -i 's/^hosts:.*/hosts: files/' /et
 ok "Kerberos: an address with no name stays" '[ "$(krb_host 10.9.9.9)" = 10.9.9.9 ]'
 cp /tmp/nsswitch.keep /etc/nsswitch.conf
 ok "Kerberos: an unknown name stays" '[ "$(krb_host nowhere.example.test)" = nowhere.example.test ]'
+# the broker names stay in /etc/hosts for the kiosk tests that follow; kiosk-tests.sh puts /etc/hosts back at its end
