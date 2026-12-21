@@ -198,6 +198,7 @@ connect(){
   # is reached straight (FreeRDP dda5414 and later; older builds decline it as soon as a gateway is set).
   # /network:auto stays: the server adapts frame rate and quality to the line, which matters most from outside.
   cfgv v RDP_GATEWAY; cfgv a RDP_GATEWAY_USE; cfgv b TRANSPORT
+  # shellcheck disable=SC2054  # the commas are part of the FreeRDP option (/gateway:g:host,type:auto,...), not array separators
   if [ -n "$v" ]; then
     if [ "$a" = detect ]; then o+=(/gateway:g:"$v",type:auto,usage-method:detect)
     else o+=(/gateway:g:"$v",type:auto,usage-method:direct /network:auto -multitransport); fi
@@ -211,6 +212,7 @@ connect(){
   # ways to close the session from the device (both off by default: in an office people leave from Windows):
   # FreeRDP's bar at the top of the screen (SESSION_BAR) with its close button, and a key combination of the site's
   # choice (SESSION_CLOSE_KEY, rdp-action.sh). Either ends like a disconnect from Windows (see the end of session())
+  # shellcheck disable=SC2054  # the comma is part of the FreeRDP option (sticky:off,default:visible), not an array separator
   cfgv v SESSION_BAR; [ "$v" = on ] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)
   cfgv v SESSION_CLOSE_KEY; [ -n "$v" ] && o+=(/action-script:"$OTR/rdp-action.sh")
   # every monitor when more than one shows its own picture (with /f the session is full screen on all of them). Not
@@ -236,6 +238,7 @@ connect(){
   # the drives of the sticks mounted here (usb-mount.sh); with USB_MODE=list only those of USB_LOCAL, so none
   # without it: no USB storage reaches the session
   cfgv m USB_MODE; cfgv loc USB_LOCAL
+  # shellcheck disable=SC2054  # the comma is part of the FreeRDP option (/drive:name,path), not an array separator
   DRIVES=(/drive:hotplug,'*'); [ "$m" = list ] && [ -z "$loc" ] && DRIVES=()
   [ -n "$(touch_ids)" ] && o+=(+multitouch)
   # microphone and speaker: the default of ALSA, which is PipeWire (pipewire-alsa). WirePlumber makes a USB

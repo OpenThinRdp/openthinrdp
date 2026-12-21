@@ -21,8 +21,10 @@ if [ "$R" = device ] && otr_from_kiosk; then
   [ -n "$(find "$D" -maxdepth 1 -name "*-device.tar.gz" -mmin -1 2>/dev/null | head -1)" ] && exit 0
 fi
 H=$(hostname); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-# a setting with a secret in its name: its value removed
-redact(){ sed -E 's/^([A-Z0-9_]*(PASSWORD|PSK|PIN|SECRET|PRIVATE|TOKEN)[A-Z0-9_]*)=.*/\1=(removed)/'; }
+# a setting with a secret in its name: its value removed (also with blanks or export before it); the secret values of
+# a web address (?token=, &key=, ...) too
+redact(){ sed -E -e 's/^([[:space:]]*(export[[:space:]]+)?[A-Z0-9_]*(PASSWORD|PSK|PIN|SECRET|PRIVATE|TOKEN)[A-Z0-9_]*)=.*/\1=(removed)/' \
+  -e 's/([?&;](token|access_token|key|apikey|sig|signature|password|passwd|pwd|pass|secret|auth)=)[^&;"'"'"'[:space:]]*/\1(removed)/Ig'; }
 {
   echo "OpenThinRDP diagnostics: $H, $(date '+%Y-%m-%d %H:%M:%S %Z'), reason: $R"
   echo "OpenThinRDP $(cat "$OTR/VERSION" 2>/dev/null), update installed: $(cat "$OTR_LIB/update-version" 2>/dev/null || echo none)"

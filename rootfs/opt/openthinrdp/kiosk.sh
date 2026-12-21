@@ -208,7 +208,7 @@ sign_in_loop(){
       WEBBTN=(); [ -n "$WEBL" ] && WEBBTN=(--button="$WEBL:7")
       OUT=$(yad --form "${IMG[@]}" --class=OtrLogin --title="$TITLE" \
             --text="<b>$(markup "$L_LOGIN_HEADING")</b>   [ $(markup "$HOSTN")${IPNOW:+  -  IP $IPNOW} ]$KTXT${UI_LAST:+\n\n$(markup "$UI_LAST")}" \
-            --separator="|" --field="$L_USER" --field="$PWL:H" --focus-field=2 --width=$(pxs 430) --center \
+            --separator="|" --field="$L_USER" --field="$PWL:H" --focus-field=2 --width="$(pxs 430)" --center \
             --button="$L_SHUTDOWN:5" "${WEBBTN[@]}" --button="$L_SIGNIN:10" "${NEXTU:-$DEF}" "" 2>/dev/null)
       rc=$?; UI_LAST=""
       [ $rc = 127 ] && { kiosk_timer_stop; ev "no sign-in form can open (neither ui.py nor yad): trying again in 30 s"; sleep 30; continue; }

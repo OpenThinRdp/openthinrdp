@@ -36,6 +36,7 @@ last_error(){ local l
 # error last_error picks. The text is not the first error line (the Kerberos notice FreeRDP logs at every
 # sign-in), and "attempt 1 on one broker failed, attempt 2 on the other one opened" must not read as a broker fault while
 # the VM is still starting.
+# shellcheck disable=SC2154  # att and ec are locals of session() (kiosk-session.sh), which calls this
 attempt_failed(){ local a="" srv="" e; { read -r a srv < "$OTR_KRUN/kiosk.srv"; } 2>/dev/null
   [ "$srv" = "$B" ] && srv=""
   e=$(last_error); e=${e# - }; e=${e#\[*\]: }
@@ -210,7 +211,11 @@ remember_ok(){ ( local r w b m
   [ -n "$m" ] && sudo -n "$OTR/remember.sh" mac "${CONN:-$b}" "$m" ) >/dev/null 2>&1 & }
 # MAC address to wake HOST: WAKE_MAC for the main computer, else the one learnt for it
 wake_mac(){ local m="" b; cfgv b BROKER; [ "$1" = "$b" ] && cfgv m WAKE_MAC
-  [ -n "$m" ] || { read -r m < "$OTR_LIB/wake/${1//\//_}"; } 2>/dev/null; echo "$m"; }
+  # the same name rule as remember.sh mac, which writes the file: a name with a "/" never has one
+  [ -n "$m" ] || { [[ $1 == */* ]] || read -r m < "$OTR_LIB/wake/$1"; } 2>/dev/null
+  # only a real MAC address goes on (a typo in WAKE_MAC would send nothing and say it waits)
+  [[ $m =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || { [ -n "$m" ] && ev "Wake-on-LAN: '$m' is not a MAC address, nothing sent"; m=""; }
+  echo "$m"; }
 # the computers of the sign-in screen, in a workgroup: the main one and the others (CONNECTIONS), "a|b|c"
 conn_hosts(){ local b c h o=""; local -a a; local -A s=()
   [ "$SETUP_KIND" = workgroup ] || return 0; cfgv c CONNECTIONS; [ -n "$c" ] || return 0; cfgv b BROKER
@@ -219,7 +224,7 @@ conn_hosts(){ local b c h o=""; local -a a; local -A s=()
   echo "$o"; }
 # Wake-on-LAN, in a workgroup: the PC does not answer on its RDP port -> magic packet, then a wait (WAKE_WAIT, with
 # Cancel) until it answers. 1 = cancelled by the user. No MAC, or a domain: nothing to do.
-wake_pc(){ local h port mac w t0 rc b t
+wake_pc(){ local h port mac w t0 rc b t wolx=
   [ "$SETUP_KIND" = workgroup ] || return 0
   cfgv b BROKER; h=${CONN:-$b}; mac=$(wake_mac "$h"); [ -n "$mac" ] || return 0
   read -r h port <<< "$(host_port "$h")"
@@ -227,7 +232,7 @@ wake_pc(){ local h port mac w t0 rc b t
   w=$(cfg_num WAKE_WAIT 120); t0=$EPOCHSECONDS
   ev "$h does not answer on port $port: Wake-on-LAN to $mac, waiting up to $w s"
   while [ $(( EPOCHSECONDS - t0 )) -lt "$w" ]; do
-    python3 - "$mac" <<'WOL' 2>/dev/null
+    python3 - "$mac" <<'WOL' 2>/dev/null || { [ -n "$wolx" ] || ev "Wake-on-LAN: the packet could not be sent to $mac"; wolx=1; }
 import socket, sys
 m = bytes.fromhex(sys.argv[1].replace(':', ''))
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
@@ -249,6 +254,7 @@ WOL
 #   ss_scan:  SSE = 1 it has an established TCP connection; SSP = the peer of the last one; SSR = its round trip time
 #             (ms, the " rtt:" of ss -i, not the last "rtt:" on the line, which is minrtt or rcv_rtt);
 #             SSQ = the bytes waiting unread in its sockets, TCP and UDP; SSU = 1 it has a UDP socket
+# shellcheck disable=SC2154  # fp is a local of the function that calls this (kiosk-session.sh)
 ss_peers(){ local l a; SSPEERS=()
   while read -r _ _ _ a l; do [[ $l == *"pid=$fp,"* ]] && SSPEERS+=("$a"); done < <(ss -tnpH state established 2>/dev/null); }
 ss_scan(){ local l cur=""; local -a w
