@@ -42,6 +42,6 @@ case "$err" in
   *"No such file or directory"*|*"(2)"*|*"(6)"*) echo "$L_SHARE_TEST_PATH" ;;
   *"resolve"*|*"Name or service not known"*) echo "$L_SHARE_TEST_NAME" ;;
   *"Host is down"*|*"timed out"*|*"No route to host"*|*"Connection refused"*|*"(112)"*|*"(113)"*|*"(111)"*|*"(110)"*|"") echo "$L_SHARE_TEST_HOST" ;;
-  *) printf "$L_SHARE_TEST_OTHER\n" "$(tail -1 <<< "$err" | cut -c1-160)" ;;
+  *) printf '%s\n' "$(otr_fmt "$L_SHARE_TEST_OTHER" "$(tail -1 <<< "$err" | cut -c1-160)")" ;;
 esac
 exit 1

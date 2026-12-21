@@ -365,6 +365,8 @@ ok "share test: OK with the saved account; read-only, mounted in a folder of its
 r=$(st ok 'MGMT_SHARE=\\nas\otr' 'MGMT_USER=EXAMPLE\new' 'MGMT_PASSWORD=n3w'); rc=$?
 ok "share test: the account typed in the form, before Save" '[ $rc = 0 ] && grep -qx "username=new" $STB/cred && grep -qx "password=n3w" $STB/cred && grep -qx "domain=EXAMPLE" $STB/cred'
 ok "share test: a new user without its password is not tried with the saved one" '[ "$(st ok "MGMT_SHARE=\\\\nas\\otr" "MGMT_USER=someone" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NOACCOUNT)" ]'
+ok "share test: another folder typed without the password is not tried with the saved one, and the mount is not even tried" 'rm -f $STB/cred; [ "$(st ok "MGMT_SHARE=//attacker.example/x" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ ! -e $STB/cred ]'
+ok "share test: a text with a % in it reaches the screen as it is (otr_fmt, not a printf format)" '[ "$(. $OTR/lib/common.sh; otr_fmt "100% not read: %s" "a%sb")" = "100% not read: a%sb" ]'
 ok "share test: no folder typed" '[ "$(st ok "MGMT_SHARE=" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ] && [ "$(st ok "MGMT_SHARE=nas" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ]'
 ok "share test: the reason in words (no config folder, password, folder, name, server, any other)" '[ "$(st noconfig "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NOCONFIG)" ] &&
   [ "$(st auth "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_AUTH)" ] && [ "$(st path "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_PATH)" ] &&
