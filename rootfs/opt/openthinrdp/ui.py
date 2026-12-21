@@ -1077,11 +1077,12 @@ def wifi_fill(w, state, t, nets):
 
 def wifi_scan(WIFI, state):
     """wifi.sh scan and known (blocking: runs in a thread). Keeps the networks and the known ones in state. Returns
-    (the networks found, True when the device has no Wi-Fi adapter); after a failure, what was read so far."""
+    (the networks found, True when the device has no Wi-Fi adapter, 'fail' when it did not answer the search); after a failure, what was read so far."""
     nets = []
     try:
         p = subprocess.run(WIFI + ['scan'], capture_output=True, text=True, timeout=40)
         if p.returncode == 2: return [], True
+        if p.returncode == 3: return [], 'fail'   # the adapter did not answer: not the same as "no networks"
         for l in p.stdout.splitlines():
             f = l.split('\t', 2)
             if len(f) == 3: nets.append({'dbm': int(f[0]), 'sec': f[1], 'ssid': f[2]})
@@ -1165,7 +1166,7 @@ def run_wifi():
         wifi_busy(w, state, True); wifi_say(w, t('scanning'), 'result-busy')
         def run():
             nets, nowifi = wifi_scan(WIFI, state)
-            if nowifi: GLib.idle_add(lambda: (wifi_say(w, t('nowifi'), 'result-err'), wifi_busy(w, state, False)) and False)
+            if nowifi: GLib.idle_add(lambda: (wifi_say(w, t('scanfail' if nowifi == 'fail' else 'nowifi'), 'result-err'), wifi_busy(w, state, False)) and False)
             else: GLib.idle_add(lambda: wifi_fill(w, state, t, nets) and False)
         threading.Thread(target=run, daemon=True).start()
     def forget():

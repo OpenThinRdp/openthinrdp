@@ -376,6 +376,7 @@ WP_NOTFOUND = %s non risponde più: niente è cambiato. Avvicinatevi o premete A
 WP_TIMEOUT = %s non ha risposto in tempo: niente è cambiato. Riprovate.
 WP_INVALID = La password del Wi-Fi è di 8-63 caratteri.
 WP_NOWIFI = Questa postazione non ha una scheda Wi-Fi.
+WP_SCANFAIL = La scheda Wi-Fi non ha risposto alla ricerca. Premere Aggiorna per riprovare.
 WP_NODRIVER_T = Scheda Wi-Fi senza driver
 WP_NODRIVER = La scheda Wi-Fi di questo computer non ha ancora un driver in questo sistema:\n%s\n\nCollega il cavo di rete per continuare.
 WP_NODRIVER_SB = Per questa scheda va disattivato Secure Boot nelle impostazioni del BIOS: poi funziona anche senza cavo.

@@ -30,8 +30,12 @@ wf_hex=$(sed -n 's/^  ssid=//p' $WFB/try.conf); wf_fd9=$(cat $WFB/fd9)
 wf_long=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 17))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
 wf_fit=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 16))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
 wf_pl=$(printf '%s\n%s\n\n' Net "$(printf '\xc3\xa9%.0s' $(seq 1 32))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
+# a search that fails every time (the adapter busy) is exit 3 and an event, not an empty list that looks like "no networks"
+printf '#!/bin/sh\necho "command failed: Device or resource busy (-16)" >&2\nexit 240\n' > $WFB/iw; chmod +x $WFB/iw; : > $OTR_EVENTS
+wf_scan=$(PATH=$WFB:$PATH $OTR/wifi.sh scan); wf_scan_rc=$?
 rm -rf $WFB /run/otr-wifi-test
 ok "wifi.sh: the name goes to wpa_supplicant in hex, od must not fold it" '[ "$wf_res" = "result wrongkey" ] && [ "$wf_hex" = "$(printf "%s" "$WFS" | od -An -v -tx1 | tr -d " \n")" ] && [ ${#wf_hex} = 64 ]'
+ok "wifi.sh scan: five failed searches end with exit 3, nothing on the output, and the events say why" '[ $wf_scan_rc = 3 ] && [ -z "$wf_scan" ] && grep -q "Wi-Fi: the search of networks failed 5 times: command failed: Device or resource busy" $OTR_EVENTS'
 ok "wifi.sh: the supplicant of the try does not inherit the lock of the script (fd 9), as the comment of up() says" '[ "$wf_fd9" = closed ]'
 ok "wifi.sh: the name counts in bytes (17 accented letters = 34 are refused, 16 = 32 go on), so does the password (32 = 64 bytes refused)" '[ "$wf_long" = "result invalid" ] && [ "$wf_fit" = "result wrongkey" ] && [ "$wf_pl" = "result invalid" ]'
 ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" &&

@@ -315,3 +315,7 @@ rm -f $OTR_ETC/ca/zz-test-a.crt $OTR_ETC/ca/zz-test-b.crt; ( PATH=$CAB:$PATH; ca
 rm -rf $CAB $CAD $CAD.new
 ok "certificate authorities: a copy that fails leaves the trust store as it was (and no folder behind); once it works the new set is in; no files at all is an empty set" '[ "$ca_first" = A ] && [ $ca_rc = 1 ] && [ "$ca_list" = zz-test-a.crt ] && [ -z "$ca_new" ] &&
   [ "$ca_list2" = "zz-test-a.crt zz-test-b.crt " ] && [ -z "$ca_list3" ]'
+# the central files come from Windows: central_conf strips CR and the UTF-8 mark of each file (wifi.sh says "central" by it)
+printf '\xef\xbb\xbfWIFI_SSID=Office\r\nTITLE=x\r\n' > $OTR_LIB/central-zz1.conf; printf '\xef\xbb\xbfWIFI_SSID_2=Other\r\n' > $OTR_LIB/central-zz2.conf
+cc_out=$(central_conf); rm -f $OTR_LIB/central-zz1.conf $OTR_LIB/central-zz2.conf
+ok "central_conf: the central files as one text without CR and without the UTF-8 mark of any of them" '[ "$(grep -cx "WIFI_SSID=Office" <<< "$cc_out")" = 1 ] && grep -qx "WIFI_SSID_2=Other" <<< "$cc_out" && ! grep -q $(printf "\r") <<< "$cc_out"'

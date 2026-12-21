@@ -72,7 +72,8 @@ handle(){
     echo "$l"     # the journal of the unit (journalctl -u openthinrdp-dot1x@IF): no secret at this level
     case "$l" in
       *CTRL-EVENT-EAP-STARTED*) touch "$PRIV/$i.started"; why=""; kind="" ;;
-      *CTRL-EVENT-EAP-PEER-CERT*depth=0*) srv=$(echo "$l" | sed -n "s/.*subject='\([^']*\)'.*/\1/p" | sed 's/.*CN=//; s/\/.*//') ;;
+      # the name of the server comes from the network: host name characters only, 64 at most
+      *CTRL-EVENT-EAP-PEER-CERT*depth=0*) srv=$(echo "$l" | sed -n "s/.*subject='\([^']*\)'.*/\1/p" | sed 's/.*CN=//; s/\/.*//' | tr -cd 'A-Za-z0-9.-' | cut -c1-64) ;;
       *CTRL-EVENT-EAP-TLS-CERT-ERROR*)
         kind=cert
         why="certificate of the server not accepted: $(echo "$l" | sed -n "s/.*err='\([^']*\)'.*/\1/p") ($(echo "$l" | sed -n "s/.*subject='\([^']*\)'.*/\1/p"))" ;;
@@ -242,8 +243,11 @@ password_in(){
 # or, instead of PKCS12=, PEM blocks: the certificate of the device first (then its chain, if any) and the private key.
 # The key is kept DECRYPTED, as a secret (in the TPM when there is one): its password is not kept anywhere.
 client_in(){
-  local d pw s na
-  dirs; d=$(mktemp -d); chmod 700 "$d"
+  local pw s na
+  # the decrypted key is written here: a folder in memory (root's /run), taken away at every way out, also a signal
+  # (d is not local: the trap runs when the script ends, after this function)
+  dirs; install -d -m 700 /run/openthinrdp; d=$(mktemp -d /run/openthinrdp/client.XXXXXX); chmod 700 "$d"
+  trap 'rm -rf "$d"' EXIT
   fail(){ rm -rf "$d"; echo "ERROR=$*"; exit 1; }
   head -c 262144 | sed 's/\r$//; 1s/^\xEF\xBB\xBF//' > "$d/in"
   pw=$(kv PASSWORD "$d/in")

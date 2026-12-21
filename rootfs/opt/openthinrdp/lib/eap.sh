@@ -16,6 +16,7 @@ EAP_SYSTEM_CA=/etc/ssl/certs/ca-certificates.crt
 # EXAMPLE\user, user@example.com, host/pc1.example.com, a computer account with its $
 EAP_IDRE='^[A-Za-z0-9._@\\/$ +-]{1,253}$'
 
+. "${BASH_SOURCE[0]%/*}/netif.sh"   # wifi_nics
 # eap_ca_file: the CA file that must have signed the certificate of the RADIUS server
 eap_ca_file(){ local c; c=$(cfg EAP_CA); case "$c" in ''|system) echo "$EAP_SYSTEM_CA" ;; *) echo "$OTR_ETC/ca/$c" ;; esac; }
 
@@ -37,9 +38,9 @@ eap_missing(){
   case "$1" in
     peap)
       [ -n "$(cfg EAP_IDENTITY)" ] || { echo "no identity (EAP_IDENTITY)"; return; }
-      [ -s "$(secret_path eap-password)" ] || { echo "no password (EAP_PASSWORD, or 802.1X... in the manager)"; return; } ;;
+      [ -s "$(secret_path eap-password)" ] || { echo "no password (set EAP_PASSWORD, or send one with the 802.1X button of the manager)"; return; } ;;
     tls)
-      { [ -s "$EAP_CERT" ] && [ -s "$EAP_KEY" ]; } || { echo "no client certificate (802.1X... in the manager)"; return; }
+      { [ -s "$EAP_CERT" ] && [ -s "$EAP_KEY" ]; } || { echo "no client certificate (send one with the 802.1X button of the manager)"; return; }
       [ -n "$(eap_identity tls)" ] || { echo "no identity (EAP_IDENTITY, or a certificate with a common name)"; return; } ;;
   esac
 }
@@ -145,7 +146,7 @@ wifi_conf_update(){
   if cmp -s "$t" "$(secret_path wifi.conf)"; then rm -f "$t"; return 0; fi
   mkdir -p /etc/wpa_supplicant
   secret_store wifi.conf "$t"
-  wl=$(ls /sys/class/net 2>/dev/null | grep -E '^wl' | head -1)
+  wl=$(wifi_nics | head -1)
   [ -n "$wl" ] && wpa_cli -p /run/wpa_supplicant -i "$wl" reconfigure >/dev/null 2>&1
   return 0
 }

@@ -376,6 +376,7 @@ WP_NOTFOUND = %s 已不再应答：未做任何更改。请移近或按刷新。
 WP_TIMEOUT = %s 未及时应答：未做任何更改。请重试。
 WP_INVALID = Wi-Fi 密码为 8-63 个字符。
 WP_NOWIFI = 本机没有无线网卡。
+WP_SCANFAIL = 无线网卡没有响应搜索。请点击刷新重试。
 WP_NODRIVER_T = 无线网卡没有驱动
 WP_NODRIVER = 此计算机的无线网卡在本系统中还没有驱动：\n%s\n\n请插入网线以继续。
 WP_NODRIVER_SB = 此网卡需要在 BIOS 设置中关闭 Secure Boot（安全启动）：之后无需网线也能使用。

@@ -376,6 +376,7 @@ WP_NOTFOUND = %s antwoordt niet meer: er is niets veranderd. Kom dichterbij of d
 WP_TIMEOUT = %s antwoordde niet op tijd: er is niets veranderd. Probeer opnieuw.
 WP_INVALID = Een wifi-wachtwoord heeft 8-63 tekens.
 WP_NOWIFI = Dit apparaat heeft geen wifi-adapter.
+WP_SCANFAIL = De wifi-adapter antwoordde niet op de zoekopdracht. Druk op Vernieuwen om het opnieuw te proberen.
 WP_NODRIVER_T = Wi-Fi-kaart zonder stuurprogramma
 WP_NODRIVER = De Wi-Fi-kaart van deze computer heeft in dit systeem nog geen stuurprogramma:\n%s\n\nSluit de netwerkkabel aan om verder te gaan.
 WP_NODRIVER_SB = Voor deze kaart moet Secure Boot uit in de BIOS-instellingen: daarna werkt hij ook zonder kabel.

@@ -376,6 +376,7 @@ WP_NOTFOUND = %s does not answer any more: nothing changed. Move closer or press
 WP_TIMEOUT = %s did not answer in time: nothing changed. Try again.
 WP_INVALID = A Wi-Fi password has 8-63 characters.
 WP_NOWIFI = This device has no Wi-Fi adapter.
+WP_SCANFAIL = The Wi-Fi adapter did not answer the search. Press Refresh to try again.
 WP_NODRIVER_T = Wi-Fi card without a driver
 WP_NODRIVER = The Wi-Fi card of this computer has no driver in this system yet:\n%s\n\nPlug in the network cable to go on.
 WP_NODRIVER_SB = This card needs Secure Boot switched off in the BIOS settings: then it works without the cable too.

@@ -376,6 +376,7 @@ WP_NOTFOUND = %s ne répond plus : rien n’a changé. Rapprochez-vous ou appuye
 WP_TIMEOUT = %s n’a pas répondu dans le délai imparti : rien n’a changé. Réessayez.
 WP_INVALID = Un mot de passe Wi-Fi comporte 8 à 63 caractères.
 WP_NOWIFI = Cet appareil ne possède aucun adaptateur Wi-Fi.
+WP_SCANFAIL = L'adaptateur Wi-Fi n'a pas répondu à la recherche. Appuyez sur Actualiser pour réessayer.
 WP_NODRIVER_T = Carte Wi-Fi sans pilote
 WP_NODRIVER = La carte Wi-Fi de cet ordinateur n'a pas encore de pilote dans ce système :\n%s\n\nBranchez le câble réseau pour continuer.
 WP_NODRIVER_SB = Pour cette carte, désactivez Secure Boot dans les paramètres du BIOS : elle fonctionnera alors aussi sans câble.

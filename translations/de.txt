@@ -376,6 +376,7 @@ WP_NOTFOUND = %s antwortet nicht mehr: Nichts geändert. Näher herangehen oder 
 WP_TIMEOUT = %s hat nicht rechtzeitig geantwortet: Nichts geändert. Bitte erneut versuchen.
 WP_INVALID = Ein WLAN-Kennwort hat 8-63 Zeichen.
 WP_NOWIFI = Dieses Gerät hat keinen WLAN-Adapter.
+WP_SCANFAIL = Der WLAN-Adapter hat auf die Suche nicht geantwortet. Zum erneuten Versuch Aktualisieren drücken.
 WP_NODRIVER_T = WLAN-Karte ohne Treiber
 WP_NODRIVER = Die WLAN-Karte dieses Computers hat in diesem System noch keinen Treiber:\n%s\n\nSchließen Sie das Netzwerkkabel an, um fortzufahren.
 WP_NODRIVER_SB = Für diese Karte muss Secure Boot in den BIOS-Einstellungen ausgeschaltet werden: dann geht es auch ohne Kabel.

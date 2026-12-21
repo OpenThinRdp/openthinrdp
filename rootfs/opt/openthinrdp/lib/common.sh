@@ -207,6 +207,9 @@ managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 # The names of the keys the management folder sets, without their values: central-*.conf are root's only (they may hold
 # the Wi-Fi key), and the kiosk needs to know what the folder decides (the Screens button). $OTR_LIB/central-keys, one
 # name per line, readable by all; written by report.sh after it copies the files of the folder.
+# central_conf: the central files (the management folder's settings) as one text, every CR and UTF-8 mark out (they are
+# written on Windows), for the scripts that look in them
+central_conf(){ local f; for f in "$OTR_LIB"/central-*.conf; do [ -f "$f" ] && sed 's/\r$//; 1s/^\xEF\xBB\xBF//' "$f"; done; return 0; }
 central_keys_write(){ cat "$OTR_LIB"/central-*.conf 2>/dev/null | tr -d '\r' | sed 's/^\xEF\xBB\xBF//' |
   sed -n 's/^[[:space:]]*\([A-Z][A-Z0-9_]*\)[[:space:]]*=.*/\1/p' | sort -u > "$OTR_LIB/central-keys.new" &&
   chmod 644 "$OTR_LIB/central-keys.new" && mv -f "$OTR_LIB/central-keys.new" "$OTR_LIB/central-keys"; }
