@@ -397,7 +397,7 @@ ok "VPN Tailscale: the state file is a kind and its data (the screen words it), 
 # SSH only with a post-quantum key exchange (SSH_PQ_ONLY), off by default, not changed from the kiosk
 ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk, the KexAlgorithms line in apply.sh" '[ "$(cfg SSH_PQ_ONLY)" = off ] &&
   printf "SSH_PQ_ONLY=yes\n" > "$T" && [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH_PQ_ONLY=//p")" = on ] &&
-  sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SSH_PQ_ONLY && kexl(){ S=/tmp/sshd.kex; : > $S.new; ( set +u; eval "$(grep "^\[ \"\$(cfg SSH_PQ_ONLY)\" = on \] &&
+  sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SSH_PQ_ONLY && kexl(){ S=/tmp/sshd.kex; : > $S.new; ( set +u; eval "$(grep "^ *\[ \"\$(cfg SSH_PQ_ONLY)\" = on \] &&
   echo .KexAlgorithms" /src/rootfs/opt/openthinrdp/apply.sh)" ); cat $S.new; rm -f $S.new; } && [ -z "$(kexl)" ] && cp $OTR_CONF /tmp/conf.kx && printf "SSH_PQ_ONLY=on\n" > $OTR_CONF &&
   kexl | grep -qx "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com"; r=$?; cp /tmp/conf.kx $OTR_CONF; [ $r = 0 ]'
 mkdir -p /usr/local/bin; printf '#!/bin/bash\necho "$*" > /tmp/ovpn.args\necho "AUTH: Received control message: AUTH_FAILED"\n' > /usr/local/bin/openvpn; chmod 755 /usr/local/bin/openvpn
