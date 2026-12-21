@@ -83,9 +83,9 @@ usb_all_ids(){
   # the USB devices a network adapter of the device belongs to: given to Windows, the thin client would lose its
   # network and the session
   for n in /sys/class/net/*/device; do usb_up d "$n" && nic+=("$d"); done
-  for d in "$USB_SYS"/[0-9]*-[0-9]*; do
+  usb_devices
+  for d in "${UD_DIR[@]}"; do
     [ -f "$d/idVendor" ] || continue
-    c=""; { read -r c < "$d/bDeviceClass"; } 2>/dev/null; [ "$c" = 09 ] && continue
     skip=0; audio=0; video=0
     for i in "$d"/*:*; do
       c=""; { read -r c < "$i/bInterfaceClass"; } 2>/dev/null || continue
@@ -145,20 +145,20 @@ usb_opt(){
 
 # --- a connection ---------------------------------------------------------------------------------------------------
 # Stopped before FreeRDP started: the Cancel button, or the time limit of the attempt (session). connect looks between
-# its steps and gives up with 130, so a Cancel pressed while it prepares does not wait for all of it, DNS included.
-conn_stopped(){ [ -f "$OTR_KRUN/kiosk.cancel" ] || [ -f "$OTR_KRUN/kiosk.timeout" ]; }
-# connect USER PASSWORD BROKER: one xfreerdp3 run; its exit code is the result. 130 = stopped before it started;
-# 134 = a value FreeRDP cannot be given (a line break in the password), as a password refused.
-connect(){
-  frdp_caps; local CAMID=${CAMID-$(cam_id)}
-  local srv=$3 v a b auth m loc pin="" pinsrv="" usb snd=/sound:sys:alsa dev i=1 rc
-  local -a o extra held DRIVES all
+# The steps of connect (one job each, they share its variables: the arguments o, the settings read). 130 = stopped, as
+# connect says it.
+# Webcams and sound devices given back, the camera reset: before anything is built
+connect_prepare(){
   # webcams and sound devices back to their drivers, never while a FreeRDP of this kiosk holds them
   pgrep -u "$UID" -x xfreerdp3 >/dev/null || usb_reclaim "$RECLAIMED" "$HASCAM"
   # USB reset of the webcam before connecting: some webcams are not re-enumerated reliably otherwise. A second for it
   # to come back, only after a reset (not at every connection)
   [ -n "$CAMID" ] && usb_reset_id "$CAMID" && sleep 1
   conn_stopped && return 130
+  return 0
+}
+# Who and where: the broker named for Kerberos, the user, the domain, the authentication and the certificate
+connect_target(){
   # Kerberos (negotiate) needs the server's own name, not a shared alias or an address: see krb_host. A broker that
   # answered in a previous attempt of this sign-in while the VM was not ready (kiosk.brpin, written by session) is
   # taken again: the alias would pick one of the brokers at random, and the log would read as a fault of the broker
@@ -180,6 +180,11 @@ connect(){
   else case "$auth" in ntlm) o+=(/auth-pkg-list:"$NTLMPKG") ;; kerberos) o+=(/auth-pkg-list:"$KRBPKG") ;; esac; fi
   cfgv v RDP_CERT; case "$v" in ignore) o+=(/cert:ignore) ;; verify) o+=(/cert:deny) ;; *) o+=(/cert:tofu) ;; esac
   cfgv v RDP_GFX; [ -n "$v" ] && o+=(/gfx:"$v")
+  return 0
+}
+# The network: the transport, the time limit, the RD Gateway
+# shellcheck disable=SC2128,SC2178  # a and b are plain variables of connect (other functions of this file use the same names for arrays)
+connect_network(){
   # auto and udp: the server measures the line (/network:auto) and lowers frame rate and quality when the
   # network or the server itself struggle. When UDP is blocked or fails FreeRDP goes on over TCP; with udp the
   # kiosk does not accept that (see session). No /auto-reconnect: when FreeRDP's own reconnection fails it
@@ -198,6 +203,7 @@ connect(){
   # is reached straight (FreeRDP dda5414 and later; older builds decline it as soon as a gateway is set).
   # /network:auto stays: the server adapts frame rate and quality to the line, which matters most from outside.
   cfgv v RDP_GATEWAY; cfgv a RDP_GATEWAY_USE; cfgv b TRANSPORT
+  # shellcheck disable=SC2054  # the commas are part of the FreeRDP option (/gateway:g:host,type:auto,...), not array separators
   if [ -n "$v" ]; then
     if [ "$a" = detect ]; then o+=(/gateway:g:"$v",type:auto,usage-method:detect)
     else o+=(/gateway:g:"$v",type:auto,usage-method:direct /network:auto -multitransport); fi
@@ -207,11 +213,18 @@ connect(){
   elif [ "$HASUDP" = 1 ] && [ "$b" != tcp ] && { [ "$b" = udp ] || [ ! -f "$OTR_KRUN/kiosk.udpstall" ]; }; then o+=(/network:auto "${MTUDP[@]}")
   elif [ "$HASUDP" = 1 ]; then o+=(/network:lan -multitransport)
   else o+=(/network:lan); fi
+  return 0
+}
+# The screen and the keyboard: the layout, the bar and key that close the session, the monitors, the scale
+# shellcheck disable=SC2128,SC2178  # a and b are plain variables of connect (other functions of this file use the same names for arrays)
+connect_display(){
   cfgv v RDP_KEYBOARD; [ -n "$v" ] && o+=(/kbd:layout:"$v")
   # ways to close the session from the device (both off by default: in an office people leave from Windows):
   # FreeRDP's bar at the top of the screen (SESSION_BAR) with its close button, and a key combination of the site's
   # choice (SESSION_CLOSE_KEY, rdp-action.sh). Either ends like a disconnect from Windows (see the end of session())
-  cfgv v SESSION_BAR; [ "$v" = on ] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)
+  cfgv v SESSION_BAR
+  # shellcheck disable=SC2054  # the comma is part of the FreeRDP option (sticky:off,default:visible), not an array separator
+  [ "$v" = on ] && o+=(/floatbar:sticky:off,default:visible,show:fullscreen)
   cfgv v SESSION_CLOSE_KEY; [ -n "$v" ] && o+=(/action-script:"$OTR/rdp-action.sh")
   # every monitor when more than one shows its own picture (with /f the session is full screen on all of them). Not
   # on monitors that show the same picture (X started them as a clone: xr_scan): FreeRDP would give Windows one
@@ -231,11 +244,17 @@ connect(){
     if [ "$SCALE" -ge 180 ]; then a=180; elif [ "$SCALE" -ge 140 ]; then a=140; else a=100; fi
     o+=(/scale-desktop:"$SCALE" /scale-device:"$a")
   fi
+  return 0
+}
+# The devices: serial ports, USB, drives, touch, sound, the camera; what waits for the desktop
+# shellcheck disable=SC2128,SC2178  # a and b are plain variables of connect (other functions of this file use the same names for arrays)
+connect_devices(){
   for dev in /dev/ttyUSB* /dev/ttyACM* /dev/ttyS0; do [ -e "$dev" ] && { o+=(/serial:"COM$i,$dev"); i=$((i+1)); }; done
   usb=$(usb_opt); [ -n "$usb" ] && o+=("$usb")
   # the drives of the sticks mounted here (usb-mount.sh); with USB_MODE=list only those of USB_LOCAL, so none
   # without it: no USB storage reaches the session
   cfgv m USB_MODE; cfgv loc USB_LOCAL
+  # shellcheck disable=SC2054  # the comma is part of the FreeRDP option (/drive:name,path), not an array separator
   DRIVES=(/drive:hotplug,'*'); [ "$m" = list ] && [ -z "$loc" ] && DRIVES=()
   [ -n "$(touch_ids)" ] && o+=(+multitouch)
   # microphone and speaker: the default of ALSA, which is PipeWire (pipewire-alsa). WirePlumber makes a USB
@@ -250,6 +269,10 @@ connect(){
   # must not hold up the session's display. The watch of the session releases them 15 s after the window is up.
   read -ra held <<< "$(usb_opt_ids "$usb")"
   [ ${#held[@]} -gt 0 ] && sudo -n "$OTR/usb-hold.sh" hold "${held[@]}" >/dev/null 2>&1
+  return 0
+}
+# FreeRDP started with the arguments through a pipe (its exit code is the result; 134 = a value it cannot be given)
+connect_run(){
   # -toggle-fullscreen: Ctrl+Alt+Enter does not take the session out of full screen. Out of it the
   # window has a title bar: its X closes the session and the device switches off, its minimize hides the session.
   # RDP_EXTRA=+toggle-fullscreen gives it back
@@ -285,4 +308,19 @@ connect(){
     < /dev/null > "$OTR_KRUN/kiosk.log" 2>&1
   # (not the last command of the function: the shell stays FreeRDP's parent, the watch of the session looks for it there)
   rc=$?; rm -f "$OTR_KRUN/kiosk.user"; return $rc
+}
+# its steps and gives up with 130, so a Cancel pressed while it prepares does not wait for all of it, DNS included.
+conn_stopped(){ [ -f "$OTR_KRUN/kiosk.cancel" ] || [ -f "$OTR_KRUN/kiosk.timeout" ]; }
+# connect USER PASSWORD BROKER: one xfreerdp3 run; its exit code is the result. 130 = stopped before it started;
+# 134 = a value FreeRDP cannot be given (a line break in the password), as a password refused.
+connect(){
+  frdp_caps; local CAMID=${CAMID-$(cam_id)}
+  local srv=$3 v a b auth m loc pin="" pinsrv="" usb snd=/sound:sys:alsa dev i=1 rc
+  local -a o extra held DRIVES all
+  connect_prepare || return $?
+  connect_target "$@" || return $?
+  connect_network
+  connect_display
+  connect_devices
+  connect_run "$@"; return $?
 }

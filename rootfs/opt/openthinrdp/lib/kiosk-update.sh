@@ -60,7 +60,7 @@ update_install(){
 # once nobody has typed for 10 s (not in a session), and the sign-in loop asks (update_question) before drawing it again.
 start_update_check(){ local u
   cfgv u UPDATE_FROM
-  managed || [ "$u" = off ] && return 0
+  if managed || [ "$u" = off ]; then return 0; fi
   update_question            # a major update already offered (the kiosk restarted): asked now
 }
 # The language and the keyboard first, as Windows asks them (the first start of a new device, region_open): the
@@ -105,7 +105,7 @@ first_hardware_test(){
 # (report.sh, after the event), up to 60 s: a device set up by its site starts as one, without the setup.
 first_network(){
   local i b s
-  cfgv b BROKER; [ -z "$b" ] && [ "$GREETER" = 1 ] && ! managed || return 0
+  cfgv b BROKER; if [ -n "$b" ] || [ "$GREETER" != 1 ] || managed; then return 0; fi
   for ((i = 0; i < 20; i++)); do net_ok && break; sleep 0.5; done
   if ! net_ok; then
     if [ -n "$(wifi_nics)" ]; then ev "first start without a network: Wi-Fi page"; wifi_page
@@ -187,16 +187,17 @@ kiosk_countdown(){
       [[ $idle =~ ^[0-9]+$ ]] && [ "$idle" -lt $(( el - 300 )) ] && [ $el -gt 600 ] && { kiosk_idle; return; }
     fi
   done
-  : > "$KEXP"; pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null
+  : > "$KEXP"; form_kill
 }
 # kiosk stopped by hand and then left alone: after 5 minutes (or SECONDS) without input the page comes back. Without
 # xprintidle only a wait of SECONDS can bring it back.
+# shellcheck disable=SC2120  # kiosk.sh passes the delay; the idle case and the restart check pass none
 kiosk_idle(){
   local idle s=${1:-300}
   if hash xprintidle 2>/dev/null; then
     while nap 5; do idle=$(xprintidle 2>/dev/null); [[ $idle =~ ^[0-9]+$ ]] && [ "$idle" -gt $(( s * 1000 )) ] && break; done
   else sleep "$s"; fi
-  : > "$KEXP"; pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null
+  : > "$KEXP"; form_kill
 }
 # the countdown or the idle wait of the page stopped, before anything else the sign-in loop does after the form
 # (a path that went on before it would leave one running, which then closes a later screen). 1 = none was running

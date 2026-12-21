@@ -99,7 +99,7 @@ markup(){ local s=${1//&/"&amp;"}; s=${s//</"&lt;"}; printf '%s' "${s//>/"&gt;"}
 # a size in pixels for a window of yad at the scale of the screens
 pxs(){ echo $(( $1 * SCALE / 100 )); }
 # the small line under a message: the device, its address, the time
-footer(){ host_read; printf '%s  ·  IP %s  ·  %s' "$HOSTN" "$(ipv4)" "$(date '+%d/%m %H:%M')"; }
+footer(){ host_read; printf "$L_HOST_FOOTER" "$HOSTN" "$(ipv4)" "$(date '+%d/%m %H:%M')"; }
 # the name of the device, as hostname prints it, without starting it
 host_read(){ HOSTN=""; { IFS= read -r HOSTN; } 2>/dev/null < /proc/sys/kernel/hostname; return 0; }
 # nap SECONDS: a pause without a program (read with a timeout on a pipe nobody writes to); sleep without the pipe
@@ -125,6 +125,231 @@ save_keys(){ local t rc
 # page). Anything else is a screen that failed: the emergency form of yad from then on (any
 # code taken as a retry would go round the loop again, a new screen every second)
 login_code_ok(){ case "$1" in 3|4|5|6|7|8|9|10|11|143) return 0 ;; *) return 1 ;; esac; }
+# Steps of the sign-in loop (sign_in_loop): one job each, sharing the variables of the loop. Answer 1 = draw the
+# sign-in screen again.
+# The sign-in screen of ui.py, or the emergency form: what it shows and what it answers (OUT, rc)
+sign_in_screen(){
+  cfgv WEB WEB_BUTTON; WEBL=""
+  case "$WEB" in app|browser) cfgv WEBL WEB_LABEL ;; kiosk) WEBL=$L_KIOSK ;; esac
+  KTXT=""; KPID=""; rm -f "$KEXP"
+  cfgv k BROKER; [ -z "$k" ] && KTXT="\n<small>$L_NO_BROKER</small>"
+  live_unsaved && KTXT="$KTXT\n<small>$L_LIVE_UNSAVED</small>"
+  # a newer release is out and this stick cannot update itself: written again with the Assistant (auto-update.sh)
+  if [ -s /run/openthinrdp-live-old ]; then read -r k t < /run/openthinrdp-live-old; printf -v k "$L_LIVE_OLD" "$k" "$t"; KTXT="$KTXT\n<small>$k</small>"; fi
+  if [ "$WEB" = kiosk ]; then
+    cfgv k KIOSK_URL
+    if [ -z "$k" ]; then KTXT="\n<small>$L_K_NOPAGE</small>"
+    elif [ $KSTOPPED -eq 0 ] && [ "$KDELAY" -gt 0 ]; then kiosk_idle "$KDELAY" & KPID=$!
+    elif [ $KSTOPPED -eq 0 ]; then KTXT="\n<small>$L_K_COUNTDOWN</small>"; kiosk_countdown & KPID=$!
+    elif hash xprintidle 2>/dev/null; then KTXT="\n<small>$L_K_IDLE</small>"; kiosk_idle & KPID=$!
+    fi
+  fi
+  # IP only if already there: the form does not wait for it (it is always shown in the settings dialog)
+  IPNOW=$(ipv4)
+  # how long the device took from power on to its first sign-in screen (once per start; the folder is new at every
+  # start). Only within 10 minutes of power on: a kiosk restarted later (an update from a version without the mark)
+  # would measure how long the device has been on
+  [ -e "$OTR_KRUN/kiosk.bootready" ] || { : > "$OTR_KRUN/kiosk.bootready"; read -r up _ < /proc/uptime; up=${up%%.*}
+    [ "$up" -lt 600 ] && ev "sign-in screen ready $up s after power on"; }
+  # A PIN or a badge instead of the password (kiosk-signin.sh): what the screen asks, the user of the station fixed,
+  # the badge readers taken; a badge shown during the last session signs in now (BADGE_NEXT)
+  signin_ui; badge_watch
+  # SIGNIN_PASSWORD: the Windows password too, asked with the link of the screen for one sign-in (back the same way)
+  OTHERL=""
+  if [ -n "$SIGNIN_UI" ]; then
+    cfgv k SIGNIN_PASSWORD
+    if [ "$k" != on ]; then PWASK=0
+    elif [ "$PWASK" = 1 ]; then SIGNIN_UI=""; SIGNIN_FIXED=0; OTHERL=$L_SPIN_INSTEAD
+    else OTHERL=$L_SPASSWORD_INSTEAD; fi
+  fi
+  PWL=$L_PASSWORD; SIGNOPT=()
+  if [ -n "$SIGNIN_UI" ]; then
+    PWL=$L_SPIN; SIGNOPT=(--signin="$SIGNIN_UI" --t-badge="$L_SBADGE_SHOW" --t-badgepin="$L_SBADGE_THEN_PIN" --badge-file="$BADGE_TAP")
+    [ -s "$BADGE_NEXT" ] && mv -f "$BADGE_NEXT" "$BADGE_TAP"
+    [ "$SIGNIN_FIXED" = 1 ] && { SIGNOPT+=(--user-fixed); NEXTU=$DEF; }
+  fi
+  [ -n "$OTHERL" ] && SIGNOPT+=(--t-other="$OTHERL")
+  # the password remembered: the first sign-in screen after the start signs in by itself (once: after a session or a
+  # failure the screen is shown as always). sudo only when the setting is on: remember.sh gives nothing otherwise,
+  # and sudo costs a start of its own. Never with a PIN or a badge: the person in front of the device says who it is
+  AUTOL=""; [ "$AUTO" = 1 ] && { AUTO=0; cfgv k REMEMBER_PASSWORD; [ "$k" = on ] && [ -z "$SIGNIN_UI" ] && AUTOL=$(sudo -n "$OTR/remember.sh" get 2>/dev/null); }
+  if [ -n "$AUTOL" ]; then
+    # the form of the sign-in screen: "user|password|" (the last | keeps a password that ends in |)
+    OUT="${AUTOL%%$'\t'*}|${AUTOL#*$'\t'}|"; rc=10; ev "automatic sign-in of ${AUTOL%%$'\t'*} (password remembered)"
+  elif [ "$GREETER" = 1 ]; then
+    printf -v NOTE '%b' "$KTXT"; NOTE=$(plain "$NOTE"); t=""
+    while IFS= read -r l; do [ -n "$l" ] && t+="${t:+$'\n'}$l"; done <<< "$NOTE"; NOTE=$t
+    OUT=$(ui login --class=OtrLogin --heading="$L_LOGIN_HEADING" \
+          --info="$HOSTN${IPNOW:+  ·  $IPNOW}" --note="$NOTE" --user="${NEXTU:-$DEF}" \
+          --web="$WEBL" --t-user="$L_USER" --t-password="$PWL" "${SIGNOPT[@]}" \
+          --t-signin="$L_SIGNIN" --t-shutdown="$L_SHUTDOWN" --t-restart="$L_RESTART" --t-settings="$L_SETTINGS" \
+          --t-diag="$L_DIAG" --t-power="$L_POWER" --t-baduser="$L_SIGNIN_BAD_USER" --t-hosterror="$L_SIGNIN_HOST_ERROR" --t-show="$L_WP_SHOW" --hosts="$(conn_hosts)" --host="$CONN" \
+          --t-screens="$(screens_offered && printf '%s' "$L_SCREENS")" \
+          --t-net="$L_NET_CABLE|$L_F_WIFI|$L_NET_NONE|$L_NET_NOIP")
+    rc=$?
+    if ! login_code_ok $rc; then
+      kiosk_timer_stop; GREETER=0; kiosk_state
+      ev "sign-in screen of ui.py failed (code $rc): the emergency sign-in form from now on"; return 1
+    fi
+  else
+    # The emergency form (no screens of ui.py: GTK for Python missing, or ui.py failed): sign in, the web button,
+    # shut down; the last message that could not be shown above it. Enter in the password field presses the LAST
+    # button: Sign in goes last with the highest code
+    WEBBTN=(); [ -n "$WEBL" ] && WEBBTN=(--button="$WEBL:7")
+    OUT=$(yad --form "${IMG[@]}" --class=OtrLogin --title="$TITLE" \
+          --text="<b>$(markup "$L_LOGIN_HEADING")</b>   [ $(markup "$HOSTN")${IPNOW:+  -  $(printf "$L_IP_SHOWN" "$IPNOW")} ]$KTXT${UI_LAST:+\n\n$(markup "$UI_LAST")}" \
+          --separator="|" --field="$L_USER" --field="$PWL:H" --focus-field=2 --width="$(pxs 430)" --center \
+          --button="$L_SHUTDOWN:5" "${WEBBTN[@]}" --button="$L_SIGNIN:10" "${NEXTU:-$DEF}" "" 2>/dev/null)
+    rc=$?; UI_LAST=""
+    [ $rc = 127 ] && { kiosk_timer_stop; ev "no sign-in form can open (neither ui.py nor yad): trying again in 30 s"; sleep 30; return 1; }
+  fi
+  return 0
+}
+# What the screen answered (rc): the kiosk page, power, settings, network, diagnostics, screens, web, the link of
+# SIGNIN_PASSWORD. 0 = go on with the sign-in
+sign_in_action(){
+  # kiosk: nobody touched anything -> page; otherwise the form stays without countdown
+  NEXTU=""
+  if kiosk_timer_stop; then
+    if [ -f "$KEXP" ]; then rm -f "$KEXP"; KSTOPPED=0; kiosk_page; return 1; fi
+    # stopped only when a button closed the form: closed by the watcher (late monitor) = draw it again
+    case $rc in 0|3|4|5|6|7|8|9|10|11) [ $KSTOPPED -eq 0 ] && ev "kiosk page: start stopped by the user"; KSTOPPED=1 ;; *) return 1 ;; esac
+  fi
+  # the power menu of the sign-in screen is already a deliberate choice: no second question (neither on the
+  # emergency form)
+  [ $rc -eq 6 ] && power_off "Restart button" reboot
+  [ $rc -eq 5 ] && power_off "Shut down button"
+  [ $rc -eq 3 ] && { settings_dialog; return 1; }
+  # the network on the sign-in screen pressed: the Wi-Fi page, behind the PIN of the settings
+  [ $rc -eq 8 ] && { pin_ok && wifi_page; PIN_UNTIL=0; PIN_TYPED=""; return 1; }
+  [ $rc -eq 4 ] && { diag_dialog; return 1; }
+  [ $rc -eq 9 ] && { screens_page; return 1; }
+  if [ $rc -eq 7 ]; then
+    [ "$WEB" = kiosk ] && { KSTOPPED=0; kiosk_page; return 1; }
+    "$OTR/browser.sh"; return 1
+  fi
+  # the link of SIGNIN_PASSWORD: the screen again, with the Windows password (said in the access log) or back to the PIN
+  if [ $rc -eq 11 ]; then
+    PWASK=$((1 - PWASK))
+    [ "$PWASK" = 1 ] && ev "sign-in with a PIN or a badge: the Windows password asked instead on the screen (SIGNIN_PASSWORD)"
+    return 1
+  fi
+  { [ $rc -eq 10 ] || [ $rc -eq 0 ]; } || { sleep 1; return 1; }
+  return 0
+}
+# Who signs in: the user, the password or the PIN/badge, the computer chosen
+sign_in_who(){
+  notice_band_stop
+  U=${OUT%%|*}; P=${OUT#*|}; P=${P%|}
+  # the password asked instead is for this sign-in only: the next screen asks for the PIN or the badge again
+  PWASK=0
+  # the computer chosen on the sign-in screen (several computers), else the main one
+  CONN=""; if [ -f "$OTR_KRUN/kiosk.host" ]; then { IFS= read -r CONN || :; } < "$OTR_KRUN/kiosk.host"; rm -f "$OTR_KRUN/kiosk.host"; fi
+  cfgv k BROKER; [ "$CONN" = "$k" ] && CONN=""
+  # no password (no PIN, no badge): the sign-in screen again
+  [ -z "$P" ] && return 1
+  # a PIN or a badge: whose it is (as root, counted) gives the user and the credential. The user of the station is
+  # always DEFAULT_USER, whatever the screen sent; with a badge on a personal desktop the badge says who, never the
+  # name in the field (the one of the last session, or DEFAULT_USER: another person's badge would be refused)
+  SIGNIN_KIND=""; SIGNIN_ID=""
+  if [ -n "$SIGNIN_UI" ]; then
+    if [ "$SIGNIN_FIXED" = 1 ]; then cfgv U DEFAULT_USER
+    elif [ "$SIGNIN_UI" != pin ]; then U=""; fi
+    signin_find "$U" "$P" || { P=""; NEXTU=$U; return 1; }
+  fi
+  # an empty field = the default user AS IT IS NOW (read again: the form may have been drawn before the central
+  # settings brought it); still nobody = the name is asked, never a connection without a user (FreeRDP would ask for
+  # it on the console nobody sees)
+  [ -z "$U" ] && cfgv U DEFAULT_USER
+  if [ -z "$U" ]; then ui message --icon=warn --text="$(plain "$L_E_NOUSER")" --timeout=8 --button="$L_OK:0" --primary=0 --default=0; return 1; fi
+  return 0
+}
+# The same user already in a session on another device: asked first
+sign_in_elsewhere(){
+  OTHER=$(session_elsewhere "$U")
+  if [ -n "$OTHER" ]; then
+    # dialog WITHOUT fields: Enter presses the FIRST button -> Cancel (nobody drops a colleague by mistake)
+    printf -v t "$L_ELSEWHERE" "$U" "$OTHER"
+    ui message --icon=warn --text="$(plain "$t")" \
+       --button="$L_CANCEL:1" --button="$L_CONNECT_ANYWAY:10" --primary=1 --default=1
+    rc=$?
+    # nobody can be asked (no screens): the sign-in goes on, as typed, and it is said in the events
+    if [ $rc = "$UI_NONE" ]; then ev "session of $U already active on $OTHER: connecting here (no screen to ask on)"
+    elif [ $rc -ne 10 ]; then ev "sign-in of $U cancelled: session already active on $OTHER"; return 1
+    else ev "session of $U already active on $OTHER: connecting here confirmed"; fi
+  fi
+  return 0
+}
+# The session and what follows it: drops, errors, the end of the session, the help screens
+sign_in_run(){
+  MODE=""; DROPS=0
+  while true; do
+    : > "$INSESSION"; session "$U" "$P" $MODE; res=$?; rm -f "$INSESSION"
+    # dropped: back into the same session without asking (never the shutdown page); after 20 drops in a row
+    # back to the login. A session that stayed up at least 5 minutes resets the count.
+    if [ $res -eq 3 ]; then
+      [ "${SESS_SECS:-0}" -ge 300 ] && DROPS=0
+      DROPS=$((DROPS+1)); MODE=reconnect
+      [ $DROPS -le 20 ] && { sleep 2; continue; }
+      ev "too many drops in a row for $U: back to the login"; break
+    fi
+    if [ $res -eq 2 ] && [ "$MODE" = reconnect ]; then show_err "$LAST_ERR" "$U" "$L_E_NOTRESTORED"; break; fi
+    MODE=""; DROPS=0
+    # cancelled with the button: straight back to the sign-in; stuck or too slow: said, then back to the sign-in
+    [ $res -eq 5 ] && break
+    if [ $res -eq 6 ]; then
+      ui message --icon=error --text="$(plain "$STOP_MSG")" --small="$(footer)" \
+         --timeout=60 --button="$L_OK:0" --primary=0 --default=0
+      break
+    fi
+    if [ $res -eq 4 ]; then
+      # no reconnection; the user moved to the other device -> this one switches off after 30 s.
+      # Dialog WITHOUT fields: Enter presses the FIRST button -> Back to login; Resume here only by click
+      printf -v t "$L_TAKEN" "$U"
+      ui message --icon=warn --text="$(plain "$t")" --timeout=30 \
+         --button="$L_BACK_LOGIN:1" --button="$L_RESUME_HERE:10" --button="$L_SHUTDOWN:5" --primary=1 --default=1
+      rc=$?
+      [ $rc -eq 10 ] && { ev "session of $U resumed on this device (user choice)"; continue; }
+      { [ $rc -eq 5 ] || [ $rc -eq 70 ]; } && power_off "session taken over by another device"
+      break
+    fi
+    if [ $res -eq 0 ]; then
+      OFF=$(cfg_num SHUTDOWN_SECS 10); TOPT=(); TXT=$L_END_ASK
+      [ "$OFF" -gt 0 ] && { TOPT=(--timeout="$OFF"); printf -v TXT "$L_END_COUNTDOWN" "$OFF"; }
+      # Enter = Connect. 10/0 = Connect, 5 = Shut down, 70 = countdown expired, anything else = login (also without
+      # the screens of ui.py: nobody asked, nothing switched off)
+      ui message --icon=power --heading="$(plain "$L_END_TITLE")" --text="$(plain "$TXT")" "${TOPT[@]}" \
+         --button="$L_SHUTDOWN:5" --button="$L_CONNECT:10" --primary=10 --default=10
+      rc=$?
+      if [ $rc -eq 10 ] || [ $rc -eq 0 ]; then
+        # Connect after a sign out or a disconnect: whoever is in front of the device now types the password again,
+        # the name stays filled in. The password remembered for the default user (REMEMBER_PASSWORD=on)
+        # connects as at power on; a dropped connection never comes here (res 3 above)
+        cfgv k REMEMBER_PASSWORD
+        [ "$k" = on ] && [ "$(sudo -n "$OTR/remember.sh" get 2>/dev/null)" = "$U"$'\t'"$P" ] && continue
+        ev "session of $U ended: Connect asks the password again"; NEXTU=$U; P=""; OUT=""; break
+      fi
+      { [ $rc -eq 5 ] || [ $rc -eq 70 ]; } && power_off "after the session ended"
+      break
+    elif [ $res -eq 1 ]; then
+      # without a domain: the Microsoft account and the PIN of Windows Hello are the usual cause, said with its steps
+      # and the help on the site; a locked, expired or disabled account gets its own message
+      if [ "$SETUP_KIND" != domain ] && [ "${CRED_MSG:-$L_C_INVALID}" = "$L_C_INVALID" ]; then help_screen password "" password; break; fi
+      HINT=""; [ "$SETUP_KIND" = workgroup ] && HINT="\n\n$L_C_MSACCOUNT"
+      ui message --icon=error --text="$(plain "${CRED_MSG:-$L_C_INVALID}$HINT")" --timeout=20 --button="$L_OK:0" --primary=0 --default=0; break
+    else
+      # one PC and a cause found: the help with its steps, Try again, Change the address
+      if [ -n "$DIAG" ] && [ "$SETUP_KIND" != domain ]; then
+        cfgv k BROKER
+        help_screen "$DIAG" "${CONN:-$k}" connect; rc=$?
+        [ $rc -eq 10 ] && { ev "connection help: trying again"; continue; }
+        [ $rc -eq 11 ] && { ev "connection help: changing the address"; settings_dialog; }
+        break
+      fi
+      show_err "$LAST_ERR" "$U"; break
+    fi
+  done
+}
 sign_in_loop(){
   local WEB WEBL KTXT NOTE IPNOW OUT rc U P OTHER MODE DROPS res up AUTOL k l OFF TXT HINT t PWL OTHERL PWASK=0
   local -a WEBBTN TOPT SIGNOPT
@@ -139,209 +364,11 @@ sign_in_loop(){
     # the keyboard of the settings now, also when the management folder changed it (or the language it follows):
     # the start of X is not the only place that sets it
     [ "$(otr_keyboard)" = "$KBSET" ] || kbd_set
-    cfgv WEB WEB_BUTTON; WEBL=""
-    case "$WEB" in app|browser) cfgv WEBL WEB_LABEL ;; kiosk) WEBL=$L_KIOSK ;; esac
-    KTXT=""; KPID=""; rm -f "$KEXP"
-    cfgv k BROKER; [ -z "$k" ] && KTXT="\n<small>$L_NO_BROKER</small>"
-    live_unsaved && KTXT="$KTXT\n<small>$L_LIVE_UNSAVED</small>"
-    # a newer release is out and this stick cannot update itself: written again with the Assistant (auto-update.sh)
-    if [ -s /run/openthinrdp-live-old ]; then read -r k t < /run/openthinrdp-live-old; printf -v k "$L_LIVE_OLD" "$k" "$t"; KTXT="$KTXT\n<small>$k</small>"; fi
-    if [ "$WEB" = kiosk ]; then
-      cfgv k KIOSK_URL
-      if [ -z "$k" ]; then KTXT="\n<small>$L_K_NOPAGE</small>"
-      elif [ $KSTOPPED -eq 0 ] && [ "$KDELAY" -gt 0 ]; then kiosk_idle "$KDELAY" & KPID=$!
-      elif [ $KSTOPPED -eq 0 ]; then KTXT="\n<small>$L_K_COUNTDOWN</small>"; kiosk_countdown & KPID=$!
-      elif hash xprintidle 2>/dev/null; then KTXT="\n<small>$L_K_IDLE</small>"; kiosk_idle & KPID=$!
-      fi
-    fi
-    # IP only if already there: the form does not wait for it (it is always shown in the settings dialog)
-    IPNOW=$(ipv4)
-    # how long the device took from power on to its first sign-in screen (once per start; the folder is new at every
-    # start). Only within 10 minutes of power on: a kiosk restarted later (an update from a version without the mark)
-    # would measure how long the device has been on
-    [ -e "$OTR_KRUN/kiosk.bootready" ] || { : > "$OTR_KRUN/kiosk.bootready"; read -r up _ < /proc/uptime; up=${up%%.*}
-      [ "$up" -lt 600 ] && ev "sign-in screen ready $up s after power on"; }
-    # A PIN or a badge instead of the password (kiosk-signin.sh): what the screen asks, the user of the station fixed,
-    # the badge readers taken; a badge shown during the last session signs in now (BADGE_NEXT)
-    signin_ui; badge_watch
-    # SIGNIN_PASSWORD: the Windows password too, asked with the link of the screen for one sign-in (back the same way)
-    OTHERL=""
-    if [ -n "$SIGNIN_UI" ]; then
-      cfgv k SIGNIN_PASSWORD
-      if [ "$k" != on ]; then PWASK=0
-      elif [ "$PWASK" = 1 ]; then SIGNIN_UI=""; SIGNIN_FIXED=0; OTHERL=$L_SPIN_INSTEAD
-      else OTHERL=$L_SPASSWORD_INSTEAD; fi
-    fi
-    PWL=$L_PASSWORD; SIGNOPT=()
-    if [ -n "$SIGNIN_UI" ]; then
-      PWL=$L_SPIN; SIGNOPT=(--signin="$SIGNIN_UI" --t-badge="$L_SBADGE_SHOW" --t-badgepin="$L_SBADGE_THEN_PIN" --badge-file="$BADGE_TAP")
-      [ -s "$BADGE_NEXT" ] && mv -f "$BADGE_NEXT" "$BADGE_TAP"
-      [ "$SIGNIN_FIXED" = 1 ] && { SIGNOPT+=(--user-fixed); NEXTU=$DEF; }
-    fi
-    [ -n "$OTHERL" ] && SIGNOPT+=(--t-other="$OTHERL")
-    # the password remembered: the first sign-in screen after the start signs in by itself (once: after a session or a
-    # failure the screen is shown as always). sudo only when the setting is on: remember.sh gives nothing otherwise,
-    # and sudo costs a start of its own. Never with a PIN or a badge: the person in front of the device says who it is
-    AUTOL=""; [ "$AUTO" = 1 ] && { AUTO=0; cfgv k REMEMBER_PASSWORD; [ "$k" = on ] && [ -z "$SIGNIN_UI" ] && AUTOL=$(sudo -n "$OTR/remember.sh" get 2>/dev/null); }
-    if [ -n "$AUTOL" ]; then
-      # the form of the sign-in screen: "user|password|" (the last | keeps a password that ends in |)
-      OUT="${AUTOL%%$'\t'*}|${AUTOL#*$'\t'}|"; rc=10; ev "automatic sign-in of ${AUTOL%%$'\t'*} (password remembered)"
-    elif [ "$GREETER" = 1 ]; then
-      printf -v NOTE '%b' "$KTXT"; NOTE=$(plain "$NOTE"); t=""
-      while IFS= read -r l; do [ -n "$l" ] && t+="${t:+$'\n'}$l"; done <<< "$NOTE"; NOTE=$t
-      OUT=$(ui login --class=OtrLogin --heading="$L_LOGIN_HEADING" \
-            --info="$HOSTN${IPNOW:+  ·  $IPNOW}" --note="$NOTE" --user="${NEXTU:-$DEF}" \
-            --web="$WEBL" --t-user="$L_USER" --t-password="$PWL" "${SIGNOPT[@]}" \
-            --t-signin="$L_SIGNIN" --t-shutdown="$L_SHUTDOWN" --t-restart="$L_RESTART" --t-settings="$L_SETTINGS" \
-            --t-diag="$L_DIAG" --t-power="$L_POWER" --t-baduser="$L_SIGNIN_BAD_USER" --t-hosterror="$L_SIGNIN_HOST_ERROR" --t-show="$L_WP_SHOW" --hosts="$(conn_hosts)" --host="$CONN" \
-            --t-screens="$(screens_offered && printf '%s' "$L_SCREENS")" \
-            --t-net="$L_NET_CABLE|$L_F_WIFI|$L_NET_NONE|$L_NET_NOIP")
-      rc=$?
-      if ! login_code_ok $rc; then
-        kiosk_timer_stop; GREETER=0; kiosk_state
-        ev "sign-in screen of ui.py failed (code $rc): the emergency sign-in form from now on"; continue
-      fi
-    else
-      # The emergency form (no screens of ui.py: GTK for Python missing, or ui.py failed): sign in, the web button,
-      # shut down; the last message that could not be shown above it. Enter in the password field presses the LAST
-      # button: Sign in goes last with the highest code
-      WEBBTN=(); [ -n "$WEBL" ] && WEBBTN=(--button="$WEBL:7")
-      OUT=$(yad --form "${IMG[@]}" --class=OtrLogin --title="$TITLE" \
-            --text="<b>$(markup "$L_LOGIN_HEADING")</b>   [ $(markup "$HOSTN")${IPNOW:+  -  IP $IPNOW} ]$KTXT${UI_LAST:+\n\n$(markup "$UI_LAST")}" \
-            --separator="|" --field="$L_USER" --field="$PWL:H" --focus-field=2 --width=$(pxs 430) --center \
-            --button="$L_SHUTDOWN:5" "${WEBBTN[@]}" --button="$L_SIGNIN:10" "${NEXTU:-$DEF}" "" 2>/dev/null)
-      rc=$?; UI_LAST=""
-      [ $rc = 127 ] && { kiosk_timer_stop; ev "no sign-in form can open (neither ui.py nor yad): trying again in 30 s"; sleep 30; continue; }
-    fi
-    # kiosk: nobody touched anything -> page; otherwise the form stays without countdown
-    NEXTU=""
-    if kiosk_timer_stop; then
-      if [ -f "$KEXP" ]; then rm -f "$KEXP"; KSTOPPED=0; kiosk_page; continue; fi
-      # stopped only when a button closed the form: closed by the watcher (late monitor) = draw it again
-      case $rc in 0|3|4|5|6|7|8|9|10|11) [ $KSTOPPED -eq 0 ] && ev "kiosk page: start stopped by the user"; KSTOPPED=1 ;; *) continue ;; esac
-    fi
-    # the power menu of the sign-in screen is already a deliberate choice: no second question (neither on the
-    # emergency form)
-    [ $rc -eq 6 ] && power_off "Restart button" reboot
-    [ $rc -eq 5 ] && power_off "Shut down button"
-    [ $rc -eq 3 ] && { settings_dialog; continue; }
-    # the network on the sign-in screen pressed: the Wi-Fi page, behind the PIN of the settings
-    [ $rc -eq 8 ] && { pin_ok && wifi_page; continue; }
-    [ $rc -eq 4 ] && { diag_dialog; continue; }
-    [ $rc -eq 9 ] && { screens_page; continue; }
-    if [ $rc -eq 7 ]; then
-      [ "$WEB" = kiosk ] && { KSTOPPED=0; kiosk_page; continue; }
-      "$OTR/browser.sh"; continue
-    fi
-    # the link of SIGNIN_PASSWORD: the screen again, with the Windows password (said in the access log) or back to the PIN
-    if [ $rc -eq 11 ]; then
-      PWASK=$((1 - PWASK))
-      [ "$PWASK" = 1 ] && ev "sign-in with a PIN or a badge: the Windows password asked instead on the screen (SIGNIN_PASSWORD)"
-      continue
-    fi
-    { [ $rc -eq 10 ] || [ $rc -eq 0 ]; } || { sleep 1; continue; }
-    notice_band_stop
-    U=${OUT%%|*}; P=${OUT#*|}; P=${P%|}
-    # the password asked instead is for this sign-in only: the next screen asks for the PIN or the badge again
-    PWASK=0
-    # the computer chosen on the sign-in screen (several computers), else the main one
-    CONN=""; if [ -f "$OTR_KRUN/kiosk.host" ]; then { IFS= read -r CONN || :; } < "$OTR_KRUN/kiosk.host"; rm -f "$OTR_KRUN/kiosk.host"; fi
-    cfgv k BROKER; [ "$CONN" = "$k" ] && CONN=""
-    # no password (no PIN, no badge): the sign-in screen again
-    [ -z "$P" ] && continue
-    # a PIN or a badge: whose it is (as root, counted) gives the user and the credential. The user of the station is
-    # always DEFAULT_USER, whatever the screen sent; with a badge on a personal desktop the badge says who, never the
-    # name in the field (the one of the last session, or DEFAULT_USER: another person's badge would be refused)
-    SIGNIN_KIND=""; SIGNIN_ID=""
-    if [ -n "$SIGNIN_UI" ]; then
-      if [ "$SIGNIN_FIXED" = 1 ]; then cfgv U DEFAULT_USER
-      elif [ "$SIGNIN_UI" != pin ]; then U=""; fi
-      signin_find "$U" "$P" || { P=""; NEXTU=$U; continue; }
-    fi
-    # an empty field = the default user AS IT IS NOW (read again: the form may have been drawn before the central
-    # settings brought it); still nobody = the name is asked, never a connection without a user (FreeRDP would ask for
-    # it on the console nobody sees)
-    [ -z "$U" ] && cfgv U DEFAULT_USER
-    if [ -z "$U" ]; then ui message --icon=warn --text="$(plain "$L_E_NOUSER")" --timeout=8 --button="$L_OK:0" --primary=0 --default=0; continue; fi
-    OTHER=$(session_elsewhere "$U")
-    if [ -n "$OTHER" ]; then
-      # dialog WITHOUT fields: Enter presses the FIRST button -> Cancel (nobody drops a colleague by mistake)
-      printf -v t "$L_ELSEWHERE" "$U" "$OTHER"
-      ui message --icon=warn --text="$(plain "$t")" \
-         --button="$L_CANCEL:1" --button="$L_CONNECT_ANYWAY:10" --primary=1 --default=1
-      rc=$?
-      # nobody can be asked (no screens): the sign-in goes on, as typed, and it is said in the events
-      if [ $rc = "$UI_NONE" ]; then ev "session of $U already active on $OTHER: connecting here (no screen to ask on)"
-      elif [ $rc -ne 10 ]; then ev "sign-in of $U cancelled: session already active on $OTHER"; continue
-      else ev "session of $U already active on $OTHER: connecting here confirmed"; fi
-    fi
-    MODE=""; DROPS=0
-    while true; do
-      : > "$INSESSION"; session "$U" "$P" $MODE; res=$?; rm -f "$INSESSION"
-      # dropped: back into the same session without asking (never the shutdown page); after 20 drops in a row
-      # back to the login. A session that stayed up at least 5 minutes resets the count.
-      if [ $res -eq 3 ]; then
-        [ "${SESS_SECS:-0}" -ge 300 ] && DROPS=0
-        DROPS=$((DROPS+1)); MODE=reconnect
-        [ $DROPS -le 20 ] && { sleep 2; continue; }
-        ev "too many drops in a row for $U: back to the login"; break
-      fi
-      if [ $res -eq 2 ] && [ "$MODE" = reconnect ]; then show_err "$LAST_ERR" "$U" "$L_E_NOTRESTORED"; break; fi
-      MODE=""; DROPS=0
-      # cancelled with the button: straight back to the sign-in; stuck or too slow: said, then back to the sign-in
-      [ $res -eq 5 ] && break
-      if [ $res -eq 6 ]; then
-        ui message --icon=error --text="$(plain "$STOP_MSG")" --small="$(footer)" \
-           --timeout=60 --button="$L_OK:0" --primary=0 --default=0
-        break
-      fi
-      if [ $res -eq 4 ]; then
-        # no reconnection; the user moved to the other device -> this one switches off after 30 s.
-        # Dialog WITHOUT fields: Enter presses the FIRST button -> Back to login; Resume here only by click
-        printf -v t "$L_TAKEN" "$U"
-        ui message --icon=warn --text="$(plain "$t")" --timeout=30 \
-           --button="$L_BACK_LOGIN:1" --button="$L_RESUME_HERE:10" --button="$L_SHUTDOWN:5" --primary=1 --default=1
-        rc=$?
-        [ $rc -eq 10 ] && { ev "session of $U resumed on this device (user choice)"; continue; }
-        { [ $rc -eq 5 ] || [ $rc -eq 70 ]; } && power_off "session taken over by another device"
-        break
-      fi
-      if [ $res -eq 0 ]; then
-        OFF=$(cfg_num SHUTDOWN_SECS 10); TOPT=(); TXT=$L_END_ASK
-        [ "$OFF" -gt 0 ] && { TOPT=(--timeout="$OFF"); printf -v TXT "$L_END_COUNTDOWN" "$OFF"; }
-        # Enter = Connect. 10/0 = Connect, 5 = Shut down, 70 = countdown expired, anything else = login (also without
-        # the screens of ui.py: nobody asked, nothing switched off)
-        ui message --icon=power --heading="$(plain "$L_END_TITLE")" --text="$(plain "$TXT")" "${TOPT[@]}" \
-           --button="$L_SHUTDOWN:5" --button="$L_CONNECT:10" --primary=10 --default=10
-        rc=$?
-        if [ $rc -eq 10 ] || [ $rc -eq 0 ]; then
-          # Connect after a sign out or a disconnect: whoever is in front of the device now types the password again,
-          # the name stays filled in. The password remembered for the default user (REMEMBER_PASSWORD=on)
-          # connects as at power on; a dropped connection never comes here (res 3 above)
-          cfgv k REMEMBER_PASSWORD
-          [ "$k" = on ] && [ "$(sudo -n "$OTR/remember.sh" get 2>/dev/null)" = "$U"$'\t'"$P" ] && continue
-          ev "session of $U ended: Connect asks the password again"; NEXTU=$U; P=""; OUT=""; break
-        fi
-        { [ $rc -eq 5 ] || [ $rc -eq 70 ]; } && power_off "after the session ended"
-        break
-      elif [ $res -eq 1 ]; then
-        # without a domain: the Microsoft account and the PIN of Windows Hello are the usual cause, said with its steps
-        # and the help on the site; a locked, expired or disabled account gets its own message
-        if [ "$SETUP_KIND" != domain ] && [ "${CRED_MSG:-$L_C_INVALID}" = "$L_C_INVALID" ]; then help_screen password "" password; break; fi
-        HINT=""; [ "$SETUP_KIND" = workgroup ] && HINT="\n\n$L_C_MSACCOUNT"
-        ui message --icon=error --text="$(plain "${CRED_MSG:-$L_C_INVALID}$HINT")" --timeout=20 --button="$L_OK:0" --primary=0 --default=0; break
-      else
-        # one PC and a cause found: the help with its steps, Try again, Change the address
-        if [ -n "$DIAG" ] && [ "$SETUP_KIND" != domain ]; then
-          cfgv k BROKER
-          help_screen "$DIAG" "${CONN:-$k}" connect; rc=$?
-          [ $rc -eq 10 ] && { ev "connection help: trying again"; continue; }
-          [ $rc -eq 11 ] && { ev "connection help: changing the address"; settings_dialog; }
-          break
-        fi
-        show_err "$LAST_ERR" "$U"; break
-      fi
-    done
+    sign_in_screen || continue
+    sign_in_action || continue
+    sign_in_who || continue
+    sign_in_elsewhere || continue
+    sign_in_run
     # the credential of a PIN or a badge leaves the memory with the session
     [ -n "$SIGNIN_KIND" ] && { P=""; SIGNIN_KIND=""; SIGNIN_ID=""; }
   done

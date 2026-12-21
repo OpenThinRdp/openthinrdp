@@ -19,6 +19,9 @@ PRINT=""; HEALOK=""; for a in "${@:2}"; do case "$a" in --print) PRINT=1 ;; --he
 # The second run that heals is started by this script itself (OTR_HEALING; sudo drops it from the kiosk's environment)
 KIOSK=""; if otr_from_kiosk && [ -z "${OTR_HEALING+x}" ]; then
   KIOSK=1; KF=$(mktemp); trap 'rm -f "$KF"' EXIT
+  # only a plain file: a link of the kiosk to another file is not followed (what it can read it can read anyway; the answer
+  # of this script never carries a line of the file)
+  [ -L "$F" ] && { echo "$L_BAD_NODATA"; exit 1; }
   setpriv --reuid="$SUDO_UID" --regid="${SUDO_GID:-$SUDO_UID}" --clear-groups -- head -c 65536 -- "$F" > "$KF" 2>/dev/null || { echo "$L_BAD_NODATA"; exit 1; }
   F=$KF
 fi

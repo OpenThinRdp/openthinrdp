@@ -69,6 +69,7 @@ signin_krb5(){ local d r c=$OTR_KRUN/signin-ca.pem f=$OTR_KRUN/krb5-signin.conf 
 # this FreeRDP only: connect runs apart from the kiosk (session), nothing else gets these variables.
 # Adds to the array o of connect; the authentication package list of RDP_AUTH is not added after it.
 signin_options(){ local d=$SIGNIN_DIR/p/$SIGNIN_ID
+  # shellcheck disable=SC2054,SC2140  # the comma and the quotes are FreeRDP syntax (/smartcard-logon:cert:FILE,key:FILE), one word
   o+=(/smartcard-logon:cert:"$d/cert.pem",key:"$d/key.tss" /sec:nla /kerberos:pkinit-anchors:FILE:"$OTR_KRUN/signin-ca.pem" /auth-pkg-list:"$KRBPKG")
   export KRB5_CONFIG=$OTR_KRUN/krb5-signin.conf OPENSSL_CONF=$OTR/lib/openssl-tpm2.cnf TPM2OPENSSL_TCTI=device:$SIGNIN_TPM
   [ -d "$SIGNIN_KRB/lib" ] && export LD_LIBRARY_PATH=$SIGNIN_KRB/lib
@@ -83,7 +84,7 @@ badge_watch(){ local v ids
   case "$v" in badge|badge-pin) ;; *) [ -n "$BADGE_PID" ] && kill "$BADGE_PID" 2>/dev/null; BADGE_PID=""; return 0 ;; esac
   [ -n "$BADGE_PID" ] && kill -0 "$BADGE_PID" 2>/dev/null && [ "$ids" = "${BADGE_IDS-}" ] && return 0
   [ -n "$BADGE_PID" ] && kill "$BADGE_PID" 2>/dev/null
-  BADGE_IDS=$ids; python3 "$OTR/lib/badge.py" "$BADGE_TAP" $ids >/dev/null 2>>"$OTR_KRUN/badge.log" & BADGE_PID=$!; }
+  read -ra idsa <<< "$ids"; BADGE_IDS=$ids; python3 "$OTR/lib/badge.py" "$BADGE_TAP" -- "${idsa[@]}" >/dev/null 2>>"$OTR_KRUN/badge.log" & BADGE_PID=$!; }
 
 # --- leaving the session ----------------------------------------------------------------------------------------------
 # signin_leave_check FREERDP-PID: in session_watch, every few seconds once the desktop is up, for a sign-in with a PIN or

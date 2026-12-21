@@ -82,6 +82,31 @@ openbox_loop(){ local t d=1 said=""
 # What X says of the monitors (xrandr --current): asked once per look and kept in XRC while it lasts (look sets it,
 # display_modes asks again after changing a mode); elsewhere asked every time.
 xr(){ if [ -n "${XRCSET:-}" ]; then printf '%s\n' "$XRC"; else xrandr --current 2>/dev/null; fi; }
+# xr_parse: the one reader of what xrandr says (xr), for everything that asks about the monitors (xr_scan, xr_conn,
+# out_modes, out_pref, out_other):
+#   XP_NAMES  the connected outputs in the order X lists them
+#   XP_GEO    for each one that shows a picture: "X Y WIDTH HEIGHT"
+#   XP_DARK   the ones connected without a picture ("connected (normal ...": no mode)
+#   XP_MODES  for each output: its modes (WIDTHxHEIGHT), blank separated
+#   XP_PREF   for each output: its preferred mode (the one with a + in the list)
+#   XP_OTHER  1 = a connected output shows a mode that is not its preferred one (a * without a +)
+xr_parse(){ local l cur="" conn=0 m re=' connected (primary )?([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)'
+  XP_NAMES=(); XP_DARK=(); XP_OTHER=0; declare -gA XP_GEO=() XP_MODES=() XP_PREF=()
+  while IFS= read -r l; do
+    if [[ $l == [!\ ]* ]]; then
+      cur=${l%% *}; conn=0
+      if [[ $l == *' connected'* ]]; then
+        conn=1; XP_NAMES+=("$cur")
+        if [[ $l =~ $re ]]; then XP_GEO[$cur]="${BASH_REMATCH[4]} ${BASH_REMATCH[5]} ${BASH_REMATCH[2]} ${BASH_REMATCH[3]}"
+        elif [[ $l =~ \ connected\ (primary\ )?\( ]]; then XP_DARK+=("$cur"); fi
+      fi
+    elif [ -n "$cur" ] && [ -n "${l//[[:space:]]/}" ]; then
+      read -r m _ <<< "$l"; XP_MODES[$cur]+="${XP_MODES[$cur]:+ }$m"
+      [[ $l == *+* ]] && [ -z "${XP_PREF[$cur]-}" ] && XP_PREF[$cur]=$m
+      [ $conn = 1 ] && [[ $l == *\** && $l != *+* ]] && XP_OTHER=1
+    fi
+  done <<< "$(xr)"
+  return 0; }
 # xr_scan: the connected monitors, read by the shell (no awk and sort for each question):
 #   XR_OUT    their names from left to right (a monitor without a picture counts at 0)
 #   XR_DARK   the ones connected without a picture ("connected (normal ...": no mode)
@@ -90,20 +115,17 @@ xr(){ if [ -n "${XRCSET:-}" ]; then printf '%s\n' "$XRC"; else xrandr --current 
 #   XR_APART  1 = no two of them show the same place: each its own picture. X puts the monitors side by side at its
 #             start when all have a preferred mode that fits (Xorg 21.1 xf86Crtc.c, xf86TargetRightOf), else it starts
 #             them all at 0,0, the same picture on each (clone, xf86TargetPreferred/Fallback)
-xr_scan(){ local l n x y w i j t a b re=' connected (primary )?([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)'
+xr_scan(){ local n x y w i j t a b
   local -A xs=() ps=(); local -a pos=()
   XR_OUT=(); XR_DARK=(); XR_MAXW=0; XR_SIDE=0; XR_APART=0
-  while IFS= read -r l; do
-    [[ $l == [!\ ]*' connected'* ]] || continue
-    n=${l%% *}
-    if [[ $l =~ $re ]]; then
-      w=${BASH_REMATCH[2]}; x=${BASH_REMATCH[4]}; y=${BASH_REMATCH[5]}
+  xr_parse; (( ${#XP_DARK[@]} )) && XR_DARK=("${XP_DARK[@]}")
+  for n in "${XP_NAMES[@]}"; do
+    if [ -n "${XP_GEO[$n]-}" ]; then
+      read -r x y w _ <<< "${XP_GEO[$n]}"
       xs[$x]=1; ps[$x,$y]=1; (( w > XR_MAXW )) && XR_MAXW=$w
-    else
-      x=0; [[ $l =~ \ connected\ (primary\ )?\( ]] && XR_DARK+=("$n")
-    fi
+    else x=0; fi
     pos+=("$x $n")
-  done <<< "$(xr)"
+  done
   # left to right, the same name order as sort -n for monitors at the same place
   for ((i = 1; i < ${#pos[@]}; i++)); do
     t=${pos[i]}; j=$i
@@ -119,7 +141,10 @@ xr_scan(){ local l n x y w i j t a b re=' connected (primary )?([0-9]+)x([0-9]+)
   (( ${#ps[@]} > 1 && ${#ps[@]} == ${#XR_OUT[@]} - ${#XR_DARK[@]} )) && XR_APART=1
   return 0; }
 # the modes a monitor offers (WIDTHxHEIGHT, one per line)
-out_modes(){ xr | awk -v o="$1" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f {print $1}'; }
+out_modes(){ xr_parse; local m; for m in ${XP_MODES[$1]-}; do printf '%s\n' "$m"; done; }
+# the preferred mode of a monitor, and whether a monitor shows another one than its preferred (other / native)
+out_pref(){ xr_parse; printf '%s\n' "${XP_PREF[$1]-}"; }
+out_other(){ xr_parse; if [ "$XP_OTHER" = 1 ]; then echo other; else echo native; fi; }
 # monitors side by side stay side by side, in the same order; one without the mode keeps its own resolution
 display_modes(){ local res o prev="" side
   cfgv res DISPLAY_RESOLUTION; [ -n "$res" ] || res=native
@@ -137,12 +162,12 @@ display_modes(){ local res o prev="" side
   return 0; }
 # The screens by number: their place among the connected outputs as X lists them (the order of the connectors:
 # the same after a restart, whatever their place on the desk). One line each: NAME, and X Y W H when it shows a picture.
-xr_conn(){ local l re=' connected (primary )?([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)'
-  while IFS= read -r l; do
-    [[ $l == [!\ ]*' connected'* ]] || continue
-    if [[ $l =~ $re ]]; then printf '%s %s %s %s %s\n' "${l%% *}" "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
-    else printf '%s\n' "${l%% *}"; fi
-  done <<< "$(xr)"; }
+xr_conn(){ local n x y w h
+  xr_parse
+  for n in "${XP_NAMES[@]}"; do
+    if [ -n "${XP_GEO[$n]-}" ]; then read -r x y w h <<< "${XP_GEO[$n]}"; printf '%s %s %s %s %s\n' "$n" "$x" "$y" "$w" "$h"
+    else printf '%s\n' "$n"; fi
+  done; }
 # DISPLAY_ORDER (the numbers from left to right: 2,1) and DISPLAY_PRIMARY (the number of the main screen: Windows puts
 # its taskbar there; FreeRDP takes the primary output of X). The screens not in the order follow on the right in their
 # own order; one without a picture is left out. Without an order, monitors side by side go in the order of the
@@ -157,6 +182,7 @@ display_layout(){ local ord pri o n l prev=""; local -a c=() lit=() row=() args=
   xr_scan
   if [ -n "$ord" ] || [ "$XR_SIDE" = 1 ]; then
     for n in ${ord//,/ } $(seq ${#c[@]}); do
+      [[ $n =~ ^[1-9]$ ]] || continue
       o=${c[n-1]:-}; [ -n "$o" ] || continue
       [[ " ${lit[*]} " == *" $o "* ]] && [[ " ${row[*]} " != *" $o "* ]] && row+=("$o")
     done
@@ -243,7 +269,7 @@ look(){
   # the first time, what the monitors show: X starts each on its preferred mode (+ in the list), a mode in use (*) that
   # is not the preferred one was set before (a kiosk started again in the same X session) and is put back when native
   # is chosen
-  [ -n "$DRES" ] || DRES=$(xr | awk '/ connected/ {c = 1; next} /^[^ ]/ {c = 0} c && /\*/ && !/\+/ {n = 1} END {print (n ? "other" : "native")}')
+  [ -n "$DRES" ] || DRES=$(out_other)
   display_apply
   cfgv TITLE TITLE; LOGO=$(otr_logo); IMG=(); [ -f "$LOGO" ] && IMG=(--image="$LOGO")
   SPLASH=$(otr_splash)
@@ -265,13 +291,15 @@ kiosk_state(){ local l; cfgv l LANGUAGE
 # Always 0: stat ends with 1 when one of the files is missing (no update offered, no logos, no site.conf: the usual
 # case), and the sign-in loop, which writes the signature only on success, would never write it, and nothing would be drawn again
 form_sig(){ stat -c '%n %i %s %Y' "$OTR_LIB"/branding/*.png "$OTR_CONF" "$OTR_SITE" /run/openthinrdp-update-offer 2>/dev/null; return 0; }
+# Closes the sign-in form of this account (its window class), whatever it shows
+form_kill(){ pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null; }
 # The sign-in screen closed, so the sign-in loop draws it again: never under somebody typing, only after 10 s
 # without input (1 = not now, try again); nothing to do during a session (the next screen is drawn after it)
 form_close(){ local idle
   [ -f "$INSESSION" ] && return 0
   idle=$(xprintidle 2>/dev/null) || idle=60000
   [[ $idle =~ ^[0-9]+$ ]] && [ "$idle" -ge 10000 ] || return 1
-  pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null
+  form_kill
   return 0; }
 # Every 2 s:
 # - Screen always on. A monitor that powers on or wakes up AFTER X (slow HDMI, monitor off at boot) leaves X without
@@ -282,7 +310,7 @@ form_close(){ local idle
 # - Software update installing: a small notice in the top right corner while it lasts, so nobody switches the device
 #   off in the middle (the Shut down button waits for it anyway). Not during a connection or a session (it would cover
 #   it), not while the full screen power-off notice shows the same progress, and only with the screens of ui.py.
-watch_screen(){ local sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redraw="" y="" sig drawn XRCSET=1 XRC
+watch_screen(){ local o sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redraw="" y="" sig drawn XRCSET=1 XRC
   trap '' PIPE
   cfg_unload     # the files, not the copy of the kiosk at the time of the fork
   while nap 2; do
@@ -294,7 +322,10 @@ watch_screen(){ local sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redra
       tdark=$EPOCHSECONDS; n=${#XR_DARK[@]}
       # --current does not probe the monitor (no flicker); --auto gives the dark one its mode, display_modes the
       # resolution of the settings and the order side by side
-      xrandr --auto 2>/dev/null; display_modes; display_layout; display_bpc; sleep 1
+      # only the dark outputs get their mode (xrandr --auto without --output touches every monitor); the resolution and the
+      # layout again only when the set of dark outputs is new (not every minute for a monitor that stays dark)
+      for o in "${XR_DARK[@]}"; do xrandr --output "$o" --auto 2>/dev/null; done
+      if [ "$dark" != "$was" ]; then display_modes; display_layout; display_bpc; fi; sleep 1
       xset s off -dpms s noblank 2>/dev/null
       XRC=$(xrandr --current 2>/dev/null); xr_scan
       if (( ${#XR_DARK[@]} < n )); then

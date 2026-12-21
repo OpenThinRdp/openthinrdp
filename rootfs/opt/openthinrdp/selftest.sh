@@ -1,6 +1,7 @@
 #!/bin/bash
 # Hardware and system test of this device, as root: what the project needs to know whether OpenThinRDP runs well on
-# it. Runs by itself at the first start of the live system, and from Diagnostics on any device.
+# it. Runs by itself at the first start of every device (first_hardware_test of the kiosk), and from
+# Diagnostics on any device.
 #   selftest.sh          the report on stdout (Markdown, one line per check: OK, WARN or FAIL)
 #   selftest.sh --save   also in /run/openthinrdp-selftest.md (readable by the kiosk) and $OTR_LOG/selftest.md
 # Nothing that identifies the device or the network goes into the report: no name, address, MAC, serial number or
@@ -8,6 +9,12 @@
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/netif.sh"
 OK=0; WARN=0; FAIL=0
+# Takes the host name and the serial number of this computer out of a text (kernel messages can carry them)
+own_words_out(){ local w x; x=$(cat)
+  for w in "$(uname -n 2>/dev/null)" "$(cat /sys/class/dmi/id/product_serial 2>/dev/null)"; do
+    [ "${#w}" -ge 3 ] && x=${x//"$w"/<name>}
+  done
+  printf '%s\n' "$x"; }
 r(){ case $1 in OK) OK=$((OK+1)); m='OK  ' ;; WARN) WARN=$((WARN+1)); m='WARN' ;; *) FAIL=$((FAIL+1)); m='FAIL' ;; esac
      printf -- '- `%s` **%s**: %s\n' "$m" "$2" "$3"; }
 rd(){ tr -d '\0' < "$1" 2>/dev/null | head -1 | sed 's/[[:space:]]*$//'; }
@@ -61,6 +68,8 @@ body(){
   if [ "$nerr" -gt 0 ]; then
     journalctl -k -b -p err --no-pager -q -o cat 2>/dev/null \
       | sed -E 's/([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}/<mac>/g; s/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/<ip>/g; s/`//g' \
+      | sed -E 's/\b[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b/<uuid>/g; s/\b([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b/<ip>/g; s/\b([0-9a-fA-F]{1,4}:){1,6}:([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,5})?/<ip>/g' \
+      | own_words_out \
       | cut -c1-140 | awk '!seen[$0]++' | head -8 | sed 's/^/    - `/; s/$/`/'
   fi
   echo; echo "### Network"
@@ -86,7 +95,7 @@ body(){
   echo; echo "### Sound and USB"
   local snd; snd=$(sed -n 's/^ *[0-9]* \[[^]]*\]: //p' /proc/asound/cards 2>/dev/null | cut -d' ' -f1 | sort -u | tr '\n' ' ')
   [ -n "$snd" ] && r OK "Sound" "$snd" || r WARN "Sound" "no sound card"
-  r OK "USB controllers" "$(lspci 2>/dev/null | grep -ciE 'usb controller') ($(ls /sys/bus/usb/devices 2>/dev/null | grep -c '^usb') root hubs)"
+  r OK "USB controllers" "$(lspci 2>/dev/null | grep -ciE 'usb controller') ($(compgen -G '/sys/bus/usb/devices/usb*' | wc -l) root hubs)"
   out=$(for d in /sys/bus/usb/devices/[0-9]*-[0-9]*; do [ -f "$d/idVendor" ] && [ "$(cat "$d/bDeviceClass")" != 09 ] && printf '%s:%s %s; ' "$(cat "$d/idVendor")" "$(cat "$d/idProduct")" "$(rd "$d/product")"; done)
   r OK "USB devices" "${out:-none}"
   echo; echo "### Remote desktop"

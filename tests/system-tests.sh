@@ -377,3 +377,11 @@ wlrun $'Purg newpkg [1] ()\n'; cp $G/real.log $G/wl-clean.log
 ok "wl-build.sh: the packages the build added are purged only with nothing else apt would take with them (checked first in its simulation); another package taken leaves them and says so" '! grep -q purge $G/wl-refused.log && grep -q "the packages the build added stayed: apt would take other" $G/wl-refused.out && grep -q "purge -y -q newpkg" $G/wl-clean.log'
 ok "wl-build.sh: a kernel name that is not one folder name is refused" '! $OTR/wl-build.sh "6.1/../.." >/dev/null 2>&1 && [ "$($OTR/wl-build.sh "6.1/../.." 2>&1 | tail -1)" = "usage: wl-build.sh new | KERNEL" ]'
 ok "sudoers: every command of the kiosk is listed with its arguments (\"\" = none, a word, or * checked by the script), none bare" '[ -z "$(grep "^kiosk ALL" /src/rootfs/etc/sudoers.d/openthinrdp | sed "s/^[^:]*: //" | tr "," "\n" | sed "s/^ *//" | grep -E "^[^ ]+$")" ]'
+# a password with a newline inside comes back whole (store and get agree), and the file for the store is made in /run
+t_rem_nl(){ ( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rn; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; rm -f $(secret_path rdp-login)
+  pw=$(printf "ab\ncd"); printf "%s" "$pw" | $OTR/remember.sh store anna; g=$($OTR/remember.sh get); $OTR/remember.sh forget; cp /tmp/conf.rn $OTR_CONF; rm -f /tmp/conf.rn
+  [ "$g" = "$(printf 'anna\tab\ncd')" ] ); }
+ok "remember.sh: a password with a newline inside comes back whole; the file made for the store is in /run, removed at every exit" 't_rem_nl && grep -q "mktemp -p /run" $OTR/remember.sh && grep -q "trap .rm -f \"\$t\". EXIT" $OTR/remember.sh'
+# save-config.sh for the kiosk: a link is not followed
+t_cfg_link(){ f=$(kf "TITLE=x\n"); ln -sf $f /tmp/kf.lnk; chown -h kiosk: /tmp/kf.lnk; o=$(asK $OTR/save-config.sh /tmp/kf.lnk --print); r=$?; rm -f /tmp/kf.lnk $f; [ $r != 0 ] && [ -z "$(grep -c TITLE <<< "$o" | grep -v '^0$')" ]; }
+ok "save-config.sh for the kiosk: a link to a file is refused, never followed" 't_cfg_link'

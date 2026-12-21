@@ -53,6 +53,14 @@ usb_mount_here(){
 # for every value would be a few hundred programs at each connection) ------------------------
 # usb_idv VAR DIR: VID:PID of the USB device in DIR into VAR (":" when DIR is no USB device)
 usb_idv(){ local _uiv="" _uip=""; { read -r _uiv < "$2/idVendor"; read -r _uip < "$2/idProduct"; } 2>/dev/null; printf -v "$1" '%s:%s' "$_uiv" "$_uip"; }
+# usb_devices: UD_DIR = the folders (in $USB_SYS) of the USB devices plugged in now, without the hubs and the interfaces
+# of a device; what each of them is (a name, an id, the filters) is for the caller
+usb_devices(){ local _udd _udc; UD_DIR=()
+  for _udd in "$USB_SYS"/[0-9]*-*; do
+    [ -e "$_udd" ] || continue; [[ ${_udd##*/} == *:* ]] && continue
+    _udc=""; { read -r _udc < "$_udd/bDeviceClass"; } 2>/dev/null; [ "$_udc" = 09 ] && continue
+    UD_DIR+=("$_udd")
+  done; }
 # The helpers that write into a variable named by the caller (printf -v) keep their own variables under names no caller
 # uses (_<function>...): bash scopes are dynamic, and "usb_up d", with a local d inside, wrote into that local and the
 # caller never got the folder (the touch screens and the network adapters on USB were not found)

@@ -155,7 +155,7 @@ ok "keyboard: the status takes from the file of the kiosk a layout name only, el
   [ ! -e /tmp/otr-pwnk ] && : > $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ] && rm -f $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ]'
 unset -f setxkbmap; cp /tmp/conf.kx $OTR_CONF
 ok "keyboard: in the settings of both kinds of setup, read back, saved through kbd_saved" '[ "$(grep -c "spec_fld KEYBOARD choice \"\$L_F_KEYBOARD\" \"\$kb\" \"\$(spec_chs KBV KBL)\" \"\$L_H_KEYBOARD\"" $KSH)" = 2 ] &&
-  grep -qF "KEYBOARD) kb=\$v ;;" $KSH && sed -n "/^settings_dialog(){/,/^}/p" $KSH | grep -qF "\"KEYBOARD=\$(kbd_saved \"\$kb\" \"\$kb0\" \"\$ln\")\")" &&
+  grep -qF "KEYBOARD) kb=\$v ;;" $KSH && sed -n "/^settings_page(){/,/^}/p" $KSH | grep -qF "\"KEYBOARD=\$(kbd_saved \"\$kb\" \"\$kb0\" \"\$ln\")\")" &&
   for l in $OTR/lang/*.txt; do grep -q "^F_KEYBOARD = " $l && grep -q "^H_KEYBOARD = " $l || echo "missing $l"; done | grep -q missing; [ $? = 1 ]'
 # what the settings save: kbd_saved <shown> <shown at the opening> <language saved>, with the file as it was
 ks(){ local c=$1; shift; printf '%s\n' $c > $OTR_CONF; printf '[%s]' "$( ( kload; kbd_saved "$@" ) )"; }
@@ -187,10 +187,10 @@ ok "first start: every language has the texts of the screen; ui.py has it, the f
   echo "missing $k in $l"; done; done | grep -q missing; [ $? = 1 ] && grep -q "^if MODE == .region.:" $OTR/ui.py && grep -q "subprocess.run(\[.setxkbmap., k\]" $OTR/ui.py &&
   python3 -m py_compile $OTR/ui.py'
 cp /tmp/conf.rq $OTR_CONF; cp /tmp/site.rq $OTR_SITE
-ok "code 1 before the desktop on a known VM waits for the VM and signs in again, before the rules of an open session, at most 3 times" 'S=$(sed -n "/^session(){/,/^}/p" $KSH); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check && shell_known && [ \"\$d\" -ge 20 ] && [ \"\$d\" -lt 300 ] && [ \$noshell -lt 3 ]; then" | cut -d: -f1); b=$(echo "$S" | grep -nF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" | cut -d: -f1); [ -n "$a" ] &&
-  [ -n "$b" ] && [ "$a" -lt "$b" ] && echo "$S" | sed -n "$a,$((a+5))p" | grep -q "vm_wait && { att=\$((att-1)); continue; }" &&
+ok "code 1 before the desktop on a known VM waits for the VM and signs in again, before the rules of an open session, at most 3 times" 'S=$(sesstxt); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check && shell_known && [ \"\$d\" -ge 20 ] && [ \"\$d\" -lt 300 ] && [ \$noshell -lt 3 ]; then" | cut -d: -f1); b=$(echo "$S" | grep -nF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" | cut -d: -f1); [ -n "$a" ] &&
+  [ -n "$b" ] && [ "$a" -lt "$b" ] && echo "$S" | sed -n "$a,$((a+5))p" | grep -q "vm_wait && { att=\$((att-1)); return 10; }" &&
   echo "$S" | grep -qF "rm -f \"\$OTR_KRUN/kiosk.vm\" \"\$OTR_KRUN/kiosk.quality\" \"\$OTR_KRUN/kiosk.desktop\" \"\$OTR_KRUN/kiosk.shell\""'
-ok "a desktop that was ready ends the wait for the VM: a drop after it reconnects at once, never as a VM not ready" 'S=$(sed -n "/^session(){/,/^}/p" $KSH); r=$(echo "$S" | grep -nxF "    shell_check && { vmwait=0; vmfails=0; }" | cut -d: -f1); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check" | cut -d: -f1); [ -n "$r" ] &&
+ok "a desktop that was ready ends the wait for the VM: a drop after it reconnects at once, never as a VM not ready" 'S=$(sesstxt); r=$(echo "$S" | grep -nxF "  shell_check && { vmwait=0; vmfails=0; }" | cut -d: -f1); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check" | cut -d: -f1); [ -n "$r" ] &&
   [ -n "$a" ] && [ "$r" -lt "$a" ]'
 
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/secrets.sh'
@@ -337,7 +337,7 @@ ok "image: wl built for the kernel of the image, then the compiler, headers and 
   grep -q "^\$OTR/wl-build.sh new" /src/management/publish/install.sh && [ "$($OTR/wl-build.sh; echo $?)" != 0 ]'
 rm -rf $PS
 ok "first start: without a network the Wi-Fi page, or the card without a driver named; the site settings waited for up to 60 s" 'F=$(sed -n "/^first_network(){/,/^}/p" $KSH); echo "$F" | grep -q "wifi_page" &&
-  echo "$F" | grep -q "wifi_unbound" && echo "$F" | grep -q "L_WP_NODRIVER" && echo "$F" | grep -qF "for ((i = 1; i <= 60; i++)); do managed && break" && echo "$F" | grep -q "! managed || return 0"'
+  echo "$F" | grep -q "wifi_unbound" && echo "$F" | grep -q "L_WP_NODRIVER" && echo "$F" | grep -qF "for ((i = 1; i <= 60; i++)); do managed && break" && echo "$F" | grep -qF "if [ -n \"\$b\" ] || [ \"\$GREETER\" != 1 ] || managed; then return 0; fi"'
 rm -f /tmp/ht.*; HL=$(mktemp -d)
 ( kload; OTR_LOG=$HL; ip(){ echo "2: eth0 inet 192.0.2.5/24"; }; main_nic(){ echo eth0; }; sleep(){ :; }; sudo(){ echo "$*" >> /tmp/ht.sudo; }; ev(){ echo "$*" >> /tmp/ht.ev; }
   first_hardware_test; wait; cp /tmp/ht.sudo /tmp/ht.sudo1; echo "# report" > $HL/selftest.md; rm -f /tmp/ht.sudo; first_hardware_test; wait; [ -e /tmp/ht.sudo ] && echo again > /tmp/ht.second )
@@ -370,8 +370,8 @@ ok "kiosk: no systemctl is-active on the collected update unit (journal noise ev
 # child of connect, here a sleep named xfreerdp3), the mark left for session, which goes back to the sign-in (5)
 CX=$(mktemp -d); cp /bin/sleep $CX/xfreerdp3
 ok "kiosk: Cancel on the connecting screen kills the attempt and goes back to the sign-in" '( kload; rm -f $OTR_KRUN/kiosk.cancel; ui(){ cat > /dev/null; return 30; }; ( $CX/xfreerdp3 30; true ) & xp=$!; command sleep 0.3; t=$EPOCHSECONDS; echo 10 | session_screen; wait $xp; [ $(( EPOCHSECONDS - t )) -lt 5 ] &&
-  [ -f $OTR_KRUN/kiosk.cancel ] ); r=$?; rm -f $OTR_KRUN/kiosk.cancel; [ $r = 0 ] && sed -n "/^session(){/,/^}/p" $KSH | grep -qF "if [ -f \"\$OTR_KRUN/kiosk.cancel\" ]; then rm -f" &&
-  sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qF "[ \$res -eq 5 ] && break"'
+  [ -f $OTR_KRUN/kiosk.cancel ] ); r=$?; rm -f $OTR_KRUN/kiosk.cancel; [ $r = 0 ] && sesstxt | grep -qF "if [ -f \"\$OTR_KRUN/kiosk.cancel\" ]; then rm -f" &&
+  signtxt | grep -qF "[ \$res -eq 5 ] && break"'
 ok "kiosk: without the screens of ui.py the attempt runs without one, nothing is cancelled" '( kload; rm -f $OTR_KRUN/kiosk.cancel; GREETER=0; ( $CX/xfreerdp3 2; true ) & xp=$!; echo 10 | session_screen; wait $xp; [ ! -f $OTR_KRUN/kiosk.cancel ] )'
 rm -rf $CX
 # ui: GREETER=0 starts nothing, gives UI_NONE (125) and keeps the message for the emergency form; ui.py failing is
@@ -401,11 +401,11 @@ ok "kiosk: the FreeRDP lines reach kiosk.log while the session runs (line by lin
   [ "$(cat /tmp/frdp.stdbuf)" = "-oL xfreerdp3 /args-from:fd:3" ] &&
   { { echo early; sleep 2; echo late; } | stdbuf -oL tr x y > /tmp/lb.on & { echo early; sleep 2; echo late; } | tr x y > /tmp/lb.off & sleep 1; [ "$(cat /tmp/lb.on)" = early ] &&
   [ ! -s /tmp/lb.off ]; }; r=$?; wait; [ $r = 0 ]'
-ok "kiosk: an empty user is the default one read again, else the name is asked" 'L=$(sed -n "/^sign_in_loop(){/,/^}/p" $KSH); echo "$L" | grep -qxF "    [ -z \"\$P\" ] && continue" &&
-  echo "$L" | grep -qxF "    [ -z \"\$U\" ] && cfgv U DEFAULT_USER" && echo "$L" | grep -q "L_E_NOUSER"'
+ok "kiosk: an empty user is the default one read again, else the name is asked" 'L=$(signtxt); echo "$L" | grep -qxF "  [ -z \"\$P\" ] && return 1" &&
+  echo "$L" | grep -qxF "  [ -z \"\$U\" ] && cfgv U DEFAULT_USER" && echo "$L" | grep -q "L_E_NOUSER"'
 # what the sign-in screen gives back ("user|password|", the yad form too) and the password remembered (user TAB password):
 # a password with | in it, or ending with one, is kept whole (the remembered one must not lose a | at its end)
-ok "kiosk: user and password from the sign-in screen and from the password remembered, | in the password kept" 'L=$(sed -n "/^sign_in_loop(){/,/^}/p" $KSH); s=$(echo "$L" | grep -xF "    U=\${OUT%%|*}; P=\${OUT#*|}; P=\${P%|}"); a=$(echo "$L" | grep -F "OUT=\"\${AUTOL%%\$'"'"'\t'"'"'*}|\${AUTOL#*\$'"'"'\t'"'"'}|\"; rc=10"); [ -n "$s" ] &&
+ok "kiosk: user and password from the sign-in screen and from the password remembered, | in the password kept" 'L=$(signtxt); s=$(echo "$L" | grep -xF "  U=\${OUT%%|*}; P=\${OUT#*|}; P=\${P%|}"); a=$(echo "$L" | grep -F "OUT=\"\${AUTOL%%\$'"'"'\t'"'"'*}|\${AUTOL#*\$'"'"'\t'"'"'}|\"; rc=10"); [ -n "$s" ] &&
   [ -n "$a" ] && ( ev(){ :; }; OUT="anna|pa|ss|"; eval "$s"; [ "$U/$P" = "anna/pa|ss" ] && AUTOL=$(printf "bruno\tpw|"); eval "${a%%; ev *}"; eval "$s"; [ "$U/$P" = "bruno/pw|" ] &&
   OUT="|x|"; eval "$s"; [ "$U/$P" = "/x" ] )'
 # setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
@@ -486,3 +486,66 @@ ok "drop: 255 with the error info 0x19/0x1A of Windows is the VM shutting down/r
   [ "$b" = "VM shutting down" ] && [ "$c" = "error 255" ] && [ "$d" = "network lost" ] && [ "$e" = 1.2.3.4 ] )'
 ok "first start: the hardware test waits for an address first (up to 3 minutes), not run before DHCP" 'F=$(sed -n "/^first_hardware_test(){/,/^}/p" $KSH); echo "$F" | grep -qF "for _ in \$(seq 180); do ip -4 -o addr show dev \"\$(main_nic)\"" &&
   echo "$F" | grep -q "break; sleep 1; done"'
+# --- the kiosk block of the audit (settings PIN window, Wake-on-LAN, the wait after a session, the redaction, texts)
+# the settings PIN: typed once for the dialog; when the dialog is over (Save, Cancel, a return) it no longer counts
+t_pin_window(){ ( kload; GREETER=1; ev(){ :; }; n=0
+  pin_ok(){ PIN_UNTIL=$(( EPOCHSECONDS + 120 )); PIN_TYPED=1234; return 0; }
+  settings_page(){ n=$((n + 1)); [ $n = 1 ] && return 100; return 0; }
+  settings_dialog; [ "$n" = 2 ] && [ "$PIN_UNTIL" = 0 ] && [ -z "$PIN_TYPED" ] ); }
+ok "settings dialog: the PIN window ends with the dialog, the Wi-Fi and Bluetooth round trip draws the page again by a loop" 't_pin_window &&
+  grep -q "13) PIN_UNTIL=" $KSH && grep -q "14) PIN_UNTIL=" $KSH && ! grep -q "wifi_page; settings_dialog" $KSH'
+# Wake-on-LAN: a MAC address checked before the packet, a name with a slash has none learnt
+t_wake_mac(){ ( kload; mkdir -p $OTR_LIB/wake; cp $OTR_CONF /tmp/wm.conf; echo aa:bb:cc:dd:ee:01 > $OTR_LIB/wake/pc2
+  printf 'BROKER=pc1.example.test\nWAKE_MAC=zz\n' > $OTR_CONF; a=$(wake_mac pc1.example.test)
+  printf 'BROKER=pc1.example.test\nWAKE_MAC=AA:BB:CC:DD:EE:02\n' > $OTR_CONF; b=$(wake_mac pc1.example.test)
+  printf 'BROKER=pc1.example.test\n' > $OTR_CONF; c=$(wake_mac pc2); d=$(wake_mac "a/b")
+  cp /tmp/wm.conf $OTR_CONF; rm -rf $OTR_LIB/wake /tmp/wm.conf
+  [ -z "$a" ] && [ "$b" = AA:BB:CC:DD:EE:02 ] && [ "$c" = aa:bb:cc:dd:ee:01 ] && [ -z "$d" ] ); }
+ok "Wake-on-LAN: a WAKE_MAC that is not a MAC address sends nothing and is said, the name rule is the one of remember.sh" 't_wake_mac && grep -q "is not a MAC address" $OTR_EVENTS'
+# the wait after a session never restarts X while FreeRDP runs (a fake one: a file says it is alive); it is said at
+# the start and once after the limit (OTR_AFTER_WAIT, 12 hours by default); when FreeRDP ends the restart is called
+t_after_wait(){ ( d=$(mktemp -d); touch $d/alive
+  printf '#!/bin/sh\ncase "$*" in *xfreerdp3*) [ -e %s/alive ] ;; *) exit 1 ;; esac\n' $d > $d/pgrep
+  printf '#!/bin/sh\nexec /bin/sleep 0.1\n' > $d/sleep; printf '#!/bin/sh\nexit 0\n' > $d/pkill
+  printf '#!/bin/sh\necho "$*" >> %s/restart\n' $d > $d/systemctl; chmod +x $d/*; : > $OTR_EVENTS
+  PATH=$d:$PATH OTR_AFTER_WAIT=2 $OTR/kiosk-after-session.sh & p=$!; /bin/sleep 2
+  a=0; [ ! -e $d/restart ] && kill -0 $p 2>/dev/null && a=1
+  n1=$(grep -c "still open after 12 hours" $OTR_EVENTS); rm -f $d/alive; wait $p; r=$?
+  b=0; [ -e $d/restart ] && b=1; rm -rf $d
+  [ $a = 1 ] && [ "$n1" = 1 ] && [ $r = 0 ] && [ $b = 1 ] ); }
+ok "after an update with a session open: the wait never restarts X while the session runs, and restarts it when it ends" 't_after_wait && [ "$(grep -c "still open after 12 hours" $OTR_EVENTS)" = 1 ]'
+# every text of the translations that the code uses as a printf format prints without error in every language (one
+# that starts with a dash would be taken for an option)
+t_printf_texts(){ ( keys=$(grep -rhoE 'printf( -v [A-Za-z_]+)? "\$L_[A-Za-z0-9_]+"' /src/rootfs | grep -oE 'L_[A-Za-z0-9_]+' | sort -u)
+  for f in /src/translations/*.txt; do for k in $keys; do v=$(sed -n "s/^${k#L_} = //p" $f | head -1); [ -n "$v" ] || continue
+    [[ $v == -* ]] && { echo "dash: $f $k"; exit 1; }
+    e=$(printf "$v" 1 1 1 1 1 1 1 1 2>&1 >/dev/null) ; [ -z "$e" ] || { echo "error: $f $k $e"; exit 1; }
+  done; done ); }
+ok "texts used as a printf format: none starts with a dash, none prints an error, in all 7 languages" 't_printf_texts'
+# the diagnostics bundle: the secrets of a settings file removed, with blanks or export before the name, and the values
+# of a web address that look like one
+t_redact(){ ( eval "$(sed -n "/^redact(){/,/; }\$/p" $OTR/diag-bundle.sh)"
+  o=$(printf '  export WIFI_PSK=abc123\nKIOSK_URL=https://x.example.test/p?token=tok99&a=1&Key=kk88\nTITLE=plain\n' | redact)
+  ! grep -qE "abc123|tok99|kk88" <<< "$o" && grep -q "a=1" <<< "$o" && grep -q "TITLE=plain" <<< "$o" ); }
+ok "diagnostics bundle: a secret behind blanks, export or in a web address query is removed, the rest stays" 't_redact'
+# the hardware report: an IPv6 address, a UUID and the name of the computer are not in it
+t_report_words(){ ( l=$(grep -n "<uuid>" $OTR/selftest.sh | head -1 | cut -d: -f1); [ -n "$l" ] || exit 1
+  sed -n "${l}p" $OTR/selftest.sh | sed -E "s/^ *\| //; s/ \\\\$//" > /tmp/rw.sh
+  o=$(printf "disk 123e4567-e89b-12d3-a456-426614174000 at fe80::1c2:3d4 and 2001:db8:0:0:0:0:0:1\n" | bash /tmp/rw.sh); rm -f /tmp/rw.sh
+  [[ $o == *"<uuid>"* ]] && [[ $o != *"fe80"* ]] && [[ $o != *"2001:db8"* ]]
+  eval "$(sed -n "/^own_words_out(){/,/printf .%s.n. \"\$x\"; }/p" $OTR/selftest.sh)"
+  h=$(hostname); [ "${#h}" -ge 3 ] && [ "$(echo "error on $h now" | own_words_out)" = "error on <name> now" ]; ); }
+ok "hardware report: UUIDs, IPv6 addresses and the name of the computer are taken out of the kernel messages" 't_report_words'
+# the report in the address: at most 2000 bytes of it, cut at the end of a line and said
+t_report_url(){ ( d=$(mktemp -d); for i in $(seq 1 400); do echo "- line $i of the report with some text in it"; done > $d/r.md
+  sed -n "/<<'PY' 2>\/dev\/null/,/^PY/p" $OTR/lib/kiosk-settings.sh | sed '1d;$d' > $d/p.py
+  python3 $d/p.py $d/r.md "Hardware report: x" > $d/o.txt; l=$(sed -n 2p $d/o.txt); n=${#l}; rm -rf $d
+  [ "$n" -lt 8000 ] && [ "$n" -gt 1000 ] && [[ $l == *report%20cut* ]] ); }
+ok "hardware report: the address carries a short part of the report (a long one may be refused), the cut said in the text" 't_report_url'
+# the dark monitor: each dark output is set by name, the resolution and the layout only when the set changes
+ok "screen of the kiosk: a dark monitor is set by name, not every output every minute" 'grep -q "for o in \"\${XR_DARK\[@\]}\"; do xrandr --output \"\$o\" --auto" $OTR/lib/kiosk-x.sh &&
+  ! grep -q "^      xrandr --auto" $OTR/lib/kiosk-x.sh && grep -q "if \[ \"\$dark\" != \"\$was\" \]; then display_modes" $OTR/lib/kiosk-x.sh'
+ok "screen order: only the numbers 1 to 9 are used as an index, the badge ids go as an array after --" 'grep -q "\[\[ \$n =~ \^\[1-9\]\$ \]\] || continue" $OTR/lib/kiosk-x.sh && grep -q "read -ra idsa" $OTR/lib/kiosk-signin.sh &&
+  grep -q -- "-- \"\${idsa\[@\]}\"" $OTR/lib/kiosk-signin.sh'
+ok "texts of the footer, the address and the Wi-Fi signal come from the translation files of every language" '( for f in /src/translations/*.txt; do for k in HOST_FOOTER HOST_IP IP_SHOWN WIFI_SIGNAL; do grep -q "^$k = " $f || exit 1; done; done ) &&
+  ! grep -q "·  IP" $OTR/kiosk.sh $OTR/lib/kiosk-connect.sh'

@@ -32,6 +32,10 @@ kload(){ set +u; . $OTR/kiosk.sh; }
 # kiosk.sh and its parts (lib/kiosk-*.sh, the code split by what it does) as one text, for the tests that read
 # the code: a line looked for is found in whichever part it went to, and counts and ranges stay as in one file
 KSH=/tmp/kiosk-all.sh; cat $OTR/kiosk.sh $OTR/lib/kiosk-*.sh > $KSH
+# the text of a function of the kiosk, and of the steps that sign_in_loop and session are made of
+fnx(){ sed -n "/^$1(){/,/^}/p" $KSH; }
+signtxt(){ local f; for f in sign_in_screen sign_in_action sign_in_who sign_in_elsewhere sign_in_run sign_in_loop; do fnx $f; done; }
+sesstxt(){ local f; for f in session_wait_network session_attempt session_ended_here session_credentials session_exit_class session_failed session; do fnx $f; done; }
 ok "kiosk.sh loads its eight parts, which nothing else loads; they hold functions only" '[ "$(grep -cE "^\. /opt/openthinrdp/lib/kiosk-(x|rdp|connect|session|usb|settings|update|signin)\.sh$" $OTR/kiosk.sh)" = 8 ] &&
   [ "$(ls $OTR/lib/kiosk-*.sh | wc -l)" = 8 ] && ! grep -rlE "lib/kiosk-[a-z]+\.sh" $OTR --include=*.sh --include=*.py | grep -vx "$OTR/kiosk.sh" | grep -q . &&
   ( for f in $OTR/lib/kiosk-*.sh; do bash -c "before=\$(compgen -v); . \"\$1\"; [ \"\$(compgen -v | grep -vxE \"before|PIPESTATUS\")\" = \"\$(printf \"%s\n\" \"\$before\" | grep -vxE \"before|PIPESTATUS\")\" ]" _ "$f" ||

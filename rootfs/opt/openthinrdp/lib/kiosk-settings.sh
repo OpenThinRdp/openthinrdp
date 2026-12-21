@@ -33,11 +33,14 @@ selftest_dialog(){
   ui text --heading="$(plain "$L_TEST")" --text="$(plain "$L_TEST_TEXT")" --t-close="$L_CLOSE" --button="$L_TEST_SEND:21" < $f; rc=$?
   [ "$rc" = 21 ] || return 0
   { read -r v < /sys/class/dmi/id/sys_vendor; read -r p < /sys/class/dmi/id/product_name; } 2>/dev/null
-  # the title and the first 6000 bytes of the report for the address, both by one Python; a character
-  # cut in two at the end of the 6000 bytes is replaced, not an error that left the report out
+  # the title and the first 2000 bytes of the report for the address (a longer address may be refused by GitHub and the
+  # report would arrive empty), both by one Python; the cut is at the end of a line and said in the text itself; a
+  # character cut in two is replaced, not an error that left the report out. The whole report stays in $OTR_LOG/selftest.md
   mapfile -t q < <(python3 - "$f" "Hardware report: $v $p" <<'PY' 2>/dev/null
 import sys, urllib.parse
-b = open(sys.argv[1], 'rb').read(6000).decode('utf-8', 'replace')
+b = open(sys.argv[1], 'rb').read().decode('utf-8', 'replace')
+if len(b.encode()) > 2000:
+    b = b.encode()[:2000].decode('utf-8', 'ignore').rsplit('\n', 1)[0] + '\n\n(report cut here: the first part only)\n'
 print(urllib.parse.quote(sys.argv[2].strip())); print(urllib.parse.quote(b))
 PY
 )
@@ -50,6 +53,13 @@ PY
     ev "hardware report opened on GitHub to be sent (discussion)"
     "$OTR/browser.sh" kiosk "https://github.com/OpenThinRdp/openthinrdp/discussions/new?category=show-and-tell&title=${q[0]-}&body=${q[1]-}"
   fi
+}
+# diag_host LABEL HOST [PORT] [TEXT]: a line of the diagnostics for a computer: its name looked up, its port tried
+diag_host(){ local hn hp a
+  read -r hn hp <<< "$(host_port "$2" ${3:+"$3"})"
+  a=$(timeout 5 getent ahostsv4 "$hn" 2>/dev/null | awk 'NR==1{print $1}')
+  if [ -z "$a" ]; then echo "$1 $hn: name $L_DIAG_NOTFOUND (DNS)"
+  else echo "$1 $hn ($a): port $hp $(diag_port "$a" "$hp")${4-}"; fi
 }
 diag_text(){
   frdp_caps
@@ -74,21 +84,13 @@ diag_text(){
   # through an RD Gateway the brokers are not reached straight: the gateway on its HTTPS port is what counts
   cfgv s RDP_GATEWAY
   if [ -n "$s" ]; then
-    read -r hn hp <<< "$(host_port "$s" 443)"
-    a=$(timeout 5 getent ahostsv4 "$hn" 2>/dev/null | awk 'NR==1{print $1}')
     cfgv v RDP_GATEWAY_USE
-    if [ -z "$a" ]; then echo "RD Gateway      $hn: name $L_DIAG_NOTFOUND (DNS)"
-    else echo "RD Gateway      $hn ($a): port $hp $(diag_port "$a" "$hp")   use: $v"; fi
+    diag_host "RD Gateway     " "$s" 443 "   use: $v"
   fi
   # each on its own port (name:port, 3389 by default); without a domain the other computers of the sign-in screen too
   cfgv v BROKER; cfgv s BROKER_FALLBACK; [ "$(setup_kind)" = workgroup ] && cfgv s CONNECTIONS
   read -ra hs <<< "$v $s"
-  for h in "${hs[@]}"; do
-    read -r hn hp <<< "$(host_port "$h")"
-    a=$(timeout 5 getent ahostsv4 "$hn" 2>/dev/null | awk 'NR==1{print $1}')
-    if [ -z "$a" ]; then echo "Remote desktop  $hn: name $L_DIAG_NOTFOUND (DNS)"
-    else echo "Remote desktop  $hn ($a): port $hp $(diag_port "$a" "$hp")"; fi
-  done
+  for h in "${hs[@]}"; do diag_host "Remote desktop " "$h"; done
   cfgv v TRANSPORT
   echo "Transport       $v, FreeRDP ${FRV:-?}$([ "$HASUDP" = 1 ] && echo ' with UDP')"
   # the state of the tunnel as the last report saw it (vpn.sh runs as root)
@@ -138,6 +140,7 @@ screens_offered(){ [ "$(cfg SCREENS_BUTTON)" = on ] && [ "$(xr_conn | grep -c .)
   ! grep -qsxE 'DISPLAY_(PRIMARY|ORDER)' "$OTR_LIB/central-keys"; }   # (the names only: the files are root's)
 # its page: each screen with a picture shows its number; the main one and the order saved without the PIN
 # (save-config.sh takes these two keys so while SCREENS_BUTTON is on), then laid out at once
+# shellcheck disable=SC2154  # the L_Label_ and L_Help_ texts are loaded by name from the language file, every one of them
 screens_page(){ local l g="" n=0 pri ord out
   while IFS= read -r l; do [ -n "$l" ] || continue; n=$((n + 1)); [[ $l == *' '* ]] && g+="${g:+;}$n ${l#* }"; done <<< "$(xr_conn)"
   cfgv pri DISPLAY_PRIMARY; cfgv ord DISPLAY_ORDER
@@ -156,6 +159,7 @@ screen_orders(){ local pre=$1 rest=$2 i
   [ -n "$rest" ] || { local o=""; for ((i = 0; i < ${#pre}; i++)); do o+="${o:+,}${pre:i:1}"; done; echo "$o"; return; }
   for ((i = 0; i < ${#rest}; i++)); do screen_orders "$pre${rest:i:1}" "${rest:0:i}${rest:i+1}"; done; }
 # Reads the values of settings_dialog (bash: the caller's locals are visible here)
+# shellcheck disable=SC2154  # the L_Label_, L_Help_ and L_TestBtn texts are loaded by name from the language file
 settings_spec(){
   spec_pin
   # domain or not first: without a domain (one PC or VM) only what that needs is shown, the rest keeps its value hidden
@@ -311,9 +315,35 @@ bt_page(){
     | ui bt --heading="$(plain "$L_BT_HEADING")"
 }
 
-settings_dialog(){
+# The computer of the settings saved is checked at once: a wrong address or Remote Desktop off is said now and not at
+# the first sign-in. Check again (10) after fixing the PC; 11 = back to the settings to change it (returned as is)
+settings_check_address(){ local dg l chk=0
+  while true; do
+    dg=$(diag_screen "$1"); ev "connection check after saving: $dg"
+    if [ "$dg" = rdp-answers ]; then
+      printf -v l "$L_HX_OK" "$1"
+      ui message --icon=ok --heading="$(plain "$L_HX_OK_T")" --text="$(plain "$l")" \
+         --timeout=5 --button="$L_OK:0" --primary=0 --default=0 >/dev/null; return 0
+    fi
+    help_screen "$dg" "$1" setup >/dev/null; chk=$?
+    [ $chk -eq 10 ] || break
+  done
+  [ $chk -eq 11 ] && return 11
+  return 0
+}
+
+# The settings dialog: the PIN is asked once, the page is drawn again after the Wi-Fi or the Bluetooth page or a change
+# of the kind of setup (settings_page answers 100). The PIN typed is forgotten when the dialog is over; only the round
+# trip to the Wi-Fi and Bluetooth pages keeps it for 2 minutes (pin_ok).
+settings_dialog(){ local rc
   [ "$GREETER" = 1 ] || { ev "settings: not shown, the screens of ui.py cannot open (the settings come from the management folder or the manager)"; return 0; }
   pin_ok || return 0
+  while true; do settings_page; rc=$?; [ "$rc" = 100 ] || break; done
+  PIN_UNTIL=0; PIN_TYPED=""
+  return 0
+}
+
+settings_page(){
   local IF IPC PFX GWC mac="" sync st rep="" wli wst iwl l ssid="" sig="" out r note dg
   IF=$(main_nic); IPC=$(nic_addr "$IF"); PFX=${IPC#*/}; IPC=${IPC%/*}
   GWC=$(default_gw)
@@ -326,7 +356,7 @@ settings_dialog(){
   elif iwl=$(/usr/sbin/iw dev "$wli" link 2>/dev/null) && [[ $iwl == *Connected* ]]; then
     while IFS= read -r l; do l=${l#"${l%%[![:space:]]*}"}
       case "$l" in "SSID: "*) ssid=${l#SSID: } ;; "signal: "*) sig=${l#signal: } ;; esac; done <<< "$iwl"
-    printf -v wst "$L_WIFI_CONNECTED" "$ssid"; wst="$wst · $sig"
+    printf -v wst "$L_WIFI_CONNECTED" "$ssid"; printf -v wst "$L_WIFI_SIGNAL" "$wst" "$sig"
   else wst=$L_WIFI_DISCONNECTED; fi
   rep=$(tail -1 "$OTR_LOG/report.log" 2>/dev/null); rep=${rep:0:60}
   [ -z "$IPC" ] && [ "$(net_state)" != none ] && IPC=$L_NO_ADDR
@@ -394,7 +424,7 @@ settings_dialog(){
   (( n > 1 )) && for o in $(screen_orders "" "$(seq -s "" "$n")"); do ORDV+=("$o"); ORDL+=("${o//,/ → }"); done
   [ -z "$dord" ] || [[ " ${ORDV[*]} " == *" $dord "* ]] || { ORDV+=("$dord"); ORDL+=("${dord//,/ → }"); }
   # the preferred mode of the monitor (+ in the list of xrandr) is its native resolution
-  pm=$(xr | awk -v o="$o0" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f && /\+/ {print $1; exit}')
+  pm=$(out_pref "$o0")
   if [ -n "$pm" ]; then printf -v o "$L_RES_NATIVE" "$pm"; RESL=("$o"); else RESL=("$L_RES_NATIVE_PLAIN"); fi
   for o in $(out_modes "$o0" | awk -Fx '/^[0-9]+x[0-9]+$/ && $1 >= 1024 && !s[$0]++'); do RESV+=("$o"); RESL+=("$o"); done
   [ "$dres" = native ] || [[ " ${RESV[*]} " == *" $dres "* ]] || { RESV+=("$dres"); RESL+=("$dres"); }
@@ -408,9 +438,9 @@ settings_dialog(){
             --t-save="$L_SAVE" --t-close="$L_CLOSE" --t-terminal="$L_TERMINAL" --t-show="$L_WP_SHOW" "${wbt[@]}"); r=$?
     case $r in
       0) wp=""; mp=""; epw=""; settings_read "$out" ;;
-      13) wifi_page; settings_dialog; return ;;
-      14) bt_page; settings_dialog; return ;;
-      12) xterm -fa Monospace -fs 11 2>/dev/null; return 0 ;;
+      13) PIN_UNTIL=$(( EPOCHSECONDS + 120 )); wifi_page; return 100 ;;
+      14) PIN_UNTIL=$(( EPOCHSECONDS + 120 )); bt_page; return 100 ;;
+      12) ev "settings: the terminal is opened"; xterm -fa Monospace -fs 11 2>/dev/null; ev "settings: the terminal is closed"; return 0 ;;
       11) return 0 ;;
       *) ev "settings: the settings screen failed (code $r)"; return 0 ;;
     esac
@@ -439,23 +469,13 @@ settings_dialog(){
       note=""; while IFS= read -r l; do [[ $l == "NOTE: "* ]] && note+="${note:+$'\n'}${l#NOTE: }"; done <<< "$SAVE_MSG"
       [ -n "$note" ] && ui message --icon=warn --heading="$(plain "$L_SAVED")" --text="$(plain "$note")" --button="$L_OK:0" --primary=0 --default=0 >/dev/null
       # another kind of setup: the settings again at once, with the fields of that kind
-      [ "$kind" != "$kind0" ] && { ev "kind of setup: $kind0 -> $kind"; settings_dialog; return; }
+      [ "$kind" != "$kind0" ] && { ev "kind of setup: $kind0 -> $kind"; return 100; }
       # the password remembered no more: forgotten now
       [ "$rem" = off ] && sudo -n "$OTR/remember.sh" forget >/dev/null 2>&1
       # one PC: a new address is checked at once, so a wrong one or Remote Desktop off is said now and not
       # at the first sign-in. Check again (10) after fixing the PC; back to the settings (11) to change it
       if [ "$kind" = workgroup ] && [ -n "$br" ] && [ "$br" != "$br0" ]; then
-        while true; do
-          dg=$(diag_screen "$br"); ev "connection check after saving: $dg"
-          if [ "$dg" = rdp-answers ]; then
-            printf -v l "$L_HX_OK" "$br"
-            ui message --icon=ok --heading="$(plain "$L_HX_OK_T")" --text="$(plain "$l")" \
-               --timeout=5 --button="$L_OK:0" --primary=0 --default=0 >/dev/null; chk=0; break
-          fi
-          help_screen "$dg" "$br" setup >/dev/null; chk=$?
-          [ $chk -eq 10 ] || break
-        done
-        [ $chk -eq 11 ] && continue
+        settings_check_address "$br"; [ $? -eq 11 ] && continue
       fi
       return 0
     fi
