@@ -311,8 +311,8 @@ rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --signin=badge --
 ok "ui.py login badge: --t-badgepin missing is an argument error at the start, not an error in a callback later" '[ $r = 2 ] && grep -q "missing --t-badgepin" $PD/l5.err'
 # a hosts list whose file cannot be written: the sign-in does not go on and says so (the folder of the file is not there)
 mkdir -p /run/openthinrdp/kiosk/kiosk.host.new     # a folder where the file is written: the write fails
-python3 $OTR/ui.py login $LOGIN --user=bob --hosts='h1|h2' --host=h1 >$PD/l6.out 2>$PD/l6.err & LP=$!; uifocus
-xdotool type --delay 30 secret; xdotool key Tab; xdotool type --delay 30 secret; xdotool key Tab; xdotool type --delay 30 secret; xdotool key Return; sleep 1
+rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --t-badgepin=Pin --signin=badge --badge-file=$PD/tap --hosts='h1|h2' --host=h1 >$PD/l6.out 2>$PD/l6.err & LP=$!; uifocus
+echo ab12cd34 > $PD/tap; sleep 2
 alive=1; kill -0 $LP 2>/dev/null || alive=0; kill $LP 2>/dev/null; wait $LP 2>/dev/null
 rmdir /run/openthinrdp/kiosk/kiosk.host.new
 ok "ui.py login: if the choice of the computer cannot be saved the screen stays and the error goes to stderr (no 10)" '[ $alive = 1 ] && [ ! -s $PD/l6.out ] && grep -q "cannot save the choice of the computer" $PD/l6.err || { echo "alive=$alive"; cat $PD/l6.out $PD/l6.err; false; }'
