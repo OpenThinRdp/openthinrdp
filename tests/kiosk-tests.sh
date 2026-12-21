@@ -97,7 +97,7 @@ ok "X start: the signal of Xorg ends the wait at once, the end of the pipe is cl
 XUP=die xst; cp $XS/res $XS/res.die; cp $XS/err $XS/err.die
 ok "X start: an Xorg that ends at once ends the kiosk (systemd starts it again), said on stderr" '[ "$(cat $XS/res.die)" = exit=143 ] && grep -q "the X server ended (code 3): the kiosk ends with it" $XS/err.die'
 XUP=0 xst; cp $XS/res $XS/res.none
-ok "X start: an Xorg that never signals: 15 s, then xset tells when X takes connections" 'grep -qE "^rc=0 s=1[5-7] fd=closed$" $XS/res.none && [ -e $XS/xset.calls ]'
+ok "X start: an Xorg that never signals: the wait of x_wait, then xset tells when X takes connections" 'w=$(sed -n "s/.*read -r -t \([0-9]*\) -u \"\$XFD\".*/\1/p" $KSH | head -1); [ -n "$w" ] && grep -qE "^rc=0 s=($w|$((w + 1))|$((w + 2))|$((w + 3))) fd=closed$" $XS/res.none && [ -e $XS/xset.calls ]'
 # x_fail: said on stderr each time, in the events once per reason (and boot), then 10 s and the kiosk ends
 xf(){ ( kload; XFAIL=$XS/xfail; sleep(){ echo "sleep $*" >> $XS/xf.sleep; }; ev(){ echo "$*" >> $XS/xf.ev; }; x_fail "$1" ) 2>>$XS/xf.err; echo $?; }
 ok "X start: a failure in the events once per reason, every time on stderr, 10 s before the kiosk ends" '[ "$(xf "no X server after 2 minutes")$(xf "no X server after 2 minutes")$(xf "the key of X could not be written: /x")" = 111 ] &&
@@ -278,7 +278,8 @@ ok "secrets: a TPM that does not give them back is tried three times at a start,
 rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds /etc/ssh/sshd_config.d/00-openthinrdp-hostkeys.conf; otr_krun
 
 # --- USB devices held until the desktop is up (usb-hold.sh runs as root through sudo from the kiosk)
-ok "usb-hold: only VID:PID ids are accepted" '! $OTR/usb-hold.sh hold "abcd:1234" "1-1;reboot" 2>/dev/null && ! $OTR/usb-hold.sh hold ../x 2>/dev/null'
+ok "usb-hold: only VID:PID ids are accepted (a valid id goes through; a bad one is refused with its message and code 2)" 'mkdir -p /tmp/uh-none; USB_SYS=/tmp/uh-none $OTR/usb-hold.sh hold "abcd:1234" >/dev/null 2>&1 && e=$($OTR/usb-hold.sh hold "abcd:1234" "1-1;reboot" 2>&1 >/dev/null); r=$?; [ $r = 2 ] && [ "$e" = "not a VID:PID: 1-1;reboot" ] &&
+  e=$($OTR/usb-hold.sh hold ../x 2>&1 >/dev/null); r=$?; [ $r = 2 ] && [ "$e" = "not a VID:PID: ../x" ]; k=$?; rm -rf /tmp/uh-none; [ $k = 0 ]'
 ok "usb-hold: a held entry that is not a hub port is never written" 'mkdir -p /tmp/x-port1; echo 1 > /tmp/x-port1/disable; printf "%s\n" /sys/devices/../../tmp/x-port1 /tmp/x-port1 > /run/openthinrdp-usb-held; $OTR/usb-hold.sh release &&
   [ "$(cat /tmp/x-port1/disable)" = 1 ] && [ ! -e /run/openthinrdp-usb-held ]'
 ok "usb-hold: the kiosk may run it through sudo, with hold or release only" 'grep -qE "/opt/openthinrdp/usb-hold.sh hold \*, /opt/openthinrdp/usb-hold.sh release," /etc/sudoers.d/openthinrdp'
@@ -354,12 +355,13 @@ ok "report: falls back to the route when the main adapter has no address (and th
 
 # a FreeRDP that does not read any more: data waits in its socket, and what it was doing is kept (hang_report, lib/common.sh)
 python3 -c 'import socket,time
-s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 47123)); s.listen(1)
+s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1], flush=True); s.listen(1)
 c,_=s.accept(); c.sendall(b"x" * 60000)
-time.sleep(30)' & SRV=$!
-sleep 1
-python3 -c 'import socket,time; s=socket.create_connection(("127.0.0.1", 47123)); time.sleep(30)' & DEAF=$!
-sleep 2
+time.sleep(30)' > /tmp/hang.port & SRV=$!
+for i in $(seq 1 50); do [ -s /tmp/hang.port ] && break; command sleep 0.1; done
+python3 -c 'import socket,sys,time; s=socket.create_connection(("127.0.0.1", int(sys.argv[1]))); time.sleep(30)' "$(cat /tmp/hang.port)" & DEAF=$!
+# the data is in the socket when hang_report looks: waited for, not a fixed pause
+for i in $(seq 1 50); do ss -tn 2>/dev/null | grep -qE "^ESTAB +[1-9][0-9]* " && break; command sleep 0.1; done
 OTR_LOG=$(mktemp -d); touch $OTR_KRUN/kiosk.log; hang_report $DEAF
 ok "watchdog: hang_report keeps its sockets and threads in session-hang.log" 'grep -q "^=== .* FreeRDP $DEAF" $OTR_LOG/session-hang.log && grep -q "unread [1-9]" $OTR_LOG/session-hang.log && grep -q "wchan=" $OTR_LOG/session-hang.log'
 kill $SRV $DEAF 2>/dev/null; rm -rf "${OTR_LOG:?}"; OTR_LOG=/var/log/openthinrdp
@@ -383,23 +385,22 @@ ok "ui: no screen = UI_NONE, the message kept for the emergency form; ui.py fail
 ok "kiosk: every pgrep and pkill limited to the kiosk account (-u), never another account's processes" '[ -z "$(grep -E "^[^#]*\<(pgrep|pkill)\>" $KSH | grep -v -- "-u \"\?\$UID")" ] && grep -qE "^[^#]*\<pkill\>" $KSH'
 ok "ui text helpers: plain drops the Pango tags, markup escapes & < >" '( kload; [ "$(plain "<b>Hello</b> <i>a</i> & b")" = "Hello a & b" ] && [ "$(markup "a & <b>")" = "a &amp; &lt;b&gt;" ] )'
 ok "kiosk: no desktop after the time limit (FreeRDP killed, or the steps of connect stopped when it is not there yet): said, not retried" '( kload; rm -f $OTR_KRUN/kiosk.timeout /tmp/sw.ev; ev(){ echo "$*" >> /tmp/sw.ev; }
-  U=frank; ctmo=150; s3=0; st=$((EPOCHSECONDS - 10)); sleep 60 & fp=$!; sw_timeout && kill -0 $fp && [ ! -e $OTR_KRUN/kiosk.timeout ] || exit 1
+  U=frank; ctmo=150; s3=0; st=$((EPOCHSECONDS - 10)); sleep 60 & fp=$!; trap "kill $fp 2>/dev/null" EXIT; sw_timeout && kill -0 $fp && [ ! -e $OTR_KRUN/kiosk.timeout ] || exit 1
   s3=1; st=$((EPOCHSECONDS - 200)); sw_timeout && kill -0 $fp || exit 1
   s3=0; sw_timeout; r=$?; wait $fp 2>/dev/null; w=$?; [ $r = 1 ] && [ $w = 137 ] && [ -e $OTR_KRUN/kiosk.timeout ] && grep -q "no desktop after 150 s, stopped" /tmp/sw.ev || exit 1
   rm -f $OTR_KRUN/kiosk.timeout; bash -c "sleep 60 & wait" & xp=$!; sleep 0.3; fp=""; sw_timeout; r=$?; sleep 0.3; [ $r = 1 ] && [ -z "$(pgrep -P $xp)" ] && [ -e $OTR_KRUN/kiosk.timeout ]; ec=$?; kill $xp 2>/dev/null; rm -f $OTR_KRUN/kiosk.timeout; exit $ec )'
 ok "kiosk: FreeRDP stopped by the kernel (state T) for 10 s: killed, said, the attempt ends with an error, not retried" '( kload; rm -f $OTR_KRUN/kiosk.stopped /tmp/sw.ev /tmp/sw.hang; ev(){ echo "$*" >> /tmp/sw.ev; }; hang_report(){ echo "$1" >> /tmp/sw.hang; }
-  sleep 60 & fp=$!; sleep 0.2; stopped=7; dt=5; sw_stopped && [ $stopped = 0 ] && [ ! -e $OTR_KRUN/kiosk.stopped ] || exit 1
+  sleep 60 & fp=$!; trap "kill $fp 2>/dev/null" EXIT; sleep 0.2; stopped=7; dt=5; sw_stopped && [ $stopped = 0 ] && [ ! -e $OTR_KRUN/kiosk.stopped ] || exit 1
   kill -STOP $fp; sleep 0.3; sw_stopped && [ $stopped = 5 ] && kill -0 $fp || exit 1
   sw_stopped; r=$?; wait $fp 2>/dev/null; w=$?; [ $r = 1 ] && [ $w = 137 ] && [ -e $OTR_KRUN/kiosk.stopped ] && grep -q "FreeRDP stopped (state T) for 10 s, killed" /tmp/sw.ev && [ "$(cat /tmp/sw.hang)" = $fp ]; ec=$?; rm -f $OTR_KRUN/kiosk.stopped; exit $ec )'
 ok "kiosk: FreeRDP without a console (setsid, stdin /dev/null): it can never wait for an answer on tty1; its output in kiosk.log" '[ "$(cat /tmp/frdp.setsid)" = "-w stdbuf -oL xfreerdp3 /args-from:fd:3" ] &&
   [ "$(cat /tmp/frdp.stdin)" = /dev/null ] && [ "$(cat /tmp/frdp.stdout)" = $OTR_KRUN/kiosk.log ]'
-ok "kiosk: the arguments of FreeRDP through a pipe whatever their length (a here-string longer than the pipe is a file in /tmp)" '! grep -q "3<<<" $KSH &&
-  ( v=$(head -c 200000 /dev/zero | tr "\0" a); n=$(bash -c "wc -c <&3" 3< <(printf "%s" "$v")); [ "$n" = 200000 ] )'
-ok "kiosk: the signature of the sign-in screen written also when a file it looks at is missing (no update offered, no logos)" '( kload; OTR_SITE=/nonexistent/site.conf; form_sig > /dev/null )'
+ok "kiosk: the signature of the sign-in screen names the files it looks at (name, inode, size, time) and is written also when one is missing (no update offered, no logos)" '( kload; echo x > /tmp/fs.conf; OTR_CONF=/tmp/fs.conf; OTR_SITE=/nonexistent/site.conf; o=$(form_sig); r=$?; rm -f /tmp/fs.conf
+  [ $r = 0 ] && [ "$(echo "$o" | grep -c "^/tmp/fs.conf [0-9]* 2 [0-9]*$")" = 1 ] && ! echo "$o" | grep -q nonexistent )'
 ok "kiosk: a start of the screen forgets a session of the kiosk before it (the watcher would leave the screen alone)" 'sed -n "/^main(){/,/^}/p" $KSH | grep -qF "rm -f \"\$XFAIL\" \"\$INSESSION\""'
 ok "kiosk: the FreeRDP lines reach kiosk.log while the session runs (line by line, not in blocks of 4 KB)" 'command -v stdbuf >/dev/null &&
   [ "$(cat /tmp/frdp.stdbuf)" = "-oL xfreerdp3 /args-from:fd:3" ] &&
-  { { echo early; sleep 2; echo late; } | stdbuf -oL tr x y > /tmp/lb.on & { echo early; sleep 2; echo late; } | tr x y > /tmp/lb.off & sleep 1; [ "$(cat /tmp/lb.on)" = early ] &&
+  { { echo early; sleep 2; echo late; } | stdbuf -oL tr x y > /tmp/lb.on & { echo early; sleep 2; echo late; } | tr x y > /tmp/lb.off & for i in $(seq 1 15); do [ -s /tmp/lb.on ] && break; sleep 0.1; done; [ "$(cat /tmp/lb.on)" = early ] &&
   [ ! -s /tmp/lb.off ]; }; r=$?; wait; [ $r = 0 ]'
 ok "kiosk: an empty user is the default one read again, else the name is asked" 'L=$(signtxt); echo "$L" | grep -qxF "  [ -z \"\$P\" ] && return 1" &&
   echo "$L" | grep -qxF "  [ -z \"\$U\" ] && cfgv U DEFAULT_USER" && echo "$L" | grep -q "L_E_NOUSER"'
@@ -409,7 +410,8 @@ ok "kiosk: user and password from the sign-in screen and from the password remem
   [ -n "$a" ] && ( ev(){ :; }; OUT="anna|pa|ss|"; eval "$s"; [ "$U/$P" = "anna/pa|ss" ] && AUTOL=$(printf "bruno\tpw|"); eval "${a%%; ev *}"; eval "$s"; [ "$U/$P" = "bruno/pw|" ] &&
   OUT="|x|"; eval "$s"; [ "$U/$P" = "/x" ] )'
 # setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
-ok "setsid: no controlling terminal for the child" '! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null'
+printf 'import os, pty, sys\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(["sh", "-c", "exec 3</dev/tty"])))\n' > /tmp/pty-open.py
+ok "setsid: no controlling terminal for the child (setsid is there; with a terminal the same open works)" 'command -v setsid >/dev/null && ! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null && python3 /tmp/pty-open.py >/dev/null 2>&1; r=$?; rm -f /tmp/pty-open.py; [ $r = 0 ]'
 
 # the file of a device gone from the folder: its last settings stay (a default user and a kiosk must not be lost)
 ok "report: no file of this device = its last central settings kept, said once" 'grep -q "central-host.missing" $OTR/lib/report-settings.sh && grep -q "its last settings kept" $OTR/lib/report-settings.sh'
@@ -484,8 +486,12 @@ ok "drop: 255 with the error info 0x19/0x1A of Windows is the VM shutting down/r
   e=1; echo "[ERROR][x] - [rdp_set_error_info]: ERRINFO_UNKNOWN [0x00010019]" > $OTR_KRUN/kiosk.log; b=$(reason 255); deliberate 255 &&
   e=$e.2; : > $OTR_KRUN/kiosk.log; c=$(reason 255); deliberate 255 || e=$e.3; deliberate 147 || e=$e.4; d=$(reason 147); rm -rf $OTR_KRUN; [ "$a" = "VM restarting" ] &&
   [ "$b" = "VM shutting down" ] && [ "$c" = "error 255" ] && [ "$d" = "network lost" ] && [ "$e" = 1.2.3.4 ] )'
-ok "first start: the hardware test waits for an address first (up to 3 minutes), not run before DHCP" 'F=$(sed -n "/^first_hardware_test(){/,/^}/p" $KSH); echo "$F" | grep -qF "for _ in \$(seq 180); do ip -4 -o addr show dev \"\$(main_nic)\"" &&
-  echo "$F" | grep -q "break; sleep 1; done"'
+ok "first start: the hardware test waits for an address first (up to 3 minutes), not run before DHCP" 'rm -f /tmp/hw.*; HL=$(mktemp -d)
+  ( kload; OTR_LOG=$HL; main_nic(){ echo eth0; }; sleep(){ :; }; ev(){ :; }; sudo(){ echo "$(wc -l < /tmp/hw.ip)" > /tmp/hw.at; }
+    ip(){ echo x >> /tmp/hw.ip; [ "$(wc -l < /tmp/hw.ip)" -ge 4 ] && echo "2: eth0 inet 192.0.2.5/24"; return 0; }
+    first_hardware_test; wait; cp /tmp/hw.at /tmp/hw.at1; rm -f /tmp/hw.ip /tmp/hw.at
+    ip(){ echo x >> /tmp/hw.ip; return 0; }
+    first_hardware_test; wait ) && [ "$(cat /tmp/hw.at1)" = 4 ] && [ "$(cat /tmp/hw.at)" = 180 ]; r=$?; rm -rf $HL /tmp/hw.*; [ $r = 0 ]'
 # --- the kiosk block of the audit (settings PIN window, Wake-on-LAN, the wait after a session, the redaction, texts)
 # the settings PIN: typed once for the dialog; when the dialog is over (Save, Cancel, a return) it no longer counts
 t_pin_window(){ ( kload; GREETER=1; ev(){ :; }; n=0

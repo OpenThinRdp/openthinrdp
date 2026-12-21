@@ -1,7 +1,7 @@
 # Tests of: the step through 0.4.4 for a very old device (install.sh of the package, update-bridge.sh), the signed security
 # notice (lib/notice.sh, the band of the sign-in screen), security=yes crossing a major update, and the line for a live
 # stick that cannot update. Sourced by run-tests.sh after the update tests: it uses their throw-away keys ($GNUPGHOME,
-# project key p@, site key s@, stranger x@), release() and gh(), and leaves the files it touches as it found them.
+# project key p@, site key s@, stranger x@), release() and notice_github_check(), and leaves the files it touches as it found them.
 cfg_unload
 NU=$OTR_LIB/update; NV=$(cat $OTR/VERSION 2>/dev/null); NT=$(mktemp -d)
 nclean(){ rm -rf "${NU:?}"/pkg-* "${NU:?}"/attempts-* "${NU:?}"/openthinrdp-update-*.tar.gz; }
@@ -12,8 +12,8 @@ nclean; rm -f /run/openthinrdp-update-offer /run/openthinrdp-notice /run/openthi
 [ -e /usr/local/bin/systemd-run ] && cp -p /usr/local/bin/systemd-run $NT/sdrun.keep
 printf '#!/bin/bash\nexit 0\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
 export OTR_UPDATE_BASE_URL=file:///tmp/otr-release
-# gh() of the update tests reads $U, which later tests use for other things: the same with this file's own variable
-gh(){ rm -f $NU/github-checked; $OTR/auto-update.sh check-github; }
+# the check of GitHub, as the update tests make it (github_check) but with this file's own variable $NU: $U is used by later tests for other things
+notice_github_check(){ rm -f $NU/github-checked; $OTR/auto-update.sh check-github; }
 # a release as release() makes it, with its own install.sh (it puts its VERSION in place, as the real one does)
 mkrel(){ local v=$1 k=$2 d=$3 s; release "$v" "$k" "$d"; s=$(mktemp -d)
   printf '#!/bin/bash\ncp VERSION /opt/openthinrdp/VERSION\n' > $s/install.sh; echo "$v" > $s/VERSION; tar -xzf "$d/openthinrdp-update-$v.tar.gz" -C $s ./CHANGELOG.md
@@ -146,22 +146,22 @@ rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_L
 # --- security=yes: installs without the question although it is a major update, on a device without a management folder
 echo 0.1.0 > $OTR/VERSION; rm -rf /tmp/otr-release /run/openthinrdp-update-offer; nclean; : > $OTR_EVENTS
 secrel(){ release "$1" p@example.invalid /tmp/otr-release "$1"; echo "security=yes" >> /tmp/otr-release/LATEST.txt; gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o /tmp/otr-release/LATEST.txt.sig /tmp/otr-release/LATEST.txt; }
-secrel 0.2.0; gh
+secrel 0.2.0; notice_github_check
 ok "security=yes in the signed LATEST.txt: a major release installs by itself on a device without a management folder, said in the events, no question" 'grep -q "^found 0.2.0 (github): install started" $NU/status &&
   [ ! -f /run/openthinrdp-update-offer ] && grep -q "0.2.0: a security update, installed without the question although it is a major update" $OTR_EVENTS'
-nclean; release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; gh
+nclean; release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; notice_github_check
 ok "without security=yes the same major release is only offered on the device" 'grep -q "asked on the device at the sign-in, major update" $NU/status && [ -f /run/openthinrdp-update-offer ]'
-nclean; rm -f /run/openthinrdp-update-offer; printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; secrel 0.2.0; gh
+nclean; rm -f /run/openthinrdp-update-offer; printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; secrel 0.2.0; notice_github_check
 ok "security=yes on a device with a management folder: a major update still waits for the manager" 'grep -q "major update (0.2.0), installed once it is released from the manager" $NU/status'
 rm -f $OTR_LIB/central-common.conf; nclean
 
 # --- C: a live stick that keeps nothing cannot update: the line for the person, from the index alone
-echo 0.1.0 > $OTR/VERSION; release 0.9.0 p@example.invalid /tmp/otr-release; mkdir -p /run/live/medium; rm -f /run/openthinrdp-live-old; gh
+echo 0.1.0 > $OTR/VERSION; release 0.9.0 p@example.invalid /tmp/otr-release; mkdir -p /run/live/medium; rm -f /run/openthinrdp-live-old; notice_github_check
 ok "live stick that keeps nothing: a newer release on GitHub is not downloaded, the old and the new version are written for the sign-in screen" 'grep -q "^SKIPPED: a live system that keeps nothing" $NU/status &&
   [ "$(cat /run/openthinrdp-live-old)" = "0.1.0 0.9.0" ] && ! ls $NU/openthinrdp-update-*.tar.gz >/dev/null 2>&1 && [ ! -d $NU/pkg-0.9.0 ]'
-rm -f /run/openthinrdp-live-old; release 0.1.0 p@example.invalid /tmp/otr-release; gh
+rm -f /run/openthinrdp-live-old; release 0.1.0 p@example.invalid /tmp/otr-release; notice_github_check
 ok "live stick: with no newer release there is no line" '[ ! -e /run/openthinrdp-live-old ]'
-release 0.9.0 x@example.invalid /tmp/otr-release; gh
+release 0.9.0 x@example.invalid /tmp/otr-release; notice_github_check
 ok "live stick: an index that does not verify gives no line either" '[ ! -e /run/openthinrdp-live-old ] && grep -q "^IGNORED: invalid signature" $NU/status'
 rm -rf /run/live /tmp/otr-release
 ok "the line for a live stick says the two versions and the Assistant, in every language" 'for l in en it de fr es nl zh; do t=$(sed -n "s/^LIVE_OLD = //p" $OTR/lang/$l.txt); [[ $t == *%s*%s* ]] &&

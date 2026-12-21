@@ -199,7 +199,7 @@ ok "aliases and separators normalized" 'echo "$P" | grep -qx "USB_MODE=disks" &&
 ok "time zone: Europe/Amsterdam and UTC accepted, a made-up zone or a path refused" 'check x "TIMEZONE=Europe/Amsterdam" && check x "TIMEZONE=UTC" && check x "TIMEZONE=" &&
   ! check x "TIMEZONE=Mars/Base" && ! check x "TIMEZONE=../../etc/passwd" && ! check x "TIMEZONE=Europe/../../etc/passwd"'
 printf 'TIMEZONE=Europe/Amsterdam\n' > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
-( set +u; eval "$(sed -n '/^ap_timezone(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_timezone )
+( set +u; eval "$(sed -n '/^ap_timezone(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | xne)"; ap_timezone )
 ok "time zone: applied to the clock, said once in the events" '[ "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/Amsterdam ] && [ "$(cat /etc/timezone)" = Europe/Amsterdam ] && grep -q "time zone: Europe/Amsterdam" $OTR_EVENTS'
 : > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
 # DNS set by hand: resolv.conf written only when it changes, by one rename (its block run on files of its own here)
@@ -214,7 +214,7 @@ rm -rf $RT; : > /etc/openthinrdp/openthinrdp.conf
 # report interval: 2 to 30 minutes, applied as a drop-in of the timer; reports spread at random (a large fleet)
 ok "REPORT_INTERVAL: 2 to 30 minutes, 5 when empty" 'check x "REPORT_INTERVAL=10" && check x "REPORT_INTERVAL=" && ! check x "REPORT_INTERVAL=1" && ! check x "REPORT_INTERVAL=31" && ! check x "REPORT_INTERVAL=x"'
 printf 'REPORT_INTERVAL=10\n' > /etc/openthinrdp/openthinrdp.conf
-( set +u; systemctl(){ :; }; eval "$(sed -n '/^ap_report_interval(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_report_interval )
+( set +u; systemctl(){ :; }; eval "$(sed -n '/^ap_report_interval(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | xne)"; ap_report_interval )
 ok "REPORT_INTERVAL: the timer of the reports every 10 minutes, a minute at random on top" 'grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf &&
   grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && grep -q "REPORT_INTERVAL=\$(cfg_num REPORT_INTERVAL 5)" $OTR/lib/report-status.sh'
 : > /etc/openthinrdp/openthinrdp.conf; rm -rf /etc/systemd/system/openthinrdp-report.timer.d
@@ -484,8 +484,8 @@ ok "a management folder set centrally is never released" 'grep -qx "MGMT_SHARE=/
 sed -i '/^MGMT_SHARE=/d' $OTR_CONF; : > $OTR_LIB/central-managed
 # --- status file: no Wi-Fi key, PIN only as (set)
 printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF
-$OTR/report.sh >/dev/null 2>&1
-ok "status written" '[ -s /run/openthinrdp-status.txt ]'
+reportrun
+ok "status written (by this run of report.sh, which ended well)" '[ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ]'
 ok "PIN hash not in the status" '! grep -q "$(printf 1234 | sha256sum | cut -c1-64)" /run/openthinrdp-status.txt && grep -qx "CFG_SETTINGS_PIN_SHA256=(set)" /run/openthinrdp-status.txt'
 sed -i '/^SETTINGS_PIN_SHA256=/d' $OTR_CONF; rm -f $OTR_PIN $OTR_PIN_SITE
 # (the names of the secret keys may appear in the events, "WIFI_PSK(hidden)": never their values)

@@ -21,19 +21,19 @@ printf 'al\033]0;x\007ice\nsecond\n' > $OTR_KRUN/kiosk.user
 ok "session: the user read as data: one line, no control characters" '[ "$(otr_session)" = "al]0;xice" ]'
 rm -f $OTR_KRUN/kiosk.user
 ok "session: a session whose user the kiosk did not say (started by the kiosk of before an update) is still one" 'otr_session >/dev/null && [ -z "$(otr_session)" ]'
-echo alice > $OTR_KRUN/kiosk.user; $OTR/report.sh >/dev/null 2>&1
+echo alice > $OTR_KRUN/kiosk.user; reportrun
 ok "report: a session open is in the status with its user, and the transport in use" 'grep -qx "SESSION=active (alice)" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: tcp" /run/openthinrdp-status.txt'
 # the names only from /etc/hosts: the DNS of the machine running the tests may know a name for any address (the one
 # of the GitHub runners answered for 10.9.8.6 once)
 mkdir -p $S/hosts-only; printf '#!/bin/bash\n[ "$1" = hosts ] && awk -v a="$2" '"'"'$1 == a {print; f = 1} END {exit !f}'"'"' /etc/hosts\n' > $S/hosts-only/getent; chmod +x $S/hosts-only/getent
-echo "10.9.8.7:3389" > $OTR_KRUN/kiosk.vm; cp /etc/hosts /tmp/hosts.otr; echo "10.9.8.7 srvrds2.example.lan srvrds2" >> /etc/hosts; PATH=$S/hosts-only:$PATH $OTR/report.sh >/dev/null 2>&1
+echo "10.9.8.7:3389" > $OTR_KRUN/kiosk.vm; cp /etc/hosts /tmp/hosts.otr; echo "10.9.8.7 srvrds2.example.lan srvrds2" >> /etc/hosts; PATH=$S/hosts-only:$PATH reportrun
 ok "report: the server of the session by its name in the DNS" 'grep -qx "SESSION_SERVER=srvrds2.example.lan" /run/openthinrdp-status.txt'
-cp /tmp/hosts.otr /etc/hosts; echo "10.9.8.6:3389" > $OTR_KRUN/kiosk.vm; PATH=$S/hosts-only:$PATH $OTR/report.sh >/dev/null 2>&1
+cp /tmp/hosts.otr /etc/hosts; echo "10.9.8.6:3389" > $OTR_KRUN/kiosk.vm; PATH=$S/hosts-only:$PATH reportrun
 ok "report: the server of the session by its address when the DNS has no name for it" 'grep -qx "SESSION_SERVER=10.9.8.6" /run/openthinrdp-status.txt'
-printf '%s\n' '$(touch /tmp/otr-pwnv):3389' > $OTR_KRUN/kiosk.vm; $OTR/report.sh >/dev/null 2>&1
+printf '%s\n' '$(touch /tmp/otr-pwnv):3389' > $OTR_KRUN/kiosk.vm; reportrun
 ok "report: a server file that is not an address gives no line and runs nothing" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && [ ! -e /tmp/otr-pwnv ]'
 rm -f $OTR_KRUN/kiosk.vm /tmp/hosts.otr
-sess_off; $OTR/report.sh >/dev/null 2>&1
+sess_off; reportrun
 ok "report: no session, SESSION=none" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && grep -qx "SESSION=none" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: no session" /run/openthinrdp-status.txt'
 ok "session: one check for the report and the schedule, nothing looks for /u: on the command line of FreeRDP any more" 'grep -qF "SU=\$(otr_session) && INS=1" $OTR/report.sh &&
   grep -qxF "in_session(){ otr_session >/dev/null; }" $S/schedule.sh && ! grep -rnE "\^/u:|#\^/u:#" $OTR --include=*.sh'
@@ -107,7 +107,7 @@ ok "jobs: copied from the folder only signed as the settings, removed with the f
 ok "UPDATE_HOURS: from-to hours or empty" 'printf "UPDATE_HOURS=2-5\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_HOURS=2-5" && printf "UPDATE_HOURS=02:00\n" > "$T" && ! $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
 ok "UPDATE_HOURS: outside the hours a managed device keeps the update downloaded for later; an update job installs at once" 'grep -q "installs between \$a:00 and \$b:00 (UPDATE_HOURS)" $OTR/auto-update.sh &&
   grep -q "find /run/openthinrdp-update-now -mmin -60" $OTR/auto-update.sh'
-$OTR/report.sh >/dev/null 2>&1
+reportrun
 ok "report: what a Dell does when the power comes back (FW_AC_RECOVERY), read through dell-wmi-sysman, the module loaded only on a Dell" '( D=$(mktemp -d); mkdir -p $D/dmi; M=$D/mod; L=$(sed -n "/^  F=\/sys\/class\/firmware-attributes/,/FW_AC_RECOVERY=/p" $OTR/lib/report-status.sh | sed "s#/sys/class/firmware-attributes/dell-wmi-sysman/attributes#$D/attr#; s#/sys/class/dmi/id/sys_vendor#$D/dmi/vendor#"); [ -n "$L" ] || exit 1
   modprobe(){ echo "$*" >> $M; }; echo "Dell Inc." > $D/dmi/vendor; [ -z "$(eval "$L")" ] && [ "$(cat $M)" = "-q dell-wmi-sysman" ] || exit 1
   mkdir -p $D/attr/AcPwrRcvry; echo Off > $D/attr/AcPwrRcvry/current_value; rm -f $M; [ "$(eval "$L")" = FW_AC_RECOVERY=Off ] && [ ! -e $M ] || exit 1

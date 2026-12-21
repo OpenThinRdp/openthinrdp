@@ -39,17 +39,17 @@ $OTR/branding.sh splash-now; rm -f /tmp/systemd-run.args; $OTR/branding.sh splas
 ok "the image's own picture and colors again, initramfs rebuilt once, then in line" 'cmp -s $OTR/branding/splash.png $TH/logo.png &&
   grep -q "^Window.SetBackgroundTopColor(0.106, 0.153, 0.200);" $TH/openthinrdp.script && [ "$(wc -l < /tmp/initramfs.runs)" = 1 ] && grep -q "boot splash: the image.s own again" $OTR_EVENTS &&
   [ ! -f /tmp/systemd-run.args ]'
-sed -i '/^BG_/d' $OTR_CONF; rm -rf /boot/grub /etc/default/grub /usr/local/bin/systemd-run /usr/local/bin/update-initramfs
+sed -i '/^BG_/d' $OTR_CONF; rm -rf /boot/grub /etc/default/grub /usr/local/bin/systemd-run /usr/local/bin/update-initramfs $TH /tmp/prev-logo.png /tmp/systemd-run.args /tmp/initramfs.runs
 rm -rf $M/config/branding/$H $M/config/branding/*.png; $OTR/branding.sh sync $M
 ok "removed from the folder: back to the image's own" '[ ! -f $B/logo.png ] && [ ! -f $B/splash.png ] && [ "$(otr_logo)" = "$(cfg LOGO)" ] && grep -q "logo removed from the management folder" $OTR_EVENTS'
-$OTR/report.sh >/dev/null 2>&1
+reportrun
 ok "the status says where they come from" 'grep -qx "BRANDING=logo=image splash=image" /run/openthinrdp-status.txt'
 
 # --- signed software updates: throw-away keys, a "release" in local files
 export GNUPGHOME=$(mktemp -d)
-gpg -q --batch --passphrase '' --quick-gen-key "project <p@example.invalid>" ed25519 sign never 2>/dev/null
-gpg -q --batch --passphrase '' --quick-gen-key "site <s@example.invalid>" ed25519 sign never 2>/dev/null
-gpg -q --batch --passphrase '' --quick-gen-key "stranger <x@example.invalid>" ed25519 sign never 2>/dev/null
+gpg -q --batch --passphrase '' --quick-gen-key "project <p@example.invalid>" ed25519 sign never
+gpg -q --batch --passphrase '' --quick-gen-key "site <s@example.invalid>" ed25519 sign never
+gpg -q --batch --passphrase '' --quick-gen-key "stranger <x@example.invalid>" ed25519 sign never
 mkdir -p $OTR/keys; gpg -q --armor --export p@example.invalid > $OTR/keys/openthinrdp-release.asc
 # the post-quantum key of the project in the image is not one of these: away, the tests put their own when they need it
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem
@@ -62,35 +62,38 @@ release(){ local v=$1 k=$2 d=$3 s; s=$(mktemp -d); rm -rf "$d"; mkdir -p "$d"
   tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
   printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" "$(sha256sum < "$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" > "$d/LATEST.txt"
   [ -n "${4:-}" ] && echo "major=$4" >> "$d/LATEST.txt"
-  gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"; }
-U=$OTR_LIB/update; gh(){ rm -f $U/github-checked; $OTR/auto-update.sh check-github; }
+  gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"
+  # the signature is really there and is the one of the key asked for: the tests of a wrong key rest on it (REL_OK)
+  REL_OK=0; [ -s "$d/LATEST.txt.sig" ] && gpg --batch --status-fd 1 --verify "$d/LATEST.txt.sig" "$d/LATEST.txt" 2>/dev/null | grep -q "GOODSIG .* <$k>" && REL_OK=1
+  [ $REL_OK = 1 ] || echo "ERROR: release $v: no good signature of $k was made" >&2; }
+U=$OTR_LIB/update; github_check(){ rm -f $U/github-checked; $OTR/auto-update.sh check-github; }
 # the unit of the install: a stand-in for systemd-run (no systemd in the container), refusing while /tmp/sdrun.fail is there
 printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\nls /var/lib/openthinrdp/update/attempts-* >/dev/null 2>&1 && echo counted >> /tmp/sdrun.att\n[ ! -f /tmp/sdrun.fail ]\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
-release 0.2.0 x@example.invalid /tmp/otr-release; gh
-ok "github: a release signed by another key is ignored" 'grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.0 ]'
-release 0.2.0 s@example.invalid /tmp/otr-release; gh
-ok "github: the site key is not enough" 'grep -q "^IGNORED: invalid signature" $U/status'
-release 0.0.9 p@example.invalid /tmp/otr-release; gh
+release 0.2.0 x@example.invalid /tmp/otr-release; github_check
+ok "github: a release signed by another key is ignored" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.0 ]'
+release 0.2.0 s@example.invalid /tmp/otr-release; github_check
+ok "github: the site key is not enough" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status'
+release 0.0.9 p@example.invalid /tmp/otr-release; github_check
 ok "github: older than the image (no update installed yet) is ignored" 'grep -q "older: ignored" $U/status'
 # no management folder (no central settings): a normal update installs by itself, as on the devices of a folder;
 # a major one is asked on the device, with its changes
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/cc.keep
-release 0.2.0 p@example.invalid /tmp/otr-release; gh
+release 0.2.0 p@example.invalid /tmp/otr-release; github_check
 ok "no management folder: a normal release installs by itself, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-update-offer ]'
 rm -rf $U/pkg-* $U/attempts-*
-release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; gh
+release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; github_check
 ok "no management folder: a major release is offered on the device, not installed (downloaded, not unpacked)" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in, major update$" $U/status &&
   [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 0.2.0" ] && [ -f $U/openthinrdp-update-0.2.0.tar.gz ] && [ ! -d $U/pkg-0.2.0 ] && [ ! -f $U/attempts-0.2.0 ] &&
   [ ! -e /run/openthinrdp-update-checked ]'
 ok "no management folder: the changes since the installed version, as plain text" 'grep -qx -- "- New in 0.2.0" /run/openthinrdp-update-notes && grep -q between /run/openthinrdp-update-notes &&
   ! grep -q "the image" /run/openthinrdp-update-notes && ! grep -q "\*\*" /run/openthinrdp-update-notes'
-touch -d "-11 min" /run/openthinrdp-update-offer; gh
+touch -d "-11 min" /run/openthinrdp-update-offer; github_check
 ok "no management folder: nobody answering on the device never installs it by itself" 'grep -q "asked on the device at the sign-in" $U/status && [ ! -f $U/attempts-0.2.0 ]'
 touch $OTR_KRUN/openthinrdp-update-declined; $OTR/auto-update.sh check-github
 ok "no management folder: not now on the device, kept until the next start" 'grep -q "^kept 0.1.0 by choice on the device" $U/status && [ ! -f $U/attempts-0.2.0 ] && [ ! -f /run/openthinrdp-update-offer ]'
-rm -f $OTR_KRUN/openthinrdp-update-declined; echo 0.1.9 > $OTR_KRUN/openthinrdp-update-accepted; gh
+rm -f $OTR_KRUN/openthinrdp-update-declined; echo 0.1.9 > $OTR_KRUN/openthinrdp-update-accepted; github_check
 ok "no management folder: a yes for another version is not one for this" 'grep -q "asked on the device" $U/status && [ ! -f $U/attempts-0.2.0 ]'
-rm -f $U/attempts-0.2.0; echo 0.2.0 > $OTR_KRUN/openthinrdp-update-accepted; gh
+rm -f $U/attempts-0.2.0; echo 0.2.0 > $OTR_KRUN/openthinrdp-update-accepted; github_check
 ok "github: a release signed by the project key is taken" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ]'
 echo x > $U/status; $OTR/auto-update.sh check-github
 ok "github: asked again only after 3 hours" '[ "$(cat $U/status)" = x ]'
@@ -100,16 +103,16 @@ ok "github: a check older than 3 hours asks again" '[ "$(cat $U/status)" != x ]'
 # sees the beta; a release newer than the beta wins
 rm -rf $U/pkg-* $U/attempts-*; release 0.2.0 p@example.invalid /tmp/otr-release; release 0.2.1 p@example.invalid /tmp/otr-beta
 export OTR_UPDATE_BETA_URL=file:///tmp/otr-beta
-gh
+github_check
 ok "beta channel: a device on stable never sees the beta" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ ! -d $U/pkg-0.2.1 ]'
-rm -rf $U/pkg-* $U/attempts-*; echo UPDATE_CHANNEL=beta >> $OTR_CONF; gh
+rm -rf $U/pkg-* $U/attempts-*; echo UPDATE_CHANNEL=beta >> $OTR_CONF; github_check
 ok "beta channel: a device on beta takes the newer beta, its package from the beta" 'grep -q "^found 0.2.1 (github, beta): install started" $U/status && [ -f $U/pkg-0.2.1/install.sh ]'
-rm -rf $U/pkg-* $U/attempts-*; release 0.2.2 p@example.invalid /tmp/otr-release; gh
+rm -rf $U/pkg-* $U/attempts-*; release 0.2.2 p@example.invalid /tmp/otr-release; github_check
 ok "beta channel: a release newer than the beta wins" 'grep -q "^found 0.2.2 (github): install started" $U/status'
-rm -rf $U/pkg-* $U/attempts-*; release 0.2.3 x@example.invalid /tmp/otr-beta; gh
-ok "beta channel: a beta signed by another key is refused as any release" 'grep -q "IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.3 ]'
+rm -rf $U/pkg-* $U/attempts-*; release 0.2.3 x@example.invalid /tmp/otr-beta; github_check
+ok "beta channel: a beta signed by another key is refused as any release" '[ "$REL_OK" = 1 ] && grep -q "IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.3 ]'
 sed -i '/^UPDATE_CHANNEL=/d' $OTR_CONF; unset OTR_UPDATE_BETA_URL; rm -rf /tmp/otr-beta $U/pkg-* $U/attempts-*; release 0.2.0 p@example.invalid /tmp/otr-release
-rm -rf /tmp/otr-release; gh
+rm -rf /tmp/otr-release; github_check
 ok "github: not reachable is retried at the next run" 'grep -q "not reachable" $U/status && [ ! -f $U/github-checked ]'
 rm -rf $U/pkg-* $U/attempts-* $OTR_KRUN/openthinrdp-update-accepted /run/openthinrdp-update-offer
 # from here a managed device: central settings from the management folder, no question on the device
@@ -133,7 +136,7 @@ ok "share: a release copied by the manager (project key) is accepted" 'grep -q "
 # UPDATE_KEY=site: the manager re-signs the releases with the site key, the project key alone is not enough
 rm -rf $U/pkg-* $U/attempts-*; printf 'UPDATE_KEY=site\n' >> $OTR_CONF
 release 0.3.2 p@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
-ok "share, UPDATE_KEY=site: a package signed by the project key only is ignored" 'grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.3.2 ]'
+ok "share, UPDATE_KEY=site: a package signed by the project key only is ignored" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.3.2 ]'
 release 0.3.2 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share, UPDATE_KEY=site: the same release re-signed with the site key is taken" 'grep -q "^found 0.3.2 (share)" $U/status'
 rm -rf $U/pkg-* $U/attempts-*; mv /etc/openthinrdp/update-key.asc /tmp/site-key.asc
@@ -149,7 +152,7 @@ ok "site-key.sh: a secret key or anything else is refused, the key in place stay
 $OTR/site-key.sh install < /tmp/s-pub.asc >/dev/null; rm -f /tmp/x-pub.asc /tmp/x-sec.asc /tmp/s-pub.asc
 ok "UPDATE_KEY site or any" '$OTR/save-config.sh "$T" --print >/dev/null 2>&1; printf "UPDATE_KEY=Sito\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=site" &&
   printf "UPDATE_KEY=garbage\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=any"'
-ok "UPDATE_FROM share needs a management folder, an account in the credentials file does not replace it" 'CF=$(. $OTR/lib/secrets.sh; secret_path smb.cred); [ -f "$CF" ] && mv "$CF" "$CF.k"; ! check x "$(printf "UPDATE_FROM=share
+ok "UPDATE_FROM share needs a management folder (with no credentials file: the account case is in settings-tests)" 'CF=$(. $OTR/lib/secrets.sh; secret_path smb.cred); [ -f "$CF" ] && mv "$CF" "$CF.k"; ! check x "$(printf "UPDATE_FROM=share
 MGMT_SHARE=
 ")"; r=$?; [ -f "$CF.k" ] && mv "$CF.k" "$CF"; [ $r = 0 ]'
 # UPDATE_TO: one version, also an older one (pilot groups, going back)
@@ -171,11 +174,11 @@ to 0.1.5; $OTR/auto-update.sh check /tmp/share
 ok "UPDATE_TO below the first version that knows it: refused" 'grep -q "^IGNORED: UPDATE_TO=0.1.5, going back is possible to 0.2.0 or later" $U/status'
 export OTR_UPDATE_TAG_URL=file:///tmp/otr-tags/v%s
 release 0.3.1 p@example.invalid /tmp/otr-tags/v0.3.1; release 0.4.0 p@example.invalid /tmp/otr-release
-to ""; gh; rm -rf $U/pkg-* $U/attempts-*
+to ""; github_check; rm -rf $U/pkg-* $U/attempts-*
 to 0.3.1; $OTR/auto-update.sh check-github
 ok "github: a changed UPDATE_TO is asked at once, the release v<version> is taken" 'grep -q "^found 0.3.1 (github, UPDATE_TO=0.3.1): going back from 0.3.3" $U/status && [ -f $U/pkg-0.3.1/install.sh ]'
-release 0.3.1 s@example.invalid /tmp/otr-tags/v0.3.1; to 0.3.1; gh
-ok "github: the release of one version needs the project signature too" 'grep -q "^IGNORED: invalid signature" $U/status'
+release 0.3.1 s@example.invalid /tmp/otr-tags/v0.3.1; to 0.3.1; github_check
+ok "github: the release of one version needs the project signature too" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status'
 unset OTR_UPDATE_TAG_URL; rm -rf /tmp/otr-tags /tmp/r
 # going back puts back the .deb of that version (install.sh alone installs only newer ones)
 dummy(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: all\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" > $d/DEBIAN/control; dpkg-deb -b $d "$2" >/dev/null; }
@@ -267,17 +270,17 @@ ok "share, UPDATE_KEY=any: OpenPGP of the site with the ML-DSA of the project (t
 pqclean; pqs $PQ/site.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
 ok "share, UPDATE_KEY=any: OpenPGP and ML-DSA of the same signer (the site): taken" 'grep -q "^found 0.6.4 (share)" $U/status'
 # GitHub: the project post-quantum key in the image
-pqclean; release 0.7.0 p@example.invalid /tmp/otr-release; pqs $PQ/site.key /tmp/otr-release/LATEST.txt; gh
+pqclean; release 0.7.0 p@example.invalid /tmp/otr-release; pqs $PQ/site.key /tmp/otr-release/LATEST.txt; github_check
 ok "github: a .mldsa of the site key is not the project one: refused" 'grep -q "^IGNORED: LATEST.txt (github): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -e $OTR_LIB/pq-required.github ]'
-pqclean; pqs $PQ/project.key /tmp/otr-release/LATEST.txt; gh
+pqclean; pqs $PQ/project.key /tmp/otr-release/LATEST.txt; github_check
 ok "github: a good .mldsa of the project key taken, required from now on" 'grep -q "^found 0.7.0 (github)" $U/status && [ -f $OTR_LIB/pq-required.github ]'
-$OTR/report.sh >/dev/null 2>&1
+reportrun
 ok "the status file: the post-quantum keys, where a post-quantum signature is required, SIGN_PQ" 'grep -qx "SITE_KEY_PQ=$(pq_fingerprint $PQ/site.pem)" /run/openthinrdp-status.txt &&
   grep -qx "PROJECT_KEY_PQ=$(pq_fingerprint $PQ/project.pem)" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=github share" /run/openthinrdp-status.txt &&
   grep -qx "CFG_SIGN_PQ=auto" /run/openthinrdp-status.txt'
-rm -f $OTR_PQ_PROJECT $OTR_PQ_SITE; pqclean; release 0.7.1 p@example.invalid /tmp/otr-release; gh
+rm -f $OTR_PQ_PROJECT $OTR_PQ_SITE; pqclean; release 0.7.1 p@example.invalid /tmp/otr-release; github_check
 ok "a device whose post-quantum keys are gone works on OpenPGP alone again (nothing to check with)" 'grep -q "^found 0.7.1 (github)" $U/status'
-rm -f $OTR_LIB/pq-required.*; pqclean; rm -rf /tmp/otr-release /tmp/r; $OTR/report.sh >/dev/null 2>&1
+rm -f $OTR_LIB/pq-required.*; pqclean; rm -rf /tmp/otr-release /tmp/r; reportrun
 ok "the status file without post-quantum keys: none" 'grep -qx "SITE_KEY_PQ=none" /run/openthinrdp-status.txt && grep -qx "PROJECT_KEY_PQ=none" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=" /run/openthinrdp-status.txt'
 # the user of the device asked before the remote screen (REMOTE_CONSENT=ask): no yes = nothing starts
 ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" &&
@@ -290,7 +293,7 @@ for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "gre
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
 ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=off"'
-eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ "\$(cat "\$m" 2>\/dev\/null)" = "\$t" \]/p' $OTR/lib/report-trust.sh | sed 's/^    //')"
+eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ "\$(cat "\$m" 2>\/dev\/null)" = "\$t" \]/p' $OTR/lib/report-trust.sh | sed 's/^    //' | xne)"
 printf 'TITLE=signed\n' > /tmp/sc.conf; gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o /tmp/sc.conf.sig /tmp/sc.conf
 ok "signed configuration: a file signed with the site key taken, a changed one or one without signature not" 'SIGNED=1; signed_ok /tmp/sc.conf &&
   { echo "TITLE=evil" >> /tmp/sc.conf; ! signed_ok /tmp/sc.conf; } && { rm -f /tmp/sc.conf.sig; ! signed_ok /tmp/sc.conf; } && { SIGNED=0; signed_ok /tmp/sc.conf; }'

@@ -25,6 +25,12 @@ mkdir -p /etc/openthinrdp /var/lib/openthinrdp /var/log/openthinrdp; touch /var/
 id kiosk >/dev/null 2>&1 || useradd -M kiosk; otr_krun
 PASS=0; FAIL=0
 ok(){ if eval "$2"; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1"; fi; }
+# report.sh with a new status file: the old one is removed first, so what the checks read was written by THIS run; REPORT_RC is
+# the status of report.sh (an error is said, and the tests that read the file then find it missing or incomplete)
+# xne: code cut out of a script of the system to be evaluated (eval "$(sed -n ... | xne)"): nothing cut out is an error said, not an
+# empty eval that tests nothing; the code goes on unchanged
+xne(){ local t; t=$(cat); [ -n "$t" ] || { echo "ERROR: nothing was cut out of the code under test" >&2; echo "false"; return 0; }; printf "%s\n" "$t"; }
+reportrun(){ rm -f /run/openthinrdp-status.txt; $OTR/report.sh >/dev/null 2>&1; REPORT_RC=$?; [ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ] || echo "ERROR: report.sh ended with $REPORT_RC or wrote no status file" >&2; }
 T=$(mktemp)
 # kiosk.sh sourced in a subshell: its functions and its state as the kiosk has them, nothing run (main runs only when
 # the file itself is run), without set -u as the kiosk runs. The functions a test replaces are defined after it
