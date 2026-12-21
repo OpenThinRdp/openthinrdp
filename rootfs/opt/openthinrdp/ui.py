@@ -1350,7 +1350,7 @@ def run_bt():
         if not row: return
         busy(True); say(t('scanning') if what == 'pair' else '', 'result-busy')
         def run():
-            r = call([what, row.mac], PIN + '\n')
+            r = call([what, row.mac], input=PIN + '\n')
             def done():
                 if r is not None and r.returncode == 0: scan(); say(t('ok'), 'result-ok')
                 else: busy(False); say(t('fail'), 'result-err')

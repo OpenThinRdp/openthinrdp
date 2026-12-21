@@ -193,7 +193,7 @@ sign_in_loop(){
             --info="$HOSTN${IPNOW:+  ·  $IPNOW}" --note="$NOTE" --user="${NEXTU:-$DEF}" \
             --web="$WEBL" --t-user="$L_USER" --t-password="$PWL" "${SIGNOPT[@]}" \
             --t-signin="$L_SIGNIN" --t-shutdown="$L_SHUTDOWN" --t-restart="$L_RESTART" --t-settings="$L_SETTINGS" \
-            --t-diag="$L_DIAG" --t-power="$L_POWER" --t-show="$L_WP_SHOW" --t-baduser="$L_SIGNIN_BAD_USER" --t-hosterror="$L_SIGNIN_HOST_ERROR" --hosts="$(conn_hosts)" --host="$CONN" \
+            --t-diag="$L_DIAG" --t-power="$L_POWER" --t-baduser="$L_SIGNIN_BAD_USER" --t-hosterror="$L_SIGNIN_HOST_ERROR" --t-show="$L_WP_SHOW" --hosts="$(conn_hosts)" --host="$CONN" \
             --t-screens="$(screens_offered && printf '%s' "$L_SCREENS")" \
             --t-net="$L_NET_CABLE|$L_F_WIFI|$L_NET_NONE|$L_NET_NOIP")
       rc=$?
