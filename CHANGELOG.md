@@ -12,6 +12,9 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   of root; the dialog asks root to check what is typed (`settings-pin.sh`, with the lockout of five wrong PINs). The plain
   SHA-256 of the oldest settings is no longer taken on a save; one already on a device is replaced by the salted form the
   first time the right PIN is typed.
+- **The microphone of a USB headset is the one recorded** (#291, reported by @arnlav-dev with a Jabra SPEAK 510 on a
+  ThinkCentre M900). Speaker and microphone had the same priority, and WirePlumber counts a speaker among the microphones
+  too: when the speaker came up first, the session recorded what it played instead of the voice.
 - **A failed copy ends an update with an error.** The files of a package were copied unchecked and `VERSION` written
   after them: a full or read-only disk still recorded the release as installed. `VERSION` is now the last file written.
 - **Wi-Fi names and passphrases are measured in bytes** (32, and 8 to 63), not characters: 17 accented letters passed as

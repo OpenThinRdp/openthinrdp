@@ -380,7 +380,8 @@ ok "power: the kiosk switches off and restarts through sudo (no polkit in the im
   grep -qF ", /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot" /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "systemctl( \*|\$|,)" /src/rootfs/etc/sudoers.d/openthinrdp &&
   grep -q "|| ev \"\$act refused" $KSH'
 ok "kiosk: USB sound first in WirePlumber, the old fixed card gone from the devices; a webcam plugged in during the session reopens it, said first" 'W=/src/rootfs/etc/wireplumber/wireplumber.conf.d/91-openthinrdp-usb-first.conf; grep -q "node.name = \"~alsa_output.usb-" $W &&
-  grep -q "node.name = \"~alsa_input.usb-" $W && grep -q "priority.session = 3000" $W && [ ! -e /src/rootfs/etc/alsa/conf.d/60-openthinrdp-card.conf ] &&
+  grep -q "node.name = \"~alsa_input.usb-" $W && [ "$(grep -A9 "alsa_input.usb-" $W | grep -oE "priority.session = [0-9]+")" = "priority.session = 4000" ] &&
+  [ "$(grep -A9 "alsa_output.usb-" $W | grep -oE "priority.session = [0-9]+" | head -1)" = "priority.session = 3000" ] && [ ! -e /src/rootfs/etc/alsa/conf.d/60-openthinrdp-card.conf ] &&
   grep -q "^rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf" /src/management/publish/install.sh && grep -q "usb_cam_sigv a" $OTR/lib/kiosk-session.sh &&
   grep -q "toast --timeout=8 --text=\"\$L_CAM_RECONNECT\"" $OTR/lib/kiosk-session.sh && for l in /src/translations/*.txt; do grep -q "^CAM_RECONNECT = " $l || exit 1; done'
 ok "remote screen: a blue frame on every screen while it is on, clicks going through; the notice can be hidden, the frame stays; both again after X restarts" 'grep -q "f = Gtk.Window(type=Gtk.WindowType.POPUP)" $OTR/ui.py &&
