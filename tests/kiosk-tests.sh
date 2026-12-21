@@ -187,10 +187,10 @@ ok "first start: every language has the texts of the screen; ui.py has it, the f
   echo "missing $k in $l"; done; done | grep -q missing; [ $? = 1 ] && grep -q "^if MODE == .region.:" $OTR/ui.py && grep -q "subprocess.run(\[.setxkbmap., k\]" $OTR/ui.py &&
   python3 -m py_compile $OTR/ui.py'
 cp /tmp/conf.rq $OTR_CONF; cp /tmp/site.rq $OTR_SITE
-ok "code 1 before the desktop on a known VM waits for the VM and signs in again, before the rules of an open session, at most 3 times" 'S=$(sed -n "/^session(){/,/^}/p" $KSH); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check && shell_known && [ \"\$d\" -ge 20 ] && [ \"\$d\" -lt 300 ] && [ \$noshell -lt 3 ]; then" | cut -d: -f1); b=$(echo "$S" | grep -nF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" | cut -d: -f1); [ -n "$a" ] &&
-  [ -n "$b" ] && [ "$a" -lt "$b" ] && echo "$S" | sed -n "$a,$((a+5))p" | grep -q "vm_wait && { att=\$((att-1)); continue; }" &&
+ok "code 1 before the desktop on a known VM waits for the VM and signs in again, before the rules of an open session, at most 3 times" 'S=$(sesstxt); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check && shell_known && [ \"\$d\" -ge 20 ] && [ \"\$d\" -lt 300 ] && [ \$noshell -lt 3 ]; then" | cut -d: -f1); b=$(echo "$S" | grep -nF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" | cut -d: -f1); [ -n "$a" ] &&
+  [ -n "$b" ] && [ "$a" -lt "$b" ] && echo "$S" | sed -n "$a,$((a+5))p" | grep -q "vm_wait && { att=\$((att-1)); return 10; }" &&
   echo "$S" | grep -qF "rm -f \"\$OTR_KRUN/kiosk.vm\" \"\$OTR_KRUN/kiosk.quality\" \"\$OTR_KRUN/kiosk.desktop\" \"\$OTR_KRUN/kiosk.shell\""'
-ok "a desktop that was ready ends the wait for the VM: a drop after it reconnects at once, never as a VM not ready" 'S=$(sed -n "/^session(){/,/^}/p" $KSH); r=$(echo "$S" | grep -nxF "    shell_check && { vmwait=0; vmfails=0; }" | cut -d: -f1); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check" | cut -d: -f1); [ -n "$r" ] &&
+ok "a desktop that was ready ends the wait for the VM: a drop after it reconnects at once, never as a VM not ready" 'S=$(sesstxt); r=$(echo "$S" | grep -nxF "  shell_check && { vmwait=0; vmfails=0; }" | cut -d: -f1); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check" | cut -d: -f1); [ -n "$r" ] &&
   [ -n "$a" ] && [ "$r" -lt "$a" ]'
 
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/secrets.sh'
@@ -365,8 +365,8 @@ ok "kiosk: no systemctl is-active on the collected update unit (journal noise ev
 # child of connect, here a sleep named xfreerdp3), the mark left for session, which goes back to the sign-in (5)
 CX=$(mktemp -d); cp /bin/sleep $CX/xfreerdp3
 ok "kiosk: Cancel on the connecting screen kills the attempt and goes back to the sign-in" '( kload; rm -f $OTR_KRUN/kiosk.cancel; ui(){ cat > /dev/null; return 30; }; ( $CX/xfreerdp3 30; true ) & xp=$!; command sleep 0.3; t=$EPOCHSECONDS; echo 10 | session_screen; wait $xp; [ $(( EPOCHSECONDS - t )) -lt 5 ] &&
-  [ -f $OTR_KRUN/kiosk.cancel ] ); r=$?; rm -f $OTR_KRUN/kiosk.cancel; [ $r = 0 ] && sed -n "/^session(){/,/^}/p" $KSH | grep -qF "if [ -f \"\$OTR_KRUN/kiosk.cancel\" ]; then rm -f" &&
-  sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qF "[ \$res -eq 5 ] && break"'
+  [ -f $OTR_KRUN/kiosk.cancel ] ); r=$?; rm -f $OTR_KRUN/kiosk.cancel; [ $r = 0 ] && sesstxt | grep -qF "if [ -f \"\$OTR_KRUN/kiosk.cancel\" ]; then rm -f" &&
+  signtxt | grep -qF "[ \$res -eq 5 ] && break"'
 ok "kiosk: without the screens of ui.py the attempt runs without one, nothing is cancelled" '( kload; rm -f $OTR_KRUN/kiosk.cancel; GREETER=0; ( $CX/xfreerdp3 2; true ) & xp=$!; echo 10 | session_screen; wait $xp; [ ! -f $OTR_KRUN/kiosk.cancel ] )'
 rm -rf $CX
 # ui: GREETER=0 starts nothing, gives UI_NONE (125) and keeps the message for the emergency form; ui.py failing is
@@ -396,11 +396,11 @@ ok "kiosk: the FreeRDP lines reach kiosk.log while the session runs (line by lin
   [ "$(cat /tmp/frdp.stdbuf)" = "-oL xfreerdp3 /args-from:fd:3" ] &&
   { { echo early; sleep 2; echo late; } | stdbuf -oL tr x y > /tmp/lb.on & { echo early; sleep 2; echo late; } | tr x y > /tmp/lb.off & sleep 1; [ "$(cat /tmp/lb.on)" = early ] &&
   [ ! -s /tmp/lb.off ]; }; r=$?; wait; [ $r = 0 ]'
-ok "kiosk: an empty user is the default one read again, else the name is asked" 'L=$(sed -n "/^sign_in_loop(){/,/^}/p" $KSH); echo "$L" | grep -qxF "    [ -z \"\$P\" ] && continue" &&
-  echo "$L" | grep -qxF "    [ -z \"\$U\" ] && cfgv U DEFAULT_USER" && echo "$L" | grep -q "L_E_NOUSER"'
+ok "kiosk: an empty user is the default one read again, else the name is asked" 'L=$(signtxt); echo "$L" | grep -qxF "  [ -z \"\$P\" ] && return 1" &&
+  echo "$L" | grep -qxF "  [ -z \"\$U\" ] && cfgv U DEFAULT_USER" && echo "$L" | grep -q "L_E_NOUSER"'
 # what the sign-in screen gives back ("user|password|", the yad form too) and the password remembered (user TAB password):
 # a password with | in it, or ending with one, is kept whole (the remembered one must not lose a | at its end)
-ok "kiosk: user and password from the sign-in screen and from the password remembered, | in the password kept" 'L=$(sed -n "/^sign_in_loop(){/,/^}/p" $KSH); s=$(echo "$L" | grep -xF "    U=\${OUT%%|*}; P=\${OUT#*|}; P=\${P%|}"); a=$(echo "$L" | grep -F "OUT=\"\${AUTOL%%\$'"'"'\t'"'"'*}|\${AUTOL#*\$'"'"'\t'"'"'}|\"; rc=10"); [ -n "$s" ] &&
+ok "kiosk: user and password from the sign-in screen and from the password remembered, | in the password kept" 'L=$(signtxt); s=$(echo "$L" | grep -xF "  U=\${OUT%%|*}; P=\${OUT#*|}; P=\${P%|}"); a=$(echo "$L" | grep -F "OUT=\"\${AUTOL%%\$'"'"'\t'"'"'*}|\${AUTOL#*\$'"'"'\t'"'"'}|\"; rc=10"); [ -n "$s" ] &&
   [ -n "$a" ] && ( ev(){ :; }; OUT="anna|pa|ss|"; eval "$s"; [ "$U/$P" = "anna/pa|ss" ] && AUTOL=$(printf "bruno\tpw|"); eval "${a%%; ev *}"; eval "$s"; [ "$U/$P" = "bruno/pw|" ] &&
   OUT="|x|"; eval "$s"; [ "$U/$P" = "/x" ] )'
 # setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
@@ -488,7 +488,7 @@ t_pin_window(){ ( kload; GREETER=1; ev(){ :; }; n=0
   settings_page(){ n=$((n + 1)); [ $n = 1 ] && return 100; return 0; }
   settings_dialog; [ "$n" = 2 ] && [ "$PIN_UNTIL" = 0 ] && [ -z "$PIN_TYPED" ] ); }
 ok "settings dialog: the PIN window ends with the dialog, the Wi-Fi and Bluetooth round trip draws the page again by a loop" 't_pin_window &&
-  grep -q "13) PIN_UNTIL=" $KSH && grep -q "14) PIN_UNTIL=" $KSH && ! grep -q "settings_dialog; return" $KSH'
+  grep -q "13) PIN_UNTIL=" $KSH && grep -q "14) PIN_UNTIL=" $KSH && ! grep -q "wifi_page; settings_dialog" $KSH'
 # Wake-on-LAN: a MAC address checked before the packet, a name with a slash has none learnt
 t_wake_mac(){ ( kload; mkdir -p $OTR_LIB/wake; cp $OTR_CONF /tmp/wm.conf; echo aa:bb:cc:dd:ee:01 > $OTR_LIB/wake/pc2
   printf 'BROKER=pc1.example.test\nWAKE_MAC=zz\n' > $OTR_CONF; a=$(wake_mac pc1.example.test)

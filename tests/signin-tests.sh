@@ -185,7 +185,7 @@ ok "kiosk: a sign-in with the password is the one of before (no smart card, NTLM
   grep -qx "/p:secret" /tmp/frdp.pw && grep -qx "/auth-pkg-list:n" /tmp/frdp.pw && [ "$(cat /tmp/frdp.pwenv)" = "||" ]'
 ok "kiosk: the credential of a PIN or a badge is never remembered as a password and leaves the memory with the session" 'grep -qF "[ -n \"\$SIGNIN_KIND\" ] || remember_ok" $KSH &&
   grep -qF "[ -n \"\$SIGNIN_KIND\" ] && { P=\"\"; SIGNIN_KIND=\"\"; SIGNIN_ID=\"\"; }" $KSH && grep -qF "[ \"\$k\" = on ] && [ -z \"\$SIGNIN_UI\" ] && AUTOL=" $KSH'
-ok "kiosk: a session left for a badge or for nobody at the device goes back to the sign-in with no message (5)" 'grep -qF "signin_leave_check \"\$fp\" && continue" $KSH && grep -A6 "kiosk.signinleft\" \]; then" $KSH | grep -q "return 5"'
+ok "kiosk: a session left for a badge or for nobody at the device goes back to the sign-in with no message (5)" 'grep -qF "signin_leave_check \"\$fp\" && continue" $KSH && grep -A6 "kiosk.signinleft\" \]; then" $KSH | grep -q "return 25"'
 # the leaving: a badge shown during the session, the minutes without input
 (
   kload; SIGNIN_KIND=cert; kill(){ echo "kill $*" >> /tmp/lv.kill; }; rm -f /tmp/lv.kill $OTR_KRUN/kiosk.signinleft
@@ -206,18 +206,18 @@ ok "sign-in screen: the note of the badge has a name of its own; the badge read 
   ! grep -q "^bl = label" $OTR/ui.py && grep -q "badge_label.set_text(" $OTR/ui.py && grep -qF "re.fullmatch(r'"'"'[0-9a-z]{4,64}'"'"', c)" $OTR/ui.py &&
   grep -B3 "taken by another program" $OTR/lib/badge.py | grep -q "fcntl.ioctl(fd, EVIOCGRAB, 1)" && grep -q "os.close(fd)      # taken by another program" $OTR/lib/badge.py'
 # the user the kiosk asks signin-key.sh for: the station's, the one typed with a PIN, nobody with a badge on a personal desktop
-SUB=$(sed -n '/^      if \[ "\$SIGNIN_FIXED" = 1 \]; then cfgv U DEFAULT_USER$/,/^      elif/p' $KSH)
+SUB=$(sed -n '/^    if \[ "\$SIGNIN_FIXED" = 1 \]; then cfgv U DEFAULT_USER$/,/^    elif/p' $KSH)
 subu(){ ( SIGNIN_UI=$1 SIGNIN_FIXED=$2 U=typed; cfgv(){ printf -v "$1" '%s' STATION; }; eval "$SUB"; echo "$U" ); }
 ok "kiosk: the user asked for a PIN or a badge: the station s always, the one typed with a PIN, nobody with a badge on a personal desktop" '[ "$(echo "$SUB" | wc -l)" = 2 ] &&
   [ "$(subu pin 1)" = STATION ] && [ "$(subu badge 1)" = STATION ] && [ "$(subu pin 0)" = typed ] && [ "$(subu badge 0)" = "" ] && [ "$(subu badge-pin 0)" = "" ]'
 # SIGNIN_PASSWORD: the block of the sign-in screen that offers the Windows password instead, for one sign-in
-PWB=$(sed -n '/^    OTHERL=""$/,/^    fi$/p' $KSH)
+PWB=$(sed -n '/^  OTHERL=""$/,/^  fi$/p' $KSH)
 pwcase(){ ( SIGNIN_UI=$1; SIGNIN_FIXED=1; PWASK=$3; L_SPIN_INSTEAD=back; L_SPASSWORD_INSTEAD=pw
   cfgv(){ printf -v "$1" '%s' "$PWSET"; }; PWSET=$2; eval "$PWB"; echo "$SIGNIN_UI|$SIGNIN_FIXED|$OTHERL|$PWASK" ); }
 ok "sign-in screen: SIGNIN_PASSWORD offers the Windows password for one sign-in (said in the access log) and back; off, only the PIN or the badge" '[ "$(echo "$PWB" | wc -l)" -ge 6 ] &&
   [ "$(pwcase pin off 1)" = "pin|1||0" ] && [ "$(pwcase badge on 0)" = "badge|1|pw|0" ] && [ "$(pwcase pin on 1)" = "|0|back|1" ] && [ "$(pwcase "" on 1)" = "|1||1" ] &&
-  grep -qF "3|4|5|6|7|8|9|10|11|143" $KSH && grep -qx "      PWASK=\$((1 - PWASK))" $KSH && grep -qF "ev \"sign-in with a PIN or a badge: the Windows password asked instead" $KSH &&
-  grep -A3 "^    U=\${OUT%%|\*}" $KSH | grep -qx "    PWASK=0" && grep -qF "leave(11, " $OTR/ui.py && grep -qx "SIGNIN_PASSWORD=off" $OTR/defaults.conf'
+  grep -qF "3|4|5|6|7|8|9|10|11|143" $KSH && grep -qx "    PWASK=\$((1 - PWASK))" $KSH && grep -qF "ev \"sign-in with a PIN or a badge: the Windows password asked instead" $KSH &&
+  grep -A3 "^  U=\${OUT%%|\*}" $KSH | grep -qx "  PWASK=0" && grep -qF "leave(11, " $OTR/ui.py && grep -qx "SIGNIN_PASSWORD=off" $OTR/defaults.conf'
 ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qx "bash /inside-krb5.sh" /src/image/freerdp/inside-debs.sh &&
   grep -qF "inside-krb5.sh\":/inside-krb5.sh:ro" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh &&
   grep -q "for p in openthinrdp-krb5 tpm2-openssl; do" /src/image/lb/inside.sh && grep -qx "tpm2-tools" /src/image/lb/packages.list &&

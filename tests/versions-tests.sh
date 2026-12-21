@@ -116,7 +116,7 @@ ok "report: model, serial number and BIOS for the inventory, the peripherals by 
   grep -q "^HW_SERIAL=" /run/openthinrdp-status.txt && grep -q "^BIOS=" /run/openthinrdp-status.txt && grep -q "^PERIPHERALS=" /run/openthinrdp-status.txt &&
   grep -q "^JOBS=" /run/openthinrdp-status.txt'
 ok "kiosk: the sign-in in its phases and the quality of the session, in events the manager reads" 'grep -q "ev \"sign-in of \$U: \$(tenths \$((t3 - t0))) s (broker \$(tenths \$((t1 - t0))) s, VM \$(tenths \$((t2 - t1))) s, Windows \$(tenths \$((t3 - t2))) s)" $KSH &&
-  grep -q "^    quality_event \"\$U\"" $KSH'
+  grep -q "^  quality_event \"\$U\"" $KSH'
 ok "kiosk: the quality event from the samples (latency in tenths of a ms, kbit/s over the session), none for a short session" '( kload; : > $OTR_EVENTS; echo "8 200 90 1000 3001000 9000 400" > $OTR_KRUN/kiosk.quality; quality_event alice; echo "2 20 10 0 0 0 10" > $OTR_KRUN/kiosk.quality; quality_event bob; [ "$(grep -c "session quality" $OTR_EVENTS)" = 1 ] &&
   grep -q "session quality of alice: latency 2.5 ms (max 9.0 ms), 60 kbit/s average (peak 9000 kbit/s), 6 min" $OTR_EVENTS && [ ! -f $OTR_KRUN/kiosk.quality ] )'
 # the samples as the watch of the session takes them by the shell: the latency of ss in tenths of a ms, the
@@ -141,7 +141,7 @@ rm -rf $NS/wlan0
 ok "network: Wi-Fi on but no adapter = none" '[ "$(ns)" = none ]'
 rm -rf $NS
 ok "kiosk: with the cable in it waits for the address up to 2 minutes on one screen with Cancel, the attempts not spent" 'grep -q "if \[ \"\$ns\" != none \]; then" $KSH &&
-  grep -q "\[ \$n -lt 120 \] && ! net_ok; do" $KSH && grep -q "att=\$((att-1)); continue" $KSH && grep -q "ui message --progress --icon=busy --heading=\"\$(plain \"\$L_P_NETWAIT_T\")\"" $KSH'
+  grep -q "\[ \$n -lt 120 \] && ! net_ok; do" $KSH && grep -q "att=\$((att-1)); return 10" $KSH && grep -q "ui message --progress --icon=busy --heading=\"\$(plain \"\$L_P_NETWAIT_T\")\"" $KSH'
 ok "kiosk: still no address after the wait, the message says the cable is fine (noaddr), the cable only without cable" 'grep -qF "noaddr) t=\"\$L_T_NOADDR" $KSH &&
   grep -qF "if [ \"\$LAST_ERR\" = net ]; then printf -v t \"\$L_P_NONET\" \"\$att\" \"\$max\"; else printf -v t \"\$L_P_NOADDR\" \"\$att\" \"\$max\"; fi" $KSH && grep -qF "IPC=\$L_NO_ADDR" $KSH'
 ok "kiosk: a default route on an adapter with its link down (dhcpcd persistent, linkdown) is no network" '( nf; AD="2: eth0    inet 10.0.0.5/24 brd 10.0.0.255 scope global eth0"; RT="default via 10.0.0.1 dev eth0 proto dhcp linkdown"; ! net_ok &&
