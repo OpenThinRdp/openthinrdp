@@ -3,11 +3,17 @@
 # live-build at its pinned version with its patch, for real: the package checked by its SHA-256, the patch applied
 ok "the image: live-build at its pinned version, live-build.patch applies to it" 'bash /src/image/lb/live-build.sh >/tmp/lbv.log 2>&1 &&
   grep -q -- "-append_partition 2 0xef binary/boot/grub/efi.img" /usr/lib/live/build/binary_iso && grep -q "firmware-b43.*installer" /usr/lib/live/build/chroot_firmware'
-# the hook, run on a binary tree as live-build runs it (in binary/): the list goes, what was in it is said
-mkdir -p /tmp/bin-h/live && printf "firmware-x\n" > /tmp/bin-h/live/filesystem.packages-remove
-ok "the image: the installer removes no package from the disk, the build checks it" '( cd /tmp/bin-h && sh /src/image/lb/keep-packages.hook.binary ) >/tmp/bin-h.out &&
-  [ ! -e /tmp/bin-h/live/filesystem.packages-remove ] && grep -q firmware-x /tmp/bin-h.out && grep -q "keep-packages.hook.binary config/hooks/normal/" /src/image/lb/inside.sh &&
-  grep -q "\[ ! -e binary/live/filesystem.packages-remove \] ||" /src/image/lb/inside.sh'
+# the hook, run on a binary tree as live-build runs it (in binary/): the list goes, what was in it is said and kept; the
+# checks of inside.sh, run on the same tree: they fail when the hook did not run or the list is still there
+rm -rf /tmp/bin-h; mkdir -p /tmp/bin-h/live && printf "firmware-x\n" > /tmp/bin-h/live/filesystem.packages-remove
+KC=$(grep -E '^\[ (-e \$OTR_DROPPED|! -e binary/live/filesystem.packages-remove)' /src/image/lb/inside.sh)
+kcheck(){ ( cd /tmp/bin-h && OTR_DROPPED=/tmp/bin-h.dropped; eval "$KC" ) >/dev/null 2>&1; }
+rm -f /tmp/bin-h.dropped
+ok "the image: the check of the build fails when the hook did not run (the list is still there)" '[ "$(echo "$KC" | wc -l)" = 2 ] && ! kcheck'
+ok "the image: the installer removes no package from the disk, the hook keeps what it dropped and the build checks it" '( cd /tmp/bin-h && OTR_DROPPED=/tmp/bin-h.dropped sh /src/image/lb/keep-packages.hook.binary ) >/tmp/bin-h.out &&
+  [ ! -e /tmp/bin-h/live/filesystem.packages-remove ] && grep -q firmware-x /tmp/bin-h.out && grep -qx firmware-x /tmp/bin-h.dropped && kcheck &&
+  grep -q "keep-packages.hook.binary config/hooks/normal/" /src/image/lb/inside.sh'
+ok "the image: a list put back after the hook fails the check" 'printf "firmware-y\n" > /tmp/bin-h/live/filesystem.packages-remove; ! kcheck; rm -f /tmp/bin-h/live/filesystem.packages-remove'
 ok "the image: lspci and lsusb for the hardware test and the diagnostics" 'pkg_list amd64 $PL | grep -qx pciutils && pkg_list arm64 $PL | grep -qx usbutils'
 ok "UPDATE_GITHUB must be owner/repository" '! check x "UPDATE_GITHUB=not a repo"'
 [ -f /src/management/windows/openthinrdp-release.asc ] && ok "the manager carries the same project key as the devices" 'cmp -s /src/management/windows/openthinrdp-release.asc /src/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc'
@@ -65,3 +71,14 @@ MKB=$(mktemp -d); printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && :
 ok "make-mldsa-key.sh: when OpenSSL fails no empty mldsa-private.pem is left, and its error is shown" '! PATH=$MKB:$PATH bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&
   [ ! -e $MKB/k/mldsa-private.pem ] && grep -q boom $MKB/out'
 rm -rf $MKB
+# the FreeRDP pins name the archive of the pinned commit (an archive of another commit would be downloaded, fail its
+# checks and be built again, or a Raspberry Pi image would carry other packages than the PC image)
+ok "the image: the FreeRDP archives named in SHA256SUMS and SHA256SUMS.arm64 are those of FREERDP_COMMIT" '( . /src/image/freerdp/freerdp.conf; for f in /src/image/freerdp/SHA256SUMS /src/image/freerdp/SHA256SUMS.arm64; do
+  [ ! -s $f ] || grep -q "openthinrdp-freerdp-${FREERDP_COMMIT:0:9}" $f || exit 1; done; [ -s /src/image/freerdp/SHA256SUMS ] )'
+ok "the image: the colours of the site are checked (#rrggbb), a wrong one stops the build naming the key" '( B=/src; S=/tmp/sc-site; mkdir -p $S; . /src/image/common.sh;
+  printf "BG_TOP=#0a1b2c\nBG_BOTTOM=#ffffff\n" > $S/site.conf; site_colors && printf "BG_TOP=red\nBG_BOTTOM=#ffffff\n" > $S/site.conf && ! site_colors 2>/tmp/sc.err && grep -q "BG_TOP in site.conf must be" /tmp/sc.err &&
+  printf "BG_TOP=#0a1b2c\nBG_BOTTOM=#12345\n" > $S/site.conf && ! site_colors 2>/tmp/sc.err && grep -q "BG_BOTTOM" /tmp/sc.err )'
+ok "the image: site_copy says each file it copies and that there is none; freerdp_copy fails on a missing package" '( . /src/image/common.sh; d=/tmp/sc-d; rm -rf $d; mkdir -p $d/in $d/out; touch $d/in/a.crt $d/in/b.crt;
+  [ "$(site_copy $d/in "*.crt" $d/out | grep -c "^site: ")" = 2 ] && [ -f $d/out/b.crt ] && site_copy $d/in "*.deb" $d/out | grep -q "^site: no \*.deb" &&
+  for p in $FREERDP_REQUIRED; do touch $d/in/${p}_1_amd64.deb; done && touch $d/in/tpm2-openssl_1_amd64.deb &&
+  [ "$(freerdp_copy $d/in $d/out 2>/dev/null)" = tpm2-openssl ] && rm $d/in/libwinpr3-3_1_amd64.deb && ! freerdp_copy $d/in $d/out 2>/tmp/sc.err >/dev/null && grep -q "libwinpr3-3 is missing" /tmp/sc.err )'

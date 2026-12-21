@@ -51,16 +51,18 @@ ok "install-finish: without Windows the boot menu hidden, no time to wait; boot.
 ok "preseed: with a BIOS grub-pc goes in first, then install-finish.sh (its update-grub finds the boot loader in place)" 'b=$(grep -n "apt-install grub-pc" $PS | cut -d: -f1); f=$(grep -n "in-target /opt/openthinrdp/install-finish.sh" $PS | cut -d: -f1); [ -n "$b" ] &&
   [ -n "$f" ] && [ "$b" -lt "$f" ]'
 # BIOS, "install alongside Windows": partman-auto/disk is empty; grub-pc goes to the disk chosen in the early command
-# (grub-installer/bootdev), never to "the first disk" of list-devices (it can be the installation stick); none chosen: nothing
+# (grub-installer/bootdev), never to "the first disk" of list-devices (it can be the installation stick); none chosen:
+# nothing is written and the late command fails. A failing step (grub-install, update-grub) fails it too.
 LC=$(sed -n '/^d-i preseed\/late_command string/,/^  CD=/p' $PS | sed '1d;$d; s/ \\$//; s|! -d /sys/firmware/efi|1 = 1|')
-lcrun(){ ( b=$(mktemp -d); printf '#!/bin/sh\ncase "$1" in partman-auto/disk) echo "$PD" ;; grub-installer/bootdev) echo "$BD" ;; esac\n' > $b/debconf-get
-    printf '#!/bin/sh\necho "$*" >> %s/calls\n' $b > $b/in-target; cp $b/in-target $b/apt-install; cp $b/in-target $b/logger
+lcrun(){ ( b=$(mktemp -d); printf '#!/bin/sh\ncase "$1" in grub-installer/bootdev) echo "$BD" ;; esac\n' > $b/debconf-get
+    printf '#!/bin/sh\necho "$*" >> %s/calls\ncase "$*" in *"$FAILON"*) [ -n "$FAILON" ] && exit 1 ;; esac\nexit 0\n' $b > $b/in-target; cp $b/in-target $b/apt-install; cp $b/in-target $b/logger
     printf '#!/bin/sh\necho "list-devices used" >> %s/calls\necho /dev/sdb\n' $b > $b/list-devices
-    chmod +x $b/*; mkdir -p /target/tmp; PATH=$b:$PATH; eval "$LC"; cat $b/calls 2>/dev/null; rm -rf $b ) 2>/dev/null; }
-ok "preseed: BIOS late_command without partman-auto/disk uses the disk of the early command, never the first disk of list-devices" '[ -n "$LC" ] && ! grep -q "list-devices disk | head" $PS &&
-  o=$(PD="" BD=/dev/sda lcrun) && echo "$o" | grep -q "grub-install --target=i386-pc /dev/sda" && ! echo "$o" | grep -q "list-devices used" && ! echo "$o" | grep -q /dev/sdb &&
-  o=$(PD=/dev/nvme0n1 BD=/dev/sda lcrun) && echo "$o" | grep -q "grub-install --target=i386-pc /dev/nvme0n1" &&
-  o=$(PD="" BD="" lcrun) && ! echo "$o" | grep -q "grub-install" && ! echo "$o" | grep -q "list-devices used" && echo "$o" | grep -q "grub-pc not installed"'
+    chmod +x $b/*; mkdir -p /target/tmp; PATH=$b:$PATH; ( eval "$LC" ) 2>/dev/null; echo "rc=$?"; cat $b/calls 2>/dev/null; rm -rf $b ); }
+ok "preseed: BIOS late_command uses the disk of the early command, never the first disk of list-devices; no disk or a failed step fails it" '[ -n "$LC" ] && ! grep -q "list-devices disk | head" $PS &&
+  o=$(BD=/dev/sda FAILON="" lcrun) && echo "$o" | grep -q "^rc=0" && echo "$o" | grep -q "grub-install --target=i386-pc /dev/sda" && ! echo "$o" | grep -q "list-devices used" && ! echo "$o" | grep -q /dev/sdb &&
+  o=$(BD="" FAILON="" lcrun) && echo "$o" | grep -q "^rc=1" && ! echo "$o" | grep -q "grub-install" && echo "$o" | grep -q "grub-pc not installed" &&
+  o=$(BD=/dev/sda FAILON="grub-install" lcrun) && echo "$o" | grep -q "^rc=1" && echo "$o" | grep -q "the boot loader was not installed on /dev/sda" && ! echo "$o" | grep -q "update-grub" &&
+  o=$(BD=/dev/sda FAILON="update-grub" lcrun) && echo "$o" | grep -q "^rc=1"'
 # a live package whose removal records the initramfs setting of that moment; update-initramfs records its calls
 dpkg --purge otr-needs-live-config live-config >/dev/null 2>&1
 itpkg live-tools; printf '#!/bin/sh\nsed -n "s/^update_initramfs=//p" %s/ir.conf >> %s/ir.during\n' $IT $IT > $IT/build/live-tools/DEBIAN/postrm

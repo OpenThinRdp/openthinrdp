@@ -12,7 +12,8 @@ mkdir -p "$ROOT/out/cache"
 # FREERDP_FROM=openthinrdp (default): FreeRDP with UDP, see image/freerdp/freerdp.conf. The prebuilt packages
 # of the release (one archive, checked against image/freerdp/SHA256SUMS); without that file, or when the
 # download fails, they are built here.
-if [ "$(sed -n 's/^FREERDP_FROM=//p' "$SITE/build.conf" | tail -1)" = openthinrdp ]; then
+# the same reading of build.conf as the containers (inside.sh): sourced, in a subshell
+if [ "$(. "$SITE/build.conf"; echo "${FREERDP_FROM:-}")" = openthinrdp ]; then
   . "$HERE/freerdp/freerdp.conf"
   FD=$ROOT/out/freerdp/$FREERDP_COMMIT
   if [ ! -f "$FD/SHA256SUMS" ] && [ -s "$HERE/freerdp/SHA256SUMS" ]; then

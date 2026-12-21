@@ -50,7 +50,6 @@ dbus-user-session
 os-prober
 #endif
 
-
 # video decoding on Intel
 #if ARCHITECTURES amd64
 intel-media-va-driver

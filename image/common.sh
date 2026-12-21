@@ -23,3 +23,40 @@ dpkg_slim(){ local l
     echo "path-include=/usr/share/locale/$l/*"; echo "path-include=/usr/lib/chromium/locales/$l*.pak"
   done
 }
+
+# site_colors: BG_TOP and BG_BOTTOM must be #rrggbb (a name, a typo or a quote would give a wrong splash script or an
+# invalid SVG and the build would still succeed); stops the build naming the key
+site_colors(){ local k v
+  for k in BG_TOP BG_BOTTOM; do
+    v=$(get $k)
+    [[ $v =~ ^#[0-9a-fA-F]{6}$ ]] || { echo "ERROR: $k in site.conf must be #rrggbb, it is '$v'" >&2; return 1; }
+  done
+}
+
+# site_copy DIR PATTERN DEST: copies what the site folder holds (CA certificates, packages), says each file, says when
+# there is none; a copy that fails stops the build (set -e of the caller)
+site_copy(){ local f n=0
+  for f in "$1"/$2; do
+    [ -f "$f" ] || continue
+    cp "$f" "$3/" || return 1
+    echo "site: $f -> $3"; n=$((n + 1))
+  done
+  [ $n -gt 0 ] || echo "site: no $2 in $1"
+  return 0
+}
+
+# FreeRDP of OpenThinRDP: the packages both images take from its build folder (image/freerdp/inside-debs.sh,
+# inside-krb5.sh, inside-tpm2-openssl.sh). The first group is always built, the second only when the build made it.
+FREERDP_REQUIRED="freerdp3-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3"
+FREERDP_OPTIONAL="openthinrdp-krb5 tpm2-openssl"
+# freerdp_copy DIR DEST: the .deb files of those packages; echoes (one per line) the optional ones that were there
+freerdp_copy(){ local p
+  for p in $FREERDP_REQUIRED; do
+    ls "$1"/${p}_*.deb >/dev/null 2>&1 || { echo "ERROR: $p is missing from $1" >&2; return 1; }
+    cp "$1"/${p}_*.deb "$2/" || return 1
+  done
+  for p in $FREERDP_OPTIONAL; do
+    if ls "$1"/${p}_*.deb >/dev/null 2>&1; then cp "$1"/${p}_*.deb "$2/" || return 1; echo "$p"
+    else echo "note: $p was not built, the image has no $p" >&2; fi
+  done
+}

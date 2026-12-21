@@ -7,7 +7,8 @@ set -euo pipefail
 T=$1; B=/build; S=$B/site
 . "$S/build.conf"
 V=$(cat $B/VERSION)
-. $B/image/common.sh   # get, rgb: the same as the PC image
+. $B/image/common.sh   # get, rgb, site_copy, freerdp_copy: the same as the PC image
+site_colors
 inch(){ chroot "$T" "$@"; }   # a command inside the new system
 
 # --- OpenThinRDP, site and branding (as image/lb/inside.sh)
@@ -23,7 +24,7 @@ for f in logo splash; do if [ -f $S/$f.png ]; then cp $S/$f.png "$T/opt/openthin
 cp "$( . "$T/opt/openthinrdp/lib/common.sh"; OTR=$T/opt/openthinrdp; otr_image_splash "$(get BG_TOP)" "$(get BG_BOTTOM)" )" "$T/usr/share/plymouth/themes/openthinrdp/logo.png"
 cp $B/image/lb/plymouth/openthinrdp.plymouth "$T/usr/share/plymouth/themes/openthinrdp/"
 sed -e "s/@TOP@/$(rgb "$(get BG_TOP)")/" -e "s/@BOTTOM@/$(rgb "$(get BG_BOTTOM)")/" $B/image/lb/plymouth/openthinrdp.script > "$T/usr/share/plymouth/themes/openthinrdp/openthinrdp.script"
-cp $S/ca/*.crt "$T/etc/openthinrdp/ca/" 2>/dev/null || true
+site_copy $S/ca "*.crt" "$T/etc/openthinrdp/ca"
 for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] && cp $S/$f "$T/etc/openthinrdp/"; done
 
 # --- packages of the site and FreeRDP: only those built for arm64 or for every architecture
@@ -34,12 +35,14 @@ for d in $S/debs/*.deb; do
 done
 if [ "$FREERDP_FROM" = openthinrdp ]; then
   . $B/image/freerdp/freerdp.conf
-  cp /out/freerdp/$FREERDP_COMMIT-arm64/*.deb "$T/tmp/otr-debs/"
+  freerdp_copy /out/freerdp/$FREERDP_COMMIT-arm64 "$T/tmp/otr-debs" >/dev/null
 fi
 # xrandr, xset and xhost (build-rpi.sh built them: image/x11-tools)
-cp /out/x11-tools/$(sed -n 's/^VER=//p' $B/image/x11-tools/inside-deb.sh)-arm64/*.deb "$T/tmp/otr-debs/"
+X11T=$(sed -n 's/^VER=//p' $B/image/x11-tools/inside-deb.sh)
+cp /out/x11-tools/$X11T-arm64/*.deb "$T/tmp/otr-debs/"
 if ls "$T"/tmp/otr-debs/*.deb >/dev/null 2>&1; then
-  inch apt-get install -y -q $(cd "$T" && ls tmp/otr-debs/*.deb | sed 's|^|/|')
+  mapfile -t DEBS < <(cd "$T" && ls tmp/otr-debs/*.deb | sed 's|^|/|')
+  inch apt-get install -y -q "${DEBS[@]}"
 fi
 rm -rf "$T/tmp/otr-debs"
 

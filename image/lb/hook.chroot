@@ -40,7 +40,8 @@ getent group tss >/dev/null && usermod -aG tss kiosk
 passwd -l kiosk >/dev/null
 id otradmin >/dev/null 2>&1 || useradd -m -s /bin/bash otradmin
 usermod -aG sudo otradmin
-if [ -n "$ADMIN_PASSWORD_HASH" ]; then usermod -p "$ADMIN_PASSWORD_HASH" otradmin; else usermod -p '!' otradmin; fi
+# the hash goes in through stdin, not in the arguments of a command (they show in the process list)
+if [ -n "$ADMIN_PASSWORD_HASH" ]; then printf 'otradmin:%s\n' "$ADMIN_PASSWORD_HASH" | chpasswd -e; else usermod -p '!' otradmin; fi
 passwd -l root >/dev/null
 cp -a /etc/skel/. /home/kiosk/; chown -R kiosk:kiosk /home/kiosk
 chmod 0440 /etc/sudoers.d/openthinrdp
@@ -64,7 +65,7 @@ for o in noarp nodelay ipv4only 'timeout 0' background; do grep -qx "$o" /etc/dh
 # live-build's 1020 hook writes C.UTF-8 after this one and 1030-openthinrdp-locale puts the Chinese one back
 # (image/lb/inside.sh); the Raspberry Pi image has neither, this line decides (without it the locale of
 # build.conf would stay there, it_IT on an Italian Pi and C.UTF-8 on an Italian PC)
-sed -i "s/^# *\($LOCALE\)/\1/" /etc/locale.gen && locale-gen >/dev/null
+sed -i "s/^# *\(${LOCALE//./\\.}\)/\1/" /etc/locale.gen && locale-gen >/dev/null
 if [ "${LOCALE%%_*}" = zh ]; then update-locale LANG="$LOCALE"; else update-locale LANG=C.UTF-8; fi
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime; echo "$TIMEZONE" > /etc/timezone
 printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\n' "$KEYBOARD" > /etc/default/keyboard

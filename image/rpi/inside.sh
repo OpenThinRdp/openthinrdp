@@ -17,8 +17,7 @@ rm -rf $W; mkdir -p $W
 # syntax of live-build), the browser and extra firmware of build.conf. FIRMWARE=all/thinclient is about PCs: the
 # Raspberry Pi firmware is in the arm64 block of the list.
 pkgs_for(){ awk -v a="$1" '/^#if ARCHITECTURES /{s=1; for(i=3;i<=NF;i++) if($i==a) s=0; next}
-  /^#nif ARCHITECTURES /{s=0; for(i=3;i<=NF;i++) if($i==a) s=1; next} /^#endif/{s=0; next}
-  /^[[:space:]]*(#|$)/{next} !s{print $1}' "$2"; }
+  /^#endif/{s=0; next} /^[[:space:]]*(#|$)/{next} !s{print $1}' "$2"; }
 PK="$(pkgs_for arm64 $B/image/lb/packages.list)"
 [ "${INCLUDE_BROWSER:-no}" = yes ] && PK="$PK chromium fonts-liberation2 fonts-noto-color-emoji"
 PK="$PK ${EXTRA_FIRMWARE:-}"
@@ -67,6 +66,7 @@ echo "=== xz $(date)"
 xz -T2 -6 -f $IMG
 mv $IMG.xz /out/; cd /out && sha256sum $OUTN.img.xz > $OUTN.img.xz.sha256
 # the package list of the image, for the release notes and to compare with the ISO
-chroot $R dpkg-query -W -f '${Package} ${Version}\n' > /out/$OUTN.packages 2>/dev/null || true
+chroot $R dpkg-query -W -f '${Package} ${Version}\n' > /out/$OUTN.packages
+[ -s /out/$OUTN.packages ] || { echo "ERROR: the package list of the image is empty"; exit 1; }
 ls -l /out/$OUTN.*
 echo "=== done $(date): $(( USED )) MB of system, image $(( 4 + FW_MB + ROOT_MB )) MB before compression"

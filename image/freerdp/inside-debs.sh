@@ -46,9 +46,12 @@ done
 # a thin client needs the X11 client and its libraries; debug symbols apart, for whoever has to debug a crash
 cd /b
 mkdir -p /out/debug
-for p in freerdp3-x11 freerdp-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3; do cp ${p}_*.deb /out/; done
-for p in freerdp-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3; do cp ${p}-dbgsym_*.deb /out/debug/ 2>/dev/null || true; done
+for p in freerdp3-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3; do
+  cp ${p}_*.deb /out/ || { echo "ERROR: the package $p was not built"; exit 1; }
+  # debug symbols: .ddeb or .deb depending on dpkg; said, not hidden, when a package has none
+  cp ${p}-dbgsym_*.*deb /out/debug/ 2>/dev/null || echo "WARNING: no debug symbols built for $p"
+done
 # the Kerberos of the sign-in with a PIN or a badge (inside-krb5.sh): one more package next to FreeRDP
 bash /inside-krb5.sh
 cd /out && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS
-dpkg-deb -I freerdp-x11_*.deb | grep -E 'Version|Depends'
+dpkg-deb -I freerdp3-x11_*.deb | grep -E 'Version|Depends'

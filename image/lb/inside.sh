@@ -9,7 +9,8 @@ V=$(cat $B/VERSION)
 apt-get update -qq && apt-get install -y -qq --no-install-recommends squashfs-tools >/dev/null
 bash $B/image/lb/live-build.sh
 # the installer removes no package from the disk: image/lb/keep-packages.hook.binary, checked after the build
-. $B/image/common.sh   # get, rgb, dpkg_slim: the same in the Raspberry Pi image
+. $B/image/common.sh   # get, rgb, dpkg_slim, site_copy, freerdp_copy: the same in the Raspberry Pi image
+site_colors
 mkdir -p /lb && cd /lb
 # an array, not $( ... ): the install options contain spaces and must reach lb config as ONE argument,
 # otherwise the installer starts without the preseed and stops at the first question
@@ -55,7 +56,7 @@ mkdir -p config/package-lists config/hooks/normal config/packages.chroot config/
 cp $B/image/lb/packages.list config/package-lists/openthinrdp.list.chroot
 # optional parts (build.conf): Chromium for the web button, extra firmware
 { [ "${INCLUDE_BROWSER:-no}" = yes ] && printf 'chromium\nfonts-liberation2\nfonts-noto-color-emoji\n'
-  for f in ${EXTRA_FIRMWARE:-}; do echo "$f"; done; } > config/package-lists/openthinrdp-site.list.chroot
+  read -ra FWX <<< "${EXTRA_FIRMWARE:-}"; [ ${#FWX[@]} -eq 0 ] || printf "%s\n" "${FWX[@]}"; } > config/package-lists/openthinrdp-site.list.chroot
 # no documentation, manuals or translations a thin client never shows (image/common.sh), also for later updates
 mkdir -p config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d $C/etc/dpkg/dpkg.cfg.d
 dpkg_slim "$LOCALE" > config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/01-openthinrdp-slim
@@ -88,9 +89,9 @@ IW=440; IH=$(( SH * IW / SW ))
   printf '<rect width="800" height="600" fill="url(#g)"/>\n'
   printf '<image x="%d" y="%d" width="%d" height="%d" xlink:href="data:image/png;base64,%s"/>\n</svg>\n' $(( (800 - IW) / 2 )) $(( (330 - IH) / 2 )) $IW $IH "$(base64 -w0 "$SPL")"
 } > config/bootloaders/splash.svg
-cp $S/ca/*.crt $C/etc/openthinrdp/ca/ 2>/dev/null || true
+site_copy $S/ca "*.crt" $C/etc/openthinrdp/ca
 for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] && cp $S/$f $C/etc/openthinrdp/; done
-cp $S/debs/*.deb config/packages.chroot/ 2>/dev/null || true
+site_copy $S/debs "*.deb" config/packages.chroot
 # xrandr, xset and xhost (build.sh built them: image/x11-tools)
 X11T=$(sed -n 's/^VER=//p' $B/image/x11-tools/inside-deb.sh)
 cp /out/x11-tools/$X11T/*.deb config/packages.chroot/
@@ -98,12 +99,10 @@ echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot
 # FreeRDP with UDP (build.sh fetched or built it); the debug symbols in debug/ stay out of the image
 if [ "$FREERDP_FROM" = openthinrdp ]; then
   . $B/image/freerdp/freerdp.conf
-  cp /out/freerdp/$FREERDP_COMMIT/*.deb config/packages.chroot/
+  # the packages of image/common.sh (FREERDP_REQUIRED, FREERDP_OPTIONAL: the same list as the Raspberry Pi image); the
+  # Kerberos and the TPM provider of the sign-in with a PIN or a badge are built with FreeRDP (build-debs.sh)
   echo freerdp3-x11 >> config/package-lists/openthinrdp-site.list.chroot
-  # the Kerberos and the TPM provider of the sign-in with a PIN or a badge, built with FreeRDP (build-debs.sh)
-  for p in openthinrdp-krb5 tpm2-openssl; do
-    ls /out/freerdp/$FREERDP_COMMIT/${p}_*.deb >/dev/null 2>&1 && echo $p >> config/package-lists/openthinrdp-site.list.chroot
-  done
+  freerdp_copy /out/freerdp/$FREERDP_COMMIT config/packages.chroot >> config/package-lists/openthinrdp-site.list.chroot
 fi
 # %q: the password hash is full of "$" and the hook sources this file (with %s the live system got a broken hash)
 printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nFREERDP_FROM=%q\nADMIN_PASSWORD_HASH=%q\n' "$LOCALE" "$TIMEZONE" "$KEYBOARD" "$FREERDP_FROM" "${ADMIN_PASSWORD_HASH:-}" > $C/etc/openthinrdp/build.env
@@ -152,10 +151,13 @@ echo "firmware split off: $(wc -l < $FWL) files, $(du -m /lb/firmware.squashfs |
 printf '#!/bin/sh\nset -e\ncp /lb/firmware.squashfs live/firmware.squashfs\n' > config/hooks/normal/9000-openthinrdp-firmware.hook.binary
 chmod +x config/hooks/normal/9000-openthinrdp-firmware.hook.binary
 install -m 755 $B/image/lb/keep-packages.hook.binary config/hooks/normal/9010-openthinrdp-keep-packages.hook.binary
+# the hook (keep-packages.hook.binary) says here what it dropped; no file = it did not run
+export OTR_DROPPED=/lb/packages-remove.dropped; rm -f $OTR_DROPPED
 lb installer
 lb binary
 # and checked: the installer's image without a single firmware file, the firmware layer with all of them
 [ -s binary/live/firmware.squashfs ] || { echo "ERROR: live/firmware.squashfs is missing from the ISO"; exit 1; }
+for g in install_start.cfg theme.cfg; do [ -f binary/boot/grub/$g ] || { echo "ERROR: binary/boot/grub/$g is missing: grub.cfg and config.cfg source it"; exit 1; }; done
 FIN=$(unsquashfs -l binary/live/filesystem.squashfs 2>/dev/null | sed 's|^squashfs-root/||' | LC_ALL=C sort | LC_ALL=C comm -12 - $FWL | head -3 || true)
 [ -z "$FIN" ] || { echo "ERROR: firmware files still in filesystem.squashfs: $FIN"; exit 1; }
 [ "$(unsquashfs -l binary/live/firmware.squashfs 2>/dev/null | grep -c .)" -ge "$(wc -l < $FWL)" ] || { echo "ERROR: firmware.squashfs lacks files"; exit 1; }
@@ -163,7 +165,9 @@ FIN=$(unsquashfs -l binary/live/filesystem.squashfs 2>/dev/null | sed 's|^squash
 BAD=$(find chroot -xdev -uid +999 ! -path 'chroot/home/*' ! -path 'chroot/var/log/openthinrdp/*' 2>/dev/null | head -5)
 [ -z "$BAD" ] || { echo "ERROR: files of the image owned by a user account:"; echo "$BAD"; exit 1; }
 # and the installer removes nothing from the disk
+[ -e $OTR_DROPPED ] || { echo "ERROR: the hook keep-packages.hook.binary did not run: the installer could remove packages from the disk"; exit 1; }
 [ ! -e binary/live/filesystem.packages-remove ] || { echo "ERROR: the installer would remove these packages from the disk:"; cat binary/live/filesystem.packages-remove; exit 1; }
+[ ! -s $OTR_DROPPED ] || { echo "the hook dropped from the installer's removal list:"; cat $OTR_DROPPED; }
 cp live-image-amd64.hybrid.iso /out/openthinrdp-$V.iso 2>/dev/null || cp openthinrdp*.iso /out/openthinrdp-$V.iso
 # the list of the packages of the image, published with each ISO (name and version, one per line)
 { cp live-image-amd64.packages /out/openthinrdp-$V.packages.txt 2>/dev/null && [ -s /out/openthinrdp-$V.packages.txt ]; } \

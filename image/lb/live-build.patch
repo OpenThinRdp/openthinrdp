@@ -1,5 +1,5 @@
 OpenThinRDP's changes to live-build 1:20250505+deb13u1 (Debian trixie), the version image/lb/inside.sh installs (its
-SHA-256 checked); applied with patch, which refuses a file that is not that version's.
+SHA-256 checked, which is what selects the version); applied with patch, which only checks the context of each hunk (live-build.sh runs it dry first).
 
 binary_iso: the layout of Debian's own images. The stick keeps its settings on a partition of its own (persist.sh),
 which needs the image mounted from a partition; live-build's GPT for GRUB splits the image around efi.img, no
