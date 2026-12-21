@@ -65,7 +65,7 @@ release(){ local v=$1 k=$2 d=$3 s; s=$(mktemp -d); rm -rf "$d"; mkdir -p "$d"
   gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"; }
 U=$OTR_LIB/update; gh(){ rm -f $U/github-checked; $OTR/auto-update.sh check-github; }
 # the unit of the install: a stand-in for systemd-run (no systemd in the container), refusing while /tmp/sdrun.fail is there
-printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\n[ ! -f /tmp/sdrun.fail ]\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
+printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\nls /var/lib/openthinrdp/update/attempts-* >/dev/null 2>&1 && echo counted >> /tmp/sdrun.att\n[ ! -f /tmp/sdrun.fail ]\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
 release 0.2.0 x@example.invalid /tmp/otr-release; gh
 ok "github: a release signed by another key is ignored" 'grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.0 ]'
 release 0.2.0 s@example.invalid /tmp/otr-release; gh
@@ -381,15 +381,21 @@ echo UPDATE_MAJOR=0.4.0 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "major update, managed: an older UPDATE_MAJOR is not enough" 'grep -q "major update (0.4.1), installed once it is released" $U/status && [ ! -f $U/attempts-0.4.2 ]'
 sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; echo UPDATE_MAJOR=0.4.1 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "major update, managed: released by the manager (UPDATE_MAJOR), installed" 'grep -q "^found 0.4.2 (share): install started" $U/status'
-sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; rm -rf $U/pkg-* $U/attempts-*; echo 0.4.1 > $OTR/VERSION; $OTR/auto-update.sh check /tmp/share
+sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; rm -rf $U/pkg-* $U/attempts-*; echo 0.4.1 > $OTR/VERSION; rm -f /tmp/sdrun.att; $OTR/auto-update.sh check /tmp/share
 ok "major update already installed: the next ones install by themselves" 'grep -q "^found 0.4.2 (share): install started" $U/status'
+ok "the attempt is counted before systemd-run starts the install (its failure message reads the count)" '[ -s /tmp/sdrun.att ]'
 rm -rf $U/pkg-* $U/attempts-*; : > /tmp/sdrun.fail; $OTR/auto-update.sh check /tmp/share; rm -f /tmp/sdrun.fail
 ok "an install systemd does not start uses up no attempt, and is said" 'grep -q "^ERROR 0.4.2: the install could not be started (systemd-run)" $U/status && [ ! -f $U/attempts-0.4.2 ]'
+rm -rf $U/pkg-* $U/attempts-*; echo 0.4.2 > $OTR/VERSION; echo "stand-in-package" > $OTR_LIB/packages-missing; touch $U/packages-retry; $OTR/auto-update.sh check /tmp/share
+ok "an update that left packages missing says so in its status (DEGRADED)" 'grep -q "^up to date: 0.4.2 .*DEGRADED: missing packages stand-in-package" $U/status'
+rm -f $OTR_LIB/packages-missing $U/packages-retry
+r=0; for a in "install ../x" "install 1.0 sideways"; do $OTR/auto-update.sh $a >/dev/null 2>&1 && r=1; done
+ok "auto-update.sh install refuses a version that is not a version, and a mode that is not downgrade" '[ $r = 0 ]'
 rm -rf $U/pkg-* $U/attempts-*; echo 0.4.0 > $OTR/VERSION; mv $OTR_LIB/central-common.conf /tmp/cc2; $OTR/auto-update.sh check /tmp/share
 ok "major update, no management folder: offered on the device as a major one" 'grep -q "asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.4.2 0.4.0 0.4.1" ]'
 mv /tmp/cc2 $OTR_LIB/central-common.conf; rm -rf $U/pkg-* $U/attempts-* /run/openthinrdp-update-offer /run/openthinrdp-update-notes /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
-rm -f /usr/local/bin/systemd-run /tmp/sdrun.args
+rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
 # the update question only without central settings, at every round of the sign-in loop; the sign-in screen drawn again
 # when an offer comes (form_sig: what the screen showing was drawn from, the watcher compares)
 ok "kiosk: the update question only without central settings, at every sign-in round; the form redrawn for an offer" '( kload; mv $OTR_LIB/central-common.conf /tmp/cc.m 2>/dev/null; ! managed &&
