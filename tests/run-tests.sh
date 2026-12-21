@@ -37,6 +37,7 @@ reportrun(){ rm -f /run/openthinrdp-status.txt; $OTR/report.sh >/dev/null 2>&1; 
 T=$(mktemp)
 # kiosk.sh sourced in a subshell: its functions and its state as the kiosk has them, nothing run (main runs only when
 # the file itself is run), without set -u as the kiosk runs. The functions a test replaces are defined after it
+# shellcheck source=/dev/null   # the kiosk script is the one under test, found by $OTR
 kload(){ set +u; . $OTR/kiosk.sh; }
 # kiosk.sh and its parts (lib/kiosk-*.sh, the code split by what it does) as one text, for the tests that read
 # the code: a line looked for is found in whichever part it went to, and counts and ranges stay as in one file

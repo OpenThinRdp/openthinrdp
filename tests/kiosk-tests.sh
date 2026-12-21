@@ -215,10 +215,10 @@ printf '#!/bin/sh\ngrep -q "^HOSTNAME=" "$1" && cp "$1" %s/saved\n[ -f %s/refuse
 chmod +x $HNB/bin/* $HNB/save-config.sh
 hn_run(){ rm -f $HNB/hostname.set $HNB/saved; printf '127.0.0.1\tlocalhost\n127.0.1.1\tthinclient\n' > $HNB/hosts; : > $OTR_EVENTS
   ( OTR=$HNB; PATH=$HNB/bin:$PATH; . $HNB/block.sh ); }
-MACN=thinclient-$(tr -d ':' < /sys/class/net/$(. $OTR/lib/netif.sh; main_nic)/address | cut -c7-)
-echo thinclient > $HNB/hostname; hn_run; grep -qx "HOSTNAME=$MACN" $HNB/saved; hn_saved=$?; [ ! -e $HNB/hostname.set ]; hn_noset=$?; grep -q "name of this device: $MACN (from its MAC address)" $OTR_EVENTS; hn_ev=$?
+MACN=thinclient-$(tr -d ':' < /sys/class/net/"$(. "$OTR"/lib/netif.sh; main_nic)"/address | cut -c7-)
+echo thinclient > $HNB/hostname; hn_run; grep -qx "HOSTNAME=$MACN" $HNB/saved; hn_saved=$?; if [ ! -e $HNB/hostname.set ]; then hn_noset=0; else hn_noset=1; fi; grep -q "name of this device: $MACN (from its MAC address)" $OTR_EVENTS; hn_ev=$?
 touch $HNB/refuse; hn_run; hn_set=$(cat $HNB/hostname.set); hn_hosts=$(grep -c "^127.0.1.1.$MACN$" $HNB/hosts); grep -q "settings not valid, fix them in the settings dialog: BROKER is not valid" $OTR_EVENTS; hn_why=$?
-rm -f $HNB/refuse; echo mypc > $HNB/hostname; hn_run; [ ! -e $HNB/saved ] && [ ! -s $OTR_EVENTS ]; hn_own=$?
+rm -f $HNB/refuse; echo mypc > $HNB/hostname; hn_run; if [ ! -e $HNB/saved ] && [ ! -s $OTR_EVENTS ]; then hn_own=0; else hn_own=1; fi
 rm -rf $HNB
 ok "a new device gets its name even when another setting is not valid, and the log says why" '[ $hn_saved = 0 ] && [ $hn_noset = 0 ] && [ $hn_ev = 0 ] && [ "$hn_set" = "set-hostname $MACN" ] &&
   [ "$hn_hosts" = 1 ] && [ $hn_why = 0 ] && [ $hn_own = 0 ]'

@@ -46,7 +46,7 @@ reportrun
 ok "the status says where they come from" 'grep -qx "BRANDING=logo=image splash=image" /run/openthinrdp-status.txt'
 
 # --- signed software updates: throw-away keys, a "release" in local files
-export GNUPGHOME=$(mktemp -d)
+GNUPGHOME=$(mktemp -d); export GNUPGHOME
 gpg -q --batch --passphrase '' --quick-gen-key "project <p@example.invalid>" ed25519 sign never
 gpg -q --batch --passphrase '' --quick-gen-key "site <s@example.invalid>" ed25519 sign never
 gpg -q --batch --passphrase '' --quick-gen-key "stranger <x@example.invalid>" ed25519 sign never

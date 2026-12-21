@@ -383,11 +383,11 @@ ok "kiosk: USB sound first in WirePlumber, the old fixed card gone from the devi
   grep -q "node.name = \"~alsa_input.usb-" $W && [ "$(grep -A9 "alsa_input.usb-" $W | grep -oE "priority.session = [0-9]+")" = "priority.session = 4000" ] &&
   [ "$(grep -A9 "alsa_output.usb-" $W | grep -oE "priority.session = [0-9]+" | head -1)" = "priority.session = 3000" ] && [ ! -e /src/rootfs/etc/alsa/conf.d/60-openthinrdp-card.conf ] &&
   grep -q "^rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf" /src/management/publish/install.sh && grep -q "usb_cam_sigv a" $OTR/lib/kiosk-session.sh &&
-  grep -q "toast --timeout=8 --text=\"\$L_CAM_RECONNECT\"" $OTR/lib/kiosk-session.sh && for l in /src/translations/*.txt; do grep -q "^CAM_RECONNECT = " $l || exit 1; done'
+  grep -q "toast --timeout=8 --text=\"\$L_CAM_RECONNECT\"" $OTR/lib/kiosk-session.sh && ( for l in /src/translations/*.txt; do grep -q "^CAM_RECONNECT = " $l || exit 1; done )'
 ok "remote screen: a blue frame on every screen while it is on, clicks going through; the notice can be hidden, the frame stays; both again after X restarts" 'grep -q "f = Gtk.Window(type=Gtk.WindowType.POPUP)" $OTR/ui.py &&
   grep -q "input_shape_combine_region(cairo.Region())" $OTR/ui.py && grep -q "get_n_monitors" $OTR/ui.py && grep -q "lambda _b: win.hide()" $OTR/ui.py &&
-  grep -q -- "--t-hide=\"\$L_REMOTE_HIDE\"" $OTR/remote-screen.sh && grep -q "while \[ -f \"\$ON\" \]; do" $OTR/remote-screen.sh && for l in $OTR/lang/*.txt; do grep -q "^REMOTE_HIDE = " $l ||
-  exit 1; done'
+  grep -q -- "--t-hide=\"\$L_REMOTE_HIDE\"" $OTR/remote-screen.sh && grep -q "while \[ -f \"\$ON\" \]; do" $OTR/remote-screen.sh && ( for l in $OTR/lang/*.txt; do grep -q "^REMOTE_HIDE = " $l ||
+  exit 1; done )'
 # system files owned by the kiosk account (ISOs built from a copied cache): the build of the image refuses such
 # files, so no device gets them
 id kiosk >/dev/null 2>&1 || useradd -M kiosk

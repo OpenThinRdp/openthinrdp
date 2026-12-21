@@ -63,9 +63,10 @@ rm -rf /tmp/otr-tags; unset OTR_UPDATE_TAG_URL
 mkdir -p $NT/root/management/publish $NT/root/rootfs/opt/openthinrdp/keys
 cp /src/management/publish/make-notice.sh /src/management/publish/sign-mldsa.sh $NT/root/management/publish/
 openssl genpkey -algorithm ML-DSA-65 -out $NT/pq.pem 2>/dev/null; openssl pkey -in $NT/pq.pem -pubout -out $NT/pq-pub.pem
+cp $OTR/keys/openthinrdp-release-mldsa.pem $NT/real-mldsa.keep   # the device's own key, put back at the end
 cp $NT/pq-pub.pem $NT/root/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem; cp $NT/pq-pub.pem $OTR/keys/openthinrdp-release-mldsa.pem
 NS=$NT/site; mkdir -p $NS; SRV=18097
-( cd $NS && python3 -m http.server $SRV --bind 127.0.0.1 >$NT/http.log 2>&1 ) & NP=$!
+( cd $NS && exec python3 -m http.server $SRV --bind 127.0.0.1 >$NT/http.log 2>&1 ) & NP=$!
 for i in $(seq 20); do python3 -c 'import socket; socket.create_connection(("127.0.0.1", 18097), 1)' 2>/dev/null && break; sleep 0.5; done
 export OTR_UPDATE_NOTICE_URL=http://127.0.0.1:$SRV
 mknotice(){ bash $NT/root/management/publish/make-notice.sh -k "$K" -q $NT/pq.pem -o $NS "$@" >/dev/null 2>&1; }
@@ -164,11 +165,12 @@ ok "live stick: with no newer release there is no line" '[ ! -e /run/openthinrdp
 release 0.9.0 x@example.invalid /tmp/otr-release; notice_github_check
 ok "live stick: an index that does not verify gives no line either" '[ ! -e /run/openthinrdp-live-old ] && grep -q "^IGNORED: invalid signature" $NU/status'
 rm -rf /run/live /tmp/otr-release
-ok "the line for a live stick says the two versions and the Assistant, in every language" 'for l in en it de fr es nl zh; do t=$(sed -n "s/^LIVE_OLD = //p" $OTR/lang/$l.txt); [[ $t == *%s*%s* ]] &&
-  [[ $t == *"OpenThinRDP Assistant"* ]] || exit 1; done'
+ok "the line for a live stick says the two versions and the Assistant, in every language" '( for l in en it de fr es nl zh; do t=$(sed -n "s/^LIVE_OLD = //p" $OTR/lang/$l.txt); [[ $t == *%s*%s* ]] &&
+  [[ $t == *"OpenThinRDP Assistant"* ]] || exit 1; done )'
 
 # put back
 echo "$NV" > $OTR/VERSION; nclean; rm -f $NU/notice-checked $NU/bad-notice /run/openthinrdp-update-offer
+cp -p $NT/real-mldsa.keep $OTR/keys/openthinrdp-release-mldsa.pem
 [ -f $NT/cc.keep ] && mv $NT/cc.keep $OTR_LIB/central-common.conf
 if [ -f $NT/sdrun.keep ]; then cp -p $NT/sdrun.keep /usr/local/bin/systemd-run; else rm -f /usr/local/bin/systemd-run; fi
 cp -a $NT/conf.keep "$OTR_CONF" 2>/dev/null || : > "$OTR_CONF"; : > $OTR_EVENTS; rm -rf "${NT:?}"

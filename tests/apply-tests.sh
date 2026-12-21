@@ -73,7 +73,7 @@ rm -f /etc/wpa_supplicant/openthinrdp-wifi.conf
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nWIFI=on\n' > "$OTR_CONF"
 printf '\nallow-hotplug wlan0\niface wlan0 inet dhcp\n    wpa-conf /etc/wpa_supplicant/openthinrdp-wifi.conf\n' >> /etc/network/interfaces
 apply_run boot; grep -qx "allow-hotplug wlan0" /etc/network/interfaces; wl_kept=$?
-printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' > "$OTR_CONF"; apply_run boot; grep -q "wlan0" /etc/network/interfaces; wl_off=$?
+printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' > "$OTR_CONF"; apply_run boot; if grep -q "wlan0" /etc/network/interfaces; then wl_off=0; else wl_off=1; fi
 rm -f "$AB/ls"
 ok "apply.sh: Wi-Fi on with its key not readable keeps the Wi-Fi block (a save does not cut the connection still running); Wi-Fi off removes it" '[ $wl_kept = 0 ] && [ $wl_off = 1 ]'
 # the anonymous data switched off: the stable id is deleted by apply.sh at once; on (or errors only, or a beta feature
