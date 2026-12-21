@@ -123,7 +123,7 @@ ok "kiosk: the quality event from the samples (latency in tenths of a ms, kbit/s
 # time in tenths of a second whatever the decimal separator of the locale, the bytes in of the adapters
 ok "kiosk: latency and clock of the samples read by the shell: ms10 rounds as awk did, t10 and tms with any separator" '( kload; ms10 a 12.345; ms10 b 0.04; ms10 c 7; ms10 d 3.25; ms10 e x; ms10 f ""; [ "$a $b $c $d $e $f" = "123 0 70 33 0 0" ] &&
   unset EPOCHREALTIME && EPOCHREALTIME=1700000000,123456 && t10 t && tms m && [ "$t" = 17000000001 ] && [ "$m" = 1700000000123 ] && EPOCHREALTIME=1700000000.987654 && t10 t && [ "$t" = 17000000009 ] )'
-ok "kiosk: the bytes in of the adapters without lo, read by the shell" '( kload; rx_bytesv v; e=$(awk -F"[: ]+" "NR > 2 && \$2 != \"lo\" {s += \$3} END {print s + 0}" /proc/net/dev); [ "$v" = "$e" ] )'
+ok "kiosk: the bytes in of the adapters without lo, read by the shell" '( kload; sm(){ awk -F"[: ]+" "NR > 2 && \$2 != \"lo\" {s += \$3} END {print s + 0}" /proc/net/dev; }; e1=$(sm); rx_bytesv v; e2=$(sm); [ "$v" -ge "$e1" ] && [ "$v" -le "$e2" ] )'
 # --- parts installed only where they are used
 ok "browser: only with a web button or a kiosk page in the settings" '! web_used && printf "WEB_BUTTON=browser\nWEB_URL=https://example.com\n" > "$T" && $OTR/save-config.sh "$T" >/dev/null 2>&1 &&
   web_used; r=$?; printf "WEB_BUTTON=none\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1; [ $r = 0 ] && ! web_used'
@@ -284,7 +284,6 @@ ok "Wi-Fi: at most 10 networks of the device, the oldest dropped" '[ "$(wf wifi_
 for i in $(seq 1 12); do wf wifi_known_forget "Net $i"; done
 ok "Wi-Fi: forgetting the last one removes the secret" '[ -z "$(wf wifi_known)" ] && [ ! -e /etc/openthinrdp/wifi-known ]'
 printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_SECURITY=psk\nWIFI_SSID_2=Office B\n' > $OTR_CONF
-declare -A WIFI_NEWKEY 2>/dev/null
 ( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; declare -A WIFI_NEWKEY=([2]=$K2); wifi_known_add "Home" "$K3"; wifi_known_add "Office" "$K1"; wifi_conf_update "$K1" )
 ok "Wi-Fi: the file has the main network, the other one of the settings, the device's own; a name only once" '[ "$(grep -c "^network={" $WC)" = 3 ] && grep -q "ssid=\"Office\"" $WC &&
   grep -q "ssid=$(wf wifi_hex "Office B")" $WC && grep -q "ssid=$(wf wifi_hex Home)" $WC && grep -q "psk=$K3" $WC'
@@ -320,6 +319,8 @@ rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 # --- a secret the TPM does not give back at one start is kept and tried again
 # a fake TPM that seals, then never gives back (the decrypt calls counted); sleep made instant
 SB=$(mktemp -d); printf '#!/bin/bash\nexit 0\n' > $SB/sleep
+# the real systemd-analyze and systemd-creds of /usr/local/bin, if any, are put back after these tests
+for b in systemd-analyze systemd-creds; do [ -e /usr/local/bin/$b ] && cp -p /usr/local/bin/$b /tmp/$b.keep; done
 printf '#!/bin/bash\nin="${@: -2:1}"; out="${@: -1}"\ncase "$1" in\n  encrypt) { echo SEALED; base64 -w0 "$in"; } > "$out" ;;\n  decrypt) tail -n +2 "$in" | base64 -d > "$out" ;;\n  *) exit 1 ;;\nesac\n' > /tmp/creds.real
 printf '#!/bin/bash\n[ "$1" = decrypt ] && { echo x >> /tmp/unseal.tries; exit 1; }\nexec /tmp/creds.real "$@"\n' > $SB/systemd-creds
 printf '#!/bin/bash\n[ "$1" = has-tpm2 ] || exit 1\nexit 0\n' > /usr/local/bin/systemd-analyze
@@ -335,6 +336,7 @@ sk; sk
 ok "secrets: given up only after 3 starts in a row, set aside, the event says so" '[ ! -e $OTR_SEALED/smb.cred.cred ] && [ -e $OTR_SEALED/smb.cred.cred.unreadable ] &&
   [ ! -e $OTR_SEALED/smb.cred.fails ] && grep -q "secrets NOT readable from the TPM: smb.cred" $OTR_EVENTS'
 rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds /tmp/creds.real /tmp/unseal.tries /tmp/faketpm $OTR_ETC/smb.cred $SB; otr_krun
+for b in systemd-analyze systemd-creds; do [ -e /tmp/$b.keep ] && mv /tmp/$b.keep /usr/local/bin/$b; done
 ok "secrets: the Wi-Fi list of the device is one of the secrets kept in the TPM" '( . $OTR/lib/secrets.sh; [ -n "${OTR_SECRET_FILES[wifi-known]:-}" ] )'
 # --- what went wrong, sent at once
 cp $OTR_EVENTS /tmp/events.keep; : > $OTR_EVENTS; L=/var/lib/openthinrdp

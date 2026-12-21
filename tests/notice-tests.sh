@@ -69,7 +69,7 @@ NS=$NT/site; mkdir -p $NS; SRV=18097
 ( cd $NS && exec python3 -m http.server $SRV --bind 127.0.0.1 >$NT/http.log 2>&1 ) & NP=$!
 for i in $(seq 20); do python3 -c 'import socket; socket.create_connection(("127.0.0.1", 18097), 1)' 2>/dev/null && break; sleep 0.5; done
 export OTR_UPDATE_NOTICE_URL=http://127.0.0.1:$SRV
-mknotice(){ bash $NT/root/management/publish/make-notice.sh -k "$K" -q $NT/pq.pem -o $NS "$@" >/dev/null 2>&1; }
+mknotice(){ local o=$NS; [ "${1:-}" = -o ] && { o=$2; shift 2; }; bash $NT/root/management/publish/make-notice.sh -k "$K" -q $NT/pq.pem -o "$o" "$@" >/dev/null 2>&1; }
 notice_now(){ rm -f $NU/notice-checked; $OTR/auto-update.sh check-notice; }
 nrun(){ sed -n "s/^$1=//p" /run/openthinrdp-notice 2>/dev/null; }
 K=p@example.invalid; echo 0.5.0 > $OTR/VERSION; : > $OTR_EVENTS
@@ -120,7 +120,7 @@ ok "notice: taken off GitHub (no file there), the device drops it" '[ ! -e /run/
 # the band of the sign-in screen: unmanaged has the button, managed only says so; closed once, closed until the next start
 mknotice -i sec-3 -f 0.5.1 -t "Third notice."; notice_now; rm -f /tmp/nb.ev $OTR_KRUN/openthinrdp-update-now $OTR_KRUN/notice-closed
 ok "kiosk: the band of a notice for an unmanaged device has Update now and Not now, with the text" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args &&
-  [ "$NB_ID" = sec-3 ] && [[ "${NB_ARGS[*]}" == *"--button=Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"Third notice."* ]] )'
+  [ "$NB_ID" = sec-3 ] && [[ "${NB_ARGS[*]}" == *"--button=Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"--button=Later:0"* ]] && [[ "${NB_ARGS[*]}" == *"Third notice."* ]] )'
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; notice_now
 ok "kiosk: the band of a managed device has Close only, and says the administrator updates it" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args &&
   [[ "${NB_ARGS[*]}" != *"Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"Admin"* ]] )'
