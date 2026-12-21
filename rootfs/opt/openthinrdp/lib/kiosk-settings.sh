@@ -413,7 +413,7 @@ settings_page(){
   (( n > 1 )) && for o in $(screen_orders "" "$(seq -s "" "$n")"); do ORDV+=("$o"); ORDL+=("${o//,/ → }"); done
   [ -z "$dord" ] || [[ " ${ORDV[*]} " == *" $dord "* ]] || { ORDV+=("$dord"); ORDL+=("${dord//,/ → }"); }
   # the preferred mode of the monitor (+ in the list of xrandr) is its native resolution
-  pm=$(xr | awk -v o="$o0" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f && /\+/ {print $1; exit}')
+  pm=$(out_pref "$o0")
   if [ -n "$pm" ]; then printf -v o "$L_RES_NATIVE" "$pm"; RESL=("$o"); else RESL=("$L_RES_NATIVE_PLAIN"); fi
   for o in $(out_modes "$o0" | awk -Fx '/^[0-9]+x[0-9]+$/ && $1 >= 1024 && !s[$0]++'); do RESV+=("$o"); RESL+=("$o"); done
   [ "$dres" = native ] || [[ " ${RESV[*]} " == *" $dres "* ]] || { RESV+=("$dres"); RESL+=("$dres"); }

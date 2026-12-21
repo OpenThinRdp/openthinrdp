@@ -6,10 +6,9 @@
 # use is said, not unmounted. Started by session_watch when the desktop is on the screen, stopped with the session.
 
 # usb_names VAR: the USB devices plugged in now, "port<TAB>name" one per line (the name the device gives, or its id)
-usb_names(){ local _und _unc _unn _uns=""
-  for _und in "$USB_SYS"/[0-9]*-*; do
-    [[ ${_und##*/} == *:* ]] && continue
-    _unc=""; { read -r _unc < "$_und/bDeviceClass"; } 2>/dev/null; [ "$_unc" = 09 ] && continue
+usb_names(){ local _und _unn _uns=""
+  usb_devices
+  for _und in "${UD_DIR[@]}"; do
     _unn=""; { read -r _unn < "$_und/product"; } 2>/dev/null; [ -n "$_unn" ] || usb_idv _unn "$_und"
     _uns+="${_und##*/}"$'\t'"$_unn"$'\n'
   done

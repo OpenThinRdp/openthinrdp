@@ -83,9 +83,9 @@ usb_all_ids(){
   # the USB devices a network adapter of the device belongs to: given to Windows, the thin client would lose its
   # network and the session
   for n in /sys/class/net/*/device; do usb_up d "$n" && nic+=("$d"); done
-  for d in "$USB_SYS"/[0-9]*-[0-9]*; do
+  usb_devices
+  for d in "${UD_DIR[@]}"; do
     [ -f "$d/idVendor" ] || continue
-    c=""; { read -r c < "$d/bDeviceClass"; } 2>/dev/null; [ "$c" = 09 ] && continue
     skip=0; audio=0; video=0
     for i in "$d"/*:*; do
       c=""; { read -r c < "$i/bInterfaceClass"; } 2>/dev/null || continue
