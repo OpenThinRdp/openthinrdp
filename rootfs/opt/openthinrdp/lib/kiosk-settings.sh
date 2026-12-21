@@ -295,7 +295,7 @@ wifi_page(){ local w
 }
 # The Bluetooth page (ui.py bt, bt.sh as root): headsets, keyboards, mice
 bt_page(){
-  printf '%s\t%s\n' heading "$L_BT_HEADING" scanning "$L_BT_SCANNING" nonefound "$L_BT_NONEFOUND" paired "$L_BT_PAIRED" \
+  printf '%s\t%s\n' heading "$L_BT_HEADING" hint "$L_BT_HINT" scanning "$L_BT_SCANNING" nonefound "$L_BT_NONEFOUND" paired "$L_BT_PAIRED" \
     pair "$L_BT_PAIR" remove "$L_BT_REMOVE" refresh "$L_WP_REFRESH" close "$L_CLOSE" ok "$L_BT_OK" fail "$L_BT_FAIL" pinvalue "${PIN_TYPED-}" \
     | ui bt --heading="$(plain "$L_BT_HEADING")"
 }
