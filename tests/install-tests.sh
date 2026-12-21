@@ -152,7 +152,7 @@ ok "site on the stick: read once; a source that changes after its list was check
   ( cd $EV && tar --format=ustar --owner=root --group=root -cf $IT/evil.tar OPENTHINRDP-SITE site.conf ) && truncate -s 16M $IT/evil.tar; mkdir -p $IT/tbin
   printf "#!/bin/bash\n/usr/bin/tar \"\$@\"; r=\$?\n[ \"\$1\" = -tvf ] && [ \"\$2\" != $IT/evil.tar ] && [ ! -e $IT/swapped ] && { touch $IT/swapped; cp $IT/evil.tar $IT/site.tar.next; mv -f $IT/site.tar.next $IT/site.tar; }\nexit \$r\n" > $IT/tbin/tar; chmod +x $IT/tbin/tar; rm -f $IT/swapped
   : > $OTR_EVENTS; rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp; PATH=$IT/tbin:$PATH IMP_ROOT=$IT/sroot $OTR/site-stick.sh apply $IT/site.tar; E=$IT/sroot/etc/openthinrdp
-  [ -e $IT/swapped ] && grep -qx "MGMT_SHARE=\\\\\\\\fs\\\\thin" $E/site.conf && ! grep -q SECRET $E/site.conf; r=$?; rm -rf $IT/tbin $IT/swapped $EV; exit $r )'
+  [ -e $IT/swapped ] && grep -qx "MGMT_SHARE=\\\\\\\\fs\\\\thin" $E/site.conf && ! grep -q SECRET $E/site.conf; r=$?; rm -rf $IT/tbin $IT/swapped $EV; ssrc; star site.conf smb.cred update-key.asc authorized_keys ca; exit $r )'
 ok "site on the stick: a folder password in the TPM is replaced by the one of the stick (the secrets seal it next)" 'rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp/sealed; echo old > $IT/sroot/etc/openthinrdp/sealed/smb.cred.cred; ln -s /run/openthinrdp/secrets/smb.cred $IT/sroot/etc/openthinrdp/smb.cred; IMP_ROOT=$IT/sroot $OTR/site-stick.sh apply $IT/site.tar &&
   [ ! -e $IT/sroot/etc/openthinrdp/sealed/smb.cred.cred ] && [ ! -L $IT/sroot/etc/openthinrdp/smb.cred ] && grep -qx username=svc $IT/sroot/etc/openthinrdp/smb.cred'
 ssrc; echo x > $SS/passwd; star site.conf passwd

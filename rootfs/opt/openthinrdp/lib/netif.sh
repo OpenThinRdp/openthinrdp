@@ -2,8 +2,8 @@
 # Wired: built-in (enp...) and USB adapters (enx...). Wi-Fi: wl... (used only with WIFI=on).
 # Main adapter = the first wired one with the cable connected; without cable the Wi-Fi if connected;
 # otherwise the first wired one. So a PC with a broken built-in port works with a USB adapter or Wi-Fi.
-wired_nics(){ local d; for d in /sys/class/net/en* /sys/class/net/eth*; do [ -e "$d" ] && echo "${d##*/}"; done; }
-wifi_nics(){ local d; for d in /sys/class/net/wl*; do [ -e "$d" ] && echo "${d##*/}"; done; }
+wired_nics(){ ls /sys/class/net 2>/dev/null | awk '/^(en|eth)/'; }
+wifi_nics(){ ls /sys/class/net 2>/dev/null | awk '/^wl/'; }
 # the Wi-Fi cards (PCI class 0280) without a network interface: no driver took them (a card newer than the kernel), or
 # the one that did cannot run them (its firmware missing: b43 on a Broadcom card holds it on its bus core and makes no
 # interface). One line each, as lspci names it. PCI only: a USB Wi-Fi stick without a driver has no class that tells
@@ -30,9 +30,9 @@ nic_ipv4(){ [ -n "$1" ] && ip -4 -o addr show dev "$1" scope global 2>/dev/null 
 # (connected or still connecting), none = neither. With cable or wifi a missing address is on its way (DHCP, or a
 # switch port that passes traffic only after its spanning tree wait, ~30 s): the sign-in waits for it instead of
 # telling to check the cable. NETSYS: another /sys/class/net, for the tests.
-net_state(){ local s=${NETSYS:-/sys/class/net} d
-  for d in "$s"/en* "$s"/eth*; do [ -e "$d" ] && [ "$(cat "$d/carrier" 2>/dev/null)" = 1 ] && { echo cable; return; }; done
-  [ "$(cfg WIFI)" = on ] && compgen -G "$s/wl*" >/dev/null && { echo wifi; return; }
+net_state(){ local s=${NETSYS:-/sys/class/net} i
+  for i in $(ls "$s" 2>/dev/null | awk '/^(en|eth)/'); do [ "$(cat "$s/$i/carrier" 2>/dev/null)" = 1 ] && { echo cable; return; }; done
+  [ "$(cfg WIFI)" = on ] && [ -n "$(ls "$s" 2>/dev/null | awk '/^wl/')" ] && { echo wifi; return; }
   echo none; }
 
 # --- addresses, routes and ports (read by the shell itself where it can) ---------------
