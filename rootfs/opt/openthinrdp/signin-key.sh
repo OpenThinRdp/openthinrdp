@@ -47,7 +47,7 @@
 #                                        4 wait, the seconds on stdout; 5 blocked; 6 the TPM failed; 7 not on this device
 . /opt/openthinrdp/lib/common.sh
 # root's alone, all it writes: the fingerprint key, the fingerprints, the users, the sealed passwords, the counts. Only
-# what FreeRDP of the kiosk reads is made readable on purpose (the folders, key.tss and cert.pem: of use only in this
+# what FreeRDP of the kiosk reads is made readable on purpose (the folders, key.tss for its group, cert.pem: of use only in this
 # TPM, with the secret): the kiosk account is in the group tss, and with the fingerprint key it could try every PIN.
 umask 077
 SD=$OTR_ETC/signin
@@ -175,7 +175,8 @@ case "${1-}" in
       openssl req "${PROV[@]}" -new -key "$SD/p/$id.new/key.tss" -passin "file:$W/auth" -subj "/CN=$id" -out "$W/req.pem" 2>"$W/err" \
         || { cat "$W/err" >&2; rm -rf "$SD/p/$id.new"; exit 6; }
       echo "$user" > "$SD/p/$id.new/user"; echo "$tag" > "$SD/p/$id.new/tag"; pub_of req "$W/req.pem" > "$SD/p/$id.new/req.pub"
-      chmod 644 "$SD/p/$id.new/key.tss"
+      # FreeRDP of the kiosk reads it: root and the kiosk's group only, not every account (keygen made it 0600)
+      chgrp "$(id -gn "$OTR_KIOSK_USER")" "$SD/p/$id.new/key.tss"; chmod 640 "$SD/p/$id.new/key.tss"
       cat "$W/req.pem"
       ev "sign-in with a PIN or a badge: key made in the TPM for $id ($user), certificate request ready"
     fi ;;

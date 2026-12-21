@@ -81,6 +81,8 @@ SIGNIN_WAIT = 错误次数过多：请在 %s 后重试。
 SIGNIN_BLOCKED = 错误次数过多：此设备不再接受 PIN 或工卡。请联系管理员。
 SIGNIN_UNAVAILABLE = 此设备目前无法使用 PIN 或工卡登录。请联系管理员。
 SIGNIN_REFUSED = Windows 未接受此设备为该用户提供的凭据。请联系管理员。
+SIGNIN_BAD_USER = 用户名不能包含字符 | 或控制字符。
+SIGNIN_HOST_ERROR = 无法保存所选计算机：请重试，或联系管理员。
 C_LOCKED = 账户已锁定：尝试次数过多。
 C_EXPIRED = 密码已过期：必须修改。
 C_DISABLED = 账户已禁用或已过期。
@@ -379,6 +381,8 @@ WP_NODRIVER_T = 无线网卡没有驱动
 WP_NODRIVER = 此计算机的无线网卡在本系统中还没有驱动：\n%s\n\n请插入网线以继续。
 WP_NODRIVER_SB = 此网卡需要在 BIOS 设置中关闭 Secure Boot（安全启动）：之后无需网线也能使用。
 WP_BUSY = 另一次尝试仍在进行：请稍等几秒。
+WP_NOTPERSONAL = 此网络由设备设置管理，而非本页面：无法在此处忘记。
+WP_ERROR = 由于设备出错，无法使用 Wi-Fi：未做任何更改。请联系管理员。
 WP_SAVEERROR = 已连接，但未能保存：%s
 WP_CENTRAL = 注意：Wi-Fi 也由管理器设置，它会在下次检查时恢复自己的网络。
 WP_ADDED = 已连接到 %s，地址 %s。已添加到此设备的网络：在范围内时会自动连接。
@@ -797,7 +801,7 @@ Help_SHUTDOWN_SECS = 用户断开连接后多少秒关机（0 = 从不，最大 
 Help_SESSION_BAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（会话仍在电脑上保持打开，与“断开连接”相同）。关闭：用户从 Windows 退出会话（开始 > 用户 > 断开连接或注销）。需要 OpenThinRDP 0.3.6。
 Help_SESSION_CLOSE_KEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键；这些按键不会发送给 Windows。留空 = 无。需要 OpenThinRDP 0.3.6。
 Label_SIGNIN = 登录方式
-Help_SIGNIN = password = 照常使用密码；pin = 本人的 PIN；badge = 本人在读卡器上刷工卡或二维码卡；badge-pin = 先刷工卡或二维码卡，再输入 PIN。人员在管理器的“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。
+Help_SIGNIN = password = 照常使用密码；pin = 本人的 PIN；badge = 本人在读卡器上刷工卡或二维码卡；badge-pin = 先刷工卡或二维码卡，再输入 PIN。人员在管理器的“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。 仅用工牌时，工牌号码是唯一的秘密：125 kHz 工牌可用廉价读卡器读取或复制，因此这类读卡器请使用 badge-pin。
 Label_SIGNIN_PASSWORD = 也可用 Windows 密码
 Help_SIGNIN_PASSWORD = 使用 PIN 或工卡时：当 PIN 或工卡无法使用（人员尚未注册、忘带工卡）时，登录界面上的链接可改为输入 Windows 密码，仅限一次登录；会记入访问日志。它会绕过错误 PIN 的次数限制。关闭 = 仅 PIN 或工卡。
 Label_SIGNIN_DESKTOP = 打开的桌面
