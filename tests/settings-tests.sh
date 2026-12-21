@@ -51,7 +51,10 @@ ok "Wi-Fi on with SSID and password accepted (no adapter needed)" 'check x "$(pr
 # a network set without its key could never be joined: refused, the password is asked for. A Wi-Fi that was on and
 # whose key is lost later (TPM) is saved with the rest by the settings dialog (--heal): see the tests below
 ok "Wi-Fi set now without a key: refused" '! check x "$(printf "WIFI=on\nWIFI_SSID=Office")"'
-ok "threshold out of range refused" '! check x "SESSION_THRESHOLD=200"'
+printf '#!/bin/bash\nexit 1\n' > $OTR/apply.sh; printf "TITLE=apply-fails\n" > "$T"; ap_out=$($OTR/save-config.sh "$T" 2>&1); ap_rc=$?
+printf '#!/bin/bash\nexit 0\n' > $OTR/apply.sh; sed -i '/^TITLE=/d' $OTR_CONF
+ok "save: apply.sh failing does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $(. $OTR/lib/common.sh; otr_lang; echo "$L_BAD_APPLY")" ] && grep -q "saved, but not all of them are in use yet: apply.sh failed" $OTR_EVENTS'
+ok "SESSION_THRESHOLD is no longer a setting: a value of it is not checked" 'check x "SESSION_THRESHOLD=200"'
 ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
 ok "bad USB id refused" '! check x "USB_REDIRECT=1eaf:00x9"'
@@ -196,13 +199,13 @@ ok "aliases and separators normalized" 'echo "$P" | grep -qx "USB_MODE=disks" &&
 ok "time zone: Europe/Amsterdam and UTC accepted, a made-up zone or a path refused" 'check x "TIMEZONE=Europe/Amsterdam" && check x "TIMEZONE=UTC" && check x "TIMEZONE=" &&
   ! check x "TIMEZONE=Mars/Base" && ! check x "TIMEZONE=../../etc/passwd" && ! check x "TIMEZONE=Europe/../../etc/passwd"'
 printf 'TIMEZONE=Europe/Amsterdam\n' > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
-( set +u; eval "$(sed -n '/^# --- time zone/,/^fi$/p' /src/rootfs/opt/openthinrdp/apply.sh)" )
+( set +u; eval "$(sed -n '/^ap_timezone(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_timezone )
 ok "time zone: applied to the clock, said once in the events" '[ "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/Amsterdam ] && [ "$(cat /etc/timezone)" = Europe/Amsterdam ] && grep -q "time zone: Europe/Amsterdam" $OTR_EVENTS'
 : > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
 # DNS set by hand: resolv.conf written only when it changes, by one rename (its block run on files of its own here)
 RT=/tmp/rt; rm -rf $RT; mkdir -p $RT; echo "nameserver 10.0.0.1" > $RT/resolv.conf; : > $RT/dhcpcd.conf
 dnsa(){ printf 'DNS1=%s
-' "$1" > /etc/openthinrdp/openthinrdp.conf; ( set +u; DOM=example.test; eval "$(sed -n '/^# --- DNS: the configured servers/,/^fi$/p' /src/rootfs/opt/openthinrdp/apply.sh | sed "s#RC=/etc/resolv.conf#RC=$RT/resolv.conf#; s#/etc/dhcpcd.conf#$RT/dhcpcd.conf#g")" ); stat -c %i $RT/resolv.conf; }
+' "$1" > /etc/openthinrdp/openthinrdp.conf; ( set +u; DOM=example.test; eval "$(sed -n '/^ap_dns(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | sed "s#RC=/etc/resolv.conf#RC=$RT/resolv.conf#; s#/etc/dhcpcd.conf#$RT/dhcpcd.conf#g")"; ap_dns ); stat -c %i $RT/resolv.conf; }
 I1=$(dnsa 192.0.2.53); I2=$(dnsa 192.0.2.53); C2=$(cat $RT/resolv.conf); I3=$(dnsa 192.0.2.54)
 ok "DNS by hand: resolv.conf with the servers and the domain, rewritten (a new file, renamed) only when it changes, dhcpcd told to leave it" '[ "$C2" = "$(printf "# written by /opt/openthinrdp/apply.sh\nsearch example.test\nnameserver 192.0.2.53")" ] &&
   [ "$I1" = "$I2" ] && [ "$I3" != "$I2" ] && grep -qx "nameserver 192.0.2.54" $RT/resolv.conf && grep -qx "nohook resolv.conf" $RT/dhcpcd.conf &&
@@ -211,7 +214,7 @@ rm -rf $RT; : > /etc/openthinrdp/openthinrdp.conf
 # report interval: 2 to 30 minutes, applied as a drop-in of the timer; reports spread at random (a large fleet)
 ok "REPORT_INTERVAL: 2 to 30 minutes, 5 when empty" 'check x "REPORT_INTERVAL=10" && check x "REPORT_INTERVAL=" && ! check x "REPORT_INTERVAL=1" && ! check x "REPORT_INTERVAL=31" && ! check x "REPORT_INTERVAL=x"'
 printf 'REPORT_INTERVAL=10\n' > /etc/openthinrdp/openthinrdp.conf
-( set +u; systemctl(){ :; }; eval "$(sed -n '/^# --- how often the status is sent/,/^else rm -f \$DI\/interval.conf.new; fi$/p' /src/rootfs/opt/openthinrdp/apply.sh)" )
+( set +u; systemctl(){ :; }; eval "$(sed -n '/^ap_report_interval(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_report_interval )
 ok "REPORT_INTERVAL: the timer of the reports every 10 minutes, a minute at random on top" 'grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf &&
   grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && grep -q "REPORT_INTERVAL=\$(cfg_num REPORT_INTERVAL 5)" $OTR/lib/report-status.sh'
 : > /etc/openthinrdp/openthinrdp.conf; rm -rf /etc/systemd/system/openthinrdp-report.timer.d
@@ -365,6 +368,8 @@ ok "share test: OK with the saved account; read-only, mounted in a folder of its
 r=$(st ok 'MGMT_SHARE=\\nas\otr' 'MGMT_USER=EXAMPLE\new' 'MGMT_PASSWORD=n3w'); rc=$?
 ok "share test: the account typed in the form, before Save" '[ $rc = 0 ] && grep -qx "username=new" $STB/cred && grep -qx "password=n3w" $STB/cred && grep -qx "domain=EXAMPLE" $STB/cred'
 ok "share test: a new user without its password is not tried with the saved one" '[ "$(st ok "MGMT_SHARE=\\\\nas\\otr" "MGMT_USER=someone" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NOACCOUNT)" ]'
+ok "share test: another folder typed without the password is not tried with the saved one, and the mount is not even tried" 'rm -f $STB/cred; [ "$(st ok "MGMT_SHARE=//attacker.example/x" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ ! -e $STB/cred ]'
+ok "share test: a text with a % in it reaches the screen as it is (otr_fmt, not a printf format)" '[ "$(. $OTR/lib/common.sh; otr_fmt "100% not read: %s" "a%sb")" = "100% not read: a%sb" ]'
 ok "share test: no folder typed" '[ "$(st ok "MGMT_SHARE=" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ] && [ "$(st ok "MGMT_SHARE=nas" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ]'
 ok "share test: the reason in words (no config folder, password, folder, name, server, any other)" '[ "$(st noconfig "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NOCONFIG)" ] &&
   [ "$(st auth "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_AUTH)" ] && [ "$(st path "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_PATH)" ] &&

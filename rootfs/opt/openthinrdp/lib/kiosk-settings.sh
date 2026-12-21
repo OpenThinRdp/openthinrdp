@@ -285,7 +285,7 @@ wifi_page(){ local w
     sec_psk "$L_WP_SEC_PSK" sec_eap "$L_WP_SEC_EAP" sec_open "$L_WP_SEC_OPEN" sec_wep "$L_WP_SEC_WEP" \
     step_stop "$L_WP_STEP_STOP" step_test "$L_WP_STEP_TEST" step_save "$L_WP_STEP_SAVE" step_dhcp "$L_WP_STEP_DHCP" \
     ok "$L_WP_OK" noip "$L_WP_NOIP" wrongkey "$L_WP_WRONGKEY" notfound "$L_WP_NOTFOUND" timeout "$L_WP_TIMEOUT" \
-    invalid "$L_WP_INVALID" nowifi "$L_WP_NOWIFI" busy "$L_WP_BUSY" saveerror "$L_WP_SAVEERROR" central "$L_WP_CENTRAL" \
+    invalid "$L_WP_INVALID" nowifi "$L_WP_NOWIFI" scanfail "$L_WP_SCANFAIL" busy "$L_WP_BUSY" saveerror "$L_WP_SAVEERROR" central "$L_WP_CENTRAL" \
     added "$L_WP_ADDED" forget "$L_WP_FORGET" forgotten "$L_WP_FORGOTTEN" away "$L_WP_AWAY" \
     known_main "$L_WP_KNOWN_MAIN" known_extra "$L_WP_KNOWN_EXTRA" known_personal "$L_WP_KNOWN_PERSONAL" \
     pin "$L_PIN_WRONG" pinvalue "${PIN_TYPED-}" \
@@ -293,9 +293,20 @@ wifi_page(){ local w
   # what it saved, read again
   settings_load
 }
+# ts_text LINE: the state of Tailscale as vpn.sh writes it ("kind data") in the language of the device
+ts_text(){ local k d; read -r k d <<< "$1"
+  case "$k" in
+    "") return 0 ;;
+    notinstalled) printf '%s' "$L_TS_NOTINSTALLED" ;;
+    installing) printf '%s' "$L_TS_INSTALLING" ;;
+    up) otr_fmt "$L_TS_UP" "$d" ;;
+    signin) otr_fmt "$L_TS_SIGNIN" "${d:-$L_TS_NOLINK}" ;;
+    down) printf '%s' "$L_TS_DOWN" ;;
+    *) otr_fmt "$L_TS_OTHER" "$d" ;;
+  esac; }
 # The Bluetooth page (ui.py bt, bt.sh as root): headsets, keyboards, mice
 bt_page(){
-  printf '%s\t%s\n' heading "$L_BT_HEADING" scanning "$L_BT_SCANNING" nonefound "$L_BT_NONEFOUND" paired "$L_BT_PAIRED" \
+  printf '%s\t%s\n' heading "$L_BT_HEADING" hint "$L_BT_HINT" scanning "$L_BT_SCANNING" nonefound "$L_BT_NONEFOUND" paired "$L_BT_PAIRED" \
     pair "$L_BT_PAIR" remove "$L_BT_REMOVE" refresh "$L_WP_REFRESH" close "$L_CLOSE" ok "$L_BT_OK" fail "$L_BT_FAIL" pinvalue "${PIN_TYPED-}" \
     | ui bt --heading="$(plain "$L_BT_HEADING")"
 }
@@ -346,7 +357,7 @@ settings_dialog(){
   cfgv bro BROWSER
   local -a SETV=(domain workgroup) SETL=("$L_SETUP_DOMAIN" "$L_SETUP_WORKGROUP") VPNV=(off tailscale) VPNL=("$L_OFF" "$L_ON")
   kind=$SETUP_KIND; [ -z "$kind" ] && kind=workgroup; kind0=$kind; cfgv rem REMEMBER_PASSWORD; cfgv wmac WAKE_MAC
-  cfgv conns CONNECTIONS; cfgv vpn VPN; { read -r tss < /run/openthinrdp-tailscale; } 2>/dev/null
+  cfgv conns CONNECTIONS; cfgv vpn VPN; { read -r tss < /run/openthinrdp-tailscale; } 2>/dev/null; tss=$(ts_text "$tss")
   # a VPN of the office (WireGuard, OpenVPN) set from the manager stays selectable as it is
   case "$vpn" in off|tailscale) ;; *) VPNV+=("$vpn"); VPNL+=("$vpn") ;; esac
   # in a workgroup the computers with Remote Desktop on this network, offered in the computer field: looked for once a

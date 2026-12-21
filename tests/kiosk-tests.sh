@@ -66,7 +66,7 @@ ok "keyboard: the settings take it empty (it follows the language) or a layout, 
 # the keyboard block of apply.sh, run here (apply.sh is a no-op in the tests): /etc/default/keyboard is what the console
 # and every keyboard X adds later take (64-xorg-xkb.rules of xserver-xorg-core imports it into the device)
 KBD0=$(cat /etc/default/keyboard 2>/dev/null); cp $OTR_CONF /tmp/conf.kb
-kba(){ printf '%s\n' "$@" > $OTR_CONF; ( set +u; setupcon(){ :; }; eval "$(sed -n '/^# --- keyboard (console + X/,/^fi$/p' /src/rootfs/opt/openthinrdp/apply.sh)" ); sed -n 's/^XKBLAYOUT="\(.*\)"$/\1/p' /etc/default/keyboard; }
+kba(){ printf '%s\n' "$@" > $OTR_CONF; ( set +u; setupcon(){ :; }; eval "$(sed -n '/^ap_keyboard(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_keyboard ); sed -n 's/^XKBLAYOUT="\(.*\)"$/\1/p' /etc/default/keyboard; }
 ok "keyboard: apply.sh writes the layout in use for the console and new keyboards (the language's, or the one set)" '[ "$(kba LANGUAGE=fr)" = fr ] && [ "$(kba LANGUAGE=fr KEYBOARD=ch)" = ch ] &&
   [ "$(kba LANGUAGE=nl)" = us ] && [ "$(kba LANGUAGE=de)" = de ]'
 if [ -n "$KBD0" ]; then printf '%s\n' "$KBD0" > /etc/default/keyboard; else rm -f /etc/default/keyboard; fi; cp /tmp/conf.kb $OTR_CONF
@@ -199,7 +199,7 @@ APM=$(mktemp); printf '%s\n' '/dev/sda1 /boot/efi vfat rw 0 0' '/dev/sda2 /media
 apm_run(){ rm -f /tmp/apm.calls /tmp/apm.asked; ( usb_of_block(){ echo "$1" >> /tmp/apm.asked; [ "$1" != sda2 ] && echo "usb-$1"; }
   usb_mount_here(){ [ "$1" != usb-sdd1 ]; }; usb_dev_id(){ echo "id-${1#/dev/}"; }; usb_redirected(){ [ "$1" = id-sdb1 ]; }
   systemd-mount(){ echo "$*" >> /tmp/apm.calls; }
-  eval "$(sed -n "/^  awk .\$1 ~ \"\^\/dev\/sd\" \&\& \$2 ~ \"\^\/media\/\"/,/^  done\$/p" /src/rootfs/opt/openthinrdp/apply.sh | sed "s#/proc/mounts#$APM#")" ); }
+  eval "$(sed -n "/^    awk .\$1 ~ \"\^\/dev\/sd\" \&\& \$2 ~ \"\^\/media\/\"/,/^    done\$/p" /src/rootfs/opt/openthinrdp/apply.sh | sed "s#/proc/mounts#$APM#")" ); }
 apm_run
 ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi), the ones passed whole or no longer mountable here" '[ "$(sort /tmp/apm.asked | tr "\n" " ")" = "sda2 sdb1 sdc1 sdd1 " ] &&
   [ "$(sort /tmp/apm.calls | tr "\n" ",")" = "--umount /media/usbhold,--umount /media/usbnomount," ]'
@@ -223,7 +223,7 @@ rm -rf $HNB
 ok "a new device gets its name even when another setting is not valid, and the log says why" '[ $hn_saved = 0 ] && [ $hn_noset = 0 ] && [ $hn_ev = 0 ] && [ "$hn_set" = "set-hostname $MACN" ] &&
   [ "$hn_hosts" = 1 ] && [ $hn_why = 0 ] && [ $hn_own = 0 ]'
 # the fallback really renames: an invalid setting in the device file, save-config.sh refuses, the name is set anyway
-ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "SESSION_THRESHOLD=200\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] &&
+ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "WAKE_MAC=zz\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] &&
   [ -n "$R" ]'
 # --- secrets in the TPM (lib/secrets.sh, secrets.sh). A fake TPM: systemd-creds "seals" with base64 while
 # /tmp/faketpm exists (and gives back something else while /tmp/fakebad exists); systemd-analyze has-tpm2 answers

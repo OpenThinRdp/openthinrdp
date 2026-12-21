@@ -163,7 +163,7 @@ if [ -n "$KIOSK" ]; then
       fi
       [[ " $LOCKED " == *" $k "* ]] || LOCKED+="${LOCKED:+ }$k"
     done
-    [ -z "$LOCKED" ] || { ev "settings from the kiosk refused: set by the management folder or kept for it ($LOCKED)"; printf "$L_BAD_CENTRAL_LOCKED\n" "$LOCKED"; exit 1; }
+    [ -z "$LOCKED" ] || { ev "settings from the kiosk refused: set by the management folder or kept for it ($LOCKED)"; printf '%s\n' "$(otr_fmt "$L_BAD_CENTRAL_LOCKED" "$LOCKED")"; exit 1; }
   fi
 fi
 }
@@ -311,13 +311,13 @@ V[WIFI_COUNTRY]=$(get WIFI_COUNTRY | tr 'a-z' 'A-Z'); [[ ${V[WIFI_COUNTRY]} =~ ^
 WPIN=$(kv WIFI_PSK "$F"); WHEX=""
 if [ -n "$WPIN" ]; then
   if [[ $WPIN =~ ^[0-9a-fA-F]{64}$ ]]; then WHEX=$(low "$WPIN")
-  elif [ $(otr_bytes "$WPIN") -ge 8 ] && [ $(otr_bytes "$WPIN") -le 63 ]; then WHEX=$(otr_wifi_psk "${V[WIFI_SSID]}" "$WPIN")
+  elif [ "$(otr_bytes "$WPIN")" -ge 8 ] && [ "$(otr_bytes "$WPIN")" -le 63 ]; then WHEX=$(otr_wifi_psk "${V[WIFI_SSID]}" "$WPIN")
   else err "WIFI_PSK" "$L_BAD_WIFIPSK"; fi
   [ -n "${V[WIFI_SSID]}" ] || err "WIFI_PSK WIFI_SSID" "$L_BAD_WIFINOSSID"
 fi
 # SSID and passphrase lengths are bytes (the standard counts bytes; the image runs in UTF-8, where ${#x} counts characters)
 BADSSID='["|\\]'
-[ -z "${V[WIFI_SSID]}" ] || { [ $(otr_bytes "${V[WIFI_SSID]}") -le 32 ] && ! [[ ${V[WIFI_SSID]} =~ $BADSSID ]]; } || err "WIFI_SSID" "$L_BAD_SSID"
+[ -z "${V[WIFI_SSID]}" ] || { [ "$(otr_bytes "${V[WIFI_SSID]}")" -le 32 ] && ! [[ ${V[WIFI_SSID]} =~ $BADSSID ]]; } || err "WIFI_SSID" "$L_BAD_SSID"
 # the key already saved, valid only for the same network (a country change rewrites the file with it)
 OLDHEX=$(wifi_saved_psk "${V[WIFI_SSID]}")
 # Wi-Fi on without an adapter is not an error: a common configuration may enable Wi-Fi for every device,
@@ -337,11 +337,11 @@ fi
 # now; one already there whose key is not readable is left out of the file (lib/eap.sh)
 for n in 2 3 4; do
   s=$(get WIFI_SSID_$n); V[WIFI_SSID_$n]=$s
-  [ -z "$s" ] || { [ $(otr_bytes "$s") -le 32 ] && ! [[ $s =~ $BADSSID ]]; } || err "WIFI_SSID_$n" "$L_BAD_SSID $s"
+  [ -z "$s" ] || { [ "$(otr_bytes "$s")" -le 32 ] && ! [[ $s =~ $BADSSID ]]; } || err "WIFI_SSID_$n" "$L_BAD_SSID $s"
   p=$(sed -n "s/^WIFI_PSK_$n=//p" "$F" | head -1 | tr -d '\r')
   if [ -n "$p" ]; then
     if [[ $p =~ ^[0-9a-fA-F]{64}$ ]]; then WIFI_NEWKEY[$n]=$(low "$p")
-    elif [ $(otr_bytes "$p") -ge 8 ] && [ $(otr_bytes "$p") -le 63 ]; then WIFI_NEWKEY[$n]=$(otr_wifi_psk "$s" "$p")
+    elif [ "$(otr_bytes "$p")" -ge 8 ] && [ "$(otr_bytes "$p")" -le 63 ]; then WIFI_NEWKEY[$n]=$(otr_wifi_psk "$s" "$p")
     else err "WIFI_PSK_$n" "$L_BAD_WIFIPSK"; fi
     [ -n "$s" ] || err "WIFI_PSK_$n WIFI_SSID_$n" "$L_BAD_WIFINOSSID"
   fi
@@ -361,7 +361,7 @@ V[EAP_SERVER_NAME]=$(get EAP_SERVER_NAME | tr -s ' ,;' ' ' | sed 's/^ //; s/ $//
 for t in ${V[EAP_SERVER_NAME]}; do nameok "$t" || err "EAP_SERVER_NAME" "$L_BAD_EAP_SERVER $t"; done
 EPW=$(kv EAP_PASSWORD "$F")
 OLDEPW=$(head -1 "$(secret_path eap-password)" 2>/dev/null)
-[ ${#EPW} -le 256 ] || err "EAP_PASSWORD" "$L_BAD_EAP_PASSWORD"
+[ "$(otr_bytes "$EPW")" -le 256 ] || err "EAP_PASSWORD" "$L_BAD_EAP_PASSWORD"
 { [ "${V[DOT1X]}" != off ] || { [ "${V[WIFI]}" = on ] && [ "${V[WIFI_SECURITY]}" != psk ]; }; } && ! command -v wpa_supplicant >/dev/null && err "DOT1X WIFI WIFI_SECURITY" "$L_BAD_NOWPA_8021X"
 }
 
@@ -373,7 +373,7 @@ check_management(){
 CRED=$(secret_path smb.cred)
 MPW=$(kv MGMT_PASSWORD "$F")
 OLDPW=$(kv password "$CRED")
-[ ${#MPW} -le 256 ] || err "MGMT_PASSWORD" "$L_BAD_MGMT_PASSWORD"
+[ "$(otr_bytes "$MPW")" -le 256 ] || err "MGMT_PASSWORD" "$L_BAD_MGMT_PASSWORD"
 [ -n "$MPW" ] && [ -z "${V[MGMT_USER]}" ] && err "MGMT_PASSWORD MGMT_USER" "$L_BAD_MGMT_NOUSER"
 # from the kiosk (sudo), without a password typed now, the saved one stays with the saved server: the kiosk may name any
 # server in MGMT_SHARE, and report.sh would mount it with the saved account. Saves as root (central-apply.sh moves the
@@ -386,6 +386,7 @@ V[UPDATE_TO]=$(low "$(get UPDATE_TO)")
 case "${V[UPDATE_TO]}" in ''|latest|ultima|ultimo) V[UPDATE_TO]=latest ;; *) [[ ${V[UPDATE_TO]} =~ ^[0-9a-z._-]+$ ]] || err "UPDATE_TO" "$L_BAD_UPDATE_TO" ;; esac
 V[UPDATE_MAJOR]=$(low "$(get UPDATE_MAJOR)"); [ -z "${V[UPDATE_MAJOR]}" ] || [[ ${V[UPDATE_MAJOR]} =~ ^[0-9a-z._-]+$ ]] || err "UPDATE_MAJOR" "$L_BAD_UPDATE_TO"
 V[UPDATE_HOURS]=$(get UPDATE_HOURS | tr -d ' '); [ -z "${V[UPDATE_HOURS]}" ] || [[ ${V[UPDATE_HOURS]} =~ ^([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-4])$ ]] || err "UPDATE_HOURS" "$L_BAD_UPDATE_HOURS"
+anon_known "$(get ANON_STATS)" || err "ANON_STATS" "$L_BAD_ANON_STATS"
 V[ANON_STATS]=$(anon_level "$(get ANON_STATS)")
 case "$(low "$(get CAMERA_MAX)")" in 720*|hd) V[CAMERA_MAX]=720p ;; 1080*|fhd|fullhd) V[CAMERA_MAX]=1080p ;; max|massima|maximum) V[CAMERA_MAX]=max ;; *) V[CAMERA_MAX]=auto ;; esac
 }
@@ -477,7 +478,7 @@ mkdir -p "$OTR_ETC" 2>/dev/null
 # set now or the device has one of its own, it is stored when it differs from what the site gives, and dropped when it stops differing.
 if has SETTINGS_PIN_SHA256 || [ -e "$OTR_PIN" ]; then
   if [ "${V[SETTINGS_PIN_SHA256]}" = "$(otr_pin_base)" ]; then rm -f "$OTR_PIN"
-  elif ! otr_pin_write "$OTR_PIN" "${V[SETTINGS_PIN_SHA256]}"; then printf "$L_BAD_WRITE\n" "$OTR_PIN"; exit 1; fi
+  elif ! otr_pin_write "$OTR_PIN" "${V[SETTINGS_PIN_SHA256]}"; then printf '%s\n' "$(otr_fmt "$L_BAD_WRITE" "$OTR_PIN")"; exit 1; fi
 fi
 declare -A OUT
 [ -f "$OTR_CONF" ] && while IFS='=' read -r k v; do [ -n "$k" ] && OUT[$k]=$v; done <<< "$(grep -E '^[A-Z][A-Z0-9_]*=' "$OTR_CONF")"
@@ -492,22 +493,22 @@ done
 # read-only after an I/O error, a full overlay) everything here failed and the script still ended with 0, so the dialog
 # said "settings saved" while nothing was on the disk and the settings came back as before at the next start.
 T=$(mktemp "$OTR_ETC/.conf.XXXXXX" 2>/dev/null)
-if [ -z "$T" ]; then printf "$L_BAD_WRITE\n" "$OTR_ETC"; exit 1; fi
+if [ -z "$T" ]; then printf '%s\n' "$(otr_fmt "$L_BAD_WRITE" "$OTR_ETC")"; exit 1; fi
 # "true" closes the block: without it the status of the group is the status of the last test in the loop, which is false
 # whenever the last setting is not set, and a save that wrote everything said it could not write
 if ! { echo "# Settings of this device, written by save-config.sh. See /opt/openthinrdp/defaults.conf."
   for k in $(cfg_keys); do [ -n "${OUT[$k]+x}" ] && echo "$k=${OUT[$k]}"; done; true; } > "$T"; then
-  rm -f "$T"; printf "$L_BAD_WRITE\n" "$OTR_ETC"; exit 1
+  rm -f "$T"; printf '%s\n' "$(otr_fmt "$L_BAD_WRITE" "$OTR_ETC")"; exit 1
 fi
 chmod 644 "$T"; sync "$T" 2>/dev/null
-mv -f "$T" "$OTR_CONF" 2>/dev/null || { rm -f "$T"; printf "$L_BAD_WRITE\n" "$OTR_CONF"; exit 1; }
+mv -f "$T" "$OTR_CONF" 2>/dev/null || { rm -f "$T"; printf '%s\n' "$(otr_fmt "$L_BAD_WRITE" "$OTR_CONF")"; exit 1; }
 # changes made with the PIN over the management folder (above): their values, as stored, for the manager
 if [ -n "${PENDK:-}" ]; then
   PF=$OTR_LIB/local-pending.conf; PT=$(mktemp "$OTR_LIB/.pending.XXXXXX")
   { grep -vE "^($(tr ' ' '|' <<< "$PENDK"))=" "$PF" 2>/dev/null; for k in $PENDK; do echo "$k=${V[$k]}"; done; } > "$PT"
   chmod 600 "$PT"; mv -f "$PT" "$PF"
   ev "settings changed with the PIN over the management folder, kept for the file of this device in the folder: $PENDK"
-  printf "NOTE: $L_PENDING_FOR_MANAGER\n" "$PENDK"
+  printf '%s\n' "NOTE: $(otr_fmt "$L_PENDING_FOR_MANAGER" "$PENDK")"
 fi
 
 # the 802.1X password (before the Wi-Fi file, which holds it for an enterprise network)
@@ -530,17 +531,21 @@ H=${V[HOSTNAME]}
 DOM=$(low "${V[DOMAIN]}")
 if [[ $DOM == *.* ]]; then L=$(printf '127.0.1.1\t%s.%s\t%s' "$H" "$DOM" "$H"); else L=$(printf '127.0.1.1\t%s' "$H"); fi
 if grep -q '^127\.0\.1\.1' /etc/hosts; then sed -i "s/^127\.0\.1\.1.*/$L/" /etc/hosts; else echo "$L" >> /etc/hosts; fi
-"$OTR/browser-policy.sh"
-"$OTR/schedule.sh" alarm         # power-on alarm reprogrammed at once with the new times
-"$OTR/apply.sh" now
+# the three that put the settings to work: when one fails (apply.sh gives up when another run does not end in time) the
+# settings are saved all the same, and the person is told that they are not all in use yet
+APPLYFAIL=""
+"$OTR/browser-policy.sh" || APPLYFAIL="$APPLYFAIL browser-policy.sh"
+"$OTR/schedule.sh" alarm || APPLYFAIL="$APPLYFAIL schedule.sh"         # power-on alarm reprogrammed at once with the new times
+"$OTR/apply.sh" now || APPLYFAIL="$APPLYFAIL apply.sh"
+if [ -n "$APPLYFAIL" ]; then ev "settings: saved, but not all of them are in use yet:$APPLYFAIL failed"; printf '%s\n' "NOTE: $L_BAD_APPLY"; fi
 # what the person saving should know (the dialog shows the lines starting with "NOTE: ")
 if [ -n "${OTR_HEALING:-}" ]; then
   ev "settings: saved values not valid any more, back to the project default: $OTR_HEALING"
-  printf "NOTE: $L_BAD_HEALED\n" "$OTR_HEALING"
+  printf '%s\n' "NOTE: $(otr_fmt "$L_BAD_HEALED" "$OTR_HEALING")"
 fi
 [ -z "$LANGLOST" ] || ev "settings: language $LANGLOST has no file on this device (not in the image, not in config\\lang of the management folder): English"
 if [ -n "$WKEYLOST" ]; then
   ev "settings: the Wi-Fi key of ${V[WIFI_SSID]} is not readable on this device (TPM: $(secret_mode)), other settings saved"
-  printf "NOTE: $L_BAD_WIFIKEYLOST\n" "${V[WIFI_SSID]}"
+  printf '%s\n' "NOTE: $(otr_fmt "$L_BAD_WIFIKEYLOST" "${V[WIFI_SSID]}")"
 fi
 exit 0

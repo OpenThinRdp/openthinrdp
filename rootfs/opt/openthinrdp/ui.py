@@ -1077,11 +1077,12 @@ def wifi_fill(w, state, t, nets):
 
 def wifi_scan(WIFI, state):
     """wifi.sh scan and known (blocking: runs in a thread). Keeps the networks and the known ones in state. Returns
-    (the networks found, True when the device has no Wi-Fi adapter); after a failure, what was read so far."""
+    (the networks found, True when the device has no Wi-Fi adapter, 'fail' when it did not answer the search); after a failure, what was read so far."""
     nets = []
     try:
         p = subprocess.run(WIFI + ['scan'], capture_output=True, text=True, timeout=40)
         if p.returncode == 2: return [], True
+        if p.returncode == 3: return [], 'fail'   # the adapter did not answer: not the same as "no networks"
         for l in p.stdout.splitlines():
             f = l.split('\t', 2)
             if len(f) == 3: nets.append({'dbm': int(f[0]), 'sec': f[1], 'ssid': f[2]})
@@ -1165,7 +1166,7 @@ def run_wifi():
         wifi_busy(w, state, True); wifi_say(w, t('scanning'), 'result-busy')
         def run():
             nets, nowifi = wifi_scan(WIFI, state)
-            if nowifi: GLib.idle_add(lambda: (wifi_say(w, t('nowifi'), 'result-err'), wifi_busy(w, state, False)) and False)
+            if nowifi: GLib.idle_add(lambda: (wifi_say(w, t('scanfail' if nowifi == 'fail' else 'nowifi'), 'result-err'), wifi_busy(w, state, False)) and False)
             else: GLib.idle_add(lambda: wifi_fill(w, state, t, nets) and False)
         threading.Thread(target=run, daemon=True).start()
     def forget():
@@ -1199,7 +1200,7 @@ def run_wifi():
 if MODE == 'wifi': run_wifi()
 
 # --- the Bluetooth page (bt.sh as root): the devices around, one paired or removed, the result on the page -------
-# Strings on stdin as for the Wi-Fi page: heading, scanning, nonefound, paired, pair, remove, refresh, close, ok, fail
+# Strings on stdin as for the Wi-Fi page: heading, hint, scanning, nonefound, paired, pair, remove, refresh, close, ok, fail
 def run_bt():
     global code
     T = stdin_texts()
@@ -1209,6 +1210,7 @@ def run_bt():
     card.set_size_request(dp(min(640, SW - 40)), dp(min(560, SH - 40))); card.set_spacing(dp(12))
     if sp: mid.remove(sp)
     card.pack_start(left_label(t('heading'), 'heading'), False, False, 0)
+    if t('hint') != 'hint': card.pack_start(left_label(t('hint'), 'text', 80), False, False, 0)
     lb = Gtk.ListBox(); lb.set_selection_mode(Gtk.SelectionMode.SINGLE)
     sc = Gtk.ScrolledWindow(); sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); sc.set_vexpand(True); sc.add(lb)
     card.pack_start(sc, True, True, 0)
@@ -1229,8 +1231,9 @@ def run_bt():
         for line in out.splitlines():
             p = line.split('\t')
             if len(p) < 3: continue
+            # the address first and the paired flag last, whatever is in between is the name (bt.sh keeps tabs out of it)
             row = Gtk.ListBoxRow(); row.mac = p[0]
-            row.add(left_label(p[1] + ('   · ' + t('paired') if p[2] == '1' else ''), 'text', 70)); lb.add(row)
+            row.add(left_label(' '.join(p[1:-1]) + '  (' + p[0] + ')' + ('   · ' + t('paired') if p[-1] == '1' else ''), 'text', 70)); lb.add(row)
         lb.show_all(); busy(False)
         if not lb.get_children(): say(t('nonefound'), 'text')
         elif res.get_text() == t('scanning'): say('', 'text')
@@ -1248,7 +1251,7 @@ def run_bt():
             r = subprocess.run(BT + [what, row.mac], input=PIN + '\n', capture_output=True, text=True)
             def done():
                 if r.returncode == 0: scan(); say(t('ok'), 'result-ok')
-                else: busy(False); say(t('fail'), 'result-err')
+                else: busy(False); say((r.stdout.strip().split('\n')[0] if r.stdout.strip() else '') or t('fail'), 'result-err')
                 return False
             GLib.idle_add(done)
         threading.Thread(target=run, daemon=True).start()

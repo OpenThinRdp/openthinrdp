@@ -251,7 +251,7 @@ ok "schema: every message named is a text of the device, every pattern kind has 
 ok "schema: the 802.1X identity and the times of the jobs use the same patterns as the schema" '[ "$(sed -n "s/^@eapid *//p" $SCH)" = "$(sed -n "s/^EAP_IDRE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/lib/eap.sh)" ] &&
   [ "$(sed -n "s/^@time *//p" $SCH)" = "$(sed -n "s/^TIMERE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/schedule.sh)" ]'
 ok "schema: on/off and the anonymous data as the device reads them at run time (onoff, anon_level)" '( for v in on yes true 1 si sì attivo acceso ON off no x ""; do printf "SSH=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH=//p")" = "$(case "$(echo "$v" | tr A-Z a-z)" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac)" ] ||
-  exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full x; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(anon_level "$v")" ] ||
+  exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(anon_level "$v")" ] ||
   exit 1; done )'
 ok "schema: &fixed lists only keys of the settings, every key of the management folder and of who controls the device among them" '( F=$(sed -n "s/^&fixed //p" $SCH | tr " " "\n"); for k in $F; do { grep -q "^$k " $SCH ||
   cfg_keys | grep -qx $k || [[ $k == *_PASSWORD ]]; } ||
@@ -303,3 +303,19 @@ ok "release: check-release.sh checks ML-DSA with the pq_verify of the devices (s
   'grep -q "lib/signatures.sh" $CRS && grep -q "pq_verify \"\$1\" \"\$2\" \"\$KEYS/openthinrdp-release-mldsa.pem\"" $CRS && ! grep -qE "4412|3309|pkeyutl" $CRS'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
 [ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
+
+# the certificate authorities of the site in the system trust store: a copy that fails leaves the store as it was
+CAB=$(mktemp -d); CAD=/usr/local/share/ca-certificates/openthinrdp; mkdir -p $OTR_ETC/ca; rm -rf $CAD $CAD.new
+printf '#!/bin/sh\nexit 0\n' > $CAB/update-ca-certificates; chmod +x $CAB/update-ca-certificates
+echo A > $OTR_ETC/ca/zz-test-a.crt; ( PATH=$CAB:$PATH; ca_trust ); ca_first=$(cat $CAD/zz-test-a.crt 2>/dev/null)
+echo B > $OTR_ETC/ca/zz-test-b.crt; printf '#!/bin/sh\nexit 1\n' > $CAB/cp; chmod +x $CAB/cp
+( PATH=$CAB:$PATH; ca_trust ); ca_rc=$?; ca_list=$(ls $CAD); ca_new=$(ls -d $CAD.new 2>/dev/null)
+rm -f $CAB/cp; ( PATH=$CAB:$PATH; ca_trust ); ca_list2=$(ls $CAD | tr '\n' ' ')
+rm -f $OTR_ETC/ca/zz-test-a.crt $OTR_ETC/ca/zz-test-b.crt; ( PATH=$CAB:$PATH; ca_trust ); ca_list3=$(ls $CAD 2>/dev/null)
+rm -rf $CAB $CAD $CAD.new
+ok "certificate authorities: a copy that fails leaves the trust store as it was (and no folder behind); once it works the new set is in; no files at all is an empty set" '[ "$ca_first" = A ] && [ $ca_rc = 1 ] && [ "$ca_list" = zz-test-a.crt ] && [ -z "$ca_new" ] &&
+  [ "$ca_list2" = "zz-test-a.crt zz-test-b.crt " ] && [ -z "$ca_list3" ]'
+# the central files come from Windows: central_conf strips CR and the UTF-8 mark of each file (wifi.sh says "central" by it)
+printf '\xef\xbb\xbfWIFI_SSID=Office\r\nTITLE=x\r\n' > $OTR_LIB/central-zz1.conf; printf '\xef\xbb\xbfWIFI_SSID_2=Other\r\n' > $OTR_LIB/central-zz2.conf
+cc_out=$(central_conf); rm -f $OTR_LIB/central-zz1.conf $OTR_LIB/central-zz2.conf
+ok "central_conf: the central files as one text without CR and without the UTF-8 mark of any of them" '[ "$(grep -cx "WIFI_SSID=Office" <<< "$cc_out")" = 1 ] && grep -qx "WIFI_SSID_2=Other" <<< "$cc_out" && ! grep -q $(printf "\r") <<< "$cc_out"'

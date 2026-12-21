@@ -182,7 +182,6 @@ MGMT_USER           user? BAD_MGMT_USER
 REPORT_INTERVAL     interval
 LIVE_PERSISTENCE    onoff
 ANON_STATS          choice! full errors=errori,error,errors-only,fouten off=no,0,false,disattivato,spento,uit
-SESSION_THRESHOLD   int BAD_THRESHOLD 5 120
 
 [-]
 DEVICE_GROUP        group? BAD_GROUP

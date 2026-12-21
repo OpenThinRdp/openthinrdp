@@ -112,6 +112,9 @@ _otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
   [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now $r" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
   return 1; }
 
+# otr_fmt TEXT VALUE...: TEXT with each %s replaced by the next VALUE. Any other % stays as it is: a translation passed to
+# printf as the format would lose the message at a stray % (100%)
+otr_fmt(){ local t=$1 r="" v; shift; for v; do [[ $t == *%s* ]] || break; r+=${t%%%s*}$v; t=${t#*%s}; done; printf '%s' "$r$t"; }
 # otr_bytes TEXT: its length in bytes. ${#x} counts characters in the UTF-8 locale of the image, and the limits of the Wi-Fi
 # (a name of 32, a passphrase of 8-63) are bytes.
 otr_bytes(){ local LC_ALL=C; echo ${#1}; }
@@ -179,8 +182,11 @@ ver_le(){ dpkg --compare-versions "$1" le "$2" 2>/dev/null; }
 # a web page in the settings (web button or kiosk page): the only reason a device has a browser
 web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }; }
 # the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the older words for it are
-# full. $1 instead of the setting when given
-anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; *) echo full ;; esac; }
+# full. $1 instead of the setting when given. A word nobody knows (a near miss of "off") is off, the most private level, and
+# never full: nothing is sent because of a typing error (anon_known says it, save-config.sh refuses it)
+anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; ""|full|on|yes|1|true|all|completo|tutto|volledig) echo full ;; *) echo off ;; esac; }
+# anon_known VALUE: 0 when VALUE is a word anon_level knows (or empty: the setting as it is)
+anon_known(){ case "$(echo "$1" | tr "A-Z" "a-z")" in ""|off|no|0|false|disattivato|spento|uit|errors|errori|error|errors-only|fouten|full|on|yes|1|true|all|completo|tutto|volledig) return 0 ;; esac; return 1; }
 # the level the data are sent at now: the setting (or $1), but full while a feature in beta is on (the sign-in with a PIN, a
 # badge or a QR card), to help the project find what goes wrong with it (docs/privacy.md)
 anon_effective(){ case "$(cfg SIGNIN)" in ""|password) anon_level "$@" ;; *) echo full ;; esac; }
@@ -204,6 +210,9 @@ managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 # The names of the keys the management folder sets, without their values: central-*.conf are root's only (they may hold
 # the Wi-Fi key), and the kiosk needs to know what the folder decides (the Screens button). $OTR_LIB/central-keys, one
 # name per line, readable by all; written by report.sh after it copies the files of the folder.
+# central_conf: the central files (the management folder's settings) as one text, every CR and UTF-8 mark out (they are
+# written on Windows), for the scripts that look in them
+central_conf(){ local f; for f in "$OTR_LIB"/central-*.conf; do [ -f "$f" ] && sed 's/\r$//; 1s/^\xEF\xBB\xBF//' "$f"; done; return 0; }
 central_keys_write(){ cat "$OTR_LIB"/central-*.conf 2>/dev/null | tr -d '\r' | sed 's/^\xEF\xBB\xBF//' |
   sed -n 's/^[[:space:]]*\([A-Z][A-Z0-9_]*\)[[:space:]]*=.*/\1/p' | sort -u > "$OTR_LIB/central-keys.new" &&
   chmod 644 "$OTR_LIB/central-keys.new" && mv -f "$OTR_LIB/central-keys.new" "$OTR_LIB/central-keys"; }
@@ -286,10 +295,17 @@ cifs_mount(){ timeout 20 mount -t cifs "$1" "$2" -o "${4:+$4,}credentials=$3,ver
 # ca_trust [NOTE]: the certificate authorities of the site ($OTR_ETC/ca/*.crt: of the image, of an update, the manager's)
 # in the system trust store too, not only in Chromium, so FreeRDP (RDP_CERT=verify), curl and Python trust them. Only
 # when they changed (apply.sh, report.sh); NOTE goes into the event
-ca_trust(){ local d=/usr/local/share/ca-certificates/openthinrdp
-  [ "$(cat "$OTR_ETC"/ca/*.crt 2>/dev/null | sha256sum)" != "$(cat $d/*.crt 2>/dev/null | sha256sum)" ] || return 0
-  mkdir -p $d; rm -f $d/*.crt; cp "$OTR_ETC"/ca/*.crt $d/ 2>/dev/null
-  update-ca-certificates --fresh >/dev/null 2>&1 && ev "certificate authorities of the site: $(ls $d/*.crt 2>/dev/null | wc -l) in the system trust store${1:+ ($1)}"
+ca_trust(){ local d=/usr/local/share/ca-certificates/openthinrdp n
+  [ "$(cat "$OTR_ETC"/ca/*.crt 2>/dev/null | sha256sum)" != "$(cat "$d"/*.crt 2>/dev/null | sha256sum)" ] || return 0
+  # the new set is made in a folder of its own and put in place only when every file was copied: a failed copy leaves the
+  # trust store as it was, not empty (no certificate files at all in $OTR_ETC/ca is a real, empty set)
+  n="$d.new"; rm -rf "$n"; mkdir -p "$n" || return 1
+  if compgen -G "$OTR_ETC/ca/*.crt" >/dev/null && ! cp "$OTR_ETC"/ca/*.crt "$n"/ 2>/dev/null; then
+    rm -rf "$n"; ev "certificate authorities of the site: not copied, the system trust store is as it was"; return 1; fi
+  rm -rf "$d.old"
+  if { [ ! -e "$d" ] || mv "$d" "$d.old"; } && mv "$n" "$d"; then rm -rf "$d.old"
+  else [ -e "$d.old" ] && [ ! -e "$d" ] && mv "$d.old" "$d"; rm -rf "$n"; ev "certificate authorities of the site: not put in place, the system trust store is as it was"; return 1; fi
+  update-ca-certificates --fresh >/dev/null 2>&1 && ev "certificate authorities of the site: $(find "$d" -name '*.crt' 2>/dev/null | wc -l) in the system trust store${1:+ ($1)}"
 }
 # grub_setup: the boot menu of a PC installed from the ISO, once. Direct and silent: no menu, no kernel or systemd
 # messages, the splash until the sign-in screen. Installed alongside Windows (the installer's entry of that name, the

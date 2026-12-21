@@ -43,7 +43,7 @@ dns_on(){   # DNS servers of the tunnel (none = resolv.conf stays as it is)
   if ! head -1 "$RES" 2>/dev/null | grep -qx "$OURS"; then cp "$RES" "$RUN/resolv.before" 2>/dev/null || : > "$RUN/resolv.before"; fi
   t=$(mktemp)
   # the domain of the office first, the search domains of the local network after
-  s=$(echo $DOM $(sed -n 's/^search[[:space:]]\+//p' "$RUN/resolv.before" | head -1) | tr ' ' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ')
+  s=$(printf '%s\n' "$DOM" "$(sed -n 's/^search[[:space:]]\+//p' "$RUN/resolv.before" | head -1)" | tr ' ' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ')
   { echo "$OURS"; echo "# the DNS of the tunnel first, the earlier ones after; restored when the tunnel goes down"
     [ -n "${s// /}" ] && echo "search ${s% }"
     for d in $list; do [ $n -lt 3 ] && { echo "nameserver $d"; n=$((n+1)); }; done
@@ -53,6 +53,9 @@ dns_on(){   # DNS servers of the tunnel (none = resolv.conf stays as it is)
   cmp -s "$t" "$RES" || res_write "$t"
   rm -f "$t"
 }
+# the DNS servers named in the settings (VPN_DNS) or kept for OpenVPN ($RUN/openvpn.dns), one word each, as dns_on takes them
+dns_cfg(){ local -a l; read -ra l <<< "$(cfg VPN_DNS)"; dns_on "${l[@]}"; }
+dns_kept(){ local -a l; read -ra l < "$RUN/openvpn.dns" 2>/dev/null; dns_on "${l[@]}"; }
 dns_off(){
   head -1 "$RES" 2>/dev/null | grep -qx "$OURS" || { rm -f "$RUN/resolv.before"; return 0; }
   if [ -f "$RUN/resolv.before" ]; then res_write "$RUN/resolv.before"; rm -f "$RUN/resolv.before"; fi
@@ -75,15 +78,18 @@ wg_endpoint(){   # name:port -> address:port (51820 when no port)
   a=$(getent ahostsv4 "$h" 2>/dev/null | awk 'NR==1{print $1}')
   [ -n "$a" ] && echo "$a:$p"
 }
+# the route to the server that wg_up made (a line of words for ip route), taken away
+wg_hostroute_del(){ local -a hr; [ -f "$RUN/wg.hostroute" ] || return 0; read -ra hr < "$RUN/wg.hostroute"; ip route del "${hr[@]}" 2>/dev/null; return 0; }
 wg_down(){
   ip link show "$WG" >/dev/null 2>&1 || { rm -f "$RUN/wg.sig"; return 0; }
   ip link del "$WG" 2>/dev/null
-  [ -f "$RUN/wg.hostroute" ] && ip route del $(cat "$RUN/wg.hostroute") 2>/dev/null
+  wg_hostroute_del
   rm -f "$RUN/wg.sig" "$RUN/wg.hostroute"; dns_off
   ev "VPN: WireGuard tunnel down"
 }
 wg_up(){
   local server key addr routes ep sig gw dev r k allowed psk
+  local -a hr rl
   server=$(cfg VPN_SERVER); key=$(cfg VPN_SERVER_KEY); addr=$(cfg VPN_ADDRESS); routes=$(cfg VPN_ROUTES)
   if [ -z "$server" ] || [ -z "$key" ] || [ -z "$addr" ]; then
     echo "wireguard: VPN_SERVER, VPN_SERVER_KEY and VPN_ADDRESS are needed" > "$RUN/state"; wg_down; return 0; fi
@@ -97,7 +103,7 @@ wg_up(){
   sig=$(printf '%s|' "$key" "$addr" "$allowed" "$(wg pubkey < "$k")")
   if [ "$(cat "$RUN/wg.sig" 2>/dev/null)" != "$sig" ] || ! ip link show "$WG" >/dev/null 2>&1; then
     ip link del "$WG" 2>/dev/null
-    [ -f "$RUN/wg.hostroute" ] && ip route del $(cat "$RUN/wg.hostroute") 2>/dev/null
+    wg_hostroute_del
     ip link add "$WG" type wireguard || { echo "wireguard: interface not created (kernel module?)" > "$RUN/state"; return 0; }
     ip link set "$WG" mtu 1420
     ip address add "$addr" dev "$WG"
@@ -107,19 +113,28 @@ wg_up(){
   # the pre-shared key from the manager, when there is one (/dev/null takes it away)
   psk=$(secret_path vpn-wg.psk); [ -s "$psk" ] || psk=/dev/null
   wg set "$WG" private-key "$k" peer "$key" preshared-key "$psk" endpoint "$ep" allowed-ips "$allowed" persistent-keepalive 25
-  ip link set "$WG" up
   if [ -z "$routes" ]; then
     # all the traffic: the server itself stays on the way it has now, the rest through the tunnel (two halves, so
-    # the default route of DHCP stays and comes back by itself when the tunnel goes)
-    read -r gw dev < <(ip -4 route show default | awk '{for(i=1;i<NF;i++){if($i=="via")g=$(i+1);if($i=="dev")d=$(i+1)}; print g, d; exit}')
-    if [ -n "$gw" ]; then r="${ep%:*}/32 via $gw dev $dev"; ip route replace $r; echo "$r" > "$RUN/wg.hostroute"; fi
+    # the default route of DHCP stays and comes back by itself when the tunnel goes). "-" = a default route with no
+    # gateway (a point-to-point link)
+    read -r gw dev < <(ip -4 route show default | awk '{g="-"; d=""; for(i=1;i<NF;i++){if($i=="via")g=$(i+1);if($i=="dev")d=$(i+1)}; print g, d; exit}')
+    # no default route yet (boot, before DHCP: the Wi-Fi, a late cable): the two halves would take the packets to the server
+    # into the tunnel itself and the handshake could never be made. The tunnel stays down; the check (every 5 minutes) and
+    # the next apply make it again when there is a way out
+    if [ -z "${dev:-}" ]; then
+      wg_down; echo "wireguard: waiting for the network (no default route yet)" > "$RUN/state"; return 0; fi
+    hr=("${ep%:*}/32"); [ "$gw" = - ] || hr+=(via "$gw"); hr+=(dev "$dev")
+    ip route replace "${hr[@]}"; echo "${hr[*]}" > "$RUN/wg.hostroute"
+    ip link set "$WG" up
     ip route replace 0.0.0.0/1 dev "$WG"; ip route replace 128.0.0.0/1 dev "$WG"
   else
-    for r in $(echo "$routes" | tr ',;' '  '); do ip route replace "$r" dev "$WG"; done
+    ip link set "$WG" up
+    IFS=' ,;' read -ra rl <<< "$routes"
+    for r in "${rl[@]}"; do [ -z "$r" ] || ip route replace "$r" dev "$WG"; done
   fi
   echo "$ep" > "$RUN/wg.endpoint"
   echo "wireguard: up" > "$RUN/state"
-  dns_on $(cfg VPN_DNS)
+  dns_cfg
 }
 wg_status(){
   local hs now
@@ -154,7 +169,7 @@ cidr_mask(){ local n=${1%/*} p=${1#*/} m=0 i o=""; [ "$p" = "$1" ] && p=32
   m=$(( p == 0 ? 0 : (0xFFFFFFFF << (32 - p)) & 0xFFFFFFFF ))
   for i in 24 16 8 0; do o="$o$(( (m >> i) & 255 ))."; done; echo "$n ${o%.}"; }
 ovpn_run(){
-  local p a r; local -a o=()
+  local p a r; local -a o=() rl cm
   p=$(secret_path vpn-openvpn.conf); a=$(secret_path vpn-openvpn.auth)
   [ -s "$p" ] || exit 1
   # user or password refused: the next try in an hour, or as soon as the manager sends them again (auth_in). Tried
@@ -164,7 +179,8 @@ ovpn_run(){
     sleep 3600 & wait $!; rm -f "$RUN/openvpn.authfail"
   fi
   [ -s "$a" ] && o+=(--auth-user-pass "$a")
-  for r in $(cfg VPN_ROUTES | tr ',;' '  '); do o+=(--route $(cidr_mask "$r")); done
+  IFS=' ,;' read -ra rl <<< "$(cfg VPN_ROUTES)"
+  for r in "${rl[@]}"; do [ -z "$r" ] || { read -ra cm <<< "$(cidr_mask "$r")"; o+=(--route "${cm[@]}"); }; done
   openvpn --config "$p" "${o[@]}" --auth-nocache --auth-retry none --script-security 2 \
     --up "$OTR/vpn.sh openvpn-up" --down "$OTR/vpn.sh openvpn-down" --down-pre --status "$RUN/openvpn.status" 30 2>&1 |
   while IFS= read -r l; do
@@ -198,8 +214,10 @@ profile_in(){
   # Windows line ends, and the UTF-8 mark a file saved by Notepad (or a .NET program's input) starts with
   sed -i 's/\r$//; 1s/^\xEF\xBB\xBF//' "$t"
   if ! grep -Eq '^[[:space:]]*(remote|client)([[:space:]]|$)' "$t"; then rm -f "$t"; echo "ERROR=not an OpenVPN client profile (no remote or client line)"; exit 1; fi
-  if grep -Eiq '^[[:space:]]*(script-security|up|down|route-up|route-pre-down|ipchange|tls-verify|auth-user-pass-verify|client-connect|client-disconnect|learn-address|plugin|management|daemon|log|log-append|writepid|cd|chroot|status)([[:space:]]|$)' "$t"; then
-    rm -f "$t"; echo "ERROR=the profile runs commands or writes files (script-security, up/down, plugin...): remove those lines"; exit 1; fi
+  # every option that runs a program, loads code, or writes a file (openvpn(8)). A line can name an option with "--" in front
+  # and with quotes, as OpenVPN reads it; any option starting with "management" is a socket to the process
+  if grep -Eiq '^[[:space:]]*["'"'"']?(--)?(script-security|up|down|up-restart|route-up|route-pre-down|ipchange|iproute|tls-verify|tls-export-cert|auth-user-pass-verify|client-connect|client-disconnect|learn-address|plugin|management[a-z-]*|daemon|inetd|log|log-append|writepid|cd|chroot|status|config|tmp-dir|engine|providers|pkcs11-providers|ifconfig-pool-persist)["'"'"']?([[:space:]]|$)' "$t"; then
+    rm -f "$t"; echo "ERROR=the profile runs commands or writes files (script-security, up/down, iproute, plugin...): remove those lines"; exit 1; fi
   secret_store vpn-openvpn.conf "$t"; rm -f "$RUN/openvpn.authfail"
   ev "VPN: OpenVPN profile received from the manager ($(grep -E '^[[:space:]]*remote[[:space:]]' "$(secret_path vpn-openvpn.conf)" | head -1 | awk '{print $2":"$3}'))"
   [ "$(cfg VPN)" = openvpn ] && { systemctl restart --no-block openthinrdp-vpn.service 2>/dev/null; ovpn_start; }
@@ -237,25 +255,53 @@ psk_in(){
 # settings screen in /run/openthinrdp-tailscale (one line, readable by the kiosk: no secret in it)
 TSF=/run/openthinrdp-tailscale
 ts_state(){ tailscale status --json 2>/dev/null | sed -n "s/^[[:space:]]*\"$1\":[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -1; }
-ts_status(){
-  command -v tailscale >/dev/null || { echo "tailscale: not installed (no Internet when it was turned on: it installs at the next try)"; return; }
-  case "$(ts_state BackendState)" in
-    Running) echo "tailscale: up $(tailscale ip -4 2>/dev/null | head -1)" ;;
-    NeedsLogin) u=$(ts_state AuthURL); echo "tailscale: sign in at ${u:-(link not ready yet)}" ;;
-    "") echo "tailscale: down" ;;
-    *) echo "tailscale: $(ts_state BackendState)" ;;
+# the state as "kind data": notinstalled | up ADDRESS | signin LINK | down | other STATE. The settings screen reads it from TSF
+# and says it in the language of the device; ts_status says it in English for the report
+ts_line(){
+  local u s
+  command -v tailscale >/dev/null || { echo notinstalled; return; }
+  s=$(ts_state BackendState)
+  case "$s" in
+    Running) echo "up $(tailscale ip -4 2>/dev/null | head -1)" ;;
+    # the link comes from the local service: only what a link is made of
+    NeedsLogin) u=$(ts_state AuthURL | tr -cd 'A-Za-z0-9:/._~?&=%+#-'); echo "signin $u" ;;
+    "") echo down ;;
+    *) echo "other $(printf '%s' "$s" | tr -cd 'A-Za-z0-9 ._-' | cut -c1-40)" ;;
   esac; }
+ts_status(){
+  local k d; read -r k d <<< "$(ts_line)"
+  case "$k" in
+    notinstalled) echo "tailscale: not installed (no Internet when it was turned on: it installs at the next try)" ;;
+    up) echo "tailscale: up $d" ;;
+    signin) echo "tailscale: sign in at ${d:-(link not ready yet)}" ;;
+    down) echo "tailscale: down" ;;
+    *) echo "tailscale: $d" ;;
+  esac; }
+# TSF written for the group of the kiosk to read, not for every account: the sign-in link in it lets whoever holds it add a
+# device to the account while it is valid. Rewritten at every check, so it is gone once the device is signed in
+ts_write(){ ( umask 027; printf '%s\n' "$1" > "$TSF" ); chgrp "$OTR_KIOSK_USER" "$TSF" 2>/dev/null; chmod 640 "$TSF"; }
 # Tailscale is not in the image (it would weigh on every device for the few that use it): installed here when it is
 # turned on, from its signed repository (python3 fetches the key and the list: no curl), and kept up to date with the
 # security updates; removed with its repository when it is turned off (signing in again is then needed). Measured
 # before it is installed, as every install of the device (lib/apt.sh)
-ts_install(){ local why=""; command -v tailscale >/dev/null && return 0
-  echo "tailscale: installing" > "$TSF"; chmod 644 "$TSF"
-  timeout 120 python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
-  timeout 120 python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" https://pkgs.tailscale.com/stable/debian/trixie.tailscale-keyring.list /etc/apt/sources.list.d/tailscale.list &&
+ts_install(){ local why="" cn k; command -v tailscale >/dev/null && return 0
+  ts_write installing
+  # the Debian release of the image (the repository has one list per release), and the key only when it is the one of
+  # Tailscale: the fingerprint of its first packet (SHA-1 of the OpenPGP public key packet) is pinned here
+  cn=$(. /etc/os-release 2>/dev/null; echo "${VERSION_CODENAME:-}"); [[ $cn =~ ^[a-z]+$ ]] || cn=trixie
+  k=$(mktemp)
+  timeout 120 python3 -c "import hashlib, sys, urllib.request
+urllib.request.urlretrieve(sys.argv[1], sys.argv[2])
+d = open(sys.argv[2], 'rb').read()
+n = int.from_bytes(d[1:3], 'big')
+sys.exit(0 if d[:1] == b'\x99' and hashlib.sha1(d[:3 + n]).hexdigest().upper() == sys.argv[3] else 1)" "https://pkgs.tailscale.com/stable/debian/$cn.noarmor.gpg" "$k" 2596A99EAAB33821893C0A79458CA832957F5868 &&
+  install -m 644 "$k" /usr/share/keyrings/tailscale-archive-keyring.gpg &&
+  printf 'deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian %s main\n' "$cn" > /etc/apt/sources.list.d/tailscale.list &&
+  rm -f "$k" &&
   apt_update now && why=$(apt_fits tailscale) && [ -z "$why" ] && apt_install tailscale >/dev/null 2>&1 &&
   printf 'Unattended-Upgrade::Origins-Pattern {\n        "site=pkgs.tailscale.com";\n};\n' > /etc/apt/apt.conf.d/54openthinrdp-tailscale &&
   { ev "Tailscale installed"; return 0; }
+  rm -f "$k"
   ev "Tailscale could not be installed (${why:-no Internet, or no package for $(dpkg --print-architecture)})"; return 1; }
 ts_up(){
   ts_install
@@ -264,7 +310,7 @@ ts_up(){
     # not signed in yet: "up" asks the service for a sign-in link and waits; 10 s are enough for the link
     [ "$(ts_state BackendState)" = Running ] || timeout 15 tailscale up --hostname="$(hostname)" --timeout=10s >/dev/null 2>&1
   fi
-  ts_status > "$TSF"; chmod 644 "$TSF"; }
+  ts_write "$(ts_line)"; }
 ts_down(){ command -v tailscale >/dev/null || { rm -f "$TSF"; return 0; }
   systemctl is-active -q tailscaled.service && { tailscale down >/dev/null 2>&1; systemctl disable --now tailscaled.service >/dev/null 2>&1; }
   apt_purge tailscale >/dev/null 2>&1 &&
@@ -286,20 +332,22 @@ case "$1" in
       wireguard)
         if ip link show "$WG" >/dev/null 2>&1; then
           hs=$(wg show "$WG" latest-handshakes 2>/dev/null | awk 'NR==1{print $2}')
-          # silent for 3 minutes: the server's address may have changed (dynamic DNS)
+          # silent for 3 minutes: the server's address may have changed (dynamic DNS), or the tunnel was made with no way
+          # out (no route to the server: a full tunnel made before the network was there)
           if [ -z "$hs" ] || [ $(( $(date +%s) - ${hs:-0} )) -gt 180 ]; then
             ep=$(wg_endpoint "$(cfg VPN_SERVER)")
-            [ -n "$ep" ] && [ "$ep" != "$(cat "$RUN/wg.endpoint" 2>/dev/null)" ] && { wg_up; ev "VPN: WireGuard server now at $ep"; }
+            if [ -n "$ep" ] && [ "$ep" != "$(cat "$RUN/wg.endpoint" 2>/dev/null)" ]; then wg_up; ev "VPN: WireGuard server now at $ep"
+            elif [ -z "$(cfg VPN_ROUTES)" ] && [ ! -s "$RUN/wg.hostroute" ]; then wg_up; fi
           fi
-          dns_on $(cfg VPN_DNS)
+          dns_cfg
         else wg_up; fi ;;
-      openvpn) [ -f "$RUN/openvpn.up" ] && dns_on $(cat "$RUN/openvpn.dns" 2>/dev/null) ;;
+      openvpn) [ -f "$RUN/openvpn.up" ] && dns_kept ;;
       tailscale) ts_up ;;
     esac ;;
   dns)
     case "$(cfg VPN)" in
-      wireguard) ip link show "$WG" >/dev/null 2>&1 && dns_on $(cfg VPN_DNS) ;;
-      openvpn) [ -f "$RUN/openvpn.up" ] && dns_on $(cat "$RUN/openvpn.dns" 2>/dev/null) ;;
+      wireguard) ip link show "$WG" >/dev/null 2>&1 && dns_cfg ;;
+      openvpn) [ -f "$RUN/openvpn.up" ] && dns_kept ;;
     esac; exit 0 ;;
   status)
     case "$(cfg VPN)" in

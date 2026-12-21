@@ -56,6 +56,8 @@ t firewall-tests.sh
 t background-tests.sh
 # --- the Wi-Fi page, used with clicks and keys
 t wifi-page-tests.sh
+# the Bluetooth page: bt.sh with a bluetoothctl stand-in
+t bt-tests.sh
 
 t usb-stick-tests.sh
 t publish-tests.sh
