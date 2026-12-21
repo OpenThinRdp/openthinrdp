@@ -293,12 +293,12 @@ ok "release: every file of translations/ says the version it holds the texts of 
 # check-release.sh (after a release): the sha256 of a file read from the JSON of GitHub as it comes (the uploader of
 # each file has fields of its own, a file may have no digest), and its ML-DSA check the one of the devices
 CRS=/src/management/publish/check-release.sh
-eval "$(sed -n '/^digest(){/,/f = 1 }.; }$/p' $CRS)"
+eval "$(sed -n '/^digest(){/,/exit }.; }$/p' $CRS)"
 printf '%s\n' '{"name": "v9", "assets": [ {"url": "u", "name": "a.tar.gz", "uploader": {"login": "x", "id": 1}, "size": 5,' \
   ' "digest": "sha256:'"$(printf 'a%.0s' $(seq 64))"'"}, {"name": "b.iso", "uploader": {"login": "x"}, "digest": null},' \
-  ' {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
+  ' {"name": "e.txt", "uploader": {"login": "x"}}, {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
 ok "release: check-release.sh is valid bash and reads the sha256 of each file of a release, none when GitHub gives none" \
-  'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ]'
+  'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ] && [ -z "$(digest /tmp/crs.json e.txt)" ]'
 ok "release: check-release.sh checks ML-DSA with the pq_verify of the devices (signatures.sh), against the project key; nothing of the format of its own" \
   'grep -q "lib/signatures.sh" $CRS && grep -q "pq_verify \"\$1\" \"\$2\" \"\$KEYS/openthinrdp-release-mldsa.pem\"" $CRS && ! grep -qE "4412|3309|pkeyutl" $CRS'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
