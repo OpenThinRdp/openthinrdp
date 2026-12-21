@@ -213,11 +213,14 @@ ok "report.sh: a new device (no data sent, no central settings taken) sends befo
 ok "report.sh: the anonymous data in a unit of their own (systemd-run): the oneshot service stops what it leaves in the background" 'grep -qF "systemd-run --no-block --quiet --collect" $OTR/report.sh &&
   [ $(grep -c "stats_start" $OTR/report.sh) -eq 3 ]'
 # the hardware report really sent: once per run of the test (its stamp), not again at the next report
+# the send looks only when the event log is newer than the last look: made newer before each run
+ev5(){ touch -d "@$(( $(date +%s) + 5 ))" $OTR_EVENTS; }
 cp "$OTR_LOG/selftest.md" /tmp/selftest.keep2 2>/dev/null; printf '%s\n' '### Network' '- `FAIL` **IP address**: none' > "$OTR_LOG/selftest.md"
-rm -f $SL/stats-hardware-sent; printf 'ANON_STATS=full\n' > $OTR_CONF; : > "$SB/sent"; OTR_STATS_URL=$GU $OTR/stats.sh; h1=$(grep -o otr_hardware "$SB/sent" | wc -l); OTR_STATS_URL=$GU $OTR/stats.sh; h2=$(grep -o otr_hardware "$SB/sent" | wc -l)
-touch "$OTR_LOG/selftest.md"; sleep 1; touch "$OTR_LOG/selftest.md"; OTR_STATS_URL=$GU $OTR/stats.sh; h3=$(grep -o otr_hardware "$SB/sent" | wc -l)
+rm -f $SL/stats-hardware-sent; printf 'ANON_STATS=full\n' > $OTR_CONF; : > "$SB/sent"; ev5; OTR_STATS_URL=$GU $OTR/stats.sh; h1=$(grep -o otr_hardware "$SB/sent" | wc -l); ev5; OTR_STATS_URL=$GU $OTR/stats.sh; h2=$(grep -o otr_hardware "$SB/sent" | wc -l)
+touch "$OTR_LOG/selftest.md"; sleep 1; touch "$OTR_LOG/selftest.md"; ev5; OTR_STATS_URL=$GU $OTR/stats.sh; h3=$(grep -o otr_hardware "$SB/sent" | wc -l)
 if [ -f /tmp/selftest.keep2 ]; then mv /tmp/selftest.keep2 "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
-ok "anonymous data: the hardware report goes out once for a run of the test: not again at the next report, again after a new run" '[ "$h1" -gt 0 ] && [ "$h2" = "$h1" ] && [ "$h3" -gt "$h2" ] || { echo "DIAG hardware sends: $h1 $h2 $h3; $(ls -l --time-style=+%s $SL/stats-hardware-sent /run/openthinrdp/stats 2>&1 | tr "\n" " ") sel=$(stat -c %Y $OTR_LOG/selftest.md 2>&1) now=$(date +%s)" >&2; false; }'
+ok "anonymous data: the hardware report goes out once for a run of the test: not again at the next report, again after a new run" '[ "$h1" -gt 0 ] && [ "$h2" = "$h1" ] && [ "$h3" -gt "$h2" ]'
+touch $OTR_EVENTS
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -f /var/lib/openthinrdp/stats-sent; printf 'ANON_STATS=full\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh; : > $OTR_CONF
 ok "anonymous data: no answer = not marked as sent, tried again at the next report" '[ ! -e /var/lib/openthinrdp/stats-sent ]'
 ok "no client script calls curl (not in the image)" '! grep -nE "^[^#]*\bcurl " $OTR/*.sh $OTR/lib/*.sh'
