@@ -391,7 +391,12 @@ ok "VPN WireGuard full tunnel: no default route = no route into the tunnel and t
   [ "$gw_host" = 1 ] && [ "$gw_halves" = 2 ]'
 # Tailscale: the state file for the settings screen is "kind data", readable by the group of the kiosk and not by every account
 TSB=$(mktemp -d)
-printf '#!/bin/sh\ncase "$1" in status) printf "  \"BackendState\": \"NeedsLogin\",\n  \"AuthURL\": \"https://login.example/a/abc123\",\n" ;; esac\nexit 0\n' > $TSB/tailscale; chmod +x $TSB/tailscale
+cat > $TSB/tailscale <<'EOT'
+#!/bin/sh
+[ "$1" = status ] && printf '  "BackendState": "NeedsLogin",\n  "AuthURL": "https://login.example/a/abc123",\n'
+exit 0
+EOT
+chmod +x $TSB/tailscale
 echo VPN=tailscale >> $OTR_CONF
 ts_st=$(PATH=$TSB:$PATH $OTR/vpn.sh status); PATH=$TSB:$PATH $OTR/vpn.sh apply >/dev/null 2>&1
 ts_file=$(cat /run/openthinrdp-tailscale); ts_mode=$(stat -c "%a %G" /run/openthinrdp-tailscale)

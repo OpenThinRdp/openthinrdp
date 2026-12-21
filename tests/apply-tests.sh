@@ -54,7 +54,7 @@ ok "apply.sh boot: one setting changed (REPORT_INTERVAL) gives exactly one daemo
 # USB_REDIRECT goes into a udev rule that root runs: only vendor:product ids get in, a value with a quote or another key is left out
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nUSB_REDIRECT=abcd:0001 1234:00"x 5678:0002",RUN+="/tmp/x"\n' > "$OTR_CONF"
 : > "$OTR_EVENTS"; apply_run boot
-ok "apply.sh: only vendor:product ids of USB_REDIRECT reach the udev rule, anything else is left out and said" 'grep -q "idVendor==\"abcd\", ATTRS{idProduct}==\"0001\"" /etc/udev/rules.d/71-openthinrdp-usb-whole.rules &&
+ok "apply.sh: only vendor:product ids of USB_REDIRECT reach the udev rule, anything else is left out and said" 'grep -q "idVendor}==\"abcd\", ATTRS{idProduct}==\"0001\"" /etc/udev/rules.d/71-openthinrdp-usb-whole.rules &&
   ! grep -q "RUN\|1234\|5678" /etc/udev/rules.d/71-openthinrdp-usb-whole.rules && grep -q "USB: .* is not a vendor:product id" "$OTR_EVENTS"'
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' > "$OTR_CONF"; apply_run boot
 # /etc/network/interfaces is written whole or not at all: when the copy next to it cannot be made, the file stays as it

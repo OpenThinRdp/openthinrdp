@@ -246,7 +246,7 @@ client_in(){
   local pw s na
   # the decrypted key is written here: a folder in memory (root's /run), taken away at every way out, also a signal
   # (d is not local: the trap runs when the script ends, after this function)
-  dirs; install -d -m 700 /run/openthinrdp; d=$(mktemp -d /run/openthinrdp/client.XXXXXX); chmod 700 "$d"
+  dirs; mkdir -p /run/openthinrdp; d=$(mktemp -d /run/openthinrdp/client.XXXXXX); chmod 700 "$d"
   trap 'rm -rf "$d"' EXIT
   fail(){ rm -rf "$d"; echo "ERROR=$*"; exit 1; }
   head -c 262144 | sed 's/\r$//; 1s/^\xEF\xBB\xBF//' > "$d/in"
