@@ -49,7 +49,11 @@ list(){ local l n tp ty sz mo b
 # a disk of the list, or the reason it is not
 allowed(){ list | cut -f1 | grep -qxF -- "$1" || { echo "ERROR=$1 is not a USB disk this device may write"; exit 3; }; }
 # unmount DISK: what of it is mounted unmounted; 1 when something of it is still mounted
-unmount(){ local p r=0; for p in $(lsblk -nrpo NAME "$1" 2>/dev/null); do findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && { umount "$p" 2>/dev/null || r=1; }; done; return $r; }
+unmount(){ local p r=0; for p in $(lsblk -nrpo NAME "$1" 2>/dev/null); do
+    findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && umount "$p" 2>/dev/null
+    # looked at again: only a partition that is really gone lets the write go on
+    findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && r=1
+  done; return $r; }
 
 case "$1" in
   list) list ;;

@@ -27,7 +27,7 @@ case $cmd in
   tpm2_changeauth) auth "${a[0]}" > /tmp/tpmstub/lockout ;;
 esac
 EOF
-chmod +x $TS/bin/tpm2stub
+chmod +x $TS/bin/tpm2stub; sed -i "s#/tmp/tpmstub#$TS#g" $TS/bin/tpm2stub
 for c in createprimary startauthsession policypcr flushcontext pcrread getcap create load unseal hmac dictionarylockout changeauth; do ln -sf tpm2stub $TS/bin/tpm2_$c; done
 # signin-key.sh with the stand-in: its TPM device is /dev/null (a character device), its sysfs the folder above
 skey(){ OTR_TPM_DEV=/dev/null OTR_TPM_SYS=$TS/sys PATH=$TS/bin:$PATH $SK "$@"; }
@@ -43,9 +43,9 @@ ok "sign-in key: an id is letters and digits, a user a user name, a secret a PIN
   { echo 1234 | skey enroll p1 password "a b" >/dev/null 2>&1; [ $? = 2 ]; } && { printf "123\npw\n" | skey enroll p1 password u >/dev/null 2>&1; [ $? = 2 ]; } &&
   { echo 1234 | skey enroll p1 other u >/dev/null 2>&1; [ $? = 2 ]; } &&
   ( for b in 04A1B2C3 "04a1 b2" "04a1b2+12ab" "04a1b2+123" "#1234" ""; do printf "%s\npw\n" "$b" | skey enroll p1 password u >/dev/null 2>&1; [ $? = 2 ] || exit 1; done ) && [ ! -d $SDIR/p/p1 ]'
-printf '4826\nPassword.Pesa1\n' | skey enroll mario password PESA-1 > /tmp/en1.out 2>&1; EN1=$?
+printf '482691735204\nPassword.Pesa1\n' | skey enroll mario password PESA-1 > /tmp/en1.out 2>&1; EN1=$?
 printf '7731\nPassword.Pesa1\n' | skey enroll anna password PESA-1 > /tmp/en2.out 2>&1; EN2=$?
-printf '4826\nAltra\n' | skey enroll luca password PESA-1 > /tmp/en3.out 2>&1; EN3=$?
+printf '482691735204\nAltra\n' | skey enroll luca password PESA-1 > /tmp/en3.out 2>&1; EN3=$?
 ok "sign-in key: two people enrolled for the station, their passwords sealed; a third with the same PIN refused (8)" '[ $EN1 = 0 ] && [ $EN2 = 0 ] && [ $EN3 = 8 ] && [ ! -d $SDIR/p/luca ] &&
   skey status | grep -qx "person=mario password PESA-1 .*" && skey status | grep -qx "person=anna password PESA-1 .*"'
 # a person waiting for the certificate (a folder .new): another with the same secret refused, the person herself enrolled again
@@ -58,8 +58,8 @@ ok "sign-in key: the same secret as a person waiting for the certificate is refu
 ok "sign-in key: the fingerprint key, the fingerprints, the users and the sealed passwords are root s alone; the folders listed for the kiosk" '[ "$(stat -c %a $SDIR/fp.priv)" = 600 ] &&
   [ "$(stat -c %a $SDIR/p/mario/tag)" = 600 ] && [ "$(stat -c %a $SDIR/p/mario/user)" = 600 ] && [ "$(stat -c %a $SDIR/p/mario/pw.priv)" = 600 ] && [ "$(stat -c %a $SDIR/p/mario)" = 755 ] &&
   [ "$(stat -c %a $SDIR/p)" = 755 ]'
-ok "sign-in key: the secret is in no file, not even its hash; what the TPM gets is its authorization (32 characters)" '! grep -rq 4826 $SDIR &&
-  ! grep -rq "$(printf 4826 | sha256sum | cut -c1-64)" $SDIR && [ "$(head -1 $SDIR/p/mario/pw.priv | tr -d "\n" | wc -c)" = 32 ]'
+ok "sign-in key: the secret is in no file, not even its hash; what the TPM gets is its authorization (32 characters)" '! grep -rq 482691735204 $SDIR &&
+  ! grep -rq "$(printf 482691735204 | sha256sum | cut -c1-64)" $SDIR && [ "$(head -1 $SDIR/p/mario/pw.priv | tr -d "\n" | wc -c)" = 32 ]'
 F1=$(echo 7731 | skey find PESA-1); FR1=$?
 ok "sign-in key: the PIN finds its person, the password of the station comes out" '[ $FR1 = 0 ] && [ "$F1" = "$(printf "password anna PESA-1\nPassword.Pesa1")" ]'
 F2=$(echo 7731 | skey find SOMEONE-ELSE); FR2=$?
@@ -76,10 +76,10 @@ ok "sign-in key: 4 wrong PINs are only counted; the 5th brings a minute of wait,
 echo "19 0" > /var/lib/openthinrdp/signin-fails; echo 0000 | skey find >/dev/null 2>&1; B20=$?; echo 7731 | skey find >/dev/null 2>&1; B21=$?
 ok "sign-in key: at 20 wrong in a row the device takes no more PINs (5), the right one neither, until the manager unblocks it" '[ $B20 = 5 ] && [ $B21 = 5 ] && skey status | grep -qx blocked=yes &&
   grep -q "20 wrong in a row, this device takes no more" /var/log/openthinrdp/events.log'
-echo whatever | skey unlock >/dev/null 2>&1; UL=$?; echo 4826 | skey find > /tmp/ul.out 2>&1; UF=$?
+echo whatever | skey unlock >/dev/null 2>&1; UL=$?; echo 482691735204 | skey find > /tmp/ul.out 2>&1; UF=$?
 ok "sign-in key: unlock brings the count back to zero; the right PIN works again and a success clears the count" '[ $UL = 0 ] && [ $UF = 0 ] && [ "$(head -1 /tmp/ul.out)" = "password mario PESA-1" ] && [ ! -e /var/lib/openthinrdp/signin-fails ]'
 FPOK=$(skey status | grep ^fp=)
-: > $TS/pcrbad; echo 4826 | skey find >/dev/null 2>&1; PB=$?; FPB=$(skey status | grep ^fp=); printf '9999\npw\n' | skey enroll eva password PESA-1 > /tmp/pb.out 2>&1; PBE=$?; rm -f $TS/pcrbad
+: > $TS/pcrbad; echo 482691735204 | skey find >/dev/null 2>&1; PB=$?; FPB=$(skey status | grep ^fp=); printf '9999\npw\n' | skey enroll eva password PESA-1 > /tmp/pb.out 2>&1; PBE=$?; rm -f $TS/pcrbad
 ok "sign-in key: when the TPM makes no fingerprint (another start: PCR 7 changed) nothing is found and nothing counted (6); status says fp=broken, enroll asks for forget all" '[ $PB = 6 ] &&
   [ ! -e /var/lib/openthinrdp/signin-fails ] && [ "$FPOK" = fp=ok ] && [ "$FPB" = fp=broken ] && [ $PBE = 6 ] && grep -q "forget all, then enrol everybody again" /tmp/pb.out && [ ! -d $SDIR/p/eva ] &&
   grep -q "fingerprint key answers no more on this start" /var/log/openthinrdp/events.log'
@@ -99,11 +99,13 @@ printf '5555\nPw.Of.Rossi\n' | skey enroll rossi password ROSSI > /dev/null 2>&1
 P1=$(echo 5555 | skey find rossi); P2=$(echo 5555 | skey find BIANCHI); P2R=$?; P3=$(echo 5555 | skey find)
 ok "sign-in key: a personal desktop: the PIN opens only the user typed (any case); with nobody named (a badge) the secret says who" '[ "$(echo "$P1" | head -1)" = "password rossi ROSSI" ] &&
   [ $P2R = 3 ] && [ "$(echo "$P3" | head -1)" = "password rossi ROSSI" ]'
-skey forget anna; skey forget ../etc >/dev/null 2>&1
-ok "sign-in key: forget takes one person away, a name that is a path nothing" '[ ! -d $SDIR/p/anna ] && [ -d $SDIR/p/mario ] && [ -d /etc/openthinrdp ]'
+# canaries outside the person's folder, one beside the sign-in folder and one inside it, named by a path: both must still be there
+CAN=$(dirname $SDIR)/otr-canary; mkdir -p $CAN $SDIR/canary-in; touch $CAN/f $SDIR/canary-in/f
+skey forget anna; skey forget ../../otr-canary >/dev/null 2>&1; skey forget ../canary-in >/dev/null 2>&1; skey forget /etc >/dev/null 2>&1
+ok "sign-in key: forget takes one person away, a name that is a path nothing (canaries beside and inside the folder stay)" '[ ! -d $SDIR/p/anna ] && [ -d $SDIR/p/mario ] && [ -f $CAN/f ] && [ -f $SDIR/canary-in/f ] && [ -d /etc/openthinrdp ]; r=$?; rm -rf $CAN $SDIR/canary-in; [ $r = 0 ]'
 # a certificate: the request of enroll (here a key of OpenSSL, the TPM cannot be stood in for), the certificate of it
 mkdir -p $SDIR/p/cert1.new && openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/c1.key -subj /CN=cert1 -days 2 -out /tmp/c1.pem >/dev/null 2>&1 \
-  && openssl x509 -in /tmp/c1.pem -noout -pubkey | openssl pkey -pubin -outform DER | sha256sum | cut -d" " -f1 > $SDIR/p/cert1.new/req.pub \
+  && { set -o pipefail; openssl x509 -in /tmp/c1.pem -noout -pubkey | openssl pkey -pubin -outform DER | sha256sum | cut -d" " -f1 > $SDIR/p/cert1.new/req.pub; r=$?; set +o pipefail; [ $r = 0 ] && [ -s $SDIR/p/cert1.new/req.pub ]; } \
   && echo PESA-1 > $SDIR/p/cert1.new/user && echo deadbeef > $SDIR/p/cert1.new/tag && echo key > $SDIR/p/cert1.new/key.tss
 openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/c2.key -subj /CN=other -days 2 -out /tmp/c2.pem >/dev/null 2>&1
 skey install cert1 < /tmp/c2.pem >/dev/null 2>&1; CI1=$?; HALF=$(skey status | grep -c "^person=cert1")
@@ -114,14 +116,16 @@ RS=$(sed -n '/^  SST=\$("\$OTR\/signin-key.sh" status/,/^  echo "SIGNIN_PEOPLE=/
 ( export OTR_TPM_DEV=/dev/null OTR_TPM_SYS=$TS/sys PATH=$TS/bin:$PATH; eval "$RS" ) > /tmp/rs.out 2>&1
 ok "report: the sign-in of the device for the manager: the TPM, its lockout, the fingerprint key, the wrong ones, blocked, who is enrolled (id, kind, user only)" '[ "$(echo "$RS" | wc -l)" = 3 ] &&
   grep -qx SIGNIN_TPM=yes /tmp/rs.out && grep -qx SIGNIN_FP=ok /tmp/rs.out && grep -qx SIGNIN_LOCKOUT=open /tmp/rs.out && grep -qx SIGNIN_FAILS=0 /tmp/rs.out &&
-  grep -qx SIGNIN_BLOCKED=no /tmp/rs.out && grep -qx "SIGNIN_PEOPLE=cert1:cert:PESA-1 mario:password:PESA-1 rossi:password:ROSSI" /tmp/rs.out && ! grep -q "4826\|deadbeef" /tmp/rs.out'
-cp -a $SDIR /tmp/signin.keep; skey forget all; FA=$(skey status | grep ^fp=); printf '4826\nPassword.Pesa1\n' | skey enroll mario password PESA-1 >/dev/null 2>&1; FAE=$?
+  grep -qx SIGNIN_BLOCKED=no /tmp/rs.out && grep -qx "SIGNIN_PEOPLE=cert1:cert:PESA-1 mario:password:PESA-1 rossi:password:ROSSI" /tmp/rs.out && ! grep -q "482691735204\|deadbeef" /tmp/rs.out'
+cp -a $SDIR /tmp/signin.keep; skey forget all; FA=$(skey status | grep ^fp=); printf '482691735204\nPassword.Pesa1\n' | skey enroll mario password PESA-1 >/dev/null 2>&1; FAE=$?
 ok "sign-in key: forget all takes everybody away with the fingerprint key; the next enrolment makes a new one" '[ "$FA" = fp=none ] && [ $FAE = 0 ] && skey status | grep -qx fp=ok &&
   [ "$(skey status | grep -c ^person=)" = 1 ] && grep -q "every person and the fingerprint key removed" /var/log/openthinrdp/events.log'
 rm -rf $SDIR; mv /tmp/signin.keep $SDIR
-ok "sign-in key: the key is made by the TPM, its authorization read on stdin, never the secret, never an argument" '! grep -q "user-auth:" $SK &&
-  grep -qF "python3 \"\$OTR/lib/signin-keygen.py\" \"\$SD/p/\$id.new/key.tss\" < \"\$W/auth\"" $SK && { echo 1234 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss >/dev/null 2>&1; [ $? != 0 ]; } &&
+ok "sign-in key: the key is made by the TPM, its authorization read on stdin, never the secret, never an argument; a short one is refused with its message" '! grep -q "user-auth:" $SK &&
+  grep -qF "python3 \"\$OTR/lib/signin-keygen.py\" \"\$SD/p/\$id.new/key.tss\" < \"\$W/auth\"" $SK && e=$(echo 1234 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss 2>&1 >/dev/null); r=$?; [ $r = 1 ] &&
+  [ "$e" = "the authorization must be 32 hexadecimal characters" ] && e2=$(printf "%032d\n" 7 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss 2>&1 >/dev/null); [ "$e2" != "$e" ] &&
   [ ! -s /tmp/k.tss ] && grep -qF "(b\"parent\", b\"0x4000000B\")" $OTR/lib/signin-keygen.py'
+ok "sign-in key: find takes the name typed and nothing more (the sudo rule lets any argument follow it)" 'echo 482691735204 | skey find rossi extra >/dev/null 2>&1; [ $? = 2 ]'
 ok "sign-in key: the kiosk may only ask whose secret it is (sudo signin-key.sh find), the rest is the manager s (root over SSH)" 'grep -qF ", /opt/openthinrdp/signin-key.sh find, /opt/openthinrdp/signin-key.sh find *," /src/rootfs/etc/sudoers.d/openthinrdp &&
   ! grep -qE "signin-key.sh (status|enroll|install|forget|lockout|unlock)" /src/rootfs/etc/sudoers.d/openthinrdp &&
   grep -qx "getent group tss >/dev/null && usermod -aG tss kiosk" /src/image/lb/hook.chroot && grep -qF "usermod -aG tss \"\$OTR_KIOSK_USER\"" $OTR/boot.sh'
@@ -149,7 +153,7 @@ ok "sign-in settings: password by default, the Windows password as a way out off
   SIGNIN_TPM=/dev/tpmrm0
   # signin_find through sudo (stood in for: the answer of signin-key.sh find)
   sudo(){ if [ "$3" = find ]; then cat > /tmp/sf.in; printf "$SF_OUT"; return $SF_RC; fi; command sudo "$@"; }
-  U=x P=y SF_OUT='password mario PESA-1\nPassword.Pesa1\n' SF_RC=0; signin_find x 4826 && echo "$SIGNIN_KIND|$SIGNIN_ID|$U|$P" > /tmp/sf.ok; cp /tmp/sf.in /tmp/sf.in1
+  U=x P=y SF_OUT='password mario PESA-1\nPassword.Pesa1\n' SF_RC=0; signin_find x 482691735204 && echo "$SIGNIN_KIND|$SIGNIN_ID|$U|$P" > /tmp/sf.ok; cp /tmp/sf.in /tmp/sf.in1
   SF_OUT='120\n' SF_RC=4; signin_find x 1; echo "rc=$? $(grep -c "2 min" /tmp/ui.args)" > /tmp/sf.wait
   SF_OUT='' SF_RC=5; signin_find x 1; grep -qF "$L_SIGNIN_BLOCKED" /tmp/ui.args && echo blocked > /tmp/sf.blocked
   SF_OUT='0\n' SF_RC=3; signin_find x 1; grep -qF "$L_SIGNIN_WRONG" /tmp/ui.args && echo wrong > /tmp/sf.wrong
@@ -172,7 +176,7 @@ ok "sign-in settings: password by default, the Windows password as a way out off
 )
 ok "kiosk: the PIN or the badge only with SIGNIN set, a TPM and somebody enrolled; the station fixes its user, a personal desktop does not" '[ "$(cat /tmp/ui.off)" = "[]" ] &&
   [ "$(cat /tmp/ui.nobody)" = "[]" ] && [ "$(cat /tmp/ui.waiting)" = "[]" ] && [ "$(cat /tmp/ui.pin)" = "[pin] 1" ] && [ "$(cat /tmp/ui.badge)" = "[badge] 0" ]'
-ok "kiosk: whose secret it is comes from signin-key.sh find (the secret on stdin): kind, person, user, credential" '[ "$(cat /tmp/sf.ok)" = "password|mario|PESA-1|Password.Pesa1" ] && [ "$(cat /tmp/sf.in1)" = 4826 ]'
+ok "kiosk: whose secret it is comes from signin-key.sh find (the secret on stdin): kind, person, user, credential" '[ "$(cat /tmp/sf.ok)" = "password|mario|PESA-1|Password.Pesa1" ] && [ "$(cat /tmp/sf.in1)" = 482691735204 ]'
 ok "kiosk: a wrong PIN, a wait (said in minutes), a device blocked: each said, back to the sign-in" '[ "$(cat /tmp/sf.wait)" = "rc=1 1" ] && grep -qx blocked /tmp/sf.blocked && grep -qx wrong /tmp/sf.wrong'
 ok "kiosk: a sign-in with a certificate needs the authority of the site on the device" 'grep -qx refused /tmp/sk.noca'
 ok "kiosk: the Kerberos of a certificate names the realm, the authority, every domain controller, the NetBIOS name as the same domain" 'grep -qx " default_realm = EXAMPLE.TEST" /tmp/sk.conf &&

@@ -219,7 +219,7 @@ case "${1-}" in
     ev "sign-in with a PIN or a badge: the counter of the TPM back to zero" ;;
 
   find)
-    [ "$(id -u)" = 0 ] || exit 2
+    [ "$(id -u)" = 0 ] && [ $# -le 2 ] || exit 2   # at most the name typed: the sudo rule lets any argument follow "find"
     tpm_ok && [ -s "$SD/fp.priv" ] && [ -n "$(people)" ] || exit 7
     want=${2-}; [ -z "$want" ] || valid_user "$want" || exit 2
     # station: only the user of the station (DEFAULT_USER), whatever the kiosk asks; personal: the user typed, or with
