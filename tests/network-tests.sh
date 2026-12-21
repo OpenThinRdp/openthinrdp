@@ -134,7 +134,7 @@ ok "connect: the camera channel with its options, the bar and the close key when
   grep -qx "/floatbar:sticky:off,default:visible,show:fullscreen" /tmp/frdp.cam && grep -qx "/action-script:$OTR/rdp-action.sh" /tmp/frdp.cam && ! grep -q "^/drive:" /tmp/frdp.cam &&
   grep -qxF "/drive:hotplug,*" /tmp/frdp.local && ! grep -q "^/dvc:rdpecam" /tmp/frdp.local && ! grep -q "^/floatbar" /tmp/frdp.none && ! grep -q "^/action-script" /tmp/frdp.none &&
   grep -qxF "/drive:hotplug,*" /tmp/frdp.none && grep -qx -- "-toggle-fullscreen" /tmp/frdp.none'
-ok "connect: the arguments of FreeRDP through a pipe whatever their length (a value of 200000 characters arrives whole), no here-string" '! grep -q "3<<<" $KSH && grep -qxF "/p:$(head -c 200000 /dev/zero | tr "\0" a)" /tmp/frdp.longpw'
+ok "connect: the arguments of FreeRDP through a pipe whatever their length (a value of 200000 characters arrives whole), no here-string" '! grep -q "3<<<" $KSH && [ "$(grep -c "^/p:" /tmp/frdp.longpw)" = 1 ] && [ "$(grep "^/p:" /tmp/frdp.longpw | wc -c)" = 200004 ] && [ "$(grep "^/p:" /tmp/frdp.longpw | cut -c4- | tr -d "a\n" | wc -c)" = 0 ]'
 ok "connect: speaker and microphone on the default of PipeWire, which a USB headset becomes when plugged in; named in the events" 'grep -qx "/microphone:sys:alsa" /tmp/frdp.snd &&
   grep -qx "/sound:sys:alsa" /tmp/frdp.snd && ! grep -q "dev:" /tmp/frdp.snd && grep -q "sound: speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB" /tmp/frdp.sndev &&
   grep -qx "/sound:sys:alsa" /tmp/frdp.none && grep -qx "/microphone:sys:alsa" /tmp/frdp.none'
