@@ -242,7 +242,7 @@ ok "diagnostics: one file with summary, events, journal and settings; passwords,
   [ "$(stat -c %a "$DB")" = 600 ]'
 $OTR/diag-bundle.sh watchdog >/dev/null; $OTR/diag-bundle.sh watchdog >/dev/null
 ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(ls $OTR_LIB/diag/*-watchdog.tar.gz | wc -l) -eq 1 ] && grep -q "diagnostics collected (watchdog)" $OTR_EVENTS'
-ok "diagnostics: asked by the manager (diag\<hostname>.request), sent to diag\ of the folder; automatic after a watchdog and at a power off in a session" 'grep -q "MNT/diag/\$H.request\" -nt \"\$OTR_LIB/diag-request-done\"" $OTR/report.sh &&
-  grep -q "cp \"\$f\" \"\$MNT/diag/\"" $OTR/report.sh && grep -q "diag-bundle.sh\" watchdog" $OTR/lib/common.sh && grep -q "diag-bundle.sh\" power-off" $OTR/keep-session-log.sh &&
+ok "diagnostics: asked by the manager (diag\<hostname>.request), sent to diag\ of the folder; automatic after a watchdog and at a power off in a session" 'grep -q "MNT/diag/\$H.request\" -nt \"\$OTR_LIB/diag-request-done\"" $OTR/lib/report-send.sh &&
+  grep -q "cp \"\$f\" \"\$MNT/diag/\"" $OTR/lib/report-send.sh && grep -q "diag-bundle.sh\" watchdog" $OTR/lib/common.sh && grep -q "diag-bundle.sh\" power-off" $OTR/keep-session-log.sh &&
   grep -q "/opt/openthinrdp/diag-bundle.sh" /etc/sudoers.d/openthinrdp'
 sed -i '/^WIFI_PSK=supersecretpsk/d; /^EAP_PASSWORD=hunter2pw/d; /^SETTINGS_PIN_SHA256=abcabc/d; /^DEFAULT_USER=mario/d' $OTR_CONF; rm -f $OTR_PIN $OTR_PIN_SITE; rm -rf $OTR_LIB/diag /tmp/db

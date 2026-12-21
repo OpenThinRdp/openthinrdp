@@ -52,7 +52,7 @@ rm -f $OTR_LIB/central-*.conf; mv "$RT"/central/* $OTR_LIB/ 2>/dev/null
 : > $OTR_EVENTS; rm -rf "$RT"
 
 # --- report.sh: the SSH keys of the management folder (the real block of report.sh, with its helpers as stand-ins)
-AKB=$(sed -n '/^    # SSH keys of the administrators: config/,/^    # the pictures: /p' $OTR/report.sh | sed '$d')
+AKB=$(sed -n '/^    # SSH keys of the administrators: config/,$p' $OTR/lib/report-keys.sh | sed '$d')
 akrun(){ ( OTR=$RT/akotr; OTR_ETC=$RT/aketc; OTR_LIB=$RT/aklib; MNT=$RT/akmnt; MODE=normal; SIGNED=${AKSIGNED-0}
     take(){ echo "$MNT/$1"; }; signed_ok(){ return 0; }; unsigned(){ :; }; gone_keep(){ return 1; }; eval "$AKB" ) >/dev/null 2>&1; }
 mkdir -p $RT/akotr $RT/aketc $RT/aklib $RT/akmnt/config; printf '#!/bin/sh\necho x >> %s/apply.calls\n' "$RT" > $RT/akotr/apply.sh; chmod +x $RT/akotr/apply.sh

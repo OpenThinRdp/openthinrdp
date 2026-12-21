@@ -407,7 +407,7 @@ ok "kiosk: user and password from the sign-in screen and from the password remem
 ok "setsid: no controlling terminal for the child" '! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null'
 
 # the file of a device gone from the folder: its last settings stay (a default user and a kiosk must not be lost)
-ok "report: no file of this device = its last central settings kept, said once" 'grep -q "central-host.missing" $OTR/report.sh && grep -q "its last settings kept" $OTR/report.sh'
+ok "report: no file of this device = its last central settings kept, said once" 'grep -q "central-host.missing" $OTR/lib/report-settings.sh && grep -q "its last settings kept" $OTR/lib/report-settings.sh'
 
 ok "ui: the buttons of a progress screen take no keyboard (an Enter after the password never presses Cancel)" 'grep -q "if A.progress: bt.set_can_focus(False)" $OTR/ui.py'
 

@@ -117,8 +117,8 @@ ok "kiosk: every text used as a printf format has a %s or %d in English" '( otr_
 rm -rf $LC; unset -f lc lcb
 # report.sh: the copy from the folder, with its own checks and signature, and the removal of a file gone. The helpers of
 # report.sh as they are (take, once, signed_ok); only the signature itself stands in (a .sig next to the file)
-HS=$(sed -n '/^    sig_ok(){ sig_verify/,/^      cp "\$MNT\/\$1" "\$d"/p' $OTR/report.sh)
-LS=$(sed -n '/^    mkdir -p "\$OTR_LANG_USER"; rm -f/,/language \$c removed from the management folder/p' $OTR/report.sh; echo "    done")
+HS=$(sed -n '/^    sig_ok(){ sig_verify/,/^      cp "\$MNT\/\$1" "\$d"/p' $OTR/lib/report-trust.sh)
+LS=$(sed -n '/^    mkdir -p "\$OTR_LANG_USER"; rm -f/,/language \$c removed from the management folder/p' $OTR/lib/report-lang.sh; echo "    done")
 ok "report.sh: every file of the folder is copied first into a directory of root and used there; a file that cannot be copied gives nothing" '( MNT=$(mktemp -d); mkdir -p $MNT/config; echo a > $MNT/config/x.conf; echo s > $MNT/config/x.conf.sig; SIGNED=0; SK=/nonexistent; eval "$HS"; f=$(take config/x.conf) &&
   [ "${f%/*}" = "$PRIV" ] && [ "$(stat -c %u:%a $PRIV)" = 0:700 ] && [ "$(cat $f)" = a ] && [ "$(cat $f.sig)" = s ] && echo b > $MNT/config/x.conf && [ "$(cat $f)" = a ] &&
   ! take config/none.conf >/dev/null; r=$?; rm -rf $MNT; exit $r )'
