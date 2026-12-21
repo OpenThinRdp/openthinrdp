@@ -344,6 +344,8 @@ rm -rf /tmp/vpnrun /tmp/vpnres*
 P='client\r\ndev tun\r\nremote vpn.example.com 1194\r\nauth-user-pass\r\n<key>\r\nKEY\r\n</key>\r\n'
 ok "VPN profile: one that runs a command is refused, nothing stored" 'printf "${P}up /tmp/x.sh\r\n" | $OTR/vpn.sh profile | grep -q "^ERROR=" &&
   printf "${P}  Script-Security 2\n" | $OTR/vpn.sh profile | grep -q "^ERROR=" && [ ! -e $OTR_ETC/vpn/openvpn.conf ]'
+ok "VPN profile: every option that runs a program or writes a file is refused, also as --option, quoted, or iproute" 'for l in "iproute /tmp/x.sh" "--up /tmp/x.sh" "\"up\" /tmp/x.sh" "tls-export-cert /tmp" "management-client-auth" "plugin /tmp/x.so" "config /tmp/more.conf" "ifconfig-pool-persist /tmp/p"; do
+  printf "${P}$l\n" | $OTR/vpn.sh profile | grep -q "^ERROR=" || exit 1; done; [ ! -e $OTR_ETC/vpn/openvpn.conf ]'
 ok "VPN profile: a file that is no client profile is refused" 'echo hello | $OTR/vpn.sh profile | grep -q "^ERROR=not an OpenVPN"'
 ok "VPN profile: stored root-only, without the Windows line ends and the UTF-8 mark" 'printf "\xef\xbb\xbf$P" | $OTR/vpn.sh profile | grep -qx OK=profile &&
   [ "$(stat -c %a $OTR_ETC/vpn/openvpn.conf)" = 600 ] && head -1 $OTR_ETC/vpn/openvpn.conf | grep -qx client && ! grep -q $'"'"'\r'"'"' $OTR_ETC/vpn/openvpn.conf'
@@ -370,6 +372,28 @@ sed -i "/^VPN/d" $OTR_CONF; rm -rf $WGB /run/openthinrdp/vpn/wg.*
 ok "VPN WireGuard key: used in the tunnel when there is one (/dev/null takes it away), and the status says post-quantum or classic" '[[ $wg_none == *"preshared-key /dev/null "* ]] &&
   [[ $wg_st1 == *"classic key exchange"* ]] && [[ $wg_psk == *"preshared-key $OTR_ETC/vpn/wg.psk "* ]] && [[ $wg_st2 == *"post-quantum (pre-shared key)"* ]] &&
   [[ $wg_gone == *"preshared-key /dev/null "* ]] && [[ $wg_st3 == *"classic key exchange"* ]]'
+# full tunnel with no default route (the network is not there yet): no route halves into the tunnel, the tunnel stays down, and it
+# is made when the check finds a way out
+WGB=$(mktemp -d); IPL=$WGB/ip.log
+printf '#!/bin/sh\ncase "$1" in genkey) echo privatekey ;; pubkey) cat >/dev/null; echo publickey ;; show) echo "publickey 0" ;; esac\nexit 0\n' > $WGB/wg
+printf '#!/bin/sh\necho "$*" >> %s\ncase "$1 $2" in "link show") [ -e %s/up ]; exit ;; "link add") touch %s/up ;; "link del") rm -f %s/up ;; "-4 route") [ -e %s/gw ] && echo "default via 192.0.2.1 dev eth9 proto dhcp" ;; esac\nexit 0\n' $IPL $WGB $WGB $WGB $WGB > $WGB/ip
+chmod +x $WGB/wg $WGB/ip
+printf 'VPN=wireguard\nVPN_SERVER=192.0.2.10\nVPN_SERVER_KEY=%s\nVPN_ADDRESS=10.8.0.15/24\n' "$WGK" >> $OTR_CONF
+wgrun apply >/dev/null; nogw_halves=$(grep -c "0.0.0.0/1\|128.0.0.0/1" $IPL); nogw_st=$(wgrun status); nogw_up=$([ -e $WGB/up ] && echo up || echo down)
+touch $WGB/gw; : > $IPL; wgrun check >/dev/null
+gw_host=$(grep -c "^route replace 192.0.2.10/32 via 192.0.2.1 dev eth9$" $IPL); gw_halves=$(grep -c "^route replace \(0.0.0.0\|128.0.0.0\)/1 dev otr-wg$" $IPL)
+sed -i "/^VPN/d" $OTR_CONF; rm -rf $WGB /run/openthinrdp/vpn/wg.* /run/openthinrdp/vpn/state
+ok "VPN WireGuard full tunnel: no default route = no route into the tunnel and the tunnel down; with one the server route and the two halves are made" '[ "$nogw_halves" = 0 ] && [ "$nogw_up" = down ] && [[ $nogw_st == *"waiting for the network"* ]] &&
+  [ "$gw_host" = 1 ] && [ "$gw_halves" = 2 ]'
+# Tailscale: the state file for the settings screen is "kind data", readable by the group of the kiosk and not by every account
+TSB=$(mktemp -d)
+printf '#!/bin/sh\ncase "$1" in status) printf "  \"BackendState\": \"NeedsLogin\",\n  \"AuthURL\": \"https://login.example/a/abc123\",\n" ;; esac\nexit 0\n' > $TSB/tailscale; chmod +x $TSB/tailscale
+echo VPN=tailscale >> $OTR_CONF
+ts_st=$(PATH=$TSB:$PATH $OTR/vpn.sh status); PATH=$TSB:$PATH $OTR/vpn.sh apply >/dev/null 2>&1
+ts_file=$(cat /run/openthinrdp-tailscale); ts_mode=$(stat -c "%a %G" /run/openthinrdp-tailscale)
+sed -i "/^VPN/d" $OTR_CONF; rm -rf $TSB /run/openthinrdp-tailscale
+ok "VPN Tailscale: the state file is a kind and its data (the screen words it), mode 640 for the group of the kiosk; the report line is the same in English" '[ "$ts_file" = "signin https://login.example/a/abc123" ] && [ "$ts_mode" = "640 kiosk" ] &&
+  [ "$ts_st" = "tailscale: sign in at https://login.example/a/abc123" ]'
 # SSH only with a post-quantum key exchange (SSH_PQ_ONLY), off by default, not changed from the kiosk
 ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk, the KexAlgorithms line in apply.sh" '[ "$(cfg SSH_PQ_ONLY)" = off ] &&
   printf "SSH_PQ_ONLY=yes\n" > "$T" && [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH_PQ_ONLY=//p")" = on ] &&
