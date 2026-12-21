@@ -218,9 +218,9 @@ DISPLAY=:40 OTR_BG_PNG=/var/tmp/bgcheck/x.png python3 $OTR/background.py '#0000f
 DISPLAY=:40 OTR_BG_PNG=/tmp/bgpng-ok.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null
 ok "background: the test PNG is written under /tmp only, not to any path the environment names" '[ ! -e /var/tmp/bgcheck/x.png ] && [ -s /tmp/bgpng-ok.png ]'
 # two monitors side by side, the right one shorter: each has its own gradient (the right one ends at its own bottom)
-xrandr --display :40 --setmonitor left 400/100x300/100+0+0 none >/dev/null 2>&1; xrandr --display :40 --setmonitor right 400/100x150/100+400+0 none >/dev/null 2>&1
+xrandr --display :40 --setmonitor left 400/100x300/100+0+0 none 2>$PD/xr.err; xrandr --display :40 --setmonitor right 400/100x150/100+400+0 none 2>>$PD/xr.err
 rm -f $PD/two.png; DISPLAY=:40 OTR_BG_PNG=$PD/two.png python3 $OTR/background.py '#ff0000' '#0000ff' 2>/dev/null; r=$?
-ok "background: with two monitors the gradient runs again on each (the shorter one is at the bottom colour at its own bottom)" '[ $r = 0 ] && python3 - $PD/two.png <<"PY" || { xrandr --display :40 --listmonitors; false; }
+ok "background: with two monitors the gradient runs again on each (the shorter one is at the bottom colour at its own bottom)" '[ $r = 0 ] && python3 - $PD/two.png <<"PY" || { cat $PD/xr.err; xrandr --display :40 --listmonitors; false; }
 import sys, cairo
 s = cairo.ImageSurface.create_from_png(sys.argv[1]); d = s.get_data(); st = s.get_stride()
 at = lambda x, y: (d[y * st + x * 4 + 2], d[y * st + x * 4 + 1], d[y * st + x * 4])
@@ -281,9 +281,10 @@ for n in timeout-parse wpa-password forget-keys forget-error-not-busy forget-not
   ok "ui.py helpers: $n" 'grep -qx "OK $n" $PD/uifn.out || { cat $PD/uifn.err; false; }'
 done
 ( . $OTR/lib/common.sh; bash -c 'exec -a "/bin/bash /opt/openthinrdp/auto-update.sh install" sleep 5' & sleep 1; updating ) ; r1=$?
-( . $OTR/lib/common.sh; sleep 5 "/opt/openthinrdp/auto-update.sh install" & sleep 1; updating ); r2=$?
+pkill -f "^/bin/bash /opt/openthinrdp/auto-update.sh install"; sleep 1
+( . $OTR/lib/common.sh; bash -c 'sleep 5; : /opt/openthinrdp/auto-update.sh install' & sleep 1; updating ); r2=$?
 ok "common.sh updating: root's auto-update.sh install counts, a process that only has the text in its arguments does not" '[ $r1 = 0 ] && [ $r2 != 0 ] || { echo "r1=$r1 r2=$r2"; false; }'
-pkill -f "auto-update.sh install" 2>/dev/null
+pkill -f "auto-update.sh install" 2>/dev/null; pkill sleep 2>/dev/null
 
 # the screens, on a real X server: --timeout with decimals, the progress read in pieces, the sign-in with its checks
 Xvfb :42 -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & PXU=$!
@@ -325,7 +326,7 @@ python3 $OTR/ui.py login $LOGIN --user=bob --hosts='h1|h2' --host=h1 >$PD/l6.out
 xdotool key Tab Tab; xdotool type --delay 30 secret; xdotool key Return; sleep 1
 alive=1; kill -0 $LP 2>/dev/null || alive=0; kill $LP 2>/dev/null; wait $LP 2>/dev/null
 rmdir /run/openthinrdp/kiosk/kiosk.host.new
-ok "ui.py login: if the choice of the computer cannot be saved the screen stays and the error goes to stderr (no 10)" '[ $alive = 1 ] && [ ! -s $PD/l6.out ] && grep -q "cannot save the choice of the computer" $PD/l6.err'
+ok "ui.py login: if the choice of the computer cannot be saved the screen stays and the error goes to stderr (no 10)" '[ $alive = 1 ] && [ ! -s $PD/l6.out ] && grep -q "cannot save the choice of the computer" $PD/l6.err || { echo "alive=$alive"; cat $PD/l6.out $PD/l6.err; false; }'
 kill $PXU 2>/dev/null; wait $PXU 2>/dev/null; unset DISPLAY
 ok "ui.py: the date uses fixed English names for English and for languages without names, not the system locale" 'grep -q "lang = A.lang if A.lang in DAYS else .en." $OTR/ui.py && ! grep -q "strftime(.%A" $OTR/ui.py'
 rm -rf $PD /var/tmp/bgcheck /tmp/bgpng-ok.png
