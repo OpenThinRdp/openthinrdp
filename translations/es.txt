@@ -810,8 +810,6 @@ Label_SCREENS_BUTTON = Botón Pantallas
 Help_SCREENS_BUTTON = on = con dos monitores o más la pantalla de inicio de sesión tiene un botón Pantallas: cualquiera puede elegir allí la pantalla principal y su orden, sin PIN. off = solo desde los ajustes.
 Label_RDP_EXTRA = Opciones adicionales de FreeRDP
 Help_RDP_EXTRA = Se añaden tal cual a xfreerdp3 (avanzado). Solo letras, dígitos, espacio y / : + , . _ = # -.
-Label_SESSION_THRESHOLD = Umbral de sesión (s), ya no se usa
-Help_SESSION_THRESHOLD = Ya no se usa desde 0.3.7: una sesión cuenta como abierta cuando su escritorio ha aparecido en la pantalla. Se acepta para que la configuración antigua siga siendo válida; se puede quitar.
 Label_NETMODE = Dirección: DHCP o estática
 Label_POWER_ON_DAYS = Días de encendido (1 = lunes … 7 = domingo)
 Label_UPDATE_HOURS = Horas de actualización (desde-hasta)

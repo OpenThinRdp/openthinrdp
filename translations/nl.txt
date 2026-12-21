@@ -810,8 +810,6 @@ Label_SCREENS_BUTTON = Knop Schermen
 Help_SCREENS_BUTTON = on = met twee monitoren of meer heeft het aanmeldscherm een knop Schermen: iedereen kan daar het hoofdscherm en hun volgorde kiezen, zonder pincode. off = alleen via de instellingen.
 Label_RDP_EXTRA = Extra FreeRDP-opties
 Help_RDP_EXTRA = Ongewijzigd toegevoegd aan xfreerdp3 (geavanceerd). Alleen letters, cijfers, spatie en / : + , . _ = # -.
-Label_SESSION_THRESHOLD = Sessiedrempel (s), niet meer gebruikt
-Help_SESSION_THRESHOLD = Niet meer gebruikt sinds 0.3.7: een sessie telt als geopend zodra het bureaublad op het scherm is verschenen. Geaccepteerd zodat oudere instellingen geldig blijven; kan worden weggehaald.
 Label_NETMODE = Adres: DHCP of vast
 Label_POWER_ON_DAYS = Aan-dagen (1 = maandag … 7 = zondag)
 Label_UPDATE_HOURS = Updatetijden (van-tot)

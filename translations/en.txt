@@ -810,8 +810,6 @@ Label_SCREENS_BUTTON = Screens button
 Help_SCREENS_BUTTON = on = with two monitors or more the sign-in screen has a Screens button: anyone may choose the main screen and their order there, without the PIN. off = only from the settings.
 Label_RDP_EXTRA = Extra FreeRDP options
 Help_RDP_EXTRA = Appended to xfreerdp3 as they are (advanced). Letters, digits, space and / : + , . _ = # - only.
-Label_SESSION_THRESHOLD = Session threshold (s), no longer used
-Help_SESSION_THRESHOLD = No longer used since 0.3.7: a session counts as open once its desktop appeared on the screen. Accepted so that older settings stay valid; it can be taken away.
 Label_NETMODE = Address: DHCP or static
 Label_POWER_ON_DAYS = Days on (1 = Monday … 7 = Sunday)
 Label_UPDATE_HOURS = Update hours (from-to)

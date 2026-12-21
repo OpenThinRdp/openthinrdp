@@ -810,8 +810,6 @@ Label_SCREENS_BUTTON = “屏幕”按钮
 Help_SCREENS_BUTTON = on = 连接两台或更多显示器时，登录界面有“屏幕”按钮：任何人都可在此选择主屏幕及其顺序，无需 PIN。off = 仅在设置中。
 Label_RDP_EXTRA = FreeRDP 附加选项
 Help_RDP_EXTRA = 按原样附加到 xfreerdp3（高级）。只能有字母、数字、空格和 / : + , . _ = # -。
-Label_SESSION_THRESHOLD = 会话阈值（秒），已不再使用
-Help_SESSION_THRESHOLD = 自 0.3.7 起不再使用：会话的桌面出现在屏幕上即算已打开。仍被接受，以便旧设置保持有效；可以删除。
 Label_NETMODE = 地址：DHCP 或静态
 Label_POWER_ON_DAYS = 开机日（1 = 星期一 … 7 = 星期日）
 Label_UPDATE_HOURS = 更新时段（从-到）
