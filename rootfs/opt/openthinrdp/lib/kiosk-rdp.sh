@@ -183,6 +183,7 @@ connect_target(){
   return 0
 }
 # The network: the transport, the time limit, the RD Gateway
+# shellcheck disable=SC2128,SC2178  # a and b are plain variables of connect (other functions of this file use the same names for arrays)
 connect_network(){
   # auto and udp: the server measures the line (/network:auto) and lowers frame rate and quality when the
   # network or the server itself struggle. When UDP is blocked or fails FreeRDP goes on over TCP; with udp the
@@ -215,6 +216,7 @@ connect_network(){
   return 0
 }
 # The screen and the keyboard: the layout, the bar and key that close the session, the monitors, the scale
+# shellcheck disable=SC2128,SC2178  # a and b are plain variables of connect (other functions of this file use the same names for arrays)
 connect_display(){
   cfgv v RDP_KEYBOARD; [ -n "$v" ] && o+=(/kbd:layout:"$v")
   # ways to close the session from the device (both off by default: in an office people leave from Windows):
@@ -245,6 +247,7 @@ connect_display(){
   return 0
 }
 # The devices: serial ports, USB, drives, touch, sound, the camera; what waits for the desktop
+# shellcheck disable=SC2128,SC2178  # a and b are plain variables of connect (other functions of this file use the same names for arrays)
 connect_devices(){
   for dev in /dev/ttyUSB* /dev/ttyACM* /dev/ttyS0; do [ -e "$dev" ] && { o+=(/serial:"COM$i,$dev"); i=$((i+1)); }; done
   usb=$(usb_opt); [ -n "$usb" ] && o+=("$usb")
