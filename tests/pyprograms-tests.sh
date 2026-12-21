@@ -186,7 +186,7 @@ python3 -I $PD/badge.py $OTR $PD > $PD/badge.out 2> $PD/badge.err
 for n in feed-digits feed-short-dropped feed-letters-keypad feed-release-ignored feed-split-reads feed-cut-at-64 write-content write-mode-600 write-no-leftover write-link-not-followed write-replaces write-error-raised readers-by-name readers-by-id readers-by-id-keyboard-ok; do
   ok "badge.py: $n" 'grep -qx "OK $n" $PD/badge.out || { cat $PD/badge.err; false; }'
 done
-ok "badge.py: a number that cannot be written is said on stderr and the reader goes on; kiosk-signin.sh keeps that text" 'grep -q "cannot write %s" $OTR/lib/badge.py && grep -q "badge.py\" \"\$BADGE_TAP\" \$ids >/dev/null 2>>\"\$OTR_KRUN/badge.log\"" $OTR/lib/kiosk-signin.sh'
+ok "badge.py: a number that cannot be written is said on stderr and the reader goes on; kiosk-signin.sh keeps that text" 'grep -q "cannot write %s" $OTR/lib/badge.py && grep -qF '\''badge.py" "$BADGE_TAP" -- "${idsa[@]}" >/dev/null 2>>"$OTR_KRUN/badge.log"'\'' $OTR/lib/kiosk-signin.sh'
 
 # --- lib/signin-keygen.py: what can be tested without a TPM -----------------------------------------------------------
 python3 $OTR/lib/signin-keygen.py >/dev/null 2>$PD/k1.err; k1=$?
