@@ -1,7 +1,8 @@
 #!/bin/bash
 # Inside the thin client of the lab (d1x-dev), after lab.sh sync copied the rootfs in: what install.sh of an update does
 # that matters here, the CAs of the lab as the CAs of the site, and the parts not under test as no-ops.
-chown -R root:root /opt/openthinrdp /etc/systemd/system /etc/sudoers.d /etc/udev/rules.d 2>/dev/null
+set -e
+chown -R root:root /opt/openthinrdp /etc/systemd/system /etc/sudoers.d /etc/udev/rules.d 2>/dev/null || true
 chmod 755 /opt/openthinrdp/*.sh
 mkdir -p /etc/openthinrdp/ca /var/lib/openthinrdp /var/log/openthinrdp; touch /var/log/openthinrdp/events.log
 id kiosk >/dev/null 2>&1 || useradd -m kiosk

@@ -16,7 +16,15 @@ ok(){ if eval "$2"; then PASS=$((PASS+1)); echo "ok   $1"; else FAIL=$((FAIL+1))
 upto(){ local i; for i in $(seq 1 "${2:-30}"); do eval "$1" && return 0; sleep 1; done; return 1; }
 dropped(){ docker exec d1x-auth nft list chain inet lab in | sed -n 's/.*counter packets \([0-9]*\).*/\1/p' | head -1; }
 P=$LAB/pki
+# the window in which one failed attempt is counted (the supplicant waits between tries): the first failure is waited
+# for, then the window is watched, which is the point of the check
+WINDOW=30
+# the longest wait of dot1x.sh for the authentication (its own constant), the limit of the ifup of a port without 802.1X
+WAITMAX=$(sed -n 's/^WAITMAX=${OTR_DOT1X_WAIT:-\([0-9]*\)}.*/\1/p' "$LAB/../../rootfs/opt/openthinrdp/dot1x.sh")
+[ -n "$WAITMAX" ] || { echo "WAITMAX not found in dot1x.sh"; exit 1; }
 
+# whatever happens (a failed up included) the containers and the veth pair are taken down, unless KEEP=1
+trap '[ "${KEEP:-0}" = 1 ] || "$LAB/lab.sh" down >/dev/null 2>&1' EXIT
 "$LAB/lab.sh" up || exit 1
 A hostapd server
 
@@ -32,7 +40,7 @@ MARK "2 PEAP: a wrong password, tried once"
 n0=$(grep -c "CTRL-EVENT-EAP-FAILURE" $O/port.log)
 SET EAP_PASSWORD=Wrong-Pw9
 upto 'ST | grep -q failed' 20
-sleep 30
+sleep $WINDOW
 ok "wrong password: failed, next try in an hour" 'ST | grep -q "^eth0: failed: password refused by the server: next try at"'
 ok "wrong password: one attempt in 30 s (the account is not locked)" '[ $(( $(grep -c "CTRL-EVENT-EAP-FAILURE" $O/port.log) - n0 )) = 1 ]'
 
@@ -45,7 +53,7 @@ MARK "4 no authenticator: a port without 802.1X"
 A nohostapd
 t0=$(date +%s); DX bash -c 'ifdown eth0; ifup eth0' >/dev/null 2>&1; t1=$(date +%s)
 upto '[ -n "$(ADDR)" ]' 20
-ok "no authenticator: ifup waited $((t1 - t0)) s, not forever, and the address came" '[ $((t1 - t0)) -ge 15 ] && [ $((t1 - t0)) -le 45 ] && [ -n "$(ADDR)" ]'
+ok "no authenticator: ifup waited $((t1 - t0)) s, not forever, and the address came" '[ $((t1 - t0)) -ge 15 ] && [ $((t1 - t0)) -le $((WAITMAX + 5)) ] && [ -n "$(ADDR)" ]'
 ok "no authenticator: said in the state and the events" '[ "$(ST)" = "eth0: no authenticator: DHCP without 802.1X" ] && DX grep -q "802.1X: no authenticator on eth0" /var/log/openthinrdp/events.log'
 
 MARK "5 the authenticator back, cable out and in"
@@ -87,7 +95,7 @@ upto 'ST | grep -q "authenticated (EAP-TLS"' 25
 ok "FreeRADIUS EAP-TLS: authenticated" 'ST | grep -q "^eth0: authenticated (EAP-TLS"'
 r0=$(grep -c "Sent Access-Reject" $O/freeradius.log)
 SET DOT1X=peap EAP_IDENTITY=thinuser EAP_ANONYMOUS=anonymous@lab.example EAP_PASSWORD=Wrong-Pw9
-upto 'ST | grep -q failed' 20; sleep 30
+upto 'ST | grep -q failed' 20; sleep $WINDOW
 ok "FreeRADIUS wrong password: refused once in 30 s, then the wait" 'ST | grep -q "^eth0: failed: user or password refused by the server: next try at" && [ $(( $(grep -c "Sent Access-Reject" $O/freeradius.log) - r0 )) = 1 ]'
 
 MARK "14 EAP-TLS before the certificate arrives"
@@ -100,7 +108,7 @@ upto 'ST | grep -q authenticated' 20
 ok "the certificate arrives: authenticated without touching anything else" 'ST | grep -q "^eth0: authenticated (EAP-TLS"'
 
 MARK "15 off"
-SET DOT1X=off; sleep 5
+SET DOT1X=off; upto '[ "$(ST)" = off ]' 20
 ok "off: no supplicant, the adapter without pre-up" '[ "$(ST)" = off ] && ! DX pgrep -f "wpa_supplicant -D wired" >/dev/null && ! DX grep -q dot1x /etc/network/interfaces'
 ok "secrets: never in the settings, the status or the events" 'DX /opt/openthinrdp/report.sh >/dev/null 2>&1; ! DX grep -rqE "Secret-Pw1|Wrong-Pw9|PRIVATE KEY" /etc/openthinrdp/openthinrdp.conf /run/openthinrdp-status.txt /var/log/openthinrdp/events.log'
 
@@ -126,12 +134,11 @@ if [ "${WIFI:-1}" = 1 ] && modprobe -n mac80211_hwsim 2>/dev/null; then
   upto 'W | grep -q "^key_mgmt=WPA2/IEEE 802.1X/EAP" && W | grep -q "^wpa_state=COMPLETED"' 40
   ok "Wi-Fi WPA2-Enterprise without PMF: connected" 'W | grep -q "^key_mgmt=WPA2/IEEE 802.1X/EAP" && W | grep -q "^selectedMethod=25"'
   MARK "W5 an access point with a server of another name"
-  A wlan other-server "WPA-EAP WPA-EAP-SHA256" 1; sleep 20
+  A wlan other-server "WPA-EAP WPA-EAP-SHA256" 1; upto 'DX journalctl -q --no-pager -t wpa_supplicant | grep -q "Domain suffix mismatch"' 40
   ok "Wi-Fi, server of another name: not connected, the certificate refused" '! W | grep -q "^wpa_state=COMPLETED" && DX journalctl -q --no-pager -t wpa_supplicant | grep -q "Domain suffix mismatch"'
   DX /opt/openthinrdp/report.sh >/dev/null 2>&1
   ok "Wi-Fi: the report says the network is enterprise" 'DX grep -q "^WIFI_STATUS=.*(802.1X PEAP)" /run/openthinrdp-status.txt'
 fi
 
-[ "${KEEP:-0}" = 1 ] || "$LAB/lab.sh" down >/dev/null
 echo "lab: passed $PASS, failed $FAIL"
 [ $FAIL = 0 ]
