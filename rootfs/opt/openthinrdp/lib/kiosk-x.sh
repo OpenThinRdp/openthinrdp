@@ -157,6 +157,7 @@ display_layout(){ local ord pri o n l prev=""; local -a c=() lit=() row=() args=
   xr_scan
   if [ -n "$ord" ] || [ "$XR_SIDE" = 1 ]; then
     for n in ${ord//,/ } $(seq ${#c[@]}); do
+      [[ $n =~ ^[1-9]$ ]] || continue
       o=${c[n-1]:-}; [ -n "$o" ] || continue
       [[ " ${lit[*]} " == *" $o "* ]] && [[ " ${row[*]} " != *" $o "* ]] && row+=("$o")
     done
@@ -282,7 +283,7 @@ form_close(){ local idle
 # - Software update installing: a small notice in the top right corner while it lasts, so nobody switches the device
 #   off in the middle (the Shut down button waits for it anyway). Not during a connection or a session (it would cover
 #   it), not while the full screen power-off notice shows the same progress, and only with the screens of ui.py.
-watch_screen(){ local sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redraw="" y="" sig drawn XRCSET=1 XRC
+watch_screen(){ local o sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redraw="" y="" sig drawn XRCSET=1 XRC
   trap '' PIPE
   cfg_unload     # the files, not the copy of the kiosk at the time of the fork
   while nap 2; do
@@ -294,7 +295,10 @@ watch_screen(){ local sc=100 gr=0 lg="" lang="" was="" dark n tdark=0 t5=0 redra
       tdark=$EPOCHSECONDS; n=${#XR_DARK[@]}
       # --current does not probe the monitor (no flicker); --auto gives the dark one its mode, display_modes the
       # resolution of the settings and the order side by side
-      xrandr --auto 2>/dev/null; display_modes; display_layout; display_bpc; sleep 1
+      # only the dark outputs get their mode (xrandr --auto without --output touches every monitor); the resolution and the
+      # layout again only when the set of dark outputs is new (not every minute for a monitor that stays dark)
+      for o in "${XR_DARK[@]}"; do xrandr --output "$o" --auto 2>/dev/null; done
+      if [ "$dark" != "$was" ]; then display_modes; display_layout; display_bpc; fi; sleep 1
       xset s off -dpms s noblank 2>/dev/null
       XRC=$(xrandr --current 2>/dev/null); xr_scan
       if (( ${#XR_DARK[@]} < n )); then

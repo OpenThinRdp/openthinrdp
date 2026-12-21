@@ -122,7 +122,7 @@ help_screen(){ local d=$1 h=$2 m=$3 p t s; local -a b
   ev "connection help shown ($m): $d"
   host_read
   ui message --icon=error --heading="$(plain "$t")" --text="$(plain "$s")" --image="$OTR/help/qr-$d.png" \
-     --note="$(plain "$L_HX_QR")" --small="$HOSTN  ·  IP $(ipv4)" "${b[@]}"; }
+     --note="$(plain "$L_HX_QR")" --small="$(printf "$L_HOST_IP" "$HOSTN" "$(ipv4)")" "${b[@]}"; }
 err_title(){ case "$1" in net|noaddr) echo "$L_E_NET" ;; dns) echo "$L_E_DNS" ;; broker) echo "$L_E_BROKER" ;; vm) echo "$L_E_VM" ;; udp) echo "$L_E_UDP" ;; *) echo "$L_E_OTHER" ;; esac; }
 # final message after the last attempt: what happened and what to do. Stays 60 s (or until OK).
 show_err(){ local cl=$1 u=$2 before=${3-} t="" sup h p b bf

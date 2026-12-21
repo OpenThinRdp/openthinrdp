@@ -148,7 +148,7 @@ sw_watchdog(){
   return 0
 }
 
-# No desktop yet after CONNECT_TIMEOUT seconds (a VM that starts takes one or two minutes): this attempt ends, said on
+# No desktop yet after ctmo seconds (150, a fixed value of session, not a setting) (a VM that starts takes one or two minutes): this attempt ends, said on
 # the screen. The Cancel button ends it earlier. Also before FreeRDP is there (connect still preparing): its steps
 # are stopped. Returns 1 when the attempt was stopped.
 sw_timeout(){

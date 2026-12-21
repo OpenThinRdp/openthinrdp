@@ -33,11 +33,14 @@ selftest_dialog(){
   ui text --heading="$(plain "$L_TEST")" --text="$(plain "$L_TEST_TEXT")" --t-close="$L_CLOSE" --button="$L_TEST_SEND:21" < $f; rc=$?
   [ "$rc" = 21 ] || return 0
   { read -r v < /sys/class/dmi/id/sys_vendor; read -r p < /sys/class/dmi/id/product_name; } 2>/dev/null
-  # the title and the first 6000 bytes of the report for the address, both by one Python; a character
-  # cut in two at the end of the 6000 bytes is replaced, not an error that left the report out
+  # the title and the first 2000 bytes of the report for the address (a longer address may be refused by GitHub and the
+  # report would arrive empty), both by one Python; the cut is at the end of a line and said in the text itself; a
+  # character cut in two is replaced, not an error that left the report out. The whole report stays in $OTR_LOG/selftest.md
   mapfile -t q < <(python3 - "$f" "Hardware report: $v $p" <<'PY' 2>/dev/null
 import sys, urllib.parse
-b = open(sys.argv[1], 'rb').read(6000).decode('utf-8', 'replace')
+b = open(sys.argv[1], 'rb').read().decode('utf-8', 'replace')
+if len(b.encode()) > 2000:
+    b = b.encode()[:2000].decode('utf-8', 'ignore').rsplit('\n', 1)[0] + '\n\n(report cut here: the first part only)\n'
 print(urllib.parse.quote(sys.argv[2].strip())); print(urllib.parse.quote(b))
 PY
 )
@@ -300,9 +303,18 @@ bt_page(){
     | ui bt --heading="$(plain "$L_BT_HEADING")"
 }
 
-settings_dialog(){
+# The settings dialog: the PIN is asked once, the page is drawn again after the Wi-Fi or the Bluetooth page or a change
+# of the kind of setup (settings_page answers 100). The PIN typed is forgotten when the dialog is over; only the round
+# trip to the Wi-Fi and Bluetooth pages keeps it for 2 minutes (pin_ok).
+settings_dialog(){ local rc
   [ "$GREETER" = 1 ] || { ev "settings: not shown, the screens of ui.py cannot open (the settings come from the management folder or the manager)"; return 0; }
   pin_ok || return 0
+  while true; do settings_page; rc=$?; [ "$rc" = 100 ] || break; done
+  PIN_UNTIL=0; PIN_TYPED=""
+  return 0
+}
+
+settings_page(){
   local IF IPC PFX GWC mac="" sync st rep="" wli wst iwl l ssid="" sig="" out r note dg
   IF=$(main_nic); IPC=$(nic_addr "$IF"); PFX=${IPC#*/}; IPC=${IPC%/*}
   GWC=$(default_gw)
@@ -315,7 +327,7 @@ settings_dialog(){
   elif iwl=$(/usr/sbin/iw dev "$wli" link 2>/dev/null) && [[ $iwl == *Connected* ]]; then
     while IFS= read -r l; do l=${l#"${l%%[![:space:]]*}"}
       case "$l" in "SSID: "*) ssid=${l#SSID: } ;; "signal: "*) sig=${l#signal: } ;; esac; done <<< "$iwl"
-    printf -v wst "$L_WIFI_CONNECTED" "$ssid"; wst="$wst · $sig"
+    printf -v wst "$L_WIFI_CONNECTED" "$ssid"; printf -v wst "$L_WIFI_SIGNAL" "$wst" "$sig"
   else wst=$L_WIFI_DISCONNECTED; fi
   rep=$(tail -1 "$OTR_LOG/report.log" 2>/dev/null); rep=${rep:0:60}
   [ -z "$IPC" ] && [ "$(net_state)" != none ] && IPC=$L_NO_ADDR
@@ -397,9 +409,9 @@ settings_dialog(){
             --t-save="$L_SAVE" --t-close="$L_CLOSE" --t-terminal="$L_TERMINAL" --t-show="$L_WP_SHOW" "${wbt[@]}"); r=$?
     case $r in
       0) wp=""; mp=""; epw=""; settings_read "$out" ;;
-      13) wifi_page; settings_dialog; return ;;
-      14) bt_page; settings_dialog; return ;;
-      12) xterm -fa Monospace -fs 11 2>/dev/null; return 0 ;;
+      13) PIN_UNTIL=$(( EPOCHSECONDS + 120 )); wifi_page; return 100 ;;
+      14) PIN_UNTIL=$(( EPOCHSECONDS + 120 )); bt_page; return 100 ;;
+      12) ev "settings: the terminal is opened"; xterm -fa Monospace -fs 11 2>/dev/null; ev "settings: the terminal is closed"; return 0 ;;
       11) return 0 ;;
       *) ev "settings: the settings screen failed (code $r)"; return 0 ;;
     esac
@@ -428,7 +440,7 @@ settings_dialog(){
       note=""; while IFS= read -r l; do [[ $l == "NOTE: "* ]] && note+="${note:+$'\n'}${l#NOTE: }"; done <<< "$SAVE_MSG"
       [ -n "$note" ] && ui message --icon=warn --heading="$(plain "$L_SAVED")" --text="$(plain "$note")" --button="$L_OK:0" --primary=0 --default=0 >/dev/null
       # another kind of setup: the settings again at once, with the fields of that kind
-      [ "$kind" != "$kind0" ] && { ev "kind of setup: $kind0 -> $kind"; settings_dialog; return; }
+      [ "$kind" != "$kind0" ] && { ev "kind of setup: $kind0 -> $kind"; return 100; }
       # the password remembered no more: forgotten now
       [ "$rem" = off ] && sudo -n "$OTR/remember.sh" forget >/dev/null 2>&1
       # one PC: a new address is checked at once, so a wrong one or Remote Desktop off is said now and not

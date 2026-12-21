@@ -99,7 +99,7 @@ markup(){ local s=${1//&/"&amp;"}; s=${s//</"&lt;"}; printf '%s' "${s//>/"&gt;"}
 # a size in pixels for a window of yad at the scale of the screens
 pxs(){ echo $(( $1 * SCALE / 100 )); }
 # the small line under a message: the device, its address, the time
-footer(){ host_read; printf '%s  ·  IP %s  ·  %s' "$HOSTN" "$(ipv4)" "$(date '+%d/%m %H:%M')"; }
+footer(){ host_read; printf "$L_HOST_FOOTER" "$HOSTN" "$(ipv4)" "$(date '+%d/%m %H:%M')"; }
 # the name of the device, as hostname prints it, without starting it
 host_read(){ HOSTN=""; { IFS= read -r HOSTN; } 2>/dev/null < /proc/sys/kernel/hostname; return 0; }
 # nap SECONDS: a pause without a program (read with a timeout on a pipe nobody writes to); sleep without the pipe
@@ -207,7 +207,7 @@ sign_in_loop(){
       # button: Sign in goes last with the highest code
       WEBBTN=(); [ -n "$WEBL" ] && WEBBTN=(--button="$WEBL:7")
       OUT=$(yad --form "${IMG[@]}" --class=OtrLogin --title="$TITLE" \
-            --text="<b>$(markup "$L_LOGIN_HEADING")</b>   [ $(markup "$HOSTN")${IPNOW:+  -  IP $IPNOW} ]$KTXT${UI_LAST:+\n\n$(markup "$UI_LAST")}" \
+            --text="<b>$(markup "$L_LOGIN_HEADING")</b>   [ $(markup "$HOSTN")${IPNOW:+  $(printf "$L_IP_SUFFIX" "$IPNOW")} ]$KTXT${UI_LAST:+\n\n$(markup "$UI_LAST")}" \
             --separator="|" --field="$L_USER" --field="$PWL:H" --focus-field=2 --width="$(pxs 430)" --center \
             --button="$L_SHUTDOWN:5" "${WEBBTN[@]}" --button="$L_SIGNIN:10" "${NEXTU:-$DEF}" "" 2>/dev/null)
       rc=$?; UI_LAST=""
@@ -226,7 +226,7 @@ sign_in_loop(){
     [ $rc -eq 5 ] && power_off "Shut down button"
     [ $rc -eq 3 ] && { settings_dialog; continue; }
     # the network on the sign-in screen pressed: the Wi-Fi page, behind the PIN of the settings
-    [ $rc -eq 8 ] && { pin_ok && wifi_page; continue; }
+    [ $rc -eq 8 ] && { pin_ok && wifi_page; PIN_UNTIL=0; PIN_TYPED=""; continue; }
     [ $rc -eq 4 ] && { diag_dialog; continue; }
     [ $rc -eq 9 ] && { screens_page; continue; }
     if [ $rc -eq 7 ]; then

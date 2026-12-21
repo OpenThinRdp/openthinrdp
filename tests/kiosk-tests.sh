@@ -155,7 +155,7 @@ ok "keyboard: the status takes from the file of the kiosk a layout name only, el
   [ ! -e /tmp/otr-pwnk ] && : > $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ] && rm -f $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ]'
 unset -f setxkbmap; cp /tmp/conf.kx $OTR_CONF
 ok "keyboard: in the settings of both kinds of setup, read back, saved through kbd_saved" '[ "$(grep -c "spec_fld KEYBOARD choice \"\$L_F_KEYBOARD\" \"\$kb\" \"\$(spec_chs KBV KBL)\" \"\$L_H_KEYBOARD\"" $KSH)" = 2 ] &&
-  grep -qF "KEYBOARD) kb=\$v ;;" $KSH && sed -n "/^settings_dialog(){/,/^}/p" $KSH | grep -qF "\"KEYBOARD=\$(kbd_saved \"\$kb\" \"\$kb0\" \"\$ln\")\")" &&
+  grep -qF "KEYBOARD) kb=\$v ;;" $KSH && sed -n "/^settings_page(){/,/^}/p" $KSH | grep -qF "\"KEYBOARD=\$(kbd_saved \"\$kb\" \"\$kb0\" \"\$ln\")\")" &&
   for l in $OTR/lang/*.txt; do grep -q "^F_KEYBOARD = " $l && grep -q "^H_KEYBOARD = " $l || echo "missing $l"; done | grep -q missing; [ $? = 1 ]'
 # what the settings save: kbd_saved <shown> <shown at the opening> <language saved>, with the file as it was
 ks(){ local c=$1; shift; printf '%s\n' $c > $OTR_CONF; printf '[%s]' "$( ( kload; kbd_saved "$@" ) )"; }
