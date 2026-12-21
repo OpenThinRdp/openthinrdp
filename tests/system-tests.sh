@@ -317,7 +317,10 @@ echo "$*" >> /tmp/guards/real.log
 EOS
 printf '#!/bin/bash\necho "ii "\n' > $G/bin/dpkg-query
 printf '#!/bin/bash\nprintf "Size: 1048576000\\nInstalled-Size: 100000\\n"\n' > $G/bin/apt-cache
-printf '#!/bin/bash\nprintf "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/x 1000 1 %s 1 /\\n" "$(cat /tmp/guards/avail)"\n' > $G/bin/df
+cat > $G/bin/df <<'EOS'
+#!/bin/bash
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 1000 1 %s 1 /\n' "$(cat /tmp/guards/avail)"
+EOS
 cat > $G/bin/ethtool <<'EOS'
 #!/bin/bash
 [ "$1" = -s ] && { echo "$*" >> /tmp/guards/ethtool.log; exit 0; }
