@@ -93,7 +93,7 @@ op, data, rest = read_frame(s); check('to-browser', op == 2 and data == b'X' * 2
 # a ping is answered with a pong of the same payload
 s.sendall(mframe(9, b'ping!')); op, data, rest = read_frame(s); check('pong', op == 10 and data == b'ping!'); s.close()
 # a frame above the bound, one with a reserved bit and a fragment end the connection
-s.sendall(struct.pack('>BBQ', 0x82, 0x80 | 127, 2 << 20) + b'\0\0\0\0'); check('huge-refused', closed(s))
+s, _, _ = handshake(); s.sendall(struct.pack('>BBQ', 0x82, 0x80 | 127, 2 << 20) + b'\0\0\0\0'); check('huge-refused', closed(s))
 s, _, _ = handshake(); s.sendall(mframe(2, b'abcd', rsv=0x40)); check('rsv-refused', closed(s))
 s, _, _ = handshake(); s.sendall(mframe(2, b'abcd', fin=False)); check('fragment-refused', closed(s))
 # when the browser leaves, the connection to x11vnc is closed at once (shutdown before close)
@@ -220,11 +220,12 @@ ok "background: the test PNG is written under /tmp only, not to any path the env
 # two monitors side by side, the right one shorter: each has its own gradient (the right one ends at its own bottom)
 xrandr --display :40 --setmonitor left 400/100x300/100+0+0 none >/dev/null 2>&1; xrandr --display :40 --setmonitor right 400/100x150/100+400+0 none >/dev/null 2>&1
 rm -f $PD/two.png; DISPLAY=:40 OTR_BG_PNG=$PD/two.png python3 $OTR/background.py '#ff0000' '#0000ff' 2>/dev/null; r=$?
-ok "background: with two monitors the gradient runs again on each (the shorter one is at the bottom colour at its own bottom)" '[ $r = 0 ] && python3 - $PD/two.png <<"PY"
+ok "background: with two monitors the gradient runs again on each (the shorter one is at the bottom colour at its own bottom)" '[ $r = 0 ] && python3 - $PD/two.png <<"PY" || { xrandr --display :40 --listmonitors; false; }
 import sys, cairo
 s = cairo.ImageSurface.create_from_png(sys.argv[1]); d = s.get_data(); st = s.get_stride()
 at = lambda x, y: (d[y * st + x * 4 + 2], d[y * st + x * 4 + 1], d[y * st + x * 4])
 near = lambda a, b: all(abs(x - y) <= 6 for x, y in zip(a, b))
+print(at(405, 148), at(5, 148), file=sys.stderr)
 sys.exit(0 if near(at(405, 148), (0, 0, 255)) and near(at(5, 148), (127, 0, 127)) else 1)
 PY'
 kill $PX16 $PX2 2>/dev/null; wait $PX16 $PX2 2>/dev/null
@@ -281,7 +282,7 @@ for n in timeout-parse wpa-password forget-keys forget-error-not-busy forget-not
 done
 ( . $OTR/lib/common.sh; bash -c 'exec -a "/bin/bash /opt/openthinrdp/auto-update.sh install" sleep 5' & sleep 1; updating ) ; r1=$?
 ( . $OTR/lib/common.sh; sleep 5 "/opt/openthinrdp/auto-update.sh install" & sleep 1; updating ); r2=$?
-ok "common.sh updating: root's auto-update.sh install counts, a process that only has the text in its arguments does not" '[ $r1 = 0 ] && [ $r2 != 0 ]'
+ok "common.sh updating: root's auto-update.sh install counts, a process that only has the text in its arguments does not" '[ $r1 = 0 ] && [ $r2 != 0 ] || { echo "r1=$r1 r2=$r2"; false; }'
 pkill -f "auto-update.sh install" 2>/dev/null
 
 # the screens, on a real X server: --timeout with decimals, the progress read in pieces, the sign-in with its checks
@@ -319,9 +320,11 @@ ok "ui.py login badge: the badge alone signs in (|number|), ends with 10" '[ $r 
 rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --signin=badge --badge-file=$PD/tap >/dev/null 2>$PD/l5.err; r=$?
 ok "ui.py login badge: --t-badgepin missing is an argument error at the start, not an error in a callback later" '[ $r = 2 ] && grep -q "missing --t-badgepin" $PD/l5.err'
 # a hosts list whose file cannot be written: the sign-in does not go on and says so (the folder of the file is not there)
+mkdir -p /run/openthinrdp/kiosk/kiosk.host.new     # a folder where the file is written: the write fails
 python3 $OTR/ui.py login $LOGIN --user=bob --hosts='h1|h2' --host=h1 >$PD/l6.out 2>$PD/l6.err & LP=$!; uifocus
 xdotool key Tab Tab; xdotool type --delay 30 secret; xdotool key Return; sleep 1
 alive=1; kill -0 $LP 2>/dev/null || alive=0; kill $LP 2>/dev/null; wait $LP 2>/dev/null
+rmdir /run/openthinrdp/kiosk/kiosk.host.new
 ok "ui.py login: if the choice of the computer cannot be saved the screen stays and the error goes to stderr (no 10)" '[ $alive = 1 ] && [ ! -s $PD/l6.out ] && grep -q "cannot save the choice of the computer" $PD/l6.err'
 kill $PXU 2>/dev/null; wait $PXU 2>/dev/null; unset DISPLAY
 ok "ui.py: the date uses fixed English names for English and for languages without names, not the system locale" 'grep -q "lang = A.lang if A.lang in DAYS else .en." $OTR/ui.py && ! grep -q "strftime(.%A" $OTR/ui.py'
