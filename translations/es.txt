@@ -4882,3 +4882,5 @@ MgrNoHandoff = El gestor se actualizó, pero no se pudo pasar la caja fuerte abi
 VerChangesUnknown = No se pudo leer la versión anterior, así que no se indica qué cambió.
 VerRebuildCut = La respuesta de {0} se cortó en el archivo {1}: no se leyó nada. Inténtelo de nuevo.
 VerRebuildTrustAsk = Estas líneas del dispositivo deciden de dónde vienen las actualizaciones y en quién confían los dispositivos. Irían a todos los dispositivos del sitio, firmadas con la clave del sitio. ¿Escribirlas?{0}
+UnitColGb = {0} (GB)
+SessionIdText = id {0}

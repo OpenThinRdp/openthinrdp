@@ -4882,3 +4882,5 @@ MgrNoHandoff = De beheerder is bijgewerkt, maar de geopende kluis kon niet worde
 VerChangesUnknown = De vorige versie kon niet worden gelezen, dus wat er is veranderd staat niet in de lijst.
 VerRebuildCut = Het antwoord van {0} brak af in het bestand {1}: er is niets gelezen. Probeer het opnieuw.
 VerRebuildTrustAsk = Deze regels van het apparaat bepalen waar de updates vandaan komen en wie de apparaten vertrouwen. Ze zouden naar elk apparaat van de site gaan, ondertekend met de sleutel van de site. Schrijven?{0}
+UnitColGb = {0} (GB)
+SessionIdText = id {0}

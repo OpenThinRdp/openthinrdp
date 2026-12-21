@@ -4882,3 +4882,5 @@ MgrNoHandoff = Le gestionnaire a été mis à jour, mais le coffre ouvert n'a pa
 VerChangesUnknown = La version précédente n'a pas pu être lue, ce qui a changé n'est donc pas indiqué.
 VerRebuildCut = La réponse de {0} s'est interrompue dans le fichier {1} : rien n'a été lu. Réessayez.
 VerRebuildTrustAsk = Ces lignes de l'appareil décident d'où viennent les mises à jour et à qui les appareils font confiance. Elles iraient à tous les appareils du site, signées avec la clé du site. Les écrire ?{0}
+UnitColGb = {0} (Go)
+SessionIdText = id {0}

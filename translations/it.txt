@@ -4882,3 +4882,5 @@ MgrNoHandoff = Il gestore è stato aggiornato, ma la cassaforte aperta non si è
 VerChangesUnknown = La versione precedente non si è potuta leggere, quindi non è indicato cosa è cambiato.
 VerRebuildCut = La risposta di {0} si è interrotta nel file {1}: non è stato letto niente. Riprova.
 VerRebuildTrustAsk = Queste righe del dispositivo decidono da dove arrivano gli aggiornamenti e di chi si fidano i dispositivi. Andrebbero a tutti i dispositivi del sito, firmate con la chiave del sito. Scriverle?{0}
+UnitColGb = {0} (GB)
+SessionIdText = id {0}

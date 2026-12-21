@@ -4882,3 +4882,5 @@ MgrNoHandoff = Der Manager wurde aktualisiert, aber der geöffnete Tresor konnte
 VerChangesUnknown = Die vorherige Version konnte nicht gelesen werden, daher ist nicht aufgeführt, was sich geändert hat.
 VerRebuildCut = Die Antwort von {0} brach in der Datei {1} ab: Es wurde nichts gelesen. Versuche es erneut.
 VerRebuildTrustAsk = Diese Zeilen des Geräts bestimmen, woher die Updates kommen und wem die Geräte vertrauen. Sie würden an jedes Gerät der Site gehen, mit dem Schlüssel der Site signiert. Schreiben?{0}
+UnitColGb = {0} (GB)
+SessionIdText = ID {0}

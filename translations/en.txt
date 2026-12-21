@@ -4882,3 +4882,5 @@ MgrNoHandoff = The manager was updated, but the open vault could not be handed o
 VerChangesUnknown = The version before this one could not be read, so what changed is not listed.
 VerRebuildCut = The answer of {0} was cut short in the file {1}: nothing was read. Try again.
 VerRebuildTrustAsk = These lines of the device decide where the updates come from and whom the devices trust. They would go to every device of the site, signed with the key of the site. Write them?{0}
+UnitColGb = {0} (GB)
+SessionIdText = id {0}

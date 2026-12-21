@@ -4881,3 +4881,5 @@ MgrNoHandoff = 管理器已更新，但无法将已打开的保险库交给新�
 VerChangesUnknown = 无法读取上一个版本，因此未列出更改内容。
 VerRebuildCut = {0} 的回复在文件 {1} 处被截断：未读取任何内容。请重试。
 VerRebuildTrustAsk = 设备上的这些行决定更新来自何处以及设备信任谁。它们会用站点密钥签名后发送到站点的每台设备。要写入吗？{0}
+UnitColGb = {0}（GB）
+SessionIdText = ID {0}
