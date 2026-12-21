@@ -5,6 +5,10 @@
 # smb.cred, ca/*.crt, update-key.asc, update-key-mldsa.pem, authorized_keys. Nothing else is ever taken from it.
 # The live system takes them at its start when they changed (the stick written again), before the secrets and the
 # settings are read; the installation takes them onto the disk. The settings partition (persist.sh) keeps them after.
+# Trust: the stick is trusted like whoever holds it: nothing on it is signed, and it can replace the update keys and
+# the SSH keys allowed in (authorized_keys). That is the purpose of a site stick (a new device takes its site, and its
+# keys, from the stick it starts from). Whoever can write this stick, or plug one into the device, can therefore decide
+# what the device trusts: keep the stick as the key of the site. The event log says how many files were taken.
 #   site-stick.sh              at boot (openthinrdp-site-stick.service), live system only
 #   site-stick.sh import DEV   at the end of the installation (install-finish.sh): DEV = the device the installer read
 #                              the image from; onto IMP_ROOT (the tests) or /
@@ -30,16 +34,20 @@ site_part(){ local p n
 disk_of(){ local pk; pk=$(lsblk -no PKNAME "$1" 2>/dev/null | head -1); echo "/dev/${pk:-${1#/dev/}}"; }
 
 # extract SRC DIR: the files of the site out of SRC (a partition or a tar) into DIR, only when every member is a
-# regular file (or the folder ca) with a name of the list
-extract(){ local l
-  is_site "$1" || return 1
-  l=$(tar -tvf "$1" 2>/dev/null) || return 1
+# regular file (or the folder ca) with a name of the list. SRC is read once, into a file of root: the list that is checked
+# and the files that are taken come from the same bytes (a stick that answered otherwise the second time gives nothing)
+extract(){ local c r; extract_copy "$1" "$2"; r=$?; rm -f "$c"; return $r; }
+extract_copy(){ local l
+  c=$(mktemp -p /run openthinrdp-site.XXXXXX) || return 1
+  cat "$1" > "$c" 2>/dev/null || return 1
+  is_site "$c" || return 1
+  l=$(tar -tvf "$c" 2>/dev/null) || return 1
   [ -n "$l" ] || return 1
   # "-rw-r--r-- root/root 12 2026-12-12 10:00 site.conf": the type is the first letter, the name the last field
   awk '{print substr($1, 1, 1), $NF}' <<< "$l" | while read -r t n; do
     case "$t" in -) [[ $n =~ $NAMES ]] && [ "$n" != ca/ ] ;; d) [ "$n" = ca/ ] ;; *) false ;; esac || { echo "$n"; break; }
   done | grep -q . && return 1
-  tar -xf "$1" -C "$2" --no-same-owner --no-same-permissions 2>/dev/null; }
+  tar -xf "$c" -C "$2" --no-same-owner --no-same-permissions 2>/dev/null; }
 
 # apply_dir DIR: the files of the site onto the system (or IMP_ROOT). The folder password replaces the one there: the one
 # in the TPM goes, and the secrets (secrets.sh, next) put the new one there.
