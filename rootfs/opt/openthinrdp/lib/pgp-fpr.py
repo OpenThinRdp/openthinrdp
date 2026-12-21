@@ -34,19 +34,21 @@ def packets(d):
 def main():
     d = open(sys.argv[1], "rb").read()
     if d.lstrip().startswith(b"-----BEGIN"):
+        # one or more armored blocks (a file may hold several keys): all of them are read, none skipped
+        out = b""
         body = []
-        on = False
+        on = hdr = False
         for line in d.decode("ascii", "replace").splitlines():
             line = line.strip()
             if line.startswith("-----BEGIN"):
-                on = False; hdr = True; continue
+                body = []; on = False; hdr = True; continue
             if line.startswith("-----END"):
-                break
+                out += base64.b64decode("".join(body)); on = hdr = False; continue
             if hdr and not line:                # the blank line after the armor headers
                 hdr = False; on = True; continue
             if on and not line.startswith("="):  # the CRC line starts with =
                 body.append(line)
-        d = base64.b64decode("".join(body))
+        d = out
     for tag, p in packets(d):
         if tag != 6:
             continue
