@@ -187,7 +187,7 @@ kiosk_countdown(){
       [[ $idle =~ ^[0-9]+$ ]] && [ "$idle" -lt $(( el - 300 )) ] && [ $el -gt 600 ] && { kiosk_idle; return; }
     fi
   done
-  : > "$KEXP"; pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null
+  : > "$KEXP"; form_kill
 }
 # kiosk stopped by hand and then left alone: after 5 minutes (or SECONDS) without input the page comes back. Without
 # xprintidle only a wait of SECONDS can bring it back.
@@ -197,7 +197,7 @@ kiosk_idle(){
   if hash xprintidle 2>/dev/null; then
     while nap 5; do idle=$(xprintidle 2>/dev/null); [[ $idle =~ ^[0-9]+$ ]] && [ "$idle" -gt $(( s * 1000 )) ] && break; done
   else sleep "$s"; fi
-  : > "$KEXP"; pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null
+  : > "$KEXP"; form_kill
 }
 # the countdown or the idle wait of the page stopped, before anything else the sign-in loop does after the form
 # (a path that went on before it would leave one running, which then closes a later screen). 1 = none was running

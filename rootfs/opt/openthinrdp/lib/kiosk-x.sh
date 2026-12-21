@@ -266,13 +266,15 @@ kiosk_state(){ local l; cfgv l LANGUAGE
 # Always 0: stat ends with 1 when one of the files is missing (no update offered, no logos, no site.conf: the usual
 # case), and the sign-in loop, which writes the signature only on success, would never write it, and nothing would be drawn again
 form_sig(){ stat -c '%n %i %s %Y' "$OTR_LIB"/branding/*.png "$OTR_CONF" "$OTR_SITE" /run/openthinrdp-update-offer 2>/dev/null; return 0; }
+# Closes the sign-in form of this account (its window class), whatever it shows
+form_kill(){ pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null; }
 # The sign-in screen closed, so the sign-in loop draws it again: never under somebody typing, only after 10 s
 # without input (1 = not now, try again); nothing to do during a session (the next screen is drawn after it)
 form_close(){ local idle
   [ -f "$INSESSION" ] && return 0
   idle=$(xprintidle 2>/dev/null) || idle=60000
   [[ $idle =~ ^[0-9]+$ ]] && [ "$idle" -ge 10000 ] || return 1
-  pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null
+  form_kill
   return 0; }
 # Every 2 s:
 # - Screen always on. A monitor that powers on or wakes up AFTER X (slow HDMI, monitor off at boot) leaves X without

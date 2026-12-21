@@ -54,6 +54,13 @@ PY
     "$OTR/browser.sh" kiosk "https://github.com/OpenThinRdp/openthinrdp/discussions/new?category=show-and-tell&title=${q[0]-}&body=${q[1]-}"
   fi
 }
+# diag_host LABEL HOST [PORT] [TEXT]: a line of the diagnostics for a computer: its name looked up, its port tried
+diag_host(){ local hn hp a
+  read -r hn hp <<< "$(host_port "$2" ${3:+"$3"})"
+  a=$(timeout 5 getent ahostsv4 "$hn" 2>/dev/null | awk 'NR==1{print $1}')
+  if [ -z "$a" ]; then echo "$1 $hn: name $L_DIAG_NOTFOUND (DNS)"
+  else echo "$1 $hn ($a): port $hp $(diag_port "$a" "$hp")${4-}"; fi
+}
 diag_text(){
   frdp_caps
   local IF GW h a s hn hp v op="" mac="" ns="" l; local -a hs
@@ -77,21 +84,13 @@ diag_text(){
   # through an RD Gateway the brokers are not reached straight: the gateway on its HTTPS port is what counts
   cfgv s RDP_GATEWAY
   if [ -n "$s" ]; then
-    read -r hn hp <<< "$(host_port "$s" 443)"
-    a=$(timeout 5 getent ahostsv4 "$hn" 2>/dev/null | awk 'NR==1{print $1}')
     cfgv v RDP_GATEWAY_USE
-    if [ -z "$a" ]; then echo "RD Gateway      $hn: name $L_DIAG_NOTFOUND (DNS)"
-    else echo "RD Gateway      $hn ($a): port $hp $(diag_port "$a" "$hp")   use: $v"; fi
+    diag_host "RD Gateway     " "$s" 443 "   use: $v"
   fi
   # each on its own port (name:port, 3389 by default); without a domain the other computers of the sign-in screen too
   cfgv v BROKER; cfgv s BROKER_FALLBACK; [ "$(setup_kind)" = workgroup ] && cfgv s CONNECTIONS
   read -ra hs <<< "$v $s"
-  for h in "${hs[@]}"; do
-    read -r hn hp <<< "$(host_port "$h")"
-    a=$(timeout 5 getent ahostsv4 "$hn" 2>/dev/null | awk 'NR==1{print $1}')
-    if [ -z "$a" ]; then echo "Remote desktop  $hn: name $L_DIAG_NOTFOUND (DNS)"
-    else echo "Remote desktop  $hn ($a): port $hp $(diag_port "$a" "$hp")"; fi
-  done
+  for h in "${hs[@]}"; do diag_host "Remote desktop " "$h"; done
   cfgv v TRANSPORT
   echo "Transport       $v, FreeRDP ${FRV:-?}$([ "$HASUDP" = 1 ] && echo ' with UDP')"
   # the state of the tunnel as the last report saw it (vpn.sh runs as root)
@@ -305,6 +304,23 @@ bt_page(){
     | ui bt --heading="$(plain "$L_BT_HEADING")"
 }
 
+# The computer of the settings saved is checked at once: a wrong address or Remote Desktop off is said now and not at
+# the first sign-in. Check again (10) after fixing the PC; 11 = back to the settings to change it (returned as is)
+settings_check_address(){ local dg l chk=0
+  while true; do
+    dg=$(diag_screen "$1"); ev "connection check after saving: $dg"
+    if [ "$dg" = rdp-answers ]; then
+      printf -v l "$L_HX_OK" "$1"
+      ui message --icon=ok --heading="$(plain "$L_HX_OK_T")" --text="$(plain "$l")" \
+         --timeout=5 --button="$L_OK:0" --primary=0 --default=0 >/dev/null; return 0
+    fi
+    help_screen "$dg" "$1" setup >/dev/null; chk=$?
+    [ $chk -eq 10 ] || break
+  done
+  [ $chk -eq 11 ] && return 11
+  return 0
+}
+
 # The settings dialog: the PIN is asked once, the page is drawn again after the Wi-Fi or the Bluetooth page or a change
 # of the kind of setup (settings_page answers 100). The PIN typed is forgotten when the dialog is over; only the round
 # trip to the Wi-Fi and Bluetooth pages keeps it for 2 minutes (pin_ok).
@@ -448,17 +464,7 @@ settings_page(){
       # one PC: a new address is checked at once, so a wrong one or Remote Desktop off is said now and not
       # at the first sign-in. Check again (10) after fixing the PC; back to the settings (11) to change it
       if [ "$kind" = workgroup ] && [ -n "$br" ] && [ "$br" != "$br0" ]; then
-        while true; do
-          dg=$(diag_screen "$br"); ev "connection check after saving: $dg"
-          if [ "$dg" = rdp-answers ]; then
-            printf -v l "$L_HX_OK" "$br"
-            ui message --icon=ok --heading="$(plain "$L_HX_OK_T")" --text="$(plain "$l")" \
-               --timeout=5 --button="$L_OK:0" --primary=0 --default=0 >/dev/null; chk=0; break
-          fi
-          help_screen "$dg" "$br" setup >/dev/null; chk=$?
-          [ $chk -eq 10 ] || break
-        done
-        [ $chk -eq 11 ] && continue
+        settings_check_address "$br"; [ $? -eq 11 ] && continue
       fi
       return 0
     fi
