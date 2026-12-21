@@ -8,12 +8,14 @@
 # FIT: the picture made smaller when wider than FIT% of the monitor, as the boot splash does with the image's
 # own logo (40), so the background drawn in its place looks the same. OTR_BG_WAIT=seconds: started with X, it loads
 # its libraries meanwhile and waits for X that long (the kiosk at its start).
-# Exit 0 drawn, 1 no X, 2 an X whose colours are not 24-bit true colour (nothing drawn: the screens draw their own).
-import ctypes, os, sys, time
+# Exit 0 drawn, 1 no X, 2 an X whose colours are not 24-bit true colour (nothing drawn: the screens draw their own),
+# 3 X could not make the image. A picture that cannot be read is told on stderr (one line) and the gradient is drawn alone.
+import ctypes, math, os, sys, time
 import cairo, gi
 gi.require_version('Gdk', '3.0'); gi.require_version('GdkPixbuf', '2.0')
 from gi.repository import Gdk, GdkPixbuf
 
+# the same helper is ui.py's rgb(): keep the two in step
 def colour(h, default):
     c = Gdk.RGBA()
     return c if c.parse(h or default) else (c.parse(default) and c)
@@ -23,7 +25,8 @@ bottom = colour(sys.argv[2] if len(sys.argv) > 2 else '', '#000000')
 pic = None
 if len(sys.argv) > 3 and sys.argv[3]:
     try: pic = GdkPixbuf.Pixbuf.new_from_file(sys.argv[3])
-    except Exception: pic = None
+    except Exception as e:
+        pic = None; print('background.py: cannot read the picture %s: %s' % (sys.argv[3], e), file=sys.stderr)
 
 X = ctypes.CDLL('libX11.so.6')
 X.XOpenDisplay.restype = ctypes.c_void_p; X.XOpenDisplay.argtypes = [ctypes.c_char_p]
@@ -48,6 +51,8 @@ X.XCloseDisplay.argtypes = [ctypes.c_void_p]
 dpy = X.XOpenDisplay(None)
 try: wait = float(os.environ.get('OTR_BG_WAIT') or 0)
 except ValueError: wait = 0
+if not math.isfinite(wait): wait = 0       # inf would wait for X for ever, nan means nothing
+wait = min(max(wait, 0), 60)
 end = time.monotonic() + wait
 while not dpy and time.monotonic() < end:
     time.sleep(0.05); dpy = X.XOpenDisplay(None)
@@ -83,13 +88,17 @@ for x, y, w, h in mons:
         cr.rectangle(x, y, w, h); cr.fill()
 surf.flush()
 # the picture made, also as a PNG file (OTR_BG_PNG: the tests, which cannot read the root window of a virtual X back)
-if os.environ.get('OTR_BG_PNG'): surf.write_to_png(os.environ['OTR_BG_PNG'])
+# only under /tmp or the kiosk's run folder, so that a stray variable cannot make it write anywhere
+png = os.environ.get('OTR_BG_PNG')
+if png and os.path.realpath(png).startswith(('/tmp/', os.path.realpath(os.environ.get('OTR_KRUN') or '/nonexistent') + '/')):
+    surf.write_to_png(png)
 
 # the picture into a pixmap of the root window, which X keeps as its background once the pixmap is freed
 data = surf.get_data()
 buf = (ctypes.c_char * len(data)).from_buffer(data)
 root = X.XRootWindow(dpy, scr)
 img = X.XCreateImage(dpy, X.XDefaultVisual(dpy, scr), 24, 2, 0, ctypes.addressof(buf), W, H, 32, surf.get_stride())   # 2: ZPixmap
+if not img: sys.exit(3)
 pm = X.XCreatePixmap(dpy, root, W, H, 24)
 gc = X.XCreateGC(dpy, pm, 0, None)
 X.XPutImage(dpy, pm, gc, img, 0, 0, 0, 0, W, H)

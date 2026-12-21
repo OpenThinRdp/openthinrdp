@@ -83,7 +83,7 @@ badge_watch(){ local v ids
   case "$v" in badge|badge-pin) ;; *) [ -n "$BADGE_PID" ] && kill "$BADGE_PID" 2>/dev/null; BADGE_PID=""; return 0 ;; esac
   [ -n "$BADGE_PID" ] && kill -0 "$BADGE_PID" 2>/dev/null && [ "$ids" = "${BADGE_IDS-}" ] && return 0
   [ -n "$BADGE_PID" ] && kill "$BADGE_PID" 2>/dev/null
-  BADGE_IDS=$ids; python3 "$OTR/lib/badge.py" "$BADGE_TAP" $ids >/dev/null 2>&1 & BADGE_PID=$!; }
+  BADGE_IDS=$ids; python3 "$OTR/lib/badge.py" "$BADGE_TAP" $ids >/dev/null 2>>"$OTR_KRUN/badge.log" & BADGE_PID=$!; }
 
 # --- leaving the session ----------------------------------------------------------------------------------------------
 # signin_leave_check FREERDP-PID: in session_watch, every few seconds once the desktop is up, for a sign-in with a PIN or

@@ -81,6 +81,8 @@ SIGNIN_WAIT = Trop de tentatives erronées : réessayez dans %s.
 SIGNIN_BLOCKED = Trop de tentatives erronées : cet appareil n'accepte plus de PIN ni de badge. Appelez l'administrateur.
 SIGNIN_UNAVAILABLE = La connexion avec un PIN ou un badge n'est pas possible sur cet appareil pour le moment. Appelez l'administrateur.
 SIGNIN_REFUSED = Windows n'a pas accepté l'identifiant de cet appareil pour cet utilisateur. Appelez l'administrateur.
+SIGNIN_BAD_USER = Le nom d’utilisateur ne peut contenir ni le caractère | ni de caractères de contrôle.
+SIGNIN_HOST_ERROR = Le choix de l’ordinateur n’a pas pu être enregistré : réessayez ou appelez l’administrateur.
 C_LOCKED = Compte verrouillé : trop de tentatives.
 C_EXPIRED = Mot de passe expiré : il doit être modifié.
 C_DISABLED = Compte désactivé ou expiré.
@@ -381,6 +383,8 @@ WP_NODRIVER_T = Carte Wi-Fi sans pilote
 WP_NODRIVER = La carte Wi-Fi de cet ordinateur n'a pas encore de pilote dans ce système :\n%s\n\nBranchez le câble réseau pour continuer.
 WP_NODRIVER_SB = Pour cette carte, désactivez Secure Boot dans les paramètres du BIOS : elle fonctionnera alors aussi sans câble.
 WP_BUSY = Une autre tentative est en cours : patientez quelques secondes.
+WP_NOTPERSONAL = Ce réseau est géré par les réglages de l’appareil, pas par cette page : il ne peut pas être oublié ici.
+WP_ERROR = Le Wi-Fi n’a pas pu être atteint à cause d’une erreur de l’appareil : rien n’a changé. Appelez l’administrateur.
 WP_SAVEERROR = Connecté, mais non enregistré : %s
 WP_CENTRAL = Remarque : le Wi-Fi est également configuré depuis le gestionnaire, qui rétablira son propre réseau lors de sa prochaine vérification.
 WP_ADDED = Connecté à %s, adresse %s. Ajouté aux réseaux de cet appareil : il s’y connectera automatiquement lorsqu’il sera à portée.
@@ -812,7 +816,7 @@ Help_SHUTDOWN_SECS = Délai en secondes avant extinction après la déconnexion 
 Help_SESSION_BAR = Barre FreeRDP en haut de la session, avec un bouton permettant de la fermer (la session reste ouverte sur l'ordinateur, comme avec Déconnecter). Off : on quitte la session depuis Windows (Démarrer > utilisateur > Déconnecter ou Se déconnecter). Nécessite OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Une combinaison de touches qui ferme la session de la même façon, ex. Ctrl+Alt+Q : Ctrl, Alt ou Win (et Shift) avec une touche ; les touches ne sont pas transmises à Windows. Vide = aucun. Nécessite OpenThinRDP 0.3.6.
 Label_SIGNIN = Se connecter avec
-Help_SIGNIN = password = comme toujours ; pin = le PIN de la personne ; badge = le badge ou la carte QR de la personne sur le lecteur ; badge-pin = le badge ou la carte QR, puis le PIN. Les personnes sont inscrites sur la page Accès du gestionnaire ; un appareil sans TPM 2.0 se connecte avec le mot de passe. Nécessite OpenThinRDP 0.5.0.
+Help_SIGNIN = password = comme toujours ; pin = le PIN de la personne ; badge = le badge ou la carte QR de la personne sur le lecteur ; badge-pin = le badge ou la carte QR, puis le PIN. Les personnes sont inscrites sur la page Accès du gestionnaire ; un appareil sans TPM 2.0 se connecte avec le mot de passe. Nécessite OpenThinRDP 0.5.0. Avec le badge seul, le numéro du badge est le seul secret : un badge 125 kHz peut être lu ou copié avec un lecteur bon marché, utilisez donc badge-pin avec ces lecteurs.
 Label_SIGNIN_PASSWORD = Aussi le mot de passe Windows
 Help_SIGNIN_PASSWORD = Avec PIN ou badge : un lien sur l'écran de connexion demande à la place le mot de passe Windows, pour une connexion, quand le PIN ou le badge ne fonctionne pas (une personne pas encore inscrite, un badge oublié) ; noté dans le journal des accès. Contourne la limite des PIN erronés. Désactivé = seulement PIN ou badge.
 Label_SIGNIN_DESKTOP = Bureau qui s'ouvre

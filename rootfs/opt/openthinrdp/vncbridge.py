@@ -6,7 +6,22 @@
 import base64, hashlib, http.server, socket, socketserver, struct, sys, threading
 
 GUID = b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
-LPORT, VPORT, WEB = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+MAXFRAME = 1 << 20      # noVNC sends small messages (keys, pointer, clipboard); anything larger is refused
+MAXVIEWERS = 4          # open WebSockets at once: more are refused with 503
+LPORT = VPORT = WEB = None
+viewers = threading.BoundedSemaphore(MAXVIEWERS)
+
+
+def log(msg):
+    print('vncbridge: ' + msg, file=sys.stderr, flush=True)
+
+
+def unmask(data, mask):
+    # one integer XOR over the whole payload: a per-byte Python loop is slow for large frames
+    if not data:
+        return b''
+    key = (mask * (len(data) // 4 + 1))[:len(data)]
+    return (int.from_bytes(data, 'big') ^ int.from_bytes(key, 'big')).to_bytes(len(data), 'big')
 
 
 def frame(op, data):
@@ -26,6 +41,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
+
+    def list_directory(self, path):
+        # no folder listings: the web folder holds the viewer only
+        self.send_error(404)
+        return None
+
+    def host_ok(self):
+        # the bridge is reached through the SSH tunnel, whose local port the manager picks: the Host must be this
+        # machine (127.0.0.1 or localhost, any port), so a rebound DNS name is refused; and so is any Origin that
+        # is not such an address (a web page opening the WebSocket)
+        def local(v):
+            h = v.lower().rsplit(':', 1)[0] if v.rsplit(':', 1)[-1].isdigit() else v.lower()
+            return h in ('127.0.0.1', 'localhost')
+        if not local(self.headers.get('Host', '')):
+            return False
+        origin = self.headers.get('Origin')
+        return origin is None or (origin.lower().startswith('http://') and local(origin[7:]))
 
     def read_exact(self, n):
         b = self.rfile.read(n)
@@ -53,8 +85,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 pass
 
     def do_GET(self):
+        if not self.host_ok():
+            log('refused a request with Host %r Origin %r' % (self.headers.get('Host'), self.headers.get('Origin')))
+            return self.send_error(403)
         if self.headers.get('Upgrade', '').lower() != 'websocket':
             return super().do_GET()
+        if not viewers.acquire(blocking=False):
+            log('too many viewers')
+            return self.send_error(503)
+        try:
+            self.websocket()
+        finally:
+            viewers.release()
+
+    def websocket(self):
         key = self.headers.get('Sec-WebSocket-Key', '')
         accept = base64.b64encode(hashlib.sha1(key.encode() + GUID).digest()).decode()
         self.send_response(101)
@@ -69,9 +113,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.lock = threading.Lock()
         try:
             vnc = socket.create_connection(('127.0.0.1', VPORT))
-        except OSError:
+        except OSError as e:
+            log('cannot reach x11vnc on port %d: %s' % (VPORT, e))
             return
-        threading.Thread(target=self.vnc_to_browser, args=(vnc,), daemon=True).start()
+        reader = threading.Thread(target=self.vnc_to_browser, args=(vnc,), daemon=True)
+        reader.start()
         try:
             while True:
                 b0, b1 = self.read_exact(2)
@@ -80,8 +126,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     n = struct.unpack('>H', self.read_exact(2))[0]
                 elif n == 127:
                     n = struct.unpack('>Q', self.read_exact(8))[0]
+                if b0 & 0x70 or not b0 & 0x80:
+                    log('refused a frame with reserved bits or fragmented')
+                    break
+                if n > MAXFRAME:
+                    log('refused a frame of %d bytes' % n)
+                    break
                 mask = self.read_exact(4) if b1 & 0x80 else b'\0\0\0\0'
-                data = bytes(c ^ mask[i & 3] for i, c in enumerate(self.read_exact(n)))
+                data = unmask(self.read_exact(n), mask)
                 if op == 8:      # close
                     break
                 if op == 9:      # ping
@@ -91,6 +143,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         except (EOFError, OSError, ValueError):
             pass
         finally:
+            # shutdown first: close() alone does not wake the reader thread blocked in recv(), and x11vnc would keep
+            # counting this viewer
+            try:
+                vnc.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            reader.join(2)
             try:
                 vnc.close()
             except OSError:
@@ -102,4 +161,17 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-Server(('127.0.0.1', LPORT), Handler).serve_forever()
+def main(argv):
+    global LPORT, VPORT, WEB
+    try:
+        if len(argv) != 4:
+            raise ValueError
+        LPORT, VPORT, WEB = int(argv[1]), int(argv[2]), argv[3]
+    except ValueError:
+        print('usage: vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR', file=sys.stderr)
+        return 2
+    Server(('127.0.0.1', LPORT), Handler).serve_forever()
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

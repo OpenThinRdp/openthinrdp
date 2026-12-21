@@ -81,6 +81,8 @@ SIGNIN_WAIT = Zu viele Fehlversuche: Versuchen Sie es in %s erneut.
 SIGNIN_BLOCKED = Zu viele Fehlversuche: Dieses Gerät nimmt keine PIN und keinen Ausweis mehr an. Wenden Sie sich an den Administrator.
 SIGNIN_UNAVAILABLE = Die Anmeldung mit PIN oder Ausweis ist an diesem Gerät gerade nicht möglich. Wenden Sie sich an den Administrator.
 SIGNIN_REFUSED = Windows hat die Anmeldedaten dieses Geräts für diesen Benutzer nicht angenommen. Wenden Sie sich an den Administrator.
+SIGNIN_BAD_USER = Der Benutzername darf das Zeichen | und Steuerzeichen nicht enthalten.
+SIGNIN_HOST_ERROR = Die Wahl des Computers konnte nicht gespeichert werden: erneut versuchen oder den Administrator rufen.
 C_LOCKED = Konto gesperrt: zu viele Versuche.
 C_EXPIRED = Kennwort abgelaufen: Es muss geändert werden.
 C_DISABLED = Konto deaktiviert oder abgelaufen.
@@ -381,6 +383,8 @@ WP_NODRIVER_T = WLAN-Karte ohne Treiber
 WP_NODRIVER = Die WLAN-Karte dieses Computers hat in diesem System noch keinen Treiber:\n%s\n\nSchließen Sie das Netzwerkkabel an, um fortzufahren.
 WP_NODRIVER_SB = Für diese Karte muss Secure Boot in den BIOS-Einstellungen ausgeschaltet werden: dann geht es auch ohne Kabel.
 WP_BUSY = Ein anderer Versuch läuft noch: Bitte einige Sekunden warten.
+WP_NOTPERSONAL = Dieses Netzwerk wird von den Einstellungen des Geräts verwaltet, nicht von dieser Seite: Hier kann es nicht vergessen werden.
+WP_ERROR = Das WLAN konnte wegen eines Fehlers am Gerät nicht angesprochen werden: Nichts geändert. Bitte den Administrator rufen.
 WP_SAVEERROR = Verbunden, aber nicht gespeichert: %s
 WP_CENTRAL = Hinweis: Das WLAN wird auch über den Manager eingestellt, der bei seiner nächsten Prüfung sein eigenes Netz wieder einträgt.
 WP_ADDED = Verbunden mit %s, Adresse %s. Zu den Netzen dieses Geräts hinzugefügt: Es verbindet sich automatisch, wann immer das Netz in Reichweite ist.
@@ -812,7 +816,7 @@ Help_SHUTDOWN_SECS = Sekunden bis zum Ausschalten, nachdem der Benutzer die Verb
 Help_SESSION_BAR = Die Leiste von FreeRDP oben in der Sitzung, mit einer Schaltfläche zum Schließen (die Sitzung bleibt auf dem Computer offen, wie bei Trennen). Aus: Die Benutzer verlassen die Sitzung über Windows (Start > Benutzer > Trennen oder Abmelden). Braucht OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Eine Tastenkombination, die die Sitzung auf dieselbe Weise schließt, z. B. Strg+Alt+Q: Strg, Alt oder Win (und Umschalt) mit einer Taste; die Tasten werden nicht an Windows gesendet. Leer = keine. Braucht OpenThinRDP 0.3.6.
 Label_SIGNIN = Anmelden mit
-Help_SIGNIN = password = wie immer; pin = die PIN der Person; badge = der Ausweis oder die QR-Karte der Person am Lesegerät; badge-pin = der Ausweis oder die QR-Karte, dann die PIN. Personen werden auf der Seite Zugang des Managers registriert; ein Gerät ohne TPM 2.0 meldet sich mit dem Kennwort an. Erfordert OpenThinRDP 0.5.0.
+Help_SIGNIN = password = wie immer; pin = die PIN der Person; badge = der Ausweis oder die QR-Karte der Person am Lesegerät; badge-pin = der Ausweis oder die QR-Karte, dann die PIN. Personen werden auf der Seite Zugang des Managers registriert; ein Gerät ohne TPM 2.0 meldet sich mit dem Kennwort an. Erfordert OpenThinRDP 0.5.0. Beim Badge allein ist die Nummer des Badges das einzige Geheimnis: Ein 125-kHz-Badge lässt sich mit einem billigen Lesegerät auslesen oder kopieren, daher bei diesen Lesegeräten badge-pin verwenden.
 Label_SIGNIN_PASSWORD = Auch das Windows-Kennwort
 Help_SIGNIN_PASSWORD = Mit PIN oder Ausweis: ein Link auf dem Anmeldebildschirm fragt stattdessen für eine Anmeldung nach dem Windows-Kennwort, wenn PIN oder Ausweis nicht funktionieren (eine noch nicht registrierte Person, ein vergessener Ausweis); steht im Zugangsprotokoll. Umgeht die Grenze der falschen PINs. Aus = nur PIN oder Ausweis.
 Label_SIGNIN_DESKTOP = Desktop, der sich öffnet

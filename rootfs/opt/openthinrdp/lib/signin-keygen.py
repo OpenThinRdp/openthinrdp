@@ -7,11 +7,13 @@
 # PRIVATE KEY), of use only in this TPM and only with the authorization.
 # Runs with OPENSSL_CONF=lib/openssl-tpm2.cnf (the providers default and tpm2, the TPM one with our endorsement patch).
 import ctypes
+import os
 import re
 import sys
 
 if len(sys.argv) != 2:
     sys.exit("usage: signin-keygen.py FILE (the authorization on stdin)")
+os.umask(0o077)      # the key file is made 0600: the wrapped private key is for root alone
 auth = sys.stdin.readline().rstrip("\r\n").encode()
 if not re.fullmatch(rb"[0-9a-f]{32}", auth):
     sys.exit("the authorization must be 32 hexadecimal characters")
@@ -31,9 +33,27 @@ c.BIO_new_file.restype = vp
 c.BIO_new_file.argtypes = [cp, cp]
 c.PEM_write_bio_PrivateKey.argtypes = [vp, vp, vp, vp, ctypes.c_int, vp, vp]
 c.BIO_free_all.argtypes = [vp]
+c.ERR_print_errors_fp.argtypes = [vp]
+libc = ctypes.CDLL(None)
+libc.fdopen.restype = vp
+libc.fdopen.argtypes = [ctypes.c_int, ctypes.c_char_p]
+libc.fflush.argtypes = [vp]
+
+# the output file first, so that an unwritable FILE is told as that and not as a TPM failure
+try:
+    os.close(os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+except OSError as e:
+    sys.exit("cannot write %s: %s" % (sys.argv[1], e.strerror))
+
+def drop_file():
+    try:
+        os.unlink(sys.argv[1])      # no empty or partial key file is left behind
+    except OSError:
+        pass
 
 for name in (b"tpm2", b"default"):
     if not c.OSSL_PROVIDER_load(None, name):
+        drop_file()
         sys.exit("the OpenSSL provider %s is missing" % name.decode())
 ctx = c.EVP_PKEY_CTX_new_from_name(None, b"RSA", b"provider=tpm2")
 key = vp()
@@ -49,4 +69,8 @@ if key:
     c.EVP_PKEY_free(key)
 if ctx:
     c.EVP_PKEY_CTX_free(ctx)
+if not ok:
+    c.ERR_print_errors_fp(libc.fdopen(2, b"w"))      # the OpenSSL error queue: missing provider, TPM busy, bad parent
+    libc.fflush(None)
+    drop_file()
 sys.exit(0 if ok else "the TPM did not make the key")

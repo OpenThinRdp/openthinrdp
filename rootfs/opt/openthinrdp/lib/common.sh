@@ -247,7 +247,7 @@ ev(){ local t; printf -v t '%(%Y-%m-%d %H:%M:%S)T' -1
 # "systemctl is-active": once that unit is collected, every query makes systemd log "Failed to open
 # /run/systemd/transient/openthinrdp-update.service" (the kiosk asks every 5 s: 10000 lines a day)
 # (root's process only: a command line of another account that names the script is not an update)
-updating(){ pgrep -u 0 -f -- "$OTR/auto-update.sh install" >/dev/null 2>&1; }
+updating(){ pgrep -u 0 -f -- "^([^ ]*/(ba)?sh )?$OTR/auto-update.sh install" >/dev/null 2>&1; }
 
 # The name to connect to with Kerberos. The ticket is for TERMSRV/<server name>, and a name shared by several servers
 # (a round-robin alias for the brokers) or an IP address is nobody's: the Kerberos library then looks the address up

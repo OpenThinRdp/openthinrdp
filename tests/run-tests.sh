@@ -58,6 +58,8 @@ t background-tests.sh
 t wifi-page-tests.sh
 # the Bluetooth page: bt.sh with a bluetoothctl stand-in
 t bt-tests.sh
+# --- the Python programs of the thin client: the VNC bridge, the badge reader, the TPM key, the background, ui.py
+t pyprograms-tests.sh
 
 t usb-stick-tests.sh
 t publish-tests.sh

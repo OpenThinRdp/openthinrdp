@@ -81,6 +81,8 @@ SIGNIN_WAIT = Te veel foute pogingen: probeer het over %s opnieuw.
 SIGNIN_BLOCKED = Te veel foute pogingen: dit apparaat accepteert geen pincodes of badges meer. Bel de beheerder.
 SIGNIN_UNAVAILABLE = Inloggen met een pincode of badge is op dit apparaat nu niet mogelijk. Bel de beheerder.
 SIGNIN_REFUSED = Windows heeft de inloggegevens van dit apparaat voor deze gebruiker niet geaccepteerd. Bel de beheerder.
+SIGNIN_BAD_USER = De gebruikersnaam mag het teken | en stuurtekens niet bevatten.
+SIGNIN_HOST_ERROR = De keuze van de computer kon niet worden opgeslagen: probeer opnieuw of bel de beheerder.
 C_LOCKED = Account gelocked: teveel pogingen.
 C_EXPIRED = Password verlopen: deze moet worden gewijzigd.
 C_DISABLED = Account uitgeschakeld of verlopen.
@@ -381,6 +383,8 @@ WP_NODRIVER_T = Wi-Fi-kaart zonder stuurprogramma
 WP_NODRIVER = De Wi-Fi-kaart van deze computer heeft in dit systeem nog geen stuurprogramma:\n%s\n\nSluit de netwerkkabel aan om verder te gaan.
 WP_NODRIVER_SB = Voor deze kaart moet Secure Boot uit in de BIOS-instellingen: daarna werkt hij ook zonder kabel.
 WP_BUSY = Een andere poging loopt nog: wacht een paar seconden.
+WP_NOTPERSONAL = Dit netwerk wordt beheerd door de instellingen van het apparaat, niet door deze pagina: het kan hier niet worden vergeten.
+WP_ERROR = De wifi kon niet worden bereikt door een fout op het apparaat: er is niets veranderd. Bel de beheerder.
 WP_SAVEERROR = Verbonden, maar niet opgeslagen: %s
 WP_CENTRAL = Let op: de wifi wordt ook vanuit de beheertool ingesteld, die bij de volgende controle zijn eigen netwerk terugzet.
 WP_ADDED = Verbonden met %s, adres %s. Toegevoegd aan de netwerken van dit apparaat: het maakt er vanzelf verbinding mee als het in de buurt is.
@@ -812,7 +816,7 @@ Help_SHUTDOWN_SECS = Seconden voordat het apparaat uitschakelt nadat de gebruike
 Help_SESSION_BAR = De balk van FreeRDP boven aan de sessie, met een knop die haar sluit (de sessie blijft open op de computer, net als bij Verbinding verbreken). Uit: mensen verlaten de sessie vanuit Windows (Start > gebruiker > Verbinding verbreken of Afmelden). Vereist OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Een toetscombinatie die de sessie op dezelfde manier sluit, bijv. Ctrl+Alt+Q: Ctrl, Alt of Win (en Shift) met één toets; de toetsen worden niet naar Windows gestuurd. Leeg = geen. Vereist OpenThinRDP 0.3.6.
 Label_SIGNIN = Inloggen met
-Help_SIGNIN = password = zoals altijd; pin = de pincode van de persoon; badge = de badge of de QR-kaart van de persoon op de lezer; badge-pin = de badge of de QR-kaart, daarna de pincode. Personen worden ingeschreven op de pagina Access van de beheerder; een apparaat zonder TPM 2.0 logt in met het wachtwoord. Vereist OpenThinRDP 0.5.0.
+Help_SIGNIN = password = zoals altijd; pin = de pincode van de persoon; badge = de badge of de QR-kaart van de persoon op de lezer; badge-pin = de badge of de QR-kaart, daarna de pincode. Personen worden ingeschreven op de pagina Access van de beheerder; een apparaat zonder TPM 2.0 logt in met het wachtwoord. Vereist OpenThinRDP 0.5.0. Met alleen de badge is het nummer van de badge het enige geheim: een 125 kHz-badge is met een goedkope lezer uit te lezen of te kopiëren, gebruik bij die lezers dus badge-pin.
 Label_SIGNIN_PASSWORD = Ook het Windows-wachtwoord
 Help_SIGNIN_PASSWORD = Met pincode of badge: een link op het aanmeldscherm vraagt in plaats daarvan het Windows-wachtwoord, voor één aanmelding, als de pincode of de badge niet werkt (iemand die nog niet is ingeschreven, een vergeten badge); staat in het toegangslogboek. Omzeilt de limiet van foute pincodes. Uit = alleen pincode of badge.
 Label_SIGNIN_DESKTOP = Bureaublad dat opent

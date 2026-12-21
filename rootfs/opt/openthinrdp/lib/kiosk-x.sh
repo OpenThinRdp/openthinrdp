@@ -234,7 +234,7 @@ PY
     fi
   fi
   cfgv top BG_TOP; cfgv bot BG_BOTTOM
-  python3 "$OTR/background.py" "$top" "$bot" "$s" $fit 2>/dev/null; }
+  python3 "$OTR/background.py" "$top" "$bot" "$s" $fit 2>>"$OTR_KRUN/background.log"; }
 # title, logo and background, read again before every form: a logo or background picture of the management folder
 # (branding.sh) and new colors show up without restarting the kiosk; the screen settings too
 look(){

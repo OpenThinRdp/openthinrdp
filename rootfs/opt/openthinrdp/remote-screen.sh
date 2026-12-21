@@ -61,7 +61,7 @@ case "$1" in
     # user keeps the mouse and keyboard
     runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 x11vnc -localhost -rfbport 5900 -passwdfile "$PF" -forever -shared -noxdamage -quiet >/dev/null 2>&1 &
     XV=$!
-    runuser -u "$OTR_KIOSK_USER" -- python3 "$OTR/vncbridge.py" 6080 5900 "$OTR/novnc" >/dev/null 2>&1 &
+    runuser -u "$OTR_KIOSK_USER" -- python3 "$OTR/vncbridge.py" 6080 5900 "$OTR/novnc" >/dev/null 2>>"$RD/bridge.log" &
     BR=$!
     # either of the two ending ends the remote screen (not the notice: X restarting closes it)
     wait -n $XV $BR
