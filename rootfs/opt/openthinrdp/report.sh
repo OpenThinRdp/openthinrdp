@@ -16,6 +16,8 @@ LOG=$OTR_LOG/report.log
 OUT=/run/openthinrdp-status.txt
 MNT=/run/openthinrdp-share
 mkdir -p "$OTR_LOG" "$OTR_LIB"
+# one report at a time (a run by hand over SSH can overlap the timer's); the second one leaves at once
+exec 8>"$OTR_LIB/report.lock"; flock -n 8 || exit 0
 
 H=$(hostname)
 IF=$(main_nic)
@@ -362,7 +364,7 @@ stats_start(){
      systemd-run --no-block --quiet --collect --unit="openthinrdp-stats-$$-$RANDOM" ${1:+--setenv=OTR_STATS_ANON=$1} "$OTR/stats.sh" >/dev/null 2>&1; then
     return 0
   fi
-  OTR_STATS_ANON=$1 setsid "$OTR/stats.sh" < /dev/null > /dev/null 2>&1 &
+  OTR_STATS_ANON=$1 setsid "$OTR/stats.sh" < /dev/null > /dev/null 2>&1 8>&- &
 }
 # a new device (it never sent its counts and never took the central settings): its first anonymous counts with its own
 # settings, before those of the site arrive; a device that already has the central settings follows them, also after
