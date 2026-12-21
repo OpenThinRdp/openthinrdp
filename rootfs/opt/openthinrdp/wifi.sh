@@ -72,7 +72,7 @@ test_key(){
   [ -n "$(cfg WIFI_COUNTRY)" ] || sed -i '/^country=$/d' "$T/conf"
   echo "step test"
   wpa_supplicant -B -i "$WL" -D nl80211,wext -c "$T/conf" -f "$T/log" -P "$T/pid" >/dev/null 2>&1 9>&-
-  res=timeout; nf=0
+  res="timeout"; nf=0
   for i in $(seq 1 50); do
     sleep 0.5
     st=$(wpa_cli -p "$T/ctrl" -i "$WL" status 2>/dev/null | sed -n 's/^wpa_state=//p')

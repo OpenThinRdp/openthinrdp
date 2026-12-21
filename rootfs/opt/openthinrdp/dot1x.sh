@@ -201,7 +201,7 @@ apply_all(){
   dirs
   if [ "$(cfg DOT1X)" = off ]; then
     for u in $(systemctl list-units --all --plain --no-legend 'openthinrdp-dot1x@*' 2>/dev/null | awk '{print $1}'); do systemctl stop --no-block "$u"; done
-    rm -f "$PUB"/* "$PRIV"/*.hold; return 0
+    rm -f "${PUB:?}"/* "${PRIV:?}"/*.hold; return 0
   fi
   sig=$(signature)
   for i in $(adapters); do
