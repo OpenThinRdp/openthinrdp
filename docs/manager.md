@@ -861,7 +861,15 @@ devices, with their number). At start, in the background, the manager checks its
 newer manager, the top bar shows
 ***Manager X available***. **Update the manager** downloads it, checks signature and hash, keeps the files it
 replaces in `previous\`, and starts again. Your `vault.otr`, the launcher and anything that is not part of the
-manager stay as they are; if anything fails, the previous files come back.
+manager stay as they are; if anything fails, the previous files come back. A window open updates the manager by
+itself, as soon as nothing is left unsaved: there is no switch to turn it off.
+
+The manager installed on a PC (in `C:\Program Files\OpenThinRDP Manager`) also updates when no window is open: its
+installation adds the task **OpenThinRDP\Manager update** of Windows, run by the system every 6 hours (with a random
+delay of up to an hour) and 15 minutes after Windows starts. It runs the installed manager and nothing else, with the
+same signature checks as the window, and installs a newer signed release the way the installer does (the service
+started again); the result is in the event log of Windows (source *OpenThinRDP Manager*). While a window of the manager
+is open it waits for the next run. Removing the manager removes the task.
 
 Update the copy the administrators start (on a share, from a PC that can write there): everybody who starts it gets
 the new version. The **Updates** page shows the manager's version and has **Check again**. Details:

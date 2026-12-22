@@ -19,6 +19,8 @@ mounts it every 5 minutes, at boot and at every new event, writes its status and
   config\backup\, changes.log  written by the Windows manager
   updates\LATEST.txt(.sig)     signed update index of the newest version, and the packages
   updates\versions\<version>.txt(.sig)   the index of every version that can be chosen (UPDATE_TO)
+  updates\available\LATEST.txt(.sig, .mldsa)   the index of the newest release of the project, as GitHub has it
+                               (written by the manager: the devices tell at their sign-in screen that it is out)
 ```
 
 ## Account
