@@ -127,7 +127,35 @@ held = [handshake()[0] for _ in range(4)]
 s5, head, _ = handshake(); check('viewer-cap', ' 503 ' in head.split('\r\n')[0])
 for h in held: h.close()
 br.terminate(); err = br.stderr.read().decode(); br.wait()
-check('logged-refusals', 'refused a frame of' in err and 'refused a request with Host' in err)
+check('logged-refusals', 'refused a frame of' in err and 'refused a request (host or origin)' in err)
+# with a token file: the path must carry ?token=<it>; wrong or short token is refused, a connection without one passes only with
+# the Origin of a browser page of this machine (an older manager); the fifth refused request ends the bridge
+open(PD + '/token', 'w').write('Tok_en-0123456789abcdefAB\n')
+LP3 = free(); b3 = subprocess.Popen(['python3', OTR + '/vncbridge.py', str(LP3), str(VPORT), PD + '/web', PD + '/token'], stderr=subprocess.PIPE)
+for _ in range(50):
+    try: socket.create_connection(('127.0.0.1', LP3), timeout=1).close(); break
+    except OSError: time.sleep(0.1)
+LPORT = LP3
+def hs_path(path, origin=None):
+    s = socket.create_connection(('127.0.0.1', LP3), timeout=5)
+    h = 'GET %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n' % (path, LP3, KEY)
+    if origin: h += 'Origin: %s\r\n' % origin
+    s.sendall((h + '\r\n').encode()); d = b''
+    while b'\r\n\r\n' not in d:
+        x = s.recv(4096)
+        if not x: break
+        d += x
+    return s, d.decode(errors='replace').split('\r\n')[0]
+s, st = hs_path('/websockify?token=Tok_en-0123456789abcdefAB'); check('token-ok', ' 101 ' in st); s.close()
+s, st = hs_path('/websockify?token=Tok_en-0123456789abcdefAC'); check('token-wrong', ' 403 ' in st)
+s, st = hs_path('/websockify'); check('token-missing-no-origin', ' 403 ' in st)
+s, st = hs_path('/websockify', origin='http://127.0.0.1:%d' % LP3); check('token-missing-local-origin', ' 101 ' in st); s.close()
+s, st = hs_path('/websockify', origin='http://evil.example'); check('token-missing-foreign-origin', ' 403 ' in st)
+s, st = hs_path('/websockify?token=x'); check('token-short', ' 403 ' in st)
+s, st = hs_path('/websockify?token='); check('token-empty', ' 403 ' in st or st == '')
+try: b3.wait(5); check('stops-after-5-refused', b3.returncode == 3)
+except subprocess.TimeoutExpired: check('stops-after-5-refused', False); b3.kill()
+LPORT = LP2 = None
 # x11vnc not there: said on stderr, the browser's connection closed
 LP2 = free(); b2 = subprocess.Popen(['python3', OTR + '/vncbridge.py', str(LP2), str(free()), PD + '/web'], stderr=subprocess.PIPE)
 for _ in range(50):
@@ -138,12 +166,13 @@ check('x11vnc-down-logged', 'cannot reach x11vnc' in e2)
 print('\n'.join(res))
 PY
 python3 -I $PD/bridge.py $OTR $PD > $PD/bridge.out 2> $PD/bridge.err
-for n in accept banner frame-short frame-len126 frame-len127 to-browser pong huge-refused rsv-refused fragment-refused vnc-closed-on-leave foreign-host foreign-origin tunnel-port-ok page no-listing viewer-cap logged-refusals x11vnc-down-logged; do
+for n in accept banner frame-short frame-len126 frame-len127 to-browser pong huge-refused rsv-refused fragment-refused vnc-closed-on-leave foreign-host foreign-origin tunnel-port-ok page no-listing viewer-cap logged-refusals x11vnc-down-logged token-ok token-wrong token-missing-no-origin token-missing-local-origin token-missing-foreign-origin token-short token-empty stops-after-5-refused; do
   ok "vncbridge: $n" 'grep -qx "OK $n" $PD/bridge.out || { cat $PD/bridge.err; false; }'
 done
 python3 $OTR/vncbridge.py >/dev/null 2>$PD/usage.err; r=$?
 ok "vncbridge: without its three arguments it says how it is used and ends with 2, no traceback" '[ $r = 2 ] && grep -q "^usage: vncbridge.py" $PD/usage.err && ! grep -q Traceback $PD/usage.err'
-ok "remote-screen.sh: what the bridge says goes to a file of the one-time folder, not to /dev/null" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" >/dev/null 2>>\"\$RD/bridge.log\"" $OTR/remote-screen.sh'
+ok "remote-screen.sh: prints a TOKEN of 24 characters of [A-Za-z0-9_-] written to a file of the one-time folder" 'grep -q "TK=\$(tr -dc .A-Za-z0-9_-. < /dev/urandom | head -c 24)" $OTR/remote-screen.sh && grep -q "echo \"TOKEN=\$TK\"" $OTR/remote-screen.sh'
+ok "remote-screen.sh: what the bridge says goes to a file of the one-time folder, not to /dev/null" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null 2>>\"\$RD/bridge.log\"" $OTR/remote-screen.sh'
 
 # --- lib/badge.py: the events, the file, the readers ------------------------------------------------------------------
 cat > $PD/badge.py <<'PY'
@@ -346,4 +375,12 @@ rmdir /run/openthinrdp/kiosk/kiosk.host.new
 ok "ui.py login: if the choice of the computer cannot be saved the screen stays and the error goes to stderr (no 10)" '[ $alive = 1 ] && [ ! -s $PD/l6.out ] && grep -q "cannot save the choice of the computer" $PD/l6.err || { echo "alive=$alive"; cat $PD/l6.out $PD/l6.err; false; }'
 kill $PXU 2>/dev/null; wait $PXU 2>/dev/null; unset DISPLAY
 ok "ui.py: the date uses fixed English names for English and for languages without names, not the system locale" 'grep -q "lang = A.lang if A.lang in DAYS else .en." $OTR/ui.py && ! grep -q "strftime(.%A" $OTR/ui.py'
+# rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the waiting is
+# tested against a serial.log written here): the marker found ends it with 0, no marker in the time given is 1, a missing log too
+RQ=$(mktemp -d); printf 'kernel messages\nDebian GNU/Linux 13 openthinrdp ttyAMA0\n\nopenthinrdp login: ' > $RQ/serial.log
+ok "rpi-qemu.sh wait-boot: a login prompt on the serial log is a boot" 'POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 10 | grep -q "^booted after"'
+printf 'kernel messages\nstill starting\n' > $RQ/serial.log
+ok "rpi-qemu.sh wait-boot: no boot marker in the time given is a failure, said" '! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 2 2>$RQ/err && grep -q "no boot marker" $RQ/err'
+ok "rpi-qemu.sh wait-boot: a missing serial log is a failure, a marker of the caller is used" 'rm $RQ/serial.log; ! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 1 2>/dev/null && echo "up now" > $RQ/serial.log && BOOT_MARKER="up now" POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 5 >/dev/null'
+rm -rf $RQ
 rm -rf $PD /var/tmp/bgcheck /tmp/bgpng-ok.png

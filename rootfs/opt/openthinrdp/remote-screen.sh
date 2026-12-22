@@ -2,7 +2,7 @@
 # Remote screen (manager > Remote screen), run as root over SSH by an administrator (otradmin): the screen of the
 # device in the administrator's browser, reachable only through the SSH tunnel. Nothing listens on the network.
 #   start   x11vnc on the X display (127.0.0.1:5900, one-time password) and the noVNC viewer with its WebSocket
-#           bridge (127.0.0.1:6080, vncbridge.py), in the unit otr-remote-screen; prints PORT=6080 and PASSWORD=...
+#           bridge (127.0.0.1:6080, vncbridge.py), in the unit otr-remote-screen; prints PORT=6080, PASSWORD=... and TOKEN=... (the WebSocket needs ?token=)
 #           Stops by itself after 2 hours. While it is on, the screen says so and the event log records it.
 #           REMOTE_CONSENT=ask: first a question on the screen; without a yes within a minute, ERROR=REFUSED.
 #   stop    off
@@ -30,17 +30,18 @@ case "$1" in
     systemctl stop $U.service >/dev/null 2>&1
     # VNC authentication uses 8 characters at most
     PW=$(tr -dc 'A-HJ-NP-Za-km-z2-9' < /dev/urandom | head -c 8)
+    TK=$(tr -dc 'A-Za-z0-9_-' < /dev/urandom | head -c 24)
     rm -rf "$RD"; install -d -m 700 -o "$OTR_KIOSK_USER" "$RD"
     # the password goes into a file of the kiosk account (mode 600, in the folder above), read by x11vnc as -passwdfile: never
     # on a command line, where "ps" would show it (x11vnc -storepasswd takes it as an argument)
-    ( umask 077; printf '%s\n' "$PW" > "$PF" ) && chown "$OTR_KIOSK_USER" "$PF" || { echo "ERROR=password"; exit 6; }
+    ( umask 077; printf '%s\n' "$PW" > "$PF" ) && chown "$OTR_KIOSK_USER" "$PF" && ( umask 077; printf '%s\n' "$TK" > "$RD/token" ) && chown "$OTR_KIOSK_USER" "$RD/token" || { echo "ERROR=password"; exit 6; }
     # systemd cleans up after the unit whatever ends it (stop, the 2 hours, a crash): notice off, password gone, event
     systemd-run --unit=$U --collect -p RuntimeMaxSec=7200 -p ExecStopPost="$0 cleanup" "$0" run >/dev/null 2>&1
     for i in $(seq 1 40); do
       ss -ltnH 2>/dev/null | grep -q '127.0.0.1:6080 ' && ss -ltnH | grep -q '127.0.0.1:5900 ' && break; sleep 0.25
     done
     ss -ltnH | grep -q '127.0.0.1:6080 ' || { echo "ERROR=did not start (journalctl -u $U)"; systemctl stop $U.service >/dev/null 2>&1; exit 7; }
-    echo "PORT=6080"; echo "PASSWORD=$PW" ;;
+    echo "PORT=6080"; echo "PASSWORD=$PW"; echo "TOKEN=$TK" ;;
   stop) systemctl stop $U.service >/dev/null 2>&1; echo "STOPPED" ;;
   cleanup) rm -f "$ON"; rm -rf "$RD"; ev "remote screen: stopped" ;;
   status) if systemctl is-active -q $U.service; then echo on; else echo off; fi ;;
@@ -61,7 +62,7 @@ case "$1" in
     # user keeps the mouse and keyboard
     runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 x11vnc -localhost -rfbport 5900 -passwdfile "$PF" -forever -shared -noxdamage -quiet >/dev/null 2>&1 &
     XV=$!
-    runuser -u "$OTR_KIOSK_USER" -- python3 "$OTR/vncbridge.py" 6080 5900 "$OTR/novnc" >/dev/null 2>>"$RD/bridge.log" &
+    runuser -u "$OTR_KIOSK_USER" -- python3 "$OTR/vncbridge.py" 6080 5900 "$OTR/novnc" "$RD/token" >/dev/null 2>>"$RD/bridge.log" &
     BR=$!
     # either of the two ending ends the remote screen (not the notice: X restarting closes it)
     wait -n $XV $BR

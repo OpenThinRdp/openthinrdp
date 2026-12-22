@@ -53,6 +53,8 @@ ok "kiosk.sh loads its eight parts, which nothing else loads; they hold function
   ( for f in $OTR/lib/kiosk-*.sh; do bash -c "before=\$(compgen -v); . \"\$1\"; [ \"\$(compgen -v | grep -vxE \"before|PIPESTATUS\")\" = \"\$(printf \"%s\n\" \"\$before\" | grep -vxE \"before|PIPESTATUS\")\" ]" _ "$f" ||
   exit 1; done )'
 
+# helpers for the tests that build .deb packages
+. /src/tests/lib-debs.sh
 # OTR_TESTS="updates-tests.sh notice-tests.sh" (docker run -e OTR_TESTS=...) runs only those files after the common
 # setup above, to iterate on a part; empty runs everything. Run the whole set before anything is committed
 t(){ case " ${OTR_TESTS:-$1} " in *" $1 "*) . /src/tests/$1;; esac; }

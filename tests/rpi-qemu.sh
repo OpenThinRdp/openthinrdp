@@ -7,11 +7,13 @@
 #   tests/rpi-qemu.sh shot <work folder> <file.png>       screenshot of the virtual screen
 #   tests/rpi-qemu.sh ssh <work folder> <key> [command]   as otradmin (SSH=on and the key in the image)
 #   tests/rpi-qemu.sh wait <work folder> <key> [seconds]  until SSH answers (default 900 s), else exit 1
+#   tests/rpi-qemu.sh wait-boot <work folder> [seconds]   until serial.log shows the boot marker (default 900 s), else exit 1
+#                                    (marker: BOOT_MARKER, an extended regex; default: a login prompt or the multi-user target)
 #   tests/rpi-qemu.sh stop <work folder>
 # The serial console goes to <work folder>/serial.log; SSH of the guest is on 127.0.0.1:<port in work folder/port>.
 set -euo pipefail
 cmd=${1:-}; W=${3:-}; [ "$cmd" = start ] || W=${2:-}
-[ -n "$W" ] || { sed -n '2,11p' "$0"; exit 2; }
+[ -n "$W" ] || { sed -n '2,13p' "$0"; exit 2; }
 hmp(){ python3 - "$W/monitor.sock" "$1" <<'PY'
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.3); s.recv(65536)
@@ -56,6 +58,11 @@ case "$cmd" in
           "$0" ssh "$W" "$K" true 2>/dev/null && { echo "up after $((N - end + SECONDS)) s"; exit 0; }; sleep 10
         done
         echo "no SSH answer in $N s: see $W/serial.log" >&2; exit 1 ;;
+  wait-boot) N=${3:-900}; end=$((SECONDS + N)); M=${BOOT_MARKER:-login:|Reached target .*[Mm]ulti-[Uu]ser}
+        while [ $SECONDS -lt $end ]; do
+          grep -aqE "$M" "$W/serial.log" 2>/dev/null && { echo "booted after $((N - end + SECONDS)) s"; exit 0; }; sleep "${POLL:-5}"
+        done
+        echo "no boot marker ($M) in $N s: see $W/serial.log" >&2; exit 1 ;;
   ssh)  K=$3; shift 3; ssh -i "$K" -p "$(cat "$W/port")" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
           -o ConnectTimeout=10 otradmin@127.0.0.1 "$@" ;;
   stop) hmp quit >/dev/null 2>&1 || true; sleep 2
@@ -63,5 +70,5 @@ case "$cmd" in
         p=$(cat "$W/qemu.pid" 2>/dev/null || true)
         [ -n "$p" ] && [ "$(cat /proc/$p/comm 2>/dev/null)" = qemu-system-aar ] && kill "$p"
         rm -f "$W/qemu.pid"; echo stopped ;;
-  *) sed -n '2,11p' "$0"; exit 2 ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

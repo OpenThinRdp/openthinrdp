@@ -15,7 +15,7 @@ fwpkg firmware-keepme 1 keep/k.bin
 fwpkg firmware-sof-signed 1 intel/sof/sof-tgl.ri
 dpkg -i $FWT/repo/*.deb >/dev/null 2>&1
 # the local archive apt installs from again (a flat one, trusted: the test signs nothing)
-( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+apt_index $FWT/repo
 echo "deb [trusted=yes] file:$FWT/repo ./" > /etc/apt/sources.list.d/fwtest.list
 # the kernel of this "device": two drivers declaring firmware (one with a pattern), one SOF audio driver that declares
 # nothing (FW_RULES), nouveau whose GSP package (FW_RULES) no archive of the test has, and a file looked for at the
@@ -145,7 +145,7 @@ ok "the ISO: the firmware in a squashfs of its own, the installer copies the res
 # the parts installed at their first use (need.sh) measured as every install: a part that does not fit is not
 # installed, and the events say why; one that fits is. A package "openvpn" of the local archive stands for Debian's
 fwpkg openvpn 99 otr-need/openvpn.bin
-( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+apt_index $FWT/repo
 # the real name openvpn is the one need.sh is asked for: its state before the test is kept and put back after it
 OVPN_WAS=$(dpkg-query -W -f "\${Version}" openvpn 2>/dev/null)
 apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1; dpkg --purge openvpn >/dev/null 2>&1; : > $OTR_EVENTS
@@ -164,7 +164,7 @@ dpkgdep(){ # NAME DEPENDS
   printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nDescription: test\n%s' "$1" "${2:+Depends: $2
 }" > "$d/DEBIAN/control"; dpkg-deb -b -Zgzip "$d" "$FWT/repo/${1}_1_all.deb" >/dev/null; }
 dpkgdep otr-dropme otr-dropdep; dpkgdep otr-dropdep; dpkgdep otr-oldorphan; dpkgdep otr-keeper otr-shared; dpkgdep otr-shared; dpkgdep otr-sharer otr-shared
-( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+apt_index $FWT/repo
 apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
 apt-get install -y -q otr-dropme otr-oldorphan otr-keeper otr-sharer >/dev/null 2>&1; apt-mark auto otr-oldorphan >/dev/null
 r=$( . $OTR/lib/apt.sh; apt_drop otr-dropme otr-keeper ); rc=$?
@@ -177,7 +177,7 @@ dpkgdep otr-cppx; dpkgdep otr-oldtools otr-cppx
 d=$FWT/build/otr-newtools; rm -rf "$d"; mkdir -p "$d/DEBIAN"
 printf 'Package: otr-newtools\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nConflicts: otr-oldtools\nReplaces: otr-oldtools\nDescription: test\n' > "$d/DEBIAN/control"
 dpkg-deb -b -Zgzip "$d" "$FWT/otr-newtools_1_all.deb" >/dev/null
-( cd $FWT/repo && for d in *.deb; do dpkg-deb -f "$d"; printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum < "$d" | cut -c1-64)"; done > Packages )
+apt_index $FWT/repo
 apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
 pre=0; apt-get install -y -q otr-oldtools >$FWT/oldtools.log 2>&1 && dpkg -s otr-oldtools otr-cppx >/dev/null 2>&1 && pre=1   # the packages to be replaced and dropped ARE there first
 r=$( . $OTR/lib/apt.sh; o=$(apt_orphans); apt_install $FWT/otr-newtools_1_all.deb >/dev/null 2>&1 && apt_drop_orphans "$o" ); rc=$?
