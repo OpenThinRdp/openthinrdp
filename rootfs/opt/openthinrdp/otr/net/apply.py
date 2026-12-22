@@ -2,9 +2,9 @@
 import shutil
 from pathlib import Path
 
-from .. import conf, files, paths, shell
+from .. import conf, events, files, paths, shell
 from . import render as text
-from . import dot1x, run, switched, wired, wireless
+from . import RECORD, dot1x, run, switched, wired, wireless
 
 NETDIR = Path("/etc/systemd/network")
 WIFI_ON = paths.STATE / "wifi-on"         # read by openthinrdp-wifi@.service, also before anything applies the settings
@@ -42,11 +42,17 @@ def wifi_units(settings: conf.Layers) -> None:
 
 
 def apply(settings: conf.Layers) -> None:
-    """On the old network nothing of it is touched: it stays as it was until the switch (migrate.py)."""
+    """On the old network nothing of it is touched: it stays as it was until the switch (migrate.py) at the next start, which takes
+    the settings of now; also after a switch that failed with others."""
+    known = any(NETDIR.glob("??-otr-*.network"))
+    changed = write(settings)
     if switched():
-        if write(settings):
+        if changed:
             run("networkctl", "reload")
         wifi_units(settings)
+    elif changed and known:
+        RECORD.unlink(missing_ok=True)
+        events.event("network: the new settings take effect at the next start of the device")
     dot1x.apply_all(settings)
 
 

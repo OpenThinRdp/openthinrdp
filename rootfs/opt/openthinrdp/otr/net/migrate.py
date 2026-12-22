@@ -1,7 +1,7 @@
 """From ifupdown and dhcpcd to networkd and resolved on a device already installed, and back (network.sh).
 
 At every start (openthinrdp-network.service). The new network has to reach what the old one reached at this same start,
-within 60 s; if not the old one is back by itself, and no second try before another version or "rm /var/lib/openthinrdp/network".
+within 60 s; if not the old one is back by itself, and no second try before another version or other network settings (apply.py).
 A start cut off in the middle is undone at the next one (and by ExecStopPost: "recover"). Going back to a version from
 before this one brings the old network back.
 """
@@ -48,6 +48,7 @@ class Machine(Protocol):
     def has_old(self) -> bool: ...
     def older(self, version: str) -> bool: ...
     def reach(self, wanted: Reach | None) -> Reach: ...
+    def prepare(self) -> str: ...
     def to_new(self) -> str: ...
     def to_old(self) -> None: ...
 
@@ -75,6 +76,9 @@ def switch(machine: Machine) -> None:
     if not before.address:
         machine.event("network: no network at this start, the switch to networkd waits for the next one")
         return
+    if problem := machine.prepare():                # nothing was touched: again at every start
+        machine.event(f"network: still on ifupdown, where its settings cannot be changed: {problem}")
+        return
     machine.keep(f"trying {machine.version}")
     if problem := machine.to_new() or machine.reach(before).lacks(before):
         _back(machine, problem)
@@ -91,7 +95,8 @@ def recover(machine: Machine) -> None:
 def _back(machine: Machine, why_: str) -> None:
     machine.to_old()
     machine.keep(f"failed {machine.version} {why_}")
-    machine.event(f"network: the switch to networkd failed ({why_}): the old network is back, tried again with the next version")
+    machine.event(f"network: the switch to networkd failed ({why_}): the old network is back, tried again with the next "
+                  "version or when its settings change")
 
 
 class This:
@@ -129,15 +134,18 @@ class This:
                 return found
             time.sleep(1)
 
-    def to_new(self) -> str:
+    def prepare(self) -> str:
+        """resolved, installed here and not by the update: its setup takes resolv.conf over. Why it cannot be, "" when it is."""
         if not RESOLV_WAS.exists() and (now := files.read(RESOLV)):
             files.write(RESOLV_WAS, now)
+        if RESOLVED.exists():
+            return ""
+        said = shell.call("common apt", 'apt_update; w=$(apt_fits systemd-resolved)\n[ -n "$w" ] || { chattr -i /etc/resolv.conf\n'
+                          'apt_install systemd-resolved >&2; } || w="apt could not install it"; printf %s "$w"')
+        return f"systemd-resolved: {said.stdout.decode(errors='replace')}" if said.stdout else ""
+
+    def to_new(self) -> str:
         run("chattr", "-i", str(RESOLV))
-        if not RESOLVED.exists():                    # installed here, not by the update: its setup takes resolv.conf over
-            said = shell.call("common apt", 'apt_update; w=$(apt_fits systemd-resolved)\n'
-                              '[ -n "$w" ] || apt_install systemd-resolved >&2 || w="apt could not install it"; printf %s "$w"')
-            if said.stdout:
-                return f"systemd-resolved: {said.stdout.decode(errors='replace')}"
         if self.has_old():
             run("systemctl", "stop", "networking.service", "ifup@*.service")
             run("ifdown", "-a", "--force", "--exclude=lo")
@@ -158,8 +166,6 @@ class This:
     def to_old(self) -> None:
         run("systemctl", "disable", "--now", "systemd-networkd.socket", *NEW_UNITS)
         run("systemctl", "stop", "openthinrdp-wifi@*.service")
-        for file in apply.NETDIR.glob("??-otr-*.network"):
-            file.unlink()
         apply.WIFI_ON.unlink(missing_ok=True)
         shell.call("common apt", "apt_purge_only '' systemd-resolved")
         if was := files.read(RESOLV_WAS):
