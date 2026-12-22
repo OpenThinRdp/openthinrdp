@@ -4,13 +4,11 @@ from gi.repository import Gtk, GLib
 from . import leaving, page
 from .leaving import leave, countdown, escape_closes
 from .options import txt
-from .sizes import dp, SW, SH
+from .sizes import dp
 from .widgets import left_label, button
 
 def run(A):
-    p = page.build(A); win, mid, card, splash = p.win, p.mid, p.card, p.splash
-    if splash: mid.remove(splash)      # the card takes the screen: no background picture above it
-    card.set_size_request(dp(min(900, SW - 40)), dp(min(600, SH - 40))); card.set_spacing(dp(12))
+    p = page.build(A, 900, 600); win, card = p.win, p.card
     card.pack_start(left_label(A.heading, 'heading'), False, False, 0)
     if A.text: card.pack_start(left_label(A.text, 'small', 120), False, False, 0)
     tv = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)

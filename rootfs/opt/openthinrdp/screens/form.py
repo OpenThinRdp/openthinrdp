@@ -9,13 +9,13 @@
 # Save prints KEY=value for every field but ro, in their order. --small = a status line under the heading.
 # Exit codes of the admin screens: 0 = save / OK, 11 = close / cancel, 12 = terminal. Anything else (a Python error)
 # makes kiosk.sh fall back to its yad dialogs: the settings are also how a device in trouble is put right.
-import subprocess, sys, threading
-from gi.repository import Gtk, GLib
+import subprocess, sys
+from gi.repository import Gtk
 from . import leaving, page
 from .leaving import leave, escape_closes
 from .options import txt
-from .sizes import dp, SW, SH
-from .widgets import left_label, button
+from .sizes import dp
+from .widgets import left_label, button, in_background
 
 # the actions a button of the settings may run: fixed here, never taken from the input
 ACTIONS = {'share-test': ['sudo', '-n', '/opt/openthinrdp/share-test.sh']}
@@ -103,13 +103,12 @@ def form_action(grid, row, p, fields, pin):
         def work():
             try:
                 r = subprocess.run(ACTIONS[act], input=stdin, capture_output=True, text=True, timeout=60)
-                out = (r.stdout.strip() or r.stderr.strip()).split('\n')[-1]
+                return (r.stdout.strip() or r.stderr.strip()).split('\n')[-1]
             except Exception as e:
-                out = str(e)
-            def done():
-                al.set_text(out); b.set_sensitive(True); return False
-            GLib.idle_add(done)
-        threading.Thread(target=work, daemon=True).start()
+                return str(e)
+        def done(out):
+            al.set_text(out); b.set_sensitive(True)
+        in_background(work, done)
     ab.connect('clicked', run_action)
     grid.attach(ab, 1, row, 1, 1); row += 1
     grid.attach(al, 1, row, 1, 1); row += 1
@@ -150,9 +149,8 @@ def form_buttons(A, save):
     return bar
 
 def run(A):
-    p = page.build(A); win, mid, card, splash = p.win, p.mid, p.card, p.splash
-    if splash: mid.remove(splash)      # the card takes the screen: no background picture above it
-    card.set_size_request(dp(min(1060, SW - 40)), dp(min(720, SH - 40))); card.set_spacing(dp(14))
+    p = page.build(A, 1060, 720); win, card = p.win, p.card
+    card.set_spacing(dp(14))
     card.pack_start(left_label(A.heading, 'heading'), False, False, 0)
     if A.small: card.pack_start(left_label(A.small.replace('\\n', '\n'), 'small', 140), False, False, 0)
     stack = Gtk.Stack(); stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)

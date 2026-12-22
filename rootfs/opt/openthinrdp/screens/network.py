@@ -1,6 +1,6 @@
 # The network the device is on, for the sign-in screen and the Wi-Fi page.
-import os, subprocess, threading
-from gi.repository import GLib
+import os, subprocess
+from .widgets import in_background
 
 # The network the device is on, read as the kiosk user (no root): the cable first (a carrier), else the Wi-Fi it
 # is joined to. ('wired'|'wifi'|'none', name of the Wi-Fi, bars 0-4, address or '')
@@ -43,10 +43,7 @@ def net_state():
 # net_state() in a thread, its answer given to cb on the main loop: ip and iw can take seconds, and the clock, the
 # buttons and the bars of the screen must not stop for them. Returns True, so a timer can call it.
 def net_state_async(cb):
-    def run():
-        st = net_state()
-        GLib.idle_add(lambda: cb(st) and False)
-    threading.Thread(target=run, daemon=True).start()
+    in_background(net_state, cb)
     return True
 
 def bars(dbm):

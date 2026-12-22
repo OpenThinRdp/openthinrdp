@@ -7,12 +7,12 @@ from . import leaving, page
 from .icons import icon
 from .leaving import leave, escape_closes
 from .options import txt
-from .sizes import dp, SW
+from .sizes import dp
 from .theme import COLORS
-from .widgets import label, left_label, button
+from .widgets import label, left_label, close_save
 
 def run(A):
-    p = page.build(A); win, card = p.win, p.card
+    p = page.build(A, 460); win, card = p.win, p.card
     import itertools
     mons = []
     for m in A.screens.split(';'):
@@ -25,7 +25,6 @@ def run(A):
         l = Gtk.Label(label=str(n)); l.get_style_context().add_class('screennum'); b.add(l)
         sz = max(dp(120), min(w, h) // 3); b.set_default_size(sz, sz)
         b.move(x + dp(30), y + dp(30)); b.show_all()
-    card.set_size_request(dp(min(460, SW - 40)), dp(-1))
     card.pack_start(icon('screens', COLORS['info'], 40, 1.0), False, False, 0)
     card.pack_start(label(A.heading, 'heading'), False, False, 2)
     if A.text: card.pack_start(label(A.text, 'text'), False, False, 0)
@@ -40,11 +39,8 @@ def run(A):
     for i, (t, w) in enumerate(((txt(A, 't_main'), main), (txt(A, 't_order'), order))):
         grid.attach(left_label(t, 'text'), 0, i, 1, 1); grid.attach(w, 1, i, 1, 1)
     card.pack_start(grid, False, False, 4)
-    row = Gtk.Box(spacing=dp(10), halign=Gtk.Align.CENTER); row.set_margin_top(dp(6))
-    row.pack_start(button(txt(A, 't_close'), 'secondary', lambda *_: leave(11)), False, False, 0)
     save = lambda *_: leave(0, (main.get_active_id() or 'auto') + '|' + (order.get_active_id() or ''))
-    row.pack_start(button(txt(A, 't_save'), 'primary', save), False, False, 0)
-    card.pack_start(row, False, False, 0)
+    close_save(card, txt(A, 't_close'), txt(A, 't_save'), lambda *_: leave(11), save)
     escape_closes(win, 11)
     leaving.set_code(11)
     win.show_all()

@@ -1,10 +1,18 @@
 # The arguments of ui.py, read the same way for every screen.
-import argparse, math
+import argparse, math, sys
 
 MODES = ('login', 'message', 'toast', 'corner', 'ask', 'form', 'pin', 'text', 'wifi', 'bt', 'screens', 'region')
 
 # A text of the screen that the caller passes (--t-save and so on): no English fallback, a missing one is an error
 # (exit 2, as every other wrong argument), so the language of the kiosk always decides what the person reads
+def stdin_texts():
+    """The texts of an admin page on stdin, "key<TAB>text" per line (\\n in a text is a line break)."""
+    T = {}
+    for line in sys.stdin.read().split('\n'):
+        k, _, v = line.partition('\t')
+        if k: T[k] = v.replace('\\n', '\n')
+    return T
+
 def txt(A, name):
     v = getattr(A, name)
     if not v:
@@ -44,6 +52,4 @@ def parse(argv):
         ap.error('unknown mode ' + mode)      # exit 2: an argument error, not a choice of the user
     A.error = ap.error
     A.seconds = timeout_seconds(A.timeout)      # --timeout as a number, 0 = none
-    if A.timeout:
-        A.timeout = str(A.seconds)
     return mode, A

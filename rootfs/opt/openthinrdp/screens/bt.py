@@ -1,12 +1,12 @@
 # the Bluetooth page (bt.sh as root): the devices around, one paired or removed, the result on the page
 # Strings on stdin as for the Wi-Fi page: heading, hint, scanning, nonefound, paired, pair, remove, refresh, close, ok, fail
-import subprocess, sys, threading, types
-from gi.repository import Gtk, GLib
+import subprocess, sys, types
+from gi.repository import Gtk
 from . import leaving, page
 from .leaving import leave, escape_closes
-from .sizes import dp, SW, SH
-from .texts import stdin_texts
-from .widgets import left_label, button, result_line
+from .sizes import dp
+from .options import stdin_texts
+from .widgets import left_label, button, result_line, in_background
 
 BT = ['sudo', '-n', '/opt/openthinrdp/bt.sh']
 
@@ -22,8 +22,6 @@ def build(p, t, act):
     """The page in the card. act holds what the buttons run (scan, pair, remove), filled by the caller after this
     returns. Returns the widgets."""
     card = p.card
-    card.set_size_request(dp(min(640, SW - 40)), dp(min(560, SH - 40))); card.set_spacing(dp(12))
-    if p.splash: p.mid.remove(p.splash)
     card.pack_start(left_label(t('heading'), 'heading'), False, False, 0)
     if t('hint') != 'hint': card.pack_start(left_label(t('hint'), 'text', 80), False, False, 0)
     lb = Gtk.ListBox(); lb.set_selection_mode(Gtk.SelectionMode.SINGLE)
@@ -36,9 +34,6 @@ def build(p, t, act):
     bar.pack_start(brf, False, False, 0); bar.pack_end(button(t('close'), 'secondary', lambda *_: leave(11)), False, False, 0)
     bar.pack_end(bpair, False, False, 0); bar.pack_end(brm, False, False, 0); card.pack_start(bar, False, False, 0)
     return types.SimpleNamespace(lb=lb, res=res, brf=brf, bpair=bpair, brm=brm)
-
-def say(w, text, cls):
-    result_line(w.res, text, cls)
 
 def busy(w, on):
     for b in (w.brf, w.bpair, w.brm): b.set_sensitive(not on)
@@ -53,35 +48,32 @@ def fill(w, t, out, failed=False):
         row = Gtk.ListBoxRow(); row.mac = p[0]
         row.add(left_label(' '.join(p[1:-1]) + '  (' + p[0] + ')' + ('   · ' + t('paired') if p[-1] == '1' else ''), 'text', 70)); w.lb.add(row)
     w.lb.show_all(); busy(w, False)
-    if failed: say(w, t('fail'), 'result-err')
-    elif not w.lb.get_children(): say(w, t('nonefound'), 'text')
-    elif w.res.get_text() == t('scanning'): say(w, '', 'text')
+    if failed: result_line(w.res, t('fail'), 'result-err')
+    elif not w.lb.get_children(): result_line(w.res, t('nonefound'), 'text')
+    elif w.res.get_text() == t('scanning'): result_line(w.res, '', 'text')
 
 def run(A):
-    p = page.build(A); win = p.win
+    p = page.build(A, 640, 560); win = p.win
     T = stdin_texts()
     t = lambda k: T.get(k, k)
     PIN = T.pop('pinvalue', '')   # the PIN of the settings as typed (empty without one): bt.sh checks it again
     act = {}
     w = build(p, t, act)
     def scan():
-        busy(w, True); say(w, t('scanning'), 'result-busy')
-        def run():
-            r = call_bt(['scan'])
-            GLib.idle_add(fill, w, t, r.stdout if r else '', r is None)
-        threading.Thread(target=run, daemon=True).start()
+        busy(w, True); result_line(w.res, t('scanning'), 'result-busy')
+        in_background(lambda: call_bt(['scan']), lambda r: fill(w, t, r.stdout if r else '', r is None))
     def change(what):
         row = w.lb.get_selected_row()
         if not row: return
-        busy(w, True); say(w, t('scanning') if what == 'pair' else '', 'result-busy')
-        def run():
-            r = call_bt([what, row.mac], input=PIN + '\n')
-            def done():
-                if r is not None and r.returncode == 0: scan(); say(w, t('ok'), 'result-ok')
-                else: busy(w, False); say(w, (r.stdout.strip().split('\n')[0] if r is not None and r.stdout.strip() else '') or t('fail'), 'result-err')
-                return False
-            GLib.idle_add(done)
-        threading.Thread(target=run, daemon=True).start()
+        busy(w, True); result_line(w.res, t('scanning') if what == 'pair' else '', 'result-busy')
+        def done(r):
+            if r is not None and r.returncode == 0:
+                scan(); result_line(w.res, t('ok'), 'result-ok')
+            else:
+                busy(w, False)
+                said = r.stdout.strip().split('\n')[0] if r is not None and r.stdout.strip() else ''
+                result_line(w.res, said or t('fail'), 'result-err')
+        in_background(lambda: call_bt([what, row.mac], input=PIN + '\n'), done)
     act.update(scan=scan, pair=lambda: change('pair'), remove=lambda: change('remove'))
     escape_closes(win, 11)
     leaving.set_code(11)

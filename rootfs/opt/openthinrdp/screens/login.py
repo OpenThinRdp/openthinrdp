@@ -7,9 +7,8 @@ from .icons import eye, reveal
 from .leaving import leave
 from .login_corners import login_corners
 from .options import txt
-from .pictures import picture
-from .sizes import dp, SW
-from .widgets import label
+from .sizes import dp
+from .widgets import label, picture
 
 # the computer chosen on the card (several of them), read by kiosk.sh
 HOST_FILE = '/run/openthinrdp/kiosk/kiosk.host'
@@ -72,7 +71,6 @@ def sender(eu, hosts, eh, say_problem, t_baduser, t_hosterror):
 def login_card(A, p):
     """The card: heading, computer, user, password; the note of the badge and the other way of signing in."""
     card, splash = p.card, p.splash
-    card.set_size_request(dp(min(400, SW - 40)), dp(-1))
     # the logo in the card only when the background picture is not shown above it: the same mark twice looks odd
     lg = picture(A.logo, 240, 90) if A.logo and not splash else None
     if lg: lg.set_margin_bottom(dp(4)); card.pack_start(lg, False, False, 0)
@@ -115,7 +113,7 @@ def login_card(A, p):
     return eu, ep
 
 def run(A):
-    p = page.build(A); win = p.win
+    p = page.build(A, 400); win = p.win
     eu, ep = login_card(A, p)
     pop = login_corners(A, p.ov)
     win.show_all()

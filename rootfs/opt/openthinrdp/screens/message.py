@@ -4,11 +4,10 @@ from gi.repository import Gtk, GLib
 from . import leaving, page
 from .icons import icon
 from .leaving import leave, countdown
-from .pictures import picture
 from .progress import update_poll
 from .sizes import dp, SW
 from .theme import COLORS
-from .widgets import label
+from .widgets import label, picture
 
 def add_text(card, A, qr, wide):
     """The text, beside (or above) the picture when there is one. Returns its label."""
@@ -75,12 +74,11 @@ def follow_stdin(bar, tx):
     GLib.io_add_watch(sys.stdin, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, on_input)
 
 def run(A):
-    p = page.build(A); win, card = p.win, p.card
     # a picture beside the text (the help to connect): wider, the steps left aligned and the picture on the right; on a
     # narrow screen the picture goes below them
     qr = picture(A.image, 164, 164) if A.image else None
     wide = qr is not None and SW >= 760
-    card.set_size_request(dp(min(700 if qr else 460, SW - 40)), dp(-1))
+    p = page.build(A, 700 if qr else 460); win, card = p.win, p.card
     if A.icon:
         ic = icon(A.icon, COLORS.get(A.icon, COLORS['info']), 46, 1.0); ic.set_margin_bottom(dp(2)); card.pack_start(ic, False, False, 0)
     if A.heading: card.pack_start(label(A.heading, 'heading', chars=60 if qr else 52), False, False, 2)

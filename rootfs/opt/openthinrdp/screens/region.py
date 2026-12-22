@@ -11,19 +11,18 @@ from gi.repository import Gtk
 from . import leaving, page
 from .icons import icon
 from .leaving import leave
-from .sizes import dp, SW
+from .sizes import dp
 from .theme import COLORS
 from .widgets import label, button
 
 def run(A):
-    p = page.build(A); win, card = p.win, p.card
+    p = page.build(A, 520); win, card = p.win, p.card
     langs, kbds = {}, []
     for line in sys.stdin.read().split('\n'):
         p = line.split('\t')
         if p[0] == 'L' and len(p) >= 10: langs[p[1]] = p[2:10]
         elif p[0] == 'K' and len(p) >= 3: kbds.append((p[1], p[2]))
     if not langs: sys.exit(1)
-    card.set_size_request(dp(min(520, SW - 40)), dp(-1))
     card.pack_start(icon('globe', COLORS['info'], 46, 1.0), False, False, 0)
     head = label('', 'heading'); card.pack_start(head, False, False, 2)
     tx = label('', 'text'); card.pack_start(tx, False, False, 0)

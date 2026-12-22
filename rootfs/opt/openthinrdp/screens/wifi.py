@@ -2,15 +2,15 @@
 # The texts on stdin, "key<TAB>text" per line (kiosk.sh, in the language of the device). wifi.sh (root, through
 # sudo) scans and connects: the network is tried first and saved only when it joins; a wrong password leaves the
 # Wi-Fi it had. Exit: 0 = a network joined here, 11 = closed without.
-import threading, types
+import types
 from gi.repository import Gtk, GLib
 from . import leaving, page
 from .icons import net_icon
 from .leaving import leave, escape_closes
 from .network import net_state, net_state_async, bars
-from .sizes import dp, SW, SH
-from .texts import stdin_texts
-from .widgets import left_label, button, result_line
+from .sizes import dp
+from .options import stdin_texts
+from .widgets import left_label, button, result_line, in_background
 from .wifi_sh import wifi_scan, wifi_forget, wifi_connect, wifi_password_ok, wifi_forget_key
 
 def wifi_show_state(w, t, st=None):
@@ -25,8 +25,6 @@ def wifi_build(p, t, act):
     result line and the buttons. act holds what the buttons run (scan, connect, forget), filled by the caller after
     this returns. Returns the widgets."""
     w = types.SimpleNamespace(); card = p.card
-    card.set_size_request(dp(min(760, SW - 40)), dp(min(660, SH - 40))); card.set_spacing(dp(12))
-    if p.splash: p.mid.remove(p.splash)
     card.pack_start(left_label(t('heading'), 'heading'), False, False, 0)
     srow = Gtk.Box(spacing=dp(10)); w.sico = net_icon((0.15, 0.39, 0.92)); w.slab = left_label('', 'text', 80)
     srow.pack_start(w.sico, False, False, 0); srow.pack_start(w.slab, True, True, 0); card.pack_start(srow, False, False, 0)
@@ -52,10 +50,6 @@ def wifi_build(p, t, act):
     bar.pack_start(w.bfg, False, False, 0)
     bar.pack_end(w.bcn, False, False, 0); bar.pack_end(w.bcl, False, False, 0); card.pack_start(bar, False, False, 0)
     return w
-
-def wifi_say(w, text, cls):
-    """The text on the result line, in the style of cls (result-ok, result-err, result-busy or text)."""
-    result_line(w.res, text, cls)
 
 def wifi_busy(w, state, on):
     """While wifi.sh works nothing on the page can be touched."""
@@ -108,43 +102,42 @@ def wifi_fill(w, state, t, nets):
         # the one chosen is gone (not around and not saved): nothing chosen any more
         state['net'] = None; w.sel.set_text(t('choose')); w.bfg.hide(); w.prow.set_sensitive(False); w.ep.set_text('')
     w.lb.show_all()
-    if state.pop('scan_error', False): wifi_say(w, t('error'), 'result-err')
-    elif not nets: wifi_say(w, t('nonefound'), 'result-err')
-    elif state.get('msg'): wifi_say(w, *state.pop('msg'))     # what was just done stays on the page after the new search
-    elif w.res.get_text() == t('scanning'): wifi_say(w, '', 'text')
+    if state.pop('scan_error', False): result_line(w.res, t('error'), 'result-err')
+    elif not nets: result_line(w.res, t('nonefound'), 'result-err')
+    elif state.get('msg'): result_line(w.res, *state.pop('msg'))     # what was just done stays on the page after the new search
+    elif w.res.get_text() == t('scanning'): result_line(w.res, '', 'text')
     wifi_busy(w, state, False)
     if state['net'] is None or state['net']['sec'] != 'psk': w.bcn.set_sensitive(False)
 
 def wifi_forgotten(w, state, t, n, out, scan):
-    """The answer of forget, on the page: the list searched again after one forgotten. False: an idle callback."""
+    """The answer of forget, on the page: the list searched again after one forgotten."""
     if out.split()[1:2] == ['forgotten']:
         state['msg'] = (t('forgotten', n['ssid']), 'result-ok'); leaving.set_code(0); w.bfg.hide(); state['net'] = None
         w.sel.set_text(t('choose')); w.ep.set_text(''); scan()
     else:
-        wifi_say(w, t(wifi_forget_key(out)), 'result-err'); wifi_busy(w, state, False)
-    return False
+        result_line(w.res, t(wifi_forget_key(out)), 'result-err'); wifi_busy(w, state, False)
 
 def wifi_done(w, state, t, T, out):
     """The answer of connect, on the page and in the exit code (0 once something was saved or joined)."""
     f = out.split()[1:] or ['timeout']; r = f[0]
     if r == 'ok':
         joined = t('ok', state['net']['ssid'], f[1] if len(f) > 1 else '-') + ('\n' + t('central') if 'central' in f else '')
-        wifi_say(w, joined, 'result-ok'); leaving.set_code(0)
+        result_line(w.res, joined, 'result-ok'); leaving.set_code(0)
     elif r == 'added':
         # the list drawn again with the network now saved (and Forget for it), without a new search
         s = state['net']['ssid']; state['known'][s] = 'personal'
         state['msg'] = (t('added', s, f[1] if len(f) > 1 else '-'), 'result-ok'); leaving.set_code(0); wifi_fill(w, state, t, state.get('nets', []))
     elif r == 'noip':
-        wifi_say(w, t('noip', state['net']['ssid']) + ('\n' + t('central') if 'central' in f else ''), 'result-err'); leaving.set_code(0)
+        result_line(w.res, t('noip', state['net']['ssid']) + ('\n' + t('central') if 'central' in f else ''), 'result-err'); leaving.set_code(0)
     elif r == 'saveerror':
-        wifi_say(w, t('saveerror', ' '.join(f[1:])), 'result-err')
+        result_line(w.res, t('saveerror', ' '.join(f[1:])), 'result-err')
     else:
-        wifi_say(w, t(r, state['net']['ssid']) if '%s' in T.get(r, '') else t(r), 'result-err')
+        result_line(w.res, t(r, state['net']['ssid']) if '%s' in T.get(r, '') else t(r), 'result-err')
     wifi_busy(w, state, False); wifi_show_state(w, t)
     if r in ('wrongkey', 'invalid'): w.ep.select_region(0, -1); w.ep.grab_focus()
 
 def run(A):
-    p = page.build(A); win = p.win
+    p = page.build(A, 760, 660); win = p.win
     T = stdin_texts()
     t = lambda k, *a: (T.get(k, k) % a) if a else T.get(k, k)
     WIFI = ['sudo', '-n', '/opt/openthinrdp/wifi.sh']
@@ -154,33 +147,34 @@ def run(A):
     w = wifi_build(p, t, act)
     state = {'busy': False, 'net': None, 'known': {}}
     def scan():
-        wifi_busy(w, state, True); wifi_say(w, t('scanning'), 'result-busy')
-        def run():
-            nets, nowifi = wifi_scan(WIFI, state)
+        wifi_busy(w, state, True); result_line(w.res, t('scanning'), 'result-busy')
+        def work():
+            found = wifi_scan(WIFI, state)
             state['cur'] = net_state()[1]
-            if nowifi: GLib.idle_add(lambda: (wifi_say(w, t('scanfail' if nowifi == 'fail' else 'nowifi'), 'result-err'), wifi_busy(w, state, False)) and False)
-            else: GLib.idle_add(lambda: wifi_fill(w, state, t, nets) and False)
-        threading.Thread(target=run, daemon=True).start()
+            return found
+        def done(found):
+            nets, nowifi = found
+            if not nowifi:
+                wifi_fill(w, state, t, nets); return
+            result_line(w.res, t('scanfail' if nowifi == 'fail' else 'nowifi'), 'result-err'); wifi_busy(w, state, False)
+        in_background(work, done)
     def forget():
         n = state['net']
         if not n or state['known'].get(n['ssid']) != 'personal': return
         wifi_busy(w, state, True)
-        def run():
-            out = wifi_forget(WIFI, n['ssid'], PIN)
-            GLib.idle_add(lambda: wifi_forgotten(w, state, t, n, out, scan))
-        threading.Thread(target=run, daemon=True).start()
+        in_background(lambda: wifi_forget(WIFI, n['ssid'], PIN), lambda out: wifi_forgotten(w, state, t, n, out, scan))
     def connect():
         n = state['net']
-        if not n or n['sec'] != 'psk': wifi_say(w, t('choose'), 'result-err'); return
+        if not n or n['sec'] != 'psk': result_line(w.res, t('choose'), 'result-err'); return
         pw = w.ep.get_text()
-        if not wifi_password_ok(pw): wifi_say(w, t('invalid'), 'result-err'); w.ep.grab_focus(); return
-        wifi_busy(w, state, True); wifi_say(w, t('step_stop', n['ssid']), 'result-busy')
-        step = lambda s: GLib.idle_add(lambda: wifi_say(w, t('step_' + s, n['ssid']), 'result-busy') and False)
-        def run():
+        if not wifi_password_ok(pw): result_line(w.res, t('invalid'), 'result-err'); w.ep.grab_focus(); return
+        wifi_busy(w, state, True); result_line(w.res, t('step_stop', n['ssid']), 'result-busy')
+        step = lambda s: GLib.idle_add(lambda: result_line(w.res, t('step_' + s, n['ssid']), 'result-busy') and False)
+        def work():
             out = wifi_connect(WIFI, n['ssid'], pw, PIN, step)
             state['cur'] = net_state()[1]
-            GLib.idle_add(lambda: wifi_done(w, state, t, T, out) and False)
-        threading.Thread(target=run, daemon=True).start()
+            return out
+        in_background(work, lambda out: wifi_done(w, state, t, T, out))
     act.update(scan=scan, connect=connect, forget=forget)
     w.lb.connect('row-selected', lambda _lb, row: wifi_pick(w, state, t, row))
     w.ep.connect('activate', lambda *_: connect())
