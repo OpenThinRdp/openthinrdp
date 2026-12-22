@@ -5,7 +5,7 @@
 # The stick stays mounted at /run/live/medium as without the copy: its persistence and its site partition are found
 # there (persist.sh, site-stick.sh). Off with otr.toram=off on the kernel line; live-boot's own toram goes first.
 # OTR_LIVE_BOOT, OTR_MEMINFO, OTR_RAM: other places, for the tests.
-# Installed in the initramfs as /usr/lib/live/boot/9991-openthinrdp-toram.sh (image/lb/inside.sh): live-boot reads its
+# Installed in the initramfs as /usr/lib/live/boot/9991-openthinrdp-toram.sh (image/customize.sh): live-boot reads its
 # scripts in order, and this one wraps Verify_checksums, the step live-boot runs on the medium just before using it.
 
 # live-boot's own Verify_checksums, kept under another name. When live-boot has no such function in that file (another

@@ -1,4 +1,4 @@
-# The units of the system as OpenThinRDP wants them, one list for the device made from the image (image/lb/hook.chroot,
+# The units of the system as OpenThinRDP wants them, one list for the device made from the image (image/chroot.sh,
 # also the Raspberry Pi image) and for the one brought up to date by an update (install.sh of the package, step 5): a
 # service added or a unit masked in a new version reaches every device. With two lists, a
 # mask set by a newer image would never reach the devices installed from an older one. Sourced; no other library needed.

@@ -19,7 +19,7 @@ esac
 # Intel Wi-Fi 7 cards (BE200/BE201, iwlwifi-sc-*) and the Intel NPU of Core Ultra laptops (intel/vpu/vpu_50xx_*), both
 # asked by devices seen in the hardware tests
 apt-get install -y --no-install-recommends -t trixie-backports firmware-iwlwifi firmware-intel-misc
-# and the Wi-Fi cards of Texas Instruments (wl12xx, wl18xx), which live-build's set of firmware leaves out
+# and the Wi-Fi cards of Texas Instruments (wl12xx, wl18xx), which Debian's own set of an image leaves out
 apt-get install -y --no-install-recommends -t trixie-backports firmware-ti-connectivity
 
 # Broadcom's own Wi-Fi driver (wl, broadcom-sta of Debian, non-free) for the Broadcom cards no free driver runs

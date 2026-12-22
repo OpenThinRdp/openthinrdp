@@ -1,5 +1,5 @@
 #!/bin/bash
-# Broadcom's own Wi-Fi driver (wl, broadcom-sta, built into the image by image/lb/hook.chroot) for a Broadcom card that
+# Broadcom's own Wi-Fi driver (wl, broadcom-sta, built into the image by image/chroot.sh) for a Broadcom card that
 # no free driver runs: the BCM4360/4352 and the BCM4311/4312/4321/4322/4331 of many laptops of the Windows 7 years
 # (Dell Wireless 1397, 1510, 1520..., the same chips under the names of HP, Lenovo and Apple). Their free driver, b43,
 # needs a firmware Debian may not ship, so those PCs had no Wi-Fi at all. At boot, before the network: once

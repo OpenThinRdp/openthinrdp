@@ -18,7 +18,7 @@ png_ok(){ local f=$1 maxw=$2 maxh=$3 w h
   h=$(od -An -tu1 -j20 -N4 "$f" | awk '{print $1*16777216 + $2*65536 + $3*256 + $4}')
   [ "$w" -ge 1 ] && [ "$w" -le "$maxw" ] && [ "$h" -ge 1 ] && [ "$h" -le "$maxh" ]
 }
-# #rrggbb -> "r, g, b" between 0 and 1, as Plymouth wants it (same as image/lb/inside.sh)
+# #rrggbb -> "r, g, b" between 0 and 1, as Plymouth wants it (same as image/common.sh)
 rgb(){ local h=${1#\#}
        awk -v h="$h" 'BEGIN{ for(i=0;i<3;i++){ x=substr(h,i*2+1,2); v=0; for(j=1;j<=2;j++){ c=index("0123456789abcdef", tolower(substr(x,j,1)))-1; v=v*16+c }; printf "%s%.3f", (i?", ":""), v/255 } }'; }
 

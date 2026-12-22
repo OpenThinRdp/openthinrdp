@@ -116,7 +116,7 @@ cp "$HERE/install.sh" "$STAGE/"; echo "$V" > "$STAGE/VERSION"
 # the changes: devices before 0.5.0 without a management folder read them out of the package for the question they ask
 # before a major update (0.5.0 and later ask nothing and install it by themselves)
 cp "$ROOT/CHANGELOG.md" "$STAGE/"
-cp "$ROOT/image/lb/packages.list" "$STAGE/packages.list"
+cp "$ROOT/image/packages.list" "$STAGE/packages.list"
 # the project's pictures: install.sh puts them only where a device still shows an older project picture
 mkdir -p "$STAGE/project-branding"; cp "$ROOT"/image/branding/logo.png "$ROOT"/image/branding/splash.png "$ROOT"/image/branding/splash-card.png "$STAGE/project-branding/"
 if [ -n "$DEBS" ]; then mkdir -p "$STAGE/debs"; cp "$DEBS"/*.deb "$STAGE/debs/"; fi

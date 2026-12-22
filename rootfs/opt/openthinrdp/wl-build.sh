@@ -2,7 +2,7 @@
 # Broadcom's own Wi-Fi driver (wl, broadcom-sta-dkms of Debian, non-free) built for a kernel. Only the module stays, in
 # /usr/lib/modules/<kernel>/extra: the kernel headers, DKMS and the compiler the build installs go away again (the
 # packages it added, and only those).
-#   wl-build.sh KERNEL   for that kernel: the image (image/lb/hook.chroot)
+#   wl-build.sh KERNEL   for that kernel: the image (image/chroot.sh)
 #   wl-build.sh new      on a device whose Broadcom card runs with wl (wifi-broadcom.sh, $OTR_LIB/wl-card, or wl
 #                        loaded now): for every kernel installed that has no wl, after Debian's security updates
 #                        (apt-daily-upgrade.service) and after an update of ours. A security update of the kernel is a

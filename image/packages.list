@@ -1,32 +1,8 @@
-# Packages of the image: what mmdebstrap installs over Debian's essential and required ones (image/common.sh).
-# Recommended packages are NOT installed: whatever a feature needs must be listed here. Chromium and extra firmware
-# are added from build.conf, the rest of the firmware of a PC from firmware.list. The same list makes the Raspberry Pi
-# image and is checked by every update (install.sh): packages of one architecture only go between
-# "#if ARCHITECTURES <arch>" and "#endif" (no nesting).
-
-# the base of a Debian system (its "important" packages)
-systemd
-systemd-sysv
-udev
-apt-utils
-cpio
-cron
-debconf-i18n
-dmidecode
-fdisk
-iputils-ping
-kmod
-less
-logrotate
-nano
-netbase
-procps
-vim-tiny
-whiptail
-# the initramfs (with busybox in it) and the regulatory rules of the Wi-Fi
-initramfs-tools
-busybox
-wireless-regdb
+# Packages every device has. Recommended packages are NOT installed: whatever a feature needs must be listed here.
+# The images install them (image/common.sh otr_rootfs, with what only an image needs: base.list, firmware.list, and
+# Chromium and extra firmware from build.conf) and every update checks them (install.sh): a package added here reaches
+# the devices already installed. Packages of one architecture only go between "#if ARCHITECTURES <arch>" and "#endif"
+# (no nesting).
 
 # X session and kiosk. No xinit: kiosk.sh starts Xorg itself; xauth writes the cookie of the display
 xserver-xorg
@@ -120,25 +96,9 @@ zstd
 # the memory (Debian's default recipe) took a good part of a small eMMC and wore it. Half the memory at most, zstd
 # (/etc/systemd/zram-generator.conf)
 systemd-zram-generator
-# the PC: its kernel, the live system, and the boot loader (the signed chain of Secure Boot, and GRUB for a classic
-# BIOS: the installer keeps the one of the PC, with the packages of GRUB that image/iso/inside.sh puts on the ISO)
 #if ARCHITECTURES amd64
-linux-image-amd64
-live-boot
-live-boot-initramfs-tools
-live-config
-live-config-systemd
-amd64-microcode
-intel-microcode
 shim-signed
 grub-efi-amd64-signed
-grub-pc-bin
-grub2-common
-ucf
-# the installer (otr/install): file systems and the copy of the system
-dosfstools
-e2fsprogs
-squashfs-tools
 #endif
 # TPM 2.0 for systemd-creds: the secrets of the device kept in the TPM when there is one (lib/secrets.sh)
 libtss2-esys-3.0.2-0t64
@@ -161,9 +121,10 @@ firmware-realtek
 
 # Raspberry Pi 4 (image/build-rpi.sh, docs/arm.md): Debian's kernel and the Pi boot firmware (raspi-firmware puts
 # kernel, initramfs and device trees on the FAT partition at every kernel update), the Wi-Fi firmware of the
-# board (the first boot grows the root partition with sfdisk, of fdisk above)
+# board, sfdisk for the first boot (the root partition grows to the SD card); zstd is above, for every architecture
 #if ARCHITECTURES arm64
 linux-image-arm64
 raspi-firmware
 firmware-brcm80211
+fdisk
 #endif

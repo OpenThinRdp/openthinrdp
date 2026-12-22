@@ -63,10 +63,10 @@ freerdp_copy(){ local p
 }
 
 # otr_rootfs ARCH DIR: the system of an image in DIR (ARCH amd64 or arm64), build.conf sourced: Debian's essential and
-# required packages, those of packages.list and those build.conf asks, then OpenThinRDP (customize.sh)
+# required packages, those of base.list and packages.list and those build.conf asks, then OpenThinRDP (customize.sh)
 otr_rootfs(){
   local arch=$1 dir=$2 pk deb=${MIRROR:-http://deb.debian.org/debian} c="main contrib non-free non-free-firmware"
-  pk=$( . $B/rootfs/opt/openthinrdp/lib/common.sh; pkg_list "$arch" $B/image/packages.list )
+  pk=$( . $B/rootfs/opt/openthinrdp/lib/common.sh; pkg_list "$arch" $B/image/base.list; pkg_list "$arch" $B/image/packages.list )
   [ "${INCLUDE_BROWSER:-no}" != yes ] || pk="$pk chromium fonts-liberation2 fonts-noto-color-emoji"
   # FIRMWARE=all: every firmware of a PC, so the image runs on any (the downloadable ISO); thinclient: ~600 MB less.
   # The Raspberry Pi firmware is in packages.list

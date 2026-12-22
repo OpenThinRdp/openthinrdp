@@ -339,8 +339,8 @@ grub_setup(){ local g=${OTR_GRUB:-/etc/default/grub} m="" k
   for k in $m; do touch "$OTR_LIB/$k"; done; }
 # architecture of this device: amd64 on a PC, arm64 on a Raspberry Pi (OTR_ARCH: the tests)
 otr_arch(){ echo "${OTR_ARCH:-$(dpkg --print-architecture 2>/dev/null)}"; }
-# the packages of a package list (image/lb/packages.list) for one architecture: what is between "#if ARCHITECTURES
-# <arch>..." (or "#nif") and "#endif" only when it applies (live-build's syntax), no comments, no empty lines
+# the packages of a package list (image/packages.list) for one architecture: what is between "#if ARCHITECTURES
+# <arch>..." (or "#nif") and "#endif" only when it applies (the images' lists), no comments, no empty lines
 pkg_list(){ awk -v a="$1" '/^#if ARCHITECTURES /{s=1; for(i=3;i<=NF;i++) if($i==a) s=0; next}
   /^#nif ARCHITECTURES /{s=0; for(i=3;i<=NF;i++) if($i==a) s=1; next} /^#endif/{s=0; next}
   /^[[:space:]]*(#|$)/{next} !s{print $1}' "$2"; }

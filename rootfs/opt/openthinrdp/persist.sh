@@ -7,8 +7,8 @@
 #   persist.sh          at boot (boot.sh): the partition made when it is missing and there is room (1 GiB at least)
 #   persist.sh seed     at shutdown, after it was made: the settings of this first start copied onto it
 #   persist.sh status   one line: on (in use) / made (in use from the next start) / no room / off / not a live stick
-#   persist.sh import DEV   at the end of the installation (preseed late_command, in the installed system): DEV = the
-#                       device the installer read the image from; the settings partition of that stick, when there is
+#   persist.sh import DEV   at the end of the installation (install-finish.sh, in the installed system): DEV = the
+#                       device the installer started from; the settings partition of that stick, when there is
 #                       one, read-only, and what the live system kept goes onto the disk. Before this an
 #                       installation from a stick set up live started as a new device: every question again.
 # What the stick keeps (its ext4 is not encrypted, whoever has the stick reads it): the settings, the site, the secrets

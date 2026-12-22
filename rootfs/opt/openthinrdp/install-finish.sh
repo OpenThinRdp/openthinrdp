@@ -11,7 +11,7 @@
 #      import): what was set live wins
 #   4. the boot menu (grub_setup, lib/common.sh): silent from the first start; installed alongside Windows (the mark
 #      .dualboot, made by the installer), the menu with Windows in it
-#   5. the live packages removed, all at once
+#   5. the live system and the installer's tool removed, all at once
 #   6. the microcode of the other CPU maker removed (both are in the image, for any PC)
 #   7. the initramfs, once
 . /opt/openthinrdp/lib/common.sh
@@ -38,7 +38,7 @@ if [ -n "$CD" ]; then "$OTR/persist.sh" import "$CD" || ev "installation: the se
 # 4.
 grub_setup || ev "installation: update-grub failed (the boot menu is set at the first start)"
 # 5.
-purge live-boot live-boot-initramfs-tools live-config live-config-systemd live-config-sysvinit live-tools
+purge live-boot live-boot-initramfs-tools live-config live-config-systemd live-config-sysvinit live-tools squashfs-tools
 # 6.
 if grep -qs '^vendor_id.*GenuineIntel' "$FI_CPUINFO"; then purge amd64-microcode
 elif grep -qs '^vendor_id.*AuthenticAMD' "$FI_CPUINFO"; then purge intel-microcode; fi

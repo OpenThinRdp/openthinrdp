@@ -2,7 +2,7 @@
 # fw_split_check LIST SYSTEM FIRMWARE: of the two squashfs of the ISO, SYSTEM (the one the installer copies) holds
 # none of the firmware files of LIST (paths as usr/lib/firmware/..., sorted in the C locale) and FIRMWARE holds them
 # all. A squashfs that cannot be read, or lists nothing, is a failure and not "no firmware left in it". Sourced by
-# image/lb/inside.sh and by the tests.
+# image/iso/inside.sh and by the tests.
 fw_split_check(){
   local t s r=0
   t=$(mktemp -d) || return 1

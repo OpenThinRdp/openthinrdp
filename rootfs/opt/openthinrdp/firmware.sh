@@ -3,8 +3,8 @@
 #
 # The ISO carries every firmware package of Debian (1.1 GB unpacked, half of the system), so the live system runs on
 # any PC. Copied as it was to a 4 GB flash disk it left little room, and the updates filled the rest. So:
-#   - the ISO keeps the firmware files in a squashfs of their own (live/firmware.squashfs, image/lb/inside.sh), which
-#     the installer does not copy; at the end of the installation (preseed late_command) "install" takes from it the
+#   - the ISO keeps the firmware files in a squashfs of their own (live/firmware.squashfs, image/iso/inside.sh), which
+#     the installer does not copy; at the end of the installation (install-finish.sh) "install" takes from it the
 #     packages the hardware of that device uses, plus the network and USB adapter firmware of FW_KEEP (an adapter
 #     plugged in later needs its firmware to reach the network that would bring it), and removes the others from
 #     dpkg's records;
@@ -18,7 +18,7 @@
 # (journal), and the families whose drivers declare nothing (FW_RULES). Its drivers: on a running system the modules
 # loaded; in the installer (whose own kernel loads few drivers, none for graphics) those the kernel of the installed
 # system would load for the devices present, from their modalias. A file maps to its package through $FW_MAP, written
-# when the image is built (image/lb/hook.chroot, every firmware package installed) and brought up to date here from
+# when the image is built (image/chroot.sh, every firmware package installed) and brought up to date here from
 # dpkg: once a package is removed, dpkg forgets its files, the map does not.
 #
 #   firmware.sh check         what is missing: openthinrdp-firmware.timer, 5 minutes after the start (the drivers of
@@ -52,7 +52,7 @@ nouveau                       firmware-nvidia-gsp'
 # a second look at the same problem within the hour says nothing new: once per start
 FW_SAID=/run/openthinrdp-firmware-said
 
-# the firmware packages installed (the b43 "installers" are no firmware: they download it, image/lb/live-build.patch)
+# the firmware packages installed (the b43 "installers" are no firmware: they download it, and no image has them)
 fw_installed(){ dpkg-query -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' 2>/dev/null | awk '$1 == "installed" && $2 !~ /-installer$/ {print $2}'; }
 fw_is_installed(){ [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
 
@@ -151,9 +151,9 @@ fw_byhand_update(){
 fw_say(){ grep -qxF "$1 $2" "$FW_SAID" 2>/dev/null && return 0; echo "$1 $2" >> "$FW_SAID"; ev "firmware: $2"; }
 
 # fw_missing: the firmware the hardware uses and the disk lacks, from the Debian mirror. From trixie-backports where
-# it is there, as the image takes the firmware of the newest hardware (image/lb/hook.chroot): its linux-firmware has
+# it is there, as the image takes the firmware of the newest hardware (image/chroot.sh): its linux-firmware has
 # files the one of trixie does not (Wi-Fi 7 of Intel). Two of them refuse to install without their license
-# accepted: the image accepted it when it was built (live-build's chroot_firmware), a removal took the answer away.
+# accepted: the image accepted it when it was built (image/firmware.debconf), a removal took the answer away.
 fw_missing(){
   local p need miss="" hand="" kb
   need=$(fw_needed) || return 0
