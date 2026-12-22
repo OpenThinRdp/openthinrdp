@@ -1,0 +1,27 @@
+# FIRMWARE=all (build.conf, the downloadable ISO): every firmware of Debian a PC may ask, over the ones of
+# packages.list. The installer keeps on the disk only what the hardware uses (firmware.sh).
+atmel-firmware
+bluez-firmware
+firmware-ast
+firmware-ath9k-htc
+firmware-atheros
+firmware-bnx2
+firmware-bnx2x
+firmware-brcm80211
+firmware-carl9170
+firmware-cavium
+firmware-cirrus
+firmware-intel-misc
+firmware-ipw2x00
+firmware-ivtv
+firmware-libertas
+firmware-linux-free
+firmware-mediatek
+firmware-myricom
+firmware-netronome
+firmware-netxen
+firmware-nvidia-graphics
+firmware-qlogic
+firmware-siano
+firmware-ti-connectivity
+firmware-zd1211

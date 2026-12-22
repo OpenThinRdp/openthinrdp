@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenThinRDP installer
+ConditionKernelCommandLine=otr.install
+After=basic.target
+
+[Service]
+Type=idle
+Environment=PYTHONPATH=/opt/openthinrdp
+ExecStart=/usr/bin/python3 -m otr.install
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVTDisallocate=yes

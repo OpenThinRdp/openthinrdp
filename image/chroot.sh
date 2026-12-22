@@ -1,5 +1,5 @@
 #!/bin/bash
-# live-build chroot hook: users, services and system settings of OpenThinRDP. Runs inside the image.
+# Users, services and system settings of OpenThinRDP: runs inside the new system of an image (customize.sh).
 set -e
 . /etc/openthinrdp/build.env
 OTR=/opt/openthinrdp
@@ -30,7 +30,7 @@ bash $OTR/wl-build.sh "$K"   # (before the scripts are made executable, below)
 # its table takes the network cards of class "other" (bc02sc80) of any vendor; wifi-broadcom.sh loads it only for a Broadcom one
 modinfo -k "$K" -F alias wl | grep -q '^pci:.*bc02sc80' || { echo "the Broadcom wl module has no PCI aliases"; exit 1; }
 
-# accounts: "kiosk" runs the X session without a password; "otradmin" administers (the Debian installer reserves "admin") (SSH with a key, sudo)
+# accounts: "kiosk" runs the X session without a password; "otradmin" administers (SSH with a key, sudo)
 id kiosk >/dev/null 2>&1 || useradd -m -s /bin/bash kiosk
 usermod -aG plugdev,video,audio,dialout,input kiosk
 # the TPM (group tss of tpm-udev): signing in with a PIN or a badge, FreeRDP uses the key kept there (signin-key.sh)
@@ -61,10 +61,7 @@ for o in noarp nodelay ipv4only 'timeout 0' background; do grep -qx "$o" /etc/dh
 
 # language, time zone, keyboard. The locale of build.conf is generated (the programs that have its words use it through
 # LANGUAGE); the system's own is C.UTF-8, the one the scripts that read the numbers of other programs expect (a decimal
-# comma under it_IT, for one), except in an image in Chinese. The same rule on both images: on the ISO
-# live-build's 1020 hook writes C.UTF-8 after this one and 1030-openthinrdp-locale puts the Chinese one back
-# (image/lb/inside.sh); the Raspberry Pi image has neither, this line decides (without it the locale of
-# build.conf would stay there, it_IT on an Italian Pi and C.UTF-8 on an Italian PC)
+# comma under it_IT, for one), except in an image in Chinese
 sed -i "s/^# *\(${LOCALE//./\\.}\)/\1/" /etc/locale.gen && locale-gen >/dev/null
 if [ "${LOCALE%%_*}" = zh ]; then update-locale LANG="$LOCALE"; else update-locale LANG=C.UTF-8; fi
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime; echo "$TIMEZONE" > /etc/timezone
@@ -78,8 +75,8 @@ systemctl disable ssh 2>/dev/null || true          # apply.sh turns it on with S
 $OTR/browser-policy.sh
 plymouth-set-default-theme openthinrdp
 update-initramfs -u
-# the copy of a live stick into memory (image/lb/live-toram.sh) is in the initramfs, else every start reads the stick
-for i in /boot/initrd.img-*; do lsinitramfs "$i" | grep -q "usr/lib/live/boot/9991-openthinrdp-toram.sh$" || { echo "the toram script is not in $i" >&2; exit 1; }; done
+# the copy of a live stick into memory (image/live-toram.sh) is in the initramfs, else every start reads the stick
+[ ! -d /usr/lib/live/boot ] || for i in /boot/initrd.img-*; do lsinitramfs "$i" | grep -q "usr/lib/live/boot/9991-openthinrdp-toram.sh$" || { echo "the toram script is not in $i" >&2; exit 1; }; done
 
 # the build settings (with the admin password hash) are not needed on the device
 rm -f /etc/openthinrdp/build.env
@@ -88,3 +85,10 @@ rm -f /etc/openthinrdp/build.env
 apt-get clean
 rm -f /var/cache/apt/*.bin
 rm -rf /var/lib/apt/lists/*
+
+# nothing that must differ from one device to another: each makes its own at the first start (the SSH host keys when
+# SSH is turned on, apply.sh)
+rm -f /etc/ssh/ssh_host_* /var/lib/dbus/machine-id /var/lib/systemd/random-seed
+: > /etc/machine-id
+# nor the logs of the build
+find /var/log -type f ! -path '/var/log/openthinrdp/*' -exec truncate -s 0 {} +

@@ -1,4 +1,4 @@
-desktop-image: "../splash.png"
+desktop-image: "splash.png"
 title-text: ""
 message-font: "Unifont Regular 16"
 terminal-font: "Unifont Regular 16"

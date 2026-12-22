@@ -1,8 +1,8 @@
 #!/bin/bash
 # Runs inside a privileged debian:trixie container (image/build-rpi.sh): the Raspberry Pi SD card image.
-# mmdebstrap installs Debian 13 arm64 into a folder (Debian's kernel and raspi-firmware, as Debian's own Raspberry
-# Pi images do), customize.sh adds OpenThinRDP, and the two partitions are made from the folder with mkfs.vfat/mtools
-# and mke2fs -d: no loop device, no mount, no installer. The image boots as an installed system.
+# mmdebstrap installs Debian 13 arm64 with OpenThinRDP into a folder (common.sh otr_rootfs; Debian's kernel and
+# raspi-firmware, as Debian's own Raspberry Pi images do), and the two partitions are made from the folder with
+# mkfs.vfat/mtools and mke2fs -d: no loop device, no mount, no installer. The image boots as an installed system.
 set -euo pipefail
 B=/build; S=$B/site; W=/rpi; R=$W/root
 export DEBIAN_FRONTEND=noninteractive
@@ -13,31 +13,10 @@ V=$(cat $B/VERSION)
 OUTN=openthinrdp-$V-rpi-arm64
 rm -rf $W; mkdir -p $W
 
-# the packages of the image: image/lb/packages.list as it reads on arm64 (its "#if ARCHITECTURES" blocks, the
-# syntax of live-build), the browser and extra firmware of build.conf. FIRMWARE=all/thinclient is about PCs: the
-# Raspberry Pi firmware is in the arm64 block of the list.
-pkgs_for(){ awk -v a="$1" '/^#if ARCHITECTURES /{s=1; for(i=3;i<=NF;i++) if($i==a) s=0; next}
-  /^#endif/{s=0; next} /^[[:space:]]*(#|$)/{next} !s{print $1}' "$2"; }
-PK="$(pkgs_for arm64 $B/image/lb/packages.list)"
-[ "${INCLUDE_BROWSER:-no}" = yes ] && PK="$PK chromium fonts-liberation2 fonts-noto-color-emoji"
-PK="$PK ${EXTRA_FIRMWARE:-}"
-
-# no documentation, manuals or translations a thin client never shows (image/common.sh, as the PC image), in place
-# before the first package is unpacked
+# the system: the packages of packages.list as they read on arm64, then OpenThinRDP (image/common.sh)
 . $B/image/common.sh
-dpkg_slim "$LOCALE" > $W/01-openthinrdp-slim
-
-M=http://deb.debian.org/debian; C="main contrib non-free non-free-firmware"
 echo "=== mmdebstrap $(date)"
-# --variant=important: what debootstrap (and so live-build) installs by default. No recommended packages, as in
-# the ISO (lb config --apt-recommends false): whatever a feature needs is in packages.list.
-mmdebstrap --arch=arm64 --variant=important --mode=root --format=directory \
-  --aptopt='APT::Install-Recommends "false"' \
-  --setup-hook="mkdir -p \"\$1/etc/dpkg/dpkg.cfg.d\" && cp $W/01-openthinrdp-slim \"\$1/etc/dpkg/dpkg.cfg.d/\"" \
-  --include="$(echo $PK | tr ' ' ',')" \
-  --customize-hook="bash $B/image/rpi/customize.sh \"\$1\"" \
-  trixie $R "deb $M trixie $C" "deb $M trixie-updates $C" "deb http://security.debian.org/debian-security trixie-security $C" \
-  "deb $M trixie-backports $C"
+otr_rootfs arm64 $R
 
 echo "=== partitions $(date)"
 # 1) RASPIFIRM, FAT32: what the Raspberry Pi firmware reads (start4.elf, config.txt, cmdline.txt, the device trees,

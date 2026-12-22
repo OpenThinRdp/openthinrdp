@@ -12,7 +12,7 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 P=/usr/lib/openthinrdp/krb5
-# The source is pinned like the live-build and x11-xserver-utils sources: one Debian source version, the SHA-256 of its
+# The source is pinned like the x11-xserver-utils source: one Debian source version, the SHA-256 of its
 # .dsc (which lists the SHA-256 of every other file, checked by dpkg-source), from Debian's archive while it has it,
 # else from snapshot.debian.org. The same commit builds the same package. To move to a newer Kerberos: the version and
 # the SHA-256 of krb5_<version>.dsc, here only.

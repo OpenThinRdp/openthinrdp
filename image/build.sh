@@ -7,12 +7,11 @@ HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE")
 SITE=${1:-$HERE/site}; [ -d "$SITE" ] || { echo "No $SITE: building with image/site.example"; SITE=$HERE/site.example; }
 [ -f "$SITE/build.conf" ] || { echo "$SITE/build.conf missing"; exit 1; }
 ENGINE=$(command -v docker || command -v podman) || { echo "Docker or Podman needed"; exit 1; }
-# out/cache keeps the downloaded packages between builds: rebuilds take a fraction of the time
-mkdir -p "$ROOT/out/cache"
+mkdir -p "$ROOT/out"
 # FREERDP_FROM=openthinrdp (default): FreeRDP with UDP, see image/freerdp/freerdp.conf. The prebuilt packages
 # of the release (one archive, checked against image/freerdp/SHA256SUMS); without that file, or when the
 # download fails, they are built here.
-# the same reading of build.conf as the containers (inside.sh): sourced, in a subshell
+# the same reading of build.conf as the containers (iso/inside.sh): sourced, in a subshell
 if [ "$(. "$SITE/build.conf"; echo "${FREERDP_FROM:-}")" = openthinrdp ]; then
   . "$HERE/freerdp/freerdp.conf"
   FD=$ROOT/out/freerdp/$FREERDP_COMMIT
@@ -30,10 +29,9 @@ fi
 # xrandr, xset and xhost without the rest of x11-xserver-utils (image/x11-tools)
 "$HERE/x11-tools/build-deb.sh"
 # --ulimit nofile: Docker gives a container a limit of about a billion open files, and apt-get closes every one it could
-# have before it runs a program: "apt-get autoclean", which live-build runs after each of its stages, takes 9 minutes of
-# one processor each time, half of a build. With a normal limit: seconds.
+# have before it runs a program: minutes of one processor. With a normal limit: seconds.
 "$ENGINE" run --rm --privileged --ulimit nofile=1024:524288 \
   -v "$ROOT/rootfs":/build/rootfs:ro -v "$HERE":/build/image:ro -v "$SITE":/build/site:ro \
   -v "$ROOT/translations":/build/translations:ro \
-  -v "$ROOT/VERSION":/build/VERSION:ro -v "$ROOT/out":/out -v "$ROOT/out/cache":/lb/cache \
-  debian:trixie bash /build/image/lb/inside.sh
+  -v "$ROOT/VERSION":/build/VERSION:ro -v "$ROOT/out":/out \
+  debian:trixie bash /build/image/iso/inside.sh
