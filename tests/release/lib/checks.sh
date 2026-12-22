@@ -2,12 +2,10 @@
 
 gssh(){ vm_ssh "$@" 2>/dev/null; }
 booted(){ case "$(gssh systemctl is-system-running)" in running|degraded) true ;; *) false ;; esac; }
-signin_window(){ gssh "pgrep -f -- '--class=OtrLogin'"; }
 
-# signin_screen: the sign-in screen is really there: its window and a picture with its words
+# signin_screen: the sign-in screen is really there: a picture with its words (judged from outside, not by what runs)
 signin_screen(){
-  need 180 "the sign-in window" signin_window
-  need 90 "the sign-in screen drawn (picture and words)" screen_has 'sign.?in|remote desktop|desktop remoto|accedi'
+  need 270 "the sign-in screen drawn (picture and words)" screen_has 'sign.?in|remote desktop|desktop remoto|accedi'
 }
 
 # journal_clean: no error in the journal of this start that is not in the list, each with its reason

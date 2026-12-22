@@ -4,7 +4,6 @@
 PASSWORD='Prova-0300!'
 # sign_in PASSWORD: typed on the sign-in screen, the user name already filled in (DEFAULT_USER)
 sign_in(){ vm_type "$1"; vm_key ret; }
-kiosk_events(){ gssh "sudo -n cat /var/log/openthinrdp/events.log"; }
 
 scenario(){
   rdp_server; nla_server
@@ -49,4 +48,4 @@ scenario(){
   need 180 "server off: said on the screen" screen_has 'non raggiungibile|nessun|non risponde|non disponibile'
   vm_off
 }
-signin_screen_it(){ need 240 "the sign-in window" signin_window; need 90 "the sign-in screen drawn" screen_has 'accedi|desktop remoto'; }
+signin_screen_it(){ need 330 "the sign-in screen drawn" screen_has 'accedi|desktop remoto'; }

@@ -24,7 +24,7 @@ scenario(){
   vm_start --fw bios --live-stick "$stick"
   signin_screen
   need 180 "ssh answers" vm_ssh true
-  check "the settings partition is in use" gssh '[ "$(/opt/openthinrdp/persist.sh status)" = on ]'
+  check "the settings partition is in use" gssh "grep -q ' /run/live/persistence/' /proc/mounts"
   check "the choice of the first start is still there" gssh "grep -q '^SETUP=workgroup' /etc/openthinrdp/openthinrdp.conf"
   check "no failed unit" gssh '[ -z "$(systemctl --failed --no-legend --plain)" ]'
   vm_off
