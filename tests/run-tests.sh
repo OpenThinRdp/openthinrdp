@@ -68,6 +68,8 @@ check(){ printf '%s\n' "$2" > "$T"; $OTR/save-config.sh "$T" --print >/dev/null 
 t(){ case " ${OTR_TESTS:-$1} " in *" $1 "*) run_file $1;; esac; }
 
 t settings-tests.sh
+# the Python package, function by function
+t python-tests.sh
 
 t updates-tests.sh
 

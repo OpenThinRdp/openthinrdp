@@ -1,0 +1,69 @@
+"""What a value is: an address, a name with a port, a key. Each answers a question about one text, nothing else."""
+import ipaddress
+import re
+
+IPV4 = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){3}")
+LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def lower(value: str) -> str:
+    """Lower case of the English letters alone, as every program of the project compares."""
+    return value.translate(LOWER)
+
+
+def words(value: str) -> list[str]:
+    """A list as people write it: separated by spaces, commas or semicolons."""
+    return re.sub(r"[ ,;]+", " ", value).strip(" ").split(" ") if value.strip(" ,;") else []
+
+
+def is_ip(value: str) -> bool:
+    return IPV4.fullmatch(value) is not None and all(int(n) <= 255 for n in value.split("."))
+
+
+def ip_number(value: str) -> int:
+    a, b, c, d = (int(n) for n in value.split("."))
+    return a << 24 | b << 16 | c << 8 | d
+
+
+def is_mask(value: str) -> bool:
+    if not is_ip(value) or not ip_number(value):
+        return False
+    hosts = ~ip_number(value) & 0xFFFFFFFF
+    return hosts & (hosts + 1) == 0
+
+
+def is_cidr(value: str) -> bool:
+    address, slash, bits = value.partition("/")
+    return bool(slash) and is_ip(address) and re.fullmatch(r"[0-9]{1,2}", bits) is not None and int(bits) <= 32
+
+
+def is_ipv6(value: str) -> bool:
+    try:
+        return re.fullmatch(r"[0-9A-Fa-f:]+", value) is not None and bool(ipaddress.IPv6Address(value))
+    except ValueError:
+        return False
+
+
+def split_port(value: str) -> tuple[str, str | None]:
+    """The host and what is written as its port. More than one colon and no brackets: an IPv6 address alone."""
+    if m := re.fullmatch(r"\[(.*)\](?::(.*))?", value):
+        return m[1], m[2]
+    host, colon, port = value.partition(":")
+    return (value, None) if not colon or ":" in port else (host, port)
+
+
+def is_port(value: str) -> bool:
+    return re.fullmatch(r"[0-9]{1,5}", value) is not None and 1 <= int(value) <= 65535
+
+
+def close_key(value: str) -> str | None:
+    """ctrl+alt+q: Ctrl, Alt or Win (and Shift) with one key, in one order; "" stays empty, None = not one."""
+    names = {"control": "ctrl", "win": "super", "windows": "super", "meta": "super"}
+    order = ["shift", "ctrl", "alt", "super"]
+    value = lower(value).replace(" ", "")
+    if not value:
+        return ""
+    *held, key = (names.get(k, k) for k in value.split("+"))
+    if key in order or not re.fullmatch(r"[a-z0-9_]+", key) or not set(held) <= set(order) or not set(held) - {"shift"}:
+        return None
+    return "+".join([*(m for m in order if m in held), key])

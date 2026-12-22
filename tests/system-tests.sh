@@ -183,7 +183,7 @@ ok "kiosk pin_ok: the PIN typed is checked by the helper of root (right: in, wro
 rm -f /tmp/pin.msg /tmp/pin.plain $OTR_PIN
 ok "save-config.sh --print for the kiosk: valid or not and nothing else (no value, no hash of a secret); for root the hashes as before" '[ -z "$(asK $OTR/save-config.sh $(kf "TITLE=p\n") --print)" ] &&
   asK $OTR/save-config.sh $(kf "TITLE=p\n") --print && printf "TITLE=p\n" > "$T" && $OTR/save-config.sh "$T" --print | grep -q "^MGMT_PASSWORD=" &&
-  grep -q "OTR_HEALING_KIOSK=\"\$KIOSK\"" $OTR/save-config.sh'
+  printf "SHUTDOWN_SECS=abc\n" > $OTR_CONF && $OTR/save-config.sh "$T" --print --heal | grep -qx "SHUTDOWN_SECS=10" && [ -z "$(asK $OTR/save-config.sh $(kf "TITLE=p\n") --print --heal)" ]'
 rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE; : > $OTR_SITE; : > $OTR_CONF
 # a device with central settings: the kiosk changes nothing the folder sets, and none of the keys that decide who runs it
 printf 'BROKER=central.example.test\n' > $OTR_LIB/central-common.conf; printf 'BROKER=central.example.test\n' > $OTR_CONF
@@ -261,7 +261,7 @@ ok "schema: on/off and the anonymous data as the device reads them at run time (
 ok "schema: &fixed lists only keys of the settings, every key of the management folder and of who controls the device among them" '( F=$(sed -n "s/^&fixed //p" $SCH | tr " " "\n"); for k in $F; do { grep -q "^$k " $SCH ||
   cfg_keys | grep -qx $k || [[ $k == *_PASSWORD ]]; } ||
   { echo "not a key: $k"; exit 1; }; done; for k in MGMT_SHARE MGMT_PASSWORD CONFIG_SIGNED UPDATE_KEY SETTINGS_PIN_SHA256 SSH DEVICE_GROUP HOSTNAME; do echo "$F" | grep -qx $k ||
-  { echo "missing: $k"; exit 1; }; done; ! grep -q "^KSEC=\"" $OTR/save-config.sh )'
+  { echo "missing: $k"; exit 1; }; done )'
 ok "schema: without the file nothing is saved" '( mv $SCH $SCH.away; printf "TITLE=no-schema\n" > "$T"; o=$($OTR/save-config.sh "$T"); r=$?; mv $SCH.away $SCH; [ $r != 0 ] &&
   echo "$o" | grep -q "settings.schema missing" && [ "$(cfg TITLE)" != no-schema ] )'
 # docs/configuration.md: every key in a table, with the default of defaults.conf when the row is about one key

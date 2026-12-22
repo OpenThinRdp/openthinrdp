@@ -1,0 +1,34 @@
+"""Files read as text whatever their bytes are, and written whole or not at all."""
+import os
+import tempfile
+from pathlib import Path
+
+ENCODING = "utf-8"
+ERRORS = "surrogateescape"           # a byte that is not UTF-8 comes back out as it went in
+
+
+def to_bytes(text: str) -> bytes:
+    return text.encode(ENCODING, ERRORS)
+
+
+def read(path: Path) -> str | None:
+    """The text of a file, None when there is none to read."""
+    try:
+        return path.read_bytes().decode(ENCODING, ERRORS)
+    except OSError:
+        return None
+
+
+def write(path: Path, text: str, mode: int = 0o644) -> None:
+    """The file with the new text, on the disk before it takes the place of the old one. OSError: the old one is there."""
+    fd, new = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(to_bytes(text))
+            f.flush()
+            os.fchmod(f.fileno(), mode)
+            os.fsync(f.fileno())
+        os.replace(new, path)
+    except OSError:
+        os.unlink(new)
+        raise
