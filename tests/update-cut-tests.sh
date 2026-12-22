@@ -60,7 +60,7 @@ ok "the step through 0.4.4: 3 failures, then not downloaded again at every check
 rm -f $UC/bridge-fails /tmp/uc.bridge
 
 # keys and releases of this part
-export GNUPGHOME=$(mktemp -d)
+OLDGPG=${GNUPGHOME-}; export GNUPGHOME=$(mktemp -d)
 gpg -q --batch --passphrase '' --quick-gen-key "project <p@example.invalid>" ed25519 sign never
 gpg -q --armor --export p@example.invalid > $OTR/keys/openthinrdp-release.asc; rm -f $OTR/keys/openthinrdp-release-mldsa.pem
 uc_release(){ local v=$1 d=$2 s; s=$(mktemp -d); mkdir -p "$d"; rm -f "$d"/LATEST.txt* "$d"/*.tar.gz; printf '%s\n' "${3:-exit 0}" > $s/install.sh
@@ -166,4 +166,4 @@ ok "make-update: the project key without -q (no post-quantum signature) builds n
 
 cp /tmp/uc.ver $OTR/VERSION; cp /tmp/uc.conf $OTR_CONF; cp -a /tmp/uc.keys/. $OTR/keys/
 cp /tmp/uc.fw $OTR/firmware.sh; cp /tmp/uc.wl $OTR/wl-build.sh; mv /tmp/uc.central $OTR_LIB/central-common.conf 2>/dev/null
-uc_clean; rm -rf /tmp/cutpkg /tmp/cutbin /opt/cutprobe /tmp/mu2 /tmp/mu2-share /tmp/uc.*; unset GNUPGHOME; cfg_load
+uc_clean; rm -rf /tmp/cutpkg /tmp/cutbin /opt/cutprobe /tmp/mu2 /tmp/mu2-share /tmp/uc.*; if [ -n "$OLDGPG" ]; then export GNUPGHOME=$OLDGPG; else unset GNUPGHOME; fi; cfg_load
