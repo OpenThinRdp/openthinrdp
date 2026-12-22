@@ -154,9 +154,8 @@ lb binary
 # and checked: the installer's image without a single firmware file, the firmware layer with all of them
 [ -s binary/live/firmware.squashfs ] || { echo "ERROR: live/firmware.squashfs is missing from the ISO"; exit 1; }
 for g in install_start.cfg theme.cfg; do [ -f binary/boot/grub/$g ] || { echo "ERROR: binary/boot/grub/$g is missing: grub.cfg and config.cfg source it"; exit 1; }; done
-FIN=$(unsquashfs -l binary/live/filesystem.squashfs 2>/dev/null | sed 's|^squashfs-root/||' | LC_ALL=C sort | LC_ALL=C comm -12 - $FWL | head -3 || true)
-[ -z "$FIN" ] || { echo "ERROR: firmware files still in filesystem.squashfs: $FIN"; exit 1; }
-[ "$(unsquashfs -l binary/live/firmware.squashfs 2>/dev/null | grep -c .)" -ge "$(wc -l < $FWL)" ] || { echo "ERROR: firmware.squashfs lacks files"; exit 1; }
+. $B/image/lb/check-firmware-split.sh
+fw_split_check $FWL binary/live/filesystem.squashfs binary/live/firmware.squashfs
 # and the image is checked: outside /home no file may belong to a user account
 BAD=$(find chroot -xdev -uid +999 ! -path 'chroot/home/*' ! -path 'chroot/var/log/openthinrdp/*' 2>/dev/null | head -5)
 [ -z "$BAD" ] || { echo "ERROR: files of the image owned by a user account:"; echo "$BAD"; exit 1; }
