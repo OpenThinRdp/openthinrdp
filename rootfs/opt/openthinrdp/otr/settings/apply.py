@@ -17,18 +17,19 @@ def secret_mode() -> str:
     return shell.call(LIBRARIES, "secret_mode").stdout.decode().strip()
 
 
-def keep_secret(name: str, text: str) -> None:
-    with tempfile.NamedTemporaryFile("wb", delete=False) as f:          # root alone reads it; secret_store takes it away
-        f.write(files.to_bytes(text))
-    shell.call(LIBRARIES, 'secret_store "$1" "$2"', name, f.name)
+def keep_secret(name: str, text: str) -> bool:
+    with tempfile.TemporaryDirectory() as private:                      # root alone reads it; nothing stays, whatever happens
+        file = Path(private) / name
+        file.write_bytes(files.to_bytes(text))
+        return shell.call(LIBRARIES, 'secret_store "$1" "$2"', name, str(file)).returncode == 0
 
 
-def wifi(keys: dict[str, str]) -> None:
+def wifi(keys: dict[str, str]) -> bool:
     """The file of wpa_supplicant, with the keys typed now."""
     code = """declare -A WIFI_NEWKEY; main=""
 while IFS=' ' read -r n k; do if [ "$n" = 1 ]; then main=$k; else WIFI_NEWKEY[$n]=$k; fi; done
 wifi_conf_update "$main" """
-    shell.call(LIBRARIES, code, stdin="".join(f"{n.lstrip('_') or 1} {key}\n" for n, key in keys.items()))
+    return shell.call(LIBRARIES, code, stdin="".join(f"{n.lstrip('_') or 1} {key}\n" for n, key in keys.items())).returncode == 0
 
 
 def folder_login(user: str, password: str, domain: str) -> str:
@@ -40,16 +41,19 @@ def folder_login(user: str, password: str, domain: str) -> str:
     return f"username={user}\npassword={password}\n" + (f"domain={domain}\n" if domain else "")
 
 
-def secrets(check: Check) -> None:
+def secrets(check: Check) -> list[str]:
+    """The secrets that could not be written."""
+    kept = {}
     password = check.given.get("EAP_PASSWORD", "")
     if password and password != check.device.eap_password:
         (paths.ETC / "dot1x").mkdir(parents=True, exist_ok=True)
-        keep_secret("eap-password", password + "\n")
-    wifi(check.wifi_keys)
+        kept["eap-password"] = keep_secret("eap-password", password + "\n")
+    kept["wifi"] = wifi(check.wifi_keys)
     if user := check.values["MGMT_USER"]:
         login = folder_login(user, check.given.get("MGMT_PASSWORD") or check.device.folder_password, check.values["DOMAIN"])
         if login != check.device.folder_login:
-            keep_secret("smb.cred", login)
+            kept["smb.cred"] = keep_secret("smb.cred", login)
+    return [name for name, done in kept.items() if not done]
 
 
 def host_name(name: str, domain: str) -> None:
@@ -70,7 +74,7 @@ def host_name(name: str, domain: str) -> None:
 
 
 def everything(check: Check) -> list[str]:
-    """The programs that failed: the settings are saved all the same."""
-    secrets(check)
+    """The secrets and the programs that failed: the settings are saved all the same."""
+    failed = secrets(check)
     host_name(check.values["HOSTNAME"], check.values["DOMAIN"])
-    return [name for name, *args in PROGRAMS if subprocess.run([paths.HOME / name, *args], check=False).returncode]
+    return failed + [name for name, *args in PROGRAMS if subprocess.run([paths.HOME / name, *args], check=False).returncode]

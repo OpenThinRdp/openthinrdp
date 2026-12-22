@@ -60,8 +60,6 @@ otr_pin_isset(){ local f
 otr_pin_hash(){ local f
   for f in "$OTR_PIN" "$OTR_PIN_SITE"; do [ -e "$f" ] && { tr -d '\r\n ' < "$f"; return 0; }; done
   cfg SETTINGS_PIN_SHA256; }
-# what the device has when it sets no PIN of its own
-otr_pin_base(){ if [ -e "$OTR_PIN_SITE" ]; then tr -d '\r\n ' < "$OTR_PIN_SITE"; else cfg_base SETTINGS_PIN_SHA256; fi; }
 # otr_pin_write FILE VALUE: whole or not at all, root only
 otr_pin_write(){ local t; t=$(mktemp "$OTR_ETC/.pin.XXXXXX" 2>/dev/null) && chmod 600 "$t" && printf '%s' "$2" > "$t" && mv -f "$t" "$1" || { rm -f "$t"; return 1; }; }
 # A hash that came in a settings file (a site.conf of an update or of the site stick, a device file of before this version):
@@ -182,10 +180,6 @@ _cfg_get(){
 }
 # cfg_num KEY DEFAULT: a number, or DEFAULT when the value is missing or not a number
 cfg_num(){ local v; cfgv v "$1"; [[ $v =~ ^[0-9]{1,6}$ ]] && echo $((10#$v)) || echo "$2"; }
-# cfg_base KEY: what the device would have if it did not set the key itself (site file, then defaults). save-config.sh
-# stores a key only when its value differs from this one, so the device file holds the choices of this device and not a
-# copy of every default: a new site.conf still reaches the device for everything it did not change.
-cfg_base(){ kv "$1" "$OTR_SITE" "$OTR_DEFAULTS" | sed 's/^ *//; s/ *$//'; }
 # kv KEY FILE...: the value of the first KEY= line in the first FILE that has the key, every CR out (a file edited on
 # Windows); nothing, and 1, when none has it. KEY is a name (letters, digits, _), anything else is refused, never taken
 # as a pattern. For the files of KEY=value lines that are not the settings of the device (cfg reads those): an update's
@@ -200,10 +194,8 @@ ver_le(){ dpkg --compare-versions "$1" le "$2" 2>/dev/null; }
 web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }; }
 # the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the older words for it are
 # full. $1 instead of the setting when given. A word nobody knows (a near miss of "off") is off, the most private level, and
-# never full: nothing is sent because of a typing error (anon_known says it, save-config.sh refuses it)
+# never full: nothing is sent because of a typing error (save-config.sh refuses it)
 anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; ""|full|on|yes|1|true|all|completo|tutto|volledig) echo full ;; *) echo off ;; esac; }
-# anon_known VALUE: 0 when VALUE is a word anon_level knows (or empty: the setting as it is)
-anon_known(){ case "$(echo "$1" | tr "A-Z" "a-z")" in ""|off|no|0|false|disattivato|spento|uit|errors|errori|error|errors-only|fouten|full|on|yes|1|true|all|completo|tutto|volledig) return 0 ;; esac; return 1; }
 # the level the data are sent at now: the setting (or $1), but full while a feature in beta is on (the sign-in with a PIN, a
 # badge or a QR card), to help the project find what goes wrong with it (docs/privacy.md)
 anon_effective(){ case "$(cfg SIGNIN)" in ""|password) anon_level "$@" ;; *) echo full ;; esac; }

@@ -145,7 +145,7 @@ wifi_conf_update(){
   { echo "ctrl_interface=/run/wpa_supplicant"; c=$(cfg WIFI_COUNTRY); [ -n "$c" ] && echo "country=$c"; printf '%s' "$body"; } > "$t"
   if cmp -s "$t" "$(secret_path wifi.conf)"; then rm -f "$t"; return 0; fi
   mkdir -p /etc/wpa_supplicant
-  secret_store wifi.conf "$t"
+  secret_store wifi.conf "$t" || return 1
   wl=$(wifi_nics | head -1)
   [ -n "$wl" ] && wpa_cli -p /run/wpa_supplicant -i "$wl" reconfigure >/dev/null 2>&1
   return 0

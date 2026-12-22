@@ -1,5 +1,8 @@
 """The settings: values, kinds, the rules between them, what the kiosk may save."""
+import os
+import shutil
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from otr import conf, texts
@@ -184,6 +187,21 @@ class Apply(unittest.TestCase):
         self.assertEqual(apply.folder_login("AD\\u", "p", "other"), "username=u\npassword=p\ndomain=AD\n")
         self.assertEqual(apply.folder_login("u@ad.example", "p", ""), "username=u\npassword=p\ndomain=ad.example\n")
         self.assertEqual(apply.folder_login("u", "p", ""), "username=u\npassword=p\n")
+
+    @unittest.skipUnless(os.path.exists("/dev/full") and os.geteuid() == 0, "root on Linux")
+    def test_a_secret_not_written_is_told_and_the_old_one_stays(self) -> None:
+        old = Path("/etc/openthinrdp/smb.cred")
+        old.parent.mkdir(parents=True, exist_ok=True)
+        old.write_text("username=before\n", encoding="ascii")
+        blocked = Path(f"{old}.new")
+        blocked.mkdir()                                             # nothing can be written there, as with a full disk
+        (blocked / "smb.cred").mkdir()
+        try:
+            self.assertFalse(apply.keep_secret("smb.cred", "username=after\n"))
+            self.assertEqual(old.read_text(encoding="ascii"), "username=before\n")
+        finally:
+            shutil.rmtree(blocked, ignore_errors=True)
+            old.unlink()
 
 
 if __name__ == "__main__":

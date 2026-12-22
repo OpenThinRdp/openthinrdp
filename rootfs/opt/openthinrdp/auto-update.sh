@@ -121,8 +121,6 @@ get(){
     upd_http "$BASE/$1" "$2"
   fi
 }
-# vle A B: version A is not newer than B (lib/common.sh ver_le, the Debian rule)
-vle(){ ver_le "$1" "$2"; }
 if [ "$1" = check-notice ]; then . "$OTR/lib/notice.sh"; notice_check "${2:-}"; exit 0; fi
 # UPDATE_TO: latest, or the one version to have. Going back below the first version that knows this setting would
 # bring back an updater that ignores it and goes straight up again: refused.
@@ -154,8 +152,8 @@ newer_check(){
      && upd_index_fields "$d/LATEST.txt"; then
     since=$(kv security_since "$d/LATEST.txt"); [[ $since =~ ^[0-9A-Za-z._-]+$ ]] || since=""
     cur=$(cat "$OTR/VERSION" 2>/dev/null)
-    sec=no; [ -n "$since" ] && [ -n "$cur" ] && ! vle "$since" "$cur" && sec=yes
-    if [ -n "$cur" ] && ! vle "$UPD_V" "$cur" && { [ $sec = yes ] || [ "$(cfg UPDATE_IGNORE)" != "$UPD_V" ]; }; then
+    sec=no; [ -n "$since" ] && [ -n "$cur" ] && ! ver_le "$since" "$cur" && sec=yes
+    if [ -n "$cur" ] && ! ver_le "$UPD_V" "$cur" && { [ $sec = yes ] || [ "$(cfg UPDATE_IGNORE)" != "$UPD_V" ]; }; then
       printf 'version=%s\nsecurity_missing=%s\n' "$UPD_V" "$sec" > $NEWER.new; chmod 644 $NEWER.new
       cmp -s $NEWER.new $NEWER && rm -f $NEWER.new || mv -f $NEWER.new $NEWER
       rm -rf "$d"; return 0
@@ -206,7 +204,7 @@ fetch_index(){
     rm -f $W/LATEST.beta; get "$IDX" $W/LATEST.beta; rb=$?
     VS=$(kv version $W/LATEST.txt)
     VB=$(kv version $W/LATEST.beta)
-    if [ $rb = 0 ] && [ -n "$VB" ] && { [ $rc != 0 ] || [ -z "$VS" ] || ! vle "$VB" "$VS"; }; then
+    if [ $rb = 0 ] && [ -n "$VB" ] && { [ $rc != 0 ] || [ -z "$VS" ] || ! ver_le "$VB" "$VS"; }; then
       mv -f $W/LATEST.beta $W/LATEST.txt; rc=0; SRC_BETA=1
     else BASE=$B0; rm -f $W/LATEST.beta; [ $rc = 3 ] && [ $rb = 1 ] && rc=1; fi
   fi
@@ -244,7 +242,7 @@ decide_install(){
   CUR=$(cat "$OTR/VERSION" 2>/dev/null)
   [ "$V" = "$CUR" ] && { finish "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))$(missing_note)"; }
   DOWN=""
-  if [ -n "$CUR" ] && vle "$V" "$CUR"; then
+  if [ -n "$CUR" ] && ver_le "$V" "$CUR"; then
     # older than the installed one: only when asked for by UPDATE_TO
     [ "$TO" = latest ] && { finish "up to date: $CUR ($SRC has $V, older: ignored)"; }
     DOWN=downgrade
@@ -288,8 +286,8 @@ decide_install(){
   # (written by the manager after its second confirmation, in common.conf or in the file of a group) at that major
   # version or later.
   MAJ=$(kv major $W/LATEST.txt); [[ $MAJ =~ ^[0-9A-Za-z._-]+$ ]] || MAJ=""
-  CROSS=""; [ -n "$MAJ" ] && [ -z "$DOWN" ] && ! vle "$MAJ" "$CUR" && vle "$MAJ" "$V" && CROSS=$MAJ
-  if [ -n "$CROSS" ] && [ -s "$OTR_LIB/central-common.conf" ] && ! { [ -n "$(cfg UPDATE_MAJOR)" ] && vle "$CROSS" "$(cfg UPDATE_MAJOR)"; }; then
+  CROSS=""; [ -n "$MAJ" ] && [ -z "$DOWN" ] && ! ver_le "$MAJ" "$CUR" && ver_le "$MAJ" "$V" && CROSS=$MAJ
+  if [ -n "$CROSS" ] && [ -s "$OTR_LIB/central-common.conf" ] && ! { [ -n "$(cfg UPDATE_MAJOR)" ] && ver_le "$CROSS" "$(cfg UPDATE_MAJOR)"; }; then
     finish "found $V ($SRC): major update ($CROSS), installed once it is released from the manager"
   fi
   # UPDATE_HOURS = the hours an update may install in (02-05, also across midnight: 22-06), managed devices only; the
