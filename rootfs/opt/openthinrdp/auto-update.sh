@@ -271,10 +271,10 @@ decide_install(){
   SZ=51200; [ "$SRC" = share ] && SZ=$(( $(stat -c %s "$D/$F" 2>/dev/null || echo 52428800) / 1024 ))
   [ -f "$W/$F" ] && SZ=$(( $(stat -c %s "$W/$F") / 1024 ))
   # already here and whole (downloaded while waiting for the choice on the device): not again
-  if [ ! -f "$W/$F" ] || [ "$(sha256sum < "$W/$F" | cut -c1-64)" != "$H" ]; then
+  if ! upd_hash_ok "$W/$F" "$H"; then
     room $(( SZ * 3 )) || exit 0
     get "$F" "$W/$F.part" || { rm -f "$W/$F.part"; finish "ERROR $V: download of $F failed ($SRC)"; }
-    if [ "$(sha256sum < "$W/$F.part" | cut -c1-64)" != "$H" ]; then
+    if ! upd_hash_ok "$W/$F.part" "$H"; then
       rm -f "$W/$F.part"; finish "ERROR $V: package hash differs from LATEST.txt (incomplete copy?)"; fi
     mv -f "$W/$F.part" "$W/$F"
   fi
@@ -307,8 +307,7 @@ decide_install(){
 start_install(){
   # unpacked only now, to be installed: a package that waits (for its hours, for a major update to be released, for the
   # answer on the device) is not unpacked again at every check, every 5 minutes, on a disk that is often a small flash
-  rm -rf "$W/pkg-$V"; mkdir -p "$W/pkg-$V"
-  tar -xzf "$W/$F" -C "$W/pkg-$V" || { rm -rf "$W/pkg-$V"; finish "ERROR $V: package cannot be extracted"; }
+  upd_unpack "$W/$F" "$W/pkg-$V" || finish "ERROR $V: package cannot be extracted"
   rm -f /run/openthinrdp-update-now
   # the status before the start: the install, already running once systemd-run returns, writes its own after it
   if [ -n "$DOWN" ]; then echo "found $V ($SRC$PIN): going back from $CUR, install started" > $ST

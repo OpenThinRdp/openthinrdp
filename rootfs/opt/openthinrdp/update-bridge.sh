@@ -40,17 +40,16 @@ upd_verify_index get LATEST.txt github "$W" KEYS PQKEYS; r=$?
 F=$UPD_F; H=$UPD_H
 # the package must fit three times over (download, unpacked copy, what it installs), as in auto-update.sh
 disk_room $(( 51200 * 3 )) || fail "$(disk_short $(( 51200 * 3 )))"
-hash_ok(){ [ -f "$W/$F" ] && [ "$(sha256sum < "$W/$F" | cut -c1-64)" = "$H" ]; }
 # (kept from a try that had no time left to install it: not downloaded again)
-if ! hash_ok; then
+if ! upd_hash_ok "$W/$F" "$H"; then
   get "$F" || fail "download of $F failed"
-  hash_ok || fail "the hash of $F differs from LATEST.txt"
+  upd_hash_ok "$W/$F" "$H" || fail "the hash of $F differs from LATEST.txt"
 fi
 # The updater that runs this gives the whole of it 30 minutes (auto-update.sh): an install cut by that limit would be
 # half done. After a slow download the package stays, and the next try installs it with all the time.
 left=$(( 1750 - SECONDS ))
 [ $left -ge ${OTR_BRIDGE_MIN:-900} ] || { echo "ERROR: the download took too long, $F is kept: installed at the next try"; exit 1; }
-mkdir "$W/pkg"; tar -xzf "$W/$F" -C "$W/pkg" || fail "$F cannot be unpacked"
+upd_unpack "$W/$F" "$W/pkg" || fail "$F cannot be unpacked"
 # the package of that release installs with its own code: cut off (power), it is run again at the next start
 resume_arm "$W/pkg" "$HERE/../.." || fail "cannot prepare the install (disk full?)"
 ( cd "$W/pkg" && OTR_BRIDGE_DEPTH=1 timeout $left bash ./install.sh ); rc=$?

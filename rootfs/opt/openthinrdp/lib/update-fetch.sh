@@ -48,3 +48,9 @@ upd_pq_key(){ if pq_key_ok "$1"; then echo "$1"; else echo "$2"; fi; }
 # not what an index holds (names of letters, digits and . _ -, a .tar.gz package, 64 hex digits of SHA-256)
 upd_index_fields(){ UPD_V=$(kv version "$1"); UPD_F=$(kv file "$1"); UPD_H=$(sed -n 's/^sha256=//p' "$1" | tr -d '\r' | head -1)
   [[ $UPD_V =~ ^[0-9A-Za-z._-]+$ ]] && [[ $UPD_F =~ ^[0-9A-Za-z._-]+\.tar\.gz$ ]] && [[ $UPD_H =~ ^[0-9a-f]{64}$ ]]; }
+# upd_hash_ok FILE HASH: FILE is there and is the one the signed index names
+upd_hash_ok(){ [ -f "$1" ] && [ "$(sha256sum < "$1" | cut -c1-64)" = "$2" ]; }
+# upd_unpack PACKAGE DIR: the package unpacked, DIR there only when it is whole and on the disk. The mark of an update that
+# failed may name DIR still, and the next start runs what is in it (update-resume.sh): a cut while it is unpacked again
+# must leave no half package there, only none
+upd_unpack(){ rm -rf "$2" "$2.new"; mkdir -p "$2.new" && tar -xzf "$1" -C "$2.new" && sync && mv -T "$2.new" "$2" || { rm -rf "$2" "$2.new"; return 1; }; }
