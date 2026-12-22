@@ -1,19 +1,14 @@
 # The installation from the ISO: the partitions of the preseed, the end of the installation (install-finish.sh)
 # and the settings of the live stick brought onto the disk (persist.sh import). Sourced by run-tests.sh (ok, $OTR).
 IT=$(mktemp -d); chmod 755 $IT; mkdir -p $IT/repo $IT/build
-# the preseed and the two scripts it runs from the medium (install-early.sh, install-late.sh), as one text to read
-PS=$(mktemp); cat /src/image/lb/preseed.cfg.in /src/image/lb/install-early.sh /src/image/lb/install-late.sh > $PS
-ok "preseed: the early and the late command are the scripts on the medium, copied there by the build, and they are valid sh" 'grep -qx "d-i partman/early_command string sh /cdrom/install/install-early.sh" /src/image/lb/preseed.cfg.in && grep -qx "d-i preseed/late_command string sh /cdrom/install/install-late.sh" /src/image/lb/preseed.cfg.in &&
-  grep -q "cp \$B/image/lb/install-early.sh \$B/image/lb/install-late.sh config/includes.binary/install/" /src/image/lb/inside.sh && sh -n /src/image/lb/install-early.sh && sh -n /src/image/lb/install-late.sh'
-
+# the preseed (the scripts it runs from the medium: installer-tests.sh runs them)
+PS=/src/image/lb/preseed.cfg.in
 # --- the preseed
-ok "preseed: a recipe of our own, UEFI 300 MB EFI and the root, BIOS 1 MB of GRUB and a bootable root; no swap partition, no question for it" 'grep -q "expert_recipe .otr :: 300 300 300 free .primary{ } .iflabel{ msdos gpt } .reusemethod{ } method{ efi }" $PS &&
-  grep -q "expert_recipe .otr :: 1 1 1 free .iflabel{ gpt } .reusemethod{ } method{ biosgrub } . 1800 2000 -1 ext4 .bootable{ }" $PS && ! grep -q "linux-swap\|method{ swap }" $PS &&
+ok "preseed: the early and the late command are the scripts on the medium; no swap partition, no question for it, one recipe" 'grep -qx "d-i partman/early_command string sh /cdrom/install/install-early.sh" $PS && grep -qx "d-i preseed/late_command string sh /cdrom/install/install-late.sh" $PS &&
   grep -qx "d-i partman-basicfilesystems/no_swap boolean false" $PS && ! grep -q "choose_recipe" $PS'
 ok "preseed: no firmware copied by the installer, no password hash in the file, every line with its owner" 'grep -qx "d-i hw-detect/firmware-lookup string never" $PS &&
   grep -qx "d-i passwd/user-password-crypted password !" $PS && ! grep -q "@ADMIN_HASH@\|ADMIN_HASH" $PS /src/image/lb/inside.sh && ! grep -qE "^[a-z-]+/[a-z]" $PS'
-ok "preseed: the end of the installation is install-finish.sh, given the stick and the firmware squashfs" 'grep -q "in-target /opt/openthinrdp/install-finish.sh \"\$CD\" \"\$FW\"" $PS &&
-  grep -q "\$2 == \"/cdrom\"" $PS && [ -x /src/rootfs/opt/openthinrdp/install-finish.sh ]'
+ok "install-finish.sh is executable in the image" '[ -x /src/rootfs/opt/openthinrdp/install-finish.sh ]'
 ok "image: zstd for the initramfs and zram instead of a swap partition, on every architecture; xinit no more" 'pkg_list amd64 $PL | grep -qx zstd && pkg_list arm64 $PL | grep -qx zstd &&
   pkg_list amd64 $PL | grep -qx systemd-zram-generator && ! pkg_list amd64 $PL | grep -qx xinit && pkg_list amd64 $PL | grep -qx xauth &&
   grep -qx "zram-size = min(ram / 2, 4096)" /src/rootfs/etc/systemd/zram-generator.conf && grep -qx "compression-algorithm = zstd" /src/rootfs/etc/systemd/zram-generator.conf'
@@ -52,21 +47,6 @@ ok "install-finish: never what apt would take along (a package needing a live on
 ok "install-finish: without Windows the boot menu hidden, no time to wait; boot.sh then has nothing left to do" 'grep -qx "GRUB_TIMEOUT=0" $IT/grub && grep -qx "GRUB_TIMEOUT_STYLE=hidden" $IT/grub &&
   ! grep -q "^GRUB_DISABLE_OS_PROBER=false" $IT/grub && [ ! -f $OTR_LIB/.grub-dualboot ] && ( . $OTR/lib/common.sh; PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir grub_setup ) &&
   [ $(wc -l < $IT/update-grub.ran) = 1 ] && grep -q "^  grub_setup$" $OTR/boot.sh && ! grep -q "GRUB_TIMEOUT" $OTR/boot.sh'
-ok "preseed: with a BIOS grub-pc goes in first, then install-finish.sh (its update-grub finds the boot loader in place)" 'b=$(grep -n "apt-install grub-pc" $PS | cut -d: -f1); f=$(grep -n "in-target /opt/openthinrdp/install-finish.sh" $PS | cut -d: -f1); [ -n "$b" ] &&
-  [ -n "$f" ] && [ "$b" -lt "$f" ]'
-# BIOS, "install alongside Windows": partman-auto/disk is empty; grub-pc goes to the disk chosen in the early command
-# (grub-installer/bootdev), never to "the first disk" of list-devices (it can be the installation stick); none chosen:
-# nothing is written and the late command fails. A failing step (grub-install, update-grub) fails it too.
-LC=$(sed -n '1,/^CD=/p' /src/image/lb/install-late.sh | sed '$d; s|! -d /sys/firmware/efi|1 = 1|')
-lcrun(){ ( b=$(mktemp -d); printf '#!/bin/sh\ncase "$1" in grub-installer/bootdev) echo "$BD" ;; esac\n' > $b/debconf-get
-    printf '#!/bin/sh\necho "$*" >> %s/calls\ncase "$*" in *"$FAILON"*) [ -n "$FAILON" ] && exit 1 ;; esac\nexit 0\n' $b > $b/in-target; cp $b/in-target $b/apt-install; cp $b/in-target $b/logger
-    printf '#!/bin/sh\necho "list-devices used" >> %s/calls\necho /dev/sdb\n' $b > $b/list-devices
-    chmod +x $b/*; mkdir -p /target/tmp; PATH=$b:$PATH; ( eval "$LC" ) 2>/dev/null; echo "rc=$?"; cat $b/calls 2>/dev/null; rm -rf $b ); }
-ok "preseed: BIOS late_command uses the disk of the early command, never the first disk of list-devices; no disk or a failed step fails it" '[ -n "$LC" ] && ! grep -q "list-devices disk | head" $PS &&
-  o=$(BD=/dev/sda FAILON="" lcrun) && echo "$o" | grep -q "^rc=0" && echo "$o" | grep -q "grub-install --target=i386-pc /dev/sda" && ! echo "$o" | grep -q "list-devices used" && ! echo "$o" | grep -q /dev/sdb &&
-  o=$(BD="" FAILON="" lcrun) && echo "$o" | grep -q "^rc=1" && ! echo "$o" | grep -q "grub-install" && echo "$o" | grep -q "grub-pc not installed" &&
-  o=$(BD=/dev/sda FAILON="grub-install" lcrun) && echo "$o" | grep -q "^rc=1" && echo "$o" | grep -q "the boot loader was not installed on /dev/sda" && ! echo "$o" | grep -q "update-grub" &&
-  o=$(BD=/dev/sda FAILON="update-grub" lcrun) && echo "$o" | grep -q "^rc=1"'
 # a live package whose removal records the initramfs setting of that moment; update-initramfs records its calls
 dpkg --purge otr-needs-live-config live-config >/dev/null 2>&1
 itpkg live-tools; printf '#!/bin/sh\nsed -n "s/^update_initramfs=//p" %s/ir.conf >> %s/ir.during\n' $IT $IT > $IT/build/live-tools/DEBIAN/postrm
