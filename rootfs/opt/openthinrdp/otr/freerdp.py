@@ -4,7 +4,7 @@ import os
 import signal
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext, suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import conf, connect, paths, texts
@@ -38,6 +38,7 @@ class Desk:
     apart: bool = True                          # each monitor shows its own picture (else X started them as a clone)
     h264: bool = False                          # the video engine of the processor encodes H.264 (video_engine)
     tcp_only: bool = False                      # UDP broke down since the device started
+    badges: asyncio.Queue[str] = field(default_factory=asyncio.Queue)          # badges read while it runs
     window: Callable[[], AbstractContextManager[None]] = nullcontext      # what the kiosk does beside the open session
 
 

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, connect, paths, redirect, shell, uevents
+from otr import client, conf, connect, paths, redirect, shell, uevents, x11
 from otr.freerdp import Desk
 from otr.session import watch
 from otr.session.person import Button
@@ -122,6 +122,8 @@ class Device(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder)
+        self.idle = 0.0
+        self.badges: asyncio.Queue[str] = asyncio.Queue()
         for name in ("run", "bin", "sys", "dev", "etc"):
             (self.folder / name).mkdir()
         self.run_folder = self.folder / "run"
@@ -135,6 +137,7 @@ class Device(unittest.TestCase):
         for owner, name, value in ((paths, "EVENTS", self.folder / "events"), (paths, "STATE", self.folder), (paths, "ETC", self.folder / "etc"),
                                    (redirect, "SYS", self.folder / "sys"), (redirect, "DEV", self.folder / "dev"), (uevents, "Changes", Uevents),
                                    (shell, "call", mock.Mock()),
+                                   (x11, "idle", lambda: self.idle),
                                    (watch, "HELD", self.folder / "held"), (client, "ask", self.otrd)):
             self.patch(owner, name, value)
         for owner, name, result in ((connect, "network", ""), (connect, "own_ip", "192.0.2.9"), (connect, "addresses", ["192.0.2.1"]),
@@ -169,4 +172,4 @@ class Device(unittest.TestCase):
         return int((self.folder / "runs").read_text()) if (self.folder / "runs").is_file() else 0
 
     def desk(self, **more: Any) -> Desk:
-        return Desk(Texts(), self.run_folder, **more)          # type: ignore[arg-type]
+        return Desk(Texts(), self.run_folder, badges=self.badges, **more)          # type: ignore[arg-type]

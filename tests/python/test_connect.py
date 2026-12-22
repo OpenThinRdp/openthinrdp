@@ -14,7 +14,7 @@ class Ways(Device):
 
     def test_the_computers_to_choose_from(self) -> None:
         cases = (({"SETUP": "workgroup", "BROKER": "a", "CONNECTIONS": "b a"}, ["a", "b"]),
-                 ({"SETUP": "workgroup", "BROKER": "a"}, []), ({"SETUP": "rds", "BROKER": "a", "CONNECTIONS": "b"}, []))
+                 ({"SETUP": "workgroup", "BROKER": "a"}, []), ({"SETUP": "domain", "BROKER": "a", "CONNECTIONS": "b"}, []))
         for settings, hosts in cases:
             with self.subTest(settings):
                 self.settings(**settings)

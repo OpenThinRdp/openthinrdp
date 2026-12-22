@@ -2,16 +2,15 @@
 the first that has something to say ends the run, with who ended it (after.Hand). None = FreeRDP ended by itself."""
 import asyncio
 import functools
-import os
 import time
 from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
 
-from .. import client as otrd
-from .. import conf, connect, redirect, shell, uevents
+from .. import client, conf, redirect, shell, uevents, x11
 from ..events import event
 from ..freerdp import Client, Desk, Who
+from ..tasks import first
 from .after import Hand
 from .person import Busy, Person
 from .progress import Stage, Traffic
@@ -25,31 +24,10 @@ HELD = Path("/run/openthinrdp-usb-held")        # written by usb-hold.sh
 Watch = Coroutine[Any, Any, Hand | None]
 
 
-async def as_root(operation: str, **fields: object) -> otrd.Answer:
-    """What only root may do; a refusal is an event, never the end of the session."""
-    try:
-        return await asyncio.to_thread(otrd.ask, operation, **fields)
-    except otrd.Refused as e:
-        event(str(e))
-        return otrd.Answer(code=1)
-
-
 async def release_usb() -> None:
     """A release still pending must not hit the next connection."""
     if HELD.is_file() and HELD.stat().st_size:
-        await as_root("usb.release")
-
-
-async def first(*watchers: Watch) -> Hand | None:
-    """What the first one that ends says; the others are stopped."""
-    tasks = [asyncio.ensure_future(w) for w in watchers]
-    try:
-        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        return next(t for t in tasks if t in done).result()
-    finally:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await client.request("usb.release")
 
 
 async def pressed(busy: Busy, seconds: float) -> bool:
@@ -141,7 +119,7 @@ async def _silent(freerdp: Client, who: Who) -> Hand:
     await asyncio.to_thread(shell.call, "common", 'OTR_NO_DIAG=1 hang_report "$1"', str(freerdp.process.pid))
     event(f"watchdog: FreeRDP of {who.user} said nothing for {SILENT} s, killed (session-hang.log)")
     # the whole diagnostics a few seconds later, FreeRDP gone and its log complete
-    loop.call_later(5, lambda: asyncio.ensure_future(as_root("diagnostics.collect", why="watchdog")))
+    loop.call_later(5, lambda: asyncio.ensure_future(client.request("diagnostics.collect", why="watchdog")))
     return Hand.AGAIN
 
 
@@ -177,17 +155,11 @@ async def _leave(who: Who, desk: Desk, settings: conf.Layers) -> Hand:
     """Signed in with a PIN or a badge: a badge shown (it signs in next), or nobody at keyboard and mouse for SIGNIN_LOCK minutes."""
     if not who.kind:
         await asyncio.Event().wait()
-    tap = desk.run / "badge.tap"
     lock = settings.get("SIGNIN_LOCK")
-    idle_most = int(lock) * 60000 if lock.isdigit() and len(lock) <= 3 else 0
-    seconds = 0
+    idle_most = int(lock) * 60 if lock.isdigit() and len(lock) <= 3 else 0
     while True:
         await asyncio.sleep(1)
-        seconds += 1
-        if tap.is_file() and tap.stat().st_size:
-            os.replace(tap, desk.run / "badge.next")
+        if not desk.badges.empty():         # it stays there for the sign-in screen
             return Hand.BADGE
-        if idle_most and seconds % 5 == 0:
-            idle = (await connect.output("xprintidle")).strip()
-            if idle.isdigit() and int(idle) >= idle_most:
-                return Hand.AWAY
+        if idle_most and x11.idle() >= idle_most:
+            return Hand.AWAY
