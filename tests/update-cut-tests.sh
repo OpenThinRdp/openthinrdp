@@ -65,6 +65,16 @@ cut_pkg; mkdir -p $CP/debs; debmk otr-cutdeb 1.0 all $CP/debs/otr-cutdeb_1.0_all
 ok "update that fails before any file is replaced: nothing to finish at the next start" '[ $r = 1 ] && [ ! -e $UC/unfinished ] && grep -q "^old 1" /opt/cutprobe/f1'
 cut_pkg; cut_run CUT_MV=/opt/cutprobe/f3; echo 5 > $UC/unfinished.tries; resume
 ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] && grep -q "left to the updater" $OTR_EVENTS && ! grep -q reboot /tmp/uc.systemctl'
+# ui.py and screens/: cut while screens/ is copied or at ui.py, the old ui.py (one file, no folder) stays until every
+# module of the new one is in place
+cp -a $OTR/ui.py $OTR/screens /tmp/
+ui_pkg(){ cut_pkg; cp /tmp/ui.py $CP/rootfs/opt/openthinrdp/; cp -r /tmp/screens $CP/rootfs/opt/openthinrdp/; rm -rf $CP/rootfs/opt/openthinrdp/screens/__pycache__ $OTR/screens; echo 'old ui' > $OTR/ui.py; }
+ui_pkg; cut_run "CUT_MV=*/openthinrdp/screens/wifi.py"; r=$?
+ok "update cut while screens/ is copied: ui.py is still the old one" '[ $r != 0 ] && [ "$(cat $OTR/ui.py)" = "old ui" ]'
+ui_pkg; cut_run "CUT_MV=*/openthinrdp/ui.py"; r=$?
+ok "update cut at ui.py: every module of screens/ is in place, ui.py still the old one; the next start puts the new one" '[ $r != 0 ] && [ "$(cat $OTR/ui.py)" = "old ui" ] &&
+  diff -r $CP/rootfs/opt/openthinrdp/screens $OTR/screens && resume && cmp $CP/rootfs/opt/openthinrdp/ui.py $OTR/ui.py || { cat /tmp/uc.out; false; }'
+cp /tmp/ui.py $OTR/ui.py; rm -rf $OTR/screens /tmp/ui.py; mv /tmp/screens $OTR/
 # the step through 0.4.4: a step that fails is tried 3 times, then once a day
 cut_pkg; printf '#!/bin/bash\necho x >> /tmp/uc.bridge\nexit 1\n' > $CP/rootfs/opt/openthinrdp/update-bridge.sh; echo 0.3.0 > $OTR/VERSION; rm -f /tmp/uc.bridge $UC/bridge-fails
 for i in 1 2 3 4 5; do cut_run; done; n3=$(wc -l < /tmp/uc.bridge); touch -d "-2 days" $UC/bridge-fails; cut_run; cut_run

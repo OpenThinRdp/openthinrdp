@@ -342,15 +342,12 @@ ok "background: when X cannot make the image it ends with 3 (no crash on a NULL 
 timeout 10 python3 $OTR/ui.py mesage --heading=x >/dev/null 2>$PD/mode.err; r=$?
 ok "ui.py: a mode that does not exist (misspelled) ends with 2, it does not fall through to the sign-in card" '[ $r = 2 ] && grep -q "unknown mode mesage" $PD/mode.err'
 cat > $PD/uifn.py <<'PY'
-import ast, math, os, subprocess, sys, tempfile, threading, time
+import os, subprocess, sys, time
 OTR, PD = sys.argv[1], sys.argv[2]
-tree = ast.parse(open(OTR + '/ui.py').read())
-want = {'timeout_seconds', 'wifi_forget', 'wifi_connect', 'wifi_password_ok', 'wifi_forget_key', 'update_running', 'update_progress'}
-consts = {'WIFI_DEADLINE', 'PROGRESS_FILE'}
-body = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name in want) or
-        (isinstance(n, ast.Assign) and any(getattr(t, 'id', None) in consts for t in n.targets))]
-ns = {'math': math, 'os': os, 'select': __import__('select'), 'subprocess': subprocess, 'sys': sys, 'threading': threading, 'time': time}
-exec(compile(ast.Module(body, []), 'ui.py', 'exec'), ns)
+sys.path.insert(0, OTR); sys.dont_write_bytecode = True
+import gi; gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0')
+from screens import options, progress, wifi_sh
+ns = {n: getattr(m, n) for m in (options, progress, wifi_sh) for n in dir(m)}
 res = []
 def check(name, cond): res.append(('OK ' if cond else 'BAD ') + name)
 t = ns['timeout_seconds']
@@ -369,13 +366,13 @@ r = ns['wifi_connect'](script('c1.sh', 'read a; read b; read c; echo "step stop"
 check('connect-ok', r == 'result ok 1.2.3.4' and steps == ['stop'])
 check('connect-ends-without-reading', ns['wifi_connect'](script('c2.sh', 'echo "result wrongkey"\n'), 'Net', 'password1', '', lambda s: None) == 'result wrongkey')
 # a wifi.sh that prints a step and then neither prints nor ends: stopped at the deadline, the answer is the timeout
-ns['WIFI_DEADLINE'] = 1; t0 = time.time()
+wifi_sh.WIFI_DEADLINE = 1; t0 = time.time()
 r = ns['wifi_connect'](script('c3.sh', 'read a; read b; read c; echo "step stop"; sleep 60\n'), 'Net', 'password1', '', steps.append)
 check('connect-deadline', r == 'result timeout' and time.time() - t0 < 15)
 # the update test: a process with that command line counts, one that only mentions it does not
 subprocess.Popen(['bash', '-c', 'exec -a "/bin/bash /opt/openthinrdp/auto-update.sh install" sleep 30'])
 subprocess.Popen(['sleep', '30', '/opt/openthinrdp/auto-update.sh install'])
-time.sleep(1); ns['PROGRESS_FILE'] = PD + '/none'
+time.sleep(1); progress.PROGRESS_FILE = PD + '/none'
 check('update-running-real', ns['update_running']() is True)
 subprocess.run(['pkill', '-f', '^/bin/bash /opt/openthinrdp/auto-update.sh install'])
 time.sleep(1)
@@ -435,7 +432,7 @@ alive=1; kill -0 $LP 2>/dev/null || alive=0; kill $LP 2>/dev/null; wait $LP 2>/d
 rmdir /run/openthinrdp/kiosk/kiosk.host.new
 ok "ui.py login: if the choice of the computer cannot be saved the screen stays and the error goes to stderr (no 10)" '[ $alive = 1 ] && [ ! -s $PD/l6.out ] && grep -q "cannot save the choice of the computer" $PD/l6.err || { echo "alive=$alive"; cat $PD/l6.out $PD/l6.err; false; }'
 kill $PXU 2>/dev/null; wait $PXU 2>/dev/null; unset DISPLAY
-ok "ui.py: the date uses fixed English names for English and for languages without names, not the system locale" 'grep -q "lang = A.lang if A.lang in DAYS else .en." $OTR/ui.py && ! grep -q "strftime(.%A" $OTR/ui.py'
+ok "ui.py: the date uses fixed English names for English and for languages without names, not the system locale" 'grep -q "lang = lang if lang in DAYS else .en." $OTR/screens/clock.py && grep -q "today(A.lang)" $OTR/screens/login_corners.py && ! grep -rq "strftime(.%A" $OTR/ui.py $OTR/screens/'
 # rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the waiting is
 # tested against a serial.log written here): the marker found ends it with 0, no marker in the time given is 1, a missing log too
 RQ=$(mktemp -d); printf 'kernel messages\nDebian GNU/Linux 13 openthinrdp ttyAMA0\n\nopenthinrdp login: ' > $RQ/serial.log

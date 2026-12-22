@@ -220,7 +220,7 @@ ok "kiosk: during a session the badge and the minutes without input are looked a
 ok "kiosk: a badge shown during the session ends it here and signs in next; nobody at the device for SIGNIN_LOCK minutes ends it too" 'grep -qx left /tmp/lv.badge && grep -qx stays /tmp/lv.early &&
   grep -qx left /tmp/lv.idle && grep -qx "idle 10" /tmp/lv.why && [ "$(grep -c "kill -TERM 4242" /tmp/lv.kill)" = 2 ]'
 # (what the badge and the PIN do on the sign-in screen and at the reader: run in pyprograms-tests.sh)
-ok "badge reader and sign-in screen: Python that compiles" 'python3 -m py_compile $OTR/lib/badge.py && python3 -m py_compile $OTR/ui.py'
+ok "badge reader and sign-in screen: Python that compiles" 'python3 -m py_compile $OTR/lib/badge.py && python3 -m py_compile $OTR/ui.py $OTR/screens/*.py'
 # the user the kiosk asks signin-key.sh for: the station's, the one typed with a PIN, nobody with a badge on a personal desktop
 SUB=$(sed -n '/^    if \[ "\$SIGNIN_FIXED" = 1 \]; then cfgv U DEFAULT_USER$/,/^    elif/p' $KSH)
 subu(){ ( SIGNIN_UI=$1 SIGNIN_FIXED=$2 U=typed; cfgv(){ printf -v "$1" '%s' STATION; }; eval "$SUB"; echo "$U" ); }
@@ -233,7 +233,7 @@ pwcase(){ ( SIGNIN_UI=$1; SIGNIN_FIXED=1; PWASK=$3; L_SPIN_INSTEAD=back; L_SPASS
 ok "sign-in screen: SIGNIN_PASSWORD offers the Windows password for one sign-in (said in the access log) and back; off, only the PIN or the badge" '[ "$(echo "$PWB" | wc -l)" -ge 6 ] &&
   [ "$(pwcase pin off 1)" = "pin|1||0" ] && [ "$(pwcase badge on 0)" = "badge|1|pw|0" ] && [ "$(pwcase pin on 1)" = "|0|back|1" ] && [ "$(pwcase "" on 1)" = "|1||1" ] &&
   grep -qF "3|4|5|6|7|8|9|10|11|143" $KSH && grep -qx "    PWASK=\$((1 - PWASK))" $KSH && grep -qF "ev \"sign-in with a PIN or a badge: the Windows password asked instead" $KSH &&
-  grep -A3 "^  U=\${OUT%%|\*}" $KSH | grep -qx "  PWASK=0" && grep -qF "leave(11, " $OTR/ui.py && grep -qx "SIGNIN_PASSWORD=off" $OTR/defaults.conf'
+  grep -A3 "^  U=\${OUT%%|\*}" $KSH | grep -qx "  PWASK=0" && grep -qF "leave(11, " $OTR/screens/login.py && grep -qx "SIGNIN_PASSWORD=off" $OTR/defaults.conf'
 ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qF "\"\$IMG\" bash /inside-krb5.sh" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh &&
   grep -qx "FREERDP_OPTIONAL=\"openthinrdp-krb5 tpm2-openssl\"" /src/image/common.sh && grep -q "freerdp_copy /out/freerdp" /src/image/lb/inside.sh && grep -qx "tpm2-tools" /src/image/lb/packages.list &&
   grep -q "case TPM2_RH_ENDORSEMENT:" /src/image/freerdp/tpm2-openssl-endorsement-parent.patch'

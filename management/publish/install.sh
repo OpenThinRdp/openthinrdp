@@ -141,11 +141,12 @@ prog 75
 # A copy that fails (disk full, read-only filesystem) ends the package with an error before VERSION is written: the updater
 # then does not record the release as installed and tries again at the next check (the copy is safe to repeat).
 must(){ "$@" || { log "ERROR: $* failed, the update is not installed (the next check tries again)"; exit 1; }; }
-copy_tree(){ local f
+copy_tree(){ local f UI=opt/openthinrdp/ui.py
   while IFS= read -r -d '' f; do f=${f#.}; mkdir -p "/${f#/}" && chmod 755 "/${f#/}" || return 1; done < <(cd rootfs && find . -type d -print0)
   while IFS= read -r -d '' f; do f=${f#./}
     cp -a --no-preserve=ownership "rootfs/$f" "/$f.otr-new" && mv -fT "/$f.otr-new" "/$f" || { rm -f "/$f.otr-new"; return 1; }
-  done < <(cd rootfs && find . ! -type d -print0); }
+  # ui.py last, after all of screens/ is on the disk: cut anywhere, the old ui.py (one file) or the new one finds its screens
+  done < <(cd rootfs && find . ! -type d ! -path ./$UI -print0; [ ! -f $UI ] || { sync; printf './%s\0' $UI; }); }
 must chmod -R u=rwX,go=rX rootfs
 must copy_tree
 chmod 755 $OTR/*.sh; chmod 0440 /etc/sudoers.d/openthinrdp

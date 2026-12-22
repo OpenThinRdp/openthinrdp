@@ -303,10 +303,10 @@ ok "screen: xr_scan gives the monitors from left to right, the dark ones, the wi
   [ "$(xrs "A connected 1920x1080+0+0 (normal)" "B connected primary 1920x1080+0+0 (normal)")" = "A B||1920|0|0" ] &&
   [ "$(xrs "A connected 1920x1080+0+0 (normal)" "B connected 1920x1080+0+1080 (normal)")" = "A B||1920|0|1" ] && [ "$(xrs "A connected primary 3840x2160+0+0 (normal)")" = "A||3840|0|0" ] &&
   [ "$(xrs "Screen 0: minimum 8 x 8")" = "||0|0|0" ]'
-ok "ui.py: every size goes through the scale of the screens (no fixed pixels left)" '! grep -nE "set_size_request\([0-9]|[^_]spacing=[0-9]|margin=[0-9]|set_margin_[a-z]+\([0-9]|set_spacing\([0-9]" $OTR/ui.py &&
-  ! grep -nE "^[[:space:]]*dp *=|[^.a-z_]dp *= " $OTR/ui.py && python3 -m py_compile $OTR/ui.py'
-ok "ui.py: the address under the name of the device follows the network (the form is often up before DHCP answers)" 'grep -q "^ *di_host = (A.info or .\{0,2\}).split(" $OTR/ui.py &&
-  sed -n "/^ *def net_tick(/,/return True/p" $OTR/ui.py | grep -q "if di: di.set_text(di_host + " && grep -q "^ *if di:$" $OTR/ui.py &&
+ok "ui.py: every size goes through the scale of the screens (no fixed pixels left)" '! grep -nE "set_size_request\([0-9]|[^_]spacing=[0-9]|margin=[0-9]|set_margin_[a-z]+\([0-9]|set_spacing\([0-9]" $OTR/ui.py $OTR/screens/*.py &&
+  ! grep -nE "^[[:space:]]*dp *=|[^.a-z_]dp *= " $OTR/ui.py $OTR/screens/*.py && python3 -m py_compile $OTR/ui.py $OTR/screens/*.py'
+ok "ui.py: the address under the name of the device follows the network (the form is often up before DHCP answers)" 'grep -q "^ *di_host = (A.info or .\{0,2\}).split(" $OTR/screens/login_corners.py &&
+  sed -n "/^ *def net_tick(/,/return True/p" $OTR/screens/login_corners.py | grep -q "if di: di.set_text(di_host + " && grep -q "^ *if di:$" $OTR/screens/login_corners.py &&
   grep -q -- "--info=\"\$HOSTN\${IPNOW:+  ·  \$IPNOW}\"" $OTR/kiosk.sh'
 BRD=$(mktemp -d); mkdir -p $BRD/bin $BRD/home
 for c in chromium firefox-esr; do printf '#!/bin/sh\n{ echo "$*"; echo "GDK_SCALE=${GDK_SCALE:-} GDK_DPI_SCALE=${GDK_DPI_SCALE:-}"; } > %s/$(basename $0).out\n' $BRD > $BRD/bin/$c; chmod +x $BRD/bin/$c; done
