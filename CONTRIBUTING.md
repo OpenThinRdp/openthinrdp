@@ -12,8 +12,8 @@ and tell us what happened**, good or bad.
 - **It works on your device**: a line in
   [Discussions](https://github.com/OpenThinRdp/openthinrdp/discussions) with the model helps others, and goes
   into [docs/hardware.md](docs/hardware.md).
-- **UDP itself** (the FreeRDP transport): the [FreeRDP#13608](https://github.com/FreeRDP/FreeRDP/pull/13608)
-  thread is the right place, with a FreeRDP log if you can.
+- **UDP itself** (the FreeRDP transport): the [issues of FreeRDP](https://github.com/FreeRDP/FreeRDP/issues) are
+  the right place, with a FreeRDP log if you can.
 - **Security problems**: never in a public issue, see [SECURITY.md](SECURITY.md).
 
 Remove from logs and screenshots what you do not want public: domain, server names, user names, addresses.
