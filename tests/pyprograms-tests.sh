@@ -110,6 +110,19 @@ check('vnc-closed-on-leave', fin)
 s, head, _ = handshake(host='evil.example:%d' % LPORT); check('foreign-host', ' 403 ' in head.split('\r\n')[0])
 s, head, _ = handshake(origin='http://evil.example'); check('foreign-origin', ' 403 ' in head.split('\r\n')[0])
 s, head, _ = handshake(host='localhost:%d' % (LPORT + 1), origin='http://localhost:%d' % (LPORT + 1)); check('tunnel-port-ok', ' 101 ' in head.split('\r\n')[0]); s.close()
+# another page of the administrator's own machine (not the one the bridge served) is refused
+s, head, _ = handshake(origin='http://127.0.0.1:%d' % (LPORT + 1)); check('other-local-origin', ' 403 ' in head.split('\r\n')[0])
+# HEAD is checked like GET
+def head_of(host):
+    s = socket.create_connection(('127.0.0.1', LPORT), timeout=5)
+    s.sendall(('HEAD / HTTP/1.0\r\nHost: %s\r\n\r\n' % host).encode()); d = b''
+    while True:
+        x = s.recv(4096)
+        if not x: break
+        d += x
+    return d.decode(errors='replace').split('\r\n')[0]
+check('head-foreign-host', ' 403 ' in head_of('evil.example'))
+check('head-ok', ' 200 ' in head_of('127.0.0.1:%d' % LPORT))
 # the viewer folder serves its page, never a list of a folder
 def get(path):
     s = socket.create_connection(('127.0.0.1', LPORT), timeout=5)
@@ -129,7 +142,8 @@ for h in held: h.close()
 br.terminate(); err = br.stderr.read().decode(); br.wait()
 check('logged-refusals', 'refused a frame of' in err and 'refused a request (host or origin)' in err)
 # with a token file: the path must carry ?token=<it>; wrong or short token is refused, a connection without one passes only with
-# the Origin of a browser page of this machine (an older manager); the fifth refused request ends the bridge
+# the Origin of the page the bridge served (an older manager); foreign pages are refused without counting, the fifth wrong
+# token ends the bridge
 open(PD + '/token', 'w').write('Tok_en-0123456789abcdefAB\n')
 LP3 = free(); b3 = subprocess.Popen(['python3', OTR + '/vncbridge.py', str(LP3), str(VPORT), PD + '/web', PD + '/token'], stderr=subprocess.PIPE)
 for _ in range(50):
@@ -146,13 +160,16 @@ def hs_path(path, origin=None):
         if not x: break
         d += x
     return s, d.decode(errors='replace').split('\r\n')[0]
+for _ in range(8): s, st = hs_path('/websockify', origin='http://evil.example'); s.close()
 s, st = hs_path('/websockify?token=Tok_en-0123456789abcdefAB'); check('token-ok', ' 101 ' in st); s.close()
+check('foreign-not-counted', b3.poll() is None)
 s, st = hs_path('/websockify?token=Tok_en-0123456789abcdefAC'); check('token-wrong', ' 403 ' in st)
 s, st = hs_path('/websockify'); check('token-missing-no-origin', ' 403 ' in st)
 s, st = hs_path('/websockify', origin='http://127.0.0.1:%d' % LP3); check('token-missing-local-origin', ' 101 ' in st); s.close()
 s, st = hs_path('/websockify', origin='http://evil.example'); check('token-missing-foreign-origin', ' 403 ' in st)
 s, st = hs_path('/websockify?token=x'); check('token-short', ' 403 ' in st)
 s, st = hs_path('/websockify?token='); check('token-empty', ' 403 ' in st or st == '')
+s, st = hs_path('/websockify?token=y'); check('fifth-refused', ' 403 ' in st or st == '')
 try: b3.wait(5); check('stops-after-5-refused', b3.returncode == 3)
 except subprocess.TimeoutExpired: check('stops-after-5-refused', False); b3.kill()
 LPORT = LP2 = None
@@ -166,27 +183,44 @@ check('x11vnc-down-logged', 'cannot reach x11vnc' in e2)
 print('\n'.join(res))
 PY
 python3 -I $PD/bridge.py $OTR $PD > $PD/bridge.out 2> $PD/bridge.err
-for n in accept banner frame-short frame-len126 frame-len127 to-browser pong huge-refused rsv-refused fragment-refused vnc-closed-on-leave foreign-host foreign-origin tunnel-port-ok page no-listing viewer-cap logged-refusals x11vnc-down-logged token-ok token-wrong token-missing-no-origin token-missing-local-origin token-missing-foreign-origin token-short token-empty stops-after-5-refused; do
+for n in accept banner frame-short frame-len126 frame-len127 to-browser pong huge-refused rsv-refused fragment-refused vnc-closed-on-leave foreign-host foreign-origin tunnel-port-ok other-local-origin head-foreign-host head-ok foreign-not-counted page no-listing viewer-cap logged-refusals x11vnc-down-logged token-ok token-wrong token-missing-no-origin token-missing-local-origin token-missing-foreign-origin token-short token-empty stops-after-5-refused; do
   ok "vncbridge: $n" 'grep -qx "OK $n" $PD/bridge.out || { cat $PD/bridge.err; false; }'
 done
 python3 $OTR/vncbridge.py >/dev/null 2>$PD/usage.err; r=$?
 ok "vncbridge: without its three arguments it says how it is used and ends with 2, no traceback" '[ $r = 2 ] && grep -q "^usage: vncbridge.py" $PD/usage.err && ! grep -q Traceback $PD/usage.err'
 ok "remote-screen.sh: prints a TOKEN of 24 characters of [A-Za-z0-9_-] written to a file of the one-time folder" 'grep -q "TK=\$(tr -dc .A-Za-z0-9_-. < /dev/urandom | head -c 24)" $OTR/remote-screen.sh && grep -q "echo \"TOKEN=\$TK\"" $OTR/remote-screen.sh'
-# source check: the "run" mode is the unit of systemd, it cannot be run in the container
-ok "remote-screen.sh: what the bridge says goes to a file of root outside the one-time folder, not to /dev/null" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null 2>>\"\$BL\"" $OTR/remote-screen.sh'
+# source check: the "run" mode is the unit of systemd, it cannot be run in the container. The bridge's errors are not
+# thrown away: they are the unit's (the journal, which stays after the remote screen ended)
+ok "remote-screen.sh: what the bridge says stays in the journal of the unit, not in a file the end deletes" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null &\$" $OTR/remote-screen.sh && ! grep -q "openthinrdp-remote-screen.log" $OTR/remote-screen.sh'
 # the remote screen starts as root: the folder it writes into must be root's, so the kiosk account cannot plant a link in it
 RS=$(mktemp -d); mkdir -p $RS/bin
 for c in pgrep x11vnc systemd-run systemctl; do printf '#!/bin/bash\nexit 0\n' > $RS/bin/$c; done
-printf '#!/bin/bash\necho "LISTEN 0 5 127.0.0.1:6080 0.0.0.0:*"\necho "LISTEN 0 5 127.0.0.1:5900 0.0.0.0:*"\n' > $RS/bin/ss
+# ss: the listeners of the ports, held by process 101 (RS_P6080) and 102 (RS_P5900); PROC says whose they are
+cat > $RS/bin/ss <<'SS'
+#!/bin/bash
+echo "LISTEN 0 5 127.0.0.1:6080 0.0.0.0:* users:((\"python3\",pid=${RS_P6080:-101},fd=3))"
+echo "LISTEN 0 5 127.0.0.1:5900 0.0.0.0:* users:((\"x11vnc\",pid=${RS_P5900:-102},fd=3))"
+SS
+mkdir -p $RS/proc/101 $RS/proc/102 $RS/proc/666
+for i in 101 102; do echo "0::/system.slice/otr-remote-screen.service" > $RS/proc/$i/cgroup; done
+echo "0::/user.slice/user-1000.slice/session-1.scope" > $RS/proc/666/cgroup
+export OTR_PROC=$RS/proc
 printf '#!/bin/bash\nprintf "%%s\\n" "$@" > '$RS'/systemd-run.args\n' > $RS/bin/systemd-run
-chmod 755 $RS/bin/*; rm -rf /run/openthinrdp-rs /run/openthinrdp-remote-screen.log
-ln -s /tmp/rs-victim /run/openthinrdp-remote-screen.log; echo keep > /tmp/rs-victim
+chmod 755 $RS/bin/*; rm -rf /run/openthinrdp-rs
 PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1
-ok "remote screen: the folder is root's (755), the files are the kiosk account's (600), and a link in the place of the log is not followed" '[ "$(stat -c %U:%a /run/openthinrdp-rs)" = root:755 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/vnc.pass)" = kiosk:600 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/token)" = kiosk:600 ] && grep -qx "PORT=6080" $RS/out && [ "$(cat /tmp/rs-victim)" = keep ] && [ ! -L /run/openthinrdp-remote-screen.log ]'
+ok "remote screen: the folder is root's (755), the files are the kiosk account's (600), its ports its own" '[ "$(stat -c %U:%a /run/openthinrdp-rs)" = root:755 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/vnc.pass)" = kiosk:600 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/token)" = kiosk:600 ] && grep -qx "PORT=6080" $RS/out'
 ok "remote screen: the unit is started with the full path of the script" 'p=$(readlink -f $OTR/remote-screen.sh); grep -qx "$p" $RS/systemd-run.args && grep -qx "ExecStopPost=$p cleanup" $RS/systemd-run.args'
-# the cleanup removes the folder and the log of the bridge
-touch /run/openthinrdp-remote-screen.log; $OTR/remote-screen.sh cleanup >/dev/null 2>&1
-ok "remote screen: the cleanup removes the folder and the log of the bridge" '[ ! -e /run/openthinrdp-rs ] && [ ! -e /run/openthinrdp-remote-screen.log ]'
+$OTR/remote-screen.sh cleanup >/dev/null 2>&1
+ok "remote screen: the cleanup removes the folder of the password" '[ ! -e /run/openthinrdp-rs ]'
+# a program of somebody else on one of the ports (it would get the tunnel, the password and the token): not started
+for c in "RS_P6080=666 6080" "RS_P5900=666 5900"; do
+  env "${c% *}" PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1; r=$?
+  ok "remote screen: port ${c#* } held by a program that is not the remote screen: refused, nothing given" '[ $r = 7 ] && grep -q "^ERROR=did not start" $RS/out && ! grep -qE "^(PASSWORD|TOKEN)=" $RS/out'
+done
+printf '#!/bin/bash\n[ "$1" = is-active ] && exit 3\nexit 0\n' > $RS/bin/systemctl
+PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1; r=$?
+ok "remote screen: the unit not active: refused also when the ports answer" '[ $r = 7 ] && ! grep -qE "^(PASSWORD|TOKEN)=" $RS/out'
+unset OTR_PROC; $OTR/remote-screen.sh cleanup >/dev/null 2>&1; rm -rf $RS
 rm -rf $RS /tmp/rs-victim
 
 # --- lib/badge.py: the events, the file, the readers ------------------------------------------------------------------

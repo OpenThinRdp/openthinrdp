@@ -14,8 +14,14 @@ U=otr-remote-screen
 SELF=$(readlink -f "$0")                  # the unit needs the full path, whatever way this script was started
 ON=/run/openthinrdp-remote-screen          # exists while on: the notice on the screen stays while it is there
 RD=/run/openthinrdp-rs                   # the one-time password and token: the folder is root's (the kiosk account reads in it, never creates or replaces), the files are the kiosk account's
-BL=/run/openthinrdp-remote-screen.log    # what the bridge says: a file of root, outside every folder the kiosk account can write to
 PF=$RD/vnc.pass
+PROC=${OTR_PROC:-/proc}
+# own_port PORT: something listens on 127.0.0.1:PORT, and every process that does is one of the unit of the remote
+# screen: the administrator's tunnel, password and token must not reach a program of somebody else on that port
+own_port(){ local pids p
+  pids=$(ss -ltnpH 2>/dev/null | awk -v a="127.0.0.1:$1" '$4 == a' | grep -o 'pid=[0-9]*' | cut -d= -f2)
+  [ -n "$pids" ] || return 1
+  for p in $pids; do grep -q "/$U\.service" "$PROC/$p/cgroup" 2>/dev/null || return 1; done; }
 case "$1" in
   start)
     [ "$(cfg REMOTE_SCREEN)" = off ] && { echo "ERROR=the remote screen is off on this device (REMOTE_SCREEN=off)"; exit 3; }
@@ -35,19 +41,19 @@ case "$1" in
     TK=$(tr -dc 'A-Za-z0-9_-' < /dev/urandom | head -c 24)
     # a fresh folder owned by root: nothing in it can be a link planted by the kiosk account; every file is created new by root
     # (set -C: never over an existing entry), then given to the kiosk account without following a link
-    rm -rf "$RD"; install -d -m 755 -o root -g root "$RD"; rm -f "$BL"
+    rm -rf "$RD"; install -d -m 755 -o root -g root "$RD"
     # the password goes into a file of the kiosk account (mode 600, in the folder above), read by x11vnc as -passwdfile: never
     # on a command line, where "ps" would show it (x11vnc -storepasswd takes it as an argument)
     ( umask 077; set -C; printf '%s\n' "$PW" > "$PF" ) && chown -h "$OTR_KIOSK_USER" "$PF" && ( umask 077; set -C; printf '%s\n' "$TK" > "$RD/token" ) && chown -h "$OTR_KIOSK_USER" "$RD/token" || { echo "ERROR=password"; exit 6; }
     # systemd cleans up after the unit whatever ends it (stop, the 2 hours, a crash): notice off, password gone, event
     systemd-run --unit=$U --collect -p RuntimeMaxSec=7200 -p ExecStopPost="$SELF cleanup" "$SELF" run >/dev/null 2>&1
     for i in $(seq 1 40); do
-      ss -ltnH 2>/dev/null | grep -q '127.0.0.1:6080 ' && ss -ltnH | grep -q '127.0.0.1:5900 ' && break; sleep 0.25
+      own_port 6080 && own_port 5900 && break; sleep 0.25
     done
-    ss -ltnH | grep -q '127.0.0.1:6080 ' || { echo "ERROR=did not start (journalctl -u $U)"; systemctl stop $U.service >/dev/null 2>&1; exit 7; }
+    systemctl is-active -q $U.service && own_port 6080 && own_port 5900 || { echo "ERROR=did not start (journalctl -u $U)"; ev "remote screen: did not start, or its ports are held by another program"; systemctl stop $U.service >/dev/null 2>&1; exit 7; }
     echo "PORT=6080"; echo "PASSWORD=$PW"; echo "TOKEN=$TK" ;;
   stop) systemctl stop $U.service >/dev/null 2>&1; echo "STOPPED" ;;
-  cleanup) rm -f "$ON" "$BL"; rm -rf "$RD"; ev "remote screen: stopped" ;;
+  cleanup) rm -f "$ON"; rm -rf "$RD"; ev "remote screen: stopped" ;;
   status) if systemctl is-active -q $U.service; then echo on; else echo off; fi ;;
   run)
     touch "$ON"
@@ -66,7 +72,8 @@ case "$1" in
     # user keeps the mouse and keyboard
     runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 x11vnc -localhost -rfbport 5900 -passwdfile "$PF" -forever -shared -noxdamage -quiet >/dev/null 2>&1 &
     XV=$!
-    runuser -u "$OTR_KIOSK_USER" -- python3 "$OTR/vncbridge.py" 6080 5900 "$OTR/novnc" "$RD/token" >/dev/null 2>>"$BL" &
+    # what the bridge says (refused requests, x11vnc not reachable) goes to the journal of the unit, kept after the end
+    runuser -u "$OTR_KIOSK_USER" -- python3 "$OTR/vncbridge.py" 6080 5900 "$OTR/novnc" "$RD/token" >/dev/null &
     BR=$!
     # either of the two ending ends the remote screen (not the notice: X restarting closes it)
     wait -n $XV $BR
