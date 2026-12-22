@@ -388,7 +388,7 @@ ok "kiosk: USB sound first in WirePlumber, the old fixed card gone from the devi
   grep -q "toast --timeout=8 --text=\"\$L_CAM_RECONNECT\"" $OTR/lib/kiosk-session.sh && ( for l in /src/translations/*.txt; do grep -q "^CAM_RECONNECT = " $l || exit 1; done )'
 ok "remote screen: a blue frame on every screen while it is on, clicks going through; the notice can be hidden, the frame stays; both again after X restarts" 'grep -q "f = Gtk.Window(type=Gtk.WindowType.POPUP)" $OTR/ui.py &&
   grep -q "input_shape_combine_region(cairo.Region())" $OTR/ui.py && grep -q "get_n_monitors" $OTR/ui.py && grep -q "lambda _b: win.hide()" $OTR/ui.py &&
-  grep -q -- "--t-hide=\"\$L_REMOTE_HIDE\"" $OTR/remote-screen.sh && grep -q "while \[ -f \"\$ON\" \]; do" $OTR/remote-screen.sh && ( for l in $OTR/lang/*.txt; do grep -q "^REMOTE_HIDE = " $l ||
+  grep -q -- "--t-hide=\"\$L_REMOTE_HIDE\"" $OTR/remote-screen.sh && grep -q "while \[ -f \"\$ON\" \]; do" $OTR/remote-screen.sh && ( for l in /src/translations/*.txt; do grep -q "^REMOTE_HIDE = " $l ||
   exit 1; done )'
 # system files owned by the kiosk account (ISOs built from a copied cache): the build of the image refuses such
 # files, so no device gets them

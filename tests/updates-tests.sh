@@ -181,7 +181,7 @@ release 0.3.1 s@example.invalid /tmp/otr-tags/v0.3.1; to 0.3.1; github_check
 ok "github: the release of one version needs the project signature too" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status'
 unset OTR_UPDATE_TAG_URL; rm -rf /tmp/otr-tags /tmp/r
 # going back puts back the .deb of that version (install.sh alone installs only newer ones)
-dummy(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: all\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" > $d/DEBIAN/control; dpkg-deb -b $d "$2" >/dev/null; }
+dummy(){ debmk otr-dummy "$1" all "$2"; }
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 # (its install.sh puts its VERSION in place, as the real one does: the version running from then on)
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs; printf '#!/bin/bash\ncp VERSION /opt/openthinrdp/VERSION\n' > $U/pkg-0.3.1/install.sh; echo 0.3.1 > $U/pkg-0.3.1/VERSION; dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
@@ -209,7 +209,7 @@ ok "kiosk: notes of an update missing: the screen is still asked and nothing is 
 rm -f /run/openthinrdp-update-offer /run/openthinrdp-update-notes $OTR_KRUN/openthinrdp-update-declined
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
-darch(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" "$2" > $d/DEBIAN/control; dpkg-deb -b $d "$3" >/dev/null; }
+darch(){ debmk otr-dummy "$1" "$2" "$3"; }
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs/amd64 $U/pkg-0.3.1/debs/arm64; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh
 darch 1.5 amd64 $U/pkg-0.3.1/debs/amd64/otr-dummy_1.5_amd64.deb; darch 1.0 arm64 $U/pkg-0.3.1/debs/arm64/otr-dummy_1.0_arm64.deb
 echo "stand-in-package" > $OTR_LIB/packages-missing; $OTR/auto-update.sh install 0.3.1 downgrade

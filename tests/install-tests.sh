@@ -1,7 +1,10 @@
 # The installation from the ISO: the partitions of the preseed, the end of the installation (install-finish.sh)
 # and the settings of the live stick brought onto the disk (persist.sh import). Sourced by run-tests.sh (ok, $OTR).
 IT=$(mktemp -d); chmod 755 $IT; mkdir -p $IT/repo $IT/build
-PS=/src/image/lb/preseed.cfg.in
+# the preseed and the two scripts it runs from the medium (install-early.sh, install-late.sh), as one text to read
+PS=$(mktemp); cat /src/image/lb/preseed.cfg.in /src/image/lb/install-early.sh /src/image/lb/install-late.sh > $PS
+ok "preseed: the early and the late command are the scripts on the medium, copied there by the build, and they are valid sh" 'grep -qx "d-i partman/early_command string sh /cdrom/install/install-early.sh" /src/image/lb/preseed.cfg.in && grep -qx "d-i preseed/late_command string sh /cdrom/install/install-late.sh" /src/image/lb/preseed.cfg.in &&
+  grep -q "cp \$B/image/lb/install-early.sh \$B/image/lb/install-late.sh config/includes.binary/install/" /src/image/lb/inside.sh && sh -n /src/image/lb/install-early.sh && sh -n /src/image/lb/install-late.sh'
 
 # --- the preseed
 ok "preseed: a recipe of our own, UEFI 300 MB EFI and the root, BIOS 1 MB of GRUB and a bootable root; no swap partition, no question for it" 'grep -q "expert_recipe .otr :: 300 300 300 free .primary{ } .iflabel{ msdos gpt } .reusemethod{ } method{ efi }" $PS &&
@@ -54,7 +57,7 @@ ok "preseed: with a BIOS grub-pc goes in first, then install-finish.sh (its upda
 # BIOS, "install alongside Windows": partman-auto/disk is empty; grub-pc goes to the disk chosen in the early command
 # (grub-installer/bootdev), never to "the first disk" of list-devices (it can be the installation stick); none chosen:
 # nothing is written and the late command fails. A failing step (grub-install, update-grub) fails it too.
-LC=$(sed -n '/^d-i preseed\/late_command string/,/^  CD=/p' $PS | sed '1d;$d; s/ \\$//; s|! -d /sys/firmware/efi|1 = 1|')
+LC=$(sed -n '1,/^CD=/p' /src/image/lb/install-late.sh | sed '$d; s|! -d /sys/firmware/efi|1 = 1|')
 lcrun(){ ( b=$(mktemp -d); printf '#!/bin/sh\ncase "$1" in grub-installer/bootdev) echo "$BD" ;; esac\n' > $b/debconf-get
     printf '#!/bin/sh\necho "$*" >> %s/calls\ncase "$*" in *"$FAILON"*) [ -n "$FAILON" ] && exit 1 ;; esac\nexit 0\n' $b > $b/in-target; cp $b/in-target $b/apt-install; cp $b/in-target $b/logger
     printf '#!/bin/sh\necho "list-devices used" >> %s/calls\necho /dev/sdb\n' $b > $b/list-devices
@@ -132,8 +135,16 @@ ok "persist.sh: the first start's copy onto the stick leaves out the secrets tha
   echo s > $D/etc/openthinrdp/sealed/smb.cred.cred; echo BROKER=x > $D/etc/openthinrdp/openthinrdp.conf; echo pub > $D/etc/ssh/ssh_host_ed25519_key.pub; chmod 755 $D
   seed_strip $D; r=0; for f in etc/openthinrdp/smb.cred etc/openthinrdp/vpn/wg.key etc/openthinrdp/dot1x/password etc/openthinrdp/rdp-login etc/wpa_supplicant/openthinrdp-wifi.conf etc/ssh/ssh_host_ed25519_key; do [ ! -e $D/$f ] || r=1; done
   [ $r = 0 ] && [ -f $D/etc/openthinrdp/sealed/smb.cred.cred ] && [ -f $D/etc/openthinrdp/openthinrdp.conf ] && [ -f $D/etc/ssh/ssh_host_ed25519_key.pub ] && [ "$(stat -c %a $D)" = 700 ]; r=$?; rm -rf $D; exit $r )'
-ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test (not run again at the second start)" 'grep -q "^    for f in /etc/openthinrdp .* /var/lib/bluetooth /var/log/openthinrdp/selftest.md; do" $OTR/persist.sh &&
-  grep -qF "[ -s \"\$OTR_LOG/selftest.md\" ] && return 0" $OTR/lib/kiosk-update.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
+# seed run as it is, with the device node, mount, umount and mktemp replaced (the target folder is a plain one): what is copied, and that the
+# secrets that are plain files are not
+SD=$(mktemp -d); mkdir -p $SD/bin $SD/mnt /var/lib/bluetooth /var/log/openthinrdp; echo pair > /var/lib/bluetooth/pairing; echo done > /var/log/openthinrdp/selftest.md
+printf '#!/bin/sh\nexit 0\n' > $SD/bin/mount; cp $SD/bin/mount $SD/bin/umount; printf '#!/bin/sh\necho %s\n' $SD/mnt > $SD/bin/mktemp; chmod +x $SD/bin/*
+touch $SD/part; echo $SD/part > /run/openthinrdp-persist.part; sed 's#\[ -b "\$p" \]#[ -e "$p" ]#' $OTR/persist.sh > $SD/persist-copy.sh
+PATH=$SD/bin:$PATH bash $SD/persist-copy.sh seed >/dev/null 2>&1
+ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test, the plain secrets left out" '[ -f $SD/mnt/rw/etc/openthinrdp/openthinrdp.conf ] && [ "$(cat $SD/mnt/rw/var/lib/bluetooth/pairing)" = pair ] &&
+  [ "$(cat $SD/mnt/rw/var/log/openthinrdp/selftest.md)" = done ] && [ ! -e $SD/mnt/rw/etc/openthinrdp/smb.cred ] && [ "$(stat -c %a $SD/mnt/rw)" = 700 ]'
+rm -rf $SD /run/openthinrdp-persist.part /var/lib/bluetooth/pairing /var/log/openthinrdp/selftest.md
+ok "persist.sh: the hardware test of the first start is not run again once the test file is there; the kiosk account exists in the image" 'grep -qF "[ -s \"\$OTR_LOG/selftest.md\" ] && return 0" $OTR/lib/kiosk-update.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
 # the hardware test of the first start asks for the state while the boot still makes it: the answer waits for it
 PB=$(mktemp -d); printf '#!/bin/sh\n[ -f /run/openthinrdp-persist ] && echo active || echo activating\n' > $PB/systemctl; chmod +x $PB/systemctl
 rm -f /run/openthinrdp-persist; ( sleep 2; echo "no room" > /run/openthinrdp-persist ) &
@@ -169,7 +180,7 @@ ok "site on the stick: the type of each partition read from the MBR (3 = da, 2 =
   [ "$(part_type $IT/disk.img 2)" = ef ] && [ "$(part_type $IT/disk.img 1)" = 00 ] )'
 ok "site on the stick: the live system before the secrets, the boot and the session; taken again only when the stick changed; the installation before the live settings" 'U=/src/rootfs/etc/systemd/system/openthinrdp-site-stick.service; grep -q "^Before=openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-session.service" $U &&
   grep -qx "ConditionPathIsDirectory=/run/live/medium" $U && grep -q "openthinrdp-site-stick.service" $OTR/lib/units.sh &&
-  grep -q "\[ \"\$(cat \"\$OTR_LIB/site-stick\" 2>/dev/null)\" = \"\$h\" \] && exit 0" $OTR/site-stick.sh && a=$(grep -n "site-stick.sh\" import" $OTR/install-finish.sh | cut -d: -f1) &&
+  a=$(grep -n "site-stick.sh\" import" $OTR/install-finish.sh | cut -d: -f1) &&
   b=$(grep -n "persist.sh\" import" $OTR/install-finish.sh | cut -d: -f1) && [ "$a" -lt "$b" ]'
 # the live system's start: the partition of the site hashed, taken again only when it changed. The copy of the script has only
 # the lines that find the stick replaced (the live medium, its device, the partition: a file); the rule under test is its own
@@ -192,8 +203,8 @@ ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a
 BR=$(sed -n '/^  \[ -e "\$OTR_KRUN\/kiosk.bootready" \] || {/,/^    \[ "\$up" -lt 600 \] && ev /p' $OTR/kiosk.sh | sed "s#/proc/uptime#$IT/uptime#")
 brun(){ ( OTR_KRUN=$IT/krun; mkdir -p $OTR_KRUN; rm -f $OTR_KRUN/kiosk.bootready; [ "${2:-}" = mark ] && : > $OTR_KRUN/kiosk.bootready; echo "$1 0" > $IT/uptime; : > $IT/bev
     ev(){ echo "$*" >> $IT/bev; }; eval "$BR"; [ -e $OTR_KRUN/kiosk.bootready ] && echo marked >> $IT/bev; cat $IT/bev ); }
-ok "update: the kiosk restarted by an update does not log its start as the time from power on (the mark of this start made first)" 'a=$(grep -n "touch \$OTR_KRUN/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] &&
-  [ "$a" -lt "$b" ] && grep -q "\[ -e \"\$OTR_KRUN/kiosk.bootready\" \] ||" $OTR/kiosk.sh'
+ok "update: install.sh makes the mark of this start before it restarts the kiosk (the behaviour of the kiosk with and without it: the next test)" 'a=$(grep -n "touch \$OTR_KRUN/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] &&
+  [ "$a" -lt "$b" ]'
 ok "update: the kiosk restarted by an update does not log its start as the time from power on; a start of the device does, within 10 minutes of it" '[ "$(echo "$BR" | wc -l)" = 2 ] && [ "$(brun 42.5)" = "sign-in screen ready 42 s after power on
 marked" ] && [ "$(brun 42.5 mark)" = "marked" ] && [ "$(brun 700.1)" = "marked" ]'
 rm -rf $IT

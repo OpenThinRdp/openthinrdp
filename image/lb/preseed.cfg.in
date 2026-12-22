@@ -53,29 +53,7 @@ d-i user-setup/encrypt-home boolean false
 # only from an active partition; grub-installer, which would set it, is skipped on BIOS). No swap partition: swap in
 # compressed memory instead (zram, /etc/systemd/zram-generator.conf). A disk smaller than the recipe (about 2 GB)
 # falls back to Debian's recipes.
-d-i partman/early_command string \
-  DISK=""; \
-  for d in $(list-devices disk); do \
-    n=${d##*/}; \
-    case "$n" in *boot[0-9]|*rpmb) continue ;; esac; \
-    readlink -f /sys/class/block/$n | grep -q /usb && continue; \
-    [ "$(cat /sys/class/block/$n/removable 2>/dev/null)" = 1 ] && continue; \
-    DISK=$d; break; \
-  done; \
-  if [ -n "$DISK" ]; then \
-    grep -q otr.dualboot /proc/cmdline || debconf-set partman-auto/disk "$DISK"; \
-    debconf-set grub-installer/bootdev "$DISK"; \
-  fi; \
-  if [ -d /sys/firmware/efi ]; then \
-    debconf-set partman-auto/expert_recipe 'otr :: 300 300 300 free $primary{ } $iflabel{ msdos gpt } $reusemethod{ } method{ efi } format{ } . 1800 2000 -1 ext4 method{ format } format{ } use_filesystem{ } filesystem{ ext4 } mountpoint{ / } .'; \
-  else \
-    debconf-set grub-installer/skip true; \
-    debconf-set partman-auto/expert_recipe 'otr :: 1 1 1 free $iflabel{ gpt } $reusemethod{ } method{ biosgrub } . 1800 2000 -1 ext4 $bootable{ } method{ format } format{ } use_filesystem{ } filesystem{ ext4 } mountpoint{ / } .'; \
-  fi; \
-  if grep -q otr.dualboot /proc/cmdline; then \
-    debconf-set partman-auto/method ""; \
-    debconf-set partman-auto/init_automatically_partition biggest_free; \
-  fi
+d-i partman/early_command string sh /cdrom/install/install-early.sh
 d-i partman-auto/method string regular
 d-i partman-basicfilesystems/no_swap boolean false
 d-i partman/alignment string optimal
@@ -102,24 +80,7 @@ d-i pkgsel/update-policy select none
 # The disk is the one chosen in the early command (grub-installer/bootdev, set on every path: internal, never a USB or removable disk): "install
 # alongside Windows" leaves partman-auto/disk empty, and "the first disk" can be the installation stick. None chosen: no
 # boot loader is written to an unknown disk.
-d-i preseed/late_command string \
-  if [ ! -d /sys/firmware/efi ]; then \
-    DISK=$(debconf-get grub-installer/bootdev); \
-    if [ -z "$DISK" ]; then logger -t otr-install "no internal disk chosen, grub-pc not installed"; echo "OpenThinRDP: no internal disk chosen, no boot loader written" >&2; exit 1; else \
-    in-target dpkg --purge --force-remove-protected --force-depends shim-signed shim-helpers-amd64-signed grub-efi-amd64-signed grub-efi-amd64-bin grub-efi-amd64 || logger -t otr-install "the EFI packages were not all removed"; \
-    echo "grub-pc grub-pc/install_devices multiselect $DISK" > /target/tmp/grub-pc.seed; \
-    in-target debconf-set-selections /tmp/grub-pc.seed; rm -f /target/tmp/grub-pc.seed; \
-    apt-install grub-pc && in-target grub-install --target=i386-pc "$DISK" && in-target update-grub || { logger -t otr-install "the boot loader was not installed on $DISK"; echo "OpenThinRDP: the boot loader was not installed on $DISK" >&2; exit 1; }; \
-    fi; \
-  fi; \
-  CD=$(awk '$2 == "/cdrom" {print $1; exit}' /proc/mounts); FW=""; \
-  if [ -f /cdrom/live/firmware.squashfs ]; then \
-    mkdir -p /target/mnt/otr-firmware; \
-    mount -t squashfs -o loop,ro /cdrom/live/firmware.squashfs /target/mnt/otr-firmware && FW=/mnt/otr-firmware || { logger -t otr-install "firmware.squashfs could not be mounted"; echo "OpenThinRDP: firmware.squashfs could not be mounted" >&2; exit 1; }; \
-  fi; \
-  in-target /opt/openthinrdp/install-finish.sh "$CD" "$FW" || { logger -t otr-install "install-finish.sh failed"; echo "OpenThinRDP: the end of the installation failed" >&2; exit 1; }; \
-  if [ -n "$FW" ]; then umount /target/mnt/otr-firmware; fi; \
-  rmdir /target/mnt/otr-firmware 2>/dev/null
+d-i preseed/late_command string sh /cdrom/install/install-late.sh
 d-i grub-installer/only_debian boolean true
 d-i grub-installer/with_other_os boolean true
 d-i grub-installer/bootdev string default

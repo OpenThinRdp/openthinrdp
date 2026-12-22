@@ -2,18 +2,36 @@
 # Remote screen (remote-screen.sh): serves the noVNC viewer and bridges its WebSocket to x11vnc, on 127.0.0.1 only;
 # the administrator reaches it through the SSH tunnel the manager opens. Standard library only: websockify would
 # bring about 50 MB of Python dependencies to the device.
-#   vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR
-import base64, hashlib, http.server, socket, socketserver, struct, sys, threading
+#   vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR [TOKEN_FILE]
+# TOKEN_FILE holds the per-session token: the WebSocket path must carry ?token=<it> (an older manager does not send one:
+# such a connection is accepted only with a browser Origin of this machine). After MAXREFUSED refused requests the
+# bridge ends, and with it the remote screen.
+import base64, hashlib, hmac, http.server, os, urllib.parse, socket, socketserver, struct, sys, threading
 
 GUID = b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 MAXFRAME = 1 << 20      # noVNC sends small messages (keys, pointer, clipboard); anything larger is refused
+MAXREFUSED = 5          # refused requests (foreign Host or Origin, wrong token) before the bridge ends
 MAXVIEWERS = 4          # open WebSockets at once: more are refused with 503
-LPORT = VPORT = WEB = None
+LPORT = VPORT = WEB = TOKEN = None
+refused = [0]
+refused_lock = threading.Lock()
 viewers = threading.BoundedSemaphore(MAXVIEWERS)
 
 
 def log(msg):
     print('vncbridge: ' + msg, file=sys.stderr, flush=True)
+
+
+def refuse(handler, why):
+    # a refused request is logged and counted: a guessing client ends the bridge (remote-screen.sh then ends the screen)
+    log('refused a request (%s) with Host %r Origin %r' % (why, handler.headers.get('Host'), handler.headers.get('Origin')))
+    with refused_lock:
+        refused[0] += 1
+        last = refused[0] >= MAXREFUSED
+    handler.send_error(403)
+    if last:
+        log('too many refused requests: stopping')
+        os._exit(3)
 
 
 def unmask(data, mask):
@@ -59,6 +77,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         origin = self.headers.get('Origin')
         return origin is None or (origin.lower().startswith('http://') and local(origin[7:]))
 
+    def token_ok(self):
+        # the token of the session, compared in constant time; without one (an older manager) only a browser page of
+        # this machine passes: the Origin must be there (host_ok has checked it is local)
+        if not TOKEN:
+            return True
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get('token')
+        if q is None:
+            return self.headers.get('Origin') is not None
+        return hmac.compare_digest(q[0].encode(), TOKEN.encode())
+
     def read_exact(self, n):
         b = self.rfile.read(n)
         if b is None or len(b) < n:
@@ -86,10 +114,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if not self.host_ok():
-            log('refused a request with Host %r Origin %r' % (self.headers.get('Host'), self.headers.get('Origin')))
-            return self.send_error(403)
+            return refuse(self, 'host or origin')
         if self.headers.get('Upgrade', '').lower() != 'websocket':
             return super().do_GET()
+        if not self.token_ok():
+            return refuse(self, 'token')
         if not viewers.acquire(blocking=False):
             log('too many viewers')
             return self.send_error(503)
@@ -162,13 +191,16 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def main(argv):
-    global LPORT, VPORT, WEB
+    global LPORT, VPORT, WEB, TOKEN
     try:
-        if len(argv) != 4:
+        if len(argv) not in (4, 5):
             raise ValueError
         LPORT, VPORT, WEB = int(argv[1]), int(argv[2]), argv[3]
-    except ValueError:
-        print('usage: vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR', file=sys.stderr)
+        if len(argv) == 5:
+            with open(argv[4]) as f:
+                TOKEN = f.read().strip()
+    except (ValueError, OSError):
+        print('usage: vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR [TOKEN_FILE]', file=sys.stderr)
         return 2
     Server(('127.0.0.1', LPORT), Handler).serve_forever()
 

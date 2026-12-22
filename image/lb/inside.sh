@@ -114,6 +114,8 @@ cp $B/image/lb/hook.chroot config/hooks/normal/0100-openthinrdp.hook.chroot
 [ "${LOCALE%%_*}" = zh ] && sed -e "s|@LOCALE@|$LOCALE|" $B/image/lb/locale.hook.chroot > config/hooks/normal/1030-openthinrdp-locale.hook.chroot
 sed -e "s|@LOCALE@|$LOCALE|" -e "s|@KEYBOARD@|$KEYBOARD|" -e "s|@TIMEZONE@|$TIMEZONE|" \
   $B/image/lb/preseed.cfg.in > config/includes.binary/install/preseed.cfg
+# the installer's early and late commands, run from the medium (see the preseed)
+cp $B/image/lb/install-early.sh $B/image/lb/install-late.sh config/includes.binary/install/
 chmod +x config/hooks/normal/*.hook.chroot
 # the cache of the base system (cache/bootstrap) copied by a normal user is no cache: its files belong to that user,
 # and in the image to the kiosk account, uid 1000. Such a cache is dropped and made again.
