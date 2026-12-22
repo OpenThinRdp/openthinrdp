@@ -108,7 +108,8 @@ cp -a "$ROOT/rootfs" "$STAGE/rootfs"
 # the texts: the one file of each language (translations/), as the image has them
 mkdir -p "$STAGE/rootfs/opt/openthinrdp/lang"; cp "$ROOT"/translations/*.txt "$STAGE/rootfs/opt/openthinrdp/lang/"
 cp "$HERE/install.sh" "$STAGE/"; echo "$V" > "$STAGE/VERSION"
-# the changes, for the update question of a device without a management folder (auto-update.sh notes)
+# the changes: devices before 0.5.0 without a management folder read them out of the package for the question they ask
+# before a major update (0.5.0 and later ask nothing)
 cp "$ROOT/CHANGELOG.md" "$STAGE/"
 cp "$ROOT/image/lb/packages.list" "$STAGE/packages.list"
 # the project's pictures: install.sh puts them only where a device still shows an older project picture

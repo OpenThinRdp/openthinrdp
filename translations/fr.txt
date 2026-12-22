@@ -39,13 +39,9 @@ REMOTE_ASK_T = Assistance à distance
 REMOTE_ASK = Un administrateur souhaite voir et utiliser cet écran. Autoriser ? Sans réponse dans la minute, la demande sera refusée.
 REMOTE_ASK_YES = Autoriser
 REMOTE_ASK_NO = Refuser
-UPD_OFFER_T = Nouvelle version disponible
-UPD_OFFER = Cet appareil utilise la version %s. La version %s est disponible, avec les modifications ci-dessous. Sans réponse dans les 30 secondes, elle sera installée.
-UPD_GET = Télécharger et utiliser %s
-UPD_NOTNOW = Pas maintenant
-UPD_MAJOR_T = Mise à jour majeure : %s
-UPD_MAJOR = Cet appareil utilise la version %s. La version %s modifie la connexion ou le fonctionnement des sessions : consultez les modifications ci-dessous. Elle ne sera installée que si vous le choisissez.
-UPD_INSTALL = Installation de la nouvelle version : l’écran redémarrera automatiquement à la fin.
+NEWER_T = Nouvelle version disponible
+NEWER = La version %s d'OpenThinRDP est sortie. Demande à ton service informatique de mettre à jour cet appareil.
+NEWER_SECURITY = La version %s d'OpenThinRDP est sortie, avec des correctifs de sécurité. Demande à ton service informatique de mettre à jour cet appareil.
 P_NONET = Vérifiez le câble réseau.\nNouvelle tentative dans 5 secondes (%s sur %s)
 P_NETWAIT_T = Attente du réseau
 P_ADDRWAIT = Le câble est connecté : attente d’une adresse réseau (%s s)...
@@ -1217,6 +1213,8 @@ Label_UPDATE_CHANNEL = Canal des mises à jour
 Help_UPDATE_CHANNEL = stable = les versions publiées ; beta = aussi les versions bêta, avec les correctifs en test (la plus récente des deux). Depuis GitHub ; avec le dossier de gestion, c'est le gestionnaire qui décide.
 Label_UPDATE_MAJOR = Mise à jour majeure autorisée
 Help_UPDATE_MAJOR = Écrit par Version depuis GitHub après sa seconde confirmation : les appareils installent les mises à jour majeures jusqu'à cette version. Vide = aucune.
+Label_UPDATE_IGNORE = Version ignorée
+Help_UPDATE_IGNORE = Une version que le site a choisi de ne pas installer pour l'instant : les appareils ne la signalent pas à leur écran de connexion. Écrite par Ignorer cette version dans la page Mises à jour. Une version avec des correctifs de sécurité est signalée quand même.
 ErrUpdateTo = Version à installer : latest, ou une version telle que 0.2.0 (lettres, chiffres, point, tiret, trait de soulignement ; sans le v de l'étiquette GitHub)
 NoteUpdateToMissing = Version à installer {0} : updates\versions\{0}.txt (avec sa signature et son paquet) n'est pas dans le dossier de gestion. Les appareils qui se mettent à jour depuis le dossier restent sur ce qu'ils ont tant qu'elle n'y est pas (page Mises à jour, Version depuis GitHub...).
 NavUpdates = Mises à jour

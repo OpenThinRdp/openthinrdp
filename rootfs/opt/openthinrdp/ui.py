@@ -1383,7 +1383,7 @@ def run_text():
         if not data: return False
         buf.insert(buf.get_end_iter(), data.decode('utf-8', 'replace')); return True
     GLib.io_add_watch(sys.stdin, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, on_text)
-    # --timeout N: ends with 70 after N seconds, a bar shows the time left (the update question)
+    # --timeout N: ends with 70 after N seconds, a bar shows the time left
     if A.timeout:
         bar = Gtk.ProgressBar(); card.pack_start(bar, False, False, 0)
         countdown(bar, TIMEOUT, 70)

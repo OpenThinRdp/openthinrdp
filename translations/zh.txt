@@ -39,13 +39,9 @@ REMOTE_ASK_T = 远程协助
 REMOTE_ASK = 管理员请求查看并操作此屏幕。允许吗？一分钟内无应答视为不允许。
 REMOTE_ASK_YES = 允许
 REMOTE_ASK_NO = 拒绝
-UPD_OFFER_T = 有新版本可用
-UPD_OFFER = 本机运行版本 %s。版本 %s 已发布，变更见下文。30 秒内无应答将自动安装。
-UPD_GET = 下载并使用 %s
-UPD_NOTNOW = 暂不
-UPD_MAJOR_T = 重大更新：%s
-UPD_MAJOR = 本机运行版本 %s。版本 %s 改变了会话的连接或运行方式：请阅读下方变更。仅在选择后才会安装。
-UPD_INSTALL = 正在安装新版本：完成后屏幕会自动重启。
+NEWER_T = 有新版本可用
+NEWER = OpenThinRDP %s 版已发布。请联系你的 IT 更新此设备。
+NEWER_SECURITY = OpenThinRDP %s 版已发布，包含安全修复。请联系你的 IT 更新此设备。
 P_NONET = 请检查网线。\n5 秒后重新尝试（第 %s 次，共 %s 次）
 P_NETWAIT_T = 正在等待网络
 P_ADDRWAIT = 网线已连接：正在等待网络地址（%s 秒）…
@@ -1217,6 +1213,8 @@ Label_UPDATE_CHANNEL = 更新通道
 Help_UPDATE_CHANNEL = stable = 正式发布的版本；beta = 也包括测试中的 beta 版本（取两者中较新的）。来自 GitHub；使用管理文件夹时由管理器决定。
 Label_UPDATE_MAJOR = 已放行的重大更新
 Help_UPDATE_MAJOR = 由“从 GitHub 获取版本”在第二次确认后写入：设备会安装到此版本为止的重大更新。留空 = 无。
+Label_UPDATE_IGNORE = 已忽略的版本
+Help_UPDATE_IGNORE = 站点决定暂不安装的版本：设备不会在登录界面提示它。由“更新”页面的“忽略此版本”写入。包含安全修复的版本仍会提示。
 ErrUpdateTo = 要安装的版本：latest，或 0.2.0 之类的版本号（字母、数字、点、短横线、下划线；不带 GitHub 标记中的 v）
 NoteUpdateToMissing = 要安装的版本 {0}：管理文件夹中没有 updates\versions\{0}.txt（及其签名和软件包）。从文件夹更新的设备会保持现有版本，直到它出现为止（“更新”页面，从 GitHub 获取指定版本...）。
 NavUpdates = 更新

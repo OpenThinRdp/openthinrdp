@@ -39,13 +39,9 @@ REMOTE_ASK_T = Asistencia remota
 REMOTE_ASK = Un administrador quiere ver y usar esta pantalla. ¿Permitirlo? Si no hay respuesta en un minuto, no.
 REMOTE_ASK_YES = Permitir
 REMOTE_ASK_NO = Rechazar
-UPD_OFFER_T = Nueva versión disponible
-UPD_OFFER = Este dispositivo tiene la versión %s. La versión %s está disponible, con los cambios que se indican abajo. Si no hay respuesta en 30 segundos, se instala.
-UPD_GET = Descargar y usar %s
-UPD_NOTNOW = Ahora no
-UPD_MAJOR_T = Actualización importante: %s
-UPD_MAJOR = Este dispositivo tiene la versión %s. La versión %s cambia cómo se conecta o se ejecuta una sesión: lee los cambios de abajo. Solo se instala si la eliges.
-UPD_INSTALL = Instalando la nueva versión: la pantalla se reinicia sola cuando termine.
+NEWER_T = Nueva versión disponible
+NEWER = Ha salido la versión %s de OpenThinRDP. Pide a tu equipo de TI que actualice este dispositivo.
+NEWER_SECURITY = Ha salido la versión %s de OpenThinRDP, con correcciones de seguridad. Pide a tu equipo de TI que actualice este dispositivo.
 P_NONET = Comprueba el cable de red.\nNuevo intento en 5 segundos (%s de %s)
 P_NETWAIT_T = Esperando la red
 P_ADDRWAIT = El cable está conectado: esperando una dirección de red (%s s)...
@@ -1217,6 +1213,8 @@ Label_UPDATE_CHANNEL = Canal de actualizaciones
 Help_UPDATE_CHANNEL = stable = las versiones publicadas; beta = también las versiones beta, con las correcciones en prueba (la más nueva de las dos). Desde GitHub; con la carpeta de gestión decide el gestor.
 Label_UPDATE_MAJOR = Actualización importante autorizada
 Help_UPDATE_MAJOR = La escribe Versión desde GitHub tras su segunda confirmación: los dispositivos instalan las actualizaciones importantes hasta esta versión. Vacío = ninguna.
+Label_UPDATE_IGNORE = Versión ignorada
+Help_UPDATE_IGNORE = Una versión que el sitio ha decidido no instalar por ahora: los dispositivos no la avisan en su pantalla de inicio de sesión. La escribe Ignorar esta versión en la página Actualizaciones. Una versión con correcciones de seguridad se avisa igualmente.
 ErrUpdateTo = Versión que se instalará: latest o una versión como 0.2.0 (letras, dígitos, punto, guion, guion bajo; sin la v de la etiqueta de GitHub)
 NoteUpdateToMissing = Versión que se instalará {0}: updates\versions\{0}.txt (con su firma y su paquete) no está en la carpeta de administración. Los dispositivos que se actualizan desde la carpeta se quedan con lo que tienen hasta que esté allí (página Actualizaciones, Versión de GitHub...).
 NavUpdates = Actualizaciones

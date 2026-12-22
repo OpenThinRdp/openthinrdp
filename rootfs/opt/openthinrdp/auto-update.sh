@@ -12,8 +12,7 @@
 #           with UPDATE_KEY=site only the key of the site, once the device has one (the manager re-signs the
 #           releases with it), else still the project key: a device is never left without updates
 # "check-notice [folder]": run by report.sh (every device but UPDATE_FROM=off): the signed security notice of the project
-# (lib/notice.sh), from GitHub, or from updates\notice\ of the management folder when its mount point is given. security=yes in a signed LATEST.txt: a release that installs by itself on a device without a management
-# folder even when it is a major update.
+# (lib/notice.sh), from GitHub, or from updates\notice\ of the management folder when its mount point is given.
 # "check <mounted folder>": run by report.sh every 5 minutes and at boot, with the folder mounted.
 # "check-github": run by report.sh too, but asks GitHub at most every 3 hours (UPDATE_GITHUB = owner/repository,
 # the latest release that is not a pre-release).
@@ -33,8 +32,9 @@ PROJECT_PQ=$OTR_PQ_PROJECT
 SITE_PQ=$OTR_PQ_SITE
 W=$OTR_LIB/update
 ST=$W/status
-# a device without a management folder asks before installing (kiosk.sh update_question): "<new> <current> [<major>]"
-OFFER=/run/openthinrdp-update-offer
+# a device of a management folder: the newest release of the project when it is newer than this device and the site
+# has not chosen to ignore it (newer_check): "version=<v>" and "security=yes|no", for the band of the sign-in screen
+NEWER=/run/openthinrdp-newer
 mkdir -p $W; chmod 700 $W
 # an update job of the manager (schedule.sh) asks now: no 3-hour pause, no UPDATE_HOURS, for one hour
 [ -n "$(find /run/openthinrdp-update-now -mmin -60 2>/dev/null)" ] && OTR_UPDATE_NOW=1
@@ -74,8 +74,7 @@ if [ "$1" = install ]; then
   if [ $rc = 0 ]; then
     # the last update installed, for the status and the diagnostics; the version running is $OTR/VERSION (install.sh)
     echo "$V" > "$OTR_LIB/update-version"
-    # an offer waiting on the screen was of before this version: gone (the next check offers what is newer still)
-    rm -f $OFFER /run/openthinrdp-update-notes
+    rm -f $NEWER
     echo "up to date: $V ($(date '+%d/%m %H:%M'))$(missing_note)" > $ST
     ev "software update $V installed$(missing_note)"
     rm -rf "$P" "$W"/*.tar.gz "$W"/attempts-*
@@ -109,15 +108,6 @@ get(){
 }
 # vle A B: version A is not newer than B (lib/common.sh ver_le, the Debian rule)
 vle(){ ver_le "$1" "$2"; }
-# notes FROM TO: the changes of the versions after FROM up to TO, from the CHANGELOG.md of the package (read out of it,
-# nothing unpacked), as plain text (the update question shows them)
-notes(){
-  local l v keep=0
-  while IFS= read -r l; do
-    if [[ $l == "## "* ]]; then v=${l#\#\# }; v=${v%% *}; keep=0; ! vle "$v" "$1" && vle "$v" "$2" && keep=1; fi
-    [ $keep = 1 ] && printf '%s\n' "$l"
-  done < <(tar -xzOf "$W/$F" ./CHANGELOG.md 2>/dev/null) | sed 's/\*\*//g; s/`//g; s/^## //'
-}
 if [ "$1" = check-notice ]; then . "$OTR/lib/notice.sh"; notice_check "${2:-}"; exit 0; fi
 # UPDATE_TO: latest, or the one version to have. Going back below the first version that knows this setting would
 # bring back an updater that ignores it and goes straight up again: refused.
@@ -134,25 +124,47 @@ if [ "$TO" != latest ]; then
   [[ $TO =~ ^[0-9A-Za-z._-]+$ ]] || finish "IGNORED: UPDATE_TO=$TO is not a version"
   ver_le "$MIN_TO" "$TO" || finish "IGNORED: UPDATE_TO=$TO, going back is possible to $MIN_TO or later"
 fi
+# newer_check: a device of a management folder installs only what the site published, never a release by itself. The
+# manager puts the index of the newest release of the project in updates\available\ (LATEST.txt with its signatures,
+# as the release has them, checked here with the key of the project): newer than this device, the sign-in screen shows
+# a small band, "version X is out, ask your IT" (the kiosk, notice_band), until the site ignores that version from the
+# manager (UPDATE_IGNORE=X). A release with security fixes (security=yes) is told about all the same.
+newer_check(){
+  # (the arrays of the keys have names of their own: upd_verify_index reads them by name, and has a k and a d of its own)
+  local a=$D/available d sec cur nk=("$PROJECT_KEY") nq=("$PROJECT_PQ")
+  avail_get(){ cp "$a/$1" "$2" 2>/dev/null; }
+  d=$(mktemp -d "$W/available.XXXXXX") || return 0
+  if [ -f "$a/LATEST.txt" ] && avail_get LATEST.txt "$d/LATEST.txt" && upd_verify_index avail_get LATEST.txt share "$d" nk nq \
+     && upd_index_fields "$d/LATEST.txt"; then
+    sec=$(kv security "$d/LATEST.txt"); [ "$sec" = yes ] || sec=no
+    cur=$(cat "$OTR/VERSION" 2>/dev/null)
+    if [ -n "$cur" ] && ! vle "$UPD_V" "$cur" && { [ $sec = yes ] || [ "$(cfg UPDATE_IGNORE)" != "$UPD_V" ]; }; then
+      printf 'version=%s\nsecurity=%s\n' "$UPD_V" "$sec" > $NEWER.new; chmod 644 $NEWER.new
+      cmp -s $NEWER.new $NEWER && rm -f $NEWER.new || mv -f $NEWER.new $NEWER
+      rm -rf "$d"; return 0
+    fi
+  fi
+  rm -rf "$d"; rm -f $NEWER; return 0; }
 # resolve_source <mode> [folder]: where the index comes from (check = the management folder, check-github = GitHub), and how often it is asked
 resolve_source(){
   case "$1" in
     check)
       SRC=share; D="$2/updates"; KEYS=("$PROJECT_KEY" "$SITE_KEY"); PQKEYS=("$PROJECT_PQ" "$SITE_PQ")
+      newer_check
       [ "$(cfg UPDATE_KEY)" = site ] && [ -s "$SITE_KEY" ] && { KEYS=("$SITE_KEY"); PQKEYS=("$SITE_PQ"); }
       [ "$TO" != latest ] && IDX=versions/$TO.txt
       [ -f "$D/$IDX" ] || { [ "$TO" != latest ] || finish "no update published in the management folder"
         finish "UPDATE_TO=$TO: this version is not in the management folder (updates\\versions)"; } ;;
     check-github)
       SRC=github; KEYS=("$PROJECT_KEY"); PQKEYS=("$PROJECT_PQ")
+      rm -f $NEWER
       REPO=$(cfg UPDATE_GITHUB)
       if [ "$TO" = latest ]; then BASE=${OTR_UPDATE_BASE_URL:-https://github.com/$REPO/releases/latest/download}
       else BASE=$(printf "${OTR_UPDATE_TAG_URL:-https://github.com/$REPO/releases/download/v%s}" "$TO"); fi
       # at most every 3 hours once GitHub answered (report.sh runs every 5 minutes: without network, e.g. right
       # after boot, it simply tries again at the next run); a changed UPDATE_TO is asked at once
-      # (an open offer is not held back: the answer from the device is waited for)
       # (OTR_UPDATE_NOW: a scheduled job of the manager asks now)
-      [ -z "$OTR_UPDATE_NOW" ] && [ -f $W/github-checked ] && [ "$(cat $W/github-checked)" = "$TO $CH" ] && [ ! -f $OFFER ] && [ $(( $(date +%s) - $(stat -c %Y $W/github-checked) )) -lt 10800 ] && exit 0 ;;
+      [ -z "$OTR_UPDATE_NOW" ] && [ -f $W/github-checked ] && [ "$(cat $W/github-checked)" = "$TO $CH" ] && [ $(( $(date +%s) - $(stat -c %Y $W/github-checked) )) -lt 10800 ] && exit 0 ;;
     *) echo "usage: $0 check <mounted folder> | check-github | install <version> [downgrade]"; exit 2 ;;
   esac
 }
@@ -209,11 +221,11 @@ decide_install(){
   # the version running: the one of the image or of the last package installed (install.sh writes it). Not the record
   # of the last update (update-version): a newer image over a kept /var/lib would still say the update of before
   CUR=$(cat "$OTR/VERSION" 2>/dev/null)
-  [ "$V" = "$CUR" ] && { rm -f $OFFER; retry_missing; finish "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))$(missing_note)"; }
+  [ "$V" = "$CUR" ] && { retry_missing; finish "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))$(missing_note)"; }
   DOWN=""
   if [ -n "$CUR" ] && vle "$V" "$CUR"; then
     # older than the installed one: only when asked for by UPDATE_TO
-    [ "$TO" = latest ] && { rm -f $OFFER; finish "up to date: $CUR ($SRC has $V, older: ignored)"; }
+    [ "$TO" = latest ] && { finish "up to date: $CUR ($SRC has $V, older: ignored)"; }
     DOWN=downgrade
   fi
   if [ -n "$LIVE_LOST" ]; then
@@ -248,34 +260,16 @@ decide_install(){
   # downloaded: what it still needs, now that its size is known (the unpacked copy and the install)
   room $(( $(stat -c %s "$W/$F") / 1024 * 2 )) || exit 0
   # Major updates (a change to how a session connects or runs): LATEST.txt, signed, names the newest one in major=.
-  # Going from below it to it or past it crosses it. Never by itself: through the manager, or asked on the device.
+  # Going from below it to it or past it crosses it. A device without a management folder installs it by itself, as
+  # every other update: in the background, during a session too, and the next session has it (a device left on an
+  # old version keeps the faults the newer ones fixed). A managed device (central settings from a management folder)
+  # installs what the site published, a major one only once the manager released it to this device: UPDATE_MAJOR
+  # (written by the manager after its second confirmation, in common.conf or in the file of a group) at that major
+  # version or later.
   MAJ=$(kv major $W/LATEST.txt); [[ $MAJ =~ ^[0-9A-Za-z._-]+$ ]] || MAJ=""
   CROSS=""; [ -n "$MAJ" ] && [ -z "$DOWN" ] && ! vle "$MAJ" "$CUR" && vle "$MAJ" "$V" && CROSS=$MAJ
-  if [ -s "$OTR_LIB/central-common.conf" ]; then
-    # Managed (central settings from a management folder): updates as the site says, no question on the device. A
-    # major one only once the manager released it to this device: UPDATE_MAJOR (written by the manager after its
-    # second confirmation, in common.conf or in the file of a group) at that major version or later.
-    if [ -n "$CROSS" ] && ! { [ -n "$(cfg UPDATE_MAJOR)" ] && vle "$CROSS" "$(cfg UPDATE_MAJOR)"; }; then
-      rm -f $OFFER; finish "found $V ($SRC): major update ($CROSS), installed once it is released from the manager"
-    fi
-  else
-    # No management folder (the live system from the USB stick, an image of its own with site.conf only): a normal
-    # update installs by itself, as on the devices of a folder: in the background, during a session too, and the next
-    # session has it (not asked at the sign-in screen, where the first start would wait for it). A major update
-    # only is asked on the device, at the sign-in screen, with its changes (kiosk.sh update_question): only with a yes,
-    # "not now" until the next start.
-    # a security update (security=yes in the signed LATEST.txt) is installed without the question, also a major one
-    if [ -n "$CROSS" ] && [ "$(kv security $W/LATEST.txt)" = yes ]; then
-      [ -f "$W/security-said-$V" ] || { touch "$W/security-said-$V"; ev "software update $V: a security update, installed without the question although it is a major update ($CROSS)"; }
-      CROSS=""
-    fi
-    if [ -n "$CROSS" ] && [ "$(kread openthinrdp-update-accepted 64)" != "$V" ]; then
-      [ -f "$OTR_KRUN/openthinrdp-update-declined" ] && { rm -f $OFFER; finish "kept $CUR by choice on the device ($V available, $SRC), asked again at the next start"; }
-      notes "$CUR" "$V" > /run/openthinrdp-update-notes 2>/dev/null; chmod 644 /run/openthinrdp-update-notes
-      printf '%s %s %s\n' "$V" "$CUR" "$CROSS" > $OFFER.new; chmod 644 $OFFER.new
-      cmp -s $OFFER.new $OFFER && rm -f $OFFER.new || mv -f $OFFER.new $OFFER
-      finish "found $V ($SRC): asked on the device at the sign-in, major update"
-    fi
+  if [ -n "$CROSS" ] && [ -s "$OTR_LIB/central-common.conf" ] && ! { [ -n "$(cfg UPDATE_MAJOR)" ] && vle "$CROSS" "$(cfg UPDATE_MAJOR)"; }; then
+    finish "found $V ($SRC): major update ($CROSS), installed once it is released from the manager"
   fi
   # UPDATE_HOURS = the hours an update may install in (02-05, also across midnight: 22-06), managed devices only; the
   # package is already here, it installs at the first report inside them (or at once with a scheduled update job)
@@ -293,7 +287,7 @@ start_install(){
   # answer on the device) is not unpacked again at every check, every 5 minutes, on a disk that is often a small flash
   rm -rf "$W/pkg-$V"; mkdir -p "$W/pkg-$V"
   tar -xzf "$W/$F" -C "$W/pkg-$V" || { rm -rf "$W/pkg-$V"; finish "ERROR $V: package cannot be extracted"; }
-  rm -f $OFFER /run/openthinrdp-update-now
+  rm -f /run/openthinrdp-update-now
   # the status before the start: the install, already running once systemd-run returns, writes its own after it
   if [ -n "$DOWN" ]; then echo "found $V ($SRC$PIN): going back from $CUR, install started" > $ST
   else echo "found $V ($SRC$PIN): install started" > $ST; fi

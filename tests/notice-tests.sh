@@ -7,7 +7,7 @@ NU=$OTR_LIB/update; NV=$(cat $OTR/VERSION 2>/dev/null); NT=$(mktemp -d)
 nclean(){ rm -rf "${NU:?}"/pkg-* "${NU:?}"/attempts-* "${NU:?}"/openthinrdp-update-*.tar.gz; }
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf $NT/cc.keep
 cp -a "$OTR_CONF" $NT/conf.keep 2>/dev/null; : > "$OTR_CONF"
-nclean; rm -f /run/openthinrdp-update-offer /run/openthinrdp-notice /run/openthinrdp-live-old
+nclean; rm -f /run/openthinrdp-notice /run/openthinrdp-live-old
 # a stand-in for systemd-run (no systemd in the container); the real one, if any, is put back at the end
 [ -e /usr/local/bin/systemd-run ] && cp -p /usr/local/bin/systemd-run $NT/sdrun.keep
 printf '#!/bin/bash\nexit 0\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
@@ -144,15 +144,14 @@ nclean
 kill $NP 2>/dev/null; wait $NP 2>/dev/null; unset OTR_UPDATE_NOTICE_URL
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_LIB/pq-required.github $OTR_LIB/notice.txt /run/openthinrdp-notice
 
-# --- security=yes: installs without the question although it is a major update, on a device without a management folder
-echo 0.1.0 > $OTR/VERSION; rm -rf /tmp/otr-release /run/openthinrdp-update-offer; nclean; : > $OTR_EVENTS
+# --- a major release: installs by itself without a management folder, security=yes or not; with one, it waits for the manager
+echo 0.1.0 > $OTR/VERSION; rm -rf /tmp/otr-release; nclean; : > $OTR_EVENTS
 secrel(){ release "$1" p@example.invalid /tmp/otr-release "$1"; echo "security=yes" >> /tmp/otr-release/LATEST.txt; gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o /tmp/otr-release/LATEST.txt.sig /tmp/otr-release/LATEST.txt; }
 secrel 0.2.0; notice_github_check
-ok "security=yes in the signed LATEST.txt: a major release installs by itself on a device without a management folder, said in the events, no question" 'grep -q "^found 0.2.0 (github): install started" $NU/status &&
-  [ ! -f /run/openthinrdp-update-offer ] && grep -q "0.2.0: a security update, installed without the question although it is a major update" $OTR_EVENTS'
+ok "security=yes in the signed LATEST.txt: a major release installs by itself on a device without a management folder" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
 nclean; release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; notice_github_check
-ok "without security=yes the same major release is only offered on the device" 'grep -q "asked on the device at the sign-in, major update" $NU/status && [ -f /run/openthinrdp-update-offer ]'
-nclean; rm -f /run/openthinrdp-update-offer; printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; secrel 0.2.0; notice_github_check
+ok "without security=yes the same major release installs by itself too, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
+nclean; printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; secrel 0.2.0; notice_github_check
 ok "security=yes on a device with a management folder: a major update still waits for the manager" 'grep -q "major update (0.2.0), installed once it is released from the manager" $NU/status'
 rm -f $OTR_LIB/central-common.conf; nclean
 
@@ -169,7 +168,7 @@ ok "the line for a live stick says the two versions and the Assistant, in every 
   [[ $t == *"OpenThinRDP Assistant"* ]] || exit 1; done )'
 
 # put back
-echo "$NV" > $OTR/VERSION; nclean; rm -f $NU/notice-checked $NU/bad-notice /run/openthinrdp-update-offer
+echo "$NV" > $OTR/VERSION; nclean; rm -f $NU/notice-checked $NU/bad-notice
 cp -p $NT/real-mldsa.keep $OTR/keys/openthinrdp-release-mldsa.pem
 [ -f $NT/cc.keep ] && mv $NT/cc.keep $OTR_LIB/central-common.conf
 if [ -f $NT/sdrun.keep ]; then cp -p $NT/sdrun.keep /usr/local/bin/systemd-run; else rm -f /usr/local/bin/systemd-run; fi

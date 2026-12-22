@@ -12,7 +12,8 @@ A version is published only when every point below holds. A known defect is neve
    a problem that was gone.
 5. **A major update?** (a change to how a session connects or runs): the file `MAJOR` set to the version and the
    entry of the [CHANGELOG](../CHANGELOG.md) marked **Major update**. Devices with a management folder then install
-   it only once the manager released it, with a second confirmation.
+   it only once the manager released it, with a second confirmation; devices without one install it by themselves
+   (versions before 0.5.0 ask first: think twice, an unanswered question leaves them on the old version).
 6. **The CHANGELOG** says what changed in words an administrator understands, with what to do when something must
    be done. The tests refuse a `VERSION` without its dated entry, an older release left without its date, and a
    [translations/](../translations/) behind the texts of the devices; the build of the manager

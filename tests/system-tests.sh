@@ -66,7 +66,7 @@ ok "kread: what the kiosk wrote, read with its rights: a link it put there to a 
 # the one exception: kiosk-after-session.sh, right after an update, asks only whether the kiosk of before the update
 # left its Shut down mark there ([ -f ]): nothing read, nothing written
 ok "no script of root reads or writes the files of the kiosk in /tmp any more" '! grep -n "/tmp/kiosk\.\|/tmp/openthinrdp-\|/tmp/otr-policy" $OTR/*.sh $OTR/lib/*.sh $OTR/ui.py &&
-  grep -q "kread kiosk.log" $OTR/keep-session-log.sh && grep -q "kread kiosk.log" $OTR/diag-bundle.sh && grep -q "kread openthinrdp-update-accepted" $OTR/auto-update.sh'
+  grep -q "kread kiosk.log" $OTR/keep-session-log.sh && grep -q "kread kiosk.log" $OTR/diag-bundle.sh && grep -q "kread openthinrdp-update-now" $OTR/auto-update.sh'
 # install.sh runs with the kiosk of before the update: Shut down pressed during the install is in /run/openthinrdp/kiosk
 # (an older kiosk: /tmp), either way X is not restarted under the notice
 ok "update: Shut down pressed during the install keeps X running for the power off" '[ "$(grep -c "openthinrdp-poweroff-pending" /src/management/publish/install.sh)" = 1 ] &&

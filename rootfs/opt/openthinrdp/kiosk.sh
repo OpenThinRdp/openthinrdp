@@ -357,8 +357,6 @@ sign_in_loop(){
     # what the screen is drawn from, before the settings are read: anything that changes after it draws it again
     form_sig > "$FORMSIG.new" 2>/dev/null && mv -f "$FORMSIG.new" "$FORMSIG"
     settings_load
-    # a new version offered to a device without a management folder: asked before the sign-in screen (update_question)
-    update_question
     notice_band
     look
     # the keyboard of the settings now, also when the management folder changed it (or the language it follows):
@@ -400,7 +398,6 @@ main(){
   watch_screen &
   pointer_idle_hide
   frdp_caps_read || { frdp_ask >/dev/null 2>&1 & }
-  start_update_check
   region_question
   first_hardware_test
   first_network

@@ -335,9 +335,16 @@ a management folder (central settings) never installs one by itself, also with `
 `_group.conf` of the groups it goes to. Until then its status says so.
 
 **A device without a management folder** (the live system from the USB stick, or an image of its own with
-`site.conf` only, without central settings) has nobody else to decide: it takes the updates from GitHub and asks on
-its screen, at the sign-in, with the changes of the new version. A normal update installs after 30 seconds without
-an answer; a major update only with a yes. *Not now* lasts until the next start.
+`site.conf` only, without central settings) has nobody else to decide: it takes every update from GitHub and installs
+it by itself, a major one too, in the background (during a session too: the next session has it). A device left on an
+old version keeps the faults the newer ones fixed.
+
+**A newer release, on a fleet you manage.** Nothing is installed by itself: the site decides. At every check of the
+releases the manager puts the index of the newest release of the project in `updates\available\` (with its
+signatures, checked by every device with the key of the project). A device below it shows a small band at its
+sign-in screen: the version is out, ask your IT. The manager says the same on its Home, a white message, until the
+devices have it or IT presses **Ignore this version** (`UPDATE_IGNORE` in `common.conf`: the band goes too). A release
+with security fixes shows in red and cannot be ignored.
 
 ### Pilot devices and going back
 
