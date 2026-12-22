@@ -15,11 +15,6 @@ OTR_KRUN=/run/openthinrdp/kiosk
 # made by root (boot.sh, and install.sh after an update): /run/openthinrdp of root, the directory of the kiosk in it
 otr_krun(){ local u; u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) || return 0
   install -d -m 755 -o root -g root /run/openthinrdp && install -d -m 700 -o "$u" -g "$(id -g "$OTR_KIOSK_USER")" "$OTR_KRUN"; }
-# the X session of the kiosk again, with the files installed now (root: install.sh, kiosk-after-session.sh): its X
-# ended, openthinrdp-session.service restarts it (started here too, should it have been stopped)
-otr_session_restart(){ local i
-  pkill -x Xorg; for i in $(seq 1 50); do pgrep -x Xorg >/dev/null || break; sleep 0.1; done
-  systemctl start openthinrdp-session.service; }
 
 # kread <name> <bytes>: a file of OTR_KRUN, at most its last <bytes>, read with the rights of the kiosk account when
 # root reads it (a link the kiosk put there in place of its file, to a file of root, gives nothing)
@@ -40,14 +35,14 @@ otr_session(){ local p u
     u=$(kread kiosk.user 256 | head -1 | tr -d '\000-\037\177'); printf '%s\n' "$u"; return 0
   done
   return 1; }
-# the script runs as root for the kiosk account, through sudo (sudo sets SUDO_UID, the kiosk cannot; root's own
+# the script runs as root for the kiosk account, asked through otrd (it sets SUDO_UID, the kiosk cannot; root's own
 # callers, central-apply.sh, boot.sh, have none)
 otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
 # The PIN of the settings: its hash is a secret of root. The kiosk account reads the settings files (everything else in them
 # is its own business), so the hash is never in them: it lives in $OTR_PIN (the PIN of this device) and $OTR_PIN_SITE (the one
 # the site sets, as a default: the file of the device wins, even empty = no PIN), both mode 600. The kiosk only learns that
 # a PIN is set (otr_pin_isset: stat does not need the right to read) and asks root to check what was typed
-# (settings-pin.sh check, sudo). The value is pbkdf2-sha256:<iterations>:<salt>:<key> (salted and slow). The plain SHA-256 of
+# (settings-pin.sh check, through otrd). The value is pbkdf2-sha256:<iterations>:<salt>:<key> (salted and slow). The plain SHA-256 of
 # the oldest settings is no longer taken on a save; one already on a device keeps working, and root puts the salted form
 # in its place the first time the right PIN is typed (otr_pin_upgrade).
 OTR_PIN=$OTR_ETC/settings-pin
@@ -60,8 +55,6 @@ otr_pin_isset(){ local f
 otr_pin_hash(){ local f
   for f in "$OTR_PIN" "$OTR_PIN_SITE"; do [ -e "$f" ] && { tr -d '\r\n ' < "$f"; return 0; }; done
   cfg SETTINGS_PIN_SHA256; }
-# what the device has when it sets no PIN of its own
-otr_pin_base(){ if [ -e "$OTR_PIN_SITE" ]; then tr -d '\r\n ' < "$OTR_PIN_SITE"; else cfg_base SETTINGS_PIN_SHA256; fi; }
 # otr_pin_write FILE VALUE: whole or not at all, root only
 otr_pin_write(){ local t; t=$(mktemp "$OTR_ETC/.pin.XXXXXX" 2>/dev/null) && chmod 600 "$t" && printf '%s' "$2" > "$t" && mv -f "$t" "$1" || { rm -f "$t"; return 1; }; }
 # A hash that came in a settings file (a site.conf of an update or of the site stick, a device file of before this version):
@@ -125,21 +118,9 @@ _otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
   [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now $r" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
   return 1; }
 
-# otr_replace_file SRC DEST [MODE]: DEST becomes a copy of SRC with one rename (a lookup never finds it empty or half written,
-# a power cut leaves the old or the new file); in place only where it cannot be renamed over (a mount point, as in a container)
-otr_replace_file(){ local t; t=$(mktemp "$2.XXXXXX" 2>/dev/null) && cat "$1" > "$t" 2>/dev/null && chmod "${3:-644}" "$t" && mv -f "$t" "$2" 2>/dev/null && return 0
-  [ -z "${t:-}" ] || rm -f "$t"; cat "$1" > "$2" 2>/dev/null && chmod "${3:-644}" "$2"; }
 # otr_fmt TEXT VALUE...: TEXT with each %s replaced by the next VALUE. Any other % stays as it is: a translation passed to
 # printf as the format would lose the message at a stray % (100%)
 otr_fmt(){ local t=$1 r="" v; shift; for v; do [[ $t == *%s* ]] || break; r+=${t%%%s*}$v; t=${t#*%s}; done; printf '%s' "$r$t"; }
-# otr_bytes TEXT: its length in bytes. ${#x} counts characters in the UTF-8 locale of the image, and the limits of the Wi-Fi
-# (a name of 32, a passphrase of 8-63) are bytes.
-otr_bytes(){ local LC_ALL=C; echo ${#1}; }
-# otr_wifi_psk SSID PASSPHRASE: the 64 hex digits of the key, as wpa_passphrase computes it (PBKDF2-HMAC-SHA1, the name as
-# salt, 4096 rounds). The passphrase goes in on standard input: wpa_passphrase takes it as an argument, which any process
-# list would show. Nothing on the output when it fails.
-otr_wifi_psk(){ printf '%s' "$2" | python3 -c 'import hashlib, os, sys
-sys.stdout.write(hashlib.pbkdf2_hmac("sha1", sys.stdin.buffer.read(), os.fsencode(sys.argv[1]), 4096, 32).hex())' "$1" 2>/dev/null; }
 
 # otr_name_ok NAME: a name from outside (a stick label, a group, a file name) is safe to put in a path as one name: not
 # empty, no "/", no control character, no leading dot (so never "." or "..", which would walk out of the directory)
@@ -153,27 +134,14 @@ otr_name_ok(){ [[ -n ${1-} && $1 != .* && $1 != */* && $1 != *[[:cntrl:]]* ]]; }
 # dozens before its sign-in screen. The value is the first line of the key, every CR out, the spaces around it
 # dropped (LC_ALL=C: a value that is not valid UTF-8 is read byte by byte).
 cfg(){ local _cv _cn; _cfg_get "$1" && printf '%s%s' "$_cv" "$_cn"; return 0; }
-# cfgv VAR KEY: the same value into VAR (as $(cfg KEY) gives it: without the newline after it), with no subshell: every
-# $(cfg ...) is a fork of the shell, and the kiosk asks for dozens of values before each sign-in screen
+# cfgv VAR KEY: the same value into VAR (as $(cfg KEY) gives it: without the newline after it), with no subshell
 cfgv(){ local _cv _cn; _cfg_get "$2" || _cv=""; printf -v "$1" '%s' "$_cv"; }
-# The three files read once into memory: cfg_load keeps them, and cfg and cfgv read that copy until cfg_load runs
-# again; cfg_unload goes back to the files. For a caller that asks for many values in a row and knows when the files
-# change (the kiosk: before each sign-in screen and each connection, after it saves). The same values as from the files.
-_OTR_CFG=(); _OTR_CFGSET=""
-cfg_load(){ local f c i=0 LC_ALL=C; _OTR_CFG=(); _OTR_CFGSET=1
-  for f in "$OTR_CONF" "$OTR_SITE" "$OTR_DEFAULTS"; do
-    if [ -f "$f" ]; then c=""; { IFS= read -r -d '' c; } 2>/dev/null < "$f"; _OTR_CFG[i]=$c; fi
-    i=$((i + 1))
-  done; }
-cfg_unload(){ _OTR_CFG=(); _OTR_CFGSET=""; }
 # KEY -> _cv (the value) and _cn (the newline after it in the file, or nothing), for cfg and cfgv; 1 = no file has it
 _cfg_get(){
-  local f c i=0 re=$'(^|\n)'"$1"$'=([^\n]*)(\n?)' LC_ALL=C
+  local f c re=$'(^|\n)'"$1"$'=([^\n]*)(\n?)' LC_ALL=C
   [[ $1 =~ ^[A-Za-z0-9_]+$ ]] || return 1
   for f in "$OTR_CONF" "$OTR_SITE" "$OTR_DEFAULTS"; do
-    if [ -n "$_OTR_CFGSET" ]; then [ -n "${_OTR_CFG[i]+x}" ] || { i=$((i + 1)); continue; }; c=${_OTR_CFG[i]}
-    else [ -f "$f" ] || { i=$((i + 1)); continue; }; c=""; { IFS= read -r -d '' c; } 2>/dev/null < "$f"; fi
-    i=$((i + 1))
+    c=""; [ ! -f "$f" ] || IFS= read -r -d '' c 2>/dev/null < "$f"
     [[ $c =~ $re ]] || continue
     c=${BASH_REMATCH[2]//$'\r'/}; c=${c#"${c%%[! ]*}"}
     _cv=${c%"${c##*[! ]}"}; _cn=${BASH_REMATCH[3]}; return 0
@@ -182,10 +150,6 @@ _cfg_get(){
 }
 # cfg_num KEY DEFAULT: a number, or DEFAULT when the value is missing or not a number
 cfg_num(){ local v; cfgv v "$1"; [[ $v =~ ^[0-9]{1,6}$ ]] && echo $((10#$v)) || echo "$2"; }
-# cfg_base KEY: what the device would have if it did not set the key itself (site file, then defaults). save-config.sh
-# stores a key only when its value differs from this one, so the device file holds the choices of this device and not a
-# copy of every default: a new site.conf still reaches the device for everything it did not change.
-cfg_base(){ kv "$1" "$OTR_SITE" "$OTR_DEFAULTS" | sed 's/^ *//; s/ *$//'; }
 # kv KEY FILE...: the value of the first KEY= line in the first FILE that has the key, every CR out (a file edited on
 # Windows); nothing, and 1, when none has it. KEY is a name (letters, digits, _), anything else is refused, never taken
 # as a pattern. For the files of KEY=value lines that are not the settings of the device (cfg reads those): an update's
@@ -193,24 +157,17 @@ cfg_base(){ kv "$1" "$OTR_SITE" "$OTR_DEFAULTS" | sed 's/^ *//; s/ *$//'; }
 kv(){ local k=$1 f; shift; [[ $k =~ ^[A-Za-z0-9_]+$ ]] || return 1
   for f; do [ -f "$f" ] && grep -q "^$k=" "$f" && { sed -n "s/^$k=//p" "$f" | head -1 | tr -d '\r'; return 0; }; done
   return 1; }
-# ver_le A B: version A is not newer than B, by the Debian rule (dpkg): the one comparison of the updater, the notice and
-# the installer (management/publish/install.sh, which runs before this file is sourced, calls dpkg the same way)
-ver_le(){ dpkg --compare-versions "$1" le "$2" 2>/dev/null; }
 # a web page in the settings (web button or kiosk page): the only reason a device has a browser
 web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }; }
 # the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the older words for it are
 # full. $1 instead of the setting when given. A word nobody knows (a near miss of "off") is off, the most private level, and
-# never full: nothing is sent because of a typing error (anon_known says it, save-config.sh refuses it)
+# never full: nothing is sent because of a typing error (save-config.sh refuses it)
 anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; ""|full|on|yes|1|true|all|completo|tutto|volledig) echo full ;; *) echo off ;; esac; }
-# anon_known VALUE: 0 when VALUE is a word anon_level knows (or empty: the setting as it is)
-anon_known(){ case "$(echo "$1" | tr "A-Z" "a-z")" in ""|off|no|0|false|disattivato|spento|uit|errors|errori|error|errors-only|fouten|full|on|yes|1|true|all|completo|tutto|volledig) return 0 ;; esac; return 1; }
 # the level the data are sent at now: the setting (or $1), but full while a feature in beta is on (the sign-in with a PIN, a
 # badge or a QR card), to help the project find what goes wrong with it (docs/privacy.md)
 anon_effective(){ case "$(cfg SIGNIN)" in ""|password) anon_level "$@" ;; *) echo full ;; esac; }
 # the stable anonymous id of stats.sh goes with the data, so turning them on again starts from a new one
 anon_forget(){ rm -f "$OTR_LIB/anon-id" "$OTR_LIB/anon-id.new" /run/openthinrdp/stats/anon-id; }
-# chosen on this device or for the site: a new device that has neither is asked at its first start (kiosk.sh)
-anon_decided(){ grep -qs "^ANON_STATS=" "$OTR_CONF" "$OTR_SITE"; }
 # The environment: domain (an Active Directory domain: brokers, collections, central management) or workgroup
 # (computers not in a domain: one PC or virtual machine). SETUP when set, else guessed from what is there: a device
 # with a domain keeps every setting in view, one in a workgroup sees only what applies. Empty = nothing set yet (the
@@ -224,29 +181,7 @@ setup_kind(){ local s d l f m x
 }
 # a device with central settings (a management folder, the manager): the site decides, nothing is asked on the screen
 managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
-# The names of the keys the management folder sets, without their values: central-*.conf are root's only (they may hold
-# the Wi-Fi key), and the kiosk needs to know what the folder decides (the Screens button). $OTR_LIB/central-keys, one
-# name per line, readable by all; written by report.sh after it copies the files of the folder.
-# central_conf: the central files (the management folder's settings) as one text, every CR and UTF-8 mark out (they are
-# written on Windows), for the scripts that look in them
-central_conf(){ local f; for f in "$OTR_LIB"/central-*.conf; do [ -f "$f" ] && sed 's/\r$//; 1s/^\xEF\xBB\xBF//' "$f"; done; return 0; }
-central_keys_write(){ cat "$OTR_LIB"/central-*.conf 2>/dev/null | tr -d '\r' | sed 's/^\xEF\xBB\xBF//' |
-  sed -n 's/^[[:space:]]*\([A-Z][A-Z0-9_]*\)[[:space:]]*=.*/\1/p' | sort -u > "$OTR_LIB/central-keys.new" &&
-  chmod 644 "$OTR_LIB/central-keys.new" && mv -f "$OTR_LIB/central-keys.new" "$OTR_LIB/central-keys"; }
-# the live system started from a USB stick (not installed), and one that cannot keep its settings (Ventoy or another
-# boot manager, a CD, no room on the stick: persist.sh): everything set on it is lost at power off
-live_stick(){ [ -d /run/live/medium ] && ! otr_installed; }
-# the live system writes onto its settings partition (persist.sh): what it writes now is still there at the next start
-live_kept(){ grep -q ' /run/live/persistence/' /proc/mounts; }
-live_unsaved(){ local s=""; live_stick || return 1; { IFS= read -r s < /run/openthinrdp-persist; } 2>/dev/null
-  case "$s" in "not a live stick"|"no room") return 0 ;; esac; return 1; }
-# every key that a configuration file may contain (the ones documented in defaults.conf + HOSTNAME)
-cfg_keys(){ echo HOSTNAME; grep -oE '^[A-Z][A-Z0-9_]*=' "$OTR_DEFAULTS" | tr -d '='; }
 
-# logo and background picture in use: the ones of the management folder (branding.sh) when there, otherwise LOGO and
-# the image's own
-otr_logo(){ if [ -f "$OTR_LIB/branding/logo.png" ]; then echo "$OTR_LIB/branding/logo.png"; else cfg LOGO; fi; }
-otr_splash(){ if [ -f "$OTR_LIB/branding/splash.png" ]; then echo "$OTR_LIB/branding/splash.png"; else otr_image_splash "$(cfg BG_TOP)" "$(cfg BG_BOTTOM)"; fi; }
 # bg_light TOP BOTTOM: the two background colours (#rrggbb) are light on average (perceived brightness over half)
 bg_light(){ local c s=0 n=0; for c in "$1" "$2"; do [[ $c =~ ^#[0-9a-fA-F]{6}$ ]] || continue
   s=$(( s + 299 * 16#${c:1:2} + 587 * 16#${c:3:2} + 114 * 16#${c:5:2} )); n=$((n + 1)); done
@@ -260,11 +195,8 @@ otr_image_splash(){ if [ -f "$OTR/branding/splash-card.png" ] && bg_light "$1" "
 # (flock), which report.sh takes too when it cuts the log: a line written meanwhile is never lost
 ev(){ local t; printf -v t '%(%Y-%m-%d %H:%M:%S)T' -1
   { flock -w 5 9; printf '%s %s\n' "$t" "$*" >&9; } 9>>"$OTR_EVENTS" 2>/dev/null; }
-# a software update installing now (auto-update.sh install, started as the transient unit openthinrdp-update). Not
-# "systemctl is-active": once that unit is collected, every query makes systemd log "Failed to open
-# /run/systemd/transient/openthinrdp-update.service" (the kiosk asks every 5 s: 10000 lines a day)
-# (root's process only: a command line of another account that names the script is not an update)
-updating(){ pgrep -u 0 -f -- "^([^ ]*/(ba)?sh )?$OTR/auto-update.sh install" >/dev/null 2>&1; }
+# a software update is installing now: its program holds the lock of its progress file, however it ends
+updating(){ [ -e /run/openthinrdp-update-progress ] && ! flock -ns /run/openthinrdp-update-progress true; }
 
 # The name to connect to with Kerberos. The ticket is for TERMSRV/<server name>, and a name shared by several servers
 # (a round-robin alias for the brokers) or an IP address is nobody's: the Kerberos library then looks the address up
@@ -360,8 +292,6 @@ pkg_debs(){ local a d x; a=$(otr_arch)
     if [ "$x" = all ] || [ "$x" = "$a" ]; then echo "$d"; fi
   done; }
 
-# fingerprints and post-quantum signatures: lib/signatures.sh (next to this file, also inside an update package)
-. "${BASH_SOURCE[0]%/*}/signatures.sh"
 
 # What a stuck FreeRDP was doing, before it is killed: its threads (state, where they sleep, the system call they
 # wait in), with eu-stack their stacks when it is installed, and the end of its log. Kept across a restart in
@@ -383,9 +313,3 @@ hang_report(){ local f=$OTR_LOG/session-hang.log t
   # shutdown (keep-session-log.sh collects them itself, OTR_NO_DIAG)
   [ -n "${OTR_NO_DIAG:-}" ] || { ( sleep 5; sudo -n "$OTR/diag-bundle.sh" watchdog ) >/dev/null 2>&1 < /dev/null & }
 }
-# udp_countsv: the UDP datagrams this device received and sent so far, into UDP_IN and UDP_OUT; all sockets: on a thin
-# client nearly all are the UDP transport of FreeRDP, the rest (DNS, time) is a few datagrams now and then. Read by the
-# shell itself, without a subshell: the watchdog asks every 5 s for as long as a session lasts
-udp_countsv(){ local k a b c d n=0; UDP_IN=""; UDP_OUT=""
-  while read -r k a b c d _; do [ "$k" = Udp: ] && { n=$((n + 1)); [ $n = 2 ] && { UDP_IN=$a; UDP_OUT=$d; return 0; }; }; done < /proc/net/snmp
-  return 1; }

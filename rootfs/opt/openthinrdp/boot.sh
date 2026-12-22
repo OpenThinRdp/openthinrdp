@@ -15,7 +15,7 @@ fi
 # A new device (installer, live system) is called "thinclient": it gets a name of its own from the MAC address of
 # its network card, so devices installed from the same image do not report over each other in the management
 # folder. Only while the name is still the default one: a name set later (dialog, central settings) stays.
-# First thing: the settings dialog of a new device waits for it (kiosk.sh).
+# First thing: the settings dialog of a new device waits for it (otr/kiosk/firststart.py).
 if [ "$(hostname)" = thinclient ]; then
   . "$OTR/lib/netif.sh"
   MAC=$(tr -d ':' < "/sys/class/net/$(main_nic)/address" 2>/dev/null)

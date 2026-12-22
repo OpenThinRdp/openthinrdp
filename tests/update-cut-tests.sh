@@ -65,8 +65,9 @@ cut_pkg; mkdir -p $CP/debs; debmk otr-cutdeb 1.0 all $CP/debs/otr-cutdeb_1.0_all
 ok "update that fails before any file is replaced: nothing to finish at the next start" '[ $r = 1 ] && [ ! -e $UC/unfinished ] && grep -q "^old 1" /opt/cutprobe/f1'
 cut_pkg; cut_run CUT_MV=/opt/cutprobe/f3; echo 5 > $UC/unfinished.tries; resume
 ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] && grep -q "left to the updater" $OTR_EVENTS && ! grep -q reboot /tmp/uc.systemctl'
+ui_pkg; cut_run "CUT_MV=*/openthinrdp/screens/wifi.py"; r=$?
 # the step through 0.4.4: a step that fails is tried 3 times, then once a day
-cut_pkg; printf '#!/bin/bash\necho x >> /tmp/uc.bridge\nexit 1\n' > $CP/rootfs/opt/openthinrdp/update-bridge.sh; echo 0.3.0 > $OTR/VERSION; rm -f /tmp/uc.bridge $UC/bridge-fails
+cut_pkg; mkdir -p $CP/rootfs/opt/openthinrdp/otr/updates; touch $CP/rootfs/opt/openthinrdp/otr/__init__.py $CP/rootfs/opt/openthinrdp/otr/updates/__init__.py; printf 'def main(version):\n    open("/tmp/uc.bridge", "a").write("x\\n")\n    return 1\n' > $CP/rootfs/opt/openthinrdp/otr/updates/bridge.py; echo 0.3.0 > $OTR/VERSION; rm -f /tmp/uc.bridge $UC/bridge-fails
 for i in 1 2 3 4 5; do cut_run; done; n3=$(wc -l < /tmp/uc.bridge); touch -d "-2 days" $UC/bridge-fails; cut_run; cut_run
 ok "the step through 0.4.4: 3 failures, then not downloaded again at every check, once a day" '[ $n3 = 3 ] && [ "$(wc -l < /tmp/uc.bridge)" = 4 ] && grep -q "failed 3 times" $OTR_EVENTS'
 rm -f $UC/bridge-fails /tmp/uc.bridge
@@ -80,21 +81,22 @@ uc_release(){ local v=$1 d=$2 s; s=$(mktemp -d); mkdir -p "$d"; rm -f "$d"/LATES
   printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" "$(sha256sum < "$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" > "$d/LATEST.txt"
   gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"; }
 # cut while the step installs 0.4.4 with its own code: the next start runs it again
-uc_clean; uc_release 0.4.4 /tmp/uc.br/v0.4.4 '[ -f /tmp/uc.brfail ] && exit 1; echo 0.4.4 > /opt/openthinrdp/VERSION'
+uc_clean; uc_release 0.4.4 $GH/v0.4.4 '[ -f /tmp/uc.brfail ] && exit 1; echo 0.4.4 > /opt/openthinrdp/VERSION'
 echo 0.3.0 > $OTR/VERSION; : > /tmp/uc.brfail; : > /tmp/uc.systemctl
-OTR_UPDATE_TAG_URL="file:///tmp/uc.br/v%s" OTR_BRIDGE_MIN=1 bash $OTR/update-bridge.sh 0.4.4 >/tmp/uc.out 2>&1; r=$?
+OTR_BRIDGE_MIN=1 python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.updates.bridge import main; sys.exit(main("0.4.4"))' >/tmp/uc.out 2>&1; r=$?
 rm -f /tmp/uc.brfail; a=$(cat $UC/unfinished); resume
 ok "the step through 0.4.4 cut or failed while installing: run again at the next start" '[ $r = 1 ] && [ "$a" = $UC/bridge/pkg ] && [ "$(cat $OTR/VERSION)" = 0.4.4 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out /tmp/uc.resume; false; }'
 
 # a failed update leaves its mark, and the power goes while the same package is unpacked again: no half package is run
 uc_clean; mkdir -p $UC/pkg-0.9.0 /tmp/uc.half; printf '#!/bin/bash\necho ran >> /tmp/uc.ran\nexit 1\n' > $UC/pkg-0.9.0/install.sh; echo $UC/pkg-0.9.0 > $UC/unfinished; rm -f /tmp/uc.ran
 cp $UC/pkg-0.9.0/install.sh /tmp/uc.half/; tar -czf /tmp/uc.half.tgz -C /tmp/uc.half .
-printf '#!/bin/bash\n/usr/bin/tar "$@"; kill -9 $PPID\n' > $CB/tar; chmod 755 $CB/tar
-( env PATH=$CB:$PATH bash -c '. $0/lib/update-fetch.sh; upd_unpack /tmp/uc.half.tgz $1' $OTR $UC/pkg-0.9.0 ) >/dev/null 2>&1; r=$?; rm -f $CB/tar
+( cd $OTR && python3 -c 'import os, signal, sys, tarfile
+from pathlib import Path
+from otr.updates import source
+source.os.sync = lambda: os.kill(os.getpid(), signal.SIGKILL)
+source.unpack(Path("/tmp/uc.half.tgz"), Path(sys.argv[1]))' $UC/pkg-0.9.0 ) >/dev/null 2>&1; r=$?
 cp $OTR/update-resume.sh $UC/resume.sh; resume
 ok "update cut while its package is unpacked again: the next start runs nothing of it, the mark goes" '[ $r != 0 ] && [ ! -e /tmp/uc.ran ] && [ ! -e $UC/pkg-0.9.0 ] && [ ! -e $UC/unfinished ]'
-( . $OTR/lib/update-fetch.sh; upd_unpack /tmp/uc.half.tgz $UC/pkg-0.9.0 && [ -f $UC/pkg-0.9.0/install.sh ] && [ ! -e $UC/pkg-0.9.0.new ] && head -c 60 /tmp/uc.half.tgz > /tmp/uc.bad.tgz && ! upd_unpack /tmp/uc.bad.tgz $UC/pkg-0.9.0 2>/dev/null && [ ! -e $UC/pkg-0.9.0 ] && [ ! -e $UC/pkg-0.9.0.new ] ); r=$?
-ok "a package is unpacked whole or not at all" '[ $r = 0 ]'
 uc_clean
 
 # --- going back below 0.5.0 keeps the PIN of the settings (that version reads it from the settings files)
@@ -110,31 +112,24 @@ ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_
 rm -f $OTR_PIN
 
 # --- two bands, one after the other, never again (the security notice and the newer version)
-( kload; otr_lang_load $OTR/lang/en.txt; GREETER=1; ev(){ :; }; ui(){ return 0; }
-  printf 'id=n1\ntext=a notice\nmanaged=yes\n' > /run/openthinrdp-notice; printf 'version=0.9.0\nsecurity_missing=no\n' > /run/openthinrdp-newer; rm -f $OTR_KRUN/notice-closed
-  o=""; for i in 1 2 3; do notice_band_args || break; o+="$NB_ID "; notice_band_run; done; echo "$o" > /tmp/uc.bands )
-ok "kiosk: with a notice and a newer version each band is closed once and stays closed" '[ "$(cat /tmp/uc.bands)" = "n1 newer-0.9.0 " ]'
 rm -f /run/openthinrdp-notice /run/openthinrdp-newer $OTR_KRUN/notice-closed
 
 # --- "Update now": the person is told what happened; failed attempts do not keep it from trying
 printf '#!/bin/bash\nexit 0\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
+mkdir -p /tmp/uc.hub/OpenThinRdp/openthinrdp/releases/latest; ln -sfn /tmp/uc.gh /tmp/uc.hub/OpenThinRdp/openthinrdp/releases/latest/download
 uc_clean; uc_release 0.9.0 /tmp/uc.gh; echo 0.5.0 > $OTR/VERSION; echo UPDATE_FROM=github >> $OTR_CONF
-press(){ echo n1 > $OTR_KRUN/openthinrdp-update-now; chown $OTR_KIOSK_USER $OTR_KRUN/openthinrdp-update-now; rm -f /run/openthinrdp-update-answer; OTR_UPDATE_BASE_URL=file:///tmp/uc.gh $OTR/auto-update.sh check-github; }
+press(){ echo n1 > $OTR_KRUN/openthinrdp-update-now; chown $OTR_KIOSK_USER $OTR_KRUN/openthinrdp-update-now; rm -f /run/openthinrdp-update-answer; OTR_GITHUB=file:///tmp/uc.hub $OTR/auto-update.sh check-github; }
 echo 3 > $UC/attempts-0.9.0; press
 ok "Update now after failed attempts: tried again, and answered" '[ "$(cat /run/openthinrdp-update-answer)" = started ] && [ ! -e $OTR_KRUN/openthinrdp-update-now ]'
 uc_clean; rm -f /tmp/uc.gh/openthinrdp-update-0.9.0.tar.gz; press
 ok "Update now that cannot start: the answer says why" 'grep -q "^ERROR 0.9.0: download of" /run/openthinrdp-update-answer'
-( kload; otr_lang_load $OTR/lang/en.txt; ui(){ printf '%s\n' "$@" >> /tmp/uc.ui; }; NOTICE_WAIT=1; rm -f /tmp/uc.ui; : > $OTR_KRUN/notice-asked; sleep 0.1
-  echo started > /tmp/uc.ans; NOTICE_ANSWER=/tmp/uc.ans notice_update_answer; touch $OTR_KRUN/notice-asked; sleep 0.1; echo "ERROR 0.9.0: no" > /tmp/uc.ans; NOTICE_ANSWER=/tmp/uc.ans notice_update_answer )
-ok "kiosk: the answer to Update now is said on the screen: started, or why not" 'grep -q "installs by itself" /tmp/uc.ui && grep -q "ERROR 0.9.0: no" /tmp/uc.ui'
 
 # --- UPDATE_HOURS of a managed device (the clock stood in for)
-printf '#!/bin/bash\n[ "$1" = +%%H ] && { echo $FAKEH; exit 0; }\nexec /bin/date "$@"\n' > $CB/date; chmod 755 $CB/date
 printf '# central\n' > $OTR_LIB/central-common.conf; uc_release 0.9.1 /tmp/uc.share/updates; echo 0.5.0 > $OTR/VERSION
-hours(){ sed -i '/^UPDATE_HOURS=/d' $OTR_CONF; echo "UPDATE_HOURS=$1" >> $OTR_CONF; uc_clean; rm -f /run/openthinrdp-update-now; [ -z "${3-}" ] || : > /run/openthinrdp-update-now
-  FAKEH=$2 PATH=$CB:$PATH $OTR/auto-update.sh check /tmp/uc.share >/dev/null 2>&1; grep -q "installs between" $UC/status && echo waits || { grep -q "install started" $UC/status && echo installs; }; }
-ok "UPDATE_HOURS: inside them installs, outside waits, also across midnight; a job of the manager installs at once" '[ "$(hours 2-5 03)" = installs ] && [ "$(hours 2-5 05)" = waits ] && [ "$(hours 2-5 01)" = waits ] &&
-  [ "$(hours 22-6 23)" = installs ] && [ "$(hours 22-6 05)" = installs ] && [ "$(hours 22-6 12)" = waits ] && [ "$(hours 2-5 12 now)" = installs ] && [ "$(hours 3-3 12)" = installs ]'
+hours(){ sed -i '/^UPDATE_HOURS=/d' $OTR_CONF; echo "UPDATE_HOURS=$1" >> $OTR_CONF; uc_clean; rm -f /run/openthinrdp-update-now; [ -z "${2-}" ] || : > /run/openthinrdp-update-now
+  $OTR/auto-update.sh check /tmp/uc.share >/dev/null 2>&1; grep -q "installs between" $UC/status && echo waits || { grep -q "install started" $UC/status && echo installs; }; }
+win(){ local h=$(date +%-H); echo "$(( (h + $1) % 24 ))-$(( (h + $2) % 24 ))"; }
+ok "UPDATE_HOURS: inside them installs, outside waits; a job of the manager installs at once" '[ "$(hours $(win 0 3))" = installs ] && [ "$(hours $(win 2 5))" = waits ] && [ "$(hours $(win 2 5) now)" = installs ]'
 ok "UPDATE_HOURS: the same hour twice is refused when saved" '! check x "UPDATE_HOURS=3-3" && ! check x "UPDATE_HOURS=03-3" && check x "UPDATE_HOURS=3-4"'
 sed -i '/^UPDATE_HOURS=/d' $OTR_CONF; rm -f /run/openthinrdp-update-now
 
@@ -150,22 +145,6 @@ ok "missing packages: no room on the disk, not installed" '[ -e $OTR_LIB/package
 touch $UC/packages-retry; : > /tmp/uc.apt; PATH=$CB:$PATH $OTR/auto-update.sh check /tmp/uc.share
 ok "missing packages: not tried again within the hour" '[ ! -s /tmp/uc.apt ] && [ -e $OTR_LIB/packages-missing ]'
 rm -f $OTR_LIB/packages-missing $OTR_LIB/central-common.conf /usr/local/bin/systemd-run
-
-# --- the settings and the diagnostics of the management folder (report.sh's parts, run as it runs them)
-( . $OTR/lib/report-settings.sh; OTR_LIB=$(mktemp -d); MNT=$(mktemp -d); mkdir -p $MNT/config; H=thin1; MODE=plain; CRED=/nonexistent; SK=""; MCS=off
-  take(){ echo "$MNT/$1"; }; signed_ok(){ :; }; unsigned(){ :; }; gone_keep(){ return 1; }; central_keys_write(){ :; }; once(){ :; }; : > $OTR_EVENTS
-  echo "DEFAULT_USER=mario" > $OTR_LIB/central-host.conf; echo "BROKER=b" > $MNT/config/common.conf
-  report_settings; report_settings; cp $OTR_LIB/central-host.conf /tmp/uc.host )
-ok "report: no file of this device in the folder keeps its last central settings, said once" 'grep -qx DEFAULT_USER=mario /tmp/uc.host && [ "$(grep -c "its last settings kept" $OTR_EVENTS)" = 1 ]'
-( . $OTR/lib/report-send.sh; OTR_LIB=$(mktemp -d); MNT=$(mktemp -d); H=thin1; RS=x; LOG=/tmp/uc.log; OUT=/tmp/uc.status; echo s > $OUT; mkdir -p $OTR_LIB/diag $MNT/diag; : > $OTR_EVENTS
-  touch -d "-1 hour" $OTR_LIB/diag-request-done; : > $MNT/diag/$H.request; D=$(mktemp -d); OTR=$D
-  printf '#!/bin/bash\nexit 1\n' > $D/diag-bundle.sh; chmod 755 $D/diag-bundle.sh; report_send
-  [ "$MNT/diag/$H.request" -nt $OTR_LIB/diag-request-done ] && echo asked > /tmp/uc.diag1
-  # the copy to the folder fails (a folder in the place of the file): the bundle stays on the device
-  : > $OTR_LIB/diag/a.tar.gz; mkdir -p $MNT/diag/a.tar.gz/a.tar.gz; report_send; [ -f $OTR_LIB/diag/a.tar.gz ] && echo kept > /tmp/uc.diag2
-  rm -rf $MNT/diag/a.tar.gz; printf '#!/bin/bash\nexit 0\n' > $D/diag-bundle.sh; report_send
-  [ -f $MNT/diag/a.tar.gz ] && [ -f $OTR_LIB/diag/sent/a.tar.gz ] && [ ! "$MNT/diag/$H.request" -nt $OTR_LIB/diag-request-done ] && echo sent > /tmp/uc.diag3 )
-ok "report: a diagnostics request whose bundle cannot be made or copied stays asked, and is sent when it can" '[ "$(cat /tmp/uc.diag1 /tmp/uc.diag2 /tmp/uc.diag3)" = "$(printf "asked\nkept\nsent")" ]'
 
 # --- publishing: pinned packages, the security mark, the post-quantum guard
 rm -rf /tmp/mu2; cp -a /src /tmp/mu2; rm -rf /tmp/mu2/out; MU=/tmp/mu2/management/publish

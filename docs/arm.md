@@ -127,7 +127,7 @@ Read and checked for x86 assumptions: every script of `rootfs/`, the image hook,
 | TPM | secrets of the device sealed in the TPM | no TPM: `SECRETS=file (no TPM)`, root-only files, readable by anyone who takes the SD card out (see below). Nothing waits for a TPM at boot: `secrets.sh` waits for the TPM driver only when the firmware declares a TPM in its ACPI table `TPM2`, and a Pi has no ACPI (checked in QEMU: no wait for `/dev/tpmrm0`). A TPM 2.0 add-on board (SPI, described in the device tree) is not covered: its driver may load after `secrets.sh` has looked, and Debian's `raspi-firmware` does not ship its overlay; untested |
 | Boot splash | Plymouth in the initramfs, rebuilt when the site's splash changes | the same; `branding.sh` now treats the Pi image as installed (it has its own initramfs) |
 | Scheduled power on (`POWER_ON_TIME`) | RTC wake alarm | the Pi 4 has no RTC: the device logs once "no RTC alarm" and only the scheduled power off works. The clock starts from the last saved time until NTP answers |
-| Wake-on-LAN | `wol.sh` | the Pi 4 cannot be woken from power off: `wol.sh` does nothing harmful (it only sets what the driver offers) |
+| Wake-on-LAN | `99-default.link.d/openthinrdp.conf` (systemd) | the Pi 4 cannot be woken from power off: the setting does nothing harmful (only what the driver offers) |
 | Video decoding | VA-API on Intel (`intel-media-va-driver`) | none (see [Performance](#performance)) |
 | USB disk of the system | — | a Pi often boots from a USB disk: the kiosk never passes the disk the system runs from to Windows (also with `USB_MODE=all` or in `USB_REDIRECT`), `usb-hold.sh` never switches its port off, and `apply.sh` unmounts only USB storage that `usb-mount.sh` mounted in `/media` (it could unmount `/boot/firmware` of a Pi booting from USB when `USB_MODE` changed). The same protects the live system of the ISO running from a stick |
 | Display | the driver of the GPU | `vc4` (display) and `v3d` (3D) are two DRM devices: `30-openthinrdp-vc4.conf` makes X use `vc4` (as Raspberry Pi OS does). CMA 256 MB for the display buffers (Debian's default 64 MB is short for 4K or two monitors) |
@@ -198,7 +198,7 @@ What it showed with the 0.2.1 image (2 emulated cores, TCG, so every time is abo
   with it; the device named itself `thinclient-123456` from its MAC; SSH with the key of the site; `SECRETS=file (no
   TPM)` and no wait for a TPM (no ACPI on this machine, as on a Pi); `NIC=eth0`; `DOT1X=off`, `dot1x.sh status` off.
 - X (modesetting on the virtio screen, software rendering), Openbox and the kiosk start, the background picture and
-  then the settings dialog of a new device ("no broker configured: settings dialog opened"), drawn by `ui.py`.
+  then the settings dialog of a new device ("no broker configured: settings dialog opened").
 - FreeRDP `3.33.0~udp...+otr1` arm64 is installed and `xfreerdp3 --buildconfig` shows `WITH_RDPEUDP=ON`.
 - An update package made by `make-update.sh -f` with both FreeRDP builds: its `install.sh` on the arm64 guest took the
   five packages of `debs/arm64/` (over Debian's 3.32.1 from backports, installed first to see it happen), never the
@@ -219,7 +219,7 @@ kernel can drive, so it adds little.
 1. Write the image to an SD card, boot with the monitor on HDMI 0, a USB keyboard and mouse, Ethernet.
 2. The boot splash (not systemd's messages), then the settings dialog without a black screen in between: note the
    time from power on to the dialog. Since 0.4.3 X no longer waits for the rename of a new device (its key is for
-   any name, made by `kiosk.sh` as it starts X): a black screen at the first boot is a bug to report.
+   any name, made by the kiosk as it starts X): a black screen at the first boot is a bug to report.
 3. `SSH=on` + your key (or the Terminal of the dialog and `su otradmin`), then:
    `df -h /` (the root partition grew to the card), `systemctl --failed` (nothing),
    `journalctl -b -p err`, `cat /boot/firmware/cmdline.txt`, `ls /dev/dri` (card0/card1 and renderD128),

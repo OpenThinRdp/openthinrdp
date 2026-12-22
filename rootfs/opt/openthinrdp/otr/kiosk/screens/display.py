@@ -1,0 +1,131 @@
+"""The windows of the kiosk: one on each monitor, always there under the session; the page of now on the main one."""
+import asyncio
+from typing import Any
+
+import cairo
+from gi.repository import Gdk, Gtk
+
+from . import style
+from .style import Look, dp
+from .widgets import column, styled
+
+PICTURE = (0.42, 0.26)              # of the monitor: the picture of the organization above a card
+
+
+class Page:
+    """A card in the middle of the main monitor. The answers wait in line: a page may be asked again."""
+
+    def __init__(self, display: "Display", width: int, height: int = 0) -> None:
+        """WIDTH and HEIGHT at 100%; with a height the card is all there is, without it the picture stays above it."""
+        self.display, self.answers = display, asyncio.Queue[Any]()
+        self.body = Gtk.Overlay()       # what is around the card: corners.py
+        across, down = display.size
+        self.card = styled(column(gap=12), "card")
+        self.card.set_size_request(dp(min(width, across - 40)), dp(min(height, down - 40)) if height else -1)
+        middle = column(gap=26, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        picture = None if height else style.pixels(display.look.splash, across * PICTURE[0], down * PICTURE[1])
+        if picture:
+            middle.add(Gtk.Image.new_from_pixbuf(picture))
+        middle.add(self.card)
+        self.body.add_overlay(middle)
+        self.has_picture = picture is not None
+
+    def answer(self, value: Any) -> None:
+        self.answers.put_nowait(value)
+
+    def escape(self, value: Any) -> None:
+        # not while the card is at work (insensitive): it would close once the work is done
+        self.body.connect("key-press-event", lambda _, key: key.keyval == Gdk.KEY_Escape and self.card.get_sensitive() and self.answer(value))
+
+    async def wait(self, seconds: float = 0, over: Any = None) -> Any:
+        """The next answer; OVER when the seconds are over (0 = no limit)."""
+        try:
+            async with asyncio.timeout(seconds or None):
+                return await self.answers.get()
+        except TimeoutError:
+            return over
+
+    def __enter__(self) -> "Page":
+        self.display.pages.append(self)
+        self.display.turn()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.display.pages.remove(self)
+        self.display.turn()
+        self.body.destroy()
+
+
+class Display:
+    def __init__(self, look: Look) -> None:
+        self.look = look
+        self.pages: list[Page] = []
+        self.windows: list[Gtk.Window] = []
+        self.changed = asyncio.Event()      # other monitors: the page of now was drawn for those of before
+        self.style: Gtk.CssProvider | None = None
+        screen = Gdk.Screen.get_default()
+        for signal in ("monitors-changed", "size-changed"):
+            screen.connect(signal, lambda _: self.use(self.look))
+        self.use(look)
+
+    @staticmethod
+    def monitors() -> list[Gdk.Rectangle]:
+        """The main one first."""
+        display = Gdk.Display.get_default()
+        monitors = [display.get_monitor(n) for n in range(display.get_n_monitors())]
+        return [m.get_geometry() for m in sorted(monitors, key=lambda m: not m.is_primary())]
+
+    @property
+    def size(self) -> tuple[int, int]:
+        """Of the main monitor, in the units of dp()."""
+        main = self.monitors()[0]
+        return int(main.width / self.look.scale), int(main.height / self.look.scale)
+
+    def use(self, look: Look) -> None:
+        self.look = look
+        self.style = style.use(look, self.style)
+        before, self.windows = self.windows, [self._window(monitor) for monitor in self.monitors()]
+        self.turn()
+        for window in before:
+            window.destroy()
+        self.changed.set()
+
+    def _window(self, monitor: Gdk.Rectangle) -> Gtk.Window:
+        window = Gtk.Window(title="OpenThinRDP", decorated=False)
+        window.move(monitor.x, monitor.y)
+        window.set_default_size(monitor.width, monitor.height)
+        if self.look.light:
+            styled(window, "light")
+        window.connect("delete-event", lambda *_: True)
+        window.connect("draw", self._background)
+        window.set_app_paintable(True)
+        window.show()
+        window.fullscreen()
+        return window
+
+    def _background(self, window: Gtk.Window, context: cairo.Context) -> bool:
+        """The colours of the organization; its picture too where there is no page."""
+        width, height = window.get_size()
+        colours = cairo.LinearGradient(0, 0, 0, height)
+        colours.add_color_stop_rgb(0, *self.look.top)
+        colours.add_color_stop_rgb(1, *self.look.bottom)
+        context.set_source(colours)
+        context.paint()
+        limit = 0.4 if self.look.splash.parent == style.OWN else 1          # as the boot screen shows it
+        if window.get_child() is None and (picture := style.pixels(self.look.splash, width * limit / self.look.scale, height / self.look.scale)):
+            Gdk.cairo_set_source_pixbuf(context, picture, (width - picture.get_width()) / 2, (height - picture.get_height()) / 2)
+            context.paint()
+        return False
+
+    def turn(self) -> None:
+        """The last page opened is the one shown; the others keep what was typed in them."""
+        main = self.windows[0]
+        if shown := main.get_child():
+            main.remove(shown)
+        if self.pages:
+            body = self.pages[-1].body
+            if parent := body.get_parent():         # the window of before (other monitors)
+                parent.remove(body)
+            main.add(body)
+            body.show_all()
+        main.queue_draw()

@@ -13,6 +13,9 @@ SIGNIN = Se connecter
 SHUTDOWN = Éteindre
 RESTART = Redémarrer
 POWER = Éteindre ou redémarrer
+DATE = %s %s %s
+DAYS = Lundi|Mardi|Mercredi|Jeudi|Vendredi|Samedi|Dimanche
+MONTHS = janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre
 KIOSK = Kiosque
 NO_BROKER = Aucun broker configuré : ouvrez ⚙ pour configurer cet appareil
 K_NOPAGE = Kiosque sans page : configurez-la dans ⚙ ou depuis le dossier de gestion
@@ -804,6 +807,8 @@ Label_DISPLAY_PRIMARY = Écran principal
 Help_DISPLAY_PRIMARY = Le numéro de l'écran où Windows place la barre des tâches (le bouton Écrans de l'écran de connexion affiche chaque numéro). auto = comme le choisit le pilote vidéo.
 Label_DISPLAY_ORDER = Écrans de gauche à droite
 Help_DISPLAY_ORDER = Les numéros des écrans de gauche à droite, p. ex. 2,1 ou 2,1,3. Vide = dans l'ordre des sorties vidéo.
+Label_CLOCK = Horloge
+Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. L'horloge de l'écran de connexion.
 Label_SCREENS_BUTTON = Bouton Écrans
 Help_SCREENS_BUTTON = on = avec deux moniteurs ou plus, l'écran de connexion a un bouton Écrans : chacun peut y choisir l'écran principal et leur ordre, sans code PIN. off = seulement depuis les paramètres.
 Label_RDP_EXTRA = Options FreeRDP supplémentaires
@@ -1079,6 +1084,7 @@ SignDone = Version {0} signée avec la clé {1}.
 SignRole_project = La clé du projet : prête pour une version GitHub.
 SignRole_own = La clé de ce site : pour les appareils qui l'ont comme update-key.asc.
 SignNoPackage = Le paquet n'est pas à côté de LATEST.txt : son hachage n'a pas été vérifié ici (les appareils le vérifient).
+SignNoReport = Non signé : avec la clé du projet, LATEST.txt n’est signé que si le rapport complet et vert de la suite de publication pour cette version et ce paquet est à côté ({0}).
 ErrRemoteNoVaultKey = Le coffre-fort ne contient encore aucune clé SSH : créez-la ou importez-la dans Paramètres > Sécurité, puis ajoutez-la aux appareils.
 Label_UPDATE_KEY = Signature des mises à jour
 Help_UPDATE_KEY = Pour les mises à jour depuis le dossier de gestion (Mises à jour logicielles = share). any = la clé du projet ou la clé du site ; site = uniquement la clé du site : le gestionnaire signe à nouveau avec elle les versions GitHub (Paramètres > Sécurité), de sorte qu'une clé du projet volée n'installe rien ici. Un appareil qui n'a pas encore la clé du site accepte toujours la clé du projet.

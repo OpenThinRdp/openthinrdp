@@ -13,6 +13,9 @@ SIGNIN = Inloggen
 SHUTDOWN = Zet uit
 RESTART = Herstart
 POWER = Uitzetten of herstarten
+DATE = %s %s %s
+DAYS = Maandag|Dinsdag|Woensdag|Donderdag|Vrijdag|Zaterdag|Zondag
+MONTHS = januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december
 KIOSK = Kiosk
 NO_BROKER = Geen broker ingesteld: open ⚙ om dit apparaat te configureren
 K_NOPAGE = Kiosk zonder een pagina: stel deze in ⚙ via de beheer folder
@@ -804,6 +807,8 @@ Label_DISPLAY_PRIMARY = Hoofdscherm
 Help_DISPLAY_PRIMARY = Het nummer van het scherm waar Windows de taakbalk plaatst (de knop Schermen van het aanmeldscherm toont elk nummer). auto = zoals het videostuurprogramma kiest.
 Label_DISPLAY_ORDER = Schermen van links naar rechts
 Help_DISPLAY_ORDER = De nummers van de schermen van links naar rechts, bv. 2,1 of 2,1,3. Leeg = in de volgorde van de video-uitgangen.
+Label_CLOCK = Klok
+Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. De klok van het aanmeldscherm.
 Label_SCREENS_BUTTON = Knop Schermen
 Help_SCREENS_BUTTON = on = met twee monitoren of meer heeft het aanmeldscherm een knop Schermen: iedereen kan daar het hoofdscherm en hun volgorde kiezen, zonder pincode. off = alleen via de instellingen.
 Label_RDP_EXTRA = Extra FreeRDP-opties
@@ -1079,6 +1084,7 @@ SignDone = Versie {0} ondertekend met sleutel {1}.
 SignRole_project = De projectsleutel: klaar voor een GitHub-release.
 SignRole_own = De sleutel van deze site: voor de apparaten die hem als update-key.asc hebben.
 SignNoPackage = Het pakket staat niet naast LATEST.txt: de hash is hier niet gecontroleerd (de apparaten controleren hem).
+SignNoReport = Niet ondertekend: met de projectsleutel wordt LATEST.txt alleen ondertekend als het volledige, groene rapport van de releasetests voor deze versie en dit pakket ernaast staat ({0}).
 ErrRemoteNoVaultKey = De kluis bevat nog geen SSH-sleutel: maak hem aan of importeer hem bij Instellingen > Beveiliging en voeg hem daarna toe aan de apparaten.
 Label_UPDATE_KEY = Handtekening van de updates
 Help_UPDATE_KEY = Voor de updates uit de beheermap (Software-updates = share). any = de projectsleutel of de sleutel van de site; site = alleen de sleutel van de site: de manager ondertekent de GitHub-releases er opnieuw mee (Instellingen > Beveiliging), zodat een gestolen projectsleutel hier niets installeert. Een apparaat dat de sitesleutel nog niet heeft, accepteert nog steeds de projectsleutel.

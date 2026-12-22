@@ -1,0 +1,22 @@
+"""What the kernel announces: a device plugged in or out, a monitor connected."""
+import asyncio
+import socket
+
+KERNEL = 15             # NETLINK_KOBJECT_UEVENT; its group 1 is the kernel, open to every user
+
+
+class Changes:
+    """The changes of one subsystem (usb, drm...)."""
+
+    def __init__(self, subsystem: str) -> None:
+        self.subsystem = subsystem
+        self.kernel = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK, KERNEL)
+        self.kernel.bind((0, 1))
+
+    async def next(self) -> dict[str, str]:
+        """ACTION, DEVPATH, DEVTYPE and the rest."""
+        while True:
+            message = await asyncio.get_running_loop().sock_recv(self.kernel, 65536)
+            said = dict(line.split("=", 1) for line in message.decode(errors="replace").split("\0") if "=" in line)
+            if said.get("SUBSYSTEM") == self.subsystem:
+                return said

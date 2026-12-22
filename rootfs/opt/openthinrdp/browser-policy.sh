@@ -62,7 +62,7 @@ for d in /etc/chromium/policies/managed /etc/brave/policies/managed /etc/opt/chr
   mkdir -p "$d"; cp "$PJ" "$d/openthinrdp.json.new"; put "$d/openthinrdp.json"
 done
 # Firefox ESR (Debian reads /etc/firefox/policies): the same rules in its words, the certificate authorities of the
-# organization too (Chromium takes them from NSS, browser.sh)
+# organization too (Chromium takes them from NSS, otr/kiosk/browser.py)
 F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"
 {
   echo '{ "policies": {'

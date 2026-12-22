@@ -46,10 +46,8 @@ secret_setting(){ local f v
 secret_enabled(){ [ "$(secret_setting)" != off ] && secret_tpm; }
 secret_sealed(){ [ -s "$OTR_SEALED/$1.cred" ]; }
 secret_linked(){ [[ " $OTR_SECRET_LINKED " == *" $1 "* ]]; }
-# smb_share_key SHARE: a share as one comparable text: slashes for backslashes, lower case, none at the end;
-# smb_share_server SHARE: only its server
+# smb_share_key SHARE: a share as one comparable text: slashes for backslashes, lower case, none at the end
 smb_share_key(){ local s=${1//\\//}; s=${s,,}; while [[ $s == */ ]]; do s=${s%/}; done; printf '%s' "$s"; }
-smb_share_server(){ local s; s=$(smb_share_key "$1"); s=${s#//}; printf '%s' "${s%%/*}"; }
 # smb_account USER DOMAIN: the account of a folder of the site as mount.cifs takes it, into SMB_U and SMB_D: DOMAIN\user
 # and user@domain are split, and their domain wins over DOMAIN (save-config.sh, share-test.sh)
 smb_account(){ SMB_U=$1 SMB_D=$2
@@ -80,11 +78,11 @@ secret_link(){
   install -d "$(dirname "$p")"; rm -f "$p"; ln -s "$OTR_SECRETS/$1" "$p"
 }
 
-# secret_plain NAME FILE: FILE becomes the plain file again (root 600), no copy in the TPM
+# secret_plain NAME FILE: FILE becomes the plain file again (root 600), no copy in the TPM. 1 = not written (disk full): what was there stays
 secret_plain(){
   local p=${OTR_SECRET_FILES[$1]}
-  install -d "$(dirname "$p")"; rm -f "$p"; chmod 600 "$2"; mv -f "$2" "$p"
-  rm -f "$OTR_SEALED/$1.cred" "$OTR_SECRETS/$1"
+  install -d "$(dirname "$p")" && install -m 600 "$2" "$p.new" && mv -f "$p.new" "$p" || { rm -f "$p.new" "$2"; return 1; }
+  rm -f "$2" "$OTR_SEALED/$1.cred" "$OTR_SECRETS/$1"
 }
 
 # secret_forget NAME: the secret gone from everywhere (the plain file or its link, the copy in the TPM, the one in

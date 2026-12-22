@@ -53,14 +53,6 @@ usb_mount_here(){
 # for every value would be a few hundred programs at each connection) ------------------------
 # usb_idv VAR DIR: VID:PID of the USB device in DIR into VAR (":" when DIR is no USB device)
 usb_idv(){ local _uiv="" _uip=""; { read -r _uiv < "$2/idVendor"; read -r _uip < "$2/idProduct"; } 2>/dev/null; printf -v "$1" '%s:%s' "$_uiv" "$_uip"; }
-# usb_devices: UD_DIR = the folders (in $USB_SYS) of the USB devices plugged in now, without the hubs and the interfaces
-# of a device; what each of them is (a name, an id, the filters) is for the caller
-usb_devices(){ local _udd _udc; UD_DIR=()
-  for _udd in "$USB_SYS"/[0-9]*-*; do
-    [ -e "$_udd" ] || continue; [[ ${_udd##*/} == *:* ]] && continue
-    _udc=""; { read -r _udc < "$_udd/bDeviceClass"; } 2>/dev/null; [ "$_udc" = 09 ] && continue
-    UD_DIR+=("$_udd")
-  done; }
 # The helpers that write into a variable named by the caller (printf -v) keep their own variables under names no caller
 # uses (_<function>...): bash scopes are dynamic, and "usb_up d", with a local d inside, wrote into that local and the
 # caller never got the folder (the touch screens and the network adapters on USB were not found)
@@ -82,91 +74,6 @@ touch_ids(){ local i p d id; local -A s=()
     usb_up d "$i/device" && usb_idv id "$d" && s[${id,,}]=1
   done
   for id in "${!s[@]}"; do [[ $id =~ ^[0-9a-f]{4}:[0-9a-f]{4}$ ]] && echo "$id"; done | sort; }
-# the VID:PID of the smart card readers (an interface of class 0b), space separated: they go through /smartcard
-# (pcscd owns them), never as whole devices
-usb_scard_ids(){ local x c id; local -A s=()
-  for x in "$USB_SYS"/*:*; do c=""; { read -r c < "$x/bInterfaceClass"; } 2>/dev/null
-    [ "$c" = 0b ] && usb_idv id "${x%:*}" && s[$id]=1; done
-  [ ${#s[@]} = 0 ] || printf '%s ' "${!s[@]}"; }
-# the ids of a /usb option of FreeRDP ("/usb:auto,id:a#b,filter:..." or "/usb:id:a#b"): "a b". Both forms are read (with
-# USB_MODE=list the id comes without ",id:" and those devices must still be held back for the desktop and
-# kept out of the choice of the USB sound card)
-usb_opt_ids(){ [[ $1 =~ [:,]id:([^,]*) ]] && printf '%s' "${BASH_REMATCH[1]//#/ }"; return 0; }
-# The webcams the camera channel can give the session now, into VAR: the USB devices with a video interface
-# held by the Linux driver (uvcvideo), "port VID:PID" in the order of the ports. A webcam passed whole over USB is not
-# among them (FreeRDP holds it, its hotplug brings it to Windows).
-usb_cam_sigv(){ local _ucx _ucd _uci _ucs=""; local -A _ucseen=()
-  for _ucx in "$USB_SYS"/*:*; do
-    _ucd=${_ucx%:*}; [ -z "${_ucseen[$_ucd]-}" ] || continue
-    _uci=""; { read -r _uci < "$_ucx/bInterfaceClass"; } 2>/dev/null
-    [ "$_uci" = 0e ] && [ "$_ucx/driver" -ef "${USB_DRIVERS:-/sys/bus/usb/drivers}/uvcvideo" ] || continue
-    _ucseen[$_ucd]=1; usb_idv _uci "$_ucd"; _ucs+="${_ucs:+ }${_ucd##*/} $_uci"
-  done
-  printf -v "$1" '%s' "$_ucs"; }
-# The speaker and the microphone the session uses now: the defaults of PipeWire, by the names it gives them
-# ("speaker Jabra SPEAK 510 USB, microphone Jabra SPEAK 510 USB"); none when PipeWire does not answer
-audio_defaults(){ local k d res=""
-  for k in SINK SOURCE; do
-    d=$(timeout 3 wpctl inspect "@DEFAULT_AUDIO_$k@" 2>/dev/null | sed -n 's/^[ *]*node.description = "\(.*\)"$/\1/p' | head -1)
-    res+="${res:+, }$([ $k = SINK ] && echo speaker || echo microphone) ${d:-none}"
-  done
-  printf '%s' "$res"; }
-# the device node of a USB device (its sysfs folder) into VAR: /dev/bus/usb/BBB/DDD
-usb_node(){ local _unb="" _unn=""; { read -r _unb < "$2/busnum"; read -r _unn < "$2/devnum"; } 2>/dev/null
-  [[ $_unb =~ ^[0-9]+$ && $_unn =~ ^[0-9]+$ ]] || return 1; printf -v "$1" '/dev/bus/usb/%03d/%03d' "$((10#$_unb))" "$((10#$_unn))"; }
-# Webcams and USB sound devices kept on the thin client but left without their Linux driver: taken whole by a previous
-# session, they come back unbound and the session would have no camera
-# and no USB microphone. The kernel is asked to attach its driver to those interfaces again (USBDEVFS_CONNECT, what
-# libusb_attach_kernel_driver does; a USB reset does not, it only re-attaches the drivers an interface had). An
-# interface already taken by the driver of another one answers "busy". Once per device: the ones done are kept in FILE.
-#   usb_reclaim FILE WEBCAMS   WEBCAMS = 1: webcams too (a FreeRDP with the camera channel keeps them here)
-usb_reclaim(){ local f=$1 cam=$2 d i c ifs id n p r done=0; local -a seen=()
-  [ -f "$f" ] && mapfile -t seen < "$f"
-  for d in "$USB_SYS"/[0-9]*-[0-9]*; do
-    [ -f "$d/busnum" ] || continue
-    ifs=""
-    for i in "$d"/*:*; do
-      c=""; { read -r c < "$i/bInterfaceClass"; } 2>/dev/null || continue
-      case "$c" in 01) ;; 0e) [ "$cam" = 1 ] || continue ;; *) continue ;; esac
-      if [ ! -e "$i/driver" ] || [ "$i/driver" -ef "${USB_DRIVERS:-/sys/bus/usb/drivers}/usbfs" ]; then n=""; { read -r n < "$i/bInterfaceNumber"; } 2>/dev/null; ifs+=" $n"; fi
-    done
-    [ -n "$ifs" ] || continue
-    usb_idv id "$d"; [[ " ${seen[*]} " == *" $id "* ]] && continue
-    seen+=("$id"); echo "$id" >> "$f"
-    usb_node n "$d" || continue
-    p=""; { read -r p < "$d/product"; } 2>/dev/null
-    # struct usbdevfs_ioctl { int ifno; int ioctl_code; void *data; } with USBDEVFS_CONNECT, through USBDEVFS_IOCTL;
-    # on failure the script says the interface and the error (EBUSY: a driver already has it, no failure)
-    # shellcheck disable=SC2086
-    if r=$(python3 - "$n" $ifs 2>&1 <<'PY'
-import errno, fcntl, struct, sys
-try:
-    f = open(sys.argv[1], 'wb')
-except OSError as e:
-    sys.exit('open: ' + errno.errorcode.get(e.errno, str(e.errno)))
-# the request number from the size of the structure (int, int, pointer): the same on a 32-bit and a 64-bit user space
-sz = struct.calcsize('iiP'); req = (3 << 30) | (sz << 16) | (0x55 << 8) | 0x12
-for n in sys.argv[2:]:
-    try: fcntl.ioctl(f, req, struct.pack('iiP', int(n, 16), 0x5517, 0))
-    except OSError as e:
-        if e.errno != errno.EBUSY: sys.exit('interface %s: %s' % (n, errno.errorcode.get(e.errno, str(e.errno))))
-    except ValueError: sys.exit('interface %r: not a number' % n)
-PY
-    ); then ev "USB: $p ($id) given back to the thin client"; done=1
-    else ev "USB: $p ($id) not given back: ${r:-failed}"; fi
-  done
-  # the drivers take a moment to bind and to make their devices (the sound card, /dev/video)
-  [ $done = 1 ] && sleep 2
-  return 0
-}
-# usb_reset_id VID:PID: a USB reset of that device (USBDEVFS_RESET); 1 = not there or not reset
-usb_reset_id(){ local d id n
-  for d in "$USB_SYS"/[0-9]*-[0-9]*; do
-    usb_idv id "$d"; [ "$id" = "${1,,}" ] || continue
-    usb_node n "$d" || return 1
-    python3 -c "import fcntl,sys;fcntl.ioctl(open(sys.argv[1],'wb'),0x5514,0)" "$n" 2>/dev/null; return
-  done
-  return 1; }
 # usb_dev_id NODE: VID:PID, lower case, of the USB device a device node is on (/dev/sdb1, /dev/video0: the first
 # webcam), or nothing
 usb_dev_id(){ udevadm info -q property -n "$1" 2>/dev/null | awk -F= '$1 == "ID_VENDOR_ID" {v = $2} $1 == "ID_MODEL_ID" {m = $2}

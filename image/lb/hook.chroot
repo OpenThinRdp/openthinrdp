@@ -47,17 +47,13 @@ cp -a /etc/skel/. /home/kiosk/; chown -R kiosk:kiosk /home/kiosk
 chmod 0440 /etc/sudoers.d/openthinrdp
 
 # files of the kiosk user and of the services
-chmod 755 $OTR/*.sh
+chmod 755 $OTR/*.sh $OTR/run
 mkdir -p /var/log/openthinrdp /var/lib/openthinrdp
 touch /var/log/openthinrdp/events.log; chown kiosk: /var/log/openthinrdp/events.log
 # the map of the firmware files to their packages (firmware.sh): made here, where every firmware package of the image
 # is installed, so a device that removed the firmware of hardware it does not have still knows where to find it
 $OTR/firmware.sh map
 [ -f /etc/openthinrdp/smb.cred ] && chmod 600 /etc/openthinrdp/smb.cred
-
-# fast DHCP: no ARP probe (~5 s), no initial delay, no IPv6; in the background, so ifup returns at once
-# without a cable (with "timeout 0" it waited for ever and blocked ifdown)
-for o in noarp nodelay ipv4only 'timeout 0' background; do grep -qx "$o" /etc/dhcpcd.conf || echo "$o" >> /etc/dhcpcd.conf; done
 
 # language, time zone, keyboard. The locale of build.conf is generated (the programs that have its words use it through
 # LANGUAGE); the system's own is C.UTF-8, the one the scripts that read the numbers of other programs expect (a decimal

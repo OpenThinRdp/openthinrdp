@@ -136,7 +136,7 @@ find "$STAGE" -type f \( -name '*.sh' -o -name '*.conf' -o -name '*.rules' -o -n
 # modes of the system, whatever the umask or checkout: install.sh copies them onto /, /etc, /opt... (a
 # group-writable /etc makes sshd refuse every key)
 chmod -R u=rwX,go=rX "$STAGE"
-chmod 755 "$STAGE/install.sh" "$STAGE"/rootfs/opt/openthinrdp/*.sh
+chmod 755 "$STAGE/install.sh" "$STAGE"/rootfs/opt/openthinrdp/{*.sh,run}
 F="openthinrdp-update-$V.tar.gz"
 # the same sources, the same bytes (the signing below checks the hash the release suite tested): names in order, the
 # date of the newest release of the CHANGELOG on every file, no date in the gzip header

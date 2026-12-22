@@ -89,27 +89,11 @@ otr_lang_check(){
 # the file of a language: the management folder's (it may improve one of the image), else the image's
 otr_lang_file(){ [[ $1 =~ ^[a-z]{2}$ ]] || return 1
   if [ "$1" != en ] && [ -f "$OTR_LANG_USER/$1.txt" ]; then echo "$OTR_LANG_USER/$1.txt"; elif [ -f "$OTR/lang/$1.txt" ]; then echo "$OTR/lang/$1.txt"; else return 1; fi; }
-# signed = the file in use is the image's, or the same bytes
-otr_lang_signed(){ local f; f=$(otr_lang_file "$1") || return 1; [ "$f" = "$OTR/lang/$1.txt" ] || cmp -s "$f" "$OTR/lang/$1.txt"; }
-# every language there is a file for: en first, then the others by code
-otr_langs(){ { echo en; for f in "$OTR"/lang/*.txt "$OTR_LANG_USER"/*.txt; do [ -f "$f" ] && basename "$f" .txt; done | grep -xE '[a-z]{2}' | grep -vx en | sort -u; }; }
-# the name a language gives itself (LANG_NAME of its file), else its code
-otr_lang_name(){ local f n; f=$(otr_lang_file "$1") || { echo "$1"; return; }
-  n=$(sed -n 's/^[ \t]*LANG_NAME[ \t]*= \{0,1\}\(.*\)\r\{0,1\}$/\1/p' "$f" | head -1); echo "${n:-$1}"; }
 # The keyboard layout of the device (X and console): KEYBOARD, or when it is not set the usual one of the language
 # (otherwise a French interface would keep an American keyboard, typing the PIN would be hard and a layout set by hand with
 # setxkbmap would be gone after an update). Dutch and Chinese keyboards are American ones.
 otr_lang_kbd(){ case "$1" in it|de|fr|es) echo "$1" ;; *) echo us ;; esac; }
 otr_keyboard(){ local k; k=$(cfg KEYBOARD); [ -n "$k" ] && { echo "$k"; return; }
   otr_lang_kbd "$(cfg LANGUAGE)"; }
-# the keyboards offered on the screens (settings, first start): "code<TAB>name", the name in its own language
-otr_kbds(){ printf '%s\t%s\n' us "English (US)" gb "English (UK)" it Italiano de Deutsch fr Français es Español \
-  pt Português br "Português (Brasil)" ch "Schweiz / Suisse" be "Belgique / België" nl Nederlands dk Dansk se Svenska \
-  no Norsk "fi" Suomi pl Polski cz Čeština hu Magyar tr Türkçe latam "Español (Latinoamérica)"; }
-# The question of the language and the keyboard at the first start is open (kiosk.sh region_question; save-config.sh
-# takes its answer without the PIN): a new device (no broker, no kind of setup chosen) without a management folder,
-# whose language neither the device nor its site file set
-region_open(){ [ -z "$(cfg BROKER)" ] && [ -z "$(setup_kind)" ] && ! managed &&
-  ! grep -qs "^LANGUAGE=" "$OTR_CONF" "$OTR_SITE"; }
 otr_lang(){ local l f; l=$(cfg LANGUAGE)
   if [ "$l" != en ] && f=$(otr_lang_file "$l"); then otr_lang_load "$OTR/lang/en.txt" "$f"; else otr_lang_load "$OTR/lang/en.txt"; fi; }

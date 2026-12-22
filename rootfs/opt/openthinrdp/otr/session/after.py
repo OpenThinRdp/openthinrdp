@@ -1,0 +1,184 @@
+"""What to do when FreeRDP has ended: the rules, and nothing else. No screen, no network, no clock in here.
+
+The exit codes (measured on Windows 10, 11, Server 2016 to 2025): inside a session the code is why the server ended it.
+12 = Disconnect or Sign out in the Start menu. 1 = the machine shuts down or restarts, an administrator disconnected the session, or
+(Windows 11) another device took it: whether the machine still answers tells them apart. 5 = another device took it. 147 = network lost.
+255 with the reason 0x19 or 0x1A = the machine shuts down, or restarts.
+"""
+import enum
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from .progress import End, Stage
+
+REFUSED = {132: "INVALID", 134: "INVALID", 154: "INVALID", 135: "LOCKED", 148: "EXPIRED", 149: "EXPIRED", 152: "EXPIRED",
+           151: "DISABLED", 157: "DISABLED", 155: "DENIED", 156: "DENIED", 158: "DENIED", 159: "DENIED"}
+ON_PURPOSE = {0: "closed", 1: "VM shut down or disconnected by an administrator", 2: "disconnected by an administrator", 3: "idle timeout",
+              11: "user disconnect or sign out", 12: "user disconnect or sign out"}
+UNEXPECTED = {137: "killed (watchdog or kill -9)", 147: "network lost"}
+OTHER_CONNECTION, BY_THE_SERVER, SERVER_REASON, CANCELLED = 5, 1, 255, 145
+SHUTTING_DOWN, RESTARTING = 0x10019, 0x1001A
+NO_NAME, NO_BROKER = {139, 140}, {131, 133, 141, 142, 143, 147, 150}
+NOT_ACTIVATED = "ERRCONNECT_ACTIVATION_TIMEOUT"
+
+EARLY = 20                  # seconds: an end by the server before this is an attempt that failed, not a session
+YOUNG = 90                  # seconds: a machine that is still starting drops its first sessions within this
+STARTING = 300              # seconds: a machine that restarts to finish its updates does it within this
+EARLY_ENDS = 3              # times a machine may do that before it is taken for an administrator who switches it off
+WITHOUT_UDP = 3             # sessions without UDP, when only UDP is allowed, before it is said
+SERVER_AGAIN = 300          # seconds in which an end by the server after a reconnection counts as a drop only once
+
+
+class Outcome(enum.Enum):
+    """The session is over, and the screen that follows."""
+    OVER = "ended on purpose"
+    REFUSED = "user or password refused"
+    UNAVAILABLE = "no desktop after the attempts"
+    DROPPED = "dropped: opened again without asking"
+    ELSEWHERE = "taken by another device, or disconnected on the server"
+    SIGN_IN = "back to the sign-in without a word"
+    STOPPED = "stopped here, and said"
+
+
+class Hand(enum.Enum):
+    """Ended from this device: who did it."""
+    CANCEL = "the button while it connected"
+    MANAGER = "an administrator, from the manager"
+    BADGE = "a badge shown"
+    AWAY = "nobody at the device"
+    KEY = "the key that closes the session"
+    TIMEOUT = "no desktop in time"
+    NO_UDP = "without UDP, the only transport allowed"
+    AGAIN = "to open it again at once"
+
+
+@dataclass(frozen=True)
+class Attempt:
+    """One run of FreeRDP."""
+    end: End
+    stage: Stage
+    seconds: float
+    hand: Hand | None = None
+    close_button: bool = False          # the bar with the button that closes the session is on
+    knows_desktop: bool = False         # this machine has told before when the desktop is ready
+    reconnection: bool = False          # the first run after a drop
+
+
+@dataclass
+class Memory:
+    """What the attempts of one sign-in leave to the next ones."""
+    waiting: bool = False               # for a machine that is restarting or installing updates
+    refusals: int = 0                   # in a row, by a machine whose broker answers
+    early_ends: int = 0
+    without_udp: int = 0
+    by_server_at: float = float("-inf")
+
+
+class Step(enum.Enum):
+    RETRY = "another attempt"
+    WAIT = "wait for the machine, then another attempt that does not count"
+    GIVE_UP = "no more attempts"
+
+
+@dataclass(frozen=True)
+class Next:
+    do: Outcome | Step
+    why: str = ""                       # for the events; empty = already said, or nothing to say
+    problem: str = ""                   # what the screen says: REFUSED's words, or net, dns, broker, vm, udp, other
+    pause: float = 0.0
+
+
+def on_purpose(end: End) -> bool:
+    return end.code in ON_PURPOSE or (end.code == SERVER_REASON and end.info == SHUTTING_DOWN)
+
+
+def reason(end: End) -> str:
+    if end.code == SERVER_REASON:
+        return {SHUTTING_DOWN: "VM shutting down", RESTARTING: "VM restarting"}.get(end.info, "error 255")
+    return ON_PURPOSE.get(end.code) or UNEXPECTED.get(end.code) or f"error {end.code}"
+
+
+def problem(attempt: Attempt) -> str:
+    """Why there is no desktop: the name, the broker (or the one PC), the machine behind it."""
+    if attempt.end.code in NO_NAME:
+        return "dns"
+    if attempt.stage >= Stage.ANSWERED:
+        return "vm"
+    return "broker" if attempt.end.code in NO_BROKER else "other"
+
+
+def _by_hand(attempt: Attempt) -> Next | None:
+    match attempt.hand:
+        case Hand.CANCEL | Hand.MANAGER | Hand.BADGE | Hand.AWAY:
+            return Next(Outcome.SIGN_IN, attempt.hand.value)
+        case Hand.KEY:
+            return Next(Outcome.OVER, "closed on the device with the key")
+        case Hand.TIMEOUT:
+            return Next(Outcome.STOPPED, attempt.hand.value, attempt.hand.name)
+        case Hand.AGAIN:
+            return Next(Outcome.DROPPED)
+    if attempt.close_button and attempt.end.code == CANCELLED and "CONNECT_CANCELLED" in attempt.end.error:
+        return Next(Outcome.OVER, "closed on the device with the bar")
+    return None
+
+
+def _without_udp(memory: Memory) -> Next:
+    memory.without_udp += 1
+    if memory.without_udp >= WITHOUT_UDP:
+        return Next(Step.GIVE_UP, problem="udp")
+    return Next(Step.RETRY, problem="udp", pause=5)
+
+
+def _wait_or(memory: Memory, otherwise: Next, why: str) -> Next:
+    """The second refusal in a row by a machine whose broker answers: it is restarting or updating, the attempts would only be spent."""
+    memory.refusals += 1
+    if memory.waiting or memory.refusals >= 2:
+        first = not memory.waiting
+        memory.waiting = True
+        return Next(Step.WAIT, why if first else "", problem="vm")
+    return otherwise
+
+
+def _was_open(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[], bool]) -> Next:
+    """The window was there: a session, however it went. Only why it ended counts."""
+    end = attempt.end
+    if attempt.seconds < YOUNG and not on_purpose(end) and (memory.waiting or end.error == NOT_ACTIVATED):
+        why = "dropped before the desktop was ready"
+        return _wait_or(memory, Next(Step.RETRY, why, problem="vm", pause=2), why)
+    if end.code == BY_THE_SERVER:
+        # the server also sends it when it closes a session just opened again after a drop: one more drop, but only once
+        if attempt.reconnection and attempt.seconds < 120 and now - memory.by_server_at > SERVER_AGAIN:
+            memory.by_server_at = now
+            return Next(Outcome.DROPPED, "closed by the server after the automatic reconnection")
+        if still_there():
+            return Next(Outcome.ELSEWHERE, "its VM still runs: taken over by another device or disconnected on the server")
+    return Next(Outcome.OVER if on_purpose(end) else Outcome.DROPPED, reason(end))
+
+
+def after(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[], bool]) -> Next:
+    """STILL_THERE asks the machine of the session if it takes connections: only when the answer matters, it takes seconds."""
+    end = attempt.end
+    if by_hand := _by_hand(attempt):
+        return by_hand
+    if end.code in REFUSED:             # at any time, and never tried again: the attempts would lock the account
+        return Next(Outcome.REFUSED, f"code {end.code}", REFUSED[end.code])
+    if attempt.hand is Hand.NO_UDP:
+        return _without_udp(memory)
+    if end.code == OTHER_CONNECTION:    # taking it back would drop the other device, which would do the same
+        return Next(Outcome.ELSEWHERE, "taken over by another device")
+    if attempt.stage >= Stage.DESKTOP:
+        memory.waiting, memory.refusals = False, 0
+    opened, by_server = attempt.stage >= Stage.WINDOW, end.code == BY_THE_SERVER
+    if (by_server and attempt.stage == Stage.WINDOW and attempt.knows_desktop and EARLY <= attempt.seconds < STARTING
+            and memory.early_ends < EARLY_ENDS):
+        memory.early_ends += 1
+        memory.waiting = True
+        return Next(Step.WAIT, "closed by the server before the desktop was ready: the VM is restarting", problem="vm")
+    if opened and not (by_server and attempt.seconds < EARLY):
+        return _was_open(attempt, memory, now, still_there)
+    what = problem(attempt)
+    failed = Next(Step.RETRY, reason(end), problem=what, pause=5)
+    if what == "vm":
+        return _wait_or(memory, failed, reason(end))
+    memory.refusals = 0
+    return Next(Step.WAIT, problem="vm") if memory.waiting else failed

@@ -74,12 +74,9 @@ printf 'LANG_NAME = E\nSIGNIN = a $(touch /tmp/otr-pwn1) `touch /tmp/otr-pwn2` $
 ok "language files: \$(...), backticks and quotes stay text, nothing runs, no other variable is set, keys outside English are ignored" '( b=$(compgen -v | grep -v "^L_" | grep -vxE "BASH_.*|_|b|PIPESTATUS"); otr_lang_load $OTR/lang/en.txt /tmp/otr-evil.txt; [ "$L_SIGNIN" = "Sign in" ] &&
   [ "$L_CONNECT" = "\$(touch /tmp/otr-pwn4)" ] && [ "$OTR" = /opt/openthinrdp ] && [ -z "${L_NOT_A_KEY+x}" ] && [ "$(compgen -v | grep -v "^L_" | grep -vxE "BASH_.*|_|b|PIPESTATUS")" = "$b" ] ) &&
   ! ls /tmp/otr-pwn* >/dev/null 2>&1'
-ok "every language of the image names itself (LANG_NAME) and has its days and months on the sign-in screen; the list of the settings comes from the files" '( for f in $OTR/lang/*.txt; do c=$(basename $f .txt); grep -q "^LANG_NAME = ..*$" $f ||
-  { echo "no LANG_NAME: $c"; exit 1; }; [ $c = en ] || grep -q "^ *\(DAYS = {\)\?.$c.: (" $OTR/ui.py || { echo "missing in ui.py: $c"; exit 1; }; otr_langs | grep -qx $c ||
-  exit 1; done; [ "$(otr_lang_name de)" = Deutsch ] && grep -q "done < <(otr_langs)" $KSH && ! grep -q "local -a LNV=(en " $KSH )'
 mkdir -p $OTR_LIB/lang; sed 's/^LANG_NAME = .*/LANG_NAME = Esperanto/; s/^SIGNIN = .*/SIGNIN = Ensaluti/' $OTR/lang/en.txt > $OTR_LIB/lang/eo.txt; cp $OTR/lang/it.txt $OTR_LIB/lang/it.txt
-ok "a language of the management folder: in the list as not signed, accepted by LANGUAGE, its texts used; the same bytes as the image's is signed" '[ "$(otr_lang_file eo)" = $OTR_LIB/lang/eo.txt ] &&
-  ! otr_lang_signed eo && otr_lang_signed it && otr_lang_signed de && otr_langs | grep -qx eo && [ "$(otr_lang_name eo)" = Esperanto ] && check x "LANGUAGE=eo" && ! check x "LANGUAGE=e1" &&
+ok "a language of the management folder: accepted by LANGUAGE, its texts used" '[ "$(otr_lang_file eo)" = $OTR_LIB/lang/eo.txt ] &&
+  check x "LANGUAGE=eo" && ! check x "LANGUAGE=e1" &&
   ( printf "LANGUAGE=eo\n" > $OTR_CONF; otr_lang; [ "$L_SIGNIN" = Ensaluti ] && [ "$L_CONNECT" = Connect ] )'
 printf 'LANGUAGE=xx\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "a language with no file, saved: English, and the events say which one was missing" '[ "$(cfg LANGUAGE)" = en ] &&
@@ -113,32 +110,7 @@ ok "language files: a text with other %s than English is not read, the English o
 # the texts with a %s are formats of printf: any other % in them (50% off, %x) printed garbage or ate the value
 ok "language files: a format with a % that is not %s, %d or %% is kept in English, as a note; 50%% stays a text" '( k=L_$K; otr_lang_load $OTR/lang/en.txt; e=${!k}; printf "%s\n" "$K = %s at 50% off" > $LC/xx.txt; otr_lang_load $OTR/lang/en.txt $LC/xx.txt; [ "${!k}" = "$e" ] &&
   printf "%s\n" "$K = %s at 50%% off" > $LC/xx.txt && otr_lang_load $OTR/lang/en.txt $LC/xx.txt && [ "${!k}" = "%s at 50%% off" ] ) && [ "$(lc "$K = %x %s")" = "$NOTE: $K" ]'
-# every text the kiosk gives printf as its format has a %s or %d in English (else a translation is not checked as one)
-ok "kiosk: every text used as a printf format has a %s or %d in English" '( otr_lang_load $OTR/lang/en.txt; for k in $(grep -oE "printf (-v [a-zA-Z_]+ )?\"\\\$L_[A-Za-z0-9_]+\"" $KSH | grep -oE "L_[A-Za-z0-9_]+" | sort -u); do [[ ${!k} == *%[sd]* ]] ||
-  { echo "$k"; exit 1; }; done )'
 rm -rf $LC; unset -f lc lcb
-# report.sh: the copy from the folder, with its own checks and signature, and the removal of a file gone. The helpers of
-# report.sh as they are (take, once, signed_ok); only the signature itself stands in (a .sig next to the file)
-HS=$(sed -n '/^    sig_ok(){ sig_verify/,/^      cp "\$MNT\/\$1" "\$d"/p' $OTR/lib/report-trust.sh)
-LS=$(sed -n '/^    mkdir -p "\$OTR_LANG_USER"; rm -f/,/language \$c removed from the management folder/p' $OTR/lib/report-lang.sh; echo "    done")
-ok "report.sh: every file of the folder is copied first into a directory of root and used there; a file that cannot be copied gives nothing" '( MNT=$(mktemp -d); mkdir -p $MNT/config; echo a > $MNT/config/x.conf; echo s > $MNT/config/x.conf.sig; SIGNED=0; SK=/nonexistent; eval "$HS"; f=$(take config/x.conf) &&
-  [ "${f%/*}" = "$PRIV" ] && [ "$(stat -c %u:%a $PRIV)" = 0:700 ] && [ "$(cat $f)" = a ] && [ "$(cat $f.sig)" = s ] && echo b > $MNT/config/x.conf && [ "$(cat $f)" = a ] &&
-  ! take config/none.conf >/dev/null; r=$?; rm -rf $MNT; exit $r )'
-ok "report.sh: languages of the folder copied without CR and BOM, checked, an image language changed only signed, refused ones said once with the reason, a bad name or en skipped, a copy of the old form (.sh) gone" '( MNT=$(mktemp -d); L=$MNT/config/lang; mkdir -p $L $OTR_LIB/lang; E=/tmp/otr-langev; : > $E; ev(){ echo "$*" >> $E; }; SIGNED=0; SK=/nonexistent; eval "$HS"; unsigned(){ [ "${2:-}" = ok ] || echo "unsigned $1" >> $E; }; sig_ok(){ [ -f "$1.sig" ]; }
-  printf "\xEF\xBB\xBFLANG_NAME = Esperanto\r\nSIGNIN = Ensaluti\r\nNOT_A_KEY = x\r\n" > $L/eo.txt; cp $OTR/lang/en.txt $L/en.txt; cp $OTR/lang/en.txt $L/EVIL.txt; cp $OTR/lang/de.txt $L/de.txt; echo "L_SIGNIN=\"x\"" > $OTR_LIB/lang/eo.sh
-  sed "s/^SIGNIN = .*/SIGNIN = Changed/" $OTR/lang/fr.txt > $L/fr.txt; printf "LANG_NAME = P\ntouch /tmp/otr-pwnl\n" > $L/pt.txt
-  eval "$LS"; [ "$(cat $OTR_LIB/lang/eo.txt)" = "$(printf "LANG_NAME = Esperanto\nSIGNIN = Ensaluti\nNOT_A_KEY = x")" ] && [ ! -e $OTR_LIB/lang/en.txt ] && [ ! -e $OTR_LIB/lang/EVIL.txt ] && otr_lang_signed de && [ ! -e $OTR_LIB/lang/fr.txt ] && [ ! -e $OTR_LIB/lang/pt.txt ] && [ ! -e $OTR_LIB/lang/eo.sh ] && [ ! -e /tmp/otr-pwnl ] || { echo files; exit 1; }
-  grep -qx "language eo from the management folder (not signed)" $E && grep -qx "language eo: keys this version does not have, ignored: NOT_A_KEY" $E && grep -qx "language fr: a language of the image is replaced only by a signed file" $E && grep -qxF "language pt from the management folder refused: line 2 is not key = text" $E || { cat $E; exit 1; }
-  eval "$LS"; [ $(grep -c "^language fr: a language of the image" $E) = 1 ] && [ $(grep -c "^language pt from the management folder refused" $E) = 1 ] || { echo "said twice"; exit 1; }
-  touch $L/fr.txt.sig; eval "$LS"; grep -q "^SIGNIN = Changed" $OTR_LIB/lang/fr.txt && grep -qx "language fr from the management folder" $E || { echo "signed fr"; exit 1; }
-  printf "LANG_NAME = E\n\n  | x\n" > $L/eo.txt; eval "$LS"; [ ! -e $OTR_LIB/lang/eo.txt ] && grep -qx "language eo from the management folder refused: line 3 goes on a text (|) with no text before it" $E; r=$?
-  for c in eo fr pt de; do rm -f $OTR_LIB/said-$(printf lang-$c | md5sum | cut -c1-8); done; rm -rf $MNT $OTR_LIB/lang $E; exit $r )'
-ok "report.sh: with CONFIG_SIGNED=required an unsigned language is not taken and a file gone stays; without, a file gone goes" '( MNT=$(mktemp -d); L=$MNT/config/lang; mkdir -p $L; E=/tmp/otr-langev; : > $E; ev(){ echo "$*" >> $E; }; SIGNED=0; SK=/nonexistent; eval "$HS"; unsigned(){ [ "${2:-}" = ok ] || echo "unsigned $1" >> $E; }; sig_ok(){ [ -f "$1.sig" ]; }
-  printf "LANG_NAME = Esperanto\nSIGNIN = Ensaluti\n" > $L/eo.txt; printf "LANG_NAME = Ido\n" > $L/io.txt; touch $L/io.txt.sig; SIGNED=1; eval "$LS"
-  [ ! -e $OTR_LIB/lang/eo.txt ] && grep -qx "unsigned config/lang/eo.txt" $E && grep -qx "language io from the management folder" $E || { cat $E; exit 1; }
-  rm $L/io.txt $L/io.txt.sig; eval "$LS"; [ -e $OTR_LIB/lang/io.txt ] || { echo "io gone with signing on"; exit 1; }
-  SIGNED=0; eval "$LS"; [ ! -e $OTR_LIB/lang/io.txt ] && grep -qx "language io removed from the management folder" $E && [ -e $OTR_LIB/lang/eo.txt ]; r=$?
-  for c in eo io; do rm -f $OTR_LIB/said-$(printf lang-$c | md5sum | cut -c1-8); done; rm -rf $MNT $OTR_LIB/lang $E; exit $r )'
 # the remote computer or broker: name:port too, the fallbacks and the other computers the same way
 ok "computer or broker: name:port and address:port accepted, also among the fallbacks" 'check x "BROKER=pc.example.test:3390" && check x "BROKER=192.0.2.10:3390" &&
   check x "BROKER_FALLBACK=rdcb2.example.test:3391 192.0.2.11" && check x "$(printf "SETUP=workgroup\nBROKER=192.0.2.10:3390")"'
@@ -177,8 +149,6 @@ ST2=$(PATH=/tmp/fakejc:$PATH $OTR/selftest.sh 2>/dev/null)
 ok "selftest.sh: the kernel errors listed under their count, each once, MAC and IP addresses taken out" 'echo "$ST2" | grep -qF "**Kernel errors**: 3 since boot" &&
   [ "$(echo "$ST2" | grep -c "NIC hang, mac <mac>")" = 1 ] && echo "$ST2" | grep -qF "nfs: server <ip> not responding" && ! echo "$ST2" | grep -qE "3c:52:82|10\.1\.2\.3"'
 rm -rf /tmp/fakejc
-ok "hardware report: a problem or missing firmware opens an issue, all well a post in Show and tell of the Discussions" 'grep -qF "grep -qE '"'"'^- \`FAIL\`|^- \`WARN\` \*\*Missing firmware\*\*'"'"' \$f" $KSH &&
-  grep -qF "issues/new?labels=hardware-report" $KSH && grep -qF "discussions/new?category=show-and-tell" $KSH'
 # updates from the folder need the folder itself: refused without one, with or without an account (the account alone
 # does not name a folder), accepted with it
 ok "no folder and no account: folder updates refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
@@ -204,21 +174,12 @@ printf 'TIMEZONE=Europe/Amsterdam\n' > /etc/openthinrdp/openthinrdp.conf; : > $O
 ( set +u; eval "$(sed -n '/^ap_timezone(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | xne)"; ap_timezone )
 ok "time zone: applied to the clock, said once in the events" '[ "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/Amsterdam ] && [ "$(cat /etc/timezone)" = Europe/Amsterdam ] && grep -q "time zone: Europe/Amsterdam" $OTR_EVENTS'
 : > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
-# DNS set by hand: resolv.conf written only when it changes, by one rename (its block run on files of its own here)
-RT=/tmp/rt; rm -rf $RT; mkdir -p $RT; echo "nameserver 10.0.0.1" > $RT/resolv.conf; : > $RT/dhcpcd.conf
-dnsa(){ printf 'DNS1=%s
-' "$1" > /etc/openthinrdp/openthinrdp.conf; ( set +u; DOM=example.test; eval "$(xsed -n '/^ap_dns(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | sed "s#RC=/etc/resolv.conf#RC=$RT/resolv.conf#; s#/etc/dhcpcd.conf#$RT/dhcpcd.conf#g")"; ap_dns ); stat -c %i $RT/resolv.conf; }
-I1=$(dnsa 192.0.2.53); I2=$(dnsa 192.0.2.53); C2=$(cat $RT/resolv.conf); I3=$(dnsa 192.0.2.54)
-ok "DNS by hand: resolv.conf with the servers and the domain, rewritten (a new file, renamed) only when it changes, dhcpcd told to leave it" '[ "$C2" = "$(printf "# written by /opt/openthinrdp/apply.sh\nsearch example.test\nnameserver 192.0.2.53")" ] &&
-  [ "$I1" = "$I2" ] && [ "$I3" != "$I2" ] && grep -qx "nameserver 192.0.2.54" $RT/resolv.conf && grep -qx "nohook resolv.conf" $RT/dhcpcd.conf &&
-  [ "$(ls $RT)" = "$(printf "dhcpcd.conf\nresolv.conf")" ]'
-rm -rf $RT; : > /etc/openthinrdp/openthinrdp.conf
 # report interval: 2 to 30 minutes, applied as a drop-in of the timer; reports spread at random (a large fleet)
 ok "REPORT_INTERVAL: 2 to 30 minutes, 5 when empty" 'check x "REPORT_INTERVAL=10" && check x "REPORT_INTERVAL=" && ! check x "REPORT_INTERVAL=1" && ! check x "REPORT_INTERVAL=31" && ! check x "REPORT_INTERVAL=x"'
 printf 'REPORT_INTERVAL=10\n' > /etc/openthinrdp/openthinrdp.conf
 ( set +u; systemctl(){ :; }; eval "$(sed -n '/^ap_report_interval(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | xne)"; ap_report_interval )
 ok "REPORT_INTERVAL: the timer of the reports every 10 minutes, a minute at random on top" 'grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf &&
-  grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && grep -q "REPORT_INTERVAL=\$(cfg_num REPORT_INTERVAL 5)" $OTR/lib/report-status.sh'
+  grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && reportrun && grep -qx REPORT_INTERVAL=10 /run/openthinrdp-status.txt'
 : > /etc/openthinrdp/openthinrdp.conf; rm -rf /etc/systemd/system/openthinrdp-report.timer.d
 um_of(){ printf 'USB_MODE=%s\n' "$1" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | sed -n 's/^USB_MODE=//p'; }
 ok "USB_MODE auto, all and disks kept, anything else is all" '[ "$(um_of Auto)" = auto ] && [ "$(um_of disks)" = disks ] && [ "$(um_of all)" = all ] && [ "$(um_of garbage)" = all ]'
@@ -250,49 +211,27 @@ printf '%s\n' '22 1 8:2 / / rw - ext4 /dev/sda2 rw' '23 22 8:1 / /boot/firmware 
 ok "the USB disk of the system is found, a stick in /media is not" '[ "$(USB_DEVBLOCK=$UT/devblock USB_MOUNTINFO=$UT/mountinfo usb_system_ids)" = 1234:0006 ]'
 printf '%s\n' '22 1 8:34 / / rw - ext4 /dev/sdc2 rw' > $UT/mountinfo
 ok "a system on a disk that is not USB: no USB device to keep" '[ -z "$(USB_DEVBLOCK=$UT/devblock USB_MOUNTINFO=$UT/mountinfo usb_system_ids)" ]'
-ok "the kiosk never passes the disk of the system, also when listed in USB_REDIRECT" '( kload; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ echo 1234:0006;
-  }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:abcd:0001" ] )'
-ok "USB_LOCAL keeps a device on the thin client, also listed in USB_REDIRECT, and is checked like it" '( kload; CAMID=""; USBFILTER=""; usb_all_ids(){ echo "1234:0006 abcd:0001"; }; usb_system_ids(){ :; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0006 abcd:0001\nUSB_LOCAL=ABCD:0001\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:1234:0006" ] ) &&
-  ! check x "USB_LOCAL=12:34" && check x "USB_LOCAL=ABCD:0001,1234:5678"'
 # usb_reclaim: a webcam interface without a driver. A regular file stands in for the device node: the ioctl fails
 # with ENOTTY, which the log says; a python3 that succeeds gives the one line of a device given back
 RC=$(mktemp -d); mkdir -p $RC/1-9/1-9:1.0 $RC/bin; touch $RC/node
 echo 3 > $RC/1-9/busnum; echo 7 > $RC/1-9/devnum; echo 1234 > $RC/1-9/idVendor; echo 0abc > $RC/1-9/idProduct; echo Cam > $RC/1-9/product
 echo 0e > $RC/1-9/1-9:1.0/bInterfaceClass; echo 00 > $RC/1-9/1-9:1.0/bInterfaceNumber
 printf '#!/bin/bash\nexit 0\n' > $RC/bin/python3; chmod +x $RC/bin/python3
-ok "usb_reclaim: an interface that cannot be given back is logged with its number and the error; one that can, said once" '( kload; USB_SYS=$RC; usb_node(){ printf -v "$1" %s $RC/node; }; : > $OTR_EVENTS; usb_reclaim $RC/seen1 1; [ "$(wc -l < $OTR_EVENTS)" = 1 ] &&
-  grep -q "USB: Cam (1234:0abc) not given back: interface 00: ENOTTY$" $OTR_EVENTS && : > $OTR_EVENTS && PATH=$RC/bin:$PATH usb_reclaim $RC/seen2 1 && [ "$(wc -l < $OTR_EVENTS)" = 1 ] &&
-  grep -q "USB: Cam (1234:0abc) given back to the thin client$" $OTR_EVENTS )'
 rm -rf $RC
 # the smart card readers of the tree given (USB_SYS), never passed whole even when listed; a * in USB_REDIRECT
 # is a word, not the names of the files where the kiosk runs
 echo 0004 > $UT/1-4/idProduct
 # as in /sys/bus/usb/devices, the interfaces (1-4:1.0) sit next to the devices, not only inside them
 for i in $UT/*/*:*; do ln -sfn "$i" "$UT/${i##*/}"; done
-ok "USB: the smart card readers are the ones of USB_SYS, and never passed whole even when listed" '[ "$(USB_SYS=$UT usb_scard_ids)" = "1234:0004 " ] &&
-  ( kload; USB_SYS=$UT; CAMID=""; USBFILTER=""; usb_all_ids(){ :; }; usb_system_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=1234:0004 abcd:0001\n" > $OTR_CONF; [ "$(usb_opt)" = "/usb:auto,id:abcd:0001" ] )'
-ok "helpers that write into a variable of the caller: also with the names they use inside (usb_up d, usb_node n, usb_idv v, frdp_key o, rx_bytesv s)" '( kload; echo 3 > $UT/1-4/busnum; echo 7 > $UT/1-4/devnum; d=""; n=""; v=""; o=""; s=""; usb_up d "$UT/1-4/1-4:1.0" &&
-  [ "$d" = "$UT/1-4/1-4:1.0/.." ] && usb_node n "$UT/1-4" && [ "$n" = /dev/bus/usb/003/007 ] && usb_idv v "$UT/1-4" && [ "$v" = 1234:0004 ] && frdp_key o /etc/hostname && [ -n "$o" ] && rx_bytesv s &&
-  [[ $s =~ ^[0-9]+$ ]] ); r=$?; rm -f $UT/1-4/busnum $UT/1-4/devnum; [ $r = 0 ]'
-ok "USB: a * in USB_REDIRECT is not expanded to the files of the folder the kiosk runs in" '( kload; d=$(mktemp -d); cd $d; touch 1234:9999; CAMID=""; USBFILTER=""; usb_all_ids(){ :; };
-  usb_system_ids(){ :; }; usb_scard_ids(){ :; }; printf "USB_MODE=all\nUSB_REDIRECT=*\n" > $OTR_CONF; o=$(usb_opt); cd /; rm -rf $d; [ "$o" = "/usb:auto" ] )'
-# the ids of a /usb option in both forms (the one of USB_MODE=list is read too): the sound card of a device
-# passed whole is never the one of the session
-ok "USB: the ids of a /usb option, auto and list form" '[ "$(usb_opt_ids "/usb:auto,id:1111:2222#aaaa:0001,filter:03")" = "1111:2222 aaaa:0001" ] &&
-  [ "$(usb_opt_ids "/usb:id:aaaa:0001#bbbb:0002")" = "aaaa:0001 bbbb:0002" ] && [ -z "$(usb_opt_ids /usb:auto)" ]'
 # the webcams the camera channel gives the session: a video interface held by uvcvideo, once per device; a
 # webcam passed whole (its interfaces on usbfs) and a headset are not among them
 US=$(mktemp -d); UD=$(mktemp -d); mkdir -p $UD/uvcvideo $UD/usbfs $UD/snd-usb-audio
 for d in 1-2:046d:0825 1-3:328f:2015 1-4:0b0e:0422; do mkdir -p $US/${d%%:*}; IFS=: read -r p v i <<< "$d"; echo $v > $US/$p/idVendor; echo $i > $US/$p/idProduct; done
 for x in 1-2:1.0:0e:uvcvideo 1-2:1.1:0e:uvcvideo 1-2:1.2:01:snd-usb-audio 1-3:1.0:0e:usbfs 1-4:1.0:01:snd-usb-audio; do IFS=: read -r p f c dr <<< "$x"; mkdir -p $US/$p:$f; echo $c > $US/$p:$f/bInterfaceClass; ln -s $UD/$dr $US/$p:$f/driver; done
-ok "USB: the webcams of the session, by port and id, those held by FreeRDP and the headsets left out" '( USB_SYS=$US USB_DRIVERS=$UD usb_cam_sigv a; [ "$a" = "1-2 046d:0825" ] ) && rm -rf $US $UD'
 # the corner of the USB devices during a session (kiosk-usb.sh): each device by the name it gives (its id when it
 # gives none), the hubs and the interfaces left out; the button only for a stick mounted in /media
 US=$(mktemp -d); mkdir -p $US/1-2 $US/1-3 $US/1-4 $US/1-2:1.0 $US/usb1; echo "Jabra SPEAK 510 USB" > $US/1-2/product; echo 00 > $US/1-2/bDeviceClass
 echo 09 > $US/1-3/bDeviceClass; echo "USB2.0 Hub" > $US/1-3/product; echo 00 > $US/1-4/bDeviceClass; echo 0b0e > $US/1-4/idVendor; echo 0422 > $US/1-4/idProduct
-ok "USB corner: the devices plugged in by name or id, hubs and interfaces left out" '( . $OTR/lib/kiosk-usb.sh; USB_SYS=$US usb_names l; printf -v e "1-2\tJabra SPEAK 510 USB\n1-4\t0b0e:0422\n"; [ "$l" = "$e" ] ) && rm -rf $US'
-ok "USB corner: the button only while a stick is mounted here" '( . $OTR/lib/kiosk-usb.sh; m=$(mktemp); printf "/dev/sdb1 /media/DATI vfat rw 0 0\n" > $m; USB_MOUNTS=$m usb_sticks_mounted &&
-  printf "/dev/mmcblk0p1 /media/x vfat rw 0 0\n/dev/sda1 / ext4 rw 0 0\n" > $m && ! USB_MOUNTS=$m usb_sticks_mounted; r=$?; rm -f $m; exit $r )'
 ok "safe removal: a stick that does not unmount is said in use and never switched off" '( m=$(mktemp); b=$(mktemp -d); mkdir -p $b/sdb/device; : > $b/sdb/device/delete; printf "/dev/sdb1 /media/otr-test-nomount vfat rw 0 0\n/dev/sda1 / ext4 rw 0 0\n" > $m; o=$(USB_MOUNTS=$m USB_SYSBLOCK=$b $OTR/usb-eject.sh); [ "$o" = "BUSY otr-test-nomount" ] &&
   [ ! -s $b/sdb/device/delete ]; r=$?; rm -rf $m $b; exit $r )'
 : > /etc/openthinrdp/openthinrdp.conf; rm -rf "$UT"
@@ -377,8 +316,6 @@ ok "share test: the reason in words (no config folder, password, folder, name, s
   [ "$(st auth "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_AUTH)" ] && [ "$(st path "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_PATH)" ] &&
   [ "$(st name "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NAME)" ] && [ "$(st host "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_HOST)" ] &&
   [ "$(st odd "MGMT_SHARE=//nas/otr")" = "$(printf "$(LT SHARE_TEST_OTHER)" "mount error(95): Operation not supported")" ] && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ]'
-ok "share test: the settings screen has its button, ui.py runs only the actions it knows, sudo lets the kiosk run it without arguments only" 'may $OTR/share-test.sh && ! may $OTR/share-test.sh //x/y &&
-  grep -q "^  spec_act share-test \"\$L_TestBtn\" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN" $OTR/lib/kiosk-settings.sh && grep -q "^ACTIONS = {.share-test.: \[.sudo., .-n., ./opt/openthinrdp/share-test.sh.\]}" $OTR/ui.py && grep -q "p\[1\] in ACTIONS" $OTR/ui.py'
 # (the button and ui.py: its window needs a display)
 # the kiosk account (sudo) with a settings PIN: the saved password goes to no server without the PIN typed
 cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF; rm -f $STB/cred
@@ -399,8 +336,6 @@ ok "share test: another folder than the saved one is not tried with the saved pa
 SO5=$(stk ok "MGMT_SHARE=//NAS/otr/" "MGMT_USER=" "MGMT_PASSWORD="); SO6=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD=typed1")
 ok "share test: the saved folder written another way (case, slashes) keeps the saved password; a password typed goes where it is typed" '[ "$SO5" = "$(LT SHARE_TEST_OK)" ] && [ "$SO6" = "$(LT SHARE_TEST_OK)" ] && grep -qx password=typed1 $STB/cred'
 cp /tmp/st.conf.share $OTR_CONF; rm -f /tmp/st.conf.share
-ok "share test: for the kiosk account only with the PIN of the settings, which the settings screen gives its actions" '[ "$STN" = "$(LT BAD_PIN_NEEDED)" ] && [ $STNC = none ] &&
-  [ "$STY" = "$(LT SHARE_TEST_OK)" ] && grep -qx "  spec_pin" $OTR/lib/kiosk-settings.sh && grep -qF "if pin[0]: stdin += '"'"'SETTINGS_PIN=%s" $OTR/ui.py'
 rm -rf $STB
 
 # --- central configuration: a file written on Windows (BOM, CRLF, spaces, case, commas)

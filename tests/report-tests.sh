@@ -1,7 +1,6 @@
 # Tests of report.sh against a management folder that is a directory (mountpoint and umount are fakes at the front of
 # PATH, the folder is a symlink where report.sh mounts it), and of the one-time move of a management folder found by an old version in the domain
 # into the settings (boot.sh). Sourced by run-tests.sh; it leaves the settings and the folders as it found them.
-cfg_unload   # the settings read from the files again (an earlier test may have kept them in memory)
 RT=$(mktemp -d); mkdir -p "$RT/bin" "$RT/folder"
 printf '#!/bin/sh\nexit 0\n' > "$RT/bin/mountpoint"; printf '#!/bin/sh\nexit 0\n' > "$RT/bin/umount"
 printf '#!/bin/sh\necho "mount $*" >> %s/mount.calls\nexit 1\n' "$RT" > "$RT/bin/mount"; chmod +x "$RT/bin"/*
@@ -53,29 +52,3 @@ ok "boot.sh: a file that holds no folder is dropped, nothing is set" '[ -z "$(cf
 if [ -f "$RT/conf.keep" ]; then cp -a "$RT/conf.keep" "$OTR_CONF"; else : > "$OTR_CONF"; fi
 rm -f $OTR_LIB/central-*.conf; mv "$RT"/central/* $OTR_LIB/ 2>/dev/null
 : > $OTR_EVENTS; rm -rf "$RT"
-
-# --- report.sh: the SSH keys of the management folder (the real block of report.sh, with its helpers as stand-ins)
-AKB=$(sed -n '/^    # SSH keys of the administrators: config/,$p' $OTR/lib/report-keys.sh | sed '$d')
-akrun(){ ( OTR=$RT/akotr; OTR_ETC=$RT/aketc; OTR_LIB=$RT/aklib; MNT=$RT/akmnt; MODE=normal; SIGNED=${AKSIGNED-0}
-    take(){ echo "$MNT/$1"; }; signed_ok(){ return 0; }; unsigned(){ :; }; gone_keep(){ return 1; }; eval "$AKB" ) >/dev/null 2>&1; }
-mkdir -p $RT/akotr $RT/aketc $RT/aklib $RT/akmnt/config; printf '#!/bin/sh\necho x >> %s/apply.calls\n' "$RT" > $RT/akotr/apply.sh; chmod +x $RT/akotr/apply.sh
-ok "report.sh has the block of the SSH keys of the folder" '[ -n "$AKB" ] && printf "%s\n" "$AKB" | grep -q "authorized_keys.new"'
-echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOldKeyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx old" > $RT/aketc/authorized_keys
-cp $RT/aketc/authorized_keys $RT/ak.old
-printf '# nothing here is a key\nnot a key line\n' > $RT/akmnt/config/authorized_keys; akrun
-ok "report.sh: a signed authorized_keys with no valid key line keeps the keys in use (the administrators are not locked out)" 'cmp -s $RT/aketc/authorized_keys $RT/ak.old && [ -s $RT/aketc/authorized_keys ]'
-printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINewKeyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx new\n' > $RT/akmnt/config/authorized_keys; akrun
-ok "report.sh: a signed authorized_keys with a valid key line replaces the keys in use" 'grep -q " new$" $RT/aketc/authorized_keys && ! grep -q " old$" $RT/aketc/authorized_keys'
-KEYA='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeyAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx a'
-KEYB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKeyBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b'
-printf '%s\n%s\n' "$KEYA" "$KEYB" > $RT/akmnt/config/authorized_keys; akrun
-ok "report.sh: a file with two valid keys installs exactly those two lines" '[ "$(wc -l < $RT/aketc/authorized_keys)" = 2 ] && grep -qx "$KEYA" $RT/aketc/authorized_keys && grep -qx "$KEYB" $RT/aketc/authorized_keys'
-rm -f $RT/akmnt/config/authorized_keys; akrun
-ok "report.sh: a file missing from an unsigned folder does not revoke the keys at the first report" 'grep -qx "$KEYA" $RT/aketc/authorized_keys && [ -f $RT/aklib/authorized_keys.gone ]'
-akrun
-ok "report.sh: missing at two reports in a row, the keys go back to the ones of the image" 'grep -q " old$" $RT/aketc/authorized_keys && ! grep -q " a$" $RT/aketc/authorized_keys'
-printf '%s\n' "$KEYA" > $RT/akmnt/config/authorized_keys; akrun; rm -f $RT/akmnt/config/authorized_keys; AKSIGNED=1 akrun
-ok "report.sh: with signing on, a file the signed manifest no longer lists revokes at once" 'grep -q " old$" $RT/aketc/authorized_keys'
-printf '%s\n' "$KEYB" | iconv -f UTF-8 -t UTF-16 > $RT/akmnt/config/authorized_keys; akrun
-ok "report.sh: a file saved as UTF-16 is read, not taken as empty" 'grep -qx "$KEYB" $RT/aketc/authorized_keys'
-rm -rf $RT/akotr $RT/aketc $RT/aklib $RT/akmnt $RT/ak.old $RT/apply.calls

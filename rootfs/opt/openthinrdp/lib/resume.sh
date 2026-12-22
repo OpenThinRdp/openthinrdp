@@ -1,6 +1,6 @@
 # An update cut off at any point (power, a reset) is finished at the next start. Before anything is changed the update
 # arms openthinrdp-update-resume.service: a copy of update-resume.sh outside the files being replaced, and the folder
-# of the unpacked package, which is complete on the disk. Sourced by install.sh of a package and by update-bridge.sh.
+# of the unpacked package, which is complete on the disk. Sourced by install.sh of a package and by otr/updates/bridge.py.
 RESUME_DIR=${OTR_LIB:-/var/lib/openthinrdp}/update
 RESUME_MARK=$RESUME_DIR/unfinished
 # resume_put SRC DEST MODE: the file written whole under another name and renamed into place

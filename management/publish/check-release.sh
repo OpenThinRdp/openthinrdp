@@ -38,9 +38,9 @@ digest(){ tr -d ' \r\n' < "$1" | grep -o '"\(name\|digest\)":\("[^"]*"\|null\)' 
 pgp_ok(){ local kr="$T/kr.gpg"; [ -s "$kr" ] || gpg --dearmor < "$KEYS/openthinrdp-release.asc" > "$kr" 2>/dev/null
   if command -v sqv >/dev/null; then sqv --keyring "$KEYS/openthinrdp-release.asc" "$2" "$1" >/dev/null 2>&1
   else gpgv --keyring "$kr" "$2" "$1" >/dev/null 2>&1; fi; }
-# the signature format and its check are the device's own (pq_verify of lib/signatures.sh; it reads OTR and OTR_ETC)
-OTR=$KEYS/..; OTR_ETC=/nonexistent; . "$OTR/lib/signatures.sh"
-pq_ok(){ pq_verify "$1" "$2" "$KEYS/openthinrdp-release-mldsa.pem"; }
+# (the format: otr/signed.py)
+pq_ok(){ [ "$(head -1 "$2" | tr -d '\r')" = "OTR-MLDSA65 1" ] && sed -n 2p "$2" | tr -d '\r' | base64 -d > "$2.raw" &&
+  openssl pkeyutl -verify -pubin -inkey "$KEYS/openthinrdp-release-mldsa.pem" -rawin -in "$1" -sigfile "$2.raw" >/dev/null; }
 # the newest entry of a CHANGELOG.md is "## <version> (yyyy-mm-dd)"
 top_entry(){ grep -m1 '^## ' "$1"; }
 # entry_ok <entry> <version>: the entry is "## <version> (yyyy-mm-dd)" (the quoted part is matched as it is)

@@ -13,6 +13,9 @@ SIGNIN = Anmelden
 SHUTDOWN = Herunterfahren
 RESTART = Neu starten
 POWER = Herunterfahren oder neu starten
+DATE = %s, %s. %s
+DAYS = Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag
+MONTHS = Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember
 KIOSK = Kiosk
 NO_BROKER = Kein Broker eingerichtet: ⚙ öffnen, um dieses Gerät einzurichten
 K_NOPAGE = Kiosk ohne Seite: in ⚙ oder über den Verwaltungsordner festlegen
@@ -804,6 +807,8 @@ Label_DISPLAY_PRIMARY = Hauptbildschirm
 Help_DISPLAY_PRIMARY = Die Nummer des Bildschirms, auf dem Windows die Taskleiste anzeigt (die Schaltfläche Bildschirme der Anmeldeseite zeigt jede Nummer). auto = wie der Grafiktreiber wählt.
 Label_DISPLAY_ORDER = Bildschirme von links nach rechts
 Help_DISPLAY_ORDER = Die Nummern der Bildschirme von links nach rechts, z. B. 2,1 oder 2,1,3. Leer = in der Reihenfolge der Videoausgänge.
+Label_CLOCK = Uhrzeit
+Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. Die Uhr des Anmeldebildschirms.
 Label_SCREENS_BUTTON = Schaltfläche Bildschirme
 Help_SCREENS_BUTTON = on = ab zwei Monitoren hat die Anmeldeseite eine Schaltfläche Bildschirme: dort kann jeder den Hauptbildschirm und die Reihenfolge wählen, ohne PIN. off = nur in den Einstellungen.
 Label_RDP_EXTRA = Zusätzliche FreeRDP-Optionen
@@ -1079,6 +1084,7 @@ SignDone = Version {0} mit Schlüssel {1} signiert.
 SignRole_project = Der Projektschlüssel: bereit für ein GitHub-Release.
 SignRole_own = Der Schlüssel dieses Standorts: für die Geräte, die ihn als update-key.asc haben.
 SignNoPackage = Das Paket liegt nicht neben LATEST.txt: Sein Hash wurde hier nicht geprüft (die Geräte prüfen ihn).
+SignNoReport = Nicht signiert: Mit dem Projektschlüssel wird LATEST.txt nur signiert, wenn daneben der vollständige, grüne Bericht der Release-Tests für diese Version und dieses Paket liegt ({0}).
 ErrRemoteNoVaultKey = Der Tresor enthält noch keinen SSH-Schlüssel: Legen Sie ihn unter Einstellungen > Sicherheit an oder importieren Sie ihn, und fügen Sie ihn dann zu den Geräten hinzu.
 Label_UPDATE_KEY = Signatur der Updates
 Help_UPDATE_KEY = Für die Updates aus dem Verwaltungsordner (Software-Updates = share). any = der Projektschlüssel oder der Schlüssel des Standorts; site = nur der Schlüssel des Standorts: Der Manager signiert die GitHub-Releases damit erneut (Einstellungen > Sicherheit), sodass ein gestohlener Projektschlüssel hier nichts installiert. Ein Gerät, das den Standortschlüssel noch nicht hat, akzeptiert weiterhin den Projektschlüssel.

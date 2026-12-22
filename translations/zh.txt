@@ -13,6 +13,9 @@ SIGNIN = 登录
 SHUTDOWN = 关机
 RESTART = 重启
 POWER = 关机或重启
+DATE = %s %s %s
+DAYS = 星期一|星期二|星期三|星期四|星期五|星期六|星期日
+MONTHS = 1月|2月|3月|4月|5月|6月|7月|8月|9月|10月|11月|12月
 KIOSK = 展示页
 NO_BROKER = 未配置连接代理：点 ⚙ 设置本机
 K_NOPAGE = 展示模式未设置页面：请在 ⚙ 或管理共享目录中设置
@@ -804,6 +807,8 @@ Label_DISPLAY_PRIMARY = 主屏幕
 Help_DISPLAY_PRIMARY = Windows 显示任务栏的屏幕编号（登录界面的“屏幕”按钮会显示每个编号）。auto = 由显卡驱动决定。
 Label_DISPLAY_ORDER = 屏幕从左到右
 Help_DISPLAY_ORDER = 屏幕从左到右的编号，例如 2,1 或 2,1,3。留空 = 按视频输出的顺序。
+Label_CLOCK = 时钟
+Help_CLOCK = 24 = 14:05，12 = 2:05 PM。登录屏幕上的时钟。
 Label_SCREENS_BUTTON = “屏幕”按钮
 Help_SCREENS_BUTTON = on = 连接两台或更多显示器时，登录界面有“屏幕”按钮：任何人都可在此选择主屏幕及其顺序，无需 PIN。off = 仅在设置中。
 Label_RDP_EXTRA = FreeRDP 附加选项
@@ -1079,6 +1084,7 @@ SignDone = 版本 {0} 已用密钥 {1} 签名。
 SignRole_project = 项目密钥：可用于 GitHub 发布版本。
 SignRole_own = 本站点的密钥：用于以 update-key.asc 形式拥有它的设备。
 SignNoPackage = 软件包不在 LATEST.txt 旁边：此处未检查其哈希（设备会检查）。
+SignNoReport = 未签名：使用项目密钥时，只有当此版本和此软件包的发布测试报告完整、全部通过并位于 LATEST.txt 旁边时（{0}），才会签名。
 ErrRemoteNoVaultKey = 保管库中还没有 SSH 密钥：请在“设置 > 安全”中创建或导入，然后将其添加到设备。
 Label_UPDATE_KEY = 更新的签名
 Help_UPDATE_KEY = 用于来自管理文件夹的更新（软件更新 = share）。any = 项目密钥或站点密钥；site = 仅站点密钥：管理器会用它重新签名 GitHub 发布版本（设置 > 安全），这样被盗的项目密钥在这里装不了任何东西。尚未拥有站点密钥的设备仍接受项目密钥。

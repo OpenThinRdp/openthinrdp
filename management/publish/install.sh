@@ -8,21 +8,23 @@ cd "$(dirname "$0")" || exit 1
 OTR=/opt/openthinrdp
 log(){ echo "$(date '+%H:%M:%S') $*"; }
 log "### $(hostname), remote sessions open: $(pgrep -c xfreerdp3)"
-# progress for the screens of the device (ui.py): "percent version"
+# progress for the screens of the device: "percent version"
+# (its lock says that an update runs: held by the updater of 0.5.0 and later, here for an older one)
+exec 6>>/run/openthinrdp-update-progress; flock -n 6
 prog(){ echo "$1 $(cat VERSION 2>/dev/null)" > /run/openthinrdp-update-progress 2>/dev/null; }
 prog 5
 
 # 1) everything must be valid before anything is touched
 # The versions this package updates: 0.4.3 and later. What an older one needed on the way (its migrations) is no
 # longer here; such a device goes through 0.4.4 first, whose update still carries them. With a management folder the
-# manager does that step. Without one (updates from GitHub) this package does it itself (update-bridge.sh): it
+# manager does that step. Without one (updates from GitHub) this package does it itself (otr/updates/bridge.py): it
 # installs 0.4.4, and the next update check of the device, now with the code of 0.4.4, brings it to the release.
 FROM_MIN=0.4.3
 BRIDGE=0.4.4
 FROM=$(cat $OTR/VERSION 2>/dev/null)
 # (the Debian rule, as ver_le in lib/common.sh, which is not sourced yet here)
 if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
-  if [ ! -s /var/lib/openthinrdp/central-common.conf ] && [ -f rootfs/opt/openthinrdp/update-bridge.sh ]; then
+  if [ ! -s /var/lib/openthinrdp/central-common.conf ] && [ -d rootfs/opt/openthinrdp/otr/updates ]; then
     log "this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: installing $BRIDGE first"
     # The updater that runs this counts the attempts (3 per version, then it stops for good), writes its count before it
     # starts this, and on success writes THIS release as the version installed. Neither is true here: the release is
@@ -35,7 +37,10 @@ if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
       log "ERROR: $BRIDGE could not be installed $n times, next try a day after the last one"
       exit 1
     fi
-    if bash rootfs/opt/openthinrdp/update-bridge.sh "$BRIDGE"; then
+    if python3 -I -c 'import sys
+sys.path.insert(0, sys.argv[1])
+from otr.updates.bridge import main
+sys.exit(main(sys.argv[2]))' "$PWD/rootfs/opt/openthinrdp" "$BRIDGE"; then
       rm -f /var/lib/openthinrdp/update/attempts-* "$BF"
       log "$BRIDGE installed as the step before $(cat VERSION 2>/dev/null); that follows at the next check"
     else
@@ -74,8 +79,13 @@ prog 15
 # preseed's late_command), and every update installed it again (0.4.3). Only when they fit on the disk with room to
 # spare (lib/apt.sh); otherwise at the next update. INSTALL_EFI: another /sys/firmware/efi, for the tests.
 efi_only(){ if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then cat; else grep -vxE 'shim-signed|grub-efi-amd64-signed'; fi; }
+# 0.5.0: the network moves from ifupdown and dhcpcd to networkd and resolved at the next start (otr/net/migrate.py). Not
+# installed here on a device still on the old network: the setup of systemd-resolved takes resolv.conf over at once. The
+# old programs stay, to go back to them
+old_network(){ if [ -x /usr/sbin/ifup ]; then grep -vx systemd-resolved; else cat; fi; }
+apt-mark manual ifupdown dhcpcd-base >/dev/null 2>&1 || true
 if [ -f packages.list ]; then
-  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | old_network | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
   rm -f "$OTR_LIB/packages-missing"
   if [ -n "${MISSING// /}" ]; then
     apt_update
@@ -96,9 +106,11 @@ if [ -f packages.list ]; then
   [ ${#HAVE[@]} -eq 0 ] || apt-mark manual "${HAVE[@]}" >/dev/null 2>&1
 fi
 # packages the image no longer has (0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose
-# background background.py draws, with Ghostscript and Poppler under it): removed from the devices too, with what only
+# background the kiosk draws, with Ghostscript and Poppler under it): removed from the devices too, with what only
 # they had brought, and only when nothing else would go with them (a site that installed a program needing one keeps it)
 DROPPED="fuse3 plymouth-themes hsetroot"
+# 0.5.0: the kiosk is one program and draws its own windows. The one of before still needs them until its last session is over
+[ -e $OTR/kiosk.sh ] || DROPPED="$DROPPED yad xprintidle xdotool"
 r=$(apt_drop $DROPPED) || log "kept, $r: $DROPPED"
 
 prog 40
@@ -141,23 +153,29 @@ prog 75
 # A copy that fails (disk full, read-only filesystem) ends the package with an error before VERSION is written: the updater
 # then does not record the release as installed and tries again at the next check (the copy is safe to repeat).
 must(){ "$@" || { log "ERROR: $* failed, the update is not installed (the next check tries again)"; exit 1; }; }
-copy_tree(){ local f
+copy_tree(){ local f PROGRAMS='./opt/openthinrdp/[^/]*'
   while IFS= read -r -d '' f; do f=${f#.}; mkdir -p "/${f#/}" && chmod 755 "/${f#/}" || return 1; done < <(cd rootfs && find . -type d -print0)
   while IFS= read -r -d '' f; do f=${f#./}
     cp -a --no-preserve=ownership "rootfs/$f" "/$f.otr-new" && mv -fT "/$f.otr-new" "/$f" || { rm -f "/$f.otr-new"; return 1; }
-  done < <(cd rootfs && find . ! -type d -print0); }
+  # the programs last, after all their modules are on the disk: cut anywhere, the old program or the new one finds what it imports
+  done < <(cd rootfs && find . ! -type d ! -regex "$PROGRAMS" -print0; sync; find . ! -type d -regex "$PROGRAMS" -print0); }
 must chmod -R u=rwX,go=rX rootfs
+# the kiosk of before 0.5.0 asks root through sudo until its last session is over (openthinrdp-session.service removes this)
+[ ! -e $OTR/kiosk.sh ] || must cp -a /etc/sudoers.d/openthinrdp /etc/sudoers.d/openthinrdp-before
 must copy_tree
-chmod 755 $OTR/*.sh; chmod 0440 /etc/sudoers.d/openthinrdp
+chmod 755 $OTR/*.sh $OTR/run; chmod 0440 /etc/sudoers.d/openthinrdp
 # the kiosk restarted by this update is not a start of the device: it must not log its sign-in screen as the time from
 # power on (the mark of this start, made now should the update come before the first sign-in screen)
 [ -d $OTR_KRUN ] && touch $OTR_KRUN/kiosk.bootready
 # Migrations: what the versions this package updates (FROM_MIN and later) left that this one no longer has. Each says
 # the version that made it needed, and goes when FROM_MIN passes that version (docs/release-checklist.md).
+rm -f $OTR/wol.sh /etc/systemd/system/openthinrdp-wol.service /etc/systemd/system/multi-user.target.wants/openthinrdp-wol.service   # 0.5.0: a .link file does it
+rm -f /usr/lib/dhcpcd/dhcpcd-hooks/90-openthinrdp-vpn   # 0.5.0: the DNS of the tunnel is resolved's
 rm -f $OTR/lang/*.sh   # 0.4.5: the texts are lang/<code>.txt, the one file of each language
 rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules   # 0.4.5: never used, the kiosk switches off through sudo (#239)
 rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf   # 0.4.5: the sound of the session follows PipeWire (#282)
 rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi   # 0.4.5: their work was done by 0.4.3
+rm -f $OTR/lib/{signatures,report-status}.sh   # 0.4.7: in otr/ since 0.5.0
 rm -f /etc/apt/preferences.d/openthinrdp-kernel   # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
 # site files, when the package carries them (make-update.sh -s)
 if [ -d site ]; then
@@ -194,6 +212,9 @@ systemctl daemon-reload
 # the firewall (0.4.5) at once, its rules of this version: the SSH connection of the manager that may be running this
 # update stays (established), every other port is closed from now on
 systemctl reload-or-restart openthinrdp-firewall.service >/dev/null 2>&1 || log "WARNING: the firewall could not be loaded"
+# what the kiosk asks root for (otrd): the program of this version from the next request on
+systemctl start openthinrdp-otrd.socket >/dev/null 2>&1 && systemctl try-restart openthinrdp-otrd.service >/dev/null 2>&1 \
+  || log "WARNING: the service of the kiosk (otrd) could not be started"
 systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1 \
   || log "WARNING: the reporting timers, the schedule timer or the log keeper could not be started"
 udevadm control --reload; udevadm trigger --subsystem-match=input --action=change
@@ -208,14 +229,10 @@ pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null && runuser -u k
 
 prog 98
 resume_disarm
-# 6) the new kiosk: at once if nobody is connected (restart of the X session, synchronous: started in the
-# background inside the update unit it would be killed when the unit ends), otherwise as soon as the open session
-# is over (kiosk-after-session.sh, in a unit of its own) or at the next start
-# the Shut down button was pressed during the install: no restart (it would kill the kiosk that waits to switch off)
-if [ -f $OTR_KRUN/openthinrdp-poweroff-pending ]; then log "power off requested during the install: auto-update.sh switches off"
-elif pgrep -x xfreerdp3 >/dev/null; then
-  if systemd-run --unit=openthinrdp-kiosk-after-session --collect "$OTR/kiosk-after-session.sh" >/dev/null 2>&1; then
-    log "remote session open: new kiosk when it is over"
-  else log "remote session open: new kiosk at the next start"; fi
-else log "restarting the X session with the new kiosk"; sleep 1; otr_session_restart; fi
+# 6) the new kiosk: the one that runs sees this mark and ends by itself, back at the sign-in screen and with nobody typing.
+# The kiosk of before 0.5.0 (kiosk.sh, gone with it) knows no mark: a unit of its own waits for its session to end
+if [ ! -e $OTR/kiosk.sh ]; then touch /run/openthinrdp/new-kiosk
+elif systemd-run --unit=openthinrdp-kiosk-after-session --collect "$OTR/kiosk-after-session.sh" >/dev/null 2>&1; then
+  log "the new kiosk starts as soon as no session is open"
+else log "the new kiosk comes at the next start"; fi
 exit 0

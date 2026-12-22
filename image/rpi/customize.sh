@@ -68,8 +68,6 @@ echo "quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.g
 printf 'disable_splash=1\n' > "$T/etc/default/raspi-firmware-custom"
 echo thinclient > "$T/etc/hostname"
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tthinclient\n::1\t\tlocalhost ip6-localhost ip6-loopback\n' > "$T/etc/hosts"
-# network: apply.sh writes the adapters at the first boot (as on a PC installed from the ISO)
-printf 'source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n' > "$T/etc/network/interfaces"
 install -m755 $B/image/rpi/openthinrdp-growroot "$T/usr/local/sbin/openthinrdp-growroot"
 install -m644 $B/image/rpi/openthinrdp-growroot.service "$T/etc/systemd/system/openthinrdp-growroot.service"
 inch systemctl enable openthinrdp-growroot.service

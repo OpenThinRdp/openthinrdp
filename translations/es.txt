@@ -13,6 +13,9 @@ SIGNIN = Iniciar sesión
 SHUTDOWN = Apagar
 RESTART = Reiniciar
 POWER = Apagar o reiniciar
+DATE = %s, %s de %s
+DAYS = Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo
+MONTHS = enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre
 KIOSK = Quiosco
 NO_BROKER = No hay ningún broker configurado: abre ⚙ para configurar este dispositivo
 K_NOPAGE = Quiosco sin página: configúrala en ⚙ o desde la carpeta de administración
@@ -804,6 +807,8 @@ Label_DISPLAY_PRIMARY = Pantalla principal
 Help_DISPLAY_PRIMARY = El número de la pantalla donde Windows pone la barra de tareas (el botón Pantallas de la pantalla de inicio de sesión muestra cada número). auto = como elija el controlador de vídeo.
 Label_DISPLAY_ORDER = Pantallas de izquierda a derecha
 Help_DISPLAY_ORDER = Los números de las pantallas de izquierda a derecha, p. ej. 2,1 o 2,1,3. Vacío = en el orden de las salidas de vídeo.
+Label_CLOCK = Reloj
+Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. El reloj de la pantalla de inicio de sesión.
 Label_SCREENS_BUTTON = Botón Pantallas
 Help_SCREENS_BUTTON = on = con dos monitores o más la pantalla de inicio de sesión tiene un botón Pantallas: cualquiera puede elegir allí la pantalla principal y su orden, sin PIN. off = solo desde los ajustes.
 Label_RDP_EXTRA = Opciones adicionales de FreeRDP
@@ -1079,6 +1084,7 @@ SignDone = Versión {0} firmada con la clave {1}.
 SignRole_project = La clave del proyecto: lista para una versión en GitHub.
 SignRole_own = La clave de este sitio: para los dispositivos que la tienen como update-key.asc.
 SignNoPackage = El paquete no está junto a LATEST.txt: su hash no se ha comprobado aquí (lo comprueban los dispositivos).
+SignNoReport = No firmado: con la clave del proyecto, LATEST.txt solo se firma si al lado está el informe completo y en verde de las pruebas de publicación para esta versión y este paquete ({0}).
 ErrRemoteNoVaultKey = La caja fuerte todavía no contiene ninguna clave SSH: créala o impórtala en Configuración > Seguridad y, después, agrégala a los dispositivos.
 Label_UPDATE_KEY = Firma de las actualizaciones
 Help_UPDATE_KEY = Para las actualizaciones desde la carpeta de administración (Actualizaciones de software = share). any = la clave del proyecto o la clave del sitio; site = solo la clave del sitio: el gestor vuelve a firmar con ella las versiones de GitHub (Configuración > Seguridad), así que una clave del proyecto robada no instala nada aquí. Un dispositivo que aún no tiene la clave del sitio sigue aceptando la clave del proyecto.

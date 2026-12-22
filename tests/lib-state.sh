@@ -13,3 +13,6 @@ state_restore(){ local d; find $STATE_DIRS 2>/dev/null | sort | comm -13 $STATE/
 # t FILE: the file in its own subshell, its counts added; a subshell that ends before them (exit, unbound variable) is a failure
 run_file(){ ( . /src/tests/$1; echo "$PASS $FAIL" > $STATE/counts ); if [ -s $STATE/counts ]; then read -r PASS FAIL < $STATE/counts; rm -f $STATE/counts
   else FAIL=$((FAIL+1)); echo "FAIL: $1 ended before its end"; fi; state_restore; }
+# x_pkgs PKG...: packages a file installs before it touches anything stay for the files after it, their files in /etc
+# too (putting the files back would take those away while dpkg still counts them installed): the state is taken again.
+x_pkgs(){ apt-get install -y -qq --no-install-recommends "$@" >/dev/null 2>&1; state_save; }

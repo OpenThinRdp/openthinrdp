@@ -1,0 +1,41 @@
+"""What the management folder sets for this device: the last copies report.sh took, and how the device is set up."""
+import re
+
+from .. import conf, files, paths
+
+PENDING = paths.STATE / "local-pending.conf"   # changed here with the PIN, for the file of this device in the folder
+
+
+def managed() -> bool:
+    try:
+        return (paths.STATE / "central-common.conf").stat().st_size > 0         # only root reads it
+    except OSError:
+        return False
+
+
+def keys() -> set[str] | None:
+    """The keys the folder sets; None when the device follows no folder."""
+    copies = [files.read(f) or "" for f in sorted(paths.STATE.glob("central-*.conf"))]
+    if not copies:
+        return None
+    return set(re.findall(r"^\ufeff?\s*([A-Z][A-Z0-9_]*)\s*=", "\n".join(copies), re.MULTILINE))
+
+
+def names() -> set[str]:
+    """The same for who is not root: the names alone, without what they are set to."""
+    return set((files.read(paths.STATE / "central-keys") or "").split())
+
+
+def keep_pending(changed: dict[str, str]) -> None:
+    lines = [line for line in (files.read(PENDING) or "").splitlines() if line.partition("=")[0] not in changed]
+    files.write(PENDING, "".join(f"{line}\n" for line in [*lines, *(f"{k}={v}" for k, v in changed.items())]), 0o600)
+
+
+def setup_kind(settings: conf.Layers) -> str:
+    """domain, workgroup, or "" while nothing says it."""
+    if (chosen := settings.get("SETUP")) in ("domain", "workgroup"):
+        return chosen
+    of_a_domain = ("DOMAIN", "LOAD_BALANCE_INFO", "BROKER_FALLBACK", "MGMT_SHARE")
+    if any(settings.get(k) for k in of_a_domain) or settings.get("DOT1X") in ("peap", "tls"):
+        return "domain"
+    return "workgroup" if settings.get("BROKER") else ""

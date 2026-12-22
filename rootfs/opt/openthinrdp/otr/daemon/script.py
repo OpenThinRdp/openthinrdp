@@ -1,0 +1,106 @@
+"""An operation done by a program of the device, run as root."""
+import os
+import selectors
+import signal
+import subprocess
+import time
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
+from typing import cast
+
+from .. import files, paths
+from .fields import Check
+
+GRACE = 10              # seconds a program has to put things back once told to stop
+TOO_LONG = 124          # the code of a program stopped at its limit
+CHUNK = 65536           # what a pipe holds: one read after the end takes all that is left
+
+
+@dataclass(frozen=True)
+class Script:
+    """The words of the command and its input, with the fields in braces. A field never becomes more than a word."""
+    words: tuple[str, ...]
+    fields: Mapping[str, Check] = field(default_factory=dict)
+    typed: str = ""
+    seconds: int = 60
+    with_errors: bool = False       # what it says on its error output goes to the kiosk too, not to the journal
+
+    def command(self, given: Mapping[str, object]) -> list[str]:
+        command = [str(paths.HOME / self.words[0])]             # an absolute path stays as it is
+        for word in self.words[1:]:
+            value = given.get(word[1:-1])
+            command += cast(list[str], value) if isinstance(value, list) else [word.format_map(given)]
+        return command
+
+    def run(self, given: Mapping[str, object], caller: Mapping[str, str]) -> Iterator[str]:
+        """The lines it writes, as they come. Returns its exit code."""
+        with subprocess.Popen(self.command(given), stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**os.environ, **caller},
+                              stderr=subprocess.STDOUT if self.with_errors else None, start_new_session=True) as process:
+            try:
+                _type(process, self.typed.format_map(given))
+                yield from lines(process, self.seconds)
+                return process.wait()
+            except subprocess.TimeoutExpired:
+                return TOO_LONG
+            finally:
+                _stop(process)
+
+
+def _type(process: subprocess.Popen[bytes], text: str) -> None:
+    assert process.stdin
+    try:
+        with process.stdin as f:
+            f.write(files.to_bytes(text))
+    except BrokenPipeError:
+        pass                        # it ended, or did not want it
+
+
+def lines(process: subprocess.Popen[bytes], seconds: float) -> Iterator[str]:
+    """What PROCESS writes until it ends. A program it left behind may hold its output open: that one is not waited for."""
+    assert process.stdout
+    end, output, rest = time.monotonic() + seconds, process.stdout.fileno(), b""
+    os.set_blocking(output, False)
+    ended = os.pidfd_open(process.pid)
+    try:
+        with selectors.DefaultSelector() as events:
+            events.register(output, selectors.EVENT_READ)
+            events.register(ended, selectors.EVENT_READ)
+            over = False
+            while not over:
+                ready = {key.fd for key, _ in events.select(max(0.0, end - time.monotonic()))}
+                if not ready:
+                    raise subprocess.TimeoutExpired(process.args, seconds)
+                over = ended in ready
+                chunk = _available(output)
+                if chunk == b"" and output in events.get_map():
+                    events.unregister(output)
+                *full, rest = (rest + (chunk or b"")).split(b"\n")
+                yield from map(_text, full)
+    finally:
+        os.close(ended)
+    if rest:
+        yield _text(rest)
+
+
+def _available(output: int) -> bytes | None:
+    """b"" = closed, None = nothing now."""
+    try:
+        return os.read(output, CHUNK)
+    except BlockingIOError:
+        return None
+
+
+def _text(line: bytes) -> str:
+    return line.decode(files.ENCODING, files.ERRORS)
+
+
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    """Still running (its limit, or an error here): asked to end, with all it started, then ended."""
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        if process.poll() is not None:
+            return
+        os.killpg(process.pid, how)
+        try:
+            process.wait(GRACE)
+        except subprocess.TimeoutExpired:
+            continue

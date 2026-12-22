@@ -1,0 +1,144 @@
+"""What stands beside the sign-in screen: badge readers, notices, switching off, the first start."""
+import asyncio
+import fcntl
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest import mock
+
+from otr import client, conf, files
+from otr import device
+from otr.kiosk import badge, firststart, notice, power
+from otr.texts import Texts
+
+
+def layers(**values: str) -> conf.Layers:
+    made = conf.Layers(())
+    made.layers = [values, {}]
+    return made
+
+
+def keys(*codes: int) -> bytes:
+    return b"".join(badge.EVENT.pack(0, 0, badge.KEY, code, value) for code in codes for value in (1, 0))
+
+
+class Badges(unittest.TestCase):
+    def test_what_a_reader_types(self) -> None:
+        typed: list[str] = []
+        self.assertEqual(list(badge.numbers(typed, keys(2, 3, 4) + b"cut")), [])
+        self.assertEqual(list(badge.numbers(typed, keys(82, 30, 28))), ["1230a"])           # 0 of the keypad, a letter, Enter
+        self.assertEqual(list(badge.numbers(typed, keys(2, 28, 2, 3, 4, 5, 96))), ["1234"])   # a stray key, then a number
+        self.assertEqual(typed, [])
+        self.assertEqual([len(n) for n in badge.numbers(typed, keys(*[2] * 90, 28))], [badge.LONGEST])
+
+    def test_which_devices_are_readers(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "id").mkdir()
+            for name, ids, reader in (("Sycreader RFID Technology", "", True), ("USB Keyboard with ID card", "", False), ("Logitech K120", "", False),
+                                      ("Logitech K120", "046d:c31c", True), ("Sycreader RFID Technology", "1234:5678", False)):
+                for file, text in (("name", name), ("id/vendor", "046d"), ("id/product", "c31c")):
+                    (Path(folder) / file).write_text(f"{text}\n")
+                with self.subTest(name=name, ids=ids):
+                    self.assertIs(badge.is_reader(Path(folder), set(ids.split())), reader)
+
+
+class Kiosk(unittest.IsolatedAsyncioTestCase):
+    """With a kiosk that has no screen: what is asked and said."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.run_folder = Path(folder.name)
+        self.said: list[str] = []
+        self.done: list[str] = []
+        self.kiosk: Any = SimpleNamespace(
+            settings=layers(UPDATE_FROM="github"), say=Texts("en"), closed=set(), busy=False, device="thin01", beside=lambda work: self.work.append(work),
+            screens=mock.Mock(ask=mock.AsyncMock(return_value="workgroup"), busy=mock.MagicMock()), save=mock.AsyncMock(return_value=client.Answer()),
+            reload=mock.AsyncMock())
+        self.work: list[Any] = []
+        for target, name, new in ((notice, "NOTICE", self.run_folder / "notice"), (notice, "NEWER", self.run_folder / "newer"),
+                                  (notice, "ASKED", self.run_folder / "asked"), (notice, "ANSWER", self.run_folder / "answer"),
+                                  (notice, "event", self.said.append), (power, "event", self.said.append), (firststart, "event", self.said.append),
+                                  (device, "UPDATE", self.run_folder / "progress"), (device, "APPLYING", self.run_folder / "applying"),
+                                  (power.paths, "KIOSK_RUN", self.run_folder), (power, "STOPPING", 0), (client, "request", self.request),
+                                  (firststart, "TESTED", self.run_folder / "selftest.md"), (firststart.central, "managed", lambda: False)):
+            patch = mock.patch.object(target, name, new)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    async def request(self, operation: str, **_: object) -> client.Answer:
+        self.done.append(operation)
+        return client.Answer()
+
+    def test_an_update_runs_as_long_as_its_program_holds_the_lock(self) -> None:
+        self.assertIsNone(device.updating())
+        device.UPDATE.write_text("40 0.5.0\n")
+        self.assertIsNone(device.updating())            # left behind by one that was cut
+        with device.UPDATE.open("a") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            self.assertEqual(device.updating(), 40)
+
+    async def test_switching_off_waits_for_the_update(self) -> None:
+        device.UPDATE.write_text("40 0.5.0\n")
+        update = device.UPDATE.open("a")
+        fcntl.flock(update, fcntl.LOCK_EX)
+        off = asyncio.create_task(power.off(self.kiosk, "Shut down button"))
+        await asyncio.sleep(0.2)
+        self.assertEqual((self.done, (self.run_folder / "openthinrdp-poweroff-pending").read_text()), ([], "poweroff"))
+        self.assertTrue(self.kiosk.busy)
+        update.close()
+        await off
+        self.assertEqual(self.done, ["power.off"])
+
+    async def test_a_security_notice_can_start_the_update(self) -> None:
+        notice.NOTICE.write_text("id=n1\ntext=Fixes a = b\nurl=https://example.test\nmanaged=no\n")
+        band = notice.band(self.kiosk)
+        assert band
+        self.assertEqual((band.text, [b.name for b in band.buttons]), ("Fixes a = b\nhttps://example.test", ["later", "update"]))
+        band.pressed("update")
+        self.assertIsNone(notice.band(self.kiosk))      # it does not come back
+        waiting = asyncio.create_task(self.work[0])
+        await asyncio.sleep(0)
+        notice.ANSWER.write_text("ERROR no room\n")
+        await waiting
+        self.assertEqual(notice.ASKED.read_text(), "n1\n")
+        self.assertIn("ERROR no room", self.kiosk.screens.ask.await_args.args[2])
+
+    def test_a_newer_version_is_said(self) -> None:
+        notice.NEWER.write_text("version=9.9\nsecurity_missing=yes\n")
+        band = notice.band(self.kiosk)
+        assert band
+        self.assertIn("9.9 of OpenThinRDP is out, with security fixes", band.text)
+        notice.NEWER.write_text("version=$(reboot)\n")
+        self.assertIsNone(notice.band(self.kiosk))
+
+    async def start(self, *, online: str = "") -> list[str]:
+        """The screens of the first start, in their order."""
+        opened: list[str] = []
+
+        def page(name: str, answer: object = None) -> mock.AsyncMock:
+            return mock.AsyncMock(side_effect=lambda _: opened.append(name) or answer)
+
+        with (mock.patch.object(firststart.region, "choose", page("region", ("it", "it"))), mock.patch.object(firststart.wifi, "open", page("wifi")),
+              mock.patch.object(firststart.settings_page, "open", page("settings")), mock.patch.object(firststart, "NETWORK_SOON", 0),
+              mock.patch.object(firststart.connect, "network", mock.AsyncMock(return_value=online))):
+            await firststart.run(self.kiosk)
+        for work in self.work:
+            work.close()
+        return opened
+
+    async def test_a_new_device_is_asked_everything_once(self) -> None:
+        self.assertEqual(await self.start(), ["region", "settings"])
+        self.assertEqual([call.kwargs for call in self.kiosk.save.await_args_list], [{"LANGUAGE": "it", "KEYBOARD": ""}, {"SETUP": "workgroup"}])
+        self.assertEqual(len(self.work), 1)             # the hardware test
+
+    async def test_a_device_with_a_broker_is_asked_nothing(self) -> None:
+        self.kiosk.settings = layers(BROKER="pc.example.test")
+        files.write(firststart.TESTED, "done")
+        self.assertEqual((await self.start(online="none"), self.work), ([], []))
+
+
+if __name__ == "__main__":
+    unittest.main()

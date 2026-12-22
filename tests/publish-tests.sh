@@ -49,7 +49,7 @@ ok "sign-mldsa.sh: a key other than the one the devices have is refused, nothing
   O=$(bash /src/management/publish/sign-mldsa.sh $PQ/site.key $PQ/n $PQ/project.pem 2>&1); [ $? = 1 ] && echo "$O" | grep -q "devices would refuse" && [ -s $PQ/site.key ] && [ ! -e $PQ/n.mldsa ] &&
   bash /src/management/publish/sign-mldsa.sh $PQ/project.key $PQ/n $PQ/project.pem >/dev/null && pq_verify $PQ/n $PQ/n.mldsa $PQ/project.pem'
 ok "make-mldsa-key.sh: a key pair that signs and verifies, the private half readable by its owner only" '( D=$(mktemp -d)/k; bash /src/management/publish/make-mldsa-key.sh $D >/dev/null &&
-  [ "$(stat -c %a $D/mldsa-private.pem)" = 600 ] && pq_key_ok $D/mldsa-public.pem && echo y > $D/m &&
+  [ "$(stat -c %a $D/mldsa-private.pem)" = 600 ] && pq_fingerprint $D/mldsa-public.pem >/dev/null && echo y > $D/m &&
   bash /src/management/publish/sign-mldsa.sh $D/mldsa-private.pem $D/m $D/mldsa-public.pem >/dev/null && pq_verify $D/m $D/m.mldsa $D/mldsa-public.pem &&
   ! bash /src/management/publish/make-mldsa-key.sh $D >/dev/null 2>&1; r=$?; rm -rf ${D%/k}; exit $r )'
 rm -rf "${PQ:?}"

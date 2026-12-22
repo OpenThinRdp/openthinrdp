@@ -1,0 +1,9 @@
+#!/usr/bin/python3 -I
+"""run MODULE [ARGUMENTS]: a program of the package otr, as in "run net.wifi scan"."""
+import runpy
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+del sys.argv[0]
+runpy.run_module(f"otr.{sys.argv[0]}", run_name="__main__", alter_sys=True)

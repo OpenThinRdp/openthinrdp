@@ -1,0 +1,102 @@
+"""The install of a package, in the background (unit openthinrdp-update), also while a session is open."""
+import fcntl
+import os
+import shutil
+import subprocess
+from collections.abc import Iterator
+from pathlib import Path
+
+from .. import device, files, paths, shell
+from ..events import event
+from . import work
+
+LONGEST = 1800                                              # seconds for install.sh
+HANDBACK = paths.RUN / "openthinrdp-pin-handback"
+POWER = paths.KIOSK_RUN / "openthinrdp-poweroff-pending"      # Shut down or Restart pressed during the install: the kiosk waits for it
+
+
+class Failed(Exception):
+    """Why the version is not installed."""
+
+
+def _others(package: Path) -> Iterator[str]:
+    """The packages of Debian in PACKAGE, for this processor, that are not the version installed here."""
+    pinned = (paths.ETC / "freerdp-pinned").exists()
+    for deb in shell.call("common", 'pkg_debs "$1"', str(package)).stdout.decode().splitlines():
+        name, version = shell.output("dpkg-deb", "-W", "--showformat=${Package}\n${Version}", deb).split("\n")
+        if not (pinned and ("freerdp" in name or "winpr" in name)) and shell.output("dpkg-query", "-W", "-f", "${Version}", name) != version:
+            yield deb
+
+
+def _put_back(version: str, package: Path, log: Path) -> None:
+    """An install.sh knows only newer packages, and the reason to go back is often FreeRDP itself."""
+    if debs := list(_others(package)):
+        done = shell.call("common apt", 'exec >> "$1" 2>&1; shift; echo "going back: $*"; apt_install --allow-downgrades "$@"', str(log), *debs)
+        if done.returncode:
+            raise Failed("putting back its packages failed")
+    # before 0.5.0 the PIN of the settings is read from the settings files
+    if not work.reaches(version, "0.5.0") and shell.call("common", 'otr_pin_hand_back >> "$1" 2>&1', str(log)).returncode:
+        raise Failed("the PIN of the settings could not be kept")
+
+
+def _last_line(log: Path) -> str:
+    lines = (files.read(log) or "").split("\n")
+    return next((line for line in reversed(lines) if line.strip()), "")[:150]
+
+
+def _run(version: str, package: Path, log: Path, *, back: bool) -> None:
+    if (inside := (files.read(package / "VERSION") or "").strip()) != version:
+        raise Failed(f"the package is of version {inside or 'unknown'}")
+    with log.open("wb") as out:
+        # a package left half installed by an install cut off before
+        subprocess.run(["dpkg", "--configure", "-a"], env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"}, stdout=out,
+                       stderr=subprocess.STDOUT, check=False)
+    if back:
+        _put_back(version, package, log)
+    with log.open("ab") as out:
+        try:
+            code = subprocess.run(["bash", "./install.sh"], cwd=package, timeout=LONGEST, stdout=out, stderr=subprocess.STDOUT,
+                                  check=False).returncode
+        except subprocess.TimeoutExpired:
+            raise Failed(f"install failed (not done in {LONGEST // 60} minutes)") from None
+    if code:
+        raise Failed(f"install failed (code {code})")
+
+
+def install(version: str, *, back: bool) -> int:
+    package, log = work.package(version), paths.LOG / f"update-{version}.log"
+    if not (package / "install.sh").is_file():
+        work.say(f"ERROR {version}: package not found")
+        return 1
+    work.say(f"installing: {version} (since {work.now()})")
+    event(f"software update {version}: installing")
+    HANDBACK.unlink(missing_ok=True)
+    with device.UPDATE.open("a") as progress:          # its lock says that an update runs, however it ends
+        fcntl.flock(progress, fcntl.LOCK_EX)
+        device.UPDATE.write_text(f"2 {version}\n")
+        try:
+            _run(version, package, log, back=back)
+        except Failed as why:
+            attempt = work.Attempts(version).count
+            work.say(f"ERROR {version}: {why}, attempt {attempt}/{work.Attempts.MOST}, log {log}")
+            event(f"software update {version} FAILED: {why}: {_last_line(log)}")
+            code = 1
+        else:
+            _installed(version, package)
+            code = 0
+        device.UPDATE.unlink(missing_ok=True)
+    if POWER.is_file():
+        action = "reboot" if (files.read(POWER) or "").strip() == "reboot" else "poweroff"
+        event(f"{action} after the software update")
+        shell.succeeds("systemctl", "--no-block", action)
+    return code
+
+
+def _installed(version: str, package: Path) -> None:
+    files.write(paths.STATE / "update-version", f"{version}\n")
+    work.NEWER.unlink(missing_ok=True)
+    work.say(f"up to date: {version} ({work.now()}){work.degraded()}")
+    event(f"software update {version} installed{work.degraded()}")
+    shutil.rmtree(package, ignore_errors=True)
+    for used in [*work.DIR.glob("*.tar.gz"), *work.DIR.glob("attempts-*")]:
+        used.unlink()
