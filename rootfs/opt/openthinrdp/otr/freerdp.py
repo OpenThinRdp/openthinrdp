@@ -7,7 +7,7 @@ from contextlib import AbstractContextManager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import conf, connect, paths, texts
+from . import conf, paths, shell, texts
 from .events import event
 from .redirect import Devices
 from .session.progress import End, Progress
@@ -38,13 +38,13 @@ class Desk:
     apart: bool = True                          # each monitor shows its own picture (else X started them as a clone)
     h264: bool = False                          # the video engine of the processor encodes H.264 (video_engine)
     tcp_only: bool = False                      # UDP broke down since the device started
-    badges: asyncio.Queue[str] = field(default_factory=asyncio.Queue)
+    badges: asyncio.Queue[str] = field(default_factory=asyncio.Queue)          # badges read while it runs
     window: Callable[[], AbstractContextManager[None]] = nullcontext      # what the kiosk does beside the open session
 
 
 async def video_engine() -> bool:
     """For Desk.h264: asked once, it takes a fraction of a second."""
-    return any("H264" in line and "EncSlice" in line for line in (await connect.output("vainfo", "--display", "drm")).splitlines())
+    return any("H264" in line and "EncSlice" in line for line in (await shell.answer("vainfo", "--display", "drm")).splitlines())
 
 
 def _sign_in(settings: conf.Layers, who: Who, run: Path) -> list[str]:

@@ -7,7 +7,7 @@ import struct
 import time
 from pathlib import Path
 
-from .. import client
+from .. import client, shell
 from ..events import event
 
 DISPLAY = ":0"
@@ -79,20 +79,6 @@ async def window_manager(settings: Path) -> None:
         pause = min(pause * 2, 60)
 
 
-async def output(*command: str) -> str:
-    """What a program prints; "" when it is not there."""
-    try:
-        process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-    except OSError:
-        return ""
-    return (await process.communicate())[0].decode(errors="replace")
-
-
-async def quietly(*command: str) -> None:
-    """A program whose failure changes nothing that matters."""
-    await output(*command)
-
-
 async def stay_on() -> None:
     """The monitors never go dark by themselves; X forgets it when one is connected."""
-    await quietly("xset", "s", "off", "-dpms", "s", "noblank")
+    await shell.answer("xset", "s", "off", "-dpms", "s", "noblank")

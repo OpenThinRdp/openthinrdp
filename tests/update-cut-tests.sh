@@ -161,22 +161,6 @@ touch $UC/packages-retry; : > /tmp/uc.apt; PATH=$CB:$PATH $OTR/auto-update.sh ch
 ok "missing packages: not tried again within the hour" '[ ! -s /tmp/uc.apt ] && [ -e $OTR_LIB/packages-missing ]'
 rm -f $OTR_LIB/packages-missing $OTR_LIB/central-common.conf /usr/local/bin/systemd-run
 
-# --- the settings and the diagnostics of the management folder (report.sh's parts, run as it runs them)
-( . $OTR/lib/report-settings.sh; OTR_LIB=$(mktemp -d); MNT=$(mktemp -d); mkdir -p $MNT/config; H=thin1; MODE=plain; CRED=/nonexistent; SK=""; MCS=off
-  take(){ echo "$MNT/$1"; }; signed_ok(){ :; }; unsigned(){ :; }; gone_keep(){ return 1; }; central_keys_write(){ :; }; once(){ :; }; : > $OTR_EVENTS
-  echo "DEFAULT_USER=mario" > $OTR_LIB/central-host.conf; echo "BROKER=b" > $MNT/config/common.conf
-  report_settings; report_settings; cp $OTR_LIB/central-host.conf /tmp/uc.host )
-ok "report: no file of this device in the folder keeps its last central settings, said once" 'grep -qx DEFAULT_USER=mario /tmp/uc.host && [ "$(grep -c "its last settings kept" $OTR_EVENTS)" = 1 ]'
-( . $OTR/lib/report-send.sh; OTR_LIB=$(mktemp -d); MNT=$(mktemp -d); H=thin1; RS=x; LOG=/tmp/uc.log; OUT=/tmp/uc.status; echo s > $OUT; mkdir -p $OTR_LIB/diag $MNT/diag; : > $OTR_EVENTS
-  touch -d "-1 hour" $OTR_LIB/diag-request-done; : > $MNT/diag/$H.request; D=$(mktemp -d); OTR=$D
-  printf '#!/bin/bash\nexit 1\n' > $D/diag-bundle.sh; chmod 755 $D/diag-bundle.sh; report_send
-  [ "$MNT/diag/$H.request" -nt $OTR_LIB/diag-request-done ] && echo asked > /tmp/uc.diag1
-  # the copy to the folder fails (a folder in the place of the file): the bundle stays on the device
-  : > $OTR_LIB/diag/a.tar.gz; mkdir -p $MNT/diag/a.tar.gz/a.tar.gz; report_send; [ -f $OTR_LIB/diag/a.tar.gz ] && echo kept > /tmp/uc.diag2
-  rm -rf $MNT/diag/a.tar.gz; printf '#!/bin/bash\nexit 0\n' > $D/diag-bundle.sh; report_send
-  [ -f $MNT/diag/a.tar.gz ] && [ -f $OTR_LIB/diag/sent/a.tar.gz ] && [ ! "$MNT/diag/$H.request" -nt $OTR_LIB/diag-request-done ] && echo sent > /tmp/uc.diag3 )
-ok "report: a diagnostics request whose bundle cannot be made or copied stays asked, and is sent when it can" '[ "$(cat /tmp/uc.diag1 /tmp/uc.diag2 /tmp/uc.diag3)" = "$(printf "asked\nkept\nsent")" ]'
-
 # --- publishing: pinned packages, the security mark, the post-quantum guard
 rm -rf /tmp/mu2; cp -a /src /tmp/mu2; rm -rf /tmp/mu2/out; MU=/tmp/mu2/management/publish
 SH=/tmp/mu2-share; rm -rf /tmp/mu2-share; mkdir -p $SH/updates $SH/config/groups/pilot

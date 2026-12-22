@@ -8,7 +8,7 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import conf, files, paths
+from . import conf, files, paths, shell
 from .events import event
 from .settings import central, values
 
@@ -22,21 +22,6 @@ def address(server: str) -> tuple[str, int]:
     """The host and the port of "name[:port]"."""
     host, port = values.split_port(server)
     return host, int(port) if port and port.isdigit() else RDP_PORT
-
-
-async def output(*command: str, seconds: float = DNS_WAIT) -> str:
-    """What a program prints; nothing when it is not there or takes too long."""
-    try:
-        process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-    except OSError:
-        return ""
-    try:
-        out, _ = await asyncio.wait_for(process.communicate(), seconds)
-    except TimeoutError:
-        process.kill()
-        await process.wait()
-        return ""
-    return out.decode(files.ENCODING, files.ERRORS)
 
 
 async def addresses(name: str) -> list[str]:
@@ -83,13 +68,13 @@ async def still_there(host: str, port: int) -> bool:
 
 async def own_ip() -> str:
     """The first global IPv4 address of the device: what users and support look for."""
-    words = (await output("ip", "-4", "-o", "addr", "show", "scope", "global")).split()
+    words = (await shell.answer("ip", "-4", "-o", "addr", "show", "scope", "global")).split()
     return words[3].partition("/")[0] if len(words) > 3 else ""
 
 
 async def network(settings: conf.Layers) -> str:
     """"" = there is one. Else what is below the missing address: cable, wifi (it is on its way) or none."""
-    routes = (await output("ip", "-4", "route", "show", "default")).splitlines()
+    routes = (await shell.answer("ip", "-4", "route", "show", "default")).splitlines()
     # a route on an adapter without link (dhcpcd keeps it) is no network
     if any("linkdown" not in route for route in routes) and await own_ip():
         return ""
@@ -165,14 +150,14 @@ def magic(mac: str) -> bool:
 
 
 async def _routed(ip: str) -> bool:
-    return " via " in await output("ip", "route", "get", ip)
+    return " via " in await shell.answer("ip", "route", "get", ip)
 
 
 async def learnable_mac(ip: str) -> str:
     """The MAC address of a computer on this network (not behind a router), for Wake-on-LAN."""
     if await _routed(ip):
         return ""
-    words = (await output("ip", "neigh", "show", ip)).split()
+    words = (await shell.answer("ip", "neigh", "show", ip)).split()
     return words[words.index("lladdr") + 1] if "lladdr" in words[:-1] else ""
 
 
@@ -192,7 +177,7 @@ async def diagnose(server: str) -> str:
         return "rdp-answers" if state == "open" else "rdp-off"
     if not await _routed(found[0]):
         return await _neighbour(found[0], port)
-    pinged = shutil.which("ping") and "bytes from" in await output("ping", "-c1", "-W2", found[0])
+    pinged = shutil.which("ping") and "bytes from" in await shell.answer("ping", "-c1", "-W2", found[0])
     return "rdp-off" if pinged else "far"
 
 
@@ -202,7 +187,7 @@ async def _neighbour(ip: str, port: int) -> str:
     tries = 0
     while tries < 16 and asyncio.get_running_loop().time() < end:
         tries += 1
-        state = (await output("ip", "neigh", "show", ip)).split()[-1:]
+        state = (await shell.answer("ip", "neigh", "show", ip)).split()[-1:]
         if state in (["REACHABLE"], ["PERMANENT"]):
             return "rdp-off"
         if state in ([], ["FAILED"]) and tries >= 3:

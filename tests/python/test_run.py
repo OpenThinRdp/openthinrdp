@@ -1,6 +1,8 @@
 """A whole sign-in: FreeRDP's end, what is tried again, what the person and the events are told."""
 import asyncio
 import unittest
+from collections.abc import Callable, Coroutine
+from pathlib import Path
 
 from fakes import (ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, Uevents, alive, ended, wait)
 from otr import shell
@@ -11,12 +13,15 @@ PASSWORD = "S3cret pass|w"
 
 
 class Session(Device):
+    beside: Callable[[], Coroutine[None, None, None]] | None = None
+
     def sign_in(self, person: Person | None = None, who: Who | None = None, kept: Kept | None = None) -> Result:
         self.person = person or Person()
         self.kept = kept or Kept()
 
         async def run() -> Result:
             Uevents.changed = asyncio.Queue()
+            self.reading = asyncio.ensure_future(self.beside()) if self.beside else None
             async with asyncio.timeout(3000):
                 return await session(who or Who("frank", PASSWORD), self.desk(), self.person, self.kept)
 
@@ -93,10 +98,11 @@ class Session(Device):
         self.assertIn("hang_report", shell.call.call_args.args[1])          # type: ignore[attr-defined]
 
     def test_a_badge_shown_leaves_the_session(self) -> None:
-        self.turns(f"{DESKTOP}{wait(5)}echo 1234 > $FAKE/run/badge.tap\nexec sleep 30\n")
+        self.turns(f"{DESKTOP}{wait(5)}touch $FAKE/tap\nexec sleep 30\n")
+        self.tap_when(self.folder / "tap")
         self.assertEqual(self.sign_in(who=Who("frank", PASSWORD, kind="password", person="7")), Result.SIGN_IN)
         self.said("left the device after ", ": a badge was shown")
-        self.assertEqual((self.run_folder / "badge.next").read_text(), "1234\n")
+        self.assertEqual(self.badges.qsize(), 1)        # left for the sign-in screen
         self.assertNotIn("password.keep", [operation for operation, _ in self.asked])
 
     def test_the_brokers_in_turn_then_said(self) -> None:
@@ -108,6 +114,22 @@ class Session(Device):
         self.said("attempt 1 for frank on broker.example.test failed after ", "(code 131, broker): ",
                   "connection check of broker.example.test: rdp-answers", "desktop not available for frank after 8 attempts: broker (rdp-answers)")
         self.assertEqual([heading for heading, _ in self.person.asked], ["E_BROKER"])
+
+    def tap_when(self, flag: Path) -> None:
+        """A badge is shown once FreeRDP has made FLAG."""
+        async def reader() -> None:
+            while not flag.exists():
+                await asyncio.sleep(1)
+            self.badges.put_nowait("1234")
+
+        self.beside = reader
+
+    def test_nobody_there_leaves_the_session(self) -> None:
+        self.settings(DOMAIN="example.test", BROKER="broker.example.test", RDP_AUTH="ntlm", SIGNIN_LOCK="2")
+        self.turns(DESKTOP + "exec sleep 30\n")
+        self.idle = 120
+        self.assertEqual(self.sign_in(who=Who("frank", PASSWORD, kind="password", person="7")), Result.SIGN_IN)
+        self.said("left the device after ", "2 minutes without keyboard and mouse")
 
     def patch_port(self, state: str) -> None:
         async def diagnose(server: str) -> str:

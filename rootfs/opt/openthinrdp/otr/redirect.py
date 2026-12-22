@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import conf, connect, files, paths
+from . import conf, files, paths, shell
 from .events import event
 
 SYS = Path("/sys")
@@ -203,7 +203,7 @@ async def sound() -> str:
     """The speaker and the microphone in use: the defaults of PipeWire, which the session follows."""
     said = []
     for name, kind in (("speaker", "SINK"), ("microphone", "SOURCE")):
-        out = await connect.output("wpctl", "inspect", f"@DEFAULT_AUDIO_{kind}@", seconds=3)
+        out = await shell.answer("wpctl", "inspect", f"@DEFAULT_AUDIO_{kind}@", seconds=3)
         found = re.search(r'^[ *]*node.description = "(.*)"$', out, re.MULTILINE)
         said.append(f"{name} {found[1] if found else 'none'}")
     return ", ".join(said)

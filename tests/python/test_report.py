@@ -1,0 +1,316 @@
+"""The report of the device: what it takes from the management folder and what it puts there."""
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from otr import conf, paths
+from otr.report import parts, run, status, summary
+from otr.report.share import Share
+from otr.report.trust import Manifest, Mode, Refused, Trust, parse_manifest
+
+SHA = "a" * 64
+KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKey{} {}"
+NOW = time.mktime((2026, 1, 1, 12, 0, 0, 0, 0, -1))
+
+
+class Folder(unittest.TestCase):
+    """A device and a management folder that is a directory; a file signed with the key of the site has a .sig next to it."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.dir = Path(temporary.name)
+        for name in ("state", "etc", "log", "share/config"):
+            (self.dir / name).mkdir(parents=True)
+        patched = (mock.patch.object(paths, "STATE", self.dir / "state"), mock.patch.object(paths, "ETC", self.dir / "etc"),
+                   mock.patch.object(paths, "LOG", self.dir / "log"), mock.patch.object(paths, "EVENTS", self.dir / "ev"),
+                   mock.patch.object(Trust, "signed_by_site", lambda _self, copy: Path(f"{copy}.sig").exists()))
+        for p in patched:
+            p.start()
+            self.addCleanup(p.stop)
+        self.share = Share("//fs/folder", "", self.dir / "report.log")
+        self.share.root, self.share.private = self.dir / "share", tempfile.TemporaryDirectory()
+        self.addCleanup(self.share.private.cleanup)
+
+    def put(self, name: str, text: str, *, signed: bool = False) -> None:
+        file = self.share.root / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(text.encode("utf-8", "surrogateescape"))
+        Path(f"{file}.sig").unlink(missing_ok=True)
+        if signed:
+            Path(f"{file}.sig").write_text("signed")
+
+    def trust(self, *, required: bool = False) -> Trust:
+        layer = self.dir / "conf"
+        layer.write_text("CONFIG_SIGNED=required\n" if required else "")
+        return Trust(self.share, conf.Layers((layer,)))
+
+    def state(self, name: str) -> str | None:
+        file = paths.STATE / name
+        return file.read_text() if file.exists() else None
+
+    def events(self) -> str:
+        return paths.EVENTS.read_text() if paths.EVENTS.exists() else ""
+
+
+class Manifests(unittest.TestCase):
+    GOOD = f"# c\r\nFORMAT=1\r\nSERIAL=007\r\nCONFIG_SIGNED=required\r\nFILE {SHA} config/common.conf\r\n"
+
+    def test_read(self) -> None:
+        self.assertEqual(parse_manifest(self.GOOD), Manifest(7, "required", {"config/common.conf": SHA}))
+
+    def test_refused(self) -> None:
+        head = "FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=off\n"
+        for text, why in (("\ufeff" + self.GOOD, "line 1 not understood"), (head + "rm -rf /\n", "line 4 not understood"),
+                          (head + f"FILE {SHA} config/../x\n", "line 4"), (head + f"FILE {SHA} /etc/passwd\n", "line 4"),
+                          ("SERIAL=1\n", "format missing"), ("FORMAT=1\nSERIAL=x\n", "SERIAL"),
+                          ("FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=no\n", "CONFIG_SIGNED")):
+            with self.assertRaisesRegex(Refused, why):
+                parse_manifest(text)
+
+
+class Trusting(Folder):
+    def test_free_takes_everything(self) -> None:
+        self.put("config/common.conf", "A=1\n")
+        trust = self.trust()
+        self.assertEqual((trust.mode, trust.fetch("config/common.conf") is not None), (Mode.FREE, True))
+
+    def test_signing_required_takes_signed_only_and_says_it_once(self) -> None:
+        self.put("config/common.conf", "A=1\n")
+        for _ in range(2):
+            self.assertIsNone(self.trust(required=True).fetch("config/common.conf"))
+        self.assertEqual(self.events().count("config/common.conf is not signed with the site key: not taken"), 1)
+        self.put("config/common.conf", "A=1\n", signed=True)
+        self.assertIsNotNone(self.trust(required=True).fetch("config/common.conf"))
+
+    def test_a_manifest_too_large_or_unreadable_is_not_taken(self) -> None:
+        self.put("config/MANIFEST.conf", "#" * (1024 * 1024 + 1), signed=True)
+        self.assertEqual(self.trust(required=True).mode, Mode.SIG)
+        self.assertIn("not taken: larger than 1 MB", self.events())
+
+    def test_the_copy_is_private_and_is_what_is_used(self) -> None:
+        self.put("config/x", "a", signed=True)
+        copy = self.share.take("config/x")
+        self.put("config/x", "b")
+        self.assertEqual((copy.read_text(), Path(f"{copy}.sig").read_text()), ("a", "signed"))
+        self.assertIsNone(self.share.take("config/none"))
+
+    def test_a_link_in_the_folder_is_copied_as_a_file_and_judged_by_its_content(self) -> None:
+        self.put("config/real", "a", signed=True)
+        (self.dir / "share/config/link").symlink_to("real")
+        copy = self.share.take("config/link")
+        self.assertEqual((copy.is_symlink(), copy.read_text()), (False, "a"))
+        self.assertIsNone(self.trust(required=True).fetch("config/link"))
+
+
+class Settings(Folder):
+    def settings(self) -> None:
+        parts.settings(self.trust(), "thin1", "username=Sales\n", conf.Layers(()))
+
+    def test_the_group_of_the_account_and_the_files_kept_for_root(self) -> None:
+        self.put("config/common.conf", "BROKER=b\n")
+        self.put("config/groups/sales/_group.conf", "LANGUAGE=xx\n")
+        self.settings()
+        self.assertEqual((self.state("central-group.conf"), self.state("central-group-name")), ("LANGUAGE=xx\n", "sales\n"))
+        self.assertEqual(self.state("central-keys"), "BROKER\nLANGUAGE\n")
+        self.assertEqual((paths.STATE / "central-common.conf").stat().st_mode & 0o777, 0o600)
+        self.assertIn("language xx of the central settings: no file on this device", self.events())
+
+    def test_the_file_of_this_device_gone_keeps_its_last_settings(self) -> None:
+        (paths.STATE / "central-host.conf").write_text("DEFAULT_USER=mario\n")
+        self.settings()
+        self.settings()
+        self.assertEqual(self.state("central-host.conf"), "DEFAULT_USER=mario\n")
+        self.assertEqual(self.events().count("its last settings kept"), 1)
+
+
+class Languages(Folder):
+    def setUp(self) -> None:
+        super().setUp()
+        image = self.dir / "image/lang"
+        image.mkdir(parents=True)
+        (image / "en.txt").write_text("LANG_NAME = English\n")
+        (image / "fr.txt").write_text("LANG_NAME = Francais\n")
+        p = mock.patch.object(paths, "HOME", self.dir / "image")
+        p.start()
+        self.addCleanup(p.stop)
+        self.check = mock.patch("otr.shell.call", return_value=mock.Mock(returncode=0, stdout=b"")).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def own(self) -> list[str]:
+        return sorted(p.name for p in (paths.STATE / "lang").glob("*"))
+
+    def test_taken_without_cr_and_bom_an_image_language_only_signed(self) -> None:
+        self.put("config/lang/eo.txt", "\ufeffLANG_NAME = Esperanto\r\n")
+        self.put("config/lang/fr.txt", "LANG_NAME = Changed\n")
+        self.put("config/lang/en.txt", "x\n")
+        self.put("config/lang/EVIL.txt", "x\n")
+        parts.languages(self.trust())
+        self.assertEqual(self.own(), ["eo.txt"])
+        self.assertEqual((paths.STATE / "lang/eo.txt").read_bytes(), b"LANG_NAME = Esperanto\n")
+        self.assertIn("language eo from the management folder (not signed)", self.events())
+        self.assertIn("language fr: a language of the image is replaced only by a signed file", self.events())
+        self.put("config/lang/fr.txt", "LANG_NAME = Changed\n", signed=True)
+        parts.languages(self.trust())
+        self.assertEqual(self.own(), ["eo.txt", "fr.txt"])
+
+    def test_refused_by_the_check_and_gone(self) -> None:
+        self.put("config/lang/eo.txt", "LANG_NAME = E\n")
+        parts.languages(self.trust())
+        (self.share.root / "config/lang/eo.txt").unlink()
+        parts.languages(self.trust(required=True))
+        self.assertEqual(self.own(), ["eo.txt"])                # signing on: only a signed manifest removes it
+        (paths.STATE / "signed.required").unlink()
+        parts.languages(self.trust())
+        self.assertEqual(self.own(), [])
+        self.check.return_value = mock.Mock(returncode=1, stdout=b"line 2 is not key = text\n")
+        self.put("config/lang/pt.txt", "x\n")
+        parts.languages(self.trust())
+        self.assertIn("language pt from the management folder refused: line 2 is not key = text\n", self.events())
+
+
+class Keys(Folder):
+    def setUp(self) -> None:
+        super().setUp()
+        (paths.ETC / "authorized_keys").write_text(KEY.format("Old", "old") + "\n")
+
+    def keys(self, *, required: bool = False) -> str:
+        parts.ssh_keys(self.trust(required=required))
+        return (paths.ETC / "authorized_keys").read_text()
+
+    def test_only_key_lines_also_from_utf16(self) -> None:
+        old = self.keys()
+        self.put("config/authorized_keys", "# nothing\nnot a key\n")
+        self.assertEqual(self.keys(), old)
+        two = f"{KEY.format('A', 'a')}\n{KEY.format('B', 'b')}\n"
+        self.put("config/authorized_keys", "\ufeff" + two.replace("\n", "\r\n"))
+        self.assertEqual(self.keys(), two)
+        (self.share.root / "config/authorized_keys").write_bytes(KEY.format("C", "c").encode("utf-16"))
+        self.assertEqual(self.keys(), KEY.format("C", "c") + "\n")
+
+    def test_missing_once_kept_twice_back_to_the_image(self) -> None:
+        old = self.keys()
+        self.put("config/authorized_keys", KEY.format("A", "a"))
+        new = self.keys()
+        (self.share.root / "config/authorized_keys").unlink()
+        self.assertEqual(self.keys(), new)
+        self.assertEqual(self.keys(), old)
+
+    def test_with_signing_a_file_left_out_revokes_at_once(self) -> None:
+        old = self.keys()
+        self.put("config/authorized_keys", KEY.format("A", "a"), signed=True)
+        self.keys()
+        (self.share.root / "config/authorized_keys").unlink()
+        manifest = Manifest(1, "required", {})
+        with mock.patch.object(Trust, "_manifest", return_value=manifest):
+            self.assertEqual(self.keys(required=True), old)
+
+
+class Sending(Folder):
+    def test_a_bundle_asked_for_and_not_made_or_not_copied_stays_asked(self) -> None:
+        request, done = self.share.root / "diag/thin1.request", paths.STATE / "diag-request-done"
+        request.parent.mkdir()
+        request.touch()
+        (paths.STATE / "diag").mkdir()
+        with mock.patch.object(run.bundle, "collect", side_effect=OSError("full")):
+            run.diagnostics(self.share, "thin1")
+        self.assertFalse(done.exists())
+        waiting = paths.STATE / "diag/a.tar.gz"
+        waiting.touch()
+        (self.share.root / "diag/a.tar.gz/x").mkdir(parents=True)          # the copy fails
+        with mock.patch.object(run.bundle, "collect"):
+            run.diagnostics(self.share, "thin1")
+            self.assertTrue(waiting.exists() and done.exists())
+            (self.share.root / "diag/a.tar.gz/x").rmdir()
+            (self.share.root / "diag/a.tar.gz").rmdir()
+            run.diagnostics(self.share, "thin1")
+        self.assertTrue((self.share.root / "diag/a.tar.gz").is_file() and (paths.STATE / "diag/sent/a.tar.gz").is_file())
+
+    def test_a_new_device_sends_its_data_before_the_central_settings(self) -> None:
+        done: list[str] = []
+        device = mock.Mock()
+        device.return_value.settings.get.return_value = "off"
+        with mock.patch.multiple(run, statistics=lambda level: done.append(f"stats {level}"), folder=mock.DEFAULT,
+                                 updates=mock.DEFAULT, program=lambda name, *a, **k: done.append(name), OUT=self.dir / "out"), \
+                mock.patch.object(status, "Device", device), mock.patch.object(status, "collect", return_value=""), \
+                mock.patch("otr.shell.call", return_value=mock.Mock(returncode=1)), \
+                mock.patch.object(conf.Layers, "get", return_value="off"):
+            run.report()
+        self.assertEqual(done, ["stats off", "central-apply.sh", "branding.sh", "stats "])
+
+
+def report(name: str, **values: str) -> dict[str, str]:
+    stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(NOW))
+    return {"HOSTNAME": name, "IP": "10.0.0.2/24", "UPDATED": stamp, **values}
+
+
+class Summary(Folder):
+    def test_the_time_of_another_time_zone(self) -> None:
+        utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 120))
+        self.assertEqual(summary.minutes_ago({"UPDATED_UTC": utc, "UPDATED": "2000-01-01 00:00:00"}, NOW), 2)
+
+    def test_rows_and_the_sessions_elsewhere(self) -> None:
+        self.assertTrue(summary.row(report("a;", DEFAULT_USER='=x"'), NOW).startswith('"ok";"a";'))
+        self.assertIn('"\'=x"""', summary.row(report("a", DEFAULT_USER='=x"'), NOW))
+        self.assertIn("NOT UPDATED for 20 min", summary.row(report("a"), NOW + 1200))
+        others = [report("me", SESSION="active (x)"), report("pc2", SESSION="active (DOM\\Mario@d.test)"), report("pc3")]
+        self.assertEqual(summary.elsewhere(others, "me", NOW), "mario|pc2|10.0.0.2\n")
+        self.assertEqual(summary.elsewhere(others, "me", NOW + 660), "")
+
+    def test_rewritten_only_when_old_or_the_own_line_changed(self) -> None:
+        (self.share.root / "status").mkdir()
+        target, own = self.share.root / "status/SUMMARY.csv", self.share.root / "status/thin1.txt"
+        text = "HOSTNAME=thin1\nCENTRAL_CONFIG=in line 2026-01-01 10:00\nUPDATED=2026-01-01 10:00:00\n"
+        own.write_text(text)
+        summary.write(self.share, text)
+        written = target.read_text(encoding="utf-8-sig")
+        summary.write(self.share, text.replace("10:00", "10:05"))
+        self.assertEqual(target.read_text(encoding="utf-8-sig"), written)
+        own.write_text(text + "SESSION=active (u)\n")
+        summary.write(self.share, own.read_text())
+        self.assertNotEqual(target.read_text(encoding="utf-8-sig"), written)
+        os.utime(target, (0, 0))
+        summary.write(self.share, text)
+        self.assertGreater(target.stat().st_mtime, 0)
+
+
+class Status(unittest.TestCase):
+    def device(self, **facts: str) -> mock.Mock:
+        return mock.Mock(facts=facts, in_session=True)
+
+    def test_the_quality_from_numbers_only(self) -> None:
+        self.assertEqual(status.quality(self.device(quality="10 5000 0 1000 26000 0 5")), "50.0 ms 40 kbit/s")
+        for text in ("5 x[$(touch /tmp/q)] 1 1 1 1 1", "0 0 0 0 0 0 0", "1 2"):
+            self.assertIsNone(status.quality(self.device(quality=text)))
+
+    def test_a_name_from_outside_adds_no_line(self) -> None:
+        self.assertEqual(status.line("USB", "a\nSOFTWARE=fake\x7f"), "USB=aSOFTWARE=fake")
+
+    def test_the_updates_of_the_system(self) -> None:
+        log = ("2026-01-02 03:00:00,1 INFO Starting unattended upgrades script\n"
+               "2026-01-02 03:00:01,1 INFO Packages that will be upgraded: a b\n"
+               "2026-01-03 03:00:00,1 INFO Starting unattended upgrades script\n"
+               "2026-01-04 03:00:00,1 INFO Starting unattended upgrades script\ndry-run\n")
+        self.assertEqual(status.unattended(log), ("2026-01-03 03:00:00", "2026-01-02 03:00:00 (2 packages)"))
+
+    def test_the_address_of_the_default_route_when_the_main_adapter_has_none(self) -> None:
+        with mock.patch.object(status.hardware, "network", return_value=mock.Mock(main="eth0")), \
+                mock.patch.object(status.hardware, "route", return_value=("10.0.0.1", "eth1")), \
+                mock.patch.object(status.hardware, "address", {"eth1": "10.0.0.5/24"}.get):
+            device = status.Device()
+        self.assertEqual((device.nic, device.address), ("eth1", "10.0.0.5/24"))
+
+    def test_the_power_recovery_of_a_dell(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(status, "DELL", Path(folder) / "attributes"), \
+                mock.patch("otr.shell.succeeds") as modprobe:
+            dell, other = (mock.Mock(model=mock.Mock(vendor=v)) for v in ("Dell Inc.", "Other"))
+            self.assertIsNone(status.ac_recovery(other))
+            modprobe.assert_not_called()
+            self.assertIsNone(status.ac_recovery(dell))
+            modprobe.assert_called_once_with("modprobe", "-q", "dell-wmi-sysman")
+            (status.DELL / "AcPwrRcvry").mkdir(parents=True)
+            (status.DELL / "AcPwrRcvry/current_value").write_text("Off\n")
+            self.assertEqual(status.ac_recovery(dell), "Off\n")

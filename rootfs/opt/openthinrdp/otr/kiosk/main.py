@@ -9,7 +9,7 @@ from pathlib import Path
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gio
 
-from .. import paths
+from .. import freerdp, paths, shell
 from ..conf import Layers
 from ..events import event
 from . import firststart, notice, xserver
@@ -57,6 +57,10 @@ def _watch_files(kiosk: Kiosk) -> list[Gio.FileMonitor]:
     return watching
 
 
+async def _video_engine(kiosk: Kiosk) -> None:
+    kiosk.h264 = await freerdp.video_engine()
+
+
 async def _x() -> asyncio.subprocess.Process:
     try:
         return await xserver.start()
@@ -77,10 +81,11 @@ async def main() -> None:
     monitors = Monitors(settings)
     kiosk = Kiosk(settings, monitors, await monitors.arrange())
     await kiosk.reload()
+    kiosk.beside(_video_engine(kiosk))
     event("kiosk started")
     watching = _watch_files(kiosk)
     async with asyncio.TaskGroup() as tasks:
-        for work in (xserver.window_manager(paths.HOME / "openbox-rc.xml"), xserver.quietly("numlockx", "on"), monitors.watch(), update.watch(kiosk), _forever(kiosk)):
+        for work in (xserver.window_manager(paths.HOME / "openbox-rc.xml"), shell.answer("numlockx", "on"), monitors.watch(), update.watch(kiosk), _forever(kiosk)):
             tasks.create_task(work)
         code = await server.wait()
         print(f"the X server ended (code {code}): the kiosk ends with it", file=sys.stderr)

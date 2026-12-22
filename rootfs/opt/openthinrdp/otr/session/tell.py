@@ -2,11 +2,10 @@
 import socket
 import time
 
-from .. import conf, connect, paths
+from .. import client, conf, connect, paths
 from ..events import event
 from ..freerdp import Desk, Who
 from ..settings import central
-from . import watch
 from .person import Button, Person
 
 # why there is no desktop -> heading, text. One line each.
@@ -84,7 +83,7 @@ async def refused(person: Person, desk: Desk, who: Who, word: str, why: str) -> 
         key = "SIGNIN_REFUSED"
     else:
         event(f"sign-in refused for {who.user} ({why})")
-        await watch.as_root("password.forget")
+        await client.request("password.forget")
         key = f"C_{word}"
     setup = central.setup_kind(conf.Layers())
     # without a domain the Microsoft account and the PIN of Windows Hello are the usual cause: its steps

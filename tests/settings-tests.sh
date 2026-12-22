@@ -117,28 +117,6 @@ ok "language files: a format with a % that is not %s, %d or %% is kept in Englis
 ok "kiosk: every text used as a printf format has a %s or %d in English" '( otr_lang_load $OTR/lang/en.txt; for k in $(grep -oE "printf (-v [a-zA-Z_]+ )?\"\\\$L_[A-Za-z0-9_]+\"" $KSH | grep -oE "L_[A-Za-z0-9_]+" | sort -u); do [[ ${!k} == *%[sd]* ]] ||
   { echo "$k"; exit 1; }; done )'
 rm -rf $LC; unset -f lc lcb
-# report.sh: the copy from the folder, with its own checks and signature, and the removal of a file gone. The helpers of
-# report.sh as they are (take, once, signed_ok); only the signature itself stands in (a .sig next to the file)
-HS=$(sed -n '/^    sig_ok(){ sig_verify/,/^      cp "\$MNT\/\$1" "\$d"/p' $OTR/lib/report-trust.sh)
-LS=$(sed -n '/^    mkdir -p "\$OTR_LANG_USER"; rm -f/,/language \$c removed from the management folder/p' $OTR/lib/report-lang.sh; echo "    done")
-ok "report.sh: every file of the folder is copied first into a directory of root and used there; a file that cannot be copied gives nothing" '( MNT=$(mktemp -d); mkdir -p $MNT/config; echo a > $MNT/config/x.conf; echo s > $MNT/config/x.conf.sig; SIGNED=0; SK=/nonexistent; eval "$HS"; f=$(take config/x.conf) &&
-  [ "${f%/*}" = "$PRIV" ] && [ "$(stat -c %u:%a $PRIV)" = 0:700 ] && [ "$(cat $f)" = a ] && [ "$(cat $f.sig)" = s ] && echo b > $MNT/config/x.conf && [ "$(cat $f)" = a ] &&
-  ! take config/none.conf >/dev/null; r=$?; rm -rf $MNT; exit $r )'
-ok "report.sh: languages of the folder copied without CR and BOM, checked, an image language changed only signed, refused ones said once with the reason, a bad name or en skipped, a copy of the old form (.sh) gone" '( MNT=$(mktemp -d); L=$MNT/config/lang; mkdir -p $L $OTR_LIB/lang; E=/tmp/otr-langev; : > $E; ev(){ echo "$*" >> $E; }; SIGNED=0; SK=/nonexistent; eval "$HS"; unsigned(){ [ "${2:-}" = ok ] || echo "unsigned $1" >> $E; }; sig_ok(){ [ -f "$1.sig" ]; }
-  printf "\xEF\xBB\xBFLANG_NAME = Esperanto\r\nSIGNIN = Ensaluti\r\nNOT_A_KEY = x\r\n" > $L/eo.txt; cp $OTR/lang/en.txt $L/en.txt; cp $OTR/lang/en.txt $L/EVIL.txt; cp $OTR/lang/de.txt $L/de.txt; echo "L_SIGNIN=\"x\"" > $OTR_LIB/lang/eo.sh
-  sed "s/^SIGNIN = .*/SIGNIN = Changed/" $OTR/lang/fr.txt > $L/fr.txt; printf "LANG_NAME = P\ntouch /tmp/otr-pwnl\n" > $L/pt.txt
-  eval "$LS"; [ "$(cat $OTR_LIB/lang/eo.txt)" = "$(printf "LANG_NAME = Esperanto\nSIGNIN = Ensaluti\nNOT_A_KEY = x")" ] && [ ! -e $OTR_LIB/lang/en.txt ] && [ ! -e $OTR_LIB/lang/EVIL.txt ] && otr_lang_signed de && [ ! -e $OTR_LIB/lang/fr.txt ] && [ ! -e $OTR_LIB/lang/pt.txt ] && [ ! -e $OTR_LIB/lang/eo.sh ] && [ ! -e /tmp/otr-pwnl ] || { echo files; exit 1; }
-  grep -qx "language eo from the management folder (not signed)" $E && grep -qx "language eo: keys this version does not have, ignored: NOT_A_KEY" $E && grep -qx "language fr: a language of the image is replaced only by a signed file" $E && grep -qxF "language pt from the management folder refused: line 2 is not key = text" $E || { cat $E; exit 1; }
-  eval "$LS"; [ $(grep -c "^language fr: a language of the image" $E) = 1 ] && [ $(grep -c "^language pt from the management folder refused" $E) = 1 ] || { echo "said twice"; exit 1; }
-  touch $L/fr.txt.sig; eval "$LS"; grep -q "^SIGNIN = Changed" $OTR_LIB/lang/fr.txt && grep -qx "language fr from the management folder" $E || { echo "signed fr"; exit 1; }
-  printf "LANG_NAME = E\n\n  | x\n" > $L/eo.txt; eval "$LS"; [ ! -e $OTR_LIB/lang/eo.txt ] && grep -qx "language eo from the management folder refused: line 3 goes on a text (|) with no text before it" $E; r=$?
-  for c in eo fr pt de; do rm -f $OTR_LIB/said-$(printf lang-$c | md5sum | cut -c1-8); done; rm -rf $MNT $OTR_LIB/lang $E; exit $r )'
-ok "report.sh: with CONFIG_SIGNED=required an unsigned language is not taken and a file gone stays; without, a file gone goes" '( MNT=$(mktemp -d); L=$MNT/config/lang; mkdir -p $L; E=/tmp/otr-langev; : > $E; ev(){ echo "$*" >> $E; }; SIGNED=0; SK=/nonexistent; eval "$HS"; unsigned(){ [ "${2:-}" = ok ] || echo "unsigned $1" >> $E; }; sig_ok(){ [ -f "$1.sig" ]; }
-  printf "LANG_NAME = Esperanto\nSIGNIN = Ensaluti\n" > $L/eo.txt; printf "LANG_NAME = Ido\n" > $L/io.txt; touch $L/io.txt.sig; SIGNED=1; eval "$LS"
-  [ ! -e $OTR_LIB/lang/eo.txt ] && grep -qx "unsigned config/lang/eo.txt" $E && grep -qx "language io from the management folder" $E || { cat $E; exit 1; }
-  rm $L/io.txt $L/io.txt.sig; eval "$LS"; [ -e $OTR_LIB/lang/io.txt ] || { echo "io gone with signing on"; exit 1; }
-  SIGNED=0; eval "$LS"; [ ! -e $OTR_LIB/lang/io.txt ] && grep -qx "language io removed from the management folder" $E && [ -e $OTR_LIB/lang/eo.txt ]; r=$?
-  for c in eo io; do rm -f $OTR_LIB/said-$(printf lang-$c | md5sum | cut -c1-8); done; rm -rf $MNT $OTR_LIB/lang $E; exit $r )'
 # the remote computer or broker: name:port too, the fallbacks and the other computers the same way
 ok "computer or broker: name:port and address:port accepted, also among the fallbacks" 'check x "BROKER=pc.example.test:3390" && check x "BROKER=192.0.2.10:3390" &&
   check x "BROKER_FALLBACK=rdcb2.example.test:3391 192.0.2.11" && check x "$(printf "SETUP=workgroup\nBROKER=192.0.2.10:3390")"'
@@ -218,7 +196,7 @@ ok "REPORT_INTERVAL: 2 to 30 minutes, 5 when empty" 'check x "REPORT_INTERVAL=10
 printf 'REPORT_INTERVAL=10\n' > /etc/openthinrdp/openthinrdp.conf
 ( set +u; systemctl(){ :; }; eval "$(sed -n '/^ap_report_interval(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | xne)"; ap_report_interval )
 ok "REPORT_INTERVAL: the timer of the reports every 10 minutes, a minute at random on top" 'grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf &&
-  grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && grep -q "REPORT_INTERVAL=\$(cfg_num REPORT_INTERVAL 5)" $OTR/lib/report-status.sh'
+  grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && reportrun && grep -qx REPORT_INTERVAL=10 /run/openthinrdp-status.txt'
 : > /etc/openthinrdp/openthinrdp.conf; rm -rf /etc/systemd/system/openthinrdp-report.timer.d
 um_of(){ printf 'USB_MODE=%s\n' "$1" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | sed -n 's/^USB_MODE=//p'; }
 ok "USB_MODE auto, all and disks kept, anything else is all" '[ "$(um_of Auto)" = auto ] && [ "$(um_of disks)" = disks ] && [ "$(um_of all)" = all ] && [ "$(um_of garbage)" = all ]'
