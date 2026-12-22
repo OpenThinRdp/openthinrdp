@@ -218,10 +218,19 @@ class Screens(unittest.TestCase):
             await self.shot("pin")
             self.entries()[0].set_text("1234")
             await self.press("OK")
+            (await self.field("Broker")).set_text("other.example.test")
             await self.press("Save")
 
         self.go(settings.open, person())
-        self.assertEqual(self.fields("settings.save")["settings"], {"SETTINGS_PIN": "1234"})
+        self.assertEqual(self.fields("settings.save")["settings"], {"BROKER": "other.example.test", "SETTINGS_PIN": "1234"})
+
+    def test_save_with_nothing_changed_only_says_saved(self) -> None:
+        async def person() -> None:
+            await self.press("Save")
+            await self.see("Settings saved")
+
+        self.go(settings.open, person())
+        self.assertEqual(self.asked, [])
 
     def test_a_wrong_pin_opens_nothing(self) -> None:
         (self.folder / "pin").write_text("hash")

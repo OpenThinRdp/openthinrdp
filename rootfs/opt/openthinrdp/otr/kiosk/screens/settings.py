@@ -189,7 +189,8 @@ async def _page(kiosk: "Kiosk", typed: str) -> bool:
             page.card.set_sensitive(False)
             broker, kind = kiosk.settings.get("BROKER"), central.setup_kind(kiosk.settings)
             changes = form.changes()
-            answer = await kiosk.save(**changes, **({"SETTINGS_PIN": typed} if typed else {}))
+            pin_too = {"SETTINGS_PIN": typed} if typed else {}
+            answer = await kiosk.save(**changes, **pin_too) if changes else client.Answer()      # otrd takes no empty save
             page.card.set_sensitive(True)
             if not answer.code:
                 break
