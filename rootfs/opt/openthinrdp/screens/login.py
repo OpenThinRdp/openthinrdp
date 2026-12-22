@@ -71,10 +71,10 @@ def sender(eu, hosts, eh, say_problem, t_baduser, t_hosterror):
 
 def login_card(A, p):
     """The card: heading, computer, user, password; the note of the badge and the other way of signing in."""
-    card, sp = p.card, p.splash
+    card, splash = p.card, p.splash
     card.set_size_request(dp(min(400, SW - 40)), dp(-1))
     # the logo in the card only when the background picture is not shown above it: the same mark twice looks odd
-    lg = picture(A.logo, 240, 90) if A.logo and not sp else None
+    lg = picture(A.logo, 240, 90) if A.logo and not splash else None
     if lg: lg.set_margin_bottom(dp(4)); card.pack_start(lg, False, False, 0)
     card.pack_start(label(A.heading, 'heading'), False, False, 4)
     hosts, eh = computer_choice(card, A)
