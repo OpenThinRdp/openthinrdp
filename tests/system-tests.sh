@@ -65,7 +65,7 @@ ok "kread: what the kiosk wrote, read with its rights: a link it put there to a 
   [ "$(kread ../../../root/otr-secret 100)" = "" ]; r=$?; rm -f /root/otr-secret $OTR_KRUN/kiosk.log; exit $r )'
 # the one exception: kiosk-after-session.sh, right after an update, asks only whether the kiosk of before the update
 # left its Shut down mark there ([ -f ]): nothing read, nothing written
-ok "no script of root reads or writes the files of the kiosk in /tmp any more" '! grep -n "/tmp/kiosk\.\|/tmp/openthinrdp-\|/tmp/otr-policy" $OTR/*.sh $OTR/lib/*.sh $OTR/ui.py &&
+ok "no script of root reads or writes the files of the kiosk in /tmp any more" '! grep -n "/tmp/kiosk\.\|/tmp/openthinrdp-\|/tmp/otr-policy" $OTR/*.sh $OTR/lib/*.sh $OTR/ui.py $OTR/screens/*.py &&
   grep -q "kread kiosk.log" $OTR/keep-session-log.sh && grep -q "kread kiosk.log" $OTR/diag-bundle.sh && grep -q "kread openthinrdp-update-now" $OTR/auto-update.sh'
 # install.sh runs with the kiosk of before the update: Shut down pressed during the install is in /run/openthinrdp/kiosk
 # (an older kiosk: /tmp), either way X is not restarted under the notice
@@ -127,7 +127,7 @@ P2=$(python3 -c "import hashlib;print('pbkdf2-sha256:1000:'+'00'*16+':'+hashlib.
 ok "PIN: the salted form and the plain SHA-256 both checked, in constant time (hmac)" 'printf 4321 | otr_pin_match "$P2" && ! printf 4322 | otr_pin_match "$P2" &&
   printf 1234 | otr_pin_match "$PINH" && ! printf 12345 | otr_pin_match "$PINH" && grep -q "hmac.compare_digest" $OTR/lib/common.sh && grep -q "settings-pin.sh\" check" $KSH && ! grep -q "otr_pin_match" $KSH'
 ok "PIN: the dialog and the Wi-Fi and Bluetooth pages send what was typed, never stored" 'grep -qF "[ -n \"\${PIN_TYPED-}\" ] && kv+=(\"SETTINGS_PIN=\$PIN_TYPED\")" $KSH &&
-  [ $(grep -cF "pinvalue \"\${PIN_TYPED-}\"" $KSH) = 2 ] && grep -qF "PIN = T.pop('"'"'pinvalue'"'"', '"'"''"'"')" $OTR/ui.py && grep -qF "input=PIN + " $OTR/ui.py'
+  [ $(grep -cF "pinvalue \"\${PIN_TYPED-}\"" $KSH) = 2 ] && grep -qF "PIN = T.pop('"'"'pinvalue'"'"', '"'"''"'"')" $OTR/screens/wifi.py && grep -qF "PIN = T.pop('"'"'pinvalue'"'"', '"'"''"'"')" $OTR/screens/bt.py && grep -qF "input=PIN + " $OTR/screens/bt.py'
 ok "wifi.sh and bt.sh for the kiosk: the PIN checked again (a wrong one: result pin), the right one goes on" 'printf "net\n9999\n" | asK $OTR/wifi.sh forget | grep -qx "result pin" &&
   printf "net\n1234\n" | asK $OTR/wifi.sh forget | grep -qx "result notpersonal"'
 t_bt_pin(){ ( B=$(mktemp -d); mkdir -p $B/sys/hci0 $B/bin; for c in bluetoothctl systemctl; do printf '#!/bin/bash\nexit 0\n' > $B/bin/$c; done; chmod +x $B/bin/*

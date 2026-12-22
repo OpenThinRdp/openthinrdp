@@ -234,8 +234,8 @@ ok "the status file without post-quantum keys: none" 'grep -qx "SITE_KEY_PQ=none
 # the user of the device asked before the remote screen (REMOTE_CONSENT=ask): no yes = nothing starts
 ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=off"'
-ok "ui.py: the question at the top (ask) compiles, a popup above the session, no keyboard focus" 'python3 -m py_compile $OTR/ui.py && grep -q "^if MODE == .ask.:" $OTR/ui.py &&
-  sed -n "/^def run_ask():/,/sys.exit(code)/p" $OTR/ui.py | grep -q "WindowType.POPUP" && sed -n "/^def run_ask():/,/sys.exit(code)/p" $OTR/ui.py | grep -q "set_can_focus(False)"'
+ok "ui.py: the question at the top (ask) compiles, a popup above the session, no keyboard focus" 'python3 -m py_compile $OTR/ui.py $OTR/screens/*.py &&
+  grep -q "WindowType.POPUP" $OTR/screens/ask.py && grep -q "set_can_focus(False)" $OTR/screens/ask.py'
 for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "grep -q '^REMOTE_ASK_T = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_YES = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_NO = ' $OTR/lang/$l.txt"; done
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
 ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" &&

@@ -75,7 +75,7 @@ ok "language files: \$(...), backticks and quotes stay text, nothing runs, no ot
   [ "$L_CONNECT" = "\$(touch /tmp/otr-pwn4)" ] && [ "$OTR" = /opt/openthinrdp ] && [ -z "${L_NOT_A_KEY+x}" ] && [ "$(compgen -v | grep -v "^L_" | grep -vxE "BASH_.*|_|b|PIPESTATUS")" = "$b" ] ) &&
   ! ls /tmp/otr-pwn* >/dev/null 2>&1'
 ok "every language of the image names itself (LANG_NAME) and has its days and months on the sign-in screen; the list of the settings comes from the files" '( for f in $OTR/lang/*.txt; do c=$(basename $f .txt); grep -q "^LANG_NAME = ..*$" $f ||
-  { echo "no LANG_NAME: $c"; exit 1; }; [ $c = en ] || grep -q "^ *\(DAYS = {\)\?.$c.: (" $OTR/ui.py || { echo "missing in ui.py: $c"; exit 1; }; otr_langs | grep -qx $c ||
+  { echo "no LANG_NAME: $c"; exit 1; }; [ $c = en ] || grep -q "^ *\(DAYS = {\)\?.$c.: (" $OTR/screens/clock.py || { echo "missing in clock.py: $c"; exit 1; }; otr_langs | grep -qx $c ||
   exit 1; done; [ "$(otr_lang_name de)" = Deutsch ] && grep -q "done < <(otr_langs)" $KSH && ! grep -q "local -a LNV=(en " $KSH )'
 mkdir -p $OTR_LIB/lang; sed 's/^LANG_NAME = .*/LANG_NAME = Esperanto/; s/^SIGNIN = .*/SIGNIN = Ensaluti/' $OTR/lang/en.txt > $OTR_LIB/lang/eo.txt; cp $OTR/lang/it.txt $OTR_LIB/lang/it.txt
 ok "a language of the management folder: in the list as not signed, accepted by LANGUAGE, its texts used; the same bytes as the image's is signed" '[ "$(otr_lang_file eo)" = $OTR_LIB/lang/eo.txt ] &&
@@ -378,7 +378,7 @@ ok "share test: the reason in words (no config folder, password, folder, name, s
   [ "$(st name "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NAME)" ] && [ "$(st host "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_HOST)" ] &&
   [ "$(st odd "MGMT_SHARE=//nas/otr")" = "$(printf "$(LT SHARE_TEST_OTHER)" "mount error(95): Operation not supported")" ] && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ]'
 ok "share test: the settings screen has its button, ui.py runs only the actions it knows, sudo lets the kiosk run it without arguments only" 'may $OTR/share-test.sh && ! may $OTR/share-test.sh //x/y &&
-  grep -q "^  spec_act share-test \"\$L_TestBtn\" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN" $OTR/lib/kiosk-settings.sh && grep -q "^ACTIONS = {.share-test.: \[.sudo., .-n., ./opt/openthinrdp/share-test.sh.\]}" $OTR/ui.py && grep -q "p\[1\] in ACTIONS" $OTR/ui.py'
+  grep -q "^  spec_act share-test \"\$L_TestBtn\" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN" $OTR/lib/kiosk-settings.sh && grep -q "^ACTIONS = {.share-test.: \[.sudo., .-n., ./opt/openthinrdp/share-test.sh.\]}" $OTR/screens/form.py && grep -q "p\[1\] in ACTIONS" $OTR/screens/form.py'
 # (the button and ui.py: its window needs a display)
 # the kiosk account (sudo) with a settings PIN: the saved password goes to no server without the PIN typed
 cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF; rm -f $STB/cred
@@ -400,7 +400,7 @@ SO5=$(stk ok "MGMT_SHARE=//NAS/otr/" "MGMT_USER=" "MGMT_PASSWORD="); SO6=$(stk o
 ok "share test: the saved folder written another way (case, slashes) keeps the saved password; a password typed goes where it is typed" '[ "$SO5" = "$(LT SHARE_TEST_OK)" ] && [ "$SO6" = "$(LT SHARE_TEST_OK)" ] && grep -qx password=typed1 $STB/cred'
 cp /tmp/st.conf.share $OTR_CONF; rm -f /tmp/st.conf.share
 ok "share test: for the kiosk account only with the PIN of the settings, which the settings screen gives its actions" '[ "$STN" = "$(LT BAD_PIN_NEEDED)" ] && [ $STNC = none ] &&
-  [ "$STY" = "$(LT SHARE_TEST_OK)" ] && grep -qx "  spec_pin" $OTR/lib/kiosk-settings.sh && grep -qF "if pin[0]: stdin += '"'"'SETTINGS_PIN=%s" $OTR/ui.py'
+  [ "$STY" = "$(LT SHARE_TEST_OK)" ] && grep -qx "  spec_pin" $OTR/lib/kiosk-settings.sh && grep -qF "if pin[0]: stdin += '"'"'SETTINGS_PIN=%s" $OTR/screens/form.py'
 rm -rf $STB
 
 # --- central configuration: a file written on Windows (BOM, CRLF, spaces, case, commas)

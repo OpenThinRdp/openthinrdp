@@ -99,7 +99,7 @@ ok "outside the hours: the hours over midnight (on 22:00, off 06:00)" '( ON=22:0
 ok "scheduled power off: its warning is the question of the jobs (ui.py ask over everything), no yad window of its own" '! grep -qw yad $S/schedule.sh &&
   grep -qF "ask --heading=\"\$(printf \"\$L_SCHED_TITLE\" \"\$OFFT\")\" --text=\"\$L_SCHED_TEXT\" --button=\"\$L_CANCEL:1\" --timeout=60; RC=\$?" $S/schedule.sh'
 ok "outside the hours: the question at the top as high as its text (the width of a wrapped text is its minimum too)" 'grep -q "def fixed(l, text, chars): l.set_width_chars(min(chars, max(len(s) for s in text.split(" $OTR/ui.py &&
-  grep -q "tx = fixed(label(TX" $OTR/ui.py'
+  grep -q "tx = fixed(label(TX" $OTR/screens/ask.py'
 sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; rm -f /run/openthinrdp-schedule-boot; : > $OTR_EVENTS
 rm -rf $S
 # --- the hours of the updates (UPDATE_HOURS), the report for the inventory and the peripherals, the sign-in times
@@ -229,10 +229,10 @@ ok "logo: the boot splash, the ISO menu and the update follow the same choice; t
   grep -q "image/branding/splash-card.png \"\$STAGE/project-branding/\"" /src/management/publish/make-update.sh'
 ok "screens: on light background colours dark text and icons, by the same rule as the logo; white icon on the red network pill" 'python3 - <<"PY"
 import re
-s = open("/opt/openthinrdp/ui.py").read()
-assert "s // n > 127500" in s and "LIGHT = light_bg()" in s and "FG = (0.06, 0.09, 0.16) if LIGHT else (1, 1, 1)" in s
-assert ".clock { color: #0f172a; }" in s and "nic.st[\"color\"] = (1, 1, 1) if down else FG".replace("\"", chr(39)) in s
-assert "def icon(kind, size=22, color=None" in s and "def net_icon(kind=" in s and "if color is None: color = FG" in s
+def src(m): return open("/opt/openthinrdp/screens/%s.py" % m).read()
+t = src("theme"); c = src("login_corners")
+assert "s // n > 127500" in t and "return (0.06, 0.09, 0.16) if light_bg(A) else (1, 1, 1)" in t and ".clock { color: #0f172a; }" in t
+assert "fg = foreground(A)" in c and "nic.st[\"color\"] = (1, 1, 1) if down else fg".replace("\"", chr(39)) in c
 c = open("/opt/openthinrdp/lib/common.sh").read(); assert "-gt 127500 ]" in c
 PY'
 # --- the device file must not freeze site.conf and the defaults; unknown choices; interfaces
@@ -244,7 +244,7 @@ ok "settings: a key of the device file set back to the inherited value is droppe
   ! grep -q "^SHUTDOWN_SECS=" $OTR_CONF && [ "$(cfg SHUTDOWN_SECS)" = 10 ]'
 : > $OTR_CONF
 # (the screens are ui.py only: no yad dialog, no combo/unlabel helpers)
-ok "screens: a value a choice list does not know stays selected as it is (ui.py), never the first item; no yad dialog helpers left" 'grep -A3 "if not w.set_active_id(val):" $OTR/ui.py | grep -q "w.append(val, val)" &&
+ok "screens: a value a choice list does not know stays selected as it is (ui.py), never the first item; no yad dialog helpers left" 'grep -A3 "if not w.set_active_id(val):" $OTR/screens/form.py | grep -q "w.append(val, val)" &&
   ! grep -qE "^(combo|unlabel)\(\)" $KSH'
 # --- closing the session from the device, both off by default
 ck(){ printf 'SESSION_CLOSE_KEY=%s\n' "$1" > "$T"; $OTR/save-config.sh "$T" --print 2>/dev/null | sed -n 's/^SESSION_CLOSE_KEY=//p'; }
@@ -307,7 +307,7 @@ ok "wifi.sh connect: the script has the two ways, another network added to the d
   grep -q "ok=ok; \[ \$mode = personal \] && ok=added" $OTR/wifi.sh'
 # (read, not run: both come after a network has been joined, which needs a real one)
 ok "Wi-Fi page: saved networks marked (also when not around), Forget only for the device's own, the added one said" 'python3 - <<"PY"
-s = open("/opt/openthinrdp/ui.py").read()
+s = "".join(open("/opt/openthinrdp/screens/%s.py" % m).read() for m in ("wifi", "wifi_sh"))
 for x in ("WIFI + [\"known\"]", "WIFI + [\"forget\"]", "\"away\": True", "t(\"known_\" + k)", "== \"personal\")", "t(\"added\", s,"):
     assert x.replace("\"", chr(39)) in s, x
 PY'
@@ -384,8 +384,8 @@ ok "kiosk: USB sound first in WirePlumber, the old fixed card gone from the devi
   [ "$(grep -A9 "alsa_output.usb-" $W | grep -oE "priority.session = [0-9]+" | head -1)" = "priority.session = 3000" ] && [ ! -e /src/rootfs/etc/alsa/conf.d/60-openthinrdp-card.conf ] &&
   grep -q "^rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf" /src/management/publish/install.sh && grep -q "usb_cam_sigv a" $OTR/lib/kiosk-session.sh &&
   grep -q "toast --timeout=8 --text=\"\$L_CAM_RECONNECT\"" $OTR/lib/kiosk-session.sh && ( for l in /src/translations/*.txt; do grep -q "^CAM_RECONNECT = " $l || exit 1; done )'
-ok "remote screen: a blue frame on every screen while it is on, clicks going through; the notice can be hidden, the frame stays; both again after X restarts" 'grep -q "f = Gtk.Window(type=Gtk.WindowType.POPUP)" $OTR/ui.py &&
-  grep -q "input_shape_combine_region(cairo.Region())" $OTR/ui.py && grep -q "get_n_monitors" $OTR/ui.py && grep -q "lambda _b: win.hide()" $OTR/ui.py &&
+ok "remote screen: a blue frame on every screen while it is on, clicks going through; the notice can be hidden, the frame stays; both again after X restarts" 'grep -q "f = Gtk.Window(type=Gtk.WindowType.POPUP)" $OTR/screens/toast.py &&
+  grep -q "input_shape_combine_region(cairo.Region())" $OTR/screens/toast.py && grep -q "get_n_monitors" $OTR/screens/toast.py && grep -q "lambda _b: win.hide()" $OTR/screens/toast.py &&
   grep -q -- "--t-hide=\"\$L_REMOTE_HIDE\"" $OTR/remote-screen.sh && grep -q "while \[ -f \"\$ON\" \]; do" $OTR/remote-screen.sh && ( for l in /src/translations/*.txt; do grep -q "^REMOTE_HIDE = " $l ||
   exit 1; done )'
 # system files owned by the kiosk account (ISOs built from a copied cache): the build of the image refuses such

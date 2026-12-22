@@ -192,9 +192,9 @@ ok "first start: not asked when the site set the language or a broker, or when a
   rq "fr fr" BROKER=pc1 && [ ! -f /tmp/rq.in ] && rq "fr fr" SETUP=workgroup && [ ! -f /tmp/rq.in ] && RQG=0 rq "fr fr" && [ ! -f /tmp/rq.in ] && [ ! -s $OTR_CONF ]'
 ok "first start: the language asked first (no update question before it), then the hardware test (background), the network, the other questions" 'M=$(sed -n "/^main(){/,/^}/p" $KSH); b=$(echo "$M" | grep -nx "  region_question" | cut -d: -f1); c=$(echo "$M" | grep -nx "  first_hardware_test" | cut -d: -f1); n=$(echo "$M" | grep -nx "  first_network" | cut -d: -f1); f=$(echo "$M" | grep -nx "  first_start" | cut -d: -f1); [ -n "$b" ] &&
   ! echo "$M" | grep -v "^ *#" | grep -q update && [ "$c" = $((b + 1)) ] && [ "$n" = $((c + 1)) ] && [ "$f" = $((n + 1)) ]'
-ok "first start: every language has the texts of the screen; ui.py has it, the field names reused" 'for l in $OTR/lang/*.txt; do for k in REGION_T REGION REGION_TRY NEXT; do grep -q "^$k = ..*$" $l ||
-  echo "missing $k in $l"; done; done | grep -q missing; [ $? = 1 ] && grep -q "^if MODE == .region.:" $OTR/ui.py && grep -q "subprocess.run(\[.setxkbmap., k\]" $OTR/ui.py &&
-  python3 -m py_compile $OTR/ui.py'
+ok "first start: every language has the texts of the screen; its screen, the field names reused" 'for l in $OTR/lang/*.txt; do for k in REGION_T REGION REGION_TRY NEXT; do grep -q "^$k = ..*$" $l ||
+  echo "missing $k in $l"; done; done | grep -q missing; [ $? = 1 ] && grep -q "^def run(A):" $OTR/screens/region.py && grep -q "subprocess.run(\[.setxkbmap., k\]" $OTR/screens/region.py &&
+  python3 -m py_compile $OTR/ui.py $OTR/screens/*.py'
 cp /tmp/conf.rq $OTR_CONF; cp /tmp/site.rq $OTR_SITE
 ok "code 1 before the desktop on a known VM waits for the VM and signs in again, before the rules of an open session, at most 3 times" 'S=$(sesstxt); a=$(echo "$S" | grep -nF "if [ \"\$ec\" = 1 ] && [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! shell_check && shell_known && [ \"\$d\" -ge 20 ] && [ \"\$d\" -lt 300 ] && [ \$noshell -lt 3 ]; then" | cut -d: -f1); b=$(echo "$S" | grep -nF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" | cut -d: -f1); [ -n "$a" ] &&
   [ -n "$b" ] && [ "$a" -lt "$b" ] && echo "$S" | sed -n "$a,$((a+5))p" | grep -q "vm_wait && { att=\$((att-1)); return 10; }" &&
@@ -422,7 +422,7 @@ printf 'import os, pty, sys\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(["sh",
 ok "setsid: no controlling terminal for the child (setsid is there; with a terminal the same open works)" 'command -v setsid >/dev/null && ! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null && python3 /tmp/pty-open.py >/dev/null 2>&1; r=$?; rm -f /tmp/pty-open.py; [ $r = 0 ]'
 
 
-ok "ui: the buttons of a progress screen take no keyboard (an Enter after the password never presses Cancel)" 'grep -q "if A.progress: bt.set_can_focus(False)" $OTR/ui.py'
+ok "ui: the buttons of a progress screen take no keyboard (an Enter after the password never presses Cancel)" 'grep -q "if A.progress: bt.set_can_focus(False)" $OTR/screens/message.py'
 
 ok "kiosk: a session disconnected from the manager goes back to the sign-in (5), never reconnects, the flag gone" '[ "$(sess_case disconnect 0)" = "5 1" ] && grep -q "disconnected from the manager" $OTR_EVENTS && [ ! -e $OTR_KRUN/kiosk.disconnect ]'
 ok "kiosk: a session left for a badge or for nobody at the device goes back to the sign-in (5), never reconnects" '[ "$(sess_case signinleft 0)" = "5 1" ]'
@@ -465,9 +465,9 @@ ok "wifi.sh: scan read right: strongest first, one line per name, psk/eap/open/w
   [ $(printf "%s\n" "$WS" | grep -c "Office Work") -eq 1 ] && printf "%s\n" "$WS" | grep -q "eap	Office Corp" && printf "%s\n" "$WS" | grep -q "open	Guest" &&
   printf "%s\n" "$WS" | grep -q "wep	Old Router" && [ $(printf "%s\n" "$WS" | grep -c .) -eq 4 ]'
 ok "wifi.sh: sudo lets the kiosk scan, list, forget and connect, no other word" 'may $OTR/wifi.sh scan && may $OTR/wifi.sh known && may $OTR/wifi.sh forget && may $OTR/wifi.sh connect && ! may $OTR/wifi.sh && ! may $OTR/wifi.sh connect x'
-ok "ui.py: compiles, with the Wi-Fi page and the network on the sign-in screen" 'python3 -m py_compile $OTR/ui.py && grep -q "^if MODE == .wifi.:" $OTR/ui.py && grep -q "leave(8)" $OTR/ui.py'
-# the time zones of the settings dialog: tz_list() of ui.py run alone (UTC and every zone of tzdata, sorted)
-TZN=$(python3 - "$OTR/ui.py" <<'PY'
+ok "ui.py: compiles, with the Wi-Fi page and the network on the sign-in screen" 'python3 -m py_compile $OTR/ui.py $OTR/screens/*.py && grep -q "^def run(A):" $OTR/screens/wifi.py && grep -q "leave(8)" $OTR/screens/login_corners.py'
+# the time zones of the settings dialog: tz_list() of screens/form.py run alone (UTC and every zone of tzdata, sorted)
+TZN=$(python3 - "$OTR/screens/form.py" <<'PY'
 import ast, os, sys
 t = ast.parse(open(sys.argv[1]).read())
 f = [n for n in t.body if isinstance(n, ast.FunctionDef) and n.name == 'tz_list'][0]
@@ -477,7 +477,7 @@ need = 300 if os.path.exists('/usr/share/zoneinfo/zone1970.tab') else 1
 print('ok' if 'UTC' in z and len(z) >= need and z == sorted(z) else 'bad %d' % len(z))
 PY
 )
-ok "settings dialog: the time zone chosen from the list of tzdata, with a search" '[ "$TZN" = ok ] && grep -q "fld TIMEZONE tz " $KSH && grep -q "elif typ in (.tz., .combo.):" $OTR/ui.py'
+ok "settings dialog: the time zone chosen from the list of tzdata, with a search" '[ "$TZN" = ok ] && grep -q "fld TIMEZONE tz " $KSH && grep -q "elif typ in (.tz., .combo.):" $OTR/screens/form.py'
 ok "drop: 255 with the error info 0x19/0x1A of Windows is the VM shutting down/restarting, the shutdown an ending as code 1 (no reconnection), the restart a drop, else error 255" '( K=$OTR/lib/kiosk-connect.sh; eval "$(sed -n "/^reason(){/,/^  \*) echo \"error \$1\" ;; esac; }$/p" $K)"; eval "$(sed -n "/^vm_going(){/,/; fi; }$/p" $K)"; eval "$(grep "^deliberate(){" $K)"; OTR_KRUN=$(mktemp -d); echo "[ERROR][x] - [rdp_set_error_info]: ERRINFO_UNKNOWN [0x0001001A]" > $OTR_KRUN/kiosk.log; a=$(reason 255); deliberate 255 ||
   e=1; echo "[ERROR][x] - [rdp_set_error_info]: ERRINFO_UNKNOWN [0x00010019]" > $OTR_KRUN/kiosk.log; b=$(reason 255); deliberate 255 &&
   e=$e.2; : > $OTR_KRUN/kiosk.log; c=$(reason 255); deliberate 255 || e=$e.3; deliberate 147 || e=$e.4; d=$(reason 147); rm -rf $OTR_KRUN; [ "$a" = "VM restarting" ] &&
