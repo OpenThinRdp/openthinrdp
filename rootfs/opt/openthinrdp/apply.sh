@@ -111,7 +111,7 @@ ap_dns(){
       chattr -i "$RC" 2>/dev/null
       # not renamed over (a mount point): written in place, the old file kept to put back when that fails too
       cp "$RC" "$RN.old" 2>/dev/null
-      if ! mv -f "$RN" "$RC" 2>/dev/null && ! cat "$RN" > "$RC" 2>/dev/null; then
+      if ! otr_replace_file "$RN" "$RC"; then
         cat "$RN.old" > "$RC" 2>/dev/null; wrote=0
         ev "DNS: $RC could not be written (read-only or full filesystem): the servers of the settings are not in use"
       fi

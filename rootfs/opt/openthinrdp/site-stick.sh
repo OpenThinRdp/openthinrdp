@@ -39,7 +39,9 @@ disk_of(){ local pk; pk=$(lsblk -no PKNAME "$1" 2>/dev/null | head -1); echo "/d
 extract(){ local c r; extract_copy "$1" "$2"; r=$?; rm -f "$c"; return $r; }
 extract_copy(){ local l
   c=$(mktemp -p /run openthinrdp-site.XXXXXX) || return 1
-  cat "$1" > "$c" 2>/dev/null || return 1
+  # at most 32 MiB (the partition of the manager is 16): a longer one is not read into memory
+  head -c 33554433 "$1" > "$c" 2>/dev/null || return 1
+  [ "$(stat -c %s "$c")" -le 33554432 ] || return 1
   is_site "$c" || return 1
   l=$(tar -tvf "$c" 2>/dev/null) || return 1
   [ -n "$l" ] || return 1
@@ -90,8 +92,8 @@ udevadm settle -t 5 >/dev/null 2>&1
 src=$(findmnt -no SOURCE /run/live/medium 2>/dev/null)
 case "$src" in /dev/sd*|/dev/nvme*|/dev/mmcblk*) ;; *) exit 0 ;; esac
 p=$(site_part "$(disk_of "$src")") || exit 0
-# the partition is small (16 MiB): its hash says whether the stick was written again since the last start
-h=$(sha256sum < "$p" | cut -d' ' -f1)
+# the partition is small (16 MiB, read up to 32): its hash says whether the stick was written again since the last start
+h=$(head -c 33554433 "$p" | sha256sum | cut -d' ' -f1)
 [ "$(cat "$OTR_LIB/site-stick" 2>/dev/null)" = "$h" ] && exit 0
 mkdir -p "$OTR_LIB"
 take "$p" && echo "$h" > "$OTR_LIB/site-stick"

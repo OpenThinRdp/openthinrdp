@@ -76,7 +76,7 @@ handle(){
       *CTRL-EVENT-EAP-PEER-CERT*depth=0*) srv=$(echo "$l" | sed -n "s/.*subject='\([^']*\)'.*/\1/p" | sed 's/.*CN=//; s/\/.*//' | tr -cd 'A-Za-z0-9.-' | cut -c1-64) ;;
       *CTRL-EVENT-EAP-TLS-CERT-ERROR*)
         kind=cert
-        why="certificate of the server not accepted: $(echo "$l" | sed -n "s/.*err='\([^']*\)'.*/\1/p") ($(echo "$l" | sed -n "s/.*subject='\([^']*\)'.*/\1/p"))" ;;
+        why="certificate of the server not accepted: $(echo "$l" | sed -n "s/.*err='\([^']*\)'.*/\1/p" | tr -cd '[:print:]' | cut -c1-120) ($(echo "$l" | sed -n "s/.*subject='\([^']*\)'.*/\1/p" | tr -cd '[:print:]' | cut -c1-120))" ;;
       # refused inside PEAP: an MSCHAPv2 failure (Windows NPS, E=691), or a failure result of the tunnel (FreeRADIUS)
       *MSCHAPV2*ailure*|*MSCHAPV2*E=691*) [ -n "$kind" ] || { kind=password; why="password refused by the server"; } ;;
       *EAP-TLV:*Result*Failure*) [ -n "$kind" ] || { kind=password; why="user or password refused by the server"; } ;;

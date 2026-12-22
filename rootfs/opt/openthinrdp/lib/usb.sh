@@ -144,8 +144,10 @@ try:
     f = open(sys.argv[1], 'wb')
 except OSError as e:
     sys.exit('open: ' + errno.errorcode.get(e.errno, str(e.errno)))
+# the request number from the size of the structure (int, int, pointer): the same on a 32-bit and a 64-bit user space
+sz = struct.calcsize('iiP'); req = (3 << 30) | (sz << 16) | (0x55 << 8) | 0x12
 for n in sys.argv[2:]:
-    try: fcntl.ioctl(f, 0xC0105512, struct.pack('iiQ', int(n, 16), 0x5517, 0))
+    try: fcntl.ioctl(f, req, struct.pack('iiP', int(n, 16), 0x5517, 0))
     except OSError as e:
         if e.errno != errno.EBUSY: sys.exit('interface %s: %s' % (n, errno.errorcode.get(e.errno, str(e.errno))))
     except ValueError: sys.exit('interface %r: not a number' % n)

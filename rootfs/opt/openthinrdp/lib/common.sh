@@ -112,6 +112,10 @@ _otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
   [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now $r" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
   return 1; }
 
+# otr_replace_file SRC DEST [MODE]: DEST becomes a copy of SRC with one rename (a lookup never finds it empty or half written,
+# a power cut leaves the old or the new file); in place only where it cannot be renamed over (a mount point, as in a container)
+otr_replace_file(){ local t; t=$(mktemp "$2.XXXXXX" 2>/dev/null) && cat "$1" > "$t" 2>/dev/null && chmod "${3:-644}" "$t" && mv -f "$t" "$2" 2>/dev/null && return 0
+  [ -z "${t:-}" ] || rm -f "$t"; cat "$1" > "$2" 2>/dev/null && chmod "${3:-644}" "$2"; }
 # otr_fmt TEXT VALUE...: TEXT with each %s replaced by the next VALUE. Any other % stays as it is: a translation passed to
 # printf as the format would lose the message at a stray % (100%)
 otr_fmt(){ local t=$1 r="" v; shift; for v; do [[ $t == *%s* ]] || break; r+=${t%%%s*}$v; t=${t#*%s}; done; printf '%s' "$r$t"; }

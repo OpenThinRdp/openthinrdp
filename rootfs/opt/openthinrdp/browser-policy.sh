@@ -13,7 +13,7 @@
 origin(){ echo "$1" | sed -E 's#^(https?://[^/]+).*#\1#'; }
 APP=0; [ "$(cfg WEB_BUTTON)" = app ] && [ -n "$(cfg WEB_URL)" ] && APP=1
 # the policy written first in a file of its own (mktemp), never a fixed name in /tmp the kiosk could have made first
-set -f   # the words of WEB_ALLOW as they are: no file name expansion in the loops below
+read -ra WA <<< "$(cfg WEB_ALLOW)"   # the words of WEB_ALLOW as they are (no file name expansion, so the CA glob below keeps working)
 PJ=$(mktemp); trap 'rm -f "$PJ"' EXIT
 # put FILE: FILE.new in its place, only when it changed
 put(){
@@ -23,7 +23,7 @@ put(){
   if [ $APP = 1 ]; then
     echo '  "URLBlocklist": ["*"],'
     printf '  "URLAllowlist": ["%s"' "$(origin "$(cfg WEB_URL)")"
-    for u in $(cfg WEB_ALLOW); do printf ', "%s"' "$u"; done
+    for u in "${WA[@]}"; do printf ', "%s"' "$u"; done
     echo ', "chrome://print"],'
   else
     # free browsing, never the files of the device (the settings, the logs) nor the pages of the browser itself
@@ -68,7 +68,7 @@ F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"
   echo '{ "policies": {'
   if [ $APP = 1 ]; then
     printf '  "WebsiteFilter": { "Block": ["<all_urls>"], "Exceptions": ["%s/*"' "$(origin "$(cfg WEB_URL)")"
-    for u in $(cfg WEB_ALLOW); do printf ', "%s*"' "$u"; done
+    for u in "${WA[@]}"; do printf ', "%s*"' "$u"; done
     echo '] },'
   else
     echo '  "WebsiteFilter": { "Block": ["file:///*"] },'

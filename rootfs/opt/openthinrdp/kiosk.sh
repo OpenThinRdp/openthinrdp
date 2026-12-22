@@ -41,7 +41,7 @@ NEXTU=""       # the user name the next sign-in screen shows (after a session th
 KSTOPPED=0     # 1 = somebody used the form: no countdown to the kiosk page until we go back to the page
 KPID=""        # the countdown or the idle wait of the kiosk page (kiosk_countdown, kiosk_idle)
 KDELAY=0       # the kiosk page closed at once last time: the seconds without input before it opens again
-PIN_UNTIL=0; PIN_TYPED=""                      # the PIN of the settings, typed less than 2 minutes ago (pin_ok)
+PIN_TYPED=""                                         # the PIN of the settings while they are open (pin_ok)
 RDPSCAN=""; RDPSCAN_T=0                        # the computers with Remote Desktop found on this network, and when
 SAVE_MSG=""    # what save-config.sh said (save_keys)
 # what the last session or attempt ended with (session), for the messages of the sign-in loop
@@ -221,7 +221,7 @@ sign_in_action(){
   [ $rc -eq 5 ] && power_off "Shut down button"
   [ $rc -eq 3 ] && { settings_dialog; return 1; }
   # the network on the sign-in screen pressed: the Wi-Fi page, behind the PIN of the settings
-  [ $rc -eq 8 ] && { pin_ok && wifi_page; PIN_UNTIL=0; PIN_TYPED=""; return 1; }
+  [ $rc -eq 8 ] && { pin_ok && wifi_page; PIN_TYPED=""; return 1; }
   [ $rc -eq 4 ] && { diag_dialog; return 1; }
   [ $rc -eq 9 ] && { screens_page; return 1; }
   if [ $rc -eq 7 ]; then

@@ -33,7 +33,7 @@ wl_build(){
   # what the build added goes away again (its module too, from where DKMS put it); the copy takes its place
   # (apt_purge_only: nothing else goes with them; when apt would take another package the added ones stay, and it is said)
   # shellcheck disable=SC2046  # one package name per word
-  gone=$(apt_purge_only "" $(comm -13 <(echo "$before") <(dpkg-query -W -f '${Package}\n' | sort))) || echo "the packages the build added stayed: $gone" >&2
+  gone=$(apt_purge_only "" $(comm -13 <(echo "$before") <(dpkg-query -W -f '${Package}\n' | sort))) || { echo "the packages the build added stayed: $gone" >&2; ev "Wi-Fi: the packages of the build of wl stayed: $gone"; }
   if [ -z "$why" ]; then
     wl=$(ls "$t"/wl.ko*)
     install -D -m 644 "$wl" "/usr/lib/modules/$k/extra/${wl##*/}" && depmod -a "$k" || why="the module could not be put in place"

@@ -129,7 +129,11 @@ ok "PIN: the salted form and the plain SHA-256 both checked, in constant time (h
 ok "PIN: the dialog and the Wi-Fi and Bluetooth pages send what was typed, never stored" 'grep -qF "[ -n \"\${PIN_TYPED-}\" ] && kv+=(\"SETTINGS_PIN=\$PIN_TYPED\")" $KSH &&
   [ $(grep -cF "pinvalue \"\${PIN_TYPED-}\"" $KSH) = 2 ] && grep -qF "PIN = T.pop('"'"'pinvalue'"'"', '"'"''"'"')" $OTR/ui.py && grep -qF "input=PIN + " $OTR/ui.py'
 ok "wifi.sh and bt.sh for the kiosk: the PIN checked again (a wrong one: result pin), the right one goes on" 'printf "net\n9999\n" | asK $OTR/wifi.sh forget | grep -qx "result pin" &&
-  printf "net\n1234\n" | asK $OTR/wifi.sh forget | grep -qx "result notpersonal" && grep -q "otr_pin_check \"\$PIN\" || exit 5" $OTR/bt.sh'
+  printf "net\n1234\n" | asK $OTR/wifi.sh forget | grep -qx "result notpersonal"'
+t_bt_pin(){ ( B=$(mktemp -d); mkdir -p $B/sys/hci0 $B/bin; for c in bluetoothctl systemctl; do printf '#!/bin/bash\nexit 0\n' > $B/bin/$c; done; chmod +x $B/bin/*
+  r=$(printf '9999\n' | asK env PATH=$B/bin:$PATH OTR_BT_SYS=$B/sys OTR_LOCK_WAIT=1 $OTR/bt.sh pair AA:BB:CC:DD:EE:01); rc=$?
+  [ $rc = 5 ] && [ "$r" = "$(otr_lang; printf %s "$L_BAD_PIN_NEEDED")" ] ); }
+ok "bt.sh for the kiosk: a wrong PIN ends with 5 and says so (not the generic failure)" 't_bt_pin'
 ok "PIN: each new round of five wrong ones waits twice as long (second round two minutes), at most an hour" 'n=$(date +%s); echo "5 $((n - 90)) 1" > $OTR_LIB/pin-fails &&
   asK $OTR/save-config.sh $(kf "TITLE=r\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" && echo "5 $((n - 130)) 1" > $OTR_LIB/pin-fails &&
   asK $OTR/save-config.sh $(kf "TITLE=r\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = r ] && echo "5 $((n - 3500)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234; [ $? = 2 ] &&

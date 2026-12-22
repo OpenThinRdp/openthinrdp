@@ -172,7 +172,22 @@ done
 python3 $OTR/vncbridge.py >/dev/null 2>$PD/usage.err; r=$?
 ok "vncbridge: without its three arguments it says how it is used and ends with 2, no traceback" '[ $r = 2 ] && grep -q "^usage: vncbridge.py" $PD/usage.err && ! grep -q Traceback $PD/usage.err'
 ok "remote-screen.sh: prints a TOKEN of 24 characters of [A-Za-z0-9_-] written to a file of the one-time folder" 'grep -q "TK=\$(tr -dc .A-Za-z0-9_-. < /dev/urandom | head -c 24)" $OTR/remote-screen.sh && grep -q "echo \"TOKEN=\$TK\"" $OTR/remote-screen.sh'
-ok "remote-screen.sh: what the bridge says goes to a file of the one-time folder, not to /dev/null" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null 2>>\"\$RD/bridge.log\"" $OTR/remote-screen.sh'
+# source check: the "run" mode is the unit of systemd, it cannot be run in the container
+ok "remote-screen.sh: what the bridge says goes to a file of root outside the one-time folder, not to /dev/null" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null 2>>\"\$BL\"" $OTR/remote-screen.sh'
+# the remote screen starts as root: the folder it writes into must be root's, so the kiosk account cannot plant a link in it
+RS=$(mktemp -d); mkdir -p $RS/bin
+for c in pgrep x11vnc systemd-run systemctl; do printf '#!/bin/bash\nexit 0\n' > $RS/bin/$c; done
+printf '#!/bin/bash\necho "LISTEN 0 5 127.0.0.1:6080 0.0.0.0:*"\necho "LISTEN 0 5 127.0.0.1:5900 0.0.0.0:*"\n' > $RS/bin/ss
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" > '$RS'/systemd-run.args\n' > $RS/bin/systemd-run
+chmod 755 $RS/bin/*; rm -rf /run/openthinrdp-rs /run/openthinrdp-remote-screen.log
+ln -s /tmp/rs-victim /run/openthinrdp-remote-screen.log; echo keep > /tmp/rs-victim
+PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1
+ok "remote screen: the folder is root's (755), the files are the kiosk account's (600), and a link in the place of the log is not followed" '[ "$(stat -c %U:%a /run/openthinrdp-rs)" = root:755 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/vnc.pass)" = kiosk:600 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/token)" = kiosk:600 ] && grep -qx "PORT=6080" $RS/out && [ "$(cat /tmp/rs-victim)" = keep ] && [ ! -L /run/openthinrdp-remote-screen.log ]'
+ok "remote screen: the unit is started with the full path of the script" 'p=$(readlink -f $OTR/remote-screen.sh); grep -qx "$p" $RS/systemd-run.args && grep -qx "ExecStopPost=$p cleanup" $RS/systemd-run.args'
+# the cleanup removes the folder and the log of the bridge
+touch /run/openthinrdp-remote-screen.log; $OTR/remote-screen.sh cleanup >/dev/null 2>&1
+ok "remote screen: the cleanup removes the folder and the log of the bridge" '[ ! -e /run/openthinrdp-rs ] && [ ! -e /run/openthinrdp-remote-screen.log ]'
+rm -rf $RS /tmp/rs-victim
 
 # --- lib/badge.py: the events, the file, the readers ------------------------------------------------------------------
 cat > $PD/badge.py <<'PY'

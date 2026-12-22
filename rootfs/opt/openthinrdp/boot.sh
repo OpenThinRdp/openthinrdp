@@ -78,7 +78,7 @@ SRC
   sed -i 's/^deb cdrom/# deb cdrom/' /etc/apt/sources.list 2>/dev/null
 fi
 # package lists never downloaded (offline install): fetch them once, in the background
-have_lists=0; for f in /var/lib/apt/lists/*; do case ${f##*/} in *lock*|*partial*|*auxfiles*) ;; *) have_lists=1 ;; esac; done
+have_lists=0; for f in /var/lib/apt/lists/*; do [ -e "$f" ] || continue; case ${f##*/} in *lock*|*partial*|*auxfiles*) ;; *) have_lists=1 ;; esac; done
 [ $have_lists = 0 ] && { ( sleep 60; apt_update now && ev "package lists fetched in the background" || ev "package lists could not be fetched in the background (no mirror?), tried again at the next update" ) & }
 
 # --- once, on a PC installed from the ISO only (not on the live image). A Raspberry Pi has no GRUB: its image is
