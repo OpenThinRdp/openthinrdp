@@ -7,7 +7,7 @@ from . import files, paths
 
 ENTRY = re.compile(r"[ \t]*([A-Za-z][A-Za-z0-9_]*)[ \t]*= ?(.*)", re.DOTALL)
 CONTINUED = re.compile(r"[ \t]*\| ?(.*)", re.DOTALL)
-MARKUP = {"<b>", "</b>", "<small>", "</small>", "<code>", "</code>"}
+TAG = re.compile(r"</?(?:b|small|code)>")
 
 
 def _entries(text: str) -> Iterator[tuple[str, str]]:
@@ -29,7 +29,7 @@ def _shape(text: str) -> tuple[int, int, bool]:
     """What a translation must have as English does: the places for values, the <...> that are no markup, no other %."""
     rest = text.replace("%%", "")
     bare = re.sub(r"%[sd]", "", rest)
-    odd = sum(tag not in MARKUP for tag in re.findall(r"<[^>]*>?", text))
+    odd = sum(not TAG.fullmatch(tag) for tag in re.findall(r"<[^>]*>?", text))
     return len(re.findall(r"%[sd]", rest)), odd, "%" in bare
 
 
@@ -37,6 +37,11 @@ def fits(text: str, english: str) -> bool:
     places, odd, percent = _shape(text)
     e_places, e_odd, _ = _shape(english)
     return places == e_places and odd == e_odd and not (places and percent)
+
+
+def filled(text: str, values: tuple[str, ...]) -> str:
+    parts = text.split("%s")
+    return "".join(part + value for part, value in zip(parts[:-1], values)) + "%s".join(parts[min(len(values), len(parts) - 1):])
 
 
 def file_of(language: str) -> Path | None:
@@ -60,6 +65,8 @@ class Texts:
 
     def say(self, key: str, *values: str) -> str:
         """The text, each %s in it a value (a value is never read as a format)."""
-        parts = self.texts.get(key, "").split("%s")
-        filled = "".join(part + value for part, value in zip(parts[:-1], values))
-        return filled + "%s".join(parts[min(len(values), len(parts) - 1):])
+        return filled(self.texts.get(key, ""), values)
+
+    def show(self, key: str, *values: str) -> str:
+        """The text as a screen shows it, without the markup; the values stay as they are."""
+        return filled(TAG.sub("", self.texts.get(key, "")).replace("\\n", "\n"), values)
