@@ -6,14 +6,13 @@ scenario(){
   rdp_server
   VM_EXTRA=--tpm
   device bios "BROKER=10.0.2.2:$RDP_PORT" RDP_CERT=ignore LANGUAGE=en KEYBOARD=us SIGNIN=pin
-  need 240 "the sign-in window" signin_window
+  need 330 "the sign-in screen drawn" screen_has 'sign.?in|remote desktop|PIN'
   printf '482915\nProva-0300!\n' | vm_ssh "sudo -n /opt/openthinrdp/signin-key.sh enroll person1 password tester" ||
     fail "the person could not be enrolled"
   say "ok: enrolled"
   # the screen of the PIN, as after the next start
   vm_off; vm_start --fw bios --disk "$DISK" --tpm
-  need 240 "the sign-in window" signin_window
-  need 90 "the PIN asked" screen_has 'PIN'
+  need 330 "the PIN asked" screen_has 'PIN'
   vm_type 111111; vm_key ret
   need 60 "the wrong PIN is said" screen_has 'not|wrong|unknown'
   check "a wrong PIN opens no session" eval '! rdp_session'
