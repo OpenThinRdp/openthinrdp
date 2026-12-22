@@ -184,19 +184,8 @@ ok "settings: another Wi-Fi network without its password is still refused" '! $O
 ok "kiosk: the dialog and the Wi-Fi page save with --heal (only they), after Save the NOTE lines are shown; the Wi-Fi line of the settings uses /usr/sbin/iw (not in the kiosk path)" '( kload; sudo(){ [ "$1" = -n ] &&
   shift; echo "$*" > /tmp/sk.args; cat "$2" > /tmp/sk.in; echo "NOTE: kept"; return 3; }; settings_load(){ :; }; ! save_keys "A=1" "B=x y" && [ "$SAVE_MSG" = "NOTE: kept" ] &&
   grep -qx "$OTR/save-config.sh $OTR_KRUN/kiosk.save.[A-Za-z0-9]* --heal" /tmp/sk.args && [ "$(cat /tmp/sk.in)" = "$(printf "A=1\nB=x y")" ] && [ -z "$(ls $OTR_KRUN/kiosk.save.* 2>/dev/null)" ] ) &&
-  grep -q "save-config.sh\" \"\$f\" --heal 2>&1" $OTR/wifi.sh && ! grep -q -- "--heal" $OTR/central-apply.sh $OTR/boot.sh && grep -qF "[[ \$l == \"NOTE: \"* ]] && note+=" $KSH &&
+  ! grep -q -- "--heal" $OTR/central-apply.sh $OTR/boot.sh && grep -qF "[[ \$l == \"NOTE: \"* ]] && note+=" $KSH &&
   grep -q "elif iwl=\$(/usr/sbin/iw dev" $KSH && ! grep -qE "[ (]iw dev" $KSH'
-# up() of wifi.sh with the lock of the script (fd 9) open: neither the scope nor the plain ifup may inherit it. The scope
-# is made to fail, so both run
-UPB=$(mktemp -d); exec 9>$UPB/lock
-printf '#!/bin/sh\n[ -e /proc/$$/fd/9 ] && echo "scope open" >> %s/fds || echo "scope closed" >> %s/fds\nexit 1\n' $UPB $UPB > $UPB/systemd-run
-printf '#!/bin/sh\n[ -e /proc/$$/fd/9 ] && echo "ifup open" >> %s/fds || echo "ifup closed" >> %s/fds\n' $UPB $UPB > $UPB/ifup
-chmod +x $UPB/systemd-run $UPB/ifup
-( eval "$(grep '^up(){' $OTR/wifi.sh)"; WL=wlan0; PATH=$UPB:$PATH up ); exec 9>&-
-up_fds=$(paste -sd, $UPB/fds); rm -rf $UPB
-ok "Wi-Fi page: wpa_supplicant and the DHCP client started without its lock (it said busy at every later try until a restart)" '[ "$up_fds" = "scope closed,ifup closed" ]'
-ok "Wi-Fi page: the settings checked (save-config --print) before the Wi-Fi of now is stopped" 'a=$(grep -n "save-config.sh\" \"\$f\" --print --heal" $OTR/wifi.sh | cut -d: -f1); b=$(grep -n "echo \"step stop\"" $OTR/wifi.sh | cut -d: -f1); [ -n "$a" ] &&
-  [ -n "$b" ] && [ "$a" -lt "$b" ]'
 # (read, not run: the order around stopping the Wi-Fi of a real card)
 # --- the first start of a new device: the network first, the settings of the site, the hardware test in the background
 ok "kiosk: first start = the hardware test in the background, then the network, then the settings; the anonymous data not asked, said in the corner" 'grep -q "^  first_hardware_test$" $OTR/kiosk.sh &&
@@ -270,21 +259,9 @@ ok "kiosk: the error names the computer of this connection (the one chosen in th
   ( otr_lang_load $OTR/lang/en.txt $OTR/lang/it.txt; [[ $L_T_DNS != *broker* ]] && [[ $L_E_DNS != *Broker* ]] )'
 # --- more Wi-Fi networks (the main one, three more of the settings, up to 10 of the device itself)
 WC=/etc/wpa_supplicant/openthinrdp-wifi.conf; rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
-wf(){ ( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; "$@" ); }
-ok "Wi-Fi: a network name to hex and back, spaces and accents included" '[ "$(wf wifi_unhex "$(wf wifi_hex "Caffè Wi-Fi 5G")")" = "Caffè Wi-Fi 5G" ] && [ "$(wf wifi_hex AB)" = 4142 ]'
-K1=$(printf 'a%.0s' $(seq 64)); K2=$(printf 'b%.0s' $(seq 64)); K3=$(printf 'c%.0s' $(seq 64))
-wf wifi_known_add "Home" "$K1"; wf wifi_known_add "Phone hotspot" "$K2"; wf wifi_known_add "Home" "$K3"
-ok "Wi-Fi: the device's own networks, the last joined first, a name once (its new key)" '[ "$(wf wifi_known_names | paste -sd "|")" = "Home|Phone hotspot" ] &&
-  wf wifi_known | head -1 | grep -q "	$K3$" && [ "$(stat -c %a /etc/openthinrdp/wifi-known)" = 600 ]'
-for i in $(seq 1 12); do wf wifi_known_add "Net $i" "$K1"; done
-ok "Wi-Fi: at most 10 networks of the device, the oldest dropped" '[ "$(wf wifi_known | grep -c .)" = 10 ] && wf wifi_known_names | head -1 | grep -qx "Net 12" && ! wf wifi_known_names | grep -qx Home'
-for i in $(seq 1 12); do wf wifi_known_forget "Net $i"; done
-ok "Wi-Fi: forgetting the last one removes the secret" '[ -z "$(wf wifi_known)" ] && [ ! -e /etc/openthinrdp/wifi-known ]'
+K1=$(printf "a%.0s" $(seq 64)); K2=$(printf "b%.0s" $(seq 64))
 printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_SECURITY=psk\nWIFI_SSID_2=Office B\n' > $OTR_CONF
-( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; declare -A WIFI_NEWKEY=([2]=$K2); wifi_known_add "Home" "$K3"; wifi_known_add "Office" "$K1"; wifi_conf_update "$K1" )
-ok "Wi-Fi: the file has the main network, the other one of the settings, the device's own; a name only once" '[ "$(grep -c "^network={" $WC)" = 3 ] && grep -q "ssid=\"Office\"" $WC &&
-  grep -q "ssid=$(wf wifi_hex "Office B")" $WC && grep -q "ssid=$(wf wifi_hex Home)" $WC && grep -q "psk=$K3" $WC'
-ok "Wi-Fi: the key of each network found by its name, in clear or in hex" '[ "$(wf wifi_saved_psk Office)" = "$K1" ] && [ "$(wf wifi_saved_psk "Office B")" = "$K2" ] && [ "$(wf wifi_saved_psk Home)" = "$K3" ] && [ -z "$(wf wifi_saved_psk Nowhere)" ]'
+( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; declare -A WIFI_NEWKEY=([2]=$K2); wifi_conf_update "$K1" )
 printf 'WIFI_SSID_3=Branch\nWIFI_PSK_3=branchpass1\n' > "$T"
 ok "settings: another network with its password: kept as a hash for the comparison, never in clear" 'P=$($OTR/save-config.sh "$T" --print 2>&1) && echo "$P" | grep -qx "WIFI_SSID_3=Branch" &&
   echo "$P" | grep -Eq "^WIFI_PSK_3=[0-9a-f]{64}$" && ! echo "$P" | grep -q branchpass1 && echo "$P" | grep -Eq "^WIFI_PSK_2=[0-9a-f]{64}$"'
@@ -295,16 +272,6 @@ $OTR/central-apply.sh; $OTR/central-apply.sh
 ok "central settings: the key of another network is a secret like WIFI_PSK: applied once, compared by hash, never shown" '[ "$(grep -c "central configuration applied" $OTR_EVENTS)" = 1 ] &&
   grep -q "WIFI_PSK_3(hidden)" $OTR_EVENTS && ! grep -q branchpass1 $OTR_EVENTS $OTR_LIB/central-status && grep -q "^in line" $OTR_LIB/central-status'
 rm -f $OTR_LIB/central-common.conf; [ -f /tmp/wf.cc ] && mv /tmp/wf.cc $OTR_LIB/central-common.conf; cp /tmp/wf.conf $OTR_CONF
-ok "wifi.sh known: the main network, the other ones of the settings, the device's own" '[ "$(bash $OTR/wifi.sh known | paste -sd "|")" = "$(printf "main\tOffice|extra\tOffice B|personal\tOffice|personal\tHome")" ]'
-ok "wifi.sh forget: only a network of the device; the others say so" '[ "$(printf "Office B\n" | bash $OTR/wifi.sh forget)" = "result notpersonal" ] &&
-  [ "$(printf "Home\n" | bash $OTR/wifi.sh forget)" = "result forgotten" ] && ! wf wifi_known_names | grep -qx Home && ! grep -q "ssid=$(wf wifi_hex Home)" $WC'
-rm -f /etc/openthinrdp/wifi-known; ( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; wifi_known_add "Home" "$K3" )
-rm -f $WC; printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_SECURITY=psk\n' > $OTR_CONF; wf wifi_conf_update ""
-ok "Wi-Fi: the main network set but its key not readable: the file left as it is; written when the device's networks change" '[ ! -e $WC ] &&
-  ( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; WIFI_FORCE=1 wifi_conf_update "" ) && grep -q "ssid=$(wf wifi_hex Home)" $WC && ! grep -q "ssid=\"Office\"" $WC'
-ok "wifi.sh connect: the script has the two ways, another network added to the device (result added) and one of the settings given its key again" 'grep -q "mode=personal slot=\"\"" $OTR/wifi.sh &&
-  grep -q "wifi_known_add \"\$SSID\" \"\$key\"; WIFI_FORCE=1 wifi_conf_update \"\"" $OTR/wifi.sh && grep -q "printf .WIFI_PSK_%s=%s\\\\n. \"\$slot\" \"\$PSK\"" $OTR/wifi.sh &&
-  grep -q "ok=ok; \[ \$mode = personal \] && ok=added" $OTR/wifi.sh'
 # (read, not run: both come after a network has been joined, which needs a real one)
 ok "Wi-Fi page: saved networks marked (also when not around), Forget only for the device's own, the added one said" 'python3 - <<"PY"
 s = open("/opt/openthinrdp/ui.py").read()

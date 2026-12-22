@@ -289,7 +289,7 @@ def join(nic: str, ssid: str, psk: str, typed_pin: str, device: Device) -> str:
 @contextlib.contextmanager
 def _one_at_a_time(typed_pin: str, device: Device) -> Iterator[None]:
     """sudo lets the kiosk run this without its screen: the PIN checked here too. One change of the Wi-Fi at a time."""
-    if device.from_kiosk and pin.check(typed_pin) != pin.OK:
+    if device.from_kiosk and pin.check(typed_pin):
         raise Ended("pin")
     with open(LOCK, "w", encoding="ascii") as lock:
         try:

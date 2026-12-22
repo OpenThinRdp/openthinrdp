@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr.net import vpn
+from otr.net import tailscale, vpn
 
 
 class Room(unittest.TestCase):
@@ -44,7 +44,7 @@ class OpenVpn(Room):
         nothing = {}.get
         vpn.auth(nothing, "user\nsecret\n")
         self.assertEqual(self.stored["vpn-openvpn.auth"], "user\nsecret\n")
-        self.assertRaises(vpn.Refused, vpn.auth, nothing, "user")
+        self.assertRaises(vpn.Refused, vpn.auth, nothing, "user\n")
         key = "A" * 43 + "="
         vpn.psk(nothing, f" {key}\n")
         self.assertEqual(self.stored["vpn-wg.psk"], key + "\n")
@@ -73,15 +73,15 @@ class OldDns(Room):
 
 class Tailscale(Room):
     def test_state(self) -> None:
-        self.patch(vpn.shutil, "which", lambda name: name)
+        self.patch(tailscale.shutil, "which", lambda name: name)
         for found, line, said in (
             ({"BackendState": "NeedsLogin", "AuthURL": "https://login.example.test/a b"}, "signin https://login.example.test/ab",
              "tailscale: sign in at https://login.example.test/ab"),
             ({}, "down", "tailscale: down"),
             ({"BackendState": "Starting"}, "other Starting", "tailscale: Starting"),
         ):
-            with self.subTest(line), mock.patch.object(vpn, "_tailscale", return_value=found):
-                self.assertEqual((vpn.ts_line(), vpn.ts_status()), (line, said))
+            with self.subTest(line), mock.patch.object(tailscale, "_state", return_value=found):
+                self.assertEqual((tailscale.line(), tailscale.status()), (line, said))
 
 
 if __name__ == "__main__":

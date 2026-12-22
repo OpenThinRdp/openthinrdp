@@ -13,7 +13,6 @@ public key goes to the report. OpenVPN and Tailscale are their own services; the
 import contextlib
 import fcntl
 import ipaddress
-import json
 import os
 import re
 import shutil
@@ -21,12 +20,12 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 
 from .. import conf, events, files, paths, shell
 from . import SYS, forget_secret, host_port, run, secret_path, store_secret, switched
+from . import tailscale
 from .render import WG, Get, domain, wireguard
 
 NETDEV = Path("/run/systemd/network/40-otr-wg.netdev")        # in memory: it holds the keys
@@ -296,99 +295,6 @@ def ovpn_check(get: Get) -> None:
         dns_on(kept[0], kept[1:], domain(get))
 
 
-# --- Tailscale: no server to set, the device signs in once with the link the settings show (opened on a phone) ----------
-TAILSCALE = Path("/run/openthinrdp-tailscale")        # its state for the settings screen: "kind data"
-TAILSCALE_KEY = Path("/usr/share/keyrings/tailscale-archive-keyring.gpg")
-TAILSCALE_LIST = Path("/etc/apt/sources.list.d/tailscale.list")
-TAILSCALE_ORIGIN = Path("/etc/apt/apt.conf.d/54openthinrdp-tailscale")
-TAILSCALE_FINGERPRINT = "2596A99EAAB33821893C0A79458CA832957F5868"
-
-
-def _tailscale() -> dict[str, str]:
-    try:
-        return json.loads(run("tailscale", "status", "--json").stdout)
-    except ValueError:
-        return {}
-
-
-def ts_line() -> str:
-    """notinstalled | up ADDRESS | signin LINK | down | other STATE"""
-    if not shutil.which("tailscale"):
-        return "notinstalled"
-    found = _tailscale()
-    match found.get("BackendState", ""):
-        case "Running":
-            return f"up {run('tailscale', 'ip', '-4').stdout.partition(chr(10))[0]}"
-        case "NeedsLogin":       # the link comes from the local service: only what a link is made of
-            return f"signin {re.sub(r'[^A-Za-z0-9:/._~?&=%+#-]', '', found.get('AuthURL', ''))}"
-        case "":
-            return "down"
-        case other:
-            return f"other {re.sub(r'[^A-Za-z0-9 ._-]', '', other)[:40]}"
-
-
-def ts_status() -> str:
-    kind, _, data = ts_line().partition(" ")
-    said = {"notinstalled": "not installed (no Internet when it was turned on: it installs at the next try)",
-            "up": f"up {data}", "signin": f"sign in at {data or '(link not ready yet)'}", "other": data}
-    return f"tailscale: {said.get(kind, kind)}"
-
-
-def _ts_write(line: str) -> None:
-    """For the kiosk only: the sign-in link lets who holds it add a device to the account while it is valid."""
-    files.write(TAILSCALE, line + "\n", 0o640)
-    with contextlib.suppress(LookupError, PermissionError):
-        shutil.chown(TAILSCALE, group=paths.KIOSK_USER)
-
-
-def ts_install() -> None:
-    """Not in the image (few use it): from its signed repository, the key only when it is the one of Tailscale."""
-    if shutil.which("tailscale"):
-        return
-    _ts_write("installing")
-    release = re.search(r"^VERSION_CODENAME=([a-z]+)$", files.read(Path("/etc/os-release")) or "", re.MULTILINE)
-    codename = release[1] if release else "trixie"
-    why = ""
-    try:
-        with urllib.request.urlopen(f"https://pkgs.tailscale.com/stable/debian/{codename}.noarmor.gpg", timeout=120) as answer:
-            TAILSCALE_KEY.write_bytes(answer.read())
-        if run("python3", str(paths.HOME / "lib/pgp-fpr.py"), str(TAILSCALE_KEY)).stdout.strip() != TAILSCALE_FINGERPRINT:
-            TAILSCALE_KEY.unlink()
-            raise OSError("not the key of Tailscale")
-        TAILSCALE_LIST.write_text(f"deb [signed-by={TAILSCALE_KEY}] https://pkgs.tailscale.com/stable/debian {codename} main\n")
-        why = shell.call("common apt", 'apt_update now && w=$(apt_fits tailscale); [ -n "$w" ] || apt_install tailscale >&2; '
-                         'printf %s "$w"').stdout.decode()
-    except OSError as e:
-        why = str(e)
-    if shutil.which("tailscale"):
-        TAILSCALE_ORIGIN.write_text('Unattended-Upgrade::Origins-Pattern {\n        "site=pkgs.tailscale.com";\n};\n')
-        events.event("Tailscale installed")
-    else:
-        events.event(f"Tailscale could not be installed ({why or 'no Internet, or no package for this processor'})")
-
-
-def ts_up() -> None:
-    ts_install()
-    if shutil.which("tailscale"):
-        run("systemctl", "enable", "--now", "tailscaled.service")
-        # not signed in yet: "up" asks the service for a sign-in link and waits; 10 s are enough for the link
-        if _tailscale().get("BackendState") != "Running":
-            run("timeout", "15", "tailscale", "up", f"--hostname={socket.gethostname()}", "--timeout=10s")
-    _ts_write(ts_line())
-
-
-def ts_down() -> None:
-    if shutil.which("tailscale"):
-        if _active("tailscaled.service"):
-            run("tailscale", "down")
-            run("systemctl", "disable", "--now", "tailscaled.service")
-        if shell.call("common apt", "apt_purge tailscale >&2").returncode == 0:
-            for file in (TAILSCALE_LIST, TAILSCALE_KEY, TAILSCALE_ORIGIN):
-                file.unlink(missing_ok=True)
-            events.event("Tailscale removed (turned off)")
-    TAILSCALE.unlink(missing_ok=True)
-
-
 # --- what the settings say --------------------------------------------------------------------------------------------
 def apply(settings: conf.Layers) -> int:
     with lock(float(os.environ.get("OTR_LOCK_WAIT", "300"))) as mine:
@@ -397,7 +303,7 @@ def apply(settings: conf.Layers) -> int:
             return 1
         kind, get = settings.get("VPN"), settings.get
         if kind != "tailscale":
-            ts_down()
+            tailscale.down()
         if kind != "openvpn":
             ovpn_stop()
         if kind != "wireguard":
@@ -408,7 +314,7 @@ def apply(settings: conf.Layers) -> int:
             case "openvpn":
                 ovpn_start(get)
             case "tailscale":
-                ts_up()
+                tailscale.up()
             case _:
                 STATE.unlink(missing_ok=True)
     return 0
@@ -423,7 +329,7 @@ def check(get: Get) -> None:
                 case "openvpn":
                     ovpn_check(get)
                 case "tailscale":
-                    ts_up()
+                    tailscale.up()
 
 
 def status(get: Get) -> str:
@@ -433,7 +339,7 @@ def status(get: Get) -> str:
         case "openvpn":
             return "openvpn: up" if UP.exists() else (files.read(STATE) or "openvpn: down").strip()
         case "tailscale":
-            return ts_status()
+            return tailscale.status()
     return "off"
 
 
@@ -470,7 +376,7 @@ def profile(get: Get, sent: str) -> str:
 
 
 def auth(get: Get, sent: str) -> str:
-    lines = sent.split("\n")[:2]
+    lines = sent.splitlines()[:2]
     if len(lines) < 2 or not lines[0]:
         raise Refused("two lines are needed: user and password")
     store_secret("vpn-openvpn.auth", "\n".join(lines) + "\n")

@@ -13,7 +13,7 @@ OTR_UNITS_ON="openthinrdp-broadcom.service openthinrdp-firewall.service openthin
 # NetworkManager, ModemManager, cups or avahi to switch off; bluez comes with need.sh only when the Bluetooth page is
 # used, and then it must run.)
 # (wait-online would hold the boot for a network the sign-in screen does not need)
-OTR_UNITS_MASKED="systemd-networkd-wait-online.service sleep.target suspend.target hibernate.target hybrid-sleep.target e2scrub_all.timer console-setup.service"
+OTR_UNITS_MASKED="sleep.target suspend.target hibernate.target hybrid-sleep.target e2scrub_all.timer console-setup.service systemd-networkd-wait-online.service"
 # generators never run: systemd-ssh-generator (systemd 256 and later) opens SSH on vsock and on a local socket for
 # virtual machines and containers; the device has its own sshd (apply.sh, SSH=on). Where vsock has no address of its
 # own it wrote "Failed to query local AF_VSOCK CID" at every reload, and the self test counted those lines as errors

@@ -220,7 +220,8 @@ def supervise(nic: str) -> None:
 def apply_all(settings: conf.Layers) -> None:
     _rooms()
     if settings.get("DOT1X") == "off":
-        run("systemctl", "stop", "--no-block", "openthinrdp-dot1x@*.service")
+        if any(PUB.glob("*")):                # nothing to ask of systemd at every start of a device without it
+            run("systemctl", "stop", "--no-block", "openthinrdp-dot1x@*.service")
         for file in [*PUB.glob("*"), *PRIVATE.glob("*.hold")]:
             file.unlink()
         return
