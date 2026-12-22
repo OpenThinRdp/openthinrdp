@@ -1079,6 +1079,7 @@ SignDone = Versione {0} firmata con la chiave {1}.
 SignRole_project = La chiave del progetto: pronta per una release su GitHub.
 SignRole_own = La chiave di questo sito: per le postazioni che la hanno come update-key.asc.
 SignNoPackage = Il pacchetto non è accanto a LATEST.txt: qui il suo hash non è stato controllato (lo controllano le postazioni).
+SignNoReport = Non firmato: con la chiave del progetto LATEST.txt si firma solo se accanto c’è il rapporto completo e verde della suite di rilascio per questa versione e questo pacchetto ({0}).
 ErrRemoteNoVaultKey = La cassaforte non contiene ancora una chiave SSH: creala o importala in Impostazioni > Sicurezza, poi aggiungila alle postazioni.
 Label_UPDATE_KEY = Firma degli aggiornamenti
 Help_UPDATE_KEY = Per gli aggiornamenti dalla cartella di gestione (Aggiornamenti software = share). any = la chiave del progetto o quella del sito; site = solo la chiave del sito: il gestore rifirma con quella le release di GitHub (Impostazioni > Sicurezza), così una chiave del progetto rubata qui non installa niente. Una postazione che non ha ancora la chiave del sito accetta ancora quella del progetto.

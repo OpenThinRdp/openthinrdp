@@ -1079,6 +1079,7 @@ SignDone = Version {0} signed with key {1}.
 SignRole_project = The project key: ready for a GitHub release.
 SignRole_own = The key of this site: for the devices that have it as update-key.asc.
 SignNoPackage = The package is not next to LATEST.txt: its hash was not checked here (the devices check it).
+SignNoReport = Not signed: with the project key LATEST.txt is signed only with a complete, green report of the release suite for this version and this package next to it ({0}).
 ErrRemoteNoVaultKey = The vault holds no SSH key yet: create or import it in Settings > Security, then add it to the devices.
 Label_UPDATE_KEY = Signature of the updates
 Help_UPDATE_KEY = For the updates from the management folder (Software updates = share). any = the project key or the key of the site; site = only the key of the site: the manager signs the GitHub releases again with it (Settings > Security), so a stolen project key installs nothing here. A device without the site key yet still accepts the project key.
