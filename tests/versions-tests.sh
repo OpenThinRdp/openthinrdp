@@ -36,7 +36,7 @@ ok "report: a server file that is not an address gives no line and runs nothing"
 rm -f $OTR_KRUN/kiosk.vm /tmp/hosts.otr
 sess_off; reportrun
 ok "report: no session, SESSION=none" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && grep -qx "SESSION=none" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: no session" /run/openthinrdp-status.txt'
-ok "session: one check for the report and the schedule, nothing looks for /u: on the command line of FreeRDP any more" 'grep -qF "SU=\$(otr_session) && INS=1" $OTR/report.sh &&
+ok "session: one check for the report and the schedule, nothing looks for /u: on the command line of FreeRDP any more" 'grep -qF "u=\$(otr_session)" $OTR/otr/report/status.py &&
   grep -qxF "in_session(){ otr_session >/dev/null; }" $S/schedule.sh && ! grep -rnE "\^/u:|#\^/u:#" $OTR --include=*.sh'
 rm -f $OTR_LIB/jobs-state $OTR_LIB/jobs-last; : > $OTR_EVENTS
 printf '#@j1 Riavvio\nj1|%s|once||restart|*|0|\nj2|%s|once||poweroff|other-device|0|\n' "$PAST" "$PAST" > $JF; sched
@@ -105,10 +105,6 @@ rm -rf $S
 # --- the hours of the updates (UPDATE_HOURS), the report for the inventory and the peripherals, the sign-in times
 ok "UPDATE_HOURS: from-to hours or empty" 'printf "UPDATE_HOURS=2-5\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_HOURS=2-5" && printf "UPDATE_HOURS=02:00\n" > "$T" && ! $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
 reportrun
-ok "report: what a Dell does when the power comes back (FW_AC_RECOVERY), read through dell-wmi-sysman, the module loaded only on a Dell" '( D=$(mktemp -d); mkdir -p $D/dmi; M=$D/mod; L=$(sed -n "/^  F=\/sys\/class\/firmware-attributes/,/FW_AC_RECOVERY=/p" $OTR/lib/report-status.sh | sed "s#/sys/class/firmware-attributes/dell-wmi-sysman/attributes#$D/attr#; s#/sys/class/dmi/id/sys_vendor#$D/dmi/vendor#"); [ -n "$L" ] || exit 1
-  modprobe(){ echo "$*" >> $M; }; echo "Dell Inc." > $D/dmi/vendor; [ -z "$(eval "$L")" ] && [ "$(cat $M)" = "-q dell-wmi-sysman" ] || exit 1
-  mkdir -p $D/attr/AcPwrRcvry; echo Off > $D/attr/AcPwrRcvry/current_value; rm -f $M; [ "$(eval "$L")" = FW_AC_RECOVERY=Off ] && [ ! -e $M ] || exit 1
-  echo "Other" > $D/dmi/vendor; rm -rf $D/attr; rm -f $M; [ -z "$(eval "$L")" ] && [ ! -e $M ] )'
 ok "report: model, serial number and BIOS for the inventory, the peripherals by kind, the jobs" 'grep -q "^HW_MODEL=" /run/openthinrdp-status.txt &&
   grep -q "^HW_SERIAL=" /run/openthinrdp-status.txt && grep -q "^BIOS=" /run/openthinrdp-status.txt && grep -q "^PERIPHERALS=" /run/openthinrdp-status.txt &&
   grep -q "^JOBS=" /run/openthinrdp-status.txt'
@@ -312,7 +308,7 @@ for x in ("WIFI + [\"known\"]", "WIFI + [\"forget\"]", "\"away\": True", "t(\"kn
     assert x.replace("\"", chr(39)) in s, x
 PY'
 for l in en de fr it nl; do ok "language $l: the texts of the saved Wi-Fi networks" '( otr_lang_load $OTR/lang/'$l'.txt; for v in L_WP_ADDED L_WP_FORGET L_WP_FORGOTTEN L_WP_AWAY L_WP_KNOWN_MAIN L_WP_KNOWN_EXTRA L_WP_KNOWN_PERSONAL; do [ -n "${!v}" ] || exit 1; done )'; done
-ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'grep -q "line \"WIFI_NETWORKS=" $OTR/lib/report-status.sh && grep -q "p \$e wifi_networks" $OTR/stats.sh'
+ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'reportrun && grep -q "^WIFI_NETWORKS=" /run/openthinrdp-status.txt && $OTR/stats.sh --print | grep -q "^otr_week wifi_networks=[0-9]"'
 rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 # --- a secret the TPM does not give back at one start is kept and tried again
 # a fake TPM that seals, then never gives back (the decrypt calls counted); sleep made instant

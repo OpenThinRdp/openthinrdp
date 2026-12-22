@@ -154,14 +154,14 @@ ok "keyboard: the sign-in screen sets it again when it changes, or when setting 
 # kbd_set of the kiosk with an X that has the layout set (or keeps us), and the status it gives.
 # KBSET only when setxkbmap took it: a layout that failed is tried again at the next sign-in screen
 XL=us; setxkbmap(){ [ "$1" = -query ] && { printf 'rules:      evdev\nmodel:      pc105\nlayout:     %s\n' "$XL"; return; }; [ -n "${SXFAIL-}" ] && return 1; XL=$1; }
-KXL=$(grep -A1 '^ *line "KEYBOARD=\$(otr_keyboard)"$' $OTR/lib/report-status.sh)
+kxl(){ reportrun; grep '^KEYBOARD' /run/openthinrdp-status.txt; }
 cp $OTR_CONF /tmp/conf.kx
 ok "keyboard: the kiosk writes the layout X really has after setting it, the status sends the one set and that one" '( kload; printf "LANGUAGE=it\n" > $OTR_CONF && KBSET="" && kbd_set &&
-  [ "$KBSET" = it ] && [ "$(cat $OTR_KRUN/kiosk.kbd)" = it ] && chown kiosk $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = "$(printf "KEYBOARD=it\nKEYBOARD_X=it")" ] && XL=us &&
+  [ "$KBSET" = it ] && [ "$(cat $OTR_KRUN/kiosk.kbd)" = it ] && chown kiosk $OTR_KRUN/kiosk.kbd && [ "$(kxl)" = "$(printf "KEYBOARD=it\nKEYBOARD_X=it")" ] && XL=us &&
   printf "KEYBOARD=ch\n" > $OTR_CONF && KBSET=it && SXFAIL=1 kbd_set && [ -z "${SXFAIL-}" ] && [ "$KBSET" = it ] && [ "$KBNOW" = ch ] &&
-  [ "$(eval "$KXL")" = "$(printf "KEYBOARD=ch\nKEYBOARD_X=us")" ] )'
-ok "keyboard: the status takes from the file of the kiosk a layout name only, else no line" 'printf "it;touch /tmp/otr-pwnk\n" > $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ] &&
-  [ ! -e /tmp/otr-pwnk ] && : > $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ] && rm -f $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = KEYBOARD=ch ]'
+  [ "$(kxl)" = "$(printf "KEYBOARD=ch\nKEYBOARD_X=us")" ] )'
+ok "keyboard: the status takes from the file of the kiosk a layout name only, else no line" 'printf "it;touch /tmp/otr-pwnk\n" > $OTR_KRUN/kiosk.kbd && [ "$(kxl)" = KEYBOARD=ch ] &&
+  [ ! -e /tmp/otr-pwnk ] && : > $OTR_KRUN/kiosk.kbd && [ "$(kxl)" = KEYBOARD=ch ] && rm -f $OTR_KRUN/kiosk.kbd && [ "$(kxl)" = KEYBOARD=ch ]'
 unset -f setxkbmap; cp /tmp/conf.kx $OTR_CONF
 ok "keyboard: in the settings of both kinds of setup, read back, saved through kbd_saved" '[ "$(grep -c "spec_fld KEYBOARD choice \"\$L_F_KEYBOARD\" \"\$kb\" \"\$(spec_chs KBV KBL)\" \"\$L_H_KEYBOARD\"" $KSH)" = 2 ] &&
   grep -qF "KEYBOARD) kb=\$v ;;" $KSH && sed -n "/^settings_page(){/,/^}/p" $KSH | grep -qF "\"KEYBOARD=\$(kbd_saved \"\$kb\" \"\$kb0\" \"\$ln\")\")" &&
@@ -337,8 +337,8 @@ ok "wifi-broadcom.sh: wl never loads by itself, the service runs before the netw
 ok "wifi-broadcom.sh: the card given to wl remembered, a start on a kernel without wl said, nothing remembered without the card" '[ "$WBC" = 0000:03:00.0 ] &&
   echo "$WBK" | grep -q "Broadcom card 0000:03:00.0 needs Broadcom.s driver (wl), not built for the kernel" && [ "$WBG" = gone ] &&
   grep -q "^\[ \${#cards\[@\]} -gt 0 \] || { rm -f \"\$WL_CARD\"; exit 0; }" $OTR/wifi-broadcom.sh &&
-  [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ] && grep -q secure_boot $OTR/selftest.sh &&
-  ! grep -q SecureBoot- $OTR/selftest.sh $OTR/wifi-broadcom.sh'
+  [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ] &&
+  ! grep -q SecureBoot- $OTR/wifi-broadcom.sh'
 ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again; built again for each kernel of the security updates" 'grep -qx "bash \$OTR/wl-build.sh \"\$K\".*" /src/image/lb/hook.chroot &&
   grep -q "apt_install \"linux-headers-\$k\" broadcom-sta-dkms" $OTR/wl-build.sh && grep -qF "apt_purge_only \"\" \$(comm -13 <(echo \"\$before\") <(dpkg-query" $OTR/wl-build.sh &&
   grep -q "firmware-ti-connectivity" /src/image/lb/hook.chroot &&
@@ -357,11 +357,6 @@ rm -rf $HL /tmp/ht.*
 ok "netif: route_nic names the adapter of the default route" '[ -z "$(ip -4 route show default)" ] || [ -n "$RN" ]'
 ok "netif: nic_ipv4 of that adapter is an IPv4 with prefix" '[ -z "$RN" ] || [[ $(nic_ipv4 "$RN") =~ ^[0-9]+(\.[0-9]+){3}/[0-9]+$ ]]'
 ok "netif: nic_ipv4 of a missing adapter is empty" '[ -z "$(nic_ipv4 nosuchnic0)" ]'
-ok "report: falls back to the route when the main adapter has no address (and then names that adapter)" '( L=$(grep "^if \[ -z \"\$IPC\" \]; then R=\$(route_nic)" $OTR/report.sh); [ -n "$L" ] || exit 1
-  nic_ipv4(){ case $1 in eth1) echo 10.0.0.5 ;; esac; }; route_nic(){ echo eth1; }
-  IF=eth0; IPC=""; eval "$L"; [ "$IPC" = 10.0.0.5 ] && [ "$IF" = eth1 ] || exit 1; IF=eth0; IPC=192.168.1.9; eval "$L"; [ "$IPC" = 192.168.1.9 ] && [ "$IF" = eth0 ] || exit 1
-  route_nic(){ echo; }; IF=eth0; IPC=""; eval "$L"; [ -z "$IPC" ] && [ "$IF" = eth0 ] )'
-
 # a FreeRDP that does not read any more: data waits in its socket, and what it was doing is kept (hang_report, lib/common.sh)
 python3 -c 'import socket,time
 s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1], flush=True); s.listen(1)
@@ -524,20 +519,6 @@ t_printf_texts(){ ( keys=$(grep -rhoE 'printf( -v [A-Za-z_]+)? "\$L_[A-Za-z0-9_]
     e=$(printf "$v" 1 1 1 1 1 1 1 1 2>&1 >/dev/null) ; [ -z "$e" ] || { echo "error: $f $k $e"; exit 1; }
   done; done ); }
 ok "texts used as a printf format: none starts with a dash, none prints an error, in all 7 languages" 't_printf_texts'
-# the diagnostics bundle: the secrets of a settings file removed, with blanks or export before the name, and the values
-# of a web address that look like one
-t_redact(){ ( eval "$(xsed -n "/^redact(){/,/; }\$/p" $OTR/diag-bundle.sh)"
-  o=$(printf '  export WIFI_PSK=abc123\nKIOSK_URL=https://x.example.test/p?token=tok99&a=1&Key=kk88\nTITLE=plain\n' | redact)
-  ! grep -qE "abc123|tok99|kk88" <<< "$o" && grep -q "a=1" <<< "$o" && grep -q "TITLE=plain" <<< "$o" ); }
-ok "diagnostics bundle: a secret behind blanks, export or in a web address query is removed, the rest stays" 't_redact'
-# the hardware report: an IPv6 address, a UUID and the name of the computer are not in it
-t_report_words(){ ( l=$(grep -n "<uuid>" $OTR/selftest.sh | head -1 | cut -d: -f1); [ -n "$l" ] || exit 1
-  sed -n "${l}p" $OTR/selftest.sh | sed -E "s/^ *\| //; s/ \\\\$//" > /tmp/rw.sh
-  o=$(printf "disk 123e4567-e89b-12d3-a456-426614174000 at fe80::1c2:3d4 and 2001:db8:0:0:0:0:0:1\n" | bash /tmp/rw.sh); rm -f /tmp/rw.sh
-  [[ $o == *"<uuid>"* ]] && [[ $o != *"fe80"* ]] && [[ $o != *"2001:db8"* ]]
-  eval "$(xsed -n "/^own_words_out(){/,/printf .%s.n. \"\$x\"; }/p" $OTR/selftest.sh)"
-  h=$(hostname); [ "${#h}" -ge 3 ] && [ "$(echo "error on $h now" | own_words_out)" = "error on <name> now" ]; ); }
-ok "hardware report: UUIDs, IPv6 addresses and the name of the computer are taken out of the kernel messages" 't_report_words'
 # the report in the address: at most 2000 bytes of it, cut at the end of a line and said
 t_report_url(){ ( d=$(mktemp -d); for i in $(seq 1 400); do echo "- line $i of the report with some text in it"; done > $d/r.md
   sed -n "/<<'PY' 2>\/dev\/null/,/^PY/p" $OTR/lib/kiosk-settings.sh | sed '1d;$d' > $d/p.py

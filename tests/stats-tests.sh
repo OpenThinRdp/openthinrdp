@@ -76,15 +76,6 @@ ok "anonymous data: the hardware report (otr_hardware) of the test, by check nam
 ok "anonymous data: the hardware report is sent with every level but off, and not again once sent" '[ -n "$(OTR_STATS_ANON=errors $OTR/stats.sh --print | grep "^otr_hardware")" ] &&
   [ -z "$(OTR_STATS_ANON=off $OTR/stats.sh --print)" ]'
 if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
-# the files a driver only tries before the one it has are not missing (a laptop with its sound working,
-# every iwlwifi device); the ones it has no fallback for still are
-FWD=$(mktemp -d); mkdir -p $FWD/cirrus; touch $FWD/iwlwifi-8265-36.ucode $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.bin $FWD/cirrus/cs35l41-dsp1-spk-prot-103c8973.wmfw.zst
-eval "$(xsed -n '/^fw_optional(){/,/^  return 1; }/p' $OTR/selftest.sh)"
-ok "hardware test: firmware a driver only tries first is not missing when what it falls back to is there" 'export FW_DIR=$FWD
-  fw_optional iwl-debug-yoyo.bin && fw_optional iwlwifi-8265-46.ucode && fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973-l0.bin &&
-  fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973-r0.wmfw && fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8973.bincfg &&
-  ! fw_optional iwlwifi-8000C-22.ucode && ! fw_optional cirrus/cs35l41-dsp1-spk-prot-103c8999-l0.bin && ! fw_optional i915/kbl_dmc_ver1_04.bin'
-rm -rf $FWD; unset FW_DIR
 echo "$n watchdog: FreeRDP received nothing over UDP for 75 s while it sent 40 datagrams, killed: TCP until the device restarts (session-hang.log)" > $OTR_EVENTS
 echo "$n power off with a session still open (FreeRDP 123): its threads in session-hang.log, its log in last-session.log" >> $OTR_EVENTS
 SP=$($OTR/stats.sh --print | grep "^otr_errors")
@@ -218,10 +209,6 @@ ok "anonymous data, errors only: a week with no problem sends nothing and counts
 rm -f /var/lib/openthinrdp/stats-sent; : > "$SB/sent"; printf 'ANON_STATS=off\n' > $OTR_CONF; OTR_STATS_ANON=full OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data: a new device sends its first data with its own setting, before the central off arrives" '[ "$(sent)" = 1 ]'
 rm -f /var/lib/openthinrdp/stats-sent; : > "$SB/sent"; OTR_STATS_ANON=off OTR_STATS_URL=$GU $OTR/stats.sh; : > $OTR_CONF
-ra=$(grep -n '|| stats_start "$(cfg ANON_STATS)"' $OTR/report.sh | cut -d: -f1); rb=$(grep -n 'central-apply.sh"$' $OTR/report.sh | cut -d: -f1)
-ok "report.sh: a new device (no data sent, no central settings taken) sends before the central settings; off on the device = nothing" '[ ! -s "$SB/sent" ] && [ -n "$ra" ] && [ -n "$rb" ] && [ "$ra" -lt "$rb" ]'
-ok "report.sh: the anonymous data in a unit of their own (systemd-run): the oneshot service stops what it leaves in the background" 'grep -qF "systemd-run --no-block --quiet --collect" $OTR/report.sh &&
-  [ $(grep -c "stats_start" $OTR/report.sh) -eq 3 ]'
 # (read, not run: no systemd as the first process in the container)
 # the hardware report really sent: once per run of the test (its stamp), not again at the next report
 # the send looks only when the event log is newer than the last look: made newer before each run

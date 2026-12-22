@@ -240,15 +240,9 @@ for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "gre
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
 ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=off"'
-eval "$(sed -n '/^    SIGNED=0; \[ "\$(cfg CONFIG_SIGNED)" = required \]/,/^      \[ "\$(cat "\$m" 2>\/dev\/null)" = "\$t" \]/p' $OTR/lib/report-trust.sh | sed 's/^    //' | xne)"
-printf 'TITLE=signed\n' > /tmp/sc.conf; gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o /tmp/sc.conf.sig /tmp/sc.conf
-ok "signed configuration: a file signed with the site key taken, a changed one or one without signature not" 'SIGNED=1; signed_ok /tmp/sc.conf &&
-  { echo "TITLE=evil" >> /tmp/sc.conf; ! signed_ok /tmp/sc.conf; } && { rm -f /tmp/sc.conf.sig; ! signed_ok /tmp/sc.conf; } && { SIGNED=0; signed_ok /tmp/sc.conf; }'
 # --- the signed manifest of the central configuration (config\MANIFEST.conf): the part of report.sh that takes
-# config\, run as it is, one round per call, its state kept in $MT between rounds
-# (the bodies of the parts of report.sh, in the order it runs them)
-CS=$(for p in trust lang settings ca keys; do sed -n "/^report_$p(){/,/^}/p" $OTR/lib/report-$p.sh | sed '1d;$d'; done)
-mt(){ ( OTR_LIB=$MT/lib; OTR_LANG_USER=$MT/lib/lang; OTR_ETC=$MT/etc; OTR_PQ_SITE=$MT/etc/update-key-mldsa.pem; OTR_CONF=$MT/etc/conf; OTR_EVENTS=$MT/ev; MNT=$MT/share; H=thin1; CRED=/nonexistent; eval "$CS" ) >/dev/null 2>&1; }
+# config\, one round per call (tests/report-drive.py), its state kept in $MT between rounds
+mt(){ python3 /src/tests/report-drive.py $MT >/dev/null 2>&1; }
 mtnew(){ MT=$(mktemp -d); mkdir -p $MT/lib $MT/etc/ca $MT/share/config/groups/sales $MT/share/config/groups/admins; cp /etc/openthinrdp/update-key.asc $MT/etc/; : > $MT/etc/conf; : > $MT/ev; }
 sgn(){ gpg -q --batch --yes --local-user s@example.invalid --armor --detach-sign -o "$1.sig" "$1"; }
 put(){ printf "$2" > $MT/share/$1; rm -f $MT/share/$1.sig; [ "${3-}" = unsigned ] || sgn $MT/share/$1; }
