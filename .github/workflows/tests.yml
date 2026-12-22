@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Shell syntax of every script
-        run: for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh management/publish/*.sh image/*.sh image/freerdp/*.sh image/rpi/*.sh image/rpi/openthinrdp-growroot image/lb/*.sh image/lb/hook.chroot image/lb/locale.hook.chroot image/lb/keep-packages.hook.binary image/x11-tools/*.sh tests/*.sh tests/udp-bench/*.sh tests/lab-8021x/*.sh; do bash -n "$f" || exit 1; done
+        run: for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh management/publish/*.sh image/*.sh image/freerdp/*.sh image/rpi/*.sh image/rpi/openthinrdp-growroot image/iso/*.sh image/x11-tools/*.sh tests/*.sh tests/udp-bench/*.sh tests/lab-8021x/*.sh; do bash -n "$f" || exit 1; done
       - name: Every test file of run-tests.sh is in exactly one group
         run: |
           diff <(sed -n 's/^t \([a-z0-9-]*\.sh\).*/\1/p' tests/run-tests.sh | sort) <(sed -n 's/^ *files: "\(.*\)"$/\1/p' .github/workflows/tests.yml | tr ' ' '\n' | sort)
@@ -36,7 +36,7 @@ jobs:
           - group: 2
             files: "pyprograms-tests.sh screens-tests.sh versions-tests.sh"
           - group: 3
-            files: "network-tests.sh wifi-page-tests.sh firmware-tests.sh install-tests.sh installer-tests.sh usb-stick-tests.sh bootimage-tests.sh"
+            files: "network-tests.sh wifi-page-tests.sh firmware-tests.sh install-tests.sh usb-stick-tests.sh bootimage-tests.sh"
           - group: 4
             files: "system-tests.sh kiosk-tests.sh publish-tests.sh updates-tests.sh update-cut-tests.sh stats-tests.sh signin-tests.sh notice-tests.sh build-tests.sh"
     name: group ${{ matrix.group }}

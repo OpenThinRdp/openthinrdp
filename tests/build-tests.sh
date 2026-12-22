@@ -1,4 +1,4 @@
-# What guards a release: the check of the two squashfs of the ISO (image/lb/check-firmware-split.sh) and the
+# What guards a release: the check of the two squashfs of the ISO (image/check-firmware-split.sh) and the
 # post-quantum signature of the release's LATEST.txt (management/publish/sign-release.sh, the workflow's). Sourced by
 # run-tests.sh (ok).
 BD=$(mktemp -d); mkdir -p $BD/bin $BD/keys $BD/r $BD/gpg; chmod 700 $BD/gpg
@@ -6,7 +6,7 @@ BD=$(mktemp -d); mkdir -p $BD/bin $BD/keys $BD/r $BD/gpg; chmod 700 $BD/gpg
 printf '#!/bin/sh\n[ -f "$2" ] || { echo "Could not open $2" >&2; exit 1; }\nsed "s|^|squashfs-root/|" "$2"\n' > $BD/bin/unsquashfs; chmod +x $BD/bin/unsquashfs
 printf 'usr/lib/firmware/a.bin\nusr/lib/firmware/b.bin\n' > $BD/list
 printf 'usr/bin/x\nusr/lib/firmware/regulatory.db\n' > $BD/sys; cp $BD/list $BD/fw
-fwc(){ ( PATH=$BD/bin:$PATH; . /src/image/lb/check-firmware-split.sh; fw_split_check $BD/list $BD/sys $BD/fw ) > $BD/out 2>&1; }
+fwc(){ ( PATH=$BD/bin:$PATH; . /src/image/check-firmware-split.sh; fw_split_check $BD/list $BD/sys $BD/fw ) > $BD/out 2>&1; }
 ok "ISO check: the system without the firmware files, the firmware squashfs with all of them: passes" 'fwc'
 echo usr/lib/firmware/b.bin >> $BD/sys
 ok "ISO check: a firmware file left in the system fails it, named" '! fwc && grep -q "firmware files still in .*/sys: usr/lib/firmware/b.bin" $BD/out'
@@ -16,9 +16,6 @@ cp $BD/list $BD/fw; rm $BD/sys
 ok "ISO check: a system squashfs that cannot be read fails it (not \"no firmware in it\")" '! fwc && grep -q "cannot be listed: Could not open" $BD/out'
 : > $BD/sys
 ok "ISO check: an empty list fails it" '! fwc && grep -q "cannot be listed" $BD/out'
-# the build itself cannot run here (live-build): only that it makes this check
-ok "ISO check: the build runs it on its two squashfs, and stops when it fails (set -e)" 'grep -qx "fw_split_check \$FWL binary/live/filesystem.squashfs binary/live/firmware.squashfs" /src/image/lb/inside.sh && grep -qx "set -euo pipefail" /src/image/lb/inside.sh'
-
 # the signature of a release, with keys of the test
 ( export GNUPGHOME=$BD/gpg; gpg -q --batch --passphrase '' --quick-gen-key rel@example.invalid ed25519 sign never && gpg -q --armor --export rel@example.invalid > $BD/keys/openthinrdp-release.asc ) 2>/dev/null
 openssl genpkey -algorithm ML-DSA-65 -out $BD/pq.key 2>/dev/null; openssl pkey -in $BD/pq.key -pubout -out $BD/keys/openthinrdp-release-mldsa.pem 2>/dev/null

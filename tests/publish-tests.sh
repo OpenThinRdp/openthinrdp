@@ -1,20 +1,6 @@
 # Tests of the image package list, and the update package as make-update.sh builds it. Sourced by run-tests.sh (ok, $OTR
 # and what the parts before set up), in its order.
-# live-build at its pinned version with its patch, for real: the package checked by its SHA-256, the patch applied
-release_keys; pq_keys; PL=/src/image/lb/packages.list
-ok "the image: live-build at its pinned version, live-build.patch applies to it" 'bash /src/image/lb/live-build.sh >/tmp/lbv.log 2>&1 &&
-  grep -q -- "-append_partition 2 0xef binary/boot/grub/efi.img" /usr/lib/live/build/binary_iso && grep -q "firmware-b43.*installer" /usr/lib/live/build/chroot_firmware'
-# the hook, run on a binary tree as live-build runs it (in binary/): the list goes, what was in it is said and kept; the
-# checks of inside.sh, run on the same tree: they fail when the hook did not run or the list is still there
-rm -rf /tmp/bin-h; mkdir -p /tmp/bin-h/live && printf "firmware-x\n" > /tmp/bin-h/live/filesystem.packages-remove
-KC=$(grep -E '^\[ (-e \$OTR_DROPPED|! -e binary/live/filesystem.packages-remove)' /src/image/lb/inside.sh)
-kcheck(){ ( cd /tmp/bin-h && OTR_DROPPED=/tmp/bin-h.dropped; eval "$KC" ) >/dev/null 2>&1; }
-rm -f /tmp/bin-h.dropped
-ok "the image: the check of the build fails when the hook did not run (the list is still there)" '[ "$(echo "$KC" | wc -l)" = 2 ] && ! kcheck'
-ok "the image: the installer removes no package from the disk, the hook keeps what it dropped and the build checks it" '( cd /tmp/bin-h && OTR_DROPPED=/tmp/bin-h.dropped sh /src/image/lb/keep-packages.hook.binary ) >/tmp/bin-h.out &&
-  [ ! -e /tmp/bin-h/live/filesystem.packages-remove ] && grep -q firmware-x /tmp/bin-h.out && grep -qx firmware-x /tmp/bin-h.dropped && kcheck &&
-  grep -q "keep-packages.hook.binary config/hooks/normal/" /src/image/lb/inside.sh'
-ok "the image: a list put back after the hook fails the check" 'printf "firmware-y\n" > /tmp/bin-h/live/filesystem.packages-remove; ! kcheck; rm -f /tmp/bin-h/live/filesystem.packages-remove'
+release_keys; pq_keys; PL=/src/image/packages.list
 ok "the image: lspci and lsusb for the hardware test and the diagnostics" 'pkg_list amd64 $PL | grep -qx pciutils && pkg_list arm64 $PL | grep -qx usbutils'
 ok "UPDATE_GITHUB must be owner/repository" '! check x "UPDATE_GITHUB=not a repo"'
 # make-update.sh without -k: the package and LATEST.txt for the manager to sign (vault), never published unsigned

@@ -23,7 +23,7 @@ ok "a broken logo keeps the previous one" 'cmp -s /tmp/prev-logo.png $B/logo.png
 # boot splash: an installed system (grub, theme), update-initramfs and systemd-run as stand-ins
 TH=/usr/share/plymouth/themes/openthinrdp; mkdir -p /boot/grub $TH; touch /etc/default/grub
 cp $OTR/branding/splash.png $TH/logo.png
-sed -e 's/@TOP@/0.106, 0.153, 0.200/' -e 's/@BOTTOM@/0.000, 0.000, 0.000/' /src/image/lb/plymouth/openthinrdp.script > $TH/openthinrdp.script
+sed -e 's/@TOP@/0.106, 0.153, 0.200/' -e 's/@BOTTOM@/0.000, 0.000, 0.000/' /src/image/plymouth/openthinrdp.script > $TH/openthinrdp.script
 printf '#!/bin/bash\necho "$@" > /tmp/systemd-run.args\n' > /usr/local/bin/systemd-run
 printf '#!/bin/bash\necho run >> /tmp/initramfs.runs\n' > /usr/local/bin/update-initramfs; chmod 755 /usr/local/bin/systemd-run /usr/local/bin/update-initramfs
 printf 'BG_TOP=#1b2733\nBG_BOTTOM=#000000\n' >> $OTR_CONF
@@ -390,7 +390,7 @@ ok "kiosk: no update question; the form redrawn when a newer version is said" '!
   ( kload; rm -f /run/openthinrdp-newer; a=$(form_sig); printf "version=0.9.9\nsecurity_missing=no\n" > /run/openthinrdp-newer; b=$(form_sig); rm -f /run/openthinrdp-newer; [ "$a" != "$b" ] && [ -n "$a" ] )'
 
 # --- packages by architecture (lib/common.sh): the package list and the .deb files of an update package
-PL=/src/image/lb/packages.list
+PL=/src/image/packages.list
 ok "package list on amd64: GRUB, shim and the Intel driver, nothing of the Raspberry Pi" 'pkg_list amd64 $PL | grep -qx grub-efi-amd64-signed && pkg_list amd64 $PL | grep -qx shim-signed &&
   pkg_list amd64 $PL | grep -qx intel-media-va-driver && ! pkg_list amd64 $PL | grep -qx raspi-firmware && ! pkg_list amd64 $PL | grep -q "^#"'
 ok "package list on arm64: the Pi firmware and kernel, nothing of the PC" 'pkg_list arm64 $PL | grep -qx raspi-firmware && pkg_list arm64 $PL | grep -qx linux-image-arm64 &&
@@ -402,16 +402,16 @@ PD=/tmp/pd; rm -rf $PD; mkdir -p $PD/debs/amd64 $PD/debs/arm64
 darch 1 all $PD/debs/x_all.deb; darch 1 amd64 $PD/debs/site_amd64.deb; darch 1 amd64 $PD/debs/amd64/f_amd64.deb; darch 1 arm64 $PD/debs/arm64/f_arm64.deb
 ok "debs of an update package on amd64: its own and the ones for all" '[ "$(OTR_ARCH=amd64 pkg_debs $PD | xargs -n1 basename | sort | tr "\n" " ")" = "f_amd64.deb site_amd64.deb x_all.deb " ]'
 ok "debs of an update package on arm64: never an amd64 one" '[ "$(OTR_ARCH=arm64 pkg_debs $PD | xargs -n1 basename | sort | tr "\n" " ")" = "f_arm64.deb x_all.deb " ]'
-ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images and every update, x11-xserver-utils is not in the image" '! grep -qx "x11-xserver-utils" /src/image/lb/packages.list &&
+ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images and every update, x11-xserver-utils is not in the image" '! grep -qx "x11-xserver-utils" /src/image/packages.list /src/image/base.list &&
   grep -q "x11-tools/build-deb.sh" /src/image/build.sh && grep -q "ARCH=arm64 \"\$HERE/x11-tools/build-deb.sh\"" /src/image/build-rpi.sh &&
-  grep -qx "echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot" /src/image/lb/inside.sh && grep -q "out/x11-tools/.*-arm64/\*.deb" /src/image/rpi/customize.sh &&
+  grep -q "out/x11-tools/.*/\*.deb" /src/image/customize.sh &&
   grep -q "for x in \"\${FRDPA\[@\]}\" \"\${X11T\[@\]}\"; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$ORPH\"" /src/management/publish/install.sh &&
   grep -q "^Conflicts: x11-xserver-utils" /src/image/x11-tools/inside-deb.sh'
 # (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 SL=$( . /src/image/common.sh; dpkg_slim zh_CN.UTF-8 )
 ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
   grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" && grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" && grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
-  grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/lb/inside.sh && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/rpi/inside.sh &&
+  grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "dpkg_slim \"\$LOCALE\" >" /src/image/common.sh &&
   [ "$(grep -l "^get()\|^rgb()" -r /src/image)" = /src/image/common.sh ]'
 # (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 rm -rf $PD /tmp/pl

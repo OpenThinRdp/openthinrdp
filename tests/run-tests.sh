@@ -5,7 +5,7 @@
 # (NET_ADMIN: the firewall's rules are loaded into the container's own network, tests/firewall-tests.sh)
 set -u
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq >/dev/null && apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo >/dev/null 2>&1
+apt-get update -qq >/dev/null && apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo fdisk >/dev/null 2>&1
 # software updates are fetched from local files: no test ever talks to GitHub
 export OTR_UPDATE_BASE_URL=file:///tmp/otr-release
 # nor does the check of the security notice: nothing there either
@@ -15,7 +15,7 @@ export OTR_STATS_URL=http://127.0.0.1:9/count
 # (owned by root, as on a device: sudo refuses a sudoers file of another owner)
 cp -a --no-preserve=ownership /src/rootfs/. /
 OTR=/opt/openthinrdp
-# the texts, as the image has them (image/lb/inside.sh)
+# the texts, as the image has them (image/customize.sh)
 mkdir -p $OTR/lang; cp /src/translations/*.txt $OTR/lang/
 chmod 755 $OTR/*.sh
 # the installed version, as a device has it
@@ -77,7 +77,6 @@ t firmware-tests.sh
 # --- the installation from the ISO: partitions, install-finish.sh, the settings of the live stick
 t install-tests.sh
 # the installer's own scripts: which disk, where the boot loader goes
-t installer-tests.sh
 # the scripts of the start of a live stick and of the first start of the Raspberry Pi image
 t bootimage-tests.sh
 # what guards the ISO build and the signature of a release

@@ -126,7 +126,7 @@ ok "sign-in key: the key is made by the TPM, its authorization read on stdin, ne
 ok "sign-in key: find takes the name typed and nothing more (the sudo rule lets any argument follow it)" 'echo 482691735204 | skey find rossi extra >/dev/null 2>&1; [ $? = 2 ]'
 ok "sign-in key: sudo lets the kiosk only ask whose secret it is (signin-key.sh find), nothing else of the script; the kiosk in the tss group" 'may $OTR/signin-key.sh find && may $OTR/signin-key.sh find 1234 &&
   ! may $OTR/signin-key.sh && ! may $OTR/signin-key.sh status && ! may $OTR/signin-key.sh enroll u && ! may $OTR/signin-key.sh install && ! may $OTR/signin-key.sh forget u && ! may $OTR/signin-key.sh lockout && ! may $OTR/signin-key.sh unlock &&
-  { grep -qx "getent group tss >/dev/null && usermod -aG tss kiosk" /src/image/lb/hook.chroot; } && grep -qF "usermod -aG tss \"\$OTR_KIOSK_USER\"" $OTR/boot.sh'
+  { grep -qx "getent group tss >/dev/null && usermod -aG tss kiosk" /src/image/chroot.sh; } && grep -qF "usermod -aG tss \"\$OTR_KIOSK_USER\"" $OTR/boot.sh'
 # (the two last lines: the build of the image and the start of a real system cannot run here)
 ok "sign-in settings: password by default, the Windows password as a way out off; the values (anything but on is off), the minutes, the NetBIOS name and the domain controllers checked; kept for the management folder" '[ "$(cfg SIGNIN)" != x ] &&
   grep -q "^SIGNIN=password$" $OTR_DEFAULTS && grep -q "^SIGNIN_PASSWORD=off$" $OTR_DEFAULTS && grep -q "^SIGNIN_DESKTOP=station$" $OTR_DEFAULTS &&
@@ -233,7 +233,7 @@ ok "sign-in screen: SIGNIN_PASSWORD offers the Windows password for one sign-in 
   grep -qF "3|4|5|6|7|8|9|10|11|143" $KSH && grep -qx "    PWASK=\$((1 - PWASK))" $KSH && grep -qF "ev \"sign-in with a PIN or a badge: the Windows password asked instead" $KSH &&
   grep -A3 "^  U=\${OUT%%|\*}" $KSH | grep -qx "  PWASK=0" && grep -qF "leave(11, " $OTR/screens/login.py && grep -qx "SIGNIN_PASSWORD=off" $OTR/defaults.conf'
 ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qF "\"\$IMG\" bash /inside-krb5.sh" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh &&
-  grep -qx "FREERDP_OPTIONAL=\"openthinrdp-krb5 tpm2-openssl\"" /src/image/common.sh && grep -q "freerdp_copy /out/freerdp" /src/image/lb/inside.sh && grep -qx "tpm2-tools" /src/image/lb/packages.list &&
+  grep -qx "FREERDP_OPTIONAL=\"openthinrdp-krb5 tpm2-openssl\"" /src/image/common.sh && grep -q "freerdp_copy /out/freerdp" /src/image/customize.sh && grep -qx "tpm2-tools" /src/image/packages.list &&
   grep -q "case TPM2_RH_ENDORSEMENT:" /src/image/freerdp/tpm2-openssl-endorsement-parent.patch'
 # (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 ok "OpenSSL for the TPM keeps everything else on the default provider" 'grep -qx "default_properties = ?provider=default" $OTR/lib/openssl-tpm2.cnf &&

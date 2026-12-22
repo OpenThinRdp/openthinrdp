@@ -1,4 +1,4 @@
-# Two scripts that run as root before anything else: the copy of a live stick into memory (image/lb/live-toram.sh, in
+# Two scripts that run as root before anything else: the copy of a live stick into memory (image/live-toram.sh, in
 # the initramfs) and the growth of the Raspberry Pi's root partition at its first start (image/rpi/openthinrdp-growroot).
 # Both run here with stand-ins for the commands that mount and write. Sourced by run-tests.sh (ok).
 BI=$(mktemp -d); mkdir -p $BI/lb $BI/medium/live $BI/bin
@@ -9,7 +9,7 @@ cat > $BI/toram.sh <<'S'
 mount(){ echo "mount $*" >> "$CALLS"; return ${MOUNTRC:-0}; }
 umount(){ echo "umount $*" >> "$CALLS"; }
 cp(){ echo "cp $*" >> "$CALLS"; [ -n "${CPFAIL:-}" ] && return 1; command cp "$@"; }
-. /src/image/lb/live-toram.sh
+. /src/image/live-toram.sh
 livefs_root=before
 Verify_checksums "$MEDIUM"; rc=$?
 echo "rc=$rc root=$livefs_root"
@@ -32,7 +32,7 @@ MOUNTRC=1; export MOUNTRC; toram 8000000; unset MOUNTRC
 ok "toram: no memory file system: the stick is read, nothing copied" '[ "$TR" = "rc=0 root=before" ] && ! grep -q "^cp" $BI/calls'
 CKRC=3; export CKRC; toram 8000000; unset CKRC
 ok "toram: live-boot'\''s check failing is passed on, nothing copied" '[ "$TR" = "rc=3 root=before" ] && ! grep -q "^mount" $BI/calls'
-rm $BI/lb/0030-verify-checksums; printf 'mount(){ :; }\n. /src/image/lb/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' > $BI/nofn.sh
+rm $BI/lb/0030-verify-checksums; printf 'mount(){ :; }\n. /src/image/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' > $BI/nofn.sh
 ok "toram: a live-boot without that step: left alone and said, nothing defined in its place" '[ "$(OTR_LIVE_BOOT=$BI/lb sh $BI/nofn.sh 2>$BI/err)" = end ] && grep -q "Verify_checksums not found" $BI/err'
 
 # --- openthinrdp-growroot: the root on mmcblk0p2, the card larger

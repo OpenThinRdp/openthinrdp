@@ -123,7 +123,7 @@ ok "units: OpenThinRDP's services and the kiosk's screen on, no login on tty1, n
   grep -q "^enable .*openthinrdp-session.service" $L && grep -q "^enable .*openthinrdp-firmware.timer" $L && grep -qx "disable getty@tty1.service" $L &&
   grep -q "^mask sleep.target .*e2scrub_all.timer" $L && grep -qx "unmask apt-daily.timer apt-daily-upgrade.timer" $L'
 ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
-ok "units: the image and an update set the same list" 'grep -qxF ". \$OTR/lib/units.sh; units_set" /src/image/lb/hook.chroot && grep -q "^\. \$OTR/lib/units.sh; units_set " /src/management/publish/install.sh'
+ok "units: the image and an update set the same list" 'grep -qxF ". \$OTR/lib/units.sh; units_set" /src/image/chroot.sh && grep -q "^\. \$OTR/lib/units.sh; units_set " /src/management/publish/install.sh'
 # (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 rm -rf /tmp/fakesc
 # otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
@@ -339,9 +339,9 @@ ok "wifi-broadcom.sh: the card given to wl remembered, a start on a kernel witho
   grep -q "^\[ \${#cards\[@\]} -gt 0 \] || { rm -f \"\$WL_CARD\"; exit 0; }" $OTR/wifi-broadcom.sh &&
   [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ] &&
   ! grep -q SecureBoot- $OTR/wifi-broadcom.sh'
-ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again; built again for each kernel of the security updates" 'grep -qx "bash \$OTR/wl-build.sh \"\$K\".*" /src/image/lb/hook.chroot &&
+ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again; built again for each kernel of the security updates" 'grep -qx "bash \$OTR/wl-build.sh \"\$K\".*" /src/image/chroot.sh &&
   grep -q "apt_install \"linux-headers-\$k\" broadcom-sta-dkms" $OTR/wl-build.sh && grep -qF "apt_purge_only \"\" \$(comm -13 <(echo \"\$before\") <(dpkg-query" $OTR/wl-build.sh &&
-  grep -q "firmware-ti-connectivity" /src/image/lb/hook.chroot &&
+  grep -q "firmware-ti-connectivity" /src/image/chroot.sh &&
   grep -qx "ExecStopPost=-/opt/openthinrdp/wl-build.sh new" /src/rootfs/etc/systemd/system/apt-daily-upgrade.service.d/openthinrdp.conf &&
   grep -q "^\$OTR/wl-build.sh new" /src/management/publish/install.sh && [ "$($OTR/wl-build.sh; echo $?)" != 0 ]'
 # (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)

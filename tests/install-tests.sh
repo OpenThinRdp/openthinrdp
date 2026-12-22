@@ -1,20 +1,11 @@
-# The installation from the ISO: the partitions of the preseed, the end of the installation (install-finish.sh)
+# The end of an installation from the ISO (install-finish.sh; the installer before it: tests/python/test_install.py)
 # and the settings of the live stick brought onto the disk (persist.sh import). Sourced by run-tests.sh (ok, $OTR).
 IT=$(mktemp -d); chmod 755 $IT; mkdir -p $IT/repo $IT/build
-# the preseed (the scripts it runs from the medium: installer-tests.sh runs them)
-PS=/src/image/lb/preseed.cfg.in
-PL=/src/image/lb/packages.list
-# --- the preseed
-ok "preseed: the early and the late command are the scripts on the medium; no swap partition, no question for it, one recipe" 'grep -qx "d-i partman/early_command string sh /cdrom/install/install-early.sh" $PS && grep -qx "d-i preseed/late_command string sh /cdrom/install/install-late.sh" $PS &&
-  grep -qx "d-i partman-basicfilesystems/no_swap boolean false" $PS && ! grep -q "choose_recipe" $PS'
-ok "preseed: no firmware copied by the installer, no password hash in the file, every line with its owner" 'grep -qx "d-i hw-detect/firmware-lookup string never" $PS &&
-  grep -qx "d-i passwd/user-password-crypted password !" $PS && ! grep -q "@ADMIN_HASH@\|ADMIN_HASH" $PS /src/image/lb/inside.sh && ! grep -qE "^[a-z-]+/[a-z]" $PS'
-# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
+PL=/src/image/packages.list
 ok "install-finish.sh is executable in the image" '[ -x /src/rootfs/opt/openthinrdp/install-finish.sh ]'
 ok "image: zstd for the initramfs and zram instead of a swap partition, on every architecture; xinit no more" 'pkg_list amd64 $PL | grep -qx zstd && pkg_list arm64 $PL | grep -qx zstd &&
   pkg_list amd64 $PL | grep -qx systemd-zram-generator && ! pkg_list amd64 $PL | grep -qx xinit && pkg_list amd64 $PL | grep -qx xauth &&
   grep -qx "zram-size = min(ram / 2, 4096)" /src/rootfs/etc/systemd/zram-generator.conf && grep -qx "compression-algorithm = zstd" /src/rootfs/etc/systemd/zram-generator.conf'
-# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 
 # --- install-finish.sh: real packages (built here), the files of the system elsewhere
 itpkg(){ # NAME [DEPENDS]
@@ -25,28 +16,26 @@ itpkg(){ # NAME [DEPENDS]
 itpkg live-boot; itpkg live-config; itpkg live-config-systemd live-config; itpkg intel-microcode; itpkg amd64-microcode
 itpkg otr-needs-live-config live-config
 fi_env(){ printf 'MODULES=dep\nupdate_initramfs=yes\n' > $IT/ir.conf
-  printf '%s\n' 'UUID=1 / ext4 errors=remount-ro 0 1' '/dev/sr0        /media/cdrom0   udf,iso9660 user,noauto     0       0' '/dev/sdb1 /mnt/data ext4 defaults 0 2' > $IT/fstab
-  printf 'processor : 0\nvendor_id : GenuineIntel\n' > $IT/cpuinfo; echo "BOOT_IMAGE=/vmlinuz root=UUID=1 otr.dualboot=1" > $IT/cmdline
+  printf 'processor : 0\nvendor_id : GenuineIntel\n' > $IT/cpuinfo
   printf '%s\n' 'GRUB_DEFAULT=0' 'GRUB_TIMEOUT=5' 'GRUB_DISTRIBUTOR=Debian' 'GRUB_CMDLINE_LINUX_DEFAULT="quiet"' '#GRUB_DISABLE_OS_PROBER=false' > $IT/grub
   mkdir -p $IT/grubdir $IT/bin; printf '#!/bin/sh\necho ran >> %s/update-grub.ran\n' $IT > $IT/bin/update-grub; chmod +x $IT/bin/update-grub; rm -f $IT/update-grub.ran
   rm -f $OTR_LIB/.dualboot $OTR_LIB/.grub-silent $OTR_LIB/.grub-dualboot; : > $OTR_EVENTS; }
-firun(){ PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir FI_IRCONF=$IT/ir.conf FI_FSTAB=$IT/fstab FI_CPUINFO=$IT/cpuinfo FI_CMDLINE=$IT/cmdline FI_NO_INITRAMFS=1 $OTR/install-finish.sh "" "" >/dev/null 2>&1; }
+firun(){ PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir FI_IRCONF=$IT/ir.conf FI_CPUINFO=$IT/cpuinfo FI_NO_INITRAMFS=1 $OTR/install-finish.sh "" "" >/dev/null 2>&1; }
 dpkg -i $IT/repo/live-boot_1_all.deb $IT/repo/live-config_1_all.deb $IT/repo/live-config-systemd_1_all.deb $IT/repo/intel-microcode_1_all.deb $IT/repo/amd64-microcode_1_all.deb >/dev/null 2>&1
 for p in live-boot live-config live-config-systemd intel-microcode amd64-microcode; do dpkg -s $p >/dev/null 2>&1 || echo "ERROR: $p was not installed before install-finish.sh" >&2; done   # the removals below start from them
-fi_env; firun
+fi_env; mkdir -p $OTR_LIB; : > $OTR_LIB/.dualboot; firun     # alongside Windows: the installer's mark
 ok "install-finish: the live packages gone all at once, the microcode of the other maker (Intel CPU: the AMD one) gone, its own kept" '! dpkg -s live-boot >/dev/null 2>&1 &&
   ! dpkg -s live-config >/dev/null 2>&1 && ! dpkg -s live-config-systemd >/dev/null 2>&1 && ! dpkg -s amd64-microcode >/dev/null 2>&1 && dpkg -s intel-microcode >/dev/null 2>&1'
-ok "install-finish: the CD line of the installer out of fstab, the rest as it was; the initramfs setting back; the dual boot mark; said" '! grep -q "^/dev/sr0" $IT/fstab &&
-  grep -q "^UUID=1 / ext4" $IT/fstab && grep -q "^/dev/sdb1 /mnt/data" $IT/fstab && grep -qx "update_initramfs=yes" $IT/ir.conf && grep -qx "MODULES=dep" $IT/ir.conf && [ -f $OTR_LIB/.dualboot ] &&
+ok "install-finish: the initramfs setting back, said" 'grep -qx "update_initramfs=yes" $IT/ir.conf && grep -qx "MODULES=dep" $IT/ir.conf &&
   grep -q "installation: finished in" $OTR_EVENTS'
 ok "install-finish: the boot menu set at the installation (the first start silent too); alongside Windows the menu with Windows, one update-grub" 'grep -qx "GRUB_TIMEOUT=5" $IT/grub &&
   grep -qx "GRUB_TIMEOUT_STYLE=menu" $IT/grub && grep -qx "GRUB_DISTRIBUTOR=OpenThinRDP" $IT/grub && grep -qx "GRUB_DISABLE_OS_PROBER=false" $IT/grub &&
   grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=.quiet splash " $IT/grub && [ -f $OTR_LIB/.grub-silent ] && [ -f $OTR_LIB/.grub-dualboot ] && [ $(wc -l < $IT/update-grub.ran) = 1 ]'
 # a package of the system needs a live one: nothing removed (apt would take it along), said
 dpkg -i $IT/repo/live-config_1_all.deb $IT/repo/otr-needs-live-config_1_all.deb >/dev/null 2>&1
-fi_env; printf 'vendor_id : AuthenticAMD\n' > $IT/cpuinfo; echo "BOOT_IMAGE=/vmlinuz" > $IT/cmdline; firun
-ok "install-finish: never what apt would take along (a package needing a live one), said; AMD CPU: the Intel microcode goes; no dual boot mark" 'dpkg -s live-config >/dev/null 2>&1 &&
-  dpkg -s otr-needs-live-config >/dev/null 2>&1 && grep -q "not removed, apt would take otr-needs-live-config" $OTR_EVENTS && ! dpkg -s intel-microcode >/dev/null 2>&1 && [ ! -f $OTR_LIB/.dualboot ]'
+fi_env; printf 'vendor_id : AuthenticAMD\n' > $IT/cpuinfo; firun
+ok "install-finish: never what apt would take along (a package needing a live one), said; AMD CPU: the Intel microcode goes" 'dpkg -s live-config >/dev/null 2>&1 &&
+  dpkg -s otr-needs-live-config >/dev/null 2>&1 && grep -q "not removed, apt would take otr-needs-live-config" $OTR_EVENTS && ! dpkg -s intel-microcode >/dev/null 2>&1'
 ok "install-finish: without Windows the boot menu hidden, no time to wait; boot.sh then has nothing left to do" 'grep -qx "GRUB_TIMEOUT=0" $IT/grub && grep -qx "GRUB_TIMEOUT_STYLE=hidden" $IT/grub &&
   ! grep -q "^GRUB_DISABLE_OS_PROBER=false" $IT/grub && [ ! -f $OTR_LIB/.grub-dualboot ] && ( . $OTR/lib/common.sh; PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir grub_setup ) &&
   [ $(wc -l < $IT/update-grub.ran) = 1 ] && grep -q "^  grub_setup$" $OTR/boot.sh && ! grep -q "GRUB_TIMEOUT" $OTR/boot.sh'
@@ -56,7 +45,7 @@ itpkg live-tools; printf '#!/bin/sh\nsed -n "s/^update_initramfs=//p" %s/ir.conf
 chmod 755 $IT/build/live-tools/DEBIAN/postrm; dpkg-deb -b -Zgzip $IT/build/live-tools $IT/repo/live-tools_1_all.deb >/dev/null; dpkg -i $IT/repo/live-tools_1_all.deb >/dev/null 2>&1
 printf '#!/bin/sh\necho "$* ir=$(sed -n "s/^update_initramfs=//p" %s/ir.conf)" >> %s/ir.calls\n' $IT $IT > $IT/bin/update-initramfs; chmod +x $IT/bin/update-initramfs
 fi_env; rm -f $IT/ir.during $IT/ir.calls
-PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir FI_IRCONF=$IT/ir.conf FI_FSTAB=$IT/fstab FI_CPUINFO=$IT/cpuinfo FI_CMDLINE=$IT/cmdline $OTR/install-finish.sh "" "" >/dev/null 2>&1
+PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir FI_IRCONF=$IT/ir.conf FI_CPUINFO=$IT/cpuinfo $OTR/install-finish.sh "" "" >/dev/null 2>&1
 ok "install-finish: the initramfs held while the packages go (update_initramfs=no), made once at the end with the setting back" '! dpkg -s live-tools >/dev/null 2>&1 &&
   [ "$(sort -u $IT/ir.during)" = no ] && [ "$(cat $IT/ir.calls)" = "-u -k all ir=yes" ] && grep -qx "update_initramfs=yes" $IT/ir.conf'
 rm -f $IT/bin/update-initramfs
@@ -127,7 +116,7 @@ PATH=$SD/bin:$PATH bash $SD/persist-copy.sh seed >/dev/null 2>&1
 ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test, the plain secrets left out" '[ -f $SD/mnt/rw/etc/openthinrdp/openthinrdp.conf ] && [ "$(cat $SD/mnt/rw/var/lib/bluetooth/pairing)" = pair ] &&
   [ "$(cat $SD/mnt/rw/var/log/openthinrdp/selftest.md)" = done ] && [ ! -e $SD/mnt/rw/etc/openthinrdp/smb.cred ] && [ "$(stat -c %a $SD/mnt/rw)" = 700 ]'
 rm -rf $SD /run/openthinrdp-persist.part /var/lib/bluetooth/pairing /var/log/openthinrdp/selftest.md
-ok "the kiosk account exists in the image" 'grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
+ok "the kiosk account exists in the image" 'grep -q "useradd -m -s /bin/bash kiosk" /src/image/chroot.sh'
 # (the build of the image cannot run here)
 # the hardware test of the first start asks for the state while the boot still makes it: the answer waits for it
 PB=$(mktemp -d); printf '#!/bin/sh\n[ -f /run/openthinrdp-persist ] && echo active || echo activating\n' > $PB/systemctl; chmod +x $PB/systemctl

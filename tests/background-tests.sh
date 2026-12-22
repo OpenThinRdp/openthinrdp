@@ -35,7 +35,7 @@ ok "background: OTR_BG_WAIT waits for X that long, then gives up (exit 1)" '[ $r
 DISPLAY=:38 python3 $OTR/background.py '#000000' '#000000' 2>/dev/null; r=$?
 ok "background: no X, nothing drawn, exit 1" '[ $r = 1 ]'
 ok "background: the kiosk draws it with background.py; hsetroot gone from the image and taken off the devices" 'grep -qF "python3 \"\$OTR/background.py\" \"\$top\" \"\$bot\" \"\$s\"" $OTR/lib/kiosk-x.sh &&
-  ! grep -rq hsetroot $OTR/lib $OTR/*.sh /src/image/lb/packages.list && grep -q "^DROPPED=.*hsetroot" /src/management/publish/install.sh &&
+  ! grep -rq hsetroot $OTR/lib $OTR/*.sh /src/image/packages.list && grep -q "^DROPPED=.*hsetroot" /src/management/publish/install.sh &&
   grep -q "^r=\$(apt_drop \$DROPPED)" /src/management/publish/install.sh'
 # the eye in the password field of the sign-in screen: the screen starts on X without an error, the eye is drawn
 # by ui.py itself (no icon of the theme: those are SVG, and the image has no SVG loader for GTK, so the eye of the theme

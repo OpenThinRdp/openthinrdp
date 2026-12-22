@@ -105,7 +105,7 @@ ok "apt_need_kb: nothing installed by measuring" '! dpkg -s firmware-ccc >/dev/n
 ok "firmware: its timer enabled by the image and by an update" 'grep -q "openthinrdp-firmware.timer" $OTR/lib/units.sh && grep -q "^OnBootSec=5min" /src/rootfs/etc/systemd/system/openthinrdp-firmware.timer'
 # (read, not run: no systemd as the first process in the container)
 
-# --- the end of the installation (preseed late_command): the disk got filesystem.squashfs only, so dpkg has every
+# --- the end of the installation (install-finish.sh): the disk got filesystem.squashfs only, so dpkg has every
 # firmware package and the disk none of their files; firmware.sh install takes from firmware.squashfs (here a folder)
 # what the hardware present uses. The devices from a fake /sys, resolved by the kernel of the installed system
 dpkg -i $FWT/repo/*.deb >/dev/null 2>&1
@@ -136,10 +136,6 @@ ok "install: hardware not told, every firmware copied, nothing removed" '[ -f /u
   dpkg -s firmware-ddd firmware-sof-signed >/dev/null 2>&1 && grep -q "the hardware could not be told at the installation" $OTR_EVENTS'
 ok "install: without the firmware squashfs it says so and stops" '! fw install $FWT/nothing-here >/dev/null 2>&1'
 [ -n "${FWKV:-}" ] && rm -rf /lib/modules/6.12.0-otrtest
-ok "the ISO: the firmware in a squashfs of its own, the installer copies the rest; the end of the installation takes what the hardware uses" 'grep -q "^bash \$B/image/lb/live-build.sh$" /src/image/lb/inside.sh &&
-  grep -q "^lb chroot$" /src/image/lb/inside.sh &&grep -q "config/rootfs/excludes" /src/image/lb/inside.sh && grep -q "live/firmware.squashfs" /src/image/lb/inside.sh &&
-  grep -q "firmware.sh\" install \"\$FW\"" /src/rootfs/opt/openthinrdp/install-finish.sh && ! grep -q "^lb build$" /src/image/lb/inside.sh'
-# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 
 # the parts installed at their first use (need.sh) measured as every install: a part that does not fit is not
 # installed, and the events say why; one that fits is. A package "openvpn" of the local archive stands for Debian's

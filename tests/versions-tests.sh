@@ -120,7 +120,7 @@ ok "kiosk: the bytes in of the adapters without lo, read by the shell" '( kload;
 # --- parts installed only where they are used
 ok "browser: only with a web button or a kiosk page in the settings" '! web_used && printf "WEB_BUTTON=browser\nWEB_URL=https://example.com\n" > "$T" && $OTR/save-config.sh "$T" >/dev/null 2>&1 &&
   web_used; r=$?; printf "WEB_BUTTON=none\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1; [ $r = 0 ] && ! web_used'
-ok "need.sh: only the parts it knows, none of them in the package list of the image" '$OTR/need.sh foo 2>/dev/null; [ $? = 2 ] && ! grep -qx -E "pcscd|bluez|openvpn|wireguard-tools|chromium" /src/image/lb/packages.list'
+ok "need.sh: only the parts it knows, none of them in the package list of the image" '$OTR/need.sh foo 2>/dev/null; [ $? = 2 ] && ! grep -qx -E "pcscd|bluez|openvpn|wireguard-tools|chromium" /src/image/packages.list'
 # --- the cable in and no address yet: the sign-in waits, it does not say to check the cable
 NS=/tmp/netsys; rm -rf $NS; mkdir -p $NS/lo $NS/enp1s0 $NS/wlan0; WIFIV=off
 ns(){ ( . $OTR/lib/netif.sh; NETSYS=$NS; cfg(){ [ "$1" = WIFI ] && echo "$WIFIV"; }; net_state ); }
@@ -219,8 +219,8 @@ ok "logo: dark colours (the default, #1b2533 to black) = transparent picture, li
   [ "$(otr_image_splash "" "")" = $D/branding/splash.png ] && bg_light "#ffffff" "#808080" && ! bg_light "#336699" "#000000" &&
   rm $D/branding/splash-card.png && [ "$(otr_image_splash "#ffffff" "#ffffff")" = $D/branding/splash.png ]; r=$?; rm -rf $D; exit $r )'
 ok "logo: the boot splash, the ISO menu and the update follow the same choice; the card never next to a site picture" 'grep -q "IMG_SPLASH=\$(otr_image_splash \"\$(img_cfg BG_TOP)\" \"\$(img_cfg BG_BOTTOM)\")" $OTR/branding.sh &&
-  grep -q "\[ -f \$S/splash.png \] || cp \$B/image/branding/splash-card.png" /src/image/lb/inside.sh &&
-  grep -q "otr_image_splash \"\$(get BG_TOP)\" \"\$(get BG_BOTTOM)\"" /src/image/lb/inside.sh /src/image/rpi/customize.sh &&
+  grep -q "\[ -f \$S/splash.png \] || cp \$B/image/branding/splash-card.png" /src/image/customize.sh &&
+  grep -q "otr_image_splash \"\$(get BG_TOP)\" \"\$(get BG_BOTTOM)\"" /src/image/iso/inside.sh /src/image/customize.sh &&
   grep -q "if cmp -s project-branding/splash.png \$OTR/branding/splash.png; then must install -m644 project-branding/splash-card.png" /src/management/publish/install.sh &&
   grep -q "image/branding/splash-card.png \"\$STAGE/project-branding/\"" /src/management/publish/make-update.sh'
 ok "screens: on light background colours dark text and icons, by the same rule as the logo; white icon on the red network pill" 'python3 - <<"PY"
@@ -389,7 +389,7 @@ ok "remote screen: a blue frame on every screen while it is on, clicks going thr
 id kiosk >/dev/null 2>&1 || useradd -M kiosk
 mkdir -p /home/kiosk; chown kiosk: /home/kiosk
 ok "fix-owners: gone (its work was done by 0.4.3), taken off the devices by the update; the image build still refuses files of a user account" '[ ! -e $OTR/fix-owners.sh ] &&
-  grep -q "^rm -f \$OTR/fix-owners.sh " /src/management/publish/install.sh && grep -q "files of the image owned by a user account" /src/image/lb/inside.sh'
+  grep -q "^rm -f \$OTR/fix-owners.sh " /src/management/publish/install.sh && grep -q "files of the image owned by a user account" /src/image/iso/inside.sh'
 # USB_MODE=list: usb_opt with the devices of the machine replaced
 (
   kload
