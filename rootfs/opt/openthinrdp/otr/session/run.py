@@ -7,10 +7,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .. import conf, connect, redirect
+from .. import client, conf, connect, redirect
 from ..events import event
 from ..freerdp import Client, Desk, Who, arguments, card_environment
 from ..settings import central, values
+from ..tasks import first
 from . import after, tell, watch
 from .after import Attempt, Hand, Next, Outcome, Step
 from .person import Button, Person
@@ -331,7 +332,7 @@ class _Tries:
                         await self._start(freerdp, settings, broker)
                         await watch.to_window(freerdp, busy, self.desk, limit)
 
-                    return await watch.first(watch.button(busy), opening())
+                    return await first(watch.button(busy), opening())
             except TimeoutError:
                 event(f"connection of {self.who.user}: no desktop after {watch.NO_DESKTOP} s, stopped")
                 return Hand.TIMEOUT
@@ -346,7 +347,7 @@ class _Tries:
             event(f"screen: {desk.monitors} monitors show the same picture (X started them as a clone): the session on one screen")
         event(f"sound: {await redirect.sound()}")
         if devices.held:        # a device that hangs while Windows starts it must not hold up the display (usb-hold.sh)
-            await watch.as_root("usb.hold", ids=list(devices.held))
+            await client.request("usb.hold", ids=list(devices.held))
         (run / "kiosk.user").write_text(f"{who.user}\n")      # who the session is for: the report, the power off hours, the jobs
         environment = card_environment(run) if who.kind == "cert" else {}
         await freerdp.start(arguments(settings, who, self.server, desk, devices), environment)
@@ -363,7 +364,8 @@ class _Tries:
 
     async def _session(self, freerdp: Client, settings: conf.Layers, broker: str) -> Hand | None:
         """The window is on the screen: an open session from now on, whatever happens next."""
-        (self.desk.run / "badge.tap").unlink(missing_ok=True)       # a badge read while it connected does not end it
+        while not self.desk.badges.empty():                          # a badge read while it connected does not end it
+            self.desk.badges.get_nowait()
         event(f"session of {self.who.user} opened (broker {broker})")
         if self.kept.helped:
             event(f"connected after the connection help ({self.kept.helped})")
@@ -399,11 +401,11 @@ class _Tries:
     async def _remember(self, settings: conf.Layers, address: str) -> None:
         """The desktop opened: the password kept (remember.sh decides), and in a workgroup the MAC of the PC learnt for Wake-on-LAN."""
         if settings.get("REMEMBER_PASSWORD") == "on":
-            await watch.as_root("password.keep", user=self.who.user, password=self.who.secret)
+            await client.request("password.keep", user=self.who.user, password=self.who.secret)
         if central.setup_kind(settings) != "workgroup" or (not self.who.host and settings.get("WAKE_MAC")):
             return
         if mac := await connect.learnable_mac(address):
-            await watch.as_root("wake.learn", host=self.who.host or settings.get("BROKER"), mac=mac)
+            await client.request("wake.learn", host=self.who.host or settings.get("BROKER"), mac=mac)
 
     async def unavailable(self) -> Result | None:
         """No desktop after the attempts: said. None = try again."""

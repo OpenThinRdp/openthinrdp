@@ -38,7 +38,7 @@ class Desk:
     apart: bool = True                          # each monitor shows its own picture (else X started them as a clone)
     h264: bool = False                          # the video engine of the processor encodes H.264 (video_engine)
     tcp_only: bool = False                      # UDP broke down since the device started
-    badges: asyncio.Queue[str] = field(default_factory=asyncio.Queue)
+    badges: asyncio.Queue[str] = field(default_factory=asyncio.Queue)          # badges read while it runs
     window: Callable[[], AbstractContextManager[None]] = nullcontext      # what the kiosk does beside the open session
 
 
