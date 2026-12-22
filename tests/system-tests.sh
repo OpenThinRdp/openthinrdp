@@ -296,7 +296,7 @@ printf '%s\n' '{"name": "v9", "assets": [ {"url": "u", "name": "a.tar.gz", "uplo
   ' {"name": "e.txt", "uploader": {"login": "x"}}, {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' > /tmp/crs.json
 ok "release: check-release.sh is valid bash and reads the sha256 of each file of a release, none when GitHub gives none" \
   'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ] && [ -z "$(digest /tmp/crs.json e.txt)" ]'
-ok "release: check-release.sh checks ML-DSA with the pq_verify of the devices, against the project key: a good signature passes, another key's and a changed file fail" '( C=$(mktemp -d); trap "rm -rf $C" EXIT; mkdir $C/keys; OTR=/src/rootfs/opt/openthinrdp; OTR_ETC=/nonexistent; . $OTR/lib/signatures.sh
+ok "release: check-release.sh checks ML-DSA against the project key: a good signature passes, another key's and a changed file fail" '( C=$(mktemp -d); trap "rm -rf $C" EXIT; mkdir $C/keys; 
   eval "$(grep "^pq_ok()" $CRS)"; KEYS=$C/keys
   for n in project stranger; do openssl genpkey -algorithm ML-DSA-65 -out $C/$n.key 2>/dev/null && openssl pkey -in $C/$n.key -pubout -out $C/$n.pem 2>/dev/null || exit 1; done
   cp $C/project.pem $KEYS/openthinrdp-release-mldsa.pem; echo "version=9.9.9" > $C/L; cp $C/L $C/L2

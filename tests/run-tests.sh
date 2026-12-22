@@ -7,9 +7,7 @@ set -u
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null && apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo >/dev/null 2>&1
 # software updates are fetched from local files: no test ever talks to GitHub
-export OTR_UPDATE_BASE_URL=file:///tmp/otr-release
 # nor does the check of the security notice: nothing there either
-export OTR_UPDATE_NOTICE_URL=file:///tmp/otr-notice-none
 # and no test sends anonymous counts (report.sh starts stats.sh): to a closed local port
 export OTR_STATS_URL=http://127.0.0.1:9/count
 # (owned by root, as on a device: sudo refuses a sudoers file of another owner)

@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterator
 from functools import cached_property
 from pathlib import Path
 
-from .. import conf, events, files, hardware, paths, shell
+from .. import conf, events, files, hardware, paths, shell, signed
 from ..settings import central
 
 LIBRARIES = "common secrets eap"
@@ -16,9 +16,7 @@ LIBRARIES = "common secrets eap"
 FACTS = {
     "session": 'u=$(otr_session) && printf "1%s" "$u"',
     "vm": "kread kiosk.vm 80 | head -1", "quality": "kread kiosk.quality 256 | head -1", "kbd_x": "kread kiosk.kbd 64 | head -1",
-    "keyboard": "otr_keyboard", "site_key": 'key_fingerprint "$OTR_ETC/update-key.asc" 2>/dev/null',
-    "site_pq": 'pq_fingerprint "$OTR_PQ_SITE" 2>/dev/null', "project_pq": 'pq_fingerprint "$OTR_PQ_PROJECT" 2>/dev/null',
-    "pq_required": "pq_required", "secrets": "secret_mode", "credentials": "secret_path smb.cred",
+    "keyboard": "otr_keyboard", "secrets": "secret_mode", "credentials": "secret_path smb.cred",
     "folder_login": 'cat "$(secret_path smb.cred)" 2>/dev/null',
     "pin": "otr_pin_isset && echo set", "wifi_known": "wifi_known_names",
     "eap": 'case $(cfg WIFI_SECURITY) in peap|tls) eap_warning ;; esac',
@@ -289,8 +287,9 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("SOFTWARE", lambda _d: (files.read(paths.HOME / "VERSION") or "").rstrip("\n")),
     ("UPDATE_VERSION", state_file("update-version", "none")), ("CENTRAL_CONFIG", state_file("central-status", "never read")),
     ("LOCAL_PENDING", pending), ("UPDATE_FROM", setting("UPDATE_FROM")), ("UPDATE_KEY", setting("UPDATE_KEY")),
-    ("UPDATE_TO", setting("UPDATE_TO")), ("SITE_KEY", fact("site_key", "none")), ("SITE_KEY_PQ", fact("site_pq", "none")),
-    ("PROJECT_KEY_PQ", fact("project_pq", "none")), ("PQ_REQUIRED", fact("pq_required")),
+    ("UPDATE_TO", setting("UPDATE_TO")), ("SITE_KEY", lambda _d: signed.site().fingerprints[0] or "none"),
+    ("SITE_KEY_PQ", lambda _d: signed.site().fingerprints[1] or "none"),
+    ("PROJECT_KEY_PQ", lambda _d: signed.project().fingerprints[1] or "none"), ("PQ_REQUIRED", lambda _d: " ".join(signed.required())),
     ("VPN", program("vpn.sh", "status")),
     ("VPN_PUBLIC_KEY", lambda d: program("vpn.sh", "pubkey")(d) if d.settings.get("VPN") == "wireguard" else None),
     ("DOT1X", program("dot1x.sh", "status")), ("MGMT_ACCOUNT", account), ("GROUP", state_file("central-group-name")),

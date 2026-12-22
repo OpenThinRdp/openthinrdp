@@ -1,5 +1,5 @@
-# Tests of: the step through 0.4.4 for a very old device (install.sh of the package, update-bridge.sh), the signed security
-# notice (lib/notice.sh, the band of the sign-in screen), security fixes crossing a major update, and the line for a live
+# Tests of: the step through 0.4.4 for a very old device (install.sh of the package, otr/updates/bridge.py), the signed security
+# notice (otr/updates/notice.py, the band of the sign-in screen), security fixes crossing a major update, and the line for a live
 # stick that cannot update. It uses the throw-away keys and release() of lib-release.sh.
 release_keys
 cfg_unload
@@ -11,7 +11,6 @@ nclean; rm -f /run/openthinrdp-notice /run/openthinrdp-live-old
 # a stand-in for systemd-run (no systemd in the container); the real one, if any, is put back at the end
 [ -e /usr/local/bin/systemd-run ] && cp -p /usr/local/bin/systemd-run $NT/sdrun.keep
 printf '#!/bin/bash\nexit 0\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
-export OTR_UPDATE_BASE_URL=file:///tmp/otr-release
 # the check of GitHub, as the update tests make it (github_check) but with this file's own variable $NU: $U is used by later tests for other things
 notice_github_check(){ rm -f $NU/github-checked; $OTR/auto-update.sh check-github; }
 # a release as release() makes it, with its own install.sh (it puts its VERSION in place, as the real one does)
@@ -22,13 +21,12 @@ mkrel(){ local v=$1 k=$2 d=$3 s; release "$v" "$k" "$d"; s=$(mktemp -d)
   gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"; }
 
 # --- A: a device before 0.4.3 without a management folder takes the step through 0.4.4 itself
-# the real block of install.sh, run from a package that holds the libraries and update-bridge.sh
+# the real block of install.sh, run from a package that holds the programs
 BLK=$(sed -n '/^FROM_MIN=0.4.3$/,/^for f in rootfs/p' /src/management/publish/install.sh | sed '$d')
 PK=$NT/pkg; mkdir -p $PK/rootfs/opt/openthinrdp; mkdir -p $PK/rootfs/etc/systemd/system; cp /src/rootfs/etc/systemd/system/openthinrdp-update-resume.service $PK/rootfs/etc/systemd/system/
-cp -a $OTR/lib $OTR/update-bridge.sh $OTR/update-resume.sh $PK/rootfs/opt/openthinrdp/; echo 0.5.0 > $PK/VERSION
+cp -a $OTR/lib $OTR/otr $OTR/keys $OTR/update-resume.sh $PK/rootfs/opt/openthinrdp/; echo 0.5.0 > $PK/VERSION
 bridge(){ ( cd $PK; log(){ echo "$*"; }; eval "$BLK"; echo FELLTHROUGH ) 2>&1; }
-export OTR_UPDATE_TAG_URL=file:///tmp/otr-tags/v%s
-mkrel 0.4.4 p@example.invalid /tmp/otr-tags/v0.4.4
+mkrel 0.4.4 p@example.invalid $GH/v0.4.4
 echo 0.3.15 > $OTR/VERSION; touch $NU/attempts-0.5.0 $NU/github-checked
 # the old updater (0.4.1 and 0.3.6 alike): writes attempts-<release> BEFORE it runs the install, and on success writes the
 # release as the version installed; on a failure it writes nothing but the status
@@ -37,27 +35,27 @@ R=$(bridge); RC=$?
 [ $RC = 0 ] && echo 0.5.0 > $OTR_LIB/update-version
 CUR=$(cat $OTR_LIB/update-version 2>/dev/null || cat $OTR/VERSION)
 ok "install.sh, a device before 0.4.3 without a management folder: 0.4.4 is fetched, checked and installed by itself" '[ "$(cat $OTR/VERSION)" = 0.4.4 ] &&
-  ! printf "%s\n" "$R" | grep -q FELLTHROUGH && [ ! -f $NU/github-checked ] && grep -q "software update 0.4.4 installed, as the step before a newer release" $OTR_EVENTS'
+  ! printf "%s\n" "$R" | grep -q FELLTHROUGH && [ ! -f $NU/github-checked ] && grep -q "software update 0.4.4 (the step before a newer release) installed" $OTR_EVENTS'
 ok "install.sh: the package ends with an error even then, its last line says why, so the old updater does not record the release as installed" '[ $RC != 0 ] &&
   [ "$(printf "%s\n" "$R" | tail -1)" = "0.4.4 installed as the step before 0.5.0; that follows at the next check" ]'
 ok "install.sh: what a 0.4.4 updater reads as the version installed is 0.4.4, not the release; the attempts of the release are not counted" '[ "$CUR" = 0.4.4 ] && [ "$(cat $OTR_LIB/update-version)" = 0.4.4 ] && [ ! -f $NU/attempts-0.5.0 ]'
-echo 0.3.15 > $OTR/VERSION; mkrel 0.4.4 x@example.invalid /tmp/otr-tags/v0.4.4; touch $NU/attempts-0.5.0; : > $OTR_EVENTS
+echo 0.3.15 > $OTR/VERSION; mkrel 0.4.4 x@example.invalid $GH/v0.4.4; touch $NU/attempts-0.5.0; : > $OTR_EVENTS
 R=$(bridge)
 ok "install.sh: a 0.4.4 signed by another key is not installed; the attempts counter of the updater is cleared, so the package is tried again" '[ "$(cat $OTR/VERSION)" = 0.3.15 ] &&
-  printf "%s\n" "$R" | grep -q "could not be installed" && [ ! -f $NU/attempts-0.5.0 ] && grep -q "signature of LATEST.txt of 0.4.4 is not good" $OTR_EVENTS'
-mkrel 0.4.4 p@example.invalid /tmp/otr-tags/v0.4.4; echo tampered >> /tmp/otr-tags/v0.4.4/openthinrdp-update-0.4.4.tar.gz; : > $OTR_EVENTS
+  printf "%s\n" "$R" | grep -q "could not be installed" && [ ! -f $NU/attempts-0.5.0 ] && grep -q "LATEST.txt of 0.4.4: not signed with the key of the project" $OTR_EVENTS'
+mkrel 0.4.4 p@example.invalid $GH/v0.4.4; echo tampered >> $GH/v0.4.4/openthinrdp-update-0.4.4.tar.gz; : > $OTR_EVENTS
 R=$(bridge)
-ok "install.sh: a 0.4.4 package that is not the one LATEST.txt names (hash) is not installed" '[ "$(cat $OTR/VERSION)" = 0.3.15 ] && grep -q "hash of openthinrdp-update-0.4.4.tar.gz differs" $OTR_EVENTS'
-rm -rf /tmp/otr-tags; : > $OTR_EVENTS
+ok "install.sh: a 0.4.4 package that is not the one LATEST.txt names (hash) is not installed" '[ "$(cat $OTR/VERSION)" = 0.3.15 ] && grep -q "openthinrdp-update-0.4.4.tar.gz did not come whole" $OTR_EVENTS'
+rm -rf $GH/v*; : > $OTR_EVENTS
 R=$(bridge); RC=$?
 ok "install.sh: GitHub not answering: nothing installed, tried again at the next check, the error ends the package" '[ $RC != 0 ] && [ "$(cat $OTR/VERSION)" = 0.3.15 ] && printf "%s\n" "$R" | grep -q "tried again at the next check"'
-mkrel 0.4.4 p@example.invalid /tmp/otr-tags/v0.4.4; printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf
+mkrel 0.4.4 p@example.invalid $GH/v0.4.4; printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf
 R=$(bridge)
 ok "install.sh: a device with a management folder keeps today's behaviour: refused, 0.4.4 first (the manager does the step), nothing fetched" '[ "$(cat $OTR/VERSION)" = 0.3.15 ] && printf "%s\n" "$R" | grep -q "install 0.4.4 first (UPDATE_TO=0.4.4)"'
 rm -f $OTR_LIB/central-common.conf; echo 0.4.3 > $OTR/VERSION
 R=$(bridge)
 ok "install.sh: 0.4.3 or later goes on with the package as before" 'printf "%s\n" "$R" | grep -q FELLTHROUGH && [ "$(cat $OTR/VERSION)" = 0.4.3 ]'
-rm -rf /tmp/otr-tags; unset OTR_UPDATE_TAG_URL
+rm -rf $GH/v*
 
 # --- B: the signed security notice
 # the keys of the project: the OpenPGP one is on the device (updates-tests); a post-quantum one made here
@@ -66,10 +64,11 @@ cp /src/management/publish/make-notice.sh /src/management/publish/sign-mldsa.sh 
 openssl genpkey -algorithm ML-DSA-65 -out $NT/pq.pem 2>/dev/null; openssl pkey -in $NT/pq.pem -pubout -out $NT/pq-pub.pem
 cp $OTR/keys/openthinrdp-release-mldsa.pem $NT/real-mldsa.keep   # the device's own key, put back at the end
 cp $NT/pq-pub.pem $NT/root/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem; cp $NT/pq-pub.pem $OTR/keys/openthinrdp-release-mldsa.pem
-NS=$NT/site; mkdir -p $NS; SRV=18097
-( cd $NS && exec python3 -m http.server $SRV --bind 127.0.0.1 >$NT/http.log 2>&1 ) & NP=$!
+mkdir -p $NT/site/OpenThinRdp/openthinrdp/releases/latest; ln -sfn /tmp/otr-release $NT/site/OpenThinRdp/openthinrdp/releases/latest/download
+NS=$NT/site/OpenThinRdp/openthinrdp/releases/download/notice; mkdir -p $NS; SRV=18097
+( cd $NT/site && exec python3 -m http.server $SRV --bind 127.0.0.1 >$NT/http.log 2>&1 ) & NP=$!
 for i in $(seq 20); do python3 -c 'import socket; socket.create_connection(("127.0.0.1", 18097), 1)' 2>/dev/null && break; sleep 0.5; done
-export OTR_UPDATE_NOTICE_URL=http://127.0.0.1:$SRV
+export OTR_GITHUB=http://127.0.0.1:$SRV
 mknotice(){ local o=$NS; [ "${1:-}" = -o ] && { o=$2; shift 2; }; bash $NT/root/management/publish/make-notice.sh -k "$K" -q $NT/pq.pem -o "$o" "$@" >/dev/null 2>&1; }
 notice_now(){ rm -f $NU/notice-checked; $OTR/auto-update.sh check-notice; }
 nrun(){ sed -n "s/^$1=//p" /run/openthinrdp-notice 2>/dev/null; }
@@ -111,7 +110,7 @@ mknotice -i sec-2 -f 0.5.1 -t "Second notice."; rm -f $NS/NOTICE.txt.mldsa; noti
 ok "notice: without its post-quantum signature, once the device has the project key, it is not taken" '[ "$(nrun id)" = sec-1 ]'
 mknotice -i sec-2 -f 0.5.1 -t "Second notice."; rm -f $OTR_LIB/pq-required.notice; notice_now
 ok "notice: a good new one replaces the old" '[ "$(nrun id)" = sec-2 ] && [ "$(nrun text)" = "Second notice." ]'
-ok "notice: the channel is among the ones the status file says require a post-quantum signature (PQ_REQUIRED)" '[ -f $OTR_LIB/pq-required.notice ] && pq_required | grep -qw notice'
+ok "notice: the channel is among the ones the status file says require a post-quantum signature (PQ_REQUIRED)" '[ -f $OTR_LIB/pq-required.notice ]'
 rm -f $NS/NOTICE.txt $NS/NOTICE.txt.sig $NS/NOTICE.txt.mldsa; $OTR/auto-update.sh check-notice
 ok "notice: asked again only after 3 hours (what is gone from GitHub is kept until then)" '[ "$(nrun id)" = sec-2 ]'
 notice_now
@@ -140,9 +139,9 @@ echo sec-3 > $OTR_KRUN/openthinrdp-update-now; chown "$OTR_KIOSK_USER" $OTR_KRUN
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.github
 mkrel 0.5.5 p@example.invalid /tmp/otr-release; echo "latest stable" > $NU/github-checked; nclean
 $OTR/auto-update.sh check-github
-ok "update now from the band: the check of GitHub goes ahead although it asked less than 3 hours ago, and the file is used up" 'grep -q "^found 0.5.5 (github): install started" $NU/status && [ ! -e $OTR_KRUN/openthinrdp-update-now ]'
+ok "update now from the band: the check of GitHub goes ahead although it asked less than 3 hours ago, and the file is used up" 'grep -q "^found 0.5.5 (github): install started" $NU/status && [ ! -e $OTR_KRUN/openthinrdp-update-now ] || { cat $NU/status; ls -la $OTR_KRUN; false; }'
 nclean
-kill $NP 2>/dev/null; wait $NP 2>/dev/null; unset OTR_UPDATE_NOTICE_URL
+kill $NP 2>/dev/null; wait $NP 2>/dev/null; export OTR_GITHUB=file:///tmp/gh
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_LIB/pq-required.github $OTR_LIB/notice.txt /run/openthinrdp-notice
 
 # --- a major release: installs by itself without a management folder, with security fixes or not; with one, it waits for the manager

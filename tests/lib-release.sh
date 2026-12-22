@@ -19,5 +19,18 @@ release(){ local v=$1 k=$2 d=$3 s; s=$(mktemp -d); rm -rf "$d"; mkdir -p "$d"
   # the signature is really there and is the one of the key asked for: the tests of a wrong key rest on it (REL_OK)
   REL_OK=0; [ -s "$d/LATEST.txt.sig" ] && gpg --batch --status-fd 1 --verify "$d/LATEST.txt.sig" "$d/LATEST.txt" 2>/dev/null | grep -q "GOODSIG .* <$k>" && REL_OK=1
   [ $REL_OK = 1 ] || echo "ERROR: release $v: no good signature of $k was made" >&2; }
-# the updater asks GitHub (here: the folder of OTR_UPDATE_BASE_URL) again at once
+# "GitHub" is a folder: /tmp/otr-release its latest release, /tmp/otr-beta the beta, $GH/v<version> the others
+export OTR_GITHUB=file:///tmp/gh; GH=/tmp/gh/OpenThinRdp/openthinrdp/releases/download
+mkdir -p $GH ${GH%/*}/latest; ln -sfn /tmp/otr-release ${GH%/*}/latest/download; ln -sfn /tmp/otr-beta $GH/beta
+# asked again at once
 github_check(){ rm -f $OTR_LIB/update/github-checked; $OTR/auto-update.sh check-github; }
+# otr/signed.py for the tests in shell: pq_verify FILE FILE.mldsa KEY.pem, pq_fingerprint KEY.pem, key_fingerprint KEY.asc
+signed_py(){ python3 -c 'import sys
+sys.path.insert(0, "/opt/openthinrdp" if __import__("os").path.isdir("/opt/openthinrdp/otr") else "/src/rootfs/opt/openthinrdp")
+from pathlib import Path
+from otr import signed
+'"$1"'' "${@:2}"; }
+pq_verify(){ signed_py 'sys.exit(not signed.Key("", Path(), Path(sys.argv[2])).signed_mldsa(Path(sys.argv[1])))' "$1" "$3"; }
+pq_fingerprint(){ signed_py 'print(f := signed.mldsa_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not f)' "$1"; }
+key_fingerprint(){ signed_py 'print(f := signed.openpgp_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not f)' "$1" 2>/dev/null; }
+OTR_PQ_PROJECT=/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem; OTR_PQ_SITE=/etc/openthinrdp/update-key-mldsa.pem

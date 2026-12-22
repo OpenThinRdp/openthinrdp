@@ -1,7 +1,7 @@
-"""What the device does and is now, beside the kiosk."""
+"""What the device is and does now."""
 from pathlib import Path
 
-from .. import files, paths
+from . import files, paths
 
 UPDATE = paths.RUN / "openthinrdp-update-progress"          # percent and version; its program holds the lock
 APPLYING = paths.RUN / "openthinrdp-apply.lock"             # the settings being put in place
@@ -24,3 +24,8 @@ def on_stick() -> bool:
 def forgets() -> bool:
     """A stick that cannot keep the settings."""
     return on_stick() and (files.read(paths.RUN / "openthinrdp-persist") or "").strip() in ("not a live stick", "no room")
+
+
+def keeps_nothing() -> bool:
+    """A stick whose settings partition is not in use: what is written now is gone at the next start."""
+    return on_stick() and " /run/live/persistence/" not in (files.read(Path("/proc/mounts")) or "")

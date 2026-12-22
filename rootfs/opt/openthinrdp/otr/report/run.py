@@ -15,14 +15,14 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import conf, events, files, paths, shell
+from .. import conf, device, events, files, paths, shell
 from ..health import bundle
+from ..updates import check, notice, work
 from . import parts, status, summary
 from .share import Share
 from .trust import Mode, Trust
 
 OUT = Path("/run/openthinrdp-status.txt")
-SPLASH_NOTICES = (Path("/run/openthinrdp-newer"), Path("/run/openthinrdp-notice"))
 
 
 def program(name: str, *args: str, env: dict[str, str] | None = None) -> None:
@@ -105,14 +105,14 @@ def exchange(share: Share, folder: str, d: status.Device, log: Path) -> None:
         attempt("certificates", lambda: parts.certificates(trust))
         attempt("SSH keys", lambda: parts.ssh_keys(trust))
         if trust.mode is not Mode.HOLD:         # the pictures: nothing new while no valid manifest holds
-            program("branding.sh", "sync", str(share.root), env={"OTR_CENTRAL_MODE": trust.mode, "OTR_SIGN_KEY": str(trust.key),
+            program("branding.sh", "sync", str(share.root), env={"OTR_CENTRAL_MODE": trust.mode,
                                                                   "OTR_MANIFEST": str(manifest_table(share, trust))})
     attempt("summary", lambda: summary.write(share, files.read(OUT) or ""))
     # copied while the folder is mounted; the install runs in the background
     if d.settings.get("UPDATE_FROM") == "share":
-        program("auto-update.sh", "check", str(share.root))
+        attempt("software update", lambda: check.check(share.root))
     if d.settings.get("UPDATE_FROM") != "off":
-        program("auto-update.sh", "check-notice", str(share.root))
+        attempt("security notice", lambda: notice.check(share.root))
 
 
 def manifest_table(share: Share, trust: Trust) -> Path:
@@ -140,15 +140,14 @@ def folder(d: status.Device) -> None:
 
 def updates(source: str) -> None:
     if source == "github":
-        program("auto-update.sh", "check-github")       # asked at most every 3 hours
+        attempt("software update", check.check)
     elif source == "off":
-        (paths.STATE / "update").mkdir(parents=True, exist_ok=True)
-        files.write(paths.STATE / "update/status", "software updates off (UPDATE_FROM=off)\n")
-        for band in SPLASH_NOTICES:         # nor a band of a newer version or of a security notice on the sign-in screen
+        work.say("software updates off (UPDATE_FROM=off)")
+        for band in (work.NEWER, notice.SHOWN):         # nor a band of a newer version or of a security notice on the sign-in screen
             band.unlink(missing_ok=True)
     # the signed security notice of the project: from GitHub on a device without a management folder
     if source != "off":
-        program("auto-update.sh", "check-notice")
+        attempt("security notice", notice.check)
 
 
 def statistics(level: str) -> None:
@@ -166,24 +165,24 @@ def statistics(level: str) -> None:
 def report() -> None:
     if conf.Layers().get("VPN") != "off":
         program("vpn.sh", "check")          # first: outside the office the folder is reached through it
-    device = status.Device()
-    files.write(OUT, status.collect(device))
+    this = status.Device()
+    files.write(OUT, status.collect(this))
     events.shorten()
-    attempt("management folder", lambda: folder(device))
-    updates(device.settings.get("UPDATE_FROM"))
+    attempt("management folder", lambda: folder(this))
+    updates(this.settings.get("UPDATE_FROM"))
     # a new device (it never sent its data nor took the central settings) sends the first with its own settings
     if not (paths.STATE / "stats-sent").exists() and not (paths.STATE / "central-common.conf").exists():
-        statistics(device.settings.get("ANON_STATS"))
+        statistics(this.settings.get("ANON_STATS"))
     # also when the folder does not answer (the last good copy); not while an update is installing: with half the files new a
     # valid setting could be refused
-    if shell.call("common", "updating").returncode:
+    if device.updating() is None:
         program("central-apply.sh")
     program("branding.sh", "splash")
     statistics("")
 
 
 def main() -> int:
-    for directory in (paths.LOG, paths.STATE):
+    for directory in (paths.LOG, paths.STATE, work.DIR):
         directory.mkdir(parents=True, exist_ok=True)
     # one report at a time (a run by hand over SSH can overlap the timer's): the second one leaves at once
     with open(paths.STATE / "report.lock", "w") as lock:

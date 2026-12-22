@@ -252,11 +252,8 @@ otr_image_splash(){ if [ -f "$OTR/branding/splash-card.png" ] && bg_light "$1" "
 # (flock), which report.sh takes too when it cuts the log: a line written meanwhile is never lost
 ev(){ local t; printf -v t '%(%Y-%m-%d %H:%M:%S)T' -1
   { flock -w 5 9; printf '%s %s\n' "$t" "$*" >&9; } 9>>"$OTR_EVENTS" 2>/dev/null; }
-# a software update installing now (auto-update.sh install, started as the transient unit openthinrdp-update). Not
-# "systemctl is-active": once that unit is collected, every query makes systemd log "Failed to open
-# /run/systemd/transient/openthinrdp-update.service" (the kiosk asks every 5 s: 10000 lines a day)
-# (root's process only: a command line of another account that names the script is not an update)
-updating(){ pgrep -u 0 -f -- "^([^ ]*/(ba)?sh )?$OTR/auto-update.sh install" >/dev/null 2>&1; }
+# a software update is installing now: its program holds the lock of its progress file, however it ends
+updating(){ [ -e /run/openthinrdp-update-progress ] && ! flock -ns /run/openthinrdp-update-progress true; }
 
 # The name to connect to with Kerberos. The ticket is for TERMSRV/<server name>, and a name shared by several servers
 # (a round-robin alias for the brokers) or an IP address is nobody's: the Kerberos library then looks the address up
@@ -352,8 +349,6 @@ pkg_debs(){ local a d x; a=$(otr_arch)
     if [ "$x" = all ] || [ "$x" = "$a" ]; then echo "$d"; fi
   done; }
 
-# fingerprints and post-quantum signatures: lib/signatures.sh (next to this file, also inside an update package)
-. "${BASH_SOURCE[0]%/*}/signatures.sh"
 
 # What a stuck FreeRDP was doing, before it is killed: its threads (state, where they sleep, the system call they
 # wait in), with eu-stack their stacks when it is installed, and the end of its log. Kept across a restart in

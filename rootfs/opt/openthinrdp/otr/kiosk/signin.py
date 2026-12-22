@@ -12,7 +12,7 @@ from ..session.person import Button
 from ..session.run import Result
 from ..settings import central
 from ..tasks import first
-from . import browser, device, network, notice, power
+from . import browser, network, notice, power
 from .screens import login, monitors, text, wifi
 from .screens import settings as settings_page
 from .screens.corners import Around, Choice

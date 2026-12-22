@@ -9,20 +9,22 @@ OTR=/opt/openthinrdp
 log(){ echo "$(date '+%H:%M:%S') $*"; }
 log "### $(hostname), remote sessions open: $(pgrep -c xfreerdp3)"
 # progress for the screens of the device (ui.py): "percent version"
+# (its lock says that an update runs: held by the updater of 0.5.0 and later, here for an older one)
+exec 6>>/run/openthinrdp-update-progress; flock -n 6
 prog(){ echo "$1 $(cat VERSION 2>/dev/null)" > /run/openthinrdp-update-progress 2>/dev/null; }
 prog 5
 
 # 1) everything must be valid before anything is touched
 # The versions this package updates: 0.4.3 and later. What an older one needed on the way (its migrations) is no
 # longer here; such a device goes through 0.4.4 first, whose update still carries them. With a management folder the
-# manager does that step. Without one (updates from GitHub) this package does it itself (update-bridge.sh): it
+# manager does that step. Without one (updates from GitHub) this package does it itself (otr/updates/bridge.py): it
 # installs 0.4.4, and the next update check of the device, now with the code of 0.4.4, brings it to the release.
 FROM_MIN=0.4.3
 BRIDGE=0.4.4
 FROM=$(cat $OTR/VERSION 2>/dev/null)
 # (the Debian rule, as ver_le in lib/common.sh, which is not sourced yet here)
 if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
-  if [ ! -s /var/lib/openthinrdp/central-common.conf ] && [ -f rootfs/opt/openthinrdp/update-bridge.sh ]; then
+  if [ ! -s /var/lib/openthinrdp/central-common.conf ] && [ -d rootfs/opt/openthinrdp/otr/updates ]; then
     log "this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: installing $BRIDGE first"
     # The updater that runs this counts the attempts (3 per version, then it stops for good), writes its count before it
     # starts this, and on success writes THIS release as the version installed. Neither is true here: the release is
@@ -35,7 +37,10 @@ if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
       log "ERROR: $BRIDGE could not be installed $n times, next try a day after the last one"
       exit 1
     fi
-    if bash rootfs/opt/openthinrdp/update-bridge.sh "$BRIDGE"; then
+    if python3 -I -c 'import sys
+sys.path.insert(0, sys.argv[1])
+from otr.updates.bridge import main
+sys.exit(main(sys.argv[2]))' "$PWD/rootfs/opt/openthinrdp" "$BRIDGE"; then
       rm -f /var/lib/openthinrdp/update/attempts-* "$BF"
       log "$BRIDGE installed as the step before $(cat VERSION 2>/dev/null); that follows at the next check"
     else
@@ -159,6 +164,7 @@ rm -f $OTR/lang/*.sh   # 0.4.5: the texts are lang/<code>.txt, the one file of e
 rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules   # 0.4.5: never used, the kiosk switches off through sudo (#239)
 rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf   # 0.4.5: the sound of the session follows PipeWire (#282)
 rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi   # 0.4.5: their work was done by 0.4.3
+rm -f $OTR/lib/{signatures,update-fetch,notice}.sh $OTR/update-bridge.sh   # 0.4.7: in otr/ since 0.5.0
 rm -f /etc/apt/preferences.d/openthinrdp-kernel   # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
 # site files, when the package carries them (make-update.sh -s)
 if [ -d site ]; then

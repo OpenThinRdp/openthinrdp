@@ -384,10 +384,8 @@ python3 -I $PD/uifn.py $OTR $PD > $PD/uifn.out 2> $PD/uifn.err
 for n in timeout-parse wpa-password forget-keys forget-error-not-busy forget-notpersonal connect-error-not-timeout connect-ok connect-ends-without-reading connect-deadline update-running-real update-running-mention-not; do
   ok "ui.py helpers: $n" 'grep -qx "OK $n" $PD/uifn.out || { cat $PD/uifn.err; false; }'
 done
-( . $OTR/lib/common.sh; bash -c 'exec -a "/bin/bash /opt/openthinrdp/auto-update.sh install" sleep 5' & sleep 1; updating ) ; r1=$?
-pkill -f "^/bin/bash /opt/openthinrdp/auto-update.sh install"; sleep 1
-( . $OTR/lib/common.sh; bash -c 'sleep 5; : /opt/openthinrdp/auto-update.sh install' & sleep 1; updating ); r2=$?
-ok "common.sh updating: root's auto-update.sh install counts, a process that only has the text in its arguments does not" '[ $r1 = 0 ] && [ $r2 != 0 ] || { echo "r1=$r1 r2=$r2"; false; }'
+P=/run/openthinrdp-update-progress; echo "2 9.9" > $P; updating; r1=$?; ( flock 6; sleep 3 ) 6>>$P & sleep 0.5; updating; r2=$?; rm -f $P
+ok "common.sh updating: while a program holds the lock of the progress file, not for a file left by a power cut" '[ $r1 != 0 ] && [ $r2 = 0 ] || { echo "r1=$r1 r2=$r2"; false; }'
 pkill -f "auto-update.sh install" 2>/dev/null; pkill sleep 2>/dev/null
 
 # the screens, on a real X server: --timeout with decimals, the progress read in pieces, the sign-in with its checks

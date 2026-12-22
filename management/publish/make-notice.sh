@@ -1,6 +1,6 @@
 #!/bin/bash
 # Make and sign a security notice (NOTICE.txt), for the release tagged "notice" on GitHub. The devices read it every
-# 3 hours (lib/notice.sh); a device below the version named in -f shows the text above its sign-in screen, with a button
+# 3 hours (otr/updates/notice.py); a device below the version named in -f shows the text above its sign-in screen, with a button
 # to update now. The notice changes without a release: signed here, where the release keys are, then uploaded.
 #   make-notice.sh -i <id> -f <fixed in version> -t "<text in English>" [-l <lang>=<text>]... [-u <https url>] -k <gpg key id> -q <ML-DSA key PEM> [-o <folder>]
 #     -i  an id of the notice (letters, digits, . _ -, at most 40): a notice closed on a screen stays closed by its id
