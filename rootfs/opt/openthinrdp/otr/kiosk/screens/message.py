@@ -12,7 +12,7 @@ from . import style
 from .display import Display, Page
 from .icons import icon
 from .style import dp
-from .widgets import button, column, every, label, row, styled
+from .widgets import actions, button, column, every, fit, label, row, styled
 
 CREEP = 25              # the bar moves on by itself this much past the last thing said: it never looks stuck
 
@@ -40,6 +40,18 @@ def countdown(seconds: float) -> Gtk.ProgressBar:
     bar, end = Gtk.ProgressBar(), time.monotonic() + seconds
     every(100, bar, lambda: bar.set_fraction(max(0.0, end - time.monotonic()) / seconds))
     return bar
+
+
+def popup(content: Gtk.Widget, *, centred: bool = False) -> Gtk.Window:
+    """A card above everything, a session too: at the top of the main monitor, in its corner or in the middle."""
+    window = Gtk.Window(type=Gtk.WindowType.POPUP)
+    window.add(styled(content, "toast"))
+    content.show_all()
+    main, (width, _) = Display.monitors()[0], fit(window)
+    window.show_all()
+    window.move(main.x + (main.width - width) // 2 if centred else main.x + main.width - width - dp(24), main.y + dp(24))
+    every(700, window, lambda: window.get_window().raise_())        # a session that starts full screen comes above it
+    return window
 
 
 class Screens:
@@ -78,20 +90,11 @@ class Screens:
                 page.card.add(countdown(seconds))
             if small:
                 page.card.add(label(small, "small"))
-            made = {b: button(b.text, "primary" if b.main else "secondary", lambda b=b: page.answer(b.name)) for b in buttons}
-            if made:
-                page.card.add(row(*made.values(), gap=10, halign=Gtk.Align.CENTER, margin_top=dp(8)))
+            if buttons:
+                page.card.add(actions(page, buttons, halign=Gtk.Align.CENTER, margin_top=dp(8)))
             page.body.show_all()
-            for b, widget in made.items():
-                if b.main:
-                    widget.grab_focus()
             return await page.wait(seconds, "")
 
     def toast(self, text: str, seconds: float) -> None:
-        window = Gtk.Window(type=Gtk.WindowType.POPUP)
-        window.add(styled(row(icon("info", size=28), label(text, "text", chars=34, left=True), gap=14), "toast"))
-        window.show_all()
-        main, (width, _) = self.display.monitors()[0], window.get_size()
-        window.move(main.x + main.width - width - dp(24), main.y + dp(24))
-        every(700, window, lambda: window.get_window().raise_())        # a session that starts full screen comes above it
+        window = popup(row(icon("info", size=28), label(text, "text", chars=34, left=True), gap=14))
         GLib.timeout_add(int(seconds * 1000), lambda: window.destroy() or False)

@@ -34,7 +34,8 @@ class Page:
         self.answers.put_nowait(value)
 
     def escape(self, value: Any) -> None:
-        self.body.connect("key-press-event", lambda _, key: key.keyval == Gdk.KEY_Escape and self.answer(value))
+        # not while the card is at work (insensitive): it would close once the work is done
+        self.body.connect("key-press-event", lambda _, key: key.keyval == Gdk.KEY_Escape and self.card.get_sensitive() and self.answer(value))
 
     async def wait(self, seconds: float = 0, over: Any = None) -> Any:
         """The next answer; OVER when the seconds are over (0 = no limit)."""

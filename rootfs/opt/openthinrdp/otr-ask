@@ -1,0 +1,5 @@
+#!/usr/bin/python3
+"""The question and the notice that programs of root put on the screen (otr/kiosk/screens/ask.py)."""
+from otr.kiosk.screens.ask import main
+
+main()

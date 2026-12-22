@@ -807,6 +807,8 @@ Label_DISPLAY_PRIMARY = Hauptbildschirm
 Help_DISPLAY_PRIMARY = Die Nummer des Bildschirms, auf dem Windows die Taskleiste anzeigt (die Schaltfläche Bildschirme der Anmeldeseite zeigt jede Nummer). auto = wie der Grafiktreiber wählt.
 Label_DISPLAY_ORDER = Bildschirme von links nach rechts
 Help_DISPLAY_ORDER = Die Nummern der Bildschirme von links nach rechts, z. B. 2,1 oder 2,1,3. Leer = in der Reihenfolge der Videoausgänge.
+Label_CLOCK = Uhrzeit
+Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. Die Uhr des Anmeldebildschirms.
 Label_SCREENS_BUTTON = Schaltfläche Bildschirme
 Help_SCREENS_BUTTON = on = ab zwei Monitoren hat die Anmeldeseite eine Schaltfläche Bildschirme: dort kann jeder den Hauptbildschirm und die Reihenfolge wählen, ohne PIN. off = nur in den Einstellungen.
 Label_RDP_EXTRA = Zusätzliche FreeRDP-Optionen

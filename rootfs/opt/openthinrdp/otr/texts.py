@@ -53,6 +53,21 @@ def file_of(language: str) -> Path | None:
     return next((f for f in ([image] if language == "en" else [folder, image]) if f.is_file()), None)
 
 
+def languages() -> list[str]:
+    """Those with a file, of the image or of the management folder; English first."""
+    found = {f.stem for folder in (paths.HOME / "lang", paths.STATE / "lang") for f in folder.glob("??.txt")}
+    return ["en", *sorted(found - {"en"})]
+
+
+def name_of(language: str) -> str:
+    """The name a language gives itself; one whose file is not the image's says that it is not signed."""
+    name = Texts(language).say("LANG_NAME") or language
+    used, image = file_of(language), paths.HOME / "lang" / f"{language}.txt"
+    if used and used != image and files.read(used) != files.read(image):
+        return Texts(language).say("LANG_UNSIGNED", name)
+    return name
+
+
 class Texts:
     """Every text of English, translated where the language has one that keeps its shape."""
 

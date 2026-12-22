@@ -1,0 +1,414 @@
+"""The screens beside the sign-in on a real screen (Xvfb): pressed and read as a person does, their answers checked. otrd is a stand-in.
+
+With OTR_SHOTS=folder each screen is also photographed there.
+"""
+import asyncio
+import os
+import tempfile
+import unittest
+from collections.abc import Coroutine
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from gi.events import GLibEventLoopPolicy
+from gi.repository import Gdk, Gtk
+from otr import client, conf, hardware, paths, shell, texts
+from otr.kiosk import diagnostics, state
+from otr.kiosk.monitors import Monitor, Monitors
+from otr.kiosk.screens import ask, bluetooth, corner, monitors, region, settings, text, update, wifi
+from otr.settings import pin, schema
+
+SETTINGS = {"LANGUAGE": "en", "BROKER": "rdbroker.example.test", "SETUP": "domain", "BG_TOP": "#1b2733", "BG_BOTTOM": "#000000",
+            "NETMODE": "dhcp", "TRANSPORT": "auto", "SCREENS_BUTTON": "on", "CLOCK": "24", "WIFI": "on", "KEYBOARD": ""}
+CONNECTED = [Monitor("DP-1", True, (0, 0), 640), Monitor("DP-2", False, (640, 0), 640)]
+UNKNOWN: set[str] = set()
+
+
+def widgets(top: Gtk.Widget) -> list[Gtk.Widget]:
+    found: list[Gtk.Widget] = [top]
+    if isinstance(top, Gtk.Container):
+        top.forall(lambda child: found.extend(widgets(child)))
+    return found
+
+
+class Screens(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        (self.folder / "class/net/wlan0").mkdir(parents=True)
+        self.values = dict(SETTINGS)
+        self.asked: list[tuple[str, dict[str, object]]] = []
+        self.answers: dict[str, client.Answer] = {}
+        self.said: list[str] = []
+        said = texts.Texts.show
+
+        def show(these: texts.Texts, key: str, *values: str) -> str:
+            if key not in these.texts and not key.startswith(("F_", "SEC_", "H_", "Help_")) and key != "DHCP" and not key.isdigit():
+                UNKNOWN.add(key)
+            return said(these, key, *values)
+
+        self.patch((texts.Texts, "show", show), (state, "Layers", self.layers), (client, "request", self.request),
+                   (Monitors, "arrange", mock.AsyncMock(return_value=CONNECTED)), (state.keyboard, "use", mock.AsyncMock()),
+                   (paths, "KIOSK_RUN", self.folder), (diagnostics, "RESOLVERS", self.folder / "resolv.conf"), (pin, "OWN", self.folder / "pin"), (pin, "SITE", self.folder / "pin-site"),
+                   (hardware, "SYS", self.folder), (settings, "BLUETOOTH", self.folder), (settings, "event", self.said.append),
+                   (monitors, "event", self.said.append), (corner, "event", self.said.append), (text, "event", self.said.append),
+                   (shell, "call", mock.Mock(return_value=mock.Mock(stdout=b""))),
+                   (shell, "answer", mock.AsyncMock(return_value="")), (shell, "output", mock.Mock(return_value="")))
+
+    def patch(self, *changes: tuple[object, str, object]) -> None:
+        for target, name, new in changes:
+            patcher = mock.patch.object(target, name, new)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def layers(self) -> conf.Layers:
+        layers = conf.Layers(())
+        layers.layers = [self.values, conf.parse(paths.DEFAULTS.read_text(encoding="utf-8"))]
+        return layers
+
+    async def request(self, operation: str, on_line: Any = None, **fields: object) -> client.Answer:
+        self.asked.append((operation, fields))
+        answer = self.answers.get(operation, client.Answer())
+        for line in answer.lines if on_line else []:
+            on_line(line)
+        await asyncio.sleep(0.05)           # the answer comes later than its lines
+        if operation == "settings.save" and not answer.code:
+            self.values.update(fields["settings"])
+        return answer
+
+    def fields(self, operation: str) -> dict[str, object]:
+        return next(fields for name, fields in self.asked if name == operation)
+
+    # the person
+
+    def shown(self) -> list[Gtk.Widget]:
+        return [w for top in Gtk.Window.list_toplevels() if top.get_mapped() for w in widgets(top) if w.get_mapped()]
+
+    async def see(self, words: str, kind: type = Gtk.Widget) -> Gtk.Widget:
+        """The button or the text with these words, once it is on the screen and can be used."""
+        async with asyncio.timeout(5):
+            while True:
+                for widget in self.shown():
+                    if isinstance(widget, (Gtk.Button, Gtk.Label)) and isinstance(widget, kind) and words in (widget.get_label() or ""):
+                        if widget.is_sensitive():
+                            return widget
+                await asyncio.sleep(0.02)
+
+    async def press(self, words: str) -> None:
+        """A button with these words, or the section of the settings with this name."""
+        async with asyncio.timeout(5):
+            while True:
+                for widget in self.shown():
+                    if isinstance(widget, (Gtk.Button, Gtk.Label)) and words in (widget.get_label() or "") and widget.is_sensitive():
+                        while widget and not isinstance(widget, (Gtk.Button, Gtk.ListBoxRow)):
+                            widget = widget.get_parent()
+                        if isinstance(widget, Gtk.Button):
+                            return widget.clicked()
+                        if widget:
+                            return widget.get_parent().select_row(widget)
+                await asyncio.sleep(0.02)
+
+    def entries(self) -> list[Gtk.Entry]:
+        return [w for w in self.shown() if isinstance(w, Gtk.Entry)]
+
+    async def field(self, title: str) -> Gtk.Widget:
+        """The widget beside a title of the settings page."""
+        await self.see(title, Gtk.Label)
+        label = next(w for w in self.shown() if isinstance(w, Gtk.Label) and w.get_label() == title)
+        grid = label.get_parent()
+        at = grid.child_get_property(label, "top-attach")
+        return next(w for w in grid.get_children() if grid.child_get_property(w, "top-attach") == at and w is not label)
+
+    def photograph(self, name: str) -> None:
+        if folder := os.environ.get("OTR_SHOTS"):
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+            screen = Gdk.get_default_root_window()
+            Gdk.pixbuf_get_from_window(screen, 0, 0, screen.get_width(), screen.get_height()).savev(f"{folder}/{name}.png", "png", [], [])
+
+    async def shot(self, name: str) -> None:
+        await asyncio.sleep(0.3)
+        self.photograph(name)
+
+    def go(self, screen: Any, person: Coroutine[Any, Any, None]) -> Any:
+        """What the screen SCREEN(kiosk) answers, while the person uses it."""
+        async def both() -> Any:
+            self.kiosk = state.Kiosk(self.layers(), Monitors(self.layers()), CONNECTED)
+            async with asyncio.timeout(30), asyncio.TaskGroup() as tasks:
+                shown = tasks.create_task(screen(self.kiosk))
+                tasks.create_task(person)
+            return shown.result()
+
+        try:
+            return GLibEventLoopPolicy().get_event_loop().run_until_complete(both())
+        finally:
+            self.assertEqual(UNKNOWN, set(), "texts no language has")
+
+    # the settings
+
+    def test_every_field_of_the_page_is_a_setting(self) -> None:
+        read = schema.parse((paths.HOME / "settings.schema").read_text(encoding="utf-8"))
+        other = settings.PASSWORDS | {"TS_STATE", "DOT1X_STATE", "SHARE_TEST"}
+        named = {item.partition("@")[0].partition("=")[0] for items in read.pages.values() for item in items}
+        self.assertEqual(named - set(read.settings) - other, set())
+
+    def test_only_what_was_changed_is_saved_and_a_refusal_keeps_the_page(self) -> None:
+        self.answers["settings.save"] = client.Answer(code=1, lines=["- Netmask is not valid."])
+
+        async def person() -> None:
+            (await self.field("Broker")).set_text("other.example.test")
+            await self.shot("settings")
+            await self.press("Save")
+            await self.see("Netmask is not valid.")
+            await self.shot("settings-refused")
+            self.answers["settings.save"] = client.Answer()
+            await self.press("Save")
+
+        self.go(settings.open, person())
+        self.assertEqual(self.fields("settings.save"), {"settings": {"BROKER": "other.example.test"}, "heal": "yes"})
+
+    def test_a_password_typed_and_the_folder_tried_with_it(self) -> None:
+        self.answers["folder.test"] = client.Answer(lines=["trying", "OK: the folder can be read"])
+
+        async def person() -> None:
+            await self.press("Management")
+            box = await self.field("Management folder password")
+            box.get_children()[0].set_text("secret")
+            await self.press("Test")
+            await self.see("OK: the folder can be read")
+            await self.press("Close")
+
+        self.go(settings.open, person())
+        self.assertEqual((self.fields("folder.test")["password"], [n for n, _ in self.asked]), ("secret", ["folder.test"]))
+
+    def test_one_pc_hides_what_a_domain_needs_and_its_new_address_is_checked(self) -> None:
+        self.values["SETUP"] = "workgroup"
+
+        async def person() -> None:
+            combo = await self.field("Remote computer")
+            self.assertFalse([w for w in self.shown() if isinstance(w, Gtk.Label) and w.get_label() in ("Domain", "Broker")])
+            combo.get_child().set_text("pc.example.test")
+            await self.press("Save")
+            await self.see("answers")
+            await self.press("OK")
+
+        self.values["BROKER"] = ""
+        self.patch((settings.connect, "diagnose", mock.AsyncMock(return_value="rdp-answers")))
+        self.go(settings.open, person())
+        self.assertEqual(self.fields("settings.save")["settings"]["BROKER"], "pc.example.test")
+        settings.connect.diagnose.assert_awaited_with("pc.example.test")
+
+    def test_the_keyboard_follows_the_language_until_chosen(self) -> None:
+        async def person() -> None:
+            await self.press("Management")
+            (await self.field("Language")).set_active_id("it")
+            await self.press("Save")
+
+        self.go(settings.open, person())
+        self.assertEqual(self.fields("settings.save")["settings"], {"LANGUAGE": "it", "KEYBOARD": "us"})
+
+    def test_the_pin_is_asked_and_sent_with_the_save(self) -> None:
+        (self.folder / "pin").write_text("hash")
+        self.answers["pin.check"] = client.Answer(lines=["ok"])
+
+        async def person() -> None:
+            await self.see("OK", Gtk.Button)
+            await self.shot("pin")
+            self.entries()[0].set_text("1234")
+            await self.press("OK")
+            (await self.field("Broker")).set_text("other.example.test")
+            await self.press("Save")
+
+        self.go(settings.open, person())
+        self.assertEqual(self.fields("settings.save")["settings"], {"BROKER": "other.example.test", "SETTINGS_PIN": "1234"})
+
+    def test_save_with_nothing_changed_only_says_saved(self) -> None:
+        async def person() -> None:
+            await self.press("Save")
+            await self.see("Settings saved")
+
+        self.go(settings.open, person())
+        self.assertEqual(self.asked, [])
+
+    def test_a_wrong_pin_opens_nothing(self) -> None:
+        (self.folder / "pin").write_text("hash")
+        self.answers["pin.check"] = client.Answer(lines=["wrong"])
+
+        async def person() -> None:
+            await self.see("OK", Gtk.Button)
+            self.entries()[0].set_text("0000")
+            await self.press("OK")
+            await self.see("Wrong PIN")
+
+        self.go(settings.open, person())
+        self.assertEqual([n for n, _ in self.asked], ["pin.check"])
+
+    # the pages
+
+    def test_wifi_scans_joins_and_forgets(self) -> None:
+        self.answers["wifi.scan"] = client.Answer(lines=["-50\tpsk\toffice", "-80\topen\tcafe"])
+        self.answers["wifi.known"] = client.Answer(lines=["personal\thome"])
+        self.answers["wifi.connect"] = client.Answer(lines=["step test", "result ok 10.0.0.5"])
+        self.answers["wifi.forget"] = client.Answer(lines=["result forgotten"])
+
+        async def person() -> None:
+            await self.pick("office")
+            self.entries()[0].set_text("password1")
+            await self.press("Connect")
+            await self.see("10.0.0.5")
+            await self.shot("wifi")
+            await self.pick("home")
+            await self.press("Forget")
+            await self.see("home", Gtk.Label)
+            await asyncio.sleep(0.2)
+            await self.press("Close")
+
+        self.go(wifi.open, person())
+        self.assertEqual(self.fields("wifi.connect"), {"name": "office", "key": "password1", "pin": ""})
+        self.assertEqual(self.fields("wifi.forget"), {"name": "home", "pin": ""})
+
+    async def pick(self, words: str) -> None:
+        widget = await self.see(words)
+        while not isinstance(widget, Gtk.ListBoxRow):
+            widget = widget.get_parent()
+        widget.get_parent().select_row(widget)
+
+    def test_bluetooth_pairs_the_device_chosen(self) -> None:
+        self.answers["bluetooth.scan"] = client.Answer(lines=["AA:BB:CC:DD:EE:FF\tHeadset\t0"])
+
+        async def person() -> None:
+            await self.pick("Headset")
+            await self.shot("bluetooth")
+            await self.press("Pair")
+            await self.see("Done", Gtk.Label)
+            await self.press("Close")
+
+        self.go(lambda kiosk: bluetooth.page(kiosk, "12"), person())
+        self.assertEqual(self.fields("bluetooth.pair"), {"mac": "AA:BB:CC:DD:EE:FF", "pin": "12"})
+
+    def test_the_screens_swapped_and_the_main_one_saved(self) -> None:
+        async def person() -> None:
+            await self.see("⇄")
+            await self.shot("monitors")
+            await self.press("⇄")
+            next(w for w in self.shown() if isinstance(w, Gtk.ComboBoxText)).set_active_id("2")
+            await self.press("Save")
+
+        self.go(monitors.open, person())
+        self.assertEqual(self.fields("settings.save")["settings"], {"DISPLAY_PRIMARY": "2", "DISPLAY_ORDER": "2,1"})
+
+    def test_the_language_of_the_first_start_is_shown_at_once(self) -> None:
+        async def person() -> None:
+            await self.see("Next")
+            (await self.field("Language")).set_active_id("it")
+            await self.shot("region")
+            await self.press("Avanti")
+
+        self.assertEqual(self.go(region.choose, person()), ("it", "it"))
+
+    def test_diagnostics_are_sent_to_the_administrator(self) -> None:
+        async def person() -> None:
+            await self.see("Close")
+            await self.shot("diagnostics")
+            await self.press("Send")
+            await self.see("saved on it")
+            await self.press("Close")
+
+        self.go(text.diagnostics, person())
+        self.assertEqual(self.fields("diagnostics.collect"), {"why": "device"})
+
+    def test_the_report_of_the_hardware_goes_to_an_issue_when_something_fails(self) -> None:
+        (self.folder / "report.md").write_text("# Report\n- `FAIL` Wi-Fi\n" + "x" * 3000)
+        self.patch((text, "TESTED", self.folder / "report.md"), (text.browser, "show", mock.AsyncMock()))
+
+        async def person() -> None:
+            await self.press("Send")
+
+        self.go(text.hardware, person())
+        address = text.browser.show.await_args.args[1]
+        self.assertIn("/issues/new?labels=hardware-report&title=Hardware%20report", address)
+        self.assertLess(len(address), 3000)
+
+    # beside a session
+
+    def test_usb_devices_are_said_and_the_stick_ejected(self) -> None:
+        devices, mounts = self.folder / "usb", self.folder / "mounts"
+        devices.mkdir()
+        mounts.write_text("/dev/sdb1 /media/stick vfat rw 0 0\n")
+        self.answers["usb.eject"] = client.Answer(lines=["BUSY stick"])
+        self.patch((corner, "DEVICES", devices), (corner, "MOUNTS", mounts))
+
+        async def person() -> None:
+            await asyncio.sleep(0.5)
+            (devices / "1-2").mkdir()
+            (devices / "1-2/product").write_text("Scanner")
+            await self.see("Scanner")
+            await self.shot("corner")
+            button = [w for top in Gtk.Window.list_toplevels() for w in widgets(top) if isinstance(w, Gtk.Button)][-1]
+            button.clicked()
+            await self.see("stick")
+            running.cancel()
+
+        async def screen(kiosk: state.Kiosk) -> None:
+            nonlocal running
+            running = asyncio.create_task(corner.over_session(kiosk))
+            await asyncio.wait([running])
+
+        running: asyncio.Task[None]
+        self.go(screen, person())
+        self.assertIn("USB in the session: in Scanner", self.said)
+        self.assertEqual(self.fields("usb.eject"), {})
+
+    def test_an_update_is_said_in_the_corner_until_it_is_over(self) -> None:
+        done: list[int | None] = [40]
+        self.patch((update.device, "updating", lambda: done[0]), (update, "EVERY", 0.05))
+
+        async def screen(kiosk: state.Kiosk) -> None:
+            nonlocal running
+            running = asyncio.create_task(update.watch(kiosk))
+            await asyncio.wait([running])
+
+        async def person() -> None:
+            await self.see("Software update")
+            await self.shot("update")
+            done[0] = None
+            await asyncio.sleep(0.2)
+            self.assertFalse([w for w in self.shown() if isinstance(w, Gtk.ProgressBar)])
+            running.cancel()
+
+        running: asyncio.Task[None]
+        self.go(screen, person())
+
+    # otr-ask
+
+    def test_otr_ask_ends_with_the_code_of_the_button_or_70(self) -> None:
+        question = lambda seconds: lambda _: ask.ask("Remote screen", "Allow?", ["No:11", "Yes:0"], 0, seconds)
+
+        async def no() -> None:
+            await self.see("Allow?")
+            await self.shot("ask")
+            await self.press("No")
+
+        self.assertEqual(self.go(question(0), no()), 11)
+        self.assertEqual(self.go(question(0.3), asyncio.sleep(0)), 70)
+
+    def test_otr_ask_keeps_the_notice_while_its_file_is_there(self) -> None:
+        file = self.folder / "on"
+        file.touch()
+        self.patch((ask, "EVERY", 0.05))
+
+        async def person() -> None:
+            await self.see("being watched")
+            await self.shot("remote-frame")
+            await self.press("Hide")
+            await asyncio.sleep(0.1)
+            self.assertFalse([w for w in self.shown() if isinstance(w, Gtk.Button)])
+            file.unlink()
+
+        self.assertEqual(self.go(lambda _: ask.toast("Your screen is being watched", "Hide", file), person()), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
