@@ -17,7 +17,8 @@ ok "firewall: the service loads this file before the network, reloads it, and it
 ok "firewall: on in the image and after an update (units.sh), loaded at once by the update, nftables in the package list" '( . $OTR/lib/units.sh; echo $OTR_UNITS_ON ) | grep -qw openthinrdp-firewall.service &&
   grep -q "^systemctl reload-or-restart openthinrdp-firewall.service" /src/management/publish/install.sh && pkg_list amd64 /src/image/lb/packages.list | grep -qx nftables &&
   pkg_list arm64 /src/image/lb/packages.list | grep -qx nftables'
-FWL=$(grep 'systemctl is-active -q openthinrdp-firewall.service' $OTR/selftest.sh)
-ok "firewall: the self test says when it is off, and when it is on" '[ -n "$FWL" ] && [ "$( r(){ echo "$1|$2"; }; systemctl(){ return 3; }; eval "$FWL" )" = "WARN|Firewall" ] &&
-  [ "$( r(){ echo "$1|$2"; }; systemctl(){ return 0; }; eval "$FWL" )" = "OK|Firewall" ]'
+mkdir -p /tmp/fwbin
+fws(){ printf '#!/bin/sh\nexit %s\n' $1 > /tmp/fwbin/systemctl; chmod +x /tmp/fwbin/systemctl; PATH=/tmp/fwbin:$PATH $OTR/selftest.sh | grep -F '**Firewall**'; }
+ok "firewall: the self test says when it is off, and when it is on" 'fws 3 | grep -qF -- "- \`WARN\` **Firewall**" && fws 0 | grep -qF -- "- \`OK  \` **Firewall**"'
+rm -rf /tmp/fwbin
 nft delete table inet openthinrdp 2>/dev/null; rm -f /tmp/fw.err

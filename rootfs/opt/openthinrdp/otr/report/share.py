@@ -1,0 +1,80 @@
+"""The management folder, mounted for the time of a report: for root only (it holds the keys and passwords of the site, and the
+files of every other device). Nothing is used from the folder itself: a copy of root is taken, checked and used."""
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from types import TracebackType
+
+from .. import events, hardware, shell
+
+MOUNT = Path("/run/openthinrdp-share")
+SIGNATURES = ("", ".sig", ".mldsa")
+BOOT_SECONDS = 180          # right after it the network may be up before names resolve
+WAIT_FOR_NAME = 30
+
+
+class Share:
+    def __init__(self, unc: str, credentials: str, log: Path) -> None:
+        self.unc, self.credentials, self.log = unc.replace("\\", "/"), credentials, log
+        self.root = MOUNT
+
+    def _mount(self) -> None:
+        done = shell.call("common", 'cifs_mount "$1" "$2" "$3" 2>&1', self.unc, str(MOUNT), self.credentials)
+        with self.log.open("ab") as log:
+            log.write(done.stdout)
+
+    def mounted(self) -> bool:
+        return shell.succeeds("mountpoint", "-q", MOUNT)
+
+    def __enter__(self) -> "Share":
+        MOUNT.mkdir(parents=True, exist_ok=True)
+        if not self.mounted():
+            MOUNT.chmod(0o700)
+            self._mount()
+        if not self.mounted() and float(hardware.read(hardware.PROC / "uptime").split()[0]) < BOOT_SECONDS:
+            server = self.unc.removeprefix("//").partition("/")[0]
+            end = time.monotonic() + WAIT_FOR_NAME
+            while time.monotonic() < end and not shell.succeeds("getent", "hosts", server):
+                time.sleep(2)
+            self._mount()
+        self.private = tempfile.TemporaryDirectory(prefix="openthinrdp-take.", dir="/run")
+        return self
+
+    def __exit__(self, kind: type[BaseException] | None, value: BaseException | None, trace: TracebackType | None) -> None:
+        subprocess.run(["umount", MOUNT], stderr=subprocess.DEVNULL, check=False)
+        self.private.cleanup()
+
+    def has(self, name: str) -> bool:
+        return (self.root / name).is_file()
+
+    def take(self, name: str) -> Path | None:
+        """A private copy of a file, its signatures next to it; None when it cannot be copied."""
+        copy = Path(self.private.name) / name.replace("/", "_")
+        for suffix in SIGNATURES:
+            Path(f"{copy}{suffix}").unlink(missing_ok=True)
+        try:
+            shutil.copyfile(self.root / name, copy)
+        except OSError:
+            return None
+        for suffix in SIGNATURES[1:]:
+            try:
+                shutil.copyfile(self.root / f"{name}{suffix}", f"{copy}{suffix}")
+            except OSError:
+                pass                # no signature: the check says so
+        return copy
+
+    def put(self, source: Path, name: str) -> bool:
+        """Whole files only, the manager reads them at any moment: a copy under another name, then one rename."""
+        target = self.root / name
+        new = Path(f"{target}.new")
+        try:
+            shutil.copyfile(source, new)
+            os.replace(new, target)
+        except OSError as e:
+            new.unlink(missing_ok=True)
+            events.event(f"report: {name} not written in the management folder: {e.strerror}")
+            return False
+        return True

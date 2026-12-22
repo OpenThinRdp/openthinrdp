@@ -112,10 +112,8 @@ skey install cert1 < /tmp/c2.pem >/dev/null 2>&1; CI1=$?; HALF=$(skey status | g
 skey install cert1 < /tmp/c1.pem >/dev/null 2>&1; CI2=$?
 ok "sign-in key: a person waiting for the certificate is not listed; only the certificate of the request is installed, readable by the kiosk" '[ $HALF = 0 ] && [ $CI1 = 2 ] && [ $CI2 = 0 ] &&
   [ -s $SDIR/p/cert1/cert.pem ] && [ "$(stat -c %a $SDIR/p/cert1/cert.pem)" = 644 ] && skey status | grep -q "^person=cert1 cert PESA-1 "'
-RS=$(sed -n '/^  SST=\$("\$OTR\/signin-key.sh" status/,/^  line "SIGNIN_PEOPLE=/p' $OTR/lib/report-status.sh)
-( export OTR_TPM_DEV=/dev/null OTR_TPM_SYS=$TS/sys PATH=$TS/bin:$PATH; eval "$RS" ) > /tmp/rs.out 2>&1
-ok "report: the sign-in of the device for the manager: the TPM, its lockout, the fingerprint key, the wrong ones, blocked, who is enrolled (id, kind, user only)" '[ "$(echo "$RS" | wc -l)" = 3 ] &&
-  grep -qx SIGNIN_TPM=yes /tmp/rs.out && grep -qx SIGNIN_FP=ok /tmp/rs.out && grep -qx SIGNIN_LOCKOUT=open /tmp/rs.out && grep -qx SIGNIN_FAILS=0 /tmp/rs.out &&
+( export OTR_TPM_DEV=/dev/null OTR_TPM_SYS=$TS/sys PATH=$TS/bin:$PATH; reportrun; grep '^SIGNIN_' /run/openthinrdp-status.txt ) > /tmp/rs.out 2>&1
+ok "report: the sign-in of the device for the manager: the TPM, its lockout, the fingerprint key, the wrong ones, blocked, who is enrolled (id, kind, user only)" 'grep -qx SIGNIN_TPM=yes /tmp/rs.out && grep -qx SIGNIN_FP=ok /tmp/rs.out && grep -qx SIGNIN_LOCKOUT=open /tmp/rs.out && grep -qx SIGNIN_FAILS=0 /tmp/rs.out &&
   grep -qx SIGNIN_BLOCKED=no /tmp/rs.out && grep -qx "SIGNIN_PEOPLE=cert1:cert:PESA-1 mario:password:PESA-1 rossi:password:ROSSI" /tmp/rs.out && ! grep -q "482691735204\|deadbeef" /tmp/rs.out'
 cp -a $SDIR /tmp/signin.keep; skey forget all; FA=$(skey status | grep ^fp=); printf '482691735204\nPassword.Pesa1\n' | skey enroll mario password PESA-1 >/dev/null 2>&1; FAE=$?
 ok "sign-in key: forget all takes everybody away with the fingerprint key; the next enrolment makes a new one" '[ "$FA" = fp=none ] && [ $FAE = 0 ] && skey status | grep -qx fp=ok &&

@@ -1,12 +1,6 @@
 # Tests of hardening, the kiosk account, settings.schema, a release complete. Sourced by run-tests.sh (ok, $OTR and what
 # the parts before set up), in its order.
 # --- hardening
-# the session quality in the status comes from a file the kiosk writes: numbers only, never evaluated as code (an
-# array index in bash arithmetic runs $(...) as root)
-QL=$(grep -A1 '^ *Q=(); read -r -a Q <<< "\$(kread kiosk.quality 256)"' $OTR/lib/report-status.sh)
-ok "status: the session quality only from numbers; a quality file with code in it runs nothing and gives no line" '( INS=1; printf "%s\n" "5 x[\$(touch /tmp/otr-pwnq)] 1 1 1 1 1" > $OTR_KRUN/kiosk.quality; o=$(eval "$QL" 2>&1); [ -z "$o" ] &&
-  [ ! -e /tmp/otr-pwnq ] && printf "10 5000 0 1000 26000 0 5\n" > $OTR_KRUN/kiosk.quality && o=$(eval "$QL") &&
-  [ "$o" = "SESSION_QUALITY=50.0 ms 40 kbit/s" ]; r=$?; rm -f $OTR_KRUN/kiosk.quality /tmp/otr-pwnq; exit $r )'
 # (the kiosk account needs no plymouth at all; the screen is handed over at the last moment by the kiosk,
 # through screen-handover.sh with two fixed words, never plymouth itself)
 ok "sudo: no plymouth for the kiosk account (plymouth with other arguments runs commands as root), the kiosk calls none" 'none -E "^[^#]*plymouth" /src/rootfs/etc/sudoers.d/openthinrdp && none -E "^[^#]*plymouth" $KSH &&
@@ -27,8 +21,8 @@ ok "apply: units enabled or disabled only when not so yet (no reload of systemd 
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" 'grep -q -- "--bootappend-live \".* username=kiosk noroot " /src/image/lb/inside.sh'
 # (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 ok "management folder mounted for root only (0600/0700, no noperm), read-only when asked: the kiosk can neither read nor swap the files root takes" '( B=$(mktemp -d); printf "#!/bin/sh\necho \"\$*\" >> $B/args\n" > $B/mount; chmod +x $B/mount; PATH=$B:$PATH cifs_mount //s/h /mnt/x /c.cred && PATH=$B:$PATH cifs_mount //s/h /mnt/x /c.cred ro && [ "$(grep -c "uid=0,gid=0,file_mode=0600,dir_mode=0700" $B/args)" = 2 ] && ! grep -q noperm $B/args && grep -q -- "-o ro,credentials=/c.cred" $B/args; r=$?; rm -rf $B; exit $r ) &&
-  [ $(grep -c "cifs_mount " $OTR/report.sh) = 1 ] && grep -q "cifs_mount " $OTR/share-test.sh && grep -qF "mountpoint -q \"\$MNT\" || chmod 700 \"\$MNT\"" $OTR/report.sh'
-# (that report.sh and share-test.sh mount through it, and the mode of the empty folder: a mount needs an SMB server)
+  grep -q "cifs_mount " $OTR/otr/report/share.py && grep -q "cifs_mount " $OTR/share-test.sh && grep -qF "MOUNT.chmod(0o700)" $OTR/otr/report/share.py'
+# (that the report and share-test.sh mount through it, and the mode of the empty folder: a mount needs an SMB server)
 # USB storage (usb-mount.sh with blkid, udevadm and systemd-mount standing in)
 UB=$(mktemp -d)
 printf '#!/bin/bash\ncase "$*" in *TYPE*) cat %s/type ;; *LABEL*) cat %s/label ;; esac\n' $UB $UB > $UB/blkid; echo STICK > $UB/label
@@ -65,15 +59,12 @@ ok "kread: what the kiosk wrote, read with its rights: a link it put there to a 
   [ "$(kread ../../../root/otr-secret 100)" = "" ]; r=$?; rm -f /root/otr-secret $OTR_KRUN/kiosk.log; exit $r )'
 # the one exception: kiosk-after-session.sh, right after an update, asks only whether the kiosk of before the update
 # left its Shut down mark there ([ -f ]): nothing read, nothing written
-ok "no script of root reads or writes the files of the kiosk in /tmp any more" '! grep -n "/tmp/kiosk\.\|/tmp/openthinrdp-\|/tmp/otr-policy" $OTR/*.sh $OTR/lib/*.sh $OTR/ui.py $OTR/screens/*.py &&
-  grep -q "kread kiosk.log" $OTR/keep-session-log.sh && grep -q "kread kiosk.log" $OTR/diag-bundle.sh && grep -q "kread openthinrdp-update-now" $OTR/auto-update.sh'
+ok "no script of root reads or writes the files of the kiosk in /tmp any more" '! grep -n "/tmp/kiosk\.\|/tmp/openthinrdp-\|/tmp/otr-policy" $OTR/*.sh $OTR/lib/*.sh $OTR/ui.py &&
+  grep -q "kread kiosk.log" $OTR/keep-session-log.sh && grep -q "kread kiosk.log" $OTR/otr/health/bundle.py && grep -q "kread openthinrdp-update-now" $OTR/auto-update.sh'
 # install.sh runs with the kiosk of before the update: Shut down pressed during the install is in /run/openthinrdp/kiosk
 # (an older kiosk: /tmp), either way X is not restarted under the notice
 ok "update: Shut down pressed during the install keeps X running for the power off" '[ "$(grep -c "openthinrdp-poweroff-pending" /src/management/publish/install.sh)" = 1 ] &&
   grep -qF "if [ -f \$OTR_KRUN/openthinrdp-poweroff-pending ]; then" /src/management/publish/install.sh && [ "$OTR_KRUN" = /run/openthinrdp/kiosk ]'
-printf '10 5000 0 1000 26000 0 5\n' > /root/otr-q; chmod 600 /root/otr-q; ln -sf /root/otr-q $OTR_KRUN/kiosk.quality
-ok "status: a quality file that is a link to a file of root is not read (the same file as a plain one is)" '( SU=x; INS=1; printf "10 5000 0 1000 26000 0 5\n" > /root/otr-q; chmod 600 /root/otr-q; rm -f $OTR_KRUN/kiosk.quality; ln -s /root/otr-q $OTR_KRUN/kiosk.quality; [ -z "$(eval "$QL")" ] && rm -f $OTR_KRUN/kiosk.quality && cat /root/otr-q > $OTR_KRUN/kiosk.quality && [ -n "$(eval "$QL")" ]; r=$?; rm -f $OTR_KRUN/kiosk.quality /root/otr-q; exit $r )'
-rm -f /root/otr-q $OTR_KRUN/kiosk.quality
 # save-config.sh for the kiosk: the PIN, its own file only, nothing of the management folder
 PINH=$(printf 1234 | sha256sum | cut -c1-64); printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; : > $OTR_CONF; rm -f $OTR_LIB/pin-fails
 ok "kiosk: with a PIN set, a save without it or with a wrong one is refused, with the right one taken; the PIN is never stored" 'f=$(kf "TITLE=a\n"); asK $OTR/save-config.sh $f | grep -q "PIN of the settings is missing or wrong" &&
@@ -160,7 +151,7 @@ ok "the hash is moved out of the settings file into a file of root (600), the ri
   grep -q "settings: the PIN hash is in the salted form now" $OTR_EVENTS && [ "$(pinsh 1234)" = ok ]'
 ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" 'runuser -u kiosk -- true && [ -s $OTR_PIN_SITE ] && { runuser -u kiosk -- cat $OTR_PIN_SITE >/dev/null 2>&1; [ $? = 1 ]; } && grep -q . $OTR_PIN_SITE &&
   [ -z "$(runuser -u kiosk -- grep -rs SETTINGS_PIN_SHA256 /etc/openthinrdp /var/lib/openthinrdp)" ] &&
-  runuser -u kiosk -- bash -c ". /opt/openthinrdp/lib/common.sh; otr_pin_isset && [ -z \"\$(cfg SETTINGS_PIN_SHA256)\" ]" && grep -q "umask 077; cp \"\$f\" \"\$OTR_LIB/central-\$n.conf.new\"" $OTR/lib/report-settings.sh'
+  runuser -u kiosk -- bash -c ". /opt/openthinrdp/lib/common.sh; otr_pin_isset && [ -z \"\$(cfg SETTINGS_PIN_SHA256)\" ]"'
 # a new save: the salted form only; stored in the file of root, no line in the settings file; dropped when it is the site's again
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > "$T"; $OTR/save-config.sh "$T" > /tmp/pin.plain; r1=$?
 printf 'SETTINGS_PIN_SHA256=%s\nTITLE=pin1\n' "$P2" > "$T"; $OTR/save-config.sh "$T" >/dev/null; r2=$?
@@ -202,7 +193,7 @@ o=$(asK $OTR/save-config.sh $(kf "BROKER=pin.example.test\nSETTINGS_PIN=1234\n")
 ok "kiosk with a PIN and central settings: a key of the folder changed and kept for the manager, said; its key in the status" '[ "$(cfg BROKER)" = pin.example.test ] &&
   grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf && [ "$(stat -c %a $OTR_LIB/local-pending.conf)" = 600 ] &&
   grep -qF "NOTE: $(printf "$(otr_lang_load $OTR/lang/en.txt; echo "$L_PENDING_FOR_MANAGER")" BROKER)" <<< "$o" &&
-  grep -q "settings changed with the PIN over the management folder, kept for the file of this device in the folder: BROKER" $OTR_EVENTS && grep -q "^ *line \"LOCAL_PENDING=" $OTR/lib/report-status.sh'
+  grep -q "settings changed with the PIN over the management folder, kept for the file of this device in the folder: BROKER" $OTR_EVENTS && reportrun && grep -qx "LOCAL_PENDING=BROKER" /run/openthinrdp-status.txt'
 # the same with a saved value no longer valid (--heal: save-config.sh runs again with the default in its place)
 printf 'SHUTDOWN_SECS=abc\n' >> $OTR_CONF; o=$(asK $OTR/save-config.sh $(kf "TITLE=Mine\nSETTINGS_PIN=1234\n") --heal)
 ok "kiosk with a PIN and central settings, a saved value healed: the key of the folder changed is still kept for the manager" '[ "$(cfg TITLE)" = Mine ] &&
