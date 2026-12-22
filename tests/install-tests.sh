@@ -4,7 +4,7 @@ IT=$(mktemp -d); chmod 755 $IT; mkdir -p $IT/repo $IT/build
 # the preseed (the scripts it runs from the medium: installer-tests.sh runs them)
 PS=/src/image/lb/preseed.cfg.in
 # --- the preseed
-ok "preseed: the early and the late command are the scripts on the medium; no swap partition, no question for it, one recipe" 'grep -qx "d-i partman/early_command string sh /cdrom/install/install-early.sh" $PS && grep -qx "d-i preseed/late_command string sh /cdrom/install/install-late.sh" $PS &&
+ok "preseed: the early and the late command are the scripts on the medium; no swap partition, no question for it, one recipe" 'grep -qx "d-i partman/early_command string sh /cdrom/install/install-early.sh" $PS && grep -qx "d-i preseed/late_command string cp /cdrom/install/install-late.sh /cdrom/install/install-disk.sh /tmp && sh /tmp/install-late.sh" $PS &&
   grep -qx "d-i partman-basicfilesystems/no_swap boolean false" $PS && ! grep -q "choose_recipe" $PS'
 ok "preseed: no firmware copied by the installer, no password hash in the file, every line with its owner" 'grep -qx "d-i hw-detect/firmware-lookup string never" $PS &&
   grep -qx "d-i passwd/user-password-crypted password !" $PS && ! grep -q "@ADMIN_HASH@\|ADMIN_HASH" $PS /src/image/lb/inside.sh && ! grep -qE "^[a-z-]+/[a-z]" $PS'

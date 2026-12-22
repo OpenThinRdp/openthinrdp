@@ -1,5 +1,6 @@
 #!/bin/sh
-# Run by the installer after the installation (preseed preseed/late_command), from the medium: /cdrom/install/install-late.sh.
+# Run by the installer after the installation (preseed preseed/late_command), from a copy in /tmp of the
+# medium's install/ folder.
 # See the comments in preseed.cfg for what it does and why (BIOS boot loader, firmware squashfs, install-finish.sh).
 # OTR_TARGET, OTR_CDROM: other places, for the tests.
 . "${0%/*}/install-disk.sh"

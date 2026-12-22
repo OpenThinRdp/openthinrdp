@@ -126,7 +126,7 @@ ok "build: the automatic installation's menu options, US console keymap for a Ch
 ok "build with AUTO_INSTALL=no: a preseed all the same, with what the installed system needs and no answer" '[ "$N" = "preseed/file=/cdrom/install/preseed.cfg" ] && [ "$(cat $ER/preseed-no)" = "d-i hw-detect/load_firmware boolean false
 d-i hw-detect/firmware-lookup string never
 d-i partman/early_command string sh /cdrom/install/install-early.sh ask
-d-i preseed/late_command string sh /cdrom/install/install-late.sh" ]'
+d-i preseed/late_command string cp /cdrom/install/install-late.sh /cdrom/install/install-disk.sh /tmp && sh /tmp/install-late.sh" ]'
 # the build itself (live-build, minutes and the network) cannot run here: it is only checked to use these two
 ok "build: inside.sh takes the options and the preseed from preseed.sh" 'grep -qxF "CFG+=(--bootappend-install \"\$(preseed_append)\")" /src/image/lb/inside.sh &&
   grep -qx "preseed_write \$B/image/lb/preseed.cfg.in config/includes.binary/install/preseed.cfg" /src/image/lb/inside.sh'

@@ -82,7 +82,9 @@ d-i pkgsel/update-policy select none
 # never "the first disk", which can be the installation stick. Alongside Windows: the internal disk chosen in the early
 # command, the one the PC starts from, also when the free space was on another one. When it cannot be told, no boot loader is written and
 # the installer says so.
-d-i preseed/late_command string sh /cdrom/install/install-late.sh
+# Run from a copy: while the script (or its folder) is open, /cdrom cannot be unmounted, and apt-install, which the
+# script calls for grub-pc, then asks to insert the CD, for ever (BIOS PC installed from a CD or DVD).
+d-i preseed/late_command string cp /cdrom/install/install-late.sh /cdrom/install/install-disk.sh /tmp && sh /tmp/install-late.sh
 d-i grub-installer/only_debian boolean true
 d-i grub-installer/with_other_os boolean true
 d-i grub-installer/bootdev string default
