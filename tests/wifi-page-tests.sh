@@ -1,7 +1,7 @@
 # The Wi-Fi page of the kiosk (ui.py wifi), used as a person uses it: on a real X server (Xvfb, of this container
 # only), with clicks and keys, and a wifi.sh stand-in that says what the page asked of it. Sourced by run-tests.sh
 # (ok, $OTR). The positions are those of the page on a 1024x768 screen.
-apt-get install -y -qq --no-install-recommends xvfb xdotool python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core >/dev/null 2>&1
+x_pkgs xvfb xdotool python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core
 WPD=$(mktemp -d); mkdir $WPD/bin
 # sudo -n /opt/openthinrdp/wifi.sh ... reaches the stand-in: three networks around, two saved (one of the settings,
 # one added here and not around); Ufficio is no longer around once $WPD/gone exists

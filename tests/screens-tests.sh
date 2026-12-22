@@ -1,6 +1,6 @@
 # --- the badge on the sign-in screen (ui.py) and around it (kiosk.sh, kiosk-session.sh). Sourced by run-tests.sh.
 # A badge counts only while the sign-in screen that asks for it is up.
-apt-get install -y -qq --no-install-recommends xvfb xdotool procps python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core >/dev/null 2>&1
+x_pkgs xvfb xdotool procps python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core
 BD=$(mktemp -d)
 Xvfb :43 -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & PXB=$!
 for _ in $(seq 100); do [ -e /tmp/.X11-unix/X43 ] && break; sleep 0.1; done
