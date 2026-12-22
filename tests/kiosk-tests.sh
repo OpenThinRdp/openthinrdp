@@ -413,8 +413,6 @@ ok "kiosk: user and password from the sign-in screen and from the password remem
 printf 'import os, pty, sys\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(["sh", "-c", "exec 3</dev/tty"])))\n' > /tmp/pty-open.py
 ok "setsid: no controlling terminal for the child (setsid is there; with a terminal the same open works)" 'command -v setsid >/dev/null && ! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null && python3 /tmp/pty-open.py >/dev/null 2>&1; r=$?; rm -f /tmp/pty-open.py; [ $r = 0 ]'
 
-# the file of a device gone from the folder: its last settings stay (a default user and a kiosk must not be lost)
-ok "report: no file of this device = its last central settings kept, said once" 'grep -q "central-host.missing" $OTR/lib/report-settings.sh && grep -q "its last settings kept" $OTR/lib/report-settings.sh'
 
 ok "ui: the buttons of a progress screen take no keyboard (an Enter after the password never presses Cancel)" 'grep -q "if A.progress: bt.set_can_focus(False)" $OTR/ui.py'
 

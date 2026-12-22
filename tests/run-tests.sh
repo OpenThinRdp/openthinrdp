@@ -83,6 +83,8 @@ t screens-tests.sh
 
 t usb-stick-tests.sh
 t publish-tests.sh
+# --- updates cut off, going back, the bands, the hours, publishing
+t update-cut-tests.sh
 
 t network-tests.sh
 

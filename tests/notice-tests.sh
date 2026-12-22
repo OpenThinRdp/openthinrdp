@@ -1,5 +1,5 @@
 # Tests of: the step through 0.4.4 for a very old device (install.sh of the package, update-bridge.sh), the signed security
-# notice (lib/notice.sh, the band of the sign-in screen), security=yes crossing a major update, and the line for a live
+# notice (lib/notice.sh, the band of the sign-in screen), security fixes crossing a major update, and the line for a live
 # stick that cannot update. Sourced by run-tests.sh after the update tests: it uses their throw-away keys ($GNUPGHOME,
 # project key p@, site key s@, stranger x@), release() and notice_github_check(), and leaves the files it touches as it found them.
 cfg_unload
@@ -144,15 +144,15 @@ nclean
 kill $NP 2>/dev/null; wait $NP 2>/dev/null; unset OTR_UPDATE_NOTICE_URL
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_LIB/pq-required.github $OTR_LIB/notice.txt /run/openthinrdp-notice
 
-# --- a major release: installs by itself without a management folder, security=yes or not; with one, it waits for the manager
+# --- a major release: installs by itself without a management folder, with security fixes or not; with one, it waits for the manager
 echo 0.1.0 > $OTR/VERSION; rm -rf /tmp/otr-release; nclean; : > $OTR_EVENTS
-secrel(){ release "$1" p@example.invalid /tmp/otr-release "$1"; echo "security=yes" >> /tmp/otr-release/LATEST.txt; gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o /tmp/otr-release/LATEST.txt.sig /tmp/otr-release/LATEST.txt; }
+secrel(){ release "$1" p@example.invalid /tmp/otr-release "$1"; echo "security_since=$1" >> /tmp/otr-release/LATEST.txt; gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o /tmp/otr-release/LATEST.txt.sig /tmp/otr-release/LATEST.txt; }
 secrel 0.2.0; notice_github_check
-ok "security=yes in the signed LATEST.txt: a major release installs by itself on a device without a management folder" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
+ok "security fixes in the signed LATEST.txt (security_since): a major release installs by itself on a device without a management folder" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
 nclean; release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; notice_github_check
-ok "without security=yes the same major release installs by itself too, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
+ok "without security_since the same major release installs by itself too, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
 nclean; printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; secrel 0.2.0; notice_github_check
-ok "security=yes on a device with a management folder: a major update still waits for the manager" 'grep -q "major update (0.2.0), installed once it is released from the manager" $NU/status'
+ok "security fixes on a device with a management folder: a major update still waits for the manager" 'grep -q "major update (0.2.0), installed once it is released from the manager" $NU/status'
 rm -f $OTR_LIB/central-common.conf; nclean
 
 # --- C: a live stick that keeps nothing cannot update: the line for the person, from the index alone
