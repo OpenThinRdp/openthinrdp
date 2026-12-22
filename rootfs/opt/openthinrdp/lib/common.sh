@@ -68,6 +68,8 @@ otr_pin_write(){ local t; t=$(mktemp "$OTR_ETC/.pin.XXXXXX" 2>/dev/null) && chmo
 # into its file of root, and the line out of the settings file. Root, idempotent, cheap when there is nothing to do.
 otr_pin_migrate(){ local v
   [ "$(id -u)" = 0 ] && grep -qs '^SETTINGS_PIN_SHA256=' "$OTR_CONF" "$OTR_SITE" || return 0
+  # (handed back to an older version being installed now, otr_pin_hand_back)
+  if [ -e /run/openthinrdp-pin-handback ] && updating; then return 0; fi
   if grep -qs '^SETTINGS_PIN_SHA256=' "$OTR_CONF"; then
     v=$(kv SETTINGS_PIN_SHA256 "$OTR_CONF" | sed 's/^ *//; s/ *$//')
     otr_pin_write "$OTR_PIN" "$v" && sed -i '/^SETTINGS_PIN_SHA256=/d' "$OTR_CONF"
@@ -77,6 +79,17 @@ otr_pin_migrate(){ local v
     otr_pin_write "$OTR_PIN_SITE" "$v" && sed -i '/^SETTINGS_PIN_SHA256=/d' "$OTR_SITE"
   fi
   return 0; }
+# otr_pin_hand_back: going back to a version from before the PIN had files of root (before 0.5.0): it reads the hash from
+# the settings, so without this the settings would open with no PIN. The hash goes back there (the one of the device to
+# its settings, the one of the site to site.conf, readable by the kiosk as on that version) and the files go: what that
+# version changes is what counts at the next update, which takes the line out again (otr_pin_migrate)
+otr_pin_hand_back(){ local pair p f
+  : > /run/openthinrdp-pin-handback
+  for pair in "$OTR_PIN $OTR_CONF" "$OTR_PIN_SITE $OTR_SITE"; do p=${pair% *}; f=${pair#* }
+    [ -e "$p" ] || continue
+    { grep -v '^SETTINGS_PIN_SHA256=' "$f" 2>/dev/null; printf 'SETTINGS_PIN_SHA256=%s\n' "$(tr -d '\r\n ' < "$p")"; } > "$f.otr-new" \
+      && { [ ! -e "$f" ] || chmod --reference="$f" "$f.otr-new"; } && mv -f "$f.otr-new" "$f" && rm -f "$p" || { rm -f "$f.otr-new"; return 1; }
+  done; return 0; }
 # otr_pin_match <stored value>, the PIN on stdin; compared in constant time
 otr_pin_match(){ python3 -c 'import hashlib, hmac, sys
 s = sys.argv[1]; p = sys.stdin.buffer.read(256)

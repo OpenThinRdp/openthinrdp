@@ -390,6 +390,8 @@ case "${V[UPDATE_TO]}" in ''|latest|ultima|ultimo) V[UPDATE_TO]=latest ;; *) [[ 
 V[UPDATE_MAJOR]=$(low "$(get UPDATE_MAJOR)"); [ -z "${V[UPDATE_MAJOR]}" ] || [[ ${V[UPDATE_MAJOR]} =~ ^[0-9a-z._-]+$ ]] || err "UPDATE_MAJOR" "$L_BAD_UPDATE_TO"
 V[UPDATE_IGNORE]=$(low "$(get UPDATE_IGNORE)"); [ -z "${V[UPDATE_IGNORE]}" ] || [[ ${V[UPDATE_IGNORE]} =~ ^[0-9a-z._-]+$ ]] || err "UPDATE_IGNORE" "$L_BAD_UPDATE_TO"
 V[UPDATE_HOURS]=$(get UPDATE_HOURS | tr -d ' '); [ -z "${V[UPDATE_HOURS]}" ] || [[ ${V[UPDATE_HOURS]} =~ ^([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-4])$ ]] || err "UPDATE_HOURS" "$L_BAD_UPDATE_HOURS"
+# (the same hour twice would leave no hour to install in)
+[[ ${V[UPDATE_HOURS]} =~ ^([0-9]+)-([0-9]+)$ ]] && [ $((10#${BASH_REMATCH[1]})) = $((10#${BASH_REMATCH[2]})) ] && err "UPDATE_HOURS" "$L_BAD_UPDATE_HOURS"
 anon_known "$(get ANON_STATS)" || err "ANON_STATS" "$L_BAD_ANON_STATS"
 V[ANON_STATS]=$(anon_level "$(get ANON_STATS)")
 case "$(low "$(get CAMERA_MAX)")" in 720*|hd) V[CAMERA_MAX]=720p ;; 1080*|fhd|fullhd) V[CAMERA_MAX]=1080p ;; max|massima|maximum) V[CAMERA_MAX]=max ;; *) V[CAMERA_MAX]=auto ;; esac

@@ -10,7 +10,9 @@ A version is published only when every point below holds. A known defect is neve
    sessions, USB and updates; the manager on the real management folder, every page drawn.
 4. **The anonymous error counts** of the version before ([privacy.md](privacy.md)): the new one must not bring back
    a problem that was gone.
-5. **A major update?** (a change to how a session connects or runs): the file `MAJOR` set to the version and the
+5. **Security fixes in this release?** The file `management/publish/SECURITY_SINCE` set to its version (otherwise
+   left as it is): every device older than that is told so, also after later releases.
+   **A major update?** (a change to how a session connects or runs): the file `MAJOR` set to the version and the
    entry of the [CHANGELOG](../CHANGELOG.md) marked **Major update**. Devices with a management folder then install
    it only once the manager released it, with a second confirmation; devices without one install it by themselves
    (versions before 0.5.0 ask first: think twice, an unanswered question leaves them on the old version).

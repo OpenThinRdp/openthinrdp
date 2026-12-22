@@ -124,10 +124,10 @@ ok "kiosk: the band of a notice for an unmanaged device has Update now and Not n
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; notice_now
 ok "kiosk: the band of a managed device has Close only, and says the administrator updates it" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args &&
   [[ "${NB_ARGS[*]}" != *"Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"Admin"* ]] )'
-( kload; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
+( kload; NOTICE_WAIT=0; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
 ok "kiosk: a managed device pressing the only button asks nothing of auto-update.sh" '[ ! -e $OTR_KRUN/openthinrdp-update-now ] && [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ]'
 rm -f $OTR_LIB/central-common.conf $OTR_KRUN/notice-closed; notice_now
-( kload; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
+( kload; NOTICE_WAIT=0; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
 ok "kiosk: Update now on the band asks auto-update.sh to check at once (the file of the kiosk) and closes the band for this start" '[ "$(cat $OTR_KRUN/openthinrdp-update-now)" = sec-3 ] &&
   [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ] && grep -q "from the security notice sec-3" /tmp/nb.ev && ( kload; ! notice_band_args )'
 rm -f $OTR_KRUN/notice-closed

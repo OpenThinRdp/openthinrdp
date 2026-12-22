@@ -77,7 +77,8 @@ fi
 # software updates from GitHub (asked at most every 3 hours), or none
 case "$(cfg UPDATE_FROM)" in
   github) "$OTR/auto-update.sh" check-github ;;
-  off)    mkdir -p "$OTR_LIB/update"; echo "software updates off (UPDATE_FROM=off)" > "$OTR_LIB/update/status" ;;
+  # (and no band of a newer version or of a security notice stays on the sign-in screen)
+  off)    mkdir -p "$OTR_LIB/update"; echo "software updates off (UPDATE_FROM=off)" > "$OTR_LIB/update/status"; rm -f /run/openthinrdp-newer /run/openthinrdp-notice ;;
 esac
 # the signed security notice of the project (lib/notice.sh): from GitHub on a device without a management folder (which
 # only publishes again the notice it has when it has one), not where the updates are off. The folder's own is read above.

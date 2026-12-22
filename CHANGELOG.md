@@ -2,11 +2,23 @@
 
 Every release, newest first. **Security** marks what every device should get at once. A *Major update* (in bold at
 the start of an entry, and in the file MAJOR of the repository) changes how a session connects or runs: a device
-with a management folder installs it only once the manager released it, one without asks on its screen.
+with a management folder installs it only once the manager released it, one without installs it by itself
+(versions before 0.5.0 ask on their screen).
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
 ## Unreleased
 
+- **Security: a badge signs in only while the sign-in screen that asks for it is up.** A badge read before, during
+  a session with the Windows password or while another screen was shown, stayed on the device and opened its
+  person's desktop when the screen came back. With a badge and a PIN, another badge takes the place of the one
+  read, and after 30 seconds without the PIN it is forgotten.
+- **Security: the remote screen** takes its viewer page only from itself, starts only when its two ports are its
+  own, and a web page open on the administrator's PC can no longer end it. What it says stays in the journal.
+- **An update cut off by a power cut is finished at the next start**, before the screen of the kiosk; files are
+  replaced whole, never half written.
+- **Going back below 0.5.0 keeps the PIN of the settings.**
+- **A release with security fixes stays one**: devices without the fix are told so also after later releases
+  (`security_since=`, in place of the `-S` option of `make-update.sh`).
 - **Security: the PIN of the settings cannot be guessed offline.** Its hash was in a settings file every account of the
   device reads, so whoever sat at the kiosk could try a 4 to 6 digit PIN against it at leisure. It now lives in a file
   of root; the dialog asks root to check what is typed (`settings-pin.sh`, with the lockout of five wrong PINs). The plain

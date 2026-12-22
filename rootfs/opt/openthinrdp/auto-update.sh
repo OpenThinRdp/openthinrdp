@@ -33,13 +33,20 @@ SITE_PQ=$OTR_PQ_SITE
 W=$OTR_LIB/update
 ST=$W/status
 # a device of a management folder: the newest release of the project when it is newer than this device and the site
-# has not chosen to ignore it (newer_check): "version=<v>" and "security=yes|no", for the band of the sign-in screen
+# has not chosen to ignore it (newer_check): "version=<v>" and "security_missing=yes|no", for the band of the sign-in screen
 NEWER=/run/openthinrdp-newer
 mkdir -p $W; chmod 700 $W
 # an update job of the manager (schedule.sh) asks now: no 3-hour pause, no UPDATE_HOURS, for one hour
 [ -n "$(find /run/openthinrdp-update-now -mmin -60 2>/dev/null)" ] && OTR_UPDATE_NOW=1
 # Update now, pressed on the sign-in screen (kiosk.sh notice_band): the same, once
-if [ "$1" = check-github ] && [ -n "$(kread openthinrdp-update-now 8)" ]; then OTR_UPDATE_NOW=1; rm -f "$OTR_KRUN/openthinrdp-update-now"; fi
+# (BUTTON: the person who pressed it is told how it went, answer_button; the request goes once this check holds the lock)
+BUTTON=""
+if [ "$1" = check-github ] && [ -n "$(kread openthinrdp-update-now 8)" ]; then OTR_UPDATE_NOW=1; BUTTON=1; fi
+ANSWER=/run/openthinrdp-update-answer
+# answer_button: for the kiosk (notice_band_run), "started" or the status that says why not
+answer_button(){ local s; s=$(cat $ST 2>/dev/null)
+  case $s in "found "*"install started") s=started ;; esac
+  printf '%s\n' "$s" > $ANSWER.new && chmod 644 $ANSWER.new && mv -f $ANSWER.new $ANSWER; }
 
 # Packages the last update could not install (install.sh writes their names to packages-missing): said in the status
 missing_note(){ [ -s "$OTR_LIB/packages-missing" ] && printf ', DEGRADED: missing packages %s' "$(cat "$OTR_LIB/packages-missing")"; }
@@ -52,6 +59,9 @@ if [ "$1" = install ]; then
   ev "software update $V: installing"
   echo "2 $V" > /run/openthinrdp-update-progress   # percent and version, for the screens (ui.py)
   : > "$L"
+  # a package left half installed by an install cut off before
+  DEBIAN_FRONTEND=noninteractive dpkg --configure -a >> "$L" 2>&1
+  rm -f /run/openthinrdp-pin-handback
   # Going back: install.sh installs a .deb only when it is newer than the installed one, and the install.sh of an
   # older package knows nothing of going back. So the FreeRDP of that version is put back here first (the reason to go
   # back is often FreeRDP itself), unless FreeRDP is pinned on this device.
@@ -68,6 +78,11 @@ if [ "$1" = install ]; then
       apt_install --allow-downgrades "${DG[@]}" >> "$L" 2>&1 \
         || { echo "ERROR $V: putting back its packages failed (log $L)" > $ST; ev "software update $V FAILED: putting back its packages"; rm -f /run/openthinrdp-update-progress; exit 1; }
     fi
+  fi
+  # going back below 0.5.0, which reads the PIN of the settings from the settings files (lib/common.sh)
+  if [ "${3-}" = downgrade ] && ! ver_le 0.5.0 "$V" && ! otr_pin_hand_back >> "$L" 2>&1; then
+    echo "ERROR $V: the PIN of the settings could not be kept, not installed (log $L)" > $ST
+    ev "software update $V FAILED: the PIN of the settings could not be kept"; rm -f /run/openthinrdp-update-progress; exit 1
   fi
   ( cd "$P" && timeout 1800 bash ./install.sh ) >> "$L" 2>&1; rc=$?
   rm -f /run/openthinrdp-update-progress
@@ -95,7 +110,7 @@ fi
 retry_missing(){ local f=$OTR_LIB/packages-missing m kb
   [ -s "$f" ] || return 0
   [ -z "$(find "$W/packages-retry" -mmin -60 2>/dev/null)" ] || return 0
-  touch "$W/packages-retry"; m=$(cat "$f"); apt_update
+  touch "$W/packages-retry"; m=$(cat "$f"); DEBIAN_FRONTEND=noninteractive dpkg --configure -a >/dev/null 2>&1; apt_update
   kb=$(apt_need_kb install --no-install-recommends $m)
   if [ -n "$kb" ] && disk_room "$kb" && apt_install $m >/dev/null 2>&1; then
     rm -f "$f"; ev "software update: the packages that were missing are installed now: $m"; fi; }
@@ -128,18 +143,20 @@ fi
 # manager puts the index of the newest release of the project in updates\available\ (LATEST.txt with its signatures,
 # as the release has them, checked here with the key of the project): newer than this device, the sign-in screen shows
 # a small band, "version X is out, ask your IT" (the kiosk, notice_band), until the site ignores that version from the
-# manager (UPDATE_IGNORE=X). A release with security fixes (security=yes) is told about all the same.
+# manager (UPDATE_IGNORE=X). A device older than the last release that had security fixes (security_since= of the newest
+# index) is told about all the same.
 newer_check(){
   # (the arrays of the keys have names of their own: upd_verify_index reads them by name, and has a k and a d of its own)
-  local a=$D/available d sec cur nk=("$PROJECT_KEY") nq=("$PROJECT_PQ")
+  local a=$D/available d sec since cur nk=("$PROJECT_KEY") nq=("$PROJECT_PQ")
   avail_get(){ cp "$a/$1" "$2" 2>/dev/null; }
   d=$(mktemp -d "$W/available.XXXXXX") || return 0
-  if [ -f "$a/LATEST.txt" ] && avail_get LATEST.txt "$d/LATEST.txt" && upd_verify_index avail_get LATEST.txt share "$d" nk nq \
+  if [ -f "$a/LATEST.txt" ] && avail_get LATEST.txt "$d/LATEST.txt" && upd_verify_index avail_get LATEST.txt available "$d" nk nq \
      && upd_index_fields "$d/LATEST.txt"; then
-    sec=$(kv security "$d/LATEST.txt"); [ "$sec" = yes ] || sec=no
+    since=$(kv security_since "$d/LATEST.txt"); [[ $since =~ ^[0-9A-Za-z._-]+$ ]] || since=""
     cur=$(cat "$OTR/VERSION" 2>/dev/null)
+    sec=no; [ -n "$since" ] && [ -n "$cur" ] && ! vle "$since" "$cur" && sec=yes
     if [ -n "$cur" ] && ! vle "$UPD_V" "$cur" && { [ $sec = yes ] || [ "$(cfg UPDATE_IGNORE)" != "$UPD_V" ]; }; then
-      printf 'version=%s\nsecurity=%s\n' "$UPD_V" "$sec" > $NEWER.new; chmod 644 $NEWER.new
+      printf 'version=%s\nsecurity_missing=%s\n' "$UPD_V" "$sec" > $NEWER.new; chmod 644 $NEWER.new
       cmp -s $NEWER.new $NEWER && rm -f $NEWER.new || mv -f $NEWER.new $NEWER
       rm -rf "$d"; return 0
     fi
@@ -179,6 +196,7 @@ fetch_index(){
   updating && exit 0      # an install is already running
   # one check at a time (a manual run over SSH can overlap the timer's): the second one leaves at once
   exec 7>"$W/check.lock"; flock -n 7 || exit 0
+  if [ -n "$BUTTON" ]; then rm -f "$OTR_KRUN/openthinrdp-update-now"; trap answer_button EXIT; fi
   rm -f $W/LATEST.txt $W/LATEST.txt.sig $W/LATEST.txt.mldsa
   get "$IDX" $W/LATEST.txt; rc=$?
   # the beta channel: the index of the beta too, taken (with its signatures and its package, from there) when it names a
@@ -218,10 +236,13 @@ fetch_index(){
 }
 # decide_install: whether this version is to be installed now (newer than the running one, the package here and whole, room on the disk, major update and update hours rules)
 decide_install(){
+  retry_missing      # also while a newer version waits (at most once an hour)
+  # pressed on the sign-in screen: tried again also after failed attempts
+  [ -z "$BUTTON" ] || rm -f "$W/attempts-$V"
   # the version running: the one of the image or of the last package installed (install.sh writes it). Not the record
   # of the last update (update-version): a newer image over a kept /var/lib would still say the update of before
   CUR=$(cat "$OTR/VERSION" 2>/dev/null)
-  [ "$V" = "$CUR" ] && { retry_missing; finish "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))$(missing_note)"; }
+  [ "$V" = "$CUR" ] && { finish "up to date: $V ($SRC$PIN, $(date '+%d/%m %H:%M'))$(missing_note)"; }
   DOWN=""
   if [ -n "$CUR" ] && vle "$V" "$CUR"; then
     # older than the installed one: only when asked for by UPDATE_TO
@@ -276,7 +297,8 @@ decide_install(){
   UH=$(cfg UPDATE_HOURS)
   if [ -s "$OTR_LIB/central-common.conf" ] && [ -z "$OTR_UPDATE_NOW" ] && [[ $UH =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]]; then
     a=$((10#${BASH_REMATCH[1]})); b=$((10#${BASH_REMATCH[2]})); h=$((10#$(date +%H)))
-    if { [ $a -le $b ] && { [ $h -lt $a ] || [ $h -ge $b ]; }; } || { [ $a -gt $b ] && [ $h -lt $a ] && [ $h -ge $b ]; }; then
+    # (the same hour twice excludes no hour: save-config.sh refuses it, one saved before does not block for ever)
+    if { [ $a -lt $b ] && { [ $h -lt $a ] || [ $h -ge $b ]; }; } || { [ $a -gt $b ] && [ $h -lt $a ] && [ $h -ge $b ]; }; then
       finish "found $V ($SRC$PIN): installs between $a:00 and $b:00 (UPDATE_HOURS)"
     fi
   fi
