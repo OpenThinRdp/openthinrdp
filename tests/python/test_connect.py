@@ -42,7 +42,7 @@ class Ways(Device):
     def test_why_a_computer_does_not_answer(self) -> None:
         self.patch(connect, "addresses", lambda name: _now([] if name == "nobody" else ["192.0.2.1"]))
         self.patch(connect, "_routed", lambda ip: _now(True))
-        self.patch(connect, "output", lambda *command, **more: _now("64 bytes from 192.0.2.1"))
+        self.patch(connect.shell, "answer", lambda *command, **more: _now("64 bytes from 192.0.2.1"))
         self.patch(connect.shutil, "which", lambda name: "/bin/ping")
         for server, state, found in (("nobody", "open", "name"), ("pc", "open", "rdp-answers"), ("pc", "refused", "rdp-off"),
                                      ("pc:4000", "silent", "rdp-off")):

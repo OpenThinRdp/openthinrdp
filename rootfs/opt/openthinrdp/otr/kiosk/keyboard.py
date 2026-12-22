@@ -1,7 +1,6 @@
 """The layout of the keyboard."""
-from .. import paths
+from .. import paths, shell
 from ..conf import Layers
-from .xserver import output, quietly
 
 OWN = {"it", "de", "fr", "es"}          # the languages whose usual keyboard has their name; the others type on an American one
 
@@ -15,7 +14,7 @@ def wanted(settings: Layers) -> str:
 
 
 async def use(layout: str) -> None:
-    await quietly("setxkbmap", layout)
-    for line in (await output("setxkbmap", "-query")).splitlines():
+    await shell.answer("setxkbmap", layout)
+    for line in (await shell.answer("setxkbmap", "-query")).splitlines():
         if line.startswith("layout:"):
             (paths.KIOSK_RUN / "kiosk.kbd").write_text(f"{line.split()[1]}\n")      # what X really has, for the report

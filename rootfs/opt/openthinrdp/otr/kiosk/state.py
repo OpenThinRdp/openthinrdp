@@ -30,6 +30,7 @@ class Kiosk:
         self.kept = Kept()                                  # what the sessions leave to the next ones
         self.busy = False                                   # a session, or the device about to switch off: nothing comes above it
         self.layout = ""
+        self.h264 = False                                   # the processor encodes the picture of the webcam (main.py asks once)
         self.readers: tuple[tuple[str, str], asyncio.Task[None] | None] = (("", ""), None)
         self.closed: set[str] = set()                       # the notices read, until the kiosk starts again
         self.tasks: set[asyncio.Task[None]] = set()
@@ -84,7 +85,7 @@ class Kiosk:
     def desk(self) -> Desk:
         """The device as a session sees it."""
         return Desk(self.say, paths.KIOSK_RUN, scale=round(self.display.look.scale * 100), monitors=len([m for m in self.connected if m.place]),
-                    apart=not same_picture(self.connected), badges=self.badges, window=self._under_the_session)
+                    apart=not same_picture(self.connected), h264=self.h264, badges=self.badges, window=self._under_the_session)
 
     @contextmanager
     def _under_the_session(self) -> Iterator[None]:

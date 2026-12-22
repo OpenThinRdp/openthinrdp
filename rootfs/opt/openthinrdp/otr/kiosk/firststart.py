@@ -11,7 +11,6 @@ from . import keyboard
 from .screens import region, wifi
 from .screens import settings as settings_page
 from .state import Kiosk
-from .xserver import output
 
 TESTED = paths.LOG / "selftest.md"
 NEEDS_NO_SECURE_BOOT = paths.RUN / "openthinrdp-wl-secureboot"     # the driver of this Wi-Fi card is not signed
@@ -84,7 +83,7 @@ async def _new(kiosk: Kiosk) -> None:
     """Nobody has said where to connect: the kind of place, then the settings."""
     say, end = kiosk.say, time.monotonic() + NAME_MOST
     while kiosk.device == UNNAMED and time.monotonic() < end:
-        if (await output("systemctl", "show", "-p", "ActiveState", "--value", "openthinrdp-boot.service")).strip() in ("active", "failed"):
+        if (await shell.answer("systemctl", "show", "-p", "ActiveState", "--value", "openthinrdp-boot.service")).strip() in ("active", "failed"):
             break
         await asyncio.sleep(0.5)
     if not central.setup_kind(kiosk.settings):

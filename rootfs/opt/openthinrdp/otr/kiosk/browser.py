@@ -11,7 +11,6 @@ from ..events import event
 from ..session.person import Button
 from ..tasks import first
 from .state import Kiosk
-from .xserver import output, quietly
 
 INSTALLING = 600                    # seconds for a browser chosen in the settings to be installed (browser-install.sh)
 UNUSED = 60                         # seconds without input before the page of the kiosk is loaded again
@@ -35,7 +34,7 @@ async def _installed(kiosk: Kiosk, name: str) -> str:
             await client.request("browser.install")
         else:                       # started when the setting was saved, or at the start of the device
             end = time.monotonic() + INSTALLING
-            while (await output("systemctl", "is-active", "openthinrdp-browser-install")).strip() == "active" and time.monotonic() < end:
+            while (await shell.answer("systemctl", "is-active", "openthinrdp-browser-install")).strip() == "active" and time.monotonic() < end:
                 await asyncio.sleep(2)
     if program := _command(name):
         return program
@@ -49,11 +48,11 @@ async def _trust(database: Path) -> None:
     authorities = sorted((paths.ETC / "ca").glob("*.crt"))
     if authorities and not (database / "cert9.db").is_file():
         database.mkdir(parents=True, exist_ok=True)
-        await quietly("certutil", "-d", where, "-N", "--empty-password")
-    known = await output("certutil", "-d", where, "-L") if authorities else ""
+        await shell.answer("certutil", "-d", where, "-N", "--empty-password")
+    known = await shell.answer("certutil", "-d", where, "-L") if authorities else ""
     for authority in authorities:
         if (name := f"otr-{authority.stem}") not in known:
-            await quietly("certutil", "-d", where, "-A", "-t", "C,,", "-n", name, "-i", str(authority))
+            await shell.answer("certutil", "-d", where, "-A", "-t", "C,,", "-n", name, "-i", str(authority))
 
 
 def _firefox(profile: Path, scale: float, *, kiosk: bool) -> list[str]:

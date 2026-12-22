@@ -1,4 +1,5 @@
 """The programs of the device, and the functions of the shell libraries (lib/*.sh) not yet in Python."""
+import asyncio
 import os
 import subprocess
 from collections.abc import Mapping
@@ -35,3 +36,8 @@ def succeeds(*command: str | Path, timeout: float | None = None) -> bool:
                               check=False).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+async def answer(*command: str | Path, seconds: float | None = None) -> str:
+    """output() while the others go on."""
+    return await asyncio.to_thread(output, *command, timeout=seconds)

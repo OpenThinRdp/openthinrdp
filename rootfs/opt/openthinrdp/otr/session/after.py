@@ -47,7 +47,6 @@ class Hand(enum.Enum):
     BADGE = "a badge shown"
     AWAY = "nobody at the device"
     KEY = "the key that closes the session"
-    FROZEN = "stopped by the system for 10 s"
     TIMEOUT = "no desktop in time"
     NO_UDP = "without UDP, the only transport allowed"
     AGAIN = "to open it again at once"
@@ -114,7 +113,7 @@ def _by_hand(attempt: Attempt) -> Next | None:
             return Next(Outcome.SIGN_IN, attempt.hand.value)
         case Hand.KEY:
             return Next(Outcome.OVER, "closed on the device with the key")
-        case Hand.FROZEN | Hand.TIMEOUT:
+        case Hand.TIMEOUT:
             return Next(Outcome.STOPPED, attempt.hand.value, attempt.hand.name)
         case Hand.AGAIN:
             return Next(Outcome.DROPPED)
