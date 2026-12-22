@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import client, connect, files, paths, shell
+from ... import client, connect, files, hardware, paths, shell
 from ...events import event
 from ...freerdp import Who
 from ...session import tell
 from ...session.person import Button
 from ...settings import central, schema
 from ...settings.schema import Schema, Setting
-from .. import diagnostics, keyboard, network
+from .. import diagnostics, keyboard
 from . import bluetooth, pin, wifi
 from .display import Page
 from .fields import Field, field
@@ -43,12 +43,11 @@ async def _values(kiosk: "Kiosk") -> dict[str, str]:
     """What the fields show: the settings, and where they say nothing what the device really has."""
     settings = kiosk.settings
     shown = {"HOSTNAME": kiosk.device, "SETUP": central.setup_kind(settings) or "workgroup", "KEYBOARD": keyboard.wanted(settings),
-             "DOT1X_STATE": (await connect.output(str(paths.HOME / "dot1x.sh"), "status")).strip(),
+             "DOT1X_STATE": (await shell.answer(paths.HOME / "dot1x.sh", "status")).strip(),
              "TS_STATE": _tailscale(kiosk)}
-    nic, gateway = await diagnostics.route()
-    words = (await connect.output("ip", "-4", "-o", "addr", "show", "dev", nic, "scope", "global")).split()
-    if settings.get("NETMODE") != "static" and len(words) > 3:
-        address = ipaddress.ip_interface(words[3])
+    found, gateway = hardware.address(hardware.network().main), hardware.route()[0]
+    if settings.get("NETMODE") != "static" and found:
+        address = ipaddress.ip_interface(found)
         shown |= {"IPADDR": str(address.ip), "NETMASK": str(address.netmask)} | ({"GATEWAY": gateway} if gateway else {})
     return shown
 
@@ -156,7 +155,7 @@ async def _page(kiosk: "Kiosk", typed: str) -> bool:
     with Page(kiosk.display, 1060, 720) as page:
         form = Form(kiosk, page, schema.load(), await _values(kiosk), typed)
         bar = [Button("terminal", say.show("TERMINAL"))]
-        if any(network.NICS.glob("wl*")):
+        if hardware.network().wifi:
             bar.append(Button("wifi", say.show("WIFI_PAGE")))
         if any(BLUETOOTH.glob("hci*")):
             bar.append(Button("bluetooth", say.show("BT_PAGE")))

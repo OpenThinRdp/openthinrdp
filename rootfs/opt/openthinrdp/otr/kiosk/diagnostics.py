@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import conf, connect, files, paths
+from .. import conf, connect, files, hardware, paths, shell
 from ..settings import central, values
 from . import network
 
@@ -17,20 +17,12 @@ if TYPE_CHECKING:
 RESOLVERS = Path("/etc/resolv.conf")
 
 
-async def route() -> tuple[str, str]:
-    """The network adapter in use (else the first one there is) and its gateway."""
-    words = (await connect.output("ip", "-4", "route", "show", "default")).split()
-    said = dict(zip(words, words[1:]))
-    nic = said.get("dev") or next((n.name for n in sorted(connect.NET.glob("*")) if n.name.startswith(("en", "eth", "wl"))), "")
-    return nic, said.get("via", "")
-
-
 def mac(nic: str) -> str:
-    return (files.read(connect.NET / nic / "address") or "").strip() if nic else ""
+    return hardware.network().attribute(nic, "address") if nic else ""
 
 
 async def _synchronized() -> bool:
-    return (await connect.output("timedatectl", "show", "-p", "NTPSynchronized", "--value")).strip() == "yes"
+    return (await shell.answer("timedatectl", "show", "-p", "NTPSynchronized", "--value")).strip() == "yes"
 
 
 def _last_report() -> str:
@@ -40,12 +32,12 @@ def _last_report() -> str:
 
 async def status(kiosk: "Kiosk") -> str:
     """The line under the heading of the settings."""
-    say, link, (nic, _) = kiosk.say, network.link(), await route()
-    wifi = say.show("WIFI_NONE" if not any(connect.NET.glob("wl*")) else "WIFI_DISCONNECTED")
+    say, link, found = kiosk.say, network.link(), hardware.network()
+    wifi = say.show("WIFI_DISCONNECTED" if found.wifi else "WIFI_NONE")
     if link.kind == "wifi":
         wifi = say.show("WIFI_CONNECTED", link.name)
     address = link.address or say.show("NO_NETWORK" if link.kind == "none" else "NO_ADDR")
-    return say.show("STATUS_LINE", address, mac(nic), time.strftime("%H:%M"),
+    return say.show("STATUS_LINE", address, mac(found.main), time.strftime("%H:%M"),
                     say.show("TIME_SYNC" if await _synchronized() else "TIME_NOSYNC"), wifi, _last_report()[:60] or say.show("NEVER"))
 
 
@@ -61,12 +53,12 @@ async def _host(kiosk: "Kiosk", title: str, server: str, port: int = 0, more: st
 
 
 async def _network(kiosk: "Kiosk") -> list[str]:
-    nic, gateway = await route()
-    state = (files.read(connect.NET / nic / "operstate") or "").strip() if nic else ""
+    nic, gateway = hardware.network().main, hardware.route()[0]
+    state = hardware.network().attribute(nic, "operstate") if nic else ""
     lines = [f"Network card    {nic or 'none'}  {state}  MAC {mac(nic)}", f"IP address      {network.link().address}"]
     if kiosk.settings.get("DOT1X") != "off":
-        lines.append(f"802.1X          {(await connect.output(str(paths.HOME / 'dot1x.sh'), 'status')).strip()}")
-    pinged = gateway and "bytes from" in await connect.output("ping", "-c1", "-W1", gateway)
+        lines.append(f"802.1X          {(await shell.answer(str(paths.HOME / 'dot1x.sh'), 'status')).strip()}")
+    pinged = gateway and "bytes from" in await shell.answer("ping", "-c1", "-W1", gateway)
     lines.append(f"Gateway         {gateway or 'none'}" + (f"  ({kiosk.say.show('DIAG_OK' if pinged else 'DIAG_FAIL')})" if gateway else ""))
     servers = [line.split()[1] for line in (files.read(RESOLVERS) or "").splitlines() if line.startswith("nameserver ")]
     synchronized = "yes" if await _synchronized() else "no"
@@ -82,7 +74,7 @@ async def _remote(kiosk: "Kiosk") -> list[str]:
     others = settings.get("CONNECTIONS") if central.setup_kind(settings) == "workgroup" else ""
     for server in values.words(f"{settings.get('BROKER')} {settings.get('BROKER_FALLBACK')} {others}"):
         lines.append(await _host(kiosk, "Remote desktop ", server))
-    version = await connect.output("xfreerdp3", "/version")
+    version = await shell.answer("xfreerdp3", "/version")
     lines.append(f"Transport       {settings.get('TRANSPORT')}, {version.splitlines()[0] if version else 'FreeRDP ?'}")
     if settings.get("VPN") != "off":        # the state of the tunnel as the last report saw it (vpn.sh runs as root)
         lines.append(f"VPN             {conf.parse(files.read(paths.RUN / 'openthinrdp-status.txt')).get('VPN', '')}")
