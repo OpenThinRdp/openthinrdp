@@ -181,8 +181,8 @@ ok "first start: no answer (the screen failed) or an unknown language saves noth
   [ ! -f /tmp/rq.ev ] && rq "xx us" && [ ! -s $OTR_CONF ] && rq "fr fr;x" && [ ! -s $OTR_CONF ]'
 ok "first start: not asked when the site set the language or a broker, or when a kind of setup is chosen, nor without the screens of ui.py" 'rq "fr fr" LANGUAGE=de && [ ! -f /tmp/rq.in ] &&
   rq "fr fr" BROKER=pc1 && [ ! -f /tmp/rq.in ] && rq "fr fr" SETUP=workgroup && [ ! -f /tmp/rq.in ] && RQG=0 rq "fr fr" && [ ! -f /tmp/rq.in ] && [ ! -s $OTR_CONF ]'
-ok "first start: the language asked first, after the update check, then the hardware test (background), the network, the other questions" 'M=$(sed -n "/^main(){/,/^}/p" $KSH); a=$(echo "$M" | grep -nx "  start_update_check" | cut -d: -f1); b=$(echo "$M" | grep -nx "  region_question" | cut -d: -f1); c=$(echo "$M" | grep -nx "  first_hardware_test" | cut -d: -f1); n=$(echo "$M" | grep -nx "  first_network" | cut -d: -f1); f=$(echo "$M" | grep -nx "  first_start" | cut -d: -f1); [ -n "$a" ] &&
-  [ "$b" = $((a + 1)) ] && [ "$c" = $((b + 1)) ] && [ "$n" = $((c + 1)) ] && [ "$f" = $((n + 1)) ]'
+ok "first start: the language asked first (no update question before it), then the hardware test (background), the network, the other questions" 'M=$(sed -n "/^main(){/,/^}/p" $KSH); b=$(echo "$M" | grep -nx "  region_question" | cut -d: -f1); c=$(echo "$M" | grep -nx "  first_hardware_test" | cut -d: -f1); n=$(echo "$M" | grep -nx "  first_network" | cut -d: -f1); f=$(echo "$M" | grep -nx "  first_start" | cut -d: -f1); [ -n "$b" ] &&
+  ! echo "$M" | grep -q update && [ "$c" = $((b + 1)) ] && [ "$n" = $((c + 1)) ] && [ "$f" = $((n + 1)) ]'
 ok "first start: every language has the texts of the screen; ui.py has it, the field names reused" 'for l in $OTR/lang/*.txt; do for k in REGION_T REGION REGION_TRY NEXT; do grep -q "^$k = ..*$" $l ||
   echo "missing $k in $l"; done; done | grep -q missing; [ $? = 1 ] && grep -q "^if MODE == .region.:" $OTR/ui.py && grep -q "subprocess.run(\[.setxkbmap., k\]" $OTR/ui.py &&
   python3 -m py_compile $OTR/ui.py'

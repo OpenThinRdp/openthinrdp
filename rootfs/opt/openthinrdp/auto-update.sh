@@ -127,13 +127,14 @@ fi
 # newer_check: a device of a management folder installs only what the site published, never a release by itself. The
 # manager puts the index of the newest release of the project in updates\available\ (LATEST.txt with its signatures,
 # as the release has them, checked here with the key of the project): newer than this device, the sign-in screen shows
-# a small band, "version X is out, ask your IT" (lib/kiosk-update.sh), until the site ignores that version from the
+# a small band, "version X is out, ask your IT" (the kiosk, notice_band), until the site ignores that version from the
 # manager (UPDATE_IGNORE=X). A release with security fixes (security=yes) is told about all the same.
 newer_check(){
-  local a=$D/available d sec cur k=("$PROJECT_KEY") q=("$PROJECT_PQ")
+  # (the arrays of the keys have names of their own: upd_verify_index reads them by name, and has a k and a d of its own)
+  local a=$D/available d sec cur nk=("$PROJECT_KEY") nq=("$PROJECT_PQ")
   avail_get(){ cp "$a/$1" "$2" 2>/dev/null; }
   d=$(mktemp -d "$W/available.XXXXXX") || return 0
-  if [ -f "$a/LATEST.txt" ] && avail_get LATEST.txt "$d/LATEST.txt" && upd_verify_index avail_get LATEST.txt share "$d" k q \
+  if [ -f "$a/LATEST.txt" ] && avail_get LATEST.txt "$d/LATEST.txt" && upd_verify_index avail_get LATEST.txt share "$d" nk nq \
      && upd_index_fields "$d/LATEST.txt"; then
     sec=$(kv security "$d/LATEST.txt"); [ "$sec" = yes ] || sec=no
     cur=$(cat "$OTR/VERSION" 2>/dev/null)
