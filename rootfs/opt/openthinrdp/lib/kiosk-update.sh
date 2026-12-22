@@ -183,17 +183,19 @@ power_off(){
 # The same band tells a managed device that a newer release is out (below).
 # notice_band_args: the arguments of the band in NB_ARGS, its notice in NB_ID, NB_MANAGED yes|no; 1 = nothing to show
 notice_band_args(){
-  local f=/run/openthinrdp-notice id="" text="" url="" managed="" k v closed="" sec=""
-  { read -r closed < "$OTR_KRUN/notice-closed"; } 2>/dev/null
+  local f=/run/openthinrdp-notice id="" text="" url="" managed="" k v="" closed="" sec=""
+  # the ids closed since the start, one per line
+  closed=$(cat "$OTR_KRUN/notice-closed" 2>/dev/null)
   if [ -f "$f" ]; then
     while IFS='=' read -r k v; do
       case $k in id) id=$v ;; text) text=$v ;; url) url=$v ;; managed) managed=$v ;; esac
     done < "$f"
   fi
-  if [ -n "$id" ] && [ -n "$text" ] && [ "$closed" != "$id" ]; then
+  if [ -n "$id" ] && [ -n "$text" ] && ! grep -qxF -- "$id" <<< "$closed"; then
     [ -n "$url" ] && text="$text\n$url"
     NB_ID=$id; NB_MANAGED=$managed
-    if [ "$managed" = yes ]; then
+    # the button only where pressing it does something: updates from GitHub, without a management folder
+    if [ "$managed" = yes ] || [ "$(cfg UPDATE_FROM)" != github ]; then
       NB_ARGS=(--heading="$(plain "$L_NOTICE_T")" --text="$(plain "$text\n\n$L_NOTICE_MANAGED")" --button="$L_CLOSE:0" --primary=0)
     else
       NB_ARGS=(--heading="$(plain "$L_NOTICE_T")" --text="$(plain "$text")" --button="$L_NOTICE_LATER:0" --button="$L_NOTICE_UPDATE:1" --primary=1)
@@ -202,10 +204,10 @@ notice_band_args(){
   fi
   # a managed device below the newest release of the project (auto-update.sh newer_check): the site updates it from
   # the manager, the band says so to the person in front of it. Closed, it stays closed until the next start
-  f=/run/openthinrdp-newer; v=""
+  f=/run/openthinrdp-newer
   [ -f "$f" ] || return 1
-  while IFS='=' read -r k text; do case $k in version) v=$text ;; security) sec=$text ;; esac; done < "$f"
-  [[ $v =~ ^[0-9A-Za-z._-]+$ ]] && [ "$closed" != "newer-$v" ] || return 1
+  while IFS='=' read -r k text; do case $k in version) v=$text ;; security_missing) sec=$text ;; esac; done < "$f"
+  [[ $v =~ ^[0-9A-Za-z._-]+$ ]] && ! grep -qxF -- "newer-$v" <<< "$closed" || return 1
   NB_ID=newer-$v; NB_MANAGED=yes
   if [ "$sec" = yes ]; then printf -v text "$L_NEWER_SECURITY" "$v"; else printf -v text "$L_NEWER" "$v"; fi
   NB_ARGS=(--heading="$(plain "$L_NEWER_T")" --text="$(plain "$text")" --button="$L_CLOSE:0" --primary=0)
@@ -223,11 +225,23 @@ notice_band_run(){
   local rc
   ui ask "${NB_ARGS[@]}"; rc=$?
   [ $rc = 143 ] && return 0      # taken away by notice_band_stop, not closed by the person
+  echo "$NB_ID" >> "$OTR_KRUN/notice-closed"
   if [ $rc = 1 ] && [ "$NB_MANAGED" != yes ]; then
     # the event starts report.sh; auto-update.sh takes the file as "now" (no 3 hours of waiting)
+    : > "$OTR_KRUN/notice-asked"
     echo "$NB_ID" > "$OTR_KRUN/openthinrdp-update-now"; ev "software update: asked now on the device, from the security notice $NB_ID"
-  fi
-  echo "$NB_ID" > "$OTR_KRUN/notice-closed"; }
+    notice_update_answer
+  fi; }
+# what became of "Update now" (auto-update.sh answer_button), said on the screen: started, or why not
+notice_update_answer(){
+  local f=${NOTICE_ANSWER:-/run/openthinrdp-update-answer} i s text
+  for (( i = 0; i < ${NOTICE_WAIT:-600}; i++ )); do
+    [ "$f" -nt "$OTR_KRUN/notice-asked" ] && break
+    sleep 1
+  done
+  s=""; [ "$f" -nt "$OTR_KRUN/notice-asked" ] && { read -r s < "$f"; } 2>/dev/null
+  if [ "$s" = started ]; then text=$L_NOTICE_STARTED; else printf -v text "$L_NOTICE_NOT_STARTED" "${s:--}"; fi
+  ui message --icon=$([ "$s" = started ] && echo info || echo warn) --heading="$(plain "$L_NOTICE_T")" --text="$(plain "$text")" --timeout=60 --button="$L_OK:0" --primary=0 --default=0; }
 # a sign-in goes on: the band goes (it comes back with the sign-in screen after the session)
 notice_band_stop(){
   local p=""

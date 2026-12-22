@@ -47,7 +47,8 @@ site_copy(){ local f n=0
 
 # FreeRDP of OpenThinRDP: the packages both images take from its build folder (image/freerdp/inside-debs.sh,
 # inside-krb5.sh, inside-tpm2-openssl.sh). The first group is always built, the second only when the build made it.
-FREERDP_REQUIRED="freerdp3-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3"
+# The client is in freerdp-x11 since Debian's 3.34; freerdp3-x11 holds the name xfreerdp3, a link to it.
+FREERDP_REQUIRED="freerdp-x11 freerdp3-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3"
 FREERDP_OPTIONAL="openthinrdp-krb5 tpm2-openssl"
 # freerdp_copy DIR DEST: the .deb files of those packages; echoes (one per line) the optional ones that were there
 freerdp_copy(){ local p

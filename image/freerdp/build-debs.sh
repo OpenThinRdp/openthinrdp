@@ -27,34 +27,34 @@ if [ "$ARCH" != amd64 ] && [ "$(uname -m)" != aarch64 ]; then
     || { echo "this machine cannot run $ARCH containers: install the qemu-user emulation (Debian: qemu-user-binfmt)"; exit 1; }
 fi
 mkdir -p "$OUT"
-# another architecture: a build whose check failed is kept (SHA256SUMS.unchecked) and only checked again
+# a build whose check failed is kept (SHA256SUMS.unchecked) and only checked again
 if [ -f "$OUT/SHA256SUMS.unchecked" ]; then echo "Built earlier, not checked yet: $OUT"
 else
-  # first the provider of the TPM for signing in with a PIN or a badge (inside-tpm2-openssl.sh), in a clean container
-  # of its own: its build dependencies do not mix with the ones of FreeRDP. Its package lands in the same folder
+  # first what signing in with a PIN or a badge needs, the provider of the TPM (inside-tpm2-openssl.sh) and Kerberos
+  # (inside-krb5.sh), each in a clean container of its own: their build dependencies do not mix with the ones of FreeRDP,
+  # which come from trixie-backports. Their packages land in the same folder
   "$ENGINE" run --rm "${PLAT[@]}" -v "$HERE/inside-tpm2-openssl.sh":/inside-tpm2-openssl.sh:ro \
     -v "$HERE/tpm2-openssl-endorsement-parent.patch":/tpm2-openssl-endorsement-parent.patch:ro -v "$OUT":/out "$IMG" bash /inside-tpm2-openssl.sh
+  "$ENGINE" run --rm "${PLAT[@]}" ${JOBS:+-e JOBS="$JOBS"} -v "$HERE/inside-krb5.sh":/inside-krb5.sh:ro -v "$OUT":/out "$IMG" bash /inside-krb5.sh
   "$ENGINE" run --rm "${PLAT[@]}" -e FREERDP_REPO="$FREERDP_REPO" -e FREERDP_COMMIT="$FREERDP_COMMIT" \
     -e FREERDP_VERSION_BASE="$FREERDP_VERSION_BASE" -e FREERDP_OTR_REVISION="$FREERDP_OTR_REVISION" \
     ${JOBS:+-e JOBS="$JOBS"} ${PLAT:+-e RETRIES=3} -v "$HERE/inside-debs.sh":/inside-debs.sh:ro \
-    -v "$HERE/inside-krb5.sh":/inside-krb5.sh:ro -v "$OUT":/out "$IMG" bash /inside-debs.sh
-  [ "$ARCH" = amd64 ] || mv "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.unchecked"
+    -v "$OUT":/out "$IMG" bash /inside-debs.sh
+  mv "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.unchecked"
 fi
-if [ "$ARCH" != amd64 ]; then
-  # a cross-architecture build is checked where it will run: the packages are of that architecture, they install
-  # together on a plain Debian 13 of it (with trixie-backports, where some of their libraries are, as in the
-  # images), and the client has the UDP transport. Until then SHA256SUMS is SHA256SUMS.unchecked: no image and no
-  # update package takes the build.
-  "$ENGINE" run --rm "${PLAT[@]}" -e ARCH="$ARCH" -v "$OUT":/out:ro "$IMG" bash -c '
-    set -e; for d in /out/*.deb; do a=$(dpkg-deb -f "$d" Architecture)
-      [ "$a" = "$ARCH" ] || [ "$a" = all ] || { echo "${d##*/} is for $a, not $ARCH"; exit 1; }; done
-    echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list
-    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /out/*.deb >/dev/null
-    echo "$(uname -m): $(xfreerdp3 --version | head -1)"
-    xfreerdp3 --buildconfig | grep -o "WITH_RDPEUDP=ON" || { echo "no UDP transport in this build"; exit 1; }' \
-    || { echo "the $ARCH packages in $OUT failed their check (kept: run again to check them again)"; exit 1; }
-  mv "$OUT/SHA256SUMS.unchecked" "$OUT/SHA256SUMS"
-fi
+# the build is checked where it will run: the packages are of its architecture, they install together on a plain
+# Debian 13 of it (with trixie-backports, where some of their libraries are, as in the images), and the client is there
+# by the name the kiosk calls, xfreerdp3, with the UDP transport. Until then SHA256SUMS is SHA256SUMS.unchecked: no
+# image and no update package takes the build.
+"$ENGINE" run --rm "${PLAT[@]}" -e ARCH="$ARCH" -v "$OUT":/out:ro "$IMG" bash -c '
+  set -e; for d in /out/*.deb; do a=$(dpkg-deb -f "$d" Architecture)
+    [ "$a" = "$ARCH" ] || [ "$a" = all ] || { echo "${d##*/} is for $a, not $ARCH"; exit 1; }; done
+  echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list
+  apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /out/*.deb >/dev/null
+  echo "$(uname -m): $(xfreerdp3 --version | head -1)"
+  xfreerdp3 --buildconfig | grep -o "WITH_RDPEUDP=ON" || { echo "no UDP transport in this build"; exit 1; }' \
+  || { echo "the $ARCH packages in $OUT failed their check (kept: run again to check them again)"; exit 1; }
+mv "$OUT/SHA256SUMS.unchecked" "$OUT/SHA256SUMS"
 # one archive to attach to a release (package names have "~" and "+", which release asset names do not keep)
 TAR=openthinrdp-freerdp-${FREERDP_COMMIT:0:9}$SUF.tar
 (cd "$OUT" && tar -cf "../$TAR" *.deb SHA256SUMS)

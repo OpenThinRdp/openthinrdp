@@ -172,7 +172,7 @@ dummy(){ debmk otr-dummy "$1" all "$2"; }
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 # (its install.sh puts its VERSION in place, as the real one does: the version running from then on)
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs; printf '#!/bin/bash\ncp VERSION /opt/openthinrdp/VERSION\n' > $U/pkg-0.3.1/install.sh; echo 0.3.1 > $U/pkg-0.3.1/VERSION; dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
-printf "version=0.3.0\nsecurity=no\n" > /run/openthinrdp-newer
+printf "version=0.3.0\nsecurity_missing=no\n" > /run/openthinrdp-newer
 $OTR/auto-update.sh install 0.3.1 downgrade
 ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] &&
   [ "$(cat $OTR/VERSION)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
@@ -381,14 +381,18 @@ ok "auto-update.sh install refuses a version that is not a version, and a mode t
 # a managed device installs only what the site published; the newest release of the project (updates\available\,
 # put there by the manager, signed by the project) newer than it is said at the sign-in screen, until the site
 # ignores that version (UPDATE_IGNORE); a release with security fixes is said all the same
-avail(){ release $1 $2 /tmp/share/updates/available; if [ -n "${3:-}" ]; then echo security=yes >> /tmp/share/updates/available/LATEST.txt
+# (the third argument: security_since= of the index, the last version that had security fixes)
+avail(){ release $1 $2 /tmp/share/updates/available; if [ -n "${3:-}" ]; then echo security_since=$3 >> /tmp/share/updates/available/LATEST.txt
   gpg -q --batch --yes --local-user "$2" --armor --detach-sign -o /tmp/share/updates/available/LATEST.txt.sig /tmp/share/updates/available/LATEST.txt; fi; }
 avail 0.5.0 p@example.invalid; $OTR/auto-update.sh check /tmp/share
-ok "managed: a newer release of the project is said for the band, nothing installed of it" '[ "$(cat /run/openthinrdp-newer)" = "$(printf "version=0.5.0\nsecurity=no")" ] && [ ! -d $U/pkg-0.5.0 ] && [ ! -f $U/attempts-0.5.0 ]'
+ok "managed: a newer release of the project is said for the band, nothing installed of it" '[ "$(cat /run/openthinrdp-newer)" = "$(printf "version=0.5.0\nsecurity_missing=no")" ] && [ ! -d $U/pkg-0.5.0 ] && [ ! -f $U/attempts-0.5.0 ]'
 echo UPDATE_IGNORE=0.5.0 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "managed: the version the site ignores is not said" '[ ! -f /run/openthinrdp-newer ]'
-avail 0.5.0 p@example.invalid security; $OTR/auto-update.sh check /tmp/share
-ok "managed: a release with security fixes is said although the site ignores it" 'grep -qx "security=yes" /run/openthinrdp-newer && grep -qx "version=0.5.0" /run/openthinrdp-newer'
+# the fix came with the release before the newest one: a device older than it is told, one that has it is not
+avail 0.5.0 p@example.invalid $(cat $OTR/VERSION | awk -F. '{print $1"."$2"."$3+1}'); $OTR/auto-update.sh check /tmp/share
+ok "managed: a device older than the last release with security fixes is told of the newest one although the site ignores it" 'grep -qx "security_missing=yes" /run/openthinrdp-newer && grep -qx "version=0.5.0" /run/openthinrdp-newer'
+avail 0.5.0 p@example.invalid $(cat $OTR/VERSION); $OTR/auto-update.sh check /tmp/share
+ok "managed: a device that has the last security fix is not told of a version the site ignores" '[ ! -f /run/openthinrdp-newer ]'
 sed -i '/^UPDATE_IGNORE=/d' $OTR_CONF; avail 0.5.0 s@example.invalid; $OTR/auto-update.sh check /tmp/share
 ok "managed: an index of the newest release signed by another key than the project's is not said (the site key is not enough)" '[ "$REL_OK" = 1 ] && [ ! -f /run/openthinrdp-newer ]'
 avail 0.4.2 p@example.invalid; $OTR/auto-update.sh check /tmp/share
@@ -409,7 +413,7 @@ rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
 # nothing is asked about an update on the device any more; the sign-in screen is drawn again when a newer version is
 # said for a managed device (form_sig: what the screen showing was drawn from, the watcher compares), for its band
 ok "kiosk: no update question; the form redrawn when a newer version is said" '! grep -rq "update_question\|openthinrdp-update-offer" $OTR/kiosk.sh $OTR/lib/ &&
-  ( kload; rm -f /run/openthinrdp-newer; a=$(form_sig); printf "version=0.9.9\nsecurity=no\n" > /run/openthinrdp-newer; b=$(form_sig); rm -f /run/openthinrdp-newer; [ "$a" != "$b" ] && [ -n "$a" ] )'
+  ( kload; rm -f /run/openthinrdp-newer; a=$(form_sig); printf "version=0.9.9\nsecurity_missing=no\n" > /run/openthinrdp-newer; b=$(form_sig); rm -f /run/openthinrdp-newer; [ "$a" != "$b" ] && [ -n "$a" ] )'
 
 # --- packages by architecture (lib/common.sh): the package list and the .deb files of an update package
 PL=/src/image/lb/packages.list

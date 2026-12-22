@@ -75,6 +75,8 @@ sw_progress(){
 sw_window_up(){
   pointer_show; echo "# $L_P_READY"; echo "100"; s3=1
   : > "$OTR_KRUN/kiosk.desktop"; ev "session of $U opened (broker $B)"
+  # a badge read before the desktop was there (while connecting) does not end it: only one shown from now on
+  rm -f "$BADGE_TAP"
   if [ -f "$OTR_KRUN/kiosk.helped" ]; then a=""; { read -r a < "$OTR_KRUN/kiosk.helped"; } 2>/dev/null
     ev "connected after the connection help ($a)"; rm -f "$OTR_KRUN/kiosk.helped"; fi
   t3=$now; t1=${t1:-$t3}; t2=${t2:-$t1}
@@ -335,6 +337,7 @@ session_ended_here(){
   if [ -f "$OTR_KRUN/kiosk.signinleft" ]; then
     v=""; { read -r v < "$OTR_KRUN/kiosk.signinleft"; } 2>/dev/null; rm -f "$OTR_KRUN/kiosk.signinleft"
     if [ "$v" = badge ]; then ev "session of $U left the device after $(duration $d): a badge was shown"
+      touch -c "$BADGE_NEXT"      # it signs in on the next screen: its few seconds count from now, the session closed
     else ev "session of $U left the device after $(duration $d): ${v#idle } minutes without keyboard and mouse"; fi
     return 25
   fi

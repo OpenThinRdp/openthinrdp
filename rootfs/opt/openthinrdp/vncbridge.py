@@ -4,13 +4,14 @@
 # bring about 50 MB of Python dependencies to the device.
 #   vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR [TOKEN_FILE]
 # TOKEN_FILE holds the per-session token: the WebSocket path must carry ?token=<it> (an older manager does not send one:
-# such a connection is accepted only with a browser Origin of this machine). After MAXREFUSED refused requests the
-# bridge ends, and with it the remote screen.
+# such a connection is accepted only from the viewer page this bridge served, its Origin). A request with a Host or an
+# Origin that is not the bridge's own is refused; after MAXREFUSED wrong tokens the bridge ends, and with it the remote
+# screen.
 import base64, hashlib, hmac, http.server, os, urllib.parse, socket, socketserver, struct, sys, threading
 
 GUID = b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 MAXFRAME = 1 << 20      # noVNC sends small messages (keys, pointer, clipboard); anything larger is refused
-MAXREFUSED = 5          # refused requests (foreign Host or Origin, wrong token) before the bridge ends
+MAXREFUSED = 5          # wrong or missing tokens before the bridge ends
 MAXVIEWERS = 4          # open WebSockets at once: more are refused with 503
 LPORT = VPORT = WEB = TOKEN = None
 refused = [0]
@@ -22,9 +23,13 @@ def log(msg):
     print('vncbridge: ' + msg, file=sys.stderr, flush=True)
 
 
-def refuse(handler, why):
-    # a refused request is logged and counted: a guessing client ends the bridge (remote-screen.sh then ends the screen)
+def refuse(handler, why, count=False):
+    # a refused request is logged; a wrong token is also counted: a guessing client ends the bridge (remote-screen.sh
+    # then ends the screen). A foreign Host or Origin is not counted: any web page open in the administrator's browser
+    # could send those and end the screen
     log('refused a request (%s) with Host %r Origin %r' % (why, handler.headers.get('Host'), handler.headers.get('Origin')))
+    if not count:
+        return handler.send_error(403)
     with refused_lock:
         refused[0] += 1
         last = refused[0] >= MAXREFUSED
@@ -67,19 +72,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def host_ok(self):
         # the bridge is reached through the SSH tunnel, whose local port the manager picks: the Host must be this
-        # machine (127.0.0.1 or localhost, any port), so a rebound DNS name is refused; and so is any Origin that
-        # is not such an address (a web page opening the WebSocket)
-        def local(v):
-            h = v.lower().rsplit(':', 1)[0] if v.rsplit(':', 1)[-1].isdigit() else v.lower()
-            return h in ('127.0.0.1', 'localhost')
-        if not local(self.headers.get('Host', '')):
+        # machine (127.0.0.1 or localhost, any port), so a rebound DNS name is refused; and an Origin, when a browser
+        # sends one, must be the page this bridge served, the same address and port as the Host (another page on the
+        # administrator's machine is refused too)
+        host = self.headers.get('Host', '').lower()
+        name, _, port = host.rpartition(':')
+        if (name if port.isdigit() else host) not in ('127.0.0.1', 'localhost'):
             return False
         origin = self.headers.get('Origin')
-        return origin is None or (origin.lower().startswith('http://') and local(origin[7:]))
+        return origin is None or origin.lower() == 'http://' + host
 
     def token_ok(self):
-        # the token of the session, compared in constant time; without one (an older manager) only a browser page of
-        # this machine passes: the Origin must be there (host_ok has checked it is local)
+        # the token of the session, compared in constant time; without one (an older manager) only the viewer page of
+        # this bridge passes: the Origin must be there (host_ok has checked it is the bridge's own)
         if not TOKEN:
             return True
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get('token')
@@ -112,13 +117,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except OSError:
                 pass
 
+    def do_HEAD(self):
+        if not self.host_ok():
+            return refuse(self, 'host or origin')
+        return super().do_HEAD()
+
     def do_GET(self):
         if not self.host_ok():
             return refuse(self, 'host or origin')
         if self.headers.get('Upgrade', '').lower() != 'websocket':
             return super().do_GET()
         if not self.token_ok():
-            return refuse(self, 'token')
+            return refuse(self, 'token', count=True)
         if not viewers.acquire(blocking=False):
             log('too many viewers')
             return self.send_error(503)

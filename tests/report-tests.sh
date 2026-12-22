@@ -24,6 +24,9 @@ rm -f "$RST/$RH-events.log"; rrun
 ok "report.sh: the event log is copied when the copy in the folder is gone" 'cmp -s "$RST/$RH-events.log" $OTR_EVENTS'
 head -c 10 $OTR_EVENTS > "$RST/$RH-events.log"; touch -d 2020-01-01 "$RST/$RH-events.log"; rrun
 ok "report.sh: the event log is copied when the copy in the folder has another size" 'cmp -s "$RST/$RH-events.log" $OTR_EVENTS'
+printf '1\nSOFTWARE=fake\n' > $OTR_LIB/update-version; rrun
+ok "status file: a line break in a value adds no line of its own" 'grep -qx "UPDATE_VERSION=1SOFTWARE=fake" "$RST/$RH.txt" && ! grep -qx SOFTWARE=fake "$RST/$RH.txt"'
+rm -f $OTR_LIB/update-version
 rm -f $OTR_LIB/events-sent; touch -d 2020-01-01 "$RST/$RH-events.log"; rrun
 ok "report.sh: without the stamp of the last copy the log is copied once, and the stamp is written" '[ "$(stat -c %Y "$RST/$RH-events.log")" -gt "$(date -d 2021-01-01 +%s)" ] && [ -s $OTR_LIB/events-sent ]'
 # the folder is not looked for in the domain any more: no folder in the settings, only the credentials, nothing is mounted

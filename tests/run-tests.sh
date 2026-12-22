@@ -45,6 +45,8 @@ kload(){ set +u; . $OTR/kiosk.sh; }
 # the code: a line looked for is found in whichever part it went to, and counts and ranges stay as in one file
 KSH=/tmp/kiosk-all.sh; cat $OTR/kiosk.sh $OTR/lib/kiosk-*.sh > $KSH
 # the text of a function of the kiosk, and of the steps that sign_in_loop and session are made of
+# line of lib/report-status.sh, for the tests that run a piece of the status by itself
+eval "$(grep '^line(){' $OTR/lib/report-status.sh | xne)"
 fnx(){ sed -n "/^$1(){/,/^}/p" $KSH; }
 signtxt(){ local f; for f in sign_in_screen sign_in_action sign_in_who sign_in_elsewhere sign_in_run sign_in_loop; do fnx $f; done; }
 sesstxt(){ local f; for f in session_wait_network session_attempt session_ended_here session_credentials session_exit_class session_failed session; do fnx $f; done; }
@@ -85,9 +87,13 @@ t wifi-page-tests.sh
 t bt-tests.sh
 # --- the Python programs of the thin client: the VNC bridge, the badge reader, the TPM key, the background, ui.py
 t pyprograms-tests.sh
+# --- the badge on the sign-in screen and around it
+t screens-tests.sh
 
 t usb-stick-tests.sh
 t publish-tests.sh
+# --- updates cut off, going back, the bands, the hours, publishing
+t update-cut-tests.sh
 
 t network-tests.sh
 

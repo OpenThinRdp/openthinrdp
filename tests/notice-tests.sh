@@ -1,5 +1,5 @@
 # Tests of: the step through 0.4.4 for a very old device (install.sh of the package, update-bridge.sh), the signed security
-# notice (lib/notice.sh, the band of the sign-in screen), security=yes crossing a major update, and the line for a live
+# notice (lib/notice.sh, the band of the sign-in screen), security fixes crossing a major update, and the line for a live
 # stick that cannot update. Sourced by run-tests.sh after the update tests: it uses their throw-away keys ($GNUPGHOME,
 # project key p@, site key s@, stranger x@), release() and notice_github_check(), and leaves the files it touches as it found them.
 cfg_unload
@@ -24,7 +24,8 @@ mkrel(){ local v=$1 k=$2 d=$3 s; release "$v" "$k" "$d"; s=$(mktemp -d)
 # --- A: a device before 0.4.3 without a management folder takes the step through 0.4.4 itself
 # the real block of install.sh, run from a package that holds the libraries and update-bridge.sh
 BLK=$(sed -n '/^FROM_MIN=0.4.3$/,/^for f in rootfs/p' /src/management/publish/install.sh | sed '$d')
-PK=$NT/pkg; mkdir -p $PK/rootfs/opt/openthinrdp; cp -a $OTR/lib $OTR/update-bridge.sh $PK/rootfs/opt/openthinrdp/; echo 0.5.0 > $PK/VERSION
+PK=$NT/pkg; mkdir -p $PK/rootfs/opt/openthinrdp; mkdir -p $PK/rootfs/etc/systemd/system; cp /src/rootfs/etc/systemd/system/openthinrdp-update-resume.service $PK/rootfs/etc/systemd/system/
+cp -a $OTR/lib $OTR/update-bridge.sh $OTR/update-resume.sh $PK/rootfs/opt/openthinrdp/; echo 0.5.0 > $PK/VERSION
 bridge(){ ( cd $PK; log(){ echo "$*"; }; eval "$BLK"; echo FELLTHROUGH ) 2>&1; }
 export OTR_UPDATE_TAG_URL=file:///tmp/otr-tags/v%s
 mkrel 0.4.4 p@example.invalid /tmp/otr-tags/v0.4.4
@@ -124,10 +125,10 @@ ok "kiosk: the band of a notice for an unmanaged device has Update now and Not n
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; notice_now
 ok "kiosk: the band of a managed device has Close only, and says the administrator updates it" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args &&
   [[ "${NB_ARGS[*]}" != *"Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"Admin"* ]] )'
-( kload; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
+( kload; NOTICE_WAIT=0; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
 ok "kiosk: a managed device pressing the only button asks nothing of auto-update.sh" '[ ! -e $OTR_KRUN/openthinrdp-update-now ] && [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ]'
 rm -f $OTR_LIB/central-common.conf $OTR_KRUN/notice-closed; notice_now
-( kload; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
+( kload; NOTICE_WAIT=0; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
 ok "kiosk: Update now on the band asks auto-update.sh to check at once (the file of the kiosk) and closes the band for this start" '[ "$(cat $OTR_KRUN/openthinrdp-update-now)" = sec-3 ] &&
   [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ] && grep -q "from the security notice sec-3" /tmp/nb.ev && ( kload; ! notice_band_args )'
 rm -f $OTR_KRUN/notice-closed
@@ -144,15 +145,15 @@ nclean
 kill $NP 2>/dev/null; wait $NP 2>/dev/null; unset OTR_UPDATE_NOTICE_URL
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_LIB/pq-required.github $OTR_LIB/notice.txt /run/openthinrdp-notice
 
-# --- a major release: installs by itself without a management folder, security=yes or not; with one, it waits for the manager
+# --- a major release: installs by itself without a management folder, with security fixes or not; with one, it waits for the manager
 echo 0.1.0 > $OTR/VERSION; rm -rf /tmp/otr-release; nclean; : > $OTR_EVENTS
-secrel(){ release "$1" p@example.invalid /tmp/otr-release "$1"; echo "security=yes" >> /tmp/otr-release/LATEST.txt; gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o /tmp/otr-release/LATEST.txt.sig /tmp/otr-release/LATEST.txt; }
+secrel(){ release "$1" p@example.invalid /tmp/otr-release "$1"; echo "security_since=$1" >> /tmp/otr-release/LATEST.txt; gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o /tmp/otr-release/LATEST.txt.sig /tmp/otr-release/LATEST.txt; }
 secrel 0.2.0; notice_github_check
-ok "security=yes in the signed LATEST.txt: a major release installs by itself on a device without a management folder" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
+ok "security fixes in the signed LATEST.txt (security_since): a major release installs by itself on a device without a management folder" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
 nclean; release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; notice_github_check
-ok "without security=yes the same major release installs by itself too, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
+ok "without security_since the same major release installs by itself too, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $NU/status'
 nclean; printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; secrel 0.2.0; notice_github_check
-ok "security=yes on a device with a management folder: a major update still waits for the manager" 'grep -q "major update (0.2.0), installed once it is released from the manager" $NU/status'
+ok "security fixes on a device with a management folder: a major update still waits for the manager" 'grep -q "major update (0.2.0), installed once it is released from the manager" $NU/status'
 rm -f $OTR_LIB/central-common.conf; nclean
 
 # --- C: a live stick that keeps nothing cannot update: the line for the person, from the index alone
@@ -168,7 +169,7 @@ ok "the line for a live stick says the two versions and the Assistant, in every 
   [[ $t == *"OpenThinRDP Assistant"* ]] || exit 1; done )'
 
 # put back
-echo "$NV" > $OTR/VERSION; nclean; rm -f $NU/notice-checked $NU/bad-notice
+echo "$NV" > $OTR/VERSION; nclean; rm -f $NU/notice-checked $NU/bad-notice $NU/bridge-fails
 cp -p $NT/real-mldsa.keep $OTR/keys/openthinrdp-release-mldsa.pem
 [ -f $NT/cc.keep ] && mv $NT/cc.keep $OTR_LIB/central-common.conf
 if [ -f $NT/sdrun.keep ]; then cp -p $NT/sdrun.keep /usr/local/bin/systemd-run; else rm -f /usr/local/bin/systemd-run; fi

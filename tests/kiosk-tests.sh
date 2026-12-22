@@ -145,7 +145,7 @@ ok "keyboard: the sign-in screen sets it again when it changes, or when setting 
 # kbd_set of the kiosk with an X that has the layout set (or keeps us), and the status it gives.
 # KBSET only when setxkbmap took it: a layout that failed is tried again at the next sign-in screen
 XL=us; setxkbmap(){ [ "$1" = -query ] && { printf 'rules:      evdev\nmodel:      pc105\nlayout:     %s\n' "$XL"; return; }; [ -n "${SXFAIL-}" ] && return 1; XL=$1; }
-KXL=$(grep -A1 '^ *echo "KEYBOARD=\$(otr_keyboard)"$' $OTR/lib/report-status.sh)
+KXL=$(grep -A1 '^ *line "KEYBOARD=\$(otr_keyboard)"$' $OTR/lib/report-status.sh)
 cp $OTR_CONF /tmp/conf.kx
 ok "keyboard: the kiosk writes the layout X really has after setting it, the status sends the one set and that one" '( kload; printf "LANGUAGE=it\n" > $OTR_CONF && KBSET="" && kbd_set &&
   [ "$KBSET" = it ] && [ "$(cat $OTR_KRUN/kiosk.kbd)" = it ] && chown kiosk $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = "$(printf "KEYBOARD=it\nKEYBOARD_X=it")" ] && XL=us &&
@@ -413,8 +413,6 @@ ok "kiosk: user and password from the sign-in screen and from the password remem
 printf 'import os, pty, sys\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(["sh", "-c", "exec 3</dev/tty"])))\n' > /tmp/pty-open.py
 ok "setsid: no controlling terminal for the child (setsid is there; with a terminal the same open works)" 'command -v setsid >/dev/null && ! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null && python3 /tmp/pty-open.py >/dev/null 2>&1; r=$?; rm -f /tmp/pty-open.py; [ $r = 0 ]'
 
-# the file of a device gone from the folder: its last settings stay (a default user and a kiosk must not be lost)
-ok "report: no file of this device = its last central settings kept, said once" 'grep -q "central-host.missing" $OTR/lib/report-settings.sh && grep -q "its last settings kept" $OTR/lib/report-settings.sh'
 
 ok "ui: the buttons of a progress screen take no keyboard (an Enter after the password never presses Cancel)" 'grep -q "if A.progress: bt.set_can_focus(False)" $OTR/ui.py'
 

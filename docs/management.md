@@ -346,7 +346,8 @@ releases the manager puts the index of the newest release of the project in `upd
 signatures, checked by every device with the key of the project). A device below it shows a small band at its
 sign-in screen: the version is out, ask your IT. The manager says the same on its Home, a white message, until the
 devices have it or IT presses **Ignore this version** (`UPDATE_IGNORE` in `common.conf`: the band goes too). A release
-with security fixes shows in red and cannot be ignored.
+with security fixes shows in red and cannot be ignored: a device older than the last release that had them
+(`security_since=` in the signed `LATEST.txt`) is told so also when a later release is the newest one.
 
 ### Pilot devices and going back
 
@@ -356,7 +357,9 @@ with security fixes shows in red and cannot be ignored.
 reads `updates\versions\<version>.txt` and its signature (with `UPDATE_FROM=github`, the release with tag
 `v<version>`). Devices with a version that does not know `UPDATE_TO` ignore it and install the newest. For the
 same reason a device goes back only to **0.2.0 or later**: an older version would bring back an updater that does
-not know `UPDATE_TO` and goes straight up again. The device refuses it and says so in its status.
+not know `UPDATE_TO` and goes straight up again. The device refuses it and says so in its status. Going back below
+**0.5.0**, the PIN of the settings goes back into the settings files, where those versions read it; the next update
+takes it out again.
 
 - **Pilot devices are a group.** **Release from GitHub...** asks: *all devices*, or *only the groups ticked* (one
   or more, e.g. a group *Pilot*). Some groups keeps every other device on the version published now
