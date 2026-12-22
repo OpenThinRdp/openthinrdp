@@ -5,14 +5,15 @@
 
 # the services and timers of OpenThinRDP, and the clock; the screen of the kiosk is a service, not the
 # automatic login on tty1
-OTR_UNITS_ON="openthinrdp-broadcom.service openthinrdp-firewall.service openthinrdp-site-stick.service openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service
+OTR_UNITS_ON="openthinrdp-broadcom.service openthinrdp-firewall.service openthinrdp-site-stick.service openthinrdp-secrets.service openthinrdp-network.service openthinrdp-boot.service
   openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service
   openthinrdp-firmware.timer openthinrdp-otrd.socket openthinrdp-session.service openthinrdp-update-resume.service systemd-timesyncd.service"
 # never: a kiosk does not sleep (its sessions would drop); e2scrub_all, a weekly check of LVM snapshots the device has
 # none of; console-setup, the console font, while the screen is the kiosk's from the boot splash on. (The image has no
 # NetworkManager, ModemManager, cups or avahi to switch off; bluez comes with need.sh only when the Bluetooth page is
 # used, and then it must run.)
-OTR_UNITS_MASKED="sleep.target suspend.target hibernate.target hybrid-sleep.target e2scrub_all.timer console-setup.service"
+# (wait-online would hold the boot for a network the sign-in screen does not need)
+OTR_UNITS_MASKED="systemd-networkd-wait-online.service sleep.target suspend.target hibernate.target hybrid-sleep.target e2scrub_all.timer console-setup.service"
 # generators never run: systemd-ssh-generator (systemd 256 and later) opens SSH on vsock and on a local socket for
 # virtual machines and containers; the device has its own sshd (apply.sh, SSH=on). Where vsock has no address of its
 # own it wrote "Failed to query local AF_VSOCK CID" at every reload, and the self test counted those lines as errors

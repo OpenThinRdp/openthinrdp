@@ -123,6 +123,9 @@ _otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
   [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now $r" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
   return 1; }
 
+# a module of the Python package (otr/), run as a program
+otr_py(){ python3 -I -c 'import runpy, sys; sys.path.insert(0, sys.argv[1]); del sys.argv[:2]
+runpy.run_module("otr." + sys.argv[0], run_name="__main__")' "$OTR" "$@"; }
 # otr_replace_file SRC DEST [MODE]: DEST becomes a copy of SRC with one rename (a lookup never finds it empty or half written,
 # a power cut leaves the old or the new file); in place only where it cannot be renamed over (a mount point, as in a container)
 otr_replace_file(){ local t; t=$(mktemp "$2.XXXXXX" 2>/dev/null) && cat "$1" > "$t" 2>/dev/null && chmod "${3:-644}" "$t" && mv -f "$t" "$2" 2>/dev/null && return 0

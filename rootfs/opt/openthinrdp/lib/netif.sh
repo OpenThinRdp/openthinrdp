@@ -63,46 +63,7 @@ pfx2mask(){ local p=$1 m="" i o
     if [ "$p" -ge 8 ]; then o=255; p=$((p - 8)); else o=$(( (256 - (1 << (8 - p))) & 255 )); p=0; fi
     m+="${m:+.}$o"
   done; echo "$m"; }
-# Why a computer cannot be reached, in a few seconds, from what this device sees itself. One word:
-#   name         its name is not found (at home the names of Windows PCs often are not, their IP address is)
-#   off          nothing answers at that address on this network: switched off, asleep, or a wrong address
-#   rdp-off      something answers at that address, not on its Remote Desktop port: Remote Desktop off, Windows Home,
-#                a firewall
-#   far          on another network (through a router) and its port does not answer: off, or not reachable from here
-#   rdp-answers  its Remote Desktop port answers: the cause is further on (security, the account, the VM)
-# On this network the answer to ARP tells whether a device is there: Windows answers it whatever its firewall does,
-# not ping. A connection refused at once (RST) comes from a device that is there too.
-connect_diag(){ local h p a e i st end
-  read -r h p <<< "$(host_port "$1")"
-  if [[ $h =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then a=$h
-  else a=$(timeout 5 getent ahostsv4 "$h" 2>/dev/null | awk '{print $1; exit}'); [ -n "$a" ] || { echo name; return; }; fi
-  e=$(tcp_open "$a" "$p" 3 2>&1) && { echo rdp-answers; return; }
-  case "$e" in *[Rr]efused*) echo rdp-off; return ;; esac
-  if ip route get "$a" 2>/dev/null | grep -q ' via '; then
-    command -v ping >/dev/null && ping -c1 -W2 "$a" >/dev/null 2>&1 && { echo rdp-off; return; }
-    echo far; return
-  fi
-  # the connection above asked ARP for the address: its answer, within 8 s (an entry left from earlier is probed
-  # again first). REACHABLE = it answered now; FAILED or no entry = nobody answered
-  end=$((SECONDS + 8))
-  for ((i = 1; i <= 16 && SECONDS < end; i++)); do
-    st=$(ip neigh show "$a" 2>/dev/null | awk 'NF {print $NF; exit}')
-    case "$st" in
-      REACHABLE|PERMANENT) echo rdp-off; return ;;
-      FAILED|"") [ "$i" -ge 3 ] && { echo off; return; } ;;
-    esac
-    tcp_open "$a" "$p" 1 2>/dev/null
-    sleep 0.5
-  done
-  echo off; }
-# The computers with Remote Desktop (port 3389) on this network (the /24 of the device's address), for the computer
-# field of the settings: their names when the network's DNS knows them and leads back to them, else the address. 1-2 s.
-rdp_scan(){ local me a n
-  me=$(ipv4); [ -n "$me" ] || return 0
-  for ((a = 1; a < 255; a++)); do [ "${me%.*}.$a" = "$me" ] || echo "${me%.*}.$a"; done |
-    xargs -P 64 -n 1 timeout 1 bash -c 'exec 3<>"/dev/tcp/$0/3389" && echo "$0"' 2>/dev/null | sort -t. -k4 -n |
-    while read -r a; do
-      n=$(timeout 3 getent hosts "$a" 2>/dev/null | awk '{print $2}' | cut -d. -f1)
-      [ -n "$n" ] && timeout 3 getent ahostsv4 "$n" 2>/dev/null | awk '{print $1}' | grep -qxF -- "$a" && echo "$n" || echo "$a"
-    done | paste -sd'|'
-}
+# Why a computer cannot be reached, one word (otr/net/why.py): name | off | rdp-off | far | rdp-answers
+connect_diag(){ local h p; read -r h p <<< "$(host_port "$1")"; otr_py net.why diag "$h" "$p"; }
+# the computers with Remote Desktop on this network, "name|address|...", for the computer field of the settings
+rdp_scan(){ local me; me=$(ipv4); [ -z "$me" ] || otr_py net.why scan "$me"; }

@@ -55,10 +55,6 @@ touch /var/log/openthinrdp/events.log; chown kiosk: /var/log/openthinrdp/events.
 $OTR/firmware.sh map
 [ -f /etc/openthinrdp/smb.cred ] && chmod 600 /etc/openthinrdp/smb.cred
 
-# fast DHCP: no ARP probe (~5 s), no initial delay, no IPv6; in the background, so ifup returns at once
-# without a cable (with "timeout 0" it waited for ever and blocked ifdown)
-for o in noarp nodelay ipv4only 'timeout 0' background; do grep -qx "$o" /etc/dhcpcd.conf || echo "$o" >> /etc/dhcpcd.conf; done
-
 # language, time zone, keyboard. The locale of build.conf is generated (the programs that have its words use it through
 # LANGUAGE); the system's own is C.UTF-8, the one the scripts that read the numbers of other programs expect (a decimal
 # comma under it_IT, for one), except in an image in Chinese. The same rule on both images: on the ISO

@@ -74,8 +74,13 @@ prog 15
 # preseed's late_command), and every update installed it again (0.4.3). Only when they fit on the disk with room to
 # spare (lib/apt.sh); otherwise at the next update. INSTALL_EFI: another /sys/firmware/efi, for the tests.
 efi_only(){ if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then cat; else grep -vxE 'shim-signed|grub-efi-amd64-signed'; fi; }
+# 0.5.0: the network moves from ifupdown and dhcpcd to networkd and resolved at the next start (otr/net/migrate.py). Not
+# installed here on a device still on the old network: the setup of systemd-resolved takes resolv.conf over at once. The
+# old programs stay, to go back to them
+old_network(){ if [ -x /usr/sbin/ifup ]; then grep -vx systemd-resolved; else cat; fi; }
+apt-mark manual ifupdown dhcpcd-base >/dev/null 2>&1 || true
 if [ -f packages.list ]; then
-  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | old_network | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
   rm -f "$OTR_LIB/packages-missing"
   if [ -n "${MISSING// /}" ]; then
     apt_update
@@ -154,6 +159,8 @@ chmod 755 $OTR/*.sh; chmod 0440 /etc/sudoers.d/openthinrdp
 [ -d $OTR_KRUN ] && touch $OTR_KRUN/kiosk.bootready
 # Migrations: what the versions this package updates (FROM_MIN and later) left that this one no longer has. Each says
 # the version that made it needed, and goes when FROM_MIN passes that version (docs/release-checklist.md).
+rm -f $OTR/wol.sh /etc/systemd/system/openthinrdp-wol.service /etc/systemd/system/multi-user.target.wants/openthinrdp-wol.service   # 0.5.0: a .link file does it
+rm -f /usr/lib/dhcpcd/dhcpcd-hooks/90-openthinrdp-vpn   # 0.5.0: the DNS of the tunnel is resolved's
 rm -f $OTR/lang/*.sh   # 0.4.5: the texts are lang/<code>.txt, the one file of each language
 rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules   # 0.4.5: never used, the kiosk switches off through sudo (#239)
 rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf   # 0.4.5: the sound of the session follows PipeWire (#282)
