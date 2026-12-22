@@ -4899,3 +4899,4 @@ SettingsNotSaved = No se pudieron guardar los ajustes de este PC ({0}): el cambi
 WebSignInsecure = La contraseña no se envía por una conexión sin cifrar: abre el gestor con una dirección https://.
 WebSignFailed = El gestor no respondió como se esperaba: inténtalo de nuevo.
 WebLeaveUnsaved = Hay cambios sin guardar en esta página. ¿Salir y perderlos?
+FolderMoveInside = La carpeta nueva no puede estar dentro de la actual, ni la actual dentro de la nueva.

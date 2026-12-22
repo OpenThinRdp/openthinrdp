@@ -4898,3 +4898,4 @@ SettingsNotSaved = 无法保存此电脑的设置（{0}）：下次将不会保�
 WebSignInsecure = 密码不会通过未加密的连接发送：请使用 https:// 地址打开管理器。
 WebSignFailed = 管理器未按预期响应：请重试。
 WebLeaveUnsaved = 此页面有未保存的更改。离开并丢失这些更改吗？
+FolderMoveInside = 新文件夹不能位于当前文件夹内，当前文件夹也不能位于新文件夹内。

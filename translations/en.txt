@@ -4899,3 +4899,4 @@ SettingsNotSaved = The settings of this PC could not be saved ({0}): the change 
 WebSignInsecure = The password is not sent over an unencrypted connection: open the manager with an https:// address.
 WebSignFailed = The manager did not answer as expected: try again.
 WebLeaveUnsaved = You have unsaved changes on this page. Leave it and lose them?
+FolderMoveInside = The new folder cannot be inside the current one, nor the current one inside the new one.

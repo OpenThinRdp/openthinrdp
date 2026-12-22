@@ -4899,3 +4899,4 @@ SettingsNotSaved = Die Einstellungen dieses PCs konnten nicht gespeichert werden
 WebSignInsecure = Das Passwort wird nicht über eine unverschlüsselte Verbindung gesendet: Öffnen Sie den Manager mit einer https://-Adresse.
 WebSignFailed = Der Manager hat nicht wie erwartet geantwortet: Versuchen Sie es erneut.
 WebLeaveUnsaved = Auf dieser Seite gibt es nicht gespeicherte Änderungen. Verlassen und verlieren?
+FolderMoveInside = Der neue Ordner darf nicht im aktuellen liegen und der aktuelle nicht im neuen.
