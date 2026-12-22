@@ -19,7 +19,7 @@ echo "=== mmdebstrap $(date)"
 # the packages of GRUB the installer puts on the disk (the one of the PC's firmware) go on the ISO; the device writes
 # its own list of Debian mirrors at its first start (boot.sh)
 otr_rootfs amd64 $R \
-  --customize-hook="chroot \"\$1\" sh -c 'cd /tmp && apt-get download grub-pc grub-efi-amd64'" \
+  --customize-hook="chroot \"\$1\" sh -c 'apt-get update -qq && cd /tmp && apt-get download grub-pc grub-efi-amd64'" \
   --customize-hook="mv \"\$1\"/tmp/*.deb $I/pool/ && rm -f \"\$1\"/etc/apt/sources.list"
 
 # outside /home no file may belong to a user account
