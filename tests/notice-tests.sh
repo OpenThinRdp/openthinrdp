@@ -1,7 +1,7 @@
 # Tests of: the step through 0.4.4 for a very old device (install.sh of the package, update-bridge.sh), the signed security
 # notice (lib/notice.sh, the band of the sign-in screen), security fixes crossing a major update, and the line for a live
-# stick that cannot update. Sourced by run-tests.sh after the update tests: it uses their throw-away keys ($GNUPGHOME,
-# project key p@, site key s@, stranger x@), release() and notice_github_check(), and leaves the files it touches as it found them.
+# stick that cannot update. It uses the throw-away keys and release() of lib-release.sh.
+release_keys
 cfg_unload
 NU=$OTR_LIB/update; NV=$(cat $OTR/VERSION 2>/dev/null); NT=$(mktemp -d)
 nclean(){ rm -rf "${NU:?}"/pkg-* "${NU:?}"/attempts-* "${NU:?}"/openthinrdp-update-*.tar.gz; }

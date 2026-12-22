@@ -7,7 +7,7 @@
 # the answer ok, wrong or locked; the hash stays readable by root only), and pair Bluetooth devices (bt.sh), and find whose PIN or badge
 # was given (signin-key.sh find: counts the wrong ones, gives only the credential of the person found), and switch the device off or restart it
 # (Shut down, Restart: the image has no polkit, and without it logind lets only root do it)
-# Every command is listed with its arguments: sudo takes a command written without arguments with ANY arguments. "" = none;
+# Every command is listed with its arguments: sudo takes a command written without arguments with ANY arguments. "" = none (alone only: after a word, sudo takes it as one more word to type);
 # a word is exact; * = the argument checked by the script itself (save-config.sh: its own rules and the file read with the
 # rights of the kiosk; usb-hold.sh: VID:PID only; remember.sh store/mac: the default user; bt.sh pair/remove: a MAC and the PIN
 # of the settings on stdin; signin-key.sh find: its own check). Anything else is refused by sudo.

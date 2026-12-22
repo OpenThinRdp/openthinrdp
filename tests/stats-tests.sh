@@ -2,6 +2,7 @@
 # order.
 # --- anonymous data: full by default, errors only, off; what each sends; nothing reaches PostHog (a local stand-in)
 # has_all TEXT EVENT ITEM...: every item is a line "EVENT ITEM" of TEXT; the missing ones are named
+. $OTR/lib/netif.sh
 has_all(){ local s=$1 e=$2 x m=""; shift 2; for x in "$@"; do printf "%s
 " "$s" | grep -Fqx "$e $x" || m="$m [$x]"; done; [ -z "$m" ] || echo "missing:$m"; [ -z "$m" ]; }
 ok "anonymous data: full by default; on is full, no is off, errori is errors (save-config)" '[ "$(cfg ANON_STATS)" = full ] && printf "ANON_STATS=No\n" > "$T" &&
@@ -47,6 +48,16 @@ SPE=$(OTR_STATS_ANON=errors $OTR/stats.sh --print)
 ok "anonymous data: what went wrong by kind and code, with version and model; nothing of the messages" 'has_all "$SP" otr_errors e_session_frozen=1 e_session_dropped=3 e_connect_failed=1 e_connect_timeout=1 "detail=session-dropped 145" "detail=session-dropped 147" "detail=session-dropped vm-restart" "detail=connect-failed 131" "version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" | grep -qx "otr_week problems=4" &&
   ! printf "%s\n" "$SP" | grep -q "update_failed" && ! printf "%s\n" "$SP" | grep -qi "mario\|srv-secret\|ERRCONNECT\|refused"'
 ok "anonymous data, errors only: the same error event, and no week event" 'printf "%s\n" "$SPE" | grep -qx "otr_errors e_session_dropped=3" && ! printf "%s\n" "$SPE" | grep -q "^otr_week" && [ "$(printf "%s\n" "$SP" | grep "^otr_errors")" = "$SPE" ]'
+# with what went wrong, how the device is connected and what kind of target it has: words of ours, never a name or an address
+mkdir -p /tmp/netbin; cp $OTR_CONF /tmp/conf.place.keep
+printf '%s\n' '#!/bin/sh' '[ "$*" = "-4 route show default" ] && { [ -z "$DEV" ] || echo "default via 192.0.2.1 dev $DEV"; exit 0; }' 'exec /sbin/ip "$@"' > /tmp/netbin/ip
+printf '%s\n' '#!/bin/sh' '[ "$*" = /sys/class/net ] && { echo lo; echo eth9; echo wlp3s0; exit 0; }' 'exec /bin/ls "$@"' > /tmp/netbin/ls
+chmod +x /tmp/netbin/ip /tmp/netbin/ls
+place_of(){ { grep -vE '^(BROKER|LOAD_BALANCE_INFO)=' /tmp/conf.place.keep; printf '%s' "$2"; } > $OTR_CONF
+  DEV=$1 PATH=/tmp/netbin:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print | grep -E '^otr_errors (network|target)=' | sort | cut -d' ' -f2 | tr '\n' ' '; }
+PA=$(place_of eth9 $'BROKER=srv-secret.example\nLOAD_BALANCE_INFO=tsv://x\n'); PB=$(place_of wlp3s0 $'BROKER=192.0.2.9\n'); PC=$(place_of "" "")
+cp /tmp/conf.place.keep $OTR_CONF; rm -rf /tmp/netbin
+ok "anonymous data: with what went wrong, cable or Wi-Fi and a broker or one PC (never which)" '[ "$PA" = "network=cable target=broker " ] && [ "$PB" = "network=wifi target=pc " ] && [ "$PC" = "network=none target=none " ] || { echo "[$PA] [$PB] [$PC]"; false; }'
 # the hardware test: the names of the checks that failed and of the firmware missing, never what a check found
 mkdir -p "$OTR_LOG"; cp "$OTR_LOG/selftest.md" /tmp/selftest.keep 2>/dev/null
 printf '%s\n' '### Network' '- `FAIL` **IP address**: none on the main card (192.0.2.77 expected)' '- `FAIL` **DNS**: names do not resolve' \
@@ -108,7 +119,6 @@ ok "anonymous data: the first desktop, its minutes, failed attempts before it an
 sed -i "s/^$n session of/2000-01-01 00:00:00 session of/" $OTR_EVENTS
 ok "anonymous data: a device whose first desktop came before its version sends no first desktop" 'o=$($OTR/stats.sh --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && ! echo "$o" | grep -q "^otr_first" && [ ! -f $FS ]'
 # the network helpers the kiosk reads by the shell (lib/netif.sh), with ip standing in
-nf(){ ip(){ case "$*" in "-4 route show default") [ -z "$RT" ] || echo "$RT" ;; "-4 -o addr show scope global"|"-4 -o addr show dev eth0") [ -z "$AD" ] || echo "$AD" ;; esac; }; }
 ok "netif: the address, the gateway (also after proto), the address of an adapter with its prefix" '( nf; RT="default via 10.0.0.1 dev eth0 proto dhcp src 10.0.0.5 metric 100"; AD="2: eth0    inet 10.0.0.5/23 brd 10.0.1.255 scope global dynamic eth0"; [ "$(default_gw)" = 10.0.0.1 ] &&
   [ "$(ipv4)" = 10.0.0.5 ] && [ "$(nic_addr eth0)" = 10.0.0.5/23 ] && [ -z "$(nic_addr "")" ] && RT="default proto static via 10.0.0.9 dev eth0 metric 50" && [ "$(default_gw)" = 10.0.0.9 ] && RT="" &&
   [ -z "$(default_gw)" ] )'
@@ -212,6 +222,7 @@ ra=$(grep -n '|| stats_start "$(cfg ANON_STATS)"' $OTR/report.sh | cut -d: -f1);
 ok "report.sh: a new device (no data sent, no central settings taken) sends before the central settings; off on the device = nothing" '[ ! -s "$SB/sent" ] && [ -n "$ra" ] && [ -n "$rb" ] && [ "$ra" -lt "$rb" ]'
 ok "report.sh: the anonymous data in a unit of their own (systemd-run): the oneshot service stops what it leaves in the background" 'grep -qF "systemd-run --no-block --quiet --collect" $OTR/report.sh &&
   [ $(grep -c "stats_start" $OTR/report.sh) -eq 3 ]'
+# (read, not run: no systemd as the first process in the container)
 # the hardware report really sent: once per run of the test (its stamp), not again at the next report
 # the send looks only when the event log is newer than the last look: made newer before each run
 ev5(){ touch -d "@$(( $(date +%s) + 5 ))" $OTR_EVENTS; }
@@ -224,6 +235,7 @@ touch $OTR_EVENTS
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -f /var/lib/openthinrdp/stats-sent; printf 'ANON_STATS=full\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh; : > $OTR_CONF
 ok "anonymous data: no answer = not marked as sent, tried again at the next report" '[ ! -e /var/lib/openthinrdp/stats-sent ]'
 ok "no client script calls curl (not in the image)" '! grep -nE "^[^#]*\bcurl " $OTR/*.sh $OTR/lib/*.sh'
+# (a rule on the code base: about the source itself)
 ok "kiosk: a new device is not asked about the anonymous data, the corner says they are on; the session quality says UDP or TCP" 'grep -qF "if ! anon_decided && [ \"\$GREETER\" = 1 ]; then" $KSH &&
   grep -qF "corner --icon=info" $KSH && ! grep -q "L_STATS_ASK" $KSH && grep -qF ", over \$([ \"\${q[7]:-0}\" = 1 ] && echo UDP || echo TCP)" $KSH && grep -qF "sign-in screen ready" $KSH'
 # the question of the first start with the answer given (the only one: the anonymous data are on by default);
@@ -259,6 +271,11 @@ ok "diagnostics: a token in a web address of the events is removed too, the rest
 $OTR/diag-bundle.sh watchdog >/dev/null; $OTR/diag-bundle.sh watchdog >/dev/null
 ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(ls $OTR_LIB/diag/*-watchdog.tar.gz | wc -l) -eq 1 ] && grep -q "diagnostics collected (watchdog)" $OTR_EVENTS'
 # (the request and the sending: update-cut-tests.sh runs report_send)
-ok "diagnostics: automatic after a watchdog and at a power off in a session, the kiosk may ask for one" 'grep -q "diag-bundle.sh\" watchdog" $OTR/lib/common.sh && grep -q "diag-bundle.sh\" power-off" $OTR/keep-session-log.sh &&
-  grep -q "/opt/openthinrdp/diag-bundle.sh" /etc/sudoers.d/openthinrdp'
+# the two automatic ones, run: keep-session-log.sh with a session open (a pgrep stand-in), and the watchdog of hang_report
+DG=/tmp/dg; mkdir -p $DG/bin; printf '#!/bin/bash\necho 999999\n' > $DG/bin/pgrep; chmod +x $DG/bin/pgrep
+printf '#!/bin/bash\necho "$*" >> /tmp/dg/asked\n' > $OTR/diag-bundle.sh
+ok "diagnostics: a power off in a session makes the bundle (keep-session-log.sh), and only the one" 'PATH=$DG/bin:$PATH bash $OTR/keep-session-log.sh >/dev/null 2>&1 && [ "$(cat $DG/asked)" = power-off ]'
+ok "diagnostics: a frozen session asks for the bundle through sudo, which lets the kiosk ask for it and for no other" 'rm -f $DG/asked; ( sudo(){ echo "$*" >> $DG/asked; }; sleep(){ :; }; unset OTR_NO_DIAG; hang_report 999999; wait ) >/dev/null 2>&1; /bin/sleep 1
+  grep -qx -- "-n $OTR/diag-bundle.sh watchdog" $DG/asked && may $OTR/diag-bundle.sh watchdog && may $OTR/diag-bundle.sh device && ! may $OTR/diag-bundle.sh power-off && ! may $OTR/diag-bundle.sh'
+rm -rf $DG
 cp -a /tmp/conf.keep3 $OTR_CONF; rm -f /tmp/conf.keep3; rm -f $OTR_PIN $OTR_PIN_SITE; rm -rf $OTR_LIB/diag /tmp/db

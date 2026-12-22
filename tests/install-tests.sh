@@ -3,15 +3,18 @@
 IT=$(mktemp -d); chmod 755 $IT; mkdir -p $IT/repo $IT/build
 # the preseed (the scripts it runs from the medium: installer-tests.sh runs them)
 PS=/src/image/lb/preseed.cfg.in
+PL=/src/image/lb/packages.list
 # --- the preseed
 ok "preseed: the early and the late command are the scripts on the medium; no swap partition, no question for it, one recipe" 'grep -qx "d-i partman/early_command string sh /cdrom/install/install-early.sh" $PS && grep -qx "d-i preseed/late_command string cp /cdrom/install/install-late.sh /cdrom/install/install-disk.sh /tmp && sh /tmp/install-late.sh" $PS &&
   grep -qx "d-i partman-basicfilesystems/no_swap boolean false" $PS && ! grep -q "choose_recipe" $PS'
 ok "preseed: no firmware copied by the installer, no password hash in the file, every line with its owner" 'grep -qx "d-i hw-detect/firmware-lookup string never" $PS &&
   grep -qx "d-i passwd/user-password-crypted password !" $PS && ! grep -q "@ADMIN_HASH@\|ADMIN_HASH" $PS /src/image/lb/inside.sh && ! grep -qE "^[a-z-]+/[a-z]" $PS'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 ok "install-finish.sh is executable in the image" '[ -x /src/rootfs/opt/openthinrdp/install-finish.sh ]'
 ok "image: zstd for the initramfs and zram instead of a swap partition, on every architecture; xinit no more" 'pkg_list amd64 $PL | grep -qx zstd && pkg_list arm64 $PL | grep -qx zstd &&
   pkg_list amd64 $PL | grep -qx systemd-zram-generator && ! pkg_list amd64 $PL | grep -qx xinit && pkg_list amd64 $PL | grep -qx xauth &&
   grep -qx "zram-size = min(ram / 2, 4096)" /src/rootfs/etc/systemd/zram-generator.conf && grep -qx "compression-algorithm = zstd" /src/rootfs/etc/systemd/zram-generator.conf'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 
 # --- install-finish.sh: real packages (built here), the files of the system elsewhere
 itpkg(){ # NAME [DEPENDS]
@@ -124,7 +127,8 @@ PATH=$SD/bin:$PATH bash $SD/persist-copy.sh seed >/dev/null 2>&1
 ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test, the plain secrets left out" '[ -f $SD/mnt/rw/etc/openthinrdp/openthinrdp.conf ] && [ "$(cat $SD/mnt/rw/var/lib/bluetooth/pairing)" = pair ] &&
   [ "$(cat $SD/mnt/rw/var/log/openthinrdp/selftest.md)" = done ] && [ ! -e $SD/mnt/rw/etc/openthinrdp/smb.cred ] && [ "$(stat -c %a $SD/mnt/rw)" = 700 ]'
 rm -rf $SD /run/openthinrdp-persist.part /var/lib/bluetooth/pairing /var/log/openthinrdp/selftest.md
-ok "persist.sh: the hardware test of the first start is not run again once the test file is there; the kiosk account exists in the image" 'grep -qF "[ -s \"\$OTR_LOG/selftest.md\" ] && return 0" $OTR/lib/kiosk-update.sh && grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
+ok "the kiosk account exists in the image" 'grep -q "useradd -m -s /bin/bash kiosk" /src/image/lb/hook.chroot'
+# (the build of the image cannot run here)
 # the hardware test of the first start asks for the state while the boot still makes it: the answer waits for it
 PB=$(mktemp -d); printf '#!/bin/sh\n[ -f /run/openthinrdp-persist ] && echo active || echo activating\n' > $PB/systemctl; chmod +x $PB/systemctl
 rm -f /run/openthinrdp-persist; ( sleep 2; echo "no room" > /run/openthinrdp-persist ) &

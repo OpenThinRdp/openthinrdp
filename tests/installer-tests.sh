@@ -130,4 +130,5 @@ d-i preseed/late_command string cp /cdrom/install/install-late.sh /cdrom/install
 # the build itself (live-build, minutes and the network) cannot run here: it is only checked to use these two
 ok "build: inside.sh takes the options and the preseed from preseed.sh" 'grep -qxF "CFG+=(--bootappend-install \"\$(preseed_append)\")" /src/image/lb/inside.sh &&
   grep -qx "preseed_write \$B/image/lb/preseed.cfg.in config/includes.binary/install/preseed.cfg" /src/image/lb/inside.sh'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 rm -rf $ER

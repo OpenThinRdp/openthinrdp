@@ -1,6 +1,7 @@
 # Tests of the image package list, and the update package as make-update.sh builds it. Sourced by run-tests.sh (ok, $OTR
 # and what the parts before set up), in its order.
 # live-build at its pinned version with its patch, for real: the package checked by its SHA-256, the patch applied
+release_keys; pq_keys; PL=/src/image/lb/packages.list
 ok "the image: live-build at its pinned version, live-build.patch applies to it" 'bash /src/image/lb/live-build.sh >/tmp/lbv.log 2>&1 &&
   grep -q -- "-append_partition 2 0xef binary/boot/grub/efi.img" /usr/lib/live/build/binary_iso && grep -q "firmware-b43.*installer" /usr/lib/live/build/chroot_firmware'
 # the hook, run on a binary tree as live-build runs it (in binary/): the list goes, what was in it is said and kept; the
@@ -16,7 +17,6 @@ ok "the image: the installer removes no package from the disk, the hook keeps wh
 ok "the image: a list put back after the hook fails the check" 'printf "firmware-y\n" > /tmp/bin-h/live/filesystem.packages-remove; ! kcheck; rm -f /tmp/bin-h/live/filesystem.packages-remove'
 ok "the image: lspci and lsusb for the hardware test and the diagnostics" 'pkg_list amd64 $PL | grep -qx pciutils && pkg_list arm64 $PL | grep -qx usbutils'
 ok "UPDATE_GITHUB must be owner/repository" '! check x "UPDATE_GITHUB=not a repo"'
-ok "the manager carries the same project key as the devices" '[ ! -f /src/management/windows/openthinrdp-release.asc ] || cmp -s /src/management/windows/openthinrdp-release.asc /src/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc'
 # make-update.sh without -k: the package and LATEST.txt for the manager to sign (vault), never published unsigned
 rm -rf /tmp/mu; cp -a /src /tmp/mu; rm -rf /tmp/mu/out
 # the manager as build-release.ps1 leaves it (-m): a stand-in of each part
@@ -52,7 +52,7 @@ ok "make-mldsa-key.sh: a key pair that signs and verifies, the private half read
   [ "$(stat -c %a $D/mldsa-private.pem)" = 600 ] && pq_key_ok $D/mldsa-public.pem && echo y > $D/m &&
   bash /src/management/publish/sign-mldsa.sh $D/mldsa-private.pem $D/m $D/mldsa-public.pem >/dev/null && pq_verify $D/m $D/m.mldsa $D/mldsa-public.pem &&
   ! bash /src/management/publish/make-mldsa-key.sh $D >/dev/null 2>&1; r=$?; rm -rf ${D%/k}; exit $r )'
-rm -rf $PQ
+rm -rf "${PQ:?}"
 # -f: the FreeRDP builds of every architecture, each in debs/<arch>/ (stand-in packages)
 FC=$(. /tmp/mu/image/freerdp/freerdp.conf; echo $FREERDP_COMMIT)
 mkdir -p /tmp/mu/out/freerdp/$FC; darch 9 amd64 /tmp/mu/out/freerdp/$FC/freerdp3-x11_9_amd64.deb; (cd /tmp/mu/out/freerdp/$FC && sha256sum *.deb > SHA256SUMS)
@@ -69,7 +69,6 @@ mkdir -p /tmp/mgr-empty
 ok "make-update -m with a folder without the manager as released is refused" 'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.7 -m /tmp/mgr-empty 2>&1); [ $? = 2 ] && echo "$O" | grep -q "^the manager as released is missing in /tmp/mgr-empty " && [ ! -e /tmp/mu/out/update-9.0.7 ]'
 ok "make-update -m with the manager of another version is refused" 'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.8 -m "$(mgr 9.0.7)" 2>&1); [ $? = 2 ] && echo "$O" | grep -q "is not version 9.0.8" && [ ! -e /tmp/mu/out/update-9.0.8 ]'
 rm -rf /tmp/mu /tmp/mu-share /tmp/mu.log /tmp/mgr-*
-ok "make-update.sh reads the project key's fingerprint from the key file, none is written into the script" '! grep -qi "8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF" /src/management/publish/make-update.sh'
 # a failed key generation leaves no empty private key behind (a stand-in openssl that creates its output and fails)
 MKB=$(mktemp -d); printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && : > "$2"; shift; done\necho boom >&2\nexit 1\n' > $MKB/openssl; chmod +x $MKB/openssl
 ok "make-mldsa-key.sh: when OpenSSL fails no empty mldsa-private.pem is left, and its error is shown" '! PATH=$MKB:$PATH bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&

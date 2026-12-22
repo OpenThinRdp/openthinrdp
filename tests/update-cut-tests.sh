@@ -50,6 +50,13 @@ for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of th
 done
 cut_pkg; cut_run; r=$?
 ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
+# the package list and the .deb files by architecture, and never the firmware of the list: which firmware is firmware.sh
+cp $OTR/firmware.sh /tmp/uc.fwok; printf '#!/bin/bash\necho "$*" >> /tmp/uc.fwasked\n' > $OTR/firmware.sh; rm -f /tmp/uc.fwasked /tmp/uc.apt
+cut_pkg; mkdir -p $CP/debs/amd64 $CP/debs/arm64; debmk otr-deb-amd64 1 amd64 $CP/debs/amd64/otr-deb-amd64_1_amd64.deb; debmk otr-deb-arm64 1 arm64 $CP/debs/arm64/otr-deb-arm64_1_arm64.deb
+printf 'firmware-otr-listed\n#if ARCHITECTURES arm64\notr-only-arm64\n#endif\n#if ARCHITECTURES amd64\notr-only-amd64\n#endif\n' > $CP/packages.list; cut_run OTR_ARCH=amd64; r=$?
+ok "update: the package list and the .deb files of this architecture only, no firmware of the list; the firmware through firmware.sh" '[ $r = 0 ] && grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
+  ! grep -qE "arm64|firmware-otr-listed" /tmp/uc.apt && grep -qx check /tmp/uc.fwasked || { cat /tmp/uc.out /tmp/uc.apt; false; }'
+cp /tmp/uc.fwok $OTR/firmware.sh
 cut_pkg; cut_run FAIL_MV=/opt/cutprobe/f3; r=$?
 ok "update: a file that cannot be copied ends install.sh with an error, said, and the version stays the old one" '[ $r = 1 ] && whole && [ "$(cat $OTR/VERSION)" = 0.4.7 ] && grep -q "ERROR: copy_tree failed" /tmp/uc.out || { cat /tmp/uc.out; false; }'
 cut_pkg; cut_run "CUT_MV=*/openthinrdp/VERSION"
@@ -78,6 +85,17 @@ echo 0.3.0 > $OTR/VERSION; : > /tmp/uc.brfail; : > /tmp/uc.systemctl
 OTR_UPDATE_TAG_URL="file:///tmp/uc.br/v%s" OTR_BRIDGE_MIN=1 bash $OTR/update-bridge.sh 0.4.4 >/tmp/uc.out 2>&1; r=$?
 rm -f /tmp/uc.brfail; a=$(cat $UC/unfinished); resume
 ok "the step through 0.4.4 cut or failed while installing: run again at the next start" '[ $r = 1 ] && [ "$a" = $UC/bridge/pkg ] && [ "$(cat $OTR/VERSION)" = 0.4.4 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out /tmp/uc.resume; false; }'
+
+# a failed update leaves its mark, and the power goes while the same package is unpacked again: no half package is run
+uc_clean; mkdir -p $UC/pkg-0.9.0 /tmp/uc.half; printf '#!/bin/bash\necho ran >> /tmp/uc.ran\nexit 1\n' > $UC/pkg-0.9.0/install.sh; echo $UC/pkg-0.9.0 > $UC/unfinished; rm -f /tmp/uc.ran
+cp $UC/pkg-0.9.0/install.sh /tmp/uc.half/; tar -czf /tmp/uc.half.tgz -C /tmp/uc.half .
+printf '#!/bin/bash\n/usr/bin/tar "$@"; kill -9 $PPID\n' > $CB/tar; chmod 755 $CB/tar
+( env PATH=$CB:$PATH bash -c '. $0/lib/update-fetch.sh; upd_unpack /tmp/uc.half.tgz $1' $OTR $UC/pkg-0.9.0 ) >/dev/null 2>&1; r=$?; rm -f $CB/tar
+cp $OTR/update-resume.sh $UC/resume.sh; resume
+ok "update cut while its package is unpacked again: the next start runs nothing of it, the mark goes" '[ $r != 0 ] && [ ! -e /tmp/uc.ran ] && [ ! -e $UC/pkg-0.9.0 ] && [ ! -e $UC/unfinished ]'
+( . $OTR/lib/update-fetch.sh; upd_unpack /tmp/uc.half.tgz $UC/pkg-0.9.0 && [ -f $UC/pkg-0.9.0/install.sh ] && [ ! -e $UC/pkg-0.9.0.new ] && head -c 60 /tmp/uc.half.tgz > /tmp/uc.bad.tgz && ! upd_unpack /tmp/uc.bad.tgz $UC/pkg-0.9.0 2>/dev/null && [ ! -e $UC/pkg-0.9.0 ] && [ ! -e $UC/pkg-0.9.0.new ] ); r=$?
+ok "a package is unpacked whole or not at all" '[ $r = 0 ]'
+uc_clean
 
 # --- going back below 0.5.0 keeps the PIN of the settings (that version reads it from the settings files)
 uc_clean; cp /tmp/uc.conf $OTR_CONF; sed -i '/^SETTINGS_PIN_SHA256=/d' $OTR_CONF; rm -f $OTR_PIN $OTR_PIN_SITE $OTR_SITE

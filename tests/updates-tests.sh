@@ -46,27 +46,9 @@ reportrun
 ok "the status says where they come from" 'grep -qx "BRANDING=logo=image splash=image" /run/openthinrdp-status.txt'
 
 # --- signed software updates: throw-away keys, a "release" in local files
-GNUPGHOME=$(mktemp -d); export GNUPGHOME
-gpg -q --batch --passphrase '' --quick-gen-key "project <p@example.invalid>" ed25519 sign never
-gpg -q --batch --passphrase '' --quick-gen-key "site <s@example.invalid>" ed25519 sign never
-gpg -q --batch --passphrase '' --quick-gen-key "stranger <x@example.invalid>" ed25519 sign never
-mkdir -p $OTR/keys; gpg -q --armor --export p@example.invalid > $OTR/keys/openthinrdp-release.asc
-# the post-quantum key of the project in the image is not one of these: away, the tests put their own when they need it
-rm -f $OTR/keys/openthinrdp-release-mldsa.pem
-gpg -q --armor --export s@example.invalid > /etc/openthinrdp/update-key.asc
+release_keys
 echo 0.1.0 > $OTR/VERSION
-# release VERSION signed by KEY into DIR [MAJOR: the newest major update, major= of LATEST.txt]
-release(){ local v=$1 k=$2 d=$3 s; s=$(mktemp -d); rm -rf "$d"; mkdir -p "$d"
-  printf '#!/bin/bash\nexit 0\n' > $s/install.sh
-  printf '# Changelog\n\n## %s (2026-01-01)\n\n- **New** in %s\n\n## 0.1.5 (2025-12-01)\n\n- between\n\n## 0.1.0 (2025-11-01)\n\n- the image\n' "$v" "$v" > $s/CHANGELOG.md
-  tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
-  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" "$(sha256sum < "$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" > "$d/LATEST.txt"
-  [ -n "${4:-}" ] && echo "major=$4" >> "$d/LATEST.txt"
-  gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"
-  # the signature is really there and is the one of the key asked for: the tests of a wrong key rest on it (REL_OK)
-  REL_OK=0; [ -s "$d/LATEST.txt.sig" ] && gpg --batch --status-fd 1 --verify "$d/LATEST.txt.sig" "$d/LATEST.txt" 2>/dev/null | grep -q "GOODSIG .* <$k>" && REL_OK=1
-  [ $REL_OK = 1 ] || echo "ERROR: release $v: no good signature of $k was made" >&2; }
-U=$OTR_LIB/update; github_check(){ rm -f $U/github-checked; $OTR/auto-update.sh check-github; }
+U=$OTR_LIB/update
 # the unit of the install: a stand-in for systemd-run (no systemd in the container), refusing while /tmp/sdrun.fail is there
 printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\nls /var/lib/openthinrdp/update/attempts-* >/dev/null 2>&1 && echo counted >> /tmp/sdrun.att\n[ ! -f /tmp/sdrun.fail ]\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
 release 0.2.0 x@example.invalid /tmp/otr-release; github_check
@@ -179,7 +161,6 @@ ok "going back: the older .deb of the package is put back, the version recorded"
 ok "an install done: the band of a newer version (said before it) is gone" '[ ! -f /run/openthinrdp-newer ]'
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
-darch(){ debmk otr-dummy "$1" "$2" "$3"; }
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs/amd64 $U/pkg-0.3.1/debs/arm64; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh
 darch 1.5 amd64 $U/pkg-0.3.1/debs/amd64/otr-dummy_1.5_amd64.deb; darch 1.0 arm64 $U/pkg-0.3.1/debs/arm64/otr-dummy_1.0_arm64.deb
 echo "stand-in-package" > $OTR_LIB/packages-missing; $OTR/auto-update.sh install 0.3.1 downgrade
@@ -188,9 +169,7 @@ rm -f $OTR_LIB/packages-missing
 ok "going back: the .deb of this architecture in debs/<arch>/ is put back, the other one ignored" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.5 ] && grep -q "^up to date: 0.3.1" $U/status'
 dpkg -r otr-dummy >/dev/null 2>&1; rm -f /tmp/otr-dummy-2.deb; to ""
 # --- post-quantum signatures (ML-DSA-65) next to the OpenPGP ones: throw-away keys of OpenSSL (lib/common.sh pq_check)
-PQ=$(mktemp -d); for n in project site stranger; do openssl genpkey -algorithm ML-DSA-65 -out $PQ/$n.key 2>/dev/null; openssl pkey -in $PQ/$n.key -pubout -out $PQ/$n.pem 2>/dev/null; done
-openssl genpkey -algorithm ed25519 -out $PQ/ed.key 2>/dev/null; openssl pkey -in $PQ/ed.key -pubout -out $PQ/ed.pem 2>/dev/null
-pqs(){ bash /src/management/publish/sign-mldsa.sh "$1" "$2" >/dev/null 2>&1; }
+pq_keys
 pqclean(){ rm -rf $U/pkg-* $U/attempts-* $U/bad-signature; }
 ok "ML-DSA: the OpenSSL of the device checks ML-DSA-65 signatures (pq_verify); a changed file, another key, an Ed25519 key fail" 'echo data > $PQ/m && pqs $PQ/site.key $PQ/m &&
   head -1 $PQ/m.mldsa | grep -qx "OTR-MLDSA65 1" && [ $(wc -l < $PQ/m.mldsa) = 2 ] && pq_verify $PQ/m $PQ/m.mldsa $PQ/site.pem && ! pq_verify $PQ/m $PQ/m.mldsa $PQ/stranger.pem &&
@@ -357,6 +336,7 @@ ok "branding with signing required and no manifest yet: a picture without its si
   grep -q "logo of the management folder REJECTED (common): not signed with the key of the site" $OTR_EVENTS'
 $OTR/branding.sh sync $BM; rm -rf $BM /tmp/otr-a.png /tmp/otr-b.png
 ok "branding: the picture is checked and used from a copy of root, not read twice from the folder" 'grep -qF "cp \"\$m/\$rel\" \"\$P/\$f.png\"" $OTR/branding.sh && grep -qF "png_ok \"\$src\"" $OTR/branding.sh'
+# (read, not run: a file swapped between the check and the read cannot be staged)
 unset -f mt mtnew sgn put mkman cc
 rm -f /tmp/sc.conf /tmp/sc.conf.sig
 # major updates: LATEST.txt names the newest one (major=); crossing it needs UPDATE_MAJOR, written by the manager
@@ -433,13 +413,13 @@ ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images a
   grep -qx "echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot" /src/image/lb/inside.sh && grep -q "out/x11-tools/.*-arm64/\*.deb" /src/image/rpi/customize.sh &&
   grep -q "for x in \"\${FRDPA\[@\]}\" \"\${X11T\[@\]}\"; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$ORPH\"" /src/management/publish/install.sh &&
   grep -q "^Conflicts: x11-xserver-utils" /src/image/x11-tools/inside-deb.sh'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 SL=$( . /src/image/common.sh; dpkg_slim zh_CN.UTF-8 )
 ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
   grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" && grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" && grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
   grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/lb/inside.sh && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/rpi/inside.sh &&
   [ "$(grep -l "^get()\|^rgb()" -r /src/image)" = /src/image/common.sh ]'
-ok "install.sh takes the package list and the .deb files by architecture" 'grep -q "pkg_list \"\$ARCH\" packages.list" /src/management/publish/install.sh &&
-  grep -q "DEBS=\$(pkg_debs .)" /src/management/publish/install.sh && bash -n /src/management/publish/install.sh'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 rm -rf $PD /tmp/pl
 # one place checks a release index: the signature, the post-quantum one, its fields (lib/update-fetch.sh), for the updater of
 # the device and for the step through 0.4.4 (update-bridge.sh, which runs from its package on a device of before 0.4.3: it takes the
@@ -448,6 +428,7 @@ ok "release index: auto-update.sh and update-bridge.sh check it with the same tw
   grep -q "^ *upd_verify_index get" $OTR/auto-update.sh $OTR/update-bridge.sh && grep -q "upd_index_fields" $OTR/auto-update.sh $OTR/update-bridge.sh &&
   grep -qxF ". \"\$HERE/lib/update-fetch.sh\"" $OTR/update-bridge.sh && ! grep -v "^[[:space:]]*#" $OTR/update-bridge.sh | grep -q "/opt/openthinrdp/lib\|\$OTR/lib" &&
   grep -q "^HERE=\$(cd \"\$(dirname \"\$0\")\" && pwd)" $OTR/update-bridge.sh && grep -q "bash rootfs/opt/openthinrdp/update-bridge.sh \"\$BRIDGE\"" /src/management/publish/install.sh'
+# (a rule on the code base: about the source itself)
 ui=/tmp/ui.idx; printf 'version=1.2.3\nfile=openthinrdp-update-1.2.3.tar.gz\nsha256=%s\n' "$(printf x | sha256sum | cut -c1-64)" > $ui
 ok "release index fields: version, package and hash read, anything else than a name, a .tar.gz and 64 hex digits refused" '( . $OTR/lib/update-fetch.sh; upd_index_fields $ui && [ "$UPD_V $UPD_F" = "1.2.3 openthinrdp-update-1.2.3.tar.gz" ] && [ ${#UPD_H} = 64 ] &&
   ! { sed "s/^version=.*/version=1 2/" $ui > $ui.b; upd_index_fields $ui.b; } && ! { sed "s/^file=.*/file=..\/x.tar.gz/" $ui > $ui.b; upd_index_fields $ui.b; } &&

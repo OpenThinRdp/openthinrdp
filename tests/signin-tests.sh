@@ -126,9 +126,10 @@ ok "sign-in key: the key is made by the TPM, its authorization read on stdin, ne
   [ "$e" = "the authorization must be 32 hexadecimal characters" ] && e2=$(printf "%032d\n" 7 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss 2>&1 >/dev/null); [ "$e2" != "$e" ] &&
   [ ! -s /tmp/k.tss ] && grep -qF "(b\"parent\", b\"0x4000000B\")" $OTR/lib/signin-keygen.py'
 ok "sign-in key: find takes the name typed and nothing more (the sudo rule lets any argument follow it)" 'echo 482691735204 | skey find rossi extra >/dev/null 2>&1; [ $? = 2 ]'
-ok "sign-in key: the kiosk may only ask whose secret it is (sudo signin-key.sh find), the rest is the manager s (root over SSH)" 'grep -qF ", /opt/openthinrdp/signin-key.sh find, /opt/openthinrdp/signin-key.sh find *," /src/rootfs/etc/sudoers.d/openthinrdp &&
-  ! grep -qE "signin-key.sh (status|enroll|install|forget|lockout|unlock)" /src/rootfs/etc/sudoers.d/openthinrdp &&
-  grep -qx "getent group tss >/dev/null && usermod -aG tss kiosk" /src/image/lb/hook.chroot && grep -qF "usermod -aG tss \"\$OTR_KIOSK_USER\"" $OTR/boot.sh'
+ok "sign-in key: sudo lets the kiosk only ask whose secret it is (signin-key.sh find), nothing else of the script; the kiosk in the tss group" 'may $OTR/signin-key.sh find && may $OTR/signin-key.sh find 1234 &&
+  ! may $OTR/signin-key.sh && ! may $OTR/signin-key.sh status && ! may $OTR/signin-key.sh enroll u && ! may $OTR/signin-key.sh install && ! may $OTR/signin-key.sh forget u && ! may $OTR/signin-key.sh lockout && ! may $OTR/signin-key.sh unlock &&
+  { grep -qx "getent group tss >/dev/null && usermod -aG tss kiosk" /src/image/lb/hook.chroot; } && grep -qF "usermod -aG tss \"\$OTR_KIOSK_USER\"" $OTR/boot.sh'
+# (the two last lines: the build of the image and the start of a real system cannot run here)
 ok "sign-in settings: password by default, the Windows password as a way out off; the values (anything but on is off), the minutes, the NetBIOS name and the domain controllers checked; kept for the management folder" '[ "$(cfg SIGNIN)" != x ] &&
   grep -q "^SIGNIN=password$" $OTR_DEFAULTS && grep -q "^SIGNIN_PASSWORD=off$" $OTR_DEFAULTS && grep -q "^SIGNIN_DESKTOP=station$" $OTR_DEFAULTS &&
   check x "$(printf "SIGNIN=badge-pin\nSIGNIN_PASSWORD=on\nSIGNIN_DESKTOP=personal\nSIGNIN_LOCK=15\nSIGNIN_KDCS=dc1.example.test dc2.example.test\nSIGNIN_NETBIOS=EXAMPLE\nBADGE_READER=ffff:0035")" &&
@@ -206,6 +207,7 @@ auto(){ ( AUTO=1 SIGNIN_UI=$1 k=; KV=$2; cfgv(){ printf -v "$1" %s "$KV"; }; sud
 ok "kiosk: with a PIN or a badge the remembered password never signs in by itself" '[ -n "$AUL" ] && [ "$(auto "" on)" = "[mario	s3cret]" ] && [ "$(auto pin on)" = "[]" ] && [ "$(auto badge on)" = "[]" ] && [ "$(auto "" off)" = "[]" ]'
 # (its end, "back to the sign-in with no message", is run in kiosk-tests.sh; source check: the watch of a running session)
 ok "kiosk: during a session the badge and the minutes without input are looked at" 'grep -qF "signin_leave_check \"\$fp\" && continue" $KSH'
+# (read, not run: the line sits in the loop of a running session; what it calls, signin_leave_check, is run above)
 # the leaving: a badge shown during the session, the minutes without input
 (
   kload; SIGNIN_KIND=cert; kill(){ echo "kill $*" >> /tmp/lv.kill; }; rm -f /tmp/lv.kill $OTR_KRUN/kiosk.signinleft
@@ -235,6 +237,7 @@ ok "sign-in screen: SIGNIN_PASSWORD offers the Windows password for one sign-in 
 ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qF "\"\$IMG\" bash /inside-krb5.sh" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh &&
   grep -qx "FREERDP_OPTIONAL=\"openthinrdp-krb5 tpm2-openssl\"" /src/image/common.sh && grep -q "freerdp_copy /out/freerdp" /src/image/lb/inside.sh && grep -qx "tpm2-tools" /src/image/lb/packages.list &&
   grep -q "case TPM2_RH_ENDORSEMENT:" /src/image/freerdp/tpm2-openssl-endorsement-parent.patch'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 ok "OpenSSL for the TPM keeps everything else on the default provider" 'grep -qx "default_properties = ?provider=default" $OTR/lib/openssl-tpm2.cnf &&
   [ "$(grep -c "^activate = 1" $OTR/lib/openssl-tpm2.cnf)" = 2 ] && OPENSSL_CONF=$OTR/lib/openssl-tpm2.cnf openssl dgst -sha256 /etc/hostname >/dev/null 2>&1'
 rm -rf $SDIR /var/lib/openthinrdp/signin-fails $TS /tmp/c1.* /tmp/c2.* /tmp/frdp.* /tmp/sf.* /tmp/ui.* /tmp/lv.* /tmp/rs.out /tmp/sk.* /tmp/en*.out /tmp/w*.out /tmp/ul.out /tmp/pb.out

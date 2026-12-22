@@ -24,8 +24,10 @@ printf '#!/bin/sh\nif [ "$1" = /sys/class/net ]; then /bin/ls /sys/class/net; ec
 printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do case $1 in -c) c=$2;; -f) l=$2;; esac; shift; done\ncp "$c" %s/try.conf; echo "pre-shared key may be incorrect" > "$l"\n[ -e /proc/$$/fd/9 ] && echo open > %s/fd9 || echo closed > %s/fd9\n' $WFB $WFB $WFB > $WFB/wpa_supplicant
 chmod +x $WFB/ls $WFB/wpa_supplicant
 WFS=ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP
+wfsum(){ cat $OTR_CONF /etc/wpa_supplicant/openthinrdp-wifi.conf /etc/openthinrdp/wifi-known 2>/dev/null | sha256sum; }; wf_before=$(wfsum)
 wf_res=$(printf '%s\npassword123\n\n' "$WFS" | PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
 wf_hex=$(sed -n 's/^  ssid=//p' $WFB/try.conf); wf_fd9=$(cat $WFB/fd9)
+wf_after=$(wfsum)
 # names and passwords count in bytes (the image runs in UTF-8): 17 accented letters are 34 bytes, 16 are 32
 wf_long=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 17))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
 wf_fit=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 16))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
@@ -34,23 +36,13 @@ wf_pl=$(printf '%s\n%s\n\n' Net "$(printf '\xc3\xa9%.0s' $(seq 1 32))" | LC_ALL=
 printf '#!/bin/sh\necho "command failed: Device or resource busy (-16)" >&2\nexit 240\n' > $WFB/iw; chmod +x $WFB/iw; : > $OTR_EVENTS
 wf_scan=$(PATH=$WFB:$PATH $OTR/wifi.sh scan); wf_scan_rc=$?
 rm -rf $WFB /run/otr-wifi-test
+ok "wifi.sh connect: a password the network refuses changes nothing: the settings, the Wi-Fi configuration and the networks known are as before" '[ "$wf_res" = "result wrongkey" ] && [ "$wf_before" = "$wf_after" ]'
 ok "wifi.sh: the name goes to wpa_supplicant in hex, od must not fold it" '[ "$wf_res" = "result wrongkey" ] && [ "$wf_hex" = "$(printf "%s" "$WFS" | od -An -v -tx1 | tr -d " \n")" ] && [ ${#wf_hex} = 64 ]'
 ok "wifi.sh scan: five failed searches end with exit 3, nothing on the output, and the events say why" '[ $wf_scan_rc = 3 ] && [ -z "$wf_scan" ] && grep -q "Wi-Fi: the search of networks failed 5 times: command failed: Device or resource busy" $OTR_EVENTS'
 ok "wifi.sh: the supplicant of the try does not inherit the lock of the script (fd 9), as the comment of up() says" '[ "$wf_fd9" = closed ]'
 ok "wifi.sh: the name counts in bytes (17 accented letters = 34 are refused, 16 = 32 go on), so does the password (32 = 64 bytes refused)" '[ "$wf_long" = "result invalid" ] && [ "$wf_fit" = "result wrongkey" ] && [ "$wf_pl" = "result invalid" ]'
 ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" &&
   printf "RDP_GATEWAY_USE=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=always"'
-# FreeRDP as connect starts it: on its command line only /args-from:fd:3, its arguments in that pipe one per line
-# up to an empty one (client/common/cmdline.c, args_from_fp). The stand-in keeps the two apart: frdp.argv, frdp.args
-frdp(){
-  xfreerdp3(){ local l me; printf '%s\n' "$@" > /tmp/frdp.argv; : > /tmp/frdp.args
-    # where its input and its output go (no console to ask on, the log of the session)
-    me=$BASHPID; l=$(readlink /proc/$me/fd/0); echo "$l" > /tmp/frdp.stdin; l=$(readlink /proc/$me/fd/1); echo "$l" > /tmp/frdp.stdout; cp $OTR_KRUN/kiosk.user /tmp/frdp.user 2>/dev/null || rm -f /tmp/frdp.user
-    [ "$*" = /args-from:fd:3 ] && while IFS= read -r l <&3 && [ -n "$l" ]; do printf '%s\n' "$l" >> /tmp/frdp.args; done
-    echo "${WLOG_FILTER:-}" > /tmp/frdp.wlog; return 0; }
-  # FreeRDP starts through setsid (no console) and stdbuf (its log line by line): here they run the stand-in
-  setsid(){ echo "$*" > /tmp/frdp.setsid; [ "$1" = -w ] && shift; "$@"; }
-  stdbuf(){ echo "$*" > /tmp/frdp.stdbuf; [ "$1" = -oL ] && shift; "$@"; }; }
 (
   kload
   usb_reclaim(){ :; }; usb_reset_id(){ :; }; usb_opt(){ echo /usb:auto; }; touch_ids(){ :; }; audio_defaults(){ echo "speaker none, microphone none"; }
@@ -673,9 +665,7 @@ $OTR/dot1x.sh stop eth9 >/dev/null 2>&1; touch /tmp/wpa.stop; pkill -f /usr/loca
 sed -i '/^WIFI/d; /^DOT1X/d; /^EAP_/d' $OTR_CONF; rm -f $W; unset OTR_DOT1X_SYS OTR_DOT1X_NOAUTH OTR_DOT1X_WAIT OTR_DOT1X_HOLD
 
 # --- Kerberos: a server's own name instead of an alias shared by two brokers, or an address
-cp /etc/hosts /tmp/hosts.keep
-printf '%s\n' '10.9.9.1 broker1.example.test broker1' '10.9.9.2 broker2.example.test broker2' \
-  '10.9.9.1 rdbroker.example.test' '10.9.9.2 rdbroker.example.test' >> /etc/hosts
+broker_hosts
 ok "Kerberos: shared alias becomes one broker's own name" '[[ $(krb_host rdbroker.example.test) =~ ^broker[12]\.example\.test$ ]]'
 ok "Kerberos: both brokers get picked" 'for i in $(seq 1 40); do krb_host rdbroker.example.test; done | sort -u | [ $(wc -l) = 2 ]'
 ok "Kerberos: an address becomes its server's name" '[ "$(krb_host 10.9.9.2)" = broker2.example.test ]'
@@ -685,4 +675,3 @@ cp /etc/nsswitch.conf /tmp/nsswitch.keep; sed -i 's/^hosts:.*/hosts: files/' /et
 ok "Kerberos: an address with no name stays" '[ "$(krb_host 10.9.9.9)" = 10.9.9.9 ]'
 cp /tmp/nsswitch.keep /etc/nsswitch.conf
 ok "Kerberos: an unknown name stays" '[ "$(krb_host nowhere.example.test)" = nowhere.example.test ]'
-# the broker names stay in /etc/hosts for the kiosk tests that follow; kiosk-tests.sh puts /etc/hosts back at its end

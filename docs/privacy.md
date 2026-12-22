@@ -72,6 +72,7 @@ model, processor, memory, FreeRDP, live or installed and language as above, and
 | A check of the hardware test that failed, by its name | `hardware-test-fail`, `ip-address` |
 | No graphics driver or no sound card, from the same test | `hardware-test-warn`, `sound` |
 | A firmware file the computer asked for and the system lacks, by its file name | `missing-firmware`, `iwlwifi-8265-36.ucode` |
+| Whether the device is on a cable or on Wi-Fi at that moment, and connects to a broker or to one computer (never which; from 0.5.0) | `cable`, `broker` |
 
 Each kind with how many times it happened since the last send. Only the kind, the number of a code, the name of a
 program, the name of a check of the hardware test and the name of a firmware file leave the device, never the text of
@@ -122,7 +123,13 @@ starts the first time, then once a day while it is used.
 | The pages opened and the actions used since the last send, by their fixed names, with how many times | `health: 3`, `vm.start: 1` |
 
 **What went wrong** (`manager_errors`, *Full* and *Errors only*, only on a day with errors): version, Windows,
-language and devices as above, and how many errors the manager and its window wrote in their logs. Never what they say.
+language and devices as above, how many errors the manager and its window wrote in their logs and, from manager
+1.3.4, which ones, in names of our code only. Never what they say: the text of an error can hold names and paths.
+
+| What | Example |
+|---|---|
+| What the manager was doing, the type of the error with its Windows number, and the function of the manager it came from, with how many times | `health report: IOException 0x80070020 at Health.Reader.Read`: `3` |
+| An error of a page: its type, our script and the line | `page: TypeError at app.js:36`: `1` |
 
 **Feedback** (`manager_feedback`): once a week, until it is sent, the manager asks how it is going (also from
 *Settings > Manager > Send feedback*). Only when you press *Send*, and only these: the vote (1 to 5) and what it is
@@ -138,19 +145,22 @@ a session.
 
 ## Where it goes
 
-To [PostHog](https://posthog.com/) in its European cloud (Frankfurt). The project is set to keep no IP address; each
-send of a device carries a random identifier made for it alone, kept nowhere and taken from nothing of the device or of
-you and no person profile. From the address of the request PostHog finds the country and the city, which the project
-keeps; the address itself is not kept (devices from 0.5.0, managers from 1.3.4, the Assistant and this website from
-19/12/2026; before, not even the place). A manager from 1.3.4 sends, every day, the same random
+To [PostHog](https://posthog.com/) in its European cloud (Frankfurt). The project is set to keep no IP address and
+no person profile. A device from 0.5.0 sends a random identifier of its own: made at its first send, taken from
+nothing of the device or of you, kept only on it and deleted when the anonymous data are turned off (turned on
+again, a new one is made; a live system that keeps nothing makes one at every start). It tells the project whether
+the problems it had are gone after an update, never which device it is or whose. Before 0.5.0 each send carried an
+identifier made for it alone. From the address of the request PostHog finds the country and the city, which the
+project keeps; the address itself is not kept (devices from 0.5.0, managers from 1.3.4, the Assistant and this
+website from 19/12/2026; before, not even the place). A manager from 1.3.4 sends, every day, the same random
 identifier of its installation: made at its first send, taken from nothing of the PC or of you, kept only on that PC
-(`%LOCALAPPDATA%\OpenThinRDP\install-id`; deleted, a new one is made). It tells the project how many managers, and so
-how many sites, use OpenThinRDP and how many devices each has, never which site or where. The first time it saves the
-common settings, the manager also writes a random identifier of the site in them (`SITE_ID`, taken from nothing of
-the site): its managers and its devices (from 0.5.0) send it, so that the project knows which devices belong to one
-site, never which site it is. The project sees totals and averages, such as *HP t530: 12 devices,
-sign-in 4.2 s*, never a device followed over time. Devices before 0.3.3 and managers before 1.1.7 sent fewer counts
-to GoatCounter, also without any IP address.
+(`%LOCALAPPDATA%\OpenThinRDP\install-id`; deleted, a new one is made). It tells the project how many managers, and
+so how many sites, use OpenThinRDP and how many devices each has, never which site or where. The first time it saves
+the common settings, the manager also writes a random identifier of the site in them (`SITE_ID`, taken from nothing
+of the site): its managers and its devices (from 0.5.0) send it, so that the project knows which devices belong to
+one site, never which site it is. The project sees totals and averages, such as *HP t530: 12 devices, sign-in 4.2
+s*, and how one anonymous device goes from one version to the next. Devices before 0.3.3 and managers before 1.1.7
+sent fewer counts to GoatCounter, also without any IP address.
 
 One thing is published, by model: the **names of the models** seen make the list of
 [models by brand](hardware.md#models-by-brand) on the website, which grows by itself, each with what its counts

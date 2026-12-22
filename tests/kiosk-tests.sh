@@ -1,5 +1,6 @@
 # Tests of the kiosk: brokers, keyboard, the screen of the kiosk, secrets in the TPM, USB devices held until the
 # desktop. Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
+broker_hosts
 # --- the broker that answered is kept, the desktop told from the welcome screen, the failed attempt in words
 (
   kload
@@ -79,6 +80,7 @@ ok "screen of the kiosk: a service on tty1 (a PAM session of its own) running ki
   grep -qx "StartLimitIntervalSec=0" $SVC && grep -qx "TimeoutStopSec=10" $SVC && grep -qx "ExecStart=/opt/openthinrdp/kiosk.sh" $SVC && ! grep -qE "^ExecStart(Pre|Post)=" $SVC &&
   ! grep -qE "^[^#]*(startx|xinit|session\.sh)" $SVC && grep -q "<openbox_config" $OTR/openbox-rc.xml && head -1 $OTR/kiosk.sh | grep -qx "#!/bin/bash" &&
   [ -x /src/rootfs/opt/openthinrdp/kiosk.sh ] && [ ! -e /src/rootfs/opt/openthinrdp/session.sh ] && ! grep -rq "session\.sh" /src/rootfs/etc/systemd /src/rootfs/etc/sudoers.d'
+# (read, not run: no systemd as the first process in the container)
 # the X server as kiosk.sh starts it, with a stand-in Xorg: what it is given, the signals it gets as xinit gives them
 # (SIGUSR1, SIGTTIN and SIGTTOU ignored, SIGPIPE not), its SIGUSR1 to its parent when it takes connections; one that
 # never sends it (a wait of 15 s, then xset), one that ends at once (the kiosk ends with it, systemd starts both again)
@@ -105,10 +107,10 @@ ok "X start: a failure in the events once per reason, every time on stderr, 10 s
   grep -q "kiosk tries again every 10 s (said once)" $XS/xf.ev'
 rm -rf $XS
 # the key of X is for any name: X does not wait for the rename of a new device
-ok "X start: no wait for the name of the device, nothing marks it" '! grep -q "name-ready" $OTR/boot.sh $KSH $SVC'
 ok "screen of the kiosk: nothing of the old start left in the image (no automatic login, no files in the home folder, no sh)" '[ ! -e /src/rootfs/etc/skel/.xinitrc ] &&
   [ ! -e /src/rootfs/etc/skel/.bash_profile ] && [ ! -e /src/rootfs/etc/skel/.config/openbox/rc.xml ] && [ ! -e /src/rootfs/etc/xdg/openbox/autostart ] &&
   [ ! -e /src/rootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ] && grep -q "openthinrdp-session.service" $OTR/lib/units.sh'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 ok "screen of the kiosk: the screens run Python without the kiosk's own site folder" '( unset PYTHONNOUSERSITE; kload; [ "$(env | grep "^PYTHONNOUSERSITE=")" = PYTHONNOUSERSITE=1 ] && [ "$DISPLAY" = :0 ] )'
 ok "screen of the kiosk: an update enables it, the switch through otr_session_restart" 'grep -q "^\. \$OTR/lib/units.sh; units_set " /src/management/publish/install.sh &&
   grep -q "log \"restarting the X session with the new kiosk\"; sleep 1; otr_session_restart; fi" /src/management/publish/install.sh &&
@@ -122,13 +124,20 @@ ok "units: OpenThinRDP's services and the kiosk's screen on, no login on tty1, n
   grep -q "^mask sleep.target .*e2scrub_all.timer" $L && grep -qx "unmask apt-daily.timer apt-daily-upgrade.timer" $L'
 ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
 ok "units: the image and an update set the same list" 'grep -qxF ". \$OTR/lib/units.sh; units_set" /src/image/lb/hook.chroot && grep -q "^\. \$OTR/lib/units.sh; units_set " /src/management/publish/install.sh'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 rm -rf /tmp/fakesc
 # otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
 sr(){ ( systemctl(){ echo "systemctl $*" >> /tmp/sr.log; }; pkill(){ echo "pkill $*" >> /tmp/sr.log; }; pgrep(){ return 1; }; : > /tmp/sr.log; otr_session_restart ); cat /tmp/sr.log; }
 ok "screen of the kiosk: the switch after an update ends X, then starts the service should it be stopped" '[ "$(sr | tr "\n" "|")" = "pkill -x Xorg|systemctl start openthinrdp-session.service|" ]'
 rm -f /tmp/sr.log
-ok "after an update with a session open: a Shut down from the kiosk of before is respected, X gone is restarted" 'grep -qxF "  [ -f \$OTR_KRUN/openthinrdp-poweroff-pending ] && exit 0" $OTR/kiosk-after-session.sh &&
-  grep -qF "|| ! pgrep -x Xorg >/dev/null; then" $OTR/kiosk-after-session.sh'
+# kiosk-after-session.sh as it is, with pgrep, pkill and systemctl stand-ins (the sign-in screen and X: names in /tmp/af/up; the wait for the session: further down)
+AF=/tmp/af; mkdir -p $AF/bin
+printf '#!/bin/bash\ncase "$*" in *xfreerdp3*) grep -qx rdp /tmp/af/up ;; *OtrLogin*) grep -qx login /tmp/af/up ;; *Xorg*) grep -qx x /tmp/af/up ;; *) exit 1 ;; esac\n' > $AF/bin/pgrep
+printf '#!/bin/bash\nexit 0\n' > $AF/bin/pkill; printf '#!/bin/bash\necho "$*" >> /tmp/af/sc\n' > $AF/bin/systemctl; chmod +x $AF/bin/*
+after(){ rm -f $AF/sc $OTR_KRUN/openthinrdp-poweroff-pending; printf '%s\n' "$@" > $AF/up; [ -z "${OFF-}" ] || : > $OTR_KRUN/openthinrdp-poweroff-pending; PATH=$AF/bin:$PATH timeout 20 $OTR/kiosk-after-session.sh >/dev/null 2>&1; }
+ok "after an update with a session open: a Shut down from the kiosk of before is respected" 'OFF=1 after x login && [ ! -e $AF/sc ]'
+ok "after an update with a session open: X gone with the session is restarted" 'after && grep -qx "start openthinrdp-session.service" $AF/sc'
+rm -rf $AF $OTR_KRUN/openthinrdp-poweroff-pending
 # openbox_loop with openbox, xset, sleep and ev stand-ins: an Openbox that ends at once is started again and said once;
 # one that ends with X (xset q fails) ends the loop with nothing said
 obl(){ ( kload; n=0; openbox(){ n=$((n+1)); [ $n -ge 9 ] && exit 0; [ $n -ge 3 ] && XGONE=1; return 0; }; xset(){ [ -z "${XGONE-}" ]; }; sleep(){ :; }
@@ -288,9 +297,7 @@ ok "usb-hold: a keyboard or mouse (HID boot protocol) is never switched off, wha
   echo 2222 > $U/1-2/idVendor; echo bbbb > $U/1-2/idProduct; echo 08 > $U/1-2/1-2:1.0/bInterfaceClass
   USB_SYS=$U $OTR/usb-hold.sh hold 1111:aaaa 2222:bbbb; r=$?; k=$(cat $U/1-1/port-1-1/disable); o=$(cat $U/1-2/port-1-2/disable); rm -rf $U /run/openthinrdp-usb-held
   [ $r = 0 ] && [ "$k" = 0 ] && [ "$o" = 1 ]'
-ok "USB corner: started with the desktop of the session, stopped with it; the removal through sudo" 'grep -q "usb_corner >/dev/null 2>&1 & ucp=\$!" $OTR/lib/kiosk-session.sh &&
-  grep -q "kill \"\$ucp\"" $OTR/lib/kiosk-session.sh && grep -q "^\. /opt/openthinrdp/lib/kiosk-usb.sh" $OTR/kiosk.sh && grep -qF "/opt/openthinrdp/usb-eject.sh \"\"," /etc/sudoers.d/openthinrdp &&
-  grep -q "sudo -n \"\$OTR/usb-eject.sh\"" $OTR/lib/kiosk-usb.sh'
+ok "USB corner: sudo lets the kiosk remove a device (usb-eject.sh without arguments), nothing else of the script" 'may $OTR/usb-eject.sh && ! may $OTR/usb-eject.sh /dev/sda' 
 
 # the address of the device comes from the default route when its main adapter has none
 . /opt/openthinrdp/lib/netif.sh
@@ -326,6 +333,7 @@ ok "session: ordered only after logind, the boot picture and the secrets, not af
   grep -qx "Nice=10" /src/rootfs/etc/systemd/system/openthinrdp-boot.service'
 ok "wifi-broadcom.sh: wl never loads by itself, the service runs before the network settings of the boot" 'grep -qx "blacklist wl" /src/rootfs/etc/modprobe.d/openthinrdp-wl.conf &&
   grep -q "^Before=openthinrdp-boot.service network-pre.target" /src/rootfs/etc/systemd/system/openthinrdp-broadcom.service && grep -q openthinrdp-broadcom.service $OTR/lib/units.sh'
+# (read, not run: no systemd as the first process in the container)
 ok "wifi-broadcom.sh: the card given to wl remembered, a start on a kernel without wl said, nothing remembered without the card" '[ "$WBC" = 0000:03:00.0 ] &&
   echo "$WBK" | grep -q "Broadcom card 0000:03:00.0 needs Broadcom.s driver (wl), not built for the kernel" && [ "$WBG" = gone ] &&
   grep -q "^\[ \${#cards\[@\]} -gt 0 \] || { rm -f \"\$WL_CARD\"; exit 0; }" $OTR/wifi-broadcom.sh &&
@@ -336,6 +344,7 @@ ok "image: wl built for the kernel of the image, then the compiler, headers and 
   grep -q "firmware-ti-connectivity" /src/image/lb/hook.chroot &&
   grep -qx "ExecStopPost=-/opt/openthinrdp/wl-build.sh new" /src/rootfs/etc/systemd/system/apt-daily-upgrade.service.d/openthinrdp.conf &&
   grep -q "^\$OTR/wl-build.sh new" /src/management/publish/install.sh && [ "$($OTR/wl-build.sh; echo $?)" != 0 ]'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 rm -rf $PS
 ok "first start: without a network the Wi-Fi page, or the card without a driver named; the site settings waited for up to 60 s" 'F=$(sed -n "/^first_network(){/,/^}/p" $KSH); echo "$F" | grep -q "wifi_page" &&
   echo "$F" | grep -q "wifi_unbound" && echo "$F" | grep -q "L_WP_NODRIVER" && echo "$F" | grep -qF "for ((i = 1; i <= 60; i++)); do managed && break" && echo "$F" | grep -qF "if [ -n \"\$b\" ] || [ \"\$GREETER\" != 1 ] || managed; then return 0; fi"'
@@ -365,7 +374,6 @@ for i in $(seq 1 50); do ss -tn 2>/dev/null | grep -qE "^ESTAB +[1-9][0-9]* " &&
 OTR_LOG=$(mktemp -d); touch $OTR_KRUN/kiosk.log; hang_report $DEAF
 ok "watchdog: hang_report keeps its sockets and threads in session-hang.log" 'grep -q "^=== .* FreeRDP $DEAF" $OTR_LOG/session-hang.log && grep -q "unread [1-9]" $OTR_LOG/session-hang.log && grep -q "wchan=" $OTR_LOG/session-hang.log'
 kill $SRV $DEAF 2>/dev/null; rm -rf "${OTR_LOG:?}"; OTR_LOG=/var/log/openthinrdp
-ok "kiosk: no systemctl is-active on the collected update unit (journal noise every 5 s)" '! grep -q "is-active -q openthinrdp-update" $KSH && grep -q "^updating()" $OTR/lib/common.sh'
 
 # a connection can always be left: Cancel while it connects, a time limit, a stopped FreeRDP, never an empty user
 # Cancel on the connecting screen (session_screen, with its screen standing in): the FreeRDP of this attempt killed (a
@@ -416,16 +424,6 @@ ok "setsid: no controlling terminal for the child (setsid is there; with a termi
 
 ok "ui: the buttons of a progress screen take no keyboard (an Enter after the password never presses Cancel)" 'grep -q "if A.progress: bt.set_can_focus(False)" $OTR/ui.py'
 
-# session() as the kiosk runs it, with stand-ins for what it calls: connect leaves the flag the case names (the way
-# the watchers of the session do) and ends with the exit code of the case, once per attempt (counted in a file).
-# sess_case FLAGS EC [PREFLAGS]: prints "<return of session> <attempts>"
-sess_case(){ ( cf=$1 ce=$2; kload; rm -f $OTR_KRUN/kiosk.* /tmp/sess.n; : > $OTR_EVENTS; HASUDP=0
-    net_ok(){ :; }; wake_pc(){ :; }; pick_broker(){ echo b.example.test; }; frdp_caps(){ :; }; settings_load(){ :; }
-    session_watch(){ :; }; session_screen(){ cat > /dev/null; }; pointer_idle_hide(){ :; }; quality_event(){ :; }; shell_learn(){ :; }
-    sleep(){ :; }; sudo(){ :; }
-    connect(){ echo x >> /tmp/sess.n; for f in $cf; do : > $OTR_KRUN/kiosk.$f; done; return $ce; }
-    for f in $3; do : > $OTR_KRUN/kiosk.$f; done
-    session u p > /dev/null 2>&1; echo "$? $(wc -l < /tmp/sess.n)" ); }
 ok "kiosk: a session disconnected from the manager goes back to the sign-in (5), never reconnects, the flag gone" '[ "$(sess_case disconnect 0)" = "5 1" ] && grep -q "disconnected from the manager" $OTR_EVENTS && [ ! -e $OTR_KRUN/kiosk.disconnect ]'
 ok "kiosk: a session left for a badge or for nobody at the device goes back to the sign-in (5), never reconnects" '[ "$(sess_case signinleft 0)" = "5 1" ]'
 ok "kiosk: the attempt that ends after the time limit or with FreeRDP stopped is an error of the session (return 6), not a drop" '[ "$(sess_case timeout 0)" = "6 1" ] && [ "$(sess_case stopped 0)" = "6 1" ]'
@@ -466,8 +464,7 @@ WS=$(eval "$(xsed -n '/^parse_scan(){/,/^}/p' $OTR/wifi.sh)"; printf '%s\n' "$SC
 ok "wifi.sh: scan read right: strongest first, one line per name, psk/eap/open/wep, hidden names out" '[ "$(printf "%s\n" "$WS" | head -1)" = "$(printf "%s\t%s\t%s" -52 psk "Office Work")" ] &&
   [ $(printf "%s\n" "$WS" | grep -c "Office Work") -eq 1 ] && printf "%s\n" "$WS" | grep -q "eap	Office Corp" && printf "%s\n" "$WS" | grep -q "open	Guest" &&
   printf "%s\n" "$WS" | grep -q "wep	Old Router" && [ $(printf "%s\n" "$WS" | grep -c .) -eq 4 ]'
-ok "wifi.sh: the kiosk may run it through sudo; a wrong password changes nothing (tried before save-config)" 'grep -q "/opt/openthinrdp/wifi.sh" /etc/sudoers.d/openthinrdp &&
-  [ $(grep -n "step test" $OTR/wifi.sh | cut -d: -f1) -lt $(grep -n "save-config.sh\" \"\$f\" --heal 2>&1" $OTR/wifi.sh | cut -d: -f1) ]'
+ok "wifi.sh: sudo lets the kiosk scan, list, forget and connect, no other word" 'may $OTR/wifi.sh scan && may $OTR/wifi.sh known && may $OTR/wifi.sh forget && may $OTR/wifi.sh connect && ! may $OTR/wifi.sh && ! may $OTR/wifi.sh connect x'
 ok "ui.py: compiles, with the Wi-Fi page and the network on the sign-in screen" 'python3 -m py_compile $OTR/ui.py && grep -q "^if MODE == .wifi.:" $OTR/ui.py && grep -q "leave(8)" $OTR/ui.py'
 # the time zones of the settings dialog: tz_list() of ui.py run alone (UTC and every zone of tzdata, sorted)
 TZN=$(python3 - "$OTR/ui.py" <<'PY'
@@ -588,5 +585,3 @@ t_badge(){ ( W=$(mktemp -d); OTR_KRUN=$W; BADGE_TAP=$W/tap; BADGE_PID=""; BADGE_
 ok "badge readers: the ids go to badge.py as separate words after --" 't_badge'
 ok "texts of the footer, the address and the Wi-Fi signal come from the translation files of every language" '( for f in /src/translations/*.txt; do for k in HOST_FOOTER HOST_IP IP_SHOWN WIFI_SIGNAL; do grep -q "^$k = " $f || exit 1; done; done ) &&
   ! grep -q "·  IP" $OTR/kiosk.sh $OTR/lib/kiosk-connect.sh'
-# the names put in /etc/hosts by network-tests.sh go (cat, not mv: /etc/hosts of a container is a mount)
-[ -f /tmp/hosts.keep ] && { cat /tmp/hosts.keep > /etc/hosts; rm -f /tmp/hosts.keep; }

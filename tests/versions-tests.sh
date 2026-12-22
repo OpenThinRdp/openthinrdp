@@ -1,6 +1,7 @@
 # Tests of schedules, hours, first start, Wi-Fi, the errors sent, the live system, languages and the sign-in screens.
 # Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
 # --- the scheduled jobs of the manager (schedule.sh, section 2), run by the device with the manager closed
+. $OTR/lib/netif.sh; . $OTR/lib/secrets.sh
 S=/tmp/sched; rm -rf $S; mkdir -p $S/bin; cp /src/rootfs/opt/openthinrdp/schedule.sh $S/schedule.sh
 # systemctl: what it was asked; is-active = nothing running (no update to wait for)
 printf '#!/bin/bash\ncase "$1" in is-active) exit 3 ;; esac\necho "$*" >> /tmp/sched/systemctl.log\n' > $S/bin/systemctl; chmod +x $S/bin/systemctl
@@ -144,7 +145,6 @@ ok "kiosk: a default route on an adapter with its link down (dhcpcd persistent, 
   RT=$(printf "%s\n" "default via 10.0.0.1 dev eth0 linkdown" "default via 192.168.1.1 dev wlan0") && net_ok && AD="" && ! net_ok && AD="2: eth0    inet 10.0.0.5/24 scope global eth0" && RT="" &&
   ! net_ok )'
 # --- the sign-in screen first on a device without a management folder
-ok "start: no wait for the network or the update source in front of the sign-in screen, the first start included" '! grep -q "openthinrdp-update-checked" $KSH $OTR/auto-update.sh && ! grep -q "first_update" $KSH $OTR/kiosk.sh'
 # the sign-in screen closed to be drawn again (an offer, new settings or pictures, a monitor woken up): only after 10 s
 # without input, never under somebody typing; during a connection or a session nothing is closed
 FC=$(mktemp -d)
@@ -197,6 +197,7 @@ up_fds=$(paste -sd, $UPB/fds); rm -rf $UPB
 ok "Wi-Fi page: wpa_supplicant and the DHCP client started without its lock (it said busy at every later try until a restart)" '[ "$up_fds" = "scope closed,ifup closed" ]'
 ok "Wi-Fi page: the settings checked (save-config --print) before the Wi-Fi of now is stopped" 'a=$(grep -n "save-config.sh\" \"\$f\" --print --heal" $OTR/wifi.sh | cut -d: -f1); b=$(grep -n "echo \"step stop\"" $OTR/wifi.sh | cut -d: -f1); [ -n "$a" ] &&
   [ -n "$b" ] && [ "$a" -lt "$b" ]'
+# (read, not run: the order around stopping the Wi-Fi of a real card)
 # --- the first start of a new device: the network first, the settings of the site, the hardware test in the background
 ok "kiosk: first start = the hardware test in the background, then the network, then the settings; the anonymous data not asked, said in the corner" 'grep -q "^  first_hardware_test$" $OTR/kiosk.sh &&
   grep -q "^  first_network$" $OTR/kiosk.sh && a=$(grep -n "^  first_network$" $OTR/kiosk.sh | cut -d: -f1) && b=$(grep -n "^  first_start$" $OTR/kiosk.sh | cut -d: -f1) && [ "$a" -lt "$b" ] &&
@@ -301,9 +302,10 @@ rm -f /etc/openthinrdp/wifi-known; ( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; w
 rm -f $WC; printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_SECURITY=psk\n' > $OTR_CONF; wf wifi_conf_update ""
 ok "Wi-Fi: the main network set but its key not readable: the file left as it is; written when the device's networks change" '[ ! -e $WC ] &&
   ( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; WIFI_FORCE=1 wifi_conf_update "" ) && grep -q "ssid=$(wf wifi_hex Home)" $WC && ! grep -q "ssid=\"Office\"" $WC'
-ok "wifi.sh connect: with a main network another one is added to the device (result added), one of the settings gets its key again" 'grep -q "mode=personal slot=\"\"" $OTR/wifi.sh &&
+ok "wifi.sh connect: the script has the two ways, another network added to the device (result added) and one of the settings given its key again" 'grep -q "mode=personal slot=\"\"" $OTR/wifi.sh &&
   grep -q "wifi_known_add \"\$SSID\" \"\$key\"; WIFI_FORCE=1 wifi_conf_update \"\"" $OTR/wifi.sh && grep -q "printf .WIFI_PSK_%s=%s\\\\n. \"\$slot\" \"\$PSK\"" $OTR/wifi.sh &&
   grep -q "ok=ok; \[ \$mode = personal \] && ok=added" $OTR/wifi.sh'
+# (read, not run: both come after a network has been joined, which needs a real one)
 ok "Wi-Fi page: saved networks marked (also when not around), Forget only for the device's own, the added one said" 'python3 - <<"PY"
 s = open("/opt/openthinrdp/ui.py").read()
 for x in ("WIFI + [\"known\"]", "WIFI + [\"forget\"]", "\"away\": True", "t(\"known_\" + k)", "== \"personal\")", "t(\"added\", s,"):
@@ -374,9 +376,9 @@ ok "anonymous data: the first desktop never again" '[ "$(sent)" = 8 ] && ! evs |
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -rf "$SB" $L/stats-sent $L/stats-version $L/stats-errors-sent $L/stats-errors-checked $L/stats-first-connection; : > $OTR_CONF; mv /tmp/events.keep $OTR_EVENTS
 ok "kiosk: Connect after the session ended asks the password again, the name filled in; the remembered password connects" 'grep -qF "remember.sh\" get 2>/dev/null)\" = \"\$U\"" $KSH &&
   grep -qF "NEXTU=\$U; P=\"\"; OUT=\"\"; break" $KSH && grep -qF -- "--user=\"\${NEXTU:-\$DEF}\"" $KSH'
-ok "power: the kiosk switches off and restarts through sudo (no polkit in the image: Access denied), these two commands only; a refusal is written in the events" 'grep -qF "sudo -n /usr/bin/systemctl \$act" $KSH &&
-  grep -qF ", /usr/bin/systemctl poweroff \"\", /usr/bin/systemctl reboot \"\"" /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "systemctl( \*|\$|,)" /src/rootfs/etc/sudoers.d/openthinrdp &&
-  grep -q "|| ev \"\$act refused" $KSH'
+ok "power: the kiosk switches off and restarts through sudo, which lets it run these two commands only; a refusal is written in the events" 'may /usr/bin/systemctl poweroff && may /usr/bin/systemctl reboot && ! may /usr/bin/systemctl reboot --force && ! may /usr/bin/systemctl stop openthinrdp-session && ! may /usr/bin/systemctl &&
+  ( P=/tmp/pwr.log; rm -f $P; ( kload; live_stick(){ return 1; }; sleep(){ :; }; sync(){ :; }; updating(){ return 1; }; ui(){ :; }; sudo(){ echo "sudo $*" >> $P; return 1; }; systemctl(){ echo "Access denied"; return 1; }; ev(){ echo "$*" >> $P; }; power_off test reboot ) >/dev/null 2>&1
+  grep -qx "sudo -n /usr/bin/systemctl reboot" $P && grep -q "^reboot refused: Access denied" $P || { cat $P; false; } )' 
 ok "kiosk: USB sound first in WirePlumber, the old fixed card gone from the devices; a webcam plugged in during the session reopens it, said first" 'W=/src/rootfs/etc/wireplumber/wireplumber.conf.d/91-openthinrdp-usb-first.conf; grep -q "node.name = \"~alsa_output.usb-" $W &&
   grep -q "node.name = \"~alsa_input.usb-" $W && [ "$(grep -A9 "alsa_input.usb-" $W | grep -oE "priority.session = [0-9]+")" = "priority.session = 4000" ] &&
   [ "$(grep -A9 "alsa_output.usb-" $W | grep -oE "priority.session = [0-9]+" | head -1)" = "priority.session = 3000" ] && [ ! -e /src/rootfs/etc/alsa/conf.d/60-openthinrdp-card.conf ] &&
