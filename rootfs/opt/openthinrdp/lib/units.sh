@@ -7,7 +7,7 @@
 # automatic login on tty1
 OTR_UNITS_ON="openthinrdp-broadcom.service openthinrdp-firewall.service openthinrdp-site-stick.service openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-wol.service
   openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service
-  openthinrdp-firmware.timer openthinrdp-session.service openthinrdp-update-resume.service systemd-timesyncd.service"
+  openthinrdp-firmware.timer openthinrdp-otrd.socket openthinrdp-session.service openthinrdp-update-resume.service systemd-timesyncd.service"
 # never: a kiosk does not sleep (its sessions would drop); e2scrub_all, a weekly check of LVM snapshots the device has
 # none of; console-setup, the console font, while the screen is the kiosk's from the boot splash on. (The image has no
 # NetworkManager, ModemManager, cups or avahi to switch off; bluez comes with need.sh only when the Bluetooth page is

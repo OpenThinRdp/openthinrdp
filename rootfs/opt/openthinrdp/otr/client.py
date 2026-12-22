@@ -1,0 +1,44 @@
+"""An operation asked to otrd (daemon/operations.py has the list)."""
+import socket
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from .daemon import wire
+
+
+class Refused(Exception):
+    """Nothing was done, or the work broke: the reason, for the events and never for a person."""
+
+
+@dataclass
+class Answer:
+    code: int = 0
+    lines: list[str] = field(default_factory=list)
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.lines)
+
+
+def ask(operation: str, *, on_line: Callable[[str], None] | None = None, **fields: object) -> Answer:
+    """Waits for the end: every operation has its own limit, kept by otrd. ON_LINE has each line as it comes."""
+    answer = Answer()
+    try:
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.connect(str(wire.SOCKET))
+            with connection.makefile("rwb") as stream:
+                wire.write(stream, **{"do": operation, "with": fields})
+                while (message := wire.read(stream)) is not None:
+                    match message:
+                        case {"line": str(line)}:
+                            answer.lines.append(line)
+                            if on_line:
+                                on_line(line)
+                        case {"done": int(code)}:
+                            answer.code = code
+                            return answer
+                        case {"refused": why}:
+                            raise Refused(f"{operation}: {why}")
+    except (OSError, wire.Bad) as e:
+        raise Refused(f"{operation}: {e}") from e
+    raise Refused(f"{operation}: no answer")

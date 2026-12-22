@@ -16,7 +16,7 @@ from pathlib import Path
 from .. import conf, events, files, paths, texts
 from . import apply, central, kiosk, pin, schema
 from .check import Check
-from .device import Device
+from .device import Device, started_by_kiosk
 
 LIMIT = 65536           # bytes read of a file of the kiosk
 LOCK = Path("/run/openthinrdp-settings.lock")
@@ -110,25 +110,40 @@ def notes(check: Check, pending: list[str], outdated: list[str], failed: list[st
     return said
 
 
-def run(options: argparse.Namespace, say: texts.Texts, settings: conf.Layers, device: Device) -> list[str]:
-    given = read_given(options.file, device)
-    if given is None:
-        raise Failed("BAD_NODATA")
-    with_pin = device.from_kiosk and not options.print and kiosk.pin_given(given, settings)
-    check = Check(given, settings, schema.load(), device, lenient=options.heal)
+def _run(given: dict[str, str], device: Device, say: texts.Texts, settings: conf.Layers, *, heal: bool, only_check: bool) -> list[str]:
+    with_pin = device.from_kiosk and not only_check and kiosk.pin_given(given, settings)
+    check = Check(given, settings, schema.load(), device, lenient=heal)
     pending = kiosk.pending(check, with_pin=with_pin) if device.from_kiosk else []
     outdated = [] if check.errors else check.outdated
     if outdated:
         check = check.mended()
     if check.errors:
         raise Failed(*explained(check, say))
-    if options.print:
+    if only_check:
         return [] if device.from_kiosk else printed(check)
     store(check)
     if pending:
         central.keep_pending({k: check.values[k] for k in pending})
     failed = apply.everything(check)
     return [f"NOTE: {say.say(text, value)}" for text, value in notes(check, pending, outdated, failed)]
+
+
+def save(given: dict[str, str] | None, device: Device, *, heal: bool = False, only_check: bool = False) -> tuple[bool, list[str]]:
+    """Done or not, and the lines to say, in the language of the device."""
+    with lock():
+        device.prepare()
+        settings = conf.Layers()
+        say = texts.Texts(settings.get("LANGUAGE"))
+        try:
+            if given is None:
+                raise Failed("BAD_NODATA")
+            return True, _run(given, device, say, settings, heal=heal, only_check=only_check)
+        except schema.Missing as e:
+            return False, [str(e)]
+        except kiosk.Refused as e:
+            return False, [say.say(*e.args)]
+        except Failed as e:
+            return False, list(e.args) if e.args[0].startswith("- ") else [say.say(*e.args)]
 
 
 def main(arguments: list[str]) -> int:
@@ -138,24 +153,8 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("--print", action="store_true", help="only check, and print every setting in its stored form")
     parser.add_argument("--heal", action="store_true", help="a saved value not valid any more goes back to its default")
     options = parser.parse_args(arguments)
-    with lock():
-        return save(options)
-
-
-def save(options: argparse.Namespace) -> int:
-    device = Device()
-    device.prepare()
-    settings = conf.Layers()
-    say = texts.Texts(settings.get("LANGUAGE"))
-    try:
-        for line in run(options, say, settings, device):
-            print(line)
-        return 0
-    except schema.Missing as e:
-        print(e)
-    except kiosk.Refused as e:
-        print(say.say(*e.args))
-    except Failed as e:
-        lines = e.args if e.args[0].startswith("- ") else [say.say(*e.args)]
-        print(*lines, sep="\n")
-    return 1
+    device = Device(for_kiosk=started_by_kiosk())
+    done, lines = save(read_given(options.file, device), device, heal=options.heal, only_check=options.print)
+    for line in lines:
+        print(line)
+    return 0 if done else 1

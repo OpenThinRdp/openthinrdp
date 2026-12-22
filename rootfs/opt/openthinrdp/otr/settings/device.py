@@ -15,18 +15,21 @@ bro_names "$(otr_arch)"; printf '\0'
 for n in eap-password smb.cred wifi.conf; do cat "$(secret_path "$n")" 2>/dev/null | tr -d '\0'; printf '\0'; done"""
 
 
+def started_by_kiosk() -> bool:
+    """This program was started by the kiosk account through sudo."""
+    try:
+        return os.getuid() == 0 and os.environ.get("SUDO_UID") == str(pwd.getpwnam(paths.KIOSK_USER).pw_uid)
+    except KeyError:
+        return False
+
+
 class Device:
+    def __init__(self, *, for_kiosk: bool = False) -> None:
+        self.from_kiosk = for_kiosk         # who asks: the kiosk account may change less than root
+
     @cached_property
     def hostname(self) -> str:
         return socket.gethostname()
-
-    @cached_property
-    def from_kiosk(self) -> bool:
-        """Started by the kiosk account through sudo."""
-        try:
-            return os.getuid() == 0 and os.environ.get("SUDO_UID") == str(pwd.getpwnam(paths.KIOSK_USER).pw_uid)
-        except KeyError:
-            return False
 
     @cached_property
     def has_wpa(self) -> bool:

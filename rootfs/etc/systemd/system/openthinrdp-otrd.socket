@@ -1,0 +1,12 @@
+[Unit]
+Description=OpenThinRDP: where the kiosk asks for what only root may do
+Before=openthinrdp-session.service
+
+[Socket]
+ListenStream=/run/openthinrdp/otrd.sock
+# the kiosk account and root, nobody else (otrd also asks the kernel who is calling)
+SocketUser=kiosk
+SocketMode=0600
+
+[Install]
+WantedBy=sockets.target

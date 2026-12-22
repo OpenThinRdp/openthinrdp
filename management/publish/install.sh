@@ -194,6 +194,9 @@ systemctl daemon-reload
 # the firewall (0.4.5) at once, its rules of this version: the SSH connection of the manager that may be running this
 # update stays (established), every other port is closed from now on
 systemctl reload-or-restart openthinrdp-firewall.service >/dev/null 2>&1 || log "WARNING: the firewall could not be loaded"
+# what the kiosk asks root for (otrd): the program of this version from the next request on
+systemctl start openthinrdp-otrd.socket >/dev/null 2>&1 && systemctl try-restart openthinrdp-otrd.service >/dev/null 2>&1 \
+  || log "WARNING: the service of the kiosk (otrd) could not be started"
 systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1 \
   || log "WARNING: the reporting timers, the schedule timer or the log keeper could not be started"
 udevadm control --reload; udevadm trigger --subsystem-match=input --action=change
