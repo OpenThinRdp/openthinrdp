@@ -1,6 +1,7 @@
 # Tests of schedules, hours, first start, Wi-Fi, the errors sent, the live system, languages and the sign-in screens.
 # Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
 # --- the scheduled jobs of the manager (schedule.sh, section 2), run by the device with the manager closed
+. $OTR/lib/netif.sh; . $OTR/lib/secrets.sh
 S=/tmp/sched; rm -rf $S; mkdir -p $S/bin; cp /src/rootfs/opt/openthinrdp/schedule.sh $S/schedule.sh
 # systemctl: what it was asked; is-active = nothing running (no update to wait for)
 printf '#!/bin/bash\ncase "$1" in is-active) exit 3 ;; esac\necho "$*" >> /tmp/sched/systemctl.log\n' > $S/bin/systemctl; chmod +x $S/bin/systemctl
@@ -374,9 +375,9 @@ ok "anonymous data: the first desktop never again" '[ "$(sent)" = 8 ] && ! evs |
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -rf "$SB" $L/stats-sent $L/stats-version $L/stats-errors-sent $L/stats-errors-checked $L/stats-first-connection; : > $OTR_CONF; mv /tmp/events.keep $OTR_EVENTS
 ok "kiosk: Connect after the session ended asks the password again, the name filled in; the remembered password connects" 'grep -qF "remember.sh\" get 2>/dev/null)\" = \"\$U\"" $KSH &&
   grep -qF "NEXTU=\$U; P=\"\"; OUT=\"\"; break" $KSH && grep -qF -- "--user=\"\${NEXTU:-\$DEF}\"" $KSH'
-ok "power: the kiosk switches off and restarts through sudo (no polkit in the image: Access denied), these two commands only; a refusal is written in the events" 'grep -qF "sudo -n /usr/bin/systemctl \$act" $KSH &&
-  grep -qF ", /usr/bin/systemctl poweroff \"\", /usr/bin/systemctl reboot \"\"" /src/rootfs/etc/sudoers.d/openthinrdp && ! grep -qE "systemctl( \*|\$|,)" /src/rootfs/etc/sudoers.d/openthinrdp &&
-  grep -q "|| ev \"\$act refused" $KSH'
+ok "power: the kiosk switches off and restarts through sudo, which lets it run these two commands only; a refusal is written in the events" 'may /usr/bin/systemctl poweroff && may /usr/bin/systemctl reboot && ! may /usr/bin/systemctl reboot --force && ! may /usr/bin/systemctl stop openthinrdp-session && ! may /usr/bin/systemctl &&
+  ( P=/tmp/pwr.log; rm -f $P; ( kload; live_stick(){ return 1; }; sleep(){ :; }; sync(){ :; }; updating(){ return 1; }; ui(){ :; }; sudo(){ echo "sudo $*" >> $P; return 1; }; systemctl(){ echo "Access denied"; return 1; }; ev(){ echo "$*" >> $P; }; power_off test reboot ) >/dev/null 2>&1
+  grep -qx "sudo -n /usr/bin/systemctl reboot" $P && grep -q "^reboot refused: Access denied" $P || { cat $P; false; } )' 
 ok "kiosk: USB sound first in WirePlumber, the old fixed card gone from the devices; a webcam plugged in during the session reopens it, said first" 'W=/src/rootfs/etc/wireplumber/wireplumber.conf.d/91-openthinrdp-usb-first.conf; grep -q "node.name = \"~alsa_output.usb-" $W &&
   grep -q "node.name = \"~alsa_input.usb-" $W && [ "$(grep -A9 "alsa_input.usb-" $W | grep -oE "priority.session = [0-9]+")" = "priority.session = 4000" ] &&
   [ "$(grep -A9 "alsa_output.usb-" $W | grep -oE "priority.session = [0-9]+" | head -1)" = "priority.session = 3000" ] && [ ! -e /src/rootfs/etc/alsa/conf.d/60-openthinrdp-card.conf ] &&

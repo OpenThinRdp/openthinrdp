@@ -2,6 +2,7 @@
 # order.
 # --- anonymous data: full by default, errors only, off; what each sends; nothing reaches PostHog (a local stand-in)
 # has_all TEXT EVENT ITEM...: every item is a line "EVENT ITEM" of TEXT; the missing ones are named
+. $OTR/lib/netif.sh
 has_all(){ local s=$1 e=$2 x m=""; shift 2; for x in "$@"; do printf "%s
 " "$s" | grep -Fqx "$e $x" || m="$m [$x]"; done; [ -z "$m" ] || echo "missing:$m"; [ -z "$m" ]; }
 ok "anonymous data: full by default; on is full, no is off, errori is errors (save-config)" '[ "$(cfg ANON_STATS)" = full ] && printf "ANON_STATS=No\n" > "$T" &&
@@ -108,7 +109,6 @@ ok "anonymous data: the first desktop, its minutes, failed attempts before it an
 sed -i "s/^$n session of/2000-01-01 00:00:00 session of/" $OTR_EVENTS
 ok "anonymous data: a device whose first desktop came before its version sends no first desktop" 'o=$($OTR/stats.sh --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && ! echo "$o" | grep -q "^otr_first" && [ ! -f $FS ]'
 # the network helpers the kiosk reads by the shell (lib/netif.sh), with ip standing in
-nf(){ ip(){ case "$*" in "-4 route show default") [ -z "$RT" ] || echo "$RT" ;; "-4 -o addr show scope global"|"-4 -o addr show dev eth0") [ -z "$AD" ] || echo "$AD" ;; esac; }; }
 ok "netif: the address, the gateway (also after proto), the address of an adapter with its prefix" '( nf; RT="default via 10.0.0.1 dev eth0 proto dhcp src 10.0.0.5 metric 100"; AD="2: eth0    inet 10.0.0.5/23 brd 10.0.1.255 scope global dynamic eth0"; [ "$(default_gw)" = 10.0.0.1 ] &&
   [ "$(ipv4)" = 10.0.0.5 ] && [ "$(nic_addr eth0)" = 10.0.0.5/23 ] && [ -z "$(nic_addr "")" ] && RT="default proto static via 10.0.0.9 dev eth0 metric 50" && [ "$(default_gw)" = 10.0.0.9 ] && RT="" &&
   [ -z "$(default_gw)" ] )'
@@ -259,6 +259,11 @@ ok "diagnostics: a token in a web address of the events is removed too, the rest
 $OTR/diag-bundle.sh watchdog >/dev/null; $OTR/diag-bundle.sh watchdog >/dev/null
 ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(ls $OTR_LIB/diag/*-watchdog.tar.gz | wc -l) -eq 1 ] && grep -q "diagnostics collected (watchdog)" $OTR_EVENTS'
 # (the request and the sending: update-cut-tests.sh runs report_send)
-ok "diagnostics: automatic after a watchdog and at a power off in a session, the kiosk may ask for one" 'grep -q "diag-bundle.sh\" watchdog" $OTR/lib/common.sh && grep -q "diag-bundle.sh\" power-off" $OTR/keep-session-log.sh &&
-  grep -q "/opt/openthinrdp/diag-bundle.sh" /etc/sudoers.d/openthinrdp'
+# the two automatic ones, run: keep-session-log.sh with a session open (a pgrep stand-in), and the watchdog of hang_report
+DG=/tmp/dg; mkdir -p $DG/bin; printf '#!/bin/bash\necho 999999\n' > $DG/bin/pgrep; chmod +x $DG/bin/pgrep
+printf '#!/bin/bash\necho "$*" >> /tmp/dg/asked\n' > $OTR/diag-bundle.sh
+ok "diagnostics: a power off in a session makes the bundle (keep-session-log.sh), and only the one" 'PATH=$DG/bin:$PATH bash $OTR/keep-session-log.sh >/dev/null 2>&1 && [ "$(cat $DG/asked)" = power-off ]'
+ok "diagnostics: a frozen session asks for the bundle through sudo, which lets the kiosk ask for it and for no other" 'rm -f $DG/asked; ( sudo(){ echo "$*" >> $DG/asked; }; sleep(){ :; }; unset OTR_NO_DIAG; hang_report 999999; wait ) >/dev/null 2>&1; /bin/sleep 1
+  grep -qx -- "-n $OTR/diag-bundle.sh watchdog" $DG/asked && may $OTR/diag-bundle.sh watchdog && may $OTR/diag-bundle.sh device && ! may $OTR/diag-bundle.sh power-off && ! may $OTR/diag-bundle.sh'
+rm -rf $DG
 cp -a /tmp/conf.keep3 $OTR_CONF; rm -f /tmp/conf.keep3; rm -f $OTR_PIN $OTR_PIN_SITE; rm -rf $OTR_LIB/diag /tmp/db

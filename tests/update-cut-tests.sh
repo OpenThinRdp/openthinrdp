@@ -50,6 +50,13 @@ for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of th
 done
 cut_pkg; cut_run; r=$?
 ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
+# the package list and the .deb files by architecture, and never the firmware of the list: which firmware is firmware.sh
+cp $OTR/firmware.sh /tmp/uc.fwok; printf '#!/bin/bash\necho "$*" >> /tmp/uc.fwasked\n' > $OTR/firmware.sh; rm -f /tmp/uc.fwasked /tmp/uc.apt
+cut_pkg; mkdir -p $CP/debs/amd64 $CP/debs/arm64; debmk otr-deb-amd64 1 amd64 $CP/debs/amd64/otr-deb-amd64_1_amd64.deb; debmk otr-deb-arm64 1 arm64 $CP/debs/arm64/otr-deb-arm64_1_arm64.deb
+printf 'firmware-otr-listed\n#if ARCHITECTURES arm64\notr-only-arm64\n#endif\n#if ARCHITECTURES amd64\notr-only-amd64\n#endif\n' > $CP/packages.list; cut_run OTR_ARCH=amd64; r=$?
+ok "update: the package list and the .deb files of this architecture only, no firmware of the list; the firmware through firmware.sh" '[ $r = 0 ] && grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
+  ! grep -qE "arm64|firmware-otr-listed" /tmp/uc.apt && grep -qx check /tmp/uc.fwasked || { cat /tmp/uc.out /tmp/uc.apt; false; }'
+cp /tmp/uc.fwok $OTR/firmware.sh
 cut_pkg; cut_run FAIL_MV=/opt/cutprobe/f3; r=$?
 ok "update: a file that cannot be copied ends install.sh with an error, said, and the version stays the old one" '[ $r = 1 ] && whole && [ "$(cat $OTR/VERSION)" = 0.4.7 ] && grep -q "ERROR: copy_tree failed" /tmp/uc.out || { cat /tmp/uc.out; false; }'
 cut_pkg; cut_run "CUT_MV=*/openthinrdp/VERSION"

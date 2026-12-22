@@ -126,9 +126,10 @@ ok "sign-in key: the key is made by the TPM, its authorization read on stdin, ne
   [ "$e" = "the authorization must be 32 hexadecimal characters" ] && e2=$(printf "%032d\n" 7 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss 2>&1 >/dev/null); [ "$e2" != "$e" ] &&
   [ ! -s /tmp/k.tss ] && grep -qF "(b\"parent\", b\"0x4000000B\")" $OTR/lib/signin-keygen.py'
 ok "sign-in key: find takes the name typed and nothing more (the sudo rule lets any argument follow it)" 'echo 482691735204 | skey find rossi extra >/dev/null 2>&1; [ $? = 2 ]'
-ok "sign-in key: the kiosk may only ask whose secret it is (sudo signin-key.sh find), the rest is the manager s (root over SSH)" 'grep -qF ", /opt/openthinrdp/signin-key.sh find, /opt/openthinrdp/signin-key.sh find *," /src/rootfs/etc/sudoers.d/openthinrdp &&
-  ! grep -qE "signin-key.sh (status|enroll|install|forget|lockout|unlock)" /src/rootfs/etc/sudoers.d/openthinrdp &&
-  grep -qx "getent group tss >/dev/null && usermod -aG tss kiosk" /src/image/lb/hook.chroot && grep -qF "usermod -aG tss \"\$OTR_KIOSK_USER\"" $OTR/boot.sh'
+ok "sign-in key: sudo lets the kiosk only ask whose secret it is (signin-key.sh find), nothing else of the script; the kiosk in the tss group" 'may $OTR/signin-key.sh find && may $OTR/signin-key.sh find 1234 &&
+  ! may $OTR/signin-key.sh && ! may $OTR/signin-key.sh status && ! may $OTR/signin-key.sh enroll u && ! may $OTR/signin-key.sh install && ! may $OTR/signin-key.sh forget u && ! may $OTR/signin-key.sh lockout && ! may $OTR/signin-key.sh unlock &&
+  { grep -qx "getent group tss >/dev/null && usermod -aG tss kiosk" /src/image/lb/hook.chroot; } && grep -qF "usermod -aG tss \"\$OTR_KIOSK_USER\"" $OTR/boot.sh'
+# (the two last lines: the build of the image and the start of a real system cannot run here)
 ok "sign-in settings: password by default, the Windows password as a way out off; the values (anything but on is off), the minutes, the NetBIOS name and the domain controllers checked; kept for the management folder" '[ "$(cfg SIGNIN)" != x ] &&
   grep -q "^SIGNIN=password$" $OTR_DEFAULTS && grep -q "^SIGNIN_PASSWORD=off$" $OTR_DEFAULTS && grep -q "^SIGNIN_DESKTOP=station$" $OTR_DEFAULTS &&
   check x "$(printf "SIGNIN=badge-pin\nSIGNIN_PASSWORD=on\nSIGNIN_DESKTOP=personal\nSIGNIN_LOCK=15\nSIGNIN_KDCS=dc1.example.test dc2.example.test\nSIGNIN_NETBIOS=EXAMPLE\nBADGE_READER=ffff:0035")" &&

@@ -102,8 +102,6 @@ ok "apt_need_kb: nothing installed by measuring" '! dpkg -s firmware-ccc >/dev/n
 ( . $OTR/lib/apt.sh; disk_room 1 && ! disk_room 999999999999 && [[ $(disk_short 2048) =~ ^not\ enough\ room\ on\ the\ disk:\ [0-9]+\ MB\ free,\ 152\ MB\ needed$ ]] ); ok "disk_room and disk_short" '[ $? = 0 ]'
 
 # an update installs no firmware from the package list (the hardware decides) and asks firmware.sh for what is missing
-ok "install.sh: no firmware from packages.list, the missing firmware through firmware.sh" 'grep -q "grep -v .\^firmware-" /src/management/publish/install.sh &&
-  grep -q "firmware.sh check" /src/management/publish/install.sh && ! grep -q "Purge: " /src/management/publish/install.sh'
 ok "firmware: its timer enabled by the image and by an update" 'grep -q "openthinrdp-firmware.timer" $OTR/lib/units.sh && grep -q "^OnBootSec=5min" /src/rootfs/etc/systemd/system/openthinrdp-firmware.timer'
 
 # --- the end of the installation (preseed late_command): the disk got filesystem.squashfs only, so dpkg has every

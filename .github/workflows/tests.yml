@@ -15,11 +15,34 @@ on:
       - "docs/**"
 
 jobs:
-  system-tests:
+  syntax:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Shell syntax of every script
         run: for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh management/publish/*.sh image/*.sh image/freerdp/*.sh image/rpi/*.sh image/rpi/openthinrdp-growroot image/lb/*.sh image/lb/hook.chroot image/lb/locale.hook.chroot image/lb/keep-packages.hook.binary image/x11-tools/*.sh tests/*.sh tests/udp-bench/*.sh tests/lab-8021x/*.sh; do bash -n "$f" || exit 1; done
+      - name: Every test file of run-tests.sh is in exactly one group
+        run: |
+          diff <(sed -n 's/^t \([a-z0-9-]*\.sh\).*/\1/p' tests/run-tests.sh | sort) <(sed -n 's/^ *files: "\(.*\)"$/\1/p' .github/workflows/tests.yml | tr ' ' '\n' | sort)
+  # the test files in 4 groups of like length, each in its own container (each file also passes alone: tests/lib-state.sh)
+  group:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+@GROUPS@
+    name: group ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v4
       - name: System tests in Debian 13
-        run: docker run --rm --cap-add NET_ADMIN --ulimit nofile=1024:524288 -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh
+        env:
+          OTR_TESTS: ${{ matrix.files }}
+        run: docker run --rm --cap-add NET_ADMIN --ulimit nofile=1024:524288 -e OTR_TESTS -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh
+  # the one answer: yes only when the syntax and every group said yes
+  system-tests:
+    if: always()
+    needs: [syntax, group]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.syntax.result }}" = success && test "${{ needs.group.result }}" = success

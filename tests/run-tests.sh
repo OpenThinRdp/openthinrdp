@@ -17,9 +17,11 @@ OTR=/opt/openthinrdp
 # the texts, as the image has them (image/lb/inside.sh)
 mkdir -p $OTR/lang; cp /src/translations/*.txt $OTR/lang/
 chmod 755 $OTR/*.sh
+# the installed version, as a device has it
+cp /src/VERSION $OTR/VERSION
 # the system side is not under test here: apply, browser policy and schedule become no-ops
 for s in apply.sh browser-policy.sh schedule.sh; do printf '#!/bin/bash\nexit 0\n' > $OTR/$s; done
-mkdir -p /etc/openthinrdp /var/lib/openthinrdp /var/log/openthinrdp; touch /var/log/openthinrdp/events.log
+mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp; touch /var/log/openthinrdp/events.log /etc/openthinrdp/openthinrdp.conf /etc/openthinrdp/site.conf
 . $OTR/lib/common.sh
 # the kiosk account and the directory of the files it writes for root (boot.sh makes it on a device)
 id kiosk >/dev/null 2>&1 || useradd -M kiosk; otr_krun
@@ -55,11 +57,14 @@ ok "kiosk.sh loads its eight parts, which nothing else loads; they hold function
   ( for f in $OTR/lib/kiosk-*.sh; do bash -c "before=\$(compgen -v); . \"\$1\"; [ \"\$(compgen -v | grep -vxE \"before|PIPESTATUS\")\" = \"\$(printf \"%s\n\" \"\$before\" | grep -vxE \"before|PIPESTATUS\")\" ]" _ "$f" ||
   exit 1; done )'
 
-# helpers for the tests that build .deb packages
-. /src/tests/lib-debs.sh
+# check x "KEY=value": true when save-config.sh takes it (--print changes nothing)
+check(){ printf '%s\n' "$2" > "$T"; $OTR/save-config.sh "$T" --print >/dev/null 2>&1; }
+# shared helpers: .deb packages, the throw-away keys and releases of the updater, the post-quantum keys
+. /src/tests/lib-debs.sh; . /src/tests/lib-release.sh; . /src/tests/lib-pq.sh; . /src/tests/lib-kiosk.sh; . /src/tests/lib-sudo.sh
 # OTR_TESTS="updates-tests.sh notice-tests.sh" (docker run -e OTR_TESTS=...) runs only those files after the common
 # setup above, to iterate on a part; empty runs everything. Run the whole set before anything is committed
-t(){ case " ${OTR_TESTS:-$1} " in *" $1 "*) . /src/tests/$1;; esac; }
+. /src/tests/lib-state.sh; state_save
+t(){ case " ${OTR_TESTS:-$1} " in *" $1 "*) run_file $1;; esac; }
 
 t settings-tests.sh
 
