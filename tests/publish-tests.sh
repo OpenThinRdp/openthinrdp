@@ -64,8 +64,11 @@ mkdir -p /tmp/mu/out/freerdp/$FC-arm64; darch 9 arm64 /tmp/mu/out/freerdp/$FC-ar
 ok "make-update -f with the arm64 build too: both, each in its folder" '[ "$(tar -tzf /tmp/mu/out/update-9.0.5/openthinrdp-update-9.0.5.tar.gz | grep "\.deb$" | sort | tr "\n" " ")" = "./debs/amd64/freerdp3-x11_9_amd64.deb ./debs/arm64/freerdp3-x11_9_arm64.deb " ]'
 echo broken >> /tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 ok "make-update -f refuses an arm64 build that does not match its SHA256SUMS" 'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.6 -m "$(mgr 9.0.6)" -f 2>&1); [ $? = 2 ] && echo "$O" | grep -q "do not match their SHA256SUMS"'
+# run on the copy (writable): a refusal is told from a build that failed for another reason by what it says and its status
+mkdir -p /tmp/mgr-empty
+ok "make-update -m with a folder without the manager as released is refused" 'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.7 -m /tmp/mgr-empty 2>&1); [ $? = 2 ] && echo "$O" | grep -q "^the manager as released is missing in /tmp/mgr-empty " && [ ! -e /tmp/mu/out/update-9.0.7 ]'
+ok "make-update -m with the manager of another version is refused" 'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.8 -m "$(mgr 9.0.7)" 2>&1); [ $? = 2 ] && echo "$O" | grep -q "is not version 9.0.8" && [ ! -e /tmp/mu/out/update-9.0.8 ]'
 rm -rf /tmp/mu /tmp/mu-share /tmp/mu.log /tmp/mgr-*
-ok "make-update refuses to build without the manager as released (-m)" '! /src/management/publish/make-update.sh -v 9.0.7 >/dev/null 2>&1'
 ok "make-update.sh reads the project key's fingerprint from the key file, none is written into the script" '! grep -qi "8552734B5C1B67D7C576F1AB79B23AE61CD4F6AF" /src/management/publish/make-update.sh'
 # a failed key generation leaves no empty private key behind (a stand-in openssl that creates its output and fails)
 MKB=$(mktemp -d); printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && : > "$2"; shift; done\necho boom >&2\nexit 1\n' > $MKB/openssl; chmod +x $MKB/openssl

@@ -187,9 +187,25 @@ ok "kiosk: with a certificate FreeRDP gets the key in the TPM as a smart card, N
   grep -qx "/v:broker1.example.test" /tmp/frdp.cert && grep -qx ".*/krb5-signin.conf|/opt/openthinrdp/lib/openssl-tpm2.cnf|device:/dev/tpmrm0" /tmp/frdp.certenv'
 ok "kiosk: a sign-in with the password is the one of before (no smart card, NTLM as set, the system Kerberos and OpenSSL)" '! grep -q "^/smartcard-logon" /tmp/frdp.pw &&
   grep -qx "/p:secret" /tmp/frdp.pw && grep -qx "/auth-pkg-list:n" /tmp/frdp.pw && [ "$(cat /tmp/frdp.pwenv)" = "||" ]'
-ok "kiosk: the credential of a PIN or a badge is never remembered as a password and leaves the memory with the session" 'grep -qF "[ -n \"\$SIGNIN_KIND\" ] || remember_ok" $KSH &&
-  grep -qF "[ -n \"\$SIGNIN_KIND\" ] && { P=\"\"; SIGNIN_KIND=\"\"; SIGNIN_ID=\"\"; }" $KSH && grep -qF "[ \"\$k\" = on ] && [ -z \"\$SIGNIN_UI\" ] && AUTOL=" $KSH'
-ok "kiosk: a session left for a badge or for nobody at the device goes back to the sign-in with no message (5)" 'grep -qF "signin_leave_check \"\$fp\" && continue" $KSH && grep -A6 "kiosk.signinleft\" \]; then" $KSH | grep -q "return 25"'
+# one turn of the sign-in loop, with the screen's steps stood in for: a person signs in (KIND = how), the session opens its
+# window (the real sw_window_up, where a password is remembered) and ends; then what is left at the next turn
+sturn(){ ( kload; rm -f $OTR_KRUN/kiosk.helped; : > /tmp/st.out; n=0
+    form_sig(){ echo; }; settings_load(){ :; }; notice_band(){ :; }; look(){ :; }; otr_keyboard(){ echo "$KBSET"; }; kbd_set(){ :; }
+    pointer_show(){ :; }; ev(){ :; }; usb_corner(){ :; }; remember_ok(){ echo "remember $1 $2" >> /tmp/st.out; }
+    sign_in_screen(){ n=$((n + 1)); [ $n = 1 ] && return 0; echo "left P=$P KIND=$SIGNIN_KIND ID=$SIGNIN_ID" >> /tmp/st.out; exit 0; }
+    sign_in_action(){ return 0; }; sign_in_elsewhere(){ return 0; }
+    sign_in_who(){ U=mario P=s3cret SIGNIN_KIND=$KIND SIGNIN_ID=${KIND:+mario}; }
+    session(){ local t0=0 t1=0 t2=0 t3 now=10 mode= B=b fp= s3 first=b a ucp usbrel; sw_window_up >/dev/null; return 5; }
+    sign_in_loop ); cat /tmp/st.out; }
+ok "kiosk: the credential of a PIN or a badge is never remembered as a password and leaves the memory with the session" '[ "$(KIND=cert sturn)" = "left P= KIND= ID=" ] && [ "$(KIND=password sturn)" = "left P= KIND= ID=" ] &&
+  [ "$(KIND= sturn)" = "remember mario s3cret
+left P=s3cret KIND= ID=" ]'
+# the automatic sign-in with the remembered password: the one line of sign_in_screen that reads it
+AUL=$(sed -n '/^  AUTOL=""; \[ "\$AUTO" = 1 \]/p' $KSH)
+auto(){ ( AUTO=1 SIGNIN_UI=$1 k=; KV=$2; cfgv(){ printf -v "$1" %s "$KV"; }; sudo(){ printf 'mario\ts3cret'; }; eval "$AUL"; echo "[$AUTOL]" ); }
+ok "kiosk: with a PIN or a badge the remembered password never signs in by itself" '[ -n "$AUL" ] && [ "$(auto "" on)" = "[mario	s3cret]" ] && [ "$(auto pin on)" = "[]" ] && [ "$(auto badge on)" = "[]" ] && [ "$(auto "" off)" = "[]" ]'
+# (its end, "back to the sign-in with no message", is run in kiosk-tests.sh; source check: the watch of a running session)
+ok "kiosk: during a session the badge and the minutes without input are looked at" 'grep -qF "signin_leave_check \"\$fp\" && continue" $KSH'
 # the leaving: a badge shown during the session, the minutes without input
 (
   kload; SIGNIN_KIND=cert; kill(){ echo "kill $*" >> /tmp/lv.kill; }; rm -f /tmp/lv.kill $OTR_KRUN/kiosk.signinleft

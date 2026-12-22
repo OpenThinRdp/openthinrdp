@@ -184,6 +184,18 @@ ln -s /tmp/rs-victim /run/openthinrdp-remote-screen.log; echo keep > /tmp/rs-vic
 PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1
 ok "remote screen: the folder is root's (755), the files are the kiosk account's (600), and a link in the place of the log is not followed" '[ "$(stat -c %U:%a /run/openthinrdp-rs)" = root:755 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/vnc.pass)" = kiosk:600 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/token)" = kiosk:600 ] && grep -qx "PORT=6080" $RS/out && [ "$(cat /tmp/rs-victim)" = keep ] && [ ! -L /run/openthinrdp-remote-screen.log ]'
 ok "remote screen: the unit is started with the full path of the script" 'p=$(readlink -f $OTR/remote-screen.sh); grep -qx "$p" $RS/systemd-run.args && grep -qx "ExecStopPost=$p cleanup" $RS/systemd-run.args'
+# REMOTE_CONSENT=ask: the question to the user of the device (ui.py ask, a stand-in runuser answering), and only a yes (0)
+# starts the unit; no (11), no answer (70) or a question that could not be shown = refused, nothing started or written
+printf '#!/bin/bash\ncase "$*" in *"ui.py ask "*) echo "$*" > %s/ask.args; exit $(cat %s/answer) ;; esac\nexit 0\n' $RS $RS > $RS/bin/runuser; chmod 755 $RS/bin/runuser
+cp $OTR_CONF $RS/conf.was 2>/dev/null; echo REMOTE_CONSENT=ask >> $OTR_CONF
+rsask(){ echo $1 > $RS/answer; rm -rf $RS/ask.args $RS/systemd-run.args /run/openthinrdp-rs; : > $OTR_EVENTS; PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1; RSRC=$?; }
+rsask 0
+ok "remote screen with consent: the question on the screen, and a yes starts it" '[ $RSRC = 0 ] && grep -q "ui.py ask .*--timeout=60" $RS/ask.args && [ -s $RS/systemd-run.args ] && grep -qx "PORT=6080" $RS/out && grep -q "allowed by the user" $OTR_EVENTS'
+for a in 11:refused 70:"no answer" 1:refused 125:refused; do rsask ${a%%:*}
+  ok "remote screen with consent: answer ${a%%:*} is a refusal: ERROR=REFUSED, exit 8, nothing started, no password written" '[ $RSRC = 8 ] && [ "$(cat $RS/out)" = "ERROR=REFUSED" ] && [ ! -e $RS/systemd-run.args ] && [ ! -e /run/openthinrdp-rs ] && grep -q "not allowed by the user of the device (${a#*:})" $OTR_EVENTS'
+done
+if [ -f $RS/conf.was ]; then cp $RS/conf.was $OTR_CONF; else rm -f $OTR_CONF; fi
+rm -f $RS/bin/runuser; PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > /dev/null 2>&1
 # the cleanup removes the folder and the log of the bridge
 touch /run/openthinrdp-remote-screen.log; $OTR/remote-screen.sh cleanup >/dev/null 2>&1
 ok "remote screen: the cleanup removes the folder and the log of the bridge" '[ ! -e /run/openthinrdp-rs ] && [ ! -e /run/openthinrdp-remote-screen.log ]'

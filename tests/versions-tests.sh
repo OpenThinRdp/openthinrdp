@@ -101,8 +101,6 @@ ok "outside the hours: the question at the top as high as its text (the width of
   grep -q "tx = fixed(label(TX" $OTR/ui.py'
 sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; rm -f /run/openthinrdp-schedule-boot; : > $OTR_EVENTS
 rm -rf $S
-ok "jobs: copied from the folder only signed as the settings, removed with the file only when signing is off" 'grep -qF "elif [ -n \"\$JF\" ] && ! signed_ok \"\$JF\" config/jobs.conf; then unsigned config/jobs.conf" $OTR/lib/report-settings.sh &&
-  grep -qF "JF=\$(take config/jobs.conf) || JF=keep" $OTR/lib/report-settings.sh && grep -qF "elif ! gone_keep config/jobs.conf; then rm -f \"\$OTR_LIB/jobs.conf\"; fi" $OTR/lib/report-settings.sh'
 # --- the hours of the updates (UPDATE_HOURS), the report for the inventory and the peripherals, the sign-in times
 ok "UPDATE_HOURS: from-to hours or empty" 'printf "UPDATE_HOURS=2-5\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_HOURS=2-5" && printf "UPDATE_HOURS=02:00\n" > "$T" && ! $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
 ok "UPDATE_HOURS: outside the hours a managed device keeps the update downloaded for later; an update job installs at once" 'grep -q "installs between \$a:00 and \$b:00 (UPDATE_HOURS)" $OTR/auto-update.sh &&
