@@ -1,0 +1,4 @@
+# The last version that had security fixes: make-update.sh writes it into the signed LATEST.txt of every release
+# (security_since=). A device older than it is told so also when a later release without fixes is the newest one, and
+# a managed device cannot hide that notice with UPDATE_IGNORE. Set it to the version of a release with security fixes.
+0.5.0
