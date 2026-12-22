@@ -83,6 +83,10 @@ BOOTDEV=default; ernew; erdisk nvme0n1 nvme; erpart nvme0n1 nvme0n1p2; ermounts 
 ok "boot loader (BIOS): the disk of an NVMe partition" 'ergrub nvme0n1'
 ernew; erdisk sda sata; erdisk sdb usb; erpart sda sda1; erpart sdb sdb1; ermounts /dev/sdb1: /dev/sda1:/boot; erlate
 ok "boot loader (BIOS): a separate /boot decides the disk" 'ergrub sda'
+ernew otr.dualboot=1; erdisk sda sata; erdisk sdb sata; erpart sdb sdb3; ermounts /dev/sdb3:; BOOTDEV=/dev/sda; erlate
+ok "boot loader (BIOS), alongside Windows with the free space on a second disk: on the first internal disk, where the PC starts" 'ergrub sda'
+BOOTDEV=default; erlate
+ok "boot loader (BIOS), alongside Windows with no disk chosen before: the disk installed on" 'ergrub sdb'
 # LVM: /dev/mapper/vg-root is dm-0, over partitions of one disk or of two
 erdm(){ local p; mkdir -p $ER/sys/devices/virtual/block/dm-0/dm $ER/sys/devices/virtual/block/dm-0/slaves; echo vg-root > $ER/sys/devices/virtual/block/dm-0/dm/name
   ln -s $ER/sys/devices/virtual/block/dm-0 $ER/sys/class/block/dm-0; for p in "$@"; do ln -s $(readlink -f $ER/sys/class/block/$p) $ER/sys/devices/virtual/block/dm-0/slaves/$p; done; ermounts /dev/mapper/vg-root:; }

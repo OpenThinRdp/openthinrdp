@@ -79,7 +79,8 @@ d-i pkgsel/update-policy select none
 # UEFI, are removed, grub-pc comes from the medium and goes onto the disk the partitioning used (apt-install: the
 # installer's); then install-finish.sh finds the boot loader in place, as with UEFI.
 # The disk is the one that holds the new system (/boot of it), the one the person chose when the partitioner asked:
-# never "the first disk", which can be the installation stick. When it cannot be told, no boot loader is written and
+# never "the first disk", which can be the installation stick. Alongside Windows: the internal disk chosen in the early
+# command, the one the PC starts from, also when the free space was on another one. When it cannot be told, no boot loader is written and
 # the installer says so.
 d-i preseed/late_command string sh /cdrom/install/install-late.sh
 d-i grub-installer/only_debian boolean true

@@ -15,6 +15,12 @@ if [ ! -d "$SYS/firmware/efi" ]; then
     DISK=$(debconf-get grub-installer/bootdev)
     printf '%s\n' "$DISKS" | grep -qxF "$DISK" || DISK=""
   fi
+  # alongside Windows the free space can be on another disk than the one the PC starts from: the boot loader goes to
+  # the first internal disk, the one chosen before the partitioning (a real disk there, not "default")
+  if grep -q otr.dualboot "$PROC/cmdline"; then
+    B=$(debconf-get grub-installer/bootdev)
+    [ -n "$B" ] && [ "$(otr_disks "$B")" = "$B" ] && DISK=$B
+  fi
   [ -n "$DISK" ] || fail "the disk of the new system could not be told, grub-pc not installed, no boot loader written"
   in-target dpkg --purge --force-remove-protected --force-depends shim-signed shim-helpers-amd64-signed grub-efi-amd64-signed grub-efi-amd64-bin grub-efi-amd64 || logger -t otr-install "the EFI packages were not all removed"
   echo "grub-pc grub-pc/install_devices multiselect $DISK" > "$TARGET/tmp/grub-pc.seed"
