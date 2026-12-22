@@ -6,7 +6,7 @@ import time
 import traceback
 from pathlib import Path
 
-import gi
+from gi.events import GLibEventLoopPolicy
 from gi.repository import Gio
 
 from .. import paths
@@ -90,4 +90,4 @@ async def main() -> None:
 
 if __name__ == "__main__":
     # GTK and asyncio in one loop: asyncio.run() does not take it
-    gi.events.GLibEventLoopPolicy().get_event_loop().run_until_complete(main())
+    GLibEventLoopPolicy().get_event_loop().run_until_complete(main())

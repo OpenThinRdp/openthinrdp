@@ -1,0 +1,232 @@
+"""The sign-in screen and what follows it, on a real screen (Xvfb): typed and pressed as a person does. The session is a stand-in."""
+import asyncio
+import tempfile
+import unittest
+from collections.abc import Coroutine
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from gi.events import GLibEventLoopPolicy
+from otr import client, conf, x11
+from otr.freerdp import Who
+from otr.kiosk import signin, state
+from otr.kiosk.monitors import Monitor, Monitors
+from otr.session.run import Result
+from gi.repository import Gtk
+
+SETTINGS = {"LANGUAGE": "en", "BROKER": "rdbroker.example.test", "SETUP": "domain", "SHUTDOWN_SECS": "10", "BG_TOP": "#1b2733", "BG_BOTTOM": "#000000"}
+SCREEN = [Monitor("DP-1", True, (0, 0), 1280)]
+
+
+def widgets(top: Gtk.Widget) -> list[Gtk.Widget]:
+    found: list[Gtk.Widget] = [top]
+    if isinstance(top, Gtk.Container):
+        top.forall(lambda child: found.extend(widgets(child)))
+    return found
+
+
+class SignIn(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.run_folder = Path(folder.name)
+        self.values = dict(SETTINGS)
+        self.sessions: list[Who] = []
+        self.results: list[Result] = []
+        self.asked: list[str] = []
+        self.said: list[str] = []
+        self.answers: dict[str, client.Answer] = {}
+        for target, name, new in (
+                (signin, "READY", self.run_folder / "ready"), (signin.paths, "KIOSK_RUN", self.run_folder), (state, "Layers", self.layers),
+                (signin, "event", self.said.append), (signin.power, "event", self.said.append), (client, "request", self.request),
+                (signin.run, "session", self.session), (Monitors, "arrange", mock.AsyncMock(return_value=SCREEN)),
+                (state.keyboard, "use", mock.AsyncMock()), (signin.power, "STOPPING", 0)):
+            patch = mock.patch.object(target, name, new)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def layers(self) -> conf.Layers:
+        layers = conf.Layers(())
+        layers.layers = [self.values]
+        return layers
+
+    async def request(self, operation: str, **_: object) -> client.Answer:
+        self.asked.append(operation)
+        return self.answers.get(operation, client.Answer())
+
+    async def session(self, who: Who, *_: object) -> Result:
+        self.sessions.append(who)
+        return self.results.pop(0)
+
+    # the person
+
+    def shown(self) -> list[Gtk.Widget]:
+        return [w for w in widgets(self.kiosk.display.windows[0]) if w.get_mapped()]
+
+    async def see(self, text: str) -> Gtk.Widget:
+        """The button or the text with these words, once it is on the screen."""
+        async with asyncio.timeout(5):
+            while True:
+                for widget in self.shown():
+                    if isinstance(widget, (Gtk.Button, Gtk.Label)) and text in (widget.get_label() or ""):
+                        return widget
+                await asyncio.sleep(0.02)
+
+    async def press(self, text: str) -> None:
+        widget = await self.see(text)
+        while not isinstance(widget, Gtk.Button):
+            widget = widget.get_parent()
+        widget.clicked()
+
+    async def type(self, user: str, secret: str) -> None:
+        await self.see("Sign in")
+        entries = [w for w in self.shown() if isinstance(w, Gtk.Entry)]
+        entries[0].set_text(user)
+        entries[-1].set_text(secret)
+        await self.press("Sign in")
+
+    def go(self, *turns: Coroutine[Any, Any, None], times: int = 1) -> None:
+        """TIMES turns of the kiosk, while the person does the rest."""
+        async def both() -> None:
+            async with asyncio.timeout(20), asyncio.TaskGroup() as tasks:
+                tasks.create_task(kiosk())
+                for turn in turns:
+                    tasks.create_task(turn)
+
+        async def kiosk() -> None:
+            for _ in range(times):
+                await self.screen.turn()
+
+        async def start() -> None:
+            self.kiosk = state.Kiosk(self.layers(), Monitors(self.layers()), SCREEN)
+            self.screen = signin.SignInScreen(self.kiosk)
+            await both()
+
+        GLibEventLoopPolicy().get_event_loop().run_until_complete(start())
+
+    # what happens
+
+    def test_a_session_then_back_to_the_sign_in_with_the_same_person(self) -> None:
+        self.results = [Result.OVER]
+
+        async def person() -> None:
+            await self.type("alice", "pa|ss")
+            await self.see("Session ended")
+            await self.press("Connect")
+
+        self.go(person())
+        self.assertEqual([(w.user, w.secret, w.kind) for w in self.sessions], [("alice", "pa|ss", "")])
+        self.assertEqual(self.screen.user, "alice")
+        self.assertNotIn("power.off", self.asked)
+
+    def test_nobody_answers_after_the_session_and_the_device_switches_off(self) -> None:
+        self.values["SHUTDOWN_SECS"] = "1"
+        self.results = [Result.OVER]
+        self.go(self.type("alice", "x"))
+        self.assertIn("power.off", self.asked)
+        self.assertIn("power off (after the session ended)", self.said)
+
+    def test_a_session_taken_elsewhere_can_be_taken_back(self) -> None:
+        self.results = [Result.ELSEWHERE, Result.SIGN_IN]
+
+        async def person() -> None:
+            await self.type("alice", "x")
+            await self.press("Resume here")
+
+        self.go(person())
+        self.assertEqual(len(self.sessions), 2)
+
+    def test_the_password_remembered_signs_in_once(self) -> None:
+        self.values["REMEMBER_PASSWORD"] = "on"
+        self.answers["password.get"] = client.Answer(lines=["bob\tsecret"])
+        self.results = [Result.SIGN_IN]
+        self.go()
+        self.assertEqual([(w.user, w.secret) for w in self.sessions], [("bob", "secret")])
+        self.assertFalse(self.screen.first)
+
+    def test_no_user_is_said(self) -> None:
+        async def person() -> None:
+            await self.type("", "x")
+            await self.see("Type the user name.")
+            await self.press("OK")
+
+        self.go(person())
+        self.assertEqual(self.sessions, [])
+
+    def badge(self) -> None:
+        self.values |= {"SIGNIN": "badge", "SIGNIN_DESKTOP": "personal"}
+        patch = mock.patch.object(signin, "way", lambda _: signin.Way.BADGE)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_a_badge_signs_in_and_the_next_one_ends_the_session(self) -> None:
+        self.badge()
+        self.answers["signin.find"] = client.Answer(lines=["password p1 carol", "kept"])
+        self.results = [Result.SIGN_IN, Result.SIGN_IN]
+        shown = self.session
+
+        async def session(who: Who, *_: object) -> Result:
+            if not self.sessions:
+                self.kiosk.badges.put_nowait("22222")       # during the first session
+            return await shown(who)
+
+        async def person() -> None:
+            await self.see("badge")
+            self.kiosk.badges.put_nowait("11111")
+
+        with mock.patch.object(signin.run, "session", session):
+            self.go(person(), times=2)
+        self.assertEqual([(w.user, w.secret, w.kind, w.person) for w in self.sessions], [("carol", "kept", "password", "p1")] * 2)
+
+    def test_a_wrong_badge_waits(self) -> None:
+        self.badge()
+        self.answers["signin.find"] = client.Answer(code=4, lines=["150"])
+
+        async def person() -> None:
+            await self.see("badge")
+            self.kiosk.badges.put_nowait("11111")
+            await self.see("try again in 3 min")
+            await self.press("OK")
+
+        self.go(person())
+        self.assertEqual(self.sessions, [])
+
+    def test_changed_settings_are_drawn_when_nobody_types(self) -> None:
+        self.values["DEFAULT_USER"] = "one"
+
+        async def person() -> None:
+            await self.see("Sign in")
+            self.values["DEFAULT_USER"] = "two"
+            self.kiosk.changed.set()
+            await asyncio.sleep(0.3)
+            self.assertEqual([w.get_text() for w in self.shown() if isinstance(w, Gtk.Entry)][0], "two")
+            await self.type("two", "")
+            self.results = [Result.SIGN_IN]
+            await self.type("two", "x")
+
+        with mock.patch.object(signin.x11, "idle", lambda: 100.0):
+            self.go(person(), times=2)
+        self.assertEqual([w.user for w in self.sessions], ["two"])
+
+    def test_the_page_of_the_kiosk_opens_when_nobody_is_there(self) -> None:
+        self.values |= {"WEB_BUTTON": "kiosk", "KIOSK_URL": "https://example.test/"}
+        opened = mock.AsyncMock()
+        with (mock.patch.object(signin.browser, "show", opened), mock.patch.object(signin.connect, "network", mock.AsyncMock(return_value="")),
+              mock.patch.object(signin.x11, "idle", lambda: 100.0)):
+            with mock.patch.object(signin, "PAGE_SOON", 1):
+                self.go()
+        self.assertEqual(opened.await_args.args[1:], ("https://example.test/", "kiosk"))
+        self.assertEqual(self.screen.page_wait, 30)         # it closed at once: the next one waits
+
+
+class X(unittest.TestCase):
+    def test_a_key_pressed_is_input(self) -> None:
+        before = x11.idle()
+        x11.press("F5")
+        self.assertLess(x11.idle(), before + 0.5)
+        self.assertLess(x11.idle(), 0.5)
+
+
+if __name__ == "__main__":
+    unittest.main()
