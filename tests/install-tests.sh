@@ -1,7 +1,10 @@
 # The installation from the ISO: the partitions of the preseed, the end of the installation (install-finish.sh)
 # and the settings of the live stick brought onto the disk (persist.sh import). Sourced by run-tests.sh (ok, $OTR).
 IT=$(mktemp -d); chmod 755 $IT; mkdir -p $IT/repo $IT/build
-PS=/src/image/lb/preseed.cfg.in
+# the preseed and the two scripts it runs from the medium (install-early.sh, install-late.sh), as one text to read
+PS=$(mktemp); cat /src/image/lb/preseed.cfg.in /src/image/lb/install-early.sh /src/image/lb/install-late.sh > $PS
+ok "preseed: the early and the late command are the scripts on the medium, copied there by the build, and they are valid sh" 'grep -qx "d-i partman/early_command string sh /cdrom/install/install-early.sh" /src/image/lb/preseed.cfg.in && grep -qx "d-i preseed/late_command string sh /cdrom/install/install-late.sh" /src/image/lb/preseed.cfg.in &&
+  grep -q "cp \$B/image/lb/install-early.sh \$B/image/lb/install-late.sh config/includes.binary/install/" /src/image/lb/inside.sh && sh -n /src/image/lb/install-early.sh && sh -n /src/image/lb/install-late.sh'
 
 # --- the preseed
 ok "preseed: a recipe of our own, UEFI 300 MB EFI and the root, BIOS 1 MB of GRUB and a bootable root; no swap partition, no question for it" 'grep -q "expert_recipe .otr :: 300 300 300 free .primary{ } .iflabel{ msdos gpt } .reusemethod{ } method{ efi }" $PS &&
@@ -54,7 +57,7 @@ ok "preseed: with a BIOS grub-pc goes in first, then install-finish.sh (its upda
 # BIOS, "install alongside Windows": partman-auto/disk is empty; grub-pc goes to the disk chosen in the early command
 # (grub-installer/bootdev), never to "the first disk" of list-devices (it can be the installation stick); none chosen:
 # nothing is written and the late command fails. A failing step (grub-install, update-grub) fails it too.
-LC=$(sed -n '/^d-i preseed\/late_command string/,/^  CD=/p' $PS | sed '1d;$d; s/ \\$//; s|! -d /sys/firmware/efi|1 = 1|')
+LC=$(sed -n '1,/^CD=/p' /src/image/lb/install-late.sh | sed '$d; s|! -d /sys/firmware/efi|1 = 1|')
 lcrun(){ ( b=$(mktemp -d); printf '#!/bin/sh\ncase "$1" in grub-installer/bootdev) echo "$BD" ;; esac\n' > $b/debconf-get
     printf '#!/bin/sh\necho "$*" >> %s/calls\ncase "$*" in *"$FAILON"*) [ -n "$FAILON" ] && exit 1 ;; esac\nexit 0\n' $b > $b/in-target; cp $b/in-target $b/apt-install; cp $b/in-target $b/logger
     printf '#!/bin/sh\necho "list-devices used" >> %s/calls\necho /dev/sdb\n' $b > $b/list-devices

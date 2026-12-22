@@ -139,7 +139,7 @@ ok "install: without the firmware squashfs it says so and stops" '! fw install $
 [ -n "${FWKV:-}" ] && rm -rf /lib/modules/6.12.0-otrtest
 ok "the ISO: the firmware in a squashfs of its own, the installer copies the rest; the end of the installation takes what the hardware uses" 'grep -q "^bash \$B/image/lb/live-build.sh$" /src/image/lb/inside.sh &&
   grep -q "^lb chroot$" /src/image/lb/inside.sh &&grep -q "config/rootfs/excludes" /src/image/lb/inside.sh && grep -q "live/firmware.squashfs" /src/image/lb/inside.sh &&
-  grep -q "mount -t squashfs -o loop,ro /cdrom/live/firmware.squashfs /target/mnt/otr-firmware && FW=/mnt/otr-firmware" /src/image/lb/preseed.cfg.in &&
+  grep -q "mount -t squashfs -o loop,ro /cdrom/live/firmware.squashfs /target/mnt/otr-firmware && FW=/mnt/otr-firmware" /src/image/lb/install-late.sh &&
   grep -q "firmware.sh\" install \"\$FW\"" /src/rootfs/opt/openthinrdp/install-finish.sh && ! grep -q "^lb build$" /src/image/lb/inside.sh'
 
 # the parts installed at their first use (need.sh) measured as every install: a part that does not fit is not
