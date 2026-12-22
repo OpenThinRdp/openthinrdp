@@ -152,7 +152,8 @@ sign_in_screen(){
   [ -e "$OTR_KRUN/kiosk.bootready" ] || { : > "$OTR_KRUN/kiosk.bootready"; read -r up _ < /proc/uptime; up=${up%%.*}
     [ "$up" -lt 600 ] && ev "sign-in screen ready $up s after power on"; }
   # A PIN or a badge instead of the password (kiosk-signin.sh): what the screen asks, the user of the station fixed,
-  # the badge readers taken; a badge shown during the last session signs in now (BADGE_NEXT)
+  # the badge readers taken. Only a badge shown while this screen is up counts, and the one that just ended the last
+  # session (BADGE_NEXT): what was read before is thrown away (ui.py ignores a tap older than a few seconds too)
   signin_ui; badge_watch
   # SIGNIN_PASSWORD: the Windows password too, asked with the link of the screen for one sign-in (back the same way)
   OTHERL=""
@@ -165,7 +166,7 @@ sign_in_screen(){
   PWL=$L_PASSWORD; SIGNOPT=()
   if [ -n "$SIGNIN_UI" ]; then
     PWL=$L_SPIN; SIGNOPT=(--signin="$SIGNIN_UI" --t-badge="$L_SBADGE_SHOW" --t-badgepin="$L_SBADGE_THEN_PIN" --badge-file="$BADGE_TAP")
-    [ -s "$BADGE_NEXT" ] && mv -f "$BADGE_NEXT" "$BADGE_TAP"
+    rm -f "$BADGE_TAP"; [ -s "$BADGE_NEXT" ] && mv -f "$BADGE_NEXT" "$BADGE_TAP"
     [ "$SIGNIN_FIXED" = 1 ] && { SIGNOPT+=(--user-fixed); NEXTU=$DEF; }
   fi
   [ -n "$OTHERL" ] && SIGNOPT+=(--t-other="$OTHERL")
