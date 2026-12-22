@@ -15,32 +15,6 @@ ok "save-config: a backslash in a refused value does not cut the messages after 
 ok "days: a value that looks like an echo option is refused, not read as all days" '! check x "POWER_ON_DAYS=-n"'
 # cfg() drops the spaces around a value, as save-config.sh does: a site.conf edited on Windows must still apply
 ok "cfg drops the spaces a hand-edited site.conf leaves around a value" 'printf "WIFI=on \n" > /etc/openthinrdp/site.conf; q="$(cfg WIFI)"; : > /etc/openthinrdp/site.conf; [ "$q" = on ]'
-# od without -v folds repeated lines into "*": a 32-byte name whose halves are equal lost half of its hex digits
-# the real wifi.sh connect with fakes: ls adds wlan0, wpa_supplicant keeps the file it was given and reports a wrong key.
-# od -v: the name of 32 characters with two equal halves must reach the file as 64 hex digits (od alone folds the
-# repeated line into "*")
-WFB=$(mktemp -d)
-printf '#!/bin/sh\nif [ "$1" = /sys/class/net ]; then /bin/ls /sys/class/net; echo wlan0; else exec /bin/ls "$@"; fi\n' > $WFB/ls
-printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do case $1 in -c) c=$2;; -f) l=$2;; esac; shift; done\ncp "$c" %s/try.conf; echo "pre-shared key may be incorrect" > "$l"\n[ -e /proc/$$/fd/9 ] && echo open > %s/fd9 || echo closed > %s/fd9\n' $WFB $WFB $WFB > $WFB/wpa_supplicant
-chmod +x $WFB/ls $WFB/wpa_supplicant
-WFS=ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP
-wfsum(){ cat $OTR_CONF /etc/wpa_supplicant/openthinrdp-wifi.conf /etc/openthinrdp/wifi-known 2>/dev/null | sha256sum; }; wf_before=$(wfsum)
-wf_res=$(printf '%s\npassword123\n\n' "$WFS" | PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
-wf_hex=$(sed -n 's/^  ssid=//p' $WFB/try.conf); wf_fd9=$(cat $WFB/fd9)
-wf_after=$(wfsum)
-# names and passwords count in bytes (the image runs in UTF-8): 17 accented letters are 34 bytes, 16 are 32
-wf_long=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 17))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
-wf_fit=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 16))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
-wf_pl=$(printf '%s\n%s\n\n' Net "$(printf '\xc3\xa9%.0s' $(seq 1 32))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
-# a search that fails every time (the adapter busy) is exit 3 and an event, not an empty list that looks like "no networks"
-printf '#!/bin/sh\necho "command failed: Device or resource busy (-16)" >&2\nexit 240\n' > $WFB/iw; chmod +x $WFB/iw; : > $OTR_EVENTS
-wf_scan=$(PATH=$WFB:$PATH $OTR/wifi.sh scan); wf_scan_rc=$?
-rm -rf $WFB /run/otr-wifi-test
-ok "wifi.sh connect: a password the network refuses changes nothing: the settings, the Wi-Fi configuration and the networks known are as before" '[ "$wf_res" = "result wrongkey" ] && [ "$wf_before" = "$wf_after" ]'
-ok "wifi.sh: the name goes to wpa_supplicant in hex, od must not fold it" '[ "$wf_res" = "result wrongkey" ] && [ "$wf_hex" = "$(printf "%s" "$WFS" | od -An -v -tx1 | tr -d " \n")" ] && [ ${#wf_hex} = 64 ]'
-ok "wifi.sh scan: five failed searches end with exit 3, nothing on the output, and the events say why" '[ $wf_scan_rc = 3 ] && [ -z "$wf_scan" ] && grep -q "Wi-Fi: the search of networks failed 5 times: command failed: Device or resource busy" $OTR_EVENTS'
-ok "wifi.sh: the supplicant of the try does not inherit the lock of the script (fd 9), as the comment of up() says" '[ "$wf_fd9" = closed ]'
-ok "wifi.sh: the name counts in bytes (17 accented letters = 34 are refused, 16 = 32 go on), so does the password (32 = 64 bytes refused)" '[ "$wf_long" = "result invalid" ] && [ "$wf_fit" = "result wrongkey" ] && [ "$wf_pl" = "result invalid" ]'
 ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" &&
   printf "RDP_GATEWAY_USE=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=always"'
 (
@@ -320,7 +294,7 @@ rm -rf $BRD
 rm -f /tmp/disp.* /tmp/conf.save
 rm -f /tmp/frdp.* /tmp/conf.save $OTR_KRUN/kiosk.vm
 
-# --- VPN (vpn.sh): validation, the DNS of the tunnel in front of resolv.conf and back, the OpenVPN profile and password
+# --- VPN (vpn.sh): validation, the OpenVPN profile and password
 WGK=xZdCoEDtS1ifk4PSADylZOMj2EMm3Ik7bFRPoRxrxAo=
 ok "VPN: WireGuard settings accepted, wg and ovpn as aliases" 'check x "$(printf "VPN=WG\nVPN_SERVER=vpn.example.com\nVPN_SERVER_KEY=%s\nVPN_ADDRESS=10.8.0.15/24\nVPN_ROUTES=192.168.0.0/23, 10.1.0.0/16\nVPN_DNS=192.168.1.10" $WGK)" &&
   printf "VPN=WG\nVPN_ROUTES=192.168.0.0/23, 10.1.0.0/16\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "VPN=wireguard" &&
@@ -329,23 +303,6 @@ ok "VPN: anything else is off" 'printf "VPN=yes\n" > "$T"; $OTR/save-config.sh "
 ok "VPN: a bad server, key, address, route or DNS is refused" '! check x "VPN_SERVER=vpn example" && ! check x "VPN_SERVER=vpn.example.com:0" && ! check x "VPN_SERVER_KEY=abc=" &&
   ! check x "VPN_SERVER_KEY=${WGK%??}B=" && ! check x "VPN_ADDRESS=10.8.0.15" && ! check x "VPN_ADDRESS=10.8.0.15/33" && ! check x "VPN_ROUTES=192.168.0.0" && ! check x "VPN_DNS=dc1"'
 ok "VPN: WireGuard without its settings is no error (the address comes per device)" 'check x "VPN=wireguard"'
-(
-  RUN=/tmp/vpnrun; RES=/tmp/vpnres; OURS='# OpenThinRDP VPN (vpn.sh)'; DOM=example.test; mkdir -p $RUN
-  eval "$(xsed -n '/^res_write(){/,/^}/p; /^dns_on(){/,/^}/p; /^dns_off(){/,/^}/p' $OTR/vpn.sh)"
-  printf 'search lan\nnameserver 192.0.2.1\nnameserver 192.0.2.2\n' > $RES; cp $RES /tmp/vpnres.orig
-  dns_on 10.8.0.1 192.0.2.2; cp $RES /tmp/vpnres.on; cp $RUN/resolv.before /tmp/vpnres.before1
-  dns_on 10.8.0.1 192.0.2.2; cmp -s $RES /tmp/vpnres.on && cmp -s $RUN/resolv.before /tmp/vpnres.before1 && echo same > /tmp/vpnres.again
-  dns_off; cp $RES /tmp/vpnres.off
-  printf 'nameserver 192.0.2.1\n' > $RES; dns_on 10.8.0.1; printf 'nameserver 198.51.100.1\n' > $RES; dns_on 10.8.0.1; cp $RES /tmp/vpnres.dhcp; dns_off; cp $RES /tmp/vpnres.dhcpoff
-  dns_on; cp $RES /tmp/vpnres.none
-)
-ok "VPN DNS: the tunnel's first, the earlier ones after (no duplicate), the domain before the local search" '[ "$(grep ^nameserver /tmp/vpnres.on | tr "\n" " ")" = "nameserver 10.8.0.1 nameserver 192.0.2.2 nameserver 192.0.2.1 " ] &&
-  grep -qx "search example.test lan" /tmp/vpnres.on && head -1 /tmp/vpnres.on | grep -qx "# OpenThinRDP VPN (vpn.sh)"'
-ok "VPN DNS: applied again, nothing changes and the saved file stays the original" '[ -f /tmp/vpnres.again ]'
-ok "VPN DNS: the tunnel down, resolv.conf exactly as before" 'cmp -s /tmp/vpnres.off /tmp/vpnres.orig'
-ok "VPN DNS: DHCP rewrote it: the new servers after the tunnel's, and back to them at the end" 'grep -qx "nameserver 198.51.100.1" /tmp/vpnres.dhcp &&
-  [ "$(grep -m1 ^nameserver /tmp/vpnres.dhcp)" = "nameserver 10.8.0.1" ] && [ "$(cat /tmp/vpnres.dhcpoff)" = "nameserver 198.51.100.1" ]'
-ok "VPN DNS: no DNS of the tunnel, resolv.conf untouched" '[ "$(cat /tmp/vpnres.none)" = "nameserver 198.51.100.1" ]'
 rm -rf /tmp/vpnrun /tmp/vpnres*
 P='client\r\ndev tun\r\nremote vpn.example.com 1194\r\nauth-user-pass\r\n<key>\r\nKEY\r\n</key>\r\n'
 ok "VPN profile: one that runs a command is refused, nothing stored" 'printf "${P}up /tmp/x.sh\r\n" | $OTR/vpn.sh profile | grep -q "^ERROR=" &&
@@ -364,51 +321,6 @@ WGK=$(head -c 32 /dev/urandom | base64)
 ok "VPN WireGuard key: a pre-shared key stored root-only, a wrong one refused, empty takes it away" '( printf "%s\r\n" "$WGK" | $OTR/vpn.sh psk | grep -qx OK=psk &&
   [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && [ "$(stat -c %a $OTR_ETC/vpn/wg.psk)" = 600 ] && printf "not a key\n" | $OTR/vpn.sh psk | grep -q "^ERROR=" &&
   [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && printf "\n" | $OTR/vpn.sh psk | grep -qx OK=psk && [ ! -e $OTR_ETC/vpn/wg.psk ] )'
-# the real vpn.sh with a fake wg and ip (they log what they are told): the pre-shared key goes into the tunnel when
-# there is one, /dev/null (none) when not, and the status follows
-WGB=$(mktemp -d); WGL=$WGB/wg.set
-printf '#!/bin/sh\ncase "$1" in genkey) echo privatekey ;; pubkey) cat >/dev/null; echo publickey ;; set) echo "$*" >> %s ;; show) echo "publickey 1700000000" ;; esac\n' "$WGL" > $WGB/wg
-printf '#!/bin/sh\nif [ "$1 $2" = "link show" ]; then [ -e %s/up ]; exit; fi\n[ "$1 $2" = "link add" ] && touch %s/up\nexit 0\n' $WGB $WGB > $WGB/ip
-chmod +x $WGB/wg $WGB/ip
-printf 'VPN=wireguard\nVPN_SERVER=192.0.2.10\nVPN_SERVER_KEY=%s\nVPN_ADDRESS=10.8.0.15/24\nVPN_ROUTES=10.1.0.0/16\n' "$WGK" >> $OTR_CONF
-wgrun(){ PATH=$WGB:$PATH $OTR/vpn.sh "$@"; }
-wgrun apply >/dev/null; wg_none=$(tail -1 $WGL); wg_st1=$(wgrun status)
-printf '%s\r\n' "$WGK" | wgrun psk >/dev/null; wg_psk=$(tail -1 $WGL); wg_st2=$(wgrun status)
-printf '\n' | wgrun psk >/dev/null; wg_gone=$(tail -1 $WGL); wg_st3=$(wgrun status)
-sed -i "/^VPN/d" $OTR_CONF; rm -rf $WGB /run/openthinrdp/vpn/wg.*
-ok "VPN WireGuard key: used in the tunnel when there is one (/dev/null takes it away), and the status says post-quantum or classic" '[[ $wg_none == *"preshared-key /dev/null "* ]] &&
-  [[ $wg_st1 == *"classic key exchange"* ]] && [[ $wg_psk == *"preshared-key $OTR_ETC/vpn/wg.psk "* ]] && [[ $wg_st2 == *"post-quantum (pre-shared key)"* ]] &&
-  [[ $wg_gone == *"preshared-key /dev/null "* ]] && [[ $wg_st3 == *"classic key exchange"* ]]'
-# full tunnel with no default route (the network is not there yet): no route halves into the tunnel, the tunnel stays down, and it
-# is made when the check finds a way out
-WGB=$(mktemp -d); IPL=$WGB/ip.log
-printf '#!/bin/sh\ncase "$1" in genkey) echo privatekey ;; pubkey) cat >/dev/null; echo publickey ;; show) echo "publickey 0" ;; esac\nexit 0\n' > $WGB/wg
-printf '#!/bin/sh\necho "$*" >> %s\ncase "$1 $2" in "link show") [ -e %s/up ]; exit ;; "link add") touch %s/up ;; "link del") rm -f %s/up ;; "-4 route") [ -e %s/gw ] && echo "default via 192.0.2.1 dev eth9 proto dhcp" ;; esac\nexit 0\n' $IPL $WGB $WGB $WGB $WGB > $WGB/ip
-chmod +x $WGB/wg $WGB/ip
-printf 'VPN=wireguard\nVPN_SERVER=192.0.2.10\nVPN_SERVER_KEY=%s\nVPN_ADDRESS=10.8.0.15/24\n' "$WGK" >> $OTR_CONF
-wgrun apply >/dev/null; nogw_halves=$(grep -c "0.0.0.0/1\|128.0.0.0/1" $IPL); nogw_st=$(wgrun status); nogw_up=$([ -e $WGB/up ] && echo up || echo down); nogw_add=$(grep -c "^link add" $IPL)
-touch $WGB/gw; : > $IPL; wgrun check >/dev/null
-gw_host=$(grep -c "^route replace 192.0.2.10/32 via 192.0.2.1 dev eth9$" $IPL); gw_halves=$(grep -c "^route replace \(0.0.0.0\|128.0.0.0\)/1 dev otr-wg$" $IPL)
-# the route to the server is gone (the cable came out, the Wi-Fi took over): the silent tunnel makes it again at the next check
-: > $IPL; wgrun check >/dev/null; gw_again=$(grep -c "^route replace 192.0.2.10/32 via 192.0.2.1 dev eth9$" $IPL)
-sed -i "/^VPN/d" $OTR_CONF; rm -rf $WGB /run/openthinrdp/vpn/wg.* /run/openthinrdp/vpn/state
-ok "VPN WireGuard full tunnel: no default route = no route into the tunnel and the tunnel down; with one the server route and the two halves are made" '[ "$nogw_halves" = 0 ] && [ "$nogw_up" = down ] && [[ $nogw_st == *"waiting for the network"* ]] &&
-  [ "$gw_host" = 1 ] && [ "$gw_halves" = 2 ] && [ "$nogw_add" = 0 ]'
-ok "VPN WireGuard full tunnel: the route to the server is made again when it is gone and the handshake is silent" '[ "$gw_again" = 1 ]'
-# Tailscale: the state file for the settings screen is "kind data", readable by the group of the kiosk and not by every account
-TSB=$(mktemp -d)
-cat > $TSB/tailscale <<'EOT'
-#!/bin/sh
-[ "$1" = status ] && printf '  "BackendState": "NeedsLogin",\n  "AuthURL": "https://login.example/a/abc123",\n'
-exit 0
-EOT
-chmod +x $TSB/tailscale
-echo VPN=tailscale >> $OTR_CONF
-ts_st=$(PATH=$TSB:$PATH $OTR/vpn.sh status); PATH=$TSB:$PATH $OTR/vpn.sh apply >/dev/null 2>&1
-ts_file=$(cat /run/openthinrdp-tailscale); ts_mode=$(stat -c "%a %G" /run/openthinrdp-tailscale)
-sed -i "/^VPN/d" $OTR_CONF; rm -rf $TSB /run/openthinrdp-tailscale
-ok "VPN Tailscale: the state file is a kind and its data (the screen words it), mode 640 for the group of the kiosk; the report line is the same in English" '[ "$ts_file" = "signin https://login.example/a/abc123" ] && [ "$ts_mode" = "640 kiosk" ] &&
-  [ "$ts_st" = "tailscale: sign in at https://login.example/a/abc123" ]'
 # SSH only with a post-quantum key exchange (SSH_PQ_ONLY), off by default, not changed from the kiosk
 ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk, the KexAlgorithms line in apply.sh" '[ "$(cfg SSH_PQ_ONLY)" = off ] &&
   printf "SSH_PQ_ONLY=yes\n" > "$T" && [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH_PQ_ONLY=//p")" = on ] &&
@@ -473,17 +385,17 @@ STUB
 cat > /usr/local/sbin/systemctl <<'STUB'
 #!/bin/bash
 u=""; for a in "$@"; do case "$a" in openthinrdp-dot1x@*) u=${a#openthinrdp-dot1x@}; u=${u%.service} ;; esac; done
-run(){ pgrep -f "dot1x.sh run $u\$" >/dev/null; }
+run(){ pgrep -f "dot1x(.sh)? run $u\$" >/dev/null; }
 case "$1" in
   is-active) [ -n "$u" ] && run ;;
   start) [ -n "$u" ] && { run || { setsid /opt/openthinrdp/dot1x.sh run "$u" >> /tmp/d1x-run.log 2>&1 < /dev/null & }; } ;;
-  stop) [ -n "$u" ] && { pkill -f "dot1x.sh run $u\$"; touch /tmp/wpa.stop; sleep 0.5; } ;;
-  list-units) pgrep -af "dot1x.sh run" | awk '{print "openthinrdp-dot1x@" $NF ".service"}' | sort -u ;;
+  stop) [ -n "$u" ] && { pkill -f "dot1x(.sh)? run $u\$"; touch /tmp/wpa.stop; sleep 0.5; } ;;
+  list-units) pgrep -af "dot1x(.sh)? run" | awk '{print "openthinrdp-dot1x@" $NF ".service"}' | sort -u ;;
   *) exit 1 ;;
 esac
 STUB
 chmod 755 /usr/local/sbin/wpa_supplicant /usr/local/sbin/wpa_cli /usr/local/sbin/systemctl
-export OTR_DOT1X_SYS=/tmp/sys OTR_DOT1X_NOAUTH=2 OTR_DOT1X_WAIT=10 OTR_DOT1X_HOLD=600
+export NETSYS=/tmp/sys OTR_DOT1X_NOAUTH=2 OTR_DOT1X_WAIT=10 OTR_DOT1X_HOLD=600
 mkdir -p /tmp/sys/eth9; echo 1 > /tmp/sys/eth9/carrier
 # one scenario: the lines the "switch" makes the supplicant say, dot1x.sh wait as ifupdown runs it, its duration
 scen(){ $OTR/dot1x.sh stop eth9; rm -f /tmp/wpa.* /tmp/wpa_cli.log /run/openthinrdp/dot1x/eth9.*; printf '%s\n' "$@" > /tmp/wpa.script

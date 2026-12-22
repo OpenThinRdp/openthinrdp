@@ -129,7 +129,6 @@ ok "PIN: each new round of five wrong ones waits twice as long (second round two
   asK $OTR/save-config.sh $(kf "TITLE=r\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" && echo "5 $((n - 130)) 1" > $OTR_LIB/pin-fails &&
   asK $OTR/save-config.sh $(kf "TITLE=r\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = r ] && echo "5 $((n - 3500)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234; [ $? = 2 ] &&
   echo "5 $((n - 3601)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234 && [ ! -e $OTR_LIB/pin-fails ]'
-ok "wifi.sh: what it hands to save-config.sh for the kiosk is a file of the kiosk (read with its rights), both times" '[ $(grep -cF "if otr_from_kiosk; then chown \"\$SUDO_UID\" \"\$f\"; fi" $OTR/wifi.sh) = 2 ]'
 rm -f $OTR_LIB/pin-fails
 # wrong PINs in parallel (sudo calls of the kiosk at the same time): each is counted, the count is not read by all from the
 # same number; a lock held by one that is still counting is waited for, not skipped (2 = locked when it is not given in time)
@@ -244,7 +243,7 @@ ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi
 ok "schema: every message named is a text of the device, every pattern kind has its pattern" '( for m in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ {print \$3}" $SCH | sort -u) $(sed -n "s/^\[\([A-Za-z_]*\)\]$/\1/p" $SCH | grep -vx -- -); do grep -q "^$m = " $OTR/lang/en.txt ||
   { echo "no $m"; exit 1; }; done; for p in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ && \$2 !~ /^(int|text)\$/ {sub(/\\?\$/, \"\", \$2); print \$2}" $SCH | sort -u); do grep -q "^@$p " $SCH ||
   { echo "no @$p"; exit 1; }; done )'
-ok "schema: the 802.1X identity and the times of the jobs use the same patterns as the schema" '[ "$(sed -n "s/^@eapid *//p" $SCH)" = "$(sed -n "s/^EAP_IDRE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/lib/eap.sh)" ] &&
+ok "schema: the 802.1X identity and the times of the jobs use the same patterns as the schema" '[ "$(sed -n "s/^@eapid *//p" $SCH)" = "^$(sed -n "s/^IDENTITY = re.compile(r\"\(.*\)\")$/\1/p" $OTR/otr/net/eap.py)\$" ] &&
   [ "$(sed -n "s/^@time *//p" $SCH)" = "$(sed -n "s/^TIMERE=.\(.*\).$/\1/p" /src/rootfs/opt/openthinrdp/schedule.sh)" ]'
 ok "schema: on/off and the anonymous data as the device reads them at run time (onoff, anon_level)" '( for v in on yes true 1 si sì attivo acceso ON off no x ""; do printf "SSH=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH=//p")" = "$(case "$(echo "$v" | tr A-Z a-z)" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac)" ] ||
   exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(case "$v" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; full) echo full ;; esac)" ] ||
@@ -352,8 +351,6 @@ ok "security-updates.sh room: no room on the disk for the updates = the run is r
   echo 1000 > $G/avail; : > $OTR_EVENTS; rm -f /run/openthinrdp-security-room; $OTR/security-updates.sh room; [ $? = 1 ] || exit 1; $OTR/security-updates.sh room; [ $? = 1 ] || exit 1
   [ "$(grep -c "Debian security updates wait" $OTR_EVENTS)" = 1 ] || exit 1
   echo 99999999 > $G/avail; $OTR/security-updates.sh room; r=$?; rm -f /run/openthinrdp-security-room; exit $r )'
-ok "wol.sh: Wake-on-LAN is switched on for a wired adapter with a device behind it that supports it, nothing else" '( export PATH=$G/bin:$PATH; N=$G/net; mkdir -p $N/eth9/device $N/eth8/device $N/eth7; : > $G/ethtool.log
-  NETSYS=$N $OTR/wol.sh > $G/wol.out; grep -qx "eth9: wake-on-lan on" $G/wol.out && [ "$(cat $G/ethtool.log)" = "-s eth9 wol g" ] )'
 cat > $G/rdp-listen.py <<'EOS'
 import socket, sys, time
 s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

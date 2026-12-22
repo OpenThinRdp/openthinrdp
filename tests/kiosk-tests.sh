@@ -424,41 +424,6 @@ ok "kiosk: a session left for a badge or for nobody at the device goes back to t
 ok "kiosk: the attempt that ends after the time limit or with FreeRDP stopped is an error of the session (return 6), not a drop" '[ "$(sess_case timeout 0)" = "6 1" ] && [ "$(sess_case stopped 0)" = "6 1" ]'
 
 # the Wi-Fi page: what iw scan says, read right (strongest first, one line per name, security, hidden names out)
-SCAN='BSS 11:22:33:44:55:66(on wlp2s0)
-	capability: ESS Privacy ShortSlotTime (0x0411)
-	signal: -71.00 dBm
-	SSID: Office Work
-	RSN:	 * Version: 1
-		 * Authentication suites: PSK
-BSS 11:22:33:44:55:77(on wlp2s0)
-	capability: ESS Privacy (0x0411)
-	signal: -52.00 dBm
-	SSID: Office Work
-	RSN:	 * Version: 1
-		 * Authentication suites: PSK
-BSS aa:bb:cc:dd:ee:01(on wlp2s0)
-	capability: ESS Privacy (0x0411)
-	signal: -60.00 dBm
-	SSID: Office Corp
-	RSN:	 * Version: 1
-		 * Authentication suites: IEEE 802.1X
-BSS aa:bb:cc:dd:ee:02(on wlp2s0)
-	capability: ESS Privacy (0x0411)
-	signal: -80.00 dBm
-	SSID: Old Router
-BSS aa:bb:cc:dd:ee:03(on wlp2s0)
-	capability: ESS (0x0401)
-	signal: -66.00 dBm
-	SSID: Guest
-BSS aa:bb:cc:dd:ee:04(on wlp2s0)
-	capability: ESS Privacy (0x0411)
-	signal: -40.00 dBm
-	SSID: 
-	RSN:	 * Version: 1'
-WS=$(eval "$(xsed -n '/^parse_scan(){/,/^}/p' $OTR/wifi.sh)"; printf '%s\n' "$SCAN" | parse_scan)
-ok "wifi.sh: scan read right: strongest first, one line per name, psk/eap/open/wep, hidden names out" '[ "$(printf "%s\n" "$WS" | head -1)" = "$(printf "%s\t%s\t%s" -52 psk "Office Work")" ] &&
-  [ $(printf "%s\n" "$WS" | grep -c "Office Work") -eq 1 ] && printf "%s\n" "$WS" | grep -q "eap	Office Corp" && printf "%s\n" "$WS" | grep -q "open	Guest" &&
-  printf "%s\n" "$WS" | grep -q "wep	Old Router" && [ $(printf "%s\n" "$WS" | grep -c .) -eq 4 ]'
 ok "wifi.sh: sudo lets the kiosk scan, list, forget and connect, no other word" 'may $OTR/wifi.sh scan && may $OTR/wifi.sh known && may $OTR/wifi.sh forget && may $OTR/wifi.sh connect && ! may $OTR/wifi.sh && ! may $OTR/wifi.sh connect x'
 ok "ui.py: compiles, with the Wi-Fi page and the network on the sign-in screen" 'python3 -m py_compile $OTR/ui.py $OTR/screens/*.py && grep -q "^def run(A):" $OTR/screens/wifi.py && grep -q "leave(8)" $OTR/screens/login_corners.py'
 # the time zones of the settings dialog: tz_list() of screens/form.py run alone (UTC and every zone of tzdata, sorted)

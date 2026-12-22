@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenThinRDP: the network on systemd-networkd (switched once, back by itself when it does not work)
+# after the old network is up, to compare with it; before the settings are applied
+After=local-fs.target openthinrdp-secrets.service networking.service
+Before=openthinrdp-boot.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/openthinrdp/network.sh boot
+# also after a crash or the time limit: a switch left in the middle is undone
+ExecStopPost=/opt/openthinrdp/network.sh recover
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=multi-user.target
