@@ -365,7 +365,8 @@ ok "VPN profile: stored root-only, without the Windows line ends and the UTF-8 m
   [ "$(stat -c %a $OTR_ETC/vpn/openvpn.conf)" = 600 ] && head -1 $OTR_ETC/vpn/openvpn.conf | grep -qx client && ! grep -q $'"'"'\r'"'"' $OTR_ETC/vpn/openvpn.conf'
 ok "VPN password: two lines needed, stored root-only without the UTF-8 mark" '! printf "user\n" | $OTR/vpn.sh auth >/dev/null &&
   printf "\xef\xbb\xbfmario\r\npass word\r\n" | $OTR/vpn.sh auth | grep -qx OK=auth && [ "$(head -1 $OTR_ETC/vpn/openvpn.auth)" = mario ] &&
-  [ "$(sed -n 2p $OTR_ETC/vpn/openvpn.auth)" = "pass word" ] && [ "$(stat -c %a $OTR_ETC/vpn/openvpn.auth)" = 600 ]'
+  [ "$(sed -n 2p $OTR_ETC/vpn/openvpn.auth)" = "pass word" ] && [ "$(stat -c %a $OTR_ETC/vpn/openvpn.auth)" = 600 ] &&
+  printf "mario\nlast-line-no-newline" | $OTR/vpn.sh auth | grep -qx OK=auth && [ "$(sed -n 2p $OTR_ETC/vpn/openvpn.auth)" = last-line-no-newline ]'
 # the WireGuard pre-shared key from the manager (vpn.sh psk), post-quantum
 WGK=$(head -c 32 /dev/urandom | base64)
 ok "VPN WireGuard key: a pre-shared key stored root-only, a wrong one refused, empty takes it away" '( printf "%s\r\n" "$WGK" | $OTR/vpn.sh psk | grep -qx OK=psk &&
@@ -393,12 +394,15 @@ printf '#!/bin/sh\ncase "$1" in genkey) echo privatekey ;; pubkey) cat >/dev/nul
 printf '#!/bin/sh\necho "$*" >> %s\ncase "$1 $2" in "link show") [ -e %s/up ]; exit ;; "link add") touch %s/up ;; "link del") rm -f %s/up ;; "-4 route") [ -e %s/gw ] && echo "default via 192.0.2.1 dev eth9 proto dhcp" ;; esac\nexit 0\n' $IPL $WGB $WGB $WGB $WGB > $WGB/ip
 chmod +x $WGB/wg $WGB/ip
 printf 'VPN=wireguard\nVPN_SERVER=192.0.2.10\nVPN_SERVER_KEY=%s\nVPN_ADDRESS=10.8.0.15/24\n' "$WGK" >> $OTR_CONF
-wgrun apply >/dev/null; nogw_halves=$(grep -c "0.0.0.0/1\|128.0.0.0/1" $IPL); nogw_st=$(wgrun status); nogw_up=$([ -e $WGB/up ] && echo up || echo down)
+wgrun apply >/dev/null; nogw_halves=$(grep -c "0.0.0.0/1\|128.0.0.0/1" $IPL); nogw_st=$(wgrun status); nogw_up=$([ -e $WGB/up ] && echo up || echo down); nogw_add=$(grep -c "^link add" $IPL)
 touch $WGB/gw; : > $IPL; wgrun check >/dev/null
 gw_host=$(grep -c "^route replace 192.0.2.10/32 via 192.0.2.1 dev eth9$" $IPL); gw_halves=$(grep -c "^route replace \(0.0.0.0\|128.0.0.0\)/1 dev otr-wg$" $IPL)
+# the route to the server is gone (the cable came out, the Wi-Fi took over): the silent tunnel makes it again at the next check
+: > $IPL; wgrun check >/dev/null; gw_again=$(grep -c "^route replace 192.0.2.10/32 via 192.0.2.1 dev eth9$" $IPL)
 sed -i "/^VPN/d" $OTR_CONF; rm -rf $WGB /run/openthinrdp/vpn/wg.* /run/openthinrdp/vpn/state
 ok "VPN WireGuard full tunnel: no default route = no route into the tunnel and the tunnel down; with one the server route and the two halves are made" '[ "$nogw_halves" = 0 ] && [ "$nogw_up" = down ] && [[ $nogw_st == *"waiting for the network"* ]] &&
-  [ "$gw_host" = 1 ] && [ "$gw_halves" = 2 ]'
+  [ "$gw_host" = 1 ] && [ "$gw_halves" = 2 ] && [ "$nogw_add" = 0 ]'
+ok "VPN WireGuard full tunnel: the route to the server is made again when it is gone and the handshake is silent" '[ "$gw_again" = 1 ]'
 # Tailscale: the state file for the settings screen is "kind data", readable by the group of the kiosk and not by every account
 TSB=$(mktemp -d)
 cat > $TSB/tailscale <<'EOT'
@@ -530,6 +534,12 @@ ok "802.1X: a new password from the manager clears the wait, stored as a secret"
 scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "CTRL-EVENT-EAP-TLS-CERT-ERROR reason=9 depth=0 subject='/CN=rogue.example.test' err='Domain suffix mismatch'" "CTRL-EVENT-EAP-FAILURE EAP authentication failed"
 ok "802.1X: a server certificate refused is said, the password was not sent (no wait)" '[ "$(st)" = "failed: certificate of the server not accepted: Domain suffix mismatch (/CN=rogue.example.test)" ] &&
   [ ! -f /run/openthinrdp/dot1x/eth9.hold ] && grep -q "802.1X: failed on eth9: certificate of the server not accepted" $OTR_EVENTS'
+# a hostile server: control characters and a very long error and name in the certificate it presents reach neither the state nor the events
+ER=$(printf 'E%.0s' $(seq 1 300)); scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "CTRL-EVENT-EAP-TLS-CERT-ERROR reason=9 depth=0 subject='/CN=evil"$'\033'"[31m$ER' err='bad"$'\033'"[1mcert$ER'" "CTRL-EVENT-EAP-FAILURE EAP authentication failed"
+ok "802.1X: the error and the name of a refused server certificate are printable and cut to 120 characters in the state and the events" '! st | grep -q "[^[:print:]]" && ! grep -q "$(printf "\033")" $OTR_EVENTS && [ "$(st | grep -o "E\+" | awk "{ if (length(\$0) > m) m = length(\$0) } END { print m }")" -le 120 ]'
+# the key of the client is taken away also when the program is ended by a signal
+rm -rf /run/openthinrdp/client.*; ( sleep 23 | $OTR/dot1x.sh client >/dev/null 2>&1 ) & sleep 1; pkill -TERM -f "dot1x.sh client"; sleep 1; pkill -f "sleep 23"
+ok "802.1X certificate: the folder with the decrypted key is gone after a SIGTERM" '! ls -d /run/openthinrdp/client.* >/dev/null 2>&1'
 # the client certificate from the manager
 I(){ $OTR/dot1x.sh client; }
 ok "802.1X certificate: a key of another certificate, a wrong password, expired, garbage: refused, nothing stored" 'cat $X/client.crt $X/other.key | I | grep -qx "ERROR=the private key does not belong to the certificate" &&

@@ -31,9 +31,9 @@ res_write(){   # FILE: becomes resolv.conf, also when apply.sh made it immutable
   local imm=0
   lsattr -d "$RES" 2>/dev/null | cut -c1-20 | grep -q i && imm=1
   [ $imm = 1 ] && chattr -i "$RES" 2>/dev/null
-  # written in place (it can be a mount point); a link (to another resolver's file) is replaced by a file
+  # a link (to another resolver's file) is replaced by a file; the file itself with one rename (in place on a mount point)
   [ -L "$RES" ] && rm -f "$RES"
-  cat "$1" > "$RES"; chmod 644 "$RES"
+  otr_replace_file "$1" "$RES"
   [ $imm = 1 ] && chattr +i "$RES" 2>/dev/null
   return 0
 }
@@ -98,6 +98,15 @@ wg_up(){
   k=$(wg_key) || { echo "wireguard: key not made" > "$RUN/state"; return 0; }
   ep=$(wg_endpoint "$server")
   [ -n "$ep" ] || { echo "wireguard: $server not resolved (DNS)" > "$RUN/state"; return 0; }
+  # a full tunnel needs a way out to the server: no default route yet (boot, before DHCP: the Wi-Fi, a late cable) means the two
+  # halves would take the packets to the server into the tunnel itself and the handshake could never be made. The tunnel stays
+  # down (and is not made just to be removed again); the check (every 5 minutes) and the next apply make it when there is one.
+  # "-" = a default route with no gateway (a point-to-point link)
+  if [ -z "$routes" ]; then
+    read -r gw dev < <(ip -4 route show default | awk '{g="-"; d=""; for(i=1;i<NF;i++){if($i=="via")g=$(i+1);if($i=="dev")d=$(i+1)}; print g, d; exit}')
+    if [ -z "${dev:-}" ]; then
+      wg_down; echo "wireguard: waiting for the network (no default route yet)" > "$RUN/state"; return 0; fi
+  fi
   allowed=$(echo "${routes:-0.0.0.0/0}" | tr -s ' ,;' ',' | sed 's/^,//; s/,$//')
   # anything that changes the peer, the address or the routes: the interface is made again
   sig=$(printf '%s|' "$key" "$addr" "$allowed" "$(wg pubkey < "$k")")
@@ -117,12 +126,6 @@ wg_up(){
     # all the traffic: the server itself stays on the way it has now, the rest through the tunnel (two halves, so
     # the default route of DHCP stays and comes back by itself when the tunnel goes). "-" = a default route with no
     # gateway (a point-to-point link)
-    read -r gw dev < <(ip -4 route show default | awk '{g="-"; d=""; for(i=1;i<NF;i++){if($i=="via")g=$(i+1);if($i=="dev")d=$(i+1)}; print g, d; exit}')
-    # no default route yet (boot, before DHCP: the Wi-Fi, a late cable): the two halves would take the packets to the server
-    # into the tunnel itself and the handshake could never be made. The tunnel stays down; the check (every 5 minutes) and
-    # the next apply make it again when there is a way out
-    if [ -z "${dev:-}" ]; then
-      wg_down; echo "wireguard: waiting for the network (no default route yet)" > "$RUN/state"; return 0; fi
     hr=("${ep%:*}/32"); [ "$gw" = - ] || hr+=(via "$gw"); hr+=(dev "$dev")
     ip route replace "${hr[@]}"; echo "${hr[*]}" > "$RUN/wg.hostroute"
     ip link set "$WG" up
@@ -225,7 +228,7 @@ profile_in(){
 }
 auth_in(){
   local t; t=$(mktemp); head -c 4096 | sed 's/\r$//; 1s/^\xEF\xBB\xBF//' | head -2 > "$t"
-  if [ "$(wc -l < "$t")" -lt 2 ] || [ -z "$(head -1 "$t")" ]; then rm -f "$t"; echo "ERROR=two lines are needed: user and password"; exit 1; fi
+  if [ "$(grep -c "" "$t")" -lt 2 ] || [ -z "$(head -1 "$t")" ]; then rm -f "$t"; echo "ERROR=two lines are needed: user and password"; exit 1; fi
   secret_store vpn-openvpn.auth "$t"; rm -f "$RUN/openvpn.authfail"
   ev "VPN: OpenVPN user and password received from the manager"
   [ "$(cfg VPN)" = openvpn ] && systemctl restart --no-block openthinrdp-vpn.service 2>/dev/null
@@ -287,14 +290,11 @@ ts_write(){ ( umask 027; printf '%s\n' "$1" > "$TSF" ); chgrp "$OTR_KIOSK_USER" 
 ts_install(){ local why="" cn k; command -v tailscale >/dev/null && return 0
   ts_write installing
   # the Debian release of the image (the repository has one list per release), and the key only when it is the one of
-  # Tailscale: the fingerprint of its first packet (SHA-1 of the OpenPGP public key packet) is pinned here
+  # Tailscale: the file must hold that one main key and no other (lib/pgp-fpr.py; apt trusts every key of the file), its fingerprint is pinned here
   cn=$(. /etc/os-release 2>/dev/null; echo "${VERSION_CODENAME:-}"); [[ $cn =~ ^[a-z]+$ ]] || cn=trixie
   k=$(mktemp)
-  timeout 120 python3 -c "import hashlib, sys, urllib.request
-urllib.request.urlretrieve(sys.argv[1], sys.argv[2])
-d = open(sys.argv[2], 'rb').read()
-n = int.from_bytes(d[1:3], 'big')
-sys.exit(0 if d[:1] == b'\x99' and hashlib.sha1(d[:3 + n]).hexdigest().upper() == sys.argv[3] else 1)" "https://pkgs.tailscale.com/stable/debian/$cn.noarmor.gpg" "$k" 2596A99EAAB33821893C0A79458CA832957F5868 &&
+  timeout 120 python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "https://pkgs.tailscale.com/stable/debian/$cn.noarmor.gpg" "$k" &&
+  [ "$(python3 "$OTR/lib/pgp-fpr.py" "$k")" = 2596A99EAAB33821893C0A79458CA832957F5868 ] &&
   install -m 644 "$k" /usr/share/keyrings/tailscale-archive-keyring.gpg &&
   printf 'deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian %s main\n' "$cn" > /etc/apt/sources.list.d/tailscale.list &&
   rm -f "$k" &&
@@ -337,7 +337,7 @@ case "$1" in
           if [ -z "$hs" ] || [ $(( $(date +%s) - ${hs:-0} )) -gt 180 ]; then
             ep=$(wg_endpoint "$(cfg VPN_SERVER)")
             if [ -n "$ep" ] && [ "$ep" != "$(cat "$RUN/wg.endpoint" 2>/dev/null)" ]; then wg_up; ev "VPN: WireGuard server now at $ep"
-            elif [ -z "$(cfg VPN_ROUTES)" ] && [ ! -s "$RUN/wg.hostroute" ]; then wg_up; fi
+            elif [ -z "$(cfg VPN_ROUTES)" ]; then wg_up; fi   # full tunnel: the host route to the server goes with its adapter (cable out, Wi-Fi in); wg_up makes it again (ip route replace)
           fi
           dns_cfg
         else wg_up; fi ;;
