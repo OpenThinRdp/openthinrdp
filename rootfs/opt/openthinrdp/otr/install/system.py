@@ -64,7 +64,7 @@ def write_table(disk: str, parts: list[layout.Partition], whole: bool) -> dict[s
     if len(new) != len(parts):
         raise Failed(f"sfdisk: {len(new)} partitions made, {len(parts)} wanted")
     if whole and parts[0].role == "bios":
-        run("sfdisk", "--activate", disk)       # some old BIOSes start only from a disk marked active
+        run("sfdisk", "--activate", disk, "1")  # the protective MBR marked active: some old BIOSes start only from such a disk
     return {part.role: made["node"] for part, made in zip(parts, new)}
 
 
