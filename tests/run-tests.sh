@@ -12,7 +12,8 @@ export OTR_UPDATE_BASE_URL=file:///tmp/otr-release
 export OTR_UPDATE_NOTICE_URL=file:///tmp/otr-notice-none
 # and no test sends anonymous counts (report.sh starts stats.sh): to a closed local port
 export OTR_STATS_URL=http://127.0.0.1:9/count
-cp -a /src/rootfs/. /
+# (owned by root, as on a device: sudo refuses a sudoers file of another owner)
+cp -a --no-preserve=ownership /src/rootfs/. /
 OTR=/opt/openthinrdp
 # the texts, as the image has them (image/lb/inside.sh)
 mkdir -p $OTR/lang; cp /src/translations/*.txt $OTR/lang/
