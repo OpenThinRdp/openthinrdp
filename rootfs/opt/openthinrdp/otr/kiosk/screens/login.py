@@ -1,0 +1,143 @@
+"""The sign-in screen: the card with user and password, PIN or badge; around it the corners (corners.py)."""
+import asyncio
+import enum
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from gi.repository import Gtk
+
+from ...texts import Texts
+from .corners import Around, Choice, around
+from .display import Display, Page
+from .icons import secret
+from .style import dp, pixels
+from .widgets import button, label, styled
+
+BADGE_WAITS = 30                    # seconds: a badge without its PIN is forgotten
+
+
+class Way(enum.Enum):
+    """How the person says who they are."""
+    PASSWORD = "password"
+    PIN = "pin"
+    BADGE = "badge"
+    BADGE_PIN = "badge-pin"
+
+    @property
+    def badge(self) -> bool:
+        return self in (Way.BADGE, Way.BADGE_PIN)
+
+
+@dataclass(frozen=True)
+class SignIn:
+    user: str
+    secret: str                     # for a badge with a PIN, both with a + between
+    server: str
+
+
+@dataclass(frozen=True)
+class Offer:
+    """What the sign-in screen asks and shows."""
+    around: Around
+    way: Way = Way.PASSWORD
+    user: str = ""
+    user_fixed: bool = False        # the desktop belongs to the place, not to who signs in
+    servers: Sequence[str] = ()     # more than one: the person chooses
+    server: str = ""                # the one chosen last
+    other_way: str = ""             # the text of the button for the other way of signing in
+    note: str = ""
+
+
+class Card:
+    def __init__(self, page: Page, offer: Offer, say: Texts) -> None:
+        self.page, self.offer, self.say = page, offer, say
+        self.badge = ""             # shown, and waiting for its PIN
+        self.user = Gtk.Entry(placeholder_text=say.show("USER"), text=offer.user)
+        if offer.user_fixed:
+            self.user.set_editable(False)
+            styled(self.user, "readonly").set_can_focus(False)
+        pin = offer.way in (Way.PIN, Way.BADGE_PIN)
+        self.secret = secret(Gtk.Entry(placeholder_text=say.show("SPIN" if pin else "PASSWORD"),
+                                       input_purpose=Gtk.InputPurpose.PIN if pin else Gtk.InputPurpose.PASSWORD))
+        self.server = Gtk.ComboBoxText()
+        for server in offer.servers:
+            self.server.append(server, server)
+        self.server.set_active_id(offer.server if offer.server in offer.servers else next(iter(offer.servers), None))
+        self.button = button(say.show("SIGNIN"), "signin", self.sign_in)
+        self.asked, self.problem = label(say.show("SBADGE_SHOW"), "note", chars=46), label("", "result-err", chars=46)
+        self.user.connect("activate", lambda _: self.secret.grab_focus())
+        self.secret.connect("activate", lambda _: self.sign_in())
+        self._fill()
+
+    def _fill(self) -> None:
+        offer, card = self.offer, self.page.card
+        if not self.page.has_picture and (logo := pixels(self.page.display.look.logo, 240, 90)):       # never the same mark twice
+            card.add(Gtk.Image.new_from_pixbuf(logo))
+        card.add(label(self.say.show("LOGIN_HEADING"), "heading"))
+        if len(offer.servers) > 1:
+            card.add(self.server)
+        if offer.user_fixed or not offer.way.badge:
+            card.add(self.user)
+        if offer.way.badge:
+            card.add(self.asked)
+        self.button.set_margin_top(dp(6))
+        for widget in (self.secret, self.button):
+            card.add(widget)
+            widget.set_no_show_all(offer.way.badge)             # they come with the badge
+        if offer.other_way:
+            card.add(button(offer.other_way, "other", lambda: self.page.answer(Choice.OTHER_WAY), focus=False))
+        if offer.note:
+            card.add(label(offer.note, "note", chars=46))
+        card.add(self.problem)
+        self.problem.set_no_show_all(True)
+
+    def focus(self) -> None:
+        if not self.offer.way.badge:
+            (self.secret if self.offer.user or self.offer.user_fixed else self.user).grab_focus()
+
+    def sign_in(self) -> None:
+        typed = self.secret.get_text()
+        if typed:
+            self.send(f"{self.badge}+{typed}" if self.badge else typed)
+        else:
+            self.secret.grab_focus()
+
+    def send(self, secret_text: str) -> None:
+        user = self.user.get_text().strip()
+        if user.isprintable():
+            self.page.answer(SignIn(user, secret_text, self.server.get_active_id() or ""))
+        else:
+            self.problem.set_text(self.say.show("SIGNIN_BAD_USER"))
+            self.problem.show()
+
+    async def badges(self, shown: "asyncio.Queue[str]") -> None:
+        """A badge signs in, or asks its PIN: another one takes its place, and it is forgotten if nobody types."""
+        while True:
+            try:
+                async with asyncio.timeout(BADGE_WAITS if self.badge else None):
+                    self.badge = await shown.get()
+            except TimeoutError:
+                self.badge = ""
+            if self.badge and self.offer.way is Way.BADGE:
+                self.send(self.badge)
+                self.badge = ""
+            self.secret.set_text("")
+            self.asked.set_text(self.say.show("SBADGE_THEN_PIN" if self.badge else "SBADGE_SHOW"))
+            for widget in (self.secret, self.button):
+                widget.set_visible(bool(self.badge))
+            if self.badge:
+                self.secret.grab_focus()
+
+
+async def sign_in(display: Display, say: Texts, offer: Offer, badges: "asyncio.Queue[str]") -> SignIn | Choice:
+    with Page(display, 400) as page:
+        card = Card(page, offer, say)
+        around(page, offer.around, say)
+        page.body.show_all()
+        card.focus()
+        async with asyncio.TaskGroup() as tasks:
+            reader = tasks.create_task(card.badges(badges)) if offer.way.badge else None
+            answer = await page.wait()
+            if reader:
+                reader.cancel()
+        return answer

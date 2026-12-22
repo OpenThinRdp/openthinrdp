@@ -1,4 +1,5 @@
 """Files read as text whatever their bytes are, and written whole or not at all."""
+import fcntl
 import os
 import tempfile
 from pathlib import Path
@@ -17,6 +18,18 @@ def read(path: Path) -> str | None:
         return path.read_bytes().decode(ENCODING, ERRORS)
     except OSError:
         return None
+
+
+def held(path: Path) -> bool:
+    """Another program works under the lock of this file. The lock goes with its program, however it ends."""
+    try:
+        with path.open("rb") as f:
+            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        pass
+    return False
 
 
 def write(path: Path, text: str, mode: int = 0o644) -> None:
