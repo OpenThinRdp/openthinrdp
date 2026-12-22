@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build and sign an update package for the thin clients, and publish it in the management folder.
-#   make-update.sh -v <version> [-S] [-m <manager folder>] [-k <gpg key id>] [-q <ML-DSA key PEM>] [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>]
+#   make-update.sh -v <version> [-S] [-m <manager folder>] [-k <gpg key id>] [-q <ML-DSA key PEM>] [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>] [-F <reason>]
 #     -m  optional: the manager as released (build-release.ps1 of its own repository), in a zip of this version with
 #         MANIFEST.txt signed with -k, for the managers up to 0.2.27, which update themselves from the release of the
 #         devices. Since 1.0.0 the manager has releases of its own (publish-manager.sh of its repository)
@@ -29,6 +29,10 @@
 #     -s  site folder to ship too (site.conf, logos, ca/, update-key.asc, authorized_keys). Never in a release
 #     -o  management folder (mounted, e.g. /mnt/thinclients): the package goes to <folder>/updates.
 #         Without -o the result stays in out/update-<version>/.
+#     -F  signing with the project key needs the release suite green for exactly this package (tests/release/run.sh
+#         writes out/report-<version>.json; OTR_RT_REPORT: another file). -F "<reason>" signs without it, and the
+#         reason is written into the report. The same sources give the same package, byte for byte, so the package
+#         signed is the package that was tested.
 # A release (UPDATE_FROM=github) = the files of out/update-<version>/ (package, manager zip, LATEST.txt and its
 # signatures) attached to a GitHub release that is not
 # a pre-release, signed with the project key:
@@ -38,9 +42,9 @@
 # Needs: bash, tar, gzip, sha256sum, python3 (the zip), gpg (Linux, WSL, or Git Bash with Gpg4win).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
-V=""; SEC=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; FRDPA=(); X11T=(); MDIR=""; ACERT=""; PQK=""
-while getopts "v:m:k:q:a:fd:s:o:S" o; do
-  case $o in v) V=$OPTARG ;; S) SEC=1 ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; *) exit 2 ;; esac
+V=""; SEC=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; FRDPA=(); X11T=(); MDIR=""; ACERT=""; PQK=""; FORCE=""
+while getopts "v:m:k:q:a:fd:s:o:SF:" o; do
+  case $o in v) V=$OPTARG ;; S) SEC=1 ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; F) FORCE=$OPTARG ;; *) exit 2 ;; esac
 done
 # the post-quantum key: only with -k (without -k the manager signs both), and readable before anything is built
 PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
@@ -129,8 +133,15 @@ find "$STAGE" -type f \( -name '*.sh' -o -name '*.conf' -o -name '*.rules' -o -n
 chmod -R u=rwX,go=rX "$STAGE"
 chmod 755 "$STAGE/install.sh" "$STAGE"/rootfs/opt/openthinrdp/*.sh
 F="openthinrdp-update-$V.tar.gz"
-tar -czf "$OUT/$F" --owner=0 --group=0 -C "$STAGE" .
+# the same sources, the same bytes (the signing below checks the hash the release suite tested): names in order, the
+# date of the newest release of the CHANGELOG on every file, no date in the gzip header
+MT=${SOURCE_DATE_EPOCH:-$(date -u -d "$(sed -n 's/^## .*(\([0-9-]*\)).*/\1/p' "$ROOT/CHANGELOG.md" | head -1)" +%s)}
+tar -cf - --sort=name --mtime="@$MT" --owner=0 --group=0 --numeric-owner -C "$STAGE" . | gzip -n > "$OUT/$F"
 H=$(sha256sum "$OUT/$F" | cut -c1-64)
+# nothing of a release is signed without the yes of the release suite for this very package
+if [ -n "$KEY" ] && is_project_key; then
+  python3 "$ROOT/tests/release/lib/report.py" gate "${OTR_RT_REPORT:-$ROOT/out/report-$V.json}" "$V" "$H" "$ROOT/tests/release/scenarios" "$FORCE"
+fi
 if [ -n "$MDIR" ]; then
 # The manager of the same version, for its own update (Update the manager): the files of management/windows and a
 # VERSION, and nothing an administrator made there. The launcher .exe is in the zip (a first install) but not in the

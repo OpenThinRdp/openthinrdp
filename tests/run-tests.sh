@@ -74,6 +74,7 @@ t installer-tests.sh
 t bootimage-tests.sh
 # what guards the ISO build and the signature of a release
 t build-tests.sh
+t release-gate-tests.sh
 # --- the firewall
 t firewall-tests.sh
 # --- the background of X
