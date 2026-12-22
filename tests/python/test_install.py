@@ -171,6 +171,11 @@ class Questions(unittest.TestCase):
         self.assertEqual(self.choose([self.ONE], "disk", ["1"]), (self.ONE, 1))
         self.assertEqual(self.choose([self.ONE], "alongside", ["1"]), (self.ONE, 1))
 
+    def test_the_prompt_is_on_the_screen(self) -> None:
+        with mock.patch("builtins.input", return_value=" x "), redirect_stdout(io.StringIO()) as screen:
+            self.assertEqual(ui.typed("> "), "x")
+        self.assertEqual(screen.getvalue(), "> ")
+
     def test_unattended_asks_only_when_the_disk_is_not_certain(self) -> None:
         self.assertEqual(self.choose([self.ONE], "unattended", []), (self.ONE, 0))
         self.assertEqual(self.choose([self.ONE, self.TWO], "unattended", [], "/dev/sdb"), (self.TWO, 0))

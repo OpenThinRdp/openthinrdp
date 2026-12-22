@@ -4,6 +4,12 @@ import getpass
 from ..texts import Texts
 
 
+def typed(prompt: str) -> str:
+    """input() alone writes its prompt on stderr when both ends are a terminal: in the service that is the journal."""
+    print(prompt, end="", flush=True)
+    return input().strip()
+
+
 class Console:
     def __init__(self, texts: Texts) -> None:
         self.texts = texts
@@ -20,13 +26,13 @@ class Console:
         if cancel:
             print(f"  0) {self.texts.show('CANCEL')}")
         while True:
-            answer = input("\n> ").strip() or ("0" if cancel else "1")
+            answer = typed("\n> ") or ("0" if cancel else "1")
             if answer.isdigit() and (0 if cancel else 1) <= int(answer) <= len(options):
                 return int(answer)
 
     def ask(self, key: str, value: str) -> str:
         """A value, VALUE when nothing is typed."""
-        return input(f"\n{self.texts.show(key)} [{value}] ").strip() or value
+        return typed(f"\n{self.texts.show(key)} [{value}] ") or value
 
     def secret(self, key: str) -> str:
         return getpass.getpass(f"\n{self.texts.show(key)} ")
