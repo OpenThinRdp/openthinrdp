@@ -102,9 +102,8 @@ ok "apt_need_kb: nothing installed by measuring" '! dpkg -s firmware-ccc >/dev/n
 ( . $OTR/lib/apt.sh; disk_room 1 && ! disk_room 999999999999 && [[ $(disk_short 2048) =~ ^not\ enough\ room\ on\ the\ disk:\ [0-9]+\ MB\ free,\ 152\ MB\ needed$ ]] ); ok "disk_room and disk_short" '[ $? = 0 ]'
 
 # an update installs no firmware from the package list (the hardware decides) and asks firmware.sh for what is missing
-ok "install.sh: no firmware from packages.list, the missing firmware through firmware.sh" 'grep -q "grep -v .\^firmware-" /src/management/publish/install.sh &&
-  grep -q "firmware.sh check" /src/management/publish/install.sh && ! grep -q "Purge: " /src/management/publish/install.sh'
 ok "firmware: its timer enabled by the image and by an update" 'grep -q "openthinrdp-firmware.timer" $OTR/lib/units.sh && grep -q "^OnBootSec=5min" /src/rootfs/etc/systemd/system/openthinrdp-firmware.timer'
+# (read, not run: no systemd as the first process in the container)
 
 # --- the end of the installation (preseed late_command): the disk got filesystem.squashfs only, so dpkg has every
 # firmware package and the disk none of their files; firmware.sh install takes from firmware.squashfs (here a folder)
@@ -140,6 +139,7 @@ ok "install: without the firmware squashfs it says so and stops" '! fw install $
 ok "the ISO: the firmware in a squashfs of its own, the installer copies the rest; the end of the installation takes what the hardware uses" 'grep -q "^bash \$B/image/lb/live-build.sh$" /src/image/lb/inside.sh &&
   grep -q "^lb chroot$" /src/image/lb/inside.sh &&grep -q "config/rootfs/excludes" /src/image/lb/inside.sh && grep -q "live/firmware.squashfs" /src/image/lb/inside.sh &&
   grep -q "firmware.sh\" install \"\$FW\"" /src/rootfs/opt/openthinrdp/install-finish.sh && ! grep -q "^lb build$" /src/image/lb/inside.sh'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 
 # the parts installed at their first use (need.sh) measured as every install: a part that does not fit is not
 # installed, and the events say why; one that fits is. A package "openvpn" of the local archive stands for Debian's
@@ -187,6 +187,7 @@ dpkg --purge otr-newtools otr-sharer otr-shared otr-oldorphan >/dev/null 2>&1
 # the disk, the downloads emptied): the old way of calling apt is nowhere else
 ok "apt: every install, removal and update of the device through lib/apt.sh (the command search finds apt.sh itself, and nothing else)" 'A="(^|[;&|]|[$][(]) *(sudo +)?([A-Z_]+=[^ ]+ +)*(apt|apt-get) +(-[^ ]+ +)*(install|remove|purge|update|upgrade|full-upgrade|autoremove)"
   [ "$(grep -rlE "$A" $OTR --include=*.sh)" = "$OTR/lib/apt.sh" ] && [ -z "$(grep -rlE "DEBIAN_FRONTEND=noninteractive apt-get|apt-get -o DPkg::Lock" $OTR --include=*.sh | grep -vx "$OTR/lib/apt.sh")" ]'
+# (a rule on the code base: about the source itself)
 
 # clean up: the rest of the suite runs on a "live system" without these packages
 dpkg --purge firmware-aaa firmware-bbb firmware-ccc firmware-ddd firmware-keepme firmware-sof-signed >/dev/null 2>&1

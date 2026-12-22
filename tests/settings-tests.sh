@@ -16,7 +16,6 @@ ok "kv: the first line of the key in the first file that has it, CR out; a key i
 : > /etc/openthinrdp/openthinrdp.conf
 
 # --- validation (save-config.sh --print changes nothing)
-check(){ printf '%s\n' "$2" > "$T"; $OTR/save-config.sh "$T" --print >/dev/null 2>&1; }
 ok "empty input is valid with defaults" 'check x ""'
 ok "hostname only digits refused" '! check x "HOSTNAME=12345"'
 ok "good hostname" 'check x "HOSTNAME=reception-1"'
@@ -378,9 +377,9 @@ ok "share test: the reason in words (no config folder, password, folder, name, s
   [ "$(st auth "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_AUTH)" ] && [ "$(st path "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_PATH)" ] &&
   [ "$(st name "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NAME)" ] && [ "$(st host "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_HOST)" ] &&
   [ "$(st odd "MGMT_SHARE=//nas/otr")" = "$(printf "$(LT SHARE_TEST_OTHER)" "mount error(95): Operation not supported")" ] && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ]'
-ok "share test: the settings screen has its button, ui.py runs only the actions it knows, the kiosk may run it as root" 'grep -q "^  spec_act share-test \"\$L_TestBtn\" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN" $OTR/lib/kiosk-settings.sh &&
-  grep -q "^ACTIONS = {.share-test.: \[.sudo., .-n., ./opt/openthinrdp/share-test.sh.\]}" $OTR/ui.py && grep -q "p\[1\] in ACTIONS" $OTR/ui.py &&
-  grep -qF "/opt/openthinrdp/share-test.sh \"\"," /etc/sudoers.d/openthinrdp'
+ok "share test: the settings screen has its button, ui.py runs only the actions it knows, sudo lets the kiosk run it without arguments only" 'may $OTR/share-test.sh && ! may $OTR/share-test.sh //x/y &&
+  grep -q "^  spec_act share-test \"\$L_TestBtn\" MGMT_SHARE,MGMT_USER,MGMT_PASSWORD,DOMAIN" $OTR/lib/kiosk-settings.sh && grep -q "^ACTIONS = {.share-test.: \[.sudo., .-n., ./opt/openthinrdp/share-test.sh.\]}" $OTR/ui.py && grep -q "p\[1\] in ACTIONS" $OTR/ui.py'
+# (the button and ui.py: its window needs a display)
 # the kiosk account (sudo) with a settings PIN: the saved password goes to no server without the PIN typed
 cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF; rm -f $STB/cred
 STN=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); STNC=$([ -e $STB/cred ] && echo sent || echo none)

@@ -11,8 +11,7 @@ ok "status: the session quality only from numbers; a quality file with code in i
 # through screen-handover.sh with two fixed words, never plymouth itself)
 ok "sudo: no plymouth for the kiosk account (plymouth with other arguments runs commands as root), the kiosk calls none" 'none -E "^[^#]*plymouth" /src/rootfs/etc/sudoers.d/openthinrdp && none -E "^[^#]*plymouth" $KSH &&
   command -v visudo >/dev/null && visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp'
-ok "screen handover: the kiosk lets the boot picture go right before X and ends it once X is there, through two fixed words; anything else refused" 'grep -qF "/opt/openthinrdp/screen-handover.sh release, /opt/openthinrdp/screen-handover.sh quit," /src/rootfs/etc/sudoers.d/openthinrdp &&
-  ! grep -qE "screen-handover.sh \\*" /src/rootfs/etc/sudoers.d/openthinrdp && [ -x /src/rootfs/opt/openthinrdp/screen-handover.sh ] &&
+ok "screen handover: the kiosk lets the boot picture go right before X and ends it once X is there, through two fixed words; anything else refused" 'may $OTR/screen-handover.sh release && may $OTR/screen-handover.sh quit && ! may $OTR/screen-handover.sh && ! may $OTR/screen-handover.sh ask-for-password && [ -x /src/rootfs/opt/openthinrdp/screen-handover.sh ] &&
   grep -q "^  sudo -n \"\$OTR/screen-handover.sh\" release" $OTR/lib/kiosk-x.sh && grep -q "^x_handed(){ sudo -n \"\$OTR/screen-handover.sh\" quit" $OTR/lib/kiosk-x.sh &&
   [ $(grep -n "screen-handover.sh\" release" $OTR/lib/kiosk-x.sh | cut -d: -f1) -lt $(grep -n "exec \"\$XORG\"" $OTR/lib/kiosk-x.sh | cut -d: -f1) ] &&
   ( PATH=/tmp/otr-sh-bin:$PATH; mkdir -p /tmp/otr-sh-bin; printf "#!/bin/sh\necho 1\n" > /tmp/otr-sh-bin/pidof; printf "#!/bin/sh\necho \"\$*\" >> /tmp/otr-sh-args\n" > /tmp/otr-sh-bin/plymouth; chmod +x /tmp/otr-sh-bin/*; rm -f /tmp/otr-sh-args; sed "s#/usr/bin/plymouth#plymouth#" /src/rootfs/opt/openthinrdp/screen-handover.sh > /tmp/otr-sh.sh; bash /tmp/otr-sh.sh release &&
@@ -26,9 +25,10 @@ ok "apply: units enabled or disabled only when not so yet (no reload of systemd 
   echo disabled ;; is-active) [ "$3" = on.service ] ;; esac; }; rm -f /tmp/otr-want; want on on.service; want off off.service; a=$(grep -cE "^(enable|disable|start|stop)" /tmp/otr-want); want on off.service; b=$(grep -E "^(enable|start)" /tmp/otr-want | tr "\n" ";"); rm -f /tmp/otr-want; [ "$a" = 0 ] &&
   [ "$b" = "enable off.service;start --no-block off.service;" ] && ! grep -qE "systemctl (enable|disable) --now" /src/rootfs/opt/openthinrdp/apply.sh )'
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" 'grep -q -- "--bootappend-live \".* username=kiosk noroot " /src/image/lb/inside.sh'
-ok "management folder mounted for root only (0600/0700, no noperm): the kiosk can neither read nor swap the files root takes" '! grep -q noperm $OTR/report.sh $OTR/lib/common.sh &&
-  grep -q "^cifs_mount(){ .*uid=0,gid=0,file_mode=0600,dir_mode=0700" $OTR/lib/common.sh && [ $(grep -c "cifs_mount " $OTR/report.sh) = 1 ] && grep -q "cifs_mount " $OTR/share-test.sh &&
-  grep -qF "mountpoint -q \"\$MNT\" || chmod 700 \"\$MNT\"" $OTR/report.sh'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
+ok "management folder mounted for root only (0600/0700, no noperm), read-only when asked: the kiosk can neither read nor swap the files root takes" '( B=$(mktemp -d); printf "#!/bin/sh\necho \"\$*\" >> $B/args\n" > $B/mount; chmod +x $B/mount; PATH=$B:$PATH cifs_mount //s/h /mnt/x /c.cred && PATH=$B:$PATH cifs_mount //s/h /mnt/x /c.cred ro && [ "$(grep -c "uid=0,gid=0,file_mode=0600,dir_mode=0700" $B/args)" = 2 ] && ! grep -q noperm $B/args && grep -q -- "-o ro,credentials=/c.cred" $B/args; r=$?; rm -rf $B; exit $r ) &&
+  [ $(grep -c "cifs_mount " $OTR/report.sh) = 1 ] && grep -q "cifs_mount " $OTR/share-test.sh && grep -qF "mountpoint -q \"\$MNT\" || chmod 700 \"\$MNT\"" $OTR/report.sh'
+# (that report.sh and share-test.sh mount through it, and the mode of the empty folder: a mount needs an SMB server)
 # USB storage (usb-mount.sh with blkid, udevadm and systemd-mount standing in)
 UB=$(mktemp -d)
 printf '#!/bin/bash\ncase "$*" in *TYPE*) cat %s/type ;; *LABEL*) cat %s/label ;; esac\n' $UB $UB > $UB/blkid; echo STICK > $UB/label
@@ -391,7 +391,11 @@ ok "sudoers: every command of the kiosk is listed with its arguments (\"\" = non
 t_rem_nl(){ ( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rn; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; rm -f $(secret_path rdp-login)
   pw=$(printf "ab\ncd"); printf "%s" "$pw" | $OTR/remember.sh store anna; g=$($OTR/remember.sh get); $OTR/remember.sh forget; cp /tmp/conf.rn $OTR_CONF; rm -f /tmp/conf.rn
   [ "$g" = "$(printf 'anna\tab\ncd')" ] ); }
-ok "remember.sh: a password with a newline inside comes back whole; the file made for the store is in /run, removed at every exit" 't_rem_nl && grep -q "mktemp -p /run" $OTR/remember.sh && grep -q "trap .rm -f \"\$t\". EXIT" $OTR/remember.sh'
+ok "remember.sh: a password with a newline inside comes back whole" 't_rem_nl'
+# a store that fails halfway (nothing can be written where the secret goes): the file made for it, in /run, is removed
+ok "remember.sh: the file made for the store is in /run (memory), and removed also when the store fails" '( . $OTR/lib/secrets.sh; B=$(mktemp -d); printf "#!/bin/sh\nf=\$(/usr/bin/mktemp \"\$@\"); echo \"\$f\" >> $B/made; echo \"\$f\"\n" > $B/mktemp; for c in mv cp install; do printf "#!/bin/sh\nexit 1\n" > $B/$c; done; chmod +x $B/*
+  printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; rm -f $(secret_path rdp-login); printf secret | PATH=$B:$PATH $OTR/remember.sh store anna >/dev/null 2>&1
+  f=$(head -1 $B/made); [ "${f%/*}" = /run ] && [ ! -e "$f" ]; r=$?; /bin/rm -rf $B; exit $r )' 
 # save-config.sh for the kiosk: a link is not followed
 t_cfg_link(){ f=$(kf "TITLE=x\n"); ln -sf $f /tmp/kf.lnk; chown -h kiosk: /tmp/kf.lnk; o=$(asK $OTR/save-config.sh /tmp/kf.lnk --print); r=$?; rm -f /tmp/kf.lnk $f; [ $r != 0 ] && [ -z "$(grep -c TITLE <<< "$o" | grep -v '^0$')" ]; }
 ok "save-config.sh for the kiosk: a link to a file is refused, never followed" 't_cfg_link'
