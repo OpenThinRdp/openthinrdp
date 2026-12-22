@@ -84,9 +84,13 @@ t wifi-page-tests.sh
 t bt-tests.sh
 # --- the Python programs of the thin client: the VNC bridge, the badge reader, the TPM key, the background, ui.py
 t pyprograms-tests.sh
+# --- the badge on the sign-in screen and around it
+t screens-tests.sh
 
 t usb-stick-tests.sh
 t publish-tests.sh
+# --- updates cut off, going back, the bands, the hours, publishing
+t update-cut-tests.sh
 
 t network-tests.sh
 

@@ -64,7 +64,12 @@ notice_check(){
     *) notice_publish; rm -rf "$d"; return 0 ;;                                           # no answer: tried again at the next run
   esac
   notice_get NOTICE.txt.sig "$d/NOTICE.txt.sig" || : > "$d/NOTICE.txt.sig"
-  for k in "${pq[@]}"; do pq_key_ok "$k" || continue; notice_get NOTICE.txt.mldsa "$d/NOTICE.txt.mldsa" || rm -f "$d/NOTICE.txt.mldsa"; break; done
+  for k in "${pq[@]}"; do pq_key_ok "$k" || continue
+    notice_get NOTICE.txt.mldsa "$d/NOTICE.txt.mldsa"; rc=$?
+    # no answer is not "there is none": the check ends, tried again at the next run
+    [ $rc != 1 ] || { notice_publish; rm -rf "$d"; return 0; }
+    [ $rc = 0 ] || rm -f "$d/NOTICE.txt.mldsa"
+    break; done
   id=$(kv id "$d/NOTICE.txt"); fx=$(kv fixed_in "$d/NOTICE.txt")
   if sig_verify "$d/NOTICE.txt.sig" "$d/NOTICE.txt" "${keys[@]}" && pq_check notice "$d/NOTICE.txt" "${pq[@]}" &&
      [[ $id =~ ^[A-Za-z0-9._-]{1,40}$ ]] && [ "$(kv severity "$d/NOTICE.txt")" = security ] && [[ $fx =~ ^[0-9A-Za-z._-]{1,30}$ ]] && [ -n "$(kv text_en "$d/NOTICE.txt")" ]; then

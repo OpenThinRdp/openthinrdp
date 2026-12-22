@@ -70,7 +70,7 @@ for a in ('class', 'title', 'heading', 'text', 'small', 'info', 'note', 'user', 
           't-user', 't-password', 't-signin', 't-shutdown', 't-restart', 't-settings', 't-diag', 't-power',
           't-save', 't-close', 't-terminal', 't-net', 't-hide', 't-show', 'hosts', 'host', 'image',
           't-screens', 'screens', 't-main', 't-order', 't-auto', 'above',
-          'signin', 't-badge', 't-badgepin', 'badge-file', 't-other', 't-baduser', 't-hosterror',
+          'signin', 't-badge', 't-badgepin', 'badge-file', 'badge-wait', 't-other', 't-baduser', 't-hosterror',
           'open-power', 'kbd'):     # open-power: tests only, the power menu open (for a screenshot)
     ap.add_argument('--' + a, default='')
 ap.add_argument('--button', action='append', default=[])
@@ -1464,7 +1464,48 @@ def corner_button(kind, tip, cb):
 
 
 # --- sign-in screen --------------------------------------------------------------------------------------------
-def run_login():
+BADGE_FRESH = 10     # a badge read more than these seconds ago is nobody at the screen: thrown away
+
+def badge_take(path):
+    """The number of a badge shown now (lib/badge.py writes the file), taken once; '' when there is none."""
+    try:
+        with open(path) as f:
+            age = time.time() - os.fstat(f.fileno()).st_mtime
+            c = f.read().strip()
+        os.unlink(path)
+    except OSError:
+        return ''
+    # what lib/badge.py writes (the rule of the secret, signin-key.sh)
+    return c if -BADGE_FRESH < age < BADGE_FRESH and re.fullmatch(r'[0-9a-z]{4,64}', c) else ''
+
+def badge_watch(send, note, entry, button):
+    """badge: the badge signs in. badge-pin: the badge asks the PIN next; another badge takes its place, and without
+    Enter within --badge-wait seconds (30) it is forgotten. Returns the number waiting for its PIN ('' = none)."""
+    state = {'code': '', 'timer': 0}
+    wait = int(A.badge_wait) if A.badge_wait.isdigit() else 30
+    asked = note.get_text()
+    def forget():
+        state['code'], state['timer'] = '', 0
+        entry.set_text(''); entry.hide(); button.hide(); note.set_text(asked)
+        return False
+    def poll():
+        c = badge_take(A.badge_file)
+        if not c:
+            return True
+        if A.signin == 'badge':
+            send(c); return True      # still here: the sign-in was refused on the screen (send)
+        if state['timer']:
+            GLib.source_remove(state['timer'])
+        state['code'] = c
+        state['timer'] = GLib.timeout_add_seconds(wait, forget)
+        entry.set_text(''); note.set_text(txt('t_badgepin')); entry.show(); button.show(); entry.grab_focus()
+        return True
+    if A.badge_file:
+        GLib.timeout_add(250, poll)
+    return lambda: state['code']
+
+def login_card():
+    """The card: heading, computer, user, password; the note of the badge and the other way of signing in."""
     card.set_size_request(dp(min(400, SW - 40)), dp(-1))
     # the logo in the card only when the background picture is not shown above it: the same mark twice looks odd
     lg = picture(A.logo, 240, 90) if A.logo and not sp else None
@@ -1490,7 +1531,6 @@ def run_login():
     # writes the number into --badge-file). badge: the badge signs in; badge-pin: the badge, then the PIN in the field.
     # The user only on the desktop of the station (shown, fixed): on a personal desktop the badge says who
     badge = A.signin in ('badge', 'badge-pin')
-    badge_code = ''
     if badge: txt('t_badgepin')      # used later from a callback: a missing one is an argument error now
     if A.user_fixed or not badge: card.pack_start(eu, False, False, 0)
     badge_label = label(txt('t_badge'), 'note', chars=46) if badge else None
@@ -1530,36 +1570,20 @@ def run_login():
         leave(10, user + "|" + secret + "|")   # trailing | as the yad form: kiosk.sh strips it
 
     def sign_in(*_):
-        if badge and not badge_code:
+        code = badge_code()
+        if badge and not code:
             return
         if ep.get_text():
             # badge-pin: one secret, the badge and the PIN with a + between (signin-key.sh reads one line)
-            send(badge_code + '+' + ep.get_text() if badge else ep.get_text())
+            send(code + '+' + ep.get_text() if badge else ep.get_text())
         else:
             ep.grab_focus()
+    badge_code = badge_watch(send, badge_label, ep, bs) if badge else lambda: ''
     bs.connect('clicked', sign_in); ep.connect('activate', sign_in); eu.connect('activate', lambda *_: ep.grab_focus())
+    return eu, ep
 
-    def badge_poll():
-        """The number of a badge shown (lib/badge.py), taken once: badge signs in, badge-pin asks the PIN next."""
-        nonlocal badge_code
-        try:
-            with open(A.badge_file) as f:
-                c = f.read().strip()
-            os.unlink(A.badge_file)
-        except OSError:
-            return True
-        # what lib/badge.py writes (the rule of the secret, signin-key.sh)
-        if not re.fullmatch(r'[0-9a-z]{4,64}', c):
-            return True
-        if A.signin == 'badge':
-            send(c); return False
-        badge_code = c
-        badge_label.set_text(txt('t_badgepin'))
-        ep.show(); bs.show(); ep.grab_focus()
-        return False
-    if badge and A.badge_file:
-        GLib.timeout_add(250, badge_poll)
-
+def login_corners():
+    """The corners of the sign-in screen: clock, network and settings, the name of the device, power."""
     # top left: clock and date; top right: information and settings
     tl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.START, valign=Gtk.Align.START, margin=dp(26))
     clk = Gtk.Label(xalign=0); clk.get_style_context().add_class('clock')
@@ -1619,9 +1643,14 @@ def run_login():
     pw.connect('clicked', lambda *_: pop.popup())
     br = Gtk.Box(halign=Gtk.Align.END, valign=Gtk.Align.END, margin=dp(22)); br.pack_start(pw, False, False, 0); ov.add_overlay(br)
 
+    return pop
+
+def run_login():
+    eu, ep = login_card()
+    pop = login_corners()
     win.show_all()
     # the PIN or the password when the user is there (or fixed); a badge needs no focus: its reader is the device's own
-    if not badge: (ep if A.user or A.user_fixed else eu).grab_focus()
+    if A.signin not in ('badge', 'badge-pin'): (ep if A.user or A.user_fixed else eu).grab_focus()
     eu.select_region(0, 0)
     if A.open_power: GLib.timeout_add(300, lambda: pop.popup() and False)
     Gtk.main()

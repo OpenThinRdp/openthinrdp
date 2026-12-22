@@ -258,7 +258,7 @@ ok "diagnostics: one file with summary, events, journal and settings; passwords,
 ok "diagnostics: a token in a web address of the events is removed too, the rest of the line stays" 'grep -q "kiosk page: opening https://dash.example.test/?token=(removed)&x=1" /tmp/db/events.log && ! grep -rq eventtoken77 /tmp/db'
 $OTR/diag-bundle.sh watchdog >/dev/null; $OTR/diag-bundle.sh watchdog >/dev/null
 ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(ls $OTR_LIB/diag/*-watchdog.tar.gz | wc -l) -eq 1 ] && grep -q "diagnostics collected (watchdog)" $OTR_EVENTS'
-ok "diagnostics: asked by the manager (diag\<hostname>.request), sent to diag\ of the folder; automatic after a watchdog and at a power off in a session" 'grep -q "MNT/diag/\$H.request\" -nt \"\$OTR_LIB/diag-request-done\"" $OTR/lib/report-send.sh &&
-  grep -q "cp \"\$f\" \"\$MNT/diag/\"" $OTR/lib/report-send.sh && grep -q "diag-bundle.sh\" watchdog" $OTR/lib/common.sh && grep -q "diag-bundle.sh\" power-off" $OTR/keep-session-log.sh &&
+# (the request and the sending: update-cut-tests.sh runs report_send)
+ok "diagnostics: automatic after a watchdog and at a power off in a session, the kiosk may ask for one" 'grep -q "diag-bundle.sh\" watchdog" $OTR/lib/common.sh && grep -q "diag-bundle.sh\" power-off" $OTR/keep-session-log.sh &&
   grep -q "/opt/openthinrdp/diag-bundle.sh" /etc/sudoers.d/openthinrdp'
 cp -a /tmp/conf.keep3 $OTR_CONF; rm -f /tmp/conf.keep3; rm -f $OTR_PIN $OTR_PIN_SITE; rm -rf $OTR_LIB/diag /tmp/db

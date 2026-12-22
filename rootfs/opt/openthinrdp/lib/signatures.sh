@@ -100,4 +100,4 @@ pq_check(){ local ch=$1 f=$2 k n=0 m; shift 2; PQWHY=""
   [ -f "$OTR_LIB/pq-required.$ch" ] && { PQWHY="no post-quantum signature (.mldsa), and this device has had good ones"; return 1; }
   return 0; }
 # the channels whose post-quantum signature is required now (for the status file)
-pq_required(){ local c r=""; for c in github share config notice; do [ -f "$OTR_LIB/pq-required.$c" ] && r="$r $c"; done; echo "${r# }"; }
+pq_required(){ local c r=""; for c in github share available config notice; do [ -f "$OTR_LIB/pq-required.$c" ] && r="$r $c"; done; echo "${r# }"; }

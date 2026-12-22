@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build and sign an update package for the thin clients, and publish it in the management folder.
-#   make-update.sh -v <version> [-S] [-m <manager folder>] [-k <gpg key id>] [-q <ML-DSA key PEM>] [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>]
+#   make-update.sh -v <version> [-m <manager folder>] [-k <gpg key id>] [-q <ML-DSA key PEM>] [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>]
 #     -m  optional: the manager as released (build-release.ps1 of its own repository), in a zip of this version with
 #         MANIFEST.txt signed with -k, for the managers up to 0.2.27, which update themselves from the release of the
 #         devices. Since 1.0.0 the manager has releases of its own (publish-manager.sh of its repository)
@@ -8,8 +8,6 @@
 #         the code signing certificate (the project one: docs/code-signing.md of the manager). Windows and the EDRs
 #         then see who made them, and an administrator allows them once by signer. Needs osslsigncode
 #     -v  version, must grow (e.g. 0.1.1): devices never install an older one
-#     -S  a security update: LATEST.txt says security=yes (under the signature), and a device without a management
-#         folder installs it by itself even when it is a major update, with no question on its screen
 #     -k  OpenPGP key that signs, in the gpg of this machine: the project key for a release (its public half is
 #         rootfs/opt/openthinrdp/keys/openthinrdp-release.asc), or your own key for your own packages (its public
 #         half is update-key.asc in the site folder of your image).
@@ -35,12 +33,14 @@
 #   make-update.sh -v 0.1.1 -k <project key> -q <project ML-DSA key> -f      (or without -k, then -Sign in the manager)
 #   gh release create v0.1.1 out/update-0.1.1/* --title "OpenThinRDP 0.1.1" --notes "..."
 # With -o the index also goes to <folder>/updates/versions/<version>.txt (devices set to that version: UPDATE_TO).
+# The file SECURITY_SINCE next to this script names the last version that had security fixes (at most the one built);
+# LATEST.txt carries it (security_since=). Set it to the version being built when that one has security fixes.
 # Needs: bash, tar, gzip, sha256sum, python3 (the zip), gpg (Linux, WSL, or Git Bash with Gpg4win).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
-V=""; SEC=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; FRDPA=(); X11T=(); MDIR=""; ACERT=""; PQK=""
-while getopts "v:m:k:q:a:fd:s:o:S" o; do
-  case $o in v) V=$OPTARG ;; S) SEC=1 ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; *) exit 2 ;; esac
+V=""; KEY=""; DEBS=""; SITE=""; DEST=""; FRDP=""; FRDPA=(); X11T=(); MDIR=""; ACERT=""; PQK=""
+while getopts "v:m:k:q:a:fd:s:o:" o; do
+  case $o in v) V=$OPTARG ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; *) exit 2 ;; esac
 done
 # the post-quantum key: only with -k (without -k the manager signs both), and readable before anything is built
 PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
@@ -81,6 +81,11 @@ for a in amd64 arm64; do
   X11T+=("$a:$d")
 done
 [[ $V =~ ^[0-9A-Za-z._-]+$ ]] || { echo "version missing or not valid (-v)"; exit 2; }
+# the last version with security fixes (SECURITY_SINCE): a release is never built without it
+[ -f "$HERE/SECURITY_SINCE" ] || { echo "the file SECURITY_SINCE is missing in $HERE: the last version that had security fixes"; exit 2; }
+SS=$(grep -v '^#' "$HERE/SECURITY_SINCE" | tr -d ' \r\n' || true)
+[[ $SS =~ ^[0-9]+(\.[0-9]+)+([~+-][0-9A-Za-z.]+)?$ ]] || { echo "SECURITY_SINCE: not a version: $SS"; exit 2; }
+[ "$(printf '%s\n%s\n' "$SS" "$V" | sort -V | tail -n 1)" = "$V" ] || { echo "SECURITY_SINCE: $SS is newer than the version being built ($V)"; exit 2; }
 if [ -n "$MDIR" ]; then
   [ -f "$MDIR/OpenThinRDP-Manager.core" ] || { echo "the manager as released is missing in $MDIR (-m <folder of build-release.ps1>)"; exit 2; }
   [ "$(tr -d '\r\n' < "$MDIR/VERSION")" = "$V" ] || { echo "the manager in $MDIR is not version $V"; exit 2; }
@@ -109,7 +114,7 @@ cp -a "$ROOT/rootfs" "$STAGE/rootfs"
 mkdir -p "$STAGE/rootfs/opt/openthinrdp/lang"; cp "$ROOT"/translations/*.txt "$STAGE/rootfs/opt/openthinrdp/lang/"
 cp "$HERE/install.sh" "$STAGE/"; echo "$V" > "$STAGE/VERSION"
 # the changes: devices before 0.5.0 without a management folder read them out of the package for the question they ask
-# before a major update (0.5.0 and later ask nothing)
+# before a major update (0.5.0 and later ask nothing and install it by themselves)
 cp "$ROOT/CHANGELOG.md" "$STAGE/"
 cp "$ROOT/image/lb/packages.list" "$STAGE/packages.list"
 # the project's pictures: install.sh puts them only where a device still shows an older project picture
@@ -176,14 +181,14 @@ fi
 printf 'version=%s\nfile=%s\nsha256=%s\n' "$V" "$F" "$H" > "$OUT/LATEST.txt"
 [ -z "$MDIR" ] || printf 'manager=%s\nmanager_sha256=%s\n' "$MZ" "$MH" >> "$OUT/LATEST.txt"
 # The newest major update (a change to how a session connects or runs), from the file MAJOR of the repository: a
-# managed device crosses it only once the manager released it (UPDATE_MAJOR), one without a management folder only
-# with a yes on its screen. Under the signature, so it cannot be taken away.
+# managed device crosses it only once the manager released it (UPDATE_MAJOR), one without a management folder installs
+# it by itself. Under the signature, so it cannot be taken away.
 MJ=$(grep -v '^#' "$ROOT/MAJOR" 2>/dev/null | tr -d ' \r\n' || true)
 if [ -n "$MJ" ]; then
   [[ $MJ =~ ^[0-9A-Za-z._-]+$ ]] || { echo "MAJOR: not a version: $MJ"; exit 2; }
   echo "major=$MJ" >> "$OUT/LATEST.txt"
 fi
-[ -z "$SEC" ] || echo "security=yes" >> "$OUT/LATEST.txt"
+echo "security_since=$SS" >> "$OUT/LATEST.txt"
 if [ -z "$KEY" ]; then
   echo "package ready in $OUT, NOT signed yet: OpenThinRDP-Manager.exe -Sign <this folder>\\LATEST.txt (key in the vault)"
   exit 0
@@ -215,8 +220,10 @@ putf(){ cp "$1" "$2.new" && mv -f "$2.new" "$2"; }
 pqput(){ if [ -f "$OUT/LATEST.txt.mldsa" ]; then putf "$OUT/LATEST.txt.mldsa" "$1"; else rm -f "$1"; fi; }
 putf "$OUT/LATEST.txt" "$DEST/updates/versions/$V.txt"; pqput "$DEST/updates/versions/$V.txt.mldsa"; putf "$OUT/LATEST.txt.sig" "$DEST/updates/versions/$V.txt.sig"
 putf "$OUT/LATEST.txt" "$DEST/updates/LATEST.txt"; pqput "$DEST/updates/LATEST.txt.mldsa"; putf "$OUT/LATEST.txt.sig" "$DEST/updates/LATEST.txt.sig"
-# keep the last 3 packages, and every package a device is set to (UPDATE_TO in config\)
-KEEP=$(sed -n 's/^UPDATE_TO=\([0-9A-Za-z._-]*\).*/openthinrdp-update-\1.tar.gz/p' "$DEST"/config/*.conf 2>/dev/null | tr -d '\r' | sort -u)
+# keep the last 3 packages, and every package a device is set to: UPDATE_TO in any .conf of config\ (the groups' too),
+# read as the devices read them (central-apply.sh: BOM, CRLF, spaces around the line and the "=")
+KEEP=$(find "$DEST/config" -type f -iname '*.conf' 2>/dev/null | while IFS= read -r c; do sed '1s/^\xEF\xBB\xBF//' "$c"; echo; done |
+  tr -d '\r' | sed -nE 's/^[[:space:]]*UPDATE_TO[[:space:]]*=[[:space:]]*([0-9A-Za-z._-]+)[[:space:]]*$/openthinrdp-update-\1.tar.gz/p' | sort -u || true)
 ls -t "$DEST"/updates/openthinrdp-update-*.tar.gz | tail -n +4 | while read -r p; do
   grep -qxF "${p##*/}" <<< "$KEEP" || rm -f "$p"; done
 echo "PUBLISHED $V in $DEST/updates"
