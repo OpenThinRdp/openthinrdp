@@ -21,7 +21,7 @@ rm -f $BD/tap; badge_ui --signin=badge-pin --badge-wait=2; echo 11111111 > $BD/t
 xdotool type --delay 30 9999; xdotool key Return; sleep 1; badge_end
 ok "sign-in screen: badge-pin: a badge whose PIN does not come is forgotten; a PIN alone sends nothing" '[ $alive = 1 ] && [ ! -s $BD/out ] || { cat $BD/out $BD/err; false; }'
 
-# the buttons of the screens, pressed by their label or tooltip inside the program itself (no coordinates): a driver
+# the buttons of the screens, pressed by their label, tooltip or style inside the program itself (no coordinates): a driver
 # that runs ui.py and, one press a second, "row N" selects a row of the list, anything else presses that button
 cat > $BD/press.py <<'PY'
 import runpy, sys
@@ -37,7 +37,7 @@ def press():
     for w in (x for top in Gtk.Window.list_toplevels() for x in walk(top)):
         if step.startswith('row ') and isinstance(w, Gtk.ListBox):
             w.select_row(w.get_row_at_index(int(step[4:]))); break
-        if isinstance(w, Gtk.Button) and step in (w.get_label(), w.get_tooltip_text()):
+        if isinstance(w, Gtk.Button) and (step in (w.get_label(), w.get_tooltip_text()) or w.get_style_context().has_class(step)):
             w.clicked(); break
     else:
         print('no button ' + step, file=sys.stderr)
@@ -45,7 +45,7 @@ def press():
 GLib.timeout_add(1000, press)
 runpy.run_path(sys.argv[0], run_name='__main__')
 PY
-cr=; for b in D S Screens Web cable; do
+cr=; for b in D S Screens Web netpill; do
   timeout 10 python3 $BD/press.py $OTR "$b" login $BLOGIN --t-screens=Screens --web=Web --t-net='cable|cable|cable|cable' >/dev/null 2>$BD/err; cr="$cr $?"; done
 ok "sign-in screen: the corner buttons end it each with its code: diagnostics 4, settings 3, screens 9, web 7, network 8" '[ "$cr" = " 4 3 9 7 8" ] || { echo "$cr"; cat $BD/err; false; }'
 printf '#!/bin/bash\nshift; shift; echo "$*" >> %s/bt.calls\ncase "$1" in scan) printf "AA:BB\\tHeadset\\t1\\nCC:DD\\tMouse\\t0\\n" ;; pair) read -r p; echo "pin $p" >> %s/bt.calls ;; *) echo "not now"; exit 1 ;; esac\n' $BD $BD > $BD/sudo; chmod 755 $BD/sudo
