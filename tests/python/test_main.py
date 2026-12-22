@@ -1,5 +1,7 @@
-"""The whole kiosk as systemd starts it, on an X server without a card: up to the sign-in screen, and replaced after an update."""
+"""The whole kiosk as systemd starts it (no DISPLAY: X is its own work), on an X server without a card: up to the sign-in
+screen, and replaced after an update."""
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -28,6 +30,8 @@ class Whole(unittest.TestCase):
         XORG.write_text(STAND_IN)
         XORG.chmod(0o755)
         paths.KIOSK_RUN.mkdir(parents=True, exist_ok=True)
+        for folder in (self.home, paths.KIOSK_RUN):
+            shutil.chown(folder, paths.KIOSK_USER)
         for file in (paths.NEW_KIOSK, paths.KIOSK_RUN / "kiosk.bootready"):
             file.unlink(missing_ok=True)
         paths.CONF.parent.mkdir(parents=True, exist_ok=True)
@@ -45,10 +49,11 @@ class Whole(unittest.TestCase):
 
     def test_from_x_to_the_sign_in_screen_and_replaced_after_an_update(self) -> None:
         paths.EVENTS.touch()
+        shutil.chown(paths.EVENTS, paths.KIOSK_USER)
         self.start = len(paths.EVENTS.read_text())
         with (self.home / "said").open("wb") as out:
-            kiosk = subprocess.Popen([str(paths.HOME / "run"), "kiosk.main"], stdout=out, stderr=out, start_new_session=True,
-                                     env={**os.environ, "HOME": str(self.home), "XDG_RUNTIME_DIR": str(self.home)})
+            kiosk = subprocess.Popen([str(paths.HOME / "run"), "kiosk.main"], stdout=out, stderr=out, start_new_session=True, user=paths.KIOSK_USER,
+                                     env={"PATH": os.environ["PATH"], "HOME": str(self.home), "XDG_RUNTIME_DIR": str(self.home)})
         self.addCleanup(lambda: subprocess.run(["pkill", "-s", str(kiosk.pid)], check=False))
         wrong = lambda: (self.home / "said").read_text() + paths.EVENTS.read_text()[self.start:]    # noqa: E731
         self.assertTrue(self.said("kiosk started"), wrong())
