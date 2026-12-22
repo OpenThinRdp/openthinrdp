@@ -24,7 +24,8 @@ mkrel(){ local v=$1 k=$2 d=$3 s; release "$v" "$k" "$d"; s=$(mktemp -d)
 # --- A: a device before 0.4.3 without a management folder takes the step through 0.4.4 itself
 # the real block of install.sh, run from a package that holds the libraries and update-bridge.sh
 BLK=$(sed -n '/^FROM_MIN=0.4.3$/,/^for f in rootfs/p' /src/management/publish/install.sh | sed '$d')
-PK=$NT/pkg; mkdir -p $PK/rootfs/opt/openthinrdp; cp -a $OTR/lib $OTR/update-bridge.sh $PK/rootfs/opt/openthinrdp/; echo 0.5.0 > $PK/VERSION
+PK=$NT/pkg; mkdir -p $PK/rootfs/opt/openthinrdp; mkdir -p $PK/rootfs/etc/systemd/system; cp /src/rootfs/etc/systemd/system/openthinrdp-update-resume.service $PK/rootfs/etc/systemd/system/
+cp -a $OTR/lib $OTR/update-bridge.sh $OTR/update-resume.sh $PK/rootfs/opt/openthinrdp/; echo 0.5.0 > $PK/VERSION
 bridge(){ ( cd $PK; log(){ echo "$*"; }; eval "$BLK"; echo FELLTHROUGH ) 2>&1; }
 export OTR_UPDATE_TAG_URL=file:///tmp/otr-tags/v%s
 mkrel 0.4.4 p@example.invalid /tmp/otr-tags/v0.4.4
@@ -168,7 +169,7 @@ ok "the line for a live stick says the two versions and the Assistant, in every 
   [[ $t == *"OpenThinRDP Assistant"* ]] || exit 1; done )'
 
 # put back
-echo "$NV" > $OTR/VERSION; nclean; rm -f $NU/notice-checked $NU/bad-notice
+echo "$NV" > $OTR/VERSION; nclean; rm -f $NU/notice-checked $NU/bad-notice $NU/bridge-fails
 cp -p $NT/real-mldsa.keep $OTR/keys/openthinrdp-release-mldsa.pem
 [ -f $NT/cc.keep ] && mv $NT/cc.keep $OTR_LIB/central-common.conf
 if [ -f $NT/sdrun.keep ]; then cp -p $NT/sdrun.keep /usr/local/bin/systemd-run; else rm -f /usr/local/bin/systemd-run; fi

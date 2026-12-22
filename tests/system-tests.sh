@@ -202,7 +202,7 @@ o=$(asK $OTR/save-config.sh $(kf "BROKER=pin.example.test\nSETTINGS_PIN=1234\n")
 ok "kiosk with a PIN and central settings: a key of the folder changed and kept for the manager, said; its key in the status" '[ "$(cfg BROKER)" = pin.example.test ] &&
   grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf && [ "$(stat -c %a $OTR_LIB/local-pending.conf)" = 600 ] &&
   grep -qF "NOTE: $(printf "$(otr_lang_load $OTR/lang/en.txt; echo "$L_PENDING_FOR_MANAGER")" BROKER)" <<< "$o" &&
-  grep -q "settings changed with the PIN over the management folder, kept for the file of this device in the folder: BROKER" $OTR_EVENTS && grep -q "^  echo \"LOCAL_PENDING=" $OTR/lib/report-status.sh'
+  grep -q "settings changed with the PIN over the management folder, kept for the file of this device in the folder: BROKER" $OTR_EVENTS && grep -q "^ *line \"LOCAL_PENDING=" $OTR/lib/report-status.sh'
 # the same with a saved value no longer valid (--heal: save-config.sh runs again with the default in its place)
 printf 'SHUTDOWN_SECS=abc\n' >> $OTR_CONF; o=$(asK $OTR/save-config.sh $(kf "TITLE=Mine\nSETTINGS_PIN=1234\n") --heal)
 ok "kiosk with a PIN and central settings, a saved value healed: the key of the folder changed is still kept for the manager" '[ "$(cfg TITLE)" = Mine ] &&
@@ -247,7 +247,6 @@ ok "remember.sh: a password with a tab at each end comes back as typed (the spli
   $OTR/remember.sh forget; cp /tmp/conf.rm $OTR_CONF; rm -f /tmp/conf.rm; exit $r )'
 ok "sudoers: the scripts of the kiosk with their arguments checked (usb-hold VID:PID, need.sh only chromium, bt.sh a MAC)" '! printf x | asK $OTR/usb-hold.sh hold "1234:abcd;id" 2>/dev/null &&
   grep -qF "/opt/openthinrdp/need.sh chromium," /src/rootfs/etc/sudoers.d/openthinrdp && grep -q "macok \"\$m\" || exit 2" $OTR/bt.sh'
-unset -f asK kf
 # --- settings.schema, the one description of the settings (save-config.sh and the manager read it)
 SCH=$OTR/settings.schema
 ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi keys (never stored as settings), and nothing else" '[ "$(awk "/^[A-Z]/{print \$1}" $SCH | sort)" = "$( { cfg_keys; printf "WIFI_PSK\nWIFI_PSK_2\nWIFI_PSK_3\nWIFI_PSK_4\n"; } | sort)" ]'
@@ -396,4 +395,4 @@ ok "remember.sh: a password with a newline inside comes back whole; the file mad
 # save-config.sh for the kiosk: a link is not followed
 t_cfg_link(){ f=$(kf "TITLE=x\n"); ln -sf $f /tmp/kf.lnk; chown -h kiosk: /tmp/kf.lnk; o=$(asK $OTR/save-config.sh /tmp/kf.lnk --print); r=$?; rm -f /tmp/kf.lnk $f; [ $r != 0 ] && [ -z "$(grep -c TITLE <<< "$o" | grep -v '^0$')" ]; }
 ok "save-config.sh for the kiosk: a link to a file is refused, never followed" 't_cfg_link'
-rm -rf $KFD
+rm -rf $KFD; unset -f asK kf

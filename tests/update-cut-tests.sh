@@ -12,6 +12,7 @@ CP=/tmp/cutpkg; CB=/tmp/cutbin; mkdir -p $CB
 cat > $CB/mv <<'S'
 #!/bin/bash
 [[ -n ${CUT_MV-} && ${@: -1} == $CUT_MV ]] && { kill -9 $PPID; exit 1; }
+[[ -n ${FAIL_MV-} && ${@: -1} == $FAIL_MV ]] && exit 1
 exec /bin/mv "$@"
 S
 cat > $CB/systemctl <<'S'
@@ -49,6 +50,10 @@ for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of th
 done
 cut_pkg; cut_run; r=$?
 ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
+cut_pkg; cut_run FAIL_MV=/opt/cutprobe/f3; r=$?
+ok "update: a file that cannot be copied ends install.sh with an error, said, and the version stays the old one" '[ $r = 1 ] && whole && [ "$(cat $OTR/VERSION)" = 0.4.7 ] && grep -q "ERROR: copy_tree failed" /tmp/uc.out || { cat /tmp/uc.out; false; }'
+cut_pkg; cut_run "CUT_MV=*/openthinrdp/VERSION"
+ok "update: the version is written after every other file of the package" 'allnew && [ "$(cat $OTR/VERSION)" = 0.4.7 ]'
 cut_pkg; mkdir -p $CP/debs; debmk otr-cutdeb 1.0 all $CP/debs/otr-cutdeb_1.0_all.deb; : > /tmp/uc.apt-fail; cut_run; r=$?
 ok "update that fails before any file is replaced: nothing to finish at the next start" '[ $r = 1 ] && [ ! -e $UC/unfinished ] && grep -q "^old 1" /opt/cutprobe/f1'
 cut_pkg; cut_run CUT_MV=/opt/cutprobe/f3; echo 5 > $UC/unfinished.tries; resume
@@ -166,4 +171,4 @@ ok "make-update: the project key without -q (no post-quantum signature) builds n
 
 cp /tmp/uc.ver $OTR/VERSION; cp /tmp/uc.conf $OTR_CONF; cp -a /tmp/uc.keys/. $OTR/keys/
 cp /tmp/uc.fw $OTR/firmware.sh; cp /tmp/uc.wl $OTR/wl-build.sh; mv /tmp/uc.central $OTR_LIB/central-common.conf 2>/dev/null
-uc_clean; rm -rf /tmp/cutpkg /tmp/cutbin /opt/cutprobe /tmp/mu2 /tmp/mu2-share /tmp/uc.*; if [ -n "$OLDGPG" ]; then export GNUPGHOME=$OLDGPG; else unset GNUPGHOME; fi; cfg_load
+uc_clean; rm -rf /tmp/cutpkg /tmp/cutbin /opt/cutprobe /tmp/mu2 /tmp/mu2-share /tmp/uc.*; if [ -n "$OLDGPG" ]; then export GNUPGHOME=$OLDGPG; else unset GNUPGHOME; fi; cfg_unload

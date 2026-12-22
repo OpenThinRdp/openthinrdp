@@ -310,7 +310,7 @@ for x in ("WIFI + [\"known\"]", "WIFI + [\"forget\"]", "\"away\": True", "t(\"kn
     assert x.replace("\"", chr(39)) in s, x
 PY'
 for l in en de fr it nl; do ok "language $l: the texts of the saved Wi-Fi networks" '( otr_lang_load $OTR/lang/'$l'.txt; for v in L_WP_ADDED L_WP_FORGET L_WP_FORGOTTEN L_WP_AWAY L_WP_KNOWN_MAIN L_WP_KNOWN_EXTRA L_WP_KNOWN_PERSONAL; do [ -n "${!v}" ] || exit 1; done )'; done
-ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'grep -q "echo \"WIFI_NETWORKS=" $OTR/lib/report-status.sh && grep -q "p \$e wifi_networks" $OTR/stats.sh'
+ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'grep -q "line \"WIFI_NETWORKS=" $OTR/lib/report-status.sh && grep -q "p \$e wifi_networks" $OTR/stats.sh'
 rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 # --- a secret the TPM does not give back at one start is kept and tried again
 # a fake TPM that seals, then never gives back (the decrypt calls counted); sleep made instant

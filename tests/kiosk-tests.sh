@@ -145,7 +145,7 @@ ok "keyboard: the sign-in screen sets it again when it changes, or when setting 
 # kbd_set of the kiosk with an X that has the layout set (or keeps us), and the status it gives.
 # KBSET only when setxkbmap took it: a layout that failed is tried again at the next sign-in screen
 XL=us; setxkbmap(){ [ "$1" = -query ] && { printf 'rules:      evdev\nmodel:      pc105\nlayout:     %s\n' "$XL"; return; }; [ -n "${SXFAIL-}" ] && return 1; XL=$1; }
-KXL=$(grep -A1 '^ *echo "KEYBOARD=\$(otr_keyboard)"$' $OTR/lib/report-status.sh)
+KXL=$(grep -A1 '^ *line "KEYBOARD=\$(otr_keyboard)"$' $OTR/lib/report-status.sh)
 cp $OTR_CONF /tmp/conf.kx
 ok "keyboard: the kiosk writes the layout X really has after setting it, the status sends the one set and that one" '( kload; printf "LANGUAGE=it\n" > $OTR_CONF && KBSET="" && kbd_set &&
   [ "$KBSET" = it ] && [ "$(cat $OTR_KRUN/kiosk.kbd)" = it ] && chown kiosk $OTR_KRUN/kiosk.kbd && [ "$(eval "$KXL")" = "$(printf "KEYBOARD=it\nKEYBOARD_X=it")" ] && XL=us &&
