@@ -8,6 +8,8 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## Unreleased
 
+- **New installations: the installer is our own** and asks only what it needs. It erases only a disk that is surely
+  inside the PC and asks which one when there are more. Devices already installed do not change.
 - **Security: a badge signs in only while the sign-in screen that asks for it is up.** A badge read before, during
   a session with the Windows password or while another screen was shown, stayed on the device and opened its
   person's desktop when the screen came back. With a badge and a PIN, another badge takes the place of the one

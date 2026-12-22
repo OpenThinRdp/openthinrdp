@@ -28,7 +28,7 @@ Not working? *Diagnostics* (the ℹ button on the sign-in screen) shows what the
 ## 2. Install it (3 minutes)
 
 Restart from the stick and choose **Install**: it shows the disk it will erase and asks before writing. It
-installs on the first internal disk, never on a USB disk. For many devices, *Unattended install* skips the question.
+installs on the internal disk (it asks which one when there are more), never on a USB disk. For many devices, *Unattended install* skips the question.
 
 ## 3. The Windows side (once)
 

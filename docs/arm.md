@@ -54,30 +54,27 @@ The build options of `build.conf` apply as for the ISO (`LOCALE`, `TIMEZONE`, `K
 
 `image/build-rpi.sh` runs `image/rpi/inside.sh` in a privileged `debian:trixie` (amd64) container:
 
-1. **mmdebstrap** installs Debian 13 arm64 into a folder: `--variant=important` (what debootstrap, and so
-   live-build, installs) plus the packages of `image/lb/packages.list` as they read on arm64, no recommended
-   packages, the same dpkg filter as the ISO (no documentation or translations). Only the maintainer scripts of
-   the packages run emulated; downloads, unpacking and compression run at full speed.
-2. `image/rpi/customize.sh` (a customize hook of mmdebstrap) adds OpenThinRDP exactly as the ISO build does
-   (rootfs, site folder, branding, boot splash, FreeRDP), runs **the same chroot hook** as the ISO
-   (`image/lb/hook.chroot`: accounts, services, language, security updates, boot splash, initramfs), then what an
-   SD card needs instead of an installer: partitions by label, the boot command line, the first-boot growth of
-   the root partition, and nothing a device must have of its own (SSH host keys, machine id).
+1. **mmdebstrap** installs Debian 13 arm64 into a folder with the packages of `image/base.list` and
+   `image/packages.list` as they read on arm64, no recommended packages, the same dpkg filter as the ISO (no
+   documentation or translations): `otr_rootfs` of `image/common.sh`, the very steps of the ISO. Only the maintainer
+   scripts of the packages run emulated; downloads, unpacking and compression run at full speed.
+2. `image/customize.sh` adds OpenThinRDP (rootfs, site folder, branding, boot splash, FreeRDP) and runs
+   `image/chroot.sh` (accounts, services, language, security updates, boot splash, initramfs), and for a Raspberry Pi
+   `image/rpi/customize.sh`: partitions by label, the boot command line, the first-boot growth of the root partition.
 3. The two partitions are made **from the folder**, without loop devices or mounts: `mkfs.vfat` + `mcopy` for the
    firmware partition, `mke2fs -d` for the root file system, written into an MBR disk image with `sfdisk` and
    `dd`, then `xz`.
 
-Why this and not vmdb2 or debos: one shell script in the style of the ISO build, reusing its hook and its package
-list; mmdebstrap is the tool Debian's own Raspberry Pi images
+Why this and not vmdb2 or debos: one shell script, the steps and the package
+list of the ISO; mmdebstrap is the tool Debian's own Raspberry Pi images
 ([image-specs](https://salsa.debian.org/raspi-team/image-specs)) use under vmdb2, without vmdb2's YAML and its loop
 devices and mounts (which need care inside containers); debos needs KVM (fakemachine) or its own workarounds in a
 container. Everything here is in Debian 13 (`mmdebstrap`, `dosfstools`, `mtools`, `e2fsprogs`, `fdisk`).
 
 ### The package list
 
-`image/lb/packages.list` is one list for both architectures: packages of one architecture only are between
-`#if ARCHITECTURES <arch>` and `#endif` (live-build's own syntax, so the ISO build reads it unchanged: the amd64 list
-is exactly what it was). PC-only: GRUB, shim, the Intel video driver and `vainfo`, the Intel/AMD graphics and sound
+`image/packages.list` is one list for both architectures: packages of one architecture only are between
+`#if ARCHITECTURES <arch>` and `#endif` (beside it, `image/base.list` holds what only a new image needs said). PC-only: GRUB, shim, the Intel video driver and `vainfo`, the Intel/AMD graphics and sound
 firmware, Intel Wi-Fi firmware. Raspberry Pi only: `linux-image-arm64`, `raspi-firmware`, `firmware-brcm80211` (the
 board's Wi-Fi), `fdisk`. Everything else (X, the kiosk, PipeWire, smart cards, network, VPN, TPM libraries, Realtek
 USB network firmware) is the same; Chromium is in Debian for arm64 too.

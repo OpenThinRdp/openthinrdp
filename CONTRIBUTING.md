@@ -48,7 +48,7 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 | Folder | Content |
 |---|---|
 | `rootfs/` | everything installed on the thin client (`/opt/openthinrdp`, udev rules, systemd units) |
-| `image/` | the ISO build (live-build in a container), the FreeRDP build and the example site folder |
+| `image/` | the ISO build (mmdebstrap in a container), the FreeRDP build and the example site folder |
 | `management/publish/` | building and signing update packages |
 | `tests/` | tests that run in a Debian container |
 | `docs/` | the documentation, also published as the [website](https://openthinrdp.com/) |
