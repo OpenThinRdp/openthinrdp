@@ -9,8 +9,8 @@ scenario(){
   preseed_write "$ROOT/image/lb/preseed.cfg.in" "$S/preseed.cfg"
   xorriso -osirrox on -indev "$ISO" -extract /boot/grub/install_start.cfg "$S/menu.cfg" 2>/dev/null || notrun "no installer menu in the ISO"
   chmod u+w "$S/menu.cfg"
-  sed -i "s|auto=true priority=critical preseed/file=/cdrom/install/preseed.cfg[^-]*\(keymap=[a-z-]*\)|$(preseed_append)|" "$S/menu.cfg"
-  check "the menu asks the questions" grep -qv 'auto=true' "$S/menu.cfg"
+  sed -i "s|auto=true priority=critical preseed/file=.* keymap=[a-z-]*|$(preseed_append)|" "$S/menu.cfg"
+  check "the menu asks the questions" eval '! grep -q "auto=true" "$S/menu.cfg"'
   xorriso -indev "$ISO" -outdev "$iso" -boot_image any replay -update "$S/preseed.cfg" /install/preseed.cfg \
     -update "$S/menu.cfg" /boot/grub/install_start.cfg >/dev/null 2>&1 || notrun "the ISO could not be rewritten"
   qemu-img create -q -f qcow2 "$S/disk.qcow2" 16G
@@ -25,22 +25,35 @@ scenario(){
   healthy bios
   vm_off
 }
-# answer_installer: Enter keeps the answer the installer proposes; where it proposes "No" (write the changes to the
-# disk) "Yes" is chosen. Ends when the installer restarts.
+# answer_installer: each question, once it is seen twice in a row: Enter keeps what the installer proposes; where it
+# proposes "No" (write the changes to the disk) "Yes" is chosen; a name or a password it wants is typed. Ends when the
+# installer restarts.
 answer_installer(){
-  local end=$((SECONDS + 1500)) t last="" same=0
+  local end=$((SECONDS + 1500)) t q last=""
   while vm_running; do
     [ $SECONDS -lt $end ] || fail "the installer did not finish: $(vm_text | grep . | tail -5 | paste -sd ' ')"
     t=$(vm_text | tr -s ' \n' ' ')
-    if [ "$t" = "$last" ]; then same=$((same + 1)); else same=0; last=$t; fi
-    # a question stands still; a progress screen moves or has no button
-    if [ $same -ge 2 ]; then
-      case $t in
-        *"Write the changes to disks?"*|*"Write the changes to the disks?"*) say "write the changes: yes"; vm_key tab; vm_key ret; same=0 ;;
-        *Continue*|*"<Yes>"*|*"<No>"*|*"Select your"*|*"Partitioning method"*|*"Select disk"*|*"Partitioning scheme"*|*"Finish partitioning"*)
-          say "question: ${t:0:100}"; vm_key ret; same=0 ;;
+    case $t in
+      *"Write the changes to"*) q=write ;;
+      *"Root password"*) q=root ;;
+      *"Re-enter password"*) q=again ;;
+      *"Full name for"*) q=fullname ;;
+      *"Username for your"*) q=username ;;
+      *"password for the new user"*) q=password ;;
+      *"Select your"*|*"Select a language"*|*"Keymap to use"*|*"Partitioning method"*|*"Select disk"*|*"Partitioning scheme"*|*"Finish partitioning"*|*"<Continue>"*) q=default ;;
+      *) q="" ;;
+    esac
+    if [ -n "$q" ] && [ "$q" = "$last" ]; then
+      say "question: $q"
+      case $q in
+        write) vm_key tab; vm_key ret ;;
+        fullname|username) vm_type suite; vm_key ret ;;
+        password|again) vm_type 'Prova-0300!'; vm_key ret ;;
+        *) vm_key ret ;;
       esac
+      q=""
     fi
+    last=$q
     waitfor 2 vm_stopped || true
   done
 }

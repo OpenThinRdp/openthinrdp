@@ -67,6 +67,18 @@ def write(path, run, args):
     sys.exit(0 if green else 1)
 
 
+def wanted(folder, versions):
+    """The scenarios of a run: one per file, one per old version for the files marked "# from-old"."""
+    names = []
+    for f in sorted(os.listdir(folder)):
+        if not f.endswith('.sh'):
+            continue
+        with open(os.path.join(folder, f), encoding='utf-8') as s:
+            old = any(line.startswith('# from-old') for line in s)
+        names += [f[:-3] + '-' + v for v in versions or ['<old version>']] if old else [f[:-3]]
+    return names
+
+
 def refusal(report, version, sha, folder):
     if report is None:
         return 'there is no report of the release suite'
@@ -79,10 +91,7 @@ def refusal(report, version, sha, folder):
     done = {r['name']: r['result'] for r in report.get('scenarios', [])}
     bad = sorted(n for n, r in done.items() if r != 'pass')
     # every scenario of this tree, so that one added after the run is asked for
-    for f in sorted(os.listdir(folder)):
-        n = f[:-3]
-        if f.endswith('.sh') and not any(d == n or d.startswith(n + '-') for d in done):
-            bad.append(n + ' (not run)')
+    bad += [n + ' (not run)' for n in wanted(folder, report.get('from_versions', [])) if n not in done]
     if bad:
         return 'not passed: ' + ', '.join(bad)
     if not done or not report.get('green'):

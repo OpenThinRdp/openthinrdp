@@ -51,7 +51,7 @@ vm_start(){
   say "VM started ($fw, pid $VM_PID)"
 }
 
-disk_format(){ case $1 in *.raw) echo raw ;; *) echo qcow2 ;; esac; }
+disk_format(){ case $1 in *.raw|*.img) echo raw ;; *) echo qcow2 ;; esac; }
 # tpm_start: a TPM 2.0 of this scenario, its state kept in $S from one start to the next
 tpm_start(){
   mkdir -p "$S/tpm"; rm -f "${QSOCK:?}.tpm"
@@ -108,10 +108,14 @@ disk_mount(){
   for n in /sys/block/nbd*; do
     [ -e "$n/pid" ] && continue
     d=/dev/${n##*/}
-    sudo -n qemu-nbd -c "$d" "$1" 2>/dev/null && { NBD=$d; break; }
+    # one free device is tried once: what failed on one fails on all, and each try may leave a device connected.
+    # (8>&-: the server qemu-nbd leaves behind must not hold the lock)
+    if sudo -n qemu-nbd -f "$(disk_format "$1")" -c "$d" "$1" 8>&- 2>"$S/nbd.err"; then NBD=$d
+    elif [ -e "$n/pid" ]; then sudo -n qemu-nbd -d "$d" >/dev/null; fi
+    break
   done
   flock -u 8
-  [ -n "$NBD" ] || fail "no free nbd device"
+  [ -n "$NBD" ] || fail "no nbd device for $1: $(head -1 "$S/nbd.err" 2>/dev/null || echo "none is free")"
   waitfor 20 root_part || fail "no Linux partition on $1"
   p=$(root_part)
   mkdir -p "$S/mnt"; sudo -n mount "$p" "$S/mnt" || fail "cannot mount $p"

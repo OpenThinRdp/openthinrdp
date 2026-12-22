@@ -12,8 +12,10 @@ gtreport(){ /tmp/gt/management/publish/make-update.sh -v "$1" >/dev/null 2>&1 &&
 import json, os, re, sys
 v, spoil = sys.argv[1], sys.argv[2]
 sha = re.search(r'sha256=(\w+)', open('/tmp/gt/out/update-%s/LATEST.txt' % v).read()).group(1)
-names = [f[:-3] for f in os.listdir('/tmp/gt/tests/release/scenarios') if f.endswith('.sh')]
-r = {'version': v, 'package_sha256': sha, 'complete': True, 'green': True,
+sys.path.insert(0, '/tmp/gt/tests/release/lib'); sys.dont_write_bytecode = True
+import report
+names = report.wanted('/tmp/gt/tests/release/scenarios', ['0.4.7'])
+r = {'version': v, 'package_sha256': sha, 'complete': True, 'green': True, 'from_versions': ['0.4.7'],
      'scenarios': [{'name': n, 'result': 'pass'} for n in names]}
 exec(spoil)
 json.dump(r, open('/tmp/gt/out/report-%s.json' % v, 'w'))
@@ -25,6 +27,7 @@ ok "release gate: report of another package refused" 'gtreport 9.1.2 "r[\"packag
 ok "release gate: only a part of the suite ran: refused" 'gtreport 9.1.3 "r[\"complete\"]=False" && gtrefused 9.1.3'
 ok "release gate: a scenario that did not run counts as failed" 'gtreport 9.1.4 "r[\"scenarios\"][0][\"result\"]=\"not run\"" && gtrefused 9.1.4'
 ok "release gate: a scenario of the tree missing from the report: refused" 'gtreport 9.1.5 "del r[\"scenarios\"][0]" && gtrefused 9.1.5 && echo "$GT" | grep -q "not run"'
+ok "release gate: the update from an old version missing, the other update scenarios there: refused" 'gtreport 9.1.7 "r[\"scenarios\"]=[s for s in r[\"scenarios\"] if s[\"name\"] != \"update-0.4.7\"]" && gtrefused 9.1.7 && echo "$GT" | grep -q "update-0.4.7 (not run)"'
 ok "release gate: -F signs, and the report keeps the reason" 'gtsign 9.1.6 -F "the test machine is down" && [ -f /tmp/gt/out/update-9.1.6/LATEST.txt.sig ] &&
   grep -q "the test machine is down" /tmp/gt/out/report-9.1.6.json'
 rm -rf /tmp/gt /tmp/gt-gpg

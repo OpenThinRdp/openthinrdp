@@ -1,1 +1,4 @@
 # Errors the journal of a healthy start may hold: one extended regular expression per line, its reason above it.
+# apply.sh asks dhcpcd to read its configuration again (dhcpcd -n) when settings are applied at the first start, before
+# ifupdown has started it: dhcpcd says it is not running; the network then comes up with the new configuration.
+dhcpcd\[[0-9]+\]: dhcpcd is not running$

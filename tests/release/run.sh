@@ -46,6 +46,8 @@ for f in "$REL"/scenarios/*.sh; do
     for o in $OLD; do LIST+=("$n-$o $n.sh $o"); done
   else LIST+=("$n $n.sh"); fi
 done
+# a release is judged from these versions at least: without one of them the report does not allow signing
+for o in 0.4.7 0.4.3 0.3.15; do [[ " $OLD " == *" $o "* ]] || ALL=0; done
 if [ -n "$ONLY" ]; then
   ALL=0; SEL=()
   # shellcheck disable=SC2053   # a pattern is meant
@@ -65,6 +67,8 @@ one(){
   printf '%s\t%s\t%s\t%s\n' "$name" "$status" "$((SECONDS - t0))" "$(head -1 "$S/reason")" > "$S/result"
   echo "$(date +%T) $name: $status ($((SECONDS - t0)) s) $(head -1 "$S/reason")"
 }
+# stopped (Ctrl-C, kill): the scenarios running are told to stop, each cleans up what it started
+trap 'for p in $(jobs -p); do pkill -TERM -P "$p"; kill "$p"; done 2>/dev/null; exit 130' TERM INT
 START=$SECONDS
 echo "release suite of $V: ${#LIST[@]} scenarios, $J VMs at most, logs in $RUN"
 for l in "${LIST[@]}"; do
