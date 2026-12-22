@@ -330,7 +330,7 @@ ok "certificate authorities: a copy that fails leaves the trust store as it was 
 printf '\xef\xbb\xbfWIFI_SSID=Office\r\nTITLE=x\r\n' > $OTR_LIB/central-zz1.conf; printf '\xef\xbb\xbfWIFI_SSID_2=Other\r\n' > $OTR_LIB/central-zz2.conf
 cc_out=$(central_conf); rm -f $OTR_LIB/central-zz1.conf $OTR_LIB/central-zz2.conf
 ok "central_conf: the central files as one text without CR and without the UTF-8 mark of any of them" '[ "$(grep -cx "WIFI_SSID=Office" <<< "$cc_out")" = 1 ] && grep -qx "WIFI_SSID_2=Other" <<< "$cc_out" && ! grep -q $(printf "\r") <<< "$cc_out"'
-# the package policy names FreeRDP's packages as they are called (Debian: freerdp3-x11, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3)
+# the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3)
 ok "security updates: the blacklist covers freerdp, libfreerdp, libwinpr and winpr, matched from the start of the name" '( for p in freerdp libfreerdp libwinpr winpr; do grep -q "^ *\"^$p\";" /src/rootfs/etc/apt/apt.conf.d/52openthinrdp-security || exit 1; done )'
 # --- the checks that guard the system, each with the stand-ins of the commands it calls: the check fails the run when its guard is taken out
 G=/tmp/guards; rm -rf $G; mkdir -p $G/bin

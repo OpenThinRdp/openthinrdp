@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs inside the debian:trixie container of build-debs.sh, after FreeRDP: MIT Kerberos from Debian forky, built
+# Runs inside a debian:trixie container of its own (build-debs.sh), before FreeRDP: MIT Kerberos from Debian forky, built
 # into a folder of its own and packaged as openthinrdp-krb5. Debian's own Kerberos (1.21) stays the system's.
 #
 # Why: signing in with a PIN (pin-key.sh) is a smart card sign-in, and the device asks the domain controller for its
@@ -19,7 +19,7 @@ P=/usr/lib/openthinrdp/krb5
 KRB5_SRC=1.22.3-1
 KRB5_DSC_SHA256=1991e7daa0dba4dbc556f02973efe06e0ed213e7b130e7942a440abf606e60a3
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends dpkg-dev curl ca-certificates bison pkg-config libssl-dev libkeyutils-dev comerr-dev ss-dev >/dev/null
+apt-get install -y -qq --no-install-recommends build-essential curl ca-certificates bison pkg-config libssl-dev libkeyutils-dev comerr-dev ss-dev >/dev/null
 mkdir -p /k && cd /k
 got=
 for u in https://deb.debian.org/debian https://snapshot.debian.org/archive/debian/20261201T000000Z; do
@@ -39,9 +39,9 @@ S=$(ls -d /k/krb5-*/ | head -1); V=$(basename "$S" | sed 's/^krb5-//')
 cd "$S/src"
 # the client libraries and the PKINIT module only: no KDC, no LDAP, no admin tools are installed from this copy
 ./configure -q --prefix=$P --sysconfdir=/etc --localstatedir=/var --disable-rpath --without-ldap --without-system-verto \
-  --with-system-et --with-system-ss --enable-dns-for-realm CFLAGS="-O2 -g" >> /k/build.log 2>&1
+  --with-system-et --with-system-ss --enable-dns-for-realm CFLAGS="-O2 -g" >> /k/build.log 2>&1 || { tail -40 /k/build.log; exit 1; }
 make -j"${JOBS:-$(nproc)}" >> /k/build.log 2>&1 || { tail -40 /k/build.log; exit 1; }
-make install DESTDIR=/k/root >> /k/build.log 2>&1
+make install DESTDIR=/k/root >> /k/build.log 2>&1 || { tail -40 /k/build.log; exit 1; }
 D=/k/pkg; mkdir -p $D$P/lib/krb5/plugins/preauth $D/DEBIAN
 for l in libkrb5.so.3 libk5crypto.so.3 libkrb5support.so.0 libgssapi_krb5.so.2; do cp -a /k/root$P/lib/$l* $D$P/lib/; done
 cp /k/root$P/lib/krb5/plugins/preauth/pkinit.so $D$P/lib/krb5/plugins/preauth/

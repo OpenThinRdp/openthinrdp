@@ -237,8 +237,7 @@ ok "sign-in screen: SIGNIN_PASSWORD offers the Windows password for one sign-in 
   [ "$(pwcase pin off 1)" = "pin|1||0" ] && [ "$(pwcase badge on 0)" = "badge|1|pw|0" ] && [ "$(pwcase pin on 1)" = "|0|back|1" ] && [ "$(pwcase "" on 1)" = "|1||1" ] &&
   grep -qF "3|4|5|6|7|8|9|10|11|143" $KSH && grep -qx "    PWASK=\$((1 - PWASK))" $KSH && grep -qF "ev \"sign-in with a PIN or a badge: the Windows password asked instead" $KSH &&
   grep -A3 "^  U=\${OUT%%|\*}" $KSH | grep -qx "  PWASK=0" && grep -qF "leave(11, " $OTR/ui.py && grep -qx "SIGNIN_PASSWORD=off" $OTR/defaults.conf'
-ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qx "bash /inside-krb5.sh" /src/image/freerdp/inside-debs.sh &&
-  grep -qF "inside-krb5.sh\":/inside-krb5.sh:ro" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh &&
+ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qF "\"\$IMG\" bash /inside-krb5.sh" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh &&
   grep -qx "FREERDP_OPTIONAL=\"openthinrdp-krb5 tpm2-openssl\"" /src/image/common.sh && grep -q "freerdp_copy /out/freerdp" /src/image/lb/inside.sh && grep -qx "tpm2-tools" /src/image/lb/packages.list &&
   grep -q "case TPM2_RH_ENDORSEMENT:" /src/image/freerdp/tpm2-openssl-endorsement-parent.patch'
 ok "OpenSSL for the TPM keeps everything else on the default provider" 'grep -qx "default_properties = ?provider=default" $OTR/lib/openssl-tpm2.cnf &&
