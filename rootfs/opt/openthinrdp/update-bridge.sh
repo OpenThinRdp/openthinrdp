@@ -27,7 +27,7 @@ BASE=$(printf "${OTR_UPDATE_TAG_URL:-https://github.com/$REPO/releases/download/
 KEYS=("$OTR/keys/openthinrdp-release.asc" "$HERE/keys/openthinrdp-release.asc")
 PQKEYS=("$OTR_PQ_PROJECT" "$HERE/keys/openthinrdp-release-mldsa.pem")
 # a device without the post-quantum key (before 0.4.0) checks with the one of the package, whichever key signed
-pq_key_ok "${PQKEYS[0]}" || PQKEYS[0]=${PQKEYS[1]}
+PQKEYS[0]=$(upd_pq_key "${PQKEYS[0]}" "${PQKEYS[1]}")
 get(){ upd_http "$BASE/$1" "$W/$1"; }
 get LATEST.txt || fail "no index for $V on GitHub"
 # the signatures and the fields of the index: as auto-update.sh checks any release from GitHub (lib/update-fetch.sh)

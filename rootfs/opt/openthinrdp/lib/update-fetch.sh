@@ -42,6 +42,8 @@ upd_verify_index(){ local get=$1 idx=$2 src=$3 d=$4 k; local -n _vk=$5 _vpq=$6
   done
   pq_check "$src" "$d/LATEST.txt" "${pq[@]}" || return 3
   return 0; }
+# upd_pq_key KEY OTHER: KEY when it is a usable post-quantum key, else OTHER
+upd_pq_key(){ if pq_key_ok "$1"; then echo "$1"; else echo "$2"; fi; }
 # upd_index_fields FILE: the version, the package and its hash of an index, into UPD_V, UPD_F, UPD_H; 1 when any of them is
 # not what an index holds (names of letters, digits and . _ -, a .tar.gz package, 64 hex digits of SHA-256)
 upd_index_fields(){ UPD_V=$(kv version "$1"); UPD_F=$(kv file "$1"); UPD_H=$(sed -n 's/^sha256=//p' "$1" | tr -d '\r' | head -1)
