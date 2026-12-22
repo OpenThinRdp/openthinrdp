@@ -1,0 +1,38 @@
+# What a healthy thin client looks like, checked in the running VM. Sourced after vm.sh.
+
+gssh(){ vm_ssh "$@" 2>/dev/null; }
+booted(){ case "$(gssh systemctl is-system-running)" in running|degraded) true ;; *) false ;; esac; }
+signin_window(){ gssh "pgrep -f -- '--class=OtrLogin'"; }
+
+# signin_screen: the sign-in screen is really there: its window and a picture with its words
+signin_screen(){
+  need 180 "the sign-in window" signin_window
+  need 90 "the sign-in screen drawn (picture and words)" screen_has 'password|sign in|remote desktop'
+}
+
+# journal_clean: no error in the journal of this start that is not in the list, each with its reason
+journal_clean(){
+  local out
+  gssh sudo -n journalctl -b -p err --no-pager -o short -q > "$S/journal-err.txt" || fail "the journal could not be read"
+  out=$(grep -vE -f <(grep -vE '^(#|$)' "$REL/journal-allowed.txt"; echo '^$') "$S/journal-err.txt")
+  [ -z "$out" ] || { echo "$out" | head -30; fail "errors in the journal not in journal-allowed.txt: $(echo "$out" | head -1 | cut -c1-160)"; }
+  say "ok: no unexpected error in the journal"
+}
+
+# healthy FW: after a start: sign-in screen, no failed unit, clean journal, firmware and boot loader where they must be
+healthy(){
+  local fw=$1 failed
+  signin_screen
+  need 180 "the start finished" booted
+  failed=$(gssh systemctl --failed --no-legend --plain)
+  [ -z "$failed" ] || fail "failed units: $(echo "$failed" | awk '{print $1}' | paste -sd ' ')"
+  say "ok: no failed unit"
+  journal_clean
+  case $fw in
+    bios) check "started by the BIOS" gssh "test ! -d /sys/firmware/efi"
+      check "grub-pc installed, the EFI chain removed" gssh "dpkg -s grub-pc | grep -q 'ok installed' && ! dpkg -s shim-signed 2>/dev/null | grep -q 'ok installed'" ;;
+    *) check "started by UEFI" gssh "test -d /sys/firmware/efi"
+      check "the signed boot chain on the EFI partition" gssh "sudo -n ls /boot/efi/EFI/debian/shimx64.efi /boot/efi/EFI/debian/grubx64.efi"
+      if [ "$fw" = secureboot ]; then check "Secure Boot is on" gssh "mokutil --sb-state | grep -qi 'SecureBoot enabled'"; fi ;;
+  esac
+}

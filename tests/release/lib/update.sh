@@ -1,0 +1,88 @@
+# Offering the package under test to an installed device of an older version. Sourced after server.sh.
+# The package is the one of -p, byte for byte; only its index is signed here, with a throw-away key that takes the
+# place of the project's (without a management folder) or is the site's (with one) on the disk of the scenario.
+WWW_PORT=""
+
+# throwaway_key: a key of this scenario, public half in $S/key.asc
+throwaway_key(){
+  [ -f "$S/key.asc" ] && return 0
+  mkdir -m 700 "$S/gpg"
+  GNUPGHOME=$S/gpg gpg --batch --quiet --passphrase '' --quick-gen-key suite@example.invalid rsa3072 sign never 2>/dev/null || notrun "no test key"
+  GNUPGHOME=$S/gpg gpg --batch --armor --export suite@example.invalid > "$S/key.asc"
+}
+# publish DIR: LATEST.txt and the package of -p in DIR, signed
+publish(){
+  throwaway_key; mkdir -p "$1"
+  cp "$PKG"/LATEST.txt "$PKG"/*.tar.gz "$1"/
+  sign_index "$1/LATEST.txt"
+}
+sign_index(){ GNUPGHOME=$S/gpg gpg --batch --yes --local-user suite@example.invalid --armor --detach-sign -o "$1.sig" "$1"; }
+
+# http_server DIR: DIR on the test machine, for the device http://10.0.2.2:$WWW_PORT
+http_server(){
+  WWW_PORT=$(free_port)
+  python3 -m http.server "$WWW_PORT" --bind 127.0.0.1 -d "$1" > "$S/http.log" 2>&1 &
+  BG+=($!)
+  need 20 "the web server" curl -sf -o /dev/null "http://127.0.0.1:$WWW_PORT/"
+}
+
+# release_step VERSION: a release of GitHub that an update goes through (the bridge), kept in the cache
+release_step(){
+  local d=$CACHE/release-$1 f
+  if [ ! -f "$d/complete" ]; then
+    mkdir -p "$d"
+    for f in LATEST.txt LATEST.txt.sig LATEST.txt.mldsa "openthinrdp-update-$1.tar.gz"; do
+      curl -sfL -o "$d/$f" "https://github.com/OpenThinRdp/openthinrdp/releases/download/v$1/$f" || notrun "release $1 could not be downloaded ($f)"
+    done
+    touch "$d/complete"
+  fi
+  mkdir -p "$S/www/tag/v$1"; cp "$d"/LATEST.txt* "$d"/*.tar.gz "$S/www/tag/v$1/"
+}
+
+# github_disk FILE: the device asks this web server instead of GitHub and trusts the throw-away key
+github_disk(){
+  disk_mount "$1"
+  sudo -n install -m 644 "$S/key.asc" "$S/mnt/opt/openthinrdp/keys/openthinrdp-release.asc"
+  sudo -n rm -f "${S:?}/mnt/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
+  sudo -n mkdir -p "$S/mnt/etc/systemd/system.conf.d"
+  printf '[Manager]\nDefaultEnvironment=OTR_UPDATE_BASE_URL=http://10.0.2.2:%s OTR_UPDATE_TAG_URL=http://10.0.2.2:%s/tag/v%%%%s OTR_UPDATE_NOTICE_URL=http://10.0.2.2:%s/no-notice\n' \
+    "$WWW_PORT" "$WWW_PORT" "$WWW_PORT" | sudo -n tee "$S/mnt/etc/systemd/system.conf.d/suite.conf" >/dev/null
+  disk_umount
+}
+
+version_is(){ [ "$(gssh cat /opt/openthinrdp/VERSION)" = "$1" ]; }
+update_done(){ version_is "$V" && ! gssh systemctl is-active -q openthinrdp-update; }
+# wait_update: until the device runs the version under test. A device before 0.5.0 asks on its screen before a major
+# update: answered yes. The check is asked again (the 3 hours between two questions do not count here)
+wait_update(){
+  local end=$((SECONDS + ${1:-1500}))
+  until update_done; do
+    [ $SECONDS -lt $end ] || { gssh "sudo -n cat /var/lib/openthinrdp/update/status; sudo -n tail -30 /var/log/openthinrdp/update-*.log"; fail "not updated to $V within ${1:-1500} s"; }
+    if vm_running && screen_has 'major update|aggiornamento importante'; then say "the question of the major update: yes"; vm_key ret; fi
+    gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked; sudo -n systemctl start --no-block openthinrdp-report" || true
+    waitfor 20 update_done || true
+  done
+  say "ok: updated to $V"
+}
+
+# old_device OLD SETTING...: a device installed from the ISO of the old version, not yet started
+old_disk(){
+  local old=$1; shift
+  local iso=$ISOS/openthinrdp-$old.iso
+  [ -f "$iso" ] || notrun "no ISO of $old next to the ISO under test ($iso)"
+  ISO=$iso; ISO_SHA=$(sha256sum "$iso" | cut -c1-64)
+  base_disk bios
+  DISK=$S/disk.qcow2; overlay "$BASE" "$DISK"
+  disk_access "$DISK" "$@"
+}
+
+# updated_device: what must still be so after the update: the settings, the keyboard, a session
+updated_checks(){
+  check "the setting set before the update is kept" gssh "sudo -n grep -rqx 'TITLE=Kept by the update' /etc/openthinrdp"
+  check "the keyboard is kept" gssh "grep -q 'XKBLAYOUT=\"it\"' /etc/default/keyboard"
+  healthy bios
+  vm_type 'Prova-0300!'; vm_key ret
+  need 120 "after the update: a session on the server" rdp_session
+  need 90 "the session on the screen" screen_has 'OTR.?SESSION.?OK'
+}
+kept_settings(){ printf '%s\n' "BROKER=10.0.2.2:$RDP_PORT" DEFAULT_USER=tester RDP_CERT=ignore LANGUAGE=en KEYBOARD=it "TITLE=Kept by the update"; }
