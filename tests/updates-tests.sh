@@ -75,26 +75,13 @@ release 0.2.0 s@example.invalid /tmp/otr-release; github_check
 ok "github: the site key is not enough" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status'
 release 0.0.9 p@example.invalid /tmp/otr-release; github_check
 ok "github: older than the image (no update installed yet) is ignored" 'grep -q "older: ignored" $U/status'
-# no management folder (no central settings): a normal update installs by itself, as on the devices of a folder;
-# a major one is asked on the device, with its changes
+# no management folder (no central settings): every update installs by itself, a major one too, nothing asked
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/cc.keep
 release 0.2.0 p@example.invalid /tmp/otr-release; github_check
-ok "no management folder: a normal release installs by itself, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-update-offer ]'
+ok "no management folder: a normal release installs by itself, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-newer ]'
 rm -rf $U/pkg-* $U/attempts-*
 release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0; github_check
-ok "no management folder: a major release is offered on the device, not installed (downloaded, not unpacked)" 'grep -q "^found 0.2.0 (github): asked on the device at the sign-in, major update$" $U/status &&
-  [ "$(cat /run/openthinrdp-update-offer)" = "0.2.0 0.1.0 0.2.0" ] && [ -f $U/openthinrdp-update-0.2.0.tar.gz ] && [ ! -d $U/pkg-0.2.0 ] && [ ! -f $U/attempts-0.2.0 ] &&
-  [ ! -e /run/openthinrdp-update-checked ]'
-ok "no management folder: the changes since the installed version, as plain text" 'grep -qx -- "- New in 0.2.0" /run/openthinrdp-update-notes && grep -q between /run/openthinrdp-update-notes &&
-  ! grep -q "the image" /run/openthinrdp-update-notes && ! grep -q "\*\*" /run/openthinrdp-update-notes'
-touch -d "-11 min" /run/openthinrdp-update-offer; github_check
-ok "no management folder: nobody answering on the device never installs it by itself" 'grep -q "asked on the device at the sign-in" $U/status && [ ! -f $U/attempts-0.2.0 ]'
-touch $OTR_KRUN/openthinrdp-update-declined; $OTR/auto-update.sh check-github
-ok "no management folder: not now on the device, kept until the next start" 'grep -q "^kept 0.1.0 by choice on the device" $U/status && [ ! -f $U/attempts-0.2.0 ] && [ ! -f /run/openthinrdp-update-offer ]'
-rm -f $OTR_KRUN/openthinrdp-update-declined; echo 0.1.9 > $OTR_KRUN/openthinrdp-update-accepted; github_check
-ok "no management folder: a yes for another version is not one for this" 'grep -q "asked on the device" $U/status && [ ! -f $U/attempts-0.2.0 ]'
-rm -f $U/attempts-0.2.0; echo 0.2.0 > $OTR_KRUN/openthinrdp-update-accepted; github_check
-ok "github: a release signed by the project key is taken" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ]'
+ok "no management folder: a major release installs by itself too, nothing asked (a device left old keeps the faults fixed since)" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-newer ]'
 echo x > $U/status; $OTR/auto-update.sh check-github
 ok "github: asked again only after 3 hours" '[ "$(cat $U/status)" = x ]'
 rm -rf $U/pkg-* $U/attempts-*; touch -d "-4 hours" $U/github-checked; $OTR/auto-update.sh check-github
@@ -114,7 +101,7 @@ ok "beta channel: a beta signed by another key is refused as any release" '[ "$R
 sed -i '/^UPDATE_CHANNEL=/d' $OTR_CONF; unset OTR_UPDATE_BETA_URL; rm -rf /tmp/otr-beta $U/pkg-* $U/attempts-*; release 0.2.0 p@example.invalid /tmp/otr-release
 rm -rf /tmp/otr-release; github_check
 ok "github: not reachable is retried at the next run" 'grep -q "not reachable" $U/status && [ ! -f $U/github-checked ]'
-rm -rf $U/pkg-* $U/attempts-* $OTR_KRUN/openthinrdp-update-accepted /run/openthinrdp-update-offer
+rm -rf $U/pkg-* $U/attempts-*
 # from here a managed device: central settings from the management folder, no question on the device
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf
 mkdir -p /tmp/share; release 0.3.0 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
@@ -185,28 +172,11 @@ dummy(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 # (its install.sh puts its VERSION in place, as the real one does: the version running from then on)
 rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs; printf '#!/bin/bash\ncp VERSION /opt/openthinrdp/VERSION\n' > $U/pkg-0.3.1/install.sh; echo 0.3.1 > $U/pkg-0.3.1/VERSION; dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
-echo "0.3.0 0.2.9 " > /run/openthinrdp-update-offer; echo notes > /run/openthinrdp-update-notes
+printf "version=0.3.0\nsecurity=no\n" > /run/openthinrdp-newer
 $OTR/auto-update.sh install 0.3.1 downgrade
 ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] &&
   [ "$(cat $OTR/VERSION)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
-ok "an install done: the offer waiting for the screen (of before it) is gone" '[ ! -f /run/openthinrdp-update-offer ] && [ ! -f /run/openthinrdp-update-notes ]'
-# the kiosk never asks for an offer that is not newer than the version running (installed another way meanwhile)
-uq(){ rm -f $OTR_KRUN/openthinrdp-update-declined; ( kload; otr_lang_load "$OTR/lang/en.txt"; ui(){ echo ASKED; return ${UQRC:-0}; }; ev(){ echo "EV $*"; }; update_install(){ echo "INSTALL $1"; }
-  echo "$1 0.2.0 $2" > /run/openthinrdp-update-offer; : > /run/openthinrdp-update-notes; update_question ) 2>/dev/null; }
-rm -f $OTR_KRUN/openthinrdp-update-declined $OTR_KRUN/openthinrdp-update-accepted
-ok "kiosk: an offer of an older or the same version as the one running is never asked, a newer one is" '[ -z "$(uq 0.3.0)" ] && [ -z "$(uq 0.3.1 0.3.0)" ] && [ "$(uq 0.3.2 | head -1)" = ASKED ] && [ "$(uq 0.10.0 0.4.0 | head -1)" = ASKED ]'
-# no screen to ask on (ui gives UI_NONE, 125): a normal update installs as after 30 s without an answer, a major
-# one is not installed until the next start; never read as "not now" or as a yes
-ok "kiosk: without a screen a normal update installs, a major one waits for the next start" 'o=$(UQRC=125 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2" &&
-  [ ! -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=125 uq 0.3.2 0.3.0) && ! echo "$o" | grep -q INSTALL &&
-  echo "$o" | grep -q "^EV software update 0.3.2 (major) not installed: nobody can be asked" && [ -f $OTR_KRUN/openthinrdp-update-declined ] && o=$(UQRC=0 uq 0.3.2) && ! echo "$o" | grep -q INSTALL &&
-  o=$(UQRC=70 uq 0.3.2) && echo "$o" | grep -qx "INSTALL 0.3.2"'
-# the notes file missing: the failed redirect of the screen must never be read as the button "Get" (code 1)
-unq(){ rm -f $OTR_KRUN/openthinrdp-update-declined; ( kload; otr_lang_load "$OTR/lang/en.txt"; ui(){ echo ASKED; return 0; }; ev(){ echo "EV $*"; }; update_install(){ echo "INSTALL $1"; }
-  echo "$1 0.2.0 $2" > /run/openthinrdp-update-offer; rm -f /run/openthinrdp-update-notes; update_question ) 2>/dev/null; }
-ok "kiosk: notes of an update missing: the screen is still asked and nothing is installed without a yes (normal and major)" 'o=$(unq 0.3.2 0.3.0) && echo "$o" | grep -qx ASKED && ! echo "$o" | grep -q INSTALL &&
-  o=$(unq 0.3.2) && echo "$o" | grep -qx ASKED && ! echo "$o" | grep -q INSTALL'
-rm -f /run/openthinrdp-update-offer /run/openthinrdp-update-notes $OTR_KRUN/openthinrdp-update-declined
+ok "an install done: the band of a newer version (said before it) is gone" '[ ! -f /run/openthinrdp-newer ]'
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
 darch(){ local d; d=$(mktemp -d); mkdir -p $d/DEBIAN; printf 'Package: otr-dummy\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.invalid>\nDescription: test\n' "$1" "$2" > $d/DEBIAN/control; dpkg-deb -b $d "$3" >/dev/null; }
@@ -384,7 +354,7 @@ rm -f /tmp/sc.conf /tmp/sc.conf.sig
 ok "UPDATE_MAJOR a version or empty" 'check x "UPDATE_MAJOR=0.4.1" && check x "UPDATE_MAJOR=" && ! check x "UPDATE_MAJOR=0.4 1!"'
 echo 0.4.0 > $OTR/VERSION; release 0.4.2 p@example.invalid /tmp/share/updates 0.4.1; $OTR/auto-update.sh check /tmp/share
 ok "major update, managed: crossing it without UPDATE_MAJOR from the manager, not installed (nor unpacked at every check)" 'grep -q "^found 0.4.2 (share): major update (0.4.1), installed once it is released from the manager" $U/status &&
-  [ ! -f $U/attempts-0.4.2 ] && [ ! -f /run/openthinrdp-update-offer ] && [ ! -d $U/pkg-0.4.2 ]'
+  [ ! -f $U/attempts-0.4.2 ] && [ ! -d $U/pkg-0.4.2 ]'
 echo UPDATE_MAJOR=0.4.0 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "major update, managed: an older UPDATE_MAJOR is not enough" 'grep -q "major update (0.4.1), installed once it is released" $U/status && [ ! -f $U/attempts-0.4.2 ]'
 sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF; echo UPDATE_MAJOR=0.4.1 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
@@ -399,17 +369,38 @@ ok "an update that left packages missing says so in its status (DEGRADED)" 'grep
 rm -f $OTR_LIB/packages-missing $U/packages-retry
 r=0; for a in "install ../x" "install 1.0 sideways"; do $OTR/auto-update.sh $a >/dev/null 2>&1 && r=1; done
 ok "auto-update.sh install refuses a version that is not a version, and a mode that is not downgrade" '[ $r = 0 ]'
+# a managed device installs only what the site published; the newest release of the project (updates\available\,
+# put there by the manager, signed by the project) newer than it is said at the sign-in screen, until the site
+# ignores that version (UPDATE_IGNORE); a release with security fixes is said all the same
+avail(){ release $1 $2 /tmp/share/updates/available; if [ -n "${3:-}" ]; then echo security=yes >> /tmp/share/updates/available/LATEST.txt
+  gpg -q --batch --yes --local-user "$2" --armor --detach-sign -o /tmp/share/updates/available/LATEST.txt.sig /tmp/share/updates/available/LATEST.txt; fi; }
+avail 0.5.0 p@example.invalid; $OTR/auto-update.sh check /tmp/share
+ok "managed: a newer release of the project is said for the band, nothing installed of it" '[ "$(cat /run/openthinrdp-newer)" = "$(printf "version=0.5.0\nsecurity=no")" ] && [ ! -d $U/pkg-0.5.0 ] && [ ! -f $U/attempts-0.5.0 ]'
+echo UPDATE_IGNORE=0.5.0 >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
+ok "managed: the version the site ignores is not said" '[ ! -f /run/openthinrdp-newer ]'
+avail 0.5.0 p@example.invalid security; $OTR/auto-update.sh check /tmp/share
+ok "managed: a release with security fixes is said although the site ignores it" 'grep -qx "security=yes" /run/openthinrdp-newer && grep -qx "version=0.5.0" /run/openthinrdp-newer'
+sed -i '/^UPDATE_IGNORE=/d' $OTR_CONF; avail 0.5.0 s@example.invalid; $OTR/auto-update.sh check /tmp/share
+ok "managed: an index of the newest release signed by another key than the project's is not said (the site key is not enough)" '[ "$REL_OK" = 1 ] && [ ! -f /run/openthinrdp-newer ]'
+avail 0.4.2 p@example.invalid; $OTR/auto-update.sh check /tmp/share
+ok "managed: the newest release no newer than the device is not said" '[ ! -f /run/openthinrdp-newer ]'
+avail 0.5.0 p@example.invalid; $OTR/auto-update.sh check /tmp/share
+ok "the band of a newer version: its text, closed until the next start; the security notice comes first" '( kload; otr_lang_load "$OTR/lang/en.txt"; rm -f $OTR_KRUN/notice-closed /run/openthinrdp-notice
+  notice_band_args && [ "$NB_ID" = newer-0.5.0 ] && [ "$NB_MANAGED" = yes ] && printf "%s\n" "${NB_ARGS[@]}" | grep -q "0.5.0" &&
+  echo newer-0.5.0 > $OTR_KRUN/notice-closed && ! notice_band_args &&
+  printf "id=n1\ntext=a notice\nmanaged=yes\n" > /run/openthinrdp-notice && notice_band_args && [ "$NB_ID" = n1 ]; r=$?; rm -f /run/openthinrdp-notice $OTR_KRUN/notice-closed; exit $r )'
+$OTR/auto-update.sh check-github >/dev/null 2>&1
+ok "an update check from GitHub never keeps the band of a management folder" '[ ! -f /run/openthinrdp-newer ]'
+rm -rf /tmp/share/updates/available
 rm -rf $U/pkg-* $U/attempts-*; echo 0.4.0 > $OTR/VERSION; mv $OTR_LIB/central-common.conf /tmp/cc2; $OTR/auto-update.sh check /tmp/share
-ok "major update, no management folder: offered on the device as a major one" 'grep -q "asked on the device at the sign-in, major update$" $U/status && [ "$(cat /run/openthinrdp-update-offer)" = "0.4.2 0.4.0 0.4.1" ]'
-mv /tmp/cc2 $OTR_LIB/central-common.conf; rm -rf $U/pkg-* $U/attempts-* /run/openthinrdp-update-offer /run/openthinrdp-update-notes /tmp/share/updates
+ok "major update, no management folder: installed by itself, nothing asked" 'grep -q "^found 0.4.2 (share): install started" $U/status'
+mv /tmp/cc2 $OTR_LIB/central-common.conf; rm -rf $U/pkg-* $U/attempts-* /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
 rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
-# the update question only without central settings, at every round of the sign-in loop; the sign-in screen drawn again
-# when an offer comes (form_sig: what the screen showing was drawn from, the watcher compares)
-ok "kiosk: the update question only without central settings, at every sign-in round; the form redrawn for an offer" '( kload; mv $OTR_LIB/central-common.conf /tmp/cc.m 2>/dev/null; ! managed &&
-  echo x=1 > $OTR_LIB/central-common.conf && managed; r=$?; rm -f $OTR_LIB/central-common.conf; mv /tmp/cc.m $OTR_LIB/central-common.conf 2>/dev/null; [ $r = 0 ] ) &&
-  sed -n "/^start_update_check(){/,/^}/p" $KSH | grep -qF "  if managed || [ \"\$u\" = off ]; then return 0; fi" && sed -n "/^sign_in_loop(){/,/^}/p" $KSH | grep -qx "    update_question" &&
-  ( kload; rm -f /run/openthinrdp-update-offer; a=$(form_sig); echo "0.9.9 0.4.3" > /run/openthinrdp-update-offer; b=$(form_sig); rm -f /run/openthinrdp-update-offer; [ "$a" != "$b" ] && [ -n "$a" ] )'
+# nothing is asked about an update on the device any more; the sign-in screen is drawn again when a newer version is
+# said for a managed device (form_sig: what the screen showing was drawn from, the watcher compares), for its band
+ok "kiosk: no update question; the form redrawn when a newer version is said" '! grep -rq "update_question\|openthinrdp-update-offer" $OTR/kiosk.sh $OTR/lib/ &&
+  ( kload; rm -f /run/openthinrdp-newer; a=$(form_sig); printf "version=0.9.9\nsecurity=no\n" > /run/openthinrdp-newer; b=$(form_sig); rm -f /run/openthinrdp-newer; [ "$a" != "$b" ] && [ -n "$a" ] )'
 
 # --- packages by architecture (lib/common.sh): the package list and the .deb files of an update package
 PL=/src/image/lb/packages.list

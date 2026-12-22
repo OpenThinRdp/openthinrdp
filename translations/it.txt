@@ -39,13 +39,9 @@ REMOTE_ASK_T = Assistenza remota
 REMOTE_ASK = Un amministratore vuole vedere e usare questo schermo. Lo consenti? Senza risposta entro un minuto, no.
 REMOTE_ASK_YES = Consenti
 REMOTE_ASK_NO = Rifiuta
-UPD_OFFER_T = Nuova versione disponibile
-UPD_OFFER = Questa postazione ha la versione %s. È disponibile la versione %s, con le novità qui sotto. Senza una risposta entro 30 secondi viene installata.
-UPD_GET = Scarica e usa la %s
-UPD_NOTNOW = Non ora
-UPD_MAJOR_T = Aggiornamento importante: %s
-UPD_MAJOR = Questa postazione ha la versione %s. La versione %s cambia come si apre o funziona una sessione: leggete le novità qui sotto. Viene installata solo se la scegliete.
-UPD_INSTALL = Installazione della nuova versione: la schermata riparte da sola appena finito.
+NEWER_T = Nuova versione disponibile
+NEWER = È uscita la versione %s di OpenThinRDP. Chiedi all'IT di aggiornare questo dispositivo.
+NEWER_SECURITY = È uscita la versione %s di OpenThinRDP, con correzioni di sicurezza. Chiedi all'IT di aggiornare questo dispositivo.
 P_NONET = Controllare il cavo di rete.\nNuovo tentativo tra 5 secondi (%s di %s)
 P_NETWAIT_T = In attesa della rete
 P_ADDRWAIT = Il cavo è collegato: in attesa dell'indirizzo di rete (%s s)...
@@ -1217,6 +1213,8 @@ Label_UPDATE_CHANNEL = Canale degli aggiornamenti
 Help_UPDATE_CHANNEL = stable = le versioni pubblicate; beta = anche le versioni beta, con le correzioni in prova (la più nuova delle due). Da GitHub; dalla cartella di gestione decide il gestore.
 Label_UPDATE_MAJOR = Aggiornamento importante rilasciato
 Help_UPDATE_MAJOR = Lo scrive Release da GitHub dopo la seconda conferma: le postazioni installano gli aggiornamenti importanti fino a questa versione. Vuoto = nessuno.
+Label_UPDATE_IGNORE = Versione ignorata
+Help_UPDATE_IGNORE = Una versione che il sito ha scelto di non installare per ora: i dispositivi non la segnalano alla schermata di accesso. La scrive Ignora questa versione nella pagina Aggiornamenti. Una versione con correzioni di sicurezza viene segnalata comunque.
 ErrUpdateTo = Versione da installare: latest, o una versione come 0.2.0 (lettere, cifre, punto, trattino, trattino basso; senza la v del tag di GitHub)
 NoteUpdateToMissing = Versione da installare {0}: updates\versions\{0}.txt (con firma e pacchetto) non è nella cartella di gestione. Le postazioni che si aggiornano dalla cartella restano su quella che hanno finché non c'è (pagina Aggiornamenti, Versione da GitHub...).
 NavUpdates = Aggiornamenti

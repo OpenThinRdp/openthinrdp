@@ -286,11 +286,10 @@ kiosk_state(){ local l; cfgv l LANGUAGE
 # --- the watcher beside the kiosk: the monitors, a sign-in screen out of date, the notice of an update --------------
 # what the sign-in screen is drawn from, besides the settings the kiosk reads: the pictures of the management folder,
 # the settings files (central-apply.sh writes them only when something changes: a default user that came after the
-# form was drawn), a new version offered to a device without a management folder (update_question asks before the
-# form). The sign-in loop writes it to FORMSIG before it reads the settings; the watcher compares with it (a copy of its own would miss the files written while the kiosk is busy and see the kiosk's own saves as news)
+# form was drawn), a newer version for a managed device (the band above the form says it). The sign-in loop writes it to FORMSIG before it reads the settings; the watcher compares with it (a copy of its own would miss the files written while the kiosk is busy and see the kiosk's own saves as news)
 # Always 0: stat ends with 1 when one of the files is missing (no update offered, no logos, no site.conf: the usual
 # case), and the sign-in loop, which writes the signature only on success, would never write it, and nothing would be drawn again
-form_sig(){ stat -c '%n %i %s %Y' "$OTR_LIB"/branding/*.png "$OTR_CONF" "$OTR_SITE" /run/openthinrdp-update-offer 2>/dev/null; return 0; }
+form_sig(){ stat -c '%n %i %s %Y' "$OTR_LIB"/branding/*.png "$OTR_CONF" "$OTR_SITE" /run/openthinrdp-newer 2>/dev/null; return 0; }
 # Closes the sign-in form of this account (its window class), whatever it shows
 form_kill(){ pkill -u "$UID" -f -- '--class=OtrLogin' 2>/dev/null; }
 # The sign-in screen closed, so the sign-in loop draws it again: never under somebody typing, only after 10 s

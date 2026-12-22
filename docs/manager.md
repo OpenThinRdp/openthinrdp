@@ -231,7 +231,12 @@ installs one by itself, also when it updates straight from GitHub: only once the
 device. **Release from GitHub...** says so above the notes and asks a second time, *No* by default, before it goes
 to all devices or to the groups ticked; then it writes `UPDATE_MAJOR` in `common.conf` or in their `_group.conf`.
 **Release to all devices** and **Version for all devices...** ask the same before the rest of the fleet gets it.
-A device without a management folder asks on its own screen instead ([management.md](management.md#signed-updates)).
+A device without a management folder installs every update by itself instead ([management.md](management.md#signed-updates)).
+
+**A newer release.** When the project publishes a version newer than some of your devices, Home says so in a white
+message, with how many devices are on an older one, and the devices show a small band at their sign-in screen (ask
+your IT). It stays until they have it or you press **Ignore this version**; a release with security fixes shows in
+red and cannot be ignored. Nothing is installed by itself.
 
 ### Release it to the whole fleet
 

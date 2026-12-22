@@ -39,13 +39,9 @@ REMOTE_ASK_T = Remote assistance
 REMOTE_ASK = An administrator wants to see and use this screen. Allow it? Without an answer within a minute, no.
 REMOTE_ASK_YES = Allow
 REMOTE_ASK_NO = Refuse
-UPD_OFFER_T = New version available
-UPD_OFFER = This device runs version %s. Version %s is available, with the changes below. Without an answer within 30 seconds it is installed.
-UPD_GET = Download and use %s
-UPD_NOTNOW = Not now
-UPD_MAJOR_T = Major update: %s
-UPD_MAJOR = This device runs version %s. Version %s changes how a session connects or runs: read the changes below. It is installed only if you choose it.
-UPD_INSTALL = Installing the new version: the screen starts again by itself when it is done.
+NEWER_T = New version available
+NEWER = Version %s of OpenThinRDP is out. Ask your IT to update this device.
+NEWER_SECURITY = Version %s of OpenThinRDP is out, with security fixes. Ask your IT to update this device.
 P_NONET = Check the network cable.\nNew attempt in 5 seconds (%s of %s)
 P_NETWAIT_T = Waiting for the network
 P_ADDRWAIT = The cable is connected: waiting for a network address (%s s)...
@@ -1217,6 +1213,8 @@ Label_UPDATE_CHANNEL = Update channel
 Help_UPDATE_CHANNEL = stable = the released versions; beta = also the beta versions, with the fixes being tried (the newest of the two). From GitHub; from the management folder the manager decides.
 Label_UPDATE_MAJOR = Major update released
 Help_UPDATE_MAJOR = Written by Release from GitHub after its second confirmation: the devices install major updates up to this version. Empty = none.
+Label_UPDATE_IGNORE = Version ignored
+Help_UPDATE_IGNORE = A version the site chose not to install for now: the devices do not tell about it at their sign-in screen. Written by Ignore this version on the Updates page. A release with security fixes is told about all the same.
 ErrUpdateTo = Version to install: latest, or a version such as 0.2.0 (letters, digits, dot, dash, underscore; without the v of the GitHub tag)
 NoteUpdateToMissing = Version to install {0}: updates\versions\{0}.txt (with its signature and package) is not in the management folder. The devices that update from the folder stay on what they have until it is there (Updates page, Version from GitHub...).
 NavUpdates = Updates

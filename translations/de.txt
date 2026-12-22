@@ -39,13 +39,9 @@ REMOTE_ASK_T = Fernwartung
 REMOTE_ASK = Ein Administrator möchte diesen Bildschirm sehen und bedienen. Zulassen? Ohne Antwort innerhalb einer Minute: nein.
 REMOTE_ASK_YES = Zulassen
 REMOTE_ASK_NO = Ablehnen
-UPD_OFFER_T = Neue Version verfügbar
-UPD_OFFER = Auf diesem Gerät läuft Version %s. Version %s ist verfügbar, mit den unten aufgeführten Änderungen. Ohne Antwort innerhalb von 30 Sekunden wird sie installiert.
-UPD_GET = %s herunterladen und verwenden
-UPD_NOTNOW = Jetzt nicht
-UPD_MAJOR_T = Großes Update: %s
-UPD_MAJOR = Auf diesem Gerät läuft Version %s. Version %s ändert, wie eine Sitzung verbindet oder läuft: Bitte die Änderungen unten lesen. Sie wird nur installiert, wenn Sie sie auswählen.
-UPD_INSTALL = Die neue Version wird installiert: Der Bildschirm startet danach von selbst neu.
+NEWER_T = Neue Version verfügbar
+NEWER = Version %s von OpenThinRDP ist erschienen. Bitte deine IT, dieses Gerät zu aktualisieren.
+NEWER_SECURITY = Version %s von OpenThinRDP ist erschienen, mit Sicherheitskorrekturen. Bitte deine IT, dieses Gerät zu aktualisieren.
 P_NONET = Bitte das Netzwerkkabel prüfen.\nNeuer Versuch in 5 Sekunden (%s von %s)
 P_NETWAIT_T = Warten auf das Netzwerk
 P_ADDRWAIT = Das Kabel ist eingesteckt: Warten auf eine Netzwerkadresse (%s s)...
@@ -1217,6 +1213,8 @@ Label_UPDATE_CHANNEL = Update-Kanal
 Help_UPDATE_CHANNEL = stable = die veröffentlichten Versionen; beta = auch die Beta-Versionen mit den Korrekturen im Test (die neueste von beiden). Von GitHub; beim Verwaltungsordner entscheidet der Manager.
 Label_UPDATE_MAJOR = Großes Update freigegeben
 Help_UPDATE_MAJOR = Wird von Release von GitHub nach der zweiten Bestätigung geschrieben: Die Geräte installieren große Updates bis zu dieser Version. Leer = keine.
+Label_UPDATE_IGNORE = Ignorierte Version
+Help_UPDATE_IGNORE = Eine Version, die der Standort vorerst nicht installieren will: die Geräte melden sie nicht am Anmeldebildschirm. Geschrieben von Diese Version ignorieren auf der Seite Updates. Eine Version mit Sicherheitskorrekturen wird trotzdem gemeldet.
 ErrUpdateTo = Zu installierende Version: latest oder eine Version wie 0.2.0 (Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich; ohne das v des GitHub-Tags)
 NoteUpdateToMissing = Zu installierende Version {0}: updates\versions\{0}.txt (mit Signatur und Paket) ist nicht im Verwaltungsordner. Die Geräte, die aus dem Ordner aktualisieren, bleiben auf ihrem Stand, bis sie da ist (Seite Updates, Version von GitHub...).
 NavUpdates = Updates

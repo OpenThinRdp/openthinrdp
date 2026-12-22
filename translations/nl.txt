@@ -39,13 +39,9 @@ REMOTE_ASK_T = Hulp op afstand
 REMOTE_ASK = Een beheerder wil dit scherm zien en gebruiken. Toestaan? Zonder antwoord binnen een minuut: nee.
 REMOTE_ASK_YES = Toestaan
 REMOTE_ASK_NO = Weigeren
-UPD_OFFER_T = Nieuwe versie beschikbaar
-UPD_OFFER = Dit apparaat gebruikt versie %s. Versie %s is beschikbaar, met de wijzigingen hieronder. Zonder antwoord binnen 30 seconden wordt ze geïnstalleerd.
-UPD_GET = %s downloaden en gebruiken
-UPD_NOTNOW = Niet nu
-UPD_MAJOR_T = Grote update: %s
-UPD_MAJOR = Dit apparaat gebruikt versie %s. Versie %s verandert hoe een sessie verbindt of werkt: lees de wijzigingen hieronder. Ze wordt alleen geïnstalleerd als u ervoor kiest.
-UPD_INSTALL = Nieuwe versie aan het installeren: het scherm wordt weer actief als dit klaar is.
+NEWER_T = Nieuwe versie beschikbaar
+NEWER = Versie %s van OpenThinRDP is uit. Vraag je IT om dit apparaat bij te werken.
+NEWER_SECURITY = Versie %s van OpenThinRDP is uit, met beveiligingsoplossingen. Vraag je IT om dit apparaat bij te werken.
 P_NONET = Controleer de netwerk kabel.\nNieuwe poging over 5 seconds (%s of %s)
 P_NETWAIT_T = Wachten op het netwerk
 P_ADDRWAIT = De kabel is aangesloten: wachten op een netwerkadres (%s s)...
@@ -1217,6 +1213,8 @@ Label_UPDATE_CHANNEL = Updatekanaal
 Help_UPDATE_CHANNEL = stable = de uitgebrachte versies; beta = ook de bètaversies, met de correcties die getest worden (de nieuwste van de twee). Vanaf GitHub; bij de beheermap beslist de beheerder.
 Label_UPDATE_MAJOR = Grote update vrijgegeven
 Help_UPDATE_MAJOR = Geschreven door Release van GitHub na de tweede bevestiging: de apparaten installeren grote updates tot deze versie. Leeg = geen.
+Label_UPDATE_IGNORE = Genegeerde versie
+Help_UPDATE_IGNORE = Een versie die de locatie voorlopig niet wil installeren: de apparaten melden haar niet op hun aanmeldscherm. Geschreven door Deze versie negeren op de pagina Updates. Een versie met beveiligingsoplossingen wordt toch gemeld.
 ErrUpdateTo = Te installeren versie: latest, of een versie zoals 0.2.0 (letters, cijfers, punt, streepje, underscore; zonder de v van de GitHub-tag)
 NoteUpdateToMissing = Te installeren versie {0}: updates\versions\{0}.txt (met zijn handtekening en pakket) staat niet in de beheermap. De apparaten die vanuit de map bijwerken blijven op wat ze hebben tot het er staat (pagina Updates, Versie van GitHub...).
 NavUpdates = Updates

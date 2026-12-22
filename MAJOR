@@ -1,4 +1,6 @@
 # The newest major update: a release with a change to how a session connects or runs. make-update.sh writes it
 # into the signed LATEST.txt of every release (major=). Set it to the version of the release in the release pull
-# request of a major update, and mark its entry in CHANGELOG.md with **Major update**. Empty: none yet.
-0.4.5
+# request of a major update, and mark its entry in CHANGELOG.md with **Major update**. Empty: none.
+# A device of a management folder installs a major update once the manager released it; one without a folder
+# installs it by itself from 0.5.0 on, while older ones ask first. Empty since 0.5.0, so that every device without
+# a folder still on an older version reaches 0.5.0 by itself.

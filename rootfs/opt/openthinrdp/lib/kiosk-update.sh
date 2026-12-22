@@ -1,68 +1,7 @@
-# The kiosk between sessions: the updates asked on the screen of a device without a management folder, the kiosk page
-# (WEB_BUTTON=kiosk), power off and restart.
+# The kiosk between sessions: the region and the first questions, the kiosk page (WEB_BUTTON=kiosk), power off and
+# restart, the bands above the sign-in screen (the security notice, a newer version for a managed device).
 # Part of kiosk.sh (split by what each part does);
 # sourced by kiosk.sh only, after its state (the variables at its top) and the other libraries.
-# --- updates of a device without a management folder: asked on its screen ----------------------------------------
-# With central settings (a management folder, the manager) the site decides and nothing is asked here. Without them
-# (the live system from the USB stick, an image of its own with site.conf only) nobody else decides: auto-update.sh
-# offers every new version (/run/openthinrdp-update-offer: "<new> <current> [<major>]") with its changes, and this
-# asks at the sign-in screen. A normal update: Enter or 30 s without an answer installs it. A major update (a change
-# to how a session connects or runs): only with a yes. Not now: until the next start. The install restarts the kiosk.
-# Without the screens of ui.py nobody can answer: a normal update installs as after 30 s, a major one waits.
-update_question(){
-  local i="" v cur maj rc t h nf=/run/openthinrdp-update-notes
-  [ -f /run/openthinrdp-update-offer ] && [ ! -f "$OTR_KRUN/openthinrdp-update-declined" ] || return 0
-  read -r v cur maj < /run/openthinrdp-update-offer; [ -n "$v" ] || return 0
-  { read -r i < "$OTR_KRUN/openthinrdp-update-accepted"; } 2>/dev/null; [ "$i" = "$v" ] && return 0
-  # an offer older than the version running now (installed another way meanwhile: the manager, a job, by hand) is not
-  # one any more: never "update to" an older version (a device updated meanwhile would be offered the older version it had found)
-  i=""; { read -r i < "$OTR/VERSION"; } 2>/dev/null
-  [ -n "$i" ] && [ "$(printf '%s\n%s\n' "$v" "$i" | sort -V | tail -1)" = "$i" ] && return 0
-  # the notes are the input of the screen: a missing or unreadable file must not fail the redirect (its code 1 is the
-  # button "Get", a yes): no notes, the same question with an empty text
-  [ -r "$nf" ] || nf=/dev/null
-  if [ -n "$maj" ]; then
-    printf -v h "$L_UPD_MAJOR_T" "$v"; printf -v t "$L_UPD_MAJOR" "$cur" "$v"
-    ui text --heading="$(plain "$h")" --text="$(plain "$t")" \
-       --t-close="$L_UPD_NOTNOW" --button="$(printf "$L_UPD_GET" "$v"):1" < "$nf"
-  else
-    printf -v t "$L_UPD_OFFER" "$cur" "$v"
-    ui text --heading="$(plain "$L_UPD_OFFER_T")" --text="$(plain "$t")" --timeout=30 \
-       --t-close="$L_UPD_NOTNOW" --button="$(printf "$L_UPD_GET" "$v"):1" --primary=1 < "$nf"
-  fi
-  rc=$?
-  # 1 = install; 70 = 30 s without an answer (a normal update only: the major question has no timeout)
-  if [ $rc = "$UI_NONE" ]; then
-    if [ -n "$maj" ]; then
-      : > "$OTR_KRUN/openthinrdp-update-declined"; ev "software update $v (major) not installed: nobody can be asked on this screen, staying on $cur until the next start"; return 0
-    fi
-    ev "software update $v: nobody can be asked on this screen, installed as after 30 s without an answer"
-  elif [ $rc != 1 ] && [ $rc != 70 ]; then
-    : > "$OTR_KRUN/openthinrdp-update-declined"; ev "software update $v not now, on the device: staying on $cur until the next start"; return 0
-  fi
-  update_install "$v" "on the device$([ -n "$maj" ] && echo ' (major update)')"
-}
-# update_install VERSION WHY: the event starts report.sh, which installs it; the install restarts this kiosk with it.
-# The wait for the install to start goes on without a screen too (its writes ignore SIGPIPE)
-update_install(){
-  local v=$1 i t
-  echo "$v" > "$OTR_KRUN/openthinrdp-update-accepted"; ev "software update $v chosen $2"
-  printf -v t "$L_UPD_GET" "$v"
-  { trap '' PIPE; echo "10"; echo "# $t"
-    for ((i = 0; i < 120; i++)); do updating && break; sleep 0.5; done
-    echo "100"; } 2>/dev/null | ui message --progress --icon=update --heading="$(plain "$L_UPDATE_RUNNING")" --text="$(plain "$t")"
-  ui message --update --icon=update --heading="$(plain "$L_UPDATE_RUNNING")" --text="$(plain "$L_UPD_INSTALL") (%p%)"
-  wait_update
-}
-# At the start of a device without a management folder: the sign-in screen at once, never behind the update
-# check (waiting for a network and for the update source would take up to a minute at every power on). The
-# check runs in the background (report.sh at boot). A version offered later: the watcher closes the sign-in screen
-# once nobody has typed for 10 s (not in a session), and the sign-in loop asks (update_question) before drawing it again.
-start_update_check(){ local u
-  cfgv u UPDATE_FROM
-  if managed || [ "$u" = off ]; then return 0; fi
-  update_question            # a major update already offered (the kiosk restarted): asked now
-}
 # The language and the keyboard first, as Windows asks them (the first start of a new device, region_open): the
 # questions after it in the language chosen, and what is typed then (the network folder, the computer, a password)
 # with the keyboard that is really there. A site that set its language, a management folder, a device set up: not
@@ -236,28 +175,40 @@ power_off(){
   sleep 1; err=$(sudo -n /usr/bin/systemctl $act 2>&1) || err=$(systemctl $act 2>&1) || ev "$act refused: $(echo "$err" | head -1 | cut -c1-150)"; exit 0
 }
 
-# --- the signed security notice (auto-update.sh check-notice, lib/notice.sh) ------------------------------------------
+# --- the bands above the sign-in screen: the signed security notice (auto-update.sh check-notice, lib/notice.sh) ---------
 # For a device below the version that fixes a security problem, a band at the top of the screen above the sign-in screen
 # (ui.py ask) with the text of the notice. A device without a management folder has a button to update now (the same as
 # a job of the manager: auto-update.sh asks GitHub at once); one with a folder only says that the administrator updates
 # it from the manager. Closed, it stays closed until the next start (the folder of the kiosk is new at every start).
+# The same band tells a managed device that a newer release is out (below).
 # notice_band_args: the arguments of the band in NB_ARGS, its notice in NB_ID, NB_MANAGED yes|no; 1 = nothing to show
 notice_band_args(){
-  local f=/run/openthinrdp-notice id="" text="" url="" managed="" k v closed=""
-  [ -f "$f" ] || return 1
-  while IFS='=' read -r k v; do
-    case $k in id) id=$v ;; text) text=$v ;; url) url=$v ;; managed) managed=$v ;; esac
-  done < "$f"
-  [ -n "$id" ] && [ -n "$text" ] || return 1
+  local f=/run/openthinrdp-notice id="" text="" url="" managed="" k v closed="" sec=""
   { read -r closed < "$OTR_KRUN/notice-closed"; } 2>/dev/null
-  [ "$closed" = "$id" ] && return 1
-  [ -n "$url" ] && text="$text\n$url"
-  NB_ID=$id; NB_MANAGED=$managed
-  if [ "$managed" = yes ]; then
-    NB_ARGS=(--heading="$(plain "$L_NOTICE_T")" --text="$(plain "$text\n\n$L_NOTICE_MANAGED")" --button="$L_CLOSE:0" --primary=0)
-  else
-    NB_ARGS=(--heading="$(plain "$L_NOTICE_T")" --text="$(plain "$text")" --button="$L_NOTICE_LATER:0" --button="$L_NOTICE_UPDATE:1" --primary=1)
+  if [ -f "$f" ]; then
+    while IFS='=' read -r k v; do
+      case $k in id) id=$v ;; text) text=$v ;; url) url=$v ;; managed) managed=$v ;; esac
+    done < "$f"
   fi
+  if [ -n "$id" ] && [ -n "$text" ] && [ "$closed" != "$id" ]; then
+    [ -n "$url" ] && text="$text\n$url"
+    NB_ID=$id; NB_MANAGED=$managed
+    if [ "$managed" = yes ]; then
+      NB_ARGS=(--heading="$(plain "$L_NOTICE_T")" --text="$(plain "$text\n\n$L_NOTICE_MANAGED")" --button="$L_CLOSE:0" --primary=0)
+    else
+      NB_ARGS=(--heading="$(plain "$L_NOTICE_T")" --text="$(plain "$text")" --button="$L_NOTICE_LATER:0" --button="$L_NOTICE_UPDATE:1" --primary=1)
+    fi
+    return 0
+  fi
+  # a managed device below the newest release of the project (auto-update.sh newer_check): the site updates it from
+  # the manager, the band says so to the person in front of it. Closed, it stays closed until the next start
+  f=/run/openthinrdp-newer; v=""
+  [ -f "$f" ] || return 1
+  while IFS='=' read -r k text; do case $k in version) v=$text ;; security) sec=$text ;; esac; done < "$f"
+  [[ $v =~ ^[0-9A-Za-z._-]+$ ]] && [ "$closed" != "newer-$v" ] || return 1
+  NB_ID=newer-$v; NB_MANAGED=yes
+  if [ "$sec" = yes ]; then printf -v text "$L_NEWER_SECURITY" "$v"; else printf -v text "$L_NEWER" "$v"; fi
+  NB_ARGS=(--heading="$(plain "$L_NEWER_T")" --text="$(plain "$text")" --button="$L_CLOSE:0" --primary=0)
   return 0; }
 # the band, in the background, once: the sign-in screen is drawn again many times, the band stays
 notice_band(){
