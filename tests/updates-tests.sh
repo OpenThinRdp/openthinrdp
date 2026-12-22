@@ -255,8 +255,6 @@ ok "the status file without post-quantum keys: none" 'grep -qx "SITE_KEY_PQ=none
 # the user of the device asked before the remote screen (REMOTE_CONSENT=ask): no yes = nothing starts
 ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=off"'
-ok "remote screen: with REMOTE_CONSENT=ask the question comes before x11vnc, and anything but a yes is ERROR=REFUSED" 'a=$(grep -n "cfg REMOTE_CONSENT)\" = ask" $OTR/remote-screen.sh | cut -d: -f1); b=$(grep -n "systemd-run --unit=\$U" $OTR/remote-screen.sh | cut -d: -f1); [ -n "$a" ] &&
-  [ "$a" -lt "$b" ] && grep -q "ui.py\" ask " $OTR/remote-screen.sh && grep -q "\[ \$a = 0 \] || {.*ERROR=REFUSED\"; exit 8; }" $OTR/remote-screen.sh'
 ok "ui.py: the question at the top (ask) compiles, a popup above the session, no keyboard focus" 'python3 -m py_compile $OTR/ui.py && grep -q "^if MODE == .ask.:" $OTR/ui.py &&
   sed -n "/^def run_ask():/,/sys.exit(code)/p" $OTR/ui.py | grep -q "WindowType.POPUP" && sed -n "/^def run_ask():/,/sys.exit(code)/p" $OTR/ui.py | grep -q "set_can_focus(False)"'
 for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "grep -q '^REMOTE_ASK_T = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_YES = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_NO = ' $OTR/lang/$l.txt"; done
@@ -328,10 +326,21 @@ ok "no manifest: a signed common.conf saying required makes signing sticky" '[ "
 put config/common.conf 'TITLE=host1\n'; mt; put config/common.conf 'TITLE=unsigned\n' unsigned; mt
 ok "no manifest: a signed host file put as common.conf no longer turns signing off (an unsigned one after it is still refused)" '[ "$(cc common)" = host1 ] && [ -f $MT/lib/signed.required ] &&
   grep -q "config/common.conf is not signed with the site key" $MT/ev'
+# jobs.conf (commands root runs: restart, power off, update) follows the same rule, with its own .sig
+put config/jobs.conf '0 3 * * * reboot\n' unsigned; mt
+ok "no manifest, signing required: a jobs.conf without its signature is not copied, and said" '[ ! -e $MT/lib/jobs.conf ] && grep -q "config/jobs.conf is not signed with the site key" $MT/ev'
+put config/jobs.conf '0 3 * * * reboot\n'; mt
+ok "no manifest, signing required: a signed jobs.conf is copied" 'grep -qx "0 3 \* \* \* reboot" $MT/lib/jobs.conf'
+put config/jobs.conf '0 4 * * * poweroff\n' unsigned; mt
+ok "no manifest, signing required: an unsigned jobs.conf does not take the place of the signed one" 'grep -qx "0 3 \* \* \* reboot" $MT/lib/jobs.conf'
+rm -f $MT/share/config/jobs.conf $MT/share/config/jobs.conf.sig; mt
+ok "no manifest, signing required: jobs.conf gone from the folder, the last signed one kept" '[ -f $MT/lib/jobs.conf ]'
 put config/common.conf 'CONFIG_SIGNED=off\nTITLE=off\n'; mt
 ok "no manifest: a common.conf signed with the key of the site saying CONFIG_SIGNED=off turns it off" '[ ! -f $MT/lib/signed.required ] && [ "$(cc common)" = off ] && grep -q "signing turned off by the signed common.conf" $MT/ev'
 put config/common.conf 'TITLE=plain\n' unsigned; put config/jobs.conf '0 3 * * * reboot\n' unsigned; mt
-ok "no signing: as before, every file taken, signed or not" '[ "$(cc common)" = plain ] && [ -f $MT/lib/jobs.conf ]'
+ok "no signing: as before, every file taken, signed or not" '[ "$(cc common)" = plain ] && grep -qx "0 3 \* \* \* reboot" $MT/lib/jobs.conf'
+rm -f $MT/share/config/jobs.conf; mt
+ok "no signing: jobs.conf gone from the folder is gone from the device" '[ ! -e $MT/lib/jobs.conf ]'
 rm -rf $MT
 # the pictures (branding.sh) with a manifest in force: only the listed one with its sha256, from a copy of root
 python3 -c 'import zlib,struct

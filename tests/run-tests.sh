@@ -68,6 +68,12 @@ t updates-tests.sh
 t firmware-tests.sh
 # --- the installation from the ISO: partitions, install-finish.sh, the settings of the live stick
 t install-tests.sh
+# the installer's own scripts: which disk, where the boot loader goes
+t installer-tests.sh
+# the scripts of the start of a live stick and of the first start of the Raspberry Pi image
+t bootimage-tests.sh
+# what guards the ISO build and the signature of a release
+t build-tests.sh
 # --- the firewall
 t firewall-tests.sh
 # --- the background of X

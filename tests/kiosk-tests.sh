@@ -429,6 +429,7 @@ sess_case(){ ( cf=$1 ce=$2; kload; rm -f $OTR_KRUN/kiosk.* /tmp/sess.n; : > $OTR
     for f in $3; do : > $OTR_KRUN/kiosk.$f; done
     session u p > /dev/null 2>&1; echo "$? $(wc -l < /tmp/sess.n)" ); }
 ok "kiosk: a session disconnected from the manager goes back to the sign-in (5), never reconnects, the flag gone" '[ "$(sess_case disconnect 0)" = "5 1" ] && grep -q "disconnected from the manager" $OTR_EVENTS && [ ! -e $OTR_KRUN/kiosk.disconnect ]'
+ok "kiosk: a session left for a badge or for nobody at the device goes back to the sign-in (5), never reconnects" '[ "$(sess_case signinleft 0)" = "5 1" ]'
 ok "kiosk: the attempt that ends after the time limit or with FreeRDP stopped is an error of the session (return 6), not a drop" '[ "$(sess_case timeout 0)" = "6 1" ] && [ "$(sess_case stopped 0)" = "6 1" ]'
 
 # the Wi-Fi page: what iw scan says, read right (strongest first, one line per name, security, hidden names out)
