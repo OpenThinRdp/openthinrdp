@@ -15,7 +15,8 @@ journal_clean(){
   local out
   gssh sudo -n journalctl -b -p err --no-pager -o short -q > "$S/journal-err.txt" || fail "the journal could not be read"
   out=$(grep -vE -f <(grep -vE '^(#|$)' "$REL/journal-allowed.txt"; echo '^$') "$S/journal-err.txt")
-  [ -z "$out" ] || { echo "$out" | head -30; echo "--- what came before:"
+  [ -z "$out" ] || { echo "$out" | head -30; echo "--- who said it:"
+    gssh sudo -n journalctl -b -p err --no-pager -o verbose -q | grep -E "^ +(MESSAGE|_CMDLINE|_SYSTEMD_CGROUP)=" | head -18; echo "--- what came before:"
     gssh sudo -n journalctl -b --no-pager -q | grep -m1 -B8 -F -- "$(echo "$out" | head -1 | sed 's/^.* [^ ]*\[[0-9]*\]: //')"; fail "errors in the journal not in journal-allowed.txt: $(echo "$out" | head -1 | cut -c1-160)"; }
   say "ok: no unexpected error in the journal"
 }
