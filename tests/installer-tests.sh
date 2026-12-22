@@ -68,14 +68,15 @@ ok "installer with AUTO_INSTALL=no, alongside Windows: still the free space only
 
 # --- the end of the installation (install-late.sh)
 # erlate: /target/... lines of /proc/mounts in $ER/proc/mounts, BOOTDEV and FAILON as set; calls in $ER/calls
-erlate(){ : > $ER/calls; rm -rf $ER/target; mkdir -p $ER/target/tmp
-  CALLS=$ER/calls OTR_SYS=$ER/sys OTR_PROC=$ER/proc OTR_TARGET=$ER/target OTR_CDROM=$ER/cdrom PATH=$ER/bin:$PATH FAILON=${FAILON:-} BOOTDEV=${BOOTDEV:-default} sh $ERM/install-late.sh >/dev/null 2>$ER/err; ERC=$?; }
+erlate(){ : > $ER/calls; rm -rf $ER/target; mkdir -p $ER/target/tmp; echo medium > $ER/install-cd.id
+  CALLS=$ER/calls OTR_SYS=$ER/sys OTR_PROC=$ER/proc OTR_TARGET=$ER/target OTR_CDROM=$ER/cdrom OTR_CDID=$ER/install-cd.id PATH=$ER/bin:$PATH FAILON=${FAILON:-} BOOTDEV=${BOOTDEV:-default} sh $ERM/install-late.sh >/dev/null 2>$ER/err; ERC=$?; }
 ermounts(){ { echo "/dev/sr0 $ER/cdrom iso9660 ro 0 0"; for m in "$@"; do echo "${m%%:*} $ER/target${m#*:} ext4 rw 0 0"; done; } > $ER/proc/mounts; }
 ergrub(){ grep -qxF "in-target grub-install --target=i386-pc /dev/$1" $ER/calls && grep -qxF "grub-pc grub-pc/install_devices multiselect /dev/$1" $ER/calls && [ $ERC = 0 ]; }
 ernone(){ [ $ERC = 1 ] && ! grep -q "grub-install\|apt-install" $ER/calls && grep -q "no boot loader written" $ER/err; }
 FAILON=; BOOTDEV=default; rm -rf $ER/cdrom; mkdir -p $ER/cdrom/live
 ernew; erdisk sda usb; erdisk sdb sata; erpart sdb sdb2; ermounts /dev/sdb2:; erlate
 ok "boot loader (BIOS): no disk chosen before the partitioning (\"default\"): the disk the system was installed on" 'ergrub sdb && ! grep -q "default" $ER/calls'
+ok "end of the installation: the installer asks for the medium no more (no guest tools question for ever in a VM)" '[ $ERC = 0 ] && [ ! -e $ER/install-cd.id ]'
 ok "boot loader (BIOS): the EFI packages removed, then grub-pc, grub-install, update-grub, then install-finish.sh" '[ "$(grep -v "^grub-pc " $ER/calls | awk "{print \$1\" \"\$2}" | tr "\n" ";")" = "in-target dpkg;in-target debconf-set-selections;apt-install grub-pc;in-target grub-install;in-target update-grub;in-target /opt/openthinrdp/install-finish.sh;" ]'
 BOOTDEV=/dev/sda; erlate
 ok "boot loader (BIOS): another disk chosen in the partitioner than before it: that one gets it" 'ergrub sdb'

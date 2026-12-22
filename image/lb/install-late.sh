@@ -36,4 +36,9 @@ fi
 in-target /opt/openthinrdp/install-finish.sh "$CD" "$FW" || fail "the end of the installation failed: install-finish.sh"
 if [ -n "$FW" ]; then umount "$TARGET/mnt/otr-firmware"; fi
 rmdir "$TARGET/mnt/otr-firmware" 2>/dev/null
+# The medium is not asked for again: in a virtual machine the installer's next step installs the guest tools of the
+# hypervisor (finish-install 08hw-detect), and its apt-install then asks to insert the CD, for ever, because the CD can
+# no longer be mounted in the new system (its line in /etc/fstab is gone, install-finish.sh). Without this file
+# apt-install leaves the CD alone.
+rm -f "${OTR_CDID:-/var/lib/install-cd.id}"
 exit 0
