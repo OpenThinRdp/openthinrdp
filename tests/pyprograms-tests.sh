@@ -1,7 +1,7 @@
 # The Python programs of the thin client, run as they are: the VNC bridge of the remote screen (vncbridge.py), the badge
 # reader (lib/badge.py), the key made by the TPM (lib/signin-keygen.py), the background of X (background.py) and the
 # screens of ui.py (its modes, its arguments, its Wi-Fi helpers). Sourced by run-tests.sh (ok, $OTR).
-apt-get install -y -qq --no-install-recommends xvfb xdotool procps python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core >/dev/null 2>&1
+x_pkgs xvfb xdotool procps python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core
 PD=$(mktemp -d)
 
 # --- vncbridge.py: started against a stand-in for x11vnc, spoken to with raw WebSocket frames ------------------------

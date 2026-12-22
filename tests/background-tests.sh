@@ -1,6 +1,6 @@
 # The background of X behind the kiosk (background.py). Sourced by run-tests.sh (ok,
 # $OTR). Run on a real X server (Xvfb, of this container only); the picture it makes checked pixel by pixel.
-apt-get install -y -qq --no-install-recommends xvfb python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme >/dev/null 2>&1
+x_pkgs xvfb python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme
 BGD=$(mktemp -d)
 Xvfb :37 -screen 0 400x300x24 -nolisten tcp >/dev/null 2>&1 & BGX=$!
 for _ in $(seq 100); do [ -e /tmp/.X11-unix/X37 ] && break; sleep 0.1; done
