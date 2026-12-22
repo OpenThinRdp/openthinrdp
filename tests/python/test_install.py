@@ -183,6 +183,13 @@ class Questions(unittest.TestCase):
                 self.choose(found, "unattended", [], named)
             self.assertEqual(why.exception.key, key)
 
+    def test_the_language_of_the_build_unless_the_site_says_one(self) -> None:
+        for site, locale, expected in (({}, "it_IT.UTF-8", "it"), ({"LANGUAGE": "de"}, "it_IT.UTF-8", "de"),
+                                       ({}, "zh_CN.UTF-8", "en")):
+            with mock.patch.object(installer.conf.files, "read", lambda f, site=site: "".join(
+                    f"{k}={v}\n" for k, v in site.items()) if f == installer.paths.SITE else None):
+                self.assertEqual(installer.language({"LOCALE": locale}), expected)
+
     def test_boot_parameters(self) -> None:
         cmdline = "boot=live otr.install=unattended otr.disk=/dev/sdb quiet"
         self.assertEqual((installer.option(cmdline, "otr.install"), installer.option(cmdline, "otr.disk"), installer.option(cmdline, "x")),

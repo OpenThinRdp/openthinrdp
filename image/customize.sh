@@ -60,7 +60,7 @@ rm -rf "$T/tmp/otr-debs"
 # (%q: the password hash is full of "$", and chroot.sh sources this file)
 printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nFREERDP_FROM=%q\nADMIN_PASSWORD_HASH=%q\n' "$LOCALE" "$TIMEZONE" "$KEYBOARD" "$FREERDP_FROM" "${ADMIN_PASSWORD_HASH:-}" > "$T/etc/openthinrdp/build.env"
 # what the installer asks of build.conf (otr/install)
-printf 'AUTO_INSTALL=%s\nINSTALL_DISK=%s\n' "${AUTO_INSTALL:-yes}" "${INSTALL_DISK:-}" > "$T/etc/openthinrdp/install.conf"
+printf 'AUTO_INSTALL=%s\nINSTALL_DISK=%s\nLOCALE=%s\n' "${AUTO_INSTALL:-yes}" "${INSTALL_DISK:-}" "$LOCALE" > "$T/etc/openthinrdp/install.conf"
 cp $B/image/chroot.sh "$T/tmp/openthinrdp.chroot"
 inch bash /tmp/openthinrdp.chroot
 rm -f "$T/tmp/openthinrdp.chroot" "$T/etc/openthinrdp/build.env"

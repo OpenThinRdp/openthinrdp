@@ -2,6 +2,8 @@
 # there (it has its base, and its installation removed the live system and the other CPU's microcode).
 
 # Debian's "important" packages: the base of a system
+init
+linux-sysctl-defaults
 systemd
 systemd-sysv
 udev
@@ -33,6 +35,7 @@ live-boot
 live-boot-initramfs-tools
 live-config
 live-config-systemd
+alsa-topology-conf
 amd64-microcode
 intel-microcode
 grub-pc-bin

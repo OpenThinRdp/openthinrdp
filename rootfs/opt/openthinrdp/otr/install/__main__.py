@@ -1,6 +1,6 @@
 """The installer, started by openthinrdp-install.service from the entries of the boot menu of the ISO:
 otr.install=disk (asks before erasing), alongside (only the free space), unattended (no question when the disk is
-certain). Answers of build.conf in /etc/openthinrdp/install.conf: AUTO_INSTALL, INSTALL_DISK."""
+certain). Answers of build.conf in /etc/openthinrdp/install.conf: AUTO_INSTALL, INSTALL_DISK, LOCALE."""
 import subprocess
 import time
 from pathlib import Path
@@ -99,7 +99,8 @@ def medium_device() -> str:
 
 
 def language(answers_file: dict[str, str]) -> str:
-    chosen = conf.Layers().get("LANGUAGE") or answers_file.get("LOCALE", "en")[:2]
+    # the project's own LANGUAGE=en is left out: as before, the installer speaks the language of the build
+    chosen = conf.Layers((paths.CONF, paths.SITE)).get("LANGUAGE") or answers_file.get("LOCALE", "en")[:2]
     return "en" if chosen == "zh" else chosen      # the text console has no Chinese characters
 
 
