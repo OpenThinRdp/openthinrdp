@@ -1,5 +1,5 @@
 # The browsers a device can have (BROWSER): one table for the installer (browser-install.sh), the start of a page
-# (browser.sh) and the settings page of the kiosk (kiosk-settings.sh); settings.schema takes the same names (the tests
+# and the settings page of the kiosk (otr/kiosk); settings.schema takes the same names (the tests
 # check it). Sourced; no other library needed.
 # name|label|package (its command too)|architectures|maker's repository (none: Debian)|its key|key format|the name the
 # maker's own package gives its list (ours is not added twice)|the fingerprints of the main keys the key file may hold (nothing else may be in it)

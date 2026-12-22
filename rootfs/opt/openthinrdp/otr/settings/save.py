@@ -158,3 +158,7 @@ def main(arguments: list[str]) -> int:
     for line in lines:
         print(line)
     return 0 if done else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

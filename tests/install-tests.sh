@@ -171,13 +171,4 @@ eval "$(grep '^efi_only(){' $IS)"
 ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a UEFI one keeps the list whole" '[ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed os-prober | INSTALL_EFI=/nonexistent efi_only | tr "\n" " ")" = "zstd os-prober " ] &&
   mkdir -p $IT/efi && [ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed | INSTALL_EFI=$IT/efi efi_only | tr "\n" " ")" = "zstd shim-signed grub-efi-amd64-signed " ] &&
   grep -q "grep -v .\^firmware-. | efi_only | while read -r p" $IS'
-# the line of the kiosk that measures the time from power on, run on its own (the uptime file replaced by a test one):
-# a kiosk restarted by an update finds the mark of this start (install.sh makes it) and says nothing; a start of the device says
-BR=$(sed -n '/^  \[ -e "\$OTR_KRUN\/kiosk.bootready" \] || {/,/^    \[ "\$up" -lt 600 \] && ev /p' $OTR/kiosk.sh | sed "s#/proc/uptime#$IT/uptime#")
-brun(){ ( OTR_KRUN=$IT/krun; mkdir -p $OTR_KRUN; rm -f $OTR_KRUN/kiosk.bootready; [ "${2:-}" = mark ] && : > $OTR_KRUN/kiosk.bootready; echo "$1 0" > $IT/uptime; : > $IT/bev
-    ev(){ echo "$*" >> $IT/bev; }; eval "$BR"; [ -e $OTR_KRUN/kiosk.bootready ] && echo marked >> $IT/bev; cat $IT/bev ); }
-ok "update: install.sh makes the mark of this start before it restarts the kiosk (the behaviour of the kiosk with and without it: the next test)" 'a=$(grep -n "touch \$OTR_KRUN/kiosk.bootready" $IS | cut -d: -f1); b=$(grep -n "otr_session_restart; fi" $IS | cut -d: -f1); [ -n "$a" ] &&
-  [ "$a" -lt "$b" ]'
-ok "update: the kiosk restarted by an update does not log its start as the time from power on; a start of the device does, within 10 minutes of it" '[ "$(echo "$BR" | wc -l)" = 2 ] && [ "$(brun 42.5)" = "sign-in screen ready 42 s after power on
-marked" ] && [ "$(brun 42.5 mark)" = "marked" ] && [ "$(brun 700.1)" = "marked" ]'
 rm -rf $IT

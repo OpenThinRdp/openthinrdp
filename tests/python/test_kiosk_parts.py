@@ -9,7 +9,8 @@ from typing import Any
 from unittest import mock
 
 from otr import client, conf, files
-from otr.kiosk import badge, device, firststart, notice, power
+from otr import device
+from otr.kiosk import badge, firststart, notice, power
 from otr.texts import Texts
 
 

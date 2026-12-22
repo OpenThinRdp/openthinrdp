@@ -54,9 +54,9 @@ alarm
 BOOTED=$(( NOW - $(cut -d. -f1 /proc/uptime) ))
 # a remote session open (lib/common.sh otr_session)
 in_session(){ otr_session >/dev/null; }
-# a question over everything, the session too (ui.py ask): 0 = the first button, 70 = no answer in time
+# a question over everything, the session too (otr/kiosk/screens/ask.py): 0 = the first button, 70 = no answer in time
 ask(){ pgrep -x Xorg >/dev/null && id "$OTR_KIOSK_USER" >/dev/null 2>&1 || return 70
-  runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 python3 "$OTR/ui.py" ask "$@" >/dev/null 2>&1 < /dev/null; }
+  runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 "$OTR/run" kiosk.screens.ask ask "$@" >/dev/null 2>&1 < /dev/null; }
 
 # --- 2) scheduled jobs: <id>|<when>|once/daily/weekly|<days 1-7>|restart/poweroff/message/update|<targets>|<force>|<text>
 # Targets: * (all), names of devices, g:<group>, separated by commas. The time passed (a job runs within 3 hours of
@@ -91,7 +91,7 @@ run_jobs(){
     if [ "$act" != update ] && [ "$BOOTED" -gt "$t" ]; then job_result "$id" "$t" off "$act" "switched on after the time"; continue; fi
     case "$act" in
       message)
-        setsid runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 python3 "$OTR/ui.py" ask --heading="$(cfg TITLE)" --text="$text" \
+        setsid runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 "$OTR/run" kiosk.screens.ask ask --heading="$(cfg TITLE)" --text="$text" \
           --button="OK:0" --primary=0 --timeout=900 >/dev/null 2>&1 < /dev/null &
         job_result "$id" "$t" "done" "$act" ;;
       update)

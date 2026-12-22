@@ -1,5 +1,5 @@
 #!/bin/bash
-# The USB devices that go to Windows whole wait until the remote desktop is up (kiosk.sh, as root through sudo).
+# The USB devices that go to Windows whole wait until the remote desktop is up (asked by the session through otrd).
 #   hold VID:PID...   the hub port of every connected USB device with one of these ids is switched off (the device
 #                     is gone, as if unplugged) until "release", or by itself after 2 minutes whatever happens
 #   release           those ports back on: the devices are found again as just plugged in, with the desktop

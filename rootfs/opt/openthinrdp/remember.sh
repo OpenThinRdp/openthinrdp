@@ -31,7 +31,7 @@ case "$1" in
     [ -n "$p" ] && [ "$u" = "$(cfg DEFAULT_USER)" ] || exit 1
     printf '%s\t%s\n' "$u" "$p" ;;
   mac)
-    # the MAC address of the PC learnt after a connection (kiosk.sh), for Wake-on-LAN when WAKE_MAC is empty
+    # the MAC address of the PC learnt after a connection, for Wake-on-LAN when WAKE_MAC is empty
     h=$2; m=$(echo "$3" | tr 'A-F' 'a-f')
     [[ $h =~ ^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$ ]] && [[ $m =~ ^([0-9a-f]{2}:){5}[0-9a-f]{2}$ ]] || exit 1
     [ "$(cat "$OTR_LIB/wake/$h" 2>/dev/null)" = "$m" ] && exit 0

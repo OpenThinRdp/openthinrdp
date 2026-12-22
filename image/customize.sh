@@ -31,8 +31,6 @@ printf 'APT::Install-Recommends "false";\nAptitude::Recommends-Important "false"
 rm -f "$T/etc/apt/apt.conf.d/99mmdebstrap"
 echo thinclient > "$T/etc/hostname"
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tthinclient\n::1\t\tlocalhost ip6-localhost ip6-loopback\n' > "$T/etc/hosts"
-# network: apply.sh writes the adapters at the first start
-printf 'source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n' > "$T/etc/network/interfaces"
 
 # the live system copied into memory at start, when the PC has enough (in the initramfs: chroot.sh checks it)
 [ $ARCH = arm64 ] || install -D -m 0644 $B/image/live-toram.sh "$T/usr/lib/live/boot/9991-openthinrdp-toram.sh"

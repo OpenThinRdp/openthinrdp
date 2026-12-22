@@ -1,7 +1,0 @@
-"""What the screen needs done as root (otr/daemon/). Started by openthinrdp-otrd.socket when the kiosk first asks."""
-import sys
-
-sys.path.insert(0, "/opt/openthinrdp")
-from otr.daemon.server import main  # noqa: E402
-
-main()

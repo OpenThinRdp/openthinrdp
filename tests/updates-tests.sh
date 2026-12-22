@@ -11,8 +11,7 @@ M=/tmp/mgmt; H=$(hostname); B=$OTR_LIB/branding; mkdir -p $M/config/branding/$H 
 cp /src/image/branding/logo.png /src/image/branding/splash.png $OTR/branding/
 png $M/config/branding/logo.png 200 80; $OTR/branding.sh sync $M
 ok "common logo copied" 'cmp -s $M/config/branding/logo.png $B/logo.png && grep -qx logo=common $B/source'
-ok "the kiosk uses it" '[ "$(otr_logo)" = $B/logo.png ]'
-ok "no boot image in the folder: the image's own" '[ "$(otr_splash)" = $OTR/branding/splash.png ] && grep -qx splash=image $B/source'
+ok "no boot image in the folder: the image's own" 'grep -qx splash=image $B/source'
 png $M/config/branding/$H/logo.png 100 40; $OTR/branding.sh sync $M
 ok "the logo of the device wins" 'cmp -s $M/config/branding/$H/logo.png $B/logo.png && grep -qx logo=device $B/source'
 cp $B/logo.png /tmp/prev-logo.png
@@ -31,7 +30,7 @@ $OTR/branding.sh splash
 ok "first run: what the theme shows counts as applied, nothing rebuilt" '[ -s $B/splash-applied ] && [ ! -f /tmp/systemd-run.args ]'
 png $M/config/branding/splash.png 640 360; $OTR/branding.sh sync $M
 sed -i 's/^BG_TOP=.*/BG_TOP=#336699/' $OTR_CONF; $OTR/branding.sh splash
-ok "background picture and colors of the site never touch the boot splash" '[ "$(otr_splash)" = $B/splash.png ] && [ ! -f /tmp/systemd-run.args ] && cmp -s $OTR/branding/splash.png $TH/logo.png'
+ok "background picture and colors of the site never touch the boot splash" '[ ! -f /tmp/systemd-run.args ] && cmp -s $OTR/branding/splash.png $TH/logo.png'
 # a device whose boot splash carries the folder's picture
 cp $M/config/branding/splash.png $TH/logo.png; rm -f $B/splash-applied; $OTR/branding.sh splash
 ok "a boot splash carrying the folder's picture is rebuilt in the background" 'grep -q "branding.sh splash-now" /tmp/systemd-run.args'
@@ -41,7 +40,7 @@ ok "the image's own picture and colors again, initramfs rebuilt once, then in li
   [ ! -f /tmp/systemd-run.args ]'
 sed -i '/^BG_/d' $OTR_CONF; rm -rf /boot/grub /etc/default/grub /usr/local/bin/systemd-run /usr/local/bin/update-initramfs $TH /tmp/prev-logo.png /tmp/systemd-run.args /tmp/initramfs.runs
 rm -rf $M/config/branding/$H $M/config/branding/*.png; $OTR/branding.sh sync $M
-ok "removed from the folder: back to the image's own" '[ ! -f $B/logo.png ] && [ ! -f $B/splash.png ] && [ "$(otr_logo)" = "$(cfg LOGO)" ] && grep -q "logo removed from the management folder" $OTR_EVENTS'
+ok "removed from the folder: back to the image's own" '[ ! -f $B/logo.png ] && [ ! -f $B/splash.png ] && grep -q "logo removed from the management folder" $OTR_EVENTS'
 reportrun
 ok "the status says where they come from" 'grep -qx "BRANDING=logo=image splash=image" /run/openthinrdp-status.txt'
 
@@ -71,7 +70,6 @@ ok "github: a check older than 3 hours asks again" '[ "$(cat $U/status)" != x ]'
 # the beta channel: the newest of the release and of the beta (tag "beta"), its package from there; stable never
 # sees the beta; a release newer than the beta wins
 rm -rf $U/pkg-* $U/attempts-*; release 0.2.0 p@example.invalid /tmp/otr-release; release 0.2.1 p@example.invalid /tmp/otr-beta
-export OTR_UPDATE_BETA_URL=file:///tmp/otr-beta
 github_check
 ok "beta channel: a device on stable never sees the beta" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ ! -d $U/pkg-0.2.1 ]'
 rm -rf $U/pkg-* $U/attempts-*; echo UPDATE_CHANNEL=beta >> $OTR_CONF; github_check
@@ -80,7 +78,7 @@ rm -rf $U/pkg-* $U/attempts-*; release 0.2.2 p@example.invalid /tmp/otr-release;
 ok "beta channel: a release newer than the beta wins" 'grep -q "^found 0.2.2 (github): install started" $U/status'
 rm -rf $U/pkg-* $U/attempts-*; release 0.2.3 x@example.invalid /tmp/otr-beta; github_check
 ok "beta channel: a beta signed by another key is refused as any release" '[ "$REL_OK" = 1 ] && grep -q "IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.3 ]'
-sed -i '/^UPDATE_CHANNEL=/d' $OTR_CONF; unset OTR_UPDATE_BETA_URL; rm -rf /tmp/otr-beta $U/pkg-* $U/attempts-*; release 0.2.0 p@example.invalid /tmp/otr-release
+sed -i '/^UPDATE_CHANNEL=/d' $OTR_CONF; rm -rf /tmp/otr-beta $U/pkg-* $U/attempts-*; release 0.2.0 p@example.invalid /tmp/otr-release
 rm -rf /tmp/otr-release; github_check
 ok "github: not reachable is retried at the next run" 'grep -q "not reachable" $U/status && [ ! -f $U/github-checked ]'
 rm -rf $U/pkg-* $U/attempts-*
@@ -141,14 +139,13 @@ release 0.3.3 p@example.invalid /tmp/r; version_index 0.3.3; to 0.3.3; $OTR/auto
 ok "UPDATE_TO the installed version: up to date, nothing newer" 'grep -q "^up to date: 0.3.3 (share, UPDATE_TO=0.3.3" $U/status'
 to 0.1.5; $OTR/auto-update.sh check /tmp/share
 ok "UPDATE_TO below the first version that knows it: refused" 'grep -q "^IGNORED: UPDATE_TO=0.1.5, going back is possible to 0.2.0 or later" $U/status'
-export OTR_UPDATE_TAG_URL=file:///tmp/otr-tags/v%s
-release 0.3.1 p@example.invalid /tmp/otr-tags/v0.3.1; release 0.4.0 p@example.invalid /tmp/otr-release
+release 0.3.1 p@example.invalid $GH/v0.3.1; release 0.4.0 p@example.invalid /tmp/otr-release
 to ""; github_check; rm -rf $U/pkg-* $U/attempts-*
 to 0.3.1; $OTR/auto-update.sh check-github
 ok "github: a changed UPDATE_TO is asked at once, the release v<version> is taken" 'grep -q "^found 0.3.1 (github, UPDATE_TO=0.3.1): going back from 0.3.3" $U/status && [ -f $U/pkg-0.3.1/install.sh ]'
-release 0.3.1 s@example.invalid /tmp/otr-tags/v0.3.1; to 0.3.1; github_check
+release 0.3.1 s@example.invalid $GH/v0.3.1; to 0.3.1; github_check
 ok "github: the release of one version needs the project signature too" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status'
-unset OTR_UPDATE_TAG_URL; rm -rf /tmp/otr-tags /tmp/r
+rm -rf $GH/v* /tmp/r
 # going back puts back the .deb of that version (install.sh alone installs only newer ones)
 dummy(){ debmk otr-dummy "$1" all "$2"; }
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
@@ -161,7 +158,7 @@ ok "going back: the older .deb of the package is put back, the version recorded"
 ok "an install done: the band of a newer version (said before it) is gone" '[ ! -f /run/openthinrdp-newer ]'
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
-rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs/amd64 $U/pkg-0.3.1/debs/arm64; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh
+rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs/amd64 $U/pkg-0.3.1/debs/arm64; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh; echo 0.3.1 > $U/pkg-0.3.1/VERSION
 darch 1.5 amd64 $U/pkg-0.3.1/debs/amd64/otr-dummy_1.5_amd64.deb; darch 1.0 arm64 $U/pkg-0.3.1/debs/arm64/otr-dummy_1.0_arm64.deb
 echo "stand-in-package" > $OTR_LIB/packages-missing; $OTR/auto-update.sh install 0.3.1 downgrade
 ok "an install that left packages missing says so in its status at once, not only at the next check" 'grep -q "^up to date: 0.3.1 .*DEGRADED: missing packages stand-in-package" $U/status'
@@ -171,21 +168,11 @@ dpkg -r otr-dummy >/dev/null 2>&1; rm -f /tmp/otr-dummy-2.deb; to ""
 # --- post-quantum signatures (ML-DSA-65) next to the OpenPGP ones: throw-away keys of OpenSSL (lib/common.sh pq_check)
 pq_keys
 pqclean(){ rm -rf $U/pkg-* $U/attempts-* $U/bad-signature; }
-ok "ML-DSA: the OpenSSL of the device checks ML-DSA-65 signatures (pq_verify); a changed file, another key, an Ed25519 key fail" 'echo data > $PQ/m && pqs $PQ/site.key $PQ/m &&
-  head -1 $PQ/m.mldsa | grep -qx "OTR-MLDSA65 1" && [ $(wc -l < $PQ/m.mldsa) = 2 ] && pq_verify $PQ/m $PQ/m.mldsa $PQ/site.pem && ! pq_verify $PQ/m $PQ/m.mldsa $PQ/stranger.pem &&
-  pq_verify $PQ/m $PQ/m.mldsa $PQ/stranger.pem $PQ/site.pem && pq_key_ok $PQ/site.pem && ! pq_key_ok $PQ/ed.pem && echo more >> $PQ/m && ! pq_verify $PQ/m $PQ/m.mldsa $PQ/site.pem'
-ok "ML-DSA: a signature made by Windows (CNG, the manager) verifies with the OpenSSL of the device, its key reads as ML-DSA-65" 'X=/src/tests/fixtures/mldsa; pq_key_ok $X/windows-cng-test-only.pem &&
-  pq_verify $X/windows-cng-message $X/windows-cng-message.mldsa $X/windows-cng-test-only.pem &&
-  [ "$(pq_fingerprint $X/windows-cng-test-only.pem)" = 31F60BB46E8A01132ACEAE28B75C07C821AF5C3DFE5D1376D21F2C331D48628C ] &&
-  ! pq_verify $X/windows-cng-message $X/windows-cng-message.mldsa $PQ/site.pem'
-ok "ML-DSA: a .mldsa without its header line, or cut short, is not good" 'echo data > $PQ/m && pqs $PQ/site.key $PQ/m && sed -n 2p $PQ/m.mldsa > $PQ/m.b && ! pq_verify $PQ/m $PQ/m.b $PQ/site.pem &&
-  { echo "OTR-MLDSA65 1"; sed -n 2p $PQ/m.mldsa | cut -c5-; } > $PQ/m.c && ! pq_verify $PQ/m $PQ/m.c $PQ/site.pem && { echo "OTR-MLDSA65 2"; sed -n 2p $PQ/m.mldsa; } > $PQ/m.d &&
-  ! pq_verify $PQ/m $PQ/m.d $PQ/site.pem'
 ok "SIGN_PQ auto or required, never off" 'printf "SIGN_PQ=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=required" && printf "SIGN_PQ=off\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=auto" && sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SIGN_PQ'
 # the fleet of today: no post-quantum key on the device
 pqclean; release 0.6.0 s@example.invalid /tmp/share/updates; printf 'OTR-MLDSA65 1\ngarbage\n' > /tmp/share/updates/LATEST.txt.mldsa; $OTR/auto-update.sh check /tmp/share
-ok "no post-quantum key on the device (the devices of today): as before, a .mldsa is not even read" 'grep -q "^found 0.6.0 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ] && [ -z "$(pq_required)" ] && [ ! -e $U/LATEST.txt.mldsa ]'
+ok "no post-quantum key on the device (the devices of today): as before, a .mldsa is not even read" 'grep -q "^found 0.6.0 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ] && [ ! -e $OTR_LIB/pq-required.github ] && [ ! -e $U/LATEST.txt.mldsa ]'
 pqclean; printf 'SIGN_PQ=required\n' >> $OTR_CONF; $OTR/auto-update.sh check /tmp/share
 ok "SIGN_PQ=required on a device without a post-quantum key: nothing taken, said" 'grep -q "^IGNORED: LATEST.txt (share): SIGN_PQ=required but this device has no post-quantum key" $U/status && [ ! -d $U/pkg-0.6.0 ]'
 sed -i '/^SIGN_PQ=/d' $OTR_CONF
@@ -202,7 +189,7 @@ ok "share: a .mldsa of another key is refused like a bad .sig" 'grep -q "^IGNORE
   grep -q "update from share refused: its post-quantum signature" $OTR_EVENTS'
 pqclean; pqs $PQ/site.key /tmp/share/updates/LATEST.txt; $OTR/auto-update.sh check /tmp/share
 ok "share: a good .mldsa of the site key taken, and from then on required on this channel" 'grep -q "^found 0.6.2 (share)" $U/status && [ -f $OTR_LIB/pq-required.share ] &&
-  grep -q "post-quantum signature (share): a good one found, required from now on" $OTR_EVENTS && [ "$(pq_required)" = share ]'
+  grep -q "post-quantum signature (share): a good one found, required from now on" $OTR_EVENTS'
 cp /tmp/share/updates/LATEST.txt.mldsa $PQ/old.mldsa; pqclean; release 0.6.3 s@example.invalid /tmp/share/updates; $OTR/auto-update.sh check /tmp/share
 ok "share: the .mldsa taken away (back to the OpenPGP signature alone): refused" 'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature (.mldsa), and this device has had good ones" $U/status && [ ! -d $U/pkg-0.6.3 ]'
 cp $PQ/old.mldsa /tmp/share/updates/LATEST.txt.mldsa; pqclean; $OTR/auto-update.sh check /tmp/share
@@ -234,8 +221,6 @@ ok "the status file without post-quantum keys: none" 'grep -qx "SITE_KEY_PQ=none
 # the user of the device asked before the remote screen (REMOTE_CONSENT=ask): no yes = nothing starts
 ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=off"'
-ok "ui.py: the question at the top (ask) compiles, a popup above the session, no keyboard focus" 'python3 -m py_compile $OTR/ui.py $OTR/screens/*.py &&
-  grep -q "WindowType.POPUP" $OTR/screens/ask.py && grep -q "set_can_focus(False)" $OTR/screens/ask.py'
 for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "grep -q '^REMOTE_ASK_T = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_YES = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_NO = ' $OTR/lang/$l.txt"; done
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
 ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" &&
@@ -372,10 +357,6 @@ ok "managed: an index of the newest release signed by another key than the proje
 avail 0.4.2 p@example.invalid; $OTR/auto-update.sh check /tmp/share
 ok "managed: the newest release no newer than the device is not said" '[ ! -f /run/openthinrdp-newer ]'
 avail 0.5.0 p@example.invalid; $OTR/auto-update.sh check /tmp/share
-ok "the band of a newer version: its text, closed until the next start; the security notice comes first" '( kload; otr_lang_load "$OTR/lang/en.txt"; rm -f $OTR_KRUN/notice-closed /run/openthinrdp-notice
-  notice_band_args && [ "$NB_ID" = newer-0.5.0 ] && [ "$NB_MANAGED" = yes ] && printf "%s\n" "${NB_ARGS[@]}" | grep -q "0.5.0" &&
-  echo newer-0.5.0 > $OTR_KRUN/notice-closed && ! notice_band_args &&
-  printf "id=n1\ntext=a notice\nmanaged=yes\n" > /run/openthinrdp-notice && notice_band_args && [ "$NB_ID" = n1 ]; r=$?; rm -f /run/openthinrdp-notice $OTR_KRUN/notice-closed; exit $r )'
 $OTR/auto-update.sh check-github >/dev/null 2>&1
 ok "an update check from GitHub never keeps the band of a management folder" '[ ! -f /run/openthinrdp-newer ]'
 rm -rf /tmp/share/updates/available
@@ -384,10 +365,6 @@ ok "major update, no management folder: installed by itself, nothing asked" 'gre
 mv /tmp/cc2 $OTR_LIB/central-common.conf; rm -rf $U/pkg-* $U/attempts-* /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
 rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
-# nothing is asked about an update on the device any more; the sign-in screen is drawn again when a newer version is
-# said for a managed device (form_sig: what the screen showing was drawn from, the watcher compares), for its band
-ok "kiosk: no update question; the form redrawn when a newer version is said" '! grep -rq "update_question\|openthinrdp-update-offer" $OTR/kiosk.sh $OTR/lib/ &&
-  ( kload; rm -f /run/openthinrdp-newer; a=$(form_sig); printf "version=0.9.9\nsecurity_missing=no\n" > /run/openthinrdp-newer; b=$(form_sig); rm -f /run/openthinrdp-newer; [ "$a" != "$b" ] && [ -n "$a" ] )'
 
 # --- packages by architecture (lib/common.sh): the package list and the .deb files of an update package
 PL=/src/image/packages.list
@@ -415,26 +392,3 @@ ok "images: one dpkg filter for both (image/common.sh), the languages en, it and
   [ "$(grep -l "^get()\|^rgb()" -r /src/image)" = /src/image/common.sh ]'
 # (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 rm -rf $PD /tmp/pl
-# one place checks a release index: the signature, the post-quantum one, its fields (lib/update-fetch.sh), for the updater of
-# the device and for the step through 0.4.4 (update-bridge.sh, which runs from its package on a device of before 0.4.3: it takes the
-# library of that package, never the one installed)
-ok "release index: auto-update.sh and update-bridge.sh check it with the same two functions; the bridge sources the library of its own package" '! cat $OTR/auto-update.sh $OTR/update-bridge.sh | grep -v "^[[:space:]]*#" | grep -qE "sig_verify|pq_check|pq_key_ok" &&
-  grep -q "^ *upd_verify_index get" $OTR/auto-update.sh $OTR/update-bridge.sh && grep -q "upd_index_fields" $OTR/auto-update.sh $OTR/update-bridge.sh &&
-  grep -qxF ". \"\$HERE/lib/update-fetch.sh\"" $OTR/update-bridge.sh && ! grep -v "^[[:space:]]*#" $OTR/update-bridge.sh | grep -q "/opt/openthinrdp/lib\|\$OTR/lib" &&
-  grep -q "^HERE=\$(cd \"\$(dirname \"\$0\")\" && pwd)" $OTR/update-bridge.sh && grep -q "bash rootfs/opt/openthinrdp/update-bridge.sh \"\$BRIDGE\"" /src/management/publish/install.sh'
-# (a rule on the code base: about the source itself)
-ui=/tmp/ui.idx; printf 'version=1.2.3\nfile=openthinrdp-update-1.2.3.tar.gz\nsha256=%s\n' "$(printf x | sha256sum | cut -c1-64)" > $ui
-ok "release index fields: version, package and hash read, anything else than a name, a .tar.gz and 64 hex digits refused" '( . $OTR/lib/update-fetch.sh; upd_index_fields $ui && [ "$UPD_V $UPD_F" = "1.2.3 openthinrdp-update-1.2.3.tar.gz" ] && [ ${#UPD_H} = 64 ] &&
-  ! { sed "s/^version=.*/version=1 2/" $ui > $ui.b; upd_index_fields $ui.b; } && ! { sed "s/^file=.*/file=..\/x.tar.gz/" $ui > $ui.b; upd_index_fields $ui.b; } &&
-  ! { sed "s/^file=.*/file=x.zip/" $ui > $ui.b; upd_index_fields $ui.b; } && ! { sed "s/^sha256=\(.\{63\}\).*/sha256=\1/" $ui > $ui.b; upd_index_fields $ui.b; } && ! upd_index_fields /nonexistent )'
-rm -f $ui $ui.b
-# upd_verify_index with stand-ins for the checks themselves (tested with the real keys above): its order and its answers
-ok "release index: a bad signature ends it before anything post-quantum is fetched (1); a bad post-quantum one is 3; no answer for it is said in UPD_PQ_RC; no key, nothing fetched" '( . $OTR/lib/update-fetch.sh; d=$(mktemp -d); echo x > $d/LATEST.txt; KS=(k1); PS=(p1); GOT=""
-  get(){ GOT+="$1 "; [ "${GETRC:-0}" = 0 ] && echo got > "$2"; return ${GETRC:-0}; }
-  sig_verify(){ [ "${SIGOK:-1}" = 1 ]; }; pq_key_ok(){ [ "${PQKEY:-1}" = 1 ]; }; pq_check(){ PQWHY="no good"; [ "${PQOK:-1}" = 1 ]; }
-  upd_verify_index get versions/1.2.txt github $d KS PS; a=$?; ga=$GOT; GOT=""
-  SIGOK=0 upd_verify_index get LATEST.txt github $d KS PS; b=$?; gb=$GOT; GOT=""
-  PQOK=0 upd_verify_index get LATEST.txt github $d KS PS; c=$?; GOT=""
-  GETRC=1 upd_verify_index get LATEST.txt github $d KS PS; e=$?; erc=$UPD_PQ_RC; GOT=""
-  PQKEY=0 upd_verify_index get LATEST.txt share $d KS PS; f=$?; gf=$GOT; frc=$UPD_PQ_RC; rm -rf $d
-  [ $a = 0 ] && [ "$ga" = "versions/1.2.txt.sig versions/1.2.txt.mldsa " ] && [ $b = 1 ] && [ "$gb" = "LATEST.txt.sig " ] && [ $c = 3 ] && [ $e = 0 ] && [ $erc = 1 ] && [ $f = 0 ] && [ "$gf" = "LATEST.txt.sig " ] && [ $frc = 0 ] )'

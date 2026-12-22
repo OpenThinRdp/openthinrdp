@@ -124,9 +124,6 @@ ok "sign-in key: the key is made by the TPM, its authorization read on stdin, ne
   [ "$e" = "the authorization must be 32 hexadecimal characters" ] && e2=$(printf "%032d\n" 7 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss 2>&1 >/dev/null); [ "$e2" != "$e" ] &&
   [ ! -s /tmp/k.tss ] && grep -qF "(b\"parent\", b\"0x4000000B\")" $OTR/lib/signin-keygen.py'
 ok "sign-in key: find takes the name typed and nothing more (the sudo rule lets any argument follow it)" 'echo 482691735204 | skey find rossi extra >/dev/null 2>&1; [ $? = 2 ]'
-ok "sign-in key: sudo lets the kiosk only ask whose secret it is (signin-key.sh find), nothing else of the script; the kiosk in the tss group" 'may $OTR/signin-key.sh find && may $OTR/signin-key.sh find 1234 &&
-  ! may $OTR/signin-key.sh && ! may $OTR/signin-key.sh status && ! may $OTR/signin-key.sh enroll u && ! may $OTR/signin-key.sh install && ! may $OTR/signin-key.sh forget u && ! may $OTR/signin-key.sh lockout && ! may $OTR/signin-key.sh unlock &&
-  { grep -qx "getent group tss >/dev/null && usermod -aG tss kiosk" /src/image/chroot.sh; } && grep -qF "usermod -aG tss \"\$OTR_KIOSK_USER\"" $OTR/boot.sh'
 # (the two last lines: the build of the image and the start of a real system cannot run here)
 ok "sign-in settings: password by default, the Windows password as a way out off; the values (anything but on is off), the minutes, the NetBIOS name and the domain controllers checked; kept for the management folder" '[ "$(cfg SIGNIN)" != x ] &&
   grep -q "^SIGNIN=password$" $OTR_DEFAULTS && grep -q "^SIGNIN_PASSWORD=off$" $OTR_DEFAULTS && grep -q "^SIGNIN_DESKTOP=station$" $OTR_DEFAULTS &&
@@ -135,103 +132,6 @@ ok "sign-in settings: password by default, the Windows password as a way out off
   ! check x "SIGNIN_NETBIOS=ABCDEFGHIJKLMNOP" && ! check x "SIGNIN_KDCS=dc1.example.test bad/name" && ! check x "BADGE_READER=nope" &&
   grep -q "^&fixed SIGNIN SIGNIN_PASSWORD SIGNIN_DESKTOP SIGNIN_LOCK SIGNIN_KDCS SIGNIN_NETBIOS BADGE_READER$" $OTR/settings.schema'
 
-# the kiosk: the screen, whose secret it is, the Kerberos and the options of FreeRDP
-(
-  kload; otr_lang_load $OTR/lang/en.txt
-  ui(){ printf '%s\n' "$@" > /tmp/ui.args; return 0; }
-  # SIGNIN off, or nobody enrolled: the password as always
-  printf 'SIGNIN=password\n' > $OTR_CONF; cfg_load; signin_ui; echo "[$SIGNIN_UI]" > /tmp/ui.off
-  # (the container has no TPM: its device stood in for)
-  SIGNIN_TPM=/dev/null
-  printf 'SIGNIN=pin\nDEFAULT_USER=PESA-1\n' > $OTR_CONF; cfg_load
-  mv $SDIR/p /tmp/p.away; signin_ui; echo "[$SIGNIN_UI]" > /tmp/ui.nobody
-  # only a person waiting for the certificate: nobody can sign in yet
-  mkdir -p $SDIR/p/wait.new; : > $SDIR/p/wait.new/user; signin_ui; echo "[$SIGNIN_UI]" > /tmp/ui.waiting; rm -rf $SDIR/p; mv /tmp/p.away $SDIR/p
-  signin_ui; echo "[$SIGNIN_UI] $SIGNIN_FIXED" > /tmp/ui.pin
-  printf 'SIGNIN=badge\nSIGNIN_DESKTOP=personal\n' > $OTR_CONF; cfg_load; signin_ui; echo "[$SIGNIN_UI] $SIGNIN_FIXED" > /tmp/ui.badge
-  SIGNIN_TPM=/dev/tpmrm0
-  # signin_find through sudo (stood in for: the answer of signin-key.sh find)
-  sudo(){ if [ "$3" = find ]; then cat > /tmp/sf.in; printf "$SF_OUT"; return $SF_RC; fi; command sudo "$@"; }
-  U=x P=y SF_OUT='password mario PESA-1\nPassword.Pesa1\n' SF_RC=0; signin_find x 482691735204 && echo "$SIGNIN_KIND|$SIGNIN_ID|$U|$P" > /tmp/sf.ok; cp /tmp/sf.in /tmp/sf.in1
-  SF_OUT='120\n' SF_RC=4; signin_find x 1; echo "rc=$? $(grep -c "2 min" /tmp/ui.args)" > /tmp/sf.wait
-  SF_OUT='' SF_RC=5; signin_find x 1; grep -qF "$L_SIGNIN_BLOCKED" /tmp/ui.args && echo blocked > /tmp/sf.blocked
-  SF_OUT='0\n' SF_RC=3; signin_find x 1; grep -qF "$L_SIGNIN_WRONG" /tmp/ui.args && echo wrong > /tmp/sf.wrong
-  # Kerberos: the realm, the authority, the domain controllers, the NetBIOS name
-  mkdir -p /etc/openthinrdp/ca
-  printf 'DOMAIN=example.test\n' > $OTR_CONF; cfg_load
-  rm -f /etc/openthinrdp/ca/*.crt; signin_krb5 && echo made > /tmp/sk.noca || echo refused > /tmp/sk.noca
-  openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/ca.key -subj /CN=Test-CA -days 2 -out /etc/openthinrdp/ca/test.crt >/dev/null 2>&1
-  printf 'DOMAIN=example.test\nSIGNIN_KDCS=dc1.example.test dc2.example.test\n' > $OTR_CONF; cfg_load
-  signin_krb5 && cp $OTR_KRUN/krb5-signin.conf /tmp/sk.conf || echo refused > /tmp/sk.conf
-  # FreeRDP: what it gets (stood in for), with a certificate and with the password
-  xfreerdp3(){ cat <&3 > /tmp/frdp.args; printf '%s|%s|%s\n' "${KRB5_CONFIG-}" "${OPENSSL_CONF-}" "${TPM2OPENSSL_TCTI-}" > /tmp/frdp.env; }
-  setsid(){ [ "$1" = -w ] && shift; "$@"; }; stdbuf(){ shift; "$@"; }
-  krb_host(){ echo broker1.example.test; }; usb_reclaim(){ :; }; usb_opt(){ :; }; touch_ids(){ :; }; audio_defaults(){ :; }
-  frdp_caps(){ HASCAM=0 HASUDP=0 NTLMPKG=n KRBPKG=k MTUDP=(); }; cam_id(){ :; }; usb_opt_ids(){ :; }
-  printf 'DOMAIN=example.test\nRDP_AUTH=ntlm\n' > $OTR_CONF; cfg_load
-  SIGNIN_KIND=cert SIGNIN_ID=mario; ( connect 'PESA-1' 0123456789abcdef0123456789abcdef rdbroker.example.test ); cp /tmp/frdp.args /tmp/frdp.cert; cp /tmp/frdp.env /tmp/frdp.certenv
-  SIGNIN_KIND=""; ( connect u1 secret rdbroker.example.test ); cp /tmp/frdp.args /tmp/frdp.pw; cp /tmp/frdp.env /tmp/frdp.pwenv
-  rm -rf /etc/openthinrdp/ca /tmp/ca.key
-)
-ok "kiosk: the PIN or the badge only with SIGNIN set, a TPM and somebody enrolled; the station fixes its user, a personal desktop does not" '[ "$(cat /tmp/ui.off)" = "[]" ] &&
-  [ "$(cat /tmp/ui.nobody)" = "[]" ] && [ "$(cat /tmp/ui.waiting)" = "[]" ] && [ "$(cat /tmp/ui.pin)" = "[pin] 1" ] && [ "$(cat /tmp/ui.badge)" = "[badge] 0" ]'
-ok "kiosk: whose secret it is comes from signin-key.sh find (the secret on stdin): kind, person, user, credential" '[ "$(cat /tmp/sf.ok)" = "password|mario|PESA-1|Password.Pesa1" ] && [ "$(cat /tmp/sf.in1)" = 482691735204 ]'
-ok "kiosk: a wrong PIN, a wait (said in minutes), a device blocked: each said, back to the sign-in" '[ "$(cat /tmp/sf.wait)" = "rc=1 1" ] && grep -qx blocked /tmp/sf.blocked && grep -qx wrong /tmp/sf.wrong'
-ok "kiosk: a sign-in with a certificate needs the authority of the site on the device" 'grep -qx refused /tmp/sk.noca'
-ok "kiosk: the Kerberos of a certificate names the realm, the authority, every domain controller, the NetBIOS name as the same domain" 'grep -qx " default_realm = EXAMPLE.TEST" /tmp/sk.conf &&
-  grep -qx " canonicalize = true" /tmp/sk.conf && grep -q "^ pkinit_anchors = FILE:.*/signin-ca.pem$" /tmp/sk.conf && grep -qx " pkinit_kdc_hostname = dc1.example.test" /tmp/sk.conf &&
-  grep -qx " pkinit_kdc_hostname = dc2.example.test" /tmp/sk.conf && grep -qx " EXAMPLE = {" /tmp/sk.conf && [ "$(grep -cx "  kdc = dc[12].example.test" /tmp/sk.conf)" = 2 ]'
-ok "kiosk: with a certificate FreeRDP gets the key in the TPM as a smart card, NLA with Kerberos only (also with RDP_AUTH=ntlm), the broker by its own name" 'grep -qx "/smartcard-logon:cert:/etc/openthinrdp/signin/p/mario/cert.pem,key:/etc/openthinrdp/signin/p/mario/key.tss" /tmp/frdp.cert &&
-  grep -qx "/p:0123456789abcdef0123456789abcdef" /tmp/frdp.cert && grep -qx "/sec:nla" /tmp/frdp.cert && grep -qx "/auth-pkg-list:k" /tmp/frdp.cert && ! grep -qx "/auth-pkg-list:n" /tmp/frdp.cert &&
-  grep -qx "/v:broker1.example.test" /tmp/frdp.cert && grep -qx ".*/krb5-signin.conf|/opt/openthinrdp/lib/openssl-tpm2.cnf|device:/dev/tpmrm0" /tmp/frdp.certenv'
-ok "kiosk: a sign-in with the password is the one of before (no smart card, NTLM as set, the system Kerberos and OpenSSL)" '! grep -q "^/smartcard-logon" /tmp/frdp.pw &&
-  grep -qx "/p:secret" /tmp/frdp.pw && grep -qx "/auth-pkg-list:n" /tmp/frdp.pw && [ "$(cat /tmp/frdp.pwenv)" = "||" ]'
-# one turn of the sign-in loop, with the screen's steps stood in for: a person signs in (KIND = how), the session opens its
-# window (the real sw_window_up, where a password is remembered) and ends; then what is left at the next turn
-sturn(){ ( kload; rm -f $OTR_KRUN/kiosk.helped; : > /tmp/st.out; n=0
-    form_sig(){ echo; }; settings_load(){ :; }; notice_band(){ :; }; look(){ :; }; otr_keyboard(){ echo "$KBSET"; }; kbd_set(){ :; }
-    pointer_show(){ :; }; ev(){ :; }; usb_corner(){ :; }; remember_ok(){ echo "remember $1 $2" >> /tmp/st.out; }
-    sign_in_screen(){ n=$((n + 1)); [ $n = 1 ] && return 0; echo "left P=$P KIND=$SIGNIN_KIND ID=$SIGNIN_ID" >> /tmp/st.out; exit 0; }
-    sign_in_action(){ return 0; }; sign_in_elsewhere(){ return 0; }
-    sign_in_who(){ U=mario P=s3cret SIGNIN_KIND=$KIND SIGNIN_ID=${KIND:+mario}; }
-    session(){ local t0=0 t1=0 t2=0 t3 now=10 mode= B=b fp= s3 first=b a ucp usbrel; sw_window_up >/dev/null; return 5; }
-    sign_in_loop ); cat /tmp/st.out; }
-ok "kiosk: the credential of a PIN or a badge is never remembered as a password and leaves the memory with the session" '[ "$(KIND=cert sturn)" = "left P= KIND= ID=" ] && [ "$(KIND=password sturn)" = "left P= KIND= ID=" ] &&
-  [ "$(KIND= sturn)" = "remember mario s3cret
-left P=s3cret KIND= ID=" ]'
-# the automatic sign-in with the remembered password: the one line of sign_in_screen that reads it
-AUL=$(sed -n '/^  AUTOL=""; \[ "\$AUTO" = 1 \]/p' $KSH)
-auto(){ ( AUTO=1 SIGNIN_UI=$1 k=; KV=$2; cfgv(){ printf -v "$1" %s "$KV"; }; sudo(){ printf 'mario\ts3cret'; }; eval "$AUL"; echo "[$AUTOL]" ); }
-ok "kiosk: with a PIN or a badge the remembered password never signs in by itself" '[ -n "$AUL" ] && [ "$(auto "" on)" = "[mario	s3cret]" ] && [ "$(auto pin on)" = "[]" ] && [ "$(auto badge on)" = "[]" ] && [ "$(auto "" off)" = "[]" ]'
-# (its end, "back to the sign-in with no message", is run in kiosk-tests.sh; source check: the watch of a running session)
-ok "kiosk: during a session the badge and the minutes without input are looked at" 'grep -qF "signin_leave_check \"\$fp\" && continue" $KSH'
-# (read, not run: the line sits in the loop of a running session; what it calls, signin_leave_check, is run above)
-# the leaving: a badge shown during the session, the minutes without input
-(
-  kload; SIGNIN_KIND=cert; kill(){ echo "kill $*" >> /tmp/lv.kill; }; rm -f /tmp/lv.kill $OTR_KRUN/kiosk.signinleft
-  echo 123456 > $BADGE_TAP; signin_leave_check 4242 && echo left > /tmp/lv.badge
-  printf 'SIGNIN_LOCK=10\n' > $OTR_CONF; cfg_load; SIGNIN_IDLE_T=0
-  xprintidle(){ echo 300000; }; signin_leave_check 4242 && echo left > /tmp/lv.early || echo stays > /tmp/lv.early
-  SIGNIN_IDLE_T=0; xprintidle(){ echo 600000; }; signin_leave_check 4242 && echo left > /tmp/lv.idle
-  cp $OTR_KRUN/kiosk.signinleft /tmp/lv.why; rm -f $OTR_KRUN/kiosk.signinleft $BADGE_NEXT
-)
-ok "kiosk: a badge shown during the session ends it here and signs in next; nobody at the device for SIGNIN_LOCK minutes ends it too" 'grep -qx left /tmp/lv.badge && grep -qx stays /tmp/lv.early &&
-  grep -qx left /tmp/lv.idle && grep -qx "idle 10" /tmp/lv.why && [ "$(grep -c "kill -TERM 4242" /tmp/lv.kill)" = 2 ]'
-# (what the badge and the PIN do on the sign-in screen and at the reader: run in pyprograms-tests.sh)
-ok "badge reader and sign-in screen: Python that compiles" 'python3 -m py_compile $OTR/lib/badge.py && python3 -m py_compile $OTR/ui.py $OTR/screens/*.py'
-# the user the kiosk asks signin-key.sh for: the station's, the one typed with a PIN, nobody with a badge on a personal desktop
-SUB=$(sed -n '/^    if \[ "\$SIGNIN_FIXED" = 1 \]; then cfgv U DEFAULT_USER$/,/^    elif/p' $KSH)
-subu(){ ( SIGNIN_UI=$1 SIGNIN_FIXED=$2 U=typed; cfgv(){ printf -v "$1" '%s' STATION; }; eval "$SUB"; echo "$U" ); }
-ok "kiosk: the user asked for a PIN or a badge: the station s always, the one typed with a PIN, nobody with a badge on a personal desktop" '[ "$(echo "$SUB" | wc -l)" = 2 ] &&
-  [ "$(subu pin 1)" = STATION ] && [ "$(subu badge 1)" = STATION ] && [ "$(subu pin 0)" = typed ] && [ "$(subu badge 0)" = "" ] && [ "$(subu badge-pin 0)" = "" ]'
-# SIGNIN_PASSWORD: the block of the sign-in screen that offers the Windows password instead, for one sign-in
-PWB=$(sed -n '/^  OTHERL=""$/,/^  fi$/p' $KSH)
-pwcase(){ ( SIGNIN_UI=$1; SIGNIN_FIXED=1; PWASK=$3; L_SPIN_INSTEAD=back; L_SPASSWORD_INSTEAD=pw
-  cfgv(){ printf -v "$1" '%s' "$PWSET"; }; PWSET=$2; eval "$PWB"; echo "$SIGNIN_UI|$SIGNIN_FIXED|$OTHERL|$PWASK" ); }
-ok "sign-in screen: SIGNIN_PASSWORD offers the Windows password for one sign-in (said in the access log) and back; off, only the PIN or the badge" '[ "$(echo "$PWB" | wc -l)" -ge 6 ] &&
-  [ "$(pwcase pin off 1)" = "pin|1||0" ] && [ "$(pwcase badge on 0)" = "badge|1|pw|0" ] && [ "$(pwcase pin on 1)" = "|0|back|1" ] && [ "$(pwcase "" on 1)" = "|1||1" ] &&
-  grep -qF "3|4|5|6|7|8|9|10|11|143" $KSH && grep -qx "    PWASK=\$((1 - PWASK))" $KSH && grep -qF "ev \"sign-in with a PIN or a badge: the Windows password asked instead" $KSH &&
-  grep -A3 "^  U=\${OUT%%|\*}" $KSH | grep -qx "  PWASK=0" && grep -qF "leave(11, " $OTR/screens/login.py && grep -qx "SIGNIN_PASSWORD=off" $OTR/defaults.conf'
 ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qF "\"\$IMG\" bash /inside-krb5.sh" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh &&
   grep -qx "FREERDP_OPTIONAL=\"openthinrdp-krb5 tpm2-openssl\"" /src/image/common.sh && grep -q "freerdp_copy /out/freerdp" /src/image/customize.sh && grep -qx "tpm2-tools" /src/image/packages.list &&
   grep -q "case TPM2_RH_ENDORSEMENT:" /src/image/freerdp/tpm2-openssl-endorsement-parent.patch'
@@ -239,4 +139,4 @@ ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider bui
 ok "OpenSSL for the TPM keeps everything else on the default provider" 'grep -qx "default_properties = ?provider=default" $OTR/lib/openssl-tpm2.cnf &&
   [ "$(grep -c "^activate = 1" $OTR/lib/openssl-tpm2.cnf)" = 2 ] && OPENSSL_CONF=$OTR/lib/openssl-tpm2.cnf openssl dgst -sha256 /etc/hostname >/dev/null 2>&1'
 rm -rf $SDIR /var/lib/openthinrdp/signin-fails $TS /tmp/c1.* /tmp/c2.* /tmp/frdp.* /tmp/sf.* /tmp/ui.* /tmp/lv.* /tmp/rs.out /tmp/sk.* /tmp/en*.out /tmp/w*.out /tmp/ul.out /tmp/pb.out
-cp /tmp/signin.conf.save $OTR_CONF; cfg_unload
+cp /tmp/signin.conf.save $OTR_CONF

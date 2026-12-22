@@ -2,7 +2,7 @@
 # The post-quantum signature of a file: <file>.mldsa, next to its OpenPGP signature (docs/management.md#post-quantum-signatures).
 #   sign-mldsa.sh <private key PEM> <file> [<public key PEM it must match>]
 # Two lines: "OTR-MLDSA65 1", then the ML-DSA-65 signature (pure, empty context, 3309 bytes) of the exact bytes of
-# <file> in base64 on one line; the devices check it with lib/common.sh pq_verify. The signature is checked again
+# <file> in base64 on one line; the devices check it with otr/signed.py. The signature is checked again
 # with the public half of the key before it is written, and against the public key given (the one the devices have:
 # a key that would sign for nobody is refused). Needs OpenSSL 3.5 or later (Debian 13); the key comes from
 # make-mldsa-key.sh.

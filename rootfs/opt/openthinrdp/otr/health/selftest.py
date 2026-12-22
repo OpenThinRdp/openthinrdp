@@ -242,3 +242,7 @@ def main(arguments: list[str]) -> int:
         files.write(SAVED, text)
         events.event(f"hardware test: {counted}")
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

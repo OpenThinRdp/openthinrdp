@@ -6,7 +6,7 @@
 # ticket with the certificate (PKINIT). Domain controllers on Windows Server 2025 refuse a PKINIT request without the
 # paChecksum2 field of MS-PKCA (KDC_ERR_PA_CHECKSUM_MUST_BE_INCLUDED, "Checksum must be included"): MIT Kerberos sends
 # it from 1.22, Debian 13 has 1.21 and its security updates do not add it. Only FreeRDP uses this copy, and only for a
-# PIN sign-in (kiosk.sh connect: LD_LIBRARY_PATH): everything else on the device keeps the system's libraries.
+# PIN sign-in (LD_LIBRARY_PATH): everything else on the device keeps the system's libraries.
 # The PKINIT module comes with it: Debian 13 does not install krb5-pkinit, and this copy finds its own module in its
 # own folder (the plugin folder is built in).
 set -euo pipefail

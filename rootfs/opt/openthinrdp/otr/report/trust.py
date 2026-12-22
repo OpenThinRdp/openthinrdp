@@ -1,7 +1,7 @@
 """What the device takes from config\\ of the management folder, and on what terms. One place decides; the parts only ask.
 
 Signing required (CONFIG_SIGNED=required, from a signed common.conf): every file needs its .sig, made by the manager with the key
-of the site this device has (update-key.asc), and with the post-quantum one as lib/common.sh pq_check wants it. A file without is
+of the site this device has (update-key.asc), and with the post-quantum one as signed.py wants it. A file without is
 not taken: its last good copy stays, said once; a missing file does not release anything either.
 The signed manifest (config\\MANIFEST.conf and its .sig): every file of config\\ with its sha256, signed together with the key of
 the site, and a SERIAL that only grows. With signing required and a valid manifest, a file is taken only as the manifest lists it,
@@ -15,15 +15,12 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-from .. import conf, events, files, paths, shell
+from .. import conf, events, files, paths, signed
 from .share import Share
 
 MANIFEST = "config/MANIFEST.conf"
 LARGEST = 1024 * 1024
 FILE_LINE = re.compile(r"FILE ([0-9a-f]{64}) (config/[A-Za-z0-9._/-]+)")
-# 0 = signed with the key of the site; 2 = it is, but the post-quantum signature does not do, the reason printed
-CHECK = ('sig_verify "$1.sig" "$1" "$2" || exit 1; '
-         'pq_check config "$1" "$OTR_PQ_SITE" || { printf %s "$PQWHY"; exit 2; }')
 
 
 class Mode(StrEnum):
@@ -98,7 +95,6 @@ class Trust:
 
     def __init__(self, share: Share, settings: conf.Layers) -> None:
         self.share = share
-        self.key = paths.ETC / "update-key.asc"
         self.pq_why = ""
         self.manifest = self._manifest()
         required = paths.STATE / "signed.required"
@@ -150,9 +146,16 @@ class Trust:
         return manifest
 
     def signed_by_site(self, copy: Path) -> bool:
-        done = shell.call("common", CHECK, str(copy), str(self.key))
-        self.pq_why = done.stdout.decode(errors="replace") if done.returncode == 2 else ""
-        return done.returncode == 0
+        """pq_why = signed, but its post-quantum signature does not do."""
+        self.pq_why = ""
+        try:
+            signed.verify("config", copy, [signed.site()])
+        except signed.NotSigned:
+            return False
+        except signed.Refused as why:
+            self.pq_why = str(why)
+            return False
+        return True
 
     def listed(self, name: str, copy: Path) -> bool:
         return bool(self.manifest) and self.manifest.files.get(name) == sha256(copy)

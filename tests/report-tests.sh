@@ -1,7 +1,6 @@
 # Tests of report.sh against a management folder that is a directory (mountpoint and umount are fakes at the front of
 # PATH, the folder is a symlink where report.sh mounts it), and of the one-time move of a management folder found by an old version in the domain
 # into the settings (boot.sh). Sourced by run-tests.sh; it leaves the settings and the folders as it found them.
-cfg_unload   # the settings read from the files again (an earlier test may have kept them in memory)
 RT=$(mktemp -d); mkdir -p "$RT/bin" "$RT/folder"
 printf '#!/bin/sh\nexit 0\n' > "$RT/bin/mountpoint"; printf '#!/bin/sh\nexit 0\n' > "$RT/bin/umount"
 printf '#!/bin/sh\necho "mount $*" >> %s/mount.calls\nexit 1\n' "$RT" > "$RT/bin/mount"; chmod +x "$RT/bin"/*

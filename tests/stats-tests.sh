@@ -109,35 +109,10 @@ ok "anonymous data: the first desktop, its minutes, failed attempts before it an
   [ ! -f $FS ]'
 sed -i "s/^$n session of/2000-01-01 00:00:00 session of/" $OTR_EVENTS
 ok "anonymous data: a device whose first desktop came before its version sends no first desktop" 'o=$($OTR/stats.sh --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && ! echo "$o" | grep -q "^otr_first" && [ ! -f $FS ]'
-# the network helpers the kiosk reads by the shell (lib/netif.sh), with ip standing in
-ok "netif: the address, the gateway (also after proto), the address of an adapter with its prefix" '( nf; RT="default via 10.0.0.1 dev eth0 proto dhcp src 10.0.0.5 metric 100"; AD="2: eth0    inet 10.0.0.5/23 brd 10.0.1.255 scope global dynamic eth0"; [ "$(default_gw)" = 10.0.0.1 ] &&
-  [ "$(ipv4)" = 10.0.0.5 ] && [ "$(nic_addr eth0)" = 10.0.0.5/23 ] && [ -z "$(nic_addr "")" ] && RT="default proto static via 10.0.0.9 dev eth0 metric 50" && [ "$(default_gw)" = 10.0.0.9 ] && RT="" &&
-  [ -z "$(default_gw)" ] )'
-ok "netif: pfx2mask for every prefix, garbage refused" '[ "$(pfx2mask 23)" = 255.255.254.0 ] && [ "$(pfx2mask 0)" = 0.0.0.0 ] && [ "$(pfx2mask 32)" = 255.255.255.255 ] &&
-  [ "$(pfx2mask 25)" = 255.255.255.128 ] && [ "$(pfx2mask 8)" = 255.0.0.0 ] && ! pfx2mask 33 && ! pfx2mask x && ! pfx2mask ""'
 # a host and a port go to bash as arguments: a $( ) in a name from the settings or from DNS never runs
 printf 'import socket,time\ns=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1], flush=True); s.listen(5); time.sleep(20)\n' > /tmp/lis.py
 python3 /tmp/lis.py > /tmp/lis.port & TLP=$!; for i in $(seq 1 25); do [ -s /tmp/lis.port ] && break; sleep 0.2; done; TPORT=$(cat /tmp/lis.port)
-ok "netif: tcp_open runs nothing of the host or the port it is given, and tells open from closed (a listener is open)" 'tcp_open 127.0.0.1 $TPORT 2 && ! tcp_open "\$(touch /tmp/otr-pwnt)" 3389 1 2>/dev/null &&
-  ! tcp_open "x;touch /tmp/otr-pwnt" 3389 1 2>/dev/null && ! tcp_open 127.0.0.1 "1;touch /tmp/otr-pwnt" 1 2>/dev/null && [ ! -e /tmp/otr-pwnt ] && ! tcp_open 127.0.0.1 1 1 2>/dev/null &&
-  ! grep -nE "bash -c [\"][^\"]*/dev/tcp/\\\$" $KSH $OTR/lib/*.sh'
 kill $TLP 2>/dev/null; rm -f /tmp/lis.py /tmp/lis.port
-# why a computer cannot be reached (connect_diag, lib/netif.sh), with the name, the port, ARP and ping simulated
-diag(){ ( getent(){ [ "$RES" = 1 ] && echo "10.0.0.7 STREAM pc"; }
-  timeout(){ shift; case "$1" in bash) case "$TCP" in ok) return 0 ;; refused) echo "bash: connect: Connection refused" >&2; return 1 ;; *) return 124 ;; esac ;; *) "$@" ;; esac; }
-  ip(){ case "$1 $2" in "route get") if [ "$VIA" = 1 ]; then echo "$3 via 10.0.0.1 dev eth0"; else echo "$3 dev eth0 src 10.0.0.2"; fi ;; "neigh show") [ -n "$NEIGH" ] && echo "$3 dev eth0 $NEIGH" ;; esac; }
-  ping(){ [ "$PING" = 1 ]; }; sleep(){ :; }
-  connect_diag "$1" ); }
-ok "connect_diag: a name that does not resolve" '[ "$(RES=0 diag pc-casa)" = name ]'
-ok "connect_diag: a name that resolves, with its port, and the port answers" '[ "$(RES=1 TCP=ok diag pc-casa:3390)" = rdp-answers ] && [ "$(TCP=ok diag 10.0.0.5)" = rdp-answers ]'
-ok "connect_diag: the port refused at once: a device is there, Remote Desktop is not" '[ "$(TCP=refused diag 10.0.0.5)" = rdp-off ]'
-ok "connect_diag: same network, no answer on the port, ARP answered: Remote Desktop off" '[ "$(TCP=drop NEIGH="lladdr 52:54:00:12:34:56 REACHABLE" diag 10.0.0.5)" = rdp-off ]'
-ok "connect_diag: same network, nobody answers ARP: off or a wrong address" '[ "$(TCP=drop NEIGH=FAILED diag 10.0.0.5)" = off ] && [ "$(TCP=drop NEIGH= diag 10.0.0.5)" = off ] &&
-  [ "$(TCP=drop NEIGH="lladdr 52:54:00:12:34:56 STALE" diag 10.0.0.5)" = off ]'
-ok "connect_diag: another network: far, or Remote Desktop off when it answers ping" '[ "$(TCP=drop VIA=1 PING=0 diag 10.9.0.5)" = far ] && [ "$(TCP=drop VIA=1 PING=1 diag 10.9.0.5)" = rdp-off ]'
-# a session is open when its desktop appeared, not after SESSION_THRESHOLD seconds
-ok "kiosk: open = the desktop appeared (no threshold), the mark cleared at every attempt, the help to connect offered" 'grep -qF "if [ -f \"\$OTR_KRUN/kiosk.desktop\" ] && ! {" $KSH &&
-  ! grep -q "\"\$d\" -ge \"\$thr\"" $KSH && grep -qF "rm -f \"\$OTR_KRUN/kiosk.vm\" \"\$OTR_KRUN/kiosk.quality\" \"\$OTR_KRUN/kiosk.desktop\"" $KSH && grep -q "help_screen \"\$DIAG\"" $KSH'
 ok "the QR codes of the help: one per case, each a picture" '( for k in name off rdp-off far rdp-answers password; do [ "$(head -c 4 $OTR/help/qr-$k.png | tail -c 3)" = PNG ] || exit 1; done )'
 : > $OTR_EVENTS
 # a local server in place of PostHog records what really arrives (one JSON request per send)
@@ -196,13 +171,11 @@ rm -f $SL/stats-errors-checked; OTR_STATS_URL=$GU $OTR/stats.sh; rm -f $SL/stats
 ok "anonymous data: the errors are not sent again every few minutes when their stamp cannot be written" '[ "$n1" = 1 ] && [ "$(sent)" = 1 ] && [ -f /run/openthinrdp/stats/stats-errors-sent ]'
 writable $SL/stats-errors-sent $SL/stats-errors-checked; : > $OTR_EVENTS
 # the disk full is said in the errors, once a day, with nothing else; a disk with room says nothing
-DS=$(mktemp -d); mkdir $DS/full $DS/room
-for k in full:4 room:90000000; do printf '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted on"\necho "/dev/x 100000000 1000 %s 1%% /"\n' "${k#*:}" > $DS/${k%:*}/df; chmod +x $DS/${k%:*}/df; done
-SPD=$(PATH=$DS/full:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print); SPG=$(PATH=$DS/room:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print)
-touch $SL/stats-errors-sent; SPR=$(PATH=$DS/full:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print); rm -f $SL/stats-errors-sent
+spf(){ OTR_DISK_RESERVE_MB=$1 OTR_STATS_ANON=errors $OTR/stats.sh --print; }
+SPD=$(spf 999999999); SPG=$(spf 0); touch $SL/stats-errors-sent; SPR=$(spf 999999999); rm -f $SL/stats-errors-sent
 ok "anonymous data: a full disk is one property of the errors (disk_full=yes), once a day, with no counts or details; a disk with room says nothing" 'printf "%s\n" "$SPD" | grep -qx "otr_errors disk_full=yes" &&
   ! printf "%s\n" "$SPD" | grep -q "^otr_errors \(e_\|detail\)" && [ -z "$SPG" ] && [ -z "$SPR" ]'
-rm -rf $DS; : > $OTR_CONF
+: > $OTR_CONF
 rm -f /var/lib/openthinrdp/stats-sent; : > "$SB/sent"; printf 'ANON_STATS=errors\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data, errors only: a week with no problem sends nothing and counts as checked" '[ "$(sent)" = 0 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
 # a new device: its first data with its own setting, before the central settings (ANON_STATS=off there) are applied
@@ -222,18 +195,6 @@ touch $OTR_EVENTS
 kill $GS 2>/dev/null; wait $GS 2>/dev/null; rm -f /var/lib/openthinrdp/stats-sent; printf 'ANON_STATS=full\n' > $OTR_CONF; OTR_STATS_URL=$GU $OTR/stats.sh; : > $OTR_CONF
 ok "anonymous data: no answer = not marked as sent, tried again at the next report" '[ ! -e /var/lib/openthinrdp/stats-sent ]'
 ok "no client script calls curl (not in the image)" '! grep -nE "^[^#]*\bcurl " $OTR/*.sh $OTR/lib/*.sh'
-# (a rule on the code base: about the source itself)
-ok "kiosk: a new device is not asked about the anonymous data, the corner says they are on; the session quality says UDP or TCP" 'grep -qF "if ! anon_decided && [ \"\$GREETER\" = 1 ]; then" $KSH &&
-  grep -qF "corner --icon=info" $KSH && ! grep -q "L_STATS_ASK" $KSH && grep -qF ", over \$([ \"\${q[7]:-0}\" = 1 ] && echo UDP || echo TCP)" $KSH && grep -qF "sign-in screen ready" $KSH'
-# the question of the first start with the answer given (the only one: the anonymous data are on by default);
-# a screen that could not open (UI_NONE) saves nothing and without the
-# screens nothing is asked
-fs(){ cp $OTR_CONF /tmp/fs.conf; cp $OTR_SITE /tmp/fs.site; : > $OTR_CONF; : > $OTR_SITE; rm -f /tmp/fs.saved /tmp/fs.asked; ( kload; GREETER=$1; shift; FSR=("$@")
-  ui(){ echo asked >> /tmp/fs.asked; local r=${FSR[0]}; FSR=("${FSR[@]:1}"); return $r; }; save_keys(){ echo "$*" >> /tmp/fs.saved; }
-  settings_dialog(){ :; }; host_read(){ HOSTN=tc-1; }; ev(){ :; }; first_start ) >/dev/null 2>&1; cp /tmp/fs.conf $OTR_CONF; cp /tmp/fs.site $OTR_SITE
-  echo "$(cat /tmp/fs.asked 2>/dev/null | wc -l)|$(paste -sd" " /tmp/fs.saved 2>/dev/null)"; }
-ok "first start: the kind of setup saved as answered, the anonymous data not asked; nothing when no screen opened or without the screens" '[ "$(fs 1 22)" = "1|SETUP=domain" ] &&
-  [ "$(fs 1 21)" = "1|SETUP=workgroup" ] && [ "$(fs 1 125)" = "1|" ] && [ "$(fs 0)" = "0|" ]'
 rm -rf "$SB" /var/lib/openthinrdp/stats-sent; cp /tmp/events.keep $OTR_EVENTS
 # at shutdown (openthinrdp-keep-log.service): the FreeRDP log kept, a FreeRDP still running said and its threads kept
 : > $OTR_EVENTS; rm -f $OTR_KRUN/kiosk.log.prev; cp /bin/sleep /tmp/xfreerdp3; /tmp/xfreerdp3 30 & XF=$!; echo "session log line" > $OTR_KRUN/kiosk.log
@@ -262,7 +223,5 @@ ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(
 DG=/tmp/dg; mkdir -p $DG/bin; printf '#!/bin/bash\necho 999999\n' > $DG/bin/pgrep; chmod +x $DG/bin/pgrep
 printf '#!/bin/bash\necho "$*" >> /tmp/dg/asked\n' > $OTR/diag-bundle.sh
 ok "diagnostics: a power off in a session makes the bundle (keep-session-log.sh), and only the one" 'PATH=$DG/bin:$PATH bash $OTR/keep-session-log.sh >/dev/null 2>&1 && [ "$(cat $DG/asked)" = power-off ]'
-ok "diagnostics: a frozen session asks for the bundle through sudo, which lets the kiosk ask for it and for no other" 'rm -f $DG/asked; ( sudo(){ echo "$*" >> $DG/asked; }; sleep(){ :; }; unset OTR_NO_DIAG; hang_report 999999; wait ) >/dev/null 2>&1; /bin/sleep 1
-  grep -qx -- "-n $OTR/diag-bundle.sh watchdog" $DG/asked && may $OTR/diag-bundle.sh watchdog && may $OTR/diag-bundle.sh device && ! may $OTR/diag-bundle.sh power-off && ! may $OTR/diag-bundle.sh'
 rm -rf $DG
 cp -a /tmp/conf.keep3 $OTR_CONF; rm -f /tmp/conf.keep3; rm -f $OTR_PIN $OTR_PIN_SITE; rm -rf $OTR_LIB/diag /tmp/db

@@ -830,6 +830,8 @@ Label_DISPLAY_PRIMARY = Main screen
 Help_DISPLAY_PRIMARY = The number of the screen where Windows puts its taskbar (the Screens button of the sign-in screen shows each number). auto = as the video driver chooses.
 Label_DISPLAY_ORDER = Screens from left to right
 Help_DISPLAY_ORDER = The numbers of the screens from left to right, e.g. 2,1 or 2,1,3. Empty = in the order of the video outputs.
+Label_CLOCK = Clock
+Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. The clock of the sign-in screen.
 Label_SCREENS_BUTTON = Screens button
 Help_SCREENS_BUTTON = on = with two monitors or more the sign-in screen has a Screens button: anyone may choose the main screen and their order there, without the PIN. off = only from the settings.
 Label_RDP_EXTRA = Extra FreeRDP options

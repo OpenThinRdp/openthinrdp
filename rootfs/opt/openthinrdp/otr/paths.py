@@ -14,4 +14,6 @@ DEFAULTS = HOME / "defaults.conf"    # the project
 SCHEMA = HOME / "settings.schema"
 EVENTS = LOG / "events.log"
 
+NEW_KIOSK = RUN / "openthinrdp/new-kiosk"     # touched by an update (install.sh): the kiosk that runs is not the one installed
+
 KIOSK_USER = "kiosk"

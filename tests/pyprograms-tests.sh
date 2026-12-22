@@ -1,7 +1,5 @@
-# The Python programs of the thin client, run as they are: the VNC bridge of the remote screen (vncbridge.py), the badge
-# reader (lib/badge.py), the key made by the TPM (lib/signin-keygen.py), the background of X (background.py) and the
-# screens of ui.py (its modes, its arguments, its Wi-Fi helpers). Sourced by run-tests.sh (ok, $OTR).
-x_pkgs xvfb xdotool procps python3-gi python3-gi-cairo gir1.2-gtk-3.0 adwaita-icon-theme fonts-dejavu-core
+# The Python programs of the thin client, run as they are: the VNC bridge of the remote screen (vncbridge.py) and the key made by
+# the TPM (lib/signin-keygen.py). Sourced by run-tests.sh (ok, $OTR).
 PD=$(mktemp -d)
 
 # --- vncbridge.py: started against a stand-in for x11vnc, spoken to with raw WebSocket frames ------------------------
@@ -210,13 +208,12 @@ chmod 755 $RS/bin/*; rm -rf /run/openthinrdp-rs
 PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1
 ok "remote screen: the folder is root's (755), the files are the kiosk account's (600), its ports its own" '[ "$(stat -c %U:%a /run/openthinrdp-rs)" = root:755 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/vnc.pass)" = kiosk:600 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/token)" = kiosk:600 ] && grep -qx "PORT=6080" $RS/out'
 ok "remote screen: the unit is started with the full path of the script" 'p=$(readlink -f $OTR/remote-screen.sh); grep -qx "$p" $RS/systemd-run.args && grep -qx "ExecStopPost=$p cleanup" $RS/systemd-run.args'
-# REMOTE_CONSENT=ask: the question to the user of the device (ui.py ask, a stand-in runuser answering), and only a yes (0)
-# starts the unit; no (11), no answer (70) or a question that could not be shown = refused, nothing started or written
-printf '#!/bin/bash\ncase "$*" in *"ui.py ask "*) echo "$*" > %s/ask.args; exit $(cat %s/answer) ;; esac\nexit 0\n' $RS $RS > $RS/bin/runuser; chmod 755 $RS/bin/runuser
 cp $OTR_CONF $RS/conf.was 2>/dev/null; echo REMOTE_CONSENT=ask >> $OTR_CONF
 rsask(){ echo $1 > $RS/answer; rm -rf $RS/ask.args $RS/systemd-run.args /run/openthinrdp-rs; : > $OTR_EVENTS; PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1; RSRC=$?; }
+# the screens of the device: the answer of the question, no notice
+printf '#!/bin/bash\n[[ "$*" == *"kiosk.screens.ask ask "* ]] || exit 0\nexit "$(cat %s/answer)"\n' $RS > $RS/bin/runuser; chmod 755 $RS/bin/runuser
 rsask 0
-ok "remote screen with consent: the question on the screen, and a yes starts it" '[ $RSRC = 0 ] && grep -q "ui.py ask .*--timeout=60" $RS/ask.args && [ -s $RS/systemd-run.args ] && grep -qx "PORT=6080" $RS/out && grep -q "allowed by the user" $OTR_EVENTS'
+ok "remote screen with consent: a yes starts it" '[ $RSRC = 0 ] && grep -q "^TOKEN=" $RS/out && [ -s $RS/systemd-run.args ] && grep -q "allowed by the user of the device" $OTR_EVENTS'
 for a in 11:refused 70:"no answer" 1:refused 125:refused; do rsask ${a%%:*}
   ok "remote screen with consent: answer ${a%%:*} is a refusal: ERROR=REFUSED, exit 8, nothing started, no password written" '[ $RSRC = 8 ] && [ "$(cat $RS/out)" = "ERROR=REFUSED" ] && [ ! -e $RS/systemd-run.args ] && [ ! -e /run/openthinrdp-rs ] && grep -q "not allowed by the user of the device (${a#*:})" $OTR_EVENTS'
 done
@@ -235,77 +232,6 @@ ok "remote screen: the unit not active: refused also when the ports answer" '[ $
 unset OTR_PROC; $OTR/remote-screen.sh cleanup >/dev/null 2>&1; rm -rf $RS
 rm -rf $RS
 
-# --- lib/badge.py: the events, the file, the readers ------------------------------------------------------------------
-cat > $PD/badge.py <<'PY'
-import importlib.util, os, struct, sys, tempfile
-OTR, PD = sys.argv[1], sys.argv[2]
-sp = importlib.util.spec_from_file_location('badge', OTR + '/lib/badge.py'); b = importlib.util.module_from_spec(sp); sp.loader.exec_module(b)
-res = []
-def check(name, cond): res.append(('OK ' if cond else 'BAD ') + name)
-def ev(*codes, value=1): return b''.join(struct.pack('llHHi', 0, 0, 1, c, value) for c in codes)
-# 1 2 3 4 Enter, a short number (dropped), letters and the keypad, a key release (ignored), more than 64 keys (cut at 64)
-buf = []; check('feed-digits', b.feed(buf, ev(2, 3, 4, 5, 28)) == ['1234'])
-check('feed-short-dropped', b.feed(buf, ev(2, 3, 28)) == [] and buf == [])
-check('feed-letters-keypad', b.feed(buf, ev(30, 48, 79, 80, 96)) == ['ab12'])
-check('feed-release-ignored', b.feed(buf, ev(2, 3, 4, 5, 28, value=0)) == [] and buf == [])
-check('feed-split-reads', b.feed(buf, ev(2, 3)) == [] and b.feed(buf, ev(4, 5, 28)) == ['1234'])
-check('feed-cut-at-64', len(b.feed(buf, ev(*([2] * 70), 28))[0]) == 64)
-# the file: mode 600, replaced whole, nothing left beside it, a link planted at the old fixed name not followed
-d = tempfile.mkdtemp(dir=PD); f = d + '/badge.tap'; target = d + '/target'; open(target, 'w').write('keep')
-os.symlink(target, f + '.new')
-b.write(f, '12345678'); check('write-content', open(f).read() == '12345678\n')
-check('write-mode-600', oct(os.stat(f).st_mode & 0o777) == '0o600')
-check('write-no-leftover', sorted(os.listdir(d)) == ['badge.tap', 'badge.tap.new', 'target'])
-check('write-link-not-followed', open(target).read() == 'keep')
-b.write(f, '87654321'); check('write-replaces', open(f).read() == '87654321\n')
-try: b.write(d + '/nodir/badge.tap', '1234'); check('write-error-raised', False)
-except OSError: check('write-error-raised', True)
-# the readers: by USB id, else by name, a keyboard with a reader in it never by its name
-sysd = d + '/sys'
-def dev(n, vid, pid, name):
-    p = '%s/event%d/device' % (sysd, n); os.makedirs(p + '/id')
-    for k, v in (('id/vendor', vid), ('id/product', pid), ('name', name)): open(p + '/' + k, 'w').write(v + '\n')
-dev(0, '1111', '2222', 'Sycreader RFID Reader'); dev(1, '046d', 'c31c', 'Logitech USB Keyboard'); dev(2, '0c2e', '0200', 'Honeywell scanner')
-dev(3, '3333', '4444', 'Combo ID card keyboard'); dev(4, '5555', '6666', 'Reader 13.56MHz'); dev(5, '7777', '8888', 'Thing 13.56')
-check('readers-by-name', b.readers(set(), sysd) == ['/dev/input/event0', '/dev/input/event4'])
-check('readers-by-id', b.readers({'0c2e:0200'}, sysd) == ['/dev/input/event2'])
-check('readers-by-id-keyboard-ok', b.readers({'3333:4444'}, sysd) == ['/dev/input/event3'])
-# main(): the reader is taken (EVIOCGRAB) and its badge goes to the file; a reader another program holds is closed again, not kept
-class Stop(Exception): pass
-def run_main(grab_fails):
-    r, w = os.pipe(); calls = {'grab': 0, 'closed': []}; f2 = d + '/main.tap'
-    if not grab_fails: os.write(w, ev(2, 3, 4, 5, 28))
-    def fioctl(fd, req, arg):
-        calls['grab'] += 1
-        if grab_fails: raise OSError('busy')
-    realclose = os.close
-    def fclose(fd): calls['closed'].append(fd); realclose(fd)
-    def fsel(rl, wl, xl, t):
-        if grab_fails or calls.get('looped'): raise Stop()
-        calls['looped'] = 1; return (rl, [], [])
-    realopen = os.open
-    def fopen(p, *a): return r if p == '/dev/input/fake' else realopen(p, *a)
-    b.readers = lambda ids, sysdir='/sys/class/input': ['/dev/input/fake']
-    b.os.open = fopen; b.fcntl.ioctl = fioctl; b.os.close = fclose; b.select.select = fsel
-    b.time.sleep = lambda s: (_ for _ in ()).throw(Stop())
-    sys.argv = ['badge.py', f2]
-    try: b.main()
-    except Stop: pass
-    return calls, f2
-try:
-    c, f2 = run_main(True); check('main-grab-failed-closed', c['grab'] == 1 and len(c['closed']) == 1 and not os.path.exists(f2))
-except Exception as e: check('main-grab-failed-closed', False); print('main test:', repr(e), file=sys.stderr)
-try:
-    c, f2 = run_main(False); check('main-grab-and-badge', c['grab'] == 1 and os.path.exists(f2) and open(f2).read() == '1234\n')
-except Exception as e: check('main-grab-and-badge', False); print('main test:', repr(e), file=sys.stderr)
-print('\n'.join(res))
-PY
-python3 -I $PD/badge.py $OTR $PD > $PD/badge.out 2> $PD/badge.err
-for n in feed-digits feed-short-dropped feed-letters-keypad feed-release-ignored feed-split-reads feed-cut-at-64 write-content write-mode-600 write-no-leftover write-link-not-followed write-replaces write-error-raised readers-by-name readers-by-id readers-by-id-keyboard-ok main-grab-failed-closed main-grab-and-badge; do
-  ok "badge.py: $n" 'grep -qx "OK $n" $PD/badge.out || { cat $PD/badge.err; false; }'
-done
-ok "badge.py: a number that cannot be written is said on stderr and the reader goes on; kiosk-signin.sh keeps that text" 'grep -q "cannot write %s" $OTR/lib/badge.py && grep -qF '\''badge.py" "$BADGE_TAP" -- "${idsa[@]}" >/dev/null 2>>"$OTR_KRUN/badge.log"'\'' $OTR/lib/kiosk-signin.sh'
-
 # --- lib/signin-keygen.py: what can be tested without a TPM -----------------------------------------------------------
 python3 $OTR/lib/signin-keygen.py >/dev/null 2>$PD/k1.err; k1=$?
 echo 1234 | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k2.err; k2=$?
@@ -318,121 +244,9 @@ ok "signin-keygen: with no TPM it ends with the reason, leaves no key file, and 
   grep -q "^os.umask(0o077)" $OTR/lib/signin-keygen.py'
 ok "signin-key.sh: the wrapped key is 640 for the kiosk group only (FreeRDP of the kiosk reads it), no longer 644" '! grep -q "chmod 644 .*key.tss" $OTR/signin-key.sh && grep -q "chmod 640 \"\$SD/p/\$id.new/key.tss\"" $OTR/signin-key.sh'
 
-# --- background.py, more -----------------------------------------------------------------------------------------------
-Xvfb :39 -screen 0 400x300x16 -nolisten tcp >/dev/null 2>&1 & PX16=$!
-Xvfb :40 -screen 0 800x300x24 -nolisten tcp >/dev/null 2>&1 & PX2=$!
-for _ in $(seq 100); do [ -e /tmp/.X11-unix/X39 ] && [ -e /tmp/.X11-unix/X40 ] && break; sleep 0.1; done
-DISPLAY=:39 OTR_BG_PNG=$PD/b16.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null; r16=$?
-ok "background: an X that is not 24-bit colour (16) gives exit 2 and draws nothing" '[ $r16 = 2 ] && [ ! -e $PD/b16.png ]'
-python3 -c 'import cairo, sys; s = cairo.ImageSurface(cairo.FORMAT_RGB24, 40, 20); s.write_to_png(sys.argv[1])' $PD/pic.png
-DISPLAY=:40 python3 $OTR/background.py '#0000ff' '#00ff00' /nonexistent.png 2> $PD/bgpic.err; r=$?
-ok "background: a picture that cannot be read is said on stderr in one line and the gradient is drawn all the same (exit 0)" '[ $r = 0 ] && [ "$(wc -l < $PD/bgpic.err)" = 1 ] && grep -q "cannot read the picture /nonexistent.png" $PD/bgpic.err'
-for w in inf nan 1e999; do
-  t0=$(date +%s%N); DISPLAY=:41 OTR_BG_WAIT=$w timeout 20 python3 $OTR/background.py '#000000' '#000000' 2>/dev/null; r=$?; t1=$(( ($(date +%s%N) - t0) / 1000000 ))
-  ok "background: OTR_BG_WAIT=$w is no wait at all (exit 1 with no X, not a loop for ever)" '[ $r = 1 ] && [ $t1 -lt 8000 ]'
-done
-mkdir -p /var/tmp/bgcheck; rm -f /var/tmp/bgcheck/x.png /tmp/bgpng-ok.png
-DISPLAY=:40 OTR_BG_PNG=/var/tmp/bgcheck/x.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null
-DISPLAY=:40 OTR_BG_PNG=/tmp/bgpng-ok.png python3 $OTR/background.py '#0000ff' '#00ff00' 2>/dev/null
-ok "background: the test PNG is written under /tmp only, not to any path the environment names" '[ ! -e /var/tmp/bgcheck/x.png ] && [ -s /tmp/bgpng-ok.png ]'
-kill $PX16 $PX2 2>/dev/null; wait $PX16 $PX2 2>/dev/null
-ok "background: when X cannot make the image it ends with 3 (no crash on a NULL image)" 'grep -q "^if not img: sys.exit(3)" $OTR/background.py'
+P=/run/openthinrdp-update-progress; echo "2 9.9" > $P; updating; r1=$?; ( flock 6; sleep 3 ) 6>>$P & sleep 0.5; updating; r2=$?; rm -f $P
+ok "common.sh updating: while a program holds the lock of the progress file, not for a file left by a power cut" '[ $r1 != 0 ] && [ $r2 = 0 ] || { echo "r1=$r1 r2=$r2"; false; }'
 
-# --- ui.py: the arguments, the helpers and the modes as a person uses them -------------------------------------------
-timeout 10 python3 $OTR/ui.py mesage --heading=x >/dev/null 2>$PD/mode.err; r=$?
-ok "ui.py: a mode that does not exist (misspelled) ends with 2, it does not fall through to the sign-in card" '[ $r = 2 ] && grep -q "unknown mode mesage" $PD/mode.err'
-cat > $PD/uifn.py <<'PY'
-import os, subprocess, sys, time
-OTR, PD = sys.argv[1], sys.argv[2]
-sys.path.insert(0, OTR); sys.dont_write_bytecode = True
-import gi; gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0')
-from screens import options, progress, wifi_sh
-ns = {n: getattr(m, n) for m in (options, progress, wifi_sh) for n in dir(m)}
-res = []
-def check(name, cond): res.append(('OK ' if cond else 'BAD ') + name)
-t = ns['timeout_seconds']
-check('timeout-parse', t('') == 0.0 and t('2.5') == 2.5 and t('7') == 7.0 and t('abc') == 5.0 and t('inf') == 5.0 and t('nan') == 5.0 and t('-3') == 5.0)
-ok = ns['wifi_password_ok']
-check('wpa-password', ok('12345678') and ok('x' * 63) and not ok('x' * 64) and not ok('short') and not ok('pässwörd1') and not ok('with\ttab12') and not ok('ünïcode' * 2))
-k = ns['wifi_forget_key']
-check('forget-keys', k('result notpersonal') == 'notpersonal' and k('result pin') == 'pin' and k('result busy') == 'busy' and k('result error') == 'error' and k('') == 'error' and k('result zzz') == 'error')
-def script(name, text):
-    p = '%s/%s' % (PD, name); open(p, 'w').write('#!/bin/bash\n' + text); os.chmod(p, 0o755); return [p]
-check('forget-error-not-busy', ns['wifi_forget'](['/nonexistent/wifi.sh'], 'Net', '1234') == 'result error')
-check('forget-notpersonal', ns['wifi_forget'](script('fnp.sh', 'read s; read p; echo "result notpersonal"\n'), 'Net', '1234') == 'result notpersonal')
-check('connect-error-not-timeout', ns['wifi_connect'](['/nonexistent/wifi.sh'], 'Net', 'password1', '', lambda s: None) == 'result error')
-steps = []
-r = ns['wifi_connect'](script('c1.sh', 'read a; read b; read c; echo "step stop"; echo "result ok 1.2.3.4"\n'), 'Net', 'password1', '', steps.append)
-check('connect-ok', r == 'result ok 1.2.3.4' and steps == ['stop'])
-check('connect-ends-without-reading', ns['wifi_connect'](script('c2.sh', 'echo "result wrongkey"\n'), 'Net', 'password1', '', lambda s: None) == 'result wrongkey')
-# a wifi.sh that prints a step and then neither prints nor ends: stopped at the deadline, the answer is the timeout
-wifi_sh.WIFI_DEADLINE = 1; t0 = time.time()
-r = ns['wifi_connect'](script('c3.sh', 'read a; read b; read c; echo "step stop"; sleep 60\n'), 'Net', 'password1', '', steps.append)
-check('connect-deadline', r == 'result timeout' and time.time() - t0 < 15)
-# the update test: a process with that command line counts, one that only mentions it does not
-subprocess.Popen(['bash', '-c', 'exec -a "/bin/bash /opt/openthinrdp/auto-update.sh install" sleep 30'])
-subprocess.Popen(['sleep', '30', '/opt/openthinrdp/auto-update.sh install'])
-time.sleep(1); progress.PROGRESS_FILE = PD + '/none'
-check('update-running-real', ns['update_running']() is True)
-subprocess.run(['pkill', '-f', '^/bin/bash /opt/openthinrdp/auto-update.sh install'])
-time.sleep(1)
-check('update-running-mention-not', ns['update_running']() is False)
-subprocess.run(['pkill', '-f', 'sleep 30']); subprocess.run(['pkill', '-f', 'sleep 60'])
-print('\n'.join(res))
-PY
-python3 -I $PD/uifn.py $OTR $PD > $PD/uifn.out 2> $PD/uifn.err
-for n in timeout-parse wpa-password forget-keys forget-error-not-busy forget-notpersonal connect-error-not-timeout connect-ok connect-ends-without-reading connect-deadline update-running-real update-running-mention-not; do
-  ok "ui.py helpers: $n" 'grep -qx "OK $n" $PD/uifn.out || { cat $PD/uifn.err; false; }'
-done
-( . $OTR/lib/common.sh; bash -c 'exec -a "/bin/bash /opt/openthinrdp/auto-update.sh install" sleep 5' & sleep 1; updating ) ; r1=$?
-pkill -f "^/bin/bash /opt/openthinrdp/auto-update.sh install"; sleep 1
-( . $OTR/lib/common.sh; bash -c 'sleep 5; : /opt/openthinrdp/auto-update.sh install' & sleep 1; updating ); r2=$?
-ok "common.sh updating: root's auto-update.sh install counts, a process that only has the text in its arguments does not" '[ $r1 = 0 ] && [ $r2 != 0 ] || { echo "r1=$r1 r2=$r2"; false; }'
-pkill -f "auto-update.sh install" 2>/dev/null; pkill sleep 2>/dev/null
-
-# the screens, on a real X server: --timeout with decimals, the progress read in pieces, the sign-in with its checks
-Xvfb :42 -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & PXU=$!
-for _ in $(seq 100); do [ -e /tmp/.X11-unix/X42 ] && break; sleep 0.1; done
-export DISPLAY=:42
-uiwait(){ local _; for _ in $(seq 50); do eval "$1" && return 0; sleep 0.2; done; return 1; }
-uifocus(){ uiwait 'UW=$(xdotool search --onlyvisible --name . 2>/dev/null | head -1); [ -n "$UW" ]' && xdotool windowfocus --sync "$UW"; sleep 1; }
-t0=$(date +%s%N); python3 $OTR/ui.py message --heading=x --text=y --timeout=2.5 --button=OK:0 >/dev/null 2>$PD/m1.err; r=$?; t1=$(( ($(date +%s%N) - t0) / 1000000 ))
-ok "ui.py message: --timeout=2.5 (decimals) runs 2 seconds and ends with 70, not an error 125" '[ $r = 70 ] && [ $t1 -ge 1900 ] && [ ! -s $PD/m1.err ]'
-t0=$(date +%s%N); python3 $OTR/ui.py ask --heading=x --text=y --timeout=abc --button=OK:0 >/dev/null 2>$PD/m2.err; r=$?; t1=$(( ($(date +%s%N) - t0) / 1000000 ))
-ok "ui.py ask: --timeout=abc counts as 5 seconds in every screen (ends with 70 after 5 s)" '[ $r = 70 ] && [ $t1 -ge 4800 ] && [ $t1 -lt 9000 ] && [ ! -s $PD/m2.err ]'
-# the progress protocol with lines cut across reads: 50 and a text come in two pieces, then 100 ends it with 0
-( printf '5'; sleep 0.5; printf '0\n# the tex'; sleep 0.5; printf 't\n'; sleep 0.5; printf '100\n'; sleep 2 ) | python3 $OTR/ui.py message --progress --heading=x --text=y >$PD/p.out 2>$PD/p.err; r=$?
-ok "ui.py message --progress: lines split across reads are put together and 100 ends the screen with 0" '[ $r = 0 ] && [ ! -s $PD/p.err ]'
-# the sign-in screen: a text the caller must pass; the sign-in output user|password|; a | in the user refused
-LOGIN="--heading=Hello --t-user=User --t-password=Password --t-signin=Go --t-show=Show --t-baduser=Bad --t-hosterror=Host --t-diag=D --t-settings=S --t-power=P --t-restart=R --t-shutdown=O"
-timeout 10 python3 $OTR/ui.py login --heading=Hello >/dev/null 2>$PD/l0.err; r=$?
-ok "ui.py login: a text the screen needs and the caller did not pass is an argument error (2), not an English text on the screen" '[ $r = 2 ] && grep -q "missing --t-" $PD/l0.err'
-python3 $OTR/ui.py login $LOGIN --user= >$PD/l1.out 2>$PD/l1.err & LP=$!; uifocus
-xdotool type --delay 30 alice; xdotool key Tab; xdotool type --delay 30 secret; xdotool key Return; wait $LP; r=$?
-ok "ui.py login: user and password come out as user|password| and the screen ends with 10" '[ $r = 10 ] && [ "$(cat $PD/l1.out)" = "alice|secret|" ] && [ ! -s $PD/l1.err ]'
-python3 $OTR/ui.py login $LOGIN --user= >$PD/l2.out 2>$PD/l2.err & LP=$!; uifocus
-xdotool type --delay 30 'a|b'; xdotool key Tab; xdotool type --delay 30 secret; xdotool key Return; sleep 1
-alive=1; kill -0 $LP 2>/dev/null || alive=0; kill $LP 2>/dev/null; wait $LP 2>/dev/null
-ok "ui.py login: a | in the user name is refused on the screen, nothing is sent" '[ $alive = 1 ] && [ ! -s $PD/l2.out ]'
-# a badge (the number written to the file by badge.py), then the PIN: one secret joined with +, the file taken once
-rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --t-badgepin=Pin --signin=badge-pin --badge-file=$PD/tap >$PD/l3.out 2>$PD/l3.err & LP=$!; uifocus
-echo 12345678 > $PD/tap; sleep 1.5; gone=0; [ ! -e $PD/tap ] && gone=1
-xdotool type --delay 30 9999; xdotool key Return; wait $LP; r=$?
-ok "ui.py login badge-pin: the badge number and the PIN join as badge+PIN, the badge file is taken once (removed)" '[ $r = 10 ] && [ $gone = 1 ] && [ "$(cat $PD/l3.out)" = "|12345678+9999|" ] && [ ! -s $PD/l3.err ]'
-rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --t-badgepin=Pin --signin=badge --badge-file=$PD/tap >$PD/l4.out 2>$PD/l4.err & LP=$!; uifocus
-echo ab12cd34 > $PD/tap; wait $LP; r=$?
-ok "ui.py login badge: the badge alone signs in (|number|), ends with 10" '[ $r = 10 ] && [ "$(cat $PD/l4.out)" = "|ab12cd34|" ] && [ ! -s $PD/l4.err ]'
-rm -f $PD/tap; timeout 10 python3 $OTR/ui.py login $LOGIN --t-badge=Badge --signin=badge --badge-file=$PD/tap >/dev/null 2>$PD/l5.err; r=$?
-ok "ui.py login badge: --t-badgepin missing is an argument error at the start, not an error in a callback later" '[ $r = 2 ] && grep -q "missing --t-badgepin" $PD/l5.err'
-# a hosts list whose file cannot be written: the sign-in does not go on and says so (the folder of the file is not there)
-mkdir -p /run/openthinrdp/kiosk/kiosk.host.new     # a folder where the file is written: the write fails
-rm -f $PD/tap; python3 $OTR/ui.py login $LOGIN --t-badge=Badge --t-badgepin=Pin --signin=badge --badge-file=$PD/tap --hosts='h1|h2' --host=h1 >$PD/l6.out 2>$PD/l6.err & LP=$!; uifocus
-echo ab12cd34 > $PD/tap; sleep 2
-alive=1; kill -0 $LP 2>/dev/null || alive=0; kill $LP 2>/dev/null; wait $LP 2>/dev/null
-rmdir /run/openthinrdp/kiosk/kiosk.host.new
-ok "ui.py login: if the choice of the computer cannot be saved the screen stays and the error goes to stderr (no 10)" '[ $alive = 1 ] && [ ! -s $PD/l6.out ] && grep -q "cannot save the choice of the computer" $PD/l6.err || { echo "alive=$alive"; cat $PD/l6.out $PD/l6.err; false; }'
-kill $PXU 2>/dev/null; wait $PXU 2>/dev/null; unset DISPLAY
-ok "ui.py: the date uses fixed English names for English and for languages without names, not the system locale" 'grep -q "lang = lang if lang in DAYS else .en." $OTR/screens/clock.py && grep -q "today(A.lang)" $OTR/screens/login_corners.py && ! grep -rq "strftime(.%A" $OTR/ui.py $OTR/screens/'
 # rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the waiting is
 # tested against a serial.log written here): the marker found ends it with 0, no marker in the time given is 1, a missing log too
 RQ=$(mktemp -d); printf 'kernel messages\nDebian GNU/Linux 13 openthinrdp ttyAMA0\n\nopenthinrdp login: ' > $RQ/serial.log
@@ -441,4 +255,4 @@ printf 'kernel messages\nstill starting\n' > $RQ/serial.log
 ok "rpi-qemu.sh wait-boot: no boot marker in the time given is a failure, said" '! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 2 2>$RQ/err && grep -q "no boot marker" $RQ/err'
 ok "rpi-qemu.sh wait-boot: a missing serial log is a failure, a marker of the caller is used" 'rm $RQ/serial.log; ! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 1 2>/dev/null && echo "up now" > $RQ/serial.log && BOOT_MARKER="up now" POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 5 >/dev/null'
 rm -rf $RQ
-rm -rf $PD /var/tmp/bgcheck /tmp/bgpng-ok.png
+rm -rf $PD

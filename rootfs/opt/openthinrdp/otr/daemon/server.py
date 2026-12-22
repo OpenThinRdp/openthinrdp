@@ -1,4 +1,5 @@
 """The server of otrd: who asks, what, and the answer."""
+import contextlib
 import os
 import pwd
 import socket
@@ -54,7 +55,8 @@ class Server:
 
     def _thread(self, connection: socket.socket) -> None:
         try:
-            self.serve(connection)
+            with contextlib.suppress(BrokenPipeError):      # who asked is gone: the work was done all the same
+                self.serve(connection)
         finally:
             self.free.release()
 
@@ -110,3 +112,7 @@ def given_by_systemd() -> socket.socket:
 
 def main() -> None:
     Server(given_by_systemd(), pwd.getpwnam(paths.KIOSK_USER)).forever()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,43 +1,16 @@
 #!/bin/bash
-# Apply the settings to the system: network (DHCP/static/Wi-Fi, 802.1X), DNS, time servers, security updates,
-# USB ownership (pcscd), SSH and keyboard. Runs as root.
-#   boot = at startup (ifupdown already brought up the known adapters: only new ones are started here)
-#   now  = after a change (the adapters whose configuration changed are restarted)
-#   hotplug = a network adapter appeared (udev). During boot it first waits for boot.sh, which configures the
-#             adapters found at startup (two runs restarting the same adapter left it without an address on the
-#             first boot of a new device), then works like "now": an adapter that appeared while boot.sh was
-#             running (a USB adapter shows up a few seconds late) or later (plugged in) gets its configuration.
+# Apply the settings to the system: time servers, security updates, USB ownership (pcscd), SSH, keyboard and, at the
+# end, the network (otr/net). Runs as root.
+#   boot = at startup
+#   now  = after a change: the services whose settings changed are restarted
 . /opt/openthinrdp/lib/common.sh
-. "$OTR/lib/netif.sh"
 . "$OTR/lib/secrets.sh"
-if [ "$1" = hotplug ]; then
-  for _ in $(seq 180); do
-    [ "$(systemctl show -p ActiveState --value openthinrdp-boot.service)" != activating ] &&
-      [ "$(systemctl show -p InactiveExitTimestampMonotonic --value openthinrdp-boot.service)" != 0 ] && break
-    sleep 1
-  done
-  set -- now
-fi
-# one apply at a time (boot, settings dialog, central configuration and udev all start it)
+# one apply at a time (boot, settings dialog and central configuration all start it)
 exec 9>/run/openthinrdp-apply.lock
 flock -w "${OTR_LOCK_WAIT:-300}" 9 || { ev "apply: the lock of another apply was not released in time, gave up"; exit 1; }
 otr_pin_migrate   # a PIN hash that came in a settings file (the site stick, a package) goes to its file of root
 
-ALLIF=$(wired_nics); IF=$(main_nic); MODE=$(cfg NETMODE)
-DOM=$(cfg DOMAIN | tr 'A-Z' 'a-z'); [[ $DOM == *.* ]] || DOM=""
-# Wi-Fi only when enabled, with an adapter and a saved key (written by save-config.sh)
-WCF=/etc/wpa_supplicant/openthinrdp-wifi.conf; WL=""   # a link to the copy in memory when kept in the TPM (lib/secrets.sh)
-if [ "$(cfg WIFI)" = on ] && [ -s "$WCF" ] && command -v wpa_supplicant >/dev/null; then WL=$(wifi_nics | head -1)
-# key not readable (the copy kept in the TPM): the Wi-Fi block stays as it is, so a save does not cut the connection
-# still running; the settings dialog says to connect again from the Wi-Fi page
-elif [ "$(cfg WIFI)" = on ] && [ -n "$(wifi_nics | head -1)" ] && grep -qx "allow-hotplug $(wifi_nics | head -1)" /etc/network/interfaces 2>/dev/null; then
-  WL=$(wifi_nics | head -1)
-fi
-[ "$IF" = "$(wifi_nics | head -1)" ] && [ "$MODE" = static ] && IF=$(wired_nics | head -1)   # static only on a cable
-# 802.1X on the cable (dot1x.sh): before its address every wired adapter waits for its supplicant to authenticate
-D1X=""; [ "$(cfg DOT1X)" != off ] && command -v wpa_supplicant >/dev/null && D1X=1
-
-WHEN=$1   # boot | now | hotplug (as now): what the sections below do besides writing their file
+WHEN=$1   # boot | now: what the sections below do besides writing their file
 
 # want on|off UNIT...: each unit enabled and running, or disabled and stopped, touching only what is not so yet.
 # (enable and disable reload systemd even with nothing to change, and systemd starts nothing while it reloads: the
@@ -52,79 +25,6 @@ want(){ local w=$1 u; shift
       systemctl is-active -q "$u" && systemctl stop --no-block "$u" >/dev/null 2>&1
     fi
   done; return 0; }
-# block of one adapter in the file, to restart ONLY the adapters whose configuration changes
-block(){ awk -v i="$2" '$0=="allow-hotplug "i{f=1;next} f&&/^$/{exit} f' "$1" 2>/dev/null; }
-
-# --- interfaces. allow-hotplug = the boot does not wait for the network (the login form does not need it).
-# DHCP: every wired adapter (whichever has the cable gets the address). Static: only the main one.
-ap_interfaces(){
-  OLD=/etc/network/interfaces
-  NEW=$(mktemp)
-  {
-    echo "# written by /opt/openthinrdp/apply.sh from the settings: do not edit"
-    echo "source /etc/network/interfaces.d/*"; echo
-    echo "auto lo"; echo "iface lo inet loopback"
-    for i in $ALLIF; do
-      if [ "$MODE" = static ]; then
-        [ "$i" = "$IF" ] || continue
-        printf '\nallow-hotplug %s\niface %s inet static\n    address %s\n    netmask %s\n    gateway %s\n' "$i" "$i" "$(cfg IPADDR)" "$(cfg NETMASK)" "$(cfg GATEWAY)"
-      else
-        printf '\nallow-hotplug %s\niface %s inet dhcp\n' "$i" "$i"
-      fi
-      [ -n "$D1X" ] && printf '    pre-up %s/dot1x.sh wait %s\n    post-down %s/dot1x.sh stop %s\n' "$OTR" "$i" "$OTR" "$i"
-    done
-    # Wi-Fi: always DHCP; the cable stays preferred (dhcpcd gives wireless a higher metric).
-    # Power saving off: with power_save on the remote session stutters.
-    [ -n "$WL" ] && printf '\nallow-hotplug %s\niface %s inet dhcp\n    wpa-conf %s\n    post-up /usr/sbin/iw dev %s set power_save off || true\n' "$WL" "$WL" "$WCF" "$WL"
-  } > "$NEW"
-  CHANGED=""; ADDED=""
-  for i in $ALLIF $WL $(awk '/^allow-hotplug /{print $2}' $OLD 2>/dev/null); do
-    case " $CHANGED " in *" $i "*) continue ;; esac
-    a=$(block $OLD "$i"); b=$(block "$NEW" "$i")
-    [ "$a" = "$b" ] && continue
-    # adapter new in the file but already working with DHCP (e.g. a USB adapter brought up by udev): leave it
-    if [ -z "$a" ] && [ "$MODE" != static ] && ip -4 -o addr show dev "$i" 2>/dev/null | grep -q inet; then continue; fi
-    CHANGED="$CHANGED $i"; [ -z "$a" ] && [ -n "$b" ] && ADDED="$ADDED $i"
-  done
-  if ! cmp -s "$NEW" $OLD; then
-    # a file of its own next to it, then mv: a copy straight over the file leaves it truncated if the power goes off
-    # mid-copy (the device switches itself off after a session, and a half-written interfaces file means no network at the
-    # next start). mv within one directory is a rename, and the copy is on disk before it.
-    if install -m 644 "$NEW" "$OLD.new" 2>/dev/null && { sync "$OLD.new" 2>/dev/null; mv -f "$OLD.new" "$OLD" 2>/dev/null; }; then
-      sync -f "$OLD" 2>/dev/null
-    else rm -f "$OLD.new"; ev "network: /etc/network/interfaces could not be written (read-only filesystem?): the settings are not in use"; fi
-  fi
-  rm -f "$NEW"
-}
-
-# --- DNS: the configured servers, or the ones from DHCP when DNS1 is empty. Written only when it changes, as a file of
-# its own put in place with one rename: never a moment without resolv.conf, where a name looked up failed (in place
-# only where it cannot be renamed over: a mount point, as in a container). Immutable while it is ours: dhcpcd leaves it
-ap_dns(){
-  D1=$(cfg DNS1); D2=$(cfg DNS2); RC=/etc/resolv.conf
-  if [ -n "$D1" ]; then
-    grep -qx 'nohook resolv.conf' /etc/dhcpcd.conf 2>/dev/null || echo 'nohook resolv.conf' >> /etc/dhcpcd.conf
-    RN=$(mktemp "$RC.XXXXXX"); wrote=1
-    { echo "# written by /opt/openthinrdp/apply.sh"; [ -n "$DOM" ] && echo "search $DOM"
-      for d in "$D1" "$D2"; do [ -n "$d" ] && echo "nameserver $d"; done; } > "$RN"; chmod 644 "$RN"
-    if [ -L "$RC" ] || ! cmp -s "$RN" "$RC"; then
-      chattr -i "$RC" 2>/dev/null
-      # not renamed over (a mount point): written in place, the old file kept to put back when that fails too
-      cp "$RC" "$RN.old" 2>/dev/null
-      if ! otr_replace_file "$RN" "$RC"; then
-        cat "$RN.old" > "$RC" 2>/dev/null; wrote=0
-        ev "DNS: $RC could not be written (read-only or full filesystem): the servers of the settings are not in use"
-      fi
-    fi
-    rm -f "$RN" "$RN.old"; [ "$wrote" = 1 ] && chattr +i "$RC" 2>/dev/null
-  elif grep -qx 'nohook resolv.conf' /etc/dhcpcd.conf 2>/dev/null; then
-    # back to the DHCP servers: dhcpcd writes resolv.conf again from the next lease
-    sed -i '/^nohook resolv.conf$/d' /etc/dhcpcd.conf
-    chattr -i "$RC" 2>/dev/null
-    [ "$WHEN" = now ] && dhcpcd -n >/dev/null 2>&1
-  fi
-}
-
 # --- time servers (empty = the Debian pool)
 ap_ntp(){
   mkdir -p /etc/systemd/timesyncd.conf.d
@@ -254,35 +154,14 @@ ap_keyboard(){
   fi
 }
 
-# --- network: restart ONLY the adapters whose configuration changed (a new adapter does not drop the one
-# in use). 9>&- = the lock does NOT pass to background commands (a stuck ifdown held it forever); an ifup
-# still waiting on an adapter without cable has to go, otherwise ifdown waits for it.
-ap_network_restart(){
-  if [ "$WHEN" = now ]; then
-    for i in $CHANGED; do
-      # ifup always, not only when the file has the adapter: an adapter that lost its block above would otherwise be
-      # flushed and never brought up again (no Wi-Fi, no address, until the next reboot). ifup on an interface that the
-      # file does not know says nothing and exits.
-      # (dhcpcd -x only while dhcpcd runs: ifdown usually stopped it, and without it dhcpcd logs an error)
-      # the name goes in as an argument ($1 of the command), never into its text
-      setsid bash -c 'pkill -9 -f "^/usr/sbin/ifup .*[ =]$1\$"; timeout -s KILL 20 ifdown --force "$1"; ! pgrep -x dhcpcd >/dev/null || dhcpcd -x "$1"; ip addr flush dev "$1"; ifup "$1"' _ "$i" 9>&- >/dev/null 2>&1 < /dev/null &
-    done
-  elif [ "$WHEN" = boot ]; then
-    for i in $ADDED; do setsid ifup "$i" 9>&- >/dev/null 2>&1 < /dev/null & done
-  fi
-}
-
-# --- VPN (VPN=wireguard|openvpn|off): in the background, the server's name may need the network just restarted;
-# report.sh (vpn.sh check) tries again every 5 minutes
-ap_background(){
+# --- network (otr/net), then the VPN (VPN=wireguard|openvpn|off) in the background: the server's name may need a
+# network that is still coming; report.sh (vpn.sh check) tries again every 5 minutes. 9>&-: the lock does not pass to it
+ap_network(){
+  "$OTR/run" net.apply 9>&-
   setsid "$OTR/vpn.sh" apply 9>&- >/dev/null 2>&1 < /dev/null &
-  # 802.1X (DOT1X=peap|tls|off): the supplicants of the adapters not restarted above follow the new settings
-  setsid "$OTR/dot1x.sh" apply $CHANGED 9>&- >/dev/null 2>&1 < /dev/null &
 }
 
 # the sections, in the order they have always run
-ap_interfaces
-ap_dns
 ap_ntp
 ap_report_interval
 ap_timezone
@@ -293,6 +172,5 @@ ap_ssh
 ap_kiosk_account
 ap_ca
 ap_keyboard
-ap_network_restart
-ap_background
+ap_network
 exit 0

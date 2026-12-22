@@ -1,10 +1,14 @@
 """What the screens are built of."""
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any
 
 from gi.repository import GLib, Gtk
 
+from ...session.person import Button
 from .style import dp
+
+if TYPE_CHECKING:
+    from .display import Page
 
 
 def styled(widget: Gtk.Widget, *classes: str) -> Any:
@@ -24,6 +28,41 @@ def button(text: str, style: str, pressed: Callable[[], object], *, focus: bool 
     made = Gtk.Button(label=text, can_focus=focus)
     made.connect("clicked", lambda _: pressed())
     return styled(made, style)
+
+
+def actions(page: "Page", buttons: Sequence[Button], **properties: object) -> Gtk.Box:
+    """A row of buttons, each answering its name to the page; the main one has the focus."""
+    made = []
+    for b in buttons:
+        widget = button(b.text, "primary" if b.main else "secondary", lambda b=b: page.answer(b.name))
+        if b.main:
+            widget.connect("map", lambda w: w.grab_focus())
+        made.append(widget)
+    return row(*made, gap=10, **properties)
+
+
+def scrolled(child: Gtk.Widget, **properties: object) -> Gtk.ScrolledWindow:
+    made = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, **properties)
+    made.add(child)
+    return made
+
+
+def restyle(made: Gtk.Label, text: str, style: str) -> None:
+    """The line under a page that says what goes on (result-busy) and how it went (result-ok, result-err; text)."""
+    context = made.get_style_context()
+    for name in ("text", "result-ok", "result-err", "result-busy"):
+        context.remove_class(name)
+    context.add_class(style)
+    made.set_text(text)
+
+
+def fit(window: Gtk.Window) -> tuple[int, int]:
+    """The size of a window of its own, now set: GTK alone gives wrapped text the height of its narrowest width."""
+    width = window.get_preferred_width()[1]
+    height = window.get_preferred_height_for_width(width)[1]
+    window.set_size_request(width, height)
+    window.resize(width, height)
+    return width, height
 
 
 def column(*widgets: Gtk.Widget, gap: int = 0, **properties: object) -> Gtk.Box:

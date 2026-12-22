@@ -1,10 +1,10 @@
 [Unit]
 Description=OpenThinRDP: the screen of the kiosk on tty1 (X and the kiosk)
-# The whole start of the screen: systemd -> kiosk.sh -> Xorg. kiosk.sh starts the X server itself as xinit did (see
-# there) and Openbox beside it once X is there. No shell of Debian, no startx, no xinit, no wrapper of Xorg, nothing in
-# the home folder of the kiosk account.
-# Plymouth hands the screen over as to a display manager, at the last moment and by the kiosk itself (screen-handover.sh): it lets go of the screen right before X starts and quits keeping its picture (--retain-splash)
-# as soon as X is there, under X (-background none) until the kiosk draws; no wait for plymouth-quit. (Done before the
+# The whole start of the screen: systemd -> the kiosk (otr/kiosk/main.py) -> Xorg, and Openbox once X is there. No shell of
+# Debian, no startx, no xinit, no wrapper of Xorg, nothing in the home folder of the kiosk account.
+# Plymouth hands the screen over as to a display manager, at the last moment and by the kiosk itself (otr/kiosk/xserver.py):
+# it lets go of the screen right before X starts and quits keeping its picture (--retain-splash) as soon as X is there,
+# under X (-background none) until the kiosk draws; no wait for plymouth-quit. (Done before the
 # session opens, it would leave the screen to the black text console for about two seconds.)
 # Ordered only after what the screen needs: logind (the seat and the VT), the boot picture and the secrets out of the
 # TPM. Not after systemd-user-sessions, which waits for network.target: the screen does not need the network to come
@@ -27,7 +27,9 @@ StandardOutput=journal
 StandardError=journal
 UtmpIdentifier=tty1
 UtmpMode=user
-ExecStart=/opt/openthinrdp/kiosk.sh
+# what the kiosk of before 0.5.0 needed until its last session was over (install.sh); goes when FROM_MIN passes 0.5.0
+ExecStartPre=+/bin/sh -c 'cd /opt/openthinrdp && rm -f kiosk.sh ui.py background.py browser.sh kiosk-after-session.sh lib/kiosk-*.sh /etc/sudoers.d/openthinrdp-before'
+ExecStart=/opt/openthinrdp/run kiosk.main
 Restart=always
 RestartSec=1
 # a stop ends every process of the screen: TERM, then KILL after 10 s (what xinit gave the X server)

@@ -57,25 +57,6 @@ printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nUSB_REDIRECT=abcd:0001 1234:00
 ok "apply.sh: only vendor:product ids of USB_REDIRECT reach the udev rule, anything else is left out and said" 'grep -q "idVendor}==\"abcd\", ATTRS{idProduct}==\"0001\"" /etc/udev/rules.d/71-openthinrdp-usb-whole.rules &&
   ! grep -q "RUN\|1234\|5678" /etc/udev/rules.d/71-openthinrdp-usb-whole.rules && grep -q "USB: .* is not a vendor:product id" "$OTR_EVENTS"'
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' > "$OTR_CONF"; apply_run boot
-# /etc/network/interfaces is written whole or not at all: when the copy next to it cannot be made, the file stays as it
-# was, the events say so, and no half copy is left; with it working, the new file is in place
-printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nNETMODE=static\nIPADDR=192.0.2.5\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1\n' > "$OTR_CONF"
-cp /etc/network/interfaces "$AS/if.before"; : > "$OTR_EVENTS"
-printf '#!/bin/sh\nexit 1\n' > "$AB/install"; chmod +x "$AB/install"
-apply_run boot; cmp -s /etc/network/interfaces "$AS/if.before"; if_same=$?; if_new=$(ls /etc/network/interfaces.new 2>/dev/null); grep -q "interfaces could not be written" "$OTR_EVENTS"; if_said=$?
-rm -f "$AB/install"; apply_run boot
-ok "apply.sh: /etc/network/interfaces written whole or not at all (a failed copy changes nothing and is said, a good one puts the new file in place)" '[ $if_same = 0 ] && [ -z "$if_new" ] &&
-  [ $if_said = 0 ] && grep -qx "    address 192.0.2.5" /etc/network/interfaces && [ ! -e /etc/network/interfaces.new ]'
-# Wi-Fi on with its key not readable (no wpa_supplicant file): the Wi-Fi block of the interfaces file stays, a save must
-# not cut the connection still running; with the Wi-Fi off it goes. wlan0 comes from an ls that adds it to /sys/class/net
-printf '#!/bin/sh\nif [ "$1" = /sys/class/net ]; then /bin/ls /sys/class/net; echo wlan0; else exec /bin/ls "$@"; fi\n' > "$AB/ls"; chmod +x "$AB/ls"
-rm -f /etc/wpa_supplicant/openthinrdp-wifi.conf
-printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nWIFI=on\n' > "$OTR_CONF"
-printf '\nallow-hotplug wlan0\niface wlan0 inet dhcp\n    wpa-conf /etc/wpa_supplicant/openthinrdp-wifi.conf\n' >> /etc/network/interfaces
-apply_run boot; grep -qx "allow-hotplug wlan0" /etc/network/interfaces; wl_kept=$?
-printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' > "$OTR_CONF"; apply_run boot; if grep -q "wlan0" /etc/network/interfaces; then wl_off=0; else wl_off=1; fi
-rm -f "$AB/ls"
-ok "apply.sh: Wi-Fi on with its key not readable keeps the Wi-Fi block (a save does not cut the connection still running); Wi-Fi off removes it" '[ $wl_kept = 0 ] && [ $wl_off = 1 ]'
 # the anonymous data switched off: the stable id is deleted by apply.sh at once; on (or errors only, or a beta feature
 # keeping them on) it stays
 AID=11111111-2222-4333-8444-555555555555

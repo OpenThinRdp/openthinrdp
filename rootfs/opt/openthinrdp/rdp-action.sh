@@ -1,10 +1,10 @@
 #!/bin/bash
-# FreeRDP's action script (/action-script, kiosk.sh, only with SESSION_CLOSE_KEY): the key combination chosen for the
+# FreeRDP's action script (/action-script, only with SESSION_CLOSE_KEY): the key combination chosen for the
 # site closes the session, as a disconnect from Windows. Runs as the kiosk user, started by FreeRDP:
 #   rdp-action.sh key          the combinations FreeRDP watches, one per line, in its own form (lower case, the
 #                              modifiers in the order shift, ctrl, alt, super, then the key: "ctrl+alt+q")
 #   rdp-action.sh key COMBO    one of them pressed: "key-local" = the keys are not sent to Windows; the flag tells
-#                              kiosk.sh that FreeRDP ended because of it (not a drop: no reconnection)
+#                              the kiosk that FreeRDP ended because of it (not a drop: no reconnection)
 #   rdp-action.sh xevent       the X events FreeRDP may report: none
 . /opt/openthinrdp/lib/common.sh
 K=$(cfg SESSION_CLOSE_KEY)

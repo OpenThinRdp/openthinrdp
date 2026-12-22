@@ -21,7 +21,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import conf, files, hardware, paths, shell
+from . import conf, disk, files, hardware, paths, shell
 from .settings import central
 
 URL = "https://eu.i.posthog.com/batch/"
@@ -242,7 +242,7 @@ class Data:
         items: list[Item] = [("otr_errors", f"e_{kind.replace('-', '_')}", counts[kind]) for kind in sorted(counts)]
         items += [("otr_errors", "detail", problem) for problem in sorted(set(found)) if " " in problem]
         # the disk is full: nothing can be written, which is why a device may repeat itself; once a day at most
-        if shell.call("common apt", "disk_room 0").returncode and self.now - self.stamps.time("stats-errors-sent") >= 86400:
+        if disk.lacks(0) and self.now - self.stamps.time("stats-errors-sent") >= 86400:
             items.append(("otr_errors", "disk_full", "yes"))
         return items
 
@@ -438,3 +438,7 @@ def main(arguments: list[str]) -> int:
                 return 0
             send(data, level)
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

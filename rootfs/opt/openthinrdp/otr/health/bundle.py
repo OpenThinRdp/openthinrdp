@@ -11,11 +11,12 @@ import io
 import os
 import re
 import socket
+import sys
 import tarfile
 import time
 from pathlib import Path
 
-from .. import events, files, hardware, paths, shell
+from .. import events, files, hardware, net, paths, shell
 from ..settings.device import started_by_kiosk
 
 # a setting with a secret in its name loses its value; so do the secret values of a web address (?token=, &key=, ...)
@@ -83,9 +84,8 @@ def contents(name: str, reason: str) -> dict[str, str]:
     found["journal-previous-start.txt"] = journal("-b", "-1", "-n", "5000")
     found["kernel.txt"] = journal("-k", "-b", "0", "-n", "2000")
     sockets = "".join(f"{line}\n" for line in shell.output("ss", "-tunpH").splitlines()[:50])
-    dns = "".join(f"{line}\n" for line in (files.read(Path("/etc/resolv.conf")) or "").splitlines() if not line.startswith("#"))
     found["network.txt"] = sections(("addresses", shell.output("ip", "-br", "addr")), ("routes", shell.output("ip", "route")),
-                                    ("DNS", dns), ("sockets", sockets))
+                                    ("DNS", f"{' '.join(net.nameservers())}\n"), ("networkd", files.read(net.RECORD) or "not switched\n"), ("sockets", sockets))
     found["system.txt"] = sections(("failed units", shell.output("systemctl", "--failed", "--no-legend")),
                                    ("memory", shell.output("free", "-m")), ("disks", shell.output("df", "-h")),
                                    ("USB", shell.output("lsusb")), ("PCI", shell.output("lspci", "-nn")))
@@ -134,3 +134,7 @@ def main(arguments: list[str]) -> int:
     if made:
         print(made)
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
