@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .. import conf, events, files, paths
-from . import SYS, forget_secret, host_port, run, secret_path, store_secret, switched
+from . import SYS, Refused, forget_secret, host_port, receive, run, secret_path, store_secret, switched
 from . import tailscale
 from .render import WG, Get, domain, wireguard
 
@@ -344,10 +344,6 @@ def status(get: Get) -> str:
 
 
 # --- what the manager sends -------------------------------------------------------------------------------------------
-class Refused(Exception):
-    """What is wrong with what was sent."""
-
-
 # every option of openvpn(8) that runs a program, loads code or writes a file; a line can name it with "--" and in quotes
 RUNS = re.compile(r"""^[ \t]*["']?(--)?(script-security|up|down|up-restart|route-up|route-pre-down|ipchange|iproute|tls-verify|"""
                   r"""tls-export-cert|auth-user-pass-verify|client-connect|client-disconnect|learn-address|plugin|management[a-z-]*|"""
@@ -422,13 +418,8 @@ def main(arguments: list[str]) -> int:
             if (private := (files.read(secret_path("vpn-wg.key")) or "").strip()) and shutil.which("wg"):
                 print(_public(private))
         case ["profile" | "auth" | "psk" as what]:
-            receive, limit = SENT[what]
-            sent = sys.stdin.buffer.read(limit).decode(errors="replace").removeprefix("\ufeff").replace("\r", "")
-            try:
-                print(f"OK={receive(get, sent)}")
-            except Refused as why:
-                print(f"ERROR={why}")
-                return 1
+            take, limit = SENT[what]
+            return receive(lambda sent: take(get, sent), limit)
         case ["openvpn-run"]:
             return ovpn_run(get)
         case ["openvpn-up" | "openvpn-down" as what, *_]:

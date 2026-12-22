@@ -3,6 +3,8 @@ import json
 import os
 import re
 import subprocess
+import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from .. import files, paths, shell
@@ -25,6 +27,20 @@ def run(*command: str, stdin: str | None = None) -> subprocess.CompletedProcess[
         return subprocess.run(command, input=stdin, capture_output=True, text=True, errors=files.ERRORS, check=False)
     except FileNotFoundError:
         return subprocess.CompletedProcess(command, 127, "", "")
+
+
+class Refused(Exception):
+    """What is wrong with what the manager sent."""
+
+
+def receive(take: Callable[[str], str], limit: int) -> int:
+    """What the manager sends over SSH, on stdin: a .NET program may start it with a UTF-8 mark, Windows ends the lines with CR."""
+    try:
+        print(f"OK={take(sys.stdin.buffer.read(limit).decode(errors='replace').removeprefix(chr(0xFEFF)).replace(chr(13), ''))}")
+    except Refused as why:
+        print(f"ERROR={why}")
+        return 1
+    return 0
 
 
 def wired() -> list[str]:
