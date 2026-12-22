@@ -207,6 +207,7 @@ auto(){ ( AUTO=1 SIGNIN_UI=$1 k=; KV=$2; cfgv(){ printf -v "$1" %s "$KV"; }; sud
 ok "kiosk: with a PIN or a badge the remembered password never signs in by itself" '[ -n "$AUL" ] && [ "$(auto "" on)" = "[mario	s3cret]" ] && [ "$(auto pin on)" = "[]" ] && [ "$(auto badge on)" = "[]" ] && [ "$(auto "" off)" = "[]" ]'
 # (its end, "back to the sign-in with no message", is run in kiosk-tests.sh; source check: the watch of a running session)
 ok "kiosk: during a session the badge and the minutes without input are looked at" 'grep -qF "signin_leave_check \"\$fp\" && continue" $KSH'
+# (read, not run: the line sits in the loop of a running session; what it calls, signin_leave_check, is run above)
 # the leaving: a badge shown during the session, the minutes without input
 (
   kload; SIGNIN_KIND=cert; kill(){ echo "kill $*" >> /tmp/lv.kill; }; rm -f /tmp/lv.kill $OTR_KRUN/kiosk.signinleft
@@ -236,6 +237,7 @@ ok "sign-in screen: SIGNIN_PASSWORD offers the Windows password for one sign-in 
 ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qF "\"\$IMG\" bash /inside-krb5.sh" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh &&
   grep -qx "FREERDP_OPTIONAL=\"openthinrdp-krb5 tpm2-openssl\"" /src/image/common.sh && grep -q "freerdp_copy /out/freerdp" /src/image/lb/inside.sh && grep -qx "tpm2-tools" /src/image/lb/packages.list &&
   grep -q "case TPM2_RH_ENDORSEMENT:" /src/image/freerdp/tpm2-openssl-endorsement-parent.patch'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 ok "OpenSSL for the TPM keeps everything else on the default provider" 'grep -qx "default_properties = ?provider=default" $OTR/lib/openssl-tpm2.cnf &&
   [ "$(grep -c "^activate = 1" $OTR/lib/openssl-tpm2.cnf)" = 2 ] && OPENSSL_CONF=$OTR/lib/openssl-tpm2.cnf openssl dgst -sha256 /etc/hostname >/dev/null 2>&1'
 rm -rf $SDIR /var/lib/openthinrdp/signin-fails $TS /tmp/c1.* /tmp/c2.* /tmp/frdp.* /tmp/sf.* /tmp/ui.* /tmp/lv.* /tmp/rs.out /tmp/sk.* /tmp/en*.out /tmp/w*.out /tmp/ul.out /tmp/pb.out

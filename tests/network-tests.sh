@@ -24,8 +24,10 @@ printf '#!/bin/sh\nif [ "$1" = /sys/class/net ]; then /bin/ls /sys/class/net; ec
 printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do case $1 in -c) c=$2;; -f) l=$2;; esac; shift; done\ncp "$c" %s/try.conf; echo "pre-shared key may be incorrect" > "$l"\n[ -e /proc/$$/fd/9 ] && echo open > %s/fd9 || echo closed > %s/fd9\n' $WFB $WFB $WFB > $WFB/wpa_supplicant
 chmod +x $WFB/ls $WFB/wpa_supplicant
 WFS=ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP
+wfsum(){ cat $OTR_CONF /etc/wpa_supplicant/openthinrdp-wifi.conf /etc/openthinrdp/wifi-known 2>/dev/null | sha256sum; }; wf_before=$(wfsum)
 wf_res=$(printf '%s\npassword123\n\n' "$WFS" | PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
 wf_hex=$(sed -n 's/^  ssid=//p' $WFB/try.conf); wf_fd9=$(cat $WFB/fd9)
+wf_after=$(wfsum)
 # names and passwords count in bytes (the image runs in UTF-8): 17 accented letters are 34 bytes, 16 are 32
 wf_long=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 17))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
 wf_fit=$(printf '%s\npassword123\n\n' "$(printf '\xc3\xa9%.0s' $(seq 1 16))" | LC_ALL=C.UTF-8 PATH=$WFB:$PATH $OTR/wifi.sh connect | tail -1)
@@ -34,6 +36,7 @@ wf_pl=$(printf '%s\n%s\n\n' Net "$(printf '\xc3\xa9%.0s' $(seq 1 32))" | LC_ALL=
 printf '#!/bin/sh\necho "command failed: Device or resource busy (-16)" >&2\nexit 240\n' > $WFB/iw; chmod +x $WFB/iw; : > $OTR_EVENTS
 wf_scan=$(PATH=$WFB:$PATH $OTR/wifi.sh scan); wf_scan_rc=$?
 rm -rf $WFB /run/otr-wifi-test
+ok "wifi.sh connect: a password the network refuses changes nothing: the settings, the Wi-Fi configuration and the networks known are as before" '[ "$wf_res" = "result wrongkey" ] && [ "$wf_before" = "$wf_after" ]'
 ok "wifi.sh: the name goes to wpa_supplicant in hex, od must not fold it" '[ "$wf_res" = "result wrongkey" ] && [ "$wf_hex" = "$(printf "%s" "$WFS" | od -An -v -tx1 | tr -d " \n")" ] && [ ${#wf_hex} = 64 ]'
 ok "wifi.sh scan: five failed searches end with exit 3, nothing on the output, and the events say why" '[ $wf_scan_rc = 3 ] && [ -z "$wf_scan" ] && grep -q "Wi-Fi: the search of networks failed 5 times: command failed: Device or resource busy" $OTR_EVENTS'
 ok "wifi.sh: the supplicant of the try does not inherit the lock of the script (fd 9), as the comment of up() says" '[ "$wf_fd9" = closed ]'

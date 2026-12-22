@@ -336,6 +336,7 @@ ok "branding with signing required and no manifest yet: a picture without its si
   grep -q "logo of the management folder REJECTED (common): not signed with the key of the site" $OTR_EVENTS'
 $OTR/branding.sh sync $BM; rm -rf $BM /tmp/otr-a.png /tmp/otr-b.png
 ok "branding: the picture is checked and used from a copy of root, not read twice from the folder" 'grep -qF "cp \"\$m/\$rel\" \"\$P/\$f.png\"" $OTR/branding.sh && grep -qF "png_ok \"\$src\"" $OTR/branding.sh'
+# (read, not run: a file swapped between the check and the read cannot be staged)
 unset -f mt mtnew sgn put mkman cc
 rm -f /tmp/sc.conf /tmp/sc.conf.sig
 # major updates: LATEST.txt names the newest one (major=); crossing it needs UPDATE_MAJOR, written by the manager
@@ -412,11 +413,13 @@ ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images a
   grep -qx "echo openthinrdp-x11-tools >> config/package-lists/openthinrdp-site.list.chroot" /src/image/lb/inside.sh && grep -q "out/x11-tools/.*-arm64/\*.deb" /src/image/rpi/customize.sh &&
   grep -q "for x in \"\${FRDPA\[@\]}\" \"\${X11T\[@\]}\"; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$ORPH\"" /src/management/publish/install.sh &&
   grep -q "^Conflicts: x11-xserver-utils" /src/image/x11-tools/inside-deb.sh'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 SL=$( . /src/image/common.sh; dpkg_slim zh_CN.UTF-8 )
 ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
   grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" && grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" && grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
   grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/lb/inside.sh && grep -q "^dpkg_slim \"\$LOCALE\" >" /src/image/rpi/inside.sh &&
   [ "$(grep -l "^get()\|^rgb()" -r /src/image)" = /src/image/common.sh ]'
+# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 rm -rf $PD /tmp/pl
 # one place checks a release index: the signature, the post-quantum one, its fields (lib/update-fetch.sh), for the updater of
 # the device and for the step through 0.4.4 (update-bridge.sh, which runs from its package on a device of before 0.4.3: it takes the
@@ -425,6 +428,7 @@ ok "release index: auto-update.sh and update-bridge.sh check it with the same tw
   grep -q "^ *upd_verify_index get" $OTR/auto-update.sh $OTR/update-bridge.sh && grep -q "upd_index_fields" $OTR/auto-update.sh $OTR/update-bridge.sh &&
   grep -qxF ". \"\$HERE/lib/update-fetch.sh\"" $OTR/update-bridge.sh && ! grep -v "^[[:space:]]*#" $OTR/update-bridge.sh | grep -q "/opt/openthinrdp/lib\|\$OTR/lib" &&
   grep -q "^HERE=\$(cd \"\$(dirname \"\$0\")\" && pwd)" $OTR/update-bridge.sh && grep -q "bash rootfs/opt/openthinrdp/update-bridge.sh \"\$BRIDGE\"" /src/management/publish/install.sh'
+# (a rule on the code base: about the source itself)
 ui=/tmp/ui.idx; printf 'version=1.2.3\nfile=openthinrdp-update-1.2.3.tar.gz\nsha256=%s\n' "$(printf x | sha256sum | cut -c1-64)" > $ui
 ok "release index fields: version, package and hash read, anything else than a name, a .tar.gz and 64 hex digits refused" '( . $OTR/lib/update-fetch.sh; upd_index_fields $ui && [ "$UPD_V $UPD_F" = "1.2.3 openthinrdp-update-1.2.3.tar.gz" ] && [ ${#UPD_H} = 64 ] &&
   ! { sed "s/^version=.*/version=1 2/" $ui > $ui.b; upd_index_fields $ui.b; } && ! { sed "s/^file=.*/file=..\/x.tar.gz/" $ui > $ui.b; upd_index_fields $ui.b; } &&
