@@ -4894,3 +4894,6 @@ FsmoNoDc = <nome di un controller di dominio>
 LapsNotCopied = Non è stata copiata negli appunti: copiala da qui.
 VdiVmOtherState = stato: {0}
 SettingsNotSaved = Le impostazioni di questo PC non si sono potute salvare ({0}): la modifica non ci sarà alla prossima apertura.
+WebSignInsecure = La password non viene inviata su una connessione non cifrata: apri il gestore con un indirizzo https://.
+WebSignFailed = Il gestore non ha risposto come previsto: riprova.
+WebLeaveUnsaved = Hai modifiche non salvate in questa pagina. Uscire e perderle?

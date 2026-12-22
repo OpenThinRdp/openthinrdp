@@ -4893,3 +4893,6 @@ FsmoNoDc = <域控制器名称>
 LapsNotCopied = 无法复制到剪贴板：请从这里复制。
 VdiVmOtherState = 状态：{0}
 SettingsNotSaved = 无法保存此电脑的设置（{0}）：下次将不会保留这项更改。
+WebSignInsecure = 密码不会通过未加密的连接发送：请使用 https:// 地址打开管理器。
+WebSignFailed = 管理器未按预期响应：请重试。
+WebLeaveUnsaved = 此页面有未保存的更改。离开并丢失这些更改吗？

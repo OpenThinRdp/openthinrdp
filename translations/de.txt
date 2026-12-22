@@ -4894,3 +4894,6 @@ FsmoNoDc = <Name eines Domänencontrollers>
 LapsNotCopied = Es konnte nicht in die Zwischenablage kopiert werden: kopieren Sie es von hier.
 VdiVmOtherState = Zustand: {0}
 SettingsNotSaved = Die Einstellungen dieses PCs konnten nicht gespeichert werden ({0}): die Änderung ist beim nächsten Mal nicht da.
+WebSignInsecure = Das Passwort wird nicht über eine unverschlüsselte Verbindung gesendet: Öffnen Sie den Manager mit einer https://-Adresse.
+WebSignFailed = Der Manager hat nicht wie erwartet geantwortet: Versuchen Sie es erneut.
+WebLeaveUnsaved = Auf dieser Seite gibt es nicht gespeicherte Änderungen. Verlassen und verlieren?

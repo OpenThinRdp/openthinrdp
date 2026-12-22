@@ -4894,3 +4894,6 @@ FsmoNoDc = <name of a domain controller>
 LapsNotCopied = It could not be copied to the clipboard: copy it from here.
 VdiVmOtherState = state: {0}
 SettingsNotSaved = The settings of this PC could not be saved ({0}): the change will not be there next time.
+WebSignInsecure = The password is not sent over an unencrypted connection: open the manager with an https:// address.
+WebSignFailed = The manager did not answer as expected: try again.
+WebLeaveUnsaved = You have unsaved changes on this page. Leave it and lose them?

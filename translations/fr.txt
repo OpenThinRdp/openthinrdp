@@ -4894,3 +4894,6 @@ FsmoNoDc = <nom d'un contrôleur de domaine>
 LapsNotCopied = Le mot de passe n'a pas pu être copié dans le presse-papiers : copiez-le d'ici.
 VdiVmOtherState = état : {0}
 SettingsNotSaved = Les réglages de ce PC n'ont pas pu être enregistrés ({0}) : la modification ne sera pas là la prochaine fois.
+WebSignInsecure = Le mot de passe n'est pas envoyé sur une connexion non chiffrée : ouvrez le gestionnaire avec une adresse https://.
+WebSignFailed = Le gestionnaire n'a pas répondu comme prévu : réessayez.
+WebLeaveUnsaved = Cette page contient des modifications non enregistrées. Quitter et les perdre ?

@@ -4894,3 +4894,6 @@ FsmoNoDc = <naam van een domeincontroller>
 LapsNotCopied = Het kon niet naar het klembord worden gekopieerd: kopieer het van hier.
 VdiVmOtherState = status: {0}
 SettingsNotSaved = De instellingen van deze pc konden niet worden opgeslagen ({0}): de wijziging is er de volgende keer niet.
+WebSignInsecure = Het wachtwoord wordt niet over een onversleutelde verbinding verstuurd: open de manager met een https://-adres.
+WebSignFailed = De manager antwoordde niet zoals verwacht: probeer het opnieuw.
+WebLeaveUnsaved = Er zijn niet-opgeslagen wijzigingen op deze pagina. Verlaten en kwijtraken?
