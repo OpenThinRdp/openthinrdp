@@ -4889,3 +4889,7 @@ NoticeErrNoAnswer = {0} 没有响应。
 NoticeErrPort = “{0}”不是端口：需要 1 到 65535 之间的数字。
 BkBlkUnreachable = 备份无法开始：无法从此处读取 {0}。
 HcErrCustomTaken = 另一项检查或命令已使用此名称（按文件名写法：字母、数字、_ 和 -）。请换一个名称。
+FsmoNoDc = <域控制器名称>
+LapsNotCopied = 无法复制到剪贴板：请从这里复制。
+VdiVmOtherState = 状态：{0}
+SettingsNotSaved = 无法保存此电脑的设置（{0}）：下次将不会保留这项更改。

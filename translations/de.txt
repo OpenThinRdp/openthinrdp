@@ -4890,3 +4890,7 @@ NoticeErrNoAnswer = {0} antwortet nicht.
 NoticeErrPort = „{0}“ ist kein Port: nötig ist eine Zahl von 1 bis 65535.
 BkBlkUnreachable = Die Sicherung kann nicht starten: {0} kann von hier nicht gelesen werden.
 HcErrCustomTaken = Eine andere Prüfung oder ein anderer Befehl hat diesen Namen schon, als Dateiname geschrieben (Buchstaben, Ziffern, _ und -). Wählen Sie einen anderen Namen.
+FsmoNoDc = <Name eines Domänencontrollers>
+LapsNotCopied = Es konnte nicht in die Zwischenablage kopiert werden: kopieren Sie es von hier.
+VdiVmOtherState = Zustand: {0}
+SettingsNotSaved = Die Einstellungen dieses PCs konnten nicht gespeichert werden ({0}): die Änderung ist beim nächsten Mal nicht da.

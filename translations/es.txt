@@ -4890,3 +4890,7 @@ NoticeErrNoAnswer = {0} no responde.
 NoticeErrPort = «{0}» no es un puerto: hace falta un número de 1 a 65535.
 BkBlkUnreachable = La copia de seguridad no puede empezar: {0} no se puede leer desde aquí.
 HcErrCustomTaken = Otra comprobación u otro comando ya tiene este nombre, escrito como nombre de archivo (letras, cifras, _ y -). Elija otro nombre.
+FsmoNoDc = <nombre de un controlador de dominio>
+LapsNotCopied = No se pudo copiar al portapapeles: cópielo desde aquí.
+VdiVmOtherState = estado: {0}
+SettingsNotSaved = No se pudieron guardar los ajustes de este PC ({0}): el cambio no estará la próxima vez.

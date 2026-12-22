@@ -4890,3 +4890,7 @@ NoticeErrNoAnswer = {0} ne répond pas.
 NoticeErrPort = « {0} » n'est pas un port : il faut un nombre de 1 à 65535.
 BkBlkUnreachable = La sauvegarde ne peut pas démarrer : {0} ne peut pas être lu d'ici.
 HcErrCustomTaken = Un autre contrôle ou une autre commande a déjà ce nom, une fois écrit comme nom de fichier (lettres, chiffres, _ et -). Choisissez un autre nom.
+FsmoNoDc = <nom d'un contrôleur de domaine>
+LapsNotCopied = Le mot de passe n'a pas pu être copié dans le presse-papiers : copiez-le d'ici.
+VdiVmOtherState = état : {0}
+SettingsNotSaved = Les réglages de ce PC n'ont pas pu être enregistrés ({0}) : la modification ne sera pas là la prochaine fois.

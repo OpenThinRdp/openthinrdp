@@ -4890,3 +4890,7 @@ NoticeErrNoAnswer = {0} does not answer.
 NoticeErrPort = "{0}" is not a port: a number from 1 to 65535 is needed.
 BkBlkUnreachable = The backup cannot start: {0} cannot be read from here.
 HcErrCustomTaken = Another check or command already has this name, once it is written as a file name (letters, digits, _ and -). Choose another name.
+FsmoNoDc = <name of a domain controller>
+LapsNotCopied = It could not be copied to the clipboard: copy it from here.
+VdiVmOtherState = state: {0}
+SettingsNotSaved = The settings of this PC could not be saved ({0}): the change will not be there next time.

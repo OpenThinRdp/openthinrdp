@@ -4890,3 +4890,7 @@ NoticeErrNoAnswer = {0} antwoordt niet.
 NoticeErrPort = "{0}" is geen poort: een getal van 1 tot 65535 is nodig.
 BkBlkUnreachable = De back-up kan niet starten: {0} is van hier niet te lezen.
 HcErrCustomTaken = Een andere controle of opdracht heeft deze naam al, als bestandsnaam geschreven (letters, cijfers, _ en -). Kies een andere naam.
+FsmoNoDc = <naam van een domeincontroller>
+LapsNotCopied = Het kon niet naar het klembord worden gekopieerd: kopieer het van hier.
+VdiVmOtherState = status: {0}
+SettingsNotSaved = De instellingen van deze pc konden niet worden opgeslagen ({0}): de wijziging is er de volgende keer niet.
