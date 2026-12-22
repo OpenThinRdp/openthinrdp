@@ -6,8 +6,8 @@ scenario(){
   local set point
   rdp_server
   mapfile -t set < <(kept_settings)
-  publish "$S/www"
-  http_server "$S/www"
+  publish "$LATEST"
+  http_server
   old_disk $OLD "${set[@]}" UPDATE_FROM=github
   github_disk "$DISK"; mv "$DISK" "$S/prepared.qcow2"
   for point in 5 40 75; do

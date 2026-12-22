@@ -24,6 +24,7 @@ scenario(){
   vm_off; vm_start --fw bios --disk "$DISK"
   need 180 "ssh answers" vm_ssh true
   check "version $V" version_is "$V"
+  network_is new
   updated_checks
   vm_off
 }

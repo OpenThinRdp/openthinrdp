@@ -116,7 +116,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 cp -a "$ROOT/rootfs" "$STAGE/rootfs"
 # the texts: the one file of each language (translations/), as the image has them
 mkdir -p "$STAGE/rootfs/opt/openthinrdp/lang"; cp "$ROOT"/translations/*.txt "$STAGE/rootfs/opt/openthinrdp/lang/"
-cp "$HERE/install.sh" "$STAGE/"; echo "$V" > "$STAGE/VERSION"
+cp "$HERE/install.sh" "$STAGE/"; echo "$V" > "$STAGE/VERSION"; bash "$ROOT/image/commit.sh" > "$STAGE/COMMIT"
 # the changes: devices before 0.5.0 without a management folder read them out of the package for the question they ask
 # before a major update (0.5.0 and later ask nothing and install it by themselves)
 cp "$ROOT/CHANGELOG.md" "$STAGE/"

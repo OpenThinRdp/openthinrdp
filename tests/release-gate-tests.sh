@@ -28,6 +28,7 @@ ok "release gate: only a part of the suite ran: refused" 'gtreport 9.1.3 "r[\"co
 ok "release gate: a scenario that did not run counts as failed" 'gtreport 9.1.4 "r[\"scenarios\"][0][\"result\"]=\"not run\"" && gtrefused 9.1.4'
 ok "release gate: a scenario of the tree missing from the report: refused" 'gtreport 9.1.5 "del r[\"scenarios\"][0]" && gtrefused 9.1.5 && echo "$GT" | grep -q "not run"'
 ok "release gate: the update from an old version missing, the other update scenarios there: refused" 'gtreport 9.1.7 "r[\"scenarios\"]=[s for s in r[\"scenarios\"] if s[\"name\"] != \"update-0.4.7\"]" && gtrefused 9.1.7 && echo "$GT" | grep -q "update-0.4.7 (not run)"'
+ok "release gate: tested with changes not committed: refused" 'gtreport 9.1.8 "r[\"commit\"]=\"abc-dirty\"" && gtrefused 9.1.8 && echo "$GT" | grep -q "not committed"'
 ok "release gate: -F signs, and the report keeps the reason" 'gtsign 9.1.6 -F "the test machine is down" && [ -f /tmp/gt/out/update-9.1.6/LATEST.txt.sig ] &&
   grep -q "the test machine is down" /tmp/gt/out/report-9.1.6.json'
 rm -rf /tmp/gt /tmp/gt-gpg

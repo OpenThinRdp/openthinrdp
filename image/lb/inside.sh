@@ -107,6 +107,7 @@ cp $B/image/lb/hook.chroot config/hooks/normal/0100-openthinrdp.hook.chroot
 # Only for an image in Chinese: elsewhere the system keeps the C locale of live-build, which the scripts that
 # read the numbers of other programs expect (a decimal comma under it_IT, for one)
 [ "${LOCALE%%_*}" = zh ] && sed -e "s|@LOCALE@|$LOCALE|" $B/image/lb/locale.hook.chroot > config/hooks/normal/1030-openthinrdp-locale.hook.chroot
+echo "$COMMIT" > config/includes.binary/install/commit
 preseed_write $B/image/lb/preseed.cfg.in config/includes.binary/install/preseed.cfg
 # the installer's early and late commands, run from the medium (see the preseed)
 cp $B/image/lb/install-disk.sh $B/image/lb/install-early.sh $B/image/lb/install-late.sh config/includes.binary/install/

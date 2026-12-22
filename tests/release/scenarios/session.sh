@@ -35,8 +35,8 @@ scenario(){
   need 90 "Connect: the password asked again" screen_has 'accedi|desktop remoto'
   sign_in "$PASSWORD"
   need 120 "a second session" rdp_session
-  # no ssh connection left open: logind refuses the kiosk's power off while someone else is logged in
-  ssh_drop
+  # an administrator logged in over ssh does not keep the device on
+  check "logged in over ssh" gssh true
   docker exec "$RDP_CT" pkill -u tester openbox
   need 120 "session ended with SHUTDOWN_SECS=5: the device switches itself off" vm_stopped
   wait "$VM_PID" 2>/dev/null; VM_PID=""; ssh_drop

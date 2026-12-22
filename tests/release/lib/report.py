@@ -86,6 +86,8 @@ def refusal(report, version, sha, folder):
         return 'the report is of version %s' % report.get('version')
     if report.get('package_sha256') != sha:
         return 'the report is of another package (sha256 %s, to be signed %s)' % (report.get('package_sha256'), sha)
+    if str(report.get('commit')).endswith('-dirty'):
+        return 'the ISO and package tested were built with changes not committed'
     if not report.get('complete'):
         return 'only a part of the suite ran'
     done = {r['name']: r['result'] for r in report.get('scenarios', [])}

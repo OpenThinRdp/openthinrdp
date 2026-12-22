@@ -19,7 +19,7 @@ done
 PKG=$(readlink -f "$PKG"); ISO=$(readlink -f "$ISO")
 # every tool before anything is started: a suite that cannot check does not run
 PATH=$PATH:/usr/sbin:/sbin
-for t in qemu-system-x86_64 qemu-img qemu-nbd python3 convert tesseract ssh ssh-keygen docker flock sha256sum gpg openssl; do
+for t in qemu-system-x86_64 qemu-img qemu-nbd python3 convert tesseract ssh ssh-keygen docker flock sha256sum gpg openssl xorriso; do
   command -v $t >/dev/null || { echo "$t is missing on this machine"; exit 2; }
 done
 { [ -w /dev/kvm ] && sudo -n true; } || { echo "KVM and sudo without password are needed"; exit 2; }
@@ -30,6 +30,12 @@ PKG_SHA=$(sha256sum "$PKG/$F" | cut -c1-64)
 [ "$PKG_SHA" = "$(sed -n 's/^sha256=//p' "$PKG/LATEST.txt" | tr -d '\r')" ] || { echo "the package does not match its LATEST.txt"; exit 2; }
 echo "reading the ISO"
 ISO_SHA=$(sha256sum "$ISO" | cut -c1-64)
+# the ISO and the package of the same sources, or the report would not be of one release
+COMMIT=$(tar -xzOf "$PKG/$F" ./COMMIT 2>/dev/null) || COMMIT=""
+T=$(mktemp -u); ISO_COMMIT=""
+if xorriso -osirrox on -indev "$ISO" -extract /install/commit "$T" >/dev/null 2>&1; then ISO_COMMIT=$(cat "$T"); rm -f "$T"; fi
+[ -n "$COMMIT" ] && [ "$COMMIT" = "$ISO_COMMIT" ] ||
+  { echo "the package is of commit ${COMMIT:-unknown}, the ISO of ${ISO_COMMIT:-unknown}: build both from the same sources"; exit 2; }
 RUN=$WORK/runs/$(date +%Y%m%d-%H%M%S)-$$; CACHE=$WORK/cache; mkdir -p "$RUN" "$CACHE"
 REPORT=${OTR_RT_REPORT:-$ROOT/out/report-$V.json}; mkdir -p "$(dirname "$REPORT")"
 # the old report of this version must not let through what this run is about to judge
@@ -82,5 +88,5 @@ done
 wait
 NAMES=(); for l in "${LIST[@]}"; do NAMES+=("${l%% *}"); done
 python3 "$REL/lib/report.py" write "$REPORT" "$RUN" --version "$V" \
-  --commit "${OTR_RT_COMMIT:-$(git -C "$ROOT" describe --always --dirty 2>/dev/null || echo unknown)}" \
+  --commit "$COMMIT" \
   --iso "$ISO_SHA" --package "$PKG_SHA" --complete "$ALL" --old "$OLD" --seconds "$((SECONDS - START))" "${NAMES[@]}"

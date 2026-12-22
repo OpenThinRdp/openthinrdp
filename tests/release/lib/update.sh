@@ -2,6 +2,10 @@
 # The package is the one of -p, byte for byte; only its index is signed here, with a throw-away key that takes the
 # place of the project's (without a management folder) or is the site's (with one) on the disk of the scenario.
 WWW_PORT=""
+# the web server of a scenario, laid out as GitHub is
+WWW=$S/www
+RELEASES=$WWW/OpenThinRdp/openthinrdp/releases
+LATEST=$RELEASES/latest/download
 
 # throwaway_key: a key of this scenario, public half in $S/key.asc
 throwaway_key(){
@@ -18,10 +22,10 @@ publish(){
 }
 sign_index(){ GNUPGHOME=$S/gpg gpg --batch --yes --local-user suite@example.invalid --armor --detach-sign -o "$1.sig" "$1"; }
 
-# http_server DIR: DIR on the test machine, for the device http://10.0.2.2:$WWW_PORT
+# http_server: $WWW on the test machine, for the device http://10.0.2.2:$WWW_PORT
 http_server(){
   WWW_PORT=$(free_port)
-  python3 -m http.server "$WWW_PORT" --bind 127.0.0.1 -d "$1" > "$S/http.log" 2>&1 &
+  python3 -m http.server "$WWW_PORT" --bind 127.0.0.1 -d "$WWW" > "$S/http.log" 2>&1 &
   BG+=($!)
   need 20 "the web server" curl -sf -o /dev/null "http://127.0.0.1:$WWW_PORT/"
 }
@@ -36,17 +40,20 @@ release_step(){
     done
     touch "$d/complete"
   fi
-  mkdir -p "$S/www/tag/v$1"; cp "$d"/LATEST.txt* "$d"/*.tar.gz "$S/www/tag/v$1/"
+  mkdir -p "$RELEASES/download/v$1"; cp "$d"/LATEST.txt* "$d"/*.tar.gz "$RELEASES/download/v$1/"
 }
 
-# github_disk FILE: the device asks this web server instead of GitHub and trusts the throw-away key
+# github_disk FILE: the device asks this web server instead of GitHub and trusts the throw-away key. OTR_GITHUB is read
+# from 0.5.0 on, the other variables by the versions before
 github_disk(){
+  local web=http://10.0.2.2:$WWW_PORT
+  local r=$web/OpenThinRdp/openthinrdp/releases
   disk_mount "$1"
   sudo -n install -m 644 "$S/key.asc" "$S/mnt/opt/openthinrdp/keys/openthinrdp-release.asc"
   sudo -n rm -f "${S:?}/mnt/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
   sudo -n mkdir -p "$S/mnt/etc/systemd/system.conf.d"
-  printf '[Manager]\nDefaultEnvironment=OTR_UPDATE_BASE_URL=http://10.0.2.2:%s OTR_UPDATE_TAG_URL=http://10.0.2.2:%s/tag/v%%%%s OTR_UPDATE_NOTICE_URL=http://10.0.2.2:%s/no-notice\n' \
-    "$WWW_PORT" "$WWW_PORT" "$WWW_PORT" | sudo -n tee "$S/mnt/etc/systemd/system.conf.d/suite.conf" >/dev/null
+  printf '[Manager]\nDefaultEnvironment=OTR_GITHUB=%s OTR_UPDATE_BASE_URL=%s/latest/download OTR_UPDATE_TAG_URL=%s/download/v%%%%s OTR_UPDATE_BETA_URL=%s/download/beta OTR_UPDATE_NOTICE_URL=%s/download/notice\n' \
+    "$web" "$r" "$r" "$r" "$r" | sudo -n tee "$S/mnt/etc/systemd/system.conf.d/suite.conf" >/dev/null
   disk_umount
 }
 
@@ -96,12 +103,48 @@ updated_checks(){
 kept_settings(){ printf '%s\n' "BROKER=10.0.2.2:$RDP_PORT" DEFAULT_USER=tester RDP_CERT=ignore LANGUAGE=en KEYBOARD=it "TITLE=Kept by the update"; }
 
 # check_now: the device asks for the update now (not only every 5 minutes, or every 3 hours to GitHub)
+# network_is new|old: networkd (from 0.5.0) or what was there before, and the device still at its address
+network_is(){
+  local unit=systemd-networkd; [ "$1" = new ] || unit=networking
+  need 180 "the $1 network ($unit)" gssh "systemctl is-active -q $unit"
+  [ "$1" = new ] || check "networkd not started" gssh "! systemctl is-active -q systemd-networkd"
+  check "the same address" gssh "ip -4 -o addr show scope global | grep -qw 10.0.2.15"
+}
+
+# upgrade OLD NETWORK: a device of version OLD without a management folder updates itself (the releases of GitHub), and
+# starts again as the next morning. NETWORK old: apt reaches no mirror, so the device cannot get what networkd needs
+upgrade(){
+  local old=$1 net=$2 set
+  rdp_server
+  mapfile -t set < <(kept_settings)
+  publish "$LATEST"
+  [ "$(printf '%s\n' "$old" 0.4.3 | sort -V | head -1)" = 0.4.3 ] || release_step 0.4.4
+  http_server
+  old_disk "$old" "${set[@]}" UPDATE_FROM=github
+  github_disk "$DISK"
+  if [ "$net" = old ]; then
+    disk_mount "$DISK"
+    echo 'Acquire::http::Proxy "http://127.0.0.1:9";' | sudo -n tee "$S/mnt/etc/apt/apt.conf.d/99suite" >/dev/null
+    disk_umount
+  fi
+  vm_start --fw bios --disk "$DISK"
+  need 180 "ssh answers" vm_ssh true
+  check "the device starts as $old" version_is "$old"
+  wait_update
+  vm_off; vm_start --fw bios --disk "$DISK"
+  need 180 "ssh answers" vm_ssh true
+  check "version $V" version_is "$V"
+  network_is "$net"
+  updated_checks
+  vm_off
+}
+
 check_now(){ gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked /var/lib/openthinrdp/update/attempts-*; sudo -n systemctl restart openthinrdp-report"; }
 update_status(){ gssh "sudo -n cat /var/lib/openthinrdp/update/status"; }
 status_says(){ update_status | grep -qE "$1"; }
 # publish_release FOLDER VERSION: the release VERSION of the project (signed with its key) as the manager publishes it
 publish_release(){
   release_step "$2"; mkdir -p "$1/versions"
-  cp "$S/www/tag/v$2"/*.tar.gz "$1/"
-  local s; for s in "" .sig .mldsa; do cp "$S/www/tag/v$2/LATEST.txt$s" "$1/versions/$2.txt$s"; done
+  cp "$RELEASES/download/v$2"/*.tar.gz "$1/"
+  local s; for s in "" .sig .mldsa; do cp "$RELEASES/download/v$2/LATEST.txt$s" "$1/versions/$2.txt$s"; done
 }

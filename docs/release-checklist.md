@@ -28,6 +28,7 @@ the folder it names. A check that could not run counts as failed.
 | A session: wrong password, right password, network lost and back, end of the session, server off | `session` |
 | Sign-in with a PIN (TPM) | `pin` |
 | Updates from the old versions, without and with a management folder: settings and keyboard kept, FreeRDP starts, a session works | `update-<version>`, `update-share-<version>` |
+| An update where no Debian mirror answers: the device stays on its old network and works | `update-nomirror` |
 | Power cut during an update | `update-cut` |
 | Wrong signature, package cut short, wrong version, disk full: refused | `update-bad` |
 | Going back from the management folder | `rollback` |
