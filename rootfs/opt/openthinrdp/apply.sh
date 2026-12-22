@@ -121,7 +121,8 @@ ap_dns(){
     # back to the DHCP servers: dhcpcd writes resolv.conf again from the next lease
     sed -i '/^nohook resolv.conf$/d' /etc/dhcpcd.conf
     chattr -i "$RC" 2>/dev/null
-    [ "$WHEN" = now ] && dhcpcd -n >/dev/null 2>&1
+    # (only a running dhcpcd can be asked: at the first start none is yet, and it logs an error)
+    [ "$WHEN" = now ] && pgrep -x dhcpcd >/dev/null && dhcpcd -n >/dev/null 2>&1
   fi
 }
 

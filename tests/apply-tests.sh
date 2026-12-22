@@ -109,4 +109,15 @@ ok "apply.sh: a lock held by another run is waited for within the limit, then it
 ok "vpn.sh apply: the lock of the tunnel held, it gives up and says so" 'lock_gives_up /run/openthinrdp/vpn/lock 7 bash "$AO/vpn.sh" apply && grep -q "VPN: .*gave up" $OTR_EVENTS'
 ok "browser-install.sh: an install already running, it gives up and says so" 'lock_gives_up /run/openthinrdp-browser.lock 7 bash "$AO/browser-install.sh" && grep -q "browser: .*gave up" $OTR_EVENTS'
 ok "vpn.sh apply: a lock nobody holds is taken at once, the run goes on" '( OTR_LOCK_WAIT=1 PATH=$AB:$PATH bash "$AO/vpn.sh" apply; [ $? = 0 ] ) >/dev/null 2>&1'
+# back to the DHCP servers, applied at once: dhcpcd is asked only when it runs (at the first start it does not yet, and
+# "dhcpcd -n" would log an error in the journal)
+dhcp_back(){ echo 'nohook resolv.conf' >> /etc/dhcpcd.conf; : > "$AL"; apply_run now; }
+cp -a /etc/dhcpcd.conf "$AS/dhcpcd.keep" 2>/dev/null
+dhcp_back
+ok "apply.sh now, back to DHCP DNS with no dhcpcd running: not asked" '! grep -q "^dhcpcd -n" "$AL"'
+ln -s "$(command -v sleep)" "$AS/dhcpcd"; "$AS/dhcpcd" 60 & AP=$!
+dhcp_back
+ok "apply.sh now, back to DHCP DNS with dhcpcd running: asked to read its configuration again" 'grep -qx "dhcpcd -n" "$AL"'
+kill $AP; wait $AP 2>/dev/null
+if [ -e "$AS/dhcpcd.keep" ]; then cp -a "$AS/dhcpcd.keep" /etc/dhcpcd.conf; else rm -f /etc/dhcpcd.conf; fi
 : > "$OTR_EVENTS"; rm -rf "$AS"
