@@ -1,9 +1,11 @@
 """An operation asked to otrd (daemon/operations.py has the list)."""
+import asyncio
 import socket
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .daemon import wire
+from .events import event
 
 
 class Refused(Exception):
@@ -42,3 +44,12 @@ def ask(operation: str, *, on_line: Callable[[str], None] | None = None, **field
     except (OSError, wire.Bad) as e:
         raise Refused(f"{operation}: {e}") from e
     raise Refused(f"{operation}: no answer")
+
+
+async def request(operation: str, **fields: object) -> Answer:
+    """The same without stopping the others who wait. A refusal is an event, and code 1."""
+    try:
+        return await asyncio.to_thread(ask, operation, **fields)
+    except Refused as e:
+        event(str(e))
+        return Answer(code=1)

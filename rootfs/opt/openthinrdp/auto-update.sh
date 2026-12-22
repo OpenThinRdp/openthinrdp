@@ -57,7 +57,9 @@ if [ "$1" = install ]; then
   [ -f "$P/install.sh" ] || { echo "ERROR $V: package not found" > $ST; exit 1; }
   echo "installing: $V (since $(date '+%d/%m %H:%M'))" > $ST
   ev "software update $V: installing"
-  echo "2 $V" > /run/openthinrdp-update-progress   # percent and version, for the screens (ui.py)
+  # percent and version, for the screens; the lock says that the update runs (otr/kiosk/device.py), however it ends
+  exec 6>>/run/openthinrdp-update-progress; flock -w 5 6
+  echo "2 $V" > /run/openthinrdp-update-progress
   : > "$L"
   # a package left half installed by an install cut off before
   DEBIAN_FRONTEND=noninteractive dpkg --configure -a >> "$L" 2>&1

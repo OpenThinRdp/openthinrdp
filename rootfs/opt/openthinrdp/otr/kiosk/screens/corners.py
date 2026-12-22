@@ -2,17 +2,18 @@
 import asyncio
 import enum
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from gi.repository import Gtk
 
+from ...session.person import Button
 from ...texts import Texts
 from ..network import Link
 from .display import Page
 from .icons import Icon, icon, network
 from .style import WHITE, dp
-from .widgets import button, column, every, row, styled
+from .widgets import button, column, every, label, row, styled
 
 START, END = Gtk.Align.START, Gtk.Align.END
 
@@ -30,12 +31,22 @@ class Choice(enum.Enum):
 
 
 @dataclass(frozen=True)
+class Band:
+    """Something to know, at the top: it takes nothing from who is signing in."""
+    heading: str
+    text: str
+    buttons: Sequence[Button]
+    pressed: Callable[[str], object]        # with the name of the button; the band is gone then
+
+
+@dataclass(frozen=True)
 class Around:
     device: str
     link: Callable[[], Link]            # the network now; it may take a moment
     monitors: bool = False              # more than one: which is the main one, and their order
     web: str = ""                       # the text of the button of the web page
     hours_12: bool = False
+    band: Band | None = None
 
 
 def corner(name: str, page: Page, tip: str, pressed: Callable[[], object]) -> Gtk.Button:
@@ -83,6 +94,17 @@ def network_button(page: Page, around: Around, say: Texts, device: Gtk.Label) ->
     return made
 
 
+def band(what: Band) -> Gtk.Box:
+    def press(name: str) -> None:
+        made.destroy()
+        what.pressed(name)
+
+    buttons = row(*(button(b.text, "primary" if b.main else "secondary", lambda b=b: press(b.name), focus=False) for b in what.buttons), gap=10, halign=END)
+    made = styled(column(row(icon("warn", size=28), label(what.heading, "heading", chars=44, left=True), gap=12),
+                         label(what.text, "text", left=True), buttons, gap=10, halign=Gtk.Align.CENTER, valign=START, margin=dp(24)), "toast")
+    return made
+
+
 def power(page: Page, say: Texts) -> Gtk.Box:
     menu = column(*(button(say.show(text), "menu", lambda choice=choice: page.answer(choice))
                     for text, choice in (("RESTART", Choice.RESTART), ("SHUTDOWN", Choice.POWER_OFF))), margin=dp(6))
@@ -109,3 +131,5 @@ def around(page: Page, what: Around, say: Texts) -> None:
     left.add(device)
     for part in (clock(what, say), top, left, power(page, say)):
         page.body.add_overlay(part)
+    if what.band:
+        page.body.add_overlay(band(what.band))

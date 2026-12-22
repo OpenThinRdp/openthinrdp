@@ -7,7 +7,10 @@ PENDING = paths.STATE / "local-pending.conf"   # changed here with the PIN, for 
 
 
 def managed() -> bool:
-    return bool(files.read(paths.STATE / "central-common.conf"))
+    try:
+        return (paths.STATE / "central-common.conf").stat().st_size > 0         # only root reads it
+    except OSError:
+        return False
 
 
 def keys() -> set[str] | None:
@@ -16,6 +19,11 @@ def keys() -> set[str] | None:
     if not copies:
         return None
     return set(re.findall(r"^\ufeff?\s*([A-Z][A-Z0-9_]*)\s*=", "\n".join(copies), re.MULTILINE))
+
+
+def names() -> set[str]:
+    """The same for who is not root: the names alone, without what they are set to."""
+    return set((files.read(paths.STATE / "central-keys") or "").split())
 
 
 def keep_pending(changed: dict[str, str]) -> None:

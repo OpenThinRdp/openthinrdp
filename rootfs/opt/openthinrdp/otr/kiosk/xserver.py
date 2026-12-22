@@ -79,8 +79,15 @@ async def window_manager(settings: Path) -> None:
         pause = min(pause * 2, 60)
 
 
+async def output(*command: str) -> str:
+    """What a program prints; "" when it is not there."""
+    try:
+        process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    except OSError:
+        return ""
+    return (await process.communicate())[0].decode(errors="replace")
+
+
 async def quietly(*command: str) -> None:
     """A program whose failure changes nothing that matters."""
-    with contextlib.suppress(OSError):
-        process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-        await process.wait()
+    await output(*command)

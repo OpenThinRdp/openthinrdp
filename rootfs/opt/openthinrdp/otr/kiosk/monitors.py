@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from .. import uevents
 from ..conf import Layers
 from ..events import event
+from .xserver import output
 
 OUTPUT = re.compile(r"(\S+) connected (primary )?(?:(\d+)x(\d+)\+(\d+)\+(\d+))?")
 MODE = re.compile(r"\s+(\d+x\d+)\s(.*)")
@@ -85,12 +86,6 @@ def wanted(monitors: list[Monitor], settings: Layers) -> list[str]:
     return changes
 
 
-async def xrandr(*arguments: str) -> str:
-    process = await asyncio.create_subprocess_exec("xrandr", *arguments, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-    said, _ = await process.communicate()
-    return said.decode(errors="replace")
-
-
 class Monitors:
     """The monitors kept as the settings say."""
 
@@ -99,13 +94,13 @@ class Monitors:
         self.tried: list[str] = []
 
     async def arrange(self) -> list[Monitor]:
-        monitors = read(await xrandr("--prop"))
+        monitors = read(await output("xrandr", "--prop"))
         changes = wanted(monitors, self.settings)
         if changes:
             if changes != self.tried:           # one that never lights is tried again without a word
                 event(f"screens: {' '.join(changes)}")
-            await xrandr(*changes)
-            monitors = read(await xrandr("--prop", "--current"))
+            await output("xrandr", *changes)
+            monitors = read(await output("xrandr", "--prop", "--current"))
         self.tried = changes
         return monitors
 
