@@ -183,7 +183,7 @@ chmod 755 $RS/bin/*; rm -rf /run/openthinrdp-rs /run/openthinrdp-remote-screen.l
 ln -s /tmp/rs-victim /run/openthinrdp-remote-screen.log; echo keep > /tmp/rs-victim
 PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1
 ok "remote screen: the folder is root's (755), the files are the kiosk account's (600), and a link in the place of the log is not followed" '[ "$(stat -c %U:%a /run/openthinrdp-rs)" = root:755 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/vnc.pass)" = kiosk:600 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/token)" = kiosk:600 ] && grep -qx "PORT=6080" $RS/out && [ "$(cat /tmp/rs-victim)" = keep ] && [ ! -L /run/openthinrdp-remote-screen.log ]'
-ok "remote screen: the unit is started with the full path of the script" 'grep -qx "$(readlink -f $OTR/remote-screen.sh) run" $RS/systemd-run.args'
+ok "remote screen: the unit is started with the full path of the script" 'p=$(readlink -f $OTR/remote-screen.sh); grep -qx "$p" $RS/systemd-run.args && grep -qx "ExecStopPost=$p cleanup" $RS/systemd-run.args'
 # the cleanup removes the folder and the log of the bridge
 touch /run/openthinrdp-remote-screen.log; $OTR/remote-screen.sh cleanup >/dev/null 2>&1
 ok "remote screen: the cleanup removes the folder and the log of the bridge" '[ ! -e /run/openthinrdp-rs ] && [ ! -e /run/openthinrdp-remote-screen.log ]'

@@ -182,7 +182,7 @@ ok "first start: no answer (the screen failed) or an unknown language saves noth
 ok "first start: not asked when the site set the language or a broker, or when a kind of setup is chosen, nor without the screens of ui.py" 'rq "fr fr" LANGUAGE=de && [ ! -f /tmp/rq.in ] &&
   rq "fr fr" BROKER=pc1 && [ ! -f /tmp/rq.in ] && rq "fr fr" SETUP=workgroup && [ ! -f /tmp/rq.in ] && RQG=0 rq "fr fr" && [ ! -f /tmp/rq.in ] && [ ! -s $OTR_CONF ]'
 ok "first start: the language asked first (no update question before it), then the hardware test (background), the network, the other questions" 'M=$(sed -n "/^main(){/,/^}/p" $KSH); b=$(echo "$M" | grep -nx "  region_question" | cut -d: -f1); c=$(echo "$M" | grep -nx "  first_hardware_test" | cut -d: -f1); n=$(echo "$M" | grep -nx "  first_network" | cut -d: -f1); f=$(echo "$M" | grep -nx "  first_start" | cut -d: -f1); [ -n "$b" ] &&
-  ! echo "$M" | grep -q update && [ "$c" = $((b + 1)) ] && [ "$n" = $((c + 1)) ] && [ "$f" = $((n + 1)) ]'
+  ! echo "$M" | grep -v "^ *#" | grep -q update && [ "$c" = $((b + 1)) ] && [ "$n" = $((c + 1)) ] && [ "$f" = $((n + 1)) ]'
 ok "first start: every language has the texts of the screen; ui.py has it, the field names reused" 'for l in $OTR/lang/*.txt; do for k in REGION_T REGION REGION_TRY NEXT; do grep -q "^$k = ..*$" $l ||
   echo "missing $k in $l"; done; done | grep -q missing; [ $? = 1 ] && grep -q "^if MODE == .region.:" $OTR/ui.py && grep -q "subprocess.run(\[.setxkbmap., k\]" $OTR/ui.py &&
   python3 -m py_compile $OTR/ui.py'
@@ -495,11 +495,11 @@ ok "first start: the hardware test waits for an address first (up to 3 minutes),
 # --- the kiosk block of the audit (settings PIN window, Wake-on-LAN, the wait after a session, the redaction, texts)
 # the settings PIN: typed once for the dialog; when the dialog is over (Save, Cancel, a return) it no longer counts
 t_pin_window(){ ( kload; GREETER=1; ev(){ :; }; n=0
-  pin_ok(){ PIN_UNTIL=$(( EPOCHSECONDS + 120 )); PIN_TYPED=1234; return 0; }
+  pin_ok(){ PIN_TYPED=1234; return 0; }
   settings_page(){ n=$((n + 1)); [ $n = 1 ] && return 100; return 0; }
-  settings_dialog; [ "$n" = 2 ] && [ "$PIN_UNTIL" = 0 ] && [ -z "$PIN_TYPED" ] ); }
+  settings_dialog; [ "$n" = 2 ] && [ -z "$PIN_TYPED" ] ); }
 ok "settings dialog: the PIN window ends with the dialog, the Wi-Fi and Bluetooth round trip draws the page again by a loop" 't_pin_window &&
-  grep -q "13) PIN_UNTIL=" $KSH && grep -q "14) PIN_UNTIL=" $KSH && ! grep -q "wifi_page; settings_dialog" $KSH'
+  grep -q "13) wifi_page; return 100 ;;" $KSH && grep -q "14) bt_page; return 100 ;;" $KSH && ! grep -q "wifi_page; settings_dialog" $KSH'
 # Wake-on-LAN: a MAC address checked before the packet, a name with a slash has none learnt
 t_wake_mac(){ ( kload; mkdir -p $OTR_LIB/wake; cp $OTR_CONF /tmp/wm.conf; echo aa:bb:cc:dd:ee:01 > $OTR_LIB/wake/pc2
   printf 'BROKER=pc1.example.test\nWAKE_MAC=zz\n' > $OTR_CONF; a=$(wake_mac pc1.example.test)

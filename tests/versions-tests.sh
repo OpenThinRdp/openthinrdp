@@ -205,7 +205,7 @@ ok "Wi-Fi page: the settings checked (save-config --print) before the Wi-Fi of n
 ok "kiosk: first start = the hardware test in the background, then the network, then the settings; the anonymous data not asked, said in the corner" 'grep -q "^  first_hardware_test$" $OTR/kiosk.sh &&
   grep -q "^  first_network$" $OTR/kiosk.sh && a=$(grep -n "^  first_network$" $OTR/kiosk.sh | cut -d: -f1) && b=$(grep -n "^  first_start$" $OTR/kiosk.sh | cut -d: -f1) && [ "$a" -lt "$b" ] &&
   ! grep -q "L_STATS_ASK" $KSH && grep -q "corner --icon=info" $KSH'
-ok "kiosk: the Wi-Fi page of the settings opens the settings again after it" 'grep -q "13) PIN_UNTIL=.*wifi_page; return 100 ;;" $KSH && grep -q "pin_ok && wifi_page; PIN_UNTIL=0" $KSH'
+ok "kiosk: the Wi-Fi page of the settings opens the settings again after it" 'grep -q "13) wifi_page; return 100 ;;" $KSH && grep -q "pin_ok && wifi_page; PIN_TYPED=" $KSH'
 # --- the live system from a USB stick
 ok "kiosk: a live stick ends a session as an installed device, and power off writes to the stick with a message first" '! grep -q "BOPT" $KSH && sed -n "/^power_off(){/,/^}/p" $KSH | grep -q "L_LIVE_SAVING" && grep -q "live_unsaved && KTXT=" $KSH'
 ok "kiosk: a stick that cannot keep the settings (Ventoy, CD, no room) is told on the sign-in screen; installed never" '( otr_installed(){ false; }; mkdir -p /run/live/medium; echo "not a live stick" > /run/openthinrdp-persist; live_unsaved &&
