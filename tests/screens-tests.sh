@@ -29,7 +29,7 @@ kill $PXB 2>/dev/null; wait $PXB 2>/dev/null; unset DISPLAY
   signin_ui(){ SIGNIN_UI=$SU; SIGNIN_FIXED=0; }; badge_watch(){ :; }; ipv4(){ :; }; conn_hosts(){ :; }; screens_offered(){ return 1; }
   ui(){ cat $BADGE_TAP > $BD/seen 2>/dev/null; return 5; }; ev(){ :; }; GREETER=1; KSTOPPED=1; AUTO=0; PWASK=0
   SU=badge
-  echo 1111 > $BADGE_TAP; rm -f $BADGE_NEXT $BD/seen; sign_in_screen; [ -e $BD/seen ] && cp $BD/seen $BD/k.old || echo none > $BD/k.old
+  echo 1111 > $BADGE_TAP; rm -f $BADGE_NEXT $BD/seen; sign_in_screen; cp $BD/seen $BD/k.old
   echo 1111 > $BADGE_TAP; echo 2222 > $BADGE_NEXT; rm -f $BD/seen; sign_in_screen; cp $BD/seen $BD/k.next
   # the desktop up: a badge read while connecting is gone
   pointer_show(){ :; }; usb_corner(){ :; }; remember_ok(){ :; }; t10(){ :; }; tenths(){ echo 0; }
@@ -40,7 +40,7 @@ kill $PXB 2>/dev/null; wait $PXB 2>/dev/null; unset DISPLAY
   rm -f $OTR_KRUN/kiosk.cancel $OTR_KRUN/kiosk.disconnect; d=60 ec=0 U=u; session_ended_here; echo "$? $(( $(date +%s) - $(stat -c %Y $BADGE_NEXT) < 5 ))" > $BD/k.end
   rm -f $BADGE_TAP $BADGE_NEXT $OTR_KRUN/kiosk.desktop
 )
-ok "kiosk: a badge read before the sign-in screen is drawn is thrown away; the one that ended the last session signs in" '[ "$(cat $BD/k.old)" = none ] && [ "$(cat $BD/k.next)" = 2222 ]'
+ok "kiosk: a badge read before the sign-in screen is drawn is thrown away; the one that ended the last session signs in" '[ -e $BD/k.old ] && [ ! -s $BD/k.old ] && [ "$(cat $BD/k.next)" = 2222 ]'
 ok "kiosk: a badge read while connecting does not end the desktop that comes up" '[ "$(cat $BD/k.up)" = gone ]'
 ok "kiosk: a session left for a badge: that badge is fresh for the next screen" '[ "$(cat $BD/k.end)" = "25 1" ]'
 rm -rf $BD
