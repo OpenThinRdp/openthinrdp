@@ -264,9 +264,10 @@ ap_network_restart(){
       # ifup always, not only when the file has the adapter: an adapter that lost its block above would otherwise be
       # flushed and never brought up again (no Wi-Fi, no address, until the next reboot). ifup on an interface that the
       # file does not know says nothing and exits.
-      # (dhcpcd -x only while dhcpcd runs: ifdown usually stopped it, and without it dhcpcd logs an error)
+      # (ifdown only for an adapter that is up or has a dhcpcd, dhcpcd -x only while its dhcpcd runs: at the first start
+      # neither is so yet, and "dhcpcd -k" of ifdown or -x would log an error in the journal)
       # the name goes in as an argument ($1 of the command), never into its text
-      setsid bash -c 'pkill -9 -f "^/usr/sbin/ifup .*[ =]$1\$"; timeout -s KILL 20 ifdown --force "$1"; ! pgrep -x dhcpcd >/dev/null || dhcpcd -x "$1"; ip addr flush dev "$1"; ifup "$1"' _ "$i" 9>&- >/dev/null 2>&1 < /dev/null &
+      setsid bash -c 'pkill -9 -f "^/usr/sbin/ifup .*[ =]$1\$"; r(){ pgrep -f "^(/usr/s?bin/)?dhcpcd:? (.* )?$1( |\$)" >/dev/null; }; ! { ifquery --state "$1" >/dev/null 2>&1 || r "$1"; } || timeout -s KILL 20 ifdown --force "$1"; ! r "$1" || dhcpcd -x "$1"; ip addr flush dev "$1"; ifup "$1"' _ "$i" 9>&- >/dev/null 2>&1 < /dev/null &
     done
   elif [ "$WHEN" = boot ]; then
     for i in $ADDED; do setsid ifup "$i" 9>&- >/dev/null 2>&1 < /dev/null & done

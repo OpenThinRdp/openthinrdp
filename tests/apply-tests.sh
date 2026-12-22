@@ -120,4 +120,14 @@ dhcp_back
 ok "apply.sh now, back to DHCP DNS with dhcpcd running: asked to read its configuration again" 'grep -qx "dhcpcd -n" "$AL"'
 kill $AP; wait $AP 2>/dev/null
 if [ -e "$AS/dhcpcd.keep" ]; then cp -a "$AS/dhcpcd.keep" /etc/dhcpcd.conf; else rm -f /etc/dhcpcd.conf; fi
+# a changed adapter is restarted: taken down only when something of it is there (at the first start nothing is, and
+# ifdown would make dhcpcd log an error)
+AIF=$(ls /sys/class/net | awk '/^(en|eth)/' | head -1)
+printf '#!/bin/sh\n[ -e %s/up ]\n' "$AS" > "$AB/ifquery"; chmod +x "$AB/ifquery"
+restarted(){ for _ in $(seq 100); do grep -qx "ifup $AIF" "$AL" && return 0; sleep 0.2; done; return 1; }
+static_ip(){ printf 'NETMODE=static\nIPADDR=10.9.9.%s\nNETMASK=255.255.255.0\nGATEWAY=10.9.9.1\n' "$1" > "$OTR_CONF"; : > "$AL"; apply_run now; }
+static_ip 2; restarted; ar=$?
+ok "apply.sh now, a changed adapter that is not up and has no dhcpcd: brought up, not taken down" '[ $ar = 0 ] && ! grep -q "^ifdown " "$AL"'
+touch "$AS/up"; static_ip 3; restarted; ar=$?
+ok "apply.sh now, a changed adapter that is up: taken down and brought up again" '[ $ar = 0 ] && grep -qx "ifdown --force $AIF" "$AL"'
 : > "$OTR_EVENTS"; rm -rf "$AS"
