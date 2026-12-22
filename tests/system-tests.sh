@@ -11,6 +11,9 @@ ok "status: the session quality only from numbers; a quality file with code in i
 # through screen-handover.sh with two fixed words, never plymouth itself)
 ok "sudo: no plymouth for the kiosk account (plymouth with other arguments runs commands as root), the kiosk calls none" 'none -E "^[^#]*plymouth" /src/rootfs/etc/sudoers.d/openthinrdp && none -E "^[^#]*plymouth" $KSH &&
   command -v visudo >/dev/null && visudo -cqf /src/rootfs/etc/sudoers.d/openthinrdp'
+# asked of sudo itself: "" after an argument is not "nothing more", it is an argument the call does not have
+ok "sudo: the kiosk may switch the device off and restart it (Shut down, Restart, after a session), nothing else of systemctl" '{ id kiosk >/dev/null 2>&1 || useradd -M kiosk; } && chown root:root /etc/sudoers.d /etc/sudoers.d/openthinrdp && chmod 440 /etc/sudoers.d/openthinrdp && may(){ sudo -l -U kiosk "$@" >/dev/null 2>&1; }; may /usr/bin/systemctl poweroff && may /usr/bin/systemctl reboot &&
+  ! may /usr/bin/systemctl poweroff now && ! may /usr/bin/systemctl stop ssh'
 ok "screen handover: the kiosk lets the boot picture go right before X and ends it once X is there, through two fixed words; anything else refused" 'grep -qF "/opt/openthinrdp/screen-handover.sh release, /opt/openthinrdp/screen-handover.sh quit," /src/rootfs/etc/sudoers.d/openthinrdp &&
   ! grep -qE "screen-handover.sh \\*" /src/rootfs/etc/sudoers.d/openthinrdp && [ -x /src/rootfs/opt/openthinrdp/screen-handover.sh ] &&
   grep -q "^  sudo -n \"\$OTR/screen-handover.sh\" release" $OTR/lib/kiosk-x.sh && grep -q "^x_handed(){ sudo -n \"\$OTR/screen-handover.sh\" quit" $OTR/lib/kiosk-x.sh &&
