@@ -1,4 +1,5 @@
 """The Wi-Fi: the search read, the file of wpa_supplicant, a join and each way it can stop."""
+import subprocess
 import unittest
 from unittest import mock
 
@@ -60,6 +61,27 @@ class Configuration(unittest.TestCase):
         with mock.patch.object(eap, "missing", return_value=""), mock.patch.object(eap, "block", return_value=["eap=PEAP"]):
             blocks, missing = wifi.configuration({"WIFI_SSID": "Corp", "WIFI_SECURITY": "peap"}.get, {}, Device(), [])
         self.assertEqual((blocks, missing), ([['ssid="Corp"', "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", "eap=PEAP"]], False))
+
+
+class Own(unittest.TestCase):
+    def test_at_most_ten_the_last_first_forgetting_the_last_removes_the_secret(self) -> None:
+        kept: dict[str, str] = {}
+        with mock.patch.object(wifi, "store_secret", lambda n, t: kept.update({n: t})), \
+             mock.patch.object(wifi, "forget_secret", kept.pop), mock.patch.object(wifi, "secret_path"), \
+             mock.patch.object(wifi.files, "read", lambda _: kept.get("wifi-known")):
+            for name in [*"abcdefghijkl", "c"]:
+                wifi.add(name, "0" * 64)
+            self.assertEqual(wifi.known_names(), [*"clkjihgfed"])
+            for name in wifi.known_names():
+                wifi.forget_known(name)
+        self.assertEqual(kept, {})
+
+    def test_a_search_that_fails_five_times_says_so(self) -> None:
+        busy = subprocess.CompletedProcess([], 240, "", "busy")
+        with mock.patch.object(wifi, "run", return_value=busy), mock.patch.object(wifi.time, "sleep"), \
+             mock.patch.object(wifi.events, "event") as said:
+            self.assertEqual(wifi.scan("wlan0"), 3)
+        self.assertIn("failed 5 times: busy", said.call_args[0][0])
 
 
 class Join(unittest.TestCase):
