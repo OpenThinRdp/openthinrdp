@@ -249,11 +249,13 @@ rm -f /var/log/openthinrdp/last-session.log; mv /tmp/events.keep $OTR_EVENTS
 
 # --- diagnostics (diag-bundle.sh): one file for the administrator, without the secrets; asked by the manager
 cp -a $OTR_CONF /tmp/conf.keep3; printf 'WIFI_PSK=supersecretpsk\nEAP_PASSWORD=hunter2pw\nSETTINGS_PIN_SHA256=abcabc\nDEFAULT_USER=mario\n' >> $OTR_CONF; echo "$(date '+%F %T') an event" >> $OTR_EVENTS
+echo "$(date '+%F %T') kiosk page: opening https://dash.example.test/?token=eventtoken77&x=1" >> $OTR_EVENTS
 rm -rf $OTR_LIB/diag /tmp/db; DB=$($OTR/diag-bundle.sh requested); mkdir -p /tmp/db; tar -xzf "$DB" -C /tmp/db 2>/dev/null
 ok "diagnostics: one file with summary, events, journal and settings; passwords, keys and PIN removed, names kept" '[ -f /tmp/db/summary.txt ] && grep -q "an event" /tmp/db/events.log &&
   [ -f /tmp/db/journal-this-start.txt ] && grep -qx "WIFI_PSK=(removed)" /tmp/db/settings.txt && grep -qx "EAP_PASSWORD=(removed)" /tmp/db/settings.txt &&
   grep -qx "SETTINGS_PIN_SHA256=(removed)" /tmp/db/settings.txt && ! grep -rqE "supersecretpsk|hunter2pw|abcabc" /tmp/db && grep -qx "DEFAULT_USER=mario" /tmp/db/settings.txt &&
   [ "$(stat -c %a "$DB")" = 600 ]'
+ok "diagnostics: a token in a web address of the events is removed too, the rest of the line stays" 'grep -q "kiosk page: opening https://dash.example.test/?token=(removed)&x=1" /tmp/db/events.log && ! grep -rq eventtoken77 /tmp/db'
 $OTR/diag-bundle.sh watchdog >/dev/null; $OTR/diag-bundle.sh watchdog >/dev/null
 ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(ls $OTR_LIB/diag/*-watchdog.tar.gz | wc -l) -eq 1 ] && grep -q "diagnostics collected (watchdog)" $OTR_EVENTS'
 ok "diagnostics: asked by the manager (diag\<hostname>.request), sent to diag\ of the folder; automatic after a watchdog and at a power off in a session" 'grep -q "MNT/diag/\$H.request\" -nt \"\$OTR_LIB/diag-request-done\"" $OTR/lib/report-send.sh &&

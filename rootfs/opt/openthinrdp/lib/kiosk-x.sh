@@ -175,6 +175,7 @@ xr_conn(){ local n x y w h
 # laid out once more as X would).
 display_layout(){ local ord pri o n l prev=""; local -a c=() lit=() row=() args=()
   cfgv ord DISPLAY_ORDER; cfgv pri DISPLAY_PRIMARY; [ "$pri" = auto ] && pri=""
+  [[ $pri =~ ^[1-8]?$ ]] || pri=""      # only a number is an index of the connectors (never a text that bash would calculate)
   [ -n "$ord$pri${DLAY:-}" ] || return 0
   DLAY=$ord$pri
   while IFS= read -r l; do [ -n "$l" ] || continue; c+=("${l%% *}"); [[ $l == *' '* ]] && lit+=("${l%% *}"); done <<< "$(xr_conn)"

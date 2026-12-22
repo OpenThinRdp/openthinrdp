@@ -79,12 +79,12 @@ signin_options(){ local d=$SIGNIN_DIR/p/$SIGNIN_ID
 # lib/badge.py takes the readers for itself (BADGE_READER, else the ones that call themselves so) and writes the number
 # of a badge shown into BADGE_TAP: the sign-in screen takes it from there, a session ends on it (session_watch). Started
 # with the kiosk and again when the setting changes; stopped when no sign-in asks for a badge.
-badge_watch(){ local v ids
+badge_watch(){ local v ids idsa
   cfgv v SIGNIN; cfgv ids BADGE_READER
   case "$v" in badge|badge-pin) ;; *) [ -n "$BADGE_PID" ] && kill "$BADGE_PID" 2>/dev/null; BADGE_PID=""; return 0 ;; esac
   [ -n "$BADGE_PID" ] && kill -0 "$BADGE_PID" 2>/dev/null && [ "$ids" = "${BADGE_IDS-}" ] && return 0
   [ -n "$BADGE_PID" ] && kill "$BADGE_PID" 2>/dev/null
-  read -ra idsa <<< "$ids"; BADGE_IDS=$ids; python3 "$OTR/lib/badge.py" "$BADGE_TAP" -- "${idsa[@]}" >/dev/null 2>>"$OTR_KRUN/badge.log" & BADGE_PID=$!; }
+  : > "$OTR_KRUN/badge.log"; read -ra idsa <<< "$ids"; BADGE_IDS=$ids; python3 "$OTR/lib/badge.py" "$BADGE_TAP" -- "${idsa[@]}" >/dev/null 2>>"$OTR_KRUN/badge.log" & BADGE_PID=$!; }
 
 # --- leaving the session ----------------------------------------------------------------------------------------------
 # signin_leave_check FREERDP-PID: in session_watch, every few seconds once the desktop is up, for a sign-in with a PIN or

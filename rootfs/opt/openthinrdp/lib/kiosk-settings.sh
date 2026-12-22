@@ -40,6 +40,9 @@ selftest_dialog(){
 import sys, urllib.parse
 b = open(sys.argv[1], 'rb').read().decode('utf-8', 'replace')
 if len(b.encode()) > 2000:
+    # the title line, then every problem line (FAIL, WARN: they sit at the end of the report), then the rest
+    ls = b.split('\n'); pr = [l for l in ls[1:] if l.startswith('- `FAIL`') or l.startswith('- `WARN`')]
+    b = '\n'.join([ls[0]] + pr + [l for l in ls[1:] if l not in pr])
     b = b.encode()[:2000].decode('utf-8', 'ignore').rsplit('\n', 1)[0] + '\n\n(report cut here: the first part only)\n'
 print(urllib.parse.quote(sys.argv[2].strip())); print(urllib.parse.quote(b))
 PY
@@ -61,6 +64,7 @@ diag_host(){ local hn hp a
   if [ -z "$a" ]; then echo "$1 $hn: name $L_DIAG_NOTFOUND (DNS)"
   else echo "$1 $hn ($a): port $hp $(diag_port "$a" "$hp")${4-}"; fi
 }
+# The labels of this screen stay in English in every language on purpose: the IT desk reads them over the phone and in the diagnostics bundle
 diag_text(){
   frdp_caps
   local IF GW h a s hn hp v op="" mac="" ns="" l; local -a hs
@@ -109,15 +113,14 @@ diag_text(){
 # the PIN and puts the salted form in place of an old plain hash. The kiosk only knows that a PIN is set (otr_pin_isset).
 pin_ok(){
   local p r a; otr_pin_isset || { PIN_TYPED=""; return 0; }
-  # typed less than 2 minutes ago (from the settings to the Wi-Fi page and back): not asked again
-  [ "${PIN_UNTIL:-0}" -gt "$EPOCHSECONDS" ] && return 0; PIN_TYPED=""
+  PIN_TYPED=""
   p=$(ui pin --heading="$(plain "$L_PIN_ASK")" --t-save="$L_OK" --t-close="$L_CANCEL"); r=$?
   [ $r = "$UI_NONE" ] && ev "settings: the PIN cannot be asked, the screens of ui.py cannot open"
   [ $r = 0 ] || return 1
   a=$(printf '%s\n' "$p" | sudo -n "$OTR/settings-pin.sh" check 2>/dev/null)
   case $a in
-    # kept in memory for those 2 minutes: the scripts that save (save-config.sh, wifi.sh, through sudo) check it again
-    ok) PIN_UNTIL=$(( EPOCHSECONDS + 120 )); PIN_TYPED=$p; return 0 ;;
+    # kept in memory while the settings are open: the scripts that save (save-config.sh, wifi.sh, through sudo) check it again
+    ok) PIN_TYPED=$p; return 0 ;;
     locked) ui message --icon=error --heading="$(plain "$L_BAD_PIN_LOCKED")" --timeout=3 >/dev/null ;;
     *) [ "$a" = wrong ] || ev "settings: the PIN could not be checked (settings-pin.sh gave no answer)"
        ui message --icon=error --heading="$(plain "$L_PIN_WRONG")" --timeout=3 >/dev/null ;;
@@ -333,13 +336,13 @@ settings_check_address(){ local dg l chk=0
 }
 
 # The settings dialog: the PIN is asked once, the page is drawn again after the Wi-Fi or the Bluetooth page or a change
-# of the kind of setup (settings_page answers 100). The PIN typed is forgotten when the dialog is over; only the round
-# trip to the Wi-Fi and Bluetooth pages keeps it for 2 minutes (pin_ok).
+# of the kind of setup (settings_page answers 100). The PIN typed is forgotten when the dialog is over; the round
+# trip to the Wi-Fi and Bluetooth pages keeps it as long as the dialog is open (PIN_TYPED).
 settings_dialog(){ local rc
   [ "$GREETER" = 1 ] || { ev "settings: not shown, the screens of ui.py cannot open (the settings come from the management folder or the manager)"; return 0; }
   pin_ok || return 0
   while true; do settings_page; rc=$?; [ "$rc" = 100 ] || break; done
-  PIN_UNTIL=0; PIN_TYPED=""
+  PIN_TYPED=""
   return 0
 }
 
@@ -381,7 +384,7 @@ settings_page(){
   [[ " ${KBV[*]} " == *" $kb "* ]] || { KBV+=("$kb"); KBL+=("$kb"); }
   local -a WSECV=(psk peap tls) WSECL=("$L_WSEC_PSK" "$L_WSEC_PEAP" "$L_WSEC_TLS") D1XV=(off peap tls) D1XL=("$L_OFF" "$L_D1X_PEAP" "$L_D1X_TLS")
   local h u br brf dom lbi nm ip mask gw d1 d2 ntp off share mu mp="" um ur ul su an tz tr wb wu ku kr pon poff pdays wf ws wp="" ln
-  local wsec d1x d1xs eid ean epw="" eca esn kind kind0 rem wmac conns vpn tss="" found="" bro br0 chk sbar ckey
+  local wsec d1x d1xs eid ean epw="" eca esn kind kind0 rem wmac conns vpn tss="" found="" bro br0 sbar ckey
   local -a BROV=() BROL=(); local bn; . "$OTR/lib/browsers.sh"
   for bn in $(bro_names "$(otr_arch)"); do BROV+=("$bn"); BROL+=("$(bro "$bn" label)"); done
   cfgv bro BROWSER
@@ -438,8 +441,8 @@ settings_page(){
             --t-save="$L_SAVE" --t-close="$L_CLOSE" --t-terminal="$L_TERMINAL" --t-show="$L_WP_SHOW" "${wbt[@]}"); r=$?
     case $r in
       0) wp=""; mp=""; epw=""; settings_read "$out" ;;
-      13) PIN_UNTIL=$(( EPOCHSECONDS + 120 )); wifi_page; return 100 ;;
-      14) PIN_UNTIL=$(( EPOCHSECONDS + 120 )); bt_page; return 100 ;;
+      13) wifi_page; return 100 ;;
+      14) bt_page; return 100 ;;
       12) ev "settings: the terminal is opened"; xterm -fa Monospace -fs 11 2>/dev/null; ev "settings: the terminal is closed"; return 0 ;;
       11) return 0 ;;
       *) ev "settings: the settings screen failed (code $r)"; return 0 ;;

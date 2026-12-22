@@ -548,11 +548,45 @@ t_report_url(){ ( d=$(mktemp -d); for i in $(seq 1 400); do echo "- line $i of t
   python3 $d/p.py $d/r.md "Hardware report: x" > $d/o.txt; l=$(sed -n 2p $d/o.txt); n=${#l}; rm -rf $d
   [ "$n" -lt 8000 ] && [ "$n" -gt 1000 ] && [[ $l == *report%20cut* ]] ); }
 ok "hardware report: the address carries a short part of the report (a long one may be refused), the cut said in the text" 't_report_url'
-# the dark monitor: each dark output is set by name, the resolution and the layout only when the set changes
-ok "screen of the kiosk: a dark monitor is set by name, not every output every minute" 'grep -q "for o in \"\${XR_DARK\[@\]}\"; do xrandr --output \"\$o\" --auto" $OTR/lib/kiosk-x.sh &&
-  ! grep -q "^      xrandr --auto" $OTR/lib/kiosk-x.sh && grep -q "if \[ \"\$dark\" != \"\$was\" \]; then display_modes" $OTR/lib/kiosk-x.sh'
-ok "screen order: only the numbers 1 to 9 are used as an index, the badge ids go as an array after --" 'grep -q "\[\[ \$n =~ \^\[1-9\]\$ \]\] || continue" $OTR/lib/kiosk-x.sh && grep -q "read -ra idsa" $OTR/lib/kiosk-signin.sh &&
-  grep -q -- "-- \"\${idsa\[@\]}\"" $OTR/lib/kiosk-signin.sh'
+# the problem lines of a long report come first, so the 2000 bytes of the address always name the problem
+t_report_fail(){ ( d=$(mktemp -d); { echo "# Hardware report"; for i in $(seq 1 200); do echo "- line $i of the report with some text in it"; done; echo '- `FAIL` **Broker** not reachable'; } > $d/r.md
+  sed -n "/<<'PY' 2>\/dev\/null/,/^PY/p" $OTR/lib/kiosk-settings.sh | sed '1d;$d' > $d/p.py
+  python3 $d/p.py $d/r.md "Hardware report: x" > $d/o.txt; r=$(sed -n 2p $d/o.txt | python3 -c 'import sys,urllib.parse; print(urllib.parse.unquote(sys.stdin.read()))'); rm -rf $d
+  [[ $r == *'`FAIL` **Broker**'* ]] && [[ $r == "# Hardware report"* ]] ); }
+ok "hardware report: a problem at the end of a long report is in the part that goes into the address" 't_report_fail'
+# the dark monitor, run: three rounds of watch_screen with stubs. A dark output is set by its name once (not every round), the
+# resolution and the layout only when the set of dark outputs changes
+t_dark(){ ( W=$(mktemp -d); XLOG=$W/log; : > $XLOG; R=0; KSTATE=$W/ks; echo "100 0 en" > $KSTATE; FORMSIG=$W/none; INSESSION=$W/none; OTR_KRUN=$W
+  eval "$(xsed -n '/^watch_screen(){/,/^  done; }$/p' $OTR/lib/kiosk-x.sh)"
+  nap(){ R=$((R + 1)); [ $R -le 3 ]; }
+  xr_scan(){ XR_DARK=(HDMI-A); [ $R -ge 3 ] && XR_DARK=(HDMI-A HDMI-B); return 0; }
+  xrandr(){ echo "xrandr $*" >> $XLOG; }; xset(){ :; }; sleep(){ :; }
+  cfg_unload(){ :; }; otr_lang(){ :; }; ev(){ :; }; background(){ :; }; otr_splash(){ :; }; form_close(){ :; }; updating(){ false; }
+  display_modes(){ echo modes >> $XLOG; }; display_layout(){ echo layout >> $XLOG; }; display_bpc(){ echo bpc >> $XLOG; }
+  watch_screen
+  [ "$(grep -c '^xrandr --output HDMI-A --auto$' $XLOG)" = 2 ] && [ "$(grep -c '^xrandr --output HDMI-B --auto$' $XLOG)" = 1 ] &&
+    [ "$(grep -c '^modes$' $XLOG)" = 2 ] && [ "$(grep -c '^layout$' $XLOG)" = 2 ] && ! grep -q '^xrandr --auto' $XLOG; ); }
+ok "screen of the kiosk: a dark monitor is set by name once, the resolution and the layout again only when the set of dark monitors changes" 't_dark'
+# DISPLAY_PRIMARY from a settings file that bypassed the schema is never calculated by bash
+t_pri(){ ( W=$(mktemp -d); XLOG=$W/log; : > $XLOG; DLAY=""; rm -f /tmp/pri-pwn
+  eval "$(xsed -n '/^display_layout(){/,/^  return 0; }$/p' $OTR/lib/kiosk-x.sh)"
+  cfgv(){ case $2 in DISPLAY_PRIMARY) printf -v "$1" '%s' 'a[$(touch /tmp/pri-pwn)]' ;; *) printf -v "$1" '%s' '' ;; esac; }
+  xr_conn(){ printf 'HDMI-A 1\nHDMI-B 1\n'; }; xr_scan(){ XR_SIDE=0; }; xrandr(){ echo "xrandr $*" >> $XLOG; }; ev(){ :; }
+  display_layout; [ ! -e /tmp/pri-pwn ] ); }
+ok "screens: a text in DISPLAY_PRIMARY is not calculated (no command runs)" 't_pri'
+# DISPLAY_ORDER too, and the badge readers' ids given to badge.py as separate words after --
+t_ord(){ ( W=$(mktemp -d); XLOG=$W/log; : > $XLOG; DLAY=""; rm -f /tmp/ord-pwn
+  eval "$(xsed -n '/^display_layout(){/,/^  return 0; }$/p' $OTR/lib/kiosk-x.sh)"
+  cfgv(){ case $2 in DISPLAY_ORDER) printf -v "$1" '%s' '2,a[$(touch /tmp/ord-pwn)],1' ;; *) printf -v "$1" '%s' '' ;; esac; }
+  xr_conn(){ printf 'HDMI-A 1\nHDMI-B 1\n'; }; xr_scan(){ XR_SIDE=0; }; xrandr(){ echo "xrandr $*" >> $XLOG; }; ev(){ :; }
+  display_layout; [ ! -e /tmp/ord-pwn ] && grep -q -- '--output HDMI-B --pos 0x0 --output HDMI-A --right-of HDMI-B' $XLOG ); }
+ok "screens: a bad word in DISPLAY_ORDER is skipped (no command runs), the numbers keep their order" 't_ord'
+t_badge(){ ( W=$(mktemp -d); OTR_KRUN=$W; BADGE_TAP=$W/tap; BADGE_PID=""; BADGE_IDS=""
+  eval "$(xsed -n '/^badge_watch(){/,/BADGE_PID=\$!; }$/p' $OTR/lib/kiosk-signin.sh)"
+  cfgv(){ case $2 in SIGNIN) printf -v "$1" badge ;; BADGE_READER) printf -v "$1" '%s' '08ff:0009 1234:abcd' ;; esac; }
+  python3(){ printf '%s\n' "$@" > $W/args; }
+  badge_watch; wait; printf '%s\n' "$OTR/lib/badge.py" "$W/tap" -- 08ff:0009 1234:abcd > $W/want; cmp -s $W/args $W/want ); }
+ok "badge readers: the ids go to badge.py as separate words after --" 't_badge'
 ok "texts of the footer, the address and the Wi-Fi signal come from the translation files of every language" '( for f in /src/translations/*.txt; do for k in HOST_FOOTER HOST_IP IP_SHOWN WIFI_SIGNAL; do grep -q "^$k = " $f || exit 1; done; done ) &&
   ! grep -q "·  IP" $OTR/kiosk.sh $OTR/lib/kiosk-connect.sh'
 # the names put in /etc/hosts by network-tests.sh go (cat, not mv: /etc/hosts of a container is a mount)

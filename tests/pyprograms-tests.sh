@@ -172,6 +172,7 @@ done
 python3 $OTR/vncbridge.py >/dev/null 2>$PD/usage.err; r=$?
 ok "vncbridge: without its three arguments it says how it is used and ends with 2, no traceback" '[ $r = 2 ] && grep -q "^usage: vncbridge.py" $PD/usage.err && ! grep -q Traceback $PD/usage.err'
 ok "remote-screen.sh: prints a TOKEN of 24 characters of [A-Za-z0-9_-] written to a file of the one-time folder" 'grep -q "TK=\$(tr -dc .A-Za-z0-9_-. < /dev/urandom | head -c 24)" $OTR/remote-screen.sh && grep -q "echo \"TOKEN=\$TK\"" $OTR/remote-screen.sh'
+# source check: the "run" mode is the unit of systemd, it cannot be run in the container
 ok "remote-screen.sh: what the bridge says goes to a file of root outside the one-time folder, not to /dev/null" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null 2>>\"\$BL\"" $OTR/remote-screen.sh'
 # the remote screen starts as root: the folder it writes into must be root's, so the kiosk account cannot plant a link in it
 RS=$(mktemp -d); mkdir -p $RS/bin

@@ -34,7 +34,7 @@ redact(){ sed -E -e 's/^([[:space:]]*(export[[:space:]]+)?[A-Z0-9_]*(PASSWORD|PS
   grep -qw 'boot=live' /proc/cmdline && echo "Live system" || echo "Installed"
 } > "$T/summary.txt"
 for f in "$OTR_EVENTS" "$OTR_LOG/session-hang.log" "$OTR_LOG/last-session.log" "$OTR_LIB/update/status" /run/openthinrdp-status.txt; do
-  [ -s "$f" ] && tail -c 3000000 "$f" > "$T/$(basename "$f")"
+  [ -s "$f" ] && tail -c 3000000 "$f" | redact > "$T/$(basename "$f")"
 done
 # (written by the kiosk: read with its rights, kread)
 [ -s "$OTR_KRUN/kiosk.log" ] && kread kiosk.log 3000000 > "$T/kiosk-session-now.log"
