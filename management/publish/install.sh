@@ -1,7 +1,8 @@
 #!/bin/bash
 # Installer inside every update package (run by auto-update.sh as root, from the unpacked package).
 # Brings an installed thin client to the files of the package without interrupting a remote session:
-# if a session is open, the new kiosk starts at the next sign-in or boot.
+# if a session is open, the new kiosk starts at the next sign-in or boot. Cut off at any point (power, a reset), it is
+# run again at the next start by openthinrdp-update-resume.service (lib/resume.sh), with OTR_RESUME=1.
 set -u
 cd "$(dirname "$0")" || exit 1
 OTR=/opt/openthinrdp
@@ -27,12 +28,21 @@ if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
     # starts this, and on success writes THIS release as the version installed. Neither is true here: the release is
     # not installed, and a step is not an attempt to be counted. So the count is cleared in both cases, and the end is
     # an error even when the step worked, which leaves the version the step wrote in place.
-    if bash rootfs/opt/openthinrdp/update-bridge.sh "$BRIDGE"; then
+    # a step that keeps failing is not downloaded again at every check: after 3 failures one try a day
+    BF=/var/lib/openthinrdp/update/bridge-fails; n=$(cat "$BF" 2>/dev/null); [[ $n =~ ^[0-9]{1,4}$ ]] || n=0
+    if [ "$n" -ge 3 ] && [ $(( $(date +%s) - $(stat -c %Y "$BF" 2>/dev/null || echo 0) )) -lt 86400 ]; then
       rm -f /var/lib/openthinrdp/update/attempts-*
+      log "ERROR: $BRIDGE could not be installed $n times, next try a day after the last one"
+      exit 1
+    fi
+    if bash rootfs/opt/openthinrdp/update-bridge.sh "$BRIDGE"; then
+      rm -f /var/lib/openthinrdp/update/attempts-* "$BF"
       log "$BRIDGE installed as the step before $(cat VERSION 2>/dev/null); that follows at the next check"
     else
       rm -f /var/lib/openthinrdp/update/attempts-*
+      echo $((n + 1)) > "$BF"
       log "ERROR: $BRIDGE could not be installed, tried again at the next check"
+      [ $((n + 1)) != 3 ] || echo "$(date '+%Y-%m-%d %H:%M:%S') software update $BRIDGE (the step before a newer release) failed 3 times: from now on one try a day" >> /var/log/openthinrdp/events.log
     fi
     exit 1
   fi
@@ -46,7 +56,14 @@ visudo -cqf rootfs/etc/sudoers.d/openthinrdp || { log "ERROR: sudoers file not v
 # the helpers of the NEW version (package list and .deb files by architecture, room on the disk)
 . rootfs/opt/openthinrdp/lib/common.sh
 . rootfs/opt/openthinrdp/lib/apt.sh
+. rootfs/opt/openthinrdp/lib/resume.sh
 ARCH=$(otr_arch)
+# from here on the device changes: armed to run again should it be cut off (at a start that does so it is armed already)
+[ -n "${OTR_RESUME-}" ] || resume_arm "$PWD" rootfs || { log "ERROR: cannot prepare the update (disk full?), nothing changed"; exit 1; }
+# an error before any file was replaced: nothing to finish, the next check of the updater tries again
+give_up(){ log "ERROR: $*"; [ -n "${OTR_RESUME-}" ] || resume_disarm; exit 1; }
+# a package left half installed by an install cut off before
+DEBIAN_FRONTEND=noninteractive dpkg --configure -a >/dev/null 2>&1 || log "WARNING: dpkg --configure -a failed"
 
 prog 15
 # 2) Debian packages the new version needs and that are missing (needs the Debian mirror). Those of this
@@ -96,7 +113,9 @@ ORPH=$(apt_orphans)
 if [ -n "$DEBS" ]; then
   INST=()
   for d in $DEBS; do
-    n=$(dpkg-deb -f "$d" Package); v=$(dpkg-deb -f "$d" Version); cur=$(dpkg-query -W -f '${Version}' "$n" 2>/dev/null)
+    # (a package unpacked half way counts as not there, and is installed again)
+    n=$(dpkg-deb -f "$d" Package); v=$(dpkg-deb -f "$d" Version); cur=$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' "$n" 2>/dev/null)
+    case $cur in 'ii '*) cur=${cur#'ii '} ;; 'hi '*) cur=${cur#'hi '} ;; *) cur="" ;; esac
     if [[ $n == *freerdp* || $n == *winpr* ]] && [ -f /etc/openthinrdp/freerdp-pinned ]; then
       log "$n not updated: pinned ($(head -1 /etc/openthinrdp/freerdp-pinned))"; continue
     fi
@@ -106,9 +125,9 @@ if [ -n "$DEBS" ]; then
     apt_update
     # one that does not fit stops the update before any file of it is copied (auto-update.sh tries again later)
     KB=$(apt_need_kb install "${INST[@]}")
-    [ -n "$KB" ] && ! disk_room "$KB" && { log "ERROR: $(disk_short "$KB") for ${INST[*]}"; exit 1; }
+    [ -n "$KB" ] && ! disk_room "$KB" && give_up "$(disk_short "$KB") for ${INST[*]}"
     if apt_install "${INST[@]}" >/dev/null 2>&1; then log "installed: ${INST[*]}"
-    else log "ERROR: installing ${INST[*]}"; exit 1; fi
+    else give_up "installing ${INST[*]}"; fi
     r=$(apt_drop_orphans "$ORPH") || log "kept, $r: what ${INST[*]} left needed by nothing"
   fi
 fi
@@ -116,13 +135,19 @@ fi
 prog 75
 # 4) files: the whole rootfs of the package. The device settings (/etc/openthinrdp/openthinrdp.conf,
 # smb.cred, keys) are not in the rootfs, so they are never overwritten.
-# cp -a also gives /, /etc, /opt... the modes of the package's folders: always 755/644 here, whatever the package
-# was built with (a package built with umask 002 made /etc group-writable, and sshd refused every key).
+# The folders get the modes of the package's: always 755/644 here, whatever the package was built with (a package built
+# with umask 002 made /etc group-writable, and sshd refused every key). Every file is written whole under another name
+# and renamed into place: a cut leaves the old file or the new one, never half of one.
 # A copy that fails (disk full, read-only filesystem) ends the package with an error before VERSION is written: the updater
 # then does not record the release as installed and tries again at the next check (the copy is safe to repeat).
 must(){ "$@" || { log "ERROR: $* failed, the update is not installed (the next check tries again)"; exit 1; }; }
+copy_tree(){ local f
+  while IFS= read -r -d '' f; do f=${f#.}; mkdir -p "/${f#/}" && chmod 755 "/${f#/}" || return 1; done < <(cd rootfs && find . -type d -print0)
+  while IFS= read -r -d '' f; do f=${f#./}
+    cp -a --no-preserve=ownership "rootfs/$f" "/$f.otr-new" && mv -fT "/$f.otr-new" "/$f" || { rm -f "/$f.otr-new"; return 1; }
+  done < <(cd rootfs && find . ! -type d -print0); }
 must chmod -R u=rwX,go=rX rootfs
-must cp -a --no-preserve=ownership rootfs/. /
+must copy_tree
 chmod 755 $OTR/*.sh; chmod 0440 /etc/sudoers.d/openthinrdp
 # the kiosk restarted by this update is not a start of the device: it must not log its sign-in screen as the time from
 # power on (the mark of this start, made now should the update come before the first sign-in screen)
@@ -152,8 +177,11 @@ if [ -f project-branding/splash-card.png ]; then
   else rm -f $OTR/branding/splash-card.png; fi
 fi
 otr_pin_migrate   # a PIN hash a device of before 0.5.0 still has in its settings file goes to its file of root
-# the version last of the files: it says the package is installed, so it is never there before the files are
-[ -f VERSION ] && must cp VERSION $OTR/VERSION
+# the version last of the files: it says the package is installed, so it is never there before the files are (on the
+# disk, not only in memory)
+sync
+[ -f VERSION ] && must resume_put VERSION $OTR/VERSION 644
+sync
 
 prog 88
 # 5) services, rules and settings applied again
@@ -161,6 +189,8 @@ systemctl daemon-reload
 # the units as the image of this version sets them (lib/units.sh). Debian's security updates: their settings are files
 # of the rootfs (security-updates.sh), taken by the daemon-reload above
 . $OTR/lib/units.sh; units_set >/dev/null 2>&1 || log "WARNING: a unit of OpenThinRDP could not be enabled or masked"
+# finishing at a start: the files are in place, the rest is done by the start that follows (update-resume.sh restarts)
+[ -z "${OTR_RESUME-}" ] || exit 0
 # the firewall (0.4.5) at once, its rules of this version: the SSH connection of the manager that may be running this
 # update stays (established), every other port is closed from now on
 systemctl reload-or-restart openthinrdp-firewall.service >/dev/null 2>&1 || log "WARNING: the firewall could not be loaded"
@@ -177,6 +207,7 @@ $OTR/apply.sh now || log "WARNING: apply.sh did not finish, the settings are app
 pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null && runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1
 
 prog 98
+resume_disarm
 # 6) the new kiosk: at once if nobody is connected (restart of the X session, synchronous: started in the
 # background inside the update unit it would be killed when the unit ends), otherwise as soon as the open session
 # is over (kiosk-after-session.sh, in a unit of its own) or at the next start
