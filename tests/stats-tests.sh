@@ -47,6 +47,16 @@ SPE=$(OTR_STATS_ANON=errors $OTR/stats.sh --print)
 ok "anonymous data: what went wrong by kind and code, with version and model; nothing of the messages" 'has_all "$SP" otr_errors e_session_frozen=1 e_session_dropped=3 e_connect_failed=1 e_connect_timeout=1 "detail=session-dropped 145" "detail=session-dropped 147" "detail=session-dropped vm-restart" "detail=connect-failed 131" "version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" | grep -qx "otr_week problems=4" &&
   ! printf "%s\n" "$SP" | grep -q "update_failed" && ! printf "%s\n" "$SP" | grep -qi "mario\|srv-secret\|ERRCONNECT\|refused"'
 ok "anonymous data, errors only: the same error event, and no week event" 'printf "%s\n" "$SPE" | grep -qx "otr_errors e_session_dropped=3" && ! printf "%s\n" "$SPE" | grep -q "^otr_week" && [ "$(printf "%s\n" "$SP" | grep "^otr_errors")" = "$SPE" ]'
+# with what went wrong, how the device is connected and what kind of target it has: words of ours, never a name or an address
+mkdir -p /tmp/netbin; cp $OTR_CONF /tmp/conf.place.keep
+printf '%s\n' '#!/bin/sh' '[ "$*" = "-4 route show default" ] && { [ -z "$DEV" ] || echo "default via 192.0.2.1 dev $DEV"; exit 0; }' 'exec /sbin/ip "$@"' > /tmp/netbin/ip
+printf '%s\n' '#!/bin/sh' '[ "$*" = /sys/class/net ] && { echo lo; echo eth9; echo wlp3s0; exit 0; }' 'exec /bin/ls "$@"' > /tmp/netbin/ls
+chmod +x /tmp/netbin/ip /tmp/netbin/ls
+place_of(){ { grep -vE '^(BROKER|LOAD_BALANCE_INFO)=' /tmp/conf.place.keep; printf '%s' "$2"; } > $OTR_CONF
+  DEV=$1 PATH=/tmp/netbin:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print | grep -E '^otr_errors (network|target)=' | sort | cut -d' ' -f2 | tr '\n' ' '; }
+PA=$(place_of eth9 $'BROKER=srv-secret.example\nLOAD_BALANCE_INFO=tsv://x\n'); PB=$(place_of wlp3s0 $'BROKER=192.0.2.9\n'); PC=$(place_of "" "")
+cp /tmp/conf.place.keep $OTR_CONF; rm -rf /tmp/netbin
+ok "anonymous data: with what went wrong, cable or Wi-Fi and a broker or one PC (never which)" '[ "$PA" = "network=cable target=broker " ] && [ "$PB" = "network=wifi target=pc " ] && [ "$PC" = "network=none target=none " ] || { echo "[$PA] [$PB] [$PC]"; false; }'
 # the hardware test: the names of the checks that failed and of the firmware missing, never what a check found
 mkdir -p "$OTR_LOG"; cp "$OTR_LOG/selftest.md" /tmp/selftest.keep 2>/dev/null
 printf '%s\n' '### Network' '- `FAIL` **IP address**: none on the main card (192.0.2.77 expected)' '- `FAIL` **DNS**: names do not resolve' \

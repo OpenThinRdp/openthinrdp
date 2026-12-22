@@ -15,7 +15,8 @@
 # Full and errors, what went wrong ("otr_errors"): counts per kind (sessions frozen or dropped, connections that
 #   failed or timed out, failed updates, programs that crashed, graphics hangs, kernel errors, stops without a
 #   shutdown, the checks of the hardware test that failed, firmware missing), with the exit code of FreeRDP, the name
-#   of the program, of the check or of the firmware file.
+#   of the program, of the check or of the firmware file; and whether the device is on a cable or on Wi-Fi and
+#   connects to a broker or to one PC (never which).
 # Never: the name of the device, its addresses (IP, MAC), users, domain, servers, settings or anything typed.
 # Sent to PostHog in the EU (Frankfurt): no person profile; the country and city PostHog finds from the address are
 # kept, the address is not (the project keeps no IP address).
@@ -60,9 +61,17 @@ base(){
   [[ $(cfg SITE_ID) =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] && p "$e" site "$(cfg SITE_ID)"
 }
 
+# what it connects to (a broker, one PC, not set) and how it is connected now: with the week and with what went wrong
+place(){
+  local x dev
+  if [ -z "$(cfg BROKER)" ]; then x=none; elif [ -n "$(cfg LOAD_BALANCE_INFO)" ]; then x=broker; else x=pc; fi; p "$1" target "$x"
+  dev=$(ip -4 route show default 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") {print $(i + 1); exit}}')
+  if [ -z "$dev" ]; then x=none; elif wifi_nics | grep -qx "$dev"; then x=wifi; else x=cable; fi; p "$1" network "$x"
+}
+
 # the environment and what is used (full)
 environment(){
-  local e=otr_week w mons=0 maxw=0 c x res dev
+  local e=otr_week w mons=0 maxw=0 c x res
   p $e first "$(stamp_has "$STAMP" && echo no || echo yes)"
   p $e wifi_adapter "$(yn test -n "$(wifi_nics | head -1)")"
   # how many Wi-Fi networks it knows: a number, never a name
@@ -70,14 +79,12 @@ environment(){
   p $e tpm "$(yn test -e /dev/tpmrm0 -o -e /dev/tpm0)"
   p $e managed "$(yn test -n "$(cfg MGMT_SHARE)")"
   x=$(setup_kind); p $e setup "${x:-unset}"
-  if [ -z "$(cfg BROKER)" ]; then x=none; elif [ -n "$(cfg LOAD_BALANCE_INFO)" ]; then x=broker; else x=pc; fi; p $e target "$x"
+  place $e
   p $e gateway "$(yn test -n "$(cfg RDP_GATEWAY)")"
   p $e vpn "$(cfg VPN)"; p $e update_from "$(cfg UPDATE_FROM)"; p $e transport "$(cfg TRANSPORT)"
   p $e remember_password "$(cfg REMEMBER_PASSWORD)"
   p $e wake_on_lan "$(yn test -n "$(cfg WAKE_MAC)" -o -n "$(ls "$OTR_LIB/wake" 2>/dev/null)")"
   p $e bluetooth_paired "$(yn test -n "$(ls -d /var/lib/bluetooth/*/??:??:??:??:??:?? 2>/dev/null)")"
-  dev=$(ip -4 route show default 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") {print $(i + 1); exit}}')
-  if [ -z "$dev" ]; then x=none; elif wifi_nics | grep -qx "$dev"; then x=wifi; else x=cable; fi; p $e network "$x"
   w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] && [ "${w:-none}" = none ] && w=kiosk; p $e web "${w:-none}"
   web_used && p $e browser "$(cfg BROWSER)"
   # the screens: how many, the class of the widest (its preferred mode), the resolution and the scale chosen
@@ -276,7 +283,7 @@ all(){
     ws=$(week_since); if [ "$ws" = "$3" ]; then w=$e; else w=$(errors "$ws"); fi
     base otr_week; environment; usage "$(week_since)"; p otr_week problems "$(printf '%s\n' "$w" | grep -c "$(printf '\te_')")"
   fi
-  if [ -n "$e" ] && [ "$1" != off ]; then base otr_errors; printf '%s\n' "$e"; fi
+  if [ -n "$e" ] && [ "$1" != off ]; then base otr_errors; place otr_errors; printf '%s\n' "$e"; fi
 }
 
 # the anonymous id of the device (see the top): made at the first send. Kept in memory ($RUNST) when the disk does not
