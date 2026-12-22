@@ -6,19 +6,21 @@ QSOCK=$(mktemp -u /tmp/otrrt.XXXXXX)
 VM_PID=""; SSH_PORT=""; NBD=""
 
 # vm_start [--fw bios|uefi|secureboot] [--vars FILE] [--disk FILE]... [--stick FILE] [--cdrom ISO] [--mem MB]
-#          [--no-reboot] [--no-net]
-# Disks are virtio, in the order given; the first starts before the CD. --stick: a raw image as a USB stick.
+#          [--no-reboot] [--no-net] [--usb FILE]... [--tpm]
+# Disks are virtio, in the order given, before the CD. --stick: an image as a USB stick (read only), which starts first.
 # Secure Boot runs without KVM: nested KVM hangs with the SMM it needs.
 vm_start(){
-  local fw=bios vars="" mem=2048 net=on n=1 a=(-name otr-release -display none -vga std) accel=(-enable-kvm -cpu host -smp 2)
+  local fw=bios vars="" mem=2048 net=on n=1 a=(-name otr-release -display none -vga std) accel=(-enable-kvm -cpu host -smp 4)
   local code
   vm_running && fail "a VM of this scenario is already running"
   while [ $# -gt 0 ]; do
     case $1 in
       --fw) fw=$2; shift ;;
       --vars) vars=$2; shift ;;
-      --disk) a+=(-drive "if=none,id=d$n,file=$2,format=qcow2" -device "virtio-blk-pci,drive=d$n,bootindex=$n"); n=$((n + 1)); shift ;;
-      --stick) a+=(-device qemu-xhci -drive "if=none,id=stick,file=$2,format=raw" -device "usb-storage,drive=stick,removable=on,bootindex=0"); shift ;;
+      --disk) a+=(-drive "if=none,id=d$n,file=$2,format=$(disk_format "$2")" -device "virtio-blk-pci,drive=d$n,bootindex=$n"); n=$((n + 1)); shift ;;
+      --usb) a+=(-device "qemu-xhci,id=x$n" -drive "if=none,id=u$n,file=$2,format=$(disk_format "$2")" -device "usb-storage,bus=x$n.0,drive=u$n,removable=on"); n=$((n + 1)); shift ;;
+      --tpm) tpm_start; a+=(-chardev "socket,id=tpm,path=$QSOCK.tpm" -tpmdev emulator,id=t0,chardev=tpm -device tpm-tis,tpmdev=t0) ;;
+      --stick) a+=(-device qemu-xhci -drive "if=none,id=stick,readonly=on,file=$2,format=raw" -device "usb-storage,drive=stick,removable=on,bootindex=0"); shift ;;
       --cdrom) a+=(-drive "if=none,id=cd,media=cdrom,readonly=on,file=$2" -device "ide-cd,drive=cd,bootindex=8"); shift ;;
       --mem) mem=$2; shift ;;
       --no-reboot) a+=(-no-reboot) ;;
@@ -49,6 +51,14 @@ vm_start(){
   say "VM started ($fw, pid $VM_PID)"
 }
 
+disk_format(){ case $1 in *.raw) echo raw ;; *) echo qcow2 ;; esac; }
+# tpm_start: a TPM 2.0 of this scenario, its state kept in $S from one start to the next
+tpm_start(){
+  mkdir -p "$S/tpm"; rm -f "${QSOCK:?}.tpm"
+  swtpm socket --tpm2 --tpmstate "dir=$S/tpm" --ctrl "type=unixio,path=$QSOCK.tpm" --terminate >>"$S/swtpm.log" 2>&1 &
+  BG+=($!)
+  waitfor 20 test -S "$QSOCK.tpm" || notrun "swtpm did not start"
+}
 vm_running(){ [ -n "$VM_PID" ] && kill -0 "$VM_PID" 2>/dev/null; }
 vm_stopped(){ ! vm_running; }
 qmp(){ python3 "$LIB/qmp.py" "$QSOCK" "$@"; }

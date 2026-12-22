@@ -4,7 +4,8 @@
 set -uo pipefail
 : "${S:?run.sh starts this}"
 LIB=$(dirname "$(readlink -f "$0")"); REL=$(dirname "$LIB"); ROOT=$(cd "$REL/../.." && pwd)
-. "$LIB/common.sh"; . "$LIB/vm.sh"; . "$LIB/install.sh"; . "$LIB/checks.sh"; . "$LIB/server.sh"; . "$LIB/update.sh"
+. "$LIB/common.sh"; . "$LIB/vm.sh"; . "$LIB/install.sh"; . "$LIB/checks.sh"; . "$LIB/server.sh"; . "$LIB/disks.sh"; . "$LIB/update.sh"
+VM_EXTRA=""
 BG=()      # processes of the scenario besides the VM (servers it started): stopped at the end
 CT=()      # containers it started
 # what a failed scenario leaves to look at: the last screen and the end of the journal

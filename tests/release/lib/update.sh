@@ -81,8 +81,27 @@ updated_checks(){
   check "the setting set before the update is kept" gssh "sudo -n grep -rqx 'TITLE=Kept by the update' /etc/openthinrdp"
   check "the keyboard is kept" gssh "grep -q 'XKBLAYOUT=\"it\"' /etc/default/keyboard"
   healthy bios
+  check "xfreerdp3 starts" gssh "xfreerdp3 /version | grep -q 'FreeRDP version'"
+  # every client package of FreeRDP the release carries is installed at its version (freerdp-x11 since 3.34, where
+  # freerdp3-x11 only holds the name)
+  local deb name want
+  for deb in $(tar -tzf "$PKG"/*.tar.gz | grep -E '^\./debs/amd64/freerdp3?-x11_'); do
+    deb=${deb##*/}; name=${deb%%_*}; want=${deb#*_}; want=${want%_*}
+    check "$name $want installed" gssh "dpkg-query -W -f '\${Version}' $name | grep -qxF '$want'"
+  done
   vm_type 'Prova-0300!'; vm_key ret
   need 120 "after the update: a session on the server" rdp_session
   need 90 "the session on the screen" screen_has 'OTR.?SESSION.?OK'
 }
 kept_settings(){ printf '%s\n' "BROKER=10.0.2.2:$RDP_PORT" DEFAULT_USER=tester RDP_CERT=ignore LANGUAGE=en KEYBOARD=it "TITLE=Kept by the update"; }
+
+# check_now: the device asks for the update now (not only every 5 minutes, or every 3 hours to GitHub)
+check_now(){ gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked /var/lib/openthinrdp/update/attempts-*; sudo -n systemctl restart openthinrdp-report"; }
+update_status(){ gssh "sudo -n cat /var/lib/openthinrdp/update/status"; }
+status_says(){ update_status | grep -qE "$1"; }
+# publish_release FOLDER VERSION: the release VERSION of the project (signed with its key) as the manager publishes it
+publish_release(){
+  release_step "$2"; mkdir -p "$1/versions"
+  cp "$S/www/tag/v$2"/*.tar.gz "$1/"
+  local s; for s in "" .sig .mldsa; do cp "$S/www/tag/v$2/LATEST.txt$s" "$1/versions/$2.txt$s"; done
+}

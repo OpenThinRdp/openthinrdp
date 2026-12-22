@@ -7,7 +7,7 @@ signin_window(){ gssh "pgrep -f -- '--class=OtrLogin'"; }
 # signin_screen: the sign-in screen is really there: its window and a picture with its words
 signin_screen(){
   need 180 "the sign-in window" signin_window
-  need 90 "the sign-in screen drawn (picture and words)" screen_has 'password|sign in|remote desktop'
+  need 90 "the sign-in screen drawn (picture and words)" screen_has 'sign.?in|remote desktop|desktop remoto|accedi'
 }
 
 # journal_clean: no error in the journal of this start that is not in the list, each with its reason
@@ -15,7 +15,8 @@ journal_clean(){
   local out
   gssh sudo -n journalctl -b -p err --no-pager -o short -q > "$S/journal-err.txt" || fail "the journal could not be read"
   out=$(grep -vE -f <(grep -vE '^(#|$)' "$REL/journal-allowed.txt"; echo '^$') "$S/journal-err.txt")
-  [ -z "$out" ] || { echo "$out" | head -30; fail "errors in the journal not in journal-allowed.txt: $(echo "$out" | head -1 | cut -c1-160)"; }
+  [ -z "$out" ] || { echo "$out" | head -30; echo "--- what came before:"
+    gssh sudo -n journalctl -b --no-pager -q | grep -m1 -B8 -F -- "$(echo "$out" | head -1 | sed 's/^.* [^ ]*\[[0-9]*\]: //')"; fail "errors in the journal not in journal-allowed.txt: $(echo "$out" | head -1 | cut -c1-160)"; }
   say "ok: no unexpected error in the journal"
 }
 
