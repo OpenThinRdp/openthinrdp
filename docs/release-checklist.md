@@ -24,6 +24,7 @@ the folder it names. A check that could not run counts as failed.
 | Installation from a USB stick, UEFI and Secure Boot; from a CD on a BIOS PC; on a 4 GB disk; then a healthy first start (sign-in screen, no failed unit, no unexpected error in the journal) | `install-uefi`, `install-secureboot`, `install-bios`, `install-4gb` |
 | The installer takes the right disk and touches no other; with only a USB disk it asks | `disk-two-internal`, `disk-usb-and-internal`, `disk-usb-only` |
 | An image with `AUTO_INSTALL=no` installs | `install-askmode` |
+| The live system from a USB stick (emulated): it starts, asks what a new device asks, and keeps its settings after a restart | `live` |
 | A session: wrong password, right password, network lost and back, end of the session, server off | `session` |
 | Sign-in with a PIN (TPM) | `pin` |
 | Updates from the old versions, without and with a management folder: settings and keyboard kept, FreeRDP starts, a session works | `update-<version>`, `update-share-<version>` |

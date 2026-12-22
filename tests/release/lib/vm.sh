@@ -7,7 +7,7 @@ VM_PID=""; SSH_PORT=""; NBD=""
 
 # vm_start [--fw bios|uefi|secureboot] [--vars FILE] [--disk FILE]... [--stick FILE] [--cdrom ISO] [--mem MB]
 #          [--no-reboot] [--no-net] [--usb FILE]... [--tpm]
-# Disks are virtio, in the order given, before the CD. --stick: an image as a USB stick (read only), which starts first.
+# Disks are virtio, in the order given, before the CD. --stick: an image as a USB stick (read only), which starts first; --live-stick: the same, written to.
 # Secure Boot runs without KVM: nested KVM hangs with the SMM it needs.
 vm_start(){
   local fw=bios vars="" mem=2048 net=on n=1 a=(-name otr-release -display none -vga std) accel=(-enable-kvm -cpu host -smp 4)
@@ -20,7 +20,7 @@ vm_start(){
       --disk) a+=(-drive "if=none,id=d$n,file=$2,format=$(disk_format "$2")" -device "virtio-blk-pci,drive=d$n,bootindex=$n"); n=$((n + 1)); shift ;;
       --usb) a+=(-device "qemu-xhci,id=x$n" -drive "if=none,id=u$n,file=$2,format=$(disk_format "$2")" -device "usb-storage,bus=x$n.0,drive=u$n,removable=on"); n=$((n + 1)); shift ;;
       --tpm) tpm_start; a+=(-chardev "socket,id=tpm,path=$QSOCK.tpm" -tpmdev emulator,id=t0,chardev=tpm -device tpm-tis,tpmdev=t0) ;;
-      --stick) a+=(-device qemu-xhci -drive "if=none,id=stick,readonly=on,file=$2,format=raw" -device "usb-storage,drive=stick,removable=on,bootindex=0"); shift ;;
+      --stick|--live-stick) a+=(-device qemu-xhci -drive "if=none,id=stick,readonly=$([ "$1" = --stick ] && echo on || echo off),file=$2,format=raw" -device "usb-storage,drive=stick,removable=on,bootindex=0"); shift ;;
       --cdrom) a+=(-drive "if=none,id=cd,media=cdrom,readonly=on,file=$2" -device "ide-cd,drive=cd,bootindex=8"); shift ;;
       --mem) mem=$2; shift ;;
       --no-reboot) a+=(-no-reboot) ;;
@@ -103,6 +103,7 @@ ssh_drop(){ [ -S "$QSOCK.ssh" ] && ssh -o ControlPath="$QSOCK.ssh" -O exit x >/d
 disk_mount(){
   local n d p
   vm_running && fail "disk_mount with the VM running"
+  echo "$1" >> "$S/nbd.files"
   exec 8>/tmp/otrrt-nbd.lock; flock 8
   sudo -n modprobe nbd max_part=8
   for n in /sys/block/nbd*; do

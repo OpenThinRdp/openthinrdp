@@ -56,11 +56,14 @@ if [ -n "$ONLY" ]; then
   LIST=("${SEL[@]}")
 fi
 
+. "$REL/lib/common.sh"
 one(){
   local name=$1 file=$2 arg=${3:-} S=$RUN/$1 t0=$SECONDS limit rc=0 status
   mkdir -p "$S"
   limit=$(sed -n 's/^# limit=//p' "$REL/scenarios/$file" | head -1)
   S=$S timeout -k 60 "${limit:-1800}" bash "$REL/lib/scenario.sh" "$file" $arg > "$S/log" 2>&1 || rc=$?
+  # also after a scenario that was killed: no VM and no connected disk is left
+  leftovers "$S" >> "$S/log" 2>&1
   case $rc in 0) status=pass ;; 3) status="not run" ;; *) status=fail ;; esac
   [ $rc = 0 ] || [ -s "$S/reason" ] || echo "ended with $rc" > "$S/reason"
   [ -f "$S/reason" ] || : > "$S/reason"

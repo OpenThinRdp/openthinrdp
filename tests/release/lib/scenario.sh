@@ -20,7 +20,7 @@ cleanup(){
   [ $rc = 0 ] || diag
   [ -z "$VM_PID" ] || { vm_running && kill -9 "$VM_PID"; }
   [ ! -f "$S/rpi/qemu.pid" ] || "$ROOT/tests/rpi-qemu.sh" stop "$S/rpi" >/dev/null
-  ssh_drop; disk_umount
+  ssh_drop; disk_umount; leftovers "$S"
   for p in "${BG[@]}"; do kill "$p" 2>/dev/null; done
   for p in "${CT[@]}"; do docker rm -f "$p" >/dev/null 2>&1; done
   # the disks of the scenario and the pictures of the waits; logs, screens and journal stay
