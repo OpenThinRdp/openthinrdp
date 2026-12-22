@@ -1079,6 +1079,7 @@ SignDone = 版本 {0} 已用密钥 {1} 签名。
 SignRole_project = 项目密钥：可用于 GitHub 发布版本。
 SignRole_own = 本站点的密钥：用于以 update-key.asc 形式拥有它的设备。
 SignNoPackage = 软件包不在 LATEST.txt 旁边：此处未检查其哈希（设备会检查）。
+SignNoReport = 未签名：使用项目密钥时，只有当此版本和此软件包的发布测试报告完整、全部通过并位于 LATEST.txt 旁边时（{0}），才会签名。
 ErrRemoteNoVaultKey = 保管库中还没有 SSH 密钥：请在“设置 > 安全”中创建或导入，然后将其添加到设备。
 Label_UPDATE_KEY = 更新的签名
 Help_UPDATE_KEY = 用于来自管理文件夹的更新（软件更新 = share）。any = 项目密钥或站点密钥；site = 仅站点密钥：管理器会用它重新签名 GitHub 发布版本（设置 > 安全），这样被盗的项目密钥在这里装不了任何东西。尚未拥有站点密钥的设备仍接受项目密钥。

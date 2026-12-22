@@ -1079,6 +1079,7 @@ SignDone = Version {0} signée avec la clé {1}.
 SignRole_project = La clé du projet : prête pour une version GitHub.
 SignRole_own = La clé de ce site : pour les appareils qui l'ont comme update-key.asc.
 SignNoPackage = Le paquet n'est pas à côté de LATEST.txt : son hachage n'a pas été vérifié ici (les appareils le vérifient).
+SignNoReport = Non signé : avec la clé du projet, LATEST.txt n’est signé que si le rapport complet et vert de la suite de publication pour cette version et ce paquet est à côté ({0}).
 ErrRemoteNoVaultKey = Le coffre-fort ne contient encore aucune clé SSH : créez-la ou importez-la dans Paramètres > Sécurité, puis ajoutez-la aux appareils.
 Label_UPDATE_KEY = Signature des mises à jour
 Help_UPDATE_KEY = Pour les mises à jour depuis le dossier de gestion (Mises à jour logicielles = share). any = la clé du projet ou la clé du site ; site = uniquement la clé du site : le gestionnaire signe à nouveau avec elle les versions GitHub (Paramètres > Sécurité), de sorte qu'une clé du projet volée n'installe rien ici. Un appareil qui n'a pas encore la clé du site accepte toujours la clé du projet.

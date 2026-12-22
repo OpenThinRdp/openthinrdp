@@ -1079,6 +1079,7 @@ SignDone = Versión {0} firmada con la clave {1}.
 SignRole_project = La clave del proyecto: lista para una versión en GitHub.
 SignRole_own = La clave de este sitio: para los dispositivos que la tienen como update-key.asc.
 SignNoPackage = El paquete no está junto a LATEST.txt: su hash no se ha comprobado aquí (lo comprueban los dispositivos).
+SignNoReport = No firmado: con la clave del proyecto, LATEST.txt solo se firma si al lado está el informe completo y en verde de las pruebas de publicación para esta versión y este paquete ({0}).
 ErrRemoteNoVaultKey = La caja fuerte todavía no contiene ninguna clave SSH: créala o impórtala en Configuración > Seguridad y, después, agrégala a los dispositivos.
 Label_UPDATE_KEY = Firma de las actualizaciones
 Help_UPDATE_KEY = Para las actualizaciones desde la carpeta de administración (Actualizaciones de software = share). any = la clave del proyecto o la clave del sitio; site = solo la clave del sitio: el gestor vuelve a firmar con ella las versiones de GitHub (Configuración > Seguridad), así que una clave del proyecto robada no instala nada aquí. Un dispositivo que aún no tiene la clave del sitio sigue aceptando la clave del proyecto.

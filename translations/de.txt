@@ -1079,6 +1079,7 @@ SignDone = Version {0} mit Schlüssel {1} signiert.
 SignRole_project = Der Projektschlüssel: bereit für ein GitHub-Release.
 SignRole_own = Der Schlüssel dieses Standorts: für die Geräte, die ihn als update-key.asc haben.
 SignNoPackage = Das Paket liegt nicht neben LATEST.txt: Sein Hash wurde hier nicht geprüft (die Geräte prüfen ihn).
+SignNoReport = Nicht signiert: Mit dem Projektschlüssel wird LATEST.txt nur signiert, wenn daneben der vollständige, grüne Bericht der Release-Tests für diese Version und dieses Paket liegt ({0}).
 ErrRemoteNoVaultKey = Der Tresor enthält noch keinen SSH-Schlüssel: Legen Sie ihn unter Einstellungen > Sicherheit an oder importieren Sie ihn, und fügen Sie ihn dann zu den Geräten hinzu.
 Label_UPDATE_KEY = Signatur der Updates
 Help_UPDATE_KEY = Für die Updates aus dem Verwaltungsordner (Software-Updates = share). any = der Projektschlüssel oder der Schlüssel des Standorts; site = nur der Schlüssel des Standorts: Der Manager signiert die GitHub-Releases damit erneut (Einstellungen > Sicherheit), sodass ein gestohlener Projektschlüssel hier nichts installiert. Ein Gerät, das den Standortschlüssel noch nicht hat, akzeptiert weiterhin den Projektschlüssel.

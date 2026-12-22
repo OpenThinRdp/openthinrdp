@@ -1079,6 +1079,7 @@ SignDone = Versie {0} ondertekend met sleutel {1}.
 SignRole_project = De projectsleutel: klaar voor een GitHub-release.
 SignRole_own = De sleutel van deze site: voor de apparaten die hem als update-key.asc hebben.
 SignNoPackage = Het pakket staat niet naast LATEST.txt: de hash is hier niet gecontroleerd (de apparaten controleren hem).
+SignNoReport = Niet ondertekend: met de projectsleutel wordt LATEST.txt alleen ondertekend als het volledige, groene rapport van de releasetests voor deze versie en dit pakket ernaast staat ({0}).
 ErrRemoteNoVaultKey = De kluis bevat nog geen SSH-sleutel: maak hem aan of importeer hem bij Instellingen > Beveiliging en voeg hem daarna toe aan de apparaten.
 Label_UPDATE_KEY = Handtekening van de updates
 Help_UPDATE_KEY = Voor de updates uit de beheermap (Software-updates = share). any = de projectsleutel of de sleutel van de site; site = alleen de sleutel van de site: de manager ondertekent de GitHub-releases er opnieuw mee (Instellingen > Beveiliging), zodat een gestolen projectsleutel hier niets installeert. Een apparaat dat de sitesleutel nog niet heeft, accepteert nog steeds de projectsleutel.
