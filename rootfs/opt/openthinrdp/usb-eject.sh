@@ -2,7 +2,7 @@
 # Safe removal of the USB sticks mounted here (usb-mount.sh), from the button above the session: every write finished,
 # unmounted, the stick switched off. FreeRDP takes the drive away from Windows when its folder goes. One that Windows
 # still has a file open on is left as it is. Prints, one per line: OK <name> for each stick removed, BUSY <name> for
-# each still in use. Run by the kiosk through sudo, no arguments.
+# each still in use. Run by otrd for the kiosk, no arguments.
 . /opt/openthinrdp/lib/common.sh
 declare -A disk=() busy=()
 while read -r dev mp _; do
