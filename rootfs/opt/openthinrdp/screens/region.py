@@ -16,7 +16,7 @@ from .theme import COLORS
 from .widgets import label, button
 
 def run(A):
-    p = page.build(A); win, mid, card, sp = p.win, p.mid, p.card, p.splash
+    p = page.build(A); win, card = p.win, p.card
     langs, kbds = {}, []
     for line in sys.stdin.read().split('\n'):
         p = line.split('\t')

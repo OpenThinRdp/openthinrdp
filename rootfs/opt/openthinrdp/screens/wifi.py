@@ -128,7 +128,8 @@ def wifi_done(w, state, t, T, out):
     """The answer of connect, on the page and in the exit code (0 once something was saved or joined)."""
     f = out.split()[1:] or ['timeout']; r = f[0]
     if r == 'ok':
-        wifi_say(w, t('ok', state['net']['ssid'], f[1] if len(f) > 1 else '-') + ('\n' + t('central') if 'central' in f else ''), 'result-ok'); leaving.set_code(0)
+        joined = t('ok', state['net']['ssid'], f[1] if len(f) > 1 else '-') + ('\n' + t('central') if 'central' in f else '')
+        wifi_say(w, joined, 'result-ok'); leaving.set_code(0)
     elif r == 'added':
         # the list drawn again with the network now saved (and Forget for it), without a new search
         s = state['net']['ssid']; state['known'][s] = 'personal'

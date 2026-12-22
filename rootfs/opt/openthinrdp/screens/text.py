@@ -8,8 +8,8 @@ from .sizes import dp, SW, SH
 from .widgets import left_label, button
 
 def run(A):
-    p = page.build(A); win, mid, card, sp = p.win, p.mid, p.card, p.splash
-    if sp: mid.remove(sp)      # the card takes the screen: no background picture above it
+    p = page.build(A); win, mid, card, splash = p.win, p.mid, p.card, p.splash
+    if splash: mid.remove(splash)      # the card takes the screen: no background picture above it
     card.set_size_request(dp(min(900, SW - 40)), dp(min(600, SH - 40))); card.set_spacing(dp(12))
     card.pack_start(left_label(A.heading, 'heading'), False, False, 0)
     if A.text: card.pack_start(left_label(A.text, 'small', 120), False, False, 0)

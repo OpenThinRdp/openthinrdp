@@ -9,7 +9,7 @@ from .theme import COLORS
 from .widgets import label, button
 
 def run(A):
-    p = page.build(A); win, mid, card, sp = p.win, p.mid, p.card, p.splash
+    p = page.build(A); win, card = p.win, p.card
     card.set_size_request(dp(min(400, SW - 40)), dp(-1))
     card.pack_start(icon('gear', COLORS['info'], 40, 1.0), False, False, 0)
     card.pack_start(label(A.heading, 'heading'), False, False, 2)

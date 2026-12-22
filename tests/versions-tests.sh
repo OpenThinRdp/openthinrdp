@@ -98,7 +98,7 @@ ok "outside the hours: the hours over midnight (on 22:00, off 06:00)" '( ON=22:0
   in_hours $(date -d "next tuesday 03:00" +%s) && ! in_hours $(date -d "next tuesday 23:00" +%s) )'
 ok "scheduled power off: its warning is the question of the jobs (ui.py ask over everything), no yad window of its own" '! grep -qw yad $S/schedule.sh &&
   grep -qF "ask --heading=\"\$(printf \"\$L_SCHED_TITLE\" \"\$OFFT\")\" --text=\"\$L_SCHED_TEXT\" --button=\"\$L_CANCEL:1\" --timeout=60; RC=\$?" $S/schedule.sh'
-ok "outside the hours: the question at the top as high as its text (the width of a wrapped text is its minimum too)" 'grep -q "def fixed(l, text, chars): l.set_width_chars(min(chars, max(len(s) for s in text.split(" $OTR/ui.py &&
+ok "outside the hours: the question at the top as high as its text (the width of a wrapped text is its minimum too)" 'grep -q "def fixed(l, text, chars): l.set_width_chars(min(chars, max(len(s) for s in text.split(" $OTR/screens/ask.py &&
   grep -q "tx = fixed(label(TX" $OTR/screens/ask.py'
 sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; rm -f /run/openthinrdp-schedule-boot; : > $OTR_EVENTS
 rm -rf $S

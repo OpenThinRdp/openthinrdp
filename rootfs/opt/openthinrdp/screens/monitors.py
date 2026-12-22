@@ -12,7 +12,7 @@ from .theme import COLORS
 from .widgets import label, left_label, button
 
 def run(A):
-    p = page.build(A); win, mid, card, sp = p.win, p.mid, p.card, p.splash
+    p = page.build(A); win, card = p.win, p.card
     import itertools
     mons = []
     for m in A.screens.split(';'):
