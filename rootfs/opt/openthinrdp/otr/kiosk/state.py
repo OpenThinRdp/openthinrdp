@@ -14,6 +14,7 @@ from . import keyboard
 from .badge import Readers
 from .monitors import Monitor, Monitors, same_picture
 from .pointer import Pointer
+from .screens import corner
 from .screens.display import Display
 from .screens.message import Screens
 from .screens.style import Look
@@ -34,6 +35,7 @@ class Kiosk:
         self.readers: tuple[tuple[str, str], asyncio.Task[None] | None] = (("", ""), None)
         self.closed: set[str] = set()                       # the notices read, until the kiosk starts again
         self.tasks: set[asyncio.Task[None]] = set()
+        self.installed = self._mark()
 
     def beside(self, work: Coroutine[Any, Any, None]) -> None:
         """Goes on while the screens change."""
@@ -48,6 +50,15 @@ class Kiosk:
     def changed(self) -> asyncio.Event:
         """What the page of now was drawn from is no longer so."""
         return self.display.changed
+
+    @staticmethod
+    def _mark() -> int:
+        return paths.NEW_KIOSK.stat().st_mtime_ns if paths.NEW_KIOSK.exists() else 0
+
+    @property
+    def replaced(self) -> bool:
+        """An update has installed a new kiosk: this one ends as soon as nobody needs it."""
+        return self._mark() != self.installed
 
     @property
     def device(self) -> str:
@@ -89,5 +100,9 @@ class Kiosk:
 
     @contextmanager
     def _under_the_session(self) -> Iterator[None]:
-        with self.pointer.shown():
-            yield
+        above = asyncio.create_task(corner.over_session(self))
+        try:
+            with self.pointer.shown():
+                yield
+        finally:
+            above.cancel()

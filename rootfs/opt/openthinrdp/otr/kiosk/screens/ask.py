@@ -1,7 +1,7 @@
-"""otr-ask: the two screens that programs of root show over whatever is there, the session too (run as the kiosk user).
+"""run kiosk.screens.ask: the two screens that programs of root show over whatever is there, the session too (run as the kiosk user).
 
-    otr-ask ask --heading H --text T --button TEXT:CODE ... --primary CODE [--timeout S]     exit: the CODE pressed, 70 = no answer
-    otr-ask toast --text T --t-hide TEXT --while-file FILE      a notice and a blue frame around the screens while FILE is there
+    ask --heading H --text T --button TEXT:CODE ... --primary CODE [--timeout S]     exit: the CODE pressed, 70 = no answer
+    toast --text T --t-hide TEXT --while-file FILE      a notice and a blue frame around the screens while FILE is there
 """
 import argparse
 import asyncio
@@ -81,7 +81,7 @@ async def toast(text: str, hide: str, while_file: Path) -> int:
 
 
 def main(arguments: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="otr-ask")
+    parser = argparse.ArgumentParser(prog="ask")
     commands = parser.add_subparsers(dest="command", required=True)
     asked = commands.add_parser("ask")
     asked.add_argument("--heading", default="")

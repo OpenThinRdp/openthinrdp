@@ -4,17 +4,14 @@ The labels of the diagnostics stay in English in every language: the support rea
 """
 import socket
 import time
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .. import conf, connect, files, hardware, paths, shell
+from .. import conf, connect, files, hardware, net, paths, shell
 from ..settings import central, values
 from . import network
 
 if TYPE_CHECKING:
     from .state import Kiosk
-
-RESOLVERS = Path("/etc/resolv.conf")
 
 
 def mac(nic: str) -> str:
@@ -60,9 +57,8 @@ async def _network(kiosk: "Kiosk") -> list[str]:
         lines.append(f"802.1X          {(await shell.answer(str(paths.HOME / 'dot1x.sh'), 'status')).strip()}")
     pinged = gateway and "bytes from" in await shell.answer("ping", "-c1", "-W1", gateway)
     lines.append(f"Gateway         {gateway or 'none'}" + (f"  ({kiosk.say.show('DIAG_OK' if pinged else 'DIAG_FAIL')})" if gateway else ""))
-    servers = [line.split()[1] for line in (files.read(RESOLVERS) or "").splitlines() if line.startswith("nameserver ")]
     synchronized = "yes" if await _synchronized() else "no"
-    return [*lines, f"DNS servers     {' '.join(servers)}", f"Time            {time.strftime('%H:%M:%S')}, synchronized: {synchronized}"]
+    return [*lines, f"DNS servers     {' '.join(net.nameservers())}", f"Time            {time.strftime('%H:%M:%S')}, synchronized: {synchronized}"]
 
 
 async def _remote(kiosk: "Kiosk") -> list[str]:

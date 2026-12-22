@@ -3,7 +3,6 @@ after.py, what goes on beside one in watch.py, what is said when no desktop come
 import asyncio
 import enum
 import signal
-from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 

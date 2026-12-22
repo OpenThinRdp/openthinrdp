@@ -45,6 +45,8 @@ def _last_line(log: Path) -> str:
 
 
 def _run(version: str, package: Path, log: Path, *, back: bool) -> None:
+    if (inside := (files.read(package / "VERSION") or "").strip()) != version:
+        raise Failed(f"the package is of version {inside or 'unknown'}")
     with log.open("wb") as out:
         # a package left half installed by an install cut off before
         subprocess.run(["dpkg", "--configure", "-a"], env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"}, stdout=out,

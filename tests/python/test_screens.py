@@ -13,8 +13,8 @@ from unittest import mock
 
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gdk, Gtk
-from otr import client, conf, hardware, paths, shell, texts
-from otr.kiosk import diagnostics, state
+from otr import client, conf, hardware, net, paths, shell, texts
+from otr.kiosk import state
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens import ask, bluetooth, corner, monitors, region, settings, text, update, wifi
 from otr.settings import pin, schema
@@ -51,7 +51,8 @@ class Screens(unittest.TestCase):
 
         self.patch((texts.Texts, "show", show), (state, "Layers", self.layers), (client, "request", self.request),
                    (Monitors, "arrange", mock.AsyncMock(return_value=CONNECTED)), (state.keyboard, "use", mock.AsyncMock()),
-                   (paths, "KIOSK_RUN", self.folder), (diagnostics, "RESOLVERS", self.folder / "resolv.conf"), (pin, "OWN", self.folder / "pin"), (pin, "SITE", self.folder / "pin-site"),
+                   (paths, "KIOSK_RUN", self.folder), (net, "RESOLV", self.folder / "resolv.conf"),
+                   (pin, "OWN", self.folder / "pin"), (pin, "SITE", self.folder / "pin-site"),
                    (hardware, "SYS", self.folder), (settings, "BLUETOOTH", self.folder), (settings, "event", self.said.append),
                    (monitors, "event", self.said.append), (corner, "event", self.said.append), (text, "event", self.said.append),
                    (shell, "call", mock.Mock(return_value=mock.Mock(stdout=b""))),

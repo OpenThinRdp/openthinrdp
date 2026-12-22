@@ -4,7 +4,7 @@ import unittest
 
 from fakes import Device
 from otr import conf
-from otr.freerdp import Client, Desk, Who, arguments
+from otr.freerdp import Client, Who, arguments
 from otr.redirect import Devices
 
 

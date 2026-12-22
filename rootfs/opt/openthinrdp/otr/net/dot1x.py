@@ -24,7 +24,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .. import conf, events, files, paths
+from .. import conf, events, files
 from . import SYS, carrier, eap, renew, run, store_secret, wired, wifi
 from .render import Get, wpa
 

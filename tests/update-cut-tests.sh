@@ -65,16 +65,7 @@ cut_pkg; mkdir -p $CP/debs; debmk otr-cutdeb 1.0 all $CP/debs/otr-cutdeb_1.0_all
 ok "update that fails before any file is replaced: nothing to finish at the next start" '[ $r = 1 ] && [ ! -e $UC/unfinished ] && grep -q "^old 1" /opt/cutprobe/f1'
 cut_pkg; cut_run CUT_MV=/opt/cutprobe/f3; echo 5 > $UC/unfinished.tries; resume
 ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] && grep -q "left to the updater" $OTR_EVENTS && ! grep -q reboot /tmp/uc.systemctl'
-# ui.py and screens/: cut while screens/ is copied or at ui.py, the old ui.py (one file, no folder) stays until every
-# module of the new one is in place
-cp -a $OTR/ui.py $OTR/screens /tmp/
-ui_pkg(){ cut_pkg; cp /tmp/ui.py $CP/rootfs/opt/openthinrdp/; cp -r /tmp/screens $CP/rootfs/opt/openthinrdp/; rm -rf $CP/rootfs/opt/openthinrdp/screens/__pycache__ $OTR/screens; echo 'old ui' > $OTR/ui.py; }
 ui_pkg; cut_run "CUT_MV=*/openthinrdp/screens/wifi.py"; r=$?
-ok "update cut while screens/ is copied: ui.py is still the old one" '[ $r != 0 ] && [ "$(cat $OTR/ui.py)" = "old ui" ]'
-ui_pkg; cut_run "CUT_MV=*/openthinrdp/ui.py"; r=$?
-ok "update cut at ui.py: every module of screens/ is in place, ui.py still the old one; the next start puts the new one" '[ $r != 0 ] && [ "$(cat $OTR/ui.py)" = "old ui" ] &&
-  diff -r $CP/rootfs/opt/openthinrdp/screens $OTR/screens && resume && cmp $CP/rootfs/opt/openthinrdp/ui.py $OTR/ui.py || { cat /tmp/uc.out; false; }'
-cp /tmp/ui.py $OTR/ui.py; rm -rf $OTR/screens /tmp/ui.py; mv /tmp/screens $OTR/
 # the step through 0.4.4: a step that fails is tried 3 times, then once a day
 cut_pkg; mkdir -p $CP/rootfs/opt/openthinrdp/otr/updates; touch $CP/rootfs/opt/openthinrdp/otr/__init__.py $CP/rootfs/opt/openthinrdp/otr/updates/__init__.py; printf 'def main(version):\n    open("/tmp/uc.bridge", "a").write("x\\n")\n    return 1\n' > $CP/rootfs/opt/openthinrdp/otr/updates/bridge.py; echo 0.3.0 > $OTR/VERSION; rm -f /tmp/uc.bridge $UC/bridge-fails
 for i in 1 2 3 4 5; do cut_run; done; n3=$(wc -l < /tmp/uc.bridge); touch -d "-2 days" $UC/bridge-fails; cut_run; cut_run
@@ -121,10 +112,6 @@ ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_
 rm -f $OTR_PIN
 
 # --- two bands, one after the other, never again (the security notice and the newer version)
-( kload; otr_lang_load $OTR/lang/en.txt; GREETER=1; ev(){ :; }; ui(){ return 0; }
-  printf 'id=n1\ntext=a notice\nmanaged=yes\n' > /run/openthinrdp-notice; printf 'version=0.9.0\nsecurity_missing=no\n' > /run/openthinrdp-newer; rm -f $OTR_KRUN/notice-closed
-  o=""; for i in 1 2 3; do notice_band_args || break; o+="$NB_ID "; notice_band_run; done; echo "$o" > /tmp/uc.bands )
-ok "kiosk: with a notice and a newer version each band is closed once and stays closed" '[ "$(cat /tmp/uc.bands)" = "n1 newer-0.9.0 " ]'
 rm -f /run/openthinrdp-notice /run/openthinrdp-newer $OTR_KRUN/notice-closed
 
 # --- "Update now": the person is told what happened; failed attempts do not keep it from trying
@@ -136,9 +123,6 @@ echo 3 > $UC/attempts-0.9.0; press
 ok "Update now after failed attempts: tried again, and answered" '[ "$(cat /run/openthinrdp-update-answer)" = started ] && [ ! -e $OTR_KRUN/openthinrdp-update-now ]'
 uc_clean; rm -f /tmp/uc.gh/openthinrdp-update-0.9.0.tar.gz; press
 ok "Update now that cannot start: the answer says why" 'grep -q "^ERROR 0.9.0: download of" /run/openthinrdp-update-answer'
-( kload; otr_lang_load $OTR/lang/en.txt; ui(){ printf '%s\n' "$@" >> /tmp/uc.ui; }; NOTICE_WAIT=1; rm -f /tmp/uc.ui; : > $OTR_KRUN/notice-asked; sleep 0.1
-  echo started > /tmp/uc.ans; NOTICE_ANSWER=/tmp/uc.ans notice_update_answer; touch $OTR_KRUN/notice-asked; sleep 0.1; echo "ERROR 0.9.0: no" > /tmp/uc.ans; NOTICE_ANSWER=/tmp/uc.ans notice_update_answer )
-ok "kiosk: the answer to Update now is said on the screen: started, or why not" 'grep -q "installs by itself" /tmp/uc.ui && grep -q "ERROR 0.9.0: no" /tmp/uc.ui'
 
 # --- UPDATE_HOURS of a managed device (the clock stood in for)
 printf '# central\n' > $OTR_LIB/central-common.conf; uc_release 0.9.1 /tmp/uc.share/updates; echo 0.5.0 > $OTR/VERSION

@@ -4,18 +4,19 @@
 # packages of one architecture only go between "#if ARCHITECTURES <arch>" and "#endif" (live-build's syntax,
 # no nesting).
 
-# X session and kiosk. No xinit: kiosk.sh starts Xorg itself; xauth writes the cookie of the display
+# X session and kiosk. No xinit: the kiosk starts Xorg itself; xauth is for the programs of root
 xserver-xorg
 xauth
 # xrandr, xset and xhost are openthinrdp-x11-tools (image/x11-tools), not x11-xserver-utils: that one brings eleven
 # programs the devices never run and, for xrdb, the C preprocessor (37 MB in all)
 x11-utils
 openbox
-yad
+# the terminal of the settings page
 xterm
 numlockx
-xprintidle
-xdotool
+# how long nobody touched anything, and a key pressed for the person (otr/x11.py)
+libxss1
+libxtst6
 # sign-in with a PIN or a badge (signin-key.sh): the fingerprint key and the sealed passwords in the TPM. Small, and in the
 # image: the PIN is typed on devices that may never reach Debian (the Kerberos and the TPM provider come with FreeRDP)
 tpm2-tools

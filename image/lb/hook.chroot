@@ -47,7 +47,7 @@ cp -a /etc/skel/. /home/kiosk/; chown -R kiosk:kiosk /home/kiosk
 chmod 0440 /etc/sudoers.d/openthinrdp
 
 # files of the kiosk user and of the services
-chmod 755 $OTR/*.sh
+chmod 755 $OTR/*.sh $OTR/run
 mkdir -p /var/log/openthinrdp /var/lib/openthinrdp
 touch /var/log/openthinrdp/events.log; chown kiosk: /var/log/openthinrdp/events.log
 # the map of the firmware files to their packages (firmware.sh): made here, where every firmware package of the image

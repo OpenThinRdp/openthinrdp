@@ -1,6 +1,6 @@
 #!/bin/bash
-# Bluetooth: headsets, keyboards, mice paired from the device (the Bluetooth page of the settings, ui.py bt;
-# sudo from the kiosk). Runs as root:
+# Bluetooth: headsets, keyboards, mice paired from the device (the Bluetooth page of the settings, asked
+# through otrd). Runs as root:
 #   bt.sh scan         the devices around after 8 s of scanning, one per line: MAC<TAB>name<TAB>1 when paired
 #   bt.sh pair MAC     paired, trusted (it comes back by itself at every start) and connected
 #   bt.sh remove MAC   forgotten

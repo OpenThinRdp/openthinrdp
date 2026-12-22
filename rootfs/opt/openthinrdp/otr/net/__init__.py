@@ -1,6 +1,7 @@
 """The network of the device: systemd-networkd and resolved, wpa_supplicant, the VPN."""
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -10,6 +11,8 @@ from ..settings.apply import keep_secret
 SYS = Path(os.environ.get("NETSYS", "/sys/class/net"))
 # who is in charge: "new VERSION", "trying VERSION", "failed VERSION why"; no file = the old network (ifupdown)
 RECORD = paths.STATE / "network"
+
+RESOLV, RESOLVED = Path("/etc/resolv.conf"), Path("/run/systemd/resolve/resolv.conf")
 
 
 def switched() -> bool:
@@ -40,6 +43,11 @@ def address(nic: str) -> str:
     """Its first global IPv4 address with the prefix, "" without one."""
     found = json.loads(run("ip", "-j", "-4", "addr", "show", "dev", nic, "scope", "global").stdout or "[]")
     return next((f"{a['local']}/{a['prefixlen']}" for link in found for a in link.get("addr_info", [])), "")
+
+
+def nameservers() -> list[str]:
+    """Those asked, not the address of resolved itself."""
+    return re.findall(r"^nameserver\s+(\S+)", files.read(RESOLVED) or files.read(RESOLV) or "", re.MULTILINE)
 
 
 def renew(nic: str) -> None:

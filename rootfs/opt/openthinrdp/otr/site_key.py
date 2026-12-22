@@ -61,3 +61,7 @@ def main(args: list[str]) -> int:
     event(f"{name} of the updates: {fingerprint} (was {before}), sent by the manager")
     print(f"OK{tag}={fingerprint}")
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

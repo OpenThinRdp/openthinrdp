@@ -22,7 +22,7 @@ SAID = paths.KIOSK_RUN / "kiosk.xfail"          # why X did not start: said once
 FAILURES, WITHIN = 3, 60                        # that many errors in so many seconds: better a new start than a screen that flickers
 # what the page of now is drawn from, beside the monitors
 DRAWN_FROM = (paths.CONF, paths.SITE, paths.STATE / "central-keys", paths.STATE / "branding/splash.png", paths.STATE / "branding/logo.png",
-              notice.NOTICE, notice.NEWER)
+              notice.NOTICE, notice.NEWER, paths.NEW_KIOSK)
 
 
 def _place(error: BaseException) -> str:
@@ -32,10 +32,11 @@ def _place(error: BaseException) -> str:
 
 
 async def _forever(kiosk: Kiosk) -> None:
-    """An error in one turn costs that turn, not the kiosk."""
+    """An error in one turn costs that turn, not the kiosk. Ends when an update brought a new one, never under who types
+    nor during a session: the page is drawn again first (DRAWN_FROM)."""
     screen, failed = SignInScreen(kiosk), collections.deque[float](maxlen=FAILURES)
     first_start = True
-    while True:
+    while not kiosk.replaced:
         try:
             if first_start:
                 first_start = False
@@ -47,6 +48,8 @@ async def _forever(kiosk: Kiosk) -> None:
             failed.append(time.monotonic())
             if len(failed) == FAILURES and failed[-1] - failed[0] < WITHIN:
                 raise
+    event("software update: new kiosk loaded")
+    sys.exit(0)
 
 
 def _watch_files(kiosk: Kiosk) -> list[Gio.FileMonitor]:

@@ -157,7 +157,7 @@ ap_keyboard(){
 # --- network (otr/net), then the VPN (VPN=wireguard|openvpn|off) in the background: the server's name may need a
 # network that is still coming; report.sh (vpn.sh check) tries again every 5 minutes. 9>&-: the lock does not pass to it
 ap_network(){
-  otr_py net.apply 9>&-
+  "$OTR/run" net.apply 9>&-
   setsid "$OTR/vpn.sh" apply 9>&- >/dev/null 2>&1 < /dev/null &
 }
 

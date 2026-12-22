@@ -198,7 +198,7 @@ What it showed with the 0.2.1 image (2 emulated cores, TCG, so every time is abo
   with it; the device named itself `thinclient-123456` from its MAC; SSH with the key of the site; `SECRETS=file (no
   TPM)` and no wait for a TPM (no ACPI on this machine, as on a Pi); `NIC=eth0`; `DOT1X=off`, `dot1x.sh status` off.
 - X (modesetting on the virtio screen, software rendering), Openbox and the kiosk start, the background picture and
-  then the settings dialog of a new device ("no broker configured: settings dialog opened"), drawn by `ui.py`.
+  then the settings dialog of a new device ("no broker configured: settings dialog opened").
 - FreeRDP `3.33.0~udp...+otr1` arm64 is installed and `xfreerdp3 --buildconfig` shows `WITH_RDPEUDP=ON`.
 - An update package made by `make-update.sh -f` with both FreeRDP builds: its `install.sh` on the arm64 guest took the
   five packages of `debs/arm64/` (over Debian's 3.32.1 from backports, installed first to see it happen), never the
@@ -219,7 +219,7 @@ kernel can drive, so it adds little.
 1. Write the image to an SD card, boot with the monitor on HDMI 0, a USB keyboard and mouse, Ethernet.
 2. The boot splash (not systemd's messages), then the settings dialog without a black screen in between: note the
    time from power on to the dialog. Since 0.4.3 X no longer waits for the rename of a new device (its key is for
-   any name, made by `kiosk.sh` as it starts X): a black screen at the first boot is a bug to report.
+   any name, made by the kiosk as it starts X): a black screen at the first boot is a bug to report.
 3. `SSH=on` + your key (or the Terminal of the dialog and `su otradmin`), then:
    `df -h /` (the root partition grew to the card), `systemctl --failed` (nothing),
    `journalctl -b -p err`, `cat /boot/firmware/cmdline.txt`, `ls /dev/dri` (card0/card1 and renderD128),

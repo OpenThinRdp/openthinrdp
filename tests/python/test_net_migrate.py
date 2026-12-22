@@ -9,7 +9,8 @@ ALL = Reach(True, True, frozenset({"fs:445"}))
 
 class Fake:
     def __init__(self, record: str = "", *, old: bool = True, version: str = "0.5.0", before: Reach = ALL, after: Reach = ALL,
-                 problem: str = "") -> None:
+                 problem: str = "", lacking: str = "") -> None:
+        self.lacking = lacking
         self.kept, self.old, self.version, self.problem = record, old, version, problem
         self.answers = [before, after]
         self.done: list[str] = []
@@ -33,6 +34,9 @@ class Fake:
     def reach(self, wanted: Reach | None) -> Reach:
         return self.answers.pop(0)
 
+    def prepare(self) -> str:
+        return self.lacking
+
     def to_new(self) -> str:
         self.done.append(f"new ({self.kept or 'nothing kept'})")
         return self.problem
@@ -49,7 +53,8 @@ class Boot(unittest.TestCase):
             ("no network now: nothing touched", Fake(before=Reach()), [], ""),
             ("new one has no address", Fake(after=Reach()), [tried, back], "failed 0.5.0 no address, the gateway does not answer, fs:445 not reached"),
             ("a server lost", Fake(after=Reach(True, True)), [tried, back], "failed 0.5.0 fs:445 not reached"),
-            ("could not start", Fake(problem="systemd-resolved: no Internet"), [tried, back], "failed 0.5.0 systemd-resolved: no Internet"),
+            ("a package not to be had: tried again at the next start", Fake(lacking="systemd-resolved: no Internet"), [], ""),
+            ("could not start", Fake(problem="networkd did not start"), [tried, back], "failed 0.5.0 networkd did not start"),
             ("no gateway before, none wanted", Fake(before=Reach(True), after=Reach(True)), [tried], "new 0.5.0"),
             ("cut off in the middle", Fake("trying 0.5.0"), [back], "failed 0.5.0 it was cut off before it was checked"),
             ("failed with this version", Fake("failed 0.5.0 why"), [], "failed 0.5.0 why"),

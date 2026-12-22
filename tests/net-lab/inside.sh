@@ -44,13 +44,12 @@ echo "--- systemd-resolved cannot be had: nothing changes"
 mkdir /repo.no; mv /repo/*.deb /repo.no/          # listed, not to be had: as with no Internet
 $NET boot
 upto reaches 60
-ok "no resolved: the old network as it was, said, with the reason" 'old_is_back && reaches && record | grep -q "^failed .*systemd-resolved: " &&
-  grep -q "switch to networkd failed" /var/log/openthinrdp/events.log'
-ok "failed: no second try with the same version" 'n=$(wc -l < /var/log/openthinrdp/events.log); $NET boot; [ "$(wc -l < /var/log/openthinrdp/events.log)" = $n ]'
+ok "no resolved: the old network untouched, said, with the reason; tried again at the next start" 'old_is_back && reaches && [ -z "$(record)" ] &&
+  grep -q "still on ifupdown.*systemd-resolved: " /var/log/openthinrdp/events.log'
 mv /repo.no/*.deb /repo/
 
 echo "--- the new network gets no address: back by itself"
-rm /var/lib/openthinrdp/network
+rm -f /var/lib/openthinrdp/network
 ( upto 'record | grep -q ^trying' 90; kill "$(cat /run/lan.pid)"; upto 'record | grep -q ^failed' 150; lan_dhcp ) & KILLER=$!
 $NET boot; wait $KILLER
 upto reaches 90
@@ -62,7 +61,7 @@ $NET recover; upto reaches 60
 ok "cut off: recover brings the old network back" 'old_is_back && reaches && record | grep -q "^failed"'
 
 echo "--- the switch"
-rm /var/lib/openthinrdp/network
+rm -f /var/lib/openthinrdp/network
 $NET boot
 ok "switched: networkd and resolved in charge, the same servers reached" 'on_new && record | grep -q "^new " && upto reaches'
 ok "switched: DNS and search domain from DHCP, names of .local by DNS" 'resolvectl query server.corp.local >/dev/null 2>&1 && resolvectl domain enlan0 | grep -q corp.local'

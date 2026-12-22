@@ -18,7 +18,7 @@
 # takes everybody away with the key ("forget all") and enrols them again under a new one.
 #
 # The secret, one rule for the manager and the device: a PIN is 4 to 12 digits; a badge 4 to 64 digits and lower case
-# letters, as lib/badge.py reads it (a reader types as a US keyboard, its letters without Shift); with SIGNIN=badge-pin
+# letters, as otr/kiosk/badge.py reads it (a reader types as a US keyboard, its letters without Shift); with SIGNIN=badge-pin
 # the badge, a + and the PIN.
 #
 # The wrong secrets of this device in a row (whatever the person): from 5 on a wait of 1 minute that doubles at every

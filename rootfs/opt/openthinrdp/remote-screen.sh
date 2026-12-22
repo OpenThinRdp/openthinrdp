@@ -29,7 +29,7 @@ case "$1" in
     pgrep -x Xorg >/dev/null || { echo "ERROR=no screen running"; exit 5; }
     # the user of the device first: no answer, a refusal or a question that could not be shown = no
     if [ "$(cfg REMOTE_CONSENT)" = ask ]; then
-      runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 python3 "$OTR/ui.py" ask --heading="$L_REMOTE_ASK_T" --text="$L_REMOTE_ASK" \
+      runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 "$OTR/run" kiosk.screens.ask ask --heading="$L_REMOTE_ASK_T" --text="$L_REMOTE_ASK" \
         --button="$L_REMOTE_ASK_NO:11" --button="$L_REMOTE_ASK_YES:0" --primary=0 --timeout=60 >/dev/null 2>&1
       a=$?
       [ $a = 0 ] || { ev "remote screen: not allowed by the user of the device ($([ $a = 70 ] && echo 'no answer' || echo 'refused'))"; echo "ERROR=REFUSED"; exit 8; }
@@ -61,10 +61,10 @@ case "$1" in
     # shellcheck disable=SC2046  # one process number per word
     stop_all(){ trap - TERM INT EXIT; kill $(jobs -p) 2>/dev/null; exit 0; }     # cleanup: ExecStopPost
     trap stop_all TERM INT EXIT
-    # the notice and the blue frame around the screens (ui.py), again after the X session restarts (sign out of the
+    # the notice and the blue frame around the screens (otr/kiosk/screens/ask.py), again after the X session restarts (sign out of the
     # kiosk, a crash) for as long as the remote screen is on: the frame must never be missing while someone watches
     ( while [ -f "$ON" ]; do
-        runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 python3 "$OTR/ui.py" toast --text="$L_REMOTE_SCREEN_ON" --t-hide="$L_REMOTE_HIDE" --while-file="$ON" >/dev/null 2>&1
+        runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 "$OTR/run" kiosk.screens.ask toast --text="$L_REMOTE_SCREEN_ON" --t-hide="$L_REMOTE_HIDE" --while-file="$ON" >/dev/null 2>&1
         sleep 2
       done ) &
     # as the kiosk account that owns the X session (as root the X server refuses its shared memory: BadAccess on

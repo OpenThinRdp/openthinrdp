@@ -11,6 +11,7 @@ import os
 import random
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -192,3 +193,7 @@ def main() -> int:
             return 0
         report()
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

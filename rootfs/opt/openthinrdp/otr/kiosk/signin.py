@@ -4,7 +4,7 @@ import enum
 import time
 from pathlib import Path
 
-from .. import client, connect, files, paths, x11
+from .. import client, connect, device, files, paths, x11
 from ..events import event
 from ..freerdp import Who
 from ..session import run

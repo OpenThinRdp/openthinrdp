@@ -3,7 +3,6 @@ import os
 import re
 import time
 from calendar import timegm
-from pathlib import Path
 
 from .. import conf, files, paths
 from .share import Share

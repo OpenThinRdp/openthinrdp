@@ -11,8 +11,7 @@ M=/tmp/mgmt; H=$(hostname); B=$OTR_LIB/branding; mkdir -p $M/config/branding/$H 
 cp /src/image/branding/logo.png /src/image/branding/splash.png $OTR/branding/
 png $M/config/branding/logo.png 200 80; $OTR/branding.sh sync $M
 ok "common logo copied" 'cmp -s $M/config/branding/logo.png $B/logo.png && grep -qx logo=common $B/source'
-ok "the kiosk uses it" '[ "$(otr_logo)" = $B/logo.png ]'
-ok "no boot image in the folder: the image's own" '[ "$(otr_splash)" = $OTR/branding/splash.png ] && grep -qx splash=image $B/source'
+ok "no boot image in the folder: the image's own" 'grep -qx splash=image $B/source'
 png $M/config/branding/$H/logo.png 100 40; $OTR/branding.sh sync $M
 ok "the logo of the device wins" 'cmp -s $M/config/branding/$H/logo.png $B/logo.png && grep -qx logo=device $B/source'
 cp $B/logo.png /tmp/prev-logo.png
@@ -31,7 +30,7 @@ $OTR/branding.sh splash
 ok "first run: what the theme shows counts as applied, nothing rebuilt" '[ -s $B/splash-applied ] && [ ! -f /tmp/systemd-run.args ]'
 png $M/config/branding/splash.png 640 360; $OTR/branding.sh sync $M
 sed -i 's/^BG_TOP=.*/BG_TOP=#336699/' $OTR_CONF; $OTR/branding.sh splash
-ok "background picture and colors of the site never touch the boot splash" '[ "$(otr_splash)" = $B/splash.png ] && [ ! -f /tmp/systemd-run.args ] && cmp -s $OTR/branding/splash.png $TH/logo.png'
+ok "background picture and colors of the site never touch the boot splash" '[ ! -f /tmp/systemd-run.args ] && cmp -s $OTR/branding/splash.png $TH/logo.png'
 # a device whose boot splash carries the folder's picture
 cp $M/config/branding/splash.png $TH/logo.png; rm -f $B/splash-applied; $OTR/branding.sh splash
 ok "a boot splash carrying the folder's picture is rebuilt in the background" 'grep -q "branding.sh splash-now" /tmp/systemd-run.args'
@@ -41,7 +40,7 @@ ok "the image's own picture and colors again, initramfs rebuilt once, then in li
   [ ! -f /tmp/systemd-run.args ]'
 sed -i '/^BG_/d' $OTR_CONF; rm -rf /boot/grub /etc/default/grub /usr/local/bin/systemd-run /usr/local/bin/update-initramfs $TH /tmp/prev-logo.png /tmp/systemd-run.args /tmp/initramfs.runs
 rm -rf $M/config/branding/$H $M/config/branding/*.png; $OTR/branding.sh sync $M
-ok "removed from the folder: back to the image's own" '[ ! -f $B/logo.png ] && [ ! -f $B/splash.png ] && [ "$(otr_logo)" = "$(cfg LOGO)" ] && grep -q "logo removed from the management folder" $OTR_EVENTS'
+ok "removed from the folder: back to the image's own" '[ ! -f $B/logo.png ] && [ ! -f $B/splash.png ] && grep -q "logo removed from the management folder" $OTR_EVENTS'
 reportrun
 ok "the status says where they come from" 'grep -qx "BRANDING=logo=image splash=image" /run/openthinrdp-status.txt'
 
@@ -159,7 +158,7 @@ ok "going back: the older .deb of the package is put back, the version recorded"
 ok "an install done: the band of a newer version (said before it) is gone" '[ ! -f /run/openthinrdp-newer ]'
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
 dummy 2.0 /tmp/otr-dummy-2.deb; dpkg -i /tmp/otr-dummy-2.deb >/dev/null 2>&1
-rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs/amd64 $U/pkg-0.3.1/debs/arm64; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh
+rm -rf $U/pkg-0.3.1; mkdir -p $U/pkg-0.3.1/debs/amd64 $U/pkg-0.3.1/debs/arm64; printf '#!/bin/bash\nexit 0\n' > $U/pkg-0.3.1/install.sh; echo 0.3.1 > $U/pkg-0.3.1/VERSION
 darch 1.5 amd64 $U/pkg-0.3.1/debs/amd64/otr-dummy_1.5_amd64.deb; darch 1.0 arm64 $U/pkg-0.3.1/debs/arm64/otr-dummy_1.0_arm64.deb
 echo "stand-in-package" > $OTR_LIB/packages-missing; $OTR/auto-update.sh install 0.3.1 downgrade
 ok "an install that left packages missing says so in its status at once, not only at the next check" 'grep -q "^up to date: 0.3.1 .*DEGRADED: missing packages stand-in-package" $U/status'
@@ -222,8 +221,6 @@ ok "the status file without post-quantum keys: none" 'grep -qx "SITE_KEY_PQ=none
 # the user of the device asked before the remote screen (REMOTE_CONSENT=ask): no yes = nothing starts
 ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=off"'
-ok "ui.py: the question at the top (ask) compiles, a popup above the session, no keyboard focus" 'python3 -m py_compile $OTR/ui.py $OTR/screens/*.py &&
-  grep -q "WindowType.POPUP" $OTR/screens/ask.py && grep -q "set_can_focus(False)" $OTR/screens/ask.py'
 for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "grep -q '^REMOTE_ASK_T = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_YES = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_NO = ' $OTR/lang/$l.txt"; done
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
 ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" &&
@@ -360,10 +357,6 @@ ok "managed: an index of the newest release signed by another key than the proje
 avail 0.4.2 p@example.invalid; $OTR/auto-update.sh check /tmp/share
 ok "managed: the newest release no newer than the device is not said" '[ ! -f /run/openthinrdp-newer ]'
 avail 0.5.0 p@example.invalid; $OTR/auto-update.sh check /tmp/share
-ok "the band of a newer version: its text, closed until the next start; the security notice comes first" '( kload; otr_lang_load "$OTR/lang/en.txt"; rm -f $OTR_KRUN/notice-closed /run/openthinrdp-notice
-  notice_band_args && [ "$NB_ID" = newer-0.5.0 ] && [ "$NB_MANAGED" = yes ] && printf "%s\n" "${NB_ARGS[@]}" | grep -q "0.5.0" &&
-  echo newer-0.5.0 > $OTR_KRUN/notice-closed && ! notice_band_args &&
-  printf "id=n1\ntext=a notice\nmanaged=yes\n" > /run/openthinrdp-notice && notice_band_args && [ "$NB_ID" = n1 ]; r=$?; rm -f /run/openthinrdp-notice $OTR_KRUN/notice-closed; exit $r )'
 $OTR/auto-update.sh check-github >/dev/null 2>&1
 ok "an update check from GitHub never keeps the band of a management folder" '[ ! -f /run/openthinrdp-newer ]'
 rm -rf /tmp/share/updates/available
@@ -372,10 +365,6 @@ ok "major update, no management folder: installed by itself, nothing asked" 'gre
 mv /tmp/cc2 $OTR_LIB/central-common.conf; rm -rf $U/pkg-* $U/attempts-* /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
 rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
-# nothing is asked about an update on the device any more; the sign-in screen is drawn again when a newer version is
-# said for a managed device (form_sig: what the screen showing was drawn from, the watcher compares), for its band
-ok "kiosk: no update question; the form redrawn when a newer version is said" '! grep -rq "update_question\|openthinrdp-update-offer" $OTR/kiosk.sh $OTR/lib/ &&
-  ( kload; rm -f /run/openthinrdp-newer; a=$(form_sig); printf "version=0.9.9\nsecurity_missing=no\n" > /run/openthinrdp-newer; b=$(form_sig); rm -f /run/openthinrdp-newer; [ "$a" != "$b" ] && [ -n "$a" ] )'
 
 # --- packages by architecture (lib/common.sh): the package list and the .deb files of an update package
 PL=/src/image/lb/packages.list

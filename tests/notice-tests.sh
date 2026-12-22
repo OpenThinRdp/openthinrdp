@@ -2,7 +2,6 @@
 # notice (otr/updates/notice.py, the band of the sign-in screen), security fixes crossing a major update, and the line for a live
 # stick that cannot update. It uses the throw-away keys and release() of lib-release.sh.
 release_keys
-cfg_unload
 NU=$OTR_LIB/update; NV=$(cat $OTR/VERSION 2>/dev/null); NT=$(mktemp -d)
 nclean(){ rm -rf "${NU:?}"/pkg-* "${NU:?}"/attempts-* "${NU:?}"/openthinrdp-update-*.tar.gz; }
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf $NT/cc.keep
@@ -119,20 +118,9 @@ notice_now
 ok "notice: taken off GitHub (no file there), the device drops it" '[ ! -e /run/openthinrdp-notice ] && [ ! -e $OTR_LIB/notice.txt ]'
 # the band of the sign-in screen: unmanaged has the button, managed only says so; closed once, closed until the next start
 mknotice -i sec-3 -f 0.5.1 -t "Third notice."; notice_now; rm -f /tmp/nb.ev $OTR_KRUN/openthinrdp-update-now $OTR_KRUN/notice-closed
-ok "kiosk: the band of a notice for an unmanaged device has Update now and Not now, with the text" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args &&
-  [ "$NB_ID" = sec-3 ] && [[ "${NB_ARGS[*]}" == *"--button=Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"--button=Later:0"* ]] && [[ "${NB_ARGS[*]}" == *"Third notice."* ]] )'
 printf '# the central settings of the folder\n' > $OTR_LIB/central-common.conf; notice_now
-ok "kiosk: the band of a managed device has Close only, and says the administrator updates it" '( kload; L_NOTICE_T=Notice; L_NOTICE_UPDATE=Now; L_NOTICE_LATER=Later; L_NOTICE_MANAGED=Admin; L_CLOSE=Close; notice_band_args &&
-  [[ "${NB_ARGS[*]}" != *"Now:1"* ]] && [[ "${NB_ARGS[*]}" == *"Admin"* ]] )'
-( kload; NOTICE_WAIT=0; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
-ok "kiosk: a managed device pressing the only button asks nothing of auto-update.sh" '[ ! -e $OTR_KRUN/openthinrdp-update-now ] && [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ]'
 rm -f $OTR_LIB/central-common.conf $OTR_KRUN/notice-closed; notice_now
-( kload; NOTICE_WAIT=0; ev(){ echo "$*" >> /tmp/nb.ev; }; ui(){ return 1; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
-ok "kiosk: Update now on the band asks auto-update.sh to check at once (the file of the kiosk) and closes the band for this start" '[ "$(cat $OTR_KRUN/openthinrdp-update-now)" = sec-3 ] &&
-  [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ] && grep -q "from the security notice sec-3" /tmp/nb.ev && ( kload; ! notice_band_args )'
 rm -f $OTR_KRUN/notice-closed
-( kload; ev(){ :; }; rm -f $OTR_KRUN/openthinrdp-update-now; ui(){ return 0; }; L_NOTICE_T=N; L_NOTICE_UPDATE=U; L_NOTICE_LATER=L; L_NOTICE_MANAGED=A; L_CLOSE=C; notice_band_args; notice_band_run )
-ok "kiosk: Not now closes the band for this start, nothing is asked of auto-update.sh" '[ ! -e $OTR_KRUN/openthinrdp-update-now ] && [ "$(cat $OTR_KRUN/notice-closed)" = sec-3 ]'
 rm -f $OTR_KRUN/notice-closed /tmp/nb.ev
 # "Update now" is taken by the next check of GitHub as "now": the 3 hours do not hold it back
 echo sec-3 > $OTR_KRUN/openthinrdp-update-now; chown "$OTR_KIOSK_USER" $OTR_KRUN/openthinrdp-update-now 2>/dev/null

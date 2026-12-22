@@ -23,7 +23,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import conf, events, files, paths, shell
+from .. import conf, events, files, paths
 from . import SYS, forget_secret, host_port, run, secret_path, store_secret, switched
 from . import tailscale
 from .render import WG, Get, domain, wireguard

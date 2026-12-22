@@ -116,7 +116,7 @@ async def _reload(kiosk: Kiosk) -> None:
 
 
 async def _other_page(kiosk: Kiosk, address: str) -> None:
-    while (kiosk.settings.get("WEB_BUTTON"), kiosk.settings.get("KIOSK_URL")) == ("kiosk", address):
+    while not kiosk.replaced and (kiosk.settings.get("WEB_BUTTON"), kiosk.settings.get("KIOSK_URL")) == ("kiosk", address):
         await kiosk.changed.wait()
         await kiosk.reload()
-    event("kiosk page: settings changed, closed to reopen it")
+    event("kiosk page: settings or kiosk changed, closed to reopen it")

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from .. import device
+from ... import device
 from .icons import icon
 from .message import popup
 from .style import dp

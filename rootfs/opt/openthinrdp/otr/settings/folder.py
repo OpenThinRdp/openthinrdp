@@ -5,6 +5,7 @@ settings, checked as those typed at the device; an invalid one is refused whole 
 """
 import hashlib
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -143,3 +144,7 @@ def main() -> int:
             status = run.reject(run.say.say(*e.args))
     files.write(STATUS, status + "\n")
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

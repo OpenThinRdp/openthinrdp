@@ -50,15 +50,16 @@ async def start() -> asyncio.subprocess.Process:
         "/usr/lib/xorg/Xorg", DISPLAY, "vt1", "-keeptty", "-background", "none", "-nolisten", "tcp", "-noreset", "-auth", str(authority),
         "-displayfd", str(writing), pass_fds=[writing])
     os.close(writing)
-    with open(reading, "rb") as ready:
-        said = asyncio.StreamReader()
-        await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(said), ready)
-        try:
-            async with asyncio.timeout(READY):
-                if not await said.readline():
-                    raise NoScreen(f"the X server ended at its start (code {await server.wait()})")
-        except TimeoutError:
-            raise NoScreen(f"no X server after {READY} s") from None
+    said = asyncio.StreamReader()
+    ready, _ = await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(said), open(reading, "rb"))
+    try:
+        async with asyncio.timeout(READY):
+            if not await said.readline():
+                raise NoScreen(f"the X server ended at its start (code {await server.wait()})")
+    except TimeoutError:
+        raise NoScreen(f"no X server after {READY} s") from None
+    finally:
+        ready.close()
     await asyncio.gather(asyncio.to_thread(screen, "quit"), stay_on())
     return server
 

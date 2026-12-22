@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterator
 from functools import cached_property
 from pathlib import Path
 
-from .. import conf, events, files, hardware, paths, shell, signed
+from .. import conf, events, files, hardware, net, paths, shell, signed
 from ..settings import central
 
 LIBRARIES = "common secrets eap"
@@ -269,8 +269,9 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("HOSTNAME", lambda d: d.name), ("IP", lambda d: d.address or "none"),
     ("MAC", lambda d: d.network.attribute(d.nic, "address")), ("NIC", lambda d: d.nic), ("NETWORK", setting("NETMODE")),
     ("GATEWAY", lambda d: d.gateway),
-    ("DNS", lambda _d: "".join(f"{s} " for s in re.findall(r"^nameserver\s+(\S+)", files.read(Path("/etc/resolv.conf")) or "",
-                                                           re.MULTILINE))),
+    ("DNS", lambda _d: "".join(f"{s} " for s in net.nameservers())),
+    # networkd since 0.5.0, or why the device is still on the old network (otr/net/migrate.py)
+    ("NETWORKD", lambda _d: (files.read(net.RECORD) or "").strip()),
     ("DEFAULT_USER", setting("DEFAULT_USER")), ("SESSION", session), ("SESSION_SERVER", session_server),
     ("TRANSPORT", transport),
     ("TIME_SYNC", lambda _d: shell.output("timedatectl", "show", "-p", "NTPSynchronized", "--value").rstrip("\n")),

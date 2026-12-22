@@ -8,7 +8,7 @@ cd "$(dirname "$0")" || exit 1
 OTR=/opt/openthinrdp
 log(){ echo "$(date '+%H:%M:%S') $*"; }
 log "### $(hostname), remote sessions open: $(pgrep -c xfreerdp3)"
-# progress for the screens of the device (ui.py): "percent version"
+# progress for the screens of the device: "percent version"
 # (its lock says that an update runs: held by the updater of 0.5.0 and later, here for an older one)
 exec 6>>/run/openthinrdp-update-progress; flock -n 6
 prog(){ echo "$1 $(cat VERSION 2>/dev/null)" > /run/openthinrdp-update-progress 2>/dev/null; }
@@ -106,9 +106,11 @@ if [ -f packages.list ]; then
   [ ${#HAVE[@]} -eq 0 ] || apt-mark manual "${HAVE[@]}" >/dev/null 2>&1
 fi
 # packages the image no longer has (0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose
-# background background.py draws, with Ghostscript and Poppler under it): removed from the devices too, with what only
+# background the kiosk draws, with Ghostscript and Poppler under it): removed from the devices too, with what only
 # they had brought, and only when nothing else would go with them (a site that installed a program needing one keeps it)
 DROPPED="fuse3 plymouth-themes hsetroot"
+# 0.5.0: the kiosk is one program and draws its own windows. The one of before still needs them until its last session is over
+[ -e $OTR/kiosk.sh ] || DROPPED="$DROPPED yad xprintidle xdotool"
 r=$(apt_drop $DROPPED) || log "kept, $r: $DROPPED"
 
 prog 40
@@ -158,8 +160,10 @@ copy_tree(){ local f PROGRAMS='./opt/openthinrdp/[^/]*'
   # the programs last, after all their modules are on the disk: cut anywhere, the old program or the new one finds what it imports
   done < <(cd rootfs && find . ! -type d ! -regex "$PROGRAMS" -print0; sync; find . ! -type d -regex "$PROGRAMS" -print0); }
 must chmod -R u=rwX,go=rX rootfs
+# the kiosk of before 0.5.0 asks root through sudo until its last session is over (openthinrdp-session.service removes this)
+[ ! -e $OTR/kiosk.sh ] || must cp -a /etc/sudoers.d/openthinrdp /etc/sudoers.d/openthinrdp-before
 must copy_tree
-chmod 755 $OTR/*.sh; chmod 0440 /etc/sudoers.d/openthinrdp
+chmod 755 $OTR/*.sh $OTR/run; chmod 0440 /etc/sudoers.d/openthinrdp
 # the kiosk restarted by this update is not a start of the device: it must not log its sign-in screen as the time from
 # power on (the mark of this start, made now should the update come before the first sign-in screen)
 [ -d $OTR_KRUN ] && touch $OTR_KRUN/kiosk.bootready
@@ -171,7 +175,7 @@ rm -f $OTR/lang/*.sh   # 0.4.5: the texts are lang/<code>.txt, the one file of e
 rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules   # 0.4.5: never used, the kiosk switches off through sudo (#239)
 rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf   # 0.4.5: the sound of the session follows PipeWire (#282)
 rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi   # 0.4.5: their work was done by 0.4.3
-rm -f $OTR/lib/{signatures,update-fetch,notice}.sh $OTR/update-bridge.sh   # 0.4.7: in otr/ since 0.5.0
+rm -f $OTR/lib/{signatures,report-status}.sh   # 0.4.7: in otr/ since 0.5.0
 rm -f /etc/apt/preferences.d/openthinrdp-kernel   # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
 # site files, when the package carries them (make-update.sh -s)
 if [ -d site ]; then
@@ -225,14 +229,10 @@ pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null && runuser -u k
 
 prog 98
 resume_disarm
-# 6) the new kiosk: at once if nobody is connected (restart of the X session, synchronous: started in the
-# background inside the update unit it would be killed when the unit ends), otherwise as soon as the open session
-# is over (kiosk-after-session.sh, in a unit of its own) or at the next start
-# the Shut down button was pressed during the install: no restart (it would kill the kiosk that waits to switch off)
-if [ -f $OTR_KRUN/openthinrdp-poweroff-pending ]; then log "power off requested during the install: auto-update.sh switches off"
-elif pgrep -x xfreerdp3 >/dev/null; then
-  if systemd-run --unit=openthinrdp-kiosk-after-session --collect "$OTR/kiosk-after-session.sh" >/dev/null 2>&1; then
-    log "remote session open: new kiosk when it is over"
-  else log "remote session open: new kiosk at the next start"; fi
-else log "restarting the X session with the new kiosk"; sleep 1; otr_session_restart; fi
+# 6) the new kiosk: the one that runs sees this mark and ends by itself, back at the sign-in screen and with nobody typing.
+# The kiosk of before 0.5.0 (kiosk.sh, gone with it) knows no mark: a unit of its own waits for its session to end
+if [ ! -e $OTR/kiosk.sh ]; then touch /run/openthinrdp/new-kiosk
+elif systemd-run --unit=openthinrdp-kiosk-after-session --collect "$OTR/kiosk-after-session.sh" >/dev/null 2>&1; then
+  log "the new kiosk starts as soon as no session is open"
+else log "the new kiosk comes at the next start"; fi
 exit 0
