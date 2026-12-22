@@ -20,6 +20,10 @@
 #   KEY text MESSAGE                text of at most 200 characters, none of @badtext
 #   KEY <pattern>[?] MESSAGE        a value that matches @<pattern>; with ? an empty value is accepted too
 #   KEY <kind>                      checked by hand on both sides (the network, the Wi-Fi, lists, secrets...)
+#   #page SECTION FIELD ...         the settings page of the kiosk: its sections and their fields, in order (lines add up; a
+#                                   comment for the manager). A field is KEY[=TEXT][@kind]: TEXT names its texts F_TEXT and
+#                                   H_TEXT (the key itself without it; else Label_KEY and Help_KEY), @kind = only shown when
+#                                   the kind of setup is that one. TS_STATE, DOT1X_STATE and SHARE_TEST are not settings
 # MESSAGE, TITLE: the key of a text of translations/<language>.txt (the device says it as $L_<key>). One line per key, in
 # the order of the manager.
 
@@ -54,6 +58,24 @@
 
 %onoff       choice off on=yes,true,1,si,sì,attivo,acceso
 
+#page SEC_REMOTE SETUP HOSTNAME DEFAULT_USER=USER@domain BROKER@domain BROKER=PC@workgroup CONNECTIONS=CONNS@workgroup
+#page SEC_REMOTE BROKER_FALLBACK=FALLBACK@domain DOMAIN@domain LOAD_BALANCE_INFO=COLLECTION@domain DEFAULT_USER=USER@workgroup
+#page SEC_REMOTE REMEMBER_PASSWORD=REMEMBER@workgroup WAKE_MAC=WAKEMAC@workgroup TRANSPORT SHUTDOWN_SECS=SHUTDOWN SESSION_BAR=SESSIONBAR
+#page SEC_REMOTE SESSION_CLOSE_KEY=CLOSEKEY
+#page SEC_SCREEN DISPLAY_RESOLUTION=RESOLUTION DISPLAY_SCALE=SCALE MULTIMON DISPLAY_MAX_BPC=BPC DISPLAY_PRIMARY DISPLAY_ORDER
+#page SEC_SCREEN SCREENS_BUTTON CLOCK
+#page SEC_NETWORK NETMODE=NETWORK IPADDR=IP NETMASK GATEWAY DNS1 DNS2 NTP TIMEZONE=TZ
+#page F_WIFI WIFI WIFI_SSID=SSID WIFI_SECURITY=WIFISEC WIFI_PSK=WIFIPSK
+#page SEC_TAILSCALE VPN=TAILSCALE@workgroup TS_STATE=STATUS@workgroup
+#page SEC_DOT1X DOT1X_STATE=STATUS@domain DOT1X@domain EAP_IDENTITY=EAPID@domain EAP_ANONYMOUS=EAPANON@domain
+#page SEC_DOT1X EAP_PASSWORD=EAPPW@domain EAP_CA=EAPCA@domain EAP_SERVER_NAME=EAPSERVER@domain
+#page SEC_USB USB_MODE=USBMODE USB_REDIRECT=USBLIST@domain USB_LOCAL=USBLOCAL@domain
+#page SEC_WEB WEB_BUTTON=WEB@domain BROWSER@domain WEB_URL=WEBURL@domain KIOSK_URL=KIOSKURL@domain KIOSK_RELOAD_MIN=RELOAD@domain
+#page SEC_POWER POWER_ON_TIME=POWERON POWER_OFF_TIME=POWEROFF POWER_ON_DAYS=DAYS
+#page SEC_MGMT MGMT_SHARE=SHARE@domain MGMT_USER=MGMTUSER@domain MGMT_PASSWORD=MGMTPW@domain SHARE_TEST@domain
+#page SEC_MGMT SECURITY_UPDATES=UPDATES@domain LANGUAGE@domain KEYBOARD@domain ANON_STATS=ANON@domain
+#page SEC_SYSTEM SECURITY_UPDATES=UPDATES@workgroup LANGUAGE@workgroup KEYBOARD@workgroup ANON_STATS=ANON@workgroup
+
 [SEC_ESSENTIALS]
 SETUP               choice - domain=dominio workgroup=gruppo,nodomain
 HOSTNAME            host
@@ -78,6 +100,7 @@ DISPLAY_MAX_BPC     choice auto 8 10 12 16
 DISPLAY_PRIMARY     choice auto 1 2 3 4 5 6 7 8
 DISPLAY_ORDER       order? BAD_ORDER
 SCREENS_BUTTON      onoff
+CLOCK               choice 24 12
 LOGO                logo BAD_LOGO
 BG_TOP              color
 BG_BOTTOM           color

@@ -807,6 +807,8 @@ Label_DISPLAY_PRIMARY = Pantalla principal
 Help_DISPLAY_PRIMARY = El número de la pantalla donde Windows pone la barra de tareas (el botón Pantallas de la pantalla de inicio de sesión muestra cada número). auto = como elija el controlador de vídeo.
 Label_DISPLAY_ORDER = Pantallas de izquierda a derecha
 Help_DISPLAY_ORDER = Los números de las pantallas de izquierda a derecha, p. ej. 2,1 o 2,1,3. Vacío = en el orden de las salidas de vídeo.
+Label_CLOCK = Reloj
+Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. El reloj de la pantalla de inicio de sesión.
 Label_SCREENS_BUTTON = Botón Pantallas
 Help_SCREENS_BUTTON = on = con dos monitores o más la pantalla de inicio de sesión tiene un botón Pantallas: cualquiera puede elegir allí la pantalla principal y su orden, sin PIN. off = solo desde los ajustes.
 Label_RDP_EXTRA = Opciones adicionales de FreeRDP

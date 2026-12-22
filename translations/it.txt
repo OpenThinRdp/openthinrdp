@@ -807,6 +807,8 @@ Label_DISPLAY_PRIMARY = Schermo principale
 Help_DISPLAY_PRIMARY = Il numero dello schermo dove Windows mette la barra delle applicazioni (il pulsante Schermi della pagina di accesso mostra ogni numero). auto = come sceglie il driver video.
 Label_DISPLAY_ORDER = Schermi da sinistra a destra
 Help_DISPLAY_ORDER = I numeri degli schermi da sinistra a destra, es. 2,1 o 2,1,3. Vuoto = nell'ordine delle uscite video.
+Label_CLOCK = Orologio
+Help_CLOCK = 24 = 14:05, 12 = 2:05 PM. L'orologio della schermata di accesso.
 Label_SCREENS_BUTTON = Pulsante Schermi
 Help_SCREENS_BUTTON = on = con due monitor o più la pagina di accesso ha il pulsante Schermi: chiunque può scegliere lì lo schermo principale e il loro ordine, senza PIN. off = solo dalle impostazioni.
 Label_RDP_EXTRA = Opzioni FreeRDP aggiuntive

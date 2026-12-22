@@ -21,6 +21,14 @@ def base(settings: conf.Layers) -> str:
     return site if site is not None else settings.base(KEY)
 
 
+def is_set(settings: conf.Layers) -> bool:
+    """Whether one is asked, for who cannot read the hash (the kiosk)."""
+    for file in (OWN, SITE):
+        if file.exists():
+            return file.stat().st_size > 0
+    return bool(settings.get(KEY))
+
+
 def store(value: str, settings: conf.Layers) -> None:
     """A PIN like the organization's leaves no file of the device's own."""
     if value == base(settings):
