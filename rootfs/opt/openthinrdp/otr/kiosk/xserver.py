@@ -59,7 +59,7 @@ async def start() -> asyncio.subprocess.Process:
                     raise NoScreen(f"the X server ended at its start (code {await server.wait()})")
         except TimeoutError:
             raise NoScreen(f"no X server after {READY} s") from None
-    await asyncio.to_thread(screen, "quit")
+    await asyncio.gather(asyncio.to_thread(screen, "quit"), stay_on())
     return server
 
 
@@ -91,3 +91,8 @@ async def output(*command: str) -> str:
 async def quietly(*command: str) -> None:
     """A program whose failure changes nothing that matters."""
     await output(*command)
+
+
+async def stay_on() -> None:
+    """The monitors never go dark by themselves; X forgets it when one is connected."""
+    await quietly("xset", "s", "off", "-dpms", "s", "noblank")

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from .. import uevents
 from ..conf import Layers
 from ..events import event
-from .xserver import output
+from .xserver import output, stay_on
 
 OUTPUT = re.compile(r"(\S+) connected (primary )?(?:(\d+)x(\d+)\+(\d+)\+(\d+))?")
 MODE = re.compile(r"\s+(\d+x\d+)\s(.*)")
@@ -101,6 +101,7 @@ class Monitors:
                 event(f"screens: {' '.join(changes)}")
             await output("xrandr", *changes)
             monitors = read(await output("xrandr", "--prop", "--current"))
+            await stay_on()
         self.tried = changes
         return monitors
 

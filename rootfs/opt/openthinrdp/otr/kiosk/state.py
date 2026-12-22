@@ -11,6 +11,7 @@ from ..freerdp import Desk
 from ..session.run import Kept
 from ..texts import Texts
 from . import keyboard
+from .badge import Readers
 from .monitors import Monitor, Monitors, same_picture
 from .pointer import Pointer
 from .screens.display import Display
@@ -29,6 +30,7 @@ class Kiosk:
         self.kept = Kept()                                  # what the sessions leave to the next ones
         self.busy = False                                   # a session, or the device about to switch off: nothing comes above it
         self.layout = ""
+        self.readers: tuple[tuple[str, str], asyncio.Task[None] | None] = (("", ""), None)
         self.closed: set[str] = set()                       # the notices read, until the kiosk starts again
         self.tasks: set[asyncio.Task[None]] = set()
 
@@ -59,7 +61,19 @@ class Kiosk:
         if (layout := keyboard.wanted(self.settings)) != self.layout:
             await keyboard.use(layout)
             self.layout = layout
+        self._take_badges()
         self.changed.clear()
+
+    def _take_badges(self) -> None:
+        """The readers the settings ask for."""
+        before, reading = self.readers
+        now = (self.settings.get("SIGNIN"), self.settings.get("BADGE_READER"))
+        if now == before:
+            return
+        if reading:
+            reading.cancel()
+        wanted = now[0] in ("badge", "badge-pin")
+        self.readers = (now, asyncio.create_task(Readers(now[1], self.badges).watch()) if wanted else None)
 
     async def save(self, **settings: str) -> client.Answer:
         """The settings changed, with those that depend on them. Code 0 = they are saved; else the lines say why not."""
