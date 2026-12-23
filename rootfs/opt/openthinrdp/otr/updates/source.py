@@ -12,6 +12,7 @@ import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import IO
 
 from .. import conf, files, signed
 from .work import VERSION
@@ -19,6 +20,14 @@ from .work import VERSION
 INDEX = "LATEST.txt"
 SERVER = os.environ.get("OTR_GITHUB", "https://github.com")
 LONGEST = 1800  # seconds for one file: a server that sends a trickle is cut
+
+
+def _copy(answer: IO[bytes], file: IO[bytes], end: float) -> None:
+    """In pieces: a download slower than LONGEST is given up."""
+    while block := answer.read(1 << 16):
+        file.write(block)
+        if time.monotonic() > end:
+            raise TimeoutError
 
 
 class Silent(Exception):
@@ -50,10 +59,7 @@ class Release:
         end = time.monotonic() + LONGEST
         try:
             with urllib.request.urlopen(f"{self.url}/{name}", timeout=60) as answer, target.open("wb") as file:
-                while block := answer.read(1 << 16):
-                    file.write(block)
-                    if time.monotonic() > end:
-                        raise TimeoutError
+                _copy(answer, file, end)
         except urllib.error.HTTPError as e:
             if e.code == http.client.NOT_FOUND:
                 return False

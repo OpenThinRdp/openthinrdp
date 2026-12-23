@@ -1,174 +1,32 @@
 """The status of the device: KEY=value lines for the manager, then the last errors and events. One function a value."""
 
-import os
 import re
-import socket
 import time
 import unicodedata
 from collections.abc import Callable, Iterator
-from functools import cached_property
 from pathlib import Path
 
-from .. import conf, device, events, files, hardware, net, paths, shell, signed, vault
+from .. import conf, events, files, net, paths, shell, signed, vault
 from ..kiosk import keyboard
-from ..net import eap, wifi
 from ..settings import central, pin
+from .about import Device
+from .machine import (
+    ac_recovery,
+    cpu_load,
+    disk_free,
+    monitors,
+    next_power_on,
+    peripherals,
+    ram,
+    temperature,
+    usb,
+    webcam,
+)
+from .network import wifi_networks, wifi_status
+from .session import quality, session, session_server, transport
 
-LIBRARIES = "common"
-# what only the shell libraries know yet, in one call: a name, then what prints its value
-FACTS = {
-    "vm": "kread kiosk.vm 80 | head -1",
-    "quality": "kread kiosk.quality 256 | head -1",
-    "kbd_x": "kread kiosk.kbd 64 | head -1",
-}
 UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
-DELL = Path("/sys/class/firmware-attributes/dell-wmi-sysman/attributes")
 REBOOT_REQUIRED = Path("/run/reboot-required")
-# the class of a USB device or of its first interface, by the kind of peripheral the manager shows
-PERIPHERALS = {
-    "07": "printer",
-    "0e": "camera",
-    "01": "audio",
-    "08": "storage",
-    "0b": "smartcard",
-    "02": "serial",
-    "0a": "serial",
-    "03": "input",
-    "e0": "wireless",
-    "ff": "serial",
-}
-
-
-class Device:
-    """What more than one value needs, read once."""
-
-    def __init__(self) -> None:
-        self.settings = conf.Layers()
-        self.name = socket.gethostname()
-        self.network = hardware.network()
-        self.model = hardware.model()
-        self.nic = self.network.main
-        self.address = hardware.address(self.nic)
-        self.gateway, routed = hardware.route()
-        # no address on the main adapter: the one of the default route (the device is reachable there)
-        if not self.address and (address := hardware.address(routed)):
-            self.nic, self.address = routed, address
-
-    @cached_property
-    def facts(self) -> dict[str, str]:
-        code = "\n".join(f"{{ {what}\n}}; printf '\\0'" for what in FACTS.values())
-        return {name: value.rstrip("\n") for name, value in zip(FACTS, shell.fields(LIBRARIES, code))}
-
-    @cached_property
-    def credentials(self) -> Path:
-        """The file with the account of the management folder."""
-        return vault.Secret("smb.cred").path()
-
-    @cached_property
-    def folder_login(self) -> str:
-        return files.read(self.credentials) or ""
-
-    @cached_property
-    def session_user(self) -> str | None:
-        return device.session()
-
-    @property
-    def in_session(self) -> bool:
-        return self.session_user is not None
-
-    @cached_property
-    def signin(self) -> str:
-        """signin-key.sh status: the TPM, its lockout, who is enrolled here (never a secret)."""
-        return shell.output(paths.HOME / "signin-key.sh", "status")
-
-
-def session(d: Device) -> str:
-    if not d.in_session:
-        return "none"
-    return f"active ({d.session_user})" if d.session_user else "active"
-
-
-def session_server(d: Device) -> str | None:
-    """The session host after the broker's redirect (address:port, written by the kiosk), by its name in the DNS. Read
-    as data: an address only, a name only of the letters of a host name."""
-    address = d.facts["vm"].rpartition(":")[0].removeprefix("[").removesuffix("]")
-    if not d.in_session or not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,3}){3}|[0-9a-fA-F:]{2,39}", address):
-        return None
-    words = shell.output("getent", "hosts", address, timeout=3).split()
-    name = words[1] if len(words) > 1 else ""
-    return name if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}", name) else address
-
-
-def quality(d: Device) -> str | None:
-    """Latency and traffic of the session. The kiosk account writes the file: numbers only."""
-    q = d.facts["quality"].split()[:7]
-    if not d.in_session or len(q) < 7 or not all(re.fullmatch(r"0|[1-9][0-9]{0,14}", x) for x in q) or q[0] == "0":
-        return None
-    samples, total, _, received_before, received, _, seconds = map(int, q)
-    tenths = total // samples
-    return f"{tenths // 10}.{tenths % 10} ms {(received - received_before) * 8 // 1000 // max(seconds, 1)} kbit/s"
-
-
-def transport(d: Device) -> str:
-    in_use = "no session"
-    if d.in_session:
-        in_use = "udp" if "xfreerdp3" in shell.output("ss", "-uanp") else "tcp"
-    # as a service there is no HOME, and without it xfreerdp3 prints nothing
-    built = shell.output("xfreerdp3", "--buildconfig", env={"HOME": os.environ.get("HOME") or "/root"})
-    udp = "" if "WITH_RDPEUDP=ON" in built else ", FreeRDP without UDP"
-    return f"{d.settings.get('TRANSPORT')} (in use: {in_use}{udp})"
-
-
-def monitors(_d: Device) -> str:
-    return "".join(f"{s.name} {s.mode}  " for s in hardware.screens()) or "none"
-
-
-def webcam(_d: Device) -> str:
-    return hardware.usb_of(hardware.SYS / "class/video4linux/video0") or "none"
-
-
-def usb(_d: Device) -> str:
-    return "".join(f"{u.ident} {u.name}; " for u in hardware.usb())
-
-
-def peripherals(_d: Device) -> str:
-    """<kind> <vendor:product> <name>, for the device page of the manager and its notice when a required one is gone."""
-    found = ""
-    for u in hardware.usb():
-        of = next(iter(u.interfaces), "") if u.device_class in ("00", "ef") else u.device_class
-        kind = PERIPHERALS.get(of, "other")
-        if of == "ff" and not any(u.path.glob("*:1.0/ttyUSB*")):
-            kind = "other"
-        found += f"{kind} {u.ident} {u.name.replace(';', '')}; "
-    return found
-
-
-def ac_recovery(d: Device) -> str | None:
-    """What a Dell does when the power comes back (read without the BIOS password): Off = it stays off."""
-    if d.model.vendor == "Dell Inc." and not DELL.is_dir():
-        shell.succeeds("modprobe", "-q", "dell-wmi-sysman")
-    return files.read(DELL / "AcPwrRcvry/current_value")
-
-
-def temperature(_d: Device) -> str:
-    zones = (hardware.read(z) for z in (hardware.SYS / "class/thermal").glob("thermal_zone*/temp"))
-    return f"{max((int(t) for t in zones if t.isdigit()), default=0) // 1000} C"
-
-
-def ram(_d: Device) -> str:
-    kib = hardware.memory()
-    return f"{(kib['MemTotal'] - kib['MemAvailable']) // 1024} / {kib['MemTotal'] // 1024} MB"
-
-
-def cpu_load(_d: Device) -> str:
-    """The load of the last 5 minutes over the cores (100% = every core busy)."""
-    load, cores = hardware.read(hardware.PROC / "loadavg").split()[1], len(os.sched_getaffinity(0))
-    return f"{int(float(load) * 100 / cores + 0.5)}% ({load} / {cores})"
-
-
-def disk_free(_d: Device) -> str:
-    rows = shell.output("df", "-h", "/").splitlines()[1:]
-    return rows[0].split()[3] if rows else ""
 
 
 def failed_units(_d: Device) -> str:
@@ -192,45 +50,6 @@ def unattended(log: str) -> tuple[str, str]:
             if count := len(packages[-1].split()) - 8:
                 installed = f"{check} ({count} packages)"
     return check, installed
-
-
-def wifi_status(d: Device) -> str:
-    """The network, signal and address of the Wi-Fi, never its key."""
-    wifi = next(iter(d.network.wifi), "")
-    enterprise = ""
-    if (security := d.settings.get("WIFI_SECURITY")) in ("peap", "tls"):
-        enterprise = (
-            f" (802.1X {security.upper()}{''.join(f', {w}' for w in eap.warning(d.settings.get).splitlines())})"
-        )
-    if not wifi:
-        return "no adapter"
-    link = shell.output("iw", "dev", wifi, "link")
-    if "Connected" in link:
-        told = {key.strip(): value for key, _, value in (line.partition(": ") for line in link.splitlines())}
-        address = shell.output("ip", "-4", "-o", "addr", "show", "dev", wifi).split()[3:4]
-        return (
-            f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {' '.join(address)}"
-        )
-    if d.settings.get("WIFI") != "on":
-        return "off"
-    missing = eap.missing(d.settings.get, security) if enterprise else ""
-    incomplete = f": 802.1X settings incomplete, {missing}" if missing else ""
-    return f"on but NOT connected ({d.settings.get('WIFI_SSID')}){enterprise}{incomplete}"
-
-
-def wifi_networks(d: Device) -> str:
-    """The networks it knows, by name: the main one, the others of the settings, its own."""
-    lists = (
-        ("main", [d.settings.get("WIFI_SSID")]),
-        ("settings", [d.settings.get(f"WIFI_SSID_{n}") for n in (2, 3, 4)]),
-        ("device", wifi.known_names()),
-    )
-    return "; ".join(f"{kind}: {', '.join(filter(None, names))}" for kind, names in lists if any(names))
-
-
-def next_power_on(_d: Device) -> str:
-    alarm = hardware.read(hardware.SYS / "class/rtc/rtc0/wakealarm")
-    return time.strftime("%a %d/%m %H:%M", time.localtime(int(alarm))) if alarm.isdigit() else "none"
 
 
 def program(name: str, *args: str) -> Callable[[Device], str]:

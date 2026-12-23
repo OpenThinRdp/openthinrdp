@@ -203,6 +203,28 @@ async def _neighbour(ip: str, port: int) -> str:
     return "off"
 
 
+def _krb_conf(realm: str, netbios: str, kdcs: list[str], anchors: Path) -> str:
+    lines = [
+        "[libdefaults]",
+        f" default_realm = {realm}",
+        " dns_lookup_kdc = true",
+        " canonicalize = true",
+        f" pkinit_anchors = FILE:{anchors}",
+    ]
+    lines += [f" pkinit_kdc_hostname = {kdc}" for kdc in kdcs]
+    if netbios != realm:
+        lines += ["[realms]", f" {netbios} = {{", *(f"  kdc = {kdc}" for kdc in kdcs), " }"]
+    return "".join(f"{line}\n" for line in lines)
+
+
+async def _controllers(settings: conf.Layers, domain: str) -> list[str]:
+    """MIT Kerberos accepts the certificate of a domain controller by its DNS name; every one registers an address of
+    the domain name."""
+    return settings.get("SIGNIN_KDCS").split() or sorted(
+        {n for ip in await addresses(domain) if (n := await name_of(ip))}
+    )
+
+
 async def card_kerberos(settings: conf.Layers, run: Path) -> bool:
     """The Kerberos configuration of a sign-in with a certificate, in the kiosk's folder RUN. False = not possible, said
     in the events. The reply may name the user's realm in its own way (canonicalize), and the broker sends the user of
@@ -216,28 +238,12 @@ async def card_kerberos(settings: conf.Layers, run: Path) -> bool:
             "no authority certificate on the device (ca\\ of the management folder): the domain controller "
             "cannot be checked"
         )
-    # MIT Kerberos accepts the certificate of a domain controller by its DNS name; every one registers an address of the
-    # domain name
-    kdcs = settings.get("SIGNIN_KDCS").split() or sorted(
-        {n for ip in await addresses(domain) if (n := await name_of(ip))}
-    )
-    if not kdcs:
+    if not (kdcs := await _controllers(settings, domain)):
         return _impossible(f"no domain controller found for {domain} (SIGNIN_KDCS)")
-    realm = domain.upper()
     netbios = (settings.get("SIGNIN_NETBIOS") or domain.partition(".")[0]).upper()
     anchors = run / "signin-ca.pem"
-    lines = [
-        "[libdefaults]",
-        f" default_realm = {realm}",
-        " dns_lookup_kdc = true",
-        " canonicalize = true",
-        f" pkinit_anchors = FILE:{anchors}",
-    ]
-    lines += [f" pkinit_kdc_hostname = {kdc}" for kdc in kdcs]
-    if netbios != realm:
-        lines += ["[realms]", f" {netbios} = {{", *(f"  kdc = {kdc}" for kdc in kdcs), " }"]
     files.write(anchors, authorities, 0o600)
-    files.write(run / "krb5-signin.conf", "".join(f"{line}\n" for line in lines), 0o600)
+    files.write(run / "krb5-signin.conf", _krb_conf(domain.upper(), netbios, kdcs, anchors), 0o600)
     return True
 
 

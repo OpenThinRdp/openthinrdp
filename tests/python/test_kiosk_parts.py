@@ -9,8 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, files
-from otr import device
+from otr import client, conf, device, files
 from otr.kiosk import badge, browser, firststart, notice, power
 from otr.texts import Texts
 

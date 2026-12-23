@@ -127,20 +127,20 @@ def contents(name: str, reason: str) -> dict[str, str]:
     return {file: redact(text) for file, text in found.items()}
 
 
-def collect(reason: str) -> Path | None:
-    """The bundle made; None when one of its kind was just made. OSError: it could not be written."""
-    folder = paths.STATE / "diag"
-    folder.mkdir(parents=True, exist_ok=True)
-    folder.chmod(0o700)
+def _just_made(folder: Path, reason: str) -> bool:
+    """One of its kind made a short while ago."""
     minutes = 1 if reason == "device" and started_by_kiosk() else AGAIN_AFTER.get(reason)
-    if minutes and any(time.time() - f.stat().st_mtime < minutes * 60 for f in folder.glob(f"*-{reason}.tar.gz")):
-        return None
-    name = socket.gethostname()
-    bundle = folder / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{reason}.tar.gz"
+    if not minutes:
+        return False
+    return any(time.time() - f.stat().st_mtime < minutes * 60 for f in folder.glob(f"*-{reason}.tar.gz"))
+
+
+def _pack(bundle: Path, texts: dict[str, str]) -> None:
+    """Written whole or not at all, for root only."""
     part = Path(f"{bundle}.part")
     try:
         with tarfile.open(part, "w:gz") as tar:
-            for file, text in contents(name, reason).items():
+            for file, text in texts.items():
                 data = files.to_bytes(text)
                 info = tarfile.TarInfo(file)
                 info.size, info.mtime = len(data), int(time.time())
@@ -150,6 +150,18 @@ def collect(reason: str) -> Path | None:
     except OSError:
         part.unlink(missing_ok=True)
         raise
+
+
+def collect(reason: str) -> Path | None:
+    """The bundle made; None when one of its kind was just made. OSError: it could not be written."""
+    folder = paths.STATE / "diag"
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o700)
+    if _just_made(folder, reason):
+        return None
+    name = socket.gethostname()
+    bundle = folder / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{reason}.tar.gz"
+    _pack(bundle, contents(name, reason))
     keep_newest(folder)
     events.event(f"diagnostics collected ({reason}): {bundle.name}")
     return bundle

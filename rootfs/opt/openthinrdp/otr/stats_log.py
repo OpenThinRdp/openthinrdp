@@ -1,0 +1,157 @@
+"""What the device's own records say, as numbers and fixed words for the statistics: the event log (sessions, sign-ins,
+what went wrong) and the journal (the kernel, stops without a shutdown). Never the text of a message."""
+
+import json
+import re
+import statistics
+import time
+from collections import Counter
+
+from . import files, paths, shell
+
+Item = tuple[str, str, object]  # event, key, value
+
+# what went wrong: a line of the event log -> a fixed kind, with the exit code of FreeRDP (never the text of a message)
+PROBLEMS = tuple(
+    (re.compile(pattern), kind)
+    for pattern, kind in (
+        (r"watchdog: FreeRDP received nothing over UDP", "udp-stalled"),
+        (r"power off with a session still open", "switched-off-in-session"),
+        (r"watchdog: FreeRDP ", "session-frozen"),
+        (r"no desktop after [0-9]+ s, stopped", "connect-timeout"),
+        (r"attempt [0-9]+ for .* failed after .*\(code ([0-9]+), ", r"connect-failed \1"),
+        (r"session of .* DROPPED after .*\(VM restarting, code [0-9]+\): ", "session-dropped vm-restart"),
+        (r"session of .* DROPPED after .*, code ([0-9]+)\): ", r"session-dropped \1"),
+        (
+            r"session of .* dropped after .* before the desktop was ready \(code ([0-9]+)\)",
+            r"dropped-before-desktop \1",
+        ),
+        (r"connection check of .*: (name|off|rdp-off|far|rdp-answers)$", r"cannot-connect \1"),
+        (r"connection check after saving: (name|off|rdp-off|far)$", r"setup-check \1"),
+        (r"connected after the connection help \(([a-z-]+)\)", r"connected-after-help \1"),
+        (r"sign-in refused for .* \(code ([0-9]+)\)", r"sign-in-refused \1"),
+        (r"software update .* FAILED", "update-failed"),
+        (r"the settings screen failed", "screen-failed"),
+        (r"hardware test: .*, [1-9][0-9]* problems$", "hardware-test-problems"),
+    )
+)
+
+# the kernel: a program that crashed, the graphics stuck, errors of the kernel itself
+KERNEL = tuple(
+    (re.compile(pattern), kind)
+    for pattern, kind in (
+        (r"^([A-Za-z0-9_.-]+)\[[0-9]+\]: segfault at ", r"crash \1"),
+        (r"GPU HANG|gpu hang|ring [a-z0-9]+ timeout", "graphics-hang"),
+        (r"Oops|BUG: |Kernel panic|general protection fault", "kernel-error"),
+    )
+)
+
+
+def when(seconds: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds))
+
+
+def since_lines(since: float) -> list[str]:
+    """The events after SINCE."""
+    start = when(since)
+    return [line for line in (files.read(paths.EVENTS) or "").splitlines() if line[:19] > start]
+
+
+def first_of(rules: tuple[tuple[re.Pattern[str], str], ...], line: str) -> tuple[re.Match[str] | None, str]:
+    return next(((match, kind) for pattern, kind in rules if (match := pattern.search(line))), (None, ""))
+
+
+def _sessions(lines: list[str]) -> list[tuple[str, object]]:
+    """How many sessions, for how long, over what and how quick."""
+    sessions = [line[:10] for line in lines if re.search(r" session of .* opened \(", line)]
+    quality = [line for line in lines if " session quality of " in line]
+    latency = [float(x) for line in quality for x in re.findall(r"latency ([0-9.]+) ms", line)]
+    minutes = sum(
+        int(n) / (1 if unit == "min" else 60)
+        for line in quality
+        for n, unit in re.findall(r"kbit/s\), ([0-9]+) (s|min)", line)
+    )
+    over = Counter(line[-3:] for line in quality if line.endswith((", over UDP", ", over TCP")))
+    found: list[tuple[str, object]] = [
+        ("sessions", len(sessions)),
+        ("days_used", len(set(sessions))),
+        ("session_hours", f"{minutes / 60:.1f}"),
+    ]
+    if over:
+        found += [("sessions_udp", over["UDP"]), ("sessions_tcp", over["TCP"])]
+    if latency:
+        found.append(("latency_ms", f"{statistics.median(latency):.1f}"))
+    return found
+
+
+def _signins(text: str) -> list[tuple[str, object]]:
+    """How long a sign-in takes, step by step, and the start of the device."""
+    steps = re.findall(r" sign-in of .*: ([0-9.]+) s \(broker ([0-9.]+) s, VM ([0-9.]+) s, Windows ([0-9.]+) s\)", text)
+    start = [int(x) for x in re.findall(r" sign-in screen ready ([0-9]+) s after power on", text)]
+    keys = ("signin_s", "signin_broker_s", "signin_vm_s", "signin_windows_s")
+    found: list[tuple[str, object]] = [
+        (key, f"{statistics.median(map(float, column)):.1f}") for key, column in zip(keys, zip(*steps))
+    ]
+    if start:
+        found.append(("start_to_signin_s", int(statistics.median(start))))
+    return found
+
+
+def usage(since: float) -> list[Item]:
+    """How the device was used and how fast it was, from its event log: numbers only (medians)."""
+    lines = since_lines(since)
+    found = _sessions(lines) + _signins("\n".join(lines))
+    return [("otr_week", key, value) for key, value in found]
+
+
+def first_desktop(lines: list[str]) -> tuple[int, str, str] | None:
+    """(the failed attempts, the last help shown, the line of the first desktop); None: there was none."""
+    attempts, shown = 0, "none"
+    for line in lines:
+        attempts += bool(re.search(r" attempt [0-9]+ for .* failed after ", line))
+        if found := re.search(r" connection help shown \([a-z]+\): ([a-z-]+)$", line):
+            shown = found[1]
+        if re.search(r" session of .* opened \(", line):
+            return attempts, shown, line
+    return None
+
+
+def hardware_test_problems(report: str) -> list[str]:
+    """The names of the checks that failed, sound or graphics missing, the firmware files the image lacks; never what a
+    check found."""
+    found = [f"hardware-test-fail {name}" for name in re.findall(r"^- `FAIL` \*\*([^*]+)\*\*", report, re.MULTILINE)]
+    found += [
+        f"hardware-test-warn {name}"
+        for name in re.findall(r"^- `WARN` \*\*(Graphics driver|Sound)\*\*", report, re.MULTILINE)
+    ]
+    found = [f"{kind} {name.lower().replace(' ', '-')}" for kind, _, name in (f.partition(" ") for f in found)]
+    for listed in re.findall(r"^- `WARN` \*\*Missing firmware\*\*: (.*)$", report, re.MULTILINE):
+        for line in listed.split(";"):
+            if name := re.search(r".*failed to load ([^ ]+)", line) or re.search(r".*load for ([^ ]+)", line):
+                found.append(f"missing-firmware {re.sub(r'[^A-Za-z0-9._+-]', '_', name[1])[:60]}")
+    return found
+
+
+def unclean_stops(since: float) -> int:
+    """The starts that ended without a shutdown since SINCE: a power cut, or frozen and switched off by hand."""
+    try:
+        boots = json.loads(shell.output("journalctl", "--list-boots", "-q", "--no-pager", "-o", "json"))
+        ended = [b["index"] for b in boots[-31:] if b["index"] < 0 and b["last_entry"] / 1e6 >= since]
+    except (ValueError, KeyError, TypeError):
+        return 0
+    last = (shell.output("journalctl", "-b", str(i), "-n", "1", "-q", "--no-pager", "-o", "short-unix") for i in ended)
+    return sum(
+        line.partition(".")[0].isdigit() and int(line.partition(".")[0]) >= since and "Journal stopped" not in line
+        for line in last
+    )
+
+
+def problems(since: float) -> list[str]:
+    """What went wrong since SINCE, one "kind" or "kind code" per occurrence."""
+    lines = since_lines(since)
+    found = [match.expand(kind) for line in lines for match, kind in [first_of(PROBLEMS, line)] if match]
+    if any("hardware test: " in line for line in lines):
+        found += hardware_test_problems(files.read(paths.LOG / "selftest.md") or "")
+    kernel = shell.output("journalctl", "-k", "-q", "--no-pager", "-o", "cat", "--since", f"@{int(since)}").splitlines()
+    found += [match.expand(kind) for line in kernel for match, kind in [first_of(KERNEL, line)] if match]
+    return found + ["stopped-without-shutdown"] * unclean_stops(since)

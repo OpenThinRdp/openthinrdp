@@ -31,25 +31,30 @@ class Monitor:
     depth: tuple[int, int, int] | None = None  # bits per colour: now, least, most
 
 
+def _modes(monitor: Monitor, block: str) -> None:
+    for mode, rates in MODE.findall(block):
+        monitor.modes.append(mode)
+        if "*" in rates:
+            monitor.mode = mode
+        if "+" in rates and not monitor.preferred:
+            monitor.preferred = mode
+
+
+def _monitor(block: str) -> Monitor | None:
+    """One output of xrandr --prop; None: not one, or nothing plugged into it."""
+    if not (head := OUTPUT.match(block)):
+        return None
+    name, primary, width, _, x, y = head.groups()
+    monitor = Monitor(name, bool(primary), (int(x), int(y)) if width else None, int(width or 0))
+    _modes(monitor, block)
+    if depth := DEPTH.search(block):
+        monitor.depth = (int(depth[1]), int(depth[2]), int(depth[3]))
+    return monitor
+
+
 def read(said: str) -> list[Monitor]:
     """From xrandr --prop."""
-    found = []
-    for block in re.split(r"\n(?=\S)", said):
-        head = OUTPUT.match(block)
-        if not head:
-            continue
-        name, primary, width, _, x, y = head.groups()
-        monitor = Monitor(name, bool(primary), (int(x), int(y)) if width else None, int(width or 0))
-        for mode, rates in MODE.findall(block):
-            monitor.modes.append(mode)
-            if "*" in rates:
-                monitor.mode = mode
-            if "+" in rates and not monitor.preferred:
-                monitor.preferred = mode
-        if depth := DEPTH.search(block):
-            monitor.depth = (int(depth[1]), int(depth[2]), int(depth[3]))
-        found.append(monitor)
-    return found
+    return [monitor for block in re.split(r"\n(?=\S)", said) if (monitor := _monitor(block))]
 
 
 def same_picture(monitors: list[Monitor]) -> bool:
@@ -64,28 +69,47 @@ def row(monitors: list[Monitor], order: str) -> list[Monitor]:
     return list({m.name: m for m in [*named, *monitors]}.values())
 
 
+def _changes_of(monitor: Monitor, resolution: str, primary: bool, bits: str) -> list[str]:
+    """What xrandr has to change of one monitor."""
+    mode = resolution if resolution in monitor.modes else monitor.preferred
+    todo = ["--mode", mode] if mode and mode != monitor.mode else []
+    if primary and not monitor.primary:
+        todo.append("--primary")
+    if bits.isdigit() and monitor.depth:
+        now, least, most = monitor.depth
+        if (depth := min(max(int(bits), least), most)) != now:
+            todo += ["--set", "max bpc", str(depth)]
+    return ["--output", monitor.name, *todo] if todo else []
+
+
+def _placed(line: list[Monitor]) -> list[str]:
+    """Side by side in the order of LINE, from the left."""
+    places, before = [], ""
+    for monitor in line:
+        places += ["--output", monitor.name, *(["--right-of", before] if before else ["--pos", "0x0"])]
+        before = monitor.name
+    return places
+
+
+def _main(monitors: list[Monitor], number: str) -> str:
+    """The name of the monitor the settings call the main one by its NUMBER, "" for none."""
+    return monitors[int(number) - 1].name if number.isdigit() and 0 < int(number) <= len(monitors) else ""
+
+
+def _stand(monitors: list[Monitor]) -> list[str]:
+    """The names, from left to right as they are now."""
+    return [m.name for m in sorted((m for m in monitors if m.place), key=lambda m: m.place or (0, 0))]
+
+
 def wanted(monitors: list[Monitor], settings: Layers) -> list[str]:
     """The arguments of xrandr that make the monitors as the settings say; none = they are."""
-    resolution, order, main = (settings.get(f"DISPLAY_{key}") for key in ("RESOLUTION", "ORDER", "PRIMARY"))
-    first = monitors[int(main) - 1].name if main.isdigit() and 0 < int(main) <= len(monitors) else ""
-    line, changes, before = row(monitors, order), [], ""
+    resolution, order = settings.get("DISPLAY_RESOLUTION"), settings.get("DISPLAY_ORDER")
+    first = _main(monitors, settings.get("DISPLAY_PRIMARY"))
+    line, bits = row(monitors, order), settings.get("DISPLAY_MAX_BPC")
+    changes = [word for m in line for word in _changes_of(m, resolution, first == m.name, bits)]
     beside = bool(order) or not same_picture(monitors)
-    for monitor in line:
-        mode = resolution if resolution in monitor.modes else monitor.preferred
-        todo = ["--mode", mode] if mode and mode != monitor.mode else []
-        if first == monitor.name and not monitor.primary:
-            todo.append("--primary")
-        if (bits := settings.get("DISPLAY_MAX_BPC")).isdigit() and monitor.depth:
-            now, least, most = monitor.depth
-            if (depth := min(max(int(bits), least), most)) != now:
-                todo += ["--set", "max bpc", str(depth)]
-        if todo:
-            changes += ["--output", monitor.name, *todo]
-    stand = [m.name for m in sorted((m for m in monitors if m.place), key=lambda m: m.place or (0, 0))]
-    if beside and (changes or stand != [m.name for m in line]):
-        for monitor in line:
-            changes += ["--output", monitor.name, *(["--right-of", before] if before else ["--pos", "0x0"])]
-            before = monitor.name
+    if beside and (changes or _stand(monitors) != [m.name for m in line]):
+        changes += _placed(line)
     return changes
 
 

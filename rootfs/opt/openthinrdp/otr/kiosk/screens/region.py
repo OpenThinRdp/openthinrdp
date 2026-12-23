@@ -18,50 +18,61 @@ if TYPE_CHECKING:
     from ..state import Kiosk
 
 
-async def choose(kiosk: "Kiosk") -> tuple[str, str]:
-    """(language, keyboard). The keyboard follows the language until one is chosen by hand; it is set at once, to be
-    tried."""
-    language = kiosk.settings.get("LANGUAGE") or "en"
-    with Page(kiosk.display, 520) as page:
-        heading, intro = label("", "heading"), label("", "text")
-        titles = [label("", "field", left=True) for _ in range(2)]
-        languages = chooser({code: texts.name_of(code) for code in texts.languages()}, language)
-        keyboards = chooser(keyboard.NAMES, keyboard.wanted(kiosk.settings))
-        trying, buttons = Gtk.Entry(), actions(page, [Button("next", "", main=True)], halign=Gtk.Align.END)
-        following = keyboard.wanted(kiosk.settings) == keyboard.of_language(language)
+class Region:
+    """The screen of language and keyboard: what it says follows the language chosen."""
 
-        def chosen_by_hand(_: Gtk.ComboBoxText) -> None:
-            nonlocal following
-            following = False
+    def __init__(self, kiosk: "Kiosk", page: Page) -> None:
+        self.kiosk, self.page = kiosk, page
+        language = kiosk.settings.get("LANGUAGE") or "en"
+        self.heading, self.intro = label("", "heading"), label("", "text")
+        self.titles = [label("", "field", left=True) for _ in range(2)]
+        self.languages = chooser({code: texts.name_of(code) for code in texts.languages()}, language)
+        self.keyboards = chooser(keyboard.NAMES, keyboard.wanted(kiosk.settings))
+        self.trying, self.buttons = Gtk.Entry(), actions(page, [Button("next", "", main=True)], halign=Gtk.Align.END)
+        self.following = keyboard.wanted(kiosk.settings) == keyboard.of_language(language)
+        self.by_hand = self.keyboards.connect("changed", self._chosen_by_hand)
+        self.keyboards.connect("changed", self._keyboard_changed)
+        self.languages.connect("changed", self.translate)
 
-        def keyboard_changed(_: Gtk.ComboBoxText) -> None:
-            kiosk.beside(keyboard.use(keyboards.get_active_id()))
+    def _chosen_by_hand(self, _: Gtk.ComboBoxText) -> None:
+        self.following = False
 
-        def translate(_: Gtk.ComboBoxText | None = None) -> None:
-            code = languages.get_active_id()
-            say = texts.Texts(code)
-            for made, key in zip((heading, intro, *titles), ("REGION_T", "REGION", "F_LANGUAGE", "F_KEYBOARD")):
-                made.set_text(say.show(key))
-            trying.set_placeholder_text(say.show("REGION_TRY"))
-            buttons.get_children()[0].set_label(say.show("NEXT"))
-            if following:
-                keyboards.handler_block(by_hand)
-                keyboards.set_active_id(keyboard.of_language(code))
-                keyboards.handler_unblock(by_hand)
+    def _keyboard_changed(self, _: Gtk.ComboBoxText) -> None:
+        self.kiosk.beside(keyboard.use(self.keyboards.get_active_id()))
 
-        by_hand = keyboards.connect("changed", chosen_by_hand)
-        keyboards.connect("changed", keyboard_changed)
-        languages.connect("changed", translate)
+    def translate(self, _: Gtk.ComboBoxText | None = None) -> None:
+        code = self.languages.get_active_id()
+        say = texts.Texts(code)
+        keys = ("REGION_T", "REGION", "F_LANGUAGE", "F_KEYBOARD")
+        for made, key in zip((self.heading, self.intro, *self.titles), keys):
+            made.set_text(say.show(key))
+        self.trying.set_placeholder_text(say.show("REGION_TRY"))
+        self.buttons.get_children()[0].set_label(say.show("NEXT"))
+        if self.following:
+            self.keyboards.handler_block(self.by_hand)
+            self.keyboards.set_active_id(keyboard.of_language(code))
+            self.keyboards.handler_unblock(self.by_hand)
+
+    def lay_out(self) -> None:
         grid = Gtk.Grid(column_spacing=dp(16), row_spacing=dp(10), margin_top=dp(10))
-        for at, (title, widget) in enumerate(zip((*titles, None), (languages, keyboards, trying))):
+        widgets = (self.languages, self.keyboards, self.trying)
+        for at, (title, widget) in enumerate(zip((*self.titles, None), widgets)):
             if title:
                 grid.attach(title, 0, at, 1, 1)
             grid.attach(widget, 1, at, 1, 1)
-        for widget in (icon("globe", size=46), heading, intro, grid, buttons):
-            page.card.add(widget)
-        translate()
-        languages.connect("map", lambda w: w.grab_focus())
-        page.body.show_all()
+        for widget in (icon("globe", size=46), self.heading, self.intro, grid, self.buttons):
+            self.page.card.add(widget)
+        self.translate()
+        self.languages.connect("map", lambda w: w.grab_focus())
+        self.page.body.show_all()
+
+
+async def choose(kiosk: "Kiosk") -> tuple[str, str]:
+    """(language, keyboard). The keyboard follows the language until one is chosen by hand; it is set at once, to be
+    tried."""
+    with Page(kiosk.display, 520) as page:
+        region = Region(kiosk, page)
+        region.lay_out()
         await page.wait()
         await asyncio.sleep(0)  # the last change of the keyboard is under way
-        return languages.get_active_id(), keyboards.get_active_id()
+        return region.languages.get_active_id(), region.keyboards.get_active_id()

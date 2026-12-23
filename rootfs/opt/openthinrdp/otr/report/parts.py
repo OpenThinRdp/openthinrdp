@@ -172,10 +172,8 @@ def language(trust: Trust, code: str, copy: Path, target: Path) -> None:
             events.event(f"language {code}: {'; '.join(notes)}")
 
 
-def certificates(trust: Trust) -> None:
-    """The certificates of the CAs of the manager (config\\ca\\*.crt, signed as the settings) into the trust store; gone
-    from the folder = gone from the device. One that cannot be taken keeps the whole set as it is: never fewer
-    authorities because of a file that did not arrive."""
+def _authorities(trust: Trust) -> tuple[list[tuple[str, Path]], bool]:
+    """The certificates of the folder that can be taken, and whether the set of the device must stay as it is."""
     taken, keep = [], trust.mode is Mode.HOLD
     for found in sorted((trust.share.root / "config/ca").glob("*.crt")):
         if not (copy := trust.fetch(f"config/ca/{found.name}")):
@@ -183,9 +181,15 @@ def certificates(trust: Trust) -> None:
         elif shell.succeeds("openssl", "x509", "-in", copy, "-noout"):
             taken.append((found.name, copy))
     listed = trust.manifest.files if trust.manifest else {}
-    keep = keep or (
-        trust.signed and any(fnmatch.fnmatchcase(n, "config/ca/*.crt") and not trust.share.has(n) for n in listed)
-    )
+    missing = trust.signed and any(fnmatch.fnmatchcase(n, "config/ca/*.crt") and not trust.share.has(n) for n in listed)
+    return taken, keep or missing
+
+
+def certificates(trust: Trust) -> None:
+    """The certificates of the CAs of the manager (config\\ca\\*.crt, signed as the settings) into the trust store; gone
+    from the folder = gone from the device. One that cannot be taken keeps the whole set as it is: never fewer
+    authorities because of a file that did not arrive."""
+    taken, keep = _authorities(trust)
     # the form of the hash is that of the devices already installed
     digest = hashlib.sha256(
         "".join(f"{hashlib.sha256(c.read_bytes()).hexdigest()}  -\n" for _, c in taken).encode()

@@ -6,14 +6,13 @@ import asyncio
 import enum
 import signal
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 
 from .. import client, conf, connect, redirect
 from ..events import event
 from ..freerdp import Client, Desk, Who, arguments, card_environment
 from ..settings import central, values
 from ..tasks import first
-from . import after, tell, watch
+from . import after, shell_seen, tell, watch
 from .after import Attempt, Hand, Memory, Next, Outcome, Step
 from .person import Person, ok
 from .progress import Progress, Stage
@@ -41,18 +40,6 @@ class Kept:
     memory: Memory = field(default_factory=Memory)  # of the last sign-in: after.py counts with it
     reclaimed: set[str] = field(default_factory=set)  # USB devices given back to their driver
     helped: str = ""  # the connection help shown last: a desktop after it is counted
-
-
-def _shell_seen() -> Path:
-    """The machines that tell when the desktop of the user is ready: only there does its silence mean it was not."""
-    return Path.home() / ".openthinrdp-shell-seen"
-
-
-def _seen(machine: str) -> bool:
-    try:
-        return machine in _shell_seen().read_text().splitlines()
-    except OSError:
-        return False
 
 
 class _Tries:
@@ -146,37 +133,19 @@ class _Tries:
 
     async def _not_open(self, judged: Next, run: Attempt, broker: str, settings: conf.Layers) -> Next:
         """No session for the person: said, the next screen's words, and the cause looked for once."""
-        t, user, code = self.desk.texts, self.who.user, run.end.code
+        t, user = self.desk.texts, self.who.user
         retrying = f"{t.show(tell.FAILED.get(judged.problem, tell.FAILED['other'])[0])}, {t.show('P_RETRY')}"
-        error = run.end.words
-        suffix = f" - {error}" if error else ""
         if run.hand is Hand.NO_UDP:
             self.heading = retrying
             event(f"UDP only: the session of {user} runs without UDP, closed")
-        elif run.stage >= Stage.WINDOW and not (code == after.BY_THE_SERVER and run.seconds < after.EARLY):
-            if judged.why.startswith("dropped"):
-                event(
-                    f"session of {user} dropped after {tell.duration(run.seconds)} before the desktop was "
-                    f"ready (code {code}): trying again{suffix}"
-                )
-            elif judged.why:
-                event(
-                    f"session of {user} closed by the server (code {code}) {tell.duration(run.seconds)} "
-                    "after it started, "
-                    "before the desktop was ready: the VM is restarting, signing in again"
-                )
+        elif run.stage >= Stage.WINDOW and not (run.end.code == after.BY_THE_SERVER and run.seconds < after.EARLY):
+            self._say_closed(judged, run)
         else:
             self.heading = retrying
             # the next attempts go to the broker that answered: the alias would pick one at random
             self.answered = (broker, self.server) if judged.problem == "vm" else ("", "")
             if self.waits.machine_since is None:
-                if judged.problem == "vm":
-                    other = f" {self.server}" if self.server != broker else ""
-                    error = f"the broker{other} answered, the virtual machine was not ready{suffix}"
-                event(
-                    f"attempt {self.count} for {user} on {broker} failed after {int(run.seconds)}s "
-                    f"(code {code}, {judged.problem}): {error or 'no error logged'}"
-                )
+                self._say_failed(judged, run, broker)
             if (
                 not self.found
                 and not self.again
@@ -185,6 +154,33 @@ class _Tries:
             ):
                 return await self._check(judged, broker, settings)
         return judged
+
+    def _say_closed(self, judged: Next, run: Attempt) -> None:
+        """A window was there, and it closed before the desktop."""
+        user, code, lasted = self.who.user, run.end.code, tell.duration(run.seconds)
+        suffix = f" - {run.end.words}" if run.end.words else ""
+        if judged.why.startswith("dropped"):
+            event(
+                f"session of {user} dropped after {lasted} before the desktop was ready (code {code}): "
+                f"trying again{suffix}"
+            )
+        elif judged.why:
+            event(
+                f"session of {user} closed by the server (code {code}) {lasted} after it started, "
+                "before the desktop was ready: the VM is restarting, signing in again"
+            )
+
+    def _say_failed(self, judged: Next, run: Attempt, broker: str) -> None:
+        """An attempt that reached no desktop."""
+        error = run.end.words
+        if judged.problem == "vm":
+            other = f" {self.server}" if self.server != broker else ""
+            suffix = f" - {error}" if error else ""
+            error = f"the broker{other} answered, the virtual machine was not ready{suffix}"
+        event(
+            f"attempt {self.count} for {self.who.user} on {broker} failed after {int(run.seconds)}s "
+            f"(code {run.end.code}, {judged.problem}): {error or 'no error logged'}"
+        )
 
     async def _check(self, judged: Next, broker: str, settings: conf.Layers) -> Next:
         t = self.desk.texts
@@ -218,10 +214,9 @@ class _Tries:
         hand = hand or self._ended_by_others(freerdp, settings)
         progress = freerdp.progress
         machine = (run / "kiosk.vm").read_text().strip() if (run / "kiosk.vm").is_file() else ""
-        known = bool(machine) and not settings.get("RDP_GATEWAY") and _seen(machine)
+        known = bool(machine) and not settings.get("RDP_GATEWAY") and shell_seen.seen(machine)
         if machine and not settings.get("RDP_GATEWAY") and progress.stage >= Stage.DESKTOP and not known:
-            with _shell_seen().open("a") as seen:
-                seen.write(f"{machine}\n")
+            shell_seen.remember(machine)
         self._quality(progress)
         return Attempt(
             end,
@@ -316,10 +311,9 @@ class _Tries:
         address = (await connect.addresses(name) or [name])[0]
         (self.desk.run / "kiosk.vm").write_text(f"[{address}]:{port}\n" if ":" in address else f"{address}:{port}\n")
         with self.desk.window():
-            udp_only = settings.get("TRANSPORT") == "udp" and not settings.get("RDP_GATEWAY")
             remembering = asyncio.create_task(self._remember(settings, address))
             try:
-                return await watch.opened(freerdp, self.who, self.desk, self.person, settings, udp_only=udp_only)
+                return await watch.opened(freerdp, self.who, self.desk, self.person, settings)
             finally:
                 await remembering
 
@@ -362,13 +356,12 @@ class _Tries:
 
     async def unavailable(self) -> Result | None:
         """No desktop after the attempts: said. None = try again."""
+        cause = tell.Cause(self.problem, self.found, self.code)
         if self.again:
-            await tell.failed(
-                self.person, self.desk, self.who, self.problem, self.found, self.code, before="E_NOTRESTORED"
-            )
+            await tell.failed(self.person, self.desk, self.who, replace(cause, before="E_NOTRESTORED"))
             return Result.SIGN_IN
         if not self.found or central.setup_kind(conf.Layers()) == "domain":
-            await tell.failed(self.person, self.desk, self.who, self.problem, self.found, self.code)
+            await tell.failed(self.person, self.desk, self.who, cause)
             return Result.SIGN_IN
         self.kept.helped = self.found
         match await tell.help_screen(self.person, self.desk, self.who, self.found, self.code):
@@ -379,6 +372,22 @@ class _Tries:
                 event("connection help: changing the address")
                 return Result.ADDRESS
         return Result.SIGN_IN
+
+
+async def _shown(last: Next, who: Who, desk: Desk, person: Person, memory: Kept) -> Result:
+    """The session is not opened again: what there is to say, and what the kiosk shows next."""
+    match last.do:
+        case Outcome.OVER:
+            return Result.OVER
+        case Outcome.ELSEWHERE:
+            return Result.ELSEWHERE
+        case Outcome.REFUSED:
+            if shown := await tell.refused(person, desk, who, last.problem, last.why):
+                memory.helped = shown
+        case Outcome.STOPPED:
+            text = desk.texts.show("E_TIMEOUT", str(watch.NO_DESKTOP))
+            await person.ask("error", "", text, ok(desk.texts), seconds=60)
+    return Result.SIGN_IN
 
 
 async def session(who: Who, desk: Desk, person: Person, memory: Kept) -> Result:
@@ -404,17 +413,5 @@ async def session(who: Who, desk: Desk, person: Person, memory: Kept) -> Result:
                 if then := await tries.unavailable():
                     return then
                 again, drops = False, 0
-            case Outcome.OVER:
-                return Result.OVER
-            case Outcome.ELSEWHERE:
-                return Result.ELSEWHERE
-            case Outcome.REFUSED:
-                if shown := await tell.refused(person, desk, who, last.problem, last.why):
-                    memory.helped = shown
-                return Result.SIGN_IN
-            case Outcome.STOPPED:
-                text = desk.texts.show("E_TIMEOUT", str(watch.NO_DESKTOP))
-                await person.ask("error", "", text, ok(desk.texts), seconds=60)
-                return Result.SIGN_IN
             case _:
-                return Result.SIGN_IN
+                return await _shown(last, who, desk, person, memory)

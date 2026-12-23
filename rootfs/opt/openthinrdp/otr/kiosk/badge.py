@@ -67,13 +67,16 @@ class Readers:
         plugged = uevents.Changes("input")
         try:
             while True:
-                wait = None if self._take() else 1  # just plugged in: its permissions come a moment after it
-                with contextlib.suppress(TimeoutError):
-                    async with asyncio.timeout(wait):
-                        await plugged.next()
+                await self._next_look(plugged)
         finally:
             for node in list(self.taken):
                 self._leave(node)
+
+    async def _next_look(self, plugged: uevents.Changes) -> None:
+        wait = None if self._take() else 1  # just plugged in: its permissions come a moment after it
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(wait):
+                await plugged.next()
 
     def _take(self) -> bool:
         """False = one could not be taken yet."""

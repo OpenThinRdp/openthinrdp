@@ -11,7 +11,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import vault, conf, events, files, paths, texts
+from .. import conf, events, files, paths, texts, vault
 from . import apply, central, kiosk, pin, schema
 from .check import Check
 from .device import Device
@@ -114,11 +114,8 @@ def notes(check: Check, pending: list[str], outdated: list[str], failed: list[st
     return said
 
 
-def _run(
-    given: dict[str, str], device: Device, say: texts.Texts, settings: conf.Layers, *, heal: bool, only_check: bool
-) -> list[str]:
-    with_pin = device.from_kiosk and not only_check and kiosk.pin_given(given, settings)
-    check = Check(given, settings, schema.load(), device, lenient=heal)
+def _run(check: Check, device: Device, say: texts.Texts, *, only_check: bool) -> list[str]:
+    with_pin = device.from_kiosk and not only_check and kiosk.pin_given(check.given, check.settings)
     pending = kiosk.pending(check, with_pin=with_pin) if device.from_kiosk else []
     outdated = [] if check.errors else check.outdated
     if outdated:
@@ -145,7 +142,8 @@ def save(
         try:
             if given is None:
                 raise Failed("BAD_NODATA")
-            return True, _run(given, device, say, settings, heal=heal, only_check=only_check)
+            check = Check(given, settings, schema.load(), device, lenient=heal)
+            return True, _run(check, device, say, only_check=only_check)
         except schema.Missing as e:
             return False, [str(e)]
         except kiosk.Refused as e:

@@ -1,6 +1,7 @@
-"""One report's work on config\\ of a management folder that is a directory, with its own state: report-drive.py <dir> (the
-folder in <dir>/share, the device in <dir>/lib and <dir>/etc, its events in <dir>/ev). For the tests of updates-tests.sh: the
-signatures are checked by the real code."""
+"""One report's work on config\\ of a management folder that is a directory, with its own state: report-drive.py <dir>
+(the folder in <dir>/share, the device in <dir>/lib and <dir>/etc, its events in <dir>/ev). For the tests of
+updates-tests.sh: the signatures are checked by the real code."""
+
 import sys
 import tempfile
 from pathlib import Path
@@ -13,8 +14,10 @@ from otr.report.trust import Trust
 
 here = Path(sys.argv[1])
 paths.STATE, paths.ETC, paths.CONF, paths.EVENTS = here / "lib", here / "etc", here / "etc/conf", here / "ev"
-device = (f'OTR_LIB="{paths.STATE}"; OTR_ETC="{paths.ETC}"; OTR_CONF="{paths.CONF}"; '
-          f'OTR_PQ_SITE=$OTR_ETC/update-key-mldsa.pem; OTR_EVENTS="{paths.EVENTS}"; ')
+device = (
+    f'OTR_LIB="{paths.STATE}"; OTR_ETC="{paths.ETC}"; OTR_CONF="{paths.CONF}"; '
+    f'OTR_PQ_SITE=$OTR_ETC/update-key-mldsa.pem; OTR_EVENTS="{paths.EVENTS}"; '
+)
 call = shell.call
 shell.call = lambda libraries, code, *args, **options: call(libraries, device + code, *args, **options)
 

@@ -10,10 +10,12 @@ import struct
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import IO
 
 from . import conf, files, paths, shell
 from .events import event
-from .hardware import driver as driver_of, read, usb_above, usb_id
+from .hardware import driver as driver_of
+from .hardware import read, usb_above, usb_id
 
 SYS = Path("/sys")
 DEV = Path("/dev")
@@ -165,21 +167,26 @@ def webcams() -> str:
     return " ".join(f"{d.port} {d.id}" for d in read_usb() if d.camera)
 
 
-def _attach(node: str, interfaces: Sequence[int]) -> str:
-    """ "" = done; else why not. An interface a driver already has answers busy: no failure."""
+def _connect(device: IO[bytes], interfaces: Sequence[int]) -> str:
+    """The kernel asked to give each interface its driver again."""
     size = struct.calcsize("iiP")  # struct usbdevfs_ioctl, the same request on 32 and 64 bit
     request = (3 << 30) | (size << 16) | (0x55 << 8) | 0x12
+    for number in interfaces:
+        try:
+            fcntl.ioctl(device, request, struct.pack("iiP", number, CONNECT, 0))
+        except OSError as e:
+            if e.errno != errno.EBUSY:
+                return f"interface {number}: {errno.errorcode.get(e.errno or 0, str(e.errno))}"
+    return ""
+
+
+def _attach(node: str, interfaces: Sequence[int]) -> str:
+    """ "" = done; else why not. An interface a driver already has answers busy: no failure."""
     try:
         with open(node, "wb") as device:
-            for number in interfaces:
-                try:
-                    fcntl.ioctl(device, request, struct.pack("iiP", number, CONNECT, 0))
-                except OSError as e:
-                    if e.errno != errno.EBUSY:
-                        return f"interface {number}: {errno.errorcode.get(e.errno or 0, str(e.errno))}"
+            return _connect(device, interfaces)
     except OSError as e:
         return f"open: {errno.errorcode.get(e.errno or 0, str(e.errno))}"
-    return ""
 
 
 async def reclaim(devices: Sequence[UsbDevice], done: set[str]) -> bool:

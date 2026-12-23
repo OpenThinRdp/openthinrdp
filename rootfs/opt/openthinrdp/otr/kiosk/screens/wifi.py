@@ -141,22 +141,10 @@ class Wifi:
 
     async def join(self) -> tuple[str, str]:
         """The text and the style of the result."""
-        say, name, typed = self.kiosk.say, self.chosen, self.password.get_text()
+        say, name = self.kiosk.say, self.chosen
         if not name or not self.password.get_sensitive():
             return say.show("WP_CHOOSE"), "result-err"
-        loop = asyncio.get_running_loop()
-
-        def step(line: str) -> None:  # in the thread that waits for otrd
-            if line.startswith("step "):
-                loop.call_soon_threadsafe(
-                    restyle, self.result, say.show(f"WP_STEP_{line[5:].upper()}", name), "result-busy"
-                )
-
-        restyle(self.result, say.show("WP_STEP_STOP", name), "result-busy")
-        answer = await client.request("wifi.connect", on_line=step, name=name, key=typed, pin=self.pin)
-        word, *more = next(
-            (line.split()[1:] for line in reversed(answer.lines) if line.startswith("result ")), ["error"]
-        )
+        word, more = await self._connected(name, self.password.get_text())
         central = "\n" + say.show("WP_CENTRAL") if "central" in more else ""
         address = more[0] if more else "-"
         if word in ("ok", "added"):
@@ -171,6 +159,21 @@ class Wifi:
             self.password.grab_focus()
         key = "PIN_WRONG" if word == "pin" else f"WP_{word.upper()}"
         return say.show(key, " ".join(more) if word == "saveerror" else name), "result-err"
+
+    async def _connected(self, name: str, typed: str) -> tuple[str, list[str]]:
+        """otrd asked to join, its steps shown as they come: the word of the result and what follows it."""
+        say, loop = self.kiosk.say, asyncio.get_running_loop()
+
+        def step(line: str) -> None:  # in the thread that waits for otrd
+            if line.startswith("step "):
+                text = say.show(f"WP_STEP_{line[5:].upper()}", name)
+                loop.call_soon_threadsafe(restyle, self.result, text, "result-busy")
+
+        restyle(self.result, say.show("WP_STEP_STOP", name), "result-busy")
+        answer = await client.request("wifi.connect", on_line=step, name=name, key=typed, pin=self.pin)
+        said = (line.split()[1:] for line in reversed(answer.lines) if line.startswith("result "))
+        word, *more = next(said, ["error"])
+        return word, more
 
     async def drop(self) -> tuple[str, str]:
         say, name = self.kiosk.say, self.chosen

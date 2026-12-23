@@ -63,28 +63,40 @@ def _type(process: subprocess.Popen[bytes], text: str) -> None:
         pass  # it ended, or did not want it
 
 
+def _ready(events: selectors.BaseSelector, end: float, process: subprocess.Popen[bytes], seconds: float) -> set[int]:
+    """What can be read now; TimeoutExpired past END."""
+    ready = {key.fd for key, _ in events.select(max(0.0, end - time.monotonic()))}
+    if not ready:
+        raise subprocess.TimeoutExpired(process.args, seconds)
+    return ready
+
+
+def _chunks(process: subprocess.Popen[bytes], ended: int, seconds: float) -> Iterator[bytes]:
+    """The output of PROCESS as it comes; TimeoutExpired when it runs past SECONDS."""
+    assert process.stdout
+    end, output = time.monotonic() + seconds, process.stdout.fileno()
+    os.set_blocking(output, False)
+    with selectors.DefaultSelector() as events:
+        events.register(output, selectors.EVENT_READ)
+        events.register(ended, selectors.EVENT_READ)
+        over = False
+        while not over:
+            over = ended in _ready(events, end, process, seconds)
+            chunk = _available(output)
+            if chunk == b"" and output in events.get_map():
+                events.unregister(output)
+            yield chunk or b""
+
+
 def lines(process: subprocess.Popen[bytes], seconds: float) -> Iterator[str]:
     """What PROCESS writes until it ends. A program it left behind may hold its output open: that one is not waited
     for."""
-    assert process.stdout
-    end, output, rest = time.monotonic() + seconds, process.stdout.fileno(), b""
-    os.set_blocking(output, False)
+    rest = b""
     ended = os.pidfd_open(process.pid)
     try:
-        with selectors.DefaultSelector() as events:
-            events.register(output, selectors.EVENT_READ)
-            events.register(ended, selectors.EVENT_READ)
-            over = False
-            while not over:
-                ready = {key.fd for key, _ in events.select(max(0.0, end - time.monotonic()))}
-                if not ready:
-                    raise subprocess.TimeoutExpired(process.args, seconds)
-                over = ended in ready
-                chunk = _available(output)
-                if chunk == b"" and output in events.get_map():
-                    events.unregister(output)
-                *full, rest = (rest + (chunk or b"")).split(b"\n")
-                yield from map(_text, full)
+        for chunk in _chunks(process, ended, seconds):
+            *full, rest = (rest + chunk).split(b"\n")
+            yield from map(_text, full)
     finally:
         os.close(ended)
     if rest:

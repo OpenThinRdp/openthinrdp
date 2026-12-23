@@ -59,35 +59,53 @@ def _gaps(table: dict[str, Any], sectors: int, sector: int) -> list[tuple[int, i
     return gaps
 
 
-def beside(table: dict[str, Any], size: int, efi: bool) -> list[Partition]:
-    """In the largest free stretch of a disk with another system, which stays as it is."""
-    label, parts = table.get("label", ""), table.get("partitions", [])
-    types = {str(p.get("type", "")).upper() for p in parts}
-    gpt = label == "gpt"
-    has_esp = ESP in types or "EF" in types
-    # the other system starts the way this PC started now, else its boot menu entry would not work
-    if not parts or (efi and not has_esp and not gpt) or (not efi and gpt and has_esp):
-        raise Refused("INST_OTHER_BOOT")
-    sector = int(table.get("sectorsize", 512))
-    wanted = []
-    if efi and not has_esp:
-        wanted.append(("esp", ESP_SIZE, ESP))
-    if not efi and gpt and BIOS_BOOT not in types:
-        wanted.append(("bios", BIOS_SIZE, BIOS_BOOT))
-    extra = sum(size for _, size, _ in wanted)
-    start, free = max(_gaps(table, size // sector, sector), key=lambda g: g[1], default=(0, 0))
-    if free * sector < extra + ROOT_MIN:
-        raise Refused("INST_NO_SPACE", gib(extra + ROOT_MIN))
-    wanted.append(("root", free * sector - extra, LINUX if gpt else "83"))
-    # an MBR has four places (the extended partition takes one, what is inside it none)
-    if not gpt and (label != "dos" or sum(number(p["node"]) <= 4 for p in parts) + len(wanted) > 4):
-        raise Refused("INST_FOUR")
+def _other_boot(table: dict[str, Any], efi: bool) -> bool:
+    """The other system starts another way than this PC did now: its boot menu entry would not work."""
+    types = {str(p.get("type", "")).upper() for p in table.get("partitions", [])}
+    gpt, has_esp = table.get("label", "") == "gpt", ESP in types or "EF" in types
+    return not types or (efi and not has_esp and not gpt) or (not efi and gpt and has_esp)
+
+
+def _needed(table: dict[str, Any], efi: bool) -> list[tuple[str, int, str]]:
+    """(role, bytes, type) of what the system needs to start, besides its root."""
+    types = {str(p.get("type", "")).upper() for p in table.get("partitions", [])}
+    if efi and ESP not in types and "EF" not in types:
+        return [("esp", ESP_SIZE, ESP)]
+    if not efi and table.get("label") == "gpt" and BIOS_BOOT not in types:
+        return [("bios", BIOS_SIZE, BIOS_BOOT)]
+    return []
+
+
+def _mbr_full(table: dict[str, Any], added: int) -> bool:
+    """An MBR has four places (the extended partition takes one, what is inside it none)."""
+    used = sum(number(p["node"]) <= 4 for p in table.get("partitions", []))
+    return table.get("label") != "dos" or used + added > 4
+
+
+def _laid(wanted: list[tuple[str, int, str]], start: int, sector: int) -> list[Partition]:
+    """One after the other from START."""
     made = []
     for role, bytes_, kind in wanted:
         length = bytes_ // sector
         made.append(Partition(role, f"start={start}, size={length}, type={kind}"))
         start += length
     return made
+
+
+def beside(table: dict[str, Any], size: int, efi: bool) -> list[Partition]:
+    """In the largest free stretch of a disk with another system, which stays as it is."""
+    if not table.get("partitions") or _other_boot(table, efi):
+        raise Refused("INST_OTHER_BOOT")
+    sector, gpt = int(table.get("sectorsize", 512)), table.get("label") == "gpt"
+    wanted = _needed(table, efi)
+    extra = sum(size for _, size, _ in wanted)
+    start, free = max(_gaps(table, size // sector, sector), key=lambda g: g[1], default=(0, 0))
+    if free * sector < extra + ROOT_MIN:
+        raise Refused("INST_NO_SPACE", gib(extra + ROOT_MIN))
+    wanted.append(("root", free * sector - extra, LINUX if gpt else "83"))
+    if not gpt and _mbr_full(table, len(wanted)):
+        raise Refused("INST_FOUR")
+    return _laid(wanted, start, sector)
 
 
 def number(node: str) -> int:

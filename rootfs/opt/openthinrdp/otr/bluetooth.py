@@ -6,7 +6,6 @@ it. Pairing is "just works", nothing shown on either side, so the page says it i
 line in the language of the device. Exit: 0 done, 1 failed, 2 bad use or address, 3 no adapter, 4 not installed, 5 wrong
 PIN, 6 busy, 7 service not started."""
 
-import os
 import pwd
 import re
 import shutil

@@ -9,10 +9,10 @@
 # screen.
 import base64, hashlib, hmac, http.server, os, urllib.parse, socket, socketserver, struct, sys, threading
 
-GUID = b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
-MAXFRAME = 1 << 20      # noVNC sends small messages (keys, pointer, clipboard); anything larger is refused
-MAXREFUSED = 5          # wrong or missing tokens before the bridge ends
-MAXVIEWERS = 4          # open WebSockets at once: more are refused with 503
+GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+MAXFRAME = 1 << 20  # noVNC sends small messages (keys, pointer, clipboard); anything larger is refused
+MAXREFUSED = 5  # wrong or missing tokens before the bridge ends
+MAXVIEWERS = 4  # open WebSockets at once: more are refused with 503
 LPORT = VPORT = WEB = TOKEN = None
 refused = [0]
 refused_lock = threading.Lock()
@@ -20,15 +20,15 @@ viewers = threading.BoundedSemaphore(MAXVIEWERS)
 
 
 def log(msg):
-    print('vncbridge: ' + msg, file=sys.stderr, flush=True)
+    print("vncbridge: " + msg, file=sys.stderr, flush=True)
 
 
 def refuse(handler, why, count=False):
     # a refused request is logged; a wrong token is also counted: a guessing client ends the bridge (remote-screen.sh
     # then ends the screen). A foreign Host or Origin is not counted: any web page open in the administrator's browser
     # could send those and end the screen
-    host, origin = handler.headers.get('Host'), handler.headers.get('Origin')
-    log('refused a request (%s) with Host %r Origin %r' % (why, host, origin))
+    host, origin = handler.headers.get("Host"), handler.headers.get("Origin")
+    log("refused a request (%s) with Host %r Origin %r" % (why, host, origin))
     if not count:
         return handler.send_error(403)
     with refused_lock:
@@ -36,27 +36,41 @@ def refuse(handler, why, count=False):
         last = refused[0] >= MAXREFUSED
     handler.send_error(403)
     if last:
-        log('too many refused requests: stopping')
+        log("too many refused requests: stopping")
         os._exit(3)
 
 
 def unmask(data, mask):
     # one integer XOR over the whole payload: a per-byte Python loop is slow for large frames
     if not data:
-        return b''
-    key = (mask * (len(data) // 4 + 1))[:len(data)]
-    return (int.from_bytes(data, 'big') ^ int.from_bytes(key, 'big')).to_bytes(len(data), 'big')
+        return b""
+    key = (mask * (len(data) // 4 + 1))[: len(data)]
+    return (int.from_bytes(data, "big") ^ int.from_bytes(key, "big")).to_bytes(len(data), "big")
 
 
 def frame(op, data):
     n = len(data)
     if n < 126:
-        head = struct.pack('>BB', 0x80 | op, n)
+        head = struct.pack(">BB", 0x80 | op, n)
     elif n < 65536:
-        head = struct.pack('>BBH', 0x80 | op, 126, n)
+        head = struct.pack(">BBH", 0x80 | op, 126, n)
     else:
-        head = struct.pack('>BBQ', 0x80 | op, 127, n)
+        head = struct.pack(">BBQ", 0x80 | op, 127, n)
     return head + data
+
+
+def hang_up(vnc, reader):
+    # shutdown first: close() alone does not wake the reader thread blocked in recv(), and x11vnc would keep
+    # counting this viewer
+    try:
+        vnc.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+    reader.join(2)
+    try:
+        vnc.close()
+    except OSError:
+        pass
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -76,21 +90,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # machine (127.0.0.1 or localhost, any port), so a rebound DNS name is refused; and an Origin, when a browser
         # sends one, must be the page this bridge served, the same address and port as the Host (another page on the
         # administrator's machine is refused too)
-        host = self.headers.get('Host', '').lower()
-        name, _, port = host.rpartition(':')
-        if (name if port.isdigit() else host) not in ('127.0.0.1', 'localhost'):
+        host = self.headers.get("Host", "").lower()
+        name, _, port = host.rpartition(":")
+        if (name if port.isdigit() else host) not in ("127.0.0.1", "localhost"):
             return False
-        origin = self.headers.get('Origin')
-        return origin is None or origin.lower() == 'http://' + host
+        origin = self.headers.get("Origin")
+        return origin is None or origin.lower() == "http://" + host
 
     def token_ok(self):
         # the token of the session, compared in constant time; without one (an older manager) only the viewer page of
         # this bridge passes: the Origin must be there (host_ok has checked it is the bridge's own)
         if not TOKEN:
             return True
-        q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get('token')
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("token")
         if q is None:
-            return self.headers.get('Origin') is not None
+            return self.headers.get("Origin") is not None
         return hmac.compare_digest(q[0].encode(), TOKEN.encode())
 
     def read_exact(self, n):
@@ -120,80 +134,81 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_HEAD(self):
         if not self.host_ok():
-            return refuse(self, 'host or origin')
+            return refuse(self, "host or origin")
         return super().do_HEAD()
 
     def do_GET(self):
         if not self.host_ok():
-            return refuse(self, 'host or origin')
-        if self.headers.get('Upgrade', '').lower() != 'websocket':
+            return refuse(self, "host or origin")
+        if self.headers.get("Upgrade", "").lower() != "websocket":
             return super().do_GET()
         if not self.token_ok():
-            return refuse(self, 'token', count=True)
+            return refuse(self, "token", count=True)
         if not viewers.acquire(blocking=False):
-            log('too many viewers')
+            log("too many viewers")
             return self.send_error(503)
         try:
             self.websocket()
         finally:
             viewers.release()
 
-    def websocket(self):
-        key = self.headers.get('Sec-WebSocket-Key', '')
+    def upgrade(self):
+        key = self.headers.get("Sec-WebSocket-Key", "")
         accept = base64.b64encode(hashlib.sha1(key.encode() + GUID).digest()).decode()
         self.send_response(101)
-        self.send_header('Upgrade', 'websocket')
-        self.send_header('Connection', 'Upgrade')
-        self.send_header('Sec-WebSocket-Accept', accept)
-        if 'binary' in self.headers.get('Sec-WebSocket-Protocol', ''):
-            self.send_header('Sec-WebSocket-Protocol', 'binary')
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        self.send_header("Sec-WebSocket-Accept", accept)
+        if "binary" in self.headers.get("Sec-WebSocket-Protocol", ""):
+            self.send_header("Sec-WebSocket-Protocol", "binary")
         self.end_headers()
         self.wfile.flush()
         self.close_connection = True
         self.lock = threading.Lock()
+
+    def read_frame(self):
+        # (opcode, payload) of one frame from the browser; None: one refused
+        b0, b1 = self.read_exact(2)
+        op, n = b0 & 0x0F, b1 & 0x7F
+        if n == 126:
+            n = struct.unpack(">H", self.read_exact(2))[0]
+        elif n == 127:
+            n = struct.unpack(">Q", self.read_exact(8))[0]
+        if b0 & 0x70 or not b0 & 0x80:
+            log("refused a frame with reserved bits or fragmented")
+            return None
+        if n > MAXFRAME:
+            log("refused a frame of %d bytes" % n)
+            return None
+        mask = self.read_exact(4) if b1 & 0x80 else b"\0\0\0\0"
+        return op, unmask(self.read_exact(n), mask)
+
+    def browser_to_vnc(self, vnc):
         try:
-            vnc = socket.create_connection(('127.0.0.1', VPORT))
-        except OSError as e:
-            log('cannot reach x11vnc on port %d: %s' % (VPORT, e))
-            return
-        reader = threading.Thread(target=self.vnc_to_browser, args=(vnc,), daemon=True)
-        reader.start()
-        try:
-            while True:
-                b0, b1 = self.read_exact(2)
-                op, n = b0 & 0x0F, b1 & 0x7F
-                if n == 126:
-                    n = struct.unpack('>H', self.read_exact(2))[0]
-                elif n == 127:
-                    n = struct.unpack('>Q', self.read_exact(8))[0]
-                if b0 & 0x70 or not b0 & 0x80:
-                    log('refused a frame with reserved bits or fragmented')
+            while got := self.read_frame():
+                op, data = got
+                if op == 8:  # close
                     break
-                if n > MAXFRAME:
-                    log('refused a frame of %d bytes' % n)
-                    break
-                mask = self.read_exact(4) if b1 & 0x80 else b'\0\0\0\0'
-                data = unmask(self.read_exact(n), mask)
-                if op == 8:      # close
-                    break
-                if op == 9:      # ping
+                if op == 9:  # ping
                     self.send(10, data)
                 elif op in (0, 1, 2):
                     vnc.sendall(data)
         except (EOFError, OSError, ValueError):
             pass
+
+    def websocket(self):
+        self.upgrade()
+        try:
+            vnc = socket.create_connection(("127.0.0.1", VPORT))
+        except OSError as e:
+            log("cannot reach x11vnc on port %d: %s" % (VPORT, e))
+            return
+        reader = threading.Thread(target=self.vnc_to_browser, args=(vnc,), daemon=True)
+        reader.start()
+        try:
+            self.browser_to_vnc(vnc)
         finally:
-            # shutdown first: close() alone does not wake the reader thread blocked in recv(), and x11vnc would keep
-            # counting this viewer
-            try:
-                vnc.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-            reader.join(2)
-            try:
-                vnc.close()
-            except OSError:
-                pass
+            hang_up(vnc, reader)
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -211,10 +226,10 @@ def main(argv):
             with open(argv[4]) as f:
                 TOKEN = f.read().strip()
     except (ValueError, OSError):
-        print('usage: vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR [TOKEN_FILE]', file=sys.stderr)
+        print("usage: vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR [TOKEN_FILE]", file=sys.stderr)
         return 2
-    Server(('127.0.0.1', LPORT), Handler).serve_forever()
+    Server(("127.0.0.1", LPORT), Handler).serve_forever()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main(sys.argv))

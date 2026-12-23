@@ -77,27 +77,30 @@ def _browsers() -> Choices:
     return dict(zip(said[::2], said[1::2]))
 
 
+def _scales(kiosk: "Kiosk") -> Choices:
+    widest = max((m.width for m in kiosk.connected), default=0)
+    auto = kiosk.say.show("SCALE_AUTO", "200" if widest >= WIDE else "100")
+    return {"auto": auto} | {scale: f"{scale}%" for scale in SCALES}
+
+
+# the settings whose choices come from the device or the program, not from a list of words
+MADE: dict[str, Callable[["Kiosk"], Choices]] = {
+    "DISPLAY_SCALE": _scales,
+    "DISPLAY_PRIMARY": lambda kiosk: screens(kiosk, "DISPLAY_PRIMARY"),
+    "DISPLAY_ORDER": lambda kiosk: screens(kiosk, "DISPLAY_ORDER"),
+    "DISPLAY_RESOLUTION": _resolutions,
+    "LANGUAGE": lambda _: {code: texts.name_of(code) for code in texts.languages()},
+    "KEYBOARD": lambda _: keyboard.NAMES,
+    "BROWSER": lambda _: _browsers(),
+    "CLOCK": lambda _: {value: value for value in ("24", "12")},
+}
+
+
 def choices(kiosk: "Kiosk", setting: Setting) -> Choices | None:
     """None = the setting is typed freely."""
     key, say = setting.key, kiosk.say
-    match key:
-        case "DISPLAY_SCALE":
-            auto = say.show(
-                "SCALE_AUTO", "200" if max((m.width for m in kiosk.connected), default=0) >= WIDE else "100"
-            )
-            return {"auto": auto} | {scale: f"{scale}%" for scale in SCALES}
-        case "DISPLAY_PRIMARY" | "DISPLAY_ORDER":
-            return screens(kiosk, key)
-        case "DISPLAY_RESOLUTION":
-            return _resolutions(kiosk)
-        case "LANGUAGE":
-            return {code: texts.name_of(code) for code in texts.languages()}
-        case "KEYBOARD":
-            return keyboard.NAMES
-        case "BROWSER":
-            return _browsers()
-        case "CLOCK":
-            return {value: value for value in ("24", "12")}
+    if made := MADE.get(key):
+        return made(kiosk)
     listed = FIXED.get(key) or (
         ONOFF if "off" in setting.args and any(a.startswith("on=") for a in setting.args) else ""
     )

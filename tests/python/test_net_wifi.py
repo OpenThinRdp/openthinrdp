@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from otr.net import eap, wifi
+from otr.net import eap, wifi, wifi_adapter, wifi_page
 from otr.net.render import hexed
 
 SCAN = """BSS 00:11:22:33:44:55(on wlan0)
@@ -44,10 +44,12 @@ class Scan(unittest.TestCase):
         for said, name in ((r"Caff\xc3\xa8 2", "Caff\u00e8 2"), (r"a\x5cb", "a\\b"), (r"x\x09y", r"x\x09y")):
             with self.subTest(said):
                 text = f"BSS 00:11:22:33:44:55(on wlan0)\n\tsignal: -50.00 dBm\n\tSSID: {said}\n"
-                self.assertEqual(wifi.parse_scan(text), [(-50, "open", name)])
+                self.assertEqual(wifi_adapter.parse_scan(text), [(-50, "open", name)])
 
     def test_strongest_first_one_line_per_name(self) -> None:
-        self.assertEqual(wifi.parse_scan(SCAN), [(-52, "psk", "Office"), (-60, "eap", "Corp"), (-80, "wep", "Old")])
+        self.assertEqual(
+            wifi_adapter.parse_scan(SCAN), [(-52, "psk", "Office"), (-60, "eap", "Corp"), (-80, "wep", "Old")]
+        )
 
 
 class Configuration(unittest.TestCase):
@@ -97,11 +99,11 @@ class Own(unittest.TestCase):
     def test_a_search_that_fails_five_times_says_so(self) -> None:
         busy = subprocess.CompletedProcess([], 240, "", "busy")
         with (
-            mock.patch.object(wifi, "run", return_value=busy),
-            mock.patch.object(wifi.time, "sleep"),
-            mock.patch.object(wifi.events, "event") as said,
+            mock.patch.object(wifi_adapter, "run", return_value=busy),
+            mock.patch.object(wifi_adapter.time, "sleep"),
+            mock.patch.object(wifi_adapter.events, "event") as said,
         ):
-            self.assertEqual(wifi.scan("wlan0"), 3)
+            self.assertEqual(wifi_adapter.scan("wlan0"), 3)
         self.assertIn("failed 5 times: busy", said.call_args[0][0])
 
 
@@ -118,27 +120,27 @@ class Join(unittest.TestCase):
             return self.refused
 
         for patch in (
-            mock.patch.object(wifi.conf, "Layers", return_value=layers),
-            mock.patch.object(wifi, "_save", save),
-            mock.patch.object(wifi, "radio", lambda nic, on: self.done.append("on" if on else "off")),
-            mock.patch.object(wifi, "run"),
-            mock.patch.object(wifi, "try_key", lambda *a: self.tried),
-            mock.patch.object(wifi, "routable", return_value="192.0.2.9/24"),
-            mock.patch.object(wifi, "_prefer", return_value=""),
-            mock.patch.object(wifi, "add", lambda s, k: self.done.append(f"add {s}")),
-            mock.patch.object(wifi, "update"),
-            mock.patch.object(wifi, "known", return_value=[]),
-            mock.patch.object(wifi, "_central_other", return_value=False),
-            mock.patch.object(wifi.events, "event"),
-            mock.patch.object(wifi, "_step"),
+            mock.patch.object(wifi_page.conf, "Layers", return_value=layers),
+            mock.patch.object(wifi_page, "_save", save),
+            mock.patch.object(wifi_page, "radio", lambda nic, on: self.done.append("on" if on else "off")),
+            mock.patch.object(wifi_page, "run"),
+            mock.patch.object(wifi_page, "try_key", lambda *a: self.tried),
+            mock.patch.object(wifi_page, "routable", return_value="192.0.2.9/24"),
+            mock.patch.object(wifi_page, "prefer", return_value=""),
+            mock.patch.object(wifi_page, "add", lambda s, k: self.done.append(f"add {s}")),
+            mock.patch.object(wifi_page, "update"),
+            mock.patch.object(wifi_page, "known", return_value=[]),
+            mock.patch.object(wifi_page, "_central_other", return_value=False),
+            mock.patch.object(wifi_page.events, "event"),
+            mock.patch.object(wifi_page, "_step"),
         ):
             patch.start()
             self.addCleanup(patch.stop)
 
     def join(self, ssid: str, psk: str = "password1") -> str:
         try:
-            return wifi.join("wlan0", ssid, psk, "", Device())
-        except wifi.Ended as result:
+            return wifi_page.join("wlan0", ssid, psk, "", Device())
+        except wifi_page.Ended as result:
             return str(result)
 
     def test_a_wrong_password_brings_the_wifi_of_before_back(self) -> None:

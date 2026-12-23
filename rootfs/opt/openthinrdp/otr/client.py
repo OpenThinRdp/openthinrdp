@@ -4,6 +4,7 @@ import asyncio
 import socket
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import IO
 
 from .daemon import wire
 from .events import event
@@ -23,6 +24,22 @@ class Answer:
         return "\n".join(self.lines)
 
 
+def _read(stream: IO[bytes], operation: str, answer: Answer, on_line: Callable[[str], None] | None) -> None:
+    """The messages of otrd into ANSWER, up to "done"."""
+    while (message := wire.read(stream)) is not None:
+        match message:
+            case {"line": str(line)}:
+                answer.lines.append(line)
+                if on_line:
+                    on_line(line)
+            case {"done": int(code)}:
+                answer.code = code
+                return
+            case {"refused": why}:
+                raise Refused(f"{operation}: {why}")
+    raise Refused(f"{operation}: no answer")
+
+
 def ask(operation: str, *, on_line: Callable[[str], None] | None = None, **fields: object) -> Answer:
     """Waits for the end: every operation has its own limit, kept by otrd. ON_LINE has each line as it comes."""
     answer = Answer()
@@ -31,20 +48,10 @@ def ask(operation: str, *, on_line: Callable[[str], None] | None = None, **field
             connection.connect(str(wire.SOCKET))
             with connection.makefile("rwb") as stream:
                 wire.write(stream, **{"do": operation, "with": fields})
-                while (message := wire.read(stream)) is not None:
-                    match message:
-                        case {"line": str(line)}:
-                            answer.lines.append(line)
-                            if on_line:
-                                on_line(line)
-                        case {"done": int(code)}:
-                            answer.code = code
-                            return answer
-                        case {"refused": why}:
-                            raise Refused(f"{operation}: {why}")
+                _read(stream, operation, answer, on_line)
     except (OSError, wire.Bad) as e:
         raise Refused(f"{operation}: {e}") from e
-    raise Refused(f"{operation}: no answer")
+    return answer
 
 
 async def request(operation: str, **fields: object) -> Answer:

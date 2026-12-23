@@ -188,6 +188,26 @@ async def _was_open(attempt: Attempt, memory: Memory, now: float, still_there: C
     return Next(Outcome.OVER if on_purpose(end) else Outcome.DROPPED, reason(end))
 
 
+def _restarting(attempt: Attempt, memory: Memory) -> bool:
+    """Closed by the server before the desktop was ready, after it had one before: the VM is restarting."""
+    return (
+        attempt.end.code == BY_THE_SERVER
+        and attempt.stage == Stage.WINDOW
+        and attempt.knows_desktop
+        and EARLY <= attempt.seconds < STARTING
+        and memory.early_ends < EARLY_ENDS
+    )
+
+
+def _not_opened(attempt: Attempt, memory: Memory) -> Next:
+    what, why = problem(attempt), reason(attempt.end)
+    failed = Next(Step.RETRY, why, problem=what, pause=5)
+    if what == "vm":
+        return _wait_or(memory, failed, why)
+    memory.refusals = 0
+    return Next(Step.WAIT, problem="vm") if memory.waiting else failed
+
+
 async def judge(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[], Awaitable[bool]]) -> Next:
     """STILL_THERE asks the machine of the session if it takes connections: only when the answer matters, it takes
     seconds."""
@@ -202,22 +222,10 @@ async def judge(attempt: Attempt, memory: Memory, now: float, still_there: Calla
         return Next(Outcome.ELSEWHERE, "taken over by another device")
     if attempt.stage >= Stage.DESKTOP:
         memory.waiting, memory.refusals = False, 0
-    by_server = end.code == BY_THE_SERVER
-    if (
-        by_server
-        and attempt.stage == Stage.WINDOW
-        and attempt.knows_desktop
-        and EARLY <= attempt.seconds < STARTING
-        and memory.early_ends < EARLY_ENDS
-    ):
+    if _restarting(attempt, memory):
         memory.early_ends += 1
         memory.waiting = True
         return Next(Step.WAIT, "closed by the server before the desktop was ready: the VM is restarting", problem="vm")
-    if _opened(attempt) and not (by_server and attempt.seconds < EARLY):
+    if _opened(attempt) and not (end.code == BY_THE_SERVER and attempt.seconds < EARLY):
         return await _was_open(attempt, memory, now, still_there)
-    what = problem(attempt)
-    failed = Next(Step.RETRY, reason(end), problem=what, pause=5)
-    if what == "vm":
-        return _wait_or(memory, failed, reason(end))
-    memory.refusals = 0
-    return Next(Step.WAIT, problem="vm") if memory.waiting else failed
+    return _not_opened(attempt, memory)

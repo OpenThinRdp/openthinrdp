@@ -4,8 +4,9 @@ from dataclasses import dataclass
 
 from .. import conf, texts
 from . import central, pin, rules
+from .checked import Problem
 from .device import Device
-from .kinds import KINDS, Problem, pattern
+from .kinds import KINDS, pattern
 from .schema import Schema
 
 
