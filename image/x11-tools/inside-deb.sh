@@ -30,7 +30,8 @@ tar -xf $SRC && cd x11-xserver-utils*/
 done
 P=/b/d/debian/openthinrdp-x11-tools # where Debian's tools look for the files of a package
 for t in xrandr xset xhost; do
-  (cd $t && ./configure -q --prefix=/usr >/dev/null && make -s -j"$(nproc)" >/dev/null && install -D -s -m755 $t $P/usr/bin/$t)
+  (cd $t && ./configure -q --prefix=/usr >/dev/null && make -s -j"$(nproc)" >/dev/null &&
+    install -D -s -m755 $t $P/usr/bin/$t)
 done
 install -D -m644 debian/copyright $P/usr/share/doc/openthinrdp-x11-tools/copyright
 # the libraries the three programs use, as Debian's tools find them

@@ -32,7 +32,8 @@ wl_build() {
     else cp "$wl" "$t/" || why="the module could not be copied"; fi
   else why="the kernel headers or broadcom-sta-dkms could not be installed"; fi
   # what the build added goes away again (its module too, from where DKMS put it); the copy takes its place
-  # (apt_purge_only: nothing else goes with them; when apt would take another package the added ones stay, and it is said)
+  # (apt_purge_only: nothing else goes with them; when apt would take another package the added ones stay, and it
+  # is said)
   # shellcheck disable=SC2046  # one package name per word
   gone=$(apt_purge_only "" $(comm -13 <(echo "$before") <(dpkg-query -W -f '${Package}\n' | sort))) || {
     echo "the packages the build added stayed: $gone" >&2
@@ -66,7 +67,10 @@ case "${1:-}" in
       [ -n "$why" ] || { wl_build "$k" >"$WL_LOG" 2>&1 || why=$(tail -n 1 "$WL_LOG"); }
       if [ -z "$why" ]; then
         ev "Wi-Fi: Broadcom's driver (wl) built for the kernel $k, which came with Debian's updates"
-      else ev "Wi-Fi: Broadcom's driver (wl) not built for the kernel $k: $why; tried again after the next Debian updates"; fi
+      else
+        after="tried again after the next Debian updates"
+        ev "Wi-Fi: Broadcom's driver (wl) not built for the kernel $k: $why; $after"
+      fi
     done
     ;;
   [0-9]*)

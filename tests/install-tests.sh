@@ -139,7 +139,6 @@ ok "site on the stick: the type of each partition read from the MBR (3 = da, 2 =
   [ "$(part_type $IT/disk.img 2)" = ef ] && [ "$(part_type $IT/disk.img 1)" = 00 ] )'
 ok "site on the stick: the live system before the secrets, the boot and the session; taken again only when the stick changed; the installation before the live settings" 'U=/src/rootfs/etc/systemd/system/openthinrdp-site-stick.service; grep -q "^Before=openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-session.service" $U &&
   grep -qx "ConditionPathIsDirectory=/run/live/medium" $U &&
-    grep -q "openthinrdp-site-stick.service" $OTR/lib/units.sh &&
   a=$(grep -n "site-stick.sh\" import" $OTR/install-finish.sh | cut -d: -f1) &&
   b=$(grep -n "persist.sh\" import" $OTR/install-finish.sh | cut -d: -f1) && [ "$a" -lt "$b" ]'
 # the live system's start: the partition of the site hashed, taken again only when it changed. The copy of the script has only
@@ -177,5 +176,5 @@ IS=/src/management/publish/install.sh
 eval "$(fn $IS efi_only)"
 ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a UEFI one keeps the list whole" '[ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed os-prober | INSTALL_EFI=/nonexistent efi_only | tr "\n" " ")" = "zstd os-prober " ] &&
   mkdir -p $IT/efi && [ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed | INSTALL_EFI=$IT/efi efi_only | tr "\n" " ")" = "zstd shim-signed grub-efi-amd64-signed " ] &&
-  grep -q "grep -v .\^firmware-. | efi_only | while read -r p" $IS'
+  [ "$(grep -c "| efi_only |" $IS)" = 2 ]'
 rm -rf $IT

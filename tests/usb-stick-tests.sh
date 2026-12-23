@@ -39,7 +39,6 @@ EOS2
   head -c 1048576 /dev/urandom >$S/body
   head -c 512 /dev/urandom >$S/mbr
   : >$OTR_EVENTS
-  : >$OTR_EVENTS
   cat $S/body $S/mbr | $OTR/usb-stick.sh write /tmp/stk/sdb 1048576 >$S/w.out 2>&1
   echo $? >$S/w.rc
   $OTR/usb-stick.sh sum /tmp/stk/sdb $((1048576 + 512)) >$S/sum

@@ -32,7 +32,8 @@ ENGINE=$(command -v docker || command -v podman) || {
 }
 rm -rf "$OUT"
 mkdir -p "$OUT"
-"$ENGINE" run --rm --ulimit nofile=1024:524288 "${PLAT[@]}" ${MIRROR:+-e MIRROR="$MIRROR"} -v "$HERE/inside-deb.sh":/inside-deb.sh:ro -v "$OUT":/out \
+"$ENGINE" run --rm --ulimit nofile=1024:524288 "${PLAT[@]}" ${MIRROR:+-e MIRROR="$MIRROR"} \
+  -v "$HERE/inside-deb.sh":/inside-deb.sh:ro -v "$OUT":/out \
   "$IMG" bash /inside-deb.sh || {
     rm -rf "$OUT"; exit 1
   }

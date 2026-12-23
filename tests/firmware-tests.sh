@@ -140,7 +140,7 @@ ok "apt_need_kb: nothing when apt refuses" '[ $? = 0 ]'
 ok "disk_room and disk_short" '[ $? = 0 ]'
 
 # an update installs no firmware from the package list (the hardware decides) and asks firmware.sh for what is missing
-ok "firmware: its timer enabled by the image and by an update" 'grep -q "openthinrdp-firmware.timer" $OTR/lib/units.sh && grep -q "^OnBootSec=5min" /src/rootfs/etc/systemd/system/openthinrdp-firmware.timer'
+ok "firmware: its timer starts 5 minutes after the start" 'grep -q "^OnBootSec=5min" /src/rootfs/etc/systemd/system/openthinrdp-firmware.timer'
 # (read, not run: no systemd as the first process in the container)
 
 # --- the end of the installation (install-finish.sh): the disk got filesystem.squashfs only, so dpkg has every

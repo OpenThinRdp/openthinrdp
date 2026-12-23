@@ -6,9 +6,9 @@
 #   list             the USB disks this device may write, one per line: DEVICE<tab>BYTES<tab>MODEL. Never a disk with
 #                    something mounted outside /media (the one this device starts from, its settings), nor a disk passed
 #                    whole to Windows (then it is no disk here)
-#   write DEV BYTES  DEV made empty for Linux (what of it is mounted unmounted, its first MiB zeroed), then BYTES bytes of
-#                    the standard input from its second sector on, then 512 more as its first sector, last: until then
-#                    it has no table and nothing of a stick half written is mounted. OK at the end
+#   write DEV BYTES  DEV made empty for Linux (what of it is mounted unmounted, its first MiB zeroed), then BYTES
+#                    bytes of the standard input from its second sector on, then 512 more as its first sector, last:
+#                    until then it has no table and nothing of a stick half written is mounted. OK at the end
 #   sum DEV BYTES    the SHA-256 of its first BYTES bytes as the stick holds them (not the cache)
 . /opt/openthinrdp/lib/common.sh
 . /opt/openthinrdp/lib/usb.sh

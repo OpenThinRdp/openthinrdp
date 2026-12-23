@@ -23,7 +23,8 @@ cp /tpm2-openssl-endorsement-parent.patch debian/patches/otr-endorsement-parent.
 echo otr-endorsement-parent.patch >>debian/patches/series
 QUILT_PATCHES=debian/patches quilt push -a -q >/dev/null
 V=$(dpkg-parsechangelog -S Version)+otr1
-DEBEMAIL=noreply@openthinrdp.invalid DEBFULLNAME=OpenThinRDP dch -v "$V" "A TSS2 key may have the endorsement hierarchy as its parent (OpenThinRDP)." >/dev/null 2>&1
+DEBEMAIL=noreply@openthinrdp.invalid DEBFULLNAME=OpenThinRDP \
+  dch -v "$V" "A TSS2 key may have the endorsement hierarchy as its parent (OpenThinRDP)." >/dev/null 2>&1
 DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -uc -us >/t/build.log 2>&1 || {
   tail -40 /t/build.log; exit 1
 }

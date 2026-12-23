@@ -260,9 +260,21 @@ WPAREAL=$(command -v wpa_passphrase)
 mkdir -p /tmp/wpastub
 printf '#!/bin/bash\ntouch /tmp/wpastub/called\n' >/tmp/wpastub/wpa_passphrase
 chmod 755 /tmp/wpastub/wpa_passphrase
+# names and passphrases with accents, spaces, quotes, and the longest of both
 PSKCASES=("Corp|password123" "$(printf 'Caf\xc3\xa9 Bar')|$(printf 'p\xc3\xa4\xc3\x9f\xc3\xb6rd-12345')" "a b|it's a \"pass\" \$x\\ 1" "N|$(printf 'x%.0s' $(seq 1 63))" "$(printf 's%.0s' $(seq 1 32))|12345678")
+psk_as_wpa_passphrase() {
+  local c ssid pass key
+  for c in "${PSKCASES[@]}"; do
+    ssid=${c%%|*} pass=${c#*|}
+    printf 'WIFI_SECURITY=psk\nWIFI_SSID=%s\nWIFI_PSK=%s\n' "$ssid" "$pass" >"$T"
+    LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" >/dev/null 2>&1
+    key=$(LC_ALL=C.UTF-8 $WPAREAL "$ssid" "$pass" | sed -n "s/^[[:space:]]*psk=//p")
+    grep -qx "	psk=$key" $W || return 1
+  done
+}
+ok "Wi-Fi key from a passphrase: the same as wpa_passphrase gives, for any name and passphrase" psk_as_wpa_passphrase
 rm -f /tmp/wpastub/called
-printf 'WIFI_SECURITY=psk\nWIFI_PSK=p\xc3\xa4ssword-123\n' >"$T"
+printf 'WIFI_SECURITY=psk\nWIFI_SSID=Corp\nWIFI_PSK=p\xc3\xa4ssword-123\n' >"$T"
 PATH=/tmp/wpastub:$PATH LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "Wi-Fi passphrase saved: its key is the one wpa_passphrase gives, and wpa_passphrase is never called" '[ ! -e /tmp/wpastub/called ] &&
   grep -qx "	psk=$(LC_ALL=C.UTF-8 $WPAREAL Corp "$(printf "p\xc3\xa4ssword-123")" | sed -n "s/^[[:space:]]*psk=//p")" $W'

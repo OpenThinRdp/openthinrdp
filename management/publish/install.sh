@@ -25,8 +25,9 @@ BRIDGE=0.4.4
 FROM=$(cat $OTR/VERSION 2>/dev/null)
 # (the Debian rule, as ver_le in lib/common.sh, which is not sourced yet here)
 if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
+  old="this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later"
   if [ ! -s /var/lib/openthinrdp/central-common.conf ] && [ -d rootfs/opt/openthinrdp/otr/updates ]; then
-    log "this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: installing $BRIDGE first"
+    log "$old: installing $BRIDGE first"
     # The updater that runs this counts the attempts (3 per version, then it stops for good), writes its count before it
     # starts this, and on success writes THIS release as the version installed. Neither is true here: the release is
     # not installed, and a step is not an attempt to be counted. So the count is cleared in both cases, and the end is
@@ -50,12 +51,14 @@ sys.exit(main(sys.argv[2]))' "$PWD/rootfs/opt/openthinrdp" "$BRIDGE"; then
       rm -f /var/lib/openthinrdp/update/attempts-*
       echo $((n + 1)) >"$BF"
       log "ERROR: $BRIDGE could not be installed, tried again at the next check"
-      [ $((n + 1)) != 3 ] ||
-        echo "$(date '+%Y-%m-%d %H:%M:%S') software update $BRIDGE (the step before a newer release) failed 3 times: from now on one try a day" >>/var/log/openthinrdp/events.log
+      [ $((n + 1)) != 3 ] || {
+        gave_up="software update $BRIDGE (the step before a newer release) failed 3 times: from now on one try a day"
+        echo "$(date '+%Y-%m-%d %H:%M:%S') $gave_up" >>/var/log/openthinrdp/events.log
+      }
     fi
     exit 1
   fi
-  log "ERROR: this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later: install $BRIDGE first (UPDATE_TO=$BRIDGE), then this one"
+  log "ERROR: $old: install $BRIDGE first (UPDATE_TO=$BRIDGE), then this one"
   exit 1
 fi
 for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh; do
@@ -91,7 +94,13 @@ prog 15
 # Never the Secure Boot chain on a PC started with a legacy BIOS: its installation removed it (grub-pc boots it,
 # otr/install), and every update installed it again (0.4.3). Only when they fit on the disk with room to
 # spare (lib/apt.sh); otherwise at the next update. INSTALL_EFI: another /sys/firmware/efi, for the tests.
-efi_only() { if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then cat; else grep -vxE 'shim-signed|grub-efi-amd64-signed'; fi; }
+efi_only() {
+  if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then
+    cat
+  else
+    grep -vxE 'shim-signed|grub-efi-amd64-signed'
+  fi
+}
 # 0.5.0: the network moves from ifupdown and dhcpcd to networkd and resolved at the next start (otr/net/migrate.py). Not
 # installed here on a device still on the old network: the setup of systemd-resolved takes resolv.conf over at once. The
 # old programs stay, to go back to them
@@ -266,7 +275,8 @@ if [ -f project-branding/splash-card.png ]; then
     must install -m644 project-branding/splash-card.png $OTR/branding/splash-card.png
   else rm -f $OTR/branding/splash-card.png; fi
 fi
-"$OTR/run" settings.pin migrate # a PIN hash a device of before 0.5.0 still has in its settings file goes to its file of root
+# a PIN hash a device of before 0.5.0 still has in its settings file goes to its file of root
+"$OTR/run" settings.pin migrate
 # the version last of the files: it says the package is installed, so it is never there before the files are (on the
 # disk, not only in memory)
 sync
@@ -290,7 +300,8 @@ systemctl reload-or-restart openthinrdp-firewall.service >/dev/null 2>&1 ||
 systemctl start openthinrdp-otrd.socket >/dev/null 2>&1 &&
   systemctl try-restart openthinrdp-otrd.service >/dev/null 2>&1 ||
   log "WARNING: the service of the kiosk (otrd) could not be started"
-systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1 ||
+systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer \
+  openthinrdp-keep-log.service >/dev/null 2>&1 ||
   log "WARNING: the reporting timers, the schedule timer or the log keeper could not be started"
 udevadm control --reload
 udevadm trigger --subsystem-match=input --action=change

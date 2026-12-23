@@ -17,7 +17,8 @@
 R=${IMP_ROOT:-}
 MAGIC=OPENTHINRDP-SITE
 # the names taken, and nothing else: no path out of /etc/openthinrdp, no link, no device
-NAMES="^($MAGIC|site\\.conf|smb\\.cred|update-key\\.asc|update-key-mldsa\\.pem|authorized_keys|ca/|ca/[A-Za-z0-9._-]{1,80}\\.crt)\$"
+NAMES="^($MAGIC|site\\.conf|smb\\.cred|update-key\\.asc|update-key-mldsa\\.pem|authorized_keys"
+NAMES+="|ca/|ca/[A-Za-z0-9._-]{1,80}\\.crt)\$"
 
 # part_type DISK N: the type of partition N (1-4) in the MBR of DISK, two hex digits
 part_type() { od -An -tx1 -j $((446 + 16 * ($2 - 1) + 4)) -N1 "$1" 2>/dev/null | tr -d ' \n'; }

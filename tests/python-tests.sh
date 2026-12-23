@@ -18,4 +18,4 @@ ok "Python package: its unit tests ($(grep -oE '^Ran [0-9]+ tests' <<<"$PYT"))" 
 LIM=$(PYTHONDONTWRITEBYTECODE=1 python3 /src/tests/python/limits.py /src 2>&1)
 LIMR=$?
 [ $LIMR = 0 ] || printf '%s\n' "$LIM"
-ok "Python: no function, file or line over the limits of its style (tests/python/limits.py)" '[ $LIMR = 0 ]'
+ok "no Python function, file or line and no shell line over the limits of their style (tests/python/limits.py)" '[ $LIMR = 0 ]'

@@ -2,19 +2,22 @@
 # Make and sign a security notice (NOTICE.txt), for the release tagged "notice" on GitHub. The devices read it every 3
 # hours (otr/updates/notice.py); a device below the version named in -f shows the text above its sign-in screen, with a
 # button to update now. The notice changes without a release: signed here, where the release keys are, then uploaded.
-#   make-notice.sh -i <id> -f <fixed in version> -t "<text in English>" [-l <lang>=<text>]... [-u <https url>] -k <gpg key id> -q <ML-DSA key PEM> [-o <folder>]
+#   make-notice.sh -i <id> -f <fixed in version> -t "<text in English>" [-l <lang>=<text>]... [-u <https url>]
+#                  -k <gpg key id> -q <ML-DSA key PEM> [-o <folder>]
 #     -i  an id of the notice (letters, digits, . _ -, at most 40): a notice closed on a screen stays closed by its id
 #     -f  the version that fixes the problem: devices below it are affected
 #     -t  the text in English (required, one line, at most 400 characters); -l adds one in another language (it, de,
 #         fr, es, nl, zh), the devices of a language without one show the English
 #     -u  a link with more (https only), shown under the text
 #     -k  the OpenPGP key that signs: the project key (as for make-update.sh -k)
-#     -q  its ML-DSA-65 private key (as make-update.sh -q): NOTICE.txt.mldsa, with the public key of the project it must match
+#     -q  its ML-DSA-65 private key (as make-update.sh -q): NOTICE.txt.mldsa, with the public key of the project it
+#         must match
 #     -o  where the files go (default out/notice)
 # Then, once the files are there (the tag exists after the first one: gh release create notice --prerelease --title
 # "Security notice" --notes "Signed notice read by the devices. Do not remove."):
 #   gh release upload notice <folder>/NOTICE.txt <folder>/NOTICE.txt.sig <folder>/NOTICE.txt.mldsa --clobber
-# To withdraw it: gh release delete-asset notice NOTICE.txt (and the .sig and .mldsa): the devices drop it at their next check.
+# To withdraw it: gh release delete-asset notice NOTICE.txt (and the .sig and .mldsa): the devices drop it at their
+# next check.
 set -euo pipefail
 # characters are counted as the devices count them (UTF-8)
 export LC_ALL=C.UTF-8
@@ -29,7 +32,17 @@ PQK=""
 OUT="$ROOT/out/notice"
 LT=()
 while getopts "i:f:t:l:u:k:q:o:" o; do
-  case $o in i) ID=$OPTARG ;; f) FIX=$OPTARG ;; t) TXT=$OPTARG ;; l) LT+=("$OPTARG") ;; u) URL=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; o) OUT=$OPTARG ;; *) exit 2 ;; esac
+  case $o in
+    i) ID=$OPTARG ;;
+    f) FIX=$OPTARG ;;
+    t) TXT=$OPTARG ;;
+    l) LT+=("$OPTARG") ;;
+    u) URL=$OPTARG ;;
+    k) KEY=$OPTARG ;;
+    q) PQK=$OPTARG ;;
+    o) OUT=$OPTARG ;;
+    *) exit 2 ;;
+  esac
 done
 [[ $ID =~ ^[A-Za-z0-9._-]{1,40}$ ]] || {
   echo "-i: an id of letters, digits, . _ - (at most 40)"; exit 2
@@ -71,4 +84,5 @@ gpg --batch --verify "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
 PQP=()
 [ -f "$PQPUB" ] && PQP=("$PQPUB")
 "$HERE/sign-mldsa.sh" "$PQK" "$OUT/NOTICE.txt" "${PQP[@]}"
-echo "notice ready in $OUT: gh release upload notice $OUT/NOTICE.txt $OUT/NOTICE.txt.sig $OUT/NOTICE.txt.mldsa --clobber"
+files="$OUT/NOTICE.txt $OUT/NOTICE.txt.sig $OUT/NOTICE.txt.mldsa"
+echo "notice ready in $OUT: gh release upload notice $files --clobber"

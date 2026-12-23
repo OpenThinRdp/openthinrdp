@@ -48,7 +48,13 @@ jv() { grep -o "\"$2\": *\(\"[^\"]*\"\|[a-z0-9.]*\)" "$1" | head -1 | sed 's/^[^
 # when the next "name" comes first (an asset without a digest never takes the one of the next asset; the uploader
 # inside each asset has no "name", the release itself no "digest"); empty when GitHub gives none
 digest() { tr -d ' \r\n' <"$1" | grep -o '"\(name\|digest\)":\("[^"]*"\|null\)' |
-  awk -v n="\"name\":\"$2\"" '$0 == n { f = 1; next } f && /^"name"/ { exit } f && /^"digest"/ { if (match($0, /sha256:[0-9a-f]+/)) print substr($0, RSTART + 7, RLENGTH - 7); exit }'; }
+  awk -v n="\"name\":\"$2\"" '
+    $0 == n { f = 1; next }
+    f && /^"name"/ { exit }
+    f && /^"digest"/ {
+      if (match($0, /sha256:[0-9a-f]+/)) print substr($0, RSTART + 7, RLENGTH - 7)
+      exit
+    }'; }
 pgp_ok() {
   local kr="$T/kr.gpg"
   [ -s "$kr" ] || gpg --dearmor <"$KEYS/openthinrdp-release.asc" >"$kr" 2>/dev/null
@@ -58,7 +64,8 @@ pgp_ok() {
 }
 # (the format: otr/signed.py)
 pq_ok() { [ "$(head -1 "$2" | tr -d '\r')" = "OTR-MLDSA65 1" ] && sed -n 2p "$2" | tr -d '\r' | base64 -d >"$2.raw" &&
-  openssl pkeyutl -verify -pubin -inkey "$KEYS/openthinrdp-release-mldsa.pem" -rawin -in "$1" -sigfile "$2.raw" >/dev/null; }
+  openssl pkeyutl -verify -pubin -inkey "$KEYS/openthinrdp-release-mldsa.pem" -rawin \
+    -in "$1" -sigfile "$2.raw" >/dev/null; }
 # the newest entry of a CHANGELOG.md is "## <version> (yyyy-mm-dd)"
 top_entry() { grep -m1 '^## ' "$1"; }
 # entry_ok <entry> <version>: the entry is "## <version> (yyyy-mm-dd)" (the quoted part is matched as it is)
@@ -71,11 +78,15 @@ release() {
     bad "$repo: no release v$v"; return 1
   fi
   ok "$repo: release v$v"
-  check "$repo: v$v published (not a draft, not a pre-release)" [ "$(jv "$r.json" draft)$(jv "$r.json" prerelease)" = falsefalse ]
+  check "$repo: v$v published (not a draft, not a pre-release)" \
+    [ "$(jv "$r.json" draft)$(jv "$r.json" prerelease)" = falsefalse ]
   api "repos/$repo/releases/latest" >"$r-latest.json" 2>/dev/null
-  check "$repo: v$v is the latest release (what devices and the site read)" [ "$(jv "$r-latest.json" tag_name)" = "v$v" ]
+  check "$repo: v$v is the latest release (what devices and the site read)" \
+    [ "$(jv "$r-latest.json" tag_name)" = "v$v" ]
   for f; do check "$repo: v$v has $f" [ -n "$(digest "$r.json" "$f")" ]; done
-  for f in LATEST.txt LATEST.txt.sig LATEST.txt.mldsa; do get "https://github.com/$repo/releases/download/v$v/$f" "$r-$f" || bad "$repo: $f not downloaded"; done
+  for f in LATEST.txt LATEST.txt.sig LATEST.txt.mldsa; do
+    get "https://github.com/$repo/releases/download/v$v/$f" "$r-$f" || bad "$repo: $f not downloaded"
+  done
   check "$repo: LATEST.txt says version=$v" grep -qx "version=$v" "$r-LATEST.txt"
   check "$repo: LATEST.txt signed with the project key (OpenPGP)" pgp_ok "$r-LATEST.txt" "$r-LATEST.txt.sig"
   check "$repo: LATEST.txt signed with the project key (ML-DSA-65)" pq_ok "$r-LATEST.txt" "$r-LATEST.txt.mldsa"
@@ -111,8 +122,8 @@ if [ -n "$V" ]; then
   FILES="openthinrdp-update-$V.tar.gz"
   [ -n "$ISO" ] && FILES="$FILES openthinrdp-$V.iso openthinrdp-$V.iso.sha256"
   release OpenThinRdp/openthinrdp "$V" LATEST.txt LATEST.txt.sig LATEST.txt.mldsa $FILES
-  if [ -n "$ISO" ] &&
-    get "https://github.com/OpenThinRdp/openthinrdp/releases/download/v$V/openthinrdp-$V.iso.sha256" "$T/iso.sha256"; then
+  iso_url=https://github.com/OpenThinRdp/openthinrdp/releases/download/v$V/openthinrdp-$V.iso.sha256
+  if [ -n "$ISO" ] && get "$iso_url" "$T/iso.sha256"; then
     check "OpenThinRdp/openthinrdp: openthinrdp-$V.iso.sha256 is the hash of the ISO GitHub serves" \
       [ "$(cut -d' ' -f1 <"$T/iso.sha256")" = "$(digest "$T/rel-OpenThinRdp-openthinrdp.json" "openthinrdp-$V.iso")" ]
   fi
@@ -137,27 +148,34 @@ for f in README.md README.it.md; do
 done
 
 echo "--- the site"
-for p in index.html changelog.html manager.html llms.txt llms-full.txt sitemap.xml; do get "$SITE/$p?$(date +%s)" "$T/site-$p" || bad "site: $p not read"; done
+for p in index.html changelog.html manager.html llms.txt llms-full.txt sitemap.xml; do
+  get "$SITE/$p?$(date +%s)" "$T/site-$p" || bad "site: $p not read"
+done
 if [ -n "$V" ]; then
   check "site: the home page offers $V" grep -qF "$V" "$T/site-index.html"
   check "site: the changelog has $V" grep -qF ">$V" "$T/site-changelog.html"
-  check "site: llms.txt says the current release is $V" grep -q "^Current release: OpenThinRDP $V of " "$T/site-llms.txt"
+  check "site: llms.txt says the current release is $V" \
+    grep -q "^Current release: OpenThinRDP $V of " "$T/site-llms.txt"
   check "site: llms-full.txt is built from release $V" grep -qF "release $V, built" "$T/site-llms-full.txt"
   D=$(jv "$T/rel-OpenThinRdp-openthinrdp.json" published_at | cut -c1-10)
   L=$(tr -d '\n' <"$T/site-sitemap.xml" | grep -o "<loc>$SITE/changelog.html</loc><lastmod>[0-9-]*" |
     grep -o '[0-9-]*$')
-  check "site: the sitemap dates the changelog $L, not before the release ($D)" eval '[ -n "$L" ] && [ -n "$D" ] && ! [[ $L < $D ]]'
+  check "site: the sitemap dates the changelog $L, not before the release ($D)" \
+    eval '[ -n "$L" ] && [ -n "$D" ] && ! [[ $L < $D ]]'
 fi
 if [ -n "$M" ]; then
   check "site: the manager page offers $M" grep -qF "$M" "$T/site-manager.html"
   check "site: llms.txt says the current manager is $M" grep -q "OpenThinRDP Manager $M of " "$T/site-llms.txt"
 fi
 api "repos/OpenThinRdp/openthinrdp.github.io/actions/runs?per_page=1&status=completed" >"$T/runs.json" 2>/dev/null
-check "site: its last build ended well ($(jv "$T/runs.json" conclusion))" [ "$(jv "$T/runs.json" conclusion)" = success ]
+ended=$(jv "$T/runs.json" conclusion)
+check "site: its last build ended well ($ended)" [ "$ended" = success ]
 
 # the announcement: a discussion in Announcements of the repository of the devices, with the version in its title
 if [ -n "$V" ] && command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
-  A=$(gh api graphql -f query='{ repository(owner:"OpenThinRdp", name:"openthinrdp") { discussions(first:100, orderBy:{field:CREATED_AT, direction:DESC}) { nodes { title category { name } } } } }' \
+  Q='{ repository(owner:"OpenThinRdp", name:"openthinrdp") {
+    discussions(first:100, orderBy:{field:CREATED_AT, direction:DESC}) { nodes { title category { name } } } } }'
+  A=$(gh api graphql -f query="$Q" \
     --jq '.data.repository.discussions.nodes[] | select(.category.name == "Announcements") | .title' 2>"$T/graphql.err")
   GQ=$?
   if [ $GQ != 0 ]; then

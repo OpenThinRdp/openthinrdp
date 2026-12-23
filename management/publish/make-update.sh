@@ -1,12 +1,14 @@
 #!/bin/bash
 # Build and sign an update package for the thin clients, and publish it in the management folder.
-#   make-update.sh -v <version> [-m <manager folder>] [-k <gpg key id>] [-q <ML-DSA key PEM>] [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>] [-F <reason>]
+#   make-update.sh -v <version> [-m <manager folder>] [-k <gpg key id>] [-q <ML-DSA key PEM>]
+#                  [-a <code signing folder>] [-f] [-d <debs folder>] [-s <site folder>] [-o <management folder>]
+#                  [-F <reason>]
 #     -m  optional: the manager as released (build-release.ps1 of its own repository), in a zip of this version with
 #         MANIFEST.txt signed with -k, for the managers up to 0.2.27, which update themselves from the release of the
 #         devices. Since 1.0.0 the manager has releases of its own (publish-manager.sh of its repository)
-#     -a  the launchers of the manager (.exe, .launcher) signed with Authenticode: the folder holds cert.pem and key.pem of
-#         the code signing certificate (the project one: docs/code-signing.md of the manager). Windows and the EDRs
-#         then see who made them, and an administrator allows them once by signer. Needs osslsigncode
+#     -a  the launchers of the manager (.exe, .launcher) signed with Authenticode: the folder holds cert.pem and key.pem
+#         of the code signing certificate (the project one: docs/code-signing.md of the manager). Windows and the
+#         EDRs then see who made them, and an administrator allows them once by signer. Needs osslsigncode
 #     -v  version, must grow (e.g. 0.1.1): devices never install an older one
 #     -k  OpenPGP key that signs, in the gpg of this machine: the project key for a release (its public half is
 #         rootfs/opt/openthinrdp/keys/openthinrdp-release.asc), or your own key for your own packages (its public
@@ -56,7 +58,19 @@ ACERT=""
 PQK=""
 FORCE=""
 while getopts "v:m:k:q:a:fd:s:o:F:" o; do
-  case $o in v) V=$OPTARG ;; m) MDIR=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; a) ACERT=$OPTARG ;; f) FRDP=1 ;; d) DEBS=$OPTARG ;; s) SITE=$OPTARG ;; o) DEST=$OPTARG ;; F) FORCE=$OPTARG ;; *) exit 2 ;; esac
+  case $o in
+    v) V=$OPTARG ;;
+    m) MDIR=$OPTARG ;;
+    k) KEY=$OPTARG ;;
+    q) PQK=$OPTARG ;;
+    a) ACERT=$OPTARG ;;
+    f) FRDP=1 ;;
+    d) DEBS=$OPTARG ;;
+    s) SITE=$OPTARG ;;
+    o) DEST=$OPTARG ;;
+    F) FORCE=$OPTARG ;;
+    *) exit 2 ;;
+  esac
 done
 # the post-quantum key: only with -k (without -k the manager signs both), and readable before anything is built
 PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
@@ -72,7 +86,8 @@ fi
 # fingerprint is read from there, so a rotation of the key needs no change here)
 is_project_key() {
   local pfp
-  pfp=$(gpg --batch --with-colons --show-keys "$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')
+  local key=$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
+  pfp=$(gpg --batch --with-colons --show-keys "$key" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')
   [ -n "$pfp" ] && gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | awk -F: '/^fpr/{print $10}' |
     grep -qx "$pfp"
 }
@@ -91,7 +106,8 @@ if [ -n "$FRDP" ]; then
       [ $a = amd64 ] && {
         echo "no FreeRDP packages in $d: run image/freerdp/build-debs.sh (or image/build.sh) first"; exit 2
       }
-      echo "no $a FreeRDP packages in $d (ARCH=$a image/freerdp/build-debs.sh): $a devices keep the FreeRDP they have"; continue
+      echo "no $a FreeRDP packages in $d (ARCH=$a image/freerdp/build-debs.sh): $a devices keep the FreeRDP they have"
+      continue
     fi
     (cd "$d" && sha256sum -c --quiet SHA256SUMS) || {
       echo "FreeRDP packages in $d do not match their SHA256SUMS"; exit 2
@@ -106,7 +122,8 @@ for a in amd64 arm64; do
   d="$ROOT/out/x11-tools/$(sed -n 's/^VER=//p' "$ROOT/image/x11-tools/inside-deb.sh")"
   [ $a = amd64 ] || d="$d-$a"
   [ -f "$d/SHA256SUMS" ] || {
-    echo "no $a openthinrdp-x11-tools in $d (ARCH=$a image/x11-tools/build-deb.sh): $a devices keep x11-xserver-utils"; continue
+    echo "no $a openthinrdp-x11-tools in $d (ARCH=$a image/x11-tools/build-deb.sh): $a devices keep x11-xserver-utils"
+    continue
   }
   (cd "$d" && sha256sum -c --quiet SHA256SUMS) || {
     echo "openthinrdp-x11-tools in $d does not match its SHA256SUMS"; exit 2
@@ -150,7 +167,8 @@ if [ -n "$ACERT" ] && [ -n "$MDIR" ]; then
       rm -f "$x.sig-check"; continue
     }
     rm -f "$x.sig-check"
-    osslsigncode sign -certs "$ACERT/cert.pem" -key "$ACERT/key.pem" -n "OpenThinRDP Manager" -i https://github.com/OpenThinRdp/openthinrdp-manager \
+    osslsigncode sign -certs "$ACERT/cert.pem" -key "$ACERT/key.pem" -n "OpenThinRDP Manager" \
+      -i https://github.com/OpenThinRdp/openthinrdp-manager \
       -h sha256 -ts http://timestamp.digicert.com -in "$x" -out "$x.signed" >/dev/null && mv "$x.signed" "$x" || {
         rm -f "$x.signed"
         echo "Authenticode signature failed: $x"; exit 2
@@ -182,7 +200,8 @@ cp "$ROOT/CHANGELOG.md" "$STAGE/"
 cp "$ROOT/image/packages.list" "$STAGE/packages.list"
 # the project's pictures: install.sh puts them only where a device still shows an older project picture
 mkdir -p "$STAGE/project-branding"
-cp "$ROOT"/image/branding/logo.png "$ROOT"/image/branding/splash.png "$ROOT"/image/branding/splash-card.png "$STAGE/project-branding/"
+cp "$ROOT"/image/branding/logo.png "$ROOT"/image/branding/splash.png "$ROOT"/image/branding/splash-card.png \
+  "$STAGE/project-branding/"
 if [ -n "$DEBS" ]; then
   mkdir -p "$STAGE/debs"
   cp "$DEBS"/*.deb "$STAGE/debs/"
@@ -215,7 +234,8 @@ tar -cf - --sort=name --mtime="@$MT" --owner=0 --group=0 --numeric-owner -C "$ST
 H=$(sha256sum "$OUT/$F" | cut -c1-64)
 # nothing of a release is signed without the yes of the release suite for this very package
 if [ -n "$KEY" ] && is_project_key; then
-  python3 "$ROOT/tests/release/lib/report.py" gate "${OTR_RT_REPORT:-$ROOT/out/report-$V.json}" "$V" "$H" "$ROOT/tests/release/scenarios" "$FORCE"
+  python3 "$ROOT/tests/release/lib/report.py" gate "${OTR_RT_REPORT:-$ROOT/out/report-$V.json}" "$V" "$H" \
+    "$ROOT/tests/release/scenarios" "$FORCE"
 fi
 if [ -n "$MDIR" ]; then
   # The manager of the same version, for its own update (Update the manager): the files of management/windows and a
@@ -238,7 +258,8 @@ for d, dirs, names in os.walk(src):
     for f in sorted(names):
         if f in skip or f.endswith(skip_ext): continue
         p = os.path.join(d, f)
-        lines.append(hashlib.sha256(open(p, 'rb').read()).hexdigest() + '  ' + os.path.relpath(p, src).replace(os.sep, '/'))
+        digest = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+        lines.append(digest + '  ' + os.path.relpath(p, src).replace(os.sep, '/'))
 open(mf, 'w', newline='\n').write('\n'.join(sorted(lines, key=lambda l: l[66:])) + '\n')
 PY
   [ -z "$KEY" ] || gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$MF.sig" "$MF"
@@ -274,7 +295,8 @@ if [ -n "$MJ" ]; then
 fi
 echo "security_since=$SS" >>"$OUT/LATEST.txt"
 if [ -z "$KEY" ]; then
-  echo "package ready in $OUT, NOT signed yet: OpenThinRDP-Manager.exe -Sign <this folder>\\LATEST.txt (key in the vault)"
+  how="OpenThinRDP-Manager.exe -Sign <this folder>\\LATEST.txt (key in the vault)"
+  echo "package ready in $OUT, NOT signed yet: $how"
   exit 0
 fi
 gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$OUT/LATEST.txt.sig" "$OUT/LATEST.txt"
@@ -290,7 +312,9 @@ else
   rm -f "$OUT/LATEST.txt.mldsa"
   # (the same case as the check at the top, kept as an error here too: no release of the project without -q)
   if [ -n "$ISPROJ" ] && [ -f "$PQPUB" ]; then
-    echo "ERROR: LATEST.txt has no post-quantum signature (-q): devices with the project ML-DSA key that had one refuse this release"; exit 2
+    why="devices with the project ML-DSA key that had one refuse this release"
+    echo "ERROR: LATEST.txt has no post-quantum signature (-q): $why"
+    exit 2
   fi
 fi
 echo "package ready in $OUT"
@@ -316,12 +340,13 @@ pqput "$DEST/updates/LATEST.txt.mldsa"
 putf "$OUT/LATEST.txt.sig" "$DEST/updates/LATEST.txt.sig"
 # keep the last 3 packages, and every package a device is set to: UPDATE_TO in any .conf of config\ (the groups' too),
 # read as the devices read them (central-apply.sh: BOM, CRLF, spaces around the line and the "=")
+BL='[[:space:]]*'
 KEEP=$(find "$DEST/config" -type f -iname '*.conf' 2>/dev/null | while IFS= read -r c; do
   sed '1s/^\xEF\xBB\xBF//' "$c"
   echo
 done |
   tr -d '\r' |
-  sed -nE 's/^[[:space:]]*UPDATE_TO[[:space:]]*=[[:space:]]*([0-9A-Za-z._-]+)[[:space:]]*$/openthinrdp-update-\1.tar.gz/p' | sort -u || true)
+  sed -nE "s/^${BL}UPDATE_TO${BL}=${BL}([0-9A-Za-z._-]+)${BL}\$/openthinrdp-update-\\1.tar.gz/p" | sort -u || true)
 ls -t "$DEST"/updates/openthinrdp-update-*.tar.gz | tail -n +4 | while read -r p; do
   grep -qxF "${p##*/}" <<<"$KEEP" || rm -f "$p"
 done

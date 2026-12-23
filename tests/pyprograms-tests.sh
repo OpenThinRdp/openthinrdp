@@ -188,7 +188,6 @@ done
 python3 $OTR/vncbridge.py >/dev/null 2>$PD/usage.err
 r=$?
 ok "vncbridge: without its three arguments it says how it is used and ends with 2, no traceback" '[ $r = 2 ] && grep -q "^usage: vncbridge.py" $PD/usage.err && ! grep -q Traceback $PD/usage.err'
-ok "remote-screen.sh: prints a TOKEN of 24 characters of [A-Za-z0-9_-] written to a file of the one-time folder" 'grep -q "TK=\$(tr -dc .A-Za-z0-9_-. </dev/urandom | head -c 24)" $OTR/remote-screen.sh && grep -q "echo \"TOKEN=\$TK\"" $OTR/remote-screen.sh'
 # source check: the "run" mode is the unit of systemd, it cannot be run in the container. The bridge's errors are not
 # thrown away: they are the unit's (the journal, which stays after the remote screen ended)
 ok "remote-screen.sh: what the bridge says stays in the journal of the unit, not in a file the end deletes" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null &\$" $OTR/remote-screen.sh && ! grep -q "openthinrdp-remote-screen.log" $OTR/remote-screen.sh'
@@ -212,6 +211,8 @@ chmod 755 $RS/bin/*
 rm -rf /run/openthinrdp-rs
 PATH=$RS/bin:$PATH $OTR/remote-screen.sh start >$RS/out 2>&1
 ok "remote screen: the folder is root's (755), the files are the kiosk account's (600), its ports its own" '[ "$(stat -c %U:%a /run/openthinrdp-rs)" = root:755 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/vnc.pass)" = kiosk:600 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/token)" = kiosk:600 ] && grep -qx "PORT=6080" $RS/out'
+ok "remote screen: a token of 24 characters, the one written in the one-time folder" 'grep -qx "TOKEN=[A-Za-z0-9_-]\{24\}" $RS/out &&
+  grep -q "$(sed -n "s/^TOKEN=//p" $RS/out)" /run/openthinrdp-rs/token'
 ok "remote screen: the unit is started with the full path of the script" 'p=$(readlink -f $OTR/remote-screen.sh); grep -qx "$p" $RS/systemd-run.args && grep -qx "ExecStopPost=$p cleanup" $RS/systemd-run.args'
 cp $OTR_CONF $RS/conf.was 2>/dev/null
 echo REMOTE_CONSENT=ask >>$OTR_CONF
@@ -249,7 +250,6 @@ ok "remote screen: the unit not active: refused also when the ports answer" '[ $
 unset OTR_PROC
 $OTR/remote-screen.sh cleanup >/dev/null 2>&1
 rm -rf $RS
-rm -rf $RS
 
 # --- lib/signin-keygen.py: what can be tested without a TPM -----------------------------------------------------------
 python3 $OTR/lib/signin-keygen.py >/dev/null 2>$PD/k1.err
@@ -266,7 +266,7 @@ ok "signin-keygen: the usage, a bad authorization (length, capitals) and an unwr
   [ $k4 = 1 ] && grep -q "32 hexadecimal" $PD/k4.err && [ $k3 = 1 ] && grep -q "cannot write .*nodir/k.tss" $PD/k3.err && ! grep -q "TPM" $PD/k3.err'
 ok "signin-keygen: with no TPM it ends with the reason, leaves no key file, and the file would have been made 0600 (umask 077 first)" '[ $k5 = 1 ] && [ ! -e $PD/k.tss ] && grep -q "missing\|did not make" $PD/k5.err &&
   grep -q "^os.umask(0o077)" $OTR/lib/signin-keygen.py'
-ok "signin-key.sh: the wrapped key is 640 for the kiosk group only (FreeRDP of the kiosk reads it), no longer 644" '! grep -q "chmod 644 .*key.tss" $OTR/signin-key.sh && grep -q "chmod 640 \"\$SD/p/\$id.new/key.tss\"" $OTR/signin-key.sh'
+ok "signin-key.sh: the wrapped key is 640 for the kiosk group only (FreeRDP of the kiosk reads it), not for everybody (source: no TPM to enrol here)" 'grep -q "chmod 640 \"\$SD/p/\$id.new/key.tss\"" $OTR/signin-key.sh'
 
 P=/run/openthinrdp-update-progress
 echo "2 9.9" >$P

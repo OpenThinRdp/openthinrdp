@@ -14,7 +14,8 @@ origin() { echo "$1" | sed -E 's#^(https?://[^/]+).*#\1#'; }
 APP=0
 [ "$(cfg WEB_BUTTON)" = app ] && [ -n "$(cfg WEB_URL)" ] && APP=1
 # the policy written first in a file of its own (mktemp), never a fixed name in /tmp the kiosk could have made first
-read -ra WA <<<"$(cfg WEB_ALLOW)" # the words of WEB_ALLOW as they are (no file name expansion, so the CA glob below keeps working)
+# the words of WEB_ALLOW as they are (no file name expansion, so the CA glob below keeps working)
+read -ra WA <<<"$(cfg WEB_ALLOW)"
 PJ=$(mktemp)
 trap 'rm -f "$PJ"' EXIT
 # put FILE: FILE.new in its place, only when it changed
@@ -34,7 +35,8 @@ put() {
   else
     # free browsing, never the files of the device (the settings, the logs) nor the pages of the browser itself
     echo '  "URLBlocklist": ["file://*", "view-source:*", "chrome://*", "edge://*", "brave://*"],'
-    echo '  "URLAllowlist": ["chrome://print", "chrome://newtab", "chrome://new-tab-page", "edge://newtab", "brave://newtab"],'
+    pages='"chrome://print", "chrome://newtab", "chrome://new-tab-page", "edge://newtab", "brave://newtab"'
+    echo "  \"URLAllowlist\": [$pages],"
   fi
   [ -n "$(cfg WEB_URL)" ] && printf '  "HomepageLocation": "%s",\n  "HomepageIsNewTabPage": false,\n' "$(cfg WEB_URL)"
   cat <<'J'
@@ -64,7 +66,8 @@ put() {
 }
 J
 } >"$PJ"
-for d in /etc/chromium/policies/managed /etc/brave/policies/managed /etc/opt/chrome/policies/managed /etc/opt/edge/policies/managed; do
+for d in /etc/chromium/policies/managed /etc/brave/policies/managed \
+  /etc/opt/chrome/policies/managed /etc/opt/edge/policies/managed; do
   mkdir -p "$d"
   cp "$PJ" "$d/openthinrdp.json.new"
   put "$d/openthinrdp.json"
