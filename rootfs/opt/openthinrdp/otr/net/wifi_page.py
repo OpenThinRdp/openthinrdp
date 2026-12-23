@@ -213,3 +213,7 @@ def main(arguments: list[str]) -> int:
             print("usage: wifi.sh scan | connect (name and password on stdin) | known | forget (name on stdin)")
             return 2
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
