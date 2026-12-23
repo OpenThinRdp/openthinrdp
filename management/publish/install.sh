@@ -13,6 +13,14 @@ log "### $(hostname), remote sessions open: $(pgrep -c xfreerdp3)"
 exec 6>>/run/openthinrdp-update-progress
 flock -n 6
 prog() { echo "$1 $(cat VERSION 2>/dev/null)" >/run/openthinrdp-update-progress 2>/dev/null; }
+# miss PACKAGES: written down (packages-missing): the update says DEGRADED in its status and the next checks try again
+# (auto-update.sh retry_missing)
+miss() {
+  local before
+  before=$(cat "$OTR_LIB/packages-missing" 2>/dev/null)
+  echo "${before:+$before }$*" >"$OTR_LIB/packages-missing"
+  ev "software update: packages missing, the device runs without them: $*"
+}
 prog 5
 
 # 1) everything must be valid before anything is touched
@@ -22,52 +30,58 @@ prog 5
 # installs 0.4.4, and the next update check of the device, now with the code of 0.4.4, brings it to the release.
 FROM_MIN=0.4.3
 BRIDGE=0.4.4
+# bridge_step: $BRIDGE installed, and the end of this package.
+# The updater that runs this counts the attempts (3 per version, then it stops for good), writes its count before it
+# starts this, and on success writes THIS release as the version installed. Neither is true here: the release is not
+# installed, and a step is not an attempt to be counted. So the count is cleared in both cases, and the end is an error
+# even when the step worked, which leaves the version the step wrote in place.
+bridge_step() {
+  local n gave_up BF=/var/lib/openthinrdp/update/bridge-fails
+  # a step that keeps failing is not downloaded again at every check: after 3 failures one try a day
+  n=$(cat "$BF" 2>/dev/null)
+  [[ $n =~ ^[0-9]{1,4}$ ]] || n=0
+  if [ "$n" -ge 3 ] && [ $(($(date +%s) - $(stat -c %Y "$BF" 2>/dev/null || echo 0))) -lt 86400 ]; then
+    rm -f /var/lib/openthinrdp/update/attempts-*
+    log "ERROR: $BRIDGE could not be installed $n times, next try a day after the last one"
+    exit 1
+  fi
+  if python3 -I -c 'import sys
+sys.path.insert(0, sys.argv[1])
+from otr.updates.bridge import main
+sys.exit(main(sys.argv[2]))' "$PWD/rootfs/opt/openthinrdp" "$BRIDGE"; then
+    rm -f /var/lib/openthinrdp/update/attempts-* "$BF"
+    log "$BRIDGE installed as the step before $(cat VERSION 2>/dev/null); that follows at the next check"
+  else
+    rm -f /var/lib/openthinrdp/update/attempts-*
+    echo $((n + 1)) >"$BF"
+    log "ERROR: $BRIDGE could not be installed, tried again at the next check"
+    [ $((n + 1)) != 3 ] || {
+      gave_up="software update $BRIDGE (the step before a newer release) failed 3 times: from now on one try a day"
+      echo "$(date '+%Y-%m-%d %H:%M:%S') $gave_up" >>/var/log/openthinrdp/events.log
+    }
+  fi
+  exit 1
+}
 FROM=$(cat $OTR/VERSION 2>/dev/null)
 # (the Debian rule, as ver_le in lib/common.sh, which is not sourced yet here)
 if [ -z "$FROM" ] || dpkg --compare-versions "$FROM" lt "$FROM_MIN"; then
   old="this device has OpenThinRDP ${FROM:-of an unknown version}, this update needs $FROM_MIN or later"
   if [ ! -s /var/lib/openthinrdp/central-common.conf ] && [ -d rootfs/opt/openthinrdp/otr/updates ]; then
     log "$old: installing $BRIDGE first"
-    # The updater that runs this counts the attempts (3 per version, then it stops for good), writes its count before it
-    # starts this, and on success writes THIS release as the version installed. Neither is true here: the release is
-    # not installed, and a step is not an attempt to be counted. So the count is cleared in both cases, and the end is
-    # an error even when the step worked, which leaves the version the step wrote in place.
-    # a step that keeps failing is not downloaded again at every check: after 3 failures one try a day
-    BF=/var/lib/openthinrdp/update/bridge-fails
-    n=$(cat "$BF" 2>/dev/null)
-    [[ $n =~ ^[0-9]{1,4}$ ]] || n=0
-    if [ "$n" -ge 3 ] && [ $(($(date +%s) - $(stat -c %Y "$BF" 2>/dev/null || echo 0))) -lt 86400 ]; then
-      rm -f /var/lib/openthinrdp/update/attempts-*
-      log "ERROR: $BRIDGE could not be installed $n times, next try a day after the last one"
-      exit 1
-    fi
-    if python3 -I -c 'import sys
-sys.path.insert(0, sys.argv[1])
-from otr.updates.bridge import main
-sys.exit(main(sys.argv[2]))' "$PWD/rootfs/opt/openthinrdp" "$BRIDGE"; then
-      rm -f /var/lib/openthinrdp/update/attempts-* "$BF"
-      log "$BRIDGE installed as the step before $(cat VERSION 2>/dev/null); that follows at the next check"
-    else
-      rm -f /var/lib/openthinrdp/update/attempts-*
-      echo $((n + 1)) >"$BF"
-      log "ERROR: $BRIDGE could not be installed, tried again at the next check"
-      [ $((n + 1)) != 3 ] || {
-        gave_up="software update $BRIDGE (the step before a newer release) failed 3 times: from now on one try a day"
-        echo "$(date '+%Y-%m-%d %H:%M:%S') $gave_up" >>/var/log/openthinrdp/events.log
-      }
-    fi
-    exit 1
+    bridge_step
   fi
   log "ERROR: $old: install $BRIDGE first (UPDATE_TO=$BRIDGE), then this one"
   exit 1
 fi
 for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh; do
   bash -n "$f" || {
-    log "ERROR: syntax of $f"; exit 1
+    log "ERROR: syntax of $f"
+    exit 1
   }
 done
 visudo -cqf rootfs/etc/sudoers.d/openthinrdp || {
-  log "ERROR: sudoers file not valid"; exit 1
+  log "ERROR: sudoers file not valid"
+  exit 1
 }
 # the helpers of the NEW version (package list and .deb files by architecture, room on the disk)
 . rootfs/opt/openthinrdp/lib/common.sh
@@ -76,12 +90,14 @@ visudo -cqf rootfs/etc/sudoers.d/openthinrdp || {
 ARCH=$(otr_arch)
 # from here on the device changes: armed to run again should it be cut off (at a start that does so it is armed already)
 [ -n "${OTR_RESUME-}" ] || resume_arm "$PWD" rootfs || {
-  log "ERROR: cannot prepare the update (disk full?), nothing changed"; exit 1
+  log "ERROR: cannot prepare the update (disk full?), nothing changed"
+  exit 1
 }
 # an error before any file was replaced: nothing to finish, the next check of the updater tries again
 give_up() {
   log "ERROR: $*"
-  [ -n "${OTR_RESUME-}" ] || resume_disarm; exit 1
+  [ -n "${OTR_RESUME-}" ] || resume_disarm
+  exit 1
 }
 # a package left half installed by an install cut off before
 DEBIAN_FRONTEND=noninteractive dpkg --configure -a >/dev/null 2>&1 || log "WARNING: dpkg --configure -a failed"
@@ -106,36 +122,32 @@ efi_only() {
 # old programs stay, to go back to them
 old_network() { if [ -x /usr/sbin/ifup ]; then grep -vx systemd-resolved; else cat; fi; }
 apt-mark manual ifupdown dhcpcd-base >/dev/null 2>&1 || true
+# the packages of the list this device is to have
+wanted() { pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only; }
 if [ -f packages.list ]; then
-  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | old_network |
+  MISSING=$(wanted | old_network |
     while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
   rm -f "$OTR_LIB/packages-missing"
   if [ -n "${MISSING// /}" ]; then
     apt_update
     KB=$(apt_need_kb install --no-install-recommends $MISSING)
-    # a package that stays missing is written down (packages-missing): the update says DEGRADED in its status and the
-    # next checks try again (auto-update.sh retry_missing)
-    miss() {
-      echo "$MISSING" >"$OTR_LIB/packages-missing"
-      ev "software update: packages missing, the device runs without them: $MISSING"
-    }
     if [ -z "$KB" ]; then
       log "WARNING: apt refuses to install the missing packages (no Debian mirror?): $MISSING"
-      miss
+      miss "$MISSING"
     elif ! disk_room "$KB"; then
       log "WARNING: missing packages not installed, $(disk_short "$KB"): $MISSING"
-      miss
+      miss "$MISSING"
     else
       log "installing missing packages: $MISSING"
       apt_install $MISSING >/dev/null 2>&1 || {
         log "WARNING: some packages could not be installed: $MISSING"
-        miss
+        miss "$MISSING"
       }
     fi
   fi
   # what the image has is never taken away by an autoremove, also when it came as a dependency of a package that goes
   # (plymouth-label, with plymouth-themes until 0.4.5)
-  mapfile -t HAVE < <(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only |
+  mapfile -t HAVE < <(wanted |
     while read -r p; do dpkg -s "$p" >/dev/null 2>&1 && echo "$p"; done)
   [ ${#HAVE[@]} -eq 0 ] || apt-mark manual "${HAVE[@]}" >/dev/null 2>&1
 fi
@@ -166,7 +178,8 @@ if [ -n "$DEBS" ]; then
     cur=$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' "$n" 2>/dev/null)
     case $cur in 'ii '*) cur=${cur#'ii '} ;; 'hi '*) cur=${cur#'hi '} ;; *) cur="" ;; esac
     if [[ $n == *freerdp* || $n == *winpr* ]] && [ -f /etc/openthinrdp/freerdp-pinned ]; then
-      log "$n not updated: pinned ($(head -1 /etc/openthinrdp/freerdp-pinned))"; continue
+      log "$n not updated: pinned ($(head -1 /etc/openthinrdp/freerdp-pinned))"
+      continue
     fi
     { [ -z "$cur" ] || dpkg --compare-versions "$v" gt "$cur"; } && INST+=("$d") # ./debs/...: a path for apt
   done
@@ -178,8 +191,7 @@ if [ -n "$DEBS" ]; then
     # without it, and the next checks try again (packages-missing)
     if [ -z "$KB" ] && [[ " ${INST[*]} " == */tpm2-openssl_* ]]; then
       for i in "${!INST[@]}"; do [[ ${INST[i]} != */tpm2-openssl_* ]] || unset "INST[$i]"; done
-      echo "$(cat "$OTR_LIB/packages-missing" 2>/dev/null) tpm2-openssl" >"$OTR_LIB/packages-missing"
-      ev "software update: packages missing, the device runs without them: tpm2-openssl"
+      miss tpm2-openssl
       KB=$(apt_need_kb install "${INST[@]}")
     fi
     [ -n "$KB" ] && ! disk_room "$KB" && give_up "$(disk_short "$KB") for ${INST[*]}"
@@ -199,7 +211,8 @@ prog 75
 # is written: the updater then does not record the release as installed and tries again at the next check (the copy is
 # safe to repeat).
 must() { "$@" || {
-  log "ERROR: $* failed, the update is not installed (the next check tries again)"; exit 1
+  log "ERROR: $* failed, the update is not installed (the next check tries again)"
+  exit 1
 }; }
 copy_tree() {
   local f PROGRAMS='./opt/openthinrdp/[^/]*'
@@ -210,7 +223,8 @@ copy_tree() {
   while IFS= read -r -d '' f; do
     f=${f#./}
     cp -a --no-preserve=ownership "rootfs/$f" "/$f.otr-new" && mv -fT "/$f.otr-new" "/$f" || {
-      rm -f "/$f.otr-new"; return 1
+      rm -f "/$f.otr-new"
+      return 1
     }
     # the programs last, after all their modules are on the disk: cut anywhere, the old program or the new one finds
     # what it imports
