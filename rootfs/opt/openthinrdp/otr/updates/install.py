@@ -13,7 +13,6 @@ from ..events import event
 from . import work
 
 LONGEST = 1800  # seconds for install.sh
-HANDBACK = paths.RUN / "openthinrdp-pin-handback"
 POWER = (
     paths.KIOSK_RUN / "openthinrdp-poweroff-pending"
 )  # Shut down or Restart pressed during the install: the kiosk waits for it
@@ -96,7 +95,7 @@ def install(version: str, *, back: bool) -> int:
         return 1
     work.say(f"installing: {version} (since {work.now()})")
     event(f"software update {version}: installing")
-    HANDBACK.unlink(missing_ok=True)
+    pin.HANDBACK.unlink(missing_ok=True)
     with device.UPDATE.open("a") as progress:  # its lock says that an update runs, however it ends
         fcntl.flock(progress, fcntl.LOCK_EX)
         device.UPDATE.write_text(f"2 {version}\n")

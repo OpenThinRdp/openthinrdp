@@ -20,7 +20,6 @@ from .source import INDEX, Folder, Index, Release, Silent, Source, get_signed, u
 ASKED = paths.KIOSK_RUN / "openthinrdp-update-now"  # "Update now" pressed on the sign-in screen
 ANSWER = paths.RUN / "openthinrdp-update-answer"  # for who pressed it: "started", or why not
 LIVE_OLD = paths.RUN / "openthinrdp-live-old"  # for the sign-in screen: this stick has to be written again
-ANSWERED = work.DIR / "github-checked"
 OLDEST = "0.2.0"  # the first version that knows UPDATE_TO: an older one would go straight up again
 PAUSE = 3 * 3600
 GUESS = 50 << 10  # KB: the size of a package not downloaded yet
@@ -143,15 +142,16 @@ class Check:
     def _released(self, copy: Path, keys: list[signed.Key]) -> Source:
         beta = self.to == "latest" and self.settings.get("UPDATE_CHANNEL") == "beta"
         asked = f"{self.to} {'beta' if beta else 'stable'}"
-        if not self.at_once and work.younger(ANSWERED, PAUSE) and (files.read(ANSWERED) or "").strip() == asked:
+        answered = work.github_answered()
+        if not self.at_once and work.younger(answered, PAUSE) and (files.read(answered) or "").strip() == asked:
             raise Ends
-        ANSWERED.unlink(missing_ok=True)  # only an answer makes the next check wait
+        answered.unlink(missing_ok=True)  # only an answer makes the next check wait
         source: Source | None = Release(self.repository, "" if self.to == "latest" else f"v{self.to}")
         if not get_signed(source, INDEX, copy, keys):
             source = None
         if beta:
             source = self._beta(copy, keys, source)
-        files.write(ANSWERED, f"{asked}\n")
+        files.write(answered, f"{asked}\n")
         if not source:
             raise Ends(f"no update found (github {self.repository}), {work.now()}")
         return source

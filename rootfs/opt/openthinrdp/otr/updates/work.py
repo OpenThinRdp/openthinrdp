@@ -16,6 +16,11 @@ MISSING = paths.STATE / "packages-missing"  # packages the last update could not
 VERSION = re.compile(r"[0-9A-Za-z._-]+")
 
 
+def github_answered() -> Path:
+    """What GitHub was asked when it last answered: the next check waits from then."""
+    return DIR / "github-checked"
+
+
 def say(status: str) -> None:
     files.write(STATUS, f"{status}\n")
 

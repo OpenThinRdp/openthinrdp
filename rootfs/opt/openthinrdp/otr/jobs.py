@@ -134,7 +134,7 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
             ):
                 results.put(job, at, "done")
         case "update":
-            (work.DIR / "github-checked").unlink(missing_ok=True)  # the check does not wait
+            work.github_answered().unlink(missing_ok=True)  # the check does not wait
             work.NOW.touch()
             shell.succeeds("systemctl", "start", "--no-block", "openthinrdp-report.service")
             results.put(job, at, "done")

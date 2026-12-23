@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from otr import device, paths
+from otr.settings import pin
 from otr.updates import install, work
 
 
@@ -24,7 +25,7 @@ class AnError(unittest.TestCase):
             (device, "UPDATE", folder / "running"),
             (work, "DIR", folder),
             (work, "STATUS", folder / "status"),
-            (install, "HANDBACK", folder / "handback"),
+            (pin, "HANDBACK", folder / "handback"),
             (install, "POWER", folder / "power"),
             (install, "_run", mock.Mock(side_effect=OSError(28, "No space left on device"))),
             (install.shell, "succeeds", lambda *command: called.append(command)),
