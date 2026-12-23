@@ -115,7 +115,7 @@ def notes(check: Check, pending: list[str], outdated: list[str], failed: list[st
 
 
 def _run(check: Check, device: Device, say: texts.Texts, *, only_check: bool) -> list[str]:
-    with_pin = device.from_kiosk and not only_check and kiosk.pin_given(check.given, check.settings)
+    with_pin = device.from_kiosk and kiosk.pin_given(check.given, check.settings)
     pending = kiosk.pending(check, with_pin=with_pin) if device.from_kiosk else []
     outdated = [] if check.errors else check.outdated
     if outdated:
