@@ -95,6 +95,8 @@ old_disk(){
 
 # updated_device: what must still be so after the update: the settings, the keyboard, a session
 updated_checks(){
+  # what the boot applies from the settings (the keyboard) is there once the start is over
+  need 180 "the start finished" booted
   check "the setting set before the update is kept" gssh "sudo -n grep -rqx 'TITLE=Kept by the update' /etc/openthinrdp"
   check "the keyboard is kept" gssh "grep -q 'XKBLAYOUT=\"it\"' /etc/default/keyboard"
   healthy bios
