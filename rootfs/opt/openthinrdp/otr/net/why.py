@@ -23,7 +23,7 @@ def knock(address: str, port: int, seconds: float) -> str:
         socket.create_connection((address, port), seconds).close()
     except ConnectionRefusedError:
         return "refused"
-    except OSError:
+    except (OSError, UnicodeError):         # a name no DNS takes
         return "silent"
     return "open"
 

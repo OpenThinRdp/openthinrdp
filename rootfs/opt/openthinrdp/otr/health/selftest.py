@@ -8,13 +8,13 @@ be published as a hardware report.
 import glob
 import os
 import re
-import socket
 import sys
 import time
 from collections import Counter
 from pathlib import Path
 
 from .. import conf, events, files, hardware, paths, shell
+from ..net import why
 from ..settings import values
 
 SAVED = Path("/run/openthinrdp-selftest.md")
@@ -39,14 +39,6 @@ class Report:
 
     def section(self, title: str) -> None:
         self.lines += ([""] if self.lines else []) + [f"### {title}"]
-
-
-def tcp_open(host: str, port: int, seconds: int) -> bool:
-    try:
-        with socket.create_connection((host, port), seconds):
-            return True
-    except (OSError, UnicodeError):
-        return False
 
 
 def fw_optional(name: str, folder: Path) -> bool:
@@ -180,7 +172,7 @@ def network(r: Report, settings: conf.Layers) -> bool:
         r.check(shell.succeeds("getent", "ahosts", "deb.debian.org"), "DNS", "names resolve", "names do not resolve", "FAIL")
     else:
         r.add("WARN", "DNS", "not checked: no address")
-    r.check(tcp_open("github.com", 443, 5), "Internet", "GitHub reachable (updates)",
+    r.check(why.knock("github.com", 443, 5) == "open", "Internet", "GitHub reachable (updates)",
             "GitHub not reachable (fine with updates from your own folder)")
     synchronized = shell.output("timedatectl", "show", "-p", "NTPSynchronized", "--value").strip() == "yes"
     r.check(synchronized, "Clock", "synchronized", "not synchronized yet (Kerberos needs the right time)")
@@ -209,7 +201,7 @@ def remote_desktop(r: Report, settings: conf.Layers, address: bool) -> None:
     elif not address:
         r.add("WARN", "Broker or PC", "set, not checked: no address")
     else:
-        r.check(tcp_open(host, number, 4), "Broker or PC", f"set, answers on port {number}",
+        r.check(why.knock(host, number, 4) == "open", "Broker or PC", f"set, answers on port {number}",
                 f"set, does not answer on port {number}", "FAIL")
     if not settings.get("MGMT_SHARE"):
         r.add("OK", "Management folder", "not set (optional)")
