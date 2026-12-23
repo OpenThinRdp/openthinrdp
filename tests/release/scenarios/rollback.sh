@@ -24,10 +24,10 @@ scenario() {
   check_now
   need 300 "the next check says up to date on $back" status_says "up to date: $back"
   check "still $back: the version does not come back by itself" version_is "$back"
-  vm_off
+  vm_off 150 # (0.4.7 may be held 90 seconds by the FreeRDP it asks for its version)
   vm_start --fw bios --disk "$DISK"
   need 180 "ssh answers" vm_ssh true
   check "after a new start still $back" version_is "$back"
   updated_checks "$RELEASES/download/v$back"
-  vm_off
+  vm_off 150 # (0.4.7 may be held 90 seconds by the FreeRDP it asks for its version)
 }
