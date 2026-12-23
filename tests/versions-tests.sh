@@ -61,6 +61,9 @@ printf 'j7|%s|once||restart|*|0|\n' "$(date -d '-4 hours' '+%Y-%m-%d %H:%M')" > 
 ok "jobs: past the 3 hours a job that never started is not run" '[ ! -s $S/systemctl.log ] && ! grep -q "^j7=" $OTR_LIB/jobs-last'
 printf 'bad;id|%s|once||restart|*|0|\nj8|%s|once||format-disk|*|0|\n' "$PAST" "$PAST" > $JF; sched
 ok "jobs: a line with a wrong name or an action it does not know is ignored" '[ ! -s $S/systemctl.log ] || { cat $S/systemctl.log; false; }'
+printf '#!/bin/bash\necho "$*" >> /tmp/sched/units.log\n' > $S/bin/systemd-run; chmod +x $S/bin/systemd-run
+printf 'j9|%s|once||message|*|0|Lunch at $5\n' "$PAST" > $JF; sched
+ok "jobs: a message is shown by a unit of its own (a child would end with the job's service), its text as written" 'grep -q -- "--collect .*--expand-environment=no .*kiosk.screens.ask ask .*--text=Lunch at \$5" $S/units.log && grep -q "^j9=done@" $OTR_LIB/jobs-last'
 rm -f $JF $OTR_LIB/jobs-state $OTR_LIB/jobs-last
 # --- switched on outside the hours, schedule.sh section 3. The time since the start, the screen and the
 # answer to the warning are fakes: /tmp/sched/uptime, xorg (0 = running), askrc (1 = Cancel, 70 = no answer)

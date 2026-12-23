@@ -91,9 +91,10 @@ run_jobs(){
     if [ "$act" != update ] && [ "$BOOTED" -gt "$t" ]; then job_result "$id" "$t" off "$act" "switched on after the time"; continue; fi
     case "$act" in
       message)
-        setsid runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 "$OTR/run" kiosk.screens.ask ask --heading="$(cfg TITLE)" --text="$text" \
-          --button="OK:0" --primary=0 --timeout=900 >/dev/null 2>&1 < /dev/null &
-        job_result "$id" "$t" "done" "$act" ;;
+        # a unit of its own: a child of this oneshot service would end with it, the window unseen
+        systemd-run --collect --no-block --quiet --expand-environment=no --unit="openthinrdp-message-$$-$id" \
+          runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 "$OTR/run" kiosk.screens.ask ask --heading="$(cfg TITLE)" --text="$text" \
+          --button="OK:0" --primary=0 --timeout=900 && job_result "$id" "$t" "done" "$act" ;;
       update)
         rm -f "$OTR_LIB/update/github-checked"; touch /run/openthinrdp-update-now
         systemctl start --no-block openthinrdp-report.service; job_result "$id" "$t" "done" "$act" ;;
