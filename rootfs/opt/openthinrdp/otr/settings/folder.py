@@ -22,6 +22,7 @@ STATUS = paths.STATE / "central-status"
 MANAGED = paths.STATE / "central-managed"  # the keys the folder set at the last run
 REJECTED = paths.STATE / "central-rejected"  # the files refused, said once
 KEPT = paths.STATE / "central-release-failed"
+NOT_APPLIED = paths.STATE / "central-not-applied"  # the programs and secrets that failed, tried again
 
 
 def parse(text: str) -> dict[str, str]:
@@ -90,6 +91,16 @@ class Run:
     def reasons(self, check: Check) -> str:
         return self.folder.hide(" ".join(save.explained(check, self.say)))
 
+    def put_in_use(self, check: Check) -> None:
+        """Saved and in use. What failed is kept, said once and tried again at the next report."""
+        if failed := save.commit(check):
+            names = " ".join(failed)
+            event = f"central configuration saved, but not all of it is in use: {names} failed, tried again later"
+            once(NOT_APPLIED, names, event)
+        elif NOT_APPLIED.exists():
+            NOT_APPLIED.unlink()
+            events.event("central configuration: all of it is in use now")
+
     def release(self) -> tuple[list[str], list[str]]:
         """The keys the folder set before and no longer does go back to the default: (released, kept because the rest
         would not be valid without them)."""
@@ -111,7 +122,7 @@ class Run:
                 f"{names} ({self.reasons(check)})",
             )
             return [], gone
-        save.commit(check)
+        self.put_in_use(check)
         KEPT.unlink(missing_ok=True)
         events.event(f"central configuration: keys no longer managed centrally, back to the defaults: {names}")
         return gone, []
@@ -127,23 +138,33 @@ class Run:
             return self.reject(self.reasons(wanted))
         current, new = (conf.parse("\n".join(save.printed(c))) for c in (self.check({}), wanted))
         differ = [k for k in new if new[k] != current[k]]
-        if differ:
+        if differ or NOT_APPLIED.exists():
             changes = self.check({k: self.folder.given[k] if k in SECRETS else new[k] for k in differ})
             if changes.errors:
                 return self.reject(self.reasons(changes))
-            save.commit(changes)
+            self.put_in_use(changes)
+        if differ:
             shown = " ".join(f"{k}(hidden)" if k in SECRETS else k for k in differ)
             events.event(f"central configuration applied: {shown}")
         REJECTED.unlink(missing_ok=True)
         return f"applied {self.now}: {' '.join(differ)}" if differ else f"in line {self.now}"
 
     def status(self) -> str:
-        if not self.folder.copies and not files.read(MANAGED):
+        """The status to write: what is not in use counts, unless the files were refused."""
+        status = self._followed()
+        if (failed := files.read(NOT_APPLIED)) and not status.startswith("REJECTED"):
+            return f"NOT ALL APPLIED {self.now}: {failed} failed"
+        return status
+
+    def _followed(self) -> str:
+        if not self.folder.copies and not files.read(MANAGED) and not NOT_APPLIED.exists():
             return "no central configuration"
         self.folder.add_pending()
         released, kept = self.release()
         files.write(MANAGED, "".join(f"{k}\n" for k in sorted({*self.folder.given, *kept})))
         if not self.folder.copies:
+            if NOT_APPLIED.exists():
+                self.put_in_use(self.check({}))
             return "no central configuration" + (f" (released: {' '.join(released)})" if released else "")
         return self.apply()
 
