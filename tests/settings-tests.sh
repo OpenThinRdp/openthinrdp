@@ -143,7 +143,7 @@ rm -rf /tmp/fakejc
 # updates from the folder need the folder itself: refused without one, with or without an account (the account alone
 # does not name a folder), accepted with it
 ok "no folder and no account: folder updates refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
-CF=$(. $OTR/lib/secrets.sh; secret_path smb.cred); mkdir -p "$(dirname "$CF")"; printf 'username=svc\npassword=x\n' > "$CF"
+CF=$OTR_ETC/smb.cred; mkdir -p "$(dirname "$CF")"; printf 'username=svc\npassword=x\n' > "$CF"
 ok "no folder, account only in the credentials file: folder updates still refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
 rm -f "$CF"
 ok "a folder set: folder updates accepted" 'check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=//fs.example.test/Devices")"'

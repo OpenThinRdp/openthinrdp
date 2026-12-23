@@ -6,13 +6,12 @@ import shutil
 import socket
 from functools import cached_property
 
-from .. import conf, files, paths, shell
+from .. import conf, files, paths, shell, vault
 from . import pin
 
-LIBRARIES = "common secrets browsers"
-# in one call, each cut by a NUL: the browsers its processor can have, the saved secrets
-FACTS = r"""bro_names "$(otr_arch)"; printf '\0'
-for n in eap-password smb.cred wifi.conf; do cat "$(secret_path "$n")" 2>/dev/null | tr -d '\0'; printf '\0'; done"""
+LIBRARIES = "common browsers"
+# in one call: the browsers its processor can have
+FACTS = r"""bro_names "$(otr_arch)"; printf '\0'"""
 
 
 def started_by_kiosk() -> bool:
@@ -49,22 +48,22 @@ class Device:
 
     @property
     def eap_password(self) -> str:
-        return self._facts[1].split("\n")[0]
+        return (vault.Secret("eap-password").read() or "").split("\n")[0]
 
     @property
     def folder_login(self) -> str:
         """The file with the account of the management folder, as mount.cifs reads it."""
-        return self._facts[2]
+        return vault.Secret("smb.cred").read() or ""
 
     @property
     def folder_password(self) -> str:
-        return conf.parse(self._facts[2]).get("password", "")
+        return conf.parse(self.folder_login).get("password", "")
 
     @cached_property
     def _wifi_keys(self) -> dict[str, str]:
         """The key of each network of the Wi-Fi file, by the name as it is written there (in quotes, or in hex)."""
         keys: dict[str, str] = {}
-        for block in re.findall(r"network=\{(.*?)\n\s*\}", self._facts[3], re.DOTALL):
+        for block in re.findall(r"network=\{(.*?)\n\s*\}", vault.Secret("wifi.conf").read() or "", re.DOTALL):
             lines = dict(line.strip().partition("=")[::2] for line in block.split("\n"))
             if lines.get("psk"):
                 keys.setdefault(lines.get("ssid", ""), lines["psk"])

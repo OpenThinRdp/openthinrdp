@@ -172,7 +172,7 @@ class Stick(unittest.TestCase):
         stand_in.__enter__.return_value = partition
         with mock.patch.object(stick, "ROOT", root), mock.patch.object(stick, "mounted", lambda _: stand_in), \
                 mock.patch.object(stick.Path, "is_block_device", lambda _: True), \
-                mock.patch.object(stick, "plain_secrets", lambda: ["/etc/openthinrdp/smb.cred"]):
+                mock.patch.object(stick.vault, "PLAIN", {"smb.cred": Path("/etc/openthinrdp/smb.cred")}):
             stick.seed()
         upper = partition / "rw"
         copied = {path.name for path in upper.rglob("*") if path.is_file()}

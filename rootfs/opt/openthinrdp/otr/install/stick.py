@@ -18,7 +18,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import conf, device, events, files, paths, shell
+from .. import conf, device, events, files, paths, shell, vault
 from . import keep
 
 STATE = paths.RUN / "openthinrdp-persist"
@@ -148,10 +148,6 @@ def status() -> str:
     return (files.read(STATE) or "not a live stick").strip()
 
 
-def plain_secrets() -> list[str]:
-    return shell.fields("common secrets", r'printf "%s\0" "${OTR_SECRET_FILES[@]}"')
-
-
 def seed() -> None:
     part = (files.read(PARTITION) or "").strip()
     if not Path(part).is_block_device():
@@ -165,8 +161,8 @@ def seed() -> None:
             # from ROOT: the copy keeps each name under upper/
             subprocess.run(["cp", "-a", "--parents", found.relative_to(ROOT), upper], cwd=ROOT, check=False)
         # without the secrets that are plain files, and the record of networkd: its links are not in this copy
-        for name in [*plain_secrets(), "/var/lib/openthinrdp/network"]:
-            (upper / name.lstrip("/")).unlink(missing_ok=True)
+        for name in [*vault.PLAIN.values(), Path("/var/lib/openthinrdp/network")]:
+            (upper / name.relative_to("/")).unlink(missing_ok=True)
         shell.succeeds("sync")
 
 

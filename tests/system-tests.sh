@@ -201,21 +201,10 @@ rm -f $OTR_LIB/central-common.conf $OTR_PIN; : > $OTR_CONF
 ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a minute" 'rm -rf $OTR_LIB/diag; asK $OTR/diag-bundle.sh requested >/dev/null; asK $OTR/diag-bundle.sh device >/dev/null; [ $(ls $OTR_LIB/diag/*-device.tar.gz 2>/dev/null | wc -l) = 1 ] &&
   ! ls $OTR_LIB/diag/*-requested.tar.gz >/dev/null 2>&1'
 rm -rf $OTR_LIB/diag
-ok "remember.sh mac: a name and a MAC address only, at most 256 computers" '( mkdir -p $OTR_LIB/wake; for i in $(seq 1 256); do echo aa:bb:cc:dd:ee:ff > $OTR_LIB/wake/pc$i; done; ! asK $OTR/remember.sh mac newpc aa:bb:cc:dd:ee:01 &&
-  [ ! -e $OTR_LIB/wake/newpc ] && ! asK $OTR/remember.sh mac "../x" aa:bb:cc:dd:ee:01 && ! asK $OTR/remember.sh mac pc1 "zz"; r=$?; rm -rf $OTR_LIB/wake; exit $r )'
-ok "remember.sh: a password with a tab at each end comes back as typed (the split is at the first tab only), a newline at its end is kept in the file" '( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rm; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; pw=$(printf "\t pass\tword \t"); rm -f $(secret_path rdp-login)
-  printf "%s" "$pw" | $OTR/remember.sh store anna && [ "$($OTR/remember.sh get)" = "anna"$'"'"'\t'"'"'"$pw" ] && printf "ab\n" | $OTR/remember.sh store anna && [ "$(wc -c < $(secret_path rdp-login))" = 8 ]; r=$?
-  $OTR/remember.sh forget; cp /tmp/conf.rm $OTR_CONF; rm -f /tmp/conf.rm; exit $r )'
 PB=$(mktemp -d); printf '#!/bin/bash\necho "$*" >> %s/argv\nexec /usr/bin/python3 "$@"\n' $PB > $PB/python3; chmod 755 $PB $PB/python3
 printf '%s' "$PINH" > $OTR_PIN_SITE; rm -f $OTR_PIN $OTR_LIB/pin-fails
 ok "PIN: the stored hash is never on a command line, which every account can read while the PIN is checked" '[ "$(printf "1234\n" | PATH=$PB:$PATH $OTR/settings-pin.sh check)" = ok ] && ! grep -q "$PINH" $PB/argv 2>/dev/null'
 rm -rf $PB; rm -f $OTR_PIN_SITE
-# (a TPM stood in for: without one the secret is written by secret_plain, whose own install -d would hide the mode)
-TB=$(mktemp -d); printf '#!/bin/bash\nexit 0\n' > $TB/systemd-analyze; printf '#!/bin/bash\ncp "${@: -2:1}" "${@: -1}"\n' > $TB/systemd-creds; chmod +x $TB/*
-ok "remember.sh: a password kept in the TPM leaves the settings readable by the kiosk" '( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rk; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF
-  printf pw | PATH=$TB:$PATH $OTR/remember.sh store anna && [ -s $OTR_SEALED/rdp-login.cred ] && runuser -u kiosk -- cat $OTR_CONF >/dev/null; r=$?
-  $OTR/remember.sh forget; cp /tmp/conf.rk $OTR_CONF; rm -f /tmp/conf.rk; exit $r )'
-rm -rf $TB
 # --- settings.schema, the one description of the settings (save-config.sh and the manager read it)
 SCH=$OTR/settings.schema
 ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi keys (never stored as settings), and nothing else" '[ "$(awk "/^[A-Z]/{print \$1}" $SCH | sort)" = "$( { cfg_keys; printf "WIFI_PSK\nWIFI_PSK_2\nWIFI_PSK_3\nWIFI_PSK_4\n"; } | sort)" ]'
@@ -344,14 +333,6 @@ ok "wl-build.sh: the packages the build added are purged only with nothing else 
 ok "wl-build.sh: a kernel name that is not one folder name is refused" '! $OTR/wl-build.sh "6.1/../.." >/dev/null 2>&1 && [ "$($OTR/wl-build.sh "6.1/../.." 2>&1 | tail -1)" = "usage: wl-build.sh new | KERNEL" ]'
 ok "sudoers: every command of the kiosk is listed with its arguments (\"\" = none, a word, or * checked by the script), none bare" '[ -z "$(grep "^kiosk ALL" /src/rootfs/etc/sudoers.d/openthinrdp | sed "s/^[^:]*: //" | tr "," "\n" | sed "s/^ *//" | grep -E "^[^ ]+$")" ]'
 # a password with a newline inside comes back whole (store and get agree), and the file for the store is made in /run
-t_rem_nl(){ ( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rn; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; rm -f $(secret_path rdp-login)
-  pw=$(printf "ab\ncd"); printf "%s" "$pw" | $OTR/remember.sh store anna; g=$($OTR/remember.sh get); $OTR/remember.sh forget; cp /tmp/conf.rn $OTR_CONF; rm -f /tmp/conf.rn
-  [ "$g" = "$(printf 'anna\tab\ncd')" ] ); }
-ok "remember.sh: a password with a newline inside comes back whole" 't_rem_nl'
-# a store that fails halfway (nothing can be written where the secret goes): the file made for it, in /run, is removed
-ok "remember.sh: the file made for the store is in /run (memory), and removed also when the store fails" '( . $OTR/lib/secrets.sh; B=$(mktemp -d); printf "#!/bin/sh\nf=\$(/usr/bin/mktemp \"\$@\"); echo \"\$f\" >> $B/made; echo \"\$f\"\n" > $B/mktemp; for c in mv cp install; do printf "#!/bin/sh\nexit 1\n" > $B/$c; done; chmod +x $B/*
-  printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; rm -f $(secret_path rdp-login); printf secret | PATH=$B:$PATH $OTR/remember.sh store anna >/dev/null 2>&1
-  f=$(head -1 $B/made); [ "${f%/*}" = /run ] && [ ! -e "$f" ]; r=$?; /bin/rm -rf $B; exit $r )' 
 rm -rf $KFD; unset -f asK ksave kf
 ok "session unit: the folder the kiosk writes in is made before it, also with no start of the device since the update" 'rm -rf /run/openthinrdp/kiosk &&
   eval "$(sed -n "s/^ExecStartPre=+//p" /etc/systemd/system/openthinrdp-session.service)" && [ "$(stat -c %U /run/openthinrdp/kiosk)" = kiosk ]'

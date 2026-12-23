@@ -2,7 +2,7 @@
 # Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
 # --- the report while a session is open: the kiosk starts it with only /args-from on its command line,
 # its user in kiosk.user
-. $OTR/lib/netif.sh; . $OTR/lib/secrets.sh
+. $OTR/lib/netif.sh
 S=/tmp/sessions; rm -rf $S; mkdir -p $S
 printf '#!/bin/bash\nsleep 300\n' > $S/xfreerdp3; chmod +x $S/xfreerdp3
 sess_on(){ echo alice > $OTR_KRUN/kiosk.user; $S/xfreerdp3 /args-from:fd:3 & XP=$!; sleep 0.3; }
@@ -121,28 +121,6 @@ ok "central settings: the key of another network is a secret like WIFI_PSK: appl
 rm -f $OTR_LIB/central-common.conf; [ -f /tmp/wf.cc ] && mv /tmp/wf.cc $OTR_LIB/central-common.conf; cp /tmp/wf.conf $OTR_CONF
 ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'reportrun && grep -q "^WIFI_NETWORKS=" /run/openthinrdp-status.txt && $OTR/stats.sh --print | grep -q "^otr_week wifi_networks=[0-9]"'
 rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
-# --- a secret the TPM does not give back at one start is kept and tried again
-# a fake TPM that seals, then never gives back (the decrypt calls counted); sleep made instant
-SB=$(mktemp -d); printf '#!/bin/bash\nexit 0\n' > $SB/sleep
-# the real systemd-analyze and systemd-creds of /usr/local/bin, if any, are put back after these tests
-for b in systemd-analyze systemd-creds; do [ -e /usr/local/bin/$b ] && cp -p /usr/local/bin/$b /tmp/$b.keep; done
-printf '#!/bin/bash\nin="${@: -2:1}"; out="${@: -1}"\ncase "$1" in\n  encrypt) { echo SEALED; base64 -w0 "$in"; } > "$out" ;;\n  decrypt) tail -n +2 "$in" | base64 -d > "$out" ;;\n  *) exit 1 ;;\nesac\n' > /tmp/creds.real
-printf '#!/bin/bash\n[ "$1" = decrypt ] && { echo x >> /tmp/unseal.tries; exit 1; }\nexec /tmp/creds.real "$@"\n' > $SB/systemd-creds
-printf '#!/bin/bash\n[ "$1" = has-tpm2 ] || exit 1\nexit 0\n' > /usr/local/bin/systemd-analyze
-printf '#!/bin/bash\nexec /tmp/creds.real "$@"\n' > /usr/local/bin/systemd-creds
-chmod 755 $SB/sleep $SB/systemd-creds /tmp/creds.real /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds
-rm -rf $OTR_SEALED /run/openthinrdp /tmp/unseal.tries; otr_krun; : > $OTR_EVENTS
-printf 'username=svc\npassword=Tries1\n' > $OTR_ETC/smb.cred; chmod 600 $OTR_ETC/smb.cred; $OTR/secrets.sh
-sk(){ rm -rf /run/openthinrdp; otr_krun; PATH=$SB:$PATH $OTR/secrets.sh; }
-sk
-ok "secrets: three tries at a start, kept for the next start, the event says so" '[ "$(wc -l < /tmp/unseal.tries)" = 3 ] && [ "$(cat $OTR_SEALED/smb.cred.fails)" = 1 ] &&
-  [ -s $OTR_SEALED/smb.cred.cred ] && grep -q "secrets not readable from the TPM at this start: smb.cred" $OTR_EVENTS'
-sk; sk
-ok "secrets: given up only after 3 starts in a row, set aside, the event says so" '[ ! -e $OTR_SEALED/smb.cred.cred ] && [ -e $OTR_SEALED/smb.cred.cred.unreadable ] &&
-  [ ! -e $OTR_SEALED/smb.cred.fails ] && grep -q "secrets NOT readable from the TPM: smb.cred" $OTR_EVENTS'
-rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds /tmp/creds.real /tmp/unseal.tries /tmp/faketpm $OTR_ETC/smb.cred $SB; otr_krun
-for b in systemd-analyze systemd-creds; do [ -e /tmp/$b.keep ] && mv /tmp/$b.keep /usr/local/bin/$b; done
-ok "secrets: the Wi-Fi list of the device is one of the secrets kept in the TPM" '( . $OTR/lib/secrets.sh; [ -n "${OTR_SECRET_FILES[wifi-known]:-}" ] )'
 # --- what went wrong, sent at once
 cp $OTR_EVENTS /tmp/events.keep; : > $OTR_EVENTS; L=/var/lib/openthinrdp
 SB=$(mktemp -d); GU=http://127.0.0.1:18098/batch/

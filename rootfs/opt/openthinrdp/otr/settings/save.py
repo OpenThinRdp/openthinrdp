@@ -11,7 +11,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import conf, events, files, paths, texts
+from .. import vault, conf, events, files, paths, texts
 from . import apply, central, kiosk, pin, schema
 from .check import Check
 from .device import Device
@@ -91,7 +91,7 @@ def notes(check: Check, pending: list[str], outdated: list[str], failed: list[st
                      "(not in the image, not in config\\lang of the management folder): English")
     if check.lost_wifi_key:
         network = check.values["WIFI_SSID"]
-        events.event(f"settings: the Wi-Fi key of {network} is not readable on this device (TPM: {apply.secret_mode()}), other settings saved")
+        events.event(f"settings: the Wi-Fi key of {network} is not readable on this device (TPM: {vault.mode()}), other settings saved")
         said.append(("BAD_WIFIKEYLOST", network))
     return said
 

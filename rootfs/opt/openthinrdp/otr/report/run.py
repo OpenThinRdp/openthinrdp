@@ -102,7 +102,7 @@ def exchange(share: Share, folder: str, d: status.Device, log: Path) -> None:
         events.event(f"report: nothing taken from the management folder: {e}")
     else:
         attempt("languages", lambda: parts.languages(trust))
-        attempt("central settings", lambda: parts.settings(trust, d.name, d.facts["folder_login"], d.settings))
+        attempt("central settings", lambda: parts.settings(trust, d.name, d.folder_login, d.settings))
         attempt("certificates", lambda: parts.certificates(trust))
         attempt("SSH keys", lambda: parts.ssh_keys(trust))
         if trust.mode is not Mode.HOLD:         # nothing new while no valid manifest holds
@@ -117,10 +117,10 @@ def exchange(share: Share, folder: str, d: status.Device, log: Path) -> None:
 
 def folder(d: status.Device) -> None:
     unc, log = d.settings.get("MGMT_SHARE"), paths.LOG / "report.log"
-    credentials = d.facts["credentials"]
+    credentials = d.credentials
     if not unc:
         note(log, f"no management folder: status only in {OUT}")
-    elif not Path(credentials).is_file():
+    elif not credentials.is_file():
         note(log, f"no credentials in {credentials}: status only in {OUT}")
     else:
         with Share(unc, credentials, log) as share:

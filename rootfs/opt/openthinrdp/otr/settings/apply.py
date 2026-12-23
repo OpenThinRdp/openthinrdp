@@ -4,17 +4,12 @@ import socket
 import subprocess
 from pathlib import Path
 
-from .. import events, files, net, paths, shell
+from .. import events, files, net, paths
 from ..net import wifi as net_wifi
 from .check import Check
-from .device import LIBRARIES
 
 HOSTS = Path("/etc/hosts")
 PROGRAMS = (("browser-policy.sh",), ("schedule.sh", "alarm"), ("apply.sh", "now"))      # the alarm at once with the new times
-
-
-def secret_mode() -> str:
-    return shell.call(LIBRARIES, "secret_mode").stdout.decode().strip()
 
 
 def wifi(keys: dict[str, str]) -> bool:

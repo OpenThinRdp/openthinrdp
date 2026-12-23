@@ -26,7 +26,7 @@ def mount(unc: str, where: Path, credentials: str | Path, *options: str) -> subp
 
 
 class Share:
-    def __init__(self, unc: str, credentials: str, log: Path) -> None:
+    def __init__(self, unc: str, credentials: str | Path, log: Path) -> None:
         self.unc, self.credentials, self.log = unc.replace("\\", "/"), credentials, log
         self.root = MOUNT
 

@@ -1,11 +1,10 @@
 """The settings: values, kinds, the rules between them, what the kiosk may save."""
 import os
-import shutil
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, net, texts
+from otr import conf, files, net, texts
 from otr.net import eap
 from otr.settings import apply, central, folder, kiosk, pin, schema, values
 from otr.settings.check import Check
@@ -200,14 +199,12 @@ class Apply(unittest.TestCase):
         old = Path("/etc/openthinrdp/smb.cred")
         old.parent.mkdir(parents=True, exist_ok=True)
         old.write_text("username=before\n", encoding="ascii")
-        blocked = Path(f"{old}.new")
-        blocked.mkdir()                                             # nothing can be written there, as with a full disk
-        (blocked / "smb.cred").mkdir()
+        full = OSError(28, "No space left on device")
         try:
-            self.assertFalse(net.store_secret("smb.cred", "username=after\n"))
+            with mock.patch.object(files.os, "replace", side_effect=full):
+                self.assertFalse(net.store_secret("smb.cred", "username=after\n"))
             self.assertEqual(old.read_text(encoding="ascii"), "username=before\n")
         finally:
-            shutil.rmtree(blocked, ignore_errors=True)
             old.unlink()
 
 

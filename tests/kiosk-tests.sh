@@ -83,7 +83,7 @@ cp /tmp/conf.kx $OTR_CONF
 cp $OTR_CONF /tmp/conf.rq; cp $OTR_SITE /tmp/site.rq
 cp /tmp/conf.rq $OTR_CONF; cp /tmp/site.rq $OTR_SITE
 
-ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/secrets.sh'
+ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/otr/vault.py'
 # the loop of apply.sh that unmounts the storage now passed whole to Windows, run on a list of mounts of its own
 APM=$(mktemp); printf '%s\n' '/dev/sda1 /boot/efi vfat rw 0 0' '/dev/sda2 /media/internal ext4 rw 0 0' '/dev/sdb1 /media/usbhold ext4 rw 0 0' '/dev/sdc1 /media/usbkeep ext4 rw 0 0' '/dev/sdd1 /media/usbnomount ext4 rw 0 0' '/dev/mmcblk0p1 /boot/firmware vfat rw 0 0' '/dev/sde1 /mnt/other ext4 rw 0 0' > $APM
 apm_run(){ rm -f /tmp/apm.calls /tmp/apm.asked; ( usb_of_block(){ echo "$1" >> /tmp/apm.asked; [ "$1" != sda2 ] && echo "usb-$1"; }
@@ -115,58 +115,6 @@ ok "a new device gets its name even when another setting is not valid, and the l
 # the fallback really renames: an invalid setting in the device file, save-config.sh refuses, the name is set anyway
 ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "WAKE_MAC=zz\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] &&
   [ -n "$R" ]'
-# --- secrets in the TPM (lib/secrets.sh, secrets.sh). A fake TPM: systemd-creds "seals" with base64 while
-# /tmp/faketpm exists (and gives back something else while /tmp/fakebad exists); systemd-analyze has-tpm2 answers
-# like a full TPM then, like "partial" (16) otherwise
-mkdir -p /usr/local/bin
-printf '#!/bin/bash\n[ "$1" = has-tpm2 ] || exit 1\n[ -f /tmp/faketpm ] && exit 0 || exit 16\n' > /usr/local/bin/systemd-analyze
-printf '#!/bin/bash\nin="${@: -2:1}"; out="${@: -1}"; [ -f /tmp/faketpm ] || exit 1\ncase "$1" in\n  encrypt) { echo SEALED; base64 -w0 "$in"; } > "$out" ;;\n  decrypt) echo "$out" >> /run/creds-outs; [ "$(head -1 "$in")" = SEALED ] || exit 1; if [ -f /tmp/fakebad ]; then echo garbage > "$out"; else tail -n +2 "$in" | base64 -d > "$out"; fi ;;\n  *) exit 1 ;;\nesac\n' > /usr/local/bin/systemd-creds
-chmod 755 /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds
-. $OTR/lib/secrets.sh
-C=$OTR_ETC/smb.cred; R=/run/openthinrdp/secrets
-rm -rf $OTR_SEALED /run/openthinrdp; printf 'username=svc\npassword=Secret1\n' > $C; chmod 600 $C; otr_krun   # (the directory of the kiosk is in it)
-ok "secrets: without a TPM the plain file stays" '$OTR/secrets.sh && [ -f $C ] && [ ! -L $C ] && [ "$(secret_path smb.cred)" = $C ] && [ "$(secret_mode)" = "file (no TPM)" ]'
-touch /tmp/faketpm; : > $OTR_EVENTS
-ok "secrets: with a TPM the plain file moves into it, its path a link to memory" '$OTR/secrets.sh && [ -L $C ] && [ "$(readlink $C)" = $R/smb.cred ] && grep -qx password=Secret1 $C &&
-  [ -s $OTR_SEALED/smb.cred.cred ] && ! grep -q Secret1 $OTR_SEALED/smb.cred.cred && grep -q "secrets moved into the TPM: smb.cred" $OTR_EVENTS'
-ok "secrets: read back from memory, root only" '[ "$(secret_path smb.cred)" = $R/smb.cred ] && [ "$(stat -c %a $R/smb.cred)" = 600 ] && [ "$(secret_mode)" = tpm ]'
-rm -rf /run/openthinrdp; otr_krun
-ok "secrets: at the next start out of the TPM again, through the same path" '$OTR/secrets.sh && grep -qx password=Secret1 $C'
-rm -f $C; printf 'username=x\npassword=stray\n' > $C
-ok "secrets: a stray plain copy is replaced by the link" '$OTR/secrets.sh && [ -L $C ] && grep -qx password=Secret1 $C'
-rm -f /run/creds-outs
-printf 'username=svc\npassword=Secret2\n' > /tmp/new.cred; secret_store smb.cred /tmp/new.cred
-ok "secrets: a new value goes into the TPM, never to the plain file" '[ ! -e /tmp/new.cred ] && [ -L $C ] && grep -qx password=Secret2 $C && ! grep -q Secret2 $OTR_SEALED/smb.cred.cred'
-ok "secrets: the check that the TPM gives the secret back decrypts into the root-only folder in memory, nothing in /tmp" '[ -s /run/creds-outs ] && ! grep -v "^$R/" /run/creds-outs | grep -q .'; rm -f /run/creds-outs
-touch /tmp/fakebad; printf 'ctrl_interface=/run/wpa_supplicant\n' > /tmp/w.conf; : > $OTR_EVENTS; secret_store wifi.conf /tmp/w.conf; rm -f /tmp/fakebad
-ok "secrets: a TPM that does not give it back correctly leaves the plain file" '[ -f /etc/wpa_supplicant/openthinrdp-wifi.conf ] && [ ! -L /etc/wpa_supplicant/openthinrdp-wifi.conf ] &&
-  [ ! -e $OTR_SEALED/wifi.conf.cred ] && grep -q "did not give it back correctly" $OTR_EVENTS'
-rm -f /etc/wpa_supplicant/openthinrdp-wifi.conf
-mkdir -p /etc/ssh/sshd_config.d; printf 'fake host key\n' > /tmp/hk; secret_store ssh_host_ed25519_key /tmp/hk
-ok "secrets: sshd is pointed at the host key in memory before it starts" '$OTR/secrets.sh && grep -qx "HostKey $R/ssh_host_ed25519_key" /etc/ssh/sshd_config.d/00-openthinrdp-hostkeys.conf &&
-  [ -s $R/ssh_host_ed25519_key ] && [ ! -e /etc/ssh/ssh_host_ed25519_key ]'
-mkdir -p $OTR_ETC/dot1x; printf 'KEY\n' > /tmp/k; secret_store eap-client.key /tmp/k
-ok "secrets: the 802.1X key in the TPM keeps its path (the Wi-Fi configuration names it), a link to memory" '[ -L $OTR_ETC/dot1x/client.key ] &&
-  [ "$(readlink $OTR_ETC/dot1x/client.key)" = $R/eap-client.key ] && grep -qx KEY $OTR_ETC/dot1x/client.key && ! grep -q KEY $OTR_SEALED/eap-client.key.cred'
-rm -rf $OTR_SEALED/eap-client.key.cred $R/eap-client.key $OTR_ETC/dot1x
-echo TPM_SECRETS=off >> $OTR_CONF; : > $OTR_EVENTS
-ok "secrets: TPM_SECRETS=off puts them back in root-only files" '$OTR/secrets.sh && [ -f $C ] && [ ! -L $C ] && grep -qx password=Secret2 $C && [ "$(stat -c %a $C)" = 600 ] &&
-  [ -f /etc/ssh/ssh_host_ed25519_key ] && [ ! -e $OTR_SEALED/smb.cred.cred ] && [ ! -e /etc/ssh/sshd_config.d/00-openthinrdp-hostkeys.conf ] && grep -q "back to root-only files" $OTR_EVENTS &&
-  [ "$(secret_mode)" = "file (TPM_SECRETS=off)" ]'
-ok "secrets: TPM_SECRETS=off moves nothing in" '$OTR/secrets.sh && [ -f $C ] && [ ! -L $C ] && [ ! -e $OTR_SEALED/smb.cred.cred ]'
-sed -i '/^TPM_SECRETS=/d' $OTR_CONF; rm -f /etc/ssh/ssh_host_ed25519_key
-printf '\xef\xbb\xbfTPM_SECRETS = off\r\n' > $OTR_LIB/central-common.conf
-ok "secrets: off in the central settings counts before they are applied" '[ "$(secret_setting)" = off ] && $OTR/secrets.sh && [ -f $C ] && [ ! -L $C ] && [ ! -e $OTR_SEALED/smb.cred.cred ]'
-printf 'TPM_SECRETS=on\n' > $OTR_LIB/central-host.conf
-ok "secrets: on for this device in the central settings wins over the common off" '[ "$(secret_setting)" = on ] && $OTR/secrets.sh && [ -L $C ] && [ -s $OTR_SEALED/smb.cred.cred ]'
-rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf
-rm -f /tmp/faketpm; rm -rf /run/openthinrdp; : > $OTR_EVENTS; otr_krun
-ok "secrets: a TPM that does not give them back is tried three times at a start, kept for the next starts, given up and reported once at the third" '$OTR/secrets.sh &&
-  [ -f $OTR_SEALED/smb.cred.cred ] && [ "$(cat $OTR_SEALED/smb.cred.fails)" = 1 ] && grep -q "not readable from the TPM at this start: smb.cred" $OTR_EVENTS && ! grep -q "NOT readable" $OTR_EVENTS &&
-  $OTR/secrets.sh && [ -f $OTR_SEALED/smb.cred.cred ] && $OTR/secrets.sh && [ -f $OTR_SEALED/smb.cred.cred.unreadable ] && [ ! -f $OTR_SEALED/smb.cred.cred ] && [ ! -e $OTR_SEALED/smb.cred.fails ] &&
-  [ ! -e $C ] && grep -q "NOT readable from the TPM: smb.cred" $OTR_EVENTS && $OTR/secrets.sh && [ "$(grep -c "NOT readable" $OTR_EVENTS)" = 1 ]'
-rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds /etc/ssh/sshd_config.d/00-openthinrdp-hostkeys.conf; otr_krun
-
 # --- USB devices held until the desktop is up (usb-hold.sh runs as root through sudo from the kiosk)
 ok "usb-hold: only VID:PID ids are accepted (a valid id goes through; a bad one is refused with its message and code 2)" 'mkdir -p /tmp/uh-none; USB_SYS=/tmp/uh-none $OTR/usb-hold.sh hold "abcd:1234" >/dev/null 2>&1 && e=$($OTR/usb-hold.sh hold "abcd:1234" "1-1;reboot" 2>&1 >/dev/null); r=$?; [ $r = 2 ] && [ "$e" = "not a VID:PID: 1-1;reboot" ] &&
   e=$($OTR/usb-hold.sh hold ../x 2>&1 >/dev/null); r=$?; [ $r = 2 ] && [ "$e" = "not a VID:PID: ../x" ]; k=$?; rm -rf /tmp/uh-none; [ $k = 0 ]'

@@ -4,7 +4,6 @@
 #   boot = at startup
 #   now  = after a change: the services whose settings changed are restarted
 . /opt/openthinrdp/lib/common.sh
-. "$OTR/lib/secrets.sh"
 # one apply at a time (boot, settings dialog and central configuration all start it)
 exec 9>/run/openthinrdp-apply.lock
 flock -w "${OTR_LOCK_WAIT:-300}" 9 || { ev "apply: the lock of another apply was not released in time, gave up"; exit 1; }
@@ -107,23 +106,13 @@ ap_usb(){
 # --- SSH: only key login, keys in /etc/openthinrdp/authorized_keys (management folder or image), no root
 ap_ssh(){
   S=/etc/ssh/sshd_config.d/openthinrdp.conf
-  if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then
-    # the image is built without host keys (every device must have its own): created on first use, and kept in the
-    # TPM when there is one (lib/secrets.sh; sshd then reads them from memory)
-    # (two separate checks: one ls on both fails as soon as either is missing, and new keys would replace the ones
-    # moved into the TPM)
-    if ! ls /etc/ssh/ssh_host_*_key >/dev/null 2>&1 && ! ls "$OTR_SEALED"/ssh_host_*_key.cred >/dev/null 2>&1; then
-      ssh-keygen -A >/dev/null 2>&1
-      if secret_enabled; then
-        for k in ed25519 ecdsa rsa; do [ -s /etc/ssh/ssh_host_${k}_key ] && { t=$(mktemp); cp /etc/ssh/ssh_host_${k}_key "$t"; secret_store ssh_host_${k}_key "$t"; }; done
-      fi
-    fi
-  fi
+  # the host keys: made at the first use of SSH, sshd told where they are (vault.py)
+  K=""; [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ] && K=create
   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\nAuthorizedKeysFile %s\nAllowUsers otradmin\n' "$OTR_ETC/authorized_keys" > $S.new
   # SSH_PQ_ONLY=on: no classic key exchange at all. Off, OpenSSH 10 still takes ML-KEM with every client that has it
   [ "$(cfg SSH_PQ_ONLY)" = on ] && echo 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com' >> $S.new
   SC=0; cmp -s $S.new $S || { mv -f $S.new $S; SC=1; }; rm -f $S.new
-  secret_sshd_hostkeys && SC=1
+  "$OTR/run" vault host-keys $K && SC=1
   if [ "$(cfg SSH)" = on ] && [ -s "$OTR_ETC/authorized_keys" ]; then
     want on ssh; [ $SC = 1 ] && systemctl try-reload-or-restart ssh >/dev/null 2>&1
   else want off ssh; fi

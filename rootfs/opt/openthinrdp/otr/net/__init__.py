@@ -4,11 +4,10 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import files, paths, shell
+from .. import vault, files, paths, shell
 
 SYS = Path(os.environ.get("NETSYS", "/sys/class/net"))
 # who is in charge: "new VERSION", "trying VERSION", "failed VERSION why"; no file = the old network (ifupdown)
@@ -81,17 +80,12 @@ def host_port(value: str, port: int) -> tuple[str, int]:
 
 
 def secret_path(name: str) -> Path:
-    return Path(shell.call("common secrets", 'secret_path "$1"', name).stdout.decode().strip())
+    return vault.Secret(name).path()
 
 
 def store_secret(name: str, text: str) -> bool:
-    """Kept by lib/secrets.sh: in the TPM where there is one. False: not written, the old one stays."""
-    secret_path(name).parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as private:                      # root alone reads it; nothing stays, whatever happens
-        file = Path(private) / name
-        file.write_bytes(files.to_bytes(text))
-        return shell.call("common secrets", 'secret_store "$1" "$2"', name, str(file)).returncode == 0
+    return vault.Secret(name).keep(text)
 
 
 def forget_secret(name: str) -> None:
-    shell.call("common secrets", 'secret_forget "$1"', name)
+    vault.Secret(name).forget()
