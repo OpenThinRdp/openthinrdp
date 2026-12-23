@@ -137,6 +137,14 @@ if [ -n "$DEBS" ]; then
     apt_update
     # one that does not fit stops the update before any file of it is copied (auto-update.sh tries again later)
     KB=$(apt_need_kb install "${INST[@]}")
+    # the provider of the TPM (PIN and badge sign-in) needs libraries of Debian: without a mirror the rest goes in
+    # without it, and the next checks try again (packages-missing)
+    if [ -z "$KB" ] && [[ " ${INST[*]} " == */tpm2-openssl_* ]]; then
+      for i in "${!INST[@]}"; do [[ ${INST[i]} != */tpm2-openssl_* ]] || unset "INST[$i]"; done
+      echo "$(cat "$OTR_LIB/packages-missing" 2>/dev/null) tpm2-openssl" > "$OTR_LIB/packages-missing"
+      ev "software update: packages missing, the device runs without them: tpm2-openssl"
+      KB=$(apt_need_kb install "${INST[@]}")
+    fi
     [ -n "$KB" ] && ! disk_room "$KB" && give_up "$(disk_short "$KB") for ${INST[*]}"
     if apt_install "${INST[@]}" >/dev/null 2>&1; then log "installed: ${INST[*]}"
     else give_up "installing ${INST[*]}"; fi
