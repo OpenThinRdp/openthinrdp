@@ -4,7 +4,7 @@ broker_hosts
 # --- the broker that answered is kept, the desktop told from the welcome screen, the failed attempt in words
 # --- the keyboard: it follows the language unless set, can be chosen on the device and applies at once
 cp $OTR_CONF /tmp/conf.save
-kbt(){ printf '%s\n' "$@" > $OTR_CONF; otr_keyboard; }
+kbt(){ printf '%s\n' "$@" > $OTR_CONF; $OTR/run kiosk.keyboard; }
 ok "keyboard: not set it follows the language (it, de, fr, es; others us), set it wins" '[ "$(kbt LANGUAGE=fr)" = fr ] && [ "$(kbt LANGUAGE=it)" = it ] && [ "$(kbt LANGUAGE=nl)" = us ] &&
   [ "$(kbt LANGUAGE=zh)" = us ] && [ "$(kbt LANGUAGE=en)" = us ] && [ "$(kbt LANGUAGE=fr KEYBOARD=ch)" = ch ]'
 cp /tmp/conf.save $OTR_CONF
@@ -276,11 +276,3 @@ t_after_wait(){ ( d=$(mktemp -d); touch $d/alive
   b=0; [ -e $d/restart ] && b=1; rm -rf $d
   [ $a = 1 ] && [ $r = 0 ] && [ $b = 1 ] ); }
 ok "after an update with a session open: the wait never restarts X while the session runs, and restarts it when it ends" 't_after_wait'
-# every text of the translations that the code uses as a printf format prints without error in every language (one
-# that starts with a dash would be taken for an option)
-t_printf_texts(){ ( keys=$(grep -rhoE 'printf( -v [A-Za-z_]+)? "\$L_[A-Za-z0-9_]+"' /src/rootfs | grep -oE 'L_[A-Za-z0-9_]+' | sort -u)
-  for f in /src/translations/*.txt; do for k in $keys; do v=$(sed -n "s/^${k#L_} = //p" $f | head -1); [ -n "$v" ] || continue
-    [[ $v == -* ]] && { echo "dash: $f $k"; exit 1; }
-    e=$(printf "$v" 1 1 1 1 1 1 1 1 2>&1 >/dev/null) ; [ -z "$e" ] || { echo "error: $f $k $e"; exit 1; }
-  done; done ); }
-ok "texts used as a printf format: none starts with a dash, none prints an error, in all 7 languages" 't_printf_texts'

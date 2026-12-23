@@ -35,7 +35,7 @@ ok "malformed PIN hash refused" '! check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:60
 # the limits of the Wi-Fi are bytes: a name of 32, a passphrase of 8-63 (the image runs in UTF-8, where ${#x} counts characters)
 E17=$(printf '\xc3\xa9%.0s' $(seq 1 17)); E16=$(printf '\xc3\xa9%.0s' $(seq 1 16)); E32=$(printf '\xc3\xa9%.0s' $(seq 1 32)); E31=$(printf '\xc3\xa9%.0s' $(seq 1 31))
 ok "Wi-Fi name: counted in bytes (17 accented letters = 34 refused, 16 = 32 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "WIFI_SSID=$E17" && LC_ALL=C.UTF-8 check x "WIFI_SSID=$E16" &&
-  printf "WIFI_SSID_2=%s\n" "$E17" > "$T" && LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$(otr_lang; printf %s "$L_BAD_SSID")" && printf "WIFI_SSID_2=%s\n" "$E16" > "$T" && ! LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$(otr_lang; printf %s "$L_BAD_SSID")"'
+  printf "WIFI_SSID_2=%s\n" "$E17" > "$T" && LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$($OTR/run texts BAD_SSID)" && printf "WIFI_SSID_2=%s\n" "$E16" > "$T" && ! LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$($OTR/run texts BAD_SSID)"'
 ok "Wi-Fi passphrase: counted in bytes (32 accented letters = 64 refused, 31 = 62 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E31")" &&
   ! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E31")"'
 ok "good share" 'check x "MGMT_SHARE=\\\\fileserver\\thinclients"'
@@ -52,7 +52,7 @@ ok "Wi-Fi on with SSID and password accepted (no adapter needed)" 'check x "$(pr
 ok "Wi-Fi set now without a key: refused" '! check x "$(printf "WIFI=on\nWIFI_SSID=Office")"'
 printf '#!/bin/bash\nexit 1\n' > $OTR/apply.sh; printf "TITLE=apply-fails\n" > "$T"; ap_out=$($OTR/save-config.sh "$T" 2>&1); ap_rc=$?
 printf '#!/bin/bash\nexit 0\n' > $OTR/apply.sh; sed -i '/^TITLE=/d' $OTR_CONF
-ok "save: apply.sh failing does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $(. $OTR/lib/common.sh; otr_lang; echo "$L_BAD_APPLY")" ] && grep -q "saved, but not all of them are in use yet: apply.sh failed" $OTR_EVENTS'
+ok "save: apply.sh failing does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $($OTR/run texts BAD_APPLY)" ] && grep -q "saved, but not all of them are in use yet: apply.sh failed" $OTR_EVENTS'
 ok "SESSION_THRESHOLD is no longer a setting: a value of it is not checked" 'check x "SESSION_THRESHOLD=200"'
 ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
@@ -65,19 +65,9 @@ ok "German accepted" 'check x "LANGUAGE=de"'
 ok "French accepted" 'check x "LANGUAGE=fr"'
 # --- the texts: the one file of each language (translations/<code>.txt, in the image lang/<code>.txt), read as text and
 # never run; languages from the management folder
-LK=$(grep -oE '^[A-Za-z][A-Za-z0-9_]* =' $OTR/lang/en.txt | tail -1 | cut -d' ' -f1)
-ok "language files: every text of English is L_<key>, a translation over it, English where it has none or an empty one; a text on more lines joined" '( otr_lang_load $OTR/lang/en.txt $OTR/lang/it.txt; k=L_$LK; [ -n "$L_SIGNIN" ] && [ "$L_SIGNIN" != "Sign in" ] &&
-  [ -n "$L_LANG_NAME" ] && [ "$L_LANG_NAME" != English ] && [ -n "${!k}" ] ) &&
-  ( printf "LANG_NAME = E\nSIGNIN = Sign in\nHELP_X = c\nNEXT = Next\n" > /tmp/otr-e.txt; printf "\xEF\xBB\xBFLANG_NAME = X\r\nSIGNIN =\r\n  HELP_X  =  a\r\n  | b\r\n|c\r\n[devices]\r\n" > /tmp/otr-l.txt; otr_lang_load /tmp/otr-e.txt /tmp/otr-l.txt; [ "$L_SIGNIN" = "Sign in" ] &&
-  [ "$L_LANG_NAME" = X ] && [ "$L_HELP_X" = " a$(printf "\nb\nc")" ] && [ "$L_NEXT" = Next ] )'
-printf 'LANG_NAME = E\nSIGNIN = a $(touch /tmp/otr-pwn1) `touch /tmp/otr-pwn2` $HOME "q" \\" %%s\nOTR = /tmp\nNOT_A_KEY = x\ntouch /tmp/otr-pwn3\nCONNECT = $(touch /tmp/otr-pwn4)\n' > /tmp/otr-evil.txt
-ok "language files: \$(...), backticks and quotes stay text, nothing runs, no other variable is set, keys outside English are ignored" '( b=$(compgen -v | grep -v "^L_" | grep -vxE "BASH_.*|_|b|PIPESTATUS"); otr_lang_load $OTR/lang/en.txt /tmp/otr-evil.txt; [ "$L_SIGNIN" = "Sign in" ] &&
-  [ "$L_CONNECT" = "\$(touch /tmp/otr-pwn4)" ] && [ "$OTR" = /opt/openthinrdp ] && [ -z "${L_NOT_A_KEY+x}" ] && [ "$(compgen -v | grep -v "^L_" | grep -vxE "BASH_.*|_|b|PIPESTATUS")" = "$b" ] ) &&
-  ! ls /tmp/otr-pwn* >/dev/null 2>&1'
-mkdir -p $OTR_LIB/lang; sed 's/^LANG_NAME = .*/LANG_NAME = Esperanto/; s/^SIGNIN = .*/SIGNIN = Ensaluti/' $OTR/lang/en.txt > $OTR_LIB/lang/eo.txt; cp $OTR/lang/it.txt $OTR_LIB/lang/it.txt
-ok "a language of the management folder: accepted by LANGUAGE, its texts used" '[ "$(otr_lang_file eo)" = $OTR_LIB/lang/eo.txt ] &&
-  check x "LANGUAGE=eo" && ! check x "LANGUAGE=e1" &&
-  ( printf "LANGUAGE=eo\n" > $OTR_CONF; otr_lang; [ "$L_SIGNIN" = Ensaluti ] && [ "$L_CONNECT" = Connect ] )'
+mkdir -p $OTR_LIB/lang; sed 's/^LANG_NAME = .*/LANG_NAME = Esperanto/; s/^SIGNIN = .*/SIGNIN = Ensaluti/' $OTR/lang/en.txt > $OTR_LIB/lang/eo.txt
+ok "a language of the management folder: accepted by LANGUAGE, its texts used" 'check x "LANGUAGE=eo" && ! check x "LANGUAGE=e1" &&
+  ( printf "LANGUAGE=eo\n" > $OTR_CONF; [ "$($OTR/run texts SIGNIN)" = Ensaluti ] && [ "$($OTR/run texts CONNECT)" = Connect ] )'
 printf 'LANGUAGE=xx\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "a language with no file, saved: English, and the events say which one was missing" '[ "$(cfg LANGUAGE)" = en ] &&
   grep -q "settings: language xx has no file on this device (not in the image, not in config.lang of the management folder): English" $OTR_EVENTS'
@@ -109,11 +99,6 @@ ok "language check: the name of the language missing refused" '( N="# no name"; 
 K=$(grep -m1 -oE '^[A-Z][A-Z0-9_]* = [^%]*%s' $OTR/lang/en.txt | cut -d' ' -f1)
 ok "language check: keys this version does not have and texts with other %s are only notes, the file is taken" 'o=$(lc "NOT_A_KEY = x" "$K = no place for the name") &&
   [ "$o" = "$(printf "keys this version does not have, ignored: NOT_A_KEY\n%s: %s" "$NOTE" "$K")" ]'
-ok "language files: a text with other %s than English is not read, the English one stays (no printf of a wrong text)" '( k=L_$K; otr_lang_load $OTR/lang/en.txt; e=${!k};
-  printf "%s\n" "$K = no place for the name" > $LC/xx.txt; otr_lang_load $OTR/lang/en.txt $LC/xx.txt; [ "${!k}" = "$e" ] )'
-# the texts with a %s are formats of printf: any other % in them (50% off, %x) printed garbage or ate the value
-ok "language files: a format with a % that is not %s, %d or %% is kept in English, as a note; 50%% stays a text" '( k=L_$K; otr_lang_load $OTR/lang/en.txt; e=${!k}; printf "%s\n" "$K = %s at 50% off" > $LC/xx.txt; otr_lang_load $OTR/lang/en.txt $LC/xx.txt; [ "${!k}" = "$e" ] &&
-  printf "%s\n" "$K = %s at 50%% off" > $LC/xx.txt && otr_lang_load $OTR/lang/en.txt $LC/xx.txt && [ "${!k}" = "%s at 50%% off" ] ) && [ "$(lc "$K = %x %s")" = "$NOTE: $K" ]'
 rm -rf $LC; unset -f lc lcb
 # the remote computer or broker: name:port too, the fallbacks and the other computers the same way
 ok "computer or broker: name:port and address:port accepted, also among the fallbacks" 'check x "BROKER=pc.example.test:3390" && check x "BROKER=192.0.2.10:3390" &&

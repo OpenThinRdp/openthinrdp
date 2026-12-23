@@ -13,7 +13,7 @@ from otr.report.trust import Trust
 
 here = Path(sys.argv[1])
 paths.STATE, paths.ETC, paths.CONF, paths.EVENTS = here / "lib", here / "etc", here / "etc/conf", here / "ev"
-device = (f'OTR_LIB="{paths.STATE}"; OTR_LANG_USER=$OTR_LIB/lang; OTR_ETC="{paths.ETC}"; OTR_CONF="{paths.CONF}"; '
+device = (f'OTR_LIB="{paths.STATE}"; OTR_ETC="{paths.ETC}"; OTR_CONF="{paths.CONF}"; '
           f'OTR_PQ_SITE=$OTR_ETC/update-key-mldsa.pem; OTR_EVENTS="{paths.EVENTS}"; ')
 call = shell.call
 shell.call = lambda libraries, code, *args, **options: call(libraries, device + code, *args, **options)

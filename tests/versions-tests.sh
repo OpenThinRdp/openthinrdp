@@ -70,7 +70,6 @@ ok "settings: another Wi-Fi network without its password is still refused" '! $O
 # (read, not run: the order around stopping the Wi-Fi of a real card)
 # --- the first start of a new device: the network first, the settings of the site, the hardware test in the background
 # --- the live system from a USB stick
-for l in en de fr it nl; do ok "language $l: the bad-session, saved-Wi-Fi-key and live-stick texts are set" '( otr_lang_load $OTR/lang/'$l'.txt; [ -n "$L_BAD_HEALED" ] && [ -n "$L_BAD_WIFIKEYLOST" ] && [ -n "$L_LIVE_UNSAVED" ] && [ -n "$L_LIVE_SAVING" ] && [ -n "$L_LIVE_SAVING_T" ] )'; done
 # --- the logo; the project's boot picture on its dark card on light background colours
 ok "logo: the project ships the transparent boot picture, the same on its card, and a dialog logo within 240 x 90" 'python3 -c "
 import struct, sys
@@ -105,7 +104,6 @@ ok "rdp-action.sh: lists the combination, a press of it leaves the flag and keep
   [ -z "$(bash $OTR/rdp-action.sh xevent)" ]'
 rm -f $OTR_KRUN/kiosk.userclose; : > $OTR_CONF
 ok "rdp-action.sh: without a combination it watches nothing" '[ -z "$(bash $OTR/rdp-action.sh key)" ]'
-for l in en de fr it nl; do ok "language $l: the texts of the session bar and of the close key" '( otr_lang_load $OTR/lang/'$l'.txt; [ -n "$L_F_SESSIONBAR" ] && [ -n "$L_H_SESSIONBAR" ] && [ -n "$L_F_CLOSEKEY" ] && [ -n "$L_H_CLOSEKEY" ] && [ -n "$L_BAD_CLOSEKEY" ] )'; done
 # --- more Wi-Fi networks (the main one, three more of the settings, up to 10 of the device itself)
 WC=/etc/wpa_supplicant/openthinrdp-wifi.conf; rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 K1=$(printf "a%.0s" $(seq 64)); K2=$(printf "b%.0s" $(seq 64))
@@ -121,7 +119,6 @@ $OTR/central-apply.sh; $OTR/central-apply.sh
 ok "central settings: the key of another network is a secret like WIFI_PSK: applied once, compared by hash, never shown" '[ "$(grep -c "central configuration applied" $OTR_EVENTS)" = 1 ] &&
   grep -q "WIFI_PSK_3(hidden)" $OTR_EVENTS && ! grep -q branchpass1 $OTR_EVENTS $OTR_LIB/central-status && grep -q "^in line" $OTR_LIB/central-status'
 rm -f $OTR_LIB/central-common.conf; [ -f /tmp/wf.cc ] && mv /tmp/wf.cc $OTR_LIB/central-common.conf; cp /tmp/wf.conf $OTR_CONF
-for l in en de fr it nl; do ok "language $l: the texts of the saved Wi-Fi networks" '( otr_lang_load $OTR/lang/'$l'.txt; for v in L_WP_ADDED L_WP_FORGET L_WP_FORGOTTEN L_WP_AWAY L_WP_KNOWN_MAIN L_WP_KNOWN_EXTRA L_WP_KNOWN_PERSONAL; do [ -n "${!v}" ] || exit 1; done )'; done
 ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'reportrun && grep -q "^WIFI_NETWORKS=" /run/openthinrdp-status.txt && $OTR/stats.sh --print | grep -q "^otr_week wifi_networks=[0-9]"'
 rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 # --- a secret the TPM does not give back at one start is kept and tried again

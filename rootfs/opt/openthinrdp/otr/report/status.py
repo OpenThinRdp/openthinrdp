@@ -9,6 +9,7 @@ from functools import cached_property
 from pathlib import Path
 
 from .. import conf, device, events, files, hardware, net, paths, shell, signed
+from ..kiosk import keyboard
 from ..net import eap, wifi
 from ..settings import central, pin
 
@@ -16,7 +17,7 @@ LIBRARIES = "common secrets"
 # what only the shell libraries know yet, in one call: a name, then what prints its value
 FACTS = {
     "vm": "kread kiosk.vm 80 | head -1", "quality": "kread kiosk.quality 256 | head -1", "kbd_x": "kread kiosk.kbd 64 | head -1",
-    "keyboard": "otr_keyboard", "secrets": "secret_mode", "credentials": "secret_path smb.cred",
+    "secrets": "secret_mode", "credentials": "secret_path smb.cred",
     "folder_login": 'cat "$(secret_path smb.cred)" 2>/dev/null',
 }
 UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
@@ -277,7 +278,7 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("MONITORS", monitors), ("WEBCAM", webcam), ("USB", usb), ("PERIPHERALS", peripherals),
     ("HW_MODEL", lambda d: f"{d.model.vendor} {d.model.product}"), ("HW_SERIAL", lambda d: d.model.serial),
     ("BIOS", lambda d: f"{d.model.bios_version} {d.model.bios_date}"), ("FW_AC_RECOVERY", ac_recovery),
-    ("SESSION_QUALITY", quality), ("KEYBOARD", fact("keyboard")),
+    ("SESSION_QUALITY", quality), ("KEYBOARD", lambda d: keyboard.wanted(d.settings)),
     ("KEYBOARD_X", lambda d: k if re.fullmatch(r"[a-z][a-z0-9_,-]{0,40}", k := d.facts["kbd_x"]) else None),
     ("JOBS", jobs), ("TEMPERATURE", temperature), ("DISK_FREE", disk_free), ("RAM", ram), ("CPU_LOAD", cpu_load),
     ("FAILED_UNITS", failed_units), ("SYSTEM_ERRORS", lambda _d: len(journal_errors())),

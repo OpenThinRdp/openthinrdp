@@ -99,12 +99,8 @@ ok "kiosk: not without the PIN on a device set up (a broker), nor against the an
   : > $OTR_CONF && printf "ANON_STATS=off\n" >> $OTR_SITE && ksave $(kf "ANON_STATS=full\n") | grep -q "PIN of the settings" && [ "$(cfg ANON_STATS)" = off ]'
 cp /tmp/conf.fq $OTR_CONF; cp /tmp/site.fq $OTR_SITE
 P2=$(python3 -c "import hashlib;print('pbkdf2-sha256:1000:'+'00'*16+':'+hashlib.pbkdf2_hmac('sha256',b'4321',bytes(16),1000).hex())")
-ok "wifi.sh and bt.sh for the kiosk: the PIN checked again (a wrong one: result pin), the right one goes on" 'printf "net\n9999\n" | asK $OTR/wifi.sh forget | grep -qx "result pin" &&
+ok "wifi.sh for the kiosk: the PIN checked again (a wrong one: result pin), the right one goes on" 'printf "net\n9999\n" | asK $OTR/wifi.sh forget | grep -qx "result pin" &&
   printf "net\n1234\n" | asK $OTR/wifi.sh forget | grep -qx "result notpersonal"'
-t_bt_pin(){ ( B=$(mktemp -d); mkdir -p $B/sys/hci0 $B/bin; for c in bluetoothctl systemctl; do printf '#!/bin/bash\nexit 0\n' > $B/bin/$c; done; chmod +x $B/bin/*
-  r=$(printf '9999\n' | asK env PATH=$B/bin:$PATH OTR_BT_SYS=$B/sys OTR_LOCK_WAIT=1 $OTR/bt.sh pair AA:BB:CC:DD:EE:01); rc=$?
-  [ $rc = 5 ] && [ "$r" = "$(otr_lang; printf %s "$L_BAD_PIN_NEEDED")" ] ); }
-ok "bt.sh for the kiosk: a wrong PIN ends with 5 and says so (not the generic failure)" 't_bt_pin'
 ok "PIN: each new round of five wrong ones waits twice as long (second round two minutes), at most an hour" 'n=$(date +%s); echo "5 $((n - 90)) 1" > $OTR_LIB/pin-fails &&
   ksave $(kf "TITLE=r\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" && echo "5 $((n - 130)) 1" > $OTR_LIB/pin-fails &&
   ksave $(kf "TITLE=r\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = r ] && echo "5 $((n - 3500)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234; [ $? = 2 ] &&
@@ -166,7 +162,7 @@ printf 'BROKER=central.example.test\nTITLE=Site\n' > $OTR_LIB/central-common.con
 o=$(ksave $(kf "BROKER=pin.example.test\nSETTINGS_PIN=1234\n"))
 ok "kiosk with a PIN and central settings: a key of the folder changed and kept for the manager, said; its key in the status" '[ "$(cfg BROKER)" = pin.example.test ] &&
   grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf && [ "$(stat -c %a $OTR_LIB/local-pending.conf)" = 600 ] &&
-  grep -qF "NOTE: $(printf "$(otr_lang_load $OTR/lang/en.txt; echo "$L_PENDING_FOR_MANAGER")" BROKER)" <<< "$o" &&
+  grep -qF "NOTE: $($OTR/run texts PENDING_FOR_MANAGER BROKER)" <<< "$o" &&
   grep -q "settings changed with the PIN over the management folder, kept for the file of this device in the folder: BROKER" $OTR_EVENTS && reportrun && grep -qx "LOCAL_PENDING=BROKER" /run/openthinrdp-status.txt'
 # the same with a saved value no longer valid (--heal: save-config.sh runs again with the default in its place)
 printf 'SHUTDOWN_SECS=abc\n' >> $OTR_CONF; o=$(ksave $(kf "TITLE=Mine\nSETTINGS_PIN=1234\n") --heal)

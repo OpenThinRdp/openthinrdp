@@ -30,10 +30,6 @@ otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" =
 OTR_PIN=$OTR_ETC/settings-pin
 OTR_PIN_SITE=$OTR_ETC/settings-pin-site
 
-# otr_fmt TEXT VALUE...: TEXT with each %s replaced by the next VALUE. Any other % stays as it is: a translation passed to
-# printf as the format would lose the message at a stray % (100%)
-otr_fmt(){ local t=$1 r="" v; shift; for v; do [[ $t == *%s* ]] || break; r+=${t%%%s*}$v; t=${t#*%s}; done; printf '%s' "$r$t"; }
-
 # otr_name_ok NAME: a name from outside (a stick label, a group, a file name) is safe to put in a path as one name: not
 # empty, no "/", no control character, no leading dot (so never "." or "..", which would walk out of the directory)
 otr_name_ok(){ [[ -n ${1-} && $1 != .* && $1 != */* && $1 != *[[:cntrl:]]* ]]; }
@@ -113,9 +109,6 @@ host_port(){ [ -n "$1" ] || return 0; local h=$1 p=${2-3389}
     *:*)     p=${h##*:}; h=${h%:*} ;;
   esac
   echo "$h $p"; }
-
-# the texts and the keyboard: lib/lang.sh (next to this file, also inside an update package)
-. "${BASH_SOURCE[0]%/*}/lang.sh"
 
 # an installed system that boots its own initramfs (not the live system of the ISO): GRUB on a PC, the firmware
 # partition of the Raspberry Pi image (raspi-firmware copies every new initramfs there)

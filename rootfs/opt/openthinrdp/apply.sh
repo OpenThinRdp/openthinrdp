@@ -131,7 +131,7 @@ ap_ssh(){
 
 # --- keyboard (console + X; X takes it at the next start of the session)
 ap_keyboard(){
-  K=$(otr_keyboard)
+  K=$("$OTR/run" kiosk.keyboard)
   if [ -n "$K" ] && ! grep -qx "XKBLAYOUT=\"$K\"" /etc/default/keyboard 2>/dev/null; then
     printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\n' "$K" > /etc/default/keyboard.new && mv -f /etc/default/keyboard.new /etc/default/keyboard ||
       { rm -f /etc/default/keyboard.new; ev "keyboard: /etc/default/keyboard could not be written"; }
