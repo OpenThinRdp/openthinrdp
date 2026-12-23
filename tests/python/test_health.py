@@ -17,6 +17,17 @@ class Hidden(unittest.TestCase):
         self.assertIn("a=1", text)
         self.assertIn("TITLE=plain", text)
 
+    def test_passwords_in_freerdp_options_and_addresses(self) -> None:
+        text = bundle.redact(
+            "RDP_EXTRA=/p:pw1 /gp:pw2 /gateway:g:gw.test,u:ann,p:pw3 /f\n"
+            "xfreerdp3 /v:pc /pth:pw4\nWEB_URL=https://ann:pw5@web.test/x proxy http://u:pw6@10.0.0.1:8080\n"
+            "KIOSK_URL=https://web.test:8443/p:plain@x\n"
+        )
+        for secret in ("pw1", "pw2", "pw3", "pw4", "pw5", "pw6"):
+            self.assertNotIn(secret, text)
+        for kept in ("u:ann", "/f", "/v:pc", "@web.test/x", "https://web.test:8443/p:plain@x"):
+            self.assertIn(kept, text)
+
     def test_kernel_messages(self) -> None:
         said = [
             "disk 123e4567-e89b-12d3-a456-426614174000 at fe80::1c2:3d4 and 2001:db8:0:0:0:0:0:1",
