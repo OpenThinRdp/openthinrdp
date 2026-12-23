@@ -12,7 +12,7 @@ from .corners import Around, Choice, around
 from .display import Display, Page
 from .icons import secret
 from .style import dp, pixels
-from .widgets import button, label, styled
+from .widgets import button, column, label, styled
 
 BADGE_WAITS = 30  # seconds: a badge without its PIN is forgotten
 
@@ -51,21 +51,22 @@ class Offer:
     note: str = ""
 
 
+def _field(name: str, entry: Gtk.Entry) -> Gtk.Box:
+    """Its name above it: GTK hides the placeholder of the field that has the focus, just when it is needed."""
+    return column(label(name, "field", left=True), entry, gap=4)
+
+
 class Card:
     def __init__(self, page: Page, offer: Offer, say: Texts) -> None:
         self.page, self.offer, self.say = page, offer, say
         self.badge = ""  # shown, and waiting for its PIN
-        self.user = Gtk.Entry(placeholder_text=say.show("USER"), text=offer.user)
+        self.user = Gtk.Entry(text=offer.user)
         if offer.user_fixed:
             self.user.set_editable(False)
             styled(self.user, "readonly").set_can_focus(False)
         pin = offer.way in (Way.PIN, Way.BADGE_PIN)
-        self.secret = secret(
-            Gtk.Entry(
-                placeholder_text=say.show("SPIN" if pin else "PASSWORD"),
-                input_purpose=Gtk.InputPurpose.PIN if pin else Gtk.InputPurpose.PASSWORD,
-            )
-        )
+        self.secret = secret(Gtk.Entry(input_purpose=Gtk.InputPurpose.PIN if pin else Gtk.InputPurpose.PASSWORD))
+        self.typed = _field(say.show("SPIN" if pin else "PASSWORD"), self.secret)
         self.server = Gtk.ComboBoxText()
         for server in offer.servers:
             self.server.append(server, server)
@@ -85,14 +86,17 @@ class Card:
         card.add(label(self.say.show("LOGIN_HEADING"), "heading"))
         if len(offer.servers) > 1:
             card.add(self.server)
-        if offer.user_fixed or not offer.way.badge:
-            card.add(self.user)
+        # fixed and empty: nothing to read or type there, the PIN alone says who it is
+        if bool(offer.user) if offer.user_fixed else not offer.way.badge:
+            card.add(_field(self.say.show("USER"), self.user))
         if offer.way.badge:
             card.add(self.asked)
         self.button.set_margin_top(dp(6))
-        for widget in (self.secret, self.button):
+        for widget in (self.typed, self.button):
             card.add(widget)
-            widget.set_no_show_all(offer.way.badge)  # they come with the badge
+            widget.show_all()
+            widget.set_visible(not offer.way.badge)  # they come with the badge
+            widget.set_no_show_all(True)
         if offer.other_way:
             card.add(button(offer.other_way, "other", lambda: self.page.answer(Choice.OTHER_WAY), focus=False))
         if offer.note:
@@ -132,7 +136,7 @@ class Card:
                 self.badge = ""
             self.secret.set_text("")
             self.asked.set_text(self.say.show("SBADGE_THEN_PIN" if self.badge else "SBADGE_SHOW"))
-            for widget in (self.secret, self.button):
+            for widget in (self.typed, self.button):
                 widget.set_visible(bool(self.badge))
             if self.badge:
                 self.secret.grab_focus()

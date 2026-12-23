@@ -171,6 +171,28 @@ class SignIn(unittest.TestCase):
         self.go(person())
         self.assertEqual(self.sessions, [])
 
+    def test_the_pin_is_asked_by_name_with_the_field_active(self) -> None:
+        self.values |= {"SIGNIN": "pin", "SIGNIN_DESKTOP": "station"}
+        self.answers["signin.find"] = client.Answer(lines=["password p1 till", "kept"])
+        self.results = [Result.SIGN_IN] * 2
+        fields: list[int] = []
+
+        async def person() -> None:
+            for user in ("till", ""):  # the first time nobody is named: no box that cannot be typed in
+                await self.see("PIN")
+                entries = [w for w in self.shown() if isinstance(w, Gtk.Entry)]
+                fields.append(len(entries))
+                entries[-1].set_text("482915")
+                self.values["DEFAULT_USER"] = user
+                turns = len(self.sessions)
+                await self.press("Sign in")
+                while len(self.sessions) == turns:
+                    await asyncio.sleep(0.02)
+
+        with mock.patch.object(signin, "way", lambda _: signin.Way.PIN):
+            self.go(person(), times=2)
+        self.assertEqual(fields, [1, 2])
+
     def badge(self) -> None:
         self.values |= {"SIGNIN": "badge", "SIGNIN_DESKTOP": "personal"}
         patch = mock.patch.object(signin, "way", lambda _: signin.Way.BADGE)
