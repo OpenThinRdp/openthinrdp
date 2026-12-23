@@ -202,6 +202,12 @@ ok "remember.sh mac: a name and a MAC address only, at most 256 computers" '( mk
 ok "remember.sh: a password with a tab at each end comes back as typed (the split is at the first tab only), a newline at its end is kept in the file" '( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rm; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; pw=$(printf "\t pass\tword \t"); rm -f $(secret_path rdp-login)
   printf "%s" "$pw" | $OTR/remember.sh store anna && [ "$($OTR/remember.sh get)" = "anna"$'"'"'\t'"'"'"$pw" ] && printf "ab\n" | $OTR/remember.sh store anna && [ "$(wc -c < $(secret_path rdp-login))" = 8 ]; r=$?
   $OTR/remember.sh forget; cp /tmp/conf.rm $OTR_CONF; rm -f /tmp/conf.rm; exit $r )'
+# (a TPM stood in for: without one the secret is written by secret_plain, whose own install -d would hide the mode)
+TB=$(mktemp -d); printf '#!/bin/bash\nexit 0\n' > $TB/systemd-analyze; printf '#!/bin/bash\ncp "${@: -2:1}" "${@: -1}"\n' > $TB/systemd-creds; chmod +x $TB/*
+ok "remember.sh: a password kept in the TPM leaves the settings readable by the kiosk" '( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rk; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF
+  printf pw | PATH=$TB:$PATH $OTR/remember.sh store anna && [ -s $OTR_SEALED/rdp-login.cred ] && runuser -u kiosk -- cat $OTR_CONF >/dev/null; r=$?
+  $OTR/remember.sh forget; cp /tmp/conf.rk $OTR_CONF; rm -f /tmp/conf.rk; exit $r )'
+rm -rf $TB
 # --- settings.schema, the one description of the settings (save-config.sh and the manager read it)
 SCH=$OTR/settings.schema
 ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi keys (never stored as settings), and nothing else" '[ "$(awk "/^[A-Z]/{print \$1}" $SCH | sort)" = "$( { cfg_keys; printf "WIFI_PSK\nWIFI_PSK_2\nWIFI_PSK_3\nWIFI_PSK_4\n"; } | sort)" ]'

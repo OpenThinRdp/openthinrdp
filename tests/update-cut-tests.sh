@@ -48,7 +48,8 @@ for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of th
   ok "update cut ${c#*:}: the next start installs it, records it and restarts" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.5.0 ] && [ ! -e $UC/unfinished ] &&
     grep -q "reboot" /tmp/uc.systemctl || { cat /tmp/uc.resume $OTR_LOG/update-resume.log; false; }'
 done
-cut_pkg; cut_run; r=$?
+cut_pkg; chmod 700 /etc/openthinrdp; cut_run; r=$?
+ok "update: a settings folder left closed to the kiosk (remember.sh, up to 0.4.x) is opened again" '[ "$(stat -c %a /etc/openthinrdp)" = 755 ]'
 ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
 # the package list and the .deb files by architecture, and never the firmware of the list: which firmware is firmware.sh
 cp $OTR/firmware.sh /tmp/uc.fwok; printf '#!/bin/bash\necho "$*" >> /tmp/uc.fwasked\n' > $OTR/firmware.sh; rm -f /tmp/uc.fwasked /tmp/uc.apt

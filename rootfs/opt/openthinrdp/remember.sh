@@ -20,7 +20,7 @@ case "$1" in
     # the same one again: nothing written (a TPM write at every sign-in for nothing)
     f=$(secret_path rdp-login)
     if [ -s "$f" ] && cmp -s "$t" "$f"; then rm -f "$t"; exit 0; fi
-    install -d -m 700 "$OTR_ETC"; secret_store rdp-login "$t"; ev "password of $u remembered" ;;
+    secret_store rdp-login "$t"; ev "password of $u remembered" ;;
   get)
     on || exit 1
     f=$(secret_path rdp-login); [ -s "$f" ] || exit 1
