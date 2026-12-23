@@ -103,6 +103,13 @@ def update(keys: dict[str, str], *, force: bool = False) -> bool:
     return True
 
 
+def _name(said: str) -> str:
+    """iw writes every byte that is not printable ASCII as \\xNN; a name that is not text stays as iw says it."""
+    raw = re.sub(rb"\\x([0-9a-f]{2})", lambda byte: bytes([int(byte[1], 16)]), files.to_bytes(said))
+    name = raw.decode(files.ENCODING, files.ERRORS)
+    return name if name.isprintable() else said
+
+
 def parse_scan(text: str) -> list[tuple[int, str, str]]:
     """(signal, security, name) from "iw dev X scan", strongest first; hidden networks out."""
     def found(pattern: str, block: str) -> str:
@@ -111,7 +118,7 @@ def parse_scan(text: str) -> list[tuple[int, str, str]]:
 
     best: dict[str, tuple[int, str]] = {}
     for block in re.split(r"^BSS [0-9a-f:]{17}", text, flags=re.MULTILINE)[1:]:
-        name = found(r"^[ \t]+SSID: (.+)$", block)
+        name = _name(found(r"^[ \t]+SSID: (.+)$", block))
         if not name or re.fullmatch(r"(\\x00)+", name):
             continue
         signal = int(float(found(r"^[ \t]+signal: (-?[\d.]+)", block) or -100))
