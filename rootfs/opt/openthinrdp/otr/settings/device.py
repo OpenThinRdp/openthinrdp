@@ -7,11 +7,11 @@ import socket
 from functools import cached_property
 
 from .. import conf, files, paths, shell
+from . import pin
 
-LIBRARIES = "common secrets eap browsers"
+LIBRARIES = "common secrets browsers"
 # in one call, each cut by a NUL: the browsers its processor can have, the saved secrets
-FACTS = r"""otr_pin_migrate
-bro_names "$(otr_arch)"; printf '\0'
+FACTS = r"""bro_names "$(otr_arch)"; printf '\0'
 for n in eap-password smb.cred wifi.conf; do cat "$(secret_path "$n")" 2>/dev/null | tr -d '\0'; printf '\0'; done"""
 
 
@@ -41,7 +41,7 @@ class Device:
 
     def prepare(self) -> None:
         """Before the settings are read: a PIN hash left in a settings file goes to its own file of root."""
-        _ = self._facts
+        pin.migrate()
 
     @property
     def browsers(self) -> list[str]:

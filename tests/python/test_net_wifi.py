@@ -39,6 +39,12 @@ class Device:
 
 
 class Scan(unittest.TestCase):
+    def test_a_name_with_accents_as_it_is_written(self) -> None:
+        for said, name in ((r"Caff\xc3\xa8 2", "Caff\u00e8 2"), (r"a\x5cb", "a\\b"), (r"x\x09y", r"x\x09y")):
+            with self.subTest(said):
+                text = f"BSS 00:11:22:33:44:55(on wlan0)\n\tsignal: -50.00 dBm\n\tSSID: {said}\n"
+                self.assertEqual(wifi.parse_scan(text), [(-50, "open", name)])
+
     def test_strongest_first_one_line_per_name(self) -> None:
         self.assertEqual(wifi.parse_scan(SCAN), [(-52, "psk", "Office"), (-60, "eap", "Corp"), (-80, "wep", "Old")])
 

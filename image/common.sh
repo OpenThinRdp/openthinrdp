@@ -1,12 +1,8 @@
 # What the PC image (image/iso/inside.sh) and the Raspberry Pi image (image/rpi/inside.sh) do the same way. Sourced
-# with B (the source tree) and S (the site folder) set.
+# inside the containers with B (the source tree) and S (the site folder) set, and by their build scripts.
 
 # get KEY: a setting of the site, else its default
 get(){ sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | grep -v '^$' | head -1; }
-
-# rgb #rrggbb: "r, g, b" between 0 and 1, as Plymouth wants it
-rgb(){ local h=${1#\#}
-       awk -v h="$h" 'BEGIN{ for(i=0;i<3;i++){ x=substr(h,i*2+1,2); v=0; for(j=1;j<=2;j++){ c=index("0123456789abcdef", tolower(substr(x,j,1)))-1; v=v*16+c }; printf "%s%.3f", (i?", ":""), v/255 } }'; }
 
 # dpkg_slim LOCALE: the dpkg settings that keep the documentation, manuals and translations a thin client never shows
 # off its disk (licenses kept, and the languages en, it and those of LOCALE). In place before the packages are
@@ -43,6 +39,25 @@ site_copy(){ local f n=0
   done
   [ $n -gt 0 ] || echo "site: no $2 in $1"
   return 0
+}
+
+# freerdp_debs ARCH, run by the build scripts (HERE, ROOT and SITE set): out/freerdp/<commit> (-arm64) filled for a
+# site that takes OpenThinRDP's FreeRDP: the archive of the release, checked against its sums, else built here
+freerdp_debs(){ local arch=$1 suffix="" sums tar fd
+  [ "$(. "$SITE/build.conf"; echo "${FREERDP_FROM:-}")" = openthinrdp ] || return 0
+  . "$HERE/freerdp/freerdp.conf"
+  [ "$arch" = amd64 ] || suffix=-$arch
+  sums=$HERE/freerdp/SHA256SUMS${suffix/-/.}; fd=$ROOT/out/freerdp/$FREERDP_COMMIT$suffix
+  if [ ! -f "$fd/SHA256SUMS" ] && [ -s "$sums" ]; then
+    tar=$(awk '{print $2}' "$sums")
+    echo "Downloading the FreeRDP packages: $FREERDP_RELEASE_URL/$tar"
+    rm -rf "$fd.part"; mkdir -p "$fd.part"
+    if curl -fsSL -o "$fd.part/$tar" "$FREERDP_RELEASE_URL/$tar" \
+       && (cd "$fd.part" && sha256sum -c --quiet "$sums" && tar -xf "$tar" && rm "$tar" && sha256sum -c --quiet SHA256SUMS); then
+      rm -rf "$fd"; mv "$fd.part" "$fd"
+    else echo "Download failed or the archive does not match ${sums##*/}: building the packages"; rm -rf "$fd.part"; fi
+  fi
+  [ -f "$fd/SHA256SUMS" ] || ARCH=$arch "$HERE/freerdp/build-debs.sh"
 }
 
 # FreeRDP of OpenThinRDP: the packages both images take from its build folder (image/freerdp/inside-debs.sh,

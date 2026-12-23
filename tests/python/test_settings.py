@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, texts
+from otr import conf, net, texts
+from otr.net import eap
 from otr.settings import apply, central, folder, kiosk, pin, schema, values
 from otr.settings.check import Check
 
@@ -182,6 +183,11 @@ class FolderFiles(unittest.TestCase):
         self.assertEqual(taken.hide("- bad: hunter2"), "- bad: (hidden)")
 
 
+class Patterns(unittest.TestCase):
+    def test_the_identity_of_802_1x_is_what_the_network_takes(self) -> None:
+        self.assertEqual(SCHEMA.patterns["eapid"].pattern, f"^{eap.IDENTITY.pattern}$")
+
+
 class Apply(unittest.TestCase):
     def test_the_domain_of_the_account_wins(self) -> None:
         self.assertEqual(apply.folder_login("AD\\u", "p", "other"), "username=u\npassword=p\ndomain=AD\n")
@@ -197,7 +203,7 @@ class Apply(unittest.TestCase):
         blocked.mkdir()                                             # nothing can be written there, as with a full disk
         (blocked / "smb.cred").mkdir()
         try:
-            self.assertFalse(apply.keep_secret("smb.cred", "username=after\n"))
+            self.assertFalse(net.store_secret("smb.cred", "username=after\n"))
             self.assertEqual(old.read_text(encoding="ascii"), "username=before\n")
         finally:
             shutil.rmtree(blocked, ignore_errors=True)

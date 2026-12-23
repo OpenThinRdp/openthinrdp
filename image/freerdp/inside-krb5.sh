@@ -2,7 +2,7 @@
 # Runs inside a debian:trixie container of its own (build-debs.sh), before FreeRDP: MIT Kerberos from Debian forky, built
 # into a folder of its own and packaged as openthinrdp-krb5. Debian's own Kerberos (1.21) stays the system's.
 #
-# Why: signing in with a PIN (pin-key.sh) is a smart card sign-in, and the device asks the domain controller for its
+# Why: signing in with a PIN (signin-key.sh) is a smart card sign-in, and the device asks the domain controller for its
 # ticket with the certificate (PKINIT). Domain controllers on Windows Server 2025 refuse a PKINIT request without the
 # paChecksum2 field of MS-PKCA (KDC_ERR_PA_CHECKSUM_MUST_BE_INCLUDED, "Checksum must be included"): MIT Kerberos sends
 # it from 1.22, Debian 13 has 1.21 and its security updates do not add it. Only FreeRDP uses this copy, and only for a

@@ -11,7 +11,6 @@ WireGuard is a .netdev and a .network of networkd: the private key is made on th
 public key goes to the report. OpenVPN and Tailscale are their own services; the DNS of the tunnel is resolved's (resolvectl).
 """
 import contextlib
-import fcntl
 import ipaddress
 import os
 import re
@@ -24,7 +23,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .. import conf, events, files, paths
-from . import SYS, Refused, forget_secret, host_port, receive, run, secret_path, store_secret, switched
+from . import RESOLV, SYS, Refused, forget_secret, host_port, receive, run, secret_path, store_secret, switched
 from . import tailscale
 from .render import WG, Get, domain, wireguard
 
@@ -41,25 +40,14 @@ def _say(text: str) -> None:
 
 @contextlib.contextmanager
 def lock(wait: float) -> Iterator[bool]:
-    """One run at a time on the tunnel; False when another still holds it after WAIT seconds: nothing piles up behind it."""
+    """One run at a time on the tunnel: nothing piles up behind it."""
     ROOM.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with open(ROOM / "lock", "w", encoding="ascii") as f:
-        end = time.monotonic() + wait
-        while True:
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError:
-                if time.monotonic() >= end:
-                    yield False
-                    return
-                time.sleep(0.2)
-        yield True
+    with files.locked(ROOM / "lock", wait) as mine:
+        yield mine
 
 
 # --- the DNS of the tunnel ------------------------------------------------------------------------------------------
 # Until a device is switched to resolved (migrate.py) the tunnel's servers go in front of resolv.conf instead
-RESOLV = Path("/etc/resolv.conf")
 RESOLV_BEFORE = ROOM / "resolv.before"
 OURS = "# OpenThinRDP VPN"
 
@@ -329,7 +317,7 @@ def check(get: Get) -> None:
                 case "openvpn":
                     ovpn_check(get)
                 case "tailscale":
-                    tailscale.up()
+                    tailscale.check()
 
 
 def status(get: Get) -> str:

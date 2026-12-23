@@ -108,7 +108,7 @@ def jobs(trust: Trust) -> None:
 
 
 def languages(trust: Trust) -> None:
-    """The languages of config\\lang\\ (read as text, never run), taken only when otr_lang_check finds nothing but texts. A language
+    """The languages of config\\lang\\ (read as text, never run), taken only when texts.check finds nothing but texts. A language
     of the image is replaced only by a file signed with the key of the site (or the same text): who can write in the folder must
     not change the words of the device's own languages."""
     own = paths.STATE / "lang"
@@ -135,11 +135,11 @@ def language(trust: Trust, code: str, copy: Path, target: Path) -> None:
         target.unlink(missing_ok=True)
         once(f"lang-{code}", f"language {code}: a language of the image is replaced only by a signed file")
         return
-    checked = shell.call("common", 'otr_lang_check "$1" "$2"', str(copy), code)
-    notes = checked.stdout.decode(errors="replace").rstrip("\n")
-    if checked.returncode:
+    try:
+        notes = texts.check(copy, code)
+    except texts.Unfit as why:
         target.unlink(missing_ok=True)
-        once(f"lang-{code}", f"language {code} from the management folder refused: {notes}")
+        once(f"lang-{code}", f"language {code} from the management folder refused: {why}")
         return
     once(f"lang-{code}", "")
     if not target.is_file() or target.read_bytes() != text:
@@ -147,7 +147,7 @@ def language(trust: Trust, code: str, copy: Path, target: Path) -> None:
         unsigned = "" if signed or text == of_image else " (not signed)"
         events.event(f"language {code} from the management folder{unsigned}")
         if notes:
-            events.event(f"language {code}: {'; '.join(notes.split(chr(10)))}")
+            events.event(f"language {code}: {'; '.join(notes)}")
 
 
 def certificates(trust: Trust) -> None:

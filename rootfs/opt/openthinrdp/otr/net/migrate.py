@@ -15,10 +15,9 @@ from pathlib import Path
 from typing import Protocol
 
 from .. import conf, events, files, paths, shell
-from . import RECORD, address, apply, run, vpn, why, wired, wireless
+from . import RECORD, RESOLV, address, apply, run, vpn, why, wired, wireless
 
 LIMIT = 60
-RESOLV = Path("/etc/resolv.conf")
 RESOLV_WAS = paths.STATE / "resolv.conf.before"
 STUB = Path("/run/systemd/resolve/stub-resolv.conf")
 RESOLVED = Path("/usr/lib/systemd/system/systemd-resolved.service")

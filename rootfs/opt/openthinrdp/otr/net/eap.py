@@ -5,13 +5,11 @@
   Wi-Fi configuration points to it), both sent by the manager over SSH.
 - The server is checked against EAP_CA (system = the system trust store, or a .crt of /etc/openthinrdp/ca) and
   EAP_SERVER_NAME (domain_suffix_match).
-    eap missing peap|tls | warning     (lib/eap.sh)
 """
 import re
-import sys
 from pathlib import Path
 
-from .. import conf, files, paths
+from .. import files, paths
 from . import run, secret_path
 from .render import Get, hexed
 
@@ -78,16 +76,3 @@ def block(get: Get, mode: str) -> list[str]:
     if mode == "tls":
         return lines + [f'client_cert="{CERT}"', f'private_key="{KEY}"']
     return lines + [f"password={hexed(_password())}", 'phase2="auth=MSCHAPV2"']
-
-
-def main(arguments: list[str]) -> None:
-    get = conf.Layers().get
-    match arguments:
-        case ["missing", mode]:
-            print(missing(get, mode), end="")
-        case ["warning"]:
-            print(warning(get), end="")
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])

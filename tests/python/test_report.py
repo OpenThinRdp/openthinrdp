@@ -1,4 +1,5 @@
 """The report of the device: what it takes from the management folder and what it puts there."""
+import hashlib
 import os
 import tempfile
 import time
@@ -6,9 +7,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, hardware, paths
+from otr import conf, files, hardware, paths
 from otr.net import why
-from otr.report import parts, run, share, status, summary
+from otr.report import parts, pictures, run, share, status, summary
 from otr.report.share import Share
 from otr.report.trust import Manifest, Mode, Refused, Trust, parse_manifest
 
@@ -51,7 +52,7 @@ class Folder(unittest.TestCase):
 
     def state(self, name: str) -> str | None:
         file = paths.STATE / name
-        return file.read_text() if file.exists() else None
+        return files.read(file)
 
     def events(self) -> str:
         return paths.EVENTS.read_text() if paths.EVENTS.exists() else ""
@@ -79,7 +80,7 @@ class Manifests(unittest.TestCase):
 
     def test_refused(self) -> None:
         head = "FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=off\n"
-        for text, why in (("\ufeff" + self.GOOD, "line 1 not understood"), (head + "rm -rf /\n", "line 4 not understood"),
+        for text, wrong in (("\ufeff" + self.GOOD, "line 1 not understood"), (head + "rm -rf /\n", "line 4 not understood"),
                           (head + f"FILE {SHA} config/../x\n", "line 4"), (head + f"FILE {SHA} /etc/passwd\n", "line 4"),
                           ("SERIAL=1\n", "format missing"), ("FORMAT=1\nSERIAL=x\n", "SERIAL"),
                           ("FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=no\n", "CONFIG_SIGNED")):
@@ -121,6 +122,67 @@ class Trusting(Folder):
         self.assertIsNone(self.trust(required=True).fetch("config/link"))
 
 
+def png(width: int, height: int, fill: str = "") -> str:
+    """The head of a PNG of that size (what is checked of it), FILL after it."""
+    head = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + width.to_bytes(4, "big") + height.to_bytes(4, "big")
+    return head.decode("utf-8", "surrogateescape") + fill
+
+
+class Pictures(Folder):
+    def sync(self, *, required: bool = False) -> None:
+        pictures.sync(self.trust(required=required), "thin1")
+
+    def used(self, name: str = "logo") -> str | None:
+        return self.state(f"branding/{name}.png")
+
+    def test_the_picture_of_the_device_wins_and_gone_is_the_image_s_again(self) -> None:
+        self.put("config/branding/logo.png", png(200, 80, "common"))
+        self.sync()
+        self.assertEqual((self.used(), self.state("branding/source")), (png(200, 80, "common"), "logo=common\nsplash=image\n"))
+        self.put("config/branding/thin1/logo.png", png(100, 40))
+        self.sync()
+        self.assertEqual(self.used(), png(100, 40))
+        (self.share.root / "config/branding/logo.png").unlink()
+        (self.share.root / "config/branding/thin1/logo.png").unlink()
+        self.sync()
+        self.assertEqual((self.used(), self.state("branding/source")), (None, "logo=image\nsplash=image\n"))
+        self.assertIn("logo removed from the management folder", self.events())
+
+    def test_too_large_or_no_picture_keeps_the_one_in_use_and_is_said_once(self) -> None:
+        self.put("config/branding/logo.png", png(200, 80))
+        self.sync()
+        for wrong in (png(401, 80), "not a picture"):
+            with self.subTest(wrong[-3:]):
+                self.put("config/branding/logo.png", wrong)
+                self.sync()
+                self.sync()
+                self.assertEqual((self.used(), self.state("branding/source")), (png(200, 80), "logo=common\nsplash=image\n"))
+        self.assertEqual(self.events().count("logo of the management folder REJECTED (common): not a PNG"), 2)
+
+    def test_signing_required_takes_a_signed_picture_only(self) -> None:
+        self.put("config/branding/logo.png", png(1, 1))
+        self.sync(required=True)
+        self.assertIsNone(self.used())
+        self.assertIn("REJECTED (common): is not signed with the site key", self.events())
+        self.put("config/branding/logo.png", png(1, 1), signed=True)
+        self.sync(required=True)
+        self.assertEqual(self.used(), png(1, 1))
+
+    def test_with_a_manifest_only_the_listed_file_and_a_listed_one_missing_stays(self) -> None:
+        listed = hashlib.sha256(files.to_bytes(png(1, 1, "a"))).hexdigest()
+        self.put("config/MANIFEST.conf", f"FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=required\nFILE {listed} config/branding/logo.png\n",
+                 signed=True)
+        self.put("config/branding/logo.png", png(1, 1, "b"))
+        self.sync(required=True)
+        self.assertIsNone(self.used())
+        self.assertIn("is not the file the signed manifest lists", self.events())
+        self.put("config/branding/logo.png", png(1, 1, "a"))
+        self.sync(required=True)
+        (self.share.root / "config/branding/logo.png").unlink()
+        self.sync(required=True)
+        self.assertEqual(self.used(), png(1, 1, "a"))
+
+
 class Settings(Folder):
     def settings(self) -> None:
         parts.settings(self.trust(), "thin1", "username=Sales\n", conf.Layers(()))
@@ -152,8 +214,6 @@ class Languages(Folder):
         p = mock.patch.object(paths, "HOME", self.dir / "image")
         p.start()
         self.addCleanup(p.stop)
-        self.check = mock.patch("otr.shell.call", return_value=mock.Mock(returncode=0, stdout=b"")).start()
-        self.addCleanup(mock.patch.stopall)
 
     def own(self) -> list[str]:
         return sorted(p.name for p in (paths.STATE / "lang").glob("*"))
@@ -181,8 +241,7 @@ class Languages(Folder):
         (paths.STATE / "signed.required").unlink()
         parts.languages(self.trust())
         self.assertEqual(self.own(), [])
-        self.check.return_value = mock.Mock(returncode=1, stdout=b"line 2 is not key = text\n")
-        self.put("config/lang/pt.txt", "x\n")
+        self.put("config/lang/pt.txt", "LANG_NAME = P\nx\n")
         parts.languages(self.trust())
         self.assertIn("language pt from the management folder refused: line 2 is not key = text\n", self.events())
 

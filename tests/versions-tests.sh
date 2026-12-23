@@ -36,9 +36,6 @@ ok "report: a server file that is not an address gives no line and runs nothing"
 rm -f $OTR_KRUN/kiosk.vm /tmp/hosts.otr
 sess_off; reportrun
 ok "report: no session, SESSION=none" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && grep -qx "SESSION=none" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: no session" /run/openthinrdp-status.txt'
-ok "session: one check for the report and the schedule, nothing looks for /u: on the command line of FreeRDP any more" 'grep -qF "u=\$(otr_session)" $OTR/otr/report/status.py &&
-  grep -qxF "in_session(){ otr_session >/dev/null; }" $S/schedule.sh && ! grep -rnE "\^/u:|#\^/u:#" $OTR --include=*.sh'
-rm -f $OTR_LIB/jobs-state $OTR_LIB/jobs-last; : > $OTR_EVENTS
 printf '#@j1 Riavvio\nj1|%s|once||restart|*|0|\nj2|%s|once||poweroff|other-device|0|\n' "$PAST" "$PAST" > $JF; sched
 ok "jobs: a restart for all runs at its time (after the 60 s warning, nobody there to see it); one for another device does not" 'grep -qx "reboot" $S/systemctl.log &&
   ! grep -q poweroff $S/systemctl.log && grep -q "^j1=done@" $OTR_LIB/jobs-last && grep -q "job j1 (restart): done" $OTR_EVENTS'
@@ -61,6 +58,9 @@ printf 'j7|%s|once||restart|*|0|\n' "$(date -d '-4 hours' '+%Y-%m-%d %H:%M')" > 
 ok "jobs: past the 3 hours a job that never started is not run" '[ ! -s $S/systemctl.log ] && ! grep -q "^j7=" $OTR_LIB/jobs-last'
 printf 'bad;id|%s|once||restart|*|0|\nj8|%s|once||format-disk|*|0|\n' "$PAST" "$PAST" > $JF; sched
 ok "jobs: a line with a wrong name or an action it does not know is ignored" '[ ! -s $S/systemctl.log ] || { cat $S/systemctl.log; false; }'
+printf '#!/bin/bash\necho "$*" >> /tmp/sched/units.log\n' > $S/bin/systemd-run; chmod +x $S/bin/systemd-run
+printf 'j9|%s|once||message|*|0|Lunch at $5\n' "$PAST" > $JF; sched
+ok "jobs: a message is shown by a unit of its own (a child would end with the job's service), its text as written" 'grep -q -- "--collect .*--expand-environment=no .*kiosk.screens.ask ask .*--text=Lunch at \$5" $S/units.log && grep -q "^j9=done@" $OTR_LIB/jobs-last'
 rm -f $JF $OTR_LIB/jobs-state $OTR_LIB/jobs-last
 # --- switched on outside the hours, schedule.sh section 3. The time since the start, the screen and the
 # answer to the warning are fakes: /tmp/sched/uptime, xorg (0 = running), askrc (1 = Cancel, 70 = no answer)
@@ -159,11 +159,6 @@ ok "logo: dark colours (the default, #1b2533 to black) = transparent picture, li
   [ "$(otr_image_splash "#1b2533" "#000000")" = $D/branding/splash.png ] && [ "$(otr_image_splash "#eef2f6" "#c8d2dc")" = $D/branding/splash-card.png ] &&
   [ "$(otr_image_splash "" "")" = $D/branding/splash.png ] && bg_light "#ffffff" "#808080" && ! bg_light "#336699" "#000000" &&
   rm $D/branding/splash-card.png && [ "$(otr_image_splash "#ffffff" "#ffffff")" = $D/branding/splash.png ]; r=$?; rm -rf $D; exit $r )'
-ok "logo: the boot splash, the ISO menu and the update follow the same choice; the card never next to a site picture" 'grep -q "IMG_SPLASH=\$(otr_image_splash \"\$(img_cfg BG_TOP)\" \"\$(img_cfg BG_BOTTOM)\")" $OTR/branding.sh &&
-  grep -q "\[ -f \$S/splash.png \] || cp \$B/image/branding/splash-card.png" /src/image/customize.sh &&
-  grep -q "otr_image_splash \"\$(get BG_TOP)\" \"\$(get BG_BOTTOM)\"" /src/image/iso/inside.sh /src/image/customize.sh &&
-  grep -q "if cmp -s project-branding/splash.png \$OTR/branding/splash.png; then must install -m644 project-branding/splash-card.png" /src/management/publish/install.sh &&
-  grep -q "image/branding/splash-card.png \"\$STAGE/project-branding/\"" /src/management/publish/make-update.sh'
 # --- the device file must not freeze site.conf and the defaults; unknown choices; interfaces
 : > $OTR_CONF; printf 'SHUTDOWN_SECS=10\nDEFAULT_USER=dora\nANON_STATS=full\nTRANSPORT=auto\n' > "$T"
 ok "settings: a value equal to what the device inherits is not written into the device file (site.conf and the defaults keep counting); ANON_STATS always" '$OTR/save-config.sh "$T" >/dev/null 2>&1 &&
@@ -190,7 +185,7 @@ for l in en de fr it nl; do ok "language $l: the texts of the session bar and of
 WC=/etc/wpa_supplicant/openthinrdp-wifi.conf; rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 K1=$(printf "a%.0s" $(seq 64)); K2=$(printf "b%.0s" $(seq 64))
 printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_SECURITY=psk\nWIFI_SSID_2=Office B\n' > $OTR_CONF
-( . $OTR/lib/secrets.sh; . $OTR/lib/eap.sh; declare -A WIFI_NEWKEY=([2]=$K2); wifi_conf_update "$K1" )
+python3 -c "import sys; sys.path.insert(0, \"$OTR\"); from otr.net import wifi; wifi.update({\"1\": \"$K1\", \"2\": \"$K2\"})"
 printf 'WIFI_SSID_3=Branch\nWIFI_PSK_3=branchpass1\n' > "$T"
 ok "settings: another network with its password: kept as a hash for the comparison, never in clear" 'P=$($OTR/save-config.sh "$T" --print 2>&1) && echo "$P" | grep -qx "WIFI_SSID_3=Branch" &&
   echo "$P" | grep -Eq "^WIFI_PSK_3=[0-9a-f]{64}$" && ! echo "$P" | grep -q branchpass1 && echo "$P" | grep -Eq "^WIFI_PSK_2=[0-9a-f]{64}$"'

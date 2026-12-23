@@ -3,7 +3,7 @@
 # (tpm2-openssl, Debian trixie source) with one change of ours, packaged as tpm2-openssl <version>+otr1, so it
 # replaces Debian's package of the same version.
 #
-# Why: signing in with a PIN (pin-key.sh) keeps the user's private key in the TPM, and FreeRDP and Kerberos use it
+# Why: signing in with a PIN (signin-key.sh) keeps the user's private key in the TPM, and FreeRDP and Kerberos use it
 # through this provider; the key never leaves the TPM. The key's parent is the endorsement hierarchy: its primary
 # key is the same at every start and needs no password. The owner hierarchy, the only one the provider knew, often
 # has a password set by the system the device came with (Windows, Dell ThinOS), and then no key can be made there.

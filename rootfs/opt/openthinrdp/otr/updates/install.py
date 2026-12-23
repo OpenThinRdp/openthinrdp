@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .. import device, files, paths, shell
+from ..settings import pin
 from ..events import event
 from . import work
 
@@ -35,8 +36,11 @@ def _put_back(version: str, package: Path, log: Path) -> None:
         if done.returncode:
             raise Failed("putting back its packages failed")
     # before 0.5.0 the PIN of the settings is read from the settings files
-    if not work.reaches(version, "0.5.0") and shell.call("common", 'otr_pin_hand_back >> "$1" 2>&1', str(log)).returncode:
-        raise Failed("the PIN of the settings could not be kept")
+    if not work.reaches(version, "0.5.0"):
+        try:
+            pin.hand_back()
+        except OSError as e:
+            raise Failed(f"the PIN of the settings could not be kept: {e.strerror}") from e
 
 
 def _last_line(log: Path) -> str:

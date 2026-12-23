@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import conf, disk, files, hardware, paths, shell
+from .net import wifi
 from .settings import central
 
 URL = "https://eu.i.posthog.com/batch/"
@@ -165,8 +166,7 @@ class Data:
     def environment(self) -> list[Item]:
         """The environment and what is used (full)."""
         get, live = self.settings.get, hardware.live()
-        known = shell.fields("common secrets eap", "wifi_known_names; printf '\\0'")[0].split("\n")
-        networks = [n for n in (get("WIFI_SSID"), *(get(f"WIFI_SSID_{n}") for n in (2, 3, 4)), *known) if n]
+        networks = [n for n in (get("WIFI_SSID"), *(get(f"WIFI_SSID_{n}") for n in (2, 3, 4)), *wifi.known_names()) if n]
         web = get("WEB_BUTTON") or "none"
         web = "kiosk" if get("KIOSK_URL") and web == "none" else web
         paired = any(Path("/var/lib/bluetooth").glob("*/??:??:??:??:??:??"))

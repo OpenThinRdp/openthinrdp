@@ -48,7 +48,8 @@ for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of th
   ok "update cut ${c#*:}: the next start installs it, records it and restarts" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.5.0 ] && [ ! -e $UC/unfinished ] &&
     grep -q "reboot" /tmp/uc.systemctl || { cat /tmp/uc.resume $OTR_LOG/update-resume.log; false; }'
 done
-cut_pkg; cut_run; r=$?
+cut_pkg; chmod 700 /etc/openthinrdp; cut_run; r=$?
+ok "update: a settings folder left closed to the kiosk (remember.sh, up to 0.4.x) is opened again" '[ "$(stat -c %a /etc/openthinrdp)" = 755 ]'
 ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
 # the package list and the .deb files by architecture, and never the firmware of the list: which firmware is firmware.sh
 cp $OTR/firmware.sh /tmp/uc.fwok; printf '#!/bin/bash\necho "$*" >> /tmp/uc.fwasked\n' > $OTR/firmware.sh; rm -f /tmp/uc.fwasked /tmp/uc.apt
@@ -93,6 +94,11 @@ rm -f /tmp/uc.brfail; a=$(cat $UC/unfinished); resume
 ok "the step through 0.4.4 cut or failed while installing: run again at the next start" '[ $r = 1 ] && [ "$a" = $UC/bridge/pkg ] && [ "$(cat $OTR/VERSION)" = 0.4.4 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out /tmp/uc.resume; false; }'
 
 # a failed update leaves its mark, and the power goes while the same package is unpacked again: no half package is run
+# the cut update could not be finished at this start and a newer release is out: its package stays for the next start
+uc_clean; uc_release 0.9.1 /tmp/uc.share/updates; echo 0.5.0 > $OTR/VERSION
+mkdir -p $UC/pkg-0.9.0; : > $UC/pkg-0.9.0/install.sh; echo $UC/pkg-0.9.0 > $UC/unfinished
+$OTR/auto-update.sh check /tmp/uc.share >/dev/null 2>&1
+ok "a cut update not finished yet: the check of a newer release keeps its package" '[ -f $UC/pkg-0.9.0/install.sh ]'
 uc_clean; mkdir -p $UC/pkg-0.9.0 /tmp/uc.half; printf '#!/bin/bash\necho ran >> /tmp/uc.ran\nexit 1\n' > $UC/pkg-0.9.0/install.sh; echo $UC/pkg-0.9.0 > $UC/unfinished; rm -f /tmp/uc.ran
 cp $UC/pkg-0.9.0/install.sh /tmp/uc.half/; tar -czf /tmp/uc.half.tgz -C /tmp/uc.half .
 ( cd $OTR && python3 -c 'import os, signal, sys, tarfile
@@ -107,10 +113,10 @@ uc_clean
 # --- going back below 0.5.0 keeps the PIN of the settings (that version reads it from the settings files)
 uc_clean; cp /tmp/uc.conf $OTR_CONF; sed -i '/^SETTINGS_PIN_SHA256=/d' $OTR_CONF; rm -f $OTR_PIN $OTR_PIN_SITE $OTR_SITE
 H1=$(printf 1234 | sha256sum | cut -c1-64); printf '%s' $H1 > $OTR_PIN; echo 0.5.0 > $OTR/VERSION
-mkdir -p $UC/pkg-0.4.7; printf '#!/bin/bash\n. /opt/openthinrdp/lib/common.sh; otr_pin_migrate\ncp VERSION /opt/openthinrdp/VERSION\n' > $UC/pkg-0.4.7/install.sh; echo 0.4.7 > $UC/pkg-0.4.7/VERSION
+mkdir -p $UC/pkg-0.4.7; printf '#!/bin/bash\n/opt/openthinrdp/run settings.pin migrate\ncp VERSION /opt/openthinrdp/VERSION\n' > $UC/pkg-0.4.7/install.sh; echo 0.4.7 > $UC/pkg-0.4.7/VERSION
 $OTR/auto-update.sh install 0.4.7 downgrade
 ok "going back below 0.5.0: the PIN set on the device is in its settings again, and stays through the install" '[ "$(sed -n "s/^SETTINGS_PIN_SHA256=//p" $OTR_CONF)" = $H1 ] && [ ! -e $OTR_PIN ] && ( cfg_unload; [ "$(cfg SETTINGS_PIN_SHA256)" = $H1 ] )'
-rm -f /run/openthinrdp-pin-handback; otr_pin_migrate
+rm -f /run/openthinrdp-pin-handback; $OTR/run settings.pin migrate
 ok "at the next update the line is taken out of the settings again" '[ "$(cat $OTR_PIN)" = $H1 ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
 mkdir -p $UC/pkg-0.5.1; printf '#!/bin/bash\nexit 0\n' > $UC/pkg-0.5.1/install.sh; printf '%s' $H1 > $OTR_PIN; $OTR/auto-update.sh install 0.5.1 downgrade
 ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_PIN ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'

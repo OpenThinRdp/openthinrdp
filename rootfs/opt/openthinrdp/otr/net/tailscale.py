@@ -90,6 +90,15 @@ def up() -> None:
     _write(line())
 
 
+def check() -> None:
+    """At every report: nothing to start while the tailnet is up."""
+    active = shutil.which("tailscale") and run("systemctl", "is-active", "-q", "tailscaled.service").returncode == 0
+    if active and _state().get("BackendState") == "Running":
+        _write(line())
+    else:
+        up()
+
+
 def down() -> None:
     if shutil.which("tailscale"):
         if run("systemctl", "is-active", "-q", "tailscaled.service").returncode == 0:

@@ -19,7 +19,7 @@ from pathlib import Path
 from .. import conf, device, events, files, paths, shell
 from ..health import bundle
 from ..updates import check, notice, work
-from . import parts, status, summary
+from . import parts, pictures, status, summary
 from .share import Share
 from .trust import Mode, Trust
 
@@ -105,23 +105,14 @@ def exchange(share: Share, folder: str, d: status.Device, log: Path) -> None:
         attempt("central settings", lambda: parts.settings(trust, d.name, d.facts["folder_login"], d.settings))
         attempt("certificates", lambda: parts.certificates(trust))
         attempt("SSH keys", lambda: parts.ssh_keys(trust))
-        if trust.mode is not Mode.HOLD:         # the pictures: nothing new while no valid manifest holds
-            program("branding.sh", "sync", str(share.root), env={"OTR_CENTRAL_MODE": trust.mode,
-                                                                  "OTR_MANIFEST": str(manifest_table(share, trust))})
+        if trust.mode is not Mode.HOLD:         # nothing new while no valid manifest holds
+            attempt("pictures", lambda: pictures.sync(trust, d.name))
     attempt("summary", lambda: summary.write(share, files.read(OUT) or ""))
     # copied while the folder is mounted; the install runs in the background
     if d.settings.get("UPDATE_FROM") == "share":
         attempt("software update", lambda: check.check(share.root))
     if d.settings.get("UPDATE_FROM") != "off":
         attempt("security notice", lambda: notice.check(share.root))
-
-
-def manifest_table(share: Share, trust: Trust) -> Path:
-    """What branding.sh needs of a valid manifest: "sha256 name" lines."""
-    table = Path(share.private.name) / "manifest.tab"
-    listed = trust.manifest.files if trust.manifest else {}
-    files.write(table, "".join(f"{sha} {name}\n" for name, sha in listed.items()))
-    return table
 
 
 def folder(d: status.Device) -> None:

@@ -56,6 +56,16 @@ ok "make-update -m with a folder without the manager as released is refused" 'O=
 ok "make-update -m with the manager of another version is refused" 'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.8 -m "$(mgr 9.0.7)" 2>&1); [ $? = 2 ] && echo "$O" | grep -q "is not version 9.0.8" && [ ! -e /tmp/mu/out/update-9.0.8 ]'
 rm -rf /tmp/mu /tmp/mu-share /tmp/mu.log /tmp/mgr-*
 # a failed key generation leaves no empty private key behind (a stand-in openssl that creates its output and fails)
+# the download both image builds use: a stand-in curl that gives the archive, a stand-in build-debs.sh that says it ran
+F=$(mktemp -d); mkdir -p $F/bin $F/here/freerdp $F/pkg $F/root; echo FREERDP_FROM=openthinrdp > $F/build.conf
+printf 'FREERDP_COMMIT=c1\nFREERDP_RELEASE_URL=http://x\n' > $F/here/freerdp/freerdp.conf
+printf '#!/bin/sh\necho built $ARCH\n' > $F/here/freerdp/build-debs.sh; printf '#!/bin/sh\ncp %s/a.tar "$3"\n' $F > $F/bin/curl; chmod +x $F/bin/curl $F/here/freerdp/build-debs.sh
+(cd $F/pkg && echo p > p.deb && sha256sum p.deb > SHA256SUMS && tar -cf ../a.tar p.deb SHA256SUMS)
+(cd $F && sha256sum a.tar > here/freerdp/SHA256SUMS && sed "s/^./0/; s/ a.tar/ a.tar/" here/freerdp/SHA256SUMS > here/freerdp/SHA256SUMS.arm64)
+fd(){ ( . /src/image/common.sh; HERE=$F/here ROOT=$F/root SITE=$F; PATH=$F/bin:$PATH freerdp_debs $1 ); }
+ok "the image: the FreeRDP archive of the release is taken when its sum holds, else the packages are built" '[ "$(fd amd64 | grep -c built)" = 0 ] && [ -f $F/root/out/freerdp/c1/p.deb ] &&
+  [ "$(fd arm64 2>/dev/null | tail -1)" = "built arm64" ] && [ ! -e $F/root/out/freerdp/c1-arm64.part ]'
+rm -rf $F
 MKB=$(mktemp -d); printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && : > "$2"; shift; done\necho boom >&2\nexit 1\n' > $MKB/openssl; chmod +x $MKB/openssl
 ok "make-mldsa-key.sh: when OpenSSL fails no empty mldsa-private.pem is left, and its error is shown" '! PATH=$MKB:$PATH bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&
   [ ! -e $MKB/k/mldsa-private.pem ] && grep -q boom $MKB/out'

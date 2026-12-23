@@ -38,85 +38,9 @@ otr_session(){ local p u
 # the script runs as root for the kiosk account, asked through otrd (it sets SUDO_UID, the kiosk cannot; root's own
 # callers, central-apply.sh, boot.sh, have none)
 otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
-# The PIN of the settings: its hash is a secret of root. The kiosk account reads the settings files (everything else in them
-# is its own business), so the hash is never in them: it lives in $OTR_PIN (the PIN of this device) and $OTR_PIN_SITE (the one
-# the site sets, as a default: the file of the device wins, even empty = no PIN), both mode 600. The kiosk only learns that
-# a PIN is set (otr_pin_isset: stat does not need the right to read) and asks root to check what was typed
-# (settings-pin.sh check, through otrd). The value is pbkdf2-sha256:<iterations>:<salt>:<key> (salted and slow). The plain SHA-256 of
-# the oldest settings is no longer taken on a save; one already on a device keeps working, and root puts the salted form
-# in its place the first time the right PIN is typed (otr_pin_upgrade).
+# the files of root with the hash of the PIN of the settings (otr/settings/pin.py)
 OTR_PIN=$OTR_ETC/settings-pin
 OTR_PIN_SITE=$OTR_ETC/settings-pin-site
-otr_pin_isset(){ local f
-  for f in "$OTR_PIN" "$OTR_PIN_SITE"; do [ -e "$f" ] && { [ -s "$f" ]; return; }; done
-  [ -n "$(cfg SETTINGS_PIN_SHA256)" ]; }
-# the hash (root): the file of the device, else the one of the site, else a line still in the settings files
-# (otr_pin_migrate has not run yet)
-otr_pin_hash(){ local f
-  for f in "$OTR_PIN" "$OTR_PIN_SITE"; do [ -e "$f" ] && { tr -d '\r\n ' < "$f"; return 0; }; done
-  cfg SETTINGS_PIN_SHA256; }
-# otr_pin_write FILE VALUE: whole or not at all, root only
-otr_pin_write(){ local t; t=$(mktemp "$OTR_ETC/.pin.XXXXXX" 2>/dev/null) && chmod 600 "$t" && printf '%s' "$2" > "$t" && mv -f "$t" "$1" || { rm -f "$t"; return 1; }; }
-# A hash that came in a settings file (a site.conf of an update or of the site stick, a device file of before this version):
-# into its file of root, and the line out of the settings file. Root, idempotent, cheap when there is nothing to do.
-otr_pin_migrate(){ local v
-  [ "$(id -u)" = 0 ] && grep -qs '^SETTINGS_PIN_SHA256=' "$OTR_CONF" "$OTR_SITE" || return 0
-  # (handed back to an older version being installed now, otr_pin_hand_back)
-  if [ -e /run/openthinrdp-pin-handback ] && updating; then return 0; fi
-  if grep -qs '^SETTINGS_PIN_SHA256=' "$OTR_CONF"; then
-    v=$(kv SETTINGS_PIN_SHA256 "$OTR_CONF" | sed 's/^ *//; s/ *$//')
-    otr_pin_write "$OTR_PIN" "$v" && sed -i '/^SETTINGS_PIN_SHA256=/d' "$OTR_CONF"
-  fi
-  if grep -qs '^SETTINGS_PIN_SHA256=' "$OTR_SITE"; then
-    v=$(kv SETTINGS_PIN_SHA256 "$OTR_SITE" | sed 's/^ *//; s/ *$//')
-    otr_pin_write "$OTR_PIN_SITE" "$v" && sed -i '/^SETTINGS_PIN_SHA256=/d' "$OTR_SITE"
-  fi
-  return 0; }
-# otr_pin_hand_back: going back to a version from before the PIN had files of root (before 0.5.0): it reads the hash from
-# the settings, so without this the settings would open with no PIN. The hash goes back there (the one of the device to
-# its settings, the one of the site to site.conf, readable by the kiosk as on that version) and the files go: what that
-# version changes is what counts at the next update, which takes the line out again (otr_pin_migrate)
-otr_pin_hand_back(){ local pair p f
-  : > /run/openthinrdp-pin-handback
-  for pair in "$OTR_PIN $OTR_CONF" "$OTR_PIN_SITE $OTR_SITE"; do p=${pair% *}; f=${pair#* }
-    [ -e "$p" ] || continue
-    { grep -v '^SETTINGS_PIN_SHA256=' "$f" 2>/dev/null; printf 'SETTINGS_PIN_SHA256=%s\n' "$(tr -d '\r\n ' < "$p")"; } > "$f.otr-new" \
-      && { [ ! -e "$f" ] || chmod --reference="$f" "$f.otr-new"; } && mv -f "$f.otr-new" "$f" && rm -f "$p" || { rm -f "$f.otr-new"; return 1; }
-  done; return 0; }
-# otr_pin_match <stored value>, the PIN on stdin; compared in constant time
-otr_pin_match(){ python3 -c 'import hashlib, hmac, sys
-s = sys.argv[1]; p = sys.stdin.buffer.read(256)
-if s.startswith("pbkdf2-sha256:"):
-    _, it, salt, key = s.split(":"); d = hashlib.pbkdf2_hmac("sha256", p, bytes.fromhex(salt), int(it)).hex()
-else:
-    key = s; d = hashlib.sha256(p).hexdigest()
-sys.exit(0 if hmac.compare_digest(d, key) else 1)' "$1" 2>/dev/null 7>&-; }
-# otr_pin_upgrade <plain hash> <PIN>: the right PIN was typed, so the salted form is made now (new salt, 600000 rounds) and
-# put where the plain one was: the file of the site if that is the one that has it, else the one of the device
-otr_pin_upgrade(){ local n f=$OTR_PIN
-  [[ $1 =~ ^[0-9a-fA-F]{64}$ ]] || return 0
-  [ -e "$OTR_PIN" ] || [ ! -e "$OTR_PIN_SITE" ] || f=$OTR_PIN_SITE
-  n=$(printf '%s' "$2" | python3 -c 'import hashlib, os, sys
-p = sys.stdin.buffer.read(256); s = os.urandom(16)
-print("pbkdf2-sha256:600000:%s:%s" % (s.hex(), hashlib.pbkdf2_hmac("sha256", p, s, 600000).hex()))' 2>/dev/null 7>&-)
-  [[ $n =~ ^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$ ]] && otr_pin_write "$f" "$n" && ev "settings: the PIN hash is in the salted form now"
-  return 0; }
-# otr_pin_check <PIN typed>: 0 = no PIN set, or the right one; 1 = wrong or missing; 2 = locked (5 wrong in a row: a
-# minute without tries, then twice as long at each new round of 5, at most an hour, until the right one). For the
-# scripts otrd runs for the kiosk: the dialog asks the PIN, they check it again. The count is read, changed and written
-# under a lock (a file in /run, fd 7): calls in parallel would each read the same count and never reach the 5.
-# A lock not given in time is "locked" (2).
-otr_pin_check(){ ( flock -w "${OTR_LOCK_WAIT:-30}" 7 || exit 2; _otr_pin_check "$@" ) 7>/run/openthinrdp-pin.lock; }
-_otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
-  otr_pin_migrate; h=$(otr_pin_hash); [ -n "$h" ] || return 0
-  now=$(date +%s); { read -r n t r < "$f"; } 2>/dev/null
-  [[ $n =~ ^[0-9]{1,3}$ ]] || n=0; [[ $t =~ ^[0-9]{1,12}$ ]] || t=0; [[ $r =~ ^[0-9]{1,2}$ ]] || r=0
-  w=$((60 << (r > 6 ? 6 : r))); [ "$w" -le 3600 ] || w=3600
-  [ "$n" -ge 5 ] && [ $((now - t)) -lt "$w" ] && return 2
-  if [ -n "${1-}" ] && printf '%s' "$1" | otr_pin_match "$h"; then rm -f "$f"; otr_pin_upgrade "$h" "$1"; return 0; fi
-  [ "$n" -ge 5 ] && { n=0; r=$((r + 1)); }
-  [ -z "${1-}" ] || { mkdir -p "$OTR_LIB"; echo "$((n + 1)) $now $r" > "$f"; ev "settings: wrong PIN (${0##*/} for the kiosk account)"; }
-  return 1; }
 
 # otr_fmt TEXT VALUE...: TEXT with each %s replaced by the next VALUE. Any other % stays as it is: a translation passed to
 # printf as the format would lose the message at a stray % (100%)
@@ -168,17 +92,6 @@ anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|n
 anon_effective(){ case "$(cfg SIGNIN)" in ""|password) anon_level "$@" ;; *) echo full ;; esac; }
 # the stable anonymous id of stats.sh goes with the data, so turning them on again starts from a new one
 anon_forget(){ rm -f "$OTR_LIB/anon-id" "$OTR_LIB/anon-id.new" /run/openthinrdp/stats/anon-id; }
-# The environment: domain (an Active Directory domain: brokers, collections, central management) or workgroup
-# (computers not in a domain: one PC or virtual machine). SETUP when set, else guessed from what is there: a device
-# with a domain keeps every setting in view, one in a workgroup sees only what applies. Empty = nothing set yet (the
-# first start asks).
-setup_kind(){ local s d l f m x
-  cfgv s SETUP; case "$s" in domain|workgroup) echo "$s"; return ;; esac
-  cfgv d DOMAIN; cfgv l LOAD_BALANCE_INFO; cfgv f BROKER_FALLBACK; cfgv m MGMT_SHARE; cfgv x DOT1X
-  if [ -n "$d$l$f$m" ] || [ "$x" = peap ] || [ "$x" = tls ]; then echo domain
-  elif cfgv s BROKER; [ -n "$s" ]; then echo workgroup
-  fi
-}
 # a device with central settings (a management folder, the manager): the site decides, nothing is asked on the screen
 managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 
@@ -186,6 +99,9 @@ managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 bg_light(){ local c s=0 n=0; for c in "$1" "$2"; do [[ $c =~ ^#[0-9a-fA-F]{6}$ ]] || continue
   s=$(( s + 299 * 16#${c:1:2} + 587 * 16#${c:3:2} + 114 * 16#${c:5:2} )); n=$((n + 1)); done
   [ $n -gt 0 ] && [ $(( s / n )) -gt 127500 ]; }
+# rgb #rrggbb: "r, g, b" between 0 and 1, as Plymouth wants it (the image build uses it too)
+rgb(){ local h=${1#\#}
+       awk -v r=$((16#${h:0:2})) -v g=$((16#${h:2:2})) -v b=$((16#${h:4:2})) 'BEGIN{ printf "%.3f, %.3f, %.3f", r/255, g/255, b/255 }'; }
 # the image's own boot picture for these colours: the project's logo is white and blue with a glow, transparent for
 # the dark backgrounds; on light ones it is washed out, so there the same logo on its dark card. A picture of
 # the site has no card next to it and is always used as it is.
@@ -198,21 +114,6 @@ ev(){ local t; printf -v t '%(%Y-%m-%d %H:%M:%S)T' -1
 # a software update is installing now: its program holds the lock of its progress file, however it ends
 updating(){ [ -e /run/openthinrdp-update-progress ] && ! flock -ns /run/openthinrdp-update-progress true; }
 
-# The name to connect to with Kerberos. The ticket is for TERMSRV/<server name>, and a name shared by several servers
-# (a round-robin alias for the brokers) or an IP address is nobody's: the Kerberos library then looks the address up
-# by itself and may pick another broker than the one connected to, which cannot open the ticket (KRB_ERROR,
-# SEC_E_INTERNAL_ERROR). So the device picks one of the addresses and uses that server's own name, when its address
-# leads back to it; otherwise the name stays as it is. A :port stays on the result.
-krb_host(){
-  local h p ip n
-  read -r h p <<< "$(host_port "$1" "")"; p=${p:+:$p}
-  # each question to DNS 5 s at most: with the DNS servers down a lookup waits for the resolver's own
-  # timeouts, 20 s and more each, before the connection even started
-  ip=$(timeout 5 getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | shuf -n 1)
-  [ -n "$ip" ] || { echo "$1"; return; }
-  n=$(timeout 5 getent hosts "$ip" 2>/dev/null | awk '{print $2; exit}')
-  if [[ $n == *.* ]] && timeout 5 getent ahostsv4 "$n" 2>/dev/null | awk '{print $1}' | grep -qx "$ip"; then echo "$n$p"; else echo "$1"; fi
-}
 # host and port of a "name[:port]" setting, separated by a space (3389 when there is no port, or the port given second:
 # 443 for an RD Gateway, "" for none); nothing for an empty one. An IPv6 address as save-config.sh takes it: in brackets
 # with a port ([fd00::1]:3389) or without, or bare (more than one colon: the address alone)

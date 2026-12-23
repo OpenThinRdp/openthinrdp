@@ -8,7 +8,7 @@
 # one apply at a time (boot, settings dialog and central configuration all start it)
 exec 9>/run/openthinrdp-apply.lock
 flock -w "${OTR_LOCK_WAIT:-300}" 9 || { ev "apply: the lock of another apply was not released in time, gave up"; exit 1; }
-otr_pin_migrate   # a PIN hash that came in a settings file (the site stick, a package) goes to its file of root
+"$OTR/run" settings.pin migrate 9>&-   # a PIN hash that came in a settings file (the site stick, a package) goes to its file of root
 
 WHEN=$1   # boot | now: what the sections below do besides writing their file
 
@@ -53,11 +53,6 @@ ap_timezone(){
     ev "time zone: $Z"
     [ "$WHEN" = now ] && "$OTR/schedule.sh" alarm >/dev/null 2>&1
   fi
-}
-
-# --- anonymous data off: the anonymous id goes now, not at the next run of stats.sh (turning them on again starts from a new one)
-ap_anon(){
-  [ "$(anon_effective)" = off ] && anon_forget
 }
 
 # --- Debian security updates (FreeRDP excluded, see security-updates.sh): SECURITY_UPDATES=on|off
@@ -134,16 +129,6 @@ ap_ssh(){
   else want off ssh; fi
 }
 
-# --- the kiosk account: locked, never an empty password (anybody could log in on a console)
-ap_kiosk_account(){
-  [ "$(passwd -S "$OTR_KIOSK_USER" 2>/dev/null | awk '{print $2}')" = NP ] && passwd -l "$OTR_KIOSK_USER" >/dev/null 2>&1
-}
-
-# --- certificate authorities of the site (/etc/openthinrdp/ca/*.crt, image or update): in the system trust store
-ap_ca(){
-  ca_trust
-}
-
 # --- keyboard (console + X; X takes it at the next start of the session)
 ap_keyboard(){
   K=$(otr_keyboard)
@@ -158,19 +143,22 @@ ap_keyboard(){
 # network that is still coming; report.sh (vpn.sh check) tries again every 5 minutes. 9>&-: the lock does not pass to it
 ap_network(){
   "$OTR/run" net.apply 9>&-
-  setsid "$OTR/vpn.sh" apply 9>&- >/dev/null 2>&1 < /dev/null &
+  # a unit of its own: a child of this script ends with the service that ran it (report.sh)
+  systemd-run --collect --no-block --quiet --unit="openthinrdp-vpn-apply-$$" "$OTR/vpn.sh" apply 9>&-
 }
 
 # the sections, in the order they have always run
 ap_ntp
 ap_report_interval
 ap_timezone
-ap_anon
+# anonymous data off: the anonymous id goes now, not at the next run of stats.sh (on again, a new one)
+[ "$(anon_effective)" = off ] && anon_forget
 ap_updates
 ap_usb
 ap_ssh
-ap_kiosk_account
-ap_ca
+# the kiosk account: locked, never an empty password (anybody could log in on a console)
+[ "$(passwd -S "$OTR_KIOSK_USER" 2>/dev/null | awk '{print $2}')" = NP ] && passwd -l "$OTR_KIOSK_USER" >/dev/null 2>&1
+ca_trust    # certificate authorities of the site (/etc/openthinrdp/ca/*.crt, image or update): in the system trust store
 ap_keyboard
 ap_network
 exit 0

@@ -185,6 +185,7 @@ rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf   # 0.4.5: the sound of the sess
 rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi   # 0.4.5: their work was done by 0.4.3
 rm -f $OTR/lib/{signatures,report-status}.sh   # 0.4.7: in otr/ since 0.5.0
 rm -f /etc/apt/preferences.d/openthinrdp-kernel   # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
+chmod 755 /etc/openthinrdp   # 0.5.0: remember.sh closed it to the kiosk (up to 0.4.x, with the password in the TPM)
 # site files, when the package carries them (make-update.sh -s)
 if [ -d site ]; then
   # (a PIN hash in it goes to its file of root at once, in place of the one the site had before: lib/common.sh)
@@ -202,7 +203,7 @@ if [ -f project-branding/splash-card.png ]; then
   if cmp -s project-branding/splash.png $OTR/branding/splash.png; then must install -m644 project-branding/splash-card.png $OTR/branding/splash-card.png
   else rm -f $OTR/branding/splash-card.png; fi
 fi
-otr_pin_migrate   # a PIN hash a device of before 0.5.0 still has in its settings file goes to its file of root
+"$OTR/run" settings.pin migrate   # a PIN hash a device of before 0.5.0 still has in its settings file goes to its file of root
 # the version last of the files: it says the package is installed, so it is never there before the files are (on the
 # disk, not only in memory)
 sync
