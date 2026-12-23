@@ -1,13 +1,17 @@
 """diag-bundle.sh REASON: the diagnostics of this device in one file, for the administrator (and, if they choose, the
 project).
-    REASON = requested (from the manager), device (the button of the diagnostics screen), watchdog (a frozen session
-    ended by
-             the kiosk), power-off (switched off in a session)
+
+    REASON: requested   from the manager
+            device      the button of the diagnostics screen
+            watchdog    a frozen session ended by the kiosk
+            power-off   switched off in a session
+
 Writes diag/<hostname>-<date>-<reason>.tar.gz in the state folder (the 3 newest are kept) and prints its path; the
-report copies it to diag\\ of the management folder. Nothing leaves the device by itself otherwise. Inside: the events,
-the log of the last session and of the frozen ones, the status, the journal of this start and of the one before, the
-update logs, the network, the hardware, and the settings WITHOUT their secrets (passwords, keys, PIN removed; the files
-of the secrets are never taken). User and server names stay: the administrator sees the file before sending it anywhere.
+report copies it to diag\\ of the management folder. Nothing leaves the device by itself otherwise.
+Inside: the events, the log of the last session and of the frozen ones, the status, the journal of this start and of the
+one before, the update logs, the network, the hardware, and the settings WITHOUT their secrets (passwords, keys, PIN
+removed; the files of the secrets are never taken). User and server names stay: the administrator sees the file before
+sending it anywhere.
 """
 
 import io

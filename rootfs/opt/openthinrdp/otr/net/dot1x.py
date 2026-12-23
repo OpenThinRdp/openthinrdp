@@ -1,14 +1,15 @@
 """802.1X on the cable (DOT1X=peap|tls): the switch opens the port only to a device that authenticates. wpa_supplicant
 with its wired driver on each wired adapter; networkd asks the address again once the port is open. Runs as root (status
 also as the kiosk, for the diagnostics).
+
     dot1x run IF         openthinrdp-dot1x@IF.service: the supplicant, what it says into the state and the event log,
-    the
-                         cable watched (plugged in again = authenticated again)
+                         the cable watched (plugged in again = authenticated again)
     dot1x apply          the supplicants started again when their settings or secrets changed, stopped with DOT1X=off
     dot1x status         one line for the report and the diagnostics
     dot1x password       the PEAP password on stdin, one line (the manager, over SSH)
     dot1x client         the certificate of the device and its key on stdin (the manager, over SSH), see client()
     dot1x wait|stop IF   pre-up and post-down of the old network (/etc/network/interfaces, until the switch)
+
 The state of each adapter: /run/openthinrdp-dot1x/IF, readable by all, no secret in it. A password the server refuses is
 not tried again for an hour (or until a new one arrives): switches ask every minute, a domain account would be locked.
 """

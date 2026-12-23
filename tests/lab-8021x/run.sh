@@ -1,6 +1,6 @@
 #!/bin/bash
 # Every scenario of the 802.1X lab with its checks (as root, after lab.sh image; it runs lab.sh up and down itself).
-# The thin client runs its real scripts (save-config.sh, apply.sh, ifupdown, dot1x.sh under systemd, dhcpcd,
+# The thin client runs its real scripts (save-config.sh, apply.sh, dot1x.sh under systemd, networkd,
 # wpa_supplicant); the other end is hostapd as a wired authenticator (its own EAP server, or FreeRADIUS), and for
 # Wi-Fi hostapd as a WPA2/WPA3-Enterprise access point on mac80211_hwsim radios (skipped without the module: WIFI=0).
 set -u
@@ -19,21 +19,16 @@ P=$LAB/pki
 # the window in which one failed attempt is counted (the supplicant waits between tries): the first failure is waited
 # for, then the window is watched, which is the point of the check
 WINDOW=30
-# the longest wait of dot1x for the authentication (its own default), the limit of the ifup of a port without 802.1X
-WAITMAX=$(sed -n 's/^def wait(.*seconds: int = \([0-9]*\)).*/\1/p' "$LAB/../../rootfs/opt/openthinrdp/otr/net/dot1x.py")
-[ -n "$WAITMAX" ] || { echo "WAITMAX not found in otr/net/dot1x.py"; exit 1; }
-
 # whatever happens (a failed up included) the containers and the veth pair are taken down, unless KEEP=1
 trap '[ "${KEEP:-0}" = 1 ] || "$LAB/lab.sh" down >/dev/null 2>&1' EXIT
 "$LAB/lab.sh" up || exit 1
 A hostapd server
 
-MARK "1 PEAP: DHCP only after the authentication"
-docker exec d1x-auth nft reset counters table inet lab >/dev/null
+MARK "1 PEAP: the address asked again as soon as the port opens"
 SET DOT1X=peap EAP_IDENTITY=thinuser EAP_ANONYMOUS=anonymous@lab.example EAP_CA=lab-ca.crt EAP_SERVER_NAME=radius.lab.example EAP_PASSWORD=Secret-Pw1
-upto '[ -n "$(ADDR)" ]' 40
-ok "PEAP: authenticated, then an address" '[ "$(ST)" = "eth0: authenticated (PEAP, server radius.lab.example)" ] && [ -n "$(ADDR)" ]'
-ok "PEAP: not one DHCP packet before the port opened (dropped by the switch: $(dropped))" '[ "$(dropped)" = 0 ]'
+upto 'ST | grep -q authenticated' 40
+ok "PEAP: authenticated" '[ "$(ST)" = "eth0: authenticated (PEAP, server radius.lab.example)" ]'
+ok "PEAP: the address within 5 s of it (what was asked before, the switch dropped: $(dropped))" 'upto "[ -n \"\$(ADDR)\" ]" 5'
 ok "PEAP: the event" 'DX grep -q "802.1X: authenticated on eth0 (PEAP, server radius.lab.example)" /var/log/openthinrdp/events.log'
 
 MARK "2 PEAP: a wrong password, tried once"
@@ -50,11 +45,10 @@ upto 'ST | grep -q authenticated' 20
 ok "new password: authenticated at once, the address asked again" 'ST | grep -q "^eth0: authenticated" && upto "[ -n \"\$(ADDR)\" ]" 20'
 
 MARK "4 no authenticator: a port without 802.1X"
-A nohostapd
-t0=$(date +%s); DX bash -c 'ifdown eth0; ifup eth0' >/dev/null 2>&1; t1=$(date +%s)
-upto '[ -n "$(ADDR)" ]' 20
-ok "no authenticator: ifup waited $((t1 - t0)) s, not forever, and the address came" '[ $((t1 - t0)) -ge 15 ] && [ $((t1 - t0)) -le $((WAITMAX + 5)) ] && [ -n "$(ADDR)" ]'
+A nohostapd; A flap 5
+upto 'ST | grep -q "no authenticator"' 40
 ok "no authenticator: said in the state and the events" '[ "$(ST)" = "eth0: no authenticator: DHCP without 802.1X" ] && DX grep -q "802.1X: no authenticator on eth0" /var/log/openthinrdp/events.log'
+ok "no authenticator: the address came all the same" '[ -n "$(ADDR)" ]'
 
 MARK "5 the authenticator back, cable out and in"
 A closeport; A hostapd server; A flap 2
@@ -83,7 +77,8 @@ ok "other name: refused (domain_suffix_match)" 'ST | grep -q "^eth0: failed: cer
 
 MARK "10 PEAP with that server: the password does not leave, no wait"
 SET DOT1X=peap EAP_IDENTITY=thinuser EAP_ANONYMOUS=anonymous@lab.example
-upto 'ST | grep -q "Domain suffix"' 20
+# the state of step 9 says the same words: a failure said after this mark; the switch is silent for a minute after one
+upto 'DX sed -n "/===== 10 PEAP/,\$p" /var/log/openthinrdp/events.log | grep -q "802.1X: failed on eth0"' 90
 ok "PEAP, other name: refused before the password, no hour of wait" 'ST | grep -q "Domain suffix mismatch" && ! DX ls /run/openthinrdp/dot1x/eth0.hold >/dev/null 2>&1'
 
 MARK "11-13 through FreeRADIUS"
@@ -109,7 +104,7 @@ ok "the certificate arrives: authenticated without touching anything else" 'ST |
 
 MARK "15 off"
 SET DOT1X=off; upto '[ "$(ST)" = off ]' 20
-ok "off: no supplicant, the adapter without pre-up" '[ "$(ST)" = off ] && ! DX pgrep -f "wpa_supplicant -D wired" >/dev/null && ! DX grep -q dot1x /etc/network/interfaces'
+ok "off: no supplicant" '[ "$(ST)" = off ] && ! DX pgrep -f "wpa_supplicant -D wired" >/dev/null'
 ok "secrets: never in the settings, the status or the events" 'DX /opt/openthinrdp/report.sh >/dev/null 2>&1; ! DX grep -rqE "Secret-Pw1|Wrong-Pw9|PRIVATE KEY" /etc/openthinrdp/openthinrdp.conf /run/openthinrdp-status.txt /var/log/openthinrdp/events.log'
 
 if [ "${WIFI:-1}" = 1 ] && modprobe -n mac80211_hwsim 2>/dev/null; then

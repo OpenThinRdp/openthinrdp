@@ -357,8 +357,8 @@ def status(get: Get) -> str:
 RUNS = re.compile(
     r"""^[ \t]*["']?(--)?(script-security|up|down|up-restart|route-up|route-pre-down|ipchange|iproute|tls-verify|"""
     r"""tls-export-cert|auth-user-pass-verify|client-connect|client-disconnect|learn-address|plugin|"""
-    r"""management[a-z-]*|daemon|inetd|log|log-append|writepid|cd|chroot|status|config|tmp-dir|engine|providers|pkcs11-providers|"""
-    r"""ifconfig-pool-persist)["']?([ \t]|$)""",
+    r"""management[a-z-]*|daemon|inetd|log|log-append|writepid|cd|chroot|status|config|tmp-dir|engine|providers|"""
+    r"""pkcs11-providers|ifconfig-pool-persist)["']?([ \t]|$)""",
     re.MULTILINE | re.IGNORECASE,
 )
 

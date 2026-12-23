@@ -8,7 +8,10 @@ mkdir -p /etc/openthinrdp/ca /var/lib/openthinrdp /var/log/openthinrdp; touch /v
 id kiosk >/dev/null 2>&1 || useradd -m kiosk
 cp /lab/pki/ca.crt /etc/openthinrdp/ca/lab-ca.crt; cp /lab/pki/rogue-ca.crt /etc/openthinrdp/ca/rogue-ca.crt
 for s in browser-policy.sh schedule.sh; do printf '#!/bin/bash\nexit 0\n' > /opt/openthinrdp/$s; done
-# no udev in a container: systemd never sees the adapter as a device
-sed -i "/sys-subsystem-net-devices/d" "/etc/systemd/system/openthinrdp-dot1x@.service"
-systemctl daemon-reload
+# a device already on networkd, as every new installation is
+echo "new lab" > /var/lib/openthinrdp/network
+# no udev in a container: systemd never sees an adapter as a device, networkd sees that there is none from a read-only /sys
+sed -i "/sys-subsystem-net-devices/d" /etc/systemd/system/openthinrdp-{dot1x,wifi}@.service
+mount -o remount,ro /sys
+systemctl daemon-reload; systemctl restart systemd-networkd
 echo installed
