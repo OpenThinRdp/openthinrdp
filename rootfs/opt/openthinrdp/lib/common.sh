@@ -73,12 +73,6 @@ _cfg_get() {
   done
   return 1
 }
-# cfg_num KEY DEFAULT: a number, or DEFAULT when the value is missing or not a number
-cfg_num() {
-  local v
-  cfgv v "$1"
-  [[ $v =~ ^[0-9]{1,6}$ ]] && echo $((10#$v)) || echo "$2"
-}
 # kv KEY FILE...: the value of the first KEY= line in the first FILE that has the key, every CR out (a file edited on
 # Windows); nothing, and 1, when none has it. KEY is a name (letters, digits, _), anything else is refused, never taken
 # as a pattern. For the files of KEY=value lines that are not the settings of the device (cfg reads those): an update's
