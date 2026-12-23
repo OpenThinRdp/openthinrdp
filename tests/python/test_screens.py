@@ -18,7 +18,7 @@ from gi.repository import Gdk, Gtk
 from otr import client, conf, hardware, net, paths, shell, texts
 from otr.kiosk import state
 from otr.kiosk.monitors import Monitor, Monitors
-from otr.kiosk.screens import ask, bluetooth, corner, monitors, region, settings, text, update, wifi
+from otr.kiosk.screens import ask, bluetooth, corner, fields, monitors, region, settings, text, update, wifi
 from otr.settings import pin, schema
 
 SETTINGS = {
@@ -195,6 +195,17 @@ class Screens(unittest.TestCase):
         other = settings.PASSWORDS | {"TS_STATE", "DOT1X_STATE", "SHARE_TEST"}
         named = {item.partition("@")[0].partition("=")[0] for items in read.pages.values() for item in items}
         self.assertEqual(named - set(read.settings) - other, set())
+
+    def test_the_time_zones_are_utc_and_those_of_the_system_in_order(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            table = Path(folder) / "zone1970.tab"
+            table.write_text(
+                "# code\tcoordinates\tTZ\nIT,SM,VA\t+4154+01229\tEurope/Rome\nCI\t+0519-00402\tAfrica/Abidjan\tnote\n"
+            )
+            with mock.patch.object(fields, "ZONES", table):
+                self.assertEqual(list(fields._zones()), ["Africa/Abidjan", "Europe/Rome", "UTC"])
+            with mock.patch.object(fields, "ZONES", table / "missing"):
+                self.assertEqual(list(fields._zones()), ["UTC"])
 
     def test_only_what_was_changed_is_saved_and_a_refusal_keeps_the_page(self) -> None:
         self.answers["settings.save"] = client.Answer(code=1, lines=["- Netmask is not valid."])

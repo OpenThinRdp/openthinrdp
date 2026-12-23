@@ -45,7 +45,11 @@ usb_system_ids() {
 # (a smart card reader with storage: the reader goes through /smartcard, its storage as a drive)
 usb_mount_here() {
   # kept here by USB_LOCAL (VID:PID of the device): mounted in every mode
-  if [ -n "$1" ] && [ -f "$1/idVendor" ]; then case " $(cfg USB_LOCAL | tr 'A-F' 'a-f') " in *" $(cat "$1/idVendor"):$(cat "$1/idProduct") "*) return 0 ;; esac; fi
+  if [ -n "$1" ] && [ -f "$1/idVendor" ]; then
+    case " $(cfg USB_LOCAL | tr 'A-F' 'a-f') " in
+      *" $(cat "$1/idVendor"):$(cat "$1/idProduct") "*) return 0 ;;
+    esac
+  fi
   case "$(cfg USB_MODE)" in
     disks) return 0 ;;
     auto)
@@ -59,8 +63,11 @@ usb_mount_here() {
 
 # usb_dev_id NODE: VID:PID, lower case, of the USB device a device node is on (/dev/sdb1, /dev/video0: the first
 # webcam), or nothing
-usb_dev_id() { udevadm info -q property -n "$1" 2>/dev/null | awk -F= '$1 == "ID_VENDOR_ID" {v = $2} $1 == "ID_MODEL_ID" {m = $2}
-    END {if (v != "" && m != "") print tolower(v) ":" tolower(m)}'; }
+usb_dev_id() {
+  udevadm info -q property -n "$1" 2>/dev/null |
+    awk -F= '$1 == "ID_VENDOR_ID" {v = $2} $1 == "ID_MODEL_ID" {m = $2}
+      END {if (v != "" && m != "") print tolower(v) ":" tolower(m)}'
+}
 # usb_redirected VID:PID: the device goes whole to Windows (USB_REDIRECT, stored in lower case): nothing of it is
 # mounted here
 usb_redirected() {

@@ -45,5 +45,6 @@ $O/mldsa-private.pem (SECRET, never in a repository, never on a device):
   the vault of the manager: Vault > Import the post-quantum key...
   keep a copy offline; then delete the files you no longer need.
   NOTE: the private key file has NO passphrase, its only protection is the file mode 600 and where you keep it:
-  keep the copy offline in an encrypted place (for example: openssl pkey -in mldsa-private.pem -aes-256-cbc -out <file>).
+  keep the copy offline in an encrypted place
+  (for example: openssl pkey -in mldsa-private.pem -aes-256-cbc -out <file>).
 TXT

@@ -23,7 +23,12 @@ disk_room() {
 }
 
 # disk_short KB [PATH]: the message for an install that does not fit, the same words everywhere
-disk_short() { echo "not enough room on the disk: $(($(disk_free_kb "${2:-/}") / 1024)) MB free, $(($1 / 1024 + OTR_DISK_RESERVE_MB)) MB needed"; }
+disk_short() {
+  local free needed
+  free=$(($(disk_free_kb "${2:-/}") / 1024))
+  needed=$(($1 / 1024 + OTR_DISK_RESERVE_MB))
+  echo "not enough room on the disk: $free MB free, $needed MB needed"
+}
 
 # apt_need_kb ARGS...: the kB that "apt-get ARGS" (install ..., upgrade) would download plus what it would add on the
 # disk. 0 when apt has nothing to do; empty when apt refuses (an unknown package, a conflict): the caller then

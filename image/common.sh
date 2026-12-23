@@ -125,5 +125,6 @@ otr_rootfs() {
     --customize-hook="bash $B/image/customize.sh \"\$1\" $arch" \
     "${@:3}" \
     trixie "$dir" "deb $deb trixie $c" "deb $deb trixie-updates $c" \
-    "deb ${MIRROR_SECURITY:-http://security.debian.org/debian-security} trixie-security $c" "deb $deb trixie-backports $c"
+    "deb ${MIRROR_SECURITY:-http://security.debian.org/debian-security} trixie-security $c" \
+    "deb $deb trixie-backports $c"
 }

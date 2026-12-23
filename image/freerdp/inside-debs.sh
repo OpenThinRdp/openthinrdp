@@ -3,7 +3,8 @@
 # packaging of trixie-backports, UDP on, binary packages only.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive DEBEMAIL=noreply@openthinrdp.invalid DEBFULLNAME=OpenThinRDP
-printf 'deb http://deb.debian.org/debian trixie-backports main\ndeb-src http://deb.debian.org/debian trixie-backports main\n' \
+printf '%s\n' 'deb http://deb.debian.org/debian trixie-backports main' \
+  'deb-src http://deb.debian.org/debian trixie-backports main' \
   >/etc/apt/sources.list.d/backports.list
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends ca-certificates git devscripts build-essential patch >/dev/null
@@ -29,7 +30,9 @@ if [ -f debian/patches/series ]; then
   done
   : >debian/patches/series
 fi
-sed -i '0,/dh_auto_configure --/s//dh_auto_configure -- -DWITH_RDPEUDP=ON -DWITH_RDPEUDP_SERVER=OFF -DWITH_FFMPEG_HWACCEL=ON -DWITH_RDPECAM_GSTREAMER=OFF -DWITH_RDPECAM_MOVIE=OFF/' debian/rules
+FLAGS="-DWITH_RDPEUDP=ON -DWITH_RDPEUDP_SERVER=OFF -DWITH_FFMPEG_HWACCEL=ON"
+FLAGS+=" -DWITH_RDPECAM_GSTREAMER=OFF -DWITH_RDPECAM_MOVIE=OFF"
+sed -i "0,/dh_auto_configure --/s//dh_auto_configure -- $FLAGS/" debian/rules
 grep -q WITH_RDPEUDP=ON debian/rules || {
   echo "debian/rules: could not turn UDP on"; exit 1
 }
@@ -37,7 +40,10 @@ V="$FREERDP_VERSION_BASE.$DATE.$SHORT+otr$FREERDP_OTR_REVISION"
 dch -b -v "$V" -D trixie-backports "OpenThinRDP: FreeRDP $FREERDP_COMMIT with the UDP transport (RDPEUDP)" </dev/null
 # the UDP code exports functions Debian's symbol files do not know yet: they only matter for a distribution
 rm -f debian/*.symbols
-dbp() { DPKG_GENSYMBOLS_CHECK_LEVEL=0 DEB_BUILD_OPTIONS="nocheck parallel=${JOBS:-$(nproc)}" dpkg-buildpackage -b -us -uc -d "$@" >>/b/build.log 2>&1; }
+dbp() {
+  DPKG_GENSYMBOLS_CHECK_LEVEL=0 DEB_BUILD_OPTIONS="nocheck parallel=${JOBS:-$(nproc)}" \
+    dpkg-buildpackage -b -us -uc -d "$@" >>/b/build.log 2>&1
+}
 # RETRIES (emulated builds, build-debs.sh): under qemu-user an arm64 program cannot start while the binfmt entry of
 # the host is missing, e.g. for the instant a privileged container that boots systemd re-registers the entries of
 # the host. A compile step that failed that way is not a build error: the build goes on where it stopped (-nc).

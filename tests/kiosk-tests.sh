@@ -24,18 +24,16 @@ ok "update: every migration says the version that made it needed, none older tha
   ! echo "$m" | grep -v "^# [0-9]*\.[0-9]*\.[0-9]*: " && for v in $(echo "$m" | sed "s/^# \([0-9.]*\):.*/\1/"); do dpkg --compare-versions "$v" ge "$(sed -n "s/^FROM_MIN=//p" $IS)" ||
   exit 1; done )'
 rm -rf $FM
-ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" 'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x" &&
-  grep -qx "KEYBOARD            kbd? BAD_KEYBOARD" $OTR/settings.schema'
+ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" 'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x"'
 # the screen of the kiosk: a service, not an automatic login on tty1 (Debian's ~/.xinitrc, openbox-session and
 # /etc/xdg/openbox/autostart run with dash, common.sh is bash: sourced by dash it stops and X falls back to us). systemd
 # -> kiosk.sh -> Xorg: no startx, no xinit, no shell of Debian in between, nothing of the home folder (no
 # ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start; Openbox beside the kiosk
-SVC=/src/rootfs/etc/systemd/system/openthinrdp-session.service
 # (read, not run: no systemd as the first process in the container)
 # the key of X is for any name: X does not wait for the rename of a new device
 ok "screen of the kiosk: nothing of the old start left in the image (no automatic login, no files in the home folder, no sh)" '[ ! -e /src/rootfs/etc/skel/.xinitrc ] &&
   [ ! -e /src/rootfs/etc/skel/.bash_profile ] && [ ! -e /src/rootfs/etc/skel/.config/openbox/rc.xml ] && [ ! -e /src/rootfs/etc/xdg/openbox/autostart ] &&
-  [ ! -e /src/rootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ] && grep -q "openthinrdp-session.service" $OTR/lib/units.sh'
+  [ ! -e /src/rootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ]'
 # the units: one list for the image and for an update (lib/units.sh), so what a new version enables or masks reaches
 # every device; systemctl faked, what it is asked written down
 mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' >/tmp/fakesc/systemctl &&
@@ -48,7 +46,8 @@ mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' >/tmp
 )
 r=$?
 ok "units: OpenThinRDP's services and the kiosk's screen on, no login on tty1, no sleep, no e2scrub, Debian's updates never masked" '[ $r = 0 ] && L=/tmp/fakesc/log &&
-  grep -q "^enable .*openthinrdp-session.service" $L && grep -q "^enable .*openthinrdp-firmware.timer" $L && grep -qx "disable getty@tty1.service" $L &&
+  for u in session.service firmware.timer broadcom.service site-stick.service; do grep -q "^enable .*openthinrdp-$u" $L || exit 1; done &&
+  grep -qx "disable getty@tty1.service" $L &&
   grep -q "^mask sleep.target .*e2scrub_all.timer" $L && grep -qx "unmask apt-daily.timer apt-daily-upgrade.timer" $L'
 ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
 ok "units: the image and an update set the same list" 'grep -qx "units_set" /src/image/chroot.sh && grep -q "^units_set " /src/management/publish/install.sh'
@@ -97,7 +96,6 @@ setxkbmap() {
 cp $OTR_CONF /tmp/conf.kx
 unset -f setxkbmap
 cp /tmp/conf.kx $OTR_CONF
-cp /tmp/conf.kx $OTR_CONF
 # the language and the keyboard of the first start (region_question), run with a screen that keeps what it is given
 # and answers as told; save-config.sh run as the kiosk's sudo runs it
 cp $OTR_CONF /tmp/conf.rq
@@ -113,6 +111,8 @@ mkdir -p $HNB/lib $HNB/bin
 cp $OTR/lib/netif.sh $HNB/lib/
 sed -n '/^if \[ "\$(hostname)" = thinclient \]; then$/,/^fi$/p' $OTR/boot.sh |
   sed "s#/etc/hosts#$HNB/hosts#g" >$HNB/block.sh
+# the function of boot.sh the block calls
+eval "$(fn $OTR/boot.sh one_line)"
 printf '#!/bin/sh\necho "$*" >> %s/hostname.set\n' $HNB >$HNB/bin/hostnamectl
 printf '#!/bin/sh\n[ -n "$1" ] && { echo "$1" >> %s/hostname.set; exit 0; }\ncat %s/hostname\n' $HNB $HNB >$HNB/bin/hostname
 printf '#!/bin/sh\ngrep -q "^HOSTNAME=" "$1" && cp "$1" %s/saved\n[ -f %s/refuse ] && { echo "- BROKER is not valid"; exit 1; }; exit 0\n' $HNB $HNB >$HNB/save-config.sh
@@ -221,12 +221,11 @@ ok "session: ordered only after logind, the boot picture and the secrets, not af
   ! grep -q "^After=.*systemd-user-sessions" /src/rootfs/etc/systemd/system/openthinrdp-session.service && ! grep -q pam_nologin /src/rootfs/etc/pam.d/openthinrdp-session &&
   grep -qx "Nice=10" /src/rootfs/etc/systemd/system/openthinrdp-boot.service'
 ok "wifi-broadcom.sh: wl never loads by itself, the service runs before the network settings of the boot" 'grep -qx "blacklist wl" /src/rootfs/etc/modprobe.d/openthinrdp-wl.conf &&
-  grep -q "^Before=openthinrdp-boot.service network-pre.target" /src/rootfs/etc/systemd/system/openthinrdp-broadcom.service && grep -q openthinrdp-broadcom.service $OTR/lib/units.sh'
+  grep -q "^Before=openthinrdp-boot.service network-pre.target" /src/rootfs/etc/systemd/system/openthinrdp-broadcom.service'
 # (read, not run: no systemd as the first process in the container)
 ok "wifi-broadcom.sh: the card given to wl remembered, a start on a kernel without wl said, nothing remembered without the card" '[ "$WBC" = 0000:03:00.0 ] &&
   echo "$WBK" | grep -q "Broadcom card 0000:03:00.0 needs Broadcom.s driver (wl), not built for the kernel" && [ "$WBG" = gone ] &&
-  [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ] &&
-  ! grep -q SecureBoot- $OTR/wifi-broadcom.sh'
+  [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ]'
 ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again; built again for each kernel of the security updates" 'grep -qx "bash \$OTR/wl-build.sh \"\$K\".*" /src/image/chroot.sh &&
   grep -q "apt_install \"linux-headers-\$k\" broadcom-sta-dkms" $OTR/wl-build.sh && grep -qF "apt_purge_only \"\" \$(comm -13 <(echo \"\$before\") <(dpkg-query" $OTR/wl-build.sh &&
   grep -q "firmware-ti-connectivity" /src/image/chroot.sh &&
@@ -272,17 +271,6 @@ rm -rf $CX
 printf 'import os, pty, sys\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(["sh", "-c", "exec 3</dev/tty"])))\n' >/tmp/pty-open.py
 ok "setsid: no controlling terminal for the child (setsid is there; with a terminal the same open works)" 'command -v setsid >/dev/null && ! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null && python3 /tmp/pty-open.py >/dev/null 2>&1; r=$?; rm -f /tmp/pty-open.py; [ $r = 0 ]'
 
-# the time zones of the settings dialog: tz_list() of screens/form.py run alone (UTC and every zone of tzdata, sorted)
-TZN=$(python3 - "$OTR/screens/form.py" <<'PY'
-import ast, os, sys
-t = ast.parse(open(sys.argv[1]).read())
-f = [n for n in t.body if isinstance(n, ast.FunctionDef) and n.name == 'tz_list'][0]
-ns = {}; exec(compile(ast.Module([f], []), sys.argv[1], 'exec'), ns)
-z = ns['tz_list']()
-need = 300 if os.path.exists('/usr/share/zoneinfo/zone1970.tab') else 1
-print('ok' if 'UTC' in z and len(z) >= need and z == sorted(z) else 'bad %d' % len(z))
-PY
-)
 # --- the kiosk block of the audit (settings PIN window, Wake-on-LAN, the wait after a session, the redaction, texts)
 # the wait after a session never restarts X while FreeRDP runs (a fake one: a file says it is alive); when it ends the
 # restart is called

@@ -136,17 +136,6 @@ ok "anonymous data: the first desktop, its minutes, failed attempts before it an
   [ ! -f $FS ]'
 sed -i "s/^$n session of/2000-01-01 00:00:00 session of/" $OTR_EVENTS
 ok "anonymous data: a device whose first desktop came before its version sends no first desktop" 'o=$($OTR/stats.sh --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && ! echo "$o" | grep -q "^otr_first" && [ ! -f $FS ]'
-# a host and a port go to bash as arguments: a $( ) in a name from the settings or from DNS never runs
-printf 'import socket,time\ns=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1], flush=True); s.listen(5); time.sleep(20)\n' >/tmp/lis.py
-python3 /tmp/lis.py >/tmp/lis.port &
-TLP=$!
-for i in $(seq 1 25); do
-  [ -s /tmp/lis.port ] && break
-  sleep 0.2
-done
-TPORT=$(cat /tmp/lis.port)
-kill $TLP 2>/dev/null
-rm -f /tmp/lis.py /tmp/lis.port
 ok "the QR codes of the help: one per case, each a picture" '( for k in name off rdp-off far rdp-answers password; do [ "$(head -c 4 $OTR/help/qr-$k.png | tail -c 3)" = PNG ] || exit 1; done )'
 : >$OTR_EVENTS
 # a local server in place of PostHog records what really arrives (one JSON request per send)

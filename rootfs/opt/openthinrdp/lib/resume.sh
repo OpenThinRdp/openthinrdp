@@ -11,7 +11,8 @@ resume_arm() {
   local units=${OTR_UNITDIR:-/etc/systemd/system}
   mkdir -p "$RESUME_DIR" "$units/multi-user.target.wants" || return 1
   resume_put "$2/opt/openthinrdp/update-resume.sh" "$RESUME_DIR/resume.sh" 700 || return 1
-  resume_put "$2/etc/systemd/system/openthinrdp-update-resume.service" "$units/openthinrdp-update-resume.service" 644 || return 1
+  resume_put "$2/etc/systemd/system/openthinrdp-update-resume.service" \
+    "$units/openthinrdp-update-resume.service" 644 || return 1
   ln -sfn ../openthinrdp-update-resume.service "$units/multi-user.target.wants/openthinrdp-update-resume.service" ||
     return 1
   # the package on the disk before the mark that points at it

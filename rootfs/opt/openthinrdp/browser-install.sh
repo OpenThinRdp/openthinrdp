@@ -71,7 +71,8 @@ src=$(bro "$b" repo)
 if [ -n "$src" ]; then
   key=$(bro "$b" key)
   ext=$(bro "$b" keyfmt)
-  timeout 120 python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$key" "$K/otr-$b.$ext.new" 2>/dev/null || {
+  fetch='import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])'
+  timeout 120 python3 -c "$fetch" "$key" "$K/otr-$b.$ext.new" 2>/dev/null || {
     rm -f "$K/otr-$b.$ext.new"
     echo "$b: failed" >"$ST"
     ev "browser: the key of $b could not be fetched"; exit 1

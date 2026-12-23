@@ -3,16 +3,21 @@
 # Runs in parallel with the session of the kiosk (openthinrdp-session.service): nothing here may be needed before the
 # login form.
 . /opt/openthinrdp/lib/common.sh
-otr_krun                        # the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
-"$OTR/run" settings.pin migrate # a hash of the PIN in a settings file goes to its file of root before the kiosk reads anything
+# the errors of the settings ("- one a line") on one line, for the event log
+one_line() { sed 's/^- //' | paste -sd ';' -; }
+# the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
+otr_krun
+# a hash of the PIN in a settings file goes to its file of root before the kiosk reads anything
+"$OTR/run" settings.pin migrate
 mkdir -p "$OTR_LIB" "$OTR_LOG"
 touch "$OTR_EVENTS" "$OTR_LOG/session-hang.log"
 chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
 # The TPM for signing in with a PIN or a badge (signin-key.sh): FreeRDP of the kiosk uses the key of the person kept
 # there. A device installed before gets the group here; the session of the kiosk has it from its next start.
 if getent group tss >/dev/null && ! id -nG "$OTR_KIOSK_USER" 2>/dev/null | tr ' ' '\n' | grep -qx tss; then
+  may="the $OTR_KIOSK_USER account may use the TPM (group tss), from the next start of its session"
   usermod -aG tss "$OTR_KIOSK_USER" &&
-    ev "sign-in with a PIN or a badge: the $OTR_KIOSK_USER account may use the TPM (group tss), from the next start of its session"
+    ev "sign-in with a PIN or a badge: $may"
 fi
 
 # A new device (installer, live system) is called "thinclient": it gets a name of its own from the MAC address of
@@ -36,7 +41,8 @@ if [ "$(hostname)" = thinclient ]; then
       if grep -q '^127\.0\.1\.1' /etc/hosts; then
         sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$N/" /etc/hosts
       else printf '127.0.1.1\t%s\n' "$N" >>/etc/hosts; fi
-      ev "name of this device: $N (from its MAC address); settings not valid, fix them in the settings dialog: $(echo "$R" | sed 's/^- //' | paste -sd ';' -)"
+      why="settings not valid, fix them in the settings dialog: $(echo "$R" | one_line)"
+      ev "name of this device: $N (from its MAC address); $why"
     fi
     rm -f "$T"
   fi
@@ -54,7 +60,10 @@ if [ -f "$OTR_LIB/share-from-domain" ]; then
     if R=$("$OTR/save-config.sh" "$T" 2>&1); then
       ev "management folder $FD kept as a setting (it was found in the domain)"
       rm -f "$OTR_LIB/share-from-domain"
-    else ev "management folder $FD found in the domain could not be kept as a setting, tried again at the next start: $(echo "$R" | sed 's/^- //' | paste -sd ';' -)"; fi
+    else
+      why="tried again at the next start: $(echo "$R" | one_line)"
+      ev "management folder $FD found in the domain could not be kept as a setting, $why"
+    fi
     rm -f "$T"
   else rm -f "$OTR_LIB/share-from-domain"; fi
 fi
@@ -62,8 +71,11 @@ fi
 # a disk (nearly) full is said at every start, in the events the manager shows: the updates wait for room
 # (lib/apt.sh)
 . "$OTR/lib/apt.sh"
-disk_room 0 ||
-  ev "the disk is nearly full: $(($(disk_free_kb /) / 1024)) MB free, $OTR_DISK_RESERVE_MB MB are kept free; the updates wait until there is room"
+disk_room 0 || {
+  free=$(($(disk_free_kb /) / 1024))
+  kept="$OTR_DISK_RESERVE_MB MB are kept free; the updates wait until there is room"
+  ev "the disk is nearly full: $free MB free, $kept"
+}
 
 # network, DNS, time servers, updates, USB, SSH, keyboard
 "$OTR/apply.sh" boot
@@ -74,7 +86,8 @@ if [ "$(cfg RDP_AUTH)" = ntlm ]; then
 elif grep -qx 'KRB5_CONFIG=/dev/null' /etc/environment; then sed -i '/^KRB5_CONFIG=\/dev\/null$/d' /etc/environment; fi
 
 # APT sources: a system installed offline from the ISO only knows the cdrom
-if ! grep -qhsE '^(deb|URIs:) *https?://' /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null; then
+APT_LISTS=(/etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources)
+if ! grep -qhsE '^(deb|URIs:) *https?://' "${APT_LISTS[@]}" 2>/dev/null; then
   cat >/etc/apt/sources.list.d/debian.sources <<'SRC'
 Types: deb
 URIs: http://deb.debian.org/debian
@@ -124,7 +137,10 @@ if [ -f /etc/default/grub ] && [ -d /boot/grub ]; then
     done
     if flock -w 900 /run/openthinrdp-initramfs.lock update-initramfs -u >/dev/null 2>&1; then
       touch "$OTR_LIB/.initramfs-dep"
-    else ev "initramfs for this machine not built (another update held the lock, or update-initramfs failed): tried again at the next start"; fi
+    else
+      why="another update held the lock, or update-initramfs failed"
+      ev "initramfs for this machine not built ($why): tried again at the next start"
+    fi
   fi
 fi
 

@@ -19,7 +19,8 @@ ENGINE=$(command -v docker || command -v podman) || {
 }
 # the packages of the image are configured by their own (arm64) maintainer scripts: on a PC through qemu-user
 if [ "$(uname -m)" != aarch64 ] && ! grep -qs '^flags:.*F' /proc/sys/fs/binfmt_misc/qemu-aarch64; then
-  echo "This machine cannot run arm64 programs: install the qemu-user emulation (Debian: apt install qemu-user-binfmt)"; exit 1
+  echo "This machine cannot run arm64 programs: install the qemu-user emulation (Debian: apt install qemu-user-binfmt)"
+  exit 1
 fi
 mkdir -p "$ROOT/out"
 # FREERDP_FROM=openthinrdp (default): the arm64 build of the FreeRDP of image/freerdp/freerdp.conf

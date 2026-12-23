@@ -11,7 +11,8 @@ R=$W/root
 I=$W/cd
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq && apt-get install -y -qq --no-install-recommends mmdebstrap debian-archive-keyring ca-certificates \
-  squashfs-tools xorriso mtools dosfstools grub-common grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed librsvg2-bin >/dev/null
+  squashfs-tools xorriso mtools dosfstools grub-common grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed \
+  shim-signed librsvg2-bin >/dev/null
 . "$S/build.conf"
 V=$(cat $B/VERSION)
 . $B/image/common.sh
@@ -77,12 +78,17 @@ SW=$(od -An -tu1 -j16 -N4 "$SPL" | awk '{print $1*16777216 + $2*65536 + $3*256 +
 SH=$(od -An -tu1 -j20 -N4 "$SPL" | awk '{print $1*16777216 + $2*65536 + $3*256 + $4}')
 IW=440
 IH=$((SH * IW / SW))
-{
-  printf '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="800" height="600" viewBox="0 0 800 600">\n'
-  printf '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs>\n' "$(get BG_TOP)" "$(get BG_BOTTOM)"
-  printf '<rect width="800" height="600" fill="url(#g)"/>\n'
-  printf '<image x="%d" y="%d" width="%d" height="%d" xlink:href="data:image/png;base64,%s"/>\n</svg>\n' $(((800 - IW) / 2)) $(((330 - IH) / 2)) $IW $IH "$(base64 -w0 "$SPL")"
-} | rsvg-convert -o $I/boot/grub/splash.png
+rsvg-convert -o $I/boot/grub/splash.png <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+  width="800" height="600" viewBox="0 0 800 600">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="$(get BG_TOP)"/><stop offset="1" stop-color="$(get BG_BOTTOM)"/>
+</linearGradient></defs>
+<rect width="800" height="600" fill="url(#g)"/>
+<image x="$(((800 - IW) / 2))" y="$(((330 - IH) / 2))" width="$IW" height="$IH"
+  xlink:href="data:image/png;base64,$(base64 -w0 "$SPL")"/>
+</svg>
+SVG
 cp $B/image/iso/grub.cfg $B/image/iso/theme.txt $I/boot/grub/
 echo 'source /boot/grub/grub.cfg' >$I/boot/grub/loopback.cfg
 cp /usr/share/grub/unicode.pf2 $I/boot/grub/
@@ -94,7 +100,8 @@ echo "OpenThinRDP $V" >$I/.disk/info
 echo "$COMMIT" >$I/.disk/commit
 cp /usr/lib/shim/shimx64.efi.signed $I/EFI/boot/bootx64.efi
 cp /usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed $I/EFI/boot/grubx64.efi
-printf 'search --set=root --file /.disk/info\nset prefix=($root)/boot/grub\nconfigfile ($root)/boot/grub/grub.cfg\n' >$W/esp.cfg
+printf '%s\n' 'search --set=root --file /.disk/info' 'set prefix=($root)/boot/grub' \
+  'configfile ($root)/boot/grub/grub.cfg' >$W/esp.cfg
 ESP=$I/boot/grub/efi.img
 mkfs.vfat -C $ESP $(($(du -cbL $I/EFI/boot/*.efi | tail -1 | cut -f1) / 1024 + 512)) >/dev/null
 mmd -i $ESP ::/EFI ::/EFI/boot ::/boot ::/boot/grub

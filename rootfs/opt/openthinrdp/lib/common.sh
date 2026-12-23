@@ -113,7 +113,8 @@ bg_light() {
 # rgb #rrggbb: "r, g, b" between 0 and 1, as Plymouth wants it (the image build uses it too)
 rgb() {
   local h=${1#\#}
-  awk -v r=$((16#${h:0:2})) -v g=$((16#${h:2:2})) -v b=$((16#${h:4:2})) 'BEGIN{ printf "%.3f, %.3f, %.3f", r/255, g/255, b/255 }'
+  local red=$((16#${h:0:2})) green=$((16#${h:2:2})) blue=$((16#${h:4:2}))
+  awk -v r=$red -v g=$green -v b=$blue 'BEGIN{ printf "%.3f, %.3f, %.3f", r/255, g/255, b/255 }'
 }
 # the image's own boot picture for these colours: the project's logo is white and blue with a glow, transparent for
 # the dark backgrounds; on light ones it is washed out, so there the same logo on its dark card. A picture of
@@ -163,7 +164,10 @@ host_port() {
 # partition of the Raspberry Pi image (raspi-firmware copies every new initramfs there)
 otr_installed() { { [ -f /etc/default/grub ] && [ -d /boot/grub ]; } || [ -f /boot/firmware/config.txt ]; }
 # Secure Boot on (UEFI's variable SecureBoot is 1): the kernel then loads only signed modules (Broadcom's wl is not)
-secure_boot() { [ "$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')" = 1 ]; }
+secure_boot() {
+  local var=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
+  [ "$(od -An -t u1 $var 2>/dev/null | awk '{print $NF}')" = 1 ]
+}
 # ca_trust [NOTE]: the certificate authorities of the site ($OTR_ETC/ca/*.crt: of the image, of an update, the
 # manager's) in the system trust store too, not only in Chromium, so FreeRDP (RDP_CERT=verify), curl and Python trust
 # them. Only when they changed (apply.sh, report.sh); NOTE goes into the event
@@ -202,11 +206,13 @@ grub_setup() {
   if [ ! -f "$OTR_LIB/.grub-silent" ]; then
     sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' "$g"
     grep -q '^GRUB_TIMEOUT_STYLE' "$g" || echo 'GRUB_TIMEOUT_STYLE=hidden' >>"$g"
-    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0"/' "$g"
+    local cmdline="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0"
+    sed -i "s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=\"$cmdline\"/" "$g"
     m=.grub-silent
   fi
   if [ -f "$OTR_LIB/.dualboot" ] && [ ! -f "$OTR_LIB/.grub-dualboot" ]; then
-    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/; s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=menu/; s/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=OpenThinRDP/; /^#*GRUB_DISABLE_OS_PROBER=/d' "$g"
+    sed -i -e 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/' -e 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=menu/' \
+      -e 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=OpenThinRDP/' -e '/^#*GRUB_DISABLE_OS_PROBER=/d' "$g"
     echo 'GRUB_DISABLE_OS_PROBER=false' >>"$g"
     m="$m .grub-dualboot"
   fi
@@ -243,8 +249,11 @@ hang_report() {
     echo "=== $(date '+%Y-%m-%d %H:%M:%S') FreeRDP $1 ($(xfreerdp3 --version 2>/dev/null | head -1)), sockets:"
     ss -tunpH 2>/dev/null | grep "pid=$1," | awk '{print "  " $1, $2, "unread", $3, "unsent", $4}'
     for t in /proc/"$1"/task/*; do
-      printf '  %-16s %s wchan=%s syscall=%s\n' "$(cat "$t/comm" 2>/dev/null)" "$(awk '{print $3}' "$t/stat" 2>/dev/null)" \
-        "$(cat "$t/wchan" 2>/dev/null)" "$(cut -d' ' -f1 "$t/syscall" 2>/dev/null)"
+      printf '  %-16s %s wchan=%s syscall=%s\n' \
+        "$(cat "$t/comm" 2>/dev/null)" \
+        "$(awk '{print $3}' "$t/stat" 2>/dev/null)" \
+        "$(cat "$t/wchan" 2>/dev/null)" \
+        "$(cut -d' ' -f1 "$t/syscall" 2>/dev/null)"
     done
     command -v eu-stack >/dev/null && timeout 20 eu-stack -p "$1" 2>&1 | head -400
     echo "--- end of the FreeRDP log"

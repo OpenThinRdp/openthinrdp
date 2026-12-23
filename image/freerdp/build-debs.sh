@@ -40,7 +40,8 @@ ENGINE=$(command -v docker || command -v podman) || {
 if [ "$ARCH" != amd64 ] && [ "$(uname -m)" != aarch64 ]; then
   "$ENGINE" run --rm "${PLAT[@]}" "$IMG" true 2>/dev/null ||
     {
-      echo "this machine cannot run $ARCH containers: install the qemu-user emulation (Debian: qemu-user-binfmt)"; exit 1
+      echo "this machine cannot run $ARCH containers: install the qemu-user emulation (Debian: qemu-user-binfmt)"
+      exit 1
     }
 fi
 mkdir -p "$OUT"
@@ -52,8 +53,10 @@ else
   # (inside-krb5.sh), each in a clean container of its own: their build dependencies do not mix with the ones of
   # FreeRDP, which come from trixie-backports. Their packages land in the same folder
   "$ENGINE" run --rm "${PLAT[@]}" -v "$HERE/inside-tpm2-openssl.sh":/inside-tpm2-openssl.sh:ro \
-    -v "$HERE/tpm2-openssl-endorsement-parent.patch":/tpm2-openssl-endorsement-parent.patch:ro -v "$OUT":/out "$IMG" bash /inside-tpm2-openssl.sh
-  "$ENGINE" run --rm "${PLAT[@]}" ${JOBS:+-e JOBS="$JOBS"} -v "$HERE/inside-krb5.sh":/inside-krb5.sh:ro -v "$OUT":/out "$IMG" bash /inside-krb5.sh
+    -v "$HERE/tpm2-openssl-endorsement-parent.patch":/tpm2-openssl-endorsement-parent.patch:ro \
+    -v "$OUT":/out "$IMG" bash /inside-tpm2-openssl.sh
+  "$ENGINE" run --rm "${PLAT[@]}" ${JOBS:+-e JOBS="$JOBS"} -v "$HERE/inside-krb5.sh":/inside-krb5.sh:ro \
+    -v "$OUT":/out "$IMG" bash /inside-krb5.sh
   "$ENGINE" run --rm "${PLAT[@]}" -e FREERDP_REPO="$FREERDP_REPO" -e FREERDP_COMMIT="$FREERDP_COMMIT" \
     -e FREERDP_VERSION_BASE="$FREERDP_VERSION_BASE" -e FREERDP_OTR_REVISION="$FREERDP_OTR_REVISION" \
     ${JOBS:+-e JOBS="$JOBS"} ${PLAT:+-e RETRIES=3} -v "$HERE/inside-debs.sh":/inside-debs.sh:ro \
@@ -68,7 +71,8 @@ fi
   set -e; for d in /out/*.deb; do a=$(dpkg-deb -f "$d" Architecture)
     [ "$a" = "$ARCH" ] || [ "$a" = all ] || { echo "${d##*/} is for $a, not $ARCH"; exit 1; }; done
   echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list
-  apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /out/*.deb >/dev/null
+  apt-get update -qq &&
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /out/*.deb >/dev/null
   echo "$(uname -m): $(xfreerdp3 --version | head -1)"
   xfreerdp3 --buildconfig | grep -o "WITH_RDPEUDP=ON" || { echo "no UDP transport in this build"; exit 1; }' ||
   {

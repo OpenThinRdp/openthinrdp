@@ -16,9 +16,11 @@ splash_want() { {
   echo "$(rgb "$(img_cfg BG_TOP)")|$(rgb "$(img_cfg BG_BOTTOM)")"
 } | sha256sum | cut -c1-64; }
 # what the theme in the system shows now
+# the colour of one end of the splash's background, as it is written now (NAME: Top or Bottom)
+splash_colour() { sed -n "s/^Window.SetBackground$1Color(\(.*\));.*/\1/p" "$THEME/openthinrdp.script"; }
 splash_have() { {
   cat "$THEME/logo.png"
-  echo "$(sed -n 's/^Window.SetBackgroundTopColor(\(.*\));.*/\1/p' "$THEME/openthinrdp.script")|$(sed -n 's/^Window.SetBackgroundBottomColor(\(.*\));.*/\1/p' "$THEME/openthinrdp.script")"
+  echo "$(splash_colour Top)|$(splash_colour Bottom)"
 } | sha256sum | cut -c1-64; }
 
 splash() {
@@ -38,8 +40,10 @@ splash_now() {
   local want
   want=$(splash_want)
   cp "$IMG_SPLASH" "$THEME/logo.png"
-  sed -i -e "s/^Window.SetBackgroundTopColor(.*);/Window.SetBackgroundTopColor($(rgb "$(img_cfg BG_TOP)"));/" \
-    -e "s/^Window.SetBackgroundBottomColor(.*);/Window.SetBackgroundBottomColor($(rgb "$(img_cfg BG_BOTTOM)"));/" "$THEME/openthinrdp.script"
+  top=$(rgb "$(img_cfg BG_TOP)")
+  bottom=$(rgb "$(img_cfg BG_BOTTOM)")
+  sed -i -e "s/^Window.SetBackgroundTopColor(.*);/Window.SetBackgroundTopColor($top);/" \
+    -e "s/^Window.SetBackgroundBottomColor(.*);/Window.SetBackgroundBottomColor($bottom);/" "$THEME/openthinrdp.script"
   # never at the same time as the rebuild of the first boot (boot.sh)
   if flock -w 900 /run/openthinrdp-initramfs.lock update-initramfs -u >/dev/null 2>&1; then
     echo "$want" >"$BR/splash-applied"

@@ -14,7 +14,16 @@ bro() {
   local n l p a r k f s x
   while IFS='|' read -r n l p a r k f s x; do
     [ "$n" = "$1" ] || continue
-    case "$2" in label) echo "$l" ;; pkg) echo "$p" ;; arches) echo "$a" ;; repo) echo "$r" ;; key) echo "$k" ;; keyfmt) echo "$f" ;; list) echo "$s" ;; pins) echo "$x" ;; esac
+    case "$2" in
+      label) echo "$l" ;;
+      pkg) echo "$p" ;;
+      arches) echo "$a" ;;
+      repo) echo "$r" ;;
+      key) echo "$k" ;;
+      keyfmt) echo "$f" ;;
+      list) echo "$s" ;;
+      pins) echo "$x" ;;
+    esac
     return 0
   done <<<"$OTR_BROWSERS"; return 1
 }

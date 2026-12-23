@@ -40,7 +40,9 @@ FW_APT_HISTORY=${FW_APT_HISTORY:-/var/log/apt}
 FW_KVER=${FW_KVER:-}
 # never removed: wired and Wi-Fi adapters on USB (Realtek, MediaTek, the old Atheros sticks) and the small odds and
 # ends of firmware-misc-nonfree (USB serial adapters, card readers)
-FW_KEEP=${FW_KEEP:-"firmware-realtek firmware-mediatek firmware-misc-nonfree firmware-ath9k-htc firmware-carl9170 firmware-linux-free"}
+FW_KEEP_DEFAULT="firmware-realtek firmware-mediatek firmware-misc-nonfree"
+FW_KEEP_DEFAULT+=" firmware-ath9k-htc firmware-carl9170 firmware-linux-free"
+FW_KEEP=${FW_KEEP:-$FW_KEEP_DEFAULT}
 # drivers that load firmware without declaring it (checked against Debian 13's kernel 6.12: none of the 494 files of
 # firmware-sof-signed, of the 32 of firmware-intel-sound or of the 21 of firmware-ti-connectivity is declared by any
 # module, 1 of the 1161 of firmware-cirrus): "module pattern  package"
@@ -121,7 +123,11 @@ fw_needed() {
       # a declared name can be a pattern (brcm/brcmfmac*-pcie.*.bin): as a regular expression, * and ? within a folder
       function re(g,  i, c, o) { o = ""
         for (i = 1; i <= length(g); i++) { c = substr(g, i, 1)
-          if (c == "*") o = o "[^/]*"; else if (c == "?") o = o "[^/]"; else if (index("\\^$.+()|{}[]", c)) o = o "\\" c; else o = o c }
+          if (c == "*") o = o "[^/]*"
+          else if (c == "?") o = o "[^/]"
+          else if (index("\\^$.+()|{}[]", c)) o = o "\\" c
+          else o = o c
+        }
         return "^" o "$" }
       $1 == "f" { f = $2; sub(/\.(zst|xz)$/, "", f); if (f ~ /[*?]/) glob[re(f)] = 1; else want[f] = 1; next }
       $1 == "p" { print $2; next }
@@ -162,7 +168,9 @@ fw_byhand_update() {
     for f in $(ls -1v "$FW_APT_HISTORY"/history.log* 2>/dev/null | tac); do zcat -f "$f" 2>/dev/null; done |
       awk '/^Start-Date:/ {by = 0; n = 0} /^Requested-By:/ {by = 1}
            /^(Install|Reinstall|Upgrade|Purge|Remove):/ { l[++n] = $0 }
-           /^End-Date:/ && by { for (i = 1; i <= n; i++) { a = l[i]; sub(/:.*/, "", a); s = l[i]; sub(/^[A-Za-z]+: /, "", s)
+           /^End-Date:/ && by { for (i = 1; i <= n; i++) {
+               a = l[i]; sub(/:.*/, "", a)
+               s = l[i]; sub(/^[A-Za-z]+: /, "", s)
                while (match(s, /firmware-[a-z0-9.+-]+:[a-z0-9]+/)) { p = substr(s, RSTART, RLENGTH); sub(/:.*/, "", p)
                  print (a == "Purge" || a == "Remove" ? "- " : "+ ") p; s = substr(s, RSTART + RLENGTH) } } }'
   } |

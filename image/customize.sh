@@ -25,7 +25,13 @@ rm -rf "$R"
 echo "$V" >"$T/opt/openthinrdp/VERSION"
 mkdir -p "$T/etc/openthinrdp/ca" "$T/opt/openthinrdp/branding" "$T/usr/share/plymouth/themes/openthinrdp"
 [ -f $S/site.conf ] && cp $S/site.conf "$T/etc/openthinrdp/site.conf"
-for f in logo splash; do if [ -f $S/$f.png ]; then cp $S/$f.png "$T/opt/openthinrdp/branding/"; else cp $B/image/branding/$f.png "$T/opt/openthinrdp/branding/"; fi; done
+for f in logo splash; do
+  if [ -f $S/$f.png ]; then
+    cp $S/$f.png "$T/opt/openthinrdp/branding/"
+  else
+    cp $B/image/branding/$f.png "$T/opt/openthinrdp/branding/"
+  fi
+done
 # the project's logo on its dark card for light site colours (lib/common.sh otr_image_splash); not with a site picture
 [ -f $S/splash.png ] || cp $B/image/branding/splash-card.png "$T/opt/openthinrdp/branding/"
 cp "$(
@@ -36,14 +42,17 @@ cp "$(
 cp $B/image/plymouth/openthinrdp.plymouth "$T/usr/share/plymouth/themes/openthinrdp/"
 (
   . $B/rootfs/opt/openthinrdp/lib/common.sh
-  sed -e "s/@TOP@/$(rgb "$(get BG_TOP)")/" -e "s/@BOTTOM@/$(rgb "$(get BG_BOTTOM)")/" $B/image/plymouth/openthinrdp.script
+  top=$(rgb "$(get BG_TOP)")
+  bottom=$(rgb "$(get BG_BOTTOM)")
+  sed -e "s/@TOP@/$top/" -e "s/@BOTTOM@/$bottom/" $B/image/plymouth/openthinrdp.script
 ) >"$T/usr/share/plymouth/themes/openthinrdp/openthinrdp.script"
 site_copy $S/ca "*.crt" "$T/etc/openthinrdp/ca"
 for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] &&
   cp $S/$f "$T/etc/openthinrdp/"; done
 
 # updates of a device install no recommended package either
-printf 'APT::Install-Recommends "false";\nAptitude::Recommends-Important "false";\n' >"$T/etc/apt/apt.conf.d/00recommends"
+printf '%s\n' 'APT::Install-Recommends "false";' 'Aptitude::Recommends-Important "false";' \
+  >"$T/etc/apt/apt.conf.d/00recommends"
 rm -f "$T/etc/apt/apt.conf.d/99mmdebstrap"
 echo thinclient >"$T/etc/hostname"
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tthinclient\n::1\t\tlocalhost ip6-localhost ip6-loopback\n' >"$T/etc/hosts"
@@ -55,7 +64,10 @@ printf '127.0.0.1\tlocalhost\n127.0.1.1\tthinclient\n::1\t\tlocalhost ip6-localh
 mkdir -p "$T/tmp/otr-debs"
 for d in $S/debs/*.deb; do
   [ -f "$d" ] || continue
-  case "$(dpkg-deb -f "$d" Architecture)" in "$ARCH" | all) cp "$d" "$T/tmp/otr-debs/" ;; *) echo "skipped (not $ARCH): ${d##*/}" ;; esac
+  case "$(dpkg-deb -f "$d" Architecture)" in
+    "$ARCH" | all) cp "$d" "$T/tmp/otr-debs/" ;;
+    *) echo "skipped (not $ARCH): ${d##*/}" ;;
+  esac
 done
 A=
 [ $ARCH = amd64 ] || A=-$ARCH
@@ -73,9 +85,11 @@ rm -rf "$T/tmp/otr-debs"
 # --- the settings of the build for chroot.sh, then chroot.sh (accounts, services, language, splash, initramfs)
 [ $ARCH != arm64 ] || . $B/image/rpi/customize.sh
 # (%q: the password hash is full of "$", and chroot.sh sources this file)
-printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nFREERDP_FROM=%q\nADMIN_PASSWORD_HASH=%q\n' "$LOCALE" "$TIMEZONE" "$KEYBOARD" "$FREERDP_FROM" "${ADMIN_PASSWORD_HASH:-}" >"$T/etc/openthinrdp/build.env"
+printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nFREERDP_FROM=%q\nADMIN_PASSWORD_HASH=%q\n' \
+  "$LOCALE" "$TIMEZONE" "$KEYBOARD" "$FREERDP_FROM" "${ADMIN_PASSWORD_HASH:-}" >"$T/etc/openthinrdp/build.env"
 # what the installer asks of build.conf (otr/install)
-printf 'AUTO_INSTALL=%s\nINSTALL_DISK=%s\nLOCALE=%s\n' "${AUTO_INSTALL:-yes}" "${INSTALL_DISK:-}" "$LOCALE" >"$T/etc/openthinrdp/install.conf"
+printf 'AUTO_INSTALL=%s\nINSTALL_DISK=%s\nLOCALE=%s\n' \
+  "${AUTO_INSTALL:-yes}" "${INSTALL_DISK:-}" "$LOCALE" >"$T/etc/openthinrdp/install.conf"
 cp $B/image/chroot.sh "$T/tmp/openthinrdp.chroot"
 inch bash /tmp/openthinrdp.chroot
 rm -f "$T/tmp/openthinrdp.chroot" "$T/etc/openthinrdp/build.env"

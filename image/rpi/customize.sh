@@ -19,7 +19,8 @@ CMA=256M
 CONSOLES="ttyS1,115200 tty1"
 CONF
 # silent boot, as boot.sh makes the GRUB command line of a PC
-echo "quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0" >"$T/etc/default/raspi-extra-cmdline"
+silent="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0"
+echo "$silent" >"$T/etc/default/raspi-extra-cmdline"
 # config.txt: no rainbow square of the firmware before the kernel starts
 printf 'disable_splash=1\n' >"$T/etc/default/raspi-firmware-custom"
 install -m755 $B/image/rpi/openthinrdp-growroot "$T/usr/local/sbin/openthinrdp-growroot"
@@ -32,5 +33,6 @@ rpi_boot_files() {
   grep -q 'root=LABEL=RASPIROOT' "$T/boot/firmware/cmdline.txt" || {
     echo "cmdline.txt without the root partition"; exit 1
   }
-  ls "$T"/boot/firmware/bcm2711-rpi-4-b.dtb "$T"/boot/firmware/start4.elf "$T"/boot/firmware/vmlinuz-* "$T"/boot/firmware/initrd.img-* >/dev/null
+  boot=$T/boot/firmware
+  ls "$boot"/bcm2711-rpi-4-b.dtb "$boot"/start4.elf "$boot"/vmlinuz-* "$boot"/initrd.img-* >/dev/null
 }

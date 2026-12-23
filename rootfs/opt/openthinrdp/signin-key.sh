@@ -5,21 +5,22 @@
 #
 # Two kinds of credential, chosen by the manager:
 #   cert      a smart card sign-in: a private key made by the TPM, which never leaves it (its parent is the
-#             endorsement hierarchy, see lib/signin-keygen.py), and the certificate the company's certificate authority
-#             issued for it. FreeRDP uses the key through the TPM provider of OpenSSL; Windows gets the "PIN" of the card.
+#             endorsement hierarchy, see lib/signin-keygen.py), and the certificate the company's certificate
+#             authority issued for it. FreeRDP uses the key through the TPM provider of OpenSSL; Windows gets the
+#             "PIN" of the card.
 #   password  without a certificate authority (or a domain): the Windows password, sealed in the TPM under the secret.
 # The TPM opens either only with the secret, and counts the wrong ones (dictionary attack protection).
 #
 # Whose secret is it: a fingerprint of it (HMAC) made by a key that lives in the TPM and works only while the device
 # started as it always does (PCR 7, the state of Secure Boot): another system started from a stick, or the disk read
 # elsewhere, cannot make it. The fingerprint finds the person; their key is tried once. A secret that matches nobody
-# never reaches the keys: the TPM counts nothing, this script does (below). When the start changes for good (Secure Boot
-# switched, its keys or its list of revoked ones updated) the key answers no more: status says fp=broken, and the manager
-# takes everybody away with the key ("forget all") and enrols them again under a new one.
+# never reaches the keys: the TPM counts nothing, this script does (below). When the start changes for good (Secure
+# Boot switched, its keys or its list of revoked ones updated) the key answers no more: status says fp=broken, and the
+# manager takes everybody away with the key ("forget all") and enrols them again under a new one.
 #
 # The secret, one rule for the manager and the device: a PIN is 4 to 12 digits; a badge 4 to 64 digits and lower case
-# letters, as otr/kiosk/badge.py reads it (a reader types as a US keyboard, its letters without Shift); with SIGNIN=badge-pin
-# the badge, a + and the PIN.
+# letters, as otr/kiosk/badge.py reads it (a reader types as a US keyboard, its letters without Shift); with
+# SIGNIN=badge-pin the badge, a + and the PIN.
 #
 # The wrong secrets of this device in a row (whatever the person): from 5 on a wait of 1 minute that doubles at every
 # new one, at 20 the device stops taking secrets until the manager unblocks it ("unlock"). The TPM keeps its own
@@ -44,7 +45,8 @@
 #                                        counter of this script is back to zero all the same)
 #   signin-key.sh find [USER]            (the kiosk) stdin: the secret. Exit 0 and on stdout "KIND ID USER" then the
 #                                        credential (the PIN of the key, or the password); 3 nobody's (counted);
-#                                        4 wait, the seconds on stdout; 5 blocked; 6 the TPM failed; 7 not on this device
+#                                        4 wait, the seconds on stdout; 5 blocked; 6 the TPM failed;
+#                                        7 not on this device
 . /opt/openthinrdp/lib/common.sh
 # root's alone, all it writes: the fingerprint key, the fingerprints, the users, the sealed passwords, the counts. Only
 # what FreeRDP of the kiosk reads is made readable on purpose (the folders, key.tss for its group, cert.pem: of use only
@@ -178,8 +180,12 @@ people() {
   done 2>/dev/null
 }
 # public key of a certificate request or a certificate, to compare them
-pub_of() { case "$1" in req) openssl req -in "$2" -noout -pubkey ;; x509) openssl x509 -in "$2" -noout -pubkey ;; esac 2>/dev/null |
-  openssl pkey -pubin -outform DER 2>/dev/null | sha256sum | cut -d' ' -f1; }
+pub_of() {
+  case "$1" in
+    req) openssl req -in "$2" -noout -pubkey ;;
+    x509) openssl x509 -in "$2" -noout -pubkey ;;
+  esac 2>/dev/null | openssl pkey -pubin -outform DER 2>/dev/null | sha256sum | cut -d' ' -f1
+}
 # the person ID: a folder made new (.new), moved in place by done_person
 person_new() {
   rm -rf "$SD/p/$1.new"
@@ -222,12 +228,17 @@ case "${1-}" in
       echo "no TPM 2.0 on this device: no sign-in with a PIN or a badge" >&2; exit 7
     }
     foreign_tpm && {
-      echo "the endorsement hierarchy of the TPM has a password set by another system: clear the TPM in the firmware setup" >&2; exit 7
+      why="the endorsement hierarchy of the TPM has a password set by another system"
+      echo "$why: clear the TPM in the firmware setup" >&2
+      exit 7
     }
     work
     s=$(line)
     valid_secret "$s" || {
-      echo "the secret is a PIN of 4 to 12 digits, a badge of 4 to 64 digits and lower case letters, or a badge, a + and a PIN" >&2; exit 2
+      pin="a PIN of 4 to 12 digits"
+      badge="a badge of 4 to 64 digits and lower case letters"
+      echo "the secret is $pin, $badge, or a badge, a + and a PIN" >&2
+      exit 2
     }
     (
       umask 077
@@ -243,7 +254,9 @@ case "${1-}" in
     tag=$(fingerprint "$s")
     r=$?
     [ $r = 2 ] && {
-      echo "the fingerprint key of this device answers no more on this start (PCR 7 changed: Secure Boot or its keys): forget all, then enrol everybody again" >&2; exit 6
+      why="the fingerprint key of this device answers no more on this start (PCR 7 changed: Secure Boot or its keys)"
+      echo "$why: forget all, then enrol everybody again" >&2
+      exit 6
     }
     [ $r = 0 ] || {
       cat "$W/err" >&2; exit 6
@@ -266,7 +279,8 @@ case "${1-}" in
       ) || {
         echo "no password" >&2; exit 2
       }
-      tpm2_create -Q -C "$W/prim.ctx" -i "$W/pw" -p "file:$W/auth" -u "$SD/p/$id.new/pw.pub" -r "$SD/p/$id.new/pw.priv" 2>"$W/err" ||
+      tpm2_create -Q -C "$W/prim.ctx" -i "$W/pw" -p "file:$W/auth" \
+        -u "$SD/p/$id.new/pw.pub" -r "$SD/p/$id.new/pw.priv" 2>"$W/err" ||
         {
           cat "$W/err" >&2
           rm -rf "$SD/p/$id.new"; exit 6
@@ -283,7 +297,8 @@ case "${1-}" in
         rm -rf "$SD/p/$id.new"; exit 6
       }
       # the name in the request does not matter: the certificate authority takes the user's name from the directory
-      openssl req "${PROV[@]}" -new -key "$SD/p/$id.new/key.tss" -passin "file:$W/auth" -subj "/CN=$id" -out "$W/req.pem" 2>"$W/err" ||
+      openssl req "${PROV[@]}" -new -key "$SD/p/$id.new/key.tss" -passin "file:$W/auth" \
+        -subj "/CN=$id" -out "$W/req.pem" 2>"$W/err" ||
         {
           cat "$W/err" >&2
           rm -rf "$SD/p/$id.new"; exit 6
@@ -316,7 +331,8 @@ case "${1-}" in
     install -m 644 "$W/cert.pem" "$SD/p/$id.new/cert.pem"
     rm -f "$SD/p/$id.new/req.pub"
     person_done "$id"
-    ev "sign-in with a PIN or a badge: certificate of $id installed (valid until $(openssl x509 -in "$SD/p/$id/cert.pem" -noout -enddate | cut -d= -f2))"
+    ends=$(openssl x509 -in "$SD/p/$id/cert.pem" -noout -enddate | cut -d= -f2)
+    ev "sign-in with a PIN or a badge: certificate of $id installed (valid until $ends)"
     ;;
 
   forget)
@@ -346,7 +362,9 @@ case "${1-}" in
       [ -f "$SD/lockout" ] && {
         echo "the lockout of the TPM already has the password of the manager" >&2; exit 0
       }
-      echo "the lockout of the TPM has a password set by another system: clear the TPM in the firmware setup" >&2; exit 7
+      why="the lockout of the TPM has a password set by another system"
+      echo "$why: clear the TPM in the firmware setup" >&2
+      exit 7
     fi
     # the limits of the TPM above the ones of this script: 32 wrong in a row, one more every 2 hours, the lockout itself
     # again after a day. Then the password: the TPM's counter can no longer be cleared without it
@@ -407,7 +425,8 @@ case "${1-}" in
     [ -n "$s" ] && { tag=$(fingerprint "$s") || {
       r=$?
       if [ $r = 2 ]; then
-        ev "sign-in with a PIN or a badge: the fingerprint key answers no more on this start (PCR 7 changed: Secure Boot or its keys); the manager enrols everybody again"
+        gone="the fingerprint key answers no more on this start (PCR 7 changed: Secure Boot or its keys)"
+        ev "sign-in with a PIN or a badge: $gone; the manager enrols everybody again"
       else ev "sign-in with a PIN or a badge: the TPM made no fingerprint ($(head -c 200 "$W/err" | tr '\n' ' '))"; fi
       exit 6
     }; }
@@ -423,7 +442,9 @@ case "${1-}" in
       fails_add
       ev "sign-in with a PIN or a badge: secret of nobody for ${want:-a badge} ($FN wrong in a row)"
       [ "$FN" -ge $BLOCK_AT ] && {
-        ev "sign-in with a PIN or a badge: $BLOCK_AT wrong in a row, this device takes no more until the manager unblocks it"; exit 5
+        why="this device takes no more until the manager unblocks it"
+        ev "sign-in with a PIN or a badge: $BLOCK_AT wrong in a row, $why"
+        exit 5
       }
       echo "$FW"; exit 3
     fi
@@ -453,6 +474,8 @@ case "${1-}" in
     ;;
 
   *)
-    echo "usage: signin-key.sh status | enroll ID cert|password USER | install ID | forget ID|all | lockout | unlock | find [USER]" >&2; exit 2
+    use="status | enroll ID cert|password USER | install ID | forget ID|all | lockout | unlock | find [USER]"
+    echo "usage: signin-key.sh $use" >&2
+    exit 2
     ;;
 esac
