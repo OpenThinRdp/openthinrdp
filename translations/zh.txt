@@ -534,7 +534,6 @@ HX_SITE = 帮助：openthinrdp.com/cant-connect.html
 DX_OFF = 在此网络中 %s 没有响应：已关机、睡眠或地址错误。
 DX_RDPOFF = %s 在网络上有响应，但远程桌面端口（%s）没有响应：远程桌面未开启，或被防火墙阻止。
 DX_FAR = 从此网络无法访问 %s 的端口 %s：已关机，或从这里无法访问。
-C_MSACCOUNT = 使用 Microsoft 账户时，请输入账户邮箱地址和密码：远程桌面不接受 Windows Hello PIN。在 Windows 11 上，需要关闭“仅允许 Microsoft 账户使用 Windows Hello 登录”选项（设置 › 账户 › 登录选项）。
 HX_TOOL = 最简单的方法：在电脑上打开 openthinrdp.com/pc，下载“准备电脑”。它会自动检查并修复所有设置，并显示需要在这里填写的内容。\n\n或者手动操作：
 WindowTitle = OpenThinRDP 管理器 - {0}
 BtnOpenFolder = 打开文件夹

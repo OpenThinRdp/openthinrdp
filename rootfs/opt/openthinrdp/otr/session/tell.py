@@ -167,11 +167,9 @@ async def refused(person: Person, desk: Desk, who: Who, word: str, why: str) -> 
         event(f"sign-in refused for {who.user} ({why})")
         await client.request("password.forget")
         key = f"C_{word}"
-    setup = central.setup_kind(conf.Layers())
     # without a domain the Microsoft account and the PIN of Windows Hello are the usual cause: its steps
-    if setup != "domain" and key == "C_INVALID":
+    if key == "C_INVALID" and central.setup_kind(conf.Layers()) != "domain":
         await help_screen(person, desk, who, "password")
         return "password"
-    hint = f"\n\n{desk.texts.show('C_MSACCOUNT')}" if setup == "workgroup" else ""
-    await person.ask("error", "", desk.texts.show(key) + hint, ok(desk.texts), seconds=20)
+    await person.ask("error", "", desk.texts.show(key), ok(desk.texts), seconds=20)
     return ""

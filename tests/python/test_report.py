@@ -387,11 +387,13 @@ class Summary(Folder):
     def test_rewritten_only_when_old_or_the_own_line_changed(self) -> None:
         (self.share.root / "status").mkdir()
         target, own = self.share.root / "status/SUMMARY.csv", self.share.root / "status/thin1.txt"
-        text = "HOSTNAME=thin1\nCENTRAL_CONFIG=in line 2026-01-01 10:00\nUPDATED=2026-01-01 10:00:00\n"
+        # (updated now: an old line says for how many minutes, which changes by itself)
+        now = time.strftime("%Y-%m-%d %H:%M:%S")
+        text = f"HOSTNAME=thin1\nCENTRAL_CONFIG=in line 2026-01-01 10:00\nUPDATED={now}\n"
         own.write_text(text)
         summary.write(self.share, text)
         written = target.read_text(encoding="utf-8-sig")
-        summary.write(self.share, text.replace("10:00", "10:05"))
+        summary.write(self.share, text.replace("line 2026-01-01 10:00", "line 2026-01-01 10:05"))
         self.assertEqual(target.read_text(encoding="utf-8-sig"), written)
         own.write_text(text + "SESSION=active (u)\n")
         summary.write(self.share, own.read_text())

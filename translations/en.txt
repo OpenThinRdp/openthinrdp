@@ -534,7 +534,6 @@ HX_SITE = Help: openthinrdp.com/cant-connect.html
 DX_OFF = Nothing answers at %s on this network: switched off, asleep or a wrong address.
 DX_RDPOFF = %s answers on the network, but not on the Remote Desktop port (%s): Remote Desktop off, or a firewall.
 DX_FAR = %s does not answer on port %s from this network: switched off, or not reachable from here.
-C_MSACCOUNT = With a Microsoft account, enter the account email address and its password: the Windows Hello PIN is not accepted for Remote Desktop. On Windows 11 the option that allows only Windows Hello for Microsoft accounts (Settings › Accounts › Sign-in options) must be off.
 HX_TOOL = The easiest way: on the PC open openthinrdp.com/pc and download “Prepare the PC”. It checks and fixes everything by itself, and shows what to type here.\n\nOr by hand:
 WindowTitle = OpenThinRDP Manager - {0}
 BtnOpenFolder = Open folder

@@ -534,7 +534,6 @@ HX_SITE = Guida: openthinrdp.com/cant-connect.html
 DX_OFF = A %s non risponde nessuno in questa rete: spento, in sospensione o indirizzo sbagliato.
 DX_RDPOFF = %s risponde in rete, ma non sulla porta di Desktop remoto (%s): Desktop remoto spento, o un firewall.
 DX_FAR = %s non risponde sulla porta %s da questa rete: spento, oppure non raggiungibile da qui.
-C_MSACCOUNT = Con un account Microsoft inserire l'indirizzo email dell'account e la relativa password: il PIN di Windows Hello non è accettato da Desktop remoto. Su Windows 11 va disattivata l'opzione che consente solo Windows Hello per gli account Microsoft (Impostazioni › Account › Opzioni di accesso).
 HX_TOOL = Il modo più semplice: sul PC apri openthinrdp.com/pc e scarica «Prepara il PC». Controlla e sistema tutto da solo, e ti mostra cosa scrivere qui.\n\nOppure a mano:
 WindowTitle = Gestione OpenThinRDP - {0}
 BtnOpenFolder = Apri cartella

@@ -534,7 +534,6 @@ HX_SITE = Hulp: openthinrdp.com/cant-connect.html
 DX_OFF = Niets antwoordt op %s in dit netwerk: uitgeschakeld, in slaapstand of een verkeerd adres.
 DX_RDPOFF = %s antwoordt op het netwerk, maar niet op de poort van Extern bureaublad (%s): Extern bureaublad uit, of een firewall.
 DX_FAR = %s antwoordt niet op poort %s vanaf dit netwerk: uitgeschakeld, of hier niet bereikbaar.
-C_MSACCOUNT = Gebruik bij een Microsoft-account het e-mailadres van het account en het bijbehorende wachtwoord: de Windows Hello-pincode wordt niet geaccepteerd door Extern bureaublad. Op Windows 11 moet de optie die alleen Windows Hello toestaat voor Microsoft-accounts uit staan (Instellingen › Accounts › Aanmeldingsopties).
 HX_TOOL = De eenvoudigste manier: open op de pc openthinrdp.com/pc en download „Pc voorbereiden”. Het controleert en herstelt alles zelf en toont wat je hier moet invullen.\n\nOf met de hand:
 WindowTitle = OpenThinRDP Manager - {0}
 BtnOpenFolder = Map openen

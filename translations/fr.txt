@@ -534,7 +534,6 @@ HX_SITE = Aide : openthinrdp.com/cant-connect.html
 DX_OFF = Aucune réponse à l’adresse %s sur ce réseau : appareil éteint, en veille ou adresse incorrecte.
 DX_RDPOFF = %s répond sur le réseau, mais pas sur le port Bureau à distance (%s) : Bureau à distance désactivé ou pare-feu.
 DX_FAR = %s ne répond pas sur le port %s depuis ce réseau : appareil éteint ou inaccessible depuis ici.
-C_MSACCOUNT = Avec un compte Microsoft, saisissez l’adresse e-mail du compte et son mot de passe : le code PIN Windows Hello n’est pas accepté pour le Bureau à distance. Sous Windows 11, l’option autorisant uniquement Windows Hello pour les comptes Microsoft (Paramètres › Comptes › Options de connexion) doit être désactivée.
 HX_TOOL = Le plus simple : sur le PC, ouvrez openthinrdp.com/pc et téléchargez « Prepare the PC ». Cet outil vérifie et corrige tout automatiquement et indique quoi saisir ici.\n\nOu manuellement :
 WindowTitle = OpenThinRDP Manager - {0}
 BtnOpenFolder = Ouvrir le dossier
