@@ -83,6 +83,18 @@ class Tailscale(Room):
             with self.subTest(line), mock.patch.object(tailscale, "_state", return_value=found):
                 self.assertEqual((tailscale.line(), tailscale.status()), (line, said))
 
+    def test_the_periodic_check_leaves_a_tailnet_that_is_up_alone(self) -> None:
+        self.patch(tailscale.shutil, "which", lambda name: name)
+        self.patch(tailscale, "line", lambda: "up")
+        self.patch(tailscale, "_write", lambda text: None)
+        for state, again in (("Running", False), ("NeedsLogin", True)):
+            ups: list[int] = []
+            with self.subTest(state), mock.patch.object(tailscale, "_state", return_value={"BackendState": state}), \
+                    mock.patch.object(tailscale, "up", lambda: ups.append(1)), \
+                    mock.patch.object(tailscale, "run", return_value=mock.Mock(returncode=0)):
+                vpn.check({"VPN": "tailscale"}.get)
+                self.assertEqual(bool(ups), again)
+
 
 if __name__ == "__main__":
     unittest.main()

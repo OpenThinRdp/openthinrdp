@@ -329,7 +329,7 @@ def check(get: Get) -> None:
                 case "openvpn":
                     ovpn_check(get)
                 case "tailscale":
-                    tailscale.up()
+                    tailscale.check()
 
 
 def status(get: Get) -> str:
