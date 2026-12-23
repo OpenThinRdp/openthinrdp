@@ -49,7 +49,7 @@ ok "units: OpenThinRDP's services and the kiosk's screen on, no login on tty1, n
   grep -q "^enable .*openthinrdp-session.service" $L && grep -q "^enable .*openthinrdp-firmware.timer" $L && grep -qx "disable getty@tty1.service" $L &&
   grep -q "^mask sleep.target .*e2scrub_all.timer" $L && grep -qx "unmask apt-daily.timer apt-daily-upgrade.timer" $L'
 ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
-ok "units: the image and an update set the same list" 'grep -qxF ". \$OTR/lib/units.sh; units_set" /src/image/chroot.sh && grep -q "^units_set " /src/management/publish/install.sh'
+ok "units: the image and an update set the same list" 'grep -qx "units_set" /src/image/chroot.sh && grep -q "^units_set " /src/management/publish/install.sh'
 rm -rf /tmp/fakesc
 # otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
 sr() {
@@ -161,9 +161,7 @@ ok "usb-hold: a keyboard or mouse (HID boot protocol) is never switched off, wha
   USB_SYS=$U $OTR/usb-hold.sh hold 1111:aaaa 2222:bbbb; r=$?; k=$(cat $U/1-1/port-1-1/disable); o=$(cat $U/1-2/port-1-2/disable); rm -rf $U /run/openthinrdp-usb-held
   [ $r = 0 ] && [ "$k" = 0 ] && [ "$o" = 1 ]'
 
-# the address of the device comes from the default route when its main adapter has none
 . /opt/openthinrdp/lib/netif.sh
-RN=$(route_nic)
 # a Wi-Fi card that no driver took (Intel BE201 on Linux 6.12) is named, the others not; a card with its driver is not
 PS=$(mktemp -d)
 mkdir -p $PS/0000:00:14.3 $PS/0000:01:00.0 $PS/0000:02:00.0 $PS/0000:00:1f.6
@@ -234,8 +232,6 @@ rm -rf $PS
 rm -f /tmp/ht.*
 HL=$(mktemp -d)
 rm -rf $HL /tmp/ht.*
-ok "netif: nic_ipv4 of that adapter is an IPv4 with prefix" '[ -z "$RN" ] || [[ $(nic_ipv4 "$RN") =~ ^[0-9]+(\.[0-9]+){3}/[0-9]+$ ]]'
-ok "netif: nic_ipv4 of a missing adapter is empty" '[ -z "$(nic_ipv4 nosuchnic0)" ]'
 # a FreeRDP that does not read any more: data waits in its socket, and what it was doing is kept (hang_report, lib/common.sh)
 python3 -c 'import socket,time
 s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1], flush=True); s.listen(1)

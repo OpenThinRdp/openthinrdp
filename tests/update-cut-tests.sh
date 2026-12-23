@@ -216,7 +216,7 @@ mkdir -p $UC/pkg-0.4.7
 printf '#!/bin/bash\n/opt/openthinrdp/run settings.pin migrate\ncp VERSION /opt/openthinrdp/VERSION\n' >$UC/pkg-0.4.7/install.sh
 echo 0.4.7 >$UC/pkg-0.4.7/VERSION
 $OTR/auto-update.sh install 0.4.7 downgrade
-ok "going back below 0.5.0: the PIN set on the device is in its settings again, and stays through the install" '[ "$(sed -n "s/^SETTINGS_PIN_SHA256=//p" $OTR_CONF)" = $H1 ] && [ ! -e $OTR_PIN ] && ( cfg_unload; [ "$(cfg SETTINGS_PIN_SHA256)" = $H1 ] )'
+ok "going back below 0.5.0: the PIN set on the device is in its settings again, and stays through the install" '[ "$(sed -n "s/^SETTINGS_PIN_SHA256=//p" $OTR_CONF)" = $H1 ] && [ ! -e $OTR_PIN ] && [ "$(cfg SETTINGS_PIN_SHA256)" = $H1 ]'
 rm -f /run/openthinrdp-pin-handback
 $OTR/run settings.pin migrate
 ok "at the next update the line is taken out of the settings again" '[ "$(cat $OTR_PIN)" = $H1 ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'

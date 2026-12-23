@@ -29,6 +29,14 @@ id kiosk >/dev/null 2>&1 || useradd -M kiosk
 otr_krun
 PASS=0
 FAIL=0
+# a test that calls what is not there (a function since removed) may pass without checking anything: each one is a failure
+# at the end. bash calls this in a subshell, so the names go through a file
+MISSING=$(mktemp)
+command_not_found_handle() {
+  echo "$1" >>"$MISSING"
+  echo "$1: command not found" >&2
+  return 127
+}
 ok() { if eval "$2"; then PASS=$((PASS + 1)); else
   FAIL=$((FAIL + 1))
   echo "FAIL: $1"
@@ -128,5 +136,9 @@ t report-tests.sh
 # apply.sh itself (the real one, from /src) and the locks: last, it writes system files of the container
 t apply-tests.sh
 
+while read -r name; do
+  FAIL=$((FAIL + 1))
+  echo "FAIL: the tests call $name, which is not there"
+done < <(sort -u "$MISSING")
 echo "passed $PASS, failed $FAIL"
 [ $FAIL = 0 ]

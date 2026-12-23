@@ -302,7 +302,7 @@ echo x >"$OTR_ETC/ca/org-test.crt"
 bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
 ok "browser: the certificate authorities of the organization reach the Firefox policy, and the sites stay as written" 'python3 -m json.tool /etc/firefox/policies/policies.json >/dev/null && grep -q "\"Certificates\": { \"Install\": \[.*\"$OTR_ETC/ca/org-test.crt\"" /etc/firefox/policies/policies.json && grep -q "\"Exceptions\": \[\"https://portal.example.test/\*\", \"https://docs.example.test/\*\"\]" /etc/firefox/policies/policies.json'
 rm -f "$OTR_ETC/ca/org-test.crt"
-ok "browser: Chrome and Edge refused where they do not exist (arm64), with the reason; Firefox is accepted there" 'printf "BROWSER=edge\n" > "$T"; o=$(OTR_ARCH=arm64 LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" 2>&1); r=$?; [ $r != 0 ] && echo "$o" | grep -qF "$(otr_lang; printf %s "$L_BAD_BROWSER_ARCH")" &&
+ok "browser: Chrome and Edge refused where they do not exist (arm64), with the reason; Firefox is accepted there" 'printf "BROWSER=edge\n" > "$T"; o=$(OTR_ARCH=arm64 LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" 2>&1); r=$?; [ $r != 0 ] && echo "$o" | grep -qF "$(sed -n "s/^BAD_BROWSER_ARCH = //p" $OTR/lang/en.txt)" &&
   printf "BROWSER=firefox\n" > "$T" && OTR_ARCH=arm64 $OTR/save-config.sh "$T" >/dev/null 2>&1; k=$?; sed -i "/^BROWSER=/d" $OTR_CONF; [ $k = 0 ]'
 sed -i '/^BROWSER=/d; /^WEB_BUTTON=/d; /^WEB_URL=/d; /^WEB_ALLOW=/d' $OTR_CONF
 $OTR/browser-policy.sh nostart
