@@ -6,25 +6,14 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")
-SITE=${1:-$HERE/site}
-[ -d "$SITE" ] || {
-  echo "No $SITE: building with image/site.example"
-  SITE=$HERE/site.example
-}
-[ -f "$SITE/build.conf" ] || {
-  echo "$SITE/build.conf missing"; exit 1
-}
-ENGINE=$(command -v docker || command -v podman) || {
-  echo "Docker or Podman needed"; exit 1
-}
+. "$HERE/common.sh"
+build_start "${1:-}"
 # the packages of the image are configured by their own (arm64) maintainer scripts: on a PC through qemu-user
 if [ "$(uname -m)" != aarch64 ] && ! grep -qs '^flags:.*F' /proc/sys/fs/binfmt_misc/qemu-aarch64; then
   echo "This machine cannot run arm64 programs: install the qemu-user emulation (Debian: apt install qemu-user-binfmt)"
   exit 1
 fi
-mkdir -p "$ROOT/out"
 # FREERDP_FROM=openthinrdp (default): the arm64 build of the FreeRDP of image/freerdp/freerdp.conf
-. "$HERE/common.sh"
 freerdp_debs arm64
 # xrandr, xset and xhost without the rest of x11-xserver-utils (image/x11-tools), built for arm64
 ARCH=arm64 "$HERE/x11-tools/build-deb.sh"

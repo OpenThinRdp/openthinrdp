@@ -1,5 +1,50 @@
 # What the PC image (image/iso/inside.sh) and the Raspberry Pi image (image/rpi/inside.sh) do the same way. Sourced
-# inside the containers with B (the source tree) and S (the site folder) set, and by their build scripts.
+# inside the containers with B (the source tree) and S (the site folder) set, and by the build scripts on the host.
+
+# engine_find: ENGINE, docker or podman; stops the build without one
+engine_find() {
+  ENGINE=$(command -v docker || command -v podman) || {
+    echo "Docker or Podman needed"; return 1
+  }
+}
+
+# build_start [SITE], run by the two image build scripts (HERE and ROOT set): SITE (the folder given, else image/site,
+# else image/site.example) with its build.conf, ENGINE, and the out folder
+build_start() {
+  SITE=${1:-$HERE/site}
+  [ -d "$SITE" ] || {
+    echo "No $SITE: building with image/site.example"
+    SITE=$HERE/site.example
+  }
+  [ -f "$SITE/build.conf" ] || {
+    echo "$SITE/build.conf missing"; return 1
+  }
+  engine_find || return 1
+  mkdir -p "$ROOT/out"
+}
+
+# arch_container: for ARCH (amd64 when not set) SUF, IMG and PLAT of the container that builds its packages. amd64
+# keeps the names it always had; another architecture gets "-<arch>" after the folder and the archive. Its container
+# image is the arm64 repository of the official Debian image, not "debian:trixie" with --platform: with Docker's
+# classic image store that would make the local "debian:trixie" an arm64 image for every later build.
+arch_container() {
+  ARCH=${ARCH:-amd64}
+  case $ARCH in
+    amd64)
+      SUF=""
+      IMG=debian:trixie
+      PLAT=()
+      ;;
+    arm64)
+      SUF=-arm64
+      IMG=arm64v8/debian:trixie
+      PLAT=(--platform linux/arm64)
+      ;;
+    *)
+      echo "ARCH must be amd64 or arm64"; return 2
+      ;;
+  esac
+}
 
 # get KEY: a setting of the site, else its default
 get() { sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | grep -v '^$' |

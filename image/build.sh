@@ -5,20 +5,9 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")
-SITE=${1:-$HERE/site}
-[ -d "$SITE" ] || {
-  echo "No $SITE: building with image/site.example"
-  SITE=$HERE/site.example
-}
-[ -f "$SITE/build.conf" ] || {
-  echo "$SITE/build.conf missing"; exit 1
-}
-ENGINE=$(command -v docker || command -v podman) || {
-  echo "Docker or Podman needed"; exit 1
-}
-mkdir -p "$ROOT/out"
-# FREERDP_FROM=openthinrdp (default): FreeRDP with UDP, see image/freerdp/freerdp.conf
 . "$HERE/common.sh"
+build_start "${1:-}"
+# FREERDP_FROM=openthinrdp (default): FreeRDP with UDP, see image/freerdp/freerdp.conf
 freerdp_debs amd64
 # xrandr, xset and xhost without the rest of x11-xserver-utils (image/x11-tools)
 "$HERE/x11-tools/build-deb.sh"
