@@ -23,7 +23,7 @@ main_nic() {
     echo "$i"
     return
   }; done
-  for i in $(wifi_nics); do ip -4 -o addr show dev "$i" 2>/dev/null | grep -q inet && {
+  for i in $(wifi_nics); do ip -4 -o addr show dev "$i" scope global 2>/dev/null | grep -q inet && {
     echo "$i"
     return
   }; done

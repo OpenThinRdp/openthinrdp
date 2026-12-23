@@ -18,7 +18,6 @@ from enum import StrEnum
 from pathlib import Path
 
 from .. import conf, events, files, paths, signed
-from ..settings import central
 from .share import Share
 
 MANIFEST = "config/MANIFEST.conf"
@@ -68,8 +67,10 @@ def parse_manifest(text: str) -> Manifest:
 
 
 def says(path: Path, value: str) -> bool:
-    """The file of the folder has CONFIG_SIGNED with this value."""
-    return central.parse(files.read(path) or "").get("CONFIG_SIGNED", "").lower() == value
+    """The file of the folder has CONFIG_SIGNED with this value, in capitals or not: written by hand too, the signature
+    is asked for."""
+    said = re.findall(r"(?im)^\ufeff?[ \t]*CONFIG_SIGNED[ \t]*=[ \t]*(.*?)[ \t\r]*$", files.read(path) or "")
+    return bool(said) and said[-1].lower() == value
 
 
 def sha256(path: Path) -> str:

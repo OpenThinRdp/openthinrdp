@@ -82,8 +82,7 @@ def due(share: Share, own: dict[str, str], now: float) -> bool:
         age = (share.root / f"status/{own['HOSTNAME']}.txt").stat().st_mtime - summary.stat().st_mtime
     except OSError:
         return True
-    interval = conf.Layers().get("REPORT_INTERVAL")
-    if age >= (int(interval) if re.fullmatch(r"[0-9]{1,6}", interval) else 5) * 30:
+    if age >= conf.Layers().report_minutes() * 30:
         return True
     name = cell(own["HOSTNAME"])
     before = next((line for line in (files.read(summary) or "").splitlines() if line.split(";")[1:2] == [name]), "")

@@ -12,7 +12,7 @@ from otr import conf, files, hardware, paths
 from otr.net import why
 from otr.report import about, machine, parts, pictures, run, session, share, status, summary
 from otr.report.share import Share
-from otr.report.trust import Manifest, Mode, Refused, Trust, parse_manifest
+from otr.report.trust import Manifest, Mode, Refused, Trust, parse_manifest, says
 
 SHA = "a" * 64
 KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKey{} {}"
@@ -118,6 +118,15 @@ class Trusting(Folder):
         self.assertEqual(self.events().count("config/common.conf is not signed with the site key: not taken"), 1)
         self.put("config/common.conf", "A=1\n", signed=True)
         self.assertIsNotNone(self.trust(required=True).fetch("config/common.conf"))
+
+    def test_signing_asked_for_by_hand_in_small_letters(self) -> None:
+        said = paths.STATE / "central-common.conf"
+        for text, asked in (
+            ("\ufeffconfig_signed = Required\r\n", True),
+            ("CONFIG_SIGNED=required\nconfig_signed=\n", False),
+        ):
+            said.write_text(text, encoding="utf-8")
+            self.assertEqual(says(said, "required"), asked)
 
     def test_a_manifest_too_large_or_unreadable_is_not_taken(self) -> None:
         self.put("config/MANIFEST.conf", "#" * (1024 * 1024 + 1), signed=True)

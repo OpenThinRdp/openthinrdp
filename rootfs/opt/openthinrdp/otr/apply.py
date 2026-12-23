@@ -51,8 +51,7 @@ def time_servers(run: Run) -> None:
 
 def report_interval(run: Run) -> None:
     """How often the status is sent: a drop-in of the report timer."""
-    minutes = run.settings.number("REPORT_INTERVAL", 5)
-    text = f"[Timer]\nOnUnitActiveSec=\nOnUnitActiveSec={minutes if 2 <= minutes <= 30 else 5}min\n"
+    text = f"[Timer]\nOnUnitActiveSec=\nOnUnitActiveSec={run.settings.report_minutes()}min\n"
     if files.update(ETC / "systemd/system/openthinrdp-report.timer.d/interval.conf", text):
         shell.succeeds("systemctl", "daemon-reload")
         if run.now:

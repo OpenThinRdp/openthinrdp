@@ -22,10 +22,11 @@ class Hidden(unittest.TestCase):
             "RDP_EXTRA=/p:pw1 /gp:pw2 /gateway:g:gw.test,u:ann,p:pw3 /f\n"
             "xfreerdp3 /v:pc /pth:pw4\nWEB_URL=https://ann:pw5@web.test/x proxy http://u:pw6@10.0.0.1:8080\n"
             "KIOSK_URL=https://web.test:8443/p:plain@x\n"
+            'RDP_EXTRA=/p:"pw7 pw8" /w:9 /gp:\'pw10\' /pin:"pw11\nWEB_URL=https://ann:pw12@pw13@web.test/y\n'
         )
-        for secret in ("pw1", "pw2", "pw3", "pw4", "pw5", "pw6"):
+        for secret in (f"pw{n}" for n in range(1, 14)):
             self.assertNotIn(secret, text)
-        for kept in ("u:ann", "/f", "/v:pc", "@web.test/x", "https://web.test:8443/p:plain@x"):
+        for kept in ("u:ann", "/f", "/v:pc", "@web.test/x", "/w:9", "@web.test/y", "https://web.test:8443/p:plain@x"):
             self.assertIn(kept, text)
 
     def test_kernel_messages(self) -> None:

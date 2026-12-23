@@ -67,3 +67,9 @@ fp_state() {
   fingerprint probe >/dev/null || r=$?
   case $r in 0) echo ok ;; 2) echo broken ;; *) echo unknown ;; esac
 }
+# what the TPM answered, for the events
+tpm_said() { head -c 200 "$W/err" | tr '\n' ' '; }
+tpm_failed() {
+  cat "$W/err" >&2
+  exit 6
+}

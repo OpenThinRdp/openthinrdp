@@ -1,8 +1,9 @@
 """limits.py <repository>: fails naming what of the thin client is over a limit of its style. Python: in a function
 statements, decisions, local variables, parameters and nesting; functions in a file; characters in a line. Shell
-scripts of rootfs, image and management: characters in a line."""
+scripts of rootfs, image and management: functions in a file, characters in a line."""
 
 import ast
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -74,13 +75,17 @@ def is_shell(path: Path) -> bool:
     return first.startswith(b"#!") and first.rstrip().endswith(b"sh")
 
 
-def long_shell_lines(repository: Path) -> Iterator[str]:
+def over_shell(repository: Path) -> Iterator[str]:
     for folder in ("rootfs", "image", "management"):
         for path in sorted((repository / folder).rglob("*")):
             if not path.is_file() or not is_shell(path):
                 continue
             known = SHELL_EXCEPTIONS.get(path.relative_to(repository).as_posix(), ())
-            lines = path.read_text(encoding="utf-8").split("\n")
+            text = path.read_text(encoding="utf-8")
+            functions = len(re.findall(r"^[ \t]*(?:function )?\w+[ \t]*\(\)", text, re.MULTILINE))
+            if functions > FUNCTIONS:
+                yield f"{path}: {functions} functions (at most {FUNCTIONS})"
+            lines = text.split("\n")
             yield from long_lines(path, "\n".join("" if line.startswith(known) else line for line in lines))
 
 
@@ -103,7 +108,7 @@ def main(repository: Path) -> int:
         found += [*over(path, text), *long_lines(path, text)]
     for path in sorted((repository / "tests").rglob("*.py")):
         found += long_lines(path, path.read_text(encoding="utf-8"))
-    found += long_shell_lines(repository)
+    found += over_shell(repository)
     print("\n".join(found), end="\n" if found else "")
     return 1 if found else 0
 

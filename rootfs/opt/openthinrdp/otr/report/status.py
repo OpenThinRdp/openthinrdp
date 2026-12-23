@@ -83,11 +83,6 @@ def pending(_d: Device) -> str:
     return " ".join(re.findall(r"^([A-Z][A-Z0-9_]*)=", files.read(central.PENDING) or "", re.MULTILINE))
 
 
-def report_interval(d: Device) -> int:
-    value = d.settings.get("REPORT_INTERVAL")
-    return int(value) if re.fullmatch(r"[0-9]{1,6}", value) else 5
-
-
 def jobs(_d: Device) -> str:
     return (files.read(paths.STATE / "jobs-last") or "").replace("\n", " ")
 
@@ -167,7 +162,7 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("SHARE_UPDATE", state_file("update/status", "never checked")),
     ("SECURITY_UPDATES", setting("SECURITY_UPDATES")),
     ("ANON_STATS", setting("ANON_STATS")),
-    ("REPORT_INTERVAL", report_interval),
+    ("REPORT_INTERVAL", lambda d: d.settings.report_minutes()),
     ("SECRETS", lambda _d: vault.mode()),
     ("LAST_UPDATE_CHECK", lambda d: unattended(d.unattended_log)[0]),
     ("LAST_UPDATE", lambda d: unattended(d.unattended_log)[1]),

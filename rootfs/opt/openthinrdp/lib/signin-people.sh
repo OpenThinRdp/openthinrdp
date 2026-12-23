@@ -48,3 +48,10 @@ find_person() {
     return
   done < <(people)
 }
+valid_id() { [[ $1 =~ ^[a-z0-9]{1,32}$ ]]; }
+valid_user() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._@\\-]{0,103}$ ]]; }
+# a secret: a PIN, a badge, or the badge + the PIN
+valid_secret() { [[ $1 =~ ^[0-9a-z]{4,64}(\+[0-9]{4,12})?$ ]]; }
+# the authorization of the credentials: never the secret itself (Windows gets it as the PIN of the smart card), 32
+# characters of its SHA-256, the most a TPM takes
+auth_of() { printf 'openthinrdp-signin\n%s' "$1" | sha256sum | cut -c1-32 | tr -d '\n'; }

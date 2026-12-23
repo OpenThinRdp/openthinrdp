@@ -76,25 +76,12 @@ line() {
   IFS= read -r l || true
   printf '%s' "${l%$'\r'}"
 }
-valid_id() { [[ $1 =~ ^[a-z0-9]{1,32}$ ]]; }
-valid_user() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._@\\-]{0,103}$ ]]; }
-# a secret: a PIN, a badge, or the badge + the PIN (above)
-valid_secret() { [[ $1 =~ ^[0-9a-z]{4,64}(\+[0-9]{4,12})?$ ]]; }
-# the authorization of the credentials: never the secret itself (Windows gets it as the PIN of the smart card), 32
-# characters of its SHA-256, the most a TPM takes
-auth_of() { printf 'openthinrdp-signin\n%s' "$1" | sha256sum | cut -c1-32 | tr -d '\n'; }
 # die CODE TEXT...: the reason said, and the end
 die() {
   local code=$1
   shift
   echo "$*" >&2
   exit "$code"
-}
-# what the TPM answered, for the events
-tpm_said() { head -c 200 "$W/err" | tr '\n' ' '; }
-tpm_failed() {
-  cat "$W/err" >&2
-  exit 6
 }
 # --- the commands -----------------------------------------------------------------------------------------------------
 cmd_status() {

@@ -26,6 +26,8 @@ from pathlib import Path
 from .. import device, events, files, hardware, net, paths, shell
 from ..settings.device import started_by_kiosk
 
+# the value of an option: in quotes (spaces too, up to the end of the line without the second one), or one word
+VALUE = r"""(?:"[^"\n]*"?|'[^'\n]*'?|[^\s"']*)"""
 # a setting with a secret in its name loses its value; so do the secret values of a web address (?token=, &key=, ...)
 REDACTED = (
     (
@@ -37,9 +39,9 @@ REDACTED = (
         r"\1(removed)",
     ),
     # a password in the options of FreeRDP (RDP_EXTRA, a command line), or before the @ of an address
-    (r"(?<![\w/:.-])(/(?:p|gp|pth|password|pin):)[^\s\"']*", r"\1(removed)"),
+    (r"(?<![\w/:.-])(/(?:p|gp|pth|password|pin):)" + VALUE, r"\1(removed)"),
     (r"(/gateway:[^\s\"']*?\bp:)[^,\s\"']*", r"\1(removed)"),
-    (r"([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@\"']*:)[^/\s\"'@]+@", r"\1(removed)@"),
+    (r"([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@\"']*:)[^/\s\"']+@", r"\1(removed)@"),
 )
 # an automatic one, or the button of the kiosk, not again within these minutes
 AGAIN_AFTER = {"watchdog": 60, "power-off": 60}

@@ -156,8 +156,8 @@ class Run:
         released, kept = self.release()
         files.write(MANAGED, "".join(f"{k}\n" for k in sorted({*self.folder.given, *kept})))
         if not self.folder.copies:
-            if NOT_APPLIED.exists():
-                self.put_in_use(self.check({}))
+            if NOT_APPLIED.exists() and not (check := self.check({})).errors:
+                self.put_in_use(check)
             return "no central configuration" + (f" (released: {' '.join(released)})" if released else "")
         return self.apply()
 
