@@ -87,7 +87,7 @@ ok "sign-in key: on the desktop of a station the user is always DEFAULT_USER, wh
 rm -f /var/lib/openthinrdp/signin-fails
 for i in 1 2 3 4; do (echo 0000 | skey find >/dev/null 2>&1) & done
 wait
-PAR=$(cut -d" " -f1 /var/lib/openthinrdp/signin-fails)
+PAR=$(head -1 /var/lib/openthinrdp/signin-fails | cut -d" " -f1)
 rm -f /var/lib/openthinrdp/signin-fails
 flock /run/openthinrdp-signin.lock sleep 4 &
 sleep 0.5
@@ -157,6 +157,24 @@ P2R=$?
 P3=$(echo 5555 | skey find)
 ok "sign-in key: a personal desktop: the PIN opens only the user typed (any case); with nobody named (a badge) the secret says who" '[ "$(echo "$P1" | head -1)" = "password rossi ROSSI" ] &&
   [ $P2R = 3 ] && [ "$(echo "$P3" | head -1)" = "password rossi ROSSI" ]'
+# a colleague guessed at: who gets in with the own PIN does not clear that count
+printf '6666\nPw.Of.Verdi\n' | skey enroll verdi password VERDI >/dev/null 2>&1
+rm -f /var/lib/openthinrdp/signin-fails
+for who in Rossi nobody-here verdi; do echo 0000 | skey find $who >/dev/null 2>&1; done
+echo 0000 | skey find >/dev/null 2>&1
+echo 6666 | skey find verdi >/dev/null 2>&1
+K1=$(skey status | grep ^fails=)
+echo 5555 | skey find rossi >/dev/null 2>&1
+K2=$(skey status | grep ^fails=)
+printf 'SIGNIN=badge-pin\nSIGNIN_DESKTOP=personal\n' >$OTR_CONF
+printf '04a1b2c3+2468\nPw\n' | skey enroll bea password BEA >/dev/null 2>&1
+echo 04a1b2c3+2468 | skey find >/dev/null 2>&1
+K3=$(skey status | grep ^fails=)
+skey forget bea
+skey forget verdi
+printf 'SIGNIN=pin\nSIGNIN_DESKTOP=personal\n' >$OTR_CONF
+ok "sign-in key: a success forgets the wrong ones of the own name only; with no name and a PIN alone they stay, with a badge they go" \
+  '[ "$K1" = fails=2 ] && [ "$K2" = fails=1 ] && [ "$K3" = fails=0 ]'
 # canaries outside the person's folder, one beside the sign-in folder and one inside it, named by a path: both must
 # still be there
 CAN=$(dirname $SDIR)/otr-canary

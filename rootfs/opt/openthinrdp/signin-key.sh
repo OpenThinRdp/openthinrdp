@@ -23,7 +23,8 @@
 # SIGNIN=badge-pin the badge, a + and the PIN.
 #
 # The wrong secrets of this device in a row (whatever the person): from 5 on a wait of 1 minute that doubles at every
-# new one, at 20 the device stops taking secrets until the manager unblocks it ("unlock"). The TPM keeps its own
+# new one, at 20 the device stops taking secrets until the manager unblocks it ("unlock"). Who gets in takes away only
+# the ones tried for the own name, else one's own PIN would pay for guesses at a colleague's. The TPM keeps its own
 # limit below that: the manager gives its lockout a password of its own ("lockout"), so nobody on the device can clear
 # its counter.
 #
@@ -141,7 +142,8 @@ fp_state() {
   case $r in 0) echo ok ;; 2) echo broken ;; *) echo unknown ;; esac
 }
 
-# the count of wrong secrets: "N UNTIL" (the time the wait ends); fails_add counts one more, FW = the wait it brings
+# the count of wrong secrets: a line "N UNTIL" (the time the wait ends), then the name each was tried for, in small
+# letters, "-" for none; fails_add NAME counts one more, FW = the wait it brings
 fails_read() {
   FN=0 FU=0
   { read -r FN FU <"$FAILS"; } 2>/dev/null
@@ -159,9 +161,36 @@ fails_add() {
   }
   FU=$((now + FW))
   mkdir -p "$OTR_LIB"
+  local name=${1:--}
   (
     umask 077
-    echo "$FN $FU" >"$FAILS"
+    {
+      echo "$FN $FU"
+      tail -n +2 "$FAILS" 2>/dev/null
+      echo "${name,,}"
+    } >"$FAILS.new" && mv "$FAILS.new" "$FAILS"
+  )
+}
+# fails_forget USER, who got in: forgotten are the wrong ones for that name and those that could open nobody (a name
+# nobody here has). Those for no name are forgotten too where a badge has to be held, as a bad reading cannot be told
+# from a guess; with a PIN alone they could open anybody's, and stay until the manager unblocks the device
+fails_forget() {
+  local me=${1,,} enrolled name left=()
+  enrolled=$(people | cut -d' ' -f3)
+  enrolled=${enrolled,,}
+  while read -r name; do
+    if [ "$name" = - ]; then
+      [ "$(cfg SIGNIN)" = pin ] || continue
+    elif [ "$name" = "$me" ] || ! grep -qxF -- "$name" <<<"$enrolled"; then continue; fi
+    left+=("$name")
+  done < <(tail -n +2 "$FAILS" 2>/dev/null)
+  if [ ${#left[@]} = 0 ]; then
+    rm -f "$FAILS"
+    return
+  fi
+  (
+    umask 077
+    printf '%s\n' "${#left[@]} 0" "${left[@]}" >"$FAILS"
   )
 }
 
@@ -439,7 +468,7 @@ case "${1-}" in
       done < <(people)
     fi
     if [ -z "$hit" ]; then
-      fails_add
+      fails_add "$want"
       ev "sign-in with a PIN or a badge: secret of nobody for ${want:-a badge} ($FN wrong in a row)"
       [ "$FN" -ge $BLOCK_AT ] && {
         why="this device takes no more until the manager unblocks it"
@@ -460,12 +489,12 @@ case "${1-}" in
           ev "sign-in with a PIN or a badge: the TPM did not open the password of $pid ($(head -c 200 "$W/err" |
             tr '\n' ' '))"; exit 6
         }
-      rm -f "$FAILS"
+      fails_forget "$user"
       printf 'password %s %s\n' "$pid" "$user"
       cat "$W/pw"
       echo
     else
-      rm -f "$FAILS"
+      fails_forget "$user"
       printf 'cert %s %s\n' "$pid" "$user"
       cat "$W/auth"
       echo
