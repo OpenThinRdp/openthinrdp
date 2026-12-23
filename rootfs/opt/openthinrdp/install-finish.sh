@@ -39,8 +39,10 @@ fi
 # 2.
 if [ -n "$FW" ]; then "$OTR/firmware.sh" install "$FW" || ev "installation: the firmware step failed"; fi
 # 3.
-if [ -n "$CD" ]; then "$OTR/site-stick.sh" import "$CD" || ev "installation: the site on the stick could not be read"; fi
-if [ -n "$CD" ]; then "$OTR/persist.sh" import "$CD" || ev "installation: the settings of the stick could not be read"; fi
+if [ -n "$CD" ]; then "$OTR/site-stick.sh" import "$CD" ||
+  ev "installation: the site on the stick could not be read"; fi
+if [ -n "$CD" ]; then "$OTR/persist.sh" import "$CD" ||
+  ev "installation: the settings of the stick could not be read"; fi
 # 4.
 grub_setup || ev "installation: update-grub failed (the boot menu is set at the first start)"
 # 5.
@@ -51,6 +53,7 @@ if grep -qs '^vendor_id.*GenuineIntel' "$FI_CPUINFO"; then
 elif grep -qs '^vendor_id.*AuthenticAMD' "$FI_CPUINFO"; then purge intel-microcode; fi
 # 7.
 if [ -f "$FI_IRCONF" ]; then sed -i "s/^update_initramfs=.*/update_initramfs=${irv:-yes}/" "$FI_IRCONF"; fi
-if [ -z "${FI_NO_INITRAMFS:-}" ]; then update-initramfs -u -k all >/dev/null 2>&1 || ev "installation: update-initramfs failed"; fi
+if [ -z "${FI_NO_INITRAMFS:-}" ]; then update-initramfs -u -k all >/dev/null 2>&1 ||
+  ev "installation: update-initramfs failed"; fi
 ev "installation: finished in $((SECONDS - t0)) s (firmware, settings, boot menu, live packages, initramfs)"
 exit 0

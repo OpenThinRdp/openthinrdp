@@ -3,8 +3,8 @@
 # --- RD Gateway: validation, and the options connect() of the kiosk gives FreeRDP (FreeRDP replaced by a stub)
 ok "RD Gateway: a name, a name:port and an address are accepted" 'check x "RDP_GATEWAY=rdg.example.com" && check x "RDP_GATEWAY=rdg.example.com:8443" && check x "RDP_GATEWAY=192.0.2.10"'
 ok "RD Gateway: a bad name or port is refused" '! check x "RDP_GATEWAY=rdg example" && ! check x "RDP_GATEWAY=rdg.example.com:0" && ! check x "RDP_GATEWAY=rdg.example.com:70000"'
-# a computer or broker: the ports of the real networks (3389, 3390, ...), IPv6 (plain, and in brackets with a port) and a
-# fully qualified name copied with its trailing dot. A value with a stray colon is refused, never read as an address.
+# a computer or broker: the ports of the real networks (3389, 3390, ...), IPv6 (plain, and in brackets with a port) and
+# a fully qualified name copied with its trailing dot. A value with a stray colon is refused, never read as an address.
 ok "computer or broker: an IPv6 address, plain or in brackets with a port, and a name with a trailing dot" 'check x "BROKER=fd00::1" && check x "BROKER=[fd00::1]:3390" && check x "BROKER=pc.example.test." && check x "BROKER=192.168.1.50:3390"'
 ok "computer or broker: an address that is no IPv6 address is refused (a:b:c, two groups and a port)" '! check x "BROKER=a:b:c" && ! check x "BROKER=a:b:3390"'
 # the message says which value it refused: "Broker not valid" alone said nothing on the phone
@@ -71,10 +71,11 @@ sed -i '/^VPN=/d' $OTR_CONF
 $OTR/vpn.sh apply
 rm -rf /run/openthinrdp/vpn
 
-# --- 802.1X on the cable (dot1x.sh) and Wi-Fi Enterprise (otr/net/eap.py): validation, the configurations wpa_supplicant
-# gets (parsed by the real one), the secrets, the certificate from the manager, the wait before DHCP and its fallback.
-# The protocol itself is tested against hostapd and FreeRADIUS in a lab (docs/configuration.md#8021x-and-wi-fi-enterprise);
-# here wpa_supplicant, wpa_cli and systemd are stand-ins and the adapter a directory with its carrier.
+# --- 802.1X on the cable (dot1x.sh) and Wi-Fi Enterprise (otr/net/eap.py): validation, the configurations
+# wpa_supplicant gets (parsed by the real one), the secrets, the certificate from the manager, the wait before DHCP and
+# its fallback. The protocol itself is tested against hostapd and FreeRADIUS in a lab
+# (docs/configuration.md#8021x-and-wi-fi-enterprise); here wpa_supplicant, wpa_cli and systemd are stand-ins and the
+# adapter a directory with its carrier.
 ok "802.1X: peap, tls (eap-tls) and off, anything else off; Wi-Fi psk, peap, tls, anything else psk" 'printf "DOT1X=PEAP\nWIFI_SECURITY=EAP-TLS\n" > "$T"; P=$($OTR/save-config.sh "$T" --print 2>&1); echo "$P" | grep -qx DOT1X=peap &&
   echo "$P" | grep -qx WIFI_SECURITY=tls && printf "DOT1X=yes\nWIFI_SECURITY=wpa3\n" > "$T" && P=$($OTR/save-config.sh "$T" --print 2>&1) && echo "$P" | grep -qx DOT1X=off &&
   echo "$P" | grep -qx WIFI_SECURITY=psk'
@@ -166,7 +167,8 @@ ok "802.1X PEAP: the configuration of the wired supplicant" 'grep -qx "ap_scan=0
 ok "802.1X PEAP: the password as hex, exactly (quotes, backslash, spaces)" '[ "$(sed -n "s/^	password=//p" /tmp/wpa.conf)" = "$(printf "Pw \"x\" \\\\ y" | od -An -v -tx1 | tr -d " \n")" ] && [ "$(stat -c %a /run/openthinrdp/dot1x/eth9.conf)" = 600 ]'
 wpa_ctl() {
   printf "bogus line\n" >/tmp/wpa.ctl
-  timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.ctl 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:"
+  timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.ctl 2>&1 |
+    grep -qE "Failed to read or parse|^Line [0-9]+:"
 } # the control: a broken file IS refused with that text
 ok "802.1X: the real wpa_supplicant reads the wired configuration (and refuses a broken one)" '[ -x /usr/sbin/wpa_supplicant ] && wpa_ctl && ! timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.conf 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:" &&
   sed "s/eap=PEAP/eap=PEAPX/" /tmp/wpa.conf > /tmp/wpa.bad && timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.bad 2>&1 | grep -qE "^Line [0-9]+:"'
@@ -194,7 +196,8 @@ ok "802.1X: a new password from the manager clears the wait, stored as a secret"
 scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "CTRL-EVENT-EAP-TLS-CERT-ERROR reason=9 depth=0 subject='/CN=rogue.example.test' err='Domain suffix mismatch'" "CTRL-EVENT-EAP-FAILURE EAP authentication failed"
 ok "802.1X: a server certificate refused is said, the password was not sent (no wait)" '[ "$(st)" = "failed: certificate of the server not accepted: Domain suffix mismatch (/CN=rogue.example.test)" ] &&
   [ ! -f /run/openthinrdp/dot1x/eth9.hold ] && grep -q "802.1X: failed on eth9: certificate of the server not accepted" $OTR_EVENTS'
-# a hostile server: control characters and a very long error and name in the certificate it presents reach neither the state nor the events
+# a hostile server: control characters and a very long error and name in the certificate it presents reach neither the
+# state nor the events
 ER=$(printf 'E%.0s' $(seq 1 300))
 scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "CTRL-EVENT-EAP-TLS-CERT-ERROR reason=9 depth=0 subject='/CN=evil"$'\033'"[31m$ER' err='bad"$'\033'"[1mcert$ER'" "CTRL-EVENT-EAP-FAILURE EAP authentication failed"
 ok "802.1X: the error and the name of a refused server certificate are printable and cut to 120 characters in the state and the events" '! st | grep -q "[^[:print:]]" && ! grep -q "$(printf "\033")" $OTR_EVENTS && [ "$(st | grep -o "E\+" | awk "{ if (length(\$0) > m) m = length(\$0) } END { print m }")" -le 120 ]'
@@ -306,8 +309,8 @@ ok "browser: Chrome and Edge refused where they do not exist (arm64), with the r
   printf "BROWSER=firefox\n" > "$T" && OTR_ARCH=arm64 $OTR/save-config.sh "$T" >/dev/null 2>&1; k=$?; sed -i "/^BROWSER=/d" $OTR_CONF; [ $k = 0 ]'
 sed -i '/^BROWSER=/d; /^WEB_BUTTON=/d; /^WEB_URL=/d; /^WEB_ALLOW=/d' $OTR_CONF
 $OTR/browser-policy.sh nostart
-# the key of a browser repository is taken only when it holds the pinned main keys and no other (browser-install.sh): the
-# fingerprints are read by lib/pgp-fpr.py (no gpg on the device), from an armored or a binary key file
+# the key of a browser repository is taken only when it holds the pinned main keys and no other (browser-install.sh):
+# the fingerprints are read by lib/pgp-fpr.py (no gpg on the device), from an armored or a binary key file
 ok "browser keys: the fingerprints of an armored and of a binary key file are read; a key of the pins is taken, another one or an extra key is refused" '( . $OTR/lib/browsers.sh; F=/src/tests/fixtures; A=5C2CB92015758D6A9AA5FFC2623D2D4B367E743C; B=A33E76C42F50770EBA266522C339CCB29394D399
   OTR_BROWSERS="t1|T|t|amd64|r|k|asc|l|$A
 t2|T|t|amd64|r|k|asc|l|$B

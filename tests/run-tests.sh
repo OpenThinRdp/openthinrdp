@@ -5,7 +5,8 @@
 # (NET_ADMIN: the firewall's rules are loaded into the container's own network, tests/firewall-tests.sh)
 set -u
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq >/dev/null && apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo fdisk >/dev/null 2>&1
+apt-get update -qq >/dev/null &&
+  apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo fdisk >/dev/null 2>&1
 # software updates are fetched from local files: no test ever talks to GitHub
 # nor does the check of the security notice: nothing there either
 # and no test sends anonymous counts (report.sh starts stats.sh): to a closed local port
@@ -29,8 +30,8 @@ id kiosk >/dev/null 2>&1 || useradd -M kiosk
 otr_krun
 PASS=0
 FAIL=0
-# a test that calls what is not there (a function since removed) may pass without checking anything: each one is a failure
-# at the end. bash calls this in a subshell, so the names go through a file
+# a test that calls what is not there (a function since removed) may pass without checking anything: each one is a
+# failure at the end. bash calls this in a subshell, so the names go through a file
 MISSING=$(mktemp)
 command_not_found_handle() {
   echo "$1" >>"$MISSING"
@@ -41,10 +42,10 @@ ok() { if eval "$2"; then PASS=$((PASS + 1)); else
   FAIL=$((FAIL + 1))
   echo "FAIL: $1"
 fi; }
-# report.sh with a new status file: the old one is removed first, so what the checks read was written by THIS run; REPORT_RC is
-# the status of report.sh (an error is said, and the tests that read the file then find it missing or incomplete)
-# xne: code cut out of a script of the system to be evaluated (eval "$(sed -n ... | xne)"): nothing cut out is an error said, not an
-# empty eval that tests nothing; the code goes on unchanged
+# report.sh with a new status file: the old one is removed first, so what the checks read was written by THIS run;
+# REPORT_RC is the status of report.sh (an error is said, and the tests that read the file then find it missing or
+# incomplete) xne: code cut out of a script of the system to be evaluated (eval "$(sed -n ... | xne)"): nothing cut out
+# is an error said, not an empty eval that tests nothing; the code goes on unchanged
 xne() {
   local t
   t=$(cat)
@@ -54,10 +55,11 @@ xne() {
   }
   printf "%s\n" "$t"
 }
-# fn FILE NAME: the text of a function of a script (in the format of shfmt), for eval; one that is not there is an error said
+# fn FILE NAME: the text of a function of a script (in the format of shfmt), for eval; one that is not there is an error
+# said
 fn() { awk -v start="^$2[(][)] [{]" '$0 ~ start { on = 1; one = /[;}] }$/ } on { print; if (one || /^}/ || / }$/) exit }' "$1" | xne; }
-# none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a pass,
-# which "! grep" would call a pass
+# none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a
+# pass, which "! grep" would call a pass
 none() {
   grep -q "$@" 2>/dev/null
   [ $? = 1 ]
@@ -66,7 +68,8 @@ reportrun() {
   rm -f /run/openthinrdp-status.txt
   $OTR/report.sh >/dev/null 2>&1
   REPORT_RC=$?
-  [ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ] || echo "ERROR: report.sh ended with $REPORT_RC or wrote no status file" >&2
+  [ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ] ||
+    echo "ERROR: report.sh ended with $REPORT_RC or wrote no status file" >&2
 }
 T=$(mktemp)
 # the keys a settings file may have

@@ -25,6 +25,7 @@ done <"${USB_MOUNTS:-/proc/mounts}"
 # a stick whose every part is unmounted is switched off (its light goes out): it comes back only when plugged in again
 for d in "${!disk[@]}"; do
   [ -z "${busy[$d]-}" ] || continue
-  [ -w "${USB_SYSBLOCK:-/sys/block}/$d/device/delete" ] && echo 1 >"${USB_SYSBLOCK:-/sys/block}/$d/device/delete" 2>/dev/null
+  [ -w "${USB_SYSBLOCK:-/sys/block}/$d/device/delete" ] &&
+    echo 1 >"${USB_SYSBLOCK:-/sys/block}/$d/device/delete" 2>/dev/null
 done
 exit 0

@@ -1,7 +1,7 @@
 #!/bin/bash
-# The kiosk of before 0.5.0 (kiosk.sh) replaced by the one an update installed (install.sh, in a unit of its own), as soon
-# as no session is open: however long (a working day is 8 hours or more), never the session of a person at work. A device
-# that switches off at the end of the session is left alone, it starts with the new kiosk anyway.
+# The kiosk of before 0.5.0 (kiosk.sh) replaced by the one an update installed (install.sh, in a unit of its own), as
+# soon as no session is open: however long (a working day is 8 hours or more), never the session of a person at work. A
+# device that switches off at the end of the session is left alone, it starts with the new kiosk anyway.
 . /opt/openthinrdp/lib/common.sh
 session() { pgrep -x xfreerdp3 >/dev/null; }
 ! session || ev "software update: waiting for the session to end before the new kiosk is loaded"

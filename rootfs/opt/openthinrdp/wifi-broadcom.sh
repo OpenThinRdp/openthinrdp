@@ -25,7 +25,8 @@ done
 }
 A=${WL_ALIASES-$(modinfo -F alias wl 2>/dev/null)}
 if [ -z "$A" ]; then
-  [ -s "$WL_CARD" ] && ev "Wi-Fi: Broadcom card $(head -c 64 "$WL_CARD") needs Broadcom's driver (wl), not built for the kernel $(uname -r) yet: it is built after the next Debian updates, with a network (a cable)"
+  [ -s "$WL_CARD" ] &&
+    ev "Wi-Fi: Broadcom card $(head -c 64 "$WL_CARD") needs Broadcom's driver (wl), not built for the kernel $(uname -r) yet: it is built after the next Debian updates, with a network (a cable)"
   exit 0
 fi
 # the free drivers have their turn first (udev)

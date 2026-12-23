@@ -8,7 +8,8 @@ GNUPGHOME=/tmp/gt-gpg gpg --batch --quiet --passphrase '' --quick-gen-key g@exam
 GNUPGHOME=/tmp/gt-gpg gpg --batch --armor --export g@example.invalid >/tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
 rm -f /tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
 gtsign() { GT=$(GNUPGHOME=/tmp/gt-gpg /tmp/gt/management/publish/make-update.sh -v "$@" -k g@example.invalid 2>&1); }
-gtrefused() { ! gtsign "$@" && echo "$GT" | grep -q '^NOT SIGNED: ' && [ ! -e "/tmp/gt/out/update-$1/LATEST.txt.sig" ]; }
+gtrefused() { ! gtsign "$@" && echo "$GT" | grep -q '^NOT SIGNED: ' &&
+  [ ! -e "/tmp/gt/out/update-$1/LATEST.txt.sig" ]; }
 # gtreport VERSION [python to spoil it]: a green report of the package of VERSION, made without the key
 gtreport() { /tmp/gt/management/publish/make-update.sh -v "$1" >/dev/null 2>&1 &&
   python3 - "$1" "${2:-pass}" <<'PY'

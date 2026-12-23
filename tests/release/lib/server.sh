@@ -26,7 +26,8 @@ smb_share() {
   exec 6>/tmp/otrrt-smb.lock
   flock -w 5400 6 || notrun "port 445 of the test machine stayed busy"
   docker build -q -t otr-rt-samba "$LIB/samba" >/dev/null || notrun "the samba image could not be built"
-  SMB_CT=$(docker run -d -p 127.0.0.1:445:445 -v "$1":/share otr-rt-samba) || notrun "port 445 of the test machine is taken"
+  SMB_CT=$(docker run -d -p 127.0.0.1:445:445 -v "$1":/share otr-rt-samba) ||
+    notrun "port 445 of the test machine is taken"
   CT+=("$SMB_CT")
   need 60 "the share answers" bash -c '</dev/tcp/127.0.0.1/445'
 }

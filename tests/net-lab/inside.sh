@@ -30,9 +30,11 @@ upto() {
 addr() { ip -4 -o addr show dev "${1:-enlan0}" scope global 2>/dev/null | awk '{print $4; exit}'; }
 record() { cat /var/lib/openthinrdp/network 2>/dev/null; }
 reaches() { python3 -c 'import socket; socket.create_connection(("server.corp.local", 445), 3)' 2>/dev/null; }
-old_is_back() { [ "$(systemctl is-enabled networking.service)" != masked ] && pgrep -x dhcpcd >/dev/null && ! systemctl is-active -q systemd-networkd &&
+old_is_back() { [ "$(systemctl is-enabled networking.service)" != masked ] && pgrep -x dhcpcd >/dev/null &&
+  ! systemctl is-active -q systemd-networkd &&
   ! dpkg -s systemd-resolved 2>/dev/null | grep -q '^Status: install ok installed' && [ ! -L /etc/resolv.conf ]; }
-on_new() { [ "$(systemctl is-enabled networking.service)" = masked ] && systemctl is-active -q systemd-networkd systemd-resolved &&
+on_new() { [ "$(systemctl is-enabled networking.service)" = masked ] &&
+  systemctl is-active -q systemd-networkd systemd-resolved &&
   ! pgrep -x dhcpcd >/dev/null && [ -L /etc/resolv.conf ]; }
 OTR=/opt/openthinrdp
 NET=$OTR/network.sh

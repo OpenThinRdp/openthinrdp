@@ -111,7 +111,8 @@ if [ -n "$V" ]; then
   FILES="openthinrdp-update-$V.tar.gz"
   [ -n "$ISO" ] && FILES="$FILES openthinrdp-$V.iso openthinrdp-$V.iso.sha256"
   release OpenThinRdp/openthinrdp "$V" LATEST.txt LATEST.txt.sig LATEST.txt.mldsa $FILES
-  if [ -n "$ISO" ] && get "https://github.com/OpenThinRdp/openthinrdp/releases/download/v$V/openthinrdp-$V.iso.sha256" "$T/iso.sha256"; then
+  if [ -n "$ISO" ] &&
+    get "https://github.com/OpenThinRdp/openthinrdp/releases/download/v$V/openthinrdp-$V.iso.sha256" "$T/iso.sha256"; then
     check "OpenThinRdp/openthinrdp: openthinrdp-$V.iso.sha256 is the hash of the ISO GitHub serves" \
       [ "$(cut -d' ' -f1 <"$T/iso.sha256")" = "$(digest "$T/rel-OpenThinRdp-openthinrdp.json" "openthinrdp-$V.iso")" ]
   fi
@@ -143,7 +144,8 @@ if [ -n "$V" ]; then
   check "site: llms.txt says the current release is $V" grep -q "^Current release: OpenThinRDP $V of " "$T/site-llms.txt"
   check "site: llms-full.txt is built from release $V" grep -qF "release $V, built" "$T/site-llms-full.txt"
   D=$(jv "$T/rel-OpenThinRdp-openthinrdp.json" published_at | cut -c1-10)
-  L=$(tr -d '\n' <"$T/site-sitemap.xml" | grep -o "<loc>$SITE/changelog.html</loc><lastmod>[0-9-]*" | grep -o '[0-9-]*$')
+  L=$(tr -d '\n' <"$T/site-sitemap.xml" | grep -o "<loc>$SITE/changelog.html</loc><lastmod>[0-9-]*" |
+    grep -o '[0-9-]*$')
   check "site: the sitemap dates the changelog $L, not before the release ($D)" eval '[ -n "$L" ] && [ -n "$D" ] && ! [[ $L < $D ]]'
 fi
 if [ -n "$M" ]; then

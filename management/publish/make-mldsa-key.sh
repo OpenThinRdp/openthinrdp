@@ -27,7 +27,8 @@ ERR=$(
 }
 chmod 600 "$T"
 mv "$T" "$O/mldsa-private.pem"
-[ "$(stat -c %a "$O/mldsa-private.pem" 2>/dev/null || echo 600)" = 600 ] || echo "WARNING: $O/mldsa-private.pem is not mode 600"
+[ "$(stat -c %a "$O/mldsa-private.pem" 2>/dev/null || echo 600)" = 600 ] ||
+  echo "WARNING: $O/mldsa-private.pem is not mode 600"
 openssl pkey -in "$O/mldsa-private.pem" -pubout -out "$O/mldsa-public.pem"
 FP=$(openssl pkey -pubin -in "$O/mldsa-public.pem" -outform DER | sha256sum | cut -c1-64 | tr 'a-f' 'A-F')
 cat <<TXT

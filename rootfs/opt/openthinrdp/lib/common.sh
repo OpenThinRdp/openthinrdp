@@ -16,7 +16,8 @@ OTR_KRUN=/run/openthinrdp/kiosk
 otr_krun() {
   local u
   u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) || return 0
-  install -d -m 755 -o root -g root /run/openthinrdp && install -d -m 700 -o "$u" -g "$(id -g "$OTR_KIOSK_USER")" "$OTR_KRUN"
+  install -d -m 755 -o root -g root /run/openthinrdp &&
+    install -d -m 700 -o "$u" -g "$(id -g "$OTR_KIOSK_USER")" "$OTR_KRUN"
 }
 
 # kread <name> <bytes>: a file of OTR_KRUN, at most its last <bytes>, read with the rights of the kiosk account when
@@ -30,7 +31,8 @@ kread() {
 }
 # the script runs as root for the kiosk account, asked through otrd (it sets SUDO_UID, the kiosk cannot; root's own
 # callers, central-apply.sh, boot.sh, have none)
-otr_from_kiosk() { [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
+otr_from_kiosk() { [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] &&
+  [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
 # the files of root with the hash of the PIN of the settings (otr/settings/pin.py)
 OTR_PIN=$OTR_ETC/settings-pin
 OTR_PIN_SITE=$OTR_ETC/settings-pin-site
@@ -116,7 +118,8 @@ rgb() {
 # the image's own boot picture for these colours: the project's logo is white and blue with a glow, transparent for
 # the dark backgrounds; on light ones it is washed out, so there the same logo on its dark card. A picture of
 # the site has no card next to it and is always used as it is.
-otr_image_splash() { if [ -f "$OTR/branding/splash-card.png" ] && bg_light "$1" "$2"; then echo "$OTR/branding/splash-card.png"; else echo "$OTR/branding/splash.png"; fi; }
+otr_image_splash() { if [ -f "$OTR/branding/splash-card.png" ] &&
+  bg_light "$1" "$2"; then echo "$OTR/branding/splash-card.png"; else echo "$OTR/branding/splash.png"; fi; }
 
 # event log: one line per event, English, sent to the management folder by report.sh. Written under a lock of the file
 # (flock), which report.sh takes too when it cuts the log: a line written meanwhile is never lost
@@ -161,14 +164,14 @@ host_port() {
 otr_installed() { { [ -f /etc/default/grub ] && [ -d /boot/grub ]; } || [ -f /boot/firmware/config.txt ]; }
 # Secure Boot on (UEFI's variable SecureBoot is 1): the kernel then loads only signed modules (Broadcom's wl is not)
 secure_boot() { [ "$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')" = 1 ]; }
-# ca_trust [NOTE]: the certificate authorities of the site ($OTR_ETC/ca/*.crt: of the image, of an update, the manager's)
-# in the system trust store too, not only in Chromium, so FreeRDP (RDP_CERT=verify), curl and Python trust them. Only
-# when they changed (apply.sh, report.sh); NOTE goes into the event
+# ca_trust [NOTE]: the certificate authorities of the site ($OTR_ETC/ca/*.crt: of the image, of an update, the
+# manager's) in the system trust store too, not only in Chromium, so FreeRDP (RDP_CERT=verify), curl and Python trust
+# them. Only when they changed (apply.sh, report.sh); NOTE goes into the event
 ca_trust() {
   local d=/usr/local/share/ca-certificates/openthinrdp n
   [ "$(cat "$OTR_ETC"/ca/*.crt 2>/dev/null | sha256sum)" != "$(cat "$d"/*.crt 2>/dev/null | sha256sum)" ] || return 0
-  # the new set is made in a folder of its own and put in place only when every file was copied: a failed copy leaves the
-  # trust store as it was, not empty (no certificate files at all in $OTR_ETC/ca is a real, empty set)
+  # the new set is made in a folder of its own and put in place only when every file was copied: a failed copy leaves
+  # the trust store as it was, not empty (no certificate files at all in $OTR_ETC/ca is a real, empty set)
   n="$d.new"
   rm -rf "$n"
   mkdir -p "$n" || return 1
@@ -184,7 +187,9 @@ ca_trust() {
     rm -rf "$n"
     ev "certificate authorities of the site: not put in place, the system trust store is as it was"; return 1
   fi
-  update-ca-certificates --fresh >/dev/null 2>&1 && ev "certificate authorities of the site: $(find "$d" -name '*.crt' 2>/dev/null | wc -l) in the system trust store${1:+ ($1)}"
+  update-ca-certificates --fresh >/dev/null 2>&1 &&
+    ev "certificate authorities of the site: $(find "$d" -name '*.crt' 2>/dev/null |
+      wc -l) in the system trust store${1:+ ($1)}"
 }
 # grub_setup: the boot menu of a PC installed from the ISO, once. Direct and silent: no menu, no kernel or systemd
 # messages, the splash until the sign-in screen. Installed alongside Windows (the installer's entry of that name, the

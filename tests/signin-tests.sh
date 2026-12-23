@@ -55,7 +55,8 @@ printf '482691735204\nAltra\n' | skey enroll luca password PESA-1 >/tmp/en3.out 
 EN3=$?
 ok "sign-in key: two people enrolled for the station, their passwords sealed; a third with the same PIN refused (8)" '[ $EN1 = 0 ] && [ $EN2 = 0 ] && [ $EN3 = 8 ] && [ ! -d $SDIR/p/luca ] &&
   skey status | grep -qx "person=mario password PESA-1 .*" && skey status | grep -qx "person=anna password PESA-1 .*"'
-# a person waiting for the certificate (a folder .new): another with the same secret refused, the person herself enrolled again
+# a person waiting for the certificate (a folder .new): another with the same secret refused, the person herself
+# enrolled again
 cp -r $SDIR/p/anna $SDIR/p/zeta.new
 printf '7731\nAltra\n' | skey enroll luca password PESA-1 >/dev/null 2>&1
 EP1=$?
@@ -81,7 +82,8 @@ ok "sign-in key: the PIN finds its person, the password of the station comes out
 F2=$(echo 7731 | skey find SOMEONE-ELSE)
 FR2=$?
 ok "sign-in key: on the desktop of a station the user is always DEFAULT_USER, whatever the kiosk asks" '[ $FR2 = 0 ] && [ "$(echo "$F2" | head -1)" = "password anna PESA-1" ]'
-# the same at the same time: four wrong secrets are four in the count; a lock not given in time is a failure (6), nothing counted
+# the same at the same time: four wrong secrets are four in the count; a lock not given in time is a failure (6),
+# nothing counted
 rm -f /var/lib/openthinrdp/signin-fails
 for i in 1 2 3 4; do (echo 0000 | skey find >/dev/null 2>&1) & done
 wait
@@ -155,7 +157,8 @@ P2R=$?
 P3=$(echo 5555 | skey find)
 ok "sign-in key: a personal desktop: the PIN opens only the user typed (any case); with nobody named (a badge) the secret says who" '[ "$(echo "$P1" | head -1)" = "password rossi ROSSI" ] &&
   [ $P2R = 3 ] && [ "$(echo "$P3" | head -1)" = "password rossi ROSSI" ]'
-# canaries outside the person's folder, one beside the sign-in folder and one inside it, named by a path: both must still be there
+# canaries outside the person's folder, one beside the sign-in folder and one inside it, named by a path: both must
+# still be there
 CAN=$(dirname $SDIR)/otr-canary
 mkdir -p $CAN $SDIR/canary-in
 touch $CAN/f $SDIR/canary-in/f
@@ -165,10 +168,12 @@ skey forget ../canary-in >/dev/null 2>&1
 skey forget /etc >/dev/null 2>&1
 ok "sign-in key: forget takes one person away, a name that is a path nothing (canaries beside and inside the folder stay)" '[ ! -d $SDIR/p/anna ] && [ -d $SDIR/p/mario ] && [ -f $CAN/f ] && [ -f $SDIR/canary-in/f ] && [ -d /etc/openthinrdp ]; r=$?; rm -rf $CAN $SDIR/canary-in; [ $r = 0 ]'
 # a certificate: the request of enroll (here a key of OpenSSL, the TPM cannot be stood in for), the certificate of it
-mkdir -p $SDIR/p/cert1.new && openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/c1.key -subj /CN=cert1 -days 2 -out /tmp/c1.pem >/dev/null 2>&1 &&
+mkdir -p $SDIR/p/cert1.new &&
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/c1.key -subj /CN=cert1 -days 2 -out /tmp/c1.pem >/dev/null 2>&1 &&
   {
     set -o pipefail
-    openssl x509 -in /tmp/c1.pem -noout -pubkey | openssl pkey -pubin -outform DER | sha256sum | cut -d" " -f1 >$SDIR/p/cert1.new/req.pub
+    openssl x509 -in /tmp/c1.pem -noout -pubkey | openssl pkey -pubin -outform DER | sha256sum |
+      cut -d" " -f1 >$SDIR/p/cert1.new/req.pub
     r=$?
     set +o pipefail
     [ $r = 0 ] && [ -s $SDIR/p/cert1.new/req.pub ]

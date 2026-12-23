@@ -16,14 +16,16 @@ state_save() {
 # what was not there goes (the deepest first), what was there is as before
 state_restore() {
   local d
-  find $STATE_DIRS 2>/dev/null | sort | comm -13 $STATE/list - | sort -r | while IFS= read -r d; do rm -rf -- "$d" 2>/dev/null; done
+  find $STATE_DIRS 2>/dev/null | sort | comm -13 $STATE/list - | sort -r |
+    while IFS= read -r d; do rm -rf -- "$d" 2>/dev/null; done
   for d in $STATE_DIRS; do
     [ -e $STATE/root$d ] && cp -a --remove-destination $STATE/root$d/. $d/ 2>/dev/null
   done
   # files the container mounts cannot be replaced: their content
   for d in /etc/hosts /etc/hostname /etc/resolv.conf; do cat $STATE/root$d >$d 2>/dev/null; done
 }
-# t FILE: the file in its own subshell, its counts added; a subshell that ends before them (exit, unbound variable) is a failure
+# t FILE: the file in its own subshell, its counts added; a subshell that ends before them (exit, unbound variable) is a
+# failure
 run_file() {
   (
     . /src/tests/$1

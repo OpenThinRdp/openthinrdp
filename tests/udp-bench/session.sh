@@ -40,7 +40,8 @@ case "$1" in
     ;;
   status)
     P=$(cat "$PID" 2>/dev/null)
-    if kill -0 "$P" 2>/dev/null; then echo "$N: up, UDP sockets: $(ss -uanpH | grep -c "pid=$P,")"; else echo "$N: ended"; fi
+    if kill -0 "$P" 2>/dev/null; then echo "$N: up, UDP sockets: $(ss -uanpH |
+      grep -c "pid=$P,")"; else echo "$N: ended"; fi
     grep -aE 'tunnel ready|rdpudp_fail|broke down|BIO_read|ERRCONNECT' "$LOG" | tail -4
     ;;
   stop)

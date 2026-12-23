@@ -11,7 +11,8 @@
 # live-boot's own Verify_checksums, kept under another name. When live-boot has no such function in that file (another
 # version), say so on the console and leave live-boot's step alone: the system then starts from the stick, as without
 # this script, not with a call to a function that does not exist.
-eval "$(sed -n '/^Verify_checksums ()/,$p' "${OTR_LIVE_BOOT:-/usr/lib/live/boot}/0030-verify-checksums" 2>/dev/null | sed '1s/^Verify_checksums ()/Lb_verify_checksums ()/')"
+eval "$(sed -n '/^Verify_checksums ()/,$p' "${OTR_LIVE_BOOT:-/usr/lib/live/boot}/0030-verify-checksums" 2>/dev/null |
+  sed '1s/^Verify_checksums ()/Lb_verify_checksums ()/')"
 if ! type Lb_verify_checksums >/dev/null 2>&1; then
   echo "OpenThinRDP: Verify_checksums not found in live-boot, the system is not copied into memory" >&2
   return 0 2>/dev/null || exit 0

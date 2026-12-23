@@ -33,7 +33,8 @@ scenario() {
   truncate -s -4096 "$LATEST/$f"
   refused "package cut short" 'hash differs'
   cp "$S/good"/* "$LATEST/"
-  gssh 'sudo -n fallocate -l $(( $(df --output=avail -B1 / | tail -1) - 30000000 )) /var/tmp/full' || fail "the disk could not be filled"
+  gssh 'sudo -n fallocate -l $(( $(df --output=avail -B1 / | tail -1) - 30000000 )) /var/tmp/full' ||
+    fail "the disk could not be filled"
   refused "disk full" 'SKIPPED'
   gssh "sudo -n rm -f /var/tmp/full"
   # the package is the one of $V under the name of $NEXT

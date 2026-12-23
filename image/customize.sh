@@ -39,7 +39,8 @@ cp $B/image/plymouth/openthinrdp.plymouth "$T/usr/share/plymouth/themes/openthin
   sed -e "s/@TOP@/$(rgb "$(get BG_TOP)")/" -e "s/@BOTTOM@/$(rgb "$(get BG_BOTTOM)")/" $B/image/plymouth/openthinrdp.script
 ) >"$T/usr/share/plymouth/themes/openthinrdp/openthinrdp.script"
 site_copy $S/ca "*.crt" "$T/etc/openthinrdp/ca"
-for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] && cp $S/$f "$T/etc/openthinrdp/"; done
+for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] &&
+  cp $S/$f "$T/etc/openthinrdp/"; done
 
 # updates of a device install no recommended package either
 printf 'APT::Install-Recommends "false";\nAptitude::Recommends-Important "false";\n' >"$T/etc/apt/apt.conf.d/00recommends"

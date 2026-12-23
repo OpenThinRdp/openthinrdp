@@ -4,7 +4,8 @@
 R=/etc/freeradius/3.0
 pkill -x freeradius
 sleep 0.5
-grep -q '^thinuser' $R/mods-config/files/authorize || sed -i '1i thinuser Cleartext-Password := "Secret-Pw1"' $R/mods-config/files/authorize
+grep -q '^thinuser' $R/mods-config/files/authorize ||
+  sed -i '1i thinuser Cleartext-Password := "Secret-Pw1"' $R/mods-config/files/authorize
 install -m 640 -g freerad /lab/pki/server.key $R/certs/lab-server.key
 install -m 644 /lab/pki/server.crt $R/certs/lab-server.crt
 install -m 644 /lab/pki/ca.crt $R/certs/lab-ca.crt

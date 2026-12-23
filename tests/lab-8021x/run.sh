@@ -31,7 +31,8 @@ upto() {
     sleep 1
   done; return 1
 }
-dropped() { docker exec d1x-auth nft list chain inet lab in | sed -n 's/.*counter packets \([0-9]*\).*/\1/p' | head -1; }
+dropped() { docker exec d1x-auth nft list chain inet lab in | sed -n 's/.*counter packets \([0-9]*\).*/\1/p' |
+  head -1; }
 P=$LAB/pki
 # the window in which one failed attempt is counted (the supplicant waits between tries): the first failure is waited
 # for, then the window is watched, which is the point of the check

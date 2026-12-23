@@ -11,7 +11,8 @@ chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
 # The TPM for signing in with a PIN or a badge (signin-key.sh): FreeRDP of the kiosk uses the key of the person kept
 # there. A device installed before gets the group here; the session of the kiosk has it from its next start.
 if getent group tss >/dev/null && ! id -nG "$OTR_KIOSK_USER" 2>/dev/null | tr ' ' '\n' | grep -qx tss; then
-  usermod -aG tss "$OTR_KIOSK_USER" && ev "sign-in with a PIN or a badge: the $OTR_KIOSK_USER account may use the TPM (group tss), from the next start of its session"
+  usermod -aG tss "$OTR_KIOSK_USER" &&
+    ev "sign-in with a PIN or a badge: the $OTR_KIOSK_USER account may use the TPM (group tss), from the next start of its session"
 fi
 
 # A new device (installer, live system) is called "thinclient": it gets a name of its own from the MAC address of
@@ -61,7 +62,8 @@ fi
 # a disk (nearly) full is said at every start, in the events the manager shows: the updates wait for room
 # (lib/apt.sh)
 . "$OTR/lib/apt.sh"
-disk_room 0 || ev "the disk is nearly full: $(($(disk_free_kb /) / 1024)) MB free, $OTR_DISK_RESERVE_MB MB are kept free; the updates wait until there is room"
+disk_room 0 ||
+  ev "the disk is nearly full: $(($(disk_free_kb /) / 1024)) MB free, $OTR_DISK_RESERVE_MB MB are kept free; the updates wait until there is room"
 
 # network, DNS, time servers, updates, USB, SSH, keyboard
 "$OTR/apply.sh" boot
@@ -96,7 +98,8 @@ for f in /var/lib/apt/lists/*; do
 done
 [ $have_lists = 0 ] && { (
   sleep 60
-  apt_update now && ev "package lists fetched in the background" || ev "package lists could not be fetched in the background (no mirror?), tried again at the next update"
+  apt_update now && ev "package lists fetched in the background" ||
+    ev "package lists could not be fetched in the background (no mirror?), tried again at the next update"
 ) & }
 
 # --- once, on a PC installed from the ISO only (not on the live image). A Raspberry Pi has no GRUB: its image is

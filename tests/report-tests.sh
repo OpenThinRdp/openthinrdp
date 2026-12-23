@@ -1,6 +1,7 @@
 # Tests of report.sh against a management folder that is a directory (mountpoint and umount are fakes at the front of
-# PATH, the folder is a symlink where report.sh mounts it), and of the one-time move of a management folder found by an old version in the domain
-# into the settings (boot.sh). Sourced by run-tests.sh; it leaves the settings and the folders as it found them.
+# PATH, the folder is a symlink where report.sh mounts it), and of the one-time move of a management folder found by an
+# old version in the domain into the settings (boot.sh). Sourced by run-tests.sh; it leaves the settings and the folders
+# as it found them.
 RT=$(mktemp -d)
 mkdir -p "$RT/bin" "$RT/folder"
 printf '#!/bin/sh\nexit 0\n' >"$RT/bin/mountpoint"
@@ -52,7 +53,8 @@ rm -f $OTR_LIB/events-sent
 touch -d 2020-01-01 "$RST/$RH-events.log"
 rrun
 ok "report.sh: without the stamp of the last copy the log is copied once, and the stamp is written" '[ "$(stat -c %Y "$RST/$RH-events.log")" -gt "$(date -d 2021-01-01 +%s)" ] && [ -s $OTR_LIB/events-sent ]'
-# the folder is not looked for in the domain any more: no folder in the settings, only the credentials, nothing is mounted
+# the folder is not looked for in the domain any more: no folder in the settings, only the credentials, nothing is
+# mounted
 rm -f "$RT/mount.calls" $OTR_LIB/share-from-domain
 : >$OTR_LOG/report.log
 : >"$OTR_CONF"

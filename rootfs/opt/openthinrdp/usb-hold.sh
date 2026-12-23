@@ -15,7 +15,8 @@ H=/run/openthinrdp-usb-held
 release() {
   local p
   for p in $(sort -u "$H" 2>/dev/null); do
-    [[ $p =~ ^/sys/devices/[A-Za-z0-9:./_-]+-port[0-9]+$ ]] && [[ $p != *..* ]] && [ -f "$p/disable" ] && echo 0 >"$p/disable"
+    [[ $p =~ ^/sys/devices/[A-Za-z0-9:./_-]+-port[0-9]+$ ]] && [[ $p != *..* ]] && [ -f "$p/disable" ] &&
+      echo 0 >"$p/disable"
   done
   rm -f "$H"
 }

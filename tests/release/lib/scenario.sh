@@ -23,7 +23,8 @@ diag() {
     say "last screen: $S/last.png, it says:"
     vm_text | grep . | tail -25
   }
-  [ -n "$SSH_PORT" ] && vm_ssh 'sudo -n journalctl -b --no-pager | tail -60; sudo -n tail -15 /var/log/openthinrdp/events.log' 2>&1
+  [ -n "$SSH_PORT" ] &&
+    vm_ssh 'sudo -n journalctl -b --no-pager | tail -60; sudo -n tail -15 /var/log/openthinrdp/events.log' 2>&1
 }
 cleanup() {
   local rc=$? p

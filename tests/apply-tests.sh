@@ -1,8 +1,8 @@
 # Tests of apply.sh (the real one: run-tests.sh replaces it with a no-op for the other tests) and of the locks with a
-# time limit of the scripts that run one at a time. Sourced by run-tests.sh, last: apply.sh writes the system files of the
-# container (network, SSH, udev rules) and this file puts back what it can.
-# The commands that act on the system are fakes in a directory at the front of PATH: each logs its arguments, the
-# systemctl keeps a state (what is enabled and running), so a second run finds the system as the first left it.
+# time limit of the scripts that run one at a time. Sourced by run-tests.sh, last: apply.sh writes the system files of
+# the container (network, SSH, udev rules) and this file puts back what it can. The commands that act on the system are
+# fakes in a directory at the front of PATH: each logs its arguments, the systemctl keeps a state (what is enabled and
+# running), so a second run finds the system as the first left it.
 AO=/src/rootfs/opt/openthinrdp
 AS=$(mktemp -d)
 AB=$AS/bin
@@ -77,7 +77,8 @@ apply_run boot
 cp "$AL" "$AS/run3"
 ok "apply.sh boot: one setting changed (REPORT_INTERVAL) gives exactly one daemon-reload, the new interval, and nothing else is run" '[ "$(grep -c "^systemctl daemon-reload" "$AS/run3")" = 1 ] &&
   grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf && ! grep -vE "$AQ|^systemctl daemon-reload" "$AS/run3" | grep -q .'
-# USB_REDIRECT goes into a udev rule that root runs: only vendor:product ids get in, a value with a quote or another key is left out
+# USB_REDIRECT goes into a udev rule that root runs: only vendor:product ids get in, a value with a quote or another key
+# is left out
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nUSB_REDIRECT=abcd:0001 1234:00"x 5678:0002",RUN+="/tmp/x"\n' >"$OTR_CONF"
 : >"$OTR_EVENTS"
 apply_run boot

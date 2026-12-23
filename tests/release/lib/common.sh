@@ -34,7 +34,8 @@ check() {
 leftovers() {
   local s=${1:?} p f d
   p=$(cat "$s/vm.pid" 2>/dev/null) || p="" # no VM in this scenario
-  if [ -n "$p" ] && tr '\0' ' ' 2>/dev/null <"/proc/$p/cmdline" | grep -q '^qemu-system.* -name otr-release '; then kill -9 "$p" 2>/dev/null; fi
+  if [ -n "$p" ] && tr '\0' ' ' 2>/dev/null <"/proc/$p/cmdline" |
+    grep -q '^qemu-system.* -name otr-release '; then kill -9 "$p" 2>/dev/null; fi
   ! mountpoint -q "$s/mnt" || sudo -n umount "$s/mnt"
   while read -r f; do
     for p in $(pgrep -f -- "^qemu-nbd .*-c /dev/nbd[0-9]+ $f\$"); do

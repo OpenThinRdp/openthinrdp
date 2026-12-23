@@ -4,10 +4,12 @@
 scenario() {
   local img old
   img=$(ls "$ISOS"/openthinrdp-*-rpi-arm64.img.xz 2>/dev/null | sort -V | tail -1)
-  [ -n "$img" ] || notrun "no Raspberry Pi image next to the ISO ($ISOS/openthinrdp-<version>-rpi-arm64.img.xz): image/build-rpi.sh"
+  [ -n "$img" ] ||
+    notrun "no Raspberry Pi image next to the ISO ($ISOS/openthinrdp-<version>-rpi-arm64.img.xz): image/build-rpi.sh"
   old=${img##*/openthinrdp-}
   old=${old%-rpi-arm64.img.xz}
-  [ "$old" != "$V" ] && [ "$(printf '%s\n' "$old" 0.4.3 | sort -V | head -1)" = 0.4.3 ] || notrun "the Raspberry Pi image is $old: from 0.4.3 to below $V is needed"
+  [ "$old" != "$V" ] && [ "$(printf '%s\n' "$old" 0.4.3 | sort -V | head -1)" = 0.4.3 ] ||
+    notrun "the Raspberry Pi image is $old: from 0.4.3 to below $V is needed"
   xz -dc "$img" >"$S/rpi.img"
   disk_access "$S/rpi.img"
   "$ROOT/tests/rpi-qemu.sh" start "$S/rpi.img" "$S/rpi" 4 || fail "the image did not start"

@@ -37,7 +37,8 @@ release_step() {
   if [ ! -f "$d/complete" ]; then
     mkdir -p "$d"
     for f in LATEST.txt LATEST.txt.sig LATEST.txt.mldsa "openthinrdp-update-$1.tar.gz"; do
-      curl -sfL -o "$d/$f" "https://github.com/OpenThinRdp/openthinrdp/releases/download/v$1/$f" || notrun "release $1 could not be downloaded ($f)"
+      curl -sfL -o "$d/$f" "https://github.com/OpenThinRdp/openthinrdp/releases/download/v$1/$f" ||
+        notrun "release $1 could not be downloaded ($f)"
     done
     touch "$d/complete"
   fi
@@ -66,7 +67,8 @@ stand_in_key() {
     sudo -n rm -f /opt/openthinrdp/keys/openthinrdp-release-mldsa.pem /var/lib/openthinrdp/pq-required.github" <"$S/key.asc" 2>/dev/null || true
 }
 # update_failed: the event of an update that failed (the step before a newer release ends with one that is not)
-update_failed() { gssh "sudo -n grep -E 'software update .*FAILED' /var/log/openthinrdp/events.log" | grep -v 'as the step before' | tail -1 | grep .; }
+update_failed() { gssh "sudo -n grep -E 'software update .*FAILED' /var/log/openthinrdp/events.log" |
+  grep -v 'as the step before' | tail -1 | grep .; }
 version_is() { [ "$(gssh cat /opt/openthinrdp/VERSION)" = "$1" ]; }
 update_done() { version_is "$V" && ! gssh systemctl is-active -q openthinrdp-update; }
 # wait_update: until the device runs the version under test. A device before 0.5.0 asks on its screen before a major

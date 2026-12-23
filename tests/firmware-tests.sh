@@ -172,7 +172,8 @@ printf 'pci:v0000EEEEd00000001sv*\n' >$FWT/vmsys/devices/pci0000:00/0000:00:03.0
 : >$OTR_EVENTS
 FW_SYS=$FWT/vmsys fw install $FWT/fwsq
 ok "install: a virtual machine (drivers found, none using firmware) keeps FW_KEEP only" '[ -f /usr/lib/firmware/keep/k.bin ] && [ ! -e /usr/lib/firmware/aaa/a.bin ] &&
-  [ ! -e /usr/lib/firmware/ddd/d.bin ] && dpkg -s firmware-keepme >/dev/null 2>&1 && ! dpkg -s firmware-aaa >/dev/null 2>&1 && ! dpkg -s firmware-sof-signed >/dev/null 2>&1 &&
+  [ ! -e /usr/lib/firmware/ddd/d.bin ] && dpkg -s firmware-keepme >/dev/null 2>&1 &&
+    ! dpkg -s firmware-aaa >/dev/null 2>&1 && ! dpkg -s firmware-sof-signed >/dev/null 2>&1 &&
   grep -q "firmware: installed for this hardware: firmware-keepme; left out: " $OTR_EVENTS && ! grep -q "could not be told" $OTR_EVENTS'
 # no device seen (no /sys): nothing can be told, so everything is copied
 dpkg -i $FWT/repo/*.deb >/dev/null 2>&1
@@ -244,7 +245,8 @@ dpkg-deb -b -Zgzip "$d" "$FWT/otr-newtools_1_all.deb" >/dev/null
 apt_index $FWT/repo
 apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
 pre=0
-apt-get install -y -q otr-oldtools >$FWT/oldtools.log 2>&1 && dpkg -s otr-oldtools otr-cppx >/dev/null 2>&1 && pre=1 # the packages to be replaced and dropped ARE there first
+apt-get install -y -q otr-oldtools >$FWT/oldtools.log 2>&1 && dpkg -s otr-oldtools otr-cppx >/dev/null 2>&1 &&
+  pre=1 # the packages to be replaced and dropped ARE there first
 r=$(
   . $OTR/lib/apt.sh
   o=$(apt_orphans)

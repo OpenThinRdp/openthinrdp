@@ -47,8 +47,9 @@
 #                                        4 wait, the seconds on stdout; 5 blocked; 6 the TPM failed; 7 not on this device
 . /opt/openthinrdp/lib/common.sh
 # root's alone, all it writes: the fingerprint key, the fingerprints, the users, the sealed passwords, the counts. Only
-# what FreeRDP of the kiosk reads is made readable on purpose (the folders, key.tss for its group, cert.pem: of use only in this
-# TPM, with the secret): the kiosk account is in the group tss, and with the fingerprint key it could try every PIN.
+# what FreeRDP of the kiosk reads is made readable on purpose (the folders, key.tss for its group, cert.pem: of use only
+# in this TPM, with the secret): the kiosk account is in the group tss, and with the fingerprint key it could try every
+# PIN.
 umask 077
 SD=$OTR_ETC/signin
 FAILS=$OTR_LIB/signin-fails
@@ -96,7 +97,8 @@ lockout_set() { tpm2_getcap properties-variable 2>/dev/null | grep -q 'lockoutAu
 fp_make() {
   local b
   b=$(bank) || return 1
-  tpm2_startauthsession -Q -S "$W/t.ctx" && tpm2_policypcr -Q -S "$W/t.ctx" -l "$b:7" -L "$W/pol" && tpm2_flushcontext "$W/t.ctx" || return 1
+  tpm2_startauthsession -Q -S "$W/t.ctx" && tpm2_policypcr -Q -S "$W/t.ctx" -l "$b:7" -L "$W/pol" &&
+    tpm2_flushcontext "$W/t.ctx" || return 1
   tpm2_create -Q -C "$W/prim.ctx" -G hmac -L "$W/pol" -a 'fixedtpm|fixedparent|sensitivedataorigin|sign' \
     -u "$SD/fp.pub.new" -r "$SD/fp.priv.new" 2>>"$W/err" || return 1
   echo "$b" >"$SD/fp.bank.new"
@@ -309,7 +311,8 @@ case "${1-}" in
     [ -n "$a" ] && [ "$a" = "$(cat "$SD/p/$id.new/req.pub")" ] || {
       echo "the certificate is not the one of the request" >&2; exit 2
     }
-    # readable by the kiosk (FreeRDP reads both): the key as the TPM wraps it is of use only in this TPM, with the secret
+    # readable by the kiosk (FreeRDP reads both): the key as the TPM wraps it is of use only in this TPM, with the
+    # secret
     install -m 644 "$W/cert.pem" "$SD/p/$id.new/cert.pem"
     rm -f "$SD/p/$id.new/req.pub"
     person_done "$id"
@@ -347,7 +350,8 @@ case "${1-}" in
     fi
     # the limits of the TPM above the ones of this script: 32 wrong in a row, one more every 2 hours, the lockout itself
     # again after a day. Then the password: the TPM's counter can no longer be cleared without it
-    tpm2_dictionarylockout -Q -s -n 32 -t 7200 -l 86400 2>"$W/err" && tpm2_changeauth -Q -c l "file:$W/la" 2>>"$W/err" ||
+    tpm2_dictionarylockout -Q -s -n 32 -t 7200 -l 86400 2>"$W/err" &&
+      tpm2_changeauth -Q -c l "file:$W/la" 2>>"$W/err" ||
       {
         cat "$W/err" >&2; exit 6
       }
@@ -382,9 +386,9 @@ case "${1-}" in
       want=$(cfg DEFAULT_USER)
       [ -n "$want" ] || exit 7
     fi
-    # the count is read here and written at the end of a wrong try, the TPM answering in between: under a lock, or tries in
-    # parallel would each count one more from the same number and the limits of 5 and 20 (the only ones: the fingerprint
-    # needs no authorization of the TPM) would never be reached
+    # the count is read here and written at the end of a wrong try, the TPM answering in between: under a lock, or tries
+    # in parallel would each count one more from the same number and the limits of 5 and 20 (the only ones: the
+    # fingerprint needs no authorization of the TPM) would never be reached
     exec 9>/run/openthinrdp-signin.lock
     flock -w "${OTR_LOCK_WAIT:-30}" 9 || exit 6
     fails_read
@@ -432,7 +436,8 @@ case "${1-}" in
       tpm2_load -Q -C "$W/prim.ctx" -u "$SD/p/$pid/pw.pub" -r "$SD/p/$pid/pw.priv" -c "$W/pw.ctx" 2>"$W/err" &&
         tpm2_unseal -Q -c "$W/pw.ctx" -p "file:$W/auth" -o "$W/pw" 2>>"$W/err" ||
         {
-          ev "sign-in with a PIN or a badge: the TPM did not open the password of $pid ($(head -c 200 "$W/err" | tr '\n' ' '))"; exit 6
+          ev "sign-in with a PIN or a badge: the TPM did not open the password of $pid ($(head -c 200 "$W/err" |
+            tr '\n' ' '))"; exit 6
         }
       rm -f "$FAILS"
       printf 'password %s %s\n' "$pid" "$user"

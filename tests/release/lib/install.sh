@@ -7,7 +7,8 @@
 unattended_install() {
   local fw=$1 disk=$2 vars=$3 slow=1; shift 3
   [ "$fw" = secureboot ] && slow=6
-  vm_start --fw "$fw" --vars "$vars" --disk "$disk" "--$([ "${MEDIA:-stick}" = stick ] && echo stick || echo cdrom)" "$ISO" --no-reboot "$@"
+  vm_start --fw "$fw" --vars "$vars" --disk "$disk" "--$([ "${MEDIA:-stick}" = stick ] && echo stick ||
+    echo cdrom)" "$ISO" --no-reboot "$@"
   need $((90 * slow)) "the boot menu of the ISO" screen_has 'Unattended'
   vm_key u
   need $((900 * slow)) "the installer finished and restarted" vm_stopped

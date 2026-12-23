@@ -7,7 +7,8 @@ fw_split_check() {
   local t s r=0
   t=$(mktemp -d) || return 1
   for s in "$2" "$3"; do
-    if ! unsquashfs -l "$s" >"$t/raw" 2>"$t/err" || ! sed -n 's|^squashfs-root/||p' "$t/raw" | LC_ALL=C sort >"$t/list" || [ ! -s "$t/list" ]; then
+    if ! unsquashfs -l "$s" >"$t/raw" 2>"$t/err" || ! sed -n 's|^squashfs-root/||p' "$t/raw" |
+      LC_ALL=C sort >"$t/list" || [ ! -s "$t/list" ]; then
       echo "ERROR: $s cannot be listed: $(head -3 "$t/err")"
       rm -rf "$t"; return 1
     fi

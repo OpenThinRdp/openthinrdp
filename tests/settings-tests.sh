@@ -34,7 +34,8 @@ ok "PIN hash of the first format already on the device: kept as it is, no error,
 : >$OTR_SITE
 rm -f $OTR_PIN $OTR_PIN_SITE
 ok "malformed PIN hash refused" '! check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:short:$(printf 1234 | sha256sum | cut -c1-64)"'
-# the limits of the Wi-Fi are bytes: a name of 32, a passphrase of 8-63 (the image runs in UTF-8, where ${#x} counts characters)
+# the limits of the Wi-Fi are bytes: a name of 32, a passphrase of 8-63 (the image runs in UTF-8, where ${#x} counts
+# characters)
 E17=$(printf '\xc3\xa9%.0s' $(seq 1 17))
 E16=$(printf '\xc3\xa9%.0s' $(seq 1 16))
 E32=$(printf '\xc3\xa9%.0s' $(seq 1 32))
@@ -112,10 +113,12 @@ ok "language check: a wrong name, or en, refused" '[ "$(otr_lang_check $OTR/lang
 ok "language check: larger than 2 MB, not UTF-8, a line too long" '{ echo "$N"; head -c 2100000 /dev/zero | tr "\0" "#"; } > $LC/xx.txt; [ "$(otr_lang_check $LC/xx.txt xx)" = "larger than 2 MB" ] &&
   printf "LANG_NAME = \xff\xfe\n" > $LC/xx.txt && [ "$(otr_lang_check $LC/xx.txt xx)" = "not UTF-8 text" ] && lcb "line 2 is longer than 4096 bytes" "SIGNIN = $(head -c 5000 /dev/zero | tr "\0" a)"'
 ok "language check: a line that is not key = text, a | with no text before it, a control character refused; \$( ) and backticks are text, nothing runs" 'lcb "line 2 is not key = text" "touch /tmp/otr-pwnc" &&
-  lcb "line 3 goes on a text (|) with no text before it" "" "  | x" && lcb "line 2: a control character" "SIGNIN = a$(printf "\033")[31mb" &&
+  lcb "line 3 goes on a text (|) with no text before it" "" "  | x" &&
+    lcb "line 2: a control character" "SIGNIN = a$(printf "\033")[31mb" &&
   [ -z "$(lc "SIGNIN = \$(touch /tmp/otr-pwnc) \`id\` \$HOME \"q\"")" ] && [ ! -e /tmp/otr-pwnc ]'
 ok "language check: markup other than <b> <small> <code> stays English (a note); a placeholder <...> as English has it is translated" '[ "$(lc "SIGNIN = <img src=x onerror=y>")" = "$NOTE: SIGNIN" ] &&
-  [ "$(lc "SIGNIN = x <a")" = "$NOTE: SIGNIN" ] && [ -z "$(lc "SIGNIN = <b>a</b> <small>b</small> <code>c</code> \"q\" 50%%")" ] &&
+  [ "$(lc "SIGNIN = x <a")" = "$NOTE: SIGNIN" ] &&
+    [ -z "$(lc "SIGNIN = <b>a</b> <small>b</small> <code>c</code> \"q\" 50%%")" ] &&
   P=$(grep -m1 -oE "^[A-Za-z][A-Za-z0-9_]* = [^<%{]*<[a-z][^>]*>[^<%{]*$" $OTR/lang/en.txt | cut -d" " -f1) && [ -z "$(lc "$P = x <y>")" ] && [ "$(lc "$P = x <y> <z>")" = "$NOTE: $P" ]'
 ok "language check: the name of the language missing refused" '( N="# no name"; lcb "the line LANG_NAME = ... with the name of the language is missing" "SIGNIN = x" )'
 K=$(grep -m1 -oE '^[A-Z][A-Z0-9_]* = [^%]*%s' $OTR/lang/en.txt | cut -d' ' -f1)
@@ -134,7 +137,8 @@ ok "without a domain the message names the remote computer, with a domain the br
 krb_host() { python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1"; }
 ok "host_port: the port of name:port, 3389 without one" '[ "$(host_port pc.example.test:3390)" = "pc.example.test 3390" ] && [ "$(host_port 192.0.2.10)" = "192.0.2.10 3389" ]'
 ok "host_port: an IPv6 address bare (no port), in brackets, in brackets with a port; the default port given, or none" '[ "$(host_port fd00::1)" = "fd00::1 3389" ] &&
-  [ "$(host_port [fd00::1])" = "fd00::1 3389" ] && [ "$(host_port [fd00::1]:3390)" = "fd00::1 3390" ] && [ "$(host_port gw.example.test 443)" = "gw.example.test 443" ] &&
+  [ "$(host_port [fd00::1])" = "fd00::1 3389" ] && [ "$(host_port [fd00::1]:3390)" = "fd00::1 3390" ] &&
+    [ "$(host_port gw.example.test 443)" = "gw.example.test 443" ] &&
   [ "$(host_port fd00::1 "")" = "fd00::1 " ] && [ "$(krb_host fd00::1)" = fd00::1 ] && [ "$(krb_host [fd00::1]:3390)" = "[fd00::1]:3390" ]'
 # /etc/hosts of a container is a bind mount: written in place and put back in place (no sed -i, no mv)
 cp /etc/hosts /tmp/hosts.save
@@ -145,10 +149,12 @@ cat /tmp/hosts.save >/etc/hosts
 rm -f /tmp/hosts.save
 # the screen: native or WIDTHxHEIGHT, a scale of 100-200 in steps of 25, anything else auto
 ok "screen: native (also nativa, empty), 1920x1080 and \"1920 x 1080\" accepted and normalized, garbage refused" 'printf "DISPLAY_RESOLUTION=Nativa\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_RESOLUTION=native" &&
-  printf "DISPLAY_RESOLUTION=1920 x 1080\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_RESOLUTION=1920x1080" && ! check x "DISPLAY_RESOLUTION=big" &&
+  printf "DISPLAY_RESOLUTION=1920 x 1080\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 |
+    grep -qx "DISPLAY_RESOLUTION=1920x1080" && ! check x "DISPLAY_RESOLUTION=big" &&
   ! check x "DISPLAY_RESOLUTION=0x0"'
 ok "screen: scale 150 and 150% kept, 300 and garbage become auto" 'printf "DISPLAY_SCALE=150%%\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=150" &&
-  printf "DISPLAY_SCALE=300\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=auto" && printf "DISPLAY_SCALE=x\n" > "$T" &&
+  printf "DISPLAY_SCALE=300\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=auto" &&
+    printf "DISPLAY_SCALE=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=auto"'
 # the hardware test: a report with its counts, and nothing in it that identifies the device or the network
 ST=$($OTR/selftest.sh 2>/dev/null)

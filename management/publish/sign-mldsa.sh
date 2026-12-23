@@ -1,5 +1,6 @@
 #!/bin/bash
-# The post-quantum signature of a file: <file>.mldsa, next to its OpenPGP signature (docs/management.md#post-quantum-signatures).
+# The post-quantum signature of a file: <file>.mldsa, next to its OpenPGP signature
+# (docs/management.md#post-quantum-signatures).
 #   sign-mldsa.sh <private key PEM> <file> [<public key PEM it must match>]
 # Two lines: "OTR-MLDSA65 1", then the ML-DSA-65 signature (pure, empty context, 3309 bytes) of the exact bytes of
 # <file> in base64 on one line; the devices check it with otr/signed.py. The signature is checked again
@@ -45,4 +46,5 @@ openssl pkeyutl -verify -pubin -inkey "$T/pub.pem" -rawin -in "$F" -sigfile "$T/
   echo
 } >"$F.mldsa.new"
 mv -f "$F.mldsa.new" "$F.mldsa"
-echo "signed (ML-DSA-65, key $(openssl pkey -pubin -in "$T/pub.pem" -outform DER | sha256sum | cut -c1-64 | tr 'a-f' 'A-F')): $F.mldsa"
+echo "signed (ML-DSA-65, key $(openssl pkey -pubin -in "$T/pub.pem" -outform DER | sha256sum | cut -c1-64 |
+  tr 'a-f' 'A-F')): $F.mldsa"

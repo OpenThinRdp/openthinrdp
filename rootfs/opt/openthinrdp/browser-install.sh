@@ -76,7 +76,8 @@ if [ -n "$src" ]; then
     echo "$b: failed" >"$ST"
     ev "browser: the key of $b could not be fetched"; exit 1
   }
-  # the key only when it holds the maker's pinned main keys and nothing else (lib/browsers.sh): apt trusts every key of the file
+  # the key only when it holds the maker's pinned main keys and nothing else (lib/browsers.sh): apt trusts every key of
+  # the file
   bro_key_ok "$b" "$K/otr-$b.$ext.new" || {
     rm -f "$K/otr-$b.$ext.new"
     echo "$b: failed" >"$ST"
@@ -87,11 +88,14 @@ if [ -n "$src" ]; then
     ev "browser: the key of $b could not be put in place"; exit 1
   }
   echo "deb [arch=$a signed-by=$K/otr-$b.$ext] $src" >"$L/$(list "$b").list"
-  # Chrome and Edge rewrite their list from a daily job unless told not to (the files are theirs: no other browser reads them)
+  # Chrome and Edge rewrite their list from a daily job unless told not to (the files are theirs: no other browser reads
+  # them)
   if [ "$b" = chrome ] || [ "$b" = edge ]; then
-    printf 'repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n' >"/etc/default/$([ "$b" = chrome ] && echo google-chrome || echo microsoft-edge)"
+    printf 'repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n' >"/etc/default/$([ "$b" = chrome ] &&
+      echo google-chrome || echo microsoft-edge)"
   fi
-  printf 'Unattended-Upgrade::Origins-Pattern {\n        "site=%s";\n};\n' "$(echo "$src" | sed -E 's#^https://([^/]+).*#\1#')" >"$U"
+  printf 'Unattended-Upgrade::Origins-Pattern {\n        "site=%s";\n};\n' "$(echo "$src" |
+    sed -E 's#^https://([^/]+).*#\1#')" >"$U"
 else rm -f "$U"; fi
 # the lists fetched now when the maker's repository was just added (it has none yet), otherwise when they are old; the
 # browser measured before it is installed, as every install of the device (lib/apt.sh)

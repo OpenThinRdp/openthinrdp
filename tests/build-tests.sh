@@ -29,7 +29,8 @@ ok "ISO check: an empty list fails it" '! fwc && grep -q "cannot be listed" $BD/
 # the signature of a release, with keys of the test
 (
   export GNUPGHOME=$BD/gpg
-  gpg -q --batch --passphrase '' --quick-gen-key rel@example.invalid ed25519 sign never && gpg -q --armor --export rel@example.invalid >$BD/keys/openthinrdp-release.asc
+  gpg -q --batch --passphrase '' --quick-gen-key rel@example.invalid ed25519 sign never &&
+    gpg -q --armor --export rel@example.invalid >$BD/keys/openthinrdp-release.asc
 ) 2>/dev/null
 openssl genpkey -algorithm ML-DSA-65 -out $BD/pq.key 2>/dev/null
 openssl pkey -in $BD/pq.key -pubout -out $BD/keys/openthinrdp-release-mldsa.pem 2>/dev/null

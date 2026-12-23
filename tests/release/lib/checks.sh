@@ -19,9 +19,11 @@ journal_clean() {
   [ -z "$out" ] || {
     echo "$out" | head -30
     echo "--- who said it:"
-    gssh sudo -n journalctl -b -p err --no-pager -o verbose -q | grep -E "^ +(MESSAGE|_CMDLINE|_SYSTEMD_CGROUP)=" | head -18
+    gssh sudo -n journalctl -b -p err --no-pager -o verbose -q | grep -E "^ +(MESSAGE|_CMDLINE|_SYSTEMD_CGROUP)=" |
+      head -18
     echo "--- what came before:"
-    gssh sudo -n journalctl -b --no-pager -q | grep -m1 -B8 -F -- "$(echo "$out" | head -1 | sed 's/^.* [^ ]*\[[0-9]*\]: //')"
+    gssh sudo -n journalctl -b --no-pager -q |
+      grep -m1 -B8 -F -- "$(echo "$out" | head -1 | sed 's/^.* [^ ]*\[[0-9]*\]: //')"
     fail "errors in the journal not in journal-allowed.txt: $(echo "$out" | head -1 | cut -c1-160)"
   }
   say "ok: no unexpected error in the journal"

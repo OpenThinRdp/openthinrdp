@@ -51,12 +51,12 @@ case "$1" in
     # VNC authentication uses 8 characters at most
     PW=$(tr -dc 'A-HJ-NP-Za-km-z2-9' </dev/urandom | head -c 8)
     TK=$(tr -dc 'A-Za-z0-9_-' </dev/urandom | head -c 24)
-    # a fresh folder owned by root: nothing in it can be a link planted by the kiosk account; every file is created new by root
-    # (set -C: never over an existing entry), then given to the kiosk account without following a link
+    # a fresh folder owned by root: nothing in it can be a link planted by the kiosk account; every file is created new
+    # by root (set -C: never over an existing entry), then given to the kiosk account without following a link
     rm -rf "$RD"
     install -d -m 755 -o root -g root "$RD"
-    # the password goes into a file of the kiosk account (mode 600, in the folder above), read by x11vnc as -passwdfile: never
-    # on a command line, where "ps" would show it (x11vnc -storepasswd takes it as an argument)
+    # the password goes into a file of the kiosk account (mode 600, in the folder above), read by x11vnc as -passwdfile:
+    # never on a command line, where "ps" would show it (x11vnc -storepasswd takes it as an argument)
     (
       umask 077
       set -C
@@ -102,8 +102,9 @@ case "$1" in
       kill $(jobs -p) 2>/dev/null; exit 0
     } # cleanup: ExecStopPost
     trap stop_all TERM INT EXIT
-    # the notice and the blue frame around the screens (otr/kiosk/screens/ask.py), again after the X session restarts (sign out of the
-    # kiosk, a crash) for as long as the remote screen is on: the frame must never be missing while someone watches
+    # the notice and the blue frame around the screens (otr/kiosk/screens/ask.py), again after the X session restarts
+    # (sign out of the kiosk, a crash) for as long as the remote screen is on: the frame must never be missing while
+    # someone watches
     (while [ -f "$ON" ]; do
       runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 "$OTR/run" kiosk.screens.ask toast \
         --text="$(text REMOTE_SCREEN_ON)" --t-hide="$(text REMOTE_HIDE)" --while-file="$ON" >/dev/null 2>&1

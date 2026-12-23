@@ -15,7 +15,8 @@ apt-get install -y -qq --no-install-recommends ca-certificates curl build-essent
 apt-get build-dep -y -qq x11-xserver-utils >/dev/null
 mkdir -p /b && cd /b
 for u in "${MIRROR:-https://deb.debian.org/debian}" https://snapshot.debian.org/archive/debian/20250823T024047Z; do
-  curl -fsSL --retry 3 -o $SRC "$u/pool/main/x/x11-xserver-utils/$SRC" && echo "$SUM  $SRC" | sha256sum -c --quiet - && break
+  curl -fsSL --retry 3 -o $SRC "$u/pool/main/x/x11-xserver-utils/$SRC" && echo "$SUM  $SRC" |
+    sha256sum -c --quiet - && break
   rm -f $SRC
 done
 [ -f $SRC ] || {

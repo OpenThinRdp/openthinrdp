@@ -41,12 +41,14 @@ dpkg-query --admindir=$R/var/lib/dpkg -W -f '${Package}\t${Version}\n' >/out/ope
 # would leave no room for updates. Their files go into a squashfs of their own, live/firmware.squashfs: live-boot stacks
 # every .squashfs of live/, so the live system has them all, while the installer copies filesystem.squashfs only, and
 # then takes from firmware.squashfs what the hardware of that device uses (firmware.sh install). Only the files of the
-# firmware-* packages: /usr/lib/firmware also holds the microcode and wireless-regdb's regulatory.db, which stay.
-# Paths are made /usr/lib/... (dpkg may list /lib/..., a link in trixie: a real lib/ in the firmware layer would hide it).
+# firmware-* packages: /usr/lib/firmware also holds the microcode and wireless-regdb's regulatory.db, which stay. Paths
+# are made /usr/lib/... (dpkg may list /lib/..., a link in trixie: a real lib/ in the firmware layer would hide it).
 echo "=== squashfs $(date)"
 FWL=$W/firmware.files
-dpkg-query --admindir=$R/var/lib/dpkg -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' | awk '$1 == "installed" {print $2}' |
-  xargs -r dpkg-query --admindir=$R/var/lib/dpkg -L | sed -n 's|^/\(usr/\)\{0,1\}lib/firmware/|usr/lib/firmware/|p' | LC_ALL=C sort -u |
+dpkg-query --admindir=$R/var/lib/dpkg -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' |
+  awk '$1 == "installed" {print $2}' |
+  xargs -r dpkg-query --admindir=$R/var/lib/dpkg -L | sed -n 's|^/\(usr/\)\{0,1\}lib/firmware/|usr/lib/firmware/|p' |
+  LC_ALL=C sort -u |
   while IFS= read -r f; do if [ -L "$R/$f" ] || [ -f "$R/$f" ]; then printf '%s\n' "$f"; fi; done >$FWL
 [ -s $FWL ] || {
   echo "ERROR: no firmware files found in the image"; exit 1

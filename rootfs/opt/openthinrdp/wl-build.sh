@@ -40,7 +40,8 @@ wl_build() {
   }
   if [ -z "$why" ]; then
     wl=$(ls "$t"/wl.ko*)
-    install -D -m 644 "$wl" "/usr/lib/modules/$k/extra/${wl##*/}" && depmod -a "$k" || why="the module could not be put in place"
+    install -D -m 644 "$wl" "/usr/lib/modules/$k/extra/${wl##*/}" && depmod -a "$k" ||
+      why="the module could not be put in place"
   fi
   rm -rf "$t"
   [ -z "$why" ] || {

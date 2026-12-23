@@ -50,7 +50,8 @@ ok "the status says where they come from" 'grep -qx "BRANDING=logo=image splash=
 release_keys
 echo 0.1.0 >$OTR/VERSION
 U=$OTR_LIB/update
-# the unit of the install: a stand-in for systemd-run (no systemd in the container), refusing while /tmp/sdrun.fail is there
+# the unit of the install: a stand-in for systemd-run (no systemd in the container), refusing while /tmp/sdrun.fail is
+# there
 printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\nls /var/lib/openthinrdp/update/attempts-* >/dev/null 2>&1 && echo counted >> /tmp/sdrun.att\n[ ! -f /tmp/sdrun.fail ]\n' >/usr/local/bin/systemd-run
 chmod 755 /usr/local/bin/systemd-run
 release 0.2.0 x@example.invalid /tmp/otr-release
@@ -425,7 +426,8 @@ mkman 106 off config/common.conf config/thin1.conf
 mt
 ok "manifest: a valid one saying CONFIG_SIGNED=off turns signing off" '[ ! -f $MT/lib/signed.required ] && [ "$(cc common)" = free ]'
 rm -rf $MT
-# the manifest with its post-quantum signature (config\MANIFEST.conf.mldsa), checked once the device has the post-quantum site key
+# the manifest with its post-quantum signature (config\MANIFEST.conf.mldsa), checked once the device has the
+# post-quantum site key
 mtnew
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'
 put config/thin1.conf 'TITLE=host1\n'

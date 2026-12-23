@@ -192,7 +192,8 @@ ok "remote-screen.sh: prints a TOKEN of 24 characters of [A-Za-z0-9_-] written t
 # source check: the "run" mode is the unit of systemd, it cannot be run in the container. The bridge's errors are not
 # thrown away: they are the unit's (the journal, which stays after the remote screen ended)
 ok "remote-screen.sh: what the bridge says stays in the journal of the unit, not in a file the end deletes" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null &\$" $OTR/remote-screen.sh && ! grep -q "openthinrdp-remote-screen.log" $OTR/remote-screen.sh'
-# the remote screen starts as root: the folder it writes into must be root's, so the kiosk account cannot plant a link in it
+# the remote screen starts as root: the folder it writes into must be root's, so the kiosk account cannot plant a link
+# in it
 RS=$(mktemp -d)
 mkdir -p $RS/bin
 for c in pgrep x11vnc systemd-run systemctl; do printf '#!/bin/bash\nexit 0\n' >$RS/bin/$c; done
@@ -281,8 +282,9 @@ r2=$?
 rm -f $P
 ok "common.sh updating: while a program holds the lock of the progress file, not for a file left by a power cut" '[ $r1 != 0 ] && [ $r2 = 0 ] || { echo "r1=$r1 r2=$r2"; false; }'
 
-# rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the waiting is
-# tested against a serial.log written here): the marker found ends it with 0, no marker in the time given is 1, a missing log too
+# rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the
+# waiting is tested against a serial.log written here): the marker found ends it with 0, no marker in the time given is
+# 1, a missing log too
 RQ=$(mktemp -d)
 printf 'kernel messages\nDebian GNU/Linux 13 openthinrdp ttyAMA0\n\nopenthinrdp login: ' >$RQ/serial.log
 ok "rpi-qemu.sh wait-boot: a login prompt on the serial log is a boot" 'POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 10 | grep -q "^booted after"'

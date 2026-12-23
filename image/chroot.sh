@@ -34,7 +34,8 @@ apt-get install -y --no-install-recommends -t trixie-backports firmware-ti-conne
 # whose card runs with it builds it again for each new kernel Debian's security updates bring (wl-build.sh new).
 K=$(ls /usr/lib/modules | sort -V | tail -1)
 bash $OTR/wl-build.sh "$K" # (before the scripts are made executable, below)
-# its table takes the network cards of class "other" (bc02sc80) of any vendor; wifi-broadcom.sh loads it only for a Broadcom one
+# its table takes the network cards of class "other" (bc02sc80) of any vendor; wifi-broadcom.sh loads it only for a
+# Broadcom one
 modinfo -k "$K" -F alias wl | grep -q '^pci:.*bc02sc80' || {
   echo "the Broadcom wl module has no PCI aliases"; exit 1
 }
@@ -44,13 +45,14 @@ id kiosk >/dev/null 2>&1 || useradd -m -s /bin/bash kiosk
 usermod -aG plugdev,video,audio,dialout,input kiosk
 # the TPM (group tss of tpm-udev): signing in with a PIN or a badge, FreeRDP uses the key kept there (signin-key.sh)
 getent group tss >/dev/null && usermod -aG tss kiosk
-# locked, NOT empty: the session of the kiosk (openthinrdp-session.service) needs no password, while an empty one would let anybody
-# log in as kiosk on a console
+# locked, NOT empty: the session of the kiosk (openthinrdp-session.service) needs no password, while an empty one would
+# let anybody log in as kiosk on a console
 passwd -l kiosk >/dev/null
 id otradmin >/dev/null 2>&1 || useradd -m -s /bin/bash otradmin
 usermod -aG sudo otradmin
 # the hash goes in through stdin, not in the arguments of a command (they show in the process list)
-if [ -n "$ADMIN_PASSWORD_HASH" ]; then printf 'otradmin:%s\n' "$ADMIN_PASSWORD_HASH" | chpasswd -e; else usermod -p '!' otradmin; fi
+if [ -n "$ADMIN_PASSWORD_HASH" ]; then printf 'otradmin:%s\n' "$ADMIN_PASSWORD_HASH" |
+  chpasswd -e; else usermod -p '!' otradmin; fi
 passwd -l root >/dev/null
 cp -a /etc/skel/. /home/kiosk/
 chown -R kiosk:kiosk /home/kiosk
@@ -85,9 +87,10 @@ $OTR/browser-policy.sh
 plymouth-set-default-theme openthinrdp
 update-initramfs -u
 # the copy of a live stick into memory (image/live-toram.sh) is in the initramfs, else every start reads the stick
-[ ! -d /usr/lib/live/boot ] || for i in /boot/initrd.img-*; do lsinitramfs "$i" | grep -q "usr/lib/live/boot/9991-openthinrdp-toram.sh$" || {
-  echo "the toram script is not in $i" >&2; exit 1
-}; done
+[ ! -d /usr/lib/live/boot ] || for i in /boot/initrd.img-*; do lsinitramfs "$i" |
+  grep -q "usr/lib/live/boot/9991-openthinrdp-toram.sh$" || {
+    echo "the toram script is not in $i" >&2; exit 1
+  }; done
 
 # the build settings (with the admin password hash) are not needed on the device
 rm -f /etc/openthinrdp/build.env

@@ -24,7 +24,8 @@ fi
 if [ -s "$OTR_LOG/last-session.log.new" ]; then
   mv -f "$OTR_LOG/last-session.log.new" "$OTR_LOG/last-session.log"
 else rm -f "$OTR_LOG/last-session.log.new"; fi
-# a session still open at power off: the whole diagnostics, written here (diag/) and sent to the management folder by the next
-# report; it has to fit in the stop time of the unit
-[ -n "$fp" ] && { "$OTR/diag-bundle.sh" power-off >/dev/null 2>&1 || ev "diagnostics at power off: the bundle was not finished"; }
+# a session still open at power off: the whole diagnostics, written here (diag/) and sent to the management folder by
+# the next report; it has to fit in the stop time of the unit
+[ -n "$fp" ] && { "$OTR/diag-bundle.sh" power-off >/dev/null 2>&1 ||
+  ev "diagnostics at power off: the bundle was not finished"; }
 exit 0

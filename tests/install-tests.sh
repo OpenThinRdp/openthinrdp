@@ -38,7 +38,8 @@ fi_env() {
 }
 firun() { PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir FI_IRCONF=$IT/ir.conf FI_CPUINFO=$IT/cpuinfo FI_NO_INITRAMFS=1 $OTR/install-finish.sh "" "" >/dev/null 2>&1; }
 dpkg -i $IT/repo/live-boot_1_all.deb $IT/repo/live-config_1_all.deb $IT/repo/live-config-systemd_1_all.deb $IT/repo/intel-microcode_1_all.deb $IT/repo/amd64-microcode_1_all.deb >/dev/null 2>&1
-for p in live-boot live-config live-config-systemd intel-microcode amd64-microcode; do dpkg -s $p >/dev/null 2>&1 || echo "ERROR: $p was not installed before install-finish.sh" >&2; done # the removals below start from them
+for p in live-boot live-config live-config-systemd intel-microcode amd64-microcode; do dpkg -s $p >/dev/null 2>&1 ||
+  echo "ERROR: $p was not installed before install-finish.sh" >&2; done # the removals below start from them
 fi_env
 mkdir -p $OTR_LIB
 : >$OTR_LIB/.dualboot
@@ -48,7 +49,8 @@ ok "install-finish: the live packages gone all at once, the microcode of the oth
 ok "install-finish: the initramfs setting back, said" 'grep -qx "update_initramfs=yes" $IT/ir.conf && grep -qx "MODULES=dep" $IT/ir.conf &&
   grep -q "installation: finished in" $OTR_EVENTS'
 ok "install-finish: the boot menu set at the installation (the first start silent too); alongside Windows the menu with Windows, one update-grub" 'grep -qx "GRUB_TIMEOUT=5" $IT/grub &&
-  grep -qx "GRUB_TIMEOUT_STYLE=menu" $IT/grub && grep -qx "GRUB_DISTRIBUTOR=OpenThinRDP" $IT/grub && grep -qx "GRUB_DISABLE_OS_PROBER=false" $IT/grub &&
+  grep -qx "GRUB_TIMEOUT_STYLE=menu" $IT/grub && grep -qx "GRUB_DISTRIBUTOR=OpenThinRDP" $IT/grub &&
+    grep -qx "GRUB_DISABLE_OS_PROBER=false" $IT/grub &&
   grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=.quiet splash " $IT/grub && [ -f $OTR_LIB/.grub-silent ] && [ -f $OTR_LIB/.grub-dualboot ] && [ $(wc -l < $IT/update-grub.ran) = 1 ]'
 # a package of the system needs a live one: nothing removed (apt would take it along), said
 dpkg -i $IT/repo/live-config_1_all.deb $IT/repo/otr-needs-live-config_1_all.deb >/dev/null 2>&1
@@ -58,7 +60,8 @@ firun
 ok "install-finish: never what apt would take along (a package needing a live one), said; AMD CPU: the Intel microcode goes" 'dpkg -s live-config >/dev/null 2>&1 &&
   dpkg -s otr-needs-live-config >/dev/null 2>&1 && grep -q "not removed, apt would take otr-needs-live-config" $OTR_EVENTS && ! dpkg -s intel-microcode >/dev/null 2>&1'
 ok "install-finish: without Windows the boot menu hidden, no time to wait; boot.sh then has nothing left to do" 'grep -qx "GRUB_TIMEOUT=0" $IT/grub && grep -qx "GRUB_TIMEOUT_STYLE=hidden" $IT/grub &&
-  ! grep -q "^GRUB_DISABLE_OS_PROBER=false" $IT/grub && [ ! -f $OTR_LIB/.grub-dualboot ] && ( . $OTR/lib/common.sh; PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir grub_setup ) &&
+  ! grep -q "^GRUB_DISABLE_OS_PROBER=false" $IT/grub && [ ! -f $OTR_LIB/.grub-dualboot ] &&
+    ( . $OTR/lib/common.sh; PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir grub_setup ) &&
   [ $(wc -l < $IT/update-grub.ran) = 1 ]'
 # a live package whose removal records the initramfs setting of that moment; update-initramfs records its calls
 dpkg --purge otr-needs-live-config live-config >/dev/null 2>&1
@@ -103,12 +106,15 @@ ssapply() {
 ssrc
 star site.conf smb.cred update-key.asc authorized_keys ca
 ok "site on the stick: the files of the site in their places, the folder password for root only, the SSH keys readable by otradmin (sshd reads them as the user), said" 'ssapply &&
-  E=$IT/sroot/etc/openthinrdp && grep -qx "MGMT_SHARE=\\\\\\\\fs\\\\thin" $E/site.conf && [ "$(stat -c %a $E/smb.cred)" = 600 ] && [ "$(stat -c %a $E/authorized_keys)" = 644 ] &&
-  [ "$(stat -c %a $E/site.conf)" = 644 ] && [ -f $E/update-key.asc ] && [ "$(cat $E/ca/Site-CA.crt)" = cert ] && [ ! -e $E/OPENTHINRDP-SITE ] &&
+  E=$IT/sroot/etc/openthinrdp && grep -qx "MGMT_SHARE=\\\\\\\\fs\\\\thin" $E/site.conf &&
+    [ "$(stat -c %a $E/smb.cred)" = 600 ] && [ "$(stat -c %a $E/authorized_keys)" = 644 ] &&
+  [ "$(stat -c %a $E/site.conf)" = 644 ] && [ -f $E/update-key.asc ] && [ "$(cat $E/ca/Site-CA.crt)" = cert ] &&
+    [ ! -e $E/OPENTHINRDP-SITE ] &&
   grep -q "site: the settings of the site taken from the stick (5 files)" $OTR_EVENTS'
 # a stick that answers differently the second time: the list is checked on one read, the files are taken from the same one
 ok "site on the stick: read once; a source that changes after its list was checked gives the files of what was checked" '( ssrc; star site.conf; EV=$IT/evil; rm -rf $EV; mkdir -p $EV; echo 1 > $EV/OPENTHINRDP-SITE; echo "SECRET=1" > $IT/secret; ln -s $IT/secret $EV/site.conf
-  ( cd $EV && tar --format=ustar --owner=root --group=root -cf $IT/evil.tar OPENTHINRDP-SITE site.conf ) && truncate -s 16M $IT/evil.tar; mkdir -p $IT/tbin
+  ( cd $EV && tar --format=ustar --owner=root --group=root -cf $IT/evil.tar OPENTHINRDP-SITE site.conf ) &&
+    truncate -s 16M $IT/evil.tar; mkdir -p $IT/tbin
   printf "#!/bin/bash\n/usr/bin/tar \"\$@\"; r=\$?\n[ \"\$1\" = -tvf ] && [ \"\$2\" != $IT/evil.tar ] && [ ! -e $IT/swapped ] && { touch $IT/swapped; cp $IT/evil.tar $IT/site.tar.next; mv -f $IT/site.tar.next $IT/site.tar; }\nexit \$r\n" > $IT/tbin/tar; chmod +x $IT/tbin/tar; rm -f $IT/swapped
   : > $OTR_EVENTS; rm -rf $IT/sroot; mkdir -p $IT/sroot/etc/openthinrdp; PATH=$IT/tbin:$PATH IMP_ROOT=$IT/sroot $OTR/site-stick.sh apply $IT/site.tar; E=$IT/sroot/etc/openthinrdp
   [ -e $IT/swapped ] && grep -qx "MGMT_SHARE=\\\\\\\\fs\\\\thin" $E/site.conf && ! grep -q SECRET $E/site.conf; r=$?; rm -rf $IT/tbin $IT/swapped $EV; ssrc; star site.conf smb.cred update-key.asc authorized_keys ca; exit $r )'
@@ -132,11 +138,13 @@ printf '\xef' | dd of=$IT/disk.img bs=1 seek=$((446 + 16 + 4)) conv=notrunc 2>/d
 ok "site on the stick: the type of each partition read from the MBR (3 = da, 2 = ef, 1 = none)" '( . $OTR/lib/common.sh; eval "$(grep "^part_type()" $OTR/site-stick.sh)"; [ "$(part_type $IT/disk.img 3)" = da ] &&
   [ "$(part_type $IT/disk.img 2)" = ef ] && [ "$(part_type $IT/disk.img 1)" = 00 ] )'
 ok "site on the stick: the live system before the secrets, the boot and the session; taken again only when the stick changed; the installation before the live settings" 'U=/src/rootfs/etc/systemd/system/openthinrdp-site-stick.service; grep -q "^Before=openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-session.service" $U &&
-  grep -qx "ConditionPathIsDirectory=/run/live/medium" $U && grep -q "openthinrdp-site-stick.service" $OTR/lib/units.sh &&
+  grep -qx "ConditionPathIsDirectory=/run/live/medium" $U &&
+    grep -q "openthinrdp-site-stick.service" $OTR/lib/units.sh &&
   a=$(grep -n "site-stick.sh\" import" $OTR/install-finish.sh | cut -d: -f1) &&
   b=$(grep -n "persist.sh\" import" $OTR/install-finish.sh | cut -d: -f1) && [ "$a" -lt "$b" ]'
 # the live system's start: the partition of the site hashed, taken again only when it changed. The copy of the script has only
-# the lines that find the stick replaced (the live medium, its device, the partition: a file); the rule under test is its own
+# the lines that find the stick replaced (the live medium, its device, the partition: a file); the rule under test is
+# its own
 SSC=$IT/site-stick-copy.sh
 sed -e 's#^\[ -d /run/live/medium \] && ! otr_installed || exit 0#:#' -e 's#^src=\$(findmnt.*#src=/dev/x1#' -e 's#^case "\$src" in /dev/sd.*#:#' -e "s#^p=\$(site_part \"\$(disk_of \"\$src\")\") || exit 0#p=$IT/site.tar#" $OTR/site-stick.sh >$SSC
 ssboot() {

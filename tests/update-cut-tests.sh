@@ -326,7 +326,8 @@ mv $MU/SECURITY_SINCE /tmp/uc.ss
 ok "make-update: no build without SECURITY_SINCE, with a value that is not a version, or newer than the build" 'mu_refused "SECURITY_SINCE is missing" && echo next > $MU/SECURITY_SINCE && mu_refused "not a version" && echo 9.2.0 > $MU/SECURITY_SINCE && mu_refused "newer than the version"'
 mv /tmp/uc.ss $MU/SECURITY_SINCE
 cp $OTR/keys/openthinrdp-release.asc /tmp/mu2/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
-[ -f /tmp/mu2/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem ] || echo x >/tmp/mu2/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
+[ -f /tmp/mu2/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem ] ||
+  echo x >/tmp/mu2/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
 rm -rf /tmp/mu2/out
 O=$($MU/make-update.sh -v 9.1.3 -k p@example.invalid 2>&1)
 r=$?

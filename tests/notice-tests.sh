@@ -1,6 +1,6 @@
 # Tests of: the step through 0.4.4 for a very old device (install.sh of the package, otr/updates/bridge.py), the signed security
-# notice (otr/updates/notice.py, the band of the sign-in screen), security fixes crossing a major update, and the line for a live
-# stick that cannot update. It uses the throw-away keys and release() of lib-release.sh.
+# notice (otr/updates/notice.py, the band of the sign-in screen), security fixes crossing a major update, and the line
+# for a live stick that cannot update. It uses the throw-away keys and release() of lib-release.sh.
 release_keys
 NU=$OTR_LIB/update
 NV=$(cat $OTR/VERSION 2>/dev/null)
@@ -15,7 +15,8 @@ rm -f /run/openthinrdp-notice /run/openthinrdp-live-old
 [ -e /usr/local/bin/systemd-run ] && cp -p /usr/local/bin/systemd-run $NT/sdrun.keep
 printf '#!/bin/bash\nexit 0\n' >/usr/local/bin/systemd-run
 chmod 755 /usr/local/bin/systemd-run
-# the check of GitHub, as the update tests make it (github_check) but with this file's own variable $NU: $U is used by later tests for other things
+# the check of GitHub, as the update tests make it (github_check) but with this file's own variable $NU: $U is used by
+# later tests for other things
 notice_github_check() {
   rm -f $NU/github-checked
   $OTR/auto-update.sh check-github
@@ -51,8 +52,8 @@ bridge() { (
 mkrel 0.4.4 p@example.invalid $GH/v0.4.4
 echo 0.3.15 >$OTR/VERSION
 touch $NU/attempts-0.5.0 $NU/github-checked
-# the old updater (0.4.1 and 0.3.6 alike): writes attempts-<release> BEFORE it runs the install, and on success writes the
-# release as the version installed; on a failure it writes nothing but the status
+# the old updater (0.4.1 and 0.3.6 alike): writes attempts-<release> BEFORE it runs the install, and on success writes
+# the release as the version installed; on a failure it writes nothing but the status
 rm -f $OTR_LIB/update-version
 echo 1 >$NU/attempts-0.5.0
 R=$(bridge)
@@ -199,7 +200,8 @@ notice_now
 ok "notice: no file on GitHub at one check: the notice stays" '[ -e $OTR_LIB/notice.txt ]'
 notice_now
 ok "notice: taken off GitHub (no file there), the device drops it" '[ ! -e /run/openthinrdp-notice ] && [ ! -e $OTR_LIB/notice.txt ]'
-# the band of the sign-in screen: unmanaged has the button, managed only says so; closed once, closed until the next start
+# the band of the sign-in screen: unmanaged has the button, managed only says so; closed once, closed until the next
+# start
 mknotice -i sec-3 -f 0.5.1 -t "Third notice."
 notice_now
 rm -f /tmp/nb.ev $OTR_KRUN/openthinrdp-update-now $OTR_KRUN/notice-closed
@@ -224,7 +226,8 @@ wait $NP 2>/dev/null
 export OTR_GITHUB=file:///tmp/gh
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_LIB/pq-required.github $OTR_LIB/notice.txt /run/openthinrdp-notice
 
-# --- a major release: installs by itself without a management folder, with security fixes or not; with one, it waits for the manager
+# --- a major release: installs by itself without a management folder, with security fixes or not; with one, it waits
+# for the manager
 echo 0.1.0 >$OTR/VERSION
 rm -rf /tmp/otr-release
 nclean

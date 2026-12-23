@@ -49,8 +49,8 @@ if [ -f "$OUT/SHA256SUMS.unchecked" ]; then
   echo "Built earlier, not checked yet: $OUT"
 else
   # first what signing in with a PIN or a badge needs, the provider of the TPM (inside-tpm2-openssl.sh) and Kerberos
-  # (inside-krb5.sh), each in a clean container of its own: their build dependencies do not mix with the ones of FreeRDP,
-  # which come from trixie-backports. Their packages land in the same folder
+  # (inside-krb5.sh), each in a clean container of its own: their build dependencies do not mix with the ones of
+  # FreeRDP, which come from trixie-backports. Their packages land in the same folder
   "$ENGINE" run --rm "${PLAT[@]}" -v "$HERE/inside-tpm2-openssl.sh":/inside-tpm2-openssl.sh:ro \
     -v "$HERE/tpm2-openssl-endorsement-parent.patch":/tpm2-openssl-endorsement-parent.patch:ro -v "$OUT":/out "$IMG" bash /inside-tpm2-openssl.sh
   "$ENGINE" run --rm "${PLAT[@]}" ${JOBS:+-e JOBS="$JOBS"} -v "$HERE/inside-krb5.sh":/inside-krb5.sh:ro -v "$OUT":/out "$IMG" bash /inside-krb5.sh

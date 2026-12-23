@@ -9,7 +9,8 @@ echo STICK >$UB/label
 printf '#!/bin/bash\nexit 0\n' >$UB/udevadm
 printf '#!/bin/bash\necho "$*" > %s/mount\n' $UB >$UB/systemd-mount
 chmod +x $UB/*
-cp -a $OTR_CONF $UB/conf.keep 2>/dev/null || : >$UB/conf.keep # the settings file as it was, put back after the USB checks
+cp -a $OTR_CONF $UB/conf.keep 2>/dev/null ||
+  : >$UB/conf.keep # the settings file as it was, put back after the USB checks
 um() {
   echo $1 >$UB/type
   rm -f $UB/mount
@@ -29,7 +30,8 @@ ok "USB storage: a label of dots ('..', '...', '.x') or an empty one never becom
 cp -a $UB/conf.keep $OTR_CONF
 rm -rf $UB /media/STICK /media/A.B-1 /media/USB-sdz1
 unset -f um
-# the browser outside app mode: no local files, no internal pages, no file dialogs (the real script: the installed one is a no-op here)
+# the browser outside app mode: no local files, no internal pages, no file dialogs (the real script: the installed one
+# is a no-op here)
 rm -f /etc/chromium/policies/managed/openthinrdp.json /etc/firefox/policies/policies.json # not the files of an earlier install
 bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
 BPRC=$?
@@ -38,8 +40,8 @@ ok "browser outside app mode: file://, view-source and the internal pages blocke
   grep -qF "\"URLAllowlist\": [\"chrome://print\"" $C && grep -qF "\"AllowFileSelectionDialogs\": false" $C && grep -qF "\"Block\": [\"file:///*\"]" $F && grep -qF "\"BlockAboutConfig\": true" $F &&
   grep -qF "\"BlockAboutProfiles\": true" $F && [ $BPRC = 0 ]'
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
-# --- the kiosk account. Its scripts run as root through otrd, which sets SUDO_UID (the kiosk cannot): asK calls
-# them as otrd does; root's own callers have no SUDO_UID. ksave FILE [--print] [--heal]: the save otrd makes for the kiosk
+# --- the kiosk account. Its scripts run as root through otrd, which sets SUDO_UID (the kiosk cannot): asK calls them as
+# otrd does; root's own callers have no SUDO_UID. ksave FILE [--print] [--heal]: the save otrd makes for the kiosk
 KU=$(id -u kiosk)
 KG=$(id -g kiosk)
 asK() { SUDO_UID=$KU SUDO_GID=$KG SUDO_USER=kiosk "$@"; }
@@ -80,10 +82,11 @@ ok "kiosk: with a PIN set, a save without it or with a wrong one is refused, wit
 ok "kiosk: the same save from root (central-apply.sh, the first boot) needs no PIN" 'printf "TITLE=b\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null && [ "$(cfg TITLE)" = b ]'
 ok "kiosk: five wrong PINs lock the PIN for a minute, the right one included" 'for i in 1 2 3 4 5; do ksave $(kf "TITLE=x\nSETTINGS_PIN=0000\n") >/dev/null; done; ksave $(kf "TITLE=c\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" &&
   [ "$(cfg TITLE)" = b ] && rm -f $OTR_LIB/pin-fails && ksave $(kf "TITLE=c\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = c ]'
-# The saved password of the management folder stays with the saved server. The kiosk may name any server in MGMT_SHARE (the
-# settings screen is its own), and report.sh would mount the new one with the saved account: a save from the kiosk that names
-# another server without a password typed now is refused, with a PIN set (the right one typed) and without. One of root
-# (central-apply.sh moves the folder, the devices follow with their saved account) is not asked, nor a folder of the same server.
+# The saved password of the management folder stays with the saved server. The kiosk may name any server in MGMT_SHARE
+# (the settings screen is its own), and report.sh would mount the new one with the saved account: a save from the kiosk
+# that names another server without a password typed now is refused, with a PIN set (the right one typed) and without.
+# One of root (central-apply.sh moves the folder, the devices follow with their saved account) is not asked, nor a
+# folder of the same server.
 MPS=/tmp/mgmt-pinstate
 rm -rf $MPS
 mkdir $MPS
@@ -148,8 +151,9 @@ ok "PIN: each new round of five wrong ones waits twice as long (second round two
   ksave $(kf "TITLE=r\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = r ] && echo "5 $((n - 3500)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234; [ $? = 2 ] &&
   echo "5 $((n - 3601)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234 && [ ! -e $OTR_LIB/pin-fails ]'
 rm -f $OTR_LIB/pin-fails
-# wrong PINs in parallel (sudo calls of the kiosk at the same time): each is counted, the count is not read by all from the
-# same number; a lock held by one that is still counting is waited for, not skipped (2 = locked when it is not given in time)
+# wrong PINs in parallel (sudo calls of the kiosk at the same time): each is counted, the count is not read by all from
+# the same number; a lock held by one that is still counting is waited for, not skipped (2 = locked when it is not given
+# in time)
 rm -f $OTR_LIB/pin-fails
 for i in 1 2 3 4; do (otr_pin_check 000$i >/dev/null) & done
 wait
@@ -162,9 +166,9 @@ PLR=$?
 wait
 ok "PIN: while another try holds the lock and does not let go in time, the answer is locked (2) and the count is untouched" '[ $PLR = 2 ] && [ ! -e $OTR_LIB/pin-fails ]'
 rm -f $OTR_LIB/pin-fails
-# The PIN hash is a secret of root: the kiosk account reads the settings files, so it is in none of them. What is typed is
-# checked by settings-pin.sh (sudo), with the lockout; the plain SHA-256 of the oldest settings is no longer taken on a
-# save, and one already there is made the salted form by root when the right PIN is typed.
+# The PIN hash is a secret of root: the kiosk account reads the settings files, so it is in none of them. What is typed
+# is checked by settings-pin.sh (sudo), with the lockout; the plain SHA-256 of the oldest settings is no longer taken on
+# a save, and one already there is made the salted form by root when the right PIN is typed.
 rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
 : >$OTR_CONF
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" >$OTR_SITE
@@ -182,7 +186,8 @@ kiosk_sees_a_pin() { runuser -u kiosk -- python3 -c 'import sys; sys.path.insert
 ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" 'runuser -u kiosk -- true && [ -s $OTR_PIN_SITE ] && { runuser -u kiosk -- cat $OTR_PIN_SITE >/dev/null 2>&1; [ $? = 1 ]; } && grep -q . $OTR_PIN_SITE &&
   [ -z "$(runuser -u kiosk -- grep -rs SETTINGS_PIN_SHA256 /etc/openthinrdp /var/lib/openthinrdp)" ] &&
   kiosk_sees_a_pin'
-# a new save: the salted form only; stored in the file of root, no line in the settings file; dropped when it is the site's again
+# a new save: the salted form only; stored in the file of root, no line in the settings file; dropped when it is the
+# site's again
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" >"$T"
 $OTR/save-config.sh "$T" >/tmp/pin.plain
 r1=$?
@@ -197,7 +202,8 @@ r3=$?
 e3=$([ -e $OTR_PIN ] && echo yes)
 ok "save-config.sh: the PIN of the site given again drops the one of the device; given empty it clears the PIN for this device" '[ $r3 = 0 ] && [ -z "$e3" ] && [ "$(pinsh 1234)" = ok ] && printf "SETTINGS_PIN_SHA256=\n" > "$T" &&
   $OTR/save-config.sh "$T" >/dev/null && [ -e $OTR_PIN ] && [ ! -s $OTR_PIN ] && [ "$(pinsh anything)" = ok ] && ! otr_pin_isset && ! ksave $(kf "TITLE=q\nSETTINGS_PIN=x\n") | grep -q "PIN"'
-# a hash in the file of the device from before this version (and an empty line, which cleared the PIN of the site) is moved too
+# a hash in the file of the device from before this version (and an empty line, which cleared the PIN of the site) is
+# moved too
 printf 'SETTINGS_PIN_SHA256=%s\nTITLE=legacy\n' "$PINH" >$OTR_CONF
 rm -f $OTR_PIN
 otr_pin_migrate
@@ -216,7 +222,8 @@ ok "a check for the kiosk: valid or not and nothing else (no value, no hash of a
 rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
 : >$OTR_SITE
 : >$OTR_CONF
-# a device with central settings: the kiosk changes nothing the folder sets, and none of the keys that decide who runs it
+# a device with central settings: the kiosk changes nothing the folder sets, and none of the keys that decide who runs
+# it
 printf 'BROKER=central.example.test\n' >$OTR_LIB/central-common.conf
 printf 'BROKER=central.example.test\n' >$OTR_CONF
 ok "kiosk with central settings: a key of the folder not changed, said" 'ksave $(kf "BROKER=other.example.test\n") | grep -q "Set by the management folder, not changed on the device: BROKER" &&
@@ -405,9 +412,11 @@ ca_list3=$(ls $CAD 2>/dev/null)
 rm -rf $CAB $CAD $CAD.new
 ok "certificate authorities: a copy that fails leaves the trust store as it was (and no folder behind); once it works the new set is in; no files at all is an empty set" '[ "$ca_first" = A ] && [ $ca_rc = 1 ] && [ "$ca_list" = zz-test-a.crt ] && [ -z "$ca_new" ] &&
   [ "$ca_list2" = "zz-test-a.crt zz-test-b.crt " ] && [ -z "$ca_list3" ]'
-# the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3)
+# the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3,
+# libfreerdp-client3-3, libwinpr3-3)
 ok "security updates: the blacklist covers freerdp, libfreerdp, libwinpr and winpr, matched from the start of the name" '( for p in freerdp libfreerdp libwinpr winpr; do grep -q "^ *\"^$p\";" /src/rootfs/etc/apt/apt.conf.d/52openthinrdp-security || exit 1; done )'
-# --- the checks that guard the system, each with the stand-ins of the commands it calls: the check fails the run when its guard is taken out
+# --- the checks that guard the system, each with the stand-ins of the commands it calls: the check fails the run when
+# its guard is taken out
 G=/tmp/guards
 rm -rf $G
 mkdir -p $G/bin

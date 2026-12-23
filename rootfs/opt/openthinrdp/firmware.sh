@@ -53,7 +53,8 @@ nouveau                       firmware-nvidia-gsp'
 FW_SAID=/run/openthinrdp-firmware-said
 
 # the firmware packages installed (the b43 "installers" are no firmware: they download it, and no image has them)
-fw_installed() { dpkg-query -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' 2>/dev/null | awk '$1 == "installed" && $2 !~ /-installer$/ {print $2}'; }
+fw_installed() { dpkg-query -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' 2>/dev/null |
+  awk '$1 == "installed" && $2 !~ /-installer$/ {print $2}'; }
 fw_is_installed() { [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
 
 # fw_map_update [force]: "file<TAB>package" (a tab: some file names hold spaces) for every file of the firmware
@@ -75,7 +76,8 @@ fw_map_update() {
     done
     [ -f "$FW_MAP" ] && sed 's/^/o\t/' "$FW_MAP"
   } |
-    awk -F '\t' -v OFS='\t' '$1 == "n" {print $2, $3; seen[$2] = 1; next} !($2 in seen) {print $2, $3}' | LC_ALL=C sort -u >"$t" &&
+    awk -F '\t' -v OFS='\t' '$1 == "n" {print $2, $3; seen[$2] = 1; next} !($2 in seen) {print $2, $3}' |
+    LC_ALL=C sort -u >"$t" &&
     chmod 644 "$t" && mv -f "$t" "$FW_MAP" || {
       rm -f "$t"; return 1
     }
@@ -164,7 +166,8 @@ fw_byhand_update() {
                while (match(s, /firmware-[a-z0-9.+-]+:[a-z0-9]+/)) { p = substr(s, RSTART, RLENGTH); sub(/:.*/, "", p)
                  print (a == "Purge" || a == "Remove" ? "- " : "+ ") p; s = substr(s, RSTART + RLENGTH) } } }'
   } |
-    awk '$1 == "k" {k[$2] = 1; next} $1 == "-" {k[$2] = 1} $1 == "+" {delete k[$2]} END {for (p in k) print p}' | sort >"$t" &&
+    awk '$1 == "k" {k[$2] = 1; next} $1 == "-" {k[$2] = 1} $1 == "+" {delete k[$2]} END {for (p in k) print p}' |
+    sort >"$t" &&
     mv -f "$t" "$FW_BYHAND" || {
       rm -f "$t"; return 1
     }
@@ -189,14 +192,16 @@ fw_missing() {
     fw_is_installed "$p" && continue
     if grep -qxF "$p" "$FW_BYHAND" 2>/dev/null; then hand="$hand $p"; else miss="$miss $p"; fi
   done
-  [ -n "$hand" ] && fw_say hand "used by this hardware but removed by hand, not installed again:$hand (apt-get install$hand)"
+  [ -n "$hand" ] &&
+    fw_say hand "used by this hardware but removed by hand, not installed again:$hand (apt-get install$hand)"
   [ -n "$miss" ] || return 0
   apt_update || {
     fw_say mirror "missing:$miss, waiting for the Debian mirror"; return 1
   }
   # names the mirror does not have (a package renamed since the map was made) are left out, not the whole install
   local have=""
-  for p in $miss; do [ -n "$(apt-cache policy "$p" 2>/dev/null | sed -n 's/^ *Candidate: *//p' | grep -v '(none)')" ] && have="$have $p"; done
+  for p in $miss; do [ -n "$(apt-cache policy "$p" 2>/dev/null | sed -n 's/^ *Candidate: *//p' |
+    grep -v '(none)')" ] && have="$have $p"; done
   local gone=""
   for p in $miss; do [[ " $have " == *" $p "* ]] || gone="$gone $p"; done
   [ -n "$gone" ] && fw_say unknown "not in the Debian mirror:$gone"
@@ -243,7 +248,8 @@ fw_install() {
   fi
   # dpkg's file names of the packages kept, as they are in the squashfs (/usr/lib/firmware, the image made them so)
   dpkg-query -L $KEEP 2>/dev/null | sed -n 's|^/\(usr/\)\{0,1\}lib/firmware/|usr/lib/firmware/|p' | LC_ALL=C sort -u |
-    while IFS= read -r f; do if [ -L "$src/$f" ] || [ -f "$src/$f" ]; then printf '%s\n' "$f"; fi; done >"$OTR_LIB/firmware.copy"
+    while IFS= read -r f; do if [ -L "$src/$f" ] ||
+      [ -f "$src/$f" ]; then printf '%s\n' "$f"; fi; done >"$OTR_LIB/firmware.copy"
   tar -C "$src" -cf - --verbatim-files-from -T "$OTR_LIB/firmware.copy" | tar -C / -xf - ||
     {
       rm -f "$OTR_LIB/firmware.copy"

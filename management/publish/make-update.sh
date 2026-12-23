@@ -73,7 +73,8 @@ fi
 is_project_key() {
   local pfp
   pfp=$(gpg --batch --with-colons --show-keys "$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')
-  [ -n "$pfp" ] && gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | awk -F: '/^fpr/{print $10}' | grep -qx "$pfp"
+  [ -n "$pfp" ] && gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | awk -F: '/^fpr/{print $10}' |
+    grep -qx "$pfp"
 }
 # a release of the project (signed with the project key) always carries its post-quantum signature: a manager or a
 # device that saw one refuses a newer release without it
@@ -192,7 +193,8 @@ for x in "${FRDPA[@]}" "${X11T[@]}"; do
 done
 if [ -n "$SITE" ]; then
   mkdir -p "$STAGE/site"
-  for f in site.conf logo.png splash.png update-key.asc update-key-mldsa.pem authorized_keys; do [ -f "$SITE/$f" ] && cp "$SITE/$f" "$STAGE/site/"; done
+  for f in site.conf logo.png splash.png update-key.asc update-key-mldsa.pem authorized_keys; do [ -f "$SITE/$f" ] &&
+    cp "$SITE/$f" "$STAGE/site/"; done
   if ls "$SITE"/ca/*.crt >/dev/null 2>&1; then
     mkdir -p "$STAGE/site/ca"
     cp "$SITE"/ca/*.crt "$STAGE/site/ca/"
@@ -318,7 +320,8 @@ KEEP=$(find "$DEST/config" -type f -iname '*.conf' 2>/dev/null | while IFS= read
   sed '1s/^\xEF\xBB\xBF//' "$c"
   echo
 done |
-  tr -d '\r' | sed -nE 's/^[[:space:]]*UPDATE_TO[[:space:]]*=[[:space:]]*([0-9A-Za-z._-]+)[[:space:]]*$/openthinrdp-update-\1.tar.gz/p' | sort -u || true)
+  tr -d '\r' |
+  sed -nE 's/^[[:space:]]*UPDATE_TO[[:space:]]*=[[:space:]]*([0-9A-Za-z._-]+)[[:space:]]*$/openthinrdp-update-\1.tar.gz/p' | sort -u || true)
 ls -t "$DEST"/updates/openthinrdp-update-*.tar.gz | tail -n +4 | while read -r p; do
   grep -qxF "${p##*/}" <<<"$KEEP" || rm -f "$p"
 done

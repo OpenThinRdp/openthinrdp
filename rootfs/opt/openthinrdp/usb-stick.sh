@@ -96,10 +96,11 @@ case "$1" in
     # straight to the stick (oflag=direct): the bytes the manager has sent are the ones written, its progress true.
     # dd's own count is read: a standard input that stops early gives less than BYTES and no table is written
     DS=$(mktemp)
-    head -c "$N" | LC_ALL=C dd of="$DEV" bs=4M iflag=fullblock seek=512 oflag=seek_bytes,direct conv=notrunc 2>"$DS" || {
-      rm -f "$DS"
-      echo "ERROR=writing $DEV failed"; exit 5
-    }
+    head -c "$N" |
+      LC_ALL=C dd of="$DEV" bs=4M iflag=fullblock seek=512 oflag=seek_bytes,direct conv=notrunc 2>"$DS" || {
+        rm -f "$DS"
+        echo "ERROR=writing $DEV failed"; exit 5
+      }
     GOT=$(awk '/ bytes/ {print $1; exit}' "$DS")
     rm -f "$DS"
     [ "$GOT" = "$N" ] || {

@@ -41,9 +41,9 @@ disk_of() {
   echo "/dev/${pk:-${1#/dev/}}"
 }
 
-# extract SRC DIR: the files of the site out of SRC (a partition or a tar) into DIR, only when every member is a
-# regular file (or the folder ca) with a name of the list. SRC is read once, into a file of root: the list that is checked
-# and the files that are taken come from the same bytes (a stick that answered otherwise the second time gives nothing)
+# extract SRC DIR: the files of the site out of SRC (a partition or a tar) into DIR, only when every member is a regular
+# file (or the folder ca) with a name of the list. SRC is read once, into a file of root: the list that is checked and
+# the files that are taken come from the same bytes (a stick that answered otherwise the second time gives nothing)
 extract() {
   local c r
   extract_copy "$1" "$2"
@@ -68,8 +68,8 @@ extract_copy() {
   tar -xf "$c" -C "$2" --no-same-owner --no-same-permissions 2>/dev/null
 }
 
-# apply_dir DIR: the files of the site onto the system (or IMP_ROOT). The folder password replaces the one there: the one
-# in the TPM goes, and the secrets (secrets.sh, next) put the new one there.
+# apply_dir DIR: the files of the site onto the system (or IMP_ROOT). The folder password replaces the one there: the
+# one in the TPM goes, and the secrets (secrets.sh, next) put the new one there.
 apply_dir() {
   local d=$1 f n=0 e=$R/etc/openthinrdp
   [ -f "$d/$MAGIC" ] || return 1
@@ -77,7 +77,8 @@ apply_dir() {
   for f in site.conf update-key.asc update-key-mldsa.pem; do
     [ -f "$d/$f" ] && install -m 644 "$d/$f" "$e/$f" && n=$((n + 1))
   done
-  # a PIN hash in the new site.conf is moved to its file of root at the next start (boot.sh); the one of the old site goes now
+  # a PIN hash in the new site.conf is moved to its file of root at the next start (boot.sh); the one of the old site
+  # goes now
   [ -f "$d/site.conf" ] && rm -f "$e/settings-pin-site"
   # the keys of the administrators are public, and sshd reads them as otradmin (AuthorizedKeysFile): 644 as in the image
   [ -f "$d/authorized_keys" ] && install -m 644 "$d/authorized_keys" "$e/authorized_keys" && n=$((n + 1))

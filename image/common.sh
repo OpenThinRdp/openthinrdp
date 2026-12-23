@@ -2,7 +2,8 @@
 # inside the containers with B (the source tree) and S (the site folder) set, and by their build scripts.
 
 # get KEY: a setting of the site, else its default
-get() { sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | grep -v '^$' | head -1; }
+get() { sed -n "s/^$1=//p" "$S/site.conf" "$B/rootfs/opt/openthinrdp/defaults.conf" 2>/dev/null | grep -v '^$' |
+  head -1; }
 
 # dpkg_slim LOCALE: the dpkg settings that keep the documentation, manuals and translations a thin client never shows
 # off its disk (licenses kept, and the languages en, it and those of LOCALE). In place before the packages are
@@ -67,7 +68,8 @@ freerdp_debs() {
     rm -rf "$fd.part"
     mkdir -p "$fd.part"
     if curl -fsSL -o "$fd.part/$tar" "$FREERDP_RELEASE_URL/$tar" &&
-      (cd "$fd.part" && sha256sum -c --quiet "$sums" && tar -xf "$tar" && rm "$tar" && sha256sum -c --quiet SHA256SUMS); then
+      (cd "$fd.part" && sha256sum -c --quiet "$sums" && tar -xf "$tar" && rm "$tar" &&
+        sha256sum -c --quiet SHA256SUMS); then
       rm -rf "$fd"
       mv "$fd.part" "$fd"
     else

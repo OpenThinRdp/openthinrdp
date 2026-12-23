@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs inside a debian:trixie container of its own (build-debs.sh), before FreeRDP: MIT Kerberos from Debian forky, built
-# into a folder of its own and packaged as openthinrdp-krb5. Debian's own Kerberos (1.21) stays the system's.
+# Runs inside a debian:trixie container of its own (build-debs.sh), before FreeRDP: MIT Kerberos from Debian forky,
+# built into a folder of its own and packaged as openthinrdp-krb5. Debian's own Kerberos (1.21) stays the system's.
 #
 # Why: signing in with a PIN (signin-key.sh) is a smart card sign-in, and the device asks the domain controller for its
 # ticket with the certificate (PKINIT). Domain controllers on Windows Server 2025 refuse a PKINIT request without the

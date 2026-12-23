@@ -58,7 +58,8 @@ SPE=$(OTR_STATS_ANON=errors $OTR/stats.sh --print)
 ok "anonymous data: what went wrong by kind and code, with version and model; nothing of the messages" 'has_all "$SP" otr_errors e_session_frozen=1 e_session_dropped=3 e_connect_failed=1 e_connect_timeout=1 "detail=session-dropped 145" "detail=session-dropped 147" "detail=session-dropped vm-restart" "detail=connect-failed 131" "version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" | grep -qx "otr_week problems=4" &&
   ! printf "%s\n" "$SP" | grep -q "update_failed" && ! printf "%s\n" "$SP" | grep -qi "mario\|srv-secret\|ERRCONNECT\|refused"'
 ok "anonymous data, errors only: the same error event, and no week event" 'printf "%s\n" "$SPE" | grep -qx "otr_errors e_session_dropped=3" && ! printf "%s\n" "$SPE" | grep -q "^otr_week" && [ "$(printf "%s\n" "$SP" | grep "^otr_errors")" = "$SPE" ]'
-# with what went wrong, how the device is connected and what kind of target it has: words of ours, never a name or an address
+# with what went wrong, how the device is connected and what kind of target it has: words of ours, never a name or an
+# address
 mkdir -p /tmp/netbin
 cp $OTR_CONF /tmp/conf.place.keep
 printf '%s\n' '#!/bin/sh' '[ "$*" = "-4 route show default" ] && { [ -z "$DEV" ] || echo "default via 192.0.2.1 dev $DEV"; exit 0; }' 'exec /sbin/ip "$@"' >/tmp/netbin/ip
@@ -69,7 +70,8 @@ place_of() {
     grep -vE '^(BROKER|LOAD_BALANCE_INFO)=' /tmp/conf.place.keep
     printf '%s' "$2"
   } >$OTR_CONF
-  DEV=$1 PATH=/tmp/netbin:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print | grep -E '^otr_errors (network|target)=' | sort | cut -d' ' -f2 | tr '\n' ' '
+  DEV=$1 PATH=/tmp/netbin:$PATH OTR_STATS_ANON=errors $OTR/stats.sh --print |
+    grep -E '^otr_errors (network|target)=' | sort | cut -d' ' -f2 | tr '\n' ' '
 }
 PA=$(place_of eth9 $'BROKER=srv-secret.example\nLOAD_BALANCE_INFO=tsv://x\n')
 PB=$(place_of wlp3s0 $'BROKER=192.0.2.9\n')
@@ -191,7 +193,8 @@ assert b[\"api_key\"].startswith(\"phc_\") and e[\"event\"] == \"otr_week\"
 assert re.fullmatch(r\"[0-9a-f-]{36}\", e[\"distinct_id\"])
 assert p[\"\$process_person_profile\"] is False and \"\$geoip_disable\" not in p and isinstance(p[\"ram_gb\"], int)
 " "$SB/sent"'
-# the anonymous id of the device: made at the first send, the same in every send after, gone when the data are turned off
+# the anonymous id of the device: made at the first send, the same in every send after, gone when the data are turned
+# off
 dids() { python3 -c 'import json, sys; print(" ".join(json.loads(l)["batch"][0]["distinct_id"] for l in open(sys.argv[1])))' "$SB/sent"; }
 AF=/var/lib/openthinrdp/anon-id
 ok "anonymous data: the id of a send is the one kept on the device, a random UUID, made at the first send and not from anything of the hardware" '[ "$(dids)" = "$(cat $AF)" ] &&
@@ -209,7 +212,8 @@ printf 'ANON_STATS=full\n' >$OTR_CONF
 : >"$SB/sent"
 OTR_STATS_URL=$GU $OTR/stats.sh
 ok "anonymous data: turned on again, the device has a new id" '[ -n "$(dids)" ] && [ "$(dids)" = "$(cat $AF)" ] && [ "$(cat $AF)" != "$ID1" ]'
-# the disk does not take the stamps (full: touch cannot create a missing file): the same data must not go again at every report
+# the disk does not take the stamps (full: touch cannot create a missing file): the same data must not go again at every
+# report
 unwritable() { for f; do
   rm -f "$f"
   ln -s /proc/no-such-dir/stamp "$f"

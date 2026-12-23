@@ -10,7 +10,8 @@ release_keys() {
   done
   mkdir -p $OTR/keys /etc/openthinrdp
   gpg -q --armor --export p@example.invalid >$OTR/keys/openthinrdp-release.asc
-  # the post-quantum key of the project in the image is not one of these: away, the tests put their own when they need it
+  # the post-quantum key of the project in the image is not one of these: away, the tests put their own when they need
+  # it
   rm -f $OTR/keys/openthinrdp-release-mldsa.pem
   gpg -q --armor --export s@example.invalid >/etc/openthinrdp/update-key.asc
 }
@@ -28,7 +29,8 @@ release() {
   gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"
   # the signature is really there and is the one of the key asked for: the tests of a wrong key rest on it (REL_OK)
   REL_OK=0
-  [ -s "$d/LATEST.txt.sig" ] && gpg --batch --status-fd 1 --verify "$d/LATEST.txt.sig" "$d/LATEST.txt" 2>/dev/null | grep -q "GOODSIG .* <$k>" && REL_OK=1
+  [ -s "$d/LATEST.txt.sig" ] && gpg --batch --status-fd 1 --verify "$d/LATEST.txt.sig" "$d/LATEST.txt" 2>/dev/null |
+    grep -q "GOODSIG .* <$k>" && REL_OK=1
   [ $REL_OK = 1 ] || echo "ERROR: release $v: no good signature of $k was made" >&2
 }
 # "GitHub" is a folder: /tmp/otr-release its latest release, /tmp/otr-beta the beta, $GH/v<version> the others
@@ -42,7 +44,8 @@ github_check() {
   rm -f $OTR_LIB/update/github-checked
   $OTR/auto-update.sh check-github
 }
-# otr/signed.py for the tests in shell: pq_verify FILE FILE.mldsa KEY.pem, pq_fingerprint KEY.pem, key_fingerprint KEY.asc
+# otr/signed.py for the tests in shell: pq_verify FILE FILE.mldsa KEY.pem, pq_fingerprint KEY.pem, key_fingerprint
+# KEY.asc
 signed_py() { python3 -c 'import sys
 sys.path.insert(0, "/opt/openthinrdp" if __import__("os").path.isdir("/opt/openthinrdp/otr") else "/src/rootfs/opt/openthinrdp")
 from pathlib import Path

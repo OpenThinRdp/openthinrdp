@@ -82,7 +82,8 @@ mkdir -p "$(dirname "$F")"
   else
     echo '  "WebsiteFilter": { "Block": ["file:///*"] },'
   fi
-  [ -n "$(cfg WEB_URL)" ] && printf '  "Homepage": { "URL": "%s", "StartPage": "homepage", "Locked": true },\n' "$(cfg WEB_URL)"
+  [ -n "$(cfg WEB_URL)" ] &&
+    printf '  "Homepage": { "URL": "%s", "StartPage": "homepage", "Locked": true },\n' "$(cfg WEB_URL)"
   c=""
   for f in "$OTR_ETC"/ca/*.crt; do [ -f "$f" ] && c+="${c:+, }\"$f\""; done
   [ -n "$c" ] && printf '  "Certificates": { "Install": [%s] },\n' "$c"

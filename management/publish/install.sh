@@ -50,7 +50,8 @@ sys.exit(main(sys.argv[2]))' "$PWD/rootfs/opt/openthinrdp" "$BRIDGE"; then
       rm -f /var/lib/openthinrdp/update/attempts-*
       echo $((n + 1)) >"$BF"
       log "ERROR: $BRIDGE could not be installed, tried again at the next check"
-      [ $((n + 1)) != 3 ] || echo "$(date '+%Y-%m-%d %H:%M:%S') software update $BRIDGE (the step before a newer release) failed 3 times: from now on one try a day" >>/var/log/openthinrdp/events.log
+      [ $((n + 1)) != 3 ] ||
+        echo "$(date '+%Y-%m-%d %H:%M:%S') software update $BRIDGE (the step before a newer release) failed 3 times: from now on one try a day" >>/var/log/openthinrdp/events.log
     fi
     exit 1
   fi
@@ -97,7 +98,8 @@ efi_only() { if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then cat; else grep 
 old_network() { if [ -x /usr/sbin/ifup ]; then grep -vx systemd-resolved; else cat; fi; }
 apt-mark manual ifupdown dhcpcd-base >/dev/null 2>&1 || true
 if [ -f packages.list ]; then
-  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | old_network | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+  MISSING=$(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | old_network |
+    while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
   rm -f "$OTR_LIB/packages-missing"
   if [ -n "${MISSING// /}" ]; then
     apt_update
@@ -124,14 +126,16 @@ if [ -f packages.list ]; then
   fi
   # what the image has is never taken away by an autoremove, also when it came as a dependency of a package that goes
   # (plymouth-label, with plymouth-themes until 0.4.5)
-  mapfile -t HAVE < <(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only | while read -r p; do dpkg -s "$p" >/dev/null 2>&1 && echo "$p"; done)
+  mapfile -t HAVE < <(pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only |
+    while read -r p; do dpkg -s "$p" >/dev/null 2>&1 && echo "$p"; done)
   [ ${#HAVE[@]} -eq 0 ] || apt-mark manual "${HAVE[@]}" >/dev/null 2>&1
 fi
 # packages the image no longer has (0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose
 # background the kiosk draws, with Ghostscript and Poppler under it): removed from the devices too, with what only
 # they had brought, and only when nothing else would go with them (a site that installed a program needing one keeps it)
 DROPPED="fuse3 plymouth-themes hsetroot"
-# 0.5.0: the kiosk is one program and draws its own windows. The one of before still needs them until its last session is over
+# 0.5.0: the kiosk is one program and draws its own windows. The one of before still needs them until its last session
+# is over
 [ -e $OTR/kiosk.sh ] || DROPPED="$DROPPED yad xprintidle xdotool"
 r=$(apt_drop $DROPPED) || log "kept, $r: $DROPPED"
 
@@ -178,13 +182,13 @@ if [ -n "$DEBS" ]; then
 fi
 
 prog 75
-# 4) files: the whole rootfs of the package. The device settings (/etc/openthinrdp/openthinrdp.conf,
-# smb.cred, keys) are not in the rootfs, so they are never overwritten.
-# The folders get the modes of the package's: always 755/644 here, whatever the package was built with (a package built
-# with umask 002 made /etc group-writable, and sshd refused every key). Every file is written whole under another name
-# and renamed into place: a cut leaves the old file or the new one, never half of one.
-# A copy that fails (disk full, read-only filesystem) ends the package with an error before VERSION is written: the updater
-# then does not record the release as installed and tries again at the next check (the copy is safe to repeat).
+# 4) files: the whole rootfs of the package. The device settings (/etc/openthinrdp/openthinrdp.conf, smb.cred, keys) are
+# not in the rootfs, so they are never overwritten. The folders get the modes of the package's: always 755/644 here,
+# whatever the package was built with (a package built with umask 002 made /etc group-writable, and sshd refused every
+# key). Every file is written whole under another name and renamed into place: a cut leaves the old file or the new one,
+# never half of one. A copy that fails (disk full, read-only filesystem) ends the package with an error before VERSION
+# is written: the updater then does not record the release as installed and tries again at the next check (the copy is
+# safe to repeat).
 must() { "$@" || {
   log "ERROR: $* failed, the update is not installed (the next check tries again)"; exit 1
 }; }
@@ -199,7 +203,8 @@ copy_tree() {
     cp -a --no-preserve=ownership "rootfs/$f" "/$f.otr-new" && mv -fT "/$f.otr-new" "/$f" || {
       rm -f "/$f.otr-new"; return 1
     }
-    # the programs last, after all their modules are on the disk: cut anywhere, the old program or the new one finds what it imports
+    # the programs last, after all their modules are on the disk: cut anywhere, the old program or the new one finds
+    # what it imports
   done < <(
     cd rootfs && find . ! -type d ! -regex "$PROGRAMS" -print0
     sync
@@ -207,7 +212,8 @@ copy_tree() {
   )
 }
 must chmod -R u=rwX,go=rX rootfs
-# the kiosk of before 0.5.0 asks root through sudo until its last session is over (openthinrdp-session.service removes this)
+# the kiosk of before 0.5.0 asks root through sudo until its last session is over (openthinrdp-session.service removes
+# this)
 [ ! -e $OTR/kiosk.sh ] || must cp -a /etc/sudoers.d/openthinrdp /etc/sudoers.d/openthinrdp-before
 must copy_tree
 chmod 755 $OTR/*.sh $OTR/run
@@ -278,27 +284,32 @@ units_set >/dev/null 2>&1 || log "WARNING: a unit of OpenThinRDP could not be en
 [ -z "${OTR_RESUME-}" ] || exit 0
 # the firewall (0.4.5) at once, its rules of this version: the SSH connection of the manager that may be running this
 # update stays (established), every other port is closed from now on
-systemctl reload-or-restart openthinrdp-firewall.service >/dev/null 2>&1 || log "WARNING: the firewall could not be loaded"
+systemctl reload-or-restart openthinrdp-firewall.service >/dev/null 2>&1 ||
+  log "WARNING: the firewall could not be loaded"
 # what the kiosk asks root for (otrd): the program of this version from the next request on
-systemctl start openthinrdp-otrd.socket >/dev/null 2>&1 && systemctl try-restart openthinrdp-otrd.service >/dev/null 2>&1 ||
+systemctl start openthinrdp-otrd.socket >/dev/null 2>&1 &&
+  systemctl try-restart openthinrdp-otrd.service >/dev/null 2>&1 ||
   log "WARNING: the service of the kiosk (otrd) could not be started"
 systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer openthinrdp-keep-log.service >/dev/null 2>&1 ||
   log "WARNING: the reporting timers, the schedule timer or the log keeper could not be started"
 udevadm control --reload
 udevadm trigger --subsystem-match=input --action=change
 # the firmware this hardware uses and the disk lacks (firmware.sh; never every firmware of the image, #271)
-$OTR/firmware.sh check || log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
+$OTR/firmware.sh check ||
+  log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
 # Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (wl-build.sh)
 $OTR/wl-build.sh new || log "WARNING: the Broadcom Wi-Fi driver could not be built now (see the events)"
 $OTR/browser-policy.sh || log "WARNING: the browser policy could not be written"
 $OTR/apply.sh now || log "WARNING: apply.sh did not finish, the settings are applied again at the next start and report"
 # Openbox reads its settings again (openbox-rc.xml of this version)
-pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null && runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1
+pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null &&
+  runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1
 
 prog 98
 resume_disarm
-# 6) the new kiosk: the one that runs sees this mark and ends by itself, back at the sign-in screen and with nobody typing.
-# The kiosk of before 0.5.0 (kiosk.sh, gone with it) knows no mark: a unit of its own waits for its session to end
+# 6) the new kiosk: the one that runs sees this mark and ends by itself, back at the sign-in screen and with nobody
+# typing. The kiosk of before 0.5.0 (kiosk.sh, gone with it) knows no mark: a unit of its own waits for its session to
+# end
 if [ ! -e $OTR/kiosk.sh ]; then
   touch /run/openthinrdp/new-kiosk
 elif systemd-run --unit=openthinrdp-kiosk-after-session --collect "$OTR/kiosk-after-session.sh" >/dev/null 2>&1; then

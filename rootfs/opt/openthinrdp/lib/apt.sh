@@ -51,11 +51,13 @@ apt_need_kb() {
   done <<<"$sim"
   if [ ${#new[@]} -gt 0 ]; then
     # (a .deb file is not in the index: apt-cache says nothing of it, measured above)
-    read -r n l < <(apt-cache show --no-all-versions "${new[@]}" 2>/dev/null | awk '/^Size:/ {s += $2} /^Installed-Size:/ {k += $2} END {print int(s / 1024), k + 0}')
+    read -r n l < <(apt-cache show --no-all-versions "${new[@]}" 2>/dev/null |
+      awk '/^Size:/ {s += $2} /^Installed-Size:/ {k += $2} END {print int(s / 1024), k + 0}')
     d=$((d + ${n:-0}))
     i=$((i + ${l:-0}))
   fi
-  [ ${#old[@]} -gt 0 ] && i=$((i - $(dpkg-query -W -f '${Installed-Size}\n' "${old[@]}" 2>/dev/null | awk '{k += $1} END {print k + 0}')))
+  [ ${#old[@]} -gt 0 ] &&
+    i=$((i - $(dpkg-query -W -f '${Installed-Size}\n' "${old[@]}" 2>/dev/null | awk '{k += $1} END {print k + 0}')))
   [ $i -lt 0 ] && i=0
   echo $((d + i))
 }
@@ -77,7 +79,9 @@ apt_install() {
 # Not the age of the list files: apt gives them the date of the mirror's file, not of the download. "now": fetched
 # whatever their age (a repository just added has no list yet). Fails without a mirror.
 apt_update() {
-  [ "${1:-}" != now ] && [ -n "$(find "$OTR_LIB/.apt-updated" /var/lib/apt/periodic/update-success-stamp -mmin -360 2>/dev/null)" ] && return 0
+  [ "${1:-}" != now ] &&
+    [ -n "$(find "$OTR_LIB/.apt-updated" /var/lib/apt/periodic/update-success-stamp -mmin -360 2>/dev/null)" ] &&
+    return 0
   apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1 && touch "$OTR_LIB/.apt-updated"
 }
 

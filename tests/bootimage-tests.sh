@@ -1,6 +1,7 @@
 # Two scripts that run as root before anything else: the copy of a live stick into memory (image/live-toram.sh, in
-# the initramfs) and the growth of the Raspberry Pi's root partition at its first start (image/rpi/openthinrdp-growroot).
-# Both run here with stand-ins for the commands that mount and write. Sourced by run-tests.sh (ok).
+# the initramfs) and the growth of the Raspberry Pi's root partition at its first start
+# (image/rpi/openthinrdp-growroot). Both run here with stand-ins for the commands that mount and write. Sourced by
+# run-tests.sh (ok).
 BI=$(mktemp -d)
 mkdir -p $BI/lb $BI/medium/live $BI/bin
 printf '# live-boot\nVerify_checksums ()\n{\n\techo "checksums $1" >> "$CALLS"; return ${CKRC:-0}\n}\n' >$BI/lb/0030-verify-checksums

@@ -27,8 +27,9 @@ rm -rf $FM
 ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" 'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x" &&
   grep -qx "KEYBOARD            kbd? BAD_KEYBOARD" $OTR/settings.schema'
 # the screen of the kiosk: a service, not an automatic login on tty1 (Debian's ~/.xinitrc, openbox-session and
-# /etc/xdg/openbox/autostart run with dash, common.sh is bash: sourced by dash it stops and X falls back to us). systemd -> kiosk.sh -> Xorg: no startx, no xinit, no shell of Debian in between, nothing of the
-# home folder (no ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start; Openbox beside the kiosk
+# /etc/xdg/openbox/autostart run with dash, common.sh is bash: sourced by dash it stops and X falls back to us). systemd
+# -> kiosk.sh -> Xorg: no startx, no xinit, no shell of Debian in between, nothing of the home folder (no
+# ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start; Openbox beside the kiosk
 SVC=/src/rootfs/etc/systemd/system/openthinrdp-session.service
 # (read, not run: no systemd as the first process in the container)
 # the key of X is for any name: X does not wait for the rename of a new device
@@ -37,7 +38,8 @@ ok "screen of the kiosk: nothing of the old start left in the image (no automati
   [ ! -e /src/rootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ] && grep -q "openthinrdp-session.service" $OTR/lib/units.sh'
 # the units: one list for the image and for an update (lib/units.sh), so what a new version enables or masks reaches
 # every device; systemctl faked, what it is asked written down
-mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' >/tmp/fakesc/systemctl && chmod +x /tmp/fakesc/systemctl
+mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' >/tmp/fakesc/systemctl &&
+  chmod +x /tmp/fakesc/systemctl
 (
   PATH=/tmp/fakesc:$PATH
   OTR_GENERATOR_DIR=/tmp/fakesc/gen
@@ -63,7 +65,8 @@ sr() {
   cat /tmp/sr.log
 }
 rm -f /tmp/sr.log
-# kiosk-after-session.sh as it is, with pgrep, pkill and systemctl stand-ins (the sign-in screen and X: names in /tmp/af/up; the wait for the session: further down)
+# kiosk-after-session.sh as it is, with pgrep, pkill and systemctl stand-ins (the sign-in screen and X: names in
+# /tmp/af/up; the wait for the session: further down)
 AF=/tmp/af
 mkdir -p $AF/bin
 printf '#!/bin/bash\ncase "$*" in *xfreerdp3*) grep -qx rdp /tmp/af/up ;; *OtrLogin*) grep -qx login /tmp/af/up ;; *Xorg*) grep -qx x /tmp/af/up ;; *) exit 1 ;; esac\n' >$AF/bin/pgrep
@@ -108,7 +111,8 @@ ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM 
 HNB=$(mktemp -d)
 mkdir -p $HNB/lib $HNB/bin
 cp $OTR/lib/netif.sh $HNB/lib/
-sed -n '/^if \[ "\$(hostname)" = thinclient \]; then$/,/^fi$/p' $OTR/boot.sh | sed "s#/etc/hosts#$HNB/hosts#g" >$HNB/block.sh
+sed -n '/^if \[ "\$(hostname)" = thinclient \]; then$/,/^fi$/p' $OTR/boot.sh |
+  sed "s#/etc/hosts#$HNB/hosts#g" >$HNB/block.sh
 printf '#!/bin/sh\necho "$*" >> %s/hostname.set\n' $HNB >$HNB/bin/hostnamectl
 printf '#!/bin/sh\n[ -n "$1" ] && { echo "$1" >> %s/hostname.set; exit 0; }\ncat %s/hostname\n' $HNB $HNB >$HNB/bin/hostname
 printf '#!/bin/sh\ngrep -q "^HOSTNAME=" "$1" && cp "$1" %s/saved\n[ -f %s/refuse ] && { echo "- BROKER is not valid"; exit 1; }; exit 0\n' $HNB $HNB >$HNB/save-config.sh
@@ -232,7 +236,8 @@ rm -rf $PS
 rm -f /tmp/ht.*
 HL=$(mktemp -d)
 rm -rf $HL /tmp/ht.*
-# a FreeRDP that does not read any more: data waits in its socket, and what it was doing is kept (hang_report, lib/common.sh)
+# a FreeRDP that does not read any more: data waits in its socket, and what it was doing is kept (hang_report,
+# lib/common.sh)
 python3 -c 'import socket,time
 s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1], flush=True); s.listen(1)
 c,_=s.accept(); c.sendall(b"x" * 60000)
@@ -279,7 +284,8 @@ print('ok' if 'UTC' in z and len(z) >= need and z == sorted(z) else 'bad %d' % l
 PY
 )
 # --- the kiosk block of the audit (settings PIN window, Wake-on-LAN, the wait after a session, the redaction, texts)
-# the wait after a session never restarts X while FreeRDP runs (a fake one: a file says it is alive); when it ends the restart is called
+# the wait after a session never restarts X while FreeRDP runs (a fake one: a file says it is alive); when it ends the
+# restart is called
 t_after_wait() { (
   d=$(mktemp -d)
   touch $d/alive
