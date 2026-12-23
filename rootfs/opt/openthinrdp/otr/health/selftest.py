@@ -13,9 +13,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .. import conf, events, files, hardware, paths, shell
+from .. import conf, events, files, hardware, net, paths, shell
 from ..install import stick
-from .. import net
 from ..net import why
 from ..settings import values
 
@@ -199,9 +198,8 @@ def network(r: Report, settings: conf.Layers) -> bool:
         r.add("OK", f"Wi-Fi ({found.driver(nic)})", "adapter found")
     if not found.wired + found.wifi:
         r.add("FAIL", "Network card", "none found: a driver or firmware is missing")
-    r.check(
-        bool(net.address(found.main)), "IP address", f"yes ({settings.get('NETMODE')})", "none on the main card", "FAIL"
-    )
+    address = bool(net.address(found.main))
+    r.check(address, "IP address", f"yes ({settings.get('NETMODE')})", "none on the main card", "FAIL")
     gateway = hardware.route()[0]
     answers = bool(gateway) and shell.succeeds("ping", "-c1", "-W2", gateway)
     r.check(answers, "Gateway", "answers", "does not answer to ping" if gateway else "none")

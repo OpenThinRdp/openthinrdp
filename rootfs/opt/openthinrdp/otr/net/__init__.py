@@ -8,7 +8,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import vault, files, paths, shell
+from .. import vault, files, paths
 from ..settings import values
 
 SYS = Path(os.environ.get("NETSYS", "/sys/class/net"))
