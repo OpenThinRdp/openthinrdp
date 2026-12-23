@@ -55,11 +55,6 @@ ap_timezone(){
   fi
 }
 
-# --- anonymous data off: the anonymous id goes now, not at the next run of stats.sh (turning them on again starts from a new one)
-ap_anon(){
-  [ "$(anon_effective)" = off ] && anon_forget
-}
-
 # --- Debian security updates (FreeRDP excluded, see security-updates.sh): SECURITY_UPDATES=on|off
 ap_updates(){
   if command -v unattended-upgrade >/dev/null; then
@@ -134,16 +129,6 @@ ap_ssh(){
   else want off ssh; fi
 }
 
-# --- the kiosk account: locked, never an empty password (anybody could log in on a console)
-ap_kiosk_account(){
-  [ "$(passwd -S "$OTR_KIOSK_USER" 2>/dev/null | awk '{print $2}')" = NP ] && passwd -l "$OTR_KIOSK_USER" >/dev/null 2>&1
-}
-
-# --- certificate authorities of the site (/etc/openthinrdp/ca/*.crt, image or update): in the system trust store
-ap_ca(){
-  ca_trust
-}
-
 # --- keyboard (console + X; X takes it at the next start of the session)
 ap_keyboard(){
   K=$(otr_keyboard)
@@ -166,12 +151,14 @@ ap_network(){
 ap_ntp
 ap_report_interval
 ap_timezone
-ap_anon
+# anonymous data off: the anonymous id goes now, not at the next run of stats.sh (on again, a new one)
+[ "$(anon_effective)" = off ] && anon_forget
 ap_updates
 ap_usb
 ap_ssh
-ap_kiosk_account
-ap_ca
+# the kiosk account: locked, never an empty password (anybody could log in on a console)
+[ "$(passwd -S "$OTR_KIOSK_USER" 2>/dev/null | awk '{print $2}')" = NP ] && passwd -l "$OTR_KIOSK_USER" >/dev/null 2>&1
+ca_trust    # certificate authorities of the site (/etc/openthinrdp/ca/*.crt, image or update): in the system trust store
 ap_keyboard
 ap_network
 exit 0
