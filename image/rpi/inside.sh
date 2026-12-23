@@ -4,14 +4,18 @@
 # raspi-firmware, as Debian's own Raspberry Pi images do), and the two partitions are made from the folder with
 # mkfs.vfat/mtools and mke2fs -d: no loop device, no mount, no installer. The image boots as an installed system.
 set -euo pipefail
-B=/build; S=$B/site; W=/rpi; R=$W/root
+B=/build
+S=$B/site
+W=/rpi
+R=$W/root
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq && apt-get install -y -qq --no-install-recommends mmdebstrap arch-test debian-archive-keyring \
   ca-certificates dosfstools mtools e2fsprogs fdisk xz-utils >/dev/null
 . "$S/build.conf"
 V=$(cat $B/VERSION)
 OUTN=openthinrdp-$V-rpi-arm64
-rm -rf $W; mkdir -p $W
+rm -rf $W
+mkdir -p $W
 
 # the system: the packages of packages.list as they read on arm64, then OpenThinRDP (image/common.sh)
 . $B/image/common.sh
@@ -24,13 +28,15 @@ echo "=== partitions $(date)"
 # 2) RASPIROOT, ext4: the system. Just larger than its content; the first boot grows it to the whole SD card
 #    (openthinrdp-growroot). The labels are those of Debian's own Raspberry Pi images.
 FW_MB=512
-mv $R/boot/firmware $W/firmware; mkdir -m755 $R/boot/firmware
+mv $R/boot/firmware $W/firmware
+mkdir -m755 $R/boot/firmware
 mkfs.vfat -F 32 -n RASPIFIRM -C $W/firmware.img $((FW_MB * 1024)) >/dev/null
 mcopy -s -i $W/firmware.img $W/firmware/* ::/
-USED=$(du -sm $R | cut -f1); ROOT_MB=$(( USED * 115 / 100 + 400 ))
+USED=$(du -sm $R | cut -f1)
+ROOT_MB=$((USED * 115 / 100 + 400))
 mke2fs -q -t ext4 -L RASPIROOT -i 8192 -d $R $W/root.img ${ROOT_MB}M
 IMG=$W/$OUTN.img
-truncate -s $(( 4 + FW_MB + ROOT_MB ))M $IMG
+truncate -s $((4 + FW_MB + ROOT_MB))M $IMG
 # MBR (what the boot ROM of the Pi 3/4 reads), partitions aligned to 4 MB (SD card erase blocks)
 sfdisk -q $IMG <<EOF
 label: dos
@@ -43,9 +49,12 @@ dd if=$W/root.img of=$IMG bs=1M seek=$((4 + FW_MB)) conv=notrunc,sparse status=n
 rm -f $W/firmware.img $W/root.img
 echo "=== xz $(date)"
 xz -T2 -6 -f $IMG
-mv $IMG.xz /out/; cd /out && sha256sum $OUTN.img.xz > $OUTN.img.xz.sha256
+mv $IMG.xz /out/
+cd /out && sha256sum $OUTN.img.xz >$OUTN.img.xz.sha256
 # the package list of the image, for the release notes and to compare with the ISO
-chroot $R dpkg-query -W -f '${Package} ${Version}\n' > /out/$OUTN.packages
-[ -s /out/$OUTN.packages ] || { echo "ERROR: the package list of the image is empty"; exit 1; }
+chroot $R dpkg-query -W -f '${Package} ${Version}\n' >/out/$OUTN.packages
+[ -s /out/$OUTN.packages ] || {
+  echo "ERROR: the package list of the image is empty"; exit 1
+}
 ls -l /out/$OUTN.*
-echo "=== done $(date): $(( USED )) MB of system, image $(( 4 + FW_MB + ROOT_MB )) MB before compression"
+echo "=== done $(date): $((USED)) MB of system, image $((4 + FW_MB + ROOT_MB)) MB before compression"

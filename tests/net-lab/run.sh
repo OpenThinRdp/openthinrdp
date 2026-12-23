@@ -3,7 +3,8 @@
 # As root on a Linux host with docker. ONE privileged container with a network namespace of its own and no network: the
 # "LAN" is a second namespace inside it. Nothing of the host's interfaces is touched.
 set -eu
-LAB=$(dirname "$(readlink -f "$0")"); REPO=$(readlink -f "$LAB/../..")
+LAB=$(dirname "$(readlink -f "$0")")
+REPO=$(readlink -f "$LAB/../..")
 docker build -q -t otr-net-lab:test "$LAB" >/dev/null
 docker rm -f otr-net-lab >/dev/null 2>&1 || true
 trap '[ "${KEEP:-0}" = 1 ] || docker rm -f otr-net-lab >/dev/null' EXIT

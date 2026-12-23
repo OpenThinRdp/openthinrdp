@@ -12,13 +12,13 @@
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/apt.sh"
 WL_CARD=${WL_CARD:-$OTR_LIB/wl-card}
-WL_LOG=$OTR_LIB/wl-build.log   # what the last build on the device printed
+WL_LOG=$OTR_LIB/wl-build.log # what the last build on the device printed
 shopt -s nullglob
 
-wl_has(){ compgen -G "/usr/lib/modules/$1/extra/wl.ko*" >/dev/null; }
+wl_has() { compgen -G "/usr/lib/modules/$1/extra/wl.ko*" >/dev/null; }
 
 # wl_build KERNEL: built and in place (0), or not (1, and why on the last line of the output)
-wl_build(){
+wl_build() {
   local k=$1 v wl t before gone why=""
   t=$(mktemp -d) || return 1
   before=$(dpkg-query -W -f '${Package}\n' | sort)
@@ -27,19 +27,25 @@ wl_build(){
     dkms status -m broadcom-sta -k "$k" | grep -q installed || dkms install -m broadcom-sta -v "$v" -k "$k" ||
       tail -30 "/var/lib/dkms/broadcom-sta/$v/build/make.log" 2>/dev/null
     wl=$(find /var/lib/dkms/broadcom-sta "/usr/lib/modules/$k" -name 'wl.ko*' 2>/dev/null | grep -F "/$k/" | head -1)
-    if [ -z "$wl" ]; then why="the module did not build for the kernel $k"
+    if [ -z "$wl" ]; then
+      why="the module did not build for the kernel $k"
     else cp "$wl" "$t/" || why="the module could not be copied"; fi
   else why="the kernel headers or broadcom-sta-dkms could not be installed"; fi
   # what the build added goes away again (its module too, from where DKMS put it); the copy takes its place
   # (apt_purge_only: nothing else goes with them; when apt would take another package the added ones stay, and it is said)
   # shellcheck disable=SC2046  # one package name per word
-  gone=$(apt_purge_only "" $(comm -13 <(echo "$before") <(dpkg-query -W -f '${Package}\n' | sort))) || { echo "the packages the build added stayed: $gone" >&2; ev "Wi-Fi: the packages of the build of wl stayed: $gone"; }
+  gone=$(apt_purge_only "" $(comm -13 <(echo "$before") <(dpkg-query -W -f '${Package}\n' | sort))) || {
+    echo "the packages the build added stayed: $gone" >&2
+    ev "Wi-Fi: the packages of the build of wl stayed: $gone"
+  }
   if [ -z "$why" ]; then
     wl=$(ls "$t"/wl.ko*)
     install -D -m 644 "$wl" "/usr/lib/modules/$k/extra/${wl##*/}" && depmod -a "$k" || why="the module could not be put in place"
   fi
   rm -rf "$t"
-  [ -z "$why" ] || { echo "$why"; return 1; }
+  [ -z "$why" ] || {
+    echo "$why"; return 1
+  }
 }
 
 case "${1:-}" in
@@ -50,19 +56,29 @@ case "${1:-}" in
       k=$(basename "$d")
       if [ ! -e "/boot/vmlinuz-$k" ] && [ ! -d "${d}kernel" ]; then
         # a kernel removed: dpkg took its files, not the module this script put there
-        rm -f "$d"extra/wl.ko*; rmdir "$d"extra "$d" 2>/dev/null; continue
+        rm -f "$d"extra/wl.ko*
+        rmdir "$d"extra "$d" 2>/dev/null; continue
       fi
       wl_has "$k" && continue
       why=$(apt_update || echo "no Debian mirror")
       [ -n "$why" ] || why=$(apt_fits "linux-headers-$k" broadcom-sta-dkms)
-      [ -n "$why" ] || { wl_build "$k" > "$WL_LOG" 2>&1 || why=$(tail -n 1 "$WL_LOG"); }
-      if [ -z "$why" ]; then ev "Wi-Fi: Broadcom's driver (wl) built for the kernel $k, which came with Debian's updates"
+      [ -n "$why" ] || { wl_build "$k" >"$WL_LOG" 2>&1 || why=$(tail -n 1 "$WL_LOG"); }
+      if [ -z "$why" ]; then
+        ev "Wi-Fi: Broadcom's driver (wl) built for the kernel $k, which came with Debian's updates"
       else ev "Wi-Fi: Broadcom's driver (wl) not built for the kernel $k: $why; tried again after the next Debian updates"; fi
-    done ;;
+    done
+    ;;
   [0-9]*)
     # a kernel version only, as a name of one folder of /usr/lib/modules
-    [[ $1 =~ ^[0-9][0-9A-Za-z._+-]*$ ]] || { echo "usage: wl-build.sh new | KERNEL"; exit 2; }
-    [ -d "/usr/lib/modules/$1" ] || { echo "wl-build.sh: no kernel $1"; exit 1; }
-    wl_build "$1" ;;
-  *) echo "usage: wl-build.sh new | KERNEL"; exit 2 ;;
+    [[ $1 =~ ^[0-9][0-9A-Za-z._+-]*$ ]] || {
+      echo "usage: wl-build.sh new | KERNEL"; exit 2
+    }
+    [ -d "/usr/lib/modules/$1" ] || {
+      echo "wl-build.sh: no kernel $1"; exit 1
+    }
+    wl_build "$1"
+    ;;
+  *)
+    echo "usage: wl-build.sh new | KERNEL"; exit 2
+    ;;
 esac

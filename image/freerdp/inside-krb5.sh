@@ -30,25 +30,37 @@ for u in https://deb.debian.org/debian https://snapshot.debian.org/archive/debia
   for f in $(sed -n '/^Checksums-Sha256:/,/^Files:/p' krb5.dsc | awk 'NF==3 {print $3}'); do
     curl -fsSL --retry 3 -o "$f" "$U/$f" || ok=
   done
-  [ -n "$ok" ] && { got=1; break; }
+  [ -n "$ok" ] && {
+    got=1; break
+  }
 done
-[ -n "$got" ] || { echo "ERROR: krb5 $KRB5_SRC not found with its SHA-256"; exit 1; }
+[ -n "$got" ] || {
+  echo "ERROR: krb5 $KRB5_SRC not found with its SHA-256"; exit 1
+}
 mv krb5.dsc krb5_$KRB5_SRC.dsc
 dpkg-source -x krb5_$KRB5_SRC.dsc >/dev/null
-S=$(ls -d /k/krb5-*/ | head -1); V=$(basename "$S" | sed 's/^krb5-//')
+S=$(ls -d /k/krb5-*/ | head -1)
+V=$(basename "$S" | sed 's/^krb5-//')
 cd "$S/src"
 # the client libraries and the PKINIT module only: no KDC, no LDAP, no admin tools are installed from this copy
 ./configure -q --prefix=$P --sysconfdir=/etc --localstatedir=/var --disable-rpath --without-ldap --without-system-verto \
-  --with-system-et --with-system-ss --enable-dns-for-realm CFLAGS="-O2 -g" >> /k/build.log 2>&1 || { tail -40 /k/build.log; exit 1; }
-make -j"${JOBS:-$(nproc)}" >> /k/build.log 2>&1 || { tail -40 /k/build.log; exit 1; }
-make install DESTDIR=/k/root >> /k/build.log 2>&1 || { tail -40 /k/build.log; exit 1; }
-D=/k/pkg; mkdir -p $D$P/lib/krb5/plugins/preauth $D/DEBIAN
+  --with-system-et --with-system-ss --enable-dns-for-realm CFLAGS="-O2 -g" >>/k/build.log 2>&1 || {
+    tail -40 /k/build.log; exit 1
+  }
+make -j"${JOBS:-$(nproc)}" >>/k/build.log 2>&1 || {
+  tail -40 /k/build.log; exit 1
+}
+make install DESTDIR=/k/root >>/k/build.log 2>&1 || {
+  tail -40 /k/build.log; exit 1
+}
+D=/k/pkg
+mkdir -p $D$P/lib/krb5/plugins/preauth $D/DEBIAN
 for l in libkrb5.so.3 libk5crypto.so.3 libkrb5support.so.0 libgssapi_krb5.so.2; do cp -a /k/root$P/lib/$l* $D$P/lib/; done
 cp /k/root$P/lib/krb5/plugins/preauth/pkinit.so $D$P/lib/krb5/plugins/preauth/
 strip --strip-unneeded $D$P/lib/*.so.* $D$P/lib/krb5/plugins/preauth/pkinit.so
 cp "$S/NOTICE" $D$P/NOTICE 2>/dev/null || true
 A=$(dpkg --print-architecture)
-cat > $D/DEBIAN/control <<EOF
+cat >$D/DEBIAN/control <<EOF
 Package: openthinrdp-krb5
 Version: ${V}+otr1
 Architecture: $A

@@ -1,6 +1,6 @@
 # limit=1800
 # A small flash disk of 4 GB: the installation fits and the system starts.
-scenario(){
+scenario() {
   DISK_SIZE=4G
   device uefi BROKER=10.0.2.2
   healthy uefi

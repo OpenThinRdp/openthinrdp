@@ -9,7 +9,7 @@ SUM=2716ef9a4b554e90f4c36d3718789159faeac77096e751a325a2d38daa4f8e16
 VER=7.7+11+otr1
 export DEBIAN_FRONTEND=noninteractive
 # what Debian builds the package with (its build dependencies)
-echo 'deb-src http://deb.debian.org/debian trixie main' > /etc/apt/sources.list.d/src.list
+echo 'deb-src http://deb.debian.org/debian trixie main' >/etc/apt/sources.list.d/src.list
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends ca-certificates curl build-essential dpkg-dev >/dev/null
 apt-get build-dep -y -qq x11-xserver-utils >/dev/null
@@ -18,21 +18,26 @@ for u in "${MIRROR:-https://deb.debian.org/debian}" https://snapshot.debian.org/
   curl -fsSL --retry 3 -o $SRC "$u/pool/main/x/x11-xserver-utils/$SRC" && echo "$SUM  $SRC" | sha256sum -c --quiet - && break
   rm -f $SRC
 done
-[ -f $SRC ] || { echo "$SRC not found with its SHA-256"; exit 1; }
+[ -f $SRC ] || {
+  echo "$SRC not found with its SHA-256"; exit 1
+}
 tar -xf $SRC && cd x11-xserver-utils*/
 # Debian's own changes to the programs, as its package has them
-[ -f debian/patches/series ] && for x in $(grep -v '^#' debian/patches/series); do patch -s -p1 < debian/patches/$x; echo "Debian patch: $x"; done
-P=/b/d/debian/openthinrdp-x11-tools   # where Debian's tools look for the files of a package
+[ -f debian/patches/series ] && for x in $(grep -v '^#' debian/patches/series); do
+  patch -s -p1 <debian/patches/$x
+  echo "Debian patch: $x"
+done
+P=/b/d/debian/openthinrdp-x11-tools # where Debian's tools look for the files of a package
 for t in xrandr xset xhost; do
   (cd $t && ./configure -q --prefix=/usr >/dev/null && make -s -j"$(nproc)" >/dev/null && install -D -s -m755 $t $P/usr/bin/$t)
 done
 install -D -m644 debian/copyright $P/usr/share/doc/openthinrdp-x11-tools/copyright
 # the libraries the three programs use, as Debian's tools find them
-printf 'Source: openthinrdp-x11-tools\n\nPackage: openthinrdp-x11-tools\nArchitecture: any\n' > /b/d/debian/control
+printf 'Source: openthinrdp-x11-tools\n\nPackage: openthinrdp-x11-tools\nArchitecture: any\n' >/b/d/debian/control
 DEP=$(cd /b/d && dpkg-shlibdeps -O $P/usr/bin/* | sed -n 's/^shlibs:Depends=//p')
 ARCH=$(dpkg --print-architecture)
 mkdir -p $P/DEBIAN
-cat > $P/DEBIAN/control <<CTL
+cat >$P/DEBIAN/control <<CTL
 Package: openthinrdp-x11-tools
 Version: $VER
 Architecture: $ARCH
@@ -48,5 +53,5 @@ Description: xrandr, xset and xhost of x11-xserver-utils, for OpenThinRDP
  x11-xserver-utils $VER, without the other programs of that package and without the C preprocessor xrdb needs.
 CTL
 mkdir -p /out && dpkg-deb --root-owner-group -Zxz -b $P /out/openthinrdp-x11-tools_${VER}_$ARCH.deb >/dev/null
-cd /out && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS
+cd /out && sha256sum *.deb >SHA256SUMS && cat SHA256SUMS
 dpkg-deb -I openthinrdp-x11-tools_${VER}_$ARCH.deb | grep -E 'Installed-Size|Depends'

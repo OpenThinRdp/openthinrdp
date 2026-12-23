@@ -18,28 +18,57 @@
 set -euo pipefail
 # characters are counted as the devices count them (UTF-8)
 export LC_ALL=C.UTF-8
-HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
-ID=""; FIX=""; TXT=""; URL=""; KEY=""; PQK=""; OUT="$ROOT/out/notice"; LT=()
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+ID=""
+FIX=""
+TXT=""
+URL=""
+KEY=""
+PQK=""
+OUT="$ROOT/out/notice"
+LT=()
 while getopts "i:f:t:l:u:k:q:o:" o; do
   case $o in i) ID=$OPTARG ;; f) FIX=$OPTARG ;; t) TXT=$OPTARG ;; l) LT+=("$OPTARG") ;; u) URL=$OPTARG ;; k) KEY=$OPTARG ;; q) PQK=$OPTARG ;; o) OUT=$OPTARG ;; *) exit 2 ;; esac
 done
-[[ $ID =~ ^[A-Za-z0-9._-]{1,40}$ ]] || { echo "-i: an id of letters, digits, . _ - (at most 40)"; exit 2; }
-[[ $FIX =~ ^[0-9A-Za-z._-]{1,30}$ ]] || { echo "-f: the version that fixes it (e.g. 0.5.1)"; exit 2; }
-one(){ [[ $2 != *[$'\n\r']* ]] && [ -n "$2" ] && [ ${#2} -le 400 ] || { echo "$1: one line, 1 to 400 characters"; exit 2; }; }
+[[ $ID =~ ^[A-Za-z0-9._-]{1,40}$ ]] || {
+  echo "-i: an id of letters, digits, . _ - (at most 40)"; exit 2
+}
+[[ $FIX =~ ^[0-9A-Za-z._-]{1,30}$ ]] || {
+  echo "-f: the version that fixes it (e.g. 0.5.1)"; exit 2
+}
+one() { [[ $2 != *[$'\n\r']* ]] && [ -n "$2" ] && [ ${#2} -le 400 ] || {
+  echo "$1: one line, 1 to 400 characters"; exit 2
+}; }
 one "-t" "$TXT"
 RE='^https://[A-Za-z0-9./_~%?=&#:+-]{1,200}$'
-[ -z "$URL" ] || [[ $URL =~ $RE ]] || { echo "-u: an https link"; exit 2; }
-[ -n "$KEY" ] && [ -n "$PQK" ] || { echo "-k and -q are needed: a notice is signed with both keys of the project"; exit 2; }
+[ -z "$URL" ] || [[ $URL =~ $RE ]] || {
+  echo "-u: an https link"; exit 2
+}
+[ -n "$KEY" ] && [ -n "$PQK" ] || {
+  echo "-k and -q are needed: a notice is signed with both keys of the project"; exit 2
+}
 PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
 mkdir -p "$OUT"
-{ echo "id=$ID"; echo "severity=security"; echo "fixed_in=$FIX"; echo "text_en=$TXT"
+{
+  echo "id=$ID"
+  echo "severity=security"
+  echo "fixed_in=$FIX"
+  echo "text_en=$TXT"
   for x in "${LT[@]}"; do
-    l=${x%%=*}; t=${x#*=}; [[ $l =~ ^(it|de|fr|es|nl|zh)$ ]] || { echo "-l: <lang>=<text>, lang one of it de fr es nl zh"; exit 2; }
-    one "-l $l" "$t"; echo "text_$l=$t"
+    l=${x%%=*}
+    t=${x#*=}
+    [[ $l =~ ^(it|de|fr|es|nl|zh)$ ]] || {
+      echo "-l: <lang>=<text>, lang one of it de fr es nl zh"; exit 2
+    }
+    one "-l $l" "$t"
+    echo "text_$l=$t"
   done
-  [ -z "$URL" ] || echo "url=$URL"; } > "$OUT/NOTICE.txt"
+  [ -z "$URL" ] || echo "url=$URL"
+} >"$OUT/NOTICE.txt"
 gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
 gpg --batch --verify "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
-PQP=(); [ -f "$PQPUB" ] && PQP=("$PQPUB")
+PQP=()
+[ -f "$PQPUB" ] && PQP=("$PQPUB")
 "$HERE/sign-mldsa.sh" "$PQK" "$OUT/NOTICE.txt" "${PQP[@]}"
 echo "notice ready in $OUT: gh release upload notice $OUT/NOTICE.txt $OUT/NOTICE.txt.sig $OUT/NOTICE.txt.mldsa --clobber"

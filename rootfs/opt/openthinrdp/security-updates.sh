@@ -10,12 +10,19 @@
 #   security-updates.sh room   before each run of Debian's updates (ExecCondition of apt-daily-upgrade.service): is
 #                              there room on the disk for them? unattended-upgrades checks nothing, and a disk that
 #                              fills up in the middle of dpkg leaves half-installed packages
-[ "${1:-}" = room ] || { echo "usage: security-updates.sh room" >&2; exit 2; }
-. /opt/openthinrdp/lib/common.sh; . "$OTR/lib/apt.sh"
+[ "${1:-}" = room ] || {
+  echo "usage: security-updates.sh room" >&2; exit 2
+}
+. /opt/openthinrdp/lib/common.sh
+. "$OTR/lib/apt.sh"
 # what a full upgrade would take (more than the security part alone: on the safe side); apt not answering: go on
-KB=$(apt_need_kb upgrade); [ -n "$KB" ] || exit 0
+KB=$(apt_need_kb upgrade)
+[ -n "$KB" ] || exit 0
 disk_room "$KB" && exit 0
 M="Debian security updates wait: $(disk_short "$KB")"
 # once per start in the events (the check runs every 12 hours: the same event again would say nothing new)
-grep -qxF "$M" /run/openthinrdp-security-room 2>/dev/null || { echo "$M" > /run/openthinrdp-security-room; ev "$M"; }
+grep -qxF "$M" /run/openthinrdp-security-room 2>/dev/null || {
+  echo "$M" >/run/openthinrdp-security-room
+  ev "$M"
+}
 exit 1

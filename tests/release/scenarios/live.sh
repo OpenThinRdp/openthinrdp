@@ -1,9 +1,10 @@
 # limit=1800
 # The live system from a USB stick: it starts by itself and asks what a new device asks, makes a partition for the
 # settings on the stick, and after a restart it is the device it was. Nothing is installed.
-scenario(){
+scenario() {
   local stick=$S/stick.img
-  cp "$ISO" "$stick"; truncate -s 8G "$stick"
+  cp "$ISO" "$stick"
+  truncate -s 8G "$stick"
   vm_start --fw bios --live-stick "$stick"
   need 300 "the live system starts and asks language and keyboard" screen_has 'Language and keyboard'
   vm_key ret

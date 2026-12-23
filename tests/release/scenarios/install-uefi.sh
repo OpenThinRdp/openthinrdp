@@ -1,7 +1,7 @@
 # limit=1800
 # The unattended installation on a UEFI PC from a USB stick, then the first start, also
 # on a PC whose UEFI has lost its boot entries: the disk starts by itself.
-scenario(){
+scenario() {
   device uefi BROKER=10.0.2.2
   healthy uefi
   vm_off

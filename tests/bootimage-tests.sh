@@ -1,11 +1,13 @@
 # Two scripts that run as root before anything else: the copy of a live stick into memory (image/live-toram.sh, in
 # the initramfs) and the growth of the Raspberry Pi's root partition at its first start (image/rpi/openthinrdp-growroot).
 # Both run here with stand-ins for the commands that mount and write. Sourced by run-tests.sh (ok).
-BI=$(mktemp -d); mkdir -p $BI/lb $BI/medium/live $BI/bin
-printf '# live-boot\nVerify_checksums ()\n{\n\techo "checksums $1" >> "$CALLS"; return ${CKRC:-0}\n}\n' > $BI/lb/0030-verify-checksums
-head -c 4194304 /dev/zero > $BI/medium/live/filesystem.squashfs; echo fw > $BI/medium/live/firmware.squashfs
+BI=$(mktemp -d)
+mkdir -p $BI/lb $BI/medium/live $BI/bin
+printf '# live-boot\nVerify_checksums ()\n{\n\techo "checksums $1" >> "$CALLS"; return ${CKRC:-0}\n}\n' >$BI/lb/0030-verify-checksums
+head -c 4194304 /dev/zero >$BI/medium/live/filesystem.squashfs
+echo fw >$BI/medium/live/firmware.squashfs
 # toram MEMTOTAL-KB [CMDLINE] : live-boot's step as the initramfs runs it (sh), then where the images are read from
-cat > $BI/toram.sh <<'S'
+cat >$BI/toram.sh <<'S'
 mount(){ echo "mount $*" >> "$CALLS"; return ${MOUNTRC:-0}; }
 umount(){ echo "umount $*" >> "$CALLS"; }
 cp(){ echo "cp $*" >> "$CALLS"; [ -n "${CPFAIL:-}" ] && return 1; command cp "$@"; }
@@ -14,8 +16,12 @@ livefs_root=before
 Verify_checksums "$MEDIUM"; rc=$?
 echo "rc=$rc root=$livefs_root"
 S
-toram(){ rm -rf $BI/ram; : > $BI/calls; echo "MemTotal:        $1 kB" > $BI/meminfo
-  TR=$(CALLS=$BI/calls MEDIUM=$BI/medium LIVE_BOOT_CMDLINE="boot=live ${2:-}" OTR_LIVE_BOOT=$BI/lb OTR_MEMINFO=$BI/meminfo OTR_RAM=$BI/ram sh $BI/toram.sh 2>$BI/err); }
+toram() {
+  rm -rf $BI/ram
+  : >$BI/calls
+  echo "MemTotal:        $1 kB" >$BI/meminfo
+  TR=$(CALLS=$BI/calls MEDIUM=$BI/medium LIVE_BOOT_CMDLINE="boot=live ${2:-}" OTR_LIVE_BOOT=$BI/lb OTR_MEMINFO=$BI/meminfo OTR_RAM=$BI/ram sh $BI/toram.sh 2>$BI/err)
+}
 # the system is 4096 KiB: 2625536 is the least memory that copies it (2.5 GiB left for the session)
 toram 2625536
 ok "toram: enough memory: the system copied, the other images linked, live-boot reads from the copy; its own check first" '[ "$TR" = "rc=0 root=$BI/ram" ] && [ "$(head -1 $BI/calls)" = "checksums $BI/medium" ] &&
@@ -23,50 +29,95 @@ ok "toram: enough memory: the system copied, the other images linked, live-boot 
   [ "$(readlink $BI/ram/live/firmware.squashfs)" = "$BI/medium/live/firmware.squashfs" ]'
 toram 2625535
 ok "toram: not memory enough: nothing mounted or copied, the stick is read" '[ "$TR" = "rc=0 root=before" ] && ! grep -q "^mount\|^cp" $BI/calls'
-for c in otr.toram=off toram toram=filesystem.squashfs; do toram 8000000 $c
+for c in otr.toram=off toram toram=filesystem.squashfs; do
+  toram 8000000 $c
   ok "toram: off with $c on the kernel line" '[ "$TR" = "rc=0 root=before" ] && ! grep -q "^mount\|^cp" $BI/calls'
 done
-CPFAIL=1; export CPFAIL; toram 8000000; unset CPFAIL
+CPFAIL=1
+export CPFAIL
+toram 8000000
+unset CPFAIL
 ok "toram: a copy that fails leaves the stick as the source, the memory freed, said" '[ "$TR" = "rc=0 root=before" ] && grep -qx "umount $BI/ram" $BI/calls && grep -q "it starts from the stick" $BI/err'
-MOUNTRC=1; export MOUNTRC; toram 8000000; unset MOUNTRC
+MOUNTRC=1
+export MOUNTRC
+toram 8000000
+unset MOUNTRC
 ok "toram: no memory file system: the stick is read, nothing copied" '[ "$TR" = "rc=0 root=before" ] && ! grep -q "^cp" $BI/calls'
-CKRC=3; export CKRC; toram 8000000; unset CKRC
+CKRC=3
+export CKRC
+toram 8000000
+unset CKRC
 ok "toram: live-boot'\''s check failing is passed on, nothing copied" '[ "$TR" = "rc=3 root=before" ] && ! grep -q "^mount" $BI/calls'
-rm $BI/lb/0030-verify-checksums; printf 'mount(){ :; }\n. /src/image/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' > $BI/nofn.sh
+rm $BI/lb/0030-verify-checksums
+printf 'mount(){ :; }\n. /src/image/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' >$BI/nofn.sh
 ok "toram: a live-boot without that step: left alone and said, nothing defined in its place" '[ "$(OTR_LIVE_BOOT=$BI/lb sh $BI/nofn.sh 2>$BI/err)" = end ] && grep -q "Verify_checksums not found" $BI/err'
 
 # --- openthinrdp-growroot: the root on mmcblk0p2, the card larger
-printf '#!/bin/sh\necho /dev/mmcblk0p2\n' > $BI/bin/findmnt
-printf '#!/bin/sh\necho mmcblk0\n' > $BI/bin/lsblk
-printf '#!/bin/sh\necho "sfdisk $* < $(cat)" >> "$CALLS"; exit ${SFRC:-0}\n' > $BI/bin/sfdisk
-printf '#!/bin/sh\necho "partx $*" >> "$CALLS"; [ -n "$PXRC" ] && exit 1; echo $GROWN > "$OTR_SYS/class/block/mmcblk0p2/size"\n' > $BI/bin/partx
-printf '#!/bin/sh\necho "Block count: $BLOCKS"; echo "Block size: 4096"\n' > $BI/bin/dumpe2fs
-printf '#!/bin/sh\necho "resize2fs $*" >> "$CALLS"; exit ${RSRC:-0}\n' > $BI/bin/resize2fs
-printf '#!/bin/sh\necho "systemctl $*" >> "$CALLS"\n' > $BI/bin/systemctl
-printf '#!/bin/sh\necho head; echo "x 6G"\n' > $BI/bin/df
+printf '#!/bin/sh\necho /dev/mmcblk0p2\n' >$BI/bin/findmnt
+printf '#!/bin/sh\necho mmcblk0\n' >$BI/bin/lsblk
+printf '#!/bin/sh\necho "sfdisk $* < $(cat)" >> "$CALLS"; exit ${SFRC:-0}\n' >$BI/bin/sfdisk
+printf '#!/bin/sh\necho "partx $*" >> "$CALLS"; [ -n "$PXRC" ] && exit 1; echo $GROWN > "$OTR_SYS/class/block/mmcblk0p2/size"\n' >$BI/bin/partx
+printf '#!/bin/sh\necho "Block count: $BLOCKS"; echo "Block size: 4096"\n' >$BI/bin/dumpe2fs
+printf '#!/bin/sh\necho "resize2fs $*" >> "$CALLS"; exit ${RSRC:-0}\n' >$BI/bin/resize2fs
+printf '#!/bin/sh\necho "systemctl $*" >> "$CALLS"\n' >$BI/bin/systemctl
+printf '#!/bin/sh\necho head; echo "x 6G"\n' >$BI/bin/df
 chmod +x $BI/bin/*
 # card CARD-SECTORS: partition 1 at 2048, partition 2 (the root) from 1050624 with 4194304 sectors
-card(){ rm -rf $BI/sys; local p; for p in "mmcblk0 0 $1" "mmcblk0/mmcblk0p1 2048 1048576" "mmcblk0/mmcblk0p2 1050624 4194304"; do set -- $p; mkdir -p $BI/sys/class/block/$1; echo $2 > $BI/sys/class/block/$1/start; echo $3 > $BI/sys/class/block/$1/size; done
-  rm $BI/sys/class/block/mmcblk0/start; echo 2 > $BI/sys/class/block/mmcblk0/mmcblk0p2/partition; ln -s mmcblk0/mmcblk0p2 $BI/sys/class/block/mmcblk0p2; }
-grow(){ : > $BI/calls; CALLS=$BI/calls OTR_SYS=$BI/sys PATH=$BI/bin:$PATH SFRC=${SFRC:-0} PXRC=${PXRC:-} RSRC=${RSRC:-0} GROWN=14000000 BLOCKS=${BLOCKS:-524288} bash /src/image/rpi/openthinrdp-growroot > $BI/out 2>&1; GRC=$?; }
-groff(){ grep -qx "systemctl disable openthinrdp-growroot.service" $BI/calls; }
-card 15523840; grow
+card() {
+  rm -rf $BI/sys
+  local p
+  for p in "mmcblk0 0 $1" "mmcblk0/mmcblk0p1 2048 1048576" "mmcblk0/mmcblk0p2 1050624 4194304"; do
+    set -- $p
+    mkdir -p $BI/sys/class/block/$1
+    echo $2 >$BI/sys/class/block/$1/start
+    echo $3 >$BI/sys/class/block/$1/size
+  done
+  rm $BI/sys/class/block/mmcblk0/start
+  echo 2 >$BI/sys/class/block/mmcblk0/mmcblk0p2/partition
+  ln -s mmcblk0/mmcblk0p2 $BI/sys/class/block/mmcblk0p2
+}
+grow() {
+  : >$BI/calls
+  CALLS=$BI/calls OTR_SYS=$BI/sys PATH=$BI/bin:$PATH SFRC=${SFRC:-0} PXRC=${PXRC:-} RSRC=${RSRC:-0} GROWN=14000000 BLOCKS=${BLOCKS:-524288} bash /src/image/rpi/openthinrdp-growroot >$BI/out 2>&1
+  GRC=$?
+}
+groff() { grep -qx "systemctl disable openthinrdp-growroot.service" $BI/calls; }
+card 15523840
+grow
 ok "growroot: the last partition grows to the end of the card, then its file system, and the service turns itself off" '[ $GRC = 0 ] && [ "$(sed "s/^systemctl.*/off/" $BI/calls)" = "sfdisk -q --no-reread --no-tell-kernel -N 2 /dev/mmcblk0 < , +
 partx -u --nr 2 /dev/mmcblk0
 resize2fs /dev/mmcblk0p2
 off" ]'
-card 15523840; mkdir -p $BI/sys/class/block/mmcblk0/mmcblk0p3; echo 6000000 > $BI/sys/class/block/mmcblk0/mmcblk0p3/start; grow
+card 15523840
+mkdir -p $BI/sys/class/block/mmcblk0/mmcblk0p3
+echo 6000000 >$BI/sys/class/block/mmcblk0/mmcblk0p3/start
+grow
 ok "growroot: a partition after the root: the table is not touched" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|resize2fs" $BI/calls && grep -q "not the last partition" $BI/out && groff'
-card 5300000; grow
+card 5300000
+grow
 ok "growroot: less than 64 MB left: nothing written, turned off" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|resize2fs" $BI/calls && groff'
-card 5300000; BLOCKS=262144; grow; BLOCKS=
+card 5300000
+BLOCKS=262144
+grow
+BLOCKS=
 ok "growroot: a file system cut short of its partition by a power loss is grown, the table not touched" '[ $GRC = 0 ] && grep -qx "resize2fs /dev/mmcblk0p2" $BI/calls && ! grep -q sfdisk $BI/calls && groff'
-card 15523840; SFRC=1; grow; SFRC=0
+card 15523840
+SFRC=1
+grow
+SFRC=0
 ok "growroot: sfdisk fails: an error, nothing more done, tried again at the next start" '[ $GRC = 1 ] && ! grep -q "partx\|resize2fs\|systemctl" $BI/calls'
-card 15523840; PXRC=1; grow; PXRC=
+card 15523840
+PXRC=1
+grow
+PXRC=
 ok "growroot: partx fails: the file system waits for the next start, the service stays on" '[ $GRC = 1 ] && ! grep -q "resize2fs\|systemctl" $BI/calls'
-card 15523840; RSRC=1; grow; RSRC=0
+card 15523840
+RSRC=1
+grow
+RSRC=0
 ok "growroot: resize2fs fails: an error, the service stays on" '[ $GRC = 1 ] && ! grep -q systemctl $BI/calls'
-printf '#!/bin/sh\necho ""\n' > $BI/bin/lsblk; card 15523840; grow
+printf '#!/bin/sh\necho ""\n' >$BI/bin/lsblk
+card 15523840
+grow
 ok "growroot: a root that is not a partition of a disk: nothing written, turned off" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|resize2fs" $BI/calls && groff'
 rm -rf $BI

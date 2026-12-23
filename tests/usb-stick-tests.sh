@@ -1,9 +1,15 @@
 # --- the stick of a site written on a USB stick of a device by the manager over SSH (usb-stick.sh): a stand-in
 # lsblk (a USB stick, a disk inside, the live stick this device starts from), a file in place of the stick
 (
-  S=/tmp/stk; rm -rf $S; mkdir -p $S/bin
-  truncate -s 8M $S/sdb; truncate -s 8M $S/sde; truncate -s 8M $S/sdc; truncate -s 8M $S/sda; truncate -s 1M $S/sdd
-  cat > $S/bin/lsblk <<'EOS'
+  S=/tmp/stk
+  rm -rf $S
+  mkdir -p $S/bin
+  truncate -s 8M $S/sdb
+  truncate -s 8M $S/sde
+  truncate -s 8M $S/sdc
+  truncate -s 8M $S/sda
+  truncate -s 1M $S/sdd
+  cat >$S/bin/lsblk <<'EOS'
 #!/bin/bash
 case "$*" in
   "-dnbpPo NAME,TRAN,TYPE,SIZE,MODEL")
@@ -21,38 +27,52 @@ case "$*" in
 esac
 EOS
   chmod +x $S/bin/lsblk
-  cat > $S/bin/udevadm <<'EOS2'
+  cat >$S/bin/udevadm <<'EOS2'
 #!/bin/bash
 case "$5" in */sdd) echo ID_VENDOR_ID=1234; echo ID_MODEL_ID=5678 ;; *) echo ID_VENDOR_ID=aaaa; echo ID_MODEL_ID=bbbb ;; esac
 EOS2
-  printf '#!/bin/bash\n[ -f /tmp/stk/busy ] && echo /media/DATA\n' > $S/bin/findmnt; printf '#!/bin/bash\nexit 1\n' > $S/bin/umount
+  printf '#!/bin/bash\n[ -f /tmp/stk/busy ] && echo /media/DATA\n' >$S/bin/findmnt
+  printf '#!/bin/bash\nexit 1\n' >$S/bin/umount
   chmod +x $S/bin/udevadm $S/bin/findmnt $S/bin/umount
   export PATH=$S/bin:$PATH
-  $OTR/usb-stick.sh list > $S/list
-  head -c 1048576 /dev/urandom > $S/body; head -c 512 /dev/urandom > $S/mbr
-  : > $OTR_EVENTS
-  : > $OTR_EVENTS
-  cat $S/body $S/mbr | $OTR/usb-stick.sh write /tmp/stk/sdb 1048576 > $S/w.out 2>&1; echo $? > $S/w.rc
-  $OTR/usb-stick.sh sum /tmp/stk/sdb $((1048576 + 512)) > $S/sum
-  cat $S/mbr $S/body | sha256sum | cut -d' ' -f1 > $S/want
-  head -c 512 $S/sdb | cmp -s - $S/mbr && tail -c +513 $S/sdb | head -c 1048576 | cmp -s - $S/body && echo same > $S/same
-  for d in sda sdc; do echo | $OTR/usb-stick.sh write /tmp/stk/$d 512 >> $S/refused; echo "rc $?" >> $S/refused; done
-  echo | $OTR/usb-stick.sh write /tmp/stk/sdd 1048576 > $S/small
-  echo | $OTR/usb-stick.sh write /tmp/stk/sdb 1000 > $S/odd
+  $OTR/usb-stick.sh list >$S/list
+  head -c 1048576 /dev/urandom >$S/body
+  head -c 512 /dev/urandom >$S/mbr
+  : >$OTR_EVENTS
+  : >$OTR_EVENTS
+  cat $S/body $S/mbr | $OTR/usb-stick.sh write /tmp/stk/sdb 1048576 >$S/w.out 2>&1
+  echo $? >$S/w.rc
+  $OTR/usb-stick.sh sum /tmp/stk/sdb $((1048576 + 512)) >$S/sum
+  cat $S/mbr $S/body | sha256sum | cut -d' ' -f1 >$S/want
+  head -c 512 $S/sdb | cmp -s - $S/mbr && tail -c +513 $S/sdb | head -c 1048576 | cmp -s - $S/body && echo same >$S/same
+  for d in sda sdc; do
+    echo | $OTR/usb-stick.sh write /tmp/stk/$d 512 >>$S/refused
+    echo "rc $?" >>$S/refused
+  done
+  echo | $OTR/usb-stick.sh write /tmp/stk/sdd 1048576 >$S/small
+  echo | $OTR/usb-stick.sh write /tmp/stk/sdb 1000 >$S/odd
   # a disk passed whole to Windows (USB_REDIRECT) is not listed nor written; USB_LOCAL keeps it here again
   cp -a "$OTR_CONF" $S/conf.keep 2>/dev/null
-  printf 'USB_REDIRECT=1234:5678\n' > "$OTR_CONF"; $OTR/usb-stick.sh list > $S/list-redir
-  echo | $OTR/usb-stick.sh write /tmp/stk/sdd 512 > $S/redir-write 2>&1; echo $? >> $S/redir-write
-  printf 'USB_REDIRECT=1234:5678\nUSB_LOCAL=1234:5678\n' > "$OTR_CONF"; $OTR/usb-stick.sh list > $S/list-local
-  if [ -f $S/conf.keep ]; then cp -a $S/conf.keep "$OTR_CONF"; else : > "$OTR_CONF"; fi
+  printf 'USB_REDIRECT=1234:5678\n' >"$OTR_CONF"
+  $OTR/usb-stick.sh list >$S/list-redir
+  echo | $OTR/usb-stick.sh write /tmp/stk/sdd 512 >$S/redir-write 2>&1
+  echo $? >>$S/redir-write
+  printf 'USB_REDIRECT=1234:5678\nUSB_LOCAL=1234:5678\n' >"$OTR_CONF"
+  $OTR/usb-stick.sh list >$S/list-local
+  if [ -f $S/conf.keep ]; then cp -a $S/conf.keep "$OTR_CONF"; else : >"$OTR_CONF"; fi
   # an input that stops early: an error, and no table written
-  head -c 1000 /dev/urandom | $OTR/usb-stick.sh write /tmp/stk/sdb 1048576 > $S/short 2>&1; echo $? >> $S/short
+  head -c 1000 /dev/urandom | $OTR/usb-stick.sh write /tmp/stk/sdb 1048576 >$S/short 2>&1
+  echo $? >>$S/short
   # something of the stick that cannot be unmounted: nothing is written
-  cp $S/sdb $S/sdb.before; touch $S/busy
-  head -c 1048576 /dev/urandom | cat - $S/mbr | $OTR/usb-stick.sh write /tmp/stk/sdb 1048576 > $S/busy-write 2>&1; echo $? >> $S/busy-write
+  cp $S/sdb $S/sdb.before
+  touch $S/busy
+  head -c 1048576 /dev/urandom | cat - $S/mbr | $OTR/usb-stick.sh write /tmp/stk/sdb 1048576 >$S/busy-write 2>&1
+  echo $? >>$S/busy-write
   # an umount that says yes while the partition is still mounted: looked at again, refused all the same
-  printf '#!/bin/bash\nexit 0\n' > $S/bin/umount; touch $S/busy
-  head -c 1048576 /dev/urandom | cat - $S/mbr | $OTR/usb-stick.sh write /tmp/stk/sdb 1048576 > $S/lie-write 2>&1; echo $? >> $S/lie-write
+  printf '#!/bin/bash\nexit 0\n' >$S/bin/umount
+  touch $S/busy
+  head -c 1048576 /dev/urandom | cat - $S/mbr | $OTR/usb-stick.sh write /tmp/stk/sdb 1048576 >$S/lie-write 2>&1
+  echo $? >>$S/lie-write
   rm -f $S/busy
 )
 ok "USB stick of a device: only its USB disks, never one with something mounted outside /media (the live stick, a system on LVM through its mapper device) nor a disc" '[ "$(cat /tmp/stk/list)" = "$(printf "/tmp/stk/sdb\t8388608\tUltra Fit\n/tmp/stk/sdd\t1048576\tTiny")" ]'

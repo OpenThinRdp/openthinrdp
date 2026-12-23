@@ -12,40 +12,55 @@
 # without a configuration and Windows gets a broken device; given back it raises no "plugged in" event.
 . /opt/openthinrdp/lib/common.sh
 H=/run/openthinrdp-usb-held
-release(){ local p
+release() {
+  local p
   for p in $(sort -u "$H" 2>/dev/null); do
-    [[ $p =~ ^/sys/devices/[A-Za-z0-9:./_-]+-port[0-9]+$ ]] && [[ $p != *..* ]] && [ -f "$p/disable" ] && echo 0 > "$p/disable"
+    [[ $p =~ ^/sys/devices/[A-Za-z0-9:./_-]+-port[0-9]+$ ]] && [[ $p != *..* ]] && [ -f "$p/disable" ] && echo 0 >"$p/disable"
   done
-  rm -f "$H"; }
+  rm -f "$H"
+}
 # a device with a keyboard or mouse interface (HID, boot protocol 1 or 2): the person at the device types on it, it is
 # never switched off here, whatever ids were asked (FreeRDP does not pass these whole either: usb_all_ids)
-hid_boot(){ local i c p
+hid_boot() {
+  local i c p
   for i in "$1"/*:*; do
-    c=""; { read -r c < "$i/bInterfaceClass"; } 2>/dev/null
+    c=""
+    { read -r c <"$i/bInterfaceClass"; } 2>/dev/null
     [ "$c" = 03 ] || continue
-    p=""; { read -r p < "$i/bInterfaceProtocol"; } 2>/dev/null
-    case "$p" in 01|02) return 0 ;; esac
+    p=""
+    { read -r p <"$i/bInterfaceProtocol"; } 2>/dev/null
+    case "$p" in 01 | 02) return 0 ;; esac
   done
-  return 1; }
+  return 1
+}
 case "$1" in
   hold)
     shift
-    for id in "$@"; do [[ $id =~ ^[0-9a-f]{4}:[0-9a-f]{4}$ ]] || { echo "not a VID:PID: $id" >&2; exit 2; }; done
-    release   # anything still held from a previous connection
+    for id in "$@"; do [[ $id =~ ^[0-9a-f]{4}:[0-9a-f]{4}$ ]] || {
+      echo "not a VID:PID: $id" >&2; exit 2
+    }; done
+    release # anything still held from a previous connection
     systemctl stop openthinrdp-usb-release.timer >/dev/null 2>&1
-    . "$OTR/lib/usb.sh"; SYS=" $(usb_system_ids | tr '\n' ' ') "
+    . "$OTR/lib/usb.sh"
+    SYS=" $(usb_system_ids | tr '\n' ' ') "
     for d in "${USB_SYS:-/sys/bus/usb/devices}"/[0-9]*-[0-9]*; do
-      n=${d##*/}; [[ $n =~ ^[0-9]+-[0-9.]+$ ]] && [ -f "$d/idVendor" ] || continue
-      [ "$(cat "$d/bDeviceClass" 2>/dev/null)" = 09 ] && continue          # never a hub
+      n=${d##*/}
+      [[ $n =~ ^[0-9]+-[0-9.]+$ ]] && [ -f "$d/idVendor" ] || continue
+      [ "$(cat "$d/bDeviceClass" 2>/dev/null)" = 09 ] && continue                # never a hub
       hid_boot "$d" && continue                                                  # never a keyboard or a mouse
-      [[ $SYS == *" $(cat "$d/idVendor"):$(cat "$d/idProduct") "* ]] && continue   # never the disk of the system
+      [[ $SYS == *" $(cat "$d/idVendor"):$(cat "$d/idProduct") "* ]] && continue # never the disk of the system
       [[ " $* " == *" $(cat "$d/idVendor"):$(cat "$d/idProduct") "* ]] || continue
       p=$(readlink -f "$d/port") && [ -f "$p/disable" ] || continue
-      echo 1 > "$p/disable" && echo "$p" >> "$H"
+      echo 1 >"$p/disable" && echo "$p" >>"$H"
     done
     [ -s "$H" ] && systemd-run --on-active=120 --unit=openthinrdp-usb-release --collect "$0" release >/dev/null 2>&1
-    exit 0 ;;
+    exit 0
+    ;;
   release)
-    release; systemctl stop openthinrdp-usb-release.timer >/dev/null 2>&1; exit 0 ;;
-  *) echo "usage: $0 hold VID:PID... | release" >&2; exit 2 ;;
+    release
+    systemctl stop openthinrdp-usb-release.timer >/dev/null 2>&1; exit 0
+    ;;
+  *)
+    echo "usage: $0 hold VID:PID... | release" >&2; exit 2
+    ;;
 esac

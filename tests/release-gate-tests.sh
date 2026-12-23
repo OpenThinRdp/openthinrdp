@@ -1,13 +1,16 @@
 # The gate of the signing: make-update.sh -k with the project key signs only a package the release suite passed
 # (tests/release/lib/report.py). Sourced by run-tests.sh. A throw-away key takes the place of the project's in a copy.
-rm -rf /tmp/gt /tmp/gt-gpg; cp -a /src /tmp/gt; rm -rf /tmp/gt/out; mkdir -m 700 /tmp/gt-gpg
+rm -rf /tmp/gt /tmp/gt-gpg
+cp -a /src /tmp/gt
+rm -rf /tmp/gt/out
+mkdir -m 700 /tmp/gt-gpg
 GNUPGHOME=/tmp/gt-gpg gpg --batch --quiet --passphrase '' --quick-gen-key g@example.invalid rsa2048 sign never 2>/dev/null
-GNUPGHOME=/tmp/gt-gpg gpg --batch --armor --export g@example.invalid > /tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
+GNUPGHOME=/tmp/gt-gpg gpg --batch --armor --export g@example.invalid >/tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
 rm -f /tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
-gtsign(){ GT=$(GNUPGHOME=/tmp/gt-gpg /tmp/gt/management/publish/make-update.sh -v "$@" -k g@example.invalid 2>&1); }
-gtrefused(){ ! gtsign "$@" && echo "$GT" | grep -q '^NOT SIGNED: ' && [ ! -e "/tmp/gt/out/update-$1/LATEST.txt.sig" ]; }
+gtsign() { GT=$(GNUPGHOME=/tmp/gt-gpg /tmp/gt/management/publish/make-update.sh -v "$@" -k g@example.invalid 2>&1); }
+gtrefused() { ! gtsign "$@" && echo "$GT" | grep -q '^NOT SIGNED: ' && [ ! -e "/tmp/gt/out/update-$1/LATEST.txt.sig" ]; }
 # gtreport VERSION [python to spoil it]: a green report of the package of VERSION, made without the key
-gtreport(){ /tmp/gt/management/publish/make-update.sh -v "$1" >/dev/null 2>&1 &&
+gtreport() { /tmp/gt/management/publish/make-update.sh -v "$1" >/dev/null 2>&1 &&
   python3 - "$1" "${2:-pass}" <<'PY'
 import json, os, re, sys
 v, spoil = sys.argv[1], sys.argv[2]

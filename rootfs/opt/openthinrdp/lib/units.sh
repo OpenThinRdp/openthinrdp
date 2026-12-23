@@ -22,7 +22,7 @@ OTR_GENERATORS_MASKED="systemd-ssh-generator"
 
 # units_set: enables, disables and masks as above; Debian's security updates never masked (their timers follow
 # SECURITY_UPDATES, apply.sh). Fails when a unit of OpenThinRDP is missing (the build stops; an update logs it).
-units_set(){
+units_set() {
   systemctl enable $OTR_UNITS_ON || return 1
   systemctl disable getty@tty1.service 2>/dev/null || true
   systemctl mask $OTR_UNITS_MASKED || return 1

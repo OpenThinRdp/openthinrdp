@@ -11,12 +11,17 @@ K=$(cfg SESSION_CLOSE_KEY)
 case "$1" in
   key)
     [ -n "$K" ] || exit 0
-    if [ -z "${2:-}" ]; then echo "$K"
+    if [ -z "${2:-}" ]; then
+      echo "$K"
     elif [ "$2" = "$K" ]; then
-      : > "$OTR_KRUN/kiosk.userclose"
+      : >"$OTR_KRUN/kiosk.userclose"
       echo key-local
       # FreeRDP waits for this script: it ends right after, not under it
-      ( sleep 0.3; pkill -TERM -u "$(id -u)" -x xfreerdp3 ) >/dev/null 2>&1 &
-    fi ;;
+      (
+        sleep 0.3
+        pkill -TERM -u "$(id -u)" -x xfreerdp3
+      ) >/dev/null 2>&1 &
+    fi
+    ;;
 esac
 exit 0

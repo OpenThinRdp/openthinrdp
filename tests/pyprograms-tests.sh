@@ -3,8 +3,9 @@
 PD=$(mktemp -d)
 
 # --- vncbridge.py: started against a stand-in for x11vnc, spoken to with raw WebSocket frames ------------------------
-mkdir -p $PD/web/empty; echo '<html>viewer</html>' > $PD/web/index.html
-cat > $PD/bridge.py <<'PY'
+mkdir -p $PD/web/empty
+echo '<html>viewer</html>' >$PD/web/index.html
+cat >$PD/bridge.py <<'PY'
 import base64, hashlib, os, socket, struct, subprocess, sys, threading, time
 OTR, PD = sys.argv[1], sys.argv[2]
 res = []
@@ -180,78 +181,112 @@ LPORT = LP2; s, head, _ = handshake(); closed(s); b2.terminate(); e2 = b2.stderr
 check('x11vnc-down-logged', 'cannot reach x11vnc' in e2)
 print('\n'.join(res))
 PY
-python3 -I $PD/bridge.py $OTR $PD > $PD/bridge.out 2> $PD/bridge.err
+python3 -I $PD/bridge.py $OTR $PD >$PD/bridge.out 2>$PD/bridge.err
 for n in accept banner frame-short frame-len126 frame-len127 to-browser pong huge-refused rsv-refused fragment-refused vnc-closed-on-leave foreign-host foreign-origin tunnel-port-ok other-local-origin head-foreign-host head-ok foreign-not-counted page no-listing viewer-cap logged-refusals x11vnc-down-logged token-ok token-wrong token-missing-no-origin token-missing-local-origin token-missing-foreign-origin token-short token-empty stops-after-5-refused; do
   ok "vncbridge: $n" 'grep -qx "OK $n" $PD/bridge.out || { cat $PD/bridge.err; false; }'
 done
-python3 $OTR/vncbridge.py >/dev/null 2>$PD/usage.err; r=$?
+python3 $OTR/vncbridge.py >/dev/null 2>$PD/usage.err
+r=$?
 ok "vncbridge: without its three arguments it says how it is used and ends with 2, no traceback" '[ $r = 2 ] && grep -q "^usage: vncbridge.py" $PD/usage.err && ! grep -q Traceback $PD/usage.err'
 ok "remote-screen.sh: prints a TOKEN of 24 characters of [A-Za-z0-9_-] written to a file of the one-time folder" 'grep -q "TK=\$(tr -dc .A-Za-z0-9_-. < /dev/urandom | head -c 24)" $OTR/remote-screen.sh && grep -q "echo \"TOKEN=\$TK\"" $OTR/remote-screen.sh'
 # source check: the "run" mode is the unit of systemd, it cannot be run in the container. The bridge's errors are not
 # thrown away: they are the unit's (the journal, which stays after the remote screen ended)
 ok "remote-screen.sh: what the bridge says stays in the journal of the unit, not in a file the end deletes" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null &\$" $OTR/remote-screen.sh && ! grep -q "openthinrdp-remote-screen.log" $OTR/remote-screen.sh'
 # the remote screen starts as root: the folder it writes into must be root's, so the kiosk account cannot plant a link in it
-RS=$(mktemp -d); mkdir -p $RS/bin
-for c in pgrep x11vnc systemd-run systemctl; do printf '#!/bin/bash\nexit 0\n' > $RS/bin/$c; done
+RS=$(mktemp -d)
+mkdir -p $RS/bin
+for c in pgrep x11vnc systemd-run systemctl; do printf '#!/bin/bash\nexit 0\n' >$RS/bin/$c; done
 # ss: the listeners of the ports, held by process 101 (RS_P6080) and 102 (RS_P5900); PROC says whose they are
-cat > $RS/bin/ss <<'SS'
+cat >$RS/bin/ss <<'SS'
 #!/bin/bash
 echo "LISTEN 0 5 127.0.0.1:6080 0.0.0.0:* users:((\"python3\",pid=${RS_P6080:-101},fd=3))"
 echo "LISTEN 0 5 127.0.0.1:5900 0.0.0.0:* users:((\"x11vnc\",pid=${RS_P5900:-102},fd=3))"
 SS
 mkdir -p $RS/proc/101 $RS/proc/102 $RS/proc/666
-for i in 101 102; do echo "0::/system.slice/otr-remote-screen.service" > $RS/proc/$i/cgroup; done
-echo "0::/user.slice/user-1000.slice/session-1.scope" > $RS/proc/666/cgroup
+for i in 101 102; do echo "0::/system.slice/otr-remote-screen.service" >$RS/proc/$i/cgroup; done
+echo "0::/user.slice/user-1000.slice/session-1.scope" >$RS/proc/666/cgroup
 export OTR_PROC=$RS/proc
-printf '#!/bin/bash\nprintf "%%s\\n" "$@" > '$RS'/systemd-run.args\n' > $RS/bin/systemd-run
-chmod 755 $RS/bin/*; rm -rf /run/openthinrdp-rs
-PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" > '$RS'/systemd-run.args\n' >$RS/bin/systemd-run
+chmod 755 $RS/bin/*
+rm -rf /run/openthinrdp-rs
+PATH=$RS/bin:$PATH $OTR/remote-screen.sh start >$RS/out 2>&1
 ok "remote screen: the folder is root's (755), the files are the kiosk account's (600), its ports its own" '[ "$(stat -c %U:%a /run/openthinrdp-rs)" = root:755 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/vnc.pass)" = kiosk:600 ] && [ "$(stat -c %U:%a /run/openthinrdp-rs/token)" = kiosk:600 ] && grep -qx "PORT=6080" $RS/out'
 ok "remote screen: the unit is started with the full path of the script" 'p=$(readlink -f $OTR/remote-screen.sh); grep -qx "$p" $RS/systemd-run.args && grep -qx "ExecStopPost=$p cleanup" $RS/systemd-run.args'
-cp $OTR_CONF $RS/conf.was 2>/dev/null; echo REMOTE_CONSENT=ask >> $OTR_CONF
-rsask(){ echo $1 > $RS/answer; rm -rf $RS/ask.args $RS/systemd-run.args /run/openthinrdp-rs; : > $OTR_EVENTS; PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1; RSRC=$?; }
+cp $OTR_CONF $RS/conf.was 2>/dev/null
+echo REMOTE_CONSENT=ask >>$OTR_CONF
+rsask() {
+  echo $1 >$RS/answer
+  rm -rf $RS/ask.args $RS/systemd-run.args /run/openthinrdp-rs
+  : >$OTR_EVENTS
+  PATH=$RS/bin:$PATH $OTR/remote-screen.sh start >$RS/out 2>&1
+  RSRC=$?
+}
 # the screens of the device: the answer of the question, no notice
-printf '#!/bin/bash\n[[ "$*" == *"kiosk.screens.ask ask "* ]] || exit 0\nexit "$(cat %s/answer)"\n' $RS > $RS/bin/runuser; chmod 755 $RS/bin/runuser
+printf '#!/bin/bash\n[[ "$*" == *"kiosk.screens.ask ask "* ]] || exit 0\nexit "$(cat %s/answer)"\n' $RS >$RS/bin/runuser
+chmod 755 $RS/bin/runuser
 rsask 0
 ok "remote screen with consent: a yes starts it" '[ $RSRC = 0 ] && grep -q "^TOKEN=" $RS/out && [ -s $RS/systemd-run.args ] && grep -q "allowed by the user of the device" $OTR_EVENTS'
-for a in 11:refused 70:"no answer" 1:refused 125:refused; do rsask ${a%%:*}
+for a in 11:refused 70:"no answer" 1:refused 125:refused; do
+  rsask ${a%%:*}
   ok "remote screen with consent: answer ${a%%:*} is a refusal: ERROR=REFUSED, exit 8, nothing started, no password written" '[ $RSRC = 8 ] && [ "$(cat $RS/out)" = "ERROR=REFUSED" ] && [ ! -e $RS/systemd-run.args ] && [ ! -e /run/openthinrdp-rs ] && grep -q "not allowed by the user of the device (${a#*:})" $OTR_EVENTS'
 done
 if [ -f $RS/conf.was ]; then cp $RS/conf.was $OTR_CONF; else rm -f $OTR_CONF; fi
-rm -f $RS/bin/runuser; PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > /dev/null 2>&1
+rm -f $RS/bin/runuser
+PATH=$RS/bin:$PATH $OTR/remote-screen.sh start >/dev/null 2>&1
 $OTR/remote-screen.sh cleanup >/dev/null 2>&1
 ok "remote screen: the cleanup removes the folder of the password" '[ ! -e /run/openthinrdp-rs ]'
 # a program of somebody else on one of the ports (it would get the tunnel, the password and the token): not started
 for c in "RS_P6080=666 6080" "RS_P5900=666 5900"; do
-  env "${c% *}" PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1; r=$?
+  env "${c% *}" PATH=$RS/bin:$PATH $OTR/remote-screen.sh start >$RS/out 2>&1
+  r=$?
   ok "remote screen: port ${c#* } held by a program that is not the remote screen: refused, nothing given" '[ $r = 7 ] && grep -q "^ERROR=did not start" $RS/out && ! grep -qE "^(PASSWORD|TOKEN)=" $RS/out'
 done
-printf '#!/bin/bash\n[ "$1" = is-active ] && exit 3\nexit 0\n' > $RS/bin/systemctl
-PATH=$RS/bin:$PATH $OTR/remote-screen.sh start > $RS/out 2>&1; r=$?
+printf '#!/bin/bash\n[ "$1" = is-active ] && exit 3\nexit 0\n' >$RS/bin/systemctl
+PATH=$RS/bin:$PATH $OTR/remote-screen.sh start >$RS/out 2>&1
+r=$?
 ok "remote screen: the unit not active: refused also when the ports answer" '[ $r = 7 ] && ! grep -qE "^(PASSWORD|TOKEN)=" $RS/out'
-unset OTR_PROC; $OTR/remote-screen.sh cleanup >/dev/null 2>&1; rm -rf $RS
+unset OTR_PROC
+$OTR/remote-screen.sh cleanup >/dev/null 2>&1
+rm -rf $RS
 rm -rf $RS
 
 # --- lib/signin-keygen.py: what can be tested without a TPM -----------------------------------------------------------
-python3 $OTR/lib/signin-keygen.py >/dev/null 2>$PD/k1.err; k1=$?
-echo 1234 | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k2.err; k2=$?
-echo 0123456789abcdef0123456789abcdef | python3 $OTR/lib/signin-keygen.py $PD/nodir/k.tss >/dev/null 2>$PD/k3.err; k3=$?
-echo 0123456789ABCDEF0123456789abcdef | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k4.err; k4=$?
-echo 0123456789abcdef0123456789abcdef | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k5.err; k5=$?
+python3 $OTR/lib/signin-keygen.py >/dev/null 2>$PD/k1.err
+k1=$?
+echo 1234 | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k2.err
+k2=$?
+echo 0123456789abcdef0123456789abcdef | python3 $OTR/lib/signin-keygen.py $PD/nodir/k.tss >/dev/null 2>$PD/k3.err
+k3=$?
+echo 0123456789ABCDEF0123456789abcdef | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k4.err
+k4=$?
+echo 0123456789abcdef0123456789abcdef | python3 $OTR/lib/signin-keygen.py $PD/k.tss >/dev/null 2>$PD/k5.err
+k5=$?
 ok "signin-keygen: the usage, a bad authorization (length, capitals) and an unwritable file are told as what they are, each ends with a code" '[ $k1 = 1 ] && grep -q "^usage: signin-keygen.py FILE" $PD/k1.err && [ $k2 = 1 ] && grep -q "32 hexadecimal" $PD/k2.err &&
   [ $k4 = 1 ] && grep -q "32 hexadecimal" $PD/k4.err && [ $k3 = 1 ] && grep -q "cannot write .*nodir/k.tss" $PD/k3.err && ! grep -q "TPM" $PD/k3.err'
 ok "signin-keygen: with no TPM it ends with the reason, leaves no key file, and the file would have been made 0600 (umask 077 first)" '[ $k5 = 1 ] && [ ! -e $PD/k.tss ] && grep -q "missing\|did not make" $PD/k5.err &&
   grep -q "^os.umask(0o077)" $OTR/lib/signin-keygen.py'
 ok "signin-key.sh: the wrapped key is 640 for the kiosk group only (FreeRDP of the kiosk reads it), no longer 644" '! grep -q "chmod 644 .*key.tss" $OTR/signin-key.sh && grep -q "chmod 640 \"\$SD/p/\$id.new/key.tss\"" $OTR/signin-key.sh'
 
-P=/run/openthinrdp-update-progress; echo "2 9.9" > $P; updating; r1=$?; ( flock 6; sleep 3 ) 6>>$P & sleep 0.5; updating; r2=$?; rm -f $P
+P=/run/openthinrdp-update-progress
+echo "2 9.9" >$P
+updating
+r1=$?
+(
+  flock 6
+  sleep 3
+) 6>>$P &
+sleep 0.5
+updating
+r2=$?
+rm -f $P
 ok "common.sh updating: while a program holds the lock of the progress file, not for a file left by a power cut" '[ $r1 != 0 ] && [ $r2 = 0 ] || { echo "r1=$r1 r2=$r2"; false; }'
 
 # rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the waiting is
 # tested against a serial.log written here): the marker found ends it with 0, no marker in the time given is 1, a missing log too
-RQ=$(mktemp -d); printf 'kernel messages\nDebian GNU/Linux 13 openthinrdp ttyAMA0\n\nopenthinrdp login: ' > $RQ/serial.log
+RQ=$(mktemp -d)
+printf 'kernel messages\nDebian GNU/Linux 13 openthinrdp ttyAMA0\n\nopenthinrdp login: ' >$RQ/serial.log
 ok "rpi-qemu.sh wait-boot: a login prompt on the serial log is a boot" 'POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 10 | grep -q "^booted after"'
-printf 'kernel messages\nstill starting\n' > $RQ/serial.log
+printf 'kernel messages\nstill starting\n' >$RQ/serial.log
 ok "rpi-qemu.sh wait-boot: no boot marker in the time given is a failure, said" '! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 2 2>$RQ/err && grep -q "no boot marker" $RQ/err'
 ok "rpi-qemu.sh wait-boot: a missing serial log is a failure, a marker of the caller is used" 'rm $RQ/serial.log; ! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 1 2>/dev/null && echo "up now" > $RQ/serial.log && BOOT_MARKER="up now" POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 5 >/dev/null'
 rm -rf $RQ

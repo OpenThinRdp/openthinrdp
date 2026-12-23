@@ -2,17 +2,19 @@
 # The power goes in the middle of the installation, at three points (of the progress the screen shows): the next
 # start shows the sign-in screen and the update is finished.
 OLD=0.4.7
-scenario(){
+scenario() {
   local set point
   rdp_server
   mapfile -t set < <(kept_settings)
   publish "$LATEST"
   http_server
   old_disk $OLD "${set[@]}" UPDATE_FROM=github
-  github_disk "$DISK"; mv "$DISK" "$S/prepared.qcow2"
+  github_disk "$DISK"
+  mv "$DISK" "$S/prepared.qcow2"
   for point in 5 40 75; do
     say "power cut at $point%"
-    rm -f "$DISK"; overlay "$S/prepared.qcow2" "$DISK"
+    rm -f "$DISK"
+    overlay "$S/prepared.qcow2" "$DISK"
     vm_start --fw bios --disk "$DISK"
     need 180 "ssh answers" vm_ssh true
     # waits on the device itself, so that the cut comes right at the point

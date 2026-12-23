@@ -15,24 +15,37 @@
 
 # the disks that hold something mounted outside /media (the system, the live medium, its settings, the swap): the device
 # itself and every ancestor of it (a partition under LVM or LUKS: the mapper device, the partition, the disk)
-busy(){ local l n p; local -A par=() mnt=()
+busy() {
+  local l n p
+  local -A par=() mnt=()
   while IFS= read -r l; do
     [[ $l =~ ^([^ ]*)\ ([^ ]*)\ (.*)$ ]] || continue
-    n=${BASH_REMATCH[1]}; par[$n]=${BASH_REMATCH[2]}
+    n=${BASH_REMATCH[1]}
+    par[$n]=${BASH_REMATCH[2]}
     [ -n "${BASH_REMATCH[3]}" ] && [[ ${BASH_REMATCH[3]} != /media/* ]] && mnt[$n]=1
   done < <(lsblk -nrpo NAME,PKNAME,MOUNTPOINT 2>/dev/null)
   for n in "${!mnt[@]}"; do
     p=$n
-    while [ -n "$p" ]; do echo "$p"; p=${par[$p]-}; [ "$p" != "$n" ] || break; done
-  done | sort -u; }
+    while [ -n "$p" ]; do
+      echo "$p"
+      p=${par[$p]-}
+      [ "$p" != "$n" ] || break
+    done
+  done | sort -u
+}
 
 # a disk the kiosk passes whole to Windows (USB_REDIRECT, unless USB_LOCAL keeps it here, as usb_opt does): Windows uses
 # it, it is not a disk to write here
-whole(){ local id; id=$(usb_dev_id "$1"); [ -n "$id" ] || return 1
+whole() {
+  local id
+  id=$(usb_dev_id "$1")
+  [ -n "$id" ] || return 1
   case " $(cfg USB_LOCAL | tr 'A-F' 'a-f') " in *" $id "*) return 1 ;; esac
-  usb_redirected "$id"; }
+  usb_redirected "$id"
+}
 
-list(){ local l n tp ty sz mo b
+list() {
+  local l n tp ty sz mo b
   b=$(busy)
   while IFS= read -r l; do
     [[ $l =~ NAME=\"([^\"]*)\" ]] && n=${BASH_REMATCH[1]} || continue
@@ -40,48 +53,78 @@ list(){ local l n tp ty sz mo b
     [[ $l =~ TYPE=\"([^\"]*)\" ]] && ty=${BASH_REMATCH[1]} || ty=""
     [[ $l =~ SIZE=\"([0-9]+)\" ]] && sz=${BASH_REMATCH[1]} || sz=0
     [[ $l =~ MODEL=\"([^\"]*)\" ]] && mo=${BASH_REMATCH[1]} || mo=""
-    [ "$tp" = usb ] && [ "$ty" = disk ] && (( sz > 0 )) || continue
-    grep -qxF -- "$n" <<< "$b" && continue
+    [ "$tp" = usb ] && [ "$ty" = disk ] && ((sz > 0)) || continue
+    grep -qxF -- "$n" <<<"$b" && continue
     whole "$n" && continue
-    printf '%s\t%s\t%s\n' "$n" "$sz" "$(tr -cd '[:print:]' <<< "$mo" | sed 's/ *$//')"
-  done < <(lsblk -dnbpPo NAME,TRAN,TYPE,SIZE,MODEL 2>/dev/null); }
+    printf '%s\t%s\t%s\n' "$n" "$sz" "$(tr -cd '[:print:]' <<<"$mo" | sed 's/ *$//')"
+  done < <(lsblk -dnbpPo NAME,TRAN,TYPE,SIZE,MODEL 2>/dev/null)
+}
 
 # a disk of the list, or the reason it is not
-allowed(){ list | cut -f1 | grep -qxF -- "$1" || { echo "ERROR=$1 is not a USB disk this device may write"; exit 3; }; }
+allowed() { list | cut -f1 | grep -qxF -- "$1" || {
+  echo "ERROR=$1 is not a USB disk this device may write"; exit 3
+}; }
 # unmount DISK: what of it is mounted unmounted; 1 when something of it is still mounted
-unmount(){ local p r=0; for p in $(lsblk -nrpo NAME "$1" 2>/dev/null); do
+unmount() {
+  local p r=0
+  for p in $(lsblk -nrpo NAME "$1" 2>/dev/null); do
     findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && umount "$p" 2>/dev/null
     # looked at again: only a partition that is really gone lets the write go on
     findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && r=1
-  done; return $r; }
+  done; return $r
+}
 
 case "$1" in
   list) list ;;
   write)
-    DEV=$2; N=$3
-    [[ $N =~ ^[0-9]+$ ]] && (( N > 0 && N % 512 == 0 )) || { echo "ERROR=a size in sectors"; exit 2; }
+    DEV=$2
+    N=$3
+    [[ $N =~ ^[0-9]+$ ]] && ((N > 0 && N % 512 == 0)) || {
+      echo "ERROR=a size in sectors"; exit 2
+    }
     allowed "$DEV"
     SZ=$(list | awk -F'\t' -v d="$DEV" '$1 == d {print $2}')
-    (( N + 512 <= SZ )) || { echo "ERROR=the stick is too small"; exit 4; }
+    ((N + 512 <= SZ)) || {
+      echo "ERROR=the stick is too small"; exit 4
+    }
     ev "OpenThinRDP stick: $DEV ($SZ bytes) written by the manager"
-    unmount "$DEV" || { echo "ERROR=$DEV is in use and cannot be unmounted"; exit 6; }
+    unmount "$DEV" || {
+      echo "ERROR=$DEV is in use and cannot be unmounted"; exit 6
+    }
     dd if=/dev/zero of="$DEV" bs=1M count=1 conv=fsync status=none 2>/dev/null
     blockdev --rereadpt "$DEV" 2>/dev/null
     # straight to the stick (oflag=direct): the bytes the manager has sent are the ones written, its progress true.
     # dd's own count is read: a standard input that stops early gives less than BYTES and no table is written
     DS=$(mktemp)
-    head -c "$N" | LC_ALL=C dd of="$DEV" bs=4M iflag=fullblock seek=512 oflag=seek_bytes,direct conv=notrunc 2> "$DS" || { rm -f "$DS"; echo "ERROR=writing $DEV failed"; exit 5; }
-    GOT=$(awk '/ bytes/ {print $1; exit}' "$DS"); rm -f "$DS"
-    [ "$GOT" = "$N" ] || { echo "ERROR=only ${GOT:-0} of $N bytes arrived for $DEV"; exit 5; }
-    head -c 512 | dd of="$DEV" bs=512 count=1 conv=notrunc,fsync status=none || { echo "ERROR=writing the table of $DEV failed"; exit 5; }
+    head -c "$N" | LC_ALL=C dd of="$DEV" bs=4M iflag=fullblock seek=512 oflag=seek_bytes,direct conv=notrunc 2>"$DS" || {
+      rm -f "$DS"
+      echo "ERROR=writing $DEV failed"; exit 5
+    }
+    GOT=$(awk '/ bytes/ {print $1; exit}' "$DS")
+    rm -f "$DS"
+    [ "$GOT" = "$N" ] || {
+      echo "ERROR=only ${GOT:-0} of $N bytes arrived for $DEV"; exit 5
+    }
+    head -c 512 | dd of="$DEV" bs=512 count=1 conv=notrunc,fsync status=none || {
+      echo "ERROR=writing the table of $DEV failed"; exit 5
+    }
     # what a mount of the whole disk may have caught while it was written goes, then its partitions appear
-    udevadm settle 2>/dev/null; unmount "$DEV"; blockdev --rereadpt "$DEV" 2>/dev/null
-    echo OK ;;
+    udevadm settle 2>/dev/null
+    unmount "$DEV"
+    blockdev --rereadpt "$DEV" 2>/dev/null
+    echo OK
+    ;;
   sum)
-    DEV=$2; N=$3
-    [[ $N =~ ^[0-9]+$ ]] && (( N > 0 && N % 512 == 0 )) || { echo "ERROR=a size in sectors"; exit 2; }
+    DEV=$2
+    N=$3
+    [[ $N =~ ^[0-9]+$ ]] && ((N > 0 && N % 512 == 0)) || {
+      echo "ERROR=a size in sectors"; exit 2
+    }
     allowed "$DEV"
     blockdev --flushbufs "$DEV" 2>/dev/null
-    dd if="$DEV" bs=1M iflag=direct,count_bytes count="$N" status=none 2>/dev/null | sha256sum | cut -d' ' -f1 ;;
-  *) echo "usage: $0 list | write DEV BYTES | sum DEV BYTES"; exit 2 ;;
+    dd if="$DEV" bs=1M iflag=direct,count_bytes count="$N" status=none 2>/dev/null | sha256sum | cut -d' ' -f1
+    ;;
+  *)
+    echo "usage: $0 list | write DEV BYTES | sum DEV BYTES"; exit 2
+    ;;
 esac

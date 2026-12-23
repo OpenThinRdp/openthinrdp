@@ -16,13 +16,19 @@
 #   7. the initramfs, once
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/apt.sh"
-CD=${1:-}; FW=${2:-}
+CD=${1:-}
+FW=${2:-}
 # FI_*: other places, for the tests
 FI_IRCONF=${FI_IRCONF:-/etc/initramfs-tools/update-initramfs.conf}
 FI_CPUINFO=${FI_CPUINFO:-/proc/cpuinfo}
 t0=$SECONDS
 # purge PKG...: only these packages, never what apt would take with them (lib/apt.sh)
-purge(){ local r; r=$(apt_purge_only '' "$@") || { ev "installation: $* not removed, $r"; return 1; }; }
+purge() {
+  local r
+  r=$(apt_purge_only '' "$@") || {
+    ev "installation: $* not removed, $r"; return 1
+  }
+}
 
 # 1.
 irv=""
@@ -40,7 +46,8 @@ grub_setup || ev "installation: update-grub failed (the boot menu is set at the 
 # 5.
 purge live-boot live-boot-initramfs-tools live-config live-config-systemd live-config-sysvinit live-tools squashfs-tools
 # 6.
-if grep -qs '^vendor_id.*GenuineIntel' "$FI_CPUINFO"; then purge amd64-microcode
+if grep -qs '^vendor_id.*GenuineIntel' "$FI_CPUINFO"; then
+  purge amd64-microcode
 elif grep -qs '^vendor_id.*AuthenticAMD' "$FI_CPUINFO"; then purge intel-microcode; fi
 # 7.
 if [ -f "$FI_IRCONF" ]; then sed -i "s/^update_initramfs=.*/update_initramfs=${irv:-yes}/" "$FI_IRCONF"; fi

@@ -3,10 +3,19 @@
 # Usage: image/build.sh [site folder]    default: image/site, or image/site.example if it does not exist
 # Result: out/openthinrdp-<version>.iso (+ .sha256)
 set -euo pipefail
-HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE")
-SITE=${1:-$HERE/site}; [ -d "$SITE" ] || { echo "No $SITE: building with image/site.example"; SITE=$HERE/site.example; }
-[ -f "$SITE/build.conf" ] || { echo "$SITE/build.conf missing"; exit 1; }
-ENGINE=$(command -v docker || command -v podman) || { echo "Docker or Podman needed"; exit 1; }
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(dirname "$HERE")
+SITE=${1:-$HERE/site}
+[ -d "$SITE" ] || {
+  echo "No $SITE: building with image/site.example"
+  SITE=$HERE/site.example
+}
+[ -f "$SITE/build.conf" ] || {
+  echo "$SITE/build.conf missing"; exit 1
+}
+ENGINE=$(command -v docker || command -v podman) || {
+  echo "Docker or Podman needed"; exit 1
+}
 mkdir -p "$ROOT/out"
 # FREERDP_FROM=openthinrdp (default): FreeRDP with UDP, see image/freerdp/freerdp.conf
 . "$HERE/common.sh"

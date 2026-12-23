@@ -11,11 +11,18 @@ if [ -n "$fp" ]; then
   ev "power off with a session still open (FreeRDP $fp): its threads in session-hang.log, its log in last-session.log"
 fi
 {
-  if [ -s "$OTR_KRUN/kiosk.log.prev" ]; then echo "=== the attempt before"; kread kiosk.log.prev 300000; fi
-  if [ -s "$OTR_KRUN/kiosk.log" ]; then echo "=== the last session, until $(date '+%Y-%m-%d %H:%M:%S')"; kread kiosk.log 2000000; fi
-} > "$OTR_LOG/last-session.log.new" || ev "last session log: could not be written to $OTR_LOG"
+  if [ -s "$OTR_KRUN/kiosk.log.prev" ]; then
+    echo "=== the attempt before"
+    kread kiosk.log.prev 300000
+  fi
+  if [ -s "$OTR_KRUN/kiosk.log" ]; then
+    echo "=== the last session, until $(date '+%Y-%m-%d %H:%M:%S')"
+    kread kiosk.log 2000000
+  fi
+} >"$OTR_LOG/last-session.log.new" || ev "last session log: could not be written to $OTR_LOG"
 # nothing to keep (no session since the start): the one of before stays
-if [ -s "$OTR_LOG/last-session.log.new" ]; then mv -f "$OTR_LOG/last-session.log.new" "$OTR_LOG/last-session.log"
+if [ -s "$OTR_LOG/last-session.log.new" ]; then
+  mv -f "$OTR_LOG/last-session.log.new" "$OTR_LOG/last-session.log"
 else rm -f "$OTR_LOG/last-session.log.new"; fi
 # a session still open at power off: the whole diagnostics, written here (diag/) and sent to the management folder by the next
 # report; it has to fit in the stop time of the unit

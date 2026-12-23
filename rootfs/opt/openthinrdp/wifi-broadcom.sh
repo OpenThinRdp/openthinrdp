@@ -13,14 +13,16 @@
 # mark (the tests).
 . /opt/openthinrdp/lib/common.sh
 WL_CARD=${WL_CARD:-$OTR_LIB/wl-card}
-mp(){ ${MODPROBE:-modprobe} "$@"; }
+mp() { ${MODPROBE:-modprobe} "$@"; }
 # the Broadcom Wi-Fi cards: most PCs have none, and nothing more is done (no wait for udev at every start)
 cards=()
 for d in "${PCISYS:-/sys/bus/pci/devices}"/*; do
   [ "$(cat "$d/vendor" 2>/dev/null)" = 0x14e4 ] || continue
   case "$(cat "$d/class" 2>/dev/null)" in 0x0280*) cards+=("$d") ;; esac
 done
-[ ${#cards[@]} -gt 0 ] || { rm -f "$WL_CARD"; exit 0; }
+[ ${#cards[@]} -gt 0 ] || {
+  rm -f "$WL_CARD"; exit 0
+}
 A=${WL_ALIASES-$(modinfo -F alias wl 2>/dev/null)}
 if [ -z "$A" ]; then
   [ -s "$WL_CARD" ] && ev "Wi-Fi: Broadcom card $(head -c 64 "$WL_CARD") needs Broadcom's driver (wl), not built for the kernel $(uname -r) yet: it is built after the next Debian updates, with a network (a cable)"
@@ -32,22 +34,30 @@ want=""
 for d in "${cards[@]}"; do
   # a network interface of its own, or of the bus core under it (b43 on bcma): a free driver runs it
   { compgen -G "$d/net/*" >/dev/null || compgen -G "$d/*/net/*" >/dev/null; } && continue
-  m=$(cat "$d/modalias" 2>/dev/null); [ -n "$m" ] || continue
+  m=$(cat "$d/modalias" 2>/dev/null)
+  [ -n "$m" ] || continue
   while IFS= read -r a; do
     # shellcheck disable=SC2053  # the alias is a pattern
-    [ -n "$a" ] && [[ ${m,,} == ${a,,} ]] && { want="${d##*/}"; break 2; }
-  done <<< "$A"
+    [ -n "$a" ] && [[ ${m,,} == ${a,,} ]] && {
+      want="${d##*/}"; break 2
+    }
+  done <<<"$A"
 done
 # (wl already loaded: the card is its own now, with its interface)
-[ -n "$want" ] || { [ -d /sys/module/wl ] || rm -f "$WL_CARD"; exit 0; }
-echo "$want" > "$WL_CARD"
+[ -n "$want" ] || {
+  [ -d /sys/module/wl ] || rm -f "$WL_CARD"; exit 0
+}
+echo "$want" >"$WL_CARD"
 # the free drivers that took it without running it let go; wl takes it
 mp -r b43 b43legacy brcmsmac bcma ssb >/dev/null 2>&1
 if mp wl 2>/dev/null; then
   ev "Wi-Fi: Broadcom card $want given to Broadcom's driver (wl)"
 else
-  if secure_boot; then : > /run/openthinrdp-wl-secureboot; ev "Wi-Fi: Broadcom card $want needs Broadcom's driver (wl), refused with Secure Boot on"
+  if secure_boot; then
+    : >/run/openthinrdp-wl-secureboot
+    ev "Wi-Fi: Broadcom card $want needs Broadcom's driver (wl), refused with Secure Boot on"
   else ev "Wi-Fi: Broadcom card $want, Broadcom's driver (wl) did not load"; fi
-  mp b43 >/dev/null 2>&1; mp bcma >/dev/null 2>&1
+  mp b43 >/dev/null 2>&1
+  mp bcma >/dev/null 2>&1
 fi
 exit 0

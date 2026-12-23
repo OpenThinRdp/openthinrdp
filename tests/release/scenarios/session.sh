@@ -3,10 +3,14 @@
 # session (back to the device, then switched off, as set), the server off.
 PASSWORD='Prova-0300!'
 # sign_in PASSWORD: typed on the sign-in screen, the user name already filled in (DEFAULT_USER)
-sign_in(){ vm_type "$1"; vm_key ret; }
+sign_in() {
+  vm_type "$1"
+  vm_key ret
+}
 
-scenario(){
-  rdp_server; nla_server
+scenario() {
+  rdp_server
+  nla_server
   # SHUTDOWN_SECS=0: the end of a session asks, nothing switches off
   device bios "BROKER=10.0.2.2:$NLA_PORT" DEFAULT_USER=tester RDP_CERT=ignore LANGUAGE=it KEYBOARD=us SHUTDOWN_SECS=0
   signin_screen_it
@@ -14,7 +18,8 @@ scenario(){
   need 90 "wrong password: said in Italian" screen_has 'password.*(non valid|errat)|non validi'
   vm_key ret
   gssh "sudo -n sed -i 's/^BROKER=.*/BROKER=10.0.2.2:$RDP_PORT/' /etc/openthinrdp/site.conf"
-  vm_off; vm_start --fw bios --disk "$DISK"
+  vm_off
+  vm_start --fw bios --disk "$DISK"
   signin_screen_it
   sign_in "$PASSWORD"
   need 120 "right password: the session on the server" rdp_session
@@ -39,7 +44,9 @@ scenario(){
   check "logged in over ssh" gssh true
   docker exec "$RDP_CT" pkill -u tester openbox
   need 120 "session ended with SHUTDOWN_SECS=5: the device switches itself off" vm_stopped
-  wait "$VM_PID" 2>/dev/null; VM_PID=""; ssh_drop
+  wait "$VM_PID" 2>/dev/null
+  VM_PID=""
+  ssh_drop
 
   docker stop -t 1 "$RDP_CT" >/dev/null
   vm_start --fw bios --disk "$DISK"
@@ -48,4 +55,4 @@ scenario(){
   need 180 "server off: said on the screen" screen_has 'non raggiungibile|nessun|non risponde|non disponibile'
   vm_off
 }
-signin_screen_it(){ need 330 "the sign-in screen drawn" screen_has 'accedi|desktop remoto'; }
+signin_screen_it() { need 330 "the sign-in screen drawn" screen_has 'accedi|desktop remoto'; }

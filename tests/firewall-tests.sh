@@ -2,9 +2,11 @@
 # The rules are loaded for real into the network of the test container, its own: the container needs
 # --cap-add NET_ADMIN (without it nft cannot read the kernel's tables, and the first test fails saying so).
 FWR=$OTR/firewall.nft
-nft -f $FWR 2>/tmp/fw.err; r=$?
+nft -f $FWR 2>/tmp/fw.err
+r=$?
 ok "firewall: the rules load (the container needs --cap-add NET_ADMIN: $(head -c 200 /tmp/fw.err))" '[ $r = 0 ]'
-nft -f $FWR 2>>/tmp/fw.err; r=$?
+nft -f $FWR 2>>/tmp/fw.err
+r=$?
 ok "firewall: loaded again (an update) the table is made again, not added twice" '[ $r = 0 ] && [ "$(nft list tables | grep -c "inet openthinrdp")" = 1 ] && [ "$(nft list chain inet openthinrdp input | grep -c "tcp dport 22 ct state new limit rate 30/minute burst 20 packets accept")" = 1 ]'
 FL=$(nft list table inet openthinrdp 2>/dev/null)
 ok "firewall: in, nothing but SSH, ping, the network's own messages and the answers; nothing forwarded" 'echo "$FL" | grep -q "hook input priority filter; policy drop;" &&
@@ -18,7 +20,12 @@ ok "firewall: on in the image and after an update (units.sh), loaded at once by 
   grep -q "^systemctl reload-or-restart openthinrdp-firewall.service" /src/management/publish/install.sh && pkg_list amd64 /src/image/packages.list | grep -qx nftables &&
   pkg_list arm64 /src/image/packages.list | grep -qx nftables'
 mkdir -p /tmp/fwbin
-fws(){ printf '#!/bin/sh\nexit %s\n' $1 > /tmp/fwbin/systemctl; chmod +x /tmp/fwbin/systemctl; PATH=/tmp/fwbin:$PATH $OTR/selftest.sh | grep -F '**Firewall**'; }
+fws() {
+  printf '#!/bin/sh\nexit %s\n' $1 >/tmp/fwbin/systemctl
+  chmod +x /tmp/fwbin/systemctl
+  PATH=/tmp/fwbin:$PATH $OTR/selftest.sh | grep -F '**Firewall**'
+}
 ok "firewall: the self test says when it is off, and when it is on" 'fws 3 | grep -qF -- "- \`WARN\` **Firewall**" && fws 0 | grep -qF -- "- \`OK  \` **Firewall**"'
 rm -rf /tmp/fwbin
-nft delete table inet openthinrdp 2>/dev/null; rm -f /tmp/fw.err
+nft delete table inet openthinrdp 2>/dev/null
+rm -f /tmp/fw.err

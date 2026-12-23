@@ -8,15 +8,23 @@ declare -A disk=() busy=()
 while read -r dev mp _; do
   case $dev in /dev/sd[a-z]*) ;; *) continue ;; esac
   case $mp in /media/*) ;; *) continue ;; esac
-  d=${dev#/dev/}; d=${d%%[0-9]*}
+  d=${dev#/dev/}
+  d=${d%%[0-9]*}
   sync -f "$mp" 2>/dev/null
-  if umount "$mp" 2>/dev/null; then rmdir "$mp" 2>/dev/null; echo "OK ${mp#/media/}"; ev "USB storage ${dev#/dev/} removed safely (${mp#/media/})"
+  if umount "$mp" 2>/dev/null; then
+    rmdir "$mp" 2>/dev/null
+    echo "OK ${mp#/media/}"
+    ev "USB storage ${dev#/dev/} removed safely (${mp#/media/})"
     disk[$d]=1
-  else busy[$d]=1; echo "BUSY ${mp#/media/}"; ev "USB storage ${dev#/dev/} still in use (${mp#/media/}): not removed"; fi
-done < "${USB_MOUNTS:-/proc/mounts}"
+  else
+    busy[$d]=1
+    echo "BUSY ${mp#/media/}"
+    ev "USB storage ${dev#/dev/} still in use (${mp#/media/}): not removed"
+  fi
+done <"${USB_MOUNTS:-/proc/mounts}"
 # a stick whose every part is unmounted is switched off (its light goes out): it comes back only when plugged in again
 for d in "${!disk[@]}"; do
   [ -z "${busy[$d]-}" ] || continue
-  [ -w "${USB_SYSBLOCK:-/sys/block}/$d/device/delete" ] && echo 1 > "${USB_SYSBLOCK:-/sys/block}/$d/device/delete" 2>/dev/null
+  [ -w "${USB_SYSBLOCK:-/sys/block}/$d/device/delete" ] && echo 1 >"${USB_SYSBLOCK:-/sys/block}/$d/device/delete" 2>/dev/null
 done
 exit 0

@@ -4,10 +4,19 @@
 # Usage: image/build-rpi.sh [site folder]    default: image/site, or image/site.example if it does not exist
 # Result: out/openthinrdp-<version>-rpi-arm64.img.xz (+ .sha256): write it to an SD card and boot, nothing to install.
 set -euo pipefail
-HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE")
-SITE=${1:-$HERE/site}; [ -d "$SITE" ] || { echo "No $SITE: building with image/site.example"; SITE=$HERE/site.example; }
-[ -f "$SITE/build.conf" ] || { echo "$SITE/build.conf missing"; exit 1; }
-ENGINE=$(command -v docker || command -v podman) || { echo "Docker or Podman needed"; exit 1; }
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(dirname "$HERE")
+SITE=${1:-$HERE/site}
+[ -d "$SITE" ] || {
+  echo "No $SITE: building with image/site.example"
+  SITE=$HERE/site.example
+}
+[ -f "$SITE/build.conf" ] || {
+  echo "$SITE/build.conf missing"; exit 1
+}
+ENGINE=$(command -v docker || command -v podman) || {
+  echo "Docker or Podman needed"; exit 1
+}
 # the packages of the image are configured by their own (arm64) maintainer scripts: on a PC through qemu-user
 if [ "$(uname -m)" != aarch64 ] && ! grep -qs '^flags:.*F' /proc/sys/fs/binfmt_misc/qemu-aarch64; then
   echo "This machine cannot run arm64 programs: install the qemu-user emulation (Debian: apt install qemu-user-binfmt)"; exit 1

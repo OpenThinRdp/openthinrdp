@@ -3,7 +3,7 @@
 # as no session is open: however long (a working day is 8 hours or more), never the session of a person at work. A device
 # that switches off at the end of the session is left alone, it starts with the new kiosk anyway.
 . /opt/openthinrdp/lib/common.sh
-session(){ pgrep -x xfreerdp3 >/dev/null; }
+session() { pgrep -x xfreerdp3 >/dev/null; }
 ! session || ev "software update: waiting for the session to end before the new kiosk is loaded"
 while session; do sleep 2; done
 for _ in $(seq 7200); do
@@ -13,5 +13,9 @@ for _ in $(seq 7200); do
   sleep 1
 done
 ev "software update: new kiosk loaded"
-pkill -x Xorg; for _ in $(seq 50); do pgrep -x Xorg >/dev/null || break; sleep 0.1; done
-systemctl start openthinrdp-session.service   # its Restart= does it, unless it was stopped
+pkill -x Xorg
+for _ in $(seq 50); do
+  pgrep -x Xorg >/dev/null || break
+  sleep 0.1
+done
+systemctl start openthinrdp-session.service # its Restart= does it, unless it was stopped

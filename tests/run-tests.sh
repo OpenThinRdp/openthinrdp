@@ -14,40 +14,73 @@ export OTR_STATS_URL=http://127.0.0.1:9/count
 cp -a --no-preserve=ownership /src/rootfs/. /
 OTR=/opt/openthinrdp
 # the texts, as the image has them (image/customize.sh)
-mkdir -p $OTR/lang; cp /src/translations/*.txt $OTR/lang/
+mkdir -p $OTR/lang
+cp /src/translations/*.txt $OTR/lang/
 chmod 755 $OTR/*.sh $OTR/run
 # the installed version, as a device has it
 cp /src/VERSION $OTR/VERSION
 # the system side is not under test here: apply, browser policy and schedule become no-ops
-for s in apply.sh browser-policy.sh schedule.sh; do printf '#!/bin/bash\nexit 0\n' > $OTR/$s; done
-mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp; touch /var/log/openthinrdp/events.log /etc/openthinrdp/openthinrdp.conf /etc/openthinrdp/site.conf
+for s in apply.sh browser-policy.sh schedule.sh; do printf '#!/bin/bash\nexit 0\n' >$OTR/$s; done
+mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp
+touch /var/log/openthinrdp/events.log /etc/openthinrdp/openthinrdp.conf /etc/openthinrdp/site.conf
 . $OTR/lib/common.sh
 # the kiosk account and the directory of the files it writes for root (boot.sh makes it on a device)
-id kiosk >/dev/null 2>&1 || useradd -M kiosk; otr_krun
-PASS=0; FAIL=0
-ok(){ if eval "$2"; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1"; fi; }
+id kiosk >/dev/null 2>&1 || useradd -M kiosk
+otr_krun
+PASS=0
+FAIL=0
+ok() { if eval "$2"; then PASS=$((PASS + 1)); else
+  FAIL=$((FAIL + 1))
+  echo "FAIL: $1"
+fi; }
 # report.sh with a new status file: the old one is removed first, so what the checks read was written by THIS run; REPORT_RC is
 # the status of report.sh (an error is said, and the tests that read the file then find it missing or incomplete)
 # xne: code cut out of a script of the system to be evaluated (eval "$(sed -n ... | xne)"): nothing cut out is an error said, not an
 # empty eval that tests nothing; the code goes on unchanged
-xne(){ local t; t=$(cat); [ -n "$t" ] || { echo "ERROR: nothing was cut out of the code under test" >&2; echo "false"; return 0; }; printf "%s\n" "$t"; }
+xne() {
+  local t
+  t=$(cat)
+  [ -n "$t" ] || {
+    echo "ERROR: nothing was cut out of the code under test" >&2
+    echo "false"; return 0
+  }
+  printf "%s\n" "$t"
+}
 # xsed: sed that cuts code out of a script, nothing cut out is an error said (see xne)
-xsed(){ sed "$@" | xne; }
+xsed() { sed "$@" | xne; }
 # none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a pass,
 # which "! grep" would call a pass
-none(){ grep -q "$@" 2>/dev/null; [ $? = 1 ]; }
-reportrun(){ rm -f /run/openthinrdp-status.txt; $OTR/report.sh >/dev/null 2>&1; REPORT_RC=$?; [ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ] || echo "ERROR: report.sh ended with $REPORT_RC or wrote no status file" >&2; }
+none() {
+  grep -q "$@" 2>/dev/null
+  [ $? = 1 ]
+}
+reportrun() {
+  rm -f /run/openthinrdp-status.txt
+  $OTR/report.sh >/dev/null 2>&1
+  REPORT_RC=$?
+  [ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ] || echo "ERROR: report.sh ended with $REPORT_RC or wrote no status file" >&2
+}
 T=$(mktemp)
 # the keys a settings file may have
-cfg_keys(){ echo HOSTNAME; grep -oE "^[A-Z][A-Z0-9_]*=" $OTR_DEFAULTS | tr -d =; }
+cfg_keys() {
+  echo HOSTNAME
+  grep -oE "^[A-Z][A-Z0-9_]*=" $OTR_DEFAULTS | tr -d =
+}
 # check x "KEY=value": true when save-config.sh takes it (--print changes nothing)
-check(){ printf '%s\n' "$2" > "$T"; $OTR/save-config.sh "$T" --print >/dev/null 2>&1; }
+check() {
+  printf '%s\n' "$2" >"$T"
+  $OTR/save-config.sh "$T" --print >/dev/null 2>&1
+}
 # shared helpers: .deb packages, the throw-away keys and releases of the updater, the post-quantum keys
-. /src/tests/lib-debs.sh; . /src/tests/lib-release.sh; . /src/tests/lib-pq.sh; . /src/tests/lib-sudo.sh
+. /src/tests/lib-debs.sh
+. /src/tests/lib-release.sh
+. /src/tests/lib-pq.sh
+. /src/tests/lib-sudo.sh
 # OTR_TESTS="updates-tests.sh notice-tests.sh" (docker run -e OTR_TESTS=...) runs only those files after the common
 # setup above, to iterate on a part; empty runs everything. Run the whole set before anything is committed
-. /src/tests/lib-state.sh; state_save
-t(){ case " ${OTR_TESTS:-$1} " in *" $1 "*) run_file $1;; esac; }
+. /src/tests/lib-state.sh
+state_save
+t() { case " ${OTR_TESTS:-$1} " in *" $1 "*) run_file $1 ;; esac; }
 
 t settings-tests.sh
 # the Python package, function by function

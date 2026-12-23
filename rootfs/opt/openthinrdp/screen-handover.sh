@@ -11,5 +11,7 @@ pidof plymouthd >/dev/null 2>&1 || exit 0
 case $1 in
   release) exec /usr/bin/plymouth deactivate ;;
   quit) exec /usr/bin/plymouth quit --retain-splash ;;
-  *) echo "screen-handover.sh: release or quit" >&2; exit 2 ;;
+  *)
+    echo "screen-handover.sh: release or quit" >&2; exit 2
+    ;;
 esac

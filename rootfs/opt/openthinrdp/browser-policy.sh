@@ -10,14 +10,20 @@
 #   browser-policy.sh           the policies, and the browser chosen installed in the background (browser-install.sh)
 #   browser-policy.sh nostart   the policies only
 . /opt/openthinrdp/lib/common.sh
-origin(){ echo "$1" | sed -E 's#^(https?://[^/]+).*#\1#'; }
-APP=0; [ "$(cfg WEB_BUTTON)" = app ] && [ -n "$(cfg WEB_URL)" ] && APP=1
+origin() { echo "$1" | sed -E 's#^(https?://[^/]+).*#\1#'; }
+APP=0
+[ "$(cfg WEB_BUTTON)" = app ] && [ -n "$(cfg WEB_URL)" ] && APP=1
 # the policy written first in a file of its own (mktemp), never a fixed name in /tmp the kiosk could have made first
-read -ra WA <<< "$(cfg WEB_ALLOW)"   # the words of WEB_ALLOW as they are (no file name expansion, so the CA glob below keeps working)
-PJ=$(mktemp); trap 'rm -f "$PJ"' EXIT
+read -ra WA <<<"$(cfg WEB_ALLOW)" # the words of WEB_ALLOW as they are (no file name expansion, so the CA glob below keeps working)
+PJ=$(mktemp)
+trap 'rm -f "$PJ"' EXIT
 # put FILE: FILE.new in its place, only when it changed
-put(){
-  if cmp -s "$1.new" "$1"; then rm -f "$1.new"; else chmod 644 "$1.new"; mv -f "$1.new" "$1"; fi; }
+put() {
+  if cmp -s "$1.new" "$1"; then rm -f "$1.new"; else
+    chmod 644 "$1.new"
+    mv -f "$1.new" "$1"
+  fi
+}
 {
   echo '{'
   if [ $APP = 1 ]; then
@@ -57,13 +63,16 @@ put(){
   "ShowRecommendationsEnabled": false
 }
 J
-} > "$PJ"
+} >"$PJ"
 for d in /etc/chromium/policies/managed /etc/brave/policies/managed /etc/opt/chrome/policies/managed /etc/opt/edge/policies/managed; do
-  mkdir -p "$d"; cp "$PJ" "$d/openthinrdp.json.new"; put "$d/openthinrdp.json"
+  mkdir -p "$d"
+  cp "$PJ" "$d/openthinrdp.json.new"
+  put "$d/openthinrdp.json"
 done
 # Firefox ESR (Debian reads /etc/firefox/policies): the same rules in its words, the certificate authorities of the
 # organization too (Chromium takes them from NSS, otr/kiosk/browser.py)
-F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"
+F=/etc/firefox/policies/policies.json
+mkdir -p "$(dirname "$F")"
 {
   echo '{ "policies": {'
   if [ $APP = 1 ]; then
@@ -74,7 +83,8 @@ F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"
     echo '  "WebsiteFilter": { "Block": ["file:///*"] },'
   fi
   [ -n "$(cfg WEB_URL)" ] && printf '  "Homepage": { "URL": "%s", "StartPage": "homepage", "Locked": true },\n' "$(cfg WEB_URL)"
-  c=""; for f in "$OTR_ETC"/ca/*.crt; do [ -f "$f" ] && c+="${c:+, }\"$f\""; done
+  c=""
+  for f in "$OTR_ETC"/ca/*.crt; do [ -f "$f" ] && c+="${c:+, }\"$f\""; done
   [ -n "$c" ] && printf '  "Certificates": { "Install": [%s] },\n' "$c"
   cat <<'J'
   "BlockAboutConfig": true,
@@ -92,14 +102,19 @@ F=/etc/firefox/policies/policies.json; mkdir -p "$(dirname "$F")"
   "PasswordManagerEnabled": false
 } }
 J
-} > "$F.new"; put "$F"
+} >"$F.new"
+put "$F"
 # the browser of this device in the background (it can take minutes): the one chosen, only with a web page in the
 # settings; none at all without one (browser-install.sh)
-W=none; web_used && { W=$(cfg BROWSER); [ -n "$W" ] || W=chromium; }
+W=none
+web_used && {
+  W=$(cfg BROWSER)
+  [ -n "$W" ] || W=chromium
+}
 S=$(cat "$OTR_LIB/browser-state" 2>/dev/null)
 if [ "$1" != nostart ] && [ "$S" != "$W: installed" ] && ! { [ "$W" = none ] && [ "${S%%:*}" = none ]; }; then
   # a device that never had a browser and needs none: nothing to do
-  [ "$W" = none ] && [ -z "$S" ] && ! dpkg -s chromium >/dev/null 2>&1 || \
+  [ "$W" = none ] && [ -z "$S" ] && ! dpkg -s chromium >/dev/null 2>&1 ||
     systemd-run --quiet --collect --unit=openthinrdp-browser-install "$OTR/browser-install.sh" >/dev/null 2>&1
 fi
 exit 0

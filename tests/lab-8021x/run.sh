@@ -4,17 +4,34 @@
 # wpa_supplicant); the other end is hostapd as a wired authenticator (its own EAP server, or FreeRADIUS), and for
 # Wi-Fi hostapd as a WPA2/WPA3-Enterprise access point on mac80211_hwsim radios (skipped without the module: WIFI=0).
 set -u
-LAB=$(dirname "$(readlink -f "$0")"); O=$LAB/out
-A(){ docker exec d1x-auth /lab/auth.sh "$@" >/dev/null; }
-DX(){ docker exec d1x-dev "$@"; }
-SET(){ docker exec d1x-dev /lab/dev.sh set "$@" >/dev/null 2>&1; }
-ST(){ DX /opt/openthinrdp/dot1x.sh status; }
-ADDR(){ DX ip -4 -o addr show dev "${1:-eth0}" | awk '{print $4}' | grep -v '^169\.254\.'; }
-MARK(){ DX /lab/dev.sh mark "$1"; echo "--- $1"; }
-PASS=0; FAIL=0
-ok(){ if eval "$2"; then PASS=$((PASS+1)); echo "ok   $1"; else FAIL=$((FAIL+1)); echo "FAIL $1   [state: $(ST)]"; fi; }
-upto(){ local i; for i in $(seq 1 "${2:-30}"); do eval "$1" && return 0; sleep 1; done; return 1; }
-dropped(){ docker exec d1x-auth nft list chain inet lab in | sed -n 's/.*counter packets \([0-9]*\).*/\1/p' | head -1; }
+LAB=$(dirname "$(readlink -f "$0")")
+O=$LAB/out
+A() { docker exec d1x-auth /lab/auth.sh "$@" >/dev/null; }
+DX() { docker exec d1x-dev "$@"; }
+SET() { docker exec d1x-dev /lab/dev.sh set "$@" >/dev/null 2>&1; }
+ST() { DX /opt/openthinrdp/dot1x.sh status; }
+ADDR() { DX ip -4 -o addr show dev "${1:-eth0}" | awk '{print $4}' | grep -v '^169\.254\.'; }
+MARK() {
+  DX /lab/dev.sh mark "$1"
+  echo "--- $1"
+}
+PASS=0
+FAIL=0
+ok() { if eval "$2"; then
+  PASS=$((PASS + 1))
+  echo "ok   $1"
+else
+  FAIL=$((FAIL + 1))
+  echo "FAIL $1   [state: $(ST)]"
+fi; }
+upto() {
+  local i
+  for i in $(seq 1 "${2:-30}"); do
+    eval "$1" && return 0
+    sleep 1
+  done; return 1
+}
+dropped() { docker exec d1x-auth nft list chain inet lab in | sed -n 's/.*counter packets \([0-9]*\).*/\1/p' | head -1; }
 P=$LAB/pki
 # the window in which one failed attempt is counted (the supplicant waits between tries): the first failure is waited
 # for, then the window is watched, which is the point of the check
@@ -45,18 +62,21 @@ upto 'ST | grep -q authenticated' 20
 ok "new password: authenticated at once, the address asked again" 'ST | grep -q "^eth0: authenticated" && upto "[ -n \"\$(ADDR)\" ]" 20'
 
 MARK "4 no authenticator: a port without 802.1X"
-A nohostapd; A flap 5
+A nohostapd
+A flap 5
 upto 'ST | grep -q "no authenticator"' 40
 ok "no authenticator: said in the state and the events" '[ "$(ST)" = "eth0: no authenticator: DHCP without 802.1X" ] && DX grep -q "802.1X: no authenticator on eth0" /var/log/openthinrdp/events.log'
 ok "no authenticator: the address came all the same" '[ -n "$(ADDR)" ]'
 
 MARK "5 the authenticator back, cable out and in"
-A closeport; A hostapd server; A flap 2
+A closeport
+A hostapd server
+A flap 2
 upto 'ST | grep -q authenticated' 25
 ok "cable out and in: link down seen, authenticated again, address again" 'DX grep -q "802.1X: link down on eth0" /var/log/openthinrdp/events.log && ST | grep -q "^eth0: authenticated" && upto "[ -n \"\$(ADDR)\" ]" 20'
 
 MARK "6 the client certificate from the manager"
-I(){ docker exec -i d1x-dev /opt/openthinrdp/dot1x.sh client; }
+I() { docker exec -i d1x-dev /opt/openthinrdp/dot1x.sh client; }
 ok "certificate: another key, an encrypted key without password, a wrong .pfx password: refused" 'cat $P/client.crt $P/client2.key | I | grep -q "^ERROR=the private key does not belong" && cat $P/client.crt $P/client-enc.key | I | grep -q "^ERROR=the private key cannot be read" && { echo PASSWORD=nope; echo "PKCS12=$(base64 -w0 $P/client.p12)"; } | I | grep -q "^ERROR=the PKCS#12 file cannot be opened"'
 ok "certificate: .pfx (also legacy algorithms) and PEM with an encrypted key accepted" '{ echo PASSWORD=Pfx-Pw1; echo "PKCS12=$(base64 -w0 $P/client-legacy.p12)"; } | I | grep -q "^OK=client" && { echo PASSWORD=Key-Pw1; cat $P/client.crt $P/client-enc.key; } | I | grep -q "^OK=client" && { echo PASSWORD=Pfx-Pw1; echo "PKCS12=$(base64 -w0 $P/client.p12)"; } | I | grep -q "^OK=client CN=host/thin1.lab.example"'
 
@@ -66,12 +86,14 @@ upto 'ST | grep -q "authenticated (EAP-TLS"' 20
 ok "EAP-TLS: authenticated with the certificate, identity from its name" 'ST | grep -q "^eth0: authenticated (EAP-TLS, server radius.lab.example)" && DX grep -q "identity=\"host/thin1.lab.example\"" /run/openthinrdp/dot1x/eth0.conf'
 
 MARK "8 EAP-TLS: a server of another CA with the same name"
-A hostapd rogue-server; A flap 1
+A hostapd rogue-server
+A flap 1
 upto 'ST | grep -q failed' 20
 ok "rogue server: refused, its certificate not accepted" 'ST | grep -q "^eth0: failed: certificate of the server not accepted: unable to get local issuer certificate"'
 
 MARK "9 EAP-TLS: a server of the right CA with another name"
-A hostapd other-server; A flap 1
+A hostapd other-server
+A flap 1
 upto 'ST | grep -q "Domain suffix"' 20
 ok "other name: refused (domain_suffix_match)" 'ST | grep -q "^eth0: failed: certificate of the server not accepted: Domain suffix mismatch"'
 
@@ -90,26 +112,32 @@ upto 'ST | grep -q "authenticated (EAP-TLS"' 25
 ok "FreeRADIUS EAP-TLS: authenticated" 'ST | grep -q "^eth0: authenticated (EAP-TLS"'
 r0=$(grep -c "Sent Access-Reject" $O/freeradius.log)
 SET DOT1X=peap EAP_IDENTITY=thinuser EAP_ANONYMOUS=anonymous@lab.example EAP_PASSWORD=Wrong-Pw9
-upto 'ST | grep -q failed' 20; sleep $WINDOW
+upto 'ST | grep -q failed' 20
+sleep $WINDOW
 ok "FreeRADIUS wrong password: refused once in 30 s, then the wait" 'ST | grep -q "^eth0: failed: user or password refused by the server: next try at" && [ $(( $(grep -c "Sent Access-Reject" $O/freeradius.log) - r0 )) = 1 ]'
 
 MARK "14 EAP-TLS before the certificate arrives"
-A hostapd server; DX rm -f /etc/openthinrdp/dot1x/client.crt /etc/openthinrdp/dot1x/client.key
+A hostapd server
+DX rm -f /etc/openthinrdp/dot1x/client.crt /etc/openthinrdp/dot1x/client.key
 SET DOT1X=tls EAP_IDENTITY= EAP_ANONYMOUS= EAP_PASSWORD=Secret-Pw1
 upto 'ST | grep -q incomplete' 20
 ok "no certificate yet: incomplete, said" 'ST | grep -q "^eth0: incomplete: no client certificate"'
-{ echo PASSWORD=Pfx-Pw1; echo "PKCS12=$(base64 -w0 $P/client.p12)"; } | docker exec -i d1x-dev /opt/openthinrdp/dot1x.sh client >/dev/null
+{
+  echo PASSWORD=Pfx-Pw1
+  echo "PKCS12=$(base64 -w0 $P/client.p12)"
+} | docker exec -i d1x-dev /opt/openthinrdp/dot1x.sh client >/dev/null
 upto 'ST | grep -q authenticated' 20
 ok "the certificate arrives: authenticated without touching anything else" 'ST | grep -q "^eth0: authenticated (EAP-TLS"'
 
 MARK "15 off"
-SET DOT1X=off; upto '[ "$(ST)" = off ]' 20
+SET DOT1X=off
+upto '[ "$(ST)" = off ]' 20
 ok "off: no supplicant" '[ "$(ST)" = off ] && ! DX pgrep -f "wpa_supplicant -D wired" >/dev/null'
 ok "secrets: never in the settings, the status or the events" 'DX /opt/openthinrdp/report.sh >/dev/null 2>&1; ! DX grep -rqE "Secret-Pw1|Wrong-Pw9|PRIVATE KEY" /etc/openthinrdp/openthinrdp.conf /run/openthinrdp-status.txt /var/log/openthinrdp/events.log'
 
 if [ "${WIFI:-1}" = 1 ] && modprobe -n mac80211_hwsim 2>/dev/null; then
   "$LAB/lab.sh" wifi-up >/dev/null
-  W(){ DX wpa_cli -p /run/wpa_supplicant -i wlan0 status 2>/dev/null; }
+  W() { DX wpa_cli -p /run/wpa_supplicant -i wlan0 status 2>/dev/null; }
   MARK "W1 Wi-Fi WPA2-Enterprise (WPA-EAP and SHA256 offered, PMF optional), PEAP"
   A wlan server "WPA-EAP WPA-EAP-SHA256" 1
   SET WIFI=on WIFI_SSID=Lab-Enterprise WIFI_COUNTRY=IT WIFI_SECURITY=peap EAP_IDENTITY=thinuser EAP_ANONYMOUS=anonymous@lab.example
@@ -129,7 +157,8 @@ if [ "${WIFI:-1}" = 1 ] && modprobe -n mac80211_hwsim 2>/dev/null; then
   upto 'W | grep -q "^key_mgmt=WPA2/IEEE 802.1X/EAP" && W | grep -q "^wpa_state=COMPLETED"' 40
   ok "Wi-Fi WPA2-Enterprise without PMF: connected" 'W | grep -q "^key_mgmt=WPA2/IEEE 802.1X/EAP" && W | grep -q "^selectedMethod=25"'
   MARK "W5 an access point with a server of another name"
-  A wlan other-server "WPA-EAP WPA-EAP-SHA256" 1; upto 'DX journalctl -q --no-pager -t wpa_supplicant | grep -q "Domain suffix mismatch"' 40
+  A wlan other-server "WPA-EAP WPA-EAP-SHA256" 1
+  upto 'DX journalctl -q --no-pager -t wpa_supplicant | grep -q "Domain suffix mismatch"' 40
   ok "Wi-Fi, server of another name: not connected, the certificate refused" '! W | grep -q "^wpa_state=COMPLETED" && DX journalctl -q --no-pager -t wpa_supplicant | grep -q "Domain suffix mismatch"'
   DX /opt/openthinrdp/report.sh >/dev/null 2>&1
   ok "Wi-Fi: the report says the network is enterprise" 'DX grep -q "^WIFI_STATUS=.*(802.1X PEAP)" /run/openthinrdp-status.txt'
