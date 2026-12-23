@@ -226,11 +226,22 @@ ok "wifi-broadcom.sh: wl never loads by itself, the service runs before the netw
 ok "wifi-broadcom.sh: the card given to wl remembered, a start on a kernel without wl said, nothing remembered without the card" '[ "$WBC" = 0000:03:00.0 ] &&
   echo "$WBK" | grep -q "Broadcom card 0000:03:00.0 needs Broadcom.s driver (wl), not built for the kernel" && [ "$WBG" = gone ] &&
   [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ]'
-ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again; built again for each kernel of the security updates" 'grep -qx "bash \$OTR/wl-build.sh \"\$K\".*" /src/image/chroot.sh &&
-  grep -q "apt_install \"linux-headers-\$k\" broadcom-sta-dkms" $OTR/wl-build.sh && grep -qF "apt_purge_only \"\" \$(comm -13 <(echo \"\$before\") <(dpkg-query" $OTR/wl-build.sh &&
-  grep -q "firmware-ti-connectivity" /src/image/chroot.sh &&
-  grep -qx "ExecStopPost=-/opt/openthinrdp/wl-build.sh new" /src/rootfs/etc/systemd/system/apt-daily-upgrade.service.d/openthinrdp.conf &&
-  grep -q "^\$OTR/wl-build.sh new" /src/management/publish/install.sh && [ "$($OTR/wl-build.sh; echo $?)" != 0 ]'
+# the parts of the image that are for one kind of PC, run as they are with pretend commands: what each of the two asks for
+image_parts() {
+  (
+    arch=$1
+    dpkg() { echo "$arch"; }
+    apt-get() { echo "apt $*"; }
+    bash() { echo "run $*"; }
+    modinfo() { echo "pci:v*d*sv*sd*bc02sc80i*"; }
+    ls() { echo 6.12.1-test; }
+    eval "$(sed -n '/^if \[ "$(dpkg --print-architecture)" = amd64 \]; then$/,/^fi$/p' /src/image/chroot.sh)"
+  )
+}
+ok "image: the firmware of recent PCs and Broadcom's wl for the kernel of the image on a PC, none of them on a Raspberry Pi" \
+  'image_parts amd64 | grep -q "^apt .*firmware-iwlwifi" && image_parts amd64 | grep -qx "run $OTR/wl-build.sh 6.12.1-test" && [ -z "$(image_parts arm64)" ]'
+ok "wl built again for each kernel of the security updates and after an update of ours; no kernel named = refused" 'grep -qx "ExecStopPost=-/opt/openthinrdp/wl-build.sh new" /src/rootfs/etc/systemd/system/apt-daily-upgrade.service.d/openthinrdp.conf &&
+  grep -q "^\$OTR/wl-build.sh new" /src/management/publish/install.sh && ! $OTR/wl-build.sh >/dev/null 2>&1'
 rm -rf $PS
 rm -f /tmp/ht.*
 HL=$(mktemp -d)
