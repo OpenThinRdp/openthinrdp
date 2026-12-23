@@ -36,15 +36,18 @@ apt-get install -y --no-install-recommends -t trixie-backports firmware-ti-conne
 
 # Broadcom's own Wi-Fi driver (wl, broadcom-sta of Debian, non-free) for the Broadcom cards no free driver runs
 # (wifi-broadcom.sh says which), built for the kernel of the image: only the module stays (wl-build.sh). A device
-# whose card runs with it builds it again for each new kernel Debian's security updates bring (wl-build.sh new).
-K=$(ls /usr/lib/modules | sort -V | tail -1)
-bash $OTR/wl-build.sh "$K" # (before the scripts are made executable, below)
-# its table takes the network cards of class "other" (bc02sc80) of any vendor; wifi-broadcom.sh loads it only for a
-# Broadcom one
-modinfo -k "$K" -F alias wl | grep -q '^pci:.*bc02sc80' || {
-  echo "the Broadcom wl module has no PCI aliases"
-  exit 1
-}
+# whose card runs with it builds it again for each new kernel Debian's security updates bring (wl-build.sh new). It is
+# for PCs only: the Wi-Fi of a Raspberry Pi runs with the free driver
+if [ "$(dpkg --print-architecture)" = amd64 ]; then
+  K=$(ls /usr/lib/modules | sort -V | tail -1)
+  bash $OTR/wl-build.sh "$K" # (before the scripts are made executable, below)
+  # its table takes the network cards of class "other" (bc02sc80) of any vendor; wifi-broadcom.sh loads it only for a
+  # Broadcom one
+  modinfo -k "$K" -F alias wl | grep -q '^pci:.*bc02sc80' || {
+    echo "the Broadcom wl module has no PCI aliases"
+    exit 1
+  }
+fi
 
 # accounts: "kiosk" runs the X session without a password; "otradmin" administers (SSH with a key, sudo)
 id kiosk >/dev/null 2>&1 || useradd -m -s /bin/bash kiosk
