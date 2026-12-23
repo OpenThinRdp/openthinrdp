@@ -22,7 +22,9 @@ case "${1:-}" in
     mkdir -p "$LAB/out"
     [ -f "$LAB/pki/client.p12" ] || docker run --rm -v "$LAB:/lab" dot1x-lab:test bash /lab/pki.sh /lab/pki >/dev/null
     docker run -d --name d1x-auth --hostname d1x-auth --privileged --network none -v "$LAB:/lab" dot1x-lab:test sleep infinity >/dev/null
+    # systemd-binfmt masked: started in a privileged container it empties the list of the host (no arm64 build after)
     docker run -d --name d1x-dev --hostname thin1 --privileged --network none --cgroupns=private \
+      -v /dev/null:/etc/systemd/system/systemd-binfmt.service:ro \
       -v "$LAB:/lab" --tmpfs /run --tmpfs /run/lock dot1x-lab:test /lib/systemd/systemd >/dev/null
     sleep 2
     ip link add d1xa type veth peer name d1xd

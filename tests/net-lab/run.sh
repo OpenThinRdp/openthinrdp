@@ -8,7 +8,9 @@ REPO=$(readlink -f "$LAB/../..")
 docker build -q -t otr-net-lab:test "$LAB" >/dev/null
 docker rm -f otr-net-lab >/dev/null 2>&1 || true
 trap '[ "${KEEP:-0}" = 1 ] || docker rm -f otr-net-lab >/dev/null' EXIT
+# systemd-binfmt masked: started in a privileged container it empties the list of the host (no arm64 build after)
 docker run -d --name otr-net-lab --hostname thin1 --privileged --network none --cgroupns=private -v "$REPO:/src:ro" \
+  -v /dev/null:/etc/systemd/system/systemd-binfmt.service:ro \
   --tmpfs /run --tmpfs /run/lock otr-net-lab:test /lib/systemd/systemd >/dev/null
 sleep 3
 docker exec otr-net-lab bash /src/tests/net-lab/inside.sh

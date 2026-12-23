@@ -26,7 +26,7 @@ emulation); an arm64 machine (an arm64 server, a Pi 5) runs it natively. The ima
 
 If a build fails with "Exec format error" halfway, the arm64 emulation disappeared under it: a privileged container
 that boots systemd (`docker run --privileged ... /sbin/init`) re-registers the binfmt entries of the whole host when
-it starts, and for that instant arm64 programs cannot start. `sudo systemctl restart systemd-binfmt` (or reinstalling
+it starts, and arm64 programs no longer start (the labs of `tests/` mask that unit). `sudo systemctl restart systemd-binfmt` (or reinstalling
 `qemu-user-binfmt`) brings the entry back if it is gone; then build again.
 
 With `FREERDP_FROM=openthinrdp` (the default) the image needs the arm64 build of the FreeRDP of
