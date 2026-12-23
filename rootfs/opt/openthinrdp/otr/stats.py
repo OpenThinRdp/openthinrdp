@@ -33,6 +33,9 @@ MAKERS = re.compile(r"dell|hp( |$)|hewlett|lenovo|asus|acer|fujitsu|intel|gigaby
                     r"samsung|toshiba|wyse|igel|raspberry|vmware|qemu|innotek|xen|google|zotac|asrock|shuttle|advantech|"
                     r"kontron|medion|beelink|minisforum|nec|sony|panasonic|lg |huawei|futro|hyper-v|parallels|kvm|bochs|"
                     r"unknown$|$", re.IGNORECASE)
+# the words of ANON_STATS, as settings.schema takes them
+ERRORS_ONLY = ("errors", "errori", "error", "errors-only", "fouten")
+FULL = ("", "full", "on", "yes", "1", "true", "all", "completo", "tutto", "volledig")
 MEANINGLESS = ("O.E.M", "System manufacturer", "Default string")
 USB_KINDS = {"0e": "camera", "0b": "smart-card", "01": "audio", "08": "storage", "07": "printer"}
 RESOLUTIONS = ((1600, "hd"), (2560, "full-hd"), (3840, "qhd"))
@@ -420,15 +423,32 @@ def send(data: Data, level: str) -> None:
             stamps.set(name, now)
 
 
+def level(settings: conf.Layers, given: str = "") -> str:
+    """How much is sent: full, errors or off; GIVEN instead of the setting. Full while a feature in beta is on (the sign-in
+    with a PIN, a badge or a QR card), to find what goes wrong with it (docs/privacy.md)."""
+    if settings.get("SIGNIN") not in ("", "password"):
+        return "full"
+    word = (given or settings.get("ANON_STATS")).lower()
+    if word in ERRORS_ONLY:
+        return "errors"
+    # a word nobody knows (a near miss of "off") is the most private level: nothing is sent for a typing error
+    return "full" if word in FULL else "off"
+
+
+def forget() -> None:
+    """The stable id goes with the data: turned on again, a new one."""
+    for file in (paths.STATE / "anon-id", paths.STATE / "anon-id.new", Stamps.memory / "anon-id"):
+        file.unlink(missing_ok=True)
+
+
 def main(arguments: list[str]) -> int:
-    # a feature in beta makes it full, whatever ANON_STATS says (anon_effective)
-    level = shell.call("common", 'anon_effective "$1"', os.environ.get("OTR_STATS_ANON", "")).stdout.decode().strip()
+    given = level(conf.Layers(), os.environ.get("OTR_STATS_ANON", ""))
     data = Data(printing=arguments[:1] == ["--print"])
     if data.printing:
-        items = data.everything(level, True, data.week_since())
+        items = data.everything(given, True, data.week_since())
         sys.stdout.write("".join(f"{event} {key}={value}\n" for event, key, value in items))
-    elif level == "off":
-        shell.call("common", "anon_forget")     # turning them on again starts from a new id
+    elif given == "off":
+        forget()
     else:
         # one send at a time (the report starts this every few minutes and at every new event)
         with open(paths.STATE / "stats.lock", "w") as lock:
@@ -436,7 +456,7 @@ def main(arguments: list[str]) -> int:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return 0
-            send(data, level)
+            send(data, given)
     return 0
 
 

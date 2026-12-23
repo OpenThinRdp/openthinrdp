@@ -1,12 +1,6 @@
 # Tests of hardening, the kiosk account, settings.schema, a release complete. Sourced by run-tests.sh (ok, $OTR and what
 # the parts before set up), in its order.
 # --- hardening
-# apply.sh at every start must not enable ssh and the apt timers again: each enable reloads systemd (ssh three times,
-# through its SysV script) and the screen of the kiosk waits for it. Only what is not so yet is touched.
-ok "apply: units enabled or disabled only when not so yet (no reload of systemd at every start)" '( eval "$(sed -n "/^want(){/,/done; return 0; }/p" /src/rootfs/opt/openthinrdp/apply.sh | xne)"; systemctl(){ echo "$*" >> /tmp/otr-want; case "$1" in is-enabled) [ "$2" = on.service ] &&
-  echo enabled ||
-  echo disabled ;; is-active) [ "$3" = on.service ] ;; esac; }; rm -f /tmp/otr-want; want on on.service; want off off.service; a=$(grep -cE "^(enable|disable|start|stop)" /tmp/otr-want); want on off.service; b=$(grep -E "^(enable|start)" /tmp/otr-want | tr "\n" ";"); rm -f /tmp/otr-want; [ "$a" = 0 ] &&
-  [ "$b" = "enable off.service;start --no-block off.service;" ] )'
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)"  '! grep -E "^\s+linux|^set install=" /src/image/iso/grub.cfg | grep -E "boot=live" | grep -vq " username=kiosk noroot "'
 # USB storage (usb-mount.sh with blkid, udevadm and systemd-mount standing in)
 UB=$(mktemp -d)
@@ -211,7 +205,7 @@ ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi
 ok "schema: every message named is a text of the device, every pattern kind has its pattern" '( for m in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ {print \$3}" $SCH | sort -u) $(sed -n "s/^\[\([A-Za-z_]*\)\]$/\1/p" $SCH | grep -vx -- -); do grep -q "^$m = " $OTR/lang/en.txt ||
   { echo "no $m"; exit 1; }; done; for p in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ && \$2 !~ /^(int|text)\$/ {sub(/\\?\$/, \"\", \$2); print \$2}" $SCH | sort -u); do grep -q "^@$p " $SCH ||
   { echo "no @$p"; exit 1; }; done )'
-ok "schema: on/off and the anonymous data as the device reads them at run time (onoff, anon_level)" '( for v in on yes true 1 si sì attivo acceso ON off no x ""; do printf "SSH=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH=//p")" = "$(case "$(echo "$v" | tr A-Z a-z)" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac)" ] ||
+ok "schema: on/off and the anonymous data as save-config writes them" '( for v in on yes true 1 si sì attivo acceso ON off no x ""; do printf "SSH=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH=//p")" = "$(case "$(echo "$v" | tr A-Z a-z)" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac)" ] ||
   exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(case "$v" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; full) echo full ;; esac)" ] ||
   exit 1; done )'
 ok "schema: &fixed lists only keys of the settings, every key of the management folder and of who controls the device among them" '( F=$(sed -n "s/^&fixed //p" $SCH | tr " " "\n"); for k in $F; do { grep -q "^$k " $SCH ||

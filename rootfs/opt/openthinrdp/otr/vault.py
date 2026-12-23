@@ -213,11 +213,7 @@ def sshd_told() -> bool:
         SSHD.unlink()
         return True
     text = f"# OpenThinRDP (otr/vault.py): the host keys are kept in the TPM and read from memory\n{lines}"
-    if files.read(SSHD) == text:
-        return False
-    SSHD.parent.mkdir(parents=True, exist_ok=True)
-    files.write(SSHD, text)
-    return True
+    return files.update(SSHD, text)
 
 
 def new_host_keys() -> None:

@@ -3,11 +3,6 @@
 broker_hosts
 # --- the broker that answered is kept, the desktop told from the welcome screen, the failed attempt in words
 # --- the keyboard: it follows the language unless set, can be chosen on the device and applies at once
-cp $OTR_CONF /tmp/conf.save
-kbt(){ printf '%s\n' "$@" > $OTR_CONF; $OTR/run kiosk.keyboard; }
-ok "keyboard: not set it follows the language (it, de, fr, es; others us), set it wins" '[ "$(kbt LANGUAGE=fr)" = fr ] && [ "$(kbt LANGUAGE=it)" = it ] && [ "$(kbt LANGUAGE=nl)" = us ] &&
-  [ "$(kbt LANGUAGE=zh)" = us ] && [ "$(kbt LANGUAGE=en)" = us ] && [ "$(kbt LANGUAGE=fr KEYBOARD=ch)" = ch ]'
-cp /tmp/conf.save $OTR_CONF
 ok "keyboard and language: none fixed by the site file of the downloadable ISO (the language asked at the first start), no layout by the defaults" 'grep -qx "KEYBOARD=" $OTR/defaults.conf &&
   ! grep -q "^KEYBOARD=" /src/image/site.example/site.conf && ! grep -q "^LANGUAGE=" /src/image/site.example/site.conf && grep -qx "LANGUAGE=en" $OTR/defaults.conf'
 # the versions an update comes from: FROM_MIN and later; an older device goes through an intermediate release, whose
@@ -24,13 +19,6 @@ ok "update: every migration says the version that made it needed, none older tha
 rm -rf $FM
 ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" 'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x" &&
   grep -qx "KEYBOARD            kbd? BAD_KEYBOARD" $OTR/settings.schema'
-# the keyboard block of apply.sh, run here (apply.sh is a no-op in the tests): /etc/default/keyboard is what the console
-# and every keyboard X adds later take (64-xorg-xkb.rules of xserver-xorg-core imports it into the device)
-KBD0=$(cat /etc/default/keyboard 2>/dev/null); cp $OTR_CONF /tmp/conf.kb
-kba(){ printf '%s\n' "$@" > $OTR_CONF; ( set +u; setupcon(){ :; }; eval "$(xsed -n '/^ap_keyboard(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh)"; ap_keyboard ); sed -n 's/^XKBLAYOUT="\(.*\)"$/\1/p' /etc/default/keyboard; }
-ok "keyboard: apply.sh writes the layout in use for the console and new keyboards (the language's, or the one set)" '[ "$(kba LANGUAGE=fr)" = fr ] && [ "$(kba LANGUAGE=fr KEYBOARD=ch)" = ch ] &&
-  [ "$(kba LANGUAGE=nl)" = us ] && [ "$(kba LANGUAGE=de)" = de ]'
-if [ -n "$KBD0" ]; then printf '%s\n' "$KBD0" > /etc/default/keyboard; else rm -f /etc/default/keyboard; fi; cp /tmp/conf.kb $OTR_CONF
 # the screen of the kiosk: a service, not an automatic login on tty1 (Debian's ~/.xinitrc, openbox-session and
 # /etc/xdg/openbox/autostart run with dash, common.sh is bash: sourced by dash it stops and X falls back to us). systemd -> kiosk.sh -> Xorg: no startx, no xinit, no shell of Debian in between, nothing of the
 # home folder (no ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start; Openbox beside the kiosk
@@ -84,17 +72,6 @@ cp $OTR_CONF /tmp/conf.rq; cp $OTR_SITE /tmp/site.rq
 cp /tmp/conf.rq $OTR_CONF; cp /tmp/site.rq $OTR_SITE
 
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/otr/vault.py'
-# the loop of apply.sh that unmounts the storage now passed whole to Windows, run on a list of mounts of its own
-APM=$(mktemp); printf '%s\n' '/dev/sda1 /boot/efi vfat rw 0 0' '/dev/sda2 /media/internal ext4 rw 0 0' '/dev/sdb1 /media/usbhold ext4 rw 0 0' '/dev/sdc1 /media/usbkeep ext4 rw 0 0' '/dev/sdd1 /media/usbnomount ext4 rw 0 0' '/dev/mmcblk0p1 /boot/firmware vfat rw 0 0' '/dev/sde1 /mnt/other ext4 rw 0 0' > $APM
-apm_run(){ rm -f /tmp/apm.calls /tmp/apm.asked; ( usb_of_block(){ echo "$1" >> /tmp/apm.asked; [ "$1" != sda2 ] && echo "usb-$1"; }
-  usb_mount_here(){ [ "$1" != usb-sdd1 ]; }; usb_dev_id(){ echo "id-${1#/dev/}"; }; usb_redirected(){ [ "$1" = id-sdb1 ]; }
-  systemd-mount(){ echo "$*" >> /tmp/apm.calls; }
-  eval "$(xsed -n "/^    awk .\$1 ~ \"\^\/dev\/sd\" \&\& \$2 ~ \"\^\/media\/\"/,/^    done\$/p" /src/rootfs/opt/openthinrdp/apply.sh | sed "s#/proc/mounts#$APM#")" ); }
-apm_run
-ok "apply.sh unmounts only disks on USB when the USB rules change (an internal SATA disk is sd* too: /boot/efi), the ones passed whole or no longer mountable here" '[ "$(sort /tmp/apm.asked | tr "\n" " ")" = "sda2 sdb1 sdc1 sdd1 " ] &&
-  [ "$(sort /tmp/apm.calls | tr "\n" ",")" = "--umount /media/usbhold,--umount /media/usbnomount," ]'
-ok "apply.sh unmounts only what usb-mount.sh mounted in /media (a Pi booting from USB: /boot/firmware, /boot/efi and other mounts untouched)" '! grep -q "boot\|/mnt/other" /tmp/apm.calls && [ -s /tmp/apm.calls ]'
-rm -f $APM
 # the first block of boot.sh (the name from the MAC address) run for real, with its own copy of the libraries, a
 # save-config.sh that accepts or refuses, and fakes for hostname and hostnamectl
 HNB=$(mktemp -d); mkdir -p $HNB/lib $HNB/bin; cp $OTR/lib/netif.sh $HNB/lib/

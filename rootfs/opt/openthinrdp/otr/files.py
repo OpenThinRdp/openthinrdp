@@ -65,3 +65,12 @@ def write(path: Path, text: str, mode: int = 0o644) -> None:
     except OSError:
         os.unlink(new)
         raise
+
+
+def update(path: Path, text: str, mode: int = 0o644) -> bool:
+    """write(), only when the file does not hold TEXT yet; its folder made if need be. True: written."""
+    if read(path) == text:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write(path, text, mode)
+    return True

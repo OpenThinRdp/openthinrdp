@@ -67,15 +67,6 @@ kv(){ local k=$1 f; shift; [[ $k =~ ^[A-Za-z0-9_]+$ ]] || return 1
   return 1; }
 # a web page in the settings (web button or kiosk page): the only reason a device has a browser
 web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }; }
-# the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the older words for it are
-# full. $1 instead of the setting when given. A word nobody knows (a near miss of "off") is off, the most private level, and
-# never full: nothing is sent because of a typing error (save-config.sh refuses it)
-anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; ""|full|on|yes|1|true|all|completo|tutto|volledig) echo full ;; *) echo off ;; esac; }
-# the level the data are sent at now: the setting (or $1), but full while a feature in beta is on (the sign-in with a PIN, a
-# badge or a QR card), to help the project find what goes wrong with it (docs/privacy.md)
-anon_effective(){ case "$(cfg SIGNIN)" in ""|password) anon_level "$@" ;; *) echo full ;; esac; }
-# the stable anonymous id of stats.sh goes with the data, so turning them on again starts from a new one
-anon_forget(){ rm -f "$OTR_LIB/anon-id" "$OTR_LIB/anon-id.new" /run/openthinrdp/stats/anon-id; }
 # a device with central settings (a management folder, the manager): the site decides, nothing is asked on the screen
 managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 
