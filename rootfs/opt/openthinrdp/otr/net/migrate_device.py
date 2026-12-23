@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import conf, events, files, paths, shell
-from . import RECORD, RESOLV, address, apply, run, vpn, why, wired, wireless
+from . import RECORD, RESOLV, address, apply, host_port, run, vpn, why, wired, wireless
 
 LIMIT = 60
 
@@ -141,8 +141,7 @@ def _servers(settings: conf.Layers) -> dict[str, tuple[str, int]]:
     broker = settings.get("BROKER")
     found = [(share, 445)] if share else []
     if broker:
-        host, _, port = shell.call("common", 'host_port "$1"', broker).stdout.decode().strip().rpartition(" ")
-        found.append((host, int(port)))
+        found.append(host_port(broker, 3389))
     return {f"{host}:{port}": (host, port) for host, port in found}
 
 

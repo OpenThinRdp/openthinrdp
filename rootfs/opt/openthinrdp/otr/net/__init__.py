@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .. import vault, files, paths, shell
+from ..settings import values
 
 SYS = Path(os.environ.get("NETSYS", "/sys/class/net"))
 # who is in charge: "new VERSION", "trying VERSION", "failed VERSION why"; no file = the old network (ifupdown)
@@ -57,9 +58,12 @@ def carrier(nic: str) -> bool:
     return (files.read(SYS / nic / "carrier") or "").strip() == "1"
 
 
-def address(nic: str) -> str:
-    """Its first global IPv4 address with the prefix, "" without one."""
-    found = json.loads(run("ip", "-j", "-4", "addr", "show", "dev", nic, "scope", "global").stdout or "[]")
+def address(nic: str | None = None) -> str:
+    """The first global IPv4 address with its prefix, of an adapter or (None) of the device; "" without one."""
+    if nic == "":
+        return ""
+    of = ["dev", nic] if nic else []
+    found = json.loads(run("ip", "-j", "-4", "addr", "show", *of, "scope", "global").stdout or "[]")
     return next((f"{a['local']}/{a['prefixlen']}" for link in found for a in link.get("addr_info", [])), "")
 
 
@@ -77,11 +81,9 @@ def renew(nic: str) -> None:
 
 
 def host_port(value: str, port: int) -> tuple[str, int]:
-    """A "name[:port]" setting, read as the shell reads it (lib/common.sh)."""
-    host, _, found = (
-        shell.call("common", 'host_port "$1" "$2"', value, str(port)).stdout.decode().strip().rpartition(" ")
-    )
-    return host, int(found) if found.isdigit() else port
+    """A "name[:port]" setting."""
+    host, found = values.split_port(value)
+    return host, int(found) if found and found.isdigit() else port
 
 
 def secret_path(name: str) -> Path:

@@ -10,7 +10,7 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import conf, files, hardware, paths, shell
+from . import conf, files, hardware, net, paths, shell
 from .events import event
 from .settings import central, values
 
@@ -71,8 +71,7 @@ async def still_there(host: str, port: int) -> bool:
 
 async def own_ip() -> str:
     """The first global IPv4 address of the device: what users and support look for."""
-    words = (await shell.answer("ip", "-4", "-o", "addr", "show", "scope", "global")).split()
-    return words[3].partition("/")[0] if len(words) > 3 else ""
+    return (await asyncio.to_thread(net.address)).partition("/")[0]
 
 
 async def network(settings: conf.Layers) -> str:

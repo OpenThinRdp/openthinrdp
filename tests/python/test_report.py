@@ -417,7 +417,7 @@ class Status(unittest.TestCase):
         with (
             mock.patch.object(about.hardware, "network", return_value=mock.Mock(main="eth0")),
             mock.patch.object(about.hardware, "route", return_value=("10.0.0.1", "eth1")),
-            mock.patch.object(about.hardware, "address", {"eth1": "10.0.0.5/24"}.get),
+            mock.patch.object(about.net, "address", {"eth1": "10.0.0.5/24"}.get),
         ):
             device = about.Device()
         self.assertEqual((device.nic, device.address), ("eth1", "10.0.0.5/24"))

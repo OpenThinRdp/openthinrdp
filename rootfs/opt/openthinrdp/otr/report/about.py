@@ -4,7 +4,7 @@ import socket
 from functools import cached_property
 from pathlib import Path
 
-from .. import conf, device, files, hardware, paths, shell, vault
+from .. import conf, device, files, hardware, net, paths, shell, vault
 
 LIBRARIES = "common"
 
@@ -25,10 +25,10 @@ class Device:
         self.network = hardware.network()
         self.model = hardware.model()
         self.nic = self.network.main
-        self.address = hardware.address(self.nic)
+        self.address = net.address(self.nic)
         self.gateway, routed = hardware.route()
         # no address on the main adapter: the one of the default route (the device is reachable there)
-        if not self.address and (address := hardware.address(routed)):
+        if not self.address and (address := net.address(routed)):
             self.nic, self.address = routed, address
 
     @cached_property

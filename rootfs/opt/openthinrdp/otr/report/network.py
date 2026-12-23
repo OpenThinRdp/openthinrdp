@@ -1,6 +1,7 @@
 """The status of the Wi-Fi."""
 
 from .. import shell
+from .. import net
 from ..net import eap, wifi
 from .about import Device
 
@@ -15,8 +16,7 @@ def _enterprise(d: Device) -> str:
 
 def _connected(wifi: str, link: str, enterprise: str) -> str:
     told = {key.strip(): value for key, _, value in (line.partition(": ") for line in link.splitlines())}
-    address = " ".join(shell.output("ip", "-4", "-o", "addr", "show", "dev", wifi).split()[3:4])
-    return f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {address}"
+    return f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {net.address(wifi)}"
 
 
 def wifi_status(d: Device) -> str:

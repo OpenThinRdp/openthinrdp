@@ -75,6 +75,7 @@ class Screens(unittest.TestCase):
             (state.keyboard, "use", mock.AsyncMock()),
             (paths, "KIOSK_RUN", self.folder),
             (net, "RESOLV", self.folder / "resolv.conf"),
+            (net, "SYS", self.folder / "class/net"),
             (pin, "OWN", self.folder / "pin"),
             (pin, "SITE", self.folder / "pin-site"),
             (hardware, "SYS", self.folder),
