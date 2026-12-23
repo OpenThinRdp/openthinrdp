@@ -25,7 +25,9 @@ esac
 # firmware of recent hardware that trixie does not have yet, from the newer linux-firmware of trixie-backports: the
 # Intel Wi-Fi 7 cards (BE200/BE201, iwlwifi-sc-*) and the Intel NPU of Core Ultra laptops (intel/vpu/vpu_50xx_*), both
 # asked by devices seen in the hardware tests
-apt-get install -y --no-install-recommends -t trixie-backports firmware-iwlwifi firmware-intel-misc
+if [ "$(dpkg --print-architecture)" = amd64 ]; then
+  apt-get install -y --no-install-recommends -t trixie-backports firmware-iwlwifi firmware-intel-misc
+fi
 # and the Wi-Fi cards of Texas Instruments (wl12xx, wl18xx), which Debian's own set of an image leaves out
 apt-get install -y --no-install-recommends -t trixie-backports firmware-ti-connectivity
 
