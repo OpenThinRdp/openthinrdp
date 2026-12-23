@@ -66,6 +66,8 @@ class Display:
         screen = Gdk.Screen.get_default()
         for signal in ("monitors-changed", "size-changed"):
             screen.connect(signal, lambda _: self.use(self.look))
+        # Openbox comes after the first windows, and gives the keys only to those that come after it
+        screen.connect("window-manager-changed", lambda _: self.windows[0].present())
         self.use(look)
 
     @staticmethod

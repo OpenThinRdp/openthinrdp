@@ -16,6 +16,17 @@ STAND_IN = """#!/bin/bash
 while [ $# -gt 0 ]; do [ "$1" != -displayfd ] || ready=$2; [ "$1" != -auth ] || auth=$2; shift; done
 exec Xvfb -screen 0 1280x800x24 -nolisten tcp -auth "$auth" -displayfd "$ready"
 """
+# the title of the window the keys go to, or of the nearest one above it that has one (GTK takes them in a child)
+FOCUSED = """
+import ctypes as c
+x = c.CDLL("libX11.so.6"); x.XOpenDisplay.restype = c.c_void_p
+d = c.c_void_p(x.XOpenDisplay(None)); w, back, name, up, root = c.c_ulong(), c.c_int(), c.c_char_p(), c.c_ulong(), c.c_ulong()
+x.XGetInputFocus(d, c.byref(w), c.byref(back))
+while w.value > 1 and not (x.XFetchName(d, w, c.byref(name)) and name.value == b"OpenThinRDP"):
+    x.XQueryTree(d, w, c.byref(root), c.byref(up), c.byref(c.c_void_p()), c.byref(c.c_uint()))
+    w.value = up.value if up.value != root.value else 0
+print(name.value.decode() if w.value > 1 else "")
+"""
 
 
 class Whole(unittest.TestCase):
@@ -61,6 +72,13 @@ class Whole(unittest.TestCase):
         while not (paths.KIOSK_RUN / "kiosk.bootready").exists() and time.monotonic() < end:
             time.sleep(0.2)
         self.assertTrue((paths.KIOSK_RUN / "kiosk.bootready").exists(), wrong())
+        # the keys go to the form, although Openbox came after its window
+        x = {**os.environ, "DISPLAY": ":0", "XAUTHORITY": str(self.home / "Xauthority")}
+        focused = lambda: subprocess.run(["python3", "-c", FOCUSED], env=x, capture_output=True, text=True).stdout.strip()   # noqa: E731
+        end = time.monotonic() + 20
+        while focused() != "OpenThinRDP" and time.monotonic() < end:
+            time.sleep(0.2)
+        self.assertEqual(focused(), "OpenThinRDP", wrong())
         time.sleep(1)
         self.assertIsNone(kiosk.poll(), wrong())
         paths.NEW_KIOSK.touch()                             # as install.sh does; nobody has typed for 10 s: it ends by itself
