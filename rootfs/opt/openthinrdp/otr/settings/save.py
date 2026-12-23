@@ -7,8 +7,6 @@ import argparse
 import contextlib
 import fcntl
 import hashlib
-import os
-import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -16,9 +14,8 @@ from pathlib import Path
 from .. import conf, events, files, paths, texts
 from . import apply, central, kiosk, pin, schema
 from .check import Check
-from .device import Device, started_by_kiosk
+from .device import Device
 
-LIMIT = 65536           # bytes read of a file of the kiosk
 LOCK = Path("/run/openthinrdp-settings.lock")
 
 
@@ -36,17 +33,6 @@ def lock() -> Iterator[None]:
 
 def explained(check: Check, say: texts.Texts) -> list[str]:
     return [f"- {say.say(text)}{' ' + detail if detail else ''}" for text, detail in check.errors]
-
-
-def read_given(path: str, device: Device) -> dict[str, str] | None:
-    """The file of the kiosk is read with the rights of the kiosk, and never through a link: it cannot name a file of root."""
-    if not device.from_kiosk:
-        return conf.parse(files.read(Path(path))) if Path(path).is_file() else None
-    if os.path.islink(path) or not os.path.isfile(path):
-        return None
-    uid, gid = int(os.environ["SUDO_UID"]), int(os.environ.get("SUDO_GID", os.environ["SUDO_UID"]))
-    head = subprocess.run(["head", "-c", str(LIMIT), "--", path], user=uid, group=gid, extra_groups=[], capture_output=True, check=False)
-    return conf.parse(head.stdout.decode(files.ENCODING, files.ERRORS)) if head.returncode == 0 else None
 
 
 def printed(check: Check) -> list[str]:
@@ -153,8 +139,8 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("--print", action="store_true", help="only check, and print every setting in its stored form")
     parser.add_argument("--heal", action="store_true", help="a saved value not valid any more goes back to its default")
     options = parser.parse_args(arguments)
-    device = Device(for_kiosk=started_by_kiosk())
-    done, lines = save(read_given(options.file, device), device, heal=options.heal, only_check=options.print)
+    given = conf.parse(files.read(Path(options.file))) if Path(options.file).is_file() else None
+    done, lines = save(given, Device(), heal=options.heal, only_check=options.print)
     for line in lines:
         print(line)
     return 0 if done else 1
