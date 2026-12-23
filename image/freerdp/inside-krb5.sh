@@ -32,7 +32,8 @@ for u in https://deb.debian.org/debian https://snapshot.debian.org/archive/debia
     curl -fsSL --retry 3 -o "$f" "$U/$f" || ok=
   done
   [ -n "$ok" ] && {
-    got=1; break
+    got=1
+    break
   }
 done
 [ -n "$got" ] || {
@@ -48,13 +49,16 @@ cd "$S/src"
 ./configure -q --prefix=$P --sysconfdir=/etc --localstatedir=/var --disable-rpath --without-ldap \
   --without-system-verto \
   --with-system-et --with-system-ss --enable-dns-for-realm CFLAGS="-O2 -g" >>/k/build.log 2>&1 || {
-    tail -40 /k/build.log; exit 1
+    tail -40 /k/build.log
+    exit 1
   }
 make -j"${JOBS:-$(nproc)}" >>/k/build.log 2>&1 || {
-  tail -40 /k/build.log; exit 1
+  tail -40 /k/build.log
+  exit 1
 }
 make install DESTDIR=/k/root >>/k/build.log 2>&1 || {
-  tail -40 /k/build.log; exit 1
+  tail -40 /k/build.log
+  exit 1
 }
 D=/k/pkg
 mkdir -p $D$P/lib/krb5/plugins/preauth $D/DEBIAN

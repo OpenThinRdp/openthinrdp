@@ -5,15 +5,18 @@
 set -euo pipefail
 O=${1:-}
 [ -n "$O" ] || {
-  echo "usage: $0 <folder for the two files>"; exit 2
+  echo "usage: $0 <folder for the two files>"
+  exit 2
 }
 command -v openssl >/dev/null || {
-  echo "openssl is missing"; exit 2
+  echo "openssl is missing"
+  exit 2
 }
 mkdir -p "$O"
 chmod 700 "$O"
 [ ! -e "$O/mldsa-private.pem" ] || {
-  echo "$O/mldsa-private.pem exists already: not overwritten"; exit 1
+  echo "$O/mldsa-private.pem exists already: not overwritten"
+  exit 1
 }
 # written under a temporary name and moved into place on success: a failure leaves no empty key behind
 T=$(mktemp "$O/.mldsa-private.XXXXXX")
@@ -23,7 +26,8 @@ ERR=$(
   openssl genpkey -algorithm ML-DSA-65 -out "$T" 2>&1
 ) || {
   echo "OpenSSL cannot make ML-DSA-65 keys (3.5 or later needed): $(openssl version)"
-  echo "$ERR"; exit 2
+  echo "$ERR"
+  exit 2
 }
 chmod 600 "$T"
 mv "$T" "$O/mldsa-private.pem"

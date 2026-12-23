@@ -60,7 +60,8 @@ case "$1" in
     ;;
   release)
     release
-    systemctl stop openthinrdp-usb-release.timer >/dev/null 2>&1; exit 0
+    systemctl stop openthinrdp-usb-release.timer >/dev/null 2>&1
+    exit 0
     ;;
   *)
     echo "usage: $0 hold VID:PID... | release" >&2

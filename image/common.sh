@@ -79,7 +79,8 @@ site_colors() {
   for k in BG_TOP BG_BOTTOM; do
     v=$(get $k)
     [[ $v =~ ^#[0-9a-fA-F]{6}$ ]] || {
-      echo "ERROR: $k in site.conf must be #rrggbb, it is '$v'" >&2; return 1
+      echo "ERROR: $k in site.conf must be #rrggbb, it is '$v'" >&2
+      return 1
     }
   done
 }

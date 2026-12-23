@@ -45,21 +45,26 @@ while getopts "i:f:t:l:u:k:q:o:" o; do
   esac
 done
 [[ $ID =~ ^[A-Za-z0-9._-]{1,40}$ ]] || {
-  echo "-i: an id of letters, digits, . _ - (at most 40)"; exit 2
+  echo "-i: an id of letters, digits, . _ - (at most 40)"
+  exit 2
 }
 [[ $FIX =~ ^[0-9A-Za-z._-]{1,30}$ ]] || {
-  echo "-f: the version that fixes it (e.g. 0.5.1)"; exit 2
+  echo "-f: the version that fixes it (e.g. 0.5.1)"
+  exit 2
 }
 one() { [[ $2 != *[$'\n\r']* ]] && [ -n "$2" ] && [ ${#2} -le 400 ] || {
-  echo "$1: one line, 1 to 400 characters"; exit 2
+  echo "$1: one line, 1 to 400 characters"
+  exit 2
 }; }
 one "-t" "$TXT"
 RE='^https://[A-Za-z0-9./_~%?=&#:+-]{1,200}$'
 [ -z "$URL" ] || [[ $URL =~ $RE ]] || {
-  echo "-u: an https link"; exit 2
+  echo "-u: an https link"
+  exit 2
 }
 [ -n "$KEY" ] && [ -n "$PQK" ] || {
-  echo "-k and -q are needed: a notice is signed with both keys of the project"; exit 2
+  echo "-k and -q are needed: a notice is signed with both keys of the project"
+  exit 2
 }
 PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
 mkdir -p "$OUT"
@@ -72,7 +77,8 @@ mkdir -p "$OUT"
     l=${x%%=*}
     t=${x#*=}
     [[ $l =~ ^(it|de|fr|es|nl|zh)$ ]] || {
-      echo "-l: <lang>=<text>, lang one of it de fr es nl zh"; exit 2
+      echo "-l: <lang>=<text>, lang one of it de fr es nl zh"
+      exit 2
     }
     one "-l $l" "$t"
     echo "text_$l=$t"

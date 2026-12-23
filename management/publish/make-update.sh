@@ -69,10 +69,12 @@ post_quantum_key() {
   PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
   if [ -n "$PQK" ]; then
     [ -n "$KEY" ] || {
-      echo "-q needs -k: without -k, the manager signs LATEST.txt with both keys of its vault"; exit 2
+      echo "-q needs -k: without -k, the manager signs LATEST.txt with both keys of its vault"
+      exit 2
     }
     [ -f "$PQK" ] || {
-      echo "the ML-DSA key $PQK is missing (-q)"; exit 2
+      echo "the ML-DSA key $PQK is missing (-q)"
+      exit 2
     }
   fi
 }
@@ -91,7 +93,8 @@ is_project_key() {
 # device that saw one refuses a newer release without it
 needs_both_signatures() {
   if [ -n "$KEY" ] && [ -z "$PQK" ] && [ -f "$PQPUB" ] && is_project_key; then
-    echo "signed with the project key: -q <project ML-DSA key> is needed too (LATEST.txt.mldsa)"; exit 2
+    echo "signed with the project key: -q <project ML-DSA key> is needed too (LATEST.txt.mldsa)"
+    exit 2
   fi
 }
 
@@ -104,13 +107,15 @@ freerdp_builds() {
       [ $a = amd64 ] || d="$d-$a"
       if [ ! -f "$d/SHA256SUMS" ]; then
         [ $a = amd64 ] && {
-          echo "no FreeRDP packages in $d: run image/freerdp/build-debs.sh (or image/build.sh) first"; exit 2
+          echo "no FreeRDP packages in $d: run image/freerdp/build-debs.sh (or image/build.sh) first"
+          exit 2
         }
         echo "no $a FreeRDP packages in $d (ARCH=$a image/freerdp/build-debs.sh): $a devices keep the FreeRDP they have"
         continue
       fi
       (cd "$d" && sha256sum -c --quiet SHA256SUMS) || {
-        echo "FreeRDP packages in $d do not match their SHA256SUMS"; exit 2
+        echo "FreeRDP packages in $d do not match their SHA256SUMS"
+        exit 2
       }
       FRDPA+=("$a:$d")
     done
@@ -129,7 +134,8 @@ x11_builds() {
       continue
     }
     (cd "$d" && sha256sum -c --quiet SHA256SUMS) || {
-      echo "openthinrdp-x11-tools in $d does not match its SHA256SUMS"; exit 2
+      echo "openthinrdp-x11-tools in $d does not match its SHA256SUMS"
+      exit 2
     }
     X11T+=("$a:$d")
   done
@@ -137,22 +143,27 @@ x11_builds() {
 
 version_checks() {
   [[ $V =~ ^[0-9A-Za-z._-]+$ ]] || {
-    echo "version missing or not valid (-v)"; exit 2
+    echo "version missing or not valid (-v)"
+    exit 2
   }
   # the last version with security fixes (SECURITY_SINCE): a release is never built without it
   [ -f "$HERE/SECURITY_SINCE" ] || {
-    echo "the file SECURITY_SINCE is missing in $HERE: the last version that had security fixes"; exit 2
+    echo "the file SECURITY_SINCE is missing in $HERE: the last version that had security fixes"
+    exit 2
   }
   SS=$(grep -v '^#' "$HERE/SECURITY_SINCE" | tr -d ' \r\n' || true)
   [[ $SS =~ ^[0-9]+(\.[0-9]+)+([~+-][0-9A-Za-z.]+)?$ ]] || {
-    echo "SECURITY_SINCE: not a version: $SS"; exit 2
+    echo "SECURITY_SINCE: not a version: $SS"
+    exit 2
   }
   [ "$(printf '%s\n%s\n' "$SS" "$V" | sort -V | tail -n 1)" = "$V" ] || {
-    echo "SECURITY_SINCE: $SS is newer than the version being built ($V)"; exit 2
+    echo "SECURITY_SINCE: $SS is newer than the version being built ($V)"
+    exit 2
   }
   # without a key here the package cannot go to a management folder: it would be published unsigned
   [ -n "$KEY" ] || [ -z "$DEST" ] || {
-    echo "-o needs -k: without -k, sign out/update-$V/LATEST.txt in the manager, then copy the 3 files"; exit 2
+    echo "-o needs -k: without -k, sign out/update-$V/LATEST.txt in the manager, then copy the 3 files"
+    exit 2
   }
   for f in "$ROOT"/rootfs/opt/openthinrdp/*.sh "$ROOT"/rootfs/opt/openthinrdp/lib/*.sh; do bash -n "$f"; done
 }
@@ -188,8 +199,11 @@ stage() {
   done
   if [ -n "$SITE" ]; then
     mkdir -p "$STAGE/site"
-    for f in site.conf logo.png splash.png update-key.asc update-key-mldsa.pem authorized_keys; do [ -f "$SITE/$f" ] &&
-      cp "$SITE/$f" "$STAGE/site/"; done
+    for f in site.conf logo.png splash.png update-key.asc update-key-mldsa.pem authorized_keys; do
+      if [ -f "$SITE/$f" ]; then
+        cp "$SITE/$f" "$STAGE/site/"
+      fi
+    done
     if ls "$SITE"/ca/*.crt >/dev/null 2>&1; then
       mkdir -p "$STAGE/site/ca"
       cp "$SITE"/ca/*.crt "$STAGE/site/ca/"
@@ -229,7 +243,8 @@ index() {
   MJ=$(grep -v '^#' "$ROOT/MAJOR" 2>/dev/null | tr -d ' \r\n' || true)
   if [ -n "$MJ" ]; then
     [[ $MJ =~ ^[0-9A-Za-z._-]+$ ]] || {
-      echo "MAJOR: not a version: $MJ"; exit 2
+      echo "MAJOR: not a version: $MJ"
+      exit 2
     }
     echo "major=$MJ" >>"$OUT/LATEST.txt"
   fi
@@ -258,7 +273,8 @@ publish() {
   # package first, then signature and index: a device never sees an index that points to a missing file
   cp "$OUT/$F" "$DEST/updates/"
   [ "$(sha256sum "$DEST/updates/$F" | cut -c1-64)" = "$H" ] || {
-    echo "the copy in $DEST/updates is not intact"; exit 1
+    echo "the copy in $DEST/updates is not intact"
+    exit 1
   }
   # the index of this version too, for the devices set to it (UPDATE_TO=<version>: pilot groups, going back)
   mkdir -p "$DEST/updates/versions"

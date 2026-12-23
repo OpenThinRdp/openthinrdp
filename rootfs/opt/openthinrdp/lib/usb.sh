@@ -35,7 +35,8 @@ usb_system_ids() {
     d=$(readlink -f "${USB_DEVBLOCK:-/sys/dev/block}/$mm" 2>/dev/null) || continue
     while [ -n "$d" ] && [ "$d" != / ]; do
       [ -f "$d/idVendor" ] && {
-        echo "$(cat "$d/idVendor"):$(cat "$d/idProduct" 2>/dev/null)"; break
+        echo "$(cat "$d/idVendor"):$(cat "$d/idProduct" 2>/dev/null)"
+        break
       }
       d=$(dirname "$d")
     done
@@ -56,7 +57,8 @@ usb_mount_here() {
     auto)
       [ -n "$1" ] || return 1
       usb_storage_only "$1" && return 0
-      case " $(usb_classes "$1")" in *" 0b "*) return 0 ;; esac; return 1
+      case " $(usb_classes "$1")" in *" 0b "*) return 0 ;; esac
+      return 1
       ;;
     *) return 1 ;;
   esac
@@ -76,5 +78,6 @@ usb_redirected() {
   local -a l
   [ -n "$1" ] || return 1
   read -ra l <<<"$(cfg USB_REDIRECT)"
-  for u in "${l[@]}"; do [ "$u" = "$1" ] && return 0; done; return 1
+  for u in "${l[@]}"; do [ "$u" = "$1" ] && return 0; done
+  return 1
 }

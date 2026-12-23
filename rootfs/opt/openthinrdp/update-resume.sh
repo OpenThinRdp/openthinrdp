@@ -10,13 +10,15 @@ say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"${OTR_LOG:-/var/
 P=""
 { read -r P <"$M"; } 2>/dev/null
 [ -n "$P" ] && [ -f "$P/install.sh" ] || {
-  rm -f "$M" "$M.tries"; exit 0
+  rm -f "$M" "$M.tries"
+  exit 0
 }
 N=$(cat "$M.tries" 2>/dev/null)
 [[ $N =~ ^[0-9]{1,3}$ ]] || N=0
 if [ "$N" -ge 5 ]; then
   say "software update: cut off and not finished in 5 starts, left to the updater"
-  rm -f "$M" "$M.tries"; exit 0
+  rm -f "$M" "$M.tries"
+  exit 0
 fi
 echo $((N + 1)) >"$M.tries"
 sync

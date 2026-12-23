@@ -12,15 +12,18 @@ K=${3:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 KEYS=${SIGN_KEYS:-$HERE/../../rootfs/opt/openthinrdp/keys}
 [ -n "$TAG" ] && [ -f "$D/LATEST.txt" ] && [ -f "$D/LATEST.txt.sig" ] && [ -f "$K" ] || {
-  echo "usage: $0 <tag> <folder of LATEST.txt and .sig> <private key PEM>"; exit 2
+  echo "usage: $0 <tag> <folder of LATEST.txt and .sig> <private key PEM>"
+  exit 2
 }
 sqv --keyring "$KEYS/openthinrdp-release.asc" "$D/LATEST.txt.sig" "$D/LATEST.txt" >/dev/null ||
   {
-    echo "LATEST.txt of the release has no good signature of the project key: not signed"; exit 1
+    echo "LATEST.txt of the release has no good signature of the project key: not signed"
+    exit 1
   }
 V=$(sed -n 's/^version=//p' "$D/LATEST.txt" | tr -d '\r')
 [ "$V" = "${TAG#v}" ] || {
-  echo "LATEST.txt of release $TAG is of version ${V:-(none)}: not signed"; exit 1
+  echo "LATEST.txt of release $TAG is of version ${V:-(none)}: not signed"
+  exit 1
 }
 P=$KEYS/openthinrdp-release-mldsa.pem
 PQ=()

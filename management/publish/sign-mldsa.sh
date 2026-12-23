@@ -12,33 +12,41 @@ K=${1:-}
 F=${2:-}
 WANT=${3:-}
 [ -f "$K" ] && [ -f "$F" ] || {
-  echo "usage: $0 <private key PEM> <file> [<public key PEM>]"; exit 2
+  echo "usage: $0 <private key PEM> <file> [<public key PEM>]"
+  exit 2
 }
 command -v openssl >/dev/null || {
-  echo "openssl is missing"; exit 2
+  echo "openssl is missing"
+  exit 2
 }
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 openssl pkey -in "$K" -pubout -out "$T/pub.pem" 2>/dev/null || {
-  echo "not a private key OpenSSL can read: $K (OpenSSL 3.5 or later needed for ML-DSA)"; exit 2
+  echo "not a private key OpenSSL can read: $K (OpenSSL 3.5 or later needed for ML-DSA)"
+  exit 2
 }
 D=$(openssl pkey -pubin -in "$T/pub.pem" -outform DER | od -An -tx1 -v | tr -d ' \n')
 [ ${#D} = 3948 ] && [ "${D:0:44}" = 308207b2300b0609608648016503040312038207a100 ] || {
-  echo "not an ML-DSA-65 key: $K"; exit 2
+  echo "not an ML-DSA-65 key: $K"
+  exit 2
 }
 if [ -n "$WANT" ]; then
   [ "$(openssl pkey -pubin -in "$WANT" -outform DER 2>/dev/null | od -An -tx1 -v | tr -d ' \n')" = "$D" ] || {
-    echo "the key $K is not the one of $WANT: the devices would refuse its signatures"; exit 1
+    echo "the key $K is not the one of $WANT: the devices would refuse its signatures"
+    exit 1
   }
 fi
 openssl pkeyutl -sign -inkey "$K" -rawin -in "$F" -out "$T/sig" 2>/dev/null || {
-  echo "ML-DSA signature failed"; exit 1
+  echo "ML-DSA signature failed"
+  exit 1
 }
 [ "$(stat -c %s "$T/sig")" = 3309 ] || {
-  echo "unexpected signature length"; exit 1
+  echo "unexpected signature length"
+  exit 1
 }
 openssl pkeyutl -verify -pubin -inkey "$T/pub.pem" -rawin -in "$F" -sigfile "$T/sig" >/dev/null 2>&1 || {
-  echo "the new signature does not verify"; exit 1
+  echo "the new signature does not verify"
+  exit 1
 }
 {
   echo "OTR-MLDSA65 1"
