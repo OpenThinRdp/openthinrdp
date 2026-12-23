@@ -38,9 +38,8 @@ class Wifi:
         self.password = secret(
             Gtk.Entry(placeholder_text=say.show("PASSWORD"), input_purpose=Gtk.InputPurpose.PASSWORD, sensitive=False)
         )
-        self.result = label(
-            "", "text", chars=1, left=True
-        )  # asks for no width of its own: it wraps at that of the card
+        # asks for no width of its own: it wraps at that of the card
+        self.result = label("", "text", chars=1, left=True)
         self.forget = button(say.show("WP_FORGET"), "secondary", lambda: page.answer("forget"))
         self.forget.set_no_show_all(True)
         self.buttons = actions(
@@ -87,14 +86,18 @@ class Wifi:
             self.password.set_text("")
         self.chosen = name
         self.forget.set_visible(self.known.get(name) == "personal")
-        why = (
-            say.show("WP_AWAY") if not strength else "" if security == "psk" else say.show(f"WP_SEC_{security.upper()}")
-        )
+        why = self._why_not(security, strength)
         self.picked.set_text(say.show("WP_CHOSEN", name) + (f"  —  {why}" if why else ""))
         for widget in (self.password, self.connect_button):
             widget.set_sensitive(not why)
         if not why:
             self.password.grab_focus()
+
+    def _why_not(self, security: str, strength: int) -> str:
+        """Why the network cannot be joined from here; "" when it can."""
+        if not strength:
+            return self.kiosk.say.show("WP_AWAY")
+        return "" if security == "psk" else self.kiosk.say.show(f"WP_SEC_{security.upper()}")
 
     def _row(self, name: str) -> Gtk.Widget:
         say, (security, strength) = self.kiosk.say, self.networks[name]
@@ -180,14 +183,8 @@ class Wifi:
         answer = await client.request("wifi.forget", name=name, pin=self.pin)
         word = (answer.text.split()[1:2] or ["error"])[0]
         if word != "forgotten":
-            key = (
-                "PIN_WRONG"
-                if word == "pin"
-                else f"WP_{word.upper()}"
-                if word in ("notpersonal", "busy")
-                else "WP_ERROR"
-            )
-            return say.show(key), "result-err"
+            key = f"WP_{word.upper()}" if word in ("notpersonal", "busy") else "WP_ERROR"
+            return say.show("PIN_WRONG" if word == "pin" else key), "result-err"
         self.chosen = ""
         await self.scan()
         return say.show("WP_FORGOTTEN", name), "result-ok"

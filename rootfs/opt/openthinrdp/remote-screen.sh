@@ -27,66 +27,83 @@ own_port() {
   [ -n "$pids" ] || return 1
   for p in $pids; do grep -q "/$U\.service" "$PROC/$p/cgroup" 2>/dev/null || return 1; done
 }
+# the remote screen can be shown here: on in the settings, x11vnc there, an X session running; else the reason, the end
+may_start() {
+  [ "$(cfg REMOTE_SCREEN)" = off ] && {
+    echo "ERROR=the remote screen is off on this device (REMOTE_SCREEN=off)"
+    exit 3
+  }
+  command -v x11vnc >/dev/null || {
+    echo "ERROR=x11vnc is not installed (the next update installs it)"
+    exit 4
+  }
+  pgrep -x Xorg >/dev/null || {
+    echo "ERROR=no screen running"
+    exit 5
+  }
+}
+# REMOTE_CONSENT=ask: the user of the device first: no answer, a refusal or a question that could not be shown = no
+consent() {
+  local a
+  [ "$(cfg REMOTE_CONSENT)" = ask ] || return 0
+  runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 "$OTR/run" kiosk.screens.ask ask \
+    --heading="$(text REMOTE_ASK_T)" --text="$(text REMOTE_ASK)" \
+    --button="$(text REMOTE_ASK_NO):11" --button="$(text REMOTE_ASK_YES):0" --primary=0 --timeout=60 >/dev/null 2>&1
+  a=$?
+  [ $a = 0 ] || {
+    ev "remote screen: not allowed by the user of the device ($([ $a = 70 ] && echo 'no answer' || echo 'refused'))"
+    echo "ERROR=REFUSED"
+    exit 8
+  }
+  ev "remote screen: allowed by the user of the device"
+}
+# PW and TK: a new password and token, each in a file that only the kiosk account reads
+credentials() {
+  # VNC authentication uses 8 characters at most
+  PW=$(tr -dc 'A-HJ-NP-Za-km-z2-9' </dev/urandom | head -c 8)
+  TK=$(tr -dc 'A-Za-z0-9_-' </dev/urandom | head -c 24)
+  # a fresh folder owned by root: nothing in it can be a link planted by the kiosk account; every file is created new
+  # by root (set -C: never over an existing entry), then given to the kiosk account without following a link
+  rm -rf "$RD"
+  install -d -m 755 -o root -g root "$RD"
+  # the password goes into a file of the kiosk account (mode 600, in the folder above), read by x11vnc as -passwdfile:
+  # never on a command line, where "ps" would show it (x11vnc -storepasswd takes it as an argument)
+  (
+    umask 077
+    set -C
+    printf '%s\n' "$PW" >"$PF"
+  ) && chown -h "$OTR_KIOSK_USER" "$PF" && (
+    umask 077
+    set -C
+    printf '%s\n' "$TK" >"$RD/token"
+  ) && chown -h "$OTR_KIOSK_USER" "$RD/token" || {
+    echo "ERROR=password"
+    exit 6
+  }
+}
+# the unit started, both ports its own; else the reason, everything stopped, the end
+start_unit() {
+  local i
+  # systemd cleans up after the unit whatever ends it (stop, the 2 hours, a crash): notice off, password gone, event
+  systemd-run --unit=$U --collect -p RuntimeMaxSec=7200 -p ExecStopPost="$SELF cleanup" "$SELF" run >/dev/null 2>&1
+  for i in $(seq 1 40); do
+    own_port 6080 && own_port 5900 && break
+    sleep 0.25
+  done
+  systemctl is-active -q $U.service && own_port 6080 && own_port 5900 || {
+    echo "ERROR=did not start (journalctl -u $U)"
+    ev "remote screen: did not start, or its ports are held by another program"
+    systemctl stop $U.service >/dev/null 2>&1
+    exit 7
+  }
+}
 case "$1" in
   start)
-    [ "$(cfg REMOTE_SCREEN)" = off ] && {
-      echo "ERROR=the remote screen is off on this device (REMOTE_SCREEN=off)"
-      exit 3
-    }
-    command -v x11vnc >/dev/null || {
-      echo "ERROR=x11vnc is not installed (the next update installs it)"
-      exit 4
-    }
-    pgrep -x Xorg >/dev/null || {
-      echo "ERROR=no screen running"
-      exit 5
-    }
-    # the user of the device first: no answer, a refusal or a question that could not be shown = no
-    if [ "$(cfg REMOTE_CONSENT)" = ask ]; then
-      runuser -u "$OTR_KIOSK_USER" -- env DISPLAY=:0 "$OTR/run" kiosk.screens.ask ask \
-        --heading="$(text REMOTE_ASK_T)" --text="$(text REMOTE_ASK)" \
-        --button="$(text REMOTE_ASK_NO):11" --button="$(text REMOTE_ASK_YES):0" --primary=0 --timeout=60 >/dev/null 2>&1
-      a=$?
-      [ $a = 0 ] || {
-        ev "remote screen: not allowed by the user of the device ($([ $a = 70 ] && echo 'no answer' || echo 'refused'))"
-        echo "ERROR=REFUSED"
-        exit 8
-      }
-      ev "remote screen: allowed by the user of the device"
-    fi
+    may_start
+    consent
     systemctl stop $U.service >/dev/null 2>&1
-    # VNC authentication uses 8 characters at most
-    PW=$(tr -dc 'A-HJ-NP-Za-km-z2-9' </dev/urandom | head -c 8)
-    TK=$(tr -dc 'A-Za-z0-9_-' </dev/urandom | head -c 24)
-    # a fresh folder owned by root: nothing in it can be a link planted by the kiosk account; every file is created new
-    # by root (set -C: never over an existing entry), then given to the kiosk account without following a link
-    rm -rf "$RD"
-    install -d -m 755 -o root -g root "$RD"
-    # the password goes into a file of the kiosk account (mode 600, in the folder above), read by x11vnc as -passwdfile:
-    # never on a command line, where "ps" would show it (x11vnc -storepasswd takes it as an argument)
-    (
-      umask 077
-      set -C
-      printf '%s\n' "$PW" >"$PF"
-    ) && chown -h "$OTR_KIOSK_USER" "$PF" && (
-      umask 077
-      set -C
-      printf '%s\n' "$TK" >"$RD/token"
-    ) && chown -h "$OTR_KIOSK_USER" "$RD/token" || {
-      echo "ERROR=password"
-      exit 6
-    }
-    # systemd cleans up after the unit whatever ends it (stop, the 2 hours, a crash): notice off, password gone, event
-    systemd-run --unit=$U --collect -p RuntimeMaxSec=7200 -p ExecStopPost="$SELF cleanup" "$SELF" run >/dev/null 2>&1
-    for i in $(seq 1 40); do
-      own_port 6080 && own_port 5900 && break
-      sleep 0.25
-    done
-    systemctl is-active -q $U.service && own_port 6080 && own_port 5900 || {
-      echo "ERROR=did not start (journalctl -u $U)"
-      ev "remote screen: did not start, or its ports are held by another program"
-      systemctl stop $U.service >/dev/null 2>&1; exit 7
-    }
+    credentials
+    start_unit
     echo "PORT=6080"
     echo "PASSWORD=$PW"
     echo "TOKEN=$TK"
@@ -107,7 +124,8 @@ case "$1" in
     # shellcheck disable=SC2046  # one process number per word
     stop_all() {
       trap - TERM INT EXIT
-      kill $(jobs -p) 2>/dev/null; exit 0
+      kill $(jobs -p) 2>/dev/null
+      exit 0
     } # cleanup: ExecStopPost
     trap stop_all TERM INT EXIT
     # the notice and the blue frame around the screens (otr/kiosk/screens/ask.py), again after the X session restarts

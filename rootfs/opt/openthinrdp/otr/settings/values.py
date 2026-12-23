@@ -4,6 +4,8 @@ import ipaddress
 import re
 
 IPV4 = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){3}")
+MAC = r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}"  # capitals or not: who uses it decides
+HOST = r"[A-Za-z0-9][A-Za-z0-9.:-]{0,252}"  # the name or the address of a computer, as learnt and asked for
 LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
 

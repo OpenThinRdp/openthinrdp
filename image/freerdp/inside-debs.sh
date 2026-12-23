@@ -58,7 +58,8 @@ for i in $(seq 1 "${RETRIES:-0}"); do
 done
 [ $ok = 1 ] || {
   grep -nE 'error|Error' /b/build.log | head -30
-  tail -30 /b/build.log; exit 1
+  tail -30 /b/build.log
+  exit 1
 }
 # a thin client needs the X11 client (freerdp-x11, and freerdp3-x11, which only holds its name xfreerdp3) and its
 # libraries; debug symbols apart, for whoever has to debug a crash

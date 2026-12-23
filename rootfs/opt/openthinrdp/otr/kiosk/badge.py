@@ -17,9 +17,8 @@ GRAB = 0x40044590  # EVIOCGRAB
 EVENT = struct.Struct("llHHi")  # input_event
 KEY, PRESSED = 1, 1
 NAMES = re.compile(r"rfid|id ?card|ic ?reader|id&ic|badge|125 ?khz|13\.56 ?mhz", re.IGNORECASE)
-NOT_NAMES = re.compile(
-    r"keyboard|tastiera|clavier|teclado|toetsenbord", re.IGNORECASE
-)  # a whole keyboard with a reader in it: by its id only
+# a whole keyboard with a reader in it: by its id only
+NOT_NAMES = re.compile(r"keyboard|tastiera|clavier|teclado|toetsenbord", re.IGNORECASE)
 # a reader types as an American keyboard; the last row is the keypad. One line each.
 KEYS = {
     first + n: letter

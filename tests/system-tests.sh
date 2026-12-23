@@ -371,6 +371,12 @@ ok "release: check-release.sh checks ML-DSA against the project key: a good sign
   cp $C/project.pem $KEYS/openthinrdp-release-mldsa.pem; echo "version=9.9.9" > $C/L; cp $C/L $C/L2
   bash /src/management/publish/sign-mldsa.sh $C/project.key $C/L >/dev/null 2>&1 && bash /src/management/publish/sign-mldsa.sh $C/stranger.key $C/L2 >/dev/null 2>&1 || exit 1
   pq_ok $C/L $C/L.mldsa && ! pq_ok $C/L2 $C/L2.mldsa && echo more >> $C/L && ! pq_ok $C/L $C/L.mldsa )'
+ok "release: check-release.sh -i fails when the ISO's .sha256 cannot be downloaded, and only then" '( C=$(mktemp -d); trap "rm -rf $C" EXIT
+  printf "%s\n" "#!/bin/bash" "o= u=" "while [ \$# -gt 0 ]; do case \$1 in -o) o=\$2; shift ;; http*) u=\$1 ;; esac; shift; done" \
+    "[[ \$u == *.iso.sha256 && -n \${CR_ISO_GONE:-} ]] && exit 22" "[ -z \"\$o\" ] || : >\"\$o\"" >$C/curl; chmod +x $C/curl
+  gone="FAIL  OpenThinRdp/openthinrdp: openthinrdp-9.9.9.iso.sha256 not downloaded"
+  with=$(PATH=$C:$PATH bash $CRS -v 9.9.9 -i 2>&1); without=$(CR_ISO_GONE=1 PATH=$C:$PATH bash $CRS -v 9.9.9 -i 2>&1); r=$?
+  [ $r = 1 ] && grep -qxF "$gone" <<<"$without" && ! grep -qxF "$gone" <<<"$with" && grep -q "iso.sha256 is the hash" <<<"$with" )'
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
 [ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
 

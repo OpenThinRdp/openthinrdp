@@ -94,8 +94,8 @@ MADE: dict[str, Callable[["Kiosk"], Choices]] = {
     "LANGUAGE": lambda _: {code: texts.name_of(code) for code in texts.languages()},
     "KEYBOARD": lambda _: keyboard.NAMES,
     "BROWSER": lambda _: _browsers(),
-    "CLOCK": lambda _: {value: value for value in ("24", "12")},
 }
+AS_WRITTEN = ("CLOCK",)  # their values shown as the schema writes them
 
 
 def _said(setting: Setting) -> str:
@@ -118,6 +118,8 @@ def choices(kiosk: "Kiosk", setting: Setting) -> Choices | None:
     """None = the setting is typed freely."""
     if made := MADE.get(setting.key):
         return made(kiosk)
+    if setting.key in AS_WRITTEN:
+        return {value: value for value in setting.args}
     if not (listed := _listed(setting)):
         return None
     return {value: kiosk.say.show(text) or text for value, text in listed.items()}

@@ -51,7 +51,7 @@ def wg_key(_schema: Schema, _device: Device, s: Setting, value: str) -> Checked:
 
 def mac(_schema: Schema, _device: Device, s: Setting, value: str) -> Checked:
     v = re.sub("[A-F]", lambda m: m[0].lower(), value).replace("-", ":")
-    return result(re.fullmatch("(([0-9a-f]{2}:){5}[0-9a-f]{2})?", v) is not None, v, message(s))
+    return result(not v or re.fullmatch(values.MAC, v) is not None, v, message(s))
 
 
 def eap_ca(_schema: Schema, _device: Device, _s: Setting, value: str) -> Checked:

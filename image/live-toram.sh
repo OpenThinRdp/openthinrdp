@@ -40,7 +40,8 @@ Otr_toram() {
   _otr_ram=${OTR_RAM:-/run/live/otr-ram}
   mkdir -p "${_otr_ram}"
   mount -t tmpfs -o size=$((_otr_size + 16384))k,mode=0755 tmpfs "${_otr_ram}" || {
-    rmdir "${_otr_ram}"; return 0
+    rmdir "${_otr_ram}"
+    return 0
   }
   mkdir -p "${_otr_ram}/${LIVE_MEDIA_PATH:-live}"
   _otr_lnfail=

@@ -81,7 +81,8 @@ fw_map_update() {
     awk -F '\t' -v OFS='\t' '$1 == "n" {print $2, $3; seen[$2] = 1; next} !($2 in seen) {print $2, $3}' |
     LC_ALL=C sort -u >"$t" &&
     chmod 644 "$t" && mv -f "$t" "$FW_MAP" || {
-      rm -f "$t"; return 1
+      rm -f "$t"
+      return 1
     }
 }
 
@@ -113,7 +114,8 @@ fw_needed() {
       for m in $mods; do
         # shellcheck disable=SC2053  # the words of the list are patterns on purpose
         for ((i = 0; i < ${#w[@]} - 1; i++)); do [[ $m == ${w[i]} ]] && {
-          printf 'p\t%s\n' "${w[-1]}"; break 2
+          printf 'p\t%s\n' "${w[-1]}"
+          break 2
         }; done
       done
     done <<<"$FW_RULES"
@@ -144,7 +146,8 @@ fw_split() {
   DROP=""
   mods=$(fw_modules)
   [ -n "$mods" ] || {
-    for p in $(fw_installed); do KEEP="$KEEP $p"; done; return 1
+    for p in $(fw_installed); do KEEP="$KEEP $p"; done
+    return 1
   }
   need=$(fw_needed "$mods")
   for p in $(fw_installed); do
@@ -177,7 +180,8 @@ fw_byhand_update() {
     awk '$1 == "k" {k[$2] = 1; next} $1 == "-" {k[$2] = 1} $1 == "+" {delete k[$2]} END {for (p in k) print p}' |
     sort >"$t" &&
     mv -f "$t" "$FW_BYHAND" || {
-      rm -f "$t"; return 1
+      rm -f "$t"
+      return 1
     }
 }
 
@@ -188,12 +192,53 @@ fw_say() {
   ev "firmware: $2"
 }
 
-# fw_missing: the firmware the hardware uses and the disk lacks, from the Debian mirror. From trixie-backports where
-# it is there, as the image takes the firmware of the newest hardware (image/chroot.sh): its linux-firmware has
-# files the one of trixie does not (Wi-Fi 7 of Intel). Two of them refuse to install without their license
-# accepted: the image accepted it when it was built (image/firmware.debconf), a removal took the answer away.
+# fw_in_mirror PACKAGE: the mirror has a version of it to install
+fw_in_mirror() {
+  apt-cache policy "$1" 2>/dev/null | sed -n 's/^ *Candidate: *//p' | grep -qv '(none)'
+}
+
+# fw_backports: BPO, what makes apt take trixie-backports, as the image takes the firmware of the newest hardware
+# (image/chroot.sh): its linux-firmware has files the one of trixie does not (Wi-Fi 7 of Intel). Empty when the
+# sources have none: a mirror of the site may not, and apt refuses an unknown release
+fw_backports() {
+  local c
+  c=$(
+    . /etc/os-release 2>/dev/null
+    echo "${VERSION_CODENAME:-trixie}"
+  )-backports
+  BPO=()
+  apt-cache policy 2>/dev/null | grep -q ",n=$c," && BPO=(-t "$c")
+}
+
+# fw_fetch PACKAGE...: installed from the mirror, when apt takes them and there is room on the disk. Two of the
+# firmware packages refuse to install without their license accepted: the image accepted it when it was built
+# (image/firmware.debconf), a removal took the answer away.
+fw_fetch() {
+  local list kb
+  list=$(printf ' %s' "$@")
+  printf '%s\n' 'firmware-ivtv firmware-ivtv/license/accepted boolean true' \
+    'firmware-ipw2x00 firmware-ipw2x00/license/accepted boolean true' | debconf-set-selections 2>/dev/null
+  fw_backports
+  kb=$(apt_need_kb install "${BPO[@]}" --no-install-recommends "$@")
+  [ -n "$kb" ] || {
+    fw_say refused "apt refuses to install$list"
+    return 1
+  }
+  disk_room "$kb" || {
+    fw_say room "missing:$list, $(disk_short "$kb")"
+    return 1
+  }
+  if apt_install "${BPO[@]}" "$@" >/dev/null 2>&1; then
+    ev "firmware: installed for this hardware:$list (in use from the next start)"
+  else
+    fw_say failed "could not be installed:$list"
+    return 1
+  fi
+}
+
+# fw_missing: the firmware the hardware uses and the disk lacks, from the Debian mirror
 fw_missing() {
-  local p need miss="" hand="" kb
+  local p need miss="" hand="" have="" gone=""
   need=$(fw_needed) || return 0
   fw_byhand_update
   for p in $need; do
@@ -204,37 +249,16 @@ fw_missing() {
     fw_say hand "used by this hardware but removed by hand, not installed again:$hand (apt-get install$hand)"
   [ -n "$miss" ] || return 0
   apt_update || {
-    fw_say mirror "missing:$miss, waiting for the Debian mirror"; return 1
+    fw_say mirror "missing:$miss, waiting for the Debian mirror"
+    return 1
   }
   # names the mirror does not have (a package renamed since the map was made) are left out, not the whole install
-  local have=""
-  for p in $miss; do [ -n "$(apt-cache policy "$p" 2>/dev/null | sed -n 's/^ *Candidate: *//p' |
-    grep -v '(none)')" ] && have="$have $p"; done
-  local gone=""
-  for p in $miss; do [[ " $have " == *" $p "* ]] || gone="$gone $p"; done
+  for p in $miss; do
+    if fw_in_mirror "$p"; then have="$have $p"; else gone="$gone $p"; fi
+  done
   [ -n "$gone" ] && fw_say unknown "not in the Debian mirror:$gone"
   [ -n "$have" ] || return 0
-  printf '%s\n' 'firmware-ivtv firmware-ivtv/license/accepted boolean true' \
-    'firmware-ipw2x00 firmware-ipw2x00/license/accepted boolean true' | debconf-set-selections 2>/dev/null
-  # (-t only when the sources have backports: a mirror of the site may not, and apt refuses an unknown release)
-  local bpo=() c
-  c=$(
-    . /etc/os-release 2>/dev/null
-    echo "${VERSION_CODENAME:-trixie}"
-  )-backports
-  apt-cache policy 2>/dev/null | grep -q ",n=$c," && bpo=(-t "$c")
-  kb=$(apt_need_kb install "${bpo[@]}" --no-install-recommends $have)
-  [ -n "$kb" ] || {
-    fw_say refused "apt refuses to install$have"; return 1
-  }
-  disk_room "$kb" || {
-    fw_say room "missing:$have, $(disk_short "$kb")"; return 1
-  }
-  if apt_install "${bpo[@]}" $have >/dev/null 2>&1; then
-    ev "firmware: installed for this hardware:$have (in use from the next start)"
-  else
-    fw_say failed "could not be installed:$have"; return 1
-  fi
+  fw_fetch $have
 }
 
 # fw_install DIR: the end of the installation, in the installed system (in-target). The disk has dpkg's records of

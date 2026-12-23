@@ -10,7 +10,8 @@ fw_split_check() {
     if ! unsquashfs -l "$s" >"$t/raw" 2>"$t/err" || ! sed -n 's|^squashfs-root/||p' "$t/raw" |
       LC_ALL=C sort >"$t/list" || [ ! -s "$t/list" ]; then
       echo "ERROR: $s cannot be listed: $(head -3 "$t/err")"
-      rm -rf "$t"; return 1
+      rm -rf "$t"
+      return 1
     fi
     if [ "$s" = "$2" ]; then
       LC_ALL=C comm -12 "$t/list" "$1" >"$t/in"
@@ -26,5 +27,6 @@ fw_split_check() {
       }
     fi
   done
-  rm -rf "$t"; return $r
+  rm -rf "$t"
+  return $r
 }

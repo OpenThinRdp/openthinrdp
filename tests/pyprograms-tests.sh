@@ -268,20 +268,6 @@ ok "signin-keygen: with no TPM it ends with the reason, leaves no key file, and 
   grep -q "^os.umask(0o077)" $OTR/lib/signin-keygen.py'
 ok "signin-key.sh: the wrapped key is 640 for the kiosk group only (FreeRDP of the kiosk reads it), not for everybody (source: no TPM to enrol here)" 'grep -q "chmod 640 \"\$SD/p/\$id.new/key.tss\"" $OTR/signin-key.sh'
 
-P=/run/openthinrdp-update-progress
-echo "2 9.9" >$P
-updating
-r1=$?
-(
-  flock 6
-  sleep 3
-) 6>>$P &
-sleep 0.5
-updating
-r2=$?
-rm -f $P
-ok "common.sh updating: while a program holds the lock of the progress file, not for a file left by a power cut" '[ $r1 != 0 ] && [ $r2 = 0 ] || { echo "r1=$r1 r2=$r2"; false; }'
-
 # rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the
 # waiting is tested against a serial.log written here): the marker found ends it with 0, no marker in the time given is
 # 1, a missing log too

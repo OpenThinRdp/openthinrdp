@@ -79,12 +79,11 @@ def sha256(path: Path) -> str:
 
 def once(key: str, text: str) -> None:
     """Said once until the message changes (every report would repeat it); "" forgets it."""
-    mark(f"said-{key}", key, text)
+    mark("said", key, text)
 
 
-def mark(prefix_and_key: str, key: str, text: str) -> None:
+def mark(prefix: str, key: str, text: str) -> None:
     # the names of the marks are on the disks of installed devices
-    prefix = prefix_and_key.partition("-")[0]
     path = paths.STATE / f"{prefix}-{hashlib.md5(files.to_bytes(key)).hexdigest()[:8]}"
     if not text:
         path.unlink(missing_ok=True)

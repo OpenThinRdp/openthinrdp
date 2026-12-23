@@ -133,6 +133,18 @@ class Vault(Device):
         vault.at_boot()
         self.assertEqual(sum("NOT readable" in line for line in self.said), 1)
 
+    def test_a_count_of_failed_starts_that_cannot_be_read(self) -> None:
+        smb = self.secret("smb.cred", "x\n")
+        vault.at_boot()
+        smb.memory.unlink()
+        self.answers = False
+        fails = self.dir / "sealed/smb.cred.fails"
+        for left in (b"\0\0\0\0", b"not a number\n", b""):  # a power cut leaves null bytes
+            with self.subTest(left):
+                fails.write_bytes(left)
+                vault.at_boot()
+                self.assertEqual((fails.read_text(), smb.sealed()), ("1\n", True))
+
     def test_sshd(self) -> None:
         self.assertFalse(vault.sshd_told())
         key = self.secret("ssh_host_ed25519_key", "key\n")

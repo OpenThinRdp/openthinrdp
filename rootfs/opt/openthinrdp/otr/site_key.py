@@ -8,6 +8,9 @@ import base64
 import os
 import re
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
 
 from . import files, signed
 from .events import event
@@ -35,36 +38,55 @@ def _mldsa(data: bytes) -> tuple[bytes, str]:
     ).encode(), signed.mldsa_fingerprint(data)
 
 
-def main(args: list[str]) -> int:
-    key, action = signed.site(), args[0] if len(args) == 1 else ""
-    post_quantum = action.endswith("-pq")
-    before = key.fingerprints[post_quantum] or "none"
-    if action.startswith("show"):
-        print(before)
-        return 0
-    if action not in ("install", "install-pq"):
-        print(f"usage: {__doc__}")
-        return 2
-    target, check, tag, name = (
-        (key.mldsa, _mldsa, "-PQ", "post-quantum site key") if post_quantum else (key.openpgp, _openpgp, "", "site key")
-    )
+@dataclass(frozen=True)
+class Half:
+    """One of the two keys of the site."""
+
+    name: str
+    tag: str  # of its lines to the manager
+    target: Path
+    check: Callable[[bytes], tuple[bytes, str]]
+    before: str  # the fingerprint of the key in place, or none
+
+
+def _half(key: signed.Key, post_quantum: bool) -> Half:
+    openpgp, mldsa = key.fingerprints
+    if post_quantum:
+        return Half("post-quantum site key", "-PQ", key.mldsa, _mldsa, mldsa or "none")
+    return Half("site key", "", key.openpgp, _openpgp, openpgp or "none")
+
+
+def _install(half: Half) -> int:
+    """The key on standard input, in place of the one there."""
     try:
         if os.getuid():
             raise Refused("run as root")
         data = sys.stdin.buffer.read(1 << 16)
         if b"PRIVATE KEY" in data:
             raise Refused("a secret key: never on a device")
-        data, fingerprint = check(data)
-        if target.is_file() and target.read_bytes() == data:
-            print(f"OK{tag}={fingerprint} (already in place)")
+        data, fingerprint = half.check(data)
+        if half.target.is_file() and half.target.read_bytes() == data:
+            print(f"OK{half.tag}={fingerprint} (already in place)")
             return 0
-        files.write(target, data.decode(files.ENCODING, files.ERRORS))
+        files.write(half.target, data.decode(files.ENCODING, files.ERRORS))
     except (Refused, OSError) as why:
-        print(f"ERROR{tag}={why}")
+        print(f"ERROR{half.tag}={why}")
         return 1
-    event(f"{name} of the updates: {fingerprint} (was {before}), sent by the manager")
-    print(f"OK{tag}={fingerprint}")
+    event(f"{half.name} of the updates: {fingerprint} (was {half.before}), sent by the manager")
+    print(f"OK{half.tag}={fingerprint}")
     return 0
+
+
+def main(args: list[str]) -> int:
+    action = args[0] if len(args) == 1 else ""
+    half = _half(signed.site(), action.endswith("-pq"))
+    if action.startswith("show"):
+        print(half.before)
+        return 0
+    if action not in ("install", "install-pq"):
+        print(f"usage: {__doc__}")
+        return 2
+    return _install(half)
 
 
 if __name__ == "__main__":

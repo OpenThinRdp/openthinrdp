@@ -110,7 +110,8 @@ apt_purge() { DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 
 # otherwise why not, and then nothing is removed. The firmware of other hardware (firmware.sh), the live packages at
 # the end of an installation (install-finish.sh), the packages the image no longer has (install.sh of an update).
 apt_purge_only() {
-  local allow=$1 p=() x other sim; shift
+  local allow=$1 p=() x other sim
+  shift
   for x in "$@"; do dpkg-query -W -f '${db:Status-Abbrev}' "$x" 2>/dev/null | grep -q '^ii' && p+=("$x"); done
   [ ${#p[@]} -gt 0 ] || return 0
   sim=$(LC_ALL=C apt-get -s purge "${p[@]}" 2>&1) || {

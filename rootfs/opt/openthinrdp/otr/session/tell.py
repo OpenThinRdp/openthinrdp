@@ -62,11 +62,8 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
                 if run.hand
                 else ""
             )
-        case Outcome.OVER if run.hand is Hand.KEY or run.close_button and "CONNECT_CANCELLED" in run.end.error:
-            return (
-                f"session of {user} ended after {lasted} (closed on the device with "
-                f"{'the key' if run.hand else 'the bar'})"
-            )
+        case Outcome.OVER if judged.why.startswith("closed on"):
+            return f"session of {user} ended after {lasted} ({judged.why})"
         case Outcome.OVER:
             return f"session of {user} ended after {lasted} ({why}, code {code})"
         case Outcome.ELSEWHERE if code == after.OTHER_CONNECTION:

@@ -46,7 +46,7 @@ except OSError as e:
     sys.exit("cannot write %s: %s" % (sys.argv[1], e.strerror))
 
 
-def drop_file():
+def drop_file() -> None:
     try:
         os.unlink(sys.argv[1])  # no empty or partial key file is left behind
     except OSError:

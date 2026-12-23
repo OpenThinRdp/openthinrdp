@@ -25,7 +25,8 @@ bro() {
       pins) echo "$x" ;;
     esac
     return 0
-  done <<<"$OTR_BROWSERS"; return 1
+  done <<<"$OTR_BROWSERS"
+  return 1
 }
 # bro_names [ARCH]: the names, in the order of the settings page; with ARCH only the ones its makers build for it
 bro_names() {

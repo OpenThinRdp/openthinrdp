@@ -188,11 +188,11 @@ def _follow(port: Port, supplicant: subprocess.Popen[bytes]) -> None:
 def _held(nic: str) -> None:
     """A refused password: nothing sent before its time (also after a restart of the adapter)."""
     hold = PRIVATE / f"{nic}.hold"
-    if lines := (files.read(hold) or "").split("\n"):
-        if lines[0].isdigit():
-            keep_state(nic, lines[1])
-        while lines[0].isdigit() and hold.exists() and time.time() < int(lines[0]):
-            time.sleep(5)
+    lines = (files.read(hold) or "").split("\n")
+    if lines[0].isdigit():
+        keep_state(nic, lines[1])
+    while lines[0].isdigit() and hold.exists() and time.time() < int(lines[0]):
+        time.sleep(5)
     hold.unlink(missing_ok=True)
 
 

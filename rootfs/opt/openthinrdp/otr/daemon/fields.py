@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable, Mapping
 
 from .. import files
+from ..settings import values
 
 Check = Callable[[object], bool]
 
@@ -24,9 +25,9 @@ def settings(value: object) -> bool:
 
 
 LINE = text()
-MAC = text("[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}")
+MAC = text(values.MAC)
 USB_ID = text("[0-9a-f]{4}:[0-9a-f]{4}")
-HOST = text("[A-Za-z0-9][A-Za-z0-9.:-]{0,252}")
+HOST = text(values.HOST)
 ACCOUNT = text(r"([A-Za-z0-9][A-Za-z0-9._@\\-]{0,103})?")
 YES_NO = text("yes|no")
 

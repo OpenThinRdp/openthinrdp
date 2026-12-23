@@ -29,10 +29,6 @@ kread() {
     setpriv --reuid="$u" --regid="$g" --clear-groups -- tail -c "$2" -- "$f" 2>/dev/null
   else tail -c "$2" -- "$f" 2>/dev/null; fi
 }
-# the script runs as root for the kiosk account, asked through otrd (it sets SUDO_UID, the kiosk cannot; root's own
-# callers, central-apply.sh, boot.sh, have none)
-otr_from_kiosk() { [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] &&
-  [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
 # the files of root with the hash of the PIN of the settings (otr/settings/pin.py)
 OTR_PIN=$OTR_ETC/settings-pin
 OTR_PIN_SITE=$OTR_ETC/settings-pin-site
@@ -49,39 +45,30 @@ otr_name_ok() { [[ -n ${1-} && $1 != .* && $1 != */* && $1 != *[[:cntrl:]]* ]]; 
 # dozens before its sign-in screen. The value is the first line of the key, every CR out, the spaces around it
 # dropped (LC_ALL=C: a value that is not valid UTF-8 is read byte by byte).
 cfg() {
-  local _cv _cn
-  _cfg_get "$1" && printf '%s%s' "$_cv" "$_cn"; return 0
-}
-# cfgv VAR KEY: the same value into VAR (as $(cfg KEY) gives it: without the newline after it), with no subshell
-cfgv() {
-  local _cv _cn
-  _cfg_get "$2" || _cv=""
-  printf -v "$1" '%s' "$_cv"
-}
-# KEY -> _cv (the value) and _cn (the newline after it in the file, or nothing), for cfg and cfgv; 1 = no file has it
-_cfg_get() {
   local f c re=$'(^|\n)'"$1"$'=([^\n]*)(\n?)' LC_ALL=C
-  [[ $1 =~ ^[A-Za-z0-9_]+$ ]] || return 1
+  [[ $1 =~ ^[A-Za-z0-9_]+$ ]] || return 0
   for f in "$OTR_CONF" "$OTR_SITE" "$OTR_DEFAULTS"; do
     c=""
     [ ! -f "$f" ] || IFS= read -r -d '' c 2>/dev/null <"$f"
     [[ $c =~ $re ]] || continue
     c=${BASH_REMATCH[2]//$'\r'/}
     c=${c#"${c%%[! ]*}"}
-    _cv=${c%"${c##*[! ]}"}
-    _cn=${BASH_REMATCH[3]}; return 0
+    # (with the newline after the value, when the file has one)
+    printf '%s%s' "${c%"${c##*[! ]}"}" "${BASH_REMATCH[3]}"
+    return 0
   done
-  return 1
 }
 # kv KEY FILE...: the value of the first KEY= line in the first FILE that has the key, every CR out (a file edited on
 # Windows); nothing, and 1, when none has it. KEY is a name (letters, digits, _), anything else is refused, never taken
 # as a pattern. For the files of KEY=value lines that are not the settings of the device (cfg reads those): an update's
 # LATEST.txt, the account of the folder, the status files
 kv() {
-  local k=$1 f; shift
+  local k=$1 f
+  shift
   [[ $k =~ ^[A-Za-z0-9_]+$ ]] || return 1
   for f; do [ -f "$f" ] && grep -q "^$k=" "$f" && {
-    sed -n "s/^$k=//p" "$f" | head -1 | tr -d '\r'; return 0
+    sed -n "s/^$k=//p" "$f" | head -1 | tr -d '\r'
+    return 0
   }; done
   return 1
 }
@@ -132,34 +119,6 @@ ev() {
     printf '%s %s\n' "$t" "$*" >&9
   } 9>>"$OTR_EVENTS" 2>/dev/null
 }
-# a software update is installing now: its program holds the lock of its progress file, however it ends
-updating() { [ -e /run/openthinrdp-update-progress ] && ! flock -ns /run/openthinrdp-update-progress true; }
-
-# host and port of a "name[:port]" setting, separated by a space (3389 when there is no port, or the port given second:
-# 443 for an RD Gateway, "" for none); nothing for an empty one. An IPv6 address as save-config.sh takes it: in brackets
-# with a port ([fd00::1]:3389) or without, or bare (more than one colon: the address alone)
-host_port() {
-  [ -n "$1" ] || return 0
-  local h=$1 p=${2-3389}
-  case "$h" in
-    \[*\]:*)
-      p=${h##*\]:}
-      h=${h%%\]:*}
-      h=${h#\[}
-      ;;
-    \[*\])
-      h=${h#\[}
-      h=${h%\]}
-      ;;
-    *:*:*) ;;
-    *:*)
-      p=${h##*:}
-      h=${h%:*}
-      ;;
-  esac
-  echo "$h $p"
-}
-
 # an installed system that boots its own initramfs (not the live system of the ISO): GRUB on a PC, the firmware
 # partition of the Raspberry Pi image (raspi-firmware copies every new initramfs there)
 otr_installed() { { [ -f /etc/default/grub ] && [ -d /boot/grub ]; } || [ -f /boot/firmware/config.txt ]; }

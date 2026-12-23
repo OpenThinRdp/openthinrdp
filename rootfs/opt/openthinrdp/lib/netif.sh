@@ -4,6 +4,10 @@
 # otherwise the first wired one. So a PC with a broken built-in port works with a USB adapter or Wi-Fi.
 wired_nics() { ls /sys/class/net 2>/dev/null | awk '/^(en|eth)/'; }
 wifi_nics() { ls /sys/class/net 2>/dev/null | awk '/^wl/'; }
+# has_netdev DEVICE: the PCI device in /sys has a network interface, its own or of the bus core under it (b43 on bcma)
+has_netdev() {
+  compgen -G "$1/net/*" >/dev/null || compgen -G "$1/*/net/*" >/dev/null
+}
 # the Wi-Fi cards (PCI class 0280) without a network interface: no driver took them (a card newer than the kernel), or
 # the one that did cannot run them (its firmware missing: b43 on a Broadcom card holds it on its bus core and makes no
 # interface). One line each, as lspci names it. PCI only: a USB Wi-Fi stick without a driver has no class that tells
@@ -12,7 +16,7 @@ wifi_unbound() {
   local d n
   for d in "${PCISYS:-/sys/bus/pci/devices}"/*; do
     case "$(cat "$d/class" 2>/dev/null)" in 0x0280*) ;; *) continue ;; esac
-    { compgen -G "$d/net/*" >/dev/null || compgen -G "$d/*/net/*" >/dev/null; } && continue
+    has_netdev "$d" && continue
     n=$(lspci -s "${d##*/}" 2>/dev/null | sed 's/^[^ ]* [^:]*: //')
     echo "${n:-$(cat "$d/vendor" 2>/dev/null):$(cat "$d/device" 2>/dev/null)}"
   done

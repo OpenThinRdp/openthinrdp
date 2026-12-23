@@ -128,6 +128,11 @@ def reason(end: End) -> str:
     return ON_PURPOSE.get(end.code) or UNEXPECTED.get(end.code) or f"error {end.code}"
 
 
+def closed_early(attempt: Attempt) -> bool:
+    """Closed by the server so soon after its window that it was no session."""
+    return attempt.end.code == BY_THE_SERVER and attempt.seconds < EARLY
+
+
 def problem(attempt: Attempt) -> str:
     """Why there is no desktop: the name, the broker (or the one PC), the machine behind it."""
     if attempt.end.code in NO_NAME:
@@ -226,6 +231,6 @@ async def judge(attempt: Attempt, memory: Memory, now: float, still_there: Calla
         memory.early_ends += 1
         memory.waiting = True
         return Next(Step.WAIT, "closed by the server before the desktop was ready: the VM is restarting", problem="vm")
-    if _opened(attempt) and not (end.code == BY_THE_SERVER and attempt.seconds < EARLY):
+    if _opened(attempt) and not closed_early(attempt):
         return await _was_open(attempt, memory, now, still_there)
     return _not_opened(attempt, memory)

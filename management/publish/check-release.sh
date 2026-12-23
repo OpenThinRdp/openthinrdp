@@ -14,15 +14,25 @@
 # Needs: bash, curl, sha256sum, gpgv or sqv, openssl 3.5 or newer (ML-DSA), gh optional (Discussions, more requests).
 set -u
 V="" M="" ISO=""
-while getopts "v:m:i" o; do case $o in v) V=$OPTARG ;; m) M=$OPTARG ;; i) ISO=1 ;; *) exit 2 ;; esac; done
+while getopts "v:m:i" o; do
+  case $o in
+    v) V=$OPTARG ;;
+    m) M=$OPTARG ;;
+    i) ISO=1 ;;
+    *) exit 2 ;;
+  esac
+done
 [ -n "$V$M" ] || {
-  echo "usage: $0 [-v <version>] [-m <manager version>] [-i]"; exit 2
+  echo "usage: $0 [-v <version>] [-m <manager version>] [-i]"
+  exit 2
 }
 for x in "$V" "$M"; do [ -z "$x" ] || [[ $x =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-  echo "not a version: $x"; exit 2
+  echo "not a version: $x"
+  exit 2
 }; done
 KEYS=$(cd "$(dirname "$0")/../../rootfs/opt/openthinrdp/keys" 2>/dev/null && pwd) || {
-  echo "run it from the repository (rootfs/opt/openthinrdp/keys)"; exit 2
+  echo "run it from the repository (rootfs/opt/openthinrdp/keys)"
+  exit 2
 }
 SITE=https://openthinrdp.com
 T=$(mktemp -d) || exit 2
@@ -34,7 +44,8 @@ bad() {
   FAILS=$((FAILS + 1))
 }
 check() {
-  local what=$1; shift
+  local what=$1
+  shift
   if "$@"; then ok "$what"; else bad "$what"; fi
 }
 # GitHub API: through gh when it is there (signed in, more requests), else curl
@@ -70,12 +81,18 @@ pq_ok() { [ "$(head -1 "$2" | tr -d '\r')" = "OTR-MLDSA65 1" ] && sed -n 2p "$2"
 top_entry() { grep -m1 '^## ' "$1"; }
 # entry_ok <entry> <version>: the entry is "## <version> (yyyy-mm-dd)" (the quoted part is matched as it is)
 entry_ok() { [[ $1 =~ ^"## $2 ("[0-9]{4}-[0-9]{2}-[0-9]{2}")"$ ]]; }
+# same_hash SIGNED SERVED: the hash LATEST.txt signs is there, and it is the one of the file GitHub serves
+same_hash() { [ -n "$1" ] && [ "$1" = "$2" ]; }
+# not_before DATE DAY: both there (yyyy-mm-dd), DATE not before DAY
+not_before() { [ -n "$1" ] && [ -n "$2" ] && ! [[ $1 < $2 ]]; }
 
 # release <repo> <version> <files...>: the release is out, the latest, its files there; LATEST.txt signed both ways
 release() {
-  local repo=$1 v=$2 r="$T/rel-${1//\//-}" f; shift 2
+  local repo=$1 v=$2 r="$T/rel-${1//\//-}" f
+  shift 2
   if ! api "repos/$repo/releases/tags/v$v" >"$r.json" 2>/dev/null; then
-    bad "$repo: no release v$v"; return 1
+    bad "$repo: no release v$v"
+    return 1
   fi
   ok "$repo: release v$v"
   check "$repo: v$v published (not a draft, not a pre-release)" \
@@ -96,7 +113,7 @@ release() {
     n=$(sed -n "s/^$k=//p" "$r-LATEST.txt")
     [ -n "$n" ] || continue
     h=$(sed -n "s/^$([ $k = file ] && echo sha256 || echo manager_sha256)=//p" "$r-LATEST.txt")
-    check "$repo: $n is the file LATEST.txt signs (sha256)" eval '[ -n "$h" ] && [ "$h" = "$(digest "$r.json" "$n")" ]'
+    check "$repo: $n is the file LATEST.txt signs (sha256)" same_hash "$h" "$(digest "$r.json" "$n")"
   done
   return 0
 }
@@ -105,13 +122,15 @@ release() {
 main_ok() {
   local repo=$1 v=$2 c="$T/cl-${1//\//-}.md" e
   get "https://raw.githubusercontent.com/$repo/main/CHANGELOG.md" "$c" || {
-    bad "$repo: CHANGELOG.md not read"; return
+    bad "$repo: CHANGELOG.md not read"
+    return
   }
   e=$(top_entry "$c")
   check "$repo: CHANGELOG.md starts with the dated entry of $v (it is \"$e\")" entry_ok "$e" "$v"
   if [ "$3" = VERSION ]; then
     get "https://raw.githubusercontent.com/$repo/main/VERSION" "$T/VERSION" || {
-      bad "$repo: VERSION not read"; return
+      bad "$repo: VERSION not read"
+      return
     }
     check "$repo: VERSION on main is $v" [ "$(tr -d '[:space:]' <"$T/VERSION")" = "$v" ]
   fi
@@ -123,9 +142,13 @@ if [ -n "$V" ]; then
   [ -n "$ISO" ] && FILES="$FILES openthinrdp-$V.iso openthinrdp-$V.iso.sha256"
   release OpenThinRdp/openthinrdp "$V" LATEST.txt LATEST.txt.sig LATEST.txt.mldsa $FILES
   iso_url=https://github.com/OpenThinRdp/openthinrdp/releases/download/v$V/openthinrdp-$V.iso.sha256
-  if [ -n "$ISO" ] && get "$iso_url" "$T/iso.sha256"; then
-    check "OpenThinRdp/openthinrdp: openthinrdp-$V.iso.sha256 is the hash of the ISO GitHub serves" \
-      [ "$(cut -d' ' -f1 <"$T/iso.sha256")" = "$(digest "$T/rel-OpenThinRdp-openthinrdp.json" "openthinrdp-$V.iso")" ]
+  if [ -n "$ISO" ]; then
+    if get "$iso_url" "$T/iso.sha256"; then
+      check "OpenThinRdp/openthinrdp: openthinrdp-$V.iso.sha256 is the hash of the ISO GitHub serves" \
+        [ "$(cut -d' ' -f1 <"$T/iso.sha256")" = "$(digest "$T/rel-OpenThinRdp-openthinrdp.json" "openthinrdp-$V.iso")" ]
+    else
+      bad "OpenThinRdp/openthinrdp: openthinrdp-$V.iso.sha256 not downloaded"
+    fi
   fi
   main_ok OpenThinRdp/openthinrdp "$V" VERSION
 fi
@@ -140,7 +163,8 @@ fi
 echo "--- the READMEs"
 for f in README.md README.it.md; do
   get "https://raw.githubusercontent.com/OpenThinRdp/openthinrdp/main/$f" "$T/$f" || {
-    bad "$f not read"; continue
+    bad "$f not read"
+    continue
   }
   l=$(grep -m1 -i 'current release' "$T/$f")
   [ -z "$V" ] || check "$f: the current release is $V" grep -qF ">OpenThinRDP $V</a>" <<<"$l"
@@ -160,8 +184,7 @@ if [ -n "$V" ]; then
   D=$(jv "$T/rel-OpenThinRdp-openthinrdp.json" published_at | cut -c1-10)
   L=$(tr -d '\n' <"$T/site-sitemap.xml" | grep -o "<loc>$SITE/changelog.html</loc><lastmod>[0-9-]*" |
     grep -o '[0-9-]*$')
-  check "site: the sitemap dates the changelog $L, not before the release ($D)" \
-    eval '[ -n "$L" ] && [ -n "$D" ] && ! [[ $L < $D ]]'
+  check "site: the sitemap dates the changelog $L, not before the release ($D)" not_before "$L" "$D"
 fi
 if [ -n "$M" ]; then
   check "site: the manager page offers $M" grep -qF "$M" "$T/site-manager.html"

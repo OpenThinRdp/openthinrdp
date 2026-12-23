@@ -65,6 +65,13 @@ allowed() { list | cut -f1 | grep -qxF -- "$1" || {
   echo "ERROR=$1 is not a USB disk this device may write"
   exit 3
 }; }
+# sectors BYTES: a whole number of 512 byte sectors, else the reason and the end
+sectors() {
+  [[ $1 =~ ^[0-9]+$ ]] && (($1 > 0 && $1 % 512 == 0)) || {
+    echo "ERROR=a size in sectors"
+    exit 2
+  }
+}
 # unmount DISK: what of it is mounted unmounted; 1 when something of it is still mounted
 unmount() {
   local p r=0
@@ -72,7 +79,8 @@ unmount() {
     findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && umount "$p" 2>/dev/null
     # looked at again: only a partition that is really gone lets the write go on
     findmnt -rno TARGET -S "$p" >/dev/null 2>&1 && r=1
-  done; return $r
+  done
+  return $r
 }
 
 case "$1" in
@@ -80,10 +88,7 @@ case "$1" in
   write)
     DEV=$2
     N=$3
-    [[ $N =~ ^[0-9]+$ ]] && ((N > 0 && N % 512 == 0)) || {
-      echo "ERROR=a size in sectors"
-      exit 2
-    }
+    sectors "$N"
     allowed "$DEV"
     SZ=$(list | awk -F'\t' -v d="$DEV" '$1 == d {print $2}')
     ((N + 512 <= SZ)) || {
@@ -125,10 +130,7 @@ case "$1" in
   sum)
     DEV=$2
     N=$3
-    [[ $N =~ ^[0-9]+$ ]] && ((N > 0 && N % 512 == 0)) || {
-      echo "ERROR=a size in sectors"
-      exit 2
-    }
+    sectors "$N"
     allowed "$DEV"
     blockdev --flushbufs "$DEV" 2>/dev/null
     dd if="$DEV" bs=1M iflag=direct,count_bytes count="$N" status=none 2>/dev/null | sha256sum | cut -d' ' -f1

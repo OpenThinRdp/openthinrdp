@@ -12,6 +12,7 @@
 # PCISYS: another /sys/bus/pci/devices, WL_ALIASES: the aliases of wl, MODPROBE: another modprobe, WL_CARD: another
 # mark (the tests).
 . /opt/openthinrdp/lib/common.sh
+. "$OTR/lib/netif.sh"
 WL_CARD=${WL_CARD:-$OTR_LIB/wl-card}
 mp() { ${MODPROBE:-modprobe} "$@"; }
 # the Broadcom Wi-Fi cards: most PCs have none, and nothing more is done (no wait for udev at every start)
@@ -21,7 +22,8 @@ for d in "${PCISYS:-/sys/bus/pci/devices}"/*; do
   case "$(cat "$d/class" 2>/dev/null)" in 0x0280*) cards+=("$d") ;; esac
 done
 [ ${#cards[@]} -gt 0 ] || {
-  rm -f "$WL_CARD"; exit 0
+  rm -f "$WL_CARD"
+  exit 0
 }
 A=${WL_ALIASES-$(modinfo -F alias wl 2>/dev/null)}
 if [ -z "$A" ]; then
@@ -36,20 +38,22 @@ fi
 [ -n "${PCISYS:-}" ] || udevadm settle -t 20 2>/dev/null
 want=""
 for d in "${cards[@]}"; do
-  # a network interface of its own, or of the bus core under it (b43 on bcma): a free driver runs it
-  { compgen -G "$d/net/*" >/dev/null || compgen -G "$d/*/net/*" >/dev/null; } && continue
+  # with a network interface a free driver runs it
+  has_netdev "$d" && continue
   m=$(cat "$d/modalias" 2>/dev/null)
   [ -n "$m" ] || continue
   while IFS= read -r a; do
     # shellcheck disable=SC2053  # the alias is a pattern
     [ -n "$a" ] && [[ ${m,,} == ${a,,} ]] && {
-      want="${d##*/}"; break 2
+      want="${d##*/}"
+      break 2
     }
   done <<<"$A"
 done
 # (wl already loaded: the card is its own now, with its interface)
 [ -n "$want" ] || {
-  [ -d /sys/module/wl ] || rm -f "$WL_CARD"; exit 0
+  [ -d /sys/module/wl ] || rm -f "$WL_CARD"
+  exit 0
 }
 echo "$want" >"$WL_CARD"
 # the free drivers that took it without running it let go; wl takes it

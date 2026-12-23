@@ -1,7 +1,6 @@
 """The status of the Wi-Fi."""
 
-from .. import shell
-from .. import net
+from .. import net, shell
 from ..net import eap, wifi
 from .about import Device
 
@@ -14,19 +13,19 @@ def _enterprise(d: Device) -> str:
     return f" (802.1X {security.upper()}{warnings})"
 
 
-def _connected(wifi: str, link: str, enterprise: str) -> str:
+def _connected(nic: str, link: str, enterprise: str) -> str:
     told = {key.strip(): value for key, _, value in (line.partition(": ") for line in link.splitlines())}
-    return f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {net.address(wifi)}"
+    return f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {net.address(nic)}"
 
 
 def wifi_status(d: Device) -> str:
     """The network, signal and address of the Wi-Fi, never its key."""
-    if not (wifi := next(iter(d.network.wifi), "")):
+    if not (nic := next(iter(d.network.wifi), "")):
         return "no adapter"
     enterprise = _enterprise(d)
-    link = shell.output("iw", "dev", wifi, "link")
+    link = shell.output("iw", "dev", nic, "link")
     if "Connected" in link:
-        return _connected(wifi, link, enterprise)
+        return _connected(nic, link, enterprise)
     if d.settings.get("WIFI") != "on":
         return "off"
     missing = eap.missing(d.settings.get, d.settings.get("WIFI_SECURITY")) if enterprise else ""

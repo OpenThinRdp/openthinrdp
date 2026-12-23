@@ -33,7 +33,10 @@ class _Devices:
                 name = f"{' '.join(fields[1:-1])}  ({fields[0]}){paired}"
                 rows.append((fields[0], label(name, "text", chars=70, left=True)))
         refill(self.listed, rows)
-        why = found.text or self.say.show("BT_FAIL") if found.code else "" if rows else self.say.show("BT_NONEFOUND")
+        if found.code:
+            why = found.text or self.say.show("BT_FAIL")
+        else:
+            why = "" if rows else self.say.show("BT_NONEFOUND")
         restyle(self.result, why, "result-err" if found.code else "text")
 
     async def act(self, what: str, mac: str, typed: str) -> None:

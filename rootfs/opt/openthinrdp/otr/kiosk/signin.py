@@ -25,10 +25,8 @@ PEOPLE = paths.ETC / "signin/p"  # enrolled on this device by the manager, one f
 TPM = Path("/dev/tpmrm0")  # their keys are in it
 READY = paths.KIOSK_RUN / "kiosk.bootready"
 UNTOUCHED = 10  # seconds without input before a page is drawn again under the eyes of nobody
-PAGE_SOON, PAGE_LATER = (
-    5,
-    300,
-)  # seconds without input before the page of the kiosk: at the start, once somebody was there
+# seconds without input before the page of the kiosk: at the start, once somebody was there
+PAGE_SOON, PAGE_LATER = 5, 300
 PAGE_CLOSED = 10  # seconds: a page closed sooner has failed, the next one waits longer
 PAGE_FAILED = (30, 600)  # seconds: the first wait after that, and the longest
 # what signin-key.sh answers -> icon, text. One line each.
@@ -111,13 +109,7 @@ class SignInScreen:
         kiosk, settings, say = self.kiosk, self.kiosk.settings, self.kiosk.say
         usual, web = way(kiosk), settings.get("WEB_BUTTON")
         chosen = Way.PASSWORD if self.windows_password else usual
-        other = (
-            ""
-            if usual is Way.PASSWORD or settings.get("SIGNIN_PASSWORD") != "on"
-            else "SPIN_INSTEAD"
-            if self.windows_password
-            else "SPASSWORD_INSTEAD"
-        )
+        other = self._other_way(usual)
         fixed = chosen is not Way.PASSWORD and not _personal(settings)
         around = Around(
             kiosk.device,
@@ -144,12 +136,23 @@ class SignInScreen:
             note="\n".join(self._notes()),
         )
 
+    def _other_way(self, usual: Way) -> str:
+        """The key of the button to the other way of signing in; "" = there is none."""
+        if usual is Way.PASSWORD or self.kiosk.settings.get("SIGNIN_PASSWORD") != "on":
+            return ""
+        return "SPIN_INSTEAD" if self.windows_password else "SPASSWORD_INSTEAD"
+
+    def _page_note(self) -> str:
+        """The key of what is said of the page of the kiosk."""
+        if not self.kiosk.settings.get("KIOSK_URL"):
+            return "K_NOPAGE"
+        return "K_COUNTDOWN" if not self.used and self.page_wait == PAGE_SOON else "K_IDLE"
+
     def _notes(self) -> list[str]:
         settings, say = self.kiosk.settings, self.kiosk.say
         notes = []
         if settings.get("WEB_BUTTON") == "kiosk":
-            soon = not self.used and self.page_wait == PAGE_SOON
-            notes.append(say.show("K_NOPAGE" if not settings.get("KIOSK_URL") else "K_COUNTDOWN" if soon else "K_IDLE"))
+            notes.append(say.show(self._page_note()))
         elif not settings.get("BROKER"):
             notes.append(say.show("NO_BROKER"))
         if device.forgets():

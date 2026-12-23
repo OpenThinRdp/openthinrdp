@@ -60,7 +60,8 @@ case "${1:-}" in
       if [ ! -e "/boot/vmlinuz-$k" ] && [ ! -d "${d}kernel" ]; then
         # a kernel removed: dpkg took its files, not the module this script put there
         rm -f "$d"extra/wl.ko*
-        rmdir "$d"extra "$d" 2>/dev/null; continue
+        rmdir "$d"extra "$d" 2>/dev/null
+        continue
       fi
       wl_has "$k" && continue
       why=$(apt_update || echo "no Debian mirror")

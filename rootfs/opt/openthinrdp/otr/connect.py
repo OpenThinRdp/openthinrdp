@@ -16,7 +16,7 @@ from .settings import central, values
 
 RDP_PORT = 3389
 DNS_WAIT = 5  # seconds for one question: with the servers down the resolver's own limits are 20 s each
-MAC = re.compile(r"([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
+MAC = re.compile(values.MAC)
 
 
 def address(server: str) -> tuple[str, int]:
