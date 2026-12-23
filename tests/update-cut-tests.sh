@@ -94,6 +94,11 @@ rm -f /tmp/uc.brfail; a=$(cat $UC/unfinished); resume
 ok "the step through 0.4.4 cut or failed while installing: run again at the next start" '[ $r = 1 ] && [ "$a" = $UC/bridge/pkg ] && [ "$(cat $OTR/VERSION)" = 0.4.4 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out /tmp/uc.resume; false; }'
 
 # a failed update leaves its mark, and the power goes while the same package is unpacked again: no half package is run
+# the cut update could not be finished at this start and a newer release is out: its package stays for the next start
+uc_clean; uc_release 0.9.1 /tmp/uc.share/updates; echo 0.5.0 > $OTR/VERSION
+mkdir -p $UC/pkg-0.9.0; : > $UC/pkg-0.9.0/install.sh; echo $UC/pkg-0.9.0 > $UC/unfinished
+$OTR/auto-update.sh check /tmp/uc.share >/dev/null 2>&1
+ok "a cut update not finished yet: the check of a newer release keeps its package" '[ -f $UC/pkg-0.9.0/install.sh ]'
 uc_clean; mkdir -p $UC/pkg-0.9.0 /tmp/uc.half; printf '#!/bin/bash\necho ran >> /tmp/uc.ran\nexit 1\n' > $UC/pkg-0.9.0/install.sh; echo $UC/pkg-0.9.0 > $UC/unfinished; rm -f /tmp/uc.ran
 cp $UC/pkg-0.9.0/install.sh /tmp/uc.half/; tar -czf /tmp/uc.half.tgz -C /tmp/uc.half .
 ( cd $OTR && python3 -c 'import os, signal, sys, tarfile
