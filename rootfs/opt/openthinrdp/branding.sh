@@ -7,10 +7,6 @@
 BR=$OTR_LIB/branding
 THEME=/usr/share/plymouth/themes/openthinrdp
 
-# #rrggbb -> "r, g, b" between 0 and 1, as Plymouth wants it (same as image/common.sh)
-rgb(){ local h=${1#\#}
-       awk -v h="$h" 'BEGIN{ for(i=0;i<3;i++){ x=substr(h,i*2+1,2); v=0; for(j=1;j<=2;j++){ c=index("0123456789abcdef", tolower(substr(x,j,1)))-1; v=v*16+c }; printf "%s%.3f", (i?", ":""), v/255 } }'; }
-
 # colors of the image: site.conf, then the defaults (not the device settings nor the central ones)
 img_cfg(){ kv "$1" "$OTR_SITE" "$OTR_DEFAULTS"; }
 IMG_SPLASH=$(otr_image_splash "$(img_cfg BG_TOP)" "$(img_cfg BG_BOTTOM)")   # the card on light colours (lib/common.sh)

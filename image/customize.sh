@@ -5,7 +5,7 @@
 set -euo pipefail
 T=$1; ARCH=$2; B=/build; S=$B/site
 . "$S/build.conf"
-. $B/image/common.sh   # get, rgb, site_copy, freerdp_copy
+. $B/image/common.sh   # get, site_copy, freerdp_copy
 V=$(cat $B/VERSION)
 site_colors
 inch(){ chroot "$T" "$@"; }   # a command inside the new system
@@ -22,7 +22,8 @@ for f in logo splash; do if [ -f $S/$f.png ]; then cp $S/$f.png "$T/opt/openthin
 [ -f $S/splash.png ] || cp $B/image/branding/splash-card.png "$T/opt/openthinrdp/branding/"
 cp "$( . "$T/opt/openthinrdp/lib/common.sh"; OTR=$T/opt/openthinrdp; otr_image_splash "$(get BG_TOP)" "$(get BG_BOTTOM)" )" "$T/usr/share/plymouth/themes/openthinrdp/logo.png"
 cp $B/image/plymouth/openthinrdp.plymouth "$T/usr/share/plymouth/themes/openthinrdp/"
-sed -e "s/@TOP@/$(rgb "$(get BG_TOP)")/" -e "s/@BOTTOM@/$(rgb "$(get BG_BOTTOM)")/" $B/image/plymouth/openthinrdp.script > "$T/usr/share/plymouth/themes/openthinrdp/openthinrdp.script"
+( . $B/rootfs/opt/openthinrdp/lib/common.sh
+  sed -e "s/@TOP@/$(rgb "$(get BG_TOP)")/" -e "s/@BOTTOM@/$(rgb "$(get BG_BOTTOM)")/" $B/image/plymouth/openthinrdp.script ) > "$T/usr/share/plymouth/themes/openthinrdp/openthinrdp.script"
 site_copy $S/ca "*.crt" "$T/etc/openthinrdp/ca"
 for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] && cp $S/$f "$T/etc/openthinrdp/"; done
 

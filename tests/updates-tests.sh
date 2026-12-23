@@ -361,5 +361,5 @@ SL=$( . /src/image/common.sh; dpkg_slim zh_CN.UTF-8 )
 ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
   grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" && grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" && grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
   grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "dpkg_slim \"\$LOCALE\" >" /src/image/common.sh &&
-  [ "$(grep -l "^get()\|^rgb()" -r /src/image)" = /src/image/common.sh ]'
+  [ "$( . /src/rootfs/opt/openthinrdp/lib/common.sh; rgb "#ff8000")" = "1.000, 0.502, 0.000" ]'
 rm -rf $PD /tmp/pl

@@ -99,6 +99,9 @@ managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 bg_light(){ local c s=0 n=0; for c in "$1" "$2"; do [[ $c =~ ^#[0-9a-fA-F]{6}$ ]] || continue
   s=$(( s + 299 * 16#${c:1:2} + 587 * 16#${c:3:2} + 114 * 16#${c:5:2} )); n=$((n + 1)); done
   [ $n -gt 0 ] && [ $(( s / n )) -gt 127500 ]; }
+# rgb #rrggbb: "r, g, b" between 0 and 1, as Plymouth wants it (the image build uses it too)
+rgb(){ local h=${1#\#}
+       awk -v r=$((16#${h:0:2})) -v g=$((16#${h:2:2})) -v b=$((16#${h:4:2})) 'BEGIN{ printf "%.3f, %.3f, %.3f", r/255, g/255, b/255 }'; }
 # the image's own boot picture for these colours: the project's logo is white and blue with a glow, transparent for
 # the dark backgrounds; on light ones it is washed out, so there the same logo on its dark card. A picture of
 # the site has no card next to it and is always used as it is.
