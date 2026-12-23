@@ -5,6 +5,7 @@ import time
 import unittest
 from collections.abc import Callable, Coroutine
 from pathlib import Path
+from unittest import mock
 
 from fakes import ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, Uevents, alive, ended, wait
 from otr import client, connect, shell
@@ -254,14 +255,24 @@ class Session(Device):
         self.said("TRANSPORT=udp with an RD Gateway: TCP used")
         self.assertIn("-multitransport", self.arguments_of(1))
 
-    def test_after_udp_broke_down_tcp_until_the_restart(self) -> None:
+    def udp_goes_silent(self, machine: str) -> str:
+        """The second session, after the first one ended by its silent UDP tunnel: how it asks for UDP."""
+        self.patch(connect, "port_state", mock.AsyncMock(return_value=machine))
         broke = 'echo "[WARN] - the UDP tunnel broke down, ending the connection" >> $FAKE/run/kiosk.log\n'
         self.turns(DESKTOP + alive(udp=True) + broke + ended(147), DESKTOP + ended(12))
         self.assertEqual(self.sign_in(), Result.OVER)
-        self.said("watchdog: FreeRDP received nothing over UDP")
         self.assertIn("/multitransport:udp", self.arguments_of(1))
-        self.assertIn("/network:lan", self.arguments_of(2))
+        return self.arguments_of(2)
+
+    def test_after_udp_broke_down_tcp_until_the_restart(self) -> None:
+        self.assertNotIn("/multitransport:udp", self.udp_goes_silent("open"))
+        self.said("watchdog: FreeRDP received nothing over UDP")
         self.assertTrue((self.run_folder / "kiosk.log.prev").is_file())
+
+    def test_a_network_that_was_gone_says_nothing_of_udp(self) -> None:
+        self.assertIn("/multitransport:udp", self.udp_goes_silent("silent"))
+        self.assertNotIn("watchdog", self.events())
+        self.said("session of frank DROPPED after ")
 
     def test_usb_devices_wait_for_the_desktop_and_a_new_webcam_reopens(self) -> None:
         device = self.plug_scale()

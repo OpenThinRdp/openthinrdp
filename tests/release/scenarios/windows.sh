@@ -19,10 +19,13 @@ scenario() {
   need 180 "network lost: the screen says it" screen_has 'reconnect|no network|connection lost|cable'
   vm_link on
   need 180 "network back: the same desktop, the command still there" screen_has "$MARK"
+  # (the quality of a session, with its transport, is written from its thirtieth second on)
+  sleep 90
 
   vm_type logoff
   vm_key ret
   need 120 "signed out: the device asks what to do" screen_has 'switch off|connect again|connect$'
+  gssh "sudo -n grep 'session quality' /var/log/openthinrdp/events.log"
   check "the session was over UDP" gssh "sudo -n grep -q 'session quality .* over UDP' /var/log/openthinrdp/events.log"
 }
 # a command window opened with Win+R, black on white: what it writes is read on the screen

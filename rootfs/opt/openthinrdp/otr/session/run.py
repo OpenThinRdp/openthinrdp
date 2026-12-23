@@ -211,9 +211,9 @@ class _Tries:
             if self.holding:  # cancelled in the middle of it: only what is held can be given back
                 await self.holding
             await watch.release_usb()
-        hand = hand or self._ended_by_others(freerdp, settings)
         progress = freerdp.progress
         machine = (run / "kiosk.vm").read_text().strip() if (run / "kiosk.vm").is_file() else ""
+        hand = hand or await self._ended_by_others(freerdp, settings, machine)
         known = bool(machine) and not settings.get("RDP_GATEWAY") and shell_seen.seen(machine)
         if machine and not settings.get("RDP_GATEWAY") and progress.stage >= Stage.DESKTOP and not known:
             shell_seen.remember(machine)
@@ -229,7 +229,7 @@ class _Tries:
             reconnection=self.again,
         ), machine
 
-    def _ended_by_others(self, freerdp: Client, settings: conf.Layers) -> Hand | None:
+    async def _ended_by_others(self, freerdp: Client, settings: conf.Layers, machine: str) -> Hand | None:
         """FreeRDP ended: who else had a part in it, from the flags they leave, or its log."""
         run = self.desk.run
         # the key of SESSION_CLOSE_KEY (rdp-action.sh), an administrator from the manager
@@ -237,12 +237,19 @@ class _Tries:
             if (run / name).exists():
                 (run / name).unlink()
                 return hand
+        return await self._udp_broke(freerdp, settings, machine)
+
+    async def _udp_broke(self, freerdp: Client, settings: conf.Layers, machine: str) -> Hand | None:
+        """FreeRDP ended because UDP went silent. A cable out or a machine that is gone silences it too, and says
+        nothing of UDP: it is UDP that does not work here only when the machine still takes connections."""
         if not freerdp.udp_broke():
+            return None
+        if await connect.port_state(*connect.address(machine or self.server), 3) != "open":
             return None
         if settings.get("TRANSPORT") == "udp":
             return Hand.NO_UDP
         event("watchdog: FreeRDP received nothing over UDP: the tunnel broke down, TCP until the device restarts")
-        (run / "kiosk.udpstall").touch()
+        (self.desk.run / "kiosk.udpstall").touch()
         return None
 
     async def _connect(self, freerdp: Client, settings: conf.Layers, broker: str) -> Hand | None:

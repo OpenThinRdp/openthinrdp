@@ -14,6 +14,8 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **A clock of 12 or 24 hours** on the sign-in screen (`CLOCK`, 24 as before), asked by @DKirk-ADS.
 - **The journal no longer fills with "No such file" errors** of files that are simply not there yet (#294, found and
   explained by @arnlav-dev).
+- **A cable out for a moment no longer turns UDP off.** The session came back over TCP and stayed there until the
+  device restarted; now UDP is given up only when the desktop still answers without it.
 - **New installations: the installer is our own** and asks only what it needs. It erases only a disk that is surely
   inside the PC and asks which one when there are more. Devices already installed do not change.
 - **Security: a badge signs in only while the sign-in screen that asks for it is up.** A badge read before, during
