@@ -17,6 +17,15 @@ class Setting:
     args: tuple[str, ...] = ()
     optional: bool = False  # KIND?: an empty value is fine
 
+    def words(self) -> dict[str, str]:
+        """Every word a choice takes -> the value stored; "-" stands for the empty one."""
+        found: dict[str, str] = {}
+        for option in self.args:
+            name, _, aliases = option.partition("=")
+            stored = "" if name == "-" else name
+            found.update(dict.fromkeys([stored, *filter(None, aliases.split(","))], stored))
+        return found
+
 
 @dataclass
 class Schema:

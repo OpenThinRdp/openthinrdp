@@ -17,7 +17,7 @@ from ...settings.schema import Schema, Setting
 from .. import diagnostics, keyboard
 from . import bluetooth, pin, wifi
 from .display import Page
-from .fields import Field, field
+from .fields import PASSWORDS, Field, field
 from .style import dp
 from .widgets import actions, button, label, restyle, row, scrolled
 
@@ -27,7 +27,6 @@ if TYPE_CHECKING:
 TAILSCALE = paths.RUN / "openthinrdp-tailscale"  # the state as vpn.sh writes it: "kind data"
 TERMINAL = ("xterm", "-fa", "Monospace", "-fs", "11")
 BLUETOOTH = Path("/sys/class/bluetooth")
-PASSWORDS = {"WIFI_PSK", "EAP_PASSWORD", "MGMT_PASSWORD"}  # not all in the schema, never shown
 
 
 def _tailscale(kiosk: "Kiosk") -> str:

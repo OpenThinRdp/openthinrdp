@@ -20,8 +20,8 @@ if TYPE_CHECKING:
 Choices = dict[str, str]  # value -> what the person reads, in the order shown
 Field = tuple[Gtk.Widget, Callable[[], str]]  # the widget, and what it holds now
 
-# the values of a setting and the text of each (itself when there is no such text). One line each.
-FIXED = {
+# the text of a value of settings.schema (a value without one is shown as it is), in the order shown. One line each.
+TEXTS = {
     "SETUP": "domain:SETUP_DOMAIN workgroup:SETUP_WORKGROUP",
     "TRANSPORT": "auto:TR_AUTO udp:TR_UDP tcp:TR_TCP",
     "ANON_STATS": "full:STATS_FULL errors:STATS_ERRORS off:STATS_OFF",
@@ -31,10 +31,12 @@ FIXED = {
     "WIFI_SECURITY": "psk:WSEC_PSK peap:WSEC_PEAP tls:WSEC_TLS",
     "DOT1X": "off:OFF peap:D1X_PEAP tls:D1X_TLS",
     "MULTIMON": "auto:MM_ALL off:MM_MAIN",
-    "DISPLAY_MAX_BPC": "auto:BPC_AUTO 8:BPC_8 10:10 12:12 16:16",
+    "DISPLAY_MAX_BPC": "auto:BPC_AUTO 8:BPC_8",
     "VPN": "off:OFF tailscale:ON",
 }
 ONOFF = "on:ON off:OFF"
+MANAGER_ONLY = {"VPN": ("wireguard", "openvpn")}  # set up by the manager, not at the device
+PASSWORDS = {"WIFI_PSK", "EAP_PASSWORD", "MGMT_PASSWORD"}  # typed hidden, never put back; not all are in the schema
 ZONES = Path("/usr/share/zoneinfo/zone1970.tab")
 
 
@@ -96,17 +98,26 @@ MADE: dict[str, Callable[["Kiosk"], Choices]] = {
 }
 
 
+def _listed(setting: Setting) -> Choices:
+    """The values of the schema and the key of the text of each; none = the setting has no list."""
+    onoff = "off" in setting.args and any(a.startswith("on=") for a in setting.args)
+    said = TEXTS.get(setting.key) or (ONOFF if onoff else "")
+    if not said:
+        return {}
+    texts_of = dict(pair.split(":") for pair in said.split())
+    hidden = ("-", *MANAGER_ONLY.get(setting.key, ()))
+    values = [name for a in setting.args if (name := a.partition("=")[0]) not in hidden]
+    ordered = [v for v in texts_of if v in values] + [v for v in values if v not in texts_of]
+    return {value: texts_of.get(value, value) for value in ordered}
+
+
 def choices(kiosk: "Kiosk", setting: Setting) -> Choices | None:
     """None = the setting is typed freely."""
-    key, say = setting.key, kiosk.say
-    if made := MADE.get(key):
+    if made := MADE.get(setting.key):
         return made(kiosk)
-    listed = FIXED.get(key) or (
-        ONOFF if "off" in setting.args and any(a.startswith("on=") for a in setting.args) else ""
-    )
-    if not listed:
+    if not (listed := _listed(setting)):
         return None
-    return {value: say.show(text) or text for value, text in (pair.split(":") for pair in listed.split())}
+    return {value: kiosk.say.show(text) or text for value, text in listed.items()}
 
 
 def chooser(listed: Choices, value: str) -> Gtk.ComboBoxText:
@@ -147,7 +158,7 @@ def field(kiosk: "Kiosk", setting: Setting, value: str) -> Field:
         chosen = chooser(listed, value)
         return chosen, lambda: chosen.get_active_id() or ""
     entry = Gtk.Entry(text=value, hexpand=True)
-    if setting.kind != "psk" and not setting.key.endswith("PASSWORD"):
+    if setting.key not in PASSWORDS:
         return entry, entry.get_text
     # what is typed can be read before Save; the field starts empty, the password saved is never put back in it
     entry.set_visibility(False)

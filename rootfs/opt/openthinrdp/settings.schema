@@ -210,7 +210,7 @@ MGMT_SHARE          share? BAD_SHARE
 MGMT_USER           user? BAD_MGMT_USER
 REPORT_INTERVAL     interval
 LIVE_PERSISTENCE    onoff
-ANON_STATS          choice! full errors=errori,error,errors-only,fouten off=no,0,false,disattivato,spento,uit
+ANON_STATS          choice! full=on,yes,1,true,all,completo,tutto,volledig errors=errori,error,errors-only,fouten off=no,0,false,disattivato,spento,uit
 
 [-]
 DEVICE_GROUP        group? BAD_GROUP
