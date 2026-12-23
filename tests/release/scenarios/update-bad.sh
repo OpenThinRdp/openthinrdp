@@ -33,7 +33,6 @@ scenario(){
   # the package is the one of $V under the name of $NEXT
   refused "another version than the package" "ERROR $NEXT|IGNORED"
   healthy bios
-  vm_type 'Prova-0300!'; vm_key ret
-  need 120 "the device still opens a session" rdp_session
+  session_on_it "the device still opens a session"
   vm_off
 }

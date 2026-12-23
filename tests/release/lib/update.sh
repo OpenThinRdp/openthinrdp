@@ -106,11 +106,11 @@ updated_checks(){
     deb=${deb##*/}; name=${deb%%_*}; want=${deb#*_}; want=${want%_*}
     check "$name $want installed" gssh "dpkg-query -W -f '\${Version}' $name | grep -qxF '$want'"
   done
-  # the password of the server on the Italian keyboard just checked: its '-' is where an American one has '/'
-  vm_type 'Prova/0300!'; vm_key ret
-  need 120 "after the update: a session on the server" rdp_session
+  session_on_it "after the update: a session on the server"
   need 90 "the session on the screen" screen_has 'OTR.?SESSION.?OK'
 }
+# session_on_it WHAT: signed in on the Italian keyboard of kept_settings, whose '-' is where an American one has '/'
+session_on_it(){ vm_type 'Prova/0300!'; vm_key ret; need 120 "$1" rdp_session; }
 kept_settings(){ printf '%s\n' "BROKER=10.0.2.2:$RDP_PORT" DEFAULT_USER=tester RDP_CERT=ignore LANGUAGE=en KEYBOARD=it "TITLE=Kept by the update"; }
 
 # check_now: the device asks for the update now (not only every 5 minutes, or every 3 hours to GitHub)
