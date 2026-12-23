@@ -10,8 +10,6 @@ import calendar
 import contextlib
 import os
 import re
-import socket
-import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -19,38 +17,18 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from datetime import time as Time
 from pathlib import Path
-from typing import NoReturn
 
 from . import conf, device, events, files, paths, shell, texts
-from .updates import work
+from .asking import cancelled, screen_on, switch_off
+from .daytime import clock, latest
+from .jobs import run_jobs
 
 RTC = Path("/sys/class/rtc/rtc0/wakealarm")
 OFF_STATE = paths.RUN / "openthinrdp-schedule-off"  # "<day of the power off> due|postponed|cancelled|done"
 BOOT_SEEN = paths.RUN / "openthinrdp-schedule-boot"  # the start has been looked at
 ALARM_FAILED = paths.RUN / "openthinrdp-schedule-err"  # the alarm the clock refused, said once
-NO_ANSWER, CANCELLED = 70, 1  # exits of kiosk.screens.ask
 ON_TIME = timedelta(minutes=5)  # a timer this late still switches off
-LATE = timedelta(hours=3)  # a job runs within this time of its own
 JUST_STARTED = 900  # seconds: the warning outside the hours comes within them
-WHY = {
-    "skipped": "remote session open for 3 hours",
-    "off": "switched on after the time",
-    "waiting": "remote session open",
-    "cancelled": "by the user of the device",
-}
-
-
-def clock(text: str) -> Time | None:
-    """hh:mm as the settings and the daily jobs write it."""
-    with contextlib.suppress(ValueError):
-        return Time.fromisoformat(text) if re.fullmatch(r"[0-9]{2}:[0-9]{2}", text) else None
-    return None
-
-
-def latest(now: datetime, at: Time) -> datetime:
-    """The last time the clock showed AT: today's, else yesterday's."""
-    today = datetime.combine(now.date(), at)
-    return today if today <= now else today - timedelta(days=1)
 
 
 @dataclass(frozen=True)
@@ -81,195 +59,6 @@ class Hours:
         start = latest(moment, self.on)
         end = datetime.combine(start.date() + timedelta(days=self.off < self.on), self.off)
         return str(start.isoweekday()) in self.days and moment.replace(second=0, microsecond=0) < end
-
-
-@dataclass(frozen=True)
-class Job:
-    """A line of jobs.conf: id|when|once, daily or weekly|days|action|targets|force|text."""
-
-    id: str
-    when: str
-    repeat: str
-    days: str
-    action: str
-    targets: frozenset[str]  # "*", names of devices, "g:<group>", in small letters
-    forced: bool
-    text: str
-
-    @classmethod
-    def parse(cls, line: str) -> "Job | None":
-        words = line.rstrip("\r").split("|", 7)
-        words += [""] * (8 - len(words))
-        name, when, repeat, days, action, targets, force, text = words
-        name, action = name.replace(" ", ""), action.replace(" ", "")
-        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", name):
-            return None
-        named = frozenset(targets.replace(" ", "").lower().split(","))
-        return cls(name, when, repeat, days, action, named, force.strip() == "1", text)
-
-    def is_for(self, name: str, group: str) -> bool:
-        mine = {"*", name.lower(), *([f"g:{group.lower()}"] if group else [])}
-        return bool(mine & self.targets)
-
-    def run_at(self, now: datetime) -> datetime | None:
-        """The time of its run that has passed last; None: none yet, or a line that cannot be read."""
-        if self.repeat == "once":
-            with contextlib.suppress(ValueError):
-                at = datetime.fromisoformat(self.when)
-                return at if at <= now else None
-        elif self.repeat in ("daily", "weekly") and (hour := clock(self.when)):
-            at = latest(now, hour)
-            return at if self.repeat == "daily" or str(at.isoweekday()) in (self.days or "1234567") else None
-        return None
-
-
-@dataclass(frozen=True)
-class Moment:
-    """The device when a job is looked at."""
-
-    now: datetime
-    booted: datetime
-    busy: bool  # a session is open
-
-
-def decide(job: Job, at: datetime, before: str, device_now: Moment) -> str:
-    """What the run of AT needs now: "" nothing, "run", or the result to write without running (skipped, off, waiting).
-    BEFORE is what was written of it."""
-    if before not in ("", "waiting"):
-        return ""
-    if device_now.now >= at + LATE:
-        return "skipped" if before else ""
-    if job.action != "update" and device_now.booted > at:
-        return "off"
-    if job.action in ("restart", "poweroff") and device_now.busy and not job.forced:
-        return "" if before else "waiting"
-    return "run"
-
-
-class Results:
-    """jobs-state: a line for each run; jobs-last: the last run of each job, for the report."""
-
-    def __init__(self) -> None:
-        self.runs = (files.read(paths.STATE / "jobs-state") or "").splitlines()
-        report = (files.read(paths.STATE / "jobs-last") or "").splitlines()
-        self.last = dict(line.split("=", 1) for line in report if "=" in line)
-
-    def of(self, job: Job, at: datetime) -> str:
-        run = f"{job.id}@{int(at.timestamp())} "
-        return next((line.removeprefix(run) for line in reversed(self.runs) if line.startswith(run)), "")
-
-    def put(self, job: Job, at: datetime, result: str) -> None:
-        self.runs.append(f"{job.id}@{int(at.timestamp())} {result}")
-        self.last.pop(job.id, None)
-        self.last[job.id] = f"{result}@{at:%Y-%m-%dT%H:%M}"
-        self.save()
-        why = f", {WHY[result]}" if result in WHY else ""
-        events.event(f"job {job.id} ({job.action}): {result}{why}")
-
-    def keep(self, names: set[str]) -> None:
-        """The jobs gone from the file leave the report; the runs do not grow for ever."""
-        self.last = {name: run for name, run in self.last.items() if name in names}
-        if len(self.runs) > 2000:
-            self.runs = self.runs[-1000:]
-        self.save()
-
-    def save(self) -> None:
-        files.write(paths.STATE / "jobs-state", "".join(f"{line}\n" for line in self.runs))
-        files.write(paths.STATE / "jobs-last", "".join(f"{name}={run}\n" for name, run in self.last.items()))
-
-
-def window(heading: str, text: str, button: str, seconds: int) -> list[str]:
-    """The question over whatever is on the screen, the session too (kiosk/screens/ask.py)."""
-    as_kiosk = ["runuser", "-u", paths.KIOSK_USER, "--", "env", "DISPLAY=:0"]
-    return [
-        *as_kiosk,
-        str(paths.HOME / "run"),
-        "kiosk.screens.ask",
-        "ask",
-        f"--heading={heading}",
-        f"--text={text}",
-        f"--button={button}",
-        f"--timeout={seconds}",
-    ]
-
-
-def screen_on() -> bool:
-    return shell.succeeds("pgrep", "-x", "Xorg")
-
-
-def cancelled(say: texts.Texts, heading: str, text: str) -> bool:
-    """Whoever is at the device has 60 seconds to say no; nobody there, or no screen: not cancelled."""
-    if not screen_on():
-        return False
-    asked = subprocess.run(
-        window(heading, text, f"{say.show('CANCEL')}:{CANCELLED}", 60),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    return asked.returncode == CANCELLED
-
-
-def switch_off(verb: str = "poweroff") -> NoReturn:
-    """Never in the middle of a software update: it is waited for, 15 minutes at most."""
-    for _ in range(180):
-        if device.updating() is None:
-            break
-        time.sleep(5)
-    time.sleep(2)
-    shell.succeeds("systemctl", verb)
-    sys.exit(0)
-
-
-def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say: texts.Texts) -> None:
-    match job.action:
-        case "message":
-            # a unit of its own: a child of this service would end with it, the window unseen
-            if shell.succeeds(
-                "systemd-run",
-                "--collect",
-                "--no-block",
-                "--quiet",
-                "--expand-environment=no",
-                f"--unit=openthinrdp-message-{os.getpid()}-{job.id}",
-                *window(settings.get("TITLE"), job.text, "OK:0", 900),
-            ):
-                results.put(job, at, "done")
-        case "update":
-            (work.DIR / "github-checked").unlink(missing_ok=True)  # the check does not wait
-            work.NOW.touch()
-            shell.succeeds("systemctl", "start", "--no-block", "openthinrdp-report.service")
-            results.put(job, at, "done")
-        case "restart" | "poweroff":
-            heading = say.show("JOB_RESTART" if job.action == "restart" else "JOB_POWEROFF")
-            if cancelled(say, heading, job.text or say.show("JOB_IN60")):
-                results.put(job, at, "cancelled")
-            elif job.forced or device.session() is None:  # a session may have started during the warning
-                results.put(job, at, "done")
-                switch_off("reboot" if job.action == "restart" else "poweroff")
-
-
-def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:
-    text = files.read(paths.STATE / "jobs.conf")
-    if text is None:
-        return
-    lines = (line for line in text.removeprefix("\ufeff").split("\n") if not line.lstrip().startswith(("#", ";")))
-    jobs = [job for job in map(Job.parse, lines) if job]
-    name, group = socket.gethostname(), (files.read(paths.STATE / "central-group-name") or "").strip()
-    results = Results()
-    for job in jobs:
-        if not job.is_for(name, group) or (at := job.run_at(now)) is None:
-            continue
-        state = Moment(now, booted, device.session() is not None)
-        match decide(job, at, results.of(job, at), state):
-            case "run":
-                run_job(job, at, results, settings, say)
-            case "":
-                pass
-            case result:
-                results.put(job, at, result)
-    results.keep({job.id for job in jobs})
 
 
 def boot_warning(now: datetime, uptime: float, hours: Hours, say: texts.Texts) -> None:

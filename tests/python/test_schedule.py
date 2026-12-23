@@ -10,15 +10,15 @@ from datetime import time as Time
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, device, paths, schedule, texts
+from otr import asking, conf, device, jobs, paths, schedule, texts
 
 
 def at(text: str) -> datetime:
     return datetime.fromisoformat(text)
 
 
-def job(line: str) -> schedule.Job:
-    found = schedule.Job.parse(line)
+def job(line: str) -> jobs.Job:
+    found = jobs.Job.parse(line)
     assert found
     return found
 
@@ -66,7 +66,7 @@ class Clock(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assertEqual(job(line).run_at(at(now)), run and at(run))
-        self.assertIsNone(schedule.Job.parse("bad;id|09:00|daily||restart|*|0|"))
+        self.assertIsNone(jobs.Job.parse("bad;id|09:00|daily||restart|*|0|"))
 
     def test_targets(self) -> None:
         cases = (("*", True), ("other,Thin1", True), ("g:SHOP", True), ("g:office", False), ("other", False))
@@ -96,8 +96,8 @@ class Clock(unittest.TestCase):
     def decided(self, run: datetime, *case: object) -> str:
         action, forced, minutes, up_after, before, busy = case
         booted = run + timedelta(minutes=1 if up_after else -60)
-        state = schedule.Moment(run + timedelta(minutes=int(str(minutes))), booted, bool(busy))
-        return schedule.decide(job(f"a|09:00|daily||{action}|*|{forced}|"), run, str(before), state)
+        state = jobs.Moment(run + timedelta(minutes=int(str(minutes))), booted, bool(busy))
+        return jobs.decide(job(f"a|09:00|daily||{action}|*|{forced}|"), run, str(before), state)
 
     def test_power_off_state(self) -> None:
         booted = at("2027-03-01 08:00")
@@ -127,15 +127,15 @@ class Effects(unittest.TestCase):
             (schedule, "BOOT_SEEN", self.dir / "boot"),
             (schedule, "ALARM_FAILED", self.dir / "err"),
             (schedule, "RTC", self.dir / "rtc"),
-            (schedule.work, "DIR", self.dir),
-            (schedule.work, "NOW", self.dir / "now"),
+            (jobs.work, "DIR", self.dir),
+            (jobs.work, "NOW", self.dir / "now"),
             (schedule.events, "event", self.events.append),
             (schedule.shell, "succeeds", self.succeeds),
-            (schedule.subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, self.answer)),
+            (asking.subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, self.answer)),
             (device, "session", lambda: self.users[0] if len(self.users) == 1 else self.users.pop(0)),
             (device, "updating", lambda: None),
             (schedule.time, "sleep", lambda _: None),
-            (schedule.socket, "gethostname", lambda: "thin1"),
+            (jobs.socket, "gethostname", lambda: "thin1"),
         ):
             patch = mock.patch.object(target, name, value)
             patch.start()
@@ -149,7 +149,7 @@ class Effects(unittest.TestCase):
     def jobs(self, *lines: str, now: str = "2027-03-01 09:01") -> None:
         (self.dir / "jobs.conf").write_text("\ufeff# comment\r\n" + "".join(f"{line}\r\n" for line in lines))
         self.ran.clear()
-        schedule.run_jobs(at(now), at("2027-03-01 08:00"), conf.Layers(()), self.say)
+        jobs.run_jobs(at(now), at("2027-03-01 08:00"), conf.Layers(()), self.say)
 
     def last(self) -> str:
         return (self.dir / "jobs-last").read_text()
@@ -170,7 +170,7 @@ class Effects(unittest.TestCase):
         self.assertEqual(self.last(), "")
 
     def test_cancel(self) -> None:
-        self.answer = schedule.CANCELLED
+        self.answer = asking.CANCELLED
         self.jobs("a|09:00|daily||poweroff|thin1|0|")
         self.assertEqual(self.last(), "a=cancelled@2027-03-01T09:00\n")
         self.assertNotIn(("systemctl", "poweroff"), self.ran)
