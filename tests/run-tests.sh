@@ -65,6 +65,7 @@ t install-tests.sh
 t bootimage-tests.sh
 # what guards the ISO build and the signature of a release
 t build-tests.sh
+t release-gate-tests.sh
 # --- the firewall
 t firewall-tests.sh
 # bt.sh with a bluetoothctl stand-in

@@ -29,6 +29,8 @@ UtmpIdentifier=tty1
 UtmpMode=user
 # what the kiosk of before 0.5.0 needed until its last session was over (install.sh); goes when FROM_MIN passes 0.5.0
 ExecStartPre=+/bin/sh -c 'cd /opt/openthinrdp && rm -f kiosk.sh ui.py background.py browser.sh kiosk-after-session.sh lib/kiosk-*.sh /etc/sudoers.d/openthinrdp-before'
+# the folder of what the kiosk writes for root: after an update the kiosk starts before the next boot makes it
+ExecStartPre=+/bin/bash -c '. /opt/openthinrdp/lib/common.sh; otr_krun'
 ExecStart=/opt/openthinrdp/run kiosk.main
 Restart=always
 RestartSec=1

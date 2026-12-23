@@ -24,7 +24,7 @@ S
 cat > $CB/apt-get <<'S'
 #!/bin/bash
 [ -n "${CUT_APT-}" ] && { kill -9 $PPID; exit 1; }
-case " $* " in *" -s "*) exit 0 ;; *" install "*) [ -f /tmp/uc.apt-fail ] && exit 100; echo "$*" >> /tmp/uc.apt ;; esac
+case " $* " in *" -s "*) [ -f /tmp/uc.nomirror ] && [[ "$*" == *tpm2-openssl* ]] && exit 100; exit 0 ;; *" install "*) [ -f /tmp/uc.apt-fail ] && exit 100; echo "$*" >> /tmp/uc.apt ;; esac
 exit 0
 S
 printf '#!/bin/bash\nexit 0\n' > $CB/udevadm
@@ -57,6 +57,11 @@ printf 'firmware-otr-listed\n#if ARCHITECTURES arm64\notr-only-arm64\n#endif\n#i
 ok "update: the package list and the .deb files of this architecture only, no firmware of the list; the firmware through firmware.sh" '[ $r = 0 ] && grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
   ! grep -qE "arm64|firmware-otr-listed" /tmp/uc.apt && grep -qx check /tmp/uc.fwasked || { cat /tmp/uc.out /tmp/uc.apt; false; }'
 cp /tmp/uc.fwok $OTR/firmware.sh
+rm -f /tmp/uc.apt; cut_pkg; mkdir -p $CP/debs/amd64; for p in otr-deb-amd64 tpm2-openssl; do debmk $p 1 amd64 $CP/debs/amd64/${p}_1_amd64.deb; done
+: > /tmp/uc.nomirror; cut_run OTR_ARCH=amd64; r=$?; rm -f /tmp/uc.nomirror
+ok "update without a Debian mirror: the TPM provider, whose libraries it cannot get, is left for later and the rest installed" '[ $r = 0 ] && grep -q "install .*otr-deb-amd64" /tmp/uc.apt &&
+  ! grep -q "install .*tpm2-openssl" /tmp/uc.apt && grep -qw tpm2-openssl $OTR_LIB/packages-missing || { cat /tmp/uc.out /tmp/uc.apt; false; }'
+rm -f $OTR_LIB/packages-missing
 cut_pkg; cut_run FAIL_MV=/opt/cutprobe/f3; r=$?
 ok "update: a file that cannot be copied ends install.sh with an error, said, and the version stays the old one" '[ $r = 1 ] && whole && [ "$(cat $OTR/VERSION)" = 0.4.7 ] && grep -q "ERROR: copy_tree failed" /tmp/uc.out || { cat /tmp/uc.out; false; }'
 cut_pkg; cut_run "CUT_MV=*/openthinrdp/VERSION"

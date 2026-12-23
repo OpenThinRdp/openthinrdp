@@ -8,7 +8,6 @@ ok "apply: units enabled or disabled only when not so yet (no reload of systemd 
   echo disabled ;; is-active) [ "$3" = on.service ] ;; esac; }; rm -f /tmp/otr-want; want on on.service; want off off.service; a=$(grep -cE "^(enable|disable|start|stop)" /tmp/otr-want); want on off.service; b=$(grep -E "^(enable|start)" /tmp/otr-want | tr "\n" ";"); rm -f /tmp/otr-want; [ "$a" = 0 ] &&
   [ "$b" = "enable off.service;start --no-block off.service;" ] && ! grep -qE "systemctl (enable|disable) --now" /src/rootfs/opt/openthinrdp/apply.sh )'
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)"  '! grep -E "^\s+linux|^set install=" /src/image/iso/grub.cfg | grep -E "boot=live" | grep -vq " username=kiosk noroot "'
-# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 ok "management folder mounted for root only (0600/0700, no noperm), read-only when asked: the kiosk can neither read nor swap the files root takes" '( B=$(mktemp -d); printf "#!/bin/sh\necho \"\$*\" >> $B/args\n" > $B/mount; chmod +x $B/mount; PATH=$B:$PATH cifs_mount //s/h /mnt/x /c.cred && PATH=$B:$PATH cifs_mount //s/h /mnt/x /c.cred ro && [ "$(grep -c "uid=0,gid=0,file_mode=0600,dir_mode=0700" $B/args)" = 2 ] && ! grep -q noperm $B/args && grep -q -- "-o ro,credentials=/c.cred" $B/args; r=$?; rm -rf $B; exit $r ) &&
   grep -q "cifs_mount " $OTR/otr/report/share.py && grep -q "cifs_mount " $OTR/share-test.sh && grep -qF "MOUNT.chmod(0o700)" $OTR/otr/report/share.py'
 # (that the report and share-test.sh mount through it, and the mode of the empty folder: a mount needs an SMB server)
@@ -350,3 +349,5 @@ ok "remember.sh: the file made for the store is in /run (memory), and removed al
 t_cfg_link(){ f=$(kf "TITLE=x\n"); ln -sf $f /tmp/kf.lnk; chown -h kiosk: /tmp/kf.lnk; o=$(asK $OTR/save-config.sh /tmp/kf.lnk --print); r=$?; rm -f /tmp/kf.lnk $f; [ $r != 0 ] && [ -z "$(grep -c TITLE <<< "$o" | grep -v '^0$')" ]; }
 ok "save-config.sh for the kiosk: a link to a file is refused, never followed" 't_cfg_link'
 rm -rf $KFD; unset -f asK kf
+ok "session unit: the folder the kiosk writes in is made before it, also with no start of the device since the update" 'rm -rf /run/openthinrdp/kiosk &&
+  eval "$(sed -n "s/^ExecStartPre=+//p" /etc/systemd/system/openthinrdp-session.service)" && [ "$(stat -c %U /run/openthinrdp/kiosk)" = kiosk ]'

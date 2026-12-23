@@ -33,5 +33,5 @@ fi
 "$ENGINE" run --rm --privileged --ulimit nofile=1024:524288 \
   -v "$ROOT/rootfs":/build/rootfs:ro -v "$HERE":/build/image:ro -v "$SITE":/build/site:ro \
   -v "$ROOT/translations":/build/translations:ro \
-  -v "$ROOT/VERSION":/build/VERSION:ro -v "$ROOT/out":/out \
+  -v "$ROOT/VERSION":/build/VERSION:ro -e COMMIT="$(bash "$HERE/commit.sh")" -v "$ROOT/out":/out \
   debian:trixie bash /build/image/iso/inside.sh

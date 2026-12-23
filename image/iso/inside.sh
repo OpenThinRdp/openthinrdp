@@ -71,6 +71,7 @@ cp /usr/lib/grub/x86_64-efi/*.mod /usr/lib/grub/x86_64-efi/*.lst $I/boot/grub/x8
 grub-mkimage -O i386-pc-eltorito -p /boot/grub -o $I/boot/grub/grub_eltorito biosdisk iso9660
 # UEFI: Microsoft signs shim, Debian signs shim's GRUB of removable media, which looks for /.disk/info
 echo "OpenThinRDP $V" > $I/.disk/info
+echo "$COMMIT" > $I/.disk/commit
 cp /usr/lib/shim/shimx64.efi.signed $I/EFI/boot/bootx64.efi
 cp /usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed $I/EFI/boot/grubx64.efi
 printf 'search --set=root --file /.disk/info\nset prefix=($root)/boot/grub\nconfigfile ($root)/boot/grub/grub.cfg\n' > $W/esp.cfg

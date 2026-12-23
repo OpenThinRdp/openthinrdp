@@ -22,7 +22,8 @@ case $cmd in
   tpm2_unseal) f=$(cat "${o[c]}"); [ "$(head -1 "$f")" = "$(auth "${o[p]}")" ] || { echo "ERROR: 0x98e authorization failure, DA counter incremented" >&2; exit 1; }
     tail -n +2 "$f" > "${o[o]}" ;;
   tpm2_hmac) [ -f /tmp/tpmstub/pcrbad ] && { echo "ERROR: 0x99d policy check failed" >&2; exit 1; }
-    { printf 'stand-in key'; cat; } | sha256sum | cut -c1-64 | python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex(sys.stdin.read().strip()))' > "${o[o]}" ;;
+    [ ${#a[@]} -gt 0 ] || { echo "ERROR: Esys_HMAC(0x12F): a sequence, which a policy session does not authorize" >&2; exit 1; }
+    { printf 'stand-in key'; cat "${a[0]}"; } | sha256sum | cut -c1-64 | python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex(sys.stdin.read().strip()))' > "${o[o]}" ;;
   tpm2_dictionarylockout) if [ "${o[s]-}" = 1 ]; then echo "${o[n]} ${o[t]}" > /tmp/tpmstub/da; else [ "$(auth "${o[p]}")" = "$(cat /tmp/tpmstub/lockout)" ] || exit 1; echo cleared > /tmp/tpmstub/da; fi ;;
   tpm2_changeauth) auth "${a[0]}" > /tmp/tpmstub/lockout ;;
 esac
@@ -135,7 +136,6 @@ ok "sign-in settings: password by default, the Windows password as a way out off
 ok "sign-in image: the Kerberos for Windows Server 2025 and the TPM provider built with FreeRDP, tpm2-tools in the image" 'grep -qF "\"\$IMG\" bash /inside-krb5.sh" /src/image/freerdp/build-debs.sh && grep -qF "\"\$IMG\" bash /inside-tpm2-openssl.sh" /src/image/freerdp/build-debs.sh &&
   grep -qx "FREERDP_OPTIONAL=\"openthinrdp-krb5 tpm2-openssl\"" /src/image/common.sh && grep -q "freerdp_copy /out/freerdp" /src/image/customize.sh && grep -qx "tpm2-tools" /src/image/packages.list &&
   grep -q "case TPM2_RH_ENDORSEMENT:" /src/image/freerdp/tpm2-openssl-endorsement-parent.patch'
-# (read, not run: the build of the image needs live-build, root and hours; the ISO is tried by hand before a release)
 ok "OpenSSL for the TPM keeps everything else on the default provider" 'grep -qx "default_properties = ?provider=default" $OTR/lib/openssl-tpm2.cnf &&
   [ "$(grep -c "^activate = 1" $OTR/lib/openssl-tpm2.cnf)" = 2 ] && OPENSSL_CONF=$OTR/lib/openssl-tpm2.cnf openssl dgst -sha256 /etc/hostname >/dev/null 2>&1'
 rm -rf $SDIR /var/lib/openthinrdp/signin-fails $TS /tmp/c1.* /tmp/c2.* /tmp/frdp.* /tmp/sf.* /tmp/ui.* /tmp/lv.* /tmp/rs.out /tmp/sk.* /tmp/en*.out /tmp/w*.out /tmp/ul.out /tmp/pb.out

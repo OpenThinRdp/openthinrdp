@@ -32,4 +32,5 @@ W=/src/.github/workflows/release-pq-sign.yml
 ok "release workflow: the action by commit, the image by digest, no network while the key is mounted, the signing through sign-release.sh" '! grep -E "uses: " $W | grep -vqE "uses: [^@]+@[0-9a-f]{40}( |$)" && grep -q "FROM debian:trixie@sha256:[0-9a-f]\{64\}" $W &&
   [ "$(grep -c "docker run" $W)" = 1 ] && grep -q "docker run --rm --network none " $W && grep -q "bash /src/management/publish/sign-release.sh \"\$TAG\" /w/r /w/k.pem" $W &&
   [ "$(grep -n "docker build" $W | cut -d: -f1)" -lt "$(grep -n "> \"\$W/k.pem\"" $W | cut -d: -f1)" ]'
+ok "ISO build from a git checkout: the script build.sh runs by itself is executable" '[ -x /src/image/x11-tools/build-deb.sh ]'
 rm -rf $BD

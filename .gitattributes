@@ -5,3 +5,4 @@
 *.vbs text eol=crlf
 *.png binary
 *.jpg binary
+image/COMMIT export-subst

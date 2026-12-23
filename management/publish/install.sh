@@ -75,8 +75,8 @@ prog 15
 # architecture only: packages.list keeps the PC-only ones (GRUB, Intel drivers) and the Raspberry Pi ones apart.
 # Never the firmware of the list: which firmware a device has is up to its hardware (firmware.sh, step 5); taken
 # from the list, every update put back the firmware of hardware the device does not have (#271).
-# Never the Secure Boot chain on a PC started with a legacy BIOS: its installation removed it (grub-pc boots it, the
-# preseed's late_command), and every update installed it again (0.4.3). Only when they fit on the disk with room to
+# Never the Secure Boot chain on a PC started with a legacy BIOS: its installation removed it (grub-pc boots it,
+# otr/install), and every update installed it again (0.4.3). Only when they fit on the disk with room to
 # spare (lib/apt.sh); otherwise at the next update. INSTALL_EFI: another /sys/firmware/efi, for the tests.
 efi_only(){ if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then cat; else grep -vxE 'shim-signed|grub-efi-amd64-signed'; fi; }
 # 0.5.0: the network moves from ifupdown and dhcpcd to networkd and resolved at the next start (otr/net/migrate.py). Not
@@ -137,6 +137,14 @@ if [ -n "$DEBS" ]; then
     apt_update
     # one that does not fit stops the update before any file of it is copied (auto-update.sh tries again later)
     KB=$(apt_need_kb install "${INST[@]}")
+    # the provider of the TPM (PIN and badge sign-in) needs libraries of Debian: without a mirror the rest goes in
+    # without it, and the next checks try again (packages-missing)
+    if [ -z "$KB" ] && [[ " ${INST[*]} " == */tpm2-openssl_* ]]; then
+      for i in "${!INST[@]}"; do [[ ${INST[i]} != */tpm2-openssl_* ]] || unset "INST[$i]"; done
+      echo "$(cat "$OTR_LIB/packages-missing" 2>/dev/null) tpm2-openssl" > "$OTR_LIB/packages-missing"
+      ev "software update: packages missing, the device runs without them: tpm2-openssl"
+      KB=$(apt_need_kb install "${INST[@]}")
+    fi
     [ -n "$KB" ] && ! disk_room "$KB" && give_up "$(disk_short "$KB") for ${INST[*]}"
     if apt_install "${INST[@]}" >/dev/null 2>&1; then log "installed: ${INST[*]}"
     else give_up "installing ${INST[*]}"; fi
