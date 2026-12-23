@@ -18,6 +18,8 @@ logrotate
 nano
 netbase
 procps
+# the file system of the disk: checked at the start after a power cut, grown to the whole card on a Raspberry Pi
+e2fsprogs
 # the initramfs (with busybox in it) and the regulatory rules of the Wi-Fi
 initramfs-tools
 busybox
@@ -39,6 +41,5 @@ grub2-common
 ucf
 # the installer (otr/install): file systems and the copy of the system
 dosfstools
-e2fsprogs
 squashfs-tools
 #endif
