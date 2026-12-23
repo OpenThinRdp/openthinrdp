@@ -1,4 +1,4 @@
-# Which disk the installer takes (image/lb/install-early.sh). Sourced after install.sh.
+# Which disk the installer takes (rootfs/opt/openthinrdp/otr/install). Sourced after install.sh.
 
 # other_system FILE: a disk with a pretend other system on it (a partition, a file system, files)
 other_system(){

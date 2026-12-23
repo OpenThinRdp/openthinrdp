@@ -19,9 +19,9 @@ P=$LAB/pki
 # the window in which one failed attempt is counted (the supplicant waits between tries): the first failure is waited
 # for, then the window is watched, which is the point of the check
 WINDOW=30
-# the longest wait of dot1x.sh for the authentication (its own constant), the limit of the ifup of a port without 802.1X
-WAITMAX=$(sed -n 's/^WAITMAX=${OTR_DOT1X_WAIT:-\([0-9]*\)}.*/\1/p' "$LAB/../../rootfs/opt/openthinrdp/dot1x.sh")
-[ -n "$WAITMAX" ] || { echo "WAITMAX not found in dot1x.sh"; exit 1; }
+# the longest wait of dot1x for the authentication (its own default), the limit of the ifup of a port without 802.1X
+WAITMAX=$(sed -n 's/^def wait(.*seconds: int = \([0-9]*\)).*/\1/p' "$LAB/../../rootfs/opt/openthinrdp/otr/net/dot1x.py")
+[ -n "$WAITMAX" ] || { echo "WAITMAX not found in otr/net/dot1x.py"; exit 1; }
 
 # whatever happens (a failed up included) the containers and the veth pair are taken down, unless KEEP=1
 trap '[ "${KEEP:-0}" = 1 ] || "$LAB/lab.sh" down >/dev/null 2>&1' EXIT
