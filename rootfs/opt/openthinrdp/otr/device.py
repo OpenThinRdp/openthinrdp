@@ -1,7 +1,9 @@
 """What the device is and does now."""
+import os
+import stat
 from pathlib import Path
 
-from . import files, paths
+from . import files, paths, shell
 
 UPDATE = paths.RUN / "openthinrdp-update-progress"          # percent and version; its program holds the lock
 APPLYING = paths.RUN / "openthinrdp-apply.lock"             # the settings being put in place
@@ -23,9 +25,34 @@ def on_stick() -> bool:
 
 def forgets() -> bool:
     """A stick that cannot keep the settings."""
-    return on_stick() and (files.read(paths.RUN / "openthinrdp-persist") or "").strip() in ("not a live stick", "no room")
+    state = (files.read(paths.RUN / "openthinrdp-persist") or "").strip()
+    return on_stick() and state in ("not a live stick", "no room")
 
 
 def keeps_nothing() -> bool:
     """A stick whose settings partition is not in use: what is written now is gone at the next start."""
     return on_stick() and " /run/live/persistence/" not in (files.read(Path("/proc/mounts")) or "")
+
+
+def kiosk_file(name: str, last: int) -> str:
+    """The last bytes of a file the kiosk wrote, read as data: never through a link it put there to a file of
+    root."""
+    try:
+        with open(os.open(paths.KIOSK_RUN / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+            found = os.fstat(f.fileno())
+            if not stat.S_ISREG(found.st_mode):
+                return ""
+            f.seek(max(0, found.st_size - last))
+            return f.read(last).decode(files.ENCODING, files.ERRORS)
+    except OSError:
+        return ""
+
+
+def session() -> str | None:
+    """The user of the remote session open now ("" when the kiosk did not say it), None without one: a FreeRDP
+    that takes its arguments through a pipe, as the kiosk starts it (no user or password on its command line)."""
+    for process in shell.output("pgrep", "-x", "xfreerdp3").split():
+        if "\0/args-from:" in (files.read(Path("/proc") / process / "cmdline") or ""):
+            user = kiosk_file("kiosk.user", 256).split("\n")[0]
+            return "".join(c for c in user if c >= " " and c != "\x7f")
+    return None

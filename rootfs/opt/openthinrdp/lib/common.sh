@@ -23,18 +23,6 @@ kread(){ local f=$OTR_KRUN/${1##*/} u g
     u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) && g=$(id -g "$OTR_KIOSK_USER" 2>/dev/null) || return 1
     setpriv --reuid="$u" --regid="$g" --clear-groups -- tail -c "$2" -- "$f" 2>/dev/null
   else tail -c "$2" -- "$f" 2>/dev/null; fi; }
-# otr_session: 0 while a remote session is open, its user on stdout (empty if the kiosk did not say it). A session is
-# an xfreerdp3 started by the kiosk, which gives it its arguments through a pipe (/args-from:: neither the password
-# nor the user is on the command line). The user is the one the kiosk wrote in kiosk.user just before it
-# started FreeRDP (connect, in the RDP part of the kiosk), read as data, one line, no control characters. "xfreerdp3 --version"
-# and the like are no session. The command line cannot be used to find the user: report.sh and schedule.sh would see no
-# session, and the power off hours and the jobs would not wait for a session to end.
-otr_session(){ local p u
-  for p in $(pgrep -x xfreerdp3); do
-    tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -q '^/args-from:' || continue
-    u=$(kread kiosk.user 256 | head -1 | tr -d '\000-\037\177'); printf '%s\n' "$u"; return 0
-  done
-  return 1; }
 # the script runs as root for the kiosk account, asked through otrd (it sets SUDO_UID, the kiosk cannot; root's own
 # callers, central-apply.sh, boot.sh, have none)
 otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
@@ -128,11 +116,6 @@ host_port(){ [ -n "$1" ] || return 0; local h=$1 p=${2-3389}
 
 # the texts and the keyboard: lib/lang.sh (next to this file, also inside an update package)
 . "${BASH_SOURCE[0]%/*}/lang.sh"
-
-# never switch off in the middle of a software update (an interrupted install is only retried 10 minutes later):
-# wait for it, 15 minutes at most. The same test as updating (not systemctl, which logs a line for every
-# question about the unit once it is collected, see there)
-wait_update(){ local i; for ((i = 0; i < 180; i++)); do updating || return 0; sleep 5; done; }
 
 # an installed system that boots its own initramfs (not the live system of the ISO): GRUB on a PC, the firmware
 # partition of the Raspberry Pi image (raspi-firmware copies every new initramfs there)

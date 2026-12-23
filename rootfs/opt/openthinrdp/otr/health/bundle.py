@@ -16,7 +16,7 @@ import tarfile
 import time
 from pathlib import Path
 
-from .. import events, files, hardware, net, paths, shell
+from .. import device, events, files, hardware, net, paths, shell
 from ..settings.device import started_by_kiosk
 
 # a setting with a secret in its name loses its value; so do the secret values of a web address (?token=, &key=, ...)
@@ -75,8 +75,7 @@ def contents(name: str, reason: str) -> dict[str, str]:
                    Path("/run/openthinrdp-status.txt")):
         if text := tail(source):
             found[source.name] = text
-    # written by the kiosk: read with its rights (kread)
-    if text := shell.fields("common", f"kread kiosk.log {LARGEST}; printf '\\0'")[0]:
+    if text := device.kiosk_file("kiosk.log", LARGEST):
         found["kiosk-session-now.log"] = text
     for log in sorted(paths.LOG.glob("update-*.log"), key=lambda f: f.stat().st_mtime, reverse=True)[:2]:
         found[log.name] = tail(log, 500_000)

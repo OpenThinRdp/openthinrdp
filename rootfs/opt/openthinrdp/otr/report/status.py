@@ -8,14 +8,13 @@ from collections.abc import Callable, Iterator
 from functools import cached_property
 from pathlib import Path
 
-from .. import conf, events, files, hardware, net, paths, shell, signed
+from .. import conf, device, events, files, hardware, net, paths, shell, signed
 from ..net import eap, wifi
 from ..settings import central, pin
 
 LIBRARIES = "common secrets"
 # what only the shell libraries know yet, in one call: a name, then what prints its value
 FACTS = {
-    "session": 'u=$(otr_session) && printf "1%s" "$u"',
     "vm": "kread kiosk.vm 80 | head -1", "quality": "kread kiosk.quality 256 | head -1", "kbd_x": "kread kiosk.kbd 64 | head -1",
     "keyboard": "otr_keyboard", "secrets": "secret_mode", "credentials": "secret_path smb.cred",
     "folder_login": 'cat "$(secret_path smb.cred)" 2>/dev/null',
@@ -48,13 +47,13 @@ class Device:
         code = "\n".join(f"{{ {what}\n}}; printf '\\0'" for what in FACTS.values())
         return {name: value.rstrip("\n") for name, value in zip(FACTS, shell.fields(LIBRARIES, code))}
 
-    @property
-    def in_session(self) -> bool:
-        return self.facts["session"].startswith("1")
+    @cached_property
+    def session_user(self) -> str | None:
+        return device.session()
 
     @property
-    def session_user(self) -> str:
-        return self.facts["session"][1:]
+    def in_session(self) -> bool:
+        return self.session_user is not None
 
     @cached_property
     def signin(self) -> str:

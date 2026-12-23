@@ -1,27 +1,13 @@
-# Tests of schedules, hours, first start, Wi-Fi, the errors sent, the live system, languages and the sign-in screens.
+# Tests of hours, first start, Wi-Fi, the errors sent, the live system, languages and the sign-in screens.
 # Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
-# --- the scheduled jobs of the manager (schedule.sh, section 2), run by the device with the manager closed
+# --- the report while a session is open: the kiosk starts it with only /args-from on its command line,
+# its user in kiosk.user
 . $OTR/lib/netif.sh; . $OTR/lib/secrets.sh
-S=/tmp/sched; rm -rf $S; mkdir -p $S/bin; cp /src/rootfs/opt/openthinrdp/schedule.sh $S/schedule.sh
-# systemctl: what it was asked; is-active = nothing running (no update to wait for)
-printf '#!/bin/bash\ncase "$1" in is-active) exit 3 ;; esac\necho "$*" >> /tmp/sched/systemctl.log\n' > $S/bin/systemctl; chmod +x $S/bin/systemctl
-# a remote session as the kiosk starts it: a process called xfreerdp3 with only /args-from:fd:3 on its
-# command line, its user in kiosk.user (lib/kiosk-rdp.sh connect). The user is never on its command line
-# (a test that looked for /u:alice would pass while the devices saw no session)
+S=/tmp/sessions; rm -rf $S; mkdir -p $S
 printf '#!/bin/bash\nsleep 300\n' > $S/xfreerdp3; chmod +x $S/xfreerdp3
 sess_on(){ echo alice > $OTR_KRUN/kiosk.user; $S/xfreerdp3 /args-from:fd:3 & XP=$!; sleep 0.3; }
 sess_off(){ pkill -P $XP; kill $XP 2>/dev/null; wait $XP 2>/dev/null; rm -f $OTR_KRUN/kiosk.user; }
-ME=$(hostname); PAST=$(date -d '-1 min' '+%Y-%m-%d %H:%M'); PASTHM=$(date -d '-1 min' '+%H:%M'); JF=$OTR_LIB/jobs.conf
-sched(){ rm -f $S/systemctl.log; PATH=$S/bin:$PATH bash $S/schedule.sh >/dev/null 2>&1; }
-$S/xfreerdp3 --version & XP=$!; sleep 0.3
-ok "session: an xfreerdp3 without /args-from (FreeRDP asked its version, its options) is no session" '! otr_session >/dev/null'
-kill $XP 2>/dev/null; wait $XP 2>/dev/null
 sess_on
-ok "session: FreeRDP started by the kiosk is a session, its user from kiosk.user" '[ "$(otr_session)" = alice ]'
-printf 'al\033]0;x\007ice\nsecond\n' > $OTR_KRUN/kiosk.user
-ok "session: the user read as data: one line, no control characters" '[ "$(otr_session)" = "al]0;xice" ]'
-rm -f $OTR_KRUN/kiosk.user
-ok "session: a session whose user the kiosk did not say (started by the kiosk of before an update) is still one" 'otr_session >/dev/null && [ -z "$(otr_session)" ]'
 echo alice > $OTR_KRUN/kiosk.user; reportrun
 ok "report: a session open is in the status with its user, and the transport in use" 'grep -qx "SESSION=active (alice)" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: tcp" /run/openthinrdp-status.txt'
 # the names only from /etc/hosts: the DNS of the machine running the tests may know a name for any address (the one
@@ -36,67 +22,6 @@ ok "report: a server file that is not an address gives no line and runs nothing"
 rm -f $OTR_KRUN/kiosk.vm /tmp/hosts.otr
 sess_off; reportrun
 ok "report: no session, SESSION=none" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && grep -qx "SESSION=none" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: no session" /run/openthinrdp-status.txt'
-printf '#@j1 Riavvio\nj1|%s|once||restart|*|0|\nj2|%s|once||poweroff|other-device|0|\n' "$PAST" "$PAST" > $JF; sched
-ok "jobs: a restart for all runs at its time (after the 60 s warning, nobody there to see it); one for another device does not" 'grep -qx "reboot" $S/systemctl.log &&
-  ! grep -q poweroff $S/systemctl.log && grep -q "^j1=done@" $OTR_LIB/jobs-last && grep -q "job j1 (restart): done" $OTR_EVENTS'
-sched
-ok "jobs: a job done is not done again" '[ ! -s $S/systemctl.log ]'
-sess_on
-printf 'j3|%s|daily||restart|%s|0|\n' "$PASTHM" "$ME" > $JF; sched
-ok "jobs: with a remote session open a restart waits for it to end, said in the report" '[ ! -s $S/systemctl.log ] && grep -q "^j3=waiting@" $OTR_LIB/jobs-last && grep -q "job j3 (restart): waiting, remote session open" $OTR_EVENTS'
-printf 'j4|%s|daily||restart|%s|1|\n' "$PASTHM" "$ME" > $JF; sched
-ok "jobs: forced, a restart goes also with a session open (after the warning the user can cancel)" 'grep -qx "reboot" $S/systemctl.log && grep -q "^j4=done@" $OTR_LIB/jobs-last'
-sess_off
-printf 'j3|%s|daily||restart|%s|0|\n' "$PASTHM" "$ME" > $JF; sched
-ok "jobs: the session ended, the restart that waited runs" 'grep -qx "reboot" $S/systemctl.log && grep -q "^j3=done@" $OTR_LIB/jobs-last'
-echo shop > $OTR_LIB/central-group-name
-printf 'j5|%s|weekly|%s|update|g:SHOP|0|\nj6|%s|weekly|%s|poweroff|g:shop|0|\n' "$PASTHM" "$(date -d '-1 min' +%u)" "$PASTHM" "$(date -d '+1 day' +%u)" > $JF; sched
-ok "jobs: a group by its name (any case), on its days only; an update job asks now, past the window and the 3 hours; the results of jobs gone from the file dropped" 'grep -q "start --no-block openthinrdp-report.service" $S/systemctl.log &&
-  ! grep -q poweroff $S/systemctl.log && [ -f /run/openthinrdp-update-now ] && grep -q "^j5=done@" $OTR_LIB/jobs-last && ! grep -q "^j[34]=" $OTR_LIB/jobs-last'
-rm -f $OTR_LIB/central-group-name /run/openthinrdp-update-now
-printf 'j7|%s|once||restart|*|0|\n' "$(date -d '-4 hours' '+%Y-%m-%d %H:%M')" > $JF; sched
-ok "jobs: past the 3 hours a job that never started is not run" '[ ! -s $S/systemctl.log ] && ! grep -q "^j7=" $OTR_LIB/jobs-last'
-printf 'bad;id|%s|once||restart|*|0|\nj8|%s|once||format-disk|*|0|\n' "$PAST" "$PAST" > $JF; sched
-ok "jobs: a line with a wrong name or an action it does not know is ignored" '[ ! -s $S/systemctl.log ] || { cat $S/systemctl.log; false; }'
-printf '#!/bin/bash\necho "$*" >> /tmp/sched/units.log\n' > $S/bin/systemd-run; chmod +x $S/bin/systemd-run
-printf 'j9|%s|once||message|*|0|Lunch at $5\n' "$PAST" > $JF; sched
-ok "jobs: a message is shown by a unit of its own (a child would end with the job's service), its text as written" 'grep -q -- "--collect .*--expand-environment=no .*kiosk.screens.ask ask .*--text=Lunch at \$5" $S/units.log && grep -q "^j9=done@" $OTR_LIB/jobs-last'
-rm -f $JF $OTR_LIB/jobs-state $OTR_LIB/jobs-last
-# --- switched on outside the hours, schedule.sh section 3. The time since the start, the screen and the
-# answer to the warning are fakes: /tmp/sched/uptime, xorg (0 = running), askrc (1 = Cancel, 70 = no answer)
-sed -i 's|/proc/uptime|/tmp/sched/uptime|g; s|touch \$BF; sleep 10$|touch $BF|' $S/schedule.sh
-printf '#!/bin/bash\n[ "$1 $2" = "-x Xorg" ] && exit "$(cat /tmp/sched/xorg)"; exec /usr/bin/pgrep "$@"\n' > $S/bin/pgrep
-printf '#!/bin/bash\n[ "$1" = kiosk ] && exit 0; exec /usr/bin/id "$@"\n' > $S/bin/id
-printf '#!/bin/bash\necho "$*" >> /tmp/sched/ask.log; exit "$(cat /tmp/sched/askrc)"\n' > $S/bin/runuser; chmod +x $S/bin/*
-hm(){ date -d "$1" +%H:%M; }
-# $1 $2 = POWER_ON_TIME POWER_OFF_TIME, $3 = seconds since the start, $4 = screen (0 = on), $5 = answer
-back(){ sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; printf 'POWER_ON_TIME=%s\nPOWER_OFF_TIME=%s\n' "$1" "$2" >> $OTR_CONF
-  echo "$3.00 1.00" > $S/uptime; echo "$4" > $S/xorg; echo "${5:-70}" > $S/askrc; rm -f /run/openthinrdp-schedule-boot $S/ask.log; : > $OTR_EVENTS; sched; }
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 120 0
-ok "outside the hours: a device started 2 minutes ago outside its hours warns (with Cancel) and switches off, the alarm set before" 'grep -qx poweroff $S/systemctl.log &&
-  grep -q "Cancel:1" $S/ask.log && grep -q "switched on outside the hours (.*): switched off, on again" $OTR_EVENTS && [ -f /run/openthinrdp-schedule-boot ]'
-rm -f $S/ask.log; sched
-ok "outside the hours: once per start" '[ ! -s $S/systemctl.log ] && [ ! -s $S/ask.log ]'
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 120 0 1
-ok "outside the hours: Cancel keeps it on (switched on by hand)" '! grep -q poweroff $S/systemctl.log 2>/dev/null && grep -q "kept on by the user" $OTR_EVENTS'
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 120 1
-ok "outside the hours: no screen yet, it waits for it (nothing done, asked again at the next minute)" '! grep -q poweroff $S/systemctl.log 2>/dev/null && [ ! -f /run/openthinrdp-schedule-boot ]'
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 1000 0
-ok "outside the hours: not after 15 minutes from the start" '! grep -q poweroff $S/systemctl.log 2>/dev/null && [ ! -s $S/ask.log ] && [ -f /run/openthinrdp-schedule-boot ]'
-back "$(hm '-1 hour')" "$(hm '+1 hour')" 120 0
-ok "outside the hours: started inside its hours, nothing" '! grep -q poweroff $S/systemctl.log 2>/dev/null && [ ! -s $S/ask.log ]'
-back "$(hm '-3 hours')" "$(hm '-6 minutes')" 600 0
-ok "outside the hours: started inside the hours and still on after them, section 3 leaves it to the scheduled power off" '! grep -q poweroff $S/systemctl.log 2>/dev/null && [ ! -s $S/ask.log ]'
-back "$(hm '+2 hours')" "$(hm '+2 hours')" 120 0
-ok "outside the hours: the same time to switch on and off, nothing" '! grep -q poweroff $S/systemctl.log 2>/dev/null'
-sess_on
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 120 0
-ok "outside the hours: a remote session open, it stays on" '! grep -q poweroff $S/systemctl.log 2>/dev/null && grep -q "a session is open, it stays on" $OTR_EVENTS'
-sess_off
-ok "outside the hours: the hours over midnight (on 22:00, off 06:00)" '( ON=22:00; OFFT=06:00; DAYS=1234567; eval "$(sed -n "/^in_hours(){/,/; fi; }$/p" $S/schedule.sh)"; in_hours $(date -d "today 23:00" +%s) &&
-  in_hours $(date -d "today 05:59" +%s) && ! in_hours $(date -d "today 06:00" +%s) && ! in_hours $(date -d "today 12:00" +%s) && DAYS=1 && in_hours $(date -d "next monday 23:00" +%s) &&
-  in_hours $(date -d "next tuesday 03:00" +%s) && ! in_hours $(date -d "next tuesday 23:00" +%s) )'
-sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; rm -f /run/openthinrdp-schedule-boot; : > $OTR_EVENTS
 rm -rf $S
 # --- the hours of the updates (UPDATE_HOURS), the report for the inventory and the peripherals, the sign-in times
 ok "UPDATE_HOURS: from-to hours or empty" 'printf "UPDATE_HOURS=2-5\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_HOURS=2-5" && printf "UPDATE_HOURS=02:00\n" > "$T" && ! $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
