@@ -7,6 +7,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import IO
 
 ENCODING = "utf-8"
 ERRORS = "surrogateescape"  # a byte that is not UTF-8 comes back out as it went in
@@ -36,21 +37,24 @@ def held(path: Path) -> bool:
     return False
 
 
+def _lock(f: IO[str], wait: float) -> bool:
+    """The lock of F taken, tried for WAIT seconds."""
+    end = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            if time.monotonic() >= end:
+                return False
+            time.sleep(0.2)
+
+
 @contextlib.contextmanager
 def locked(path: Path, wait: float) -> Iterator[bool]:
     """One program at a time; False when another still holds the lock of PATH after WAIT seconds."""
     with open(path, "w", encoding="ascii") as f:
-        end = time.monotonic() + wait
-        while True:
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError:
-                if time.monotonic() >= end:
-                    yield False
-                    return
-                time.sleep(0.2)
-        yield True
+        yield _lock(f, wait)
 
 
 def write(path: Path, text: str, mode: int = 0o644) -> None:

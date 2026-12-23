@@ -55,39 +55,50 @@ class Order:
         self._draw()
 
 
-async def open(kiosk: "Kiosk") -> None:
-    """Saved without the PIN while SCREENS_BUTTON is on, and laid out at once."""
-    say, settings = kiosk.say, kiosk.settings
-    before = {key: settings.get(key) for key in ("DISPLAY_PRIMARY", "DISPLAY_ORDER")}
+async def _chosen(kiosk: "Kiosk", page: Page, order: Order, primary: str) -> dict[str, str] | None:
+    """The card of the screens, until answered."""
+    say = kiosk.say
+    main = chooser(screens(kiosk, "DISPLAY_PRIMARY"), primary or "auto")
+    automatic = button(say.show("AUTOMATIC"), "secondary", order.reset)
+    buttons = [Button("close", say.show("CANCEL")), Button("save", say.show("SAVE"), main=True)]
+    for widget in (
+        icon("screens", size=40),
+        label(say.show("SCREENS"), "heading"),
+        label(say.show("SCREENS_TEXT"), "text"),
+        label(say.show("Label_DISPLAY_PRIMARY"), "field", left=True),
+        main,
+        label(say.show("Label_DISPLAY_ORDER"), "field", left=True),
+        row(order.box, automatic, gap=14),
+        actions(page, buttons, halign=Gtk.Align.END),
+    ):
+        page.card.add(widget)
+    page.escape("close")
+    page.body.show_all()
+    if await page.wait() == "close":
+        return None
+    return {"DISPLAY_PRIMARY": main.get_active_id() or "auto", "DISPLAY_ORDER": order.value}
+
+
+async def _asked(kiosk: "Kiosk", before: dict[str, str]) -> dict[str, str] | None:
+    """The screen, over the numbers on the monitors: what was chosen, None = cancelled."""
     names = [m.name for m in kiosk.connected]
     line = [str(names.index(m.name) + 1) for m in ordered(kiosk.connected, before["DISPLAY_ORDER"]) if m.place]
     shown = [_number(kiosk, n, m.place, m.width) for n, m in enumerate(kiosk.connected, 1) if m.place]
     try:
         with Page(kiosk.display, 460) as page:
             order = Order(line, before["DISPLAY_ORDER"])
-            main = chooser(screens(kiosk, "DISPLAY_PRIMARY"), before["DISPLAY_PRIMARY"] or "auto")
-            automatic = button(say.show("AUTOMATIC"), "secondary", order.reset)
-            buttons = [Button("close", say.show("CANCEL")), Button("save", say.show("SAVE"), main=True)]
-            for widget in (
-                icon("screens", size=40),
-                label(say.show("SCREENS"), "heading"),
-                label(say.show("SCREENS_TEXT"), "text"),
-                label(say.show("Label_DISPLAY_PRIMARY"), "field", left=True),
-                main,
-                label(say.show("Label_DISPLAY_ORDER"), "field", left=True),
-                row(order.box, automatic, gap=14),
-                actions(page, buttons, halign=Gtk.Align.END),
-            ):
-                page.card.add(widget)
-            page.escape("close")
-            page.body.show_all()
-            if await page.wait() == "close":
-                return
-            chosen = {"DISPLAY_PRIMARY": main.get_active_id() or "auto", "DISPLAY_ORDER": order.value}
+            return await _chosen(kiosk, page, order, before["DISPLAY_PRIMARY"])
     finally:
         for window in shown:
             window.destroy()
-    if chosen == before:
+
+
+async def open(kiosk: "Kiosk") -> None:
+    """Saved without the PIN while SCREENS_BUTTON is on, and laid out at once."""
+    say, settings = kiosk.say, kiosk.settings
+    before = {key: settings.get(key) for key in ("DISPLAY_PRIMARY", "DISPLAY_ORDER")}
+    chosen = await _asked(kiosk, before)
+    if chosen is None or chosen == before:
         return
     answer = await kiosk.save(**chosen)
     if not answer.code:

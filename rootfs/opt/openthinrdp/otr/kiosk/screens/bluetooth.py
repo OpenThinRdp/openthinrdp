@@ -1,8 +1,11 @@
 """Headsets, keyboards, mice: the devices around, one paired or removed (bt.sh as root, through otrd)."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ... import client
+from gi.repository import Gtk
+
+from ... import client, texts
 from ...session.person import Button
 from .display import Page
 from .lists import listbox, refill
@@ -12,58 +15,71 @@ if TYPE_CHECKING:
     from ..state import Kiosk
 
 
+@dataclass(frozen=True)
+class _Devices:
+    """The list of the screen and the line under it."""
+
+    listed: Gtk.ListBox
+    result: Gtk.Label
+    say: texts.Texts
+
+    async def scan(self) -> None:
+        restyle(self.result, self.say.show("BT_SCANNING"), "result-busy")
+        found = await client.request("bluetooth.scan")
+        rows = []
+        for fields in (line.split("\t") for line in found.lines):
+            if len(fields) > 2:  # the address first, the paired flag last, the name between
+                paired = "   · " + self.say.show("BT_PAIRED") if fields[-1] == "1" else ""
+                name = f"{' '.join(fields[1:-1])}  ({fields[0]}){paired}"
+                rows.append((fields[0], label(name, "text", chars=70, left=True)))
+        refill(self.listed, rows)
+        why = found.text or self.say.show("BT_FAIL") if found.code else "" if rows else self.say.show("BT_NONEFOUND")
+        restyle(self.result, why, "result-err" if found.code else "text")
+
+    async def act(self, what: str, mac: str, typed: str) -> None:
+        """ "pair" or "remove" asked to otrd, then the list as it is."""
+        restyle(self.result, self.say.show("BT_SCANNING") if what == "pair" else "", "result-busy")
+        answer = await client.request(f"bluetooth.{what}", mac=mac, pin=typed)
+        if answer.code:
+            restyle(self.result, answer.lines[0] if answer.lines else self.say.show("BT_FAIL"), "result-err")
+            return
+        await self.scan()
+        restyle(self.result, self.say.show("BT_OK"), "result-ok")
+
+
+def _laid_out(page: Page, devices: _Devices) -> None:
+    say = devices.say
+    buttons = row(actions(page, [Button("scan", say.show("WP_REFRESH"))]), gap=10)
+    changes = [
+        Button("remove", say.show("BT_REMOVE")),
+        Button("close", say.show("CLOSE")),
+        Button("pair", say.show("BT_PAIR"), main=True),
+    ]
+    buttons.pack_end(actions(page, changes), False, False, 0)
+    for widget in (
+        label(say.show("BT_HEADING"), "heading", left=True),
+        label(say.show("BT_HINT"), "text", chars=80, left=True),
+        scrolled(devices.listed),
+        devices.result,
+        buttons,
+    ):
+        page.card.add(widget)
+    page.escape("close")
+    page.body.show_all()
+
+
 async def page(kiosk: "Kiosk", typed: str) -> None:
     say = kiosk.say
     with Page(kiosk.display, 640, 560) as shown:
-        listed, result = listbox(), label("", "text", chars=80, left=True)
-        buttons = row(actions(shown, [Button("scan", say.show("WP_REFRESH"))]), gap=10)
-        changes = [
-            Button("remove", say.show("BT_REMOVE")),
-            Button("close", say.show("CLOSE")),
-            Button("pair", say.show("BT_PAIR"), main=True),
-        ]
-        buttons.pack_end(actions(shown, changes), False, False, 0)
-        for widget in (
-            label(say.show("BT_HEADING"), "heading", left=True),
-            label(say.show("BT_HINT"), "text", chars=80, left=True),
-            scrolled(listed),
-            result,
-            buttons,
-        ):
-            shown.card.add(widget)
-        shown.escape("close")
-        shown.body.show_all()
-
-        async def scan() -> None:
-            restyle(result, say.show("BT_SCANNING"), "result-busy")
-            found = await client.request("bluetooth.scan")
-            rows = []
-            for fields in (line.split("\t") for line in found.lines):
-                if len(fields) > 2:  # the address first, the paired flag last, the name between
-                    paired = "   · " + say.show("BT_PAIRED") if fields[-1] == "1" else ""
-                    rows.append(
-                        (
-                            fields[0],
-                            label(f"{' '.join(fields[1:-1])}  ({fields[0]}){paired}", "text", chars=70, left=True),
-                        )
-                    )
-            refill(listed, rows)
-            why = found.text or say.show("BT_FAIL") if found.code else "" if rows else say.show("BT_NONEFOUND")
-            restyle(result, why, "result-err" if found.code else "text")
-
+        devices = _Devices(listbox(), label("", "text", chars=80, left=True), say)
+        _laid_out(shown, devices)
         what = "scan"
         while what != "close":
             shown.card.set_sensitive(False)
-            chosen = listed.get_selected_row()
+            chosen = devices.listed.get_selected_row()
             if what == "scan":
-                await scan()
+                await devices.scan()
             elif chosen:
-                restyle(result, say.show("BT_SCANNING") if what == "pair" else "", "result-busy")
-                answer = await client.request(f"bluetooth.{what}", mac=chosen.get_name(), pin=typed)
-                if answer.code:
-                    restyle(result, answer.lines[0] if answer.lines else say.show("BT_FAIL"), "result-err")
-                else:
-                    await scan()
-                    restyle(result, say.show("BT_OK"), "result-ok")
+                await devices.act(what, chosen.get_name(), typed)
             shown.card.set_sensitive(True)
             what = await shown.wait()

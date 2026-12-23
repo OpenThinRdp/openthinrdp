@@ -40,6 +40,21 @@ TURNING = {"busy", "update"}
 Part = tuple[str, RGB, float]  # a drawing, its colour, how much of it is seen (0-1)
 
 
+def _path(context: cairo.Context, size: float, kind: str, at: list[float]) -> None:
+    """One shape: an arc (o, O, a) or a line (l, L); the capitals are filled."""
+    context.new_path()
+    if kind in "oOa":
+        first, last = at[3:] or (0, 360)
+        context.arc(at[0] * size, at[1] * size, at[2] * size, math.radians(first), math.radians(last))
+    else:
+        for x, y in zip(at[::2], at[1::2]):
+            context.line_to(x * size, y * size)
+    if kind in "OL":
+        context.fill()
+    else:
+        context.stroke()
+
+
 def draw(context: cairo.Context, size: float, parts: list[Part]) -> None:
     context.set_line_width(max(1.5, size / 11))
     context.set_line_cap(cairo.LineCap.ROUND)
@@ -47,18 +62,7 @@ def draw(context: cairo.Context, size: float, parts: list[Part]) -> None:
     for shapes, colour, seen in parts:
         context.set_source_rgba(*colour, seen)
         for kind, numbers in re.findall(r"([oOalL])([^a-zA-Z]+)", shapes):
-            at = [float(n) for n in numbers.split()]
-            context.new_path()
-            if kind in "oOa":
-                first, last = at[3:] or (0, 360)
-                context.arc(at[0] * size, at[1] * size, at[2] * size, math.radians(first), math.radians(last))
-            else:
-                for x, y in zip(at[::2], at[1::2]):
-                    context.line_to(x * size, y * size)
-            if kind in "OL":
-                context.fill()
-            else:
-                context.stroke()
+            _path(context, size, kind, [float(n) for n in numbers.split()])
 
 
 class Icon(Gtk.DrawingArea):

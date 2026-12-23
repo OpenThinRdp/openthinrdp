@@ -49,6 +49,11 @@ def _no_events(freerdp: Client, limit: asyncio.Timeout) -> None:
         _older_package_said()
 
 
+def _cancel(timer: asyncio.TimerHandle | None) -> None:
+    if timer:
+        timer.cancel()
+
+
 async def to_window(freerdp: Client, busy: Busy, desk: Desk, limit: asyncio.Timeout) -> None:
     """The steps on the screen, from what FreeRDP says, until the window is there or FreeRDP ends."""
     loop = asyncio.get_running_loop()
@@ -60,8 +65,7 @@ async def to_window(freerdp: Client, busy: Busy, desk: Desk, limit: asyncio.Time
                 busy.say(desk.texts.show("P_READY"), 100)
                 return
             if progress.stage == Stage.MOVED:
-                if later:
-                    later.cancel()
+                _cancel(later)
                 busy.say(desk.texts.show("P_STARTING"), 65)
             elif progress.stage == Stage.ANSWERED and not later:
                 busy.say(desk.texts.show("P_AUTH"), 30)
@@ -69,14 +73,12 @@ async def to_window(freerdp: Client, busy: Busy, desk: Desk, limit: asyncio.Time
                 later = loop.call_later(5, busy.say, desk.texts.show("P_VMSTART"), 45)
     finally:
         silent.cancel()
-        if later:
-            later.cancel()
+        _cancel(later)
 
 
-async def opened(
-    freerdp: Client, who: Who, desk: Desk, person: Person, settings: conf.Layers, *, udp_only: bool
-) -> Hand | None:
+async def opened(freerdp: Client, who: Who, desk: Desk, person: Person, settings: conf.Layers) -> Hand | None:
     """While the session is open."""
+    udp_only = settings.get("TRANSPORT") == "udp" and not settings.get("RDP_GATEWAY")
     return await first(
         _follow(freerdp, who, desk, udp_only=udp_only),
         _silent(freerdp, who),

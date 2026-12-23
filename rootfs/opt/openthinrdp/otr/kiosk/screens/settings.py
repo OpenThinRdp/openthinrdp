@@ -63,9 +63,9 @@ class Form:
     """The fields of the page, by section."""
 
     def __init__(
-        self, kiosk: "Kiosk", page: Page, pages: Schema, shown: dict[str, str], edits: dict[str, str], pin_typed: str
+        self, kiosk: "Kiosk", pages: Schema, shown: dict[str, str], edits: dict[str, str], pin_typed: str
     ) -> None:
-        self.kiosk, self.page, self.pin, self.before = kiosk, page, pin_typed, edits
+        self.kiosk, self.pin, self.before = kiosk, pin_typed, edits
         self.fields: dict[str, Field] = {}
         self.first: dict[str, str] = {}  # what each held when the page opened
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True)
@@ -73,38 +73,30 @@ class Form:
         for section, items in pages.pages.items():
             wanted = [item.partition("@") for item in items]
             here = [name for name, _, only in wanted if only in ("", kind)]
-            if not here:
-                continue
-            grid = Gtk.Grid(
-                column_spacing=dp(22),
-                row_spacing=dp(4),
-                margin_start=dp(22),
-                margin_end=dp(14),
-                margin_top=dp(4),
-                margin_bottom=dp(10),
-            )
-            for item in here:
-                key, _, text = item.partition("=")
-                self._add(grid, pages.settings.get(key) or Setting(key, "text"), text or key, shown)
-            self.stack.add_titled(scrolled(grid), section, kiosk.say.show(section))
+            if here:
+                grid = self._section(here, pages, shown)
+                self.stack.add_titled(scrolled(grid), section, kiosk.say.show(section))
+
+    def _section(self, items: list[str], pages: Schema, shown: dict[str, str]) -> Gtk.Grid:
+        grid = Gtk.Grid(
+            column_spacing=dp(22),
+            row_spacing=dp(4),
+            margin_start=dp(22),
+            margin_end=dp(14),
+            margin_top=dp(4),
+            margin_bottom=dp(10),
+        )
+        for item in items:
+            key, _, text = item.partition("=")
+            self._add(grid, pages.settings.get(key) or Setting(key, "text"), text or key, shown)
+        return grid
 
     def _add(self, grid: Gtk.Grid, setting: Setting, text: str, shown: dict[str, str]) -> None:
         say, key, at = self.kiosk.say, setting.key, len(grid.get_children())
         if key == "SHARE_TEST":
             self._share_test(grid, at)
             return
-        value = "" if key in PASSWORDS else shown.get(key, self.kiosk.settings.get(key))
-        if key.endswith("_STATE"):
-            entry = Gtk.Entry(text=value, editable=False, can_focus=False, hexpand=True)
-            entry.get_style_context().add_class("readonly")
-            widget: Gtk.Widget = entry
-        else:
-            made = field(self.kiosk, setting, value)
-            self.first[key] = made[1]()
-            self.fields[key] = field(self.kiosk, setting, self.before[key]) if key in self.before else made
-            widget = self.fields[key][0]
-            if key == "BROKER" and isinstance(widget, Gtk.ComboBoxText):
-                self.kiosk.beside(self._found(widget))
+        widget = self._widget(setting, "" if key in PASSWORDS else shown.get(key, self.kiosk.settings.get(key)))
         name = say.show(f"F_{text}") or say.show(f"SEC_{text}") or say.show(f"Label_{key}")
         title = label(name, "field", chars=28, left=True)
         title.set_size_request(dp(230), -1)
@@ -116,6 +108,21 @@ class Form:
         kind = shown["SETUP"].upper()
         if hint := say.show(f"H_{text}_{kind}") or say.show(f"H_{text}") or say.show(f"Help_{key}"):
             grid.attach(label(hint, "hint", chars=72, left=True), 1, at + 1, 1, 1)
+
+    def _widget(self, setting: Setting, value: str) -> Gtk.Widget:
+        """A state to read, or the field to fill in, with what was typed before the page was drawn again."""
+        key = setting.key
+        if key.endswith("_STATE"):
+            entry = Gtk.Entry(text=value, editable=False, can_focus=False, hexpand=True)
+            entry.get_style_context().add_class("readonly")
+            return entry
+        made = field(self.kiosk, setting, value)
+        self.first[key] = made[1]()
+        self.fields[key] = field(self.kiosk, setting, self.before[key]) if key in self.before else made
+        widget = self.fields[key][0]
+        if key == "BROKER" and isinstance(widget, Gtk.ComboBoxText):
+            self.kiosk.beside(self._found(widget))
+        return widget
 
     async def _found(self, combo: Gtk.ComboBoxText) -> None:
         """The computers with Remote Desktop on this network, offered once they are found."""
@@ -186,60 +193,72 @@ async def open(kiosk: "Kiosk") -> None:
         edits = await _page(kiosk, typed, edits)
 
 
+async def _laid_out(kiosk: "Kiosk", page: Page, form: Form) -> Gtk.Label:
+    """The sections beside their fields, the status on top, the buttons below; the label where a refusal is said."""
+    say = kiosk.say
+    bar = [Button("terminal", say.show("TERMINAL"))]
+    if hardware.network().wifi:
+        bar.append(Button("wifi", say.show("WIFI_PAGE")))
+    if any(BLUETOOTH.glob("hci*")):
+        bar.append(Button("bluetooth", say.show("BT_PAGE")))
+    sidebar = Gtk.StackSidebar(stack=form.stack)
+    sidebar.set_size_request(dp(210), -1)
+    body = row(sidebar, form.stack, vexpand=True)
+    said = label("", "text", chars=100, left=True)
+    buttons = row(actions(page, bar), gap=10)
+    closing = [Button("close", say.show("CLOSE")), Button("save", say.show("SAVE"), main=True)]
+    buttons.pack_end(actions(page, closing), False, False, 0)
+    page.card.set_spacing(dp(14))
+    status = await diagnostics.status(kiosk)
+    for widget in (
+        label(say.show("SETTINGS"), "heading", left=True),
+        label(status, "small", chars=140, left=True),
+        body,
+        said,
+        buttons,
+    ):
+        page.card.add(widget)
+    page.escape("close")
+    page.body.show_all()
+    return said
+
+
+async def _other_page(kiosk: "Kiosk", what: str, typed: str) -> None:
+    match what:
+        case "wifi":
+            await wifi.page(kiosk, typed)
+        case "bluetooth":
+            await bluetooth.page(kiosk, typed)
+        case "terminal":
+            event("settings: the terminal is opened")
+            await (await asyncio.create_subprocess_exec(*TERMINAL)).wait()
+            event("settings: the terminal is closed")
+
+
+async def _stored(kiosk: "Kiosk", page: Page, changes: dict[str, str], typed: str) -> client.Answer:
+    page.card.set_sensitive(False)
+    pin_too = {"SETTINGS_PIN": typed} if typed else {}
+    answer = await kiosk.save(**changes, **pin_too) if changes else client.Answer()  # otrd takes no empty save
+    page.card.set_sensitive(True)
+    return answer
+
+
 async def _page(kiosk: "Kiosk", typed: str, edits: dict[str, str]) -> dict[str, str] | None:
     """The edits not saved, for the page to be drawn again with them; None = done."""
     say = kiosk.say
     with Page(kiosk.display, 1060, 720) as page:
-        form = Form(kiosk, page, schema.load(), await _values(kiosk), edits, typed)
-        bar = [Button("terminal", say.show("TERMINAL"))]
-        if hardware.network().wifi:
-            bar.append(Button("wifi", say.show("WIFI_PAGE")))
-        if any(BLUETOOTH.glob("hci*")):
-            bar.append(Button("bluetooth", say.show("BT_PAGE")))
-        sidebar = Gtk.StackSidebar(stack=form.stack)
-        sidebar.set_size_request(dp(210), -1)
-        body = row(sidebar, form.stack, vexpand=True)
-        said = label("", "text", chars=100, left=True)
-        buttons = row(actions(page, bar), gap=10)
-        buttons.pack_end(
-            actions(page, [Button("close", say.show("CLOSE")), Button("save", say.show("SAVE"), main=True)]),
-            False,
-            False,
-            0,
-        )
-        page.card.set_spacing(dp(14))
-        status = await diagnostics.status(kiosk)
-        for widget in (
-            label(say.show("SETTINGS"), "heading", left=True),
-            label(status, "small", chars=140, left=True),
-            body,
-            said,
-            buttons,
-        ):
-            page.card.add(widget)
-        page.escape("close")
-        page.body.show_all()
+        form = Form(kiosk, schema.load(), await _values(kiosk), edits, typed)
+        said = await _laid_out(kiosk, page, form)
         while True:
-            match await page.wait():
+            match what := await page.wait():
                 case "close":
                     return None
-                case "wifi":
-                    await wifi.page(kiosk, typed)
+                case "wifi" | "bluetooth" | "terminal":
+                    await _other_page(kiosk, what, typed)
                     return form.edits()
-                case "bluetooth":
-                    await bluetooth.page(kiosk, typed)
-                    return form.edits()
-                case "terminal":
-                    event("settings: the terminal is opened")
-                    await (await asyncio.create_subprocess_exec(*TERMINAL)).wait()
-                    event("settings: the terminal is closed")
-                    return form.edits()
-            page.card.set_sensitive(False)
             broker, kind = kiosk.settings.get("BROKER"), central.setup_kind(kiosk.settings)
             changes = form.changes()
-            pin_too = {"SETTINGS_PIN": typed} if typed else {}
-            answer = await kiosk.save(**changes, **pin_too) if changes else client.Answer()  # otrd takes no empty save
-            page.card.set_sensitive(True)
+            answer = await _stored(kiosk, page, changes, typed)
             if not answer.code:
                 break
             event(f"settings rejected: {' '.join(answer.lines)}")

@@ -59,6 +59,20 @@ def frame(op, data):
     return head + data
 
 
+def hang_up(vnc, reader):
+    # shutdown first: close() alone does not wake the reader thread blocked in recv(), and x11vnc would keep
+    # counting this viewer
+    try:
+        vnc.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+    reader.join(2)
+    try:
+        vnc.close()
+    except OSError:
+        pass
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=WEB, **k)
@@ -138,7 +152,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         finally:
             viewers.release()
 
-    def websocket(self):
+    def upgrade(self):
         key = self.headers.get('Sec-WebSocket-Key', '')
         accept = base64.b64encode(hashlib.sha1(key.encode() + GUID).digest()).decode()
         self.send_response(101)
@@ -151,29 +165,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.flush()
         self.close_connection = True
         self.lock = threading.Lock()
+
+    def read_frame(self):
+        # (opcode, payload) of one frame from the browser; None: one refused
+        b0, b1 = self.read_exact(2)
+        op, n = b0 & 0x0F, b1 & 0x7F
+        if n == 126:
+            n = struct.unpack('>H', self.read_exact(2))[0]
+        elif n == 127:
+            n = struct.unpack('>Q', self.read_exact(8))[0]
+        if b0 & 0x70 or not b0 & 0x80:
+            log('refused a frame with reserved bits or fragmented')
+            return None
+        if n > MAXFRAME:
+            log('refused a frame of %d bytes' % n)
+            return None
+        mask = self.read_exact(4) if b1 & 0x80 else b'\0\0\0\0'
+        return op, unmask(self.read_exact(n), mask)
+
+    def browser_to_vnc(self, vnc):
         try:
-            vnc = socket.create_connection(('127.0.0.1', VPORT))
-        except OSError as e:
-            log('cannot reach x11vnc on port %d: %s' % (VPORT, e))
-            return
-        reader = threading.Thread(target=self.vnc_to_browser, args=(vnc,), daemon=True)
-        reader.start()
-        try:
-            while True:
-                b0, b1 = self.read_exact(2)
-                op, n = b0 & 0x0F, b1 & 0x7F
-                if n == 126:
-                    n = struct.unpack('>H', self.read_exact(2))[0]
-                elif n == 127:
-                    n = struct.unpack('>Q', self.read_exact(8))[0]
-                if b0 & 0x70 or not b0 & 0x80:
-                    log('refused a frame with reserved bits or fragmented')
-                    break
-                if n > MAXFRAME:
-                    log('refused a frame of %d bytes' % n)
-                    break
-                mask = self.read_exact(4) if b1 & 0x80 else b'\0\0\0\0'
-                data = unmask(self.read_exact(n), mask)
+            while got := self.read_frame():
+                op, data = got
                 if op == 8:      # close
                     break
                 if op == 9:      # ping
@@ -182,18 +195,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     vnc.sendall(data)
         except (EOFError, OSError, ValueError):
             pass
+
+    def websocket(self):
+        self.upgrade()
+        try:
+            vnc = socket.create_connection(('127.0.0.1', VPORT))
+        except OSError as e:
+            log('cannot reach x11vnc on port %d: %s' % (VPORT, e))
+            return
+        reader = threading.Thread(target=self.vnc_to_browser, args=(vnc,), daemon=True)
+        reader.start()
+        try:
+            self.browser_to_vnc(vnc)
         finally:
-            # shutdown first: close() alone does not wake the reader thread blocked in recv(), and x11vnc would keep
-            # counting this viewer
-            try:
-                vnc.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-            reader.join(2)
-            try:
-                vnc.close()
-            except OSError:
-                pass
+            hang_up(vnc, reader)
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):

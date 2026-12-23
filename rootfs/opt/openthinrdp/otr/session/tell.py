@@ -3,11 +3,13 @@ last attempt failed, the help for one PC)."""
 
 import socket
 import time
+from dataclasses import dataclass
 
 from .. import client, conf, connect, paths, texts
 from ..events import event
 from ..freerdp import Desk, Who
 from ..settings import central
+from ..texts import Texts
 from . import after
 from .after import Attempt, Hand, Next, Outcome
 from .person import Button, Person, ok
@@ -87,31 +89,43 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
     return ""
 
 
-async def failed(
-    person: Person, desk: Desk, who: Who, problem: str, found: str, code: int | None, before: str = ""
-) -> None:
-    """After the last attempt: what happened and what to do. FOUND = what the connection check found; BEFORE = a key for
-    the heading."""
-    settings, t = conf.Layers(), desk.texts
+@dataclass(frozen=True)
+class Cause:
+    """Why there is no desktop after the last attempt."""
+
+    problem: str  # net, noaddr, dns, broker, vm, udp, other
+    found: str = ""  # what the connection check found
+    code: int | None = None  # the exit code of FreeRDP
+    before: str = ""  # a key for what the heading says first
+
+
+def _explained(t: Texts, settings: conf.Layers, who: Who, cause: Cause) -> tuple[str, str]:
+    """(heading, text) of the screen of a failure."""
     computer = _computer(settings, who)
     support = settings.get("SUPPORT_TEXT") or t.show(
         "CALL_SUPPORT" if central.setup_kind(settings) == "domain" else "HX_SITE"
     )
-    problem = "dns" if found == "name" else problem
+    problem = "dns" if cause.found == "name" else cause.problem
     heading, key = FAILED.get(problem, FAILED["other"])
-    if found in FOUND:
-        text = f"{t.show(FOUND[found], computer, str(connect.address(computer)[1]))}\n{support}"
+    if cause.found in FOUND:
+        text = f"{t.show(FOUND[cause.found], computer, str(connect.address(computer)[1]))}\n{support}"
     else:
         brokers = who.host or f"{computer} {settings.get('BROKER_FALLBACK')}".strip()
-        value = {"dns": computer, "broker": brokers, "vm": who.user}.get(problem, "" if code is None else str(code))
+        code = "" if cause.code is None else str(cause.code)
+        value = {"dns": computer, "broker": brokers, "vm": who.user}.get(problem, code)
         text = t.show(key, value) + ("" if problem == "net" else f"\n{support}")
     title = t.show(heading)
+    return f"{t.show(cause.before)} - {title}" if cause.before else title, text
+
+
+async def failed(person: Person, desk: Desk, who: Who, cause: Cause) -> None:
+    """After the last attempt: what happened and what to do."""
+    settings, t = conf.Layers(), desk.texts
+    heading, text = _explained(t, settings, who, cause)
     footer = t.show(
         "HOST_FOOTER", socket.gethostname(), await connect.own_ip(), f"{time.strftime('%d/%m')} {texts.hour(settings)}"
     )
-    await person.ask(
-        "error", f"{t.show(before)} - {title}" if before else title, text, ok(desk.texts), seconds=60, small=footer
-    )
+    await person.ask("error", heading, text, ok(desk.texts), seconds=60, small=footer)
 
 
 async def help_screen(person: Person, desk: Desk, who: Who, found: str, code: int | None = None) -> str:
