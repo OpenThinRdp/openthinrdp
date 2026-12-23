@@ -7,7 +7,7 @@
 . /opt/openthinrdp/lib/common.sh
 fp=$(pgrep -x xfreerdp3 | head -1)
 if [ -n "$fp" ]; then
-  OTR_NO_DIAG=1 hang_report "$fp"
+  hang_report "$fp"
   ev "power off with a session still open (FreeRDP $fp): its threads in session-hang.log, its log in last-session.log"
 fi
 {

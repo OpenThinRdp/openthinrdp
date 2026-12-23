@@ -1,9 +1,9 @@
 #!/bin/bash
-# Test of the management folder from the settings of the device, run as root by the settings screen (sudo).
+# Test of the management folder from the settings of the device, run as root by otrd for the settings screen.
 # Standard input, one KEY=value per line: MGMT_SHARE, MGMT_USER, MGMT_PASSWORD, DOMAIN as the form holds them, before
 # Save, and SETTINGS_PIN, the PIN of the settings as typed. An empty password is the saved one (smb.cred, when the user
 # and the folder are the saved ones, or the user empty); an empty user is the saved account. For the kiosk account only
-# with the PIN (when one is set), as save-config.sh: sudo lets it run this without the settings screen, and the saved
+# with the PIN (when one is set), as save-config.sh: it can ask otrd for this without the settings screen, and the saved
 # password would go, as NTLM, to whatever server it named. The folder is mounted read-only in a folder of its own, read
 # and unmounted at once: nothing is written, nothing stays. One line on the output, in the language of the device: OK, or
 # the reason. Exit 0 only when it was read.

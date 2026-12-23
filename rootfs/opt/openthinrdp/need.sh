@@ -1,7 +1,7 @@
 #!/bin/bash
 # Parts installed only where they are used: the image stays small, a device gets them from Debian the first
 # time a feature needs them (Internet needed then). On a live stick with its settings partition they stay on the
-# stick; without one they come back at every start. Runs as root (sudo from the kiosk for chromium and bluetooth):
+# stick; without one they come back at every start. Runs as root (otrd for the kiosk):
 #   need.sh <part>          installs what is missing; 0 = all there, 1 = could not install (no Internet...)
 #   need.sh <part> check    0 when it is all there, nothing installed
 # As every install of the device (lib/apt.sh): measured first, refused when the disk would be too full.

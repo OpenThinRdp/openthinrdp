@@ -219,7 +219,7 @@ ok "diagnostics: a token in a web address of the events is removed too, the rest
 $OTR/diag-bundle.sh watchdog >/dev/null; $OTR/diag-bundle.sh watchdog >/dev/null
 ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(ls $OTR_LIB/diag/*-watchdog.tar.gz | wc -l) -eq 1 ] && grep -q "diagnostics collected (watchdog)" $OTR_EVENTS'
 # (the request and the sending: update-cut-tests.sh runs report_send)
-# the two automatic ones, run: keep-session-log.sh with a session open (a pgrep stand-in), and the watchdog of hang_report
+# keep-session-log.sh with a session open (a pgrep stand-in)
 DG=/tmp/dg; mkdir -p $DG/bin; printf '#!/bin/bash\necho 999999\n' > $DG/bin/pgrep; chmod +x $DG/bin/pgrep
 printf '#!/bin/bash\necho "$*" >> /tmp/dg/asked\n' > $OTR/diag-bundle.sh
 ok "diagnostics: a power off in a session makes the bundle (keep-session-log.sh), and only the one" 'PATH=$DG/bin:$PATH bash $OTR/keep-session-log.sh >/dev/null 2>&1 && [ "$(cat $DG/asked)" = power-off ]'

@@ -116,7 +116,7 @@ async def _silent(freerdp: Client, who: Who) -> Hand:
     while (rest := SILENT - freerdp.progress.silent(loop.time())) > 0:
         await asyncio.sleep(rest)
     assert freerdp.process
-    await asyncio.to_thread(shell.call, "common", 'OTR_NO_DIAG=1 hang_report "$1"', str(freerdp.process.pid))
+    await asyncio.to_thread(shell.call, "common", 'hang_report "$1"', str(freerdp.process.pid))
     event(f"watchdog: FreeRDP of {who.user} said nothing for {SILENT} s, killed (session-hang.log)")
     # the whole diagnostics a few seconds later, FreeRDP gone and its log complete
     loop.call_later(5, lambda: asyncio.ensure_future(client.request("diagnostics.collect", why="watchdog")))

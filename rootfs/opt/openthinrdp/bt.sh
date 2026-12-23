@@ -11,7 +11,7 @@
 # A failure with a reason prints one line in the language of the device; the page shows it.
 . /opt/openthinrdp/lib/common.sh
 otr_lang
-# OTR_BT_SYS and OTR_LOCK_WAIT: only for the tests (sudo does not pass the environment of the kiosk)
+# OTR_BT_SYS and OTR_LOCK_WAIT: only for the tests (otrd does not pass the environment of the kiosk)
 ls "${OTR_BT_SYS:-/sys/class/bluetooth}"/hci* >/dev/null 2>&1 || { echo "$L_BT_NOADAPTER"; exit 3; }
 # one run at a time: two pages (or a scan and a pairing) would make two bluetoothctl sessions collide
 exec 9>/run/openthinrdp-bt.lock; flock -w "${OTR_LOCK_WAIT:-60}" 9 || { echo "$L_BT_BUSY"; exit 6; }

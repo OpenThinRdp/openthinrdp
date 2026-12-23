@@ -35,8 +35,8 @@ ok "browser outside app mode: file://, view-source and the internal pages blocke
   grep -qF "\"URLAllowlist\": [\"chrome://print\"" $C && grep -qF "\"AllowFileSelectionDialogs\": false" $C && grep -qF "\"Block\": [\"file:///*\"]" $F && grep -qF "\"BlockAboutConfig\": true" $F &&
   grep -qF "\"BlockAboutProfiles\": true" $F && [ $BPRC = 0 ]'
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
-# --- the kiosk account. Its scripts run as root through sudo, which sets SUDO_UID (the kiosk cannot): asK calls
-# them as sudo does for the kiosk; root's own callers have no SUDO_UID
+# --- the kiosk account. Its scripts run as root through otrd, which sets SUDO_UID (the kiosk cannot): asK calls
+# them as otrd does; root's own callers have no SUDO_UID
 KU=$(id -u kiosk); KG=$(id -g kiosk)
 asK(){ SUDO_UID=$KU SUDO_GID=$KG SUDO_USER=kiosk "$@"; }
 KFD=$(mktemp -d); chmod 755 $KFD   # the files of kf are all in this folder, removed with it at the end of this file

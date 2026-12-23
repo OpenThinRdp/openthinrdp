@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 from .. import conf, events, files
-from . import SYS, carrier, eap, renew, run, store_secret, wired, wifi
+from . import SYS, Refused, carrier, eap, receive, renew, run, store_secret, wired, wifi
 from .render import Get, wpa
 
 PUB = Path("/run/openthinrdp-dot1x")
@@ -256,10 +256,6 @@ def wait(nic: str, seconds: int = 40) -> None:
         time.sleep(0.5)
 
 
-class Refused(Exception):
-    """What is wrong with what the manager sent."""
-
-
 def _changed() -> None:
     """A new password or certificate: the Wi-Fi configuration and the supplicants with it."""
     for hold in PRIVATE.glob("*.hold"):
@@ -270,14 +266,9 @@ def _changed() -> None:
     apply_all(settings)
 
 
-def _sent(limit: int) -> str:
-    """The manager's input: a .NET program may start it with a UTF-8 mark, Windows ends the lines with CR."""
-    return sys.stdin.buffer.read(limit).decode(errors="replace").removeprefix("\ufeff").replace("\r", "")
-
-
-def password() -> str:
+def password(sent: str) -> str:
     _rooms()
-    line = _sent(4096).split("\n")[0]
+    line = sent.split("\n")[0]
     if not 1 <= len(line) <= 256:
         raise Refused("one line of 1 to 256 characters is needed")
     store_secret("eap-password", line + "\n")
@@ -341,12 +332,12 @@ def _checked(room: Path, sent: str) -> tuple[str, str, str, str]:
     return certificates, plain, subject, until
 
 
-def client() -> str:
+def client(sent: str) -> str:
     """Stdin: PASSWORD=<of the key or of the PKCS#12> (optional), then PKCS12=<the .pfx file in base64, one line>, or PEM
     blocks: the certificate of the device first (then its chain) and the private key."""
     _rooms()
     with tempfile.TemporaryDirectory(dir=PRIVATE) as room:        # the decrypted key: in memory, gone at every way out
-        certificates, key, subject, until = _checked(Path(room), _sent(262144))
+        certificates, key, subject, until = _checked(Path(room), sent)
     eap.DIR.mkdir(parents=True, exist_ok=True)
     files.write(eap.CERT, certificates)
     store_secret("eap-client.key", key)
@@ -369,12 +360,10 @@ def main(arguments: list[str]) -> int:
             apply_all(conf.Layers())
         case ["status"]:
             print(status(conf.Layers().get))
-        case ["password" | "client" as what]:
-            try:
-                print(f"OK={password() if what == 'password' else client()}")
-            except Refused as why:
-                print(f"ERROR={why}")
-                return 1
+        case ["password"]:
+            return receive(password, 4096)
+        case ["client"]:
+            return receive(client, 262144)
         case _:
             print("usage: dot1x.sh run IF | apply | status | password | client | wait IF | stop IF")
             return 2

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Signing in with a PIN or a badge (SIGNIN=pin, badge, badge-pin): what the person types or shows, the "secret", opens a
 # credential kept in the TPM 2.0 of this device for the Windows user it is meant for. The manager enrols every person on
-# every device where they may sign in (over SSH, as root); the kiosk only asks (sudo, "find").
+# every device where they may sign in (over SSH, as root); the kiosk only asks otrd ("find").
 #
 # Two kinds of credential, chosen by the manager:
 #   cert      a smart card sign-in: a private key made by the TPM, which never leaves it (its parent is the
@@ -219,7 +219,7 @@ case "${1-}" in
     ev "sign-in with a PIN or a badge: the counter of the TPM back to zero" ;;
 
   find)
-    [ "$(id -u)" = 0 ] && [ $# -le 2 ] || exit 2   # at most the name typed: the sudo rule lets any argument follow "find"
+    [ "$(id -u)" = 0 ] && [ $# -le 2 ] || exit 2   # at most the name typed
     tpm_ok && [ -s "$SD/fp.priv" ] && [ -n "$(people)" ] || exit 7
     want=${2-}; [ -z "$want" ] || valid_user "$want" || exit 2
     # station: only the user of the station (DEFAULT_USER), whatever the kiosk asks; personal: the user typed, or with

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The PIN of the settings, checked for the kiosk account. Runs as root (sudo from the kiosk, see sudoers): the hash of the
+# The PIN of the settings, checked for the kiosk account. Runs as root (otrd for the kiosk): the hash of the
 # PIN is readable by root only (lib/common.sh), so the kiosk cannot reverse a short PIN at its leisure from a file it reads.
 #   settings-pin.sh check   the PIN typed on stdin (one line, never an argument): prints ok (right, or no PIN set), wrong or
 #                           locked. The lockout is the one of the scripts that check the PIN again (otr_pin_check): five wrong

@@ -10,7 +10,7 @@ from unittest import mock
 
 from otr import client, conf, files
 from otr import device
-from otr.kiosk import badge, firststart, notice, power
+from otr.kiosk import badge, browser, firststart, notice, power
 from otr.texts import Texts
 
 
@@ -42,6 +42,26 @@ class Badges(unittest.TestCase):
                     (Path(folder) / file).write_text(f"{text}\n")
                 with self.subTest(name=name, ids=ids):
                     self.assertIs(badge.is_reader(Path(folder), set(ids.split())), reader)
+
+
+class Browser(unittest.TestCase):
+    def test_the_scale_and_the_page(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            profile = Path(folder)
+            for scale, option, pixels in ((1.5, ["--force-device-scale-factor=1.5"], '"1.5"'), (1.0, [], '"-1.0"')):
+                with self.subTest(scale):
+                    self.assertEqual([o for o in browser._chromium(profile, scale, "app") if "scale" in o], option)
+                    self.assertNotIn("--kiosk", browser._firefox(profile, scale, kiosk=False))
+                    self.assertIn(pixels, (profile / "user.js").read_text())
+            self.assertIn("--kiosk", browser._chromium(profile, 1.0, "kiosk"))
+
+    def test_after_a_power_off_it_does_not_ask_to_restore_the_pages(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            kept = Path(folder) / "Default/Preferences"
+            kept.parent.mkdir()
+            kept.write_text('{"exit_type":"Crashed","exited_cleanly":false,"other":1}')
+            browser._chromium(Path(folder), 1.0, "kiosk")
+            self.assertEqual(kept.read_text(), '{"exit_type":"Normal","exited_cleanly":true,"other":1}')
 
 
 class Kiosk(unittest.IsolatedAsyncioTestCase):

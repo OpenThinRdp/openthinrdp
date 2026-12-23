@@ -1,4 +1,4 @@
-"""What the kiosk account may save. Its screens ask for the PIN too, but sudo lets the kiosk run the save without them."""
+"""What the kiosk account may save. Its screens ask for the PIN too, but the kiosk can ask otrd for the save without them."""
 import re
 
 from .. import conf, events

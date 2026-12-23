@@ -1,4 +1,4 @@
-"""Wi-Fi: the configuration of wpa_supplicant, and the page of the kiosk (wifi.sh, root through sudo).
+"""Wi-Fi: the configuration of wpa_supplicant, and the page of the kiosk (wifi.sh, as root through otrd).
     wifi scan       "signal_dBm<TAB>security<TAB>ssid" per line, strongest first, one line per name (psk, eap, open, wep).
                     Exit 2 = no Wi-Fi adapter, 3 = the adapter did not answer the search.
     wifi connect    name, password and PIN of the settings (empty without one) on stdin. Tried FIRST with a wpa_supplicant
@@ -288,7 +288,7 @@ def join(nic: str, ssid: str, psk: str, typed_pin: str, device: Device) -> str:
 
 @contextlib.contextmanager
 def _one_at_a_time(typed_pin: str, device: Device) -> Iterator[None]:
-    """sudo lets the kiosk run this without its screen: the PIN checked here too. One change of the Wi-Fi at a time."""
+    """the kiosk can ask otrd for this without its screen: the PIN checked here too. One change of the Wi-Fi at a time."""
     if device.from_kiosk and pin.check(typed_pin):
         raise Ended("pin")
     with open(LOCK, "w", encoding="ascii") as lock:
