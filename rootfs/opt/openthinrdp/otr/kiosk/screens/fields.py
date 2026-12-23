@@ -98,13 +98,16 @@ MADE: dict[str, Callable[["Kiosk"], Choices]] = {
 }
 
 
+def _said(setting: Setting) -> str:
+    """ "value:text key" of the values a setting shows with words of their own; empty = none."""
+    onoff = "off" in setting.args and any(a.startswith("on=") for a in setting.args)
+    return TEXTS.get(setting.key) or (ONOFF if onoff else "")
+
+
 def _listed(setting: Setting) -> Choices:
     """The values of the schema and the key of the text of each; none = the setting has no list."""
-    onoff = "off" in setting.args and any(a.startswith("on=") for a in setting.args)
-    said = TEXTS.get(setting.key) or (ONOFF if onoff else "")
-    if not said:
+    if not (texts_of := dict(pair.split(":") for pair in _said(setting).split())):
         return {}
-    texts_of = dict(pair.split(":") for pair in said.split())
     hidden = ("-", *MANAGER_ONLY.get(setting.key, ()))
     values = [name for a in setting.args if (name := a.partition("=")[0]) not in hidden]
     ordered = [v for v in texts_of if v in values] + [v for v in values if v not in texts_of]
