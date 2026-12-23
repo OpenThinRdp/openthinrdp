@@ -138,7 +138,7 @@ class _Tries:
         if run.hand is Hand.NO_UDP:
             self.heading = retrying
             event(f"UDP only: the session of {user} runs without UDP, closed")
-        elif run.stage >= Stage.WINDOW and not (run.end.code == after.BY_THE_SERVER and run.seconds < after.EARLY):
+        elif run.stage >= Stage.WINDOW and not after.closed_early(run):
             self._say_closed(judged, run)
         else:
             self.heading = retrying

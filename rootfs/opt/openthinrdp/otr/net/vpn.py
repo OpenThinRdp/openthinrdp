@@ -1,11 +1,14 @@
 """The VPN of the device (VPN=wireguard|openvpn|tailscale|off), for devices outside the office: the broker, the folder
 and the DNS of the office through the tunnel. vpn.sh, root.
-    vpn apply         the tunnel as the settings say (apply.sh) vpn check         every 5 minutes (report.sh): the
-    WireGuard server looked up again when the tunnel is silent vpn status | pubkey vpn profile       the OpenVPN profile
-    on stdin (the manager, over SSH: it holds secrets and never goes through the folder) vpn auth          its user and
-    password, two lines on stdin (the manager, over SSH) vpn psk           the WireGuard pre-shared key on stdin, empty
-    = none (the manager, over SSH) vpn openvpn-run | openvpn-up | openvpn-down       openthinrdp-vpn.service and the
-    scripts openvpn calls
+    vpn apply         the tunnel as the settings say (apply.sh)
+    vpn check         every 5 minutes (report.sh): the WireGuard server looked up again when the tunnel is silent
+    vpn status | pubkey
+    vpn profile       the OpenVPN profile on stdin (the manager, over SSH: it holds secrets and never goes through the
+                      folder)
+    vpn auth          its user and password, two lines on stdin (the manager, over SSH)
+    vpn psk           the WireGuard pre-shared key on stdin, empty = none (the manager, over SSH)
+    vpn openvpn-run | openvpn-up | openvpn-down
+                      openthinrdp-vpn.service and the scripts openvpn calls
 WireGuard is a .netdev and a .network of networkd: the private key is made on the device and never leaves it (a secret),
 its public key goes to the report. OpenVPN and Tailscale are their own services; the DNS of the tunnel is resolved's
 (resolvectl)."""

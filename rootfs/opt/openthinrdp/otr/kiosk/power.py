@@ -5,9 +5,8 @@ import asyncio
 import os
 import time
 
-from .. import client, files, paths
+from .. import client, device, files, paths
 from ..events import event
-from .. import device
 from .state import Kiosk
 
 UPDATE_MOST = 900  # seconds: an update that takes longer is stuck

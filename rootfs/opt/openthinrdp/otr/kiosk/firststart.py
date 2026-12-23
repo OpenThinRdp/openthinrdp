@@ -60,6 +60,12 @@ async def _region(kiosk: Kiosk) -> None:
     )
 
 
+async def _unbound_card() -> str:
+    """The first Wi-Fi card no driver took, as lspci names it; "" = none."""
+    found = await asyncio.to_thread(shell.call, "netif", "wifi_unbound")
+    return found.stdout.decode(errors="replace").partition("\n")[0]
+
+
 async def _network(kiosk: Kiosk) -> None:
     """A device without a network gets the Wi-Fi page; one whose stick names a management folder waits for its
     settings."""
@@ -68,11 +74,7 @@ async def _network(kiosk: Kiosk) -> None:
         if any(Path("/sys/class/net").glob("wl*")):
             event("first start without a network: Wi-Fi page")
             await wifi.open(kiosk)
-        elif (
-            card := (await asyncio.to_thread(shell.call, "netif", "wifi_unbound"))
-            .stdout.decode(errors="replace")
-            .partition("\n")[0]
-        ):
+        elif card := await _unbound_card():
             event(f"first start without a network: Wi-Fi card without a driver ({card})")
             blocked = f"\n\n{say.show('WP_NODRIVER_SB')}" if NEEDS_NO_SECURE_BOOT.exists() else ""
             await kiosk.screens.ask("warn", say.show("WP_NODRIVER_T"), say.show("WP_NODRIVER", card + blocked), ok(say))

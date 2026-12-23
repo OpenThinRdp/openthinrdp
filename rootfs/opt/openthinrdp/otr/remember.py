@@ -10,6 +10,7 @@ import re
 import sys
 
 from . import conf, events, files, paths
+from .settings import values
 from .vault import Secret
 
 LOGIN = Secret("rdp-login")
@@ -47,9 +48,7 @@ def get() -> int:
 
 def learn(host: str, mac: str) -> int:
     mac = mac.lower()
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]{0,252}", host) or not re.fullmatch(
-        r"([0-9a-f]{2}:){5}[0-9a-f]{2}", mac
-    ):
+    if not re.fullmatch(values.HOST, host) or not re.fullmatch(values.MAC, mac):
         return 1
     folder = paths.STATE / "wake"
     known = folder / host

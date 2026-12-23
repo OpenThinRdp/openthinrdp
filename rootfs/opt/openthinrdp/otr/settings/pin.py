@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 from .. import conf, device, events, files, paths
@@ -29,14 +30,17 @@ def _in(text: str | None) -> str | None:
     return None if text is None else "".join(text.split())
 
 
+def _hashes(*places: Path) -> Iterator[str]:
+    """What the files of PLACES hold, in their order: the one that counts first."""
+    return (text for file in places if (text := _in(files.read(file))) is not None)
+
+
 def saved(settings: conf.Layers) -> str:
-    own = _in(files.read(OWN))
-    return own if own is not None else base(settings)
+    return next(_hashes(OWN), base(settings))
 
 
 def base(settings: conf.Layers) -> str:
-    site = _in(files.read(SITE))
-    return site if site is not None else settings.base(KEY)
+    return next(_hashes(SITE), settings.base(KEY))
 
 
 def is_set(settings: conf.Layers) -> bool:
@@ -96,8 +100,7 @@ def check(typed: str, asked_by: str = "save-config.sh") -> int:
 
 def _check(typed: str, asked_by: str) -> int:
     migrate()
-    in_files = (_in(files.read(file)) for file in (OWN, SITE))
-    stored = next((text for text in in_files if text is not None), conf.Layers().get(KEY))
+    stored = next(_hashes(OWN, SITE), conf.Layers().get(KEY))
     if not stored:
         return 0
     try:

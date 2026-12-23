@@ -31,7 +31,7 @@ def _last_report() -> str:
 
 async def status(kiosk: "Kiosk") -> str:
     """The line under the heading of the settings."""
-    say, link, found = kiosk.say, network.link(), hardware.network()
+    say, link, found = kiosk.say, await asyncio.to_thread(network.link), hardware.network()
     wifi = say.show("WIFI_DISCONNECTED" if found.wifi else "WIFI_NONE")
     if link.kind == "wifi":
         wifi = say.show("WIFI_CONNECTED", link.name)
@@ -61,7 +61,8 @@ async def _host(kiosk: "Kiosk", title: str, server: str, port: int = 0, more: st
 async def _network(kiosk: "Kiosk") -> list[str]:
     nic, gateway = hardware.network().main, hardware.route()[0]
     state = hardware.network().attribute(nic, "operstate") if nic else ""
-    lines = [f"Network card    {nic or 'none'}  {state}  MAC {mac(nic)}", f"IP address      {network.link().address}"]
+    link = await asyncio.to_thread(network.link)
+    lines = [f"Network card    {nic or 'none'}  {state}  MAC {mac(nic)}", f"IP address      {link.address}"]
     if kiosk.settings.get("DOT1X") != "off":
         lines.append(f"802.1X          {(await shell.answer(str(paths.HOME / 'dot1x.sh'), 'status')).strip()}")
     pinged = gateway and "bytes from" in await shell.answer("ping", "-c1", "-W1", gateway)

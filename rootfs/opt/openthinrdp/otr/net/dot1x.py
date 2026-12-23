@@ -46,7 +46,8 @@ def status(get: Get) -> str:
         return "off"
     states = "; ".join(f"{f.name}: {state(f.name)}" for f in sorted(PUB.glob("*")) if not f.name.startswith("."))
     states = states or f"{get('DOT1X')}, not started (no wired adapter configured yet)"
-    return f"{states} - {eap.warning(get)}" if eap.warning(get) else states
+    warning = eap.warning(get)
+    return f"{states} - {warning}" if warning else states
 
 
 def wait(nic: str, seconds: int = 40) -> None:

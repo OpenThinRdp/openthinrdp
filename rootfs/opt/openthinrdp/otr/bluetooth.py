@@ -17,13 +17,13 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from . import conf, events, files, paths, shell, texts
-from .settings import pin
+from .settings import pin, values
 from .settings.device import started_by_kiosk
 
 ADAPTERS = Path("/sys/class/bluetooth")
 LOCK = paths.RUN / "openthinrdp-bt.lock"  # one run at a time: two bluetoothctl sessions collide
 LOCK_WAIT = 60
-MAC = re.compile(r"([0-9A-F]{2}:){5}[0-9A-F]{2}")
+MAC = re.compile(values.MAC)
 
 
 class Ends(Exception):
