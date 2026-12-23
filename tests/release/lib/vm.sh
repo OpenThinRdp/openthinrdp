@@ -88,7 +88,7 @@ vm_shot(){ local f=$S/${1:-screen}; qmp screendump "{\"filename\":\"$f.ppm\"}" >
 # words and as one block: the first loses the menus of the installer, the second the texts of a picture
 vm_text(){ vm_shot ocr && convert "$S/ocr.png" -colorspace gray -resize 200% "$S/ocr2.png" &&
   for m in 11 6; do tesseract "$S/ocr2.png" - --psm $m 2>/dev/null; done; }
-screen_has(){ vm_text | grep -qiE -- "$1"; }
+screen_has(){ grep -qiE -- "$1" <<< "$(vm_text)"; }     # not a pipe: grep -q would end the reading, a failure with pipefail
 # screen_drawn: more than a flat colour and a cursor
 screen_drawn(){ vm_shot drawn && [ "$(convert "$S/drawn.png" -format %k info:)" -gt 16 ]; }
 
