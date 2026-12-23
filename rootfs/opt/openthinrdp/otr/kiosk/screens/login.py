@@ -86,8 +86,7 @@ class Card:
         card.add(label(self.say.show("LOGIN_HEADING"), "heading"))
         if len(offer.servers) > 1:
             card.add(self.server)
-        # fixed and empty: nothing to read or type there, the PIN alone says who it is
-        if bool(offer.user) if offer.user_fixed else not offer.way.badge:
+        if offer.user_fixed or not offer.way.badge:
             card.add(_field(self.say.show("USER"), self.user))
         if offer.way.badge:
             card.add(self.asked)

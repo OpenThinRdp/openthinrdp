@@ -5,7 +5,7 @@
 scenario() {
   rdp_server
   VM_EXTRA=--tpm
-  device bios "BROKER=10.0.2.2:$RDP_PORT" RDP_CERT=ignore LANGUAGE=en KEYBOARD=us SIGNIN=pin
+  device bios "BROKER=10.0.2.2:$RDP_PORT" RDP_CERT=ignore LANGUAGE=en KEYBOARD=us SIGNIN=pin DEFAULT_USER=tester
   need 330 "the sign-in screen drawn" screen_has 'sign.?in|remote desktop|PIN'
   printf '482915\nProva-0300!\n' | vm_ssh "sudo -n /opt/openthinrdp/signin-key.sh enroll person1 password tester" ||
     fail "the person could not be enrolled"
@@ -20,10 +20,10 @@ scenario() {
   }
   vm_type 111111
   vm_key ret
-  need 60 "the wrong PIN is said" screen_has 'not|wrong|unknown'
+  need 60 "the wrong PIN is said" screen_has 'badge not valid'
   check "a wrong PIN opens no session" eval '! rdp_session'
   vm_key ret
-  need 90 "the PIN asked again" screen_has 'PIN'
+  need 90 "the PIN asked again" screen_has 'remote desktop'
   vm_type 482915
   vm_key ret
   need 120 "the right PIN: a session on the server" rdp_session

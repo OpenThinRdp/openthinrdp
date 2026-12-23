@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from .. import client, connect, device, files, paths, x11
+from ..conf import Layers
 from ..events import event
 from ..freerdp import Who
 from ..session import run
@@ -42,10 +43,19 @@ class After(enum.Enum):
 
 
 def way(kiosk: Kiosk) -> Way:
-    """PIN or badge, once somebody is enrolled here and their keys can be used."""
-    asked = kiosk.settings.get("SIGNIN")
+    """PIN or badge, once somebody is enrolled here and their keys can be used. The desktop of a station needs its user
+    too: without it no PIN opens anything (signin-key.sh), and the Windows password is asked."""
+    settings = kiosk.settings
+    asked = settings.get("SIGNIN")
+    if asked not in ("pin", "badge", "badge-pin") or not (_personal(settings) or settings.get("DEFAULT_USER")):
+        return Way.PASSWORD
     enrolled = any(not user.parent.name.endswith(".new") for user in PEOPLE.glob("*/user"))
-    return Way(asked) if asked in ("pin", "badge", "badge-pin") and TPM.is_char_device() and enrolled else Way.PASSWORD
+    return Way(asked) if TPM.is_char_device() and enrolled else Way.PASSWORD
+
+
+def _personal(settings: Layers) -> bool:
+    """The desktop of who signs in, not of the station."""
+    return settings.get("SIGNIN_DESKTOP") == "personal"
 
 
 class SignInScreen:
@@ -108,7 +118,7 @@ class SignInScreen:
             if self.windows_password
             else "SPASSWORD_INSTEAD"
         )
-        fixed = chosen is not Way.PASSWORD and settings.get("SIGNIN_DESKTOP") != "personal"
+        fixed = chosen is not Way.PASSWORD and not _personal(settings)
         around = Around(
             kiosk.device,
             network.link,

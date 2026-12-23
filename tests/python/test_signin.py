@@ -172,26 +172,40 @@ class SignIn(unittest.TestCase):
         self.assertEqual(self.sessions, [])
 
     def test_the_pin_is_asked_by_name_with_the_field_active(self) -> None:
-        self.values |= {"SIGNIN": "pin", "SIGNIN_DESKTOP": "station"}
+        self.enrolled()
+        self.values |= {"SIGNIN": "pin", "SIGNIN_DESKTOP": "station", "DEFAULT_USER": "till"}
         self.answers["signin.find"] = client.Answer(lines=["password p1 till", "kept"])
-        self.results = [Result.SIGN_IN] * 2
-        fields: list[int] = []
+        self.results = [Result.SIGN_IN]
 
         async def person() -> None:
-            for user in ("till", ""):  # the first time nobody is named: no box that cannot be typed in
-                await self.see("PIN")
-                entries = [w for w in self.shown() if isinstance(w, Gtk.Entry)]
-                fields.append(len(entries))
-                entries[-1].set_text("482915")
-                self.values["DEFAULT_USER"] = user
-                turns = len(self.sessions)
-                await self.press("Sign in")
-                while len(self.sessions) == turns:
-                    await asyncio.sleep(0.02)
+            await self.see("PIN")
+            user, pin = (w for w in self.shown() if isinstance(w, Gtk.Entry))
+            self.assertEqual((user.get_text(), user.get_editable(), pin.get_text()), ("till", False, ""))
+            pin.set_text("482915")
+            await self.press("Sign in")
 
-        with mock.patch.object(signin, "way", lambda _: signin.Way.PIN):
-            self.go(person(), times=2)
-        self.assertEqual(fields, [1, 2])
+        self.go(person())
+        self.assertEqual([who.user for who in self.sessions], ["till"])
+
+    def test_a_station_without_its_user_asks_the_password_not_a_pin_that_opens_nothing(self) -> None:
+        self.enrolled()
+        self.values |= {"SIGNIN": "pin", "SIGNIN_DESKTOP": "station"}
+        self.results = [Result.SIGN_IN]
+        self.go(self.type("jane", "pw"))
+        self.assertEqual([(who.user, who.secret) for who in self.sessions], [("jane", "pw")])
+        self.assertNotIn("signin.find", self.asked)
+
+    def enrolled(self) -> None:
+        """Somebody is enrolled for a PIN, and there is a TPM (any character device is one here)."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        person = Path(folder.name, "p1")
+        person.mkdir()
+        (person / "user").write_text("till")
+        for name, new in (("PEOPLE", Path(folder.name)), ("TPM", Path("/dev/null"))):
+            patch = mock.patch.object(signin, name, new)
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def badge(self) -> None:
         self.values |= {"SIGNIN": "badge", "SIGNIN_DESKTOP": "personal"}
