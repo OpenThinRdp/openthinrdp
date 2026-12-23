@@ -57,13 +57,23 @@ github_disk(){
   disk_umount
 }
 
+# stand_in_key: the step through 0.4.4 puts the project's keys back, and requires its post-quantum signature from then
+# on: the throw-away key again (a real device keeps the project's, which signs both)
+stand_in_key(){
+  vm_ssh "sudo -n tee /opt/openthinrdp/keys/openthinrdp-release.asc >/dev/null &&
+    sudo -n rm -f /opt/openthinrdp/keys/openthinrdp-release-mldsa.pem /var/lib/openthinrdp/pq-required.github" < "$S/key.asc" 2>/dev/null || true
+}
+# update_failed: the event of an update that failed (the step before a newer release ends with one that is not)
+update_failed(){ gssh "sudo -n grep -E 'software update .*FAILED' /var/log/openthinrdp/events.log" | grep -v 'as the step before' | tail -1 | grep .; }
 version_is(){ [ "$(gssh cat /opt/openthinrdp/VERSION)" = "$1" ]; }
 update_done(){ version_is "$V" && ! gssh systemctl is-active -q openthinrdp-update; }
 # wait_update: until the device runs the version under test. A device before 0.5.0 asks on its screen before a major
 # update: answered yes. The check is asked again (the 3 hours between two questions do not count here)
 wait_update(){
-  local end=$((SECONDS + ${1:-1500}))
+  local end=$((SECONDS + ${1:-1500})) said
   until update_done; do
+    ! said=$(update_failed) || fail "the device says: $said"
+    [ -z "${STEP-}" ] || stand_in_key
     [ $SECONDS -lt $end ] || { gssh "sudo -n cat /var/lib/openthinrdp/update/status; sudo -n tail -30 /var/log/openthinrdp/update-*.log"; fail "not updated to $V within ${1:-1500} s"; }
     if vm_running && screen_has 'major update|aggiornamento importante'; then say "the question of the major update: yes"; vm_key ret; fi
     gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked; sudo -n systemctl start --no-block openthinrdp-report" || true
@@ -118,7 +128,7 @@ upgrade(){
   rdp_server
   mapfile -t set < <(kept_settings)
   publish "$LATEST"
-  [ "$(printf '%s\n' "$old" 0.4.3 | sort -V | head -1)" = 0.4.3 ] || release_step 0.4.4
+  [ "$(printf '%s\n' "$old" 0.4.3 | sort -V | head -1)" = 0.4.3 ] || { release_step 0.4.4; STEP=1; }
   http_server
   old_disk "$old" "${set[@]}" UPDATE_FROM=github
   github_disk "$DISK"

@@ -22,5 +22,6 @@ leftovers(){
       d=$(tr '\0' '\n' < "/proc/$p/cmdline" | grep -m1 '^/dev/nbd'); sudo -n qemu-nbd -d "$d" >/dev/null
     done
   done < <(cat "$s/nbd.files" 2>/dev/null)
+  [ ! -d "$s/gpg" ] || gpgconf --homedir "$s/gpg" --kill all
 }
 free_port(){ python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
