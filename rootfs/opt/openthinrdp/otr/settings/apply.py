@@ -2,10 +2,10 @@
 import re
 import socket
 import subprocess
-import tempfile
 from pathlib import Path
 
-from .. import events, files, paths, shell
+from .. import events, files, net, paths, shell
+from ..net import wifi as net_wifi
 from .check import Check
 from .device import LIBRARIES
 
@@ -17,19 +17,9 @@ def secret_mode() -> str:
     return shell.call(LIBRARIES, "secret_mode").stdout.decode().strip()
 
 
-def keep_secret(name: str, text: str) -> bool:
-    with tempfile.TemporaryDirectory() as private:                      # root alone reads it; nothing stays, whatever happens
-        file = Path(private) / name
-        file.write_bytes(files.to_bytes(text))
-        return shell.call(LIBRARIES, 'secret_store "$1" "$2"', name, str(file)).returncode == 0
-
-
 def wifi(keys: dict[str, str]) -> bool:
     """The file of wpa_supplicant, with the keys typed now."""
-    code = """declare -A WIFI_NEWKEY; main=""
-while IFS=' ' read -r n k; do if [ "$n" = 1 ]; then main=$k; else WIFI_NEWKEY[$n]=$k; fi; done
-wifi_conf_update "$main" """
-    return shell.call(LIBRARIES, code, stdin="".join(f"{n.lstrip('_') or 1} {key}\n" for n, key in keys.items())).returncode == 0
+    return net_wifi.update({n.lstrip("_") or "1": key for n, key in keys.items()})
 
 
 def folder_login(user: str, password: str, domain: str) -> str:
@@ -46,13 +36,12 @@ def secrets(check: Check) -> list[str]:
     kept = {}
     password = check.given.get("EAP_PASSWORD", "")
     if password and password != check.device.eap_password:
-        (paths.ETC / "dot1x").mkdir(parents=True, exist_ok=True)
-        kept["eap-password"] = keep_secret("eap-password", password + "\n")
+        kept["eap-password"] = net.store_secret("eap-password", password + "\n")
     kept["wifi"] = wifi(check.wifi_keys)
     if user := check.values["MGMT_USER"]:
         login = folder_login(user, check.given.get("MGMT_PASSWORD") or check.device.folder_password, check.values["DOMAIN"])
         if login != check.device.folder_login:
-            kept["smb.cred"] = keep_secret("smb.cred", login)
+            kept["smb.cred"] = net.store_secret("smb.cred", login)
     return [name for name, done in kept.items() if not done]
 
 

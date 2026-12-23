@@ -8,8 +8,6 @@
                     it when the folder sets another network, which will come back at its next check
     wifi known      "main|extra|personal<TAB>ssid" per line
     wifi forget     one of the device's own networks (name, then the PIN, on stdin)
-    wifi names      the device's own networks
-    wifi conf       the file again, the keys typed now on stdin ("1 KEY" main, "2 KEY".. the others) (lib/eap.sh)
 """
 import contextlib
 import fcntl
@@ -353,11 +351,6 @@ def main(arguments: list[str]) -> int:
         case ["known"]:
             for kind, name in listed():
                 print(f"{kind}\t{name}")
-        case ["names"]:
-            print("".join(f"{name}\n" for name in known_names()), end="")
-        case ["conf"]:
-            keys = dict(line.split(" ", 1) for line in sys.stdin.read().split("\n") if " " in line)
-            return 0 if update(keys) else 1
         case _:
             print("usage: wifi.sh scan | connect (name and password on stdin) | known | forget (name on stdin)")
             return 2

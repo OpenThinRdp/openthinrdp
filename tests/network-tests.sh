@@ -71,7 +71,7 @@ ok "VPN: status off when off; WireGuard without its settings says what is missin
   $OTR/vpn.sh status | grep -q "VPN_SERVER, VPN_SERVER_KEY and VPN_ADDRESS are needed"'
 sed -i '/^VPN=/d' $OTR_CONF; $OTR/vpn.sh apply; rm -rf /run/openthinrdp/vpn
 
-# --- 802.1X on the cable (dot1x.sh) and Wi-Fi Enterprise (lib/eap.sh): validation, the configurations wpa_supplicant
+# --- 802.1X on the cable (dot1x.sh) and Wi-Fi Enterprise (otr/net/eap.py): validation, the configurations wpa_supplicant
 # gets (parsed by the real one), the secrets, the certificate from the manager, the wait before DHCP and its fallback.
 # The protocol itself is tested against hostapd and FreeRADIUS in a lab (docs/configuration.md#8021x-and-wi-fi-enterprise);
 # here wpa_supplicant, wpa_cli and systemd are stand-ins and the adapter a directory with its carrier.

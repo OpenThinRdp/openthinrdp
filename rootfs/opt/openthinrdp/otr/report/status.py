@@ -9,18 +9,16 @@ from functools import cached_property
 from pathlib import Path
 
 from .. import conf, events, files, hardware, net, paths, shell, signed
+from ..net import eap, wifi
 from ..settings import central, pin
 
-LIBRARIES = "common secrets eap"
+LIBRARIES = "common secrets"
 # what only the shell libraries know yet, in one call: a name, then what prints its value
 FACTS = {
     "session": 'u=$(otr_session) && printf "1%s" "$u"',
     "vm": "kread kiosk.vm 80 | head -1", "quality": "kread kiosk.quality 256 | head -1", "kbd_x": "kread kiosk.kbd 64 | head -1",
     "keyboard": "otr_keyboard", "secrets": "secret_mode", "credentials": "secret_path smb.cred",
     "folder_login": 'cat "$(secret_path smb.cred)" 2>/dev/null',
-    "wifi_known": "wifi_known_names",
-    "eap": 'case $(cfg WIFI_SECURITY) in peap|tls) eap_warning ;; esac',
-    "eap_missing": 'w=$(cfg WIFI_SECURITY); case $w in peap|tls) eap_missing "$w" ;; esac',
 }
 UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
 DELL = Path("/sys/class/firmware-attributes/dell-wmi-sysman/attributes")
@@ -181,7 +179,7 @@ def wifi_status(d: Device) -> str:
     wifi = next(iter(d.network.wifi), "")
     enterprise = ""
     if (security := d.settings.get("WIFI_SECURITY")) in ("peap", "tls"):
-        enterprise = f" (802.1X {security.upper()}{''.join(f', {w}' for w in d.facts['eap'].splitlines())})"
+        enterprise = f" (802.1X {security.upper()}{''.join(f', {w}' for w in eap.warning(d.settings.get).splitlines())})"
     if not wifi:
         return "no adapter"
     link = shell.output("iw", "dev", wifi, "link")
@@ -191,7 +189,7 @@ def wifi_status(d: Device) -> str:
         return f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {' '.join(address)}"
     if d.settings.get("WIFI") != "on":
         return "off"
-    missing = d.facts["eap_missing"]
+    missing = eap.missing(d.settings.get, security) if enterprise else ""
     incomplete = f": 802.1X settings incomplete, {missing}" if missing else ""
     return f"on but NOT connected ({d.settings.get('WIFI_SSID')}){enterprise}{incomplete}"
 
@@ -199,7 +197,7 @@ def wifi_status(d: Device) -> str:
 def wifi_networks(d: Device) -> str:
     """The networks it knows, by name: the main one, the others of the settings, its own."""
     lists = (("main", [d.settings.get("WIFI_SSID")]), ("settings", [d.settings.get(f"WIFI_SSID_{n}") for n in (2, 3, 4)]),
-             ("device", d.facts["wifi_known"].split("\n")))
+             ("device", wifi.known_names()))
     return "; ".join(f"{kind}: {', '.join(filter(None, names))}" for kind, names in lists if any(names))
 
 

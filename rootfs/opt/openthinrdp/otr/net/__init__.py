@@ -4,11 +4,11 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
 from .. import files, paths, shell
-from ..settings.apply import keep_secret
 
 SYS = Path(os.environ.get("NETSYS", "/sys/class/net"))
 # who is in charge: "new VERSION", "trying VERSION", "failed VERSION why"; no file = the old network (ifupdown)
@@ -85,8 +85,12 @@ def secret_path(name: str) -> Path:
 
 
 def store_secret(name: str, text: str) -> bool:
+    """Kept by lib/secrets.sh: in the TPM where there is one. False: not written, the old one stays."""
     secret_path(name).parent.mkdir(parents=True, exist_ok=True)
-    return keep_secret(name, text)
+    with tempfile.TemporaryDirectory() as private:                      # root alone reads it; nothing stays, whatever happens
+        file = Path(private) / name
+        file.write_bytes(files.to_bytes(text))
+        return shell.call("common secrets", 'secret_store "$1" "$2"', name, str(file)).returncode == 0
 
 
 def forget_secret(name: str) -> None:
