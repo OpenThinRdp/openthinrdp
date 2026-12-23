@@ -167,7 +167,11 @@ class Secret:
                 return "moved" if self.sealed() else ""
             return ""
         fails = SEALED / f"{self.name}.fails"
-        if not any(time.sleep(wait) or self.unseal() for wait in WAITS):
+        for wait in WAITS:
+            time.sleep(wait)
+            if self.unseal():
+                break
+        else:
             return self.failed(fails)
         fails.unlink(missing_ok=True)
         if back:
@@ -180,9 +184,12 @@ class Secret:
 
     def failed(self, fails: Path) -> str:
         """Given up only after GIVEN_UP starts in a row: set aside, never tried again."""
-        count = int((files.read(fails) or "0").strip() or 0) + 1
+        try:
+            count = int(files.read(fails) or 0) + 1
+        except ValueError:  # a file that cannot be read (bytes a power cut left) counts no start
+            count = 1
         if count < GIVEN_UP:
-            fails.write_text(f"{count}\n")
+            files.write(fails, f"{count}\n")
             return "retry"
         fails.unlink(missing_ok=True)
         self.cred.replace(SEALED / f"{self.name}.cred.unreadable")
