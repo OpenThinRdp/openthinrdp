@@ -84,8 +84,10 @@ vm_type(){ local i c; for ((i = 0; i < ${#1}; i++)); do c=${1:i:1}
   done; }
 # vm_shot [NAME]: the screen as $S/NAME.png
 vm_shot(){ local f=$S/${1:-screen}; qmp screendump "{\"filename\":\"$f.ppm\"}" >/dev/null && convert "$f.ppm" "$f.png" && rm -f "$f.ppm"; }
-# vm_text: what is written on the screen (OCR of the picture enlarged, which reads the small fonts)
-vm_text(){ vm_shot ocr && convert "$S/ocr.png" -colorspace gray -resize 200% "$S/ocr2.png" && tesseract "$S/ocr2.png" - --psm 11 2>/dev/null; }
+# vm_text: what is written on the screen (OCR of the picture enlarged, which reads the small fonts), read as scattered
+# words and as one block: the first loses the menus of the installer, the second the texts of a picture
+vm_text(){ vm_shot ocr && convert "$S/ocr.png" -colorspace gray -resize 200% "$S/ocr2.png" &&
+  for m in 11 6; do tesseract "$S/ocr2.png" - --psm $m 2>/dev/null; done; }
 screen_has(){ vm_text | grep -qiE -- "$1"; }
 # screen_drawn: more than a flat colour and a cursor
 screen_drawn(){ vm_shot drawn && [ "$(convert "$S/drawn.png" -format %k info:)" -gt 16 ]; }
