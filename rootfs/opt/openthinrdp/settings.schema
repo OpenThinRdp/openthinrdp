@@ -24,7 +24,7 @@
 #                                   comment for the manager). A field is KEY[=TEXT][@kind]: TEXT names its texts F_TEXT and
 #                                   H_TEXT (the key itself without it; else Label_KEY and Help_KEY), @kind = only shown when
 #                                   the kind of setup is that one. TS_STATE, DOT1X_STATE and SHARE_TEST are not settings
-# MESSAGE, TITLE: the key of a text of translations/<language>.txt (the device says it as $L_<key>). One line per key, in
+# MESSAGE, TITLE: the key of a text of translations/<language>.txt. One line per key, in
 # the order of the manager.
 
 @host        ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$

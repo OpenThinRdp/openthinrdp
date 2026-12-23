@@ -5,10 +5,9 @@ After=basic.target
 
 [Service]
 Type=idle
-Environment=PYTHONPATH=/opt/openthinrdp
 # the splash of the start must be gone: while it runs, the console does not echo and it takes the keys
 ExecStartPre=-/usr/bin/plymouth quit
-ExecStart=/usr/bin/python3 -m otr.install
+ExecStart=/opt/openthinrdp/run install
 StandardInput=tty
 StandardOutput=tty
 StandardError=journal
