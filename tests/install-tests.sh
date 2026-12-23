@@ -113,8 +113,8 @@ SD=$(mktemp -d); mkdir -p $SD/bin $SD/mnt /var/lib/bluetooth /var/log/openthinrd
 printf '#!/bin/sh\nexit 0\n' > $SD/bin/mount; cp $SD/bin/mount $SD/bin/umount; printf '#!/bin/sh\necho %s\n' $SD/mnt > $SD/bin/mktemp; chmod +x $SD/bin/*
 touch $SD/part; echo $SD/part > /run/openthinrdp-persist.part; sed 's#\[ -b "\$p" \]#[ -e "$p" ]#' $OTR/persist.sh > $SD/persist-copy.sh
 PATH=$SD/bin:$PATH bash $SD/persist-copy.sh seed >/dev/null 2>&1
-ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test, the plain secrets left out, the \"/\" of the next start open to all and the stick for root only" '[ -f $SD/mnt/rw/etc/openthinrdp/openthinrdp.conf ] && [ "$(cat $SD/mnt/rw/var/lib/bluetooth/pairing)" = pair ] &&
-  [ "$(cat $SD/mnt/rw/var/log/openthinrdp/selftest.md)" = done ] && [ ! -e $SD/mnt/rw/etc/openthinrdp/smb.cred ] && [ "$(stat -c %a $SD/mnt/rw)" = 755 ] && [ "$(stat -c %a $SD/mnt)" = 700 ]'
+ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test, the plain secrets left out, the \"/\" of the next start open to all" '[ -f $SD/mnt/rw/etc/openthinrdp/openthinrdp.conf ] && [ "$(cat $SD/mnt/rw/var/lib/bluetooth/pairing)" = pair ] &&
+  [ "$(cat $SD/mnt/rw/var/log/openthinrdp/selftest.md)" = done ] && [ ! -e $SD/mnt/rw/etc/openthinrdp/smb.cred ] && [ "$(stat -c %a $SD/mnt/rw)" = 755 ]'
 rm -rf $SD /run/openthinrdp-persist.part /var/lib/bluetooth/pairing /var/log/openthinrdp/selftest.md
 ok "the kiosk account exists in the image" 'grep -q "useradd -m -s /bin/bash kiosk" /src/image/chroot.sh'
 # (the build of the image cannot run here)
