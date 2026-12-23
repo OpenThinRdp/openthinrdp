@@ -106,7 +106,8 @@ updated_checks(){
     deb=${deb##*/}; name=${deb%%_*}; want=${deb#*_}; want=${want%_*}
     check "$name $want installed" gssh "dpkg-query -W -f '\${Version}' $name | grep -qxF '$want'"
   done
-  vm_type 'Prova-0300!'; vm_key ret
+  # the password of the server on the Italian keyboard just checked: its '-' is where an American one has '/'
+  vm_type 'Prova/0300!'; vm_key ret
   need 120 "after the update: a session on the server" rdp_session
   need 90 "the session on the screen" screen_has 'OTR.?SESSION.?OK'
 }
