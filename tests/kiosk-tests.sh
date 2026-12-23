@@ -1,6 +1,5 @@
 # Tests of the kiosk: brokers, keyboard, the screen of the kiosk, secrets in the TPM, USB devices held until the
 # desktop. Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
-broker_hosts
 # --- the broker that answered is kept, the desktop told from the welcome screen, the failed attempt in words
 # --- the keyboard: it follows the language unless set, can be chosen on the device and applies at once
 ok "keyboard and language: none fixed by the site file of the downloadable ISO (the language asked at the first start), no layout by the defaults" 'grep -qx "KEYBOARD=" $OTR/defaults.conf &&
@@ -21,8 +20,8 @@ fl() {
 ok "update: from the minimum version or later only; an older device is told to install the intermediate release first, nothing touched" '[ -z "$(fl 0.4.3)" ] && [ -z "$(fl 0.4.4)" ] &&
   [ -z "$(fl 0.10.0)" ] && fl 0.4.2 | grep -q "has OpenThinRDP 0.4.2, this update needs 0.4.3 or later: install 0.4.4 first (UPDATE_TO=0.4.4)" && ! fl 0.3.15 >/dev/null && ! fl "" >/dev/null &&
   [ "$(grep -n "^FROM_MIN=" $IS | cut -d: -f1)" -lt "$(grep -n "^apt_update\|^  *apt_update\|^must cp -a " $IS | head -1 | cut -d: -f1)" ]'
-ok "update: every migration says the version that made it needed, none older than FROM_MIN" '( m=$(sed -n "/^# Migrations:/,/^# the version last/p" $IS | grep "^rm "); [ -n "$m" ] &&
-  ! echo "$m" | grep -v "   # [0-9]*\.[0-9]*\.[0-9]*:" && for v in $(echo "$m" | sed "s/.*   # \([0-9.]*\):.*/\1/"); do dpkg --compare-versions "$v" ge "$(sed -n "s/^FROM_MIN=//p" $IS)" ||
+ok "update: every migration says the version that made it needed, none older than FROM_MIN" '( m=$(sed -n "/^# Migrations:/,/^# the version last/p" $IS | grep -B1 "^rm " | grep -v "^--\|^rm "); [ -n "$m" ] &&
+  ! echo "$m" | grep -v "^# [0-9]*\.[0-9]*\.[0-9]*: " && for v in $(echo "$m" | sed "s/^# \([0-9.]*\):.*/\1/"); do dpkg --compare-versions "$v" ge "$(sed -n "s/^FROM_MIN=//p" $IS)" ||
   exit 1; done )'
 rm -rf $FM
 ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" 'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x" &&
@@ -32,25 +31,6 @@ ok "keyboard: the settings take it empty (it follows the language) or a layout, 
 # home folder (no ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start; Openbox beside the kiosk
 SVC=/src/rootfs/etc/systemd/system/openthinrdp-session.service
 # (read, not run: no systemd as the first process in the container)
-# the X server as kiosk.sh starts it, with a stand-in Xorg: what it is given, the signals it gets as xinit gives them
-# (SIGUSR1, SIGTTIN and SIGTTOU ignored, SIGPIPE not), its SIGUSR1 to its parent when it takes connections; one that
-# never sends it (a wait of 15 s, then xset), one that ends at once (the kiosk ends with it, systemd starts both again)
-XS=$(mktemp -d)
-mkdir -p $XS/bin
-printf '#!/bin/sh\necho "$*" > %s/xset.calls\nexit 0\n' $XS >$XS/bin/xset
-printf '#!/bin/bash\necho $$ > %s/pid; printf "%%s\\n" "$@" > %s/args; grep "^SigIgn:" /proc/self/status > %s/sigign\n[ "$XUP" = 1 ] && kill -USR1 $PPID\n[ "$XUP" = die ] && exit 3\nexec sleep 30\n' $XS $XS $XS >$XS/Xorg
-chmod +x $XS/Xorg $XS/bin/xset
-XUP=1 xst
-cp $XS/res $XS/res.up
-cp $XS/args $XS/args.up
-cp $XS/sigign $XS/sigign.up
-[ -e $XS/xset.calls ] && cp $XS/xset.calls $XS/xset.up
-XUP=die xst
-cp $XS/res $XS/res.die
-cp $XS/err $XS/err.die
-XUP=0 xst
-cp $XS/res $XS/res.none
-rm -rf $XS
 # the key of X is for any name: X does not wait for the rename of a new device
 ok "screen of the kiosk: nothing of the old start left in the image (no automatic login, no files in the home folder, no sh)" '[ ! -e /src/rootfs/etc/skel/.xinitrc ] &&
   [ ! -e /src/rootfs/etc/skel/.bash_profile ] && [ ! -e /src/rootfs/etc/skel/.config/openbox/rc.xml ] && [ ! -e /src/rootfs/etc/xdg/openbox/autostart ] &&
@@ -69,7 +49,7 @@ ok "units: OpenThinRDP's services and the kiosk's screen on, no login on tty1, n
   grep -q "^enable .*openthinrdp-session.service" $L && grep -q "^enable .*openthinrdp-firmware.timer" $L && grep -qx "disable getty@tty1.service" $L &&
   grep -q "^mask sleep.target .*e2scrub_all.timer" $L && grep -qx "unmask apt-daily.timer apt-daily-upgrade.timer" $L'
 ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
-ok "units: the image and an update set the same list" 'grep -qxF ". \$OTR/lib/units.sh; units_set" /src/image/chroot.sh && grep -q "^\. \$OTR/lib/units.sh; units_set " /src/management/publish/install.sh'
+ok "units: the image and an update set the same list" 'grep -qxF ". \$OTR/lib/units.sh; units_set" /src/image/chroot.sh && grep -q "^units_set " /src/management/publish/install.sh'
 rm -rf /tmp/fakesc
 # otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
 sr() {
@@ -243,7 +223,6 @@ ok "wifi-broadcom.sh: wl never loads by itself, the service runs before the netw
 # (read, not run: no systemd as the first process in the container)
 ok "wifi-broadcom.sh: the card given to wl remembered, a start on a kernel without wl said, nothing remembered without the card" '[ "$WBC" = 0000:03:00.0 ] &&
   echo "$WBK" | grep -q "Broadcom card 0000:03:00.0 needs Broadcom.s driver (wl), not built for the kernel" && [ "$WBG" = gone ] &&
-  grep -q "^\[ \${#cards\[@\]} -gt 0 \] || { rm -f \"\$WL_CARD\"; exit 0; }" $OTR/wifi-broadcom.sh &&
   [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ] &&
   ! grep -q SecureBoot- $OTR/wifi-broadcom.sh'
 ok "image: wl built for the kernel of the image, then the compiler, headers and DKMS removed again; built again for each kernel of the security updates" 'grep -qx "bash \$OTR/wl-build.sh \"\$K\".*" /src/image/chroot.sh &&

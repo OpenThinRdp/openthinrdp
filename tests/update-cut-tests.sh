@@ -130,7 +130,6 @@ cut_run CUT_MV=/opt/cutprobe/f3
 echo 5 >$UC/unfinished.tries
 resume
 ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] && grep -q "left to the updater" $OTR_EVENTS && ! grep -q reboot /tmp/uc.systemctl'
-ui_pkg
 cut_run "CUT_MV=*/openthinrdp/screens/wifi.py"
 r=$?
 # the step through 0.4.4: a step that fails is tried 3 times, then once a day
@@ -342,4 +341,3 @@ mv /tmp/uc.central $OTR_LIB/central-common.conf 2>/dev/null
 uc_clean
 rm -rf /tmp/cutpkg /tmp/cutbin /opt/cutprobe /tmp/mu2 /tmp/mu2-share /tmp/uc.*
 if [ -n "$OLDGPG" ]; then export GNUPGHOME=$OLDGPG; else unset GNUPGHOME; fi
-cfg_unload

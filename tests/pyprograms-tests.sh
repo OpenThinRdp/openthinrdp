@@ -188,7 +188,7 @@ done
 python3 $OTR/vncbridge.py >/dev/null 2>$PD/usage.err
 r=$?
 ok "vncbridge: without its three arguments it says how it is used and ends with 2, no traceback" '[ $r = 2 ] && grep -q "^usage: vncbridge.py" $PD/usage.err && ! grep -q Traceback $PD/usage.err'
-ok "remote-screen.sh: prints a TOKEN of 24 characters of [A-Za-z0-9_-] written to a file of the one-time folder" 'grep -q "TK=\$(tr -dc .A-Za-z0-9_-. < /dev/urandom | head -c 24)" $OTR/remote-screen.sh && grep -q "echo \"TOKEN=\$TK\"" $OTR/remote-screen.sh'
+ok "remote-screen.sh: prints a TOKEN of 24 characters of [A-Za-z0-9_-] written to a file of the one-time folder" 'grep -q "TK=\$(tr -dc .A-Za-z0-9_-. </dev/urandom | head -c 24)" $OTR/remote-screen.sh && grep -q "echo \"TOKEN=\$TK\"" $OTR/remote-screen.sh'
 # source check: the "run" mode is the unit of systemd, it cannot be run in the container. The bridge's errors are not
 # thrown away: they are the unit's (the journal, which stays after the remote screen ended)
 ok "remote-screen.sh: what the bridge says stays in the journal of the unit, not in a file the end deletes" 'grep -q "vncbridge.py\" 6080 5900 \"\$OTR/novnc\" \"\$RD/token\" >/dev/null &\$" $OTR/remote-screen.sh && ! grep -q "openthinrdp-remote-screen.log" $OTR/remote-screen.sh'

@@ -20,22 +20,6 @@ ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_
 ok "bits per colour: by default nothing is touched (a change blacks the monitor out at every start), garbage neither" '[ ! -f /tmp/bpc.def ] && [ ! -f /tmp/bpc.bad ]'
 rm -f /tmp/bpc.* /tmp/conf.save
 rm -f /tmp/lay.* /tmp/conf.save
-BRD=$(mktemp -d)
-mkdir -p $BRD/bin $BRD/home
-for c in chromium firefox-esr; do
-  printf '#!/bin/sh\n{ echo "$*"; echo "GDK_SCALE=${GDK_SCALE:-} GDK_DPI_SCALE=${GDK_DPI_SCALE:-}"; } > %s/$(basename $0).out\n' $BRD >$BRD/bin/$c
-  chmod +x $BRD/bin/$c
-done
-brs chromium 150
-cp $BRD/chromium.out $BRD/ch150
-brs chromium 100
-cp $BRD/chromium.out $BRD/ch100
-brs firefox 150
-cp $BRD/firefox-esr.out $BRD/ff150.out
-cp $BRD/home/.config/otr-web-ff/user.js $BRD/ff150.js
-brs firefox 100
-cp $BRD/home/.config/otr-web-ff/user.js $BRD/ff100.js
-rm -rf $BRD
 rm -f /tmp/disp.* /tmp/conf.save
 rm -f /tmp/frdp.* /tmp/conf.save $OTR_KRUN/kiosk.vm
 
@@ -348,7 +332,6 @@ unset OTR_DOT1X_SYS OTR_DOT1X_NOAUTH OTR_DOT1X_WAIT OTR_DOT1X_HOLD
 # connect.krb_host, the one the device runs
 krb_host() { python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1"; }
 # --- Kerberos: a server's own name instead of an alias shared by two brokers, or an address
-broker_hosts
 # names from /etc/hosts only: the DNS of the CI runners (Azure) sometimes gives a name to any private address, and the
 # test failed now and then
 cp /etc/nsswitch.conf /tmp/nsswitch.keep

@@ -217,15 +217,25 @@ chmod 0440 /etc/sudoers.d/openthinrdp
 [ -d $OTR_KRUN ] && touch $OTR_KRUN/kiosk.bootready
 # Migrations: what the versions this package updates (FROM_MIN and later) left that this one no longer has. Each says
 # the version that made it needed, and goes when FROM_MIN passes that version (docs/release-checklist.md).
-rm -f $OTR/wol.sh /etc/systemd/system/openthinrdp-wol.service /etc/systemd/system/multi-user.target.wants/openthinrdp-wol.service # 0.5.0: a .link file does it
-rm -f /usr/lib/dhcpcd/dhcpcd-hooks/90-openthinrdp-vpn                                                                             # 0.5.0: the DNS of the tunnel is resolved's
-rm -f $OTR/lang/*.sh                                                                                                              # 0.4.5: the texts are lang/<code>.txt, the one file of each language
-rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules                                                                            # 0.4.5: never used, the kiosk switches off through sudo (#239)
-rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf                                                                                   # 0.4.5: the sound of the session follows PipeWire (#282)
-rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi                                                      # 0.4.5: their work was done by 0.4.3
-rm -f $OTR/lib/{signatures,report-status}.sh                                                                                      # 0.4.7: in otr/ since 0.5.0
-rm -f /etc/apt/preferences.d/openthinrdp-kernel                                                                                   # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
-chmod 755 /etc/openthinrdp                                                                                                        # 0.5.0: remember.sh closed it to the kiosk (up to 0.4.x, with the password in the TPM)
+# 0.5.0: a .link file does it
+rm -f $OTR/wol.sh \
+  /etc/systemd/system/openthinrdp-wol.service /etc/systemd/system/multi-user.target.wants/openthinrdp-wol.service
+# 0.5.0: the DNS of the tunnel is resolved's
+rm -f /usr/lib/dhcpcd/dhcpcd-hooks/90-openthinrdp-vpn
+# 0.4.5: the texts are lang/<code>.txt, the one file of each language
+rm -f $OTR/lang/*.sh
+# 0.4.5: never used, the kiosk switches off through sudo (#239)
+rm -f /etc/polkit-1/rules.d/49-openthinrdp-power.rules
+# 0.4.5: the sound of the session follows PipeWire (#282)
+rm -f /etc/alsa/conf.d/60-openthinrdp-card.conf
+# 0.4.5: their work was done by 0.4.3
+rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi
+# 0.4.7: in otr/ since 0.5.0
+rm -f $OTR/lib/{signatures,report-status}.sh
+# 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
+rm -f /etc/apt/preferences.d/openthinrdp-kernel
+# 0.5.0: remember.sh closed it to the kiosk (up to 0.4.x, with the password in the TPM)
+chmod 755 /etc/openthinrdp
 # site files, when the package carries them (make-update.sh -s)
 if [ -d site ]; then
   # (a PIN hash in it goes to its file of root at once, in place of the one the site had before: lib/common.sh)

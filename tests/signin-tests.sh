@@ -199,7 +199,7 @@ ok "sign-in key: forget all takes everybody away with the fingerprint key; the n
 rm -rf $SDIR
 mv /tmp/signin.keep $SDIR
 ok "sign-in key: the key is made by the TPM, its authorization read on stdin, never the secret, never an argument; a short one is refused with its message" '! grep -q "user-auth:" $SK &&
-  grep -qF "python3 \"\$OTR/lib/signin-keygen.py\" \"\$SD/p/\$id.new/key.tss\" < \"\$W/auth\"" $SK && e=$(echo 1234 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss 2>&1 >/dev/null); r=$?; [ $r = 1 ] &&
+  grep -qF "python3 \"\$OTR/lib/signin-keygen.py\" \"\$SD/p/\$id.new/key.tss\" <\"\$W/auth\"" $SK && e=$(echo 1234 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss 2>&1 >/dev/null); r=$?; [ $r = 1 ] &&
   [ "$e" = "the authorization must be 32 hexadecimal characters" ] && e2=$(printf "%032d\n" 7 | python3 $OTR/lib/signin-keygen.py /tmp/k.tss 2>&1 >/dev/null); [ "$e2" != "$e" ] &&
   [ ! -s /tmp/k.tss ] && grep -qF "(b\"parent\", b\"0x4000000B\")" $OTR/lib/signin-keygen.py'
 ok "sign-in key: find takes the name typed and nothing more (the sudo rule lets any argument follow it)" 'echo 482691735204 | skey find rossi extra >/dev/null 2>&1; [ $? = 2 ]'

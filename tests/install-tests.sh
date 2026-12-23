@@ -166,7 +166,7 @@ ok "site on the stick: at the start of the live system taken once, not again whi
 # --- install.sh (an update): never the Secure Boot chain on a PC started with a legacy BIOS (its installation removed
 # it, every update put it back); the restart of the kiosk by the update is not a start of the device
 IS=/src/management/publish/install.sh
-eval "$(grep '^efi_only(){' $IS)"
+eval "$(fn $IS efi_only)"
 ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a UEFI one keeps the list whole" '[ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed os-prober | INSTALL_EFI=/nonexistent efi_only | tr "\n" " ")" = "zstd os-prober " ] &&
   mkdir -p $IT/efi && [ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed | INSTALL_EFI=$IT/efi efi_only | tr "\n" " ")" = "zstd shim-signed grub-efi-amd64-signed " ] &&
   grep -q "grep -v .\^firmware-. | efi_only | while read -r p" $IS'

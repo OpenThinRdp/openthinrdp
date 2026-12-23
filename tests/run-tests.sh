@@ -46,8 +46,8 @@ xne() {
   }
   printf "%s\n" "$t"
 }
-# xsed: sed that cuts code out of a script, nothing cut out is an error said (see xne)
-xsed() { sed "$@" | xne; }
+# fn FILE NAME: the text of a function of a script (in the format of shfmt), for eval; one that is not there is an error said
+fn() { awk -v start="^$2[(][)] [{]" '$0 ~ start { on = 1; one = /[;}] }$/ } on { print; if (one || /^}/ || / }$/) exit }' "$1" | xne; }
 # none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a pass,
 # which "! grep" would call a pass
 none() {
