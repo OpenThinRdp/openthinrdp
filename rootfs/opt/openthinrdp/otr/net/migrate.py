@@ -141,7 +141,10 @@ class This:
         if RESOLVED.exists():
             return ""
         said = shell.call("common apt", 'apt_update; w=$(apt_fits systemd-resolved)\n[ -n "$w" ] || { chattr -i /etc/resolv.conf\n'
-                          'apt_install systemd-resolved >&2; } || w="apt could not install it"; printf %s "$w"')
+                          'apt_install systemd-resolved >&2; } || w="apt could not install it"\n'
+                          # the bus was started before the account of resolved was made: until it reads its rules again nothing
+                          # reaches resolved, and each resolvconf of the old network (at its stop) waits 25 s, then fails
+                          '[ -n "$w" ] || { systemctl reload dbus; systemctl restart systemd-resolved; } >&2; printf %s "$w"')
         return f"systemd-resolved: {said.stdout.decode(errors='replace')}" if said.stdout else ""
 
     def to_new(self) -> str:

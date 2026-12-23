@@ -1,5 +1,9 @@
 """The switch to networkd and back: every path, with a machine that does nothing but note what is asked of it."""
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from otr.net import migrate
 from otr.net.migrate import Reach
@@ -75,6 +79,20 @@ class Boot(unittest.TestCase):
                 machine = Fake(record)
                 migrate.recover(machine)
                 self.assertEqual(machine.done, done)
+
+    def test_the_bus_is_read_again_once_resolved_is_installed(self) -> None:
+        # without it the bus does not know the new account: every resolvconf of the old network waits 25 s, then fails
+        with tempfile.TemporaryDirectory() as folder:
+            said = Path(folder) / "said"
+            for program in ("apt-get", "systemctl"):
+                Path(folder, program).write_text(f'#!/bin/sh\necho "{program} $*" >> {said}\n')
+                Path(folder, program).chmod(0o755)
+            with (mock.patch.dict(os.environ, {"PATH": f"{folder}:{os.environ['PATH']}"}), mock.patch.object(migrate, "RESOLVED", Path(folder, "no")),
+                  mock.patch.object(migrate, "RESOLV_WAS", Path(folder, "was"))):
+                self.assertEqual(migrate.This().prepare(), "")
+            lines = said.read_text().splitlines()
+            install = max(n for n, line in enumerate(lines) if line.startswith("apt-get") and "install" in line and " -s " not in line)
+            self.assertLess(install, lines.index("systemctl reload dbus"))
 
 
 if __name__ == "__main__":
