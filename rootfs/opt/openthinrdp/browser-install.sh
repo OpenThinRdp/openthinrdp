@@ -98,8 +98,7 @@ if [ -n "$src" ]; then
   # Chrome and Edge rewrite their list from a daily job unless told not to (the files are theirs: no other browser reads
   # them)
   if [ "$b" = chrome ] || [ "$b" = edge ]; then
-    printf 'repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n' >"/etc/default/$([ "$b" = chrome ] &&
-      echo google-chrome || echo microsoft-edge)"
+    printf 'repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n' >"/etc/default/$(list "$b")"
   fi
   printf 'Unattended-Upgrade::Origins-Pattern {\n        "site=%s";\n};\n' "$(echo "$src" |
     sed -E 's#^https://([^/]+).*#\1#')" >"$U"

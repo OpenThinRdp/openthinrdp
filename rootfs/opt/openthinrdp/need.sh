@@ -20,13 +20,15 @@ case "$1" in
     exit 2
     ;;
 esac
-M=$(for p in $P; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+# M: the packages of the part that are not installed
+missing() { M=$(for p in $P; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' '); }
+missing
 [ -z "${M// /}" ] && exit 0
 [ "$2" = check ] && exit 1
 exec 9>/run/openthinrdp-need.lock
 flock -w 900 9 || exit 1
 # the check again: another caller may have installed it while this one waited for the lock
-M=$(for p in $P; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+missing
 [ -z "${M// /}" ] && exit 0
 echo "$1: installing" >"/run/openthinrdp-need-$1"
 chmod 644 "/run/openthinrdp-need-$1"
@@ -47,4 +49,5 @@ fi
   tail -n 40 "$AL" >"$AL.tmp" 2>/dev/null && mv -f "$AL.tmp" "$AL"
 }
 echo "$1: failed" >"/run/openthinrdp-need-$1"
-ev "$1 could not be installed: ${why:-no Internet?} ($M)"; exit 1
+ev "$1 could not be installed: ${why:-no Internet?} ($M)"
+exit 1

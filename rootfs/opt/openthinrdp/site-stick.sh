@@ -58,14 +58,16 @@ started_from() {
 # file (or the folder ca) with a name of the list. SRC is read once, into a file of root: the list that is checked and
 # the files that are taken come from the same bytes (a stick that answered otherwise the second time gives nothing)
 extract() {
-  local c r
-  extract_copy "$1" "$2"
+  local copy r
+  copy=$(mktemp -p /run openthinrdp-site.XXXXXX) || return 1
+  extract_copy "$1" "$2" "$copy"
   r=$?
-  rm -f "$c"; return $r
+  rm -f "$copy"
+  return $r
 }
+# extract_copy SRC DIR COPY: the same, COPY being the file of root SRC is read into
 extract_copy() {
-  local l
-  c=$(mktemp -p /run openthinrdp-site.XXXXXX) || return 1
+  local l c=$3
   # at most 32 MiB (the partition of the manager is 16): a longer one is not read into memory
   head -c 33554433 "$1" >"$c" 2>/dev/null || return 1
   [ "$(stat -c %s "$c")" -le 33554432 ] || return 1
@@ -75,7 +77,8 @@ extract_copy() {
   # "-rw-r--r-- root/root 12 2026-12-12 10:00 site.conf": the type is the first letter, the name the last field
   awk '{print substr($1, 1, 1), $NF}' <<<"$l" | while read -r t n; do
     case "$t" in -) [[ $n =~ $NAMES ]] && [ "$n" != ca/ ] ;; d) [ "$n" = ca/ ] ;; *) false ;; esac || {
-      echo "$n"; break
+      echo "$n"
+      break
     }
   done | grep -q . && return 1
   tar -xf "$c" -C "$2" --no-same-owner --no-same-permissions 2>/dev/null
@@ -114,17 +117,20 @@ take() {
   if extract "$1" "$t"; then
     apply_dir "$t" && r=0
   else ev "site: the partition of the site on the stick holds other files: nothing taken"; fi
-  rm -rf "$t"; return $r
+  rm -rf "$t"
+  return $r
 }
 
 case "${1:-}" in
   import)
     [ -b "${2:-}" ] || exit 0
     p=$(site_part "$(disk_of "$2")") || exit 0
-    take "$p"; exit 0
+    take "$p"
+    exit 0
     ;;
   apply)
-    take "${2:-}"; exit $?
+    take "${2:-}"
+    exit $?
     ;;
 esac
 src=$(started_from)
