@@ -245,7 +245,8 @@ fw_missing() {
 fw_install() {
   local src=$1 r
   [ -d "$src/usr/lib/firmware" ] || {
-    echo "firmware.sh install: no firmware in $src"; return 1
+    echo "firmware.sh install: no firmware in $src"
+    return 1
   }
   FW_KVER=$(ls -1 /lib/modules 2>/dev/null | sort -V | tail -1)
   fw_map_update force
@@ -261,7 +262,8 @@ fw_install() {
   tar -C "$src" -cf - --verbatim-files-from -T "$OTR_LIB/firmware.copy" | tar -C / -xf - ||
     {
       rm -f "$OTR_LIB/firmware.copy"
-      echo "firmware.sh install: the copy failed"; return 1
+      echo "firmware.sh install: the copy failed"
+      return 1
     }
   rm -f "$OTR_LIB/firmware.copy"
   if [ -n "$DROP" ]; then r=$(fw_purge $DROP) || ev "firmware: at the installation, $r:$DROP"; fi
@@ -282,7 +284,8 @@ case "${1:-}" in
     ;;
   install)
     [ -n "${2:-}" ] || {
-      echo "usage: $0 install <mounted firmware.squashfs>"; exit 2
+      echo "usage: $0 install <mounted firmware.squashfs>"
+      exit 2
     }
     fw_install "$2"
     ;;
@@ -292,6 +295,7 @@ case "${1:-}" in
     fw_missing
     ;;
   *)
-    echo "usage: $0 check | install DIR | map | needed"; exit 2
+    echo "usage: $0 check | install DIR | map | needed"
+    exit 2
     ;;
 esac

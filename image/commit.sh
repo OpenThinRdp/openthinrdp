@@ -6,7 +6,8 @@ cd "$(dirname "$0")" || exit 1
 c=$(git rev-parse HEAD 2>/dev/null) || {
   read -r c <COMMIT
   [[ $c =~ ^[0-9a-f]{40}$ ]] || c=unknown
-  echo "$c"; exit
+  echo "$c"
+  exit
 }
 git diff --quiet HEAD -- .. || c+=-dirty
 echo "$c"

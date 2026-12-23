@@ -114,15 +114,18 @@ apt_purge_only() {
   for x in "$@"; do dpkg-query -W -f '${db:Status-Abbrev}' "$x" 2>/dev/null | grep -q '^ii' && p+=("$x"); done
   [ ${#p[@]} -gt 0 ] || return 0
   sim=$(LC_ALL=C apt-get -s purge "${p[@]}" 2>&1) || {
-    echo "apt simulation failed: $sim"; return 1
+    echo "apt simulation failed: $sim"
+    return 1
   }
   other=$(awk '/^Purg /{print $2}' <<<"$sim" | grep -vxF -f <(printf '%s\n' "${p[@]}"))
   [ -n "$allow" ] && other=$(grep -vE "$allow" <<<"$other")
   [ -z "$other" ] || {
-    echo "apt would take $(echo $other) with them"; return 1
+    echo "apt would take $(echo $other) with them"
+    return 1
   }
   apt_purge "${p[@]}" >/dev/null 2>&1 || {
-    echo "the removal of ${p[*]} failed"; return 1
+    echo "the removal of ${p[*]} failed"
+    return 1
   }
 }
 # the packages apt would remove as no longer needed (installed only for another package, which is gone), sorted

@@ -1,10 +1,12 @@
-"""Waiting for one of several things."""
+"""Waiting for one of several things, and what nobody waits for."""
 
 import asyncio
 from collections.abc import Coroutine
 from typing import Any, TypeVar
 
 T = TypeVar("T")
+
+_ALONE: set["asyncio.Task[Any]"] = set()  # asyncio itself keeps only a weak reference to a task
 
 
 async def first(*waits: Coroutine[Any, Any, T]) -> T:
@@ -17,3 +19,10 @@ async def first(*waits: Coroutine[Any, Any, T]) -> T:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def alone(work: Coroutine[Any, Any, Any]) -> None:
+    """WORK goes on by itself, kept until it ends."""
+    task = asyncio.ensure_future(work)
+    _ALONE.add(task)
+    task.add_done_callback(_ALONE.discard)

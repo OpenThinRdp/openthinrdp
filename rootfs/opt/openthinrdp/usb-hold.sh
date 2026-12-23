@@ -38,7 +38,8 @@ case "$1" in
   hold)
     shift
     for id in "$@"; do [[ $id =~ ^[0-9a-f]{4}:[0-9a-f]{4}$ ]] || {
-      echo "not a VID:PID: $id" >&2; exit 2
+      echo "not a VID:PID: $id" >&2
+      exit 2
     }; done
     release # anything still held from a previous connection
     systemctl stop openthinrdp-usb-release.timer >/dev/null 2>&1
@@ -62,6 +63,7 @@ case "$1" in
     systemctl stop openthinrdp-usb-release.timer >/dev/null 2>&1; exit 0
     ;;
   *)
-    echo "usage: $0 hold VID:PID... | release" >&2; exit 2
+    echo "usage: $0 hold VID:PID... | release" >&2
+    exit 2
     ;;
 esac

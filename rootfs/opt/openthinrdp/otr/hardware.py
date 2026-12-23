@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import shell
+from . import net, shell
 
 SYS = Path("/sys")
 PROC = Path("/proc")
@@ -37,9 +37,7 @@ def model() -> Model:
 
 
 def processor() -> str:
-    found = re.search(
-        r"^model name\s*: (.*)$", "\n".join((PROC / "cpuinfo").read_text(errors="replace").splitlines()), re.MULTILINE
-    )
+    found = re.search(r"^model name\s*: (.*)$", (PROC / "cpuinfo").read_text(errors="replace"), re.MULTILINE)
     return found[1] if found else ""
 
 
@@ -139,28 +137,21 @@ class Network:
     wifi: list[str]
 
     def attribute(self, nic: str, name: str) -> str:
-        return read(SYS / "class/net" / nic / name)
+        return read(net.SYS / nic / name)
 
     def driver(self, nic: str) -> str:
-        return driver(SYS / "class/net" / nic / "device")
+        return driver(net.SYS / nic / "device")
 
     @property
     def main(self) -> str:
         """The first wired one with the cable in; without cable the Wi-Fi with an address; else the first wired one."""
-        cabled = (n for n in self.wired if self.attribute(n, "carrier") == "1")
-        connected = (n for n in self.wifi if shell.output("ip", "-4", "-o", "addr", "show", "dev", n).find("inet") >= 0)
+        cabled = (n for n in self.wired if net.carrier(n))
+        connected = (n for n in self.wifi if net.address(n))
         return next(cabled, "") or next(connected, "") or next(iter(self.wired + self.wifi), "")
 
 
 def network() -> Network:
-    names = sorted(p.name for p in (SYS / "class/net").glob("*"))
-    return Network([n for n in names if n.startswith(("en", "eth"))], [n for n in names if n.startswith("wl")])
-
-
-def address(nic: str) -> str:
-    """The first global IPv4 address of an adapter with its prefix."""
-    words = shell.output("ip", "-4", "-o", "addr", "show", "dev", nic, "scope", "global").split() if nic else []
-    return words[3] if len(words) > 3 else ""
+    return Network(net.wired(), net.wireless())
 
 
 def route() -> tuple[str, str]:

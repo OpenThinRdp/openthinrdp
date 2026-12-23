@@ -269,7 +269,7 @@ class SignIn(unittest.TestCase):
         opened = mock.AsyncMock()
         with (
             mock.patch.object(signin.browser, "show", opened),
-            mock.patch.object(signin.connect, "network", mock.AsyncMock(return_value="")),
+            mock.patch.object(signin.connect, "lacking", mock.AsyncMock(return_value="")),
             mock.patch.object(signin.x11, "idle", lambda: 100.0),
         ):
             with mock.patch.object(signin, "PAGE_SOON", 1):

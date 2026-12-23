@@ -16,11 +16,7 @@ from .schema import Schema, Setting
 
 def choice(_schema: Schema, _device: Device, s: Setting, value: str) -> Checked:
     """The first value when nothing matches; "-" stands for the empty one."""
-    names: dict[str, str] = {}
-    for option in s.args:
-        name, _, aliases = option.partition("=")
-        stored = "" if name == "-" else name
-        names.update(dict.fromkeys([stored, *filter(None, aliases.split(","))], stored))
+    names = s.words()
     return names.get(values.lower(value), next(iter(names.values()))), []
 
 
@@ -35,10 +31,7 @@ def loose_choice(schema: Schema, device: Device, s: Setting, value: str) -> Chec
     if s.key != "ANON_STATS":
         return stored, []
     # a word nobody knows must not turn the anonymous data on
-    known = {"", "on", "yes", "1", "true", "all", "completo", "tutto", "volledig"} | {
-        a for o in s.args for a in re.split("[=,]", o)
-    }
-    return result(v in known, stored, "BAD_ANON_STATS")
+    return result(not v or v in s.words(), stored, "BAD_ANON_STATS")
 
 
 def number(_schema: Schema, _device: Device, s: Setting, value: str) -> Checked:

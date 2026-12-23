@@ -7,29 +7,14 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-ARCH=${ARCH:-amd64}
-case $ARCH in
-  amd64)
-    SUF=""
-    IMG=debian:trixie
-    PLAT=()
-    ;;
-  arm64)
-    SUF=-arm64
-    IMG=arm64v8/debian:trixie
-    PLAT=(--platform linux/arm64)
-    ;;
-  *)
-    echo "ARCH must be amd64 or arm64"; exit 2
-    ;;
-esac
+. "$HERE/../common.sh"
+arch_container
 OUT=$ROOT/out/x11-tools/$(sed -n 's/^VER=//p' "$HERE/inside-deb.sh")$SUF
 [ -f "$OUT/SHA256SUMS" ] && {
-  echo "Already built: $OUT"; exit 0
+  echo "Already built: $OUT"
+  exit 0
 }
-ENGINE=$(command -v docker || command -v podman) || {
-  echo "Docker or Podman needed"; exit 1
-}
+engine_find
 rm -rf "$OUT"
 mkdir -p "$OUT"
 "$ENGINE" run --rm --ulimit nofile=1024:524288 "${PLAT[@]}" ${MIRROR:+-e MIRROR="$MIRROR"} \

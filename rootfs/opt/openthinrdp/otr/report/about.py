@@ -4,7 +4,7 @@ import socket
 from functools import cached_property
 from pathlib import Path
 
-from .. import conf, device, files, hardware, paths, shell, vault
+from .. import conf, device, files, hardware, net, paths, shell, vault
 
 LIBRARIES = "common"
 
@@ -14,6 +14,8 @@ FACTS = {
     "quality": "kread kiosk.quality 256 | head -1",
     "kbd_x": "kread kiosk.kbd 64 | head -1",
 }
+
+UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
 
 
 class Device:
@@ -25,11 +27,15 @@ class Device:
         self.network = hardware.network()
         self.model = hardware.model()
         self.nic = self.network.main
-        self.address = hardware.address(self.nic)
+        self.address = net.address(self.nic)
         self.gateway, routed = hardware.route()
         # no address on the main adapter: the one of the default route (the device is reachable there)
-        if not self.address and (address := hardware.address(routed)):
+        if not self.address and (address := net.address(routed)):
             self.nic, self.address = routed, address
+
+    @cached_property
+    def unattended_log(self) -> str:
+        return files.read(UNATTENDED) or ""
 
     @cached_property
     def facts(self) -> dict[str, str]:

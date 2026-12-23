@@ -322,13 +322,13 @@ ok "browser: Chrome and Edge refused where they do not exist (arm64), with the r
 sed -i '/^BROWSER=/d; /^WEB_BUTTON=/d; /^WEB_URL=/d; /^WEB_ALLOW=/d' $OTR_CONF
 $OTR/browser-policy.sh nostart
 # the key of a browser repository is taken only when it holds the pinned main keys and no other (browser-install.sh):
-# the fingerprints are read by lib/pgp-fpr.py (no gpg on the device), from an armored or a binary key file
+# the fingerprints are read by otr/signed.py (no gpg on the device), from an armored or a binary key file
 ok "browser keys: the fingerprints of an armored and of a binary key file are read; a key of the pins is taken, another one or an extra key is refused" '( . $OTR/lib/browsers.sh; F=/src/tests/fixtures; A=5C2CB92015758D6A9AA5FFC2623D2D4B367E743C; B=A33E76C42F50770EBA266522C339CCB29394D399
   OTR_BROWSERS="t1|T|t|amd64|r|k|asc|l|$A
 t2|T|t|amd64|r|k|asc|l|$B
 t3|T|t|amd64|r|k|asc|l|$A $B
 t4|T|t|amd64|r|k|asc|l|"
-  [ "$(python3 $OTR/lib/pgp-fpr.py $F/pgp-test-key1.txt)" = $A ] && [ "$(python3 $OTR/lib/pgp-fpr.py $F/pgp-test-key1.bin)" = $A ] &&
+  [ "$($OTR/run signed $F/pgp-test-key1.txt)" = $A ] && [ "$($OTR/run signed $F/pgp-test-key1.bin)" = $A ] &&
   bro_key_ok t1 $F/pgp-test-key1.txt && bro_key_ok t1 $F/pgp-test-key1.bin && ! bro_key_ok t1 $F/pgp-test-key2.txt && ! bro_key_ok t4 $F/pgp-test-key1.txt &&
   cat $F/pgp-test-key1.txt $F/pgp-test-key2.txt > /tmp/pgp-two && ! bro_key_ok t1 /tmp/pgp-two && bro_key_ok t3 /tmp/pgp-two && ! bro_key_ok t1 /nonexistent; r=$?; rm -f /tmp/pgp-two; exit $r )'
 

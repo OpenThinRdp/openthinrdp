@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import client, connect, files, hardware, paths, shell
+from ... import client, connect, files, hardware, net, paths, shell
 from ...events import event
 from ...freerdp import Who
 from ...session import tell
@@ -17,7 +17,7 @@ from ...settings.schema import Schema, Setting
 from .. import diagnostics, keyboard
 from . import bluetooth, pin, wifi
 from .display import Page
-from .fields import Field, field
+from .fields import PASSWORDS, Field, field
 from .style import dp
 from .widgets import actions, button, label, restyle, row, scrolled
 
@@ -27,7 +27,6 @@ if TYPE_CHECKING:
 TAILSCALE = paths.RUN / "openthinrdp-tailscale"  # the state as vpn.sh writes it: "kind data"
 TERMINAL = ("xterm", "-fa", "Monospace", "-fs", "11")
 BLUETOOTH = Path("/sys/class/bluetooth")
-PASSWORDS = {"WIFI_PSK", "EAP_PASSWORD", "MGMT_PASSWORD"}  # not all in the schema, never shown
 
 
 def _tailscale(kiosk: "Kiosk") -> str:
@@ -50,7 +49,7 @@ async def _values(kiosk: "Kiosk") -> dict[str, str]:
         "DOT1X_STATE": (await shell.answer(paths.HOME / "dot1x.sh", "status")).strip(),
         "TS_STATE": _tailscale(kiosk),
     }
-    found, gateway = hardware.address(hardware.network().main), hardware.route()[0]
+    found, gateway = net.address(hardware.network().main), hardware.route()[0]
     if settings.get("NETMODE") != "static" and found:
         address = ipaddress.ip_interface(found)
         shown |= {"IPADDR": str(address.ip), "NETMASK": str(address.netmask)} | (

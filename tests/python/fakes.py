@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, connect, paths, redirect, shell, uevents, x11
+from otr import client, conf, connect, hardware, paths, redirect, shell, uevents, x11
 from otr.freerdp import Desk
 from otr.session import watch
 from otr.session.person import Button
@@ -155,7 +155,7 @@ class Device(unittest.TestCase):
             (paths, "EVENTS", self.folder / "events"),
             (paths, "STATE", self.folder),
             (paths, "ETC", self.folder / "etc"),
-            (redirect, "SYS", self.folder / "sys"),
+            (hardware, "SYS", self.folder / "sys"),
             (redirect, "DEV", self.folder / "dev"),
             (uevents, "Changes", Uevents),
             (shell, "call", mock.Mock()),
@@ -165,7 +165,7 @@ class Device(unittest.TestCase):
         ):
             self.patch(owner, name, value)
         for owner, name, result in (
-            (connect, "network", ""),
+            (connect, "lacking", ""),
             (connect, "own_ip", "192.0.2.9"),
             (connect, "addresses", ["192.0.2.1"]),
             (connect, "learnable_mac", ""),

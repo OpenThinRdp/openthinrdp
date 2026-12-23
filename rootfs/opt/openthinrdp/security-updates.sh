@@ -11,7 +11,8 @@
 #                              there room on the disk for them? unattended-upgrades checks nothing, and a disk that
 #                              fills up in the middle of dpkg leaves half-installed packages
 [ "${1:-}" = room ] || {
-  echo "usage: security-updates.sh room" >&2; exit 2
+  echo "usage: security-updates.sh room" >&2
+  exit 2
 }
 . /opt/openthinrdp/lib/common.sh
 . "$OTR/lib/apt.sh"

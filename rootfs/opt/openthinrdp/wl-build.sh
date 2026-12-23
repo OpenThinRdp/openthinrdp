@@ -46,7 +46,8 @@ wl_build() {
   fi
   rm -rf "$t"
   [ -z "$why" ] || {
-    echo "$why"; return 1
+    echo "$why"
+    return 1
   }
 }
 
@@ -76,14 +77,17 @@ case "${1:-}" in
   [0-9]*)
     # a kernel version only, as a name of one folder of /usr/lib/modules
     [[ $1 =~ ^[0-9][0-9A-Za-z._+-]*$ ]] || {
-      echo "usage: wl-build.sh new | KERNEL"; exit 2
+      echo "usage: wl-build.sh new | KERNEL"
+      exit 2
     }
     [ -d "/usr/lib/modules/$1" ] || {
-      echo "wl-build.sh: no kernel $1"; exit 1
+      echo "wl-build.sh: no kernel $1"
+      exit 1
     }
     wl_build "$1"
     ;;
   *)
-    echo "usage: wl-build.sh new | KERNEL"; exit 2
+    echo "usage: wl-build.sh new | KERNEL"
+    exit 2
     ;;
 esac

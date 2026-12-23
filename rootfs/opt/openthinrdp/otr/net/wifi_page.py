@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import conf, events, files, paths
-from ..settings import pin, save
+from ..settings import central, pin, save
 from ..settings.device import Device, started_by_kiosk
 from . import run, wireless
 from .wifi import KNOWN_MAX, OTHERS, add, forget_known, known, known_names, update
@@ -46,7 +46,7 @@ def _central_other(ssid: str) -> bool:
     sets = [
         v["WIFI_SSID"]
         for f in paths.STATE.glob("central-*.conf")
-        if "WIFI_SSID" in (v := conf.parse((files.read(f) or "").removeprefix("\ufeff")))
+        if "WIFI_SSID" in (v := central.parse(files.read(f) or ""))
     ]
     return bool(sets) and ssid not in sets
 
@@ -70,8 +70,7 @@ class _Join:
 
     ssid: str
     key: str  # in hex
-    pin: str  # of the settings, "" without one
-    given: dict[str, str]  # the settings that change
+    given: dict[str, str]  # the settings that change, and the PIN typed for them
     own: bool  # one more network of the device: the settings stay
     main: bool  # it is the main network of the settings
     was_on: bool
@@ -86,47 +85,56 @@ def _asked(ssid: str, psk: str, typed_pin: str) -> _Join:
         if slot and not main
         else {"WIFI": "on", "WIFI_SSID": ssid, "WIFI_SECURITY": "psk", "WIFI_PSK": psk}
     )
-    return _Join(ssid, key, typed_pin, given, not main and not slot, main, get("WIFI") == "on")
+    if typed_pin:
+        given["SETTINGS_PIN"] = typed_pin
+    return _Join(ssid, key, given, not main and not slot, main, get("WIFI") == "on")
 
 
 def join(nic: str, ssid: str, psk: str, typed_pin: str, device: Device) -> str:
     """The network tried, saved and started: its result line."""
     asked = _asked(ssid, psk, typed_pin)
-    # checked BEFORE the Wi-Fi of now is stopped: a save refused after the try would leave the device without Wi-Fi
-    if refused := _save(asked.given, device, only_check=True):
+    # one more network of the device changes no setting. Else checked BEFORE the Wi-Fi of now is stopped, as the save
+    # will be: one refused stops nothing
+    if not asked.own and (refused := _save(asked.given, device, only_check=True)):
         events.event(f"Wi-Fi from the page: {ssid} not tried, the settings would be refused: {refused}")
         raise Ended(f"saveerror {refused}")
-    _tried(nic, asked)
-    _step("save")
-    _keep(nic, asked, device)
+    with _stopped(nic, asked.was_on):
+        _tried(nic, asked)
+        _step("save")
+        _keep(asked, device)
     _step("dhcp")
     return _started(nic, asked)
 
 
-def _tried(nic: str, asked: _Join) -> None:
-    """With the Wi-Fi of now stopped; a network not joined brings it back."""
+@contextlib.contextmanager
+def _stopped(nic: str, was_on: bool) -> Iterator[None]:
+    """The Wi-Fi of now stopped while a network is tried and kept: whatever ends that, it comes back."""
     _step("stop")
     radio(nic, False)
+    try:
+        yield
+    except BaseException:
+        if was_on:
+            radio(nic, True)
+        raise
+
+
+def _tried(nic: str, asked: _Join) -> None:
     run("ip", "link", "set", nic, "up")
     _step("test")
     if (tried := try_key(nic, asked.ssid, asked.key, conf.Layers().get("WIFI_COUNTRY"))) != "ok":
-        if asked.was_on:
-            radio(nic, True)
         events.event(f"Wi-Fi from the page: {asked.ssid} not joined ({tried}), the settings of before kept")
         raise Ended(tried)
 
 
-def _keep(nic: str, asked: _Join, device: Device) -> None:
+def _keep(asked: _Join, device: Device) -> None:
     if asked.own:
         add(asked.ssid, asked.key)
         update({}, force=True)
         count = f"{len(known())} of {KNOWN_MAX}"
         events.event(f"Wi-Fi from the page: {asked.ssid} added to the networks of this device ({count})")
         return
-    pin_too = {"SETTINGS_PIN": asked.pin} if asked.pin else {}
-    if refused := _save({**asked.given, **pin_too}, device):
-        if asked.was_on:
-            radio(nic, True)
+    if refused := _save(asked.given, device):
         raise Ended(f"saveerror {refused}")
 
 

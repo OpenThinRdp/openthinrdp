@@ -18,7 +18,8 @@ usb_of_block() {
   d=$(readlink -f "/sys/class/block/$1" 2>/dev/null) || return 1
   while [ -n "$d" ] && [ "$d" != / ]; do
     [ -f "$d/idVendor" ] && {
-      echo "$d"; return 0
+      echo "$d"
+      return 0
     }
     d=$(dirname "$d")
   done

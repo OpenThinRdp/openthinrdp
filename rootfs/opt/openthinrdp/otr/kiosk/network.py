@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from .. import hardware, shell
+from .. import hardware, net, shell
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,7 @@ def bars(dbm: float) -> int:
 
 
 def _address(nic: str) -> str:
-    return hardware.address(nic).partition("/")[0]
+    return net.address(nic).partition("/")[0]
 
 
 def link() -> Link:

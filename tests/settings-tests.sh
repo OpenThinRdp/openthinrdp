@@ -10,7 +10,6 @@ printf 'TITLE=\n' >>/etc/openthinrdp/openthinrdp.conf
 ok "empty device value clears the site value" '[ -z "$(cfg TITLE)" ]'
 : >/etc/openthinrdp/openthinrdp.conf
 : >/etc/openthinrdp/site.conf
-ok "cfg_num falls back on garbage" '[ "$(printf "SHUTDOWN_SECS=abc\n" > /etc/openthinrdp/openthinrdp.conf; cfg_num SHUTDOWN_SECS 10)" = 10 ]'
 ok "kv: the first line of the key in the first file that has it, CR out; a key is no pattern; nothing and 1 when none has it" '( printf "version=0.4.8\r\nversion=0.1\nfile=a.tgz\n" > /tmp/kv1; printf "file=b.tgz\nmajor=1\n" > /tmp/kv2; [ "$(kv version /tmp/kv1 /tmp/kv2)" = 0.4.8 ] &&
   [ "$(kv major /tmp/none /tmp/kv1 /tmp/kv2)" = 1 ] && [ "$(kv file /tmp/kv1 /tmp/kv2)" = a.tgz ] && [ -z "$(kv "vers.*" /tmp/kv1)" ] &&
   ! kv nothing /tmp/kv1 /tmp/kv2; r=$?; rm -f /tmp/kv1 /tmp/kv2; exit $r )'

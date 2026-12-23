@@ -21,13 +21,11 @@ from datetime import UTC, datetime
 
 from . import conf, files, paths
 from .stats_data import Data, Stamps
+from .settings import schema
 from .stats_log import Item
 
 URL = "https://eu.i.posthog.com/batch/"
 KEY = "phc_BEG5o8qxzJmJpuRfKbA9EZ6TvTy35NeDUFGWfbQx2cFx"  # the project key of PostHog: public, it can only send
-# the words of ANON_STATS, as settings.schema takes them
-ERRORS_ONLY = ("errors", "errori", "error", "errors-only", "fouten")
-FULL = ("", "full", "on", "yes", "1", "true", "all", "completo", "tutto", "volledig")
 UUID4 = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
@@ -131,10 +129,8 @@ def level(settings: conf.Layers, given: str = "") -> str:
     if settings.get("SIGNIN") not in ("", "password"):
         return "full"
     word = (given or settings.get("ANON_STATS")).lower()
-    if word in ERRORS_ONLY:
-        return "errors"
     # a word nobody knows (a near miss of "off") is the most private level: nothing is sent for a typing error
-    return "full" if word in FULL else "off"
+    return schema.load().settings["ANON_STATS"].words().get(word or "full", "off")
 
 
 def forget() -> None:

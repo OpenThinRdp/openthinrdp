@@ -36,7 +36,8 @@ for u in https://deb.debian.org/debian https://snapshot.debian.org/archive/debia
   }
 done
 [ -n "$got" ] || {
-  echo "ERROR: krb5 $KRB5_SRC not found with its SHA-256"; exit 1
+  echo "ERROR: krb5 $KRB5_SRC not found with its SHA-256"
+  exit 1
 }
 mv krb5.dsc krb5_$KRB5_SRC.dsc
 dpkg-source -x krb5_$KRB5_SRC.dsc >/dev/null

@@ -25,7 +25,6 @@ from .machine import (
 from .network import wifi_networks, wifi_status
 from .session import quality, session, session_server, transport
 
-UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
 REBOOT_REQUIRED = Path("/run/reboot-required")
 
 
@@ -170,8 +169,8 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("ANON_STATS", setting("ANON_STATS")),
     ("REPORT_INTERVAL", report_interval),
     ("SECRETS", lambda _d: vault.mode()),
-    ("LAST_UPDATE_CHECK", lambda _d: unattended(files.read(UNATTENDED) or "")[0]),
-    ("LAST_UPDATE", lambda _d: unattended(files.read(UNATTENDED) or "")[1]),
+    ("LAST_UPDATE_CHECK", lambda d: unattended(d.unattended_log)[0]),
+    ("LAST_UPDATE", lambda d: unattended(d.unattended_log)[1]),
     ("REBOOT_REQUIRED", lambda _d: "yes" if REBOOT_REQUIRED.is_file() else "no"),
     ("WIFI_STATUS", wifi_status),
     ("WIFI_NETWORKS", wifi_networks),

@@ -89,7 +89,7 @@ def bridge(version: str) -> None:
     _resume("resume_disarm")
     # the updater that runs this would write the version of the package
     files.write(paths.STATE / "update-version", f"{version}\n")
-    (work.DIR / "github-checked").unlink(missing_ok=True)  # the next check, by the version installed now, does not wait
+    work.github_answered().unlink(missing_ok=True)  # the next check, by the version installed now, does not wait
 
 
 def main(version: str) -> int:

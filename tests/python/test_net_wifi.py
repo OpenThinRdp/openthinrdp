@@ -1,11 +1,17 @@
 """The Wi-Fi: the search read, the file of wpa_supplicant, a join and each way it can stop."""
 
+import hashlib
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
+from otr import conf, paths
 from otr.net import eap, wifi, wifi_adapter, wifi_page
 from otr.net.render import hexed
+from otr.settings import apply, central, pin, save
+from otr.settings import device as settings_device
 
 SCAN = """BSS 00:11:22:33:44:55(on wlan0)
 \tsignal: -70.00 dBm
@@ -171,6 +177,101 @@ class Join(unittest.TestCase):
         for ssid, psk in (("", "password1"), ("x" * 33, "password1"), ("Office", "short"), ("Office", "p" * 64)):
             with self.subTest(ssid=ssid, psk=psk):
                 self.assertEqual(self.join(ssid, psk), "invalid")
+
+
+class Kiosk(settings_device.Device):
+    """The real device of the settings, with the programs a test computer may lack."""
+
+    has_wpa = True
+    browsers = ["chromium"]
+
+    def wifi_key(self, network: str) -> str:
+        return ""
+
+
+class Managed(unittest.TestCase):
+    """The page on a device with a management folder: its real files, the real check and save."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        (self.dir / "etc").mkdir()
+        self.radio: list[bool] = []
+        self.kept: list[str] = []
+        layers = (self.dir / "conf", self.dir / "site", paths.HOME / "defaults.conf")
+        for owner, name, value in (
+            (conf.Layers.__init__, "__defaults__", (layers,)),
+            (paths, "CONF", self.dir / "conf"),
+            (paths, "STATE", self.dir),
+            (paths, "ETC", self.dir / "etc"),
+            (paths, "EVENTS", self.dir / "events"),
+            (central, "PENDING", self.dir / "local-pending.conf"),
+            (pin, "OWN", self.dir / "etc/settings-pin"),
+            (pin, "SITE", self.dir / "etc/settings-pin-site"),
+            (pin, "FAILS", self.dir / "pin-fails"),
+            (pin, "LOCK", self.dir / "pin.lock"),
+            (pin, "HANDBACK", self.dir / "handback"),
+            (save, "LOCK", self.dir / "settings.lock"),
+            (apply, "everything", lambda check: []),
+            (wifi_page, "LOCK", self.dir / "wifi.lock"),
+            (wifi_page, "Device", Kiosk),
+            (wifi_page, "started_by_kiosk", lambda: True),
+            (wifi_page, "wireless", lambda: ["wlan0"]),
+            (wifi_page, "radio", lambda nic, on: self.radio.append(on)),
+            (wifi_page, "run", mock.Mock()),
+            (wifi_page, "try_key", lambda *a: "ok"),
+            (wifi_page, "routable", lambda *a: "192.0.2.9/24"),
+            (wifi_page, "prefer", lambda *a: ""),
+            (wifi_page, "add", lambda ssid, key: self.kept.append(ssid)),
+            (wifi_page, "update", mock.Mock()),
+            (wifi_page, "known", list),
+            (wifi_page, "_step", mock.Mock()),
+        ):
+            patch = mock.patch.object(owner, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def device(self, settings: str, folder: str, typed_pin: str = "") -> None:
+        (self.dir / "conf").write_text(settings)
+        (self.dir / "central-common.conf").write_text(folder)
+        if typed_pin:
+            (self.dir / "etc/settings-pin").write_text(hashlib.sha256(typed_pin.encode()).hexdigest())
+
+    def join(self, ssid: str, typed_pin: str = "") -> str:
+        try:
+            return wifi_page.connect([ssid, "password1", typed_pin])
+        except wifi_page.Ended as result:
+            return str(result)
+
+    def test_a_personal_network_leaves_the_settings_of_the_folder_alone(self) -> None:
+        office = "WIFI=on\nWIFI_SSID=Office\n"
+        self.device(office, office)
+        self.assertEqual(self.join("Home"), "added 192.0.2.9")
+        self.assertEqual(self.kept, ["Home"])
+
+    def test_the_pin_lets_change_what_the_folder_sets(self) -> None:
+        self.device("WIFI=off\n", "WIFI=off\n", "1234")
+        self.assertEqual(self.join("Home", "1234"), "ok 192.0.2.9")
+        self.assertIn("WIFI=on\n", (self.dir / "local-pending.conf").read_text())
+
+    def test_a_wrong_pin_counts_once_and_stops_nothing(self) -> None:
+        self.device("WIFI=off\n", "WIFI=off\n", "1234")
+        self.assertEqual(self.join("Home", "9999"), "pin")
+        self.assertEqual((self.dir / "pin-fails").read_text().split()[0], "1")
+        self.assertEqual(self.radio, [])
+
+    def test_what_the_save_would_refuse_stops_nothing(self) -> None:
+        self.device("WIFI=off\n", "WIFI=off\n")
+        self.assertTrue(self.join("Home").startswith("saveerror "))
+        self.assertEqual(self.radio, [])
+
+    def test_the_wifi_of_before_comes_back_when_keeping_fails(self) -> None:
+        office = "WIFI=on\nWIFI_SSID=Office\n"
+        self.device(office, office)
+        with mock.patch.object(wifi_page, "add", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            self.join("Home")
+        self.assertEqual(self.radio, [False, True])
 
 
 if __name__ == "__main__":

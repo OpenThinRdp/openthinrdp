@@ -22,6 +22,7 @@ async def watch(kiosk: "Kiosk") -> None:
     window = None
     try:
         while True:
+            kiosk.update_due.clear()
             done = None if kiosk.busy else device.updating()
             if done is None and window:
                 window.destroy()
@@ -32,7 +33,10 @@ async def watch(kiosk: "Kiosk") -> None:
                 window = popup(row(icon("update", size=28), column(text, bar, gap=6), gap=14))
             if done is not None:
                 bar.set_fraction(done / 100)
-            await asyncio.sleep(EVERY)
+            if window:  # its progress, and an updater that ends without a word
+                await asyncio.sleep(EVERY)
+            else:
+                await kiosk.update_due.wait()
     finally:
         if window:
             window.destroy()

@@ -16,7 +16,8 @@ case "$1" in
   wireguard) P="wireguard-tools" ;;
   openvpn) P="openvpn" ;;
   *)
-    echo "usage: need.sh chromium|bluetooth|smartcard|wireguard|openvpn [check]" >&2; exit 2
+    echo "usage: need.sh chromium|bluetooth|smartcard|wireguard|openvpn [check]" >&2
+    exit 2
     ;;
 esac
 M=$(for p in $P; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
@@ -38,7 +39,8 @@ install -d "$OTR_LOG"
 AL="$OTR_LOG/need-$1.log"
 if [ -z "$why" ] && apt_install $M >"$AL" 2>&1; then
   rm -f "/run/openthinrdp-need-$1" "$AL"
-  ev "$1 installed"; exit 0
+  ev "$1 installed"
+  exit 0
 fi
 [ -z "$why" ] && {
   why=$(grep -m1 -E '^(E|W): ' "$AL" 2>/dev/null | head -c 200)

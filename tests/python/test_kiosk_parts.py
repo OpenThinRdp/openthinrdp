@@ -208,7 +208,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
             mock.patch.object(firststart.wifi, "open", page("wifi")),
             mock.patch.object(firststart.settings_page, "open", page("settings")),
             mock.patch.object(firststart, "NETWORK_SOON", 0),
-            mock.patch.object(firststart.connect, "network", mock.AsyncMock(return_value=online)),
+            mock.patch.object(firststart.connect, "lacking", mock.AsyncMock(return_value=online)),
         ):
             await firststart.run(self.kiosk)
         for work in self.work:

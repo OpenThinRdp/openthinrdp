@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 import cairo
 from gi.repository import Gdk, Gtk
 
-from ... import client, files, hardware
+from ... import client, files, hardware, uevents
 from ...events import event
 from .icons import icon
 from .style import WHITE, dp
@@ -24,7 +24,8 @@ if TYPE_CHECKING:
 
 MOUNTS = Path("/proc/mounts")
 SAID = 6  # seconds a notice stays
-EVERY = 0.15  # seconds: the pointer is looked at, the devices once a second
+# seconds between looks at the pointer (the session has it: no event says it moved) and, once a second, at the mounts
+EVERY = 0.15
 CLOCK = 48  # pixels at 100%: the taskbar of Windows
 
 
@@ -164,15 +165,23 @@ class Corner:
             self.note.destroy()
 
 
+async def _plugging(corner: Corner, changes: uevents.Changes) -> None:
+    """The devices said as the kernel announces them."""
+    before = devices()
+    while True:
+        await changes.next()
+        now = devices()
+        corner.changed(before, now)
+        before = now
+
+
 async def over_session(kiosk: "Kiosk") -> None:
     """Until cancelled."""
-    corner, before, turn = Corner(kiosk), devices(), 0
+    corner, turn = Corner(kiosk), 0
+    plugging = asyncio.create_task(_plugging(corner, uevents.Changes("usb")))
     try:
         while True:
             if turn % round(1 / EVERY) == 0:
-                now = devices()
-                corner.changed(before, now)
-                before = now
                 corner.eject_tab(mounted())
             if corner.pressed.is_set():
                 await corner.eject()
@@ -181,4 +190,5 @@ async def over_session(kiosk: "Kiosk") -> None:
             turn += 1
             await asyncio.sleep(EVERY)
     finally:
+        plugging.cancel()
         corner.close()

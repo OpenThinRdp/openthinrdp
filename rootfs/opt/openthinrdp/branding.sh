@@ -55,7 +55,8 @@ case "$1" in
   splash) splash ;;
   splash-now) splash_now ;;
   *)
-    echo "usage: $0 splash" >&2; exit 2
+    echo "usage: $0 splash" >&2
+    exit 2
     ;;
 esac
 exit 0

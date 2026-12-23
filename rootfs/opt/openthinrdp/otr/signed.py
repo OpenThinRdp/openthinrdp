@@ -10,6 +10,7 @@ without."""
 import base64
 import hashlib
 import re
+import sys
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -41,32 +42,64 @@ def _bytes(file: Path) -> bytes:
         return b""
 
 
-def openpgp_fingerprint(data: bytes) -> str:
-    """Of the first key, a version 4 public key, in armor or not; "" when there is none."""
-    try:
-        if armored := ARMOR.search(data.decode("ascii", "replace").replace("\r", "")):
-            data = base64.b64decode(armored[1])
-        head, first = data[0], data[1]
-        if head & 0x40:
-            tag = head & 0x3F
-            start, size = (
-                (2, first)
-                if first < 192
-                else (3, (first - 192 << 8) + data[2] + 192)
-                if first < 224
-                else (6, int.from_bytes(data[2:6]))
-            )
+def _length(data: bytes, at: int) -> tuple[int, int, int]:
+    """Of the OpenPGP packet at AT: its tag, where its body starts and ends. ValueError: not a whole packet."""
+    head = data[at]
+    if not head & 0x80:
+        raise ValueError("not a packet")
+    if head & 0x40:  # the new format
+        tag, first = head & 0x3F, data[at + 1]
+        if first < 192:
+            start, size = at + 2, first
+        elif first < 224:
+            start, size = at + 3, (first - 192 << 8) + data[at + 2] + 192
+        elif first == 255:
+            start, size = at + 6, int.from_bytes(data[at + 2 : at + 6])
         else:
-            tag, width = head >> 2 & 0xF, (1, 2, 4)[head & 3]
-            start, size = 1 + width, int.from_bytes(data[1 : 1 + width])
-        body = data[start : start + size]
-    except (IndexError, ValueError):
-        return ""
-    return (
-        hashlib.sha1(b"\x99" + len(body).to_bytes(2) + body).hexdigest().upper()
-        if tag == 6 and body[:1] == b"\x04"
-        else ""
-    )
+            raise ValueError("partial length")
+    else:
+        tag, kind = head >> 2 & 0xF, head & 3
+        if kind == 3:
+            raise ValueError("indeterminate length")
+        start = at + 1 + (1, 2, 4)[kind]
+        size = int.from_bytes(data[at + 1 : start])
+    if start + size > len(data):
+        raise ValueError("cut short")
+    return tag, start, start + size
+
+
+def _dearmored(data: bytes) -> bytes:
+    """Every block of an armored file, none left out; binary data as it is."""
+    if not data.lstrip().startswith(b"-----BEGIN"):
+        return data
+    text = "\n".join(line.strip() for line in data.decode("ascii", "replace").split("\n"))
+    blocks = ARMOR.findall(text)
+    if len(blocks) != text.count("-----BEGIN"):
+        raise ValueError("a block that is not a public key")
+    return b"".join(base64.b64decode(block) for block in blocks)
+
+
+def openpgp_fingerprints(data: bytes) -> list[str]:
+    """Of every main key in DATA, in armor or not; "unknown", which equals no fingerprint, for one that is not version
+    4. None at all when DATA is not whole OpenPGP."""
+    found, at = [], 0
+    try:
+        data = _dearmored(data)
+        while at < len(data):
+            tag, start, at = _length(data, at)
+            if tag == 6:
+                body = data[start:at]
+                digest = hashlib.sha1(b"\x99" + len(body).to_bytes(2) + body).hexdigest().upper()
+                found.append(digest if body[:1] == b"\x04" else "unknown")
+    except (IndexError, ValueError, OverflowError):
+        return []
+    return found
+
+
+def openpgp_fingerprint(data: bytes) -> str:
+    """Of the first main key; "" when there is none to tell."""
+    first = openpgp_fingerprints(data)[:1]
+    return first[0] if first and first[0] != "unknown" else ""
 
 
 def mldsa_key(data: bytes) -> bytes:
@@ -172,3 +205,13 @@ def verify(channel: str, file: Path, keys: Sequence[Key]) -> None:
         raise Refused("no post-quantum signature (.mldsa), SIGN_PQ=required")
     elif _required(channel).exists():
         raise Refused("no post-quantum signature (.mldsa), and this device has had good ones")
+
+
+def main(arguments: list[str]) -> None:
+    """run signed FILE: the fingerprints of the main keys of an OpenPGP key file, one a line (lib/browsers.sh)."""
+    for fingerprint in openpgp_fingerprints(_bytes(Path(arguments[0]))):
+        print(fingerprint)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

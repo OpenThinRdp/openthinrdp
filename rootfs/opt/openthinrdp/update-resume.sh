@@ -30,7 +30,8 @@ export -f systemctl
 (cd "$P" && OTR_RESUME=1 timeout 1500 bash ./install.sh) >>"${OTR_LOG:-/var/log/openthinrdp}/update-resume.log" 2>&1
 rc=$?
 [ $rc = 0 ] || {
-  say "software update ${V:-unknown}: finishing it failed (code $rc), tried again at the next start"; exit 1
+  say "software update ${V:-unknown}: finishing it failed (code $rc), tried again at the next start"
+  exit 1
 }
 if [ -n "$V" ]; then
   echo "$V" >"${OTR_LIB:-/var/lib/openthinrdp}/update-version"

@@ -11,32 +11,14 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 . "$HERE/freerdp.conf"
-ARCH=${ARCH:-amd64}
-# amd64 keeps the names it always had; another architecture gets "-<arch>" after the folder and the archive. Its
-# container image is the arm64 repository of the official Debian image, not "debian:trixie" with --platform: with
-# Docker's classic image store that would make the local "debian:trixie" an arm64 image for every later build.
-case $ARCH in
-  amd64)
-    SUF=""
-    IMG=debian:trixie
-    PLAT=()
-    ;;
-  arm64)
-    SUF=-arm64
-    IMG=arm64v8/debian:trixie
-    PLAT=(--platform linux/arm64)
-    ;;
-  *)
-    echo "ARCH must be amd64 or arm64"; exit 2
-    ;;
-esac
+. "$HERE/../common.sh"
+arch_container
 OUT=$ROOT/out/freerdp/$FREERDP_COMMIT$SUF
 [ -f "$OUT/SHA256SUMS" ] && {
-  echo "Already built: $OUT"; exit 0
+  echo "Already built: $OUT"
+  exit 0
 }
-ENGINE=$(command -v docker || command -v podman) || {
-  echo "Docker or Podman needed"; exit 1
-}
+engine_find
 if [ "$ARCH" != amd64 ] && [ "$(uname -m)" != aarch64 ]; then
   "$ENGINE" run --rm "${PLAT[@]}" "$IMG" true 2>/dev/null ||
     {
@@ -76,7 +58,8 @@ fi
   echo "$(uname -m): $(xfreerdp3 --version | head -1)"
   xfreerdp3 --buildconfig | grep -o "WITH_RDPEUDP=ON" || { echo "no UDP transport in this build"; exit 1; }' ||
   {
-    echo "the $ARCH packages in $OUT failed their check (kept: run again to check them again)"; exit 1
+    echo "the $ARCH packages in $OUT failed their check (kept: run again to check them again)"
+    exit 1
   }
 mv "$OUT/SHA256SUMS.unchecked" "$OUT/SHA256SUMS"
 # one archive to attach to a release (package names have "~" and "+", which release asset names do not keep)

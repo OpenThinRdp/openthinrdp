@@ -73,12 +73,6 @@ _cfg_get() {
   done
   return 1
 }
-# cfg_num KEY DEFAULT: a number, or DEFAULT when the value is missing or not a number
-cfg_num() {
-  local v
-  cfgv v "$1"
-  [[ $v =~ ^[0-9]{1,6}$ ]] && echo $((10#$v)) || echo "$2"
-}
 # kv KEY FILE...: the value of the first KEY= line in the first FILE that has the key, every CR out (a file edited on
 # Windows); nothing, and 1, when none has it. KEY is a name (letters, digits, _), anything else is refused, never taken
 # as a pattern. For the files of KEY=value lines that are not the settings of the device (cfg reads those): an update's
@@ -96,6 +90,12 @@ web_used() {
   local w
   w=$(cfg WEB_BUTTON)
   [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }
+}
+# the browser of this device: the one chosen (Chromium when none is), none without a web page
+browser_wanted() {
+  local b
+  b=$(cfg BROWSER)
+  if web_used; then echo "${b:-chromium}"; else echo none; fi
 }
 # a device with central settings (a management folder, the manager): the site decides, nothing is asked on the screen
 managed() { [ -s "$OTR_LIB/central-common.conf" ]; }
@@ -181,7 +181,8 @@ ca_trust() {
   mkdir -p "$n" || return 1
   if compgen -G "$OTR_ETC/ca/*.crt" >/dev/null && ! cp "$OTR_ETC"/ca/*.crt "$n"/ 2>/dev/null; then
     rm -rf "$n"
-    ev "certificate authorities of the site: not copied, the system trust store is as it was"; return 1
+    ev "certificate authorities of the site: not copied, the system trust store is as it was"
+    return 1
   fi
   rm -rf "$d.old"
   if { [ ! -e "$d" ] || mv "$d" "$d.old"; } && mv "$n" "$d"; then
@@ -189,7 +190,8 @@ ca_trust() {
   else
     [ -e "$d.old" ] && [ ! -e "$d" ] && mv "$d.old" "$d"
     rm -rf "$n"
-    ev "certificate authorities of the site: not put in place, the system trust store is as it was"; return 1
+    ev "certificate authorities of the site: not put in place, the system trust store is as it was"
+    return 1
   fi
   update-ca-certificates --fresh >/dev/null 2>&1 &&
     ev "certificate authorities of the site: $(find "$d" -name '*.crt' 2>/dev/null |

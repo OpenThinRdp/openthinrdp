@@ -32,7 +32,8 @@ case "$TYPE" in
     ;;
   iso9660 | udf) OPT="$SAFE,ro" ;;
   *)
-    ev "USB storage $1 ($TYPE, $LABEL) not mounted: only FAT, exFAT, NTFS and discs (ISO 9660, UDF)"; exit 0
+    ev "USB storage $1 ($TYPE, $LABEL) not mounted: only FAT, exFAT, NTFS and discs (ISO 9660, UDF)"
+    exit 0
     ;;
 esac
 mkdir -p "$MP"

@@ -8,7 +8,7 @@ import socket
 import urllib.request
 from pathlib import Path
 
-from .. import events, files, paths, shell
+from .. import events, files, paths, shell, signed
 from . import run
 
 STATE = Path("/run/openthinrdp-tailscale")  # its state for the settings screen: "kind data"
@@ -72,7 +72,7 @@ def install() -> None:
             f"https://pkgs.tailscale.com/stable/debian/{codename}.noarmor.gpg", timeout=120
         ) as answer:
             KEY.write_bytes(answer.read())
-        if run("python3", str(paths.HOME / "lib/pgp-fpr.py"), str(KEY)).stdout.strip() != FINGERPRINT:
+        if signed.openpgp_fingerprints(KEY.read_bytes()) != [FINGERPRINT]:
             KEY.unlink()
             raise OSError("not the key of Tailscale")
         LIST.write_text(f"deb [signed-by={KEY}] https://pkgs.tailscale.com/stable/debian {codename} main\n")

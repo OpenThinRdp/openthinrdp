@@ -34,7 +34,7 @@ bro_names() {
 }
 # bro_key_ok NAME FILE: the key file FILE (as downloaded) holds main keys of the maker's pinned fingerprints (bro NAME
 # pins) and no other: apt trusts every key of the file, so one extra key would let another repository sign the browser.
-# The fingerprints are read by lib/pgp-fpr.py (the device has no gpg). A maker that rotates its key makes every install
+# The fingerprints are read by otr/signed.py (the device has no gpg). A maker that rotates its key makes every install
 # fail with "not the one expected" until the new fingerprint is added to the pins of that browser here
 bro_key_ok() {
   local pins f n=0 bad=0
@@ -43,6 +43,6 @@ bro_key_ok() {
   while read -r f; do
     n=$((n + 1))
     [[ $pins == *" $f "* ]] || bad=1
-  done < <(python3 "${OTR:-/opt/openthinrdp}/lib/pgp-fpr.py" "$2" 2>/dev/null)
+  done < <("${OTR:-/opt/openthinrdp}/run" signed "$2" 2>/dev/null)
   [ $n -gt 0 ] && [ $bad = 0 ]
 }

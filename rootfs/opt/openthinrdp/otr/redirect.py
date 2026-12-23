@@ -12,12 +12,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from . import conf, files, paths, shell
+from . import conf, files, hardware, paths, shell
 from .events import event
 from .hardware import driver as driver_of
 from .hardware import read, usb_above, usb_id
 
-SYS = Path("/sys")
 DEV = Path("/dev")
 MOUNTS = Path("/proc/self/mountinfo")
 ID = re.compile(r"[0-9a-f]{4}:[0-9a-f]{4}")
@@ -67,7 +66,7 @@ def _system_ids() -> set[str]:
         if (
             len(words) > 4
             and not words[4].startswith("/media/")
-            and (device := usb_above(SYS / "dev/block" / words[2]))
+            and (device := usb_above(hardware.SYS / "dev/block" / words[2]))
         ):
             found.add(usb_id(device))
     return found
@@ -76,7 +75,7 @@ def _system_ids() -> set[str]:
 def touch_ids() -> set[str]:
     """Touch screens: the ones udev noted when they appeared, and the input devices the kernel marks as direct."""
     found = set((files.read(paths.STATE / "touch-usb") or "").lower().split())
-    for entry in SYS.glob("class/input/input*"):
+    for entry in hardware.SYS.glob("class/input/input*"):
         properties = read(entry / "properties")
         if (
             re.fullmatch("[0-9a-fA-F]+", properties)
@@ -87,7 +86,8 @@ def touch_ids() -> set[str]:
     return {i for i in found if ID.fullmatch(i)}
 
 
-def _device(folder: Path, *, network: bool, touch: bool, system: bool) -> UsbDevice:
+def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) -> UsbDevice:
+    folder = found.path
     interfaces, unbound, camera = [], [], False
     for entry in sorted(folder.glob("*:*")):
         if not (kind := read(entry / "bInterfaceClass")):
@@ -102,8 +102,8 @@ def _device(folder: Path, *, network: bool, touch: bool, system: bool) -> UsbDev
     node = str(DEV / "bus/usb" / f"{int(bus):03}" / f"{int(number):03}") if bus.isdigit() and number.isdigit() else ""
     return UsbDevice(
         folder.name,
-        usb_id(folder),
-        read(folder / "product"),
+        found.ident,
+        found.name,
         tuple(interfaces),
         network,
         touch,
@@ -116,12 +116,11 @@ def _device(folder: Path, *, network: bool, touch: bool, system: bool) -> UsbDev
 
 def read_usb() -> list[UsbDevice]:
     """The USB devices plugged in now, hubs aside."""
-    adapters = {usb_above(a) for a in SYS.glob("class/net/*/device")}
+    adapters = {usb_above(a) for a in hardware.SYS.glob("class/net/*/device")}
     touch, system = touch_ids(), _system_ids()
     return [
-        _device(d, network=d.resolve() in adapters, touch=usb_id(d) in touch, system=usb_id(d) in system)
-        for d in sorted(SYS.glob("bus/usb/devices/[0-9]*-*"))
-        if ":" not in d.name and (d / "idVendor").is_file() and read(d / "bDeviceClass") != "09"
+        _device(u, network=u.path.resolve() in adapters, touch=u.ident in touch, system=u.ident in system)
+        for u in hardware.usb()
     ]
 
 

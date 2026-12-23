@@ -31,7 +31,8 @@ inch systemctl enable openthinrdp-growroot.service
 rpi_boot_files() {
   inch env DEB_MAINT_PARAMS=configure /etc/kernel/postinst.d/z50-raspi-firmware
   grep -q 'root=LABEL=RASPIROOT' "$T/boot/firmware/cmdline.txt" || {
-    echo "cmdline.txt without the root partition"; exit 1
+    echo "cmdline.txt without the root partition"
+    exit 1
   }
   boot=$T/boot/firmware
   ls "$boot"/bcm2711-rpi-4-b.dtb "$boot"/start4.elf "$boot"/vmlinuz-* "$boot"/initrd.img-* >/dev/null

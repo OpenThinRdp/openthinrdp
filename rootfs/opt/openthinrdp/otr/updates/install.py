@@ -13,7 +13,6 @@ from ..events import event
 from . import work
 
 LONGEST = 1800  # seconds for install.sh
-HANDBACK = paths.RUN / "openthinrdp-pin-handback"
 POWER = (
     paths.KIOSK_RUN / "openthinrdp-poweroff-pending"
 )  # Shut down or Restart pressed during the install: the kiosk waits for it
@@ -96,26 +95,36 @@ def install(version: str, *, back: bool) -> int:
         return 1
     work.say(f"installing: {version} (since {work.now()})")
     event(f"software update {version}: installing")
-    HANDBACK.unlink(missing_ok=True)
+    pin.HANDBACK.unlink(missing_ok=True)
     with device.UPDATE.open("a") as progress:  # its lock says that an update runs, however it ends
         fcntl.flock(progress, fcntl.LOCK_EX)
         device.UPDATE.write_text(f"2 {version}\n")
         try:
-            _run(version, package, log, back=back)
-        except Failed as why:
-            attempt = work.Attempts(version).count
-            work.say(f"ERROR {version}: {why}, attempt {attempt}/{work.Attempts.MOST}, log {log}")
-            event(f"software update {version} FAILED: {why}: {_last_line(log)}")
-            code = 1
-        else:
-            _installed(version, package)
-            code = 0
-        device.UPDATE.unlink(missing_ok=True)
+            return _attempt(version, package, log, back=back)
+        finally:
+            device.UPDATE.unlink(missing_ok=True)
+            _power_off_if_asked()
+
+
+def _attempt(version: str, package: Path, log: Path, *, back: bool) -> int:
+    try:
+        _run(version, package, log, back=back)
+        _installed(version, package)
+    except Exception as e:  # a full disk, a package that cannot be read: a failed install like any other
+        why = str(e) if isinstance(e, Failed) else repr(e)
+        attempt = work.Attempts(version).count
+        work.say(f"ERROR {version}: {why}, attempt {attempt}/{work.Attempts.MOST}, log {log}")
+        event(f"software update {version} FAILED: {why}: {_last_line(log)}")
+        return 1
+    return 0
+
+
+def _power_off_if_asked() -> None:
+    """Shut down or Restart was pressed while the install ran."""
     if POWER.is_file():
         action = "reboot" if (files.read(POWER) or "").strip() == "reboot" else "poweroff"
         event(f"{action} after the software update")
         shell.succeeds("systemctl", "--no-block", action)
-    return code
 
 
 def _installed(version: str, package: Path) -> None:

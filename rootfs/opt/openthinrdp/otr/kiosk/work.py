@@ -9,7 +9,7 @@ from pathlib import Path
 
 from gi.repository import Gio
 
-from .. import freerdp, paths, shell
+from .. import device, freerdp, paths, shell
 from ..conf import Layers
 from ..events import event
 from . import firststart, notice, xserver
@@ -59,12 +59,16 @@ async def _forever(kiosk: Kiosk) -> None:
     sys.exit(0)
 
 
+def _on_change(file: Path, event_set: asyncio.Event) -> Gio.FileMonitor:
+    monitor = Gio.File.new_for_path(str(file)).monitor_file(Gio.FileMonitorFlags.NONE, None)
+    monitor.connect("changed", lambda *_: event_set.set())
+    return monitor
+
+
 def _watch_files(kiosk: Kiosk) -> list[Gio.FileMonitor]:
     """Kept by the caller: a monitor nobody holds stops."""
-    watching = [Gio.File.new_for_path(str(file)).monitor_file(Gio.FileMonitorFlags.NONE, None) for file in DRAWN_FROM]
-    for monitor in watching:
-        monitor.connect("changed", lambda *_: kiosk.changed.set())
-    return watching
+    drawn = [_on_change(file, kiosk.changed) for file in DRAWN_FROM]
+    return [*drawn, _on_change(device.UPDATE, kiosk.update_due)]
 
 
 async def _video_engine(kiosk: Kiosk) -> None:
