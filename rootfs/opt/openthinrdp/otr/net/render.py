@@ -24,13 +24,33 @@ def domain(get: Get) -> str:
     return found if "." in found else ""
 
 
+def _addresses(get: Get, fixed: bool, up: bool) -> tuple[str, str, str]:
+    """(address, DNS servers, search domains) set on the adapter itself."""
+    own = [d for d in (get("DNS1"), get("DNS2")) if d] if get("DNS1") else []
+    address = f"{get('IPADDR')}/{ipaddress.ip_network('0.0.0.0/' + get('NETMASK')).prefixlen}" if fixed else ""
+    if not up:
+        return address, "", ""
+    # ~local: the names of an Active Directory domain ending in .local go to the DNS servers, not to mDNS
+    return address, " ".join(own), " ".join(filter(None, (domain(get) if own else "", "~local")))
+
+
+def _dhcp4(get: Get, metric: int) -> list[tuple[str, object]]:
+    own = "no" if get("DNS1") else "yes"  # DNS servers of the settings: none of the DHCP server
+    return [
+        ("ClientIdentifier", "mac"),
+        ("RouteMetric", metric),
+        ("UseMTU", "yes"),
+        ("UseHostname", "no"),
+        ("UseDNS", own),
+        ("UseDomains", own),
+        ("UseNTP", "no" if get("NTP") else "yes"),
+    ]
+
+
 def _network(get: Get, match: str, *, metric: int = 0, fixed: bool = False) -> str:
     """One .network file: by DHCP with a metric, with the fixed address of the settings, or only brought up."""
     dhcp, up = metric > 0, metric > 0 or fixed
-    own = [d for d in (get("DNS1"), get("DNS2")) if d] if get("DNS1") else []
-    address = f"{get('IPADDR')}/{ipaddress.ip_network('0.0.0.0/' + get('NETMASK')).prefixlen}" if fixed else ""
-    # ~local: the names of an Active Directory domain ending in .local go to the DNS servers, not to mDNS
-    search = " ".join(filter(None, (domain(get) if own else "", "~local"))) if up else ""
+    address, servers, search = _addresses(get, fixed, up)
     return ini(
         ("Match", [("Name", match)]),
         ("Link", [("RequiredForOnline", "no")]),
@@ -42,24 +62,11 @@ def _network(get: Get, match: str, *, metric: int = 0, fixed: bool = False) -> s
                 ("IPv6AcceptRA", "yes" if up else "no"),
                 ("IgnoreCarrierLoss", "3s"),
                 ("Address", address),
-                ("DNS", " ".join(own) if up else ""),
+                ("DNS", servers),
                 ("Domains", search),
             ],
         ),
-        (
-            "DHCPv4",
-            [
-                ("ClientIdentifier", "mac"),
-                ("RouteMetric", metric),
-                ("UseMTU", "yes"),
-                ("UseHostname", "no"),
-                ("UseDNS", "no" if own else "yes"),
-                ("UseDomains", "no" if own else "yes"),
-                ("UseNTP", "no" if get("NTP") else "yes"),
-            ]
-            if dhcp
-            else [],
-        ),
+        ("DHCPv4", _dhcp4(get, metric) if dhcp else []),
         ("IPv6AcceptRA", [("UseDNS", "no"), ("DHCPv6Client", "no"), ("Token", "prefixstable")] if up else []),
         ("Route", [("Gateway", get("GATEWAY")), ("Metric", WIRED_METRIC)] if fixed and get("GATEWAY") else []),
     )

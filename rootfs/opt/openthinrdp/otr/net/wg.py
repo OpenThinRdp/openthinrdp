@@ -1,0 +1,141 @@
+"""WireGuard: a .netdev and a .network of networkd. The private key is made on the device and never leaves it (a
+secret), its public key goes to the report."""
+
+import re
+import shutil
+import socket
+import time
+from pathlib import Path
+
+from .. import events, files, paths
+from . import SYS, Refused, forget_secret, host_port, run, secret_path, store_secret, switched
+from .render import WG, Get, domain, wireguard
+from .tunnel import STATE, dns_off, dns_on, lock, say
+
+NETDEV = Path("/run/systemd/network/40-otr-wg.netdev")  # in memory: it holds the keys
+
+NETWORK = NETDEV.with_suffix(".network")
+
+
+# --- WireGuard --------------------------------------------------------------------------------------------------------
+def _linked() -> bool:
+    return (SYS / WG).exists()
+
+
+def public(private: str) -> str:
+    return run("wg", "pubkey", stdin=private + "\n").stdout.strip()
+
+
+def _private_key() -> str:
+    """Made the first time."""
+    if found := (files.read(secret_path("vpn-wg.key")) or "").strip():
+        return found
+    made = run("wg", "genkey").stdout.strip()
+    if not made or not store_secret("vpn-wg.key", made + "\n"):
+        return ""
+    events.event(f"VPN: WireGuard key of this device made, public key {public(made)}")
+    return made
+
+
+def _endpoint(server: str) -> str:
+    """address:port of a "name[:port]", "" when the name is not found."""
+    host, port = host_port(server, 51820)
+    try:
+        return f"{socket.getaddrinfo(host, port, socket.AF_INET)[0][4][0]}:{port}"
+    except OSError:
+        return ""
+
+
+def wg_down() -> None:
+    if not (_linked() or NETDEV.exists()):
+        return
+    NETDEV.unlink(missing_ok=True)
+    NETWORK.unlink(missing_ok=True)
+    run("ip", "link", "del", WG)
+    run("networkctl", "reload")
+    dns_off()
+    events.event("VPN: WireGuard tunnel down")
+
+
+def wg_up(get: Get) -> None:
+    server = get("VPN_SERVER")
+    if not (server and get("VPN_SERVER_KEY") and get("VPN_ADDRESS")):
+        say("wireguard: VPN_SERVER, VPN_SERVER_KEY and VPN_ADDRESS are needed")
+        wg_down()
+        return
+    # not in the image: installed the first time this VPN is chosen
+    if not shutil.which("wg") and run(str(paths.HOME / "need.sh"), "wireguard").returncode:
+        say("wireguard: wireguard-tools could not be installed (no Internet?)")
+        return
+    # a tunnel made by a version before this one stays as it is until the switch to networkd
+    if not switched() and _linked() and not NETDEV.exists():
+        return
+    if not (private := _private_key()):
+        say("wireguard: key not made")
+        return
+    if not (endpoint := _endpoint(server)):
+        say(f"wireguard: {server} not resolved (DNS)")
+        return
+    netdev, network = wireguard(get, private, (files.read(secret_path("vpn-wg.psk")) or "").strip(), endpoint)
+    changed = files.read(NETDEV) != netdev or not _linked()
+    NETDEV.parent.mkdir(parents=True, exist_ok=True)
+    files.write(NETDEV, netdev, 0o640)
+    shutil.chown(NETDEV, group="systemd-network")
+    files.write(NETWORK, network)
+    if changed:  # networkd does not change a device it has made: it is made again
+        run("ip", "link", "del", WG)
+        events.event(f"VPN: WireGuard tunnel to {server} ({endpoint}), address {get('VPN_ADDRESS')}")
+    run("systemctl", "start", "systemd-networkd.service")
+    run("networkctl", "reload")
+    say("wireguard: up")
+    if not switched():
+        dns_on(WG, get("VPN_DNS").split(), domain(get))
+
+
+def _handshake() -> int:
+    """When the server last answered, 0 = never."""
+    found = run("wg", "show", WG, "latest-handshakes").stdout.split()
+    return int(found[1]) if len(found) > 1 else 0
+
+
+def wg_status(get: Get) -> str:
+    if not _linked():
+        return (files.read(STATE) or "wireguard: down").strip()
+    if not (last := _handshake()):
+        return f"wireguard: no answer from {get('VPN_SERVER')} yet (is this device a peer of the server?)"
+    shared = files.read(secret_path("vpn-wg.psk"))
+    kind = "post-quantum (pre-shared key)" if shared else "classic key exchange (no pre-shared key)"
+    return f"wireguard: up, last handshake {int(time.time()) - last} s ago, {kind}"
+
+
+def wg_check(get: Get) -> None:
+    if not _linked():
+        wg_up(get)
+        return
+    # silent for 3 minutes: the server's address may have changed (dynamic DNS)
+    if time.time() - _handshake() > 180:
+        now = _endpoint(get("VPN_SERVER"))
+        if now and f"Endpoint={now}\n" not in (files.read(NETDEV) or ""):
+            wg_up(get)
+            events.event(f"VPN: WireGuard server now at {now}")
+    if not switched():
+        dns_on(WG, get("VPN_DNS").split(), domain(get))
+
+
+def psk(get: Get, sent: str) -> str:
+    """Mixed into every handshake it keeps the tunnel safe from a future quantum computer; the server must have the
+    same."""
+    key = "".join(sent.split("\n")[0].split())
+    if not key:
+        forget_secret("vpn-wg.psk")
+        events.event("VPN: WireGuard pre-shared key taken away by the manager")
+    elif re.fullmatch(r"[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=", key):
+        store_secret("vpn-wg.psk", key + "\n")
+        events.event("VPN: WireGuard pre-shared key received from the manager (post-quantum)")
+    else:
+        raise Refused("not a WireGuard key (44 characters of base64)")
+    if get("VPN") == "wireguard":
+        with lock(300) as mine:
+            if mine:
+                wg_up(get)
+    return "psk"
