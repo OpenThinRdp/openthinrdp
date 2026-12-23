@@ -95,8 +95,7 @@ import_dir(){ local src=$1 r=${IMP_ROOT:-} f n=0 w=0 same=0 what; local -a paths
 # are plain files here (no TPM, or TPM_SECRETS=off; lib/secrets.sh). The ones in the TPM stay as they are kept (sealed, only
 # this TPM opens them).
 seed_strip(){ local f; . "$OTR/lib/secrets.sh"
-  for f in "${OTR_SECRET_FILES[@]}"; do rm -f "$1$f"; done
-  chmod 700 "$1"; }
+  for f in "${OTR_SECRET_FILES[@]}"; do rm -f "$1$f"; done; }
 case "${1:-}" in
   import)
     dev=${2:-}; [ -b "$dev" ] || exit 0
@@ -120,6 +119,8 @@ case "${1:-}" in
       [ -e "$f" ] && cp -a --parents "$f" "$m/rw/" 2>/dev/null
     done
     seed_strip "$m/rw"
+    # rw is "/" of the next start (the union), so open to all; the stick itself for root only
+    chmod 755 "$m/rw"; chmod 700 "$m"
     sync; umount "$m"; rmdir "$m"; exit 0 ;;
 esac
 [ -d /run/live/medium ] && ! otr_installed || exit 0

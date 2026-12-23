@@ -101,20 +101,20 @@ ok "persist.sh: the live system writes the id of its machine (board UUID and car
   [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:01" ] || exit 1
   touch -d @978307200 $OTR_LIB/device.id; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(stat -c %Y $OTR_LIB/device.id)" = 978307200 ] || exit 1
   echo AA:BB:CC:00:00:02 > $PS/class/net/eth0/address; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:02" ] )'
-ok "persist.sh: the first start's copy onto the stick leaves out the secrets that are plain files (folder password, Wi-Fi key, SSH host keys, VPN and 802.1X secrets), keeps the settings and the sealed ones, and the folder is for root only" '( . $OTR/lib/common.sh; eval "$(sed -n "/^seed_strip(){/,/chmod 700 \"\$1\"; }/p" $OTR/persist.sh)"; D=$(mktemp -d)
+ok "persist.sh: the first start's copy onto the stick leaves out the secrets that are plain files (folder password, Wi-Fi key, SSH host keys, VPN and 802.1X secrets), keeps the settings and the sealed ones" '( . $OTR/lib/common.sh; eval "$(sed -n "/^seed_strip(){/,/; done; }/p" $OTR/persist.sh)"; D=$(mktemp -d)
   mkdir -p $D/etc/openthinrdp/sealed $D/etc/openthinrdp/vpn $D/etc/openthinrdp/dot1x $D/etc/wpa_supplicant $D/etc/ssh
   for f in etc/openthinrdp/smb.cred etc/openthinrdp/vpn/wg.key etc/openthinrdp/dot1x/password etc/openthinrdp/rdp-login etc/wpa_supplicant/openthinrdp-wifi.conf etc/ssh/ssh_host_ed25519_key; do echo secret > $D/$f; done
   echo s > $D/etc/openthinrdp/sealed/smb.cred.cred; echo BROKER=x > $D/etc/openthinrdp/openthinrdp.conf; echo pub > $D/etc/ssh/ssh_host_ed25519_key.pub; chmod 755 $D
   seed_strip $D; r=0; for f in etc/openthinrdp/smb.cred etc/openthinrdp/vpn/wg.key etc/openthinrdp/dot1x/password etc/openthinrdp/rdp-login etc/wpa_supplicant/openthinrdp-wifi.conf etc/ssh/ssh_host_ed25519_key; do [ ! -e $D/$f ] || r=1; done
-  [ $r = 0 ] && [ -f $D/etc/openthinrdp/sealed/smb.cred.cred ] && [ -f $D/etc/openthinrdp/openthinrdp.conf ] && [ -f $D/etc/ssh/ssh_host_ed25519_key.pub ] && [ "$(stat -c %a $D)" = 700 ]; r=$?; rm -rf $D; exit $r )'
+  [ $r = 0 ] && [ -f $D/etc/openthinrdp/sealed/smb.cred.cred ] && [ -f $D/etc/openthinrdp/openthinrdp.conf ] && [ -f $D/etc/ssh/ssh_host_ed25519_key.pub ]; r=$?; rm -rf $D; exit $r )'
 # seed run as it is, with the device node, mount, umount and mktemp replaced (the target folder is a plain one): what is copied, and that the
 # secrets that are plain files are not
 SD=$(mktemp -d); mkdir -p $SD/bin $SD/mnt /var/lib/bluetooth /var/log/openthinrdp; echo pair > /var/lib/bluetooth/pairing; echo done > /var/log/openthinrdp/selftest.md
 printf '#!/bin/sh\nexit 0\n' > $SD/bin/mount; cp $SD/bin/mount $SD/bin/umount; printf '#!/bin/sh\necho %s\n' $SD/mnt > $SD/bin/mktemp; chmod +x $SD/bin/*
 touch $SD/part; echo $SD/part > /run/openthinrdp-persist.part; sed 's#\[ -b "\$p" \]#[ -e "$p" ]#' $OTR/persist.sh > $SD/persist-copy.sh
 PATH=$SD/bin:$PATH bash $SD/persist-copy.sh seed >/dev/null 2>&1
-ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test, the plain secrets left out" '[ -f $SD/mnt/rw/etc/openthinrdp/openthinrdp.conf ] && [ "$(cat $SD/mnt/rw/var/lib/bluetooth/pairing)" = pair ] &&
-  [ "$(cat $SD/mnt/rw/var/log/openthinrdp/selftest.md)" = done ] && [ ! -e $SD/mnt/rw/etc/openthinrdp/smb.cred ] && [ "$(stat -c %a $SD/mnt/rw)" = 700 ]'
+ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test, the plain secrets left out, the \"/\" of the next start open to all and the stick for root only" '[ -f $SD/mnt/rw/etc/openthinrdp/openthinrdp.conf ] && [ "$(cat $SD/mnt/rw/var/lib/bluetooth/pairing)" = pair ] &&
+  [ "$(cat $SD/mnt/rw/var/log/openthinrdp/selftest.md)" = done ] && [ ! -e $SD/mnt/rw/etc/openthinrdp/smb.cred ] && [ "$(stat -c %a $SD/mnt/rw)" = 755 ] && [ "$(stat -c %a $SD/mnt)" = 700 ]'
 rm -rf $SD /run/openthinrdp-persist.part /var/lib/bluetooth/pairing /var/log/openthinrdp/selftest.md
 ok "the kiosk account exists in the image" 'grep -q "useradd -m -s /bin/bash kiosk" /src/image/chroot.sh'
 # (the build of the image cannot run here)
