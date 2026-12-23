@@ -1,8 +1,5 @@
 #!/bin/bash
-# Logo and background picture from the management folder, and the boot splash. Runs as root.
-#   branding.sh sync <mounted folder>   config\branding\<hostname>\<x>.png, else config\branding\<x>.png,
-#                                       else the image's own: copied to /var/lib/openthinrdp/branding. The logo
-#                                       goes into the dialogs, splash.png behind the sign-in form.
+# The boot splash. Runs as root. (The pictures of the management folder: otr/report/pictures.py.)
 #   branding.sh splash                  the boot splash (Plymouth) always shows the image's own picture and colors
 #                                       (site.conf/defaults), never the management folder's; the initramfs is
 #                                       rebuilt in the background when it changes (installed system only)
@@ -10,73 +7,9 @@
 BR=$OTR_LIB/branding
 THEME=/usr/share/plymouth/themes/openthinrdp
 
-# a PNG no larger than 2 MB and MAXW x MAXH pixels (width and height from the IHDR chunk)
-png_ok(){ local f=$1 maxw=$2 maxh=$3 w h
-  [ -f "$f" ] && [ "$(stat -c %s "$f")" -le 2097152 ] || return 1
-  [ "$(od -An -tx1 -N8 "$f" | tr -d ' \n')" = 89504e470d0a1a0a ] || return 1
-  w=$(od -An -tu1 -j16 -N4 "$f" | awk '{print $1*16777216 + $2*65536 + $3*256 + $4}')
-  h=$(od -An -tu1 -j20 -N4 "$f" | awk '{print $1*16777216 + $2*65536 + $3*256 + $4}')
-  [ "$w" -ge 1 ] && [ "$w" -le "$maxw" ] && [ "$h" -ge 1 ] && [ "$h" -le "$maxh" ]
-}
 # #rrggbb -> "r, g, b" between 0 and 1, as Plymouth wants it (same as image/common.sh)
 rgb(){ local h=${1#\#}
        awk -v h="$h" 'BEGIN{ for(i=0;i<3;i++){ x=substr(h,i*2+1,2); v=0; for(j=1;j<=2;j++){ c=index("0123456789abcdef", tolower(substr(x,j,1)))-1; v=v*16+c }; printf "%s%.3f", (i?", ":""), v/255 } }'; }
-
-# report.sh says how the files of config\ are taken (OTR_CENTRAL_MODE): free, sig (signing required, no manifest yet:
-# a picture needs its .sig, of the key of the site, as the settings files do), manifest (only a picture listed in the signed
-# manifest, OTR_MANIFEST, with its sha256). Each picture is copied into a directory of root first and checked there.
-pic_ok(){ local want
-  case ${OTR_CENTRAL_MODE:-free} in
-    manifest) want=$(awk -v p="$1" '$2 == p {print $1; exit}' "${OTR_MANIFEST:-/nonexistent}" 2>/dev/null)
-      [ -n "$want" ] || { WHY="not in the signed manifest"; return 1; }
-      [ "$(sha256sum < "$2" | cut -c1-64)" = "$want" ] || { WHY="not the file the signed manifest lists"; return 1; } ;;
-    sig) WHY=$(python3 -I -c 'import pathlib, sys
-sys.path.insert(0, "/opt/openthinrdp")
-from otr import signed
-try: signed.verify("config", pathlib.Path(sys.argv[1]), [signed.site()])
-except signed.Refused as why: print(why)' "$2") && [ -z "$WHY" ] || { WHY=${WHY:-its signature cannot be checked}; return 1; } ;;
-  esac; return 0; }
-# listed in the manifest (either place), the folder lacking it: a folder copied in part, the picture in use stays
-pic_listed(){ [ "${OTR_CENTRAL_MODE:-free}" = manifest ] && awk -v a="config/branding/$2/$1.png" -v b="config/branding/$1.png" '$2 == a || $2 == b {f=1} END{exit !f}' "${OTR_MANIFEST:-/nonexistent}" 2>/dev/null; }
-
-sync_folder(){
-  local m=$1 h f rel src from what lim sig P
-  h=$(hostname)
-  P=$(mktemp -d /run/openthinrdp-branding.XXXXXX) || return 0; chmod 700 "$P"
-  # after the temporary folder: a return above leaves no empty source.new, which would be taken for "no pictures"
-  mkdir -p "$BR"; : > "$BR/source.new"
-  for f in logo splash; do
-    rel=""; src=""; from=image
-    if [ -f "$m/config/branding/$h/$f.png" ]; then rel=config/branding/$h/$f.png; from=device
-    elif [ -f "$m/config/branding/$f.png" ]; then rel=config/branding/$f.png; from=common; fi
-    if [ $f = logo ]; then what="logo"; lim="400 240"; else what="background picture"; lim="1024 640"; fi
-    if [ -n "$rel" ] && ! cp "$m/$rel" "$P/$f.png" 2>/dev/null; then
-      grep "^$f=" "$BR/source" 2>/dev/null >> "$BR/source.new"; continue
-    fi
-    if [ -n "$rel" ]; then
-      src=$P/$f.png; [ ! -f "$m/$rel.sig" ] || cp "$m/$rel.sig" "$src.sig" 2>/dev/null; [ ! -f "$m/$rel.mldsa" ] || cp "$m/$rel.mldsa" "$src.mldsa" 2>/dev/null
-      WHY=""; pic_ok "$rel" "$src"
-      [ -n "$WHY" ] || png_ok "$src" $lim || WHY="not a PNG, or over 2 MB or ${lim/ /x} pixels"
-      if [ -n "$WHY" ]; then
-        # reported once per file: the previous image stays
-        sig="$f $(sha256sum < "$src" | cut -c1-64)"
-        grep -qxF "$sig" "$BR/rejected" 2>/dev/null || { echo "$sig" >> "$BR/rejected"; ev "$what of the management folder REJECTED ($from): $WHY"; }
-        grep "^$f=" "$BR/source" 2>/dev/null >> "$BR/source.new"; continue
-      fi
-      if ! cmp -s "$src" "$BR/$f.png"; then
-        cp "$src" "$BR/$f.png.new" && chmod 644 "$BR/$f.png.new" && mv -f "$BR/$f.png.new" "$BR/$f.png" &&
-          ev "$what from the management folder ($from)"
-      fi
-    elif pic_listed $f "$h"; then
-      grep "^$f=" "$BR/source" 2>/dev/null >> "$BR/source.new"; continue
-    elif [ -f "$BR/$f.png" ]; then
-      rm -f "$BR/$f.png"; ev "$what removed from the management folder: back to the image's own"
-    fi
-    echo "$f=$from" >> "$BR/source.new"
-  done
-  rm -rf "$P"
-  mv -f "$BR/source.new" "$BR/source"
-}
 
 # colors of the image: site.conf, then the defaults (not the device settings nor the central ones)
 img_cfg(){ kv "$1" "$OTR_SITE" "$OTR_DEFAULTS"; }
@@ -108,9 +41,8 @@ splash_now(){
 }
 
 case "$1" in
-  sync) [ -d "$2" ] && sync_folder "$2" ;;
   splash) splash ;;
   splash-now) splash_now ;;
-  *) echo "usage: $0 sync <folder> | splash" >&2; exit 2 ;;
+  *) echo "usage: $0 splash" >&2; exit 2 ;;
 esac
 exit 0

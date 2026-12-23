@@ -1,6 +1,6 @@
 # Tests of branding, signed software updates, post-quantum signatures, the signed manifest, packages by architecture.
 # Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
-# --- logo and boot image of the management folder (branding.sh), and the boot splash that follows
+# --- the boot splash (branding.sh): the image's own, never the pictures of the management folder
 # png FILE WIDTH HEIGHT: a valid RGBA PNG of that size
 png(){ python3 -c 'import sys,zlib,struct
 w,h=int(sys.argv[2]),int(sys.argv[3])
@@ -9,16 +9,6 @@ raw=b"".join(b"\0"+b"\0\0\x80\xff"*w for _ in range(h))
 open(sys.argv[1],"wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(raw))+c(b"IEND",b""))' "$@"; }
 M=/tmp/mgmt; H=$(hostname); B=$OTR_LIB/branding; mkdir -p $M/config/branding/$H $OTR/branding
 cp /src/image/branding/logo.png /src/image/branding/splash.png $OTR/branding/
-png $M/config/branding/logo.png 200 80; $OTR/branding.sh sync $M
-ok "common logo copied" 'cmp -s $M/config/branding/logo.png $B/logo.png && grep -qx logo=common $B/source'
-ok "no boot image in the folder: the image's own" 'grep -qx splash=image $B/source'
-png $M/config/branding/$H/logo.png 100 40; $OTR/branding.sh sync $M
-ok "the logo of the device wins" 'cmp -s $M/config/branding/$H/logo.png $B/logo.png && grep -qx logo=device $B/source'
-cp $B/logo.png /tmp/prev-logo.png
-png $M/config/branding/splash.png 2000 300; $OTR/branding.sh sync $M; $OTR/branding.sh sync $M
-ok "a background picture over the size limit is refused, reported once" '[ ! -f $B/splash.png ] && [ "$(grep -c "background picture of the management folder REJECTED" $OTR_EVENTS)" = 1 ]'
-echo "not a picture" > $M/config/branding/$H/logo.png; $OTR/branding.sh sync $M
-ok "a broken logo keeps the previous one" 'cmp -s /tmp/prev-logo.png $B/logo.png && grep -qx logo=device $B/source && grep -q "logo of the management folder REJECTED (device)" $OTR_EVENTS'
 # boot splash: an installed system (grub, theme), update-initramfs and systemd-run as stand-ins
 TH=/usr/share/plymouth/themes/openthinrdp; mkdir -p /boot/grub $TH; touch /etc/default/grub
 cp $OTR/branding/splash.png $TH/logo.png
@@ -28,7 +18,7 @@ printf '#!/bin/bash\necho run >> /tmp/initramfs.runs\n' > /usr/local/bin/update-
 printf 'BG_TOP=#1b2733\nBG_BOTTOM=#000000\n' >> $OTR_CONF
 $OTR/branding.sh splash
 ok "first run: what the theme shows counts as applied, nothing rebuilt" '[ -s $B/splash-applied ] && [ ! -f /tmp/systemd-run.args ]'
-png $M/config/branding/splash.png 640 360; $OTR/branding.sh sync $M
+png $M/config/branding/splash.png 640 360
 sed -i 's/^BG_TOP=.*/BG_TOP=#336699/' $OTR_CONF; $OTR/branding.sh splash
 ok "background picture and colors of the site never touch the boot splash" '[ ! -f /tmp/systemd-run.args ] && cmp -s $OTR/branding/splash.png $TH/logo.png'
 # a device whose boot splash carries the folder's picture
@@ -39,8 +29,7 @@ ok "the image's own picture and colors again, initramfs rebuilt once, then in li
   grep -q "^Window.SetBackgroundTopColor(0.106, 0.153, 0.200);" $TH/openthinrdp.script && [ "$(wc -l < /tmp/initramfs.runs)" = 1 ] && grep -q "boot splash: the image.s own again" $OTR_EVENTS &&
   [ ! -f /tmp/systemd-run.args ]'
 sed -i '/^BG_/d' $OTR_CONF; rm -rf /boot/grub /etc/default/grub /usr/local/bin/systemd-run /usr/local/bin/update-initramfs $TH /tmp/prev-logo.png /tmp/systemd-run.args /tmp/initramfs.runs
-rm -rf $M/config/branding/$H $M/config/branding/*.png; $OTR/branding.sh sync $M
-ok "removed from the folder: back to the image's own" '[ ! -f $B/logo.png ] && [ ! -f $B/splash.png ] && grep -q "logo removed from the management folder" $OTR_EVENTS'
+mkdir -p $B; printf 'logo=image\nsplash=image\n' > $B/source
 reportrun
 ok "the status says where they come from" 'grep -qx "BRANDING=logo=image splash=image" /run/openthinrdp-status.txt'
 
@@ -300,22 +289,6 @@ ok "no signing: as before, every file taken, signed or not" '[ "$(cc common)" = 
 rm -f $MT/share/config/jobs.conf; mt
 ok "no signing: jobs.conf gone from the folder is gone from the device" '[ ! -e $MT/lib/jobs.conf ]'
 rm -rf $MT
-# the pictures (branding.sh) with a manifest in force: only the listed one with its sha256, from a copy of root
-python3 -c 'import zlib,struct
-def c(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
-for n,v in (("a",0),("b",255)): open("/tmp/otr-%s.png"%n,"wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBBB",1,1,8,0,0,0,0))+c(b"IDAT",zlib.compress(bytes([0,v])))+c(b"IEND",b""))'
-BM=$(mktemp -d); mkdir -p $BM/config/branding; cp /tmp/otr-b.png $BM/config/branding/logo.png; echo "$(sha256sum < /tmp/otr-a.png | cut -c1-64) config/branding/logo.png" > $BM/tab
-OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM
-ok "branding with a manifest: a picture with another sha256 than listed is refused" '! cmp -s $B/logo.png /tmp/otr-b.png && grep -q "logo of the management folder REJECTED (common): not the file the signed manifest lists" $OTR_EVENTS'
-cp /tmp/otr-a.png $BM/config/branding/logo.png; OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM
-ok "branding with a manifest: the listed picture taken; listed and missing, it stays" 'cmp -s $B/logo.png /tmp/otr-a.png && rm $BM/config/branding/logo.png &&
-  OTR_CENTRAL_MODE=manifest OTR_MANIFEST=$BM/tab $OTR/branding.sh sync $BM && cmp -s $B/logo.png /tmp/otr-a.png'
-{ cat /tmp/otr-b.png; echo c; } > $BM/config/branding/logo.png; OTR_CENTRAL_MODE=sig OTR_SIGN_KEY=/nonexistent $OTR/branding.sh sync $BM   # another file: a refusal is said once per file
-ok "branding with signing required and no manifest yet: a picture without its signature is refused (as a settings file), the one in use stays" 'cmp -s $B/logo.png /tmp/otr-a.png &&
-  grep -q "logo of the management folder REJECTED (common): not signed with the key of the site" $OTR_EVENTS'
-$OTR/branding.sh sync $BM; rm -rf $BM /tmp/otr-a.png /tmp/otr-b.png
-ok "branding: the picture is checked and used from a copy of root, not read twice from the folder" 'grep -qF "cp \"\$m/\$rel\" \"\$P/\$f.png\"" $OTR/branding.sh && grep -qF "png_ok \"\$src\"" $OTR/branding.sh'
-# (read, not run: a file swapped between the check and the read cannot be staged)
 unset -f mt mtnew sgn put mkman cc
 rm -f /tmp/sc.conf /tmp/sc.conf.sig
 # major updates: LATEST.txt names the newest one (major=); crossing it needs UPDATE_MAJOR, written by the manager
