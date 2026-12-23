@@ -19,7 +19,7 @@ table inet openthinrdp {
     icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } accept
     # IPv6 needs ICMPv6 to work at all (neighbour discovery, router advertisements, packet too big)
     meta l4proto ipv6-icmp accept
-    # DHCP and DHCPv6 answers (dhcpcd)
+    # DHCP and DHCPv6 answers
     udp dport 68 accept
     ip6 saddr fe80::/10 udp dport 546 accept
     # Tailscale's direct connections between devices (VPN=tailscale)

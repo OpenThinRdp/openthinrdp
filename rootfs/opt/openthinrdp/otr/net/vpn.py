@@ -23,7 +23,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .. import conf, events, files, paths
-from . import SYS, Refused, forget_secret, host_port, receive, run, secret_path, store_secret, switched
+from . import RESOLV, SYS, Refused, forget_secret, host_port, receive, run, secret_path, store_secret, switched
 from . import tailscale
 from .render import WG, Get, domain, wireguard
 
@@ -48,7 +48,6 @@ def lock(wait: float) -> Iterator[bool]:
 
 # --- the DNS of the tunnel ------------------------------------------------------------------------------------------
 # Until a device is switched to resolved (migrate.py) the tunnel's servers go in front of resolv.conf instead
-RESOLV = Path("/etc/resolv.conf")
 RESOLV_BEFORE = ROOM / "resolv.before"
 OURS = "# OpenThinRDP VPN"
 

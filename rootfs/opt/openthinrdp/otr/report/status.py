@@ -318,7 +318,7 @@ def values(d: Device) -> Iterator[str]:
             value = ""
         if value is not None:
             yield line(key, value)
-    for key in d.settings.keys[1:]:
+    for key in (k for k in d.settings.keys if k != "HOSTNAME"):
         # never the Wi-Fi key; the PIN only as (set): the folder is readable by many and a short PIN is soon reversed
         value = ("(set)" if pin.is_set(d.settings) else "") if key == "SETTINGS_PIN_SHA256" else d.settings.get(key)
         yield line(f"CFG_{key}", value)
