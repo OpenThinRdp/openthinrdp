@@ -1,5 +1,6 @@
 """The switch to networkd and back: every path, with a machine that does nothing but note what is asked of it."""
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -93,6 +94,21 @@ class Boot(unittest.TestCase):
             lines = said.read_text().splitlines()
             install = max(n for n, line in enumerate(lines) if line.startswith("apt-get") and "install" in line and " -s " not in line)
             self.assertLess(install, lines.index("systemctl reload dbus"))
+
+    def test_the_old_adapters_go_down_once(self) -> None:
+        # stopping the units first runs two ifdown at a time, and dhcpcd logs an error for the second release
+        called: list[str] = []
+
+        def run(*words: str, **_: str) -> subprocess.CompletedProcess[str]:
+            called.append(" ".join(words))
+            return subprocess.CompletedProcess(words, 0, "", "")
+
+        with (tempfile.TemporaryDirectory() as folder, mock.patch.object(migrate, "run", run), mock.patch.object(migrate, "apply"),
+              mock.patch.object(migrate, "vpn"), mock.patch.object(migrate, "RESOLV", Path(folder, "resolv.conf")),
+              mock.patch.object(migrate.This, "has_old", return_value=True)):
+            self.assertEqual(migrate.This().to_new(), "")
+        down, stop = (next(n for n, line in enumerate(called) if line.startswith(start)) for start in ("ifdown", "systemctl stop"))
+        self.assertLess(down, stop)
 
 
 if __name__ == "__main__":

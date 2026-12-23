@@ -150,8 +150,9 @@ class This:
     def to_new(self) -> str:
         run("chattr", "-i", str(RESOLV))
         if self.has_old():
-            run("systemctl", "stop", "networking.service", "ifup@*.service")
+            # one ifdown after the other: stopping the units first runs two at a time on the same adapter
             run("ifdown", "-a", "--force", "--exclude=lo")
+            run("systemctl", "stop", "networking.service", "ifup@*.service")
             run("pkill", "-x", "dhcpcd")
         run("systemctl", "mask", *OLD_UNITS)
         run("systemctl", "unmask", *NEW_UNITS)
