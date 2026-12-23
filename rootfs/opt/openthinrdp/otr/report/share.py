@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from types import TracebackType
 
-from .. import events, hardware, shell
+from .. import events, files, hardware, shell
 from ..net import why
 
 MOUNT = Path("/run/openthinrdp-share")
@@ -17,15 +17,23 @@ BOOT_SECONDS = 180          # right after it the network may still be coming up
 WAIT_FOR_SERVER = 30
 
 
+def mount(unc: str, where: Path, credentials: str | Path, *options: str) -> subprocess.CompletedProcess[str]:
+    """A folder of the site: SMB 3 with NTLMv2, its files root's alone, 20 s at most. Its errors are in stdout."""
+    given = ",".join([*options, f"credentials={credentials}", "vers=3.0,sec=ntlmssp,uid=0,gid=0",
+                      "file_mode=0600,dir_mode=0700,iocharset=utf8"])
+    return subprocess.run(["timeout", "20", "mount", "-t", "cifs", unc, str(where), "-o", given], stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, encoding=files.ENCODING, errors=files.ERRORS, check=False)
+
+
 class Share:
     def __init__(self, unc: str, credentials: str, log: Path) -> None:
         self.unc, self.credentials, self.log = unc.replace("\\", "/"), credentials, log
         self.root = MOUNT
 
     def _mount(self) -> None:
-        done = shell.call("common", 'cifs_mount "$1" "$2" "$3" 2>&1', self.unc, str(MOUNT), self.credentials)
+        said = mount(self.unc, MOUNT, self.credentials).stdout
         with self.log.open("ab") as log:
-            log.write(done.stdout)
+            log.write(files.to_bytes(said))
 
     def mounted(self) -> bool:
         return shell.succeeds("mountpoint", "-q", MOUNT)

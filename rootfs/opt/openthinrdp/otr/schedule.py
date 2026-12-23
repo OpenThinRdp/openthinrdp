@@ -120,16 +120,24 @@ class Job:
         return None
 
 
-def decide(job: Job, at: datetime, now: datetime, booted: datetime, before: str, busy: bool) -> str:
+@dataclass(frozen=True)
+class Moment:
+    """The device when a job is looked at."""
+    now: datetime
+    booted: datetime
+    busy: bool          # a session is open
+
+
+def decide(job: Job, at: datetime, before: str, device_now: Moment) -> str:
     """What the run of AT needs now: "" nothing, "run", or the result to write without running (skipped, off, waiting).
-    BEFORE is what was written of it, BUSY an open session."""
+    BEFORE is what was written of it."""
     if before not in ("", "waiting"):
         return ""
-    if now >= at + LATE:
+    if device_now.now >= at + LATE:
         return "skipped" if before else ""
-    if job.action != "update" and booted > at:
+    if job.action != "update" and device_now.booted > at:
         return "off"
-    if job.action in ("restart", "poweroff") and busy and not job.forced:
+    if job.action in ("restart", "poweroff") and device_now.busy and not job.forced:
         return "" if before else "waiting"
     return "run"
 
@@ -230,7 +238,8 @@ def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.
     for job in jobs:
         if not job.is_for(name, group) or (at := job.run_at(now)) is None:
             continue
-        match decide(job, at, now, booted, results.of(job, at), device.session() is not None):
+        state = Moment(now, booted, device.session() is not None)
+        match decide(job, at, results.of(job, at), state):
             case "run":
                 run_job(job, at, results, settings, say)
             case "":

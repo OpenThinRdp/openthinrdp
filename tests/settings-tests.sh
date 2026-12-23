@@ -288,61 +288,6 @@ ok "user in the settings, password not" 'grep -qx "MGMT_USER=EXAMPLE\\\\svc-tc" 
 printf 'MGMT_USER=other@corp.example\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "user@domain, an empty password keeps the saved one" 'grep -qx "username=other" $CRED && grep -qx "domain=corp.example" $CRED && grep -qx "password=p|w=x y" $CRED'
 sed -i '/^MGMT_USER=/d' $OTR_CONF
-# Test of the management folder from the settings (share-test.sh): a stand-in for mount (no CIFS in this container)
-# answers as mount.cifs does; what the test reads, the account it takes and the words it says
-STB=$(mktemp -d); cat > $STB/mount <<'MNT'
-#!/bin/bash
-cp "$(sed -n 's/.*credentials=\([^,]*\),.*/\1/p' <<< "$6")" "$(dirname "$0")/cred"; echo "$*" > "$(dirname "$0")/args"
-case $(cat "$(dirname "$0")/mode") in
-  ok) mkdir -p "$4/config" ;; noconfig) : ;;
-  auth) echo "mount error(13): Permission denied" >&2; exit 32 ;;
-  path) echo "mount error(2): No such file or directory" >&2; exit 32 ;;
-  host) echo "mount error(112): Host is down" >&2; exit 32 ;;
-  name) echo "mount error: could not resolve address for nas: Unknown error" >&2; exit 32 ;;
-  odd) echo "mount error(95): Operation not supported" >&2; exit 32 ;;
-esac
-MNT
-chmod +x $STB/mount
-# a text as share-test.sh says it (the language of the device, as otr_lang reads it)
-LT(){ ( otr_lang; k=L_$1; printf '%s' "${!k}" ); }
-st(){ echo "$1" > $STB/mode; printf '%s\n' "${@:2}" | PATH=$STB:$PATH $OTR/share-test.sh; }
-# the saved folder, which the saved password goes with (and with no other)
-cp $OTR_CONF /tmp/st.conf.share; printf '%s\n' 'MGMT_SHARE=\\nas\otr' >> $OTR_CONF
-r=$(st ok 'MGMT_SHARE=\\nas\otr' 'MGMT_USER=' 'MGMT_PASSWORD='); rc=$?
-ok "share test: OK with the saved account; read-only, mounted in a folder of its own and gone after" '[ $rc = 0 ] && [ "$r" = "$(LT SHARE_TEST_OK)" ] &&
-  grep -q "^-t cifs //nas/otr /run/otr-share-test\.[^ ]*/m -o ro,credentials=" $STB/args && grep -qx "username=other" $STB/cred && grep -qx "password=p|w=x y" $STB/cred &&
-  grep -qx "domain=corp.example" $STB/cred && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ] && grep -q "management folder tested from the settings: //nas/otr read" $OTR_EVENTS'
-r=$(st ok 'MGMT_SHARE=\\nas\otr' 'MGMT_USER=EXAMPLE\new' 'MGMT_PASSWORD=n3w'); rc=$?
-ok "share test: the account typed in the form, before Save" '[ $rc = 0 ] && grep -qx "username=new" $STB/cred && grep -qx "password=n3w" $STB/cred && grep -qx "domain=EXAMPLE" $STB/cred'
-ok "share test: a new user without its password is not tried with the saved one" '[ "$(st ok "MGMT_SHARE=\\\\nas\\otr" "MGMT_USER=someone" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NOACCOUNT)" ]'
-ok "share test: another folder typed without the password is not tried with the saved one, and the mount is not even tried" 'rm -f $STB/cred; [ "$(st ok "MGMT_SHARE=//attacker.example/x" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ ! -e $STB/cred ]'
-ok "share test: a text with a % in it reaches the screen as it is (otr_fmt, not a printf format)" '[ "$(. $OTR/lib/common.sh; otr_fmt "100% not read: %s" "a%sb")" = "100% not read: a%sb" ]'
-ok "share test: no folder typed" '[ "$(st ok "MGMT_SHARE=" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ] && [ "$(st ok "MGMT_SHARE=nas" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ]'
-ok "share test: the reason in words (no config folder, password, folder, name, server, any other)" '[ "$(st noconfig "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NOCONFIG)" ] &&
-  [ "$(st auth "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_AUTH)" ] && [ "$(st path "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_PATH)" ] &&
-  [ "$(st name "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NAME)" ] && [ "$(st host "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_HOST)" ] &&
-  [ "$(st odd "MGMT_SHARE=//nas/otr")" = "$(printf "$(LT SHARE_TEST_OTHER)" "mount error(95): Operation not supported")" ] && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ]'
-# the kiosk account (as otrd runs it) with a settings PIN: the saved password goes to no server without the PIN typed
-cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF; rm -f $STB/cred
-STN=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); STNC=$([ -e $STB/cred ] && echo sent || echo none)
-STY=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//nas/otr" "MGMT_USER=" "MGMT_PASSWORD=" "SETTINGS_PIN=1234")
-cp /tmp/st.conf.save $OTR_CONF; rm -f /tmp/st.conf.save $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
-# the saved password goes to the saved folder only: the folder named in the form is the kiosk's to choose, with a PIN set (the
-# right one typed) or none; a password typed goes where it is typed, the same server with another folder is another folder
-stk(){ SUDO_UID=$(id -u kiosk) st "$@"; }
-rm -f $STB/cred; SO1=$(st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); SC1=$([ -e $STB/cred ] && echo sent || echo none)
-SO2=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=other" "MGMT_PASSWORD="); SC2=$([ -e $STB/cred ] && echo sent || echo none)
-SO3=$(stk ok "MGMT_SHARE=//nas/otr2" "MGMT_USER=" "MGMT_PASSWORD="); SC3=$([ -e $STB/cred ] && echo sent || echo none)
-printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF
-SO4=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD=" "SETTINGS_PIN=1234"); SC4=$([ -e $STB/cred ] && echo sent || echo none)
-rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE; cp /tmp/st.conf.share $OTR_CONF; printf '%s\n' 'MGMT_SHARE=\\nas\otr' >> $OTR_CONF
-ok "share test: another folder than the saved one is not tried with the saved password (the kiosk account, a PIN set or none)" '[ "$SO1" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ "$SO2" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ "$SO3" = "$(LT SHARE_TEST_NOACCOUNT)" ] &&
-  [ "$SO4" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ $SC1 = none ] && [ $SC2 = none ] && [ $SC3 = none ] && [ $SC4 = none ]'
-SO5=$(stk ok "MGMT_SHARE=//NAS/otr/" "MGMT_USER=" "MGMT_PASSWORD="); SO6=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD=typed1")
-ok "share test: the saved folder written another way (case, slashes) keeps the saved password; a password typed goes where it is typed" '[ "$SO5" = "$(LT SHARE_TEST_OK)" ] && [ "$SO6" = "$(LT SHARE_TEST_OK)" ] && grep -qx password=typed1 $STB/cred'
-cp /tmp/st.conf.share $OTR_CONF; rm -f /tmp/st.conf.share
-rm -rf $STB
-
 # --- central configuration: a file written on Windows (BOM, CRLF, spaces, case, commas)
 printf '\xEF\xBB\xBF; common settings\r\nUSB_MODE = Dischi\r\nUSB_REDIRECT=1EAF:0009, 346D:5678\r\nHOSTNAME=not-allowed-here\r\nNTP=a.example.com,b.example.com\r\n' > $OTR_LIB/central-common.conf
 $OTR/central-apply.sh

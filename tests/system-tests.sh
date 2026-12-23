@@ -8,7 +8,6 @@ ok "apply: units enabled or disabled only when not so yet (no reload of systemd 
   echo disabled ;; is-active) [ "$3" = on.service ] ;; esac; }; rm -f /tmp/otr-want; want on on.service; want off off.service; a=$(grep -cE "^(enable|disable|start|stop)" /tmp/otr-want); want on off.service; b=$(grep -E "^(enable|start)" /tmp/otr-want | tr "\n" ";"); rm -f /tmp/otr-want; [ "$a" = 0 ] &&
   [ "$b" = "enable off.service;start --no-block off.service;" ] )'
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)"  '! grep -E "^\s+linux|^set install=" /src/image/iso/grub.cfg | grep -E "boot=live" | grep -vq " username=kiosk noroot "'
-ok "management folder mounted for root only (0600/0700, no noperm), read-only when asked: the kiosk can neither read nor swap the files root takes" '( B=$(mktemp -d); printf "#!/bin/sh\necho \"\$*\" >> $B/args\n" > $B/mount; chmod +x $B/mount; PATH=$B:$PATH cifs_mount //s/h /mnt/x /c.cred && PATH=$B:$PATH cifs_mount //s/h /mnt/x /c.cred ro && [ "$(grep -c "uid=0,gid=0,file_mode=0600,dir_mode=0700" $B/args)" = 2 ] && ! grep -q noperm $B/args && grep -q -- "-o ro,credentials=/c.cred" $B/args; r=$?; rm -rf $B; exit $r )'
 # USB storage (usb-mount.sh with blkid, udevadm and systemd-mount standing in)
 UB=$(mktemp -d)
 printf '#!/bin/bash\ncase "$*" in *TYPE*) cat %s/type ;; *LABEL*) cat %s/label ;; esac\n' $UB $UB > $UB/blkid; echo STICK > $UB/label

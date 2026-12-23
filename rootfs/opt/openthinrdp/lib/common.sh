@@ -122,9 +122,6 @@ host_port(){ [ -n "$1" ] || return 0; local h=$1 p=${2-3389}
 otr_installed(){ { [ -f /etc/default/grub ] && [ -d /boot/grub ]; } || [ -f /boot/firmware/config.txt ]; }
 # Secure Boot on (UEFI's variable SecureBoot is 1): the kernel then loads only signed modules (Broadcom's wl is not)
 secure_boot(){ [ "$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')" = 1 ]; }
-# cifs_mount SHARE DIR CREDENTIALS [ro]: a folder of the site mounted as every script does it (report.sh, share-test.sh):
-# SMB 3 with NTLMv2, the files root's alone, 20 s at most; the error of mount.cifs on stderr
-cifs_mount(){ timeout 20 mount -t cifs "$1" "$2" -o "${4:+$4,}credentials=$3,vers=3.0,sec=ntlmssp,uid=0,gid=0,file_mode=0600,dir_mode=0700,iocharset=utf8"; }
 # ca_trust [NOTE]: the certificate authorities of the site ($OTR_ETC/ca/*.crt: of the image, of an update, the manager's)
 # in the system trust store too, not only in Chromium, so FreeRDP (RDP_CERT=verify), curl and Python trust them. Only
 # when they changed (apply.sh, report.sh); NOTE goes into the event

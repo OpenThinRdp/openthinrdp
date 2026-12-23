@@ -75,24 +75,28 @@ class Clock(unittest.TestCase):
 
     def test_decide(self) -> None:
         run = at("2027-03-01 09:00")
-        for name, action, forced, minutes, up_after, before, busy, what in (
-            ("at its time", "restart", "0", 1, False, "", False, "run"),
-            ("done once", "restart", "0", 1, False, "done", False, ""),
-            ("a session open", "restart", "0", 1, False, "", True, "waiting"),
-            ("still open", "restart", "0", 2, False, "waiting", True, ""),
-            ("the session ended", "restart", "0", 60, False, "waiting", False, "run"),
-            ("forced", "poweroff", "1", 1, False, "", True, "run"),
-            ("a message over the session", "message", "0", 1, False, "", True, "run"),
-            ("3 hours of waiting", "restart", "0", 180, False, "waiting", True, "skipped"),
-            ("3 hours, never seen", "restart", "0", 240, False, "", False, ""),
-            ("switched on after", "poweroff", "0", 10, True, "", False, "off"),
-            ("an update, switched on after", "update", "0", 10, True, "", False, "run"),
+        # action, forced, minutes after its time, switched on after it, written before, session open -> what
+        for name, case in (
+            ("at its time", ("restart", "0", 1, False, "", False, "run")),
+            ("done once", ("restart", "0", 1, False, "done", False, "")),
+            ("a session open", ("restart", "0", 1, False, "", True, "waiting")),
+            ("still open", ("restart", "0", 2, False, "waiting", True, "")),
+            ("the session ended", ("restart", "0", 60, False, "waiting", False, "run")),
+            ("forced", ("poweroff", "1", 1, False, "", True, "run")),
+            ("a message over the session", ("message", "0", 1, False, "", True, "run")),
+            ("3 hours of waiting", ("restart", "0", 180, False, "waiting", True, "skipped")),
+            ("3 hours, never seen", ("restart", "0", 240, False, "", False, "")),
+            ("switched on after", ("poweroff", "0", 10, True, "", False, "off")),
+            ("an update, switched on after", ("update", "0", 10, True, "", False, "run")),
         ):
             with self.subTest(name):
-                now = run + timedelta(minutes=minutes)
-                booted = run + timedelta(minutes=1 if up_after else -60)
-                line = f"a|09:00|daily||{action}|*|{forced}|"
-                self.assertEqual(schedule.decide(job(line), run, now, booted, before, busy), what)
+                self.assertEqual(self.decided(run, *case[:4], case[4], case[5]), case[6])
+
+    def decided(self, run: datetime, *case: object) -> str:
+        action, forced, minutes, up_after, before, busy = case
+        booted = run + timedelta(minutes=1 if up_after else -60)
+        state = schedule.Moment(run + timedelta(minutes=int(str(minutes))), booted, bool(busy))
+        return schedule.decide(job(f"a|09:00|daily||{action}|*|{forced}|"), run, str(before), state)
 
     def test_power_off_state(self) -> None:
         booted = at("2027-03-01 08:00")

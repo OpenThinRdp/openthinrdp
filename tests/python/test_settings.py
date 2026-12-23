@@ -190,9 +190,10 @@ class Patterns(unittest.TestCase):
 
 class Apply(unittest.TestCase):
     def test_the_domain_of_the_account_wins(self) -> None:
-        self.assertEqual(apply.folder_login("AD\\u", "p", "other"), "username=u\npassword=p\ndomain=AD\n")
-        self.assertEqual(apply.folder_login("u@ad.example", "p", ""), "username=u\npassword=p\ndomain=ad.example\n")
-        self.assertEqual(apply.folder_login("u", "p", ""), "username=u\npassword=p\n")
+        self.assertEqual(apply.split_account("AD\\u", "other"), ("u", "AD"))
+        self.assertEqual(apply.split_account("u@ad.example", ""), ("u", "ad.example"))
+        self.assertEqual(apply.account_file("u", "p", "AD"), "username=u\npassword=p\ndomain=AD\n")
+        self.assertEqual(apply.account_file("u", "p", ""), "username=u\npassword=p\n")
 
     @unittest.skipUnless(os.path.exists("/dev/full") and os.geteuid() == 0, "root on Linux")
     def test_a_secret_not_written_is_told_and_the_old_one_stays(self) -> None:

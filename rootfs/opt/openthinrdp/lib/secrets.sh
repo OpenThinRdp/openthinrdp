@@ -46,14 +46,6 @@ secret_setting(){ local f v
 secret_enabled(){ [ "$(secret_setting)" != off ] && secret_tpm; }
 secret_sealed(){ [ -s "$OTR_SEALED/$1.cred" ]; }
 secret_linked(){ [[ " $OTR_SECRET_LINKED " == *" $1 "* ]]; }
-# smb_share_key SHARE: a share as one comparable text: slashes for backslashes, lower case, none at the end
-smb_share_key(){ local s=${1//\\//}; s=${s,,}; while [[ $s == */ ]]; do s=${s%/}; done; printf '%s' "$s"; }
-# smb_account USER DOMAIN: the account of a folder of the site as mount.cifs takes it, into SMB_U and SMB_D: DOMAIN\user
-# and user@domain are split, and their domain wins over DOMAIN (save-config.sh, share-test.sh)
-smb_account(){ SMB_U=$1 SMB_D=$2
-  case "$SMB_U" in *\\*) SMB_D=${SMB_U%%\\*}; SMB_U=${SMB_U#*\\} ;; *@*) SMB_D=${SMB_U#*@}; SMB_U=${SMB_U%%@*} ;; esac
-}
-
 # secret_path NAME: the file to read the secret from (the copy in memory, or the plain file). It may not exist.
 secret_path(){
   if secret_sealed "$1"; then
