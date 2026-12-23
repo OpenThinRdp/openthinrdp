@@ -1,5 +1,5 @@
 #!/bin/bash
-# The screen handed over from the boot picture to the kiosk, run by the kiosk as root through sudo, with one of
+# The screen handed over from the boot picture to the kiosk, run by otrd for the kiosk, with one of
 # two fixed words and nothing else (plymouth itself is never allowed to the kiosk account: with other arguments it
 # runs commands as root):
 #   release   right before the kiosk starts X: plymouth lets go of the screen, its picture still on it

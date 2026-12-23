@@ -1,7 +1,7 @@
 #!/bin/bash
 # The password remembered for the default user (REMEMBER_PASSWORD=on, in a workgroup above all: power on, and the
 # desktop opens). A secret of the device like the others (lib/secrets.sh): sealed in the TPM when there is one, else a
-# root-only file. Runs as root (sudo from the kiosk):
+# root-only file. Runs as root (otrd for the kiosk):
 #   remember.sh store USER   the password on stdin; kept only with REMEMBER_PASSWORD=on and USER the default user
 #   remember.sh get          "user<TAB>password" for the default user of now; nothing (exit 1) otherwise
 #   remember.sh mac HOST MAC the MAC address of a computer, learnt for Wake-on-LAN (in /var/lib/openthinrdp/wake)

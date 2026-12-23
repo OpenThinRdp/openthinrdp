@@ -124,7 +124,7 @@ def collect(reason: str) -> Path | None:
 
 def main(arguments: list[str]) -> int:
     reason = arguments[0] if arguments and re.fullmatch(r"[a-z-]{1,20}", arguments[0]) else "requested"
-    # the kiosk account (sudo) only for its two reasons
+    # the kiosk account only for its two reasons
     if started_by_kiosk() and reason not in ("device", "watchdog"):
         reason = "device"
     try:

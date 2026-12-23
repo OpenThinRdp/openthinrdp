@@ -103,8 +103,8 @@ print("pbkdf2-sha256:600000:%s:%s" % (s.hex(), hashlib.pbkdf2_hmac("sha256", p, 
   return 0; }
 # otr_pin_check <PIN typed>: 0 = no PIN set, or the right one; 1 = wrong or missing; 2 = locked (5 wrong in a row: a
 # minute without tries, then twice as long at each new round of 5, at most an hour, until the right one). For the
-# scripts the kiosk runs through sudo: the dialog asks the PIN, they check it again. The count is read, changed and written
-# under a lock (a file in /run, fd 7): sudo calls in parallel would each read the same count and never reach the 5.
+# scripts otrd runs for the kiosk: the dialog asks the PIN, they check it again. The count is read, changed and written
+# under a lock (a file in /run, fd 7): calls in parallel would each read the same count and never reach the 5.
 # A lock not given in time is "locked" (2).
 otr_pin_check(){ ( flock -w "${OTR_LOCK_WAIT:-30}" 7 || exit 2; _otr_pin_check "$@" ) 7>/run/openthinrdp-pin.lock; }
 _otr_pin_check(){ local h n=0 t=0 r=0 w now f=$OTR_LIB/pin-fails
@@ -309,7 +309,4 @@ hang_report(){ local f=$OTR_LOG/session-hang.log t
     echo "--- end of the FreeRDP log"; kread kiosk.log 200000 | tail -80
   } >> "$f" 2>/dev/null
   if [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt 1000000 ]; then tail -c 500000 "$f" > "$f.tmp" 2>/dev/null && cat "$f.tmp" > "$f"; rm -f "$f.tmp"; fi
-  # and the whole diagnostics for the administrator, a few seconds later (FreeRDP gone, its log complete); not at
-  # shutdown (keep-session-log.sh collects them itself, OTR_NO_DIAG)
-  [ -n "${OTR_NO_DIAG:-}" ] || { ( sleep 5; sudo -n "$OTR/diag-bundle.sh" watchdog ) >/dev/null 2>&1 < /dev/null & }
 }

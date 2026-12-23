@@ -54,6 +54,7 @@ rm -f /var/lib/openthinrdp/network
 $NET boot; wait $KILLER
 upto reaches 90
 ok "no address on networkd: the old network back and working, the reason kept" 'old_is_back && reaches && record | grep -q "^failed .*no address"'
+ok "failed: no second try with the same version" '$NET boot; old_is_back && reaches && record | grep -q "^failed .*no address"'
 
 echo "--- a start cut off in the middle"
 echo "trying x" > /var/lib/openthinrdp/network; systemctl stop networking.service; systemctl mask networking.service >/dev/null 2>&1

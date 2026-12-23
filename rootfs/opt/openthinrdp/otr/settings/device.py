@@ -16,7 +16,7 @@ for n in eap-password smb.cred wifi.conf; do cat "$(secret_path "$n")" 2>/dev/nu
 
 
 def started_by_kiosk() -> bool:
-    """This program was started by the kiosk account through sudo."""
+    """This program was asked by the kiosk account, through otrd."""
     try:
         return os.getuid() == 0 and os.environ.get("SUDO_UID") == str(pwd.getpwnam(paths.KIOSK_USER).pw_uid)
     except KeyError:

@@ -3,7 +3,7 @@ import asyncio
 import unittest
 
 from fakes import Device
-from otr import conf
+from otr import conf, paths
 from otr.freerdp import Client, Who, arguments
 from otr.redirect import Devices
 
@@ -22,6 +22,29 @@ class Arguments(Device):
             with self.subTest(settings, tcp_only=tcp_only):
                 got = self.of({"tcp_only": tcp_only}, **settings)
                 self.assertEqual([o for o in got if "network" in o or "multitransport" in o], expected)
+
+    def test_each_setting_and_its_option(self) -> None:
+        cases = (({"DOMAIN": "EX"}, "/d:EX"), ({"LOAD_BALANCE_INFO": "tsv://x"}, "/load-balance-info:tsv://x"), ({"RDP_CERT": "ignore"}, "/cert:ignore"),
+                 ({"RDP_CERT": "verify"}, "/cert:deny"), ({"RDP_CERT": "tofu"}, "/cert:tofu"), ({"RDP_AUTH": "ntlm"}, "/auth-pkg-list:none,ntlm"),
+                 ({"RDP_AUTH": "kerberos"}, "/auth-pkg-list:none,kerberos"), ({"RDP_GFX": "AVC444"}, "/gfx:AVC444"),
+                 ({"RDP_KEYBOARD": "0x410"}, "/kbd:layout:0x410"), ({"SESSION_CLOSE_KEY": "F12"}, f"/action-script:{paths.HOME}/rdp-action.sh"),
+                 ({"SESSION_BAR": "on"}, "/floatbar:sticky:off,default:visible,show:fullscreen"),
+                 ({"RDP_GATEWAY": "g"}, "/gateway:g:g,type:auto,usage-method:direct"), ({"USB_MODE": "list", "USB_LOCAL": "1:2"}, "/drive:hotplug,*"))
+        for settings, option in cases:
+            with self.subTest(settings):
+                self.assertIn(option, self.of(**settings))
+        plain = self.of(DOMAIN="", LOAD_BALANCE_INFO="", RDP_AUTH="", RDP_GFX="", RDP_KEYBOARD="", SESSION_BAR="off", SESSION_CLOSE_KEY="")
+        for start in ("/d:", "/load-balance-info", "/auth-pkg-list", "/gfx", "/kbd", "/floatbar", "/action-script", "/gateway", "/scale"):
+            self.assertFalse([o for o in plain if o.startswith(start)], start)
+        self.assertFalse([o for o in self.of({"scale": 150}, RDP_EXTRA="/scale:140") if o.startswith("/scale-")])
+
+    def test_the_size_of_the_camera(self) -> None:
+        cases = (("auto", "on", True, "1920x1080"), ("auto", "on", False, "1280x720"), ("auto", "off", True, "1280x720"),
+                 ("720p", "on", True, "1280x720"), ("1080p", "off", False, "1920x1080"), ("max", "off", False, "0"))
+        for most, engine, h264, size in cases:
+            with self.subTest(most, engine=engine, h264=h264):
+                got = self.of({"h264": h264}, CAMERA_MAX=most, CAMERA_HWACCEL=engine)
+                self.assertEqual([o.rpartition(":")[2] for o in got if "rdpecam" in o], [size])
 
     def test_a_certificate_is_kerberos_only(self) -> None:
         got = self.of(kind="cert", RDP_AUTH="ntlm")
