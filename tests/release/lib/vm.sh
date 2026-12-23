@@ -130,11 +130,14 @@ disk_umount(){
   [ -z "$NBD" ] || { sudo -n qemu-nbd -d "$NBD" >/dev/null; waitfor 20 test ! -e "/sys/block/${NBD##*/}/pid"; NBD=""; }
 }
 # disk_access FILE [SETTING=VALUE]...: ssh with the throw-away key, and these settings, written while the VM is off
+# (in the place of those of the image's own site file: the first line of a setting is the one that counts)
 disk_access(){
   local f=$1; shift
   disk_mount "$f"
   sudo -n install -m 644 "$KEY.pub" "$S/mnt/etc/openthinrdp/authorized_keys"
-  printf '%s\n' SSH=on "$@" | sudo -n tee -a "$S/mnt/etc/openthinrdp/site.conf" >/dev/null
+  local site=$S/mnt/etc/openthinrdp/site.conf
+  [ ! -f "$site" ] || sudo -n sed -i -E "/^($(printf '%s\n' SSH=on "$@" | cut -d= -f1 | paste -sd '|'))=/d" "$site"
+  printf '%s\n' SSH=on "$@" | sudo -n tee -a "$site" >/dev/null
   disk_umount
 }
 # overlay BASE FILE: a disk of this scenario over an installed one

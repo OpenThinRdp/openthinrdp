@@ -12,21 +12,25 @@ signin_screen(){
 journal_clean(){
   local out
   gssh sudo -n journalctl -b -p err --no-pager -o short -q > "$S/journal-err.txt" || fail "the journal could not be read"
-  out=$(grep -vE -f <(grep -vE '^(#|$)' "$REL/journal-allowed.txt"; echo '^$') "$S/journal-err.txt")
+  out=$(grep -vE -f <(grep -vE '^(#|$)' "$REL/journal-allowed.txt"; echo "${JOURNAL_ALSO:-^$}") "$S/journal-err.txt")
   [ -z "$out" ] || { echo "$out" | head -30; echo "--- who said it:"
     gssh sudo -n journalctl -b -p err --no-pager -o verbose -q | grep -E "^ +(MESSAGE|_CMDLINE|_SYSTEMD_CGROUP)=" | head -18; echo "--- what came before:"
     gssh sudo -n journalctl -b --no-pager -q | grep -m1 -B8 -F -- "$(echo "$out" | head -1 | sed 's/^.* [^ ]*\[[0-9]*\]: //')"; fail "errors in the journal not in journal-allowed.txt: $(echo "$out" | head -1 | cut -c1-160)"; }
   say "ok: no unexpected error in the journal"
 }
 
-# healthy FW: after a start: sign-in screen, no failed unit, clean journal, firmware and boot loader where they must be
-healthy(){
-  local fw=$1 failed
-  signin_screen
-  need 180 "the start finished" booted
-  failed=$(gssh systemctl --failed --no-legend --plain)
+no_failed_units(){
+  local failed; failed=$(gssh systemctl --failed --no-legend --plain)
   [ -z "$failed" ] || fail "failed units: $(echo "$failed" | awk '{print $1}' | paste -sd ' ')"
   say "ok: no failed unit"
+}
+
+# healthy FW: after a start: sign-in screen, no failed unit, clean journal, firmware and boot loader where they must be
+healthy(){
+  local fw=$1
+  signin_screen
+  need 180 "the start finished" booted
+  no_failed_units
   journal_clean
   case $fw in
     bios) check "started by the BIOS" gssh "test ! -d /sys/firmware/efi"
