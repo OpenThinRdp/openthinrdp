@@ -8,7 +8,7 @@ from .. import client, connect, device, files, paths, x11
 from ..events import event
 from ..freerdp import Who
 from ..session import run
-from ..session.person import Button
+from ..session.person import Button, ok
 from ..session.run import Result
 from ..settings import central
 from ..tasks import first
@@ -99,11 +99,11 @@ class SignInScreen:
         other = "" if usual is Way.PASSWORD or settings.get("SIGNIN_PASSWORD") != "on" else "SPIN_INSTEAD" if self.windows_password else "SPASSWORD_INSTEAD"
         fixed = chosen is not Way.PASSWORD and settings.get("SIGNIN_DESKTOP") != "personal"
         around = Around(
-            kiosk.device, network.link,
+            kiosk.device, network.link, settings,
             monitors=settings.get("SCREENS_BUTTON") == "on" and len([m for m in kiosk.connected if m.place]) > 1
             and not central.names() & {"DISPLAY_PRIMARY", "DISPLAY_ORDER"},
             web={"app": settings.get("WEB_LABEL"), "browser": settings.get("WEB_LABEL"), "kiosk": say.show("KIOSK")}.get(web, ""),
-            hours_12=settings.get("CLOCK") == "12", band=notice.band(kiosk))
+            band=notice.band(kiosk))
         return Offer(around, chosen, settings.get("DEFAULT_USER") if fixed else self.user or settings.get("DEFAULT_USER"), user_fixed=fixed,
                      servers=connect.hosts(settings), server=self.server, other_way=say.show(other) if other else "", note="\n".join(self._notes()))
 
@@ -188,7 +188,7 @@ class SignInScreen:
     # signing in
 
     async def _tell(self, icon: str, words: str, seconds: float) -> None:
-        await self.kiosk.screens.ask(icon, "", words, [Button("ok", self.kiosk.say.show("OK"), main=True)], seconds=seconds)
+        await self.kiosk.screens.ask(icon, "", words, ok(self.kiosk.say), seconds=seconds)
 
     async def _who(self, given: SignIn) -> Who | None:
         """None = nobody, and it was said."""
@@ -264,8 +264,7 @@ class SignInScreen:
     async def _over(self, who: Who) -> After:
         """The device switches off by itself if nobody answers (SHUTDOWN_SECS, 0 = never)."""
         settings, say = self.kiosk.settings, self.kiosk.say
-        asked = settings.get("SHUTDOWN_SECS")
-        seconds = int(asked) if asked.isdigit() else 10
+        seconds = settings.number("SHUTDOWN_SECS", 10)
         words = say.show("END_COUNTDOWN", str(seconds)) if seconds else say.show("END_ASK")
         buttons = [Button("off", say.show("SHUTDOWN")), Button("connect", say.show("CONNECT"), main=True)]
         if await self.kiosk.screens.ask("power", say.show("END_TITLE"), words, buttons, seconds=seconds) != "connect":

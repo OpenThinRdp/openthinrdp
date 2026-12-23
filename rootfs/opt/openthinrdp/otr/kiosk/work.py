@@ -72,7 +72,8 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     event("kiosk started")
     watching = _watch_files(kiosk)
     async with asyncio.TaskGroup() as tasks:
-        for work in (xserver.window_manager(paths.HOME / "openbox-rc.xml"), shell.answer("numlockx", "on"), monitors.watch(), update.watch(kiosk), _forever(kiosk)):
+        for work in (xserver.window_manager(paths.HOME / "openbox-rc.xml"), shell.answer("numlockx", "on"), monitors.watch(),
+                     update.watch(kiosk), _forever(kiosk)):
             tasks.create_task(work)
         code = await server.wait()
         print(f"the X server ended (code {code}): the kiosk ends with it", file=sys.stderr)

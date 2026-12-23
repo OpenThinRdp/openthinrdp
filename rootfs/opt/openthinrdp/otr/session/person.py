@@ -6,12 +6,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from ..texts import Texts
+
 
 @dataclass(frozen=True)
 class Button:
     name: str                   # what ask() returns
     text: str
     main: bool = False          # the coloured one, that Enter presses
+
+
+def ok(say: Texts) -> list[Button]:
+    """The only button of a screen that just says something."""
+    return [Button("ok", say.show("OK"), main=True)]
 
 
 class Busy(Protocol):

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .. import client, connect, paths, shell
 from ..events import event
-from ..session.person import Button
+from ..session.person import Button, ok
 from ..settings import central
 from . import keyboard
 from .screens import region, wifi
@@ -65,7 +65,7 @@ async def _network(kiosk: Kiosk) -> None:
         elif card := (await asyncio.to_thread(shell.call, "netif", "wifi_unbound")).stdout.decode(errors="replace").partition("\n")[0]:
             event(f"first start without a network: Wi-Fi card without a driver ({card})")
             blocked = f"\n\n{say.show('WP_NODRIVER_SB')}" if NEEDS_NO_SECURE_BOOT.exists() else ""
-            await kiosk.screens.ask("warn", say.show("WP_NODRIVER_T"), say.show("WP_NODRIVER", card + blocked), [Button("ok", say.show("OK"), main=True)])
+            await kiosk.screens.ask("warn", say.show("WP_NODRIVER_T"), say.show("WP_NODRIVER", card + blocked), ok(say))
     if not kiosk.settings.get("MGMT_SHARE") or await connect.network(kiosk.settings):
         return
     event("first start: reading the settings of the site")

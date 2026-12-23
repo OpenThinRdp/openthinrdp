@@ -1,9 +1,10 @@
 """The texts of the screens in the language of the device (the rules: lib/lang.sh, which the shell programs still use)."""
 import re
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import files, paths
+from . import conf, files, paths
 
 ENTRY = re.compile(r"[ \t]*([A-Za-z][A-Za-z0-9_]*)[ \t]*= ?(.*)", re.DOTALL)
 CONTINUED = re.compile(r"[ \t]*\| ?(.*)", re.DOTALL)
@@ -85,3 +86,10 @@ class Texts:
     def show(self, key: str, *values: str) -> str:
         """The text as a screen shows it, without the markup; the values stay as they are."""
         return filled(TAG.sub("", self.texts.get(key, "")).replace("\\n", "\n"), values)
+
+
+def hour(settings: conf.Layers, seconds: bool = False) -> str:
+    """The time of now as the settings want it: 24 hours, or 12 with AM and PM (CLOCK=12)."""
+    if settings.get("CLOCK") != "12":
+        return time.strftime("%H:%M:%S" if seconds else "%H:%M")
+    return time.strftime("%I:%M:%S %p" if seconds else "%I:%M %p").lstrip("0")

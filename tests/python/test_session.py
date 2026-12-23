@@ -1,8 +1,9 @@
 """The session: where it is, from the lines of FreeRDP, and what its end means."""
+import asyncio
 import json
 import unittest
 
-from otr.session.after import RESTARTING, SHUTTING_DOWN, Attempt, Hand, Memory, Next, Outcome, Step, after
+from otr.session.after import RESTARTING, SHUTTING_DOWN, Attempt, Hand, Memory, Next, Outcome, Step, judge
 from otr.session.progress import End, Progress, Stage
 
 
@@ -61,7 +62,10 @@ class Ended(unittest.TestCase):
 
     def next(self, code: int, stage: Stage = Stage.WINDOW, seconds: float = 600, *, memory: Memory | None = None, info: int = 0, error: str = "",
              there: bool = False, **facts: object) -> Next:
-        return after(Attempt(End(code, info, error), stage, seconds, **facts), memory or Memory(), 1000.0, lambda: there)     # type: ignore[arg-type]
+        async def still_there() -> bool:
+            return there
+
+        return asyncio.run(judge(Attempt(End(code, info, error), stage, seconds, **facts), memory or Memory(), 1000.0, still_there))     # type: ignore[arg-type]
 
     def test_a_session(self) -> None:
         for code, info, there, outcome in ((12, 0, False, Outcome.OVER), (147, 0, False, Outcome.DROPPED), (137, 0, False, Outcome.DROPPED),

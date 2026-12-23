@@ -83,16 +83,24 @@ def usb() -> list[Usb]:
     for d in sorted((SYS / "bus/usb/devices").glob("[0-9]*-[0-9]*")):
         if (d / "idVendor").is_file() and (of_device := read(d / "bDeviceClass")) != "09":
             interfaces = tuple(read(i / "bInterfaceClass") for i in sorted(d.glob("*:*")))
-            found.append(Usb(d, f"{read(d / 'idVendor')}:{read(d / 'idProduct')}", read(d / "product"), of_device, interfaces))
+            found.append(Usb(d, usb_id(d), read(d / "product"), of_device, interfaces))
     return found
+
+
+def usb_id(device: Path) -> str:
+    return f"{read(device / 'idVendor')}:{read(device / 'idProduct')}".lower()
+
+
+def usb_above(node: Path) -> Path | None:
+    """The USB device a folder of sysfs belongs to: itself or one above it."""
+    real = node.resolve()
+    return next((p for p in (real, *real.parents) if (p / "idVendor").is_file()), None)
 
 
 def usb_of(node: Path) -> str:
     """vendor:product of the USB device a device of sysfs is on (a webcam), or nothing."""
-    for d in (node.resolve(), *node.resolve().parents):
-        if (d / "idVendor").is_file():
-            return f"{read(d / 'idVendor')}:{read(d / 'idProduct')}"
-    return ""
+    device = usb_above(node)
+    return usb_id(device) if device else ""
 
 
 @dataclass(frozen=True)

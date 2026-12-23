@@ -233,6 +233,36 @@ class Screens(unittest.TestCase):
         self.go(settings.open, person())
         self.assertEqual(self.asked, [])
 
+    def test_what_is_typed_is_still_there_after_the_wifi_page(self) -> None:
+        async def person() -> None:
+            (await self.field("Broker")).set_text("other.example.test")
+            await self.press("Wi-Fi...")
+            await self.see("Choose a network in ")
+            await self.press("Close")
+            self.assertEqual((await self.field("Broker")).get_text(), "other.example.test")
+            await self.press("Save")
+
+        self.go(settings.open, person())
+        self.assertEqual(self.fields("settings.save"), {"settings": {"BROKER": "other.example.test"}, "heal": "yes"})
+
+    def test_settings_that_change_while_they_are_read_are_read_again(self) -> None:
+        async def reload(kiosk: state.Kiosk) -> bool:
+            async def arrange() -> list[Monitor]:
+                kiosk.changed.set()
+                return CONNECTED
+
+            self.patch((Monitors, "arrange", mock.AsyncMock(side_effect=arrange)))
+            await kiosk.reload()
+            return kiosk.changed.is_set()
+
+        self.assertTrue(self.go(reload, asyncio.sleep(0)))
+
+    def test_the_time_as_the_settings_want_it(self) -> None:
+        self.patch((texts.time, "strftime", lambda form: {"%H:%M": "15:07", "%I:%M %p": "03:07 PM"}[form]))
+        for clock, shown in (("24", "15:07"), ("12", "3:07 PM")):
+            self.values["CLOCK"] = clock
+            self.assertEqual(texts.hour(self.layers()), shown)
+
     def test_a_wrong_pin_opens_nothing(self) -> None:
         (self.folder / "pin").write_text("hash")
         self.answers["pin.check"] = client.Answer(lines=["wrong"])
@@ -335,16 +365,17 @@ class Screens(unittest.TestCase):
     # beside a session
 
     def test_usb_devices_are_said_and_the_stick_ejected(self) -> None:
-        devices, mounts = self.folder / "usb", self.folder / "mounts"
-        devices.mkdir()
+        devices, mounts = self.folder / "bus/usb/devices", self.folder / "mounts"
+        devices.mkdir(parents=True)
         mounts.write_text("/dev/sdb1 /media/stick vfat rw 0 0\n")
         self.answers["usb.eject"] = client.Answer(lines=["BUSY stick"])
-        self.patch((corner, "DEVICES", devices), (corner, "MOUNTS", mounts))
+        self.patch((hardware, "SYS", self.folder), (corner, "MOUNTS", mounts))
 
         async def person() -> None:
             await asyncio.sleep(0.5)
             (devices / "1-2").mkdir()
             (devices / "1-2/product").write_text("Scanner")
+            (devices / "1-2/idVendor").write_text("04b8")
             await self.see("Scanner")
             await self.shot("corner")
             button = [w for top in Gtk.Window.list_toplevels() for w in widgets(top) if isinstance(w, Gtk.Button)][-1]

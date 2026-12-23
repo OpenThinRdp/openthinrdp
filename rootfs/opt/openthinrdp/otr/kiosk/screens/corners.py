@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 from gi.repository import Gtk
 
+from ... import texts
+from ...conf import Layers
 from ...session.person import Button
 from ...texts import Texts
 from ..network import Link
@@ -43,9 +45,9 @@ class Band:
 class Around:
     device: str
     link: Callable[[], Link]            # the network now; it may take a moment
+    settings: Layers
     monitors: bool = False              # more than one: which is the main one, and their order
     web: str = ""                       # the text of the button of the web page
-    hours_12: bool = False
     band: Band | None = None
 
 
@@ -57,12 +59,12 @@ def corner(name: str, page: Page, tip: str, pressed: Callable[[], object]) -> Gt
     return made
 
 
-def clock(around: Around, say: Texts) -> Gtk.Box:
+def clock(settings: Layers, say: Texts) -> Gtk.Box:
     hour, date = styled(Gtk.Label(xalign=0), "clock"), styled(Gtk.Label(xalign=0), "date")
 
     def tick() -> None:
         now = time.localtime()
-        hour.set_text(time.strftime("%I:%M %p" if around.hours_12 else "%H:%M", now).lstrip("0" if around.hours_12 else ""))
+        hour.set_text(texts.hour(settings))
         date.set_text(say.show("DATE", say.show("DAYS").split("|")[now.tm_wday], str(now.tm_mday), say.show("MONTHS").split("|")[now.tm_mon - 1]))
 
     every(5000, hour, tick)
@@ -129,7 +131,7 @@ def around(page: Page, what: Around, say: Texts) -> None:
         web.set_halign(START)
         left.add(web)
     left.add(device)
-    for part in (clock(what, say), top, left, power(page, say)):
+    for part in (clock(what.settings, say), top, left, power(page, say)):
         page.body.add_overlay(part)
     if what.band:
         page.body.add_overlay(band(what.band))

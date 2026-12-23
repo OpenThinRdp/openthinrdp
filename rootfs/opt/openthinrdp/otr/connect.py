@@ -8,14 +8,13 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import conf, files, paths, shell
+from . import conf, files, hardware, paths, shell
 from .events import event
 from .settings import central, values
 
 RDP_PORT = 3389
 DNS_WAIT = 5            # seconds for one question: with the servers down the resolver's own limits are 20 s each
 MAC = re.compile(r"([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
-NET = Path("/sys/class/net")
 
 
 def address(server: str) -> tuple[str, int]:
@@ -78,10 +77,10 @@ async def network(settings: conf.Layers) -> str:
     # a route on an adapter without link (dhcpcd keeps it) is no network
     if any("linkdown" not in route for route in routes) and await own_ip():
         return ""
-    adapters = list(NET.glob("*"))
-    if any(a.name.startswith(("en", "eth")) and (files.read(a / "carrier") or "").strip() == "1" for a in adapters):
+    found = hardware.network()
+    if any(found.attribute(nic, "carrier") == "1" for nic in found.wired):
         return "cable"
-    return "wifi" if settings.get("WIFI") == "on" and any(a.name.startswith("wl") for a in adapters) else "none"
+    return "wifi" if settings.get("WIFI") == "on" and found.wifi else "none"
 
 
 async def krb_host(server: str) -> str:

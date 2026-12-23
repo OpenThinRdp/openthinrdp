@@ -7,8 +7,10 @@ from typing import TYPE_CHECKING
 from gi.repository import Gtk
 
 from ... import files, shell, texts
+from ...settings import central
 from ...settings.schema import Setting
 from .. import keyboard
+from .style import SCALES, WIDE
 from .widgets import row
 
 if TYPE_CHECKING:
@@ -33,7 +35,6 @@ FIXED = {
 }
 ONOFF = "on:ON off:OFF"
 ZONES = Path("/usr/share/zoneinfo/zone1970.tab")
-WIDE = 3200                                                     # as style.py: from here on auto is 200%
 
 
 def _zones() -> Choices:
@@ -70,7 +71,7 @@ def choices(kiosk: "Kiosk", setting: Setting) -> Choices | None:
     match key:
         case "DISPLAY_SCALE":
             auto = say.show("SCALE_AUTO", "200" if max((m.width for m in kiosk.connected), default=0) >= WIDE else "100")
-            return {"auto": auto} | {str(n): f"{n}%" for n in (100, 125, 150, 175, 200)}
+            return {"auto": auto} | {scale: f"{scale}%" for scale in SCALES}
         case "DISPLAY_PRIMARY" | "DISPLAY_ORDER":
             return screens(kiosk, key)
         case "DISPLAY_RESOLUTION":
@@ -119,7 +120,7 @@ def suggesting(listed: Choices, value: str) -> Gtk.ComboBoxText:
 
 
 def field(kiosk: "Kiosk", setting: Setting, value: str) -> Field:
-    if setting.key == "TIMEZONE" or (setting.key == "BROKER" and kiosk.settings.get("SETUP") != "domain"):
+    if setting.key == "TIMEZONE" or (setting.key == "BROKER" and central.setup_kind(kiosk.settings) != "domain"):
         combo = suggesting(_zones() if setting.key == "TIMEZONE" else {}, value)
         return combo, combo.get_child().get_text
     listed = choices(kiosk, setting)

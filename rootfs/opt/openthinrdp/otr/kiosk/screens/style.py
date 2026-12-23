@@ -13,7 +13,7 @@ WHITE: RGB = (1, 1, 1)
 DARK: RGB = (0.06, 0.09, 0.16)
 ACCENT: RGB = (0.15, 0.39, 0.92)
 COLOURS: dict[str, RGB] = {"ok": (0.09, 0.64, 0.29), "warn": (0.85, 0.47, 0.02), "error": (0.86, 0.15, 0.15)}     # the others: ACCENT
-SCALES = {"100", "125", "150", "175", "200"}
+SCALES = ("100", "125", "150", "175", "200")
 SENT, OWN = paths.STATE / "branding", paths.HOME / "branding"
 WIDE = 3200                         # pixels: from here on a monitor is read from too far for 100%
 

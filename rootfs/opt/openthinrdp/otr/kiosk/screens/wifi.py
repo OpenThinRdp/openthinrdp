@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from gi.repository import Gtk
 
 from ... import client, hardware
-from ...session.person import Button
+from ...session.person import Button, ok
 from .. import network
 from . import pin
 from .display import Page
@@ -177,7 +177,7 @@ async def page(kiosk: "Kiosk", typed: str) -> None:
     """The page itself; TYPED: the PIN of the settings, wifi.sh checks it again before it saves."""
     say = kiosk.say
     if not hardware.network().wifi:
-        await kiosk.screens.ask("warn", "", say.show("WP_NOWIFI"), [Button("ok", say.show("OK"), main=True)], seconds=8)
+        await kiosk.screens.ask("warn", "", say.show("WP_NOWIFI"), ok(say), seconds=8)
         return
     with Page(kiosk.display, 760, 660) as shown:
         wifi = Wifi(kiosk, shown, typed)

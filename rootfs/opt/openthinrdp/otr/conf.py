@@ -31,6 +31,11 @@ class Layers:
     def get(self, key: str) -> str:
         return self._first(self.layers, key)
 
+    def number(self, key: str, otherwise: int) -> int:
+        """OTHERWISE when the value is no number, or one of more than six digits."""
+        value = self.get(key)
+        return int(value) if value.isdecimal() and value.isascii() and len(value) <= 6 else otherwise
+
     def base(self, key: str) -> str:
         """The value without the device's own file."""
         return self._first(self.layers[1:], key)

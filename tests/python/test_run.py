@@ -1,11 +1,12 @@
 """A whole sign-in: FreeRDP's end, what is tried again, what the person and the events are told."""
 import asyncio
+import time
 import unittest
 from collections.abc import Callable, Coroutine
 from pathlib import Path
 
 from fakes import (ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, Uevents, alive, ended, wait)
-from otr import shell
+from otr import client, connect, shell
 from otr.freerdp import Who
 from otr.session.run import Kept, Result, session
 
@@ -84,6 +85,46 @@ class Session(Device):
         self.assertEqual(self.sign_in(Person(cancel_on="P_TITLE")), Result.SIGN_IN)
         self.said("connection of frank cancelled with the button after ")
         self.assertEqual(self.person.asked, [])
+
+    def test_the_button_of_a_wait_goes_back_to_the_sign_in(self) -> None:
+        self.turns(CONNECTING + ANSWERED + ended(131))
+        with self.subTest("the machine"):
+            self.assertEqual(self.sign_in(Person(cancel_on="P_VMWAIT_T")), Result.SIGN_IN)
+            self.said("waiting for the desktop of frank after 0 min cancelled by the user")
+        with self.subTest("the network"):
+            before = self.runs()
+            connect.network.return_value = "cable"              # type: ignore[attr-defined]
+            self.assertEqual(self.sign_in(Person(cancel_on="P_NETWAIT_T")), Result.SIGN_IN)
+            self.said("cable connected, no address yet: frank waits for the network up to 2 min", "s cancelled by the user")
+            self.assertEqual(self.runs(), before)
+        self.assertNotIn("desktop not available", self.events())
+
+    def test_devices_being_held_when_it_is_cancelled_are_given_back(self) -> None:
+        self.plug_scale()
+        order: list[str] = []
+
+        def slow(operation: str, **fields: object) -> client.Answer:
+            if operation == "usb.hold":
+                time.sleep(0.3)                                 # the button is pressed in the middle of it
+            order.append(operation)
+            return client.Answer()
+
+        self.patch(client, "ask", slow)
+        self.assertEqual(self.sign_in(Person(cancel_on="P_TITLE")), Result.SIGN_IN)
+        self.assertEqual((order, self.runs()), (["usb.hold", "usb.release"], 0))
+
+    def test_a_freerdp_that_says_nothing_still_ends_as_a_session(self) -> None:
+        self.turns(wait(100) + "exit 12\n")
+        self.assertEqual(self.sign_in(), Result.OVER)
+        self.assertEqual((self.runs(), self.person.asked), (1, []))
+
+    def plug_scale(self) -> Path:
+        device = self.folder / "sys/bus/usb/devices/1-1"
+        device.mkdir(parents=True)
+        (device / "idVendor").write_text("abcd\n")
+        (device / "idProduct").write_text("0001\n")
+        (self.folder / "held").write_text("held\n")
+        return device
 
     def test_no_desktop_in_time(self) -> None:
         self.turns(CONNECTING + "exec sleep 30\n")
@@ -181,11 +222,7 @@ class Session(Device):
         self.assertTrue((self.run_folder / "kiosk.log.prev").is_file())
 
     def test_usb_devices_wait_for_the_desktop_and_a_new_webcam_reopens(self) -> None:
-        device = self.folder / "sys/bus/usb/devices/1-1"
-        device.mkdir(parents=True)
-        (device / "idVendor").write_text("abcd\n")
-        (device / "idProduct").write_text("0001\n")
-        (self.folder / "held").write_text("held\n")
+        device = self.plug_scale()
         self.turns(DESKTOP + f"for i in $(seq 40); do {wait(5).strip()}; {alive().strip()}; done\n", DESKTOP + ended(12))
 
         async def webcam() -> None:

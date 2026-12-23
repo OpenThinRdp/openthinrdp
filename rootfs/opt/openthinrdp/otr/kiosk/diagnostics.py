@@ -6,7 +6,7 @@ import socket
 import time
 from typing import TYPE_CHECKING
 
-from .. import conf, connect, files, hardware, net, paths, shell
+from .. import conf, connect, files, hardware, net, paths, shell, texts
 from ..settings import central, values
 from . import network
 
@@ -34,7 +34,7 @@ async def status(kiosk: "Kiosk") -> str:
     if link.kind == "wifi":
         wifi = say.show("WIFI_CONNECTED", link.name)
     address = link.address or say.show("NO_NETWORK" if link.kind == "none" else "NO_ADDR")
-    return say.show("STATUS_LINE", address, mac(found.main), time.strftime("%H:%M"),
+    return say.show("STATUS_LINE", address, mac(found.main), texts.hour(kiosk.settings),
                     say.show("TIME_SYNC" if await _synchronized() else "TIME_NOSYNC"), wifi, _last_report()[:60] or say.show("NEVER"))
 
 
@@ -58,7 +58,7 @@ async def _network(kiosk: "Kiosk") -> list[str]:
     pinged = gateway and "bytes from" in await shell.answer("ping", "-c1", "-W1", gateway)
     lines.append(f"Gateway         {gateway or 'none'}" + (f"  ({kiosk.say.show('DIAG_OK' if pinged else 'DIAG_FAIL')})" if gateway else ""))
     synchronized = "yes" if await _synchronized() else "no"
-    return [*lines, f"DNS servers     {' '.join(net.nameservers())}", f"Time            {time.strftime('%H:%M:%S')}, synchronized: {synchronized}"]
+    return [*lines, f"DNS servers     {' '.join(net.nameservers())}", f"Time            {texts.hour(kiosk.settings, seconds=True)}, synchronized: {synchronized}"]
 
 
 async def _remote(kiosk: "Kiosk") -> list[str]:
