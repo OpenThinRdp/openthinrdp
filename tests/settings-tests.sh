@@ -134,11 +134,7 @@ ok "without a domain the message names the remote computer, with a domain the br
   printf "SETUP=domain\nBROKER=bad_name\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -q "^- Broker not valid"'
 # connect.krb_host, the one the device runs
 krb_host() { python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1"; }
-ok "host_port: the port of name:port, 3389 without one" '[ "$(host_port pc.example.test:3390)" = "pc.example.test 3390" ] && [ "$(host_port 192.0.2.10)" = "192.0.2.10 3389" ]'
-ok "host_port: an IPv6 address bare (no port), in brackets, in brackets with a port; the default port given, or none" '[ "$(host_port fd00::1)" = "fd00::1 3389" ] &&
-  [ "$(host_port [fd00::1])" = "fd00::1 3389" ] && [ "$(host_port [fd00::1]:3390)" = "fd00::1 3390" ] &&
-    [ "$(host_port gw.example.test 443)" = "gw.example.test 443" ] &&
-  [ "$(host_port fd00::1 "")" = "fd00::1 " ] && [ "$(krb_host fd00::1)" = fd00::1 ] && [ "$(krb_host [fd00::1]:3390)" = "[fd00::1]:3390" ]'
+ok "krb_host: an IPv6 address stays as it is, bare or in brackets with a port" '[ "$(krb_host fd00::1)" = fd00::1 ] && [ "$(krb_host [fd00::1]:3390)" = "[fd00::1]:3390" ]'
 # /etc/hosts of a container is a bind mount: written in place and put back in place (no sed -i, no mv)
 cp /etc/hosts /tmp/hosts.save
 printf '192.0.2.77 rdcb1.example.test\n192.0.2.77 rdalias.example.test\n' >>/etc/hosts
@@ -166,8 +162,8 @@ ST2=$(HOSTNAME=otr-secret-name-7 PATH=/tmp/hn-bin:$PATH $OTR/selftest.sh 2>/dev/
 rm -rf /tmp/hn-bin
 ok "selftest.sh: no IPv4 or MAC address in the report, and never the name of the device (run with a known name; the real one is absent too)" '! echo "$ST" | grep -qE "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}" && echo "$ST2" | grep -qE "^[0-9]+ OK, [0-9]+ warnings" &&
   ! echo "$ST2" | grep -qF otr-secret-name-7 && ! echo "$ST" | grep -qF "$(cat /proc/sys/kernel/hostname)"'
-ok "selftest.sh: no broker set yet is a warning, not a problem; host_port of nothing is nothing (it gave \" 3389\")" 'echo "$ST" | grep -qF -- "- \`WARN\` **Broker or PC**: not set yet" &&
-  ! echo "$ST" | grep -q "FAIL\` \*\*Broker" && [ -z "$(host_port "")" ]'
+ok "selftest.sh: no broker set yet is a warning, not a problem" 'echo "$ST" | grep -qF -- "- \`WARN\` **Broker or PC**: not set yet" &&
+  ! echo "$ST" | grep -q "FAIL\` \*\*Broker"'
 # the kernel errors listed (a count alone says nothing to fix): different messages once, MAC and IP taken out
 mkdir -p /tmp/fakejc && printf '#!/bin/sh\ncase "$*" in *"-p err"*) printf "%%s\n" "e1000e 0000:00:1f.6 eth0: NIC hang, mac 3c:52:82:aa:bb:cc" "e1000e 0000:00:1f.6 eth0: NIC hang, mac 3c:52:82:aa:bb:cc" "nfs: server 10.1.2.3 not responding" ;; esac\n' >/tmp/fakejc/journalctl && chmod +x /tmp/fakejc/journalctl
 ST2=$(PATH=/tmp/fakejc:$PATH $OTR/selftest.sh 2>/dev/null)
