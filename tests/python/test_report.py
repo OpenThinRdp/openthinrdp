@@ -6,8 +6,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, paths
-from otr.report import parts, run, status, summary
+from otr import conf, hardware, paths
+from otr.net import why
+from otr.report import parts, run, share, status, summary
 from otr.report.share import Share
 from otr.report.trust import Manifest, Mode, Refused, Trust, parse_manifest
 
@@ -54,6 +55,20 @@ class Folder(unittest.TestCase):
 
     def events(self) -> str:
         return paths.EVENTS.read_text() if paths.EVENTS.exists() else ""
+
+
+class AtBoot(Folder):
+    def test_nothing_is_mounted_before_the_server_answers(self) -> None:
+        # a mount with no network yet is an error of the kernel in the journal of every start
+        answers = ["silent", "silent", "open"]
+        asked: list[int] = []
+        with (mock.patch.object(Share, "mounted", return_value=False), mock.patch.object(Share, "_mount", lambda _: asked.append(len(answers))),
+              mock.patch.object(why, "knock", lambda *_: answers.pop(0)), mock.patch.object(hardware, "read", return_value="20 1"),
+              mock.patch.object(time, "sleep"), mock.patch.object(share, "MOUNT", self.dir / "mnt"),
+              mock.patch.object(tempfile, "TemporaryDirectory"), mock.patch("subprocess.run")):
+            with Share("//fs/folder", "", self.dir / "report.log"):
+                pass
+        self.assertEqual(asked, [0])
 
 
 class Manifests(unittest.TestCase):

@@ -9,11 +9,12 @@ from pathlib import Path
 from types import TracebackType
 
 from .. import events, hardware, shell
+from ..net import why
 
 MOUNT = Path("/run/openthinrdp-share")
 SIGNATURES = ("", ".sig", ".mldsa")
-BOOT_SECONDS = 180          # right after it the network may be up before names resolve
-WAIT_FOR_NAME = 30
+BOOT_SECONDS = 180          # right after it the network may still be coming up
+WAIT_FOR_SERVER = 30
 
 
 class Share:
@@ -33,12 +34,12 @@ class Share:
         MOUNT.mkdir(parents=True, exist_ok=True)
         if not self.mounted():
             MOUNT.chmod(0o700)
-            self._mount()
-        if not self.mounted() and float(hardware.read(hardware.PROC / "uptime").split()[0]) < BOOT_SECONDS:
-            server = self.unc.removeprefix("//").partition("/")[0]
-            end = time.monotonic() + WAIT_FOR_NAME
-            while time.monotonic() < end and not shell.succeeds("getent", "hosts", server):
-                time.sleep(2)
+            if float(hardware.read(hardware.PROC / "uptime").split()[0]) < BOOT_SECONDS:
+                server = self.unc.removeprefix("//").partition("/")[0]
+                end = time.monotonic() + WAIT_FOR_SERVER
+                # no mount before it answers: without a network the kernel logs an error
+                while why.knock(server, 445, 3) != "open" and time.monotonic() < end:
+                    time.sleep(2)
             self._mount()
         self.private = tempfile.TemporaryDirectory(prefix="openthinrdp-take.", dir="/run")
         return self
