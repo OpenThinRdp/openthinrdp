@@ -8,6 +8,12 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## Unreleased
 
+- **The screen of the device is one program**: the sign-in, the settings, the Wi-Fi, the messages and the session were
+  many scripts that passed files to one another. It is told by FreeRDP itself (3.34.2) when the desktop is up and why
+  a session ended, instead of guessing it from its log.
+- **A clock of 12 or 24 hours** on the sign-in screen (`CLOCK`, 24 as before), asked by @DKirk-ADS.
+- **The journal no longer fills with "No such file" errors** of files that are simply not there yet (#294, found and
+  explained by @arnlav-dev).
 - **New installations: the installer is our own** and asks only what it needs. It erases only a disk that is surely
   inside the PC and asks which one when there are more. Devices already installed do not change.
 - **Security: a badge signs in only while the sign-in screen that asks for it is up.** A badge read before, during
