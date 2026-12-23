@@ -12,7 +12,7 @@ from typing import Any
 from .. import client, conf, redirect, shell, uevents, x11
 from ..events import event
 from ..freerdp import Client, Desk, Who
-from ..tasks import first
+from ..tasks import alone, first
 from .after import Hand
 from .person import Busy, Person
 from .progress import Stage, Traffic
@@ -131,7 +131,7 @@ async def _silent(freerdp: Client, who: Who) -> Hand:
     await asyncio.to_thread(shell.call, "common", 'hang_report "$1"', str(freerdp.process.pid))
     event(f"watchdog: FreeRDP of {who.user} said nothing for {SILENT} s, killed (session-hang.log)")
     # the whole diagnostics a few seconds later, FreeRDP gone and its log complete
-    loop.call_later(5, lambda: asyncio.ensure_future(client.request("diagnostics.collect", why="watchdog")))
+    loop.call_later(5, lambda: alone(client.request("diagnostics.collect", why="watchdog")))
     return Hand.AGAIN
 
 
