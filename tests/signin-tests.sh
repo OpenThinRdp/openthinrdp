@@ -22,7 +22,8 @@ case $cmd in
   tpm2_unseal) f=$(cat "${o[c]}"); [ "$(head -1 "$f")" = "$(auth "${o[p]}")" ] || { echo "ERROR: 0x98e authorization failure, DA counter incremented" >&2; exit 1; }
     tail -n +2 "$f" > "${o[o]}" ;;
   tpm2_hmac) [ -f /tmp/tpmstub/pcrbad ] && { echo "ERROR: 0x99d policy check failed" >&2; exit 1; }
-    { printf 'stand-in key'; cat; } | sha256sum | cut -c1-64 | python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex(sys.stdin.read().strip()))' > "${o[o]}" ;;
+    [ ${#a[@]} -gt 0 ] || { echo "ERROR: Esys_HMAC(0x12F): a sequence, which a policy session does not authorize" >&2; exit 1; }
+    { printf 'stand-in key'; cat "${a[0]}"; } | sha256sum | cut -c1-64 | python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex(sys.stdin.read().strip()))' > "${o[o]}" ;;
   tpm2_dictionarylockout) if [ "${o[s]-}" = 1 ]; then echo "${o[n]} ${o[t]}" > /tmp/tpmstub/da; else [ "$(auth "${o[p]}")" = "$(cat /tmp/tpmstub/lockout)" ] || exit 1; echo cleared > /tmp/tpmstub/da; fi ;;
   tpm2_changeauth) auth "${a[0]}" > /tmp/tpmstub/lockout ;;
 esac
