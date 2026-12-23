@@ -1,0 +1,183 @@
+"""A live stick: its partition, its first copy, and what goes onto the disk of an installation from it."""
+import os
+import stat
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from otr import conf
+from otr.install import keep, stick
+
+HERE = "4c4c4544-0042-3510-8051-b4c04f4a1234"
+SHARED = keep.SHARED_UUID
+MINE = keep.Machine(HERE, frozenset({"00:11:22:cc:dd:ee"}))
+
+
+def put(root: Path, name: str, text: str = "x\n") -> None:
+    (root / name).parent.mkdir(parents=True, exist_ok=True)
+    (root / name).write_text(text)
+
+
+class Who(unittest.TestCase):
+    def test_same_machine(self) -> None:
+        card, other = "00:11:22:cc:dd:ee", "00:99:99:99:99:99"
+        for name, here, there, same in (
+            ("the same board", f"{HERE} {card}", f"{HERE} {other}", True),
+            ("another board, same card", f"{HERE} {card}", f"11111111-2222-3333-4444-555555555555 {card}", False),
+            ("a UUID every unit shares, the card decides", f"{SHARED} {card}", f"{SHARED} {card}", True),
+            ("a shared UUID, no card in common", f"{SHARED} {card}", f"{SHARED} {other}", False),
+            ("no UUID, a card in common", card, card, True),
+            ("nothing written", f"{HERE} {card}", "", False),
+        ):
+            with self.subTest(name):
+                self.assertEqual(keep.Machine.parse(here).same(keep.Machine.parse(there)), same)
+
+    def test_here(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            system = Path(folder)
+            put(system, "class/dmi/id/product_uuid", HERE.upper() + "\n")
+            put(system, "class/net/eth0/address", "AA:BB:CC:00:00:01\n")
+            (system / "class/net/eth0/device").mkdir()
+            put(system, "class/net/lo/address", "00:00:00:00:00:00\n")
+            self.assertEqual(keep.Machine.here(system).line(), f"{HERE} aa:bb:cc:00:00:01\n")
+
+
+class Brought(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.kept, self.root = Path(folder.name) / "rw", Path(folder.name) / "root"
+        self.said: list[str] = []
+        self.valid = True
+        for target, name, value in ((keep.events, "event", self.said.append),
+                                    (keep.shell, "succeeds", lambda *_: self.valid)):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        put(self.kept, keep.SETTINGS, "HOSTNAME=thin\nBROKER=rdp.example\n")
+        for name in ("etc/openthinrdp/site.conf", "etc/openthinrdp/ca/site.crt", "etc/openthinrdp/sealed/wifi.conf.cred",
+                     "etc/wpa_supplicant/openthinrdp-wifi.conf", "var/lib/openthinrdp/lang", "var/lib/bluetooth/AA/info",
+                     "etc/ssh/ssh_host_ed25519_key", "etc/ssh/sshd_config", "var/lib/openthinrdp/network",
+                     "var/lib/openthinrdp/update-version", "var/lib/openthinrdp/x.lock"):
+            put(self.kept, name)
+        (self.kept / "etc/ssh/ssh_host_ed25519_key").chmod(0o600)
+
+    def bring(self, there: keep.Machine) -> set[str]:
+        put(self.kept, keep.MACHINE_ID, there.line())
+        keep.Import(self.kept, self.root, MINE).run()
+        return {path.relative_to(self.root).as_posix() for path in self.root.rglob("*") if path.is_file()}
+
+    def test_the_same_machine(self) -> None:
+        found = self.bring(MINE)
+        self.assertEqual(found, {
+            keep.SETTINGS, "etc/openthinrdp/site.conf", "etc/openthinrdp/ca/site.crt",
+            "etc/openthinrdp/sealed/wifi.conf.cred", "etc/wpa_supplicant/openthinrdp-wifi.conf",
+            "var/lib/openthinrdp/lang", "var/lib/bluetooth/AA/info", "etc/ssh/ssh_host_ed25519_key",
+        })
+        self.assertEqual(stat.S_IMODE((self.root / "etc/ssh/ssh_host_ed25519_key").stat().st_mode), 0o600)
+        self.assertIn("HOSTNAME=thin", (self.root / keep.SETTINGS).read_text())
+        self.assertIn("set up live on this machine", self.said[-1])
+
+    def test_another_machine(self) -> None:
+        put(self.kept, keep.SSH_ALLOWED, 'ssh-ed25519 AAAAC3Nza admin@pc\ncommand="rm" ssh-rsa AAAA evil\nnot a key\n')
+        (self.kept / "etc/openthinrdp/update-key.asc").symlink_to("/etc/hostname")
+        found = self.bring(keep.Machine("", frozenset({"00:aa"})))
+        self.assertEqual(found, {keep.SETTINGS, keep.SSH_ALLOWED, "etc/openthinrdp/site.conf",
+                                 "etc/openthinrdp/ca/site.crt", "var/lib/openthinrdp/lang"})
+        self.assertEqual((self.root / keep.SETTINGS).read_text(), "BROKER=rdp.example\n")
+        self.assertEqual((self.root / keep.SSH_ALLOWED).read_text(), "ssh-ed25519 AAAAC3Nza admin@pc\n")
+        self.assertIn("set up live on another machine", self.said[-1])
+
+    def test_settings_nobody_checked(self) -> None:
+        self.valid = False
+        self.assertNotIn(keep.SETTINGS, self.bring(keep.Machine("", frozenset())))
+        self.assertIn("installation: the settings of the live stick are not valid, not taken", self.said)
+
+    def test_deleted_in_the_live_system(self) -> None:
+        try:
+            os.mknod(self.kept / "etc/openthinrdp/smb.cred", stat.S_IFCHR, os.makedev(0, 0))
+        except PermissionError:
+            self.skipTest("no character device can be made here")
+        put(self.root, "etc/openthinrdp/smb.cred")
+        self.assertNotIn("etc/openthinrdp/smb.cred", self.bring(MINE))
+        self.assertIn("1 deleted there", self.said[-1])
+
+
+class Stick(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        self.said: list[str] = []
+        for target, name, value in ((stick, "STATE", self.dir / "state"), (stick, "PARTITION", self.dir / "part"),
+                                    (stick.events, "event", self.said.append), (stick.time, "sleep", lambda _: None)):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_at_boot(self) -> None:
+        settings = conf.Layers(())
+        for name, persisted, setting, disk, state in (
+            ("in use", True, "on", "/dev/sda", "on"),
+            ("switched off", False, "off", "/dev/sda", "off"),
+            ("no stick", False, "on", "", "not a live stick"),
+            ("made now", False, "on", "/dev/sda", "made"),
+        ):
+            settings.layers = [{"LIVE_PERSISTENCE": setting}]
+            with self.subTest(name), mock.patch.object(stick, "ROOT", self.dir), \
+                    mock.patch.object(stick.device, "on_stick", lambda: True), \
+                    mock.patch.object(stick.device, "persisted", lambda: persisted), \
+                    mock.patch.object(stick, "stick_disk", lambda: disk), mock.patch.object(stick, "make", lambda _: "made"):
+                (self.dir / "var/lib/openthinrdp").mkdir(parents=True, exist_ok=True)
+                stick.at_boot(settings)
+                self.assertEqual((self.dir / "state").read_text(), f"{state}\n")
+                self.assertEqual((self.dir / keep.MACHINE_ID).read_text(), keep.Machine.here().line())
+
+    def test_the_disk_of_the_stick(self) -> None:
+        for name, source, parent, transport, found in (
+            ("a partition of a USB disk", "/dev/sda1", "sda", "usb", "/dev/sda"),
+            ("an internal disk", "/dev/sda1", "sda", "sata", ""),
+            ("mounted whole", "/dev/sda", "", "usb", ""),
+            ("Ventoy or a CD", "/dev/mapper/ventoy", "", "usb", ""),
+        ):
+            said = {"findmnt": source, "PKNAME": parent, "TRAN": transport}
+            with self.subTest(name), mock.patch.object(stick.shell, "output",
+                                                       lambda *c: said.get(c[0], said.get(c[2], ""))):
+                self.assertEqual(stick.stick_disk(), found)
+
+    def test_no_room(self) -> None:
+        said = {"blockdev": "1000000", "sfdisk": "End\n999000"}
+        with mock.patch.object(stick.shell, "output", lambda *c: said.get(c[0], "")), \
+                mock.patch.object(stick.shell, "succeeds", lambda *_: self.fail("nothing is written")):
+            self.assertEqual(stick.make("/dev/sda"), "no room")
+
+    def test_status_waits_for_the_boot(self) -> None:
+        def activating(*_: str) -> str:
+            (self.dir / "state").write_text("no room\n")
+            return "activating"
+
+        with mock.patch.object(stick.device, "persisted", lambda: False), \
+                mock.patch.object(stick.shell, "output", activating):
+            self.assertEqual(stick.status(), "no room")
+
+    def test_the_first_copy_without_plain_secrets(self) -> None:
+        root, partition = self.dir / "root", self.dir / "mnt"
+        partition.mkdir()
+        for name in ("etc/openthinrdp/openthinrdp.conf", "etc/openthinrdp/smb.cred", "var/lib/openthinrdp/network",
+                     "var/lib/bluetooth/pairing"):
+            put(root, name)
+        (self.dir / "part").write_text(f"{partition}\n")
+        stand_in = mock.MagicMock()
+        stand_in.__enter__.return_value = partition
+        with mock.patch.object(stick, "ROOT", root), mock.patch.object(stick, "mounted", lambda _: stand_in), \
+                mock.patch.object(stick.Path, "is_block_device", lambda _: True), \
+                mock.patch.object(stick.vault, "PLAIN", {"smb.cred": Path("/etc/openthinrdp/smb.cred")}):
+            stick.seed()
+        upper = partition / "rw"
+        copied = {path.name for path in upper.rglob("*") if path.is_file()}
+        self.assertEqual(copied, {"openthinrdp.conf", "pairing"})
+
+
+if __name__ == "__main__":
+    unittest.main()

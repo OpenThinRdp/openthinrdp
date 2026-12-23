@@ -14,6 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 from .. import conf, events, files, hardware, paths, shell
+from ..install import stick
 from ..net import why
 from ..settings import values
 
@@ -90,7 +91,7 @@ def system(r: Report) -> None:
     r.section("System")
     version = (files.read(paths.HOME / "VERSION") or "").strip()
     kept = "installed" if installed() else \
-        f"live system, settings kept: {shell.output(paths.HOME / 'persist.sh', 'status').strip()}"
+        f"live system, settings kept: {stick.status()}"
     r.add("OK", "OpenThinRDP", f"{version}, {kept}")
     freerdp = shell.output("dpkg-query", "-W", "-f", "${Version}", "libfreerdp-client3-3")
     udp = "WITH_RDPEUDP=ON" in shell.output("xfreerdp3", "--buildconfig", env={"HOME": "/root"})

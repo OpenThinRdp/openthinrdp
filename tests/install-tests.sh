@@ -52,79 +52,8 @@ rm -f $IT/bin/update-initramfs
 dpkg --purge otr-needs-live-config live-config live-boot live-config-systemd intel-microcode amd64-microcode >/dev/null 2>&1
 rm -f $OTR_LIB/.dualboot $OTR_LIB/.grub-silent $OTR_LIB/.grub-dualboot
 
-# --- persist.sh import: the upper folder (rw) of a settings partition, onto a fake root
-mkrw(){ # DEVICE-ID-LINE (empty = no device.id)
-  rm -rf $IT/rw $IT/root; mkdir -p $IT/rw/etc/openthinrdp/ca $IT/rw/etc/openthinrdp/sealed $IT/rw/etc/wpa_supplicant $IT/rw/var/lib/openthinrdp \
-    $IT/rw/var/lib/bluetooth/AA:BB $IT/rw/etc/ssh $IT/root/etc/openthinrdp
-  printf 'HOSTNAME=thinclient-ccddee\nBROKER=rdp.example\nLANGUAGE=it\n' > $IT/rw/etc/openthinrdp/openthinrdp.conf
-  echo "SITE=1" > $IT/rw/etc/openthinrdp/site.conf; echo cert > $IT/rw/etc/openthinrdp/ca/site.crt
-  echo key > $IT/rw/etc/openthinrdp/update-key.asc; echo sealed > $IT/rw/etc/openthinrdp/sealed/wifi.conf.cred
-  echo wifi > $IT/rw/etc/wpa_supplicant/openthinrdp-wifi.conf; echo it > $IT/rw/var/lib/openthinrdp/lang
-  echo "new 0.5.0" > $IT/rw/var/lib/openthinrdp/network; echo 1 > $IT/rw/var/lib/openthinrdp/wifi-on
-  echo "0.4.4" > $IT/rw/var/lib/openthinrdp/update-version; echo "at the installation" > $IT/rw/var/lib/openthinrdp/firmware-trimmed
-  echo "MGMT=1" > $IT/rw/var/lib/openthinrdp/central-common.conf; echo pair > $IT/rw/var/lib/bluetooth/AA:BB/info
-  echo hostkey > $IT/rw/etc/ssh/ssh_host_ed25519_key; chmod 600 $IT/rw/etc/ssh/ssh_host_ed25519_key; echo other > $IT/rw/etc/ssh/sshd_config
-  [ -n "$1" ] && echo "$1" > $IT/rw/var/lib/openthinrdp/device.id
-  # deleted in the live system: an overlay whiteout (a character device 0/0) over a file of the disk
-  echo old > $IT/root/etc/openthinrdp/smb.cred; WO=1; mknod $IT/rw/etc/openthinrdp/smb.cred c 0 0 2>/dev/null; [ -c $IT/rw/etc/openthinrdp/smb.cred ] || { WO=0; echo "NOTE: no whiteout here (mknod is not allowed in this container): the deleted-file checks are skipped" >&2; }
-  rm -rf $IT/sys; mkdir -p $IT/sys/class/dmi/id $IT/sys/class/net/eth0/device $IT/sys/class/net/lo
-  echo 4C4C4544-0042-3510-8051-B4C04F4A1234 > $IT/sys/class/dmi/id/product_uuid; echo 00:11:22:cc:dd:ee > $IT/sys/class/net/eth0/address
-  echo 00:00:00:00:00:00 > $IT/sys/class/net/lo/address; : > $OTR_EVENTS; }
-imp(){ PERSIST_SYS=$IT/sys IMP_ROOT=$IT/root $OTR/persist.sh import-dir $IT/rw >/dev/null 2>&1; }
-R=$IT/root
-mkrw "4c4c4544-0042-3510-8051-b4c04f4a1234 00:11:22:cc:dd:ee"; imp
-ok "import, the same machine: settings with its name, site, certificates, the sealed secrets, Wi-Fi, pairings, SSH host key, language" 'grep -qx "HOSTNAME=thinclient-ccddee" $R/etc/openthinrdp/openthinrdp.conf &&
-  [ -f $R/etc/openthinrdp/site.conf ] && [ -f $R/etc/openthinrdp/ca/site.crt ] && [ -f $R/etc/openthinrdp/sealed/wifi.conf.cred ] && [ -f $R/etc/wpa_supplicant/openthinrdp-wifi.conf ] &&
-  [ -f $R/var/lib/bluetooth/AA:BB/info ] && [ "$(stat -c %a $R/etc/ssh/ssh_host_ed25519_key)" = 600 ] && [ -f $R/var/lib/openthinrdp/lang ] && [ -f $R/var/lib/openthinrdp/central-common.conf ] &&
-  grep -q "set up live on this machine" $OTR_EVENTS'
-ok "import, the same machine: never the state of the updates, of the firmware, the machine id or another SSH file; a file deleted live deleted here" '[ ! -e $R/var/lib/openthinrdp/update-version ] &&
-  [ ! -e $R/var/lib/openthinrdp/firmware-trimmed ] && [ ! -e $R/var/lib/openthinrdp/device.id ] && [ ! -e $R/etc/ssh/sshd_config ] && { [ "$WO" = 0 ] || { [ -c $IT/rw/etc/openthinrdp/smb.cred ] &&
-  [ ! -e $R/etc/openthinrdp/smb.cred ] && grep -q "1 deleted there" $OTR_EVENTS; }; }'
-ok "import: never the record of the network's switch (the links that turn networkd on are not in the stick's copy)" '[ ! -e $R/var/lib/openthinrdp/network ] && [ ! -e $R/var/lib/openthinrdp/wifi-on ]'
-mkrw "11111111-2222-3333-4444-555555555555 00:aa:bb:cc:dd:ee"; imp
-ok "import, another machine (a stick to install many): settings without the name, site, certificates, update key, language; nothing of that device" '! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf &&
-  grep -qx "BROKER=rdp.example" $R/etc/openthinrdp/openthinrdp.conf && [ -f $R/etc/openthinrdp/site.conf ] && [ -f $R/etc/openthinrdp/ca/site.crt ] && [ -f $R/etc/openthinrdp/update-key.asc ] &&
-  [ -f $R/var/lib/openthinrdp/lang ] && [ ! -e $R/etc/openthinrdp/sealed ] && [ ! -e $R/etc/wpa_supplicant ] && [ ! -e $R/var/lib/bluetooth ] && [ ! -e $R/etc/ssh ] &&
-  [ ! -e $R/var/lib/openthinrdp/central-common.conf ] && [ -f $R/etc/openthinrdp/smb.cred ] && grep -q "set up live on another machine" $OTR_EVENTS'
-mkrw "03000200-0400-0500-0006-000700080009 00:11:22:cc:dd:ee"; echo 03000200-0400-0500-0006-000700080009 > $IT/sys/class/dmi/id/product_uuid; imp
-ok "import: a board UUID every unit shares tells nothing, the network card does (same machine)" 'grep -q "set up live on this machine" $OTR_EVENTS && [ -f $R/etc/openthinrdp/sealed/wifi.conf.cred ]'
-mkrw "03000200-0400-0500-0006-000700080009 00:99:99:99:99:99"; echo 03000200-0400-0500-0006-000700080009 > $IT/sys/class/dmi/id/product_uuid; imp
-ok "import: the same shared UUID and no card in common: another machine" 'grep -q "set up live on another machine" $OTR_EVENTS'
-mkrw ""; imp
-ok "import: no machine id, even with a name from a MAC of this machine: another machine, to be safe" 'grep -q "set up live on another machine" $OTR_EVENTS && ! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf'
-mkrw "11111111-2222-3333-4444-555555555555 00:aa:bb:cc:dd:ee"; printf 'ssh-ed25519 AAAAC3Nza admin@pc\ncommand="rm -rf /" ssh-rsa AAAA evil\nnot a key\n' > $IT/rw/etc/openthinrdp/authorized_keys
-ln -s /etc/hostname $IT/rw/etc/openthinrdp/update-key-mldsa.pem; printf 'BROKER=bad host;reboot\nLANGUAGE=it\n' > $IT/rw/etc/openthinrdp/openthinrdp.conf; imp
-ok "import, a stick prepared elsewhere: only regular files (a link on it is not copied), the settings checked as the settings dialog does, only well-formed SSH key lines" '[ ! -e $R/etc/openthinrdp/update-key-mldsa.pem ] && [ ! -L $R/etc/openthinrdp/update-key-mldsa.pem ] &&
-  [ ! -e $R/etc/openthinrdp/openthinrdp.conf ] && grep -q "settings of the live stick are not valid" $OTR_EVENTS && [ "$(cat $R/etc/openthinrdp/authorized_keys)" = "ssh-ed25519 AAAAC3Nza admin@pc" ]'
-rm -rf $IT/rw; : > $OTR_EVENTS; imp
-ok "import: no settings partition content, nothing done, nothing said" '[ ! -s $OTR_EVENTS ]'
-ok "persist.sh: the live system writes the id of its machine (board UUID and cards) for a later installation, only when it changed" '( PS=$(mktemp -d); mkdir -p $PS/class/dmi/id $PS/class/net/eth0/device $PS/class/net/lo; echo 11111111-2222-3333-4444-555555555555 > $PS/class/dmi/id/product_uuid; echo AA:BB:CC:00:00:01 > $PS/class/net/eth0/address; echo 00:00:00:00:00:00 > $PS/class/net/lo/address
-  OTR_LIB=$(mktemp -d); PERSIST_SYS=$PS; eval "$(xsed -n "/^dev_id(){/,/printf . %s. \"\${m,,}\"; done; }/p" $OTR/persist.sh)"; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"
-  [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:01" ] || exit 1
-  touch -d @978307200 $OTR_LIB/device.id; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(stat -c %Y $OTR_LIB/device.id)" = 978307200 ] || exit 1
-  echo AA:BB:CC:00:00:02 > $PS/class/net/eth0/address; eval "$(grep "^id=\$(dev_id); " $OTR/persist.sh)"; [ "$(cat $OTR_LIB/device.id)" = "11111111-2222-3333-4444-555555555555 aa:bb:cc:00:00:02" ] )'
-ok "persist.sh: the first start's copy onto the stick leaves out the secrets that are plain files (folder password, Wi-Fi key, SSH host keys, VPN and 802.1X secrets), keeps the settings and the sealed ones" '( . $OTR/lib/common.sh; eval "$(sed -n "/^seed_strip(){/,/; }/p" $OTR/persist.sh)"; D=$(mktemp -d)
-  mkdir -p $D/etc/openthinrdp/sealed $D/etc/openthinrdp/vpn $D/etc/openthinrdp/dot1x $D/etc/wpa_supplicant $D/etc/ssh
-  for f in etc/openthinrdp/smb.cred etc/openthinrdp/vpn/wg.key etc/openthinrdp/dot1x/password etc/openthinrdp/rdp-login etc/wpa_supplicant/openthinrdp-wifi.conf etc/ssh/ssh_host_ed25519_key; do echo secret > $D/$f; done
-  echo s > $D/etc/openthinrdp/sealed/smb.cred.cred; echo BROKER=x > $D/etc/openthinrdp/openthinrdp.conf; echo pub > $D/etc/ssh/ssh_host_ed25519_key.pub; chmod 755 $D
-  seed_strip $D; r=0; for f in etc/openthinrdp/smb.cred etc/openthinrdp/vpn/wg.key etc/openthinrdp/dot1x/password etc/openthinrdp/rdp-login etc/wpa_supplicant/openthinrdp-wifi.conf etc/ssh/ssh_host_ed25519_key; do [ ! -e $D/$f ] || r=1; done
-  [ $r = 0 ] && [ -f $D/etc/openthinrdp/sealed/smb.cred.cred ] && [ -f $D/etc/openthinrdp/openthinrdp.conf ] && [ -f $D/etc/ssh/ssh_host_ed25519_key.pub ]; r=$?; rm -rf $D; exit $r )'
-# seed run as it is, with the device node, mount, umount and mktemp replaced (the target folder is a plain one): what is copied, and that the
-# secrets that are plain files are not
-SD=$(mktemp -d); mkdir -p $SD/bin $SD/mnt /var/lib/bluetooth /var/log/openthinrdp /var/lib/openthinrdp; echo "new 1" > /var/lib/openthinrdp/network; echo pair > /var/lib/bluetooth/pairing; echo done > /var/log/openthinrdp/selftest.md
-printf '#!/bin/sh\nexit 0\n' > $SD/bin/mount; cp $SD/bin/mount $SD/bin/umount; printf '#!/bin/sh\necho %s\n' $SD/mnt > $SD/bin/mktemp; chmod +x $SD/bin/*
-touch $SD/part; echo $SD/part > /run/openthinrdp-persist.part; sed 's#\[ -b "\$p" \]#[ -e "$p" ]#' $OTR/persist.sh > $SD/persist-copy.sh
-PATH=$SD/bin:$PATH bash $SD/persist-copy.sh seed >/dev/null 2>&1
-ok "persist.sh: the first start's settings copied onto the new partition with the pairings and the hardware test, the plain secrets and the mark of the network switch left out, the \"/\" of the next start open to all" '[ -f $SD/mnt/rw/etc/openthinrdp/openthinrdp.conf ] && [ "$(cat $SD/mnt/rw/var/lib/bluetooth/pairing)" = pair ] &&
-  [ "$(cat $SD/mnt/rw/var/log/openthinrdp/selftest.md)" = done ] && [ ! -e $SD/mnt/rw/etc/openthinrdp/smb.cred ] && [ ! -e $SD/mnt/rw/var/lib/openthinrdp/network ] && [ "$(stat -c %a $SD/mnt/rw)" = 755 ]'
-rm -rf $SD /run/openthinrdp-persist.part /var/lib/openthinrdp/network /var/lib/bluetooth/pairing /var/log/openthinrdp/selftest.md
 ok "the kiosk account exists in the image" 'grep -q "useradd -m -s /bin/bash kiosk" /src/image/chroot.sh'
 # (the build of the image cannot run here)
-# the hardware test of the first start asks for the state while the boot still makes it: the answer waits for it
-PB=$(mktemp -d); printf '#!/bin/sh\n[ -f /run/openthinrdp-persist ] && echo active || echo activating\n' > $PB/systemctl; chmod +x $PB/systemctl
-rm -f /run/openthinrdp-persist; ( sleep 2; echo "no room" > /run/openthinrdp-persist ) &
-ok "persist.sh status: waits for the boot that writes the state (not \"not a live stick\" of a stick still being looked at)" '[ "$(PATH=$PB:$PATH $OTR/persist.sh status)" = "no room" ]'
-wait; rm -rf $PB /run/openthinrdp-persist
 # --- site-stick.sh: the site the manager wrote on the stick (a tar after the image, MBR type 0xda)
 SS=$IT/site; ssrc(){ rm -rf $SS; mkdir -p $SS/ca; echo 1 > $SS/OPENTHINRDP-SITE; echo "MGMT_SHARE=\\\\fs\\thin" > $SS/site.conf
   printf 'username=svc\npassword=p\n' > $SS/smb.cred; echo key > $SS/update-key.asc; echo ssh-ed25519 AAAA admin > $SS/authorized_keys; echo cert > $SS/ca/Site-CA.crt; }

@@ -49,31 +49,6 @@ usb_mount_here(){
   esac
 }
 
-# --- the USB devices of a session (the files of sysfs read by the shell itself: cat, readlink and dirname
-# for every value would be a few hundred programs at each connection) ------------------------
-# usb_idv VAR DIR: VID:PID of the USB device in DIR into VAR (":" when DIR is no USB device)
-usb_idv(){ local _uiv="" _uip=""; { read -r _uiv < "$2/idVendor"; read -r _uip < "$2/idProduct"; } 2>/dev/null; printf -v "$1" '%s:%s' "$_uiv" "$_uip"; }
-# The helpers that write into a variable named by the caller (printf -v) keep their own variables under names no caller
-# uses (_<function>...): bash scopes are dynamic, and "usb_up d", with a local d inside, wrote into that local and the
-# caller never got the folder (the touch screens and the network adapters on USB were not found)
-# usb_up VAR PATH: the USB device PATH belongs to (PATH itself or a folder above it), into VAR; 1 = none. Up through
-# "/..": the kernel resolves it from the real folder, so a link (/sys/class/...) leads to where the device sits
-usb_up(){ local _uud=$2 _uun
-  for ((_uun = 0; _uun < 16; _uun++)); do [ -f "$_uud/idVendor" ] && { printf -v "$1" '%s' "$_uud"; return 0; }; [ -d "$_uud/.." ] || break; _uud+=/..; done
-  return 1; }
-# Touch screens (VID:PID) stay on the thin client and the touches go to Windows through the RDP touch channel
-# (+multitouch). Passed whole over USB a touch screen reaches the VM as a raw device that is not tied to the
-# session screen and does not work. Sources: $OTR_LIB/touch-usb (written by udev when the touch screen
-# appears, so it counts even while unplugged) + the input devices the kernel marks as direct (INPUT_PROP_DIRECT).
-# One per line, sorted. USB_INPUT: another /sys/class/input, for the tests.
-touch_ids(){ local i p d id; local -A s=()
-  if [ -f "$OTR_LIB/touch-usb" ]; then while read -r id; do s[${id,,}]=1; done < "$OTR_LIB/touch-usb"; fi
-  for i in "${USB_INPUT:-/sys/class/input}"/input*; do
-    p=""; { read -r p < "$i/properties"; } 2>/dev/null
-    [[ $p =~ ^[0-9a-fA-F]+$ ]] && (( 0x$p & 2 )) || continue
-    usb_up d "$i/device" && usb_idv id "$d" && s[${id,,}]=1
-  done
-  for id in "${!s[@]}"; do [[ $id =~ ^[0-9a-f]{4}:[0-9a-f]{4}$ ]] && echo "$id"; done | sort; }
 # usb_dev_id NODE: VID:PID, lower case, of the USB device a device node is on (/dev/sdb1, /dev/video0: the first
 # webcam), or nothing
 usb_dev_id(){ udevadm info -q property -n "$1" 2>/dev/null | awk -F= '$1 == "ID_VENDOR_ID" {v = $2} $1 == "ID_MODEL_ID" {m = $2}

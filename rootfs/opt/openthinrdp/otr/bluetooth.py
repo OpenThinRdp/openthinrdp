@@ -1,0 +1,163 @@
+"""run bluetooth scan | pair MAC | remove MAC: headsets, keyboards, mice, as root, for the settings screen.
+
+scan prints what is around after 8 s, one a line: MAC, name, 1 when paired. pair: paired, trusted (it comes back by itself at
+every start) and connected. A device that wants a code typed on it cannot be paired from here: no agent shows it. Pairing is
+"just works", nothing shown on either side, so the page says it is not verified. A failure prints one line in the language of the
+device. Exit: 0 done, 1 failed, 2 bad use or address, 3 no adapter, 4 not installed, 5 wrong PIN, 6 busy, 7 service not started.
+"""
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import time
+import unicodedata
+from collections.abc import Iterator
+from pathlib import Path
+
+from . import conf, events, files, paths, shell, texts
+from .settings import pin
+from .settings.device import started_by_kiosk
+
+ADAPTERS = Path("/sys/class/bluetooth")
+LOCK = paths.RUN / "openthinrdp-bt.lock"        # one run at a time: two bluetoothctl sessions collide
+LOCK_WAIT = 60
+MAC = re.compile(r"([0-9A-F]{2}:){5}[0-9A-F]{2}")
+
+
+class Ends(Exception):
+    """The run stops with this exit code, and this text on the screen."""
+
+    def __init__(self, code: int, text: str = "") -> None:
+        super().__init__(code, text)
+        self.code, self.text = code, text
+
+
+def bluetoothctl(*arguments: str) -> tuple[int, str]:
+    """Its exit code and all it says."""
+    done = subprocess.run(["bluetoothctl", *arguments], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding=files.ENCODING,
+                          errors="replace", check=False)
+    return done.returncode, done.stdout
+
+
+def printable(text: str) -> str:
+    """A name from the air: no tab or control character (it could add a column, or fake the paired flag), 60 at most."""
+    return "".join(c for c in text if unicodedata.category(c) != "Cc")[:60]
+
+
+def devices(*which: str) -> Iterator[tuple[str, str]]:
+    for line in bluetoothctl("devices", *which)[1].splitlines():
+        words = line.split(maxsplit=2)
+        if len(words) == 3 and words[0] == "Device":
+            yield words[1], words[2]
+
+
+def install() -> None:
+    """Not in the image; the audio of the session is started again, so that it sees the Bluetooth part of PipeWire."""
+    if not shell.succeeds(paths.HOME / "need.sh", "bluetooth"):
+        events.event("Bluetooth: the package could not be installed")
+        raise Ends(4, "BT_NOINSTALL")
+    user = pwd.getpwnam(paths.KIOSK_USER).pw_uid
+    shell.succeeds("runuser", "-u", paths.KIOSK_USER, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{user}",
+                   "systemctl", "--user", "restart", "wireplumber")
+
+
+def start_service() -> None:
+    """The image keeps it off: started when the page is used, enabled once a device is paired."""
+    if shell.succeeds("systemctl", "is-active", "-q", "bluetooth"):
+        return
+    shell.succeeds("systemctl", "start", "bluetooth")
+    time.sleep(1)
+    if not shell.succeeds("systemctl", "is-active", "-q", "bluetooth"):
+        events.event("Bluetooth: the service did not start")
+        raise Ends(7, "BT_NOSTART")
+
+
+def pin_gate() -> None:
+    """Pairing and removing are behind the PIN of the settings: the kiosk account types it, on standard input."""
+    if not started_by_kiosk():
+        return
+    typed = sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
+    if answer := pin.check(typed, "bt.sh"):
+        raise Ends(5, "BAD_PIN_LOCKED" if answer == pin.LOCKED else "BAD_PIN_NEEDED")
+
+
+def address(given: str) -> str:
+    mac = given.upper()
+    if not MAC.fullmatch(mac):
+        raise Ends(2)
+    return mac
+
+
+def scan() -> None:
+    shell.succeeds("rfkill", "unblock", "bluetooth")
+    bluetoothctl("power", "on")
+    bluetoothctl("--timeout", "8", "scan", "on")
+    paired = {mac for mac, _ in devices("Paired")}
+    for mac, name in devices():
+        # a device without a name shows its address with dashes: nothing anybody recognises
+        if MAC.fullmatch(mac) and name != mac.replace(":", "-") and printable(name).strip():
+            print(mac, printable(name), int(mac in paired), sep="\t")
+
+
+def pair(mac: str) -> None:
+    named = re.search(r"^\s*Name: (.*)$", bluetoothctl("info", mac)[1], re.MULTILINE)
+    name = printable(named[1]) if named else ""
+    said = bluetoothctl("--agent", "NoInputNoOutput", "--timeout", "25", "pair", mac)[1]
+    if not re.search("Pairing successful|AlreadyExists", said, re.IGNORECASE):
+        events.event(f"Bluetooth: pairing {name} ({mac}) failed")
+        raise Ends(1)
+    bluetoothctl("trust", mac)
+    bluetoothctl("--timeout", "10", "connect", mac)
+    shell.succeeds("systemctl", "enable", "bluetooth")
+    events.event(f"Bluetooth: {name} ({mac}) paired")
+
+
+def remove(mac: str) -> None:
+    code, said = bluetoothctl("remove", mac)
+    # an older bluetoothctl exits 0 even when the device was not removed: its words count too
+    if code or re.search("fail|not available", said, re.IGNORECASE):
+        last = printable((said.splitlines() or [""])[-1])
+        events.event(f"Bluetooth: removing {mac} failed: {last}")
+        raise Ends(1, "BT_REMOVE_FAIL")
+    events.event(f"Bluetooth: {mac} removed")
+    if not list(devices("Paired")):         # the last one gone: the service off again at the next starts
+        shell.succeeds("systemctl", "disable", "bluetooth")
+
+
+def run(arguments: list[str]) -> None:
+    if shutil.which("bluetoothctl") is None:
+        install()
+    start_service()
+    match arguments:
+        case ["scan"]:
+            scan()
+        case ["pair", given]:
+            pin_gate()
+            pair(address(given))
+        case ["remove", given]:
+            pin_gate()
+            remove(address(given))
+        case _:
+            print("usage: bt.sh scan | pair MAC | remove MAC", file=sys.stderr)
+            raise Ends(2)
+
+
+def main(arguments: list[str]) -> int:
+    try:
+        if not any(ADAPTERS.glob("hci*")):
+            raise Ends(3, "BT_NOADAPTER")
+        with files.locked(LOCK, LOCK_WAIT) as mine:
+            if not mine:
+                raise Ends(6, "BT_BUSY")
+            run(arguments)
+    except Ends as end:
+        if end.text:
+            print(texts.Texts(conf.Layers().get("LANGUAGE")).say(end.text))
+        return end.code
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

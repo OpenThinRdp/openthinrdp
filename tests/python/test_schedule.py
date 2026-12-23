@@ -1,0 +1,265 @@
+"""What the device does by the clock, asked with a given now; the effects stood in for."""
+import os
+import subprocess
+import tempfile
+import time
+import unittest
+from datetime import datetime, timedelta
+from datetime import time as Time
+from pathlib import Path
+from unittest import mock
+
+from otr import conf, device, paths, schedule, texts
+
+
+def at(text: str) -> datetime:
+    return datetime.fromisoformat(text)
+
+
+def job(line: str) -> schedule.Job:
+    found = schedule.Job.parse(line)
+    assert found
+    return found
+
+
+class Clock(unittest.TestCase):
+    def test_hours(self) -> None:
+        # 2027-03-01 is a Monday
+        for name, on, off, days, moment, inside in (
+            ("in the day", "08:00", "18:00", "1", "2027-03-01 08:00", True),
+            ("at the off time", "08:00", "18:00", "1", "2027-03-01 18:00", False),
+            ("a day not chosen", "08:00", "18:00", "2", "2027-03-01 09:00", False),
+            ("over midnight, the evening", "22:00", "06:00", "1", "2027-03-01 23:00", True),
+            ("over midnight, the morning after", "22:00", "06:00", "1", "2027-03-02 05:59", True),
+            ("over midnight, the morning's end", "22:00", "06:00", "1", "2027-03-02 06:00", False),
+            ("over midnight, the next evening", "22:00", "06:00", "1", "2027-03-02 23:00", False),
+            ("the same time", "08:00", "08:00", "1", "2027-03-02 03:00", True),
+        ):
+            with self.subTest(name):
+                hours = schedule.Hours(Time.fromisoformat(on), Time.fromisoformat(off), days)
+                self.assertEqual(hours.contains(at(moment)), inside)
+
+    def test_next_on(self) -> None:
+        for name, days, now, found in (
+            ("later today", "1234567", "2027-03-01 06:00", "2027-03-01 07:00"),
+            ("too close: tomorrow", "1234567", "2027-03-01 06:58", "2027-03-02 07:00"),
+            ("a week ahead", "1", "2027-03-01 08:00", "2027-03-08 07:00"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(schedule.Hours(Time(7), None, days).next_on(at(now)), at(found))
+
+    def test_hours_of_the_settings(self) -> None:
+        settings = conf.Layers(())
+        settings.layers = [{"POWER_ON_TIME": "7:00", "POWER_OFF_TIME": "24:00", "POWER_ON_DAYS": "1, 5 9"}]
+        self.assertEqual(schedule.Hours.of(settings), schedule.Hours(None, None, "15"))
+
+    def test_a_job_of_the_file(self) -> None:
+        for name, line, now, run in (
+            ("once, passed", "a|2027-03-01 09:00|once||restart|*|0|", "2027-03-01 10:00", "2027-03-01 09:00"),
+            ("once, to come", "a|2027-03-01 11:00|once||restart|*|0|", "2027-03-01 10:00", None),
+            ("daily, today", "a|09:00|daily||restart|*|0|", "2027-03-01 10:00", "2027-03-01 09:00"),
+            ("daily, before midnight", "a|23:30|daily||restart|*|0|", "2027-03-01 00:10", "2027-02-28 23:30"),
+            ("weekly, its day", "a|09:00|weekly|1|restart|*|0|", "2027-03-01 10:00", "2027-03-01 09:00"),
+            ("weekly, another", "a|09:00|weekly|2|restart|*|0|", "2027-03-01 10:00", None),
+            ("a time that is none", "a|soon|once||restart|*|0|", "2027-03-01 10:00", None),
+        ):
+            with self.subTest(name):
+                self.assertEqual(job(line).run_at(at(now)), run and at(run))
+        self.assertIsNone(schedule.Job.parse("bad;id|09:00|daily||restart|*|0|"))
+
+    def test_targets(self) -> None:
+        cases = (("*", True), ("other,Thin1", True), ("g:SHOP", True), ("g:office", False), ("other", False))
+        for targets, mine in cases:
+            with self.subTest(targets):
+                self.assertEqual(job(f"a|09:00|daily||restart|{targets}|0|").is_for("thin1", "shop"), mine)
+
+    def test_decide(self) -> None:
+        run = at("2027-03-01 09:00")
+        # action, forced, minutes after its time, switched on after it, written before, session open -> what
+        for name, case in (
+            ("at its time", ("restart", "0", 1, False, "", False, "run")),
+            ("done once", ("restart", "0", 1, False, "done", False, "")),
+            ("a session open", ("restart", "0", 1, False, "", True, "waiting")),
+            ("still open", ("restart", "0", 2, False, "waiting", True, "")),
+            ("the session ended", ("restart", "0", 60, False, "waiting", False, "run")),
+            ("forced", ("poweroff", "1", 1, False, "", True, "run")),
+            ("a message over the session", ("message", "0", 1, False, "", True, "run")),
+            ("3 hours of waiting", ("restart", "0", 180, False, "waiting", True, "skipped")),
+            ("3 hours, never seen", ("restart", "0", 240, False, "", False, "")),
+            ("switched on after", ("poweroff", "0", 10, True, "", False, "off")),
+            ("an update, switched on after", ("update", "0", 10, True, "", False, "run")),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.decided(run, *case[:4], case[4], case[5]), case[6])
+
+    def decided(self, run: datetime, *case: object) -> str:
+        action, forced, minutes, up_after, before, busy = case
+        booted = run + timedelta(minutes=1 if up_after else -60)
+        state = schedule.Moment(run + timedelta(minutes=int(str(minutes))), booted, bool(busy))
+        return schedule.decide(job(f"a|09:00|daily||{action}|*|{forced}|"), run, str(before), state)
+
+    def test_power_off_state(self) -> None:
+        booted = at("2027-03-01 08:00")
+        for name, before, now, found in (
+            ("just passed", "", "2027-03-01 18:01", ("2027-03-01", "due")),
+            ("timer very late", "", "2027-03-01 18:05", ("", "")),
+            ("cancelled today", "2027-03-01 cancelled", "2027-03-01 18:01", ("2027-03-01", "cancelled")),
+            ("waiting past midnight", "2027-02-28 postponed", "2027-03-01 00:30", ("2027-02-28", "postponed")),
+            ("a new day", "2027-02-28 done", "2027-03-01 18:00", ("2027-03-01", "due")),
+        ):
+            with self.subTest(name):
+                self.assertEqual(schedule.off_state(before, at(now), booted, Time(18)), found)
+        self.assertEqual(schedule.off_state("", at("2027-03-01 18:01"), at("2027-03-01 18:00:30"), Time(18)), ("", ""))
+
+
+class Effects(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        self.events: list[str] = []
+        self.ran: list[tuple[str, ...]] = []
+        self.answer, self.users = 0, [None]
+        for target, name, value in (
+            (paths, "STATE", self.dir),
+            (schedule, "OFF_STATE", self.dir / "off"),
+            (schedule, "BOOT_SEEN", self.dir / "boot"),
+            (schedule, "ALARM_FAILED", self.dir / "err"),
+            (schedule, "RTC", self.dir / "rtc"),
+            (schedule.work, "DIR", self.dir),
+            (schedule.work, "NOW", self.dir / "now"),
+            (schedule.events, "event", self.events.append),
+            (schedule.shell, "succeeds", self.succeeds),
+            (schedule.subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, self.answer)),
+            (device, "session", lambda: self.users[0] if len(self.users) == 1 else self.users.pop(0)),
+            (device, "updating", lambda: None), (schedule.time, "sleep", lambda _: None),
+            (schedule.socket, "gethostname", lambda: "thin1"),
+        ):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.say = texts.Texts("en")
+
+    def succeeds(self, *command: str) -> bool:
+        self.ran.append(command)
+        return True
+
+    def jobs(self, *lines: str, now: str = "2027-03-01 09:01") -> None:
+        (self.dir / "jobs.conf").write_text("\ufeff# comment\r\n" + "".join(f"{line}\r\n" for line in lines))
+        self.ran.clear()
+        schedule.run_jobs(at(now), at("2027-03-01 08:00"), conf.Layers(()), self.say)
+
+    def last(self) -> str:
+        return (self.dir / "jobs-last").read_text()
+
+    def test_waiting_then_run_then_forgotten(self) -> None:
+        self.users = ["ann"]
+        self.jobs("a|09:00|daily||restart|*|0|")
+        self.assertEqual(self.last(), "a=waiting@2027-03-01T09:00\n")
+        self.assertIn("job a (restart): waiting, remote session open", self.events)
+        self.users = [None]
+        with self.assertRaises(SystemExit):
+            self.jobs("a|09:00|daily||restart|*|0|")
+        self.assertEqual(self.ran[-1], ("systemctl", "reboot"))
+        self.assertEqual(self.last(), "a=done@2027-03-01T09:00\n")
+        self.jobs("a|09:00|daily||restart|*|0|")
+        self.assertNotIn(("systemctl", "reboot"), self.ran)
+        self.jobs("b|09:00|daily||update|g:x|0|")
+        self.assertEqual(self.last(), "")
+
+    def test_cancel(self) -> None:
+        self.answer = schedule.CANCELLED
+        self.jobs("a|09:00|daily||poweroff|thin1|0|")
+        self.assertEqual(self.last(), "a=cancelled@2027-03-01T09:00\n")
+        self.assertNotIn(("systemctl", "poweroff"), self.ran)
+
+    def test_message_and_update(self) -> None:
+        message = "m|09:00|daily||message|*|0|Lunch at $5|sharp"
+        self.jobs(message, "u|09:00|daily||update|*|0|", "x|09:00|daily||format|*|0|")
+        shown = next(command for command in self.ran if command[0] == "systemd-run")
+        self.assertIn("--expand-environment=no", shown)
+        self.assertIn("--text=Lunch at $5|sharp", shown)
+        self.assertIn(("systemctl", "start", "--no-block", "openthinrdp-report.service"), self.ran)
+        self.assertTrue((self.dir / "now").exists())
+        self.assertEqual([line.split("=")[0] for line in self.last().split()], ["m", "u"])
+
+    def test_outside_the_hours(self) -> None:
+        now = at("2027-03-01 03:00")
+        for name, uptime, answer, users, said, seen in (
+            ("warned, off", 120, 0, [None], "switched off, on again Mon 01/03 08:00", True),
+            ("kept by hand", 120, 1, [None], "kept on by the user", True),
+            ("a session open", 120, 0, ["ann"], "a session is open", True),
+            ("opened meanwhile", 120, 0, [None, "ann"], "opened during the warning", True),
+            ("long after the start", 1000, 0, [None], "", True),
+        ):
+            with self.subTest(name):
+                self.events.clear()
+                (self.dir / "boot").unlink(missing_ok=True)
+                self.answer, self.users = answer, list(users)
+                try:
+                    schedule.boot_warning(now, uptime, schedule.Hours(Time(8), Time(18)), self.say)
+                except SystemExit:
+                    pass
+                self.assertIn(said, " ".join(self.events))
+                self.assertEqual((self.dir / "boot").exists(), seen)
+        (self.dir / "boot").unlink()
+        with mock.patch.object(schedule, "screen_on", lambda: False):
+            schedule.boot_warning(now, 120, schedule.Hours(Time(8), Time(18)), self.say)
+        self.assertFalse((self.dir / "boot").exists())
+
+    def test_power_off_waits_for_the_session(self) -> None:
+        booted = at("2027-03-01 08:00")
+        self.users = ["ann"]
+        schedule.power_off(at("2027-03-01 18:00:05"), booted, Time(18), self.say)
+        self.assertEqual((self.dir / "off").read_text(), "2027-03-01 postponed\n")
+        self.users = [None]
+        with self.assertRaises(SystemExit):
+            schedule.power_off(at("2027-03-02 00:30"), booted, Time(18), self.say)
+        self.assertEqual((self.dir / "off").read_text(), "2027-03-01 done\n")
+        self.assertEqual(self.ran[-1], ("systemctl", "poweroff"))
+
+    def test_alarm(self) -> None:
+        zone = os.environ.get("TZ")
+        os.environ["TZ"] = "CET-1CEST,M3.5.0,M10.5.0/3"
+        time.tzset()
+        def restore() -> None:
+            if zone is None:
+                del os.environ["TZ"]
+            else:
+                os.environ["TZ"] = zone
+            time.tzset()
+
+        self.addCleanup(restore)
+        rtc = self.dir / "rtc"
+        for name, moment, local, written in (
+            ("winter", "2027-03-27 07:00", False, "1806127200"),
+            ("summer time the day after", "2027-03-28 07:00", False, "1806210000"),
+            ("a clock in local time", "2027-03-28 07:00", True, "1806217200"),
+        ):
+            with self.subTest(name):
+                rtc.write_text("")
+                schedule.set_alarm(at(moment), lambda: local)
+                self.assertEqual(rtc.read_text(), written)
+        schedule.set_alarm(None, lambda: False)
+        self.assertEqual((rtc.read_text(), self.events[-1]), ("0", "scheduled power on removed"))
+
+
+class Session(unittest.TestCase):
+    def test_the_kiosk_file_is_data(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(paths, "KIOSK_RUN", Path(folder)):
+            user = Path(folder) / "kiosk.user"
+            user.write_bytes(b"al\x1b]0;x\x07ice\nsecond\n")
+            own = str(os.getpid())
+            for name, command, found in (("the kiosk's", "xfreerdp3\0/args-from:fd:3\0", "al]0;xice"),
+                                         ("asked its version", "xfreerdp3\0--version\0", None)):
+                with self.subTest(name), mock.patch.object(device.shell, "output", lambda *_: own), \
+                        mock.patch.object(device.files, "read", lambda _: command):
+                    self.assertEqual(device.session(), found)
+            self.assertEqual(device.kiosk_file("kiosk.user", 4), "ond\n")
+            user.unlink()
+            user.symlink_to("/etc/hostname")
+            self.assertEqual(device.kiosk_file("kiosk.user", 100), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,7 +4,7 @@
 RT=$(mktemp -d); mkdir -p "$RT/bin" "$RT/folder"
 printf '#!/bin/sh\nexit 0\n' > "$RT/bin/mountpoint"; printf '#!/bin/sh\nexit 0\n' > "$RT/bin/umount"
 printf '#!/bin/sh\necho "mount $*" >> %s/mount.calls\nexit 1\n' "$RT" > "$RT/bin/mount"; chmod +x "$RT/bin"/*
-RCF=$(. $OTR/lib/secrets.sh; secret_path smb.cred); mkdir -p "$(dirname "$RCF")"; [ -f "$RCF" ] && cp -p "$RCF" "$RT/cred.keep"; printf 'username=svc\npassword=x\n' > "$RCF"
+RCF=$OTR_ETC/smb.cred; mkdir -p "$(dirname "$RCF")"; [ -f "$RCF" ] && cp -p "$RCF" "$RT/cred.keep"; printf 'username=svc\npassword=x\n' > "$RCF"
 # the central settings the earlier tests left would answer for MGMT_SHARE
 mkdir "$RT/central"; mv $OTR_LIB/central-*.conf "$RT/central/" 2>/dev/null
 cp -a "$OTR_CONF" "$RT/conf.keep" 2>/dev/null; [ -e /run/openthinrdp-share ] && mv /run/openthinrdp-share "$RT/share.keep"; ln -s "$RT/folder" /run/openthinrdp-share

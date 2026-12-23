@@ -1,27 +1,13 @@
-# Tests of schedules, hours, first start, Wi-Fi, the errors sent, the live system, languages and the sign-in screens.
+# Tests of hours, first start, Wi-Fi, the errors sent, the live system, languages and the sign-in screens.
 # Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
-# --- the scheduled jobs of the manager (schedule.sh, section 2), run by the device with the manager closed
-. $OTR/lib/netif.sh; . $OTR/lib/secrets.sh
-S=/tmp/sched; rm -rf $S; mkdir -p $S/bin; cp /src/rootfs/opt/openthinrdp/schedule.sh $S/schedule.sh
-# systemctl: what it was asked; is-active = nothing running (no update to wait for)
-printf '#!/bin/bash\ncase "$1" in is-active) exit 3 ;; esac\necho "$*" >> /tmp/sched/systemctl.log\n' > $S/bin/systemctl; chmod +x $S/bin/systemctl
-# a remote session as the kiosk starts it: a process called xfreerdp3 with only /args-from:fd:3 on its
-# command line, its user in kiosk.user (lib/kiosk-rdp.sh connect). The user is never on its command line
-# (a test that looked for /u:alice would pass while the devices saw no session)
+# --- the report while a session is open: the kiosk starts it with only /args-from on its command line,
+# its user in kiosk.user
+. $OTR/lib/netif.sh
+S=/tmp/sessions; rm -rf $S; mkdir -p $S
 printf '#!/bin/bash\nsleep 300\n' > $S/xfreerdp3; chmod +x $S/xfreerdp3
 sess_on(){ echo alice > $OTR_KRUN/kiosk.user; $S/xfreerdp3 /args-from:fd:3 & XP=$!; sleep 0.3; }
 sess_off(){ pkill -P $XP; kill $XP 2>/dev/null; wait $XP 2>/dev/null; rm -f $OTR_KRUN/kiosk.user; }
-ME=$(hostname); PAST=$(date -d '-1 min' '+%Y-%m-%d %H:%M'); PASTHM=$(date -d '-1 min' '+%H:%M'); JF=$OTR_LIB/jobs.conf
-sched(){ rm -f $S/systemctl.log; PATH=$S/bin:$PATH bash $S/schedule.sh >/dev/null 2>&1; }
-$S/xfreerdp3 --version & XP=$!; sleep 0.3
-ok "session: an xfreerdp3 without /args-from (FreeRDP asked its version, its options) is no session" '! otr_session >/dev/null'
-kill $XP 2>/dev/null; wait $XP 2>/dev/null
 sess_on
-ok "session: FreeRDP started by the kiosk is a session, its user from kiosk.user" '[ "$(otr_session)" = alice ]'
-printf 'al\033]0;x\007ice\nsecond\n' > $OTR_KRUN/kiosk.user
-ok "session: the user read as data: one line, no control characters" '[ "$(otr_session)" = "al]0;xice" ]'
-rm -f $OTR_KRUN/kiosk.user
-ok "session: a session whose user the kiosk did not say (started by the kiosk of before an update) is still one" 'otr_session >/dev/null && [ -z "$(otr_session)" ]'
 echo alice > $OTR_KRUN/kiosk.user; reportrun
 ok "report: a session open is in the status with its user, and the transport in use" 'grep -qx "SESSION=active (alice)" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: tcp" /run/openthinrdp-status.txt'
 # the names only from /etc/hosts: the DNS of the machine running the tests may know a name for any address (the one
@@ -36,67 +22,6 @@ ok "report: a server file that is not an address gives no line and runs nothing"
 rm -f $OTR_KRUN/kiosk.vm /tmp/hosts.otr
 sess_off; reportrun
 ok "report: no session, SESSION=none" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && grep -qx "SESSION=none" /run/openthinrdp-status.txt && grep -q "^TRANSPORT=.*(in use: no session" /run/openthinrdp-status.txt'
-printf '#@j1 Riavvio\nj1|%s|once||restart|*|0|\nj2|%s|once||poweroff|other-device|0|\n' "$PAST" "$PAST" > $JF; sched
-ok "jobs: a restart for all runs at its time (after the 60 s warning, nobody there to see it); one for another device does not" 'grep -qx "reboot" $S/systemctl.log &&
-  ! grep -q poweroff $S/systemctl.log && grep -q "^j1=done@" $OTR_LIB/jobs-last && grep -q "job j1 (restart): done" $OTR_EVENTS'
-sched
-ok "jobs: a job done is not done again" '[ ! -s $S/systemctl.log ]'
-sess_on
-printf 'j3|%s|daily||restart|%s|0|\n' "$PASTHM" "$ME" > $JF; sched
-ok "jobs: with a remote session open a restart waits for it to end, said in the report" '[ ! -s $S/systemctl.log ] && grep -q "^j3=waiting@" $OTR_LIB/jobs-last && grep -q "job j3 (restart): waiting, remote session open" $OTR_EVENTS'
-printf 'j4|%s|daily||restart|%s|1|\n' "$PASTHM" "$ME" > $JF; sched
-ok "jobs: forced, a restart goes also with a session open (after the warning the user can cancel)" 'grep -qx "reboot" $S/systemctl.log && grep -q "^j4=done@" $OTR_LIB/jobs-last'
-sess_off
-printf 'j3|%s|daily||restart|%s|0|\n' "$PASTHM" "$ME" > $JF; sched
-ok "jobs: the session ended, the restart that waited runs" 'grep -qx "reboot" $S/systemctl.log && grep -q "^j3=done@" $OTR_LIB/jobs-last'
-echo shop > $OTR_LIB/central-group-name
-printf 'j5|%s|weekly|%s|update|g:SHOP|0|\nj6|%s|weekly|%s|poweroff|g:shop|0|\n' "$PASTHM" "$(date -d '-1 min' +%u)" "$PASTHM" "$(date -d '+1 day' +%u)" > $JF; sched
-ok "jobs: a group by its name (any case), on its days only; an update job asks now, past the window and the 3 hours; the results of jobs gone from the file dropped" 'grep -q "start --no-block openthinrdp-report.service" $S/systemctl.log &&
-  ! grep -q poweroff $S/systemctl.log && [ -f /run/openthinrdp-update-now ] && grep -q "^j5=done@" $OTR_LIB/jobs-last && ! grep -q "^j[34]=" $OTR_LIB/jobs-last'
-rm -f $OTR_LIB/central-group-name /run/openthinrdp-update-now
-printf 'j7|%s|once||restart|*|0|\n' "$(date -d '-4 hours' '+%Y-%m-%d %H:%M')" > $JF; sched
-ok "jobs: past the 3 hours a job that never started is not run" '[ ! -s $S/systemctl.log ] && ! grep -q "^j7=" $OTR_LIB/jobs-last'
-printf 'bad;id|%s|once||restart|*|0|\nj8|%s|once||format-disk|*|0|\n' "$PAST" "$PAST" > $JF; sched
-ok "jobs: a line with a wrong name or an action it does not know is ignored" '[ ! -s $S/systemctl.log ] || { cat $S/systemctl.log; false; }'
-printf '#!/bin/bash\necho "$*" >> /tmp/sched/units.log\n' > $S/bin/systemd-run; chmod +x $S/bin/systemd-run
-printf 'j9|%s|once||message|*|0|Lunch at $5\n' "$PAST" > $JF; sched
-ok "jobs: a message is shown by a unit of its own (a child would end with the job's service), its text as written" 'grep -q -- "--collect .*--expand-environment=no .*kiosk.screens.ask ask .*--text=Lunch at \$5" $S/units.log && grep -q "^j9=done@" $OTR_LIB/jobs-last'
-rm -f $JF $OTR_LIB/jobs-state $OTR_LIB/jobs-last
-# --- switched on outside the hours, schedule.sh section 3. The time since the start, the screen and the
-# answer to the warning are fakes: /tmp/sched/uptime, xorg (0 = running), askrc (1 = Cancel, 70 = no answer)
-sed -i 's|/proc/uptime|/tmp/sched/uptime|g; s|touch \$BF; sleep 10$|touch $BF|' $S/schedule.sh
-printf '#!/bin/bash\n[ "$1 $2" = "-x Xorg" ] && exit "$(cat /tmp/sched/xorg)"; exec /usr/bin/pgrep "$@"\n' > $S/bin/pgrep
-printf '#!/bin/bash\n[ "$1" = kiosk ] && exit 0; exec /usr/bin/id "$@"\n' > $S/bin/id
-printf '#!/bin/bash\necho "$*" >> /tmp/sched/ask.log; exit "$(cat /tmp/sched/askrc)"\n' > $S/bin/runuser; chmod +x $S/bin/*
-hm(){ date -d "$1" +%H:%M; }
-# $1 $2 = POWER_ON_TIME POWER_OFF_TIME, $3 = seconds since the start, $4 = screen (0 = on), $5 = answer
-back(){ sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; printf 'POWER_ON_TIME=%s\nPOWER_OFF_TIME=%s\n' "$1" "$2" >> $OTR_CONF
-  echo "$3.00 1.00" > $S/uptime; echo "$4" > $S/xorg; echo "${5:-70}" > $S/askrc; rm -f /run/openthinrdp-schedule-boot $S/ask.log; : > $OTR_EVENTS; sched; }
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 120 0
-ok "outside the hours: a device started 2 minutes ago outside its hours warns (with Cancel) and switches off, the alarm set before" 'grep -qx poweroff $S/systemctl.log &&
-  grep -q "Cancel:1" $S/ask.log && grep -q "switched on outside the hours (.*): switched off, on again" $OTR_EVENTS && [ -f /run/openthinrdp-schedule-boot ]'
-rm -f $S/ask.log; sched
-ok "outside the hours: once per start" '[ ! -s $S/systemctl.log ] && [ ! -s $S/ask.log ]'
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 120 0 1
-ok "outside the hours: Cancel keeps it on (switched on by hand)" '! grep -q poweroff $S/systemctl.log 2>/dev/null && grep -q "kept on by the user" $OTR_EVENTS'
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 120 1
-ok "outside the hours: no screen yet, it waits for it (nothing done, asked again at the next minute)" '! grep -q poweroff $S/systemctl.log 2>/dev/null && [ ! -f /run/openthinrdp-schedule-boot ]'
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 1000 0
-ok "outside the hours: not after 15 minutes from the start" '! grep -q poweroff $S/systemctl.log 2>/dev/null && [ ! -s $S/ask.log ] && [ -f /run/openthinrdp-schedule-boot ]'
-back "$(hm '-1 hour')" "$(hm '+1 hour')" 120 0
-ok "outside the hours: started inside its hours, nothing" '! grep -q poweroff $S/systemctl.log 2>/dev/null && [ ! -s $S/ask.log ]'
-back "$(hm '-3 hours')" "$(hm '-6 minutes')" 600 0
-ok "outside the hours: started inside the hours and still on after them, section 3 leaves it to the scheduled power off" '! grep -q poweroff $S/systemctl.log 2>/dev/null && [ ! -s $S/ask.log ]'
-back "$(hm '+2 hours')" "$(hm '+2 hours')" 120 0
-ok "outside the hours: the same time to switch on and off, nothing" '! grep -q poweroff $S/systemctl.log 2>/dev/null'
-sess_on
-back "$(hm '+2 hours')" "$(hm '+3 hours')" 120 0
-ok "outside the hours: a remote session open, it stays on" '! grep -q poweroff $S/systemctl.log 2>/dev/null && grep -q "a session is open, it stays on" $OTR_EVENTS'
-sess_off
-ok "outside the hours: the hours over midnight (on 22:00, off 06:00)" '( ON=22:00; OFFT=06:00; DAYS=1234567; eval "$(sed -n "/^in_hours(){/,/; fi; }$/p" $S/schedule.sh)"; in_hours $(date -d "today 23:00" +%s) &&
-  in_hours $(date -d "today 05:59" +%s) && ! in_hours $(date -d "today 06:00" +%s) && ! in_hours $(date -d "today 12:00" +%s) && DAYS=1 && in_hours $(date -d "next monday 23:00" +%s) &&
-  in_hours $(date -d "next tuesday 03:00" +%s) && ! in_hours $(date -d "next tuesday 23:00" +%s) )'
-sed -i '/^POWER_\(ON\|OFF\)_TIME=/d' $OTR_CONF; rm -f /run/openthinrdp-schedule-boot; : > $OTR_EVENTS
 rm -rf $S
 # --- the hours of the updates (UPDATE_HOURS), the report for the inventory and the peripherals, the sign-in times
 ok "UPDATE_HOURS: from-to hours or empty" 'printf "UPDATE_HOURS=2-5\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_HOURS=2-5" && printf "UPDATE_HOURS=02:00\n" > "$T" && ! $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
@@ -145,7 +70,6 @@ ok "settings: another Wi-Fi network without its password is still refused" '! $O
 # (read, not run: the order around stopping the Wi-Fi of a real card)
 # --- the first start of a new device: the network first, the settings of the site, the hardware test in the background
 # --- the live system from a USB stick
-for l in en de fr it nl; do ok "language $l: the bad-session, saved-Wi-Fi-key and live-stick texts are set" '( otr_lang_load $OTR/lang/'$l'.txt; [ -n "$L_BAD_HEALED" ] && [ -n "$L_BAD_WIFIKEYLOST" ] && [ -n "$L_LIVE_UNSAVED" ] && [ -n "$L_LIVE_SAVING" ] && [ -n "$L_LIVE_SAVING_T" ] )'; done
 # --- the logo; the project's boot picture on its dark card on light background colours
 ok "logo: the project ships the transparent boot picture, the same on its card, and a dialog logo within 240 x 90" 'python3 -c "
 import struct, sys
@@ -180,7 +104,6 @@ ok "rdp-action.sh: lists the combination, a press of it leaves the flag and keep
   [ -z "$(bash $OTR/rdp-action.sh xevent)" ]'
 rm -f $OTR_KRUN/kiosk.userclose; : > $OTR_CONF
 ok "rdp-action.sh: without a combination it watches nothing" '[ -z "$(bash $OTR/rdp-action.sh key)" ]'
-for l in en de fr it nl; do ok "language $l: the texts of the session bar and of the close key" '( otr_lang_load $OTR/lang/'$l'.txt; [ -n "$L_F_SESSIONBAR" ] && [ -n "$L_H_SESSIONBAR" ] && [ -n "$L_F_CLOSEKEY" ] && [ -n "$L_H_CLOSEKEY" ] && [ -n "$L_BAD_CLOSEKEY" ] )'; done
 # --- more Wi-Fi networks (the main one, three more of the settings, up to 10 of the device itself)
 WC=/etc/wpa_supplicant/openthinrdp-wifi.conf; rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
 K1=$(printf "a%.0s" $(seq 64)); K2=$(printf "b%.0s" $(seq 64))
@@ -196,31 +119,8 @@ $OTR/central-apply.sh; $OTR/central-apply.sh
 ok "central settings: the key of another network is a secret like WIFI_PSK: applied once, compared by hash, never shown" '[ "$(grep -c "central configuration applied" $OTR_EVENTS)" = 1 ] &&
   grep -q "WIFI_PSK_3(hidden)" $OTR_EVENTS && ! grep -q branchpass1 $OTR_EVENTS $OTR_LIB/central-status && grep -q "^in line" $OTR_LIB/central-status'
 rm -f $OTR_LIB/central-common.conf; [ -f /tmp/wf.cc ] && mv /tmp/wf.cc $OTR_LIB/central-common.conf; cp /tmp/wf.conf $OTR_CONF
-for l in en de fr it nl; do ok "language $l: the texts of the saved Wi-Fi networks" '( otr_lang_load $OTR/lang/'$l'.txt; for v in L_WP_ADDED L_WP_FORGET L_WP_FORGOTTEN L_WP_AWAY L_WP_KNOWN_MAIN L_WP_KNOWN_EXTRA L_WP_KNOWN_PERSONAL; do [ -n "${!v}" ] || exit 1; done )'; done
 ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'reportrun && grep -q "^WIFI_NETWORKS=" /run/openthinrdp-status.txt && $OTR/stats.sh --print | grep -q "^otr_week wifi_networks=[0-9]"'
 rm -f $WC /etc/openthinrdp/wifi-known; : > $OTR_CONF
-# --- a secret the TPM does not give back at one start is kept and tried again
-# a fake TPM that seals, then never gives back (the decrypt calls counted); sleep made instant
-SB=$(mktemp -d); printf '#!/bin/bash\nexit 0\n' > $SB/sleep
-# the real systemd-analyze and systemd-creds of /usr/local/bin, if any, are put back after these tests
-for b in systemd-analyze systemd-creds; do [ -e /usr/local/bin/$b ] && cp -p /usr/local/bin/$b /tmp/$b.keep; done
-printf '#!/bin/bash\nin="${@: -2:1}"; out="${@: -1}"\ncase "$1" in\n  encrypt) { echo SEALED; base64 -w0 "$in"; } > "$out" ;;\n  decrypt) tail -n +2 "$in" | base64 -d > "$out" ;;\n  *) exit 1 ;;\nesac\n' > /tmp/creds.real
-printf '#!/bin/bash\n[ "$1" = decrypt ] && { echo x >> /tmp/unseal.tries; exit 1; }\nexec /tmp/creds.real "$@"\n' > $SB/systemd-creds
-printf '#!/bin/bash\n[ "$1" = has-tpm2 ] || exit 1\nexit 0\n' > /usr/local/bin/systemd-analyze
-printf '#!/bin/bash\nexec /tmp/creds.real "$@"\n' > /usr/local/bin/systemd-creds
-chmod 755 $SB/sleep $SB/systemd-creds /tmp/creds.real /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds
-rm -rf $OTR_SEALED /run/openthinrdp /tmp/unseal.tries; otr_krun; : > $OTR_EVENTS
-printf 'username=svc\npassword=Tries1\n' > $OTR_ETC/smb.cred; chmod 600 $OTR_ETC/smb.cred; $OTR/secrets.sh
-sk(){ rm -rf /run/openthinrdp; otr_krun; PATH=$SB:$PATH $OTR/secrets.sh; }
-sk
-ok "secrets: three tries at a start, kept for the next start, the event says so" '[ "$(wc -l < /tmp/unseal.tries)" = 3 ] && [ "$(cat $OTR_SEALED/smb.cred.fails)" = 1 ] &&
-  [ -s $OTR_SEALED/smb.cred.cred ] && grep -q "secrets not readable from the TPM at this start: smb.cred" $OTR_EVENTS'
-sk; sk
-ok "secrets: given up only after 3 starts in a row, set aside, the event says so" '[ ! -e $OTR_SEALED/smb.cred.cred ] && [ -e $OTR_SEALED/smb.cred.cred.unreadable ] &&
-  [ ! -e $OTR_SEALED/smb.cred.fails ] && grep -q "secrets NOT readable from the TPM: smb.cred" $OTR_EVENTS'
-rm -rf $OTR_SEALED /run/openthinrdp /usr/local/bin/systemd-analyze /usr/local/bin/systemd-creds /tmp/creds.real /tmp/unseal.tries /tmp/faketpm $OTR_ETC/smb.cred $SB; otr_krun
-for b in systemd-analyze systemd-creds; do [ -e /tmp/$b.keep ] && mv /tmp/$b.keep /usr/local/bin/$b; done
-ok "secrets: the Wi-Fi list of the device is one of the secrets kept in the TPM" '( . $OTR/lib/secrets.sh; [ -n "${OTR_SECRET_FILES[wifi-known]:-}" ] )'
 # --- what went wrong, sent at once
 cp $OTR_EVENTS /tmp/events.keep; : > $OTR_EVENTS; L=/var/lib/openthinrdp
 SB=$(mktemp -d); GU=http://127.0.0.1:18098/batch/

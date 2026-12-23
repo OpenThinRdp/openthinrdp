@@ -35,7 +35,7 @@ ok "malformed PIN hash refused" '! check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:60
 # the limits of the Wi-Fi are bytes: a name of 32, a passphrase of 8-63 (the image runs in UTF-8, where ${#x} counts characters)
 E17=$(printf '\xc3\xa9%.0s' $(seq 1 17)); E16=$(printf '\xc3\xa9%.0s' $(seq 1 16)); E32=$(printf '\xc3\xa9%.0s' $(seq 1 32)); E31=$(printf '\xc3\xa9%.0s' $(seq 1 31))
 ok "Wi-Fi name: counted in bytes (17 accented letters = 34 refused, 16 = 32 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "WIFI_SSID=$E17" && LC_ALL=C.UTF-8 check x "WIFI_SSID=$E16" &&
-  printf "WIFI_SSID_2=%s\n" "$E17" > "$T" && LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$(otr_lang; printf %s "$L_BAD_SSID")" && printf "WIFI_SSID_2=%s\n" "$E16" > "$T" && ! LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$(otr_lang; printf %s "$L_BAD_SSID")"'
+  printf "WIFI_SSID_2=%s\n" "$E17" > "$T" && LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$($OTR/run texts BAD_SSID)" && printf "WIFI_SSID_2=%s\n" "$E16" > "$T" && ! LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$($OTR/run texts BAD_SSID)"'
 ok "Wi-Fi passphrase: counted in bytes (32 accented letters = 64 refused, 31 = 62 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E31")" &&
   ! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E31")"'
 ok "good share" 'check x "MGMT_SHARE=\\\\fileserver\\thinclients"'
@@ -52,7 +52,7 @@ ok "Wi-Fi on with SSID and password accepted (no adapter needed)" 'check x "$(pr
 ok "Wi-Fi set now without a key: refused" '! check x "$(printf "WIFI=on\nWIFI_SSID=Office")"'
 printf '#!/bin/bash\nexit 1\n' > $OTR/apply.sh; printf "TITLE=apply-fails\n" > "$T"; ap_out=$($OTR/save-config.sh "$T" 2>&1); ap_rc=$?
 printf '#!/bin/bash\nexit 0\n' > $OTR/apply.sh; sed -i '/^TITLE=/d' $OTR_CONF
-ok "save: apply.sh failing does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $(. $OTR/lib/common.sh; otr_lang; echo "$L_BAD_APPLY")" ] && grep -q "saved, but not all of them are in use yet: apply.sh failed" $OTR_EVENTS'
+ok "save: apply.sh failing does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $($OTR/run texts BAD_APPLY)" ] && grep -q "saved, but not all of them are in use yet: apply.sh failed" $OTR_EVENTS'
 ok "SESSION_THRESHOLD is no longer a setting: a value of it is not checked" 'check x "SESSION_THRESHOLD=200"'
 ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
@@ -65,19 +65,9 @@ ok "German accepted" 'check x "LANGUAGE=de"'
 ok "French accepted" 'check x "LANGUAGE=fr"'
 # --- the texts: the one file of each language (translations/<code>.txt, in the image lang/<code>.txt), read as text and
 # never run; languages from the management folder
-LK=$(grep -oE '^[A-Za-z][A-Za-z0-9_]* =' $OTR/lang/en.txt | tail -1 | cut -d' ' -f1)
-ok "language files: every text of English is L_<key>, a translation over it, English where it has none or an empty one; a text on more lines joined" '( otr_lang_load $OTR/lang/en.txt $OTR/lang/it.txt; k=L_$LK; [ -n "$L_SIGNIN" ] && [ "$L_SIGNIN" != "Sign in" ] &&
-  [ -n "$L_LANG_NAME" ] && [ "$L_LANG_NAME" != English ] && [ -n "${!k}" ] ) &&
-  ( printf "LANG_NAME = E\nSIGNIN = Sign in\nHELP_X = c\nNEXT = Next\n" > /tmp/otr-e.txt; printf "\xEF\xBB\xBFLANG_NAME = X\r\nSIGNIN =\r\n  HELP_X  =  a\r\n  | b\r\n|c\r\n[devices]\r\n" > /tmp/otr-l.txt; otr_lang_load /tmp/otr-e.txt /tmp/otr-l.txt; [ "$L_SIGNIN" = "Sign in" ] &&
-  [ "$L_LANG_NAME" = X ] && [ "$L_HELP_X" = " a$(printf "\nb\nc")" ] && [ "$L_NEXT" = Next ] )'
-printf 'LANG_NAME = E\nSIGNIN = a $(touch /tmp/otr-pwn1) `touch /tmp/otr-pwn2` $HOME "q" \\" %%s\nOTR = /tmp\nNOT_A_KEY = x\ntouch /tmp/otr-pwn3\nCONNECT = $(touch /tmp/otr-pwn4)\n' > /tmp/otr-evil.txt
-ok "language files: \$(...), backticks and quotes stay text, nothing runs, no other variable is set, keys outside English are ignored" '( b=$(compgen -v | grep -v "^L_" | grep -vxE "BASH_.*|_|b|PIPESTATUS"); otr_lang_load $OTR/lang/en.txt /tmp/otr-evil.txt; [ "$L_SIGNIN" = "Sign in" ] &&
-  [ "$L_CONNECT" = "\$(touch /tmp/otr-pwn4)" ] && [ "$OTR" = /opt/openthinrdp ] && [ -z "${L_NOT_A_KEY+x}" ] && [ "$(compgen -v | grep -v "^L_" | grep -vxE "BASH_.*|_|b|PIPESTATUS")" = "$b" ] ) &&
-  ! ls /tmp/otr-pwn* >/dev/null 2>&1'
-mkdir -p $OTR_LIB/lang; sed 's/^LANG_NAME = .*/LANG_NAME = Esperanto/; s/^SIGNIN = .*/SIGNIN = Ensaluti/' $OTR/lang/en.txt > $OTR_LIB/lang/eo.txt; cp $OTR/lang/it.txt $OTR_LIB/lang/it.txt
-ok "a language of the management folder: accepted by LANGUAGE, its texts used" '[ "$(otr_lang_file eo)" = $OTR_LIB/lang/eo.txt ] &&
-  check x "LANGUAGE=eo" && ! check x "LANGUAGE=e1" &&
-  ( printf "LANGUAGE=eo\n" > $OTR_CONF; otr_lang; [ "$L_SIGNIN" = Ensaluti ] && [ "$L_CONNECT" = Connect ] )'
+mkdir -p $OTR_LIB/lang; sed 's/^LANG_NAME = .*/LANG_NAME = Esperanto/; s/^SIGNIN = .*/SIGNIN = Ensaluti/' $OTR/lang/en.txt > $OTR_LIB/lang/eo.txt
+ok "a language of the management folder: accepted by LANGUAGE, its texts used" 'check x "LANGUAGE=eo" && ! check x "LANGUAGE=e1" &&
+  ( printf "LANGUAGE=eo\n" > $OTR_CONF; [ "$($OTR/run texts SIGNIN)" = Ensaluti ] && [ "$($OTR/run texts CONNECT)" = Connect ] )'
 printf 'LANGUAGE=xx\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "a language with no file, saved: English, and the events say which one was missing" '[ "$(cfg LANGUAGE)" = en ] &&
   grep -q "settings: language xx has no file on this device (not in the image, not in config.lang of the management folder): English" $OTR_EVENTS'
@@ -109,11 +99,6 @@ ok "language check: the name of the language missing refused" '( N="# no name"; 
 K=$(grep -m1 -oE '^[A-Z][A-Z0-9_]* = [^%]*%s' $OTR/lang/en.txt | cut -d' ' -f1)
 ok "language check: keys this version does not have and texts with other %s are only notes, the file is taken" 'o=$(lc "NOT_A_KEY = x" "$K = no place for the name") &&
   [ "$o" = "$(printf "keys this version does not have, ignored: NOT_A_KEY\n%s: %s" "$NOTE" "$K")" ]'
-ok "language files: a text with other %s than English is not read, the English one stays (no printf of a wrong text)" '( k=L_$K; otr_lang_load $OTR/lang/en.txt; e=${!k};
-  printf "%s\n" "$K = no place for the name" > $LC/xx.txt; otr_lang_load $OTR/lang/en.txt $LC/xx.txt; [ "${!k}" = "$e" ] )'
-# the texts with a %s are formats of printf: any other % in them (50% off, %x) printed garbage or ate the value
-ok "language files: a format with a % that is not %s, %d or %% is kept in English, as a note; 50%% stays a text" '( k=L_$K; otr_lang_load $OTR/lang/en.txt; e=${!k}; printf "%s\n" "$K = %s at 50% off" > $LC/xx.txt; otr_lang_load $OTR/lang/en.txt $LC/xx.txt; [ "${!k}" = "$e" ] &&
-  printf "%s\n" "$K = %s at 50%% off" > $LC/xx.txt && otr_lang_load $OTR/lang/en.txt $LC/xx.txt && [ "${!k}" = "%s at 50%% off" ] ) && [ "$(lc "$K = %x %s")" = "$NOTE: $K" ]'
 rm -rf $LC; unset -f lc lcb
 # the remote computer or broker: name:port too, the fallbacks and the other computers the same way
 ok "computer or broker: name:port and address:port accepted, also among the fallbacks" 'check x "BROKER=pc.example.test:3390" && check x "BROKER=192.0.2.10:3390" &&
@@ -158,7 +143,7 @@ rm -rf /tmp/fakejc
 # updates from the folder need the folder itself: refused without one, with or without an account (the account alone
 # does not name a folder), accepted with it
 ok "no folder and no account: folder updates refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
-CF=$(. $OTR/lib/secrets.sh; secret_path smb.cred); mkdir -p "$(dirname "$CF")"; printf 'username=svc\npassword=x\n' > "$CF"
+CF=$OTR_ETC/smb.cred; mkdir -p "$(dirname "$CF")"; printf 'username=svc\npassword=x\n' > "$CF"
 ok "no folder, account only in the credentials file: folder updates still refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
 rm -f "$CF"
 ok "a folder set: folder updates accepted" 'check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=//fs.example.test/Devices")"'
@@ -173,20 +158,14 @@ printf 'USB_MODE=Dischi\nUSB_REDIRECT=1EAF:0009,346d:5678\nNTP=a.example.com;b.e
 P=$($OTR/save-config.sh "$T" --print 2>&1)
 ok "aliases and separators normalized" 'echo "$P" | grep -qx "USB_MODE=disks" && echo "$P" | grep -qx "USB_REDIRECT=1eaf:0009 346d:5678" && echo "$P" | grep -qx "NTP=a.example.com b.example.com" &&
   echo "$P" | grep -qx "SECURITY_UPDATES=on" && echo "$P" | grep -qx "POWER_ON_DAYS=135" && echo "$P" | grep -qx "SHUTDOWN_SECS=30"'
-# time zone: a zone the image has, nothing else; apply.sh sets it (its block run here: apply.sh is a no-op in the tests)
+# time zone: a zone the image has, nothing else
 ok "time zone: Europe/Amsterdam and UTC accepted, a made-up zone or a path refused" 'check x "TIMEZONE=Europe/Amsterdam" && check x "TIMEZONE=UTC" && check x "TIMEZONE=" &&
   ! check x "TIMEZONE=Mars/Base" && ! check x "TIMEZONE=../../etc/passwd" && ! check x "TIMEZONE=Europe/../../etc/passwd"'
-printf 'TIMEZONE=Europe/Amsterdam\n' > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
-( set +u; eval "$(sed -n '/^ap_timezone(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | xne)"; ap_timezone )
-ok "time zone: applied to the clock, said once in the events" '[ "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/Amsterdam ] && [ "$(cat /etc/timezone)" = Europe/Amsterdam ] && grep -q "time zone: Europe/Amsterdam" $OTR_EVENTS'
-: > /etc/openthinrdp/openthinrdp.conf; : > $OTR_EVENTS
 # report interval: 2 to 30 minutes, applied as a drop-in of the timer; reports spread at random (a large fleet)
 ok "REPORT_INTERVAL: 2 to 30 minutes, 5 when empty" 'check x "REPORT_INTERVAL=10" && check x "REPORT_INTERVAL=" && ! check x "REPORT_INTERVAL=1" && ! check x "REPORT_INTERVAL=31" && ! check x "REPORT_INTERVAL=x"'
 printf 'REPORT_INTERVAL=10\n' > /etc/openthinrdp/openthinrdp.conf
-( set +u; systemctl(){ :; }; eval "$(sed -n '/^ap_report_interval(){/,/^}/p' /src/rootfs/opt/openthinrdp/apply.sh | xne)"; ap_report_interval )
-ok "REPORT_INTERVAL: the timer of the reports every 10 minutes, a minute at random on top" 'grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf &&
-  grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && reportrun && grep -qx REPORT_INTERVAL=10 /run/openthinrdp-status.txt'
-: > /etc/openthinrdp/openthinrdp.conf; rm -rf /etc/systemd/system/openthinrdp-report.timer.d
+ok "REPORT_INTERVAL: said in the report, a minute at random on top of the timer" 'grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && reportrun && grep -qx REPORT_INTERVAL=10 /run/openthinrdp-status.txt'
+: > /etc/openthinrdp/openthinrdp.conf
 um_of(){ printf 'USB_MODE=%s\n' "$1" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | sed -n 's/^USB_MODE=//p'; }
 ok "USB_MODE auto, all and disks kept, anything else is all" '[ "$(um_of Auto)" = auto ] && [ "$(um_of disks)" = disks ] && [ "$(um_of all)" = all ] && [ "$(um_of garbage)" = all ]'
 
@@ -288,61 +267,6 @@ ok "user in the settings, password not" 'grep -qx "MGMT_USER=EXAMPLE\\\\svc-tc" 
 printf 'MGMT_USER=other@corp.example\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "user@domain, an empty password keeps the saved one" 'grep -qx "username=other" $CRED && grep -qx "domain=corp.example" $CRED && grep -qx "password=p|w=x y" $CRED'
 sed -i '/^MGMT_USER=/d' $OTR_CONF
-# Test of the management folder from the settings (share-test.sh): a stand-in for mount (no CIFS in this container)
-# answers as mount.cifs does; what the test reads, the account it takes and the words it says
-STB=$(mktemp -d); cat > $STB/mount <<'MNT'
-#!/bin/bash
-cp "$(sed -n 's/.*credentials=\([^,]*\),.*/\1/p' <<< "$6")" "$(dirname "$0")/cred"; echo "$*" > "$(dirname "$0")/args"
-case $(cat "$(dirname "$0")/mode") in
-  ok) mkdir -p "$4/config" ;; noconfig) : ;;
-  auth) echo "mount error(13): Permission denied" >&2; exit 32 ;;
-  path) echo "mount error(2): No such file or directory" >&2; exit 32 ;;
-  host) echo "mount error(112): Host is down" >&2; exit 32 ;;
-  name) echo "mount error: could not resolve address for nas: Unknown error" >&2; exit 32 ;;
-  odd) echo "mount error(95): Operation not supported" >&2; exit 32 ;;
-esac
-MNT
-chmod +x $STB/mount
-# a text as share-test.sh says it (the language of the device, as otr_lang reads it)
-LT(){ ( otr_lang; k=L_$1; printf '%s' "${!k}" ); }
-st(){ echo "$1" > $STB/mode; printf '%s\n' "${@:2}" | PATH=$STB:$PATH $OTR/share-test.sh; }
-# the saved folder, which the saved password goes with (and with no other)
-cp $OTR_CONF /tmp/st.conf.share; printf '%s\n' 'MGMT_SHARE=\\nas\otr' >> $OTR_CONF
-r=$(st ok 'MGMT_SHARE=\\nas\otr' 'MGMT_USER=' 'MGMT_PASSWORD='); rc=$?
-ok "share test: OK with the saved account; read-only, mounted in a folder of its own and gone after" '[ $rc = 0 ] && [ "$r" = "$(LT SHARE_TEST_OK)" ] &&
-  grep -q "^-t cifs //nas/otr /run/otr-share-test\.[^ ]*/m -o ro,credentials=" $STB/args && grep -qx "username=other" $STB/cred && grep -qx "password=p|w=x y" $STB/cred &&
-  grep -qx "domain=corp.example" $STB/cred && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ] && grep -q "management folder tested from the settings: //nas/otr read" $OTR_EVENTS'
-r=$(st ok 'MGMT_SHARE=\\nas\otr' 'MGMT_USER=EXAMPLE\new' 'MGMT_PASSWORD=n3w'); rc=$?
-ok "share test: the account typed in the form, before Save" '[ $rc = 0 ] && grep -qx "username=new" $STB/cred && grep -qx "password=n3w" $STB/cred && grep -qx "domain=EXAMPLE" $STB/cred'
-ok "share test: a new user without its password is not tried with the saved one" '[ "$(st ok "MGMT_SHARE=\\\\nas\\otr" "MGMT_USER=someone" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NOACCOUNT)" ]'
-ok "share test: another folder typed without the password is not tried with the saved one, and the mount is not even tried" 'rm -f $STB/cred; [ "$(st ok "MGMT_SHARE=//attacker.example/x" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ ! -e $STB/cred ]'
-ok "share test: a text with a % in it reaches the screen as it is (otr_fmt, not a printf format)" '[ "$(. $OTR/lib/common.sh; otr_fmt "100% not read: %s" "a%sb")" = "100% not read: a%sb" ]'
-ok "share test: no folder typed" '[ "$(st ok "MGMT_SHARE=" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ] && [ "$(st ok "MGMT_SHARE=nas" "MGMT_USER=" "MGMT_PASSWORD=")" = "$(LT SHARE_TEST_NONE)" ]'
-ok "share test: the reason in words (no config folder, password, folder, name, server, any other)" '[ "$(st noconfig "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NOCONFIG)" ] &&
-  [ "$(st auth "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_AUTH)" ] && [ "$(st path "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_PATH)" ] &&
-  [ "$(st name "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_NAME)" ] && [ "$(st host "MGMT_SHARE=//nas/otr")" = "$(LT SHARE_TEST_HOST)" ] &&
-  [ "$(st odd "MGMT_SHARE=//nas/otr")" = "$(printf "$(LT SHARE_TEST_OTHER)" "mount error(95): Operation not supported")" ] && [ -z "$(ls -d /run/otr-share-test.* 2>/dev/null)" ]'
-# the kiosk account (as otrd runs it) with a settings PIN: the saved password goes to no server without the PIN typed
-cp $OTR_CONF /tmp/st.conf.save; printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF; rm -f $STB/cred
-STN=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); STNC=$([ -e $STB/cred ] && echo sent || echo none)
-STY=$(SUDO_UID=$(id -u kiosk) st ok "MGMT_SHARE=//nas/otr" "MGMT_USER=" "MGMT_PASSWORD=" "SETTINGS_PIN=1234")
-cp /tmp/st.conf.save $OTR_CONF; rm -f /tmp/st.conf.save $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
-# the saved password goes to the saved folder only: the folder named in the form is the kiosk's to choose, with a PIN set (the
-# right one typed) or none; a password typed goes where it is typed, the same server with another folder is another folder
-stk(){ SUDO_UID=$(id -u kiosk) st "$@"; }
-rm -f $STB/cred; SO1=$(st ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD="); SC1=$([ -e $STB/cred ] && echo sent || echo none)
-SO2=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=other" "MGMT_PASSWORD="); SC2=$([ -e $STB/cred ] && echo sent || echo none)
-SO3=$(stk ok "MGMT_SHARE=//nas/otr2" "MGMT_USER=" "MGMT_PASSWORD="); SC3=$([ -e $STB/cred ] && echo sent || echo none)
-printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >> $OTR_CONF
-SO4=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD=" "SETTINGS_PIN=1234"); SC4=$([ -e $STB/cred ] && echo sent || echo none)
-rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE; cp /tmp/st.conf.share $OTR_CONF; printf '%s\n' 'MGMT_SHARE=\\nas\otr' >> $OTR_CONF
-ok "share test: another folder than the saved one is not tried with the saved password (the kiosk account, a PIN set or none)" '[ "$SO1" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ "$SO2" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ "$SO3" = "$(LT SHARE_TEST_NOACCOUNT)" ] &&
-  [ "$SO4" = "$(LT SHARE_TEST_NOACCOUNT)" ] && [ $SC1 = none ] && [ $SC2 = none ] && [ $SC3 = none ] && [ $SC4 = none ]'
-SO5=$(stk ok "MGMT_SHARE=//NAS/otr/" "MGMT_USER=" "MGMT_PASSWORD="); SO6=$(stk ok "MGMT_SHARE=//elsewhere/x" "MGMT_USER=" "MGMT_PASSWORD=typed1")
-ok "share test: the saved folder written another way (case, slashes) keeps the saved password; a password typed goes where it is typed" '[ "$SO5" = "$(LT SHARE_TEST_OK)" ] && [ "$SO6" = "$(LT SHARE_TEST_OK)" ] && grep -qx password=typed1 $STB/cred'
-cp /tmp/st.conf.share $OTR_CONF; rm -f /tmp/st.conf.share
-rm -rf $STB
-
 # --- central configuration: a file written on Windows (BOM, CRLF, spaces, case, commas)
 printf '\xEF\xBB\xBF; common settings\r\nUSB_MODE = Dischi\r\nUSB_REDIRECT=1EAF:0009, 346D:5678\r\nHOSTNAME=not-allowed-here\r\nNTP=a.example.com,b.example.com\r\n' > $OTR_LIB/central-common.conf
 $OTR/central-apply.sh

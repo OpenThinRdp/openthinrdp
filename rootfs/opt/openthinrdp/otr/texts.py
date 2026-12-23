@@ -1,6 +1,7 @@
 """The texts of the screens in the language of the device, and what a language file from outside must be.
-The shell programs still read the files with the same rules (lib/lang.sh)."""
+run texts KEY [VALUE ...]: one text on standard output, for the programs in shell."""
 import re
+import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -150,3 +151,12 @@ def hour(settings: conf.Layers, seconds: bool = False) -> str:
     if settings.get("CLOCK") != "12":
         return time.strftime("%H:%M:%S" if seconds else "%H:%M")
     return time.strftime("%I:%M:%S %p" if seconds else "%I:%M %p").lstrip("0")
+
+
+def main(arguments: list[str]) -> None:
+    key, *values = arguments
+    print(Texts(conf.Layers().get("LANGUAGE")).say(key, *values))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

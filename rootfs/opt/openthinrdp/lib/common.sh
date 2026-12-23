@@ -23,28 +23,12 @@ kread(){ local f=$OTR_KRUN/${1##*/} u g
     u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) && g=$(id -g "$OTR_KIOSK_USER" 2>/dev/null) || return 1
     setpriv --reuid="$u" --regid="$g" --clear-groups -- tail -c "$2" -- "$f" 2>/dev/null
   else tail -c "$2" -- "$f" 2>/dev/null; fi; }
-# otr_session: 0 while a remote session is open, its user on stdout (empty if the kiosk did not say it). A session is
-# an xfreerdp3 started by the kiosk, which gives it its arguments through a pipe (/args-from:: neither the password
-# nor the user is on the command line). The user is the one the kiosk wrote in kiosk.user just before it
-# started FreeRDP (connect, in the RDP part of the kiosk), read as data, one line, no control characters. "xfreerdp3 --version"
-# and the like are no session. The command line cannot be used to find the user: report.sh and schedule.sh would see no
-# session, and the power off hours and the jobs would not wait for a session to end.
-otr_session(){ local p u
-  for p in $(pgrep -x xfreerdp3); do
-    tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -q '^/args-from:' || continue
-    u=$(kread kiosk.user 256 | head -1 | tr -d '\000-\037\177'); printf '%s\n' "$u"; return 0
-  done
-  return 1; }
 # the script runs as root for the kiosk account, asked through otrd (it sets SUDO_UID, the kiosk cannot; root's own
 # callers, central-apply.sh, boot.sh, have none)
 otr_from_kiosk(){ [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID-}" ] && [ "$SUDO_UID" = "$(id -u "$OTR_KIOSK_USER" 2>/dev/null)" ]; }
 # the files of root with the hash of the PIN of the settings (otr/settings/pin.py)
 OTR_PIN=$OTR_ETC/settings-pin
 OTR_PIN_SITE=$OTR_ETC/settings-pin-site
-
-# otr_fmt TEXT VALUE...: TEXT with each %s replaced by the next VALUE. Any other % stays as it is: a translation passed to
-# printf as the format would lose the message at a stray % (100%)
-otr_fmt(){ local t=$1 r="" v; shift; for v; do [[ $t == *%s* ]] || break; r+=${t%%%s*}$v; t=${t#*%s}; done; printf '%s' "$r$t"; }
 
 # otr_name_ok NAME: a name from outside (a stick label, a group, a file name) is safe to put in a path as one name: not
 # empty, no "/", no control character, no leading dot (so never "." or "..", which would walk out of the directory)
@@ -83,15 +67,6 @@ kv(){ local k=$1 f; shift; [[ $k =~ ^[A-Za-z0-9_]+$ ]] || return 1
   return 1; }
 # a web page in the settings (web button or kiosk page): the only reason a device has a browser
 web_used(){ local w; w=$(cfg WEB_BUTTON); [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }; }
-# the anonymous data for the project (ANON_STATS, stats.sh): full, errors or off; on and the older words for it are
-# full. $1 instead of the setting when given. A word nobody knows (a near miss of "off") is off, the most private level, and
-# never full: nothing is sent because of a typing error (save-config.sh refuses it)
-anon_level(){ case "$(echo "${1:-$(cfg ANON_STATS)}" | tr "A-Z" "a-z")" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; ""|full|on|yes|1|true|all|completo|tutto|volledig) echo full ;; *) echo off ;; esac; }
-# the level the data are sent at now: the setting (or $1), but full while a feature in beta is on (the sign-in with a PIN, a
-# badge or a QR card), to help the project find what goes wrong with it (docs/privacy.md)
-anon_effective(){ case "$(cfg SIGNIN)" in ""|password) anon_level "$@" ;; *) echo full ;; esac; }
-# the stable anonymous id of stats.sh goes with the data, so turning them on again starts from a new one
-anon_forget(){ rm -f "$OTR_LIB/anon-id" "$OTR_LIB/anon-id.new" /run/openthinrdp/stats/anon-id; }
 # a device with central settings (a management folder, the manager): the site decides, nothing is asked on the screen
 managed(){ [ -s "$OTR_LIB/central-common.conf" ]; }
 
@@ -126,22 +101,11 @@ host_port(){ [ -n "$1" ] || return 0; local h=$1 p=${2-3389}
   esac
   echo "$h $p"; }
 
-# the texts and the keyboard: lib/lang.sh (next to this file, also inside an update package)
-. "${BASH_SOURCE[0]%/*}/lang.sh"
-
-# never switch off in the middle of a software update (an interrupted install is only retried 10 minutes later):
-# wait for it, 15 minutes at most. The same test as updating (not systemctl, which logs a line for every
-# question about the unit once it is collected, see there)
-wait_update(){ local i; for ((i = 0; i < 180; i++)); do updating || return 0; sleep 5; done; }
-
 # an installed system that boots its own initramfs (not the live system of the ISO): GRUB on a PC, the firmware
 # partition of the Raspberry Pi image (raspi-firmware copies every new initramfs there)
 otr_installed(){ { [ -f /etc/default/grub ] && [ -d /boot/grub ]; } || [ -f /boot/firmware/config.txt ]; }
 # Secure Boot on (UEFI's variable SecureBoot is 1): the kernel then loads only signed modules (Broadcom's wl is not)
 secure_boot(){ [ "$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')" = 1 ]; }
-# cifs_mount SHARE DIR CREDENTIALS [ro]: a folder of the site mounted as every script does it (report.sh, share-test.sh):
-# SMB 3 with NTLMv2, the files root's alone, 20 s at most; the error of mount.cifs on stderr
-cifs_mount(){ timeout 20 mount -t cifs "$1" "$2" -o "${4:+$4,}credentials=$3,vers=3.0,sec=ntlmssp,uid=0,gid=0,file_mode=0600,dir_mode=0700,iocharset=utf8"; }
 # ca_trust [NOTE]: the certificate authorities of the site ($OTR_ETC/ca/*.crt: of the image, of an update, the manager's)
 # in the system trust store too, not only in Chromium, so FreeRDP (RDP_CERT=verify), curl and Python trust them. Only
 # when they changed (apply.sh, report.sh); NOTE goes into the event

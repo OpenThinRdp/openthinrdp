@@ -8,17 +8,16 @@ from collections.abc import Callable, Iterator
 from functools import cached_property
 from pathlib import Path
 
-from .. import conf, events, files, hardware, net, paths, shell, signed
+from .. import conf, device, events, files, hardware, net, paths, shell, signed, vault
+from ..kiosk import keyboard
 from ..net import eap, wifi
 from ..settings import central, pin
 
-LIBRARIES = "common secrets"
+LIBRARIES = "common"
 # what only the shell libraries know yet, in one call: a name, then what prints its value
 FACTS = {
-    "session": 'u=$(otr_session) && printf "1%s" "$u"',
     "vm": "kread kiosk.vm 80 | head -1", "quality": "kread kiosk.quality 256 | head -1", "kbd_x": "kread kiosk.kbd 64 | head -1",
-    "keyboard": "otr_keyboard", "secrets": "secret_mode", "credentials": "secret_path smb.cred",
-    "folder_login": 'cat "$(secret_path smb.cred)" 2>/dev/null',
+   
 }
 UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
 DELL = Path("/sys/class/firmware-attributes/dell-wmi-sysman/attributes")
@@ -48,13 +47,22 @@ class Device:
         code = "\n".join(f"{{ {what}\n}}; printf '\\0'" for what in FACTS.values())
         return {name: value.rstrip("\n") for name, value in zip(FACTS, shell.fields(LIBRARIES, code))}
 
-    @property
-    def in_session(self) -> bool:
-        return self.facts["session"].startswith("1")
+    @cached_property
+    def credentials(self) -> Path:
+        """The file with the account of the management folder."""
+        return vault.Secret("smb.cred").path()
+
+    @cached_property
+    def folder_login(self) -> str:
+        return files.read(self.credentials) or ""
+
+    @cached_property
+    def session_user(self) -> str | None:
+        return device.session()
 
     @property
-    def session_user(self) -> str:
-        return self.facts["session"][1:]
+    def in_session(self) -> bool:
+        return self.session_user is not None
 
     @cached_property
     def signin(self) -> str:
@@ -225,7 +233,7 @@ def fact(name: str, missing: str = "") -> Callable[[Device], str]:
 
 def account(d: Device) -> str:
     """The account of the management folder, never the password."""
-    login = conf.parse(d.facts["folder_login"])
+    login = conf.parse(d.folder_login)
     user, domain = login.get("username", ""), login.get("domain", "")
     if domain and not re.search(r"[\\@]", user):
         return f"{domain}\\{user or 'none'}"
@@ -278,7 +286,7 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("MONITORS", monitors), ("WEBCAM", webcam), ("USB", usb), ("PERIPHERALS", peripherals),
     ("HW_MODEL", lambda d: f"{d.model.vendor} {d.model.product}"), ("HW_SERIAL", lambda d: d.model.serial),
     ("BIOS", lambda d: f"{d.model.bios_version} {d.model.bios_date}"), ("FW_AC_RECOVERY", ac_recovery),
-    ("SESSION_QUALITY", quality), ("KEYBOARD", fact("keyboard")),
+    ("SESSION_QUALITY", quality), ("KEYBOARD", lambda d: keyboard.wanted(d.settings)),
     ("KEYBOARD_X", lambda d: k if re.fullmatch(r"[a-z][a-z0-9_,-]{0,40}", k := d.facts["kbd_x"]) else None),
     ("JOBS", jobs), ("TEMPERATURE", temperature), ("DISK_FREE", disk_free), ("RAM", ram), ("CPU_LOAD", cpu_load),
     ("FAILED_UNITS", failed_units), ("SYSTEM_ERRORS", lambda _d: len(journal_errors())),
@@ -294,7 +302,7 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("DOT1X", program("dot1x.sh", "status")), ("MGMT_ACCOUNT", account), ("GROUP", state_file("central-group-name")),
     ("BRANDING", branding), ("SHARE_UPDATE", state_file("update/status", "never checked")),
     ("SECURITY_UPDATES", setting("SECURITY_UPDATES")), ("ANON_STATS", setting("ANON_STATS")),
-    ("REPORT_INTERVAL", report_interval), ("SECRETS", fact("secrets")),
+    ("REPORT_INTERVAL", report_interval), ("SECRETS", lambda _d: vault.mode()),
     ("LAST_UPDATE_CHECK", lambda _d: unattended(files.read(UNATTENDED) or "")[0]),
     ("LAST_UPDATE", lambda _d: unattended(files.read(UNATTENDED) or "")[1]),
     ("REBOOT_REQUIRED", lambda _d: "yes" if REBOOT_REQUIRED.is_file() else "no"),

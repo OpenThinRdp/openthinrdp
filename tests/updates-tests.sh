@@ -108,7 +108,7 @@ ok "site-key.sh: a secret key or anything else is refused, the key in place stay
 $OTR/site-key.sh install < /tmp/s-pub.asc >/dev/null; rm -f /tmp/x-pub.asc /tmp/x-sec.asc /tmp/s-pub.asc
 ok "UPDATE_KEY site or any" '$OTR/save-config.sh "$T" --print >/dev/null 2>&1; printf "UPDATE_KEY=Sito\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=site" &&
   printf "UPDATE_KEY=garbage\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=any"'
-ok "UPDATE_FROM share needs a management folder (with no credentials file: the account case is in settings-tests)" 'CF=$(. $OTR/lib/secrets.sh; secret_path smb.cred); [ -f "$CF" ] && mv "$CF" "$CF.k"; ! check x "$(printf "UPDATE_FROM=share
+ok "UPDATE_FROM share needs a management folder (with no credentials file: the account case is in settings-tests)" 'CF=$OTR_ETC/smb.cred; [ -f "$CF" ] && mv "$CF" "$CF.k"; ! check x "$(printf "UPDATE_FROM=share
 MGMT_SHARE=
 ")"; r=$?; [ -f "$CF.k" ] && mv "$CF.k" "$CF"; [ $r = 0 ]'
 # UPDATE_TO: one version, also an older one (pilot groups, going back)
