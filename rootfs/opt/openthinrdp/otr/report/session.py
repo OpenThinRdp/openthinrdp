@@ -26,12 +26,12 @@ def session_server(d: Device) -> str | None:
 
 def quality(d: Device) -> str | None:
     """Latency and traffic of the session. The kiosk account writes the file: numbers only."""
-    q = d.facts["quality"].split()[:7]
-    if not d.in_session or len(q) < 7 or not all(re.fullmatch(r"0|[1-9][0-9]{0,14}", x) for x in q) or q[0] == "0":
+    q = d.facts["quality"].split()[:6]
+    if not d.in_session or len(q) < 6 or not all(re.fullmatch(r"0|[1-9][0-9]{0,14}", x) for x in q) or q[0] == "0":
         return None
-    samples, total, _, received_before, received, _, seconds = map(int, q)
+    samples, total, _, received, _, seconds = map(int, q)
     tenths = total // samples
-    return f"{tenths // 10}.{tenths % 10} ms {(received - received_before) * 8 // 1000 // max(seconds, 1)} kbit/s"
+    return f"{tenths // 10}.{tenths % 10} ms {received * 8 // 1000 // max(seconds, 1)} kbit/s"
 
 
 def transport(d: Device) -> str:

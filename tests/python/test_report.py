@@ -397,8 +397,8 @@ class Status(unittest.TestCase):
         return mock.Mock(facts=facts, in_session=True)
 
     def test_the_quality_from_numbers_only(self) -> None:
-        self.assertEqual(session.quality(self.device(quality="10 5000 0 1000 26000 0 5")), "50.0 ms 40 kbit/s")
-        for text in ("5 x[$(touch /tmp/q)] 1 1 1 1 1", "0 0 0 0 0 0 0", "1 2"):
+        self.assertEqual(session.quality(self.device(quality="10 5000 0 25000 0 5")), "50.0 ms 40 kbit/s")
+        for text in ("5 x[$(touch /tmp/q)] 1 1 1 1 1", "0 0 0 0 0 0", "1 2"):
             self.assertIsNone(session.quality(self.device(quality=text)))
 
     def test_a_name_from_outside_adds_no_line(self) -> None:

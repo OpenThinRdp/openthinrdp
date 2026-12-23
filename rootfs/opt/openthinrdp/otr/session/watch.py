@@ -89,14 +89,13 @@ async def opened(freerdp: Client, who: Who, desk: Desk, person: Person, settings
 
 
 def quality(traffic: Traffic, now: float) -> str:
-    """The line of kiosk.quality, read by the report: samples, latency sum and most (tenths of a ms), bytes at the start
-    and now, peak kbit/s, seconds, over UDP."""
+    """The line of kiosk.quality, read by the report: samples, latency sum and most (tenths of a ms), bytes received,
+    peak kbit/s, seconds, over UDP."""
     seconds = int(now - traffic.first[0]) if traffic.first else 0
     numbers = (
         traffic.samples,
         traffic.delay_total * 10,
         traffic.delay_most * 10,
-        0,
         traffic.received,
         traffic.peak,
         seconds,

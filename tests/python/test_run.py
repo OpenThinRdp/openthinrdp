@@ -294,7 +294,7 @@ class Session(Device):
         self.turns(DESKTOP + "".join(wait(5) + alive(received=n * 100000, udp=True) for n in range(7)) + ended(12))
         self.sign_in()
         self.said("session quality of frank: latency 10.0 ms (max 10.0 ms), ", "over UDP")
-        self.assertEqual((self.run_folder / "kiosk.quality").read_text().split()[:4], ["7", "700", "100", "0"])
+        self.assertEqual((self.run_folder / "kiosk.quality").read_text().split()[:4], ["7", "700", "100", "600000"])
 
 
 if __name__ == "__main__":
