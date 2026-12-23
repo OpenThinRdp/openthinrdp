@@ -7,6 +7,15 @@ from .. import conf, files, paths
 PENDING = paths.STATE / "local-pending.conf"  # changed here with the PIN, for the file of this device in the folder
 
 
+def parse(text: str) -> dict[str, str]:
+    """A file of the folder, written by the manager or by hand: spaces around the = and the lines, the last line of a
+    key wins (the settings files of the device are read by conf.parse)."""
+    lines = re.findall(
+        r"^[ \t]*([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*?)[ \t\r]*$", text.removeprefix("\ufeff"), re.MULTILINE
+    )
+    return dict(lines)
+
+
 def managed() -> bool:
     try:
         return (paths.STATE / "central-common.conf").stat().st_size > 0  # only root reads it
@@ -19,7 +28,7 @@ def keys() -> set[str] | None:
     copies = [files.read(f) or "" for f in sorted(paths.STATE.glob("central-*.conf"))]
     if not copies:
         return None
-    return set(re.findall(r"^\ufeff?\s*([A-Z][A-Z0-9_]*)\s*=", "\n".join(copies), re.MULTILINE))
+    return {key for copy in copies for key in parse(copy)}
 
 
 def names() -> set[str]:

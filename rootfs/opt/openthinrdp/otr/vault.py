@@ -10,7 +10,6 @@ boot (openthinrdp-secrets.service, before the network and SSH): those of the TPM
 device set up before into the TPM, or back out of it with TPM_SECRETS=off. host-keys: sshd told where its keys are (exit
 0: told anew); with "create", keys made first when there is none."""
 
-import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import conf, events, files, paths, shell
+from .settings import central
 
 SEALED = paths.ETC / "sealed"  # encrypted by the TPM
 MEMORY = paths.RUN / "openthinrdp/secrets"  # decrypted
@@ -56,14 +56,8 @@ def creds(*arguments: str, data: bytes = b"") -> bytes | None:
 def setting() -> str:
     """TPM_SECRETS, "on" or "off". The central settings first: the last copies of the folder count before they are
     applied, so that a folder that says off keeps every device out of the TPM from the first start."""
-    for name in ("central-host.conf", "central-common.conf"):
-        text = (files.read(paths.STATE / name) or "").removeprefix("\ufeff").replace("\r", "")
-        found = re.search(r"^[ \t]*TPM_SECRETS[ \t]*=[ \t]*([A-Za-z0-9]+)", text, re.MULTILINE)
-        if found:
-            value = found[1]
-            break
-    else:
-        value = conf.Layers().get("TPM_SECRETS")
+    copies = (central.parse(files.read(paths.STATE / f"central-{scope}.conf") or "") for scope in ("host", "common"))
+    value = next((c["TPM_SECRETS"] for c in copies if c.get("TPM_SECRETS")), "") or conf.Layers().get("TPM_SECRETS")
     return "off" if value.lower() in ("off", "no", "false", "0") else "on"
 
 

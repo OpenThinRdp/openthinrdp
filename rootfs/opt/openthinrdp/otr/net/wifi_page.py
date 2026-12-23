@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import conf, events, files, paths
-from ..settings import pin, save
+from ..settings import central, pin, save
 from ..settings.device import Device, started_by_kiosk
 from . import run, wireless
 from .wifi import KNOWN_MAX, OTHERS, add, forget_known, known, known_names, update
@@ -46,7 +46,7 @@ def _central_other(ssid: str) -> bool:
     sets = [
         v["WIFI_SSID"]
         for f in paths.STATE.glob("central-*.conf")
-        if "WIFI_SSID" in (v := conf.parse((files.read(f) or "").removeprefix("\ufeff")))
+        if "WIFI_SSID" in (v := central.parse(files.read(f) or ""))
     ]
     return bool(sets) and ssid not in sets
 

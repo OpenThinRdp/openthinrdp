@@ -108,7 +108,7 @@ def missing_language() -> None:
     """A language of the central settings with no file here: the device speaks English, said once."""
     given: dict[str, str] = {}
     for scope in folder.SCOPES:
-        given |= folder.parse(files.read(paths.STATE / f"central-{scope}.conf") or "")
+        given |= central.parse(files.read(paths.STATE / f"central-{scope}.conf") or "")
     language = given.get("LANGUAGE", "").lower()
     missing = re.fullmatch(r"[a-z]{2}", language) and not texts.file_of(language)
     once(

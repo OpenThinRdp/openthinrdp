@@ -5,7 +5,6 @@ one set of settings, checked as those typed at the device; an invalid one is ref
 stay."""
 
 import hashlib
-import re
 import sys
 import time
 from pathlib import Path
@@ -25,14 +24,6 @@ KEPT = paths.STATE / "central-release-failed"
 NOT_APPLIED = paths.STATE / "central-not-applied"  # the programs and secrets that failed, tried again
 
 
-def parse(text: str) -> dict[str, str]:
-    """A file written by the manager or by hand: spaces around the = and the lines, the last line of a key wins."""
-    lines = re.findall(
-        r"^[ \t]*([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*?)[ \t\r]*$", text.removeprefix("\ufeff"), re.MULTILINE
-    )
-    return dict(lines)
-
-
 class Folder:
     """The settings the folder gives this device."""
 
@@ -43,7 +34,9 @@ class Folder:
         self.given: dict[str, str] = {}
         for scope, text in self.copies.items():
             # what identifies one device is never taken from the site's or a group's file
-            self.given |= {k: v for k, v in parse(text).items() if k in known and (scope == "host" or k not in own)}
+            self.given |= {
+                k: v for k, v in central.parse(text).items() if k in known and (scope == "host" or k not in own)
+            }
 
     @property
     def signature(self) -> str:
@@ -52,7 +45,7 @@ class Folder:
     def add_pending(self) -> None:
         """What was changed at the device with its PIN counts more, until the manager has put it in the file of the
         device."""
-        waiting = parse(files.read(central.PENDING) or "")
+        waiting = central.parse(files.read(central.PENDING) or "")
         for key in [k for k, v in waiting.items() if self.given.get(k) == v]:
             events.event(f"settings changed with the PIN: {key} is now in the file of this device")
             del waiting[key]

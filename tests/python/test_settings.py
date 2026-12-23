@@ -236,7 +236,7 @@ class Texts(unittest.TestCase):
 
 class FolderFiles(unittest.TestCase):
     def test_the_last_line_wins_and_the_spaces_go(self) -> None:
-        self.assertEqual(folder.parse("\ufeffTITLE = a\r\n# x\n  TITLE=b c \r\nSSH=\n"), {"TITLE": "b c", "SSH": ""})
+        self.assertEqual(central.parse("\ufeffTITLE = a\r\n# x\n  TITLE=b c \r\nSSH=\n"), {"TITLE": "b c", "SSH": ""})
 
     def test_what_is_of_one_device_comes_only_from_its_file(self) -> None:
         copies = {
