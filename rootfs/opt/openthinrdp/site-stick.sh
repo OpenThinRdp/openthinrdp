@@ -30,7 +30,8 @@ site_part() {
   for p in $(lsblk -lnpo NAME "$1" 2>/dev/null | tail -n +2); do
     n=${p##*[!0-9]}
     [ -n "$n" ] && [ "$n" -le 4 ] && [ "$(part_type "$1" "$n")" = da ] && is_site "$p" && {
-      echo "$p"; return 0
+      echo "$p"
+      return 0
     }
   done
   return 1

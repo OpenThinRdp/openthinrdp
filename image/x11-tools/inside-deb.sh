@@ -20,7 +20,8 @@ for u in "${MIRROR:-https://deb.debian.org/debian}" https://snapshot.debian.org/
   rm -f $SRC
 done
 [ -f $SRC ] || {
-  echo "$SRC not found with its SHA-256"; exit 1
+  echo "$SRC not found with its SHA-256"
+  exit 1
 }
 tar -xf $SRC && cd x11-xserver-utils*/
 # Debian's own changes to the programs, as its package has them

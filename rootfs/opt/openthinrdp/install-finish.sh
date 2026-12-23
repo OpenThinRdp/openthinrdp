@@ -26,7 +26,8 @@ t0=$SECONDS
 purge() {
   local r
   r=$(apt_purge_only '' "$@") || {
-    ev "installation: $* not removed, $r"; return 1
+    ev "installation: $* not removed, $r"
+    return 1
   }
 }
 

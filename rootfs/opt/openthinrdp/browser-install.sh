@@ -20,11 +20,13 @@ pkg() { bro "$1" pkg; }
 list() { bro "$1" list; }
 
 [ "$1" = status ] && {
-  cat "$ST" 2>/dev/null || echo "none: no browser (no web page in the settings)"; exit 0
+  cat "$ST" 2>/dev/null || echo "none: no browser (no web page in the settings)"
+  exit 0
 }
 exec 9>/run/openthinrdp-browser.lock
 flock -w "${OTR_LOCK_WAIT:-300}" 9 || {
-  ev "browser: another install did not finish in time, gave up"; exit 1
+  ev "browser: another install did not finish in time, gave up"
+  exit 1
 }
 # no web page in the settings (web button, kiosk page): no browser at all on the device
 b=$(browser_wanted)
@@ -49,18 +51,21 @@ done
 if [ "$b" = none ]; then
   rm -f "$U"
   purge_chromium "no web page in the settings"
-  echo "none: no browser (no web page in the settings)" >"$ST"; exit 0
+  echo "none: no browser (no web page in the settings)" >"$ST"
+  exit 0
 fi
 if [ "$b" = chromium ]; then
   rm -f "$U"
   "$OTR/need.sh" chromium && echo "chromium: installed" >"$ST" || {
-    echo "chromium: failed" >"$ST"; exit 1
+    echo "chromium: failed" >"$ST"
+    exit 1
   }
   exit 0
 fi
 [[ " $(bro "$b" arches) " == *" $a "* ]] || {
   echo "$b: not available on $a" >"$ST"
-  ev "browser: $b not available on $a"; exit 1
+  ev "browser: $b not available on $a"
+  exit 1
 }
 dpkg -s "$(pkg "$b")" >/dev/null 2>&1 && [ -s "$ST" ] && grep -q "^$b: installed" "$ST" && exit 0
 echo "$b: installing" >"$ST"
@@ -73,18 +78,21 @@ if [ -n "$src" ]; then
   timeout 120 python3 -c "$fetch" "$key" "$K/otr-$b.$ext.new" 2>/dev/null || {
     rm -f "$K/otr-$b.$ext.new"
     echo "$b: failed" >"$ST"
-    ev "browser: the key of $b could not be fetched"; exit 1
+    ev "browser: the key of $b could not be fetched"
+    exit 1
   }
   # the key only when it holds the maker's pinned main keys and nothing else (lib/browsers.sh): apt trusts every key of
   # the file
   bro_key_ok "$b" "$K/otr-$b.$ext.new" || {
     rm -f "$K/otr-$b.$ext.new"
     echo "$b: failed" >"$ST"
-    ev "browser: the key of $b is not the one expected (fingerprint)"; exit 1
+    ev "browser: the key of $b is not the one expected (fingerprint)"
+    exit 1
   }
   mv -f "$K/otr-$b.$ext.new" "$K/otr-$b.$ext" || {
     echo "$b: failed" >"$ST"
-    ev "browser: the key of $b could not be put in place"; exit 1
+    ev "browser: the key of $b could not be put in place"
+    exit 1
   }
   echo "deb [arch=$a signed-by=$K/otr-$b.$ext] $src" >"$L/$(list "$b").list"
   # Chrome and Edge rewrite their list from a daily job unless told not to (the files are theirs: no other browser reads
@@ -108,5 +116,6 @@ if [ -z "$why" ] && apt_install "$(pkg "$b")" >/dev/null 2>&1; then
   "$OTR/browser-policy.sh" nostart
 else
   echo "$b: failed" >"$ST"
-  ev "browser: installing $b failed (${why:-no Internet?}), tried again at the next start"; exit 1
+  ev "browser: installing $b failed (${why:-no Internet?}), tried again at the next start"
+  exit 1
 fi

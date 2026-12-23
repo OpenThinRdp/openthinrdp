@@ -83,6 +83,19 @@ valid_secret() { [[ $1 =~ ^[0-9a-z]{4,64}(\+[0-9]{4,12})?$ ]]; }
 # the authorization of the credentials: never the secret itself (Windows gets it as the PIN of the smart card), 32
 # characters of its SHA-256, the most a TPM takes
 auth_of() { printf 'openthinrdp-signin\n%s' "$1" | sha256sum | cut -c1-32 | tr -d '\n'; }
+# die CODE TEXT...: the reason said, and the end
+die() {
+  local code=$1
+  shift
+  echo "$*" >&2
+  exit "$code"
+}
+# what the TPM answered, for the events
+tpm_said() { head -c 200 "$W/err" | tr '\n' ' '; }
+tpm_failed() {
+  cat "$W/err" >&2
+  exit 6
+}
 # --- the commands -----------------------------------------------------------------------------------------------------
 cmd_status() {
   local now wait
@@ -108,39 +121,24 @@ cmd_status() {
 
 # enroll_check ID KIND USER: the arguments and the TPM, else the reason and the end
 enroll_check() {
-  valid_id "$1" && valid_user "$3" && { [ "$2" = cert ] || [ "$2" = password ]; } || {
-    echo "usage: enroll ID cert|password USER" >&2; exit 2
-  }
-  tpm_ok || {
-    echo "no TPM 2.0 on this device: no sign-in with a PIN or a badge" >&2; exit 7
-  }
-  foreign_tpm && {
-    why="the endorsement hierarchy of the TPM has a password set by another system"
-    echo "$why: clear the TPM in the firmware setup" >&2
-    exit 7
-  }
+  valid_id "$1" && valid_user "$3" && { [ "$2" = cert ] || [ "$2" = password ]; } ||
+    die 2 "usage: enroll ID cert|password USER"
+  tpm_ok || die 7 "no TPM 2.0 on this device: no sign-in with a PIN or a badge"
+  foreign_tpm && die 7 "the endorsement hierarchy of the TPM has a password set by another system:" \
+    "clear the TPM in the firmware setup"
 }
 
 # enroll_tag SECRET: TAG, its fingerprint, the fingerprint key made when there is none
 enroll_tag() {
   local r
-  primary || {
-    cat "$W/err" >&2; exit 6
-  }
+  primary || tpm_failed
   install -d -m 755 "$SD"
-  [ -s "$SD/fp.priv" ] || fp_make || {
-    cat "$W/err" >&2; exit 6
-  }
+  [ -s "$SD/fp.priv" ] || fp_make || tpm_failed
   TAG=$(fingerprint "$1")
   r=$?
-  [ $r = 2 ] && {
-    why="the fingerprint key of this device answers no more on this start (PCR 7 changed: Secure Boot or its keys)"
-    echo "$why: forget all, then enrol everybody again" >&2
-    exit 6
-  }
-  [ $r = 0 ] || {
-    cat "$W/err" >&2; exit 6
-  }
+  [ $r = 2 ] && die 6 "the fingerprint key of this device answers no more on this start (PCR 7 changed:" \
+    "Secure Boot or its keys): forget all, then enrol everybody again"
+  [ $r = 0 ] || tpm_failed
 }
 
 # enroll_alone ID: another person of this device with the same secret (TAG), enrolled or waiting for the certificate,
@@ -151,9 +149,7 @@ enroll_alone() {
   for d in "$SD"/p/*/; do
     b=$(basename "$d")
     [ "${b%.new}" != "$1" ] && [ -s "$d/tag" ] && [ "$(cat "$d/tag")" = "$TAG" ] &&
-      {
-        echo "another person of this device has the same secret" >&2; exit 8
-      }
+      die 8 "another person of this device has the same secret"
   done
 }
 
@@ -171,9 +167,7 @@ enroll_password() {
     umask 077
     pw=$(line)
     [ -n "$pw" ] && printf '%s' "$pw" >"$W/pw"
-  ) || {
-    echo "no password" >&2; exit 2
-  }
+  ) || die 2 "no password"
   tpm2_create -Q -C "$W/prim.ctx" -i "$W/pw" -p "file:$W/auth" \
     -u "$SD/p/$id.new/pw.pub" -r "$SD/p/$id.new/pw.priv" 2>"$W/err" || enroll_failed "$id"
   chmod 600 "$SD/p/$id.new"/pw.*
@@ -204,12 +198,9 @@ cmd_enroll() {
   enroll_check "$id" "$kind" "$user"
   work
   s=$(line)
-  valid_secret "$s" || {
-    pin="a PIN of 4 to 12 digits"
-    badge="a badge of 4 to 64 digits and lower case letters"
-    echo "the secret is $pin, $badge, or a badge, a + and a PIN" >&2
-    exit 2
-  }
+  valid_secret "$s" ||
+    die 2 "the secret is a PIN of 4 to 12 digits, a badge of 4 to 64 digits and lower case letters," \
+      "or a badge, a + and a PIN"
   (
     umask 077
     auth_of "$s" >"$W/auth"
@@ -223,15 +214,12 @@ cmd_enroll() {
 cmd_install() {
   local id=$1 a ends
   valid_id "$id" || exit 2
-  [ -s "$SD/p/$id.new/req.pub" ] || {
-    echo "no request pending for $id" >&2; exit 5
-  }
+  [ -s "$SD/p/$id.new/req.pub" ] || die 5 "no request pending for $id"
   work
   head -c 65536 >"$W/cert.pem"
   a=$(pub_of x509 "$W/cert.pem")
-  [ -n "$a" ] && [ "$a" = "$(cat "$SD/p/$id.new/req.pub")" ] || {
-    echo "the certificate is not the one of the request" >&2; exit 2
-  }
+  [ -n "$a" ] && [ "$a" = "$(cat "$SD/p/$id.new/req.pub")" ] ||
+    die 2 "the certificate is not the one of the request"
   # readable by the kiosk (FreeRDP reads both): the key as the TPM wraps it is of use only in this TPM, with the
   # secret
   install -m 644 "$W/cert.pem" "$SD/p/$id.new/cert.pem"
@@ -267,24 +255,16 @@ lockout_password() {
 cmd_lockout() {
   tpm_ok || exit 7
   work
-  lockout_password || {
-    echo "a password of 16 characters at least" >&2; exit 2
-  }
+  lockout_password || die 2 "a password of 16 characters at least"
   if lockout_set; then
-    [ -f "$SD/lockout" ] && {
-      echo "the lockout of the TPM already has the password of the manager" >&2; exit 0
-    }
-    why="the lockout of the TPM has a password set by another system"
-    echo "$why: clear the TPM in the firmware setup" >&2
-    exit 7
+    [ -f "$SD/lockout" ] && die 0 "the lockout of the TPM already has the password of the manager"
+    die 7 "the lockout of the TPM has a password set by another system: clear the TPM in the firmware setup"
   fi
   # the limits of the TPM above the ones of this script: 32 wrong in a row, one more every 2 hours, the lockout itself
   # again after a day. Then the password: the TPM's counter can no longer be cleared without it
   tpm2_dictionarylockout -Q -s -n 32 -t 7200 -l 86400 2>"$W/err" &&
     tpm2_changeauth -Q -c l "file:$W/la" 2>>"$W/err" ||
-    {
-      cat "$W/err" >&2; exit 6
-    }
+    tpm_failed
   install -d -m 755 "$SD"
   : >"$SD/lockout"
   ev "sign-in with a PIN or a badge: the lockout of the TPM has the password of the manager"
@@ -295,9 +275,7 @@ cmd_unlock() {
   ev "sign-in with a PIN or a badge: unblocked by the manager"
   work
   lockout_password && tpm_ok && [ -f "$SD/lockout" ] && lockout_set || exit 0
-  tpm2_dictionarylockout -Q -c -p "file:$W/la" 2>"$W/err" || {
-    cat "$W/err" >&2; exit 6
-  }
+  tpm2_dictionarylockout -Q -c -p "file:$W/la" 2>"$W/err" || tpm_failed
   ev "sign-in with a PIN or a badge: the counter of the TPM back to zero"
 }
 
@@ -308,7 +286,8 @@ find_may() {
   now=$(date +%s)
   [ "$FN" -ge $BLOCK_AT ] && exit 5
   [ "$FU" -gt "$now" ] && {
-    echo $((FU - now)); exit 4
+    echo $((FU - now))
+    exit 4
   }
 }
 
@@ -316,7 +295,8 @@ find_may() {
 find_tag() {
   local r
   primary || {
-    ev "sign-in with a PIN or a badge: the TPM did not answer ($(head -c 200 "$W/err" | tr '\n' ' '))"; exit 6
+    ev "sign-in with a PIN or a badge: the TPM did not answer ($(tpm_said))"
+    exit 6
   }
   TAG=""
   [ -n "$1" ] || return 0
@@ -325,7 +305,7 @@ find_tag() {
     if [ $r = 2 ]; then
       gone="the fingerprint key answers no more on this start (PCR 7 changed: Secure Boot or its keys)"
       ev "sign-in with a PIN or a badge: $gone; the manager enrols everybody again"
-    else ev "sign-in with a PIN or a badge: the TPM made no fingerprint ($(head -c 200 "$W/err" | tr '\n' ' '))"; fi
+    else ev "sign-in with a PIN or a badge: the TPM made no fingerprint ($(tpm_said))"; fi
     exit 6
   }
 }
@@ -351,8 +331,8 @@ find_open() {
     tpm2_load -Q -C "$W/prim.ctx" -u "$SD/p/$pid/pw.pub" -r "$SD/p/$pid/pw.priv" -c "$W/pw.ctx" 2>"$W/err" &&
       tpm2_unseal -Q -c "$W/pw.ctx" -p "file:$W/auth" -o "$W/pw" 2>>"$W/err" ||
       {
-        ev "sign-in with a PIN or a badge: the TPM did not open the password of $pid ($(head -c 200 "$W/err" |
-          tr '\n' ' '))"; exit 6
+        ev "sign-in with a PIN or a badge: the TPM did not open the password of $pid ($(tpm_said))"
+        exit 6
       }
   fi
   fails_forget "$user"

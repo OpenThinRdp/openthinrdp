@@ -34,7 +34,8 @@ FLAGS="-DWITH_RDPEUDP=ON -DWITH_RDPEUDP_SERVER=OFF -DWITH_FFMPEG_HWACCEL=ON"
 FLAGS+=" -DWITH_RDPECAM_GSTREAMER=OFF -DWITH_RDPECAM_MOVIE=OFF"
 sed -i "0,/dh_auto_configure --/s//dh_auto_configure -- $FLAGS/" debian/rules
 grep -q WITH_RDPEUDP=ON debian/rules || {
-  echo "debian/rules: could not turn UDP on"; exit 1
+  echo "debian/rules: could not turn UDP on"
+  exit 1
 }
 V="$FREERDP_VERSION_BASE.$DATE.$SHORT+otr$FREERDP_OTR_REVISION"
 dch -b -v "$V" -D trixie-backports "OpenThinRDP: FreeRDP $FREERDP_COMMIT with the UDP transport (RDPEUDP)" </dev/null
@@ -65,7 +66,8 @@ cd /b
 mkdir -p /out/debug
 for p in freerdp-x11 freerdp3-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3; do
   cp ${p}_*.deb /out/ || {
-    echo "ERROR: the package $p was not built"; exit 1
+    echo "ERROR: the package $p was not built"
+    exit 1
   }
   # debug symbols: .ddeb or .deb depending on dpkg; said, not hidden, when a package has none
   [ "$p" = freerdp3-x11 ] || cp ${p}-dbgsym_*.*deb /out/debug/ 2>/dev/null ||

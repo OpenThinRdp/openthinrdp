@@ -11,7 +11,8 @@ ROOT=$(cd "$HERE/../.." && pwd)
 arch_container
 OUT=$ROOT/out/x11-tools/$(sed -n 's/^VER=//p' "$HERE/inside-deb.sh")$SUF
 [ -f "$OUT/SHA256SUMS" ] && {
-  echo "Already built: $OUT"; exit 0
+  echo "Already built: $OUT"
+  exit 0
 }
 engine_find
 rm -rf "$OUT"

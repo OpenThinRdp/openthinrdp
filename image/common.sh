@@ -4,7 +4,8 @@
 # engine_find: ENGINE, docker or podman; stops the build without one
 engine_find() {
   ENGINE=$(command -v docker || command -v podman) || {
-    echo "Docker or Podman needed"; return 1
+    echo "Docker or Podman needed"
+    return 1
   }
 }
 
@@ -17,7 +18,8 @@ build_start() {
     SITE=$HERE/site.example
   }
   [ -f "$SITE/build.conf" ] || {
-    echo "$SITE/build.conf missing"; return 1
+    echo "$SITE/build.conf missing"
+    return 1
   }
   engine_find || return 1
   mkdir -p "$ROOT/out"
@@ -41,7 +43,8 @@ arch_container() {
       PLAT=(--platform linux/arm64)
       ;;
     *)
-      echo "ARCH must be amd64 or arm64"; return 2
+      echo "ARCH must be amd64 or arm64"
+      return 2
       ;;
   esac
 }
@@ -135,7 +138,8 @@ freerdp_copy() {
   local p
   for p in $FREERDP_REQUIRED; do
     ls "$1"/${p}_*.deb >/dev/null 2>&1 || {
-      echo "ERROR: $p is missing from $1" >&2; return 1
+      echo "ERROR: $p is missing from $1" >&2
+      return 1
     }
     cp "$1"/${p}_*.deb "$2/" || return 1
   done

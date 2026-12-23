@@ -181,7 +181,8 @@ ca_trust() {
   mkdir -p "$n" || return 1
   if compgen -G "$OTR_ETC/ca/*.crt" >/dev/null && ! cp "$OTR_ETC"/ca/*.crt "$n"/ 2>/dev/null; then
     rm -rf "$n"
-    ev "certificate authorities of the site: not copied, the system trust store is as it was"; return 1
+    ev "certificate authorities of the site: not copied, the system trust store is as it was"
+    return 1
   fi
   rm -rf "$d.old"
   if { [ ! -e "$d" ] || mv "$d" "$d.old"; } && mv "$n" "$d"; then
@@ -189,7 +190,8 @@ ca_trust() {
   else
     [ -e "$d.old" ] && [ ! -e "$d" ] && mv "$d.old" "$d"
     rm -rf "$n"
-    ev "certificate authorities of the site: not put in place, the system trust store is as it was"; return 1
+    ev "certificate authorities of the site: not put in place, the system trust store is as it was"
+    return 1
   fi
   update-ca-certificates --fresh >/dev/null 2>&1 &&
     ev "certificate authorities of the site: $(find "$d" -name '*.crt' 2>/dev/null |

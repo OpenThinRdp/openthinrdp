@@ -9,15 +9,18 @@ OTR=/opt/openthinrdp
 case "$FREERDP_FROM" in
   openthinrdp)
     dpkg -s freerdp3-x11 >/dev/null 2>&1 || {
-      echo "FREERDP_FROM=openthinrdp but freerdp3-x11 is not installed"; exit 1
+      echo "FREERDP_FROM=openthinrdp but freerdp3-x11 is not installed"
+      exit 1
     }
     xfreerdp3 --buildconfig 2>/dev/null | grep -q 'WITH_RDPEUDP=ON' || {
-      echo "the FreeRDP installed has no UDP transport"; exit 1
+      echo "the FreeRDP installed has no UDP transport"
+      exit 1
     }
     ;;
   backports) apt-get install -y --no-install-recommends -t trixie-backports freerdp3-x11 ;;
   site) dpkg -s freerdp3-x11 >/dev/null 2>&1 || {
-    echo "FREERDP_FROM=site but no freerdp3-x11 in debs/"; exit 1
+    echo "FREERDP_FROM=site but no freerdp3-x11 in debs/"
+    exit 1
   } ;;
   *) apt-get install -y --no-install-recommends freerdp3-x11 ;;
 esac
@@ -39,7 +42,8 @@ bash $OTR/wl-build.sh "$K" # (before the scripts are made executable, below)
 # its table takes the network cards of class "other" (bc02sc80) of any vendor; wifi-broadcom.sh loads it only for a
 # Broadcom one
 modinfo -k "$K" -F alias wl | grep -q '^pci:.*bc02sc80' || {
-  echo "the Broadcom wl module has no PCI aliases"; exit 1
+  echo "the Broadcom wl module has no PCI aliases"
+  exit 1
 }
 
 # accounts: "kiosk" runs the X session without a password; "otradmin" administers (SSH with a key, sudo)
@@ -91,7 +95,8 @@ update-initramfs -u
 # the copy of a live stick into memory (image/live-toram.sh) is in the initramfs, else every start reads the stick
 [ ! -d /usr/lib/live/boot ] || for i in /boot/initrd.img-*; do lsinitramfs "$i" |
   grep -q "usr/lib/live/boot/9991-openthinrdp-toram.sh$" || {
-    echo "the toram script is not in $i" >&2; exit 1
+    echo "the toram script is not in $i" >&2
+    exit 1
   }; done
 
 # the build settings (with the admin password hash) are not needed on the device

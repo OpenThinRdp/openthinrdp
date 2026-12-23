@@ -20,10 +20,12 @@ wifi_unbound() {
 main_nic() {
   local i
   for i in $(wired_nics); do [ "$(cat "/sys/class/net/$i/carrier" 2>/dev/null)" = 1 ] && {
-    echo "$i"; return
+    echo "$i"
+    return
   }; done
   for i in $(wifi_nics); do ip -4 -o addr show dev "$i" 2>/dev/null | grep -q inet && {
-    echo "$i"; return
+    echo "$i"
+    return
   }; done
   {
     wired_nics
@@ -37,7 +39,8 @@ main_nic() {
 ipv4() {
   local a
   while read -r _ _ _ a _; do
-    echo "${a%/*}"; return 0
+    echo "${a%/*}"
+    return 0
   done < <(ip -4 -o addr show scope global 2>/dev/null)
 }
 # the computers with Remote Desktop on this network, "name|address|...", for the computer field of the settings

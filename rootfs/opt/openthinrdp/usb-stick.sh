@@ -62,7 +62,8 @@ list() {
 
 # a disk of the list, or the reason it is not
 allowed() { list | cut -f1 | grep -qxF -- "$1" || {
-  echo "ERROR=$1 is not a USB disk this device may write"; exit 3
+  echo "ERROR=$1 is not a USB disk this device may write"
+  exit 3
 }; }
 # unmount DISK: what of it is mounted unmounted; 1 when something of it is still mounted
 unmount() {
@@ -80,16 +81,19 @@ case "$1" in
     DEV=$2
     N=$3
     [[ $N =~ ^[0-9]+$ ]] && ((N > 0 && N % 512 == 0)) || {
-      echo "ERROR=a size in sectors"; exit 2
+      echo "ERROR=a size in sectors"
+      exit 2
     }
     allowed "$DEV"
     SZ=$(list | awk -F'\t' -v d="$DEV" '$1 == d {print $2}')
     ((N + 512 <= SZ)) || {
-      echo "ERROR=the stick is too small"; exit 4
+      echo "ERROR=the stick is too small"
+      exit 4
     }
     ev "OpenThinRDP stick: $DEV ($SZ bytes) written by the manager"
     unmount "$DEV" || {
-      echo "ERROR=$DEV is in use and cannot be unmounted"; exit 6
+      echo "ERROR=$DEV is in use and cannot be unmounted"
+      exit 6
     }
     dd if=/dev/zero of="$DEV" bs=1M count=1 conv=fsync status=none 2>/dev/null
     blockdev --rereadpt "$DEV" 2>/dev/null
@@ -99,15 +103,18 @@ case "$1" in
     head -c "$N" |
       LC_ALL=C dd of="$DEV" bs=4M iflag=fullblock seek=512 oflag=seek_bytes,direct conv=notrunc 2>"$DS" || {
         rm -f "$DS"
-        echo "ERROR=writing $DEV failed"; exit 5
+        echo "ERROR=writing $DEV failed"
+        exit 5
       }
     GOT=$(awk '/ bytes/ {print $1; exit}' "$DS")
     rm -f "$DS"
     [ "$GOT" = "$N" ] || {
-      echo "ERROR=only ${GOT:-0} of $N bytes arrived for $DEV"; exit 5
+      echo "ERROR=only ${GOT:-0} of $N bytes arrived for $DEV"
+      exit 5
     }
     head -c 512 | dd of="$DEV" bs=512 count=1 conv=notrunc,fsync status=none || {
-      echo "ERROR=writing the table of $DEV failed"; exit 5
+      echo "ERROR=writing the table of $DEV failed"
+      exit 5
     }
     # what a mount of the whole disk may have caught while it was written goes, then its partitions appear
     udevadm settle 2>/dev/null
@@ -119,13 +126,15 @@ case "$1" in
     DEV=$2
     N=$3
     [[ $N =~ ^[0-9]+$ ]] && ((N > 0 && N % 512 == 0)) || {
-      echo "ERROR=a size in sectors"; exit 2
+      echo "ERROR=a size in sectors"
+      exit 2
     }
     allowed "$DEV"
     blockdev --flushbufs "$DEV" 2>/dev/null
     dd if="$DEV" bs=1M iflag=direct,count_bytes count="$N" status=none 2>/dev/null | sha256sum | cut -d' ' -f1
     ;;
   *)
-    echo "usage: $0 list | write DEV BYTES | sum DEV BYTES"; exit 2
+    echo "usage: $0 list | write DEV BYTES | sum DEV BYTES"
+    exit 2
     ;;
 esac

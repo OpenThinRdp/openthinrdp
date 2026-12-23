@@ -30,13 +30,16 @@ own_port() {
 case "$1" in
   start)
     [ "$(cfg REMOTE_SCREEN)" = off ] && {
-      echo "ERROR=the remote screen is off on this device (REMOTE_SCREEN=off)"; exit 3
+      echo "ERROR=the remote screen is off on this device (REMOTE_SCREEN=off)"
+      exit 3
     }
     command -v x11vnc >/dev/null || {
-      echo "ERROR=x11vnc is not installed (the next update installs it)"; exit 4
+      echo "ERROR=x11vnc is not installed (the next update installs it)"
+      exit 4
     }
     pgrep -x Xorg >/dev/null || {
-      echo "ERROR=no screen running"; exit 5
+      echo "ERROR=no screen running"
+      exit 5
     }
     # the user of the device first: no answer, a refusal or a question that could not be shown = no
     if [ "$(cfg REMOTE_CONSENT)" = ask ]; then
@@ -46,7 +49,8 @@ case "$1" in
       a=$?
       [ $a = 0 ] || {
         ev "remote screen: not allowed by the user of the device ($([ $a = 70 ] && echo 'no answer' || echo 'refused'))"
-        echo "ERROR=REFUSED"; exit 8
+        echo "ERROR=REFUSED"
+        exit 8
       }
       ev "remote screen: allowed by the user of the device"
     fi
@@ -69,7 +73,8 @@ case "$1" in
       set -C
       printf '%s\n' "$TK" >"$RD/token"
     ) && chown -h "$OTR_KIOSK_USER" "$RD/token" || {
-      echo "ERROR=password"; exit 6
+      echo "ERROR=password"
+      exit 6
     }
     # systemd cleans up after the unit whatever ends it (stop, the 2 hours, a crash): notice off, password gone, event
     systemd-run --unit=$U --collect -p RuntimeMaxSec=7200 -p ExecStopPost="$SELF cleanup" "$SELF" run >/dev/null 2>&1
@@ -127,6 +132,7 @@ case "$1" in
     stop_all
     ;;
   *)
-    echo "usage: $0 start | stop | status"; exit 2
+    echo "usage: $0 start | stop | status"
+    exit 2
     ;;
 esac

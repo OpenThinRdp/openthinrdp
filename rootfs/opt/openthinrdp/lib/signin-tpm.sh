@@ -5,9 +5,12 @@ hex() { od -An -v -tx1 | tr -d ' \n'; }
 # the hash bank of the PCRs this TPM keeps: sha256 when it has it
 bank() {
   local b
-  for b in sha256 sha1; do tpm2_pcrread "$b:7" 2>/dev/null | grep -q '7 *: *0x' && {
-    echo "$b"; return
-  }; done; return 1
+  for b in sha256 sha1; do
+    tpm2_pcrread "$b:7" 2>/dev/null | grep -q '7 *: *0x' || continue
+    echo "$b"
+    return
+  done
+  return 1
 }
 # the primary key of the endorsement hierarchy (no password, the same at every start), for the fingerprint key and the
 # sealed passwords. The keys of the TPM provider of OpenSSL make their own.
@@ -47,16 +50,19 @@ fingerprint() {
   else r=1; fi
   tpm2_flushcontext "$W/s.ctx" 2>/dev/null
   [ $r = 1 ] && grep -qi '0x99d' "$W/err" && r=2
-  [ $r = 0 ] && hex <"$W/tag"; return $r
+  [ $r = 0 ] && hex <"$W/tag"
+  return $r
 }
 # the fingerprint key as status says it: none, ok, broken (refused on this start), unknown (the TPM did not answer)
 fp_state() {
   local r=0
   [ -s "$SD/fp.priv" ] || {
-    echo none; return
+    echo none
+    return
   }
   tpm_ok && work && primary || {
-    echo unknown; return
+    echo unknown
+    return
   }
   fingerprint probe >/dev/null || r=$?
   case $r in 0) echo ok ;; 2) echo broken ;; *) echo unknown ;; esac

@@ -54,7 +54,8 @@ cd /out && sha256sum $OUTN.img.xz >$OUTN.img.xz.sha256
 # the package list of the image, for the release notes and to compare with the ISO
 chroot $R dpkg-query -W -f '${Package} ${Version}\n' >/out/$OUTN.packages
 [ -s /out/$OUTN.packages ] || {
-  echo "ERROR: the package list of the image is empty"; exit 1
+  echo "ERROR: the package list of the image is empty"
+  exit 1
 }
 ls -l /out/$OUTN.*
 echo "=== done $(date): $((USED)) MB of system, image $((4 + FW_MB + ROOT_MB)) MB before compression"

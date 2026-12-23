@@ -15,7 +15,8 @@ ROOT=$(cd "$HERE/../.." && pwd)
 arch_container
 OUT=$ROOT/out/freerdp/$FREERDP_COMMIT$SUF
 [ -f "$OUT/SHA256SUMS" ] && {
-  echo "Already built: $OUT"; exit 0
+  echo "Already built: $OUT"
+  exit 0
 }
 engine_find
 if [ "$ARCH" != amd64 ] && [ "$(uname -m)" != aarch64 ]; then
@@ -57,7 +58,8 @@ fi
   echo "$(uname -m): $(xfreerdp3 --version | head -1)"
   xfreerdp3 --buildconfig | grep -o "WITH_RDPEUDP=ON" || { echo "no UDP transport in this build"; exit 1; }' ||
   {
-    echo "the $ARCH packages in $OUT failed their check (kept: run again to check them again)"; exit 1
+    echo "the $ARCH packages in $OUT failed their check (kept: run again to check them again)"
+    exit 1
   }
 mv "$OUT/SHA256SUMS.unchecked" "$OUT/SHA256SUMS"
 # one archive to attach to a release (package names have "~" and "+", which release asset names do not keep)

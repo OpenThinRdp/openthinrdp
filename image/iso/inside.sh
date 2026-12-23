@@ -32,7 +32,8 @@ otr_rootfs amd64 $R \
 BAD=$(find $R -xdev -uid +999 ! -uid 65534 ! -path "$R/home/*" ! -path "$R/var/log/openthinrdp/*" | head -5)
 [ -z "$BAD" ] || {
   echo "ERROR: files of the image owned by a user account:"
-  echo "$BAD"; exit 1
+  echo "$BAD"
+  exit 1
 }
 cp $R/boot/vmlinuz-* $I/live/vmlinuz
 cp $R/boot/initrd.img-* $I/live/initrd.img
@@ -52,7 +53,8 @@ dpkg-query --admindir=$R/var/lib/dpkg -W -f '${db:Status-Status} ${Package}\n' '
   LC_ALL=C sort -u |
   while IFS= read -r f; do if [ -L "$R/$f" ] || [ -f "$R/$f" ]; then printf '%s\n' "$f"; fi; done >$FWL
 [ -s $FWL ] || {
-  echo "ERROR: no firmware files found in the image"; exit 1
+  echo "ERROR: no firmware files found in the image"
+  exit 1
 }
 mkdir $W/firmware
 tar -C $R -cf - --verbatim-files-from -T $FWL | tar -C $W/firmware -xf -
