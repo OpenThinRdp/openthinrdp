@@ -8,7 +8,7 @@
 # one apply at a time (boot, settings dialog and central configuration all start it)
 exec 9>/run/openthinrdp-apply.lock
 flock -w "${OTR_LOCK_WAIT:-300}" 9 || { ev "apply: the lock of another apply was not released in time, gave up"; exit 1; }
-otr_pin_migrate   # a PIN hash that came in a settings file (the site stick, a package) goes to its file of root
+"$OTR/run" settings.pin migrate 9>&-   # a PIN hash that came in a settings file (the site stick, a package) goes to its file of root
 
 WHEN=$1   # boot | now: what the sections below do besides writing their file
 

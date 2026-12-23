@@ -203,7 +203,7 @@ if [ -f project-branding/splash-card.png ]; then
   if cmp -s project-branding/splash.png $OTR/branding/splash.png; then must install -m644 project-branding/splash-card.png $OTR/branding/splash-card.png
   else rm -f $OTR/branding/splash-card.png; fi
 fi
-otr_pin_migrate   # a PIN hash a device of before 0.5.0 still has in its settings file goes to its file of root
+"$OTR/run" settings.pin migrate   # a PIN hash a device of before 0.5.0 still has in its settings file goes to its file of root
 # the version last of the files: it says the package is installed, so it is never there before the files are (on the
 # disk, not only in memory)
 sync

@@ -30,7 +30,7 @@ macok(){ [[ $1 =~ ^([0-9A-F]{2}:){5}[0-9A-F]{2}$ ]]; }
 m=$(echo "${2:-}" | tr 'a-f' 'A-F')
 # pairing and removing come from the settings, behind their PIN: for the kiosk account the PIN typed, on stdin (5)
 case "$1" in pair|remove)
-  if otr_from_kiosk; then IFS= read -r PIN || PIN=""; otr_pin_check "$PIN"; case $? in 0) ;; 2) echo "$L_BAD_PIN_LOCKED"; exit 5 ;; *) echo "$L_BAD_PIN_NEEDED"; exit 5 ;; esac; fi ;;
+  if otr_from_kiosk; then IFS= read -r PIN || PIN=""; case $(printf '%s\n' "$PIN" | "$OTR/settings-pin.sh" check) in ok) ;; locked) echo "$L_BAD_PIN_LOCKED"; exit 5 ;; *) echo "$L_BAD_PIN_NEEDED"; exit 5 ;; esac; fi ;;
 esac
 case "$1" in
   scan)

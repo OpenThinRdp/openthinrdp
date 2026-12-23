@@ -1,7 +1,10 @@
 """Files read as text whatever their bytes are, and written whole or not at all."""
+import contextlib
 import fcntl
 import os
 import tempfile
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 ENCODING = "utf-8"
@@ -30,6 +33,23 @@ def held(path: Path) -> bool:
     except OSError:
         pass
     return False
+
+
+@contextlib.contextmanager
+def locked(path: Path, wait: float) -> Iterator[bool]:
+    """One program at a time; False when another still holds the lock of PATH after WAIT seconds."""
+    with open(path, "w", encoding="ascii") as f:
+        end = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= end:
+                    yield False
+                    return
+                time.sleep(0.2)
+        yield True
 
 
 def write(path: Path, text: str, mode: int = 0o644) -> None:

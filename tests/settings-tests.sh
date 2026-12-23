@@ -29,7 +29,7 @@ PLAIN=$(printf 1234 | sha256sum | cut -c1-64)
 ok "PIN hash of the first format (plain SHA-256) refused on a new save: a short PIN is reversed from it in seconds" '! check x "SETTINGS_PIN_SHA256=$PLAIN"'
 # one already on a device is not an error of every later save (it stays until the right PIN upgrades it, lib/common.sh)
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PLAIN" > $OTR_SITE
-ok "PIN hash of the first format already on the device: kept as it is, no error, the value of the file of root" 'check x "TITLE=a" && check x "SETTINGS_PIN_SHA256=$PLAIN" && [ "$(otr_pin_hash)" = "$PLAIN" ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_SITE'
+ok "PIN hash of the first format already on the device: kept as it is, no error, the value of the file of root" 'check x "TITLE=a" && check x "SETTINGS_PIN_SHA256=$PLAIN" && [ "$(cat $OTR_PIN_SITE)" = "$PLAIN" ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_SITE'
 : > $OTR_SITE; rm -f $OTR_PIN $OTR_PIN_SITE
 ok "malformed PIN hash refused" '! check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:short:$(printf 1234 | sha256sum | cut -c1-64)"'
 # the limits of the Wi-Fi are bytes: a name of 32, a passphrase of 8-63 (the image runs in UTF-8, where ${#x} counts characters)
@@ -118,6 +118,8 @@ ok "computer or broker: port 0, a port above 65535, an empty port and two colons
   ! check x "BROKER=pc.example.test:" && ! check x "BROKER=a:b:3390" && ! check x "BROKER_FALLBACK=rdcb2.example.test:x" && ! check x "CONNECTIONS=pc2:99999"'
 ok "without a domain the message names the remote computer, with a domain the broker" 'printf "SETUP=workgroup\nBROKER=bad_name\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -q "Remote computer not valid" &&
   printf "SETUP=domain\nBROKER=bad_name\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -q "^- Broker not valid"'
+# connect.krb_host, the one the device runs
+krb_host(){ python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1"; }
 ok "host_port: the port of name:port, 3389 without one" '[ "$(host_port pc.example.test:3390)" = "pc.example.test 3390" ] && [ "$(host_port 192.0.2.10)" = "192.0.2.10 3389" ]'
 ok "host_port: an IPv6 address bare (no port), in brackets, in brackets with a port; the default port given, or none" '[ "$(host_port fd00::1)" = "fd00::1 3389" ] &&
   [ "$(host_port [fd00::1])" = "fd00::1 3389" ] && [ "$(host_port [fd00::1]:3390)" = "fd00::1 3390" ] && [ "$(host_port gw.example.test 443)" = "gw.example.test 443" ] &&

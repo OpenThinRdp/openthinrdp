@@ -45,6 +45,9 @@ ok "the directory of the files the kiosk writes for root: /run/openthinrdp of ro
 ok "kread: what the kiosk wrote, read with its rights: a link it put there to a file of root gives nothing, a size limit" '( printf "secret-of-root\n" > /root/otr-secret; chmod 600 /root/otr-secret; ln -sf /root/otr-secret $OTR_KRUN/kiosk.log; [ -z "$(kread kiosk.log 100)" ] &&
   rm -f $OTR_KRUN/kiosk.log && printf "line\n%.0s" $(seq 1 100) > $OTR_KRUN/kiosk.log && [ "$(kread kiosk.log 10 | wc -c)" = 10 ] &&
   [ "$(kread ../../../root/otr-secret 100)" = "" ]; r=$?; rm -f /root/otr-secret $OTR_KRUN/kiosk.log; exit $r )'
+otr_pin_check(){ case $(printf '%s\n' "$1" | $OTR/settings-pin.sh check) in ok) return 0 ;; locked) return 2 ;; *) return 1 ;; esac; }
+otr_pin_migrate(){ $OTR/run settings.pin migrate; }
+otr_pin_isset(){ python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; sys.exit(not pin.is_set(conf.Layers()))'; }
 # save-config.sh for the kiosk: the PIN, its own file only, nothing of the management folder
 PINH=$(printf 1234 | sha256sum | cut -c1-64); printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > $OTR_SITE; : > $OTR_CONF; rm -f $OTR_LIB/pin-fails
 ok "kiosk: with a PIN set, a save without it or with a wrong one is refused, with the right one taken; the PIN is never stored" 'f=$(kf "TITLE=a\n"); asK $OTR/save-config.sh $f | grep -q "PIN of the settings is missing or wrong" &&
@@ -118,11 +121,12 @@ pinsh(){ printf '%s\n' "$1" | asK $OTR/settings-pin.sh check; }
 sp1=$(pinsh 9999); sp2=$(pinsh 1234); for i in 1 2 3 4 5; do pinsh 0000 >/dev/null; done; sp3=$(pinsh 1234); rm -f $OTR_LIB/pin-fails
 ok "settings-pin.sh check (the kiosk's way to check the PIN): ok for the right one, wrong for another, locked after five wrong ones, the right one included" '[ "$sp1" = wrong ] && [ "$sp2" = ok ] && [ "$sp3" = locked ]'
 ok "the hash is moved out of the settings file into a file of root (600), the right PIN makes the plain SHA-256 the salted form (600000 rounds, new salt)" '! grep -q SETTINGS_PIN_SHA256 $OTR_SITE $OTR_CONF && [ "$(stat -c %a:%U $OTR_PIN_SITE)" = 600:root ] &&
-  grep -qE "^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$" $OTR_PIN_SITE && ! grep -q "^$PINH" $OTR_PIN_SITE && printf 1234 | otr_pin_match "$(cat $OTR_PIN_SITE)" &&
+  grep -qE "^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$" $OTR_PIN_SITE && ! grep -q "^$PINH" $OTR_PIN_SITE && [ "$(printf "1234\n" | $OTR/settings-pin.sh check)" = ok ] &&
   grep -q "settings: the PIN hash is in the salted form now" $OTR_EVENTS && [ "$(pinsh 1234)" = ok ]'
+kiosk_sees_a_pin(){ runuser -u kiosk -- python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; s = conf.Layers(); sys.exit(not (pin.is_set(s) and not s.get(pin.KEY)))'; }
 ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" 'runuser -u kiosk -- true && [ -s $OTR_PIN_SITE ] && { runuser -u kiosk -- cat $OTR_PIN_SITE >/dev/null 2>&1; [ $? = 1 ]; } && grep -q . $OTR_PIN_SITE &&
   [ -z "$(runuser -u kiosk -- grep -rs SETTINGS_PIN_SHA256 /etc/openthinrdp /var/lib/openthinrdp)" ] &&
-  runuser -u kiosk -- bash -c ". /opt/openthinrdp/lib/common.sh; otr_pin_isset && [ -z \"\$(cfg SETTINGS_PIN_SHA256)\" ]"'
+  kiosk_sees_a_pin'
 # a new save: the salted form only; stored in the file of root, no line in the settings file; dropped when it is the site's again
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" > "$T"; $OTR/save-config.sh "$T" > /tmp/pin.plain; r1=$?
 printf 'SETTINGS_PIN_SHA256=%s\nTITLE=pin1\n' "$P2" > "$T"; $OTR/save-config.sh "$T" >/dev/null; r2=$?
@@ -202,6 +206,10 @@ ok "remember.sh mac: a name and a MAC address only, at most 256 computers" '( mk
 ok "remember.sh: a password with a tab at each end comes back as typed (the split is at the first tab only), a newline at its end is kept in the file" '( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rm; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF; pw=$(printf "\t pass\tword \t"); rm -f $(secret_path rdp-login)
   printf "%s" "$pw" | $OTR/remember.sh store anna && [ "$($OTR/remember.sh get)" = "anna"$'"'"'\t'"'"'"$pw" ] && printf "ab\n" | $OTR/remember.sh store anna && [ "$(wc -c < $(secret_path rdp-login))" = 8 ]; r=$?
   $OTR/remember.sh forget; cp /tmp/conf.rm $OTR_CONF; rm -f /tmp/conf.rm; exit $r )'
+PB=$(mktemp -d); printf '#!/bin/bash\necho "$*" >> %s/argv\nexec /usr/bin/python3 "$@"\n' $PB > $PB/python3; chmod 755 $PB $PB/python3
+printf '%s' "$PINH" > $OTR_PIN_SITE; rm -f $OTR_PIN $OTR_LIB/pin-fails
+ok "PIN: the stored hash is never on a command line, which every account can read while the PIN is checked" '[ "$(printf "1234\n" | PATH=$PB:$PATH $OTR/settings-pin.sh check)" = ok ] && ! grep -q "$PINH" $PB/argv 2>/dev/null'
+rm -rf $PB; rm -f $OTR_PIN_SITE
 # (a TPM stood in for: without one the secret is written by secret_plain, whose own install -d would hide the mode)
 TB=$(mktemp -d); printf '#!/bin/bash\nexit 0\n' > $TB/systemd-analyze; printf '#!/bin/bash\ncp "${@: -2:1}" "${@: -1}"\n' > $TB/systemd-creds; chmod +x $TB/*
 ok "remember.sh: a password kept in the TPM leaves the settings readable by the kiosk" '( . $OTR/lib/secrets.sh; cp $OTR_CONF /tmp/conf.rk; printf "REMEMBER_PASSWORD=on\nDEFAULT_USER=anna\n" > $OTR_CONF

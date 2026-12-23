@@ -9,7 +9,7 @@ from functools import cached_property
 from pathlib import Path
 
 from .. import conf, events, files, hardware, net, paths, shell, signed
-from ..settings import central
+from ..settings import central, pin
 
 LIBRARIES = "common secrets eap"
 # what only the shell libraries know yet, in one call: a name, then what prints its value
@@ -18,7 +18,7 @@ FACTS = {
     "vm": "kread kiosk.vm 80 | head -1", "quality": "kread kiosk.quality 256 | head -1", "kbd_x": "kread kiosk.kbd 64 | head -1",
     "keyboard": "otr_keyboard", "secrets": "secret_mode", "credentials": "secret_path smb.cred",
     "folder_login": 'cat "$(secret_path smb.cred)" 2>/dev/null',
-    "pin": "otr_pin_isset && echo set", "wifi_known": "wifi_known_names",
+    "wifi_known": "wifi_known_names",
     "eap": 'case $(cfg WIFI_SECURITY) in peap|tls) eap_warning ;; esac',
     "eap_missing": 'w=$(cfg WIFI_SECURITY); case $w in peap|tls) eap_missing "$w" ;; esac',
 }
@@ -322,7 +322,7 @@ def values(d: Device) -> Iterator[str]:
             yield line(key, value)
     for key in d.settings.keys[1:]:
         # never the Wi-Fi key; the PIN only as (set): the folder is readable by many and a short PIN is soon reversed
-        value = ("(set)" if d.facts.get("pin") else "") if key == "SETTINGS_PIN_SHA256" else d.settings.get(key)
+        value = ("(set)" if pin.is_set(d.settings) else "") if key == "SETTINGS_PIN_SHA256" else d.settings.get(key)
         yield line(f"CFG_{key}", value)
 
 

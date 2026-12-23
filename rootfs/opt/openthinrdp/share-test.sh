@@ -13,7 +13,7 @@ otr_lang
 declare -A V
 while IFS= read -r l; do [[ $l =~ ^(MGMT_SHARE|MGMT_USER|MGMT_PASSWORD|DOMAIN|SETTINGS_PIN)=(.*)$ ]] && V[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]%$'\r'}; done
 if otr_from_kiosk; then
-  otr_pin_check "${V[SETTINGS_PIN]-}"; case $? in 1) echo "$L_BAD_PIN_NEEDED"; exit 1 ;; 2) echo "$L_BAD_PIN_LOCKED"; exit 1 ;; esac
+  case $(printf '%s\n' "${V[SETTINGS_PIN]-}" | "$OTR/settings-pin.sh" check) in ok) ;; locked) echo "$L_BAD_PIN_LOCKED"; exit 1 ;; *) echo "$L_BAD_PIN_NEEDED"; exit 1 ;; esac
 fi
 SH=$(tr '\\' '/' <<< "${V[MGMT_SHARE]}")
 [[ $SH =~ ^//[^/[:space:]]+/[^/[:space:]] ]] || { echo "$L_SHARE_TEST_NONE"; exit 1; }

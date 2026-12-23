@@ -268,6 +268,8 @@ rm -rf /usr/local/sbin/wpa_supplicant /usr/local/sbin/wpa_cli /usr/local/sbin/sy
 $OTR/dot1x.sh stop eth9 >/dev/null 2>&1; touch /tmp/wpa.stop; pkill -f /usr/local/sbin/wpa_supplicant 2>/dev/null; pkill -f 'dot1x.sh run' 2>/dev/null; true
 sed -i '/^WIFI/d; /^DOT1X/d; /^EAP_/d' $OTR_CONF; rm -f $W; unset OTR_DOT1X_SYS OTR_DOT1X_NOAUTH OTR_DOT1X_WAIT OTR_DOT1X_HOLD
 
+# connect.krb_host, the one the device runs
+krb_host(){ python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1"; }
 # --- Kerberos: a server's own name instead of an alias shared by two brokers, or an address
 broker_hosts
 # names from /etc/hosts only: the DNS of the CI runners (Azure) sometimes gives a name to any private address, and the

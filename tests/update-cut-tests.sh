@@ -113,10 +113,10 @@ uc_clean
 # --- going back below 0.5.0 keeps the PIN of the settings (that version reads it from the settings files)
 uc_clean; cp /tmp/uc.conf $OTR_CONF; sed -i '/^SETTINGS_PIN_SHA256=/d' $OTR_CONF; rm -f $OTR_PIN $OTR_PIN_SITE $OTR_SITE
 H1=$(printf 1234 | sha256sum | cut -c1-64); printf '%s' $H1 > $OTR_PIN; echo 0.5.0 > $OTR/VERSION
-mkdir -p $UC/pkg-0.4.7; printf '#!/bin/bash\n. /opt/openthinrdp/lib/common.sh; otr_pin_migrate\ncp VERSION /opt/openthinrdp/VERSION\n' > $UC/pkg-0.4.7/install.sh; echo 0.4.7 > $UC/pkg-0.4.7/VERSION
+mkdir -p $UC/pkg-0.4.7; printf '#!/bin/bash\n/opt/openthinrdp/run settings.pin migrate\ncp VERSION /opt/openthinrdp/VERSION\n' > $UC/pkg-0.4.7/install.sh; echo 0.4.7 > $UC/pkg-0.4.7/VERSION
 $OTR/auto-update.sh install 0.4.7 downgrade
 ok "going back below 0.5.0: the PIN set on the device is in its settings again, and stays through the install" '[ "$(sed -n "s/^SETTINGS_PIN_SHA256=//p" $OTR_CONF)" = $H1 ] && [ ! -e $OTR_PIN ] && ( cfg_unload; [ "$(cfg SETTINGS_PIN_SHA256)" = $H1 ] )'
-rm -f /run/openthinrdp-pin-handback; otr_pin_migrate
+rm -f /run/openthinrdp-pin-handback; $OTR/run settings.pin migrate
 ok "at the next update the line is taken out of the settings again" '[ "$(cat $OTR_PIN)" = $H1 ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
 mkdir -p $UC/pkg-0.5.1; printf '#!/bin/bash\nexit 0\n' > $UC/pkg-0.5.1/install.sh; printf '%s' $H1 > $OTR_PIN; $OTR/auto-update.sh install 0.5.1 downgrade
 ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_PIN ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'

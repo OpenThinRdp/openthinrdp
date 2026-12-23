@@ -1,14 +1,32 @@
-"""The hash of the PIN of the settings: in a file of root, never in the settings files anyone can read."""
-from .. import conf, files, paths, shell
+"""The hash of the PIN of the settings: in a file of root, never in the settings files anyone can read.
+
+run settings.pin check | migrate (settings-pin.sh, the boot, apply.sh, install.sh). The value is
+pbkdf2-sha256:<iterations>:<salt>:<key>. The plain SHA-256 of the oldest settings is not taken by a save any more; one already
+on a device keeps working, and the salted form takes its place the first time the right PIN is typed.
+"""
+import contextlib
+import hashlib
+import hmac
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+from .. import conf, device, events, files, paths
 
 OWN = paths.ETC / "settings-pin"
 SITE = paths.ETC / "settings-pin-site"
 KEY = "SETTINGS_PIN_SHA256"
+FAILS = paths.STATE / "pin-fails"                       # "wrong-in-a-row time-of-the-last rounds"
+LOCK = paths.RUN / "openthinrdp-pin.lock"
+HANDBACK = paths.RUN / "openthinrdp-pin-handback"      # the hash went back into the settings, for an older version
 WRONG, LOCKED = 1, 2
+TRIES, ROUNDS = 5, 600000
 
 
-def _in(path_text: str | None) -> str | None:
-    return None if path_text is None else "".join(path_text.split())
+def _in(text: str | None) -> str | None:
+    return None if text is None else "".join(text.split())
 
 
 def saved(settings: conf.Layers) -> str:
@@ -37,6 +55,112 @@ def store(value: str, settings: conf.Layers) -> None:
         files.write(OWN, value, 0o600)
 
 
-def check(typed: str) -> int:
-    """0 = the right one, or none is set; WRONG; LOCKED after too many wrong ones."""
-    return shell.call("common", 'otr_pin_check "$(cat)"', stdin=typed, name="save-config.sh").returncode
+def _derived(typed: str, salt: bytes, rounds: int) -> str:
+    return hashlib.pbkdf2_hmac("sha256", files.to_bytes(typed)[:256], salt, rounds).hex()
+
+
+def matches(stored: str, typed: str) -> bool:
+    """Compared in constant time."""
+    if stored.startswith("pbkdf2-sha256:"):
+        try:
+            _, rounds, salt, key = stored.split(":")
+            found = _derived(typed, bytes.fromhex(salt), int(rounds))
+        except ValueError:
+            return False
+    else:
+        key, found = stored, hashlib.sha256(files.to_bytes(typed)[:256]).hexdigest()
+    return hmac.compare_digest(found.encode(), files.to_bytes(key))
+
+
+def _upgrade(stored: str, typed: str) -> None:
+    """The right PIN was typed: the salted form takes the place of a plain hash, in the file that had it."""
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", stored):
+        return
+    salt = os.urandom(16)
+    with contextlib.suppress(OSError):
+        files.write(SITE if SITE.exists() and not OWN.exists() else OWN,
+                    f"pbkdf2-sha256:{ROUNDS}:{salt.hex()}:{_derived(typed, salt, ROUNDS)}", 0o600)
+        events.event("settings: the PIN hash is in the salted form now")
+
+
+def check(typed: str, asked_by: str = "save-config.sh") -> int:
+    """0 = the right one, or none is set; WRONG; LOCKED after five wrong in a row: a minute without tries, twice as long at
+    each new round of five, at most an hour. The count is read and written under a lock: tries made together all count."""
+    with files.locked(LOCK, float(os.environ.get("OTR_LOCK_WAIT", "30"))) as mine:
+        return _check(typed, asked_by) if mine else LOCKED
+
+
+def _check(typed: str, asked_by: str) -> int:
+    migrate()
+    in_files = (_in(files.read(file)) for file in (OWN, SITE))
+    stored = next((text for text in in_files if text is not None), conf.Layers().get(KEY))
+    if not stored:
+        return 0
+    try:
+        wrong, last, rounds = (int(word) for word in (files.read(FAILS) or "").split())
+    except ValueError:
+        wrong = last = rounds = 0
+    now = int(time.time())
+    if wrong >= TRIES and now - last < min(60 << min(rounds, 6), 3600):
+        return LOCKED
+    if typed and matches(stored, typed):
+        FAILS.unlink(missing_ok=True)
+        _upgrade(stored, typed)
+        return 0
+    if wrong >= TRIES:
+        wrong, rounds = 0, rounds + 1
+    if typed:
+        with contextlib.suppress(OSError):
+            FAILS.parent.mkdir(parents=True, exist_ok=True)
+            files.write(FAILS, f"{wrong + 1} {now} {rounds}\n")
+        events.event(f"settings: wrong PIN ({asked_by} for the kiosk account)")
+    return WRONG
+
+
+def _rewrite(file: Path, add: str = "") -> None:
+    """FILE without its PIN lines, with ADD at the end; its mode stays."""
+    lines = [line for line in (files.read(file) or "").split("\n") if not line.startswith(f"{KEY}=")]
+    text = "\n".join(lines)
+    if add:
+        text = f"{text.rstrip(chr(10))}\n{add}\n".lstrip("\n")
+    files.write(file, text, file.stat().st_mode & 0o777 if file.exists() else 0o644)
+
+
+def migrate() -> None:
+    """A hash that came in a settings file (a site.conf of an update or of the site stick, a device of before 0.5.0) goes to
+    its file of root. Not while an older version it was handed back to is being installed."""
+    if os.getuid() or (HANDBACK.exists() and device.updating() is not None):
+        return
+    for settings_file, own in ((paths.CONF, OWN), (paths.SITE, SITE)):
+        found = [line for line in (files.read(settings_file) or "").split("\n") if line.startswith(f"{KEY}=")]
+        if found:
+            with contextlib.suppress(OSError):
+                files.write(own, found[0].partition("=")[2].replace("\r", "").strip(" "), 0o600)
+                _rewrite(settings_file)
+
+
+def hand_back() -> None:
+    """Going back to a version from before the files of root (before 0.5.0): it reads the hash from the settings, without this
+    they would open with no PIN. What that version changes is what counts at the next update (migrate). OSError: not done."""
+    HANDBACK.touch()
+    for own, settings_file in ((OWN, paths.CONF), (SITE, paths.SITE)):
+        if (value := _in(files.read(own))) is not None:
+            _rewrite(settings_file, f"{KEY}={value}")
+            own.unlink()
+
+
+def main(arguments: list[str]) -> int:
+    match arguments:
+        case ["check"]:
+            typed = sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
+            print({0: "ok", LOCKED: "locked"}.get(check(typed, "settings-pin.sh"), "wrong"))
+        case ["migrate"]:
+            migrate()
+        case _:
+            print("usage: settings-pin.sh check", file=sys.stderr)
+            return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
