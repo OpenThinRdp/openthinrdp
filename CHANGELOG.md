@@ -19,6 +19,8 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **An update cut off by a power cut is finished at the next start**, before the screen of the kiosk; files are
   replaced whole, never half written.
 - **Going back below 0.5.0 keeps the PIN of the settings.**
+- **Managers up to 0.2.27 no longer update themselves from here**: download the current one by hand from the releases
+  of the manager. Devices are not concerned.
 - **A release with security fixes stays one**: devices without the fix are told so also after later releases
   (`security_since=`, in place of the `-S` option of `make-update.sh`).
 - **Security: the PIN of the settings cannot be guessed offline.** Its hash was in a settings file every account of the
