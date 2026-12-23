@@ -76,13 +76,12 @@ def summary(name: str, reason: str) -> str:
     model = hardware.model()
     version = (files.read(paths.HOME / "VERSION") or "").strip()
     update = (files.read(paths.STATE / "update-version") or "none").strip()
-    found = re.search(r"[0-9]\S*", shell.output("xfreerdp3", "--version").partition("\n")[0])
     return "".join(
         f"{line}\n"
         for line in (
             f"OpenThinRDP diagnostics: {name}, {time.strftime('%Y-%m-%d %H:%M:%S %Z')}, reason: {reason}",
             f"OpenThinRDP {version}, update installed: {update}",
-            f"FreeRDP {found[0] if found else ''}",
+            f"FreeRDP {device.freerdp()}",
             f"Computer {model.vendor} {model.product}",
             f"Kernel {os.uname().release}, {shell.output('uptime', '-p').strip()}",
             "Live system" if hardware.live() else "Installed",

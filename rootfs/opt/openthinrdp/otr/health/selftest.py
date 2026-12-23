@@ -13,7 +13,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .. import conf, events, files, hardware, net, paths, shell
+from .. import conf, device, events, files, hardware, net, paths, shell
 from ..install import stick
 from ..net import why
 from ..settings import values
@@ -106,10 +106,12 @@ def system(r: Report) -> None:
     version = (files.read(paths.HOME / "VERSION") or "").strip()
     kept = "installed" if installed() else f"live system, settings kept: {stick.status()}"
     r.add("OK", "OpenThinRDP", f"{version}, {kept}")
-    freerdp = shell.output("dpkg-query", "-W", "-f", "${Version}", "libfreerdp-client3-3")
-    udp = "WITH_RDPEUDP=ON" in shell.output("xfreerdp3", "--buildconfig", env={"HOME": "/root"})
+    freerdp = device.freerdp()
     r.check(
-        udp, "FreeRDP", f"{freerdp}, with the UDP transport", f"{freerdp or 'not found'}, without the UDP transport"
+        "~udp" in freerdp,
+        "FreeRDP",
+        f"{freerdp}, with the UDP transport",
+        f"{freerdp or 'not found'}, without the UDP transport",
     )
     arch = os.environ.get("OTR_ARCH") or shell.output("dpkg", "--print-architecture").strip()
     r.add("OK", "Kernel", f"{os.uname().release}, {arch}")

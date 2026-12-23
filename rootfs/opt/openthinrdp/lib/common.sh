@@ -246,9 +246,10 @@ pkg_debs() {
 # session-hang.log (prepared by boot.sh, at most 1 MB), read over SSH. The whole log of the session is in OTR_KRUN, and
 # kept at shutdown as last-session.log (keep-session-log.sh). From the kiosk watchdog, and at shutdown.
 hang_report() {
-  local f=$OTR_LOG/session-hang.log t
+  local f=$OTR_LOG/session-hang.log t v
+  v=$(dpkg-query -W -f '${Version}' libfreerdp-client3-3 2>/dev/null)
   {
-    echo "=== $(date '+%Y-%m-%d %H:%M:%S') FreeRDP $1 ($(xfreerdp3 --version 2>/dev/null | head -1)), sockets:"
+    echo "=== $(date '+%Y-%m-%d %H:%M:%S') FreeRDP $1 ($v), sockets:"
     ss -tunpH 2>/dev/null | grep "pid=$1," | awk '{print "  " $1, $2, "unread", $3, "unsent", $4}'
     for t in /proc/"$1"/task/*; do
       printf '  %-16s %s wchan=%s syscall=%s\n' \

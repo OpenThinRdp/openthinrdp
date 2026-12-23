@@ -1,9 +1,8 @@
 """The status of the session: who is in it, on which machine, over what and how well."""
 
-import os
 import re
 
-from .. import shell
+from .. import device, shell
 from .about import Device
 
 
@@ -38,7 +37,5 @@ def transport(d: Device) -> str:
     in_use = "no session"
     if d.in_session:
         in_use = "udp" if "xfreerdp3" in shell.output("ss", "-uanp") else "tcp"
-    # as a service there is no HOME, and without it xfreerdp3 prints nothing
-    built = shell.output("xfreerdp3", "--buildconfig", env={"HOME": os.environ.get("HOME") or "/root"})
-    udp = "" if "WITH_RDPEUDP=ON" in built else ", FreeRDP without UDP"
+    udp = "" if "~udp" in device.freerdp() else ", FreeRDP without UDP"
     return f"{d.settings.get('TRANSPORT')} (in use: {in_use}{udp})"

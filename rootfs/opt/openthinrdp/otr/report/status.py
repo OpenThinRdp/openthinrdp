@@ -6,7 +6,7 @@ import unicodedata
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from .. import conf, events, files, net, paths, shell, signed, vault
+from .. import conf, device, events, files, net, paths, shell, signed, vault
 from ..kiosk import keyboard
 from ..settings import central, pin
 from .about import Device
@@ -141,7 +141,7 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("CPU_LOAD", cpu_load),
     ("FAILED_UNITS", failed_units),
     ("SYSTEM_ERRORS", lambda _d: len(journal_errors())),
-    ("FREERDP", lambda _d: shell.output("dpkg-query", "-W", "-f", "${Version}", "libfreerdp-client3-3")),
+    ("FREERDP", lambda _d: device.freerdp()),
     ("SOFTWARE", lambda _d: (files.read(paths.HOME / "VERSION") or "").rstrip("\n")),
     ("UPDATE_VERSION", state_file("update-version", "none")),
     ("CENTRAL_CONFIG", state_file("central-status", "never read")),

@@ -54,6 +54,12 @@ def kiosk_file(name: str, last: int) -> str:
         return ""
 
 
+def freerdp() -> str:
+    """The version of FreeRDP, as its package says it: "~udp" in it = built with the UDP transport. Never asked of the
+    program: stopped while it answers it can hang for good, and a shutdown waited 90 seconds for it."""
+    return shell.output("dpkg-query", "-W", "-f", "${Version}", "libfreerdp-client3-3")
+
+
 def session() -> str | None:
     """The user of the remote session open now ("" when the kiosk did not say it), None without one: a FreeRDP
     that takes its arguments through a pipe, as the kiosk starts it (no user or password on its command line)."""

@@ -3,11 +3,12 @@
 The labels of the diagnostics stay in English in every language: the support reads them over the phone and in the
 bundle."""
 
+import asyncio
 import socket
 import time
 from typing import TYPE_CHECKING
 
-from .. import conf, connect, files, hardware, net, paths, shell, texts
+from .. import conf, connect, device, files, hardware, net, paths, shell, texts
 from ..settings import central, values
 from . import network
 
@@ -85,8 +86,8 @@ async def _remote(kiosk: "Kiosk") -> list[str]:
     others = settings.get("CONNECTIONS") if central.setup_kind(settings) == "workgroup" else ""
     for server in values.words(f"{settings.get('BROKER')} {settings.get('BROKER_FALLBACK')} {others}"):
         lines.append(await _host(kiosk, "Remote desktop ", server))
-    version = await shell.answer("xfreerdp3", "/version")
-    lines.append(f"Transport       {settings.get('TRANSPORT')}, {version.splitlines()[0] if version else 'FreeRDP ?'}")
+    version = await asyncio.to_thread(device.freerdp)
+    lines.append(f"Transport       {settings.get('TRANSPORT')}, FreeRDP {version or '?'}")
     if settings.get("VPN") != "off":  # the state of the tunnel as the last report saw it (vpn.sh runs as root)
         lines.append(f"VPN             {conf.parse(files.read(paths.RUN / 'openthinrdp-status.txt')).get('VPN', '')}")
     share, last = settings.get("MGMT_SHARE"), _last_report()

@@ -412,6 +412,15 @@ class Status(unittest.TestCase):
         for text in ("5 x[$(touch /tmp/q)] 1 1 1 1 1", "0 0 0 0 0 0", "1 2"):
             self.assertIsNone(session.quality(self.device(quality=text)))
 
+    def test_the_package_of_freerdp_says_whether_it_has_udp(self) -> None:
+        idle = mock.Mock(in_session=False, settings={"TRANSPORT": "auto"})
+        for version, said in (
+            ("3.34.2~udp.202612222234.914868315+otr1", "auto (in use: no session)"),
+            ("3.34.2+dfsg-1~bpo13+1", "auto (in use: no session, FreeRDP without UDP)"),
+        ):
+            with self.subTest(version), mock.patch.object(session.device, "freerdp", lambda version=version: version):
+                self.assertEqual(session.transport(idle), said)
+
     def test_a_name_from_outside_adds_no_line(self) -> None:
         self.assertEqual(status.line("USB", "a\nSOFTWARE=fake\x7f"), "USB=aSOFTWARE=fake")
 
