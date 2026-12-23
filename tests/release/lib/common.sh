@@ -14,7 +14,7 @@ check(){ local what=$1; shift; "$@" >/dev/null 2>&1 || fail "$what"; say "ok: $w
 # disconnected, also when the scenario was killed before it could do it. Only what was started for that folder.
 leftovers(){
   local s=${1:?} p f d
-  p=$(cat "$s/vm.pid" 2>/dev/null)
+  p=$(cat "$s/vm.pid" 2>/dev/null) || p=""     # no VM in this scenario
   if [ -n "$p" ] && tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline" | grep -q '^qemu-system.* -name otr-release '; then kill -9 "$p" 2>/dev/null; fi
   ! mountpoint -q "$s/mnt" || sudo -n umount "$s/mnt"
   while read -r f; do
