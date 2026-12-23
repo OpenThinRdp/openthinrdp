@@ -4,7 +4,7 @@ IT=$(mktemp -d); chmod 755 $IT; mkdir -p $IT/repo $IT/build
 PL=/src/image/packages.list
 ok "install-finish.sh is executable in the image" '[ -x /src/rootfs/opt/openthinrdp/install-finish.sh ]'
 ok "image: zstd for the initramfs and zram instead of a swap partition, on every architecture; xinit no more" 'pkg_list amd64 $PL | grep -qx zstd && pkg_list arm64 $PL | grep -qx zstd &&
-  pkg_list amd64 $PL | grep -qx systemd-zram-generator && ! pkg_list amd64 $PL | grep -qx xinit && pkg_list amd64 $PL | grep -qx xauth &&
+  pkg_list amd64 $PL | grep -qx systemd-zram-generator && ! pkg_list amd64 $PL | grep -qx xinit &&
   grep -qx "zram-size = min(ram / 2, 4096)" /src/rootfs/etc/systemd/zram-generator.conf && grep -qx "compression-algorithm = zstd" /src/rootfs/etc/systemd/zram-generator.conf'
 
 # --- install-finish.sh: real packages (built here), the files of the system elsewhere

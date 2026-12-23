@@ -4,12 +4,10 @@
 # the devices already installed. Packages of one architecture only go between "#if ARCHITECTURES <arch>" and "#endif"
 # (no nesting).
 
-# X session and kiosk. No xinit: the kiosk starts Xorg itself; xauth is for the programs of root
+# X session and kiosk. No xinit: the kiosk starts Xorg itself and writes its key
 xserver-xorg
-xauth
 # xrandr, xset and xhost are openthinrdp-x11-tools (image/x11-tools), not x11-xserver-utils: that one brings eleven
 # programs the devices never run and, for xrdb, the C preprocessor (37 MB in all)
-x11-utils
 openbox
 # the terminal of the settings page
 xterm
@@ -64,7 +62,6 @@ systemd-resolved
 wpasupplicant
 openssl
 iw
-ethtool
 # lspci and lsusb with the names of the devices: the hardware test (USB controllers, graphics card) and the
 # PCI and USB lists of the diagnostics
 pciutils

@@ -9,9 +9,7 @@ systemd-sysv
 udev
 apt-utils
 cpio
-cron
 debconf-i18n
-dmidecode
 fdisk
 iputils-ping
 kmod
@@ -20,8 +18,6 @@ logrotate
 nano
 netbase
 procps
-vim-tiny
-whiptail
 # the initramfs (with busybox in it) and the regulatory rules of the Wi-Fi
 initramfs-tools
 busybox

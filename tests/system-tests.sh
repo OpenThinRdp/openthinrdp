@@ -298,11 +298,6 @@ cat > $G/bin/df <<'EOS'
 #!/bin/bash
 printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 1000 1 %s 1 /\n' "$(cat /tmp/guards/avail)"
 EOS
-cat > $G/bin/ethtool <<'EOS'
-#!/bin/bash
-[ "$1" = -s ] && { echo "$*" >> /tmp/guards/ethtool.log; exit 0; }
-case "$1" in eth9) echo "Supports Wake-on: pumbg" ;; eth8) echo "Supports Wake-on: d" ;; esac
-EOS
 chmod +x $G/bin/*
 ok "apt_purge_only: apt's simulation failing stops the removal (nothing is purged on a failed check); another package taken stops it; a clean one removes" '( export PATH=$G/bin:$PATH; . $OTR/lib/apt.sh
   : > $G/real.log; touch $G/simfail; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"apt simulation failed"* ]] && [ ! -s $G/real.log ] || exit 1
