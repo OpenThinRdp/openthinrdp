@@ -8,5 +8,7 @@ mkdir -p /etc/openthinrdp/ca /var/lib/openthinrdp /var/log/openthinrdp; touch /v
 id kiosk >/dev/null 2>&1 || useradd -m kiosk
 cp /lab/pki/ca.crt /etc/openthinrdp/ca/lab-ca.crt; cp /lab/pki/rogue-ca.crt /etc/openthinrdp/ca/rogue-ca.crt
 for s in browser-policy.sh schedule.sh; do printf '#!/bin/bash\nexit 0\n' > /opt/openthinrdp/$s; done
+# no udev in a container: systemd never sees the adapter as a device
+sed -i "/sys-subsystem-net-devices/d" "/etc/systemd/system/openthinrdp-dot1x@.service"
 systemctl daemon-reload
 echo installed
