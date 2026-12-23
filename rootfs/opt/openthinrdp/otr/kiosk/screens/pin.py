@@ -1,4 +1,5 @@
 """The PIN of the settings: anyone at the device could change where it connects."""
+
 from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
@@ -24,7 +25,12 @@ async def ask(kiosk: "Kiosk") -> str | None:
         entry.connect("activate", lambda _: page.answer("ok"))
         entry.connect("map", lambda _: entry.grab_focus())
         buttons = [Button("cancel", say.show("CANCEL")), Button("ok", say.show("OK"), main=True)]
-        for widget in (icon("gear", size=40), label(say.show("PIN_ASK"), "heading"), entry, actions(page, buttons, halign=Gtk.Align.END)):
+        for widget in (
+            icon("gear", size=40),
+            label(say.show("PIN_ASK"), "heading"),
+            entry,
+            actions(page, buttons, halign=Gtk.Align.END),
+        ):
             page.card.add(widget)
         page.escape("cancel")
         page.body.show_all()
@@ -35,7 +41,7 @@ async def ask(kiosk: "Kiosk") -> str | None:
                 break
     answer = await client.request("pin.check", pin=typed)
     if answer.text == "ok":
-        return typed                # the programs that save check it again
+        return typed  # the programs that save check it again
     words = say.show("BAD_PIN_LOCKED" if answer.text == "locked" else "PIN_WRONG")
     await kiosk.screens.ask("error", words, "", seconds=3)
     return None

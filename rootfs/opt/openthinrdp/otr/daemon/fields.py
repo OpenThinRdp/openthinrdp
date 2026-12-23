@@ -1,4 +1,5 @@
 """What the fields of an operation may hold. Whatever comes from the kiosk is checked here, before any work."""
+
 import re
 from collections.abc import Callable, Mapping
 

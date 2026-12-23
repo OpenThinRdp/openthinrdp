@@ -1,11 +1,12 @@
 """A whole sign-in: FreeRDP's end, what is tried again, what the person and the events are told."""
+
 import asyncio
 import time
 import unittest
 from collections.abc import Callable, Coroutine
 from pathlib import Path
 
-from fakes import (ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, Uevents, alive, ended, wait)
+from fakes import ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, Uevents, alive, ended, wait
 from otr import client, connect, shell
 from otr.freerdp import Who
 from otr.session.run import Kept, Result, session
@@ -36,8 +37,13 @@ class Session(Device):
     def test_signed_out_from_windows(self) -> None:
         self.turns(f"cp $FAKE/run/kiosk.user $FAKE/user\n{DESKTOP}{wait(1)}{ended(12)}")
         self.assertEqual(self.sign_in(), Result.OVER)
-        self.said("session of frank opened (broker broker.example.test)", "sign-in of frank: ", "desktop of frank ready ",
-                  "session of frank ended after ", "(user disconnect or sign out, code 12)")
+        self.said(
+            "session of frank opened (broker broker.example.test)",
+            "sign-in of frank: ",
+            "desktop of frank ready ",
+            "session of frank ended after ",
+            "(user disconnect or sign out, code 12)",
+        )
         self.assertIn(f"/p:{PASSWORD}", self.arguments_of(1))
         self.assertEqual((self.folder / "user").read_text(), "frank\n")
         self.assertFalse((self.run_folder / "kiosk.user").exists())
@@ -62,7 +68,11 @@ class Session(Device):
     def test_a_drop_is_opened_again(self) -> None:
         self.turns(DESKTOP + wait(30) + ended(147, "ERRCONNECT_CONNECT_TRANSPORT_FAILED"), DESKTOP + ended(12))
         self.assertEqual(self.sign_in(), Result.OVER)
-        self.said("session of frank DROPPED after ", "(network lost, code 147): reconnecting - ERRCONNECT_CONNECT_TRANSPORT_FAILED", ", reconnection")
+        self.said(
+            "session of frank DROPPED after ",
+            "(network lost, code 147): reconnecting - ERRCONNECT_CONNECT_TRANSPORT_FAILED",
+            ", reconnection",
+        )
 
     def test_taken_by_another_device(self) -> None:
         self.turns(DESKTOP + ended(5))
@@ -71,8 +81,10 @@ class Session(Device):
         self.said("session of frank taken over by another device after ")
 
     def test_ended_on_the_device(self) -> None:
-        cases = (("kiosk.disconnect", Result.SIGN_IN, "disconnected from the manager"),
-                 ("kiosk.userclose", Result.OVER, "closed on the device with the key"))
+        cases = (
+            ("kiosk.disconnect", Result.SIGN_IN, "disconnected from the manager"),
+            ("kiosk.userclose", Result.OVER, "closed on the device with the key"),
+        )
         for flag, result, text in cases:
             with self.subTest(flag):
                 self.turns(f"{DESKTOP}touch $FAKE/run/{flag}\n{ended(0)}")
@@ -93,9 +105,11 @@ class Session(Device):
             self.said("waiting for the desktop of frank after 0 min cancelled by the user")
         with self.subTest("the network"):
             before = self.runs()
-            connect.network.return_value = "cable"              # type: ignore[attr-defined]
+            connect.network.return_value = "cable"  # type: ignore[attr-defined]
             self.assertEqual(self.sign_in(Person(cancel_on="P_NETWAIT_T")), Result.SIGN_IN)
-            self.said("cable connected, no address yet: frank waits for the network up to 2 min", "s cancelled by the user")
+            self.said(
+                "cable connected, no address yet: frank waits for the network up to 2 min", "s cancelled by the user"
+            )
             self.assertEqual(self.runs(), before)
         self.assertNotIn("desktop not available", self.events())
 
@@ -105,7 +119,7 @@ class Session(Device):
 
         def slow(operation: str, **fields: object) -> client.Answer:
             if operation == "usb.hold":
-                time.sleep(0.3)                                 # the button is pressed in the middle of it
+                time.sleep(0.3)  # the button is pressed in the middle of it
             order.append(operation)
             return client.Answer()
 
@@ -135,29 +149,42 @@ class Session(Device):
     def test_a_silent_freerdp_is_killed_and_the_session_opened_again(self) -> None:
         self.turns(DESKTOP + "exec sleep 30\n", DESKTOP + ended(12))
         self.assertEqual(self.sign_in(), Result.OVER)
-        self.said("watchdog: FreeRDP of frank said nothing for 60 s, killed", "(killed (watchdog or kill -9), code 137): reconnecting")
-        self.assertIn("hang_report", shell.call.call_args.args[1])          # type: ignore[attr-defined]
+        self.said(
+            "watchdog: FreeRDP of frank said nothing for 60 s, killed",
+            "(killed (watchdog or kill -9), code 137): reconnecting",
+        )
+        self.assertIn("hang_report", shell.call.call_args.args[1])  # type: ignore[attr-defined]
 
     def test_a_badge_shown_leaves_the_session(self) -> None:
         self.turns(f"{DESKTOP}{wait(5)}touch $FAKE/tap\nexec sleep 30\n")
         self.tap_when(self.folder / "tap")
         self.assertEqual(self.sign_in(who=Who("frank", PASSWORD, kind="password", person="7")), Result.SIGN_IN)
         self.said("left the device after ", ": a badge was shown")
-        self.assertEqual(self.badges.qsize(), 1)        # left for the sign-in screen
+        self.assertEqual(self.badges.qsize(), 1)  # left for the sign-in screen
         self.assertNotIn("password.keep", [operation for operation, _ in self.asked])
 
     def test_the_brokers_in_turn_then_said(self) -> None:
-        self.settings(DOMAIN="example.test", BROKER="broker.example.test", BROKER_FALLBACK="b2.example.test", RDP_AUTH="ntlm")
+        self.settings(
+            DOMAIN="example.test", BROKER="broker.example.test", BROKER_FALLBACK="b2.example.test", RDP_AUTH="ntlm"
+        )
         self.patch_port("open")
         self.turns(CONNECTING + ended(131))
         self.assertEqual(self.sign_in(), Result.SIGN_IN)
-        self.assertEqual([self.arguments_of(n)[0] for n in (1, 2, 3)], ["/v:broker.example.test", "/v:broker.example.test", "/v:b2.example.test"])
-        self.said("attempt 1 for frank on broker.example.test failed after ", "(code 131, broker): ",
-                  "connection check of broker.example.test: rdp-answers", "desktop not available for frank after 8 attempts: broker (rdp-answers)")
+        self.assertEqual(
+            [self.arguments_of(n)[0] for n in (1, 2, 3)],
+            ["/v:broker.example.test", "/v:broker.example.test", "/v:b2.example.test"],
+        )
+        self.said(
+            "attempt 1 for frank on broker.example.test failed after ",
+            "(code 131, broker): ",
+            "connection check of broker.example.test: rdp-answers",
+            "desktop not available for frank after 8 attempts: broker (rdp-answers)",
+        )
         self.assertEqual([heading for heading, _ in self.person.asked], ["E_BROKER"])
 
     def tap_when(self, flag: Path) -> None:
         """A badge is shown once FreeRDP has made FLAG."""
+
         async def reader() -> None:
             while not flag.exists():
                 await asyncio.sleep(1)
@@ -177,6 +204,7 @@ class Session(Device):
             return "rdp-answers" if state == "open" else "off"
 
         from otr import connect
+
         self.patch(connect, "diagnose", diagnose)
 
     def test_one_pc_that_is_off_has_the_help_at_once(self) -> None:
@@ -184,8 +212,13 @@ class Session(Device):
         self.patch_port("off")
         self.turns(ended(131), DESKTOP + ended(12))
         self.assertEqual(self.sign_in(Person(["retry"])), Result.OVER)
-        self.said("connection check of pc.example.test: off", "after 1 attempts", "connection help shown (connect): off",
-                  "connection help: trying again", "connected after the connection help (off)")
+        self.said(
+            "connection check of pc.example.test: off",
+            "after 1 attempts",
+            "connection help shown (connect): off",
+            "connection help: trying again",
+            "connected after the connection help (off)",
+        )
         self.assertEqual(self.person.asked[0][0], "HX_OFF_T pc.example.test")
 
     def test_a_machine_that_restarts_is_waited_for(self) -> None:
@@ -201,12 +234,21 @@ class Session(Device):
         self.turns(f"{DESKTOP}for i in 1 2 3 4 5 6; do {wait(5).strip()}; {alive().strip()}; done\nexec sleep 30\n")
         self.assertEqual(self.sign_in(), Result.SIGN_IN)
         self.assertEqual(self.runs(), 3)
-        self.said("UDP only: the session of frank runs without UDP, closed", "desktop not available for frank after 3 attempts: udp")
+        self.said(
+            "UDP only: the session of frank runs without UDP, closed",
+            "desktop not available for frank after 3 attempts: udp",
+        )
         self.assertEqual(self.person.asked[0][0], "E_UDP")
         self.assertIn("/multitransport:udp", self.arguments_of(1))
 
     def test_udp_only_through_a_gateway_is_tcp(self) -> None:
-        self.settings(DOMAIN="example.test", BROKER="broker.example.test", RDP_AUTH="ntlm", TRANSPORT="udp", RDP_GATEWAY="gw.example.test")
+        self.settings(
+            DOMAIN="example.test",
+            BROKER="broker.example.test",
+            RDP_AUTH="ntlm",
+            TRANSPORT="udp",
+            RDP_GATEWAY="gw.example.test",
+        )
         self.turns(f"{DESKTOP}{wait(20)}{alive()}{wait(5)}{ended(12)}")
         self.assertEqual(self.sign_in(), Result.OVER)
         self.said("TRANSPORT=udp with an RD Gateway: TCP used")
@@ -223,7 +265,9 @@ class Session(Device):
 
     def test_usb_devices_wait_for_the_desktop_and_a_new_webcam_reopens(self) -> None:
         device = self.plug_scale()
-        self.turns(DESKTOP + f"for i in $(seq 40); do {wait(5).strip()}; {alive().strip()}; done\n", DESKTOP + ended(12))
+        self.turns(
+            DESKTOP + f"for i in $(seq 40); do {wait(5).strip()}; {alive().strip()}; done\n", DESKTOP + ended(12)
+        )
 
         async def webcam() -> None:
             await asyncio.sleep(30)
@@ -239,6 +283,7 @@ class Session(Device):
                 self.task = asyncio.ensure_future(webcam())
 
         from otr import uevents
+
         self.patch(uevents, "Changes", Changing)
         self.assertEqual(self.sign_in(), Result.OVER)
         self.assertEqual(self.asked[:2], [("usb.hold", {"ids": ["abcd:0001"]}), ("usb.release", {})])

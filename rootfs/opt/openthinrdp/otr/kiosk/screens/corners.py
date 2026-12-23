@@ -1,4 +1,5 @@
 """Around the sign-in card: clock, network, settings, the name of the device, power."""
+
 import asyncio
 import enum
 import time
@@ -22,6 +23,7 @@ START, END = Gtk.Align.START, Gtk.Align.END
 
 class Choice(enum.Enum):
     """What was pressed instead of signing in."""
+
     SETTINGS = enum.auto()
     NETWORK = enum.auto()
     DIAGNOSTICS = enum.auto()
@@ -35,19 +37,20 @@ class Choice(enum.Enum):
 @dataclass(frozen=True)
 class Band:
     """Something to know, at the top: it takes nothing from who is signing in."""
+
     heading: str
     text: str
     buttons: Sequence[Button]
-    pressed: Callable[[str], object]        # with the name of the button; the band is gone then
+    pressed: Callable[[str], object]  # with the name of the button; the band is gone then
 
 
 @dataclass(frozen=True)
 class Around:
     device: str
-    link: Callable[[], Link]            # the network now; it may take a moment
+    link: Callable[[], Link]  # the network now; it may take a moment
     settings: Layers
-    monitors: bool = False              # more than one: which is the main one, and their order
-    web: str = ""                       # the text of the button of the web page
+    monitors: bool = False  # more than one: which is the main one, and their order
+    web: str = ""  # the text of the button of the web page
     band: Band | None = None
 
 
@@ -65,7 +68,14 @@ def clock(settings: Layers, say: Texts) -> Gtk.Box:
     def tick() -> None:
         now = time.localtime()
         hour.set_text(texts.hour(settings))
-        date.set_text(say.show("DATE", say.show("DAYS").split("|")[now.tm_wday], str(now.tm_mday), say.show("MONTHS").split("|")[now.tm_mon - 1]))
+        date.set_text(
+            say.show(
+                "DATE",
+                say.show("DAYS").split("|")[now.tm_wday],
+                str(now.tm_mday),
+                say.show("MONTHS").split("|")[now.tm_mon - 1],
+            )
+        )
 
     every(5000, hour, tick)
     return column(hour, date, halign=START, valign=START, margin=dp(26))
@@ -81,7 +91,10 @@ def network_button(page: Page, around: Around, say: Texts, device: Gtk.Label) ->
     async def look() -> None:
         while True:
             link = await asyncio.to_thread(around.link)
-            said = {"wired": say.show("NET_CABLE"), "wifi": " · ".join(filter(None, (say.show("F_WIFI"), link.name)))}.get(link.kind, say.show("NET_NONE"))
+            said = {
+                "wired": say.show("NET_CABLE"),
+                "wifi": " · ".join(filter(None, (say.show("F_WIFI"), link.name))),
+            }.get(link.kind, say.show("NET_NONE"))
             down = not link.address
             text.set_text(f"{said} · {say.show('NET_NOIP')}" if down and link.kind != "none" else said)
             made.set_tooltip_text(link.address or said)
@@ -101,15 +114,37 @@ def band(what: Band) -> Gtk.Box:
         made.destroy()
         what.pressed(name)
 
-    buttons = row(*(button(b.text, "primary" if b.main else "secondary", lambda b=b: press(b.name), focus=False) for b in what.buttons), gap=10, halign=END)
-    made = styled(column(row(icon("warn", size=28), label(what.heading, "heading", chars=44, left=True), gap=12),
-                         label(what.text, "text", left=True), buttons, gap=10, halign=Gtk.Align.CENTER, valign=START, margin=dp(24)), "toast")
+    buttons = row(
+        *(
+            button(b.text, "primary" if b.main else "secondary", lambda b=b: press(b.name), focus=False)
+            for b in what.buttons
+        ),
+        gap=10,
+        halign=END,
+    )
+    made = styled(
+        column(
+            row(icon("warn", size=28), label(what.heading, "heading", chars=44, left=True), gap=12),
+            label(what.text, "text", left=True),
+            buttons,
+            gap=10,
+            halign=Gtk.Align.CENTER,
+            valign=START,
+            margin=dp(24),
+        ),
+        "toast",
+    )
     return made
 
 
 def power(page: Page, say: Texts) -> Gtk.Box:
-    menu = column(*(button(say.show(text), "menu", lambda choice=choice: page.answer(choice))
-                    for text, choice in (("RESTART", Choice.RESTART), ("SHUTDOWN", Choice.POWER_OFF))), margin=dp(6))
+    menu = column(
+        *(
+            button(say.show(text), "menu", lambda choice=choice: page.answer(choice))
+            for text, choice in (("RESTART", Choice.RESTART), ("SHUTDOWN", Choice.POWER_OFF))
+        ),
+        margin=dp(6),
+    )
     menu.show_all()
     popover = Gtk.Popover(position=Gtk.PositionType.TOP)
     popover.add(menu)

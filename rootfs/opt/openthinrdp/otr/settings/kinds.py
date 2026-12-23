@@ -2,6 +2,7 @@
 
 A check never changes anything and never reads another setting: what depends on two of them is in rules.py.
 """
+
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -11,16 +12,29 @@ from . import values
 from .device import Device
 from .schema import Schema, Setting
 
-Problem = tuple[str, str]                      # the key of a text, what is added to it
-Checked = tuple[str, list[Problem]]            # the stored form, the problems
+Problem = tuple[str, str]  # the key of a text, what is added to it
+Checked = tuple[str, list[Problem]]  # the stored form, the problems
 Kind = Callable[[Schema, Device, Setting, str], Checked]
 
 # the text of a kind; of a key where its kind has more than one use
 MESSAGE = {
-    "host": "BAD_HOSTNAME", "cidr": "BAD_VPN_ADDRESS", "cidrs": "BAD_VPN_ROUTE", "ips": "BAD_VPN_DNS", "wgkey": "BAD_VPN_KEY", "mac": "BAD_WAKE_MAC",
-    "dnsnames": "BAD_EAP_SERVER", "urls": "BAD_WEBALLOW", "usb": "BAD_USBLIST", "color": "BAD_COLOR",
-    "SIGNIN_KDCS": "BAD_SIGNIN_KDCS", "NTP": "BAD_NTP", "BROKER_FALLBACK": "BAD_FALLBACK", "CONNECTIONS": "BAD_CONNECTIONS",
-    "BROKER": "BAD_BROKER", "VPN_SERVER": "BAD_VPN_SERVER", "RDP_GATEWAY": "BAD_RDP_GATEWAY",
+    "host": "BAD_HOSTNAME",
+    "cidr": "BAD_VPN_ADDRESS",
+    "cidrs": "BAD_VPN_ROUTE",
+    "ips": "BAD_VPN_DNS",
+    "wgkey": "BAD_VPN_KEY",
+    "mac": "BAD_WAKE_MAC",
+    "dnsnames": "BAD_EAP_SERVER",
+    "urls": "BAD_WEBALLOW",
+    "usb": "BAD_USBLIST",
+    "color": "BAD_COLOR",
+    "SIGNIN_KDCS": "BAD_SIGNIN_KDCS",
+    "NTP": "BAD_NTP",
+    "BROKER_FALLBACK": "BAD_FALLBACK",
+    "CONNECTIONS": "BAD_CONNECTIONS",
+    "BROKER": "BAD_BROKER",
+    "VPN_SERVER": "BAD_VPN_SERVER",
+    "RDP_GATEWAY": "BAD_RDP_GATEWAY",
 }
 
 
@@ -63,7 +77,9 @@ def loose_choice(schema: Schema, device: Device, s: Setting, value: str) -> Chec
     if s.key != "ANON_STATS":
         return stored, []
     # a word nobody knows must not turn the anonymous data on
-    known = {"", "on", "yes", "1", "true", "all", "completo", "tutto", "volledig"} | {a for o in s.args for a in re.split("[=,]", o)}
+    known = {"", "on", "yes", "1", "true", "all", "completo", "tutto", "volledig"} | {
+        a for o in s.args for a in re.split("[=,]", o)
+    }
     return result(v in known, stored, "BAD_ANON_STATS")
 
 
@@ -103,9 +119,11 @@ def host_port(schema: Schema, _device: Device, s: Setting, value: str) -> Checke
 
 def each(good: Callable[[Schema, str], bool]) -> Kind:
     """A list, each of its items checked by GOOD."""
+
     def check(schema: Schema, _device: Device, s: Setting, value: str) -> Checked:
         items = values.words(value)
         return " ".join(items), [(message(s), item) for item in items if not good(schema, item)]
+
     return check
 
 
@@ -200,10 +218,37 @@ def as_written(_schema: Schema, _device: Device, _s: Setting, value: str) -> Che
 
 
 KINDS: dict[str, Kind] = {
-    "choice": choice, "choice!": loose_choice, "int": number, "interval": interval, "text": text, "color": color, "host": host,
-    "hostport": host_port, "hostports": each(is_host_port), "names": each(is_name), "dnsnames": each(is_name),
-    "cidrs": each(lambda _schema, v: values.is_cidr(v)), "ips": each(lambda _schema, v: values.is_ip(v)),
-    "urls": each(lambda schema, v: schema.matches("url", v)), "usb": usb, "cidr": cidr, "wgkey": wg_key, "mac": mac, "resolution": resolution,
-    "closekey": close_key, "tz": time_zone, "lang": language, "country": country, "eapca": eap_ca, "updateto": version, "major": version,
-    "hours": hours, "days": days, "pin": pin_hash, "ssid": network_name, "ip": as_written, "mask": as_written, "psk": as_written,
+    "choice": choice,
+    "choice!": loose_choice,
+    "int": number,
+    "interval": interval,
+    "text": text,
+    "color": color,
+    "host": host,
+    "hostport": host_port,
+    "hostports": each(is_host_port),
+    "names": each(is_name),
+    "dnsnames": each(is_name),
+    "cidrs": each(lambda _schema, v: values.is_cidr(v)),
+    "ips": each(lambda _schema, v: values.is_ip(v)),
+    "urls": each(lambda schema, v: schema.matches("url", v)),
+    "usb": usb,
+    "cidr": cidr,
+    "wgkey": wg_key,
+    "mac": mac,
+    "resolution": resolution,
+    "closekey": close_key,
+    "tz": time_zone,
+    "lang": language,
+    "country": country,
+    "eapca": eap_ca,
+    "updateto": version,
+    "major": version,
+    "hours": hours,
+    "days": days,
+    "pin": pin_hash,
+    "ssid": network_name,
+    "ip": as_written,
+    "mask": as_written,
+    "psk": as_written,
 }

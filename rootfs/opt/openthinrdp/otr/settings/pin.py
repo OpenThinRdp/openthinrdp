@@ -1,9 +1,9 @@
 """The hash of the PIN of the settings: in a file of root, never in the settings files anyone can read.
 
 run settings.pin check | migrate (settings-pin.sh, the boot, apply.sh, install.sh). The value is
-pbkdf2-sha256:<iterations>:<salt>:<key>. The plain SHA-256 of the oldest settings is not taken by a save any more; one already
-on a device keeps working, and the salted form takes its place the first time the right PIN is typed.
-"""
+pbkdf2-sha256:<iterations>:<salt>:<key>. The plain SHA-256 of the oldest settings is not taken by a save any more; one
+already on a device keeps working, and the salted form takes its place the first time the right PIN is typed."""
+
 import contextlib
 import hashlib
 import hmac
@@ -18,9 +18,9 @@ from .. import conf, device, events, files, paths
 OWN = paths.ETC / "settings-pin"
 SITE = paths.ETC / "settings-pin-site"
 KEY = "SETTINGS_PIN_SHA256"
-FAILS = paths.STATE / "pin-fails"                       # "wrong-in-a-row time-of-the-last rounds"
+FAILS = paths.STATE / "pin-fails"  # "wrong-in-a-row time-of-the-last rounds"
 LOCK = paths.RUN / "openthinrdp-pin.lock"
-HANDBACK = paths.RUN / "openthinrdp-pin-handback"      # the hash went back into the settings, for an older version
+HANDBACK = paths.RUN / "openthinrdp-pin-handback"  # the hash went back into the settings, for an older version
 WRONG, LOCKED = 1, 2
 TRIES, ROUNDS = 5, 600000
 
@@ -78,14 +78,18 @@ def _upgrade(stored: str, typed: str) -> None:
         return
     salt = os.urandom(16)
     with contextlib.suppress(OSError):
-        files.write(SITE if SITE.exists() and not OWN.exists() else OWN,
-                    f"pbkdf2-sha256:{ROUNDS}:{salt.hex()}:{_derived(typed, salt, ROUNDS)}", 0o600)
+        files.write(
+            SITE if SITE.exists() and not OWN.exists() else OWN,
+            f"pbkdf2-sha256:{ROUNDS}:{salt.hex()}:{_derived(typed, salt, ROUNDS)}",
+            0o600,
+        )
         events.event("settings: the PIN hash is in the salted form now")
 
 
 def check(typed: str, asked_by: str = "save-config.sh") -> int:
-    """0 = the right one, or none is set; WRONG; LOCKED after five wrong in a row: a minute without tries, twice as long at
-    each new round of five, at most an hour. The count is read and written under a lock: tries made together all count."""
+    """0 = the right one, or none is set; WRONG; LOCKED after five wrong in a row: a minute without tries, twice as long
+    at each new round of five, at most an hour. The count is read and written under a lock: tries made together all
+    count."""
     with files.locked(LOCK, float(os.environ.get("OTR_LOCK_WAIT", "30"))) as mine:
         return _check(typed, asked_by) if mine else LOCKED
 
@@ -127,8 +131,8 @@ def _rewrite(file: Path, add: str = "") -> None:
 
 
 def migrate() -> None:
-    """A hash that came in a settings file (a site.conf of an update or of the site stick, a device of before 0.5.0) goes to
-    its file of root. Not while an older version it was handed back to is being installed."""
+    """A hash that came in a settings file (a site.conf of an update or of the site stick, a device of before 0.5.0)
+    goes to its file of root. Not while an older version it was handed back to is being installed."""
     if os.getuid() or (HANDBACK.exists() and device.updating() is not None):
         return
     for settings_file, own in ((paths.CONF, OWN), (paths.SITE, SITE)):
@@ -140,8 +144,9 @@ def migrate() -> None:
 
 
 def hand_back() -> None:
-    """Going back to a version from before the files of root (before 0.5.0): it reads the hash from the settings, without this
-    they would open with no PIN. What that version changes is what counts at the next update (migrate). OSError: not done."""
+    """Going back to a version from before the files of root (before 0.5.0): it reads the hash from the settings,
+    without this they would open with no PIN. What that version changes is what counts at the next update (migrate).
+    OSError: not done."""
     HANDBACK.touch()
     for own, settings_file in ((OWN, paths.CONF), (SITE, paths.SITE)):
         if (value := _in(files.read(own))) is not None:

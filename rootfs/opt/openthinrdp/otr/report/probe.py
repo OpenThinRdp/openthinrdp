@@ -1,10 +1,11 @@
-"""run report.probe: the management folder tried with the settings of the form, before Save; as root, for the settings screen.
+"""run report.probe: the management folder tried with the settings of the form, before Save; as root, for the settings
+screen.
 
-Standard input, one KEY=value a line: MGMT_SHARE, MGMT_USER, MGMT_PASSWORD, DOMAIN, and SETTINGS_PIN as typed. The kiosk account
-needs the PIN (when one is set), as for a save: it can ask for this without the screen, and the saved password would go, as NTLM,
-to whatever server it named. The folder is mounted read-only in a folder of its own, read and unmounted at once. One line out, in
-the language of the device; exit 0 only when the folder was read.
-"""
+Standard input, one KEY=value a line: MGMT_SHARE, MGMT_USER, MGMT_PASSWORD, DOMAIN, and SETTINGS_PIN as typed. The kiosk
+account needs the PIN (when one is set), as for a save: it can ask for this without the screen, and the saved password
+would go, as NTLM, to whatever server it named. The folder is mounted read-only in a folder of its own, read and
+unmounted at once. One line out, in the language of the device; exit 0 only when the folder was read."""
+
 import re
 import sys
 import tempfile
@@ -41,8 +42,8 @@ def same_share(one: str, other: str) -> bool:
 
 
 def account(form: dict[str, str], saved: dict[str, str], same_folder: bool) -> Account | None:
-    """The account to try. The saved password goes with the saved account and the saved folder only: a new user, or another
-    folder, typed without the password is not tried with it."""
+    """The account to try. The saved password goes with the saved account and the saved folder only: a new user, or
+    another folder, typed without the password is not tried with it."""
     user, domain = split_account(form.get("MGMT_USER", ""), form.get("DOMAIN", ""))
     password = form.get("MGMT_PASSWORD", "")
     if not password and same_folder and user in ("", saved.get("username", "")):

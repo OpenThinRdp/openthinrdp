@@ -1,8 +1,8 @@
 """Check the settings of a file, save them, put them to use: save-config.sh.
 
-Nothing changes before everything is valid; what is wrong goes to stdout, a line each, with exit code 1. A line "NOTE: ..."
-goes with a save that was done.
-"""
+Nothing changes before everything is valid; what is wrong goes to stdout, a line each, with exit code 1. A line "NOTE:
+..." goes with a save that was done."""
+
 import argparse
 import contextlib
 import fcntl
@@ -37,6 +37,7 @@ def explained(check: Check, say: texts.Texts) -> list[str]:
 
 def printed(check: Check) -> list[str]:
     """Every setting in its stored form, the secrets as a hash: central-apply.sh compares like with like."""
+
     def secret(value: str) -> str:
         return hashlib.sha256(files.to_bytes(value)).hexdigest() if value else ""
 
@@ -53,9 +54,13 @@ def printed(check: Check) -> list[str]:
 
 
 def store(check: Check) -> None:
-    """The settings file of the device: only what differs from the organization's and the project's. ANON_STATS stays even
-    when it is the same: the line says that somebody chose it."""
-    kept = [k for k in check.settings.keys if (k in check.given or k in check.settings.device) and k not in ("HOSTNAME", pin.KEY)]
+    """The settings file of the device: only what differs from the organization's and the project's. ANON_STATS stays
+    even when it is the same: the line says that somebody chose it."""
+    kept = [
+        k
+        for k in check.settings.keys
+        if (k in check.given or k in check.settings.device) and k not in ("HOSTNAME", pin.KEY)
+    ]
     lines = [f"{k}={check.values[k]}\n" for k in kept if k == "ANON_STATS" or check.values[k] != check.settings.base(k)]
     where = pin.OWN
     try:
@@ -63,7 +68,12 @@ def store(check: Check) -> None:
         if pin.KEY in check.given or pin.OWN.exists():
             pin.store(check.values[pin.KEY], check.settings)
         where = paths.CONF
-        files.write(where, "".join(["# Settings of this device, written by save-config.sh. See /opt/openthinrdp/defaults.conf.\n", *lines]))
+        files.write(
+            where,
+            "".join(
+                ["# Settings of this device, written by save-config.sh. See /opt/openthinrdp/defaults.conf.\n", *lines]
+            ),
+        )
     except OSError as e:
         raise Failed("BAD_WRITE", str(where)) from e
 
@@ -78,7 +88,10 @@ def notes(check: Check, pending: list[str], outdated: list[str], failed: list[st
     """What the person must know of a save that was done; the events say it too."""
     said = []
     if pending:
-        events.event(f"settings changed with the PIN over the management folder, kept for the file of this device in the folder: {' '.join(pending)}")
+        events.event(
+            "settings changed with the PIN over the management folder, kept for the file of this device "
+            f"in the folder: {' '.join(pending)}"
+        )
         said.append(("PENDING_FOR_MANAGER", " ".join(pending)))
     if failed:
         events.event(f"settings: saved, but not all of them are in use yet: {' '.join(failed)} failed")
@@ -87,16 +100,23 @@ def notes(check: Check, pending: list[str], outdated: list[str], failed: list[st
         events.event(f"settings: saved values not valid any more, back to the project default: {' '.join(outdated)}")
         said.append(("BAD_HEALED", " ".join(outdated)))
     if check.lost_language:
-        events.event(f"settings: language {check.lost_language} has no file on this device "
-                     "(not in the image, not in config\\lang of the management folder): English")
+        events.event(
+            f"settings: language {check.lost_language} has no file on this device "
+            "(not in the image, not in config\\lang of the management folder): English"
+        )
     if check.lost_wifi_key:
         network = check.values["WIFI_SSID"]
-        events.event(f"settings: the Wi-Fi key of {network} is not readable on this device (TPM: {vault.mode()}), other settings saved")
+        events.event(
+            f"settings: the Wi-Fi key of {network} is not readable on this device (TPM: {vault.mode()}), "
+            "other settings saved"
+        )
         said.append(("BAD_WIFIKEYLOST", network))
     return said
 
 
-def _run(given: dict[str, str], device: Device, say: texts.Texts, settings: conf.Layers, *, heal: bool, only_check: bool) -> list[str]:
+def _run(
+    given: dict[str, str], device: Device, say: texts.Texts, settings: conf.Layers, *, heal: bool, only_check: bool
+) -> list[str]:
     with_pin = device.from_kiosk and not only_check and kiosk.pin_given(given, settings)
     check = Check(given, settings, schema.load(), device, lenient=heal)
     pending = kiosk.pending(check, with_pin=with_pin) if device.from_kiosk else []
@@ -114,7 +134,9 @@ def _run(given: dict[str, str], device: Device, say: texts.Texts, settings: conf
     return [f"NOTE: {say.say(text, value)}" for text, value in notes(check, pending, outdated, failed)]
 
 
-def save(given: dict[str, str] | None, device: Device, *, heal: bool = False, only_check: bool = False) -> tuple[bool, list[str]]:
+def save(
+    given: dict[str, str] | None, device: Device, *, heal: bool = False, only_check: bool = False
+) -> tuple[bool, list[str]]:
     """Done or not, and the lines to say, in the language of the device."""
     with lock():
         device.prepare()
@@ -133,7 +155,7 @@ def save(given: dict[str, str] | None, device: Device, *, heal: bool = False, on
 
 
 def main(arguments: list[str]) -> int:
-    sys.stdout.reconfigure(encoding=files.ENCODING, errors=files.ERRORS)      # type: ignore[union-attr]
+    sys.stdout.reconfigure(encoding=files.ENCODING, errors=files.ERRORS)  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(prog="save-config.sh", description="Check, save and apply the settings of a file.")
     parser.add_argument("file", help="KEY=value lines; a key not in it keeps its value")
     parser.add_argument("--print", action="store_true", help="only check, and print every setting in its stored form")

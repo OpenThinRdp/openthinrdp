@@ -1,4 +1,6 @@
-"""What the kiosk account may save. Its screens ask for the PIN too, but the kiosk can ask otrd for the save without them."""
+"""What the kiosk account may save. Its screens ask for the PIN too, but the kiosk can ask otrd for the save without
+them."""
+
 import re
 
 from .. import conf, events
@@ -37,9 +39,9 @@ def pin_given(given: dict[str, str], settings: conf.Layers) -> bool:
 
 
 def pending(check: Check, *, with_pin: bool) -> list[str]:
-    """With a management folder: the keys it sets, changed here by who has the PIN. They are in use at once and kept for the
-    file of this device: the manager takes them over SSH, the device never writes the folder. Refused: the keys that decide who
-    controls the device, always; the others without a PIN."""
+    """With a management folder: the keys it sets, changed here by who has the PIN. They are in use at once and kept for
+    the file of this device: the manager takes them over SSH, the device never writes the folder. Refused: the keys that
+    decide who controls the device, always; the others without a PIN."""
     folder = central.keys()
     if folder is None:
         return []
@@ -48,12 +50,14 @@ def pending(check: Check, *, with_pin: bool) -> list[str]:
     allowed = with_pin and bool(pin.saved(check.settings))
     locked = [k for k in changed if not allowed or k in fixed or k in WIFI_KEYS]
     if locked:
-        events.event(f"settings from the kiosk refused: set by the management folder or kept for it ({' '.join(locked)})")
+        events.event(
+            f"settings from the kiosk refused: set by the management folder or kept for it ({' '.join(locked)})"
+        )
         raise Refused("BAD_CENTRAL_LOCKED", " ".join(locked))
     return changed
 
 
 def _changed(check: Check, key: str) -> bool:
-    if key == "HOSTNAME":           # not in a settings file
+    if key == "HOSTNAME":  # not in a settings file
         return key in check.given and check.new(key) != check.device.hostname
     return check.changed(key)

@@ -1,4 +1,5 @@
 """The settings page, made from settings.schema: its sections and fields are the "#page" lines there."""
+
 import asyncio
 import ipaddress
 from pathlib import Path
@@ -23,10 +24,10 @@ from .widgets import actions, button, label, restyle, row, scrolled
 if TYPE_CHECKING:
     from ..state import Kiosk
 
-TAILSCALE = paths.RUN / "openthinrdp-tailscale"         # the state as vpn.sh writes it: "kind data"
+TAILSCALE = paths.RUN / "openthinrdp-tailscale"  # the state as vpn.sh writes it: "kind data"
 TERMINAL = ("xterm", "-fa", "Monospace", "-fs", "11")
 BLUETOOTH = Path("/sys/class/bluetooth")
-PASSWORDS = {"WIFI_PSK", "EAP_PASSWORD", "MGMT_PASSWORD"}       # not all in the schema, never shown
+PASSWORDS = {"WIFI_PSK", "EAP_PASSWORD", "MGMT_PASSWORD"}  # not all in the schema, never shown
 
 
 def _tailscale(kiosk: "Kiosk") -> str:
@@ -42,24 +43,31 @@ def _tailscale(kiosk: "Kiosk") -> str:
 async def _values(kiosk: "Kiosk") -> dict[str, str]:
     """What the fields show: the settings, and where they say nothing what the device really has."""
     settings = kiosk.settings
-    shown = {"HOSTNAME": kiosk.device, "SETUP": central.setup_kind(settings) or "workgroup", "KEYBOARD": keyboard.wanted(settings),
-             "DOT1X_STATE": (await shell.answer(paths.HOME / "dot1x.sh", "status")).strip(),
-             "TS_STATE": _tailscale(kiosk)}
+    shown = {
+        "HOSTNAME": kiosk.device,
+        "SETUP": central.setup_kind(settings) or "workgroup",
+        "KEYBOARD": keyboard.wanted(settings),
+        "DOT1X_STATE": (await shell.answer(paths.HOME / "dot1x.sh", "status")).strip(),
+        "TS_STATE": _tailscale(kiosk),
+    }
     found, gateway = hardware.address(hardware.network().main), hardware.route()[0]
     if settings.get("NETMODE") != "static" and found:
         address = ipaddress.ip_interface(found)
-        shown |= {"IPADDR": str(address.ip), "NETMASK": str(address.netmask)} | ({"GATEWAY": gateway} if gateway else {})
+        shown |= {"IPADDR": str(address.ip), "NETMASK": str(address.netmask)} | (
+            {"GATEWAY": gateway} if gateway else {}
+        )
     return shown
 
 
 class Form:
     """The fields of the page, by section."""
 
-    def __init__(self, kiosk: "Kiosk", page: Page, pages: Schema, shown: dict[str, str], edits: dict[str, str],
-                 pin_typed: str) -> None:
+    def __init__(
+        self, kiosk: "Kiosk", page: Page, pages: Schema, shown: dict[str, str], edits: dict[str, str], pin_typed: str
+    ) -> None:
         self.kiosk, self.page, self.pin, self.before = kiosk, page, pin_typed, edits
         self.fields: dict[str, Field] = {}
-        self.first: dict[str, str] = {}                 # what each held when the page opened
+        self.first: dict[str, str] = {}  # what each held when the page opened
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True)
         kind = shown["SETUP"]
         for section, items in pages.pages.items():
@@ -67,8 +75,14 @@ class Form:
             here = [name for name, _, only in wanted if only in ("", kind)]
             if not here:
                 continue
-            grid = Gtk.Grid(column_spacing=dp(22), row_spacing=dp(4), margin_start=dp(22), margin_end=dp(14), margin_top=dp(4),
-                            margin_bottom=dp(10))
+            grid = Gtk.Grid(
+                column_spacing=dp(22),
+                row_spacing=dp(4),
+                margin_start=dp(22),
+                margin_end=dp(14),
+                margin_top=dp(4),
+                margin_bottom=dp(10),
+            )
             for item in here:
                 key, _, text = item.partition("=")
                 self._add(grid, pages.settings.get(key) or Setting(key, "text"), text or key, shown)
@@ -118,8 +132,16 @@ class Form:
         async def test(pressed: Gtk.Button) -> None:
             pressed.set_sensitive(False)
             answer.set_text(say.show("SHARE_TESTING"))
-            typed = {name: self.fields[key][1]() for name, key in
-                     (("share", "MGMT_SHARE"), ("user", "MGMT_USER"), ("password", "MGMT_PASSWORD"), ("domain", "DOMAIN")) if key in self.fields}
+            typed = {
+                name: self.fields[key][1]()
+                for name, key in (
+                    ("share", "MGMT_SHARE"),
+                    ("user", "MGMT_USER"),
+                    ("password", "MGMT_PASSWORD"),
+                    ("domain", "DOMAIN"),
+                )
+                if key in self.fields
+            }
             said = await client.request("folder.test", pin=self.pin, **typed)
             answer.set_text(said.lines[-1] if said.lines else "")
             pressed.set_sensitive(True)
@@ -139,17 +161,25 @@ class Form:
         settings = self.kiosk.settings
         now = {key: get() for key, (_, get) in self.fields.items()}
         stored = {key: self.kiosk.device if key == "HOSTNAME" else settings.get(key) for key in now}
-        changed = {key: value for key, value in now.items() if key not in PASSWORDS and key != "KEYBOARD" and value != stored[key]}
+        changed = {
+            key: value
+            for key, value in now.items()
+            if key not in PASSWORDS and key != "KEYBOARD" and value != stored[key]
+        }
         changed |= {key: now[key] for key in PASSWORDS if now.get(key)}
-        # the keyboard only when it, or the language, was changed here: empty when it is the language's own, so it goes on
-        # following the language; else the one the field shows, so changing the language never changes the keys under the fingers
-        if "KEYBOARD" in now and (now["KEYBOARD"] != self.first["KEYBOARD"] or now["LANGUAGE"] != self.first["LANGUAGE"]):
+        # the keyboard only when it, or the language, was changed here: empty when it is the language's own, so it goes
+        # on following the language; else the one the field shows, so changing the language never changes the keys under
+        # the fingers
+        if "KEYBOARD" in now and (
+            now["KEYBOARD"] != self.first["KEYBOARD"] or now["LANGUAGE"] != self.first["LANGUAGE"]
+        ):
             changed["KEYBOARD"] = "" if now["KEYBOARD"] == keyboard.of_language(now["LANGUAGE"]) else now["KEYBOARD"]
         return changed
 
 
 async def open(kiosk: "Kiosk") -> None:
-    """Drawn again, with what was typed, after the terminal and the pages of the Wi-Fi and of Bluetooth; and when the kind of setup changes."""
+    """Drawn again, with what was typed, after the terminal and the pages of the Wi-Fi and of Bluetooth; and when the
+    kind of setup changes."""
     typed = await pin.ask(kiosk)
     edits: dict[str, str] | None = {}
     while typed is not None and edits is not None:
@@ -171,10 +201,21 @@ async def _page(kiosk: "Kiosk", typed: str, edits: dict[str, str]) -> dict[str, 
         body = row(sidebar, form.stack, vexpand=True)
         said = label("", "text", chars=100, left=True)
         buttons = row(actions(page, bar), gap=10)
-        buttons.pack_end(actions(page, [Button("close", say.show("CLOSE")), Button("save", say.show("SAVE"), main=True)]), False, False, 0)
+        buttons.pack_end(
+            actions(page, [Button("close", say.show("CLOSE")), Button("save", say.show("SAVE"), main=True)]),
+            False,
+            False,
+            0,
+        )
         page.card.set_spacing(dp(14))
         status = await diagnostics.status(kiosk)
-        for widget in (label(say.show("SETTINGS"), "heading", left=True), label(status, "small", chars=140, left=True), body, said, buttons):
+        for widget in (
+            label(say.show("SETTINGS"), "heading", left=True),
+            label(status, "small", chars=140, left=True),
+            body,
+            said,
+            buttons,
+        ):
             page.card.add(widget)
         page.escape("close")
         page.body.show_all()
@@ -197,7 +238,7 @@ async def _page(kiosk: "Kiosk", typed: str, edits: dict[str, str]) -> dict[str, 
             broker, kind = kiosk.settings.get("BROKER"), central.setup_kind(kiosk.settings)
             changes = form.changes()
             pin_too = {"SETTINGS_PIN": typed} if typed else {}
-            answer = await kiosk.save(**changes, **pin_too) if changes else client.Answer()      # otrd takes no empty save
+            answer = await kiosk.save(**changes, **pin_too) if changes else client.Answer()  # otrd takes no empty save
             page.card.set_sensitive(True)
             if not answer.code:
                 break
@@ -217,10 +258,11 @@ async def _saved(kiosk: "Kiosk", changes: dict[str, str], answer: client.Answer,
     now = central.setup_kind(kiosk.settings)
     if "SETUP" in changes and now != (kind or "workgroup"):
         event(f"kind of setup: {kind or 'workgroup'} -> {now}")
-        return True                 # the fields of the other kind
+        return True  # the fields of the other kind
     if changes.get("REMEMBER_PASSWORD") == "off":
         await client.request("password.forget")
-    # one PC: a new address is checked at once, so a wrong one or Remote Desktop off is said now and not at the first sign-in
+    # one PC: a new address is checked at once, so a wrong one or Remote Desktop off is said now and not at the first
+    # sign-in
     address = kiosk.settings.get("BROKER")
     return now == "workgroup" and address not in ("", broker) and await _check(kiosk, address)
 

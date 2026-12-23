@@ -1,8 +1,9 @@
 """Is there an update for this device, and may it be installed now? Run by the report every few minutes.
 
-github: the project's releases, asked at most every 3 hours. A device of a management folder (share) installs only what its site
-published there, never a release by itself. Never an older version than the running one, unless UPDATE_TO names it.
-"""
+github: the project's releases, asked at most every 3 hours. A device of a management folder (share) installs only what
+its site published there, never a release by itself. Never an older version than the running one, unless UPDATE_TO names
+it."""
+
 import fcntl
 import hashlib
 import re
@@ -16,13 +17,13 @@ from ..settings import central
 from . import work
 from .source import INDEX, Folder, Index, Release, Silent, Source, get_signed, unpack
 
-ASKED = paths.KIOSK_RUN / "openthinrdp-update-now"      # "Update now" pressed on the sign-in screen
-ANSWER = paths.RUN / "openthinrdp-update-answer"        # for who pressed it: "started", or why not
-LIVE_OLD = paths.RUN / "openthinrdp-live-old"           # for the sign-in screen: this stick has to be written again
+ASKED = paths.KIOSK_RUN / "openthinrdp-update-now"  # "Update now" pressed on the sign-in screen
+ANSWER = paths.RUN / "openthinrdp-update-answer"  # for who pressed it: "started", or why not
+LIVE_OLD = paths.RUN / "openthinrdp-live-old"  # for the sign-in screen: this stick has to be written again
 ANSWERED = work.DIR / "github-checked"
-OLDEST = "0.2.0"            # the first version that knows UPDATE_TO: an older one would go straight up again
+OLDEST = "0.2.0"  # the first version that knows UPDATE_TO: an older one would go straight up again
 PAUSE = 3 * 3600
-GUESS = 50 << 10            # KB: the size of a package not downloaded yet
+GUESS = 50 << 10  # KB: the size of a package not downloaded yet
 
 
 class Ends(Exception):
@@ -74,8 +75,8 @@ class Check:
     # the index
 
     def _newer(self) -> None:
-        """A managed device only says that the project has a newer version (updates\\available, put there by the manager), until the
-        site ignores it; never when it misses a security fix."""
+        """A managed device only says that the project has a newer version (updates\\available, put there by the
+        manager), until the site ignores it; never when it misses a security fix."""
         band, running = "", work.running()
         if self.folder and running:
             copy = work.DIR / "available.txt"
@@ -100,7 +101,7 @@ class Check:
         project, site = signed.project(), signed.site()
         if not self.folder:
             keys = [project]
-        else:       # with UPDATE_KEY=site only its own, once the device has it: a device is never left without updates
+        else:  # with UPDATE_KEY=site only its own, once the device has it: a device is never left without updates
             keys = [site] if self.settings.get("UPDATE_KEY") == "site" and site.there else [project, site]
         if not any(key.there for key in keys):
             raise Ends("updates disabled: no signing key")
@@ -144,7 +145,7 @@ class Check:
         asked = f"{self.to} {'beta' if beta else 'stable'}"
         if not self.at_once and work.younger(ANSWERED, PAUSE) and (files.read(ANSWERED) or "").strip() == asked:
             raise Ends
-        ANSWERED.unlink(missing_ok=True)            # only an answer makes the next check wait
+        ANSWERED.unlink(missing_ok=True)  # only an answer makes the next check wait
         source: Source | None = Release(self.repository, "" if self.to == "latest" else f"v{self.to}")
         if not get_signed(source, INDEX, copy, keys):
             source = None
@@ -156,7 +157,8 @@ class Check:
         return source
 
     def _beta(self, copy: Path, keys: list[signed.Key], release: Source | None) -> Source | None:
-        """The release tagged "beta", when its version is newer than the last release. A newer release takes its place by itself."""
+        """The release tagged "beta", when its version is newer than the last release. A newer release takes its place
+        by itself."""
         beta, other = Release(self.repository, "beta"), work.DIR / "LATEST.beta"
         if not get_signed(beta, INDEX, other, keys):
             return release
@@ -183,8 +185,11 @@ class Check:
         if device.keeps_nothing():
             if not self.folder and not back:
                 files.write(LIVE_OLD, f"{running} {version}\n")
-            raise Ends("SKIPPED: a live system that keeps nothing (no settings partition in use): an update now would be lost at "
-                       "the next start")
+            raise Ends(
+                "SKIPPED: a live system that keeps nothing (no settings partition in use): an update now "
+                "would be lost at "
+                "the next start"
+            )
         if self.pressed:
             attempts.count = 0
         if attempts.count >= attempts.MOST:
@@ -196,7 +201,7 @@ class Check:
     def _download(self, source: Source, index: Index) -> Path:
         """The package, here and whole. It must fit three times over: itself, unpacked, and what it installs."""
         package, version = work.DIR / index.package, index.version
-        cut = Path((files.read(work.DIR / "unfinished") or "").strip())      # lib/resume.sh: still to be finished
+        cut = Path((files.read(work.DIR / "unfinished") or "").strip())  # lib/resume.sh: still to be finished
         for old in [*work.DIR.glob("pkg-*"), *work.DIR.glob("*.tar.gz"), *work.DIR.glob("*.part")]:
             if old not in (work.package(version), package, cut):
                 shutil.rmtree(old) if old.is_dir() else old.unlink()
@@ -211,8 +216,11 @@ class Check:
             whole = got and index.is_of(part)
             if not whole:
                 part.unlink(missing_ok=True)
-                raise Ends(f"ERROR {version}: package hash differs from {INDEX} (incomplete copy?)" if got else
-                           f"ERROR {version}: download of {index.package} failed ({self.channel})")
+                raise Ends(
+                    f"ERROR {version}: package hash differs from {INDEX} (incomplete copy?)"
+                    if got
+                    else f"ERROR {version}: download of {index.package} failed ({self.channel})"
+                )
             part.rename(package)
         self._room(version, (package.stat().st_size >> 10) * 2)
         return package
@@ -228,18 +236,24 @@ class Check:
         raise Ends(f"SKIPPED {version}: {short} ({self.channel})")
 
     def _allowed(self, index: Index, back: bool) -> None:
-        """A managed device crosses a major version (one that changes how a session connects or runs) once the manager released it
-        (UPDATE_MAJOR), and installs in its UPDATE_HOURS. Any other installs at once: left old, it keeps the faults fixed since."""
+        """A managed device crosses a major version (one that changes how a session connects or runs) once the manager
+        released it (UPDATE_MAJOR), and installs in its UPDATE_HOURS. Any other installs at once: left old, it keeps the
+        faults fixed since."""
         if not self.managed:
             return
         version, major, released = index.version, index.major, self.settings.get("UPDATE_MAJOR")
         crosses = major and not back and not work.reaches(work.running(), major) and work.reaches(version, major)
         if crosses and not (released and work.reaches(released, major)):
-            raise Ends(f"found {version} ({self.channel}): major update ({major}), installed once it is released from the manager")
+            raise Ends(
+                f"found {version} ({self.channel}): major update ({major}), installed once it is released "
+                "from the manager"
+            )
         hours = self.settings.get("UPDATE_HOURS")
         if not self.at_once and outside(hours, time.localtime().tm_hour):
             start, end = (int(hour) for hour in hours.split("-"))
-            raise Ends(f"found {version} ({self.channel}{self.note}): installs between {start}:00 and {end}:00 (UPDATE_HOURS)")
+            raise Ends(
+                f"found {version} ({self.channel}{self.note}): installs between {start}:00 and {end}:00 (UPDATE_HOURS)"
+            )
 
     def _start(self, index: Index, package: Path, back: bool) -> None:
         """The install, in a unit of its own."""
@@ -251,10 +265,21 @@ class Check:
         going = f"going back from {work.running()}, " if back else ""
         work.say(f"found {version} ({self.channel}{self.note}): {going}install started")
         attempts.count += 1
-        if not shell.succeeds("systemd-run", "--unit=openthinrdp-update", "--collect", "--no-block", "--property=Nice=10",
-                              paths.HOME / "auto-update.sh", "install", version, *(["downgrade"] if back else [])):
+        if not shell.succeeds(
+            "systemd-run",
+            "--unit=openthinrdp-update",
+            "--collect",
+            "--no-block",
+            "--property=Nice=10",
+            paths.HOME / "auto-update.sh",
+            "install",
+            version,
+            *(["downgrade"] if back else []),
+        ):
             attempts.count -= 1
-            raise Ends(f"ERROR {version}: the install could not be started (systemd-run), tried again at the next check")
+            raise Ends(
+                f"ERROR {version}: the install could not be started (systemd-run), tried again at the next check"
+            )
         if back:
             event(f"software update: going back from {work.running()} to {version} (UPDATE_TO)")
 
@@ -265,8 +290,11 @@ def _retry_missing() -> None:
     if not packages or work.younger(tried, 3600):
         return
     tried.touch()
-    done = shell.call("common apt", 'DEBIAN_FRONTEND=noninteractive dpkg --configure -a; apt_update; '
-                                    '[ -z "$(apt_fits "$@")" ] && apt_install "$@"', *packages)
+    done = shell.call(
+        "common apt",
+        'DEBIAN_FRONTEND=noninteractive dpkg --configure -a; apt_update; [ -z "$(apt_fits "$@")" ] && apt_install "$@"',
+        *packages,
+    )
     if done.returncode == 0:
         work.MISSING.unlink(missing_ok=True)
         event(f"software update: the packages that were missing are installed now: {' '.join(packages)}")

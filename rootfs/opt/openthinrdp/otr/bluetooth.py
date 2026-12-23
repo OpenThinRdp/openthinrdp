@@ -1,10 +1,11 @@
 """run bluetooth scan | pair MAC | remove MAC: headsets, keyboards, mice, as root, for the settings screen.
 
-scan prints what is around after 8 s, one a line: MAC, name, 1 when paired. pair: paired, trusted (it comes back by itself at
-every start) and connected. A device that wants a code typed on it cannot be paired from here: no agent shows it. Pairing is
-"just works", nothing shown on either side, so the page says it is not verified. A failure prints one line in the language of the
-device. Exit: 0 done, 1 failed, 2 bad use or address, 3 no adapter, 4 not installed, 5 wrong PIN, 6 busy, 7 service not started.
-"""
+scan prints what is around after 8 s, one a line: MAC, name, 1 when paired. pair: paired, trusted (it comes back by
+itself at every start) and connected. A device that wants a code typed on it cannot be paired from here: no agent shows
+it. Pairing is "just works", nothing shown on either side, so the page says it is not verified. A failure prints one
+line in the language of the device. Exit: 0 done, 1 failed, 2 bad use or address, 3 no adapter, 4 not installed, 5 wrong
+PIN, 6 busy, 7 service not started."""
+
 import os
 import pwd
 import re
@@ -21,7 +22,7 @@ from .settings import pin
 from .settings.device import started_by_kiosk
 
 ADAPTERS = Path("/sys/class/bluetooth")
-LOCK = paths.RUN / "openthinrdp-bt.lock"        # one run at a time: two bluetoothctl sessions collide
+LOCK = paths.RUN / "openthinrdp-bt.lock"  # one run at a time: two bluetoothctl sessions collide
 LOCK_WAIT = 60
 MAC = re.compile(r"([0-9A-F]{2}:){5}[0-9A-F]{2}")
 
@@ -36,8 +37,14 @@ class Ends(Exception):
 
 def bluetoothctl(*arguments: str) -> tuple[int, str]:
     """Its exit code and all it says."""
-    done = subprocess.run(["bluetoothctl", *arguments], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding=files.ENCODING,
-                          errors="replace", check=False)
+    done = subprocess.run(
+        ["bluetoothctl", *arguments],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding=files.ENCODING,
+        errors="replace",
+        check=False,
+    )
     return done.returncode, done.stdout
 
 
@@ -59,8 +66,18 @@ def install() -> None:
         events.event("Bluetooth: the package could not be installed")
         raise Ends(4, "BT_NOINSTALL")
     user = pwd.getpwnam(paths.KIOSK_USER).pw_uid
-    shell.succeeds("runuser", "-u", paths.KIOSK_USER, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{user}",
-                   "systemctl", "--user", "restart", "wireplumber")
+    shell.succeeds(
+        "runuser",
+        "-u",
+        paths.KIOSK_USER,
+        "--",
+        "env",
+        f"XDG_RUNTIME_DIR=/run/user/{user}",
+        "systemctl",
+        "--user",
+        "restart",
+        "wireplumber",
+    )
 
 
 def start_service() -> None:
@@ -122,7 +139,7 @@ def remove(mac: str) -> None:
         events.event(f"Bluetooth: removing {mac} failed: {last}")
         raise Ends(1, "BT_REMOVE_FAIL")
     events.event(f"Bluetooth: {mac} removed")
-    if not list(devices("Paired")):         # the last one gone: the service off again at the next starts
+    if not list(devices("Paired")):  # the last one gone: the service off again at the next starts
         shell.succeeds("systemctl", "disable", "bluetooth")
 
 

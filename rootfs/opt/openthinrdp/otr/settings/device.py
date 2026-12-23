@@ -1,4 +1,5 @@
 """What the check of the settings must know of the device itself: its name, its programs, its secrets."""
+
 import os
 import pwd
 import re
@@ -24,7 +25,7 @@ def started_by_kiosk() -> bool:
 
 class Device:
     def __init__(self, *, for_kiosk: bool = False) -> None:
-        self.from_kiosk = for_kiosk         # who asks: the kiosk account may change less than root
+        self.from_kiosk = for_kiosk  # who asks: the kiosk account may change less than root
 
     @cached_property
     def hostname(self) -> str:

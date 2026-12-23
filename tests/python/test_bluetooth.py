@@ -1,4 +1,5 @@
 """The Bluetooth page, with a bluetoothctl that says what the test wants."""
+
 import contextlib
 import io
 import tempfile
@@ -8,8 +9,10 @@ from unittest import mock
 
 from otr import bluetooth, files
 
-LISTED = ("Device AA:BB:CC:DD:EE:01 Speaker\t1\nDevice AA:BB:CC:DD:EE:02 Mouse\n"
-          "Device AA:BB:CC:DD:EE:03 AA-BB-CC-DD-EE-03\nDevice AA:BB:CC:DD:EE:04 Key\x1bboard\nDevice nonsense Bad\n")
+LISTED = (
+    "Device AA:BB:CC:DD:EE:01 Speaker\t1\nDevice AA:BB:CC:DD:EE:02 Mouse\n"
+    "Device AA:BB:CC:DD:EE:03 AA-BB-CC-DD-EE-03\nDevice AA:BB:CC:DD:EE:04 Key\x1bboard\nDevice nonsense Bad\n"
+)
 MAC = "AA:BB:CC:DD:EE:09"
 
 
@@ -21,8 +24,11 @@ class Page(unittest.TestCase):
         (self.dir / "hci0").mkdir()
         self.asked: list[str] = []
         self.said: list[str] = []
-        self.says = {"devices": (0, LISTED), "devices Paired": (0, "Device AA:BB:CC:DD:EE:02 Mouse\n"),
-                     "info": (0, "\tName: Headset\n")}
+        self.says = {
+            "devices": (0, LISTED),
+            "devices Paired": (0, "Device AA:BB:CC:DD:EE:02 Mouse\n"),
+            "info": (0, "\tName: Headset\n"),
+        }
         for target, name, value in (
             (bluetooth, "ADAPTERS", self.dir),
             (bluetooth, "LOCK", self.dir / "lock"),
@@ -47,8 +53,10 @@ class Page(unittest.TestCase):
             return bluetooth.main(list(arguments)), out.getvalue()
 
     def test_scan(self) -> None:
-        self.assertEqual(self.run_it("scan"), (0, "AA:BB:CC:DD:EE:01\tSpeaker1\t0\nAA:BB:CC:DD:EE:02\tMouse\t1\n"
-                                                  "AA:BB:CC:DD:EE:04\tKeyboard\t0\n"))
+        self.assertEqual(
+            self.run_it("scan"),
+            (0, "AA:BB:CC:DD:EE:01\tSpeaker1\t0\nAA:BB:CC:DD:EE:02\tMouse\t1\nAA:BB:CC:DD:EE:04\tKeyboard\t0\n"),
+        )
 
     def test_a_bad_address_is_not_asked(self) -> None:
         for arguments in (("pair", "AA:BB;id"), ("pair", "zz"), ("remove", ""), ("forget", MAC)):
@@ -78,9 +86,11 @@ class Page(unittest.TestCase):
     def test_busy_no_adapter_and_wrong_pin(self) -> None:
         with files.locked(self.dir / "lock", 0):
             self.assertEqual(self.run_it("scan")[0], 6)
-        with mock.patch.object(bluetooth, "started_by_kiosk", lambda: True), \
-                mock.patch.object(bluetooth.pin, "check", lambda *_: 1), \
-                mock.patch.object(bluetooth.sys, "stdin", mock.Mock(buffer=io.BytesIO(b"9999\n"))):
+        with (
+            mock.patch.object(bluetooth, "started_by_kiosk", lambda: True),
+            mock.patch.object(bluetooth.pin, "check", lambda *_: 1),
+            mock.patch.object(bluetooth.sys, "stdin", mock.Mock(buffer=io.BytesIO(b"9999\n"))),
+        ):
             code, shown = self.run_it("pair", MAC)
         self.assertEqual(code, 5)
         self.assertIn("PIN", shown)

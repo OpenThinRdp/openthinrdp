@@ -1,6 +1,7 @@
 """The installer, started by openthinrdp-install.service from the entries of the boot menu of the ISO:
 otr.install=disk (asks before erasing), alongside (only the free space), unattended (no question when the disk is
 certain). Answers of build.conf in /etc/openthinrdp/install.conf: AUTO_INSTALL, INSTALL_DISK, LOCALE."""
+
 import subprocess
 import time
 from pathlib import Path
@@ -22,6 +23,7 @@ def option(cmdline: str, key: str) -> str:
 
 def choose(console: Console, found: list[disks.Disk], mode: str, named: str) -> disks.Disk | None:
     """The disk to install on, asked for as much as the mode and the answers leave to ask."""
+
     def line(disk: disks.Disk) -> str:
         card = f" ({console.texts.show('INST_CARD')})" if disk.card else ""
         return f"{disk.path}  {layout.gib(disk.size)}  {disk.model}{card}"
@@ -39,7 +41,9 @@ def choose(console: Console, found: list[disks.Disk], mode: str, named: str) -> 
             return None
         disk = found[number - 1]
     heading, yes = ("INST_ALONGSIDE", "INST_YES_ALONGSIDE") if mode == "alongside" else ("INST_ERASE", "INST_YES_ERASE")
-    return disk if console.choose(f"{console.texts.show(heading)}\n\n  {line(disk)}", [console.texts.show(yes)]) else None
+    return (
+        disk if console.choose(f"{console.texts.show(heading)}\n\n  {line(disk)}", [console.texts.show(yes)]) else None
+    )
 
 
 def answers(console: Console) -> dict[str, str]:
@@ -64,7 +68,10 @@ def answers(console: Console) -> dict[str, str]:
 
 def apply_answers(given: dict[str, str]) -> None:
     keyboard = system.TARGET / "etc/default/keyboard"
-    lines = [f'XKBLAYOUT="{given["keyboard"]}"' if line.startswith("XKBLAYOUT=") else line for line in (files.read(keyboard) or "").splitlines()]
+    lines = [
+        f'XKBLAYOUT="{given["keyboard"]}"' if line.startswith("XKBLAYOUT=") else line
+        for line in (files.read(keyboard) or "").splitlines()
+    ]
     files.write(keyboard, "".join(f"{line}\n" for line in lines))
     files.write(system.TARGET / "etc/timezone", f"{given['zone']}\n")
     system.run("ln", "-sfn", f"/usr/share/zoneinfo/{given['zone']}", system.TARGET / "etc/localtime")
@@ -83,7 +90,7 @@ def install(console: Console, disk: disks.Disk, alongside: bool, efi: bool, give
     with system.mounted(made, efi):
         console.say("INST_STEP_COPY")
         system.copy(made, efi)
-        if alongside:           # the boot menu keeps Windows in it (lib/common.sh grub_setup)
+        if alongside:  # the boot menu keeps Windows in it (lib/common.sh grub_setup)
             (system.TARGET / "var/lib/openthinrdp/.dualboot").touch()
         if given:
             apply_answers(given)
@@ -101,7 +108,7 @@ def medium_device() -> str:
 def language(answers_file: dict[str, str]) -> str:
     # the project's own LANGUAGE=en is left out: as before, the installer speaks the language of the build
     chosen = conf.Layers((paths.CONF, paths.SITE)).get("LANGUAGE") or answers_file.get("LOCALE", "en")[:2]
-    return "en" if chosen == "zh" else chosen      # the text console has no Chinese characters
+    return "en" if chosen == "zh" else chosen  # the text console has no Chinese characters
 
 
 def end(console: Console) -> None:
@@ -116,7 +123,7 @@ def main() -> None:
     cmdline = files.read(Path("/proc/cmdline")) or ""
     mode = option(cmdline, "otr.install")
     system.LOG.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["stty", "-isig", "eof", "undef"], check=False)      # no Ctrl+C or Ctrl+D in the middle of a disk
+    subprocess.run(["stty", "-isig", "eof", "undef"], check=False)  # no Ctrl+C or Ctrl+D in the middle of a disk
     print("\033[2J\033[H", end="")
     console.say("INST_TITLE")
     try:

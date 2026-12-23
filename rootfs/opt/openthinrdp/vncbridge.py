@@ -27,7 +27,8 @@ def refuse(handler, why, count=False):
     # a refused request is logged; a wrong token is also counted: a guessing client ends the bridge (remote-screen.sh
     # then ends the screen). A foreign Host or Origin is not counted: any web page open in the administrator's browser
     # could send those and end the screen
-    log('refused a request (%s) with Host %r Origin %r' % (why, handler.headers.get('Host'), handler.headers.get('Origin')))
+    host, origin = handler.headers.get('Host'), handler.headers.get('Origin')
+    log('refused a request (%s) with Host %r Origin %r' % (why, host, origin))
     if not count:
         return handler.send_error(403)
     with refused_lock:

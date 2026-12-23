@@ -1,4 +1,5 @@
 """What a value is: an address, a name with a port, a key. Each answers a question about one text, nothing else."""
+
 import ipaddress
 import re
 

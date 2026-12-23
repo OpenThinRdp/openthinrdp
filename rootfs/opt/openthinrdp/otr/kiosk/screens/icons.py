@@ -1,8 +1,8 @@
 """The icons, drawn here: the image has no icon theme and no reader of SVG.
 
-A drawing is written on a square of side 1: o = circle, O = disc (x y radius), a = arc (x y radius, from and to in degrees),
-l = line through points, L = the same closed and filled.
-"""
+A drawing is written on a square of side 1: o = circle, O = disc (x y radius), a = arc (x y radius, from and to in
+degrees), l = line through points, L = the same closed and filled."""
+
 import math
 import re
 
@@ -15,7 +15,10 @@ from .widgets import every
 RED: RGB = (0.94, 0.27, 0.27)
 GREY: RGB = (0.29, 0.33, 0.39)
 ALERT = "o .5 .5 .42  l .5 .26 .5 .58  O .5 .72 .06"
-TEETH = "l .5 .03 .5 .23  l .5 .77 .5 .97  l .03 .5 .23 .5  l .77 .5 .97 .5  l .17 .17 .31 .31  l .83 .83 .69 .69  l .17 .83 .31 .69  l .83 .17 .69 .31"
+TEETH = (
+    "l .5 .03 .5 .23  l .5 .77 .5 .97  l .03 .5 .23 .5  l .77 .5 .97 .5  "
+    "l .17 .17 .31 .31  l .83 .83 .69 .69  l .17 .83 .31 .69  l .83 .17 .69 .31"
+)
 EYE = "a .5 .83 .55 217 323  a .5 .17 .55 37 143  O .5 .5 .15"
 SHAPES = {
     "info": "o .5 .5 .42  O .5 .3 .06  l .5 .44 .5 .74",
@@ -23,16 +26,18 @@ SHAPES = {
     "error": ALERT,
     "ok": "o .5 .5 .42  l .3 .52 .45 .66 .71 .37",
     "power": "a .5 .54 .36 -47 227  l .5 .09 .5 .54",
-    "globe": "o .5 .5 .42  l .08 .5 .92 .5  l .14 .29 .86 .29  l .14 .71 .86 .71  a .13 .5 .56 -49 49  a .87 .5 .56 131 229",
+    "globe": "o .5 .5 .42  l .08 .5 .92 .5  l .14 .29 .86 .29  l .14 .71 .86 .71  a .13 .5 .56 -49 49  a .87 .5 .56 "
+    "131 229",
     "gear": f"o .5 .5 .3  o .5 .5 .11  {TEETH}",
-    "screens": "l .36 .16 .92 .16 .92 .56 .36 .56 .36 .16  l .08 .34 .64 .34 .64 .74 .08 .74 .08 .34  l .36 .74 .36 .86  l .22 .86 .5 .86",
+    "screens": "l .36 .16 .92 .16 .92 .56 .36 .56 .36 .16  l .08 .34 .64 .34 .64 .74 .08 .74 .08 .34  l .36 .74 .36 "
+    ".86  l .22 .86 .5 .86",
     "eject": "L .5 .18 .82 .58 .18 .58  L .18 .68 .82 .68 .82 .8 .18 .8",
     "usb": "l .5 .9 .5 .14  l .38 .26 .5 .1 .62 .26  l .5 .62 .26 .48 .26 .36  O .26 .32 .07  l .5 .52 .74 .4 .74 .3"
-           "  L .67 .2 .81 .2 .81 .32 .67 .32  O .5 .88 .09",
+    "  L .67 .2 .81 .2 .81 .32 .67 .32  O .5 .88 .09",
     "wired": "l .28 .22 .72 .22 .72 .56 .28 .56 .28 .22  l .4 .22 .4 .08  l .6 .22 .6 .08  l .5 .56 .5 .92",
 }
 TURNING = {"busy", "update"}
-Part = tuple[str, RGB, float]           # a drawing, its colour, how much of it is seen (0-1)
+Part = tuple[str, RGB, float]  # a drawing, its colour, how much of it is seen (0-1)
 
 
 def draw(context: cairo.Context, size: float, parts: list[Part]) -> None:
@@ -95,11 +100,14 @@ def network(kind: str, bars: int, colour: RGB) -> list[Part]:
 
 def secret(entry: Gtk.Entry) -> Gtk.Entry:
     """A field that hides what is typed, with the eye that shows it."""
+
     def eye() -> None:
         size = dp(18)
         surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
         draw(cairo.Context(surface), size, [(EYE + ("  l .14 .86 .86 .14" if entry.get_visibility() else ""), GREY, 1)])
-        entry.set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, Gdk.pixbuf_get_from_surface(surface, 0, 0, size, size))
+        entry.set_icon_from_pixbuf(
+            Gtk.EntryIconPosition.SECONDARY, Gdk.pixbuf_get_from_surface(surface, 0, 0, size, size)
+        )
 
     def pressed(*_: object) -> None:
         entry.set_visibility(not entry.get_visibility())

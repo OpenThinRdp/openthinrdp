@@ -3,6 +3,7 @@
 What is plugged in or out is said for a few seconds. While a stick is mounted here, a thin tab on the edge of the screen
 opens under the pointer on the button that removes the sticks safely.
 """
+
 import asyncio
 import math
 import time
@@ -22,9 +23,9 @@ if TYPE_CHECKING:
     from ..state import Kiosk
 
 MOUNTS = Path("/proc/mounts")
-SAID = 6                # seconds a notice stays
-EVERY = 0.15            # seconds: the pointer is looked at, the devices once a second
-CLOCK = 48              # pixels at 100%: the taskbar of Windows
+SAID = 6  # seconds a notice stays
+EVERY = 0.15  # seconds: the pointer is looked at, the devices once a second
+CLOCK = 48  # pixels at 100%: the taskbar of Windows
 
 
 def devices() -> dict[str, str]:
@@ -33,7 +34,10 @@ def devices() -> dict[str, str]:
 
 
 def mounted() -> bool:
-    return any(line.startswith("/dev/sd") and line.split()[1].startswith("/media/") for line in (files.read(MOUNTS) or "").splitlines())
+    return any(
+        line.startswith("/dev/sd") and line.split()[1].startswith("/media/")
+        for line in (files.read(MOUNTS) or "").splitlines()
+    )
 
 
 def _shaped(child: Gtk.Widget, radius: int, *, left_only: bool = False) -> Gtk.Window:
@@ -72,8 +76,12 @@ def _at(window: Gtk.Window, right: int, bottom: int) -> Gtk.Window:
 
 def _notice(events: list[tuple[str, str]], right: int, bottom: int) -> Gtk.Window:
     """One card for all that happened: what, and under it which device."""
-    lines = [label(text, style, left=True, chars=60) for head, detail in events
-             for text, style in ((head, "cornerhead"), (detail, "cornerdetail")) if text]
+    lines = [
+        label(text, style, left=True, chars=60)
+        for head, detail in events
+        for text, style in ((head, "cornerhead"), (detail, "cornerdetail"))
+        if text
+    ]
     drawing = icon("usb", WHITE, 18)
     drawing.set_margin_start(dp(12))
     text = column(*lines, gap=1, margin_top=dp(7), margin_bottom=dp(7), margin_end=dp(14))
@@ -144,7 +152,9 @@ class Corner:
         plugged = ", ".join(name for port, name in now.items() if port not in before)
         pulled = ", ".join(name for port, name in before.items() if port not in now)
         if plugged or pulled:
-            said = [(self.kiosk.say.show(key), names) for key, names in (("USB_IN", plugged), ("USB_OUT", pulled)) if names]
+            said = [
+                (self.kiosk.say.show(key), names) for key, names in (("USB_IN", plugged), ("USB_OUT", pulled)) if names
+            ]
             self.say(*said)
             event("USB in the session:" + (f" in {plugged}" if plugged else "") + (f" out {pulled}" if pulled else ""))
 
@@ -166,7 +176,7 @@ async def over_session(kiosk: "Kiosk") -> None:
                 corner.eject_tab(mounted())
             if corner.pressed.is_set():
                 await corner.eject()
-                turn = -1           # the tab goes, or stays, at once
+                turn = -1  # the tab goes, or stays, at once
             corner.look()
             turn += 1
             await asyncio.sleep(EVERY)

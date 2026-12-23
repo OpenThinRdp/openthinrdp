@@ -1,4 +1,5 @@
 """The kiosk: the screen of the device, from the start of X to its end. systemd starts it again whenever it ends."""
+
 import asyncio
 import sys
 
@@ -8,7 +9,7 @@ from .. import paths
 from ..events import event
 from . import xserver
 
-SAID = paths.KIOSK_RUN / "kiosk.xfail"          # why X did not start: said once per reason, until the device restarts
+SAID = paths.KIOSK_RUN / "kiosk.xfail"  # why X did not start: said once per reason, until the device restarts
 
 
 async def _x() -> asyncio.subprocess.Process:
@@ -26,7 +27,8 @@ async def _x() -> asyncio.subprocess.Process:
 async def main() -> None:
     server = await _x()
     SAID.unlink(missing_ok=True)
-    from .work import until_the_end_of      # GTK looks for the screen when it is imported, and never again
+    from .work import until_the_end_of  # GTK looks for the screen when it is imported, and never again
+
     await until_the_end_of(server)
 
 

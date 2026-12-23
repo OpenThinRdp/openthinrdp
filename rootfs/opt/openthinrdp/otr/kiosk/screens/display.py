@@ -1,4 +1,5 @@
 """The windows of the kiosk: one on each monitor, always there under the session; the page of now on the main one."""
+
 import asyncio
 from typing import Any
 
@@ -9,7 +10,7 @@ from . import style
 from .style import Look, dp
 from .widgets import column, styled
 
-PICTURE = (0.42, 0.26)              # of the monitor: the picture of the organization above a card
+PICTURE = (0.42, 0.26)  # of the monitor: the picture of the organization above a card
 
 
 class Page:
@@ -18,7 +19,7 @@ class Page:
     def __init__(self, display: "Display", width: int, height: int = 0) -> None:
         """WIDTH and HEIGHT at 100%; with a height the card is all there is, without it the picture stays above it."""
         self.display, self.answers = display, asyncio.Queue[Any]()
-        self.body = Gtk.Overlay()       # what is around the card: corners.py
+        self.body = Gtk.Overlay()  # what is around the card: corners.py
         across, down = display.size
         self.card = styled(column(gap=12), "card")
         self.card.set_size_request(dp(min(width, across - 40)), dp(min(height, down - 40)) if height else -1)
@@ -35,7 +36,10 @@ class Page:
 
     def escape(self, value: Any) -> None:
         # not while the card is at work (insensitive): it would close once the work is done
-        self.body.connect("key-press-event", lambda _, key: key.keyval == Gdk.KEY_Escape and self.card.get_sensitive() and self.answer(value))
+        self.body.connect(
+            "key-press-event",
+            lambda _, key: key.keyval == Gdk.KEY_Escape and self.card.get_sensitive() and self.answer(value),
+        )
 
     async def wait(self, seconds: float = 0, over: Any = None) -> Any:
         """The next answer; OVER when the seconds are over (0 = no limit)."""
@@ -61,7 +65,7 @@ class Display:
         self.look = look
         self.pages: list[Page] = []
         self.windows: list[Gtk.Window] = []
-        self.changed = asyncio.Event()      # other monitors: the page of now was drawn for those of before
+        self.changed = asyncio.Event()  # other monitors: the page of now was drawn for those of before
         self.style: Gtk.CssProvider | None = None
         screen = Gdk.Screen.get_default()
         for signal in ("monitors-changed", "size-changed"):
@@ -113,9 +117,13 @@ class Display:
         colours.add_color_stop_rgb(1, *self.look.bottom)
         context.set_source(colours)
         context.paint()
-        limit = 0.4 if self.look.splash.parent == style.OWN else 1          # as the boot screen shows it
-        if window.get_child() is None and (picture := style.pixels(self.look.splash, width * limit / self.look.scale, height / self.look.scale)):
-            Gdk.cairo_set_source_pixbuf(context, picture, (width - picture.get_width()) / 2, (height - picture.get_height()) / 2)
+        limit = 0.4 if self.look.splash.parent == style.OWN else 1  # as the boot screen shows it
+        if window.get_child() is None and (
+            picture := style.pixels(self.look.splash, width * limit / self.look.scale, height / self.look.scale)
+        ):
+            Gdk.cairo_set_source_pixbuf(
+                context, picture, (width - picture.get_width()) / 2, (height - picture.get_height()) / 2
+            )
             context.paint()
         return False
 
@@ -126,7 +134,7 @@ class Display:
             main.remove(shown)
         if self.pages:
             body = self.pages[-1].body
-            if parent := body.get_parent():         # the window of before (other monitors)
+            if parent := body.get_parent():  # the window of before (other monitors)
                 parent.remove(body)
             main.add(body)
             body.show_all()

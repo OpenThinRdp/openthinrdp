@@ -1,4 +1,6 @@
-"""The way to the computer: the network, the name Kerberos wants, the brokers in turn, Wake-on-LAN, the port, why it does not answer."""
+"""The way to the computer: the network, the name Kerberos wants, the brokers in turn, Wake-on-LAN, the port, why it
+does not answer."""
+
 import asyncio
 import random
 import re
@@ -13,7 +15,7 @@ from .events import event
 from .settings import central, values
 
 RDP_PORT = 3389
-DNS_WAIT = 5            # seconds for one question: with the servers down the resolver's own limits are 20 s each
+DNS_WAIT = 5  # seconds for one question: with the servers down the resolver's own limits are 20 s each
 MAC = re.compile(r"([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
 
 
@@ -27,7 +29,9 @@ async def addresses(name: str) -> list[str]:
     """The IPv4 addresses of a name."""
     try:
         async with asyncio.timeout(DNS_WAIT):
-            found = await asyncio.get_running_loop().getaddrinfo(name, None, family=socket.AF_INET, type=socket.SOCK_STREAM)
+            found = await asyncio.get_running_loop().getaddrinfo(
+                name, None, family=socket.AF_INET, type=socket.SOCK_STREAM
+            )
     except (OSError, UnicodeError):
         return []
     return sorted({str(entry[4][0]) for entry in found})
@@ -72,7 +76,7 @@ async def own_ip() -> str:
 
 
 async def network(settings: conf.Layers) -> str:
-    """"" = there is one. Else what is below the missing address: cable, wifi (it is on its way) or none."""
+    """ "" = there is one. Else what is below the missing address: cable, wifi (it is on its way) or none."""
     routes = (await shell.answer("ip", "-4", "route", "show", "default")).splitlines()
     # a route on an adapter without link (dhcpcd keeps it) is no network
     if any("linkdown" not in route for route in routes) and await own_ip():
@@ -84,8 +88,9 @@ async def network(settings: conf.Layers) -> str:
 
 
 async def krb_host(server: str) -> str:
-    """The name to connect to with Kerberos. The ticket is for TERMSRV/<server name>, and a name shared by several servers (the alias of
-    the brokers) or an address is nobody's: one of its addresses is picked and that server's own name used, when it leads back to it."""
+    """The name to connect to with Kerberos. The ticket is for TERMSRV/<server name>, and a name shared by several
+    servers (the alias of the brokers) or an address is nobody's: one of its addresses is picked and that server's own
+    name used, when it leads back to it."""
     host, port = values.split_port(server)
     if found := await addresses(host):
         ip = random.choice(found)
@@ -109,10 +114,11 @@ def hosts(settings: conf.Layers) -> list[str]:
 
 
 def elsewhere(user: str) -> str:
-    """"name (address)" of another thin client where the user has a session now, by the reports of the last 10 minutes; "" = none."""
+    """ "name (address)" of another thin client where the user has a session now, by the reports of the last 10 minutes;
+    "" = none."""
     listed = paths.STATE / "sessions-elsewhere"
     try:
-        if time.time() - listed.stat().st_mtime > 900:       # the management folder is out of reach: the list says nothing
+        if time.time() - listed.stat().st_mtime > 900:  # the management folder is out of reach: the list says nothing
             return ""
     except OSError:
         return ""
@@ -127,7 +133,7 @@ def elsewhere(user: str) -> str:
 def wake_mac(settings: conf.Layers, host: str) -> str:
     """WAKE_MAC for the main computer, else the one learnt for this one."""
     mac = settings.get("WAKE_MAC") if host == settings.get("BROKER") else ""
-    if not mac and "/" not in host:             # the name rule of remember.sh, which writes the file
+    if not mac and "/" not in host:  # the name rule of remember.sh, which writes the file
         mac = (files.read(paths.STATE / "wake" / host) or "").strip()
     if mac and not MAC.fullmatch(mac):
         event(f"Wake-on-LAN: '{mac}' is not a MAC address, nothing sent")
@@ -181,7 +187,8 @@ async def diagnose(server: str) -> str:
 
 
 async def _neighbour(ip: str, port: int) -> str:
-    """On this network ARP tells whether a device is there, whatever its firewall does; an entry left from before is probed again."""
+    """On this network ARP tells whether a device is there, whatever its firewall does; an entry left from before is
+    probed again."""
     end = asyncio.get_running_loop().time() + 8
     tries = 0
     while tries < 16 and asyncio.get_running_loop().time() < end:
@@ -197,23 +204,35 @@ async def _neighbour(ip: str, port: int) -> str:
 
 
 async def card_kerberos(settings: conf.Layers, run: Path) -> bool:
-    """The Kerberos configuration of a sign-in with a certificate, in the kiosk's folder RUN. False = not possible, said in the events.
-    The reply may name the user's realm in its own way (canonicalize), and the broker sends the user of the virtual machine with the
-    NetBIOS name, for which FreeRDP asks a ticket: that realm is the same domain."""
+    """The Kerberos configuration of a sign-in with a certificate, in the kiosk's folder RUN. False = not possible, said
+    in the events. The reply may name the user's realm in its own way (canonicalize), and the broker sends the user of
+    the virtual machine with the NetBIOS name, for which FreeRDP asks a ticket: that realm is the same domain."""
     domain = settings.get("DOMAIN")
     authorities = "".join(files.read(f) or "" for f in sorted((paths.ETC / "ca").glob("*.crt")))
     if "." not in domain:
         return _impossible("no domain (DOMAIN) set")
     if "BEGIN CERTIFICATE" not in authorities:
-        return _impossible("no authority certificate on the device (ca\\ of the management folder): the domain controller cannot be checked")
-    # MIT Kerberos accepts the certificate of a domain controller by its DNS name; every one registers an address of the domain name
-    kdcs = settings.get("SIGNIN_KDCS").split() or sorted({n for ip in await addresses(domain) if (n := await name_of(ip))})
+        return _impossible(
+            "no authority certificate on the device (ca\\ of the management folder): the domain controller "
+            "cannot be checked"
+        )
+    # MIT Kerberos accepts the certificate of a domain controller by its DNS name; every one registers an address of the
+    # domain name
+    kdcs = settings.get("SIGNIN_KDCS").split() or sorted(
+        {n for ip in await addresses(domain) if (n := await name_of(ip))}
+    )
     if not kdcs:
         return _impossible(f"no domain controller found for {domain} (SIGNIN_KDCS)")
     realm = domain.upper()
     netbios = (settings.get("SIGNIN_NETBIOS") or domain.partition(".")[0]).upper()
     anchors = run / "signin-ca.pem"
-    lines = ["[libdefaults]", f" default_realm = {realm}", " dns_lookup_kdc = true", " canonicalize = true", f" pkinit_anchors = FILE:{anchors}"]
+    lines = [
+        "[libdefaults]",
+        f" default_realm = {realm}",
+        " dns_lookup_kdc = true",
+        " canonicalize = true",
+        f" pkinit_anchors = FILE:{anchors}",
+    ]
     lines += [f" pkinit_kdc_hostname = {kdc}" for kdc in kdcs]
     if netbios != realm:
         lines += ["[realms]", f" {netbios} = {{", *(f"  kdc = {kdc}" for kdc in kdcs), " }"]

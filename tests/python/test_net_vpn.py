@@ -1,4 +1,5 @@
 """The VPN: the command of OpenVPN, the DNS of a tunnel on the old network, what the manager may send, Tailscale."""
+
 import tempfile
 import unittest
 from pathlib import Path
@@ -35,8 +36,12 @@ class OpenVpn(Room):
         nothing = {}.get
         self.assertEqual(vpn.profile(nothing, "client\nremote vpn.example.test 1194\n"), "profile")
         self.assertIn("(vpn.example.test:1194)", self.said[-1])
-        for sent, why in (("dev tun\n", "not an OpenVPN"), ("client\nup /bin/x\n", "runs commands"),
-                          ("client\n '--plugin' x\n", "runs commands"), ("client\nmanagement 127.0.0.1 1\n", "runs commands")):
+        for sent, why in (
+            ("dev tun\n", "not an OpenVPN"),
+            ("client\nup /bin/x\n", "runs commands"),
+            ("client\n '--plugin' x\n", "runs commands"),
+            ("client\nmanagement 127.0.0.1 1\n", "runs commands"),
+        ):
             with self.subTest(sent), self.assertRaisesRegex(vpn.Refused, why):
                 vpn.profile(nothing, sent)
 
@@ -65,8 +70,10 @@ class OldDns(Room):
         before = resolv.read_text(encoding="utf-8")
         for _ in range(2):
             vpn.dns_on("tun0", ["10.8.0.1", "10.8.0.2"], "example.test")
-        self.assertEqual(resolv.read_text(encoding="utf-8"),
-                         f"{vpn.OURS}\nsearch example.test lan\nnameserver 10.8.0.1\nnameserver 10.8.0.2\nnameserver 192.0.2.1\n")
+        self.assertEqual(
+            resolv.read_text(encoding="utf-8"),
+            f"{vpn.OURS}\nsearch example.test lan\nnameserver 10.8.0.1\nnameserver 10.8.0.2\nnameserver 192.0.2.1\n",
+        )
         vpn.dns_off()
         self.assertEqual(resolv.read_text(encoding="utf-8"), before)
 
@@ -75,8 +82,11 @@ class Tailscale(Room):
     def test_state(self) -> None:
         self.patch(tailscale.shutil, "which", lambda name: name)
         for found, line, said in (
-            ({"BackendState": "NeedsLogin", "AuthURL": "https://login.example.test/a b"}, "signin https://login.example.test/ab",
-             "tailscale: sign in at https://login.example.test/ab"),
+            (
+                {"BackendState": "NeedsLogin", "AuthURL": "https://login.example.test/a b"},
+                "signin https://login.example.test/ab",
+                "tailscale: sign in at https://login.example.test/ab",
+            ),
             ({}, "down", "tailscale: down"),
             ({"BackendState": "Starting"}, "other Starting", "tailscale: Starting"),
         ):
@@ -89,9 +99,12 @@ class Tailscale(Room):
         self.patch(tailscale, "_write", lambda text: None)
         for state, again in (("Running", False), ("NeedsLogin", True)):
             ups: list[int] = []
-            with self.subTest(state), mock.patch.object(tailscale, "_state", return_value={"BackendState": state}), \
-                    mock.patch.object(tailscale, "up", lambda: ups.append(1)), \
-                    mock.patch.object(tailscale, "run", return_value=mock.Mock(returncode=0)):
+            with (
+                self.subTest(state),
+                mock.patch.object(tailscale, "_state", return_value={"BackendState": state}),
+                mock.patch.object(tailscale, "up", lambda: ups.append(1)),
+                mock.patch.object(tailscale, "run", return_value=mock.Mock(returncode=0)),
+            ):
                 vpn.check({"VPN": "tailscale"}.get)
                 self.assertEqual(bool(ups), again)
 

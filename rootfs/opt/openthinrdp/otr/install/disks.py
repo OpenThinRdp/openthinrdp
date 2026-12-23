@@ -1,5 +1,6 @@
 """Which disk may be erased. Only one that is surely inside the PC: never the stick the installer started from, never
 USB, removable or read-only disks, never one in use."""
+
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,10 +15,10 @@ MIB = 1024 * 1024
 
 @dataclass(frozen=True)
 class Disk:
-    path: str           # /dev/sda
-    size: int           # bytes
+    path: str  # /dev/sda
+    size: int  # bytes
     model: str
-    card: bool          # a memory card: inside a reader, but it comes out: never taken without asking
+    card: bool  # a memory card: inside a reader, but it comes out: never taken without asking
 
 
 def _text(file: Path) -> str:

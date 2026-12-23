@@ -1,4 +1,5 @@
 """The partitions of an installation, decided from the disk and its table: nothing here touches a disk."""
+
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,7 +10,7 @@ BIOS_BOOT = "21686148-6449-6E6F-744E-656564454649"
 LINUX = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
 ESP_SIZE = 300 * MIB
 BIOS_SIZE = MIB
-ROOT_MIN = 1800 * MIB           # what the system and its first updates need: a 4 GB disk has room to spare
+ROOT_MIN = 1800 * MIB  # what the system and its first updates need: a 4 GB disk has room to spare
 
 
 class Refused(Exception):
@@ -22,8 +23,8 @@ class Refused(Exception):
 
 @dataclass(frozen=True)
 class Partition:
-    role: str                   # "root", "esp" (with a new file system) or "bios" (GRUB's own, no file system)
-    script: str                 # its line of sfdisk
+    role: str  # "root", "esp" (with a new file system) or "bios" (GRUB's own, no file system)
+    script: str  # its line of sfdisk
 
 
 def gib(size: int) -> str:
@@ -35,8 +36,11 @@ def whole(size: int, efi: bool) -> list[Partition]:
     first = ESP_SIZE if efi else BIOS_SIZE
     if size < first + ROOT_MIN + 2 * MIB:
         raise Refused("INST_SMALL", gib(first + ROOT_MIN + 2 * MIB))
-    start = (Partition("esp", f"size={ESP_SIZE // MIB}MiB, type={ESP}") if efi
-             else Partition("bios", f"size={BIOS_SIZE // MIB}MiB, type={BIOS_BOOT}"))
+    start = (
+        Partition("esp", f"size={ESP_SIZE // MIB}MiB, type={ESP}")
+        if efi
+        else Partition("bios", f"size={BIOS_SIZE // MIB}MiB, type={BIOS_BOOT}")
+    )
     return [start, Partition("root", f"type={LINUX}")]
 
 
@@ -44,7 +48,7 @@ def _gaps(table: dict[str, Any], sectors: int, sector: int) -> list[tuple[int, i
     """(start, size) in sectors of the free stretches, aligned to 1 MiB."""
     align = MIB // sector
     first = int(table.get("firstlba", align))
-    end = int(table.get("lastlba", min(sectors, 2 ** 32) - 1)) + 1
+    end = int(table.get("lastlba", min(sectors, 2**32) - 1)) + 1
     gaps, at = [], first
     for part in [*sorted(table.get("partitions", []), key=lambda p: p["start"]), {"start": end, "size": 0}]:
         start = (at + align - 1) // align * align
@@ -88,7 +92,7 @@ def beside(table: dict[str, Any], size: int, efi: bool) -> list[Partition]:
 
 def number(node: str) -> int:
     """2 of /dev/sda2 and of /dev/nvme0n1p2."""
-    return int(node[len(node.rstrip("0123456789")):])
+    return int(node[len(node.rstrip("0123456789")) :])
 
 
 def script(parts: list[Partition], new_label: bool) -> str:

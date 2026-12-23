@@ -1,4 +1,5 @@
 """The session: where it is, from the lines of FreeRDP, and what its end means."""
+
 import asyncio
 import json
 import unittest
@@ -29,10 +30,19 @@ def alive(received: int, rtt: int, *, udp: bool = False) -> dict[str, object]:
 
 class Reading(unittest.TestCase):
     def test_from_the_broker_to_the_desktop(self) -> None:
-        p = told(to("broker"), ANSWERED, to("vm1"), ANSWERED, WINDOW, {"event": "channel", "name": "rdpsnd", "accepted": True},
-                 {"event": "channel", "name": "TextInput_ServerToClientDVC", "accepted": False})
+        p = told(
+            to("broker"),
+            ANSWERED,
+            to("vm1"),
+            ANSWERED,
+            WINDOW,
+            {"event": "channel", "name": "rdpsnd", "accepted": True},
+            {"event": "channel", "name": "TextInput_ServerToClientDVC", "accepted": False},
+        )
         self.assertEqual((p.stage, p.server), (Stage.DESKTOP, ("vm1", 3389)))
-        self.assertEqual([p.reached[s] for s in (Stage.ANSWERED, Stage.MOVED, Stage.WINDOW, Stage.DESKTOP)], [2.0, 3.0, 5.0, 7.0])
+        self.assertEqual(
+            [p.reached[s] for s in (Stage.ANSWERED, Stage.MOVED, Stage.WINDOW, Stage.DESKTOP)], [2.0, 3.0, 5.0, 7.0]
+        )
 
     def test_one_pc_never_moves(self) -> None:
         p = told(to("pc1"), to("pc1"), ANSWERED, to("pc1"), WINDOW)
@@ -54,32 +64,61 @@ class Reading(unittest.TestCase):
 
     def test_the_traffic(self) -> None:
         t = told(alive(1000, 10), alive(126000, 30, udp=True), alive(127000, 0)).traffic
-        self.assertEqual((t.samples, t.delay_total, t.delay_most, t.received, t.peak, t.udp), (2, 40, 30, 127000, 1000, True))
+        self.assertEqual(
+            (t.samples, t.delay_total, t.delay_most, t.received, t.peak, t.udp), (2, 40, 30, 127000, 1000, True)
+        )
 
 
 class Ended(unittest.TestCase):
-    """The rules on the cases seen on real servers. The whole table was compared with the old rules, case by case (80000)."""
+    """The rules on the cases seen on real servers. The whole table was compared with the old rules, case by case
+    (80000)."""
 
-    def next(self, code: int, stage: Stage = Stage.WINDOW, seconds: float = 600, *, memory: Memory | None = None, info: int = 0, error: str = "",
-             there: bool = False, **facts: object) -> Next:
+    def next(
+        self,
+        code: int,
+        stage: Stage = Stage.WINDOW,
+        seconds: float = 600,
+        *,
+        memory: Memory | None = None,
+        info: int = 0,
+        error: str = "",
+        there: bool = False,
+        **facts: object,
+    ) -> Next:
         async def still_there() -> bool:
             return there
 
-        return asyncio.run(judge(Attempt(End(code, info, error), stage, seconds, **facts), memory or Memory(), 1000.0, still_there))     # type: ignore[arg-type]
+        return asyncio.run(
+            judge(Attempt(End(code, info, error), stage, seconds, **facts), memory or Memory(), 1000.0, still_there)
+        )  # type: ignore[arg-type]
 
     def test_a_session(self) -> None:
-        for code, info, there, outcome in ((12, 0, False, Outcome.OVER), (147, 0, False, Outcome.DROPPED), (137, 0, False, Outcome.DROPPED),
-                                           (255, SHUTTING_DOWN, False, Outcome.OVER), (255, RESTARTING, False, Outcome.DROPPED),
-                                           (5, 0, False, Outcome.ELSEWHERE), (1, 0, True, Outcome.ELSEWHERE), (1, 0, False, Outcome.OVER)):
+        for code, info, there, outcome in (
+            (12, 0, False, Outcome.OVER),
+            (147, 0, False, Outcome.DROPPED),
+            (137, 0, False, Outcome.DROPPED),
+            (255, SHUTTING_DOWN, False, Outcome.OVER),
+            (255, RESTARTING, False, Outcome.DROPPED),
+            (5, 0, False, Outcome.ELSEWHERE),
+            (1, 0, True, Outcome.ELSEWHERE),
+            (1, 0, False, Outcome.OVER),
+        ):
             self.assertIs(self.next(code, info=info, there=there).do, outcome, (code, info, there))
 
     def test_a_refused_password_is_never_tried_again(self) -> None:
         for stage in Stage:
-            self.assertEqual(self.next(134, stage, 1, memory=Memory(waiting=True)), Next(Outcome.REFUSED, "code 134", "INVALID"))
+            self.assertEqual(
+                self.next(134, stage, 1, memory=Memory(waiting=True)), Next(Outcome.REFUSED, "code 134", "INVALID")
+            )
 
     def test_the_hand_on_the_device_comes_first(self) -> None:
-        for hand, outcome in ((Hand.CANCEL, Outcome.SIGN_IN), (Hand.MANAGER, Outcome.SIGN_IN), (Hand.KEY, Outcome.OVER), (Hand.TIMEOUT, Outcome.STOPPED),
-                              (Hand.AGAIN, Outcome.DROPPED)):
+        for hand, outcome in (
+            (Hand.CANCEL, Outcome.SIGN_IN),
+            (Hand.MANAGER, Outcome.SIGN_IN),
+            (Hand.KEY, Outcome.OVER),
+            (Hand.TIMEOUT, Outcome.STOPPED),
+            (Hand.AGAIN, Outcome.DROPPED),
+        ):
             self.assertIs(self.next(134, hand=hand).do, outcome, hand)
         self.assertIs(self.next(145, error="ERRCONNECT_CONNECT_CANCELLED", close_button=True).do, Outcome.OVER)
         self.assertIs(self.next(145, error="ERRCONNECT_CONNECT_CANCELLED").do, Outcome.DROPPED)
@@ -103,7 +142,12 @@ class Ended(unittest.TestCase):
         self.assertEqual(does, [Step.RETRY, Step.RETRY, Step.GIVE_UP])
 
     def test_why_there_is_no_desktop(self) -> None:
-        for code, stage, problem in ((140, Stage.STARTED, "dns"), (141, Stage.STARTED, "broker"), (131, Stage.ANSWERED, "vm"), (200, Stage.STARTED, "other")):
+        for code, stage, problem in (
+            (140, Stage.STARTED, "dns"),
+            (141, Stage.STARTED, "broker"),
+            (131, Stage.ANSWERED, "vm"),
+            (200, Stage.STARTED, "other"),
+        ):
             self.assertEqual(self.next(code, stage, 3).problem, problem)
 
 

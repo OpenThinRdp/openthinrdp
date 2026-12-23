@@ -1,8 +1,9 @@
 """site-key.sh install < update-key.asc | install-pq < update-key-mldsa.pem | show | show-pq
 
-The public keys of the site for the updates and the settings, sent by the manager over SSH. Whoever comes in by SSH is root already:
-this only checks what arrives and says what changed. "show" prints the fingerprint of the key in place, or none.
-"""
+The public keys of the site for the updates and the settings, sent by the manager over SSH. Whoever comes in by SSH is
+root already: this only checks what arrives and says what changed. "show" prints the fingerprint of the key in place, or
+none."""
+
 import base64
 import os
 import re
@@ -29,7 +30,9 @@ def _mldsa(data: bytes) -> tuple[bytes, str]:
     if not (key := signed.mldsa_key(data)):
         raise Refused("not an ML-DSA-65 public key")
     lines = re.findall(".{1,64}", base64.b64encode(key).decode())
-    return "\n".join(["-----BEGIN PUBLIC KEY-----", *lines, "-----END PUBLIC KEY-----", ""]).encode(), signed.mldsa_fingerprint(data)
+    return "\n".join(
+        ["-----BEGIN PUBLIC KEY-----", *lines, "-----END PUBLIC KEY-----", ""]
+    ).encode(), signed.mldsa_fingerprint(data)
 
 
 def main(args: list[str]) -> int:
@@ -42,8 +45,9 @@ def main(args: list[str]) -> int:
     if action not in ("install", "install-pq"):
         print(f"usage: {__doc__}")
         return 2
-    target, check, tag, name = ((key.mldsa, _mldsa, "-PQ", "post-quantum site key") if post_quantum
-                                else (key.openpgp, _openpgp, "", "site key"))
+    target, check, tag, name = (
+        (key.mldsa, _mldsa, "-PQ", "post-quantum site key") if post_quantum else (key.openpgp, _openpgp, "", "site key")
+    )
     try:
         if os.getuid():
             raise Refused("run as root")

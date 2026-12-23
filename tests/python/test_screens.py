@@ -1,7 +1,9 @@
-"""The screens beside the sign-in on a real screen (Xvfb): pressed and read as a person does, their answers checked. otrd is a stand-in.
+"""The screens beside the sign-in on a real screen (Xvfb): pressed and read as a person does, their answers checked.
+otrd is a stand-in.
 
 With OTR_SHOTS=folder each screen is also photographed there.
 """
+
 import asyncio
 import os
 import tempfile
@@ -19,8 +21,19 @@ from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens import ask, bluetooth, corner, monitors, region, settings, text, update, wifi
 from otr.settings import pin, schema
 
-SETTINGS = {"LANGUAGE": "en", "BROKER": "rdbroker.example.test", "SETUP": "domain", "BG_TOP": "#1b2733", "BG_BOTTOM": "#000000",
-            "NETMODE": "dhcp", "TRANSPORT": "auto", "SCREENS_BUTTON": "on", "CLOCK": "24", "WIFI": "on", "KEYBOARD": ""}
+SETTINGS = {
+    "LANGUAGE": "en",
+    "BROKER": "rdbroker.example.test",
+    "SETUP": "domain",
+    "BG_TOP": "#1b2733",
+    "BG_BOTTOM": "#000000",
+    "NETMODE": "dhcp",
+    "TRANSPORT": "auto",
+    "SCREENS_BUTTON": "on",
+    "CLOCK": "24",
+    "WIFI": "on",
+    "KEYBOARD": "",
+}
 CONNECTED = [Monitor("DP-1", True, (0, 0), 640), Monitor("DP-2", False, (640, 0), 640)]
 UNKNOWN: set[str] = set()
 
@@ -45,18 +58,35 @@ class Screens(unittest.TestCase):
         said = texts.Texts.show
 
         def show(these: texts.Texts, key: str, *values: str) -> str:
-            if key not in these.texts and not key.startswith(("F_", "SEC_", "H_", "Help_")) and key != "DHCP" and not key.isdigit():
+            if (
+                key not in these.texts
+                and not key.startswith(("F_", "SEC_", "H_", "Help_"))
+                and key != "DHCP"
+                and not key.isdigit()
+            ):
                 UNKNOWN.add(key)
             return said(these, key, *values)
 
-        self.patch((texts.Texts, "show", show), (state, "Layers", self.layers), (client, "request", self.request),
-                   (Monitors, "arrange", mock.AsyncMock(return_value=CONNECTED)), (state.keyboard, "use", mock.AsyncMock()),
-                   (paths, "KIOSK_RUN", self.folder), (net, "RESOLV", self.folder / "resolv.conf"),
-                   (pin, "OWN", self.folder / "pin"), (pin, "SITE", self.folder / "pin-site"),
-                   (hardware, "SYS", self.folder), (settings, "BLUETOOTH", self.folder), (settings, "event", self.said.append),
-                   (monitors, "event", self.said.append), (corner, "event", self.said.append), (text, "event", self.said.append),
-                   (shell, "call", mock.Mock(return_value=mock.Mock(stdout=b""))),
-                   (shell, "answer", mock.AsyncMock(return_value="")), (shell, "output", mock.Mock(return_value="")))
+        self.patch(
+            (texts.Texts, "show", show),
+            (state, "Layers", self.layers),
+            (client, "request", self.request),
+            (Monitors, "arrange", mock.AsyncMock(return_value=CONNECTED)),
+            (state.keyboard, "use", mock.AsyncMock()),
+            (paths, "KIOSK_RUN", self.folder),
+            (net, "RESOLV", self.folder / "resolv.conf"),
+            (pin, "OWN", self.folder / "pin"),
+            (pin, "SITE", self.folder / "pin-site"),
+            (hardware, "SYS", self.folder),
+            (settings, "BLUETOOTH", self.folder),
+            (settings, "event", self.said.append),
+            (monitors, "event", self.said.append),
+            (corner, "event", self.said.append),
+            (text, "event", self.said.append),
+            (shell, "call", mock.Mock(return_value=mock.Mock(stdout=b""))),
+            (shell, "answer", mock.AsyncMock(return_value="")),
+            (shell, "output", mock.Mock(return_value="")),
+        )
 
     def patch(self, *changes: tuple[object, str, object]) -> None:
         for target, name, new in changes:
@@ -74,7 +104,7 @@ class Screens(unittest.TestCase):
         answer = self.answers.get(operation, client.Answer())
         for line in answer.lines if on_line else []:
             on_line(line)
-        await asyncio.sleep(0.05)           # the answer comes later than its lines
+        await asyncio.sleep(0.05)  # the answer comes later than its lines
         if operation == "settings.save" and not answer.code:
             self.values.update(fields["settings"])
         return answer
@@ -92,7 +122,11 @@ class Screens(unittest.TestCase):
         async with asyncio.timeout(5):
             while True:
                 for widget in self.shown():
-                    if isinstance(widget, (Gtk.Button, Gtk.Label)) and isinstance(widget, kind) and words in (widget.get_label() or ""):
+                    if (
+                        isinstance(widget, (Gtk.Button, Gtk.Label))
+                        and isinstance(widget, kind)
+                        and words in (widget.get_label() or "")
+                    ):
                         if widget.is_sensitive():
                             return widget
                 await asyncio.sleep(0.02)
@@ -102,7 +136,11 @@ class Screens(unittest.TestCase):
         async with asyncio.timeout(5):
             while True:
                 for widget in self.shown():
-                    if isinstance(widget, (Gtk.Button, Gtk.Label)) and words in (widget.get_label() or "") and widget.is_sensitive():
+                    if (
+                        isinstance(widget, (Gtk.Button, Gtk.Label))
+                        and words in (widget.get_label() or "")
+                        and widget.is_sensitive()
+                    ):
                         while widget and not isinstance(widget, (Gtk.Button, Gtk.ListBoxRow)):
                             widget = widget.get_parent()
                         if isinstance(widget, Gtk.Button):
@@ -127,7 +165,9 @@ class Screens(unittest.TestCase):
             while Gtk.events_pending():
                 Gtk.main_iteration()
             screen = Gdk.get_default_root_window()
-            Gdk.pixbuf_get_from_window(screen, 0, 0, screen.get_width(), screen.get_height()).savev(f"{folder}/{name}.png", "png", [], [])
+            Gdk.pixbuf_get_from_window(screen, 0, 0, screen.get_width(), screen.get_height()).savev(
+                f"{folder}/{name}.png", "png", [], []
+            )
 
     async def shot(self, name: str) -> None:
         await asyncio.sleep(0.3)
@@ -135,6 +175,7 @@ class Screens(unittest.TestCase):
 
     def go(self, screen: Any, person: Coroutine[Any, Any, None]) -> Any:
         """What the screen SCREEN(kiosk) answers, while the person uses it."""
+
         async def both() -> Any:
             self.kiosk = state.Kiosk(self.layers(), Monitors(self.layers()), CONNECTED)
             async with asyncio.timeout(30), asyncio.TaskGroup() as tasks:
@@ -182,14 +223,18 @@ class Screens(unittest.TestCase):
             await self.press("Close")
 
         self.go(settings.open, person())
-        self.assertEqual((self.fields("folder.test")["password"], [n for n, _ in self.asked]), ("secret", ["folder.test"]))
+        self.assertEqual(
+            (self.fields("folder.test")["password"], [n for n, _ in self.asked]), ("secret", ["folder.test"])
+        )
 
     def test_one_pc_hides_what_a_domain_needs_and_its_new_address_is_checked(self) -> None:
         self.values["SETUP"] = "workgroup"
 
         async def person() -> None:
             combo = await self.field("Remote computer")
-            self.assertFalse([w for w in self.shown() if isinstance(w, Gtk.Label) and w.get_label() in ("Domain", "Broker")])
+            self.assertFalse(
+                [w for w in self.shown() if isinstance(w, Gtk.Label) and w.get_label() in ("Domain", "Broker")]
+            )
             combo.get_child().set_text("pc.example.test")
             await self.press("Save")
             await self.see("answers")
@@ -223,7 +268,9 @@ class Screens(unittest.TestCase):
             await self.press("Save")
 
         self.go(settings.open, person())
-        self.assertEqual(self.fields("settings.save")["settings"], {"BROKER": "other.example.test", "SETTINGS_PIN": "1234"})
+        self.assertEqual(
+            self.fields("settings.save")["settings"], {"BROKER": "other.example.test", "SETTINGS_PIN": "1234"}
+        )
 
     def test_save_with_nothing_changed_only_says_saved(self) -> None:
         async def person() -> None:

@@ -1,8 +1,9 @@
 """What the kernel announces: a device plugged in or out, a monitor connected."""
+
 import asyncio
 import socket
 
-KERNEL = 15             # NETLINK_KOBJECT_UEVENT; its group 1 is the kernel, open to every user
+KERNEL = 15  # NETLINK_KOBJECT_UEVENT; its group 1 is the kernel, open to every user
 
 
 class Changes:

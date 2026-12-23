@@ -1,4 +1,5 @@
 """What writes on the disk: partitions, file systems, the copy of the system, the boot loader."""
+
 import json
 import subprocess
 from collections.abc import Iterator
@@ -8,13 +9,21 @@ from typing import Any
 
 from . import layout
 
-MEDIUM = Path("/run/live/medium")       # the stick the installer started from
+MEDIUM = Path("/run/live/medium")  # the stick the installer started from
 TARGET = Path("/mnt/otr-target")
-UNFINISHED = "OTR-INSTALLING"           # the label of a root file system until the installation is complete
+UNFINISHED = "OTR-INSTALLING"  # the label of a root file system until the installation is complete
 LOG = Path("/var/log/openthinrdp/install.log")
 # the chain of UEFI, useless on a classic BIOS
-EFI_ONLY = ["shim-signed", "shim-helpers-amd64-signed", "shim-signed-common", "shim-unsigned", "mokutil",
-            "grub-efi-amd64-signed", "grub-efi-amd64-unsigned", "grub-efi-amd64-bin"]
+EFI_ONLY = [
+    "shim-signed",
+    "shim-helpers-amd64-signed",
+    "shim-signed-common",
+    "shim-unsigned",
+    "mokutil",
+    "grub-efi-amd64-signed",
+    "grub-efi-amd64-unsigned",
+    "grub-efi-amd64-bin",
+]
 
 
 class Failed(Exception):
@@ -24,7 +33,9 @@ class Failed(Exception):
 def run(*command: str | Path, stdin: str = "", show: bool = False) -> str:
     """A command of the installation, its output in the log (or SHOWn: the progress of a long one)."""
     words = [str(word) for word in command]
-    done = subprocess.run(words, input=stdin, text=True, check=False, stderr=subprocess.PIPE, stdout=None if show else subprocess.PIPE)
+    done = subprocess.run(
+        words, input=stdin, text=True, check=False, stderr=subprocess.PIPE, stdout=None if show else subprocess.PIPE
+    )
     with LOG.open("a", encoding="utf-8") as log:
         log.write(f"$ {' '.join(words)}\n{done.stdout or ''}{done.stderr}")
     if done.returncode:
@@ -41,7 +52,9 @@ def table(disk: str) -> dict[str, Any]:
 
 
 def _blkid(part: str, tag: str) -> str:
-    return subprocess.run(["blkid", "-s", tag, "-o", "value", part], capture_output=True, text=True, check=False).stdout.strip()
+    return subprocess.run(
+        ["blkid", "-s", tag, "-o", "value", part], capture_output=True, text=True, check=False
+    ).stdout.strip()
 
 
 def clear_unfinished(disk: str) -> None:
@@ -55,7 +68,7 @@ def write_table(disk: str, parts: list[layout.Partition], whole: bool) -> dict[s
     """PARTS written: {role: device}. WHOLE: a new table over everything; else added to the one there."""
     before = set() if whole else {p["node"] for p in table(disk)["partitions"]}
     if whole:
-        with open(disk, "r+b") as device:       # the boot code of the old system: nothing half there may start
+        with open(disk, "r+b") as device:  # the boot code of the old system: nothing half there may start
             device.write(bytes(440))
     options = ["--wipe=always", "--wipe-partitions=always"] if whole else ["--append", "--wipe-partitions=always"]
     run("sfdisk", *options, disk, stdin=layout.script(parts, whole))
@@ -64,14 +77,18 @@ def write_table(disk: str, parts: list[layout.Partition], whole: bool) -> dict[s
     if len(new) != len(parts):
         raise Failed(f"sfdisk: {len(new)} partitions made, {len(parts)} wanted")
     if whole and parts[0].role == "bios":
-        run("sfdisk", "--activate", disk, "1")  # the protective MBR marked active: some old BIOSes start only from such a disk
+        run(
+            "sfdisk", "--activate", disk, "1"
+        )  # the protective MBR marked active: some old BIOSes start only from such a disk
     return {part.role: made["node"] for part, made in zip(parts, new)}
 
 
 def file_systems(made: dict[str, str], disk: str) -> dict[str, str]:
     """The new partitions formatted; an EFI partition that is there already (Windows') is used as it is."""
-    esp = made.get("esp") or next((p["node"] for p in table(disk)["partitions"] if p.get("type", "").upper() in (layout.ESP, "EF")), "")
-    if esp and ("esp" in made or not _blkid(esp, "TYPE")):     # Windows' own is never formatted
+    esp = made.get("esp") or next(
+        (p["node"] for p in table(disk)["partitions"] if p.get("type", "").upper() in (layout.ESP, "EF")), ""
+    )
+    if esp and ("esp" in made or not _blkid(esp, "TYPE")):  # Windows' own is never formatted
         run("mkfs.vfat", "-F", "32", "-n", "OTR-EFI", esp)
     run("mkfs.ext4", "-q", "-F", "-L", UNFINISHED, made["root"])
     return {**made, "esp": esp} if esp else made
@@ -102,11 +119,11 @@ def copy(made: dict[str, str], efi: bool) -> None:
     run("unsquashfs", "-f", "-d", TARGET, MEDIUM / "live/filesystem.squashfs", show=True)
     uuids = _blkid(made["root"], "UUID"), _blkid(made["esp"], "UUID") if efi else ""
     (TARGET / "etc/fstab").write_text(fstab(*uuids), encoding="utf-8")
-    (TARGET / "etc/machine-id").write_text("", encoding="utf-8")        # its own, at its first start
+    (TARGET / "etc/machine-id").write_text("", encoding="utf-8")  # its own, at its first start
     for name in ("dev", "proc", "sys", "run/udev"):
         (TARGET / name).mkdir(parents=True, exist_ok=True)
         run("mount", "--rbind", f"/{name}", TARGET / name)
-        run("mount", "--make-rslave", TARGET / name)                    # its umount does not reach ours
+        run("mount", "--make-rslave", TARGET / name)  # its umount does not reach ours
 
 
 def chroot(*command: str, stdin: str = "") -> str:
@@ -120,24 +137,37 @@ def boot_loader(disk: str, efi: bool, alongside: bool, pool: Path = MEDIUM / "po
     its boot entries (a flat battery, a disk moved to another PC) starts all the same."""
     package = "grub-efi-amd64" if efi else "grub-pc"
     info = TARGET / "var/lib/dpkg/info"
-    there = [p for p in (["grub-pc-bin"] if efi else EFI_ONLY) if any(info.glob(f"{p}.list")) or any(info.glob(f"{p}:*.list"))]
+    there = [
+        p
+        for p in (["grub-pc-bin"] if efi else EFI_ONLY)
+        if any(info.glob(f"{p}.list")) or any(info.glob(f"{p}:*.list"))
+    ]
     if there:
         chroot("dpkg", "--purge", "--force-remove-protected", "--force-depends", *there)
     deb = next(pool.glob(f"{package}_*.deb"), None)
     if not deb:
         raise Failed(f"{package}: not on the stick")
     run("cp", deb, TARGET / "tmp" / deb.name)
-    answer = f"grub-efi-amd64 grub2/force_efi_extra_removable boolean {str(not alongside).lower()}" if efi else \
-        f"grub-pc grub-pc/install_devices multiselect {disk}"
+    answer = (
+        f"grub-efi-amd64 grub2/force_efi_extra_removable boolean {str(not alongside).lower()}"
+        if efi
+        else f"grub-pc grub-pc/install_devices multiselect {disk}"
+    )
     chroot("debconf-set-selections", stdin=f"{answer}\n")
     chroot("dpkg", "-i", f"/tmp/{deb.name}")
     (TARGET / "tmp" / deb.name).unlink()
     if efi:
-        chroot("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--bootloader-id=debian", "--uefi-secure-boot",
-               *([] if alongside else ["--force-extra-removable"]))
+        chroot(
+            "grub-install",
+            "--target=x86_64-efi",
+            "--efi-directory=/boot/efi",
+            "--bootloader-id=debian",
+            "--uefi-secure-boot",
+            *([] if alongside else ["--force-extra-removable"]),
+        )
     else:
         chroot("grub-install", "--target=i386-pc", disk)
-    chroot("apt-get", "check")          # no package is left needing one that went: updates would stop on it
+    chroot("apt-get", "check")  # no package is left needing one that went: updates would stop on it
 
 
 def finish(medium_device: str) -> None:

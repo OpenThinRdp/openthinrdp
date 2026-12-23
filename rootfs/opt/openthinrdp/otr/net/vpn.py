@@ -1,15 +1,15 @@
-"""The VPN of the device (VPN=wireguard|openvpn|tailscale|off), for devices outside the office: the broker, the folder and
-the DNS of the office through the tunnel. vpn.sh, root.
-    vpn apply         the tunnel as the settings say (apply.sh)
-    vpn check         every 5 minutes (report.sh): the WireGuard server looked up again when the tunnel is silent
-    vpn status | pubkey
-    vpn profile       the OpenVPN profile on stdin (the manager, over SSH: it holds secrets and never goes through the folder)
-    vpn auth          its user and password, two lines on stdin (the manager, over SSH)
-    vpn psk           the WireGuard pre-shared key on stdin, empty = none (the manager, over SSH)
-    vpn openvpn-run | openvpn-up | openvpn-down       openthinrdp-vpn.service and the scripts openvpn calls
-WireGuard is a .netdev and a .network of networkd: the private key is made on the device and never leaves it (a secret), its
-public key goes to the report. OpenVPN and Tailscale are their own services; the DNS of the tunnel is resolved's (resolvectl).
-"""
+"""The VPN of the device (VPN=wireguard|openvpn|tailscale|off), for devices outside the office: the broker, the folder
+and the DNS of the office through the tunnel. vpn.sh, root.
+    vpn apply         the tunnel as the settings say (apply.sh) vpn check         every 5 minutes (report.sh): the
+    WireGuard server looked up again when the tunnel is silent vpn status | pubkey vpn profile       the OpenVPN profile
+    on stdin (the manager, over SSH: it holds secrets and never goes through the folder) vpn auth          its user and
+    password, two lines on stdin (the manager, over SSH) vpn psk           the WireGuard pre-shared key on stdin, empty
+    = none (the manager, over SSH) vpn openvpn-run | openvpn-up | openvpn-down       openthinrdp-vpn.service and the
+    scripts openvpn calls
+WireGuard is a .netdev and a .network of networkd: the private key is made on the device and never leaves it (a secret),
+its public key goes to the report. OpenVPN and Tailscale are their own services; the DNS of the tunnel is resolved's
+(resolvectl)."""
+
 import contextlib
 import ipaddress
 import os
@@ -27,7 +27,7 @@ from . import RESOLV, SYS, Refused, forget_secret, host_port, receive, run, secr
 from . import tailscale
 from .render import WG, Get, domain, wireguard
 
-NETDEV = Path("/run/systemd/network/40-otr-wg.netdev")        # in memory: it holds the keys
+NETDEV = Path("/run/systemd/network/40-otr-wg.netdev")  # in memory: it holds the keys
 NETWORK = NETDEV.with_suffix(".network")
 ROOM = Path("/run/openthinrdp/vpn")
 STATE, UP, REFUSED = ROOM / "state", ROOM / "openvpn.up", ROOM / "openvpn.authfail"
@@ -53,13 +53,13 @@ OURS = "# OpenThinRDP VPN"
 
 
 def _write_resolv(text: str) -> None:
-    fixed = "i" in run("lsattr", "-d", str(RESOLV)).stdout[:20]        # immutable with DNS servers in the settings
+    fixed = "i" in run("lsattr", "-d", str(RESOLV)).stdout[:20]  # immutable with DNS servers in the settings
     if fixed:
         run("chattr", "-i", str(RESOLV))
     try:
         files.write(RESOLV, text)
     except OSError:
-        RESOLV.write_bytes(files.to_bytes(text))                       # a mount point: in place
+        RESOLV.write_bytes(files.to_bytes(text))  # a mount point: in place
     if fixed:
         run("chattr", "+i", str(RESOLV))
 
@@ -77,7 +77,9 @@ def dns_on(device: str, servers: list[str], search: str) -> None:
     words = [line.split() for line in (files.read(RESOLV_BEFORE) or "").split("\n")]
     names = dict.fromkeys([*servers, *(w[1] for w in words if w[:1] == ["nameserver"])])
     domains = dict.fromkeys(filter(None, [search, *(d for w in words if w[:1] == ["search"] for d in w[1:])]))
-    text = "\n".join([OURS, *([f"search {' '.join(domains)}"] if domains else []), *(f"nameserver {n}" for n in list(names)[:3]), ""])
+    text = "\n".join(
+        [OURS, *([f"search {' '.join(domains)}"] if domains else []), *(f"nameserver {n}" for n in list(names)[:3]), ""]
+    )
     if text != now:
         _write_resolv(text)
 
@@ -154,7 +156,7 @@ def wg_up(get: Get) -> None:
     files.write(NETDEV, netdev, 0o640)
     shutil.chown(NETDEV, group="systemd-network")
     files.write(NETWORK, network)
-    if changed:          # networkd does not change a device it has made: it is made again
+    if changed:  # networkd does not change a device it has made: it is made again
         run("ip", "link", "del", WG)
         events.event(f"VPN: WireGuard tunnel to {server} ({endpoint}), address {get('VPN_ADDRESS')}")
     run("systemctl", "start", "systemd-networkd.service")
@@ -236,23 +238,41 @@ def openvpn_command(get: Get, profile: Path, auth: Path) -> list[str]:
         network = ipaddress.ip_network(route, strict=False)
         command += ["--route", str(network.network_address), str(network.netmask)]
     script = f"{paths.HOME}/vpn.sh openvpn-"
-    return command + ["--auth-nocache", "--auth-retry", "none", "--script-security", "2", "--up", script + "up",
-                      "--down", script + "down", "--down-pre", "--status", str(ROOM / "openvpn.status"), "30"]
+    return command + [
+        "--auth-nocache",
+        "--auth-retry",
+        "none",
+        "--script-security",
+        "2",
+        "--up",
+        script + "up",
+        "--down",
+        script + "down",
+        "--down-pre",
+        "--status",
+        str(ROOM / "openvpn.status"),
+        "30",
+    ]
 
 
 def ovpn_run(get: Get) -> int:
     profile = secret_path("vpn-openvpn.conf")
     if not files.read(profile):
         return 1
-    # user or password refused: the next try in an hour, or as soon as the manager sends them again. Tried again every 15 s
-    # (the service restarts) a wrong password would lock the account on a server that checks a domain
+    # user or password refused: the next try in an hour, or as soon as the manager sends them again. Tried again every
+    # 15 s (the service restarts) a wrong password would lock the account on a server that checks a domain
     if REFUSED.exists():
         when = time.strftime("%H:%M", time.localtime(time.time() + 3600))
-        _say(f"openvpn: user or password refused by the server, next try {when} (send them again from the manager: VPN profile...)")
+        _say(
+            f"openvpn: user or password refused by the server, next try {when} (send them again from the "
+            "manager: VPN profile...)"
+        )
         time.sleep(3600)
         REFUSED.unlink(missing_ok=True)
     command = openvpn_command(get, profile, secret_path("vpn-openvpn.auth"))
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as tunnel:
+    with subprocess.Popen(
+        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"
+    ) as tunnel:
         assert tunnel.stdout
         for line in tunnel.stdout:
             print(line, end="", flush=True)
@@ -279,7 +299,7 @@ def ovpn_updown(get: Get, up: bool, environment: dict[str, str]) -> None:
 
 
 def ovpn_check(get: Get) -> None:
-    if not switched() and (kept := (files.read(UP) or "").split()):      # DHCP wrote resolv.conf again
+    if not switched() and (kept := (files.read(UP) or "").split()):  # DHCP wrote resolv.conf again
         dns_on(kept[0], kept[1:], domain(get))
 
 
@@ -332,11 +352,15 @@ def status(get: Get) -> str:
 
 
 # --- what the manager sends -------------------------------------------------------------------------------------------
-# every option of openvpn(8) that runs a program, loads code or writes a file; a line can name it with "--" and in quotes
-RUNS = re.compile(r"""^[ \t]*["']?(--)?(script-security|up|down|up-restart|route-up|route-pre-down|ipchange|iproute|tls-verify|"""
-                  r"""tls-export-cert|auth-user-pass-verify|client-connect|client-disconnect|learn-address|plugin|management[a-z-]*|"""
-                  r"""daemon|inetd|log|log-append|writepid|cd|chroot|status|config|tmp-dir|engine|providers|pkcs11-providers|"""
-                  r"""ifconfig-pool-persist)["']?([ \t]|$)""", re.MULTILINE | re.IGNORECASE)
+# every option of openvpn(8) that runs a program, loads code or writes a file; a line can name it with "--" and in
+# quotes
+RUNS = re.compile(
+    r"""^[ \t]*["']?(--)?(script-security|up|down|up-restart|route-up|route-pre-down|ipchange|iproute|tls-verify|"""
+    r"""tls-export-cert|auth-user-pass-verify|client-connect|client-disconnect|learn-address|plugin|"""
+    r"""management[a-z-]*|daemon|inetd|log|log-append|writepid|cd|chroot|status|config|tmp-dir|engine|providers|pkcs11-providers|"""
+    r"""ifconfig-pool-persist)["']?([ \t]|$)""",
+    re.MULTILINE | re.IGNORECASE,
+)
 
 
 def _restart_openvpn(get: Get) -> None:
@@ -349,12 +373,15 @@ def profile(get: Get, sent: str) -> str:
     if not re.search(r"^[ \t]*(remote|client)([ \t]|$)", sent, re.MULTILINE):
         raise Refused("not an OpenVPN client profile (no remote or client line)")
     if RUNS.search(sent):
-        raise Refused("the profile runs commands or writes files (script-security, up/down, iproute, plugin...): remove those lines")
+        raise Refused(
+            "the profile runs commands or writes files (script-security, up/down, iproute, plugin...): "
+            "remove those lines"
+        )
     store_secret("vpn-openvpn.conf", sent)
     remote = re.search(r"^[ \t]*remote[ \t]+(\S+)[ \t]*(\S*)", sent, re.MULTILINE)
     events.event(f"VPN: OpenVPN profile received from the manager ({':'.join(remote.groups()) if remote else ''})")
     _restart_openvpn(get)
-    if get("VPN") == "openvpn":                  # the first profile: the service is not running yet
+    if get("VPN") == "openvpn":  # the first profile: the service is not running yet
         ovpn_start(get)
     return "profile"
 
@@ -370,7 +397,8 @@ def auth(get: Get, sent: str) -> str:
 
 
 def psk(get: Get, sent: str) -> str:
-    """Mixed into every handshake it keeps the tunnel safe from a future quantum computer; the server must have the same."""
+    """Mixed into every handshake it keeps the tunnel safe from a future quantum computer; the server must have the
+    same."""
     key = "".join(sent.split("\n")[0].split())
     if not key:
         forget_secret("vpn-wg.psk")

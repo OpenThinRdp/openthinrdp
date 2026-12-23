@@ -1,5 +1,6 @@
 """The Wi-Fi: the networks around, one chosen, its password, the result here. wifi.sh (root, through otrd) scans and
 joins: a network is tried first and saved only when it joins, a wrong password leaves the Wi-Fi of before."""
+
 import asyncio
 import contextlib
 from typing import TYPE_CHECKING
@@ -20,32 +21,46 @@ from .widgets import actions, button, column, label, restyle, row, scrolled
 if TYPE_CHECKING:
     from ..state import Kiosk
 
-STATE_EVERY = 4                                         # seconds: where the device is now
-NO_ADAPTER, SCAN_FAILED = 2, 3                          # exit codes of wifi.sh scan
+STATE_EVERY = 4  # seconds: where the device is now
+NO_ADAPTER, SCAN_FAILED = 2, 3  # exit codes of wifi.sh scan
 
 
 class Wifi:
     def __init__(self, kiosk: "Kiosk", page: Page, typed: str) -> None:
         self.kiosk, self.page, self.pin, say = kiosk, page, typed, kiosk.say
         self.networks: dict[str, tuple[str, int]] = {}  # name -> security, strength in bars (0 = saved and not around)
-        self.known: dict[str, str] = {}                 # name -> main or extra (of the settings), personal (added here)
-        self.current = ""                               # the one the device is joined to
+        self.known: dict[str, str] = {}  # name -> main or extra (of the settings), personal (added here)
+        self.current = ""  # the one the device is joined to
         self.chosen = ""
         self.icon, self.state = Icon(22), label("", "text", chars=80, left=True)
         self.list = listbox()
         self.picked = label(say.show("WP_CHOOSE"), "text", chars=80, left=True)
-        self.password = secret(Gtk.Entry(placeholder_text=say.show("PASSWORD"), input_purpose=Gtk.InputPurpose.PASSWORD, sensitive=False))
-        self.result = label("", "text", chars=1, left=True)     # asks for no width of its own: it wraps at that of the card
+        self.password = secret(
+            Gtk.Entry(placeholder_text=say.show("PASSWORD"), input_purpose=Gtk.InputPurpose.PASSWORD, sensitive=False)
+        )
+        self.result = label(
+            "", "text", chars=1, left=True
+        )  # asks for no width of its own: it wraps at that of the card
         self.forget = button(say.show("WP_FORGET"), "secondary", lambda: page.answer("forget"))
         self.forget.set_no_show_all(True)
-        self.buttons = actions(page, [Button("close", say.show("CLOSE")), Button("connect", say.show("CONNECT"), main=True)])
+        self.buttons = actions(
+            page, [Button("close", say.show("CLOSE")), Button("connect", say.show("CONNECT"), main=True)]
+        )
         self.connect_button = self.buttons.get_children()[1]
         head = row(label(say.show("WP_LIST"), "field", left=True), gap=10)
         head.pack_end(button(say.show("WP_REFRESH"), "secondary", lambda: page.answer("scan")), False, False, 0)
         bottom = row(self.forget)
         bottom.pack_end(self.buttons, False, False, 0)
-        for widget in (label(say.show("F_WIFI"), "heading", left=True), row(self.icon, self.state, gap=10), head,
-                       scrolled(self.list, min_content_height=dp(200)), self.picked, self.password, self.result, bottom):
+        for widget in (
+            label(say.show("F_WIFI"), "heading", left=True),
+            row(self.icon, self.state, gap=10),
+            head,
+            scrolled(self.list, min_content_height=dp(200)),
+            self.picked,
+            self.password,
+            self.result,
+            bottom,
+        ):
             page.card.add(widget)
         self.list.connect("row-selected", lambda _, chosen: chosen and self.pick(chosen.get_name()))
         self.password.connect("activate", lambda _: page.answer("connect"))
@@ -68,11 +83,13 @@ class Wifi:
         """What can be done with it: join with a password, only forget it, nothing."""
         say = self.kiosk.say
         security, strength = self.networks[name]
-        if name != self.chosen:             # a password typed is for the network it was typed for
+        if name != self.chosen:  # a password typed is for the network it was typed for
             self.password.set_text("")
         self.chosen = name
         self.forget.set_visible(self.known.get(name) == "personal")
-        why = say.show("WP_AWAY") if not strength else "" if security == "psk" else say.show(f"WP_SEC_{security.upper()}")
+        why = (
+            say.show("WP_AWAY") if not strength else "" if security == "psk" else say.show(f"WP_SEC_{security.upper()}")
+        )
         self.picked.set_text(say.show("WP_CHOSEN", name) + (f"  —  {why}" if why else ""))
         for widget in (self.password, self.connect_button):
             widget.set_sensitive(not why)
@@ -115,7 +132,9 @@ class Wifi:
             if name:
                 self.known.setdefault(name, kind)
         lines = (line.split("\t", 2) for line in found.lines)
-        self.networks = {name: (security, network.bars(int(dbm))) for dbm, security, name in (f for f in lines if len(f) == 3)}
+        self.networks = {
+            name: (security, network.bars(int(dbm))) for dbm, security, name in (f for f in lines if len(f) == 3)
+        }
         await self.look()
         self.draw()
         return "" if self.networks else "WP_NONEFOUND"
@@ -127,17 +146,21 @@ class Wifi:
             return say.show("WP_CHOOSE"), "result-err"
         loop = asyncio.get_running_loop()
 
-        def step(line: str) -> None:            # in the thread that waits for otrd
+        def step(line: str) -> None:  # in the thread that waits for otrd
             if line.startswith("step "):
-                loop.call_soon_threadsafe(restyle, self.result, say.show(f"WP_STEP_{line[5:].upper()}", name), "result-busy")
+                loop.call_soon_threadsafe(
+                    restyle, self.result, say.show(f"WP_STEP_{line[5:].upper()}", name), "result-busy"
+                )
 
         restyle(self.result, say.show("WP_STEP_STOP", name), "result-busy")
         answer = await client.request("wifi.connect", on_line=step, name=name, key=typed, pin=self.pin)
-        word, *more = next((line.split()[1:] for line in reversed(answer.lines) if line.startswith("result ")), ["error"])
+        word, *more = next(
+            (line.split()[1:] for line in reversed(answer.lines) if line.startswith("result ")), ["error"]
+        )
         central = "\n" + say.show("WP_CENTRAL") if "central" in more else ""
         address = more[0] if more else "-"
         if word in ("ok", "added"):
-            if word == "added":             # in the list as saved, with Forget, without a new search
+            if word == "added":  # in the list as saved, with Forget, without a new search
                 self.known[name] = "personal"
                 self.draw()
                 self.pick(name)
@@ -154,7 +177,13 @@ class Wifi:
         answer = await client.request("wifi.forget", name=name, pin=self.pin)
         word = (answer.text.split()[1:2] or ["error"])[0]
         if word != "forgotten":
-            key = "PIN_WRONG" if word == "pin" else f"WP_{word.upper()}" if word in ("notpersonal", "busy") else "WP_ERROR"
+            key = (
+                "PIN_WRONG"
+                if word == "pin"
+                else f"WP_{word.upper()}"
+                if word in ("notpersonal", "busy")
+                else "WP_ERROR"
+            )
             return say.show(key), "result-err"
         self.chosen = ""
         await self.scan()
@@ -193,7 +222,7 @@ async def page(kiosk: "Kiosk", typed: str) -> None:
             watching.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await watching
-    await kiosk.reload()                # what it saved
+    await kiosk.reload()  # what it saved
 
 
 async def open(kiosk: "Kiosk") -> None:

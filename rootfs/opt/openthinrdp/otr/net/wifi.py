@@ -1,14 +1,15 @@
 """Wi-Fi: the configuration of wpa_supplicant, and the page of the kiosk (wifi.sh, as root through otrd).
-    wifi scan       "signal_dBm<TAB>security<TAB>ssid" per line, strongest first, one line per name (psk, eap, open, wep).
-                    Exit 2 = no Wi-Fi adapter, 3 = the adapter did not answer the search.
-    wifi connect    name, password and PIN of the settings (empty without one) on stdin. Tried FIRST with a wpa_supplicant
-                    of its own, the settings untouched; only a right password is saved and the Wi-Fi started with it.
-                    Prints "step NAME" lines and ends with "result CODE [detail]": ok <address> | added <address> | noip |
-                    wrongkey | notfound | timeout | invalid | nowifi | busy | pin | saveerror <message>; "central" after
-                    it when the folder sets another network, which will come back at its next check
-    wifi known      "main|extra|personal<TAB>ssid" per line
-    wifi forget     one of the device's own networks (name, then the PIN, on stdin)
+wifi scan       "signal_dBm<TAB>security<TAB>ssid" per line, strongest first, one line per name (psk, eap, open, wep).
+                Exit 2 = no Wi-Fi adapter, 3 = the adapter did not answer the search.
+wifi connect    name, password and PIN of the settings (empty without one) on stdin. Tried FIRST with a wpa_supplicant
+                of its own, the settings untouched; only a right password is saved and the Wi-Fi started with it.
+                Prints "step NAME" lines and ends with "result CODE [detail]": ok <address> | added <address> | noip |
+                wrongkey | notfound | timeout | invalid | nowifi | busy | pin | saveerror <message>; "central" after
+                it when the folder sets another network, which will come back at its next check
+wifi known      "main|extra|personal<TAB>ssid" per line
+wifi forget     one of the device's own networks (name, then the PIN, on stdin)
 """
+
 import contextlib
 import fcntl
 import hashlib
@@ -63,14 +64,18 @@ def forget_known(ssid: str) -> None:
     _keep_known([n for n in known() if n[0] != hexed(ssid)])
 
 
-def configuration(get: Get, keys: dict[str, str], device: Device, own: list[tuple[str, str]]) -> tuple[list[list[str]], bool]:
+def configuration(
+    get: Get, keys: dict[str, str], device: Device, own: list[tuple[str, str]]
+) -> tuple[list[list[str]], bool]:
     """The network blocks, and whether the main network set cannot be used (enterprise settings incomplete, no key).
     wpa_supplicant joins whichever of them is around, the strongest when more are."""
     ssid, security = get("WIFI_SSID"), get("WIFI_SECURITY")
     blocks, names, missing = [], {hexed(ssid)}, False
     if ssid and security in ("peap", "tls"):
         if not (missing := bool(eap.missing(get, security))):
-            blocks.append([f'ssid="{ssid}"', "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", *eap.block(get, security)])
+            blocks.append(
+                [f'ssid="{ssid}"', "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", *eap.block(get, security)]
+            )
     elif ssid:
         if key := keys.get("1") or device.wifi_key(ssid):
             blocks.append(psk_block(f'"{ssid}"', key))
@@ -110,6 +115,7 @@ def _name(said: str) -> str:
 
 def parse_scan(text: str) -> list[tuple[int, str, str]]:
     """(signal, security, name) from "iw dev X scan", strongest first; hidden networks out."""
+
     def found(pattern: str, block: str) -> str:
         match = re.search(pattern, block, re.MULTILINE)
         return match[1] if match else ""
@@ -120,8 +126,15 @@ def parse_scan(text: str) -> list[tuple[int, str, str]]:
         if not name or re.fullmatch(r"(\\x00)+", name):
             continue
         signal = int(float(found(r"^[ \t]+signal: (-?[\d.]+)", block) or -100))
-        security = ("eap" if found(r"Authentication suites:.*(802\.1X)", block) else "psk" if found(r"^[ \t]+(RSN|WPA):", block)
-                    else "wep" if found(r"capability:.*(Privacy)", block) else "open")
+        security = (
+            "eap"
+            if found(r"Authentication suites:.*(802\.1X)", block)
+            else "psk"
+            if found(r"^[ \t]+(RSN|WPA):", block)
+            else "wep"
+            if found(r"capability:.*(Privacy)", block)
+            else "open"
+        )
         if name not in best or signal > best[name][0]:
             best[name] = signal, security
     return sorted(((signal, security, name) for name, (signal, security) in best.items()), key=lambda n: -n[0])
@@ -129,7 +142,7 @@ def parse_scan(text: str) -> list[tuple[int, str, str]]:
 
 def scan(nic: str) -> int:
     run("ip", "link", "set", nic, "up")
-    for _ in range(5):                  # busy while the adapter is joining a network
+    for _ in range(5):  # busy while the adapter is joining a network
         done = run("iw", "dev", nic, "scan")
         if done.returncode == 0:
             for network in parse_scan(done.stdout):
@@ -144,7 +157,7 @@ def radio(nic: str, on: bool) -> None:
     """The Wi-Fi of the settings stopped or started."""
     if switched():
         run("systemctl", "restart" if on else "stop", f"openthinrdp-wifi@{nic}.service")
-    elif on:    # in a scope of its own: wpa_supplicant and the DHCP client outlive whatever started this
+    elif on:  # in a scope of its own: wpa_supplicant and the DHCP client outlive whatever started this
         run("systemd-run", "--scope", "--quiet", "--collect", "ifup", nic)
     else:
         run("timeout", "-s", "KILL", "20", "ifdown", "--force", nic)
@@ -169,7 +182,20 @@ def try_key(nic: str, ssid: str, key: str, country: str) -> str:
         room = Path(private)
         head = [f"ctrl_interface={room}/ctrl", *([f"country={country}"] if country else [])]
         files.write(room / "conf", wpa([[f"ssid={hexed(ssid)}", "scan_ssid=1", f"psk={key}"]], *head), 0o600)
-        run("wpa_supplicant", "-B", "-i", nic, "-D", "nl80211,wext", "-c", f"{room}/conf", "-f", f"{room}/log", "-P", f"{room}/pid")
+        run(
+            "wpa_supplicant",
+            "-B",
+            "-i",
+            nic,
+            "-D",
+            "nl80211,wext",
+            "-c",
+            f"{room}/conf",
+            "-f",
+            f"{room}/log",
+            "-P",
+            f"{room}/pid",
+        )
         try:
             return _watch(room, nic)
         finally:
@@ -219,14 +245,17 @@ def _prefer(nic: str, ssid: str) -> str:
 
 
 def _save(given: dict[str, str], device: Device, *, only_check: bool = False) -> str:
-    """"" or why the settings were not saved (or would not be)."""
+    """ "" or why the settings were not saved (or would not be)."""
     done, lines = save.save(given, device, heal=True, only_check=only_check)
     return "" if done else (lines or [""])[0]
 
 
 def _central_other(ssid: str) -> bool:
-    sets = [v["WIFI_SSID"] for f in paths.STATE.glob("central-*.conf")
-            if "WIFI_SSID" in (v := conf.parse((files.read(f) or "").removeprefix("\ufeff")))]
+    sets = [
+        v["WIFI_SSID"]
+        for f in paths.STATE.glob("central-*.conf")
+        if "WIFI_SSID" in (v := conf.parse((files.read(f) or "").removeprefix("\ufeff")))
+    ]
     return bool(sets) and ssid not in sets
 
 
@@ -248,9 +277,12 @@ def join(nic: str, ssid: str, psk: str, typed_pin: str, device: Device) -> str:
     key, get = _network(ssid, psk), conf.Layers().get
     main = get("WIFI") != "on" or get("WIFI_SSID") in ("", ssid)
     slot = next((n for n in OTHERS if get(f"WIFI_SSID_{n}") == ssid), "")
-    given = {f"WIFI_PSK_{slot}": psk} if slot and not main else {"WIFI": "on", "WIFI_SSID": ssid, "WIFI_SECURITY": "psk",
-                                                                 "WIFI_PSK": psk}
-    own = not main and not slot         # one more network of the device: the settings stay
+    given = (
+        {f"WIFI_PSK_{slot}": psk}
+        if slot and not main
+        else {"WIFI": "on", "WIFI_SSID": ssid, "WIFI_SECURITY": "psk", "WIFI_PSK": psk}
+    )
+    own = not main and not slot  # one more network of the device: the settings stay
     # checked BEFORE the Wi-Fi of now is stopped: a save refused after the try would leave the device without Wi-Fi
     if refused := _save(given, device, only_check=True):
         events.event(f"Wi-Fi from the page: {ssid} not tried, the settings would be refused: {refused}")
@@ -269,7 +301,9 @@ def join(nic: str, ssid: str, psk: str, typed_pin: str, device: Device) -> str:
     if own:
         add(ssid, key)
         update({}, force=True)
-        events.event(f"Wi-Fi from the page: {ssid} added to the networks of this device ({len(known())} of {KNOWN_MAX})")
+        events.event(
+            f"Wi-Fi from the page: {ssid} added to the networks of this device ({len(known())} of {KNOWN_MAX})"
+        )
     elif refused := _save({**given, **({"SETTINGS_PIN": typed_pin} if typed_pin else {})}, device):
         if was_on:
             radio(nic, True)
@@ -293,7 +327,8 @@ def join(nic: str, ssid: str, psk: str, typed_pin: str, device: Device) -> str:
 
 @contextlib.contextmanager
 def _one_at_a_time(typed_pin: str, device: Device) -> Iterator[None]:
-    """the kiosk can ask otrd for this without its screen: the PIN checked here too. One change of the Wi-Fi at a time."""
+    """the kiosk can ask otrd for this without its screen: the PIN checked here too. One change of the Wi-Fi at a
+    time."""
     if device.from_kiosk and pin.check(typed_pin):
         raise Ended("pin")
     with open(LOCK, "w", encoding="ascii") as lock:
@@ -320,7 +355,7 @@ def forget(typed: list[str]) -> str:
             raise Ended("notpersonal")
         forget_known(ssid)
         update({}, force=True)
-        time.sleep(2)                 # a search right after found nothing: the adapter is busy with the new list
+        time.sleep(2)  # a search right after found nothing: the adapter is busy with the new list
         events.event(f"Wi-Fi from the page: {ssid} forgotten")
         return "forgotten"
 
@@ -338,8 +373,8 @@ def _typed(count: int) -> list[str]:
 
 
 def main(arguments: list[str]) -> int:
-    sys.stdin.reconfigure(errors=files.ERRORS)       # type: ignore[union-attr]
-    sys.stdout.reconfigure(errors=files.ERRORS)      # type: ignore[union-attr]
+    sys.stdin.reconfigure(errors=files.ERRORS)  # type: ignore[union-attr]
+    sys.stdout.reconfigure(errors=files.ERRORS)  # type: ignore[union-attr]
     match arguments:
         case ["scan"]:
             return scan(wireless()[0]) if wireless() else 2

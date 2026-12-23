@@ -1,7 +1,8 @@
 """What the device is connected to and how: the lines of the diagnostics page and the status line of the settings.
 
-The labels of the diagnostics stay in English in every language: the support reads them over the phone and in the bundle.
-"""
+The labels of the diagnostics stay in English in every language: the support reads them over the phone and in the
+bundle."""
+
 import socket
 import time
 from typing import TYPE_CHECKING
@@ -34,8 +35,15 @@ async def status(kiosk: "Kiosk") -> str:
     if link.kind == "wifi":
         wifi = say.show("WIFI_CONNECTED", link.name)
     address = link.address or say.show("NO_NETWORK" if link.kind == "none" else "NO_ADDR")
-    return say.show("STATUS_LINE", address, mac(found.main), texts.hour(kiosk.settings),
-                    say.show("TIME_SYNC" if await _synchronized() else "TIME_NOSYNC"), wifi, _last_report()[:60] or say.show("NEVER"))
+    return say.show(
+        "STATUS_LINE",
+        address,
+        mac(found.main),
+        texts.hour(kiosk.settings),
+        say.show("TIME_SYNC" if await _synchronized() else "TIME_NOSYNC"),
+        wifi,
+        _last_report()[:60] or say.show("NEVER"),
+    )
 
 
 async def _host(kiosk: "Kiosk", title: str, server: str, port: int = 0, more: str = "") -> str:
@@ -56,9 +64,16 @@ async def _network(kiosk: "Kiosk") -> list[str]:
     if kiosk.settings.get("DOT1X") != "off":
         lines.append(f"802.1X          {(await shell.answer(str(paths.HOME / 'dot1x.sh'), 'status')).strip()}")
     pinged = gateway and "bytes from" in await shell.answer("ping", "-c1", "-W1", gateway)
-    lines.append(f"Gateway         {gateway or 'none'}" + (f"  ({kiosk.say.show('DIAG_OK' if pinged else 'DIAG_FAIL')})" if gateway else ""))
+    lines.append(
+        f"Gateway         {gateway or 'none'}"
+        + (f"  ({kiosk.say.show('DIAG_OK' if pinged else 'DIAG_FAIL')})" if gateway else "")
+    )
     synchronized = "yes" if await _synchronized() else "no"
-    return [*lines, f"DNS servers     {' '.join(net.nameservers())}", f"Time            {texts.hour(kiosk.settings, seconds=True)}, synchronized: {synchronized}"]
+    return [
+        *lines,
+        f"DNS servers     {' '.join(net.nameservers())}",
+        f"Time            {texts.hour(kiosk.settings, seconds=True)}, synchronized: {synchronized}",
+    ]
 
 
 async def _remote(kiosk: "Kiosk") -> list[str]:
@@ -72,7 +87,7 @@ async def _remote(kiosk: "Kiosk") -> list[str]:
         lines.append(await _host(kiosk, "Remote desktop ", server))
     version = await shell.answer("xfreerdp3", "/version")
     lines.append(f"Transport       {settings.get('TRANSPORT')}, {version.splitlines()[0] if version else 'FreeRDP ?'}")
-    if settings.get("VPN") != "off":        # the state of the tunnel as the last report saw it (vpn.sh runs as root)
+    if settings.get("VPN") != "off":  # the state of the tunnel as the last report saw it (vpn.sh runs as root)
         lines.append(f"VPN             {conf.parse(files.read(paths.RUN / 'openthinrdp-status.txt')).get('VPN', '')}")
     share, last = settings.get("MGMT_SHARE"), _last_report()
     return [*lines, f"Management      {share or 'none'}" + (f"   last report: {last}" if share and last else "")]

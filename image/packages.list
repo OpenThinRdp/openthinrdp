@@ -97,7 +97,7 @@ systemd-zram-generator
 shim-signed
 grub-efi-amd64-signed
 #endif
-# TPM 2.0 for systemd-creds: the secrets of the device kept in the TPM when there is one (lib/secrets.sh)
+# TPM 2.0 for systemd-creds: the secrets of the device kept in the TPM when there is one (otr/vault.py)
 libtss2-esys-3.0.2-0t64
 libtss2-mu-4.0.1-0t64
 libtss2-rc0t64

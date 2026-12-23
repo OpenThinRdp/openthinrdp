@@ -1,4 +1,5 @@
 """Tailscale: no server to set, the device signs in once with the link the settings show (opened on a phone)."""
+
 import contextlib
 import json
 import re
@@ -10,7 +11,7 @@ from pathlib import Path
 from .. import events, files, paths, shell
 from . import run
 
-STATE = Path("/run/openthinrdp-tailscale")        # its state for the settings screen: "kind data"
+STATE = Path("/run/openthinrdp-tailscale")  # its state for the settings screen: "kind data"
 KEY = Path("/usr/share/keyrings/tailscale-archive-keyring.gpg")
 LIST = Path("/etc/apt/sources.list.d/tailscale.list")
 ORIGIN = Path("/etc/apt/apt.conf.d/54openthinrdp-tailscale")
@@ -32,7 +33,7 @@ def line() -> str:
     match found.get("BackendState", ""):
         case "Running":
             return f"up {run('tailscale', 'ip', '-4').stdout.partition(chr(10))[0]}"
-        case "NeedsLogin":       # the link comes from the local service: only what a link is made of
+        case "NeedsLogin":  # the link comes from the local service: only what a link is made of
             return f"signin {re.sub(r'[^A-Za-z0-9:/._~?&=%+#-]', '', found.get('AuthURL', ''))}"
         case "":
             return "down"
@@ -42,8 +43,12 @@ def line() -> str:
 
 def status() -> str:
     kind, _, data = line().partition(" ")
-    said = {"notinstalled": "not installed (no Internet when it was turned on: it installs at the next try)",
-            "up": f"up {data}", "signin": f"sign in at {data or '(link not ready yet)'}", "other": data}
+    said = {
+        "notinstalled": "not installed (no Internet when it was turned on: it installs at the next try)",
+        "up": f"up {data}",
+        "signin": f"sign in at {data or '(link not ready yet)'}",
+        "other": data,
+    }
     return f"tailscale: {said.get(kind, kind)}"
 
 
@@ -63,14 +68,18 @@ def install() -> None:
     codename = release[1] if release else "trixie"
     why = ""
     try:
-        with urllib.request.urlopen(f"https://pkgs.tailscale.com/stable/debian/{codename}.noarmor.gpg", timeout=120) as answer:
+        with urllib.request.urlopen(
+            f"https://pkgs.tailscale.com/stable/debian/{codename}.noarmor.gpg", timeout=120
+        ) as answer:
             KEY.write_bytes(answer.read())
         if run("python3", str(paths.HOME / "lib/pgp-fpr.py"), str(KEY)).stdout.strip() != FINGERPRINT:
             KEY.unlink()
             raise OSError("not the key of Tailscale")
         LIST.write_text(f"deb [signed-by={KEY}] https://pkgs.tailscale.com/stable/debian {codename} main\n")
-        why = shell.call("common apt", 'apt_update now && w=$(apt_fits tailscale); [ -n "$w" ] || apt_install tailscale >&2; '
-                         'printf %s "$w"').stdout.decode()
+        why = shell.call(
+            "common apt",
+            'apt_update now && w=$(apt_fits tailscale); [ -n "$w" ] || apt_install tailscale >&2; printf %s "$w"',
+        ).stdout.decode()
     except OSError as e:
         why = str(e)
     if shutil.which("tailscale"):

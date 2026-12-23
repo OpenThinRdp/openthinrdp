@@ -1,9 +1,11 @@
-"""The security notice of the project: a small signed file that tells the devices below a version of a security problem fixed in it.
+"""The security notice of the project: a small signed file that tells the devices below a version of a security problem
+fixed in it.
 
-NOTICE.txt in the release tagged "notice", so that it changes without a release: id=, severity=security, fixed_in=, text_en=
-(text_<language>= when there are), url= (https, optional). A device of a management folder never asks GitHub: the manager puts the
-files in updates\\notice. The last good notice is kept; a device below fixed_in shows it above the sign-in screen.
-"""
+NOTICE.txt in the release tagged "notice", so that it changes without a release: id=, severity=security, fixed_in=,
+text_en= (text_<language>= when there are), url= (https, optional). A device of a management folder never asks GitHub:
+the manager puts the files in updates\\notice. The last good notice is kept; a device below fixed_in shows it above the
+sign-in screen."""
+
 import re
 import tempfile
 from pathlib import Path
@@ -33,13 +35,20 @@ def _publish(settings: conf.Layers) -> None:
         return
     url = notice.get("url", "").strip()
     url = url if re.fullmatch(r"https://[A-Za-z0-9./_~%?=&#:+-]{1,200}", url) else ""
-    files.write(SHOWN, f"id={notice['id']}\ntext={text}\nurl={url}\nmanaged={'yes' if central.managed() else 'no'}\n"
-                       f"fixed_in={notice['fixed_in']}\n")
+    files.write(
+        SHOWN,
+        f"id={notice['id']}\ntext={text}\nurl={url}\nmanaged={'yes' if central.managed() else 'no'}\n"
+        f"fixed_in={notice['fixed_in']}\n",
+    )
 
 
 def _valid(notice: dict[str, str]) -> bool:
-    return bool(re.fullmatch(r"[A-Za-z0-9._-]{1,40}", notice.get("id", "")) and notice.get("severity") == "security"
-                and re.fullmatch(r"[0-9A-Za-z._-]{1,30}", notice.get("fixed_in", "")) and notice.get("text_en"))
+    return bool(
+        re.fullmatch(r"[A-Za-z0-9._-]{1,40}", notice.get("id", ""))
+        and notice.get("severity") == "security"
+        and re.fullmatch(r"[0-9A-Za-z._-]{1,30}", notice.get("fixed_in", ""))
+        and notice.get("text_en")
+    )
 
 
 def _take(source: Folder | Release) -> None:
@@ -64,7 +73,7 @@ def _take(source: Folder | Release) -> None:
             good = False
         if good:
             files.write(KEPT, text)
-        elif files.read(BAD) != text:           # said once
+        elif files.read(BAD) != text:  # said once
             files.write(BAD, text)
             event("security notice ignored: it does not verify (signature or content)")
 

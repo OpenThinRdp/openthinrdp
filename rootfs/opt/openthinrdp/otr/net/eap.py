@@ -6,6 +6,7 @@
 - The server is checked against EAP_CA (system = the system trust store, or a .crt of /etc/openthinrdp/ca) and
   EAP_SERVER_NAME (domain_suffix_match).
 """
+
 import re
 from pathlib import Path
 
@@ -49,7 +50,9 @@ def missing(get: Get, mode: str) -> str:
     if mode == "peap":
         if not get("EAP_IDENTITY"):
             return "no identity (EAP_IDENTITY)"
-        return "" if _password() else "no password (set EAP_PASSWORD, or send one with the 802.1X button of the manager)"
+        return (
+            "" if _password() else "no password (set EAP_PASSWORD, or send one with the 802.1X button of the manager)"
+        )
     if not (files.read(CERT) and files.read(KEY)):
         return "no client certificate (send one with the 802.1X button of the manager)"
     return "" if identity(get, mode) else "no identity (EAP_IDENTITY, or a certificate with a common name)"
@@ -59,15 +62,19 @@ def warning(get: Get) -> str:
     """The server not checked by name: any server with a certificate of EAP_CA would be trusted."""
     if get("EAP_SERVER_NAME"):
         return ""
-    return f"WARNING: EAP_SERVER_NAME empty, any server with a certificate signed by EAP_CA ({get('EAP_CA')}) is trusted"
+    return (
+        f"WARNING: EAP_SERVER_NAME empty, any server with a certificate signed by EAP_CA ({get('EAP_CA')}) is trusted"
+    )
 
 
 def block(get: Get, mode: str) -> list[str]:
     """The EAP lines of a wpa_supplicant network block."""
     who = identity(get, mode)
     # in hex when it holds what the file could take otherwise (the common name of a certificate may have anything)
-    lines = [f"eap={'TLS' if mode == 'tls' else 'PEAP'}",
-             f'identity="{who}"' if IDENTITY.fullmatch(who) else f"identity={hexed(who)}"]
+    lines = [
+        f"eap={'TLS' if mode == 'tls' else 'PEAP'}",
+        f'identity="{who}"' if IDENTITY.fullmatch(who) else f"identity={hexed(who)}",
+    ]
     if anonymous := get("EAP_ANONYMOUS"):
         lines.append(f'anonymous_identity="{anonymous}"')
     lines.append(f'ca_cert="{ca_file(get)}"')

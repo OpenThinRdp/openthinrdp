@@ -1,4 +1,5 @@
 """The band above the sign-in screen: a security notice of the project, or a newer version."""
+
 import asyncio
 import re
 from pathlib import Path
@@ -11,7 +12,7 @@ from .state import Kiosk
 
 NOTICE, NEWER = paths.RUN / "openthinrdp-notice", paths.RUN / "openthinrdp-newer"
 ASKED, ANSWER = paths.KIOSK_RUN / "openthinrdp-update-now", paths.RUN / "openthinrdp-update-answer"
-ANSWER_MOST = 600       # seconds: the package is downloaded and checked before the answer
+ANSWER_MOST = 600  # seconds: the package is downloaded and checked before the answer
 
 
 def _read(file: Path) -> dict[str, str]:
@@ -26,7 +27,9 @@ def band(kiosk: Kiosk) -> Band | None:
     if name and notice.get("text") and name not in kiosk.closed:
         text = "\n".join(filter(None, (notice["text"], notice.get("url"))))
         if notice.get("managed") == "yes" or kiosk.settings.get("UPDATE_FROM") != "github":
-            return Band(say.show("NOTICE_T"), f"{text}\n\n{say.show('NOTICE_MANAGED')}", close, lambda _: kiosk.closed.add(name))
+            return Band(
+                say.show("NOTICE_T"), f"{text}\n\n{say.show('NOTICE_MANAGED')}", close, lambda _: kiosk.closed.add(name)
+            )
         buttons = [Button("later", say.show("NOTICE_LATER")), Button("update", say.show("NOTICE_UPDATE"), main=True)]
         return Band(say.show("NOTICE_T"), text, buttons, lambda pressed: _pressed(kiosk, name, pressed))
     if re.fullmatch(r"[0-9A-Za-z._-]+", version) and version not in kiosk.closed:
@@ -43,6 +46,7 @@ def _pressed(kiosk: Kiosk, name: str, pressed: str) -> None:
 
 async def _update(kiosk: Kiosk, name: str) -> None:
     """Asked to auto-update.sh, which says "started" or why not."""
+
     def answered() -> int:
         return ANSWER.stat().st_mtime_ns if ANSWER.is_file() else 0
 

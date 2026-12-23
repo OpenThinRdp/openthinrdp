@@ -1,4 +1,5 @@
 """Where the updates come from: a folder or a release on GitHub, and the signed index in it."""
+
 import hashlib
 import http.client
 import os
@@ -17,7 +18,7 @@ from .work import VERSION
 
 INDEX = "LATEST.txt"
 SERVER = os.environ.get("OTR_GITHUB", "https://github.com")
-LONGEST = 1800          # seconds for one file: a server that sends a trickle is cut
+LONGEST = 1800  # seconds for one file: a server that sends a trickle is cut
 
 
 class Silent(Exception):
@@ -93,7 +94,9 @@ class Index:
         def version(key: str) -> str:
             return lines[key] if VERSION.fullmatch(lines.get(key, "")) else ""
 
-        index = cls(version("version"), version("file"), lines.get("sha256", ""), version("major"), version("security_since"))
+        index = cls(
+            version("version"), version("file"), lines.get("sha256", ""), version("major"), version("security_since")
+        )
         good = index.version and index.package.endswith(".tar.gz") and re.fullmatch(r"[0-9a-f]{64}", index.sha256)
         return index if good else None
 

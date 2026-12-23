@@ -1,4 +1,5 @@
 """What a live stick keeps for the system installed from it: which files, of which machine, brought onto the disk."""
+
 import os
 import re
 import shutil
@@ -17,26 +18,39 @@ SSH_ALLOWED = "etc/openthinrdp/authorized_keys"
 # The machine the stick was set up on gets everything it set: settings, certificates, Wi-Fi, VPN, 802.1X, the secrets
 # sealed by its TPM (only this TPM opens them), its SSH host keys (the manager still knows it), its pairings.
 SAME_MACHINE = (
-    "etc/openthinrdp", "etc/wpa_supplicant/openthinrdp-wifi.conf", "var/lib/openthinrdp", "var/lib/bluetooth",
-    "etc/timezone", "etc/localtime", "etc/ssh/ssh_host_*",
+    "etc/openthinrdp",
+    "etc/wpa_supplicant/openthinrdp-wifi.conf",
+    "var/lib/openthinrdp",
+    "var/lib/bluetooth",
+    "etc/timezone",
+    "etc/localtime",
+    "etc/ssh/ssh_host_*",
 )
 # Another machine (a stick prepared on one device to install many) gets only what is the same for all of them.
 ANY_MACHINE = (
-    SETTINGS, "etc/openthinrdp/site.conf", "etc/openthinrdp/settings-pin", "etc/openthinrdp/settings-pin-site",
-    "etc/openthinrdp/ca", "etc/openthinrdp/update-key.asc", "etc/openthinrdp/update-key-mldsa.pem", SSH_ALLOWED,
-    "etc/timezone", "etc/localtime", "var/lib/openthinrdp/lang*",
+    SETTINGS,
+    "etc/openthinrdp/site.conf",
+    "etc/openthinrdp/settings-pin",
+    "etc/openthinrdp/settings-pin-site",
+    "etc/openthinrdp/ca",
+    "etc/openthinrdp/update-key.asc",
+    "etc/openthinrdp/update-key-mldsa.pem",
+    SSH_ALLOWED,
+    "etc/timezone",
+    "etc/localtime",
+    "var/lib/openthinrdp/lang*",
 )
 # Never brought: the installation has its own.
 NEVER = (
-    "var/lib/openthinrdp/update*",        # the state of the updates,
-    "var/lib/openthinrdp/firmware*",      # of the firmware
-    "var/lib/openthinrdp/.initramfs-*",   # and of the boot
+    "var/lib/openthinrdp/update*",  # the state of the updates,
+    "var/lib/openthinrdp/firmware*",  # of the firmware
+    "var/lib/openthinrdp/.initramfs-*",  # and of the boot
     "var/lib/openthinrdp/.grub-*",
     "var/lib/openthinrdp/.dualboot",
     "var/lib/openthinrdp/.apt-updated",
     "var/lib/openthinrdp/diag*",
     "var/lib/openthinrdp/said-*",
-    "var/lib/openthinrdp/network",        # the switch to networkd is made by each system
+    "var/lib/openthinrdp/network",  # the switch to networkd is made by each system
     "var/lib/openthinrdp/wifi-on",
     "var/lib/openthinrdp/pin-fails",
     MACHINE_ID,
@@ -51,6 +65,7 @@ SHARED_UUID = "03000200-0400-0500-0006-000700080009"
 @dataclass(frozen=True)
 class Machine:
     """A computer, as far as it can be told apart: the UUID of its board, its network cards."""
+
     uuid: str
     macs: frozenset[str]
 
@@ -114,7 +129,7 @@ class Import:
         elif stat.S_ISDIR(found.st_mode):
             target.mkdir(parents=True, exist_ok=True)
             self.owned(found, target)
-        elif stat.S_ISREG(found.st_mode):       # a link on a stick prepared elsewhere could point at a file of this system
+        elif stat.S_ISREG(found.st_mode):  # a link on a stick prepared elsewhere could point at a file of this system
             self.copy(name, source, target)
 
     def delete(self, found: os.stat_result, target: Path) -> None:
@@ -158,10 +173,14 @@ class Import:
             what = "set up live on this machine: everything kept"
         else:
             self.forget_name()
-            what = ("set up live on another machine: its settings and the site, without its name, passwords, keys and "
-                    "pairings (they are entered again here)")
+            what = (
+                "set up live on another machine: its settings and the site, without its name, passwords, keys and "
+                "pairings (they are entered again here)"
+            )
         removed = f", {self.deleted} deleted there" if self.deleted else ""
-        events.event(f"installation: the settings of the live stick brought over ({self.copied} files{removed}), {what}")
+        events.event(
+            f"installation: the settings of the live stick brought over ({self.copied} files{removed}), {what}"
+        )
 
     def forget_name(self) -> None:
         settings = self.root / SETTINGS

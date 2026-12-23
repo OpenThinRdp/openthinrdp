@@ -1,5 +1,7 @@
-"""What goes on beside one run of FreeRDP. While it connects and while the session is open, small watchers each wait for one thing;
-the first that has something to say ends the run, with who ended it (after.Hand). None = FreeRDP ended by itself."""
+"""What goes on beside one run of FreeRDP. While it connects and while the session is open, small watchers each wait for
+one thing; the first that has something to say ends the run, with who ended it (after.Hand). None = FreeRDP ended by
+itself."""
+
 import asyncio
 import functools
 import time
@@ -15,12 +17,12 @@ from .after import Hand
 from .person import Busy, Person
 from .progress import Stage, Traffic
 
-NO_DESKTOP = 150        # seconds for an attempt; a machine that starts takes one or two minutes
-SILENT = 60             # seconds without a word of an open session: stuck, stopped or without its server
-NO_UDP = 10             # seconds after the window for the UDP tunnel, when only UDP is allowed
-NO_EVENTS = 10          # ours says which server it connects to at once
-RELEASE = 15            # seconds after the window for the USB devices held for the desktop
-HELD = Path("/run/openthinrdp-usb-held")        # written by usb-hold.sh
+NO_DESKTOP = 150  # seconds for an attempt; a machine that starts takes one or two minutes
+SILENT = 60  # seconds without a word of an open session: stuck, stopped or without its server
+NO_UDP = 10  # seconds after the window for the UDP tunnel, when only UDP is allowed
+NO_EVENTS = 10  # ours says which server it connects to at once
+RELEASE = 15  # seconds after the window for the USB devices held for the desktop
+HELD = Path("/run/openthinrdp-usb-held")  # written by usb-hold.sh
 Watch = Coroutine[Any, Any, Hand | None]
 
 
@@ -71,17 +73,33 @@ async def to_window(freerdp: Client, busy: Busy, desk: Desk, limit: asyncio.Time
             later.cancel()
 
 
-async def opened(freerdp: Client, who: Who, desk: Desk, person: Person, settings: conf.Layers, *, udp_only: bool) -> Hand | None:
+async def opened(
+    freerdp: Client, who: Who, desk: Desk, person: Person, settings: conf.Layers, *, udp_only: bool
+) -> Hand | None:
     """While the session is open."""
-    return await first(_follow(freerdp, who, desk, udp_only=udp_only), _silent(freerdp, who), _clock(who), _devices(who, desk, person),
-                       _leave(who, desk, settings))
+    return await first(
+        _follow(freerdp, who, desk, udp_only=udp_only),
+        _silent(freerdp, who),
+        _clock(who),
+        _devices(who, desk, person),
+        _leave(who, desk, settings),
+    )
 
 
 def quality(traffic: Traffic, now: float) -> str:
-    """The line of kiosk.quality, read by the report: samples, latency sum and most (tenths of a ms), bytes at the start and now,
-    peak kbit/s, seconds, over UDP."""
+    """The line of kiosk.quality, read by the report: samples, latency sum and most (tenths of a ms), bytes at the start
+    and now, peak kbit/s, seconds, over UDP."""
     seconds = int(now - traffic.first[0]) if traffic.first else 0
-    numbers = (traffic.samples, traffic.delay_total * 10, traffic.delay_most * 10, 0, traffic.received, traffic.peak, seconds, int(traffic.udp))
+    numbers = (
+        traffic.samples,
+        traffic.delay_total * 10,
+        traffic.delay_most * 10,
+        0,
+        traffic.received,
+        traffic.peak,
+        seconds,
+        int(traffic.udp),
+    )
     return " ".join(str(n) for n in numbers) + "\n"
 
 
@@ -101,8 +119,9 @@ async def _follow(freerdp: Client, who: Who, desk: Desk, *, udp_only: bool) -> H
 
 
 async def _silent(freerdp: Client, who: Who) -> Hand:
-    """FreeRDP says it is alive every 5 s from its main loop: a silent one is stuck, whatever the way (a deadlock between USB and the
-    channels, a socket nobody reads, a process stopped). What it was doing is kept before it is killed."""
+    """FreeRDP says it is alive every 5 s from its main loop: a silent one is stuck, whatever the way (a deadlock
+    between USB and the channels, a socket nobody reads, a process stopped). What it was doing is kept before it is
+    killed."""
     loop = asyncio.get_running_loop()
     while (rest := SILENT - freerdp.progress.silent(loop.time())) > 0:
         await asyncio.sleep(rest)
@@ -119,14 +138,18 @@ async def _clock(who: Who) -> Hand:
     before = time.strftime("%z")
     while True:
         await asyncio.sleep(60)
-        time.tzset()                    # the zone of the device as it is now
+        time.tzset()  # the zone of the device as it is now
         if (now := time.strftime("%z")) != before:
-            event(f"session of {who.user}: the time changed ({before} to {now}, daylight saving time), opened again so Windows shows the new time")
+            event(
+                f"session of {who.user}: the time changed ({before} to {now}, daylight saving time), "
+                "opened again so Windows shows the new time"
+            )
             return Hand.AGAIN
 
 
 async def _devices(who: Who, desk: Desk, person: Person) -> Hand:
-    """The USB devices held for the desktop, then the webcams: FreeRDP announces them to Windows only when it connects."""
+    """The USB devices held for the desktop, then the webcams: FreeRDP announces them to Windows only when it
+    connects."""
     await asyncio.sleep(RELEASE)
     changes = uevents.Changes("usb")
     await release_usb()
@@ -136,20 +159,21 @@ async def _devices(who: Who, desk: Desk, person: Person) -> Hand:
         if redirect.webcams() == before:
             continue
         person.toast(desk.texts.show("CAM_RECONNECT"), 8)
-        await asyncio.sleep(3)          # a change must last
+        await asyncio.sleep(3)  # a change must last
         if (now := redirect.webcams()) != before:
             event(f"session of {who.user}: webcams changed ({before} to {now}), opened again so that Windows sees them")
             return Hand.AGAIN
 
 
 async def _leave(who: Who, desk: Desk, settings: conf.Layers) -> Hand:
-    """Signed in with a PIN or a badge: a badge shown (it signs in next), or nobody at keyboard and mouse for SIGNIN_LOCK minutes."""
+    """Signed in with a PIN or a badge: a badge shown (it signs in next), or nobody at keyboard and mouse for
+    SIGNIN_LOCK minutes."""
     if not who.kind:
         await asyncio.Event().wait()
     idle_most = settings.number("SIGNIN_LOCK", 0) * 60
     while True:
         await asyncio.sleep(1)
-        if not desk.badges.empty():         # it stays there for the sign-in screen
+        if not desk.badges.empty():  # it stays there for the sign-in screen
             return Hand.BADGE
         if idle_most and x11.idle() >= idle_most:
             return Hand.AWAY

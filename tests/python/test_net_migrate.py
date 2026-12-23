@@ -1,4 +1,5 @@
 """The switch to networkd and back: every path, with a machine that does nothing but note what is asked of it."""
+
 import os
 import subprocess
 import tempfile
@@ -13,8 +14,17 @@ ALL = Reach(True, True, frozenset({"fs:445"}))
 
 
 class Fake:
-    def __init__(self, record: str = "", *, old: bool = True, version: str = "0.5.0", before: Reach = ALL, after: Reach = ALL,
-                 problem: str = "", lacking: str = "") -> None:
+    def __init__(
+        self,
+        record: str = "",
+        *,
+        old: bool = True,
+        version: str = "0.5.0",
+        before: Reach = ALL,
+        after: Reach = ALL,
+        problem: str = "",
+        lacking: str = "",
+    ) -> None:
         self.lacking = lacking
         self.kept, self.old, self.version, self.problem = record, old, version, problem
         self.answers = [before, after]
@@ -56,12 +66,32 @@ class Boot(unittest.TestCase):
         for name, machine, done, record in (
             ("switched", Fake(), [tried], "new 0.5.0"),
             ("no network now: nothing touched", Fake(before=Reach()), [], ""),
-            ("new one has no address", Fake(after=Reach()), [tried, back], "failed 0.5.0 no address, the gateway does not answer, fs:445 not reached"),
+            (
+                "new one has no address",
+                Fake(after=Reach()),
+                [tried, back],
+                "failed 0.5.0 no address, the gateway does not answer, fs:445 not reached",
+            ),
             ("a server lost", Fake(after=Reach(True, True)), [tried, back], "failed 0.5.0 fs:445 not reached"),
-            ("a package not to be had: tried again at the next start", Fake(lacking="systemd-resolved: no Internet"), [], ""),
-            ("could not start", Fake(problem="networkd did not start"), [tried, back], "failed 0.5.0 networkd did not start"),
+            (
+                "a package not to be had: tried again at the next start",
+                Fake(lacking="systemd-resolved: no Internet"),
+                [],
+                "",
+            ),
+            (
+                "could not start",
+                Fake(problem="networkd did not start"),
+                [tried, back],
+                "failed 0.5.0 networkd did not start",
+            ),
             ("no gateway before, none wanted", Fake(before=Reach(True), after=Reach(True)), [tried], "new 0.5.0"),
-            ("cut off in the middle", Fake("trying 0.5.0"), [back], "failed 0.5.0 it was cut off before it was checked"),
+            (
+                "cut off in the middle",
+                Fake("trying 0.5.0"),
+                [back],
+                "failed 0.5.0 it was cut off before it was checked",
+            ),
             ("failed with this version", Fake("failed 0.5.0 why"), [], "failed 0.5.0 why"),
             ("failed with another one", Fake("failed 0.4.9 why"), [tried], "new 0.5.0"),
             ("made for networkd", Fake(old=False), ["new (nothing kept)"], "new 0.5.0"),
@@ -88,11 +118,18 @@ class Boot(unittest.TestCase):
             for program in ("apt-get", "systemctl"):
                 Path(folder, program).write_text(f'#!/bin/sh\necho "{program} $*" >> {said}\n')
                 Path(folder, program).chmod(0o755)
-            with (mock.patch.dict(os.environ, {"PATH": f"{folder}:{os.environ['PATH']}"}), mock.patch.object(migrate, "RESOLVED", Path(folder, "no")),
-                  mock.patch.object(migrate, "RESOLV_WAS", Path(folder, "was"))):
+            with (
+                mock.patch.dict(os.environ, {"PATH": f"{folder}:{os.environ['PATH']}"}),
+                mock.patch.object(migrate, "RESOLVED", Path(folder, "no")),
+                mock.patch.object(migrate, "RESOLV_WAS", Path(folder, "was")),
+            ):
                 self.assertEqual(migrate.This().prepare(), "")
             lines = said.read_text().splitlines()
-            install = max(n for n, line in enumerate(lines) if line.startswith("apt-get") and "install" in line and " -s " not in line)
+            install = max(
+                n
+                for n, line in enumerate(lines)
+                if line.startswith("apt-get") and "install" in line and " -s " not in line
+            )
             self.assertLess(install, lines.index("systemctl reload dbus"))
 
     def test_the_old_adapters_go_down_once(self) -> None:
@@ -103,11 +140,18 @@ class Boot(unittest.TestCase):
             called.append(" ".join(words))
             return subprocess.CompletedProcess(words, 0, "", "")
 
-        with (tempfile.TemporaryDirectory() as folder, mock.patch.object(migrate, "run", run), mock.patch.object(migrate, "apply"),
-              mock.patch.object(migrate, "vpn"), mock.patch.object(migrate, "RESOLV", Path(folder, "resolv.conf")),
-              mock.patch.object(migrate.This, "has_old", return_value=True)):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.object(migrate, "run", run),
+            mock.patch.object(migrate, "apply"),
+            mock.patch.object(migrate, "vpn"),
+            mock.patch.object(migrate, "RESOLV", Path(folder, "resolv.conf")),
+            mock.patch.object(migrate.This, "has_old", return_value=True),
+        ):
             self.assertEqual(migrate.This().to_new(), "")
-        down, stop = (next(n for n, line in enumerate(called) if line.startswith(start)) for start in ("ifdown", "systemctl stop"))
+        down, stop = (
+            next(n for n, line in enumerate(called) if line.startswith(start)) for start in ("ifdown", "systemctl stop")
+        )
         self.assertLess(down, stop)
 
 

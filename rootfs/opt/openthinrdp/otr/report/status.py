@@ -1,4 +1,5 @@
 """The status of the device: KEY=value lines for the manager, then the last errors and events. One function a value."""
+
 import os
 import re
 import socket
@@ -16,15 +17,26 @@ from ..settings import central, pin
 LIBRARIES = "common"
 # what only the shell libraries know yet, in one call: a name, then what prints its value
 FACTS = {
-    "vm": "kread kiosk.vm 80 | head -1", "quality": "kread kiosk.quality 256 | head -1", "kbd_x": "kread kiosk.kbd 64 | head -1",
-   
+    "vm": "kread kiosk.vm 80 | head -1",
+    "quality": "kread kiosk.quality 256 | head -1",
+    "kbd_x": "kread kiosk.kbd 64 | head -1",
 }
 UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
 DELL = Path("/sys/class/firmware-attributes/dell-wmi-sysman/attributes")
 REBOOT_REQUIRED = Path("/run/reboot-required")
 # the class of a USB device or of its first interface, by the kind of peripheral the manager shows
-PERIPHERALS = {"07": "printer", "0e": "camera", "01": "audio", "08": "storage", "0b": "smartcard", "02": "serial",
-               "0a": "serial", "03": "input", "e0": "wireless", "ff": "serial"}
+PERIPHERALS = {
+    "07": "printer",
+    "0e": "camera",
+    "01": "audio",
+    "08": "storage",
+    "0b": "smartcard",
+    "02": "serial",
+    "0a": "serial",
+    "03": "input",
+    "e0": "wireless",
+    "ff": "serial",
+}
 
 
 class Device:
@@ -77,8 +89,8 @@ def session(d: Device) -> str:
 
 
 def session_server(d: Device) -> str | None:
-    """The session host after the broker's redirect (address:port, written by the kiosk), by its name in the DNS. Read as data:
-    an address only, a name only of the letters of a host name."""
+    """The session host after the broker's redirect (address:port, written by the kiosk), by its name in the DNS. Read
+    as data: an address only, a name only of the letters of a host name."""
     address = d.facts["vm"].rpartition(":")[0].removeprefix("[").removesuffix("]")
     if not d.in_session or not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,3}){3}|[0-9a-fA-F:]{2,39}", address):
         return None
@@ -187,14 +199,18 @@ def wifi_status(d: Device) -> str:
     wifi = next(iter(d.network.wifi), "")
     enterprise = ""
     if (security := d.settings.get("WIFI_SECURITY")) in ("peap", "tls"):
-        enterprise = f" (802.1X {security.upper()}{''.join(f', {w}' for w in eap.warning(d.settings.get).splitlines())})"
+        enterprise = (
+            f" (802.1X {security.upper()}{''.join(f', {w}' for w in eap.warning(d.settings.get).splitlines())})"
+        )
     if not wifi:
         return "no adapter"
     link = shell.output("iw", "dev", wifi, "link")
     if "Connected" in link:
         told = {key.strip(): value for key, _, value in (line.partition(": ") for line in link.splitlines())}
         address = shell.output("ip", "-4", "-o", "addr", "show", "dev", wifi).split()[3:4]
-        return f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {' '.join(address)}"
+        return (
+            f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {' '.join(address)}"
+        )
     if d.settings.get("WIFI") != "on":
         return "off"
     missing = eap.missing(d.settings.get, security) if enterprise else ""
@@ -204,8 +220,11 @@ def wifi_status(d: Device) -> str:
 
 def wifi_networks(d: Device) -> str:
     """The networks it knows, by name: the main one, the others of the settings, its own."""
-    lists = (("main", [d.settings.get("WIFI_SSID")]), ("settings", [d.settings.get(f"WIFI_SSID_{n}") for n in (2, 3, 4)]),
-             ("device", wifi.known_names()))
+    lists = (
+        ("main", [d.settings.get("WIFI_SSID")]),
+        ("settings", [d.settings.get(f"WIFI_SSID_{n}") for n in (2, 3, 4)]),
+        ("device", wifi.known_names()),
+    )
     return "; ".join(f"{kind}: {', '.join(filter(None, names))}" for kind, names in lists if any(names))
 
 
@@ -241,7 +260,8 @@ def account(d: Device) -> str:
 
 
 def pending(_d: Device) -> str:
-    """The settings changed here with the PIN: their names only, any device of the folder could write this file in its name."""
+    """The settings changed here with the PIN: their names only, any device of the folder could write this file in its
+    name."""
     return " ".join(re.findall(r"^([A-Z][A-Z0-9_]*)=", files.read(central.PENDING) or "", re.MULTILINE))
 
 
@@ -255,7 +275,9 @@ def jobs(_d: Device) -> str:
 
 
 def branding(_d: Device) -> str:
-    return (files.read(paths.STATE / "branding/source") or "").replace("\n", " ").removesuffix(" ") or "logo=image splash=image"
+    return (files.read(paths.STATE / "branding/source") or "").replace("\n", " ").removesuffix(
+        " "
+    ) or "logo=image splash=image"
 
 
 def signin(key: str) -> Callable[[Device], str]:
@@ -272,41 +294,69 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("UPDATED", lambda _d: time.strftime("%Y-%m-%d %H:%M:%S")),
     # the same moment in UTC: the manager may be in another time zone than the device
     ("UPDATED_UTC", lambda _d: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
-    ("HOSTNAME", lambda d: d.name), ("IP", lambda d: d.address or "none"),
-    ("MAC", lambda d: d.network.attribute(d.nic, "address")), ("NIC", lambda d: d.nic), ("NETWORK", setting("NETMODE")),
+    ("HOSTNAME", lambda d: d.name),
+    ("IP", lambda d: d.address or "none"),
+    ("MAC", lambda d: d.network.attribute(d.nic, "address")),
+    ("NIC", lambda d: d.nic),
+    ("NETWORK", setting("NETMODE")),
     ("GATEWAY", lambda d: d.gateway),
     ("DNS", lambda _d: "".join(f"{s} " for s in net.nameservers())),
     # networkd since 0.5.0, or why the device is still on the old network (otr/net/migrate.py)
     ("NETWORKD", lambda _d: (files.read(net.RECORD) or "").strip()),
-    ("DEFAULT_USER", setting("DEFAULT_USER")), ("SESSION", session), ("SESSION_SERVER", session_server),
+    ("DEFAULT_USER", setting("DEFAULT_USER")),
+    ("SESSION", session),
+    ("SESSION_SERVER", session_server),
     ("TRANSPORT", transport),
     ("TIME_SYNC", lambda _d: shell.output("timedatectl", "show", "-p", "NTPSynchronized", "--value").rstrip("\n")),
     ("UPTIME", lambda _d: shell.output("uptime", "-p").rstrip("\n").removeprefix("up ")),
     ("BOOT_TIME", lambda _d: shell.output("systemd-analyze").partition("\n")[0].rpartition("= ")[2]),
-    ("MONITORS", monitors), ("WEBCAM", webcam), ("USB", usb), ("PERIPHERALS", peripherals),
-    ("HW_MODEL", lambda d: f"{d.model.vendor} {d.model.product}"), ("HW_SERIAL", lambda d: d.model.serial),
-    ("BIOS", lambda d: f"{d.model.bios_version} {d.model.bios_date}"), ("FW_AC_RECOVERY", ac_recovery),
-    ("SESSION_QUALITY", quality), ("KEYBOARD", lambda d: keyboard.wanted(d.settings)),
+    ("MONITORS", monitors),
+    ("WEBCAM", webcam),
+    ("USB", usb),
+    ("PERIPHERALS", peripherals),
+    ("HW_MODEL", lambda d: f"{d.model.vendor} {d.model.product}"),
+    ("HW_SERIAL", lambda d: d.model.serial),
+    ("BIOS", lambda d: f"{d.model.bios_version} {d.model.bios_date}"),
+    ("FW_AC_RECOVERY", ac_recovery),
+    ("SESSION_QUALITY", quality),
+    ("KEYBOARD", lambda d: keyboard.wanted(d.settings)),
     ("KEYBOARD_X", lambda d: k if re.fullmatch(r"[a-z][a-z0-9_,-]{0,40}", k := d.facts["kbd_x"]) else None),
-    ("JOBS", jobs), ("TEMPERATURE", temperature), ("DISK_FREE", disk_free), ("RAM", ram), ("CPU_LOAD", cpu_load),
-    ("FAILED_UNITS", failed_units), ("SYSTEM_ERRORS", lambda _d: len(journal_errors())),
+    ("JOBS", jobs),
+    ("TEMPERATURE", temperature),
+    ("DISK_FREE", disk_free),
+    ("RAM", ram),
+    ("CPU_LOAD", cpu_load),
+    ("FAILED_UNITS", failed_units),
+    ("SYSTEM_ERRORS", lambda _d: len(journal_errors())),
     ("FREERDP", lambda _d: shell.output("dpkg-query", "-W", "-f", "${Version}", "libfreerdp-client3-3")),
     ("SOFTWARE", lambda _d: (files.read(paths.HOME / "VERSION") or "").rstrip("\n")),
-    ("UPDATE_VERSION", state_file("update-version", "none")), ("CENTRAL_CONFIG", state_file("central-status", "never read")),
-    ("LOCAL_PENDING", pending), ("UPDATE_FROM", setting("UPDATE_FROM")), ("UPDATE_KEY", setting("UPDATE_KEY")),
-    ("UPDATE_TO", setting("UPDATE_TO")), ("SITE_KEY", lambda _d: signed.site().fingerprints[0] or "none"),
+    ("UPDATE_VERSION", state_file("update-version", "none")),
+    ("CENTRAL_CONFIG", state_file("central-status", "never read")),
+    ("LOCAL_PENDING", pending),
+    ("UPDATE_FROM", setting("UPDATE_FROM")),
+    ("UPDATE_KEY", setting("UPDATE_KEY")),
+    ("UPDATE_TO", setting("UPDATE_TO")),
+    ("SITE_KEY", lambda _d: signed.site().fingerprints[0] or "none"),
     ("SITE_KEY_PQ", lambda _d: signed.site().fingerprints[1] or "none"),
-    ("PROJECT_KEY_PQ", lambda _d: signed.project().fingerprints[1] or "none"), ("PQ_REQUIRED", lambda _d: " ".join(signed.required())),
+    ("PROJECT_KEY_PQ", lambda _d: signed.project().fingerprints[1] or "none"),
+    ("PQ_REQUIRED", lambda _d: " ".join(signed.required())),
     ("VPN", program("vpn.sh", "status")),
     ("VPN_PUBLIC_KEY", lambda d: program("vpn.sh", "pubkey")(d) if d.settings.get("VPN") == "wireguard" else None),
-    ("DOT1X", program("dot1x.sh", "status")), ("MGMT_ACCOUNT", account), ("GROUP", state_file("central-group-name")),
-    ("BRANDING", branding), ("SHARE_UPDATE", state_file("update/status", "never checked")),
-    ("SECURITY_UPDATES", setting("SECURITY_UPDATES")), ("ANON_STATS", setting("ANON_STATS")),
-    ("REPORT_INTERVAL", report_interval), ("SECRETS", lambda _d: vault.mode()),
+    ("DOT1X", program("dot1x.sh", "status")),
+    ("MGMT_ACCOUNT", account),
+    ("GROUP", state_file("central-group-name")),
+    ("BRANDING", branding),
+    ("SHARE_UPDATE", state_file("update/status", "never checked")),
+    ("SECURITY_UPDATES", setting("SECURITY_UPDATES")),
+    ("ANON_STATS", setting("ANON_STATS")),
+    ("REPORT_INTERVAL", report_interval),
+    ("SECRETS", lambda _d: vault.mode()),
     ("LAST_UPDATE_CHECK", lambda _d: unattended(files.read(UNATTENDED) or "")[0]),
     ("LAST_UPDATE", lambda _d: unattended(files.read(UNATTENDED) or "")[1]),
     ("REBOOT_REQUIRED", lambda _d: "yes" if REBOOT_REQUIRED.is_file() else "no"),
-    ("WIFI_STATUS", wifi_status), ("WIFI_NETWORKS", wifi_networks), ("NEXT_POWER_ON", next_power_on),
+    ("WIFI_STATUS", wifi_status),
+    ("WIFI_NETWORKS", wifi_networks),
+    ("NEXT_POWER_ON", next_power_on),
     *((f"SIGNIN_{key.upper()}", signin(key)) for key in ("tpm", "lockout", "fp", "fails", "blocked")),
     ("SIGNIN_PEOPLE", signin_people),
 )
@@ -321,7 +371,7 @@ def values(d: Device) -> Iterator[str]:
     for key, read in VALUES:
         try:
             value = read(d)
-        except (OSError, ValueError, KeyError, IndexError) as e:        # one value missing, never a report not sent
+        except (OSError, ValueError, KeyError, IndexError) as e:  # one value missing, never a report not sent
             events.event(f"report: {key} not read ({e})")
             value = ""
         if value is not None:

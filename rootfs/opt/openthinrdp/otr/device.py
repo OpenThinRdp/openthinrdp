@@ -1,13 +1,14 @@
 """What the device is and does now."""
+
 import os
 import stat
 from pathlib import Path
 
 from . import files, paths, shell
 
-UPDATE = paths.RUN / "openthinrdp-update-progress"          # percent and version; its program holds the lock
-APPLYING = paths.RUN / "openthinrdp-apply.lock"             # the settings being put in place
-INSTALLED = (Path("/boot/grub/grub.cfg"), Path("/boot/firmware/config.txt"))      # how a PC starts, and a Raspberry Pi
+UPDATE = paths.RUN / "openthinrdp-update-progress"  # percent and version; its program holds the lock
+APPLYING = paths.RUN / "openthinrdp-apply.lock"  # the settings being put in place
+INSTALLED = (Path("/boot/grub/grub.cfg"), Path("/boot/firmware/config.txt"))  # how a PC starts, and a Raspberry Pi
 
 
 def updating() -> int | None:

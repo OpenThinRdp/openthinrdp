@@ -1,5 +1,7 @@
-"""The session of a sign-in: the attempts, the waits between them, the reconnections after a drop. What the end of a run means is in
-after.py, what is waited for before one in waits.py, what goes on beside one in watch.py, the words in tell.py."""
+"""The session of a sign-in: the attempts, the waits between them, the reconnections after a drop. What the end of a run
+means is in after.py, what is waited for before one in waits.py, what goes on beside one in watch.py, the words in
+tell.py."""
+
 import asyncio
 import enum
 import signal
@@ -18,13 +20,14 @@ from .progress import Progress, Stage
 from .waits import Cancelled, Waits
 
 ATTEMPTS = 8
-ATTEMPTS_AGAIN = 40         # after a drop: the network is coming back
-DROPS = 20                  # in a row
-LASTING = 300               # seconds: a session this long starts the count of the drops again
+ATTEMPTS_AGAIN = 40  # after a drop: the network is coming back
+DROPS = 20  # in a row
+LASTING = 300  # seconds: a session this long starts the count of the drops again
 
 
 class Result(enum.Enum):
     """What the kiosk does next."""
+
     OVER = "ended on purpose: the page of its end"
     ELSEWHERE = "taken by another device: asked what to do"
     SIGN_IN = "the sign-in screen"
@@ -34,9 +37,10 @@ class Result(enum.Enum):
 @dataclass
 class Kept:
     """What stays from one sign-in to the next while the kiosk runs."""
-    memory: Memory = field(default_factory=Memory)      # of the last sign-in: after.py counts with it
-    reclaimed: set[str] = field(default_factory=set)    # USB devices given back to their driver
-    helped: str = ""                                    # the connection help shown last: a desktop after it is counted
+
+    memory: Memory = field(default_factory=Memory)  # of the last sign-in: after.py counts with it
+    reclaimed: set[str] = field(default_factory=set)  # USB devices given back to their driver
+    helped: str = ""  # the connection help shown last: a desktop after it is counted
 
 
 def _shell_seen() -> Path:
@@ -61,13 +65,13 @@ class _Tries:
         self.count = 0
         self.most = ATTEMPTS_AGAIN if again else ATTEMPTS
         self.heading = desk.texts.show("P_RECONNECTING" if again else "P_CONNECTING")
-        self.problem = ""                       # why there is no desktop, for the last screen
-        self.found = ""                         # by the connection check
+        self.problem = ""  # why there is no desktop, for the last screen
+        self.found = ""  # by the connection check
         self.code: int | None = None
-        self.seconds = 0.0                      # of the last run
-        self.server = ""                        # the name FreeRDP was given
-        self.answered = ("", "")                # a broker whose machine was not ready, and the name it was reached by
-        self.holding: asyncio.Task[client.Answer] | None = None     # the USB devices on their way out of Windows' start
+        self.seconds = 0.0  # of the last run
+        self.server = ""  # the name FreeRDP was given
+        self.answered = ("", "")  # a broker whose machine was not ready, and the name it was reached by
+        self.holding: asyncio.Task[client.Answer] | None = None  # the USB devices on their way out of Windows' start
 
     def _now(self) -> float:
         return asyncio.get_running_loop().time()
@@ -81,7 +85,7 @@ class _Tries:
     async def _all(self) -> Next:
         while self.count < self.most:
             self.count += 1
-            settings = conf.Layers()            # as they are now: central settings may come during a long wait
+            settings = conf.Layers()  # as they are now: central settings may come during a long wait
             if below := await self.waits.network(settings):
                 judged = await self._no_network(below)
             else:
@@ -106,8 +110,11 @@ class _Tries:
 
     async def _no_network(self, below: str) -> Next:
         t = self.desk.texts
-        problem, what, key = (("net", "no cable and no Wi-Fi", "P_NONET") if below == "none"
-                              else ("noaddr", "no address after 2 min", "P_NOADDR"))
+        problem, what, key = (
+            ("net", "no cable and no Wi-Fi", "P_NONET")
+            if below == "none"
+            else ("noaddr", "no address after 2 min", "P_NOADDR")
+        )
         self.code = None
         event(f"attempt {self.count} for {self.who.user}: no network ({what})")
         await self.person.ask("warn", t.show("E_NET"), t.show(key, str(self.count), str(self.most)), seconds=5)
@@ -122,7 +129,11 @@ class _Tries:
 
         async def still_there() -> bool:
             # through a gateway the machine cannot be asked: its end counts as an ending
-            return bool(machine) and not settings.get("RDP_GATEWAY") and await connect.still_there(*connect.address(machine))
+            return (
+                bool(machine)
+                and not settings.get("RDP_GATEWAY")
+                and await connect.still_there(*connect.address(machine))
+            )
 
         judged = await after.judge(run, self.memory, self._now(), still_there)
         if not self.memory.waiting:
@@ -144,10 +155,16 @@ class _Tries:
             event(f"UDP only: the session of {user} runs without UDP, closed")
         elif run.stage >= Stage.WINDOW and not (code == after.BY_THE_SERVER and run.seconds < after.EARLY):
             if judged.why.startswith("dropped"):
-                event(f"session of {user} dropped after {tell.duration(run.seconds)} before the desktop was ready (code {code}): trying again{suffix}")
+                event(
+                    f"session of {user} dropped after {tell.duration(run.seconds)} before the desktop was "
+                    f"ready (code {code}): trying again{suffix}"
+                )
             elif judged.why:
-                event(f"session of {user} closed by the server (code {code}) {tell.duration(run.seconds)} after it started, "
-                      "before the desktop was ready: the VM is restarting, signing in again")
+                event(
+                    f"session of {user} closed by the server (code {code}) {tell.duration(run.seconds)} "
+                    "after it started, "
+                    "before the desktop was ready: the VM is restarting, signing in again"
+                )
         else:
             self.heading = retrying
             # the next attempts go to the broker that answered: the alias would pick one at random
@@ -156,9 +173,16 @@ class _Tries:
                 if judged.problem == "vm":
                     other = f" {self.server}" if self.server != broker else ""
                     error = f"the broker{other} answered, the virtual machine was not ready{suffix}"
-                event(f"attempt {self.count} for {user} on {broker} failed after {int(run.seconds)}s "
-                      f"(code {code}, {judged.problem}): {error or 'no error logged'}")
-            if not self.found and not self.again and judged.do is Step.RETRY and judged.problem in ("dns", "broker", "other"):
+                event(
+                    f"attempt {self.count} for {user} on {broker} failed after {int(run.seconds)}s "
+                    f"(code {code}, {judged.problem}): {error or 'no error logged'}"
+                )
+            if (
+                not self.found
+                and not self.again
+                and judged.do is Step.RETRY
+                and judged.problem in ("dns", "broker", "other")
+            ):
                 return await self._check(judged, broker, settings)
         return judged
 
@@ -182,13 +206,13 @@ class _Tries:
             hand = await self._connect(freerdp, settings, broker)
             if not hand and freerdp.progress.stage >= Stage.WINDOW:
                 hand = await self._session(freerdp, settings, broker)
-            if hand:            # ended from here; one that ends by itself keeps its own exit code
+            if hand:  # ended from here; one that ends by itself keeps its own exit code
                 await freerdp.stop(signal.SIGTERM if hand in (Hand.BADGE, Hand.AWAY) else signal.SIGKILL)
             end = await freerdp.wait()
         finally:
             await freerdp.stop()
             (run / "kiosk.user").unlink(missing_ok=True)
-            if self.holding:                    # cancelled in the middle of it: only what is held can be given back
+            if self.holding:  # cancelled in the middle of it: only what is held can be given back
                 await self.holding
             await watch.release_usb()
         hand = hand or self._ended_by_others(freerdp, settings)
@@ -199,8 +223,16 @@ class _Tries:
             with _shell_seen().open("a") as seen:
                 seen.write(f"{machine}\n")
         self._quality(progress)
-        return Attempt(end, progress.stage, self._now() - progress.reached[Stage.STARTED], hand, mute=progress.server is None,
-                       close_button=settings.get("SESSION_BAR") == "on", knows_desktop=known, reconnection=self.again), machine
+        return Attempt(
+            end,
+            progress.stage,
+            self._now() - progress.reached[Stage.STARTED],
+            hand,
+            mute=progress.server is None,
+            close_button=settings.get("SESSION_BAR") == "on",
+            knows_desktop=known,
+            reconnection=self.again,
+        ), machine
 
     def _ended_by_others(self, freerdp: Client, settings: conf.Layers) -> Hand | None:
         """FreeRDP ended: who else had a part in it, from the flags they leave, or its log."""
@@ -227,6 +259,7 @@ class _Tries:
             busy.say(words, 8)
             try:
                 async with asyncio.timeout(watch.NO_DESKTOP) as limit:
+
                     async def opening() -> None:
                         await self._start(freerdp, settings, broker)
                         await watch.to_window(freerdp, busy, self.desk, limit)
@@ -243,12 +276,17 @@ class _Tries:
         self.server = await self._server(settings, broker)
         desk = replace(self.desk, tcp_only=(run / "kiosk.udpstall").exists())
         if settings.get("MULTIMON") != "off" and desk.monitors > 1 and not desk.apart:
-            event(f"screen: {desk.monitors} monitors show the same picture (X started them as a clone): the session on one screen")
+            event(
+                f"screen: {desk.monitors} monitors show the same picture (X started them as a clone): the "
+                "session on one screen"
+            )
         event(f"sound: {await redirect.sound()}")
-        if devices.held:        # a device that hangs while Windows starts it must not hold up the display (usb-hold.sh)
+        if devices.held:  # a device that hangs while Windows starts it must not hold up the display (usb-hold.sh)
             self.holding = asyncio.create_task(client.request("usb.hold", ids=list(devices.held)))
             await asyncio.shield(self.holding)
-        (run / "kiosk.user").write_text(f"{who.user}\n")      # who the session is for: the report, the power off hours, the jobs
+        (run / "kiosk.user").write_text(
+            f"{who.user}\n"
+        )  # who the session is for: the report, the power off hours, the jobs
         environment = card_environment(run) if who.kind == "cert" else {}
         await freerdp.start(arguments(settings, who, self.server, desk, devices), environment)
 
@@ -259,12 +297,15 @@ class _Tries:
         before = self.answered[1] if self.answered[0] == broker else ""
         server = before or await connect.krb_host(broker)
         if server != broker:
-            event(f"broker {broker}: connecting to {server} (Kerberos{', the broker that answered before' if before else ''})")
+            event(
+                f"broker {broker}: connecting to {server} "
+                f"(Kerberos{', the broker that answered before' if before else ''})"
+            )
         return server
 
     async def _session(self, freerdp: Client, settings: conf.Layers, broker: str) -> Hand | None:
         """The window is on the screen: an open session from now on, whatever happens next."""
-        while not self.desk.badges.empty():                          # a badge read while it connected does not end it
+        while not self.desk.badges.empty():  # a badge read while it connected does not end it
             self.desk.badges.get_nowait()
         event(f"session of {self.who.user} opened (broker {broker})")
         if self.kept.helped:
@@ -287,8 +328,11 @@ class _Tries:
         reached = progress.reached
         start, broker, window = reached[Stage.STARTED], reached[Stage.ANSWERED], reached[Stage.WINDOW]
         moved = reached[Stage.MOVED] if reached[Stage.MOVED] != window else broker
-        event(f"sign-in of {self.who.user}: {window - start:.1f} s (broker {broker - start:.1f} s, VM {moved - broker:.1f} s, "
-              f"Windows {window - moved:.1f} s){', reconnection' if self.again else ''}")
+        event(
+            f"sign-in of {self.who.user}: {window - start:.1f} s (broker {broker - start:.1f} s, VM "
+            f"{moved - broker:.1f} s, "
+            f"Windows {window - moved:.1f} s){', reconnection' if self.again else ''}"
+        )
 
     def _quality(self, progress: Progress) -> None:
         """The quality of the session, for the manager (Experience): from 30 s of it on."""
@@ -297,12 +341,16 @@ class _Tries:
             return
         seconds = self._now() - traffic.first[0]
         average = int(traffic.received * 8 / 1000 / max(seconds, 1))
-        event(f"session quality of {self.who.user}: latency {traffic.delay_total / traffic.samples:.1f} ms (max {traffic.delay_most:.1f} ms), "
-              f"{average} kbit/s average (peak {traffic.peak} kbit/s), {tell.duration(seconds)}, over {'UDP' if traffic.udp else 'TCP'}")
+        event(
+            f"session quality of {self.who.user}: latency {traffic.delay_total / traffic.samples:.1f} ms "
+            f"(max {traffic.delay_most:.1f} ms), "
+            f"{average} kbit/s average (peak {traffic.peak} kbit/s), {tell.duration(seconds)}, over "
+            f"{'UDP' if traffic.udp else 'TCP'}"
+        )
 
     async def _remember(self, settings: conf.Layers, address: str) -> None:
-        """The desktop opened: the password kept (remember.sh decides), and in a workgroup the MAC of the PC learnt for Wake-on-LAN.
-        Not after a PIN or a badge."""
+        """The desktop opened: the password kept (remember.sh decides), and in a workgroup the MAC of the PC learnt for
+        Wake-on-LAN. Not after a PIN or a badge."""
         if self.who.kind:
             return
         if settings.get("REMEMBER_PASSWORD") == "on":
@@ -315,7 +363,9 @@ class _Tries:
     async def unavailable(self) -> Result | None:
         """No desktop after the attempts: said. None = try again."""
         if self.again:
-            await tell.failed(self.person, self.desk, self.who, self.problem, self.found, self.code, before="E_NOTRESTORED")
+            await tell.failed(
+                self.person, self.desk, self.who, self.problem, self.found, self.code, before="E_NOTRESTORED"
+            )
             return Result.SIGN_IN
         if not self.found or central.setup_kind(conf.Layers()) == "domain":
             await tell.failed(self.person, self.desk, self.who, self.problem, self.found, self.code)

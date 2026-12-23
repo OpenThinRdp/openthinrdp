@@ -1,4 +1,5 @@
 """The secrets, with a TPM stood in for (base64), and the password remembered."""
+
 import base64
 import io
 import tempfile
@@ -85,7 +86,7 @@ class Vault(Device):
     def test_the_folder_of_the_settings_keeps_its_mode(self) -> None:
         folder = self.dir / "etc"
         folder.mkdir()
-        folder.chmod(0o755)         # the kiosk reads the settings in it
+        folder.chmod(0o755)  # the kiosk reads the settings in it
         with mock.patch.object(vault, "SEALED", folder / "sealed"):
             self.assertTrue(vault.Secret("smb.cred").keep("x\n"))
         self.assertEqual(folder.stat().st_mode & 0o777, 0o755)
@@ -100,9 +101,11 @@ class Vault(Device):
         self.assertEqual(vault.mode(), "file (TPM_SECRETS=off)")
 
     def test_the_central_setting_first(self) -> None:
-        for name, common, host, value in (("off", "\ufeffTPM_SECRETS = off\r\n", "", "off"),
-                                          ("this device wins", "TPM_SECRETS=off\n", "TPM_SECRETS=on\n", "on"),
-                                          ("none", "", "", "on")):
+        for name, common, host, value in (
+            ("off", "\ufeffTPM_SECRETS = off\r\n", "", "off"),
+            ("this device wins", "TPM_SECRETS=off\n", "TPM_SECRETS=on\n", "on"),
+            ("none", "", "", "on"),
+        ):
             with self.subTest(name):
                 (self.dir / "central-common.conf").write_text(common)
                 (self.dir / "central-host.conf").write_text(host)
@@ -165,8 +168,10 @@ class Remember(Device):
                 self.assertEqual(self.get()[0], 1)
 
     def test_the_computers_learnt(self) -> None:
-        self.assertEqual((remember.learn("pc1", "AA:BB:CC:DD:EE:01"), (self.dir / "wake/pc1").read_text()),
-                         (0, "aa:bb:cc:dd:ee:01\n"))
+        self.assertEqual(
+            (remember.learn("pc1", "AA:BB:CC:DD:EE:01"), (self.dir / "wake/pc1").read_text()),
+            (0, "aa:bb:cc:dd:ee:01\n"),
+        )
         self.assertEqual((remember.learn("../x", "aa:bb:cc:dd:ee:01"), remember.learn("pc1", "zz")), (1, 1))
         with mock.patch.object(remember, "MOST_COMPUTERS", 1):
             self.assertEqual(remember.learn("pc2", "aa:bb:cc:dd:ee:02"), 1)

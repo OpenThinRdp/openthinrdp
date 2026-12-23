@@ -1,4 +1,6 @@
-"""auto-update.sh check <management folder> | check-github | check-notice [<management folder>] | install <version> [downgrade]"""
+"""auto-update.sh check <management folder> | check-github | check-notice [<management folder>] | install <version>
+[downgrade]"""
+
 import sys
 from pathlib import Path
 

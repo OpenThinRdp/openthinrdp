@@ -1,10 +1,12 @@
-"""What the project and the site sign: OpenPGP, and ML-DSA-65 (FIPS 204, post-quantum) beside it, so that a forgery needs both broken.
+"""What the project and the site sign: OpenPGP, and ML-DSA-65 (FIPS 204, post-quantum) beside it, so that a forgery
+needs both broken.
 
-<file>.sig is the OpenPGP signature. <file>.mldsa holds two lines: "OTR-MLDSA65 1", then the signature of the exact bytes of <file>
-(3309 bytes, empty context) in base64. A device without the post-quantum key of whoever signs works on OpenPGP alone. With it, a
-channel (updates of github or share, available, config, notice) takes a file without .mldsa only until it has brought a good one:
-taking the .mldsa files away is no way back. SIGN_PQ=required never takes one without.
-"""
+<file>.sig is the OpenPGP signature. <file>.mldsa holds two lines: "OTR-MLDSA65 1", then the signature of the exact
+bytes of <file> (3309 bytes, empty context) in base64. A device without the post-quantum key of whoever signs works on
+OpenPGP alone. With it, a channel (updates of github or share, available, config, notice) takes a file without .mldsa
+only until it has brought a good one: taking the .mldsa files away is no way back. SIGN_PQ=required never takes one
+without."""
+
 import base64
 import hashlib
 import re
@@ -16,10 +18,12 @@ from pathlib import Path
 from . import conf, events, paths, shell
 
 CHANNELS = ("github", "share", "available", "config", "notice")
-MLDSA_START = bytes.fromhex("308207b2300b0609608648016503040312038207a100")      # an ML-DSA-65 public key in DER
+MLDSA_START = bytes.fromhex("308207b2300b0609608648016503040312038207a100")  # an ML-DSA-65 public key in DER
 MLDSA_KEY, MLDSA_SIGNATURE = 1974, 3309
 PEM = re.compile(r"-----BEGIN PUBLIC KEY-----\s+([A-Za-z0-9+/=\s]+?)\s*-----END PUBLIC KEY-----")
-ARMOR = re.compile(r"-----BEGIN PGP PUBLIC KEY BLOCK-----\n(?:[^\n]+\n)*\s*\n(.+?)\n(?:=[^\n]{4}\n)?-----END", re.DOTALL)
+ARMOR = re.compile(
+    r"-----BEGIN PGP PUBLIC KEY BLOCK-----\n(?:[^\n]+\n)*\s*\n(.+?)\n(?:=[^\n]{4}\n)?-----END", re.DOTALL
+)
 
 
 class Refused(Exception):
@@ -45,15 +49,24 @@ def openpgp_fingerprint(data: bytes) -> str:
         head, first = data[0], data[1]
         if head & 0x40:
             tag = head & 0x3F
-            start, size = ((2, first) if first < 192 else (3, (first - 192 << 8) + data[2] + 192) if first < 224
-                           else (6, int.from_bytes(data[2:6])))
+            start, size = (
+                (2, first)
+                if first < 192
+                else (3, (first - 192 << 8) + data[2] + 192)
+                if first < 224
+                else (6, int.from_bytes(data[2:6]))
+            )
         else:
             tag, width = head >> 2 & 0xF, (1, 2, 4)[head & 3]
-            start, size = 1 + width, int.from_bytes(data[1:1 + width])
-        body = data[start:start + size]
+            start, size = 1 + width, int.from_bytes(data[1 : 1 + width])
+        body = data[start : start + size]
     except (IndexError, ValueError):
         return ""
-    return hashlib.sha1(b"\x99" + len(body).to_bytes(2) + body).hexdigest().upper() if tag == 6 and body[:1] == b"\x04" else ""
+    return (
+        hashlib.sha1(b"\x99" + len(body).to_bytes(2) + body).hexdigest().upper()
+        if tag == 6 and body[:1] == b"\x04"
+        else ""
+    )
 
 
 def mldsa_key(data: bytes) -> bytes:
@@ -74,6 +87,7 @@ def mldsa_fingerprint(data: bytes) -> str:
 @dataclass(frozen=True)
 class Key:
     """The two public keys of one signer."""
+
     owner: str
     openpgp: Path
     mldsa: Path
@@ -104,8 +118,19 @@ class Key:
         with tempfile.NamedTemporaryFile() as raw:
             raw.write(signature)
             raw.flush()
-            return shell.succeeds("openssl", "pkeyutl", "-verify", "-pubin", "-inkey", self.mldsa, "-rawin", "-in", file,
-                                  "-sigfile", raw.name)
+            return shell.succeeds(
+                "openssl",
+                "pkeyutl",
+                "-verify",
+                "-pubin",
+                "-inkey",
+                self.mldsa,
+                "-rawin",
+                "-in",
+                file,
+                "-sigfile",
+                raw.name,
+            )
 
 
 def project(programs: Path = paths.HOME) -> Key:

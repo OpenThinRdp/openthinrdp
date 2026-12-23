@@ -1,10 +1,11 @@
 """Settings to the text of the files of networkd and wpa_supplicant. No I/O."""
+
 import ipaddress
 from collections.abc import Callable, Iterable, Sequence
 
-WIRED_METRIC, WIFI_METRIC = 100, 600     # the cable is preferred, the Wi-Fi is the spare
+WIRED_METRIC, WIFI_METRIC = 100, 600  # the cable is preferred, the Wi-Fi is the spare
 WG = "otr-wg"
-MARK = 51820                             # the packets of the tunnel itself, and the routing table of a full tunnel
+MARK = 51820  # the packets of the tunnel itself, and the routing table of a full tunnel
 Get = Callable[[str], str]
 Section = tuple[str, Sequence[tuple[str, object]]]
 
@@ -33,13 +34,35 @@ def _network(get: Get, match: str, *, metric: int = 0, fixed: bool = False) -> s
     return ini(
         ("Match", [("Name", match)]),
         ("Link", [("RequiredForOnline", "no")]),
-        ("Network", [("DHCP", "ipv4" if dhcp else "no"), ("LinkLocalAddressing", "ipv6"), ("IPv6AcceptRA", "yes" if up else "no"),
-                     ("IgnoreCarrierLoss", "3s"), ("Address", address), ("DNS", " ".join(own) if up else ""), ("Domains", search)]),
-        ("DHCPv4", [("ClientIdentifier", "mac"), ("RouteMetric", metric), ("UseMTU", "yes"), ("UseHostname", "no"),
-                    ("UseDNS", "no" if own else "yes"), ("UseDomains", "no" if own else "yes"),
-                    ("UseNTP", "no" if get("NTP") else "yes")] if dhcp else []),
+        (
+            "Network",
+            [
+                ("DHCP", "ipv4" if dhcp else "no"),
+                ("LinkLocalAddressing", "ipv6"),
+                ("IPv6AcceptRA", "yes" if up else "no"),
+                ("IgnoreCarrierLoss", "3s"),
+                ("Address", address),
+                ("DNS", " ".join(own) if up else ""),
+                ("Domains", search),
+            ],
+        ),
+        (
+            "DHCPv4",
+            [
+                ("ClientIdentifier", "mac"),
+                ("RouteMetric", metric),
+                ("UseMTU", "yes"),
+                ("UseHostname", "no"),
+                ("UseDNS", "no" if own else "yes"),
+                ("UseDomains", "no" if own else "yes"),
+                ("UseNTP", "no" if get("NTP") else "yes"),
+            ]
+            if dhcp
+            else [],
+        ),
         ("IPv6AcceptRA", [("UseDNS", "no"), ("DHCPv6Client", "no"), ("Token", "prefixstable")] if up else []),
-        ("Route", [("Gateway", get("GATEWAY")), ("Metric", WIRED_METRIC)] if fixed and get("GATEWAY") else []))
+        ("Route", [("Gateway", get("GATEWAY")), ("Metric", WIRED_METRIC)] if fixed and get("GATEWAY") else []),
+    )
 
 
 def networks(get: Get, fixed_nic: str) -> dict[str, str]:
@@ -54,7 +77,9 @@ def networks(get: Get, fixed_nic: str) -> dict[str, str]:
 
 def wpa(blocks: Iterable[Sequence[str]], *head: str) -> str:
     """A configuration of wpa_supplicant: HEAD lines, then a network per block."""
-    return "".join(f"{line}\n" for line in head) + "".join("network={\n" + "".join(f"\t{line}\n" for line in b) + "}\n" for b in blocks)
+    return "".join(f"{line}\n" for line in head) + "".join(
+        "network={\n" + "".join(f"\t{line}\n" for line in b) + "}\n" for b in blocks
+    )
 
 
 def psk_block(ssid: str, key: str) -> list[str]:
@@ -68,21 +93,47 @@ def hexed(text: str) -> str:
 
 
 def wireguard(get: Get, private_key: str, shared_key: str, endpoint: str) -> tuple[str, str]:
-    """The .netdev and the .network of the tunnel. ENDPOINT is an address: networkd has no name to look up through the tunnel.
-    Without VPN_ROUTES everything goes through it, but its own packets (marked) and the networks the device is on."""
+    """The .netdev and the .network of the tunnel. ENDPOINT is an address: networkd has no name to look up through the
+    tunnel. Without VPN_ROUTES everything goes through it, but its own packets (marked) and the networks the device is
+    on."""
     routes = get("VPN_ROUTES").replace(",", " ").replace(";", " ").split()
     full, dns = not routes, get("VPN_DNS").split()
     netdev = ini(
         ("NetDev", [("Name", WG), ("Kind", "wireguard"), ("MTUBytes", 1420)]),
         ("WireGuard", [("PrivateKey", private_key), ("FirewallMark", MARK if full else "")]),
-        ("WireGuardPeer", [("PublicKey", get("VPN_SERVER_KEY")), ("PresharedKey", shared_key), ("Endpoint", endpoint),
-                           ("AllowedIPs", ",".join(routes) or "0.0.0.0/0"), ("PersistentKeepalive", 25)]))
-    network = [("Match", [("Name", WG)]), ("Link", [("RequiredForOnline", "no")]),
-               ("Network", [("Address", get("VPN_ADDRESS")), ("DNS", " ".join(dns)), ("Domains", domain(get) if dns else "")])]
+        (
+            "WireGuardPeer",
+            [
+                ("PublicKey", get("VPN_SERVER_KEY")),
+                ("PresharedKey", shared_key),
+                ("Endpoint", endpoint),
+                ("AllowedIPs", ",".join(routes) or "0.0.0.0/0"),
+                ("PersistentKeepalive", 25),
+            ],
+        ),
+    )
+    network = [
+        ("Match", [("Name", WG)]),
+        ("Link", [("RequiredForOnline", "no")]),
+        ("Network", [("Address", get("VPN_ADDRESS")), ("DNS", " ".join(dns)), ("Domains", domain(get) if dns else "")]),
+    ]
     network += [("Route", [("Destination", r)]) for r in routes]
     if full:
-        network += [("Route", [("Destination", "0.0.0.0/0"), ("Table", MARK)]),
-                    ("RoutingPolicyRule", [("Table", "main"), ("SuppressPrefixLength", "0"), ("Priority", 32764), ("Family", "ipv4")]),
-                    ("RoutingPolicyRule", [("FirewallMark", MARK), ("InvertRule", "yes"), ("Table", MARK), ("Priority", 32765),
-                                           ("Family", "ipv4")])]
+        network += [
+            ("Route", [("Destination", "0.0.0.0/0"), ("Table", MARK)]),
+            (
+                "RoutingPolicyRule",
+                [("Table", "main"), ("SuppressPrefixLength", "0"), ("Priority", 32764), ("Family", "ipv4")],
+            ),
+            (
+                "RoutingPolicyRule",
+                [
+                    ("FirewallMark", MARK),
+                    ("InvertRule", "yes"),
+                    ("Table", MARK),
+                    ("Priority", 32765),
+                    ("Family", "ipv4"),
+                ],
+            ),
+        ]
     return netdev, ini(*network)

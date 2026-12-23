@@ -1,11 +1,13 @@
-"""The words between the kiosk and otrd: a JSON object per line. The kiosk sends one, {"do": NAME, "with": {FIELD: VALUE}};
-otrd answers {"line": TEXT} for each line of the work, then {"done": CODE}, or {"refused": WHY} and nothing was done."""
+"""The words between the kiosk and otrd: a JSON object per line. The kiosk sends one, {"do": NAME, "with": {FIELD:
+VALUE}}; otrd answers {"line": TEXT} for each line of the work, then {"done": CODE}, or {"refused": WHY} and nothing was
+done."""
+
 import json
 from pathlib import Path
 from typing import IO
 
 SOCKET = Path("/run/openthinrdp/otrd.sock")
-LIMIT = 131072          # bytes of a message
+LIMIT = 131072  # bytes of a message
 
 
 class Bad(ValueError):

@@ -1,26 +1,31 @@
-"""What FreeRDP says of the session, a JSON object per line (client/X11/xf_events.h of our build), kept as where the session is."""
+"""What FreeRDP says of the session, a JSON object per line (client/X11/xf_events.h of our build), kept as where the
+session is."""
+
 import enum
 import json
 from dataclasses import dataclass, field
 
-SHELL_CHANNEL = "TextInput_ServerToClientDVC"       # Windows 10 and 11 open it with the desktop of the user, not at the welcome
+SHELL_CHANNEL = (
+    "TextInput_ServerToClientDVC"  # Windows 10 and 11 open it with the desktop of the user, not at the welcome
+)
 
 
 class Stage(enum.IntEnum):
-    STARTED = 0         # FreeRDP runs
-    ANSWERED = 1        # the server speaks RDP: with a broker, the broker
-    MOVED = 2           # sent on to another server: the broker has made the virtual machine ready
-    WINDOW = 3          # the window of the session is on the screen, maybe at the welcome of Windows
-    DESKTOP = 4         # the desktop of the user is ready
+    STARTED = 0  # FreeRDP runs
+    ANSWERED = 1  # the server speaks RDP: with a broker, the broker
+    MOVED = 2  # sent on to another server: the broker has made the virtual machine ready
+    WINDOW = 3  # the window of the session is on the screen, maybe at the welcome of Windows
+    DESKTOP = 4  # the desktop of the user is ready
 
 
 @dataclass(frozen=True)
 class End:
     """How FreeRDP ended, in its own words."""
+
     code: int
-    info: int = 0               # why, as the server said it (MS-RDPBCGR 2.2.5.1.1); 0 = it did not
-    error: str = ""             # ERRCONNECT_...
-    info_name: str = ""         # ERRINFO_...
+    info: int = 0  # why, as the server said it (MS-RDPBCGR 2.2.5.1.1); 0 = it did not
+    error: str = ""  # ERRCONNECT_...
+    info_name: str = ""  # ERRINFO_...
 
     @property
     def words(self) -> str:
@@ -31,12 +36,13 @@ class End:
 @dataclass
 class Traffic:
     """The quality of the session, from the lines that say it is alive."""
+
     samples: int = 0
-    delay_total: int = 0        # ms
+    delay_total: int = 0  # ms
     delay_most: int = 0
-    received: int = 0           # bytes since the start
-    peak: int = 0               # kbit/s between two lines
-    udp: bool = False           # over UDP, at least once
+    received: int = 0  # bytes since the start
+    peak: int = 0  # kbit/s between two lines
+    udp: bool = False  # over UDP, at least once
     first: tuple[float, int] | None = None
     last: tuple[float, int] = (0.0, 0)
 
@@ -58,11 +64,12 @@ class Traffic:
 @dataclass
 class Progress:
     """NOW is a clock that only goes forward (time.monotonic)."""
+
     now: float
     stage: Stage = Stage.STARTED
-    server: tuple[str, int] | None = None               # the one it talks to now
+    server: tuple[str, int] | None = None  # the one it talks to now
     reached: dict[Stage, float] = field(default_factory=dict)
-    heard: float = 0.0                                  # the last line: from the window on there is one every 5 s
+    heard: float = 0.0  # the last line: from the window on there is one every 5 s
     udp: bool = False
     end: End | None = None
     traffic: Traffic = field(default_factory=Traffic)
@@ -97,9 +104,16 @@ class Progress:
             case {"event": "alive", "udp": bool(udp), "received": int(received), "rtt": int(delay)}:
                 self.udp = udp
                 self.traffic.add(now, received, delay, udp=udp)
-            case {"event": "ended", "code": int(code), "info": int(info), "error": str(error), "info_name": str(info_name)}:
+            case {
+                "event": "ended",
+                "code": int(code),
+                "info": int(info),
+                "error": str(error),
+                "info_name": str(info_name),
+            }:
                 self.end = End(code, info, error, info_name)
 
     def silent(self, now: float) -> float:
-        """Seconds without a word, once there is one every 5 s: a FreeRDP that is stuck, stopped, or without its server."""
+        """Seconds without a word, once there is one every 5 s: a FreeRDP that is stuck, stopped, or without its
+        server."""
         return now - self.heard if self.stage >= Stage.WINDOW else 0.0

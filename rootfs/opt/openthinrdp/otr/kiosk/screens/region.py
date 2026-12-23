@@ -1,4 +1,5 @@
 """The language and the keyboard at the first start, as Windows asks them: the page in the language chosen at once."""
+
 import asyncio
 from typing import TYPE_CHECKING
 
@@ -18,7 +19,8 @@ if TYPE_CHECKING:
 
 
 async def choose(kiosk: "Kiosk") -> tuple[str, str]:
-    """(language, keyboard). The keyboard follows the language until one is chosen by hand; it is set at once, to be tried."""
+    """(language, keyboard). The keyboard follows the language until one is chosen by hand; it is set at once, to be
+    tried."""
     language = kiosk.settings.get("LANGUAGE") or "en"
     with Page(kiosk.display, 520) as page:
         heading, intro = label("", "heading"), label("", "text")
@@ -61,5 +63,5 @@ async def choose(kiosk: "Kiosk") -> tuple[str, str]:
         languages.connect("map", lambda w: w.grab_focus())
         page.body.show_all()
         await page.wait()
-        await asyncio.sleep(0)          # the last change of the keyboard is under way
+        await asyncio.sleep(0)  # the last change of the keyboard is under way
         return languages.get_active_id(), keyboards.get_active_id()

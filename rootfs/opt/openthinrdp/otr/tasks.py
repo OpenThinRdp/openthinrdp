@@ -1,4 +1,5 @@
 """Waiting for one of several things."""
+
 import asyncio
 from collections.abc import Coroutine
 from typing import Any, TypeVar

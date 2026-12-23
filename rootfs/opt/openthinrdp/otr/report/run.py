@@ -1,10 +1,11 @@
-"""report.sh: the status of this device, the management folder, the updates, the anonymous data. Runs as root every few minutes
-(openthinrdp-report.timer), at boot and at every new event (.path).
+"""report.sh: the status of this device, the management folder, the updates, the anonymous data. Runs as root every few
+minutes (openthinrdp-report.timer), at boot and at every new event (.path).
 
-In the folder: status\\<hostname>.txt and -events.log, status\\SUMMARY.csv, config\\ (central settings, groups, languages,
-certificates, SSH keys, jobs, branding), updates\\ (signed updates), diag\\ (diagnostics asked by the manager).
-The order is a contract: the status first; the folder unmounted always; the central settings applied after it.
+In the folder: status\\<hostname>.txt and -events.log, status\\SUMMARY.csv, config\\ (central settings, groups,
+languages, certificates, SSH keys, jobs, branding), updates\\ (signed updates), diag\\ (diagnostics asked by the
+manager). The order is a contract: the status first; the folder unmounted always; the central settings applied after it.
 """
+
 import fcntl
 import hashlib
 import os
@@ -58,7 +59,7 @@ def send_events(share: Share, folder: str, name: str) -> None:
 def send(share: Share, folder: str, name: str, log: Path) -> None:
     (share.root / "status").mkdir(exist_ok=True)
     before = paths.STATE / "share-name"
-    if (old := (files.read(before) or "").strip()) and old != name:       # renamed from the settings
+    if (old := (files.read(before) or "").strip()) and old != name:  # renamed from the settings
         for suffix in (".txt", "-events.log"):
             (share.root / f"status/{old}{suffix}").unlink(missing_ok=True)
     # the status goes at every run: the manager takes its time as "last seen"
@@ -69,16 +70,19 @@ def send(share: Share, folder: str, name: str, log: Path) -> None:
 
 
 def diagnostics(share: Share, name: str) -> None:
-    """Asked by the manager (diag\\<hostname>.request newer than the last one answered); then every bundle waiting goes there."""
+    """Asked by the manager (diag\\<hostname>.request newer than the last one answered); then every bundle waiting goes
+    there."""
     request, done = share.root / f"diag/{name}.request", paths.STATE / "diag-request-done"
     failed = paths.STATE / "diag-request-failed"
     if request.is_file() and (not done.exists() or request.stat().st_mtime > done.stat().st_mtime):
         try:
             bundle.collect("requested")
         except OSError:
-            if not failed.exists():         # said once, tried again at the next report
+            if not failed.exists():  # said once, tried again at the next report
                 failed.touch()
-                events.event("diagnostics asked by the manager: the bundle could not be made, tried again at the next report")
+                events.event(
+                    "diagnostics asked by the manager: the bundle could not be made, tried again at the next report"
+                )
         else:
             done.touch()
             failed.unlink(missing_ok=True)
@@ -105,7 +109,7 @@ def exchange(share: Share, folder: str, d: status.Device, log: Path) -> None:
         attempt("central settings", lambda: parts.settings(trust, d.name, d.folder_login, d.settings))
         attempt("certificates", lambda: parts.certificates(trust))
         attempt("SSH keys", lambda: parts.ssh_keys(trust))
-        if trust.mode is not Mode.HOLD:         # nothing new while no valid manifest holds
+        if trust.mode is not Mode.HOLD:  # nothing new while no valid manifest holds
             attempt("pictures", lambda: pictures.sync(trust, d.name))
     attempt("summary", lambda: summary.write(share, files.read(OUT) or ""))
     # copied while the folder is mounted; the install runs in the background
@@ -135,7 +139,10 @@ def updates(source: str) -> None:
         attempt("software update", check.check)
     elif source == "off":
         work.say("software updates off (UPDATE_FROM=off)")
-        for band in (work.NEWER, notice.SHOWN):         # nor a band of a newer version or of a security notice on the sign-in screen
+        for band in (
+            work.NEWER,
+            notice.SHOWN,
+        ):  # nor a band of a newer version or of a security notice on the sign-in screen
             band.unlink(missing_ok=True)
     # the signed security notice of the project: from GitHub on a device without a management folder
     if source != "off":
@@ -143,20 +150,28 @@ def updates(source: str) -> None:
 
 
 def statistics(level: str) -> None:
-    """The anonymous data in a unit of their own: this one is a oneshot service, and systemd ends every process it started."""
+    """The anonymous data in a unit of their own: this one is a oneshot service, and systemd ends every process it
+    started."""
     command = paths.HOME / "stats.sh"
     setting = [f"--setenv=OTR_STATS_ANON={level}"] if level else []
     unit = f"--unit=openthinrdp-stats-{os.getpid()}-{random.randrange(1 << 16)}"
-    if Path("/run/systemd/system").is_dir() and shell.succeeds("systemd-run", "--no-block", "--quiet", "--collect", unit,
-                                                               *setting, command):
+    if Path("/run/systemd/system").is_dir() and shell.succeeds(
+        "systemd-run", "--no-block", "--quiet", "--collect", unit, *setting, command
+    ):
         return
-    subprocess.Popen([command], env={**os.environ, "OTR_STATS_ANON": level}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
+    subprocess.Popen(
+        [command],
+        env={**os.environ, "OTR_STATS_ANON": level},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
 
 
 def report() -> None:
     if conf.Layers().get("VPN") != "off":
-        program("vpn.sh", "check")          # first: outside the office the folder is reached through it
+        program("vpn.sh", "check")  # first: outside the office the folder is reached through it
     this = status.Device()
     files.write(OUT, status.collect(this))
     events.shorten()
@@ -165,8 +180,8 @@ def report() -> None:
     # a new device (it never sent its data nor took the central settings) sends the first with its own settings
     if not (paths.STATE / "stats-sent").exists() and not (paths.STATE / "central-common.conf").exists():
         statistics(this.settings.get("ANON_STATS"))
-    # also when the folder does not answer (the last good copy); not while an update is installing: with half the files new a
-    # valid setting could be refused
+    # also when the folder does not answer (the last good copy); not while an update is installing: with half the files
+    # new a valid setting could be refused
     if device.updating() is None:
         program("central-apply.sh")
     program("branding.sh", "splash")

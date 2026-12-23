@@ -1,4 +1,5 @@
 """The web page of the sign-in screen, and the page that is the whole kiosk (WEB_BUTTON=kiosk)."""
+
 import asyncio
 import contextlib
 import hashlib
@@ -14,11 +15,21 @@ from ..session.person import ok
 from ..tasks import first
 from .state import Kiosk
 
-INSTALLING = 600                    # seconds for a browser chosen in the settings to be installed (browser-install.sh)
-UNUSED = 60                         # seconds without input before the page of the kiosk is loaded again
+INSTALLING = 600  # seconds for a browser chosen in the settings to be installed (browser-install.sh)
+UNUSED = 60  # seconds without input before the page of the kiosk is loaded again
 CLOSING = 5
-CHROMIUM = ("--no-first-run", "--no-default-browser-check", "--password-store=basic", "--disable-features=Translate,MediaRouter")
-FULL_SCREEN = ("--noerrdialogs", "--disable-infobars", "--disable-session-crashed-bubble", "--overscroll-history-navigation=0")
+CHROMIUM = (
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--password-store=basic",
+    "--disable-features=Translate,MediaRouter",
+)
+FULL_SCREEN = (
+    "--noerrdialogs",
+    "--disable-infobars",
+    "--disable-session-crashed-bubble",
+    "--overscroll-history-navigation=0",
+)
 
 
 def _command(name: str) -> str:
@@ -34,9 +45,11 @@ async def _installed(kiosk: Kiosk, name: str) -> str:
     with kiosk.screens.busy(say.show("BROWSER_INSTALL_T"), say.show("BROWSER_INSTALL")):
         if name == "chromium":
             await client.request("browser.install")
-        else:                       # started when the setting was saved, or at the start of the device
+        else:  # started when the setting was saved, or at the start of the device
             end = time.monotonic() + INSTALLING
-            while (await shell.answer("systemctl", "is-active", "openthinrdp-browser-install")).strip() == "active" and time.monotonic() < end:
+            while (
+                await shell.answer("systemctl", "is-active", "openthinrdp-browser-install")
+            ).strip() == "active" and time.monotonic() < end:
                 await asyncio.sleep(2)
     if program := _command(name):
         return program
@@ -45,8 +58,8 @@ async def _installed(kiosk: Kiosk, name: str) -> str:
 
 
 async def _trust(database: Path) -> None:
-    """The authorities of the organization, for Chromium and its kin (Firefox has them from its policies): those of now and no other. The
-    name holds the certificate's digest, so a renewed one takes the place of the old."""
+    """The authorities of the organization, for Chromium and its kin (Firefox has them from its policies): those of now
+    and no other. The name holds the certificate's digest, so a renewed one takes the place of the old."""
     wanted = {f"otr-{hashlib.sha256(f.read_bytes()).hexdigest()[:16]}": f for f in (paths.ETC / "ca").glob("*.crt")}
     certutil = ("certutil", "-d", f"sql:{database}")
     if not (database / "cert9.db").is_file():
@@ -70,17 +83,26 @@ def _firefox(profile: Path, scale: float, *, kiosk: bool) -> list[str]:
 
 def _chromium(profile: Path, scale: float, how: str) -> list[str]:
     preferences = profile / "Default/Preferences"
-    if said := files.read(preferences):         # after a hard power off it would ask to restore the pages
-        clean = said.replace('"exit_type":"Crashed"', '"exit_type":"Normal"').replace('"exited_cleanly":false', '"exited_cleanly":true')
+    if said := files.read(preferences):  # after a hard power off it would ask to restore the pages
+        clean = said.replace('"exit_type":"Crashed"', '"exit_type":"Normal"').replace(
+            '"exited_cleanly":false', '"exited_cleanly":true'
+        )
         if clean != said:
             files.write(preferences, clean, 0o600)
     page = {"kiosk": ("--kiosk", *FULL_SCREEN), "app": ("--start-maximized",), "browser": ("--start-maximized",)}[how]
-    return [f"--user-data-dir={profile}", "--class=OtrWeb", *CHROMIUM, *page, *([f"--force-device-scale-factor={scale}"] if scale != 1 else [])]
+    return [
+        f"--user-data-dir={profile}",
+        "--class=OtrWeb",
+        *CHROMIUM,
+        *page,
+        *([f"--force-device-scale-factor={scale}"] if scale != 1 else []),
+    ]
 
 
 async def show(kiosk: Kiosk, address: str, how: str) -> None:
-    """HOW (WEB_BUTTON): app = only the sites allowed, browser = free, kiosk = full screen. Until the person closes it; the page of the
-    kiosk also when its settings change. The profile stays, for the cookies; the passwords are not kept (browser-policy.sh)."""
+    """HOW (WEB_BUTTON): app = only the sites allowed, browser = free, kiosk = full screen. Until the person closes it;
+    the page of the kiosk also when its settings change. The profile stays, for the cookies; the passwords are not kept
+    (browser-policy.sh)."""
     name = kiosk.settings.get("BROWSER") or "chromium"
     program = await _installed(kiosk, name)
     if not program:
@@ -92,8 +114,9 @@ async def show(kiosk: Kiosk, address: str, how: str) -> None:
         await _trust(Path.home() / ".pki/nssdb")
         command = [*_chromium(profile, scale, how), f"--app={address}" if how == "app" else address]
     event(f"{'kiosk page: opening' if how == 'kiosk' else f'{how} opened:'} {address}")
-    browser = await asyncio.create_subprocess_exec(program, *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
-                                                   start_new_session=True)
+    browser = await asyncio.create_subprocess_exec(
+        program, *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, start_new_session=True
+    )
     try:
         await (first(browser.wait(), _reload(kiosk), _other_page(kiosk, address)) if how == "kiosk" else browser.wait())
     finally:
@@ -121,7 +144,10 @@ async def _reload(kiosk: Kiosk) -> None:
 
 
 async def _other_page(kiosk: Kiosk, address: str) -> None:
-    while not kiosk.replaced and (kiosk.settings.get("WEB_BUTTON"), kiosk.settings.get("KIOSK_URL")) == ("kiosk", address):
+    while not kiosk.replaced and (kiosk.settings.get("WEB_BUTTON"), kiosk.settings.get("KIOSK_URL")) == (
+        "kiosk",
+        address,
+    ):
         await kiosk.changed.wait()
         await kiosk.reload()
     event("kiosk page: settings or kiosk changed, closed to reopen it")

@@ -1,12 +1,15 @@
-"""diag-bundle.sh REASON: the diagnostics of this device in one file, for the administrator (and, if they choose, the project).
-    REASON = requested (from the manager), device (the button of the diagnostics screen), watchdog (a frozen session ended by
+"""diag-bundle.sh REASON: the diagnostics of this device in one file, for the administrator (and, if they choose, the
+project).
+    REASON = requested (from the manager), device (the button of the diagnostics screen), watchdog (a frozen session
+    ended by
              the kiosk), power-off (switched off in a session)
-Writes diag/<hostname>-<date>-<reason>.tar.gz in the state folder (the 3 newest are kept) and prints its path; the report copies
-it to diag\\ of the management folder. Nothing leaves the device by itself otherwise.
-Inside: the events, the log of the last session and of the frozen ones, the status, the journal of this start and of the one
-before, the update logs, the network, the hardware, and the settings WITHOUT their secrets (passwords, keys, PIN removed; the
-files of the secrets are never taken). User and server names stay: the administrator sees the file before sending it anywhere.
+Writes diag/<hostname>-<date>-<reason>.tar.gz in the state folder (the 3 newest are kept) and prints its path; the
+report copies it to diag\\ of the management folder. Nothing leaves the device by itself otherwise. Inside: the events,
+the log of the last session and of the frozen ones, the status, the journal of this start and of the one before, the
+update logs, the network, the hardware, and the settings WITHOUT their secrets (passwords, keys, PIN removed; the files
+of the secrets are never taken). User and server names stay: the administrator sees the file before sending it anywhere.
 """
+
 import io
 import os
 import re
@@ -20,9 +23,16 @@ from .. import device, events, files, hardware, net, paths, shell
 from ..settings.device import started_by_kiosk
 
 # a setting with a secret in its name loses its value; so do the secret values of a web address (?token=, &key=, ...)
-REDACTED = ((r"(?m)^([ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PSK|PIN|SECRET|PRIVATE|TOKEN)[A-Z0-9_]*)=.*", r"\1=(removed)"),
-            (r"(?i)([?&;](?:token|access_token|key|apikey|sig|signature|password|passwd|pwd|pass|secret|auth)=)[^&;\"'\s]*",
-             r"\1(removed)"))
+REDACTED = (
+    (
+        r"(?m)^([ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PSK|PIN|SECRET|PRIVATE|TOKEN)[A-Z0-9_]*)=.*",
+        r"\1=(removed)",
+    ),
+    (
+        r"(?i)([?&;](?:token|access_token|key|apikey|sig|signature|password|passwd|pwd|pass|secret|auth)=)[^&;\"'\s]*",
+        r"\1(removed)",
+    ),
+)
 # an automatic one, or the button of the kiosk, not again within these minutes
 AGAIN_AFTER = {"watchdog": 60, "power-off": 60}
 LARGEST = 3_000_000
@@ -57,11 +67,17 @@ def summary(name: str, reason: str) -> str:
     version = (files.read(paths.HOME / "VERSION") or "").strip()
     update = (files.read(paths.STATE / "update-version") or "none").strip()
     found = re.search(r"[0-9]\S*", shell.output("xfreerdp3", "--version").partition("\n")[0])
-    return "".join(f"{line}\n" for line in (
-        f"OpenThinRDP diagnostics: {name}, {time.strftime('%Y-%m-%d %H:%M:%S %Z')}, reason: {reason}",
-        f"OpenThinRDP {version}, update installed: {update}", f"FreeRDP {found[0] if found else ''}",
-        f"Computer {model.vendor} {model.product}", f"Kernel {os.uname().release}, {shell.output('uptime', '-p').strip()}",
-        "Live system" if hardware.live() else "Installed"))
+    return "".join(
+        f"{line}\n"
+        for line in (
+            f"OpenThinRDP diagnostics: {name}, {time.strftime('%Y-%m-%d %H:%M:%S %Z')}, reason: {reason}",
+            f"OpenThinRDP {version}, update installed: {update}",
+            f"FreeRDP {found[0] if found else ''}",
+            f"Computer {model.vendor} {model.product}",
+            f"Kernel {os.uname().release}, {shell.output('uptime', '-p').strip()}",
+            "Live system" if hardware.live() else "Installed",
+        )
+    )
 
 
 def journal(*options: str) -> str:
@@ -71,8 +87,13 @@ def journal(*options: str) -> str:
 def contents(name: str, reason: str) -> dict[str, str]:
     """The files of the bundle."""
     found = {"summary.txt": summary(name, reason)}
-    for source in (paths.EVENTS, paths.LOG / "session-hang.log", paths.LOG / "last-session.log", paths.STATE / "update/status",
-                   Path("/run/openthinrdp-status.txt")):
+    for source in (
+        paths.EVENTS,
+        paths.LOG / "session-hang.log",
+        paths.LOG / "last-session.log",
+        paths.STATE / "update/status",
+        Path("/run/openthinrdp-status.txt"),
+    ):
         if text := tail(source):
             found[source.name] = text
     if text := device.kiosk_file("kiosk.log", LARGEST):
@@ -83,11 +104,20 @@ def contents(name: str, reason: str) -> dict[str, str]:
     found["journal-previous-start.txt"] = journal("-b", "-1", "-n", "5000")
     found["kernel.txt"] = journal("-k", "-b", "0", "-n", "2000")
     sockets = "".join(f"{line}\n" for line in shell.output("ss", "-tunpH").splitlines()[:50])
-    found["network.txt"] = sections(("addresses", shell.output("ip", "-br", "addr")), ("routes", shell.output("ip", "route")),
-                                    ("DNS", f"{' '.join(net.nameservers())}\n"), ("networkd", files.read(net.RECORD) or "not switched\n"), ("sockets", sockets))
-    found["system.txt"] = sections(("failed units", shell.output("systemctl", "--failed", "--no-legend")),
-                                   ("memory", shell.output("free", "-m")), ("disks", shell.output("df", "-h")),
-                                   ("USB", shell.output("lsusb")), ("PCI", shell.output("lspci", "-nn")))
+    found["network.txt"] = sections(
+        ("addresses", shell.output("ip", "-br", "addr")),
+        ("routes", shell.output("ip", "route")),
+        ("DNS", f"{' '.join(net.nameservers())}\n"),
+        ("networkd", files.read(net.RECORD) or "not switched\n"),
+        ("sockets", sockets),
+    )
+    found["system.txt"] = sections(
+        ("failed units", shell.output("systemctl", "--failed", "--no-legend")),
+        ("memory", shell.output("free", "-m")),
+        ("disks", shell.output("df", "-h")),
+        ("USB", shell.output("lsusb")),
+        ("PCI", shell.output("lspci", "-nn")),
+    )
     settings = (paths.CONF, paths.SITE, *sorted(paths.STATE.glob("central-*.conf")))
     found["settings.txt"] = sections(*((str(f), text) for f in settings if (text := files.read(f)) is not None))
     return {file: redact(text) for file, text in found.items()}

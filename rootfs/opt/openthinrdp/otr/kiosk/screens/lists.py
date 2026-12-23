@@ -1,4 +1,6 @@
-"""The list of a page that looks for something (Wi-Fi networks, Bluetooth devices): a row per finding, one of them chosen."""
+"""The list of a page that looks for something (Wi-Fi networks, Bluetooth devices): a row per finding, one of them
+chosen."""
+
 from collections.abc import Sequence
 
 from gi.repository import Gtk

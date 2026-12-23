@@ -1,5 +1,6 @@
-"""The rules between settings: what one asks of another, and the secrets that go with them. They run after every value was
-checked by itself (kinds.py) and find it in check.values in its stored form."""
+"""The rules between settings: what one asks of another, and the secrets that go with them. They run after every value
+was checked by itself (kinds.py) and find it in check.values in its stored form."""
+
 import hashlib
 import re
 from typing import TYPE_CHECKING
@@ -21,7 +22,7 @@ def address(c: "Check") -> None:
     v = c.values
     if v["NETMODE"] != "static":
         for key, good in (("IPADDR", values.is_ip), ("NETMASK", values.is_mask), ("GATEWAY", values.is_ip)):
-            v[key] = v[key] if good(v[key]) else ""        # left there by a static address of before: not in use
+            v[key] = v[key] if good(v[key]) else ""  # left there by a static address of before: not in use
         c.need(not v["DNS1"] or values.is_ip(v["DNS1"]), "DNS1", "BAD_DNS1")
     else:
         c.need(values.is_ip(v["IPADDR"]), "NETMODE IPADDR", "BAD_IP")
@@ -69,7 +70,8 @@ def wifi(c: "Check") -> None:
 
 
 def enterprise(c: "Check") -> None:
-    """802.1X. A missing password, certificate or CA is no error: the manager sends them later, the device says what lacks."""
+    """802.1X. A missing password, certificate or CA is no error: the manager sends them later, the device says what
+    lacks."""
     v = c.values
     c.need(len(files.to_bytes(c.given.get("EAP_PASSWORD", ""))) <= 256, "EAP_PASSWORD", "BAD_EAP_PASSWORD")
     used = v["DOT1X"] != "off" or (v["WIFI"] == "on" and v["WIFI_SECURITY"] != "psk")
@@ -101,8 +103,8 @@ def web(c: "Check") -> None:
 
 
 def pin_hash(c: "Check") -> None:
-    """The first format (plain SHA-256: a short PIN is found from it in seconds) only where it is already, until the right
-    PIN upgrades it."""
+    """The first format (plain SHA-256: a short PIN is found from it in seconds) only where it is already, until the
+    right PIN upgrades it."""
     v = c.values[pin.KEY]
     if re.fullmatch("[0-9a-f]{64}", v) and not c.changed(pin.KEY):
         c.accept(pin.KEY)

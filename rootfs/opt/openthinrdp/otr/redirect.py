@@ -1,5 +1,7 @@
-"""What of the thin client goes to Windows: USB devices whole, serial ports, the touch screen. Webcams and sound devices stay here: passed
-whole over USB they reach the console session of the virtual machine, not the remote one (no microphone in a call)."""
+"""What of the thin client goes to Windows: USB devices whole, serial ports, the touch screen. Webcams and sound devices
+stay here: passed whole over USB they reach the console session of the virtual machine, not the remote one (no
+microphone in a call)."""
+
 import asyncio
 import errno
 import fcntl
@@ -28,28 +30,29 @@ STAYS = {
     (HID, "01"): "keyboard",
     (HID, "02"): "mouse",
 }
-CONNECT = 0x5517        # USBDEVFS_CONNECT: the kernel attaches its driver again
+CONNECT = 0x5517  # USBDEVFS_CONNECT: the kernel attaches its driver again
 
 
 @dataclass(frozen=True)
 class UsbDevice:
-    port: str                                   # 1-4.2: where it is plugged in
-    id: str                                     # vendor:product
+    port: str  # 1-4.2: where it is plugged in
+    id: str  # vendor:product
     product: str = ""
-    interfaces: tuple[tuple[str, str], ...] = ()    # class, protocol (only for HID)
-    network: bool = False                       # an adapter of the device: without it there is no session
-    touch: bool = False                         # its touches go through the RDP channel
-    system: bool = False                        # the running system is on it
-    camera: bool = False                        # the Linux driver holds it: the camera channel can give it
-    unbound: tuple[int, ...] = ()               # sound and video interfaces left without their driver
-    node: str = ""                              # /dev/bus/usb/BBB/DDD
+    interfaces: tuple[tuple[str, str], ...] = ()  # class, protocol (only for HID)
+    network: bool = False  # an adapter of the device: without it there is no session
+    touch: bool = False  # its touches go through the RDP channel
+    system: bool = False  # the running system is on it
+    camera: bool = False  # the Linux driver holds it: the camera channel can give it
+    unbound: tuple[int, ...] = ()  # sound and video interfaces left without their driver
+    node: str = ""  # /dev/bus/usb/BBB/DDD
 
 
 @dataclass(frozen=True)
 class Devices:
     """What one connection gets."""
-    usb: str = ""                               # the /usb option of FreeRDP
-    held: tuple[str, ...] = ()                  # the ids in it: they wait for the desktop (usb-hold.sh)
+
+    usb: str = ""  # the /usb option of FreeRDP
+    held: tuple[str, ...] = ()  # the ids in it: they wait for the desktop (usb-hold.sh)
     serial: tuple[str, ...] = ()
     touch: bool = False
 
@@ -59,7 +62,11 @@ def _system_ids() -> set[str]:
     found = set()
     for line in (files.read(MOUNTS) or "").splitlines():
         words = line.split()
-        if len(words) > 4 and not words[4].startswith("/media/") and (device := usb_above(SYS / "dev/block" / words[2])):
+        if (
+            len(words) > 4
+            and not words[4].startswith("/media/")
+            and (device := usb_above(SYS / "dev/block" / words[2]))
+        ):
             found.add(usb_id(device))
     return found
 
@@ -69,7 +76,11 @@ def touch_ids() -> set[str]:
     found = set((files.read(paths.STATE / "touch-usb") or "").lower().split())
     for entry in SYS.glob("class/input/input*"):
         properties = read(entry / "properties")
-        if re.fullmatch("[0-9a-fA-F]+", properties) and int(properties, 16) & 2 and (device := usb_above(entry / "device")):
+        if (
+            re.fullmatch("[0-9a-fA-F]+", properties)
+            and int(properties, 16) & 2
+            and (device := usb_above(entry / "device"))
+        ):
             found.add(usb_id(device))
     return {i for i in found if ID.fullmatch(i)}
 
@@ -87,25 +98,43 @@ def _device(folder: Path, *, network: bool, touch: bool, system: bool) -> UsbDev
                 unbound.append(int(read(entry / "bInterfaceNumber") or "0", 16))
     bus, number = read(folder / "busnum"), read(folder / "devnum")
     node = str(DEV / "bus/usb" / f"{int(bus):03}" / f"{int(number):03}") if bus.isdigit() and number.isdigit() else ""
-    return UsbDevice(folder.name, usb_id(folder), read(folder / "product"), tuple(interfaces), network, touch, system, camera,
-                     tuple(unbound), node)
+    return UsbDevice(
+        folder.name,
+        usb_id(folder),
+        read(folder / "product"),
+        tuple(interfaces),
+        network,
+        touch,
+        system,
+        camera,
+        tuple(unbound),
+        node,
+    )
 
 
 def read_usb() -> list[UsbDevice]:
     """The USB devices plugged in now, hubs aside."""
     adapters = {usb_above(a) for a in SYS.glob("class/net/*/device")}
     touch, system = touch_ids(), _system_ids()
-    return [_device(d, network=d.resolve() in adapters, touch=usb_id(d) in touch, system=usb_id(d) in system)
-            for d in sorted(SYS.glob("bus/usb/devices/[0-9]*-*"))
-            if ":" not in d.name and (d / "idVendor").is_file() and read(d / "bDeviceClass") != "09"]
+    return [
+        _device(d, network=d.resolve() in adapters, touch=usb_id(d) in touch, system=usb_id(d) in system)
+        for d in sorted(SYS.glob("bus/usb/devices/[0-9]*-*"))
+        if ":" not in d.name and (d / "idVendor").is_file() and read(d / "bDeviceClass") != "09"
+    ]
 
 
 def goes_whole(device: UsbDevice, *, auto: bool) -> bool:
-    """With no list: every device but those that are of use here. AUTO: a device that is only storage stays, as a drive."""
+    """With no list: every device but those that are of use here. AUTO: a device that is only storage stays, as a
+    drive."""
     storage_only = {kind for kind, _ in device.interfaces} == {STORAGE}
     # "Hub Controller": the service chip of the hubs in some monitors, a driver error in Windows
-    return (not any(i in STAYS for i in device.interfaces) and not device.network and not device.touch
-            and device.product != "Hub Controller" and not (auto and storage_only))
+    return (
+        not any(i in STAYS for i in device.interfaces)
+        and not device.network
+        and not device.touch
+        and device.product != "Hub Controller"
+        and not (auto and storage_only)
+    )
 
 
 def usb_ids(devices: Sequence[UsbDevice], mode: str, listed: set[str], local: set[str]) -> list[str]:
@@ -117,8 +146,9 @@ def usb_ids(devices: Sequence[UsbDevice], mode: str, listed: set[str], local: se
 
 
 def usb_option(ids: Sequence[str], mode: str) -> str:
-    """"list": those and no other, also when plugged in later. Else every device, also plugged in later, by FreeRDP's filter (the classes
-    of STAYS; storage too with disks and auto, which mount it here); a device that restarts in another mode is passed again."""
+    """ "list": those and no other, also when plugged in later. Else every device, also plugged in later, by FreeRDP's
+    filter (the classes of STAYS; storage too with disks and auto, which mount it here); a device that restarts in
+    another mode is passed again."""
     listed = "#".join(ids)
     if mode == "list":
         return f"/usb:id:{listed}" if listed else ""
@@ -136,8 +166,8 @@ def webcams() -> str:
 
 
 def _attach(node: str, interfaces: Sequence[int]) -> str:
-    """"" = done; else why not. An interface a driver already has answers busy: no failure."""
-    size = struct.calcsize("iiP")               # struct usbdevfs_ioctl, the same request on 32 and 64 bit
+    """ "" = done; else why not. An interface a driver already has answers busy: no failure."""
+    size = struct.calcsize("iiP")  # struct usbdevfs_ioctl, the same request on 32 and 64 bit
     request = (3 << 30) | (size << 16) | (0x55 << 8) | 0x12
     try:
         with open(node, "wb") as device:
@@ -153,8 +183,8 @@ def _attach(node: str, interfaces: Sequence[int]) -> str:
 
 
 async def reclaim(devices: Sequence[UsbDevice], done: set[str]) -> bool:
-    """A webcam or a headset taken whole by an earlier session comes back without its driver: no camera, no microphone. Once per device
-    (DONE keeps them); never while a FreeRDP holds them. True = the devices are to be read again."""
+    """A webcam or a headset taken whole by an earlier session comes back without its driver: no camera, no microphone.
+    Once per device (DONE keeps them); never while a FreeRDP holds them. True = the devices are to be read again."""
     given = False
     for device in devices:
         if not device.unbound or not device.node or device.id in done:
@@ -166,7 +196,7 @@ async def reclaim(devices: Sequence[UsbDevice], done: set[str]) -> bool:
             event(f"USB: {device.product} ({device.id}) given back to the thin client")
             given = True
     if given:
-        await asyncio.sleep(2)          # the drivers take a moment to make the sound card and /dev/video
+        await asyncio.sleep(2)  # the drivers take a moment to make the sound card and /dev/video
     return given
 
 
@@ -176,7 +206,9 @@ async def gather(settings: conf.Layers, reclaimed: set[str]) -> Devices:
     if await reclaim(devices, reclaimed):
         devices = read_usb()
     mode = settings.get("USB_MODE")
-    ids = usb_ids(devices, mode, set(settings.get("USB_REDIRECT").lower().split()), set(settings.get("USB_LOCAL").lower().split()))
+    ids = usb_ids(
+        devices, mode, set(settings.get("USB_REDIRECT").lower().split()), set(settings.get("USB_LOCAL").lower().split())
+    )
     option = usb_option(ids, mode)
     return Devices(option, tuple(ids) if option else (), serial_ports(), bool(touch_ids()))
 

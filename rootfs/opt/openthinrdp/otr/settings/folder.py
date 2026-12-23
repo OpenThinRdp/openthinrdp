@@ -1,8 +1,9 @@
 """The settings of the management folder put to use: central-apply.sh, at every report.
 
-report.sh keeps the last good copies of the files of the folder (central-common, -group, -host.conf). Here they become one set of
-settings, checked as those typed at the device; an invalid one is refused whole and the last good settings stay.
-"""
+report.sh keeps the last good copies of the files of the folder (central-common, -group, -host.conf). Here they become
+one set of settings, checked as those typed at the device; an invalid one is refused whole and the last good settings
+stay."""
+
 import hashlib
 import re
 import sys
@@ -16,16 +17,18 @@ from .device import Device
 
 SCOPES = ("common", "group", "host")
 SECRETS = ("WIFI_PSK", "WIFI_PSK_2", "WIFI_PSK_3", "WIFI_PSK_4", "MGMT_PASSWORD", "EAP_PASSWORD")
-NEVER_RELEASED = {"HOSTNAME", "MGMT_SHARE", *SECRETS}       # without them the device would be lost to its manager
+NEVER_RELEASED = {"HOSTNAME", "MGMT_SHARE", *SECRETS}  # without them the device would be lost to its manager
 STATUS = paths.STATE / "central-status"
-MANAGED = paths.STATE / "central-managed"                   # the keys the folder set at the last run
-REJECTED = paths.STATE / "central-rejected"                 # the files refused, said once
+MANAGED = paths.STATE / "central-managed"  # the keys the folder set at the last run
+REJECTED = paths.STATE / "central-rejected"  # the files refused, said once
 KEPT = paths.STATE / "central-release-failed"
 
 
 def parse(text: str) -> dict[str, str]:
     """A file written by the manager or by hand: spaces around the = and the lines, the last line of a key wins."""
-    lines = re.findall(r"^[ \t]*([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*?)[ \t\r]*$", text.removeprefix("\ufeff"), re.MULTILINE)
+    lines = re.findall(
+        r"^[ \t]*([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*?)[ \t\r]*$", text.removeprefix("\ufeff"), re.MULTILINE
+    )
     return dict(lines)
 
 
@@ -33,7 +36,9 @@ class Folder:
     """The settings the folder gives this device."""
 
     def __init__(self, known: set[str], own: set[str]) -> None:
-        self.copies = {scope: text for scope in SCOPES if (text := files.read(paths.STATE / f"central-{scope}.conf")) is not None}
+        self.copies = {
+            scope: text for scope in SCOPES if (text := files.read(paths.STATE / f"central-{scope}.conf")) is not None
+        }
         self.given: dict[str, str] = {}
         for scope, text in self.copies.items():
             # what identifies one device is never taken from the site's or a group's file
@@ -44,7 +49,8 @@ class Folder:
         return hashlib.sha256(files.to_bytes("\0".join(self.copies.values()))).hexdigest()
 
     def add_pending(self) -> None:
-        """What was changed at the device with its PIN counts more, until the manager has put it in the file of the device."""
+        """What was changed at the device with its PIN counts more, until the manager has put it in the file of the
+        device."""
         waiting = parse(files.read(central.PENDING) or "")
         for key in [k for k, v in waiting.items() if self.given.get(k) == v]:
             events.event(f"settings changed with the PIN: {key} is now in the file of this device")
@@ -85,10 +91,12 @@ class Run:
         return self.folder.hide(" ".join(save.explained(check, self.say)))
 
     def release(self) -> tuple[list[str], list[str]]:
-        """The keys the folder set before and no longer does go back to the default: (released, kept because the rest would not
-        be valid without them)."""
+        """The keys the folder set before and no longer does go back to the default: (released, kept because the rest
+        would not be valid without them)."""
         before = (files.read(MANAGED) or "").split()
-        gone = [k for k in before if k not in self.folder.given and k not in NEVER_RELEASED and k in self.settings.device]
+        gone = [
+            k for k in before if k not in self.folder.given and k not in NEVER_RELEASED and k in self.settings.device
+        ]
         if not gone:
             return [], []
         names, settings = " ".join(gone), self.settings
@@ -96,7 +104,12 @@ class Run:
         check = self.check({})
         if check.errors:
             self.settings = settings
-            once(KEPT, names, f"central configuration: keys removed centrally NOT released, the result would be invalid: {names} ({self.reasons(check)})")
+            once(
+                KEPT,
+                names,
+                "central configuration: keys removed centrally NOT released, the result would be invalid: "
+                f"{names} ({self.reasons(check)})",
+            )
             return [], gone
         save.commit(check)
         KEPT.unlink(missing_ok=True)

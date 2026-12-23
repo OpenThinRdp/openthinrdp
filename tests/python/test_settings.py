@@ -1,4 +1,5 @@
 """The settings: values, kinds, the rules between them, what the kiosk may save."""
+
 import os
 import unittest
 from pathlib import Path
@@ -15,6 +16,7 @@ KEY = "0" * 64
 
 class Device:
     """A device without anything of its own."""
+
     hostname, from_kiosk, has_wpa = "thin-1", False, True
     browsers, eap_password, folder_login, folder_password = ["chromium"], "", "", ""
 
@@ -32,7 +34,9 @@ def layers(saved: dict[str, str] | None = None) -> conf.Layers:
     return made
 
 
-def check(given: dict[str, str], saved: dict[str, str] | None = None, *, lenient: bool = False, **facts: object) -> Check:
+def check(
+    given: dict[str, str], saved: dict[str, str] | None = None, *, lenient: bool = False, **facts: object
+) -> Check:
     with mock.patch.object(pin, "saved", return_value=""):
         return Check(given, layers(saved), SCHEMA, Device(**facts), lenient=lenient)
 
@@ -46,7 +50,12 @@ class Values(unittest.TestCase):
         self.assertTrue(values.is_ip("192.0.2.1") and values.is_mask("255.255.254.0") and values.is_cidr("10.0.0.0/8"))
         for bad in ("192.0.2", "192.0.2.256", "a", ""):
             self.assertFalse(values.is_ip(bad), bad)
-        self.assertFalse(values.is_mask("255.0.255.0") or values.is_mask("0.0.0.0") or values.is_cidr("10.0.0.0") or values.is_cidr("10.0.0.0/33"))
+        self.assertFalse(
+            values.is_mask("255.0.255.0")
+            or values.is_mask("0.0.0.0")
+            or values.is_cidr("10.0.0.0")
+            or values.is_cidr("10.0.0.0/33")
+        )
 
     def test_a_port_is_not_the_end_of_an_ipv6_address(self) -> None:
         self.assertEqual(values.split_port("fd00::1"), ("fd00::1", None))
@@ -63,19 +72,40 @@ class Values(unittest.TestCase):
 
 class Kinds(unittest.TestCase):
     def test_stored_forms(self) -> None:
-        stored = {"SSH": ("Sì", "on"), "TRANSPORT": ("nonsense", "auto"), "USB_MODE": ("Elenco", "list"), "DISPLAY_SCALE": ("125 %", "125"),
-                  "CAMERA_MAX": ("1080p60", "1080p"), "SHUTDOWN_SECS": ("007", "7"), "CONNECTIONS": (" pc1 ,pc2;pc3 ", "pc1 pc2 pc3"),
-                  "WAKE_MAC": ("AA-BB-CC-DD-EE-FF", "aa:bb:cc:dd:ee:ff"), "POWER_ON_DAYS": ("5,3 1", "135"), "HOSTNAME": ("", "thin-1"),
-                  "UPDATE_TO": ("Ultima", "latest"), "DISPLAY_RESOLUTION": ("1920 * 1080", "1920x1080"), "SETUP": ("gruppo", "workgroup")}
+        stored = {
+            "SSH": ("Sì", "on"),
+            "TRANSPORT": ("nonsense", "auto"),
+            "USB_MODE": ("Elenco", "list"),
+            "DISPLAY_SCALE": ("125 %", "125"),
+            "CAMERA_MAX": ("1080p60", "1080p"),
+            "SHUTDOWN_SECS": ("007", "7"),
+            "CONNECTIONS": (" pc1 ,pc2;pc3 ", "pc1 pc2 pc3"),
+            "WAKE_MAC": ("AA-BB-CC-DD-EE-FF", "aa:bb:cc:dd:ee:ff"),
+            "POWER_ON_DAYS": ("5,3 1", "135"),
+            "HOSTNAME": ("", "thin-1"),
+            "UPDATE_TO": ("Ultima", "latest"),
+            "DISPLAY_RESOLUTION": ("1920 * 1080", "1920x1080"),
+            "SETUP": ("gruppo", "workgroup"),
+        }
         c = check({k: given for k, (given, _) in stored.items()})
         self.assertEqual(c.errors, [])
         self.assertEqual({k: c.values[k] for k in stored}, {k: want for k, (_, want) in stored.items()})
 
     def test_refused(self) -> None:
-        for key, value, text in (("SHUTDOWN_SECS", "3601", "BAD_SHUTDOWN"), ("SHUTDOWN_SECS", "-1", "BAD_SHUTDOWN"), ("TITLE", "a<b", "BAD_TITLE"),
-                                 ("TITLE", "x" * 201, "BAD_TITLE"), ("HOSTNAME", "12", "BAD_HOSTNAME"), ("POWER_ON_DAYS", "-n", "BAD_DAYS"),
-                                 ("UPDATE_HOURS", "5-5", "BAD_UPDATE_HOURS"), ("ANON_STATS", "maybe", "BAD_ANON_STATS"), ("BG_TOP", "", "BAD_COLOR"),
-                                 ("WIFI_SSID", "é" * 17, "BAD_SSID"), ("TIMEZONE", "../etc/passwd", "BAD_TZ"), ("BROKER", "a_b", "BAD_BROKER")):
+        for key, value, text in (
+            ("SHUTDOWN_SECS", "3601", "BAD_SHUTDOWN"),
+            ("SHUTDOWN_SECS", "-1", "BAD_SHUTDOWN"),
+            ("TITLE", "a<b", "BAD_TITLE"),
+            ("TITLE", "x" * 201, "BAD_TITLE"),
+            ("HOSTNAME", "12", "BAD_HOSTNAME"),
+            ("POWER_ON_DAYS", "-n", "BAD_DAYS"),
+            ("UPDATE_HOURS", "5-5", "BAD_UPDATE_HOURS"),
+            ("ANON_STATS", "maybe", "BAD_ANON_STATS"),
+            ("BG_TOP", "", "BAD_COLOR"),
+            ("WIFI_SSID", "é" * 17, "BAD_SSID"),
+            ("TIMEZONE", "../etc/passwd", "BAD_TZ"),
+            ("BROKER", "a_b", "BAD_BROKER"),
+        ):
             self.assertIn(text, said(check({key: value})), (key, value))
 
     def test_a_language_without_a_file_is_english_and_said(self) -> None:
@@ -84,7 +114,13 @@ class Kinds(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
-    STATIC = {"NETMODE": "static", "IPADDR": "192.0.2.10", "NETMASK": "255.255.255.0", "GATEWAY": "192.0.2.1", "DNS1": "192.0.2.53"}
+    STATIC = {
+        "NETMODE": "static",
+        "IPADDR": "192.0.2.10",
+        "NETMASK": "255.255.255.0",
+        "GATEWAY": "192.0.2.1",
+        "DNS1": "192.0.2.53",
+    }
 
     def test_static_address(self) -> None:
         self.assertEqual(said(check(self.STATIC)), [])
@@ -111,14 +147,19 @@ class Rules(unittest.TestCase):
     def test_the_saved_folder_password_stays_with_its_server(self) -> None:
         saved = {"MGMT_SHARE": r"\\srv\a", "MGMT_USER": "u"}
         self.assertEqual(said(check({"MGMT_SHARE": "//SRV/b"}, saved, from_kiosk=True, folder_password="p")), [])
-        self.assertEqual(said(check({"MGMT_SHARE": "//evil/a"}, saved, from_kiosk=True, folder_password="p")), ["BAD_MGMT_SHARE_NOPASSWORD"])
+        self.assertEqual(
+            said(check({"MGMT_SHARE": "//evil/a"}, saved, from_kiosk=True, folder_password="p")),
+            ["BAD_MGMT_SHARE_NOPASSWORD"],
+        )
 
     def test_a_workgroup_has_a_computer_not_a_broker(self) -> None:
         self.assertEqual(said(check({"SETUP": "workgroup", "BROKER": "a_b"})), ["BAD_PC"])
 
 
 class Mending(unittest.TestCase):
-    def mend(self, folder: set[str] | None, given: dict[str, str], saved: dict[str, str]) -> tuple[list[str], list[str]]:
+    def mend(
+        self, folder: set[str] | None, given: dict[str, str], saved: dict[str, str]
+    ) -> tuple[list[str], list[str]]:
         with mock.patch.object(central, "keys", return_value=folder):
             c = check(given, saved, lenient=True)
             return said(c), c.outdated
@@ -139,21 +180,36 @@ class Mending(unittest.TestCase):
 
 class Kiosk(unittest.TestCase):
     def test_the_first_start_asks_no_pin_later_everything_does(self) -> None:
-        with mock.patch.object(pin, "check", return_value=pin.WRONG), mock.patch.object(central, "managed", return_value=False):
+        with (
+            mock.patch.object(pin, "check", return_value=pin.WRONG),
+            mock.patch.object(central, "managed", return_value=False),
+        ):
             self.assertFalse(kiosk.pin_given({"LANGUAGE": "it", "KEYBOARD": "it"}, layers()))
-            for given, saved in (({"LANGUAGE": "it", "TITLE": "a"}, {}), ({"LANGUAGE": "it"}, {"BROKER": "pc1"}), ({}, {})):
+            for given, saved in (
+                ({"LANGUAGE": "it", "TITLE": "a"}, {}),
+                ({"LANGUAGE": "it"}, {"BROKER": "pc1"}),
+                ({}, {}),
+            ):
                 with self.assertRaises(kiosk.Refused):
                     kiosk.pin_given(given, layers(saved))
 
     def pending(self, given: dict[str, str], *, with_pin: bool) -> list[str]:
-        with mock.patch.object(central, "keys", return_value={"TITLE", "WIFI_PSK"}), mock.patch.object(kiosk.events, "event"):
+        with (
+            mock.patch.object(central, "keys", return_value={"TITLE", "WIFI_PSK"}),
+            mock.patch.object(kiosk.events, "event"),
+        ):
             c = check(given)
             with mock.patch.object(pin, "saved", return_value="hash"):
                 return kiosk.pending(c, with_pin=with_pin)
 
     def test_with_a_folder(self) -> None:
         self.assertEqual(self.pending({"TITLE": "a", "SHUTDOWN_SECS": "5"}, with_pin=True), ["TITLE"])
-        for given, with_pin in (({"TITLE": "a"}, False), ({"SSH": "on"}, True), ({"WIFI_PSK": "password1"}, True), ({"HOSTNAME": "b"}, True)):
+        for given, with_pin in (
+            ({"TITLE": "a"}, False),
+            ({"SSH": "on"}, True),
+            ({"WIFI_PSK": "password1"}, True),
+            ({"HOSTNAME": "b"}, True),
+        ):
             with self.assertRaises(kiosk.Refused, msg=str(given)):
                 self.pending(given, with_pin=with_pin)
 
@@ -162,10 +218,19 @@ class Texts(unittest.TestCase):
     def test_a_value_is_never_a_format(self) -> None:
         t = texts.Texts("en")
         t.texts = {"A": "one %s two %s.", "B": "none"}
-        self.assertEqual([t.say("A", "%s", "x"), t.say("A", "x"), t.say("B", "x"), t.say("B")], ["one %s two x.", "one x two %s.", "none", "none"])
+        self.assertEqual(
+            [t.say("A", "%s", "x"), t.say("A", "x"), t.say("B", "x"), t.say("B")],
+            ["one %s two x.", "one x two %s.", "none", "none"],
+        )
 
     def test_a_translation_keeps_the_shape_of_english(self) -> None:
-        for text, good in (("a %s <b>x</b>", True), ("a", False), ("%s %b", False), ("%s 50%%", True), ("%s <img>", False)):
+        for text, good in (
+            ("a %s <b>x</b>", True),
+            ("a", False),
+            ("%s %b", False),
+            ("%s 50%%", True),
+            ("%s <img>", False),
+        ):
             self.assertEqual(texts.fits(text, "in %s"), good, text)
 
 
@@ -174,7 +239,11 @@ class FolderFiles(unittest.TestCase):
         self.assertEqual(folder.parse("\ufeffTITLE = a\r\n# x\n  TITLE=b c \r\nSSH=\n"), {"TITLE": "b c", "SSH": ""})
 
     def test_what_is_of_one_device_comes_only_from_its_file(self) -> None:
-        copies = {"common": "WAKE_MAC=aa:bb:cc:dd:ee:ff\nTITLE=site", "group": "HOSTNAME=x\nTITLE=group\nOTHER=1", "host": "HOSTNAME=pc1"}
+        copies = {
+            "common": "WAKE_MAC=aa:bb:cc:dd:ee:ff\nTITLE=site",
+            "group": "HOSTNAME=x\nTITLE=group\nOTHER=1",
+            "host": "HOSTNAME=pc1",
+        }
         with mock.patch.object(folder.files, "read", side_effect=lambda f: copies.get(f.stem.removeprefix("central-"))):
             taken = folder.Folder({"WAKE_MAC", "TITLE", "HOSTNAME"}, set(SCHEMA.lists["hostonly"]))
         self.assertEqual(taken.given, {"TITLE": "group", "HOSTNAME": "pc1"})

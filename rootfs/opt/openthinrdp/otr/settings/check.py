@@ -1,4 +1,5 @@
 """New settings, checked against what the device has: nothing on the disk changes here."""
+
 from dataclasses import dataclass
 
 from .. import conf, texts
@@ -10,15 +11,17 @@ from .schema import Schema
 
 @dataclass(frozen=True)
 class Wrong:
-    keys: tuple[str, ...]          # the settings it is about; none = no default can mend it
+    keys: tuple[str, ...]  # the settings it is about; none = no default can mend it
     problem: Problem
 
 
 class Check:
-    """The settings as they would be with GIVEN. LENIENT: what was saved earlier, is not valid any more and is not changed
-    now does not refuse the rest (the settings page of the kiosk, where the person has no other way out)."""
+    """The settings as they would be with GIVEN. LENIENT: what was saved earlier, is not valid any more and is not
+    changed now does not refuse the rest (the settings page of the kiosk, where the person has no other way out)."""
 
-    def __init__(self, given: dict[str, str], settings: conf.Layers, schema: Schema, device: Device, *, lenient: bool) -> None:
+    def __init__(
+        self, given: dict[str, str], settings: conf.Layers, schema: Schema, device: Device, *, lenient: bool
+    ) -> None:
         self.given, self.settings, self.schema, self.device, self.lenient = given, settings, schema, device, lenient
         self.values: dict[str, str] = {}
         self.wifi_keys: dict[str, str] = {}
@@ -69,8 +72,8 @@ class Check:
 
     @property
     def outdated(self) -> list[str]:
-        """The settings to put back to their default. Never one the management folder sets: it is the folder's to mend, stays as
-        it is, and central-apply.sh tells the manager."""
+        """The settings to put back to their default. Never one the management folder sets: it is the folder's to mend,
+        stays as it is, and central-apply.sh tells the manager."""
         folder = central.keys() or set()
         return sorted({k for w in self._wrong if self._mendable(w) and not set(w.keys) <= folder for k in w.keys})
 

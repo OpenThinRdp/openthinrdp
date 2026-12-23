@@ -1,4 +1,5 @@
 """The server of otrd: who asks, what, and the answer."""
+
 import contextlib
 import os
 import pwd
@@ -14,10 +15,10 @@ from . import fields, wire
 from .operations import OPERATIONS, Function
 from .script import Script
 
-ASK = 5                 # seconds to send the request
-TAKE = 10               # seconds to take a line of the answer
-AT_ONCE = 16            # operations at the same time
-FIRST = 3               # the descriptor systemd gives
+ASK = 5  # seconds to send the request
+TAKE = 10  # seconds to take a line of the answer
+AT_ONCE = 16  # operations at the same time
+FIRST = 3  # the descriptor systemd gives
 
 Operations = Mapping[str, Script | Function]
 
@@ -50,12 +51,12 @@ class Server:
     def forever(self) -> None:
         while True:
             connection, _ = self.listener.accept()
-            self.free.acquire()                     # the next one waits in the queue of the socket
+            self.free.acquire()  # the next one waits in the queue of the socket
             threading.Thread(target=self._thread, args=(connection,), daemon=True).start()
 
     def _thread(self, connection: socket.socket) -> None:
         try:
-            with contextlib.suppress(BrokenPipeError):      # who asked is gone: the work was done all the same
+            with contextlib.suppress(BrokenPipeError):  # who asked is gone: the work was done all the same
                 self.serve(connection)
         finally:
             self.free.release()
@@ -75,7 +76,8 @@ class Server:
                 self.do(request, uid, answer)
 
     def _caller(self, uid: int) -> dict[str, str] | None:
-        """What the programs find in their environment: for the kiosk as sudo says it (otr_from_kiosk), nothing for root."""
+        """What the programs find in their environment: for the kiosk as sudo says it (otr_from_kiosk), nothing for
+        root."""
         if uid == self.kiosk.pw_uid:
             return {"SUDO_UID": str(uid), "SUDO_GID": str(self.kiosk.pw_gid)}
         return {} if uid == 0 else None
@@ -95,7 +97,7 @@ class Server:
                 answer.say(line=next(work))
         except StopIteration as end:
             answer.say(done=end.value)
-        except Exception as e:                      # one request never ends the service; the values stay out of the events
+        except Exception as e:  # one request never ends the service; the values stay out of the events
             traceback.print_tb(e.__traceback__)
             events.event(f"otrd: {name} failed ({type(e).__name__})")
             answer.say(refused="error")

@@ -1,4 +1,6 @@
-"""What a sign-in waits for, on a screen with a button that ends it: the network, a PC woken up, a machine that restarts."""
+"""What a sign-in waits for, on a screen with a button that ends it: the network, a PC woken up, a machine that
+restarts."""
+
 import asyncio
 
 from .. import conf, connect
@@ -7,9 +9,9 @@ from ..freerdp import Desk, Who
 from ..settings import central
 from .person import Busy, Person
 
-NETWORK = 120               # seconds for an address, with the cable in or the Wi-Fi on
-MACHINE = 1200              # seconds for a machine that restarts or installs updates
-WAKE = 120                  # seconds for a PC switched on, unless WAKE_WAIT says otherwise
+NETWORK = 120  # seconds for an address, with the cable in or the Wi-Fi on
+MACHINE = 1200  # seconds for a machine that restarts or installs updates
+WAKE = 120  # seconds for a PC switched on, unless WAKE_WAIT says otherwise
 
 
 class Cancelled(Exception):
@@ -39,8 +41,9 @@ class Waits:
         return asyncio.get_running_loop().time()
 
     async def network(self, settings: conf.Layers) -> str:
-        """What is missing below the address (connect.network), "" = there is a network. With the cable in or the Wi-Fi on the address is
-        on its way (DHCP, a switch port that passes traffic 30 s after the link): waited for, up to 2 minutes in all."""
+        """What is missing below the address (connect.network), "" = there is a network. With the cable in or the Wi-Fi
+        on the address is on its way (DHCP, a switch port that passes traffic 30 s after the link): waited for, up to 2
+        minutes in all."""
         below = await connect.network(settings)
         if below in ("", "none"):
             return below
@@ -83,11 +86,15 @@ class Waits:
         event(f"{host} still not answering after {most} s: connecting anyway")
 
     async def machine(self) -> bool:
-        """The broker answers and the machine refuses the desktop: it restarts or installs updates. One wait of 20 s; False = give up."""
+        """The broker answers and the machine refuses the desktop: it restarts or installs updates. One wait of 20 s;
+        False = give up."""
         now, user = self._now(), self.who.user
         if self.machine_since is None:
             self.machine_since = self.machine_said = now
-            event(f"desktop of {user} not ready: the broker answers, the virtual machine does not (restarting or updating): waiting up to 20 min")
+            event(
+                f"desktop of {user} not ready: the broker answers, the virtual machine does not "
+                "(restarting or updating): waiting up to 20 min"
+            )
         minutes = int(now - self.machine_since) // 60
         if now - self.machine_since >= MACHINE:
             event(f"desktop of {user} still not ready after {minutes} min: giving up")

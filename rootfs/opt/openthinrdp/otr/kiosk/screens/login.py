@@ -1,4 +1,5 @@
 """The sign-in screen: the card with user and password, PIN or badge; around it the corners (corners.py)."""
+
 import asyncio
 import enum
 from collections.abc import Sequence
@@ -13,11 +14,12 @@ from .icons import secret
 from .style import dp, pixels
 from .widgets import button, label, styled
 
-BADGE_WAITS = 30                    # seconds: a badge without its PIN is forgotten
+BADGE_WAITS = 30  # seconds: a badge without its PIN is forgotten
 
 
 class Way(enum.Enum):
     """How the person says who they are."""
+
     PASSWORD = "password"
     PIN = "pin"
     BADGE = "badge"
@@ -31,34 +33,39 @@ class Way(enum.Enum):
 @dataclass(frozen=True)
 class SignIn:
     user: str
-    secret: str                     # for a badge with a PIN, both with a + between
+    secret: str  # for a badge with a PIN, both with a + between
     server: str
 
 
 @dataclass(frozen=True)
 class Offer:
     """What the sign-in screen asks and shows."""
+
     around: Around
     way: Way = Way.PASSWORD
     user: str = ""
-    user_fixed: bool = False        # the desktop belongs to the place, not to who signs in
-    servers: Sequence[str] = ()     # more than one: the person chooses
-    server: str = ""                # the one chosen last
-    other_way: str = ""             # the text of the button for the other way of signing in
+    user_fixed: bool = False  # the desktop belongs to the place, not to who signs in
+    servers: Sequence[str] = ()  # more than one: the person chooses
+    server: str = ""  # the one chosen last
+    other_way: str = ""  # the text of the button for the other way of signing in
     note: str = ""
 
 
 class Card:
     def __init__(self, page: Page, offer: Offer, say: Texts) -> None:
         self.page, self.offer, self.say = page, offer, say
-        self.badge = ""             # shown, and waiting for its PIN
+        self.badge = ""  # shown, and waiting for its PIN
         self.user = Gtk.Entry(placeholder_text=say.show("USER"), text=offer.user)
         if offer.user_fixed:
             self.user.set_editable(False)
             styled(self.user, "readonly").set_can_focus(False)
         pin = offer.way in (Way.PIN, Way.BADGE_PIN)
-        self.secret = secret(Gtk.Entry(placeholder_text=say.show("SPIN" if pin else "PASSWORD"),
-                                       input_purpose=Gtk.InputPurpose.PIN if pin else Gtk.InputPurpose.PASSWORD))
+        self.secret = secret(
+            Gtk.Entry(
+                placeholder_text=say.show("SPIN" if pin else "PASSWORD"),
+                input_purpose=Gtk.InputPurpose.PIN if pin else Gtk.InputPurpose.PASSWORD,
+            )
+        )
         self.server = Gtk.ComboBoxText()
         for server in offer.servers:
             self.server.append(server, server)
@@ -71,7 +78,9 @@ class Card:
 
     def _fill(self) -> None:
         offer, card = self.offer, self.page.card
-        if not self.page.has_picture and (logo := pixels(self.page.display.look.logo, 240, 90)):       # never the same mark twice
+        if not self.page.has_picture and (
+            logo := pixels(self.page.display.look.logo, 240, 90)
+        ):  # never the same mark twice
             card.add(Gtk.Image.new_from_pixbuf(logo))
         card.add(label(self.say.show("LOGIN_HEADING"), "heading"))
         if len(offer.servers) > 1:
@@ -83,7 +92,7 @@ class Card:
         self.button.set_margin_top(dp(6))
         for widget in (self.secret, self.button):
             card.add(widget)
-            widget.set_no_show_all(offer.way.badge)             # they come with the badge
+            widget.set_no_show_all(offer.way.badge)  # they come with the badge
         if offer.other_way:
             card.add(button(offer.other_way, "other", lambda: self.page.answer(Choice.OTHER_WAY), focus=False))
         if offer.note:

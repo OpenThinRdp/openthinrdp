@@ -1,4 +1,6 @@
-"""What the device takes from config\\ of the management folder: settings and jobs, languages, certificates, SSH keys."""
+"""What the device takes from config\\ of the management folder: settings and jobs, languages, certificates, SSH
+keys."""
+
 import fnmatch
 import hashlib
 import os
@@ -10,7 +12,9 @@ from .. import conf, events, files, paths, shell, texts
 from ..settings import central, folder
 from .trust import Mode, Trust, once, says
 
-SSH_KEY = re.compile(r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com) [A-Za-z0-9+/=]+( .*)?")
+SSH_KEY = re.compile(
+    r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com) [A-Za-z0-9+/=]+( .*)?"
+)
 GROUP_FILE = re.compile(r"config/groups/[^/]+/[^/]+")
 
 
@@ -20,21 +24,27 @@ def copy_private(source: Path, target: Path, mode: int = 0o600) -> None:
 
 
 def host_file(trust: Trust, name: str) -> str:
-    """The file of this device in a group folder; with a manifest in force only one it lists (a copy put in the folder of another
-    group does not move the device there). "" when it has none."""
+    """The file of this device in a group folder; with a manifest in force only one it lists (a copy put in the folder
+    of another group does not move the device there). "" when it has none."""
     if trust.mode is Mode.MANIFEST and trust.manifest:
-        listed = (n for n in trust.manifest.files if GROUP_FILE.fullmatch(n) and n.endswith(f"/{name}.conf") and trust.share.has(n))
+        listed = (
+            n
+            for n in trust.manifest.files
+            if GROUP_FILE.fullmatch(n) and n.endswith(f"/{name}.conf") and trust.share.has(n)
+        )
         return next(listed, "")
     found = sorted((trust.share.root / "config/groups").glob(f"*/{name}.conf"))
     return str(found[0].relative_to(trust.share.root)) if found else ""
 
 
 def settings(trust: Trust, name: str, login: str, layers: conf.Layers) -> None:
-    """The central settings as the last good copies, and the group of the device: config\\groups\\<group>\\ holds _group.conf and
-    the files of its devices. A device with no file in a group folder: its DEVICE_GROUP, else the group named as the account of
-    the folder; its own file then in config\\<hostname>.conf."""
+    """The central settings as the last good copies, and the group of the device: config\\groups\\<group>\\ holds
+    _group.conf and the files of its devices. A device with no file in a group folder: its DEVICE_GROUP, else the group
+    named as the account of the folder; its own file then in config\\<hostname>.conf."""
     host = host_file(trust, name)
-    group = Path(host).parent.name if host else layers.get("DEVICE_GROUP") or conf.parse(login).get("username", "").lower()
+    group = (
+        Path(host).parent.name if host else layers.get("DEVICE_GROUP") or conf.parse(login).get("username", "").lower()
+    )
     host = host or f"config/{name}.conf"
     shared = f"config/groups/{group}/_group.conf"
     named = re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}", group) and trust.share.has(shared)
@@ -66,23 +76,30 @@ def setting_file(trust: Trust, scope: str, name: str) -> None:
     elif trust.gone_keep(name) and target.is_file():
         return
     elif scope == "host" and target.is_file():
-        # moved by hand, a folder copied in part, a group this version does not know: its last settings stay (no exceptions
-        # is an EMPTY file, which the manager writes, never a missing one)
+        # moved by hand, a folder copied in part, a group this version does not know: its last settings stay (no
+        # exceptions is an EMPTY file, which the manager writes, never a missing one)
         if not lost.exists():
-            events.event(f"central configuration: no file of this device in the folder ({Path(name).name}), its last settings "
-                         "kept")
+            events.event(
+                f"central configuration: no file of this device in the folder ({Path(name).name}), its last settings "
+                "kept"
+            )
             lost.touch()
     else:
         target.unlink(missing_ok=True)
 
 
 def signing(trust: Trust, common: Path) -> None:
-    """Before any manifest: signing goes off only with a common.conf signed with the key of the site that says so (a signed file
-    of a device put in the place of common.conf, with no CONFIG_SIGNED line, leaves it on)."""
+    """Before any manifest: signing goes off only with a common.conf signed with the key of the site that says so (a
+    signed file of a device put in the place of common.conf, with no CONFIG_SIGNED line, leaves it on)."""
     required = paths.STATE / "signed.required"
     if not (trust.manifest and trust.manifest.signed == "off") and says(common, "required"):
         required.touch()
-    if required.exists() and not (paths.STATE / "manifest.seen").exists() and trust.signed_by_site(common) and says(common, "off"):
+    if (
+        required.exists()
+        and not (paths.STATE / "manifest.seen").exists()
+        and trust.signed_by_site(common)
+        and says(common, "off")
+    ):
         required.unlink()
         events.event("central configuration: signing turned off by the signed common.conf")
 
@@ -94,8 +111,13 @@ def missing_language() -> None:
         given |= folder.parse(files.read(paths.STATE / f"central-{scope}.conf") or "")
     language = given.get("LANGUAGE", "").lower()
     missing = re.fullmatch(r"[a-z]{2}", language) and not texts.file_of(language)
-    once("lang-missing", f"language {language} of the central settings: no file on this device (not in the image, not in "
-                         "config\\lang of the management folder), English used" if missing else "")
+    once(
+        "lang-missing",
+        f"language {language} of the central settings: no file on this device (not in the image, not in "
+        "config\\lang of the management folder), English used"
+        if missing
+        else "",
+    )
 
 
 def jobs(trust: Trust) -> None:
@@ -108,12 +130,12 @@ def jobs(trust: Trust) -> None:
 
 
 def languages(trust: Trust) -> None:
-    """The languages of config\\lang\\ (read as text, never run), taken only when texts.check finds nothing but texts. A language
-    of the image is replaced only by a file signed with the key of the site (or the same text): who can write in the folder must
-    not change the words of the device's own languages."""
+    """The languages of config\\lang\\ (read as text, never run), taken only when texts.check finds nothing but texts. A
+    language of the image is replaced only by a file signed with the key of the site (or the same text): who can write
+    in the folder must not change the words of the device's own languages."""
     own = paths.STATE / "lang"
     own.mkdir(parents=True, exist_ok=True)
-    for old in own.glob("*.sh"):            # the old form is not read
+    for old in own.glob("*.sh"):  # the old form is not read
         old.unlink()
     for found in sorted((trust.share.root / "config/lang").glob("*.txt")):
         code = found.stem
@@ -151,9 +173,9 @@ def language(trust: Trust, code: str, copy: Path, target: Path) -> None:
 
 
 def certificates(trust: Trust) -> None:
-    """The certificates of the CAs of the manager (config\\ca\\*.crt, signed as the settings) into the trust store; gone from the
-    folder = gone from the device. One that cannot be taken keeps the whole set as it is: never fewer authorities because of a
-    file that did not arrive."""
+    """The certificates of the CAs of the manager (config\\ca\\*.crt, signed as the settings) into the trust store; gone
+    from the folder = gone from the device. One that cannot be taken keeps the whole set as it is: never fewer
+    authorities because of a file that did not arrive."""
     taken, keep = [], trust.mode is Mode.HOLD
     for found in sorted((trust.share.root / "config/ca").glob("*.crt")):
         if not (copy := trust.fetch(f"config/ca/{found.name}")):
@@ -161,9 +183,13 @@ def certificates(trust: Trust) -> None:
         elif shell.succeeds("openssl", "x509", "-in", copy, "-noout"):
             taken.append((found.name, copy))
     listed = trust.manifest.files if trust.manifest else {}
-    keep = keep or (trust.signed and any(fnmatch.fnmatchcase(n, "config/ca/*.crt") and not trust.share.has(n) for n in listed))
+    keep = keep or (
+        trust.signed and any(fnmatch.fnmatchcase(n, "config/ca/*.crt") and not trust.share.has(n) for n in listed)
+    )
     # the form of the hash is that of the devices already installed
-    digest = hashlib.sha256("".join(f"{hashlib.sha256(c.read_bytes()).hexdigest()}  -\n" for _, c in taken).encode()).hexdigest()
+    digest = hashlib.sha256(
+        "".join(f"{hashlib.sha256(c.read_bytes()).hexdigest()}  -\n" for _, c in taken).encode()
+    ).hexdigest()
     seen = paths.STATE / "central-ca.hash"
     if keep or (files.read(seen) or "").strip() == digest:
         return
@@ -193,8 +219,8 @@ def apply_keys(keys: Path, text: str) -> None:
 
 
 def ssh_keys(trust: Trust) -> None:
-    """The SSH keys of the administrators: config\\authorized_keys, only well-formed public key lines. Removed from the folder
-    after being used = keys revoked: back to the keys of the image."""
+    """The SSH keys of the administrators: config\\authorized_keys, only well-formed public key lines. Removed from the
+    folder after being used = keys revoked: back to the keys of the image."""
     name, keys = "config/authorized_keys", paths.ETC / "authorized_keys"
     image, used, gone = (paths.STATE / f"authorized_keys.{what}" for what in ("image", "central", "gone"))
     if not image.exists():
@@ -205,13 +231,17 @@ def ssh_keys(trust: Trust) -> None:
         # with signing off, a missing file may be a partial copy or a mount glitch: revoked when missing at two reports
         if not trust.signed and not gone.exists():
             gone.touch()
-            events.event("SSH keys of the management folder: config\\authorized_keys is missing, the keys in use are kept until "
-                         "the next report")
+            events.event(
+                "SSH keys of the management folder: config\\authorized_keys is missing, the keys in use are kept until "
+                "the next report"
+            )
         else:
             gone.unlink(missing_ok=True)
             os.replace(used, f"{used}.old")
-            events.event("SSH keys of the management folder removed (config\\authorized_keys is gone, as signed or at two "
-                         "reports in a row): back to the keys of the image")
+            events.event(
+                "SSH keys of the management folder removed (config\\authorized_keys is gone, as signed or at two "
+                "reports in a row): back to the keys of the image"
+            )
             apply_keys(keys, files.read(image) or "")
     if not (copy := trust.fetch(name)):
         return
@@ -220,7 +250,9 @@ def ssh_keys(trust: Trust) -> None:
     text = "".join(f"{line}\n" for line in lines)
     # no valid key line: the file in use stays (an empty authorized_keys locks the administrators out)
     if not lines:
-        events.event("SSH keys of the management folder: no valid key line in config\\authorized_keys, the keys in use are kept")
+        events.event(
+            "SSH keys of the management folder: no valid key line in config\\authorized_keys, the keys in use are kept"
+        )
     elif text != files.read(keys):
         events.event(f"SSH keys updated from the management folder ({len(lines)})")
         apply_keys(keys, text)

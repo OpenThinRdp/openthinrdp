@@ -1,12 +1,13 @@
 """Why a computer cannot be reached, and which computers with Remote Desktop are here (lib/netif.sh):
-    why diag HOST PORT    one word, in a few seconds, from what this device sees itself:
-        name         its name is not found
-        off          nothing answers at that address on this network: switched off, asleep, or a wrong address
-        rdp-off      something answers there, not on that port: Remote Desktop off, Windows Home, a firewall
-        far          on another network (through a router) and its port does not answer
-        rdp-answers  its port answers: the cause is further on (security, the account, the VM)
-    why scan ADDRESS      the computers with port 3389 open in the /24 of ADDRESS, names when the DNS leads back to them
+why diag HOST PORT    one word, in a few seconds, from what this device sees itself:
+    name         its name is not found
+    off          nothing answers at that address on this network: switched off, asleep, or a wrong address
+    rdp-off      something answers there, not on that port: Remote Desktop off, Windows Home, a firewall
+    far          on another network (through a router) and its port does not answer
+    rdp-answers  its port answers: the cause is further on (security, the account, the VM)
+why scan ADDRESS      the computers with port 3389 open in the /24 of ADDRESS, names when the DNS leads back to them
 """
+
 import shutil
 import socket
 import sys
@@ -23,7 +24,7 @@ def knock(address: str, port: int, seconds: float) -> str:
         socket.create_connection((address, port), seconds).close()
     except ConnectionRefusedError:
         return "refused"
-    except (OSError, UnicodeError):         # a name no DNS takes
+    except (OSError, UnicodeError):  # a name no DNS takes
         return "silent"
     return "open"
 
@@ -40,13 +41,13 @@ def diag(host: str, port: int) -> str:
     match knock(address, port, 3):
         case "open":
             return "rdp-answers"
-        case "refused":                  # at once, by a device that is there
+        case "refused":  # at once, by a device that is there
             return "rdp-off"
     if " via " in run("ip", "route", "get", address).stdout:
         pings = shutil.which("ping") and run("ping", "-c1", "-W2", address).returncode == 0
         return "rdp-off" if pings else "far"
-    # On this network the answer to ARP tells whether a device is there, whatever its firewall does. The knock above asked
-    # for it: the answer within 8 s (an entry left from earlier is probed again first)
+    # On this network the answer to ARP tells whether a device is there, whatever its firewall does. The knock above
+    # asked for it: the answer within 8 s (an entry left from earlier is probed again first)
     end = time.monotonic() + 8
     for attempt in range(1, 17):
         state = _neighbour(address)

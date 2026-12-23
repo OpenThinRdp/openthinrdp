@@ -1,4 +1,6 @@
-"""FreeRDP for one connection: its arguments, its process, what it says. Ours, 3.34 with the events: nothing is asked of it first."""
+"""FreeRDP for one connection: its arguments, its process, what it says. Ours, 3.34 with the events: nothing is asked of
+it first."""
+
 import asyncio
 import os
 import signal
@@ -14,37 +16,42 @@ from .session.progress import End, Progress
 
 # NTLM or Kerberos alone: from FreeRDP 3.17 on "ntlm,!kerberos" does not leave Kerberos out, "none,ntlm" does
 ONLY = {"ntlm": "none,ntlm", "kerberos": "none,kerberos"}
-GONE = 60                       # seconds for a FreeRDP that has finished its session to leave: a deadlock on the way out
-NOT_GIVEN = 134                 # a value FreeRDP cannot be given ends as a password refused: only a password could have one
+GONE = 60  # seconds for a FreeRDP that has finished its session to leave: a deadlock on the way out
+NOT_GIVEN = 134  # a value FreeRDP cannot be given ends as a password refused: only a password could have one
 
 
 @dataclass(frozen=True)
 class Who:
     """The person signing in."""
+
     user: str
-    secret: str                 # the password, or the PIN of the key
-    host: str = ""              # the computer chosen on the sign-in screen, when there are several
-    kind: str = ""              # signed in with a PIN or a badge: "cert" (the key in the TPM) or "password" (kept here)
-    person: str = ""            # their id in the manager
+    secret: str  # the password, or the PIN of the key
+    host: str = ""  # the computer chosen on the sign-in screen, when there are several
+    kind: str = ""  # signed in with a PIN or a badge: "cert" (the key in the TPM) or "password" (kept here)
+    person: str = ""  # their id in the manager
 
 
 @dataclass(frozen=True)
 class Desk:
     """The device around the session, as the kiosk set it up."""
+
     texts: texts.Texts
-    run: Path                                   # the kiosk's own folder
-    scale: int = 100                            # of the screens, percent
+    run: Path  # the kiosk's own folder
+    scale: int = 100  # of the screens, percent
     monitors: int = 1
-    apart: bool = True                          # each monitor shows its own picture (else X started them as a clone)
-    h264: bool = False                          # the video engine of the processor encodes H.264 (video_engine)
-    tcp_only: bool = False                      # UDP broke down since the device started
-    badges: asyncio.Queue[str] = field(default_factory=asyncio.Queue)          # badges read while it runs
-    window: Callable[[], AbstractContextManager[None]] = nullcontext      # what the kiosk does beside the open session
+    apart: bool = True  # each monitor shows its own picture (else X started them as a clone)
+    h264: bool = False  # the video engine of the processor encodes H.264 (video_engine)
+    tcp_only: bool = False  # UDP broke down since the device started
+    badges: asyncio.Queue[str] = field(default_factory=asyncio.Queue)  # badges read while it runs
+    window: Callable[[], AbstractContextManager[None]] = nullcontext  # what the kiosk does beside the open session
 
 
 async def video_engine() -> bool:
     """For Desk.h264: asked once, it takes a fraction of a second."""
-    return any("H264" in line and "EncSlice" in line for line in (await shell.answer("vainfo", "--display", "drm")).splitlines())
+    return any(
+        "H264" in line and "EncSlice" in line
+        for line in (await shell.answer("vainfo", "--display", "drm")).splitlines()
+    )
 
 
 def _sign_in(settings: conf.Layers, who: Who, run: Path) -> list[str]:
@@ -52,16 +59,25 @@ def _sign_in(settings: conf.Layers, who: Who, run: Path) -> list[str]:
     only = [f"/auth-pkg-list:{ONLY[auth]}"] if auth in ONLY else []
     if who.kind != "cert":
         return only
-    # the certificate and the key in the TPM as an emulated smart card, its PIN checked by the TPM at every use; Kerberos only
+    # the certificate and the key in the TPM as an emulated smart card, its PIN checked by the TPM at every use;
+    # Kerberos only
     card = paths.ETC / "signin/p" / who.person
-    return [f"/smartcard-logon:cert:{card}/cert.pem,key:{card}/key.tss", "/sec:nla", f"/kerberos:pkinit-anchors:FILE:{run}/signin-ca.pem", *only]
+    return [
+        f"/smartcard-logon:cert:{card}/cert.pem,key:{card}/key.tss",
+        "/sec:nla",
+        f"/kerberos:pkinit-anchors:FILE:{run}/signin-ca.pem",
+        *only,
+    ]
 
 
 def card_environment(run: Path) -> dict[str, str]:
-    """For a sign-in with a certificate, and no other program: the Kerberos of the image (connect.card_kerberos wrote its file),
-    OpenSSL with the provider of the TPM."""
-    env = {"KRB5_CONFIG": str(run / "krb5-signin.conf"), "OPENSSL_CONF": str(paths.HOME / "lib/openssl-tpm2.cnf"),
-           "TPM2OPENSSL_TCTI": "device:/dev/tpmrm0"}
+    """For a sign-in with a certificate, and no other program: the Kerberos of the image (connect.card_kerberos wrote
+    its file), OpenSSL with the provider of the TPM."""
+    env = {
+        "KRB5_CONFIG": str(run / "krb5-signin.conf"),
+        "OPENSSL_CONF": str(paths.HOME / "lib/openssl-tpm2.cnf"),
+        "TPM2OPENSSL_TCTI": "device:/dev/tpmrm0",
+    }
     library = Path("/usr/lib/openthinrdp/krb5/lib")
     if library.is_dir():
         env["LD_LIBRARY_PATH"] = str(library)
@@ -82,10 +98,11 @@ def _target(settings: conf.Layers, who: Who, server: str, run: Path) -> list[str
 
 
 def _network(settings: conf.Layers, *, tcp_only: bool) -> list[str]:
-    # /timeout (TcpAckTimeout, 9 s by default) bounds how long the connection may take to become active (a broker preparing a machine
-    # took 15 s) and how long the TCP connection beside the UDP tunnel may go unacknowledged (lines losing 60% of the packets). No more
-    # than 20 s: a broker that accepts and hangs costs this much at every attempt.
-    # No /auto-reconnect: when it fails FreeRDP exits with the code of an administrator's disconnect; the session is opened again here.
+    # /timeout (TcpAckTimeout, 9 s by default) bounds how long the connection may take to become active (a broker
+    # preparing a machine took 15 s) and how long the TCP connection beside the UDP tunnel may go unacknowledged (lines
+    # losing 60% of the packets). No more than 20 s: a broker that accepts and hangs costs this much at every attempt.
+    # No /auto-reconnect: when it fails FreeRDP exits with the code of an administrator's disconnect; the session is
+    # opened again here.
     options = ["/timeout:20000"]
     gateway, always = settings.get("RDP_GATEWAY"), settings.get("RDP_GATEWAY_USE") != "detect"
     if gateway:
@@ -104,7 +121,8 @@ def _display(settings: conf.Layers, desk: Desk) -> list[str]:
     options = []
     if layout := settings.get("RDP_KEYBOARD"):
         options.append(f"/kbd:layout:{layout}")
-    # two ways to close the session from the device, both off by default: FreeRDP's bar and a key of the site (rdp-action.sh)
+    # two ways to close the session from the device, both off by default: FreeRDP's bar and a key of the site
+    # (rdp-action.sh)
     if settings.get("SESSION_BAR") == "on":
         options.append("/floatbar:sticky:off,default:visible,show:fullscreen")
     if settings.get("SESSION_CLOSE_KEY"):
@@ -119,7 +137,8 @@ def _display(settings: conf.Layers, desk: Desk) -> list[str]:
 
 
 def _camera(settings: conf.Layers, *, h264: bool) -> str:
-    # auto = 1080p when the video engine encodes: an app picks the largest offered, more than a small processor manages in time
+    # auto = 1080p when the video engine encodes: an app picks the largest offered, more than a small processor manages
+    # in time
     most, engine = settings.get("CAMERA_MAX"), settings.get("CAMERA_HWACCEL")
     big = most == "1080p" or (most != "720p" and engine == "on" and h264)
     size = "0" if most == "max" else "1920x1080" if big else "1280x720"
@@ -132,12 +151,27 @@ def arguments(settings: conf.Layers, who: Who, server: str, desk: Desk, devices:
     attached = [option for option in (devices.usb, "+multitouch" if devices.touch else "") if option]
     # with USB_MODE=list only the sticks of USB_LOCAL are drives: none without it
     drives = [] if settings.get("USB_MODE") == "list" and not settings.get("USB_LOCAL") else ["/drive:hotplug,*"]
-    return [*_target(settings, who, server, desk.run), *_network(settings, tcp_only=desk.tcp_only), *_display(settings, desk),
-            # the default of ALSA is PipeWire: a headset plugged in later is followed without a new connection
-            *serial, *attached, "/microphone:sys:alsa", _camera(settings, h264=desk.h264),
-            # -toggle-fullscreen: out of full screen the window has a title bar that closes or hides the session
-            "/gdi:hw", "/bpp:32", "/dynamic-resolution", "/f", "-toggle-fullscreen", "/smartcard", *drives, "/sound:sys:alsa", "/clipboard",
-            *settings.get("RDP_EXTRA").split()]
+    return [
+        *_target(settings, who, server, desk.run),
+        *_network(settings, tcp_only=desk.tcp_only),
+        *_display(settings, desk),
+        # the default of ALSA is PipeWire: a headset plugged in later is followed without a new connection
+        *serial,
+        *attached,
+        "/microphone:sys:alsa",
+        _camera(settings, h264=desk.h264),
+        # -toggle-fullscreen: out of full screen the window has a title bar that closes or hides the session
+        "/gdi:hw",
+        "/bpp:32",
+        "/dynamic-resolution",
+        "/f",
+        "-toggle-fullscreen",
+        "/smartcard",
+        *drives,
+        "/sound:sys:alsa",
+        "/clipboard",
+        *settings.get("RDP_EXTRA").split(),
+    ]
 
 
 class Client:
@@ -148,7 +182,7 @@ class Client:
         self.progress = Progress(asyncio.get_running_loop().time())
         self.process: asyncio.subprocess.Process | None = None
         self._said = asyncio.StreamReader()
-        self._code = -1                         # when it never started
+        self._code = -1  # when it never started
 
     async def start(self, args: Sequence[str], env: Mapping[str, str]) -> None:
         # one argument a line, an empty line ends them: neither can be given (FreeRDP's args_from_fp)
@@ -161,20 +195,39 @@ class Client:
             if self.log.stat().st_size:
                 self.log.replace(f"{self.log}.prev")
         self.log.write_bytes(b"")
-        listed = os.memfd_create("otr")         # not the command line, which every account reads; not a file on a disk
+        listed = os.memfd_create("otr")  # not the command line, which every account reads; not a file on a disk
         read, write = os.pipe()
         try:
             os.write(listed, "".join(f"{a}\n" for a in args).encode(errors="surrogateescape"))
             os.lseek(listed, 0, os.SEEK_SET)
-            # its log through the file appender, which writes line by line: the console one only in blocks, lost when killed
-            env = {**os.environ, **env, "FREERDP_EVENT_FD": str(write), "WLOG_APPENDER": "FILE",
-                   "WLOG_FILEAPPENDER_OUTPUT_FILE_PATH": str(self.log.parent), "WLOG_FILEAPPENDER_OUTPUT_FILE_NAME": self.log.name}
+            # its log through the file appender, which writes line by line: the console one only in blocks, lost when
+            # killed
+            env = {
+                **os.environ,
+                **env,
+                "FREERDP_EVENT_FD": str(write),
+                "WLOG_APPENDER": "FILE",
+                "WLOG_FILEAPPENDER_OUTPUT_FILE_PATH": str(self.log.parent),
+                "WLOG_FILEAPPENDER_OUTPUT_FILE_NAME": self.log.name,
+            }
             with self.log.open("ab") as log:
                 self.process = await asyncio.create_subprocess_exec(
-                    "setpriv", "--pdeathsig", "KILL", "--", "xfreerdp3", f"/args-from:fd:{listed}", pass_fds=(listed, write),
-                    stdin=asyncio.subprocess.DEVNULL, stdout=log, stderr=log, env=env, start_new_session=True)
+                    "setpriv",
+                    "--pdeathsig",
+                    "KILL",
+                    "--",
+                    "xfreerdp3",
+                    f"/args-from:fd:{listed}",
+                    pass_fds=(listed, write),
+                    stdin=asyncio.subprocess.DEVNULL,
+                    stdout=log,
+                    stderr=log,
+                    env=env,
+                    start_new_session=True,
+                )
             await asyncio.get_running_loop().connect_read_pipe(
-                lambda: asyncio.StreamReaderProtocol(self._said), os.fdopen(os.dup(read), "rb", 0))
+                lambda: asyncio.StreamReaderProtocol(self._said), os.fdopen(os.dup(read), "rb", 0)
+            )
         finally:
             for fd in (listed, write, read):
                 os.close(fd)
@@ -202,7 +255,7 @@ class Client:
         except TimeoutError:
             self.process.kill()
             code = await self.process.wait()
-        with suppress(TimeoutError):            # the last lines; a program it left behind may hold the pipe
+        with suppress(TimeoutError):  # the last lines; a program it left behind may hold the pipe
             async with asyncio.timeout(1):
                 async for _ in self.events():
                     pass

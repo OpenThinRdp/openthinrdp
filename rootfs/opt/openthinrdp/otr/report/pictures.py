@@ -1,6 +1,7 @@
 """The logo and the background picture of the management folder: config\\branding\\<hostname>\\<x>.png, else
-config\\branding\\<x>.png, else the image's own; copied to /var/lib/openthinrdp/branding, on the terms of Trust. A file that
-is refused or cannot be copied leaves the picture in use."""
+config\\branding\\<x>.png, else the image's own; copied to /var/lib/openthinrdp/branding, on the terms of Trust. A file
+that is refused or cannot be copied leaves the picture in use."""
+
 from pathlib import Path
 
 from .. import events, files, paths
@@ -16,8 +17,12 @@ def fits(file: Path, width: int, height: int) -> bool:
     if file.stat().st_size > LARGEST:
         return False
     head = file.read_bytes()[:24]
-    return (head[:8] == b"\x89PNG\r\n\x1a\n" and len(head) == 24 and 1 <= int.from_bytes(head[16:20], "big") <= width
-            and 1 <= int.from_bytes(head[20:24], "big") <= height)
+    return (
+        head[:8] == b"\x89PNG\r\n\x1a\n"
+        and len(head) == 24
+        and 1 <= int.from_bytes(head[16:20], "big") <= width
+        and 1 <= int.from_bytes(head[20:24], "big") <= height
+    )
 
 
 def _reject(kept: Path, name: str, copy: Path, why: str, origin: str) -> None:
@@ -46,8 +51,9 @@ def _take(trust: Trust, kept: Path, name: str, device: str) -> str | None:
     place, origin = found
     if not (copy := trust.share.take(place)):
         return None
-    why = trust.refusal(place, copy) or ("" if fits(copy, width, height)
-                                         else f"not a PNG, or over 2 MB or {width}x{height} pixels")
+    why = trust.refusal(place, copy) or (
+        "" if fits(copy, width, height) else f"not a PNG, or over 2 MB or {width}x{height} pixels"
+    )
     if why:
         _reject(kept, name, copy, why, origin)
         return None

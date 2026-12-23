@@ -1,5 +1,6 @@
-"""What is said of a session: to the events when it ends, to the person when no desktop comes (the user refused, the last attempt
-failed, the help for one PC)."""
+"""What is said of a session: to the events when it ends, to the person when no desktop comes (the user refused, the
+last attempt failed, the help for one PC)."""
+
 import socket
 import time
 
@@ -21,7 +22,8 @@ FAILED = {
     "udp": ("E_UDP", "T_UDP"),
     "other": ("E_OTHER", "T_OTHER"),
 }
-# what the connection check found -> with a domain the line for its support, with one PC the heading and the steps. One line each.
+# what the connection check found -> with a domain the line for its support, with one PC the heading and the steps. One
+# line each.
 FOUND = {"off": "DX_OFF", "rdp-off": "DX_RDPOFF", "far": "DX_FAR"}
 HELP = {
     "name": ("HX_NAME_T", "HX_NAME"),
@@ -48,31 +50,53 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
     match judged.do:
         case Outcome.SIGN_IN:
             left = f"session of {user} left the device after {lasted}: "
-            return {Hand.CANCEL: f"connection of {user} cancelled with the button after {int(run.seconds)}s",
+            return (
+                {
+                    Hand.CANCEL: f"connection of {user} cancelled with the button after {int(run.seconds)}s",
                     Hand.MANAGER: f"session of {user} disconnected from the manager after {lasted}",
                     Hand.BADGE: f"{left}a badge was shown",
-                    Hand.AWAY: f"{left}{lock} minutes without keyboard and mouse"}.get(run.hand, "") if run.hand else ""
+                    Hand.AWAY: f"{left}{lock} minutes without keyboard and mouse",
+                }.get(run.hand, "")
+                if run.hand
+                else ""
+            )
         case Outcome.OVER if run.hand is Hand.KEY or run.close_button and "CONNECT_CANCELLED" in run.end.error:
-            return f"session of {user} ended after {lasted} (closed on the device with {'the key' if run.hand else 'the bar'})"
+            return (
+                f"session of {user} ended after {lasted} (closed on the device with "
+                f"{'the key' if run.hand else 'the bar'})"
+            )
         case Outcome.OVER:
             return f"session of {user} ended after {lasted} ({why}, code {code})"
         case Outcome.ELSEWHERE if code == after.OTHER_CONNECTION:
             return f"session of {user} taken over by another device after {lasted} (code {code}): no reconnection"
         case Outcome.ELSEWHERE:
-            return (f"session of {user} disconnected after {lasted} while its VM still runs (code {code}): "
-                    "taken over by another device or disconnected on the server, no reconnection")
+            return (
+                f"session of {user} disconnected after {lasted} while its VM still runs (code {code}): "
+                "taken over by another device or disconnected on the server, no reconnection"
+            )
         case Outcome.DROPPED if judged.why == after.ONCE_MORE:
-            return f"session of {user} closed by the server {lasted} after the automatic reconnection (code {code}): reconnecting once more"
+            return (
+                f"session of {user} closed by the server {lasted} after the automatic reconnection (code "
+                f"{code}): reconnecting once more"
+            )
         case Outcome.DROPPED:
-            return f"session of {user} DROPPED after {lasted} ({why}, code {code}): reconnecting{f' - {error}' if error else ''}"
+            return (
+                f"session of {user} DROPPED after {lasted} ({why}, code {code}): "
+                f"reconnecting{f' - {error}' if error else ''}"
+            )
     return ""
 
 
-async def failed(person: Person, desk: Desk, who: Who, problem: str, found: str, code: int | None, before: str = "") -> None:
-    """After the last attempt: what happened and what to do. FOUND = what the connection check found; BEFORE = a key for the heading."""
+async def failed(
+    person: Person, desk: Desk, who: Who, problem: str, found: str, code: int | None, before: str = ""
+) -> None:
+    """After the last attempt: what happened and what to do. FOUND = what the connection check found; BEFORE = a key for
+    the heading."""
     settings, t = conf.Layers(), desk.texts
     computer = _computer(settings, who)
-    support = settings.get("SUPPORT_TEXT") or t.show("CALL_SUPPORT" if central.setup_kind(settings) == "domain" else "HX_SITE")
+    support = settings.get("SUPPORT_TEXT") or t.show(
+        "CALL_SUPPORT" if central.setup_kind(settings) == "domain" else "HX_SITE"
+    )
     problem = "dns" if found == "name" else problem
     heading, key = FAILED.get(problem, FAILED["other"])
     if found in FOUND:
@@ -82,8 +106,12 @@ async def failed(person: Person, desk: Desk, who: Who, problem: str, found: str,
         value = {"dns": computer, "broker": brokers, "vm": who.user}.get(problem, "" if code is None else str(code))
         text = t.show(key, value) + ("" if problem == "net" else f"\n{support}")
     title = t.show(heading)
-    footer = t.show("HOST_FOOTER", socket.gethostname(), await connect.own_ip(), f"{time.strftime('%d/%m')} {texts.hour(settings)}")
-    await person.ask("error", f"{t.show(before)} - {title}" if before else title, text, ok(desk.texts), seconds=60, small=footer)
+    footer = t.show(
+        "HOST_FOOTER", socket.gethostname(), await connect.own_ip(), f"{time.strftime('%d/%m')} {texts.hour(settings)}"
+    )
+    await person.ask(
+        "error", f"{t.show(before)} - {title}" if before else title, text, ok(desk.texts), seconds=60, small=footer
+    )
 
 
 async def help_screen(person: Person, desk: Desk, who: Who, found: str, code: int | None = None) -> str:
@@ -97,18 +125,28 @@ async def help_screen(person: Person, desk: Desk, who: Who, found: str, code: in
     if found == "password":
         buttons, mode = ok(desk.texts), "password"
     else:
-        buttons = [Button("back", t.show("BACK_LOGIN")), Button("address", t.show("HX_CHANGE")), Button("retry", t.show("HX_RETRY"), main=True)]
+        buttons = [
+            Button("back", t.show("BACK_LOGIN")),
+            Button("address", t.show("HX_CHANGE")),
+            Button("retry", t.show("HX_RETRY"), main=True),
+        ]
         mode = "connect"
     event(f"connection help shown ({mode}): {found}")
     return await person.ask(
-        "error", t.show(heading, computer if found != "far" else host), f"{t.show('HX_TOOL')}\n\n{t.show(steps, value)}", buttons,
-        small=t.show("HOST_IP", socket.gethostname(), await connect.own_ip()), picture=paths.HOME / "help" / f"qr-{found}.png",
-        beside=t.show("HX_QR"))
+        "error",
+        t.show(heading, computer if found != "far" else host),
+        f"{t.show('HX_TOOL')}\n\n{t.show(steps, value)}",
+        buttons,
+        small=t.show("HOST_IP", socket.gethostname(), await connect.own_ip()),
+        picture=paths.HOME / "help" / f"qr-{found}.png",
+        beside=t.show("HX_QR"),
+    )
 
 
 async def refused(person: Person, desk: Desk, who: Who, word: str, why: str) -> str:
-    """The user or the password refused: never tried again, the attempts would lock the account. The connection help shown, or ""."""
-    if who.kind:            # the person was right (the TPM opened it): Windows refused what the device keeps, the administrator's
+    """The user or the password refused: never tried again, the attempts would lock the account. The connection help
+    shown, or ""."""
+    if who.kind:  # the person was right (the TPM opened it): Windows refused what the device keeps, the administrator's
         event(f"sign-in refused for {who.user} ({why}): the {who.kind} kept for {who.person} on this device")
         key = "SIGNIN_REFUSED"
     else:

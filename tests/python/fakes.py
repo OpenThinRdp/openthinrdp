@@ -1,4 +1,6 @@
-"""A FreeRDP that says what a test wants, an otrd and a person that write down what they are asked, a clock that runs 50 times faster."""
+"""A FreeRDP that says what a test wants, an otrd and a person that write down what they are asked, a clock that runs 50
+times faster."""
+
 import asyncio
 import json
 import os
@@ -56,8 +58,12 @@ class Clock(asyncio.SelectorEventLoop):
     def __init__(self) -> None:
         super().__init__()
         self.started = time.monotonic()
-        select = self._selector.select          # type: ignore[attr-defined]
-        self._selector.select = lambda limit=None: select(None if limit is None else limit / SPEED)   # type: ignore[attr-defined]
+        select = self._selector.select  # type: ignore[attr-defined]
+
+        def faster(limit=None):
+            return select(None if limit is None else limit / SPEED)
+
+        self._selector.select = faster  # type: ignore[attr-defined]
 
     def time(self) -> float:
         return self.started + (time.monotonic() - self.started) * SPEED
@@ -80,7 +86,8 @@ class Busy:
 
 
 class Person:
-    """Answers are the names of the buttons, in turn; CANCEL_ON: the screen whose button is pressed, 1 s after it shows."""
+    """Answers are the names of the buttons, in turn; CANCEL_ON: the screen whose button is pressed, 1 s after it
+    shows."""
 
     def __init__(self, answers: Sequence[str] = (), cancel_on: str = "") -> None:
         self.answers, self.cancel_on = list(answers), cancel_on
@@ -96,8 +103,18 @@ class Person:
             asyncio.get_running_loop().call_later(1, screen.cancelled.set)
         yield screen
 
-    async def ask(self, icon: str, heading: str, text: str, buttons: Sequence[Button] = (), *, seconds: float = 0, small: str = "",
-                  picture: Path | None = None, beside: str = "") -> str:
+    async def ask(
+        self,
+        icon: str,
+        heading: str,
+        text: str,
+        buttons: Sequence[Button] = (),
+        *,
+        seconds: float = 0,
+        small: str = "",
+        picture: Path | None = None,
+        beside: str = "",
+    ) -> str:
         self.asked.append((heading, text))
         return self.answers.pop(0) if self.answers else ""
 
@@ -134,16 +151,32 @@ class Device(unittest.TestCase):
         self.settings(DOMAIN="example.test", BROKER="broker.example.test", RDP_AUTH="ntlm")
         layers = (self.folder / "conf", self.folder / "site", paths.HOME / "defaults.conf")
         self.patch(conf.Layers.__init__, "__defaults__", (layers,))
-        for owner, name, value in ((paths, "EVENTS", self.folder / "events"), (paths, "STATE", self.folder), (paths, "ETC", self.folder / "etc"),
-                                   (redirect, "SYS", self.folder / "sys"), (redirect, "DEV", self.folder / "dev"), (uevents, "Changes", Uevents),
-                                   (shell, "call", mock.Mock()),
-                                   (x11, "idle", lambda: self.idle),
-                                   (watch, "HELD", self.folder / "held"), (client, "ask", self.otrd)):
+        for owner, name, value in (
+            (paths, "EVENTS", self.folder / "events"),
+            (paths, "STATE", self.folder),
+            (paths, "ETC", self.folder / "etc"),
+            (redirect, "SYS", self.folder / "sys"),
+            (redirect, "DEV", self.folder / "dev"),
+            (uevents, "Changes", Uevents),
+            (shell, "call", mock.Mock()),
+            (x11, "idle", lambda: self.idle),
+            (watch, "HELD", self.folder / "held"),
+            (client, "ask", self.otrd),
+        ):
             self.patch(owner, name, value)
-        for owner, name, result in ((connect, "network", ""), (connect, "own_ip", "192.0.2.9"), (connect, "addresses", ["192.0.2.1"]),
-                                    (connect, "learnable_mac", ""), (redirect, "sound", "speaker none, microphone none")):
+        for owner, name, result in (
+            (connect, "network", ""),
+            (connect, "own_ip", "192.0.2.9"),
+            (connect, "addresses", ["192.0.2.1"]),
+            (connect, "learnable_mac", ""),
+            (redirect, "sound", "speaker none, microphone none"),
+        ):
             self.patch(owner, name, mock.AsyncMock(return_value=result))
-        environment = {"PATH": f"{self.folder}/bin:{os.environ['PATH']}", "HOME": str(self.folder), "FAKE": str(self.folder)}
+        environment = {
+            "PATH": f"{self.folder}/bin:{os.environ['PATH']}",
+            "HOME": str(self.folder),
+            "FAKE": str(self.folder),
+        }
         self.patch(os, "environ", {**os.environ, **environment})
 
     def patch(self, owner: object, name: str, value: Any) -> None:
@@ -172,4 +205,4 @@ class Device(unittest.TestCase):
         return int((self.folder / "runs").read_text()) if (self.folder / "runs").is_file() else 0
 
     def desk(self, **more: Any) -> Desk:
-        return Desk(Texts(), self.run_folder, badges=self.badges, **more)          # type: ignore[arg-type]
+        return Desk(Texts(), self.run_folder, badges=self.badges, **more)  # type: ignore[arg-type]

@@ -1,4 +1,5 @@
 """The network the device is on, as the screens show it."""
+
 import re
 from dataclasses import dataclass
 
@@ -7,10 +8,10 @@ from .. import hardware, shell
 
 @dataclass(frozen=True)
 class Link:
-    kind: str = "none"          # wired, wifi or none
-    name: str = ""              # of the Wi-Fi
-    bars: int = 0               # 1-4
-    address: str = ""           # IPv4
+    kind: str = "none"  # wired, wifi or none
+    name: str = ""  # of the Wi-Fi
+    bars: int = 0  # 1-4
+    address: str = ""  # IPv4
 
 
 def bars(dbm: float) -> int:

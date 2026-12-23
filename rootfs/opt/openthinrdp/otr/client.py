@@ -1,4 +1,5 @@
 """An operation asked to otrd (daemon/operations.py has the list)."""
+
 import asyncio
 import socket
 from collections.abc import Callable

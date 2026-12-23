@@ -1,4 +1,6 @@
-"""The sign-in screen and what follows it, on a real screen (Xvfb): typed and pressed as a person does. The session is a stand-in."""
+"""The sign-in screen and what follows it, on a real screen (Xvfb): typed and pressed as a person does. The session is a
+stand-in."""
+
 import asyncio
 import tempfile
 import unittest
@@ -15,7 +17,14 @@ from otr.kiosk.monitors import Monitor, Monitors
 from otr.session.run import Result
 from gi.repository import Gtk
 
-SETTINGS = {"LANGUAGE": "en", "BROKER": "rdbroker.example.test", "SETUP": "domain", "SHUTDOWN_SECS": "10", "BG_TOP": "#1b2733", "BG_BOTTOM": "#000000"}
+SETTINGS = {
+    "LANGUAGE": "en",
+    "BROKER": "rdbroker.example.test",
+    "SETUP": "domain",
+    "SHUTDOWN_SECS": "10",
+    "BG_TOP": "#1b2733",
+    "BG_BOTTOM": "#000000",
+}
 SCREEN = [Monitor("DP-1", True, (0, 0), 1280)]
 
 
@@ -38,10 +47,17 @@ class SignIn(unittest.TestCase):
         self.said: list[str] = []
         self.answers: dict[str, client.Answer] = {}
         for target, name, new in (
-                (signin, "READY", self.run_folder / "ready"), (signin.paths, "KIOSK_RUN", self.run_folder), (state, "Layers", self.layers),
-                (signin, "event", self.said.append), (signin.power, "event", self.said.append), (client, "request", self.request),
-                (signin.run, "session", self.session), (Monitors, "arrange", mock.AsyncMock(return_value=SCREEN)),
-                (state.keyboard, "use", mock.AsyncMock()), (signin.power, "STOPPING", 0)):
+            (signin, "READY", self.run_folder / "ready"),
+            (signin.paths, "KIOSK_RUN", self.run_folder),
+            (state, "Layers", self.layers),
+            (signin, "event", self.said.append),
+            (signin.power, "event", self.said.append),
+            (client, "request", self.request),
+            (signin.run, "session", self.session),
+            (Monitors, "arrange", mock.AsyncMock(return_value=SCREEN)),
+            (state.keyboard, "use", mock.AsyncMock()),
+            (signin.power, "STOPPING", 0),
+        ):
             patch = mock.patch.object(target, name, new)
             patch.start()
             self.addCleanup(patch.stop)
@@ -88,6 +104,7 @@ class SignIn(unittest.TestCase):
 
     def go(self, *turns: Coroutine[Any, Any, None], times: int = 1) -> None:
         """TIMES turns of the kiosk, while the person does the rest."""
+
         async def both() -> None:
             async with asyncio.timeout(20), asyncio.TaskGroup() as tasks:
                 tasks.create_task(kiosk())
@@ -168,7 +185,7 @@ class SignIn(unittest.TestCase):
 
         async def session(who: Who, *_: object) -> Result:
             if not self.sessions:
-                self.kiosk.badges.put_nowait("22222")       # during the first session
+                self.kiosk.badges.put_nowait("22222")  # during the first session
             return await shown(who)
 
         async def person() -> None:
@@ -177,7 +194,9 @@ class SignIn(unittest.TestCase):
 
         with mock.patch.object(signin.run, "session", session):
             self.go(person(), times=2)
-        self.assertEqual([(w.user, w.secret, w.kind, w.person) for w in self.sessions], [("carol", "kept", "password", "p1")] * 2)
+        self.assertEqual(
+            [(w.user, w.secret, w.kind, w.person) for w in self.sessions], [("carol", "kept", "password", "p1")] * 2
+        )
 
     def test_a_wrong_badge_waits(self) -> None:
         self.badge()
@@ -212,12 +231,15 @@ class SignIn(unittest.TestCase):
     def test_the_page_of_the_kiosk_opens_when_nobody_is_there(self) -> None:
         self.values |= {"WEB_BUTTON": "kiosk", "KIOSK_URL": "https://example.test/"}
         opened = mock.AsyncMock()
-        with (mock.patch.object(signin.browser, "show", opened), mock.patch.object(signin.connect, "network", mock.AsyncMock(return_value="")),
-              mock.patch.object(signin.x11, "idle", lambda: 100.0)):
+        with (
+            mock.patch.object(signin.browser, "show", opened),
+            mock.patch.object(signin.connect, "network", mock.AsyncMock(return_value="")),
+            mock.patch.object(signin.x11, "idle", lambda: 100.0),
+        ):
             with mock.patch.object(signin, "PAGE_SOON", 1):
                 self.go()
         self.assertEqual(opened.await_args.args[1:], ("https://example.test/", "kiosk"))
-        self.assertEqual(self.screen.page_wait, 30)         # it closed at once: the next one waits
+        self.assertEqual(self.screen.page_wait, 30)  # it closed at once: the next one waits
 
 
 class X(unittest.TestCase):

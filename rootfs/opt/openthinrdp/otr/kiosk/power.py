@@ -1,4 +1,6 @@
-"""Switching off and restarting, after what must not be cut: an update, settings being put in place, a stick being written."""
+"""Switching off and restarting, after what must not be cut: an update, settings being put in place, a stick being
+written."""
+
 import asyncio
 import os
 import time
@@ -8,10 +10,10 @@ from ..events import event
 from .. import device
 from .state import Kiosk
 
-UPDATE_MOST = 900       # seconds: an update that takes longer is stuck
+UPDATE_MOST = 900  # seconds: an update that takes longer is stuck
 APPLY_MOST = 10
-STICK = 4               # seconds for a stick to write what is left, the person told not to take it out
-STOPPING = 60           # systemd ends the kiosk well before
+STICK = 4  # seconds for a stick to write what is left, the person told not to take it out
+STOPPING = 60  # systemd ends the kiosk well before
 
 
 async def off(kiosk: Kiosk, why: str, *, restart: bool = False) -> None:

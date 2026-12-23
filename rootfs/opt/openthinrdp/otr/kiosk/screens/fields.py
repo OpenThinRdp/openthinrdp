@@ -1,4 +1,5 @@
 """A field of the settings page: what it can hold (its choices) and the widget to set it."""
+
 import itertools
 from collections.abc import Callable
 from pathlib import Path
@@ -16,8 +17,8 @@ from .widgets import row
 if TYPE_CHECKING:
     from ..state import Kiosk
 
-Choices = dict[str, str]                                        # value -> what the person reads, in the order shown
-Field = tuple[Gtk.Widget, Callable[[], str]]                    # the widget, and what it holds now
+Choices = dict[str, str]  # value -> what the person reads, in the order shown
+Field = tuple[Gtk.Widget, Callable[[], str]]  # the widget, and what it holds now
 
 # the values of a setting and the text of each (itself when there is no such text). One line each.
 FIXED = {
@@ -39,7 +40,11 @@ ZONES = Path("/usr/share/zoneinfo/zone1970.tab")
 
 def _zones() -> Choices:
     """UTC and every zone of tzdata, the list timedatectl shows."""
-    found = {line.split("\t")[2].strip() for line in (files.read(ZONES) or "").splitlines() if line.count("\t") > 1 and line[0] != "#"}
+    found = {
+        line.split("\t")[2].strip()
+        for line in (files.read(ZONES) or "").splitlines()
+        if line.count("\t") > 1 and line[0] != "#"
+    }
     return {zone: zone for zone in sorted(found | {"UTC"})}
 
 
@@ -55,13 +60,20 @@ def screens(kiosk: "Kiosk", key: str) -> Choices:
 def _resolutions(kiosk: "Kiosk") -> Choices:
     """Native and the modes of the main monitor, 1024 pixels wide and more."""
     main = next(iter(sorted(kiosk.connected, key=lambda m: not m.primary)), None)
-    native = kiosk.say.show("RES_NATIVE", main.preferred) if main and main.preferred else kiosk.say.show("RES_NATIVE_PLAIN")
-    modes = [m for m in (main.modes if main else []) if m.partition("x")[0].isdigit() and int(m.partition("x")[0]) >= 1024]
+    native = (
+        kiosk.say.show("RES_NATIVE", main.preferred) if main and main.preferred else kiosk.say.show("RES_NATIVE_PLAIN")
+    )
+    modes = [
+        m for m in (main.modes if main else []) if m.partition("x")[0].isdigit() and int(m.partition("x")[0]) >= 1024
+    ]
     return {"native": native} | {mode: mode for mode in modes if "i" not in mode}
 
 
 def _browsers() -> Choices:
-    said = shell.fields("browsers", r'for n in $(bro_names "$(otr_arch 2>/dev/null)"); do printf "%s\0%s\0" "$n" "$(bro "$n" label)"; done')
+    said = shell.fields(
+        "browsers",
+        r'for n in $(bro_names "$(otr_arch 2>/dev/null)"); do printf "%s\0%s\0" "$n" "$(bro "$n" label)"; done',
+    )
     return dict(zip(said[::2], said[1::2]))
 
 
@@ -70,7 +82,9 @@ def choices(kiosk: "Kiosk", setting: Setting) -> Choices | None:
     key, say = setting.key, kiosk.say
     match key:
         case "DISPLAY_SCALE":
-            auto = say.show("SCALE_AUTO", "200" if max((m.width for m in kiosk.connected), default=0) >= WIDE else "100")
+            auto = say.show(
+                "SCALE_AUTO", "200" if max((m.width for m in kiosk.connected), default=0) >= WIDE else "100"
+            )
             return {"auto": auto} | {scale: f"{scale}%" for scale in SCALES}
         case "DISPLAY_PRIMARY" | "DISPLAY_ORDER":
             return screens(kiosk, key)
@@ -84,15 +98,17 @@ def choices(kiosk: "Kiosk", setting: Setting) -> Choices | None:
             return _browsers()
         case "CLOCK":
             return {value: value for value in ("24", "12")}
-    listed = FIXED.get(key) or (ONOFF if "off" in setting.args and any(a.startswith("on=") for a in setting.args) else "")
+    listed = FIXED.get(key) or (
+        ONOFF if "off" in setting.args and any(a.startswith("on=") for a in setting.args) else ""
+    )
     if not listed:
         return None
     return {value: say.show(text) or text for value, text in (pair.split(":") for pair in listed.split())}
 
 
 def chooser(listed: Choices, value: str) -> Gtk.ComboBoxText:
-    """A value the list does not know (of a newer version, a monitor not connected) stays as it is and selected: the first
-    entry instead would be written back by Save, and the setting changed without anybody touching it."""
+    """A value the list does not know (of a newer version, a monitor not connected) stays as it is and selected: the
+    first entry instead would be written back by Save, and the setting changed without anybody touching it."""
     made = Gtk.ComboBoxText(hexpand=True)
     for key, text in listed.items():
         made.append(key, text)

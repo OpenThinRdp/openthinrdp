@@ -1,4 +1,6 @@
-"""The questions of the installer, on the text console: numbered answers, nothing to type that depends on the keyboard."""
+"""The questions of the installer, on the text console: numbered answers, nothing to type that depends on the
+keyboard."""
+
 import getpass
 
 from ..texts import Texts

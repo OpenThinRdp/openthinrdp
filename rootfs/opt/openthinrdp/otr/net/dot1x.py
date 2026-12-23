@@ -1,7 +1,8 @@
 """802.1X on the cable (DOT1X=peap|tls): the switch opens the port only to a device that authenticates. wpa_supplicant
 with its wired driver on each wired adapter; networkd asks the address again once the port is open. Runs as root (status
 also as the kiosk, for the diagnostics).
-    dot1x run IF         openthinrdp-dot1x@IF.service: the supplicant, what it says into the state and the event log, the
+    dot1x run IF         openthinrdp-dot1x@IF.service: the supplicant, what it says into the state and the event log,
+    the
                          cable watched (plugged in again = authenticated again)
     dot1x apply          the supplicants started again when their settings or secrets changed, stopped with DOT1X=off
     dot1x status         one line for the report and the diagnostics
@@ -11,6 +12,7 @@ also as the kiosk, for the diagnostics).
 The state of each adapter: /run/openthinrdp-dot1x/IF, readable by all, no secret in it. A password the server refuses is
 not tried again for an hour (or until a new one arrives): switches ask every minute, a domain account would be locked.
 """
+
 import base64
 import binascii
 import hashlib
@@ -29,9 +31,9 @@ from . import SYS, Refused, carrier, eap, receive, renew, run, store_secret, wir
 from .render import Get, wpa
 
 PUB = Path("/run/openthinrdp-dot1x")
-PRIVATE = Path("/run/openthinrdp/dot1x")       # the configuration (with the password), the control socket: root only
-NOAUTH = int(os.environ.get("OTR_DOT1X_NOAUTH", "15"))       # no answer to EAPOL in this time: a port without 802.1X
-HOLD = int(os.environ.get("OTR_DOT1X_HOLD", "3600"))         # a refused PEAP password: the next try after this
+PRIVATE = Path("/run/openthinrdp/dot1x")  # the configuration (with the password), the control socket: root only
+NOAUTH = int(os.environ.get("OTR_DOT1X_NOAUTH", "15"))  # no answer to EAPOL in this time: a port without 802.1X
+HOLD = int(os.environ.get("OTR_DOT1X_HOLD", "3600"))  # a refused PEAP password: the next try after this
 NAMES = {"peap": "PEAP", "tls": "EAP-TLS"}
 
 
@@ -115,7 +117,7 @@ class Port:
         renew(self.nic)
 
     def _refused(self) -> None:
-        if self.authed:                    # the switch may move the port to another network (a guest VLAN)
+        if self.authed:  # the switch may move the port to another network (a guest VLAN)
             self.authed = False
             renew(self.nic)
         what = "certificate, account or network policy" if self.mode == "tls" else "user, password or network policy"
@@ -149,8 +151,10 @@ class Port:
         waited = now - self.since
         if waited >= NOAUTH and state(self.nic) == "authenticating":
             keep_state(self.nic, "no authenticator: DHCP without 802.1X")
-            events.event(f"802.1X: no authenticator on {self.nic} (no answer in {NOAUTH} s: a port without 802.1X), "
-                         "the network without it")
+            events.event(
+                f"802.1X: no authenticator on {self.nic} (no answer in {NOAUTH} s: a port without 802.1X), "
+                "the network without it"
+            )
         if self.asked < 2 and waited >= (2, 8)[self.asked]:
             self.asked += 1
             return True
@@ -158,7 +162,8 @@ class Port:
 
 
 def _follow(port: Port, supplicant: subprocess.Popen[bytes]) -> None:
-    """Until it ends: its lines into the journal of the unit (no secret at this level) and the port; the cable watched."""
+    """Until it ends: its lines into the journal of the unit (no secret at this level) and the port; the cable
+    watched."""
     assert supplicant.stdout
     output, rest = supplicant.stdout.fileno(), b""
     os.set_blocking(output, False)
@@ -176,9 +181,9 @@ def _follow(port: Port, supplicant: subprocess.Popen[bytes]) -> None:
                     if port.held:
                         run(*ask, "terminate")
             if not (SYS / port.nic).exists():
-                run(*ask, "terminate")             # a USB adapter unplugged: its supplicant too
+                run(*ask, "terminate")  # a USB adapter unplugged: its supplicant too
             elif port.cable(carrier(port.nic), time.monotonic()):
-                run(*ask, "reassociate")           # a new EAPOL-Start, without the Logoff that would close an open port
+                run(*ask, "reassociate")  # a new EAPOL-Start, without the Logoff that would close an open port
 
 
 def _held(nic: str) -> None:
@@ -213,14 +218,14 @@ def supervise(nic: str) -> None:
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as supplicant:
             _follow(port, supplicant)
         if not port.held and (SYS / nic).exists():
-            time.sleep(5)                          # ended by itself: again in a few seconds
+            time.sleep(5)  # ended by itself: again in a few seconds
     (PUB / nic).unlink(missing_ok=True)
 
 
 def apply_all(settings: conf.Layers) -> None:
     _rooms()
     if settings.get("DOT1X") == "off":
-        if any(PUB.glob("*")):                # nothing to ask of systemd at every start of a device without it
+        if any(PUB.glob("*")):  # nothing to ask of systemd at every start of a device without it
             run("systemctl", "stop", "--no-block", "openthinrdp-dot1x@*.service")
         for file in [*PUB.glob("*"), *PRIVATE.glob("*.hold")]:
             file.unlink()
@@ -284,7 +289,9 @@ def _openssl(secret: str, *arguments: str) -> str:
 
 
 def _pem(text: str, kind: str) -> str:
-    return "".join(m[0] + "\n" for m in re.finditer(rf"-----BEGIN {kind}-----\n.*?\n-----END {kind}-----", text, re.DOTALL))
+    return "".join(
+        m[0] + "\n" for m in re.finditer(rf"-----BEGIN {kind}-----\n.*?\n-----END {kind}-----", text, re.DOTALL)
+    )
 
 
 def _unpack(room: Path, sent: str) -> tuple[str, str]:
@@ -333,10 +340,10 @@ def _checked(room: Path, sent: str) -> tuple[str, str, str, str]:
 
 
 def client(sent: str) -> str:
-    """Stdin: PASSWORD=<of the key or of the PKCS#12> (optional), then PKCS12=<the .pfx file in base64, one line>, or PEM
-    blocks: the certificate of the device first (then its chain) and the private key."""
+    """Stdin: PASSWORD=<of the key or of the PKCS#12> (optional), then PKCS12=<the .pfx file in base64, one line>, or
+    PEM blocks: the certificate of the device first (then its chain) and the private key."""
     _rooms()
-    with tempfile.TemporaryDirectory(dir=PRIVATE) as room:        # the decrypted key: in memory, gone at every way out
+    with tempfile.TemporaryDirectory(dir=PRIVATE) as room:  # the decrypted key: in memory, gone at every way out
         certificates, key, subject, until = _checked(Path(room), sent)
     eap.DIR.mkdir(parents=True, exist_ok=True)
     files.write(eap.CERT, certificates)

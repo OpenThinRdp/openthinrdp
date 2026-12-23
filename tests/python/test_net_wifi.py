@@ -1,4 +1,5 @@
 """The Wi-Fi: the search read, the file of wpa_supplicant, a join and each way it can stop."""
+
 import subprocess
 import unittest
 from unittest import mock
@@ -50,31 +51,42 @@ class Scan(unittest.TestCase):
 
 
 class Configuration(unittest.TestCase):
-    def names(self, settings: dict[str, str], keys: dict[str, str], own: list[tuple[str, str]], **saved: str) -> tuple[list[str], bool]:
+    def names(
+        self, settings: dict[str, str], keys: dict[str, str], own: list[tuple[str, str]], **saved: str
+    ) -> tuple[list[str], bool]:
         blocks, missing = wifi.configuration(lambda k: settings.get(k, ""), keys, Device(**saved), own)
         return [b[0][5:] for b in blocks], missing
 
     def test_the_networks_in_order_each_once(self) -> None:
         settings = {"WIFI_SSID": "Office", "WIFI_SECURITY": "psk", "WIFI_SSID_2": "Two", "WIFI_SSID_3": "Three"}
         own = [(hexed("Office"), K), (hexed("Phone"), K)]
-        self.assertEqual(self.names(settings, {"2": K}, own, Office=K),
-                         (['"Office"', hexed("Two"), hexed("Phone")], False))
+        self.assertEqual(
+            self.names(settings, {"2": K}, own, Office=K), (['"Office"', hexed("Two"), hexed("Phone")], False)
+        )
 
     def test_no_key_of_the_main_network(self) -> None:
         self.assertEqual(self.names({"WIFI_SSID": "Office", "WIFI_SECURITY": "psk"}, {}, []), ([], True))
 
     def test_enterprise(self) -> None:
-        with mock.patch.object(eap, "missing", return_value=""), mock.patch.object(eap, "block", return_value=["eap=PEAP"]):
+        with (
+            mock.patch.object(eap, "missing", return_value=""),
+            mock.patch.object(eap, "block", return_value=["eap=PEAP"]),
+        ):
             blocks, missing = wifi.configuration({"WIFI_SSID": "Corp", "WIFI_SECURITY": "peap"}.get, {}, Device(), [])
-        self.assertEqual((blocks, missing), ([['ssid="Corp"', "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", "eap=PEAP"]], False))
+        self.assertEqual(
+            (blocks, missing), ([['ssid="Corp"', "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", "eap=PEAP"]], False)
+        )
 
 
 class Own(unittest.TestCase):
     def test_at_most_ten_the_last_first_forgetting_the_last_removes_the_secret(self) -> None:
         kept: dict[str, str] = {}
-        with mock.patch.object(wifi, "store_secret", lambda n, t: kept.update({n: t})), \
-             mock.patch.object(wifi, "forget_secret", kept.pop), mock.patch.object(wifi, "secret_path"), \
-             mock.patch.object(wifi.files, "read", lambda _: kept.get("wifi-known")):
+        with (
+            mock.patch.object(wifi, "store_secret", lambda n, t: kept.update({n: t})),
+            mock.patch.object(wifi, "forget_secret", kept.pop),
+            mock.patch.object(wifi, "secret_path"),
+            mock.patch.object(wifi.files, "read", lambda _: kept.get("wifi-known")),
+        ):
             for name in [*"abcdefghijkl", "c"]:
                 wifi.add(name, "0" * 64)
             self.assertEqual(wifi.known_names(), [*"clkjihgfed"])
@@ -84,8 +96,11 @@ class Own(unittest.TestCase):
 
     def test_a_search_that_fails_five_times_says_so(self) -> None:
         busy = subprocess.CompletedProcess([], 240, "", "busy")
-        with mock.patch.object(wifi, "run", return_value=busy), mock.patch.object(wifi.time, "sleep"), \
-             mock.patch.object(wifi.events, "event") as said:
+        with (
+            mock.patch.object(wifi, "run", return_value=busy),
+            mock.patch.object(wifi.time, "sleep"),
+            mock.patch.object(wifi.events, "event") as said,
+        ):
             self.assertEqual(wifi.scan("wlan0"), 3)
         self.assertIn("failed 5 times: busy", said.call_args[0][0])
 
@@ -102,14 +117,21 @@ class Join(unittest.TestCase):
             self.done.append(("check " if only_check else "save ") + " ".join(sorted(given)))
             return self.refused
 
-        for patch in (mock.patch.object(wifi.conf, "Layers", return_value=layers), mock.patch.object(wifi, "_save", save),
-                      mock.patch.object(wifi, "radio", lambda nic, on: self.done.append("on" if on else "off")),
-                      mock.patch.object(wifi, "run"), mock.patch.object(wifi, "try_key", lambda *a: self.tried),
-                      mock.patch.object(wifi, "routable", return_value="192.0.2.9/24"), mock.patch.object(wifi, "_prefer", return_value=""),
-                      mock.patch.object(wifi, "add", lambda s, k: self.done.append(f"add {s}")),
-                      mock.patch.object(wifi, "update"), mock.patch.object(wifi, "known", return_value=[]),
-                      mock.patch.object(wifi, "_central_other", return_value=False), mock.patch.object(wifi.events, "event"),
-                      mock.patch.object(wifi, "_step")):
+        for patch in (
+            mock.patch.object(wifi.conf, "Layers", return_value=layers),
+            mock.patch.object(wifi, "_save", save),
+            mock.patch.object(wifi, "radio", lambda nic, on: self.done.append("on" if on else "off")),
+            mock.patch.object(wifi, "run"),
+            mock.patch.object(wifi, "try_key", lambda *a: self.tried),
+            mock.patch.object(wifi, "routable", return_value="192.0.2.9/24"),
+            mock.patch.object(wifi, "_prefer", return_value=""),
+            mock.patch.object(wifi, "add", lambda s, k: self.done.append(f"add {s}")),
+            mock.patch.object(wifi, "update"),
+            mock.patch.object(wifi, "known", return_value=[]),
+            mock.patch.object(wifi, "_central_other", return_value=False),
+            mock.patch.object(wifi.events, "event"),
+            mock.patch.object(wifi, "_step"),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 

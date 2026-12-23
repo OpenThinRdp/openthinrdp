@@ -1,12 +1,20 @@
-"""What only X itself can say or do: how long nobody has touched keyboard and mouse, a key pressed for the program in front."""
+"""What only X itself can say or do: how long nobody has touched keyboard and mouse, a key pressed for the program in
+front."""
+
 import ctypes
 import functools
 from typing import Any
 
 
-class _Idle(ctypes.Structure):          # XScreenSaverInfo
-    _fields_ = (("window", ctypes.c_ulong), ("state", ctypes.c_int), ("kind", ctypes.c_int), ("since", ctypes.c_ulong),
-                ("idle", ctypes.c_ulong), ("events", ctypes.c_ulong))
+class _Idle(ctypes.Structure):  # XScreenSaverInfo
+    _fields_ = (
+        ("window", ctypes.c_ulong),
+        ("state", ctypes.c_int),
+        ("kind", ctypes.c_int),
+        ("since", ctypes.c_ulong),
+        ("idle", ctypes.c_ulong),
+        ("events", ctypes.c_ulong),
+    )
 
 
 @functools.cache

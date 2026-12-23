@@ -1,4 +1,5 @@
 """The way to the computer."""
+
 import asyncio
 import os
 import unittest
@@ -13,8 +14,11 @@ class Ways(Device):
         self.assertEqual(connect.broker_for(5, "a", []), "a")
 
     def test_the_computers_to_choose_from(self) -> None:
-        cases = (({"SETUP": "workgroup", "BROKER": "a", "CONNECTIONS": "b a"}, ["a", "b"]),
-                 ({"SETUP": "workgroup", "BROKER": "a"}, []), ({"SETUP": "domain", "BROKER": "a", "CONNECTIONS": "b"}, []))
+        cases = (
+            ({"SETUP": "workgroup", "BROKER": "a", "CONNECTIONS": "b a"}, ["a", "b"]),
+            ({"SETUP": "workgroup", "BROKER": "a"}, []),
+            ({"SETUP": "domain", "BROKER": "a", "CONNECTIONS": "b"}, []),
+        )
         for settings, hosts in cases:
             with self.subTest(settings):
                 self.settings(**settings)
@@ -22,7 +26,12 @@ class Ways(Device):
 
     def test_signed_in_elsewhere(self) -> None:
         (self.folder / "sessions-elsewhere").write_text("frank|desk2|192.0.2.7\nanna|desk3|\n")
-        cases = (("EXAMPLE\\Frank", "desk2 (192.0.2.7)"), ("frank@example.test", "desk2 (192.0.2.7)"), ("anna", "desk3"), ("bob", ""))
+        cases = (
+            ("EXAMPLE\\Frank", "desk2 (192.0.2.7)"),
+            ("frank@example.test", "desk2 (192.0.2.7)"),
+            ("anna", "desk3"),
+            ("bob", ""),
+        )
         for user, where in cases:
             with self.subTest(user):
                 self.assertEqual(connect.elsewhere(user), where)
@@ -44,8 +53,12 @@ class Ways(Device):
         self.patch(connect, "_routed", lambda ip: _now(True))
         self.patch(connect.shell, "answer", lambda *command, **more: _now("64 bytes from 192.0.2.1"))
         self.patch(connect.shutil, "which", lambda name: "/bin/ping")
-        for server, state, found in (("nobody", "open", "name"), ("pc", "open", "rdp-answers"), ("pc", "refused", "rdp-off"),
-                                     ("pc:4000", "silent", "rdp-off")):
+        for server, state, found in (
+            ("nobody", "open", "name"),
+            ("pc", "open", "rdp-answers"),
+            ("pc", "refused", "rdp-off"),
+            ("pc:4000", "silent", "rdp-off"),
+        ):
             with self.subTest(server, state=state):
                 self.patch(connect, "port_state", lambda *a, state=state: _now(state))
                 self.assertEqual(asyncio.run(connect.diagnose(server)), found)
@@ -60,7 +73,12 @@ class Kerberos(Device):
         (self.folder / "etc/ca/a.crt").write_text("-----BEGIN CERTIFICATE-----\n")
         self.assertTrue(asyncio.run(connect.card_kerberos(conf.Layers(), self.run_folder)))
         written = (self.run_folder / "krb5-signin.conf").read_text()
-        for line in ("default_realm = EXAMPLE.TEST", "pkinit_kdc_hostname = dc1.example.test", " EXAMPLE = {", "  kdc = dc1.example.test"):
+        for line in (
+            "default_realm = EXAMPLE.TEST",
+            "pkinit_kdc_hostname = dc1.example.test",
+            " EXAMPLE = {",
+            "  kdc = dc1.example.test",
+        ):
             self.assertIn(line, written)
 
 

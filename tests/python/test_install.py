@@ -1,4 +1,5 @@
 """The installer: which disk may be erased, the partitions, the questions, the boot loader of the firmware."""
+
 import io
 import shutil
 import tempfile
@@ -11,7 +12,7 @@ from otr import texts
 from otr.install import __main__ as installer
 from otr.install import disks, layout, system, ui
 
-GIB = 1024 ** 3
+GIB = 1024**3
 
 
 class Machine(unittest.TestCase):
@@ -22,7 +23,9 @@ class Machine(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.sys)
         (self.sys / "class/block").mkdir(parents=True)
 
-    def disk(self, name: str, bus: str, size: int = 32 * GIB, removable: str = "0", ro: str = "0", card: str = "") -> Path:
+    def disk(
+        self, name: str, bus: str, size: int = 32 * GIB, removable: str = "0", ro: str = "0", card: str = ""
+    ) -> Path:
         device = self.sys / "devices" / bus / "block" / name
         (device / "device").mkdir(parents=True)
         for file, value in (("size", str(size // 512)), ("removable", removable), ("ro", ro), ("device/type", card)):
@@ -48,26 +51,39 @@ class Machine(unittest.TestCase):
         self.disk("loop0", "virtual")
         self.disk("sdf", "pci0/ata5", size=0)
         box = self.disk("nvme1n1", "pci0/0000:05:00.0")
-        (box.parent.parent / "removable").write_text("removable\n", encoding="utf-8")        # Thunderbolt
+        (box.parent.parent / "removable").write_text("removable\n", encoding="utf-8")  # Thunderbolt
         self.disk("mmcblk0", "platform/mmc0", card="MMC")
         self.disk("mmcblk0boot0", "platform/mmc0boot", card="MMC")
         self.assertEqual(self.found(), ["/dev/mmcblk0", "/dev/sda"])
 
     def test_the_stick_and_disks_in_use_are_left_alone(self) -> None:
-        stick = self.disk("sda", "pci0/ata1")          # an installation medium that looks internal
+        stick = self.disk("sda", "pci0/ata1")  # an installation medium that looks internal
         self.partition(stick, "sda1")
         self.disk("sdb", "pci0/ata2")
         other = self.disk("sdc", "pci0/ata3")
         self.partition(other, "sdc2")
-        busy = disks.used(self.sys, "/dev/sda1 /run/live/medium iso9660 ro 0 0\ntmpfs /run tmpfs rw 0 0\n",
-                          "Filename Type\n/dev/sdc2 partition\n")
+        busy = disks.used(
+            self.sys,
+            "/dev/sda1 /run/live/medium iso9660 ro 0 0\ntmpfs /run tmpfs rw 0 0\n",
+            "Filename Type\n/dev/sdc2 partition\n",
+        )
         self.assertEqual(busy, {"sda", "sdc"})
         self.assertEqual(self.found(tuple(busy)), ["/dev/sdb"])
 
     def test_which_disk_is_taken_without_asking(self) -> None:
-        a, b, sd = (disks.Disk(p, GIB, "", c) for p, c in (("/dev/sda", False), ("/dev/sdb", False), ("/dev/mmcblk1", True)))
-        for found, named, taken in (([a], "", a), ([sd, a], "", a), ([a, b], "", None), ([sd], "", None), ([], "", None),
-                                    ([a, b], "/dev/sdb", b), ([a], "/dev/sdz", None), ([sd], "/dev/mmcblk1", sd)):
+        a, b, sd = (
+            disks.Disk(p, GIB, "", c) for p, c in (("/dev/sda", False), ("/dev/sdb", False), ("/dev/mmcblk1", True))
+        )
+        for found, named, taken in (
+            ([a], "", a),
+            ([sd, a], "", a),
+            ([a, b], "", None),
+            ([sd], "", None),
+            ([], "", None),
+            ([a, b], "/dev/sdb", b),
+            ([a], "/dev/sdz", None),
+            ([sd], "/dev/mmcblk1", sd),
+        ):
             self.assertEqual(disks.automatic(found, named), taken, (found, named))
 
     def test_a_card_is_told_from_an_emmc(self) -> None:
@@ -78,24 +94,31 @@ class Machine(unittest.TestCase):
 class Plans(unittest.TestCase):
     def refused(self, key: str, *args: object) -> None:
         with self.assertRaises(layout.Refused) as why:
-            layout.beside(*args)        # type: ignore[arg-type]
+            layout.beside(*args)  # type: ignore[arg-type]
         self.assertEqual(why.exception.key, key)
 
     @staticmethod
     def windows(label: str, *types: str, size: int = 40 * GIB) -> dict[str, object]:
         """A table with one partition of each type, 4 GiB each, from the start of the disk."""
         step = 4 * GIB // 512
-        return {"label": label, "sectorsize": 512, **({"firstlba": 2048, "lastlba": size // 512 - 34} if label == "gpt" else {}),
-                "partitions": [{"node": f"/dev/sda{n + 1}", "start": 2048 + n * step, "size": step, "type": t} for n, t in enumerate(types)]}
+        return {
+            "label": label,
+            "sectorsize": 512,
+            **({"firstlba": 2048, "lastlba": size // 512 - 34} if label == "gpt" else {}),
+            "partitions": [
+                {"node": f"/dev/sda{n + 1}", "start": 2048 + n * step, "size": step, "type": t}
+                for n, t in enumerate(types)
+            ],
+        }
 
     def test_the_whole_disk(self) -> None:
-        self.assertEqual([p.role for p in layout.whole(4 * 10 ** 9, True)], ["esp", "root"])       # a 4 GB disk
-        self.assertEqual([p.role for p in layout.whole(4 * 10 ** 9, False)], ["bios", "root"])
+        self.assertEqual([p.role for p in layout.whole(4 * 10**9, True)], ["esp", "root"])  # a 4 GB disk
+        self.assertEqual([p.role for p in layout.whole(4 * 10**9, False)], ["bios", "root"])
         self.assertRaises(layout.Refused, layout.whole, GIB, True)
 
     def test_beside_another_system(self) -> None:
         roles = lambda table, efi: [p.role for p in layout.beside(table, 40 * GIB, efi)]
-        self.assertEqual(roles(self.windows("gpt", layout.ESP, "X"), True), ["root"])       # Windows' EFI partition is used
+        self.assertEqual(roles(self.windows("gpt", layout.ESP, "X"), True), ["root"])  # Windows' EFI partition is used
         self.assertEqual(roles(self.windows("gpt", "X"), True), ["esp", "root"])
         self.assertEqual(roles(self.windows("dos", "7"), False), ["root"])
         self.assertEqual(roles(self.windows("gpt", "X"), False), ["bios", "root"])
@@ -105,9 +128,9 @@ class Plans(unittest.TestCase):
     def test_what_is_refused(self) -> None:
         self.refused("INST_NO_SPACE", self.windows("dos", "7", "7"), 9 * GIB, False)
         self.refused("INST_FOUR", self.windows("dos", "7", "7", "7", "7"), 40 * GIB, False)
-        self.refused("INST_OTHER_BOOT", self.windows("dos", "7"), 40 * GIB, True)           # Windows starts the BIOS way
-        self.refused("INST_OTHER_BOOT", self.windows("gpt", layout.ESP), 40 * GIB, False)   # and here the UEFI way
-        self.refused("INST_OTHER_BOOT", {}, 40 * GIB, False)                                # no other system
+        self.refused("INST_OTHER_BOOT", self.windows("dos", "7"), 40 * GIB, True)  # Windows starts the BIOS way
+        self.refused("INST_OTHER_BOOT", self.windows("gpt", layout.ESP), 40 * GIB, False)  # and here the UEFI way
+        self.refused("INST_OTHER_BOOT", {}, 40 * GIB, False)  # no other system
 
     def test_partition_names(self) -> None:
         self.assertEqual((layout.node("/dev/sda", 2), layout.node("/dev/nvme0n1", 2)), ("/dev/sda2", "/dev/nvme0n1p2"))
@@ -126,8 +149,10 @@ class OnAFile(unittest.TestCase):
             image.write(b"\xeb" * 440)
             image.truncate(8 * GIB)
         real = system.run
-        for patch in (mock.patch.object(system, "LOG", folder / "install.log"),
-                      mock.patch.object(system, "run", lambda *c, **k: "" if c[0] == "udevadm" else real(*c, **k))):
+        for patch in (
+            mock.patch.object(system, "LOG", folder / "install.log"),
+            mock.patch.object(system, "run", lambda *c, **k: "" if c[0] == "udevadm" else real(*c, **k)),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -138,7 +163,7 @@ class OnAFile(unittest.TestCase):
         made = system.write_table(self.disk, layout.whole(8 * GIB, True), True)
         self.assertEqual((sorted(made), self.types()), (["esp", "root"], [layout.ESP, layout.LINUX]))
         with open(self.disk, "rb") as image:
-            self.assertEqual(image.read(440), bytes(440))       # the old boot code is gone
+            self.assertEqual(image.read(440), bytes(440))  # the old boot code is gone
         system.run("sfdisk", "--delete", self.disk, "2")
         system.write_table(self.disk, layout.beside(system.table(self.disk), 8 * GIB, True), False)
         self.assertEqual(self.types(), [layout.ESP, layout.LINUX])
@@ -159,7 +184,9 @@ class Questions(unittest.TestCase):
     ONE = disks.Disk("/dev/sda", 8 * GIB, "Disk", False)
     TWO = disks.Disk("/dev/sdb", 8 * GIB, "Disk", False)
 
-    def choose(self, found: list[disks.Disk], mode: str, typed: list[str], named: str = "") -> tuple[disks.Disk | None, int]:
+    def choose(
+        self, found: list[disks.Disk], mode: str, typed: list[str], named: str = ""
+    ) -> tuple[disks.Disk | None, int]:
         english = Path(__file__).parents[2] / "translations/en.txt"
         with mock.patch.object(texts.files, "read", lambda f: english.read_text(encoding="utf-8")):
             console = ui.Console(texts.Texts("en"))
@@ -189,16 +216,30 @@ class Questions(unittest.TestCase):
             self.assertEqual(why.exception.key, key)
 
     def test_the_language_of_the_build_unless_the_site_says_one(self) -> None:
-        for site, locale, expected in (({}, "it_IT.UTF-8", "it"), ({"LANGUAGE": "de"}, "it_IT.UTF-8", "de"),
-                                       ({}, "zh_CN.UTF-8", "en")):
-            with mock.patch.object(installer.conf.files, "read", lambda f, site=site: "".join(
-                    f"{k}={v}\n" for k, v in site.items()) if f == installer.paths.SITE else None):
+        for site, locale, expected in (
+            ({}, "it_IT.UTF-8", "it"),
+            ({"LANGUAGE": "de"}, "it_IT.UTF-8", "de"),
+            ({}, "zh_CN.UTF-8", "en"),
+        ):
+            with mock.patch.object(
+                installer.conf.files,
+                "read",
+                lambda f, site=site: (
+                    "".join(f"{k}={v}\n" for k, v in site.items()) if f == installer.paths.SITE else None
+                ),
+            ):
                 self.assertEqual(installer.language({"LOCALE": locale}), expected)
 
     def test_boot_parameters(self) -> None:
         cmdline = "boot=live otr.install=unattended otr.disk=/dev/sdb quiet"
-        self.assertEqual((installer.option(cmdline, "otr.install"), installer.option(cmdline, "otr.disk"), installer.option(cmdline, "x")),
-                         ("unattended", "/dev/sdb", ""))
+        self.assertEqual(
+            (
+                installer.option(cmdline, "otr.install"),
+                installer.option(cmdline, "otr.disk"),
+                installer.option(cmdline, "x"),
+            ),
+            ("unattended", "/dev/sdb", ""),
+        )
 
 
 class BootLoader(unittest.TestCase):
@@ -226,13 +267,18 @@ class BootLoader(unittest.TestCase):
 
     def test_the_one_of_the_firmware_and_the_other_kind_gone(self) -> None:
         bios, uefi = self.calls(False), self.calls(True)
-        self.assertEqual(bios[0], "dpkg --purge --force-remove-protected --force-depends shim-signed grub-efi-amd64-bin")
+        self.assertEqual(
+            bios[0], "dpkg --purge --force-remove-protected --force-depends shim-signed grub-efi-amd64-bin"
+        )
         self.assertIn("dpkg -i /tmp/grub-pc_2_amd64.deb", bios)
         self.assertIn("grub-install --target=i386-pc /dev/sda", bios)
         self.assertEqual(uefi[0], "dpkg --purge --force-remove-protected --force-depends grub-pc-bin")
-        self.assertIn("grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian --uefi-secure-boot"
-                      " --force-extra-removable", uefi)
-        self.assertFalse(any("removable" in call for call in self.calls(True, alongside=True)))     # Windows keeps its own
+        self.assertIn(
+            "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian --uefi-secure-boot"
+            " --force-extra-removable",
+            uefi,
+        )
+        self.assertFalse(any("removable" in call for call in self.calls(True, alongside=True)))  # Windows keeps its own
         self.assertEqual((bios[-1], uefi[-1]), ("apt-get check", "apt-get check"))
 
     def test_fstab(self) -> None:

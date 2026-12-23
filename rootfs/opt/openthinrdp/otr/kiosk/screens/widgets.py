@@ -1,4 +1,5 @@
 """What the screens are built of."""
+
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -19,8 +20,13 @@ def styled(widget: Gtk.Widget, *classes: str) -> Any:
 
 def label(text: str, style: str, *, chars: int = 52, left: bool = False) -> Gtk.Label:
     """Text on as many lines as it needs, CHARS wide at most."""
-    made = Gtk.Label(label=text, xalign=0 if left else 0.5, wrap=True, max_width_chars=chars,
-                     justify=Gtk.Justification.LEFT if left else Gtk.Justification.CENTER)
+    made = Gtk.Label(
+        label=text,
+        xalign=0 if left else 0.5,
+        wrap=True,
+        max_width_chars=chars,
+        justify=Gtk.Justification.LEFT if left else Gtk.Justification.CENTER,
+    )
     return styled(made, style)
 
 
@@ -73,7 +79,9 @@ def row(*widgets: Gtk.Widget, gap: int = 0, **properties: object) -> Gtk.Box:
     return _box(Gtk.Orientation.HORIZONTAL, widgets, gap, properties)
 
 
-def _box(orientation: Gtk.Orientation, widgets: tuple[Gtk.Widget, ...], gap: int, properties: dict[str, object]) -> Gtk.Box:
+def _box(
+    orientation: Gtk.Orientation, widgets: tuple[Gtk.Widget, ...], gap: int, properties: dict[str, object]
+) -> Gtk.Box:
     box = Gtk.Box(orientation=orientation, spacing=dp(gap), **properties)
     for widget in widgets:
         box.add(widget)
@@ -82,6 +90,7 @@ def _box(orientation: Gtk.Orientation, widgets: tuple[Gtk.Widget, ...], gap: int
 
 def every(milliseconds: int, widget: Gtk.Widget, work: Callable[[], object]) -> None:
     """WORK now and at every interval, until WIDGET is gone."""
+
     def again() -> bool:
         work()
         return True

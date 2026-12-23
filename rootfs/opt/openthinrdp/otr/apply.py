@@ -4,6 +4,7 @@ boot: at startup. now: after a change, the services whose settings changed are s
 changed (the device switches itself off after a session, and a restart or a reload of systemd at every start would
 make the screen wait). One at a time: the boot, the settings screen and the central configuration all start it.
 """
+
 import os
 import re
 import shutil
@@ -26,7 +27,7 @@ PQ_ONLY = "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x
 @dataclass(frozen=True)
 class Run:
     settings: conf.Layers
-    now: bool           # after a change: what changed is started again
+    now: bool  # after a change: what changed is started again
 
 
 def want(on: bool, *units: str) -> None:
@@ -68,7 +69,7 @@ def time_zone(run: Run) -> None:
     clock.symlink_to(wanted)
     (ETC / "timezone").write_text(f"{zone}\n")
     events.event(f"time zone: {zone}")
-    if run.now:         # the power-on alarm is in local time
+    if run.now:  # the power-on alarm is in local time
         shell.succeeds(paths.HOME / "schedule.sh", "alarm")
 
 
@@ -133,13 +134,15 @@ def ssh(run: Run) -> None:
     """Key login only, the keys of /etc/openthinrdp/authorized_keys (management folder or image), no root."""
     keys = paths.ETC / "authorized_keys"
     on = run.settings.get("SSH") == "on" and keys.is_file() and keys.stat().st_size > 0
-    text = ("PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n"
-            f"AuthorizedKeysFile {keys}\nAllowUsers otradmin\n")
+    text = (
+        "PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n"
+        f"AuthorizedKeysFile {keys}\nAllowUsers otradmin\n"
+    )
     # SSH_PQ_ONLY: no classic key exchange at all. Off, OpenSSH 10 still takes ML-KEM with every client that has it
     if run.settings.get("SSH_PQ_ONLY") == "on":
         text += PQ_ONLY
     changed = files.update(ETC / "ssh/sshd_config.d/openthinrdp.conf", text)
-    changed = vault.host_keys(create=on) or changed        # made at the first use of SSH
+    changed = vault.host_keys(create=on) or changed  # made at the first use of SSH
     want(on, "ssh")
     if on and changed:
         shell.succeeds("systemctl", "try-reload-or-restart", "ssh")
@@ -169,13 +172,29 @@ def network(run: Run) -> None:
     """Then the VPN, in a unit of its own: the server's name may need a network still coming, and a child of this
     program would end with the service that ran it."""
     network_apply.apply(run.settings)
-    shell.succeeds("systemd-run", "--collect", "--no-block", "--quiet", f"--unit=openthinrdp-vpn-apply-{os.getpid()}",
-                   paths.HOME / "vpn.sh", "apply")
+    shell.succeeds(
+        "systemd-run",
+        "--collect",
+        "--no-block",
+        "--quiet",
+        f"--unit=openthinrdp-vpn-apply-{os.getpid()}",
+        paths.HOME / "vpn.sh",
+        "apply",
+    )
 
 
 STEPS: tuple[Callable[[Run], None], ...] = (
-    time_servers, report_interval, time_zone, anonymous_data, security_updates, usb, ssh, kiosk_account, certificates,
-    keyboard_layout, network,
+    time_servers,
+    report_interval,
+    time_zone,
+    anonymous_data,
+    security_updates,
+    usb,
+    ssh,
+    kiosk_account,
+    certificates,
+    keyboard_layout,
+    network,
 )
 
 
@@ -185,12 +204,12 @@ def main(arguments: list[str]) -> int:
         if not mine:
             events.event("apply: the lock of another apply was not released in time, gave up")
             return 1
-        pin.migrate()       # a PIN hash that came in a settings file (site stick, package) goes to its file of root
+        pin.migrate()  # a PIN hash that came in a settings file (site stick, package) goes to its file of root
         run = Run(conf.Layers(), now=arguments == ["now"])
         for step in STEPS:
             try:
                 step(run)
-            except Exception as why:            # one step that fails stops no other, the network above all
+            except Exception as why:  # one step that fails stops no other, the network above all
                 events.event(f"apply: {step.__name__} failed: {why}")
     return 0
 

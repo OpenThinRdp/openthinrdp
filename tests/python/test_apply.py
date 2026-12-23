@@ -1,4 +1,5 @@
 """The settings put on the system: each step writes what changed and nothing else; the commands stood in for."""
+
 import subprocess
 import tempfile
 import unittest
@@ -52,11 +53,22 @@ class Steps(unittest.TestCase):
 
     def test_written_only_when_changed(self) -> None:
         for name, step, settings, file, text, then in (
-            ("time servers", apply.time_servers, {"NTP": "ntp.example"}, "systemd/timesyncd.conf.d/openthinrdp.conf",
-             "[Time]\nNTP=ntp.example\nFallbackNTP=\n", "systemctl restart systemd-timesyncd"),
-            ("report interval", apply.report_interval, {"REPORT_INTERVAL": "99"},
-             "systemd/system/openthinrdp-report.timer.d/interval.conf",
-             "[Timer]\nOnUnitActiveSec=\nOnUnitActiveSec=5min\n", "systemctl restart openthinrdp-report.timer"),
+            (
+                "time servers",
+                apply.time_servers,
+                {"NTP": "ntp.example"},
+                "systemd/timesyncd.conf.d/openthinrdp.conf",
+                "[Time]\nNTP=ntp.example\nFallbackNTP=\n",
+                "systemctl restart systemd-timesyncd",
+            ),
+            (
+                "report interval",
+                apply.report_interval,
+                {"REPORT_INTERVAL": "99"},
+                "systemd/system/openthinrdp-report.timer.d/interval.conf",
+                "[Timer]\nOnUnitActiveSec=\nOnUnitActiveSec=5min\n",
+                "systemctl restart openthinrdp-report.timer",
+            ),
         ):
             with self.subTest(name):
                 step(self.run_of(now=True, **settings))
@@ -79,8 +91,10 @@ class Steps(unittest.TestCase):
 
     def test_keyboard(self) -> None:
         for name, settings, layout in (
-            ("of the language", {"LANGUAGE": "fr"}, "fr"), ("another language", {"LANGUAGE": "nl"}, "us"),
-            ("set", {"LANGUAGE": "fr", "KEYBOARD": "ch"}, "ch"), ("nothing", {}, "us"),
+            ("of the language", {"LANGUAGE": "fr"}, "fr"),
+            ("another language", {"LANGUAGE": "nl"}, "us"),
+            ("set", {"LANGUAGE": "fr", "KEYBOARD": "ch"}, "ch"),
+            ("nothing", {}, "us"),
         ):
             with self.subTest(name):
                 run = self.run_of(**settings)
@@ -102,7 +116,8 @@ class Steps(unittest.TestCase):
         (self.dir / "mounts").write_text(
             "/dev/sda1 /boot/efi vfat rw 0 0\n/dev/sda2 /media/internal ext4 rw 0 0\n"
             "/dev/sdb1 /media/passed ext4 rw 0 0\n"
-            "/dev/mmcblk0p1 /media/card vfat rw 0 0\n/dev/sde1 /mnt/other ext4 rw 0 0\n")
+            "/dev/mmcblk0p1 /media/card vfat rw 0 0\n/dev/sde1 /mnt/other ext4 rw 0 0\n"
+        )
 
         def stays(_libraries: str, _code: str, name: str) -> subprocess.CompletedProcess[bytes]:
             return subprocess.CompletedProcess([], int(name == "sdb1"))
@@ -135,8 +150,11 @@ class Steps(unittest.TestCase):
             raise OSError("disk full")
 
         done: list[str] = []
-        with mock.patch.object(apply, "STEPS", (broken, lambda _run: done.append("network"))), \
-                mock.patch.object(apply.device, "APPLYING", self.dir / "lock"), mock.patch.object(apply.pin, "migrate"):
+        with (
+            mock.patch.object(apply, "STEPS", (broken, lambda _run: done.append("network"))),
+            mock.patch.object(apply.device, "APPLYING", self.dir / "lock"),
+            mock.patch.object(apply.pin, "migrate"),
+        ):
             self.assertEqual(apply.main(["boot"]), 0)
         self.assertEqual((done, self.said), (["network"], ["apply: broken failed: disk full"]))
 

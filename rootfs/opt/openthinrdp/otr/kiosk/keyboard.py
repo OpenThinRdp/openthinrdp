@@ -1,12 +1,32 @@
 """The layout of the keyboard."""
+
 from .. import paths, shell
 from ..conf import Layers
 
 # the layouts offered, by the name they have in their own language
-NAMES = {"us": "English (US)", "gb": "English (UK)", "it": "Italiano", "de": "Deutsch", "fr": "Français", "es": "Español", "pt": "Português",
-         "br": "Português (Brasil)", "ch": "Schweiz / Suisse", "be": "Belgique / België", "nl": "Nederlands", "dk": "Dansk", "se": "Svenska",
-         "no": "Norsk", "fi": "Suomi", "pl": "Polski", "cz": "Čeština", "hu": "Magyar", "tr": "Türkçe", "latam": "Español (Latinoamérica)"}
-OWN = {"it", "de", "fr", "es"}          # the languages whose usual keyboard has their name; the others type on an American one
+NAMES = {
+    "us": "English (US)",
+    "gb": "English (UK)",
+    "it": "Italiano",
+    "de": "Deutsch",
+    "fr": "Français",
+    "es": "Español",
+    "pt": "Português",
+    "br": "Português (Brasil)",
+    "ch": "Schweiz / Suisse",
+    "be": "Belgique / België",
+    "nl": "Nederlands",
+    "dk": "Dansk",
+    "se": "Svenska",
+    "no": "Norsk",
+    "fi": "Suomi",
+    "pl": "Polski",
+    "cz": "Čeština",
+    "hu": "Magyar",
+    "tr": "Türkçe",
+    "latam": "Español (Latinoamérica)",
+}
+OWN = {"it", "de", "fr", "es"}  # the languages whose usual keyboard has their name; the others type on an American one
 
 
 def of_language(language: str) -> str:
@@ -21,4 +41,4 @@ async def use(layout: str) -> None:
     await shell.answer("setxkbmap", layout)
     for line in (await shell.answer("setxkbmap", "-query")).splitlines():
         if line.startswith("layout:"):
-            (paths.KIOSK_RUN / "kiosk.kbd").write_text(f"{line.split()[1]}\n")      # what X really has, for the report
+            (paths.KIOSK_RUN / "kiosk.kbd").write_text(f"{line.split()[1]}\n")  # what X really has, for the report

@@ -1,4 +1,5 @@
 """The report of the device: what it takes from the management folder and what it puts there."""
+
 import hashlib
 import os
 import tempfile
@@ -19,7 +20,8 @@ NOW = time.mktime((2026, 1, 1, 12, 0, 0, 0, 0, -1))
 
 
 class Folder(unittest.TestCase):
-    """A device and a management folder that is a directory; a file signed with the key of the site has a .sig next to it."""
+    """A device and a management folder that is a directory; a file signed with the key of the site has a .sig next to
+    it."""
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
@@ -27,9 +29,13 @@ class Folder(unittest.TestCase):
         self.dir = Path(temporary.name)
         for name in ("state", "etc", "log", "share/config"):
             (self.dir / name).mkdir(parents=True)
-        patched = (mock.patch.object(paths, "STATE", self.dir / "state"), mock.patch.object(paths, "ETC", self.dir / "etc"),
-                   mock.patch.object(paths, "LOG", self.dir / "log"), mock.patch.object(paths, "EVENTS", self.dir / "ev"),
-                   mock.patch.object(Trust, "signed_by_site", lambda _self, copy: Path(f"{copy}.sig").exists()))
+        patched = (
+            mock.patch.object(paths, "STATE", self.dir / "state"),
+            mock.patch.object(paths, "ETC", self.dir / "etc"),
+            mock.patch.object(paths, "LOG", self.dir / "log"),
+            mock.patch.object(paths, "EVENTS", self.dir / "ev"),
+            mock.patch.object(Trust, "signed_by_site", lambda _self, copy: Path(f"{copy}.sig").exists()),
+        )
         for p in patched:
             p.start()
             self.addCleanup(p.stop)
@@ -63,10 +69,16 @@ class AtBoot(Folder):
         # a mount with no network yet is an error of the kernel in the journal of every start
         answers = ["silent", "silent", "open"]
         asked: list[int] = []
-        with (mock.patch.object(Share, "mounted", return_value=False), mock.patch.object(Share, "_mount", lambda _: asked.append(len(answers))),
-              mock.patch.object(why, "knock", lambda *_: answers.pop(0)), mock.patch.object(hardware, "read", return_value="20 1"),
-              mock.patch.object(time, "sleep"), mock.patch.object(share, "MOUNT", self.dir / "mnt"),
-              mock.patch.object(tempfile, "TemporaryDirectory"), mock.patch("subprocess.run")):
+        with (
+            mock.patch.object(Share, "mounted", return_value=False),
+            mock.patch.object(Share, "_mount", lambda _: asked.append(len(answers))),
+            mock.patch.object(why, "knock", lambda *_: answers.pop(0)),
+            mock.patch.object(hardware, "read", return_value="20 1"),
+            mock.patch.object(time, "sleep"),
+            mock.patch.object(share, "MOUNT", self.dir / "mnt"),
+            mock.patch.object(tempfile, "TemporaryDirectory"),
+            mock.patch("subprocess.run"),
+        ):
             with Share("//fs/folder", "", self.dir / "report.log"):
                 pass
         self.assertEqual(asked, [0])
@@ -80,10 +92,15 @@ class Manifests(unittest.TestCase):
 
     def test_refused(self) -> None:
         head = "FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=off\n"
-        for text, wrong in (("\ufeff" + self.GOOD, "line 1 not understood"), (head + "rm -rf /\n", "line 4 not understood"),
-                          (head + f"FILE {SHA} config/../x\n", "line 4"), (head + f"FILE {SHA} /etc/passwd\n", "line 4"),
-                          ("SERIAL=1\n", "format missing"), ("FORMAT=1\nSERIAL=x\n", "SERIAL"),
-                          ("FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=no\n", "CONFIG_SIGNED")):
+        for text, wrong in (
+            ("\ufeff" + self.GOOD, "line 1 not understood"),
+            (head + "rm -rf /\n", "line 4 not understood"),
+            (head + f"FILE {SHA} config/../x\n", "line 4"),
+            (head + f"FILE {SHA} /etc/passwd\n", "line 4"),
+            ("SERIAL=1\n", "format missing"),
+            ("FORMAT=1\nSERIAL=x\n", "SERIAL"),
+            ("FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=no\n", "CONFIG_SIGNED"),
+        ):
             with self.assertRaisesRegex(Refused, wrong):
                 parse_manifest(text)
 
@@ -138,7 +155,9 @@ class Pictures(Folder):
     def test_the_picture_of_the_device_wins_and_gone_is_the_image_s_again(self) -> None:
         self.put("config/branding/logo.png", png(200, 80, "common"))
         self.sync()
-        self.assertEqual((self.used(), self.state("branding/source")), (png(200, 80, "common"), "logo=common\nsplash=image\n"))
+        self.assertEqual(
+            (self.used(), self.state("branding/source")), (png(200, 80, "common"), "logo=common\nsplash=image\n")
+        )
         self.put("config/branding/thin1/logo.png", png(100, 40))
         self.sync()
         self.assertEqual(self.used(), png(100, 40))
@@ -156,7 +175,9 @@ class Pictures(Folder):
                 self.put("config/branding/logo.png", wrong)
                 self.sync()
                 self.sync()
-                self.assertEqual((self.used(), self.state("branding/source")), (png(200, 80), "logo=common\nsplash=image\n"))
+                self.assertEqual(
+                    (self.used(), self.state("branding/source")), (png(200, 80), "logo=common\nsplash=image\n")
+                )
         self.assertEqual(self.events().count("logo of the management folder REJECTED (common): not a PNG"), 2)
 
     def test_signing_required_takes_a_signed_picture_only(self) -> None:
@@ -170,8 +191,11 @@ class Pictures(Folder):
 
     def test_with_a_manifest_only_the_listed_file_and_a_listed_one_missing_stays(self) -> None:
         listed = hashlib.sha256(files.to_bytes(png(1, 1, "a"))).hexdigest()
-        self.put("config/MANIFEST.conf", f"FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=required\nFILE {listed} config/branding/logo.png\n",
-                 signed=True)
+        self.put(
+            "config/MANIFEST.conf",
+            f"FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=required\nFILE {listed} config/branding/logo.png\n",
+            signed=True,
+        )
         self.put("config/branding/logo.png", png(1, 1, "b"))
         self.sync(required=True)
         self.assertIsNone(self.used())
@@ -191,7 +215,9 @@ class Settings(Folder):
         self.put("config/common.conf", "BROKER=b\n")
         self.put("config/groups/sales/_group.conf", "LANGUAGE=xx\n")
         self.settings()
-        self.assertEqual((self.state("central-group.conf"), self.state("central-group-name")), ("LANGUAGE=xx\n", "sales\n"))
+        self.assertEqual(
+            (self.state("central-group.conf"), self.state("central-group-name")), ("LANGUAGE=xx\n", "sales\n")
+        )
         self.assertEqual(self.state("central-keys"), "BROKER\nLANGUAGE\n")
         self.assertEqual((paths.STATE / "central-common.conf").stat().st_mode & 0o777, 0o600)
         self.assertIn("language xx of the central settings: no file on this device", self.events())
@@ -237,7 +263,7 @@ class Languages(Folder):
         parts.languages(self.trust())
         (self.share.root / "config/lang/eo.txt").unlink()
         parts.languages(self.trust(required=True))
-        self.assertEqual(self.own(), ["eo.txt"])                # signing on: only a signed manifest removes it
+        self.assertEqual(self.own(), ["eo.txt"])  # signing on: only a signed manifest removes it
         (paths.STATE / "signed.required").unlink()
         parts.languages(self.trust())
         self.assertEqual(self.own(), [])
@@ -294,24 +320,35 @@ class Sending(Folder):
         self.assertFalse(done.exists())
         waiting = paths.STATE / "diag/a.tar.gz"
         waiting.touch()
-        (self.share.root / "diag/a.tar.gz/x").mkdir(parents=True)          # the copy fails
+        (self.share.root / "diag/a.tar.gz/x").mkdir(parents=True)  # the copy fails
         with mock.patch.object(run.bundle, "collect"):
             run.diagnostics(self.share, "thin1")
             self.assertTrue(waiting.exists() and done.exists())
             (self.share.root / "diag/a.tar.gz/x").rmdir()
             (self.share.root / "diag/a.tar.gz").rmdir()
             run.diagnostics(self.share, "thin1")
-        self.assertTrue((self.share.root / "diag/a.tar.gz").is_file() and (paths.STATE / "diag/sent/a.tar.gz").is_file())
+        self.assertTrue(
+            (self.share.root / "diag/a.tar.gz").is_file() and (paths.STATE / "diag/sent/a.tar.gz").is_file()
+        )
 
     def test_a_new_device_sends_its_data_before_the_central_settings(self) -> None:
         done: list[str] = []
         device = mock.Mock()
         device.return_value.settings.get.return_value = "off"
-        with mock.patch.multiple(run, statistics=lambda level: done.append(f"stats {level}"), folder=mock.DEFAULT,
-                                 updates=mock.DEFAULT, program=lambda name, *a, **k: done.append(name), OUT=self.dir / "out"), \
-                mock.patch.object(status, "Device", device), mock.patch.object(status, "collect", return_value=""), \
-                mock.patch("otr.shell.call", return_value=mock.Mock(returncode=1)), \
-                mock.patch.object(conf.Layers, "get", return_value="off"):
+        with (
+            mock.patch.multiple(
+                run,
+                statistics=lambda level: done.append(f"stats {level}"),
+                folder=mock.DEFAULT,
+                updates=mock.DEFAULT,
+                program=lambda name, *a, **k: done.append(name),
+                OUT=self.dir / "out",
+            ),
+            mock.patch.object(status, "Device", device),
+            mock.patch.object(status, "collect", return_value=""),
+            mock.patch("otr.shell.call", return_value=mock.Mock(returncode=1)),
+            mock.patch.object(conf.Layers, "get", return_value="off"),
+        ):
             run.report()
         self.assertEqual(done, ["stats off", "central-apply.sh", "branding.sh", "stats "])
 
@@ -330,7 +367,11 @@ class Summary(Folder):
         self.assertTrue(summary.row(report("a;", DEFAULT_USER='=x"'), NOW).startswith('"ok";"a";'))
         self.assertIn('"\'=x"""', summary.row(report("a", DEFAULT_USER='=x"'), NOW))
         self.assertIn("NOT UPDATED for 20 min", summary.row(report("a"), NOW + 1200))
-        others = [report("me", SESSION="active (x)"), report("pc2", SESSION="active (DOM\\Mario@d.test)"), report("pc3")]
+        others = [
+            report("me", SESSION="active (x)"),
+            report("pc2", SESSION="active (DOM\\Mario@d.test)"),
+            report("pc3"),
+        ]
         self.assertEqual(summary.elsewhere(others, "me", NOW), "mario|pc2|10.0.0.2\n")
         self.assertEqual(summary.elsewhere(others, "me", NOW + 660), "")
 
@@ -364,22 +405,29 @@ class Status(unittest.TestCase):
         self.assertEqual(status.line("USB", "a\nSOFTWARE=fake\x7f"), "USB=aSOFTWARE=fake")
 
     def test_the_updates_of_the_system(self) -> None:
-        log = ("2026-01-02 03:00:00,1 INFO Starting unattended upgrades script\n"
-               "2026-01-02 03:00:01,1 INFO Packages that will be upgraded: a b\n"
-               "2026-01-03 03:00:00,1 INFO Starting unattended upgrades script\n"
-               "2026-01-04 03:00:00,1 INFO Starting unattended upgrades script\ndry-run\n")
+        log = (
+            "2026-01-02 03:00:00,1 INFO Starting unattended upgrades script\n"
+            "2026-01-02 03:00:01,1 INFO Packages that will be upgraded: a b\n"
+            "2026-01-03 03:00:00,1 INFO Starting unattended upgrades script\n"
+            "2026-01-04 03:00:00,1 INFO Starting unattended upgrades script\ndry-run\n"
+        )
         self.assertEqual(status.unattended(log), ("2026-01-03 03:00:00", "2026-01-02 03:00:00 (2 packages)"))
 
     def test_the_address_of_the_default_route_when_the_main_adapter_has_none(self) -> None:
-        with mock.patch.object(status.hardware, "network", return_value=mock.Mock(main="eth0")), \
-                mock.patch.object(status.hardware, "route", return_value=("10.0.0.1", "eth1")), \
-                mock.patch.object(status.hardware, "address", {"eth1": "10.0.0.5/24"}.get):
+        with (
+            mock.patch.object(status.hardware, "network", return_value=mock.Mock(main="eth0")),
+            mock.patch.object(status.hardware, "route", return_value=("10.0.0.1", "eth1")),
+            mock.patch.object(status.hardware, "address", {"eth1": "10.0.0.5/24"}.get),
+        ):
             device = status.Device()
         self.assertEqual((device.nic, device.address), ("eth1", "10.0.0.5/24"))
 
     def test_the_power_recovery_of_a_dell(self) -> None:
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(status, "DELL", Path(folder) / "attributes"), \
-                mock.patch("otr.shell.succeeds") as modprobe:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.object(status, "DELL", Path(folder) / "attributes"),
+            mock.patch("otr.shell.succeeds") as modprobe,
+        ):
             dell, other = (mock.Mock(model=mock.Mock(vendor=v)) for v in ("Dell Inc.", "Other"))
             self.assertIsNone(status.ac_recovery(other))
             modprobe.assert_not_called()

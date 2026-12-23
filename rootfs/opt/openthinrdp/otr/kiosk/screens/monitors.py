@@ -1,4 +1,6 @@
-"""The screens: which one is the main one and their order from left to right. Each shows its number while this is open."""
+"""The screens: which one is the main one and their order from left to right. Each shows its number while this is
+open."""
+
 from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
@@ -30,7 +32,7 @@ class Order:
     """The screens from left to right; a button between two neighbours swaps them."""
 
     def __init__(self, numbers: list[str], value: str) -> None:
-        self.numbers, self.value = list(numbers), value         # the value of the setting: "" = automatic
+        self.numbers, self.value = list(numbers), value  # the value of the setting: "" = automatic
         self.box = row(gap=8)
         self._draw()
 
@@ -44,7 +46,7 @@ class Order:
         self.box.show_all()
 
     def swap(self, at: int) -> None:
-        self.numbers[at - 1:at + 1] = self.numbers[at - 1:at + 1][::-1]
+        self.numbers[at - 1 : at + 1] = self.numbers[at - 1 : at + 1][::-1]
         self.value = ",".join(self.numbers)
         self._draw()
 
@@ -66,10 +68,16 @@ async def open(kiosk: "Kiosk") -> None:
             main = chooser(screens(kiosk, "DISPLAY_PRIMARY"), before["DISPLAY_PRIMARY"] or "auto")
             automatic = button(say.show("AUTOMATIC"), "secondary", order.reset)
             buttons = [Button("close", say.show("CANCEL")), Button("save", say.show("SAVE"), main=True)]
-            for widget in (icon("screens", size=40), label(say.show("SCREENS"), "heading"), label(say.show("SCREENS_TEXT"), "text"),
-                           label(say.show("Label_DISPLAY_PRIMARY"), "field", left=True), main,
-                           label(say.show("Label_DISPLAY_ORDER"), "field", left=True), row(order.box, automatic, gap=14),
-                           actions(page, buttons, halign=Gtk.Align.END)):
+            for widget in (
+                icon("screens", size=40),
+                label(say.show("SCREENS"), "heading"),
+                label(say.show("SCREENS_TEXT"), "text"),
+                label(say.show("Label_DISPLAY_PRIMARY"), "field", left=True),
+                main,
+                label(say.show("Label_DISPLAY_ORDER"), "field", left=True),
+                row(order.box, automatic, gap=14),
+                actions(page, buttons, halign=Gtk.Align.END),
+            ):
                 page.card.add(widget)
             page.escape("close")
             page.body.show_all()
@@ -83,6 +91,8 @@ async def open(kiosk: "Kiosk") -> None:
         return
     answer = await kiosk.save(**chosen)
     if not answer.code:
-        event(f"screens chosen on the sign-in screen: main {chosen['DISPLAY_PRIMARY']}, order {chosen['DISPLAY_ORDER']}")
+        event(
+            f"screens chosen on the sign-in screen: main {chosen['DISPLAY_PRIMARY']}, order {chosen['DISPLAY_ORDER']}"
+        )
         return
     await kiosk.screens.ask("error", say.show("INVALID"), "\n".join(answer.lines), ok(say))

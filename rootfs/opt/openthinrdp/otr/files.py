@@ -1,4 +1,5 @@
 """Files read as text whatever their bytes are, and written whole or not at all."""
+
 import contextlib
 import fcntl
 import os
@@ -8,7 +9,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 ENCODING = "utf-8"
-ERRORS = "surrogateescape"           # a byte that is not UTF-8 comes back out as it went in
+ERRORS = "surrogateescape"  # a byte that is not UTF-8 comes back out as it went in
 
 
 def to_bytes(text: str) -> bytes:
@@ -53,7 +54,8 @@ def locked(path: Path, wait: float) -> Iterator[bool]:
 
 
 def write(path: Path, text: str, mode: int = 0o644) -> None:
-    """The file with the new text, on the disk before it takes the place of the old one. OSError: the old one is there."""
+    """The file with the new text, on the disk before it takes the place of the old one. OSError: the old one is
+    there."""
     fd, new = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as f:

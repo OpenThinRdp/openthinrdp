@@ -1,4 +1,5 @@
 """The work of the kiosk once X is there: sign-in and session, over and over, and what goes on beside them."""
+
 import asyncio
 import collections
 import sys
@@ -17,10 +18,18 @@ from .screens import update
 from .signin import SignInScreen
 from .state import Kiosk
 
-FAILURES, WITHIN = 3, 60                        # that many errors in so many seconds: better a new start than a screen that flickers
+FAILURES, WITHIN = 3, 60  # that many errors in so many seconds: better a new start than a screen that flickers
 # what the page of now is drawn from, beside the monitors
-DRAWN_FROM = (paths.CONF, paths.SITE, paths.STATE / "central-keys", paths.STATE / "branding/splash.png", paths.STATE / "branding/logo.png",
-              notice.NOTICE, notice.NEWER, paths.NEW_KIOSK)
+DRAWN_FROM = (
+    paths.CONF,
+    paths.SITE,
+    paths.STATE / "central-keys",
+    paths.STATE / "branding/splash.png",
+    paths.STATE / "branding/logo.png",
+    notice.NOTICE,
+    notice.NEWER,
+    paths.NEW_KIOSK,
+)
 
 
 def _place(error: BaseException) -> str:
@@ -63,7 +72,7 @@ async def _video_engine(kiosk: Kiosk) -> None:
 
 
 async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
-    (paths.KIOSK_RUN / "kiosk.user").unlink(missing_ok=True)       # a session that ended with the kiosk of before
+    (paths.KIOSK_RUN / "kiosk.user").unlink(missing_ok=True)  # a session that ended with the kiosk of before
     settings = Layers()
     monitors = Monitors(settings)
     kiosk = Kiosk(settings, monitors, await monitors.arrange())
@@ -72,8 +81,13 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     event("kiosk started")
     watching = _watch_files(kiosk)
     async with asyncio.TaskGroup() as tasks:
-        for work in (xserver.window_manager(paths.HOME / "openbox-rc.xml"), shell.answer("numlockx", "on"), monitors.watch(),
-                     update.watch(kiosk), _forever(kiosk)):
+        for work in (
+            xserver.window_manager(paths.HOME / "openbox-rc.xml"),
+            shell.answer("numlockx", "on"),
+            monitors.watch(),
+            update.watch(kiosk),
+            _forever(kiosk),
+        ):
             tasks.create_task(work)
         code = await server.wait()
         print(f"the X server ended (code {code}): the kiosk ends with it", file=sys.stderr)

@@ -1,4 +1,5 @@
 """The pointer of the mouse, hidden while nobody moves it: the screens are often used by touch."""
+
 import contextlib
 import subprocess
 from collections.abc import Iterator

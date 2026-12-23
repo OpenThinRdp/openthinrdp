@@ -1,4 +1,5 @@
 """The signatures: made here with OpenSSL and gpg, and one made by Windows (the manager)."""
+
 import shutil
 import subprocess
 import tempfile
@@ -43,10 +44,30 @@ class SignedTest(unittest.TestCase):
         return key
 
     def sign(self, openpgp: str = "site", mldsa: str = "") -> None:
-        run(*self.gpg, "--local-user", f"{openpgp}@example.invalid", "--armor", "--detach-sign", "-o", f"{self.file}.sig", self.file)
+        run(
+            *self.gpg,
+            "--local-user",
+            f"{openpgp}@example.invalid",
+            "--armor",
+            "--detach-sign",
+            "-o",
+            f"{self.file}.sig",
+            self.file,
+        )
         Path(f"{self.file}.mldsa").unlink(missing_ok=True)
         if mldsa:
-            run("openssl", "pkeyutl", "-sign", "-inkey", self.dir / f"{mldsa}.key", "-rawin", "-in", self.file, "-out", self.dir / "raw")
+            run(
+                "openssl",
+                "pkeyutl",
+                "-sign",
+                "-inkey",
+                self.dir / f"{mldsa}.key",
+                "-rawin",
+                "-in",
+                self.file,
+                "-out",
+                self.dir / "raw",
+            )
             text = signed.base64.b64encode((self.dir / "raw").read_bytes()).decode()
             Path(f"{self.file}.mldsa").write_text(f"OTR-MLDSA65 1\n{text}\n")
 
@@ -104,8 +125,12 @@ class SignedTest(unittest.TestCase):
 
     def test_fingerprints(self) -> None:
         key = self.keys["site"]
-        listed = subprocess.run([*map(str, self.gpg), "--with-colons", "--fingerprint", "site@example.invalid"], check=True,
-                                capture_output=True, text=True).stdout
+        listed = subprocess.run(
+            [*map(str, self.gpg), "--with-colons", "--fingerprint", "site@example.invalid"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
         fingerprint = next(line for line in listed.splitlines() if line.startswith("fpr")).split(":")[9]
         self.assertEqual(key.fingerprints[0], fingerprint)
         run(*self.gpg, "--dearmor", "-o", self.dir / "binary", key.openpgp)
@@ -118,7 +143,12 @@ class SignedTest(unittest.TestCase):
 
 class UpdateTest(unittest.TestCase):
     def test_hours(self) -> None:
-        for hours, inside in (("02-05", {2, 3, 4}), ("22-6", {22, 23, 0, 1, 2, 3, 4, 5}), ("3-3", set(range(24))), ("", set(range(24)))):
+        for hours, inside in (
+            ("02-05", {2, 3, 4}),
+            ("22-6", {22, 23, 0, 1, 2, 3, 4, 5}),
+            ("3-3", set(range(24))),
+            ("", set(range(24))),
+        ):
             self.assertEqual({hour for hour in range(24) if not outside(hours, hour)}, inside, hours)
 
     def test_index(self) -> None:
@@ -126,8 +156,14 @@ class UpdateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "LATEST.txt"
             self.assertIsNone(Index.read(file))
-            for text, version in ((good, "1.2.3"), (good.replace("\n", "\r\n"), "1.2.3"), (good.replace("=1.2.3", "=1 2"), None),
-                                  (good.replace("=open", "=../open"), None), (good.replace("tar.gz", "zip"), None), (good[:-2], None)):
+            for text, version in (
+                (good, "1.2.3"),
+                (good.replace("\n", "\r\n"), "1.2.3"),
+                (good.replace("=1.2.3", "=1 2"), None),
+                (good.replace("=open", "=../open"), None),
+                (good.replace("tar.gz", "zip"), None),
+                (good[:-2], None),
+            ):
                 file.write_text(text, newline="")
                 index = Index.read(file)
                 self.assertEqual(index and index.version, version, text)

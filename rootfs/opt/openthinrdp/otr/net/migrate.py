@@ -1,10 +1,10 @@
 """From ifupdown and dhcpcd to networkd and resolved on a device already installed, and back (network.sh).
 
 At every start (openthinrdp-network.service). The new network has to reach what the old one reached at this same start,
-within 60 s; if not the old one is back by itself, and no second try before another version or other network settings (apply.py).
-A start cut off in the middle is undone at the next one (and by ExecStopPost: "recover"). Going back to a version from
-before this one brings the old network back.
-"""
+within 60 s; if not the old one is back by itself, and no second try before another version or other network settings
+(apply.py). A start cut off in the middle is undone at the next one (and by ExecStopPost: "recover"). Going back to a
+version from before this one brings the old network back."""
+
 import json
 import re
 import socket
@@ -33,8 +33,14 @@ class Reach:
 
     def lacks(self, before: "Reach") -> str:
         """What BEFORE had and this has not, "" when nothing."""
-        missing = [name for name, had, has in (("no address", before.address, self.address),
-                                               ("the gateway does not answer", before.gateway, self.gateway)) if had and not has]
+        missing = [
+            name
+            for name, had, has in (
+                ("no address", before.address, self.address),
+                ("the gateway does not answer", before.gateway, self.gateway),
+            )
+            if had and not has
+        ]
         return ", ".join(missing + [f"{server} not reached" for server in sorted(before.servers - self.servers)])
 
 
@@ -63,7 +69,7 @@ def boot(machine: Machine) -> None:
         recover(machine)
     elif state == "failed" and rest.split(" ")[0] == machine.version:
         return
-    elif not machine.has_old():                      # an image made for networkd: nothing to keep
+    elif not machine.has_old():  # an image made for networkd: nothing to keep
         machine.to_new()
         machine.keep(f"new {machine.version}")
     else:
@@ -75,7 +81,7 @@ def switch(machine: Machine) -> None:
     if not before.address:
         machine.event("network: no network at this start, the switch to networkd waits for the next one")
         return
-    if problem := machine.prepare():                # nothing was touched: again at every start
+    if problem := machine.prepare():  # nothing was touched: again at every start
         machine.event(f"network: still on ifupdown, where its settings cannot be changed: {problem}")
         return
     machine.keep(f"trying {machine.version}")
@@ -94,8 +100,10 @@ def recover(machine: Machine) -> None:
 def _back(machine: Machine, why_: str) -> None:
     machine.to_old()
     machine.keep(f"failed {machine.version} {why_}")
-    machine.event(f"network: the switch to networkd failed ({why_}): the old network is back, tried again with the next "
-                  "version or when its settings change")
+    machine.event(
+        f"network: the switch to networkd failed ({why_}): the old network is back, tried again with the next "
+        "version or when its settings change"
+    )
 
 
 class This:
@@ -117,7 +125,10 @@ class This:
     def has_old(self) -> bool:
         """ifupdown is there and has adapters to bring up (an image may carry the program with nothing but lo)."""
         configured = files.read(Path("/etc/network/interfaces")) or ""
-        return Path("/usr/sbin/ifup").exists() and re.search(r"^iface (?!lo )\S+ inet ", configured, re.MULTILINE) is not None
+        return (
+            Path("/usr/sbin/ifup").exists()
+            and re.search(r"^iface (?!lo )\S+ inet ", configured, re.MULTILINE) is not None
+        )
 
     def older(self, version: str) -> bool:
         return run("dpkg", "--compare-versions", self.version, "lt", version).returncode == 0
@@ -134,16 +145,20 @@ class This:
             time.sleep(1)
 
     def prepare(self) -> str:
-        """resolved, installed here and not by the update: its setup takes resolv.conf over. Why it cannot be, "" when it is."""
+        """resolved, installed here and not by the update: its setup takes resolv.conf over. Why it cannot be, "" when
+        it is."""
         if not RESOLV_WAS.exists() and (now := files.read(RESOLV)):
             files.write(RESOLV_WAS, now)
         if RESOLVED.exists():
             return ""
-        said = shell.call("common apt", 'apt_update; w=$(apt_fits systemd-resolved)\n[ -n "$w" ] || { chattr -i /etc/resolv.conf\n'
-                          'apt_install systemd-resolved >&2; } || w="apt could not install it"\n'
-                          # the bus was started before the account of resolved was made: until it reads its rules again nothing
-                          # reaches resolved, and each resolvconf of the old network (at its stop) waits 25 s, then fails
-                          '[ -n "$w" ] || { systemctl reload dbus; systemctl restart systemd-resolved; } >&2; printf %s "$w"')
+        said = shell.call(
+            "common apt",
+            'apt_update; w=$(apt_fits systemd-resolved)\n[ -n "$w" ] || { chattr -i /etc/resolv.conf\n'
+            'apt_install systemd-resolved >&2; } || w="apt could not install it"\n'
+            # the bus was started before the account of resolved was made: until it reads its rules again nothing
+            # reaches resolved, and each resolvconf of the old network (at its stop) waits 25 s, then fails
+            '[ -n "$w" ] || { systemctl reload dbus; systemctl restart systemd-resolved; } >&2; printf %s "$w"',
+        )
         return f"systemd-resolved: {said.stdout.decode(errors='replace')}" if said.stdout else ""
 
     def to_new(self) -> str:
@@ -177,7 +192,7 @@ class This:
             RESOLV_WAS.unlink()
         run("systemctl", "unmask", *OLD_UNITS)
         run("ip", "link", "del", "otr-wg")
-        for nic in wired() + wireless():             # ifup refuses an address that is already there
+        for nic in wired() + wireless():  # ifup refuses an address that is already there
             run("ip", "addr", "flush", "dev", nic)
         run("systemctl", "restart", "networking.service")
         run("ifup", "-a", "--allow=hotplug")
@@ -199,8 +214,11 @@ def _measure(servers: dict[str, tuple[str, int]]) -> Reach:
     nics = wired() + wireless()
     routes = json.loads(run("ip", "-j", "-4", "route", "show", "default").stdout or "[]")
     gateway = next((r for r in routes if r.get("dev") in nics), None)
-    return Reach(any(address(n) for n in nics), gateway is not None and _answers(gateway.get("gateway", ""), gateway["dev"]),
-                 frozenset(name for name, (host, port) in servers.items() if why.knock(host, port, 3) == "open"))
+    return Reach(
+        any(address(n) for n in nics),
+        gateway is not None and _answers(gateway.get("gateway", ""), gateway["dev"]),
+        frozenset(name for name, (host, port) in servers.items() if why.knock(host, port, 3) == "open"),
+    )
 
 
 def _answers(gateway: str, nic: str) -> bool:

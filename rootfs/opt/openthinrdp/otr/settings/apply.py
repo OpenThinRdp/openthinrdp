@@ -1,4 +1,5 @@
 """The settings just saved put to use: the secrets, the name of the device, then the programs that apply the rest."""
+
 import re
 import socket
 import subprocess
@@ -9,7 +10,11 @@ from ..net import wifi as net_wifi
 from .check import Check
 
 HOSTS = Path("/etc/hosts")
-PROGRAMS = (("browser-policy.sh",), ("schedule.sh", "alarm"), ("apply.sh", "now"))      # the alarm at once with the new times
+PROGRAMS = (
+    ("browser-policy.sh",),
+    ("schedule.sh", "alarm"),
+    ("apply.sh", "now"),
+)  # the alarm at once with the new times
 
 
 def wifi(keys: dict[str, str]) -> bool:
@@ -48,7 +53,10 @@ def secrets(check: Check) -> list[str]:
 
 def host_name(name: str, domain: str) -> None:
     if socket.gethostname() != name:
-        done = subprocess.run(["hostnamectl", "set-hostname", name], stderr=subprocess.DEVNULL, check=False).returncode == 0
+        done = (
+            subprocess.run(["hostnamectl", "set-hostname", name], stderr=subprocess.DEVNULL, check=False).returncode
+            == 0
+        )
         try:
             if not done:
                 socket.sethostname(name)
@@ -67,4 +75,6 @@ def everything(check: Check) -> list[str]:
     """The secrets and the programs that failed: the settings are saved all the same."""
     failed = secrets(check)
     host_name(check.values["HOSTNAME"], check.values["DOMAIN"])
-    return failed + [name for name, *args in PROGRAMS if subprocess.run([paths.HOME / name, *args], check=False).returncode]
+    return failed + [
+        name for name, *args in PROGRAMS if subprocess.run([paths.HOME / name, *args], check=False).returncode
+    ]

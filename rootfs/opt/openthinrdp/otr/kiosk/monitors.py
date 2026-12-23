@@ -1,4 +1,5 @@
 """The monitors: which one shows what, and where. Asked to X and told to X with xrandr."""
+
 import asyncio
 import contextlib
 import re
@@ -12,20 +13,22 @@ from .xserver import stay_on
 OUTPUT = re.compile(r"(\S+) connected (primary )?(?:(\d+)x(\d+)\+(\d+)\+(\d+))?")
 MODE = re.compile(r"\s+(\d+x\d+)\s(.*)")
 DEPTH = re.compile(r"\tmax bpc: (\d+)\s*\n\s*range: \((\d+), *(\d+)\)")
-DARK_AGAIN = 60         # seconds: a monitor that stays without a picture is tried again
+DARK_AGAIN = 60  # seconds: a monitor that stays without a picture is tried again
 
 
 @dataclass
 class Monitor:
-    """A connected one. Its number for the settings is its place in the list of X: the order of the connectors, always the same."""
+    """A connected one. Its number for the settings is its place in the list of X: the order of the connectors, always
+    the same."""
+
     name: str
     primary: bool = False
-    place: tuple[int, int] | None = None                # None = it shows nothing
+    place: tuple[int, int] | None = None  # None = it shows nothing
     width: int = 0
     mode: str = ""
     preferred: str = ""
     modes: list[str] = field(default_factory=list)
-    depth: tuple[int, int, int] | None = None           # bits per colour: now, least, most
+    depth: tuple[int, int, int] | None = None  # bits per colour: now, least, most
 
 
 def read(said: str) -> list[Monitor]:
@@ -97,7 +100,7 @@ class Monitors:
         monitors = read(await shell.answer("xrandr", "--prop"))
         changes = wanted(monitors, self.settings)
         if changes:
-            if changes != self.tried:           # one that never lights is tried again without a word
+            if changes != self.tried:  # one that never lights is tried again without a word
                 event(f"screens: {' '.join(changes)}")
             await shell.answer("xrandr", *changes)
             monitors = read(await shell.answer("xrandr", "--prop", "--current"))

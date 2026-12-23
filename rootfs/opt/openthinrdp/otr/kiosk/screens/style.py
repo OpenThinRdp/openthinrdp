@@ -1,4 +1,5 @@
 """The look of the screens: colours and pictures of the organization, the scale of the monitor."""
+
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,10 +13,14 @@ RGB = tuple[float, float, float]
 WHITE: RGB = (1, 1, 1)
 DARK: RGB = (0.06, 0.09, 0.16)
 ACCENT: RGB = (0.15, 0.39, 0.92)
-COLOURS: dict[str, RGB] = {"ok": (0.09, 0.64, 0.29), "warn": (0.85, 0.47, 0.02), "error": (0.86, 0.15, 0.15)}     # the others: ACCENT
+COLOURS: dict[str, RGB] = {
+    "ok": (0.09, 0.64, 0.29),
+    "warn": (0.85, 0.47, 0.02),
+    "error": (0.86, 0.15, 0.15),
+}  # the others: ACCENT
 SCALES = ("100", "125", "150", "175", "200")
 SENT, OWN = paths.STATE / "branding", paths.HOME / "branding"
-WIDE = 3200                         # pixels: from here on a monitor is read from too far for 100%
+WIDE = 3200  # pixels: from here on a monitor is read from too far for 100%
 
 _scale = 1.0
 
@@ -26,7 +31,9 @@ def dp(size: float) -> int:
 
 
 def rgb(colour: str, default: str) -> RGB:
-    found = re.fullmatch(r"#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", colour) or re.fullmatch(r"#(..)(..)(..)", default)
+    found = re.fullmatch(r"#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", colour) or re.fullmatch(
+        r"#(..)(..)(..)", default
+    )
     assert found
     red, green, blue = (int(part, 16) / 255 for part in found.groups())
     return red, green, blue
@@ -44,7 +51,7 @@ class Look:
     splash: Path
     logo: Path
     scale: float
-    changed: tuple[int, ...] = ()           # when the pictures were written: the same name can hold a new picture
+    changed: tuple[int, ...] = ()  # when the pictures were written: the same name can hold a new picture
 
     @classmethod
     def of(cls, settings: Layers, widest: int) -> "Look":
@@ -58,7 +65,9 @@ class Look:
             logo = Path(settings.get("LOGO"))
         chosen = settings.get("DISPLAY_SCALE")
         scale = int(chosen) if chosen in SCALES else 200 if widest >= WIDE else 100
-        return cls(top, bottom, splash, logo, scale / 100, tuple(p.stat().st_mtime_ns for p in (splash, logo) if p.is_file()))
+        return cls(
+            top, bottom, splash, logo, scale / 100, tuple(p.stat().st_mtime_ns for p in (splash, logo) if p.is_file())
+        )
 
     @property
     def light(self) -> bool:
@@ -96,7 +105,7 @@ def pixels(file: Path, width: float, height: float) -> GdkPixbuf.Pixbuf | None:
     """The picture within WIDTH x HEIGHT (at 100%), never larger than it is at 100%; None = not a picture."""
     try:
         picture = GdkPixbuf.Pixbuf.new_from_file(str(file))
-    except Exception:                       # GLib.Error, for a file missing, cut or of another kind
+    except Exception:  # GLib.Error, for a file missing, cut or of another kind
         return None
     ratio = min(_scale, width * _scale / picture.get_width(), height * _scale / picture.get_height())
     size = [max(1, round(side * ratio)) for side in (picture.get_width(), picture.get_height())]

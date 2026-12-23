@@ -1,4 +1,5 @@
-"""run install.stick [seed | status | import DEVICE]: a USB stick keeps what its live system writes (LIVE_PERSISTENCE=on).
+"""run install.stick [seed | status | import DEVICE]: a USB stick keeps what its live system writes
+(LIVE_PERSISTENCE=on).
 
 With no word, at boot: the partition "persistence" (live-boot, "/ union") is made in the free space of the stick the
 system started from, when there is room; used from the next start. Never on an installed system or on another disk, nor
@@ -10,6 +11,7 @@ The ext4 of the stick is not encrypted, whoever has the stick reads it: the copy
 secrets that are plain files. What the live system writes later goes through the overlay as it is: for secrets on a
 stick, TPM_SECRETS=on with a TPM is the way.
 """
+
 import contextlib
 import subprocess
 import sys
@@ -22,15 +24,22 @@ from .. import conf, device, events, files, paths, shell, vault
 from . import keep
 
 STATE = paths.RUN / "openthinrdp-persist"
-PARTITION = paths.RUN / "openthinrdp-persist.part"          # the one made now, for seed
+PARTITION = paths.RUN / "openthinrdp-persist.part"  # the one made now, for seed
 ROOT = Path("/")
 LABEL = "persistence"
-SMALLEST = 2 * 1024 * 1024          # sectors of 512 bytes: 1 GiB
+SMALLEST = 2 * 1024 * 1024  # sectors of 512 bytes: 1 GiB
 # What the copy of the first start takes, beside what the live system writes later
 SEEDED = (
-    "etc/openthinrdp", "var/lib/openthinrdp", "etc/wpa_supplicant", "etc/hostname", "etc/hosts", "etc/timezone",
-    "etc/localtime", "etc/ssh/ssh_host_*", "var/lib/bluetooth",     # with the pairings
-    "var/log/openthinrdp/selftest.md",                              # and the hardware test already shown
+    "etc/openthinrdp",
+    "var/lib/openthinrdp",
+    "etc/wpa_supplicant",
+    "etc/hostname",
+    "etc/hosts",
+    "etc/timezone",
+    "etc/localtime",
+    "etc/ssh/ssh_host_*",
+    "var/lib/bluetooth",  # with the pairings
+    "var/log/openthinrdp/selftest.md",  # and the hardware test already shown
 )
 
 
@@ -69,7 +78,8 @@ def stick_disk() -> str:
 
 
 def image_end(disk: str) -> int:
-    """The last sector of the partitions of the image ("sfdisk -F" sees no free space after an ISO: its GPT ends there)."""
+    """The last sector of the partitions of the image ("sfdisk -F" sees no free space after an ISO: its GPT ends
+    there)."""
     words = shell.output("sfdisk", "-lq", "-o", "End", disk).split()
     return max((int(word) for word in words if word.isdigit()), default=0)
 
@@ -77,16 +87,23 @@ def image_end(disk: str) -> int:
 def newest_partition(disk: str) -> tuple[str, int]:
     """The partition that starts last, and its first sector."""
     listed = shell.output("sfdisk", "-lq", "-o", "Device,Start", disk).splitlines()
-    rows = [(line.split()[0], int(line.split()[1])) for line in listed if line.split()[1:2] and line.split()[1].isdigit()]
+    rows = [
+        (line.split()[0], int(line.split()[1])) for line in listed if line.split()[1:2] and line.split()[1].isdigit()
+    ]
     return max(rows, key=lambda row: row[1], default=("", 0))
 
 
 def add_partition(disk: str, end: int) -> str:
     """A partition after the image, "" when it could not be made."""
-    subprocess.run(["sfdisk", "--append", "--no-reread", "--force", "-q", disk], input=b",,L\n",
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    subprocess.run(
+        ["sfdisk", "--append", "--no-reread", "--force", "-q", disk],
+        input=b",,L\n",
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
     part, start = newest_partition(disk)
-    number = part[len(part.rstrip("0123456789")):]
+    number = part[len(part.rstrip("0123456789")) :]
     if not number or start <= end:
         return ""
     # the new one alone handed to the kernel: "partx -u" would drop the EFI partition, which is inside partition 1
@@ -98,7 +115,7 @@ def add_partition(disk: str, end: int) -> str:
 def make(disk: str) -> str:
     """The partition of the settings on DISK: what STATE says of it."""
     if settings_partition(disk):
-        return "made"               # at a start before, not used (a boot entry without "persistence")
+        return "made"  # at a start before, not used (a boot entry without "persistence")
     end = image_end(disk)
     size = shell.output("blockdev", "--getsz", disk).strip()
     free = int(size or 0) - end - 2048
@@ -115,16 +132,27 @@ def make(disk: str) -> str:
         if folder:
             (folder / "persistence.conf").write_text("/ union\n")
     PARTITION.write_text(f"{part}\n")
-    events.event(f"live persistence: partition {part} made on the stick ({free // 2048} MiB), the settings stay from the next start")
-    shell.succeeds("systemd-run", "--quiet", "--unit=openthinrdp-persist-seed", "-p", "RemainAfterExit=yes",
-                   "-p", f"ExecStop={paths.HOME / 'persist.sh'} seed", "/bin/true")
+    events.event(
+        f"live persistence: partition {part} made on the stick ({free // 2048} MiB), the settings stay "
+        "from the next start"
+    )
+    shell.succeeds(
+        "systemd-run",
+        "--quiet",
+        "--unit=openthinrdp-persist-seed",
+        "-p",
+        "RemainAfterExit=yes",
+        "-p",
+        f"ExecStop={paths.HOME / 'persist.sh'} seed",
+        "/bin/true",
+    )
     return "made"
 
 
 def at_boot(settings: conf.Layers) -> None:
     if not device.on_stick():
         return
-    here = keep.Machine.here().line()       # for an installation from this stick later
+    here = keep.Machine.here().line()  # for an installation from this stick later
     if files.read(ROOT / keep.MACHINE_ID) != here:
         files.write(ROOT / keep.MACHINE_ID, here)
     if device.persisted():
@@ -155,7 +183,7 @@ def seed() -> None:
     with mounted(part) as folder:
         if not folder:
             return
-        upper = folder / "rw"               # "/" of the next start (union): its mode stays the usual one
+        upper = folder / "rw"  # "/" of the next start (union): its mode stays the usual one
         upper.mkdir(exist_ok=True)
         for found in sorted(path for pattern in SEEDED for path in ROOT.glob(pattern)):
             # from ROOT: the copy keeps each name under upper/

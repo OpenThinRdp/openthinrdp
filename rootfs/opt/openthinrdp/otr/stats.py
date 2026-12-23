@@ -1,13 +1,14 @@
-"""stats.sh: the anonymous data for the project (ANON_STATS; docs/privacy.md says the same, item by item). Runs as root, from
-the report.    stats.sh: send when due.    stats.sh --print: what would be sent ("event key=value"), nothing is sent.
+"""stats.sh: the anonymous data for the project (ANON_STATS; docs/privacy.md says the same, item by item). Runs as root,
+from the report.    stats.sh: send when due.    stats.sh --print: what would be sent ("event key=value"), nothing is
+sent.
 
-full (the default)  once a week what the device is, how it is used and how well it runs ("otr_week"); what went wrong at once
-errors              only what went wrong ("otr_errors"), at once: counts per kind, with a code or a name, and on what
-off                 nothing
-Never: the name of the device, its addresses, users, domain, servers, settings or anything typed. Sent to PostHog in the EU: no
-person profile; the country and city PostHog finds from the address are kept, the address is not. Every event carries a random
-number made on the device at its first send, nothing derived from the hardware or a name; turning the data off deletes it.
-"""
+full (the default)  once a week what the device is, how it is used and how well it runs ("otr_week"); what went wrong at
+once errors              only what went wrong ("otr_errors"), at once: counts per kind, with a code or a name, and on
+what off                 nothing Never: the name of the device, its addresses, users, domain, servers, settings or
+anything typed. Sent to PostHog in the EU: no person profile; the country and city PostHog finds from the address are
+kept, the address is not. Every event carries a random number made on the device at its first send, nothing derived from
+the hardware or a name; turning the data off deletes it."""
+
 import fcntl
 import json
 import os
@@ -26,13 +27,16 @@ from .net import wifi
 from .settings import central
 
 URL = "https://eu.i.posthog.com/batch/"
-KEY = "phc_BEG5o8qxzJmJpuRfKbA9EZ6TvTy35NeDUFGWfbQx2cFx"      # the project key of PostHog: public, it can only send
-Item = tuple[str, str, object]                                # event, key, value
+KEY = "phc_BEG5o8qxzJmJpuRfKbA9EZ6TvTy35NeDUFGWfbQx2cFx"  # the project key of PostHog: public, it can only send
+Item = tuple[str, str, object]  # event, key, value
 # Only a known maker keeps its model: both names are free text in the firmware of a PC built by hand
-MAKERS = re.compile(r"dell|hp( |$)|hewlett|lenovo|asus|acer|fujitsu|intel|gigabyte|msi|micro-star|supermicro|apple|microsoft|"
-                    r"samsung|toshiba|wyse|igel|raspberry|vmware|qemu|innotek|xen|google|zotac|asrock|shuttle|advantech|"
-                    r"kontron|medion|beelink|minisforum|nec|sony|panasonic|lg |huawei|futro|hyper-v|parallels|kvm|bochs|"
-                    r"unknown$|$", re.IGNORECASE)
+MAKERS = re.compile(
+    r"dell|hp( |$)|hewlett|lenovo|asus|acer|fujitsu|intel|gigabyte|msi|micro-star|supermicro|apple|microsoft|"
+    r"samsung|toshiba|wyse|igel|raspberry|vmware|qemu|innotek|xen|google|zotac|asrock|shuttle|advantech|"
+    r"kontron|medion|beelink|minisforum|nec|sony|panasonic|lg |huawei|futro|hyper-v|parallels|kvm|bochs|"
+    r"unknown$|$",
+    re.IGNORECASE,
+)
 # the words of ANON_STATS, as settings.schema takes them
 ERRORS_ONLY = ("errors", "errori", "error", "errors-only", "fouten")
 FULL = ("", "full", "on", "yes", "1", "true", "all", "completo", "tutto", "volledig")
@@ -42,27 +46,38 @@ RESOLUTIONS = ((1600, "hd"), (2560, "full-hd"), (3840, "qhd"))
 UUID4 = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 # what went wrong: a line of the event log -> a fixed kind, with the exit code of FreeRDP (never the text of a message)
-PROBLEMS = tuple((re.compile(pattern), kind) for pattern, kind in (
-    (r"watchdog: FreeRDP received nothing over UDP", "udp-stalled"),
-    (r"power off with a session still open", "switched-off-in-session"),
-    (r"watchdog: FreeRDP ", "session-frozen"),
-    (r"no desktop after [0-9]+ s, stopped", "connect-timeout"),
-    (r"attempt [0-9]+ for .* failed after .*\(code ([0-9]+), ", r"connect-failed \1"),
-    (r"session of .* DROPPED after .*\(VM restarting, code [0-9]+\): ", "session-dropped vm-restart"),
-    (r"session of .* DROPPED after .*, code ([0-9]+)\): ", r"session-dropped \1"),
-    (r"session of .* dropped after .* before the desktop was ready \(code ([0-9]+)\)", r"dropped-before-desktop \1"),
-    (r"connection check of .*: (name|off|rdp-off|far|rdp-answers)$", r"cannot-connect \1"),
-    (r"connection check after saving: (name|off|rdp-off|far)$", r"setup-check \1"),
-    (r"connected after the connection help \(([a-z-]+)\)", r"connected-after-help \1"),
-    (r"sign-in refused for .* \(code ([0-9]+)\)", r"sign-in-refused \1"),
-    (r"software update .* FAILED", "update-failed"),
-    (r"the settings screen failed", "screen-failed"),
-    (r"hardware test: .*, [1-9][0-9]* problems$", "hardware-test-problems")))
+PROBLEMS = tuple(
+    (re.compile(pattern), kind)
+    for pattern, kind in (
+        (r"watchdog: FreeRDP received nothing over UDP", "udp-stalled"),
+        (r"power off with a session still open", "switched-off-in-session"),
+        (r"watchdog: FreeRDP ", "session-frozen"),
+        (r"no desktop after [0-9]+ s, stopped", "connect-timeout"),
+        (r"attempt [0-9]+ for .* failed after .*\(code ([0-9]+), ", r"connect-failed \1"),
+        (r"session of .* DROPPED after .*\(VM restarting, code [0-9]+\): ", "session-dropped vm-restart"),
+        (r"session of .* DROPPED after .*, code ([0-9]+)\): ", r"session-dropped \1"),
+        (
+            r"session of .* dropped after .* before the desktop was ready \(code ([0-9]+)\)",
+            r"dropped-before-desktop \1",
+        ),
+        (r"connection check of .*: (name|off|rdp-off|far|rdp-answers)$", r"cannot-connect \1"),
+        (r"connection check after saving: (name|off|rdp-off|far)$", r"setup-check \1"),
+        (r"connected after the connection help \(([a-z-]+)\)", r"connected-after-help \1"),
+        (r"sign-in refused for .* \(code ([0-9]+)\)", r"sign-in-refused \1"),
+        (r"software update .* FAILED", "update-failed"),
+        (r"the settings screen failed", "screen-failed"),
+        (r"hardware test: .*, [1-9][0-9]* problems$", "hardware-test-problems"),
+    )
+)
 # the kernel: a program that crashed, the graphics stuck, errors of the kernel itself
-KERNEL = tuple((re.compile(pattern), kind) for pattern, kind in (
-    (r"^([A-Za-z0-9_.-]+)\[[0-9]+\]: segfault at ", r"crash \1"),
-    (r"GPU HANG|gpu hang|ring [a-z0-9]+ timeout", "graphics-hang"),
-    (r"Oops|BUG: |Kernel panic|general protection fault", "kernel-error")))
+KERNEL = tuple(
+    (re.compile(pattern), kind)
+    for pattern, kind in (
+        (r"^([A-Za-z0-9_.-]+)\[[0-9]+\]: segfault at ", r"crash \1"),
+        (r"GPU HANG|gpu hang|ring [a-z0-9]+ timeout", "graphics-hang"),
+        (r"Oops|BUG: |Kernel panic|general protection fault", "kernel-error"),
+    )
+)
 
 
 def clean(value: str) -> str:
@@ -85,8 +100,9 @@ def since_lines(since: float) -> list[str]:
 
 
 class Stamps:
-    """Files whose time says what was sent, up to when. On a full disk one cannot be written and the same data would go again at
-    every report: it is then kept in memory, and whatever reads takes the newer of the two."""
+    """Files whose time says what was sent, up to when. On a full disk one cannot be written and the same data would go
+    again at every report: it is then kept in memory, and whatever reads takes the newer of the two."""
+
     memory = Path("/run/openthinrdp/stats")
 
     def copies(self, name: str) -> list[Path]:
@@ -137,8 +153,11 @@ class Data:
         return self.stamps.time("stats-sent") if self.stamps.has("stats-sent") else self.now - 604800
 
     def week_due(self) -> bool:
-        return (not self.stamps.has("stats-sent") or self.now - self.stamps.time("stats-sent") >= 604800
-                or self.stamps.text("stats-version") != self.version)
+        return (
+            not self.stamps.has("stats-sent")
+            or self.now - self.stamps.time("stats-sent") >= 604800
+            or self.stamps.text("stats-version") != self.version
+        )
 
     def base(self, event: str) -> list[Item]:
         """What the device is, in every event."""
@@ -149,11 +168,15 @@ class Data:
         freerdp = re.search(r"[0-9]+\.[0-9]+\.[0-9]+", shell.output("xfreerdp3", "--version", env={"HOME": "/root"}))
         arch = os.environ.get("OTR_ARCH") or shell.output("dpkg", "--print-architecture").strip()
         found: list[tuple[str, object]] = [
-            ("version", self.version or "unknown"), ("freerdp", freerdp[0] if freerdp else "unknown"),
+            ("version", self.version or "unknown"),
+            ("freerdp", freerdp[0] if freerdp else "unknown"),
             ("model", maker if MAKERS.match(maker) else "other"),
             ("cpu", clean(hardware.processor()) or clean(os.uname().machine)),
-            ("ram_gb", int(hardware.memory()["MemTotal"] / 1048576 + 0.5)), ("arch", arch),
-            ("mode", "live" if hardware.live() else "installed"), ("language", self.settings.get("LANGUAGE"))]
+            ("ram_gb", int(hardware.memory()["MemTotal"] / 1048576 + 0.5)),
+            ("arch", arch),
+            ("mode", "live" if hardware.live() else "installed"),
+            ("language", self.settings.get("LANGUAGE")),
+        ]
         # the random id of the site the manager wrote: which devices are of one site, never which site
         if re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", site := self.settings.get("SITE_ID")):
             found.append(("site", site))
@@ -161,7 +184,9 @@ class Data:
 
     def place(self, event: str) -> list[Item]:
         """What it connects to and how it is connected now: words of ours, never a name or an address."""
-        target = "none" if not self.settings.get("BROKER") else "broker" if self.settings.get("LOAD_BALANCE_INFO") else "pc"
+        target = (
+            "none" if not self.settings.get("BROKER") else "broker" if self.settings.get("LOAD_BALANCE_INFO") else "pc"
+        )
         device = hardware.route()[1]
         cable = "none" if not device else "wifi" if device.startswith("wl") else "cable"
         return [(event, "target", target), (event, "network", cable)]
@@ -169,18 +194,28 @@ class Data:
     def environment(self) -> list[Item]:
         """The environment and what is used (full)."""
         get, live = self.settings.get, hardware.live()
-        networks = [n for n in (get("WIFI_SSID"), *(get(f"WIFI_SSID_{n}") for n in (2, 3, 4)), *wifi.known_names()) if n]
+        networks = [
+            n for n in (get("WIFI_SSID"), *(get(f"WIFI_SSID_{n}") for n in (2, 3, 4)), *wifi.known_names()) if n
+        ]
         web = get("WEB_BUTTON") or "none"
         web = "kiosk" if get("KIOSK_URL") and web == "none" else web
         paired = any(Path("/var/lib/bluetooth").glob("*/??:??:??:??:??:??"))
         found: list[tuple[str, object]] = [
-            ("first", yes(not self.stamps.has("stats-sent"))), ("wifi_adapter", yes(hardware.network().wifi)),
-            ("wifi_networks", len(networks)), ("tpm", yes(Path("/dev/tpmrm0").exists() or Path("/dev/tpm0").exists())),
-            ("managed", yes(get("MGMT_SHARE"))), ("setup", central.setup_kind(self.settings) or "unset"),
-            ("gateway", yes(get("RDP_GATEWAY"))), ("vpn", get("VPN")), ("update_from", get("UPDATE_FROM")),
-            ("transport", get("TRANSPORT")), ("remember_password", get("REMEMBER_PASSWORD")),
+            ("first", yes(not self.stamps.has("stats-sent"))),
+            ("wifi_adapter", yes(hardware.network().wifi)),
+            ("wifi_networks", len(networks)),
+            ("tpm", yes(Path("/dev/tpmrm0").exists() or Path("/dev/tpm0").exists())),
+            ("managed", yes(get("MGMT_SHARE"))),
+            ("setup", central.setup_kind(self.settings) or "unset"),
+            ("gateway", yes(get("RDP_GATEWAY"))),
+            ("vpn", get("VPN")),
+            ("update_from", get("UPDATE_FROM")),
+            ("transport", get("TRANSPORT")),
+            ("remember_password", get("REMEMBER_PASSWORD")),
             ("wake_on_lan", yes(get("WAKE_MAC") or any((paths.STATE / "wake").glob("*")))),
-            ("bluetooth_paired", yes(paired)), ("web", web)]
+            ("bluetooth_paired", yes(paired)),
+            ("web", web),
+        ]
         if web != "none":
             found.append(("browser", get("BROWSER")))
         found += self.screens()
@@ -190,7 +225,10 @@ class Data:
         if live:
             # why a stick keeps nothing (persist.sh): on, made, off, no-room, not-a-live-stick
             why = re.sub("[^a-z ]", "", hardware.read(Path("/run/openthinrdp-persist")))[:20].replace(" ", "-")
-            found += [("live_saved_settings", yes(any(Path("/run/live/persistence").glob("*")))), ("live_persistence", why)]
+            found += [
+                ("live_saved_settings", yes(any(Path("/run/live/persistence").glob("*")))),
+                ("live_persistence", why),
+            ]
         else:
             windows = "Windows Boot Manager" in (files.read(Path("/boot/grub/grub.cfg")) or "")
             found.append(("alongside_windows", yes(windows)))
@@ -201,8 +239,12 @@ class Data:
         widest = max((int(w) for s in screens if (w := s.mode.partition("x")[0]).isdigit()), default=0)
         kind = "unknown" if not widest else next((kind for below, kind in RESOLUTIONS if widest < below), "4k")
         chosen = "native" if self.settings.get("DISPLAY_RESOLUTION") == "native" else "fixed"
-        return [("monitors", len(screens)), ("resolution_class", kind), ("resolution_setting", chosen),
-                ("scale_setting", self.settings.get("DISPLAY_SCALE"))]
+        return [
+            ("monitors", len(screens)),
+            ("resolution_class", kind),
+            ("resolution_setting", chosen),
+            ("scale_setting", self.settings.get("DISPLAY_SCALE")),
+        ]
 
     def usage(self, since: float) -> list[Item]:
         """How the device was used and how fast it was, from its event log: numbers only (medians)."""
@@ -211,13 +253,21 @@ class Data:
         sessions = [line[:10] for line in lines if re.search(r" session of .* opened \(", line)]
         quality = [line for line in lines if " session quality of " in line]
         latency = [float(x) for line in quality for x in re.findall(r"latency ([0-9.]+) ms", line)]
-        minutes = sum(int(n) / (1 if unit == "min" else 60)
-                      for line in quality for n, unit in re.findall(r"kbit/s\), ([0-9]+) (s|min)", line))
+        minutes = sum(
+            int(n) / (1 if unit == "min" else 60)
+            for line in quality
+            for n, unit in re.findall(r"kbit/s\), ([0-9]+) (s|min)", line)
+        )
         over = Counter(line[-3:] for line in quality if line.endswith((", over UDP", ", over TCP")))
-        steps = re.findall(r" sign-in of .*: ([0-9.]+) s \(broker ([0-9.]+) s, VM ([0-9.]+) s, Windows ([0-9.]+) s\)", text)
+        steps = re.findall(
+            r" sign-in of .*: ([0-9.]+) s \(broker ([0-9.]+) s, VM ([0-9.]+) s, Windows ([0-9.]+) s\)", text
+        )
         start = [int(x) for x in re.findall(r" sign-in screen ready ([0-9]+) s after power on", text)]
-        found: list[tuple[str, object]] = [("sessions", len(sessions)), ("days_used", len(set(sessions))),
-                                           ("session_hours", f"{minutes / 60:.1f}")]
+        found: list[tuple[str, object]] = [
+            ("sessions", len(sessions)),
+            ("days_used", len(set(sessions))),
+            ("session_hours", f"{minutes / 60:.1f}"),
+        ]
         if over:
             found += [("sessions_udp", over["UDP"]), ("sessions_tcp", over["TCP"])]
         if latency:
@@ -234,7 +284,9 @@ class Data:
         found = [match.expand(kind) for line in lines for match, kind in [first_of(PROBLEMS, line)] if match]
         if any("hardware test: " in line for line in lines):
             found += hardware_test_problems(files.read(paths.LOG / "selftest.md") or "")
-        kernel = shell.output("journalctl", "-k", "-q", "--no-pager", "-o", "cat", "--since", f"@{int(since)}").splitlines()
+        kernel = shell.output(
+            "journalctl", "-k", "-q", "--no-pager", "-o", "cat", "--since", f"@{int(since)}"
+        ).splitlines()
         found += [match.expand(kind) for line in kernel for match, kind in [first_of(KERNEL, line)] if match]
         return found + ["stopped-without-shutdown"] * unclean_stops(since)
 
@@ -250,8 +302,8 @@ class Data:
         return items
 
     def first_connection(self) -> list[Item]:
-        """The first desktop of this device, once, with how it got there. A device that had one before this version is only
-        marked."""
+        """The first desktop of this device, once, with how it got there. A device that had one before this version is
+        only marked."""
         if self.stamps.has("stats-first-connection"):
             return []
         lines = (files.read(paths.EVENTS) or "").splitlines()
@@ -273,13 +325,18 @@ class Data:
             started, desktop = (datetime.strptime(x[:19], "%Y-%m-%d %H:%M:%S") for x in (lines[0], line))
         except ValueError:
             return []
-        found_items = (("minutes", int((desktop - started).total_seconds()) // 60), ("failed_attempts", attempts),
-                       ("help", shown), ("setup", central.setup_kind(self.settings)))
+        found_items = (
+            ("minutes", int((desktop - started).total_seconds()) // 60),
+            ("failed_attempts", attempts),
+            ("help", shown),
+            ("setup", central.setup_kind(self.settings)),
+        )
         return [("otr_first", key, value) for key, value in found_items]
 
     def hardware_report(self) -> list[Item]:
-        """What the device is made of and how its test went, once for each run of the test: warnings and failures by fixed name, the
-        controllers of network, Wi-Fi, graphics and sound by PCI id and driver ("none": nothing drives it)."""
+        """What the device is made of and how its test went, once for each run of the test: warnings and failures by
+        fixed name, the controllers of network, Wi-Fi, graphics and sound by PCI id and driver ("none": nothing drives
+        it)."""
         report = paths.LOG / "selftest.md"
         if not (text := files.read(report)) or int(report.stat().st_mtime) <= self.stamps.time("stats-hardware-sent"):
             return []
@@ -289,16 +346,25 @@ class Data:
                 items.append(("otr_hardware", f"t_{key}", level))
         found = []
         for device in hardware.pci():
-            kind = "wifi" if device.kind == "0280" else "net" if device.kind.startswith("02") else \
-                "gpu" if device.kind.startswith("03") else "audio" if device.kind in ("0401", "0403") else ""
+            kind = (
+                "wifi"
+                if device.kind == "0280"
+                else "net"
+                if device.kind.startswith("02")
+                else "gpu"
+                if device.kind.startswith("03")
+                else "audio"
+                if device.kind in ("0401", "0403")
+                else ""
+            )
             if kind:
                 found.append((kind, f"{device.ident} {device.driver or 'none'}"))
         items += [("otr_hardware", f"pci_{kind}_{n}", value) for n, (kind, value) in enumerate(found, 1)]
         return [*items, ("otr_hardware", "kernel", os.uname().release.partition("-")[0])]
 
     def everything(self, level: str, week: bool, since: float) -> list[Item]:
-        """All that is due at LEVEL: the week, and what went wrong since SINCE. The count of problems of the week covers the whole
-        week, the errors only what was not sent yet."""
+        """All that is due at LEVEL: the week, and what went wrong since SINCE. The count of problems of the week covers
+        the whole week, the errors only what was not sent yet."""
         errors, items = self.errors(since), []
         for event, found in (("otr_first", self.first_connection()), ("otr_hardware", self.hardware_report())):
             if found and level != "off":
@@ -317,11 +383,13 @@ def first_of(rules: tuple[tuple[re.Pattern[str], str], ...], line: str) -> tuple
 
 
 def hardware_test_problems(report: str) -> list[str]:
-    """The names of the checks that failed, sound or graphics missing, the firmware files the image lacks; never what a check
-    found."""
+    """The names of the checks that failed, sound or graphics missing, the firmware files the image lacks; never what a
+    check found."""
     found = [f"hardware-test-fail {name}" for name in re.findall(r"^- `FAIL` \*\*([^*]+)\*\*", report, re.MULTILINE)]
-    found += [f"hardware-test-warn {name}"
-              for name in re.findall(r"^- `WARN` \*\*(Graphics driver|Sound)\*\*", report, re.MULTILINE)]
+    found += [
+        f"hardware-test-warn {name}"
+        for name in re.findall(r"^- `WARN` \*\*(Graphics driver|Sound)\*\*", report, re.MULTILINE)
+    ]
     found = [f"{kind} {name.lower().replace(' ', '-')}" for kind, _, name in (f.partition(" ") for f in found)]
     for listed in re.findall(r"^- `WARN` \*\*Missing firmware\*\*: (.*)$", report, re.MULTILINE):
         for line in listed.split(";"):
@@ -338,8 +406,10 @@ def unclean_stops(since: float) -> int:
     except (ValueError, KeyError, TypeError):
         return 0
     last = (shell.output("journalctl", "-b", str(i), "-n", "1", "-q", "--no-pager", "-o", "short-unix") for i in ended)
-    return sum(line.partition(".")[0].isdigit() and int(line.partition(".")[0]) >= since and "Journal stopped" not in line
-               for line in last)
+    return sum(
+        line.partition(".")[0].isdigit() and int(line.partition(".")[0]) >= since and "Journal stopped" not in line
+        for line in last
+    )
 
 
 def device_id() -> str:
@@ -382,8 +452,11 @@ def request(items: list[Item], identity: str) -> bytes:
 
 def post(items: list[Item]) -> bool:
     """One request with every event; true when PostHog answers 200."""
-    message = urllib.request.Request(os.environ.get("OTR_STATS_URL") or URL, data=request(items, device_id()),
-                                     headers={"Content-Type": "application/json", "User-Agent": "OpenThinRDP"})
+    message = urllib.request.Request(
+        os.environ.get("OTR_STATS_URL") or URL,
+        data=request(items, device_id()),
+        headers={"Content-Type": "application/json", "User-Agent": "OpenThinRDP"},
+    )
     try:
         with urllib.request.urlopen(message, timeout=15) as answer:
             return answer.status == 200
@@ -412,20 +485,23 @@ def send(data: Data, level: str) -> None:
     # nothing to send (errors only, or nothing went wrong): the week is checked
     sent = {event for event, _, _ in items}
     if items and not post(items):
-        checked.unlink(missing_ok=True)         # no Internet: tried again at the next report
+        checked.unlink(missing_ok=True)  # no Internet: tried again at the next report
         return
     if week:
         stamps.set("stats-sent", now)
         stamps.set("stats-version", now, data.version)
-    for event, name in (("otr_errors", "stats-errors-sent"), ("otr_first", "stats-first-connection"),
-                        ("otr_hardware", "stats-hardware-sent")):
+    for event, name in (
+        ("otr_errors", "stats-errors-sent"),
+        ("otr_first", "stats-first-connection"),
+        ("otr_hardware", "stats-hardware-sent"),
+    ):
         if event in sent:
             stamps.set(name, now)
 
 
 def level(settings: conf.Layers, given: str = "") -> str:
-    """How much is sent: full, errors or off; GIVEN instead of the setting. Full while a feature in beta is on (the sign-in
-    with a PIN, a badge or a QR card), to find what goes wrong with it (docs/privacy.md)."""
+    """How much is sent: full, errors or off; GIVEN instead of the setting. Full while a feature in beta is on (the
+    sign-in with a PIN, a badge or a QR card), to find what goes wrong with it (docs/privacy.md)."""
     if settings.get("SIGNIN") not in ("", "password"):
         return "full"
     word = (given or settings.get("ANON_STATS")).lower()

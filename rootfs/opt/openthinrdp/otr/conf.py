@@ -1,4 +1,6 @@
-"""The settings files: KEY=value lines; of the device, of the organization, of the project, the first that has a key wins."""
+"""The settings files: KEY=value lines; of the device, of the organization, of the project, the first that has a key
+wins."""
+
 import re
 from collections.abc import Iterable
 from pathlib import Path

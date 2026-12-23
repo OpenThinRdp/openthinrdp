@@ -1,4 +1,5 @@
 """otrd: who may ask, what may be asked, how a work ends. On a real socket, with programs written here."""
+
 import os
 import pwd
 import socket
@@ -16,7 +17,7 @@ from otr.daemon.operations import OPERATIONS, Function
 from otr.daemon.script import TOO_LONG, Script
 
 ME = os.getuid()
-OTHER = 4_000_000       # an account that is not here
+OTHER = 4_000_000  # an account that is not here
 
 
 def account(uid: int) -> pwd.struct_passwd:
@@ -38,8 +39,11 @@ class Daemon(unittest.TestCase):
         self.listener.bind(str(self.room / "s"))
         self.listener.listen()
         self.said: list[str] = []
-        for patch in (mock.patch.object(wire, "SOCKET", self.room / "s"), mock.patch.object(server.events, "event", self.said.append),
-                      mock.patch.object(server.traceback, "print_tb")):
+        for patch in (
+            mock.patch.object(wire, "SOCKET", self.room / "s"),
+            mock.patch.object(server.events, "event", self.said.append),
+            mock.patch.object(server.traceback, "print_tb"),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -60,7 +64,7 @@ class Daemon(unittest.TestCase):
         try:
             made.forever()
         except OSError:
-            pass                    # the test ended and closed the socket
+            pass  # the test ended and closed the socket
 
     def refused(self, operation: str, **given: object) -> str:
         with self.assertRaises(client.Refused) as e:
@@ -68,20 +72,30 @@ class Daemon(unittest.TestCase):
         return str(e.exception)
 
     def test_the_lines_the_code_and_the_input(self) -> None:
-        program = self.program('IFS= read -r a; IFS= read -r b; printf "%s\\n" "$#" "$1" "$a|$b"; printf "no end"; exit 3')
+        program = self.program(
+            'IFS= read -r a; IFS= read -r b; printf "%s\\n" "$#" "$1" "$a|$b"; printf "no end"; exit 3'
+        )
         self.start(work=Script((program, "{name}"), {"name": fields.LINE, "pin": fields.LINE}, "{pin}\n{name}\n"))
         answer = client.ask("work", name="{pin} $(id) '; x", pin="\udcff à")
-        self.assertEqual((answer.code, answer.lines), (3, ["1", "{pin} $(id) '; x", "\udcff à|{pin} $(id) '; x", "no end"]))
+        self.assertEqual(
+            (answer.code, answer.lines), (3, ["1", "{pin} $(id) '; x", "\udcff à|{pin} $(id) '; x", "no end"])
+        )
 
     def test_a_list_is_a_word_each(self) -> None:
-        self.start(work=Script((self.program('echo "$#:$*"'), "hold", "{ids}"), {"ids": fields.several(fields.USB_ID, 2)}))
+        self.start(
+            work=Script((self.program('echo "$#:$*"'), "hold", "{ids}"), {"ids": fields.several(fields.USB_ID, 2)})
+        )
         self.assertEqual(client.ask("work", ids=["046d:0825", "0483:5740"]).lines, ["3:hold 046d:0825 0483:5740"])
         for bad in ([], ["046d:0825"] * 3, ["-x"], "046d:0825", [1]):
             self.assertIn("field ids", self.refused("work", ids=bad))
 
     def test_the_lines_come_while_it_works(self) -> None:
         go_on = self.room / "go"
-        self.start(work=Script((self.program(f'echo first; until [ -e {go_on} ]; do sleep 0.02; done; echo last'),), seconds=20))
+        self.start(
+            work=Script(
+                (self.program(f"echo first; until [ -e {go_on} ]; do sleep 0.02; done; echo last"),), seconds=20
+            )
+        )
         answer = client.ask("work", on_line=lambda line: go_on.touch())
         self.assertEqual((answer.code, answer.lines), (0, ["first", "last"]))
 
@@ -92,7 +106,11 @@ class Daemon(unittest.TestCase):
         self.assertLess(time.monotonic() - start, 10)
 
     def test_at_its_limit_it_is_stopped_and_may_put_things_back(self) -> None:
-        self.start(work=Script((self.program(f'trap "touch {self.room}/back; exit" TERM; echo on; sleep 30 & wait'),), seconds=1))
+        self.start(
+            work=Script(
+                (self.program(f'trap "touch {self.room}/back; exit" TERM; echo on; sleep 30 & wait'),), seconds=1
+            )
+        )
         answer = client.ask("work")
         self.assertEqual((answer.code, answer.lines, (self.room / "back").exists()), (TOO_LONG, ["on"], True))
 
@@ -128,7 +146,14 @@ class Daemon(unittest.TestCase):
 
     def test_what_is_not_a_request(self) -> None:
         self.start()
-        for sent in (b"[]\n", b"nothing\n", b"{" * 200000 + b"\n", b'{"do": ["x"]}\n', b'{"do": "x", "with": 3}\n', b"\xff\n"):
+        for sent in (
+            b"[]\n",
+            b"nothing\n",
+            b"{" * 200000 + b"\n",
+            b'{"do": ["x"]}\n',
+            b'{"do": "x", "with": 3}\n',
+            b"\xff\n",
+        ):
             with socket.socket(socket.AF_UNIX) as c:
                 c.connect(str(wire.SOCKET))
                 try:
@@ -139,7 +164,7 @@ class Daemon(unittest.TestCase):
                     try:
                         self.assertIn(b"refused", f.readline(), sent[:20])
                     except ConnectionResetError:
-                        pass            # too long: the answer may be lost with the rest of what was sent
+                        pass  # too long: the answer may be lost with the rest of what was sent
 
     def test_one_that_says_nothing_does_not_hold_the_others(self) -> None:
         self.start(work=Script(("/bin/true",)))
@@ -162,7 +187,8 @@ class Daemon(unittest.TestCase):
 
 
 class TheList(unittest.TestCase):
-    """The operations as they are: each program is there, each field is used, none can become an option of the program."""
+    """The operations as they are: each program is there, each field is used, none can become an option of the
+    program."""
 
     def test_the_programs_are_on_the_device(self) -> None:
         for name, work in OPERATIONS.items():
@@ -185,7 +211,7 @@ class TheList(unittest.TestCase):
         for name, work in OPERATIONS.items():
             for word in work.words[1:] if isinstance(work, Script) else ():
                 right = work.fields.get(word[1:-1])
-                if right and name != "password.keep":       # after a fixed word, compared with the default user and no more
+                if right and name != "password.keep":  # after a fixed word, compared with the default user and no more
                     self.assertFalse(right("--help") or right(["--help"]), f"{name} {word}")
 
     def test_a_save_as_the_kiosk_and_as_root(self) -> None:

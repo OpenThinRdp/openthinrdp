@@ -1,4 +1,5 @@
 """Messages and questions: what Person promises to the session (session/person.py)."""
+
 import asyncio
 import contextlib
 import time
@@ -14,7 +15,7 @@ from .icons import icon
 from .style import dp
 from .widgets import actions, button, column, every, fit, label, row, styled
 
-CREEP = 25              # the bar moves on by itself this much past the last thing said: it never looks stuck
+CREEP = 25  # the bar moves on by itself this much past the last thing said: it never looks stuck
 
 
 class Working:
@@ -49,8 +50,10 @@ def popup(content: Gtk.Widget, *, centred: bool = False) -> Gtk.Window:
     content.show_all()
     main, (width, _) = Display.monitors()[0], fit(window)
     window.show_all()
-    window.move(main.x + (main.width - width) // 2 if centred else main.x + main.width - width - dp(24), main.y + dp(24))
-    every(700, window, lambda: window.get_window().raise_())        # a session that starts full screen comes above it
+    window.move(
+        main.x + (main.width - width) // 2 if centred else main.x + main.width - width - dp(24), main.y + dp(24)
+    )
+    every(700, window, lambda: window.get_window().raise_())  # a session that starts full screen comes above it
     return window
 
 
@@ -74,13 +77,25 @@ class Screens:
         with self._page("busy", heading, said) as page:
             working = Working(said, Gtk.ProgressBar())
             page.card.add(working.bar)
-            if cancel:              # by mouse or touch only: an Enter pressed twice after the password would press it
-                page.card.add(row(button(cancel, "secondary", working.cancelled.set, focus=False), halign=Gtk.Align.CENTER))
+            if cancel:  # by mouse or touch only: an Enter pressed twice after the password would press it
+                page.card.add(
+                    row(button(cancel, "secondary", working.cancelled.set, focus=False), halign=Gtk.Align.CENTER)
+                )
             page.body.show_all()
             yield working
 
-    async def ask(self, name: str, heading: str, text: str, buttons: Sequence[Button] = (), *,
-                  seconds: float = 0, small: str = "", picture: Path | None = None, beside: str = "") -> str:
+    async def ask(
+        self,
+        name: str,
+        heading: str,
+        text: str,
+        buttons: Sequence[Button] = (),
+        *,
+        seconds: float = 0,
+        small: str = "",
+        picture: Path | None = None,
+        beside: str = "",
+    ) -> str:
         drawn = style.pixels(picture, 164, 164) if picture else None
         said: Gtk.Widget = label(text, "text", chars=58 if drawn else 52, left=drawn is not None)
         if drawn:

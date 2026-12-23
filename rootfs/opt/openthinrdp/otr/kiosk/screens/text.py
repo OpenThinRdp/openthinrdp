@@ -1,4 +1,5 @@
 """Monospaced text with buttons: the diagnostics, the test of the hardware and its report for the project."""
+
 import re
 import urllib.parse
 from collections.abc import Sequence
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
 
 TESTED = paths.RUN / "openthinrdp-selftest.md"
 PROJECT = "https://github.com/OpenThinRdp/openthinrdp"
-LONGEST = 2000          # bytes of the report in the address: GitHub may refuse a longer one, and the report would arrive empty
+LONGEST = 2000  # bytes of the report in the address: GitHub may refuse a longer one, and the report would arrive empty
 
 
 async def show(kiosk: "Kiosk", heading: str, intro: str, body: str, more: Sequence[Button] = ()) -> str:
@@ -30,8 +31,12 @@ async def show(kiosk: "Kiosk", heading: str, intro: str, body: str, more: Sequen
         view.get_style_context().add_class("mono")
         view.get_buffer().set_text(body)
         close = Button("close", say.show("CLOSE"), main=not any(b.main for b in more))
-        for widget in (label(heading, "heading", left=True), label(intro, "small", chars=120, left=True), scrolled(view),
-                       actions(page, [*more, close], halign=Gtk.Align.END)):
+        for widget in (
+            label(heading, "heading", left=True),
+            label(intro, "small", chars=120, left=True),
+            scrolled(view),
+            actions(page, [*more, close], halign=Gtk.Align.END),
+        ):
             page.card.add(widget)
         page.escape("close")
         page.body.show_all()
@@ -40,11 +45,14 @@ async def show(kiosk: "Kiosk", heading: str, intro: str, body: str, more: Sequen
 
 def issue(report: str, title: str) -> str:
     """The address that opens the report on GitHub, filled in: the person sends it with their own account."""
-    if len(report.encode()) > LONGEST:      # the problems first (they stand at the end), cut at the end of a line, and said
+    if len(report.encode()) > LONGEST:  # the problems first (they stand at the end), cut at the end of a line, and said
         lines = report.split("\n")
         problems = [line for line in lines[1:] if line.startswith(("- `FAIL`", "- `WARN`"))]
         kept = "\n".join([lines[0], *problems, *(line for line in lines[1:] if line not in problems)])
-        report = kept.encode()[:LONGEST].decode("utf-8", "ignore").rsplit("\n", 1)[0] + "\n\n(report cut here: the first part only)\n"
+        report = (
+            kept.encode()[:LONGEST].decode("utf-8", "ignore").rsplit("\n", 1)[0]
+            + "\n\n(report cut here: the first part only)\n"
+        )
     # something to fix: an issue; all well: a post in Show and tell, so the issues keep the faults
     broken = re.search(r"^- `FAIL`|^- `WARN` \*\*Missing firmware\*\*", report, re.MULTILINE)
     where = "issues/new?labels=hardware-report&" if broken else "discussions/new?category=show-and-tell&"
@@ -60,7 +68,9 @@ async def hardware(kiosk: "Kiosk") -> None:
     send = [Button("send", say.show("TEST_SEND"))]
     if not report or await show(kiosk, say.show("TEST"), say.show("TEST_TEXT"), report, send) != "send":
         return
-    maker, model = ((files.read(Path("/sys/class/dmi/id") / name) or "").strip() for name in ("sys_vendor", "product_name"))
+    maker, model = (
+        (files.read(Path("/sys/class/dmi/id") / name) or "").strip() for name in ("sys_vendor", "product_name")
+    )
     await browser.show(kiosk, issue(report, f"Hardware report: {maker} {model}"), "kiosk")
 
 

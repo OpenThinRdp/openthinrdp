@@ -1,14 +1,15 @@
 """run vault boot | host-keys [create]: the secrets of the device, as root.
 
-The account of the management folder, the Wi-Fi keys, the SSH host keys, the VPN key and profile, the 802.1X password and key,
-the password remembered. With a TPM 2.0 (and TPM_SECRETS=on, the default) they are kept encrypted with a key that never leaves
-it (systemd-creds, no PCRs: a firmware update or a Secure Boot change does not lose them) and decrypted into memory: a disk
-taken out of the device gives nothing. Else they are files of root. A secret never goes on a command line or in a log.
+The account of the management folder, the Wi-Fi keys, the SSH host keys, the VPN key and profile, the 802.1X password
+and key, the password remembered. With a TPM 2.0 (and TPM_SECRETS=on, the default) they are kept encrypted with a key
+that never leaves it (systemd-creds, no PCRs: a firmware update or a Secure Boot change does not lose them) and
+decrypted into memory: a disk taken out of the device gives nothing. Else they are files of root. A secret never goes on
+a command line or in a log.
 
-boot (openthinrdp-secrets.service, before the network and SSH): those of the TPM out into memory, the plain files of a device set
-up before into the TPM, or back out of it with TPM_SECRETS=off. host-keys: sshd told where its keys are (exit 0: told anew);
-with "create", keys made first when there is none.
-"""
+boot (openthinrdp-secrets.service, before the network and SSH): those of the TPM out into memory, the plain files of a
+device set up before into the TPM, or back out of it with TPM_SECRETS=off. host-keys: sshd told where its keys are (exit
+0: told anew); with "create", keys made first when there is none."""
+
 import re
 import shutil
 import subprocess
@@ -19,8 +20,8 @@ from pathlib import Path
 
 from . import conf, events, files, paths, shell
 
-SEALED = paths.ETC / "sealed"                          # encrypted by the TPM
-MEMORY = paths.RUN / "openthinrdp/secrets"             # decrypted
+SEALED = paths.ETC / "sealed"  # encrypted by the TPM
+MEMORY = paths.RUN / "openthinrdp/secrets"  # decrypted
 SSH = Path("/etc/ssh")
 HOST_KEYS = ("ed25519", "ecdsa", "rsa")
 SSHD = SSH / "sshd_config.d/00-openthinrdp-hostkeys.conf"
@@ -40,19 +41,21 @@ PLAIN = {
 }
 # these keep their usual path, a link to the copy in memory: what reads them (the network above all) does not change
 LINKED = ("smb.cred", "wifi.conf", "eap-client.key")
-WAITS = (0, 2, 5)           # a TPM may answer late or fail once, a firmware TPM still busy at power on
-GIVEN_UP = 3                # starts in a row
+WAITS = (0, 2, 5)  # a TPM may answer late or fail once, a firmware TPM still busy at power on
+GIVEN_UP = 3  # starts in a row
 
 
 def creds(*arguments: str, data: bytes = b"") -> bytes | None:
     """What systemd-creds gives for DATA, None when it fails. Secrets go through pipes only."""
-    done = subprocess.run(["systemd-creds", *arguments], input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
+    done = subprocess.run(
+        ["systemd-creds", *arguments], input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False
+    )
     return done.stdout if done.returncode == 0 else None
 
 
 def setting() -> str:
-    """TPM_SECRETS, "on" or "off". The central settings first: the last copies of the folder count before they are applied,
-    so that a folder that says off keeps every device out of the TPM from the first start."""
+    """TPM_SECRETS, "on" or "off". The central settings first: the last copies of the folder count before they are
+    applied, so that a folder that says off keeps every device out of the TPM from the first start."""
     for name in ("central-host.conf", "central-common.conf"):
         text = (files.read(paths.STATE / name) or "").removeprefix("\ufeff").replace("\r", "")
         found = re.search(r"^[ \t]*TPM_SECRETS[ \t]*=[ \t]*([A-Za-z0-9]+)", text, re.MULTILINE)
@@ -178,7 +181,7 @@ class Secret:
         if self.name in LINKED:
             self.link()
         else:
-            self.plain.unlink(missing_ok=True)      # a plain copy (keys made again by an upgrade) is never used
+            self.plain.unlink(missing_ok=True)  # a plain copy (keys made again by an upgrade) is never used
         return ""
 
     def failed(self, fails: Path) -> str:
@@ -236,7 +239,8 @@ def host_keys(create: bool) -> bool:
 def at_boot() -> None:
     paths.LOG.mkdir(parents=True, exist_ok=True)
     MEMORY.mkdir(mode=0o700, parents=True, exist_ok=True)
-    # The driver may still be loading. Waited for only when the firmware declares a TPM 2.0: most old thin clients have none
+    # The driver may still be loading. Waited for only when the firmware declares a TPM 2.0: most old thin clients have
+    # none
     if Path("/sys/firmware/acpi/tables/TPM2").exists() and not Path("/dev/tpmrm0").exists():
         shell.succeeds("udevadm", "wait", "--timeout=10", "/dev/tpmrm0")
     move, back = enabled(), setting() == "off"
@@ -244,17 +248,19 @@ def at_boot() -> None:
     for name in PLAIN:
         found.setdefault(Secret(name).start(move, back), []).append(name)
     said = {
-        "moved": "secrets moved into the TPM: {} (plain files deleted; on flash memory old blocks may survive until overwritten)",
+        "moved": "secrets moved into the TPM: {} (plain files deleted; on flash memory old blocks may survive until "
+        "overwritten)",
         "back": "secrets back to root-only files (TPM_SECRETS=off): {}",
-        "retry": f"secrets not readable from the TPM at this start: {{}} (kept, tried again at the next start; given up after "
-                 f"{GIVEN_UP} starts in a row)",
+        "retry": f"secrets not readable from the TPM at this start: {{}} (kept, tried again at the next start; "
+        "given up after "
+        f"{GIVEN_UP} starts in a row)",
         "lost": "secrets NOT readable from the TPM: {} (TPM cleared or replaced, or the disk moved to another device): "
-                "set them again",
+        "set them again",
     }
     for outcome, text in said.items():
         if names := found.get(outcome):
             events.event(text.format(" ".join(names)))
-    sshd_told()             # sshd starts after this: it must already know where its keys are
+    sshd_told()  # sshd starts after this: it must already know where its keys are
 
 
 def main(arguments: list[str]) -> int:

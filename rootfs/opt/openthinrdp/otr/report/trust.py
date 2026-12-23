@@ -1,14 +1,16 @@
-"""What the device takes from config\\ of the management folder, and on what terms. One place decides; the parts only ask.
+"""What the device takes from config\\ of the management folder, and on what terms. One place decides; the parts only
+ask.
 
-Signing required (CONFIG_SIGNED=required, from a signed common.conf): every file needs its .sig, made by the manager with the key
-of the site this device has (update-key.asc), and with the post-quantum one as signed.py wants it. A file without is
-not taken: its last good copy stays, said once; a missing file does not release anything either.
-The signed manifest (config\\MANIFEST.conf and its .sig): every file of config\\ with its sha256, signed together with the key of
-the site, and a SERIAL that only grows. With signing required and a valid manifest, a file is taken only as the manifest lists it,
-and one it leaves out is removed; an older manifest is never taken again. Signing required is sticky: only a valid manifest saying
-off, or, before any manifest was taken, a common.conf signed with the key of the site that says CONFIG_SIGNED=off, turns it off.
-A device that took a manifest once and finds none valid takes nothing of config\\: every last good copy stays.
-"""
+Signing required (CONFIG_SIGNED=required, from a signed common.conf): every file needs its .sig, made by the manager
+with the key of the site this device has (update-key.asc), and with the post-quantum one as signed.py wants it. A file
+without is not taken: its last good copy stays, said once; a missing file does not release anything either. The signed
+manifest (config\\MANIFEST.conf and its .sig): every file of config\\ with its sha256, signed together with the key of
+the site, and a SERIAL that only grows. With signing required and a valid manifest, a file is taken only as the manifest
+lists it, and one it leaves out is removed; an older manifest is never taken again. Signing required is sticky: only a
+valid manifest saying off, or, before any manifest was taken, a common.conf signed with the key of the site that says
+CONFIG_SIGNED=off, turns it off. A device that took a manifest once and finds none valid takes nothing of config\\:
+every last good copy stays."""
+
 import hashlib
 import re
 from dataclasses import dataclass, field
@@ -24,10 +26,10 @@ FILE_LINE = re.compile(r"FILE ([0-9a-f]{64}) (config/[A-Za-z0-9._/-]+)")
 
 
 class Mode(StrEnum):
-    FREE = "free"               # no signing
-    SIG = "sig"                 # each file with its signature
-    MANIFEST = "manifest"       # only what the signed manifest lists
-    HOLD = "hold"               # nothing: a manifest is expected and there is no valid one
+    FREE = "free"  # no signing
+    SIG = "sig"  # each file with its signature
+    MANIFEST = "manifest"  # only what the signed manifest lists
+    HOLD = "hold"  # nothing: a manifest is expected and there is no valid one
 
 
 class Refused(Exception):
@@ -37,8 +39,8 @@ class Refused(Exception):
 @dataclass(frozen=True)
 class Manifest:
     serial: int
-    signed: str                                             # required or off
-    files: dict[str, str] = field(default_factory=dict)     # name -> sha256
+    signed: str  # required or off
+    files: dict[str, str] = field(default_factory=dict)  # name -> sha256
 
 
 def parse_manifest(text: str) -> Manifest:
@@ -66,8 +68,14 @@ def parse_manifest(text: str) -> Manifest:
 
 def says(path: Path, value: str) -> bool:
     """The file has a CONFIG_SIGNED line with this value."""
-    return re.search(rf"^\s*CONFIG_SIGNED\s*=\s*{value}\s*$", (files.read(path) or "").replace("\r", ""),
-                     re.MULTILINE | re.IGNORECASE) is not None
+    return (
+        re.search(
+            rf"^\s*CONFIG_SIGNED\s*=\s*{value}\s*$",
+            (files.read(path) or "").replace("\r", ""),
+            re.MULTILINE | re.IGNORECASE,
+        )
+        is not None
+    )
 
 
 def sha256(path: Path) -> str:
@@ -106,12 +114,22 @@ class Trust:
         self.mode = Mode.FREE if not self.signed else Mode.MANIFEST if self.manifest else Mode.SIG
         if self.signed and not self.manifest and (paths.STATE / "manifest.seen").exists():
             self.mode = Mode.HOLD
-        once("manifest-hold", "central configuration: signing required and no valid manifest in the folder: nothing taken, "
-                              "the last good settings stay" if self.mode is Mode.HOLD else "")
+        once(
+            "manifest-hold",
+            "central configuration: signing required and no valid manifest in the folder: nothing taken, "
+            "the last good settings stay"
+            if self.mode is Mode.HOLD
+            else "",
+        )
         if self.manifest and self.mode is Mode.MANIFEST:
             missing = "".join(f"{n} " for n in sorted(n for n in self.manifest.files if not share.has(n))[:5])
-            once("manifest-missing", f"central configuration: in the signed manifest but not in the folder, their last copies "
-                                     f"kept: {missing}" if missing else "")
+            once(
+                "manifest-missing",
+                f"central configuration: in the signed manifest but not in the folder, their last copies "
+                f"kept: {missing}"
+                if missing
+                else "",
+            )
 
     def _manifest(self) -> Manifest | None:
         if not self.share.has(MANIFEST):
@@ -119,7 +137,10 @@ class Trust:
         try:
             manifest = self._read_manifest()
         except Refused as why:
-            once("manifest", f"central configuration: the manifest of the folder (config\\MANIFEST.conf) not taken: {why}")
+            once(
+                "manifest",
+                f"central configuration: the manifest of the folder (config\\MANIFEST.conf) not taken: {why}",
+            )
             return None
         required = paths.STATE / "signed.required"
         files.write(paths.STATE / "manifest.serial", f"{manifest.serial}\n")
@@ -183,10 +204,14 @@ class Trust:
         if self.mode is Mode.HOLD or not self.share.has(name) or not (copy := self.share.take(name)):
             return None
         why = self.refusal(name, copy)
-        mark("unsigned-", name, f"central configuration: {name} {why}: not taken, the last good settings stay" if why else "")
+        mark(
+            "unsigned-",
+            name,
+            f"central configuration: {name} {why}: not taken, the last good settings stay" if why else "",
+        )
         return None if why else copy
 
     def gone_keep(self, name: str) -> bool:
-        """A file gone from the folder: its last copy stays with signing on, unless a valid manifest leaves it out (removed
-        by the manager); one the manifest lists but the folder lacks is a folder copied in part."""
+        """A file gone from the folder: its last copy stays with signing on, unless a valid manifest leaves it out
+        (removed by the manager); one the manifest lists but the folder lacks is a folder copied in part."""
         return self.signed and (not self.manifest or name in self.manifest.files)

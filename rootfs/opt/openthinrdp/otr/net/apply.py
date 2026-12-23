@@ -1,4 +1,5 @@
 """The network as the settings say (apply.sh): the files of networkd, the supplicants of the Wi-Fi and of 802.1X."""
+
 import shutil
 from pathlib import Path
 
@@ -7,7 +8,7 @@ from . import render as text
 from . import RECORD, dot1x, run, switched, wired, wireless
 
 NETDIR = Path("/etc/systemd/network")
-WIFI_ON = paths.STATE / "wifi-on"         # read by openthinrdp-wifi@.service, also before anything applies the settings
+WIFI_ON = paths.STATE / "wifi-on"  # read by openthinrdp-wifi@.service, also before anything applies the settings
 
 
 def _fixed_nic(settings: conf.Layers) -> str:
@@ -42,8 +43,8 @@ def wifi_units(settings: conf.Layers) -> None:
 
 
 def apply(settings: conf.Layers) -> None:
-    """On the old network nothing of it is touched: it stays as it was until the switch (migrate.py) at the next start, which takes
-    the settings of now; also after a switch that failed with others."""
+    """On the old network nothing of it is touched: it stays as it was until the switch (migrate.py) at the next start,
+    which takes the settings of now; also after a switch that failed with others."""
     known = any(NETDIR.glob("??-otr-*.network"))
     changed = write(settings)
     if switched():

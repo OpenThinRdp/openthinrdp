@@ -1,4 +1,5 @@
 """The network of the device: systemd-networkd and resolved, wpa_supplicant, the VPN."""
+
 import json
 import os
 import re
@@ -33,9 +34,11 @@ class Refused(Exception):
 
 
 def receive(take: Callable[[str], str], limit: int) -> int:
-    """What the manager sends over SSH, on stdin: a .NET program may start it with a UTF-8 mark, Windows ends the lines with CR."""
+    """What the manager sends over SSH, on stdin: a .NET program may start it with a UTF-8 mark, Windows ends the lines
+    with CR."""
+    sent = sys.stdin.buffer.read(limit).decode(errors="replace")
     try:
-        print(f"OK={take(sys.stdin.buffer.read(limit).decode(errors='replace').removeprefix(chr(0xFEFF)).replace(chr(13), ''))}")
+        print(f"OK={take(sent.removeprefix(chr(0xFEFF)).replace(chr(13), ''))}")
     except Refused as why:
         print(f"ERROR={why}")
         return 1
@@ -75,7 +78,9 @@ def renew(nic: str) -> None:
 
 def host_port(value: str, port: int) -> tuple[str, int]:
     """A "name[:port]" setting, read as the shell reads it (lib/common.sh)."""
-    host, _, found = shell.call("common", 'host_port "$1" "$2"', value, str(port)).stdout.decode().strip().rpartition(" ")
+    host, _, found = (
+        shell.call("common", 'host_port "$1" "$2"', value, str(port)).stdout.decode().strip().rpartition(" ")
+    )
     return host, int(found) if found.isdigit() else port
 
 

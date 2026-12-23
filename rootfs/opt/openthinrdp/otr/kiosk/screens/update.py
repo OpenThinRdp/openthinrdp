@@ -1,4 +1,5 @@
 """The notice in the corner while a software update installs itself (the page before a power off is power.py's)."""
+
 import asyncio
 from typing import TYPE_CHECKING
 
@@ -13,7 +14,7 @@ from .widgets import column, label, row
 if TYPE_CHECKING:
     from ..state import Kiosk
 
-EVERY = 0.7             # seconds
+EVERY = 0.7  # seconds
 
 
 async def watch(kiosk: "Kiosk") -> None:

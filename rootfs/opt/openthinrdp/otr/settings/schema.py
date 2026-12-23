@@ -1,4 +1,5 @@
 """settings.schema, the one description of the settings: the manager reads the same file."""
+
 import re
 from dataclasses import dataclass, field
 
@@ -14,7 +15,7 @@ class Setting:
     key: str
     kind: str
     args: tuple[str, ...] = ()
-    optional: bool = False        # KIND?: an empty value is fine
+    optional: bool = False  # KIND?: an empty value is fine
 
 
 @dataclass
@@ -22,7 +23,7 @@ class Schema:
     patterns: dict[str, re.Pattern[str]] = field(default_factory=dict)
     lists: dict[str, list[str]] = field(default_factory=dict)
     settings: dict[str, Setting] = field(default_factory=dict)
-    pages: dict[str, list[str]] = field(default_factory=dict)      # the settings page of the kiosk: section -> its fields
+    pages: dict[str, list[str]] = field(default_factory=dict)  # the settings page of the kiosk: section -> its fields
 
     def matches(self, pattern: str, value: str) -> bool:
         return self.patterns[pattern].search(value) is not None
@@ -31,7 +32,7 @@ class Schema:
 def parse(text: str) -> Schema:
     schema, macros = Schema(), {}
     for line in text.splitlines():
-        if line.startswith("#page "):          # a comment for the manager, which shows its own pages
+        if line.startswith("#page "):  # a comment for the manager, which shows its own pages
             section, *fields = line.split()[1:]
             schema.pages.setdefault(section, []).extend(fields)
         if not line or line[0] in "#[":

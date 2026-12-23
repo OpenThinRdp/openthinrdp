@@ -1,4 +1,5 @@
 """status\\SUMMARY.csv (one line per device) and the sessions open on the other devices, for the kiosk."""
+
 import os
 import re
 import time
@@ -7,15 +8,30 @@ from calendar import timegm
 from .. import conf, files, paths
 from .share import Share
 
-COLUMNS = ("STATE", "HOSTNAME", "IP", "MAC", "NETWORK", "DEFAULT_USER", "SESSION", "UPDATED", "TIME_SYNC", "MONITORS",
-           "FAILED_UNITS", "SOFTWARE", "FREERDP", "CENTRAL_CONFIG")
+COLUMNS = (
+    "STATE",
+    "HOSTNAME",
+    "IP",
+    "MAC",
+    "NETWORK",
+    "DEFAULT_USER",
+    "SESSION",
+    "UPDATED",
+    "TIME_SYNC",
+    "MONITORS",
+    "FAILED_UNITS",
+    "SOFTWARE",
+    "FREERDP",
+    "CENTRAL_CONFIG",
+)
 STALE_MINUTES = 15
-ELSEWHERE_MINUTES = 10      # a device switched off abruptly does not block anybody
+ELSEWHERE_MINUTES = 10  # a device switched off abruptly does not block anybody
 TIMES = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?")
 
 
 def minutes_ago(report: dict[str, str], now: float) -> int:
-    """Since the report was made; UPDATED_UTC counts when there is one (a device of another time zone must not look off)."""
+    """Since the report was made; UPDATED_UTC counts when there is one (a device of another time zone must not look
+    off)."""
     try:
         if report.get("UPDATED_UTC"):
             then = timegm(time.strptime(report["UPDATED_UTC"], "%Y-%m-%dT%H:%M:%SZ"))
@@ -52,7 +68,8 @@ def elsewhere(reports: list[dict[str, str]], name: str, now: float) -> str:
         if r.get("HOSTNAME") == name or minutes_ago(r, now) > ELSEWHERE_MINUTES:
             continue
         if (session := re.fullmatch(r"active \((.*)\)", r.get("SESSION", ""))) and (
-                user := re.sub(r"^.*\\|@.*", "", session[1].lower())):
+            user := re.sub(r"^.*\\|@.*", "", session[1].lower())
+        ):
             lines += f"{user}|{r.get('HOSTNAME', '')}|{r.get('IP', '').partition('/')[0]}\n"
     return lines
 
@@ -75,7 +92,9 @@ def due(share: Share, own: dict[str, str], now: float) -> bool:
 
 def write(share: Share, own: str) -> None:
     now, device = time.time(), conf.parse(own)
-    reports = [conf.parse(text) for f in sorted((share.root / "status").glob("*.txt")) if (text := files.read(f)) is not None]
+    reports = [
+        conf.parse(text) for f in sorted((share.root / "status").glob("*.txt")) if (text := files.read(f)) is not None
+    ]
     if due(share, device, now):
         # in status\, the only folder the devices need to write to (docs/management.md#account)
         rows = "".join(f"{row(r, now)}\n" for r in reports)

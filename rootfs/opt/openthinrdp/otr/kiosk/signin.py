@@ -1,4 +1,5 @@
 """From the sign-in screen to the session, and what the person is asked when it is over."""
+
 import asyncio
 import enum
 import time
@@ -19,19 +20,23 @@ from .screens.corners import Around, Choice
 from .screens.login import Offer, SignIn, Way
 from .state import Kiosk
 
-PEOPLE = paths.ETC / "signin/p"             # enrolled on this device by the manager, one folder each
-TPM = Path("/dev/tpmrm0")                   # their keys are in it
+PEOPLE = paths.ETC / "signin/p"  # enrolled on this device by the manager, one folder each
+TPM = Path("/dev/tpmrm0")  # their keys are in it
 READY = paths.KIOSK_RUN / "kiosk.bootready"
-UNTOUCHED = 10                              # seconds without input before a page is drawn again under the eyes of nobody
-PAGE_SOON, PAGE_LATER = 5, 300              # seconds without input before the page of the kiosk: at the start, once somebody was there
-PAGE_CLOSED = 10                            # seconds: a page closed sooner has failed, the next one waits longer
-PAGE_FAILED = (30, 600)                     # seconds: the first wait after that, and the longest
+UNTOUCHED = 10  # seconds without input before a page is drawn again under the eyes of nobody
+PAGE_SOON, PAGE_LATER = (
+    5,
+    300,
+)  # seconds without input before the page of the kiosk: at the start, once somebody was there
+PAGE_CLOSED = 10  # seconds: a page closed sooner has failed, the next one waits longer
+PAGE_FAILED = (30, 600)  # seconds: the first wait after that, and the longest
 # what signin-key.sh answers -> icon, text. One line each.
 NOT_FOUND = {3: ("warn", "SIGNIN_WRONG"), 4: ("error", "SIGNIN_WAIT"), 5: ("error", "SIGNIN_BLOCKED")}
 
 
 class After(enum.Enum):
     """What the person wants when the session is over."""
+
     AGAIN = enum.auto()
     SIGN_IN = enum.auto()
 
@@ -48,19 +53,19 @@ class SignInScreen:
 
     def __init__(self, kiosk: Kiosk) -> None:
         self.kiosk = kiosk
-        self.first = True                   # the password remembered signs in by itself, once
-        self.user = ""                      # the same person again, after a session
-        self.server = ""                    # chosen last, when there are several
-        self.windows_password = False       # asked for instead of the PIN or the badge
-        self.used = False                   # somebody used the screen: the page of the kiosk comes later
+        self.first = True  # the password remembered signs in by itself, once
+        self.user = ""  # the same person again, after a session
+        self.server = ""  # chosen last, when there are several
+        self.windows_password = False  # asked for instead of the PIN or the badge
+        self.used = False  # somebody used the screen: the page of the kiosk comes later
         self.page_wait = PAGE_SOON
-        self.badge_next = False             # the badge that ended a session signs in now
+        self.badge_next = False  # the badge that ended a session signs in now
 
     async def turn(self) -> None:
         kiosk = self.kiosk
         await kiosk.reload()
         while not self.badge_next and not kiosk.badges.empty():
-            kiosk.badges.get_nowait()       # shown while another screen was open
+            kiosk.badges.get_nowait()  # shown while another screen was open
         self.badge_next = False
         answer = await self._remembered() if self.first else None
         self.first = False
@@ -96,16 +101,38 @@ class SignInScreen:
         kiosk, settings, say = self.kiosk, self.kiosk.settings, self.kiosk.say
         usual, web = way(kiosk), settings.get("WEB_BUTTON")
         chosen = Way.PASSWORD if self.windows_password else usual
-        other = "" if usual is Way.PASSWORD or settings.get("SIGNIN_PASSWORD") != "on" else "SPIN_INSTEAD" if self.windows_password else "SPASSWORD_INSTEAD"
+        other = (
+            ""
+            if usual is Way.PASSWORD or settings.get("SIGNIN_PASSWORD") != "on"
+            else "SPIN_INSTEAD"
+            if self.windows_password
+            else "SPASSWORD_INSTEAD"
+        )
         fixed = chosen is not Way.PASSWORD and settings.get("SIGNIN_DESKTOP") != "personal"
         around = Around(
-            kiosk.device, network.link, settings,
-            monitors=settings.get("SCREENS_BUTTON") == "on" and len([m for m in kiosk.connected if m.place]) > 1
+            kiosk.device,
+            network.link,
+            settings,
+            monitors=settings.get("SCREENS_BUTTON") == "on"
+            and len([m for m in kiosk.connected if m.place]) > 1
             and not central.names() & {"DISPLAY_PRIMARY", "DISPLAY_ORDER"},
-            web={"app": settings.get("WEB_LABEL"), "browser": settings.get("WEB_LABEL"), "kiosk": say.show("KIOSK")}.get(web, ""),
-            band=notice.band(kiosk))
-        return Offer(around, chosen, settings.get("DEFAULT_USER") if fixed else self.user or settings.get("DEFAULT_USER"), user_fixed=fixed,
-                     servers=connect.hosts(settings), server=self.server, other_way=say.show(other) if other else "", note="\n".join(self._notes()))
+            web={
+                "app": settings.get("WEB_LABEL"),
+                "browser": settings.get("WEB_LABEL"),
+                "kiosk": say.show("KIOSK"),
+            }.get(web, ""),
+            band=notice.band(kiosk),
+        )
+        return Offer(
+            around,
+            chosen,
+            settings.get("DEFAULT_USER") if fixed else self.user or settings.get("DEFAULT_USER"),
+            user_fixed=fixed,
+            servers=connect.hosts(settings),
+            server=self.server,
+            other_way=say.show(other) if other else "",
+            note="\n".join(self._notes()),
+        )
 
     def _notes(self) -> list[str]:
         settings, say = self.kiosk.settings, self.kiosk.say
@@ -122,7 +149,8 @@ class SignInScreen:
         return notes
 
     async def _outdated(self) -> None:
-        """The settings, a picture, a notice or the monitors changed: drawn again, but never under the fingers of who is typing."""
+        """The settings, a picture, a notice or the monitors changed: drawn again, but never under the fingers of who is
+        typing."""
         await self.kiosk.changed.wait()
         while x11.idle() < UNTOUCHED:
             await asyncio.sleep(1)
@@ -158,7 +186,10 @@ class SignInScreen:
             case Choice.OTHER_WAY:
                 self.windows_password = not self.windows_password
                 if self.windows_password:
-                    event("sign-in with a PIN or a badge: the Windows password asked instead on the screen (SIGNIN_PASSWORD)")
+                    event(
+                        "sign-in with a PIN or a badge: the Windows password asked instead on the screen "
+                        "(SIGNIN_PASSWORD)"
+                    )
             case Choice.WEB if kiosk.settings.get("WEB_BUTTON") == "kiosk":
                 await self._page()
             case Choice.WEB:
@@ -201,7 +232,9 @@ class SignInScreen:
                 return Who(user, given.secret, self.server)
             await self._tell("warn", say.show("E_NOUSER"), 8)
             return None
-        found = await client.request("signin.find", user="" if usual.badge and not given.user else given.user, secret=given.secret)
+        found = await client.request(
+            "signin.find", user="" if usual.badge and not given.user else given.user, secret=given.secret
+        )
         if found.code:
             self.user = given.user
             icon, key = NOT_FOUND.get(found.code, ("error", "SIGNIN_UNAVAILABLE"))
@@ -246,13 +279,20 @@ class SignInScreen:
             return True
         buttons = [Button("cancel", say.show("CANCEL"), main=True), Button("here", say.show("CONNECT_ANYWAY"))]
         here = await self.kiosk.screens.ask("warn", "", say.show("ELSEWHERE", who.user, other), buttons) == "here"
-        event(f"session of {who.user} already active on {other}: connecting here confirmed" if here
-              else f"sign-in of {who.user} cancelled: session already active on {other}")
+        event(
+            f"session of {who.user} already active on {other}: connecting here confirmed"
+            if here
+            else f"sign-in of {who.user} cancelled: session already active on {other}"
+        )
         return here
 
     async def _elsewhere(self, who: Who) -> After:
         say = self.kiosk.say
-        buttons = [Button("back", say.show("BACK_LOGIN"), main=True), Button("here", say.show("RESUME_HERE")), Button("off", say.show("SHUTDOWN"))]
+        buttons = [
+            Button("back", say.show("BACK_LOGIN"), main=True),
+            Button("here", say.show("RESUME_HERE")),
+            Button("off", say.show("SHUTDOWN")),
+        ]
         match await self.kiosk.screens.ask("warn", "", say.show("TAKEN", who.user), buttons, seconds=30):
             case "here":
                 event(f"session of {who.user} resumed on this device (user choice)")
@@ -270,7 +310,10 @@ class SignInScreen:
         if await self.kiosk.screens.ask("power", say.show("END_TITLE"), words, buttons, seconds=seconds) != "connect":
             await power.off(self.kiosk, "after the session ended")
             return After.SIGN_IN
-        if settings.get("REMEMBER_PASSWORD") == "on" and (await client.request("password.get")).text == f"{who.user}\t{who.secret}":
+        if (
+            settings.get("REMEMBER_PASSWORD") == "on"
+            and (await client.request("password.get")).text == f"{who.user}\t{who.secret}"
+        ):
             return After.AGAIN
         event(f"session of {who.user} ended: Connect asks the password again")
         self.user = who.user

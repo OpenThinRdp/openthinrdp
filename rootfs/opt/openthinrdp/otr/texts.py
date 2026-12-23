@@ -1,5 +1,6 @@
 """The texts of the screens in the language of the device, and what a language file from outside must be.
 run texts KEY [VALUE ...]: one text on standard output, for the programs in shell."""
+
 import re
 import sys
 import time
@@ -85,8 +86,8 @@ def _list(what: str, keys: list[str]) -> list[str]:
 
 
 def check(file: Path, code: str | None) -> list[str]:
-    """The notes of a file that can be taken (keys this version does not have, texts kept in English); Unfit: why it cannot.
-    CODE is the name it will have. The manager checks the same before it puts a file in the folder."""
+    """The notes of a file that can be taken (keys this version does not have, texts kept in English); Unfit: why it
+    cannot. CODE is the name it will have. The manager checks the same before it puts a file in the folder."""
     if code is not None and (not re.fullmatch(r"[a-z]{2}", code) or code == "en"):
         raise Unfit("the name must be the two letters of the language, as pt.txt (en is the image's)")
     found = dict(_entries(_lines(file)))
@@ -94,13 +95,17 @@ def check(file: Path, code: str | None) -> list[str]:
         raise Unfit("the line LANG_NAME = ... with the name of the language is missing")
     english = dict(_entries(files.read(paths.HOME / "lang" / "en.txt") or ""))
     return _list("keys this version does not have, ignored", [key for key in found if key not in english]) + _list(
-        "texts kept in English (not the same %s as English, a % that is not %s, %d or %%, or a <...> English does not have)",
-        [key for key, text in found.items() if key in english and text and not fits(text, english[key])])
+        "texts kept in English (not the same %s as English, a % that is not %s, %d or %%, or a <...> "
+        "English does not have)",
+        [key for key, text in found.items() if key in english and text and not fits(text, english[key])],
+    )
 
 
 def filled(text: str, values: tuple[str, ...]) -> str:
     parts = text.split("%s")
-    return "".join(part + value for part, value in zip(parts[:-1], values)) + "%s".join(parts[min(len(values), len(parts) - 1):])
+    return "".join(part + value for part, value in zip(parts[:-1], values)) + "%s".join(
+        parts[min(len(values), len(parts) - 1) :]
+    )
 
 
 def file_of(language: str) -> Path | None:

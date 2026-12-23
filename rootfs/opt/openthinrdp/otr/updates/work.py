@@ -1,5 +1,6 @@
-"""What the updater keeps on the disk between two runs, and what it says of itself. An older version, after going back, reads the
-same files."""
+"""What the updater keeps on the disk between two runs, and what it says of itself. An older version, after going back,
+reads the same files."""
+
 import re
 import subprocess
 import time
@@ -9,9 +10,9 @@ from .. import files, paths
 
 DIR = paths.STATE / "update"
 STATUS = DIR / "status"
-NEWER = paths.RUN / "openthinrdp-newer"             # a band of the sign-in screen: a newer version, not for this device to install
-NOW = paths.RUN / "openthinrdp-update-now"          # a job of the manager asks for the update now
-MISSING = paths.STATE / "packages-missing"          # packages the last update could not install
+NEWER = paths.RUN / "openthinrdp-newer"  # a band of the sign-in screen: a newer version, not for this device to install
+NOW = paths.RUN / "openthinrdp-update-now"  # a job of the manager asks for the update now
+MISSING = paths.STATE / "packages-missing"  # packages the last update could not install
 VERSION = re.compile(r"[0-9A-Za-z._-]+")
 
 
@@ -30,7 +31,12 @@ def running() -> str:
 
 def reaches(version: str, other: str) -> bool:
     """VERSION is OTHER or later, as Debian compares them."""
-    return subprocess.run(["dpkg", "--compare-versions", version, "ge", other], stderr=subprocess.DEVNULL, check=False).returncode == 0
+    return (
+        subprocess.run(
+            ["dpkg", "--compare-versions", version, "ge", other], stderr=subprocess.DEVNULL, check=False
+        ).returncode
+        == 0
+    )
 
 
 def degraded() -> str:
@@ -51,7 +57,9 @@ def younger(file: Path, seconds: float) -> bool:
 
 
 class Attempts:
-    """The installs of a version that were started: three at most, ten minutes apart (apt can be busy on a new device)."""
+    """The installs of a version that were started: three at most, ten minutes apart (apt can be busy on a new
+    device)."""
+
     MOST, PAUSE = 3, 600
 
     def __init__(self, version: str) -> None:

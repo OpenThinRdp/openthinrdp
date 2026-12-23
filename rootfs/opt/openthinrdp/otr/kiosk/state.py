@@ -1,4 +1,5 @@
 """What every part of the kiosk works with: the settings as they are now, their texts, the screens."""
+
 import asyncio
 import os
 from collections.abc import Coroutine, Iterator
@@ -27,20 +28,20 @@ class Kiosk:
         self.display = Display(self._look())
         self.screens = Screens(self.display)
         self.pointer = Pointer()
-        self.badges: asyncio.Queue[str] = asyncio.Queue()   # shown to the readers
-        self.kept = Kept()                                  # what the sessions leave to the next ones
-        self.busy = False                                   # a session, or the device about to switch off: nothing comes above it
+        self.badges: asyncio.Queue[str] = asyncio.Queue()  # shown to the readers
+        self.kept = Kept()  # what the sessions leave to the next ones
+        self.busy = False  # a session, or the device about to switch off: nothing comes above it
         self.layout = ""
-        self.h264 = False                                   # the processor encodes the picture of the webcam (main.py asks once)
+        self.h264 = False  # the processor encodes the picture of the webcam (main.py asks once)
         self.readers: tuple[tuple[str, str], asyncio.Task[None] | None] = (("", ""), None)
-        self.closed: set[str] = set()                       # the notices read, until the kiosk starts again
+        self.closed: set[str] = set()  # the notices read, until the kiosk starts again
         self.tasks: set[asyncio.Task[None]] = set()
         self.installed = self._mark()
 
     def beside(self, work: Coroutine[Any, Any, None]) -> None:
         """Goes on while the screens change."""
         task = asyncio.create_task(work)
-        self.tasks.add(task)                                # asyncio keeps no task alive by itself
+        self.tasks.add(task)  # asyncio keeps no task alive by itself
         task.add_done_callback(self.tasks.discard)
 
     def _look(self) -> Look:
@@ -65,7 +66,7 @@ class Kiosk:
         return os.uname().nodename
 
     async def reload(self) -> None:
-        self.changed.clear()                                # before reading: a change that comes meanwhile is for the next turn
+        self.changed.clear()  # before reading: a change that comes meanwhile is for the next turn
         self.settings = self.monitors.settings = Layers()
         self.connected = await self.monitors.arrange()
         self.say = Texts(self.settings.get("LANGUAGE"))
@@ -95,8 +96,16 @@ class Kiosk:
 
     def desk(self) -> Desk:
         """The device as a session sees it."""
-        return Desk(self.say, paths.KIOSK_RUN, scale=round(self.display.look.scale * 100), monitors=len([m for m in self.connected if m.place]),
-                    apart=not same_picture(self.connected), h264=self.h264, badges=self.badges, window=self._under_the_session)
+        return Desk(
+            self.say,
+            paths.KIOSK_RUN,
+            scale=round(self.display.look.scale * 100),
+            monitors=len([m for m in self.connected if m.place]),
+            apart=not same_picture(self.connected),
+            h264=self.h264,
+            badges=self.badges,
+            window=self._under_the_session,
+        )
 
     @contextmanager
     def _under_the_session(self) -> Iterator[None]:

@@ -1,4 +1,5 @@
 """The management folder tried from the settings, with a stand-in for mount."""
+
 import subprocess
 import tempfile
 import unittest
@@ -17,9 +18,18 @@ class Who(unittest.TestCase):
         saved = probe.Account("thin", "p|w=x y", "corp.example")
         for name, form, same, found in (
             ("the saved one", {}, True, saved),
-            ("typed before Save", {"MGMT_USER": "EXAMPLE\\new", "MGMT_PASSWORD": "n"}, True, probe.Account("new", "n", "EXAMPLE")),
-            ("its domain wins", {"MGMT_USER": "a@d.example", "DOMAIN": "x", "MGMT_PASSWORD": "n"}, False,
-             probe.Account("a", "n", "d.example")),
+            (
+                "typed before Save",
+                {"MGMT_USER": "EXAMPLE\\new", "MGMT_PASSWORD": "n"},
+                True,
+                probe.Account("new", "n", "EXAMPLE"),
+            ),
+            (
+                "its domain wins",
+                {"MGMT_USER": "a@d.example", "DOMAIN": "x", "MGMT_PASSWORD": "n"},
+                False,
+                probe.Account("a", "n", "d.example"),
+            ),
             ("a new user without password", {"MGMT_USER": "someone"}, True, None),
             ("another folder without password", {}, False, None),
         ):
@@ -68,8 +78,14 @@ class Test(unittest.TestCase):
             ("name", 32, "mount error: could not resolve address for nas", "", "SHARE_TEST_NAME", None),
             ("server", 32, "mount error(112): Host is down", "", "SHARE_TEST_HOST", None),
             ("no answer", 124, "", "", "SHARE_TEST_HOST", None),
-            ("another", 32, "x\nmount error(95): Operation not supported", "", "SHARE_TEST_OTHER",
-             "mount error(95): Operation not supported"),
+            (
+                "another",
+                32,
+                "x\nmount error(95): Operation not supported",
+                "",
+                "SHARE_TEST_OTHER",
+                "mount error(95): Operation not supported",
+            ),
         ):
             with self.subTest(name), mock.patch.object(share, "mount", self.mount(code, said, made)):
                 found = probe.test({"MGMT_SHARE": "//nas/otr"}, self.settings)
@@ -82,12 +98,17 @@ class Test(unittest.TestCase):
 
     def test_nothing_mounted(self) -> None:
         with mock.patch.object(share, "mount", self.mount(0, "")):
-            for form, key in (({}, "SHARE_TEST_NONE"), ({"MGMT_SHARE": "nas"}, "SHARE_TEST_NONE"),
-                              ({"MGMT_SHARE": "//attacker.example/x"}, "SHARE_TEST_NOACCOUNT")):
+            for form, key in (
+                ({}, "SHARE_TEST_NONE"),
+                ({"MGMT_SHARE": "nas"}, "SHARE_TEST_NONE"),
+                ({"MGMT_SHARE": "//attacker.example/x"}, "SHARE_TEST_NOACCOUNT"),
+            ):
                 with self.subTest(form=form):
                     self.assertEqual(probe.test(form, self.settings)[0], key)
-            with mock.patch.object(probe, "started_by_kiosk", lambda: True), \
-                    mock.patch.object(probe.pin, "check", lambda *_: probe.pin.LOCKED):
+            with (
+                mock.patch.object(probe, "started_by_kiosk", lambda: True),
+                mock.patch.object(probe.pin, "check", lambda *_: probe.pin.LOCKED),
+            ):
                 self.assertEqual(probe.test({"MGMT_SHARE": "//nas/otr"}, self.settings)[0], "BAD_PIN_LOCKED")
         self.assertEqual(self.mounted, [])
 

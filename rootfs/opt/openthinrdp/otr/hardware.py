@@ -1,4 +1,6 @@
-"""What the computer is made of, from /sys and /proc: one reading for the report, the hardware test and the anonymous data."""
+"""What the computer is made of, from /sys and /proc: one reading for the report, the hardware test and the anonymous
+data."""
+
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,7 +37,9 @@ def model() -> Model:
 
 
 def processor() -> str:
-    found = re.search(r"^model name\s*: (.*)$", "\n".join((PROC / "cpuinfo").read_text(errors="replace").splitlines()), re.MULTILINE)
+    found = re.search(
+        r"^model name\s*: (.*)$", "\n".join((PROC / "cpuinfo").read_text(errors="replace").splitlines()), re.MULTILINE
+    )
     return found[1] if found else ""
 
 
@@ -59,22 +63,25 @@ def secure_boot() -> bool:
 @dataclass(frozen=True)
 class Screen:
     name: str
-    mode: str               # the one it prefers: "1920x1080"
+    mode: str  # the one it prefers: "1920x1080"
 
 
 def screens() -> list[Screen]:
     """The screens connected."""
-    return [Screen(c.name.partition("-")[2], read(c / "modes"))
-            for c in sorted((SYS / "class/drm").glob("card*-*")) if read(c / "status") == "connected"]
+    return [
+        Screen(c.name.partition("-")[2], read(c / "modes"))
+        for c in sorted((SYS / "class/drm").glob("card*-*"))
+        if read(c / "status") == "connected"
+    ]
 
 
 @dataclass(frozen=True)
 class Usb:
     path: Path
-    ident: str                      # vendor:product
+    ident: str  # vendor:product
     name: str
     device_class: str
-    interfaces: tuple[str, ...]     # their classes, the first interface first
+    interfaces: tuple[str, ...]  # their classes, the first interface first
 
 
 def usb() -> list[Usb]:
@@ -105,8 +112,8 @@ def usb_of(node: Path) -> str:
 
 @dataclass(frozen=True)
 class Pci:
-    kind: str               # the class and subclass: "0280" = Wi-Fi
-    ident: str              # vendor:device
+    kind: str  # the class and subclass: "0280" = Wi-Fi
+    ident: str  # vendor:device
     driver: str
 
 
@@ -127,6 +134,7 @@ def driver(device: Path) -> str:
 @dataclass(frozen=True)
 class Network:
     """The adapters. Wired: built in (enp...) and on USB (enx...). Wi-Fi: wl..."""
+
     wired: list[str]
     wifi: list[str]
 

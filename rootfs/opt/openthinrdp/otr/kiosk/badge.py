@@ -1,5 +1,6 @@
-"""The badge readers. Most of them are keyboards that type the number of the badge and Enter: taken for the kiosk alone, their keys
-reach nobody else, so a badge shown during a session never types into a program of Windows."""
+"""The badge readers. Most of them are keyboards that type the number of the badge and Enter: taken for the kiosk alone,
+their keys reach nobody else, so a badge shown during a session never types into a program of Windows."""
+
 import asyncio
 import contextlib
 import fcntl
@@ -12,21 +13,27 @@ from pathlib import Path
 from .. import uevents
 
 INPUT = Path("/sys/class/input")
-GRAB = 0x40044590                   # EVIOCGRAB
-EVENT = struct.Struct("llHHi")      # input_event
+GRAB = 0x40044590  # EVIOCGRAB
+EVENT = struct.Struct("llHHi")  # input_event
 KEY, PRESSED = 1, 1
 NAMES = re.compile(r"rfid|id ?card|ic ?reader|id&ic|badge|125 ?khz|13\.56 ?mhz", re.IGNORECASE)
-NOT_NAMES = re.compile(r"keyboard|tastiera|clavier|teclado|toetsenbord", re.IGNORECASE)     # a whole keyboard with a reader in it: by its id only
+NOT_NAMES = re.compile(
+    r"keyboard|tastiera|clavier|teclado|toetsenbord", re.IGNORECASE
+)  # a whole keyboard with a reader in it: by its id only
 # a reader types as an American keyboard; the last row is the keypad. One line each.
-KEYS = {first + n: letter for first, letters in ((2, "1234567890"), (16, "qwertyuiop"), (30, "asdfghjkl"), (44, "zxcvbnm")) for n, letter in enumerate(letters)}
+KEYS = {
+    first + n: letter
+    for first, letters in ((2, "1234567890"), (16, "qwertyuiop"), (30, "asdfghjkl"), (44, "zxcvbnm"))
+    for n, letter in enumerate(letters)
+}
 KEYS |= dict(zip((79, 80, 81, 75, 76, 77, 71, 72, 73, 82), "1234567890"))
 ENTER = (28, 96)
-SHORTEST, LONGEST = 4, 64           # a shorter number is a stray key
+SHORTEST, LONGEST = 4, 64  # a shorter number is a stray key
 
 
 def numbers(typed: list[str], data: bytes) -> Iterator[str]:
     """The numbers complete with DATA; TYPED keeps the keys of the one under way."""
-    for _, _, kind, code, value in EVENT.iter_unpack(data[:len(data) - len(data) % EVENT.size]):
+    for _, _, kind, code, value in EVENT.iter_unpack(data[: len(data) - len(data) % EVENT.size]):
         if (kind, value) != (KEY, PRESSED):
             continue
         if code in ENTER:
@@ -39,6 +46,7 @@ def numbers(typed: list[str], data: bytes) -> Iterator[str]:
 
 def is_reader(device: Path, ids: set[str]) -> bool:
     """IDS (vendor:product) are the readers the settings name; without any, those that call themselves so."""
+
     def said(name: str) -> str:
         with contextlib.suppress(OSError):
             return (device / name).read_text().strip()
@@ -59,7 +67,7 @@ class Readers:
         plugged = uevents.Changes("input")
         try:
             while True:
-                wait = None if self._take() else 1      # just plugged in: its permissions come a moment after it
+                wait = None if self._take() else 1  # just plugged in: its permissions come a moment after it
                 with contextlib.suppress(TimeoutError):
                     async with asyncio.timeout(wait):
                         await plugged.next()
@@ -69,7 +77,9 @@ class Readers:
 
     def _take(self) -> bool:
         """False = one could not be taken yet."""
-        nodes = [Path("/dev/input") / event.name for event in INPUT.glob("event*") if is_reader(event / "device", self.ids)]
+        nodes = [
+            Path("/dev/input") / event.name for event in INPUT.glob("event*") if is_reader(event / "device", self.ids)
+        ]
         for node in nodes:
             if node in self.taken:
                 continue
@@ -87,7 +97,7 @@ class Readers:
     def _read(self, node: Path, typed: list[str]) -> None:
         try:
             data = os.read(self.taken[node], EVENT.size * 64)
-        except OSError:                 # unplugged
+        except OSError:  # unplugged
             self._leave(node)
             return
         for number in numbers(typed, data):

@@ -1,5 +1,7 @@
-"""The management folder, mounted for the time of a report: for root only (it holds the keys and passwords of the site, and the
-files of every other device). Nothing is used from the folder itself: a copy of root is taken, checked and used."""
+"""The management folder, mounted for the time of a report: for root only (it holds the keys and passwords of the site,
+and the files of every other device). Nothing is used from the folder itself: a copy of root is taken, checked and
+used."""
+
 import os
 import shutil
 import subprocess
@@ -13,16 +15,28 @@ from ..net import why
 
 MOUNT = Path("/run/openthinrdp-share")
 SIGNATURES = ("", ".sig", ".mldsa")
-BOOT_SECONDS = 180          # right after it the network may still be coming up
+BOOT_SECONDS = 180  # right after it the network may still be coming up
 WAIT_FOR_SERVER = 30
 
 
 def mount(unc: str, where: Path, credentials: str | Path, *options: str) -> subprocess.CompletedProcess[str]:
     """A folder of the site: SMB 3 with NTLMv2, its files root's alone, 20 s at most. Its errors are in stdout."""
-    given = ",".join([*options, f"credentials={credentials}", "vers=3.0,sec=ntlmssp,uid=0,gid=0",
-                      "file_mode=0600,dir_mode=0700,iocharset=utf8"])
-    return subprocess.run(["timeout", "20", "mount", "-t", "cifs", unc, str(where), "-o", given], stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, encoding=files.ENCODING, errors=files.ERRORS, check=False)
+    given = ",".join(
+        [
+            *options,
+            f"credentials={credentials}",
+            "vers=3.0,sec=ntlmssp,uid=0,gid=0",
+            "file_mode=0600,dir_mode=0700,iocharset=utf8",
+        ]
+    )
+    return subprocess.run(
+        ["timeout", "20", "mount", "-t", "cifs", unc, str(where), "-o", given],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding=files.ENCODING,
+        errors=files.ERRORS,
+        check=False,
+    )
 
 
 class Share:
@@ -52,7 +66,9 @@ class Share:
         self.private = tempfile.TemporaryDirectory(prefix="openthinrdp-take.", dir="/run")
         return self
 
-    def __exit__(self, kind: type[BaseException] | None, value: BaseException | None, trace: TracebackType | None) -> None:
+    def __exit__(
+        self, kind: type[BaseException] | None, value: BaseException | None, trace: TracebackType | None
+    ) -> None:
         subprocess.run(["umount", MOUNT], stderr=subprocess.DEVNULL, check=False)
         self.private.cleanup()
 
@@ -72,7 +88,7 @@ class Share:
             try:
                 shutil.copyfile(self.root / f"{name}{suffix}", f"{copy}{suffix}")
             except OSError:
-                pass                # no signature: the check says so
+                pass  # no signature: the check says so
         return copy
 
     def put(self, source: Path, name: str) -> bool:

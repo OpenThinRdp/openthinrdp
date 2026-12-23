@@ -1,14 +1,15 @@
 """What the management folder sets for this device: the last copies report.sh took, and how the device is set up."""
+
 import re
 
 from .. import conf, files, paths
 
-PENDING = paths.STATE / "local-pending.conf"   # changed here with the PIN, for the file of this device in the folder
+PENDING = paths.STATE / "local-pending.conf"  # changed here with the PIN, for the file of this device in the folder
 
 
 def managed() -> bool:
     try:
-        return (paths.STATE / "central-common.conf").stat().st_size > 0         # only root reads it
+        return (paths.STATE / "central-common.conf").stat().st_size > 0  # only root reads it
     except OSError:
         return False
 

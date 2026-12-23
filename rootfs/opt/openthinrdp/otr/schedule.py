@@ -5,6 +5,7 @@ it: Dell "Deep Sleep Control" off), the jobs of the manager (config/jobs.conf), 
 switched on outside the hours and the power off at POWER_OFF_TIME. "alarm" only sets the alarm again, for
 new settings. Times are the local ones. Nothing switches off under an open session without saying so first.
 """
+
 import calendar
 import contextlib
 import os
@@ -24,13 +25,13 @@ from . import conf, device, events, files, paths, shell, texts
 from .updates import work
 
 RTC = Path("/sys/class/rtc/rtc0/wakealarm")
-OFF_STATE = paths.RUN / "openthinrdp-schedule-off"        # "<day of the power off> due|postponed|cancelled|done"
-BOOT_SEEN = paths.RUN / "openthinrdp-schedule-boot"       # the start has been looked at
-ALARM_FAILED = paths.RUN / "openthinrdp-schedule-err"     # the alarm the clock refused, said once
-NO_ANSWER, CANCELLED = 70, 1                              # exits of kiosk.screens.ask
-ON_TIME = timedelta(minutes=5)                            # a timer this late still switches off
-LATE = timedelta(hours=3)                                 # a job runs within this time of its own
-JUST_STARTED = 900                                        # seconds: the warning outside the hours comes within them
+OFF_STATE = paths.RUN / "openthinrdp-schedule-off"  # "<day of the power off> due|postponed|cancelled|done"
+BOOT_SEEN = paths.RUN / "openthinrdp-schedule-boot"  # the start has been looked at
+ALARM_FAILED = paths.RUN / "openthinrdp-schedule-err"  # the alarm the clock refused, said once
+NO_ANSWER, CANCELLED = 70, 1  # exits of kiosk.screens.ask
+ON_TIME = timedelta(minutes=5)  # a timer this late still switches off
+LATE = timedelta(hours=3)  # a job runs within this time of its own
+JUST_STARTED = 900  # seconds: the warning outside the hours comes within them
 WHY = {
     "skipped": "remote session open for 3 hours",
     "off": "switched on after the time",
@@ -55,6 +56,7 @@ def latest(now: datetime, at: Time) -> datetime:
 @dataclass(frozen=True)
 class Hours:
     """When the device is meant to be on. Days: of the power on, 1 = Monday."""
+
     on: Time | None
     off: Time | None
     days: str = "1234567"
@@ -84,12 +86,13 @@ class Hours:
 @dataclass(frozen=True)
 class Job:
     """A line of jobs.conf: id|when|once, daily or weekly|days|action|targets|force|text."""
+
     id: str
     when: str
     repeat: str
     days: str
     action: str
-    targets: frozenset[str]        # "*", names of devices, "g:<group>", in small letters
+    targets: frozenset[str]  # "*", names of devices, "g:<group>", in small letters
     forced: bool
     text: str
 
@@ -123,9 +126,10 @@ class Job:
 @dataclass(frozen=True)
 class Moment:
     """The device when a job is looked at."""
+
     now: datetime
     booted: datetime
-    busy: bool          # a session is open
+    busy: bool  # a session is open
 
 
 def decide(job: Job, at: datetime, before: str, device_now: Moment) -> str:
@@ -177,8 +181,16 @@ class Results:
 def window(heading: str, text: str, button: str, seconds: int) -> list[str]:
     """The question over whatever is on the screen, the session too (kiosk/screens/ask.py)."""
     as_kiosk = ["runuser", "-u", paths.KIOSK_USER, "--", "env", "DISPLAY=:0"]
-    return [*as_kiosk, str(paths.HOME / "run"), "kiosk.screens.ask", "ask",
-            f"--heading={heading}", f"--text={text}", f"--button={button}", f"--timeout={seconds}"]
+    return [
+        *as_kiosk,
+        str(paths.HOME / "run"),
+        "kiosk.screens.ask",
+        "ask",
+        f"--heading={heading}",
+        f"--text={text}",
+        f"--button={button}",
+        f"--timeout={seconds}",
+    ]
 
 
 def screen_on() -> bool:
@@ -189,8 +201,13 @@ def cancelled(say: texts.Texts, heading: str, text: str) -> bool:
     """Whoever is at the device has 60 seconds to say no; nobody there, or no screen: not cancelled."""
     if not screen_on():
         return False
-    asked = subprocess.run(window(heading, text, f"{say.show('CANCEL')}:{CANCELLED}", 60), stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    asked = subprocess.run(
+        window(heading, text, f"{say.show('CANCEL')}:{CANCELLED}", 60),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
     return asked.returncode == CANCELLED
 
 
@@ -209,12 +226,18 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
     match job.action:
         case "message":
             # a unit of its own: a child of this service would end with it, the window unseen
-            if shell.succeeds("systemd-run", "--collect", "--no-block", "--quiet", "--expand-environment=no",
-                              f"--unit=openthinrdp-message-{os.getpid()}-{job.id}",
-                              *window(settings.get("TITLE"), job.text, "OK:0", 900)):
+            if shell.succeeds(
+                "systemd-run",
+                "--collect",
+                "--no-block",
+                "--quiet",
+                "--expand-environment=no",
+                f"--unit=openthinrdp-message-{os.getpid()}-{job.id}",
+                *window(settings.get("TITLE"), job.text, "OK:0", 900),
+            ):
                 results.put(job, at, "done")
         case "update":
-            (work.DIR / "github-checked").unlink(missing_ok=True)      # the check does not wait
+            (work.DIR / "github-checked").unlink(missing_ok=True)  # the check does not wait
             work.NOW.touch()
             shell.succeeds("systemctl", "start", "--no-block", "openthinrdp-report.service")
             results.put(job, at, "done")
@@ -222,7 +245,7 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
             heading = say.show("JOB_RESTART" if job.action == "restart" else "JOB_POWEROFF")
             if cancelled(say, heading, job.text or say.show("JOB_IN60")):
                 results.put(job, at, "cancelled")
-            elif job.forced or device.session() is None:            # a session may have started during the warning
+            elif job.forced or device.session() is None:  # a session may have started during the warning
                 results.put(job, at, "done")
                 switch_off("reboot" if job.action == "restart" else "poweroff")
 
@@ -259,7 +282,7 @@ def boot_warning(now: datetime, uptime: float, hours: Hours, say: texts.Texts) -
         BOOT_SEEN.touch()
         return
     if not screen_on():
-        return                      # whoever pressed the button must see the warning: asked again in a minute
+        return  # whoever pressed the button must see the warning: asked again in a minute
     BOOT_SEEN.touch()
     time.sleep(10)
     seen = f"switched on outside the hours ({hours.on:%H:%M}-{hours.off:%H:%M})"
