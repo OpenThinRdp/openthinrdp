@@ -91,6 +91,12 @@ web_used() {
   w=$(cfg WEB_BUTTON)
   [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }
 }
+# the browser of this device: the one chosen (Chromium when none is), none without a web page
+browser_wanted() {
+  local b
+  b=$(cfg BROWSER)
+  if web_used; then echo "${b:-chromium}"; else echo none; fi
+}
 # a device with central settings (a management folder, the manager): the site decides, nothing is asked on the screen
 managed() { [ -s "$OTR_LIB/central-common.conf" ]; }
 

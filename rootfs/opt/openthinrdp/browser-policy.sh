@@ -110,11 +110,7 @@ J
 put "$F"
 # the browser of this device in the background (it can take minutes): the one chosen, only with a web page in the
 # settings; none at all without one (browser-install.sh)
-W=none
-web_used && {
-  W=$(cfg BROWSER)
-  [ -n "$W" ] || W=chromium
-}
+W=$(browser_wanted)
 S=$(cat "$OTR_LIB/browser-state" 2>/dev/null)
 if [ "$1" != nostart ] && [ "$S" != "$W: installed" ] && ! { [ "$W" = none ] && [ "${S%%:*}" = none ]; }; then
   # a device that never had a browser and needs none: nothing to do
