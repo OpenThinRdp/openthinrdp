@@ -94,11 +94,19 @@ vm_cut() {
   ssh_drop
   say "power cut"
 }
+# slow_stop: what held the shutdown, from the journal on the disk: systemd says it when it gives up, after 90 seconds
+slow_stop() {
+  waitfor 60 vm_stopped || vm_cut
+  disk_mount "$DISK"
+  sudo -n journalctl -D "$S/mnt/var/log/journal" -n 200 -o short-precise --no-pager >"$S/stop.log" 2>&1
+  disk_umount
+  fail "the VM did not shut down in time: $(grep -E 'timed out|Killing|SIGKILL' "$S/stop.log" | tail -3)"
+}
 # vm_off [LIMIT]: the guest shuts itself down (the power button when ssh does not answer)
 vm_off() {
   vm_running || return 0
   vm_ssh sudo -n systemctl poweroff >/dev/null 2>&1 || qmp system_powerdown >/dev/null 2>&1
-  waitfor "${1:-90}" vm_stopped || fail "the VM did not shut down"
+  waitfor "${1:-90}" vm_stopped || slow_stop
   wait "$VM_PID" 2>/dev/null
   VM_PID=""
   ssh_drop
