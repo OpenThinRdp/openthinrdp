@@ -6,7 +6,7 @@ with a management folder installs it only once the manager released it, one with
 (versions before 0.5.0 ask on their screen).
 Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/openthinrdp/releases).
 
-## Unreleased
+## 0.5.0 (2026-12-24)
 
 - **The screen of the device is one program**: the sign-in, the settings, the Wi-Fi, the messages and the session were
   many scripts that passed files to one another. It is told by FreeRDP itself (3.34.2) when the desktop is up and why
