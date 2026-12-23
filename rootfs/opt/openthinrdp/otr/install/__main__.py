@@ -88,7 +88,7 @@ def install(console: Console, disk: disks.Disk, alongside: bool, efi: bool, give
         if given:
             apply_answers(given)
         console.say("INST_STEP_BOOT")
-        system.boot_loader(disk.path, efi)
+        system.boot_loader(disk.path, efi, alongside)
         console.say("INST_STEP_FINISH")
         system.finish(medium_device())
     system.complete(made)
@@ -116,6 +116,7 @@ def main() -> None:
     cmdline = files.read(Path("/proc/cmdline")) or ""
     mode = option(cmdline, "otr.install")
     system.LOG.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["stty", "-isig", "eof", "undef"], check=False)      # no Ctrl+C or Ctrl+D in the middle of a disk
     print("\033[2J\033[H", end="")
     console.say("INST_TITLE")
     try:

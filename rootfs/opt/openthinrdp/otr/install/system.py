@@ -113,9 +113,11 @@ def chroot(*command: str, stdin: str = "") -> str:
     return run("chroot", TARGET, "env", "DEBIAN_FRONTEND=noninteractive", "LC_ALL=C.UTF-8", *command, stdin=stdin)
 
 
-def boot_loader(disk: str, efi: bool, pool: Path = MEDIUM / "pool") -> None:
+def boot_loader(disk: str, efi: bool, alongside: bool, pool: Path = MEDIUM / "pool") -> None:
     """GRUB for the firmware of this PC, from the packages on the stick (they keep it up to date later); the other
-    kind's programs go. On a classic BIOS also the signed chain, which GRUB for BIOS would not replace."""
+    kind's programs go. On a classic BIOS also the signed chain, which GRUB for BIOS would not replace.
+    On UEFI, with the disk for itself, also the name every firmware starts alone (EFI/BOOT/BOOTX64.EFI): a PC that lost
+    its boot entries (a flat battery, a disk moved to another PC) starts all the same."""
     package = "grub-efi-amd64" if efi else "grub-pc"
     info = TARGET / "var/lib/dpkg/info"
     there = [p for p in (["grub-pc-bin"] if efi else EFI_ONLY) if any(info.glob(f"{p}.list")) or any(info.glob(f"{p}:*.list"))]
@@ -125,12 +127,14 @@ def boot_loader(disk: str, efi: bool, pool: Path = MEDIUM / "pool") -> None:
     if not deb:
         raise Failed(f"{package}: not on the stick")
     run("cp", deb, TARGET / "tmp" / deb.name)
-    if not efi:
-        chroot("debconf-set-selections", stdin=f"grub-pc grub-pc/install_devices multiselect {disk}\n")
+    answer = f"grub-efi-amd64 grub2/force_efi_extra_removable boolean {str(not alongside).lower()}" if efi else \
+        f"grub-pc grub-pc/install_devices multiselect {disk}"
+    chroot("debconf-set-selections", stdin=f"{answer}\n")
     chroot("dpkg", "-i", f"/tmp/{deb.name}")
     (TARGET / "tmp" / deb.name).unlink()
     if efi:
-        chroot("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--bootloader-id=debian", "--uefi-secure-boot")
+        chroot("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--bootloader-id=debian", "--uefi-secure-boot",
+               *([] if alongside else ["--force-extra-removable"]))
     else:
         chroot("grub-install", "--target=i386-pc", disk)
     chroot("apt-get", "check")          # no package is left needing one that went: updates would stop on it

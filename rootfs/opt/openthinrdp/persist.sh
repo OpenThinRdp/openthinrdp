@@ -95,7 +95,8 @@ import_dir(){ local src=$1 r=${IMP_ROOT:-} f n=0 w=0 same=0 what; local -a paths
 # are plain files here (no TPM, or TPM_SECRETS=off; lib/secrets.sh). The ones in the TPM stay as they are kept (sealed, only
 # this TPM opens them).
 seed_strip(){ local f; . "$OTR/lib/secrets.sh"
-  for f in "${OTR_SECRET_FILES[@]}"; do rm -f "$1$f"; done; }   # no chmod: rw is "/" of the next start (union)
+  for f in "${OTR_SECRET_FILES[@]}"; do rm -f "$1$f"; done   # no chmod: rw is "/" of the next start (union)
+  rm -f "$1/var/lib/openthinrdp/network"; }   # networkd is turned on again at the next start: its links are not in this copy
 case "${1:-}" in
   import)
     dev=${2:-}; [ -b "$dev" ] || exit 0

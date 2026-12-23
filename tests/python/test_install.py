@@ -202,7 +202,7 @@ class Questions(unittest.TestCase):
 
 
 class BootLoader(unittest.TestCase):
-    def calls(self, efi: bool) -> list[str]:
+    def calls(self, efi: bool, alongside: bool = False) -> list[str]:
         folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         info, pool = folder / "var/lib/dpkg/info", folder / "pool"
@@ -221,7 +221,7 @@ class BootLoader(unittest.TestCase):
             return ""
 
         with mock.patch.object(system, "TARGET", folder), mock.patch.object(system, "run", run):
-            system.boot_loader("/dev/sda", efi, pool)
+            system.boot_loader("/dev/sda", efi, alongside, pool)
         return [c.partition("LC_ALL=C.UTF-8 ")[2] for c in said if c.startswith("chroot")]
 
     def test_the_one_of_the_firmware_and_the_other_kind_gone(self) -> None:
@@ -230,7 +230,9 @@ class BootLoader(unittest.TestCase):
         self.assertIn("dpkg -i /tmp/grub-pc_2_amd64.deb", bios)
         self.assertIn("grub-install --target=i386-pc /dev/sda", bios)
         self.assertEqual(uefi[0], "dpkg --purge --force-remove-protected --force-depends grub-pc-bin")
-        self.assertIn("grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian --uefi-secure-boot", uefi)
+        self.assertIn("grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian --uefi-secure-boot"
+                      " --force-extra-removable", uefi)
+        self.assertFalse(any("removable" in call for call in self.calls(True, alongside=True)))     # Windows keeps its own
         self.assertEqual((bios[-1], uefi[-1]), ("apt-get check", "apt-get check"))
 
     def test_fstab(self) -> None:
