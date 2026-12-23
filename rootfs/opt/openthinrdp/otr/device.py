@@ -31,7 +31,12 @@ def forgets() -> bool:
 
 def keeps_nothing() -> bool:
     """A stick whose settings partition is not in use: what is written now is gone at the next start."""
-    return on_stick() and " /run/live/persistence/" not in (files.read(Path("/proc/mounts")) or "")
+    return on_stick() and not persisted()
+
+
+def persisted() -> bool:
+    """The settings partition of the stick is in use."""
+    return " /run/live/persistence/" in (files.read(Path("/proc/mounts")) or "")
 
 
 def kiosk_file(name: str, last: int) -> str:
