@@ -37,7 +37,7 @@ async def run(kiosk: Kiosk) -> None:
 
 async def _online(kiosk: Kiosk, seconds: float) -> bool:
     end = time.monotonic() + seconds
-    while await connect.network(kiosk.settings):
+    while await connect.lacking(kiosk.settings):
         if time.monotonic() >= end:
             return False
         await asyncio.sleep(0.5)
@@ -76,7 +76,7 @@ async def _network(kiosk: Kiosk) -> None:
             event(f"first start without a network: Wi-Fi card without a driver ({card})")
             blocked = f"\n\n{say.show('WP_NODRIVER_SB')}" if NEEDS_NO_SECURE_BOOT.exists() else ""
             await kiosk.screens.ask("warn", say.show("WP_NODRIVER_T"), say.show("WP_NODRIVER", card + blocked), ok(say))
-    if not kiosk.settings.get("MGMT_SHARE") or await connect.network(kiosk.settings):
+    if not kiosk.settings.get("MGMT_SHARE") or await connect.lacking(kiosk.settings):
         return
     event("first start: reading the settings of the site")
     with kiosk.screens.busy(say.show("FIRST_SITE_T"), say.show("FIRST_SITE")) as busy:

@@ -212,7 +212,7 @@ class SignInScreen:
         if not address:
             return
         for _ in range(60):
-            if not await connect.network(kiosk.settings):
+            if not await connect.lacking(kiosk.settings):
                 break
             await asyncio.sleep(1)
         start = time.monotonic()

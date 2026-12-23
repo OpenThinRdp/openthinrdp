@@ -165,7 +165,7 @@ class Device(unittest.TestCase):
         ):
             self.patch(owner, name, value)
         for owner, name, result in (
-            (connect, "network", ""),
+            (connect, "lacking", ""),
             (connect, "own_ip", "192.0.2.9"),
             (connect, "addresses", ["192.0.2.1"]),
             (connect, "learnable_mac", ""),

@@ -41,10 +41,10 @@ class Waits:
         return asyncio.get_running_loop().time()
 
     async def network(self, settings: conf.Layers) -> str:
-        """What is missing below the address (connect.network), "" = there is a network. With the cable in or the Wi-Fi
+        """What is missing below the address (connect.lacking), "" = there is a network. With the cable in or the Wi-Fi
         on the address is on its way (DHCP, a switch port that passes traffic 30 s after the link): waited for, up to 2
         minutes in all."""
-        below = await connect.network(settings)
+        below = await connect.lacking(settings)
         if below in ("", "none"):
             return below
         if self.network_since is None:
@@ -56,7 +56,7 @@ class Waits:
             while below and (waited := self._now() - self.network_since) < NETWORK:
                 busy.say(t.show(message, str(int(waited))), int(waited * 100 / NETWORK))
                 await _pressed(busy, 1, f"waiting for the network after {int(waited)} s")
-                below = await connect.network(settings)
+                below = await connect.lacking(settings)
         if not below:
             event(f"network ready after {int(self._now() - self.network_since)} s of waiting")
         return below

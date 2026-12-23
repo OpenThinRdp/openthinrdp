@@ -105,7 +105,7 @@ class Session(Device):
             self.said("waiting for the desktop of frank after 0 min cancelled by the user")
         with self.subTest("the network"):
             before = self.runs()
-            connect.network.return_value = "cable"  # type: ignore[attr-defined]
+            connect.lacking.return_value = "cable"  # type: ignore[attr-defined]
             self.assertEqual(self.sign_in(Person(cancel_on="P_NETWAIT_T")), Result.SIGN_IN)
             self.said(
                 "cable connected, no address yet: frank waits for the network up to 2 min", "s cancelled by the user"
