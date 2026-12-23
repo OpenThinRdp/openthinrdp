@@ -350,3 +350,5 @@ ok "remember.sh: the file made for the store is in /run (memory), and removed al
 t_cfg_link(){ f=$(kf "TITLE=x\n"); ln -sf $f /tmp/kf.lnk; chown -h kiosk: /tmp/kf.lnk; o=$(asK $OTR/save-config.sh /tmp/kf.lnk --print); r=$?; rm -f /tmp/kf.lnk $f; [ $r != 0 ] && [ -z "$(grep -c TITLE <<< "$o" | grep -v '^0$')" ]; }
 ok "save-config.sh for the kiosk: a link to a file is refused, never followed" 't_cfg_link'
 rm -rf $KFD; unset -f asK kf
+ok "session unit: the folder the kiosk writes in is made before it, also with no start of the device since the update" 'rm -rf /run/openthinrdp/kiosk &&
+  eval "$(sed -n "s/^ExecStartPre=+//p" /etc/systemd/system/openthinrdp-session.service)" && [ "$(stat -c %U /run/openthinrdp/kiosk)" = kiosk ]'
