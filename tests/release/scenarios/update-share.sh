@@ -22,6 +22,7 @@ scenario(){
     gssh "sudo -n sed -i '/^UPDATE_TO=/d' /etc/openthinrdp/site.conf"
   fi
   wait_update
+  no_failed_units
   vm_off; vm_start --fw bios --disk "$DISK"
   need 180 "ssh answers" vm_ssh true
   check "version $V" version_is "$V"

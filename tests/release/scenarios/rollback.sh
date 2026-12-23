@@ -23,6 +23,6 @@ scenario(){
   vm_off; vm_start --fw bios --disk "$DISK"
   need 180 "ssh answers" vm_ssh true
   check "after a new start still $back" version_is "$back"
-  updated_checks
+  updated_checks "$RELEASES/download/v$back"
   vm_off
 }

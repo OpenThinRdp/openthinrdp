@@ -91,9 +91,13 @@ old_disk(){
   base_disk bios
   DISK=$S/disk.qcow2; overlay "$BASE" "$DISK"
   disk_access "$DISK" "$@"
+  # the old dhcpcd saying goodbye while the switch to networkd stops it for good (lease released; network_is checks that
+  # it is gone and the network is up)
+  JOURNAL_ALSO='dhcpcd\[[0-9]+\]: main: control_stop: No such file or directory$'
 }
 
-# updated_device: what must still be so after the update: the settings, the keyboard, a session
+# updated_checks [PACKAGE FOLDER]: what must still be so after the update: the settings, the keyboard, FreeRDP of the
+# release installed (the one under test), a session
 updated_checks(){
   # what the boot applies from the settings (the keyboard) is there once the start is over
   need 180 "the start finished" booted
@@ -104,7 +108,7 @@ updated_checks(){
   # every client package of FreeRDP the release carries is installed at its version (freerdp-x11 since 3.34, where
   # freerdp3-x11 only holds the name)
   local deb name want
-  for deb in $(tar -tzf "$PKG"/*.tar.gz | grep -E '^\./debs/amd64/freerdp3?-x11_'); do
+  for deb in $(tar -tzf "${1:-$PKG}"/*.tar.gz | grep -E '^\./debs/amd64/freerdp3?-x11_'); do
     deb=${deb##*/}; name=${deb%%_*}; want=${deb#*_}; want=${want%_*}
     check "$name $want installed" gssh "dpkg-query -W -f '\${Version}' $name | grep -qxF '$want'"
   done
@@ -120,7 +124,7 @@ kept_settings(){ printf '%s\n' "BROKER=10.0.2.2:$RDP_PORT" DEFAULT_USER=tester R
 network_is(){
   local unit=systemd-networkd; [ "$1" = new ] || unit=networking
   need 180 "the $1 network ($unit)" gssh "systemctl is-active -q $unit"
-  [ "$1" = new ] || check "networkd not started" gssh "! systemctl is-active -q systemd-networkd"
+  if [ "$1" = new ]; then check "the old dhcpcd is gone" gssh "! pgrep -x dhcpcd"; else check "networkd not started" gssh "! systemctl is-active -q systemd-networkd"; fi
   check "the same address" gssh "ip -4 -o addr show scope global | grep -qw 10.0.2.15"
 }
 
@@ -144,6 +148,7 @@ upgrade(){
   need 180 "ssh answers" vm_ssh true
   check "the device starts as $old" version_is "$old"
   wait_update
+  no_failed_units
   vm_off; vm_start --fw bios --disk "$DISK"
   need 180 "ssh answers" vm_ssh true
   check "version $V" version_is "$V"
