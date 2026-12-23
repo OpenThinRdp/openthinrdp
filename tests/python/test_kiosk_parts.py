@@ -64,6 +64,37 @@ class Browser(unittest.TestCase):
             self.assertEqual(kept.read_text(), '{"exit_type":"Normal","exited_cleanly":true,"other":1}')
 
 
+class Authorities(unittest.IsolatedAsyncioTestCase):
+    async def test_a_renewed_one_takes_the_place_of_the_old_and_a_removed_one_goes(self) -> None:
+        names: list[str] = []
+
+        async def certutil(*command: str) -> str:
+            if "-A" in command:
+                names.append(command[command.index("-n") + 1])
+            if "-D" in command:
+                names.remove(command[command.index("-n") + 1])
+            return "Certificate Nickname   Trust Attributes\n\n" + "".join(f"{name}   C,,  \n" for name in [*names, "of the user"])
+
+        with tempfile.TemporaryDirectory() as folder:
+            database, authority = Path(folder) / "nssdb", Path(folder) / "ca/company.crt"
+            authority.parent.mkdir()
+            with mock.patch.object(browser.shell, "answer", certutil), mock.patch.object(browser.paths, "ETC", Path(folder)):
+                await browser._trust(database)
+                self.assertFalse(database.exists())                 # nothing to trust: no database made
+                authority.write_text("the first")
+                await browser._trust(database)
+                (database / "cert9.db").touch()
+                first = list(names)
+                await browser._trust(database)
+                self.assertEqual((len(first), names), (1, first))
+                authority.write_text("the renewed one")
+                await browser._trust(database)
+                self.assertEqual((len(names), names == first), (1, False))
+                authority.unlink()
+                await browser._trust(database)
+                self.assertEqual(names, [])
+
+
 class Kiosk(unittest.IsolatedAsyncioTestCase):
     """With a kiosk that has no screen: what is asked and said."""
 

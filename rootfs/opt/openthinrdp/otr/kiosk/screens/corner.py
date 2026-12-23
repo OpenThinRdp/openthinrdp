@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import cairo
 from gi.repository import Gdk, Gtk
 
-from ... import client, files
+from ... import client, files, hardware
 from ...events import event
 from .icons import icon
 from .style import WHITE, dp
@@ -21,7 +21,6 @@ from .widgets import button, column, fit, label, row, styled
 if TYPE_CHECKING:
     from ..state import Kiosk
 
-DEVICES = Path("/sys/bus/usb/devices")
 MOUNTS = Path("/proc/mounts")
 SAID = 6                # seconds a notice stays
 EVERY = 0.15            # seconds: the pointer is looked at, the devices once a second
@@ -29,14 +28,8 @@ CLOCK = 48              # pixels at 100%: the taskbar of Windows
 
 
 def devices() -> dict[str, str]:
-    """The USB devices plugged in now, port -> name; not the hubs and not the interfaces of a device."""
-    found = {}
-    for folder in DEVICES.glob("[0-9]*-*"):
-        if ":" not in folder.name and (files.read(folder / "bDeviceClass") or "").strip() != "09":
-            product = (files.read(folder / "product") or "").strip()
-            ids = ":".join((files.read(folder / name) or "").strip() for name in ("idVendor", "idProduct"))
-            found[folder.name] = product or ids
-    return found
+    """The USB devices plugged in now, port -> name."""
+    return {device.path.name: device.name or device.ident for device in hardware.usb()}
 
 
 def mounted() -> bool:

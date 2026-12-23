@@ -30,15 +30,6 @@ async def release_usb() -> None:
         await client.request("usb.release")
 
 
-async def pressed(busy: Busy, seconds: float) -> bool:
-    """The button of the screen, waited for this long."""
-    try:
-        await asyncio.wait_for(busy.cancelled.wait(), seconds)
-    except TimeoutError:
-        return False
-    return True
-
-
 async def button(busy: Busy) -> Hand:
     await busy.cancelled.wait()
     return Hand.CANCEL
@@ -155,8 +146,7 @@ async def _leave(who: Who, desk: Desk, settings: conf.Layers) -> Hand:
     """Signed in with a PIN or a badge: a badge shown (it signs in next), or nobody at keyboard and mouse for SIGNIN_LOCK minutes."""
     if not who.kind:
         await asyncio.Event().wait()
-    lock = settings.get("SIGNIN_LOCK")
-    idle_most = int(lock) * 60 if lock.isdigit() and len(lock) <= 3 else 0
+    idle_most = settings.number("SIGNIN_LOCK", 0) * 60
     while True:
         await asyncio.sleep(1)
         if not desk.badges.empty():         # it stays there for the sign-in screen

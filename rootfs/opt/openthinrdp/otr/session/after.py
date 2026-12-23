@@ -6,7 +6,7 @@ The exit codes (measured on Windows 10, 11, Server 2016 to 2025): inside a sessi
 255 with the reason 0x19 or 0x1A = the machine shuts down, or restarts.
 """
 import enum
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from .progress import End, Stage
@@ -26,6 +26,7 @@ YOUNG = 90                  # seconds: a machine that is still starting drops it
 STARTING = 300              # seconds: a machine that restarts to finish its updates does it within this
 EARLY_ENDS = 3              # times a machine may do that before it is taken for an administrator who switches it off
 WITHOUT_UDP = 3             # sessions without UDP, when only UDP is allowed, before it is said
+ONCE_MORE = "closed by the server after the automatic reconnection"
 SERVER_AGAIN = 300          # seconds in which an end by the server after a reconnection counts as a drop only once
 
 
@@ -59,6 +60,7 @@ class Attempt:
     stage: Stage
     seconds: float
     hand: Hand | None = None
+    mute: bool = False                  # an older FreeRDP (freerdp-pinned): it says nothing of the session
     close_button: bool = False          # the bar with the button that closes the session is on
     knows_desktop: bool = False         # this machine has told before when the desktop is ready
     reconnection: bool = False          # the first run after a drop
@@ -86,6 +88,11 @@ class Next:
     why: str = ""                       # for the events; empty = already said, or nothing to say
     problem: str = ""                   # what the screen says: REFUSED's words, or net, dns, broker, vm, udp, other
     pause: float = 0.0
+
+
+def _opened(attempt: Attempt) -> bool:
+    """The window was there. A mute FreeRDP that ends the way a session ends, or that lasted, had one."""
+    return attempt.stage >= Stage.WINDOW or (attempt.mute and (on_purpose(attempt.end) or attempt.seconds >= YOUNG))
 
 
 def on_purpose(end: End) -> bool:
@@ -139,7 +146,7 @@ def _wait_or(memory: Memory, otherwise: Next, why: str) -> Next:
     return otherwise
 
 
-def _was_open(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[], bool]) -> Next:
+async def _was_open(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[], Awaitable[bool]]) -> Next:
     """The window was there: a session, however it went. Only why it ended counts."""
     end = attempt.end
     if attempt.seconds < YOUNG and not on_purpose(end) and (memory.waiting or end.error == NOT_ACTIVATED):
@@ -149,13 +156,13 @@ def _was_open(attempt: Attempt, memory: Memory, now: float, still_there: Callabl
         # the server also sends it when it closes a session just opened again after a drop: one more drop, but only once
         if attempt.reconnection and attempt.seconds < 120 and now - memory.by_server_at > SERVER_AGAIN:
             memory.by_server_at = now
-            return Next(Outcome.DROPPED, "closed by the server after the automatic reconnection")
-        if still_there():
+            return Next(Outcome.DROPPED, ONCE_MORE)
+        if await still_there():
             return Next(Outcome.ELSEWHERE, "its VM still runs: taken over by another device or disconnected on the server")
     return Next(Outcome.OVER if on_purpose(end) else Outcome.DROPPED, reason(end))
 
 
-def after(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[], bool]) -> Next:
+async def judge(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[], Awaitable[bool]]) -> Next:
     """STILL_THERE asks the machine of the session if it takes connections: only when the answer matters, it takes seconds."""
     end = attempt.end
     if by_hand := _by_hand(attempt):
@@ -168,14 +175,14 @@ def after(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[]
         return Next(Outcome.ELSEWHERE, "taken over by another device")
     if attempt.stage >= Stage.DESKTOP:
         memory.waiting, memory.refusals = False, 0
-    opened, by_server = attempt.stage >= Stage.WINDOW, end.code == BY_THE_SERVER
+    by_server = end.code == BY_THE_SERVER
     if (by_server and attempt.stage == Stage.WINDOW and attempt.knows_desktop and EARLY <= attempt.seconds < STARTING
             and memory.early_ends < EARLY_ENDS):
         memory.early_ends += 1
         memory.waiting = True
         return Next(Step.WAIT, "closed by the server before the desktop was ready: the VM is restarting", problem="vm")
-    if opened and not (by_server and attempt.seconds < EARLY):
-        return _was_open(attempt, memory, now, still_there)
+    if _opened(attempt) and not (by_server and attempt.seconds < EARLY):
+        return await _was_open(attempt, memory, now, still_there)
     what = problem(attempt)
     failed = Next(Step.RETRY, reason(end), problem=what, pause=5)
     if what == "vm":

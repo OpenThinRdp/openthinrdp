@@ -22,6 +22,11 @@ class End:
     error: str = ""             # ERRCONNECT_...
     info_name: str = ""         # ERRINFO_...
 
+    @property
+    def words(self) -> str:
+        """Why, for the events."""
+        return self.info_name if self.info else self.error
+
 
 @dataclass
 class Traffic:

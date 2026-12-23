@@ -65,6 +65,7 @@ class Kiosk:
         return os.uname().nodename
 
     async def reload(self) -> None:
+        self.changed.clear()                                # before reading: a change that comes meanwhile is for the next turn
         self.settings = self.monitors.settings = Layers()
         self.connected = await self.monitors.arrange()
         self.say = Texts(self.settings.get("LANGUAGE"))
@@ -74,7 +75,6 @@ class Kiosk:
             await keyboard.use(layout)
             self.layout = layout
         self._take_badges()
-        self.changed.clear()
 
     def _take_badges(self) -> None:
         """The readers the settings ask for."""

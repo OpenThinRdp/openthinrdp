@@ -1,14 +1,16 @@
 """The web page of the sign-in screen, and the page that is the whole kiosk (WEB_BUTTON=kiosk)."""
 import asyncio
 import contextlib
+import hashlib
 import os
+import re
 import signal
 import time
 from pathlib import Path
 
 from .. import client, files, paths, shell, x11
 from ..events import event
-from ..session.person import Button
+from ..session.person import ok
 from ..tasks import first
 from .state import Kiosk
 
@@ -38,21 +40,25 @@ async def _installed(kiosk: Kiosk, name: str) -> str:
                 await asyncio.sleep(2)
     if program := _command(name):
         return program
-    await kiosk.screens.ask("error", say.show("NO_BROWSER"), say.show("BROWSER_INSTALL_FAIL"), [Button("ok", say.show("OK"), main=True)], seconds=8)
+    await kiosk.screens.ask("error", say.show("NO_BROWSER"), say.show("BROWSER_INSTALL_FAIL"), ok(say), seconds=8)
     return ""
 
 
 async def _trust(database: Path) -> None:
-    """The authorities of the organization, for Chromium and its kin: Firefox has them from its policies."""
-    where = f"sql:{database}"
-    authorities = sorted((paths.ETC / "ca").glob("*.crt"))
-    if authorities and not (database / "cert9.db").is_file():
+    """The authorities of the organization, for Chromium and its kin (Firefox has them from its policies): those of now and no other. The
+    name holds the certificate's digest, so a renewed one takes the place of the old."""
+    wanted = {f"otr-{hashlib.sha256(f.read_bytes()).hexdigest()[:16]}": f for f in (paths.ETC / "ca").glob("*.crt")}
+    certutil = ("certutil", "-d", f"sql:{database}")
+    if not (database / "cert9.db").is_file():
+        if not wanted:
+            return
         database.mkdir(parents=True, exist_ok=True)
-        await shell.answer("certutil", "-d", where, "-N", "--empty-password")
-    known = await shell.answer("certutil", "-d", where, "-L") if authorities else ""
-    for authority in authorities:
-        if (name := f"otr-{authority.stem}") not in known:
-            await shell.answer("certutil", "-d", where, "-A", "-t", "C,,", "-n", name, "-i", str(authority))
+        await shell.answer(*certutil, "-N", "--empty-password")
+    known = set(re.findall(r"^(otr-.*?)\s+\S*,\S*,\S*\s*$", await shell.answer(*certutil, "-L"), re.MULTILINE))
+    for name in known - wanted.keys():
+        await shell.answer(*certutil, "-D", "-n", name)
+    for name in wanted.keys() - known:
+        await shell.answer(*certutil, "-A", "-t", "C,,", "-n", name, "-i", str(wanted[name]))
 
 
 def _firefox(profile: Path, scale: float, *, kiosk: bool) -> list[str]:
@@ -105,8 +111,7 @@ async def _close(browser: asyncio.subprocess.Process) -> None:
 
 async def _reload(kiosk: Kiosk) -> None:
     """The changes of the site, or the way out of an error page: every KIOSK_RELOAD_MIN minutes, when nobody uses it."""
-    said = kiosk.settings.get("KIOSK_RELOAD_MIN")
-    minutes = int(said) if said.isdigit() else 10
+    minutes = kiosk.settings.number("KIOSK_RELOAD_MIN", 10)
     while minutes:
         await asyncio.sleep(minutes * 60)
         while x11.idle() < UNUSED:

@@ -10,7 +10,7 @@ from ... import client, connect, files, hardware, paths, shell
 from ...events import event
 from ...freerdp import Who
 from ...session import tell
-from ...session.person import Button
+from ...session.person import Button, ok
 from ...settings import central, schema
 from ...settings.schema import Schema, Setting
 from .. import diagnostics, keyboard
@@ -55,8 +55,9 @@ async def _values(kiosk: "Kiosk") -> dict[str, str]:
 class Form:
     """The fields of the page, by section."""
 
-    def __init__(self, kiosk: "Kiosk", page: Page, pages: Schema, shown: dict[str, str], pin_typed: str) -> None:
-        self.kiosk, self.page, self.pin = kiosk, page, pin_typed
+    def __init__(self, kiosk: "Kiosk", page: Page, pages: Schema, shown: dict[str, str], edits: dict[str, str],
+                 pin_typed: str) -> None:
+        self.kiosk, self.page, self.pin, self.before = kiosk, page, pin_typed, edits
         self.fields: dict[str, Field] = {}
         self.first: dict[str, str] = {}                 # what each held when the page opened
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True)
@@ -84,9 +85,10 @@ class Form:
             entry.get_style_context().add_class("readonly")
             widget: Gtk.Widget = entry
         else:
-            self.fields[key] = field(self.kiosk, setting, value)
-            widget, get = self.fields[key]
-            self.first[key] = get()
+            made = field(self.kiosk, setting, value)
+            self.first[key] = made[1]()
+            self.fields[key] = field(self.kiosk, setting, self.before[key]) if key in self.before else made
+            widget = self.fields[key][0]
             if key == "BROKER" and isinstance(widget, Gtk.ComboBoxText):
                 self.kiosk.beside(self._found(widget))
         name = say.show(f"F_{text}") or say.show(f"SEC_{text}") or say.show(f"Label_{key}")
@@ -128,6 +130,10 @@ class Form:
         grid.attach(made, 1, at, 1, 1)
         grid.attach(answer, 1, at + 1, 1, 1)
 
+    def edits(self) -> dict[str, str]:
+        """The fields the person touched: they are put back when the page is drawn again."""
+        return {key: now for key, (_, get) in self.fields.items() if (now := get()) != self.first[key]}
+
     def changes(self) -> dict[str, str]:
         """What the person changed, or what the field shows and the settings do not say."""
         settings = self.kiosk.settings
@@ -143,17 +149,18 @@ class Form:
 
 
 async def open(kiosk: "Kiosk") -> None:
-    """Drawn again after the pages of the Wi-Fi and of Bluetooth, and when the kind of setup changes."""
+    """Drawn again, with what was typed, after the terminal and the pages of the Wi-Fi and of Bluetooth; and when the kind of setup changes."""
     typed = await pin.ask(kiosk)
-    while typed is not None and await _page(kiosk, typed):
-        pass
+    edits: dict[str, str] | None = {}
+    while typed is not None and edits is not None:
+        edits = await _page(kiosk, typed, edits)
 
 
-async def _page(kiosk: "Kiosk", typed: str) -> bool:
-    """True = to be drawn again."""
+async def _page(kiosk: "Kiosk", typed: str, edits: dict[str, str]) -> dict[str, str] | None:
+    """The edits not saved, for the page to be drawn again with them; None = done."""
     say = kiosk.say
     with Page(kiosk.display, 1060, 720) as page:
-        form = Form(kiosk, page, schema.load(), await _values(kiosk), typed)
+        form = Form(kiosk, page, schema.load(), await _values(kiosk), edits, typed)
         bar = [Button("terminal", say.show("TERMINAL"))]
         if hardware.network().wifi:
             bar.append(Button("wifi", say.show("WIFI_PAGE")))
@@ -174,18 +181,18 @@ async def _page(kiosk: "Kiosk", typed: str) -> bool:
         while True:
             match await page.wait():
                 case "close":
-                    return False
+                    return None
                 case "wifi":
                     await wifi.page(kiosk, typed)
-                    return True
+                    return form.edits()
                 case "bluetooth":
                     await bluetooth.page(kiosk, typed)
-                    return True
+                    return form.edits()
                 case "terminal":
                     event("settings: the terminal is opened")
                     await (await asyncio.create_subprocess_exec(*TERMINAL)).wait()
                     event("settings: the terminal is closed")
-                    return False
+                    return form.edits()
             page.card.set_sensitive(False)
             broker, kind = kiosk.settings.get("BROKER"), central.setup_kind(kiosk.settings)
             changes = form.changes()
@@ -196,7 +203,7 @@ async def _page(kiosk: "Kiosk", typed: str) -> bool:
                 break
             event(f"settings rejected: {' '.join(answer.lines)}")
             restyle(said, "\n".join([say.show("INVALID"), *answer.lines]), "result-err")
-    return await _saved(kiosk, changes, answer, broker, kind)
+    return {} if await _saved(kiosk, changes, answer, broker, kind) else None
 
 
 async def _saved(kiosk: "Kiosk", changes: dict[str, str], answer: client.Answer, broker: str, kind: str) -> bool:
@@ -206,7 +213,7 @@ async def _saved(kiosk: "Kiosk", changes: dict[str, str], answer: client.Answer,
     await kiosk.screens.ask("ok", say.show("SAVED"), "", seconds=2)
     # saved, with something to know: values back to their default, the Wi-Fi key no longer readable
     if notes := [line.removeprefix("NOTE: ") for line in answer.lines if line.startswith("NOTE: ")]:
-        await kiosk.screens.ask("warn", say.show("SAVED"), "\n".join(notes), [Button("ok", say.show("OK"), main=True)])
+        await kiosk.screens.ask("warn", say.show("SAVED"), "\n".join(notes), ok(say))
     now = central.setup_kind(kiosk.settings)
     if "SETUP" in changes and now != (kind or "workgroup"):
         event(f"kind of setup: {kind or 'workgroup'} -> {now}")
@@ -225,7 +232,7 @@ async def _check(kiosk: "Kiosk", address: str) -> bool:
         found = await connect.diagnose(address)
         event(f"connection check after saving: {found}")
         if found == "rdp-answers":
-            await kiosk.screens.ask("ok", say.show("HX_OK_T"), say.show("HX_OK", address), [Button("ok", say.show("OK"), main=True)], seconds=5)
+            await kiosk.screens.ask("ok", say.show("HX_OK_T"), say.show("HX_OK", address), ok(say), seconds=5)
             return False
         match await tell.help_screen(kiosk.screens, kiosk.desk(), Who("", "", address), found):
             case "address":
