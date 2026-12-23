@@ -94,7 +94,7 @@ fp_make(){ local b
 # fingerprint SECRET: its HMAC, in hex. 1 = the TPM failed; 2 = it refused (TPM_RC_POLICY_FAIL, 0x99d: PCR 7 is not the
 # one of the key, the start is not the usual one or changed for good)
 fingerprint(){ local b r=0
-  read -r b < "$SD/fp.bank" 2>/dev/null; [ -n "$b" ] || return 1
+  read -r b 2>/dev/null < "$SD/fp.bank"; [ -n "$b" ] || return 1
   tpm2_load -Q -C "$W/prim.ctx" -u "$SD/fp.pub" -r "$SD/fp.priv" -c "$W/fp.ctx" 2>>"$W/err" || return 1
   tpm2_startauthsession -Q --policy-session -S "$W/s.ctx" 2>>"$W/err" || return 1
   if tpm2_policypcr -Q -S "$W/s.ctx" -l "$b:7" 2>>"$W/err"; then
