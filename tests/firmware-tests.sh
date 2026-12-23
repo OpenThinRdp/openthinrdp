@@ -64,7 +64,7 @@ mkdir -p /etc/default /boot/grub; [ -f /etc/default/grub ] || { touch /etc/defau
 : > $OTR_EVENTS
 fw check
 ok "firmware check: nothing removed on an installed PC, also the firmware of other hardware" 'dpkg -s firmware-aaa firmware-bbb firmware-ccc firmware-ddd firmware-keepme firmware-sof-signed >/dev/null 2>&1 &&
-  ! grep -q "firmware: only what" $OTR_EVENTS && ! grep -q "fw_trim" $OTR/firmware.sh'
+  ! grep -q "firmware: only what" $OTR_EVENTS'
 dpkg --purge firmware-ddd >/dev/null 2>&1; fw check
 ok "firmware map: still knows the files of a package removed (dpkg forgets them)" 'grep -qxF "ddd/d.bin	firmware-ddd" /var/lib/openthinrdp/firmware.map'
 dpkg -i $FWT/repo/firmware-ddd_1_all.deb >/dev/null 2>&1

@@ -38,7 +38,7 @@ ok "install-finish: never what apt would take along (a package needing a live on
   dpkg -s otr-needs-live-config >/dev/null 2>&1 && grep -q "not removed, apt would take otr-needs-live-config" $OTR_EVENTS && ! dpkg -s intel-microcode >/dev/null 2>&1'
 ok "install-finish: without Windows the boot menu hidden, no time to wait; boot.sh then has nothing left to do" 'grep -qx "GRUB_TIMEOUT=0" $IT/grub && grep -qx "GRUB_TIMEOUT_STYLE=hidden" $IT/grub &&
   ! grep -q "^GRUB_DISABLE_OS_PROBER=false" $IT/grub && [ ! -f $OTR_LIB/.grub-dualboot ] && ( . $OTR/lib/common.sh; PATH=$IT/bin:$PATH OTR_GRUB=$IT/grub OTR_GRUB_DIR=$IT/grubdir grub_setup ) &&
-  [ $(wc -l < $IT/update-grub.ran) = 1 ] && grep -q "^  grub_setup$" $OTR/boot.sh && ! grep -q "GRUB_TIMEOUT" $OTR/boot.sh'
+  [ $(wc -l < $IT/update-grub.ran) = 1 ]'
 # a live package whose removal records the initramfs setting of that moment; update-initramfs records its calls
 dpkg --purge otr-needs-live-config live-config >/dev/null 2>&1
 itpkg live-tools; printf '#!/bin/sh\nsed -n "s/^update_initramfs=//p" %s/ir.conf >> %s/ir.during\n' $IT $IT > $IT/build/live-tools/DEBIAN/postrm

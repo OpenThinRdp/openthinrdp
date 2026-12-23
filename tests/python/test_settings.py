@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from otr import conf, net, texts
+from otr.net import eap
 from otr.settings import apply, central, folder, kiosk, pin, schema, values
 from otr.settings.check import Check
 
@@ -180,6 +181,11 @@ class FolderFiles(unittest.TestCase):
         self.assertEqual(taken.given, {"TITLE": "group", "HOSTNAME": "pc1"})
         taken.given["MGMT_PASSWORD"] = "hunter2"
         self.assertEqual(taken.hide("- bad: hunter2"), "- bad: (hidden)")
+
+
+class Patterns(unittest.TestCase):
+    def test_the_identity_of_802_1x_is_what_the_network_takes(self) -> None:
+        self.assertEqual(SCHEMA.patterns["eapid"].pattern, f"^{eap.IDENTITY.pattern}$")
 
 
 class Apply(unittest.TestCase):
