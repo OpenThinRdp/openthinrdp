@@ -527,6 +527,7 @@ HX_PASSWORD = 1. Compte Microsoft : son adresse e-mail et son mot de passe, pas 
 HX_QR = Scannez pour consulter le guide complet
 HX_RETRY = Réessayer
 HX_CHANGE = Modifier l’adresse
+HX_RECHECK = Vérifier à nouveau
 HX_OK_T = Le PC répond
 HX_OK = Le Bureau à distance répond sur %s : vous pouvez vous connecter.
 HX_SITE = Aide : openthinrdp.com/cant-connect.html

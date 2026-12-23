@@ -527,6 +527,7 @@ HX_PASSWORD = 1. Een Microsoft-account: het e-mailadres en het wachtwoord van he
 HX_QR = Scan voor de volledige handleiding
 HX_RETRY = Opnieuw proberen
 HX_CHANGE = Adres wijzigen
+HX_RECHECK = Opnieuw controleren
 HX_OK_T = De pc antwoordt
 HX_OK = Extern bureaublad antwoordt op %s: je kunt je aanmelden.
 HX_SITE = Hulp: openthinrdp.com/cant-connect.html

@@ -527,6 +527,7 @@ HX_PASSWORD = 1. Microsoft 账户：使用账户的电子邮件地址和密码�
 HX_QR = 扫码查看完整指南
 HX_RETRY = 重试
 HX_CHANGE = 更改地址
+HX_RECHECK = 重新检查
 HX_OK_T = 电脑有响应
 HX_OK = %s 上的远程桌面有响应：可以登录了。
 HX_SITE = 帮助：openthinrdp.com/cant-connect.html
