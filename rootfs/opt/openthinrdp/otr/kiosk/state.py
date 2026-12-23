@@ -30,13 +30,25 @@ class Kiosk:
         self.pointer = Pointer()
         self.badges: asyncio.Queue[str] = asyncio.Queue()  # shown to the readers
         self.kept = Kept()  # what the sessions leave to the next ones
-        self.busy = False  # a session, or the device about to switch off: nothing comes above it
+        self.update_due = asyncio.Event()  # an update may have begun, or the screen is free for its notice
+        self._busy = False
         self.layout = ""
         self.h264 = False  # the processor encodes the picture of the webcam (main.py asks once)
         self.readers: tuple[tuple[str, str], asyncio.Task[None] | None] = (("", ""), None)
         self.closed: set[str] = set()  # the notices read, until the kiosk starts again
         self.tasks: set[asyncio.Task[None]] = set()
         self.installed = self._mark()
+
+    @property
+    def busy(self) -> bool:
+        """A session, or the device about to switch off: nothing comes above it."""
+        return self._busy
+
+    @busy.setter
+    def busy(self, value: bool) -> None:
+        self._busy = value
+        if not value:
+            self.update_due.set()
 
     def beside(self, work: Coroutine[Any, Any, None]) -> None:
         """Goes on while the screens change."""

@@ -15,8 +15,9 @@ from unittest import mock
 
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gdk, Gtk
-from otr import client, conf, hardware, net, paths, shell, texts
-from otr.kiosk import state
+from fakes import Uevents
+from otr import client, conf, device, hardware, net, paths, shell, texts, uevents
+from otr.kiosk import state, work
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens import ask, bluetooth, corner, fields, monitors, region, settings, text, update, wifi
 from otr.settings import pin, schema
@@ -428,13 +429,15 @@ class Screens(unittest.TestCase):
         devices.mkdir(parents=True)
         mounts.write_text("/dev/sdb1 /media/stick vfat rw 0 0\n")
         self.answers["usb.eject"] = client.Answer(lines=["BUSY stick"])
-        self.patch((hardware, "SYS", self.folder), (corner, "MOUNTS", mounts))
+        Uevents.changed = asyncio.Queue()
+        self.patch((hardware, "SYS", self.folder), (corner, "MOUNTS", mounts), (uevents, "Changes", Uevents))
 
         async def person() -> None:
             await asyncio.sleep(0.5)
             (devices / "1-2").mkdir()
             (devices / "1-2/product").write_text("Scanner")
             (devices / "1-2/idVendor").write_text("04b8")
+            Uevents.changed.put_nowait(None)
             await self.see("Scanner")
             await self.shot("corner")
             button = [w for top in Gtk.Window.list_toplevels() for w in widgets(top) if isinstance(w, Gtk.Button)][-1]
@@ -467,6 +470,27 @@ class Screens(unittest.TestCase):
             done[0] = None
             await asyncio.sleep(0.2)
             self.assertFalse([w for w in self.shown() if isinstance(w, Gtk.ProgressBar)])
+            running.cancel()
+
+        running: asyncio.Task[None]
+        self.go(screen, person())
+
+    def test_an_update_that_starts_later_is_said_as_its_file_appears(self) -> None:
+        done: list[int | None] = [None]
+        self.patch((update.device, "updating", lambda: done[0]), (device, "UPDATE", self.folder / "progress"))
+
+        async def screen(kiosk: state.Kiosk) -> None:
+            nonlocal running
+            watching = work._watch_files(kiosk)
+            running = asyncio.create_task(update.watch(kiosk))
+            await asyncio.wait([running])
+            del watching
+
+        async def person() -> None:
+            await asyncio.sleep(0.2)
+            done[0] = 10
+            device.UPDATE.write_text("10 0.5.0\n")
+            await self.see("Software update")
             running.cancel()
 
         running: asyncio.Task[None]
