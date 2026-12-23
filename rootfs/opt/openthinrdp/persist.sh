@@ -60,6 +60,7 @@ import_dir(){ local src=$1 r=${IMP_ROOT:-} f n=0 w=0 same=0 what; local -a paths
     case "$f" in
       var/lib/openthinrdp/update*|var/lib/openthinrdp/firmware*|var/lib/openthinrdp/.initramfs-*|var/lib/openthinrdp/.grub-*) continue ;;
       var/lib/openthinrdp/.dualboot|var/lib/openthinrdp/.apt-updated|var/lib/openthinrdp/diag*|var/lib/openthinrdp/said-*) continue ;;
+      var/lib/openthinrdp/network|var/lib/openthinrdp/wifi-on) continue ;;   # the switch to networkd is per system
       var/lib/openthinrdp/pin-fails|var/lib/openthinrdp/device.id|*.lock|*.new|etc/openthinrdp/build.env) continue ;;
     esac
     if [ -c "$f" ] && [ ! -L "$f" ]; then

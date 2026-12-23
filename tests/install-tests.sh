@@ -60,6 +60,7 @@ mkrw(){ # DEVICE-ID-LINE (empty = no device.id)
   echo "SITE=1" > $IT/rw/etc/openthinrdp/site.conf; echo cert > $IT/rw/etc/openthinrdp/ca/site.crt
   echo key > $IT/rw/etc/openthinrdp/update-key.asc; echo sealed > $IT/rw/etc/openthinrdp/sealed/wifi.conf.cred
   echo wifi > $IT/rw/etc/wpa_supplicant/openthinrdp-wifi.conf; echo it > $IT/rw/var/lib/openthinrdp/lang
+  echo "new 0.5.0" > $IT/rw/var/lib/openthinrdp/network; echo 1 > $IT/rw/var/lib/openthinrdp/wifi-on
   echo "0.4.4" > $IT/rw/var/lib/openthinrdp/update-version; echo "at the installation" > $IT/rw/var/lib/openthinrdp/firmware-trimmed
   echo "MGMT=1" > $IT/rw/var/lib/openthinrdp/central-common.conf; echo pair > $IT/rw/var/lib/bluetooth/AA:BB/info
   echo hostkey > $IT/rw/etc/ssh/ssh_host_ed25519_key; chmod 600 $IT/rw/etc/ssh/ssh_host_ed25519_key; echo other > $IT/rw/etc/ssh/sshd_config
@@ -79,6 +80,7 @@ ok "import, the same machine: settings with its name, site, certificates, the se
 ok "import, the same machine: never the state of the updates, of the firmware, the machine id or another SSH file; a file deleted live deleted here" '[ ! -e $R/var/lib/openthinrdp/update-version ] &&
   [ ! -e $R/var/lib/openthinrdp/firmware-trimmed ] && [ ! -e $R/var/lib/openthinrdp/device.id ] && [ ! -e $R/etc/ssh/sshd_config ] && { [ "$WO" = 0 ] || { [ -c $IT/rw/etc/openthinrdp/smb.cred ] &&
   [ ! -e $R/etc/openthinrdp/smb.cred ] && grep -q "1 deleted there" $OTR_EVENTS; }; }'
+ok "import: never the record of the network's switch (the links that turn networkd on are not in the stick's copy)" '[ ! -e $R/var/lib/openthinrdp/network ] && [ ! -e $R/var/lib/openthinrdp/wifi-on ]'
 mkrw "11111111-2222-3333-4444-555555555555 00:aa:bb:cc:dd:ee"; imp
 ok "import, another machine (a stick to install many): settings without the name, site, certificates, update key, language; nothing of that device" '! grep -q "^HOSTNAME=" $R/etc/openthinrdp/openthinrdp.conf &&
   grep -qx "BROKER=rdp.example" $R/etc/openthinrdp/openthinrdp.conf && [ -f $R/etc/openthinrdp/site.conf ] && [ -f $R/etc/openthinrdp/ca/site.crt ] && [ -f $R/etc/openthinrdp/update-key.asc ] &&
