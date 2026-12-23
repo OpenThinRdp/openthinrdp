@@ -12,7 +12,10 @@ scenario(){
   say "ok: enrolled"
   # the screen of the PIN, as after the next start
   vm_off; vm_start --fw bios --disk "$DISK" --tpm
-  need 330 "the PIN asked" screen_has 'PIN'
+  waitfor 330 screen_has 'PIN' || {
+    gssh "ls -la /dev/tpm*; sudo -n find /etc/openthinrdp/signin -ls; sudo -n grep -rn SIGNIN /etc/openthinrdp --include=*.conf;
+      sudo -n /opt/openthinrdp/signin-key.sh status; journalctl -b -o short-monotonic | grep -iE 'tpm|openthinrdp-(session|secrets)' | head -40" || true
+    fail "the PIN is not asked"; }
   vm_type 111111; vm_key ret
   need 60 "the wrong PIN is said" screen_has 'not|wrong|unknown'
   check "a wrong PIN opens no session" eval '! rdp_session'
