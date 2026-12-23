@@ -158,7 +158,8 @@ ap_keyboard(){
 # network that is still coming; report.sh (vpn.sh check) tries again every 5 minutes. 9>&-: the lock does not pass to it
 ap_network(){
   "$OTR/run" net.apply 9>&-
-  setsid "$OTR/vpn.sh" apply 9>&- >/dev/null 2>&1 < /dev/null &
+  # a unit of its own: a child of this script ends with the service that ran it (report.sh)
+  systemd-run --collect --no-block --quiet --unit="openthinrdp-vpn-apply-$$" "$OTR/vpn.sh" apply 9>&-
 }
 
 # the sections, in the order they have always run

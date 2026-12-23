@@ -26,6 +26,7 @@ case \$verb in
 esac
 exit \$?
 EOF
+printf '#!/bin/sh\necho "$*" >> %s\n' "$AS/units" > "$AB/systemd-run"
 chmod +x "$AB"/*
 # the background parts apply.sh starts (vpn.sh, dot1x.sh) have to finish before the calls are counted
 apply_wait(){ for _ in $(seq 100); do pgrep -f "$OTR/(vpn|dot1x).sh" >/dev/null || return 0; sleep 0.2; done; }
@@ -43,6 +44,7 @@ echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDummyKeyForTheTestOnlyxxxxxxxxxxxxxxx
 ok "apply.sh boot (first run): the system is brought to the settings: SSH enabled and started, the udev rules written and loaded, the report interval in a drop-in" 'grep -qx "systemctl enable ssh" "$AS/run1" &&
   grep -qx "systemctl start --no-block ssh" "$AS/run1" && grep -q "^udevadm control --reload" "$AS/run1" &&
   grep -qx "OnUnitActiveSec=5min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf && [ -s /etc/udev/rules.d/71-openthinrdp-usb-whole.rules ]'
+ok "apply.sh: the tunnel is set by a unit of its own (a child would end with the service that ran apply.sh)" 'grep -q -- "--collect .*vpn.sh apply" "$AS/units"'
 sleep 1.1; touch "$AS/marker"; sleep 1.1
 : > "$AL"; apply_run boot; cp "$AL" "$AS/run2"
 ok "apply.sh boot (second run, same settings): no enable, disable, start, stop, restart or daemon-reload, nothing else run" '! grep -vE "$AQ" "$AS/run2" | grep -q .'
