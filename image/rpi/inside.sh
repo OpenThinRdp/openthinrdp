@@ -10,7 +10,7 @@ W=/rpi
 R=$W/root
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq && apt-get install -y -qq --no-install-recommends mmdebstrap arch-test debian-archive-keyring \
-  ca-certificates dosfstools mtools e2fsprogs fdisk xz-utils >/dev/null
+  ca-certificates dosfstools mtools e2fsprogs fdisk pigz >/dev/null
 . "$S/build.conf"
 V=$(cat $B/VERSION)
 OUTN=openthinrdp-$V-rpi-arm64
@@ -27,7 +27,12 @@ echo "=== partitions $(date)"
 #    the kernel and the initramfs, copied there by raspi-firmware). 512 MB: room for two kernels during an update.
 # 2) RASPIROOT, ext4: the system. Just larger than its content; the first boot grows it to the whole SD card
 #    (openthinrdp-growroot). The labels are those of Debian's own Raspberry Pi images.
+# 3) the settings of the site, 16 MB, type da, empty here: OpenThinRDP Manager and the Assistant write them there with
+#    the card, and the first start takes them (site-stick.sh). On the card it comes first: the root can then grow.
+SITE_MB=16
 FW_MB=512
+FW_AT=$((4 + SITE_MB))
+ROOT_AT=$((FW_AT + FW_MB))
 mv $R/boot/firmware $W/firmware
 mkdir -m755 $R/boot/firmware
 mkfs.vfat -F 32 -n RASPIFIRM -C $W/firmware.img $((FW_MB * 1024)) >/dev/null
@@ -36,21 +41,23 @@ USED=$(du -sm $R | cut -f1)
 ROOT_MB=$((USED * 115 / 100 + 400))
 mke2fs -q -t ext4 -L RASPIROOT -i 8192 -d $R $W/root.img ${ROOT_MB}M
 IMG=$W/$OUTN.img
-truncate -s $((4 + FW_MB + ROOT_MB))M $IMG
+truncate -s $((ROOT_AT + ROOT_MB))M $IMG
 # MBR (what the boot ROM of the Pi 3/4 reads), partitions aligned to 4 MB (SD card erase blocks)
 sfdisk -q $IMG <<EOF
 label: dos
 unit: sectors
-start=8192, size=$((FW_MB * 2048)), type=c, bootable
-start=$((8192 + FW_MB * 2048)), size=$((ROOT_MB * 2048)), type=83
+start=$((FW_AT * 2048)), size=$((FW_MB * 2048)), type=c, bootable
+start=$((ROOT_AT * 2048)), size=$((ROOT_MB * 2048)), type=83
+start=8192, size=$((SITE_MB * 2048)), type=da
 EOF
-dd if=$W/firmware.img of=$IMG bs=1M seek=4 conv=notrunc,sparse status=none
-dd if=$W/root.img of=$IMG bs=1M seek=$((4 + FW_MB)) conv=notrunc,sparse status=none
+dd if=$W/firmware.img of=$IMG bs=1M seek=$FW_AT conv=notrunc,sparse status=none
+dd if=$W/root.img of=$IMG bs=1M seek=$ROOT_AT conv=notrunc,sparse status=none
 rm -f $W/firmware.img $W/root.img
-echo "=== xz $(date)"
-xz -T2 -6 -f $IMG
-mv $IMG.xz /out/
-cd /out && sha256sum $OUTN.img.xz >$OUTN.img.xz.sha256
+# gzip: Windows reads it by itself, so the manager and the Assistant write the image as it was downloaded
+echo "=== gzip $(date)"
+pigz -9 -p 2 -f $IMG
+mv $IMG.gz /out/
+cd /out && sha256sum $OUTN.img.gz >$OUTN.img.gz.sha256
 # the package list of the image, for the release notes and to compare with the ISO
 chroot $R dpkg-query -W -f '${Package} ${Version}\n' >/out/$OUTN.packages
 [ -s /out/$OUTN.packages ] || {
@@ -58,4 +65,4 @@ chroot $R dpkg-query -W -f '${Package} ${Version}\n' >/out/$OUTN.packages
   exit 1
 }
 ls -l /out/$OUTN.*
-echo "=== done $(date): $((USED)) MB of system, image $((4 + FW_MB + ROOT_MB)) MB before compression"
+echo "=== done $(date): $((USED)) MB of system, image $((ROOT_AT + ROOT_MB)) MB before compression"

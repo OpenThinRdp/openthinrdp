@@ -138,14 +138,14 @@ printf '\xef' | dd of=$IT/disk.img bs=1 seek=$((446 + 16 + 4)) conv=notrunc 2>/d
 ok "site on the stick: the type of each partition read from the MBR (3 = da, 2 = ef, 1 = none)" '( . $OTR/lib/common.sh; eval "$(grep "^part_type()" $OTR/site-stick.sh)"; [ "$(part_type $IT/disk.img 3)" = da ] &&
   [ "$(part_type $IT/disk.img 2)" = ef ] && [ "$(part_type $IT/disk.img 1)" = 00 ] )'
 ok "site on the stick: the live system before the secrets, the boot and the session; taken again only when the stick changed; the installation before the live settings" 'U=/src/rootfs/etc/systemd/system/openthinrdp-site-stick.service; grep -q "^Before=openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-session.service" $U &&
-  grep -qx "ConditionPathIsDirectory=/run/live/medium" $U &&
+  grep -qx "ConditionPathIsDirectory=|/run/live/medium" $U &&
   a=$(grep -n "site-stick.sh\" import" $OTR/install-finish.sh | cut -d: -f1) &&
   b=$(grep -n "persist.sh\" import" $OTR/install-finish.sh | cut -d: -f1) && [ "$a" -lt "$b" ]'
 # the live system's start: the partition of the site hashed, taken again only when it changed. The copy of the script has only
 # the lines that find the stick replaced (the live medium, its device, the partition: a file); the rule under test is
 # its own
 SSC=$IT/site-stick-copy.sh
-sed -e 's#^\[ -d /run/live/medium \] && ! otr_installed || exit 0#:#' -e 's#^src=\$(findmnt.*#src=/dev/x1#' -e 's#^case "\$src" in /dev/sd.*#:#' -e "s#^p=\$(site_part \"\$(disk_of \"\$src\")\") || exit 0#p=$IT/site.tar#" $OTR/site-stick.sh >$SSC
+sed -e 's#^src=\$(started_from)#src=/dev/x1#' -e 's#^case "\$src" in /dev/sd.*#:#' -e "s#^p=\$(site_part \"\$(disk_of \"\$src\")\") || exit 0#p=$IT/site.tar#" $OTR/site-stick.sh >$SSC
 ssboot() {
   rm -rf $IT/sroot
   mkdir -p $IT/sroot/etc/openthinrdp/sealed

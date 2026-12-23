@@ -5,8 +5,8 @@ A version is published only when every point below holds. A known defect is neve
 The release suite (`tests/release/run.sh`) makes every check a machine can make and says yes or no; the project key
 signs only what it said yes to (below). It runs on a Linux PC with KVM, Docker, `sudo` without password, QEMU, OVMF,
 `swtpm`, ImageMagick, `tesseract` and `xorriso`, with the ISO of the release, the ISOs of the versions the updates
-start from next to it (`openthinrdp-<version>.iso`) and a Raspberry Pi image of an earlier version
-(`openthinrdp-<version>-rpi-arm64.img.xz`):
+start from next to it (`openthinrdp-<version>.iso`) and the Raspberry Pi image of the release
+(`image/build-rpi.sh`, `openthinrdp-<version>-rpi-arm64.img.gz`):
 
 ```
 image/build.sh

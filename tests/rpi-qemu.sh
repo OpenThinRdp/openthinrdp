@@ -2,8 +2,8 @@
 # The Raspberry Pi image (image/build-rpi.sh) booted in QEMU, without a board: the same SD card image, kernel,
 # initramfs and command line (cmdline.txt of its firmware partition), on QEMU's "virt" arm64 machine with a virtio
 # disk, network and screen (the Pi's own SD controller, HDMI and USB are not emulated: see docs/arm.md).
-# Needs qemu-system-arm, mtools, python3, xz-utils. Emulated (TCG) on a PC: the first boot takes a few minutes.
-#   tests/rpi-qemu.sh start <image.img.xz|image.img> <work folder> [extra GB for the SD card]
+# Needs qemu-system-arm, mtools, python3. Emulated (TCG) on a PC: the first boot takes a few minutes.
+#   tests/rpi-qemu.sh start <image.img.gz|image.img> <work folder> [extra GB for the SD card]
 #   tests/rpi-qemu.sh shot <work folder> <file.png>       screenshot of the virtual screen
 #   tests/rpi-qemu.sh ssh <work folder> <key> [command]   as otradmin (SSH=on and the key in the image)
 #   tests/rpi-qemu.sh wait <work folder> <key> [seconds]  until SSH answers (default 900 s), else exit 1
@@ -34,10 +34,10 @@ case "$cmd" in
     if [ -n "$p" ] && [ "$(cat /proc/$p/comm 2>/dev/null)" = qemu-system-aar ]; then
       echo "already running in $W (pid $p): stop it first" >&2; exit 1
     fi
-    case "$IMG" in *.xz) xz -dc "$IMG" >"$D" ;; *) cp --sparse=always "$IMG" "$D" ;; esac
+    case "$IMG" in *.gz) gzip -dc "$IMG" >"$D" ;; *) cp --sparse=always "$IMG" "$D" ;; esac
     # a larger "SD card": the first boot grows the root partition to it (openthinrdp-growroot)
     [ -n "${4:-}" ] && truncate -s +"$4"G "$D"
-    # kernel, initramfs and command line from the FAT partition (it starts at 4 MB)
+    # kernel, initramfs and command line from the FAT partition (the first of the table)
     OFF=$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(512); print(struct.unpack("<I", d[454:458])[0]*512)' "$D")
     [ "$OFF" -gt 0 ] || {
       echo "no first partition in $D" >&2; exit 1

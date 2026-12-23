@@ -2,7 +2,7 @@
 # Build the OpenThinRDP SD card image for the Raspberry Pi 4 (arm64), see docs/arm.md. Needs Docker or Podman
 # (privileged containers), the qemu-user emulation of arm64 on a PC (Debian: qemu-user-binfmt) and ~10 GB of disk.
 # Usage: image/build-rpi.sh [site folder]    default: image/site, or image/site.example if it does not exist
-# Result: out/openthinrdp-<version>-rpi-arm64.img.xz (+ .sha256): write it to an SD card and boot, nothing to install.
+# Result: out/openthinrdp-<version>-rpi-arm64.img.gz (+ .sha256): write it to an SD card and boot, nothing to install.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")

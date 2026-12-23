@@ -5,11 +5,12 @@
 # smb.cred, ca/*.crt, update-key.asc, update-key-mldsa.pem, authorized_keys. Nothing else is ever taken from it.
 # The live system takes them at its start when they changed (the stick written again), before the secrets and the
 # settings are read; the installation takes them onto the disk. The settings partition (persist.sh) keeps them after.
+# The card of a Raspberry Pi has that partition too (image/rpi/inside.sh), and its system takes them the same way.
 # Trust: the stick is trusted like whoever holds it: nothing on it is signed, and it can replace the update keys and
 # the SSH keys allowed in (authorized_keys). That is the purpose of a site stick (a new device takes its site, and its
 # keys, from the stick it starts from). Whoever can write this stick, or plug one into the device, can therefore decide
 # what the device trusts: keep the stick as the key of the site. The event log says how many files were taken.
-#   site-stick.sh              at boot (openthinrdp-site-stick.service), live system only
+#   site-stick.sh              at boot (openthinrdp-site-stick.service), live system and Raspberry Pi only
 #   site-stick.sh import DEV   at the end of the installation (install-finish.sh): DEV = the device the installer read
 #                              the image from; onto IMP_ROOT (the tests) or /
 #   site-stick.sh apply FILE   a tar (or a partition) given by hand, onto IMP_ROOT or / (the tests)
@@ -41,6 +42,16 @@ disk_of() {
   local pk
   pk=$(lsblk -no PKNAME "$1" 2>/dev/null | head -1)
   echo "/dev/${pk:-${1#/dev/}}"
+}
+
+# started_from: the device of the stick a live system started from, or of the card of a Raspberry Pi, whose image is
+# the installed system (it alone has openthinrdp-growroot); nothing on an installed PC
+started_from() {
+  if [ -e /usr/local/sbin/openthinrdp-growroot ]; then
+    findmnt -no SOURCE /
+  elif [ -d /run/live/medium ] && ! otr_installed; then
+    findmnt -no SOURCE /run/live/medium
+  fi 2>/dev/null
 }
 
 # extract SRC DIR: the files of the site out of SRC (a partition or a tar) into DIR, only when every member is a regular
@@ -116,10 +127,9 @@ case "${1:-}" in
     take "${2:-}"; exit $?
     ;;
 esac
-[ -d /run/live/medium ] && ! otr_installed || exit 0
+src=$(started_from)
+case "$src" in /dev/sd* | /dev/nvme* | /dev/mmcblk* | /dev/vd*) ;; *) exit 0 ;; esac
 udevadm settle -t 5 >/dev/null 2>&1
-src=$(findmnt -no SOURCE /run/live/medium 2>/dev/null)
-case "$src" in /dev/sd* | /dev/nvme* | /dev/mmcblk*) ;; *) exit 0 ;; esac
 p=$(site_part "$(disk_of "$src")") || exit 0
 # the partition is small (16 MiB, read up to 32): its hash says whether the stick was written again since the last start
 h=$(head -c 33554433 "$p" | sha256sum | cut -d' ' -f1)

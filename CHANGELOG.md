@@ -19,6 +19,8 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **An update cut off by a power cut is finished at the next start**, before the screen of the kiosk; files are
   replaced whole, never half written.
 - **Going back below 0.5.0 keeps the PIN of the settings.**
+- **Raspberry Pi 4: the card is written by the manager or by OpenThinRDP Assistant**, with the settings on it (#61). The
+  image is now a `.img.gz`. A card with the first test image (0.2.1) is written again, not updated.
 - **Managers up to 0.2.27 no longer update themselves from here**: download the current one by hand from the releases
   of the manager. Devices are not concerned.
 - **A release with security fixes stays one**: devices without the fix are told so also after later releases

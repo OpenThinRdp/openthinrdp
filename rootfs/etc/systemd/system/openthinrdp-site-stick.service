@@ -1,7 +1,8 @@
 [Unit]
-Description=OpenThinRDP: the settings of the site written on the stick by the manager (live system)
+Description=OpenThinRDP: the settings of the site written by the manager on the stick or on the card of a Raspberry Pi
 DefaultDependencies=no
-ConditionPathIsDirectory=/run/live/medium
+ConditionPathIsDirectory=|/run/live/medium
+ConditionPathExists=|/usr/local/sbin/openthinrdp-growroot
 After=local-fs.target systemd-udev-trigger.service
 Before=openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-session.service shutdown.target
 Conflicts=shutdown.target

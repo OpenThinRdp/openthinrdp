@@ -19,7 +19,7 @@ sudo apt install qemu-user-binfmt        # Debian 13 / Ubuntu; check: grep flags
 image/build-rpi.sh [site folder]          # the same site folder as the ISO (image/site, else image/site.example)
 ```
 
-Result: `out/openthinrdp-<version>-rpi-arm64.img.xz`, its `.sha256`, and `.packages` (the package list of the
+Result: `out/openthinrdp-<version>-rpi-arm64.img.gz`, its `.sha256`, and `.packages` (the package list of the
 image). The build takes about 35 minutes on a 4-core VM (most of it the packages' maintainer scripts under
 emulation); an arm64 machine (an arm64 server, a Pi 5) runs it natively. The image is about 540 MB compressed,
 2.8 GB written, and holds a 1.7 GB system.
@@ -63,7 +63,7 @@ The build options of `build.conf` apply as for the ISO (`LOCALE`, `TIMEZONE`, `K
    `image/rpi/customize.sh`: partitions by label, the boot command line, the first-boot growth of the root partition.
 3. The two partitions are made **from the folder**, without loop devices or mounts: `mkfs.vfat` + `mcopy` for the
    firmware partition, `mke2fs -d` for the root file system, written into an MBR disk image with `sfdisk` and
-   `dd`, then `xz`.
+   `dd`, then `pigz` (gzip, which Windows reads by itself).
 
 Why this and not vmdb2 or debos: one shell script, the steps and the package
 list of the ISO; mmdebstrap is the tool Debian's own Raspberry Pi images
@@ -81,15 +81,22 @@ USB network firmware) is the same; Chromium is in Debian for arm64 too.
 
 ## Writing and first boot
 
-Write the `.img.xz` to an SD card (8 GB or more; a USB disk works too) with any raw image writer: Raspberry Pi
-Imager ("Use custom"), balenaEtcher, or `xz -dc openthinrdp-*.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync`. Put it
-in the Pi, connect the monitor (the HDMI port next to the USB-C power, HDMI 0), keyboard, mouse and network, power on.
+The simple way is **OpenThinRDP Manager** (Devices > the site > Add devices) or **OpenThinRDP Assistant**: choose
+Raspberry Pi 4 and the card, and it is written with the settings of the site, or of your PC, on it. An SD card of 8 GB or
+more, or a USB disk.
+
+By hand, with any raw image writer: Raspberry Pi Imager ("Use custom"), balenaEtcher, or
+`gzip -dc openthinrdp-*.img.gz | sudo dd of=/dev/sdX bs=4M conv=fsync`; the device then asks for its settings. Put the
+card in the Pi, connect the monitor (the HDMI port next to the USB-C power, HDMI 0), keyboard, mouse and network, power on.
 
 - The firmware partition (`RASPIFIRM`, FAT32, 512 MB) holds what the Pi's boot firmware reads: `start4.elf`,
   `config.txt`, `cmdline.txt`, the device trees, the kernel and its initramfs. `raspi-firmware` writes them there
   again at every kernel update (also the security updates), from `/etc/default/raspi-firmware`,
   `/etc/default/raspi-extra-cmdline` (the silent boot options) and `/etc/default/raspi-firmware-custom`
   (`disable_splash=1`). Do not edit `config.txt` or `cmdline.txt` by hand: the next kernel update rewrites them.
+- A partition of 16 MB of type `da`, first on the card and third in the table, holds the settings the manager or the
+  Assistant wrote (`site-stick.sh`, the same files as on the stick of a PC). The first start takes them, and takes them
+  again only when they change.
 - The root partition (`RASPIROOT`, ext4) is just larger than the system in the image; at the first boot
   `openthinrdp-growroot` grows it to the whole card (online, a few seconds) and turns itself off.
 - Then it is a new device as on a PC: its name becomes `thinclient-<end of the MAC address>`, and the settings
@@ -181,7 +188,7 @@ work there.
 (`cmdline.txt` of its firmware partition), on QEMU's arm64 `virt` machine with a virtio disk, network and screen:
 
 ```
-tests/rpi-qemu.sh start out/openthinrdp-<version>-rpi-arm64.img.xz /tmp/rpi 4    # a "card" 4 GB larger than the image
+tests/rpi-qemu.sh start out/openthinrdp-<version>-rpi-arm64.img.gz /tmp/rpi 4    # a "card" 4 GB larger than the image
 tests/rpi-qemu.sh shot /tmp/rpi /tmp/rpi/screen.png
 tests/rpi-qemu.sh ssh /tmp/rpi <key> systemctl --failed                           # with SSH=on and the key in the site
 tests/rpi-qemu.sh stop /tmp/rpi
