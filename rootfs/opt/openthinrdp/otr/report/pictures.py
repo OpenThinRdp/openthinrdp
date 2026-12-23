@@ -34,33 +34,37 @@ def _reject(kept: Path, name: str, copy: Path, why: str, origin: str) -> None:
         events.event(f"{PICTURES[name][0]} of the management folder REJECTED ({origin}): {why}")
 
 
+def _removed(trust: Trust, places: list[str], target: Path, what: str) -> str | None:
+    """No picture of this name in the folder: the image's own; None while the folder may be copied in part."""
+    # with signing on, one the signed manifest lists is a folder copied in part
+    if trust.mode is Mode.MANIFEST and trust.manifest and any(place in trust.manifest.files for place in places):
+        return None
+    if target.exists():
+        target.unlink()
+        events.event(f"{what} removed from the management folder: back to the image's own")
+    return "image"
+
+
 def _take(trust: Trust, kept: Path, name: str, device: str) -> str | None:
     """Where the picture in use now comes from: device, common or image; None: as before."""
     what, width, height = PICTURES[name]
     target = kept / f"{name}.png"
-    places = ((f"config/branding/{device}/{name}.png", "device"), (f"config/branding/{name}.png", "common"))
-    found = next(((place, origin) for place, origin in places if trust.share.has(place)), None)
-    if found is None:
-        # with signing on, one the signed manifest lists is a folder copied in part
-        if trust.mode is Mode.MANIFEST and trust.manifest and any(place in trust.manifest.files for place, _ in places):
-            return None
-        if target.exists():
-            target.unlink()
-            events.event(f"{what} removed from the management folder: back to the image's own")
-        return "image"
-    place, origin = found
+    places = {f"config/branding/{device}/{name}.png": "device", f"config/branding/{name}.png": "common"}
+    place = next((p for p in places if trust.share.has(p)), None)
+    if place is None:
+        return _removed(trust, list(places), target, what)
     if not (copy := trust.share.take(place)):
         return None
     why = trust.refusal(place, copy) or (
         "" if fits(copy, width, height) else f"not a PNG, or over 2 MB or {width}x{height} pixels"
     )
     if why:
-        _reject(kept, name, copy, why, origin)
+        _reject(kept, name, copy, why, places[place])
         return None
     if files.read(copy) != files.read(target):
         files.write(target, files.read(copy) or "")
-        events.event(f"{what} from the management folder ({origin})")
-    return origin
+        events.event(f"{what} from the management folder ({places[place]})")
+    return places[place]
 
 
 def sync(trust: Trust, device: str) -> None:

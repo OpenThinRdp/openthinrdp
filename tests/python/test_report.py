@@ -10,7 +10,7 @@ from unittest import mock
 
 from otr import conf, files, hardware, paths
 from otr.net import why
-from otr.report import parts, pictures, run, share, status, summary
+from otr.report import about, machine, parts, pictures, run, session, share, status, summary
 from otr.report.share import Share
 from otr.report.trust import Manifest, Mode, Refused, Trust, parse_manifest
 
@@ -397,9 +397,9 @@ class Status(unittest.TestCase):
         return mock.Mock(facts=facts, in_session=True)
 
     def test_the_quality_from_numbers_only(self) -> None:
-        self.assertEqual(status.quality(self.device(quality="10 5000 0 1000 26000 0 5")), "50.0 ms 40 kbit/s")
+        self.assertEqual(session.quality(self.device(quality="10 5000 0 1000 26000 0 5")), "50.0 ms 40 kbit/s")
         for text in ("5 x[$(touch /tmp/q)] 1 1 1 1 1", "0 0 0 0 0 0 0", "1 2"):
-            self.assertIsNone(status.quality(self.device(quality=text)))
+            self.assertIsNone(session.quality(self.device(quality=text)))
 
     def test_a_name_from_outside_adds_no_line(self) -> None:
         self.assertEqual(status.line("USB", "a\nSOFTWARE=fake\x7f"), "USB=aSOFTWARE=fake")
@@ -415,24 +415,24 @@ class Status(unittest.TestCase):
 
     def test_the_address_of_the_default_route_when_the_main_adapter_has_none(self) -> None:
         with (
-            mock.patch.object(status.hardware, "network", return_value=mock.Mock(main="eth0")),
-            mock.patch.object(status.hardware, "route", return_value=("10.0.0.1", "eth1")),
-            mock.patch.object(status.hardware, "address", {"eth1": "10.0.0.5/24"}.get),
+            mock.patch.object(about.hardware, "network", return_value=mock.Mock(main="eth0")),
+            mock.patch.object(about.hardware, "route", return_value=("10.0.0.1", "eth1")),
+            mock.patch.object(about.hardware, "address", {"eth1": "10.0.0.5/24"}.get),
         ):
-            device = status.Device()
+            device = about.Device()
         self.assertEqual((device.nic, device.address), ("eth1", "10.0.0.5/24"))
 
     def test_the_power_recovery_of_a_dell(self) -> None:
         with (
             tempfile.TemporaryDirectory() as folder,
-            mock.patch.object(status, "DELL", Path(folder) / "attributes"),
+            mock.patch.object(machine, "DELL", Path(folder) / "attributes"),
             mock.patch("otr.shell.succeeds") as modprobe,
         ):
             dell, other = (mock.Mock(model=mock.Mock(vendor=v)) for v in ("Dell Inc.", "Other"))
-            self.assertIsNone(status.ac_recovery(other))
+            self.assertIsNone(machine.ac_recovery(other))
             modprobe.assert_not_called()
-            self.assertIsNone(status.ac_recovery(dell))
+            self.assertIsNone(machine.ac_recovery(dell))
             modprobe.assert_called_once_with("modprobe", "-q", "dell-wmi-sysman")
-            (status.DELL / "AcPwrRcvry").mkdir(parents=True)
-            (status.DELL / "AcPwrRcvry/current_value").write_text("Off\n")
-            self.assertEqual(status.ac_recovery(dell), "Off\n")
+            (machine.DELL / "AcPwrRcvry").mkdir(parents=True)
+            (machine.DELL / "AcPwrRcvry/current_value").write_text("Off\n")
+            self.assertEqual(machine.ac_recovery(dell), "Off\n")

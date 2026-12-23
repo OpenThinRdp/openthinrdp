@@ -105,15 +105,22 @@ class Trust:
         self.share = share
         self.pq_why = ""
         self.manifest = self._manifest()
+        self.signed = self._signed_asked(settings)
+        self.mode = Mode.FREE if not self.signed else Mode.MANIFEST if self.manifest else Mode.SIG
+        if self.signed and not self.manifest and (paths.STATE / "manifest.seen").exists():
+            self.mode = Mode.HOLD
+        self._say_state()
+
+    def _signed_asked(self, settings: conf.Layers) -> bool:
+        """Once asked, signing stays required until a manifest says off."""
         required = paths.STATE / "signed.required"
         asked = settings.get("CONFIG_SIGNED") == "required" or says(paths.STATE / "central-common.conf", "required")
         # a manifest saying off is not undone by the settings it is about to replace
         if asked and not (self.manifest and self.manifest.signed == "off"):
             required.touch()
-        self.signed = asked or required.exists()
-        self.mode = Mode.FREE if not self.signed else Mode.MANIFEST if self.manifest else Mode.SIG
-        if self.signed and not self.manifest and (paths.STATE / "manifest.seen").exists():
-            self.mode = Mode.HOLD
+        return asked or required.exists()
+
+    def _say_state(self) -> None:
         once(
             "manifest-hold",
             "central configuration: signing required and no valid manifest in the folder: nothing taken, "
@@ -122,7 +129,7 @@ class Trust:
             else "",
         )
         if self.manifest and self.mode is Mode.MANIFEST:
-            missing = "".join(f"{n} " for n in sorted(n for n in self.manifest.files if not share.has(n))[:5])
+            missing = "".join(f"{n} " for n in sorted(n for n in self.manifest.files if not self.share.has(n))[:5])
             once(
                 "manifest-missing",
                 f"central configuration: in the signed manifest but not in the folder, their last copies "
