@@ -37,9 +37,7 @@ def model() -> Model:
 
 
 def processor() -> str:
-    found = re.search(
-        r"^model name\s*: (.*)$", "\n".join((PROC / "cpuinfo").read_text(errors="replace").splitlines()), re.MULTILINE
-    )
+    found = re.search(r"^model name\s*: (.*)$", (PROC / "cpuinfo").read_text(errors="replace"), re.MULTILINE)
     return found[1] if found else ""
 
 

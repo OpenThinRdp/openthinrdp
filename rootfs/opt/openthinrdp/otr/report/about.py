@@ -15,6 +15,8 @@ FACTS = {
     "kbd_x": "kread kiosk.kbd 64 | head -1",
 }
 
+UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
+
 
 class Device:
     """What more than one value needs, read once."""
@@ -30,6 +32,10 @@ class Device:
         # no address on the main adapter: the one of the default route (the device is reachable there)
         if not self.address and (address := net.address(routed)):
             self.nic, self.address = routed, address
+
+    @cached_property
+    def unattended_log(self) -> str:
+        return files.read(UNATTENDED) or ""
 
     @cached_property
     def facts(self) -> dict[str, str]:
