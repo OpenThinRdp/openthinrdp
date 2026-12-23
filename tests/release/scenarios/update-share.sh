@@ -2,16 +2,17 @@
 # limit=3600
 # The update from an old version, a device of a management folder (a Windows share).
 scenario(){
-  local old=$1 set major
+  local old=$1 set
   rdp_server
   mapfile -t set < <(kept_settings; managed_settings)
-  major=$(grep -v '^#' "$ROOT/MAJOR" | tr -d ' \r\n')
   publish "$S/share/updates"
   smb_share "$S/share"
   # before 0.4.3 the manager brings a device through 0.4.4 first
   if [ "$(printf '%s\n' "$old" 0.4.3 | sort -V | head -1)" != 0.4.3 ]; then publish_release "$S/share/updates" 0.4.4; set+=(UPDATE_TO=0.4.4); fi
-  # UPDATE_MAJOR: the major update released by the manager
-  old_disk "$old" "${set[@]}" "UPDATE_MAJOR=$major"
+  # the central settings of the manager, with the last major update released by it: without them a device before 0.5.0
+  # asks on its screen, although it has a folder
+  mkdir -p "$S/share/config"; echo UPDATE_MAJOR=0.4.3 > "$S/share/config/common.conf"
+  old_disk "$old" "${set[@]}"
   managed_disk "$DISK"
   vm_start --fw bios --disk "$DISK"
   need 180 "ssh answers" vm_ssh true
