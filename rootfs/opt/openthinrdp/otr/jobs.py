@@ -19,6 +19,7 @@ WHY = {
     "off": "switched on after the time",
     "waiting": "remote session open",
     "cancelled": "by the user of the device",
+    "failed": "an action this version does not know",
 }
 
 
@@ -53,8 +54,9 @@ class Job:
     def run_at(self, now: datetime) -> datetime | None:
         """The time of its run that has passed last; None: none yet, or a line that cannot be read."""
         if self.repeat == "once":
-            with contextlib.suppress(ValueError):
-                at = datetime.fromisoformat(self.when)
+            with contextlib.suppress(ValueError, OverflowError):
+                # in the time of the device, as NOW is: a line written by hand may give a zone
+                at = datetime.fromisoformat(self.when).astimezone().replace(tzinfo=None)
                 return at if at <= now else None
         elif self.repeat in ("daily", "weekly") and (hour := clock(self.when)):
             at = latest(now, hour)
@@ -143,6 +145,8 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
             elif job.forced or device.session() is None:  # a session may have started during the warning
                 results.put(job, at, "done")
                 switch_off("reboot" if job.action == "restart" else "poweroff")
+        case _:
+            results.put(job, at, "failed")
 
 
 def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:

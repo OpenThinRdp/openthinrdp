@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import time
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from datetime import time as Time
 from pathlib import Path
 from unittest import mock
@@ -183,7 +183,18 @@ class Effects(unittest.TestCase):
         self.assertIn("--text=Lunch at $5|sharp", shown)
         self.assertIn(("systemctl", "start", "--no-block", "openthinrdp-report.service"), self.ran)
         self.assertTrue((self.dir / "now").exists())
-        self.assertEqual([line.split("=")[0] for line in self.last().split()], ["m", "u"])
+        self.assertEqual([line.split("=")[0] for line in self.last().split()], ["m", "u", "x"])
+        self.assertIn("job x (format): failed, an action this version does not know", self.events)
+
+    def test_a_time_with_a_zone_stops_no_other_job(self) -> None:
+        zoned = datetime(2027, 3, 1, 9, 0, tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+        self.assertEqual(job("z|2027-03-01T09:00:00Z|once||update|*|0|").run_at(datetime(2027, 3, 2)), zoned)
+        self.jobs(
+            "a|2027-03-01T08:00:00+01:00|once||update|*|0|",
+            "b|0001-01-01T00:00:00+14:00|once||update|*|0|",
+            "u|09:00|daily||update|*|0|",
+        )
+        self.assertEqual([line.split("=")[0] for line in self.last().split()], ["a", "u"])
 
     def test_outside_the_hours(self) -> None:
         now = at("2027-03-01 03:00")
