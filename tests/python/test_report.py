@@ -84,7 +84,7 @@ class Manifests(unittest.TestCase):
                           (head + f"FILE {SHA} config/../x\n", "line 4"), (head + f"FILE {SHA} /etc/passwd\n", "line 4"),
                           ("SERIAL=1\n", "format missing"), ("FORMAT=1\nSERIAL=x\n", "SERIAL"),
                           ("FORMAT=1\nSERIAL=1\nCONFIG_SIGNED=no\n", "CONFIG_SIGNED")):
-            with self.assertRaisesRegex(Refused, why):
+            with self.assertRaisesRegex(Refused, wrong):
                 parse_manifest(text)
 
 
