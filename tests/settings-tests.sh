@@ -82,7 +82,11 @@ printf 'LANGUAGE=xx\n' > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "a language with no file, saved: English, and the events say which one was missing" '[ "$(cfg LANGUAGE)" = en ] &&
   grep -q "settings: language xx has no file on this device (not in the image, not in config.lang of the management folder): English" $OTR_EVENTS'
 : > $OTR_CONF; rm -rf $OTR_LIB/lang
-# the checks of a language file before it is taken (otr_lang_check): every language of the image passes as it is; a
+otr_lang_check(){ python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from pathlib import Path; from otr import texts
+try: notes = texts.check(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None)
+except texts.Unfit as why: sys.exit(print(why) or 1)
+print(*notes, sep="\n", end="\n" if notes else "")' "$@"; }
+# the checks of a language file before it is taken (texts.check): every language of the image passes as it is; a
 # file that is not a language file is refused with the reason, the first one found; a text that would print something
 # else stays English, as a note
 ok "language check: every language of the image passes, with no note" '( for f in $OTR/lang/*.txt; do c=$(basename $f .txt); [ $c = en ] && c=""; o=$(otr_lang_check $f $c) ||

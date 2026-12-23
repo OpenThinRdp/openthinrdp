@@ -10,8 +10,7 @@
 # has a %s or %d) with any other % in it (a %b, %q or %n would print something else or nothing; such a text writes a
 # literal % as %%); a <...> that is not the markup the screens take (<b>, <small>, <code>) where English has none.
 OTR_LANG_USER=$OTR_LIB/lang
-# the rules of a text, in awk: the program that reads the files (otr_lang_texts) and the one that checks one
-# (otr_lang_check) share them
+# the rules of a text, in awk (the same as otr/texts.py)
 OTR_LANG_AWK='
 function dirs(v,  t) { t = v; gsub(/%%/, "", t); return gsub(/%[sd]/, "", t) }
 function pct(v,  t) { t = v; gsub(/%%/, "", t); gsub(/%[sd]/, "", t); return index(t, "%") > 0 }
@@ -54,38 +53,6 @@ otr_lang_texts(){ LC_ALL=C awk "$OTR_LANG_AWK"'
 otr_lang_load(){ local -a a; local i
   mapfile -d $'\x01' -t a <<< "$(otr_lang_texts "$@")"
   for ((i = 0; i + 1 < ${#a[@]}; i += 2)); do printf -v "L_${a[i]}" '%s' "${a[i + 1]}"; done; }
-# The rules of a language file that does not come with the image (config\lang\xx.txt of the management folder; the
-# manager checks the same before it puts one there). Refused = the whole file is not taken: the reason on stdout,
-# return 1. Otherwise the notes (keys this version does not have, texts kept in English), one per line, return 0.
-#   <file> [code]   code = the name it will have (two letters, not en)
-otr_lang_check(){
-  local f=$1 c=${2-}
-  if [ -n "$c" ]; then [[ $c =~ ^[a-z]{2}$ ]] && [ "$c" != en ] || { echo "the name must be the two letters of the language, as pt.txt (en is the image's)"; return 1; }; fi
-  [ -f "$f" ] || { echo "no such file"; return 1; }
-  [ "$(stat -c %s "$f")" -le 2097152 ] || { echo "larger than 2 MB"; return 1; }
-  iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || { echo "not UTF-8 text"; return 1; }
-  LC_ALL=C awk "$OTR_LANG_AWK"'
-  function no(why) { print why; bad = 1; exit 1 }
-  function list(what, a, m,  i, s) { for (i = 1; i <= m && i <= 10; i++) s = s (i > 1 ? " " : "") a[i]; if (m > 10) s = s " and " (m - 10) " more"; if (m) print what ": " s }
-  FNR == 1 { f++; k = "" }
-  f == 1 { y = line(clean($0)); if (y == "E") { k = K; E[k] = V } else if (y == "C" && k != "") E[k] = E[k] "\n" V; else k = ""; next }
-  {
-    l = clean($0)
-    if (length(l) > 4096) no("line " FNR " is longer than 4096 bytes")
-    y = line(l)
-    if (y == "Z") no("line " FNR ": a control character")
-    if (y == "X") no("line " FNR " is not key = text")
-    if (y == "C") { if (k == "") no("line " FNR " goes on a text (|) with no text before it"); T[k] = T[k] "\n" V; next }
-    k = ""
-    if (y == "E") { k = K; if (!(k in T)) O[++n] = k; T[k] = V }
-  }
-  END {
-    if (bad) exit 1
-    if (T["LANG_NAME"] == "") { print "the line LANG_NAME = ... with the name of the language is missing"; exit 1 }
-    for (i = 1; i <= n; i++) { k = O[i]; if (!(k in E)) U[++u] = k; else if (T[k] != "" && !same(T[k], E[k])) G[++g] = k }
-    list("keys this version does not have, ignored", U, u)
-    list("texts kept in English (not the same %s as English, a % that is not %s, %d or %%, or a <...> English does not have)", G, g)
-  }' "$OTR/lang/en.txt" "$f"; }
 # the file of a language: the management folder's (it may improve one of the image), else the image's
 otr_lang_file(){ [[ $1 =~ ^[a-z]{2}$ ]] || return 1
   if [ "$1" != en ] && [ -f "$OTR_LANG_USER/$1.txt" ]; then echo "$OTR_LANG_USER/$1.txt"; elif [ -f "$OTR/lang/$1.txt" ]; then echo "$OTR/lang/$1.txt"; else return 1; fi; }

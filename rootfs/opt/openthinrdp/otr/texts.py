@@ -1,4 +1,5 @@
-"""The texts of the screens in the language of the device (the rules: lib/lang.sh, which the shell programs still use)."""
+"""The texts of the screens in the language of the device, and what a language file from outside must be.
+The shell programs still read the files with the same rules (lib/lang.sh)."""
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -8,6 +9,14 @@ from . import files, paths
 ENTRY = re.compile(r"[ \t]*([A-Za-z][A-Za-z0-9_]*)[ \t]*= ?(.*)", re.DOTALL)
 CONTINUED = re.compile(r"[ \t]*\| ?(.*)", re.DOTALL)
 TAG = re.compile(r"</?(?:b|small|code)>")
+# a line of a language file that is no text: blank or a comment, the name of a section
+BLANK = re.compile(r"[ \t]*(#.*)?|[ \t]*\[[A-Za-z]+\][ \t]*", re.DOTALL)
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+LARGEST_FILE, LONGEST_LINE = 2 * 1024 * 1024, 4096
+
+
+class Unfit(Exception):
+    """Why a language file is not taken."""
 
 
 def _entries(text: str) -> Iterator[tuple[str, str]]:
@@ -37,6 +46,54 @@ def fits(text: str, english: str) -> bool:
     places, odd, percent = _shape(text)
     e_places, e_odd, _ = _shape(english)
     return places == e_places and odd == e_odd and not (places and percent)
+
+
+def _lines(file: Path) -> str:
+    """The text of a language file, every line of it one of a language file."""
+    if not file.is_file():
+        raise Unfit("no such file")
+    if file.stat().st_size > LARGEST_FILE:
+        raise Unfit("larger than 2 MB")
+    try:
+        text = file.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise Unfit("not UTF-8 text") from e
+    started = False
+    for number, line in enumerate(text.removeprefix("\ufeff").split("\n"), 1):
+        line = line.removesuffix("\r")
+        if len(line.encode()) > LONGEST_LINE:
+            raise Unfit(f"line {number} is longer than {LONGEST_LINE} bytes")
+        if BLANK.fullmatch(line):
+            started = False
+        elif CONTROL.search(line):
+            raise Unfit(f"line {number}: a control character")
+        elif CONTINUED.fullmatch(line):
+            if not started:
+                raise Unfit(f"line {number} goes on a text (|) with no text before it")
+        elif ENTRY.fullmatch(line):
+            started = True
+        else:
+            raise Unfit(f"line {number} is not key = text")
+    return text
+
+
+def _list(what: str, keys: list[str]) -> list[str]:
+    more = f" and {len(keys) - 10} more" if len(keys) > 10 else ""
+    return [f"{what}: {' '.join(keys[:10])}{more}"] if keys else []
+
+
+def check(file: Path, code: str | None) -> list[str]:
+    """The notes of a file that can be taken (keys this version does not have, texts kept in English); Unfit: why it cannot.
+    CODE is the name it will have. The manager checks the same before it puts a file in the folder."""
+    if code is not None and (not re.fullmatch(r"[a-z]{2}", code) or code == "en"):
+        raise Unfit("the name must be the two letters of the language, as pt.txt (en is the image's)")
+    found = dict(_entries(_lines(file)))
+    if not found.get("LANG_NAME"):
+        raise Unfit("the line LANG_NAME = ... with the name of the language is missing")
+    english = dict(_entries(files.read(paths.HOME / "lang" / "en.txt") or ""))
+    return _list("keys this version does not have, ignored", [key for key in found if key not in english]) + _list(
+        "texts kept in English (not the same %s as English, a % that is not %s, %d or %%, or a <...> English does not have)",
+        [key for key, text in found.items() if key in english and text and not fits(text, english[key])])
 
 
 def filled(text: str, values: tuple[str, ...]) -> str:

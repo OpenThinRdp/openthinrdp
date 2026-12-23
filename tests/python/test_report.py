@@ -137,8 +137,6 @@ class Languages(Folder):
         p = mock.patch.object(paths, "HOME", self.dir / "image")
         p.start()
         self.addCleanup(p.stop)
-        self.check = mock.patch("otr.shell.call", return_value=mock.Mock(returncode=0, stdout=b"")).start()
-        self.addCleanup(mock.patch.stopall)
 
     def own(self) -> list[str]:
         return sorted(p.name for p in (paths.STATE / "lang").glob("*"))
@@ -166,8 +164,7 @@ class Languages(Folder):
         (paths.STATE / "signed.required").unlink()
         parts.languages(self.trust())
         self.assertEqual(self.own(), [])
-        self.check.return_value = mock.Mock(returncode=1, stdout=b"line 2 is not key = text\n")
-        self.put("config/lang/pt.txt", "x\n")
+        self.put("config/lang/pt.txt", "LANG_NAME = P\nx\n")
         parts.languages(self.trust())
         self.assertIn("language pt from the management folder refused: line 2 is not key = text\n", self.events())
 
