@@ -19,14 +19,11 @@ fails_add() {
   FU=$((now + FW))
   mkdir -p "$OTR_LIB"
   local name=${1:--}
-  (
-    umask 077
-    {
-      echo "$FN $FU"
-      tail -n +2 "$FAILS" 2>/dev/null
-      echo "${name,,}"
-    } >"$FAILS.new" && mv "$FAILS.new" "$FAILS"
-  )
+  {
+    echo "$FN $FU"
+    tail -n +2 "$FAILS" 2>/dev/null
+    echo "${name,,}"
+  } >"$FAILS.new" && mv "$FAILS.new" "$FAILS"
 }
 # fails_forget USER, who got in: forgotten are the wrong ones for that name and those that could open nobody (a name
 # nobody here has). Those for no name are forgotten too where a badge has to be held, as a bad reading cannot be told
@@ -45,8 +42,5 @@ fails_forget() {
     rm -f "$FAILS"
     return
   fi
-  (
-    umask 077
-    printf '%s\n' "${#left[@]} 0" "${left[@]}" >"$FAILS"
-  )
+  printf '%s\n' "${#left[@]} 0" "${left[@]}" >"$FAILS"
 }

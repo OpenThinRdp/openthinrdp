@@ -91,11 +91,11 @@ cmd_status() {
   elif foreign_tpm; then
     echo tpm=foreign
   else echo tpm=yes; fi
-  if [ -f "$SD/lockout" ] && lockout_set; then
+  if ! lockout_set; then
+    echo lockout=open
+  elif [ -f "$SD/lockout" ]; then
     echo lockout=ours
-  elif lockout_set; then
-    echo lockout=foreign
-  else echo lockout=open; fi
+  else echo lockout=foreign; fi
   echo "fp=$(fp_state)"
   fails_read
   now=$(date +%s)
@@ -149,12 +149,9 @@ enroll_failed() {
 
 # enroll_password ID USER, stdin the Windows password
 enroll_password() {
-  local id=$1
-  (
-    umask 077
-    pw=$(line)
-    [ -n "$pw" ] && printf '%s' "$pw" >"$W/pw"
-  ) || die 2 "no password"
+  local id=$1 pw
+  pw=$(line)
+  [ -n "$pw" ] && printf '%s' "$pw" >"$W/pw" || die 2 "no password"
   tpm2_create -Q -C "$W/prim.ctx" -i "$W/pw" -p "file:$W/auth" \
     -u "$SD/p/$id.new/pw.pub" -r "$SD/p/$id.new/pw.priv" 2>"$W/err" || enroll_failed "$id"
   chmod 600 "$SD/p/$id.new"/pw.*
@@ -188,10 +185,7 @@ cmd_enroll() {
   valid_secret "$s" ||
     die 2 "the secret is a PIN of 4 to 12 digits, a badge of 4 to 64 digits and lower case letters," \
       "or a badge, a + and a PIN"
-  (
-    umask 077
-    auth_of "$s" >"$W/auth"
-  )
+  auth_of "$s" >"$W/auth"
   enroll_tag "$s"
   enroll_alone "$id"
   person_new "$id"
@@ -232,10 +226,7 @@ cmd_forget() {
 
 # lockout_password: stdin, the password of the lockout, kept in the work folder; 1 = too short to be one
 lockout_password() {
-  (
-    umask 077
-    line >"$W/la"
-  )
+  line >"$W/la"
   [ "$(wc -c <"$W/la")" -ge 16 ]
 }
 
@@ -353,10 +344,7 @@ cmd_find() {
   find_tag "$s"
   hit=$(find_person "$want")
   [ -n "$hit" ] || find_refused "$want"
-  (
-    umask 077
-    auth_of "$s" >"$W/auth"
-  )
+  auth_of "$s" >"$W/auth"
   find_open $hit
 }
 

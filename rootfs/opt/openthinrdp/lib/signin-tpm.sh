@@ -43,10 +43,8 @@ fingerprint() {
   tpm2_startauthsession -Q --policy-session -S "$W/s.ctx" 2>>"$W/err" || return 1
   if tpm2_policypcr -Q -S "$W/s.ctx" -l "$b:7" 2>>"$W/err"; then
     # from a file: of an input of unknown size tpm2_hmac makes a sequence, which the policy session does not authorize
-    (
-      umask 077
-      printf 'tag\n%s' "$1" >"$W/tag.in"
-    ) && tpm2_hmac -Q -c "$W/fp.ctx" -p "session:$W/s.ctx" -g sha256 -o "$W/tag" "$W/tag.in" 2>>"$W/err" || r=1
+    printf 'tag\n%s' "$1" >"$W/tag.in" &&
+      tpm2_hmac -Q -c "$W/fp.ctx" -p "session:$W/s.ctx" -g sha256 -o "$W/tag" "$W/tag.in" 2>>"$W/err" || r=1
   else r=1; fi
   tpm2_flushcontext "$W/s.ctx" 2>/dev/null
   [ $r = 1 ] && grep -qi '0x99d' "$W/err" && r=2
