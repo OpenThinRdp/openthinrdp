@@ -10,12 +10,12 @@ from typing import Any
 from unittest import mock
 
 from gi.events import GLibEventLoopPolicy
+from gi.repository import Gtk
 from otr import client, conf, x11
 from otr.freerdp import Who
 from otr.kiosk import signin, state
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.session.run import Result
-from gi.repository import Gtk
 
 SETTINGS = {
     "LANGUAGE": "en",

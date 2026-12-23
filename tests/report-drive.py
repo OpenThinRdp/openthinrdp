@@ -1,6 +1,6 @@
-"""One report's work on config\\ of a management folder that is a directory, with its own state: report-drive.py <dir> (the
-folder in <dir>/share, the device in <dir>/lib and <dir>/etc, its events in <dir>/ev). For the tests of updates-tests.sh: the
-signatures are checked by the real code."""
+"""One report's work on config\\ of a management folder that is a directory, with its own state: report-drive.py <dir>
+(the folder in <dir>/share, the device in <dir>/lib and <dir>/etc, its events in <dir>/ev). For the tests of
+updates-tests.sh: the signatures are checked by the real code."""
 import sys
 import tempfile
 from pathlib import Path
