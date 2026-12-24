@@ -3,6 +3,7 @@
 # OpenSSL 3.5 or later (Debian 13). Run it once, on a machine you trust; nothing is sent anywhere.
 #   make-mldsa-key.sh <folder>      writes <folder>/mldsa-private.pem (secret) and <folder>/mldsa-public.pem
 set -euo pipefail
+. "$(dirname "$0")/mldsa.sh"
 O=${1:-}
 [ -n "$O" ] || {
   echo "usage: $0 <folder for the two files>"
@@ -34,7 +35,7 @@ mv "$T" "$O/mldsa-private.pem"
 [ "$(stat -c %a "$O/mldsa-private.pem" 2>/dev/null || echo 600)" = 600 ] ||
   echo "WARNING: $O/mldsa-private.pem is not mode 600"
 openssl pkey -in "$O/mldsa-private.pem" -pubout -out "$O/mldsa-public.pem"
-FP=$(openssl pkey -pubin -in "$O/mldsa-public.pem" -outform DER | sha256sum | cut -c1-64 | tr 'a-f' 'A-F')
+FP=$(mldsa_fingerprint "$O/mldsa-public.pem")
 cat <<TXT
 ML-DSA-65 key made, fingerprint (SHA-256 of the public key) $FP
 

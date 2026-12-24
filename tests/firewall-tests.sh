@@ -17,7 +17,7 @@ ok "firewall: the service loads this file before the network, reloads it, and it
   grep -qx "ExecStart=/usr/sbin/nft -f /opt/openthinrdp/firewall.nft" $U && grep -qx "ExecReload=/usr/sbin/nft -f /opt/openthinrdp/firewall.nft" $U &&
   grep -qx "ExecStop=/usr/sbin/nft delete table inet openthinrdp" $U && grep -q "^Before=network-pre.target" $U && grep -qx "WantedBy=sysinit.target" $U'
 ok "firewall: on in the image and after an update (units.sh), loaded at once by the update, nftables in the package list" '( . $OTR/lib/units.sh; echo $OTR_UNITS_ON ) | grep -qw openthinrdp-firewall.service &&
-  grep -q "^systemctl reload-or-restart openthinrdp-firewall.service" /src/management/publish/install.sh && pkg_list amd64 /src/image/packages.list | grep -qx nftables &&
+  grep -q "^  systemctl reload-or-restart openthinrdp-firewall.service" /src/management/publish/install.sh && pkg_list amd64 /src/image/packages.list | grep -qx nftables &&
   pkg_list arm64 /src/image/packages.list | grep -qx nftables'
 mkdir -p /tmp/fwbin
 fws() {

@@ -162,7 +162,9 @@ freerdp_copy() {
     if ls "$1"/${p}_*.deb >/dev/null 2>&1; then
       cp "$1"/${p}_*.deb "$2/" || return 1
       echo "$p"
-    else echo "note: $p was not built, the image has no $p" >&2; fi
+    else
+      echo "note: $p was not built, the image has no $p" >&2
+    fi
   done
 }
 

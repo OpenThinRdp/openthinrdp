@@ -38,17 +38,17 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 
+# The options (-v -k -q -f -d -s -o -F)
+V="" KEY="" PQK="" FRDP="" DEBS="" SITE="" DEST="" FORCE=""
+# the ML-DSA key the devices have
+PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
+# made by the steps below for the ones after them: "<architecture>:<folder>" of the .deb builds to ship, SECURITY_SINCE,
+# the folders of the result and of what goes into the package, its name and its sha256
+BUILDS=()
+SS="" OUT="" STAGE="" F="" H=""
+
 options() {
-  V=""
-  KEY=""
-  DEBS=""
-  SITE=""
-  DEST=""
-  FRDP=""
-  FRDPA=()
-  X11T=()
-  PQK=""
-  FORCE=""
+  local o
   while getopts "v:k:q:fd:s:o:F:" o; do
     case $o in
       v) V=$OPTARG ;;
@@ -66,7 +66,6 @@ options() {
 
 # the post-quantum key: only with -k (without -k the manager signs both), and readable before anything is built
 post_quantum_key() {
-  PQPUB="$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
   if [ -n "$PQK" ]; then
     [ -n "$KEY" ] || {
       echo "-q needs -k: without -k, the manager signs LATEST.txt with both keys of its vault"
@@ -98,47 +97,45 @@ needs_both_signatures() {
   fi
 }
 
+# builds_of FOLDER WHAT BUILDER KEPT: the .deb files of a build of ours, amd64 in FOLDER and arm64 in FOLDER-arm64, into
+# BUILDS; an architecture not built is said (BUILDER makes it, its devices keep KEPT)
+builds_of() {
+  local a d
+  for a in amd64 arm64; do
+    d=$1
+    [ $a = amd64 ] || d="$d-$a"
+    if [ ! -f "$d/SHA256SUMS" ]; then
+      echo "no $a $2 in $d (ARCH=$a $3): $a devices keep $4"
+      continue
+    fi
+    (cd "$d" && sha256sum -c --quiet SHA256SUMS) || {
+      echo "$2 in $d do not match their SHA256SUMS"
+      exit 2
+    }
+    BUILDS+=("$a:$d")
+  done
+}
+
 freerdp_builds() {
-  if [ -n "$FRDP" ]; then
-    . "$ROOT/image/freerdp/freerdp.conf"
-    # "<architecture>:<folder>" of every FreeRDP build to ship (FRDPA)
-    for a in amd64 arm64; do
-      d="$ROOT/out/freerdp/$FREERDP_COMMIT"
-      [ $a = amd64 ] || d="$d-$a"
-      if [ ! -f "$d/SHA256SUMS" ]; then
-        [ $a = amd64 ] && {
-          echo "no FreeRDP packages in $d: run image/freerdp/build-debs.sh (or image/build.sh) first"
-          exit 2
-        }
-        echo "no $a FreeRDP packages in $d (ARCH=$a image/freerdp/build-debs.sh): $a devices keep the FreeRDP they have"
-        continue
-      fi
-      (cd "$d" && sha256sum -c --quiet SHA256SUMS) || {
-        echo "FreeRDP packages in $d do not match their SHA256SUMS"
-        exit 2
-      }
-      FRDPA+=("$a:$d")
-    done
-  fi
+  local d
+  [ -n "$FRDP" ] || return 0
+  . "$ROOT/image/freerdp/freerdp.conf"
+  d="$ROOT/out/freerdp/$FREERDP_COMMIT"
+  # (amd64 is not left out)
+  [ -f "$d/SHA256SUMS" ] || {
+    echo "no FreeRDP packages in $d: run image/freerdp/build-debs.sh (or image/build.sh) first"
+    exit 2
+  }
+  builds_of "$d" "FreeRDP packages" image/freerdp/build-debs.sh "the FreeRDP they have"
 }
 
 # xrandr, xset and xhost (image/x11-tools): in every package where built (image/build.sh and build-rpi.sh build them,
 # or image/x11-tools/build-deb.sh), so the devices drop x11-xserver-utils and the C preprocessor it brings; without a
 # build, the devices of that architecture keep x11-xserver-utils, which works as well
 x11_builds() {
-  for a in amd64 arm64; do
-    d="$ROOT/out/x11-tools/$(. "$ROOT/image/x11-tools/x11-tools.conf" && echo "$X11T_VERSION")"
-    [ $a = amd64 ] || d="$d-$a"
-    [ -f "$d/SHA256SUMS" ] || {
-      echo "no $a openthinrdp-x11-tools in $d (ARCH=$a image/x11-tools/build-deb.sh): $a devices keep x11-xserver-utils"
-      continue
-    }
-    (cd "$d" && sha256sum -c --quiet SHA256SUMS) || {
-      echo "openthinrdp-x11-tools in $d does not match its SHA256SUMS"
-      exit 2
-    }
-    X11T+=("$a:$d")
-  done
+  local v
+  v=$(. "$ROOT/image/x11-tools/x11-tools.conf" && echo "$X11T_VERSION")
+  builds_of "$ROOT/out/x11-tools/$v" "openthinrdp-x11-tools packages" image/x11-tools/build-deb.sh x11-xserver-utils
 }
 
 version_checks() {
@@ -169,6 +166,7 @@ version_checks() {
 }
 
 stage() {
+  local f x
   OUT="$ROOT/out/update-$V"
   STAGE=$(mktemp -d)
   trap 'rm -rf "$STAGE"' EXIT
@@ -185,15 +183,14 @@ stage() {
   # before a major update (0.5.0 and later ask nothing and install it by themselves)
   cp "$ROOT/CHANGELOG.md" "$STAGE/"
   cp "$ROOT/image/packages.list" "$STAGE/packages.list"
-  # the project's pictures: install.sh puts them only where a device still shows an older project picture
+  # the project's boot picture and its version on a dark card: install.sh puts the card next to it
   mkdir -p "$STAGE/project-branding"
-  cp "$ROOT"/image/branding/logo.png "$ROOT"/image/branding/splash.png "$ROOT"/image/branding/splash-card.png \
-    "$STAGE/project-branding/"
+  cp "$ROOT"/image/branding/splash.png "$ROOT"/image/branding/splash-card.png "$STAGE/project-branding/"
   if [ -n "$DEBS" ]; then
     mkdir -p "$STAGE/debs"
     cp "$DEBS"/*.deb "$STAGE/debs/"
   fi
-  for x in "${FRDPA[@]}" "${X11T[@]}"; do
+  for x in "${BUILDS[@]}"; do
     mkdir -p "$STAGE/debs/${x%%:*}"
     cp "${x#*:}"/*.deb "$STAGE/debs/${x%%:*}/"
   done
@@ -212,9 +209,12 @@ stage() {
 }
 
 pack() {
-  # Unix line endings and modes, whatever the checkout did
-  find "$STAGE" -type f \( -name '*.sh' -o -name '*.conf' -o -name '*.rules' -o -name '*.service' -o -name '*.timer' \
-    -o -name '*.path' -o -name '*.list' -o -name '*.xml' -o -name 'openthinrdp' \) -exec sed -i 's/\r$//' {} +
+  local f mt
+  # Unix line endings for the files of the site, written by hand on any system (those of the repository have them by
+  # .gitattributes)
+  for f in "$STAGE"/site/*.conf "$STAGE/site/authorized_keys"; do
+    [ ! -f "$f" ] || sed -i 's/\r$//' "$f"
+  done
   # modes of the system, whatever the umask or checkout: install.sh copies them onto /, /etc, /opt... (a
   # group-writable /etc makes sshd refuse every key)
   chmod -R u=rwX,go=rX "$STAGE"
@@ -222,8 +222,8 @@ pack() {
   F="openthinrdp-update-$V.tar.gz"
   # the same sources, the same bytes (the signing below checks the hash the release suite tested): names in order, the
   # date of the newest release of the CHANGELOG on every file, no date in the gzip header
-  MT=${SOURCE_DATE_EPOCH:-$(date -u -d "$(sed -n 's/^## .*(\([0-9-]*\)).*/\1/p' "$ROOT/CHANGELOG.md" | head -1)" +%s)}
-  tar -cf - --sort=name --mtime="@$MT" --owner=0 --group=0 --numeric-owner -C "$STAGE" . | gzip -n >"$OUT/$F"
+  mt=${SOURCE_DATE_EPOCH:-$(date -u -d "$(sed -n 's/^## .*(\([0-9-]*\)).*/\1/p' "$ROOT/CHANGELOG.md" | head -1)" +%s)}
+  tar -cf - --sort=name --mtime="@$mt" --owner=0 --group=0 --numeric-owner -C "$STAGE" . | gzip -n >"$OUT/$F"
   H=$(sha256sum "$OUT/$F" | cut -c1-64)
 }
 
@@ -236,22 +236,24 @@ suite_said_yes() {
 }
 
 index() {
+  local major
   printf 'version=%s\nfile=%s\nsha256=%s\n' "$V" "$F" "$H" >"$OUT/LATEST.txt"
   # The newest major update (a change to how a session connects or runs), from the file MAJOR of the repository: a
   # managed device crosses it only once the manager released it (UPDATE_MAJOR), one without a management folder installs
   # it by itself. Under the signature, so it cannot be taken away.
-  MJ=$(grep -v '^#' "$ROOT/MAJOR" 2>/dev/null | tr -d ' \r\n' || true)
-  if [ -n "$MJ" ]; then
-    [[ $MJ =~ ^[0-9A-Za-z._-]+$ ]] || {
-      echo "MAJOR: not a version: $MJ"
+  major=$(grep -v '^#' "$ROOT/MAJOR" 2>/dev/null | tr -d ' \r\n' || true)
+  if [ -n "$major" ]; then
+    [[ $major =~ ^[0-9A-Za-z._-]+$ ]] || {
+      echo "MAJOR: not a version: $major"
       exit 2
     }
-    echo "major=$MJ" >>"$OUT/LATEST.txt"
+    echo "major=$major" >>"$OUT/LATEST.txt"
   fi
   echo "security_since=$SS" >>"$OUT/LATEST.txt"
 }
 
 sign() {
+  local how pub=()
   if [ -z "$KEY" ]; then
     how="OpenThinRDP-Manager.exe -Sign <this folder>\\LATEST.txt (key in the vault)"
     echo "package ready in $OUT, NOT signed yet: $how"
@@ -261,9 +263,8 @@ sign() {
   gpg --batch --verify "$OUT/LATEST.txt.sig" "$OUT/LATEST.txt"
   [ -n "$PQK" ] || return 0
   # the post-quantum signature: with the project key it must be the ML-DSA key the devices have
-  PQP=()
-  if [ -f "$PQPUB" ] && is_project_key; then PQP=("$PQPUB"); fi
-  "$HERE/sign-mldsa.sh" "$PQK" "$OUT/LATEST.txt" "${PQP[@]}"
+  if [ -f "$PQPUB" ] && is_project_key; then pub=("$PQPUB"); fi
+  "$HERE/sign-mldsa.sh" "$PQK" "$OUT/LATEST.txt" "${pub[@]}"
 }
 
 publish() {
@@ -294,15 +295,16 @@ publish() {
 # the last 3 packages stay, and every package a device is set to: UPDATE_TO in any .conf of config\ (the groups' too),
 # read as the devices read them (otr/settings/folder.py: BOM, CRLF, spaces around the line and the "=")
 keep_three() {
-  BL='[[:space:]]*'
-  KEEP=$(find "$DEST/config" -type f -iname '*.conf' 2>/dev/null | while IFS= read -r c; do
+  local blank='[[:space:]]*' set_to kept
+  set_to="^${blank}UPDATE_TO$blank=$blank([0-9A-Za-z._-]+)$blank\$"
+  kept=$(find "$DEST/config" -type f -iname '*.conf' 2>/dev/null | while IFS= read -r c; do
     sed '1s/^\xEF\xBB\xBF//' "$c"
     echo
   done |
     tr -d '\r' |
-    sed -nE "s/^${BL}UPDATE_TO${BL}=${BL}([0-9A-Za-z._-]+)${BL}\$/openthinrdp-update-\\1.tar.gz/p" | sort -u || true)
+    sed -nE "s/$set_to/openthinrdp-update-\\1.tar.gz/p" | sort -u || true)
   ls -t "$DEST"/updates/openthinrdp-update-*.tar.gz | tail -n +4 | while read -r p; do
-    grep -qxF "${p##*/}" <<<"$KEEP" || rm -f "$p"
+    grep -qxF "${p##*/}" <<<"$kept" || rm -f "$p"
   done
 }
 

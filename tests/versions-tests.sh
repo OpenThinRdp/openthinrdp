@@ -142,7 +142,7 @@ rm -f $WC /etc/openthinrdp/wifi-known
 K1=$(printf "a%.0s" $(seq 64))
 K2=$(printf "b%.0s" $(seq 64))
 printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_SECURITY=psk\nWIFI_SSID_2=Office B\n' >$OTR_CONF
-python3 -c "import sys; sys.path.insert(0, \"$OTR\"); from otr.net import wifi; wifi.update({\"1\": \"$K1\", \"2\": \"$K2\"})"
+python3 -c "import sys; sys.path.insert(0, \"$OTR\"); from otr.net import wifi; wifi.update({\"\": \"$K1\", \"_2\": \"$K2\"})"
 printf 'WIFI_SSID_3=Branch\nWIFI_PSK_3=branchpass1\n' >"$T"
 ok "settings: another network with its password: kept as a hash for the comparison, never in clear" 'P=$($OTR/save-config.sh "$T" --print 2>&1) && echo "$P" | grep -qx "WIFI_SSID_3=Branch" &&
   echo "$P" | grep -Eq "^WIFI_PSK_3=[0-9a-f]{64}$" && ! echo "$P" | grep -q branchpass1 && echo "$P" | grep -Eq "^WIFI_PSK_2=[0-9a-f]{64}$"'
@@ -240,4 +240,4 @@ id kiosk >/dev/null 2>&1 || useradd -M kiosk
 mkdir -p /home/kiosk
 chown kiosk: /home/kiosk
 ok "fix-owners: gone (its work was done by 0.4.3), taken off the devices by the update; the image build still refuses files of a user account" '[ ! -e $OTR/fix-owners.sh ] &&
-  grep -q "^rm -f \$OTR/fix-owners.sh " /src/management/publish/install.sh && grep -q "files of the image owned by a user account" /src/image/iso/inside.sh'
+  grep -q "^  rm -f \$OTR/fix-owners.sh " /src/management/publish/install.sh && grep -q "files of the image owned by a user account" /src/image/iso/inside.sh'

@@ -12,6 +12,11 @@ rm -rf /tmp/mu/out
 ok "make-update without -k: LATEST.txt to sign in the manager, no signature" '/tmp/mu/management/publish/make-update.sh -v 9.0.1 >/tmp/mu.log 2>&1 &&
   grep -q "NOT signed yet" /tmp/mu.log && grep -qx "version=9.0.1" /tmp/mu/out/update-9.0.1/LATEST.txt && [ -f /tmp/mu/out/update-9.0.1/openthinrdp-update-9.0.1.tar.gz ] &&
   [ ! -e /tmp/mu/out/update-9.0.1/LATEST.txt.sig ]'
+mkdir -p /tmp/mu-site
+printf 'WEB_BUTTON=app\r\n' >/tmp/mu-site/site.conf
+ok "make-update -s: the files of the site get Unix line endings, also with some of them not there" '/tmp/mu/management/publish/make-update.sh -v 9.0.7 -s /tmp/mu-site >/tmp/mu.log 2>&1 &&
+  [ "$(tar -xzOf /tmp/mu/out/update-9.0.7/openthinrdp-update-9.0.7.tar.gz ./site/site.conf | od -c | grep -c "\\\\r")" = 0 ] &&
+  [ "$(tar -xzOf /tmp/mu/out/update-9.0.7/openthinrdp-update-9.0.7.tar.gz ./site/site.conf)" = WEB_BUTTON=app ]'
 ok "make-update without -k does not publish into a management folder" 'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.2 -o /tmp/mu-share 2>&1); [ $? = 2 ] && echo "$O" | grep -q "^-o needs -k" && [ ! -e /tmp/mu-share/updates ]'
 # with -k and -o: the index signed, the index of the version, pinned packages kept
 mkdir -p /tmp/mu-share/updates /tmp/mu-share/config

@@ -55,6 +55,12 @@ class Packages(debs.Mirror):
         said = subprocess.run(asked, check=True, capture_output=True, text=True)
         self.assertEqual(said.stdout.split(), ["otrtest-vpn"])
 
+    def test_an_update_dropping_what_is_not_installed_asks_apt_nothing(self) -> None:
+        script = '. "$1/common.sh"; . "$1/apt.sh"; apt-get() { echo asked; }; apt_drop otrtest-none'
+        asked = ["bash", "-c", script, "bash", paths.HOME / "lib"]
+        said = subprocess.run(asked, check=True, capture_output=True, text=True)
+        self.assertEqual(said.stdout, "")
+
     def test_a_part_is_installed_at_its_first_use(self) -> None:
         self.deb("otrtest-vpn", settings=True)
         self.replace(mock.patch.dict(need.PARTS, {"openvpn": ("otrtest-vpn",)}))

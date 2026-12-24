@@ -26,10 +26,12 @@ done
   echo "usage: $0 [-v <version>] [-m <manager version>] [-i]"
   exit 2
 }
-for x in "$V" "$M"; do [ -z "$x" ] || [[ $x =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-  echo "not a version: $x"
-  exit 2
-}; done
+for x in "$V" "$M"; do
+  [ -z "$x" ] || [[ $x =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+    echo "not a version: $x"
+    exit 2
+  }
+done
 KEYS=$(cd "$(dirname "$0")/../../rootfs/opt/openthinrdp/keys" 2>/dev/null && pwd) || {
   echo "run it from the repository (rootfs/opt/openthinrdp/keys)"
   exit 2
@@ -48,10 +50,16 @@ check() {
   shift
   if "$@"; then ok "$what"; else bad "$what"; fi
 }
+GH=""
+if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then GH=1; fi
 # GitHub API: through gh when it is there (signed in, more requests), else curl
-api() { if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
-  gh api "$1"
-else curl -fsSL ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} "https://api.github.com/$1"; fi; }
+api() {
+  if [ -n "$GH" ]; then
+    gh api "$1"
+  else
+    curl -fsSL ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} "https://api.github.com/$1"
+  fi
+}
 get() { curl -fsSL --retry 2 -o "$2" "$1"; }
 # a value of the JSON of the API, without jq: "key": "value" or "key": true/false/number (first one)
 jv() { grep -o "\"$2\": *\(\"[^\"]*\"\|[a-z0-9.]*\)" "$1" | head -1 | sed 's/^[^:]*: *//; s/^"//; s/"$//'; }
@@ -71,7 +79,9 @@ pgp_ok() {
   [ -s "$kr" ] || gpg --dearmor <"$KEYS/openthinrdp-release.asc" >"$kr" 2>/dev/null
   if command -v sqv >/dev/null; then
     sqv --keyring "$KEYS/openthinrdp-release.asc" "$2" "$1" >/dev/null 2>&1
-  else gpgv --keyring "$kr" "$2" "$1" >/dev/null 2>&1; fi
+  else
+    gpgv --keyring "$kr" "$2" "$1" >/dev/null 2>&1
+  fi
 }
 # (the format: otr/signed.py)
 pq_ok() { [ "$(head -1 "$2" | tr -d '\r')" = "OTR-MLDSA65 1" ] && sed -n 2p "$2" | tr -d '\r' | base64 -d >"$2.raw" &&
@@ -118,7 +128,7 @@ release() {
   return 0
 }
 
-# main <repo> <version> <VERSION file or "">: the newest dated entry of CHANGELOG.md is this version
+# main_ok <repo> <version> <VERSION file or "">: the newest dated entry of CHANGELOG.md is this version
 main_ok() {
   local repo=$1 v=$2 c="$T/cl-${1//\//-}.md" e
   get "https://raw.githubusercontent.com/$repo/main/CHANGELOG.md" "$c" || {
@@ -136,11 +146,12 @@ main_ok() {
   fi
 }
 
-if [ -n "$V" ]; then
+devices() {
+  local iso_url files
   echo "--- OpenThinRDP $V"
-  FILES="openthinrdp-update-$V.tar.gz"
-  [ -n "$ISO" ] && FILES="$FILES openthinrdp-$V.iso openthinrdp-$V.iso.sha256"
-  release OpenThinRdp/openthinrdp "$V" LATEST.txt LATEST.txt.sig LATEST.txt.mldsa $FILES
+  files="openthinrdp-update-$V.tar.gz"
+  [ -n "$ISO" ] && files="$files openthinrdp-$V.iso openthinrdp-$V.iso.sha256"
+  release OpenThinRdp/openthinrdp "$V" LATEST.txt LATEST.txt.sig LATEST.txt.mldsa $files
   iso_url=https://github.com/OpenThinRdp/openthinrdp/releases/download/v$V/openthinrdp-$V.iso.sha256
   if [ -n "$ISO" ]; then
     if get "$iso_url" "$T/iso.sha256"; then
@@ -151,60 +162,82 @@ if [ -n "$V" ]; then
     fi
   fi
   main_ok OpenThinRdp/openthinrdp "$V" VERSION
-fi
-if [ -n "$M" ]; then
+}
+manager() {
   echo "--- OpenThinRDP Manager $M"
   release OpenThinRdp/openthinrdp-manager "$M" LATEST.txt LATEST.txt.sig LATEST.txt.mldsa "openthinrdp-manager-$M.zip"
   main_ok OpenThinRdp/openthinrdp-manager "$M" ""
-fi
+}
 
 # the line "Current release" at the top of the READMEs: search engines and AI assistants read the README, and they
 # keep GitHub's page of the releases weeks old
-echo "--- the READMEs"
-for f in README.md README.it.md; do
-  get "https://raw.githubusercontent.com/OpenThinRdp/openthinrdp/main/$f" "$T/$f" || {
-    bad "$f not read"
-    continue
-  }
-  l=$(grep -m1 -i 'current release' "$T/$f")
-  [ -z "$V" ] || check "$f: the current release is $V" grep -qF ">OpenThinRDP $V</a>" <<<"$l"
-  [ -z "$M" ] || check "$f: the current manager is $M" grep -qF ">OpenThinRDP Manager $M</a>" <<<"$l"
-done
+readmes() {
+  local f l
+  echo "--- the READMEs"
+  for f in README.md README.it.md; do
+    get "https://raw.githubusercontent.com/OpenThinRdp/openthinrdp/main/$f" "$T/$f" || {
+      bad "$f not read"
+      continue
+    }
+    l=$(grep -m1 -i 'current release' "$T/$f")
+    [ -z "$V" ] || check "$f: the current release is $V" grep -qF ">OpenThinRDP $V</a>" <<<"$l"
+    [ -z "$M" ] || check "$f: the current manager is $M" grep -qF ">OpenThinRDP Manager $M</a>" <<<"$l"
+  done
+}
 
-echo "--- the site"
-for p in index.html changelog.html manager.html llms.txt llms-full.txt sitemap.xml; do
-  get "$SITE/$p?$(date +%s)" "$T/site-$p" || bad "site: $p not read"
-done
-if [ -n "$V" ]; then
+site_devices() {
+  local released dated
+
   check "site: the home page offers $V" grep -qF "$V" "$T/site-index.html"
   check "site: the changelog has $V" grep -qF ">$V" "$T/site-changelog.html"
   check "site: llms.txt says the current release is $V" \
     grep -q "^Current release: OpenThinRDP $V of " "$T/site-llms.txt"
   check "site: llms-full.txt is built from release $V" grep -qF "release $V, built" "$T/site-llms-full.txt"
-  D=$(jv "$T/rel-OpenThinRdp-openthinrdp.json" published_at | cut -c1-10)
-  L=$(tr -d '\n' <"$T/site-sitemap.xml" | grep -o "<loc>$SITE/changelog.html</loc><lastmod>[0-9-]*" |
+  released=$(jv "$T/rel-OpenThinRdp-openthinrdp.json" published_at | cut -c1-10)
+  dated=$(tr -d '\n' <"$T/site-sitemap.xml" | grep -o "<loc>$SITE/changelog.html</loc><lastmod>[0-9-]*" |
     grep -o '[0-9-]*$')
-  check "site: the sitemap dates the changelog $L, not before the release ($D)" not_before "$L" "$D"
-fi
-if [ -n "$M" ]; then
-  check "site: the manager page offers $M" grep -qF "$M" "$T/site-manager.html"
-  check "site: llms.txt says the current manager is $M" grep -q "OpenThinRDP Manager $M of " "$T/site-llms.txt"
-fi
-api "repos/OpenThinRdp/openthinrdp.github.io/actions/runs?per_page=1&status=completed" >"$T/runs.json" 2>/dev/null
-ended=$(jv "$T/runs.json" conclusion)
-check "site: its last build ended well ($ended)" [ "$ended" = success ]
+  check "site: the sitemap dates the changelog $dated, not before the release ($released)" \
+    not_before "$dated" "$released"
+}
+site() {
+  local p ended
+  echo "--- the site"
+  for p in index.html changelog.html manager.html llms.txt llms-full.txt sitemap.xml; do
+    get "$SITE/$p?$(date +%s)" "$T/site-$p" || bad "site: $p not read"
+  done
+  [ -z "$V" ] || site_devices
+  if [ -n "$M" ]; then
+    check "site: the manager page offers $M" grep -qF "$M" "$T/site-manager.html"
+    check "site: llms.txt says the current manager is $M" grep -q "OpenThinRDP Manager $M of " "$T/site-llms.txt"
+  fi
+  api "repos/OpenThinRdp/openthinrdp.github.io/actions/runs?per_page=1&status=completed" >"$T/runs.json" 2>/dev/null
+  ended=$(jv "$T/runs.json" conclusion)
+  check "site: its last build ended well ($ended)" [ "$ended" = success ]
+}
 
 # the announcement: a discussion in Announcements of the repository of the devices, with the version in its title
-if [ -n "$V" ] && command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
-  Q='{ repository(owner:"OpenThinRdp", name:"openthinrdp") {
+announcement() {
+  local query titles
+  [ -n "$GH" ] || {
+    echo "--    Discussions: not checked (gh not signed in)"
+    return
+  }
+  query='{ repository(owner:"OpenThinRdp", name:"openthinrdp") {
     discussions(first:100, orderBy:{field:CREATED_AT, direction:DESC}) { nodes { title category { name } } } } }'
-  A=$(gh api graphql -f query="$Q" \
-    --jq '.data.repository.discussions.nodes[] | select(.category.name == "Announcements") | .title' 2>"$T/graphql.err")
-  GQ=$?
-  if [ $GQ != 0 ]; then
+  if titles=$(gh api graphql -f query="$query" \
+    --jq '.data.repository.discussions.nodes[] | select(.category.name == "Announcements") | .title' \
+    2>"$T/graphql.err"); then
+    check "Discussions: an announcement of $V" grep -qF "$V" <<<"$titles"
+  else
     bad "Discussions: the GraphQL request failed ($(head -c 200 "$T/graphql.err" | tr '\n' ' '))"
-  else check "Discussions: an announcement of $V" grep -qF "$V" <<<"$A"; fi
-else [ -z "$V" ] || echo "--    Discussions: not checked (gh not signed in)"; fi
+  fi
+}
+
+[ -z "$V" ] || devices
+[ -z "$M" ] || manager
+readmes
+site
+[ -z "$V" ] || announcement
 
 echo "--- $([ $FAILS = 0 ] && echo "all good" || echo "$FAILS FAILED")"
 [ $FAILS = 0 ]

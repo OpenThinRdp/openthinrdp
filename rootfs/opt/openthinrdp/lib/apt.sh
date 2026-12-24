@@ -42,6 +42,13 @@ apt_missing() {
   local p
   for p; do apt_has "$p" || echo "$p"; done
 }
+# apt_present PACKAGES...: those installed, one a line
+apt_present() {
+  local p
+  for p; do
+    if apt_has "$p"; then echo "$p"; fi
+  done
+}
 
 # disk_free_kb [PATH]: the kB free on the file system of PATH (/ by default): df's "available", without the blocks
 # kept for root (a full disk is full for the kiosk account first)
@@ -130,7 +137,9 @@ apt_fits() {
   kb=$(apt_need_kb install --no-install-recommends "$@")
   if [ -z "$kb" ]; then
     echo "apt refuses to install it (no Internet, or no such package)"
-  elif ! disk_room "$kb"; then disk_short "$kb"; fi
+  elif ! disk_room "$kb"; then
+    disk_short "$kb"
+  fi
 }
 
 # apt_purge PACKAGES...: removed with their settings, waiting for an apt already running, as apt_install does
@@ -141,9 +150,9 @@ apt_purge() { DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 
 # nothing else at all), checked first in apt's simulation. Nothing on the output when done (or nothing to do);
 # otherwise why not, and then nothing is removed.
 apt_purge_only() {
-  local allow=$1 p=() x other sim
+  local allow=$1 p=() other sim
   shift
-  for x in "$@"; do apt_has "$x" && p+=("$x"); done
+  mapfile -t p < <(apt_present "$@")
   [ ${#p[@]} -gt 0 ] || return 0
   sim=$(LC_ALL=C apt-get -s purge "${p[@]}" 2>&1) || {
     echo "apt simulation failed: $sim"
@@ -167,6 +176,8 @@ apt_orphans() { LC_ALL=C apt-get -s autoremove 2>/dev/null | awk '/^Remv /{print
 # before (something a site may still use by hand) stays. Output as apt_purge_only.
 apt_drop() {
   local before
+  # none installed: nothing to simulate
+  [ -n "$(apt_present "$@")" ] || return 0
   before=$(apt_orphans)
   apt_purge_only '' "$@" || return 1
   apt_drop_orphans "$before"

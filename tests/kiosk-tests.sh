@@ -11,7 +11,8 @@ FM=$(mktemp -d)
 {
   echo 'log(){ echo "$*"; }'
   echo "OTR=$FM"
-  sed -n '/^FROM_MIN=/,/^fi$/p' $IS
+  sed -n '/^FROM_MIN=/,/^# 2) /p' $IS
+  echo check_version
 } >$FM/floor.sh
 fl() {
   if [ -n "$1" ]; then echo "$1" >$FM/VERSION; else rm -f $FM/VERSION; fi
@@ -19,11 +20,25 @@ fl() {
 }
 ok "update: from the minimum version or later only; an older device is told to install the intermediate release first, nothing touched" '[ -z "$(fl 0.4.3)" ] && [ -z "$(fl 0.4.4)" ] &&
   [ -z "$(fl 0.10.0)" ] && fl 0.4.2 | grep -q "has OpenThinRDP 0.4.2, this update needs 0.4.3 or later: install 0.4.4 first (UPDATE_TO=0.4.4)" && ! fl 0.3.15 >/dev/null && ! fl "" >/dev/null &&
-  [ "$(grep -n "^FROM_MIN=" $IS | cut -d: -f1)" -lt "$(grep -n "^apt_update\|^  *apt_update\|^must cp -a " $IS | head -1 | cut -d: -f1)" ]'
-ok "update: every migration says the version that made it needed, none older than FROM_MIN" '( m=$(sed -n "/^# Migrations:/,/^# the version last/p" $IS | grep -B1 "^rm " | grep -v "^--\|^rm "); [ -n "$m" ] &&
-  ! echo "$m" | grep -v "^# [0-9]*\.[0-9]*\.[0-9]*: " && for v in $(echo "$m" | sed "s/^# \([0-9.]*\):.*/\1/"); do dpkg --compare-versions "$v" ge "$(sed -n "s/^FROM_MIN=//p" $IS)" ||
+  [ "$(grep -nx "check_version" $IS | cut -d: -f1)" -lt "$(grep -nx "load_libraries" $IS | cut -d: -f1)" ]'
+ok "update: every migration says the version that made it needed, none older than FROM_MIN" '( m=$(sed -n "/^migrations()/,/^}/p" $IS | grep -B1 "^  rm " | grep -v "^--\|^  rm \|^migrations\|^    "); [ -n "$m" ] &&
+  ! echo "$m" | grep -v "^  # [0-9]*\.[0-9]*\.[0-9]*: " && for v in $(echo "$m" | sed "s/^  # \([0-9.]*\):.*/\1/"); do dpkg --compare-versions "$v" ge "$(sed -n "s/^FROM_MIN=//p" $IS)" ||
   exit 1; done )'
 rm -rf $FM
+ok "update: every script of 0.4.x no longer shipped leaves the device, with the update or with the next session" '( C=$(mktemp -d)
+  trap "rm -rf $C" EXIT; mkdir $C/lib
+  for f in apply auto-update background boot branding browser browser-install browser-policy central-apply firmware \
+    install-finish keep-session-log kiosk need persist report schedule secrets security-updates site-stick stats ui \
+    usb-eject usb-hold usb-mount vncbridge wifi-broadcom wol lib/browsers lib/eap lib/kiosk-rdp lib/lang lib/netif \
+    lib/report-status lib/secrets lib/signatures lib/usb; do
+    case $f in background | ui | vncbridge) : >$C/$f.py ;; *) : >$C/$f.sh ;; esac
+  done
+  eval "$(fn $IS migrations)"; OTR=$C OTR_LIB=$C/state; migrations
+  U=/src/rootfs/etc/systemd/system/openthinrdp-session.service
+  joined() { sed -e :a -e "/\\\\\$/{N;s/\\\\\n//;ta}" "$1"; }
+  joined $U | sed -n "s/^ExecStartPre=+\/bin\/sh -c .\(cd .*rm -f .*\).$/\1/p" | sed "s|/opt/openthinrdp|$C|" >$C.cmd
+  while read -r c; do sh -c "$c"; done <$C.cmd; rm -f $C.cmd
+  left=$(cd $C && find . -type f); [ -z "$left" ] || { echo "$left"; false; } )'
 ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" 'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x"'
 # the screen of the kiosk: a service, not an automatic login on tty1 (Debian's ~/.xinitrc, openbox-session and
 # /etc/xdg/openbox/autostart run with dash, common.sh is bash: sourced by dash it stops and X falls back to us). systemd
@@ -50,7 +65,7 @@ ok "units: OpenThinRDP's services and the kiosk's screen on, no login on tty1, n
   grep -qx "disable getty@tty1.service" $L &&
   grep -q "^mask sleep.target .*e2scrub_all.timer" $L && grep -qx "unmask apt-daily.timer apt-daily-upgrade.timer" $L'
 ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
-ok "units: the image and an update set the same list" 'grep -qx "units_set" /src/image/chroot.sh && grep -q "^units_set " /src/management/publish/install.sh'
+ok "units: the image and an update set the same list" 'grep -qx " *units_set" /src/image/chroot.sh && grep -q "^units_set " /src/management/publish/install.sh'
 rm -rf /tmp/fakesc
 # otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
 sr() {
@@ -116,11 +131,14 @@ image_parts() {
     python3() { echo "run $*"; }
     modinfo() { echo "pci:v*d*sv*sd*bc02sc80i*"; }
     ls() { echo 6.12.1-test; }
-    eval "$(sed -n '/^if \[ "$(dpkg --print-architecture)" = amd64 \]; then$/,/^fi$/p' /src/image/chroot.sh)"
+    eval "$(fn /src/image/chroot.sh newer_firmware)"
+    eval "$(fn /src/image/chroot.sh broadcom)"
+    newer_firmware
+    broadcom
   )
 }
 ok "image: the firmware of recent PCs and Broadcom's wl for the kernel of the image on a PC, none of them on a Raspberry Pi" \
-  'image_parts amd64 | grep -q "^apt .*firmware-iwlwifi" && image_parts amd64 | grep -qx "run -I $OTR/run broadcom.build 6.12.1-test" && [ -z "$(image_parts arm64)" ]'
+  'image_parts amd64 | grep -q "^apt .*firmware-iwlwifi" && image_parts amd64 | grep -qx "run -I $OTR/run broadcom.build 6.12.1-test" && ! image_parts arm64 | grep -q "iwlwifi\|broadcom"'
 # setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
 printf 'import os, pty, sys\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(["sh", "-c", "exec 3</dev/tty"])))\n' >/tmp/pty-open.py
 ok "setsid: no controlling terminal for the child (setsid is there; with a terminal the same open works)" 'command -v setsid >/dev/null && ! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null && python3 /tmp/pty-open.py >/dev/null 2>&1; r=$?; rm -f /tmp/pty-open.py; [ $r = 0 ]'

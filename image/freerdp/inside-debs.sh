@@ -27,7 +27,9 @@ source_tree() {
       if patch -p1 --dry-run -s <"debian/patches/$p" >/dev/null 2>&1; then
         patch -p1 -s <"debian/patches/$p"
         echo "Debian patch applied: $p"
-      else echo "Debian patch skipped (does not apply to this source): $p"; fi
+      else
+        echo "Debian patch skipped (does not apply to this source): $p"
+      fi
     done
     : >debian/patches/series
   fi

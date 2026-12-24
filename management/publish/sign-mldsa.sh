@@ -8,6 +8,7 @@
 # a key that would sign for nobody is refused). Needs OpenSSL 3.5 or later (Debian 13); the key comes from
 # make-mldsa-key.sh.
 set -euo pipefail
+. "$(dirname "$0")/mldsa.sh"
 K=${1:-}
 F=${2:-}
 WANT=${3:-}
@@ -54,5 +55,4 @@ openssl pkeyutl -verify -pubin -inkey "$T/pub.pem" -rawin -in "$F" -sigfile "$T/
   echo
 } >"$F.mldsa.new"
 mv -f "$F.mldsa.new" "$F.mldsa"
-echo "signed (ML-DSA-65, key $(openssl pkey -pubin -in "$T/pub.pem" -outform DER | sha256sum | cut -c1-64 |
-  tr 'a-f' 'A-F')): $F.mldsa"
+echo "signed (ML-DSA-65, key $(mldsa_fingerprint "$T/pub.pem")): $F.mldsa"

@@ -36,8 +36,9 @@ done
 [ -f $S/splash.png ] || cp $B/image/branding/splash-card.png "$T/opt/openthinrdp/branding/"
 cp $B/image/plymouth/openthinrdp.{plymouth,script} "$T/usr/share/plymouth/themes/openthinrdp/"
 site_copy $S/ca "*.crt" "$T/etc/openthinrdp/ca"
-for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] &&
-  cp $S/$f "$T/etc/openthinrdp/"; done
+for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do
+  [ ! -f $S/$f ] || cp $S/$f "$T/etc/openthinrdp/"
+done
 
 # updates of a device install no recommended package either
 printf '%s\n' 'APT::Install-Recommends "false";' 'Aptitude::Recommends-Important "false";' \

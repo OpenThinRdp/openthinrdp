@@ -1,7 +1,10 @@
 # Tests of hardening, the kiosk account, settings.schema, a release complete. Sourced by run-tests.sh (ok, $OTR and what
 # the parts before set up), in its order.
 # --- hardening
-ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" '! grep -E "^\s+linux|^set (live|install)=\"boot" /src/image/iso/grub.cfg | grep -E "boot=live" | grep -vq " username=kiosk noroot "'
+ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" \
+  '( G=/src/image/iso/grub.cfg; iso_path=; eval "$(sed -n "s/^set \(live\|install\)=/\1=/p" $G)"
+  for c in "$live" "$install"; do [[ " $c " == *" boot=live "*" username=kiosk noroot "* ]] || exit 1; done
+  ! grep -E "^\s+linux" $G | grep -q "boot=live" )'
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
 # --- the kiosk account. Its scripts run as root through otrd, which sets SUDO_UID (the kiosk cannot): asK calls them as
 # otrd does; root's own callers have no SUDO_UID. ksave FILE [--print] [--heal]: the save otrd makes for the kiosk
@@ -354,7 +357,7 @@ if [ "$1" = -s ]; then   # the simulation
 fi
 echo "$*" >> /tmp/guards/real.log
 EOS
-printf '#!/bin/bash\necho "ii "\n' >$G/bin/dpkg-query
+printf '#!/bin/bash\necho installed\n' >$G/bin/dpkg-query
 printf '#!/bin/bash\nprintf "Size: 1048576000\\nInstalled-Size: 100000\\n"\n' >$G/bin/apt-cache
 cat >$G/bin/df <<'EOS'
 #!/bin/bash
@@ -369,5 +372,6 @@ ok "sudoers: every command of the kiosk is listed with its arguments (\"\" = non
 # a password with a newline inside comes back whole (store and get agree), and the file for the store is made in /run
 rm -rf $KFD
 unset -f asK ksave kf
-ok "session unit: the folder the kiosk writes in is made before it, also with no start of the device since the update" 'rm -rf /run/openthinrdp/kiosk &&
-  eval "$(sed -n "s/^ExecStartPre=+//p" /etc/systemd/system/openthinrdp-session.service)" && [ "$(stat -c %U /run/openthinrdp/kiosk)" = kiosk ]'
+ok "session unit: systemd makes the folder the kiosk writes in, of its account, and keeps it after it ends" \
+  'U=/src/rootfs/etc/systemd/system/openthinrdp-session.service && grep -qx "User=kiosk" $U &&
+  grep -qx "RuntimeDirectory=openthinrdp/kiosk" $U && grep -qx "RuntimeDirectoryPreserve=yes" $U'

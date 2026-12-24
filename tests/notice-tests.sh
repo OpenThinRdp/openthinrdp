@@ -36,7 +36,7 @@ mkrel() {
 
 # --- A: a device before 0.4.3 without a management folder takes the step through 0.4.4 itself
 # the real block of install.sh, run from a package that holds the programs
-BLK=$(sed -n '/^FROM_MIN=0.4.3$/,/^for f in rootfs/p' /src/management/publish/install.sh | sed '$d')
+BLK=$(sed -n '/^FROM_MIN=0.4.3$/,/^check_package()/p' /src/management/publish/install.sh | sed '$d')
 PK=$NT/pkg
 mkdir -p $PK/rootfs/opt/openthinrdp
 mkdir -p $PK/rootfs/etc/systemd/system
@@ -47,6 +47,7 @@ bridge() { (
   cd $PK
   log() { echo "$*"; }
   eval "$BLK"
+  check_version
   echo FELLTHROUGH
 ) 2>&1; }
 mkrel 0.4.4 p@example.invalid $GH/v0.4.4
@@ -95,7 +96,7 @@ rm -rf $GH/v*
 # --- B: the signed security notice
 # the keys of the project: the OpenPGP one is on the device (updates-tests); a post-quantum one made here
 mkdir -p $NT/root/management/publish $NT/root/rootfs/opt/openthinrdp/keys
-cp /src/management/publish/make-notice.sh /src/management/publish/sign-mldsa.sh $NT/root/management/publish/
+cp /src/management/publish/{make-notice,sign-mldsa,mldsa}.sh $NT/root/management/publish/
 openssl genpkey -algorithm ML-DSA-65 -out $NT/pq.pem 2>/dev/null
 openssl pkey -in $NT/pq.pem -pubout -out $NT/pq-pub.pem
 cp $OTR/keys/openthinrdp-release-mldsa.pem $NT/real-mldsa.keep # the device's own key, put back at the end

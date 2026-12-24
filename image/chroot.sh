@@ -65,8 +65,11 @@ accounts() {
   id otradmin >/dev/null 2>&1 || useradd -m -s /bin/bash otradmin
   usermod -aG sudo otradmin
   # the hash goes in through stdin, not in the arguments of a command (they show in the process list)
-  if [ -n "$ADMIN_PASSWORD_HASH" ]; then printf 'otradmin:%s\n' "$ADMIN_PASSWORD_HASH" |
-    chpasswd -e; else usermod -p '!' otradmin; fi
+  if [ -n "$ADMIN_PASSWORD_HASH" ]; then
+    printf 'otradmin:%s\n' "$ADMIN_PASSWORD_HASH" | chpasswd -e
+  else
+    usermod -p '!' otradmin
+  fi
   passwd -l root >/dev/null
   cp -a /etc/skel/. /home/kiosk/
   chown -R kiosk:kiosk /home/kiosk
