@@ -62,13 +62,13 @@ def locked(path: Path, wait: float) -> Iterator[bool]:
         yield _lock(f, wait)
 
 
-def write(path: Path, text: str, mode: int = 0o644) -> None:
-    """The file with the new text, on the disk before it takes the place of the old one. OSError: the old one is
+def write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
+    """The file with the new content, on the disk before it takes the place of the old one. OSError: the old one is
     there."""
     fd, new = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as f:
-            f.write(to_bytes(text))
+            f.write(content if isinstance(content, bytes) else to_bytes(content))
             f.flush()
             os.fchmod(f.fileno(), mode)
             os.fsync(f.fileno())

@@ -1,4 +1,4 @@
-"""What more than one value of the status needs, read once."""
+"""What the device is and does, for the values of the status: whatever more than one of them needs is read once."""
 
 import socket
 from functools import cached_property
@@ -6,21 +6,10 @@ from pathlib import Path
 
 from .. import conf, device, files, hardware, net, paths, secret, shell
 
-LIBRARIES = "common"
-
-# what only the shell libraries know yet, in one call: a name, then what prints its value
-FACTS = {
-    "vm": "kread kiosk.vm 80 | head -1",
-    "quality": "kread kiosk.quality 256 | head -1",
-    "kbd_x": "kread kiosk.kbd 64 | head -1",
-}
-
 UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
 
 
 class Facts:
-    """What more than one value needs, read once."""
-
     def __init__(self) -> None:
         self.settings = conf.Layers()
         self.name = socket.gethostname()
@@ -37,10 +26,10 @@ class Facts:
     def unattended_log(self) -> str:
         return files.read(UNATTENDED) or ""
 
-    @cached_property
-    def facts(self) -> dict[str, str]:
-        code = "\n".join(f"{{ {what}\n}}; printf '\\0'" for what in FACTS.values())
-        return {name: value.rstrip("\n") for name, value in zip(FACTS, shell.fields(LIBRARIES, code))}
+    @staticmethod
+    def kiosk(name: str, last: int) -> str:
+        """The first line of what the kiosk left in a file of its own."""
+        return device.kiosk_file(name, last).partition("\n")[0]
 
     @cached_property
     def credentials(self) -> Path:

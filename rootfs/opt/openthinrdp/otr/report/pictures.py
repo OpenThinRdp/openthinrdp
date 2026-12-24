@@ -61,8 +61,8 @@ def _take(trust: Trust, kept: Path, name: str, device: str) -> str | None:
     if why:
         _reject(kept, name, copy, why, places[place])
         return None
-    if files.read(copy) != files.read(target):
-        files.write(target, files.read(copy) or "")
+    if not target.is_file() or copy.read_bytes() != target.read_bytes():
+        files.write(target, copy.read_bytes())
         events.event(f"{what} from the management folder ({places[place]})")
     return places[place]
 

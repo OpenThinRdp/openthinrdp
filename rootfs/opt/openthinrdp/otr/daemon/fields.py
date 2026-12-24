@@ -26,7 +26,7 @@ def settings(value: object) -> bool:
 
 LINE = text()
 MAC = text(values.MAC)
-USB_ID = text("[0-9a-f]{4}:[0-9a-f]{4}")
+USB_ID = text(values.USB_ID)
 HOST = text(values.HOST)
 ACCOUNT = text(r"([A-Za-z0-9][A-Za-z0-9._@\\-]{0,103})?")
 YES_NO = text("yes|no")
