@@ -82,6 +82,8 @@ ok "units: the shutdown helper of the upgrades left to them, and never stopped (
   none "^stop\|--now\|^mask.*unattended" /tmp/fakesc/log'
 ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" \
   '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
+ok "units: Ctrl+Alt+Del on a text console (X not there) does not restart the device" \
+  'grep -q "^mask .*ctrl-alt-del.target" /tmp/fakesc/log'
 const_back $OTR/lib/units.sh
 rm -rf /tmp/fakesc
 # otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
