@@ -93,9 +93,9 @@ def head(text: str) -> tuple[bool, int]:
     for line in (line.removesuffix("\r") for line in text.split("\n")):
         if not line.startswith("#"):
             break
-        if re.fullmatch(r"#\s*run-as:\s*root\s*", line, re.ASCII):
+        if re.fullmatch(r"#[ \t]*run-as:[ \t]*root[ \t]*", line):
             as_root = True
-        elif asked := re.fullmatch(r"#\s*timeout:\s*([0-9]{1,9})\s*", line, re.ASCII):
+        elif asked := re.fullmatch(r"#[ \t]*timeout:[ \t]*([0-9]{1,9})[ \t]*", line):
             seconds = min(max(int(asked[1]), 1), LONGEST)
     return as_root, seconds
 

@@ -20,6 +20,7 @@
   {"case": "root and more words", "text": "# run-as: root please\n", "root": false, "seconds": 60},
   {"case": "capitals", "text": "# Run-As: Root\n", "root": false, "seconds": 60},
   {"case": "a no-break space is not a space", "text": "#\u00a0run-as: root\n", "root": false, "seconds": 60},
+  {"case": "a form feed is not a space", "text": "#\frun-as: root\n", "root": false, "seconds": 60},
   {"case": "digits that are not ASCII", "text": "# timeout: \u0665\n", "root": false, "seconds": 60},
   {"case": "a byte order mark", "text": "\ufeff# run-as: root\n", "root": false, "seconds": 60},
   {"case": "empty file", "text": "", "root": false, "seconds": 60}
