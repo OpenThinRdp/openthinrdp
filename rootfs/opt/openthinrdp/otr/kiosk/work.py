@@ -9,7 +9,7 @@ from pathlib import Path
 
 from gi.repository import Gio
 
-from .. import device, events, freerdp, paths, shell
+from .. import device, events, freerdp, paths, shell, tasks
 from ..conf import Layers
 from . import firststart, xserver
 from .monitors import Monitors
@@ -80,10 +80,10 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     monitors = Monitors(settings)
     kiosk = Kiosk(settings, monitors, await monitors.arrange())
     await kiosk.reload()
-    kiosk.beside(_video_engine(kiosk))
+    tasks.alone(_video_engine(kiosk))
     events.event("kiosk started")
     watching = _watch_files(kiosk)
-    async with asyncio.TaskGroup() as tasks:
+    async with asyncio.TaskGroup() as parts:
         for work in (
             xserver.window_manager(paths.HOME / "openbox-rc.xml"),
             shell.answer("numlockx", "on"),
@@ -91,7 +91,7 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
             update.watch(kiosk),
             _forever(kiosk),
         ):
-            tasks.create_task(work)
+            parts.create_task(work)
         code = await server.wait()
         print(f"the X server ended (code {code}): the kiosk ends with it", file=sys.stderr)
         del watching

@@ -10,7 +10,7 @@ from gi.repository import Gtk
 from ...texts import Texts
 from .corners import Around, Choice, around
 from .display import Display, Page
-from .icons import secret
+from .password import secret
 from .style import dp, pixels
 from .widgets import button, column, label, styled
 
@@ -145,7 +145,7 @@ async def sign_in(display: Display, say: Texts, offer: Offer, badges: "asyncio.Q
     with Page(display, 400) as page:
         card = Card(page, offer, say)
         around(page, offer.around, say)
-        page.body.show_all()
+        page.show()
         card.focus()
         async with asyncio.TaskGroup() as tasks:
             reader = tasks.create_task(card.badges(badges)) if offer.way.badge else None

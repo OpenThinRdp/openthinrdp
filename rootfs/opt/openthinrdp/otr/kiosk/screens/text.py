@@ -3,16 +3,16 @@
 import re
 import urllib.parse
 from collections.abc import Sequence
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
 from ... import client, events, files, paths
 from ...session.person import Button, Message
+from ...hardware import model
 from .. import browser, diagnostics as device
 from .display import Page
-from .widgets import actions, label, scrolled
+from .widgets import actions, label, scrolled, styled
 
 if TYPE_CHECKING:
     from ..state import Kiosk
@@ -26,19 +26,18 @@ async def show(kiosk: "Kiosk", heading: str, intro: str, body: str, more: Sequen
     """The name of the button pressed, "close" at the end."""
     say = kiosk.say
     with Page(kiosk.display, 900, 600) as page:
-        view = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=4)
-        view.get_style_context().add_class("mono")
+        view = styled(
+            Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=4), "mono"
+        )
         view.get_buffer().set_text(body)
         close = Button("close", say.show("CLOSE"), main=not any(b.main for b in more))
-        for widget in (
+        page.show(
             label(heading, "heading", left=True),
             label(intro, "small", chars=120, left=True),
             scrolled(view),
             actions(page, [*more, close], halign=Gtk.Align.END),
-        ):
-            page.card.add(widget)
-        page.escape("close")
-        page.body.show_all()
+            escape="close",
+        )
         return await page.wait()
 
 
@@ -67,8 +66,8 @@ async def hardware(kiosk: "Kiosk") -> None:
     send = [Button("send", say.show("TEST_SEND"))]
     if not report or await show(kiosk, say.show("TEST"), say.show("TEST_TEXT"), report, send) != "send":
         return
-    maker, model = (files.value(Path("/sys/class/dmi/id") / name) for name in ("sys_vendor", "product_name"))
-    await browser.show(kiosk, issue(report, f"Hardware report: {maker} {model}"), "kiosk")
+    pc = model()
+    await browser.show(kiosk, issue(report, f"Hardware report: {pc.vendor} {pc.product}"), "kiosk")
 
 
 async def diagnostics(kiosk: "Kiosk") -> None:

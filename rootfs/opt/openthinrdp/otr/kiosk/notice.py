@@ -4,7 +4,7 @@ import asyncio
 import re
 from pathlib import Path
 
-from .. import conf, events, files, paths
+from .. import conf, events, files, paths, tasks
 from ..session.person import Button, Message, ok
 from .screens.corners import Band
 from .state import Kiosk
@@ -38,7 +38,7 @@ def band(kiosk: Kiosk) -> Band | None:
 def _pressed(kiosk: Kiosk, name: str, pressed: str) -> None:
     kiosk.closed.add(name)
     if pressed == "update":
-        kiosk.beside(_update(kiosk, name))
+        tasks.alone(_update(kiosk, name))
 
 
 async def _update(kiosk: Kiosk, name: str) -> None:

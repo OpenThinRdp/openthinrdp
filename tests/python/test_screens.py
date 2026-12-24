@@ -21,6 +21,7 @@ from otr.kiosk import state, work
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens import ask, bluetooth, usb_corner, fields, monitors, region, settings, text, update, wifi
 from otr.settings import pin, schema
+from otr.settings.schema import Setting
 
 SETTINGS = {
     "LANGUAGE": "en",
@@ -218,7 +219,7 @@ class Screens(unittest.TestCase):
             self.answers["settings.save"] = client.Answer()
             await self.press("Save")
 
-        self.go(settings.open, person())
+        self.go(settings.show, person())
         self.assertEqual(self.fields("settings.save"), {"settings": {"BROKER": "other.example.test"}, "heal": "yes"})
 
     def test_a_password_typed_and_the_folder_tried_with_it(self) -> None:
@@ -226,13 +227,16 @@ class Screens(unittest.TestCase):
 
         async def person() -> None:
             await self.press("Management")
-            box = await self.field("Management folder password")
-            box.get_children()[0].set_text("secret")
+            password = await self.field("Management folder password")
+            self.assertFalse(password.get_visibility())
+            password.emit("icon-press", Gtk.EntryIconPosition.SECONDARY, None)
+            self.assertTrue(password.get_visibility())
+            password.set_text("secret")
             await self.press("Test")
             await self.see("OK: the folder can be read")
             await self.press("Close")
 
-        self.go(settings.open, person())
+        self.go(settings.show, person())
         self.assertEqual(
             (self.fields("folder.test")["password"], [n for n, _ in self.asked]), ("secret", ["folder.test"])
         )
@@ -252,7 +256,7 @@ class Screens(unittest.TestCase):
 
         self.values["BROKER"] = ""
         self.patch((settings.connect, "diagnose", mock.AsyncMock(return_value="rdp-answers")))
-        self.go(settings.open, person())
+        self.go(settings.show, person())
         self.assertEqual(self.fields("settings.save")["settings"]["BROKER"], "pc.example.test")
         settings.connect.diagnose.assert_awaited_with("pc.example.test")
 
@@ -262,7 +266,7 @@ class Screens(unittest.TestCase):
             (await self.field("Language")).set_active_id("it")
             await self.press("Save")
 
-        self.go(settings.open, person())
+        self.go(settings.show, person())
         self.assertEqual(self.fields("settings.save")["settings"], {"LANGUAGE": "it", "KEYBOARD": "us"})
 
     def test_the_pin_is_asked_and_sent_with_the_save(self) -> None:
@@ -277,7 +281,7 @@ class Screens(unittest.TestCase):
             (await self.field("Broker")).set_text("other.example.test")
             await self.press("Save")
 
-        self.go(settings.open, person())
+        self.go(settings.show, person())
         self.assertEqual(
             self.fields("settings.save")["settings"], {"BROKER": "other.example.test", "SETTINGS_PIN": "1234"}
         )
@@ -287,7 +291,7 @@ class Screens(unittest.TestCase):
             await self.press("Save")
             await self.see("Settings saved")
 
-        self.go(settings.open, person())
+        self.go(settings.show, person())
         self.assertEqual(self.asked, [])
 
     def test_what_is_typed_is_still_there_after_the_wifi_page(self) -> None:
@@ -299,7 +303,7 @@ class Screens(unittest.TestCase):
             self.assertEqual((await self.field("Broker")).get_text(), "other.example.test")
             await self.press("Save")
 
-        self.go(settings.open, person())
+        self.go(settings.show, person())
         self.assertEqual(self.fields("settings.save"), {"settings": {"BROKER": "other.example.test"}, "heal": "yes"})
 
     def test_settings_that_change_while_they_are_read_are_read_again(self) -> None:
@@ -330,7 +334,7 @@ class Screens(unittest.TestCase):
             await self.press("OK")
             await self.see("Wrong PIN")
 
-        self.go(settings.open, person())
+        self.go(settings.show, person())
         self.assertEqual([n for n, _ in self.asked], ["pin.check"])
 
     # the pages
@@ -353,7 +357,7 @@ class Screens(unittest.TestCase):
             await asyncio.sleep(0.2)
             await self.press("Close")
 
-        self.go(wifi.open, person())
+        self.go(wifi.show, person())
         self.assertEqual(self.fields("wifi.connect"), {"name": "office", "key": "password1", "pin": ""})
         self.assertEqual(self.fields("wifi.forget"), {"name": "home", "pin": ""})
 
@@ -384,8 +388,29 @@ class Screens(unittest.TestCase):
             next(w for w in self.shown() if isinstance(w, Gtk.ComboBoxText)).set_active_id("2")
             await self.press("Save")
 
-        self.go(monitors.open, person())
+        self.go(monitors.show, person())
         self.assertEqual(self.fields("settings.save")["settings"], {"DISPLAY_PRIMARY": "2", "DISPLAY_ORDER": "2,1"})
+
+    def test_any_of_five_monitors_can_be_the_main_one_but_only_four_are_put_in_order(self) -> None:
+        five = mock.Mock(connected=[Monitor(f"DP-{n}", n == 1, (n * 100, 0), 100) for n in range(1, 6)])
+        five.say = texts.Texts("en")
+        primary, order = (fields.choices(five, Setting(f"DISPLAY_{what}", "choice")) for what in ("PRIMARY", "ORDER"))
+        self.assertEqual(list(primary), ["auto", *"12345"])
+        self.assertEqual((len(order), list(order)[-1]), (1 + 24, "4,3,2,1"))
+
+    def test_a_field_opens_on_a_value_its_list_does_not_know_and_shows_what_was_typed(self) -> None:
+        async def page(kiosk: state.Kiosk) -> None:
+            scale = Setting("DISPLAY_SCALE", "choice")
+            for value, typed, first, now in (
+                ("110", None, "110", "110"),
+                ("", None, "auto", "auto"),
+                ("125", "150", "125", "150"),
+            ):
+                with self.subTest(value=value, typed=typed):
+                    made = fields.field(kiosk, scale, value, typed)
+                    self.assertEqual((made.first, made.now()), (first, now))
+
+        self.go(page, asyncio.sleep(0))
 
     def test_the_language_of_the_first_start_is_shown_at_once(self) -> None:
         async def person() -> None:

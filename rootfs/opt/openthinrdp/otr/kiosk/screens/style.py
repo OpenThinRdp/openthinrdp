@@ -10,6 +10,7 @@ from ... import files, paths
 from ...conf import Layers
 
 RGB = tuple[float, float, float]
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
 WHITE: RGB = (1, 1, 1)
 DARK: RGB = (0.06, 0.09, 0.16)
 ACCENT: RGB = (0.15, 0.39, 0.92)
@@ -31,12 +32,9 @@ def dp(size: float) -> int:
 
 
 def rgb(colour: str, default: str) -> RGB:
-    found = re.fullmatch(r"#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", colour) or re.fullmatch(
-        r"#(..)(..)(..)", default
-    )
-    assert found
-    red, green, blue = (int(part, 16) / 255 for part in found.groups())
-    return red, green, blue
+    """#RRGGBB; DEFAULT for anything else a setting may hold."""
+    red, green, blue = bytes.fromhex((colour if HEX.fullmatch(colour) else default)[1:])
+    return red / 255, green / 255, blue / 255
 
 
 def is_light(*colours: RGB) -> bool:

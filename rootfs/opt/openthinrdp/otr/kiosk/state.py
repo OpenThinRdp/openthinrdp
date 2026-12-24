@@ -2,9 +2,8 @@
 
 import asyncio
 import os
-from collections.abc import Coroutine, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
 
 from .. import client, paths
 from ..conf import Layers
@@ -34,9 +33,9 @@ class Kiosk:
         self._busy = False
         self.layout = ""
         self.h264 = False  # the processor encodes the picture of the webcam (work.py asks once)
-        self.readers: tuple[tuple[str, str], asyncio.Task[None] | None] = (("", ""), None)
+        self.readers_asked = ("", "")  # SIGNIN and BADGE_READER of the readers of now
+        self.reading: asyncio.Task[None] | None = None
         self.closed: set[str] = set()  # the notices read, until the kiosk starts again
-        self.tasks: set[asyncio.Task[None]] = set()
         self.installed = self._mark()
 
     @property
@@ -49,12 +48,6 @@ class Kiosk:
         self._busy = value
         if not value:
             self.update_due.set()
-
-    def beside(self, work: Coroutine[Any, Any, None]) -> None:
-        """Goes on while the screens change."""
-        task = asyncio.create_task(work)
-        self.tasks.add(task)  # asyncio keeps no task alive by itself
-        task.add_done_callback(self.tasks.discard)
 
     def _look(self) -> Look:
         return Look.of(self.settings, max((m.width for m in self.connected), default=0))
@@ -91,14 +84,14 @@ class Kiosk:
 
     def _take_badges(self) -> None:
         """The readers the settings ask for."""
-        before, reading = self.readers
-        now = (self.settings.get("SIGNIN"), self.settings.get("BADGE_READER"))
-        if now == before:
+        way, reader = asked = self.settings.get("SIGNIN"), self.settings.get("BADGE_READER")
+        if asked == self.readers_asked:
             return
-        if reading:
-            reading.cancel()
-        wanted = now[0] in ("badge", "badge-pin")
-        self.readers = (now, asyncio.create_task(Readers(now[1], self.badges).watch()) if wanted else None)
+        self.readers_asked = asked
+        if self.reading:
+            self.reading.cancel()
+        wanted = way in ("badge", "badge-pin")
+        self.reading = asyncio.create_task(Readers(reader, self.badges).watch()) if wanted else None
 
     async def save(self, **settings: str) -> client.Answer:
         """The settings changed, with those that depend on them. Code 0 = they are saved; else the lines say why not."""

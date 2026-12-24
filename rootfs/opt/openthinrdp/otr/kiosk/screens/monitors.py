@@ -9,7 +9,7 @@ from ... import events
 from ...session.person import Button, Message, ok
 from ..monitors import row as ordered
 from .display import Page
-from .fields import chooser, screens
+from .fields import chooser, primaries
 from .icons import icon
 from .style import dp
 from .widgets import actions, button, label, row, styled
@@ -58,10 +58,10 @@ class Order:
 async def _chosen(kiosk: "Kiosk", page: Page, order: Order, primary: str) -> dict[str, str] | None:
     """The card of the screens, until answered."""
     say = kiosk.say
-    main = chooser(screens(kiosk, "DISPLAY_PRIMARY"), primary or "auto")
+    main = chooser(primaries(kiosk), primary or "auto")
     automatic = button(say.show("AUTOMATIC"), "secondary", order.reset)
     buttons = [Button("close", say.show("CANCEL")), Button("save", say.show("SAVE"), main=True)]
-    for widget in (
+    page.show(
         icon("screens", size=40),
         label(say.show("SCREENS"), "heading"),
         label(say.show("SCREENS_TEXT"), "text"),
@@ -70,10 +70,8 @@ async def _chosen(kiosk: "Kiosk", page: Page, order: Order, primary: str) -> dic
         label(say.show("Label_DISPLAY_ORDER"), "field", left=True),
         row(order.box, automatic, gap=14),
         actions(page, buttons, halign=Gtk.Align.END),
-    ):
-        page.card.add(widget)
-    page.escape("close")
-    page.body.show_all()
+        escape="close",
+    )
     if await page.wait() == "close":
         return None
     return {"DISPLAY_PRIMARY": main.get_active_id() or "auto", "DISPLAY_ORDER": order.value}
@@ -93,7 +91,7 @@ async def _asked(kiosk: "Kiosk", before: dict[str, str]) -> dict[str, str] | Non
             window.destroy()
 
 
-async def open(kiosk: "Kiosk") -> None:
+async def show(kiosk: "Kiosk") -> None:
     """Saved without the PIN while SCREENS_BUTTON is on, and laid out at once."""
     say, settings = kiosk.say, kiosk.settings
     before = {key: settings.get(key) for key in ("DISPLAY_PRIMARY", "DISPLAY_ORDER")}

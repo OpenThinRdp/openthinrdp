@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import texts
+from ... import tasks, texts
 from ...session.person import Button
 from .. import keyboard
 from .display import Page
@@ -38,7 +38,7 @@ class Region:
         self.following = False
 
     def _keyboard_changed(self, _: Gtk.ComboBoxText) -> None:
-        self.kiosk.beside(keyboard.use(self.keyboards.get_active_id()))
+        tasks.alone(keyboard.use(self.keyboards.get_active_id()))
 
     def translate(self, _: Gtk.ComboBoxText | None = None) -> None:
         code = self.languages.get_active_id()
@@ -60,11 +60,9 @@ class Region:
             if title:
                 grid.attach(title, 0, at, 1, 1)
             grid.attach(widget, 1, at, 1, 1)
-        for widget in (icon("globe", size=46), self.heading, self.intro, grid, self.buttons):
-            self.page.card.add(widget)
         self.translate()
         self.languages.connect("map", lambda w: w.grab_focus())
-        self.page.body.show_all()
+        self.page.show(icon("globe", size=46), self.heading, self.intro, grid, self.buttons)
 
 
 async def choose(kiosk: "Kiosk") -> tuple[str, str]:

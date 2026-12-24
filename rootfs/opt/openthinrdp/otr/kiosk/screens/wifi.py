@@ -12,11 +12,12 @@ from ...session.person import Button, Message, ok
 from .. import network
 from . import pin
 from .display import Page
-from .icons import Icon, secret
+from .icons import Icon
 from .icons import network as drawing
 from .lists import listbox, refill
+from .password import secret
 from .style import ACCENT, dp
-from .widgets import actions, button, column, label, restyle, row, scrolled
+from .widgets import actions, button, column, label, restyle, row, scrolled, styled
 
 if TYPE_CHECKING:
     from ..state import Kiosk
@@ -50,7 +51,7 @@ class Wifi:
         head.pack_end(button(say.show("WP_REFRESH"), "secondary", lambda: page.answer("scan")), False, False, 0)
         bottom = row(self.forget)
         bottom.pack_end(self.buttons, False, False, 0)
-        for widget in (
+        page.show(
             label(say.show("F_WIFI"), "heading", left=True),
             row(self.icon, self.state, gap=10),
             head,
@@ -59,8 +60,8 @@ class Wifi:
             self.password,
             self.result,
             bottom,
-        ):
-            page.card.add(widget)
+            escape="close",
+        )
         self.list.connect("row-selected", lambda _, chosen: chosen and self.pick(chosen.get_name()))
         self.password.connect("activate", lambda _: page.answer("connect"))
 
@@ -107,9 +108,7 @@ class Wifi:
         if name == self.current:
             meta.append(say.show("WP_CURRENT"))
         text = column(label(name, "wifiname", left=True), label("  ·  ".join(meta), "wifimeta", left=True))
-        made = row(Icon(22, *drawing("wifi", strength, ACCENT)), text, gap=12)
-        made.get_style_context().add_class("wifirow")
-        return made
+        return styled(row(Icon(22, *drawing("wifi", strength, ACCENT)), text, gap=12), "wifirow")
 
     def draw(self) -> None:
         """The networks found, then the saved ones not around (they can be forgotten from anywhere)."""
@@ -210,8 +209,6 @@ async def page(kiosk: "Kiosk", typed: str) -> None:
         return
     with Page(kiosk.display, 760, 660) as shown:
         wifi = Wifi(kiosk, shown, typed)
-        shown.escape("close")
-        shown.body.show_all()
         watching = asyncio.create_task(wifi.watch())
         try:
             what = "scan"
@@ -225,7 +222,7 @@ async def page(kiosk: "Kiosk", typed: str) -> None:
     await kiosk.reload()  # what it saved
 
 
-async def open(kiosk: "Kiosk") -> None:
+async def show(kiosk: "Kiosk") -> None:
     typed = await pin.ask(kiosk)
     if typed is not None:
         await page(kiosk, typed)

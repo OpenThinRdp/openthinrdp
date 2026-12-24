@@ -13,7 +13,7 @@ from gi.events import GLibEventLoopPolicy
 from gi.repository import Gtk
 from otr import client, conf, x11
 from otr.freerdp import Who
-from otr.kiosk import signin, state
+from otr.kiosk import offer, signin, state
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.session.run import Result
 from fakes import layers
@@ -132,7 +132,7 @@ class SignIn(unittest.TestCase):
 
         self.go(person())
         self.assertEqual([(w.user, w.secret, w.kind) for w in self.sessions], [("alice", "pa|ss", "")])
-        self.assertEqual(self.screen.user, "alice")
+        self.assertEqual(self.screen.memory.user, "alice")
         self.assertNotIn("power.off", self.asked)
 
     def test_nobody_answers_after_the_session_and_the_device_switches_off(self) -> None:
@@ -201,13 +201,13 @@ class SignIn(unittest.TestCase):
         person.mkdir()
         (person / "user").write_text("till")
         for name, new in (("PEOPLE", Path(folder.name)), ("TPM", Path("/dev/null"))):
-            patch = mock.patch.object(signin, name, new)
+            patch = mock.patch.object(offer, name, new)
             patch.start()
             self.addCleanup(patch.stop)
 
     def badge(self) -> None:
         self.values |= {"SIGNIN": "badge", "SIGNIN_DESKTOP": "personal"}
-        patch = mock.patch.object(signin, "way", lambda _: signin.Way.BADGE)
+        patch = mock.patch.object(offer, "way", lambda _: offer.Way.BADGE)
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -270,10 +270,10 @@ class SignIn(unittest.TestCase):
             mock.patch.object(signin.connect, "lacking", mock.AsyncMock(return_value="")),
             mock.patch.object(signin.x11, "idle", lambda: 100.0),
         ):
-            with mock.patch.object(signin, "PAGE_SOON", 1):
+            with mock.patch.object(signin, "Memory", lambda: offer.Memory(page_wait=1)):
                 self.go()
         self.assertEqual(opened.await_args.args[1:], ("https://example.test/", "kiosk"))
-        self.assertEqual(self.screen.page_wait, 30)  # it closed at once: the next one waits
+        self.assertEqual(self.screen.memory.page_wait, 30)  # it closed at once: the next one waits
 
 
 class X(unittest.TestCase):
