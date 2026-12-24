@@ -13,6 +13,7 @@ from .about import Facts
 from .machine import (
     ac_recovery,
     cpu_load,
+    deep_sleep,
     disk_free,
     monitors,
     next_power_on,
@@ -114,6 +115,7 @@ VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("HW_SERIAL", lambda d: d.model.serial),
     ("BIOS", lambda d: f"{d.model.bios_version} {d.model.bios_date}"),
     ("FW_AC_RECOVERY", ac_recovery),
+    ("FW_DEEP_SLEEP", deep_sleep),
     ("SESSION_QUALITY", quality),
     ("KEYBOARD", lambda d: keyboard.wanted(d.settings)),
     ("KEYBOARD_X", keyboard_of_x),

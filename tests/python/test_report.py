@@ -508,3 +508,8 @@ class Status(unittest.TestCase):
             (machine.DELL / "AcPwrRcvry").mkdir(parents=True)
             (machine.DELL / "AcPwrRcvry/current_value").write_text("Off\n")
             self.assertEqual(machine.ac_recovery(dell), "Off\n")
+            (machine.DELL / "DeepSleepCtrl").mkdir()
+            (machine.DELL / "DeepSleepCtrl/current_value").write_text("S4AndS5\n")
+            sent = dict(status.VALUES)
+            for key, expected in (("FW_AC_RECOVERY", "Off"), ("FW_DEEP_SLEEP", "S4AndS5")):
+                self.assertEqual(status.line(key, sent[key](dell)), f"{key}={expected}")
