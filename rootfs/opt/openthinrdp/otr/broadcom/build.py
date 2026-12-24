@@ -46,7 +46,7 @@ def build(kernel: str) -> None:
             events.event(f"Wi-Fi: the packages of the build of wl stayed: {why}")
     place = MODULES / kernel / "extra"
     place.mkdir(exist_ok=True)
-    (place / name).write_bytes(module)
+    files.write(place / name, module)
     if not shell.succeeds("depmod", "-a", kernel):
         raise apt.Refused("the module could not be put in place")
 

@@ -433,7 +433,7 @@ class Screens(unittest.TestCase):
 
     def test_the_report_of_the_hardware_goes_to_an_issue_when_something_fails(self) -> None:
         (self.folder / "report.md").write_text("# Report\n- `FAIL` Wi-Fi\n" + "x" * 3000)
-        self.patch((text, "TESTED", self.folder / "report.md"), (text.browser, "show", mock.AsyncMock()))
+        self.patch((paths, "SELFTEST", self.folder / "report.md"), (text.browser, "show", mock.AsyncMock()))
 
         async def person() -> None:
             await self.press("Send")

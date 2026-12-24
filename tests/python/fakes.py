@@ -16,7 +16,7 @@ from unittest import mock
 
 from otr import client, conf, connect, hardware, paths, redirect, uevents, x11
 from otr.freerdp import Desk
-from otr.session import hang, watch
+from otr.session import hang
 from otr.session.person import Button, Message
 
 SPEED = 50
@@ -156,7 +156,7 @@ class Device(unittest.TestCase):
             (redirect, "TOUCH_SEEN", self.folder / "touch-usb"),
             (uevents, "Changes", Uevents),
             (x11, "idle", lambda: self.idle),
-            (watch, "HELD", self.folder / "held"),
+            (paths, "USB_HELD", self.folder / "held"),
             (hang, "REPORT", self.folder / "session-hang.log"),
             (client, "ask", self.otrd),
         ):

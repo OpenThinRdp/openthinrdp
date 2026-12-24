@@ -17,7 +17,6 @@ from .widgets import actions, label, scrolled, styled
 if TYPE_CHECKING:
     from ..state import Kiosk
 
-TESTED = paths.RUN / "openthinrdp-selftest.md"
 PROJECT = "https://github.com/OpenThinRdp/openthinrdp"
 LONGEST = 2000  # bytes of the report in the address: GitHub may refuse a longer one, and the report would arrive empty
 
@@ -62,7 +61,7 @@ async def hardware(kiosk: "Kiosk") -> None:
     say = kiosk.say
     with kiosk.screens.busy(say.show("TEST"), say.show("TEST_RUN")):
         await client.request("hardware.test")
-    report = files.read(TESTED)
+    report = files.read(paths.SELFTEST)
     send = [Button("send", say.show("TEST_SEND"))]
     if not report or await show(kiosk, say.show("TEST"), say.show("TEST_TEXT"), report, send) != "send":
         return

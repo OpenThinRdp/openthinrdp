@@ -223,7 +223,7 @@ class Data:
         """What the device is made of and how its test went, once for each run of the test: warnings and failures by
         fixed name, the controllers of network, Wi-Fi, graphics and sound by PCI id and driver ("none": nothing drives
         it)."""
-        report = paths.LOG / "selftest.md"
+        report = paths.LOG / paths.SELFTEST_LOG
         if not (text := files.read(report)) or int(report.stat().st_mtime) <= self.stamps.time("stats-hardware-sent"):
             return []
         release = os.uname().release.partition("-")[0]

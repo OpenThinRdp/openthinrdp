@@ -118,6 +118,7 @@ def exchange(share: Share, folder: str, d: status.Facts, log: Path) -> None:
 
 def folder(d: status.Facts) -> None:
     unc, log = d.settings.get("MGMT_SHARE"), paths.LOG / "report.log"
+    events.shorten(log, 500, 300)  # a folder out of reach adds to it at every run
     credentials = d.credentials
     if not unc:
         note(log, f"no management folder: status only in {paths.STATUS}")

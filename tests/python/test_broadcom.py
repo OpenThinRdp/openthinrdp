@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 import debs
-from otr import apt, device, events, hardware, shell
+from otr import apt, device, events, files, hardware, shell
 from otr.broadcom import build, card
 
 FREE, OTHER, OLD = "0000:02:00.0", "0000:00:14.3", "0000:03:00.0"
@@ -128,6 +128,12 @@ class Build(Device):
         self.assertIn("wl.ko.xz", (self.modules / KERNEL / "extra/wl.ko.xz").read_text())
         self.assertEqual(self.asked[-1], f"depmod -a {KERNEL}")
         self.assertEqual(apt.installed(), there)
+
+    def test_a_write_cut_short_leaves_no_module_to_be_taken_for_one(self) -> None:
+        with mock.patch.object(files.os, "fsync", side_effect=OSError(28, "No space left on device")):
+            with self.assertRaises(OSError):
+                build.main([KERNEL])
+        self.assertEqual(list(self.modules.glob("*/extra/wl.ko*")), [])
 
     def test_what_apt_would_take_with_them_stays(self) -> None:
         before = apt.installed().keys()

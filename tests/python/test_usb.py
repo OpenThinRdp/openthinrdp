@@ -5,12 +5,14 @@ import io
 import json
 import os
 import pwd
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from fakes import Device
-from otr import conf, hardware, redirect, usb
+from otr import conf, hardware, paths, redirect, usb
 from otr.usb import eject, hold, mount, stick, touch
 
 MIB = 1 << 20
@@ -98,10 +100,11 @@ class Mounts(Plugged):
         self.patch(mount, "tag", lambda node, name: self.tags[name])
         self.patch(mount, "MEDIA", f"{self.folder}/media/")
         self.patch(mount.paths, "KIOSK_USER", pwd.getpwuid(os.getuid()).pw_name)
+        self.patch(mount, "LOCK", self.folder / "mount-lock")
         self.plug("1-1", "1234:0001", "08", disk="sdz")
 
     def mount(self, **settings: str) -> str:
-        """The words after "systemd-mount --no-block --collect"."""
+        """The words after "systemd-mount --collect"."""
         self.ran.clear()
         mount.mount("sdz1", self.layers(**{"USB_MODE": "disks"} | settings))
         return self.ran[0].partition("--collect ")[2] if self.ran else ""
@@ -134,6 +137,35 @@ class Mounts(Plugged):
             with self.subTest(label):
                 self.tags["LABEL"] = label
                 self.assertTrue(self.mount().endswith(f"/media/{name}"))
+
+    def test_a_mount_that_fails_is_not_said_as_done(self) -> None:
+        self.refused = {
+            f"systemd-mount --collect -t vfat -o nosuid,nodev,noexec,uid={os.getuid()},gid={os.getgid()},umask=022,"
+            f"utf8,flush /dev/sdz1 {self.folder}/media/STICK"
+        }
+        self.mount()
+        self.assertIn("could not be mounted on", self.said[-1])
+        self.assertNotIn(" mounted on", self.said[-1].replace("could not be mounted on", ""))
+
+    def test_two_sticks_of_one_label_at_once_get_two_folders(self) -> None:
+        self.plug("1-2", "1234:0002", "08", disk="sdy")
+        mounts = self.folder / "mounts"
+
+        def slow(*command: object, timeout: float | None = None) -> bool:
+            time.sleep(0.3)
+            with mounts.open("a") as f:
+                f.write(f"{command[-2]} {command[-1]} vfat rw 0 0\n")
+            return True
+
+        self.patch(mount.shell, "succeeds", slow)
+        self.patch(usb, "MEDIA", f"{self.folder}/media/")  # where the second one looks
+        settings = self.layers(USB_MODE="disks")
+        both = [threading.Thread(target=mount.mount, args=(part, settings)) for part in ("sdz1", "sdy1")]
+        for one in both:
+            one.start()
+        for one in both:
+            one.join()
+        self.assertEqual(len({line.split()[1] for line in mounts.read_text().splitlines()}), 2)
 
     def test_once_and_only_what_is_used_here(self) -> None:
         self.assertEqual(self.mount(USB_MODE="all"), "")
@@ -173,7 +205,7 @@ class Eject(Plugged):
 class Hold(Plugged):
     def setUp(self) -> None:
         super().setUp()
-        self.patch(hold, "HELD", self.folder / "held")
+        self.patch(paths, "USB_HELD", self.folder / "held")
 
     def test_the_ports_off_and_on_again(self) -> None:
         (self.folder / "mountinfo").write_text("22 1 8:2 / / rw - ext4 /dev/sda2 rw\n")
@@ -192,13 +224,35 @@ class Hold(Plugged):
         self.assertTrue(self.ran[-1].endswith("/run usb.hold release"))
         self.assertEqual(hold.main(["release"]), 0)
         self.assertEqual(ports["stick"].read_text().strip(), "0")
-        self.assertFalse(hold.HELD.exists())
+        self.assertFalse(paths.USB_HELD.exists())
+
+    def test_an_error_on_a_later_port_leaves_none_off_for_good(self) -> None:
+        first, second = self.plug("1-1", "abcd:0001", "ff"), self.plug("1-2", "abcd:0001", "ff")
+        real = Path.write_text
+
+        def write(path: Path, text: str) -> int:
+            if path.resolve() == second.resolve():
+                raise OSError("no such device")
+            return real(path, text)
+
+        with mock.patch.object(Path, "write_text", write):
+            with self.assertRaises(OSError):
+                hold.hold(["abcd:0001"])
+            self.assertIn("--on-active=120", self.ran[-1])
+            hold.release()
+        self.assertEqual(first.read_text(), "0\n")
+
+    def test_no_port_goes_off_without_the_way_back(self) -> None:
+        port = self.plug("1-1", "abcd:0001", "ff")
+        with mock.patch.object(hold.shell, "apart", return_value=False):
+            hold.hold(["abcd:0001"])
+        self.assertEqual((port.read_text(), paths.USB_HELD.exists()), ("0\n", False))
 
     def test_only_a_hub_port_is_ever_written(self) -> None:
         for path in ("x-port1", "sys/devices/x/other", "sys/devices/x-port1"):
             (self.folder / path).mkdir(parents=True)
             (self.folder / path / "disable").write_text("1")
-        hold.HELD.write_text(
+        paths.USB_HELD.write_text(
             f"{self.folder}/x-port1\n{self.sys}/devices/../../x-port1\n{self.sys}/devices/x/other\n"
             f"{self.sys}/devices/x-port1\n"
         )
@@ -219,6 +273,19 @@ class Touch(Plugged):
         for ident in ("abcd:0001", "abcd:0002", "abcd:0001", "$(x):0001"):
             touch.note(ident)
         self.assertEqual(redirect.TOUCH_SEEN.read_text(), "abcd:0001\nabcd:0002\n")
+
+
+class Waited(Plugged):
+    def test_a_touch_screen_is_not_written_without_the_lock(self) -> None:
+        @contextlib.contextmanager
+        def taken(path: Path, wait: float):
+            yield False
+
+        self.patch(touch.files, "locked", taken)
+        self.patch(touch.events, "event", self.said.append)
+        touch.note("abcd:0001")
+        self.assertFalse(redirect.TOUCH_SEEN.exists())
+        self.assertIn("not noted", self.said[-1])
 
 
 class Stick(Plugged):

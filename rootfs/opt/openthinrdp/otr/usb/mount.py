@@ -1,4 +1,5 @@
-"""run usb.mount PARTITION ("sda1"), from udev (70-openthinrdp-usb-mount.rules): a stick or a disk mounted in
+"""run usb.mount PARTITION ("sda1"), from udev (70-openthinrdp-usb-mount.rules, in a unit
+of its own): a stick or a disk mounted in
 /media/LABEL when its storage is used here. FreeRDP (/drive:hotplug,*) shows it in Windows, also during a session."""
 
 import pwd
@@ -9,6 +10,9 @@ from pathlib import Path
 from .. import conf, events, files, hardware, paths, shell
 from . import MEDIA, device_of, mounted, stays
 
+LOCK = paths.RUN / "openthinrdp-mount.lock"
+MOUNT_SECONDS = 60
+LOCK_WAIT = 90  # longer than one mount may take
 # never a program, a device node or a set-user-ID file of a stick: one with a root shell on it would make anyone at the
 # device root
 SAFE = "nosuid,nodev,noexec"
@@ -39,6 +43,15 @@ def folder(label: str, partition: str) -> str:
 
 
 def mount(partition: str, settings: conf.Layers) -> None:
+    """One partition at a time: the next one sees where this one went, two sticks of one label get two folders."""
+    with files.locked(LOCK, LOCK_WAIT) as mine:
+        if mine:
+            _mount(partition, settings)
+        else:
+            events.event(f"USB storage {partition} not mounted: another one is still being mounted")
+
+
+def _mount(partition: str, settings: conf.Layers) -> None:
     """Once: udev says it at "add" and at "change"."""
     node = Path("/dev") / partition
     if f"{node} " in (files.read(hardware.PROC / "mounts") or "") or not (kind := tag(node, "TYPE")):
@@ -53,10 +66,13 @@ def mount(partition: str, settings: conf.Layers) -> None:
     system, options = SYSTEMS[kind]
     kiosk = pwd.getpwnam(paths.KIOSK_USER)
     Path(where).mkdir(parents=True, exist_ok=True)
-    # a unit of its own, not a child of udev: it goes away by itself with the stick
     options = options.format(uid=kiosk.pw_uid, gid=kiosk.pw_gid)
-    shell.succeeds("systemd-mount", "--no-block", "--collect", "-t", system, "-o", options, node, where)
-    events.event(f"{what} mounted on {where}")
+    # a unit of its own: it goes away by itself with the stick. Waited for, so that what is said is what happened; this
+    # program is itself started apart from udev, which would otherwise wait for its own event to end
+    if shell.succeeds("systemd-mount", "--collect", "-t", system, "-o", options, node, where, timeout=MOUNT_SECONDS):
+        events.event(f"{what} mounted on {where}")
+    else:
+        events.event(f"{what} could not be mounted on {where} (journalctl -b)")
 
 
 def unmount_passed(settings: conf.Layers) -> None:

@@ -170,6 +170,12 @@ class Effects(unittest.TestCase):
         self.jobs("b|09:00|daily||update|g:x|0|")
         self.assertEqual(self.last(), "")
 
+    def test_nothing_is_written_when_nothing_changed(self) -> None:
+        self.jobs("a|03:00|daily||message|nobody|0|x")
+        with mock.patch.object(jobs.files, "write") as write:
+            self.jobs("a|03:00|daily||message|nobody|0|x")
+        write.assert_not_called()
+
     def test_cancel(self) -> None:
         self.answer = asking.CANCELLED
         self.jobs("a|09:00|daily||poweroff|thin1|0|")

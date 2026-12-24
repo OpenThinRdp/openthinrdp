@@ -116,8 +116,8 @@ class Results:
         self.save()
 
     def save(self) -> None:
-        files.write(paths.STATE / "jobs-state", "".join(f"{line}\n" for line in self.runs))
-        files.write(paths.STATE / "jobs-last", "".join(f"{name}={run}\n" for name, run in self.last.items()))
+        files.update(paths.STATE / "jobs-state", "".join(f"{line}\n" for line in self.runs))
+        files.update(paths.STATE / "jobs-last", "".join(f"{name}={run}\n" for name, run in self.last.items()))
 
 
 def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say: texts.Texts) -> None:

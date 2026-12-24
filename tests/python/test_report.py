@@ -341,6 +341,18 @@ class Sending(Folder):
             (self.share.root / "diag/a.tar.gz").is_file() and (paths.STATE / "diag/sent/a.tar.gz").is_file()
         )
 
+    def test_the_log_of_a_folder_out_of_reach_does_not_grow_for_ever(self) -> None:
+        log = paths.LOG / "report.log"
+        log.write_text("old\n" * 2000)
+        device = mock.Mock(credentials=self.dir / "cred")
+        device.settings.get.return_value = "//fs/folder"
+        device.credentials.write_text("x")
+        with mock.patch.object(run, "Share") as away:
+            away.return_value.__enter__.return_value.mounted.return_value = False
+            away.return_value.__enter__.return_value.unc = "//fs/folder"
+            run.folder(device)
+        self.assertEqual(len(log.read_text().splitlines()), 301)
+
     def test_a_new_device_sends_its_data_before_the_central_settings(self) -> None:
         done: list[str] = []
         device = mock.Mock()

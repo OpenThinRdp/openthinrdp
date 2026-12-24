@@ -18,7 +18,6 @@ from ..install import stick
 from ..net import ports
 from ..settings import values
 
-SAVED = Path("/run/openthinrdp-selftest.md")
 # the order matters: what an address is made of goes before the shorter forms
 HIDDEN = (
     (r"([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}", "<mac>"),
@@ -131,8 +130,8 @@ def the_hardware(r: Report) -> None:
     r.add("OK", "Model", f"{model.vendor} {model.product} {model.version}")
     r.add("OK", "BIOS", f"{model.bios_version} ({model.bios_date})")
     r.add("OK", "Processor", f"{hardware.processor()}, {len(os.sched_getaffinity(0))} threads")
-    memory = f"{hardware.memory()['MemTotal'] / 1048576:.1f}"
-    r.check(float(memory) >= 1.8, "Memory", f"{memory} GB", f"{memory} GB (2 GB needed)", "FAIL")
+    memory = round(hardware.memory()["MemTotal"] / 1048576, 1)
+    r.check(memory >= 1.8, "Memory", f"{memory} GB", f"{memory} GB (2 GB needed)", "FAIL")
     disks = internal_disks()
     r.check(
         bool(disks), "Internal disk", "; ".join(disks), "none found (fine for the live system, 4 GB needed to install)"
@@ -278,8 +277,8 @@ def main(arguments: list[str]) -> int:
     sys.stdout.write(text)
     if arguments[:1] == ["--save"]:
         paths.LOG.mkdir(parents=True, exist_ok=True)
-        files.write(paths.LOG / "selftest.md", text)
-        files.write(SAVED, text)
+        files.write(paths.LOG / paths.SELFTEST_LOG, text)
+        files.write(paths.SELFTEST, text)
         events.event(f"hardware test: {counted}")
     return 0
 
