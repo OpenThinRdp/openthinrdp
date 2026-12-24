@@ -30,6 +30,8 @@ UPDATE_ASKED = KIOSK_RUN / "openthinrdp-update-now"  # the kiosk -> the updater:
 UPDATE_ANSWER = RUN / "openthinrdp-update-answer"  # the updater -> the kiosk: "started", or why not
 POWER_ASKED = KIOSK_RUN / "openthinrdp-poweroff-pending"  # the kiosk -> the install: poweroff or reboot at its end
 
+SCRIPT_SESSION_MARK = RUN / "openthinrdp-script-session"  # otrd: the scripts of this session have started
+
 # the files of a session, in the folder of the kiosk (KIOSK_RUN)
 SESSION_LOG = "kiosk.log"  # of FreeRDP
 SESSION_USER = "kiosk.user"  # who it is for: the report, the power off hours, the jobs

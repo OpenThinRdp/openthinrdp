@@ -54,6 +54,7 @@ The management folder, one shared folder that runs every device: **[managing the
 - **[Signed updates](management.md#signed-updates)**, with **[pilot devices and going back](management.md#pilot-devices-and-going-back)**.
 - **[Signed configuration](management.md#signed-configuration)** and **[a fleet on its own key](management.md#a-fleet-on-its-own-key)**.
 - **[The vault](management.md#vault)** and **[SSH keys](management.md#ssh-keys)**.
+- **[Scripts of the site](scripts.md)**: your own, run at the start, at the session, at a time.
 
 ## The manager
 

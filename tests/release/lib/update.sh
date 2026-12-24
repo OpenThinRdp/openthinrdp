@@ -1,7 +1,7 @@
 # Offering the package under test to an installed device of an older version. Sourced after server.sh.
 # The package is the one of -p, byte for byte; only its index is signed here, with a throw-away key that takes the
 # place of the project's (without a management folder) or is the site's (with one) on the disk of the scenario.
-WWW_PORT=""
+GITHUB_PORT=""
 # the web server of a scenario, laid out as GitHub is
 WWW=$S/www
 RELEASES=$WWW/OpenThinRdp/openthinrdp/releases
@@ -26,12 +26,24 @@ sign_index() {
   GNUPGHOME=$S/gpg gpg --batch --yes --local-user suite@example.invalid --armor --detach-sign -o "$1.sig" "$1"
 }
 
-# http_server: $WWW on the test machine, for the device http://10.0.2.2:$WWW_PORT
-http_server() {
-  WWW_PORT=$(free_port)
-  python3 -m http.server "$WWW_PORT" --bind 127.0.0.1 -d "$WWW" >"$S/http.log" 2>&1 &
+# github_server: $WWW as https://github.com for the devices of this scenario, with a certificate of a throw-away
+# authority that github_disk makes them trust; sets GITHUB_PORT, which vm_start forwards 10.0.2.100:443 to
+github_server() {
+  local key=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes)
+  {
+    openssl req -x509 "${key[@]}" -days 30 -subj "/CN=release suite" -keyout "$S/ca.key" -out "$S/ca.crt" \
+      -addext "keyUsage=critical,keyCertSign" &&
+      openssl req "${key[@]}" -subj /CN=github.com -addext subjectAltName=DNS:github.com \
+        -addext extendedKeyUsage=serverAuth -keyout "$S/github.key" -out "$S/github.csr" &&
+      openssl x509 -req -in "$S/github.csr" -CA "$S/ca.crt" -CAkey "$S/ca.key" -CAcreateserial -copy_extensions copy \
+        -days 30 -out "$S/github.crt"
+  } 2>"$S/openssl.log" || notrun "no certificate for github.com"
+  GITHUB_PORT=$(free_port)
+  mkdir -p "$WWW"
+  python3 "$LIB/https.py" "$GITHUB_PORT" "$WWW" "$S/github.crt" "$S/github.key" >"$S/http.log" 2>&1 &
   BG+=($!)
-  need 20 "the web server" curl -sf -o /dev/null "http://127.0.0.1:$WWW_PORT/"
+  need 20 "the web server" curl -sf -o /dev/null --cacert "$S/ca.crt" \
+    --connect-to "github.com:443:127.0.0.1:$GITHUB_PORT" https://github.com/
 }
 
 # release_step VERSION: a release of GitHub that an update goes through (the bridge), kept in the cache
@@ -49,19 +61,17 @@ release_step() {
   cp "$d"/LATEST.txt* "$d"/*.tar.gz "$RELEASES/download/v$1/"
 }
 
-# github_disk FILE: the device asks this web server instead of GitHub and trusts the throw-away key. OTR_GITHUB is read
-# from 0.5.0 on, the other variables by the versions before
+# github_disk FILE: github.com is this scenario's web server for the device (every version of it, nothing of the
+# product changed): its name leads to the address qemu forwards, the authority of its certificate is trusted, and so is
+# the throw-away key
 github_disk() {
-  local web=http://10.0.2.2:$WWW_PORT
-  local r=$web/OpenThinRdp/openthinrdp/releases
   disk_mount "$1"
   sudo -n install -m 644 "$S/key.asc" "$S/mnt/opt/openthinrdp/keys/openthinrdp-release.asc"
   sudo -n rm -f "${S:?}/mnt/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
-  sudo -n mkdir -p "$S/mnt/etc/systemd/system.conf.d"
-  local env="OTR_GITHUB=$web OTR_UPDATE_BASE_URL=$r/latest/download OTR_UPDATE_TAG_URL=$r/download/v%%s"
-  env+=" OTR_UPDATE_BETA_URL=$r/download/beta OTR_UPDATE_NOTICE_URL=$r/download/notice"
-  printf '[Manager]\nDefaultEnvironment=%s\n' "$env" |
-    sudo -n tee "$S/mnt/etc/systemd/system.conf.d/suite.conf" >/dev/null
+  echo "10.0.2.100 github.com" | sudo -n tee -a "$S/mnt/etc/hosts" >/dev/null
+  # both: the bundle programs read now, and the folder it is made from again
+  sudo -n install -D -m 644 "$S/ca.crt" "$S/mnt/usr/local/share/ca-certificates/release-suite.crt"
+  sudo -n tee -a "$S/mnt/etc/ssl/certs/ca-certificates.crt" <"$S/ca.crt" >/dev/null
   disk_umount
 }
 
@@ -173,7 +183,7 @@ upgrade() {
     release_step 0.4.4
     STEP=1
   }
-  http_server
+  github_server
   old_disk "$old" "${set[@]}" UPDATE_FROM=github
   github_disk "$DISK"
   if [ "$net" = old ]; then

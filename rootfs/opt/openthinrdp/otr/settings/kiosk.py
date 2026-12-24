@@ -33,6 +33,13 @@ def pin_given(given: dict[str, str], settings: conf.Layers) -> bool:
     return True
 
 
+def scripts_locked(check: Check) -> None:
+    """The scripts may run as root: which one runs is never the kiosk's to choose, with the PIN or without."""
+    if changed := [k for k in ("SCRIPT_START", "SCRIPT_SESSION", "SCRIPT_END") if check.changed(k)]:
+        events.event(f"settings from the kiosk refused: the scripts are the administrator's ({' '.join(changed)})")
+        raise Refused("BAD_SCRIPT_LOCKED", " ".join(changed))
+
+
 def pending(check: Check, *, with_pin: bool) -> list[str]:
     """With a management folder: the keys it sets, changed here by who has the PIN. They are in use at once and kept for
     the file of this device: the manager takes them over SSH, the device never writes the folder. Refused: the keys that

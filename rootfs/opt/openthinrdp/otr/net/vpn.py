@@ -36,7 +36,7 @@ KINDS: dict[str, Kind] = {"tailscale": tailscale, "openvpn": openvpn, "wireguard
 
 def apply(settings: conf.Layers) -> int:
     """The tunnel of the settings started once those of the other kinds are down."""
-    with lock(float(os.environ.get("OTR_LOCK_WAIT", "300"))) as mine:
+    with lock(LOCK_WAIT) as mine:
         if not mine:
             events.event("VPN: the lock of the tunnel was not released in time, gave up")
             return 1
@@ -62,6 +62,7 @@ def status(settings: conf.Layers) -> str:
     return kind.status(settings) if kind else "off"
 
 
+LOCK_WAIT = 300  # seconds for the tunnel of another run
 SENT = {"profile": (openvpn.profile, 262144), "auth": (openvpn.account, 4096), "psk": (wg.psk, 200)}
 
 

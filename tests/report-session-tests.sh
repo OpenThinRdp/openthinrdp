@@ -28,7 +28,8 @@ ok "report: a session open is in the status with its user, and the transport in 
 # the names only from /etc/hosts: the DNS of the machine running the tests may know a name for any address (the one
 # of the GitHub runners answered for 10.9.8.6 once)
 mkdir -p $S/hosts-only
-printf '#!/bin/bash\n[ "$1" = hosts ] && awk -v a="$2" '"'"'$1 == a {print; f = 1} END {exit !f}'"'"' /etc/hosts\n' >$S/hosts-only/getent
+printf '#!/bin/bash\n[ "$1" = hosts ] && awk -v a="$2" '"'"'$1 == a {print; f = 1} END {exit !f}'"'"' /etc/hosts\n' \
+  >$S/hosts-only/getent
 chmod +x $S/hosts-only/getent
 echo "10.9.8.7:3389" >$OTR_KRUN/kiosk.vm
 cp /etc/hosts /tmp/hosts.otr

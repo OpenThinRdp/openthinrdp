@@ -20,7 +20,7 @@ scenario() {
   f=$(basename "$S"/good/*.tar.gz)
   # the signature does not match the index
   echo 'security=yes' >>"$LATEST/LATEST.txt"
-  http_server
+  github_server
   base_disk bios
   DISK=$S/disk.qcow2
   overlay "$BASE" "$DISK"

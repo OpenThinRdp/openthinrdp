@@ -18,14 +18,18 @@ OTR_UNITS_MASKED="sleep.target suspend.target hibernate.target hybrid-sleep.targ
 # own it writes "Failed to query local AF_VSOCK CID" at every reload, errors for the self test. Masked the way
 # systemd.generator(7) says: a link to /dev/null of the same name in /etc.
 OTR_GENERATORS_MASKED="systemd-ssh-generator"
+OTR_GENERATOR_DIR=/etc/systemd/system-generators
 
 # units_set: enables, disables and masks as above; Debian's security updates never masked (their timers follow
 # SECURITY_UPDATES, otr/apply.py). Fails when a unit of OpenThinRDP is missing (the build stops; an update logs it).
 units_set() {
   systemctl enable $OTR_UNITS_ON || return 1
   systemctl disable getty@tty1.service 2>/dev/null || true
+  # Debian's shutdown helper of the upgrades: brought by apt-daily-upgrade.service, not by the boot. Never stopped here:
+  # an upgrade may be running. Without the package there is nothing to disable
+  systemctl disable unattended-upgrades.service 2>/dev/null || true
   systemctl mask $OTR_UNITS_MASKED || return 1
-  local d=${OTR_GENERATOR_DIR:-/etc/systemd/system-generators} g
+  local d=$OTR_GENERATOR_DIR g
   mkdir -p "$d" || return 1
   for g in $OTR_GENERATORS_MASKED; do ln -sfn /dev/null "$d/$g" || return 1; done
   systemctl unmask apt-daily.timer apt-daily-upgrade.timer

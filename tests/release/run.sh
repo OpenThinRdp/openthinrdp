@@ -41,7 +41,7 @@ ISO=$(readlink -f "$ISO")
 # every tool before anything is started: a suite that cannot check does not run
 PATH=$PATH:/usr/sbin:/sbin
 for t in qemu-system-x86_64 qemu-img qemu-nbd python3 convert tesseract ssh ssh-keygen docker flock sha256sum gpg \
-  openssl xorriso mksquashfs; do
+  openssl nc curl xorriso mksquashfs; do
   command -v $t >/dev/null || {
     echo "$t is missing on this machine"; exit 2
   }

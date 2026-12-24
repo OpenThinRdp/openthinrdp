@@ -1,5 +1,5 @@
-# Each test file runs in a subshell of the common setup (no function, variable, export or cfg_load of one reaches the next)
-# and the files it writes are put back after it: a file passes alone and in the whole set for the same reasons.
+# Each test file runs in a subshell of the common setup (no function, variable, export or cfg_load of one reaches the
+# next) and the files it writes are put back after it: a file passes alone and in the whole set for the same reasons.
 STATE=/var/tmp/otr-state
 STATE_DIRS="/etc /opt /usr/local /var/lib/openthinrdp /var/log/openthinrdp /boot /home /tmp /run /usr/share/plymouth"
 state_save() {

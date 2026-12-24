@@ -3,10 +3,12 @@
 # before the screen of the kiosk. What runs is the copy the update made in /var/lib/openthinrdp/update (lib/resume.sh),
 # and it uses nothing of /opt/openthinrdp, which may be half old and half new: the package, complete on the disk, is
 # installed again, and the device restarts. At most 5 starts; after that the updater of the device takes it up.
-U=${OTR_LIB:-/var/lib/openthinrdp}/update
+LIB=/var/lib/openthinrdp
+LOG=/var/log/openthinrdp
+U=$LIB/update
 M=$U/unfinished
 [ -f "$M" ] || exit 0
-say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"${OTR_LOG:-/var/log/openthinrdp}/events.log"; }
+say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG/events.log"; }
 P=""
 { read -r P <"$M"; } 2>/dev/null
 [ -n "$P" ] && [ -f "$P/install.sh" ] || {
@@ -29,14 +31,14 @@ say "software update ${V:-unknown}: it was cut off, finishing it now"
 # for this very unit)
 systemctl() { command systemctl --no-block "$@"; }
 export -f systemctl
-(cd "$P" && OTR_RESUME=1 timeout 1500 bash ./install.sh) >>"${OTR_LOG:-/var/log/openthinrdp}/update-resume.log" 2>&1
+(cd "$P" && OTR_RESUME=1 timeout 1500 bash ./install.sh) >>"$LOG/update-resume.log" 2>&1
 rc=$?
 [ $rc = 0 ] || {
   say "software update ${V:-unknown}: finishing it failed (code $rc), tried again at the next start"
   exit 1
 }
 if [ -n "$V" ]; then
-  echo "$V" >"${OTR_LIB:-/var/lib/openthinrdp}/update-version"
+  echo "$V" >"$LIB/update-version"
   echo "up to date: $V ($(date '+%d/%m %H:%M'))" >"$U/status"
   rm -rf "$U"/pkg-* "$U"/attempts-* "$U"/*.tar.gz
 fi

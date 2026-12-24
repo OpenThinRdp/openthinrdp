@@ -8,6 +8,9 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## 0.5.0 (2026-12-24)
 
+- **Scripts of the site** (#295): a script of yours when the device is ready, when a session opens, when it is over
+  (`SCRIPT_START`, `SCRIPT_SESSION`, `SCRIPT_END`) or when a job says so. From the management folder only with signed
+  configuration; run as the kiosk account unless the script asks for root ([scripts](docs/scripts.md)).
 - **The screen of the device is one program**: the sign-in, the settings, the Wi-Fi, the messages and the session were
   many scripts that passed files to one another. It is told by FreeRDP itself (3.34.2) when the desktop is up and why
   a session ended, instead of guessing it from its log.
@@ -18,6 +21,9 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   explained by @arnlav-dev).
 - **A cable out for a moment no longer turns UDP off.** The session came back over TCP and stayed there until the
   device restarted; now UDP is given up only when the desktop still answers without it.
+- **Less running at rest, less left on the disk**: no accessibility service behind the screen, Debian's shutdown
+  helper runs only while its updates are installed (a shutdown waits for them as before), and what old kernels
+  left behind is removed.
 - **New installations: the installer is our own** and asks only what it needs. It erases only a disk that is surely
   inside the PC and asks which one when there are more. Devices already installed do not change.
 - **Security: a badge signs in only while the sign-in screen that asks for it is up.** A badge read before, during

@@ -1,7 +1,7 @@
 """The commands of signing in with a PIN or a badge, as root: the manager's over SSH (signin-key.sh), find of the kiosk.
 Every secret and password comes on the input, a line each: every account reads the arguments of a program.
 
-    status                 tpm=yes|no|foreign, lockout=ours|open|foreign, fp=none|ok|broken|unknown (fingerprint.py),
+    status                 tpm=yes|no|foreign, lockout=ours|open|foreign, fp=none|ok|lost|unknown (fingerprint.py),
                            fails=N, wait=SECONDS, blocked=yes|no, then person=ID KIND USER ENROLLED-AT for each
     enroll ID KIND USER    the secret; for KIND password a second line, the Windows password. cert: the certificate
                            request (PEM) on the output
@@ -13,7 +13,7 @@ Every secret and password comes on the input, a line each: every account reads t
     find [USER]            the secret. 0: "KIND ID USER", then the credential
 
 Exit codes: 2 a wrong request, 3 a secret of nobody and 4 wait (the seconds to wait on the output), 5 blocked, or no
-request pending, 6 the TPM failed, 7 not on this device, 8 the secret of somebody else."""
+request pending, 6 the TPM failed, 7 not on this device, 8 the PIN or the badge of somebody else."""
 
 import os
 import signal
@@ -39,7 +39,7 @@ def status(work: Path) -> None:
     print(f"tpm={there if tpm.there() else 'no'}")
     print(f"lockout={lockout.state(passwords)}")
     print(f"fp={fingerprint.state(work)}")
-    print(f"fails={tried.wrong}\nwait={tried.wait}\nblocked={'yes' if tried.blocked else 'no'}")
+    print(f"fails={tried.wrong}\nwait={tried.wait}\nblocked={'yes' if tried.blocked or lockout.closed() else 'no'}")
     for person in people.enrolled():
         print(f"person={person.id} {person.kind} {person.user} {person.since}")
 
@@ -81,7 +81,7 @@ def command(arguments: list[str], work: Path) -> None:
 
 def main(arguments: list[str]) -> int:
     # root's alone, all that is written: the kiosk account is in the group tss, and with the fingerprint key it could
-    # try every PIN
+    # try every badge
     os.umask(0o077)
     try:
         with tempfile.TemporaryDirectory(prefix="signin.", dir=paths.RUN) as work:  # in memory

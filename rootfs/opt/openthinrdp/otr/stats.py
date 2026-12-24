@@ -73,7 +73,7 @@ def request(items: list[Item], identity: str) -> bytes:
 def post(items: list[Item]) -> bool:
     """One request with every event; true when PostHog answers 200."""
     message = urllib.request.Request(
-        os.environ.get("OTR_STATS_URL") or URL,
+        URL,
         data=request(items, device_id()),
         headers={"Content-Type": "application/json", "User-Agent": "OpenThinRDP"},
     )

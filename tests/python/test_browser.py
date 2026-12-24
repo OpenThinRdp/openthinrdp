@@ -9,7 +9,7 @@ from unittest import mock
 
 import debs
 import fakes
-from otr import apt, browser, paths, repository
+from otr import apt, browser, device, paths, repository
 from otr.browser import install, policy
 from otr.repository import Repository
 from otr.settings import schema
@@ -90,7 +90,7 @@ class Choice(unittest.TestCase):
     def test_the_names_of_the_settings_and_of_the_processor(self) -> None:
         choices = schema.parse(paths.SCHEMA.read_text(encoding="utf-8")).settings["BROWSER"].args
         self.assertEqual([word.partition("=")[0] for word in choices], list(browser.TABLE))
-        with mock.patch.dict("os.environ", OTR_ARCH="arm64"):
+        with mock.patch.object(device, "architecture", return_value="arm64"):
             self.assertEqual(list(browser.available()), ["chromium", "firefox", "brave"])
 
 

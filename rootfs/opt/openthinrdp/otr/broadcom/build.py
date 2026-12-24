@@ -51,15 +51,6 @@ def build(kernel: str) -> None:
         raise apt.Refused("the module could not be put in place")
 
 
-def _forget(kernel: Path) -> None:
-    """A kernel Debian removed: dpkg took its files, and left the folder for the one we added."""
-    for module in kernel.glob("extra/wl.ko*"):
-        module.unlink()
-    for folder in (kernel / "extra", kernel):
-        if folder.is_dir() and not any(folder.iterdir()):
-            folder.rmdir()
-
-
 def _follow(kernel: str) -> None:
     """The kernel came with Debian's updates, the module has to follow."""
     try:
@@ -78,9 +69,9 @@ def new() -> None:
         return
     for folder in sorted(MODULES.iterdir()):
         kernel = folder.name
-        if not (BOOT / f"vmlinuz-{kernel}").exists() and not (folder / "kernel").is_dir():
-            _forget(folder)
-        elif not any(folder.glob("extra/wl.ko*")):
+        # a folder without either is what a removed kernel left (otr/old_kernels.py)
+        started = (BOOT / f"vmlinuz-{kernel}").exists() or (folder / "kernel").is_dir()
+        if started and not any(folder.glob("extra/wl.ko*")):
             _follow(kernel)
 
 

@@ -6,7 +6,7 @@ scenario() {
   rdp_server
   mapfile -t set < <(kept_settings)
   publish "$LATEST"
-  http_server
+  github_server
   old_disk "$LAST_RELEASE" "${set[@]}" UPDATE_FROM=github
   github_disk "$DISK"
   mv "$DISK" "$S/prepared.qcow2"

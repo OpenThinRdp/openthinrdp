@@ -1,6 +1,6 @@
-"""The people enrolled on this device, a folder each: whose it is (user), the fingerprint of the secret (tag) and the
-credential: key.tss and cert.pem, or the sealed password (pw.pub, pw.priv). NAME.new is one being enrolled, or waiting
-for its certificate."""
+"""The people enrolled on this device, a folder each: whose it is (user), the fingerprint that names them (tag; none
+when the user typed does) and the credential the TPM opens with the secret (opens.pub, opens.priv): the password, or
+what the key asks (key.tss, with its cert.pem). NAME.new is one being enrolled, or waiting for its certificate."""
 
 import contextlib
 import re
@@ -36,9 +36,9 @@ def _enrolled(folder: Path) -> Person | None:
         return bool(files.read(folder / name))
 
     user, tag = files.value(folder / "user"), files.value(folder / "tag")
-    if not (user and tag and (holds("key.tss") or holds("pw.priv"))):
+    if not (user and holds("opens.priv")):
         return None
-    since = time.strftime("%Y-%m-%dT%H:%M", time.localtime((folder / "tag").stat().st_mtime))
+    since = time.strftime("%Y-%m-%dT%H:%M", time.localtime((folder / "user").stat().st_mtime))
     return Person(folder.name, "cert" if holds("cert.pem") else "password", user, tag, since)
 
 
@@ -48,14 +48,16 @@ def enrolled() -> list[Person]:
 
 
 def find(tag: str, user: str) -> Person | None:
-    """Who has the secret of this fingerprint; USER, when named, must be theirs."""
+    """Who has this fingerprint and this user, or the one that is given; nobody for neither."""
+    if not (tag or user):
+        return None
     found = (person for person in enrolled() if person.tag == tag)
     return next((person for person in found if user.lower() in ("", person.user.lower())), None)
 
 
 def taken(tag: str, ident: str) -> bool:
     """By another one, enrolled or being enrolled: the fingerprint would not tell them apart."""
-    return any(file.parent.stem != ident and files.value(file) == tag for file in PEOPLE.glob("*/tag"))
+    return bool(tag) and any(file.parent.stem != ident and files.value(file) == tag for file in PEOPLE.glob("*/tag"))
 
 
 def readable(folder: Path) -> None:
@@ -77,8 +79,8 @@ def new(ident: str, user: str, tag: str) -> Iterator[Path]:
         readable(each)
     try:
         yield folder
-        files.write(folder / "user", f"{user}\n", 0o600)
         files.write(folder / "tag", f"{tag}\n", 0o600)
+        files.write(folder / "user", f"{user}\n", 0o600)
     except BaseException:
         shutil.rmtree(folder)
         raise
