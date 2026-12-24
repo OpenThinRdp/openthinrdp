@@ -10,8 +10,13 @@ from . import address, renew, run, switched
 from .render import hexed, wpa
 
 WPA_CLI = ("wpa_cli", "-p", "/run/wpa_supplicant", "-i")
-
 WAIT_ONLINE = "/usr/lib/systemd/systemd-networkd-wait-online"
+# what a network asks for, by the first line of iw that tells
+SECURITY = (
+    ("eap", r"Authentication suites:.*802\.1X"),
+    ("psk", r"^[ \t]+(RSN|WPA):"),
+    ("wep", r"capability:.*Privacy"),
+)
 
 
 def _name(said: str) -> str:
@@ -34,15 +39,7 @@ def parse_scan(text: str) -> list[tuple[int, str, str]]:
         if not name or re.fullmatch(r"(\\x00)+", name):
             continue
         signal = int(float(found(r"^[ \t]+signal: (-?[\d.]+)", block) or -100))
-        security = (
-            "eap"
-            if found(r"Authentication suites:.*(802\.1X)", block)
-            else "psk"
-            if found(r"^[ \t]+(RSN|WPA):", block)
-            else "wep"
-            if found(r"capability:.*(Privacy)", block)
-            else "open"
-        )
+        security = next((kind for kind, pattern in SECURITY if re.search(pattern, block, re.MULTILINE)), "open")
         if name not in best or signal > best[name][0]:
             best[name] = signal, security
     return sorted(((signal, security, name) for name, (signal, security) in best.items()), key=lambda n: -n[0])

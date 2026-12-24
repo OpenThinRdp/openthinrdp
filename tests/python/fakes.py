@@ -54,6 +54,13 @@ def ended(code: int, error: str = "", info: int = 0) -> str:
     return event("ended", code=code, error=error, info=info, info_name="") + f"exit {code}\n"
 
 
+def layers(**values: str) -> conf.Layers:
+    """These settings alone, no file read."""
+    made = conf.Layers(())
+    made.layers = [values]
+    return made
+
+
 class Clock(asyncio.SelectorEventLoop):
     def __init__(self) -> None:
         super().__init__()
@@ -138,8 +145,8 @@ class Device(unittest.TestCase):
         program.chmod(0o755)
         self.asked: list[tuple[str, dict[str, object]]] = []
         self.settings(DOMAIN="example.test", BROKER="broker.example.test", RDP_AUTH="ntlm")
-        layers = (self.folder / "conf", self.folder / "site", paths.HOME / "defaults.conf")
-        self.patch(conf.Layers.__init__, "__defaults__", (layers,))
+        found = (self.folder / "conf", self.folder / "site", paths.HOME / "defaults.conf")
+        self.patch(conf.Layers.__init__, "__defaults__", (found,))
         for owner, name, value in (
             (paths, "EVENTS", self.folder / "events"),
             (paths, "STATE", self.folder),

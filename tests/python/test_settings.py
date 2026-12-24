@@ -5,10 +5,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, files, net, texts
+from otr import conf, files, texts
 from otr.net import eap
 from otr.settings import apply, central, folder, kiosk, pin, schema, values
 from otr.settings.check import Check
+from otr.secret import Secret
 
 SCHEMA = schema.load()
 KEY = "0" * 64
@@ -276,7 +277,7 @@ class Apply(unittest.TestCase):
         full = OSError(28, "No space left on device")
         try:
             with mock.patch.object(files.os, "replace", side_effect=full):
-                self.assertFalse(net.store_secret("smb.cred", "username=after\n"))
+                self.assertFalse(Secret("smb.cred").keep("username=after\n"))
             self.assertEqual(old.read_text(encoding="ascii"), "username=before\n")
         finally:
             old.unlink()

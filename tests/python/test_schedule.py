@@ -10,7 +10,8 @@ from datetime import time as Time
 from pathlib import Path
 from unittest import mock
 
-from otr import asking, conf, device, jobs, paths, schedule, texts
+from otr import asking, device, jobs, paths, schedule, texts
+from fakes import layers
 
 
 def at(text: str) -> datetime:
@@ -50,8 +51,7 @@ class Clock(unittest.TestCase):
                 self.assertEqual(schedule.Hours(Time(7), None, days).next_on(at(now)), at(found))
 
     def test_hours_of_the_settings(self) -> None:
-        settings = conf.Layers(())
-        settings.layers = [{"POWER_ON_TIME": "7:00", "POWER_OFF_TIME": "24:00", "POWER_ON_DAYS": "1, 5 9"}]
+        settings = layers(POWER_ON_TIME="7:00", POWER_OFF_TIME="24:00", POWER_ON_DAYS="1, 5 9")
         self.assertEqual(schedule.Hours.of(settings), schedule.Hours(None, None, "15"))
 
     def test_a_job_of_the_file(self) -> None:
@@ -149,7 +149,7 @@ class Effects(unittest.TestCase):
     def jobs(self, *lines: str, now: str = "2027-03-01 09:01") -> None:
         (self.dir / "jobs.conf").write_text("\ufeff# comment\r\n" + "".join(f"{line}\r\n" for line in lines))
         self.ran.clear()
-        jobs.run_jobs(at(now), at("2027-03-01 08:00"), conf.Layers(()), self.say)
+        jobs.run_jobs(at(now), at("2027-03-01 08:00"), layers(), self.say)
 
     def last(self) -> str:
         return (self.dir / "jobs-last").read_text()

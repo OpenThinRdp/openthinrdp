@@ -15,16 +15,12 @@ from pathlib import Path
 
 from .. import conf, events, files
 from . import SYS, carrier, eap, renew, run
-from .render import Get, wpa
+from .render import wpa
 
 PUB = Path("/run/openthinrdp-dot1x")
-
 PRIVATE = Path("/run/openthinrdp/dot1x")  # the configuration (with the password), the control socket: root only
-
 NOAUTH = int(os.environ.get("OTR_DOT1X_NOAUTH", "15"))  # no answer to EAPOL in this time: a port without 802.1X
-
 HOLD = int(os.environ.get("OTR_DOT1X_HOLD", "3600"))  # a refused PEAP password: the next try after this
-
 NAMES = {"peap": "PEAP", "tls": "EAP-TLS"}
 
 
@@ -45,16 +41,16 @@ def unit(nic: str) -> str:
     return f"openthinrdp-dot1x@{nic}.service"
 
 
-def wanted(get: Get) -> tuple[str, str]:
+def wanted(settings: conf.Layers) -> tuple[str, str]:
     """("off", "") | ("incomplete", why) | ("run", the configuration of the supplicant)."""
-    mode = get("DOT1X")
+    mode = settings.get("DOT1X")
     if mode == "off":
         return "off", ""
     if not shutil.which("wpa_supplicant"):
         return "incomplete", "wpasupplicant missing"
-    if lacks := eap.missing(get, mode):
+    if lacks := eap.missing(settings, mode):
         return "incomplete", lacks
-    block = ["key_mgmt=IEEE8021X", "eapol_flags=0", *eap.block(get, mode)]
+    block = ["key_mgmt=IEEE8021X", "eapol_flags=0", *eap.block(settings, mode)]
     return "run", wpa([block], f"ctrl_interface={PRIVATE}/ctrl", "ap_scan=0")
 
 
@@ -199,8 +195,8 @@ def _held(nic: str) -> None:
 def supervise(nic: str) -> None:
     make_rooms()
     while (SYS / nic).exists():
-        get = conf.Layers().get
-        kind, text = what = wanted(get)
+        settings = conf.Layers()
+        kind, text = what = wanted(settings)
         if kind == "off":
             break
         files.write(PRIVATE / f"{nic}.sig", signature(what), 0o600)
@@ -212,7 +208,7 @@ def supervise(nic: str) -> None:
         _held(nic)
         files.write(PRIVATE / f"{nic}.conf", text, 0o600)
         keep_state(nic, "authenticating" if carrier(nic) else "no link")
-        port = Port(nic, get("DOT1X"))
+        port = Port(nic, settings.get("DOT1X"))
         command = ["wpa_supplicant", "-D", "wired", "-i", nic, "-c", str(PRIVATE / f"{nic}.conf")]
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as supplicant:
             _follow(port, supplicant)

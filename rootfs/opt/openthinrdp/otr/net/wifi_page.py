@@ -142,12 +142,12 @@ def _started(nic: str, asked: _Join) -> str:
         radio(nic, True)
         found = routable(nic, 20)
     found = prefer(nic, asked.ssid) or found
-    central = " central" if asked.main and _central_other(asked.ssid) else ""
+    other = " central" if asked.main and _central_other(asked.ssid) else ""
     if not found:
         events.event(f"Wi-Fi from the page: joined {asked.ssid}, no address from the network")
-        return f"noip{central}"
+        return f"noip{other}"
     events.event(f"Wi-Fi from the page: connected to {asked.ssid}, {found}")
-    return f"{'added' if asked.own else 'ok'} {found.split('/')[0]}{central}"
+    return f"{'added' if asked.own else 'ok'} {found.split('/')[0]}{other}"
 
 
 @contextlib.contextmanager
@@ -210,7 +210,10 @@ def main(arguments: list[str]) -> int:
             for kind, name in listed():
                 print(f"{kind}\t{name}")
         case _:
-            print("usage: wifi.sh scan | connect (name and password on stdin) | known | forget (name on stdin)")
+            print(
+                "usage: wifi.sh scan | connect (name and password on stdin) | known | forget (name on stdin)",
+                file=sys.stderr,
+            )
             return 2
     return 0
 

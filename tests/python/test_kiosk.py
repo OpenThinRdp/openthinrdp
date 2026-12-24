@@ -2,8 +2,8 @@
 
 import unittest
 
-from otr import conf
 from otr.kiosk import monitors, network
+from fakes import layers
 
 TWO = """Screen 0: minimum 320 x 200, current 3840 x 1080, maximum 16384 x 16384
 DP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 527mm x 296mm
@@ -24,12 +24,6 @@ DARK = TWO.replace("1920x1080+1920+0 ", "").replace(
 )
 SIDE = "--output DP-1 --pos 0x0 --output HDMI-1 --right-of DP-1"
 TURNED = "--output HDMI-1 --pos 0x0 --output DP-1 --right-of HDMI-1"
-
-
-def settings(**values: str) -> conf.Layers:
-    layers = conf.Layers(())
-    layers.layers = [values]
-    return layers
 
 
 class Monitors(unittest.TestCase):
@@ -63,7 +57,7 @@ class Monitors(unittest.TestCase):
         )
         for said, values, asked in cases:
             with self.subTest(values=values):
-                self.assertEqual(" ".join(monitors.wanted(monitors.read(said), settings(**values))), asked)
+                self.assertEqual(" ".join(monitors.wanted(monitors.read(said), layers(**values))), asked)
 
 
 class Network(unittest.TestCase):

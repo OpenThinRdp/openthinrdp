@@ -8,7 +8,7 @@ version from before this one brings the old network back."""
 import sys
 from typing import Protocol
 
-from .migrate_device import Reach, This
+from .migrate_device import Reach, Migrating
 
 
 class Machine(Protocol):
@@ -64,24 +64,28 @@ def recover(machine: Machine) -> None:
         _back(machine, "it was cut off before it was checked")
 
 
-def _back(machine: Machine, why_: str) -> None:
+def _back(machine: Machine, reason: str) -> None:
     machine.to_old()
-    machine.keep(f"failed {machine.version} {why_}")
+    machine.keep(f"failed {machine.version} {reason}")
     machine.event(
-        f"network: the switch to networkd failed ({why_}): the old network is back, tried again with the next "
+        f"network: the switch to networkd failed ({reason}): the old network is back, tried again with the next "
         "version or when its settings change"
     )
 
 
-def main(arguments: list[str]) -> None:
+def main(arguments: list[str]) -> int:
     match arguments:
         case ["boot"]:
-            boot(This())
+            boot(Migrating())
         case ["recover"]:
-            recover(This())
+            recover(Migrating())
         case ["status"]:
-            print(This().record() or "old (ifupdown)")
+            print(Migrating().record() or "old (ifupdown)")
+        case _:
+            print("usage: network.sh boot | recover | status", file=sys.stderr)
+            return 2
+    return 0
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

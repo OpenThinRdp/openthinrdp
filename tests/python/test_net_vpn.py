@@ -5,7 +5,17 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from fakes import layers
+from otr import secret
 from otr.net import openvpn, tailscale, tunnel, vpn, wg
+
+CLIENT = "client\nremote vpn.example.test 1194\n"
+# what openvpn(8) has to run a program, load code, write a file or send the output elsewhere
+DANGEROUS = """script-security up down up-restart route-up route-pre-down ipchange iproute dns-updown tls-verify
+    tls-export-cert tls-crypt-v2-verify auth-user-pass-verify client-connect client-disconnect client-crresponse
+    learn-address plugin engine providers pkcs11-providers management management-client management-external-key config
+    cd chroot tmp-dir daemon inetd syslog log log-append status writepid genkey ifconfig-pool-persist replay-persist
+    port-share""".split()
 
 
 class Room(unittest.TestCase):
@@ -14,49 +24,94 @@ class Room(unittest.TestCase):
         self.addCleanup(room.cleanup)
         self.room = Path(room.name)
         self.said: list[str] = []
-        self.stored: dict[str, str] = {}
         self.patch(openvpn.events, "event", self.said.append)
-        for kind in (openvpn, wg):
-            self.patch(kind, "store_secret", lambda name, text: self.stored.update({name: text}) or True)
-        self.patch(wg, "forget_secret", lambda name: self.stored.pop(name, None))
-        self.patch(openvpn, "_restart_openvpn", lambda get: None)
+        self.patch(secret, "PLAIN", {name: self.room / name for name in secret.PLAIN})
+        self.patch(secret, "SEALED", self.room / "sealed")
+        self.patch(secret, "enabled", lambda: False)
+        self.patch(openvpn, "AUTH_REFUSED", self.room / "refused")
 
     def patch(self, target: object, name: str, value: object) -> None:
         patch = mock.patch.object(target, name, value)
         patch.start()
         self.addCleanup(patch.stop)
 
+    def kept(self, name: str) -> str | None:
+        return secret.Secret(name).read()
+
 
 class OpenVpn(Room):
     def test_routes_of_the_settings_as_openvpn_takes_them(self) -> None:
-        command = openvpn.openvpn_command({"VPN_ROUTES": "10.1.0.0/16, 10.2.3.4"}.get, Path("p"), Path("nothing"))
+        command = openvpn.command(layers(VPN_ROUTES="10.1.0.0/16, 10.2.3.4"))
         self.assertEqual(command[3:9], ["--route", "10.1.0.0", "255.255.0.0", "--route", "10.2.3.4", "255.255.255.255"])
         self.assertNotIn("--auth-user-pass", command)
 
-    def test_profile(self) -> None:
-        nothing = {}.get
-        self.assertEqual(openvpn.profile(nothing, "client\nremote vpn.example.test 1194\n"), "profile")
-        self.assertIn("(vpn.example.test:1194)", self.said[-1])
-        for sent, why in (
-            ("dev tun\n", "not an OpenVPN"),
-            ("client\nup /bin/x\n", "runs commands"),
-            ("client\n '--plugin' x\n", "runs commands"),
-            ("client\nmanagement 127.0.0.1 1\n", "runs commands"),
+    def test_a_profile_of_a_client(self) -> None:
+        for more in (
+            "",
+            "setenv opt block-outside-dns\nsetenv FORWARD_COMPATIBLE 1\nsetenv CLIENT_CERT 0\n",
+            "# up /tmp/x\n; down /tmp/x\nverb 3 # up /tmp/x\nroute 10.0.0.0 255.0.0.0\n",
         ):
-            with self.subTest(sent), self.assertRaisesRegex(openvpn.Refused, why):
-                openvpn.profile(nothing, sent)
+            with self.subTest(more):
+                self.assertEqual(openvpn.profile(layers(), CLIENT + more), "profile")
+                self.assertEqual(self.kept("vpn-openvpn.conf"), CLIENT + more)
+                self.assertIn("(vpn.example.test:1194)", self.said[-1])
+        self.assertRaisesRegex(openvpn.Refused, "not an OpenVPN", openvpn.profile, layers(), "dev tun\n")
+
+    def test_a_profile_that_runs_or_writes_something_however_it_is_written(self) -> None:
+        for option in DANGEROUS:
+            for line in (
+                f"{option} /tmp/x",
+                f"\t--{option} /tmp/x",
+                f"'{option}' /tmp/x",
+                f'"{option}"/tmp/x',
+                f"\\{option} /tmp/x",
+                f"\f{option}\v/tmp/x",
+                f"setenv opt {option} /tmp/x",
+                f"\"setenv\" 'opt' {option} /tmp/x",
+                option.capitalize(),
+            ):
+                self.refused(line)
+
+    def test_a_variable_that_bash_would_run(self) -> None:
+        for line in ("setenv BASH_ENV $(reboot)", "setenv PATH /tmp", "setenv LD_PRELOAD /tmp/x.so", "setenv"):
+            self.refused(line)
+
+    def refused(self, line: str) -> None:
+        with self.subTest(line):
+            self.assertRaisesRegex(openvpn.Refused, "runs commands", openvpn.profile, layers(), f"{CLIENT}{line}\n")
+            self.assertIsNone(self.kept("vpn-openvpn.conf"))
 
     def test_account_and_shared_key(self) -> None:
-        nothing = {}.get
-        openvpn.auth(nothing, "user\nsecret\n")
-        self.assertEqual(self.stored["vpn-openvpn.auth"], "user\nsecret\n")
-        self.assertRaises(openvpn.Refused, openvpn.auth, nothing, "user\n")
+        (self.room / "refused").touch()
+        openvpn.account(layers(), "user\nsecret\n")
+        self.assertEqual(self.kept("vpn-openvpn.auth"), "user\nsecret\n")
+        self.assertFalse((self.room / "refused").exists())
+        self.assertRaises(openvpn.Refused, openvpn.account, layers(), "user\n")
         key = "A" * 43 + "="
-        wg.psk(nothing, f" {key}\n")
-        self.assertEqual(self.stored["vpn-wg.psk"], key + "\n")
-        self.assertRaises(wg.Refused, wg.psk, nothing, "short")
-        wg.psk(nothing, "")
-        self.assertNotIn("vpn-wg.psk", self.stored)
+        wg.psk(layers(), f" {key}\n")
+        self.assertEqual(self.kept("vpn-wg.psk"), key + "\n")
+        self.assertRaises(wg.Refused, wg.psk, layers(), "short")
+        wg.psk(layers(), "")
+        self.assertIsNone(self.kept("vpn-wg.psk"))
+
+
+class Kinds(Room):
+    def test_the_others_stop_before_the_one_of_the_settings_starts(self) -> None:
+        self.patch(tunnel, "ROOM", self.room)
+        self.patch(vpn, "STATE", self.room / "state")
+        done: list[str] = []
+        for name, kind in vpn.KINDS.items():
+            self.patch(kind, "stop", lambda name=name: done.append(f"{name} off"))
+            self.patch(kind, "start", lambda _, name=name: done.append(name))
+        for wanted, expected in (
+            ("openvpn", ["tailscale off", "wireguard off", "openvpn"]),
+            ("off", ["tailscale off", "openvpn off", "wireguard off"]),
+        ):
+            with self.subTest(wanted):
+                done.clear()
+                self.assertEqual(vpn.apply(layers(VPN=wanted)), 0)
+                self.assertEqual(done, expected)
+        self.assertEqual(vpn.status(layers(VPN="off")), "off")
 
 
 class OldDns(Room):
@@ -92,7 +147,7 @@ class Tailscale(Room):
             ({"BackendState": "Starting"}, "other Starting", "tailscale: Starting"),
         ):
             with self.subTest(line), mock.patch.object(tailscale, "_state", return_value=found):
-                self.assertEqual((tailscale.line(), tailscale.status()), (line, said))
+                self.assertEqual((tailscale.line(), tailscale.status(layers())), (line, said))
 
     def test_the_periodic_check_leaves_a_tailnet_that_is_up_alone(self) -> None:
         self.patch(tailscale.shutil, "which", lambda name: name)
@@ -103,10 +158,10 @@ class Tailscale(Room):
             with (
                 self.subTest(state),
                 mock.patch.object(tailscale, "_state", return_value={"BackendState": state}),
-                mock.patch.object(tailscale, "up", lambda: ups.append(1)),
+                mock.patch.object(tailscale, "start", lambda _: ups.append(1)),
                 mock.patch.object(tailscale.shell, "active", return_value=True),
             ):
-                vpn.check({"VPN": "tailscale"}.get)
+                vpn.check(layers(VPN="tailscale"))
                 self.assertEqual(bool(ups), again)
 
 

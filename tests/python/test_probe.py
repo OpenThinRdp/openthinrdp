@@ -7,8 +7,9 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, paths
+from otr import paths
 from otr.report import probe, share
+from fakes import layers
 
 SAVED = {"username": "thin", "password": "p|w=x y", "domain": "corp.example"}
 
@@ -47,8 +48,7 @@ class Test(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.run_dir = Path(folder.name)
         self.said, self.mounted = [], []
-        self.settings = conf.Layers(())
-        self.settings.layers = [{"MGMT_SHARE": "\\\\nas\\otr"}]
+        self.settings = layers(MGMT_SHARE="\\\\nas\\otr")
         for target, name, value in (
             (paths, "RUN", self.run_dir),
             (probe, "started_by_kiosk", lambda: False),

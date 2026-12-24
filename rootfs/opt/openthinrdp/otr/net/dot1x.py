@@ -20,9 +20,8 @@ import time
 from pathlib import Path
 
 from .. import conf, events, files, shell
-from . import Refused, carrier, eap, receive, run, store_secret, wifi, wired
+from . import Refused, carrier, eap, receive, run, wifi, wired
 from .dot1x_port import PRIVATE, PUB, make_rooms, signature, state, supervise, unit, wanted
-from .render import Get
 
 
 def apply_all(settings: conf.Layers) -> None:
@@ -33,7 +32,7 @@ def apply_all(settings: conf.Layers) -> None:
         for file in [*PUB.glob("*"), *PRIVATE.glob("*.hold")]:
             file.unlink()
         return
-    now = signature(wanted(settings.get))
+    now = signature(wanted(settings))
     for nic in wired():
         running = shell.active(unit(nic)) or state(nic).startswith("incomplete")
         if files.read(PRIVATE / f"{nic}.sig") != now or not running:
@@ -41,12 +40,12 @@ def apply_all(settings: conf.Layers) -> None:
             run("systemctl", "restart", "--no-block", unit(nic))
 
 
-def status(get: Get) -> str:
-    if get("DOT1X") == "off":
+def status(settings: conf.Layers) -> str:
+    if settings.get("DOT1X") == "off":
         return "off"
     states = "; ".join(f"{f.name}: {state(f.name)}" for f in sorted(PUB.glob("*")) if not f.name.startswith("."))
-    states = states or f"{get('DOT1X')}, not started (no wired adapter configured yet)"
-    warning = eap.warning(get)
+    states = states or f"{settings.get('DOT1X')}, not started (no wired adapter configured yet)"
+    warning = eap.warning(settings)
     return f"{states} - {warning}" if warning else states
 
 
@@ -80,7 +79,7 @@ def password(sent: str) -> str:
     line = sent.split("\n")[0]
     if not 1 <= len(line) <= 256:
         raise Refused("one line of 1 to 256 characters is needed")
-    store_secret("eap-password", line + "\n")
+    eap.PASSWORD.keep(line + "\n")
     events.event("802.1X: password received from the manager")
     _changed()
     return "password"
@@ -125,7 +124,7 @@ def _checked(room: Path, sent: str) -> tuple[str, str, str, str]:
     certificates, key = _unpack(room, sent)
     (room / "certs").write_text(certificates)
     crt, crt_args = str(room / "certs"), ("x509", "-in", str(room / "certs"), "-noout")
-    if not run("openssl", *crt_args).returncode == 0:
+    if run("openssl", *crt_args).returncode:
         raise Refused("no certificate")
     if not key:
         raise Refused("no private key")
@@ -151,7 +150,7 @@ def client(sent: str) -> str:
         certificates, key, subject, until = _checked(Path(room), sent)
     eap.DIR.mkdir(parents=True, exist_ok=True)
     files.write(eap.CERT, certificates)
-    store_secret("eap-client.key", key)
+    eap.CLIENT_KEY.keep(key)
     events.event(f"802.1X: client certificate received from the manager ({subject}, valid until {until})")
     _changed()
     return f"client {subject}, valid until {until}"
@@ -170,13 +169,13 @@ def main(arguments: list[str]) -> int:
         case ["apply"]:
             apply_all(conf.Layers())
         case ["status"]:
-            print(status(conf.Layers().get))
+            print(status(conf.Layers()))
         case ["password"]:
             return receive(password, 4096)
         case ["client"]:
             return receive(client, 262144)
         case _:
-            print("usage: dot1x.sh run IF | apply | status | password | client | wait IF | stop IF")
+            print("usage: dot1x.sh run IF | apply | status | password | client | wait IF | stop IF", file=sys.stderr)
             return 2
     return 0
 

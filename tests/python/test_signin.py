@@ -16,6 +16,7 @@ from otr.freerdp import Who
 from otr.kiosk import signin, state
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.session.run import Result
+from fakes import layers
 
 SETTINGS = {
     "LANGUAGE": "en",
@@ -62,9 +63,7 @@ class SignIn(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def layers(self) -> conf.Layers:
-        layers = conf.Layers(())
-        layers.layers = [self.values]
-        return layers
+        return layers(**self.values)
 
     async def request(self, operation: str, **_: object) -> client.Answer:
         self.asked.append(operation)

@@ -8,7 +8,7 @@ import socket
 import urllib.request
 from pathlib import Path
 
-from .. import events, files, paths, shell, signed
+from .. import conf, events, files, paths, shell, signed
 from . import run
 
 KEY = Path("/usr/share/keyrings/tailscale-archive-keyring.gpg")
@@ -40,7 +40,7 @@ def line() -> str:
             return f"other {re.sub(r'[^A-Za-z0-9 ._-]', '', other)[:40]}"
 
 
-def status() -> str:
+def status(_settings: conf.Layers) -> str:
     kind, _, data = line().partition(" ")
     said = {
         "notinstalled": "not installed (no Internet when it was turned on: it installs at the next try)",
@@ -88,7 +88,7 @@ def install() -> None:
         events.event(f"Tailscale could not be installed ({why or 'no Internet, or no package for this processor'})")
 
 
-def up() -> None:
+def start(_settings: conf.Layers) -> None:
     install()
     if shutil.which("tailscale"):
         run("systemctl", "enable", "--now", "tailscaled.service")
@@ -98,16 +98,16 @@ def up() -> None:
     _write(line())
 
 
-def check() -> None:
+def check(settings: conf.Layers) -> None:
     """At every report: nothing to start while the tailnet is up."""
     active = shutil.which("tailscale") and shell.active("tailscaled.service")
     if active and _state().get("BackendState") == "Running":
         _write(line())
     else:
-        up()
+        start(settings)
 
 
-def down() -> None:
+def stop() -> None:
     if shutil.which("tailscale"):
         if shell.active("tailscaled.service"):
             run("tailscale", "down")

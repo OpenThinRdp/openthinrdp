@@ -21,7 +21,7 @@ def _fixed_nic(settings: conf.Layers) -> str:
 
 def write(settings: conf.Layers) -> bool:
     """True when a file of networkd changed."""
-    wanted = text.networks(settings.get, _fixed_nic(settings))
+    wanted = text.networks(settings, _fixed_nic(settings))
     NETDIR.mkdir(parents=True, exist_ok=True)
     stale = [f for f in NETDIR.glob("??-otr-*.network") if f.name not in wanted]
     for file in stale:

@@ -6,8 +6,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import apply, conf, paths, stats
+from otr import apply, paths, stats
 from otr.kiosk import keyboard
+from fakes import layers
 
 
 class Steps(unittest.TestCase):
@@ -38,10 +39,8 @@ class Steps(unittest.TestCase):
         return "enabled\n" if command[-1] in self.enabled else "disabled\n"
 
     def run_of(self, now: bool = False, **given: str) -> apply.Run:
-        settings = conf.Layers(())
-        settings.layers = [given]
         self.ran.clear()
-        return apply.Run(settings, now)
+        return apply.Run(layers(**given), now)
 
     def test_units_are_touched_only_when_not_so_yet(self) -> None:
         self.enabled = {"on"}

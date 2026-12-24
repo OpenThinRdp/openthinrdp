@@ -14,91 +14,80 @@ its public key goes to the report. OpenVPN and Tailscale are their own services;
 (resolvectl)."""
 
 import os
-import shutil
 import sys
+from typing import Protocol
 
-from .. import conf, events, files
-from . import receive, secret_path, tailscale
-from .openvpn import UP, auth, ovpn_check, ovpn_run, ovpn_start, ovpn_stop, ovpn_updown, profile
-from .render import Get
+from .. import conf, events
+from . import openvpn, receive, tailscale, wg
 from .tunnel import ROOM, STATE, lock
-from .wg import psk, public, wg_check, wg_down, wg_status, wg_up
+
+
+class Kind(Protocol):
+    """A module per kind of VPN."""
+
+    def start(self, settings: conf.Layers, /) -> None: ...
+    def stop(self) -> None: ...
+    def check(self, settings: conf.Layers, /) -> None: ...
+    def status(self, settings: conf.Layers, /) -> str: ...
+
+
+KINDS: dict[str, Kind] = {"tailscale": tailscale, "openvpn": openvpn, "wireguard": wg}
 
 
 def apply(settings: conf.Layers) -> int:
+    """The tunnel of the settings started once those of the other kinds are down."""
     with lock(float(os.environ.get("OTR_LOCK_WAIT", "300"))) as mine:
         if not mine:
             events.event("VPN: the lock of the tunnel was not released in time, gave up")
             return 1
-        kind, get = settings.get("VPN"), settings.get
-        if kind != "tailscale":
-            tailscale.down()
-        if kind != "openvpn":
-            ovpn_stop()
-        if kind != "wireguard":
-            wg_down()
-        match kind:
-            case "wireguard":
-                wg_up(get)
-            case "openvpn":
-                ovpn_start(get)
-            case "tailscale":
-                tailscale.up()
-            case _:
-                STATE.unlink(missing_ok=True)
+        wanted = settings.get("VPN")
+        for name, kind in KINDS.items():
+            if name != wanted:
+                kind.stop()
+        if wanted in KINDS:
+            KINDS[wanted].start(settings)
+        else:
+            STATE.unlink(missing_ok=True)
     return 0
 
 
-def check(get: Get) -> None:
+def check(settings: conf.Layers) -> None:
     with lock(0) as mine:
-        if mine:
-            match get("VPN"):
-                case "wireguard":
-                    wg_check(get)
-                case "openvpn":
-                    ovpn_check(get)
-                case "tailscale":
-                    tailscale.check()
+        if mine and (kind := KINDS.get(settings.get("VPN"))):
+            kind.check(settings)
 
 
-def status(get: Get) -> str:
-    match get("VPN"):
-        case "wireguard":
-            return wg_status(get)
-        case "openvpn":
-            return "openvpn: up" if UP.exists() else (files.read(STATE) or "openvpn: down").strip()
-        case "tailscale":
-            return tailscale.status()
-    return "off"
+def status(settings: conf.Layers) -> str:
+    kind = KINDS.get(settings.get("VPN"))
+    return kind.status(settings) if kind else "off"
 
 
-SENT = {"profile": (profile, 262144), "auth": (auth, 4096), "psk": (psk, 200)}
+SENT = {"profile": (openvpn.profile, 262144), "auth": (openvpn.account, 4096), "psk": (wg.psk, 200)}
 
 
 def main(arguments: list[str]) -> int:
     if os.getuid() == 0:
         ROOM.mkdir(mode=0o700, parents=True, exist_ok=True)
     settings = conf.Layers()
-    get = settings.get
     match arguments:
         case ["apply"]:
             return apply(settings)
         case ["check"]:
-            check(get)
+            check(settings)
         case ["status"]:
-            print(status(get))
+            print(status(settings))
         case ["pubkey"]:
-            if (private := files.value(secret_path("vpn-wg.key"))) and shutil.which("wg"):
-                print(public(private))
+            if key := wg.public():
+                print(key)
         case ["profile" | "auth" | "psk" as what]:
             take, limit = SENT[what]
-            return receive(lambda sent: take(get, sent), limit)
+            return receive(lambda sent: take(settings, sent), limit)
         case ["openvpn-run"]:
-            return ovpn_run(get)
+            return openvpn.serve(settings)
         case ["openvpn-up" | "openvpn-down" as what, *_]:
-            ovpn_updown(get, what == "openvpn-up", dict(os.environ))
+            openvpn.turned(settings, what == "openvpn-up", dict(os.environ))
         case _:
-            print("usage: vpn.sh apply | check | status | pubkey | profile | auth | psk")
+            print("usage: vpn.sh apply | check | status | pubkey | profile | auth | psk", file=sys.stderr)
             return 2
     return 0
 

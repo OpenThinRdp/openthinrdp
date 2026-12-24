@@ -5,27 +5,33 @@ import re
 import shutil
 import subprocess
 import time
-from pathlib import Path
+from collections.abc import Iterator
 
-from .. import events, files, paths
-from . import Refused, run, secret_path, store_secret, switched
-from .render import Get, domain
-from .tunnel import ROOM, dns_off, dns_on, say
+from .. import conf, events, files, paths, shell
+from ..secret import Secret
+from ..settings import values
+from . import Refused, run, switched
+from .render import domain
+from .tunnel import ROOM, STATE, dns_off, dns_on, say
 
 UP = ROOM / "openvpn.up"
-
-REFUSED = ROOM / "openvpn.authfail"
-
+AUTH_REFUSED = ROOM / "openvpn.authfail"
 SERVICE = "openthinrdp-vpn.service"
+PROFILE, ACCOUNT = Secret("vpn-openvpn.conf"), Secret("vpn-openvpn.auth")
+# every option of openvpn(8) that runs a program, loads code, writes a file or takes the output away from the service
+RUNS = frozenset(
+    """script-security up down up-restart route-up route-pre-down ipchange iproute dns-updown tls-verify tls-export-cert
+    tls-crypt-v2-verify auth-user-pass-verify client-connect client-disconnect client-crresponse learn-address plugin
+    engine providers pkcs11-providers config cd chroot tmp-dir daemon inetd syslog log log-append status writepid genkey
+    ifconfig-pool-persist replay-persist port-share""".split()
+)
+# "setenv" gives a variable to the scripts too, and bash runs what is in some (BASH_ENV): only those of client profiles
+VARIABLES = re.compile(r"FORWARD_COMPATIBLE|CLIENT_CERT|SERVER_POLL_TIMEOUT|PUSH_PEER_INFO|GENERIC_CONFIG|(UV|IV)_\w+")
+WORD = re.compile(r"""\s*(?:"((?:\\.|[^"\\])*)"|'([^']*)'|((?:\\.|[^\s\\#;"'])(?:\\.|[^\s\\])*))""", re.ASCII)
 
 
-# --- OpenVPN ----------------------------------------------------------------------------------------------------------
-def _active(unit: str) -> bool:
-    return run("systemctl", "is-active", "-q", unit).returncode == 0
-
-
-def ovpn_stop() -> None:
-    active = _active(SERVICE)
+def stop() -> None:
+    active = shell.active(SERVICE)
     if active:
         run("systemctl", "stop", SERVICE)
     if active or UP.exists():
@@ -35,33 +41,47 @@ def ovpn_stop() -> None:
         events.event("VPN: OpenVPN stopped")
 
 
-def ovpn_start(get: Get) -> None:
+def start(settings: conf.Layers) -> None:
     if not shutil.which("openvpn") and run(str(paths.HOME / "need.sh"), "openvpn").returncode:
         say("openvpn: openvpn could not be installed (no Internet?)")
         return
-    if not files.read(secret_path("vpn-openvpn.conf")):
+    if not PROFILE.read():
         say("openvpn: no profile (send it from the manager: VPN profile...)")
         return
     # routes and DNS are options of the openvpn command: changed, the tunnel is made again
-    wanted, kept = f"{get('VPN_ROUTES')}|{get('VPN_DNS')}", ROOM / "openvpn.sig"
-    active = _active(SERVICE)
+    wanted, kept = f"{settings.get('VPN_ROUTES')}|{settings.get('VPN_DNS')}", ROOM / "openvpn.sig"
+    active = shell.active(SERVICE)
     if active and files.read(kept) == wanted:
         return
     files.write(kept, wanted)
-    if not (active or REFUSED.exists()):
+    if not (active or AUTH_REFUSED.exists()):
         say("openvpn: connecting")
     run("systemctl", "restart" if active else "start", "--no-block", SERVICE)
 
 
-def openvpn_command(get: Get, profile: Path, auth: Path) -> list[str]:
-    command = ["openvpn", "--config", str(profile)]
-    if files.read(auth):
-        command += ["--auth-user-pass", str(auth)]
-    for route in re.findall(r"[^ ,;]+", get("VPN_ROUTES")):
+def check(settings: conf.Layers) -> None:
+    if not switched() and (kept := (files.read(UP) or "").split()):  # DHCP wrote resolv.conf again
+        dns_on(kept[0], kept[1:], domain(settings))
+
+
+def status(_settings: conf.Layers) -> str:
+    return "openvpn: up" if UP.exists() else files.value(STATE) or "openvpn: down"
+
+
+# --- what the service runs --------------------------------------------------------------------------------------------
+def command(settings: conf.Layers) -> list[str]:
+    account = ["--auth-user-pass", str(ACCOUNT.path())] if ACCOUNT.read() else []
+    routes = []
+    for route in values.words(settings.get("VPN_ROUTES")):
         network = ipaddress.ip_network(route, strict=False)
-        command += ["--route", str(network.network_address), str(network.netmask)]
+        routes += ["--route", str(network.network_address), str(network.netmask)]
     script = f"{paths.HOME}/vpn.sh openvpn-"
-    return command + [
+    return [
+        "openvpn",
+        "--config",
+        str(PROFILE.path()),
+        *account,
+        *routes,
         "--auth-nocache",
         "--auth-retry",
         "none",
@@ -78,35 +98,34 @@ def openvpn_command(get: Get, profile: Path, auth: Path) -> list[str]:
     ]
 
 
-def ovpn_run(get: Get) -> int:
-    profile = secret_path("vpn-openvpn.conf")
-    if not files.read(profile):
+def serve(settings: conf.Layers) -> int:
+    """openthinrdp-vpn.service: openvpn, and what it says."""
+    if not PROFILE.read():
         return 1
     # user or password refused: the next try in an hour, or as soon as the manager sends them again. Tried again every
     # 15 s (the service restarts) a wrong password would lock the account on a server that checks a domain
-    if REFUSED.exists():
+    if AUTH_REFUSED.exists():
         when = time.strftime("%H:%M", time.localtime(time.time() + 3600))
         say(
             f"openvpn: user or password refused by the server, next try {when} (send them again from the "
             "manager: VPN profile...)"
         )
         time.sleep(3600)
-        REFUSED.unlink(missing_ok=True)
-    command = openvpn_command(get, profile, secret_path("vpn-openvpn.auth"))
+        AUTH_REFUSED.unlink(missing_ok=True)
     with subprocess.Popen(
-        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"
+        command(settings), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"
     ) as tunnel:
         assert tunnel.stdout
         for line in tunnel.stdout:
             print(line, end="", flush=True)
             if "AUTH_FAILED" in line:
-                REFUSED.touch()
+                AUTH_REFUSED.touch()
                 events.event("VPN: OpenVPN user or password refused by the server: next try in an hour")
     return tunnel.returncode
 
 
-def ovpn_updown(get: Get, up: bool, environment: dict[str, str]) -> None:
-    """Called by openvpn, with what the server pushes in the environment."""
+def turned(settings: conf.Layers, up: bool, environment: dict[str, str]) -> None:
+    """Called by openvpn when the tunnel is up or down, with what the server pushes in the environment."""
     if not up:
         dns_off()
         UP.unlink(missing_ok=True)
@@ -114,59 +133,64 @@ def ovpn_updown(get: Get, up: bool, environment: dict[str, str]) -> None:
         events.event("VPN: OpenVPN disconnected")
         return
     pushed = (environment.get(f"foreign_option_{n}", "").split() for n in range(1, 31))
-    servers = get("VPN_DNS").split() or [w[2] for w in pushed if w[:2] == ["dhcp-option", "DNS"] and len(w) > 2]
-    dns_on(environment.get("dev", "tun0"), servers, domain(get))
-    files.write(UP, " ".join([environment.get("dev", "tun0"), *servers]))
+    servers = settings.get("VPN_DNS").split() or [
+        words[2] for words in pushed if words[:2] == ["dhcp-option", "DNS"] and len(words) > 2
+    ]
+    device = environment.get("dev", "tun0")
+    dns_on(device, servers, domain(settings))
+    files.write(UP, " ".join([device, *servers]))
     say("openvpn: up")
-    events.event(f"VPN: OpenVPN connected ({environment.get('dev')}, {environment.get('ifconfig_local', '?')})")
-
-
-def ovpn_check(get: Get) -> None:
-    if not switched() and (kept := (files.read(UP) or "").split()):  # DHCP wrote resolv.conf again
-        dns_on(kept[0], kept[1:], domain(get))
+    events.event(f"VPN: OpenVPN connected ({device}, {environment.get('ifconfig_local', '?')})")
 
 
 # --- what the manager sends -------------------------------------------------------------------------------------------
-# every option of openvpn(8) that runs a program, loads code or writes a file; a line can name it with "--" and in
-# quotes
-RUNS = re.compile(
-    r"""^[ \t]*["']?(--)?(script-security|up|down|up-restart|route-up|route-pre-down|ipchange|iproute|tls-verify|"""
-    r"""tls-export-cert|auth-user-pass-verify|client-connect|client-disconnect|learn-address|plugin|"""
-    r"""management[a-z-]*|daemon|inetd|log|log-append|writepid|cd|chroot|status|config|tmp-dir|engine|providers|"""
-    r"""pkcs11-providers|"""
-    r"""ifconfig-pool-persist)["']?([ \t]|$)""",
-    re.MULTILINE | re.IGNORECASE,
-)
+def _options(sent: str) -> Iterator[list[str]]:
+    """The words of each line as openvpn reads them: in quotes, with a backslash before any character, "--" before the
+    name, "setenv opt" before an option it may not know."""
+    for line in sent.split("\n"):
+        found, at = [], 0
+        while word := WORD.match(line, at):
+            quoted, plain, bare = word.groups()
+            found.append(plain if plain is not None else re.sub(r"\\(.)", r"\1", quoted or bare or ""))
+            at = word.end()
+        while found[:2] == ["setenv", "opt"]:
+            found = found[2:]
+        if found:
+            yield [found[0].removeprefix("--").lower(), *found[1:]]
 
 
-def _restart_openvpn(get: Get) -> None:
-    REFUSED.unlink(missing_ok=True)
-    if get("VPN") == "openvpn":
+def _refused(name: str, *rest: str) -> bool:
+    if name == "setenv":
+        return not (rest and VARIABLES.fullmatch(rest[0]))
+    return name in RUNS or name.startswith("management")
+
+
+def _restart(settings: conf.Layers) -> None:
+    AUTH_REFUSED.unlink(missing_ok=True)
+    if settings.get("VPN") == "openvpn":
         run("systemctl", "restart", "--no-block", SERVICE)
 
 
-def profile(get: Get, sent: str) -> str:
-    if not re.search(r"^[ \t]*(remote|client)([ \t]|$)", sent, re.MULTILINE):
+def profile(settings: conf.Layers, sent: str) -> str:
+    options = list(_options(sent.lstrip("\ufeff")))
+    if not any(name in ("remote", "client") for name, *_ in options):
         raise Refused("not an OpenVPN client profile (no remote or client line)")
-    if RUNS.search(sent):
-        raise Refused(
-            "the profile runs commands or writes files (script-security, up/down, iproute, plugin...): "
-            "remove those lines"
-        )
-    store_secret("vpn-openvpn.conf", sent)
-    remote = re.search(r"^[ \t]*remote[ \t]+(\S+)[ \t]*(\S*)", sent, re.MULTILINE)
-    events.event(f"VPN: OpenVPN profile received from the manager ({':'.join(remote.groups()) if remote else ''})")
-    _restart_openvpn(get)
-    if get("VPN") == "openvpn":  # the first profile: the service is not running yet
-        ovpn_start(get)
+    if refused := next((" ".join(option[:2]) for option in options if _refused(*option)), ""):
+        raise Refused(f"the profile runs commands or writes files ({refused[:80]}): remove those lines")
+    PROFILE.keep(sent)
+    remote = next((":".join(option[1:3]) for option in options if option[0] == "remote"), "")
+    events.event(f"VPN: OpenVPN profile received from the manager ({remote})")
+    _restart(settings)
+    if settings.get("VPN") == "openvpn":  # the first profile: the service is not running yet
+        start(settings)
     return "profile"
 
 
-def auth(get: Get, sent: str) -> str:
+def account(settings: conf.Layers, sent: str) -> str:
     lines = sent.splitlines()[:2]
     if len(lines) < 2 or not lines[0]:
         raise Refused("two lines are needed: user and password")
-    store_secret("vpn-openvpn.auth", "\n".join(lines) + "\n")
+    ACCOUNT.keep("\n".join(lines) + "\n")
     events.event("VPN: OpenVPN user and password received from the manager")
-    _restart_openvpn(get)
+    _restart(settings)
     return "auth"
