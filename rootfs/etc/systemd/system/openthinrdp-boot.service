@@ -5,8 +5,8 @@ Wants=network-pre.target
 
 [Service]
 Type=oneshot
-ExecStart=/opt/openthinrdp/boot.sh
-# the first start on a PC may wait up to 15 minutes for the initramfs lock (boot.sh): an explicit limit above that
+ExecStart=/opt/openthinrdp/run boot
+# the first start on a PC may wait up to 15 minutes for the initramfs lock (otr/initramfs.py): an explicit limit above that
 TimeoutStartSec=20min
 # runs while the screen of the kiosk starts: the screen comes first (the network waits on DHCP, not on the processor)
 Nice=10

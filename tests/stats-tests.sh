@@ -2,7 +2,6 @@
 # order.
 # --- anonymous data: full by default, errors only, off; what each sends; nothing reaches PostHog (a local stand-in)
 # has_all TEXT EVENT ITEM...: every item is a line "EVENT ITEM" of TEXT; the missing ones are named
-. $OTR/lib/netif.sh
 has_all() {
   local s=$1 e=$2 x m=""; shift 2
   for x in "$@"; do printf "%s
@@ -300,23 +299,6 @@ ok "anonymous data: no answer = not marked as sent, tried again at the next repo
 ok "no client script calls curl (not in the image)" '! grep -nE "^[^#]*\bcurl " $OTR/*.sh $OTR/lib/*.sh'
 rm -rf "$SB" /var/lib/openthinrdp/stats-sent
 cp /tmp/events.keep $OTR_EVENTS
-# at shutdown (openthinrdp-keep-log.service): the FreeRDP log kept, a FreeRDP still running said and its threads kept
-: >$OTR_EVENTS
-rm -f $OTR_KRUN/kiosk.log.prev
-cp /bin/sleep /tmp/xfreerdp3
-/tmp/xfreerdp3 30 &
-XF=$!
-echo "session log line" >$OTR_KRUN/kiosk.log
-$OTR/keep-session-log.sh
-ok "at shutdown: the FreeRDP log kept as last-session.log; a session still open is said, its threads kept" 'grep -q "session log line" /var/log/openthinrdp/last-session.log &&
-  grep -q "power off with a session still open (FreeRDP $XF)" $OTR_EVENTS && grep -q "^=== .* FreeRDP $XF" /var/log/openthinrdp/session-hang.log'
-kill $XF 2>/dev/null
-rm -f /tmp/xfreerdp3 $OTR_KRUN/kiosk.log $OTR_KRUN/kiosk.log.prev
-: >$OTR_EVENTS
-$OTR/keep-session-log.sh
-ok "at shutdown with no session since the start: the last kept log stays, nothing said" 'grep -q "session log line" /var/log/openthinrdp/last-session.log && ! grep -q "power off" $OTR_EVENTS &&
-  grep -q "openthinrdp-keep-log.service" /src/management/publish/install.sh'
-rm -f /var/log/openthinrdp/last-session.log
 mv /tmp/events.keep $OTR_EVENTS
 
 # --- diagnostics (diag-bundle.sh): one file for the administrator, without the secrets; asked by the manager
@@ -337,14 +319,6 @@ $OTR/diag-bundle.sh watchdog >/dev/null
 $OTR/diag-bundle.sh watchdog >/dev/null
 ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(ls $OTR_LIB/diag/*-watchdog.tar.gz | wc -l) -eq 1 ] && grep -q "diagnostics collected (watchdog)" $OTR_EVENTS'
 # (the request and the sending: update-cut-tests.sh runs report_send)
-# keep-session-log.sh with a session open (a pgrep stand-in)
-DG=/tmp/dg
-mkdir -p $DG/bin
-printf '#!/bin/bash\necho 999999\n' >$DG/bin/pgrep
-chmod +x $DG/bin/pgrep
-printf '#!/bin/bash\necho "$*" >> /tmp/dg/asked\n' >$OTR/diag-bundle.sh
-ok "diagnostics: a power off in a session makes the bundle (keep-session-log.sh), and only the one" 'PATH=$DG/bin:$PATH bash $OTR/keep-session-log.sh >/dev/null 2>&1 && [ "$(cat $DG/asked)" = power-off ]'
-rm -rf $DG
 cp -a /tmp/conf.keep3 $OTR_CONF
 rm -f /tmp/conf.keep3
 rm -f $OTR_PIN $OTR_PIN_SITE

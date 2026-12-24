@@ -3,20 +3,20 @@
 import shutil
 from pathlib import Path
 
-from .. import conf, events, files, paths, shell
+from .. import conf, events, files, paths
 from . import render as text
-from . import RECORD, dot1x, run, switched, wired, wireless
+from . import RECORD, carrier, dot1x, run, switched, wired, wireless
 
 NETDIR = Path("/etc/systemd/network")
 WIFI_ON = paths.STATE / "wifi-on"  # read by openthinrdp-wifi@.service, also before anything applies the settings
 
 
 def _fixed_nic(settings: conf.Layers) -> str:
-    """The adapter of the fixed address: the main one (lib/netif.sh), always a cable."""
+    """The adapter of the fixed address: the first with a cable in, else the first. Never the Wi-Fi."""
     if settings.get("NETMODE") != "static":
         return ""
-    main = shell.call("common netif", "main_nic").stdout.decode().strip()
-    return next(iter(wired()), "") if main in wireless() else main
+    adapters = wired()
+    return next((nic for nic in adapters if carrier(nic)), "") or next(iter(adapters), "")
 
 
 def write(settings: conf.Layers) -> bool:

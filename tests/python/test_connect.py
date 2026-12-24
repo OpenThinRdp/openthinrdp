@@ -32,6 +32,21 @@ class Ways(Device):
         self.patch(ports, "knock", lambda *_: time.sleep(0.3))  # names that no DNS answers for take longer
         self.assertEqual(asyncio.run(ports.state("nobody", port, 0.05)), "silent")
 
+    def test_the_computers_with_remote_desktop_near_here(self) -> None:
+        """By name only when it leads back to the same address; this device is not one."""
+        names = {"192.0.2.7": "till.example.test", "192.0.2.8": "old-name.example.test"}
+        here = {"till": "192.0.2.7", "old-name": "192.0.2.99"}
+
+        def name(address: str) -> tuple[str, list[str], list[str]]:
+            if address not in names:
+                raise socket.herror
+            return names[address], [], [address]
+
+        self.patch(ports, "knock", lambda a, *_: "open" if a in {*names, "192.0.2.5", "192.0.2.9"} else "refused")
+        self.patch(socket, "gethostbyaddr", name)
+        self.patch(socket, "getaddrinfo", lambda host, *_: [(0, 0, 0, "", (here[host], 0))])
+        self.assertEqual(ports.scan("192.0.2.9"), ["192.0.2.5", "till", "192.0.2.8"])
+
     def test_the_brokers_in_turn(self) -> None:
         self.assertEqual([connect.broker_for(n, "a", ["b", "c"]) for n in range(1, 7)], ["a", "a", "b", "c", "b", "c"])
         self.assertEqual(connect.broker_for(5, "a", []), "a")

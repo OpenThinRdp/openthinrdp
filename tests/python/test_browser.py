@@ -123,9 +123,8 @@ class Installs(debs.Mirror):
             (install, "TABLE", self.table),
             (install, "CHROMIUM", self.chromium),
             (install, "available", lambda: self.table),
-            (install, "event", self.said.append),
             (install.need, "LOCK", self.folder / "need.lock"),
-            (install.need, "event", self.said.append),
+            (install.events, "event", self.said.append),
             (install.need.paths, "LOG", self.folder),
             (install.policy, "write", lambda _: None),
         ):

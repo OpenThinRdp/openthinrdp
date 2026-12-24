@@ -53,7 +53,7 @@ class Brought(unittest.TestCase):
         self.valid = True
         for target, name, value in (
             (keep.events, "event", self.said.append),
-            (keep.shell, "succeeds", lambda *_: self.valid),
+            (keep, "_valid", lambda _: self.valid),
         ):
             patch = mock.patch.object(target, name, value)
             patch.start()

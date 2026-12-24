@@ -9,25 +9,10 @@ OTR_LOG=/var/log/openthinrdp
 OTR_EVENTS=$OTR_LOG/events.log
 # the account that runs the X session and the kiosk (no password, no shell login over the network)
 OTR_KIOSK_USER=kiosk
-# the files the kiosk writes for root (its FreeRDP log, the quality of the session, an update accepted...): a directory
-# of its own (openthinrdp-session.service makes it), never /tmp. Root reads them only with kread, as data.
+# the files the kiosk writes for root (otr/device.py kiosk_file reads them)
 OTR_KRUN=/run/openthinrdp/kiosk
-
-# kread <name> <bytes>: a file of OTR_KRUN, at most its last <bytes>, read with the rights of the kiosk account when
-# root reads it (a link the kiosk put there in place of its file, to a file of root, gives nothing)
-kread() {
-  local f=$OTR_KRUN/${1##*/} u g
-  if [ "$(id -u)" = 0 ]; then
-    u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) && g=$(id -g "$OTR_KIOSK_USER" 2>/dev/null) || return 1
-    setpriv --reuid="$u" --regid="$g" --clear-groups -- tail -c "$2" -- "$f" 2>/dev/null
-  else tail -c "$2" -- "$f" 2>/dev/null; fi
-}
 # the hash of the PIN of the settings the image or a package brought, in a file of root (otr/settings/pin.py)
 OTR_PIN_SITE=$OTR_ETC/settings-pin-site
-
-# otr_name_ok NAME: a name from outside (a stick label, a group, a file name) is safe to put in a path as one name: not
-# empty, no "/", no control character, no leading dot (so never "." or "..", which would walk out of the directory)
-otr_name_ok() { [[ -n ${1-} && $1 != .* && $1 != */* && $1 != *[[:cntrl:]]* ]]; }
 
 # cfg KEY: value of a setting. The first file that defines the key wins (device, then site, then defaults),
 # so an empty value in the device file deliberately clears a site default. The spaces around the value are dropped,
@@ -64,28 +49,6 @@ kv() {
   }; done
   return 1
 }
-# bg_light TOP BOTTOM: the two background colours (#rrggbb) are light on average (perceived brightness over half)
-bg_light() {
-  local c s=0 n=0
-  for c in "$1" "$2"; do
-    [[ $c =~ ^#[0-9a-fA-F]{6}$ ]] || continue
-    s=$((s + 299 * 16#${c:1:2} + 587 * 16#${c:3:2} + 114 * 16#${c:5:2}))
-    n=$((n + 1))
-  done
-  [ $n -gt 0 ] && [ $((s / n)) -gt 127500 ]
-}
-# rgb #rrggbb: "r, g, b" between 0 and 1, as Plymouth wants it (the image build uses it too)
-rgb() {
-  local h=${1#\#}
-  local red=$((16#${h:0:2})) green=$((16#${h:2:2})) blue=$((16#${h:4:2}))
-  awk -v r=$red -v g=$green -v b=$blue 'BEGIN{ printf "%.3f, %.3f, %.3f", r/255, g/255, b/255 }'
-}
-# the image's own boot picture for these colours: the project's logo is white and blue with a glow, transparent for
-# the dark backgrounds; on light ones it is washed out, so there the same logo on its dark card. A picture of
-# the site has no card next to it and is always used as it is.
-otr_image_splash() { if [ -f "$OTR/branding/splash-card.png" ] &&
-  bg_light "$1" "$2"; then echo "$OTR/branding/splash-card.png"; else echo "$OTR/branding/splash.png"; fi; }
-
 # event log: one line per event, English, sent to the management folder by report.sh. Written under a lock of the file
 # (flock), which report.sh takes too when it cuts the log: a line written meanwhile is never lost
 ev() {
@@ -99,65 +62,6 @@ ev() {
 # an installed system that boots its own initramfs (not the live system of the ISO): GRUB on a PC, the firmware
 # partition of the Raspberry Pi image (raspi-firmware copies every new initramfs there)
 otr_installed() { { [ -f /etc/default/grub ] && [ -d /boot/grub ]; } || [ -f /boot/firmware/config.txt ]; }
-# Secure Boot on (UEFI's variable SecureBoot is 1): the kernel then loads only signed modules (Broadcom's wl is not)
-secure_boot() {
-  local var=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
-  [ "$(od -An -t u1 $var 2>/dev/null | awk '{print $NF}')" = 1 ]
-}
-# ca_trust [NOTE]: the certificate authorities of the site ($OTR_ETC/ca/*.crt: of the image, of an update, the
-# manager's) in the system trust store too, not only in Chromium, so FreeRDP (RDP_CERT=verify), curl and Python trust
-# them. Only when they changed (apply.sh, report.sh); NOTE goes into the event
-ca_trust() {
-  local d=/usr/local/share/ca-certificates/openthinrdp n
-  [ "$(cat "$OTR_ETC"/ca/*.crt 2>/dev/null | sha256sum)" != "$(cat "$d"/*.crt 2>/dev/null | sha256sum)" ] || return 0
-  # the new set is made in a folder of its own and put in place only when every file was copied: a failed copy leaves
-  # the trust store as it was, not empty (no certificate files at all in $OTR_ETC/ca is a real, empty set)
-  n="$d.new"
-  rm -rf "$n"
-  mkdir -p "$n" || return 1
-  if compgen -G "$OTR_ETC/ca/*.crt" >/dev/null && ! cp "$OTR_ETC"/ca/*.crt "$n"/ 2>/dev/null; then
-    rm -rf "$n"
-    ev "certificate authorities of the site: not copied, the system trust store is as it was"
-    return 1
-  fi
-  rm -rf "$d.old"
-  if { [ ! -e "$d" ] || mv "$d" "$d.old"; } && mv "$n" "$d"; then
-    rm -rf "$d.old"
-  else
-    [ -e "$d.old" ] && [ ! -e "$d" ] && mv "$d.old" "$d"
-    rm -rf "$n"
-    ev "certificate authorities of the site: not put in place, the system trust store is as it was"
-    return 1
-  fi
-  update-ca-certificates --fresh >/dev/null 2>&1 &&
-    ev "certificate authorities of the site: $(find "$d" -name '*.crt' 2>/dev/null |
-      wc -l) in the system trust store${1:+ ($1)}"
-}
-# grub_setup: the boot menu of a PC installed from the ISO, once. Direct and silent: no menu, no kernel or systemd
-# messages, the splash until the sign-in screen. Installed alongside Windows (the installer's entry of that name, the
-# mark $OTR_LIB/.dualboot): the menu stays, 5 s, with Windows in it. One update-grub for both; a failed one is tried
-# again at the next start. At the end of the installation (install-finish.sh: the first start is silent
-# too, no messages of systemd) and at boot (boot.sh: a PC installed before). OTR_GRUB: the tests.
-grub_setup() {
-  local g=${OTR_GRUB:-/etc/default/grub} m="" k
-  [ -f "$g" ] && [ -d "${OTR_GRUB_DIR:-/boot/grub}" ] || return 0
-  if [ ! -f "$OTR_LIB/.grub-silent" ]; then
-    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' "$g"
-    grep -q '^GRUB_TIMEOUT_STYLE' "$g" || echo 'GRUB_TIMEOUT_STYLE=hidden' >>"$g"
-    local cmdline="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0"
-    sed -i "s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=\"$cmdline\"/" "$g"
-    m=.grub-silent
-  fi
-  if [ -f "$OTR_LIB/.dualboot" ] && [ ! -f "$OTR_LIB/.grub-dualboot" ]; then
-    sed -i -e 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/' -e 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=menu/' \
-      -e 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=OpenThinRDP/' -e '/^#*GRUB_DISABLE_OS_PROBER=/d' "$g"
-    echo 'GRUB_DISABLE_OS_PROBER=false' >>"$g"
-    m="$m .grub-dualboot"
-  fi
-  [ -n "$m" ] || return 0
-  update-grub >/dev/null 2>&1 || return 1
-  for k in $m; do touch "$OTR_LIB/$k"; done
-}
 # architecture of this device: amd64 on a PC, arm64 on a Raspberry Pi (OTR_ARCH: the tests)
 otr_arch() { echo "${OTR_ARCH:-$(dpkg --print-architecture 2>/dev/null)}"; }
 # the packages of a package list (image/packages.list) for one architecture: what is between "#if ARCHITECTURES
@@ -175,31 +79,4 @@ pkg_debs() {
     x=$(dpkg-deb -f "$d" Architecture 2>/dev/null)
     if [ "$x" = all ] || [ "$x" = "$a" ]; then echo "$d"; fi
   done
-}
-
-# What a stuck FreeRDP was doing, before it is killed: its threads (state, where they sleep, the system call they
-# wait in), with eu-stack their stacks when it is installed, and the end of its log. Kept across a restart in
-# session-hang.log (prepared by boot.sh, at most 1 MB), read over SSH. The whole log of the session is in OTR_KRUN, and
-# kept at shutdown as last-session.log (keep-session-log.sh). From the kiosk watchdog, and at shutdown.
-hang_report() {
-  local f=$OTR_LOG/session-hang.log t v
-  v=$(dpkg-query -W -f '${Version}' libfreerdp-client3-3 2>/dev/null)
-  {
-    echo "=== $(date '+%Y-%m-%d %H:%M:%S') FreeRDP $1 ($v), sockets:"
-    ss -tunpH 2>/dev/null | grep "pid=$1," | awk '{print "  " $1, $2, "unread", $3, "unsent", $4}'
-    for t in /proc/"$1"/task/*; do
-      printf '  %-16s %s wchan=%s syscall=%s\n' \
-        "$(cat "$t/comm" 2>/dev/null)" \
-        "$(awk '{print $3}' "$t/stat" 2>/dev/null)" \
-        "$(cat "$t/wchan" 2>/dev/null)" \
-        "$(cut -d' ' -f1 "$t/syscall" 2>/dev/null)"
-    done
-    command -v eu-stack >/dev/null && timeout 20 eu-stack -p "$1" 2>&1 | head -400
-    echo "--- end of the FreeRDP log"
-    kread kiosk.log 200000 | tail -80
-  } >>"$f" 2>/dev/null
-  if [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt 1000000 ]; then
-    tail -c 500000 "$f" >"$f.tmp" 2>/dev/null && cat "$f.tmp" >"$f"
-    rm -f "$f.tmp"
-  fi
 }

@@ -21,8 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
-from .. import conf, hardware, shell
-from ..events import event
+from .. import conf, events, hardware, shell
 from . import MEDIA, redirected
 
 SECTOR, MIB = 512, 1 << 20
@@ -129,7 +128,7 @@ def write(node: str, size: str, source: BinaryIO) -> None:
     disk, wanted = _checked(node, size)
     if wanted + SECTOR > disk.size:
         raise Refused(4, "the stick is too small")
-    event(f"OpenThinRDP stick: {node} ({disk.size} bytes) written by the manager")
+    events.event(f"OpenThinRDP stick: {node} ({disk.size} bytes) written by the manager")
     if not _unmount(node):
         raise Refused(6, f"{node} is in use and cannot be unmounted")
     try:

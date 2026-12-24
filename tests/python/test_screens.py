@@ -82,7 +82,6 @@ class Screens(unittest.TestCase):
             (hardware, "SYS", self.folder),
             (settings, "BLUETOOTH", self.folder),
             (events, "event", self.said.append),
-            (shell, "call", mock.Mock(return_value=mock.Mock(stdout=b""))),
             (shell, "answer", mock.AsyncMock(return_value="")),
             (shell, "output", mock.Mock(return_value="")),
         )

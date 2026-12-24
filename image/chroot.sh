@@ -35,14 +35,12 @@ fi
 apt-get install -y --no-install-recommends -t trixie-backports firmware-ti-connectivity
 
 # Broadcom's own Wi-Fi driver (wl, broadcom-sta of Debian, non-free) for the Broadcom cards no free driver runs
-# (wifi-broadcom.sh says which), built for the kernel of the image: only the module stays (wl-build.sh). A device
-# whose card runs with it builds it again for each new kernel Debian's security updates bring (wl-build.sh new). It is
-# for PCs only: the Wi-Fi of a Raspberry Pi runs with the free driver
+# (otr/broadcom), built for the kernel of the image. For PCs only: a Raspberry Pi runs with the free driver
 if [ "$(dpkg --print-architecture)" = amd64 ]; then
   K=$(ls /usr/lib/modules | sort -V | tail -1)
-  bash $OTR/wl-build.sh "$K" # (before the scripts are made executable, below)
-  # its table takes the network cards of class "other" (bc02sc80) of any vendor; wifi-broadcom.sh loads it only for a
-  # Broadcom one
+  python3 -I $OTR/run broadcom.build "$K" # (before it is made executable, below)
+  # its table takes the network cards of class "other" (bc02sc80) of any vendor; otr/broadcom/card.py gives it only the
+  # ones of Broadcom
   modinfo -k "$K" -F alias wl | grep -q '^pci:.*bc02sc80' || {
     echo "the Broadcom wl module has no PCI aliases"
     exit 1
@@ -70,9 +68,9 @@ chmod 0440 /etc/sudoers.d/openthinrdp
 # files of the kiosk user and of the services
 chmod 755 $OTR/*.sh $OTR/run
 systemd-tmpfiles --create /etc/tmpfiles.d/openthinrdp.conf
-# the map of the firmware files to their packages (firmware.sh): made here, where every firmware package of the image
+# the map of the firmware files to their packages (otr/firmware): made here, where every firmware package of the image
 # is installed, so a device that removed the firmware of hardware it does not have still knows where to find it
-$OTR/firmware.sh map
+$OTR/run firmware catalog
 [ -f /etc/openthinrdp/smb.cred ] && chmod 600 /etc/openthinrdp/smb.cred
 
 # language, time zone, keyboard. The locale of build.conf is generated (the programs that have its words use it through
@@ -91,6 +89,7 @@ systemctl disable ssh 2>/dev/null || true # apply.sh turns it on with SSH=on and
 
 # browser policies (security updates: their settings are files of the rootfs), boot splash
 $OTR/run browser policy
+$OTR/run splash theme
 plymouth-set-default-theme openthinrdp
 update-initramfs -u
 # the copy of a live stick into memory (image/live-toram.sh) is in the initramfs, else every start reads the stick

@@ -5,8 +5,7 @@ it up to date."""
 import os
 import sys
 
-from .. import apt, conf, device, files, need, paths, shell
-from ..events import event
+from .. import apt, conf, device, events, files, need, paths, shell
 from . import CHROMIUM, TABLE, UNIT, Browser, available, policy, wanted
 
 STATE = paths.STATE / "browser-state"  # "NAME: installed", what came of the last run
@@ -42,13 +41,13 @@ def remove(browser: Browser, why: str = "") -> None:
     """Its repository only once its packages are gone: a browser left on the disk still gets its updates."""
     if packages := apt.installed(browser.family):
         apt.remove(*packages)
-        event(f"browser: {browser.label} removed{why and f' ({why})'}")
+        events.event(f"browser: {browser.label} removed{why and f' ({why})'}")
     if browser.repository:
         browser.repository.remove()
 
 
 def install(browser: Browser) -> None:
-    event(f"browser: installing {browser.label}")
+    events.event(f"browser: installing {browser.label}")
     if browser.repository:
         browser.repository.add()
     else:
@@ -56,7 +55,7 @@ def install(browser: Browser) -> None:
     if browser.defaults:
         browser.defaults.write_text(MAKERS_JOB_OFF)
     apt.add(browser.package)
-    event(f"browser: {browser.label} installed")
+    events.event(f"browser: {browser.label} installed")
 
 
 def settle(browser: Browser | None) -> None:
@@ -75,13 +74,13 @@ def settle(browser: Browser | None) -> None:
 def main() -> int:
     with files.locked(LOCK, float(os.environ.get("OTR_LOCK_WAIT", LOCK_WAIT))) as mine:
         if not mine:
-            event("browser: another install did not finish in time, gave up")
+            events.event("browser: another install did not finish in time, gave up")
             return 1
         settings = conf.Layers()
         browser = wanted(settings)
         if browser and browser.name not in available():
             files.write(STATE, f"{unavailable(browser)}\n")
-            event(f"browser: {browser.name} not available on {device.architecture()}")
+            events.event(f"browser: {browser.name} not available on {device.architecture()}")
             return 1
         name = browser.name if browser else "none"
         files.write(STATE, f"{name}: installing\n")
@@ -89,7 +88,7 @@ def main() -> int:
             settle(browser)
         except apt.Refused as why:
             files.write(STATE, f"{name}: failed\n")
-            event(f"browser: the change to {name} failed ({why}), tried again at the next start")
+            events.event(f"browser: the change to {name} failed ({why}), tried again at the next start")
             return 1
         files.write(STATE, f"{name}: installed\n" if browser else f"{NONE}\n")
         policy.write(settings)  # the packages may have touched its folders

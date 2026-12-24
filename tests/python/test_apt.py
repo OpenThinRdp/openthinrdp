@@ -18,7 +18,7 @@ class Packages(debs.Mirror):
             (apt, "DAILY", self.folder / "daily"),
             (need, "LOCK", self.folder / "lock"),
             (need, "WAIT", 0),
-            (need, "event", self.said.append),
+            (need.events, "event", self.said.append),
             (need.paths, "LOG", self.folder),
             (security_updates, "SAID", self.folder / "said"),
         ):

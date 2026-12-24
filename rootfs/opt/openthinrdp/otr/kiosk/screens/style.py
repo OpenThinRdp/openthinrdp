@@ -6,10 +6,10 @@ from pathlib import Path
 
 from gi.repository import Gdk, GdkPixbuf, Gtk
 
-from ... import files, paths
+from ... import files, paths, splash
+from ...colours import RGB, background, is_light
 from ...conf import Layers
 
-RGB = tuple[float, float, float]
 WHITE: RGB = (1, 1, 1)
 DARK: RGB = (0.06, 0.09, 0.16)
 ACCENT: RGB = (0.15, 0.39, 0.92)
@@ -30,20 +30,6 @@ def dp(size: float) -> int:
     return round(size * _scale)
 
 
-def rgb(colour: str, default: str) -> RGB:
-    found = re.fullmatch(r"#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", colour) or re.fullmatch(
-        r"#(..)(..)(..)", default
-    )
-    assert found
-    red, green, blue = (int(part, 16) / 255 for part in found.groups())
-    return red, green, blue
-
-
-def is_light(*colours: RGB) -> bool:
-    """The brightness an eye perceives, on average over half."""
-    return sum(0.299 * red + 0.587 * green + 0.114 * blue for red, green, blue in colours) > len(colours) / 2
-
-
 @dataclass(frozen=True)
 class Look:
     top: RGB
@@ -55,18 +41,17 @@ class Look:
 
     @classmethod
     def of(cls, settings: Layers, widest: int) -> "Look":
-        """The pictures sent by the manager win over those of the image. The project's own boot picture has a glow made
-        for dark colours: on light ones the same logo on its dark card."""
-        top, bottom = rgb(settings.get("BG_TOP"), "#1b2733"), rgb(settings.get("BG_BOTTOM"), "#000000")
-        splash, logo = SENT / "splash.png", SENT / "logo.png"
-        if not splash.is_file():
-            splash = OWN / ("splash-card.png" if is_light(top, bottom) else "splash.png")
+        """The pictures sent by the manager win over those of the image."""
+        top, bottom = background(settings.get("BG_TOP"), settings.get("BG_BOTTOM"))
+        boot, logo = SENT / "splash.png", SENT / "logo.png"
+        if not boot.is_file():
+            boot = splash.picture(top, bottom)
         if not logo.is_file():
             logo = Path(settings.get("LOGO"))
         chosen = settings.get("DISPLAY_SCALE")
         scale = int(chosen) if chosen in SCALES else 200 if widest >= WIDE else 100
         return cls(
-            top, bottom, splash, logo, scale / 100, tuple(p.stat().st_mtime_ns for p in (splash, logo) if p.is_file())
+            top, bottom, boot, logo, scale / 100, tuple(p.stat().st_mtime_ns for p in (boot, logo) if p.is_file())
         )
 
     @property

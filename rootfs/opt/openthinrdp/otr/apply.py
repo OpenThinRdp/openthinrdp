@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import conf, device, events, files, jobs, paths, shell, stats, vault
+from . import authorities, conf, device, events, files, jobs, paths, shell, stats, steps, vault
 from .kiosk import keyboard
 from .net import apply as network_apply
 from .settings import pin, values
@@ -149,8 +149,7 @@ def kiosk_account(_run: Run) -> None:
 
 
 def certificates(_run: Run) -> None:
-    """The authorities of the site in the system trust store too."""
-    shell.call("common", "ca_trust")
+    authorities.install()
 
 
 def keyboard_layout(run: Run) -> None:
@@ -193,11 +192,7 @@ def main(arguments: list[str]) -> int:
             return 1
         pin.migrate()  # a PIN hash that came in a settings file (site stick, package) goes to its file of root
         run = Run(conf.Layers(), now=arguments == ["now"])
-        for step in STEPS:
-            try:
-                step(run)
-            except Exception as why:  # one step that fails stops no other, the network above all
-                events.event(f"apply: {step.__name__} failed: {why}")
+        steps.each("apply", STEPS, run)
     return 0
 
 

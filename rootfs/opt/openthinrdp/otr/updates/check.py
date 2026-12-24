@@ -10,7 +10,7 @@ import shutil
 import time
 from pathlib import Path
 
-from .. import conf, device, disk, events, files, paths, shell, signed
+from .. import apt, conf, device, disk, events, files, paths, shell, signed
 from ..settings import central
 from . import work
 from .source import INDEX, Folder, Index, Release, Silent, Source, get_signed, unpack
@@ -267,18 +267,18 @@ class Updater:
 
 def _retry_missing() -> None:
     """The packages the last update could not install, again at most once an hour."""
-    packages, tried = (files.read(work.MISSING) or "").split(), work.DIR / "packages-retry"
-    if not packages or work.younger(tried, 3600):
+    missing, tried = (files.read(work.MISSING) or "").split(), work.DIR / "packages-retry"
+    if not missing or work.younger(tried, 3600):
         return
     tried.touch()
-    done = shell.call(
-        "common apt",
-        'DEBIAN_FRONTEND=noninteractive dpkg --configure -a; apt_update; [ -z "$(apt_fits "$@")" ] && apt_install "$@"',
-        *packages,
-    )
-    if done.returncode == 0:
-        work.MISSING.unlink(missing_ok=True)
-        events.event(f"software update: the packages that were missing are installed now: {' '.join(packages)}")
+    apt.finish()
+    apt.refresh()
+    try:
+        apt.add(*missing)
+    except apt.Refused:
+        return
+    work.MISSING.unlink(missing_ok=True)
+    events.event(f"software update: the packages that were missing are installed now: {' '.join(missing)}")
 
 
 def check(folder: Path | None = None) -> None:

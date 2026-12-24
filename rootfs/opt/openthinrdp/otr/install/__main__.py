@@ -89,7 +89,7 @@ def install(console: Console, disk: disks.Disk, alongside: bool, efi: bool, give
     with system.mounted(made, efi):
         console.say("INST_STEP_COPY")
         system.copy(made, efi)
-        if alongside:  # the boot menu keeps Windows in it (lib/common.sh grub_setup)
+        if alongside:  # the boot menu keeps Windows in it (otr/boot_menu.py)
             (system.TARGET / "var/lib/openthinrdp/.dualboot").touch()
         if given:
             apply_answers(given)

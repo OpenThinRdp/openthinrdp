@@ -9,6 +9,7 @@ from gi.repository import Gtk
 
 from ... import client, connect, events, files, hardware, net, paths, shell
 from ...freerdp import Who
+from ...net import ports
 from ...session import tell
 from ...session.person import Button, Message, ok
 from ...settings import central, schema
@@ -123,11 +124,10 @@ class Form:
 
     async def _found(self, combo: Gtk.ComboBoxText) -> None:
         """The computers with Remote Desktop on this network, offered once they are found."""
-        said = await asyncio.to_thread(shell.call, "common netif", "rdp_scan")
-        for computer in said.stdout.decode().strip().split("|"):
-            if computer:
-                combo.append(computer, computer)
-                combo.get_child().get_completion().get_model().append([computer])
+        own = net.address().partition("/")[0]
+        for computer in await asyncio.to_thread(ports.scan, own) if own else []:
+            combo.append(computer, computer)
+            combo.get_child().get_completion().get_model().append([computer])
 
     def _share_test(self, grid: Gtk.Grid, at: int) -> None:
         """The management folder tried with what is typed, before Save."""

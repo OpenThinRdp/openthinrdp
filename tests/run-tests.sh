@@ -20,9 +20,9 @@ cp /src/translations/*.txt $OTR/lang/
 chmod 755 $OTR/*.sh $OTR/run
 # the installed version, as a device has it
 cp /src/VERSION $OTR/VERSION
-# the system side is not under test here: apply, browser and schedule become no-ops ($OTR/run.real runs them)
+# the system side is not under test here: these programs become no-ops ($OTR/run.real runs them)
 mv $OTR/run $OTR/run.real
-printf '#!/bin/bash\n[[ $1 =~ ^(apply|browser|schedule)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
+printf '#!/bin/bash\n[[ $1 =~ ^(apply|browser|schedule|firmware|broadcom\\.build)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
 chmod 755 $OTR/run
 OTR_PIN=/etc/openthinrdp/settings-pin
 mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp
@@ -102,10 +102,7 @@ t python-tests.sh
 
 t updates-tests.sh
 
-# --- the firmware of the device's own hardware and the room on the disk: firmware.sh, lib/apt.sh.
-# Only the firmware the hardware needs is installed, not every firmware of the image
-t firmware-tests.sh
-# --- the installation from the ISO: partitions, install-finish.sh, the settings of the live stick
+# --- the installation from the ISO: the packages of the image, the stick of a site
 t install-tests.sh
 # the installer's own scripts: which disk, where the boot loader goes
 # the scripts of the start of a live stick and of the first start of the Raspberry Pi image

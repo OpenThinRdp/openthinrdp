@@ -9,9 +9,10 @@ from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
 
-from .. import client, conf, events, paths, redirect, shell, tasks, uevents, x11
+from .. import client, conf, events, paths, redirect, tasks, uevents, x11
 from ..freerdp import Client, Desk, Who
 from ..tasks import alone, first
+from . import hang
 from .after import Hand
 from .person import Busy, Person
 from .progress import Stage, Traffic
@@ -126,7 +127,7 @@ async def _silent(freerdp: Client, who: Who) -> Hand:
     while (rest := SILENT - freerdp.progress.silent(loop.time())) > 0:
         await asyncio.sleep(rest)
     assert freerdp.process
-    await asyncio.to_thread(shell.call, "common", 'hang_report "$1"', str(freerdp.process.pid))
+    await asyncio.to_thread(hang.report, freerdp.process.pid)
     events.event(f"watchdog: FreeRDP of {who.user} said nothing for {SILENT} s, killed (session-hang.log)")
     # the whole diagnostics a few seconds later, FreeRDP gone and its log complete
     loop.call_later(5, lambda: alone(client.request("diagnostics.collect", why="watchdog")))

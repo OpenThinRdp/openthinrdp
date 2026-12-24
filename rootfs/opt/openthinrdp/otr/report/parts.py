@@ -8,7 +8,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .. import conf, events, files, paths, shell, texts
+from .. import authorities, conf, events, files, paths, shell, texts
 from ..apply import Run, by_the_clock
 from ..jobs import FILE
 from ..settings import central, folder
@@ -207,7 +207,7 @@ def certificates(trust: Trust) -> None:
         old.unlink()
     for name, copy in taken:
         shutil.copyfile(copy, store / f"mgmt-{name}")
-    shell.call("common", 'ca_trust "$1"', f"{len(taken)} from the manager")
+    authorities.install(f"{len(taken)} from the manager")
     files.write(seen, f"{digest}\n")
 
 

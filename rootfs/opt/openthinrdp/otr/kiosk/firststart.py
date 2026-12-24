@@ -5,7 +5,8 @@ import asyncio
 import time
 from pathlib import Path
 
-from .. import client, connect, events, paths, shell
+from .. import client, connect, device, events, hardware, paths, shell
+from ..broadcom import card as card_of_broadcom
 from ..session.person import Button, Message, ok
 from ..settings import central
 from . import keyboard
@@ -14,8 +15,6 @@ from .screens import settings as settings_page
 from .state import Kiosk
 
 TESTED = paths.LOG / "selftest.md"
-NEEDS_NO_SECURE_BOOT = paths.RUN / "openthinrdp-wl-secureboot"  # the driver of this Wi-Fi card is not signed
-UNNAMED = "thinclient"  # until openthinrdp-boot.service gives the device its name
 NETWORK_SOON = 10  # seconds: a cable that is in has its address by then
 FOLDER_MOST = 60  # seconds for the settings of the management folder
 NAME_MOST = 20
@@ -61,8 +60,11 @@ async def _region(kiosk: Kiosk) -> None:
 
 async def _unbound_card() -> str:
     """The first Wi-Fi card no driver took, as lspci names it; "" = none."""
-    found = await asyncio.to_thread(shell.call, "netif", "wifi_unbound")
-    return found.stdout.decode(errors="replace").partition("\n")[0]
+    card = next((card for card in hardware.wifi_cards() if not card.has_network()), None)
+    if not card:
+        return ""
+    said = await shell.answer("lspci", "-s", card.path.name)  # "00:14.3 Network controller: Intel Corporation ..."
+    return said.partition("\n")[0].partition(": ")[2] or card.ident
 
 
 async def _network(kiosk: Kiosk) -> None:
@@ -75,7 +77,7 @@ async def _network(kiosk: Kiosk) -> None:
             await wifi.open(kiosk)
         elif card := await _unbound_card():
             events.event(f"first start without a network: Wi-Fi card without a driver ({card})")
-            blocked = f"\n\n{say.show('WP_NODRIVER_SB')}" if NEEDS_NO_SECURE_BOOT.exists() else ""
+            blocked = f"\n\n{say.show('WP_NODRIVER_SB')}" if card_of_broadcom.REFUSED.exists() else ""
             message = Message("warn", say.show("WP_NODRIVER_T"), say.show("WP_NODRIVER", card + blocked))
             await kiosk.screens.ask(message, ok(say))
     if not kiosk.settings.get("MGMT_SHARE") or await connect.lacking(kiosk.settings):
@@ -98,7 +100,7 @@ async def _network(kiosk: Kiosk) -> None:
 async def _new(kiosk: Kiosk) -> None:
     """Nobody has said where to connect: the kind of place, then the settings."""
     say, end = kiosk.say, time.monotonic() + NAME_MOST
-    while kiosk.device == UNNAMED and time.monotonic() < end:
+    while kiosk.device == device.UNNAMED and time.monotonic() < end:
         if (
             await shell.answer("systemctl", "show", "-p", "ActiveState", "--value", "openthinrdp-boot.service")
         ).strip() in ("active", "failed"):

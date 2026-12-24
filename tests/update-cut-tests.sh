@@ -4,10 +4,6 @@ cp $OTR/VERSION /tmp/uc.ver 2>/dev/null
 cp $OTR_CONF /tmp/uc.conf
 cp -a $OTR/keys /tmp/uc.keys
 mv $OTR_LIB/central-common.conf /tmp/uc.central 2>/dev/null
-cp $OTR/firmware.sh /tmp/uc.fw
-cp $OTR/wl-build.sh /tmp/uc.wl
-printf '#!/bin/bash\nexit 0\n' >$OTR/firmware.sh
-printf '#!/bin/bash\nexit 0\n' >$OTR/wl-build.sh
 UC=$OTR_LIB/update
 mkdir -p "${UC:?}"
 uc_clean() { rm -rf /var/lib/openthinrdp/update/*; }
@@ -86,10 +82,8 @@ cut_run
 r=$?
 ok "update: a settings folder left closed to the kiosk (remember.sh, up to 0.4.x) is opened again" '[ "$(stat -c %a /etc/openthinrdp)" = 755 ]'
 ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
-# the package list and the .deb files by architecture, and never the firmware of the list: which firmware is firmware.sh
-cp $OTR/firmware.sh /tmp/uc.fwok
-printf '#!/bin/bash\necho "$*" >> /tmp/uc.fwasked\n' >$OTR/firmware.sh
-rm -f /tmp/uc.fwasked /tmp/uc.apt
+# the package list and the .deb files by architecture, and never the firmware of the list
+rm -f /tmp/uc.apt
 cut_pkg
 mkdir -p $CP/debs/amd64 $CP/debs/arm64
 debmk otr-deb-amd64 1 amd64 $CP/debs/amd64/otr-deb-amd64_1_amd64.deb
@@ -97,9 +91,8 @@ debmk otr-deb-arm64 1 arm64 $CP/debs/arm64/otr-deb-arm64_1_arm64.deb
 printf 'firmware-otr-listed\n#if ARCHITECTURES arm64\notr-only-arm64\n#endif\n#if ARCHITECTURES amd64\notr-only-amd64\n#endif\n' >$CP/packages.list
 cut_run OTR_ARCH=amd64
 r=$?
-ok "update: the package list and the .deb files of this architecture only, no firmware of the list; the firmware through firmware.sh" '[ $r = 0 ] && grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
-  ! grep -qE "arm64|firmware-otr-listed" /tmp/uc.apt && grep -qx check /tmp/uc.fwasked || { cat /tmp/uc.out /tmp/uc.apt; false; }'
-cp /tmp/uc.fwok $OTR/firmware.sh
+ok "update: the package list and the .deb files of this architecture only, no firmware of the list" '[ $r = 0 ] && grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
+  ! grep -qE "arm64|firmware-otr-listed" /tmp/uc.apt || { cat /tmp/uc.out /tmp/uc.apt; false; }'
 rm -f /tmp/uc.apt
 cut_pkg
 mkdir -p $CP/debs/amd64
@@ -336,8 +329,6 @@ ok "make-update: the project key without -q (no post-quantum signature) builds n
 cp /tmp/uc.ver $OTR/VERSION
 cp /tmp/uc.conf $OTR_CONF
 cp -a /tmp/uc.keys/. $OTR/keys/
-cp /tmp/uc.fw $OTR/firmware.sh
-cp /tmp/uc.wl $OTR/wl-build.sh
 mv /tmp/uc.central $OTR_LIB/central-common.conf 2>/dev/null
 uc_clean
 rm -rf /tmp/cutpkg /tmp/cutbin /opt/cutprobe /tmp/mu2 /tmp/mu2-share /tmp/uc.*

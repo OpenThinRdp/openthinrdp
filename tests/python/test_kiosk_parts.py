@@ -2,6 +2,7 @@
 
 import asyncio
 import fcntl
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, device, events, files, paths
+from otr import client, conf, device, events, files, hardware, paths
 from otr.kiosk import badge, browser, firststart, notice, power
 from otr.texts import Texts
 
@@ -146,6 +147,26 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
             patch = mock.patch.object(target, name, new)
             patch.start()
             self.addCleanup(patch.stop)
+
+    async def test_a_wifi_card_no_driver_runs_is_named(self) -> None:
+        """Not one with its interface, nor one with that of the bus core under it, nor another kind of card."""
+        sys = self.run_folder / "sys"
+        for address, kind, below in (
+            ("0000:00:1f.6", "0x020000", ""),
+            ("0000:01:00.0", "0x028000", "net/wlp1s0"),
+            ("0000:02:00.0", "0x028000", "bcma0:1/net/wlan0"),
+            ("0000:03:00.0", "0x028000", ""),
+        ):
+            folder = sys / "bus/pci/devices" / address
+            (folder / below).mkdir(parents=True)
+            for name, value in (("class", kind), ("vendor", "0x8086"), ("device", f"0x{address[5:7]}40")):
+                (folder / name).write_text(f"{value}\n")
+        with mock.patch.object(hardware, "SYS", sys):
+            for said, name in (("", "8086:0340"), ("03:00.0 Network controller: Intel BE201\n", "Intel BE201")):
+                with mock.patch.object(firststart.shell, "answer", mock.AsyncMock(return_value=said)):
+                    self.assertEqual(await firststart._unbound_card(), name)
+            shutil.rmtree(sys / "bus/pci/devices/0000:03:00.0")
+            self.assertEqual(await firststart._unbound_card(), "")
 
     async def request(self, operation: str, **_: object) -> client.Answer:
         self.done.append(operation)

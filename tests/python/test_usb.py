@@ -22,7 +22,7 @@ class Plugged(Device):
         self.sys, self.said, self.ran = self.folder / "sys", list[str](), list[str]()
         self.refused: set[str] = set()  # commands that fail
         for module in (mount, eject, stick):
-            self.patch(module, "event", self.said.append)
+            self.patch(module.events, "event", self.said.append)
         self.patch(hardware, "SYS", self.sys)
         self.patch(hardware, "PROC", self.folder)
         self.patch(mount.shell, "succeeds", self.succeeds)

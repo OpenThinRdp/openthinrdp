@@ -28,7 +28,7 @@ echo "=== partitions $(date)"
 # 2) RASPIROOT, ext4: the system. Just larger than its content; the first boot grows it to the whole SD card
 #    (openthinrdp-growroot). The labels are those of Debian's own Raspberry Pi images.
 # 3) the settings of the site, 16 MB, type da, empty here: OpenThinRDP Manager and the Assistant write them there with
-#    the card, and the first start takes them (site-stick.sh). On the card it comes first: the root can then grow.
+#    the card, and the first start takes them (otr/install/site.py). On the card it comes first: the root can then grow.
 SITE_MB=16
 FW_MB=512
 FW_AT=$((4 + SITE_MB))

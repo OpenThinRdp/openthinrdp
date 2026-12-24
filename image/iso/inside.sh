@@ -22,11 +22,12 @@ rm -rf $W
 mkdir -p $I/.disk $I/live $I/pool $I/EFI/boot $I/boot/grub/i386-pc $I/boot/grub/x86_64-efi
 
 echo "=== mmdebstrap $(date)"
-# the packages of GRUB the installer puts on the disk (the one of the PC's firmware) go on the ISO; the device writes
-# its own list of Debian mirrors at its first start (boot.sh)
+# the packages of GRUB the installer puts on the disk (the one of the PC's firmware) go on the ISO. The device asks
+# Debian's own mirrors, whatever mirror the image was built from
 otr_rootfs amd64 $R \
   --customize-hook="chroot \"\$1\" sh -c 'apt-get update -qq && cd /tmp && apt-get download grub-pc grub-efi-amd64'" \
-  --customize-hook="mv \"\$1\"/tmp/*.deb $I/pool/ && rm -f \"\$1\"/etc/apt/sources.list"
+  --customize-hook="mv \"\$1\"/tmp/*.deb $I/pool/ && rm -f \"\$1\"/etc/apt/sources.list" \
+  --customize-hook="cp $B/image/iso/debian.sources \"\$1\"/etc/apt/sources.list.d/"
 
 # outside /home no file may belong to a user account
 BAD=$(find $R -xdev -uid +999 ! -uid 65534 ! -path "$R/home/*" ! -path "$R/var/log/openthinrdp/*" | head -5)
@@ -42,9 +43,10 @@ dpkg-query --admindir=$R/var/lib/dpkg -W -f '${Package}\t${Version}\n' >/out/ope
 # The firmware packages are about half of the system (about 1.1 of 2.3 GB): on a 4 GB flash disk, copied whole, they
 # would leave no room for updates. Their files go into a squashfs of their own, live/firmware.squashfs: live-boot stacks
 # every .squashfs of live/, so the live system has them all, while the installer copies filesystem.squashfs only, and
-# then takes from firmware.squashfs what the hardware of that device uses (firmware.sh install). Only the files of the
-# firmware-* packages: /usr/lib/firmware also holds the microcode and wireless-regdb's regulatory.db, which stay. Paths
-# are made /usr/lib/... (dpkg may list /lib/..., a link in trixie: a real lib/ in the firmware layer would hide it).
+# then takes from firmware.squashfs what the hardware of that device uses (otr/firmware/from_stick.py). Only the
+# files of the firmware-* packages: /usr/lib/firmware also holds the microcode and wireless-regdb's regulatory.db, which
+# stay. Paths are made /usr/lib/... (dpkg may list /lib/..., a link in trixie: a real lib/ in the firmware layer would
+# hide it).
 echo "=== squashfs $(date)"
 FWL=$W/firmware.files
 dpkg-query --admindir=$R/var/lib/dpkg -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' |
@@ -68,18 +70,6 @@ echo "firmware split off: $(wc -l <$FWL) files, $(du -m $I/live/firmware.squashf
 
 echo "=== ISO $(date)"
 # the menu, over the splash on the colours of the site
-SPL=$(
-  . $B/rootfs/opt/openthinrdp/lib/common.sh
-  OTR=$B/rootfs/opt/openthinrdp
-  [ -f $S/splash.png ] && echo $S/splash.png || {
-    OTR=$R/opt/openthinrdp
-    otr_image_splash "$(get BG_TOP)" "$(get BG_BOTTOM)"
-  }
-)
-SW=$(od -An -tu1 -j16 -N4 "$SPL" | awk '{print $1*16777216 + $2*65536 + $3*256 + $4}')
-SH=$(od -An -tu1 -j20 -N4 "$SPL" | awk '{print $1*16777216 + $2*65536 + $3*256 + $4}')
-IW=440
-IH=$((SH * IW / SW))
 rsvg-convert -o $I/boot/grub/splash.png <<SVG
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
   width="800" height="600" viewBox="0 0 800 600">
@@ -87,8 +77,8 @@ rsvg-convert -o $I/boot/grub/splash.png <<SVG
   <stop offset="0" stop-color="$(get BG_TOP)"/><stop offset="1" stop-color="$(get BG_BOTTOM)"/>
 </linearGradient></defs>
 <rect width="800" height="600" fill="url(#g)"/>
-<image x="$(((800 - IW) / 2))" y="$(((330 - IH) / 2))" width="$IW" height="$IH"
-  xlink:href="data:image/png;base64,$(base64 -w0 "$SPL")"/>
+<image x="180" y="0" width="440" height="330" preserveAspectRatio="xMidYMid meet"
+  xlink:href="data:image/png;base64,$(base64 -w0 $R/usr/share/plymouth/themes/openthinrdp/logo.png)"/>
 </svg>
 SVG
 cp $B/image/iso/grub.cfg $B/image/iso/theme.txt $I/boot/grub/

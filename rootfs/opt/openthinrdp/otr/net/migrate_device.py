@@ -1,5 +1,6 @@
 """The device the switch to networkd runs on: what it reaches, and both ways of the switch."""
 
+import contextlib
 import json
 import re
 import socket
@@ -7,7 +8,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import conf, device, events, files, paths, shell
+from .. import apt, conf, device, events, files, paths
 from ..settings import values
 from . import address, apply, ports, RECORD, RESOLV, run, vpn, wired, wireless
 
@@ -88,15 +89,17 @@ class This:
             files.write(RESOLV_WAS, now)
         if RESOLVED.exists():
             return ""
-        said = shell.call(
-            "common apt",
-            'apt_update; w=$(apt_fits systemd-resolved)\n[ -n "$w" ] || { chattr -i /etc/resolv.conf\n'
-            'apt_install systemd-resolved >&2; } || w="apt could not install it"\n'
-            # the bus was started before the account of resolved was made: until it reads its rules again nothing
-            # reaches resolved, and each resolvconf of the old network (at its stop) waits 25 s, then fails
-            '[ -n "$w" ] || { systemctl reload dbus; systemctl restart systemd-resolved; } >&2; printf %s "$w"',
-        )
-        return f"systemd-resolved: {said.stdout.decode(errors='replace')}" if said.stdout else ""
+        apt.refresh()
+        run("chattr", "-i", str(RESOLV))
+        try:
+            apt.add("systemd-resolved")
+        except apt.Refused as why:
+            return f"systemd-resolved: {why}"
+        # the bus was started before the account of resolved was made: until it reads its rules again nothing reaches
+        # resolved, and each resolvconf of the old network (at its stop) waits 25 s, then fails
+        run("systemctl", "reload", "dbus")
+        run("systemctl", "restart", "systemd-resolved")
+        return ""
 
     def to_new(self) -> str:
         run("chattr", "-i", str(RESOLV))
@@ -122,7 +125,8 @@ class This:
         run("systemctl", "disable", "--now", "systemd-networkd.socket", *NEW_UNITS)
         run("systemctl", "stop", "openthinrdp-wifi@*.service")
         apply.WIFI_ON.unlink(missing_ok=True)
-        shell.call("common apt", "apt_purge_only '' systemd-resolved")
+        with contextlib.suppress(apt.Refused):
+            apt.remove("systemd-resolved")
         if was := files.read(RESOLV_WAS):
             RESOLV.unlink(missing_ok=True)
             files.write(RESOLV, was)

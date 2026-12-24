@@ -95,7 +95,7 @@ card in the Pi, connect the monitor (the HDMI port next to the USB-C power, HDMI
   `/etc/default/raspi-extra-cmdline` (the silent boot options) and `/etc/default/raspi-firmware-custom`
   (`disable_splash=1`). Do not edit `config.txt` or `cmdline.txt` by hand: the next kernel update rewrites them.
 - A partition of 16 MB of type `da`, first on the card and third in the table, holds the settings the manager or the
-  Assistant wrote (`site-stick.sh`, the same files as on the stick of a PC). The first start takes them, and takes them
+  Assistant wrote (`otr/install/site.py`, the same files as on the stick of a PC). The first start takes them, and takes them
   again only when they change.
 - The root partition (`RASPIROOT`, ext4) is just larger than the system in the image; at the first boot
   `openthinrdp-growroot` grows it to the whole card (online, a few seconds) and turns itself off.
@@ -126,10 +126,10 @@ Read and checked for x86 assumptions: every script of `rootfs/`, the image hook,
 
 | Area | PC | Raspberry Pi |
 |---|---|---|
-| Boot | UEFI, shim, GRUB; `boot.sh` makes the GRUB menu silent and the initramfs smaller (`MODULES=dep`) once | Pi firmware, no GRUB: the GRUB part of `boot.sh` is skipped; the silent command line is built into the image; the initramfs stays Debian's (`MODULES=most` with every DRM driver for the splash, about 50 MB with zstd), so the same card boots from SD or USB |
+| Boot | UEFI, shim, GRUB; `otr/boot_menu.py` makes the GRUB menu silent and the initramfs smaller (`MODULES=dep`) once | Pi firmware, no GRUB: that part of the start is skipped; the silent command line is built into the image; the initramfs stays Debian's (`MODULES=most` with every DRM driver for the splash, about 50 MB with zstd), so the same card boots from SD or USB |
 | Secure Boot | signed shim/GRUB/kernel | none (the firmware of the Pi 4 boots whatever is on the card) |
 | TPM | secrets of the device sealed in the TPM | no TPM: `SECRETS=file (no TPM)`, root-only files, readable by anyone who takes the SD card out (see below). Nothing waits for a TPM at boot: `secrets.sh` waits for the TPM driver only when the firmware declares a TPM in its ACPI table `TPM2`, and a Pi has no ACPI (checked in QEMU: no wait for `/dev/tpmrm0`). A TPM 2.0 add-on board (SPI, described in the device tree) is not covered: its driver may load after `secrets.sh` has looked, and Debian's `raspi-firmware` does not ship its overlay; untested |
-| Boot splash | Plymouth in the initramfs, rebuilt when the site's splash changes | the same; `branding.sh` now treats the Pi image as installed (it has its own initramfs) |
+| Boot splash | Plymouth in the initramfs, rebuilt when the site's splash changes | the same; the Pi image counts as installed (it has its own initramfs) |
 | Scheduled power on (`POWER_ON_TIME`) | RTC wake alarm | the Pi 4 has no RTC: the device logs once "no RTC alarm" and only the scheduled power off works. The clock starts from the last saved time until NTP answers |
 | Wake-on-LAN | `99-default.link.d/openthinrdp.conf` (systemd) | the Pi 4 cannot be woken from power off: the setting does nothing harmful (only what the driver offers) |
 | Video decoding | VA-API on Intel (`intel-media-va-driver`) | none (see [Performance](#performance)) |

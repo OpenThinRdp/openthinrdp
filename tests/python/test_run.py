@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from fakes import ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, Uevents, alive, ended, wait
-from otr import client, connect, shell
+from otr import client, connect
 from otr.freerdp import Who
 from otr.session.run import Kept, Result, session
 from otr.net import ports
@@ -155,7 +155,7 @@ class Session(Device):
             "watchdog: FreeRDP of frank said nothing for 60 s, killed",
             "(killed (watchdog or kill -9), code 137): reconnecting",
         )
-        self.assertIn("hang_report", shell.call.call_args.args[1])  # type: ignore[attr-defined]
+        self.assertIn(" FreeRDP ", (self.folder / "session-hang.log").read_text())
 
     def test_a_badge_shown_leaves_the_session(self) -> None:
         self.turns(f"{DESKTOP}{wait(5)}touch $FAKE/tap\nexec sleep 30\n")

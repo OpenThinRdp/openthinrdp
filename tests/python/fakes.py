@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, connect, hardware, paths, redirect, shell, uevents, x11
+from otr import client, conf, connect, hardware, paths, redirect, uevents, x11
 from otr.freerdp import Desk
-from otr.session import watch
+from otr.session import hang, watch
 from otr.session.person import Button, Message
 
 SPEED = 50
@@ -148,9 +148,9 @@ class Device(unittest.TestCase):
             (redirect, "DEV", self.folder / "dev"),
             (redirect, "TOUCH_SEEN", self.folder / "touch-usb"),
             (uevents, "Changes", Uevents),
-            (shell, "call", mock.Mock()),
             (x11, "idle", lambda: self.idle),
             (watch, "HELD", self.folder / "held"),
+            (hang, "REPORT", self.folder / "session-hang.log"),
             (client, "ask", self.otrd),
         ):
             self.patch(owner, name, value)

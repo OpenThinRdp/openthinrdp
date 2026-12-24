@@ -1,6 +1,6 @@
-// Dark gradient: the colors are replaced at build time with BG_TOP/BG_BOTTOM of site.conf
-Window.SetBackgroundTopColor(@TOP@);
-Window.SetBackgroundBottomColor(@BOTTOM@);
+// The gradient, and the logo below: otr/splash.py puts those of the image here
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
 
 // centered logo, at most 40% of the screen width
 logo.image = Image("logo.png");

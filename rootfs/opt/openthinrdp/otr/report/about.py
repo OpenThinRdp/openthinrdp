@@ -6,15 +6,8 @@ from pathlib import Path
 
 from .. import conf, device, files, hardware, net, paths, secret, shell
 
-LIBRARIES = "common"
-
-# what only the shell libraries know yet, in one call: a name, then what prints its value
-FACTS = {
-    "vm": "kread kiosk.vm 80 | head -1",
-    "quality": "kread kiosk.quality 256 | head -1",
-    "kbd_x": "kread kiosk.kbd 64 | head -1",
-}
-
+# files of one line the kiosk wrote
+OF_KIOSK = {"vm": paths.SESSION_SERVER, "quality": paths.SESSION_QUALITY, "kbd_x": paths.KEYBOARD}
 UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
 
 
@@ -39,8 +32,7 @@ class Facts:
 
     @cached_property
     def facts(self) -> dict[str, str]:
-        code = "\n".join(f"{{ {what}\n}}; printf '\\0'" for what in FACTS.values())
-        return {name: value.rstrip("\n") for name, value in zip(FACTS, shell.fields(LIBRARIES, code))}
+        return {name: device.kiosk_file(file, 256).partition("\n")[0] for name, file in OF_KIOSK.items()}
 
     @cached_property
     def credentials(self) -> Path:

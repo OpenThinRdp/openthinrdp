@@ -6,8 +6,7 @@ import contextlib
 import re
 from pathlib import Path
 
-from .. import hardware, shell
-from ..events import event
+from .. import events, hardware, shell
 from . import MEDIA, mounted
 
 
@@ -30,7 +29,7 @@ def main() -> None:
         disks[disk] = disks.get(disk, True) and free
         print("OK" if free else "BUSY", name, flush=True)
         said = f"removed safely ({name})" if free else f"still in use ({name}): not removed"
-        event(f"USB storage {partition} {said}")
+        events.event(f"USB storage {partition} {said}")
     for disk in (disk for disk, free in disks.items() if free):
         # its light goes out; it comes back only when it is plugged in again
         with contextlib.suppress(OSError):

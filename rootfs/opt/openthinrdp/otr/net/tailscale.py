@@ -5,9 +5,8 @@ import json
 import re
 import shutil
 import socket
-from pathlib import Path
 
-from .. import apt, events, files, paths, shell
+from .. import apt, device, events, files, paths, shell
 from ..repository import Repository
 from . import run
 
@@ -56,8 +55,7 @@ def _write(line: str) -> None:
 
 
 def _repository() -> Repository:
-    release = re.search(r"^VERSION_CODENAME=([a-z]+)$", files.read(Path("/etc/os-release")) or "", re.MULTILINE)
-    codename = release[1] if release else "trixie"
+    codename = device.codename()
     return Repository(
         source=f"{OF_DEBIAN} {codename} main",
         key=f"{OF_DEBIAN}/{codename}.noarmor.gpg",

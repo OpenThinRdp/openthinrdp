@@ -1,0 +1,48 @@
+"""The end of the installation, in the system on the disk: dpkg knows every firmware package there, and the disk has
+none of their files. Those of the packages this hardware uses come from the stick, the others leave the records."""
+
+import re
+import shutil
+from pathlib import Path
+
+from .. import apt, events
+from . import ALWAYS, catalog, drivers, installed
+
+FIRMWARE = Path("/usr/lib/firmware")
+KERNELS = Path("/usr/lib/modules")
+
+
+def newest_kernel() -> str:
+    """The one the system on the disk will start."""
+    kernels = (folder.name for folder in KERNELS.iterdir())
+    return max(kernels, key=lambda name: [int(number) for number in re.findall(r"\d+", name)])
+
+
+def _used(there: set[str]) -> set[str]:
+    """The packages of THERE for this hardware. No driver at all means that the hardware could not be told: then all, as
+    a device without its firmware is worse than a full disk. Drivers that use none are a virtual machine."""
+    kernel = newest_kernel()
+    known, found = catalog.update(whole=True), drivers.of_kernel(kernel)
+    if not found:
+        events.event("firmware: the hardware could not be told at the installation, every firmware copied")
+        return there
+    return there & (ALWAYS | drivers.packages(drivers.declared(found, kernel), found, known))
+
+
+def install(stick: Path) -> None:
+    """STICK: where firmware.squashfs is mounted. OSError: a file could not be read or written."""
+    folder, there = stick / "usr/lib/firmware", installed()
+    used = _used(there)
+    for name in (name for package in used for name in catalog.files_of(package)):
+        source, target = folder / name, FIRMWARE / name
+        if source.is_symlink() or source.is_file():  # an empty folder looks like a file in the records
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.unlink(missing_ok=True)
+            shutil.copy2(source, target, follow_symlinks=False)
+    others = there - used
+    try:
+        apt.remove(*others, also="firmware-")
+    except apt.Refused as why:
+        events.event(f"firmware: at the installation, {why}: {' '.join(sorted(others))}")
+    said = f"{' '.join(sorted(used))}; left out: {' '.join(sorted(others))}"
+    events.event(f"firmware: installed for this hardware: {said}")

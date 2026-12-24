@@ -1,7 +1,6 @@
 # Tests of report.sh against a management folder that is a directory (mountpoint and umount are fakes at the front of
-# PATH, the folder is a symlink where report.sh mounts it), and of the one-time move of a management folder found by an
-# old version in the domain into the settings (boot.sh). Sourced by run-tests.sh; it leaves the settings and the folders
-# as it found them.
+# PATH, the folder is a symlink where report.sh mounts it). Sourced by run-tests.sh; it leaves the settings and the
+# folders as it found them.
 RT=$(mktemp -d)
 mkdir -p "$RT/bin" "$RT/folder"
 printf '#!/bin/sh\nexit 0\n' >"$RT/bin/mountpoint"
@@ -67,29 +66,6 @@ rm -rf "$RT/folder"
 if [ -f "$RT/conf.keep" ]; then cp -a "$RT/conf.keep" "$OTR_CONF"; else : >"$OTR_CONF"; fi
 rm -f $OTR_LIB/events-sent "$RCF"
 [ -f "$RT/cred.keep" ] && cp -p "$RT/cred.keep" "$RCF"
-
-# --- boot.sh: a folder found in the domain by an earlier version becomes the setting, once (the real block of boot.sh)
-MIG=$(sed -n '/^if \[ -f "\$OTR_LIB\/share-from-domain" \]; then$/,/^fi$/p' $OTR/boot.sh)
-mig() { (eval "$MIG"); }
-ok "boot.sh has the move of the folder found in the domain" '[ -n "$MIG" ] && printf "%s\n" "$MIG" | grep -q "save-config.sh"'
-: >"$OTR_CONF"
-: >$OTR_EVENTS
-printf '%s\r\n' '\\fs\Share\Devices' >$OTR_LIB/share-from-domain
-mig
-ok "boot.sh: no folder in the settings and one found in the domain: it becomes MGMT_SHARE, is said in the events, the file goes" '[ "$(cfg MGMT_SHARE)" = "\\\\fs\\Share\\Devices" ] &&
-  [ ! -e $OTR_LIB/share-from-domain ] && grep -q "management folder .* kept as a setting" $OTR_EVENTS'
-: >$OTR_EVENTS
-mig
-ok "boot.sh: at the next start nothing is done again" '[ "$(cfg MGMT_SHARE)" = "\\\\fs\\Share\\Devices" ] && [ ! -s $OTR_EVENTS ]'
-printf 'MGMT_SHARE=//fs/own\n' >"$OTR_CONF"
-echo '//fs/other/folder' >$OTR_LIB/share-from-domain
-mig
-ok "boot.sh: a folder already in the settings is not replaced; the old file goes" '[ "$(cfg MGMT_SHARE)" = "//fs/own" ] && [ ! -e $OTR_LIB/share-from-domain ]'
-: >"$OTR_CONF"
-echo 'not a folder; reboot' >$OTR_LIB/share-from-domain
-mig
-ok "boot.sh: a file that holds no folder is dropped, nothing is set" '[ -z "$(cfg MGMT_SHARE)" ] && [ ! -e $OTR_LIB/share-from-domain ]'
-if [ -f "$RT/conf.keep" ]; then cp -a "$RT/conf.keep" "$OTR_CONF"; else : >"$OTR_CONF"; fi
 rm -f $OTR_LIB/central-*.conf
 mv "$RT"/central/* $OTR_LIB/ 2>/dev/null
 : >$OTR_EVENTS

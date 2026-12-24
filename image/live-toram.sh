@@ -3,7 +3,7 @@
 # session: a stick reads slowly, and every program read from it the first time waited for it. Only filesystem.squashfs
 # (the system) is copied; the firmware (firmware.squashfs) stays on the stick, read by the drivers once at start.
 # The stick stays mounted at /run/live/medium as without the copy: its persistence and its site partition are found
-# there (persist.sh, site-stick.sh). Off with otr.toram=off on the kernel line; live-boot's own toram goes first.
+# there (otr/install/stick.py, site.py). Off with otr.toram=off on the kernel line; live-boot's own toram goes first.
 # OTR_LIVE_BOOT, OTR_MEMINFO, OTR_RAM: other places, for the tests.
 # Installed in the initramfs as /usr/lib/live/boot/9991-openthinrdp-toram.sh (image/customize.sh): live-boot reads its
 # scripts in order, and this one wraps Verify_checksums, the step live-boot runs on the medium just before using it.

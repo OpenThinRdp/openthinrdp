@@ -115,6 +115,12 @@ class Pci:
     kind: str  # the class and subclass: "0280" = Wi-Fi
     ident: str  # vendor:device
     driver: str
+    path: Path
+
+    def has_network(self) -> bool:
+        """An interface of its own, or of the bus core under it (b43 on bcma). One held by a driver that cannot run it
+        (its firmware missing) has none."""
+        return any(self.path.glob("net/*")) or any(self.path.glob("*/net/*"))
 
 
 def pci() -> list[Pci]:
@@ -122,8 +128,13 @@ def pci() -> list[Pci]:
     for d in sorted((SYS / "bus/pci/devices").glob("*")):
         if kind := read(d / "class"):
             ident = f"{read(d / 'vendor')}:{read(d / 'device')}".replace("0x", "")
-            found.append(Pci(kind[2:6], ident, driver(d)))
+            found.append(Pci(kind[2:6], ident, driver(d), d))
     return found
+
+
+def wifi_cards() -> list[Pci]:
+    """Those on PCI: nothing tells what a USB stick without a driver is."""
+    return [card for card in pci() if card.kind == "0280"]
 
 
 def driver(device: Path) -> str:

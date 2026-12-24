@@ -8,9 +8,9 @@ import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import device, events, files, paths, shell
+from .. import apt, device, events, files, paths, shell
 from ..settings import pin
-from . import work
+from . import packages, work
 
 LONGEST = 1800  # seconds for install.sh
 
@@ -19,10 +19,10 @@ class Failed(Exception):
     """Why the version is not installed."""
 
 
-def _others(package: Path) -> Iterator[str]:
+def _others(package: Path) -> Iterator[Path]:
     """The packages of Debian in PACKAGE, for this processor, that are not the version installed here."""
     pinned = (paths.ETC / "freerdp-pinned").exists()
-    for deb in shell.call("common", 'pkg_debs "$1"', str(package)).stdout.decode().splitlines():
+    for deb in packages.debs(package):
         name, version = shell.output("dpkg-deb", "-W", "--showformat=${Package}\n${Version}", deb).split("\n")
         if (
             not (pinned and ("freerdp" in name or "winpr" in name))
@@ -34,14 +34,10 @@ def _others(package: Path) -> Iterator[str]:
 def _put_back(version: str, package: Path, log: Path) -> None:
     """An install.sh knows only newer packages, and the reason to go back is often FreeRDP itself."""
     if debs := list(_others(package)):
-        done = shell.call(
-            "common apt",
-            'exec >> "$1" 2>&1; shift; echo "going back: $*"; apt_install --allow-downgrades "$@"',
-            str(log),
-            *debs,
-        )
-        if done.returncode:
-            raise Failed("putting back its packages failed")
+        try:
+            apt.add(*debs, options=("--allow-downgrades",), log=log)
+        except apt.Refused as why:
+            raise Failed(f"putting back its packages failed: {why}") from why
     # before 0.5.0 the PIN of the settings is read from the settings files
     if not work.reaches(version, "0.5.0"):
         try:

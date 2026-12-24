@@ -2,7 +2,6 @@
 # Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
 # --- the report while a session is open: the kiosk starts it with only /args-from on its command line,
 # its user in kiosk.user
-. $OTR/lib/netif.sh
 S=/tmp/sessions
 rm -rf $S
 mkdir -p $S
@@ -108,10 +107,6 @@ for f in (\"splash\", \"splash-card\"):
     (w, h), t = size(\"/src/image/branding/%s.png\" % f); assert t == 6 and w <= 640 and h <= 400, (f, w, h, t)
 (w, h), t = size(\"/src/image/branding/logo.png\"); assert w <= 240 and h <= 90, (w, h)
 "'
-ok "logo: dark colours (the default, #1b2533 to black) = transparent picture, light ones = the card, a site picture always as it is" '( . $OTR/lib/common.sh; D=$(mktemp -d); OTR=$D; mkdir -p $D/branding; touch $D/branding/splash.png $D/branding/splash-card.png
-  [ "$(otr_image_splash "#1b2533" "#000000")" = $D/branding/splash.png ] && [ "$(otr_image_splash "#eef2f6" "#c8d2dc")" = $D/branding/splash-card.png ] &&
-  [ "$(otr_image_splash "" "")" = $D/branding/splash.png ] && bg_light "#ffffff" "#808080" && ! bg_light "#336699" "#000000" &&
-  rm $D/branding/splash-card.png && [ "$(otr_image_splash "#ffffff" "#ffffff")" = $D/branding/splash.png ]; r=$?; rm -rf $D; exit $r )'
 # --- the device file must not freeze site.conf and the defaults; unknown choices; interfaces
 : >$OTR_CONF
 printf 'SHUTDOWN_SECS=10\nDEFAULT_USER=dora\nANON_STATS=full\nTRANSPORT=auto\n' >"$T"

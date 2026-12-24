@@ -1,0 +1,160 @@
+"""Broadcom's own Wi-Fi driver: which card gets it, for which kernels it is built, what stays of its build."""
+
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+import debs
+from otr import apt, device, events, hardware, shell
+from otr.broadcom import build, card
+
+FREE, OTHER, OLD = "0000:02:00.0", "0000:00:14.3", "0000:03:00.0"
+KERNEL = "9.9-otrtest"
+
+
+class Device(debs.Mirror):
+    def setUp(self) -> None:
+        super().setUp()
+        self.said: list[str] = []
+        self.asked: list[str] = []
+        self.sys, self.card = self.folder / "sys", self.folder / "wl-card"
+        for target, name, value in (
+            (events, "event", self.said.append),
+            (hardware, "SYS", self.sys),
+            (card, "CARD", self.card),
+            (build, "CARD", self.card),
+        ):
+            self.replace(mock.patch.object(target, name, value))
+
+
+class Start(Device):
+    known = "pci:v*d*sv*sd*bc02sc80i*\n"
+    loads = True
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.replace(mock.patch.object(shell, "output", lambda *command: self.known))
+        self.replace(mock.patch.object(shell, "succeeds", self.succeeds))
+        self.replace(mock.patch.object(card, "REFUSED", self.folder / "refused"))
+        self.plug(OTHER, "8086", "7740")
+        self.plug(FREE, "14e4", "4727")
+        (self.sys / f"bus/pci/devices/{FREE}/bcma0:1/net/wlan0").mkdir(parents=True)
+
+    def plug(self, address: str, vendor: str, ident: str) -> None:
+        folder = self.sys / "bus/pci/devices" / address
+        folder.mkdir(parents=True)
+        for name, value in (("vendor", f"0x{vendor}"), ("device", f"0x{ident}"), ("class", "0x028000")):
+            (folder / name).write_text(f"{value}\n")
+        (folder / "modalias").write_text(f"pci:v0000{vendor.upper()}d0000{ident}sv00001028sd00000016bc02sc80i00\n")
+
+    def succeeds(self, *command: str) -> bool:
+        self.asked.append(" ".join(command))
+        return self.loads or command != ("modprobe", "wl")
+
+    def test_only_a_card_no_free_driver_runs(self) -> None:
+        card.main()
+        self.assertEqual((self.asked, self.said), (["udevadm settle -t 20"], []))
+        self.assertFalse(self.card.exists())
+        self.plug(OLD, "14e4", "4331")
+        self.asked.clear()
+        card.main()
+        settle, free, wl = self.asked
+        self.assertEqual((free, wl), ("modprobe -r b43 b43legacy brcmsmac bcma ssb", "modprobe wl"))
+        self.assertEqual(self.card.read_text(), f"{OLD}\n")
+
+    def test_refused_by_secure_boot(self) -> None:
+        self.plug(OLD, "14e4", "4331")
+        self.loads = False
+        with mock.patch.object(hardware, "secure_boot", return_value=True):
+            card.main()
+        self.assertTrue(card.REFUSED.exists())
+        self.assertIn("refused with Secure Boot on", self.said[0])
+        self.assertEqual(self.asked[-2:], ["modprobe b43", "modprobe bcma"])
+
+    def test_a_kernel_without_it(self) -> None:
+        self.known = ""
+        card.main()
+        self.assertEqual(self.said, [])
+        self.card.write_text(f"{OLD}\n")
+        card.main()
+        self.assertRegex(self.said[0], f"card {OLD} needs Broadcom's driver .wl., not built for the kernel .* yet")
+        self.assertEqual(self.asked, [])
+
+    def test_the_disk_in_another_computer(self) -> None:
+        self.card.write_text(f"{OLD}\n")
+        with mock.patch.object(hardware, "wifi_cards", return_value=[]):
+            card.main()
+        self.assertEqual((self.asked, self.card.exists()), ([], False))
+
+
+class Build(Device):
+    """broadcom-sta-dkms here only leaves a module where DKMS would."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.modules, self.boot = self.folder / "modules", self.folder / "boot"
+        self.boot.mkdir()
+        made = tempfile.TemporaryDirectory(prefix="otrtest-", dir="/var/lib")
+        self.addCleanup(made.cleanup)
+        for target, name, value in (
+            (build, "MODULES", self.modules),
+            (build, "BOOT", self.boot),
+            (build, "DKMS", Path(made.name)),
+            (build, "LOG", self.folder / "log"),
+            (apt, "UPDATED", self.folder / "updated"),
+            (apt, "DAILY", self.folder / "daily"),
+            (device, "installed", lambda: True),
+            (shell, "succeeds", self.succeeds),
+        ):
+            self.replace(mock.patch.object(target, name, value))
+        module = f"{made.name.lstrip('/')}/1.0/{KERNEL}/x86_64/module/wl.ko.xz"
+        self.deb("broadcom-sta-dkms", "1.0-2", files=[module], Depends="otrtest-compiler")
+        self.deb("otrtest-compiler")
+        self.kernel(KERNEL)
+        apt.refresh(now=True)
+
+    def kernel(self, name: str) -> None:
+        (self.modules / name / "kernel").mkdir(parents=True)
+        (self.boot / f"vmlinuz-{name}").touch()
+        self.deb(f"linux-headers-{name}")
+
+    def succeeds(self, *command: str) -> bool:
+        self.asked.append(" ".join(command))
+        return True
+
+    def test_only_the_module_stays(self) -> None:
+        there = apt.installed()
+        self.assertEqual(build.main([KERNEL]), 0)
+        self.assertIn("wl.ko.xz", (self.modules / KERNEL / "extra/wl.ko.xz").read_text())
+        self.assertEqual(self.asked[-1], f"depmod -a {KERNEL}")
+        self.assertEqual(apt.installed(), there)
+
+    def test_what_apt_would_take_with_them_stays(self) -> None:
+        before = apt.installed().keys()
+        with mock.patch.object(apt, "remove", side_effect=apt.Refused("apt would take other with them")) as remove:
+            self.assertEqual(build.main([KERNEL]), 0)
+        added = {f"linux-headers-{KERNEL}", "broadcom-sta-dkms", "otrtest-compiler"}
+        self.assertEqual((set(remove.call_args.args), apt.installed().keys() - before), (added, added))
+        self.assertIn("the packages of the build of wl stayed: apt would take other", self.said[0])
+
+    def test_each_new_kernel_of_a_device_with_such_a_card(self) -> None:
+        self.kernel("9.8-otrtest")  # the module is not for this one
+        apt.refresh(now=True)
+        gone = self.modules / "6.1-gone/extra"
+        gone.mkdir(parents=True)
+        (gone / "wl.ko.xz").touch()
+        build.new()
+        self.assertEqual((self.said, gone.exists()), ([], True))
+        self.card.write_text(f"{OLD}\n")
+        build.new()
+        self.assertEqual([p.parent.parent.name for p in self.modules.glob("*/extra/wl.ko*")], [KERNEL])
+        self.assertFalse(gone.parent.exists())
+        why = "not built for the kernel 9.8-otrtest: the module did not build for the kernel 9.8-otrtest; tried again"
+        self.assertIn(why, self.said[0])
+        self.assertIn(f"built for the kernel {KERNEL}, which came with Debian's updates", self.said[1])
+        build.new()
+        self.assertEqual(len(self.said), 3)  # the one that has it is not built again
+
+    def test_a_kernel_is_a_folder_of_modules(self) -> None:
+        for wrong in (["6.1/../.."], ["6.1-none"], [], ["new", "x"]):
+            self.assertEqual(build.main(wrong), 2)

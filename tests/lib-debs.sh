@@ -1,10 +1,4 @@
-# Helpers for the tests that build their own .deb packages (sourced by run-tests.sh, used by firmware-tests.sh, install-tests.sh,
-# updates-tests.sh): one place, so a fix reaches all of them.
-# apt_index DIR: a flat apt archive index (Packages) of the .deb files in DIR
-apt_index() { (cd "$1" && for d in *.deb; do
-  dpkg-deb -f "$d"
-  printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "$d" "$(stat -c %s "$d")" "$(sha256sum <"$d" | cut -c1-64)"
-done >Packages); }
+# Helpers for the tests that build their own .deb packages (sourced by run-tests.sh)
 # debmk NAME VERSION ARCH OUT.deb [DEPENDS]: a small empty test package
 debmk() {
   local d

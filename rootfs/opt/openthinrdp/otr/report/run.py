@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import conf, device, events, files, paths, shell
+from .. import conf, device, events, files, paths, shell, splash
 from ..health import bundle
 from ..updates import check, notice, work
 from . import parts, pictures, status, summary
@@ -165,7 +165,7 @@ def report() -> None:
     # new a valid setting could be refused
     if device.updating() is None:
         program("central-apply.sh")
-    program("branding.sh", "splash")
+    attempt("boot splash", splash.check)
     statistics("")
 
 

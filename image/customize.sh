@@ -32,20 +32,9 @@ for f in logo splash; do
     cp $B/image/branding/$f.png "$T/opt/openthinrdp/branding/"
   fi
 done
-# the project's logo on its dark card for light site colours (lib/common.sh otr_image_splash); not with a site picture
+# the project's logo on its dark card for light site colours (otr/splash.py); not with a site picture
 [ -f $S/splash.png ] || cp $B/image/branding/splash-card.png "$T/opt/openthinrdp/branding/"
-cp "$(
-  . "$T/opt/openthinrdp/lib/common.sh"
-  OTR=$T/opt/openthinrdp
-  otr_image_splash "$(get BG_TOP)" "$(get BG_BOTTOM)"
-)" "$T/usr/share/plymouth/themes/openthinrdp/logo.png"
-cp $B/image/plymouth/openthinrdp.plymouth "$T/usr/share/plymouth/themes/openthinrdp/"
-(
-  . $B/rootfs/opt/openthinrdp/lib/common.sh
-  top=$(rgb "$(get BG_TOP)")
-  bottom=$(rgb "$(get BG_BOTTOM)")
-  sed -e "s/@TOP@/$top/" -e "s/@BOTTOM@/$bottom/" $B/image/plymouth/openthinrdp.script
-) >"$T/usr/share/plymouth/themes/openthinrdp/openthinrdp.script"
+cp $B/image/plymouth/openthinrdp.{plymouth,script} "$T/usr/share/plymouth/themes/openthinrdp/"
 site_copy $S/ca "*.crt" "$T/etc/openthinrdp/ca"
 for f in smb.cred update-key.asc update-key-mldsa.pem authorized_keys; do [ -f $S/$f ] &&
   cp $S/$f "$T/etc/openthinrdp/"; done

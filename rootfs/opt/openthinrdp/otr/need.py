@@ -4,8 +4,7 @@ settings partition it stays on the stick; without one it is installed again at e
 
 import sys
 
-from . import apt, files, paths
-from .events import event
+from . import apt, events, files, paths
 
 PARTS = {
     "chromium": ("chromium", "fonts-liberation2", "fonts-noto-color-emoji"),
@@ -33,19 +32,19 @@ def add(part: str) -> None:
             raise apt.Refused("another install did not finish in time")
         # looked at again: the other one may have installed them
         if packages := missing(part):
-            event(f"installing {part} (first use): {' '.join(packages)}")
+            events.event(f"installing {part} (first use): {' '.join(packages)}")
             apt.refresh()  # a device installed offline, or a live system, may have no lists
             log = paths.LOG / f"need-{part}.log"
             apt.add(*packages, log=log)
             log.unlink(missing_ok=True)
-            event(f"{part} installed")
+            events.event(f"{part} installed")
 
 
 def install(part: str) -> bool:
     try:
         add(part)
     except apt.Refused as why:
-        event(f"{part} could not be installed: {why} ({' '.join(missing(part))})")
+        events.event(f"{part} could not be installed: {why} ({' '.join(missing(part))})")
         return False
     return True
 

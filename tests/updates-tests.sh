@@ -1,48 +1,7 @@
 # Tests of branding, signed software updates, post-quantum signatures, the signed manifest, packages by architecture.
 # Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
-# --- the boot splash (branding.sh): the image's own, never the pictures of the management folder
-# png FILE WIDTH HEIGHT: a valid RGBA PNG of that size
-png() { python3 -c 'import sys,zlib,struct
-w,h=int(sys.argv[2]),int(sys.argv[3])
-def c(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
-raw=b"".join(b"\0"+b"\0\0\x80\xff"*w for _ in range(h))
-open(sys.argv[1],"wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(raw))+c(b"IEND",b""))' "$@"; }
-M=/tmp/mgmt
-H=$(hostname)
-B=$OTR_LIB/branding
-mkdir -p $M/config/branding/$H $OTR/branding
-cp /src/image/branding/logo.png /src/image/branding/splash.png $OTR/branding/
-# boot splash: an installed system (grub, theme), update-initramfs and systemd-run as stand-ins
-TH=/usr/share/plymouth/themes/openthinrdp
-mkdir -p /boot/grub $TH
-touch /etc/default/grub
-cp $OTR/branding/splash.png $TH/logo.png
-sed -e 's/@TOP@/0.106, 0.153, 0.200/' -e 's/@BOTTOM@/0.000, 0.000, 0.000/' /src/image/plymouth/openthinrdp.script >$TH/openthinrdp.script
-printf '#!/bin/bash\necho "$@" > /tmp/systemd-run.args\n' >/usr/local/bin/systemd-run
-printf '#!/bin/bash\necho run >> /tmp/initramfs.runs\n' >/usr/local/bin/update-initramfs
-chmod 755 /usr/local/bin/systemd-run /usr/local/bin/update-initramfs
-printf 'BG_TOP=#1b2733\nBG_BOTTOM=#000000\n' >>$OTR_CONF
-$OTR/branding.sh splash
-ok "first run: what the theme shows counts as applied, nothing rebuilt" '[ -s $B/splash-applied ] && [ ! -f /tmp/systemd-run.args ]'
-png $M/config/branding/splash.png 640 360
-sed -i 's/^BG_TOP=.*/BG_TOP=#336699/' $OTR_CONF
-$OTR/branding.sh splash
-ok "background picture and colors of the site never touch the boot splash" '[ ! -f /tmp/systemd-run.args ] && cmp -s $OTR/branding/splash.png $TH/logo.png'
-# a device whose boot splash carries the folder's picture
-cp $M/config/branding/splash.png $TH/logo.png
-rm -f $B/splash-applied
-$OTR/branding.sh splash
-ok "a boot splash carrying the folder's picture is rebuilt in the background" 'grep -q "branding.sh splash-now" /tmp/systemd-run.args'
-$OTR/branding.sh splash-now
-rm -f /tmp/systemd-run.args
-$OTR/branding.sh splash
-ok "the image's own picture and colors again, initramfs rebuilt once, then in line" 'cmp -s $OTR/branding/splash.png $TH/logo.png &&
-  grep -q "^Window.SetBackgroundTopColor(0.106, 0.153, 0.200);" $TH/openthinrdp.script && [ "$(wc -l < /tmp/initramfs.runs)" = 1 ] && grep -q "boot splash: the image.s own again" $OTR_EVENTS &&
-  [ ! -f /tmp/systemd-run.args ]'
-sed -i '/^BG_/d' $OTR_CONF
-rm -rf /boot/grub /etc/default/grub /usr/local/bin/systemd-run /usr/local/bin/update-initramfs $TH /tmp/prev-logo.png /tmp/systemd-run.args /tmp/initramfs.runs
-mkdir -p $B
-printf 'logo=image\nsplash=image\n' >$B/source
+mkdir -p $OTR_LIB/branding
+printf 'logo=image\nsplash=image\n' >$OTR_LIB/branding/source
 reportrun
 ok "the status says where they come from" 'grep -qx "BRANDING=logo=image splash=image" /run/openthinrdp-status.txt'
 
@@ -611,6 +570,5 @@ SL=$(
 )
 ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
   grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" && grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" && grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
-  grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "dpkg_slim \"\$LOCALE\" >" /src/image/common.sh &&
-  [ "$( . /src/rootfs/opt/openthinrdp/lib/common.sh; rgb "#ff8000")" = "1.000, 0.502, 0.000" ]'
+  grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "dpkg_slim \"\$LOCALE\" >" /src/image/common.sh'
 rm -rf $PD /tmp/pl

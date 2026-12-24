@@ -1,6 +1,7 @@
 """What the device is and does now."""
 
 import os
+import platform
 import stat
 from pathlib import Path
 
@@ -8,7 +9,9 @@ from . import files, paths, shell
 
 UPDATE = paths.RUN / "openthinrdp-update-progress"  # percent and version; its program holds the lock
 APPLYING = paths.RUN / "openthinrdp-apply.lock"  # the settings being put in place
-INSTALLED = (Path("/boot/grub/grub.cfg"), Path("/boot/firmware/config.txt"))  # how a PC starts, and a Raspberry Pi
+GRUB = Path("/boot/grub/grub.cfg")  # how a PC starts
+PI_CONFIG = Path("/boot/firmware/config.txt")  # and a Raspberry Pi
+UNNAMED = "thinclient"  # the host name of every image: the first start gives the device its own
 NOT_A_STICK, NO_ROOM = "not a live stick", "no room"  # in paths.PERSIST: why nothing can be kept
 
 
@@ -30,9 +33,19 @@ def architecture() -> str:
     return os.environ.get("OTR_ARCH") or shell.output("dpkg", "--print-architecture").strip()
 
 
+def codename() -> str:
+    """The release of Debian: "trixie"."""
+    return platform.freedesktop_os_release()["VERSION_CODENAME"]
+
+
+def installed() -> bool:
+    """The system on a disk, which starts with an initramfs of its own."""
+    return GRUB.is_file() or PI_CONFIG.is_file()
+
+
 def on_stick() -> bool:
     """The live system, started from the USB stick."""
-    return (paths.RUN / "live/medium").is_dir() and not any(file.is_file() for file in INSTALLED)
+    return (paths.RUN / "live/medium").is_dir() and not installed()
 
 
 def cannot_keep() -> bool:

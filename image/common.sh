@@ -170,7 +170,7 @@ otr_rootfs() {
   mmdebstrap --arch="$arch" --variant=minbase --mode=root --format=directory \
     --aptopt='APT::Install-Recommends "false"' \
     --setup-hook='mkdir -p "$1/etc/dpkg/dpkg.cfg.d" && cp /tmp/01-openthinrdp-slim "$1/etc/dpkg/dpkg.cfg.d/"' \
-    --essential-hook="chroot \"\$1\" debconf-set-selections < $B/image/firmware.debconf" \
+    --essential-hook="chroot \"\$1\" debconf-set-selections < $B/rootfs/opt/openthinrdp/firmware.debconf" \
     --include="$(echo $pk ${EXTRA_FIRMWARE:-} | tr ' ' ',')" \
     --customize-hook="bash $B/image/customize.sh \"\$1\" $arch" \
     "${@:3}" \

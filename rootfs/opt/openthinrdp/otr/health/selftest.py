@@ -93,18 +93,10 @@ def anonymous(lines: list[str], own_words: list[str]) -> list[str]:
     return list(dict.fromkeys(clean))[:8]
 
 
-def installed() -> bool:
-    """Its own initramfs boots it (not the live system of the ISO): GRUB on a PC, the firmware partition of a Raspberry
-    Pi."""
-    return (Path("/etc/default/grub").is_file() and Path("/boot/grub").is_dir()) or Path(
-        "/boot/firmware/config.txt"
-    ).is_file()
-
-
 def system(r: Report) -> None:
     r.section("System")
     version = device.version()
-    kept = "installed" if installed() else f"live system, settings kept: {stick.status()}"
+    kept = "installed" if device.installed() else f"live system, settings kept: {stick.status()}"
     r.add("OK", "OpenThinRDP", f"{version}, {kept}")
     freerdp = device.freerdp()
     r.check(

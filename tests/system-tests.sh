@@ -26,9 +26,6 @@ kf() {
   chown kiosk: $f
   echo $f
 }
-ok "kread: what the kiosk wrote, read with its rights: a link it put there to a file of root gives nothing, a size limit" '( printf "secret-of-root\n" > /root/otr-secret; chmod 600 /root/otr-secret; ln -sf /root/otr-secret $OTR_KRUN/kiosk.log; [ -z "$(kread kiosk.log 100)" ] &&
-  rm -f $OTR_KRUN/kiosk.log && printf "line\n%.0s" $(seq 1 100) > $OTR_KRUN/kiosk.log && [ "$(kread kiosk.log 10 | wc -c)" = 10 ] &&
-  [ "$(kread ../../../root/otr-secret 100)" = "" ]; r=$?; rm -f /root/otr-secret $OTR_KRUN/kiosk.log; exit $r )'
 otr_pin_check() { case $(printf '%s\n' "$1" | $OTR/settings-pin.sh check) in ok) return 0 ;; locked) return 2 ;; *) return 1 ;; esac; }
 otr_pin_migrate() { $OTR/run settings.pin migrate; }
 otr_pin_isset() { python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; sys.exit(not pin.is_set(conf.Layers()))'; }
@@ -341,44 +338,6 @@ ok "release: check-release.sh -i fails when the ISO's .sha256 cannot be download
 # the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
 [ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
 
-# the certificate authorities of the site in the system trust store: a copy that fails leaves the store as it was
-CAB=$(mktemp -d)
-CAD=/usr/local/share/ca-certificates/openthinrdp
-mkdir -p $OTR_ETC/ca
-rm -rf $CAD $CAD.new
-printf '#!/bin/sh\nexit 0\n' >$CAB/update-ca-certificates
-chmod +x $CAB/update-ca-certificates
-echo A >$OTR_ETC/ca/zz-test-a.crt
-(
-  PATH=$CAB:$PATH
-  ca_trust
-)
-ca_first=$(cat $CAD/zz-test-a.crt 2>/dev/null)
-echo B >$OTR_ETC/ca/zz-test-b.crt
-printf '#!/bin/sh\nexit 1\n' >$CAB/cp
-chmod +x $CAB/cp
-(
-  PATH=$CAB:$PATH
-  ca_trust
-)
-ca_rc=$?
-ca_list=$(ls $CAD)
-ca_new=$(ls -d $CAD.new 2>/dev/null)
-rm -f $CAB/cp
-(
-  PATH=$CAB:$PATH
-  ca_trust
-)
-ca_list2=$(ls $CAD | tr '\n' ' ')
-rm -f $OTR_ETC/ca/zz-test-a.crt $OTR_ETC/ca/zz-test-b.crt
-(
-  PATH=$CAB:$PATH
-  ca_trust
-)
-ca_list3=$(ls $CAD 2>/dev/null)
-rm -rf $CAB $CAD $CAD.new
-ok "certificate authorities: a copy that fails leaves the trust store as it was (and no folder behind); once it works the new set is in; no files at all is an empty set" '[ "$ca_first" = A ] && [ $ca_rc = 1 ] && [ "$ca_list" = zz-test-a.crt ] && [ -z "$ca_new" ] &&
-  [ "$ca_list2" = "zz-test-a.crt zz-test-b.crt " ] && [ -z "$ca_list3" ]'
 # the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3,
 # libfreerdp-client3-3, libwinpr3-3)
 ok "security updates: the blacklist covers freerdp, libfreerdp, libwinpr and winpr, matched from the start of the name" '( for p in freerdp libfreerdp libwinpr winpr; do grep -q "^ *\"^$p\";" /src/rootfs/etc/apt/apt.conf.d/52openthinrdp-security || exit 1; done )'
@@ -406,49 +365,6 @@ ok "apt_purge_only: apt's simulation failing stops the removal (nothing is purge
   : > $G/real.log; touch $G/simfail; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"apt simulation failed"* ]] && [ ! -s $G/real.log ] || exit 1
   rm -f $G/simfail; printf "Purg foo [1] ()\nPurg bar [1] ()\n" > $G/sim; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"would take bar"* ]] && [ ! -s $G/real.log ] || exit 1
   printf "Purg foo [1] ()\n" > $G/sim; apt_purge_only "" foo; [ $? = 0 ] && grep -q "purge -y -q foo" $G/real.log )'
-cat >$G/rdp-listen.py <<'EOS'
-import socket, sys, time
-s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(("127.0.0.5", 3389)); s.listen(5); open("/tmp/guards/listening", "w").close()
-time.sleep(30)
-EOS
-ok "rdp_scan: the computers of the /24 that answer on port 3389 are listed (by address when no name leads back to it), the others not" '( . $OTR/lib/netif.sh; ipv4(){ echo 127.0.0.1; }; rm -f $G/listening; python3 $G/rdp-listen.py & P=$!
-  for _ in $(seq 20); do [ -f $G/listening ] && break; sleep 0.25; done; o=$(rdp_scan); kill $P 2>/dev/null; [ "$o" = 127.0.0.5 ] )'
-cat >$G/bin/dpkg-query.wl <<'EOS'
-#!/bin/bash
-case "$*" in
-  *Package*) n=$(cat /tmp/guards/pk.n 2>/dev/null || echo 0); echo $((n + 1)) > /tmp/guards/pk.n; echo a; [ "$n" -ge 1 ] && echo newpkg ;;
-  *Status-Abbrev*) echo "ii " ;;
-  *Version*) echo 1.0-1 ;;
-esac
-EOS
-printf '#!/bin/bash\n[ "$1" = status ] && echo "broadcom-sta, 1.0, 9.9-test, x86_64: installed"\nexit 0\n' >$G/bin/dkms
-printf '#!/bin/bash\nexit 0\n' >$G/bin/depmod
-chmod +x $G/bin/dkms $G/bin/depmod $G/bin/dpkg-query.wl
-wlrun() {
-  rm -rf /usr/lib/modules/9.9-test
-  mkdir -p /usr/lib/modules/9.9-test/updates
-  echo wl >/usr/lib/modules/9.9-test/updates/wl.ko
-  : >$G/real.log
-  rm -f $G/pk.n
-  printf '%s' "$1" >$G/sim
-  (
-    export PATH=$G/bin:$PATH
-    mkdir -p $G/b2
-    cp $G/bin/dpkg-query.wl $G/b2/dpkg-query
-    cp $G/bin/apt-get $G/bin/apt-cache $G/bin/dkms $G/bin/depmod $G/b2/
-    PATH=$G/b2:$PATH $OTR/wl-build.sh 9.9-test >$G/wl.out 2>&1
-  )
-  echo $? >$G/wl.rc
-  rm -rf /usr/lib/modules/9.9-test
-}
-wlrun $'Purg newpkg [1] ()\nPurg other [1] ()\n'
-cp $G/real.log $G/wl-refused.log
-cp $G/wl.out $G/wl-refused.out
-wlrun $'Purg newpkg [1] ()\n'
-cp $G/real.log $G/wl-clean.log
-ok "wl-build.sh: the packages the build added are purged only with nothing else apt would take with them (checked first in its simulation); another package taken leaves them and says so" '! grep -q purge $G/wl-refused.log && grep -q "the packages the build added stayed: apt would take other" $G/wl-refused.out && grep -q "purge -y -q newpkg" $G/wl-clean.log'
-ok "wl-build.sh: a kernel name that is not one folder name is refused" '! $OTR/wl-build.sh "6.1/../.." >/dev/null 2>&1 && [ "$($OTR/wl-build.sh "6.1/../.." 2>&1 | tail -1)" = "usage: wl-build.sh new | KERNEL" ]'
 ok "sudoers: every command of the kiosk is listed with its arguments (\"\" = none, a word, or * checked by the script), none bare" '[ -z "$(grep "^kiosk ALL" /src/rootfs/etc/sudoers.d/openthinrdp | sed "s/^[^:]*: //" | tr "," "\n" | sed "s/^ *//" | grep -E "^[^ ]+$")" ]'
 # a password with a newline inside comes back whole (store and get agree), and the file for the store is made in /run
 rm -rf $KFD

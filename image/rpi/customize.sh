@@ -18,9 +18,8 @@ ROOTPART=LABEL=RASPIROOT
 CMA=256M
 CONSOLES="ttyS1,115200 tty1"
 CONF
-# silent boot, as boot.sh makes the GRUB command line of a PC
-silent="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0"
-echo "$silent" >"$T/etc/default/raspi-extra-cmdline"
+# silent boot, with the same words GRUB gives the kernel of a PC
+cp "$T/opt/openthinrdp/quiet-boot" "$T/etc/default/raspi-extra-cmdline"
 # config.txt: no rainbow square of the firmware before the kernel starts
 printf 'disable_splash=1\n' >"$T/etc/default/raspi-firmware-custom"
 install -m755 $B/image/rpi/openthinrdp-growroot "$T/usr/local/sbin/openthinrdp-growroot"

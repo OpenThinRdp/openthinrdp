@@ -6,8 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-from .. import conf, files, hardware, paths, shell
-from ..events import event
+from .. import conf, events, files, hardware, paths, shell
 from . import MEDIA, device_of, mounted, stays
 
 # never a program, a device node or a set-user-ID file of a stick: one with a root shell on it would make anyone at the
@@ -49,7 +48,7 @@ def mount(partition: str, settings: conf.Layers) -> None:
     where = folder(tag(node, "LABEL"), partition)
     what = f"USB storage {partition} ({kind}, {where.removeprefix(MEDIA)})"
     if kind not in SYSTEMS:
-        event(f"{what} not mounted: only FAT, exFAT, NTFS and discs (ISO 9660, UDF)")
+        events.event(f"{what} not mounted: only FAT, exFAT, NTFS and discs (ISO 9660, UDF)")
         return
     system, options = SYSTEMS[kind]
     kiosk = pwd.getpwnam(paths.KIOSK_USER)
@@ -57,7 +56,7 @@ def mount(partition: str, settings: conf.Layers) -> None:
     # a unit of its own, not a child of udev: it goes away by itself with the stick
     options = options.format(uid=kiosk.pw_uid, gid=kiosk.pw_gid)
     shell.succeeds("systemd-mount", "--no-block", "--collect", "-t", system, "-o", options, node, where)
-    event(f"{what} mounted on {where}")
+    events.event(f"{what} mounted on {where}")
 
 
 def unmount_passed(settings: conf.Layers) -> None:

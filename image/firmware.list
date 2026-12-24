@@ -1,5 +1,5 @@
 # FIRMWARE=all (build.conf, the downloadable ISO): every firmware of Debian a PC may ask, over the ones of
-# packages.list. The installer keeps on the disk only what the hardware uses (firmware.sh).
+# packages.list. The installer keeps on the disk only what the hardware uses (otr/firmware).
 atmel-firmware
 bluez-firmware
 firmware-ast

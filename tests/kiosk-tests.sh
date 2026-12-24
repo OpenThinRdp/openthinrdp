@@ -104,169 +104,23 @@ cp /tmp/conf.rq $OTR_CONF
 cp /tmp/site.rq $OTR_SITE
 
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service && grep -q "acpi/tables/TPM2" $OTR/otr/vault.py'
-# the first block of boot.sh (the name from the MAC address) run for real, with its own copy of the libraries, a
-# save-config.sh that accepts or refuses, and fakes for hostname and hostnamectl
-HNB=$(mktemp -d)
-mkdir -p $HNB/lib $HNB/bin
-cp $OTR/lib/netif.sh $HNB/lib/
-sed -n '/^if \[ "\$(hostname)" = thinclient \]; then$/,/^fi$/p' $OTR/boot.sh |
-  sed "s#/etc/hosts#$HNB/hosts#g" >$HNB/block.sh
-# the function of boot.sh the block calls
-eval "$(fn $OTR/boot.sh one_line)"
-printf '#!/bin/sh\necho "$*" >> %s/hostname.set\n' $HNB >$HNB/bin/hostnamectl
-printf '#!/bin/sh\n[ -n "$1" ] && { echo "$1" >> %s/hostname.set; exit 0; }\ncat %s/hostname\n' $HNB $HNB >$HNB/bin/hostname
-printf '#!/bin/sh\ngrep -q "^HOSTNAME=" "$1" && cp "$1" %s/saved\n[ -f %s/refuse ] && { echo "- BROKER is not valid"; exit 1; }; exit 0\n' $HNB $HNB >$HNB/save-config.sh
-chmod +x $HNB/bin/* $HNB/save-config.sh
-hn_run() {
-  rm -f $HNB/hostname.set $HNB/saved
-  printf '127.0.0.1\tlocalhost\n127.0.1.1\tthinclient\n' >$HNB/hosts
-  : >$OTR_EVENTS
-  (
-    OTR=$HNB
-    PATH=$HNB/bin:$PATH
-    . $HNB/block.sh
-  )
-}
-MACN=thinclient-$(tr -d ':' </sys/class/net/"$(
-  . "$OTR"/lib/netif.sh
-  main_nic
-)"/address | cut -c7-)
-echo thinclient >$HNB/hostname
-hn_run
-grep -qx "HOSTNAME=$MACN" $HNB/saved
-hn_saved=$?
-if [ ! -e $HNB/hostname.set ]; then hn_noset=0; else hn_noset=1; fi
-grep -q "name of this device: $MACN (from its MAC address)" $OTR_EVENTS
-hn_ev=$?
-touch $HNB/refuse
-hn_run
-hn_set=$(cat $HNB/hostname.set)
-hn_hosts=$(grep -c "^127.0.1.1.$MACN$" $HNB/hosts)
-grep -q "settings not valid, fix them in the settings dialog: BROKER is not valid" $OTR_EVENTS
-hn_why=$?
-rm -f $HNB/refuse
-echo mypc >$HNB/hostname
-hn_run
-if [ ! -e $HNB/saved ] && [ ! -s $OTR_EVENTS ]; then hn_own=0; else hn_own=1; fi
-rm -rf $HNB
-ok "a new device gets its name even when another setting is not valid, and the log says why" '[ $hn_saved = 0 ] && [ $hn_noset = 0 ] && [ $hn_ev = 0 ] && [ "$hn_set" = "set-hostname $MACN" ] &&
-  [ "$hn_hosts" = 1 ] && [ $hn_why = 0 ] && [ $hn_own = 0 ]'
-# the fallback really renames: an invalid setting in the device file, save-config.sh refuses, the name is set anyway
-ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "WAKE_MAC=zz\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] &&
-  [ -n "$R" ]'
-. /opt/openthinrdp/lib/netif.sh
-# a Wi-Fi card that no driver took (Intel BE201 on Linux 6.12) is named, the others not; a card with its driver is not
-PS=$(mktemp -d)
-mkdir -p $PS/0000:00:14.3 $PS/0000:01:00.0 $PS/0000:02:00.0 $PS/0000:00:1f.6
-printf '0x028000\n' >$PS/0000:00:14.3/class
-printf '0x8086\n' >$PS/0000:00:14.3/vendor
-printf '0x7740\n' >$PS/0000:00:14.3/device
-printf '0x028000\n' >$PS/0000:01:00.0/class
-ln -s /tmp $PS/0000:01:00.0/driver
-mkdir -p $PS/0000:01:00.0/net/wlp1s0
-mkdir -p $PS/0000:03:00.0/bcma0:1/net/wlan0
-printf '0x028000\n' >$PS/0000:03:00.0/class
-printf '0x020000\n' >$PS/0000:00:1f.6/class
-printf '0x030000\n' >$PS/0000:02:00.0/class
-WU=$(PCISYS=$PS wifi_unbound)
-ok "netif: wifi_unbound names the Wi-Fi card without a network interface, never one with its own or its bus core's, or another kind of card" '[ "$(printf "%s\n" "$WU" | grep -c .)" = 1 ] && printf "%s\n" "$WU" | grep -qE "(0x8086:0x7740|Intel)"'
-rm -rf $PS
-# Broadcom's driver (wl) for a Broadcom Wi-Fi card no free driver runs, never for one that runs or another maker's
-PS=$(mktemp -d)
-WA='pci:v*d*sv*sd*bc02sc80i*'
-bc() {
-  mkdir -p "$PS/$1"
-  printf '%s\n' "$2" >"$PS/$1/vendor"
-  printf '0x028000\n' >"$PS/$1/class"
-  printf 'pci:v0000%sd0000%ssv00001028sd00000016bc02sc80i00\n' "$3" "$4" >"$PS/$1/modalias"
-}
-mpl() {
-  printf '#!/bin/sh\necho "$*" >> %s\n' "$PS/mp.log" >"$PS/mp"
-  chmod +x "$PS/mp"
-}
-mpl
-bc 0000:00:14.3 0x8086 8086 7740
-bc 0000:02:00.0 0x14e4 14E4 4727
-mkdir -p "$PS/0000:02:00.0/bcma0:1/net/wlan0"
-wb() { PCISYS=$PS WL_ALIASES=${1-$WA} MODPROBE=$PS/mp WL_CARD=$PS/card $OTR/wifi-broadcom.sh; }
-wb
-WB1=$(cat $PS/mp.log 2>/dev/null)
-[ -e $PS/card ] && WB1+=" card"
-bc 0000:03:00.0 0x14e4 14E4 4331
-wb
-WB2=$(cat $PS/mp.log 2>/dev/null)
-WBC=$(cat $PS/card 2>/dev/null)
-# a start on a kernel without wl (a new one of Debian's security updates, not built yet): said
-: >$OTR_EVENTS
-wb ""
-WBK=$(cat $OTR_EVENTS)
-# the disk in a PC without a Broadcom card: nothing remembered
-mkdir $PS/x.away
-mv $PS/0000:02:00.0 $PS/0000:03:00.0 $PS/x.away/
-wb
-[ -e $PS/card ] && WBG=kept || WBG=gone
-ok "wifi-broadcom.sh: wl only for a Broadcom card without an interface that wl knows; the free drivers let go first" '[ -z "$WB1" ] && printf "%s\n" "$WB2" | grep -qx -- "-r b43 b43legacy brcmsmac bcma ssb" && printf "%s\n" "$WB2" | grep -qx wl'
 ok "session: ordered only after logind, the boot picture and the secrets, not after the network (systemd-user-sessions); the boot settings run below it" 'grep -qx "After=systemd-logind.service plymouth-start.service openthinrdp-secrets.service" /src/rootfs/etc/systemd/system/openthinrdp-session.service &&
   ! grep -q "^After=.*systemd-user-sessions" /src/rootfs/etc/systemd/system/openthinrdp-session.service && ! grep -q pam_nologin /src/rootfs/etc/pam.d/openthinrdp-session &&
   grep -qx "Nice=10" /src/rootfs/etc/systemd/system/openthinrdp-boot.service'
-ok "wifi-broadcom.sh: wl never loads by itself, the service runs before the network settings of the boot" 'grep -qx "blacklist wl" /src/rootfs/etc/modprobe.d/openthinrdp-wl.conf &&
-  grep -q "^Before=openthinrdp-boot.service network-pre.target" /src/rootfs/etc/systemd/system/openthinrdp-broadcom.service'
-# (read, not run: no systemd as the first process in the container)
-ok "wifi-broadcom.sh: the card given to wl remembered, a start on a kernel without wl said, nothing remembered without the card" '[ "$WBC" = 0000:03:00.0 ] &&
-  echo "$WBK" | grep -q "Broadcom card 0000:03:00.0 needs Broadcom.s driver (wl), not built for the kernel" && [ "$WBG" = gone ] &&
-  [ "$(grep -n "udevadm settle" $OTR/wifi-broadcom.sh | cut -d: -f1)" -gt "$(grep -n "cards+=" $OTR/wifi-broadcom.sh | cut -d: -f1)" ]'
 # the parts of the image that are for one kind of PC, run as they are with pretend commands: what each of the two asks for
 image_parts() {
   (
     arch=$1
     dpkg() { echo "$arch"; }
     apt-get() { echo "apt $*"; }
-    bash() { echo "run $*"; }
+    python3() { echo "run $*"; }
     modinfo() { echo "pci:v*d*sv*sd*bc02sc80i*"; }
     ls() { echo 6.12.1-test; }
     eval "$(sed -n '/^if \[ "$(dpkg --print-architecture)" = amd64 \]; then$/,/^fi$/p' /src/image/chroot.sh)"
   )
 }
 ok "image: the firmware of recent PCs and Broadcom's wl for the kernel of the image on a PC, none of them on a Raspberry Pi" \
-  'image_parts amd64 | grep -q "^apt .*firmware-iwlwifi" && image_parts amd64 | grep -qx "run $OTR/wl-build.sh 6.12.1-test" && [ -z "$(image_parts arm64)" ]'
-ok "wl built again for each kernel of the security updates and after an update of ours; no kernel named = refused" 'grep -qx "ExecStopPost=-/opt/openthinrdp/wl-build.sh new" /src/rootfs/etc/systemd/system/apt-daily-upgrade.service.d/openthinrdp.conf &&
-  grep -q "^\$OTR/wl-build.sh new" /src/management/publish/install.sh && ! $OTR/wl-build.sh >/dev/null 2>&1'
-rm -rf $PS
-rm -f /tmp/ht.*
-HL=$(mktemp -d)
-rm -rf $HL /tmp/ht.*
-# a FreeRDP that does not read any more: data waits in its socket, and what it was doing is kept (hang_report,
-# lib/common.sh)
-python3 -c 'import socket,time
-s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1], flush=True); s.listen(1)
-c,_=s.accept(); c.sendall(b"x" * 60000)
-time.sleep(30)' >/tmp/hang.port &
-SRV=$!
-for i in $(seq 1 50); do
-  [ -s /tmp/hang.port ] && break
-  command sleep 0.1
-done
-python3 -c 'import socket,sys,time; s=socket.create_connection(("127.0.0.1", int(sys.argv[1]))); time.sleep(30)' "$(cat /tmp/hang.port)" &
-DEAF=$!
-# the data is in the socket when hang_report looks: waited for, not a fixed pause
-for i in $(seq 1 50); do
-  ss -tn 2>/dev/null | grep -qE "^ESTAB +[1-9][0-9]* " && break
-  command sleep 0.1
-done
-OTR_LOG=$(mktemp -d)
-touch $OTR_KRUN/kiosk.log
-hang_report $DEAF
-ok "watchdog: hang_report keeps its sockets and threads in session-hang.log" 'grep -q "^=== .* FreeRDP $DEAF" $OTR_LOG/session-hang.log && grep -q "unread [1-9]" $OTR_LOG/session-hang.log && grep -q "wchan=" $OTR_LOG/session-hang.log'
-kill $SRV $DEAF 2>/dev/null
-rm -rf "${OTR_LOG:?}"
-OTR_LOG=/var/log/openthinrdp
-
-# a connection can always be left: Cancel while it connects, a time limit, a stopped FreeRDP, never an empty user
-# Cancel on the connecting screen (session_screen, with its screen standing in): the FreeRDP of this attempt killed (a
-# child of connect, here a sleep named xfreerdp3), the mark left for session, which goes back to the sign-in (5)
-CX=$(mktemp -d)
-cp /bin/sleep $CX/xfreerdp3
-rm -rf $CX
+  'image_parts amd64 | grep -q "^apt .*firmware-iwlwifi" && image_parts amd64 | grep -qx "run -I $OTR/run broadcom.build 6.12.1-test" && [ -z "$(image_parts arm64)" ]'
 # setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
 printf 'import os, pty, sys\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(["sh", "-c", "exec 3</dev/tty"])))\n' >/tmp/pty-open.py
 ok "setsid: no controlling terminal for the child (setsid is there; with a terminal the same open works)" 'command -v setsid >/dev/null && ! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null && python3 /tmp/pty-open.py >/dev/null 2>&1; r=$?; rm -f /tmp/pty-open.py; [ $r = 0 ]'

@@ -356,11 +356,11 @@ class Sending(Folder):
             mock.patch.object(paths, "STATUS", self.dir / "out"),
             mock.patch.object(status, "Facts", device),
             mock.patch.object(status, "collect", return_value=""),
-            mock.patch("otr.shell.call", return_value=mock.Mock(returncode=1)),
+            mock.patch.object(run.splash, "check", lambda: done.append("splash")),
             mock.patch.object(conf.Layers, "get", return_value="off"),
         ):
             run.report()
-        self.assertEqual(done, ["stats off", "central-apply.sh", "branding.sh", "stats "])
+        self.assertEqual(done, ["stats off", "central-apply.sh", "splash", "stats "])
 
 
 def report(name: str, **values: str) -> dict[str, str]:

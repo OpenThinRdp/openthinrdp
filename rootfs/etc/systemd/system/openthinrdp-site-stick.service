@@ -10,7 +10,7 @@ Conflicts=shutdown.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/opt/openthinrdp/site-stick.sh
+ExecStart=/opt/openthinrdp/run install.site
 
 [Install]
 WantedBy=multi-user.target

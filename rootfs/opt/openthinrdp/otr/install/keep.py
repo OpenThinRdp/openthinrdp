@@ -9,8 +9,9 @@ from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 
-from .. import events, files, paths, shell
+from .. import conf, events, files
 from ..report.parts import SSH_KEY
+from ..settings import save
 
 MACHINE_ID = "var/lib/openthinrdp/device.id"
 SETTINGS = "etc/openthinrdp/openthinrdp.conf"
@@ -103,6 +104,11 @@ def tree(top: Path) -> Iterator[Path]:
             yield from tree(child)
 
 
+def _valid(settings: Path) -> bool:
+    """By the rules of the settings page."""
+    return save.save(conf.parse(files.read(settings)), save.Device(), only_check=True)[0]
+
+
 class Import:
     """The files a live system wrote (the upper folder of its settings partition) onto the system installed."""
 
@@ -143,8 +149,8 @@ class Import:
         self.deleted += 1
 
     def copy(self, name: str, source: Path, target: Path) -> None:
-        # a stick of another machine holds a file nobody checked: the same rules as the settings dialog
-        if name == SETTINGS and not self.same and not shell.succeeds(paths.HOME / "save-config.sh", source, "--print"):
+        # a stick of another machine holds a file nobody checked
+        if name == SETTINGS and not self.same and not _valid(source):
             events.event("installation: the settings of the live stick are not valid, not taken")
             return
         target.parent.mkdir(parents=True, exist_ok=True)

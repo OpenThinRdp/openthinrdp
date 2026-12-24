@@ -176,7 +176,8 @@ def finish(medium_device: str) -> None:
     if firmware.is_file():
         at.mkdir(parents=True, exist_ok=True)
         run("mount", "-t", "squashfs", "-o", "loop,ro", firmware, at)
-    chroot("/opt/openthinrdp/install-finish.sh", medium_device, "/mnt/otr-firmware" if firmware.is_file() else "")
+    given = [medium_device, "/mnt/otr-firmware"] if firmware.is_file() else [medium_device]
+    chroot("/opt/openthinrdp/run", "install.finish", *given)
     if firmware.is_file():
         run("umount", at)
         at.rmdir()

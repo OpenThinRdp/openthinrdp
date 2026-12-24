@@ -105,7 +105,7 @@ DEBIAN_FRONTEND=noninteractive dpkg --configure -a >/dev/null 2>&1 || log "WARNI
 prog 15
 # 2) Debian packages the new version needs and that are missing (needs the Debian mirror). Those of this
 # architecture only: packages.list keeps the PC-only ones (GRUB, Intel drivers) and the Raspberry Pi ones apart.
-# Never the firmware of the list: which firmware a device has is up to its hardware (firmware.sh, step 5); taken
+# Never the firmware of the list: which firmware a device has is up to its hardware (otr/firmware, step 5); taken
 # from the list, every update put back the firmware of hardware the device does not have (#271).
 # Never the Secure Boot chain on a PC started with a legacy BIOS: its installation removed it (grub-pc boots it,
 # otr/install), and every update installed it again (0.4.3). Only when they fit on the disk with room to
@@ -275,7 +275,7 @@ if [ -d site ]; then
     rm -f $OTR_PIN_SITE
   }
   for f in logo splash; do [ -f site/$f.png ] && must install -m644 site/$f.png $OTR/branding/$f.png; done
-  # the boot splash follows by itself (branding.sh splash, at the next report): it rebuilds the initramfs
+  # the boot splash follows by itself (otr/splash.py, at the next report): it rebuilds the initramfs
   ls site/ca/*.crt >/dev/null 2>&1 && {
     mkdir -p /etc/openthinrdp/ca
     must install -m644 site/ca/*.crt /etc/openthinrdp/ca/
@@ -320,11 +320,11 @@ systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-kee
   log "WARNING: the reporting timers or the log keeper could not be started"
 udevadm control --reload
 udevadm trigger --subsystem-match=input --action=change
-# the firmware this hardware uses and the disk lacks (firmware.sh; never every firmware of the image, #271)
-$OTR/firmware.sh check ||
+# the firmware this hardware uses and the disk lacks (otr/firmware; never every firmware of the image, #271)
+$OTR/run firmware ||
   log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
-# Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (wl-build.sh)
-$OTR/wl-build.sh new || log "WARNING: the Broadcom Wi-Fi driver could not be built now (see the events)"
+# Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (otr/broadcom)
+$OTR/run broadcom.build new || log "WARNING: the Broadcom Wi-Fi driver could not be built now (see the events)"
 $OTR/run browser || log "WARNING: the browser policy could not be written"
 $OTR/apply.sh now || log "WARNING: apply.sh did not finish, the settings are applied again at the next start and report"
 # Openbox reads its settings again (openbox-rc.xml of this version)
