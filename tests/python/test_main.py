@@ -84,7 +84,7 @@ class Whole(unittest.TestCase):
         while not (paths.KIOSK_RUN / "kiosk.bootready").exists() and time.monotonic() < end:
             time.sleep(0.2)
         self.assertTrue((paths.KIOSK_RUN / "kiosk.bootready").exists(), wrong())
-        # the keys go to the form, although Openbox came after its window
+        # the keys go to the form: the window manager is there before its window
         x = {**os.environ, "DISPLAY": ":0", "XAUTHORITY": str(self.home / "Xauthority")}
 
         def focused() -> str:

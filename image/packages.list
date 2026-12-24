@@ -8,7 +8,6 @@
 xserver-xorg
 # xrandr, xset and xhost are openthinrdp-x11-tools (image/x11-tools), not x11-xserver-utils: that one brings eleven
 # programs the devices never run and, for xrdb, the C preprocessor (37 MB in all)
-openbox
 # the terminal of the settings page
 xterm
 numlockx
