@@ -102,5 +102,14 @@ class Whole(unittest.TestCase):
         self.assertNotIn("Traceback", wrong())
 
 
+class Started(unittest.TestCase):
+    def test_no_accessibility_bus_for_what_the_kiosk_starts(self) -> None:
+        # what the kiosk loads once X is up, then a program it starts: what that one is given
+        code = 'import subprocess, otr.kiosk.work; subprocess.run(["env"], check=True)'
+        env = {name: value for name, value in os.environ.items() if name != "NO_AT_BRIDGE"}
+        said = subprocess.run(["python3", "-c", code], env=env, capture_output=True, text=True, check=True).stdout
+        self.assertIn("NO_AT_BRIDGE=1", said.splitlines())
+
+
 if __name__ == "__main__":
     unittest.main()

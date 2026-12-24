@@ -1,7 +1,6 @@
 """The network of the device: systemd-networkd and resolved, wpa_supplicant, the VPN."""
 
 import json
-import os
 import re
 import subprocess
 import sys
@@ -10,7 +9,7 @@ from pathlib import Path
 
 from .. import files, paths
 
-SYS = Path(os.environ.get("NETSYS", "/sys/class/net"))
+SYS = Path("/sys/class/net")
 # who is in charge: "new VERSION", "trying VERSION", "failed VERSION why"; no file = the old network (ifupdown)
 RECORD = paths.STATE / "network"
 

@@ -4,7 +4,8 @@ debmk() {
   local d
   d=$(mktemp -d)
   mkdir -p "$d/DEBIAN"
-  printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.invalid>\nDescription: test\n%s' "$1" "$2" "$3" "${5:+Depends: $5
+  printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.invalid>\nDescription: test\n%s' "$1" \
+    "$2" "$3" "${5:+Depends: $5
 }" >"$d/DEBIAN/control"
   dpkg-deb -b -Zgzip "$d" "$4" >/dev/null
   rm -rf "$d"

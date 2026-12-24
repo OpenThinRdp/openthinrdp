@@ -32,7 +32,7 @@ ok "report.run: the status file and the event log are in the folder after a run"
 # the second run settled what report.run itself writes to the log; from here the log is only changed by the test
 touch -d 2020-01-01 "$RST/$RH.txt" "$RST/$RH-events.log"
 rrun
-ok "report.run: the status file is copied at every run (the manager reads its time as the last time the device was seen)" \
+ok "report.run: the status file is copied at every run (its time is, for the manager, when the device was last seen)" \
   '[ "$(stat -c %Y "$RST/$RH.txt")" -gt "$(date -d 2021-01-01 +%s)" ]'
 ok "report.run: the event log is not copied again when it did not change since the last copy to the folder" \
   '[ "$(stat -c %Y "$RST/$RH-events.log")" = "$(date -d 2020-01-01 +%s)" ]'
@@ -65,7 +65,7 @@ rm -f "$RT/mount.calls" $OTR_LIB/share-from-domain
 : >$OTR_LOG/report.log
 : >"$OTR_CONF"
 PATH=$RT/bin:$PATH $OTR/run report.run >/dev/null 2>&1
-ok "report.run: no folder in the settings and an account in the credentials: nothing is mounted, no folder is looked for in the domain" \
+ok "report.run: no folder in settings, account in credentials: nothing mounted, no folder looked for in the domain" \
   '[ ! -e "$RT/mount.calls" ] &&
   [ ! -e $OTR_LIB/share-from-domain ] && grep -q "no management folder" $OTR_LOG/report.log'
 rm -f /run/openthinrdp-share

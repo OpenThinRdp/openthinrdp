@@ -19,6 +19,7 @@ from ..net import ports
 from ..settings import values
 
 # the order matters: what an address is made of goes before the shorter forms
+FIRMWARE = Path("/lib/firmware")
 HIDDEN = (
     (r"([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}", "<mac>"),
     (r"\b([0-9]{1,3}\.){3}[0-9]{1,3}\b", "<ip>"),
@@ -164,8 +165,7 @@ def graphics(r: Report) -> None:
 
 def firmware(r: Report) -> None:
     r.section("Firmware and drivers")
-    folder = Path(os.environ.get("FW_DIR") or "/lib/firmware")
-    missing = missing_firmware(shell.output("journalctl", "-k", "-b", "--no-pager", "-q"), folder)
+    missing = missing_firmware(shell.output("journalctl", "-k", "-b", "--no-pager", "-q"), FIRMWARE)
     r.check(not missing, "Missing firmware", "none", "".join(f"{line};" for line in missing))
     errors = shell.output("journalctl", "-k", "-b", "-p", "err", "--no-pager", "-q", "-o", "cat").splitlines()
     r.check(not errors, "Kernel errors", "none since boot", f"{len(errors)} since boot (journalctl -k -p err)")

@@ -22,9 +22,11 @@ release() {
   rm -rf "$d"
   mkdir -p "$d"
   printf '#!/bin/bash\nexit 0\n' >$s/install.sh
-  printf '# Changelog\n\n## %s (2026-01-01)\n\n- **New** in %s\n\n## 0.1.5 (2025-12-01)\n\n- between\n\n## 0.1.0 (2025-11-01)\n\n- the image\n' "$v" "$v" >$s/CHANGELOG.md
+  printf '# Changelog\n\n## %s (2026-01-01)\n\n- **New** in %s\n\n## 0.1.5 (2025-12-01)\n\n- between\n
+## 0.1.0 (2025-11-01)\n\n- the image\n' "$v" "$v" >$s/CHANGELOG.md
   tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
-  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
+  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" \
+    "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
   [ -n "${4:-}" ] && echo "major=$4" >>"$d/LATEST.txt"
   gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"
   # the signature is really there and is the one of the key asked for: the tests of a wrong key rest on it (REL_OK)
@@ -34,7 +36,7 @@ release() {
   [ $REL_OK = 1 ] || echo "ERROR: release $v: no good signature of $k was made" >&2
 }
 # "GitHub" is a folder: /tmp/otr-release its latest release, /tmp/otr-beta the beta, $GH/v<version> the others
-export OTR_GITHUB=file:///tmp/gh
+const $OTR/otr/updates/source.py SERVER '"file:///tmp/gh"'
 GH=/tmp/gh/OpenThinRdp/openthinrdp/releases/download
 mkdir -p $GH ${GH%/*}/latest
 ln -sfn /tmp/otr-release ${GH%/*}/latest/download
@@ -47,15 +49,19 @@ github_check() {
 # otr/signed.py for the tests in shell: pq_verify FILE FILE.mldsa KEY.pem, pq_fingerprint KEY.pem, key_fingerprint
 # KEY.asc
 signed_py() { python3 -c 'import sys
-sys.path.insert(0, "/opt/openthinrdp" if __import__("os").path.isdir("/opt/openthinrdp/otr") else "/src/rootfs/opt/openthinrdp")
+sys.path.insert(0, "/opt/openthinrdp" if __import__("os").path.isdir("/opt/openthinrdp/otr") else '\
+'"/src/rootfs/opt/openthinrdp")
 from pathlib import Path
 from otr import signed
 '"$1"'' "${@:2}"; }
-pq_verify() { signed_py 'sys.exit(not signed.Key("", Path(), Path(sys.argv[2])).signed_mldsa(Path(sys.argv[1])))' "$1" "$3";
+pq_verify() { signed_py 'sys.exit(not signed.Key("", Path(), Path(sys.argv[2])).signed_mldsa(Path(sys.argv[1])))' \
+  "$1" "$3";
   }
-pq_fingerprint() { signed_py 'print(f := signed.mldsa_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not f)' "$1";
+pq_fingerprint() { signed_py 'print(f := signed.mldsa_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not f)' \
+  "$1";
   }
-key_fingerprint() { signed_py 'print(f := signed.openpgp_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not f)' "$1" 2>/dev/null;
+key_fingerprint() { signed_py 'print(f := signed.openpgp_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not '\
+'f)' "$1" 2>/dev/null;
   }
 OTR_PQ_PROJECT=/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
 OTR_PQ_SITE=/etc/openthinrdp/update-key-mldsa.pem

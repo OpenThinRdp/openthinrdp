@@ -19,8 +19,8 @@ from .render import wpa
 
 PUB = Path("/run/openthinrdp-dot1x")
 PRIVATE = Path("/run/openthinrdp/dot1x")  # the configuration (with the password), the control socket: root only
-NOAUTH = int(os.environ.get("OTR_DOT1X_NOAUTH", "15"))  # no answer to EAPOL in this time: a port without 802.1X
-HOLD = int(os.environ.get("OTR_DOT1X_HOLD", "3600"))  # a refused PEAP password: the next try after this
+NOAUTH = 15  # no answer to EAPOL in this time: a port without 802.1X
+HOLD = 3600  # a refused PEAP password: the next try after this
 NAMES = {"peap": "PEAP", "tls": "EAP-TLS"}
 
 

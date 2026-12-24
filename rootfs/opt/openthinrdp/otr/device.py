@@ -29,8 +29,8 @@ def version() -> str:
 
 
 def architecture() -> str:
-    """amd64 on a PC, arm64 on a Raspberry Pi, as Debian calls them (OTR_ARCH: the tests)."""
-    return os.environ.get("OTR_ARCH") or shell.output("dpkg", "--print-architecture").strip()
+    """amd64 on a PC, arm64 on a Raspberry Pi, as Debian calls them."""
+    return shell.output("dpkg", "--print-architecture").strip()
 
 
 def codename() -> str:

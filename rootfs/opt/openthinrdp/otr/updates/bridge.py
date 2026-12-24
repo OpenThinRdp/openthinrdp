@@ -22,7 +22,7 @@ PROGRAMS = ROOTFS / "opt/openthinrdp"
 REPOSITORY = "OpenThinRdp/openthinrdp"
 DIR = work.DIR / "bridge"
 WHOLE = 1750  # seconds: the updater that runs this gives it 30 minutes
-LEAST = int(os.environ.get("OTR_BRIDGE_MIN", "900"))  # of them, for the install
+LEAST = 900  # of them, for the install
 
 
 class Failed(Exception):

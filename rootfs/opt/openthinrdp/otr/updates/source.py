@@ -18,7 +18,7 @@ from .. import conf, files, signed
 from .work import VERSION
 
 INDEX = "LATEST.txt"
-SERVER = os.environ.get("OTR_GITHUB", "https://github.com")
+SERVER = "https://github.com"
 LONGEST = 1800  # seconds for one file: a server that sends a trickle is cut
 
 
