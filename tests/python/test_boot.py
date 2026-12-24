@@ -328,6 +328,19 @@ class Authorities(Started):
         authorities.install()
         self.assertEqual((self.store(), len(self.ran)), (["openthinrdp/a.crt"], 3))
 
+    def test_the_last_one_taken_away_is_still_to_do_until_the_system_knows(self) -> None:
+        """An authority the site no longer trusts stayed trusted, with nothing left to compare."""
+        (authorities.OURS / "a.crt").write_text("A")
+        authorities.install()
+        (authorities.OURS / "a.crt").unlink()
+        for broken in (mock.Mock(return_value=False), mock.Mock(side_effect=SystemExit("the power went"))):
+            with mock.patch.object(shell, "succeeds", broken), self.assertRaises((OSError, SystemExit)):
+                authorities.install()
+        self.ran.clear()
+        for _ in range(2):
+            authorities.install()
+        self.assertEqual((self.store(), self.ran), ([], ["update-ca-certificates --fresh"]))
+
 
 class WholeStart(Started):
     def test_nothing_needs_the_network_nor_the_step_before(self) -> None:

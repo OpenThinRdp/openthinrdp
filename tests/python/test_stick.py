@@ -1,5 +1,6 @@
 """A live stick: its partition, its first copy, and what goes onto the disk of an installation from it."""
 
+import contextlib
 import os
 import shutil
 import stat
@@ -9,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf
+from otr import conf, files
 from otr.install import keep, stick
 
 HERE = "4c4c4544-0042-3510-8051-b4c04f4a1234"
@@ -194,6 +195,43 @@ class Stick(unittest.TestCase):
         ):
             self.assertEqual(stick.make("/dev/sda"), "no room")
 
+    def test_a_partition_left_unfinished_is_finished(self) -> None:
+        """Without persistence.conf the live system never uses it, and it was "made" for ever."""
+        partition = self.dir / "mnt"
+        partition.mkdir()
+        inside = partition / "persistence.conf"
+        for name, before, mounts, state, after in (
+            ("never written", None, True, "made", "/ union\n"),
+            ("cut while it was written", "", True, "made", "/ union\n"),
+            ("whole", "/home\n", True, "made", "/home\n"),
+            ("damaged", None, False, "no room", None),
+        ):
+            inside.unlink(missing_ok=True)
+            if before is not None:
+                inside.write_text(before)
+            with (
+                self.subTest(name),
+                mock.patch.object(stick, "settings_partition", lambda _: "/dev/sda3"),
+                mock.patch.object(stick, "mounted", lambda _, m=mounts: contextlib.nullcontext(m and partition)),
+            ):
+                self.said.clear()
+                self.assertEqual(stick.make("/dev/sda"), state)
+                self.assertEqual(files.read(inside), after)
+                self.assertEqual(self.said, [] if mounts else ["live persistence: /dev/sda3 cannot be used"])
+
+    def test_a_new_partition_that_cannot_be_used_is_not_said_to_keep(self) -> None:
+        with (
+            mock.patch.object(stick, "settings_partition", lambda _: ""),
+            mock.patch.object(stick, "image_end", lambda _: 10),
+            mock.patch.object(stick.shell, "output", lambda *_: "100000000"),
+            mock.patch.object(stick.shell, "succeeds", lambda *_: True),
+            mock.patch.object(stick, "add_partition", lambda *_: "/dev/sda3"),
+            mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(None)),
+        ):
+            self.assertEqual(stick.make("/dev/sda"), "no room")
+        self.assertEqual(self.said, ["live persistence: /dev/sda3 cannot be used"])
+        self.assertFalse((self.dir / "part").exists())
+
     @unittest.skipUnless(shutil.which("sfdisk"), "sfdisk")
     def test_a_partition_after_those_of_the_image(self) -> None:
         disk = str(self.dir / "sda")
@@ -237,18 +275,40 @@ class Stick(unittest.TestCase):
         ):
             put(root, name)
         (self.dir / "part").write_text(f"{partition}\n")
-        stand_in = mock.MagicMock()
-        stand_in.__enter__.return_value = partition
         with (
             mock.patch.object(stick, "ROOT", root),
-            mock.patch.object(stick, "mounted", lambda _: stand_in),
+            mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(partition)),
             mock.patch.object(stick.Path, "is_block_device", lambda _: True),
             mock.patch.object(stick.secret, "PLAIN", {"smb.cred": Path("/etc/openthinrdp/smb.cred")}),
         ):
             stick.seed()
         upper = partition / "rw"
         copied = {path.name for path in upper.rglob("*") if path.is_file()}
-        self.assertEqual(copied, {"openthinrdp.conf", "pairing"})
+        self.assertEqual((copied, self.said), ({"openthinrdp.conf", "pairing"}, []))
+
+    def test_what_the_first_copy_left_out_is_said_on_the_stick(self) -> None:
+        root, partition = self.dir / "root", self.dir / "mnt"
+        partition.mkdir()
+        events = root / "var/log/openthinrdp/events.log"
+        put(root, "etc/hostname")
+        put(root, "etc/hosts")
+        put(root, "var/log/openthinrdp/events.log", "")
+        (self.dir / "part").write_text(f"{partition}\n")
+        run = stick.subprocess.run
+
+        def full(command: list[object], **more: object) -> object:
+            return run(["false"], check=False) if Path("etc/hosts") in command else run(command, **more)
+
+        with (
+            mock.patch.object(stick, "ROOT", root),
+            mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(partition)),
+            mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+            mock.patch.object(stick.subprocess, "run", full),
+            mock.patch.object(stick.events, "event", events.write_text),
+        ):
+            stick.seed()
+        said = files.read(partition / "rw/var/log/openthinrdp/events.log")
+        self.assertEqual(said, "live persistence: not copied onto the stick: etc/hosts")
 
 
 if __name__ == "__main__":

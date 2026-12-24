@@ -15,11 +15,12 @@ def _held(folder: Path) -> dict[str, bytes]:
 
 
 def install(note: str = "") -> None:
-    """Those of now and no other. Written aside first: with an OSError the store is as it was. NOTE goes into the
-    event."""
-    wanted = _held(OURS)
-    if wanted == _held(STORE):
+    """Those of now and no other. Written aside first: with an OSError the store is as it was, and still to do the next
+    time. NOTE goes into the event."""
+    wanted, unfinished = _held(OURS), paths.STATE / "authorities-unfinished"
+    if wanted == _held(STORE) and not unfinished.exists():
         return
+    unfinished.touch()  # until the system took them: the store alone does not tell, without any it is as when done
     new = STORE.with_name(f"{STORE.name}.new")
     shutil.rmtree(new, ignore_errors=True)
     new.mkdir(parents=True)
@@ -28,7 +29,7 @@ def install(note: str = "") -> None:
     shutil.rmtree(STORE, ignore_errors=True)
     new.rename(STORE)
     if not shell.succeeds("update-ca-certificates", "--fresh"):
-        shutil.rmtree(STORE)  # not in use: the next time they are still to do
         raise OSError("update-ca-certificates failed")
+    unfinished.unlink()
     more = f" ({note})" if note else ""
     events.event(f"certificate authorities of the site: {len(wanted)} in the system trust store{more}")

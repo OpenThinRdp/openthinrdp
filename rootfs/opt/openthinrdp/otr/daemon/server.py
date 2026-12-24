@@ -1,11 +1,13 @@
 """The server of otrd: who asks, what, and the answer."""
 
 import contextlib
+import io
 import os
 import pwd
 import socket
 import struct
 import threading
+import time
 import traceback
 from collections.abc import Mapping
 from typing import IO
@@ -15,7 +17,7 @@ from . import fields, wire
 from .operations import OPERATIONS, Function
 from .script import Script
 
-ASK = 5  # seconds to send the request
+ASK = 5  # seconds to send the whole request
 TAKE = 10  # seconds to take a line of the answer
 AT_ONCE = 16  # operations at the same time
 FIRST = 3  # the descriptor systemd gives
@@ -27,6 +29,18 @@ def caller_of(connection: socket.socket) -> int:
     """The account of the process at the other end, as the kernel says."""
     _, uid, _ = struct.unpack("3i", connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
     return int(uid)
+
+
+def request_of(connection: socket.socket) -> dict[str, object] | None:
+    """OSError: not all of it came in time."""
+    end, said = time.monotonic() + ASK, b""
+    while b"\n" not in said and len(said) <= wire.LIMIT:
+        connection.settimeout(max(0, end - time.monotonic()))
+        more = connection.recv(wire.LIMIT)
+        if not more:
+            break
+        said += more
+    return wire.read(io.BytesIO(said))
 
 
 class Reply:
@@ -63,17 +77,16 @@ class Server:
 
     def serve(self, connection: socket.socket) -> None:
         """One request, its answer."""
-        with connection, connection.makefile("rwb") as stream:
-            uid = caller_of(connection)
+        with connection, connection.makefile("wb") as stream:
             answer = Reply(stream)
-            connection.settimeout(ASK)
             try:
-                request = wire.read(stream)
+                request = request_of(connection)
             except (OSError, wire.Bad):
                 return answer.say(refused="request")
-            connection.settimeout(TAKE)
+            finally:
+                connection.settimeout(TAKE)
             if request is not None:
-                self.do(request, uid, answer)
+                self.do(request, caller_of(connection), answer)
 
     def _caller(self, uid: int) -> dict[str, str] | None:
         """What the programs find in their environment: for the kiosk as sudo says it (settings/device.py checks it),

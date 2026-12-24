@@ -1,5 +1,6 @@
 """otrd: who may ask, what may be asked, how a work ends. On a real socket, with programs written here."""
 
+import contextlib
 import os
 import pwd
 import socket
@@ -173,6 +174,19 @@ class Daemon(unittest.TestCase):
             self.assertEqual(client.ask("work").code, 0)
             with silent.makefile("rb") as f:
                 self.assertIn(b"refused", f.readline())
+
+    def test_one_that_says_little_at_a_time_does_not_hold_the_others(self) -> None:
+        self.start()
+        with socket.socket(socket.AF_UNIX) as slow, mock.patch.object(server, "ASK", 0.3):
+            slow.connect(str(wire.SOCKET))
+            slow.settimeout(0.1)
+            answer, end = b"", time.monotonic() + 5
+            while not answer and time.monotonic() < end:
+                with contextlib.suppress(BrokenPipeError):
+                    slow.send(b" ")
+                with contextlib.suppress(TimeoutError):
+                    answer = slow.recv(100)
+        self.assertIn(b"refused", answer)
 
     def test_a_broken_work_does_not_end_the_service_nor_tell_what_it_held(self) -> None:
         self.start(bad=Function(broken, {}), missing=Script((str(self.room / "none"),)), good=Script(("/bin/true",)))

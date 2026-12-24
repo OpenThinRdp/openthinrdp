@@ -125,17 +125,21 @@ def _check(typed: str, asked_by: str) -> Verdict:
     now = int(time.time())
     if wrong >= TRIES and now - last < min(60 << min(rounds, 6), 3600):
         return Verdict.LOCKED
-    if typed and matches(stored, typed):
-        FAILS.unlink(missing_ok=True)
-        _upgrade(stored, typed)
-        return Verdict.RIGHT
+    if not typed:
+        return Verdict.WRONG
     if wrong >= TRIES:
         wrong, rounds = 0, rounds + 1
-    if typed:
-        with contextlib.suppress(OSError):
-            FAILS.parent.mkdir(parents=True, exist_ok=True)
-            files.write(FAILS, f"{wrong + 1} {now} {rounds}\n")
-        events.event(f"settings: wrong PIN ({asked_by} for the kiosk account)")
+    try:
+        FAILS.parent.mkdir(parents=True, exist_ok=True)
+        files.write(FAILS, f"{wrong + 1} {now} {rounds}\n")  # before it is tried: what cannot be counted is not
+    except OSError as why:
+        events.event(f"settings: the wrong PINs cannot be counted ({why}), none is taken")
+        return Verdict.LOCKED
+    if matches(stored, typed):
+        FAILS.unlink()
+        _upgrade(stored, typed)
+        return Verdict.RIGHT
+    events.event(f"settings: wrong PIN ({asked_by} for the kiosk account)")
     return Verdict.WRONG
 
 

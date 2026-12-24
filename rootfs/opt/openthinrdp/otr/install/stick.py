@@ -26,6 +26,7 @@ from . import keep, layout, system
 
 PARTITION = paths.RUN / "openthinrdp-persist.part"  # the one made now, for seed
 ROOT = Path("/")
+EVENTS = Path("var/log/openthinrdp/events.log")  # as SEEDED
 LABEL = "persistence"
 SMALLEST = 2 * 1024 * 1024  # sectors of 512 bytes: 1 GiB
 # What the copy of the first start takes, beside what the live system writes later
@@ -106,10 +107,23 @@ def add_partition(disk: str, end: int) -> str:
     return part if Path(part).is_block_device() else ""
 
 
+def usable(part: str) -> bool:
+    """The live system keeps "/" in PART at the next start: persistence.conf is there, or written now."""
+    with contextlib.suppress(OSError), mounted(part) as folder:
+        if folder:
+            how = folder / "persistence.conf"
+            if not files.value(how):
+                files.write(how, "/ union\n")
+            return True
+    events.event(f"live persistence: {part} cannot be used")
+    return False
+
+
 def make(disk: str) -> str:
     """The partition of the settings on DISK: what paths.PERSIST says of it."""
-    if settings_partition(disk):
-        return "made"  # at a start before, not used (a boot entry without "persistence")
+    if part := settings_partition(disk):
+        # made at a start before, and not used: a boot entry without "persistence", or that start was cut
+        return "made" if usable(part) else device.NO_ROOM
     end = image_end(disk)
     size = shell.output("blockdev", "--getsz", disk).strip()
     free = int(size or 0) - end - 2048
@@ -122,9 +136,8 @@ def make(disk: str) -> str:
     if not shell.succeeds("mkfs.ext4", "-q", "-F", "-L", LABEL, part):
         events.event(f"live persistence: {part} could not be formatted")
         return device.NO_ROOM
-    with mounted(part) as folder:
-        if folder:
-            (folder / "persistence.conf").write_text("/ union\n")
+    if not usable(part):
+        return device.NO_ROOM
     PARTITION.write_text(f"{part}\n")
     events.event(
         f"live persistence: partition {part} made on the stick ({free // 2048} MiB), the settings stay "
@@ -182,9 +195,15 @@ def seed() -> None:
             return
         upper = folder / "rw"  # "/" of the next start (union): its mode stays the usual one
         upper.mkdir(exist_ok=True)
-        for found in sorted(path for pattern in SEEDED for path in ROOT.glob(pattern)):
-            # from ROOT: the copy keeps each name under upper/
-            subprocess.run(["cp", "-a", "--parents", found.relative_to(ROOT), upper], cwd=ROOT, check=False)
+
+        def copied(path: Path) -> bool:
+            """From ROOT: it keeps its name under upper/."""
+            return subprocess.run(["cp", "-a", "--parents", path, upper], cwd=ROOT, check=False).returncode == 0
+
+        found = sorted(path.relative_to(ROOT) for pattern in SEEDED for path in ROOT.glob(pattern))
+        if left := [str(path) for path in found if not copied(path)]:
+            events.event(f"live persistence: not copied onto the stick: {' '.join(left)}")
+            copied(EVENTS)  # this start and its log end here
         # without the secrets that are plain files, and the record of networkd: its links are not in this copy
         for name in [*secret.PLAIN.values(), Path("/var/lib/openthinrdp/network")]:
             (upper / name.relative_to("/")).unlink(missing_ok=True)

@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import conf, files, texts
 from otr.net import eap
 from otr.settings import apply, central, folder, kiosk, pin, schema, values
@@ -182,6 +183,32 @@ class Mending(unittest.TestCase):
         with mock.patch.object(central, "keys", return_value=None):
             mended = check({"TITLE": "a"}, {"SHUTDOWN_SECS": "abc"}, lenient=True).mended()
         self.assertEqual((mended.errors, mended.values["SHUTDOWN_SECS"], mended.values["TITLE"]), ([], "10", "a"))
+
+
+class Pin(fakes.Device):
+    """The PIN 1234, on a device of its own."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for name in ("OWN", "SITE", "FAILS", "LOCK", "HANDBACK"):
+            self.patch(pin, name, self.folder / name)
+        pin.OWN.write_text(pin.hashlib.sha256(b"1234").hexdigest())
+
+    def test_five_wrong_ones_then_not_even_the_right_one(self) -> None:
+        said = [pin.check(typed, "a test") for typed in ("0", "1", "2", "3", "4", "1234")]
+        self.assertEqual(said, [pin.Verdict.WRONG] * 5 + [pin.Verdict.LOCKED])
+
+    def test_the_right_one_starts_the_count_again_none_typed_does_not_count(self) -> None:
+        said = [pin.check(typed, "a test") for typed in ("0", "", "1234")]
+        self.assertEqual(said, [pin.Verdict.WRONG, pin.Verdict.WRONG, pin.Verdict.RIGHT])
+        self.assertFalse(pin.FAILS.exists())
+
+    def test_what_cannot_be_counted_is_not_tried(self) -> None:
+        """With a full disk every PIN could be tried."""
+        with mock.patch.object(files, "write", side_effect=OSError("disk full")):
+            said = {pin.check(typed, "a test") for typed in ("0", "1234")}
+        self.assertEqual(said, {pin.Verdict.LOCKED})
+        self.assertIn("cannot be counted (disk full)", self.events())
 
 
 class Kiosk(unittest.TestCase):
