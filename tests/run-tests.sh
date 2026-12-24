@@ -1,12 +1,14 @@
 #!/bin/bash
 # OpenThinRDP tests that need no hardware: settings layers, validation, central configuration, status file.
 # Runs as root inside a throw-away Debian 13 container (it installs the rootfs into /):
-#   docker run --rm --cap-add NET_ADMIN --ulimit nofile=1024:524288 -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh
+#   docker run --rm --cap-add NET_ADMIN --ulimit nofile=1024:524288 -v "$PWD":/src:ro debian:trixie \
+#     bash /src/tests/run-tests.sh
 # (NET_ADMIN: the firewall's rules are loaded into the container's own network, tests/firewall-tests.sh)
 set -u
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null &&
-  apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo fdisk >/dev/null 2>&1
+  apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo \
+    fdisk >/dev/null 2>&1
 # no test ever talks to GitHub or PostHog: software updates and the security notice come from local files, anonymous
 # counts (the report starts stats) go to a closed local port, and the names themselves lead nowhere
 echo "127.0.0.1 github.com eu.i.posthog.com" >>/etc/hosts
@@ -21,7 +23,8 @@ chmod 755 $OTR/*.sh $OTR/run
 cp /src/VERSION $OTR/VERSION
 # the system side is not under test here: these programs become no-ops ($OTR/run.real runs them)
 mv $OTR/run $OTR/run.real
-printf '#!/bin/bash\n[[ $1 = apply && -e /tmp/apply-fails ]] && exit 1\n[[ $1 =~ ^(apply|browser|schedule|firmware|old_kernels|broadcom\\.build)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
+printf '#!/bin/bash\n[[ $1 = apply && -e /tmp/apply-fails ]] && exit 1
+[[ $1 =~ ^(apply|browser|schedule|firmware|old_kernels|broadcom\\.build)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
 chmod 755 $OTR/run
 MISSING=$(mktemp) # what a test calls that is not there, seen at the end
 . /src/tests/lib-const.sh
@@ -70,7 +73,8 @@ xne() {
 }
 # fn FILE NAME: the text of a function of a script (in the format of shfmt), for eval; one that is not there is an error
 # said
-fn() { awk -v start="^$2[(][)] [{]" '$0 ~ start { on = 1; one = /[;}] }$/ } on { print; if (one || /^}/ || /; }$/) exit }' "$1" |
+fn() { awk -v start="^$2[(][)] [{]" '$0 ~ start { on = 1; one = /[;}] }$/ } on { print; if (one || /^}/ || /; }$/) '\
+'exit }' "$1" |
   xne; }
 eval "$(fn /src/image/common.sh pkg_list)"
 # none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a

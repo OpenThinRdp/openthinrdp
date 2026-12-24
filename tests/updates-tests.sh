@@ -11,7 +11,9 @@ echo 0.1.0 >$OTR/VERSION
 U=$OTR_LIB/update
 # the unit of the install: a stand-in for systemd-run (no systemd in the container), refusing while /tmp/sdrun.fail is
 # there
-printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\nls /var/lib/openthinrdp/update/attempts-* >/dev/null 2>&1 && echo counted >> /tmp/sdrun.att\n[ ! -f /tmp/sdrun.fail ]\n' >/usr/local/bin/systemd-run
+printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args
+ls /var/lib/openthinrdp/update/attempts-* >/dev/null 2>&1 && echo counted >> /tmp/sdrun.att\n[ ! -f /tmp/sdrun.fail '\
+']\n' >/usr/local/bin/systemd-run
 chmod 755 /usr/local/bin/systemd-run
 release 0.2.0 x@example.invalid /tmp/otr-release
 github_check
@@ -33,7 +35,7 @@ ok "no management folder: a normal release installs by itself, nothing asked" \
 rm -rf $U/pkg-* $U/attempts-*
 release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0
 github_check
-ok "no management folder: a major release installs by itself too, nothing asked (a device left old keeps the faults fixed since)" \
+ok "no management folder: a major release installs by itself, unasked (an old device keeps the faults since fixed)" \
   'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] &&
   [ ! -f /run/openthinrdp-newer ]'
 echo x >$U/status
@@ -124,7 +126,8 @@ mv /tmp/site-key.asc /etc/openthinrdp/update-key.asc
 sed -i '/^UPDATE_KEY=/d' $OTR_CONF
 rm -rf $U/pkg-* $U/attempts-*
 ok "the device reports the fingerprint of its site key" \
-  '[ "$(key_fingerprint /etc/openthinrdp/update-key.asc)" = "$(gpg --with-colons --fingerprint s@example.invalid | awk -F: "/^fpr/{print \$10; exit}")" ] &&
+  '[ "$(key_fingerprint /etc/openthinrdp/update-key.asc)" = "$(gpg --with-colons --fingerprint s@example.invalid | '\
+'awk -F: "/^fpr/{print \$10; exit}")" ] &&
   ! key_fingerprint /nonexistent'
 gpg -q --armor --export x@example.invalid >/tmp/x-pub.asc
 cp /etc/openthinrdp/update-key.asc /tmp/s-pub.asc
@@ -134,7 +137,8 @@ ok "site-key.sh: a public key sent by the manager is installed and logged" '$OTR
   [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ] &&
     grep -q "site key of the updates: $(key_fingerprint /tmp/x-pub.asc)" $OTR_EVENTS'
 ok "site-key.sh: a secret key or anything else is refused, the key in place stays" \
-  'gpg -q --batch --pinentry-mode loopback --passphrase "" --armor --export-secret-keys x@example.invalid > /tmp/x-sec.asc;
+  'gpg -q --batch --pinentry-mode loopback --passphrase "" --armor --export-secret-keys x@example.invalid > '\
+'/tmp/x-sec.asc;
   ! $OTR/site-key.sh install < /tmp/x-sec.asc >/dev/null &&
   ! echo garbage | $OTR/site-key.sh install >/dev/null &&
     [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ]'
@@ -264,7 +268,8 @@ sed -i '/^SIGN_PQ=/d' $OTR_CONF
 # the post-quantum site key, sent by the manager over SSH (site-key.sh install-pq)
 ok "site-key.sh install-pq: an ML-DSA-65 public key installed, shown, logged" \
   '[ "$($OTR/site-key.sh show-pq)" = none ] && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "^OK-PQ=" &&
-  [ "$($OTR/site-key.sh show-pq)" = "$(openssl pkey -pubin -in $PQ/site.pem -outform DER | sha256sum | cut -c1-64 | tr a-f A-F)" ] &&
+  [ "$($OTR/site-key.sh show-pq)" = "$(openssl pkey -pubin -in $PQ/site.pem -outform DER | sha256sum | cut -c1-64 | '\
+'tr a-f A-F)" ] &&
   grep -q "post-quantum site key of the updates: $($OTR/site-key.sh show-pq) (was none)" $OTR_EVENTS &&
     $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "already in place"'
 ok "site-key.sh install-pq: a private key, an Ed25519 key or garbage refused, the key in place stays" \
@@ -295,7 +300,8 @@ pqclean
 release 0.6.3 s@example.invalid /tmp/share/updates
 $OTR/run updates.main check /tmp/share
 ok "share: the .mldsa taken away (back to the OpenPGP signature alone): refused" \
-  'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature (.mldsa), and this device has had good ones" $U/status &&
+  'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature (.mldsa), and this device has had good ones" '\
+'$U/status &&
   [ ! -d $U/pkg-0.6.3 ]'
 cp $PQ/old.mldsa /tmp/share/updates/LATEST.txt.mldsa
 pqclean
@@ -329,7 +335,7 @@ ok "share, UPDATE_KEY=site: a .mldsa of the project key is not enough" \
 sed -i '/^UPDATE_KEY=/d' $OTR_CONF
 pqclean
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_KEY=any: OpenPGP of the site with the ML-DSA of the project (two keys that do not belong together): refused" \
+ok "share, UPDATE_KEY=any: site OpenPGP with project ML-DSA (two keys that do not belong together): refused" \
   'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status &&
   [ ! -d $U/pkg-0.6.4 ]'
 pqclean
@@ -420,7 +426,7 @@ ok "manifest: a valid one is taken, its files taken by their sha256, signing req
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=evil\n'
 put config/jobs.conf '0 3 * * * reboot\n'
 mt
-ok "manifest: a file with another sha256 than listed (even with its own .sig) and a file not listed are not taken, with the reason" \
+ok "manifest: a file with another sha256 (even with its .sig) or not listed is not taken, with the reason" \
   '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] &&
   grep -q "config/common.conf is not the file the signed manifest lists (another sha256)" $MT/ev &&
     grep -q "config/jobs.conf is not in the signed manifest" $MT/ev'
@@ -429,7 +435,8 @@ mt
 ok "manifest: an older SERIAL is refused, and then nothing of config is taken, the last good copies stay" \
   '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] &&
   [ "$(cat $MT/lib/manifest.serial)" = 100 ] &&
-    grep -q "manifest of the folder (config.MANIFEST.conf) not taken: older than the one already taken (SERIAL 50 < 100)" $MT/ev &&
+    grep -q "manifest of the folder (config.MANIFEST.conf) not taken: older than the one already taken (SERIAL 50 < '\
+'100)" $MT/ev &&
   grep -q "signing required and no valid manifest in the folder: nothing taken" $MT/ev'
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=two\n'
 mkman 101 required config/common.conf config/thin1.conf config/jobs.conf
@@ -526,7 +533,7 @@ put config/common.conf 'TITLE=host1\n'
 mt
 put config/common.conf 'TITLE=unsigned\n' unsigned
 mt
-ok "no manifest: a signed host file put as common.conf no longer turns signing off (an unsigned one after it is still refused)" \
+ok "no manifest: a signed host file as common.conf no longer turns signing off (unsigned one after still refused)" \
   '[ "$(cc common)" = host1 ] && [ -f $MT/lib/signed.required ] &&
   grep -q "config/common.conf is not signed with the site key" $MT/ev'
 # jobs.conf (commands root runs: restart, power off, update) follows the same rule, with its own .sig
@@ -566,7 +573,7 @@ ok "UPDATE_MAJOR a version or empty" 'check x "UPDATE_MAJOR=0.4.1" && check x "U
 echo 0.4.0 >$OTR/VERSION
 release 0.4.2 p@example.invalid /tmp/share/updates 0.4.1
 $OTR/run updates.main check /tmp/share
-ok "major update, managed: crossing it without UPDATE_MAJOR from the manager, not installed (nor unpacked at every check)" \
+ok "major update, managed: not installed without the manager's UPDATE_MAJOR (nor unpacked at every check)" \
   'grep -q "^found 0.4.2 (share): major update (0.4.1), installed once it is released from the manager" $U/status &&
   [ ! -f $U/attempts-0.4.2 ] && [ ! -d $U/pkg-0.4.2 ]'
 echo UPDATE_MAJOR=0.4.0 >>$OTR_CONF
@@ -612,7 +619,8 @@ avail() {
   release $1 $2 /tmp/share/updates/available
   if [ -n "${3:-}" ]; then
     echo security_since=$3 >>/tmp/share/updates/available/LATEST.txt
-    gpg -q --batch --yes --local-user "$2" --armor --detach-sign -o /tmp/share/updates/available/LATEST.txt.sig /tmp/share/updates/available/LATEST.txt
+    gpg -q --batch --yes --local-user "$2" --armor --detach-sign -o /tmp/share/updates/available/LATEST.txt.sig \
+      /tmp/share/updates/available/LATEST.txt
   fi
 }
 avail 0.5.0 p@example.invalid
@@ -626,7 +634,7 @@ ok "managed: the version the site ignores is not said" '[ ! -f /run/openthinrdp-
 # the fix came with the release before the newest one: a device older than it is told, one that has it is not
 avail 0.5.0 p@example.invalid $(cat $OTR/VERSION | awk -F. '{print $1"."$2"."$3+1}')
 $OTR/run updates.main check /tmp/share
-ok "managed: a device older than the last release with security fixes is told of the newest one although the site ignores it" \
+ok "managed: a device older than the last security release is told of the newest one, although the site ignores it" \
   'grep -qx "security_missing=yes" /run/openthinrdp-newer && grep -qx "version=0.5.0" /run/openthinrdp-newer'
 avail 0.5.0 p@example.invalid $(cat $OTR/VERSION)
 $OTR/run updates.main check /tmp/share
@@ -635,7 +643,7 @@ ok "managed: a device that has the last security fix is not told of a version th
 sed -i '/^UPDATE_IGNORE=/d' $OTR_CONF
 avail 0.5.0 s@example.invalid
 $OTR/run updates.main check /tmp/share
-ok "managed: an index of the newest release signed by another key than the project's is not said (the site key is not enough)" \
+ok "managed: a newest-release index signed by another key than the project's is not said (site key is not enough)" \
   '[ "$REL_OK" = 1 ] && [ ! -f /run/openthinrdp-newer ]'
 avail 0.4.2 p@example.invalid
 $OTR/run updates.main check /tmp/share
@@ -677,7 +685,7 @@ SL=$(
   . /src/image/common.sh
   dpkg_slim zh_CN.UTF-8
 )
-ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" \
+ok "images: one dpkg filter for both (image/common.sh), languages en, it, both locale forms, licenses kept" \
   '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
   grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" &&
     grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" &&

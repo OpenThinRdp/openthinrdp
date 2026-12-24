@@ -19,8 +19,12 @@ ok "anonymous data: a near miss of off (of, nope) is refused when saved" '( for 
 cp $OTR_EVENTS /tmp/events.keep
 : >$OTR_EVENTS
 SP=$($OTR/run stats --print)
-AK='version|freerdp|model|cpu|ram_gb|arch|mode|language|first|wifi_adapter|wifi_networks|tpm|managed|setup|target|gateway|vpn|update_from|transport|remember_password|wake_on_lan|bluetooth_paired|network|web|browser|monitors|resolution_class|resolution_setting|scale_setting|usb|live_saved_settings|live_persistence|alongside_windows|sessions|days_used|session_hours|sessions_udp|sessions_tcp|latency_ms|signin_s|signin_broker_s|signin_vm_s|signin_windows_s|start_to_signin_s|problems'
-ok "anonymous data, full: one week event with only the listed items, no address, no name of the device; a week with no problem has no error event" \
+AK='version|freerdp|model|cpu|ram_gb|arch|mode|language|first|wifi_adapter|wifi_networks|tpm|managed|setup|target|'\
+'gateway|vpn|update_from|transport|remember_password|wake_on_lan|bluetooth_paired|network|web|browser|monitors|'\
+'resolution_class|resolution_setting|scale_setting|usb|live_saved_settings|live_persistence|alongside_windows|'\
+'sessions|days_used|session_hours|sessions_udp|sessions_tcp|latency_ms|signin_s|signin_broker_s|signin_vm_s|'\
+'signin_windows_s|start_to_signin_s|problems'
+ok "anonymous data, full: one week event, listed items only, no address or name; no problem, no error event" \
   '[ -n "$SP" ] &&
   ! printf "%s\n" "$SP" | grep -vE "^otr_week ($AK)=" | grep -q . && printf "%s\n" "$SP" |
     grep -qx "otr_week problems=0" && printf "%s\n" "$SP" | grep -qx "otr_week sessions=0" &&
@@ -41,14 +45,17 @@ n=$(date '+%Y-%m-%d %H:%M:%S')
   echo "$n sign-in screen ready 41 s after power on"
   echo "$n sign-in of mario.rossi: 2.0 s (broker 1.0 s, VM 0.5 s, Windows 0.5 s)"
   echo "$n session of mario.rossi opened (broker srv-secret.example)"
-  echo "$n session quality of mario.rossi: latency 10.0 ms (max 20.0 ms), 900 kbit/s average (peak 4000 kbit/s), 25 min, over UDP"
+  echo "$n session quality of mario.rossi: latency 10.0 ms (max 20.0 ms), 900 kbit/s average (peak 4000 kbit/s), 25 \
+min, over UDP"
   echo "$n sign-in of mario.rossi: 4.0 s (broker 2.0 s, VM 1.0 s, Windows 1.0 s)"
   echo "$n session of mario.rossi opened (broker srv-secret.example)"
-  echo "$n session quality of mario.rossi: latency 30.0 ms (max 60.0 ms), 500 kbit/s average (peak 2000 kbit/s), 300 s, over TCP"
+  echo "$n session quality of mario.rossi: latency 30.0 ms (max 60.0 ms), 500 kbit/s average (peak 2000 kbit/s), 300 \
+s, over TCP"
 } >$OTR_EVENTS
 SPU=$($OTR/run stats --print)
-ok "anonymous data, full: sessions, days, hours, UDP or TCP, latency, sign-in by step and start time; nothing of the messages" \
-  'has_all "$SPU" otr_week sessions=2 days_used=1 session_hours=0.5 sessions_udp=1 sessions_tcp=1 latency_ms=20.0 signin_s=3.0 signin_broker_s=1.5 signin_vm_s=0.8 signin_windows_s=0.8 start_to_signin_s=41 &&! printf "%s\n" "$SPU" |
+ok "anonymous data, full: sessions, days, hours, UDP/TCP, latency, sign-in steps, start time; nothing of messages" \
+  'has_all "$SPU" otr_week sessions=2 days_used=1 session_hours=0.5 sessions_udp=1 sessions_tcp=1 latency_ms=20.0 '\
+'signin_s=3.0 signin_broker_s=1.5 signin_vm_s=0.8 signin_windows_s=0.8 start_to_signin_s=41 &&! printf "%s\n" "$SPU" |
   grep -qi "mario\|srv-secret"'
 # problems: counted by kind, with the exit code; older than the last send left out; users and servers never leave
 {
@@ -57,14 +64,17 @@ ok "anonymous data, full: sessions, days, hours, UDP or TCP, latency, sign-in by
   echo "$n session of mario.rossi DROPPED after 2 min (error 145, code 145): reconnecting - [x]: srv-secret.example"
   echo "$n session of mario.rossi DROPPED after 5 min (network lost, code 147): reconnecting"
   echo "$n session of mario.rossi ended after 45 min (VM shutting down, code 255)"
-  echo "$n session of mario.rossi DROPPED after 50 min (VM restarting, code 255): reconnecting - [rdp_set_error_info]: ERRINFO_UNKNOWN [0x0001001A]"
+  echo "$n session of mario.rossi DROPPED after 50 min (VM restarting, code 255): reconnecting - \
+[rdp_set_error_info]: ERRINFO_UNKNOWN [0x0001001A]"
   echo "$n attempt 1 for mario.rossi on srv-secret.example failed after 3s (code 131, ERRCONNECT_X): refused"
   echo "$n connection of mario.rossi: no desktop after 150 s, stopped"
 } >$OTR_EVENTS
 SP=$($OTR/run stats --print)
 SPE=$(OTR_STATS_ANON=errors $OTR/run stats --print)
 ok "anonymous data: what went wrong by kind and code, with version and model; nothing of the messages" \
-  'has_all "$SP" otr_errors e_session_frozen=1 e_session_dropped=3 e_connect_failed=1 e_connect_timeout=1 "detail=session-dropped 145" "detail=session-dropped 147" "detail=session-dropped vm-restart" "detail=connect-failed 131" "version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" |
+  'has_all "$SP" otr_errors e_session_frozen=1 e_session_dropped=3 e_connect_failed=1 e_connect_timeout=1 '\
+'"detail=session-dropped 145" "detail=session-dropped 147" "detail=session-dropped vm-restart" '\
+'"detail=connect-failed 131" "version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" |
   grep -qx "otr_week problems=4" &&
   ! printf "%s\n" "$SP" | grep -q "update_failed" && ! printf "%s\n" "$SP" |
     grep -qi "mario\|srv-secret\|ERRCONNECT\|refused"'
@@ -75,8 +85,10 @@ ok "anonymous data, errors only: the same error event, and no week event" 'print
 # address
 mkdir -p /tmp/netbin
 cp $OTR_CONF /tmp/conf.place.keep
-printf '%s\n' '#!/bin/sh' '[ "$*" = "-4 route show default" ] && { [ -z "$DEV" ] || echo "default via 192.0.2.1 dev $DEV"; exit 0; }' 'exec /sbin/ip "$@"' >/tmp/netbin/ip
-printf '%s\n' '#!/bin/sh' '[ "$*" = /sys/class/net ] && { echo lo; echo eth9; echo wlp3s0; exit 0; }' 'exec /bin/ls "$@"' >/tmp/netbin/ls
+printf '%s\n' '#!/bin/sh' '[ "$*" = "-4 route show default" ] && { [ -z "$DEV" ] || echo "default via 192.0.2.1 dev '\
+'$DEV"; exit 0; }' 'exec /sbin/ip "$@"' >/tmp/netbin/ip
+printf '%s\n' '#!/bin/sh' '[ "$*" = /sys/class/net ] && { echo lo; echo eth9; echo wlp3s0; exit 0; }' \
+  'exec /bin/ls "$@"' >/tmp/netbin/ls
 chmod +x /tmp/netbin/ip /tmp/netbin/ls
 place_of() {
   {
@@ -97,20 +109,24 @@ ok "anonymous data: with what went wrong, cable or Wi-Fi and a broker or one PC 
 # the hardware test: the names of the checks that failed and of the firmware missing, never what a check found
 mkdir -p "$OTR_LOG"
 cp "$OTR_LOG/selftest.md" /tmp/selftest.keep 2>/dev/null
-printf '%s\n' '### Network' '- `FAIL` **IP address**: none on the main card (192.0.2.77 expected)' '- `FAIL` **DNS**: names do not resolve' \
+printf '%s\n' '### Network' '- `FAIL` **IP address**: none on the main card (192.0.2.77 expected)' \
+  '- `FAIL` **DNS**: names do not resolve' \
   '- `WARN` **Sound**: no sound card' '- `WARN` **Internet**: GitHub not reachable' \
-  '- `WARN` **Missing firmware**: firmware: failed to load iwlwifi-8265-36.ucode (-2);firmware load for i915/kbl_dmc_ver1_04.bin failed with error -2;' >"$OTR_LOG/selftest.md"
+  '- `WARN` **Missing firmware**: firmware: failed to load iwlwifi-8265-36.ucode (-2);firmware load for '\
+'i915/kbl_dmc_ver1_04.bin failed with error -2;' >"$OTR_LOG/selftest.md"
 SPN=$($OTR/run stats --print | grep "^otr_errors")
 echo "$n hardware test: 20 OK, 3 warnings, 2 problems" >$OTR_EVENTS
 SPH=$($OTR/run stats --print | grep "^otr_errors")
-ok "anonymous data: the hardware test by the names of its failed checks, sound or graphics missing and the firmware files; no address, nothing when it did not run" \
-  'has_all "$SPH" otr_errors "detail=hardware-test-fail ip-address" "detail=hardware-test-fail dns" "detail=hardware-test-warn sound" "detail=missing-firmware iwlwifi-8265-36.ucode" "detail=missing-firmware i915_kbl_dmc_ver1_04.bin" e_hardware_test_fail=2 &&! printf "%s\n" "$SPH" |
+ok "anonymous data: hardware test: failed check names, sound/graphics missing, firmware files; no address; none unrun" \
+  'has_all "$SPH" otr_errors "detail=hardware-test-fail ip-address" "detail=hardware-test-fail dns" '\
+'"detail=hardware-test-warn sound" "detail=missing-firmware iwlwifi-8265-36.ucode" "detail=missing-firmware '\
+'i915_kbl_dmc_ver1_04.bin" e_hardware_test_fail=2 &&! printf "%s\n" "$SPH" |
   grep -qi "192.0.2\|internet\|github" &&
   ! printf "%s\n" "$SPN" | grep -q "hardware-test"'
 # the hardware report, once per run of the test: each check by its name and result, the network, graphics and
 # sound cards by their PCI ids and drivers, the kernel; nothing of the network or the device that identifies it
 SPW=$($OTR/run stats --print | grep "^otr_hardware")
-ok "anonymous data: the hardware report (otr_hardware) of the test, by check names, PCI ids and the kernel; no address" \
+ok "anonymous data: the hardware report (otr_hardware) of the test, by check names, PCI ids and kernel; no address" \
   'printf "%s\n" "$SPW" | grep -qx "otr_hardware t_ip_address=FAIL" &&
   printf "%s\n" "$SPW" | grep -qx "otr_hardware t_sound=WARN" && printf "%s\n" "$SPW" |
     grep -q "^otr_hardware kernel=" && ! printf "%s\n" "$SPW" | grep -qE "192\.0\.2|([0-9a-f]{2}:){5}"'
@@ -118,8 +134,10 @@ ok "anonymous data: the hardware report is sent with every level but off, and no
   '[ -n "$(OTR_STATS_ANON=errors $OTR/run stats --print | grep "^otr_hardware")" ] &&
   [ -z "$(OTR_STATS_ANON=off $OTR/run stats --print)" ]'
 if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
-echo "$n watchdog: FreeRDP received nothing over UDP for 75 s while it sent 40 datagrams, killed: TCP until the device restarts (session-hang.log)" >$OTR_EVENTS
-echo "$n power off with a session still open (FreeRDP 123): its threads in session-hang.log, its log in last-session.log" >>$OTR_EVENTS
+echo "$n watchdog: FreeRDP received nothing over UDP for 75 s while it sent 40 datagrams, killed: TCP until the \
+device restarts (session-hang.log)" >$OTR_EVENTS
+echo "$n power off with a session still open (FreeRDP 123): its threads in session-hang.log, its log in \
+last-session.log" >>$OTR_EVENTS
 SP=$($OTR/run stats --print | grep "^otr_errors")
 ok "anonymous data: a UDP stall and a power off in a session are kinds of their own" 'printf "%s\n" "$SP" |
   grep -qx "otr_errors e_udp_stalled=1" &&
@@ -135,8 +153,10 @@ ok "anonymous data: a UDP stall and a power off in a session are kinds of their 
   echo "$n connected after the connection help (rdp-off)"
 } >$OTR_EVENTS
 SP=$($OTR/run stats --print | grep "^otr_errors")
-ok "anonymous data: cannot-connect, setup-check, sign-in-refused and connected-after-help by kind; no computer, no user" \
-  'has_all "$SP" otr_errors e_cannot_connect=1 "detail=cannot-connect rdp-off" e_setup_check=1 "detail=setup-check name" e_sign_in_refused=1 "detail=sign-in-refused 134" e_connected_after_help=1 "detail=connected-after-help rdp-off" &&
+ok "anonymous data: cannot-connect, setup-check, sign-in-refused, connected-after-help by kind; no computer or user" \
+  'has_all "$SP" otr_errors e_cannot_connect=1 "detail=cannot-connect rdp-off" e_setup_check=1 "detail=setup-check '\
+'name" e_sign_in_refused=1 "detail=sign-in-refused 134" e_connected_after_help=1 "detail=connected-after-help '\
+'rdp-off" &&
   ! printf "%s\n" "$SP" | grep -qi "192.0.2\|mario"'
 echo "$n connection check after saving: rdp-answers" >$OTR_EVENTS
 ok "anonymous data: the check after saving that finds the computer answering is the good outcome, not a problem" \
@@ -155,7 +175,7 @@ t0=$(date -d "$n 7 minutes ago" '+%Y-%m-%d %H:%M:%S')
   echo "$n attempt 1 for mario.rossi on pc-casa failed after 3s (code 141, broker): later"
 } >$OTR_EVENTS
 SPF=$($OTR/run stats --print | grep "^otr_first")
-ok "anonymous data: the first desktop, its minutes, failed attempts before it and the help seen; nothing of the messages" \
+ok "anonymous data: first desktop, its minutes, failed attempts before it, help seen; nothing of the messages" \
   'has_all "$SPF" otr_first minutes=7 failed_attempts=2 help=rdp-off "version=$(cat $OTR/VERSION)" &&
   ! printf "%s\n" "$SPF" | grep -qi "mario\|pc-casa" && OTR_STATS_ANON=errors $OTR/run stats --print |
     grep -q "^otr_first minutes=7" && ! OTR_STATS_ANON=off $OTR/run stats --print | grep -q . &&
@@ -186,7 +206,7 @@ n1=$(sent)
 $OTR/run stats
 ok "anonymous data: full = one request to PostHog the first time, then not again within the week" '[ "$n1" = 1 ] &&
   [ "$(sent)" = 1 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
-ok "anonymous data: the request has the public project key, a random id of its own, no person profile, the place left to PostHog (country, no address kept)" \
+ok "anonymous data: request: public project key, random id, no person profile, place left to PostHog (no address)" \
   'python3 -c "
 import json, sys, re
 b = json.loads(open(sys.argv[1]).readline())
@@ -197,10 +217,11 @@ assert p[\"\$process_person_profile\"] is False and \"\$geoip_disable\" not in p
 " "$SB/sent"'
 # the anonymous id of the device: made at the first send, the same in every send after, gone when the data are turned
 # off
-dids() { python3 -c 'import json, sys; print(" ".join(json.loads(l)["batch"][0]["distinct_id"] for l in open(sys.argv[1])))' "$SB/sent";
+dids() { python3 -c 'import json, sys; print(" ".join(json.loads(l)["batch"][0]["distinct_id"] for l in '\
+'open(sys.argv[1])))' "$SB/sent";
   }
 AF=/var/lib/openthinrdp/anon-id
-ok "anonymous data: the id of a send is the one kept on the device, a random UUID, made at the first send and not from anything of the hardware" \
+ok "anonymous data: a send's id is the random UUID kept on the device, made at first send, nothing from hardware" \
   '[ "$(dids)" = "$(cat $AF)" ] &&
   [[ $(cat $AF) =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]]'
 ID1=$(cat $AF)
@@ -245,7 +266,8 @@ ok "anonymous data: the disk taking the stamps again, the copy in memory goes" '
   [ ! -e /run/openthinrdp/stats/stats-sent ]'
 printf 'ANON_STATS=errors\n' >$OTR_CONF
 n=$(date '+%Y-%m-%d %H:%M:%S')
-echo "$n watchdog: FreeRDP connected but no longer reading for 60 s (5 bytes waiting), killed (session-hang.log)" >$OTR_EVENTS
+echo "$n watchdog: FreeRDP connected but no longer reading for 60 s (5 bytes waiting), killed (session-hang.log)" \
+  >$OTR_EVENTS
 writable $SL/stats-errors-sent $SL/stats-errors-checked
 touch -d '1 hour ago' $SL/stats-sent
 unwritable $SL/stats-errors-sent
@@ -272,7 +294,7 @@ SPG=$(spf 0)
 touch $SL/stats-errors-sent
 SPR=$(spf 999999999)
 rm -f $SL/stats-errors-sent
-ok "anonymous data: a full disk is one property of the errors (disk_full=yes), once a day, with no counts or details; a disk with room says nothing" \
+ok "anonymous data: full disk: one error property (disk_full=yes), once a day, no details; with room, nothing" \
   'printf "%s\n" "$SPD" | grep -qx "otr_errors disk_full=yes" &&
   ! printf "%s\n" "$SPD" | grep -q "^otr_errors \(e_\|detail\)" && [ -z "$SPG" ] && [ -z "$SPR" ]'
 : >$OTR_CONF
@@ -314,7 +336,7 @@ ev5
 $OTR/run stats
 h3=$(grep -o otr_hardware "$SB/sent" | wc -l)
 if [ -f /tmp/selftest.keep2 ]; then mv /tmp/selftest.keep2 "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
-ok "anonymous data: the hardware report goes out once for a run of the test: not again at the next report, again after a new run" \
+ok "anonymous data: the hardware report goes out once per test run: not at the next report, again after a new run" \
   '[ "$h1" -gt 0 ] && [ "$h2" = "$h1" ] && [ "$h3" -gt "$h2" ]'
 touch $OTR_EVENTS
 kill $GS 2>/dev/null

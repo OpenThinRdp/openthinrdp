@@ -7,8 +7,8 @@
 #   tests/rpi-qemu.sh shot <work folder> <file.png>       screenshot of the virtual screen
 #   tests/rpi-qemu.sh ssh <work folder> <key> [command]   as otradmin (SSH=on and the key in the image)
 #   tests/rpi-qemu.sh wait <work folder> <key> [seconds]  until SSH answers (default 900 s), else exit 1
-#   tests/rpi-qemu.sh wait-boot <work folder> [seconds]   until serial.log shows the boot marker (default 900 s), else exit 1
-#                                    (marker: BOOT_MARKER, an extended regex; default: a login prompt or the multi-user target)
+#   tests/rpi-qemu.sh wait-boot <work folder> [seconds]   until serial.log shows the boot marker (900 s), else 1
+#                                    (marker: BOOT_MARKER, an extended regex; default: login prompt, multi-user target)
 #   tests/rpi-qemu.sh stop <work folder>
 # The serial console goes to <work folder>/serial.log; SSH of the guest is on 127.0.0.1:<port in work folder/port>.
 set -euo pipefail
@@ -38,7 +38,8 @@ case "$cmd" in
     # a larger "SD card": the first boot grows the root partition to it (openthinrdp-growroot)
     [ -n "${4:-}" ] && truncate -s +"$4"G "$D"
     # kernel, initramfs and command line from the FAT partition (the first of the table)
-    OFF=$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(512); print(struct.unpack("<I", d[454:458])[0]*512)' "$D")
+    OFF=$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(512); print(struct.unpack("<I", '\
+'d[454:458])[0]*512)' "$D")
     [ "$OFF" -gt 0 ] || {
       echo "no first partition in $D" >&2; exit 1
     }

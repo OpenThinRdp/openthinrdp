@@ -5,7 +5,8 @@ BD=$(mktemp -d)
 mkdir -p $BD/bin $BD/keys $BD/r $BD/gpg
 chmod 700 $BD/gpg
 # unsquashfs -l stood in for: FILE.squashfs lists what FILE.squashfs holds, one path per line; no file = it fails
-printf '#!/bin/sh\n[ -f "$2" ] || { echo "Could not open $2" >&2; exit 1; }\nsed "s|^|squashfs-root/|" "$2"\n' >$BD/bin/unsquashfs
+printf '#!/bin/sh\n[ -f "$2" ] || { echo "Could not open $2" >&2; exit 1; }\nsed "s|^|squashfs-root/|" "$2"\n' \
+  >$BD/bin/unsquashfs
 chmod +x $BD/bin/unsquashfs
 printf 'usr/lib/firmware/a.bin\nusr/lib/firmware/b.bin\n' >$BD/list
 printf 'usr/bin/x\nusr/lib/firmware/regulatory.db\n' >$BD/sys
@@ -70,7 +71,8 @@ mv $BD/pq.pem $BD/keys/openthinrdp-release-mldsa.pem
 SRC=$BD/archive/pool/main/t/tool
 mkdir -p $SRC $BD/unpack
 echo changes >$SRC/tool_1.debian.tar.xz
-printf 'Checksums-Sha256:\n %s 8 tool_1.debian.tar.xz\nFiles:\n' "$(sha256sum <$SRC/tool_1.debian.tar.xz | cut -d' ' -f1)" >$SRC/tool_1.dsc
+printf 'Checksums-Sha256:\n %s 8 tool_1.debian.tar.xz\nFiles:\n' "$(sha256sum <$SRC/tool_1.debian.tar.xz |
+  cut -d' ' -f1)" >$SRC/tool_1.dsc
 fetch() (
   dpkg-source() { mkdir "$3" && cp tool_1.debian.tar.xz "$3"; }
   cd $BD/unpack && rm -rf ./* && . /src/image/debian-source.sh
@@ -84,7 +86,7 @@ ok "Debian source: another sum stops the build, nothing is unpacked" '! fetch 12
   grep -q "tool 1 not found with its SHA-256" $BD/out && [ ! -e $BD/unpack/tool ]'
 # the workflow cannot run here (GitHub): source checks of what protects the key
 W=/src/.github/workflows/release-pq-sign.yml
-ok "release workflow: the action by commit, the image by digest, no network while the key is mounted, the signing through sign-release.sh" \
+ok "release workflow: action by commit, image by digest, no network with the key mounted, signed by sign-release.sh" \
   '! grep -E "uses: " $W | grep -vqE "uses: [^@]+@[0-9a-f]{40}( |$)" &&
   grep -q "FROM debian:trixie@sha256:[0-9a-f]\{64\}" $W &&
   [ "$(grep -c "docker run" $W)" = 1 ] && grep -q "docker run --rm --network none " $W &&

@@ -4,7 +4,8 @@
 # run-tests.sh (ok).
 BI=$(mktemp -d)
 mkdir -p $BI/lb $BI/medium/live $BI/bin
-printf '# live-boot\nVerify_checksums ()\n{\n\techo "checksums $1" >> "$CALLS"; return ${CKRC:-0}\n}\n' >$BI/lb/0030-verify-checksums
+printf '# live-boot\nVerify_checksums ()\n{\n\techo "checksums $1" >> "$CALLS"; return ${CKRC:-0}\n}\n' \
+  >$BI/lb/0030-verify-checksums
 head -c 4194304 /dev/zero >$BI/medium/live/filesystem.squashfs
 echo fw >$BI/medium/live/firmware.squashfs
 # toram MEMTOTAL-KB [CMDLINE] : live-boot's step as the initramfs runs it (sh), then where the images are read from
@@ -32,7 +33,7 @@ toram() {
 }
 # the system is 4096 KiB: 2625536 is the least memory that copies it (2.5 GiB left for the session)
 toram 2625536
-ok "toram: enough memory: the system copied, the other images linked, live-boot reads from the copy; its own check first" \
+ok "toram: enough memory: system copied, other images linked, live-boot reads from the copy; its own check first" \
   '[ "$TR" = "rc=0 root=$BI/ram" ] && [ "$(head -1 $BI/calls)" = "checksums $BI/medium" ] &&
   grep -qx "mount -t tmpfs -o size=20480k,mode=0755 tmpfs $BI/ram" $BI/calls &&
     cmp -s $BI/ram/live/filesystem.squashfs $BI/medium/live/filesystem.squashfs &&
@@ -64,7 +65,8 @@ unset CKRC
 ok "toram: live-boot'\''s check failing is passed on, nothing copied" '[ "$TR" = "rc=3 root=before" ] &&
   ! grep -q "^mount" $BI/calls'
 rm $BI/lb/0030-verify-checksums
-printf 'mount(){ :; }\n. ${0%%/*}/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' >$BI/nofn.sh
+printf 'mount(){ :; }\n. ${0%%/*}/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' \
+  >$BI/nofn.sh
 ok "toram: a live-boot without that step: left alone and said, nothing defined in its place" \
   '[ "$(sh $BI/nofn.sh 2>$BI/err)" = end ] && grep -q "Verify_checksums not found" $BI/err'
 
@@ -72,7 +74,8 @@ ok "toram: a live-boot without that step: left alone and said, nothing defined i
 printf '#!/bin/sh\necho /dev/mmcblk0p2\n' >$BI/bin/findmnt
 printf '#!/bin/sh\necho mmcblk0\n' >$BI/bin/lsblk
 printf '#!/bin/sh\necho "sfdisk $* < $(cat)" >> "$CALLS"; exit ${SFRC:-0}\n' >$BI/bin/sfdisk
-printf '#!/bin/sh\necho "partx $*" >> "$CALLS"; [ -n "$PXRC" ] && exit 1; echo $GROWN > "'"$BI"'/sys/class/block/mmcblk0p2/size"\n' >$BI/bin/partx
+printf '#!/bin/sh\necho "partx $*" >> "$CALLS"; [ -n "$PXRC" ] && exit 1; echo $GROWN > '\
+'"'"$BI"'/sys/class/block/mmcblk0p2/size"\n' >$BI/bin/partx
 printf '#!/bin/sh\necho "growfs $*" >> "$CALLS"; exit ${RSRC:-0}\n' >$BI/bin/growfs
 printf '#!/bin/sh\necho "systemctl $*" >> "$CALLS"\n' >$BI/bin/systemctl
 chmod +x $BI/bin/*
@@ -92,7 +95,8 @@ card() {
 }
 grow() {
   : >$BI/calls
-  CALLS=$BI/calls PATH=$BI/bin:$PATH SFRC=${SFRC:-0} PXRC=${PXRC:-} RSRC=${RSRC:-0} GROWN=14000000 bash $BI/openthinrdp-growroot >$BI/out 2>&1
+  CALLS=$BI/calls PATH=$BI/bin:$PATH SFRC=${SFRC:-0} PXRC=${PXRC:-} RSRC=${RSRC:-0} GROWN=14000000 bash \
+    $BI/openthinrdp-growroot >$BI/out 2>&1
   GRC=$?
 }
 groff() { grep -qx "systemctl disable openthinrdp-growroot.service" $BI/calls; }
@@ -112,7 +116,7 @@ ok "growroot: a partition after the root: the table is not touched" '[ $GRC = 0 
   ! grep -q "sfdisk\|partx\|growfs" $BI/calls && grep -q "not the last partition" $BI/out && groff'
 card 5300000
 grow
-ok "growroot: less than 64 MB left: the table is not written, the file system is grown should a power loss have cut it short, turned off" \
+ok "growroot: under 64 MB left: table not written, file system grown in case a power loss cut it short, turned off" \
   '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx" $BI/calls && grep -qx "growfs /" $BI/calls && groff'
 card 15523840
 SFRC=1

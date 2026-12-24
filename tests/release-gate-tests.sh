@@ -5,10 +5,13 @@ rm -rf /tmp/gt /tmp/gt-gpg
 cp -a /src /tmp/gt
 rm -rf /tmp/gt/out
 mkdir -m 700 /tmp/gt-gpg
-GNUPGHOME=/tmp/gt-gpg gpg --batch --quiet --passphrase '' --quick-gen-key g@example.invalid rsa2048 sign never 2>/dev/null
-GNUPGHOME=/tmp/gt-gpg gpg --batch --armor --export g@example.invalid >/tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
+GNUPGHOME=/tmp/gt-gpg gpg --batch --quiet --passphrase '' --quick-gen-key g@example.invalid rsa2048 sign never \
+  2>/dev/null
+GNUPGHOME=/tmp/gt-gpg gpg --batch --armor --export g@example.invalid \
+  >/tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
 cp $PQ/project.pem /tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
-gtsign() { GT=$(GNUPGHOME=/tmp/gt-gpg /tmp/gt/management/publish/make-update.sh -v "$@" -k g@example.invalid -q $PQ/project.key 2>&1);
+gtsign() { GT=$(GNUPGHOME=/tmp/gt-gpg /tmp/gt/management/publish/make-update.sh -v "$@" -k g@example.invalid -q \
+  $PQ/project.key 2>&1);
   }
 gtrefused() { ! gtsign "$@" && echo "$GT" | grep -q '^NOT SIGNED: ' &&
   [ ! -e "/tmp/gt/out/update-$1/LATEST.txt.sig" ]; }

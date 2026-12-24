@@ -19,7 +19,8 @@ mkdir -p /tmp/mu-site
 printf 'WEB_BUTTON=app\r\n' >/tmp/mu-site/site.conf
 ok "make-update -s: the files of the site get Unix line endings, also with some of them not there" \
   '/tmp/mu/management/publish/make-update.sh -v 9.0.7 -s /tmp/mu-site >/tmp/mu.log 2>&1 &&
-  [ "$(tar -xzOf /tmp/mu/out/update-9.0.7/openthinrdp-update-9.0.7.tar.gz ./site/site.conf | od -c | grep -c "\\\\r")" = 0 ] &&
+  [ "$(tar -xzOf /tmp/mu/out/update-9.0.7/openthinrdp-update-9.0.7.tar.gz ./site/site.conf | od -c | grep -c '\
+'"\\\\r")" = 0 ] &&
   [ "$(tar -xzOf /tmp/mu/out/update-9.0.7/openthinrdp-update-9.0.7.tar.gz ./site/site.conf)" = WEB_BUTTON=app ]'
 ok "make-update without -k does not publish into a management folder" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.2 -o /tmp/mu-share 2>&1); [ $? = 2 ] && echo "$O" |
@@ -31,9 +32,11 @@ for p in 8.0.0:4 9.0.1:3 9.0.0:2 9.0.2:1;
   do touch -d "-${p#*:} days" /tmp/mu-share/updates/openthinrdp-update-${p%:*}.tar.gz; done
 /tmp/mu/management/publish/make-update.sh -v 9.0.3 -k p@example.invalid -o /tmp/mu-share >/tmp/mu.log 2>&1
 ok "make-update -k: the index signed, with the package and nothing else to install" \
-  'grep -qx "sha256=$(sha256sum </tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz | cut -c1-64)" /tmp/mu-share/updates/LATEST.txt &&
+  'grep -qx "sha256=$(sha256sum </tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz | cut -c1-64)" '\
+'/tmp/mu-share/updates/LATEST.txt &&
   ! grep -q "^manager" /tmp/mu-share/updates/LATEST.txt &&
-    sqv --keyring $OTR/keys/openthinrdp-release.asc /tmp/mu-share/updates/LATEST.txt.sig /tmp/mu-share/updates/LATEST.txt >/dev/null 2>&1'
+    sqv --keyring $OTR/keys/openthinrdp-release.asc /tmp/mu-share/updates/LATEST.txt.sig '\
+'/tmp/mu-share/updates/LATEST.txt >/dev/null 2>&1'
 ok "make-update -o: the index of the version in updates/versions" \
   'cmp -s /tmp/mu-share/updates/LATEST.txt /tmp/mu-share/updates/versions/9.0.3.txt &&
   cmp -s /tmp/mu-share/updates/LATEST.txt.sig /tmp/mu-share/updates/versions/9.0.3.txt.sig'
@@ -44,7 +47,8 @@ ok "make-update -o: the last 3 packages and the ones devices are set to are kept
 [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.2.tar.gz ] &&
   [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.0.tar.gz ]'
 # -q: the post-quantum signature too (sign-mldsa.sh)
-/tmp/mu/management/publish/make-update.sh -v 9.0.4 -k p@example.invalid -q $PQ/project.key -o /tmp/mu-share >/tmp/mu.log 2>&1
+/tmp/mu/management/publish/make-update.sh -v 9.0.4 -k p@example.invalid -q $PQ/project.key -o /tmp/mu-share \
+  >/tmp/mu.log 2>&1
 ok "make-update -q: LATEST.txt.mldsa next to the index, in updates and updates/versions, good for the key" \
   'pq_verify /tmp/mu-share/updates/LATEST.txt /tmp/mu-share/updates/LATEST.txt.mldsa $PQ/project.pem &&
   cmp -s /tmp/mu-share/updates/LATEST.txt.mldsa /tmp/mu-share/updates/versions/9.0.4.txt.mldsa &&
@@ -79,13 +83,15 @@ darch 9 amd64 /tmp/mu/out/freerdp/$FC/freerdp3-x11_9_amd64.deb
 /tmp/mu/management/publish/make-update.sh -v 9.0.4 -f >/tmp/mu.log 2>&1
 ok "make-update -f without an arm64 build: amd64 in debs/amd64, arm64 devices keep theirs" \
   'grep -q "no arm64 FreeRDP packages" /tmp/mu.log &&
-  [ "$(tar -tzf /tmp/mu/out/update-9.0.4/openthinrdp-update-9.0.4.tar.gz | grep "\.deb$" | tr "\n" " ")" = "./debs/amd64/freerdp3-x11_9_amd64.deb " ]'
+  [ "$(tar -tzf /tmp/mu/out/update-9.0.4/openthinrdp-update-9.0.4.tar.gz | grep "\.deb$" | tr "\n" " ")" = '\
+'"./debs/amd64/freerdp3-x11_9_amd64.deb " ]'
 mkdir -p /tmp/mu/out/freerdp/$FC-arm64
 darch 9 arm64 /tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 (cd /tmp/mu/out/freerdp/$FC-arm64 && sha256sum *.deb >SHA256SUMS)
 /tmp/mu/management/publish/make-update.sh -v 9.0.5 -f >/tmp/mu.log 2>&1
 ok "make-update -f with the arm64 build too: both, each in its folder" \
-  '[ "$(tar -tzf /tmp/mu/out/update-9.0.5/openthinrdp-update-9.0.5.tar.gz | grep "\.deb$" | sort | tr "\n" " ")" = "./debs/amd64/freerdp3-x11_9_amd64.deb ./debs/arm64/freerdp3-x11_9_arm64.deb " ]'
+  '[ "$(tar -tzf /tmp/mu/out/update-9.0.5/openthinrdp-update-9.0.5.tar.gz | grep "\.deb$" | sort | tr "\n" " ")" = '\
+'"./debs/amd64/freerdp3-x11_9_amd64.deb ./debs/arm64/freerdp3-x11_9_arm64.deb " ]'
 echo broken >>/tmp/mu/out/freerdp/$FC-arm64/freerdp3-x11_9_arm64.deb
 ok "make-update -f refuses an arm64 build that does not match its SHA256SUMS" \
   'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.6 -f 2>&1); [ $? = 2 ] && echo "$O" |
@@ -116,7 +122,8 @@ ok "the image: packages of another recipe are not taken as built, they are moved
     grep -q "another recipe"'
 rm -rf $F
 MKB=$(mktemp -d)
-printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && : > "$2"; shift; done\necho boom >&2\nexit 1\n' >$MKB/openssl
+printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && : > "$2"; shift; done\necho boom >&2\nexit 1\n' \
+  >$MKB/openssl
 chmod +x $MKB/openssl
 ok "make-mldsa-key.sh: when OpenSSL fails no empty mldsa-private.pem is left, and its error is shown" \
   '! PATH=$MKB:$PATH bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&

@@ -1,5 +1,5 @@
-# The unit tests of the Python package of the device (rootfs/opt/openthinrdp/otr): tests/python/test_*.py, the screens on an X of
-# their own. Sourced by run-tests.sh (ok).
+# The unit tests of the Python package of the device (rootfs/opt/openthinrdp/otr): tests/python/test_*.py, the screens
+# on an X of their own. Sourced by run-tests.sh (ok).
 x_pkgs xvfb openbox python3-gi python3-gi-cairo gir1.2-gtk-3.0 x11-xserver-utils libxss1 libxtst6 fonts-dejavu-core
 mkdir -p $OTR/branding
 cp /src/image/branding/*.png $OTR/branding/
@@ -14,7 +14,8 @@ PYT=$(cd /src/tests/python && DISPLAY=:3 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$O
 PYR=$?
 kill $PYX
 [ $PYR = 0 ] || printf '%s\n' "$PYT"
-ok "Python package: its unit tests ($(grep -oE '^Ran [0-9]+ tests' <<<"$PYT"))" '[ $PYR = 0 ] && grep -qE "^Ran [1-9]" <<< "$PYT"'
+ok "Python package: its unit tests ($(grep -oE '^Ran [0-9]+ tests' <<<"$PYT"))" \
+  '[ $PYR = 0 ] && grep -qE "^Ran [1-9]" <<< "$PYT"'
 LIM=$(PYTHONDONTWRITEBYTECODE=1 python3 /src/tests/python/limits.py /src 2>&1)
 LIMR=$?
 [ $LIMR = 0 ] || printf '%s\n' "$LIM"
