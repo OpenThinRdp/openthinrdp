@@ -142,6 +142,10 @@ class UsbCorner:
         """Every write finished, unmounted, switched off; a stick still in use is said, not unmounted."""
         self.pressed.clear()
         say, answer = self.kiosk.say, await client.request("usb.eject")
+        if answer.code:  # refused, too long or broken: what was written may not be on the stick
+            self.say((say.show("EJECT_FAIL"), say.show("EJECT_FAIL_HINT")))
+            events.event(f"USB sticks NOT removed from the corner: {', '.join(answer.lines)}")
+            return
         busy = ", ".join(line.split(" ", 1)[1] for line in answer.lines if line.startswith("BUSY "))
         self.say((say.show("EJECT_BUSY"), say.show("EJECT_BUSY_HINT", busy)) if busy else (say.show("EJECT_OK"), ""))
         events.event(f"USB sticks removed from the corner: {', '.join(answer.lines)}")

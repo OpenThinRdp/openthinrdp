@@ -60,13 +60,25 @@ def issue(report: str, title: str) -> str:
 async def check_hardware(kiosk: "Kiosk") -> None:
     say = kiosk.say
     with kiosk.screens.busy(say.show("TEST"), say.show("TEST_RUN")):
-        await client.request("hardware.test")
+        tested = await client.request("hardware.test")
+    if tested.code:  # the report there is would be the one of before
+        await _say(kiosk, "error", "TEST", "TEST_FAIL")
+        return
     report = files.read(paths.SELFTEST)
-    send = [Button("send", say.show("TEST_SEND"))]
+    # where only the sites of the company open (WEB_BUTTON=app), GitHub does not
+    send = [Button("send", say.show("TEST_SEND"))] if kiosk.settings.get("WEB_BUTTON") != "app" else []
     if not report or await show(kiosk, say.show("TEST"), say.show("TEST_TEXT"), report, send) != "send":
         return
     pc = model()
-    await browser.show(kiosk, issue(report, f"Hardware report: {pc.vendor} {pc.product}"), "kiosk")
+    # a browser as any other: the person writes in it, and closes it (the page of the kiosk is reloaded and reopened)
+    await browser.show(kiosk, issue(report, f"Hardware report: {pc.vendor} {pc.product}"), "browser")
+
+
+async def _say(kiosk: "Kiosk", icon: str, heading: str, words: str) -> None:
+    """A message with a Close button."""
+    say = kiosk.say
+    close = [Button("ok", say.show("CLOSE"), main=True)]
+    await kiosk.screens.ask(Message(icon, say.show(heading), say.show(words)), close)
 
 
 async def show_diagnostics(kiosk: "Kiosk") -> None:
@@ -79,8 +91,8 @@ async def show_diagnostics(kiosk: "Kiosk") -> None:
         case "send":
             # the whole diagnostics for the administrator: into the management folder, else kept on the device
             with kiosk.screens.busy(say.show("DIAG"), say.show("DIAG_COLLECT")):
-                await client.request("diagnostics.collect", why="device")
-            words = say.show("DIAG_SENT" if kiosk.settings.get("MGMT_SHARE") else "DIAG_LOCAL")
-            await kiosk.screens.ask(
-                Message("info", say.show("DIAG"), words), [Button("ok", say.show("CLOSE"), main=True)]
-            )
+                collected = await client.request("diagnostics.collect", why="device")
+            if collected.code:
+                await _say(kiosk, "error", "DIAG", "DIAG_NOTSENT")
+            else:
+                await _say(kiosk, "info", "DIAG", "DIAG_SENT" if kiosk.settings.get("MGMT_SHARE") else "DIAG_LOCAL")
