@@ -1,7 +1,9 @@
 """A live stick: its partition, its first copy, and what goes onto the disk of an installation from it."""
 
 import os
+import shutil
 import stat
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -185,12 +187,33 @@ class Stick(unittest.TestCase):
                 self.assertEqual(stick.stick_disk(), found)
 
     def test_no_room(self) -> None:
-        said = {"blockdev": "1000000", "sfdisk": "End\n999000"}
         with (
-            mock.patch.object(stick.shell, "output", lambda *c: said.get(c[0], "")),
+            mock.patch.object(stick.shell, "output", lambda *c: "1000000" if c[0] == "blockdev" else ""),
+            mock.patch.object(stick.system, "table", lambda _: {"partitions": [{"start": 64, "size": 998937}]}),
             mock.patch.object(stick.shell, "succeeds", lambda *_: self.fail("nothing is written")),
         ):
             self.assertEqual(stick.make("/dev/sda"), "no room")
+
+    @unittest.skipUnless(shutil.which("sfdisk"), "sfdisk")
+    def test_a_partition_after_those_of_the_image(self) -> None:
+        disk = str(self.dir / "sda")
+        # as the images have it: the EFI partition inside the first one, which sfdisk itself would refuse to write
+        table = b"".join(
+            struct.pack("<B3xB3xII", 0, kind, start, size)
+            for kind, start, size in ((0x17, 64, 1000000), (0xEF, 300, 5000))
+        )
+        with open(disk, "wb") as file:
+            file.write(bytes(446) + table + bytes(32) + b"\x55\xaa")
+            file.truncate(3 << 30)
+        with (
+            mock.patch.object(stick.system, "LOG", self.dir / "log"),
+            mock.patch.object(stick.shell, "succeeds"),
+            mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+        ):
+            end = stick.image_end(disk)
+            self.assertEqual(end, 1000063)
+            self.assertEqual(stick.add_partition(disk, end), f"{disk}3")
+            self.assertGreater(stick.image_end(disk), end + stick.SMALLEST)
 
     def test_status_waits_for_the_boot(self) -> None:
         def activating(*_: str) -> str:

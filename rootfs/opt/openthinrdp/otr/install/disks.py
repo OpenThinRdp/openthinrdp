@@ -21,16 +21,12 @@ class Disk:
     card: bool  # a memory card: inside a reader, but it comes out: never taken without asking
 
 
-def _text(file: Path) -> str:
-    return files.value(file)
-
-
 def _outside(device: Path, sys: Path) -> bool:
     """On a bus of the outside, or behind a port the kernel calls removable (Thunderbolt: a PCIe disk in a box)."""
     if OUTSIDE.search(device.as_posix()):
         return True
     parents = [p for p in device.parents if p.is_relative_to(sys / "devices")]
-    return any(_text(p / "removable") == "removable" for p in parents)
+    return any(files.value(p / "removable") == "removable" for p in parents)
 
 
 def parent(sys: Path, name: str) -> str:
@@ -54,11 +50,13 @@ def internal(sys: Path, busy: set[str]) -> list[Disk]:
             continue
         if "/virtual/" in device.as_posix() or _outside(device, sys):
             continue
-        size = int(_text(entry / "size") or 0) * 512
-        if not size or _text(entry / "removable") != "0" or _text(entry / "ro") != "0":
+        size = int(files.value(entry / "size") or 0) * 512
+        if not size or files.value(entry / "removable") != "0" or files.value(entry / "ro") != "0":
             continue
-        card = name.startswith("mmcblk") and _text(entry / "device/type") != "MMC"
-        found.append(Disk(f"/dev/{name}", size, _text(entry / "device/model") or _text(entry / "device/name"), card))
+        card = name.startswith("mmcblk") and files.value(entry / "device/type") != "MMC"
+        found.append(
+            Disk(f"/dev/{name}", size, files.value(entry / "device/model") or files.value(entry / "device/name"), card)
+        )
     return found
 
 

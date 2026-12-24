@@ -10,11 +10,9 @@ from pathlib import Path
 
 from .. import conf, events, files, paths, shell, texts
 from ..settings import central, folder
+from ..ssh_keys import well_formed
 from .trust import Mode, Trust, once, says
 
-SSH_KEY = re.compile(
-    r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com) [A-Za-z0-9+/=]+( .*)?"
-)
 GROUP_FILE = re.compile(r"config/groups/[^/]+/[^/]+")
 
 
@@ -207,16 +205,6 @@ def certificates(trust: Trust) -> None:
     files.write(seen, f"{digest}\n")
 
 
-def key_lines(data: bytes) -> list[str]:
-    """The public keys of an authorized_keys file, also one saved as UTF-16 (Windows PowerShell 5.1 Out-File)."""
-    wide = data[:2] in (b"\xff\xfe", b"\xfe\xff")
-    try:
-        text = data.decode("utf-16") if wide else data.decode("utf-8-sig", "replace")
-    except UnicodeDecodeError:
-        return []
-    return [line for line in text.replace("\r", "").split("\n") if SSH_KEY.fullmatch(line)]
-
-
 def apply_keys(keys: Path, text: str) -> None:
     files.write(keys, text)
     shell.succeeds(paths.HOME / "apply.sh", "now")
@@ -250,7 +238,7 @@ def ssh_keys(trust: Trust) -> None:
     if not (copy := trust.fetch(name)):
         return
     used.touch()
-    lines = key_lines(copy.read_bytes())
+    lines = well_formed(copy.read_bytes())
     text = "".join(f"{line}\n" for line in lines)
     # no valid key line: the file in use stays (an empty authorized_keys locks the administrators out)
     if not lines:

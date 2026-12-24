@@ -13,14 +13,13 @@ from pathlib import Path
 from .. import conf, device, events, files, paths, signed
 from ..settings import central
 from . import work
-from .source import Folder, Release, Silent, get_signed
+from .source import Folder, get_signed, Release, Silent, Source
 
 NAME = "NOTICE.txt"
 KEPT = paths.STATE / "notice.txt"
 ASKED = work.DIR / "notice-checked"
 GONE = work.DIR / "notice-gone"
 BAD = work.DIR / "bad-notice"
-PAUSE = 3 * 3600
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -49,7 +48,7 @@ def _valid(notice: dict[str, str]) -> bool:
     )
 
 
-def _take(source: Folder | Release) -> None:
+def _take(source: Source) -> None:
     """The notice there is now takes the place of the one kept."""
     keys = [signed.project()]
     with tempfile.TemporaryDirectory() as folder:
@@ -79,8 +78,8 @@ def check(folder: Path | None = None) -> None:
     """FOLDER = the management folder, mounted; None = GitHub, at most every 3 hours once it answered."""
     settings = conf.Layers()
     if folder:
-        source: Folder | Release | None = Folder(folder / "updates/notice")
-    elif central.managed() or work.younger(ASKED, PAUSE):
+        source: Source | None = Folder(folder / "updates/notice")
+    elif central.managed() or work.younger(ASKED, work.GITHUB_PAUSE):
         source = None
     else:
         source = Release(settings.get("UPDATE_GITHUB"), "notice")

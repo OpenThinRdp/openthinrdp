@@ -10,7 +10,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 from .. import events, files, paths, shell
-from ..report.parts import SSH_KEY
+from ..ssh_keys import well_formed
 
 MACHINE_ID = "var/lib/openthinrdp/device.id"
 SETTINGS = "etc/openthinrdp/openthinrdp.conf"
@@ -158,8 +158,7 @@ class Import:
 
     def allow(self, source: Path, target: Path) -> None:
         """Well-formed public key lines only, as the folder of the manager gets them."""
-        lines = (files.read(source) or "").replace("\r", "").split("\n")
-        if keys := [line for line in lines if SSH_KEY.fullmatch(line)]:
+        if keys := well_formed(source.read_bytes()):
             files.write(target, "".join(f"{key}\n" for key in keys))
             self.copied += 1
 

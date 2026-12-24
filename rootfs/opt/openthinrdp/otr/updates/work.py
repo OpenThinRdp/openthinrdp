@@ -11,6 +11,8 @@ DIR = paths.STATE / "update"
 STATUS = DIR / "status"
 NOW = paths.RUN / "openthinrdp-update-now"  # a job of the manager asks for the update now
 MISSING = paths.STATE / "packages-missing"  # packages the last update could not install
+GITHUB_PAUSE = 3 * 3600  # seconds between two questions to GitHub, once it answered
+GUESS = 50 << 10  # KB: the size of a package not downloaded yet
 VERSION = re.compile(r"[0-9A-Za-z._-]+")
 
 

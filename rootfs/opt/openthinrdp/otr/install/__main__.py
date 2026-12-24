@@ -105,7 +105,7 @@ def medium_device() -> str:
 
 
 def language(answers_file: dict[str, str]) -> str:
-    # the project's own LANGUAGE=en is left out: as before, the installer speaks the language of the build
+    # LANGUAGE=en of the project counts as not chosen: the installer speaks the language of the build
     chosen = conf.Layers((paths.CONF, paths.SITE)).get("LANGUAGE") or answers_file.get("LOCALE", "en")[:2]
     return "en" if chosen == "zh" else chosen  # the text console has no Chinese characters
 

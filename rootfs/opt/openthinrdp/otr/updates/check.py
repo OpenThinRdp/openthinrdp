@@ -16,8 +16,6 @@ from . import work
 from .source import INDEX, Folder, Index, Release, Silent, Source, get_signed, unpack
 
 OLDEST = "0.2.0"  # the first version that knows UPDATE_TO: an older one would go straight up again
-PAUSE = 3 * 3600
-GUESS = 50 << 10  # KB: the size of a package not downloaded yet
 
 
 class Ends(Exception):
@@ -133,7 +131,7 @@ class Updater:
         beta = self.to == "latest" and self.settings.get("UPDATE_CHANNEL") == "beta"
         asked = f"{self.to} {'beta' if beta else 'stable'}"
         answered = work.github_answered()
-        if not self.at_once and work.younger(answered, PAUSE) and files.value(answered) == asked:
+        if not self.at_once and work.younger(answered, work.GITHUB_PAUSE) and files.value(answered) == asked:
             raise Ends
         answered.unlink(missing_ok=True)  # only an answer makes the next check wait
         source: Source | None = Release(self.repository, "" if self.to == "latest" else f"v{self.to}")
@@ -196,8 +194,9 @@ class Updater:
             if old not in (work.package(version), package, cut):
                 shutil.rmtree(old) if old.is_dir() else old.unlink()
         if not index.is_of(package):
-            published = self.folder / "updates" / index.package if self.folder else package
-            self._room(version, (published.stat().st_size >> 10 if published.is_file() else GUESS) * 3)
+            published = self.folder / "updates" / index.package if self.folder else None
+            known = published and published.is_file()
+            self._room(version, (published.stat().st_size >> 10 if known else work.GUESS) * 3)
             part = Path(f"{package}.part")
             try:
                 got = source.get(index.package, part)

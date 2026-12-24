@@ -19,9 +19,10 @@ import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from .. import conf, device, events, files, paths, secret, shell
-from . import keep
+from . import keep, layout, system
 
 PARTITION = paths.RUN / "openthinrdp-persist.part"  # the one made now, for seed
 ROOT = Path("/")
@@ -76,20 +77,14 @@ def stick_disk() -> str:
     return disk if usb and source != disk else ""
 
 
+def partitions(disk: str) -> list[dict[str, Any]]:
+    return system.table(disk).get("partitions", [])
+
+
 def image_end(disk: str) -> int:
     """The last sector of the partitions of the image ("sfdisk -F" sees no free space after an ISO: its GPT ends
     there)."""
-    words = shell.output("sfdisk", "-lq", "-o", "End", disk).split()
-    return max((int(word) for word in words if word.isdigit()), default=0)
-
-
-def newest_partition(disk: str) -> tuple[str, int]:
-    """The partition that starts last, and its first sector."""
-    listed = shell.output("sfdisk", "-lq", "-o", "Device,Start", disk).splitlines()
-    rows = [
-        (line.split()[0], int(line.split()[1])) for line in listed if line.split()[1:2] and line.split()[1].isdigit()
-    ]
-    return max(rows, key=lambda row: row[1], default=("", 0))
+    return max((part["start"] + part["size"] - 1 for part in partitions(disk)), default=0)
 
 
 def add_partition(disk: str, end: int) -> str:
@@ -101,10 +96,10 @@ def add_partition(disk: str, end: int) -> str:
         stderr=subprocess.DEVNULL,
         check=False,
     )
-    part, start = newest_partition(disk)
-    number = part[len(part.rstrip("0123456789")) :]
-    if not number or start <= end:
+    newest = max(partitions(disk), key=lambda part: part["start"], default=None)
+    if not newest or newest["start"] <= end:
         return ""
+    part, number = newest["node"], layout.number(newest["node"])
     # the new one alone handed to the kernel: "partx -u" would drop the EFI partition, which is inside partition 1
     shell.succeeds("partx", "-a", "-n", f"{number}:{number}", disk)
     shell.succeeds("udevadm", "settle")
@@ -119,14 +114,14 @@ def make(disk: str) -> str:
     size = shell.output("blockdev", "--getsz", disk).strip()
     free = int(size or 0) - end - 2048
     if free < SMALLEST:
-        return "no room"
+        return device.NO_ROOM
     part = add_partition(disk, end)
     if not part:
         events.event(f"live persistence: the partition could not be made on {disk}")
-        return "no room"
+        return device.NO_ROOM
     if not shell.succeeds("mkfs.ext4", "-q", "-F", "-L", LABEL, part):
         events.event(f"live persistence: {part} could not be formatted")
-        return "no room"
+        return device.NO_ROOM
     with mounted(part) as folder:
         if folder:
             (folder / "persistence.conf").write_text("/ union\n")
@@ -160,7 +155,7 @@ def at_boot(settings: conf.Layers) -> None:
         state = "off"
     else:
         disk = stick_disk()
-        state = make(disk) if disk else "not a live stick"
+        state = make(disk) if disk else device.NOT_A_STICK
     paths.PERSIST.write_text(f"{state}\n")
 
 
@@ -175,7 +170,7 @@ def status() -> str:
         ):
             break
         time.sleep(1)
-    return (files.read(paths.PERSIST) or "not a live stick").strip()
+    return (files.read(paths.PERSIST) or device.NOT_A_STICK).strip()
 
 
 def seed() -> None:
