@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from gi.repository import Gtk
 
 from ... import client, events, files, paths
-from ...session.person import Button
+from ...session.person import Button, Message
 from .. import browser, diagnostics as device
 from .display import Page
 from .widgets import actions, label, scrolled
@@ -83,4 +83,6 @@ async def diagnostics(kiosk: "Kiosk") -> None:
             with kiosk.screens.busy(say.show("DIAG"), say.show("DIAG_COLLECT")):
                 await client.request("diagnostics.collect", why="device")
             words = say.show("DIAG_SENT" if kiosk.settings.get("MGMT_SHARE") else "DIAG_LOCAL")
-            await kiosk.screens.ask("info", say.show("DIAG"), words, [Button("ok", say.show("CLOSE"), main=True)])
+            await kiosk.screens.ask(
+                Message("info", say.show("DIAG"), words), [Button("ok", say.show("CLOSE"), main=True)]
+            )

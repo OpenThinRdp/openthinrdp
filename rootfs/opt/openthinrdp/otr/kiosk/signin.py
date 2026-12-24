@@ -9,7 +9,7 @@ from .. import client, connect, device, elsewhere, events, files, kerberos, path
 from ..conf import Layers
 from ..freerdp import Who
 from ..session import run
-from ..session.person import Button, ok
+from ..session.person import Button, Message, ok
 from ..session.run import Result
 from ..settings import central
 from ..tasks import first
@@ -233,7 +233,7 @@ class SignInScreen:
     # signing in
 
     async def _tell(self, icon: str, words: str, seconds: float) -> None:
-        await self.kiosk.screens.ask(icon, "", words, ok(self.kiosk.say), seconds=seconds)
+        await self.kiosk.screens.ask(Message(icon, "", words), ok(self.kiosk.say), seconds)
 
     async def _who(self, given: SignIn) -> Who | None:
         """None = nobody, and it was said."""
@@ -292,7 +292,8 @@ class SignInScreen:
         if not other:
             return True
         buttons = [Button("cancel", say.show("CANCEL"), main=True), Button("here", say.show("CONNECT_ANYWAY"))]
-        here = await self.kiosk.screens.ask("warn", "", say.show("ELSEWHERE", who.user, other), buttons) == "here"
+        question = Message("warn", "", say.show("ELSEWHERE", who.user, other))
+        here = await self.kiosk.screens.ask(question, buttons) == "here"
         events.event(
             f"session of {who.user} already active on {other}: connecting here confirmed"
             if here
@@ -307,7 +308,7 @@ class SignInScreen:
             Button("here", say.show("RESUME_HERE")),
             Button("off", say.show("SHUTDOWN")),
         ]
-        match await self.kiosk.screens.ask("warn", "", say.show("TAKEN", who.user), buttons, seconds=30):
+        match await self.kiosk.screens.ask(Message("warn", "", say.show("TAKEN", who.user)), buttons, seconds=30):
             case "here":
                 events.event(f"session of {who.user} resumed on this device (user choice)")
                 return After.AGAIN
@@ -321,7 +322,8 @@ class SignInScreen:
         seconds = settings.number("SHUTDOWN_SECS", 10)
         words = say.show("END_COUNTDOWN", str(seconds)) if seconds else say.show("END_ASK")
         buttons = [Button("off", say.show("SHUTDOWN")), Button("connect", say.show("CONNECT"), main=True)]
-        if await self.kiosk.screens.ask("power", say.show("END_TITLE"), words, buttons, seconds=seconds) != "connect":
+        message = Message("power", say.show("END_TITLE"), words)
+        if await self.kiosk.screens.ask(message, buttons, seconds) != "connect":
             await power.off(self.kiosk, "after the session ended")
             return After.SIGN_IN
         if (

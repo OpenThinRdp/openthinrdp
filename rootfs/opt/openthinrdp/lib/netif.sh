@@ -51,5 +51,5 @@ ipv4() {
 rdp_scan() {
   local me
   me=$(ipv4)
-  [ -z "$me" ] || "$OTR/run" net.why scan "$me"
+  [ -z "$me" ] || "$OTR/run" net.ports scan "$me"
 }

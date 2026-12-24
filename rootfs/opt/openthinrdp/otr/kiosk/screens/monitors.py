@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from gi.repository import Gtk
 
 from ... import events
-from ...session.person import Button, ok
+from ...session.person import Button, Message, ok
 from ..monitors import row as ordered
 from .display import Page
 from .fields import chooser, screens
@@ -106,4 +106,4 @@ async def open(kiosk: "Kiosk") -> None:
             f"screens chosen on the sign-in screen: main {chosen['DISPLAY_PRIMARY']}, order {chosen['DISPLAY_ORDER']}"
         )
         return
-    await kiosk.screens.ask("error", say.show("INVALID"), "\n".join(answer.lines), ok(say))
+    await kiosk.screens.ask(Message("error", say.show("INVALID"), "\n".join(answer.lines)), ok(say))

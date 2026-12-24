@@ -4,11 +4,10 @@ import asyncio
 import contextlib
 import time
 from collections.abc import Iterator, Sequence
-from pathlib import Path
 
 from gi.repository import GLib, Gtk
 
-from ...session.person import Button
+from ...session.person import Button, Message
 from . import style
 from .display import Display, Page
 from .icons import icon
@@ -84,27 +83,17 @@ class Screens:
             page.body.show_all()
             yield working
 
-    async def ask(
-        self,
-        name: str,
-        heading: str,
-        text: str,
-        buttons: Sequence[Button] = (),
-        *,
-        seconds: float = 0,
-        small: str = "",
-        picture: Path | None = None,
-        beside: str = "",
-    ) -> str:
-        drawn = style.pixels(picture, 164, 164) if picture else None
-        said: Gtk.Widget = label(text, "text", chars=58 if drawn else 52, left=drawn is not None)
+    async def ask(self, message: Message, buttons: Sequence[Button] = (), seconds: float = 0) -> str:
+        drawn = style.pixels(message.picture, 164, 164) if message.picture else None
+        said: Gtk.Widget = label(message.text, "text", chars=58 if drawn else 52, left=drawn is not None)
         if drawn:
-            said = row(said, column(Gtk.Image.new_from_pixbuf(drawn), label(beside, "small", chars=22), gap=6), gap=22)
-        with self._page(name, heading, said, 700 if drawn else 460) as page:
+            words = label(message.beside, "small", chars=22)
+            said = row(said, column(Gtk.Image.new_from_pixbuf(drawn), words, gap=6), gap=22)
+        with self._page(message.icon, message.heading, said, 700 if drawn else 460) as page:
             if seconds:
                 page.card.add(countdown(seconds))
-            if small:
-                page.card.add(label(small, "small"))
+            if message.small:
+                page.card.add(label(message.small, "small"))
             if buttons:
                 page.card.add(actions(page, buttons, halign=Gtk.Align.CENTER, margin_top=dp(8)))
             page.body.show_all()

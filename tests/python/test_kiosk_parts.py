@@ -185,7 +185,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         paths.UPDATE_ANSWER.write_text("ERROR no room\n")
         await waiting
         self.assertEqual(paths.UPDATE_ASKED.read_text(), "n1\n")
-        self.assertIn("ERROR no room", self.kiosk.screens.ask.await_args.args[2])
+        self.assertIn("ERROR no room", self.kiosk.screens.ask.await_args.args[0].text)
 
     def test_a_newer_version_is_said(self) -> None:
         paths.NEWER.write_text("version=9.9\nsecurity_missing=yes\n")

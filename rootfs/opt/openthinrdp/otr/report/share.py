@@ -11,7 +11,7 @@ from pathlib import Path
 from types import TracebackType
 
 from .. import events, files, hardware, shell, signed
-from ..net import why
+from ..net import ports
 
 MOUNT = Path("/run/openthinrdp-share")
 BOOT_SECONDS = 180  # right after it the network may still be coming up
@@ -59,7 +59,7 @@ class Share:
                 server = self.unc.removeprefix("//").partition("/")[0]
                 end = time.monotonic() + WAIT_FOR_SERVER
                 # no mount before it answers: without a network the kernel logs an error
-                while why.knock(server, 445, 3) != "open" and time.monotonic() < end:
+                while ports.knock(server, 445, 3) != "open" and time.monotonic() < end:
                     time.sleep(2)
             self._mount()
         self.private = tempfile.TemporaryDirectory(prefix="openthinrdp-take.", dir="/run")

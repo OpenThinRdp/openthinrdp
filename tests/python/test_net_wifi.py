@@ -213,7 +213,7 @@ class Managed(unittest.TestCase):
             (pin, "LOCK", self.dir / "pin.lock"),
             (pin, "HANDBACK", self.dir / "handback"),
             (save, "LOCK", self.dir / "settings.lock"),
-            (apply, "everything", lambda check: []),
+            (apply, "put_to_use", lambda check: []),
             (wifi_page, "LOCK", self.dir / "wifi.lock"),
             (wifi_page, "Device", Kiosk),
             (wifi_page, "started_by_kiosk", lambda: True),

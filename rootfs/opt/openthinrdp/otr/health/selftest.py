@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .. import conf, device, events, files, hardware, net, paths, shell
 from ..install import stick
-from ..net import why
+from ..net import ports
 from ..settings import values
 
 SAVED = Path("/run/openthinrdp-selftest.md")
@@ -212,7 +212,7 @@ def network(r: Report, settings: conf.Layers) -> bool:
     else:
         r.add("WARN", "DNS", "not checked: no address")
     r.check(
-        why.knock("github.com", 443, 5) == "open",
+        ports.knock("github.com", 443, 5) == "open",
         "Internet",
         "GitHub reachable (updates)",
         "GitHub not reachable (fine with updates from your own folder)",
@@ -247,7 +247,7 @@ def remote_desktop(r: Report, settings: conf.Layers, address: bool) -> None:
         r.add("WARN", "Broker or PC", "set, not checked: no address")
     else:
         r.check(
-            why.knock(host, port, 4) == "open",
+            ports.knock(host, port, 4) == "open",
             "Broker or PC",
             f"set, answers on port {port}",
             f"set, does not answer on port {port}",

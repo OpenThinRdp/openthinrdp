@@ -10,7 +10,7 @@ from gi.repository import Gtk
 from ... import client, connect, events, files, hardware, net, paths, shell
 from ...freerdp import Who
 from ...session import tell
-from ...session.person import Button, ok
+from ...session.person import Button, Message, ok
 from ...settings import central, schema
 from ...settings.schema import Schema, Setting
 from .. import diagnostics, keyboard
@@ -267,10 +267,10 @@ async def _saved(kiosk: "Kiosk", changes: dict[str, str], answer: client.Answer,
     """What follows a save that was done. True = the settings page again."""
     say = kiosk.say
     events.event(f"settings saved from the dialog: {' '.join(changes)}")
-    await kiosk.screens.ask("ok", say.show("SAVED"), "", seconds=2)
+    await kiosk.screens.ask(Message("ok", say.show("SAVED"), ""), seconds=2)
     # saved, with something to know: values back to their default, the Wi-Fi key no longer readable
     if notes := [line.removeprefix("NOTE: ") for line in answer.lines if line.startswith("NOTE: ")]:
-        await kiosk.screens.ask("warn", say.show("SAVED"), "\n".join(notes), ok(say))
+        await kiosk.screens.ask(Message("warn", say.show("SAVED"), "\n".join(notes)), ok(say))
     now = central.setup_kind(kiosk.settings)
     if "SETUP" in changes and now != (kind or "workgroup"):
         events.event(f"kind of setup: {kind or 'workgroup'} -> {now}")
@@ -290,7 +290,8 @@ async def _check(kiosk: "Kiosk", address: str) -> bool:
         found = await connect.diagnose(address)
         events.event(f"connection check after saving: {found}")
         if found == "rdp-answers":
-            await kiosk.screens.ask("ok", say.show("HX_OK_T"), say.show("HX_OK", address), ok(say), seconds=5)
+            message = Message("ok", say.show("HX_OK_T"), say.show("HX_OK", address))
+            await kiosk.screens.ask(message, ok(say), seconds=5)
             return False
         match await tell.help_screen(kiosk.screens, kiosk.desk(), Who("", "", address), found):
             case "address":

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from .. import client, events, files, paths, shell, tasks, x11
-from ..session.person import ok
+from ..session.person import Message, ok
 from ..tasks import first
 from .state import Kiosk
 
@@ -52,7 +52,8 @@ async def _installed(kiosk: Kiosk, name: str) -> str:
                 await asyncio.sleep(2)
     if program := _command(name):
         return program
-    await kiosk.screens.ask("error", say.show("NO_BROWSER"), say.show("BROWSER_INSTALL_FAIL"), ok(say), seconds=8)
+    message = Message("error", say.show("NO_BROWSER"), say.show("BROWSER_INSTALL_FAIL"))
+    await kiosk.screens.ask(message, ok(say), seconds=8)
     return ""
 
 

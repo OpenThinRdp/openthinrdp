@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from .. import conf, events, files, paths
-from ..session.person import Button, ok
+from ..session.person import Button, Message, ok
 from .screens.corners import Band
 from .state import Kiosk
 
@@ -57,4 +57,5 @@ async def _update(kiosk: Kiosk, name: str) -> None:
     said = files.value(paths.UPDATE_ANSWER) if answered() != before else ""
     say, started = kiosk.say, said == "started"
     text = say.show("NOTICE_STARTED") if started else say.show("NOTICE_NOT_STARTED", said or "-")
-    await kiosk.screens.ask("info" if started else "warn", say.show("NOTICE_T"), text, ok(say), seconds=60)
+    message = Message("info" if started else "warn", say.show("NOTICE_T"), text)
+    await kiosk.screens.ask(message, ok(say), seconds=60)

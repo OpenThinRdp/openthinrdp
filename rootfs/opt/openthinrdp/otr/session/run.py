@@ -9,11 +9,12 @@ from dataclasses import dataclass, field, replace
 
 from .. import client, conf, connect, events, files, paths, redirect
 from ..freerdp import Client, Desk, Who, arguments, card_environment
+from ..net import ports
 from ..settings import central, values
 from ..tasks import first
 from . import after, shell_seen, tell, watch
 from .after import Attempt, Hand, Memory, Next, Outcome, Step
-from .person import Person, ok
+from .person import Message, ok, Person
 from .progress import Progress, Stage
 from .waits import Cancelled, Waits
 
@@ -103,23 +104,18 @@ class _Tries:
         )
         self.code = None
         events.event(f"attempt {self.count} for {self.who.user}: no network ({what})")
-        await self.person.ask("warn", t.show("E_NET"), t.show(key, str(self.count), str(self.most)), seconds=5)
+        await self.person.ask(Message("warn", t.show("E_NET"), t.show(key, str(self.count), str(self.most))), seconds=5)
         return Next(Step.RETRY, problem=problem)
 
     async def _judge(self, settings: conf.Layers) -> Next:
         """One run of FreeRDP and what its end means."""
         broker = connect.broker_for(self.count, settings.get("BROKER"), values.words(settings.get("BROKER_FALLBACK")))
         broker = self.who.host or broker
-        run, machine = await self._attempt(settings, broker)
+        run, asked = await self._attempt(settings, broker)
         self.seconds, self.code = run.seconds, run.end.code
 
         async def still_there() -> bool:
-            # through a gateway the machine cannot be asked: its end counts as an ending
-            return (
-                bool(machine)
-                and not settings.get("RDP_GATEWAY")
-                and await connect.still_there(*values.host_port(machine))
-            )
+            return bool(asked) and await connect.still_there(*values.host_port(asked))
 
         judged = await after.judge(run, self.memory, self._now(), still_there)
         if not self.memory.waiting:
@@ -138,7 +134,8 @@ class _Tries:
             self.heading = retrying
             events.event(f"UDP only: the session of {user} runs without UDP, closed")
         elif run.stage >= Stage.WINDOW and not after.closed_early(run):
-            self._say_closed(judged, run)
+            if text := tell.closed(self.who, judged, run):
+                events.event(text)
         else:
             self.heading = retrying
             # the next attempts go to the broker that answered: the alias would pick one at random
@@ -153,21 +150,6 @@ class _Tries:
             ):
                 return await self._check(judged, broker, settings)
         return judged
-
-    def _say_closed(self, judged: Next, run: Attempt) -> None:
-        """A window was there, and it closed before the desktop."""
-        user, code, lasted = self.who.user, run.end.code, tell.duration(run.seconds)
-        suffix = f" - {run.end.words}" if run.end.words else ""
-        if judged.why.startswith("dropped"):
-            events.event(
-                f"session of {user} dropped after {lasted} before the desktop was ready (code {code}): "
-                f"trying again{suffix}"
-            )
-        elif judged.why:
-            events.event(
-                f"session of {user} closed by the server (code {code}) {lasted} after it started, "
-                "before the desktop was ready: the VM is restarting, signing in again"
-            )
 
     def _say_failed(self, judged: Next, run: Attempt, broker: str) -> None:
         """An attempt that reached no desktop."""
@@ -192,7 +174,8 @@ class _Tries:
         return judged
 
     async def _attempt(self, settings: conf.Layers, broker: str) -> tuple[Attempt, str]:
-        """One run of FreeRDP, and the machine it reached ("address:port")."""
+        """One run of FreeRDP, and the machine it reached ("address:port") when it can be asked: through a gateway it
+        cannot, and its end counts as an ending."""
         run = self.desk.run
         freerdp = Client(run / paths.SESSION_LOG)
         for name in (paths.SESSION_SERVER, paths.SESSION_QUALITY):
@@ -213,9 +196,10 @@ class _Tries:
         progress = freerdp.progress
         machine = files.value(run / paths.SESSION_SERVER)
         hand = hand or await self._ended_by_others(freerdp, settings, machine)
-        known = bool(machine) and not settings.get("RDP_GATEWAY") and shell_seen.seen(machine)
-        if machine and not settings.get("RDP_GATEWAY") and progress.stage >= Stage.DESKTOP and not known:
-            shell_seen.remember(machine)
+        asked = "" if settings.get("RDP_GATEWAY") else machine
+        known = bool(asked) and shell_seen.seen(asked)
+        if asked and progress.stage >= Stage.DESKTOP and not known:
+            shell_seen.remember(asked)
         self._quality(progress)
         return Attempt(
             end,
@@ -226,7 +210,7 @@ class _Tries:
             close_button=settings.get("SESSION_BAR") == "on",
             knows_desktop=known,
             reconnection=self.again,
-        ), machine
+        ), asked
 
     async def _ended_by_others(self, freerdp: Client, settings: conf.Layers, machine: str) -> Hand | None:
         """FreeRDP ended: who else had a part in it, from the flags they leave, or its log."""
@@ -243,7 +227,7 @@ class _Tries:
         nothing of UDP: it is UDP that does not work here only when the machine still takes connections."""
         if not freerdp.udp_broke():
             return None
-        if await connect.port_state(*values.host_port(machine or self.server), 3) != "open":
+        if await ports.state(*values.host_port(machine or self.server), 3) != "open":
             return None
         if settings.get("TRANSPORT") == "udp":
             return Hand.NO_UDP
@@ -256,7 +240,7 @@ class _Tries:
     async def _connect(self, freerdp: Client, settings: conf.Layers, broker: str) -> Hand | None:
         """The screen of the attempt, until the window of the session or the end."""
         t = self.desk.texts
-        other = f", {broker}" if broker != (self.who.host or settings.get("BROKER")) else ""
+        other = f", {broker}" if broker != self.who.computer(settings) else ""
         words = f"{self.heading}  ({t.show('P_ATTEMPT', str(self.count))}{other})"
         with self.person.busy(t.show("P_TITLE"), words, t.show("CANCEL")) as busy:
             busy.say(words, 8)
@@ -287,9 +271,7 @@ class _Tries:
         if devices.held:  # a device that hangs while Windows starts it must not hold up the display (usb-hold.sh)
             self.holding = asyncio.create_task(client.request("usb.hold", ids=list(devices.held)))
             await asyncio.shield(self.holding)
-        (run / paths.SESSION_USER).write_text(
-            f"{who.user}\n"
-        )  # who the session is for: the report, the power off hours, the jobs
+        (run / paths.SESSION_USER).write_text(f"{who.user}\n")
         environment = card_environment(run) if who.kind == "cert" else {}
         await freerdp.start(arguments(settings, who, self.server, desk, devices), environment)
 
@@ -362,7 +344,7 @@ class _Tries:
         if central.setup_kind(settings) != "workgroup" or (not self.who.host and settings.get("WAKE_MAC")):
             return
         if mac := await connect.learnable_mac(address):
-            await client.request("wake.learn", host=self.who.host or settings.get("BROKER"), mac=mac)
+            await client.request("wake.learn", host=self.who.computer(settings), mac=mac)
 
     async def unavailable(self) -> Result | None:
         """No desktop after the attempts: said. None = try again."""
@@ -384,7 +366,7 @@ class _Tries:
         return Result.SIGN_IN
 
 
-async def _shown(last: Next, who: Who, desk: Desk, person: Person, memory: Kept) -> Result:
+async def _shown(last: Next, who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     """The session is not opened again: what there is to say, and what the kiosk shows next."""
     match last.do:
         case Outcome.OVER:
@@ -393,14 +375,14 @@ async def _shown(last: Next, who: Who, desk: Desk, person: Person, memory: Kept)
             return Result.ELSEWHERE
         case Outcome.REFUSED:
             if shown := await tell.refused(person, desk, who, last.problem, last.why):
-                memory.helped = shown
+                kept.helped = shown
         case Outcome.STOPPED:
             text = desk.texts.show("E_TIMEOUT", str(watch.NO_DESKTOP))
-            await person.ask("error", "", text, ok(desk.texts), seconds=60)
+            await person.ask(Message("error", "", text), ok(desk.texts), seconds=60)
     return Result.SIGN_IN
 
 
-async def session(who: Who, desk: Desk, person: Person, memory: Kept) -> Result:
+async def session(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     """From the sign-in to what the kiosk shows next. A session that drops is opened again without asking."""
     settings = conf.Layers()
     for name in (paths.CLOSED_BY_MANAGER, paths.CLOSED_BY_KEY):
@@ -409,7 +391,7 @@ async def session(who: Who, desk: Desk, person: Person, memory: Kept) -> Result:
         events.event("TRANSPORT=udp with an RD Gateway: TCP used (FreeRDP carries no UDP through a gateway)")
     again, drops = False, 0
     while True:
-        tries = _Tries(who, desk, person, memory, again=again)
+        tries = _Tries(who, desk, person, kept, again=again)
         last = await tries.run()
         match last.do:
             case Outcome.DROPPED:
@@ -424,4 +406,4 @@ async def session(who: Who, desk: Desk, person: Person, memory: Kept) -> Result:
                     return then
                 again, drops = False, 0
             case _:
-                return await _shown(last, who, desk, person, memory)
+                return await _shown(last, who, desk, person, kept)

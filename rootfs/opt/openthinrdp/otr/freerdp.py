@@ -29,6 +29,10 @@ class Who:
     kind: str = ""  # signed in with a PIN or a badge: "cert" (the key in the TPM) or "password" (kept here)
     person: str = ""  # their id in the manager
 
+    def computer(self, settings: conf.Layers) -> str:
+        """The one to connect to: chosen, or of the settings."""
+        return self.host or settings.get("BROKER")
+
 
 @dataclass(frozen=True)
 class Desk:

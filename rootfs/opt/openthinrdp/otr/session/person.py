@@ -23,6 +23,18 @@ def ok(say: Texts) -> list[Button]:
     return [Button("ok", say.show("OK"), main=True)]
 
 
+@dataclass(frozen=True)
+class Message:
+    """A screen that says something, or asks."""
+
+    icon: str
+    heading: str
+    text: str
+    small: str = ""  # a line under all of it
+    picture: Path | None = None
+    beside: str = ""  # the words of the picture
+
+
 class Busy(Protocol):
     cancelled: asyncio.Event  # the button of the screen
 
@@ -34,18 +46,7 @@ class Person(Protocol):
     def busy(self, heading: str, text: str, cancel: str = "") -> AbstractContextManager[Busy]:
         """A screen for work that goes on; CANCEL is the text of its button."""
 
-    async def ask(
-        self,
-        icon: str,
-        heading: str,
-        text: str,
-        buttons: Sequence[Button] = (),
-        *,
-        seconds: float = 0,
-        small: str = "",
-        picture: Path | None = None,
-        beside: str = "",
-    ) -> str:
+    async def ask(self, message: Message, buttons: Sequence[Button] = (), seconds: float = 0) -> str:
         """The name of the button pressed; "" = the seconds are over."""
 
     def toast(self, text: str, seconds: float) -> None:

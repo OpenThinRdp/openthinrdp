@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from .. import client, connect, events, paths, shell
-from ..session.person import Button, ok
+from ..session.person import Button, Message, ok
 from ..settings import central
 from . import keyboard
 from .screens import region, wifi
@@ -76,7 +76,8 @@ async def _network(kiosk: Kiosk) -> None:
         elif card := await _unbound_card():
             events.event(f"first start without a network: Wi-Fi card without a driver ({card})")
             blocked = f"\n\n{say.show('WP_NODRIVER_SB')}" if NEEDS_NO_SECURE_BOOT.exists() else ""
-            await kiosk.screens.ask("warn", say.show("WP_NODRIVER_T"), say.show("WP_NODRIVER", card + blocked), ok(say))
+            message = Message("warn", say.show("WP_NODRIVER_T"), say.show("WP_NODRIVER", card + blocked))
+            await kiosk.screens.ask(message, ok(say))
     if not kiosk.settings.get("MGMT_SHARE") or await connect.lacking(kiosk.settings):
         return
     events.event("first start: reading the settings of the site")
@@ -108,7 +109,7 @@ async def _new(kiosk: Kiosk) -> None:
             Button("domain", say.show("SETUP_DOMAIN")),
             Button("workgroup", say.show("SETUP_WORKGROUP"), main=True),
         ]
-        kind = await kiosk.screens.ask("info", say.show("SETUP_ASK_T"), say.show("SETUP_ASK"), buttons)
+        kind = await kiosk.screens.ask(Message("info", say.show("SETUP_ASK_T"), say.show("SETUP_ASK")), buttons)
         await kiosk.save(SETUP=kind)
         events.event(f"kind of setup chosen at the first start: {kind}")
     if not kiosk.settings.decided("ANON_STATS"):

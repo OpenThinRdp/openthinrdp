@@ -9,6 +9,7 @@ import socket
 from collections.abc import Sequence
 
 from . import conf, events, files, hardware, net, paths, shell
+from .net import ports
 from .settings import central, values
 
 DNS_WAIT = 5  # seconds for one question: with the servers down the resolver's own limits are 20 s each
@@ -37,24 +38,11 @@ async def name_of(ip: str) -> str:
     return name if "." in name else ""
 
 
-async def port_state(host: str, port: int, seconds: float) -> str:
-    """open, refused (a device is there) or silent."""
-    try:
-        async with asyncio.timeout(seconds):
-            _, writer = await asyncio.open_connection(host, port)
-    except ConnectionRefusedError:
-        return "refused"
-    except (OSError, UnicodeError):
-        return "silent"
-    writer.close()
-    return "open"
-
-
 async def still_there(host: str, port: int) -> bool:
     """Takes connections twice, 5 s apart: it is not shutting down or restarting."""
     for wait in (3, 5):
         await asyncio.sleep(wait)
-        if await port_state(host, port, 3) != "open":
+        if await ports.state(host, port, 3) != "open":
             return False
     return True
 
@@ -150,7 +138,7 @@ async def diagnose(server: str) -> str:
     found = [host] if values.is_ip(host) else await addresses(host)
     if not found:
         return "name"
-    state = await port_state(found[0], port, 3)
+    state = await ports.state(found[0], port, 3)
     if state != "silent":
         return "rdp-answers" if state == "open" else "rdp-off"
     if not await _routed(found[0]):
@@ -171,6 +159,6 @@ async def _neighbour(ip: str, port: int) -> str:
             return "rdp-off"
         if state in ([], ["FAILED"]) and tries >= 3:
             break
-        await port_state(ip, port, 1)
+        await ports.state(ip, port, 1)
         await asyncio.sleep(0.5)
     return "off"

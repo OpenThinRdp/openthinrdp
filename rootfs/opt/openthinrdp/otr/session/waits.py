@@ -5,6 +5,7 @@ import asyncio
 
 from .. import conf, connect, events
 from ..freerdp import Desk, Who
+from ..net import ports
 from ..settings import central, values
 from .person import Busy, Person
 
@@ -64,10 +65,10 @@ class Waits:
         """In a workgroup a PC that does not answer gets a Wake-on-LAN packet, and time to start."""
         if central.setup_kind(settings) != "workgroup":
             return
-        computer = self.who.host or settings.get("BROKER")
+        computer = self.who.computer(settings)
         host, port = values.host_port(computer)
         mac = connect.wake_mac(settings, computer)
-        if not mac or await connect.port_state(host, port, 2) == "open":
+        if not mac or await ports.state(host, port, 2) == "open":
             return
         most = settings.number("WAKE_WAIT", WAKE)
         events.event(f"{host} does not answer on port {port}: Wake-on-LAN to {mac}, waiting up to {most} s")
@@ -78,7 +79,7 @@ class Waits:
                     unsent = True
                     events.event(f"Wake-on-LAN: the packet could not be sent to {mac}")
                 await _pressed(busy, 10, "Wake-on-LAN wait")
-                if await connect.port_state(host, port, 2) == "open":
+                if await ports.state(host, port, 2) == "open":
                     events.event(f"{host} woke up after {int(self._now() - start)} s")
                     await asyncio.sleep(5)
                     return

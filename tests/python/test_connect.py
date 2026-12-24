@@ -2,10 +2,13 @@
 
 import asyncio
 import os
+import socket
+import time
 import unittest
 
 from fakes import Device
 from otr import conf, connect, elsewhere, kerberos
+from otr.net import ports
 from otr.settings import values
 
 
@@ -20,6 +23,14 @@ class Ways(Device):
         ):
             with self.subTest(given):
                 self.assertEqual(values.host_port(given), found)
+
+    def test_a_port_knocked_at(self) -> None:
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            port = server.getsockname()[1]
+            self.assertEqual(asyncio.run(ports.state("127.0.0.1", port, 3)), "open")
+        self.assertEqual(asyncio.run(ports.state("127.0.0.1", port, 3)), "refused")
+        self.patch(ports, "knock", lambda *_: time.sleep(0.3))  # names that no DNS answers for take longer
+        self.assertEqual(asyncio.run(ports.state("nobody", port, 0.05)), "silent")
 
     def test_the_brokers_in_turn(self) -> None:
         self.assertEqual([connect.broker_for(n, "a", ["b", "c"]) for n in range(1, 7)], ["a", "a", "b", "c", "b", "c"])
@@ -74,7 +85,7 @@ class Ways(Device):
             ("pc:4000", "silent", "rdp-off"),
         ):
             with self.subTest(server, state=state):
-                self.patch(connect, "port_state", lambda *a, state=state: _now(state))
+                self.patch(ports, "state", lambda *a, state=state: _now(state))
                 self.assertEqual(asyncio.run(connect.diagnose(server)), found)
 
 

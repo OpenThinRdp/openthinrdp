@@ -9,6 +9,7 @@ import time
 from typing import TYPE_CHECKING
 
 from .. import conf, connect, device, files, hardware, net, paths, shell, texts
+from ..net import ports
 from ..settings import central, values
 from . import network
 
@@ -54,7 +55,7 @@ async def _host(kiosk: "Kiosk", title: str, server: str, port: int = 0, more: st
     if not found:
         return f"{title} {host}: name {kiosk.say.show('DIAG_NOTFOUND')} (DNS)"
     port = port or own
-    reached = await connect.port_state(found[0], port, 3) == "open"
+    reached = await ports.state(found[0], port, 3) == "open"
     return f"{title} {host} ({found[0]}): port {port} {kiosk.say.show('DIAG_OK' if reached else 'DIAG_FAIL')}{more}"
 
 

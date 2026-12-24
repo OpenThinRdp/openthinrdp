@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .. import conf, device, events, files, paths, shell
 from ..settings import values
-from . import RECORD, RESOLV, address, apply, run, vpn, why, wired, wireless
+from . import address, apply, ports, RECORD, RESOLV, run, vpn, wired, wireless
 
 LIMIT = 60
 
@@ -153,7 +153,7 @@ def _measure(servers: dict[str, tuple[str, int]]) -> Reach:
     return Reach(
         any(address(n) for n in nics),
         gateway is not None and _answers(gateway.get("gateway", ""), gateway["dev"]),
-        frozenset(name for name, (host, port) in servers.items() if why.knock(host, port, 3) == "open"),
+        frozenset(name for name, (host, port) in servers.items() if ports.knock(host, port, 3) == "open"),
     )
 
 

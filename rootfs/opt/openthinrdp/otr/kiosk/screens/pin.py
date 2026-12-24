@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from gi.repository import Gtk
 
 from ... import client
-from ...session.person import Button
+from ...session.person import Button, Message
 from ...settings import pin
 from .display import Page
 from .icons import icon
@@ -43,5 +43,5 @@ async def ask(kiosk: "Kiosk") -> str | None:
     if answer.text == "ok":
         return typed  # the programs that save check it again
     words = say.show("BAD_PIN_LOCKED" if answer.text == "locked" else "PIN_WRONG")
-    await kiosk.screens.ask("error", words, "", seconds=3)
+    await kiosk.screens.ask(Message("error", words, ""), seconds=3)
     return None

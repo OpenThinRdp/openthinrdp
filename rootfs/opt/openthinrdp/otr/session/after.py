@@ -7,7 +7,7 @@ took it. 147 = network lost. 255 with the reason 0x19 or 0x1A = the machine shut
 
 import enum
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .progress import End, Stage
 
@@ -45,7 +45,6 @@ YOUNG = 90  # seconds: a machine that is still starting drops its first sessions
 STARTING = 300  # seconds: a machine that restarts to finish its updates does it within this
 EARLY_ENDS = 3  # times a machine may do that before it is taken for an administrator who switches it off
 WITHOUT_UDP = 3  # sessions without UDP, when only UDP is allowed, before it is said
-ONCE_MORE = "closed by the server after the automatic reconnection"
 SERVER_AGAIN = 300  # seconds in which an end by the server after a reconnection counts as a drop only once
 
 
@@ -105,12 +104,21 @@ class Step(enum.Enum):
     GIVE_UP = "no more attempts"
 
 
+class How(enum.Enum):
+    """The ends the events tell in words of their own."""
+
+    HERE = "closed at the device"
+    ONCE_MORE = "closed by the server after the automatic reconnection"
+    NOT_READY = "dropped before the desktop was ready"
+
+
 @dataclass(frozen=True)
 class Next:
     do: Outcome | Step
     why: str = ""  # for the events; empty = already said, or nothing to say
     problem: str = ""  # what the screen says: REFUSED's words, or net, dns, broker, vm, udp, other
     pause: float = 0.0
+    how: How | None = None
 
 
 def _opened(attempt: Attempt) -> bool:
@@ -147,13 +155,13 @@ def _by_hand(attempt: Attempt) -> Next | None:
         case Hand.CANCEL | Hand.MANAGER | Hand.BADGE | Hand.AWAY:
             return Next(Outcome.SIGN_IN, attempt.hand.value)
         case Hand.KEY:
-            return Next(Outcome.OVER, "closed on the device with the key")
+            return Next(Outcome.OVER, "closed on the device with the key", how=How.HERE)
         case Hand.TIMEOUT:
             return Next(Outcome.STOPPED, attempt.hand.value, attempt.hand.name)
         case Hand.AGAIN:
             return Next(Outcome.DROPPED)
     if attempt.close_button and attempt.end.code == CANCELLED and "CONNECT_CANCELLED" in attempt.end.error:
-        return Next(Outcome.OVER, "closed on the device with the bar")
+        return Next(Outcome.OVER, "closed on the device with the bar", how=How.HERE)
     return None
 
 
@@ -164,28 +172,28 @@ def _without_udp(memory: Memory) -> Next:
     return Next(Step.RETRY, problem="udp", pause=5)
 
 
-def _wait_or(memory: Memory, otherwise: Next, why: str) -> Next:
+def _wait_or(memory: Memory, otherwise: Next) -> Next:
     """The second refusal in a row by a machine whose broker answers: it is restarting or updating, the attempts would
     only be spent."""
     memory.refusals += 1
-    if memory.waiting or memory.refusals >= 2:
-        first = not memory.waiting
-        memory.waiting = True
-        return Next(Step.WAIT, why if first else "", problem="vm")
-    return otherwise
+    if memory.waiting:
+        return Next(Step.WAIT, problem="vm")
+    if memory.refusals < 2:
+        return otherwise
+    memory.waiting = True
+    return replace(otherwise, do=Step.WAIT, pause=0)
 
 
 async def _was_open(attempt: Attempt, memory: Memory, now: float, still_there: Callable[[], Awaitable[bool]]) -> Next:
     """The window was there: a session, however it went. Only why it ended counts."""
     end = attempt.end
     if attempt.seconds < YOUNG and not on_purpose(end) and (memory.waiting or end.error == NOT_ACTIVATED):
-        why = "dropped before the desktop was ready"
-        return _wait_or(memory, Next(Step.RETRY, why, problem="vm", pause=2), why)
+        return _wait_or(memory, Next(Step.RETRY, How.NOT_READY.value, problem="vm", pause=2, how=How.NOT_READY))
     if end.code == BY_THE_SERVER:
         # the server also sends it when it closes a session just opened again after a drop: one more drop, but only once
         if attempt.reconnection and attempt.seconds < 120 and now - memory.by_server_at > SERVER_AGAIN:
             memory.by_server_at = now
-            return Next(Outcome.DROPPED, ONCE_MORE)
+            return Next(Outcome.DROPPED, How.ONCE_MORE.value, how=How.ONCE_MORE)
         if await still_there():
             return Next(
                 Outcome.ELSEWHERE, "its VM still runs: taken over by another device or disconnected on the server"
@@ -205,10 +213,10 @@ def _restarting(attempt: Attempt, memory: Memory) -> bool:
 
 
 def _not_opened(attempt: Attempt, memory: Memory) -> Next:
-    what, why = problem(attempt), reason(attempt.end)
-    failed = Next(Step.RETRY, why, problem=what, pause=5)
+    what = problem(attempt)
+    failed = Next(Step.RETRY, reason(attempt.end), problem=what, pause=5)
     if what == "vm":
-        return _wait_or(memory, failed, why)
+        return _wait_or(memory, failed)
     memory.refusals = 0
     return Next(Step.WAIT, problem="vm") if memory.waiting else failed
 
