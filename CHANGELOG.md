@@ -59,6 +59,17 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   a name. The try of the Wi-Fi page no longer leaves its lock to the supplicant it starts.
 - A key the management folder sets is never healed back to its default by the settings dialog; a password with a tab at
   either end is remembered as typed.
+- **Nothing put in the management folder stops a report or the updates**: what is read there has a size limit, and a
+  part of the report that breaks no longer stops the ones after it. A huge status file of one device stopped the
+  reports of all, and with them their updates.
+- **A stick that could not be removed is no longer said safe to take out**, and a hardware test or diagnostics that did
+  not run are no longer shown as done.
+- **"Send to the project" of the hardware test opens a browser that stays** until it is closed (it closed at once). Not
+  offered with `WEB_BUTTON=app`, where only the sites of the company open.
+- **Updates**: a try cut while it unpacks keeps the package that the next start finishes with; a failed install from
+  GitHub is tried again after ten minutes, not hours; where the TPM provider of this project could not be installed,
+  Debian's (without the change PIN and badge need) is never installed in its place; the new kiosk of an update never
+  closes a session opened meanwhile.
 - Inside: one function checks a release index for the updater and for the step through 0.4.4; the checks of
   `save-config.sh` are one function for each part of the settings.
 - **Sign in with a PIN, a badge or a QR card** instead of the Windows password (`SIGNIN`, `SIGNIN_DESKTOP`,
