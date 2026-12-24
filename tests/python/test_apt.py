@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 import debs
-from otr import apt, disk, need, paths, security_updates
+from otr import apt, disk, need, security_updates
 
 
 class Packages(debs.Mirror):

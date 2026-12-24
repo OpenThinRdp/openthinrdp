@@ -11,7 +11,7 @@ from gi.repository import Gio
 
 from .. import device, events, freerdp, paths, shell, tasks
 from ..conf import Layers
-from . import firststart, xserver
+from . import firststart
 from .monitors import Monitors
 from .screens import update
 from .signin import SignInScreen
