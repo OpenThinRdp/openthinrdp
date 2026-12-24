@@ -1,0 +1,56 @@
+"""The Kerberos of a sign-in with a certificate (a PIN or a badge): its configuration, for the one FreeRDP that uses it.
+The name to connect to is in connect.krb_host: a sign-in with a password asks for it too."""
+
+from pathlib import Path
+
+from . import conf, events, files, paths
+from .connect import addresses, name_of
+
+
+def _krb_conf(realm: str, netbios: str, kdcs: list[str], anchors: Path) -> str:
+    lines = [
+        "[libdefaults]",
+        f" default_realm = {realm}",
+        " dns_lookup_kdc = true",
+        " canonicalize = true",
+        f" pkinit_anchors = FILE:{anchors}",
+    ]
+    lines += [f" pkinit_kdc_hostname = {kdc}" for kdc in kdcs]
+    if netbios != realm:
+        lines += ["[realms]", f" {netbios} = {{", *(f"  kdc = {kdc}" for kdc in kdcs), " }"]
+    return "".join(f"{line}\n" for line in lines)
+
+
+async def _controllers(settings: conf.Layers, domain: str) -> list[str]:
+    """MIT Kerberos accepts the certificate of a domain controller by its DNS name; every one registers an address of
+    the domain name."""
+    return settings.get("SIGNIN_KDCS").split() or sorted(
+        {n for ip in await addresses(domain) if (n := await name_of(ip))}
+    )
+
+
+async def card_kerberos(settings: conf.Layers, run: Path) -> bool:
+    """The Kerberos configuration of a sign-in with a certificate, in the kiosk's folder RUN. False = not possible, said
+    in the events. The reply may name the user's realm in its own way (canonicalize), and the broker sends the user of
+    the virtual machine with the NetBIOS name, for which FreeRDP asks a ticket: that realm is the same domain."""
+    domain = settings.get("DOMAIN")
+    authorities = "".join(files.read(f) or "" for f in sorted((paths.ETC / "ca").glob("*.crt")))
+    if "." not in domain:
+        return _impossible("no domain (DOMAIN) set")
+    if "BEGIN CERTIFICATE" not in authorities:
+        return _impossible(
+            "no authority certificate on the device (ca\\ of the management folder): the domain controller "
+            "cannot be checked"
+        )
+    if not (kdcs := await _controllers(settings, domain)):
+        return _impossible(f"no domain controller found for {domain} (SIGNIN_KDCS)")
+    netbios = (settings.get("SIGNIN_NETBIOS") or domain.partition(".")[0]).upper()
+    anchors = run / "signin-ca.pem"
+    files.write(anchors, authorities, 0o600)
+    files.write(run / "krb5-signin.conf", _krb_conf(domain.upper(), netbios, kdcs, anchors), 0o600)
+    return True
+
+
+def _impossible(why: str) -> bool:
+    events.event(f"sign-in with a certificate: {why}")
+    return False

@@ -1,7 +1,6 @@
 """The rules between settings: what one asks of another, and the secrets that go with them. They run after every value
 was checked by itself (kinds.py) and find it in check.values in its stored form."""
 
-import hashlib
 import re
 from typing import TYPE_CHECKING
 
@@ -38,15 +37,13 @@ def address(c: "Check") -> None:
 def _wifi_key(c: "Check", number: str) -> str:
     """The key typed for a network, as the 64 hex digits wpa_supplicant takes ("" = none typed, or not one)."""
     key, network = f"WIFI_PSK{number}", f"WIFI_SSID{number}"
-    typed, ssid = files.to_bytes(c.given.get(key, "")), c.values[network]
+    typed, ssid = c.given.get(key, ""), c.values[network]
     if not typed:
         return ""
     c.need(bool(ssid), f"{key} {network}", "BAD_WIFINOSSID")
-    if re.fullmatch(rb"[0-9a-fA-F]{64}", typed):
-        return typed.decode().lower()
-    if not c.need(8 <= len(typed) <= 63, key, "BAD_WIFIPSK"):
-        return ""
-    return hashlib.pbkdf2_hmac("sha1", typed, files.to_bytes(ssid), 4096, 32).hex()
+    found = values.wifi_key(ssid, typed)
+    c.need(found is not None, key, "BAD_WIFIPSK")
+    return found or ""
 
 
 def wifi(c: "Check") -> None:

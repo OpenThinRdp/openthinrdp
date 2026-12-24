@@ -1,11 +1,10 @@
 """status\\SUMMARY.csv (one line per device) and the sessions open on the other devices, for the kiosk."""
 
-import os
 import re
 import time
 from calendar import timegm
 
-from .. import conf, files, paths
+from .. import conf, elsewhere, files, paths
 from .share import Share
 
 COLUMNS = (
@@ -61,19 +60,6 @@ def row(report: dict[str, str], now: float) -> str:
     return ";".join(cell(state if key == "STATE" else get[key]) for key in COLUMNS)
 
 
-def elsewhere(reports: list[dict[str, str]], name: str, now: float) -> str:
-    """user|hostname|IP of the sessions open on the other devices, from the reports of the last minutes."""
-    lines = ""
-    for r in reports:
-        if r.get("HOSTNAME") == name or minutes_ago(r, now) > ELSEWHERE_MINUTES:
-            continue
-        if (session := re.fullmatch(r"active \((.*)\)", r.get("SESSION", ""))) and (
-            user := re.sub(r"^.*\\|@.*", "", session[1].lower())
-        ):
-            lines += f"{user}|{r.get('HOSTNAME', '')}|{r.get('IP', '').partition('/')[0]}\n"
-    return lines
-
-
 def due(share: Share, own: dict[str, str], now: float) -> bool:
     """Older than half the interval of the reports, or this device's own line is not what it was (the times apart)."""
     summary = share.root / "status/SUMMARY.csv"
@@ -101,6 +87,5 @@ def write(share: Share, own: str) -> None:
         new.write_bytes(files.to_bytes(f"\ufeff{';'.join(COLUMNS)}\n{rows}"))
         share.put(new, "status/SUMMARY.csv")
         new.unlink()
-    target = paths.STATE / "sessions-elsewhere"
-    files.write(target, elsewhere(reports, device["HOSTNAME"], now))
-    os.chmod(target, 0o644)
+    others = [r for r in reports if r.get("HOSTNAME") != device["HOSTNAME"]]
+    elsewhere.keep([r for r in others if minutes_ago(r, now) <= ELSEWHERE_MINUTES])

@@ -2,7 +2,7 @@
 kiosk).
 
 The password of the default user (REMEMBER_PASSWORD=on: power on, and the desktop opens), a secret like the others
-(vault.py). store takes it on standard input; get prints "user<TAB>password" for the default user of now, else exits 1;
+(secret.py). store takes it on standard input; get prints "user<TAB>password" for the default user of now, else exits 1;
 forget when the setting goes off or Windows refused it. mac: the address of a computer learnt after a connection, for
 Wake-on-LAN."""
 
@@ -11,7 +11,7 @@ import sys
 
 from . import conf, events, files, paths
 from .settings import values
-from .vault import Secret
+from .secret import Secret
 
 LOGIN = Secret("rdp-login")
 LONGEST = 1024  # bytes of a password

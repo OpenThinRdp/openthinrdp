@@ -15,8 +15,26 @@ DEFAULTS = HOME / "defaults.conf"  # the project
 SCHEMA = HOME / "settings.schema"
 EVENTS = LOG / "events.log"
 
-NEW_KIOSK = (
-    RUN / "openthinrdp/new-kiosk"
-)  # touched by an update (install.sh): the kiosk that runs is not the one installed
+# what one program leaves for another: who writes it -> who reads it
+NEW_KIOSK = RUN / "openthinrdp/new-kiosk"  # an update (install.sh) -> the kiosk: it runs, but is not the one installed
+STATUS = RUN / "openthinrdp-status.txt"  # the report -> the diagnostics
+PERSIST = RUN / "openthinrdp-persist"  # the start of a live stick -> the kiosk: whether it keeps what is written
+TAILSCALE = RUN / "openthinrdp-tailscale"  # the VPN -> the settings page: "kind data"
+NOTICE = RUN / "openthinrdp-notice"  # the updater -> the sign-in screen: a security notice
+NEWER = RUN / "openthinrdp-newer"  # the updater -> the sign-in screen: a newer version, not for this device to install
+LIVE_OLD = RUN / "openthinrdp-live-old"  # the updater -> the sign-in screen: this stick has to be written again
+UPDATE_ASKED = KIOSK_RUN / "openthinrdp-update-now"  # the kiosk -> the updater: "Update now" pressed
+UPDATE_ANSWER = RUN / "openthinrdp-update-answer"  # the updater -> the kiosk: "started", or why not
+POWER_ASKED = KIOSK_RUN / "openthinrdp-poweroff-pending"  # the kiosk -> the install: poweroff or reboot at its end
+
+# the files of a session, in the folder of the kiosk (KIOSK_RUN)
+SESSION_LOG = "kiosk.log"  # of FreeRDP
+SESSION_USER = "kiosk.user"  # who it is for: the report, the power off hours, the jobs
+SESSION_SERVER = "kiosk.vm"  # the computer the broker chose, "address:port": the report
+SESSION_QUALITY = "kiosk.quality"  # the report
+CLOSED_BY_KEY = "kiosk.userclose"  # rdp-action.sh -> the session
+CLOSED_BY_MANAGER = "kiosk.disconnect"  # an administrator -> the session
+UDP_STALLED = "kiosk.udpstall"  # UDP broke down since the device started
+KEYBOARD = "kiosk.kbd"  # the layout X really has: the report
 
 KIOSK_USER = "kiosk"

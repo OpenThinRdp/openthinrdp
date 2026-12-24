@@ -9,8 +9,7 @@ import signal
 import time
 from pathlib import Path
 
-from .. import client, files, paths, shell, x11
-from ..events import event
+from .. import client, events, files, paths, shell, tasks, x11
 from ..session.person import ok
 from ..tasks import first
 from .state import Kiosk
@@ -113,7 +112,7 @@ async def show(kiosk: Kiosk, address: str, how: str) -> None:
     else:
         await _trust(Path.home() / ".pki/nssdb")
         command = [*_chromium(profile, scale, how), f"--app={address}" if how == "app" else address]
-    event(f"{'kiosk page: opening' if how == 'kiosk' else f'{how} opened:'} {address}")
+    events.event(f"{'kiosk page: opening' if how == 'kiosk' else f'{how} opened:'} {address}")
     browser = await asyncio.create_subprocess_exec(
         program, *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, start_new_session=True
     )
@@ -140,7 +139,7 @@ async def _reload(kiosk: Kiosk) -> None:
         while x11.idle() < UNUSED:
             await asyncio.sleep(UNUSED)
         x11.press("F5")
-    await asyncio.Event().wait()
+    await tasks.never()
 
 
 async def _other_page(kiosk: Kiosk, address: str) -> None:
@@ -150,4 +149,4 @@ async def _other_page(kiosk: Kiosk, address: str) -> None:
     ):
         await kiosk.changed.wait()
         await kiosk.reload()
-    event("kiosk page: settings or kiosk changed, closed to reopen it")
+    events.event("kiosk page: settings or kiosk changed, closed to reopen it")

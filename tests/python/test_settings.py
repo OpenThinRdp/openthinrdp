@@ -181,7 +181,7 @@ class Mending(unittest.TestCase):
 class Kiosk(unittest.TestCase):
     def test_the_first_start_asks_no_pin_later_everything_does(self) -> None:
         with (
-            mock.patch.object(pin, "check", return_value=pin.WRONG),
+            mock.patch.object(pin, "check", return_value=pin.Verdict.WRONG),
             mock.patch.object(central, "managed", return_value=False),
         ):
             self.assertFalse(kiosk.pin_given({"LANGUAGE": "it", "KEYBOARD": "it"}, layers()))

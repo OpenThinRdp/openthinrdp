@@ -9,8 +9,7 @@ from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
 
-from .. import client, conf, redirect, shell, uevents, x11
-from ..events import event
+from .. import client, conf, events, paths, redirect, shell, tasks, uevents, x11
 from ..freerdp import Client, Desk, Who
 from ..tasks import alone, first
 from .after import Hand
@@ -39,7 +38,7 @@ async def button(busy: Busy) -> Hand:
 
 @functools.cache
 def _older_package_said() -> None:
-    event("FreeRDP says nothing of the session: an older package of it is installed")
+    events.event("FreeRDP says nothing of the session: an older package of it is installed")
 
 
 def _no_events(freerdp: Client, limit: asyncio.Timeout) -> None:
@@ -111,9 +110,9 @@ async def _follow(freerdp: Client, who: Who, desk: Desk, *, udp_only: bool) -> H
         ready = progress.reached.get(Stage.DESKTOP, 0)
         if not said and ready and ready - window < 300:
             said = True
-            event(f"desktop of {who.user} ready {ready - window:.1f} s after the window")
+            events.event(f"desktop of {who.user} ready {ready - window:.1f} s after the window")
         if progress.traffic.samples:
-            (desk.run / "kiosk.quality").write_text(quality(progress.traffic, progress.heard))
+            (desk.run / paths.SESSION_QUALITY).write_text(quality(progress.traffic, progress.heard))
         if udp_only and not progress.udp and progress.heard - window >= NO_UDP:
             return Hand.NO_UDP
     return None
@@ -128,7 +127,7 @@ async def _silent(freerdp: Client, who: Who) -> Hand:
         await asyncio.sleep(rest)
     assert freerdp.process
     await asyncio.to_thread(shell.call, "common", 'hang_report "$1"', str(freerdp.process.pid))
-    event(f"watchdog: FreeRDP of {who.user} said nothing for {SILENT} s, killed (session-hang.log)")
+    events.event(f"watchdog: FreeRDP of {who.user} said nothing for {SILENT} s, killed (session-hang.log)")
     # the whole diagnostics a few seconds later, FreeRDP gone and its log complete
     loop.call_later(5, lambda: alone(client.request("diagnostics.collect", why="watchdog")))
     return Hand.AGAIN
@@ -141,7 +140,7 @@ async def _clock(who: Who) -> Hand:
         await asyncio.sleep(60)
         time.tzset()  # the zone of the device as it is now
         if (now := time.strftime("%z")) != before:
-            event(
+            events.event(
                 f"session of {who.user}: the time changed ({before} to {now}, daylight saving time), "
                 "opened again so Windows shows the new time"
             )
@@ -162,7 +161,9 @@ async def _devices(who: Who, desk: Desk, person: Person) -> Hand:
         person.toast(desk.texts.show("CAM_RECONNECT"), 8)
         await asyncio.sleep(3)  # a change must last
         if (now := redirect.webcams()) != before:
-            event(f"session of {who.user}: webcams changed ({before} to {now}), opened again so that Windows sees them")
+            events.event(
+                f"session of {who.user}: webcams changed ({before} to {now}), opened again so that Windows sees them"
+            )
             return Hand.AGAIN
 
 
@@ -170,7 +171,7 @@ async def _leave(who: Who, desk: Desk, settings: conf.Layers) -> Hand:
     """Signed in with a PIN or a badge: a badge shown (it signs in next), or nobody at keyboard and mouse for
     SIGNIN_LOCK minutes."""
     if not who.kind:
-        await asyncio.Event().wait()
+        await tasks.never()
     idle_most = settings.number("SIGNIN_LOCK", 0) * 60
     while True:
         await asyncio.sleep(1)

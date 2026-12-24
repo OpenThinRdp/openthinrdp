@@ -9,8 +9,7 @@ from contextlib import AbstractContextManager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import conf, paths, shell, texts
-from .events import event
+from . import conf, events, files, paths, shell, texts
 from .redirect import Devices
 from .session.progress import End, Progress
 
@@ -71,7 +70,7 @@ def _sign_in(settings: conf.Layers, who: Who, run: Path) -> list[str]:
 
 
 def card_environment(run: Path) -> dict[str, str]:
-    """For a sign-in with a certificate, and no other program: the Kerberos of the image (connect.card_kerberos wrote
+    """For a sign-in with a certificate, and no other program: the Kerberos of the image (kerberos.card_kerberos wrote
     its file), OpenSSL with the provider of the TPM."""
     env = {
         "KRB5_CONFIG": str(run / "krb5-signin.conf"),
@@ -174,6 +173,14 @@ def arguments(settings: conf.Layers, who: Who, server: str, desk: Desk, devices:
     ]
 
 
+def _listed(args: Sequence[str]) -> int:
+    """The arguments in memory, one a line: not on the command line, which every account reads, nor on a disk."""
+    listed = os.memfd_create("otr")
+    os.write(listed, files.to_bytes("".join(f"{a}\n" for a in args)))
+    os.lseek(listed, 0, os.SEEK_SET)
+    return listed
+
+
 class Client:
     """One run of xfreerdp3, in a session of its own (it can never ask on a console), killed with the kiosk."""
 
@@ -187,29 +194,14 @@ class Client:
     async def start(self, args: Sequence[str], env: Mapping[str, str]) -> None:
         # one argument a line, an empty line ends them: neither can be given (FreeRDP's args_from_fp)
         if any(not a or "\n" in a or "\r" in a for a in args):
-            event("connection: a value with a line break cannot be given to FreeRDP (the password?): not connected")
+            events.event(
+                "connection: a value with a line break cannot be given to FreeRDP (the password?): not connected"
+            )
             self._code = NOT_GIVEN
             return
-        # the log of the attempt before stays: after a drop the next one starts at once
-        with suppress(OSError):
-            if self.log.stat().st_size:
-                self.log.replace(f"{self.log}.prev")
-        self.log.write_bytes(b"")
-        listed = os.memfd_create("otr")  # not the command line, which every account reads; not a file on a disk
-        read, write = os.pipe()
+        self._new_log()
+        listed, (read, write) = _listed(args), os.pipe()
         try:
-            os.write(listed, "".join(f"{a}\n" for a in args).encode(errors="surrogateescape"))
-            os.lseek(listed, 0, os.SEEK_SET)
-            # its log through the file appender, which writes line by line: the console one only in blocks, lost when
-            # killed
-            env = {
-                **os.environ,
-                **env,
-                "FREERDP_EVENT_FD": str(write),
-                "WLOG_APPENDER": "FILE",
-                "WLOG_FILEAPPENDER_OUTPUT_FILE_PATH": str(self.log.parent),
-                "WLOG_FILEAPPENDER_OUTPUT_FILE_NAME": self.log.name,
-            }
             with self.log.open("ab") as log:
                 self.process = await asyncio.create_subprocess_exec(
                     "setpriv",
@@ -222,7 +214,7 @@ class Client:
                     stdin=asyncio.subprocess.DEVNULL,
                     stdout=log,
                     stderr=log,
-                    env=env,
+                    env={**os.environ, **env, **self._outputs(write)},
                     start_new_session=True,
                 )
             await asyncio.get_running_loop().connect_read_pipe(
@@ -231,6 +223,23 @@ class Client:
         finally:
             for fd in (listed, write, read):
                 os.close(fd)
+
+    def _new_log(self) -> None:
+        """The log of the attempt before stays: after a drop the next one starts at once."""
+        with suppress(OSError):
+            if self.log.stat().st_size:
+                self.log.replace(f"{self.log}.prev")
+        self.log.write_bytes(b"")
+
+    def _outputs(self, events_to: int) -> dict[str, str]:
+        """Where it writes. Its log through the file appender, line by line: the console one writes in blocks, lost when
+        it is killed."""
+        return {
+            "FREERDP_EVENT_FD": str(events_to),
+            "WLOG_APPENDER": "FILE",
+            "WLOG_FILEAPPENDER_OUTPUT_FILE_PATH": str(self.log.parent),
+            "WLOG_FILEAPPENDER_OUTPUT_FILE_NAME": self.log.name,
+        }
 
     async def events(self) -> AsyncIterator[Progress]:
         """The session after each line FreeRDP says, until it ends."""

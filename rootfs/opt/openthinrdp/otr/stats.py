@@ -2,14 +2,16 @@
 from the report.    stats.sh: send when due.    stats.sh --print: what would be sent ("event key=value"), nothing is
 sent.
 
-full (the default)  once a week what the device is, how it is used and how well it runs ("otr_week"); what went wrong at
-once errors              only what went wrong ("otr_errors"), at once: counts per kind, with a code or a name, and on
-what off                 nothing Never: the name of the device, its addresses, users, domain, servers, settings or
-anything typed. Sent to PostHog in the EU: no person profile; the country and city PostHog finds from the address are
-kept, the address is not. Every event carries a random number made on the device at its first send, nothing derived from
-the hardware or a name; turning the data off deletes it."""
+full (the default)  once a week what the device is, how it is used and how well it runs ("otr_week"); what went wrong
+                    at once
+errors              only what went wrong ("otr_errors"), at once: counts per kind, with a code or a name, and on what
+off                 nothing
 
-import fcntl
+Never: the name of the device, its addresses, users, domain, servers, settings or anything typed. Sent to PostHog in the
+EU: no person profile; the country and city PostHog finds from the address are kept, the address is not. Every event
+carries a random number made on the device at its first send, nothing derived from the hardware or a name; turning the
+data off deletes it."""
+
 import json
 import os
 import re
@@ -33,7 +35,7 @@ def device_id() -> str:
     """The anonymous id, made at the first send; kept in memory when the disk does not take it."""
     kept, memory = paths.STATE / "anon-id", Stamps.memory / "anon-id"
     for path in (kept, memory):
-        if UUID4.fullmatch(found := (files.read(path) or "").strip()):
+        if UUID4.fullmatch(found := files.value(path)):
             return found
     made = str(uuid.uuid4())
     try:
@@ -118,7 +120,7 @@ def send(data: Data, level: str) -> None:
     items = data.everything(level, week, max(data.week_since(), sent_errors))
     # nothing to send (errors only, or nothing went wrong): the week is checked
     if items and not post(items):
-        (paths.STATE / "stats-errors-checked").unlink(missing_ok=True)  # no Internet: tried again at the next report
+        data.stamps.forget("stats-errors-checked")  # no Internet: tried again at the next report
         return
     _mark(data, week, {event for event, _, _ in items})
 
@@ -135,6 +137,7 @@ def level(settings: conf.Layers, given: str = "") -> str:
 
 def forget() -> None:
     """The stable id goes with the data: turned on again, a new one."""
+    # .new: the first name of the id in the versions before 0.5.0, left there by a power cut
     for file in (paths.STATE / "anon-id", paths.STATE / "anon-id.new", Stamps.memory / "anon-id"):
         file.unlink(missing_ok=True)
 
@@ -149,12 +152,9 @@ def main(arguments: list[str]) -> int:
         forget()
     else:
         # one send at a time (the report starts this every few minutes and at every new event)
-        with open(paths.STATE / "stats.lock", "w") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                return 0
-            send(data, given)
+        with files.locked(paths.STATE / "stats.lock", 0) as mine:
+            if mine:
+                send(data, given)
     return 0
 
 

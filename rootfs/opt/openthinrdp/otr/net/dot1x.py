@@ -19,7 +19,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .. import conf, events, files
+from .. import conf, events, files, shell
 from . import Refused, carrier, eap, receive, run, store_secret, wifi, wired
 from .dot1x_port import PRIVATE, PUB, make_rooms, signature, state, supervise, unit, wanted
 from .render import Get
@@ -35,7 +35,7 @@ def apply_all(settings: conf.Layers) -> None:
         return
     now = signature(wanted(settings.get))
     for nic in wired():
-        running = run("systemctl", "is-active", "-q", unit(nic)).returncode == 0 or state(nic).startswith("incomplete")
+        running = shell.active(unit(nic)) or state(nic).startswith("incomplete")
         if files.read(PRIVATE / f"{nic}.sig") != now or not running:
             (PRIVATE / f"{nic}.hold").unlink(missing_ok=True)
             run("systemctl", "restart", "--no-block", unit(nic))
@@ -53,7 +53,7 @@ def status(get: Get) -> str:
 def wait(nic: str, seconds: int = 40) -> None:
     """The old network sets the address only once the port is open: authenticated, refused or nobody to ask."""
     make_rooms()
-    if run("systemctl", "is-active", "-q", unit(nic)).returncode:
+    if not shell.active(unit(nic)):
         (PUB / nic).unlink(missing_ok=True)
         run("systemctl", "start", "--no-block", unit(nic))
     run("ip", "link", "set", nic, "up")

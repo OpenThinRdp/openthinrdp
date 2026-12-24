@@ -18,6 +18,11 @@ CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 LARGEST_FILE, LONGEST_LINE = 2 * 1024 * 1024, 4096
 
 
+def _image(language: str) -> Path:
+    """Its file in the image."""
+    return paths.HOME / "lang" / f"{language}.txt"
+
+
 class Unfit(Exception):
     """Why a language file is not taken."""
 
@@ -37,6 +42,10 @@ def _entries(text: str) -> Iterator[tuple[str, str]]:
         yield key, "\n".join(lines)
 
 
+def _english() -> dict[str, str]:
+    return dict(_entries(files.read(_image("en")) or ""))
+
+
 def _shape(text: str) -> tuple[int, int, bool]:
     """What a translation must have as English does: the places for values, the <...> that are no markup, no other %."""
     rest = text.replace("%%", "")
@@ -51,7 +60,7 @@ def fits(text: str, english: str) -> bool:
     return places == e_places and odd == e_odd and not (places and percent)
 
 
-def _lines(file: Path) -> str:
+def _checked_text(file: Path) -> str:
     """The text of a language file, every line of it one of a language file."""
     if not file.is_file():
         raise Unfit("no such file")
@@ -90,10 +99,10 @@ def check(file: Path, code: str | None) -> list[str]:
     cannot. CODE is the name it will have. The manager checks the same before it puts a file in the folder."""
     if code is not None and (not re.fullmatch(r"[a-z]{2}", code) or code == "en"):
         raise Unfit("the name must be the two letters of the language, as pt.txt (en is the image's)")
-    found = dict(_entries(_lines(file)))
+    found = dict(_entries(_checked_text(file)))
     if not found.get("LANG_NAME"):
         raise Unfit("the line LANG_NAME = ... with the name of the language is missing")
-    english = dict(_entries(files.read(paths.HOME / "lang" / "en.txt") or ""))
+    english = _english()
     return _list("keys this version does not have, ignored", [key for key in found if key not in english]) + _list(
         "texts kept in English (not the same %s as English, a % that is not %s, %d or %%, or a <...> "
         "English does not have)",
@@ -102,18 +111,16 @@ def check(file: Path, code: str | None) -> list[str]:
 
 
 def filled(text: str, values: tuple[str, ...]) -> str:
-    parts = text.split("%s")
-    return "".join(part + value for part, value in zip(parts[:-1], values)) + "%s".join(
-        parts[min(len(values), len(parts) - 1) :]
-    )
+    """Each %s of TEXT a value, in their order; one more than the values stays."""
+    left = iter(values)
+    return re.sub("%s", lambda place: next(left, place[0]), text)
 
 
 def file_of(language: str) -> Path | None:
     """The file of a language: the management folder's (it may improve one of the image), else the image's."""
     if not re.fullmatch(r"[a-z]{2}", language):
         return None
-    image = paths.HOME / "lang" / f"{language}.txt"
-    folder = paths.STATE / "lang" / f"{language}.txt"
+    image, folder = _image(language), paths.STATE / "lang" / f"{language}.txt"
     return next((f for f in ([image] if language == "en" else [folder, image]) if f.is_file()), None)
 
 
@@ -125,10 +132,11 @@ def languages() -> list[str]:
 
 def name_of(language: str) -> str:
     """The name a language gives itself; one whose file is not the image's says that it is not signed."""
-    name = Texts(language).say("LANG_NAME") or language
-    used, image = file_of(language), paths.HOME / "lang" / f"{language}.txt"
+    own = Texts(language)
+    name = own.say("LANG_NAME") or language
+    used, image = file_of(language), _image(language)
     if used and used != image and files.read(used) != files.read(image):
-        return Texts(language).say("LANG_UNSIGNED", name)
+        return own.say("LANG_UNSIGNED", name)
     return name
 
 
@@ -136,7 +144,7 @@ class Texts:
     """Every text of English, translated where the language has one that keeps its shape."""
 
     def __init__(self, language: str) -> None:
-        self.texts = dict(_entries(files.read(paths.HOME / "lang" / "en.txt") or ""))
+        self.texts = _english()
         own = file_of(language) if language != "en" else None
         for key, text in _entries((files.read(own) or "") if own else ""):
             if text and key in self.texts and fits(text, self.texts[key]):

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, device, files
+from otr import client, conf, device, events, files, paths
 from otr.kiosk import badge, browser, firststart, notice, power
 from otr.texts import Texts
 
@@ -129,16 +129,15 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         )
         self.work: list[Any] = []
         for target, name, new in (
-            (notice, "NOTICE", self.run_folder / "notice"),
-            (notice, "NEWER", self.run_folder / "newer"),
-            (notice, "ASKED", self.run_folder / "asked"),
-            (notice, "ANSWER", self.run_folder / "answer"),
-            (notice, "event", self.said.append),
-            (power, "event", self.said.append),
-            (firststart, "event", self.said.append),
+            (paths, "NOTICE", self.run_folder / "notice"),
+            (paths, "NEWER", self.run_folder / "newer"),
+            (paths, "UPDATE_ASKED", self.run_folder / "asked"),
+            (paths, "UPDATE_ANSWER", self.run_folder / "answer"),
+            (paths, "POWER_ASKED", self.run_folder / "power"),
+            (events, "event", self.said.append),
             (device, "UPDATE", self.run_folder / "progress"),
             (device, "APPLYING", self.run_folder / "applying"),
-            (power.paths, "KIOSK_RUN", self.run_folder),
+            (paths, "KIOSK_RUN", self.run_folder),
             (power, "STOPPING", 0),
             (client, "request", self.request),
             (firststart, "TESTED", self.run_folder / "selftest.md"),
@@ -166,14 +165,14 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         fcntl.flock(update, fcntl.LOCK_EX)
         off = asyncio.create_task(power.off(self.kiosk, "Shut down button"))
         await asyncio.sleep(0.2)
-        self.assertEqual((self.done, (self.run_folder / "openthinrdp-poweroff-pending").read_text()), ([], "poweroff"))
+        self.assertEqual((self.done, paths.POWER_ASKED.read_text()), ([], "poweroff"))
         self.assertTrue(self.kiosk.busy)
         update.close()
         await off
         self.assertEqual(self.done, ["power.off"])
 
     async def test_a_security_notice_can_start_the_update(self) -> None:
-        notice.NOTICE.write_text("id=n1\ntext=Fixes a = b\nurl=https://example.test\nmanaged=no\n")
+        paths.NOTICE.write_text("id=n1\ntext=Fixes a = b\nurl=https://example.test\nmanaged=no\n")
         band = notice.band(self.kiosk)
         assert band
         self.assertEqual(
@@ -183,17 +182,17 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(notice.band(self.kiosk))  # it does not come back
         waiting = asyncio.create_task(self.work[0])
         await asyncio.sleep(0)
-        notice.ANSWER.write_text("ERROR no room\n")
+        paths.UPDATE_ANSWER.write_text("ERROR no room\n")
         await waiting
-        self.assertEqual(notice.ASKED.read_text(), "n1\n")
+        self.assertEqual(paths.UPDATE_ASKED.read_text(), "n1\n")
         self.assertIn("ERROR no room", self.kiosk.screens.ask.await_args.args[2])
 
     def test_a_newer_version_is_said(self) -> None:
-        notice.NEWER.write_text("version=9.9\nsecurity_missing=yes\n")
+        paths.NEWER.write_text("version=9.9\nsecurity_missing=yes\n")
         band = notice.band(self.kiosk)
         assert band
         self.assertIn("9.9 of OpenThinRDP is out, with security fixes", band.text)
-        notice.NEWER.write_text("version=$(reboot)\n")
+        paths.NEWER.write_text("version=$(reboot)\n")
         self.assertIsNone(notice.band(self.kiosk))
 
     async def start(self, *, online: str = "") -> list[str]:

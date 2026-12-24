@@ -5,9 +5,8 @@ import enum
 import time
 from pathlib import Path
 
-from .. import client, connect, device, files, paths, x11
+from .. import client, connect, device, elsewhere, events, files, kerberos, paths, tasks, x11
 from ..conf import Layers
-from ..events import event
 from ..freerdp import Who
 from ..session import run
 from ..session.person import Button, ok
@@ -90,7 +89,7 @@ class SignInScreen:
             return None
         user, tab, password = (await client.request("password.get")).text.partition("\t")
         if tab:
-            event(f"automatic sign-in of {user} (password remembered)")
+            events.event(f"automatic sign-in of {user} (password remembered)")
         return SignIn(user, password, "") if tab else None
 
     # the screen
@@ -100,7 +99,7 @@ class SignInScreen:
         if not READY.exists():
             READY.touch()
             if (since := time.clock_gettime(time.CLOCK_BOOTTIME)) < 600:
-                event(f"sign-in screen ready {since:.0f} s after power on")
+                events.event(f"sign-in screen ready {since:.0f} s after power on")
         answer = await login.sign_in(self.kiosk.display, self.kiosk.say, offer, self.kiosk.badges)
         self.used = True
         return answer
@@ -155,9 +154,9 @@ class SignInScreen:
             notes.append(say.show(self._page_note()))
         elif not settings.get("BROKER"):
             notes.append(say.show("NO_BROKER"))
-        if device.forgets():
+        if device.cannot_keep():
             notes.append(say.show("LIVE_UNSAVED"))
-        if newer := (files.read(paths.RUN / "openthinrdp-live-old") or "").split():
+        if newer := files.value(paths.LIVE_OLD).split():
             notes.append(say.show("LIVE_OLD", *newer))
         return notes
 
@@ -171,7 +170,7 @@ class SignInScreen:
     async def _page_due(self) -> Choice:
         """The page of the kiosk opens by itself: soon at the start, later once somebody has touched the screen."""
         if self.kiosk.settings.get("WEB_BUTTON") != "kiosk" or not self.kiosk.settings.get("KIOSK_URL"):
-            await asyncio.Event().wait()
+            await tasks.never()
         start, wait = time.monotonic(), PAGE_LATER if self.used else self.page_wait
         while True:
             await asyncio.sleep(0.5)
@@ -199,7 +198,7 @@ class SignInScreen:
             case Choice.OTHER_WAY:
                 self.windows_password = not self.windows_password
                 if self.windows_password:
-                    event(
+                    events.event(
                         "sign-in with a PIN or a badge: the Windows password asked instead on the screen "
                         "(SIGNIN_PASSWORD)"
                     )
@@ -224,10 +223,12 @@ class SignInScreen:
         self.used = False
         if seconds >= PAGE_CLOSED:
             self.page_wait = PAGE_SOON
-            event("kiosk page: closed")
+            events.event("kiosk page: closed")
         else:
             self.page_wait = min(max(self.page_wait * 2, least), most)
-            event(f"kiosk page: closed after {seconds:.0f} s, opened again after {self.page_wait} s without input")
+            events.event(
+                f"kiosk page: closed after {seconds:.0f} s, opened again after {self.page_wait} s without input"
+            )
 
     # signing in
 
@@ -254,7 +255,7 @@ class SignInScreen:
             await self._tell(icon, say.show(key, _wait(found.text)), 10)
             return None
         kind, person, user = found.lines[0].split(" ", 2)
-        if kind == "cert" and not await connect.card_kerberos(kiosk.settings, paths.KIOSK_RUN):
+        if kind == "cert" and not await kerberos.card_kerberos(kiosk.settings, paths.KIOSK_RUN):
             await self._tell("error", say.show("SIGNIN_UNAVAILABLE"), 20)
             return None
         return Who(user, "\n".join(found.lines[1:]), self.server, kind, person)
@@ -287,12 +288,12 @@ class SignInScreen:
 
     async def _here(self, who: Who) -> bool:
         """The user has a session on another device: connecting takes it from there."""
-        say, other = self.kiosk.say, connect.elsewhere(who.user)
+        say, other = self.kiosk.say, elsewhere.of(who.user)
         if not other:
             return True
         buttons = [Button("cancel", say.show("CANCEL"), main=True), Button("here", say.show("CONNECT_ANYWAY"))]
         here = await self.kiosk.screens.ask("warn", "", say.show("ELSEWHERE", who.user, other), buttons) == "here"
-        event(
+        events.event(
             f"session of {who.user} already active on {other}: connecting here confirmed"
             if here
             else f"sign-in of {who.user} cancelled: session already active on {other}"
@@ -308,7 +309,7 @@ class SignInScreen:
         ]
         match await self.kiosk.screens.ask("warn", "", say.show("TAKEN", who.user), buttons, seconds=30):
             case "here":
-                event(f"session of {who.user} resumed on this device (user choice)")
+                events.event(f"session of {who.user} resumed on this device (user choice)")
                 return After.AGAIN
             case "off" | "":
                 await power.off(self.kiosk, "session taken over by another device")
@@ -328,7 +329,7 @@ class SignInScreen:
             and (await client.request("password.get")).text == f"{who.user}\t{who.secret}"
         ):
             return After.AGAIN
-        event(f"session of {who.user} ended: Connect asks the password again")
+        events.event(f"session of {who.user} ended: Connect asks the password again")
         self.user = who.user
         return After.SIGN_IN
 

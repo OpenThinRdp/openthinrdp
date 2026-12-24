@@ -11,7 +11,6 @@ from pathlib import Path
 from .. import events, files, paths, shell, signed
 from . import run
 
-STATE = Path("/run/openthinrdp-tailscale")  # its state for the settings screen: "kind data"
 KEY = Path("/usr/share/keyrings/tailscale-archive-keyring.gpg")
 LIST = Path("/etc/apt/sources.list.d/tailscale.list")
 ORIGIN = Path("/etc/apt/apt.conf.d/54openthinrdp-tailscale")
@@ -26,7 +25,7 @@ def _state() -> dict[str, str]:
 
 
 def line() -> str:
-    """notinstalled | up ADDRESS | signin LINK | down | other STATE"""
+    """notinstalled | up ADDRESS | signin LINK | down | other paths.TAILSCALE"""
     if not shutil.which("tailscale"):
         return "notinstalled"
     found = _state()
@@ -54,9 +53,9 @@ def status() -> str:
 
 def _write(line: str) -> None:
     """For the kiosk only: the sign-in link lets who holds it add a device to the account while it is valid."""
-    files.write(STATE, line + "\n", 0o640)
+    files.write(paths.TAILSCALE, line + "\n", 0o640)
     with contextlib.suppress(LookupError, PermissionError):
-        shutil.chown(STATE, group=paths.KIOSK_USER)
+        shutil.chown(paths.TAILSCALE, group=paths.KIOSK_USER)
 
 
 def install() -> None:
@@ -101,7 +100,7 @@ def up() -> None:
 
 def check() -> None:
     """At every report: nothing to start while the tailnet is up."""
-    active = shutil.which("tailscale") and run("systemctl", "is-active", "-q", "tailscaled.service").returncode == 0
+    active = shutil.which("tailscale") and shell.active("tailscaled.service")
     if active and _state().get("BackendState") == "Running":
         _write(line())
     else:
@@ -110,11 +109,11 @@ def check() -> None:
 
 def down() -> None:
     if shutil.which("tailscale"):
-        if run("systemctl", "is-active", "-q", "tailscaled.service").returncode == 0:
+        if shell.active("tailscaled.service"):
             run("tailscale", "down")
             run("systemctl", "disable", "--now", "tailscaled.service")
         if shell.call("common apt", "apt_purge tailscale >&2").returncode == 0:
             for file in (LIST, KEY, ORIGIN):
                 file.unlink(missing_ok=True)
             events.event("Tailscale removed (turned off)")
-    STATE.unlink(missing_ok=True)
+    paths.TAILSCALE.unlink(missing_ok=True)

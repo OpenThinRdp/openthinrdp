@@ -49,7 +49,7 @@ async def status(kiosk: "Kiosk") -> str:
 
 async def _host(kiosk: "Kiosk", title: str, server: str, port: int = 0, more: str = "") -> str:
     """A computer: its name looked up, its port tried."""
-    host, own = connect.address(server)
+    host, own = values.host_port(server)
     found = [host] if values.is_ip(host) else await connect.addresses(host)
     if not found:
         return f"{title} {host}: name {kiosk.say.show('DIAG_NOTFOUND')} (DNS)"
@@ -90,14 +90,14 @@ async def _remote(kiosk: "Kiosk") -> list[str]:
     version = await asyncio.to_thread(device.freerdp)
     lines.append(f"Transport       {settings.get('TRANSPORT')}, FreeRDP {version or '?'}")
     if settings.get("VPN") != "off":  # the state of the tunnel as the last report saw it (vpn.sh runs as root)
-        lines.append(f"VPN             {conf.parse(files.read(paths.RUN / 'openthinrdp-status.txt')).get('VPN', '')}")
+        lines.append(f"VPN             {conf.parse(files.read(paths.STATUS)).get('VPN', '')}")
     share, last = settings.get("MGMT_SHARE"), _last_report()
     return [*lines, f"Management      {share or 'none'}" + (f"   last report: {last}" if share and last else "")]
 
 
 async def report(kiosk: "Kiosk") -> str:
     """What the support asks first on the phone. A few seconds at most."""
-    version = (files.read(paths.HOME / "VERSION") or "").strip()
+    version = device.version()
     events = (files.read(paths.EVENTS) or "").splitlines()[-10:]
     head = f"OpenThinRDP {version}   {socket.gethostname()}   {time.strftime('%Y-%m-%d %H:%M')}"
     return "\n".join([head, "", *await _network(kiosk), "", *await _remote(kiosk), "", "Last events:", *events])

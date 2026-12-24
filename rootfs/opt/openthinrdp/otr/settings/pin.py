@@ -5,6 +5,7 @@ pbkdf2-sha256:<iterations>:<salt>:<key>. The plain SHA-256 of the oldest setting
 already on a device keeps working, and the salted form takes its place the first time the right PIN is typed."""
 
 import contextlib
+import enum
 import hashlib
 import hmac
 import os
@@ -22,8 +23,15 @@ KEY = "SETTINGS_PIN_SHA256"
 FAILS = paths.STATE / "pin-fails"  # "wrong-in-a-row time-of-the-last rounds"
 LOCK = paths.RUN / "openthinrdp-pin.lock"
 HANDBACK = paths.RUN / "openthinrdp-pin-handback"  # the hash went back into the settings, for an older version
-WRONG, LOCKED = 1, 2
 TRIES, ROUNDS = 5, 600000
+
+
+class Verdict(enum.Enum):
+    """What the PIN typed is, and the key of the text that says why it is not taken."""
+
+    RIGHT = ""  # or none is set
+    WRONG = "BAD_PIN_NEEDED"
+    LOCKED = "BAD_PIN_LOCKED"
 
 
 def _in(text: str | None) -> str | None:
@@ -90,30 +98,34 @@ def _upgrade(stored: str, typed: str) -> None:
         events.event("settings: the PIN hash is in the salted form now")
 
 
-def check(typed: str, asked_by: str = "save-config.sh") -> int:
-    """0 = the right one, or none is set; WRONG; LOCKED after five wrong in a row: a minute without tries, twice as long
-    at each new round of five, at most an hour. The count is read and written under a lock: tries made together all
-    count."""
+def refusal(typed: str, asked_by: str = "save-config.sh") -> str:
+    """The key of the text that says why the PIN typed is not taken; "" = it is."""
+    return check(typed, asked_by).value
+
+
+def check(typed: str, asked_by: str) -> Verdict:
+    """LOCKED after five wrong in a row: a minute without tries, twice as long at each new round of five, at most an
+    hour. The count is read and written under a lock: tries made together all count."""
     with files.locked(LOCK, float(os.environ.get("OTR_LOCK_WAIT", "30"))) as mine:
-        return _check(typed, asked_by) if mine else LOCKED
+        return _check(typed, asked_by) if mine else Verdict.LOCKED
 
 
-def _check(typed: str, asked_by: str) -> int:
+def _check(typed: str, asked_by: str) -> Verdict:
     migrate()
     stored = next(_hashes(OWN, SITE), conf.Layers().get(KEY))
     if not stored:
-        return 0
+        return Verdict.RIGHT
     try:
         wrong, last, rounds = (int(word) for word in (files.read(FAILS) or "").split())
     except ValueError:
         wrong = last = rounds = 0
     now = int(time.time())
     if wrong >= TRIES and now - last < min(60 << min(rounds, 6), 3600):
-        return LOCKED
+        return Verdict.LOCKED
     if typed and matches(stored, typed):
         FAILS.unlink(missing_ok=True)
         _upgrade(stored, typed)
-        return 0
+        return Verdict.RIGHT
     if wrong >= TRIES:
         wrong, rounds = 0, rounds + 1
     if typed:
@@ -121,7 +133,7 @@ def _check(typed: str, asked_by: str) -> int:
             FAILS.parent.mkdir(parents=True, exist_ok=True)
             files.write(FAILS, f"{wrong + 1} {now} {rounds}\n")
         events.event(f"settings: wrong PIN ({asked_by} for the kiosk account)")
-    return WRONG
+    return Verdict.WRONG
 
 
 def _rewrite(file: Path, add: str = "") -> None:
@@ -161,7 +173,8 @@ def main(arguments: list[str]) -> int:
     match arguments:
         case ["check"]:
             typed = sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
-            print({0: "ok", LOCKED: "locked"}.get(check(typed, "settings-pin.sh"), "wrong"))
+            said = {Verdict.RIGHT: "ok", Verdict.WRONG: "wrong", Verdict.LOCKED: "locked"}
+            print(said[check(typed, "settings-pin.sh")])
         case ["migrate"]:
             migrate()
         case _:

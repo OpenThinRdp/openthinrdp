@@ -60,7 +60,7 @@ def color(schema: Schema, _device: Device, s: Setting, value: str) -> Checked:
 
 def usb(_schema: Schema, _device: Device, s: Setting, value: str) -> Checked:
     ids = values.words(re.sub("[A-F]", lambda m: m[0].lower(), value))
-    return result(all(re.fullmatch("[0-9a-f]{4}:[0-9a-f]{4}", i) for i in ids), " ".join(ids), message(s))
+    return result(all(re.fullmatch(values.USB_ID, i) for i in ids), " ".join(ids), message(s))
 
 
 def resolution(_schema: Schema, _device: Device, _s: Setting, value: str) -> Checked:

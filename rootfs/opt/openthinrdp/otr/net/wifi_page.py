@@ -11,9 +11,6 @@ wifi forget     one of the device's own networks (name, then the PIN, on stdin)
 """
 
 import contextlib
-import fcntl
-import hashlib
-import re
 import sys
 import time
 from collections.abc import Iterator
@@ -21,13 +18,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import conf, events, files, paths
-from ..settings import central, pin, save
+from ..settings import central, pin, save, values
 from ..settings.device import Device, started_by_kiosk
 from . import run, wireless
 from .wifi import KNOWN_MAX, OTHERS, add, forget_known, known, known_names, update
 from .wifi_adapter import prefer, radio, routable, scan, try_key
-
-HEX_KEY = re.compile(r"[0-9a-fA-F]{64}")
 
 LOCK = Path("/run/openthinrdp-wifi.lock")
 
@@ -53,11 +48,10 @@ def _central_other(ssid: str) -> bool:
 
 def _network(ssid: str, psk: str) -> str:
     """The key of the network in hex, refused when name or password cannot be (the rules of the settings)."""
-    if not 1 <= len(files.to_bytes(ssid)) <= 32 or not (HEX_KEY.fullmatch(psk) or 8 <= len(files.to_bytes(psk)) <= 63):
+    key = values.wifi_key(ssid, psk)
+    if not key or not 1 <= len(files.to_bytes(ssid)) <= 32:
         raise Ended("invalid")
-    if HEX_KEY.fullmatch(psk):
-        return psk.lower()
-    return hashlib.pbkdf2_hmac("sha1", files.to_bytes(psk), files.to_bytes(ssid), 4096, 32).hex()
+    return key
 
 
 def _step(name: str) -> None:
@@ -158,15 +152,13 @@ def _started(nic: str, asked: _Join) -> str:
 
 @contextlib.contextmanager
 def _one_at_a_time(typed_pin: str, device: Device) -> Iterator[None]:
-    """the kiosk can ask otrd for this without its screen: the PIN checked here too. One change of the Wi-Fi at a
-    time."""
-    if device.from_kiosk and pin.check(typed_pin):
+    """One change of the Wi-Fi at a time. The PIN is checked here too: the kiosk can ask otrd for it without its
+    screen."""
+    if device.from_kiosk and pin.refusal(typed_pin):
         raise Ended("pin")
-    with open(LOCK, "w", encoding="ascii") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            raise Ended("busy") from None
+    with files.locked(LOCK, 0) as mine:
+        if not mine:
+            raise Ended("busy")
         yield
 
 

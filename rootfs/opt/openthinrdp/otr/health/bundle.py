@@ -74,7 +74,7 @@ def sections(*parts: tuple[str, str]) -> str:
 
 def summary(name: str, reason: str) -> str:
     model = hardware.model()
-    version = (files.read(paths.HOME / "VERSION") or "").strip()
+    version = device.version()
     update = (files.read(paths.STATE / "update-version") or "none").strip()
     return "".join(
         f"{line}\n"
@@ -101,11 +101,11 @@ def contents(name: str, reason: str) -> dict[str, str]:
         paths.LOG / "session-hang.log",
         paths.LOG / "last-session.log",
         paths.STATE / "update/status",
-        Path("/run/openthinrdp-status.txt"),
+        paths.STATUS,
     ):
         if text := tail(source):
             found[source.name] = text
-    if text := device.kiosk_file("kiosk.log", LARGEST):
+    if text := device.kiosk_file(paths.SESSION_LOG, LARGEST):
         found["kiosk-session-now.log"] = text
     for log in sorted(paths.LOG.glob("update-*.log"), key=lambda f: f.stat().st_mtime, reverse=True)[:2]:
         found[log.name] = tail(log, 500_000)

@@ -13,8 +13,7 @@ from typing import TYPE_CHECKING
 import cairo
 from gi.repository import Gdk, Gtk
 
-from ... import client, files, hardware, uevents
-from ...events import event
+from ... import client, events, files, hardware, uevents
 from .icons import icon
 from .style import WHITE, dp
 from .widgets import button, column, fit, label, row, styled
@@ -75,11 +74,11 @@ def _at(window: Gtk.Window, right: int, bottom: int) -> Gtk.Window:
     return window
 
 
-def _notice(events: list[tuple[str, str]], right: int, bottom: int) -> Gtk.Window:
+def _notice(said: list[tuple[str, str]], right: int, bottom: int) -> Gtk.Window:
     """One card for all that happened: what, and under it which device."""
     lines = [
         label(text, style, left=True, chars=60)
-        for head, detail in events
+        for head, detail in said
         for text, style in ((head, "cornerhead"), (detail, "cornerdetail"))
         if text
     ]
@@ -91,7 +90,7 @@ def _notice(events: list[tuple[str, str]], right: int, bottom: int) -> Gtk.Windo
     return window
 
 
-class Corner:
+class UsbCorner:
     def __init__(self, kiosk: "Kiosk") -> None:
         self.kiosk = kiosk
         main = kiosk.display.monitors()[0]
@@ -103,10 +102,10 @@ class Corner:
         self.until = 0.0
         self.pressed = asyncio.Event()
 
-    def say(self, *events: tuple[str, str]) -> None:
+    def say(self, *said: tuple[str, str]) -> None:
         if self.note:
             self.note.destroy()
-        self.note = _notice(list(events), self.right - dp(16 if self.tab else 6), self.bottom)
+        self.note = _notice(list(said), self.right - dp(16 if self.tab else 6), self.bottom)
         self.until = time.monotonic() + SAID
 
     def eject_tab(self, wanted: bool) -> None:
@@ -147,7 +146,7 @@ class Corner:
         say, answer = self.kiosk.say, await client.request("usb.eject")
         busy = ", ".join(line.split(" ", 1)[1] for line in answer.lines if line.startswith("BUSY "))
         self.say((say.show("EJECT_BUSY"), say.show("EJECT_BUSY_HINT", busy)) if busy else (say.show("EJECT_OK"), ""))
-        event(f"USB sticks removed from the corner: {', '.join(answer.lines)}")
+        events.event(f"USB sticks removed from the corner: {', '.join(answer.lines)}")
 
     def changed(self, before: dict[str, str], now: dict[str, str]) -> None:
         plugged = ", ".join(name for port, name in now.items() if port not in before)
@@ -157,7 +156,9 @@ class Corner:
                 (self.kiosk.say.show(key), names) for key, names in (("USB_IN", plugged), ("USB_OUT", pulled)) if names
             ]
             self.say(*said)
-            event("USB in the session:" + (f" in {plugged}" if plugged else "") + (f" out {pulled}" if pulled else ""))
+            events.event(
+                "USB in the session:" + (f" in {plugged}" if plugged else "") + (f" out {pulled}" if pulled else "")
+            )
 
     def close(self) -> None:
         self.eject_tab(False)
@@ -165,7 +166,7 @@ class Corner:
             self.note.destroy()
 
 
-async def _plugging(corner: Corner, changes: uevents.Changes) -> None:
+async def _plugging(corner: UsbCorner, changes: uevents.Changes) -> None:
     """The devices said as the kernel announces them."""
     before = devices()
     while True:
@@ -177,7 +178,7 @@ async def _plugging(corner: Corner, changes: uevents.Changes) -> None:
 
 async def over_session(kiosk: "Kiosk") -> None:
     """Until cancelled."""
-    corner, turn = Corner(kiosk), 0
+    corner, turn = UsbCorner(kiosk), 0
     plugging = asyncio.create_task(_plugging(corner, uevents.Changes("usb")))
     try:
         while True:

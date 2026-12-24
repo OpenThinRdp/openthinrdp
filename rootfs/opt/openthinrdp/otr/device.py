@@ -9,6 +9,7 @@ from . import files, paths, shell
 UPDATE = paths.RUN / "openthinrdp-update-progress"  # percent and version; its program holds the lock
 APPLYING = paths.RUN / "openthinrdp-apply.lock"  # the settings being put in place
 INSTALLED = (Path("/boot/grub/grub.cfg"), Path("/boot/firmware/config.txt"))  # how a PC starts, and a Raspberry Pi
+NOT_A_STICK, NO_ROOM = "not a live stick", "no room"  # in paths.PERSIST: why nothing can be kept
 
 
 def updating() -> int | None:
@@ -19,18 +20,22 @@ def updating() -> int | None:
     return int(done) if done.isdigit() else 0
 
 
+def version() -> str:
+    """Of the files in place: of the image, or of the last package installed."""
+    return files.value(paths.HOME / "VERSION")
+
+
 def on_stick() -> bool:
     """The live system, started from the USB stick."""
     return (paths.RUN / "live/medium").is_dir() and not any(file.is_file() for file in INSTALLED)
 
 
-def forgets() -> bool:
+def cannot_keep() -> bool:
     """A stick that cannot keep the settings."""
-    state = (files.read(paths.RUN / "openthinrdp-persist") or "").strip()
-    return on_stick() and state in ("not a live stick", "no room")
+    return on_stick() and files.value(paths.PERSIST) in (NOT_A_STICK, NO_ROOM)
 
 
-def keeps_nothing() -> bool:
+def not_kept_now() -> bool:
     """A stick whose settings partition is not in use: what is written now is gone at the next start."""
     return on_stick() and not persisted()
 
@@ -65,6 +70,6 @@ def session() -> str | None:
     that takes its arguments through a pipe, as the kiosk starts it (no user or password on its command line)."""
     for process in shell.output("pgrep", "-x", "xfreerdp3").split():
         if "\0/args-from:" in (files.read(Path("/proc") / process / "cmdline") or ""):
-            user = kiosk_file("kiosk.user", 256).split("\n")[0]
+            user = kiosk_file(paths.SESSION_USER, 256).split("\n")[0]
             return "".join(c for c in user if c >= " " and c != "\x7f")
     return None

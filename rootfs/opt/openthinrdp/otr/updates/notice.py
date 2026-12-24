@@ -10,15 +10,13 @@ import re
 import tempfile
 from pathlib import Path
 
-from .. import conf, files, paths, signed
-from ..events import event
+from .. import conf, device, events, files, paths, signed
 from ..settings import central
 from . import work
 from .source import Folder, Release, Silent, get_signed
 
 NAME = "NOTICE.txt"
 KEPT = paths.STATE / "notice.txt"
-SHOWN = paths.RUN / "openthinrdp-notice"
 ASKED = work.DIR / "notice-checked"
 GONE = work.DIR / "notice-gone"
 BAD = work.DIR / "bad-notice"
@@ -28,15 +26,15 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 def _publish(settings: conf.Layers) -> None:
     """For the sign-in screen, on a device below the version that fixes the problem."""
-    notice, running = conf.parse(files.read(KEPT)), work.running()
+    notice, running = conf.parse(files.read(KEPT)), device.version()
     text = CONTROL.sub("", notice.get(f"text_{settings.get('LANGUAGE').lower()}") or notice.get("text_en", ""))[:400]
     if not (text and running) or work.reaches(running, notice["fixed_in"]):
-        SHOWN.unlink(missing_ok=True)
+        paths.NOTICE.unlink(missing_ok=True)
         return
     url = notice.get("url", "").strip()
     url = url if re.fullmatch(r"https://[A-Za-z0-9./_~%?=&#:+-]{1,200}", url) else ""
     files.write(
-        SHOWN,
+        paths.NOTICE,
         f"id={notice['id']}\ntext={text}\nurl={url}\nmanaged={'yes' if central.managed() else 'no'}\n"
         f"fixed_in={notice['fixed_in']}\n",
     )
@@ -73,9 +71,8 @@ def _take(source: Folder | Release) -> None:
             good = False
         if good:
             files.write(KEPT, text)
-        elif files.read(BAD) != text:  # said once
-            files.write(BAD, text)
-            event("security notice ignored: it does not verify (signature or content)")
+        else:
+            events.once(BAD, text or "empty", "security notice ignored: it does not verify (signature or content)")
 
 
 def check(folder: Path | None = None) -> None:

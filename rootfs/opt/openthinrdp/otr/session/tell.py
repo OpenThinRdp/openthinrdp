@@ -5,10 +5,9 @@ import socket
 import time
 from dataclasses import dataclass
 
-from .. import client, conf, connect, paths, texts
-from ..events import event
+from .. import client, conf, connect, events, paths, texts
 from ..freerdp import Desk, Who
-from ..settings import central
+from ..settings import central, values
 from ..texts import Texts
 from . import after
 from .after import Attempt, Hand, Next, Outcome
@@ -105,7 +104,7 @@ def _explained(t: Texts, settings: conf.Layers, who: Who, cause: Cause) -> tuple
     problem = "dns" if cause.found == "name" else cause.problem
     heading, key = FAILED.get(problem, FAILED["other"])
     if cause.found in FOUND:
-        text = f"{t.show(FOUND[cause.found], computer, str(connect.address(computer)[1]))}\n{support}"
+        text = f"{t.show(FOUND[cause.found], computer, str(values.host_port(computer)[1]))}\n{support}"
     else:
         brokers = who.host or f"{computer} {settings.get('BROKER_FALLBACK')}".strip()
         code = "" if cause.code is None else str(cause.code)
@@ -130,7 +129,7 @@ async def help_screen(person: Person, desk: Desk, who: Who, found: str, code: in
     "retry", "address" (change it), "back" or "ok"."""
     t = desk.texts
     computer = _computer(conf.Layers(), who)
-    host, port = connect.address(computer)
+    host, port = values.host_port(computer)
     heading, steps = HELP[found]
     value = str(port) if found in ("rdp-off", "far") else "?" if code is None else str(code)
     if found == "password":
@@ -142,7 +141,7 @@ async def help_screen(person: Person, desk: Desk, who: Who, found: str, code: in
             Button("retry", t.show("HX_RETRY"), main=True),
         ]
         mode = "connect"
-    event(f"connection help shown ({mode}): {found}")
+    events.event(f"connection help shown ({mode}): {found}")
     return await person.ask(
         "error",
         t.show(heading, computer if found != "far" else host),
@@ -158,10 +157,10 @@ async def refused(person: Person, desk: Desk, who: Who, word: str, why: str) -> 
     """The user or the password refused: never tried again, the attempts would lock the account. The connection help
     shown, or ""."""
     if who.kind:  # the person was right (the TPM opened it): Windows refused what the device keeps, the administrator's
-        event(f"sign-in refused for {who.user} ({why}): the {who.kind} kept for {who.person} on this device")
+        events.event(f"sign-in refused for {who.user} ({why}): the {who.kind} kept for {who.person} on this device")
         key = "SIGNIN_REFUSED"
     else:
-        event(f"sign-in refused for {who.user} ({why})")
+        events.event(f"sign-in refused for {who.user} ({why})")
         await client.request("password.forget")
         key = f"C_{word}"
     # without a domain the Microsoft account and the PIN of Windows Hello are the usual cause: its steps

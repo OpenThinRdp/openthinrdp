@@ -7,7 +7,6 @@ stay."""
 import hashlib
 import sys
 import time
-from pathlib import Path
 
 from .. import conf, events, files, paths, texts
 from . import central, save, schema
@@ -62,14 +61,7 @@ class Folder:
         return text
 
 
-def once(mark: Path, said: str, event: str) -> None:
-    """The event, unless the last one was about the same."""
-    if files.read(mark) != said:
-        events.event(event)
-        files.write(mark, said)
-
-
-class Run:
+class FolderRun:
     def __init__(self) -> None:
         self.device, self.schema = Device(), schema.load()
         self.device.prepare()
@@ -89,7 +81,7 @@ class Run:
         if failed := save.commit(check):
             names = " ".join(failed)
             event = f"central configuration saved, but not all of it is in use: {names} failed, tried again later"
-            once(NOT_APPLIED, names, event)
+            events.once(NOT_APPLIED, names, event)
         elif NOT_APPLIED.exists():
             NOT_APPLIED.unlink()
             events.event("central configuration: all of it is in use now")
@@ -108,7 +100,7 @@ class Run:
         check = self.check({})
         if check.errors:
             self.settings = settings
-            once(
+            events.once(
                 KEPT,
                 names,
                 "central configuration: keys removed centrally NOT released, the result would be invalid: "
@@ -121,7 +113,9 @@ class Run:
         return gone, []
 
     def reject(self, reasons: str) -> str:
-        once(REJECTED, self.folder.signature, f"central configuration REJECTED (the previous one stays): {reasons}")
+        events.once(
+            REJECTED, self.folder.signature, f"central configuration REJECTED (the previous one stays): {reasons}"
+        )
         return f"REJECTED {self.now}: {reasons[:120]}"
 
     def apply(self) -> str:
@@ -145,7 +139,7 @@ class Run:
     def status(self) -> str:
         """The status to write: what is not in use counts, unless the files were refused."""
         status = self._followed()
-        if (failed := files.read(NOT_APPLIED)) and not status.startswith("REJECTED"):
+        if (failed := files.value(NOT_APPLIED)) and not status.startswith("REJECTED"):
             return f"NOT ALL APPLIED {self.now}: {failed} failed"
         return status
 
@@ -164,7 +158,7 @@ class Run:
 
 def main() -> int:
     with save.lock():
-        run = Run()
+        run = FolderRun()
         try:
             status = run.status()
         except save.Failed as e:

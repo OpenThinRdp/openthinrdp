@@ -13,8 +13,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from .. import conf, disk, files, paths, signed
-from ..events import event
+from .. import conf, disk, events, files, paths, signed
 from . import work
 from .source import INDEX, Index, Release, Silent, get_signed, unpack
 
@@ -104,14 +103,14 @@ def main(version: str) -> int:
         return 1
     except (ChildProcessError, subprocess.TimeoutExpired) as why:  # the package stays: the next start runs it again
         print(f"ERROR: {why}")
-        event(f"{said} FAILED: {why}")
+        events.event(f"{said} FAILED: {why}")
         return 1
     except (Failed, OSError) as why:
         print(f"ERROR: {why}")
-        event(f"{said} FAILED: {why}")
+        events.event(f"{said} FAILED: {why}")
         shutil.rmtree(DIR, ignore_errors=True)
         return 1
-    event(f"{said} installed")
+    events.event(f"{said} installed")
     shutil.rmtree(DIR, ignore_errors=True)
     return 0
 

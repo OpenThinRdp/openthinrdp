@@ -6,7 +6,6 @@ languages, certificates, SSH keys, jobs, branding), updates\\ (signed updates), 
 manager). The order is a contract: the status first; the folder unmounted always; the central settings applied after it.
 """
 
-import fcntl
 import hashlib
 import os
 import random
@@ -23,8 +22,6 @@ from ..updates import check, notice, work
 from . import parts, pictures, status, summary
 from .share import Share
 from .trust import Mode, Trust
-
-OUT = Path("/run/openthinrdp-status.txt")
 
 
 def program(name: str, *args: str, env: dict[str, str] | None = None) -> None:
@@ -59,11 +56,11 @@ def send_events(share: Share, folder: str, name: str) -> None:
 def send(share: Share, folder: str, name: str, log: Path) -> None:
     (share.root / "status").mkdir(exist_ok=True)
     before = paths.STATE / "share-name"
-    if (old := (files.read(before) or "").strip()) and old != name:  # renamed from the settings
+    if (old := files.value(before)) and old != name:  # renamed from the settings
         for suffix in (".txt", "-events.log"):
             (share.root / f"status/{old}{suffix}").unlink(missing_ok=True)
     # the status goes at every run: the manager takes its time as "last seen"
-    if share.put(OUT, f"status/{name}.txt"):
+    if share.put(paths.STATUS, f"status/{name}.txt"):
         send_events(share, folder, name)
         files.write(before, f"{name}\n")
         note(log, f"sent to {folder}")
@@ -96,7 +93,7 @@ def diagnostics(share: Share, name: str) -> None:
             events.event(f"diagnostics in the management folder: diag\\{waiting.name}")
 
 
-def exchange(share: Share, folder: str, d: status.Device, log: Path) -> None:
+def exchange(share: Share, folder: str, d: status.Facts, log: Path) -> None:
     """Everything that goes to the mounted folder and comes back from it."""
     attempt("status", lambda: send(share, folder, d.name, log))
     attempt("diagnostics", lambda: diagnostics(share, d.name))
@@ -111,7 +108,7 @@ def exchange(share: Share, folder: str, d: status.Device, log: Path) -> None:
         attempt("SSH keys", lambda: parts.ssh_keys(trust))
         if trust.mode is not Mode.HOLD:  # nothing new while no valid manifest holds
             attempt("pictures", lambda: pictures.sync(trust, d.name))
-    attempt("summary", lambda: summary.write(share, files.read(OUT) or ""))
+    attempt("summary", lambda: summary.write(share, files.read(paths.STATUS) or ""))
     # copied while the folder is mounted; the install runs in the background
     if d.settings.get("UPDATE_FROM") == "share":
         attempt("software update", lambda: check.check(share.root))
@@ -119,13 +116,13 @@ def exchange(share: Share, folder: str, d: status.Device, log: Path) -> None:
         attempt("security notice", lambda: notice.check(share.root))
 
 
-def folder(d: status.Device) -> None:
+def folder(d: status.Facts) -> None:
     unc, log = d.settings.get("MGMT_SHARE"), paths.LOG / "report.log"
     credentials = d.credentials
     if not unc:
-        note(log, f"no management folder: status only in {OUT}")
+        note(log, f"no management folder: status only in {paths.STATUS}")
     elif not credentials.is_file():
-        note(log, f"no credentials in {credentials}: status only in {OUT}")
+        note(log, f"no credentials in {credentials}: status only in {paths.STATUS}")
     else:
         with Share(unc, credentials, log) as share:
             if share.mounted():
@@ -139,10 +136,7 @@ def updates(source: str) -> None:
         attempt("software update", check.check)
     elif source == "off":
         work.say("software updates off (UPDATE_FROM=off)")
-        for band in (
-            work.NEWER,
-            notice.SHOWN,
-        ):  # nor a band of a newer version or of a security notice on the sign-in screen
+        for band in (paths.NEWER, paths.NOTICE):  # of the sign-in screen
             band.unlink(missing_ok=True)
     # the signed security notice of the project: from GitHub on a device without a management folder
     if source != "off":
@@ -150,30 +144,17 @@ def updates(source: str) -> None:
 
 
 def statistics(level: str) -> None:
-    """The anonymous data in a unit of their own: this one is a oneshot service, and systemd ends every process it
-    started."""
-    command = paths.HOME / "stats.sh"
-    setting = [f"--setenv=OTR_STATS_ANON={level}"] if level else []
-    unit = f"--unit=openthinrdp-stats-{os.getpid()}-{random.randrange(1 << 16)}"
-    if Path("/run/systemd/system").is_dir() and shell.succeeds(
-        "systemd-run", "--no-block", "--quiet", "--collect", unit, *setting, command
-    ):
-        return
-    subprocess.Popen(
-        [command],
-        env={**os.environ, "OTR_STATS_ANON": level},
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
+    """The anonymous data: LEVEL instead of the setting. In a unit of their own: this one is a oneshot service, and
+    systemd ends every process it started."""
+    unit = f"openthinrdp-stats-{os.getpid()}-{random.randrange(1 << 16)}"
+    shell.apart(unit, paths.HOME / "stats.sh", options=[f"--setenv=OTR_STATS_ANON={level}"])
 
 
 def report() -> None:
     if conf.Layers().get("VPN") != "off":
         program("vpn.sh", "check")  # first: outside the office the folder is reached through it
-    this = status.Device()
-    files.write(OUT, status.collect(this))
+    this = status.Facts()
+    files.write(paths.STATUS, status.collect(this))
     events.shorten()
     attempt("management folder", lambda: folder(this))
     updates(this.settings.get("UPDATE_FROM"))
@@ -192,12 +173,9 @@ def main() -> int:
     for directory in (paths.LOG, paths.STATE, work.DIR):
         directory.mkdir(parents=True, exist_ok=True)
     # one report at a time (a run by hand over SSH can overlap the timer's): the second one leaves at once
-    with open(paths.STATE / "report.lock", "w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return 0
-        report()
+    with files.locked(paths.STATE / "report.lock", 0) as mine:
+        if mine:
+            report()
     return 0
 
 

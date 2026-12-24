@@ -2,10 +2,10 @@
 
 from .. import net, shell
 from ..net import eap, wifi
-from .about import Device
+from .about import Facts
 
 
-def _enterprise(d: Device) -> str:
+def _enterprise(d: Facts) -> str:
     """ " (802.1X PEAP)" with what to warn about, "" for a network with a password."""
     if (security := d.settings.get("WIFI_SECURITY")) not in ("peap", "tls"):
         return ""
@@ -18,7 +18,7 @@ def _connected(nic: str, link: str, enterprise: str) -> str:
     return f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {net.address(nic)}"
 
 
-def wifi_status(d: Device) -> str:
+def wifi_status(d: Facts) -> str:
     """The network, signal and address of the Wi-Fi, never its key."""
     if not (nic := next(iter(d.network.wifi), "")):
         return "no adapter"
@@ -33,7 +33,7 @@ def wifi_status(d: Device) -> str:
     return f"on but NOT connected ({d.settings.get('WIFI_SSID')}){enterprise}{incomplete}"
 
 
-def wifi_networks(d: Device) -> str:
+def wifi_networks(d: Facts) -> str:
     """The networks it knows, by name: the main one, the others of the settings, its own."""
     lists = (
         ("main", [d.settings.get("WIFI_SSID")]),

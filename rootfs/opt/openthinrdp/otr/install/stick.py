@@ -20,10 +20,9 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import conf, device, events, files, paths, shell, vault
+from .. import conf, device, events, files, paths, secret, shell
 from . import keep
 
-STATE = paths.RUN / "openthinrdp-persist"
 PARTITION = paths.RUN / "openthinrdp-persist.part"  # the one made now, for seed
 ROOT = Path("/")
 LABEL = "persistence"
@@ -113,7 +112,7 @@ def add_partition(disk: str, end: int) -> str:
 
 
 def make(disk: str) -> str:
-    """The partition of the settings on DISK: what STATE says of it."""
+    """The partition of the settings on DISK: what paths.PERSIST says of it."""
     if settings_partition(disk):
         return "made"  # at a start before, not used (a boot entry without "persistence")
     end = image_end(disk)
@@ -162,7 +161,7 @@ def at_boot(settings: conf.Layers) -> None:
     else:
         disk = stick_disk()
         state = make(disk) if disk else "not a live stick"
-    STATE.write_text(f"{state}\n")
+    paths.PERSIST.write_text(f"{state}\n")
 
 
 def status() -> str:
@@ -170,14 +169,17 @@ def status() -> str:
     if device.persisted():
         return "on"
     for _ in range(60):
-        if STATE.is_file() or shell.output("systemctl", "is-active", "openthinrdp-boot").strip() != "activating":
+        if (
+            paths.PERSIST.is_file()
+            or shell.output("systemctl", "is-active", "openthinrdp-boot").strip() != "activating"
+        ):
             break
         time.sleep(1)
-    return (files.read(STATE) or "not a live stick").strip()
+    return (files.read(paths.PERSIST) or "not a live stick").strip()
 
 
 def seed() -> None:
-    part = (files.read(PARTITION) or "").strip()
+    part = files.value(PARTITION)
     if not Path(part).is_block_device():
         return
     with mounted(part) as folder:
@@ -189,7 +191,7 @@ def seed() -> None:
             # from ROOT: the copy keeps each name under upper/
             subprocess.run(["cp", "-a", "--parents", found.relative_to(ROOT), upper], cwd=ROOT, check=False)
         # without the secrets that are plain files, and the record of networkd: its links are not in this copy
-        for name in [*vault.PLAIN.values(), Path("/var/lib/openthinrdp/network")]:
+        for name in [*secret.PLAIN.values(), Path("/var/lib/openthinrdp/network")]:
             (upper / name.relative_to("/")).unlink(missing_ok=True)
         shell.succeeds("sync")
 

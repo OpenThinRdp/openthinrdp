@@ -7,8 +7,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import client, connect, files, hardware, net, paths, shell
-from ...events import event
+from ... import client, connect, events, files, hardware, net, paths, shell
 from ...freerdp import Who
 from ...session import tell
 from ...session.person import Button, ok
@@ -24,13 +23,12 @@ from .widgets import actions, button, label, restyle, row, scrolled
 if TYPE_CHECKING:
     from ..state import Kiosk
 
-TAILSCALE = paths.RUN / "openthinrdp-tailscale"  # the state as vpn.sh writes it: "kind data"
 TERMINAL = ("xterm", "-fa", "Monospace", "-fs", "11")
 BLUETOOTH = Path("/sys/class/bluetooth")
 
 
 def _tailscale(kiosk: "Kiosk") -> str:
-    kind, _, data = (files.read(TAILSCALE) or "").strip().partition(" ")
+    kind, _, data = files.value(paths.TAILSCALE).partition(" ")
     say = kiosk.say
     if not kind:
         return ""
@@ -229,9 +227,9 @@ async def _other_page(kiosk: "Kiosk", what: str, typed: str) -> None:
         case "bluetooth":
             await bluetooth.page(kiosk, typed)
         case "terminal":
-            event("settings: the terminal is opened")
+            events.event("settings: the terminal is opened")
             await (await asyncio.create_subprocess_exec(*TERMINAL)).wait()
-            event("settings: the terminal is closed")
+            events.event("settings: the terminal is closed")
 
 
 async def _stored(kiosk: "Kiosk", page: Page, changes: dict[str, str], typed: str) -> client.Answer:
@@ -260,7 +258,7 @@ async def _page(kiosk: "Kiosk", typed: str, edits: dict[str, str]) -> dict[str, 
             answer = await _stored(kiosk, page, changes, typed)
             if not answer.code:
                 break
-            event(f"settings rejected: {' '.join(answer.lines)}")
+            events.event(f"settings rejected: {' '.join(answer.lines)}")
             restyle(said, "\n".join([say.show("INVALID"), *answer.lines]), "result-err")
     return {} if await _saved(kiosk, changes, answer, broker, kind) else None
 
@@ -268,14 +266,14 @@ async def _page(kiosk: "Kiosk", typed: str, edits: dict[str, str]) -> dict[str, 
 async def _saved(kiosk: "Kiosk", changes: dict[str, str], answer: client.Answer, broker: str, kind: str) -> bool:
     """What follows a save that was done. True = the settings page again."""
     say = kiosk.say
-    event(f"settings saved from the dialog: {' '.join(changes)}")
+    events.event(f"settings saved from the dialog: {' '.join(changes)}")
     await kiosk.screens.ask("ok", say.show("SAVED"), "", seconds=2)
     # saved, with something to know: values back to their default, the Wi-Fi key no longer readable
     if notes := [line.removeprefix("NOTE: ") for line in answer.lines if line.startswith("NOTE: ")]:
         await kiosk.screens.ask("warn", say.show("SAVED"), "\n".join(notes), ok(say))
     now = central.setup_kind(kiosk.settings)
     if "SETUP" in changes and now != (kind or "workgroup"):
-        event(f"kind of setup: {kind or 'workgroup'} -> {now}")
+        events.event(f"kind of setup: {kind or 'workgroup'} -> {now}")
         return True  # the fields of the other kind
     if changes.get("REMEMBER_PASSWORD") == "off":
         await client.request("password.forget")
@@ -290,7 +288,7 @@ async def _check(kiosk: "Kiosk", address: str) -> bool:
     say = kiosk.say
     while True:
         found = await connect.diagnose(address)
-        event(f"connection check after saving: {found}")
+        events.event(f"connection check after saving: {found}")
         if found == "rdp-answers":
             await kiosk.screens.ask("ok", say.show("HX_OK_T"), say.show("HX_OK", address), ok(say), seconds=5)
             return False

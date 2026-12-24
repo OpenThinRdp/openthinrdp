@@ -39,6 +39,16 @@ class Files(unittest.TestCase):
             with self.subTest(key):
                 self.assertEqual(said.say(key), text)
 
+    def test_the_values_in_their_places(self) -> None:
+        for values, text in (
+            (("a",), "a of %s"),
+            (("a", "%s"), "a of %s"),
+            (("a", "b", "c"), "a of b"),
+            ((), "%s of %s"),
+        ):
+            with self.subTest(values):
+                self.assertEqual(texts.filled("%s of %s", values), text)
+
     def test_code_stays_text(self) -> None:
         evil = '$(touch /tmp/otr-pwn) `id` $HOME "q"'
         (self.home / "lang/xx.txt").write_text(f"SIGNIN = {evil}\n")

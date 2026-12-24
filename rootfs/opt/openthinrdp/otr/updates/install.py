@@ -8,15 +8,11 @@ import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import device, files, paths, shell
+from .. import device, events, files, paths, shell
 from ..settings import pin
-from ..events import event
 from . import work
 
 LONGEST = 1800  # seconds for install.sh
-POWER = (
-    paths.KIOSK_RUN / "openthinrdp-poweroff-pending"
-)  # Shut down or Restart pressed during the install: the kiosk waits for it
 
 
 class Failed(Exception):
@@ -60,7 +56,7 @@ def _last_line(log: Path) -> str:
 
 
 def _run(version: str, package: Path, log: Path, *, back: bool) -> None:
-    if (inside := (files.read(package / "VERSION") or "").strip()) != version:
+    if (inside := files.value(package / "VERSION")) != version:
         raise Failed(f"the package is of version {inside or 'unknown'}")
     with log.open("wb") as out:
         # a package left half installed by an install cut off before
@@ -95,7 +91,7 @@ def install(version: str, *, back: bool) -> int:
         work.say(f"ERROR {version}: package not found")
         return 1
     work.say(f"installing: {version} (since {work.now()})")
-    event(f"software update {version}: installing")
+    events.event(f"software update {version}: installing")
     pin.HANDBACK.unlink(missing_ok=True)
     with device.UPDATE.open("a") as progress:  # its lock says that an update runs, however it ends
         fcntl.flock(progress, fcntl.LOCK_EX)
@@ -117,24 +113,24 @@ def _attempt(version: str, package: Path, log: Path, *, back: bool) -> int:
         with contextlib.suppress(OSError):  # the disk is still full: the event is tried all the same
             work.say(f"ERROR {version}: {why}, attempt {attempt}/{work.Attempts.MOST}, log {log}")
         with contextlib.suppress(OSError):
-            event(f"software update {version} FAILED: {why}: {_last_line(log)}")
+            events.event(f"software update {version} FAILED: {why}: {_last_line(log)}")
         return 1
     return 0
 
 
 def _power_off_if_asked() -> None:
     """Shut down or Restart was pressed while the install ran."""
-    if POWER.is_file():
-        action = "reboot" if (files.read(POWER) or "").strip() == "reboot" else "poweroff"
-        event(f"{action} after the software update")
+    if paths.POWER_ASKED.is_file():
+        action = "reboot" if files.value(paths.POWER_ASKED) == "reboot" else "poweroff"
+        events.event(f"{action} after the software update")
         shell.succeeds("systemctl", "--no-block", action)
 
 
 def _installed(version: str, package: Path) -> None:
     files.write(paths.STATE / "update-version", f"{version}\n")
-    work.NEWER.unlink(missing_ok=True)
+    paths.NEWER.unlink(missing_ok=True)
     work.say(f"up to date: {version} ({work.now()}){work.degraded()}")
-    event(f"software update {version} installed{work.degraded()}")
+    events.event(f"software update {version} installed{work.degraded()}")
     shutil.rmtree(package, ignore_errors=True)
     for used in [*work.DIR.glob("*.tar.gz"), *work.DIR.glob("attempts-*")]:
         used.unlink()

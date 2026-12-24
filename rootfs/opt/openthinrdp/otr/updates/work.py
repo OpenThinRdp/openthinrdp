@@ -2,15 +2,13 @@
 reads the same files."""
 
 import re
-import subprocess
 import time
 from pathlib import Path
 
-from .. import files, paths
+from .. import files, paths, shell
 
 DIR = paths.STATE / "update"
 STATUS = DIR / "status"
-NEWER = paths.RUN / "openthinrdp-newer"  # a band of the sign-in screen: a newer version, not for this device to install
 NOW = paths.RUN / "openthinrdp-update-now"  # a job of the manager asks for the update now
 MISSING = paths.STATE / "packages-missing"  # packages the last update could not install
 VERSION = re.compile(r"[0-9A-Za-z._-]+")
@@ -29,23 +27,13 @@ def now() -> str:
     return time.strftime("%d/%m %H:%M")
 
 
-def running() -> str:
-    """The version of the files in place: of the image, or of the last package installed."""
-    return (files.read(paths.HOME / "VERSION") or "").strip()
-
-
 def reaches(version: str, other: str) -> bool:
     """VERSION is OTHER or later, as Debian compares them."""
-    return (
-        subprocess.run(
-            ["dpkg", "--compare-versions", version, "ge", other], stderr=subprocess.DEVNULL, check=False
-        ).returncode
-        == 0
-    )
+    return shell.succeeds("dpkg", "--compare-versions", version, "ge", other)
 
 
 def degraded() -> str:
-    missing = (files.read(MISSING) or "").strip()
+    missing = files.value(MISSING)
     return f", DEGRADED: missing packages {missing}" if missing else ""
 
 
@@ -72,7 +60,7 @@ class Attempts:
 
     @property
     def count(self) -> int:
-        text = (files.read(self.file) or "").strip()
+        text = files.value(self.file)
         return int(text) if text.isdigit() else 0
 
     @count.setter

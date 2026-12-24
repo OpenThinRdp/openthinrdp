@@ -139,7 +139,7 @@ class Stick(unittest.TestCase):
         self.dir = Path(folder.name)
         self.said: list[str] = []
         for target, name, value in (
-            (stick, "STATE", self.dir / "state"),
+            (stick.paths, "PERSIST", self.dir / "state"),
             (stick, "PARTITION", self.dir / "part"),
             (stick.events, "event", self.said.append),
             (stick.time, "sleep", lambda _: None),
@@ -220,7 +220,7 @@ class Stick(unittest.TestCase):
             mock.patch.object(stick, "ROOT", root),
             mock.patch.object(stick, "mounted", lambda _: stand_in),
             mock.patch.object(stick.Path, "is_block_device", lambda _: True),
-            mock.patch.object(stick.vault, "PLAIN", {"smb.cred": Path("/etc/openthinrdp/smb.cred")}),
+            mock.patch.object(stick.secret, "PLAIN", {"smb.cred": Path("/etc/openthinrdp/smb.cred")}),
         ):
             stick.seed()
         upper = partition / "rw"

@@ -41,4 +41,4 @@ async def use(layout: str) -> None:
     await shell.answer("setxkbmap", layout)
     for line in (await shell.answer("setxkbmap", "-query")).splitlines():
         if line.startswith("layout:"):
-            (paths.KIOSK_RUN / "kiosk.kbd").write_text(f"{line.split()[1]}\n")  # what X really has, for the report
+            (paths.KIOSK_RUN / paths.KEYBOARD).write_text(f"{line.split()[1]}\n")  # what X really has, for the report

@@ -8,8 +8,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import client, files, paths
-from ...events import event
+from ... import client, events, files, paths
 from ...session.person import Button
 from .. import browser, diagnostics as device
 from .display import Page
@@ -56,7 +55,7 @@ def issue(report: str, title: str) -> str:
     # something to fix: an issue; all well: a post in Show and tell, so the issues keep the faults
     broken = re.search(r"^- `FAIL`|^- `WARN` \*\*Missing firmware\*\*", report, re.MULTILINE)
     where = "issues/new?labels=hardware-report&" if broken else "discussions/new?category=show-and-tell&"
-    event(f"hardware report opened on GitHub to be sent ({'issue' if broken else 'discussion'})")
+    events.event(f"hardware report opened on GitHub to be sent ({'issue' if broken else 'discussion'})")
     return f"{PROJECT}/{where}title={urllib.parse.quote(title.strip())}&body={urllib.parse.quote(report)}"
 
 
@@ -68,9 +67,7 @@ async def hardware(kiosk: "Kiosk") -> None:
     send = [Button("send", say.show("TEST_SEND"))]
     if not report or await show(kiosk, say.show("TEST"), say.show("TEST_TEXT"), report, send) != "send":
         return
-    maker, model = (
-        (files.read(Path("/sys/class/dmi/id") / name) or "").strip() for name in ("sys_vendor", "product_name")
-    )
+    maker, model = (files.value(Path("/sys/class/dmi/id") / name) for name in ("sys_vendor", "product_name"))
     await browser.show(kiosk, issue(report, f"Hardware report: {maker} {model}"), "kiosk")
 
 

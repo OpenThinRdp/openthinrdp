@@ -26,7 +26,7 @@ class AnError(unittest.TestCase):
             (work, "DIR", folder),
             (work, "STATUS", folder / "status"),
             (pin, "HANDBACK", folder / "handback"),
-            (install, "POWER", folder / "power"),
+            (paths, "POWER_ASKED", folder / "power"),
             (install, "_run", mock.Mock(side_effect=OSError(28, "No space left on device"))),
             (install.shell, "succeeds", lambda *command: self.called.append(command)),
         ):

@@ -103,7 +103,7 @@ def installed() -> bool:
 
 def system(r: Report) -> None:
     r.section("System")
-    version = (files.read(paths.HOME / "VERSION") or "").strip()
+    version = device.version()
     kept = "installed" if installed() else f"live system, settings kept: {stick.status()}"
     r.add("OK", "OpenThinRDP", f"{version}, {kept}")
     freerdp = device.freerdp()
@@ -220,7 +220,7 @@ def network(r: Report, settings: conf.Layers) -> bool:
     synchronized = shell.output("timedatectl", "show", "-p", "NTPSynchronized", "--value").strip() == "yes"
     r.check(synchronized, "Clock", "synchronized", "not synchronized yet (Kerberos needs the right time)")
     r.check(
-        shell.succeeds("systemctl", "is-active", "-q", "openthinrdp-firewall.service"),
+        shell.active("openthinrdp-firewall.service"),
         "Firewall",
         "on: SSH and ping come in, and the answers to what the device opened",
         "off: every port of the device is open (journalctl -u openthinrdp-firewall)",
@@ -240,18 +240,17 @@ def sound_and_usb(r: Report) -> None:
 
 def remote_desktop(r: Report, settings: conf.Layers, address: bool) -> None:
     r.section("Remote desktop")
-    host, port = values.split_port(settings.get("BROKER"))
-    number = int(port) if port and values.is_port(port) else 3389
+    host, port = values.host_port(settings.get("BROKER"))
     if not host:
         r.add("WARN", "Broker or PC", "not set yet")
     elif not address:
         r.add("WARN", "Broker or PC", "set, not checked: no address")
     else:
         r.check(
-            why.knock(host, number, 4) == "open",
+            why.knock(host, port, 4) == "open",
             "Broker or PC",
-            f"set, answers on port {number}",
-            f"set, does not answer on port {number}",
+            f"set, answers on port {port}",
+            f"set, does not answer on port {port}",
             "FAIL",
         )
     if not settings.get("MGMT_SHARE"):

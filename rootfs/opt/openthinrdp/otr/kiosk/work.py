@@ -9,10 +9,9 @@ from pathlib import Path
 
 from gi.repository import Gio
 
-from .. import device, freerdp, paths, shell
+from .. import device, events, freerdp, paths, shell
 from ..conf import Layers
-from ..events import event
-from . import firststart, notice, xserver
+from . import firststart, xserver
 from .monitors import Monitors
 from .screens import update
 from .signin import SignInScreen
@@ -26,8 +25,8 @@ DRAWN_FROM = (
     paths.STATE / "central-keys",
     paths.STATE / "branding/splash.png",
     paths.STATE / "branding/logo.png",
-    notice.NOTICE,
-    notice.NEWER,
+    paths.NOTICE,
+    paths.NEWER,
     paths.NEW_KIOSK,
 )
 
@@ -51,11 +50,11 @@ async def _forever(kiosk: Kiosk) -> None:
             await screen.turn()
         except Exception as e:
             traceback.print_exc()
-            event(f"kiosk: {type(e).__name__} at {_place(e)}, back to the sign-in screen")
+            events.event(f"kiosk: {type(e).__name__} at {_place(e)}, back to the sign-in screen")
             failed.append(time.monotonic())
             if len(failed) == FAILURES and failed[-1] - failed[0] < WITHIN:
                 raise
-    event("software update: new kiosk loaded")
+    events.event("software update: new kiosk loaded")
     sys.exit(0)
 
 
@@ -76,13 +75,13 @@ async def _video_engine(kiosk: Kiosk) -> None:
 
 
 async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
-    (paths.KIOSK_RUN / "kiosk.user").unlink(missing_ok=True)  # a session that ended with the kiosk of before
+    (paths.KIOSK_RUN / paths.SESSION_USER).unlink(missing_ok=True)  # a session that ended with the kiosk of before
     settings = Layers()
     monitors = Monitors(settings)
     kiosk = Kiosk(settings, monitors, await monitors.arrange())
     await kiosk.reload()
     kiosk.beside(_video_engine(kiosk))
-    event("kiosk started")
+    events.event("kiosk started")
     watching = _watch_files(kiosk)
     async with asyncio.TaskGroup() as tasks:
         for work in (

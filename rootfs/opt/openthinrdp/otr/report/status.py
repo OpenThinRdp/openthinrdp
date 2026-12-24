@@ -6,10 +6,10 @@ import unicodedata
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from .. import conf, device, events, files, net, paths, shell, signed, vault
+from .. import conf, device, events, files, net, paths, secret, shell, signed
 from ..kiosk import keyboard
 from ..settings import central, pin
-from .about import Device
+from .about import Facts
 from .machine import (
     ac_recovery,
     cpu_load,
@@ -28,7 +28,7 @@ from .session import quality, session, session_server, transport
 REBOOT_REQUIRED = Path("/run/reboot-required")
 
 
-def failed_units(_d: Device) -> str:
+def failed_units(_d: Facts) -> str:
     listed = shell.output("systemctl", "--failed", "--no-legend", "--plain")
     return "".join(f"{line.split()[0]} " for line in listed.splitlines() if line.strip()) or "none"
 
@@ -51,24 +51,24 @@ def unattended(log: str) -> tuple[str, str]:
     return check, installed
 
 
-def program(name: str, *args: str) -> Callable[[Device], str]:
+def program(name: str, *args: str) -> Callable[[Facts], str]:
     """What a program of ours says, without the newline at its end."""
     return lambda _d: shell.output(paths.HOME / name, *args).rstrip("\n")
 
 
-def state_file(name: str, missing: str = "") -> Callable[[Device], str]:
+def state_file(name: str, missing: str = "") -> Callable[[Facts], str]:
     return lambda _d: (files.read(paths.STATE / name) or missing).rstrip("\n")
 
 
-def setting(key: str) -> Callable[[Device], str]:
+def setting(key: str) -> Callable[[Facts], str]:
     return lambda d: d.settings.get(key)
 
 
-def fact(name: str, missing: str = "") -> Callable[[Device], str]:
+def fact(name: str, missing: str = "") -> Callable[[Facts], str]:
     return lambda d: d.facts[name] or missing
 
 
-def account(d: Device) -> str:
+def account(d: Facts) -> str:
     """The account of the management folder, never the password."""
     login = conf.parse(d.folder_login)
     user, domain = login.get("username", ""), login.get("domain", "")
@@ -77,33 +77,33 @@ def account(d: Device) -> str:
     return user or "none"
 
 
-def pending(_d: Device) -> str:
+def pending(_d: Facts) -> str:
     """The settings changed here with the PIN: their names only, any device of the folder could write this file in its
     name."""
     return " ".join(re.findall(r"^([A-Z][A-Z0-9_]*)=", files.read(central.PENDING) or "", re.MULTILINE))
 
 
-def jobs(_d: Device) -> str:
+def jobs(_d: Facts) -> str:
     return (files.read(paths.STATE / "jobs-last") or "").replace("\n", " ")
 
 
-def branding(_d: Device) -> str:
+def branding(_d: Facts) -> str:
     return (files.read(paths.STATE / "branding/source") or "").replace("\n", " ").removesuffix(
         " "
     ) or "logo=image splash=image"
 
 
-def signin(key: str) -> Callable[[Device], str]:
+def signin(key: str) -> Callable[[Facts], str]:
     return lambda d: "".join(line.partition("=")[2] for line in d.signin.splitlines() if line.startswith(f"{key}="))
 
 
-def signin_people(d: Device) -> str:
+def signin_people(d: Facts) -> str:
     people = (line.partition("=")[2].split() for line in d.signin.splitlines() if line.startswith("person="))
     return " ".join(":".join(person[:3]) for person in people)
 
 
 # the status file, in its order; None = no line
-VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
+VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("UPDATED", lambda _d: time.strftime("%Y-%m-%d %H:%M:%S")),
     # the same moment in UTC: the manager may be in another time zone than the device
     ("UPDATED_UTC", lambda _d: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
@@ -115,7 +115,7 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("GATEWAY", lambda d: d.gateway),
     ("DNS", lambda _d: "".join(f"{s} " for s in net.nameservers())),
     # networkd since 0.5.0, or why the device is still on the old network (otr/net/migrate.py)
-    ("NETWORKD", lambda _d: (files.read(net.RECORD) or "").strip()),
+    ("NETWORKD", lambda _d: files.value(net.RECORD)),
     ("DEFAULT_USER", setting("DEFAULT_USER")),
     ("SESSION", session),
     ("SESSION_SERVER", session_server),
@@ -142,7 +142,7 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("FAILED_UNITS", failed_units),
     ("SYSTEM_ERRORS", lambda _d: len(journal_errors())),
     ("FREERDP", lambda _d: device.freerdp()),
-    ("SOFTWARE", lambda _d: (files.read(paths.HOME / "VERSION") or "").rstrip("\n")),
+    ("SOFTWARE", lambda _d: device.version()),
     ("UPDATE_VERSION", state_file("update-version", "none")),
     ("CENTRAL_CONFIG", state_file("central-status", "never read")),
     ("LOCAL_PENDING", pending),
@@ -163,7 +163,7 @@ VALUES: tuple[tuple[str, Callable[[Device], object]], ...] = (
     ("SECURITY_UPDATES", setting("SECURITY_UPDATES")),
     ("ANON_STATS", setting("ANON_STATS")),
     ("REPORT_INTERVAL", lambda d: d.settings.report_minutes()),
-    ("SECRETS", lambda _d: vault.mode()),
+    ("SECRETS", lambda _d: secret.mode()),
     ("LAST_UPDATE_CHECK", lambda d: unattended(d.unattended_log)[0]),
     ("LAST_UPDATE", lambda d: unattended(d.unattended_log)[1]),
     ("REBOOT_REQUIRED", lambda _d: "yes" if REBOOT_REQUIRED.is_file() else "no"),
@@ -180,7 +180,7 @@ def line(key: str, value: object) -> str:
     return f"{key}={''.join(c for c in str(value) if unicodedata.category(c) != 'Cc')}"
 
 
-def values(d: Device) -> Iterator[str]:
+def values(d: Facts) -> Iterator[str]:
     for key, read in VALUES:
         try:
             value = read(d)
@@ -195,7 +195,7 @@ def values(d: Device) -> Iterator[str]:
         yield line(f"CFG_{key}", value)
 
 
-def collect(d: Device) -> str:
+def collect(d: Facts) -> str:
     errors = journal_errors("-o", "short")[-5:]
     recent = (files.read(paths.EVENTS) or "").splitlines()[-15:]
     lines = [*values(d), "", "--- last system errors (current boot)", *errors, "", "--- last events", *recent]

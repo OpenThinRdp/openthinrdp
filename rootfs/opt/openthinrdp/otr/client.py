@@ -6,8 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import IO
 
+from . import events
 from .daemon import wire
-from .events import event
 
 
 class Refused(Exception):
@@ -59,5 +59,5 @@ async def request(operation: str, **fields: object) -> Answer:
     try:
         return await asyncio.to_thread(ask, operation, **fields)
     except Refused as e:
-        event(str(e))
+        events.event(str(e))
         return Answer(code=1)

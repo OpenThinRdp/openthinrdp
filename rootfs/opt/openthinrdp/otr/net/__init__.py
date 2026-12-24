@@ -8,8 +8,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import vault, files, paths
-from ..settings import values
+from .. import files, paths, secret
 
 SYS = Path(os.environ.get("NETSYS", "/sys/class/net"))
 # who is in charge: "new VERSION", "trying VERSION", "failed VERSION why"; no file = the old network (ifupdown)
@@ -55,7 +54,7 @@ def wireless() -> list[str]:
 
 
 def carrier(nic: str) -> bool:
-    return (files.read(SYS / nic / "carrier") or "").strip() == "1"
+    return files.value(SYS / nic / "carrier") == "1"
 
 
 def address(nic: str | None = None) -> str:
@@ -80,19 +79,13 @@ def renew(nic: str) -> None:
         run("dhcpcd", "-n", nic)
 
 
-def host_port(value: str, port: int) -> tuple[str, int]:
-    """A "name[:port]" setting."""
-    host, found = values.split_port(value)
-    return host, int(found) if found and found.isdigit() else port
-
-
 def secret_path(name: str) -> Path:
-    return vault.Secret(name).path()
+    return secret.Secret(name).path()
 
 
 def store_secret(name: str, text: str) -> bool:
-    return vault.Secret(name).keep(text)
+    return secret.Secret(name).keep(text)
 
 
 def forget_secret(name: str) -> None:
-    vault.Secret(name).forget()
+    secret.Secret(name).forget()

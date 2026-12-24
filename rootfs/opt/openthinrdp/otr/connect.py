@@ -6,23 +6,13 @@ import random
 import re
 import shutil
 import socket
-import time
 from collections.abc import Sequence
-from pathlib import Path
 
-from . import conf, files, hardware, net, paths, shell
-from .events import event
+from . import conf, events, files, hardware, net, paths, shell
 from .settings import central, values
 
-RDP_PORT = 3389
 DNS_WAIT = 5  # seconds for one question: with the servers down the resolver's own limits are 20 s each
 MAC = re.compile(values.MAC)
-
-
-def address(server: str) -> tuple[str, int]:
-    """The host and the port of "name[:port]"."""
-    host, port = values.split_port(server)
-    return host, int(port) if port and port.isdigit() else RDP_PORT
 
 
 async def addresses(name: str) -> list[str]:
@@ -113,30 +103,13 @@ def hosts(settings: conf.Layers) -> list[str]:
     return list(dict.fromkeys([*values.words(settings.get("BROKER")), *others]))
 
 
-def elsewhere(user: str) -> str:
-    """ "name (address)" of another thin client where the user has a session now, by the reports of the last 10 minutes;
-    "" = none."""
-    listed = paths.STATE / "sessions-elsewhere"
-    try:
-        if time.time() - listed.stat().st_mtime > 900:  # the management folder is out of reach: the list says nothing
-            return ""
-    except OSError:
-        return ""
-    short = user.lower().rpartition("\\")[2].partition("@")[0]
-    for line in (files.read(listed) or "").splitlines():
-        who, host, ip = [*line.split("|"), "", ""][:3]
-        if who == short:
-            return f"{host} ({ip})" if ip else host
-    return ""
-
-
 def wake_mac(settings: conf.Layers, host: str) -> str:
     """WAKE_MAC for the main computer, else the one learnt for this one."""
     mac = settings.get("WAKE_MAC") if host == settings.get("BROKER") else ""
     if not mac and "/" not in host:  # the name rule of remember.sh, which writes the file
-        mac = (files.read(paths.STATE / "wake" / host) or "").strip()
+        mac = files.value(paths.STATE / "wake" / host)
     if mac and not MAC.fullmatch(mac):
-        event(f"Wake-on-LAN: '{mac}' is not a MAC address, nothing sent")
+        events.event(f"Wake-on-LAN: '{mac}' is not a MAC address, nothing sent")
         return ""
     return mac
 
@@ -173,7 +146,7 @@ async def diagnose(server: str) -> str:
     rdp-off      something answers there, not on its Remote Desktop port
     far          on another network, and its port does not answer
     rdp-answers  the port answers: the cause is further on"""
-    host, port = address(server)
+    host, port = values.host_port(server)
     found = [host] if values.is_ip(host) else await addresses(host)
     if not found:
         return "name"
@@ -191,7 +164,7 @@ async def _neighbour(ip: str, port: int) -> str:
     probed again."""
     end = asyncio.get_running_loop().time() + 8
     tries = 0
-    while tries < 16 and asyncio.get_running_loop().time() < end:
+    while asyncio.get_running_loop().time() < end:
         tries += 1
         state = (await shell.answer("ip", "neigh", "show", ip)).split()[-1:]
         if state in (["REACHABLE"], ["PERMANENT"]):
@@ -201,52 +174,3 @@ async def _neighbour(ip: str, port: int) -> str:
         await port_state(ip, port, 1)
         await asyncio.sleep(0.5)
     return "off"
-
-
-def _krb_conf(realm: str, netbios: str, kdcs: list[str], anchors: Path) -> str:
-    lines = [
-        "[libdefaults]",
-        f" default_realm = {realm}",
-        " dns_lookup_kdc = true",
-        " canonicalize = true",
-        f" pkinit_anchors = FILE:{anchors}",
-    ]
-    lines += [f" pkinit_kdc_hostname = {kdc}" for kdc in kdcs]
-    if netbios != realm:
-        lines += ["[realms]", f" {netbios} = {{", *(f"  kdc = {kdc}" for kdc in kdcs), " }"]
-    return "".join(f"{line}\n" for line in lines)
-
-
-async def _controllers(settings: conf.Layers, domain: str) -> list[str]:
-    """MIT Kerberos accepts the certificate of a domain controller by its DNS name; every one registers an address of
-    the domain name."""
-    return settings.get("SIGNIN_KDCS").split() or sorted(
-        {n for ip in await addresses(domain) if (n := await name_of(ip))}
-    )
-
-
-async def card_kerberos(settings: conf.Layers, run: Path) -> bool:
-    """The Kerberos configuration of a sign-in with a certificate, in the kiosk's folder RUN. False = not possible, said
-    in the events. The reply may name the user's realm in its own way (canonicalize), and the broker sends the user of
-    the virtual machine with the NetBIOS name, for which FreeRDP asks a ticket: that realm is the same domain."""
-    domain = settings.get("DOMAIN")
-    authorities = "".join(files.read(f) or "" for f in sorted((paths.ETC / "ca").glob("*.crt")))
-    if "." not in domain:
-        return _impossible("no domain (DOMAIN) set")
-    if "BEGIN CERTIFICATE" not in authorities:
-        return _impossible(
-            "no authority certificate on the device (ca\\ of the management folder): the domain controller "
-            "cannot be checked"
-        )
-    if not (kdcs := await _controllers(settings, domain)):
-        return _impossible(f"no domain controller found for {domain} (SIGNIN_KDCS)")
-    netbios = (settings.get("SIGNIN_NETBIOS") or domain.partition(".")[0]).upper()
-    anchors = run / "signin-ca.pem"
-    files.write(anchors, authorities, 0o600)
-    files.write(run / "krb5-signin.conf", _krb_conf(domain.upper(), netbios, kdcs, anchors), 0o600)
-    return True
-
-
-def _impossible(why: str) -> bool:
-    event(f"sign-in with a certificate: {why}")
-    return False
