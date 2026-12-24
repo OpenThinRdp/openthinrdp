@@ -21,6 +21,16 @@ still considered experimental there.
 **Meanwhile**, for devices that spend hours in video calls: `TRANSPORT=tcp` for them (on the device, or for their
 group in the manager).
 
+## A Windows 7 computer: "Account locked"
+
+**Reported** once (December 2026), with Windows 7 Professional: the sign-in ends with *Account locked: too many
+attempts* (FreeRDP's exit code 135), while another RDP program signs in to the same computer. **The cause is not
+confirmed**, and there is no fix to suggest yet.
+
+**Meanwhile**, make sure on the computer that the account really is not locked. If it is not, please open an issue
+with the diagnostics of the device and, from the Windows event log *Security*, event 4625 of the attempt (its
+*Status* and *Sub Status*).
+
 ## The Raspberry Pi is tested only in QEMU
 
 The ARM image starts and works in QEMU, but no real Raspberry Pi 4 has run it yet. If you have one, a report in
