@@ -78,6 +78,16 @@ def write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
         raise
 
 
+def sync(*paths: Path) -> None:
+    """On the disk now: files other programs wrote, and for a folder the names in it."""
+    for path in paths:
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
 def update(path: Path, text: str, mode: int = 0o644) -> bool:
     """write(), only when the file does not hold TEXT yet; its folder made if need be. True: written."""
     if read(path) == text:

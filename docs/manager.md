@@ -312,9 +312,12 @@ in with **badge and PIN**.
 **How long a PIN has to be.** 4 to 12 digits where something else says who the person is: the badge, or the Windows user
 typed. At a station with the PIN alone, 6 at least: there the PIN also says who the person is.
 
-**Wrong ones.** The device counts those in a row: from 5 on a wait of 1 minute that doubles each time, at 20 it takes no
-more until the manager unblocks it (**Unblock** on the device). The TPM counts too, and nobody at the device can clear
-it: its lockout has a password of the manager, kept in the vault. After 28 it takes one more an hour.
+**Wrong ones.** The device keeps two counts, for every way of signing in. **In a row**: from 5 on a wait of 1 minute that
+doubles each time (a day at most), until somebody gets in. **In all**: getting in does not clear it, so knowing one good
+PIN buys no endless tries at the others; one is forgiven every hour, and at 20 the device takes no more until the manager
+unblocks it (**Unblock** on the device, which clears both). The errors the manager shows are those in all. The TPM counts
+too, and nobody at the device can clear it: its lockout has a password of the manager, kept in the vault. After 28 it
+takes one more an hour.
 
 **A device that is stolen.** The disk alone, read elsewhere, opens nothing: the credentials open in that TPM only. Who has
 the whole device and starts a system of their own on it is held by the TPM, one try an hour: with **badge and PIN**, or

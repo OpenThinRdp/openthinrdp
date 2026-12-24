@@ -35,6 +35,14 @@ def closed() -> bool:
         return False
 
 
+def _mark() -> None:
+    """Before the TPM has the password, and on the disk: with the power gone in between it is still known as ours.
+    A mark without a password says nothing (state)."""
+    people.readable(FOLDER)
+    files.write(OURS, "")
+    files.sync(FOLDER, FOLDER.parent)
+
+
 def protect(password: str, work: Path) -> None:
     """The password given, while there is none."""
     if not tpm.there():
@@ -52,9 +60,8 @@ def protect(password: str, work: Path) -> None:
     files.write(file, password, 0o600)
     limits = ("-n", str(MOST), "-t", str(ONE_MORE), "-l", str(CLOSED))
     tpm.run("tpm2_dictionarylockout", "-Q", "-s", *limits)
+    _mark()
     tpm.run("tpm2_changeauth", "-Q", "-c", "l", f"file:{file}")
-    people.readable(FOLDER)
-    OURS.touch()
     event("the lockout of the TPM has the password of the manager")
 
 

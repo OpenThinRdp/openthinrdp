@@ -49,7 +49,7 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   device reads, so whoever sat at the kiosk could try a 4 to 6 digit PIN against it at leisure. It now lives in a file
   of root; the dialog asks root to check what is typed (with the lockout of five wrong PINs). The plain
   SHA-256 of the oldest settings is no longer taken on a save; one already on a device is replaced by the salted form the
-  first time the right PIN is typed.
+  first time the right PIN is typed. A clock put back no longer keeps the PIN locked until it gets there again.
 - **The microphone of a USB headset is the one recorded** (#291, reported by @arnlav-dev with a Jabra SPEAK 510 on a
   ThinkCentre M900). Speaker and microphone had the same priority, and WirePlumber counts a speaker among the microphones
   too: when the speaker came up first, the session recorded what it played instead of the voice.
@@ -65,7 +65,8 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   `SIGNIN_PASSWORD`, `BADGE_READER`; beta). The credentials open in the TPM 2.0 of that device only, which judges
   the PIN and counts the wrong ones, on a stolen device too; with the certificate authority of the site each person's
   key is made in the TPM and never leaves it, otherwise the Windows password is sealed there. Wrong PINs make
-  the device wait, then block it until the manager unblocks it. People are enrolled from the manager.
+  the device wait, then block it until the manager unblocks it: getting in with a good one does not clear the count,
+  one is forgiven every hour. People are enrolled from the manager.
   - A badge is 4 to 64 digits and lower case letters, a PIN 4 to 12 digits (with `badge-pin`, the badge then the
     PIN); a badge alone, or a PIN alone at a station, 6 at least, since it also says who the person is. One rule on
     the device and in the manager.

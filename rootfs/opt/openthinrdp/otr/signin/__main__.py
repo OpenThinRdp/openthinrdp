@@ -2,7 +2,9 @@
 Every secret and password comes on the input, a line each: every account reads the arguments of a program.
 
     status                 tpm=yes|no|foreign, lockout=ours|open|foreign, fp=none|ok|lost|unknown (fingerprint.py),
-                           fails=N, wait=SECONDS, blocked=yes|no, then person=ID KIND USER ENROLLED-AT for each
+                           fails=N, wait=SECONDS, blocked=yes|no, then person=ID KIND USER ENROLLED-AT for each.
+                           fails: the wrong ones that count towards the block (attempts.py). lockout=unknown: the TPM
+                           did not answer
     enroll ID KIND USER    the secret; for KIND password a second line, the Windows password. cert: the certificate
                            request (PEM) on the output
     install ID             the certificate (PEM) issued for that request
@@ -15,10 +17,13 @@ Every secret and password comes on the input, a line each: every account reads t
 Exit codes: 2 a wrong request, 3 a secret of nobody and 4 wait (the seconds to wait on the output), 5 blocked, or no
 request pending, 6 the TPM failed, 7 not on this device, 8 the PIN or the badge of somebody else."""
 
+import contextlib
+import functools
 import os
 import signal
 import sys
 import tempfile
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from .. import files, paths
@@ -32,51 +37,76 @@ def line() -> str:
     return sys.stdin.buffer.readline().decode(files.ENCODING, files.ERRORS).rstrip("\r\n")
 
 
+def _of_the_tpm() -> tuple[str, str]:
+    """What status says of the TPM and of its lockout. One that did not answer is not one without a password."""
+    there = "yes" if tpm.there() else "no"
+    try:
+        passwords = tpm.passwords()
+    except tpm.Failed:
+        return there, "unknown"
+    if there == "yes" and "endorsement" in passwords:
+        there = "foreign"
+    return there, lockout.state(passwords)
+
+
 def status(work: Path) -> None:
-    passwords = tpm.passwords()
-    there = "foreign" if "endorsement" in passwords else "yes"
+    there, locked = _of_the_tpm()
     tried = attempts.Attempts.read()
-    print(f"tpm={there if tpm.there() else 'no'}")
-    print(f"lockout={lockout.state(passwords)}")
+    print(f"tpm={there}")
+    print(f"lockout={locked}")
     print(f"fp={fingerprint.state(work)}")
-    print(f"fails={tried.wrong}\nwait={tried.wait}\nblocked={'yes' if tried.blocked or lockout.closed() else 'no'}")
+    print(f"fails={tried.total}\nwait={tried.wait}\nblocked={'yes' if tried.blocked or lockout.closed() else 'no'}")
     for person in people.enrolled():
         print(f"person={person.id} {person.kind} {person.user} {person.since}")
 
 
-def alone(arguments: list[str], work: Path) -> None:
-    """What changes the count of the wrong ones: one at a time."""
-    typed = line()
+@contextlib.contextmanager
+def alone() -> Iterator[None]:
+    """What changes the people, the count of the wrong ones or the TPM: one at a time."""
     with files.locked(LOCK, LOCK_WAIT) as mine:
         if not mine:
-            raise Refused(6, "another secret is being looked at")
-        if arguments == ["unlock"]:
-            lockout.unlock(typed, work)
-        else:
-            sys.stdout.buffer.write(find.find("".join(arguments[1:]), typed, work))
+            raise Refused(6, "another request of the sign-in is under way")
+        yield
+
+
+def _enroll(who: enrol.Newcomer, secret: str, password: str, work: Path) -> None:
+    print(enrol.enrol(who, secret, password, work), end="")
+
+
+def _find(user: str, secret: str, work: Path) -> None:
+    sys.stdout.buffer.write(find.find(user, secret, work))
+
+
+def asked(arguments: list[str], work: Path) -> Callable[[], object]:
+    """The command, with its input read: nobody waits for the lock while it comes."""
+    match arguments:
+        case ["enroll", *given] if len(given) == 3:
+            who = enrol.Newcomer(*given)
+            enrol.may(who)
+            secret, password = line(), line() if who.kind == "password" else ""
+            return functools.partial(_enroll, who, secret, password, work)
+        case ["install", ident]:
+            return functools.partial(enrol.install, ident, sys.stdin.buffer.read(enrol.MOST), work)
+        case ["forget", "all"]:
+            return enrol.forget_all
+        case ["forget", ident]:
+            return functools.partial(enrol.forget, ident)
+        case ["lockout"]:
+            return functools.partial(lockout.protect, line(), work)
+        case ["unlock"]:
+            return functools.partial(lockout.unlock, line(), work)
+        case ["find", *named] if len(named) <= 1:
+            return functools.partial(_find, "".join(named), line(), work)
+    raise Refused(2, f"usage: signin-key.sh {USAGE}")
 
 
 def command(arguments: list[str], work: Path) -> None:
-    match arguments:
-        case ["status"]:
-            status(work)
-        case ["enroll", *asked] if len(asked) == 3:
-            who = enrol.Newcomer(*asked)
-            enrol.may(who)
-            secret, password = line(), line() if who.kind == "password" else ""
-            print(enrol.enrol(who, secret, password, work), end="")
-        case ["install", ident]:
-            enrol.install(ident, sys.stdin.buffer.read(enrol.MOST), work)
-        case ["forget", "all"]:
-            enrol.forget_all()
-        case ["forget", ident]:
-            enrol.forget(ident)
-        case ["lockout"]:
-            lockout.protect(line(), work)
-        case ["unlock"] | ["find"] | ["find", _]:
-            alone(arguments, work)
-        case _:
-            raise Refused(2, f"usage: signin-key.sh {USAGE}")
+    if arguments == ["status"]:
+        status(work)
+        return
+    act = asked(arguments, work)
+    with alone():
+        act()
 
 
 def main(arguments: list[str]) -> int:
