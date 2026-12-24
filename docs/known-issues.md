@@ -23,10 +23,5 @@ group in the manager).
 
 ## The Raspberry Pi is tested only in QEMU
 
-The ARM image starts and works in QEMU, but no real Raspberry Pi 4 or 5 has run it yet. If you have one, a report in
+The ARM image starts and works in QEMU, but no real Raspberry Pi 4 has run it yet. If you have one, a report in
 the [discussions](https://github.com/OpenThinRdp/openthinrdp/discussions) helps a lot.
-
-## The Mode box of the Health Center page is empty
-
-The mode of the Health Center (diagnosis only, or diagnosis and repair) is set in *Settings > Health Center*; the box
-at the top of its page shows nothing. Cosmetic, being fixed.

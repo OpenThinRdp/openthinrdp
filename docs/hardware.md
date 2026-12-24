@@ -51,7 +51,7 @@ hold every model of the anonymous counts with its status, with a search box, and
 
 | Model | Kind | Status |
 |---|---|---|
-| Dell OptiPlex 3000 Thin Client | thin client | our production fleet: 12 devices, UEFI with Secure Boot, sign-in form about 6 s after the firmware |
+| Dell OptiPlex 3000 Thin Client | thin client | our production fleet: UEFI with Secure Boot, sign-in form about 6 s after the firmware |
 | Dell Wyse 5070 Thin Client | thin client | [report](https://github.com/OpenThinRdp/openthinrdp/discussions/3#discussioncomment-20540787) |
 
 ### HP
