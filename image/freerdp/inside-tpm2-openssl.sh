@@ -10,14 +10,14 @@
 # The change (tpm2-openssl-endorsement-parent.patch, for upstream too): a TSS2 key may name the endorsement
 # hierarchy (0x4000000B) as its parent, like the owner hierarchy; anything else is a persistent key, as before.
 set -euo pipefail
+. /debian-source.sh
 export DEBIAN_FRONTEND=noninteractive
-printf 'deb-src http://deb.debian.org/debian trixie main\n' >/etc/apt/sources.list.d/trixie-src.list
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends dpkg-dev devscripts quilt >/dev/null
+apt-get install -y -qq --no-install-recommends ca-certificates curl dpkg-dev devscripts quilt >/dev/null
 mkdir -p /t && cd /t
-apt-get source -qq tpm2-openssl/trixie >/dev/null
-apt-get build-dep -y -qq tpm2-openssl/trixie >/dev/null
-cd /t/tpm2-openssl-*/
+debian_source tpm2-openssl 1.3.0-1 17a85571c8852d47defb77ee3531cdbb1ace9f9cfec8e515df225e36ffb588ec
+apt-get build-dep -y -qq ./tpm2-openssl >/dev/null
+cd tpm2-openssl
 mkdir -p debian/patches
 cp /tpm2-openssl-endorsement-parent.patch debian/patches/otr-endorsement-parent.patch
 echo otr-endorsement-parent.patch >>debian/patches/series

@@ -5,25 +5,17 @@
 # the Debian package brings eleven more and, for xrdb, the C preprocessor (cpp, ~35 MB installed).
 set -euo pipefail
 . /x11-tools.conf
+. /debian-source.sh
 export DEBIAN_FRONTEND=noninteractive
 source_tree() {
-  # what Debian builds the package with (its build dependencies)
-  echo 'deb-src http://deb.debian.org/debian trixie main' >/etc/apt/sources.list.d/src.list
   apt-get update -qq
   apt-get install -y -qq --no-install-recommends ca-certificates curl build-essential dpkg-dev >/dev/null
-  apt-get build-dep -y -qq x11-xserver-utils >/dev/null
   mkdir -p /b && cd /b
-  for u in "${MIRROR:-https://deb.debian.org/debian}" https://snapshot.debian.org/archive/debian/20250823T024047Z; do
-    curl -fsSL --retry 3 -o $X11T_SOURCE "$u/pool/main/x/x11-xserver-utils/$X11T_SOURCE" &&
-      echo "$X11T_SHA256  $X11T_SOURCE" | sha256sum -c --quiet - && break
-    rm -f $X11T_SOURCE
-  done
-  [ -f $X11T_SOURCE ] || {
-    echo "$X11T_SOURCE not found with its SHA-256"
-    exit 1
-  }
-  tar -xf $X11T_SOURCE && cd x11-xserver-utils*/
-  # Debian's own changes to the programs, as its package has them
+  debian_source x11-xserver-utils "$X11T_SOURCE" "$X11T_SHA256"
+  # what Debian builds the package with (its build dependencies)
+  apt-get build-dep -y -qq ./x11-xserver-utils >/dev/null
+  cd x11-xserver-utils
+  # Debian's own changes to the programs: the rules of its package apply them, not dpkg-source
   [ ! -f debian/patches/series ] || for x in $(grep -v '^#' debian/patches/series); do
     patch -s -p1 <debian/patches/$x
     echo "Debian patch: $x"

@@ -11,8 +11,8 @@
 #         signing key never sits on the build machine.
 #     -q  with -k: the ML-DSA-65 private key (PEM of OpenSSL, make-mldsa-key.sh) that writes LATEST.txt.mldsa too,
 #         the post-quantum signature (sign-mldsa.sh, docs/management.md#post-quantum-signatures). With the project
-#         key (-k) it must be the key of rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem when that file
-#         is there; your own key for your own packages. Needs OpenSSL 3.5 or later (Debian 13)
+#         key (-k) it must be the key of rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem;
+#         your own key for your own packages. Needs OpenSSL 3.5 or later (Debian 13)
 #     -f  ship the FreeRDP with UDP of image/freerdp/freerdp.conf (out/freerdp/<commit>, made by image/build.sh
 #         or image/freerdp/build-debs.sh): devices get it when it is newer than theirs. Every architecture built
 #         goes in debs/<architecture>/: amd64 (needed), arm64 when out/freerdp/<commit>-arm64 is there
@@ -91,7 +91,7 @@ is_project_key() {
 # a release of the project (signed with the project key) always carries its post-quantum signature: a manager or a
 # device that saw one refuses a newer release without it
 needs_both_signatures() {
-  if [ -n "$KEY" ] && [ -z "$PQK" ] && [ -f "$PQPUB" ] && is_project_key; then
+  if [ -n "$KEY" ] && [ -z "$PQK" ] && is_project_key; then
     echo "signed with the project key: -q <project ML-DSA key> is needed too (LATEST.txt.mldsa)"
     exit 2
   fi
@@ -263,7 +263,7 @@ sign() {
   gpg --batch --verify "$OUT/LATEST.txt.sig" "$OUT/LATEST.txt"
   [ -n "$PQK" ] || return 0
   # the post-quantum signature: with the project key it must be the ML-DSA key the devices have
-  if [ -f "$PQPUB" ] && is_project_key; then pub=("$PQPUB"); fi
+  if is_project_key; then pub=("$PQPUB"); fi
   "$HERE/sign-mldsa.sh" "$PQK" "$OUT/LATEST.txt" "${pub[@]}"
 }
 

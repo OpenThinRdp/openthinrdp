@@ -25,7 +25,4 @@ V=$(sed -n 's/^version=//p' "$D/LATEST.txt" | tr -d '\r')
   echo "LATEST.txt of release $TAG is of version ${V:-(none)}: not signed"
   exit 1
 }
-P=$KEYS/openthinrdp-release-mldsa.pem
-PQ=()
-[ ! -f "$P" ] || PQ=("$P")
-bash "$HERE/sign-mldsa.sh" "$K" "$D/LATEST.txt" "${PQ[@]}"
+bash "$HERE/sign-mldsa.sh" "$K" "$D/LATEST.txt" "$KEYS/openthinrdp-release-mldsa.pem"

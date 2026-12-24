@@ -87,8 +87,6 @@ mkdir -p "$OUT"
 } >"$OUT/NOTICE.txt"
 gpg --batch --yes --local-user "$KEY" --armor --detach-sign -o "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
 gpg --batch --verify "$OUT/NOTICE.txt.sig" "$OUT/NOTICE.txt"
-PQP=()
-[ -f "$PQPUB" ] && PQP=("$PQPUB")
-"$HERE/sign-mldsa.sh" "$PQK" "$OUT/NOTICE.txt" "${PQP[@]}"
+"$HERE/sign-mldsa.sh" "$PQK" "$OUT/NOTICE.txt" "$PQPUB"
 files="$OUT/NOTICE.txt $OUT/NOTICE.txt.sig $OUT/NOTICE.txt.mldsa"
 echo "notice ready in $OUT: gh release upload notice $files --clobber"

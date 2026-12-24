@@ -19,8 +19,8 @@ engine_find
 rm -rf "$OUT"
 mkdir -p "$OUT"
 "$ENGINE" run --rm --ulimit nofile=1024:524288 "${PLAT[@]}" ${MIRROR:+-e MIRROR="$MIRROR"} \
-  -v "$HERE/inside-deb.sh":/inside-deb.sh:ro -v "$HERE/x11-tools.conf":/x11-tools.conf:ro \
-  -v "$OUT":/out \
+  -v "$HERE/../debian-source.sh":/debian-source.sh:ro -v "$HERE/inside-deb.sh":/inside-deb.sh:ro \
+  -v "$HERE/x11-tools.conf":/x11-tools.conf:ro -v "$OUT":/out \
   "$IMG" bash /inside-deb.sh || {
     rm -rf "$OUT"
     exit 1

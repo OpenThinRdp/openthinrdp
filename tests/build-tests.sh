@@ -47,6 +47,24 @@ ok "release signature: an older signed LATEST.txt attached to a newer release is
 latest 9.1.0
 echo "security=yes" >>$BD/r/LATEST.txt
 ok "release signature: a LATEST.txt changed after its signature is not signed" '! sigrel v9.1.0 && grep -q "no good signature of the project key" $BD/out && [ ! -e $BD/r/LATEST.txt.mldsa ]'
+latest 9.1.0
+mv $BD/keys/openthinrdp-release-mldsa.pem $BD/pq.pem
+ok "release signature: without the public key the devices have, there is nothing to compare with: not signed" '! sigrel v9.1.0 && [ ! -e $BD/r/LATEST.txt.mldsa ]'
+mv $BD/pq.pem $BD/keys/openthinrdp-release-mldsa.pem
+# the source of a package of Debian, from an archive that is a folder
+SRC=$BD/archive/pool/main/t/tool
+mkdir -p $SRC $BD/unpack
+echo changes >$SRC/tool_1.debian.tar.xz
+printf 'Checksums-Sha256:\n %s 8 tool_1.debian.tar.xz\nFiles:\n' "$(sha256sum <$SRC/tool_1.debian.tar.xz | cut -d' ' -f1)" >$SRC/tool_1.dsc
+fetch() (
+  dpkg-source() { mkdir "$3" && cp tool_1.debian.tar.xz "$3"; }
+  cd $BD/unpack && rm -rf ./* && . /src/image/debian-source.sh
+  MIRROR=file://$BD/archive
+  curl() { cp "${6#file://}" "$5" 2>/dev/null; } # curl -fsSL --retry 3 -o FILE ADDRESS
+  debian_source tool 1 "$1"
+) >$BD/out 2>&1
+ok "Debian source: the version asked, by the sum of its .dsc, unpacked in a folder of its name" 'fetch "$(sha256sum <$SRC/tool_1.dsc | cut -d" " -f1)" && [ -s $BD/unpack/tool/tool_1.debian.tar.xz ]'
+ok "Debian source: another sum stops the build, nothing is unpacked" '! fetch 1234 && grep -q "tool 1 not found with its SHA-256" $BD/out && [ ! -e $BD/unpack/tool ]'
 # the workflow cannot run here (GitHub): source checks of what protects the key
 W=/src/.github/workflows/release-pq-sign.yml
 ok "release workflow: the action by commit, the image by digest, no network while the key is mounted, the signing through sign-release.sh" '! grep -E "uses: " $W | grep -vqE "uses: [^@]+@[0-9a-f]{40}( |$)" && grep -q "FROM debian:trixie@sha256:[0-9a-f]\{64\}" $W &&
