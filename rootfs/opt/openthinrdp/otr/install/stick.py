@@ -44,6 +44,12 @@ SEEDED = (
 )
 
 
+def source_of(where: Path) -> str:
+    """The partition of a disk or of a card mounted at WHERE; "" for anything else (a CD, Ventoy, nothing)."""
+    source = shell.output("findmnt", "-no", "SOURCE", where).strip()
+    return source if source.startswith(("/dev/sd", "/dev/nvme", "/dev/mmcblk", "/dev/vd")) else ""
+
+
 def disk_of(source: str) -> str:
     """The disk of a partition; a disk mounted whole is itself."""
     parent = shell.output("lsblk", "-no", "PKNAME", source).split()
@@ -69,8 +75,8 @@ def mounted(part: str, *options: str) -> Iterator[Path | None]:
 
 def stick_disk() -> str:
     """The USB stick this system started from, "" when it is none that can hold a partition more."""
-    source = shell.output("findmnt", "-no", "SOURCE", "/run/live/medium").strip()
-    if not source.startswith(("/dev/sd", "/dev/nvme", "/dev/mmcblk")):
+    source = source_of(system.MEDIUM)
+    if not source:
         return ""
     disk = disk_of(source)
     # mounted whole (not from partition 1 as the images write it): no partition can be made or mounted while it is

@@ -16,7 +16,8 @@ from pathlib import Path
 
 from .. import device, events, files, paths, secret, shell
 from ..settings import pin
-from .stick import disk_of
+from . import system
+from .stick import disk_of, source_of
 
 MARK = "OPENTHINRDP-SITE"
 TYPE = 0xDA
@@ -91,9 +92,9 @@ def bring(installed_from: str) -> None:
 
 def _started_from() -> str:
     """The stick of a live system, the card of a Raspberry Pi, whose image is the installed system."""
-    where = "/" if PI.exists() else "/run/live/medium" if device.on_stick() else ""
-    found = shell.output("findmnt", "-no", "SOURCE", where).strip() if where else ""
-    return found if found.startswith(("/dev/sd", "/dev/nvme", "/dev/mmcblk", "/dev/vd")) else ""
+    if PI.exists():
+        return source_of(Path("/"))
+    return source_of(system.MEDIUM) if device.on_stick() else ""
 
 
 def main() -> None:
