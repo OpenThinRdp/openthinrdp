@@ -398,6 +398,16 @@ pictures) with the SHA-256 of each, a `SERIAL` that only grows, and `CONFIG_SIGN
 - The per-file `.sig` stay, for devices that do not read the manifest yet; a device that never took a manifest
   checks them as before.
 
+## Scripts of the site
+
+See [scripts.md](scripts.md): where the scripts are, how they run and what they are given.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `SCRIPT_START` | | name (without `.sh`) of the script run once a start, when the device is ready |
+| `SCRIPT_SESSION` | | the one run when a session opens (not again at an automatic reconnection) |
+| `SCRIPT_END` | | the one run when a session is over |
+
 ## Web button and kiosk page
 
 | Key | Default | Meaning |
