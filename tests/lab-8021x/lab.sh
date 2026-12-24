@@ -21,7 +21,8 @@ case "${1:-}" in
     rm -rf "$LAB/out"
     mkdir -p "$LAB/out"
     [ -f "$LAB/pki/client.p12" ] || docker run --rm -v "$LAB:/lab" dot1x-lab:test bash /lab/pki.sh /lab/pki >/dev/null
-    docker run -d --name d1x-auth --hostname d1x-auth --privileged --network none -v "$LAB:/lab" dot1x-lab:test sleep infinity >/dev/null
+    docker run -d --name d1x-auth --hostname d1x-auth --privileged --network none \
+      -v "$LAB:/lab" dot1x-lab:test sleep infinity >/dev/null
     # systemd-binfmt masked: started in a privileged container it empties the list of the host (no arm64 build after)
     docker run -d --name d1x-dev --hostname thin1 --privileged --network none --cgroupns=private \
       -v /dev/null:/etc/systemd/system/systemd-binfmt.service:ro \
@@ -37,9 +38,7 @@ case "${1:-}" in
     echo up
     ;;
   sync)
-    # the rootfs of the repository into the thin client, as an update installs it (docker cp: a bind mount of the
-    # host's disk would be unmounted by apply.sh, which takes every mounted /dev/sd* for a USB stick when the USB
-    # rules change)
+    # the rootfs of the repository into the thin client, as an update installs it (copied, not mounted)
     docker cp "$REPO/rootfs/." d1x-dev:/ && docker exec d1x-dev mkdir -p /opt/openthinrdp/lang &&
       for f in "$REPO"/translations/*.txt; do docker cp "$f" d1x-dev:/opt/openthinrdp/lang/; done &&
       docker exec d1x-dev /lab/dev-install.sh
@@ -57,7 +56,9 @@ case "${1:-}" in
       [ $n = 2 ] && break
     done
     for t in d1x-auth d1x-dev; do
-      docker exec $t bash -c 'w=$(ls /sys/class/net | grep -E "^wlan" | head -1); [ -n "$w" ] || { echo "no wlan interface" >&2; exit 1; }; [ "$w" = wlan0 ] || ip link set $w name wlan0' ||
+      docker exec $t bash -c 'w=$(ls /sys/class/net | grep -E "^wlan" | head -1)
+        [ -n "$w" ] || { echo "no wlan interface" >&2; exit 1; }
+        [ "$w" = wlan0 ] || ip link set $w name wlan0' ||
         {
           echo "wifi-up: the radio of $t could not be renamed to wlan0" >&2; exit 1
         }

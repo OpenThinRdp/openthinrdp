@@ -8,4 +8,4 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd
     rm -rf /etc/apt/sources.list /etc/apt/sources.list.d/* && echo 'deb [trusted=yes] file:/repo ./' > /etc/apt/sources.list.d/lab.list && \
     apt-get update -qq
 RUN systemctl mask systemd-udevd.service systemd-udevd-control.socket systemd-udevd-kernel.socket getty@tty1.service \
-      console-getty.service networking.service >/dev/null && systemctl unmask networking.service
+      console-getty.service >/dev/null

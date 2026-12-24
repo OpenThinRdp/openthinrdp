@@ -1,6 +1,6 @@
 #!/bin/bash
 # Helpers inside the thin client of the lab (d1x-dev)
-#   dev.sh set KEY=value...   the settings dialog would: save-config.sh with these lines (then apply.sh now)
+#   dev.sh set KEY=value...   the settings dialog would: these lines saved, then applied at once
 #   dev.sh show               802.1X state, address, last events
 #   dev.sh mark TEXT          a line in the event log, to find each test
 O=/opt/openthinrdp
@@ -10,7 +10,7 @@ case "$1" in
     f=$(mktemp)
     trap "rm -f $f" EXIT
     printf "%s\n" "$@" >$f
-    $O/save-config.sh $f
+    $O/run settings.save $f
     echo "save rc=$?"
     ;;
   show)
