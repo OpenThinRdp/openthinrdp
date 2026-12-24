@@ -76,6 +76,9 @@ ok "units: OpenThinRDP's services and the kiosk's screen on, no login on tty1, n
     do grep -q "^enable .*openthinrdp-$u" $L || exit 1; done &&
   grep -qx "disable getty@tty1.service" $L &&
   grep -q "^mask sleep.target .*e2scrub_all.timer" $L && grep -qx "unmask apt-daily.timer apt-daily-upgrade.timer" $L'
+ok "units: the shutdown helper of the upgrades left to them, and never stopped (an upgrade may be running)" \
+  'grep -qx "disable unattended-upgrades.service" /tmp/fakesc/log &&
+  none "^stop\|--now\|^mask.*unattended" /tmp/fakesc/log'
 ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" \
   '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
 rm -rf /tmp/fakesc

@@ -24,6 +24,9 @@ OTR_GENERATORS_MASKED="systemd-ssh-generator"
 units_set() {
   systemctl enable $OTR_UNITS_ON || return 1
   systemctl disable getty@tty1.service 2>/dev/null || true
+  # Debian's shutdown helper of the upgrades: brought by apt-daily-upgrade.service, not by the boot. Never stopped here:
+  # an upgrade may be running. Without the package there is nothing to disable
+  systemctl disable unattended-upgrades.service 2>/dev/null || true
   systemctl mask $OTR_UNITS_MASKED || return 1
   local d=${OTR_GENERATOR_DIR:-/etc/systemd/system-generators} g
   mkdir -p "$d" || return 1
