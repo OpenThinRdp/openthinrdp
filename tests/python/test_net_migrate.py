@@ -122,6 +122,7 @@ class Boot(unittest.TestCase):
                 mock.patch.dict(os.environ, {"PATH": f"{folder}:{os.environ['PATH']}"}),
                 mock.patch.object(migrate_device, "RESOLVED", Path(folder, "no")),
                 mock.patch.object(migrate_device, "RESOLV_WAS", Path(folder, "was")),
+                mock.patch.object(migrate_device.apt, "UPDATED", Path(folder, "updated")),
             ):
                 self.assertEqual(migrate_device.Migrating().prepare(), "")
             lines = said.read_text().splitlines()
