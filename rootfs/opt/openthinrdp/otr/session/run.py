@@ -283,7 +283,7 @@ class _Tries:
                 "session on one screen"
             )
         event(f"sound: {await redirect.sound()}")
-        if devices.held:  # a device that hangs while Windows starts it must not hold up the display (usb-hold.sh)
+        if devices.held:  # a device that hangs while Windows starts it must not hold up the display (otr/usb/hold.py)
             self.holding = asyncio.create_task(client.request("usb.hold", ids=list(devices.held)))
             await asyncio.shield(self.holding)
         (run / "kiosk.user").write_text(

@@ -22,7 +22,7 @@ SILENT = 60  # seconds without a word of an open session: stuck, stopped or with
 NO_UDP = 10  # seconds after the window for the UDP tunnel, when only UDP is allowed
 NO_EVENTS = 10  # ours says which server it connects to at once
 RELEASE = 15  # seconds after the window for the USB devices held for the desktop
-HELD = Path("/run/openthinrdp-usb-held")  # written by usb-hold.sh
+HELD = Path("/run/openthinrdp-usb-held")  # written by otr/usb/hold.py
 Watch = Coroutine[Any, Any, Hand | None]
 
 

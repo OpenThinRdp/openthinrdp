@@ -1,6 +1,5 @@
 """The settings put on the system: each step writes what changed and nothing else; the commands stood in for."""
 
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -125,20 +124,6 @@ class Steps(unittest.TestCase):
         self.assertEqual(len(self.said), 2)
         disks = apply.usb_rules(self.run_of(USB_MODE="disks").settings)
         self.assertNotIn('SUBSYSTEM=="usb", ENV{PCSCLITE_IGNORE}', disks)
-
-    def test_only_storage_of_usb_disks_in_media_is_unmounted(self) -> None:
-        (self.dir / "mounts").write_text(
-            "/dev/sda1 /boot/efi vfat rw 0 0\n/dev/sda2 /media/internal ext4 rw 0 0\n"
-            "/dev/sdb1 /media/passed ext4 rw 0 0\n"
-            "/dev/mmcblk0p1 /media/card vfat rw 0 0\n/dev/sde1 /mnt/other ext4 rw 0 0\n"
-        )
-
-        def stays(_libraries: str, _code: str, name: str) -> subprocess.CompletedProcess[bytes]:
-            return subprocess.CompletedProcess([], int(name == "sdb1"))
-
-        with mock.patch.object(apply.hardware, "PROC", self.dir), mock.patch.object(apply.shell, "call", stays):
-            apply.unmount_passed()
-        self.assertEqual(self.ran, ["systemd-mount --umount /media/passed"])
 
     def test_ssh(self) -> None:
         no_keys = mock.patch.object(apply.vault, "host_keys", lambda create: False)

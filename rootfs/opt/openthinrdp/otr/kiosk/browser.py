@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from .. import client, files, paths, shell, x11
-from ..browser import CHROMIUM, Browser, chosen, install
+from ..browser import CHROMIUM, UNIT, Browser, chosen
 from ..events import event
 from ..session.person import ok
 from ..tasks import first
@@ -44,9 +44,7 @@ async def _installed(kiosk: Kiosk, browser: Browser) -> str:
             await client.request("browser.install")
         else:  # started when the setting was saved, or at the start of the device
             end = time.monotonic() + INSTALLING
-            while (
-                await shell.answer("systemctl", "is-active", install.UNIT)
-            ).strip() == "active" and time.monotonic() < end:
+            while (await shell.answer("systemctl", "is-active", UNIT)).strip() == "active" and time.monotonic() < end:
                 await asyncio.sleep(2)
     if program := shutil.which(browser.package):
         return program

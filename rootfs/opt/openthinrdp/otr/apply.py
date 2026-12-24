@@ -13,10 +13,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import conf, device, events, files, hardware, jobs, paths, shell, stats, vault
+from . import conf, device, events, files, jobs, paths, shell, stats, vault
 from .kiosk import keyboard
 from .net import apply as network_apply
 from .settings import pin
+from .usb import mount
 
 ETC = Path("/etc")
 ZONES = Path("/usr/share/zoneinfo")
@@ -115,24 +116,13 @@ def usb_rules(settings: conf.Layers) -> str:
     return "".join(f"{line}\n" for line in lines)
 
 
-def unmount_passed() -> None:
-    """Storage mounted (by usb-mount.sh, in /media) from a device that Windows gets now. Disks on USB only: an internal
-    SATA disk is sd* too. The rule of what stays here is the one usb-mount.sh asks (lib/usb.sh)."""
-    stays = 'd=$(usb_of_block "$1") || exit 0; usb_mount_here "$d" && ! usb_redirected "$(usb_dev_id "/dev/$1")"'
-    for line in (files.read(hardware.PROC / "mounts") or "").splitlines():
-        source, where = line.split()[:2]
-        if source.startswith("/dev/sd") and where.startswith("/media/"):
-            if shell.call("common usb", stays, source.removeprefix("/dev/")).returncode:
-                shell.succeeds("systemd-mount", "--umount", where)
-
-
 def usb(run: Run) -> None:
     if not files.update(ETC / "udev/rules.d/71-openthinrdp-usb-whole.rules", usb_rules(run.settings)):
         return
     shell.succeeds("udevadm", "control", "--reload")
     shell.succeeds("udevadm", "trigger", "--subsystem-match=usb", "--action=change")
     shell.succeeds("systemctl", "try-restart", "pcscd.service")
-    unmount_passed()
+    mount.unmount_passed(run.settings)
 
 
 def ssh(run: Run) -> None:

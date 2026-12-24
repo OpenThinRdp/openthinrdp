@@ -19,6 +19,7 @@ from .hardware import read, usb_above, usb_id
 
 DEV = Path("/dev")
 MOUNTS = Path("/proc/self/mountinfo")
+TOUCH_SEEN = paths.STATE / "touch-usb"  # written by otr/usb/touch.py
 ID = re.compile(r"[0-9a-f]{4}:[0-9a-f]{4}")
 STORAGE, SOUND, VIDEO, SMARTCARD, HID = "08", "01", "0e", "0b", "03"
 # A device with such an interface stays here: (class, HID boot protocol). One line each.
@@ -53,7 +54,7 @@ class Devices:
     """What one connection gets."""
 
     usb: str = ""  # the /usb option of FreeRDP
-    held: tuple[str, ...] = ()  # the ids in it: they wait for the desktop (usb-hold.sh)
+    held: tuple[str, ...] = ()  # the ids in it: they wait for the desktop (otr/usb/hold.py)
     serial: tuple[str, ...] = ()
     touch: bool = False
 
@@ -74,7 +75,7 @@ def _system_ids() -> set[str]:
 
 def touch_ids() -> set[str]:
     """Touch screens: the ones udev noted when they appeared, and the input devices the kernel marks as direct."""
-    found = set((files.read(paths.STATE / "touch-usb") or "").lower().split())
+    found = set((files.read(TOUCH_SEEN) or "").lower().split())
     for entry in hardware.SYS.glob("class/input/input*"):
         properties = read(entry / "properties")
         if (

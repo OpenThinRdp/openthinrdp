@@ -4,4 +4,4 @@
 ACTION=="add", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="disk", ATTR{events_poll_msecs}="2000"
 # 2) mount when plugged in AND when content appears later (devices that boot or switch mode)
 ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_USAGE}=="filesystem", \
-  RUN+="/opt/openthinrdp/usb-mount.sh %k"
+  RUN+="/opt/openthinrdp/run usb.mount %k"

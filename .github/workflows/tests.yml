@@ -32,11 +32,11 @@ jobs:
       matrix:
         include:
           - group: 1
-            files: "settings-tests.sh report-tests.sh apply-tests.sh bt-tests.sh firewall-tests.sh"
+            files: "settings-tests.sh report-tests.sh apply-tests.sh python-tests.sh firewall-tests.sh"
           - group: 2
             files: "pyprograms-tests.sh versions-tests.sh"
           - group: 3
-            files: "network-tests.sh firmware-tests.sh install-tests.sh usb-stick-tests.sh bootimage-tests.sh"
+            files: "network-tests.sh firmware-tests.sh install-tests.sh bootimage-tests.sh"
           - group: 4
             files: "system-tests.sh kiosk-tests.sh publish-tests.sh updates-tests.sh update-cut-tests.sh stats-tests.sh signin-tests.sh notice-tests.sh build-tests.sh release-gate-tests.sh"
     name: group ${{ matrix.group }}

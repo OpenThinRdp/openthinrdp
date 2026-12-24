@@ -8,6 +8,7 @@ from ..repository import Repository
 
 EVERYWHERE = ("amd64", "arm64")
 ORIGIN = "53openthinrdp-browser"
+UNIT = "openthinrdp-browser-install"  # the install in the background
 
 
 @dataclass(frozen=True)

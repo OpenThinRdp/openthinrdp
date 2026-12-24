@@ -53,9 +53,9 @@ OPERATIONS: dict[str, Script | Function] = {
     "bluetooth.scan": Script(("bt.sh", "scan"), seconds=600),  # the first time it installs the package
     "bluetooth.pair": Script(("bt.sh", "pair", "{mac}"), {"mac": MAC, "pin": LINE}, "{pin}\n", seconds=600),
     "bluetooth.remove": Script(("bt.sh", "remove", "{mac}"), {"mac": MAC, "pin": LINE}, "{pin}\n", seconds=600),
-    "usb.eject": Script(("usb-eject.sh",), seconds=300),  # a slow stick writes what is left
-    "usb.hold": Script(("usb-hold.sh", "hold", "{ids}"), {"ids": several(USB_ID, 64)}),
-    "usb.release": Script(("usb-hold.sh", "release")),
+    "usb.eject": Script(("run", "usb.eject"), seconds=300),  # a slow stick writes what is left
+    "usb.hold": Script(("run", "usb.hold", "hold", "{ids}"), {"ids": several(USB_ID, 64)}),
+    "usb.release": Script(("run", "usb.hold", "release")),
     "browser.install": Script(("run", "need", "chromium"), seconds=1800),
     "hardware.test": Script(("selftest.sh", "--save"), seconds=600),
     "diagnostics.collect": Script(("diag-bundle.sh", "{why}"), {"why": text("device|watchdog")}, seconds=300),

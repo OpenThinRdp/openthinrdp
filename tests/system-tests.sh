@@ -2,34 +2,6 @@
 # the parts before set up), in its order.
 # --- hardening
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" '! grep -E "^\s+linux|^set install=" /src/image/iso/grub.cfg | grep -E "boot=live" | grep -vq " username=kiosk noroot "'
-# USB storage (usb-mount.sh with blkid, udevadm and systemd-mount standing in)
-UB=$(mktemp -d)
-printf '#!/bin/bash\ncase "$*" in *TYPE*) cat %s/type ;; *LABEL*) cat %s/label ;; esac\n' $UB $UB >$UB/blkid
-echo STICK >$UB/label
-printf '#!/bin/bash\nexit 0\n' >$UB/udevadm
-printf '#!/bin/bash\necho "$*" > %s/mount\n' $UB >$UB/systemd-mount
-chmod +x $UB/*
-cp -a $OTR_CONF $UB/conf.keep 2>/dev/null ||
-  : >$UB/conf.keep # the settings file as it was, put back after the USB checks
-um() {
-  echo $1 >$UB/type
-  rm -f $UB/mount
-  printf 'USB_MODE=disks\n' >$OTR_CONF
-  PATH=$UB:$PATH $OTR/usb-mount.sh sdz1
-  : >$OTR_CONF
-  cat $UB/mount 2>/dev/null
-}
-ok "USB storage: FAT, exFAT and NTFS mounted nosuid,nodev,noexec for the kiosk, discs read-only as well" '[ "$(um vfat)" = "--no-block --collect -t vfat -o nosuid,nodev,noexec,uid=$(id -u kiosk),gid=$(id -g kiosk),umask=022,utf8,flush /dev/sdz1 /media/STICK" ] &&
-  um exfat | grep -q -- "-t exfat -o nosuid,nodev,noexec," && um ntfs | grep -q -- "-t ntfs3 -o nosuid,nodev,noexec,uid=" && um iso9660 | grep -q -- "-t iso9660 -o nosuid,nodev,noexec,ro /dev/sdz1"'
-ok "USB storage: ext4 and other Linux file systems not mounted (a set-user-ID shell on a stick), said in the events" '[ -z "$(um ext4)" ] && [ -z "$(um xfs)" ] &&
-  grep -q "USB storage sdz1 (ext4, STICK) not mounted: only FAT, exFAT, NTFS and discs (ISO 9660, UDF)" $OTR_EVENTS'
-# a label made only of dots, or with a leading dot, would mount on /media/.. (the root) or hide: the device name is used
-ok "USB storage: a label of dots ('..', '...', '.x') or an empty one never becomes the mount point (/media/.. is /); the device name is used" '[ "$(for l in .. ... .hid ""; do echo "$l" > $UB/label; um vfat; done | grep -c " /dev/sdz1 /media/USB-sdz1$")" = 4 ] &&
-  echo "A.B-1" > $UB/label && [[ $(um vfat) == *" /dev/sdz1 /media/A.B-1" ]] && echo STICK > $UB/label &&
-  ( . $OTR/lib/common.sh; otr_name_ok "A.b" && otr_name_ok "x..y" && ! otr_name_ok ".." && ! otr_name_ok "." && ! otr_name_ok "..." && ! otr_name_ok "" && ! otr_name_ok ".a" && ! otr_name_ok "a/b" )'
-cp -a $UB/conf.keep $OTR_CONF
-rm -rf $UB /media/STICK /media/A.B-1 /media/USB-sdz1
-unset -f um
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
 # --- the kiosk account. Its scripts run as root through otrd, which sets SUDO_UID (the kiosk cannot): asK calls them as
 # otrd does; root's own callers have no SUDO_UID. ksave FILE [--print] [--heal]: the save otrd makes for the kiosk

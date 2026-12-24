@@ -157,6 +157,7 @@ class Device(unittest.TestCase):
             (paths, "ETC", self.folder / "etc"),
             (hardware, "SYS", self.folder / "sys"),
             (redirect, "DEV", self.folder / "dev"),
+            (redirect, "TOUCH_SEEN", self.folder / "touch-usb"),
             (uevents, "Changes", Uevents),
             (shell, "call", mock.Mock()),
             (x11, "idle", lambda: self.idle),

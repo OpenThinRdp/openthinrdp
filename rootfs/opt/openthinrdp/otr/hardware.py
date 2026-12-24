@@ -82,14 +82,16 @@ class Usb:
     interfaces: tuple[str, ...]  # their classes, the first interface first
 
 
+def usb_device(folder: Path) -> Usb:
+    interfaces = tuple(read(i / "bInterfaceClass") for i in sorted(folder.glob("*:*")))
+    return Usb(folder, usb_id(folder), read(folder / "product"), read(folder / "bDeviceClass"), interfaces)
+
+
 def usb() -> list[Usb]:
     """The USB devices plugged in, hubs left out."""
-    found = []
-    for d in sorted((SYS / "bus/usb/devices").glob("[0-9]*-[0-9]*")):
-        if (d / "idVendor").is_file() and (of_device := read(d / "bDeviceClass")) != "09":
-            interfaces = tuple(read(i / "bInterfaceClass") for i in sorted(d.glob("*:*")))
-            found.append(Usb(d, usb_id(d), read(d / "product"), of_device, interfaces))
-    return found
+    folders = sorted((SYS / "bus/usb/devices").glob("[0-9]*-[0-9]*"))
+    devices = (usb_device(folder) for folder in folders if (folder / "idVendor").is_file())
+    return [device for device in devices if device.device_class != "09"]
 
 
 def usb_id(device: Path) -> str:

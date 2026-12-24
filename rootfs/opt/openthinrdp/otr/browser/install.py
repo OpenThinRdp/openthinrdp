@@ -7,12 +7,11 @@ import sys
 
 from .. import apt, conf, device, files, need, paths, shell
 from ..events import event
-from . import CHROMIUM, TABLE, Browser, available, policy, wanted
+from . import CHROMIUM, TABLE, UNIT, Browser, available, policy, wanted
 
 STATE = paths.STATE / "browser-state"  # "NAME: installed", what came of the last run
 LOCK = paths.RUN / "openthinrdp-browser.lock"
 LOCK_WAIT = 300
-UNIT = "openthinrdp-browser-install"  # the kiosk waits for its end
 NO_PAGE = "no web page in the settings"
 NONE = f"none: no browser ({NO_PAGE})"
 MAKERS_JOB_OFF = 'repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n'

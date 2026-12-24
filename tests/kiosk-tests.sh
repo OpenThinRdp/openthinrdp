@@ -154,17 +154,6 @@ ok "a new device gets its name even when another setting is not valid, and the l
 # the fallback really renames: an invalid setting in the device file, save-config.sh refuses, the name is set anyway
 ok "save-config.sh refuses a rename while another stored setting is invalid (the case the fallback covers)" 'printf "WAKE_MAC=zz\n" > /etc/openthinrdp/openthinrdp.conf; printf "HOSTNAME=thinclient-3af1d7\n" > "$T"; R=$($OTR/save-config.sh "$T" --print 2>&1); rc=$?; : > /etc/openthinrdp/openthinrdp.conf; [ $rc -ne 0 ] &&
   [ -n "$R" ]'
-# --- USB devices held until the desktop is up (usb-hold.sh runs as root through sudo from the kiosk)
-ok "usb-hold: only VID:PID ids are accepted (a valid id goes through; a bad one is refused with its message and code 2)" 'mkdir -p /tmp/uh-none; USB_SYS=/tmp/uh-none $OTR/usb-hold.sh hold "abcd:1234" >/dev/null 2>&1 && e=$($OTR/usb-hold.sh hold "abcd:1234" "1-1;reboot" 2>&1 >/dev/null); r=$?; [ $r = 2 ] && [ "$e" = "not a VID:PID: 1-1;reboot" ] &&
-  e=$($OTR/usb-hold.sh hold ../x 2>&1 >/dev/null); r=$?; [ $r = 2 ] && [ "$e" = "not a VID:PID: ../x" ]; k=$?; rm -rf /tmp/uh-none; [ $k = 0 ]'
-ok "usb-hold: a held entry that is not a hub port is never written" 'mkdir -p /tmp/x-port1; echo 1 > /tmp/x-port1/disable; printf "%s\n" /sys/devices/../../tmp/x-port1 /tmp/x-port1 > /run/openthinrdp-usb-held; $OTR/usb-hold.sh release &&
-  [ "$(cat /tmp/x-port1/disable)" = 1 ] && [ ! -e /run/openthinrdp-usb-held ]'
-ok "usb-hold: a keyboard or mouse (HID boot protocol) is never switched off, whatever ids are asked; another device is" 'U=/tmp/uh-sys; rm -rf $U; for n in 1-1 1-2; do mkdir -p $U/$n/port-$n $U/$n/$n:1.0; echo 0 > $U/$n/port-$n/disable; ln -s $U/$n/port-$n $U/$n/port; echo 00 > $U/$n/bDeviceClass; done
-  echo 1111 > $U/1-1/idVendor; echo aaaa > $U/1-1/idProduct; echo 03 > $U/1-1/1-1:1.0/bInterfaceClass; echo 01 > $U/1-1/1-1:1.0/bInterfaceProtocol
-  echo 2222 > $U/1-2/idVendor; echo bbbb > $U/1-2/idProduct; echo 08 > $U/1-2/1-2:1.0/bInterfaceClass
-  USB_SYS=$U $OTR/usb-hold.sh hold 1111:aaaa 2222:bbbb; r=$?; k=$(cat $U/1-1/port-1-1/disable); o=$(cat $U/1-2/port-1-2/disable); rm -rf $U /run/openthinrdp-usb-held
-  [ $r = 0 ] && [ "$k" = 0 ] && [ "$o" = 1 ]'
-
 . /opt/openthinrdp/lib/netif.sh
 # a Wi-Fi card that no driver took (Intel BE201 on Linux 6.12) is named, the others not; a card with its driver is not
 PS=$(mktemp -d)

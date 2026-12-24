@@ -2,7 +2,6 @@
 updates too."""
 
 import re
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,6 +38,8 @@ class Repository:
     def _fetched(self) -> bytes:
         """Its key; Refused when it is not the one known. A maker that changes key is refused until PINS has the new
         one."""
+        import urllib.request  # slow to load, and the kiosk reads the table of the browsers at its start
+
         try:
             with urllib.request.urlopen(self.key, timeout=LONGEST) as answer:
                 key = answer.read()
