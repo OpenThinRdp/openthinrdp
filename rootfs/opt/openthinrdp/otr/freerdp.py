@@ -1,15 +1,16 @@
-"""FreeRDP for one connection: its arguments, its process, what it says. Ours, 3.34 with the events: nothing is asked of
-it first."""
+"""FreeRDP for one connection: its arguments, its process, what it says. Ours is 3.34 with the events; an older one
+(Debian's own, or one pinned) still connects: the program is never asked, only the version of its package."""
 
 import asyncio
 import os
+import re
 import signal
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import conf, events, files, paths, shell, texts
+from . import conf, device, events, files, paths, shell, texts
 from .redirect import Devices
 from .session.progress import End, Progress
 from .signin import tpm
@@ -100,6 +101,12 @@ def _target(settings: conf.Layers, who: Who, server: str, run: Path) -> list[str
     return options
 
 
+def _knows_udp_option() -> bool:
+    """/multitransport:udp is of FreeRDP 3.34: an older one prints its help and ends, no session at all."""
+    version = re.match(r"(\d+)\.(\d+)", device.freerdp())
+    return bool(version) and (int(version[1]), int(version[2])) >= (3, 34)
+
+
 def _network(settings: conf.Layers, *, tcp_only: bool) -> list[str]:
     # /timeout (TcpAckTimeout, 9 s by default) bounds how long the connection may take to become active (a broker
     # preparing a machine took 15 s) and how long the TCP connection beside the UDP tunnel may go unacknowledged (lines
@@ -117,7 +124,7 @@ def _network(settings: conf.Layers, *, tcp_only: bool) -> list[str]:
     transport = settings.get("TRANSPORT")
     if transport == "tcp" or (tcp_only and transport != "udp"):
         return [*options, "/network:lan", "-multitransport"]
-    return [*options, "/network:auto", "/multitransport:udp"]
+    return [*options, "/network:auto", *(["/multitransport:udp"] if _knows_udp_option() else [])]
 
 
 def _display(settings: conf.Layers, desk: Desk) -> list[str]:
@@ -134,8 +141,8 @@ def _display(settings: conf.Layers, desk: Desk) -> list[str]:
     if settings.get("MULTIMON") != "off" and desk.monitors > 1 and desk.apart:
         options.append("/multimon")
     if desk.scale != 100 and "/scale" not in settings.get("RDP_EXTRA"):
-        device = 180 if desk.scale >= 180 else 140 if desk.scale >= 140 else 100
-        options += [f"/scale-desktop:{desk.scale}", f"/scale-device:{device}"]
+        coarse = 180 if desk.scale >= 180 else 140 if desk.scale >= 140 else 100
+        options += [f"/scale-desktop:{desk.scale}", f"/scale-device:{coarse}"]
     return options
 
 

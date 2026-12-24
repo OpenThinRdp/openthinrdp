@@ -4,7 +4,7 @@ import asyncio
 import unittest
 
 from fakes import Device
-from otr import conf, paths
+from otr import conf, device, paths
 from otr.freerdp import Client, Who, arguments
 from otr.redirect import Devices
 
@@ -36,6 +36,24 @@ class Arguments(Device):
             with self.subTest(settings, tcp_only=tcp_only):
                 got = self.of({"tcp_only": tcp_only}, **settings)
                 self.assertEqual([o for o in got if "network" in o or "multitransport" in o], expected)
+
+    def test_udp_is_asked_only_of_a_freerdp_that_knows_the_option(self) -> None:
+        # an older one prints its help and ends: no session at all
+        cases = (
+            ("3.34.2~udp.20261201.914868315+otr1", True),
+            ("3.34.1+dfsg-1~bpo13+1", True),
+            ("4.0.0", True),
+            ("3.100.0", True),
+            ("3.15.0+dfsg-2.1+deb13u3", False),
+            ("3.33~udp", False),
+            ("", False),
+        )
+        for version, udp in cases:
+            with self.subTest(version):
+                self.patch(device, "freerdp", lambda version=version: version)
+                got = self.of()
+                self.assertIn("/network:auto", got)
+                self.assertEqual("/multitransport:udp" in got, udp)
 
     def test_each_setting_and_its_option(self) -> None:
         cases = (

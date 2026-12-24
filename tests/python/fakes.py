@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, connect, hardware, paths, redirect, uevents, x11
+from otr import client, conf, connect, device, hardware, paths, redirect, uevents, x11
 from otr.freerdp import Desk
 from otr.session import hang
 from otr.session.person import Button, Message
@@ -167,6 +167,7 @@ class Device(unittest.TestCase):
             (paths, "USB_HELD", self.folder / "held"),
             (hang, "REPORT", self.folder / "session-hang.log"),
             (client, "ask", self.otrd),
+            (device, "freerdp", lambda: "3.34.2~udp"),  # ours
         ):
             self.patch(owner, name, value)
         for owner, name, result in (
