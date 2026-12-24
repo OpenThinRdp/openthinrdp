@@ -1,6 +1,7 @@
 """The scripts of the site: what is taken from the folder, what runs, as whom and for how long, and who may ask."""
 
 import hashlib
+import json
 import os
 import pwd
 import tempfile
@@ -12,6 +13,9 @@ from fakes import patch_all
 from otr import conf, events, jobs, paths, scripts, shell
 from otr.report import site_scripts as taken
 from otr.report.trust import Manifest, Mode
+
+# the same cases as the manager reads them by
+HEADS = Path(__file__).resolve().parents[1] / "fixtures/script-heads.json"
 
 
 class Room(unittest.TestCase):
@@ -99,17 +103,9 @@ class Found(Room):
             scripts.find("a")
 
     def test_the_head_of_a_script(self) -> None:
-        for text, as_root, seconds in (
-            ("#!/bin/sh\necho\n", False, 60),
-            ("#!/bin/sh\n# run-as: root\n# timeout: 120\necho\n", True, 120),
-            ("# timeout: 99999\n", False, 900),
-            ("# timeout: 0\n", False, 1),
-            ("# run-as: admin\n", False, 60),
-            ("echo\n# run-as: root\n# timeout: 5\n", False, 60),  # not in the head
-            ("\n# run-as: root\r\n", True, 60),
-        ):
-            with self.subTest(text):
-                self.assertEqual(scripts.head(text), (as_root, seconds))
+        for case in json.loads(HEADS.read_text(encoding="ascii")):
+            with self.subTest(case["case"]):
+                self.assertEqual(scripts.head(case["text"]), (case["root"], case["seconds"]))
 
 
 class Launched(Room):

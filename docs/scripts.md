@@ -31,7 +31,8 @@ session open: in `config\jobs.conf` the action is `script` and the text is the n
 ## How it runs
 
 It runs with `/bin/sh`, as the kiosk account (the one of the screen, which has the sound), in a unit of its own that
-nothing waits for. Two lines in the comments at its top change that:
+nothing waits for. Two lines of its head change that. The head is the lines at the very start of the file with `#` in
+their first column: the first line without, an empty one too, ends it.
 
 ```sh
 # run-as: root

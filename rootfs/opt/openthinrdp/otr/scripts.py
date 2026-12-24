@@ -86,14 +86,16 @@ def find(name: str) -> Path:
 
 
 def head(text: str) -> tuple[bool, int]:
-    """What the comments at the top of a script ask: (to run as root, the seconds it may take)."""
+    """What the head of a script asks: (to run as root, the seconds it may take). The head is the lines at the start
+    that have "#" in their first column; the first without, an empty one too, ends it. The manager reads it by the same
+    rule (tests/fixtures/script-heads.json)."""
     as_root, seconds = False, USUAL
-    for line in (line.strip() for line in text.split("\n")):
-        if line and not line.startswith("#"):
+    for line in (line.removesuffix("\r") for line in text.split("\n")):
+        if not line.startswith("#"):
             break
-        if re.fullmatch(r"#\s*run-as:\s*root", line):
+        if re.fullmatch(r"#\s*run-as:\s*root\s*", line, re.ASCII):
             as_root = True
-        elif asked := re.fullmatch(r"#\s*timeout:\s*([0-9]{1,9})", line):
+        elif asked := re.fullmatch(r"#\s*timeout:\s*([0-9]{1,9})\s*", line, re.ASCII):
             seconds = min(max(int(asked[1]), 1), LONGEST)
     return as_root, seconds
 
