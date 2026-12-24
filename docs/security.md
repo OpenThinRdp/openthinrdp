@@ -43,6 +43,8 @@ keyboard is untrusted and that the management folder is readable by the devices 
   device) keeps a device out of the TPM, and puts back in root-only files the secrets of a device that had them there,
   at the next start; set centrally, it counts from the first start after the update. To roll it out, set it off in
   `common.conf`, on for one device, restart that one twice, then remove the line.
+  The credentials of the people who sign in with a PIN or a badge are in the TPM too, each under its own secret; what holds
+  on a stolen device, and what does not, is in [manager.md](manager.md#access-pin-and-badge-instead-of-the-windows-password).
   If the TPM is cleared or replaced, or the disk moved to another device, the secrets cannot be read: an event
   says so, the SSH host keys are created again, and the folder password and the Wi-Fi key must be set again.
 

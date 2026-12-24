@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .. import conf, files
 from ..refused import Refused
-from . import SECRET, USER, attempts, authorization, event, fingerprint, people, tpm
+from . import PIN, USER, attempts, authorization, event, fingerprint, lockout, named_by_user, names, people, tpm
 
 
 def whose(named: str, settings: conf.Layers) -> str:
@@ -22,48 +22,17 @@ def whose(named: str, settings: conf.Layers) -> str:
     return station
 
 
-def _tag(secret: str, primary: Path, work: Path) -> str:
-    try:
-        return fingerprint.of(secret, primary, work)
-    except fingerprint.Changed as why:
-        event(
-            "the fingerprint key answers no more on this start (PCR 7 changed: Secure Boot or its keys); "
-            "the manager enrols everybody again"
-        )
-        raise Refused(6, "") from why
-    except tpm.Failed as why:
-        event(f"the TPM made no fingerprint ({why})")
-        raise Refused(6, "") from why
-
-
 def _nobody(user: str, tried: attempts.Attempts) -> Refused:
     seconds = tried.add(user)
-    event(f"secret of nobody for {user or 'a badge'} ({tried.wrong} wrong in a row)")
+    event(f"wrong secret for {user or 'a badge'} ({tried.wrong} wrong in a row)")
     if tried.blocked:
         event(f"{tried.wrong} wrong in a row, this device takes no more until the manager unblocks it")
         return Refused(5, "")
     return Refused(3, str(seconds))
 
 
-def _opened(person: people.Person, primary: Path, allowed: str, work: Path) -> bytes:
-    if person.kind == "cert":
-        return files.to_bytes(allowed)
-    file = work / "authorization"
-    files.write(file, allowed, 0o600)
-    try:
-        return tpm.unseal(primary, person.folder / "pw", file, work)
-    except tpm.Failed as why:
-        event(f"the TPM did not open the password of {person.id} ({why})")
-        raise Refused(6, "") from why
-
-
-def find(named: str, secret: str, work: Path) -> bytes:
-    """ "KIND ID USER", a line, and the credential: the PIN of the key, or the password. Under LOCK: tries at the same
-    moment would each count one more from the same number, and the limits never be reached."""
-    if os.geteuid():
-        raise Refused(2, "")
-    settings = conf.Layers()
-    user = whose(named, settings)
+def _tries() -> attempts.Attempts:
+    """The wrong ones before this secret, which may be tried."""
     tried = attempts.Attempts.read()
     if tried.blocked:
         raise Refused(5, "")
@@ -74,16 +43,52 @@ def find(named: str, secret: str, work: Path) -> bytes:
     except OSError as why:
         event(f"the wrong ones cannot be counted ({why})")
         raise Refused(6, "") from why
+    if seconds := lockout.wait():
+        event("the TPM counted too many wrong ones: one more in a while, or when the manager unblocks the device")
+        raise Refused(4, str(seconds))
+    return tried
+
+
+def _person(user: str, secret: str, primary: Path, work: Path, *, by_name: bool) -> people.Person | None:
+    if by_name:
+        return people.find("", user) if PIN.fullmatch(secret) else None
+    name = names(secret)
+    return people.find(fingerprint.of(name, primary, work), user) if name else None
+
+
+def _opened(person: people.Person, secret: str, primary: Path, work: Path) -> bytes | None:
+    """None: the secret is not theirs."""
+    file = work / "authorization"
+    files.write(file, authorization(secret), 0o600)
     try:
+        return tpm.unseal(primary, person.folder / "opens", file, work)
+    except tpm.Failed as why:
+        if tpm.WRONG in why.args[0].lower():
+            return None
+        raise
+
+
+def find(named: str, secret: str, work: Path) -> bytes:
+    """ "KIND ID USER", a line, and the credential: the PIN of the key, or the password. Under LOCK: tries at the same
+    moment would each count one more from the same number, and the limits never be reached."""
+    if os.geteuid():
+        raise Refused(2, "")
+    settings = conf.Layers()
+    user = whose(named, settings)
+    try:
+        tried = _tries()
         primary = tpm.primary(work)
+        person = _person(user, secret, primary, work, by_name=named_by_user(settings))
+        opened = _opened(person, secret, primary, work) if person else None
+    except fingerprint.Lost as why:
+        event("the TPM was cleared, or is another one: nobody can sign in until the manager enrols everybody again")
+        raise Refused(6, "") from why
     except tpm.Failed as why:
         event(f"the TPM did not answer ({why})")
         raise Refused(6, "") from why
-    person = people.find(_tag(secret, primary, work), user) if SECRET.fullmatch(secret) else None
-    if not person:
-        raise _nobody(user, tried)
-    credential = _opened(person, primary, authorization(secret), work)
+    if not person or opened is None:
+        raise _nobody(person.user if person else user, tried)
     enrolled = [each.user for each in people.enrolled()]
     tried.got_in(person.user, enrolled, pin_alone=settings.get("SIGNIN") == "pin")
     event(f"{person.id} for {person.user}")
-    return files.to_bytes(f"{person.kind} {person.id} {person.user}\n") + credential + b"\n"
+    return files.to_bytes(f"{person.kind} {person.id} {person.user}\n") + opened + b"\n"

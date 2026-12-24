@@ -6,18 +6,20 @@ import contextlib
 import hashlib
 import os
 import pwd
+import secrets
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import files, paths, shell, signed
+from .. import conf, files, paths, shell, signed
 from ..refused import Refused
-from . import FOLDER, SECRET, USER, authorization, event, fingerprint, people, tpm
+from . import FOLDER, PIN, USER, authorization, event, fingerprint, named_by_user, names, people, tpm
 
 MOST = 1 << 16  # bytes of a certificate
-AGAIN = (
-    "the fingerprint key of this device answers no more on this start (PCR 7 changed: Secure Boot or its keys): "
-    "forget all, then enrol everybody again"
+AGAIN = "the TPM of this device was cleared, or is another one: forget all, then enrol everybody again"
+NO_SECRET = (
+    "the secret is the PIN of a user (4 to 12 digits), the PIN of a station (6 to 12 digits), a badge alone (6 to 64 "
+    "digits and lower case letters), or a badge (from 4), a + and a PIN"
 )
 
 
@@ -41,36 +43,47 @@ def may(who: Newcomer) -> None:
         )
 
 
-def _tag(secret: str, primary: Path, work: Path) -> str:
+def _name(secret: str) -> str:
+    """What the fingerprint is made of; "" when the user typed says whose the secret is."""
+    by_name = named_by_user(conf.Layers())
+    name = "" if by_name else names(secret)
+    if not (name or (by_name and PIN.fullmatch(secret))):
+        raise Refused(2, NO_SECRET)
+    return name
+
+
+def _tag(name: str, primary: Path, work: Path) -> str:
+    """The key is made for a person without a fingerprint too: it tells that the TPM is still the one of everybody."""
     people.readable(FOLDER)
     if not fingerprint.there():
         fingerprint.make(primary, work)
     try:
-        return fingerprint.of(secret, primary, work)
-    except fingerprint.Changed as why:
+        tag = fingerprint.of(name, primary, work)
+    except fingerprint.Lost as why:
         raise Refused(6, AGAIN) from why
+    return tag if name else ""
 
 
 def enrol(who: Newcomer, secret: str, password: str, work: Path) -> str:
     """Returns the certificate request of a "cert". PASSWORD: of Windows, for the other kind."""
-    if not SECRET.fullmatch(secret):
-        raise Refused(
-            2,
-            "the secret is a PIN of 4 to 12 digits, a badge of 4 to 64 digits and lower case letters, "
-            "or a badge, a + and a PIN",
-        )
+    name = _name(secret)
+    if who.kind == "password" and not password:
+        raise Refused(2, "no password")
     primary = tpm.primary(work)
-    tag = _tag(secret, primary, work)
+    tag = _tag(name, primary, work)
     if people.taken(tag, who.id):
-        raise Refused(8, "another person of this device has the same secret")
-    allowed = work / "authorization"
+        raise Refused(8, "another person of this device has the same PIN or badge")
+    allowed, opens = work / "authorization", work / "opens"
     files.write(allowed, authorization(secret), 0o600)
+    # the PIN of a key is one the TPM alone knows: never made of the secret, as Windows gets it
+    files.write(opens, secrets.token_hex(16) if who.kind == "cert" else password, 0o600)
     request = ""
     with people.new(who.id, who.user, tag) as folder:
+        tpm.seal(primary, opens, allowed, folder / "opens")
+        for file in folder.iterdir():
+            file.chmod(0o600)
         if who.kind == "cert":
-            request = _key(who.id, folder, allowed, work / "request")
-        else:
-            _password(password, folder, allowed, primary, work / "password")
+            request = _key(who.id, folder, opens, work / "request")
     if request:
         event(f"key made in the TPM for {who.id} ({who.user}), certificate request ready")
     else:
@@ -79,22 +92,13 @@ def enrol(who: Newcomer, secret: str, password: str, work: Path) -> str:
     return request
 
 
-def _password(password: str, folder: Path, allowed: Path, primary: Path, typed: Path) -> None:
-    if not password:
-        raise Refused(2, "no password")
-    files.write(typed, password, 0o600)
-    tpm.seal(primary, typed, allowed, folder / "pw")
-    for file in folder.iterdir():
-        file.chmod(0o600)
-
-
-def _key(ident: str, folder: Path, allowed: Path, request: Path) -> str:
+def _key(ident: str, folder: Path, its_pin: Path, request: Path) -> str:
     """The name in the request does not matter: the authority takes the one of the user from the directory."""
     key = folder / "key.tss"
-    tpm.run(paths.HOME / "run", "signin.tpm_key", key, typed=files.value(allowed))
+    tpm.run(paths.HOME / "run", "signin.tpm_key", key, typed=files.value(its_pin))
     providers = ("-provider", "tpm2", "-provider", "default")
     subject = ("-subj", f"/CN={ident}", "-out", request)
-    tpm.run("openssl", "req", *providers, "-new", "-key", key, "-passin", f"file:{allowed}", *subject)
+    tpm.run("openssl", "req", *providers, "-new", "-key", key, "-passin", f"file:{its_pin}", *subject)
     files.write(folder / "req.pub", f"{public_key('req', request)}\n", 0o600)
     # the FreeRDP of the kiosk reads it, no other account does
     os.chown(key, -1, pwd.getpwnam(paths.KIOSK_USER).pw_gid)

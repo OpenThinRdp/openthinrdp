@@ -25,20 +25,23 @@ PASSWORD = "0123456789abcdef0123"  # of the lockout
 
 
 class Tpm:
-    """tpm2-tools and OpenSSL with the provider of the TPM."""
+    """tpm2-tools and OpenSSL with the provider of the TPM. It counts the wrong authorizations as a TPM does, and what
+    another one made, or it itself before it was cleared, does not load."""
 
     def __init__(self) -> None:
         self.lockout, self.cleared, self.limits = "", False, ""
         self.endorsement = False
-        self.start = "usual"  # PCR 7
+        self.seed = "first"
+        self.wrong = 0
         self.ran: list[tuple[str, ...]] = []
 
     def output(self, *said: str | Path, **more: object) -> str:
         if said[0] == "tpm2_getcap":
             sets = {"owner": False, "endorsement": self.endorsement, "lockout": bool(self.lockout)}
-            return "".join(f"  {name}AuthSet:  {int(is_set)}\n" for name, is_set in sets.items())
-        if said[0] == "tpm2_pcrread":
-            return "  sha256:\n    7 : 0x00AB\n" if "sha256:7" in said else ""
+            numbers = {"LOCKOUT_COUNTER": self.wrong, "MAX_AUTH_FAIL": 32, "LOCKOUT_INTERVAL": 3600}
+            return "".join(f"  {name}AuthSet:  {int(is_set)}\n" for name, is_set in sets.items()) + "".join(
+                f"TPM2_PT_{name}: 0x{number:X}\n" for name, number in numbers.items()
+            )
         return shell_output(*said)
 
     def run(self, *words: str | Path, typed: str = "") -> None:
@@ -65,33 +68,31 @@ class Tpm:
     def createprimary(self, words: list[str]) -> None:
         Path(self.after(words, "-c")).touch()
 
-    startauthsession = flushcontext = lambda self, words: None
-
-    def policypcr(self, words: list[str]) -> None:
-        if "-L" in words:
-            Path(self.after(words, "-L")).write_text(self.start)
-
     def create(self, words: list[str]) -> None:
         private = Path(self.after(words, "-r"))
+        parts = [self.seed.encode()]
         if "-i" in words:
-            private.write_bytes(self.secret(self.after(words, "-p")) + b"\n" + self.secret(self.after(words, "-i")))
-        else:
-            private.write_bytes(self.secret(self.after(words, "-L")))
+            parts += [self.secret(self.after(words, "-p")), self.secret(self.after(words, "-i"))]
+        private.write_bytes(b"\n".join(parts))
         Path(self.after(words, "-u")).write_text("public")
 
     def load(self, words: list[str]) -> None:
-        shutil.copy(self.after(words, "-r"), self.after(words, "-c"))
+        kept = Path(self.after(words, "-r")).read_bytes()
+        if kept.partition(b"\n")[0] != self.seed.encode():
+            raise tpm.Failed("ERROR: Esys_Load(0x1DF)\nintegrity check failed")
+        Path(self.after(words, "-c")).write_bytes(kept)
 
     def unseal(self, words: list[str]) -> None:
-        asked, _, data = Path(self.after(words, "-c")).read_bytes().partition(b"\n")
+        if self.wrong >= 32:
+            raise tpm.Failed("ERROR: 0x921 the TPM is in DA lockout mode")
+        _, asked, data = Path(self.after(words, "-c")).read_bytes().split(b"\n", 2)
         if asked != self.secret(self.after(words, "-p")):
-            raise tpm.Failed("ERROR: 0x98e authorization failure, DA counter incremented")
+            self.wrong += 1
+            raise tpm.Failed("ERROR: Esys_Unseal(0x98E)\nauthorization failure, DA counter incremented")
         Path(self.after(words, "-o")).write_bytes(data)
 
     def hmac(self, words: list[str]) -> None:
-        if Path(self.after(words, "-c")).read_text() != self.start:
-            raise tpm.Failed("ERROR: Esys_HMAC(0x99D)\npolicy check failed")
-        tag = hmac.new(b"of the TPM", Path(words[-1]).read_bytes(), "sha256").digest()
+        tag = hmac.new(self.seed.encode(), Path(words[-1]).read_bytes(), "sha256").digest()
         Path(self.after(words, "-o")).write_bytes(tag)
 
     def dictionarylockout(self, words: list[str]) -> None:
@@ -100,7 +101,7 @@ class Tpm:
         elif self.secret(self.after(words, "-p")).decode() != self.lockout:
             raise tpm.Failed("ERROR: 0x98e")
         else:
-            self.cleared = True
+            self.cleared, self.wrong = True, 0
 
     def changeauth(self, words: list[str]) -> None:
         self.lockout = self.secret(words[-1]).decode()
@@ -139,7 +140,7 @@ class Room(Device):
         self.addCleanup(os.umask, os.umask(0o022))
 
     def station(self) -> None:
-        self.settings(SIGNIN="pin", SIGNIN_DESKTOP="station", DEFAULT_USER="PESA-1")
+        self.settings(SIGNIN="pin", SIGNIN_DESKTOP="station", DEFAULT_USER="SCALE-1")
 
     def ask(self, *arguments: str, typed: str | bytes = "") -> tuple[int, str]:
         """The exit code, and what the output says; what goes to the other is in self.why."""
@@ -154,7 +155,7 @@ class Room(Device):
         self.why = why.getvalue()
         return code, out.buffer.getvalue().decode()  # type: ignore[attr-defined]
 
-    def enrol(self, ident: str, secret: str, user: str = "PESA-1", password: str = "Password.Pesa1") -> int:
+    def enrol(self, ident: str, secret: str, user: str = "SCALE-1", password: str = "Password.Scale1") -> int:
         return self.ask("enroll", ident, "password", user, typed=f"{secret}\n{password}\n")[0]
 
     def find(self, secret: str, *user: str) -> tuple[int, str]:
@@ -177,32 +178,31 @@ class Room(Device):
 class Enrolled(Room):
     def setUp(self) -> None:
         super().setUp()
-        self.assertEqual((self.enrol("mario", "482691735204"), self.enrol("anna", "7731")), (0, 0))
+        self.assertEqual((self.enrol("mario", "482691735204"), self.enrol("anna", "773195")), (0, 0))
 
     def test_each_secret_opens_the_password_of_its_person(self) -> None:
-        self.assertEqual(self.find("7731", "PESA-1"), (0, "password anna PESA-1\nPassword.Pesa1\n"))
-        self.assertRegex(self.status()[-1], r"\Aperson=mario password PESA-1 \d{4}-\d\d-\d\dT\d\d:\d\d\Z")
+        self.assertEqual(self.find("773195", "SCALE-1"), (0, "password anna SCALE-1\nPassword.Scale1\n"))
+        self.assertRegex(self.status()[-1], r"\Aperson=mario password SCALE-1 \d{4}-\d\d-\d\dT\d\d:\d\d\Z")
 
     def test_a_password_comes_out_as_it_went_in(self) -> None:
-        self.assertEqual(self.enrol("bea", "8899", password="  pàss wörd\\ "), 0)
-        self.assertEqual(self.find("8899")[1], "password bea PESA-1\n  pàss wörd\\ \n")
+        self.assertEqual(self.enrol("bea", "889900", password="  pàss wörd\\ "), 0)
+        self.assertEqual(self.find("889900")[1], "password bea SCALE-1\n  pàss wörd\\ \n")
 
     def test_the_same_secret_is_of_one_person_only(self) -> None:
         self.assertEqual(self.enrol("luca", "482691735204"), 8)
         self.assertFalse((self.signin / "p/luca").exists())
-        self.assertEqual(self.enrol("anna", "7731"), 0)  # enrolled again: her own is not somebody else's
+        self.assertEqual(self.enrol("anna", "773195"), 0)  # enrolled again: theirs is not somebody else's
         (self.signin / "p/anna").rename(self.signin / "p/zeta.new")  # one waiting for the certificate counts too
-        self.assertEqual(self.enrol("luca", "7731"), 8)
+        self.assertEqual(self.enrol("luca", "773195"), 8)
 
     def test_what_root_keeps_and_what_the_kiosk_reads(self) -> None:
         for name in (
             "fp.priv",
             "fp.pub",
-            "fp.bank",
             "p/mario/tag",
             "p/mario/user",
-            "p/mario/pw.priv",
-            "p/mario/pw.pub",
+            "p/mario/opens.priv",
+            "p/mario/opens.pub",
         ):
             with self.subTest(name):
                 self.assertEqual(self.mode(self.signin / name), 0o600)
@@ -219,44 +219,38 @@ class Enrolled(Room):
         self.assertEqual(list(self.run_folder.iterdir()), [])  # the work folder is gone
 
     def test_a_station_is_for_its_own_user_whatever_is_asked(self) -> None:
-        self.assertEqual(self.find("7731", "SOMEONE-ELSE")[1].splitlines()[0], "password anna PESA-1")
+        self.assertEqual(self.find("773195", "SOMEONE-ELSE")[1].splitlines()[0], "password anna SCALE-1")
         self.settings(SIGNIN="pin", SIGNIN_DESKTOP="station")
-        self.assertEqual(self.find("7731", "PESA-1")[0], 7)
+        self.assertEqual(self.find("773195", "SCALE-1")[0], 7)
 
-    def test_a_desktop_of_their_own(self) -> None:
-        """The PIN opens the one typed, in any case; with nobody typed (a badge) the secret says who."""
+    def test_a_badge_for_a_desktop_of_their_own(self) -> None:
+        """The badge says who; a user typed has to be theirs."""
         self.settings(SIGNIN="badge", SIGNIN_DESKTOP="personal")
-        self.enrol("rossi", "5555", "ROSSI", "Pw")
-        self.assertEqual(self.find("5555", "rossi"), (0, "password rossi ROSSI\nPw\n"))
-        self.assertEqual(self.find("5555"), (0, "password rossi ROSSI\nPw\n"))
-        self.assertEqual(self.find("5555", "BIANCHI")[0], 3)
+        self.enrol("rossi", "04a1b2c3", "ROSSI", "Pw")
+        self.assertEqual(self.find("04a1b2c3", "rossi"), (0, "password rossi ROSSI\nPw\n"))
+        self.assertEqual(self.find("04a1b2c3"), (0, "password rossi ROSSI\nPw\n"))
+        self.assertEqual(self.find("04a1b2c3", "BIANCHI")[0], 3)
 
-    def test_another_start_of_the_device(self) -> None:
+    def test_a_tpm_cleared_or_another_one(self) -> None:
         """Nothing is found, nothing counted; the manager is told, and enrols everybody again."""
-        self.tpm.start = "Secure Boot off"
-        self.assertEqual(self.find("7731"), (6, ""))
-        self.assertIn("fp=broken", self.status())
+        self.tpm.seed = "second"
+        self.assertEqual(self.find("773195"), (6, ""))
+        self.assertIn("fp=lost", self.status())
         self.assertEqual(self.counted(), "0")
-        self.assertIn("answers no more on this start", self.events())
-        self.assertEqual(self.enrol("eva", "9999"), 6)
+        self.assertIn("the TPM was cleared, or is another one", self.events())
+        self.assertEqual(self.enrol("eva", "999001"), 6)
         self.assertIn("forget all, then enrol everybody again", self.why)
         self.assertEqual(self.ask("forget", "all")[0], 0)
         self.assertIn("fp=none", self.status())
-        self.assertEqual((self.enrol("eva", "9999"), self.find("9999")[0]), (0, 0))
+        self.assertEqual((self.enrol("eva", "999001"), self.find("999001")[0]), (0, 0))
         self.assertIn("fp=ok", self.status())
-
-    def test_a_session_that_does_not_close_hides_nothing(self) -> None:
-        with mock.patch.object(self.tpm, "flushcontext", side_effect=tpm.Failed("no such session")):
-            self.assertEqual(self.find("7731")[0], 0)
-            self.tpm.start = "Secure Boot off"
-            self.assertIn("fp=broken", self.status())
 
     def test_the_tpm_does_not_answer(self) -> None:
         with mock.patch.object(self.tpm, "createprimary", side_effect=tpm.Failed("busy\nnow")):
-            self.assertEqual(self.find("7731")[0], 6)
+            self.assertEqual(self.find("773195")[0], 6)
             self.assertIn("fp=unknown", self.status())
         with mock.patch.object(self.tpm, "unseal", side_effect=tpm.Failed("busy")):
-            self.assertEqual(self.find("7731"), (6, ""))
+            self.assertEqual(self.find("773195"), (6, ""))
         self.assertIn("the TPM did not answer (busy now)", self.events())
         self.assertEqual(self.counted(), "0")
 
@@ -300,21 +294,21 @@ class Enrolled(Room):
 
     def test_only_root_asks(self) -> None:
         with mock.patch.object(os, "geteuid", return_value=1000):
-            self.assertEqual(self.find("7731"), (2, ""))
-        self.assertEqual(self.ask("find", "rossi", "extra", typed="7731\n")[0], 2)
-        self.assertEqual(self.find("7731", "a b")[0], 2)
+            self.assertEqual(self.find("773195"), (2, ""))
+        self.assertEqual(self.ask("find", "rossi", "extra", typed="773195\n")[0], 2)
+        self.assertEqual(self.find("773195", "a b")[0], 2)
 
 
 class Counted(Room):
     def setUp(self) -> None:
         super().setUp()
-        self.enrol("mario", "4826")
+        self.enrol("mario", "482691")
 
     def test_a_wait_from_the_fifth_on_for_the_right_one_too(self) -> None:
         for _ in range(4):
-            self.assertEqual(self.find("0000"), (3, "0\n"))
-        self.assertEqual(self.find("0000"), (3, "60\n"))
-        code, seconds = self.find("4826")
+            self.assertEqual(self.find("000000"), (3, "0\n"))
+        self.assertEqual(self.find("000000"), (3, "60\n"))
+        code, seconds = self.find("482691")
         self.assertEqual(code, 4)
         self.assertTrue(50 < int(seconds) <= 60)
         self.assertEqual(self.counted(), "5")
@@ -323,17 +317,17 @@ class Counted(Room):
         waits = []
         for times in range(5, 19):
             self.wrong(times)
-            waits.append(int(self.find("0000")[1]))
+            waits.append(int(self.find("000000")[1]))
         self.assertEqual(waits[:4], [120, 240, 480, 960])
         self.assertEqual(waits[-1], 86400)
 
     def test_at_twenty_nothing_opens_until_the_manager_says(self) -> None:
         self.wrong(19)
-        self.assertEqual((self.find("0000"), self.find("4826")), ((5, ""), (5, "")))
+        self.assertEqual((self.find("000000"), self.find("482691")), ((5, ""), (5, "")))
         self.assertIn("blocked=yes", self.status())
         self.assertIn("20 wrong in a row, this device takes no more", self.events())
         self.assertEqual(self.ask("unlock", typed="\n")[0], 0)
-        self.assertEqual(self.find("4826")[0], 0)
+        self.assertEqual(self.find("482691")[0], 0)
         self.assertFalse(self.fails.exists())
 
     def test_what_is_no_secret_counts_as_a_wrong_one(self) -> None:
@@ -343,18 +337,18 @@ class Counted(Room):
     def test_what_cannot_be_counted_is_not_tried(self) -> None:
         """On a full disk every wrong one would be free."""
         with mock.patch.object(files, "write", side_effect=OSError(28, "No space left on device")):
-            self.assertEqual((self.find("0000"), self.find("4826")), ((6, ""), (6, "")))
+            self.assertEqual((self.find("000000"), self.find("482691")), ((6, ""), (6, "")))
         self.assertIn("cannot be counted ([Errno 28] No space left on device)", self.events())
-        self.assertEqual(self.find("4826")[0], 0)
+        self.assertEqual(self.find("482691")[0], 0)
 
     def test_who_gets_in_forgets_their_own_wrong_ones_only(self) -> None:
         self.settings(SIGNIN="pin", SIGNIN_DESKTOP="personal")
         self.enrol("rossi", "5555", "ROSSI")
         self.enrol("verdi", "6666", "VERDI")
         for user in ("Rossi", "nobody-here", "verdi"):
-            self.find("0000", user)
+            self.assertEqual(self.find("0000", user)[0], 3)
         self.find("0000")
-        self.find("6666", "verdi")
+        self.assertEqual(self.find("6666", "verdi")[0], 0)
         self.assertEqual(self.counted(), "2")  # of rossi, and the one for no name
         self.find("5555", "rossi")
         self.assertEqual(self.counted(), "1")
@@ -373,7 +367,7 @@ class Counted(Room):
 
         def one() -> None:
             with files.locked(command.LOCK, 5), tempfile_folder() as work, contextlib.suppress(find.Refused):
-                find.find("", "0000", work)
+                find.find("", "000000", work)
 
         with mock.patch.object(self.tpm, "hmac", hmac_slow):
             tries = [threading.Thread(target=one) for _ in range(4)]
@@ -392,6 +386,45 @@ class Counted(Room):
         self.assertEqual(self.counted(), "3")
 
 
+class CountedByTheTpm(Room):
+    """The PIN of somebody known is tried on what the TPM keeps for them, and there only: started from a stick by who
+    took it away, the device says no more than the TPM does."""
+
+    def test_the_wrong_pin_of_a_badge(self) -> None:
+        self.settings(SIGNIN="badge-pin", SIGNIN_DESKTOP="personal")
+        self.enrol("bea", "04a1b2c3+2468", "BEA", "Pw")
+        self.assertEqual((self.find("04a1b2c3+2469")[0], self.find("ffffffff+2468")[0]), (3, 3))
+        self.assertEqual((self.tpm.wrong, self.counted()), (1, "2"))
+        self.assertIn("wrong secret for BEA (1 wrong in a row)", self.events())
+        self.assertEqual(self.find("04a1b2c3+2468"), (0, "password bea BEA\nPw\n"))
+        self.assertEqual(self.enrol("luca", "04a1b2c3+9753", "LUCA"), 8)  # the badge says whose it is
+
+    def test_the_wrong_pin_of_a_user(self) -> None:
+        """Two may have the same one, and nothing on the device is made of it."""
+        self.settings(SIGNIN="pin", SIGNIN_DESKTOP="personal")
+        self.assertEqual((self.enrol("rossi", "5555", "ROSSI", "Pw"), self.enrol("verdi", "5555", "VERDI")), (0, 0))
+        self.assertEqual((self.signin / "p/rossi/tag").read_text(), "\n")
+        self.assertEqual(self.find("5555", "rossi"), (0, "password rossi ROSSI\nPw\n"))
+        self.assertEqual((self.find("5556", "Rossi")[0], self.find("5555")[0]), (3, 3))
+        self.assertEqual(self.tpm.wrong, 1)
+
+    def test_the_last_tries_are_for_the_secrets_of_the_device(self) -> None:
+        """A TPM that reached its limit does not open the password of the folder either."""
+        self.enrol("mario", "482691")
+        self.tpm.wrong = lockout.MOST - lockout.KEPT
+        self.assertEqual(self.find("482691"), (4, "3600\n"))
+        self.assertIn("blocked=yes", self.status())
+        self.assertIn("the TPM counted too many wrong ones", self.events())
+        self.tpm.wrong -= 1
+        self.assertEqual(self.find("482691")[0], 0)
+
+    def test_a_tpm_that_does_not_say_how_many_tries_nothing(self) -> None:
+        self.enrol("mario", "482691")
+        with mock.patch.object(tpm, "_properties", return_value=""):
+            self.assertEqual(self.find("482691"), (6, ""))
+            self.assertIn("blocked=no", self.status())
+
+
 @contextlib.contextmanager
 def tempfile_folder():
     with command.tempfile.TemporaryDirectory() as folder:
@@ -408,27 +441,29 @@ class Refusals(Room):
         ):
             with self.subTest((ident, kind, user)):
                 self.assertEqual(self.ask("enroll", ident, kind, user, typed="1234\npw\n")[0], 2)
-        for secret in ("123", "04A1B2C3", "04a1 b2", "04a1b2+12ab", "04a1b2+123", "#1234", "", "1" * 65):
+        for secret in ("4826", "04A1B2C3", "04a1 b2", "04a1b2+12ab", "04a1b2+123", "#123456", "", "1" * 65):
             with self.subTest(secret):
                 self.assertEqual(self.enrol("p1", secret), 2)
-                self.assertIn("a PIN of 4 to 12 digits, a badge of 4 to 64", self.why)
-        self.assertEqual(self.enrol("p1", "1234", password=""), 2)
+                self.assertIn("the PIN of a station (6 to 12 digits), a badge alone (6 to 64", self.why)
+        self.assertEqual(self.enrol("p1", "482691", password=""), 2)
+        self.settings(SIGNIN="pin", SIGNIN_DESKTOP="personal")
+        self.assertEqual((self.enrol("p1", "482"), self.enrol("p1", "04a1b2c3")), (2, 2))
         self.assertFalse((self.signin / "p").is_dir() and list((self.signin / "p").iterdir()))
 
     def test_without_a_tpm_of_ours(self) -> None:
         self.tpm.endorsement = True
-        self.assertEqual((self.enrol("p1", "1234"), self.status()[0]), (7, "tpm=foreign"))
+        self.assertEqual((self.enrol("p1", "482691"), self.status()[0]), (7, "tpm=foreign"))
         self.version.write_text("1\n")
-        self.assertEqual((self.enrol("p1", "1234"), self.find("1234")[0], self.status()[0]), (7, 7, "tpm=no"))
+        self.assertEqual((self.enrol("p1", "482691"), self.find("482691")[0], self.status()[0]), (7, 7, "tpm=no"))
         self.assertEqual(self.ask("lockout", typed=f"{PASSWORD}\n")[0], 7)
 
     def test_an_enrolment_that_fails_leaves_nothing(self) -> None:
         with mock.patch.object(self.tpm, "create", side_effect=tpm.Failed("no room\nin the TPM")):
-            self.assertEqual(self.enrol("p1", "1234"), 6)
+            self.assertEqual(self.enrol("p1", "482691"), 6)
             self.assertIn("no room\nin the TPM", self.why)
-        self.enrol("p1", "1234")
+        self.enrol("p1", "482691")
         with mock.patch.object(tpm, "seal", side_effect=tpm.Failed("no")):
-            self.assertEqual(self.enrol("p2", "5678"), 6)
+            self.assertEqual(self.enrol("p2", "517392"), 6)
         self.assertEqual([p.name for p in (self.signin / "p").iterdir()], ["p1"])
 
     def test_the_commands_there_are(self) -> None:
@@ -442,7 +477,7 @@ class Lockout(Room):
         self.assertEqual(self.ask("lockout", typed="short\n")[0], 2)
         self.assertIn("lockout=open", self.status())
         self.assertEqual(self.ask("lockout", typed=f"{PASSWORD}\n")[0], 0)
-        self.assertEqual((self.tpm.lockout, self.tpm.limits), (PASSWORD, "-n 32 -t 7200 -l 86400"))
+        self.assertEqual((self.tpm.lockout, self.tpm.limits), (PASSWORD, "-n 32 -t 3600 -l 86400"))
         self.assertIn("lockout=ours", self.status())
         self.assertEqual(self.ask("lockout", typed="another-password-of-it\n")[0], 0)
         self.assertEqual(self.tpm.lockout, PASSWORD)
@@ -469,12 +504,13 @@ class Certificate(Room):
         return subprocess.run(words, check=True, capture_output=True).stdout
 
     def test_from_the_request_to_the_certificate(self) -> None:
-        code, request = self.ask("enroll", "p1", "cert", "PESA-1", typed="4826\n")
+        code, request = self.ask("enroll", "p1", "cert", "SCALE-1", typed="482691\n")
         self.assertEqual((code, request.splitlines()[0]), (0, "-----BEGIN CERTIFICATE REQUEST-----"))
         waiting = self.signin / "p/p1.new"
-        self.assertEqual(self.tpm.typed, signin.authorization("4826"))
-        self.assertEqual(len(self.tpm.typed), 32)
+        self.assertRegex(self.tpm.typed, r"\A[0-9a-f]{32}\Z")
+        self.assertNotEqual(self.tpm.typed, signin.authorization("482691"))  # Windows gets it
         self.assertFalse([words for words in self.tpm.ran if self.tpm.typed in " ".join(words)])
+        self.assertEqual(self.mode(waiting / "opens.priv"), 0o600)
         self.assertEqual((self.mode(waiting / "key.tss"), (waiting / "key.tss").group()), (0o640, "kiosk"))
         self.assertFalse([line for line in self.status() if line.startswith("person=")])
 
@@ -485,8 +521,9 @@ class Certificate(Room):
         self.assertEqual(self.ask("install", "p1", typed=self.certificate(waiting / "key.tss"))[0], 0)
         self.assertEqual(self.mode(self.signin / "p/p1/cert.pem"), 0o644)
         self.assertRegex(self.events(), r"certificate of p1 installed \(valid until .+ GMT\)")
-        self.assertRegex(self.status()[-1], r"\Aperson=p1 cert PESA-1 ")
-        self.assertEqual(self.find("4826"), (0, f"cert p1 PESA-1\n{self.tpm.typed}\n"))
+        self.assertRegex(self.status()[-1], r"\Aperson=p1 cert SCALE-1 ")
+        self.assertEqual(self.find("482691"), (0, f"cert p1 SCALE-1\n{self.tpm.typed}\n"))
+        self.assertEqual((self.find("482692")[0], self.tpm.wrong), (3, 0))
 
     def test_without_a_request(self) -> None:
         self.assertEqual((self.ask("install", "p1")[0], self.ask("install", "../x")[0]), (5, 2))

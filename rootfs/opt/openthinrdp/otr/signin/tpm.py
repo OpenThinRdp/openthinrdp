@@ -13,6 +13,9 @@ OPENSSL = {"OPENSSL_CONF": str(paths.HOME / "lib/openssl-tpm2.cnf"), "TPM2OPENSS
 TOOLS = {"TPM2TOOLS_TCTI": f"device:{DEVICE}"}
 
 
+WRONG = "0x98e"  # TPM_RC_AUTH_FAIL: not the authorization, and counted
+
+
 class Failed(Exception):
     """What it answered, whole in its argument; as text, short for the events."""
 
@@ -25,17 +28,22 @@ def there() -> bool:
     return DEVICE.is_char_device() and version == "2" and shutil.which("tpm2_hmac") is not None
 
 
+def _properties() -> str:
+    return shell.output("tpm2_getcap", "properties-variable", env=TOOLS)
+
+
 def passwords() -> set[str]:
     """Of what one is set: "lockout", "endorsement", "owner"."""
-    return set(re.findall(r"(\w+)AuthSet: *1", shell.output("tpm2_getcap", "properties-variable", env=TOOLS)))
+    return set(re.findall(r"(\w+)AuthSet: *1", _properties()))
 
 
-def bank() -> str:
-    """The hashes it keeps of the start of the device (PCR)."""
-    for name in ("sha256", "sha1"):
-        if re.search(r"\b7 *: *0x", shell.output("tpm2_pcrread", f"{name}:7", env=TOOLS)):
-            return name
-    raise Failed("the TPM keeps no PCR 7")
+def wrong_ones() -> tuple[int, int, int]:
+    """The wrong authorizations it counted, how many close it, the seconds until it forgets one."""
+    found = {name: int(number, 16) for name, number in re.findall(r"TPM2_PT_(\w+): *(0x[0-9A-Fa-f]+)", _properties())}
+    try:
+        return found["LOCKOUT_COUNTER"], found["MAX_AUTH_FAIL"], found["LOCKOUT_INTERVAL"]
+    except KeyError as why:
+        raise Failed(f"the TPM does not say its {why}") from why
 
 
 def run(*command: str | Path, typed: str = "") -> None:

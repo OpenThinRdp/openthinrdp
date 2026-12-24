@@ -309,11 +309,19 @@ is never taken by its name, so the one of a till keeps typing into Windows. Prin
 a new code makes the old card worthless at every device. A QR card can be copied with a photo: where that matters, sign
 in with **badge and PIN**.
 
-**How the device knows the person.** The PIN or badge typed is matched through a fingerprint made by a key inside the
-TPM that works only when the device started as usual (Secure Boot state, PCR 7): a disk copied elsewhere or a system
-started from a stick cannot use it. The device counts the wrong ones in a row: from 5 on a wait of 1 minute that doubles
-each time, at 20 it takes no more until the manager unblocks it (**Unblock** on the device). The TPM keeps its own limit
-under that, with a lockout password of the manager kept in the vault.
+**How long a PIN has to be.** 4 to 12 digits where something else says who the person is: the badge, or the Windows user
+typed. At a station with the PIN alone, 6 at least: there the PIN also says who the person is.
+
+**Wrong ones.** The device counts those in a row: from 5 on a wait of 1 minute that doubles each time, at 20 it takes no
+more until the manager unblocks it (**Unblock** on the device). The TPM counts too, and nobody at the device can clear
+it: its lockout has a password of the manager, kept in the vault. After 28 it takes one more an hour.
+
+**A device that is stolen.** The disk alone, read elsewhere, opens nothing: the credentials open in that TPM only. Who has
+the whole device and starts a system of their own on it is held by the TPM, one try an hour: with **badge and PIN**, or
+with the user typed, a PIN of 4 digits lasts for months. A **PIN alone at a station** is weaker: which PIN is somebody's
+can be asked without a limit, so 6 digits last about a day and every digit more ten times as long. Where devices can be
+taken away choose badge and PIN, set a password on the firmware setup and start from the disk only. In any case change the
+passwords of the accounts it had, or revoke their certificates.
 
 **Two ways to sign in Windows**, chosen by the manager:
 
