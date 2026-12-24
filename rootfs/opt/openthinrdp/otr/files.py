@@ -2,7 +2,9 @@
 
 import contextlib
 import fcntl
+import errno
 import os
+import stat
 import tempfile
 import time
 from collections.abc import Iterator
@@ -17,12 +19,37 @@ def to_bytes(text: str) -> bytes:
     return text.encode(ENCODING, ERRORS)
 
 
-def read(path: Path) -> str | None:
-    """The text of a file, None when there is none to read."""
+def _pieces(path: Path, most: int) -> Iterator[bytes]:
+    """A file anybody may have put there (the management folder). OSError: no plain file (a pipe would never end), or
+    one of more than MOST bytes."""
+    if not stat.S_ISREG(path.stat().st_mode):
+        raise OSError(errno.EINVAL, "not a plain file", str(path))
+    with path.open("rb") as f:
+        while piece := f.read(1 << 16):
+            most -= len(piece)
+            if most < 0:
+                raise OSError(errno.EFBIG, "too large", str(path))
+            yield piece
+
+
+def read(path: Path, most: int = 0) -> str | None:
+    """The text of a file, None when there is none to read. MOST: for a file others can write (_pieces)."""
     try:
-        return path.read_bytes().decode(ENCODING, ERRORS)
+        data = b"".join(_pieces(path, most)) if most else path.read_bytes()
     except OSError:
         return None
+    return data.decode(ENCODING, ERRORS)
+
+
+def copy(source: Path, target: Path, most: int) -> None:
+    """SOURCE, a file others can write (_pieces), as TARGET; OSError: TARGET is not there."""
+    try:
+        with target.open("wb") as out:
+            for piece in _pieces(source, most):
+                out.write(piece)
+    except OSError:
+        target.unlink(missing_ok=True)
+        raise
 
 
 def value(path: Path) -> str:

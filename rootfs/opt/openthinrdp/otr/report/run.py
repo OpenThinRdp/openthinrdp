@@ -29,6 +29,8 @@ def attempt(what: str, step: Callable[[], None]) -> None:
         step()
     except OSError as e:
         events.event(f"report: {what} failed: {e}")
+    except Exception as e:  # something strange in what was read: this part fails, the updates still come
+        events.event(f"report: {what} failed: {e!r}")
 
 
 def note(log: Path, text: str, mode: str = "w") -> None:
@@ -94,7 +96,7 @@ def exchange(share: Share, folder: str, d: status.Facts, log: Path) -> None:
     attempt("diagnostics", lambda: diagnostics(share, d.name))
     try:
         trust = Trust(share, d.settings)
-    except OSError as e:
+    except Exception as e:
         events.event(f"report: nothing taken from the management folder: {e}")
     else:
         attempt("languages", lambda: parts.languages(trust))
@@ -150,23 +152,23 @@ def statistics(level: str) -> None:
 
 
 def report() -> None:
-    if conf.Layers().get("VPN") != "off":
-        shell.code(paths.HOME / "run", "net.vpn", "check")  # first: outside the office the folder is reached through it
+    if conf.Layers().get("VPN") != "off":  # first: outside the office the folder is reached through it
+        attempt("VPN", lambda: shell.code(paths.HOME / "run", "net.vpn", "check"))
     this = status.Facts()
-    files.write(paths.STATUS, status.collect(this))
-    events.shorten()
+    attempt("status of the device", lambda: files.write(paths.STATUS, status.collect(this)))
+    attempt("events", events.shorten)
     attempt("management folder", lambda: folder(this))
-    updates(this.settings.get("UPDATE_FROM"))
+    attempt("updates", lambda: updates(this.settings.get("UPDATE_FROM")))
     # a new device (it never sent its data nor took the central settings) sends the first with its own settings
     if not (paths.STATE / "stats-sent").exists() and not (paths.STATE / "central-common.conf").exists():
-        statistics(this.settings.get("ANON_STATS"))
+        attempt("anonymous data", lambda: statistics(this.settings.get("ANON_STATS")))
     # also when the folder does not answer (the last good copy); not while an update is installing: with half the files
     # new a valid setting could be refused
     if device.updating() is None:
-        shell.code(paths.HOME / "run", "settings.folder")
+        attempt("settings of the folder", lambda: shell.code(paths.HOME / "run", "settings.folder"))
         attempt("script of the start", scripts.start)
     attempt("boot splash", splash.check)
-    statistics("")
+    attempt("anonymous data", lambda: statistics(""))
 
 
 def main() -> int:
