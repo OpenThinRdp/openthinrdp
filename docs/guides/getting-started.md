@@ -53,8 +53,8 @@ installs on the internal disk (it asks which one when there are more), never on 
 2. Start
    `OpenThinRDP-Manager.exe` and choose the management folder. `OpenThinRDP-Manager.exe -Install` on each PC puts a
    shortcut with the icon on its desktop.
-3. **Check permissions** (top bar): it lists what is wrong for the devices' account and offers to correct it.
-4. **Settings > Devices**: the settings for every device, at least the **broker** and the **domain** (and the DNS
+3. **Settings > Manager > Check permissions**: it lists what is wrong for the devices' account and offers to correct it.
+4. **Devices**, tab *Settings* of the whole site: the settings for every device, at least the **broker** and the **domain** (and the DNS
    servers if your DHCP does not give the domain's). Each one is checked before it is saved; *Edit as text...*
    shows the same file as plain text.
 5. **Settings > Manager > Management folder > Name it in the domain**: as a domain administrator, this writes the
