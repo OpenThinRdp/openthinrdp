@@ -21,10 +21,10 @@ Remove from logs and screenshots what you do not want public: domain, server nam
 ## Code
 
 1. Fork, make a branch, keep the change focused (one fix or feature per pull request).
-2. Follow the style of the file you touch: shell scripts in `rootfs/opt/openthinrdp` are plain bash for Debian 13,
+2. Follow the style of the file you touch: the client in `rootfs/opt/openthinrdp` is Python (`otr/`) with a few shell scripts for Debian 13,
    comments explain *why*; the Windows manager is PowerShell 5.1 (no newer syntax), every text in
    `lang\*.psd1` of the [manager](https://github.com/OpenThinRdp/openthinrdp-manager) (an issue there with the file).
-3. A new setting goes into `defaults.conf` (with a comment), `save-config.sh` (validation), the manager
+3. A new setting goes into `defaults.conf` (with a comment), `settings.schema` and `otr/settings/` (validation), the manager
    (`New-Setting` and its texts), [docs/configuration.md](docs/configuration.md), and a test.
 4. Run the tests: `docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh`.
    For the image: `image/build.sh` and a try in a VM or on a device ([docs/building.md](docs/building.md)).

@@ -35,6 +35,6 @@ scenario() {
 
 rpi_checks() {
   check "version $V $1" test "$(rssh cat /opt/openthinrdp/VERSION)" = "$V"
-  check "no failed unit $1" test -z "$(rssh systemctl --failed --no-legend --plain)"
+  no_failed_units rssh
   check "xfreerdp3 starts $1" rssh "xfreerdp3 /version | grep -q 'FreeRDP version'"
 }

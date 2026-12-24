@@ -1,7 +1,7 @@
 # limit=3600
 # Going back from the management folder (UPDATE_TO, the last release), and staying there.
 scenario() {
-  local back=0.4.7 set
+  local back=$LAST_RELEASE set
   rdp_server
   mapfile -t set < <(
     kept_settings

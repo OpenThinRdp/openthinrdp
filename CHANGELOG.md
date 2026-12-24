@@ -1150,7 +1150,7 @@ with a webcam.
     backup log); hosts, cluster nodes, VMs, DCs and brokers are found by themselves.
   - Tests in Windows PowerShell 5.1 in CI from recorded data (`tests/windows/health-tests.ps1`).
 - **Manager: the Windows side of the desktops** ([#74](https://github.com/OpenThinRdp/openthinrdp/issues/74)).
-  For Remote Desktop Services with Hyper-V; details in [docs/manager.md](docs/manager.md#desktops-brokers-and-hyper-v-hosts).
+  For Remote Desktop Services with Hyper-V; details in [docs/manager.md](docs/manager.md#users-and-desktops-sessions-and-experience).
   - A **Desktops** page: each user with the device, the personal desktop, its Hyper-V host, the state of the VM, the
     Windows session (active, idle, disconnected) and the last sign-in (which broker, ok or failed, second try). Who
     cannot sign in now is on top. Read in the background every 2 minutes.

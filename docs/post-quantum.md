@@ -36,7 +36,7 @@ roadmaps by the end of 2026. With OpenThinRDP 0.4.0 you are there already.
 
 1. Update the devices to 0.4.0 and the manager to 1.2.0.
 2. Manager > Settings > Security: if the SSH line says "classic", press **Install post-quantum OpenSSH**.
-3. Same page, **Post-quantum TLS on the desktops**: **Read the desktops**, try **On one VM (test)** if you like, then
+3. **Infrastructure > Settings > Desktop certificates**, **Post-quantum TLS on the desktops**: **Read the desktops**, try **On one VM (test)** if you like, then
    **Enable via GPO**. It applies at once on the running desktops and through the policy after every restart, with
    no restart needed. **Undo (GPO)** takes it back.
 4. Optional: `SSH_PQ_ONLY=on`, and the **WireGuard post-quantum key** button on each device with a VPN.

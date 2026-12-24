@@ -27,7 +27,8 @@ other than `password`, OpenThinRDP 0.5.0 and later). The page of the feature in 
 ## What a device sends
 
 The week once a week, and at once after an update; what went wrong as soon as it happens (at most one send every 10
-minutes). `run stats`, started by the report; the first time once its level is chosen.
+minutes). The report starts `run stats`, which does the sending; a new device sends the first at its first report, with
+its own settings.
 
 **The week** (`otr_week`, *Full* only):
 

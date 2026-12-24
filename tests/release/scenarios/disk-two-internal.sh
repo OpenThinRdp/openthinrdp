@@ -4,8 +4,7 @@
 scenario() {
   local before
   qemu-img create -q -f qcow2 "$S/first.qcow2" 16G
-  other_system "$S/second.img"
-  mv "$S/second.img" "$S/second.raw"
+  other_system "$S/second.raw"
   before=$(sum_of "$S/second.raw")
   vm_start --fw bios --disk "$S/first.qcow2" --disk "$S/second.raw" --stick "$ISO" --no-reboot
   need 90 "the boot menu of the ISO" screen_has 'Unattended'

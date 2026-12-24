@@ -24,7 +24,7 @@ and what comes next. It is updated when something changes. What runs where: [sta
 
 **Covered**
 - System tests on every commit ([CI](https://github.com/OpenThinRdp/openthinrdp/actions/workflows/tests.yml),
-  `tests/run-tests.sh`, about 240 checks): settings validation, central settings and their layers, updates with
+  `tests/run-tests.sh`, 600+ checks): settings validation, central settings and their layers, updates with
   signature checks, pilot devices and **rollback**, interrupted and repeated installs, USB classification, secrets
   in a simulated TPM, language files.
 - Manager tests (in its own repository, about 400 checks in Windows PowerShell 5.1, at every change): save plans, the configuration as text,
@@ -40,8 +40,8 @@ and what comes next. It is updated when something changes. What runs where: [sta
 
 ## Reliability in the field
 
-**Covered**: one production fleet since October 2026, 15 Dell OptiPlex 3000 Thin Clients (desks, tills, a
-laboratory, weighing stations, a wall screen on Wi-Fi). Since the first release (11 October - 24 November 2026):
+**Covered**: one production fleet since October 2026, Dell OptiPlex 3000 Thin Clients at desks, tills, a
+laboratory, weighing stations and a wall screen on Wi-Fi ([status.md](status.md#the-production-fleet)). Since the first release (11 October - 24 November 2026):
 
 | | |
 |---|---|
@@ -105,7 +105,7 @@ devices) puts it on this page and helps everyone.
 **Covered**: documentation for users and administrators ([configuration](configuration.md),
 [management](management.md), [manager](manager.md), [security](security.md), [FAQ](faq.md)); build instructions
 ([building.md](building.md)); what to do when something goes wrong ([status.md](status.md#when-something-goes-wrong));
-the whole client is shell scripts in `rootfs/opt/openthinrdp`, on Debian, with no proprietary part; GPLv3 keeps every
+the whole client is a Python program and a few shell scripts in `rootfs/opt/openthinrdp`, on Debian, with no proprietary part; GPLv3 keeps every
 copy open.
 
 **Next**: more maintainers. The project is maintained by the team that runs it in production every day, and

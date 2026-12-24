@@ -3,9 +3,11 @@
 gssh() { vm_ssh "$@" 2>/dev/null; }
 booted() { case "$(gssh systemctl is-system-running)" in running | degraded) true ;; *) false ;; esac; }
 
-# signin_screen: the sign-in screen is really there: a picture with its words (judged from outside, not by what runs)
+# signin_screen [LIMIT WORDS]: the sign-in screen is really there: a picture with its words, in any language unless said
+# (judged from outside, not by what runs)
 signin_screen() {
-  need 270 "the sign-in screen drawn (picture and words)" screen_has 'sign.?in|remote desktop|desktop remoto|accedi'
+  local words=${2:-'sign.?in|remote desktop|desktop remoto|accedi'}
+  need "${1:-270}" "the sign-in screen drawn (picture and words)" screen_has "$words"
 }
 
 # journal_clean: no error in the journal of this start that is not in the list, each with its reason
@@ -29,9 +31,10 @@ journal_clean() {
   say "ok: no unexpected error in the journal"
 }
 
+# no_failed_units [COMMAND]: asked over COMMAND, the ssh of the VM of the scenario unless said
 no_failed_units() {
   local failed
-  failed=$(gssh systemctl --failed --no-legend --plain)
+  failed=$("${1:-gssh}" systemctl --failed --no-legend --plain)
   [ -z "$failed" ] || fail "failed units: $(echo "$failed" | awk '{print $1}' | paste -sd ' ')"
   say "ok: no failed unit"
 }
@@ -46,12 +49,16 @@ healthy() {
   case $fw in
     bios)
       check "started by the BIOS" gssh "test ! -d /sys/firmware/efi"
-      check "grub-pc installed, the EFI chain removed" gssh "dpkg -s grub-pc | grep -q 'ok installed' && ! dpkg -s shim-signed 2>/dev/null | grep -q 'ok installed'"
+      check "grub-pc installed, the EFI chain removed" gssh "dpkg -s grub-pc | grep -q 'ok installed' &&
+        ! dpkg -s shim-signed 2>/dev/null | grep -q 'ok installed'"
       ;;
     *)
       check "started by UEFI" gssh "test -d /sys/firmware/efi"
-      check "the signed boot chain on the EFI partition" gssh "sudo -n ls /boot/efi/EFI/debian/shimx64.efi /boot/efi/EFI/debian/grubx64.efi"
-      if [ "$fw" = secureboot ]; then check "Secure Boot is on" gssh "mokutil --sb-state | grep -qi 'SecureBoot enabled'"; fi
+      check "the signed boot chain on the EFI partition" \
+        gssh "sudo -n ls /boot/efi/EFI/debian/shimx64.efi /boot/efi/EFI/debian/grubx64.efi"
+      if [ "$fw" = secureboot ]; then
+        check "Secure Boot is on" gssh "mokutil --sb-state | grep -qi 'SecureBoot enabled'"
+      fi
       ;;
   esac
 }

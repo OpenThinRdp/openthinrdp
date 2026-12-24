@@ -72,8 +72,8 @@ Every line below is something a real office runs into within weeks. Each was bui
 | Updates | the distribution's | signed, pilot devices, rollback |
 | Many devices | one by one | shared folder and a Windows manager |
 
-The kiosk is still Linux you can read: Debian 13 underneath, and the whole client side a few shell scripts in
-`rootfs/opt/openthinrdp`. A setting it does not have yet can go through `RDP_EXTRA`, extra `xfreerdp3` options
+The kiosk is still Linux you can read: Debian 13 underneath, and the whole client side a Python program and a few
+shell scripts in `rootfs/opt/openthinrdp`. A setting it does not have yet can go through `RDP_EXTRA`, extra `xfreerdp3` options
 ([every setting](../configuration.md)).
 
 ## Try it in ten minutes

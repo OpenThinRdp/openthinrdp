@@ -11,7 +11,8 @@ LATEST=$RELEASES/latest/download
 throwaway_key() {
   [ -f "$S/key.asc" ] && return 0
   mkdir -m 700 "$S/gpg"
-  GNUPGHOME=$S/gpg gpg --batch --quiet --passphrase '' --quick-gen-key suite@example.invalid rsa3072 sign never 2>/dev/null || notrun "no test key"
+  GNUPGHOME=$S/gpg gpg --batch --quiet --passphrase '' --quick-gen-key suite@example.invalid rsa3072 sign never \
+    2>/dev/null || notrun "no test key"
   GNUPGHOME=$S/gpg gpg --batch --armor --export suite@example.invalid >"$S/key.asc"
 }
 # publish DIR: LATEST.txt and the package of -p in DIR, signed
@@ -21,7 +22,9 @@ publish() {
   cp "$PKG"/LATEST.txt "$PKG"/*.tar.gz "$1"/
   sign_index "$1/LATEST.txt"
 }
-sign_index() { GNUPGHOME=$S/gpg gpg --batch --yes --local-user suite@example.invalid --armor --detach-sign -o "$1.sig" "$1"; }
+sign_index() {
+  GNUPGHOME=$S/gpg gpg --batch --yes --local-user suite@example.invalid --armor --detach-sign -o "$1.sig" "$1"
+}
 
 # http_server: $WWW on the test machine, for the device http://10.0.2.2:$WWW_PORT
 http_server() {
@@ -55,8 +58,10 @@ github_disk() {
   sudo -n install -m 644 "$S/key.asc" "$S/mnt/opt/openthinrdp/keys/openthinrdp-release.asc"
   sudo -n rm -f "${S:?}/mnt/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem"
   sudo -n mkdir -p "$S/mnt/etc/systemd/system.conf.d"
-  printf '[Manager]\nDefaultEnvironment=OTR_GITHUB=%s OTR_UPDATE_BASE_URL=%s/latest/download OTR_UPDATE_TAG_URL=%s/download/v%%%%s OTR_UPDATE_BETA_URL=%s/download/beta OTR_UPDATE_NOTICE_URL=%s/download/notice\n' \
-    "$web" "$r" "$r" "$r" "$r" | sudo -n tee "$S/mnt/etc/systemd/system.conf.d/suite.conf" >/dev/null
+  local env="OTR_GITHUB=$web OTR_UPDATE_BASE_URL=$r/latest/download OTR_UPDATE_TAG_URL=$r/download/v%%s"
+  env+=" OTR_UPDATE_BETA_URL=$r/download/beta OTR_UPDATE_NOTICE_URL=$r/download/notice"
+  printf '[Manager]\nDefaultEnvironment=%s\n' "$env" |
+    sudo -n tee "$S/mnt/etc/systemd/system.conf.d/suite.conf" >/dev/null
   disk_umount
 }
 
@@ -64,7 +69,8 @@ github_disk() {
 # on: the throw-away key again (a real device keeps the project's, which signs both)
 stand_in_key() {
   vm_ssh "sudo -n tee /opt/openthinrdp/keys/openthinrdp-release.asc >/dev/null &&
-    sudo -n rm -f /opt/openthinrdp/keys/openthinrdp-release-mldsa.pem /var/lib/openthinrdp/pq-required.github" <"$S/key.asc" 2>/dev/null || true
+    sudo -n rm -f /opt/openthinrdp/keys/openthinrdp-release-mldsa.pem /var/lib/openthinrdp/pq-required.github" \
+    <"$S/key.asc" 2>/dev/null || true
 }
 # update_failed: the event of an update that failed (the step before a newer release ends with one that is not)
 update_failed() { gssh "sudo -n grep -E 'software update .*FAILED' /var/log/openthinrdp/events.log" |
@@ -86,7 +92,8 @@ wait_update() {
       say "the question of the major update: yes"
       vm_key ret
     fi
-    gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked; sudo -n systemctl start --no-block openthinrdp-report" || true
+    gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked
+      sudo -n systemctl start --no-block openthinrdp-report" || true
     waitfor 20 update_done || true
   done
   say "ok: updated to $V"
@@ -136,7 +143,10 @@ session_on_it() {
   vm_key ret
   need 120 "$1" rdp_session
 }
-kept_settings() { printf '%s\n' "BROKER=10.0.2.2:$RDP_PORT" DEFAULT_USER=tester RDP_CERT=ignore LANGUAGE=en KEYBOARD=it "TITLE=Kept by the update"; }
+kept_settings() {
+  printf '%s\n' "BROKER=10.0.2.2:$RDP_PORT" DEFAULT_USER=tester RDP_CERT=ignore LANGUAGE=en KEYBOARD=it \
+    "TITLE=Kept by the update"
+}
 
 # check_now: the device asks for the update now (not only every 5 minutes, or every 3 hours to GitHub)
 # network_is new|old: networkd (from 0.5.0) or what was there before, and the device still at its address
@@ -144,7 +154,11 @@ network_is() {
   local unit=systemd-networkd
   [ "$1" = new ] || unit=networking
   need 180 "the $1 network ($unit)" gssh "systemctl is-active -q $unit"
-  if [ "$1" = new ]; then check "the old dhcpcd is gone" gssh "! pgrep -x dhcpcd"; else check "networkd not started" gssh "! systemctl is-active -q systemd-networkd"; fi
+  if [ "$1" = new ]; then
+    check "the old dhcpcd is gone" gssh "! pgrep -x dhcpcd"
+  else
+    check "networkd not started" gssh "! systemctl is-active -q systemd-networkd"
+  fi
   check "the same address" gssh "ip -4 -o addr show scope global | grep -qw 10.0.2.15"
 }
 
@@ -181,7 +195,10 @@ upgrade() {
   vm_off
 }
 
-check_now() { gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked /var/lib/openthinrdp/update/attempts-*; sudo -n systemctl restart openthinrdp-report"; }
+check_now() {
+  gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked /var/lib/openthinrdp/update/attempts-*
+    sudo -n systemctl restart openthinrdp-report"
+}
 update_status() { gssh "sudo -n cat /var/lib/openthinrdp/update/status"; }
 status_says() { update_status | grep -qE "$1"; }
 # publish_release FOLDER VERSION: the release VERSION of the project (signed with its key) as the manager publishes it

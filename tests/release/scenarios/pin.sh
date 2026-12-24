@@ -14,8 +14,9 @@ scenario() {
   vm_off
   vm_start --fw bios --disk "$DISK" --tpm
   waitfor 330 screen_has 'PIN' || {
-    gssh "ls -la /dev/tpm*; sudo -n find /etc/openthinrdp/signin -ls; sudo -n grep -rn SIGNIN /etc/openthinrdp --include=*.conf;
-      sudo -n /opt/openthinrdp/signin-key.sh status; journalctl -b -o short-monotonic | grep -iE 'tpm|openthinrdp-(session|secrets)' | head -40" || true
+    gssh "ls -la /dev/tpm*; sudo -n find /etc/openthinrdp/signin -ls
+      sudo -n grep -rn SIGNIN /etc/openthinrdp --include=*.conf; sudo -n /opt/openthinrdp/signin-key.sh status
+      journalctl -b -o short-monotonic | grep -iE 'tpm|openthinrdp-(session|secrets)' | head -40" || true
     fail "the PIN is not asked"
   }
   vm_type 111111
