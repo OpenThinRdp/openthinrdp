@@ -2,7 +2,6 @@
 minutes: the settings saved and the start of the device run it in a unit of its own (start). The security updates keep
 it up to date."""
 
-import os
 import sys
 
 from .. import apt, conf, device, events, files, need, paths, shell
@@ -72,7 +71,7 @@ def settle(browser: Browser | None) -> None:
 
 
 def main() -> int:
-    with files.locked(LOCK, float(os.environ.get("OTR_LOCK_WAIT", LOCK_WAIT))) as mine:
+    with files.locked(LOCK, LOCK_WAIT) as mine:
         if not mine:
             events.event("browser: another install did not finish in time, gave up")
             return 1

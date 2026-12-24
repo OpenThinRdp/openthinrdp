@@ -8,11 +8,18 @@ printf '# live-boot\nVerify_checksums ()\n{\n\techo "checksums $1" >> "$CALLS"; 
 head -c 4194304 /dev/zero >$BI/medium/live/filesystem.squashfs
 echo fw >$BI/medium/live/firmware.squashfs
 # toram MEMTOTAL-KB [CMDLINE] : live-boot's step as the initramfs runs it (sh), then where the images are read from
+# the copies under test, their places changed to stand-ins
+cp /src/image/live-toram.sh /src/image/rpi/openthinrdp-growroot $BI/
+const $BI/live-toram.sh OTR_LIVE_BOOT $BI/lb
+const $BI/live-toram.sh OTR_MEMINFO $BI/meminfo
+const $BI/live-toram.sh OTR_RAM $BI/ram
+const $BI/openthinrdp-growroot SYS $BI/sys
+const $BI/openthinrdp-growroot GROWFS $BI/bin/growfs
 cat >$BI/toram.sh <<'S'
 mount(){ echo "mount $*" >> "$CALLS"; return ${MOUNTRC:-0}; }
 umount(){ echo "umount $*" >> "$CALLS"; }
 cp(){ echo "cp $*" >> "$CALLS"; [ -n "${CPFAIL:-}" ] && return 1; command cp "$@"; }
-. /src/image/live-toram.sh
+. ${0%/*}/live-toram.sh
 livefs_root=before
 Verify_checksums "$MEDIUM"; rc=$?
 echo "rc=$rc root=$livefs_root"
@@ -21,7 +28,7 @@ toram() {
   rm -rf $BI/ram
   : >$BI/calls
   echo "MemTotal:        $1 kB" >$BI/meminfo
-  TR=$(CALLS=$BI/calls MEDIUM=$BI/medium LIVE_BOOT_CMDLINE="boot=live ${2:-}" OTR_LIVE_BOOT=$BI/lb OTR_MEMINFO=$BI/meminfo OTR_RAM=$BI/ram sh $BI/toram.sh 2>$BI/err)
+  TR=$(CALLS=$BI/calls MEDIUM=$BI/medium LIVE_BOOT_CMDLINE="boot=live ${2:-}" sh $BI/toram.sh 2>$BI/err)
 }
 # the system is 4096 KiB: 2625536 is the least memory that copies it (2.5 GiB left for the session)
 toram 2625536
@@ -57,15 +64,15 @@ unset CKRC
 ok "toram: live-boot'\''s check failing is passed on, nothing copied" '[ "$TR" = "rc=3 root=before" ] &&
   ! grep -q "^mount" $BI/calls'
 rm $BI/lb/0030-verify-checksums
-printf 'mount(){ :; }\n. /src/image/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' >$BI/nofn.sh
+printf 'mount(){ :; }\n. ${0%%/*}/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' >$BI/nofn.sh
 ok "toram: a live-boot without that step: left alone and said, nothing defined in its place" \
-  '[ "$(OTR_LIVE_BOOT=$BI/lb sh $BI/nofn.sh 2>$BI/err)" = end ] && grep -q "Verify_checksums not found" $BI/err'
+  '[ "$(sh $BI/nofn.sh 2>$BI/err)" = end ] && grep -q "Verify_checksums not found" $BI/err'
 
 # --- openthinrdp-growroot: the root on mmcblk0p2, the card larger
 printf '#!/bin/sh\necho /dev/mmcblk0p2\n' >$BI/bin/findmnt
 printf '#!/bin/sh\necho mmcblk0\n' >$BI/bin/lsblk
 printf '#!/bin/sh\necho "sfdisk $* < $(cat)" >> "$CALLS"; exit ${SFRC:-0}\n' >$BI/bin/sfdisk
-printf '#!/bin/sh\necho "partx $*" >> "$CALLS"; [ -n "$PXRC" ] && exit 1; echo $GROWN > "$OTR_SYS/class/block/mmcblk0p2/size"\n' >$BI/bin/partx
+printf '#!/bin/sh\necho "partx $*" >> "$CALLS"; [ -n "$PXRC" ] && exit 1; echo $GROWN > "'"$BI"'/sys/class/block/mmcblk0p2/size"\n' >$BI/bin/partx
 printf '#!/bin/sh\necho "growfs $*" >> "$CALLS"; exit ${RSRC:-0}\n' >$BI/bin/growfs
 printf '#!/bin/sh\necho "systemctl $*" >> "$CALLS"\n' >$BI/bin/systemctl
 chmod +x $BI/bin/*
@@ -85,7 +92,7 @@ card() {
 }
 grow() {
   : >$BI/calls
-  CALLS=$BI/calls OTR_SYS=$BI/sys PATH=$BI/bin:$PATH SFRC=${SFRC:-0} PXRC=${PXRC:-} RSRC=${RSRC:-0} GROWN=14000000 OTR_GROWFS=$BI/bin/growfs bash /src/image/rpi/openthinrdp-growroot >$BI/out 2>&1
+  CALLS=$BI/calls PATH=$BI/bin:$PATH SFRC=${SFRC:-0} PXRC=${PXRC:-} RSRC=${RSRC:-0} GROWN=14000000 bash $BI/openthinrdp-growroot >$BI/out 2>&1
   GRC=$?
 }
 groff() { grep -qx "systemctl disable openthinrdp-growroot.service" $BI/calls; }

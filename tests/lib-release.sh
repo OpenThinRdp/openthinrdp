@@ -34,7 +34,7 @@ release() {
   [ $REL_OK = 1 ] || echo "ERROR: release $v: no good signature of $k was made" >&2
 }
 # "GitHub" is a folder: /tmp/otr-release its latest release, /tmp/otr-beta the beta, $GH/v<version> the others
-export OTR_GITHUB=file:///tmp/gh
+const $OTR/otr/updates/source.py SERVER '"file:///tmp/gh"'
 GH=/tmp/gh/OpenThinRdp/openthinrdp/releases/download
 mkdir -p $GH ${GH%/*}/latest
 ln -sfn /tmp/otr-release ${GH%/*}/latest/download

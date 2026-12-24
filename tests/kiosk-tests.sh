@@ -65,7 +65,7 @@ mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' >/tmp
   chmod +x /tmp/fakesc/systemctl
 (
   PATH=/tmp/fakesc:$PATH
-  OTR_GENERATOR_DIR=/tmp/fakesc/gen
+  const $OTR/lib/units.sh OTR_GENERATOR_DIR /tmp/fakesc/gen
   . $OTR/lib/units.sh
   units_set
 )
@@ -81,6 +81,7 @@ ok "units: the shutdown helper of the upgrades left to them, and never stopped (
   none "^stop\|--now\|^mask.*unattended" /tmp/fakesc/log'
 ok "units: the SSH generator of systemd masked (no vsock lines counted as errors of the kernel)" \
   '[ "$(readlink /tmp/fakesc/gen/systemd-ssh-generator)" = /dev/null ]'
+const_back $OTR/lib/units.sh
 rm -rf /tmp/fakesc
 # otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
 sr() {

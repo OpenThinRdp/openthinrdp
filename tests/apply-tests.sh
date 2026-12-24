@@ -128,7 +128,7 @@ if [ -f "$AS/keys.keep" ]; then cp -a "$AS/keys.keep" "$OTR_ETC/authorized_keys"
   fi
 
 # --- the locks have a time limit: a run that cannot get its lock in time says so in the events and ends, it does not
-# wait for ever behind one that is stuck. OTR_LOCK_WAIT (seconds) is 300 when not set.
+# wait for ever behind one that is stuck. The limit is LOCK_WAIT of each program: 1 s here.
 mkdir -p /run/openthinrdp/vpn
 lock_gives_up() { # LOCKFILE FD COMMAND...: the lock held by another process; the command has to end by itself, failed
   local lf=$1 fd=$2 t0 rc; shift 2
@@ -141,17 +141,20 @@ lock_gives_up() { # LOCKFILE FD COMMAND...: the lock held by another process; th
   sleep 0.5
   : >"$OTR_EVENTS"
   t0=$SECONDS
-  OTR_LOCK_WAIT=1 PATH=$AB:$PATH "$@" >/dev/null 2>&1
+  PATH=$AB:$PATH "$@" >/dev/null 2>&1
   rc=$?
   kill "$hp" 2>/dev/null
   wait "$hp" 2>/dev/null
   [ $rc != 0 ] && [ $((SECONDS - t0)) -lt 5 ]
 }
+const $OTR/otr/apply.py LOCK_WAIT 1
+const $OTR/otr/net/vpn.py LOCK_WAIT 1
 ok "apply: a lock held by another run is waited for within the limit, then it gives up and says so" \
-  'lock_gives_up /run/openthinrdp-apply.lock 7 "$AO/run" apply boot && grep -q "apply: .*gave up" $OTR_EVENTS'
+  'lock_gives_up /run/openthinrdp-apply.lock 7 "$OTR/run.real" apply boot && grep -q "apply: .*gave up" $OTR_EVENTS'
 ok "vpn.sh apply: the lock of the tunnel held, it gives up and says so" \
-  'lock_gives_up /run/openthinrdp/vpn/lock 7 bash "$AO/vpn.sh" apply && grep -q "VPN: .*gave up" $OTR_EVENTS'
+  'lock_gives_up /run/openthinrdp/vpn/lock 7 sh $OTR/vpn.sh apply && grep -q "VPN: .*gave up" $OTR_EVENTS'
 ok "vpn.sh apply: a lock nobody holds is taken at once, the run goes on" \
-  '( OTR_LOCK_WAIT=1 PATH=$AB:$PATH bash "$AO/vpn.sh" apply; [ $? = 0 ] ) >/dev/null 2>&1'
+  '( PATH=$AB:$PATH sh $OTR/vpn.sh apply; [ $? = 0 ] ) >/dev/null 2>&1'
+const_back $OTR/otr/apply.py $OTR/otr/net/vpn.py
 : >"$OTR_EVENTS"
 rm -rf "$AS"

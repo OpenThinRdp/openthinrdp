@@ -81,7 +81,9 @@ ok "share: the site key is accepted" 'grep -q "^found 0.3.0 (share)" $U/status'
 # no room on the disk: nothing downloaded, the reason in the status and once in the events, no attempt used up
 rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz
 : >$OTR_EVENTS
-for i in 1 2; do OTR_DISK_RESERVE_MB=100000000 $OTR/run updates.main check /tmp/share; done
+const $OTR/otr/disk.py RESERVE 100000000
+for i in 1 2; do $OTR/run updates.main check /tmp/share; done
+const_back $OTR/otr/disk.py
 ok "share: an update that does not fit waits, says why once, uses up no attempt" \
   'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status &&
   [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] &&

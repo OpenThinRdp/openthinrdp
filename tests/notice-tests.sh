@@ -124,7 +124,7 @@ for i in $(seq 20); do
   python3 -c 'import socket; socket.create_connection(("127.0.0.1", 18097), 1)' 2>/dev/null && break
   sleep 0.5
 done
-export OTR_GITHUB=http://127.0.0.1:$SRV
+const $OTR/otr/updates/source.py SERVER "\"http://127.0.0.1:$SRV\""
 mknotice() {
   local o=$NS
   [ "${1:-}" = -o ] && {
@@ -243,7 +243,7 @@ ok "update now from the band: the check of GitHub goes ahead although it asked l
 nclean
 kill $NP 2>/dev/null
 wait $NP 2>/dev/null
-export OTR_GITHUB=file:///tmp/gh
+const $OTR/otr/updates/source.py SERVER '"file:///tmp/gh"'
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_LIB/pq-required.github $OTR_LIB/notice.txt /run/openthinrdp-notice
 
 # --- a major release: installs by itself without a management folder, with security fixes or not; with one, it waits

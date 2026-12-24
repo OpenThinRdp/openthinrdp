@@ -21,6 +21,7 @@ SITE = paths.ETC / "settings-pin-site"
 KEY = "SETTINGS_PIN_SHA256"
 FAILS = paths.STATE / "pin-fails"  # "wrong-in-a-row time-of-the-last rounds"
 LOCK = paths.RUN / "openthinrdp-pin.lock"
+LOCK_WAIT = 30  # seconds for another try
 HANDBACK = paths.RUN / "openthinrdp-pin-handback"  # the hash went back into the settings, for an older version
 TRIES, ROUNDS = 5, 600000
 
@@ -109,7 +110,7 @@ def refusal(typed: str, asked_by: str = "save-config.sh") -> str:
 def check(typed: str, asked_by: str) -> Verdict:
     """LOCKED after five wrong in a row: a minute without tries, twice as long at each new round of five, at most an
     hour. The count is read and written under a lock: tries made together all count."""
-    with files.locked(LOCK, float(os.environ.get("OTR_LOCK_WAIT", "30"))) as mine:
+    with files.locked(LOCK, LOCK_WAIT) as mine:
         return _check(typed, asked_by) if mine else Verdict.LOCKED
 
 

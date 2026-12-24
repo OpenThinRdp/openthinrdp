@@ -170,19 +170,20 @@ ok "the QR codes of the help: one per case, each a picture" '( for k in name off
 SB=$(mktemp -d)
 rm -f /var/lib/openthinrdp/stats-sent
 posthog_stand_in 18099
+const $OTR/otr/stats.py URL "\"$GU\""
 printf 'ANON_STATS=off\n' >$OTR_CONF
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 ok "anonymous data: off = nothing sent" '[ ! -e "$SB/sent" ] && [ ! -e /var/lib/openthinrdp/stats-sent ]'
 : >$OTR_CONF
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 ok "anonymous data: a new device that has not chosen sends Full, on by default with nothing asked" '[ "$(sent)" = 1 ] &&
   [ -e /var/lib/openthinrdp/stats-sent ]'
 rm -f /var/lib/openthinrdp/stats-sent
 : >"$SB/sent"
 printf 'ANON_STATS=full\n' >$OTR_CONF
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 n1=$(sent)
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 ok "anonymous data: full = one request to PostHog the first time, then not again within the week" '[ "$n1" = 1 ] &&
   [ "$(sent)" = 1 ] && [ -e /var/lib/openthinrdp/stats-sent ]'
 ok "anonymous data: the request has the public project key, a random id of its own, no person profile, the place left to PostHog (country, no address kept)" \
@@ -205,16 +206,16 @@ ok "anonymous data: the id of a send is the one kept on the device, a random UUI
 ID1=$(cat $AF)
 rm -f /var/lib/openthinrdp/stats-sent
 : >"$SB/sent"
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 ok "anonymous data: the next send, days later, has the same id (a device can be followed over time)" \
   '[ "$(dids)" = "$ID1" ] && [ "$(cat $AF)" = "$ID1" ]'
 rm -f /var/lib/openthinrdp/stats-sent
 printf 'ANON_STATS=off\n' >$OTR_CONF
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 ok "anonymous data: turning them off deletes the id" '[ ! -e $AF ] && [ ! -e /run/openthinrdp/stats/anon-id ]'
 printf 'ANON_STATS=full\n' >$OTR_CONF
 : >"$SB/sent"
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 ok "anonymous data: turned on again, the device has a new id" '[ -n "$(dids)" ] && [ "$(dids)" = "$(cat $AF)" ] &&
   [ "$(cat $AF)" != "$ID1" ]'
 # the disk does not take the stamps (full: touch cannot create a missing file): the same data must not go again at every
@@ -231,15 +232,15 @@ SL=/var/lib/openthinrdp
 writable $SL/stats-sent $SL/stats-version $SL/stats-errors-sent $SL/stats-errors-checked
 unwritable $SL/stats-sent $SL/stats-version
 : >"$SB/sent"
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 n1=$(sent)
-OTR_STATS_URL=$GU $OTR/run stats
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
+$OTR/run stats
 ok "anonymous data: stamps the disk does not take are kept in memory: the week goes once, not at every report" \
   '[ "$n1" = 1 ] && [ "$(sent)" = 1 ] && [ -f /run/openthinrdp/stats/stats-sent ] &&
   [ "$(cat /run/openthinrdp/stats/stats-version)" = "$(cat $OTR/VERSION)" ]'
 writable $SL/stats-sent $SL/stats-version
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 ok "anonymous data: the disk taking the stamps again, the copy in memory goes" '[ -f $SL/stats-sent ] &&
   [ ! -e /run/openthinrdp/stats/stats-sent ]'
 printf 'ANON_STATS=errors\n' >$OTR_CONF
@@ -249,19 +250,23 @@ writable $SL/stats-errors-sent $SL/stats-errors-checked
 touch -d '1 hour ago' $SL/stats-sent
 unwritable $SL/stats-errors-sent
 : >"$SB/sent"
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 n1=$(sent)
 echo "$n watchdog: FreeRDP connected but no longer reading for 60 s (9 bytes waiting), killed" >>$OTR_EVENTS
 rm -f $SL/stats-errors-checked
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 rm -f $SL/stats-errors-checked
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 ok "anonymous data: the errors are not sent again every few minutes when their stamp cannot be written" \
   '[ "$n1" = 1 ] && [ "$(sent)" = 1 ] && [ -f /run/openthinrdp/stats/stats-errors-sent ]'
 writable $SL/stats-errors-sent $SL/stats-errors-checked
 : >$OTR_EVENTS
 # the disk full is said in the errors, once a day, with nothing else; a disk with room says nothing
-spf() { OTR_DISK_RESERVE_MB=$1 OTR_STATS_ANON=errors $OTR/run stats --print; }
+spf() {
+  const $OTR/otr/disk.py RESERVE $1
+  OTR_STATS_ANON=errors $OTR/run stats --print
+  const_back $OTR/otr/disk.py
+}
 SPD=$(spf 999999999)
 SPG=$(spf 0)
 touch $SL/stats-errors-sent
@@ -274,14 +279,14 @@ ok "anonymous data: a full disk is one property of the errors (disk_full=yes), o
 rm -f /var/lib/openthinrdp/stats-sent
 : >"$SB/sent"
 printf 'ANON_STATS=errors\n' >$OTR_CONF
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 ok "anonymous data, errors only: a week with no problem sends nothing and counts as checked" '[ "$(sent)" = 0 ] &&
   [ -e /var/lib/openthinrdp/stats-sent ]'
 # a new device: its first data with its own setting, before the central settings (ANON_STATS=off there) are applied
 rm -f /var/lib/openthinrdp/stats-sent
 : >"$SB/sent"
 printf 'ANON_STATS=off\n' >$OTR_CONF
-OTR_STATS_ANON=full OTR_STATS_URL=$GU $OTR/run stats
+OTR_STATS_ANON=full $OTR/run stats
 ok "anonymous data: a new device sends its first data with its own setting, before the central off arrives" \
   '[ "$(sent)" = 1 ]'
 rm -f /var/lib/openthinrdp/stats-sent
@@ -297,16 +302,16 @@ rm -f $SL/stats-hardware-sent
 printf 'ANON_STATS=full\n' >$OTR_CONF
 : >"$SB/sent"
 ev5
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 h1=$(grep -o otr_hardware "$SB/sent" | wc -l)
 ev5
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 h2=$(grep -o otr_hardware "$SB/sent" | wc -l)
 touch "$OTR_LOG/selftest.md"
 sleep 1
 touch "$OTR_LOG/selftest.md"
 ev5
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 h3=$(grep -o otr_hardware "$SB/sent" | wc -l)
 if [ -f /tmp/selftest.keep2 ]; then mv /tmp/selftest.keep2 "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
 ok "anonymous data: the hardware report goes out once for a run of the test: not again at the next report, again after a new run" \
@@ -316,7 +321,7 @@ kill $GS 2>/dev/null
 wait $GS 2>/dev/null
 rm -f /var/lib/openthinrdp/stats-sent
 printf 'ANON_STATS=full\n' >$OTR_CONF
-OTR_STATS_URL=$GU $OTR/run stats
+$OTR/run stats
 : >$OTR_CONF
 ok "anonymous data: no answer = not marked as sent, tried again at the next report" \
   '[ ! -e /var/lib/openthinrdp/stats-sent ]'

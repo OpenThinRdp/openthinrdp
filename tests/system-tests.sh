@@ -153,8 +153,10 @@ ok "PIN: four wrong ones tried at the same time are four in the count (a lock ar
 rm -f $OTR_LIB/pin-fails
 flock /run/openthinrdp-pin.lock sleep 4 &
 sleep 0.5
-OTR_LOCK_WAIT=1 otr_pin_check 1234
+const $OTR/otr/settings/pin.py LOCK_WAIT 1
+otr_pin_check 1234
 PLR=$?
+const_back $OTR/otr/settings/pin.py
 wait
 ok "PIN: while another try holds the lock and does not let go in time, the answer is locked (2) and the count is untouched" \
   '[ $PLR = 2 ] && [ ! -e $OTR_LIB/pin-fails ]'

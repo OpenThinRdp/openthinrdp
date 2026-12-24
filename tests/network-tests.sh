@@ -172,7 +172,9 @@ case "$1" in
 esac
 STUB
 chmod 755 /usr/local/sbin/wpa_supplicant /usr/local/sbin/wpa_cli /usr/local/sbin/systemctl
-export NETSYS=/tmp/sys OTR_DOT1X_NOAUTH=2 OTR_DOT1X_WAIT=10 OTR_DOT1X_HOLD=600
+const $OTR/otr/net/__init__.py SYS 'Path("/tmp/sys")'
+const $OTR/otr/net/dot1x_port.py NOAUTH 2
+const $OTR/otr/net/dot1x_port.py HOLD 600
 mkdir -p /tmp/sys/eth9
 echo 1 >/tmp/sys/eth9/carrier
 # one scenario: the lines the "switch" makes the supplicant say, dot1x.sh wait as ifupdown runs it, its duration
@@ -403,10 +405,17 @@ ok "other computers and Tailscale saved; a bad computer refused" \
 printf 'BROWSER=Firefox-ESR\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "browser: Firefox-ESR is firefox" '[ "$(cfg BROWSER)" = firefox ]'
+# a Raspberry Pi: dpkg says arm64, everything else it is asked as before
+mkdir -p /tmp/arm64 && cat >/tmp/arm64/dpkg <<'STUB'
+#!/bin/sh
+[ "$*" != --print-architecture ] || { echo arm64; exit 0; }
+exec /usr/bin/dpkg "$@"
+STUB
+chmod 755 /tmp/arm64/dpkg
 ok "browser: Chrome and Edge refused where they do not exist (arm64), with the reason; Firefox is accepted there" \
-  'printf "BROWSER=edge\n" > "$T"; o=$(OTR_ARCH=arm64 LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" 2>&1); r=$?;
+  'printf "BROWSER=edge\n" > "$T"; o=$(PATH=/tmp/arm64:$PATH LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" 2>&1); r=$?;
   [ $r != 0 ] && echo "$o" | grep -qF "$(sed -n "s/^BAD_BROWSER_ARCH = //p" $OTR/lang/en.txt)" &&
-  printf "BROWSER=firefox\n" > "$T" && OTR_ARCH=arm64 $OTR/save-config.sh "$T" >/dev/null 2>&1; k=$?;
+  printf "BROWSER=firefox\n" > "$T" && PATH=/tmp/arm64:$PATH $OTR/save-config.sh "$T" >/dev/null 2>&1; k=$?;
     sed -i "/^BROWSER=/d" $OTR_CONF; [ $k = 0 ]'
 sed -i '/^SETUP=/d; /^WAKE_MAC=/d; /^CONNECTIONS=/d; /^VPN=/d' $OTR_CONF
 rm -rf /usr/local/sbin/wpa_supplicant /usr/local/sbin/wpa_cli /usr/local/sbin/systemctl /tmp/sys /tmp/wpa.* /tmp/wpa_cli.log /tmp/spec* $X $OTR_ETC/dot1x /etc/openthinrdp/ca
@@ -418,7 +427,7 @@ pkill -f 'dot1x.sh run' 2>/dev/null
 true
 sed -i '/^WIFI/d; /^DOT1X/d; /^EAP_/d' $OTR_CONF
 rm -f $W
-unset OTR_DOT1X_SYS OTR_DOT1X_NOAUTH OTR_DOT1X_WAIT OTR_DOT1X_HOLD
+const_back $OTR/otr/net/__init__.py $OTR/otr/net/dot1x_port.py
 
 # --- Kerberos: a server's own name instead of an alias shared by two brokers, or an address
 # connect.krb_host, the one the device runs

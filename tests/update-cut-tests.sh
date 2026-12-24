@@ -95,7 +95,7 @@ mkdir -p $CP/debs/amd64 $CP/debs/arm64
 debmk otr-deb-amd64 1 amd64 $CP/debs/amd64/otr-deb-amd64_1_amd64.deb
 debmk otr-deb-arm64 1 arm64 $CP/debs/arm64/otr-deb-arm64_1_arm64.deb
 for a in amd64 arm64; do echo otr-only-$a >$CP/packages.$a; done
-cut_run OTR_ARCH=amd64
+cut_run
 r=$?
 ok "update: the package list and the .deb files of this architecture only" '[ $r = 0 ] &&
   grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
@@ -105,7 +105,7 @@ cut_pkg
 mkdir -p $CP/debs/amd64
 for p in otr-deb-amd64 tpm2-openssl; do debmk $p 1 amd64 $CP/debs/amd64/${p}_1_amd64.deb; done
 : >/tmp/uc.nomirror
-cut_run OTR_ARCH=amd64
+cut_run
 r=$?
 rm -f /tmp/uc.nomirror
 ok "update without a Debian mirror: the TPM provider, whose libraries it cannot get, is left for later and the rest installed" \
@@ -176,8 +176,10 @@ uc_release 0.4.4 $GH/v0.4.4 '[ -f /tmp/uc.brfail ] && exit 1; echo 0.4.4 > /opt/
 echo 0.3.0 >$OTR/VERSION
 : >/tmp/uc.brfail
 : >/tmp/uc.systemctl
-OTR_BRIDGE_MIN=1 python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.updates.bridge import main; sys.exit(main("0.4.4"))' >/tmp/uc.out 2>&1
+const $OTR/otr/updates/bridge.py LEAST 1
+python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.updates.bridge import main; sys.exit(main("0.4.4"))' >/tmp/uc.out 2>&1
 r=$?
+const_back $OTR/otr/updates/bridge.py
 rm -f /tmp/uc.brfail
 a=$(cat $UC/unfinished)
 resume
@@ -253,11 +255,12 @@ uc_clean
 uc_release 0.9.0 /tmp/uc.gh
 echo 0.5.0 >$OTR/VERSION
 echo UPDATE_FROM=github >>$OTR_CONF
+const $OTR/otr/updates/source.py SERVER '"file:///tmp/uc.hub"'
 press() {
   echo n1 >$OTR_KRUN/openthinrdp-update-now
   chown $OTR_KIOSK_USER $OTR_KRUN/openthinrdp-update-now
   rm -f /run/openthinrdp-update-answer
-  OTR_GITHUB=file:///tmp/uc.hub $OTR/run updates.main check-github
+  $OTR/run updates.main check-github
 }
 echo 3 >$UC/attempts-0.9.0
 press
@@ -310,7 +313,9 @@ ok "missing packages: installed at a later check, and said" '[ ! -e $OTR_LIB/pac
 retry X=1
 rm -f /tmp/uc.apt-fail
 ok "missing packages: a failed install keeps them for later" '[ "$(cat $OTR_LIB/packages-missing)" = otr-miss ]'
-retry OTR_DISK_RESERVE_MB=100000000
+const $OTR/otr/disk.py RESERVE 100000000
+retry X=1
+const_back $OTR/otr/disk.py
 ok "missing packages: no room on the disk, not installed" '[ -e $OTR_LIB/packages-missing ] && [ ! -s /tmp/uc.apt ]'
 touch $UC/packages-retry
 : >/tmp/uc.apt
