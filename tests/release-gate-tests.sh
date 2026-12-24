@@ -1,13 +1,14 @@
 # The gate of the signing: make-update.sh -k with the project key signs only a package the release suite passed
-# (tests/release/lib/report.py). Sourced by run-tests.sh. A throw-away key takes the place of the project's in a copy.
+# (tests/release/lib/report.py). Sourced by run-tests.sh. Throw-away keys take the place of the project's in a copy.
+pq_keys
 rm -rf /tmp/gt /tmp/gt-gpg
 cp -a /src /tmp/gt
 rm -rf /tmp/gt/out
 mkdir -m 700 /tmp/gt-gpg
 GNUPGHOME=/tmp/gt-gpg gpg --batch --quiet --passphrase '' --quick-gen-key g@example.invalid rsa2048 sign never 2>/dev/null
 GNUPGHOME=/tmp/gt-gpg gpg --batch --armor --export g@example.invalid >/tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
-rm -f /tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
-gtsign() { GT=$(GNUPGHOME=/tmp/gt-gpg /tmp/gt/management/publish/make-update.sh -v "$@" -k g@example.invalid 2>&1); }
+cp $PQ/project.pem /tmp/gt/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
+gtsign() { GT=$(GNUPGHOME=/tmp/gt-gpg /tmp/gt/management/publish/make-update.sh -v "$@" -k g@example.invalid -q $PQ/project.key 2>&1); }
 gtrefused() { ! gtsign "$@" && echo "$GT" | grep -q '^NOT SIGNED: ' &&
   [ ! -e "/tmp/gt/out/update-$1/LATEST.txt.sig" ]; }
 # gtreport VERSION [python to spoil it]: a green report of the package of VERSION, made without the key
@@ -35,4 +36,4 @@ ok "release gate: the update from an old version missing, the other update scena
 ok "release gate: tested with changes not committed: refused" 'gtreport 9.1.8 "r[\"commit\"]=\"abc-dirty\"" && gtrefused 9.1.8 && echo "$GT" | grep -q "not committed"'
 ok "release gate: -F signs, and the report keeps the reason" 'gtsign 9.1.6 -F "the test machine is down" && [ -f /tmp/gt/out/update-9.1.6/LATEST.txt.sig ] &&
   grep -q "the test machine is down" /tmp/gt/out/report-9.1.6.json'
-rm -rf /tmp/gt /tmp/gt-gpg
+rm -rf /tmp/gt /tmp/gt-gpg "${PQ:?}"
