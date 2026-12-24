@@ -5,7 +5,7 @@ keyboard is untrusted and that the management folder is readable by the devices 
 
 ## What protects what
 
-- **No shell for the user.** Openbox without menus or key bindings; the only programs are the sign-in form,
+- **No shell for the user.** The window manager is part of the kiosk: no menus, no key bindings; the only programs are the sign-in form,
   FreeRDP and, if enabled, Chromium with policies (no downloads, extensions, developer tools, guest or
   incognito windows; in `app` mode only the allowed sites).
 - **No text consoles.** Ctrl+Alt+F1..F12 do not leave X (`DontVTSwitch`), there are no spare consoles with a

@@ -248,9 +248,6 @@ apply_again() {
   $OTR/run browser || log "WARNING: the browser policy could not be written"
   $OTR/run apply now ||
     log "WARNING: the settings were not all applied, again at the next start and report"
-  # Openbox reads its settings again (openbox-rc.xml of this version)
-  pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null &&
-    runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1
 }
 
 log "### $(hostname), remote sessions open: $(pgrep -c xfreerdp3)"
