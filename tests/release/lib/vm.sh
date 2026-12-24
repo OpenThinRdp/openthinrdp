@@ -57,7 +57,10 @@ vm_start() {
   [ "$fw" = bios ] || vm_firmware "$fw" "$vars"
   if [ $net = on ]; then
     SSH_PORT=$(free_port)
-    a+=(-netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22" -device e1000,netdev=n0,id=nic0)
+    local forward="user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22"
+    # github.com of a scenario with a web server of its own (lib/update.sh)
+    [ -z "${GITHUB_PORT-}" ] || forward+=",guestfwd=tcp:10.0.2.100:443-cmd:nc 127.0.0.1 $GITHUB_PORT"
+    a+=(-netdev "$forward" -device e1000,netdev=n0,id=nic0)
   else a+=(-nic none); fi
   vm_launch "$mem"
   say "VM started ($fw, pid $VM_PID)"
