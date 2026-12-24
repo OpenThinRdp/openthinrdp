@@ -9,7 +9,10 @@ from pathlib import Path
 from . import files
 
 
-def output(*command: str | Path, timeout: float | None = None, env: Mapping[str, str] | None = None) -> str:
+LONGEST = 300  # seconds a program asked for its output may take
+
+
+def output(*command: str | Path, timeout: float | None = LONGEST, env: Mapping[str, str] | None = None) -> str:
     """What a program prints; "" when it is not there or takes too long. Its errors are not said."""
     try:
         done = subprocess.run(
@@ -44,6 +47,6 @@ def apart(unit: str, *command: str | Path, options: Sequence[str] = ()) -> bool:
     return succeeds("systemd-run", "--collect", "--no-block", "--quiet", f"--unit={unit}", *options, *command)
 
 
-async def answer(*command: str | Path, seconds: float | None = None) -> str:
+async def answer(*command: str | Path, seconds: float | None = LONGEST) -> str:
     """output() while the others go on."""
     return await asyncio.to_thread(output, *command, timeout=seconds)
