@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
 from . import disk, files, paths, shell
@@ -43,9 +43,17 @@ def _apt(*arguments: str | Path) -> subprocess.CompletedProcess[str]:
 def installed(pattern: str = "*") -> dict[str, str]:
     """The packages on the device and their versions. One removed with its settings left behind is not on it, and one
     unpacked half way is not either: "dpkg -s" finds both."""
+    return {name: version for status, name, version in _known(pattern) if status == "installed"}
+
+
+def removed(pattern: str = "*") -> list[str]:
+    """The packages removed with their settings left behind."""
+    return [name for status, name, _ in _known(pattern) if status == "config-files"]
+
+
+def _known(pattern: str) -> Iterator[list[str]]:
     said = shell.output("dpkg-query", "-W", "-f", "${db:Status-Status}\t${Package}\t${Version}\n", pattern)
-    packages = (line.split("\t") for line in said.splitlines())
-    return {name: version for status, name, version in packages if status == "installed"}
+    return (line.split("\t") for line in said.splitlines())
 
 
 def refresh(now: bool = False) -> bool:
@@ -117,7 +125,16 @@ def remove(*packages: str, also: str = "") -> None:
     """Those of PACKAGES on the device removed with their settings, and nothing else: Refused when apt would take
     another one with them whose name does not match ALSO."""
     there = installed()
-    here = [p for p in packages if p in there]
+    _purge([p for p in packages if p in there], also)
+
+
+def purge(*packages: str) -> None:
+    """Those of PACKAGES removed before, gone with what they left: refused as remove() does."""
+    left = removed()
+    _purge([p for p in packages if p in left], "")
+
+
+def _purge(here: list[str], also: str) -> None:
     if not here:
         return
     plan = _apt("-s", "purge", *here)

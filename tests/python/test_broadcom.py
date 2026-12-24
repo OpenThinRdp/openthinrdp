@@ -148,13 +148,11 @@ class Build(Device):
         apt.refresh(now=True)
         gone = self.modules / "6.1-gone/extra"
         gone.mkdir(parents=True)
-        (gone / "wl.ko.xz").touch()
         build.new()
-        self.assertEqual((self.said, gone.exists()), ([], True))
+        self.assertEqual(self.said, [])
         self.card.write_text(f"{OLD}\n")
         build.new()
         self.assertEqual([p.parent.parent.name for p in self.modules.glob("*/extra/wl.ko*")], [KERNEL])
-        self.assertFalse(gone.parent.exists())
         why = "not built for the kernel 9.8-otrtest: the module did not build for the kernel 9.8-otrtest; tried again"
         self.assertIn(why, self.said[0])
         self.assertIn(f"built for the kernel {KERNEL}, which came with Debian's updates", self.said[1])

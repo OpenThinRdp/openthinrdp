@@ -98,6 +98,7 @@ class Whole(unittest.TestCase):
         self.assertIsNone(kiosk.poll(), wrong())
         # no accessibility bus for anything the kiosk starts once its screens are up (Openbox here; X came before)
         started = subprocess.run(["pgrep", "-s", str(kiosk.pid)], capture_output=True, text=True).stdout.split()
+
         def of(pid: str, file: str) -> bytes:  # read as its account: root here may not read another's
             asked = ["cat", f"/proc/{pid}/{file}"]
             return subprocess.run(asked, user=paths.KIOSK_USER, capture_output=True, check=True).stdout

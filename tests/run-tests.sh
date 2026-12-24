@@ -22,7 +22,7 @@ chmod 755 $OTR/*.sh $OTR/run
 cp /src/VERSION $OTR/VERSION
 # the system side is not under test here: these programs become no-ops ($OTR/run.real runs them)
 mv $OTR/run $OTR/run.real
-printf '#!/bin/bash\n[[ $1 = apply && -e /tmp/apply-fails ]] && exit 1\n[[ $1 =~ ^(apply|browser|schedule|firmware|broadcom\\.build)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
+printf '#!/bin/bash\n[[ $1 = apply && -e /tmp/apply-fails ]] && exit 1\n[[ $1 =~ ^(apply|browser|schedule|firmware|old_kernels|broadcom\\.build)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
 chmod 755 $OTR/run
 OTR_PIN=/etc/openthinrdp/settings-pin
 mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp

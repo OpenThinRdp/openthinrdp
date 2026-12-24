@@ -243,6 +243,8 @@ apply_again() {
   # the firmware this hardware uses and the disk lacks (otr/firmware; never every firmware of the image, #271)
   $OTR/run firmware ||
     log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
+  # what the kernels Debian removed left on the disk (otr/old_kernels.py)
+  $OTR/run old_kernels || log "WARNING: what the removed kernels left could not be removed now"
   # Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (otr/broadcom)
   $OTR/run broadcom.build new || log "WARNING: the Broadcom Wi-Fi driver could not be built now (see the events)"
   $OTR/run browser || log "WARNING: the browser policy could not be written"
