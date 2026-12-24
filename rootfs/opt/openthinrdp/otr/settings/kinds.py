@@ -4,6 +4,7 @@ A check never changes anything and never reads another setting: what depends on 
 """
 
 import re
+from collections.abc import Callable
 
 from .. import conf, paths, texts
 from . import values
@@ -114,6 +115,17 @@ def pin_hash(_schema: Schema, _s: Setting, value: str) -> Checked:
     return result(re.fullmatch("(pbkdf2-sha256:[0-9]{4,7}:[0-9a-f]{32}:[0-9a-f]{64})?", v) is not None, v, "BAD_PIN")
 
 
+def address(_schema: Schema, _s: Setting, value: str) -> Checked:
+    """An address or a mask; whether it is a good one depends on NETMODE (rules.py)."""
+    return values.plain(value), []
+
+
+def numbers(good: Callable[[str], bool]) -> Kind:
+    """A list of addresses or networks."""
+    listed = each(lambda _schema, v: good(v))
+    return lambda schema, s, value: listed(schema, s, values.plain(value))
+
+
 def as_written(_schema: Schema, _s: Setting, value: str) -> Checked:
     """Checked by a rule with other settings (rules.py)."""
     return value, []
@@ -131,8 +143,8 @@ KINDS: dict[str, Kind] = {
     "hostports": each(is_host_port),
     "names": each(is_name),
     "dnsnames": each(is_name),
-    "cidrs": each(lambda _schema, v: values.is_cidr(v)),
-    "ips": each(lambda _schema, v: values.is_ip(v)),
+    "cidrs": numbers(values.is_cidr),
+    "ips": numbers(values.is_ip),
     "urls": each(lambda schema, v: schema.matches("url", v)),
     "usb": usb,
     "cidr": cidr,
@@ -150,7 +162,7 @@ KINDS: dict[str, Kind] = {
     "days": days,
     "pin": pin_hash,
     "ssid": network_name,
-    "ip": as_written,
-    "mask": as_written,
+    "ip": address,
+    "mask": address,
     "psk": as_written,
 }

@@ -17,11 +17,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import conf, events, files, paths
+from .. import conf, events, files, paths, texts
 from ..settings import central, pin, save, values
 from ..settings.device import Device, started_by_kiosk
 from . import run, wireless
-from .wifi import KNOWN_MAX, add, forget_known, known, known_names, update
+from .wifi import KNOWN_MAX, OWN, add, forget_known, known, known_names, update
 from .wifi_adapter import prefer, radio, routable, scan, try_key
 
 LOCK = Path("/run/openthinrdp-wifi.lock")
@@ -123,7 +123,9 @@ def _tried(nic: str, asked: _Join) -> None:
 
 def _keep(asked: _Join, device: Device) -> None:
     if asked.own:
-        add(asked.ssid, asked.key)
+        if not add(asked.ssid, asked.key):
+            say = texts.Texts(conf.Layers().get("LANGUAGE"))
+            raise Ended(f"saveerror {say.say('BAD_WRITE', str(OWN.plain))}")
         update({}, force=True)
         count = f"{len(known())} of {KNOWN_MAX}"
         events.event(f"Wi-Fi from the page: {asked.ssid} added to the networks of this device ({count})")

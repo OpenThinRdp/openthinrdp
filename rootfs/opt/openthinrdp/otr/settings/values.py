@@ -6,7 +6,6 @@ import re
 
 from .. import files
 
-IPV4 = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){3}")
 MAC = r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}"  # capitals or not: who uses it decides
 USB_ID = r"[0-9a-f]{4}:[0-9a-f]{4}"  # vendor:product
 RDP_PORT = 3389
@@ -14,6 +13,8 @@ HOST = r"[A-Za-z0-9][A-Za-z0-9.:-]{0,252}"  # the name or the address of a compu
 # the Wi-Fi networks of the settings, by the end of their keys (WIFI_SSID, WIFI_SSID_2...): the main one, the others
 WIFI_MAIN, *WIFI_OTHERS = WIFI_NETWORKS = ("", "_2", "_3", "_4")
 WIFI_KEYS = tuple(f"WIFI_PSK{n}" for n in WIFI_NETWORKS)
+# what nothing typed at the device holds: control characters and the separators of lines (inside a character class)
+CONTROL = r"\x00-\x1f\x7f-\x9f\u2028\u2029"
 LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
 
@@ -27,8 +28,19 @@ def words(value: str) -> list[str]:
     return re.sub(r"[ ,;]+", " ", value).strip(" ").split(" ") if value.strip(" ,;") else []
 
 
+def plain(value: str) -> str:
+    """IPv4 addresses, masks and networks without the zeros in front of a number (192.168.000.010): they count as
+    decimal, as versions before 0.5.0 read them; ipaddress and networkd refuse them."""
+    return re.sub(r"(?<![0-9])0+(?=[0-9])", "", value)
+
+
 def is_ip(value: str) -> bool:
-    return IPV4.fullmatch(value) is not None and all(int(n) <= 255 for n in value.split("."))
+    """As ipaddress takes it: the one rule of the screen, of the folder and of the network."""
+    try:
+        ipaddress.IPv4Address(value)
+    except ValueError:
+        return False
+    return True
 
 
 def ip_number(value: str) -> int:

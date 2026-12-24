@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .. import files, paths
+from ..secret import Secret
 
 SYS = Path("/sys/class/net")
 # who is in charge: "new VERSION", "trying VERSION", "failed VERSION why"; no file = the old network (ifupdown)
@@ -30,6 +31,12 @@ def run(*command: str, stdin: str | None = None) -> subprocess.CompletedProcess[
 
 class Refused(Exception):
     """What is wrong with what the manager sent."""
+
+
+def keep(secret: Secret, text: str) -> None:
+    """A secret from the manager: OK= is answered only for what is written."""
+    if not secret.keep(text):
+        raise Refused("could not be written")
 
 
 def receive(take: Callable[[str], str], limit: int) -> int:

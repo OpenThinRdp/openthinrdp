@@ -53,6 +53,14 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **The microphone of a USB headset is the one recorded** (#291, reported by @arnlav-dev with a Jabra SPEAK 510 on a
   ThinkCentre M900). Speaker and microphone had the same priority, and WirePlumber counts a speaker among the microphones
   too: when the speaker came up first, the session recorded what it played instead of the voice.
+- **A file of the management folder that is refused takes nothing away.** The keys the folder no longer set went back
+  to their defaults before the new files were checked: a mistake in a file could leave a device without its broker.
+- **Security: the kiosk account cannot hold up root.** It could open the lock files of the settings and keep them.
+- **A TPM that does not answer for once loses nothing**: the WireGuard key is kept, not made again, and the Wi-Fi
+  networks of the device are not written over.
+- **Addresses written with zeros in front** (`192.000.002.010`) are saved without them, and a network setting that
+  fails no longer stops 802.1X and the VPN. The manager is answered `OK` for a password, a key or a profile only
+  once it is written.
 - **A failed copy ends an update with an error.** The files of a package were copied unchecked and `VERSION` written
   after them: a full or read-only disk still recorded the release as installed. `VERSION` is now the last file written.
 - **Wi-Fi names and passphrases are measured in bytes** (32, and 8 to 63), not characters: 17 accented letters passed as

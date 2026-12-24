@@ -27,15 +27,16 @@ def known_names() -> list[str]:
     return [bytes.fromhex(name).decode(files.ENCODING, files.ERRORS) for name, _ in known()]
 
 
-def _keep_known(networks: list[tuple[str, str]]) -> None:
+def _keep_known(networks: list[tuple[str, str]]) -> bool:
     if networks:
-        OWN.keep("".join(f"{name}\t{key}\n" for name, key in networks[:KNOWN_MAX]))
-    else:
-        OWN.forget()
+        return OWN.keep("".join(f"{name}\t{key}\n" for name, key in networks[:KNOWN_MAX]))
+    OWN.forget()
+    return True
 
 
-def add(ssid: str, key: str) -> None:
-    _keep_known([(hexed(ssid), key), *(n for n in known() if n[0] != hexed(ssid))])
+def add(ssid: str, key: str) -> bool:
+    """False: not written. A list the TPM does not give back now is not written over with this one alone."""
+    return not OWN.unreadable() and _keep_known([(hexed(ssid), key), *(n for n in known() if n[0] != hexed(ssid))])
 
 
 def forget_known(ssid: str) -> None:
@@ -78,6 +79,8 @@ def update(keys: dict[str, str], *, force: bool = False) -> bool:
     blocks, missing = configuration(settings, keys, Device(), known())
     if not force and (missing or not blocks):
         return True
+    if not keys and FILE.unreadable():  # written now it would lose the keys it holds
+        return False
     country = [f"country={settings.get('WIFI_COUNTRY')}"] if settings.get("WIFI_COUNTRY") else []
     text = wpa(blocks, "ctrl_interface=/run/wpa_supplicant", *country)
     if text == FILE.read():

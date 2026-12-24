@@ -91,6 +91,10 @@ class Secret:
             self._unseal()
         return self._memory
 
+    def unreadable(self) -> bool:
+        """There is one and the TPM does not give it back now: nothing is made or written over it."""
+        return self.sealed() and self.read() is None
+
     def read(self) -> str | None:
         return files.read(self.path())
 

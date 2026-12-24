@@ -10,7 +10,7 @@ from pathlib import Path
 from .. import conf, events, files, need
 from ..secret import Secret
 from ..settings import values
-from . import SYS, Refused, run, switched
+from . import SYS, Refused, keep, run, switched
 from .render import WG, domain, wireguard
 from .tunnel import STATE, dns_off, dns_on, lock, say
 
@@ -33,9 +33,11 @@ def public() -> str:
 
 
 def _private_key() -> str:
-    """Made the first time."""
+    """Made the first time, only when there is none: the server knows this one."""
     if found := files.value(PRIVATE.path()):
         return found
+    if PRIVATE.unreadable():
+        return ""
     made = run("wg", "genkey").stdout.strip()
     if not made or not PRIVATE.keep(made + "\n"):
         return ""
@@ -77,7 +79,7 @@ def start(settings: conf.Layers) -> None:
     if not switched() and _linked() and not NETDEV.exists():
         return
     if not (private := _private_key()):
-        say("wireguard: key not made")
+        say(f"wireguard: key {'not readable from the TPM' if PRIVATE.unreadable() else 'not made'}")
         return
     if not (endpoint := _endpoint(server)):
         say(f"wireguard: {server} not resolved (DNS)")
@@ -139,7 +141,7 @@ def psk(settings: conf.Layers, sent: str) -> str:
         SHARED.forget()
         events.event("VPN: WireGuard pre-shared key taken away by the manager")
     elif re.fullmatch(r"[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=", key):
-        SHARED.keep(key + "\n")
+        keep(SHARED, key + "\n")
         events.event("VPN: WireGuard pre-shared key received from the manager (post-quantum)")
     else:
         raise Refused("not a WireGuard key (44 characters of base64)")

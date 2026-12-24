@@ -39,7 +39,7 @@ def each(good: Callable[[Schema, str], bool]) -> Kind:
 
 
 def cidr(_schema: Schema, s: Setting, value: str) -> Checked:
-    v = "".join(value.split())
+    v = values.plain("".join(value.split()))
     return result(not v or values.is_cidr(v), v, message(s))
 
 
