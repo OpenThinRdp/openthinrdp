@@ -3,8 +3,8 @@
 # disk, grows to the end of the card, then its file system (online). Harmless when there is nothing to grow; once
 # done, the service turns itself off.
 set -u
-SYS=${OTR_SYS:-/sys} # another place, for the tests
-GROWFS=${OTR_GROWFS:-/usr/lib/systemd/systemd-growfs}
+SYS=/sys
+GROWFS=/usr/lib/systemd/systemd-growfs
 log() { echo "openthinrdp-growroot: $*"; }
 off() {
   systemctl disable openthinrdp-growroot.service >/dev/null 2>&1

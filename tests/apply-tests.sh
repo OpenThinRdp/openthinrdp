@@ -15,7 +15,8 @@ for c in ifup ifdown dhcpcd udevadm chattr setupcon passwd update-ca-certificate
 done
 # a login that is not an empty password: nothing for apply to lock
 printf '#!/bin/sh\necho "passwd $*" >> %s\necho "kiosk L 2024-01-01 0 99999 7 -1"\n' "$AL" >"$AB/passwd"
-printf '#!/bin/sh\necho "ssh-keygen $*" >> %s\nmkdir -p /etc/ssh; touch /etc/ssh/ssh_host_ed25519_key\n' "$AL" >"$AB/ssh-keygen"
+printf '#!/bin/sh\necho "ssh-keygen $*" >> %s\nmkdir -p /etc/ssh; touch /etc/ssh/ssh_host_ed25519_key\n' "$AL" \
+  >"$AB/ssh-keygen"
 cat >"$AB/systemctl" <<EOF
 #!/bin/sh
 echo "systemctl \$*" >> $AL
@@ -59,7 +60,7 @@ echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDummyKeyForTheTestOnlyxxxxxxxxxxxxxxx
 : >"$AL"
 apply_run boot
 cp "$AL" "$AS/run1"
-ok "apply boot (first run): the system is brought to the settings: SSH enabled and started, the udev rules written and loaded, the report interval in a drop-in" \
+ok "apply boot (first run): the system follows the settings: SSH on and started, udev rules loaded, report drop-in" \
   'grep -qx "systemctl enable ssh" "$AS/run1" &&
   grep -qx "systemctl start --no-block ssh" "$AS/run1" && grep -q "^udevadm control --reload" "$AS/run1" &&
   grep -qx "OnUnitActiveSec=5min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf &&
@@ -72,7 +73,7 @@ sleep 1.1
 : >"$AL"
 apply_run boot
 cp "$AL" "$AS/run2"
-ok "apply boot (second run, same settings): no enable, disable, start, stop, restart or daemon-reload, nothing else run" \
+ok "apply boot (second run, same settings): no enable, disable, start, stop, restart, daemon-reload or anything" \
   '! grep -vE "$AQ" "$AS/run2" | grep -q .'
 ok "apply boot (second run, same settings): not one file of /etc rewritten" \
   '[ -z "$(find /etc -xdev -type f -newer "$AS/marker" 2>/dev/null)" ]'
@@ -80,13 +81,14 @@ printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' >"$OTR_CONF"
 : >"$AL"
 apply_run boot
 cp "$AL" "$AS/run3"
-ok "apply boot: one setting changed (REPORT_INTERVAL) gives exactly one daemon-reload, the new interval, and nothing else is run" \
+ok "apply boot: one setting changed (REPORT_INTERVAL): exactly one daemon-reload, the new interval, nothing else" \
   '[ "$(grep -c "^systemctl daemon-reload" "$AS/run3")" = 1 ] &&
   grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf &&
     ! grep -vE "$AQ|^systemctl daemon-reload" "$AS/run3" | grep -q .'
 # USB_REDIRECT goes into a udev rule that root runs: only vendor:product ids get in, a value with a quote or another key
 # is left out
-printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nUSB_REDIRECT=abcd:0001 1234:00"x 5678:0002",RUN+="/tmp/x"\n' >"$OTR_CONF"
+printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nUSB_REDIRECT=abcd:0001 1234:00"x 5678:0002",RUN+="/tmp/x"\n' \
+  >"$OTR_CONF"
 : >"$OTR_EVENTS"
 apply_run boot
 ok "apply: only vendor:product ids of USB_REDIRECT reach the udev rule, anything else is left out and said" \
@@ -116,7 +118,8 @@ an_gone=$?
 ok "apply: the anonymous id goes the moment the data are switched off, and stays while they are on" '[ $an_kept = 0 ] &&
   [ $an_beta = 0 ] && [ $an_gone = 0 ]'
 # the settings back to the ones before, the files of the system as they were
-rm -rf /etc/systemd/system/openthinrdp-report.timer.d /etc/udev/rules.d/71-openthinrdp-usb-whole.rules /etc/systemd/timesyncd.conf.d/openthinrdp.conf /etc/ssh/sshd_config.d/openthinrdp.conf /etc/ssh/ssh_host_ed25519_key
+rm -rf /etc/systemd/system/openthinrdp-report.timer.d /etc/udev/rules.d/71-openthinrdp-usb-whole.rules \
+  /etc/systemd/timesyncd.conf.d/openthinrdp.conf /etc/ssh/sshd_config.d/openthinrdp.conf /etc/ssh/ssh_host_ed25519_key
 for f in /etc/network/interfaces /etc/default/keyboard; do
   rm -f "$f"
   [ ! -f "$AS/keep.${f//\//_}" ] || cp -a "$AS/keep.${f//\//_}" "$f"
@@ -128,7 +131,7 @@ if [ -f "$AS/keys.keep" ]; then cp -a "$AS/keys.keep" "$OTR_ETC/authorized_keys"
   fi
 
 # --- the locks have a time limit: a run that cannot get its lock in time says so in the events and ends, it does not
-# wait for ever behind one that is stuck. OTR_LOCK_WAIT (seconds) is 300 when not set.
+# wait for ever behind one that is stuck. The limit is LOCK_WAIT of each program: 1 s here.
 mkdir -p /run/openthinrdp/vpn
 lock_gives_up() { # LOCKFILE FD COMMAND...: the lock held by another process; the command has to end by itself, failed
   local lf=$1 fd=$2 t0 rc; shift 2
@@ -141,17 +144,20 @@ lock_gives_up() { # LOCKFILE FD COMMAND...: the lock held by another process; th
   sleep 0.5
   : >"$OTR_EVENTS"
   t0=$SECONDS
-  OTR_LOCK_WAIT=1 PATH=$AB:$PATH "$@" >/dev/null 2>&1
+  PATH=$AB:$PATH "$@" >/dev/null 2>&1
   rc=$?
   kill "$hp" 2>/dev/null
   wait "$hp" 2>/dev/null
   [ $rc != 0 ] && [ $((SECONDS - t0)) -lt 5 ]
 }
+const $OTR/otr/apply.py LOCK_WAIT 1
+const $OTR/otr/net/vpn.py LOCK_WAIT 1
 ok "apply: a lock held by another run is waited for within the limit, then it gives up and says so" \
-  'lock_gives_up /run/openthinrdp-apply.lock 7 "$AO/run" apply boot && grep -q "apply: .*gave up" $OTR_EVENTS'
+  'lock_gives_up /run/openthinrdp-apply.lock 7 "$OTR/run.real" apply boot && grep -q "apply: .*gave up" $OTR_EVENTS'
 ok "vpn.sh apply: the lock of the tunnel held, it gives up and says so" \
-  'lock_gives_up /run/openthinrdp/vpn/lock 7 bash "$AO/vpn.sh" apply && grep -q "VPN: .*gave up" $OTR_EVENTS'
+  'lock_gives_up /run/openthinrdp/vpn/lock 7 sh $OTR/vpn.sh apply && grep -q "VPN: .*gave up" $OTR_EVENTS'
 ok "vpn.sh apply: a lock nobody holds is taken at once, the run goes on" \
-  '( OTR_LOCK_WAIT=1 PATH=$AB:$PATH bash "$AO/vpn.sh" apply; [ $? = 0 ] ) >/dev/null 2>&1'
+  '( PATH=$AB:$PATH sh $OTR/vpn.sh apply; [ $? = 0 ] ) >/dev/null 2>&1'
+const_back $OTR/otr/apply.py $OTR/otr/net/vpn.py
 : >"$OTR_EVENTS"
 rm -rf "$AS"

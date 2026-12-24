@@ -187,8 +187,7 @@ STEPS: tuple[Callable[[Run], None], ...] = (
 
 
 def main(arguments: list[str]) -> int:
-    wait = float(os.environ.get("OTR_LOCK_WAIT", LOCK_WAIT))
-    with files.locked(device.APPLYING, wait) as mine:
+    with files.locked(device.APPLYING, LOCK_WAIT) as mine:
         if not mine:
             events.event("apply: the lock of another apply was not released in time, gave up")
             return 1

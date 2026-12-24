@@ -14,8 +14,8 @@ from . import work
 
 # 0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose background the kiosk draws
 GONE = ("fuse3", "plymouth-themes", "hsetroot")
-# 0.5.0: the kiosk draws its own windows. The one of before still needs them until its last session is over
-GONE_WITH_THE_OLD_KIOSK = ("yad", "xprintidle", "xdotool")
+# 0.5.0: the kiosk draws and manages its own windows. The one of before still needs them until its last session is over
+GONE_WITH_THE_OLD_KIOSK = ("yad", "xprintidle", "xdotool", "openbox")
 OLD_KIOSK = paths.HOME / "kiosk.sh"
 OLD_NETWORK = Path("/usr/sbin/ifup")
 SECURE_BOOT = ("shim-signed", "grub-efi-amd64-signed")

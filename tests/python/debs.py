@@ -50,10 +50,17 @@ class Mirror(unittest.TestCase):
             dpkg("--purge", "--force-all", *self.made)
 
     def deb(
-        self, name: str, version: str = "1", *, files: Iterable[str] = (), settings: bool = False, **fields: str
+        self,
+        name: str,
+        version: str = "1",
+        *,
+        files: Iterable[str] = (),
+        settings: bool = False,
+        postrm: str = "",
+        **fields: str,
     ) -> Path:
         """A package of the mirror. SETTINGS: with a file in /etc that outlives its removal. FIELDS: more of its control
-        file, as Depends="other"."""
+        file, as Depends="other". POSTRM: its script after a removal or a purge."""
         tree = self.folder / "tree" / f"{name}_{version}"
         (tree / "DEBIAN").mkdir(parents=True)
         for file in files:
@@ -63,6 +70,9 @@ class Mirror(unittest.TestCase):
             (tree / "etc").mkdir(exist_ok=True)
             (tree / "etc" / f"{name}.conf").write_text("x\n")
             (tree / "DEBIAN/conffiles").write_text(f"/etc/{name}.conf\n")
+        if postrm:
+            (tree / "DEBIAN/postrm").write_text(f"#!/bin/sh\n{postrm}\n")
+            (tree / "DEBIAN/postrm").chmod(0o755)
         known = {"Package": name, "Version": version, "Architecture": "all", "Installed-Size": "64"}
         known |= {"Maintainer": "t <t@example.test>", "Description": "test"}
         known |= {field.replace("_", "-"): value for field, value in fields.items()}

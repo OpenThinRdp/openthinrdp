@@ -26,8 +26,10 @@ exit 0
 S
 cat >$CB/apt-get <<'S'
 #!/bin/bash
-[ -n "${CUT_APT-}" ] && { kill -9 $(cut -d" " -f4 /proc/$PPID/stat) $PPID; exit 1; } # install.sh, and the program it runs
-case " $* " in *" -s "*) [ -f /tmp/uc.nomirror ] && [[ "$*" == *tpm2-openssl* ]] && exit 100; exit 0 ;; *" install "*) [ -f /tmp/uc.apt-fail ] && exit 100; echo "$*" >> /tmp/uc.apt ;; esac
+[ -n "${CUT_APT-}" ] && { kill -9 $(cut -d" " -f4 /proc/$PPID/stat) $PPID; exit 1; } # install.sh and its program
+case " $* " in
+  *" -s "*) [ -f /tmp/uc.nomirror ] && [[ "$*" == *tpm2-openssl* ]] && exit 100; exit 0 ;;
+  *" install "*) [ -f /tmp/uc.apt-fail ] && exit 100; echo "$*" >> /tmp/uc.apt ;; esac
 exit 0
 S
 printf '#!/bin/bash\nexit 0\n' >$CB/udevadm
@@ -35,7 +37,8 @@ chmod 755 $CB/*
 # a package of the release 0.5.0 with the real install.sh, the real libraries and six probe files
 cut_pkg() {
   rm -rf /tmp/cutpkg /opt/cutprobe
-  mkdir -p $CP/rootfs/opt/openthinrdp/lib $CP/rootfs/etc/sudoers.d $CP/rootfs/etc/systemd/system $CP/rootfs/opt/cutprobe /opt/cutprobe
+  mkdir -p $CP/rootfs/opt/openthinrdp/lib $CP/rootfs/etc/sudoers.d $CP/rootfs/etc/systemd/system \
+    $CP/rootfs/opt/cutprobe /opt/cutprobe
   cp /src/management/publish/install.sh $CP/
   cp $OTR/lib/*.sh $CP/rootfs/opt/openthinrdp/lib/
   cp -a $OTR/run $OTR/run.real $OTR/otr $CP/rootfs/opt/openthinrdp/
@@ -50,7 +53,8 @@ cut_pkg() {
   echo 0.5.0 >$CP/VERSION
   echo otr-not-a-package >$CP/packages.amd64
   echo 0.4.7 >$OTR/VERSION
-  rm -f $UC/unfinished* $OTR_LIB/.apt-updated $OTR_LIB/packages-missing /tmp/uc.apt-fail /etc/systemd/system/multi-user.target.wants/openthinrdp-update-resume.service
+  rm -f $UC/unfinished* $OTR_LIB/.apt-updated $OTR_LIB/packages-missing /tmp/uc.apt-fail \
+    /etc/systemd/system/multi-user.target.wants/openthinrdp-update-resume.service
   : >/tmp/uc.systemctl
 }
 cut_run() { (cd $CP && env PATH=$CB:$PATH "$@" bash ./install.sh) >/tmp/uc.out 2>&1; }
@@ -66,7 +70,8 @@ allnew() {
   for i in 1 2 3 4 5 6; do cmp -s /opt/cutprobe/f$i $CP/rootfs/opt/cutprobe/f$i || return 1; done
 }
 resume() { env PATH=$CB:$PATH bash $UC/resume.sh >/tmp/uc.resume 2>&1; }
-for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of the files" "CUT_MV=*/openthinrdp/VERSION:before the version" "CUT_SC=daemon-reload:while the services are set";
+for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of the files" \
+  "CUT_MV=*/openthinrdp/VERSION:before the version" "CUT_SC=daemon-reload:while the services are set";
   do
   cut_pkg
   cut_run "${c%%:*}"
@@ -95,7 +100,7 @@ mkdir -p $CP/debs/amd64 $CP/debs/arm64
 debmk otr-deb-amd64 1 amd64 $CP/debs/amd64/otr-deb-amd64_1_amd64.deb
 debmk otr-deb-arm64 1 arm64 $CP/debs/arm64/otr-deb-arm64_1_arm64.deb
 for a in amd64 arm64; do echo otr-only-$a >$CP/packages.$a; done
-cut_run OTR_ARCH=amd64
+cut_run
 r=$?
 ok "update: the package list and the .deb files of this architecture only" '[ $r = 0 ] &&
   grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
@@ -105,10 +110,10 @@ cut_pkg
 mkdir -p $CP/debs/amd64
 for p in otr-deb-amd64 tpm2-openssl; do debmk $p 1 amd64 $CP/debs/amd64/${p}_1_amd64.deb; done
 : >/tmp/uc.nomirror
-cut_run OTR_ARCH=amd64
+cut_run
 r=$?
 rm -f /tmp/uc.nomirror
-ok "update without a Debian mirror: the TPM provider, whose libraries it cannot get, is left for later and the rest installed" \
+ok "update without a Debian mirror: TPM provider (libraries unobtainable) left for later, the rest installed" \
   '[ $r = 0 ] && grep -q "install .*otr-deb-amd64" /tmp/uc.apt &&
   ! grep -q "install .*tpm2-openssl" /tmp/uc.apt && grep -qw tpm2-openssl $OTR_LIB/packages-missing ||
     { cat /tmp/uc.out /tmp/uc.apt; false; }'
@@ -142,7 +147,8 @@ r=$?
 cut_pkg
 mkdir -p $CP/rootfs/opt/openthinrdp/otr/updates
 touch $CP/rootfs/opt/openthinrdp/otr/__init__.py $CP/rootfs/opt/openthinrdp/otr/updates/__init__.py
-printf 'def main(version):\n    open("/tmp/uc.bridge", "a").write("x\\n")\n    return 1\n' >$CP/rootfs/opt/openthinrdp/otr/updates/bridge.py
+printf 'def main(version):\n    open("/tmp/uc.bridge", "a").write("x\\n")\n    return 1\n' \
+  >$CP/rootfs/opt/openthinrdp/otr/updates/bridge.py
 echo 0.3.0 >$OTR/VERSION
 rm -f /tmp/uc.bridge $UC/bridge-fails
 for i in 1 2 3 4 5; do cut_run; done
@@ -167,7 +173,8 @@ uc_release() {
   rm -f "$d"/LATEST.txt* "$d"/*.tar.gz
   printf '%s\n' "${3:-exit 0}" >$s/install.sh
   tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
-  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
+  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" \
+    "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
   gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"
 }
 # cut while the step installs 0.4.4 with its own code: the next start runs it again
@@ -176,8 +183,11 @@ uc_release 0.4.4 $GH/v0.4.4 '[ -f /tmp/uc.brfail ] && exit 1; echo 0.4.4 > /opt/
 echo 0.3.0 >$OTR/VERSION
 : >/tmp/uc.brfail
 : >/tmp/uc.systemctl
-OTR_BRIDGE_MIN=1 python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.updates.bridge import main; sys.exit(main("0.4.4"))' >/tmp/uc.out 2>&1
+const $OTR/otr/updates/bridge.py LEAST 1
+python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.updates.bridge import main; '\
+'sys.exit(main("0.4.4"))' >/tmp/uc.out 2>&1
 r=$?
+const_back $OTR/otr/updates/bridge.py
 rm -f /tmp/uc.brfail
 a=$(cat $UC/unfinished)
 resume
@@ -223,7 +233,8 @@ H1=$(printf 1234 | sha256sum | cut -c1-64)
 printf '%s' $H1 >$OTR_PIN
 echo 0.5.0 >$OTR/VERSION
 mkdir -p $UC/pkg-0.4.7
-printf '#!/bin/bash\n/opt/openthinrdp/run settings.pin migrate\ncp VERSION /opt/openthinrdp/VERSION\n' >$UC/pkg-0.4.7/install.sh
+printf '#!/bin/bash\n/opt/openthinrdp/run settings.pin migrate\ncp VERSION /opt/openthinrdp/VERSION\n' \
+  >$UC/pkg-0.4.7/install.sh
 echo 0.4.7 >$UC/pkg-0.4.7/VERSION
 $OTR/run updates.main install 0.4.7 downgrade
 ok "going back below 0.5.0: the PIN set on the device is in its settings again, and stays through the install" \
@@ -253,11 +264,12 @@ uc_clean
 uc_release 0.9.0 /tmp/uc.gh
 echo 0.5.0 >$OTR/VERSION
 echo UPDATE_FROM=github >>$OTR_CONF
+const $OTR/otr/updates/source.py SERVER '"file:///tmp/uc.hub"'
 press() {
   echo n1 >$OTR_KRUN/openthinrdp-update-now
   chown $OTR_KIOSK_USER $OTR_KRUN/openthinrdp-update-now
   rm -f /run/openthinrdp-update-answer
-  OTR_GITHUB=file:///tmp/uc.hub $OTR/run updates.main check-github
+  $OTR/run updates.main check-github
 }
 echo 3 >$UC/attempts-0.9.0
 press
@@ -310,7 +322,9 @@ ok "missing packages: installed at a later check, and said" '[ ! -e $OTR_LIB/pac
 retry X=1
 rm -f /tmp/uc.apt-fail
 ok "missing packages: a failed install keeps them for later" '[ "$(cat $OTR_LIB/packages-missing)" = otr-miss ]'
-retry OTR_DISK_RESERVE_MB=100000000
+const $OTR/otr/disk.py RESERVE 100000000
+retry X=1
+const_back $OTR/otr/disk.py
 ok "missing packages: no room on the disk, not installed" '[ -e $OTR_LIB/packages-missing ] && [ ! -s /tmp/uc.apt ]'
 touch $UC/packages-retry
 : >/tmp/uc.apt

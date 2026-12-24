@@ -11,11 +11,16 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **The screen of the device is one program**: the sign-in, the settings, the Wi-Fi, the messages and the session were
   many scripts that passed files to one another. It is told by FreeRDP itself (3.34.2) when the desktop is up and why
   a session ended, instead of guessing it from its log.
+- **No separate window manager**: the kiosk looks after the windows itself, with what it needs of Openbox's
+  behaviour, and Openbox with the libraries only it used (about 75 MB) is no longer installed.
 - **A clock of 12 or 24 hours** on the sign-in screen (`CLOCK`, 24 as before), asked by @DKirk-ADS.
 - **The journal no longer fills with "No such file" errors** of files that are simply not there yet (#294, found and
   explained by @arnlav-dev).
 - **A cable out for a moment no longer turns UDP off.** The session came back over TCP and stayed there until the
   device restarted; now UDP is given up only when the desktop still answers without it.
+- **Less running at rest, less left on the disk**: no accessibility service behind the screen, Debian's shutdown
+  helper runs only while its updates are installed (a shutdown waits for them as before), and what old kernels
+  left behind is removed.
 - **New installations: the installer is our own** and asks only what it needs. It erases only a disk that is surely
   inside the PC and asks which one when there are more. Devices already installed do not change.
 - **Security: a badge signs in only while the sign-in screen that asks for it is up.** A badge read before, during

@@ -2,7 +2,6 @@
 organization on the stick."""
 
 import io
-import os
 import stat
 import tarfile
 import tempfile
@@ -104,7 +103,7 @@ class Debs(debs.Mirror):
             ("amd64", ["debs-everywhere.deb", "debs-own.deb", "amd64-own.deb"]),
             ("arm64", ["debs-everywhere.deb", "debs-other.deb", "arm64-other.deb"]),
         ):
-            with mock.patch.dict(os.environ, {"OTR_ARCH": ours}):
+            with mock.patch.object(device, "architecture", return_value=ours):
                 self.assertEqual([deb.name for deb in packages.debs(self.folder)], found)
 
 

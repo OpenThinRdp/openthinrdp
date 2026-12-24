@@ -75,8 +75,6 @@ class Display:
         screen = Gdk.Screen.get_default()
         for signal in ("monitors-changed", "size-changed"):
             screen.connect(signal, lambda _: self.use(self.look))
-        # Openbox comes after the first windows, and gives the keys only to those that come after it
-        screen.connect("window-manager-changed", lambda _: [window.present() for window in self.windows[:1]])
         self.use(look)
 
     @staticmethod
@@ -99,6 +97,7 @@ class Display:
         self.turn()
         for window in before:
             window.destroy()
+        self.windows[0].present()  # the keys to the main monitor, not to the window shown last
         self.changed.set()
 
     def _window(self, monitor: Gdk.Rectangle) -> Gtk.Window:
@@ -110,6 +109,7 @@ class Display:
         window.connect("delete-event", lambda *_: True)
         window.connect("draw", self._background)
         window.set_app_paintable(True)
+        window.set_keep_below(True)  # always under the session and the programs
         window.show()
         window.fullscreen()
         return window

@@ -1,6 +1,6 @@
-# Tests of: the step through 0.4.4 for a very old device (install.sh of the package, otr/updates/bridge.py), the signed security
-# notice (otr/updates/notice.py, the band of the sign-in screen), security fixes crossing a major update, and the line
-# for a live stick that cannot update. It uses the throw-away keys and release() of lib-release.sh.
+# Tests of: the step through 0.4.4 for a very old device (install.sh of the package, otr/updates/bridge.py), the signed
+# security notice (otr/updates/notice.py, the band of the sign-in screen), security fixes crossing a major update, and
+# the line for a live stick that cannot update. It uses the throw-away keys and release() of lib-release.sh.
 release_keys
 NU=$OTR_LIB/update
 NV=$(cat $OTR/VERSION 2>/dev/null)
@@ -30,7 +30,8 @@ mkrel() {
   echo "$v" >$s/VERSION
   tar -xzf "$d/openthinrdp-update-$v.tar.gz" -C $s ./CHANGELOG.md
   tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
-  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
+  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" \
+    "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
   gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"
 }
 
@@ -65,17 +66,17 @@ ok "install.sh, a device before 0.4.3 without a management folder: 0.4.4 is fetc
   '[ "$(cat $OTR/VERSION)" = 0.4.4 ] &&
   ! printf "%s\n" "$R" | grep -q FELLTHROUGH && [ ! -f $NU/github-checked ] &&
     grep -q "software update 0.4.4 (the step before a newer release) installed" $OTR_EVENTS'
-ok "install.sh: the package ends with an error even then, its last line says why, so the old updater does not record the release as installed" \
+ok "install.sh: the package still ends in error, last line says why, so the old updater does not record the release" \
   '[ $RC != 0 ] &&
   [ "$(printf "%s\n" "$R" | tail -1)" = "0.4.4 installed as the step before 0.5.0; that follows at the next check" ]'
-ok "install.sh: what a 0.4.4 updater reads as the version installed is 0.4.4, not the release; the attempts of the release are not counted" \
+ok "install.sh: a 0.4.4 updater reads 0.4.4 as installed, not the release; the release's attempts are not counted" \
   '[ "$CUR" = 0.4.4 ] && [ "$(cat $OTR_LIB/update-version)" = 0.4.4 ] && [ ! -f $NU/attempts-0.5.0 ]'
 echo 0.3.15 >$OTR/VERSION
 mkrel 0.4.4 x@example.invalid $GH/v0.4.4
 touch $NU/attempts-0.5.0
 : >$OTR_EVENTS
 R=$(bridge)
-ok "install.sh: a 0.4.4 signed by another key is not installed; the attempts counter of the updater is cleared, so the package is tried again" \
+ok "install.sh: a 0.4.4 signed by another key is not installed; the attempts counter is cleared: tried again" \
   '[ "$(cat $OTR/VERSION)" = 0.3.15 ] &&
   printf "%s\n" "$R" | grep -q "could not be installed" && [ ! -f $NU/attempts-0.5.0 ] &&
     grep -q "LATEST.txt of 0.4.4: not signed with the key of the project" $OTR_EVENTS'
@@ -94,7 +95,7 @@ ok "install.sh: GitHub not answering: nothing installed, tried again at the next
 mkrel 0.4.4 p@example.invalid $GH/v0.4.4
 printf '# the central settings of the folder\n' >$OTR_LIB/central-common.conf
 R=$(bridge)
-ok "install.sh: a device with a management folder keeps today's behaviour: refused, 0.4.4 first (the manager does the step), nothing fetched" \
+ok "install.sh: with a management folder, as today: refused, 0.4.4 first (the manager does the step), nothing fetched" \
   '[ "$(cat $OTR/VERSION)" = 0.3.15 ] && printf "%s\n" "$R" | grep -q "install 0.4.4 first (UPDATE_TO=0.4.4)"'
 rm -f $OTR_LIB/central-common.conf
 echo 0.4.3 >$OTR/VERSION
@@ -124,7 +125,7 @@ for i in $(seq 20); do
   python3 -c 'import socket; socket.create_connection(("127.0.0.1", 18097), 1)' 2>/dev/null && break
   sleep 0.5
 done
-export OTR_GITHUB=http://127.0.0.1:$SRV
+const $OTR/otr/updates/source.py SERVER "\"http://127.0.0.1:$SRV\""
 mknotice() {
   local o=$NS
   [ "${1:-}" = -o ] && {
@@ -140,13 +141,14 @@ nrun() { sed -n "s/^$1=//p" /run/openthinrdp-notice 2>/dev/null; }
 K=p@example.invalid
 echo 0.5.0 >$OTR/VERSION
 : >$OTR_EVENTS
-mknotice -i sec-1 -f 0.5.1 -t "Update soon: a flaw in sign-in." -l it="Aggiorna presto: un difetto nell'accesso." -u https://example.org/sec-1
+mknotice -i sec-1 -f 0.5.1 -t "Update soon: a flaw in sign-in." -l it="Aggiorna presto: un difetto nell'accesso." -u \
+  https://example.org/sec-1
 ok "make-notice.sh: NOTICE.txt with its signatures, the fields as the devices read them" \
   'grep -qx "id=sec-1" $NS/NOTICE.txt && grep -qx "severity=security" $NS/NOTICE.txt &&
   grep -qx "fixed_in=0.5.1" $NS/NOTICE.txt && grep -q "^text_it=" $NS/NOTICE.txt && [ -s $NS/NOTICE.txt.sig ] &&
     [ -s $NS/NOTICE.txt.mldsa ]'
 notice_now
-ok "notice: verified, the device is below fixed_in: it is published for the screen (id, text in English, link, not managed)" \
+ok "notice: verified, device below fixed_in: published for the screen (id, English text, link, not managed)" \
   '[ "$(nrun id)" = sec-1 ] &&
   [ "$(nrun text)" = "Update soon: a flaw in sign-in." ] && [ "$(nrun url)" = https://example.org/sec-1 ] &&
     [ "$(nrun managed)" = no ]'
@@ -161,7 +163,7 @@ ok "notice: the text in the language of the device, the English one when it has 
   '[ "$L1" = "Aggiorna presto: un difetto nell'"'"'accesso." ] && [ "$L2" = "Update soon: a flaw in sign-in." ]'
 printf '# the central settings of the folder\n' >$OTR_LIB/central-common.conf
 notice_now
-ok "notice: a device with a management folder shows the one it has, marked managed (the screen only says the administrator updates it)" \
+ok "notice: a managed device shows the one it has, marked managed (screen only says the administrator updates it)" \
   '[ "$(nrun managed)" = yes ] && [ "$(nrun id)" = sec-1 ]'
 # a device with a management folder never asks GitHub: a newer notice there is not even looked at
 mknotice -i sec-gh -f 0.5.1 -t "On GitHub."
@@ -174,7 +176,7 @@ FM=$NT/mnt
 mkdir -p $FM/updates/notice
 mknotice -o $FM/updates/notice -i sec-fold -f 0.5.1 -t "From the folder."
 $OTR/run updates.main check-notice $FM
-ok "notice: a device with a management folder reads the notice in updates/notice of the folder, verified like the one of GitHub" \
+ok "notice: a managed device reads the notice in updates/notice of the folder, verified like the one of GitHub" \
   '[ "$(nrun id)" = sec-fold ] && [ "$(nrun text)" = "From the folder." ] && [ "$(nrun managed)" = yes ]'
 K=x@example.invalid
 mknotice -o $FM/updates/notice -i evil -f 9.9.9 -t "Install my program"
@@ -184,7 +186,7 @@ ok "notice: a notice of the folder signed by another key is ignored, the last go
   '[ "$(nrun id)" = sec-fold ]'
 rm -f $FM/updates/notice/NOTICE.txt*
 $OTR/run updates.main check-notice $FM
-ok "notice: nothing in the folder at one check: the kept notice stays (an upload that replaces the files can leave it out for a moment)" \
+ok "notice: nothing in the folder at one check: the kept one stays (an upload replacing files can leave it out)" \
   '[ -e $OTR_LIB/notice.txt ]'
 $OTR/run updates.main check-notice $FM
 ok "notice: nothing in the folder (any more): the device drops the notice" '[ ! -e /run/openthinrdp-notice ] &&
@@ -237,14 +239,15 @@ mkrel 0.5.5 p@example.invalid /tmp/otr-release
 echo "latest stable" >$NU/github-checked
 nclean
 $OTR/run updates.main check-github
-ok "update now from the band: the check of GitHub goes ahead although it asked less than 3 hours ago, and the file is used up" \
+ok "update now from the band: GitHub is asked although asked under 3 hours ago, and the file is used up" \
   'grep -q "^found 0.5.5 (github): install started" $NU/status && [ ! -e $OTR_KRUN/openthinrdp-update-now ] ||
   { cat $NU/status; ls -la $OTR_KRUN; false; }'
 nclean
 kill $NP 2>/dev/null
 wait $NP 2>/dev/null
-export OTR_GITHUB=file:///tmp/gh
-rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_LIB/pq-required.github $OTR_LIB/notice.txt /run/openthinrdp-notice
+const $OTR/otr/updates/source.py SERVER '"file:///tmp/gh"'
+rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.notice $OTR_LIB/pq-required.github \
+  $OTR_LIB/notice.txt /run/openthinrdp-notice
 
 # --- a major release: installs by itself without a management folder, with security fixes or not; with one, it waits
 # for the manager
@@ -255,11 +258,12 @@ nclean
 secrel() {
   release "$1" p@example.invalid /tmp/otr-release "$1"
   echo "security_since=$1" >>/tmp/otr-release/LATEST.txt
-  gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o /tmp/otr-release/LATEST.txt.sig /tmp/otr-release/LATEST.txt
+  gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o /tmp/otr-release/LATEST.txt.sig \
+    /tmp/otr-release/LATEST.txt
 }
 secrel 0.2.0
 notice_github_check
-ok "security fixes in the signed LATEST.txt (security_since): a major release installs by itself on a device without a management folder" \
+ok "security_since in the signed LATEST.txt: a major release installs by itself on a device without a folder" \
   'grep -q "^found 0.2.0 (github): install started" $NU/status'
 nclean
 release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0
@@ -281,7 +285,7 @@ release 0.9.0 p@example.invalid /tmp/otr-release
 mkdir -p /run/live/medium
 rm -f /run/openthinrdp-live-old
 notice_github_check
-ok "live stick that keeps nothing: a newer release on GitHub is not downloaded, the old and the new version are written for the sign-in screen" \
+ok "live stick that keeps nothing: a newer release is not downloaded, old and new version written for sign-in screen" \
   'grep -q "^SKIPPED: a live system that keeps nothing" $NU/status &&
   [ "$(cat /run/openthinrdp-live-old)" = "0.1.0 0.9.0" ] && ! ls $NU/openthinrdp-update-*.tar.gz >/dev/null 2>&1 &&
     [ ! -d $NU/pkg-0.9.0 ]'
