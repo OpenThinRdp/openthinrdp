@@ -1,6 +1,6 @@
 """The wrong secrets of this device in a row, whoever they were tried for: from the 5th on each one brings a wait, at 20
-the device takes no more until the manager unblocks it. They are the only limits: a fingerprint needs no authorization
-of the TPM, which counts none."""
+the device takes no more until the manager unblocks it. The TPM counts on its own (lockout.py), and only those tried on
+the credential of somebody."""
 
 import re
 import time
