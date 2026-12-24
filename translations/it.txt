@@ -3157,6 +3157,7 @@ CfgT_endtasks = Attività pianificate chiudono sessioni o spengono
 CfgW_endtasks = Un'attività di questo computer scollega, disconnette o spegne. Controlla che serva ancora.
 CfgT_offlinefiles = File offline attivi
 CfgW_offlinefiles = Su un desktop virtuale tiene copie che non servono a nessuno e può rallentare l'accesso. Microsoft consiglia di spegnerli lì.
+CfgDone = Sistemato da qui.
 CfgAreaNet = Rete
 RecBtnSettings = Impostazioni dei dispositivi
 RecBtnNotices = Imposta gli avvisi

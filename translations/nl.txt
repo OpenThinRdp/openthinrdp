@@ -3157,6 +3157,7 @@ CfgT_endtasks = Geplande taken sluiten sessies of zetten uit
 CfgW_endtasks = Een taak op deze computer verbreekt, meldt af of sluit af. Controleer of dat nog de bedoeling is.
 CfgT_offlinefiles = Offlinebestanden staan aan
 CfgW_offlinefiles = Op een virtueel bureaublad bewaart dit kopieën die niemand nodig heeft en kan het het aanmelden vertragen. Microsoft raadt aan ze daar uit te zetten.
+CfgDone = Van hieruit hersteld.
 CfgAreaNet = Netwerk
 RecBtnSettings = Instellingen van de apparaten
 RecBtnNotices = Meldingen instellen

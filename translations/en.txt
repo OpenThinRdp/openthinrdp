@@ -3157,6 +3157,7 @@ CfgT_endtasks = Scheduled tasks end sessions or turn the computer off
 CfgW_endtasks = A task of this computer disconnects, signs out or shuts down. Check that it is still wanted.
 CfgT_offlinefiles = Offline Files is on
 CfgW_offlinefiles = On a virtual desktop it keeps copies that nobody needs and can delay the logon. Microsoft advises to turn it off there.
+CfgDone = Repaired from here.
 CfgAreaNet = Network
 RecBtnSettings = Settings of the devices
 RecBtnNotices = Set up notices

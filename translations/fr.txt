@@ -3157,6 +3157,7 @@ CfgT_endtasks = Des tâches planifiées ferment des sessions ou éteignent
 CfgW_endtasks = Une tâche de cet ordinateur déconnecte, ferme la session ou éteint. Vérifiez qu'elle est toujours voulue.
 CfgT_offlinefiles = Les fichiers hors connexion sont actifs
 CfgW_offlinefiles = Sur un bureau virtuel, cela garde des copies dont personne n'a besoin et peut retarder l'ouverture de session. Microsoft conseille de les désactiver là.
+CfgDone = Corrigé depuis ici.
 CfgAreaNet = Réseau
 RecBtnSettings = Réglages des appareils
 RecBtnNotices = Configurer les avis

@@ -3157,6 +3157,7 @@ CfgT_endtasks = Tareas programadas cierran sesiones o apagan
 CfgW_endtasks = Una tarea de este equipo desconecta, cierra la sesión o apaga. Compruebe que todavía se quiere.
 CfgT_offlinefiles = Los archivos sin conexión están activados
 CfgW_offlinefiles = En un escritorio virtual guarda copias que nadie necesita y puede retrasar el inicio de sesión. Microsoft aconseja desactivarlos ahí.
+CfgDone = Corregido desde aquí.
 CfgAreaNet = Red
 RecBtnSettings = Ajustes de los dispositivos
 RecBtnNotices = Configurar los avisos

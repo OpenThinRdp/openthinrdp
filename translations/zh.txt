@@ -3157,6 +3157,7 @@ CfgT_endtasks = 计划任务会结束会话或关机
 CfgW_endtasks = 此计算机上的某个任务会断开、注销或关机。请确认仍然需要。
 CfgT_offlinefiles = 脱机文件已启用
 CfgW_offlinefiles = 在虚拟桌面上，它保存无人需要的副本并可能延迟登录。Microsoft 建议在此处关闭。
+CfgDone = 已在此处修复。
 CfgAreaNet = 网络
 RecBtnSettings = 设备设置
 RecBtnNotices = 设置通知
