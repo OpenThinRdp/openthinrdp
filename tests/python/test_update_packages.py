@@ -21,6 +21,7 @@ class OfAnUpdate(debs.Mirror):
             (apt, "UPDATED", self.folder / "updated"),
             (apt, "DAILY", self.folder / "daily"),
             (work, "MISSING", self.folder / "missing"),
+            (work, "DIR", self.folder),
             (packages.events, "event", self.said.append),
             (packages, "PINNED", self.folder / "freerdp-pinned"),
             (packages, "OLD_KIOSK", self.folder / "kiosk.sh"),
@@ -126,6 +127,20 @@ class OfAnUpdate(debs.Mirror):
         self.carries("otrtest-rdp")
         self.assertEqual(self.run_it("carried")[0], 0)
         self.assertEqual((self.installed(), files.read(work.MISSING)), ({"otrtest-rdp": "1"}, "otrtest-tpm\n"))
+
+    def test_ours_that_waited_is_installed_and_never_debian_s_in_its_place(self) -> None:
+        self.replace(mock.patch.object(packages, "TPM", "otrtest-tpm"))
+        self.carries("otrtest-tpm", "1+otr1", Depends="otrtest-lib")
+        self.deb("otrtest-tpm", "2")  # Debian's
+        self.run_it("carried")
+        packages.retry_missing()
+        self.assertEqual((self.installed(), files.read(work.MISSING)), ({}, "otrtest-tpm\n"))
+        self.deb("otrtest-lib")  # the mirror of Debian answers now
+        (work.DIR / "packages-retry").unlink()
+        apt.refresh(now=True)
+        packages.retry_missing()
+        self.assertEqual(self.installed(), {"otrtest-lib": "1", "otrtest-tpm": "1+otr1"})
+        self.assertFalse(work.MISSING.exists())
 
     def test_one_that_cannot_be_installed_stops_the_update_and_says_why(self) -> None:
         self.carries("otrtest-rdp", Depends="otrtest-nowhere")
