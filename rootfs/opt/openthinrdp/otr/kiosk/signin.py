@@ -185,7 +185,7 @@ class SignInScreen:
                 result = await run.session(who, kiosk.desk(), kiosk.screens, kiosk.kept)
             finally:
                 kiosk.busy = False
-            self.badge_next = not kiosk.badges.empty()
+            self.badge_next = result is Result.BADGE
             match result:
                 case Result.ELSEWHERE:
                     then = await self._elsewhere(who)

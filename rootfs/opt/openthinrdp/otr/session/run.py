@@ -31,6 +31,7 @@ class Result(enum.Enum):
     OVER = "ended on purpose: the page of its end"
     ELSEWHERE = "taken by another device: asked what to do"
     SIGN_IN = "the sign-in screen"
+    BADGE = "the sign-in screen, and the badge that ended the session signs in"
     ADDRESS = "the settings, to change the address"
 
 
@@ -377,6 +378,8 @@ async def _shown(last: Next, who: Who, desk: Desk, person: Person, kept: Kept) -
             return Result.OVER
         case Outcome.ELSEWHERE:
             return Result.ELSEWHERE
+        case Outcome.BADGE:
+            return Result.BADGE
         case Outcome.REFUSED:
             if shown := await tell.refused(person, desk, who, last.problem, last.why):
                 kept.helped = shown

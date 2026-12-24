@@ -59,7 +59,7 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
     user, lasted, code = who.user, duration(run.seconds), run.end.code
     why, error = after.reason(run.end), run.end.words
     match judged.do:
-        case Outcome.SIGN_IN:
+        case Outcome.SIGN_IN | Outcome.BADGE:
             return _left(run, user, lasted, lock)
         case Outcome.OVER if judged.how is How.HERE:
             return f"session of {user} ended after {lasted} ({judged.why})"

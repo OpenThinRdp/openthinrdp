@@ -184,7 +184,7 @@ class Session(Device):
     def test_a_badge_shown_leaves_the_session(self) -> None:
         self.turns(f"{DESKTOP}{wait(5)}touch $FAKE/tap\nexec sleep 30\n")
         self.tap_when(self.folder / "tap")
-        self.assertEqual(self.sign_in(who=Who("frank", PASSWORD, kind="password", person="7")), Result.SIGN_IN)
+        self.assertEqual(self.sign_in(who=Who("frank", PASSWORD, kind="password", person="7")), Result.BADGE)
         self.said("left the device after ", ": a badge was shown")
         self.assertEqual(self.badges.qsize(), 1)  # left for the sign-in screen
         self.assertNotIn("password.keep", [operation for operation, _ in self.asked])

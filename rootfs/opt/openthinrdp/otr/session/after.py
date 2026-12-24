@@ -57,6 +57,7 @@ class Outcome(enum.Enum):
     DROPPED = "dropped: opened again without asking"
     ELSEWHERE = "taken by another device, or disconnected on the server"
     SIGN_IN = "back to the sign-in without a word"
+    BADGE = "back to the sign-in, where the badge shown signs in"
     STOPPED = "stopped here, and said"
 
 
@@ -152,8 +153,10 @@ def problem(attempt: Attempt) -> str:
 
 def _by_hand(attempt: Attempt) -> Next | None:
     match attempt.hand:
-        case Hand.CANCEL | Hand.MANAGER | Hand.BADGE | Hand.AWAY:
+        case Hand.CANCEL | Hand.MANAGER | Hand.AWAY:
             return Next(Outcome.SIGN_IN, attempt.hand.value)
+        case Hand.BADGE:
+            return Next(Outcome.BADGE, attempt.hand.value)
         case Hand.KEY:
             return Next(Outcome.OVER, "closed on the device with the key", how=How.HERE)
         case Hand.TIMEOUT:
