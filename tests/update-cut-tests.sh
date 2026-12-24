@@ -66,23 +66,28 @@ allnew() {
   for i in 1 2 3 4 5 6; do cmp -s /opt/cutprobe/f$i $CP/rootfs/opt/cutprobe/f$i || return 1; done
 }
 resume() { env PATH=$CB:$PATH bash $UC/resume.sh >/tmp/uc.resume 2>&1; }
-for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of the files" "CUT_MV=*/openthinrdp/VERSION:before the version" "CUT_SC=daemon-reload:while the services are set"; do
+for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of the files" "CUT_MV=*/openthinrdp/VERSION:before the version" "CUT_SC=daemon-reload:while the services are set";
+  do
   cut_pkg
   cut_run "${c%%:*}"
   r=$?
-  ok "update cut ${c#*:}: every file whole, old or new, and the next start is armed to finish it" '[ $r != 0 ] && whole && [ "$(cat $UC/unfinished)" = $CP ] && [ -f $UC/resume.sh ] &&
+  ok "update cut ${c#*:}: every file whole, old or new, and the next start is armed to finish it" '[ $r != 0 ] &&
+    whole && [ "$(cat $UC/unfinished)" = $CP ] && [ -f $UC/resume.sh ] &&
     [ -L /etc/systemd/system/multi-user.target.wants/openthinrdp-update-resume.service ] || { cat /tmp/uc.out; false; }'
   resume
   r=$?
-  ok "update cut ${c#*:}: the next start installs it, records it and restarts" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.5.0 ] && [ ! -e $UC/unfinished ] &&
+  ok "update cut ${c#*:}: the next start installs it, records it and restarts" '[ $r = 0 ] && allnew &&
+    [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.5.0 ] && [ ! -e $UC/unfinished ] &&
     grep -q "reboot" /tmp/uc.systemctl || { cat /tmp/uc.resume $OTR_LOG/update-resume.log; false; }'
 done
 cut_pkg
 chmod 700 /etc/openthinrdp
 cut_run
 r=$?
-ok "update: a settings folder left closed to the kiosk (remember.sh, up to 0.4.x) is opened again" '[ "$(stat -c %a /etc/openthinrdp)" = 755 ]'
-ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
+ok "update: a settings folder left closed to the kiosk (remember.sh, up to 0.4.x) is opened again" \
+  '[ "$(stat -c %a /etc/openthinrdp)" = 755 ]'
+ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] &&
+  [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
 # the package list and the .deb files by architecture, and never the firmware of the list
 rm -f /tmp/uc.apt
 cut_pkg
@@ -92,7 +97,8 @@ debmk otr-deb-arm64 1 arm64 $CP/debs/arm64/otr-deb-arm64_1_arm64.deb
 for a in amd64 arm64; do echo otr-only-$a >$CP/packages.$a; done
 cut_run OTR_ARCH=amd64
 r=$?
-ok "update: the package list and the .deb files of this architecture only" '[ $r = 0 ] && grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
+ok "update: the package list and the .deb files of this architecture only" '[ $r = 0 ] &&
+  grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
   ! grep -q arm64 /tmp/uc.apt || { cat /tmp/uc.out /tmp/uc.apt; false; }'
 rm -f /tmp/uc.apt
 cut_pkg
@@ -102,13 +108,17 @@ for p in otr-deb-amd64 tpm2-openssl; do debmk $p 1 amd64 $CP/debs/amd64/${p}_1_a
 cut_run OTR_ARCH=amd64
 r=$?
 rm -f /tmp/uc.nomirror
-ok "update without a Debian mirror: the TPM provider, whose libraries it cannot get, is left for later and the rest installed" '[ $r = 0 ] && grep -q "install .*otr-deb-amd64" /tmp/uc.apt &&
-  ! grep -q "install .*tpm2-openssl" /tmp/uc.apt && grep -qw tpm2-openssl $OTR_LIB/packages-missing || { cat /tmp/uc.out /tmp/uc.apt; false; }'
+ok "update without a Debian mirror: the TPM provider, whose libraries it cannot get, is left for later and the rest installed" \
+  '[ $r = 0 ] && grep -q "install .*otr-deb-amd64" /tmp/uc.apt &&
+  ! grep -q "install .*tpm2-openssl" /tmp/uc.apt && grep -qw tpm2-openssl $OTR_LIB/packages-missing ||
+    { cat /tmp/uc.out /tmp/uc.apt; false; }'
 rm -f $OTR_LIB/packages-missing
 cut_pkg
 cut_run FAIL_MV=/opt/cutprobe/f3
 r=$?
-ok "update: a file that cannot be copied ends install.sh with an error, said, and the version stays the old one" '[ $r = 1 ] && whole && [ "$(cat $OTR/VERSION)" = 0.4.7 ] && grep -q "ERROR: copy_tree failed" /tmp/uc.out || { cat /tmp/uc.out; false; }'
+ok "update: a file that cannot be copied ends install.sh with an error, said, and the version stays the old one" \
+  '[ $r = 1 ] && whole && [ "$(cat $OTR/VERSION)" = 0.4.7 ] && grep -q "ERROR: copy_tree failed" /tmp/uc.out ||
+  { cat /tmp/uc.out; false; }'
 cut_pkg
 cut_run "CUT_MV=*/openthinrdp/VERSION"
 ok "update: the version is written after every other file of the package" 'allnew && [ "$(cat $OTR/VERSION)" = 0.4.7 ]'
@@ -118,12 +128,14 @@ debmk otr-cutdeb 1.0 all $CP/debs/otr-cutdeb_1.0_all.deb
 : >/tmp/uc.apt-fail
 cut_run
 r=$?
-ok "update that fails before any file is replaced: nothing to finish at the next start" '[ $r = 1 ] && [ ! -e $UC/unfinished ] && grep -q "^old 1" /opt/cutprobe/f1'
+ok "update that fails before any file is replaced: nothing to finish at the next start" '[ $r = 1 ] &&
+  [ ! -e $UC/unfinished ] && grep -q "^old 1" /opt/cutprobe/f1'
 cut_pkg
 cut_run CUT_MV=/opt/cutprobe/f3
 echo 5 >$UC/unfinished.tries
 resume
-ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] && grep -q "left to the updater" $OTR_EVENTS && ! grep -q reboot /tmp/uc.systemctl'
+ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] &&
+  grep -q "left to the updater" $OTR_EVENTS && ! grep -q reboot /tmp/uc.systemctl'
 cut_run "CUT_MV=*/openthinrdp/screens/wifi.py"
 r=$?
 # the step through 0.4.4: a step that fails is tried 3 times, then once a day
@@ -138,7 +150,8 @@ n3=$(wc -l </tmp/uc.bridge)
 touch -d "-2 days" $UC/bridge-fails
 cut_run
 cut_run
-ok "the step through 0.4.4: 3 failures, then not downloaded again at every check, once a day" '[ $n3 = 3 ] && [ "$(wc -l < /tmp/uc.bridge)" = 4 ] && grep -q "failed 3 times" $OTR_EVENTS'
+ok "the step through 0.4.4: 3 failures, then not downloaded again at every check, once a day" '[ $n3 = 3 ] &&
+  [ "$(wc -l < /tmp/uc.bridge)" = 4 ] && grep -q "failed 3 times" $OTR_EVENTS'
 rm -f $UC/bridge-fails /tmp/uc.bridge
 
 # keys and releases of this part
@@ -168,7 +181,9 @@ r=$?
 rm -f /tmp/uc.brfail
 a=$(cat $UC/unfinished)
 resume
-ok "the step through 0.4.4 cut or failed while installing: run again at the next start" '[ $r = 1 ] && [ "$a" = $UC/bridge/pkg ] && [ "$(cat $OTR/VERSION)" = 0.4.4 ] && [ ! -e $UC/unfinished ] || { cat /tmp/uc.out /tmp/uc.resume; false; }'
+ok "the step through 0.4.4 cut or failed while installing: run again at the next start" '[ $r = 1 ] &&
+  [ "$a" = $UC/bridge/pkg ] && [ "$(cat $OTR/VERSION)" = 0.4.4 ] && [ ! -e $UC/unfinished ] ||
+  { cat /tmp/uc.out /tmp/uc.resume; false; }'
 
 # a failed update leaves its mark, and the power goes while the same package is unpacked again: no half package is run
 # the cut update could not be finished at this start and a newer release is out: its package stays for the next start
@@ -195,7 +210,8 @@ source.unpack(Path("/tmp/uc.half.tgz"), Path(sys.argv[1]))' $UC/pkg-0.9.0) >/dev
 r=$?
 cp $OTR/update-resume.sh $UC/resume.sh
 resume
-ok "update cut while its package is unpacked again: the next start runs nothing of it, the mark goes" '[ $r != 0 ] && [ ! -e /tmp/uc.ran ] && [ ! -e $UC/pkg-0.9.0 ] && [ ! -e $UC/unfinished ]'
+ok "update cut while its package is unpacked again: the next start runs nothing of it, the mark goes" '[ $r != 0 ] &&
+  [ ! -e /tmp/uc.ran ] && [ ! -e $UC/pkg-0.9.0 ] && [ ! -e $UC/unfinished ]'
 uc_clean
 
 # --- going back below 0.5.0 keeps the PIN of the settings (that version reads it from the settings files)
@@ -210,15 +226,19 @@ mkdir -p $UC/pkg-0.4.7
 printf '#!/bin/bash\n/opt/openthinrdp/run settings.pin migrate\ncp VERSION /opt/openthinrdp/VERSION\n' >$UC/pkg-0.4.7/install.sh
 echo 0.4.7 >$UC/pkg-0.4.7/VERSION
 $OTR/run updates.main install 0.4.7 downgrade
-ok "going back below 0.5.0: the PIN set on the device is in its settings again, and stays through the install" '[ "$(sed -n "s/^SETTINGS_PIN_SHA256=//p" $OTR_CONF)" = $H1 ] && [ ! -e $OTR_PIN ] && [ "$(cfg SETTINGS_PIN_SHA256)" = $H1 ]'
+ok "going back below 0.5.0: the PIN set on the device is in its settings again, and stays through the install" \
+  '[ "$(sed -n "s/^SETTINGS_PIN_SHA256=//p" $OTR_CONF)" = $H1 ] && [ ! -e $OTR_PIN ] &&
+  [ "$(cfg SETTINGS_PIN_SHA256)" = $H1 ]'
 rm -f /run/openthinrdp-pin-handback
 $OTR/run settings.pin migrate
-ok "at the next update the line is taken out of the settings again" '[ "$(cat $OTR_PIN)" = $H1 ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
+ok "at the next update the line is taken out of the settings again" '[ "$(cat $OTR_PIN)" = $H1 ] &&
+  ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
 mkdir -p $UC/pkg-0.5.1
 printf '#!/bin/bash\nexit 0\n' >$UC/pkg-0.5.1/install.sh
 printf '%s' $H1 >$OTR_PIN
 $OTR/run updates.main install 0.5.1 downgrade
-ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_PIN ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
+ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_PIN ] &&
+  ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
 rm -f $OTR_PIN
 
 # --- two bands, one after the other, never again (the security notice and the newer version)
@@ -241,11 +261,13 @@ press() {
 }
 echo 3 >$UC/attempts-0.9.0
 press
-ok "Update now after failed attempts: tried again, and answered" '[ "$(cat /run/openthinrdp-update-answer)" = started ] && [ ! -e $OTR_KRUN/openthinrdp-update-now ]'
+ok "Update now after failed attempts: tried again, and answered" \
+  '[ "$(cat /run/openthinrdp-update-answer)" = started ] && [ ! -e $OTR_KRUN/openthinrdp-update-now ]'
 uc_clean
 rm -f /tmp/uc.gh/openthinrdp-update-0.9.0.tar.gz
 press
-ok "Update now that cannot start: the answer says why" 'grep -q "^ERROR 0.9.0: download of" /run/openthinrdp-update-answer'
+ok "Update now that cannot start: the answer says why" \
+  'grep -q "^ERROR 0.9.0: download of" /run/openthinrdp-update-answer'
 
 # --- UPDATE_HOURS of a managed device (the clock stood in for)
 printf '# central\n' >$OTR_LIB/central-common.conf
@@ -264,8 +286,11 @@ win() {
   local h=$(date +%-H)
   echo "$(((h + $1) % 24))-$(((h + $2) % 24))"
 }
-ok "UPDATE_HOURS: inside them installs, outside waits; a job of the manager installs at once" '[ "$(hours $(win 0 3))" = installs ] && [ "$(hours $(win 2 5))" = waits ] && [ "$(hours $(win 2 5) now)" = installs ]'
-ok "UPDATE_HOURS: the same hour twice is refused when saved" '! check x "UPDATE_HOURS=3-3" && ! check x "UPDATE_HOURS=03-3" && check x "UPDATE_HOURS=3-4"'
+ok "UPDATE_HOURS: inside them installs, outside waits; a job of the manager installs at once" \
+  '[ "$(hours $(win 0 3))" = installs ] && [ "$(hours $(win 2 5))" = waits ] &&
+  [ "$(hours $(win 2 5) now)" = installs ]'
+ok "UPDATE_HOURS: the same hour twice is refused when saved" '! check x "UPDATE_HOURS=3-3" &&
+  ! check x "UPDATE_HOURS=03-3" && check x "UPDATE_HOURS=3-4"'
 sed -i '/^UPDATE_HOURS=/d' $OTR_CONF
 rm -f /run/openthinrdp-update-now
 
@@ -279,7 +304,8 @@ retry() {
   env "$@" PATH=$CB:$PATH $OTR/run updates.main check /tmp/uc.share
 }
 retry X=1
-ok "missing packages: installed at a later check, and said" '[ ! -e $OTR_LIB/packages-missing ] && grep -q "install .* otr-miss" /tmp/uc.apt && grep -q "installed now: otr-miss" $OTR_EVENTS'
+ok "missing packages: installed at a later check, and said" '[ ! -e $OTR_LIB/packages-missing ] &&
+  grep -q "install .* otr-miss" /tmp/uc.apt && grep -q "installed now: otr-miss" $OTR_EVENTS'
 : >/tmp/uc.apt-fail
 retry X=1
 rm -f /tmp/uc.apt-fail
@@ -302,22 +328,30 @@ rm -rf /tmp/mu2-share
 mkdir -p $SH/updates $SH/config/groups/pilot
 printf 'UPDATE_TO = 9.0.1\r\n' >$SH/config/thin-a.conf
 printf 'UPDATE_TO=9.0.2\n' >$SH/config/groups/pilot/_group.conf
-for p in 8.0.0:5 9.0.1:4 9.0.2:3 9.0.3:2 9.0.4:1; do touch -d "-${p#*:} days" $SH/updates/openthinrdp-update-${p%:*}.tar.gz; done
+for p in 8.0.0:5 9.0.1:4 9.0.2:3 9.0.3:2 9.0.4:1;
+  do touch -d "-${p#*:} days" $SH/updates/openthinrdp-update-${p%:*}.tar.gz; done
 $MU/make-update.sh -v 9.1.0 -k p@example.invalid -o $SH >/tmp/uc.mu 2>&1
 r=$?
-ok "make-update: packages a device or a group is set to (UPDATE_TO, spaces and all) are kept" '[ $r = 0 ] && ls $SH/updates/openthinrdp-update-{9.0.1,9.0.2,9.0.3,9.0.4,9.1.0}.tar.gz >/dev/null && [ ! -e $SH/updates/openthinrdp-update-8.0.0.tar.gz ] || { cat /tmp/uc.mu; false; }'
+ok "make-update: packages a device or a group is set to (UPDATE_TO, spaces and all) are kept" '[ $r = 0 ] &&
+  ls $SH/updates/openthinrdp-update-{9.0.1,9.0.2,9.0.3,9.0.4,9.1.0}.tar.gz >/dev/null &&
+  [ ! -e $SH/updates/openthinrdp-update-8.0.0.tar.gz ] || { cat /tmp/uc.mu; false; }'
 rm -rf /tmp/mu2-share/config
 $MU/make-update.sh -v 9.1.1 -k p@example.invalid -o $SH >/tmp/uc.mu 2>&1
 r=$?
-ok "make-update: a management folder without config\\ is published to the end" '[ $r = 0 ] && grep -q "^PUBLISHED 9.1.1" /tmp/uc.mu'
-ok "make-update: LATEST.txt says the last version with security fixes (SECURITY_SINCE)" 'grep -qx "security_since=$(grep -v "^#" $MU/SECURITY_SINCE)" $SH/updates/LATEST.txt && ! grep -q "^security=" $SH/updates/LATEST.txt'
+ok "make-update: a management folder without config\\ is published to the end" '[ $r = 0 ] &&
+  grep -q "^PUBLISHED 9.1.1" /tmp/uc.mu'
+ok "make-update: LATEST.txt says the last version with security fixes (SECURITY_SINCE)" \
+  'grep -qx "security_since=$(grep -v "^#" $MU/SECURITY_SINCE)" $SH/updates/LATEST.txt &&
+  ! grep -q "^security=" $SH/updates/LATEST.txt'
 mu_refused() {
   rm -rf /tmp/mu2/out
   O=$($MU/make-update.sh -v 9.1.2 2>&1)
   [ $? = 2 ] && grep -q "$1" <<<"$O" && [ ! -e /tmp/mu2/out/update-9.1.2 ]
 }
 mv $MU/SECURITY_SINCE /tmp/uc.ss
-ok "make-update: no build without SECURITY_SINCE, with a value that is not a version, or newer than the build" 'mu_refused "SECURITY_SINCE is missing" && echo next > $MU/SECURITY_SINCE && mu_refused "not a version" && echo 9.2.0 > $MU/SECURITY_SINCE && mu_refused "newer than the version"'
+ok "make-update: no build without SECURITY_SINCE, with a value that is not a version, or newer than the build" \
+  'mu_refused "SECURITY_SINCE is missing" && echo next > $MU/SECURITY_SINCE && mu_refused "not a version" &&
+  echo 9.2.0 > $MU/SECURITY_SINCE && mu_refused "newer than the version"'
 mv /tmp/uc.ss $MU/SECURITY_SINCE
 cp $OTR/keys/openthinrdp-release.asc /tmp/mu2/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
 [ -f /tmp/mu2/rootfs/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem ] ||
@@ -325,7 +359,8 @@ cp $OTR/keys/openthinrdp-release.asc /tmp/mu2/rootfs/opt/openthinrdp/keys/openth
 rm -rf /tmp/mu2/out
 O=$($MU/make-update.sh -v 9.1.3 -k p@example.invalid 2>&1)
 r=$?
-ok "make-update: the project key without -q (no post-quantum signature) builds nothing" '[ $r = 2 ] && grep -q "signed with the project key" <<< "$O" && [ ! -e /tmp/mu2/out/update-9.1.3 ]'
+ok "make-update: the project key without -q (no post-quantum signature) builds nothing" '[ $r = 2 ] &&
+  grep -q "signed with the project key" <<< "$O" && [ ! -e /tmp/mu2/out/update-9.1.3 ]'
 
 cp /tmp/uc.ver $OTR/VERSION
 cp /tmp/uc.conf $OTR_CONF

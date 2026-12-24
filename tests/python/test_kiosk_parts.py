@@ -10,15 +10,10 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, device, events, files, hardware, paths, tasks
+import fakes
+from otr import client, device, events, files, hardware, paths, tasks
 from otr.kiosk import badge, browser, firststart, notice, power
 from otr.texts import Texts
-
-
-def layers(**values: str) -> conf.Layers:
-    made = conf.Layers(())
-    made.layers = [values, {}]
-    return made
 
 
 def keys(*codes: int) -> bytes:
@@ -118,7 +113,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         self.said: list[str] = []
         self.done: list[str] = []
         self.kiosk: Any = SimpleNamespace(
-            settings=layers(UPDATE_FROM="github"),
+            settings=fakes.layers(UPDATE_FROM="github"),
             say=Texts("en"),
             closed=set(),
             busy=False,
@@ -128,25 +123,25 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
             reload=mock.AsyncMock(),
         )
         self.work: list[Any] = []
-        for target, name, new in (
-            (paths, "NOTICE", self.run_folder / "notice"),
-            (paths, "NEWER", self.run_folder / "newer"),
-            (paths, "UPDATE_ASKED", self.run_folder / "asked"),
-            (paths, "UPDATE_ANSWER", self.run_folder / "answer"),
-            (paths, "POWER_ASKED", self.run_folder / "power"),
-            (events, "event", self.said.append),
-            (device, "UPDATE", self.run_folder / "progress"),
-            (device, "APPLYING", self.run_folder / "applying"),
-            (paths, "KIOSK_RUN", self.run_folder),
-            (power, "STOPPING", 0),
-            (tasks, "alone", self.work.append),
-            (client, "request", self.request),
-            (firststart, "TESTED", self.run_folder / "selftest.md"),
-            (firststart.central, "managed", lambda: False),
-        ):
-            patch = mock.patch.object(target, name, new)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (paths, "NOTICE", self.run_folder / "notice"),
+                (paths, "NEWER", self.run_folder / "newer"),
+                (paths, "UPDATE_ASKED", self.run_folder / "asked"),
+                (paths, "UPDATE_ANSWER", self.run_folder / "answer"),
+                (paths, "POWER_ASKED", self.run_folder / "power"),
+                (events, "event", self.said.append),
+                (device, "UPDATE", self.run_folder / "progress"),
+                (device, "APPLYING", self.run_folder / "applying"),
+                (paths, "KIOSK_RUN", self.run_folder),
+                (power, "STOPPING", 0),
+                (tasks, "alone", self.work.append),
+                (client, "request", self.request),
+                (firststart, "TESTED", self.run_folder / "selftest.md"),
+                (firststart.central, "managed", lambda: False),
+            ),
+        )
 
     async def test_a_wifi_card_no_driver_runs_is_named(self) -> None:
         """Not one with its interface, nor one with that of the bus core under it, nor another kind of card."""
@@ -186,7 +181,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         fcntl.flock(update, fcntl.LOCK_EX)
         off = asyncio.create_task(power.off(self.kiosk, "Shut down button"))
         await asyncio.sleep(0.2)
-        self.assertEqual((self.done, paths.POWER_ASKED.read_text()), ([], "poweroff"))
+        self.assertEqual((self.done, paths.POWER_ASKED.read_text()), ([], "poweroff\n"))
         self.assertTrue(self.kiosk.busy)
         update.close()
         await off
@@ -244,7 +239,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.work), 1)  # the hardware test
 
     async def test_a_device_with_a_broker_is_asked_nothing(self) -> None:
-        self.kiosk.settings = layers(BROKER="pc.example.test")
+        self.kiosk.settings = fakes.layers(BROKER="pc.example.test")
         files.write(firststart.TESTED, "done")
         self.assertEqual((await self.start(online="none"), self.work), ([], []))
 

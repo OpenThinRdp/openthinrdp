@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from fakes import layers
 from otr import conf, paths
 from otr.updates import check, work
@@ -18,15 +19,15 @@ class Download(unittest.TestCase):
         self.folder = Path(folder.name)
         self.asked: list[int] = []
         settings = layers()
-        for owner, name, value in (
-            (paths, "STATE", self.folder),
-            (work, "DIR", self.folder),
-            (conf, "Layers", lambda: settings),
-            (check.disk, "lacks", lambda kb: self.asked.append(kb) or ""),
-        ):
-            patch = mock.patch.object(owner, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (paths, "STATE", self.folder),
+                (work, "DIR", self.folder),
+                (conf, "Layers", lambda: settings),
+                (check.disk, "lacks", lambda kb: self.asked.append(kb) or ""),
+            ),
+        )
 
     def download(self, management: Path | None) -> None:
         updater = check.Updater(management, pressed=False)

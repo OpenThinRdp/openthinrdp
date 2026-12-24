@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import conf, elsewhere, files, hardware, paths
 from otr.report import about, machine, parts, pictures, run, session, share, status, summary
 from otr.report.share import Share
@@ -341,6 +342,18 @@ class Sending(Folder):
             (self.share.root / "diag/a.tar.gz").is_file() and (paths.STATE / "diag/sent/a.tar.gz").is_file()
         )
 
+    def test_the_log_of_a_folder_out_of_reach_does_not_grow_for_ever(self) -> None:
+        log = paths.LOG / "report.log"
+        log.write_text("old\n" * 2000)
+        device = mock.Mock(credentials=self.dir / "cred")
+        device.settings.get.return_value = "//fs/folder"
+        device.credentials.write_text("x")
+        with mock.patch.object(run, "Share") as away:
+            away.return_value.__enter__.return_value.mounted.return_value = False
+            away.return_value.__enter__.return_value.unc = "//fs/folder"
+            run.folder(device)
+        self.assertEqual(len(log.read_text().splitlines()), 301)
+
     def test_a_new_device_sends_its_data_before_the_central_settings(self) -> None:
         done: list[str] = []
         device = mock.Mock()
@@ -351,8 +364,8 @@ class Sending(Folder):
                 statistics=lambda level: done.append(f"stats {level}"),
                 folder=mock.DEFAULT,
                 updates=mock.DEFAULT,
-                program=lambda name, *a, **k: done.append(name),
             ),
+            mock.patch.object(run.shell, "code", lambda _run, name, *more: done.append(name)),
             mock.patch.object(paths, "STATUS", self.dir / "out"),
             mock.patch.object(status, "Facts", device),
             mock.patch.object(status, "collect", return_value=""),
@@ -414,13 +427,14 @@ class Status(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         (Path(folder.name) / name).write_text(text)
-        for patch in (
-            mock.patch.object(paths, "KIOSK_RUN", Path(folder.name)),
-            mock.patch.object(about.device, "session", lambda: "mario"),
-            mock.patch.object(session.shell, "output", lambda *_, **__: ""),
-        ):
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (paths, "KIOSK_RUN", Path(folder.name)),
+                (about.device, "session", lambda: "mario"),
+                (session.shell, "output", lambda *_, **__: ""),
+            ),
+        )
         return about.Facts()
 
     def test_the_quality_from_numbers_only(self) -> None:
@@ -456,7 +470,7 @@ class Status(unittest.TestCase):
         """Who is enrolled: the id, the kind and the user."""
         said = "tpm=yes\nfails=3\nperson=p1 cert PESA-1 2026-12-01T10:00\nperson=p2 password ROSSI 2026-12-02T10:00\n"
         given = mock.Mock(signin=said)
-        self.assertEqual((status.signin("tpm")(given), status.signin("fails")(given)), ("yes", "3"))
+        self.assertEqual((status.signin_field("tpm")(given), status.signin_field("fails")(given)), ("yes", "3"))
         self.assertEqual(status.signin_people(given), "p1:cert:PESA-1 p2:password:ROSSI")
 
     def test_a_name_from_outside_adds_no_line(self) -> None:
@@ -469,7 +483,7 @@ class Status(unittest.TestCase):
             "2026-01-03 03:00:00,1 INFO Starting unattended upgrades script\n"
             "2026-01-04 03:00:00,1 INFO Starting unattended upgrades script\ndry-run\n"
         )
-        self.assertEqual(status.unattended(log), ("2026-01-03 03:00:00", "2026-01-02 03:00:00 (2 packages)"))
+        self.assertEqual(about.unattended(log), ("2026-01-03 03:00:00", "2026-01-02 03:00:00 (2 packages)"))
 
     def test_the_address_of_the_default_route_when_the_main_adapter_has_none(self) -> None:
         with (

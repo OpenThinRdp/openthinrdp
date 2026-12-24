@@ -1,8 +1,13 @@
 """The files of the system around the programs: units, rules, the paths others know."""
 
+import asyncio
 import re
+import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
+
+from otr import shell
 
 SRC = Path(__file__).parents[2]
 OTR = SRC / "rootfs/opt/openthinrdp"
@@ -18,6 +23,14 @@ def unit(path: Path) -> list[tuple[str, str]]:
 def is_module(name: str) -> bool:
     there = OTR / "otr" / name.replace(".", "/")
     return there.with_suffix(".py").is_file() or (there / "__main__.py").is_file()
+
+
+class Programs(unittest.TestCase):
+    def test_a_program_that_hangs_is_not_waited_for_for_ever(self) -> None:
+        with mock.patch.object(shell.subprocess, "run", return_value=mock.Mock(stdout=b"")) as ran:
+            shell.output("true")
+            asyncio.run(shell.answer("true"))
+        self.assertEqual([call.kwargs["timeout"] for call in ran.call_args_list], [shell.LONGEST] * 2)
 
 
 class Units(unittest.TestCase):
@@ -38,8 +51,14 @@ class Units(unittest.TestCase):
         self.assertFalse(shared & own)
 
     def test_the_clock_is_not_among_the_units_always_on(self) -> None:
-        units = (OTR / "lib/units.sh").read_text(encoding="utf-8")
-        self.assertNotRegex(units, r'OTR_UNITS_ON="[^"]*schedule')
+        said = subprocess.run(
+            ["bash", "-c", '. "$1" && echo $OTR_UNITS_ON', "-", str(OTR / "lib/units.sh")],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertIn("openthinrdp-firewall.service", said.stdout.split())
+        self.assertNotIn("schedule", said.stdout)
 
 
 class KnownToTheManager(unittest.TestCase):
@@ -54,7 +73,7 @@ class KnownToTheManager(unittest.TestCase):
                 self.assertTrue(run and is_module(run[1]), said)
 
     def test_vpn_says_it_takes_a_preshared_key(self) -> None:
-        """Once: the manager looks for this line, "grep '^  psk)'", and every device was "too old" for the key."""
+        """The managers in use look for this line, "grep '^  psk)'": without it a device is "too old" for the key."""
         self.assertRegex((OTR / "vpn.sh").read_text(encoding="utf-8"), r"(?m)^  psk\)")
 
 

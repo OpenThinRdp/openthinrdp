@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import paths
 from otr.report import probe, share
 from fakes import layers
@@ -49,16 +50,16 @@ class Test(unittest.TestCase):
         self.run_dir = Path(folder.name)
         self.said, self.mounted = [], []
         self.settings = layers(MGMT_SHARE="\\\\nas\\otr")
-        for target, name, value in (
-            (paths, "RUN", self.run_dir),
-            (probe, "started_by_kiosk", lambda: False),
-            (probe.events, "event", self.said.append),
-            (probe.shell, "succeeds", lambda *_: False),
-            (probe, "Device", lambda: mock.Mock(folder_login="username=thin\npassword=pw\n")),
-        ):
-            patch = mock.patch.object(target, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (paths, "RUN", self.run_dir),
+                (probe, "started_by_kiosk", lambda: False),
+                (probe.events, "event", self.said.append),
+                (probe.shell, "succeeds", lambda *_: False),
+                (probe, "Device", lambda: mock.Mock(folder_login="username=thin\npassword=pw\n")),
+            ),
+        )
 
     def mount(self, code: int, said: str, made: str = "") -> Callable[..., subprocess.CompletedProcess[str]]:
         def stand_in(unc: str, where: Path, credentials: Path, *options: str) -> subprocess.CompletedProcess[str]:

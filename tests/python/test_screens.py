@@ -15,6 +15,7 @@ from unittest import mock
 
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gdk, Gtk
+import fakes
 from fakes import Uevents
 from otr import client, conf, device, events, hardware, net, paths, shell, texts, uevents
 from otr.kiosk import state, work
@@ -88,10 +89,7 @@ class Screens(unittest.TestCase):
         )
 
     def patch(self, *changes: tuple[object, str, object]) -> None:
-        for target, name, new in changes:
-            patcher = mock.patch.object(target, name, new)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        fakes.patch_all(self, changes)
 
     def layers(self) -> conf.Layers:
         layers = conf.Layers(())
@@ -428,17 +426,17 @@ class Screens(unittest.TestCase):
             await self.see("saved on it")
             await self.press("Close")
 
-        self.go(text.diagnostics, person())
+        self.go(text.show_diagnostics, person())
         self.assertEqual(self.fields("diagnostics.collect"), {"why": "device"})
 
     def test_the_report_of_the_hardware_goes_to_an_issue_when_something_fails(self) -> None:
         (self.folder / "report.md").write_text("# Report\n- `FAIL` Wi-Fi\n" + "x" * 3000)
-        self.patch((text, "TESTED", self.folder / "report.md"), (text.browser, "show", mock.AsyncMock()))
+        self.patch((paths, "SELFTEST", self.folder / "report.md"), (text.browser, "show", mock.AsyncMock()))
 
         async def person() -> None:
             await self.press("Send")
 
-        self.go(text.hardware, person())
+        self.go(text.check_hardware, person())
         address = text.browser.show.await_args.args[1]
         self.assertIn("/issues/new?labels=hardware-report&title=Hardware%20report", address)
         self.assertLess(len(address), 3000)
@@ -533,7 +531,7 @@ class Screens(unittest.TestCase):
     def test_otr_ask_keeps_the_notice_while_its_file_is_there(self) -> None:
         file = self.folder / "on"
         file.touch()
-        self.patch((ask, "EVERY", 0.05))
+        self.patch((ask, "RAISE_EVERY", 50))
 
         async def person() -> None:
             await self.see("being watched")

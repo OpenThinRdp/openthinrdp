@@ -356,7 +356,7 @@ class _Tries:
             await tell.failed(self.person, self.desk, self.who, cause)
             return Result.SIGN_IN
         self.kept.helped = self.found
-        match await tell.help_screen(self.person, self.desk, self.who, self.found, self.code):
+        match await tell.help_screen(self.person, self.desk, self.who.computer(conf.Layers()), self.found, self.code):
             case "retry":
                 events.event("connection help: trying again")
                 return None

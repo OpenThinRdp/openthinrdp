@@ -8,6 +8,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import texts
 from otr.install import __main__ as installer
 from otr.install import disks, layout, system, ui
@@ -149,12 +150,13 @@ class OnAFile(unittest.TestCase):
             image.write(b"\xeb" * 440)
             image.truncate(8 * GIB)
         real = system.run
-        for patch in (
-            mock.patch.object(system, "LOG", folder / "install.log"),
-            mock.patch.object(system, "run", lambda *c, **k: "" if c[0] == "udevadm" else real(*c, **k)),
-        ):
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (system, "LOG", folder / "install.log"),
+                (system, "run", lambda *c, **k: "" if c[0] == "udevadm" else real(*c, **k)),
+            ),
+        )
 
     def types(self) -> list[str]:
         return [p["type"] for p in system.table(self.disk)["partitions"]]

@@ -18,13 +18,13 @@ class CloseKey(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.mark = Path(folder.name, "kiosk.userclose")
         self.killed: list[list[str]] = []
-        for target, name, value in (
-            (rdp_action.paths, "KIOSK_RUN", Path(folder.name)),
-            (rdp_action.subprocess, "Popen", lambda command, **_: self.killed.append(command)),
-        ):
-            patch = mock.patch.object(target, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (rdp_action.paths, "KIOSK_RUN", Path(folder.name)),
+                (rdp_action.subprocess, "Popen", lambda command, **_: self.killed.append(command)),
+            ),
+        )
 
     def said(self, key: str, *arguments: str) -> str:
         settings = fakes.layers(SESSION_CLOSE_KEY=key)
@@ -48,10 +48,9 @@ class CloseKey(unittest.TestCase):
 class BootPicture(unittest.TestCase):
     def asked(self, word: str, *, running: bool = True) -> tuple[int, list[list[str]]]:
         ran: list[list[str]] = []
-        done = mock.Mock(returncode=0)
         with (
             mock.patch.object(screen_handover.shell, "succeeds", lambda *_: running),
-            mock.patch.object(screen_handover.subprocess, "run", lambda c, **_: ran.append(c) or done),
+            mock.patch.object(screen_handover.shell, "code", lambda *c: ran.append(list(c)) or 0),
         ):
             return screen_handover.main([word]), ran
 

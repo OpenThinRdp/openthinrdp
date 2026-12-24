@@ -8,7 +8,7 @@ import shutil
 import tempfile
 import time
 import unittest
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -16,7 +16,7 @@ from unittest import mock
 
 from otr import client, conf, connect, hardware, paths, redirect, uevents, x11
 from otr.freerdp import Desk
-from otr.session import hang, watch
+from otr.session import hang
 from otr.session.person import Button, Message
 
 SPEED = 50
@@ -52,6 +52,14 @@ def alive(*, udp: bool = False, received: int = 1000) -> str:
 
 def ended(code: int, error: str = "", info: int = 0) -> str:
     return event("ended", code=code, error=error, info=info, info_name="") + f"exit {code}\n"
+
+
+def patch_all(test: unittest.TestCase, replaced: Iterable[tuple[object, str, object]]) -> None:
+    """Each (owner, name, value) replaced until the test ends."""
+    for owner, name, value in replaced:
+        patcher = mock.patch.object(owner, name, value)
+        patcher.start()
+        test.addCleanup(patcher.stop)
 
 
 def layers(**values: str) -> conf.Layers:
@@ -156,7 +164,7 @@ class Device(unittest.TestCase):
             (redirect, "TOUCH_SEEN", self.folder / "touch-usb"),
             (uevents, "Changes", Uevents),
             (x11, "idle", lambda: self.idle),
-            (watch, "HELD", self.folder / "held"),
+            (paths, "USB_HELD", self.folder / "held"),
             (hang, "REPORT", self.folder / "session-hang.log"),
             (client, "ask", self.otrd),
         ):

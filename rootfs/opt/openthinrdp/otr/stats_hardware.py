@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from . import files, hardware, paths
-from .stats_log import Item
+from .stats_log import Item, failed_checks
 
 USB_KINDS = {"0e": "camera", "0b": "smart-card", "01": "audio", "08": "storage", "07": "printer"}
 
@@ -35,7 +35,7 @@ def installation() -> list[tuple[str, object]]:
 
 def test_results(report: str) -> list[Item]:
     items: list[Item] = []
-    for level, name in re.findall(r"^- `(WARN|FAIL)` \*\*([^*]+)\*\*", report, re.MULTILINE):
+    for level, name in failed_checks(report):
         if key := re.sub("[^a-z0-9_]", "", name.lower().replace(" ", "_"))[:40]:
             items.append(("otr_hardware", f"t_{key}", level))
     return items

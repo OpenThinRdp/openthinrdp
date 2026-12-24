@@ -23,7 +23,11 @@ freerdp() {
       echo "FREERDP_FROM=site but no freerdp3-x11 in debs/"
       exit 1
     } ;;
-    *) apt-get install -y --no-install-recommends freerdp3-x11 ;;
+    debian | "") apt-get install -y --no-install-recommends freerdp3-x11 ;;
+    *)
+      echo "FREERDP_FROM=$FREERDP_FROM not known (build.conf): openthinrdp, backports, debian or site"
+      exit 1
+      ;;
   esac
 }
 

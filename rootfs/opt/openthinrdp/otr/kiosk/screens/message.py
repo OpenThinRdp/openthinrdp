@@ -15,6 +15,7 @@ from .style import dp
 from .widgets import actions, button, column, every, fit, label, row, styled
 
 CREEP = 25  # the bar moves on by itself this much past the last thing said: it never looks stuck
+RAISE_EVERY = 700  # ms: above a window shown later (the session starting full screen, a dialog)
 
 
 class Working:
@@ -52,7 +53,7 @@ def popup(content: Gtk.Widget, *, centred: bool = False) -> Gtk.Window:
     window.move(
         main.x + (main.width - width) // 2 if centred else main.x + main.width - width - dp(24), main.y + dp(24)
     )
-    every(700, window, lambda: window.get_window().raise_())  # a session that starts full screen comes above it
+    every(RAISE_EVERY, window, lambda: window.get_window().raise_())
     return window
 
 

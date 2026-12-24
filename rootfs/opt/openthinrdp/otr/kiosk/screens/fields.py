@@ -130,7 +130,7 @@ def choices(kiosk: "Kiosk", setting: Setting) -> Choices | None:
 def _opens_on(listed: Choices, value: str) -> str:
     """A value the list does not know (of a newer version, a monitor not connected) stays as it is and selected: the
     first entry instead would be written back by Save, and the setting changed without anybody touching it."""
-    return value if value or value in listed else next(iter(listed), "")
+    return value if value or "" in listed else next(iter(listed), "")
 
 
 def chooser(listed: Choices, value: str) -> Gtk.ComboBoxText:

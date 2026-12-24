@@ -2,6 +2,7 @@
 then the certificate its authority issued."""
 
 import base64
+import contextlib
 import hashlib
 import os
 import pwd
@@ -131,7 +132,8 @@ def install(ident: str, certificate: bytes, work: Path) -> None:
 
 def forget_all() -> None:
     if people.PEOPLE.is_dir() or fingerprint.there():
-        shutil.rmtree(people.PEOPLE, ignore_errors=True)
+        with contextlib.suppress(FileNotFoundError):  # anything else: not said as removed
+            shutil.rmtree(people.PEOPLE)
         fingerprint.forget()
         event("every person and the fingerprint key removed from this device")
 

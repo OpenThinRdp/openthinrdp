@@ -6,7 +6,6 @@ commands as root).
 Earlier than those moments the screen would go back to the black text console for about two seconds. Without plymouth
 running (a kiosk started again, a system without a boot picture) it does nothing."""
 
-import subprocess
 import sys
 
 from . import shell
@@ -20,7 +19,7 @@ def main(arguments: list[str]) -> int:
         case [word] if word in WORDS:
             if not shell.succeeds("pidof", "plymouthd"):
                 return 0
-            return subprocess.run([PLYMOUTH, *WORDS[word]], check=False).returncode
+            return shell.code(PLYMOUTH, *WORDS[word])
     print("usage: screen_handover release | quit", file=sys.stderr)
     return 2
 

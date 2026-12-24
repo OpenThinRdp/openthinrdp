@@ -8,8 +8,11 @@ from pathlib import Path
 
 from . import files
 
+LONGEST = 300  # seconds a program asked for its output may take
+NOT_RUN = 127  # as a shell says it
 
-def output(*command: str | Path, timeout: float | None = None, env: Mapping[str, str] | None = None) -> str:
+
+def output(*command: str | Path, timeout: float | None = LONGEST, env: Mapping[str, str] | None = None) -> str:
     """What a program prints; "" when it is not there or takes too long. Its errors are not said."""
     try:
         done = subprocess.run(
@@ -25,14 +28,19 @@ def output(*command: str | Path, timeout: float | None = None, env: Mapping[str,
     return done.stdout.decode(files.ENCODING, files.ERRORS)
 
 
-def succeeds(*command: str | Path, timeout: float | None = None) -> bool:
+def code(*command: str | Path, timeout: float | None = None, quiet: bool = False) -> int:
+    """The exit code of a program. What it says goes where ours goes, nowhere when QUIET, and then nothing is asked of
+    it either. NOT_RUN: it could not be started, or took too long."""
+    nowhere = subprocess.DEVNULL if quiet else None
     try:
-        done = subprocess.run(
-            command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout, check=False
-        )
+        done = subprocess.run(command, stdin=nowhere, stdout=nowhere, stderr=nowhere, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return done.returncode == 0
+        return NOT_RUN
+    return done.returncode
+
+
+def succeeds(*command: str | Path, timeout: float | None = None) -> bool:
+    return code(*command, timeout=timeout, quiet=True) == 0
 
 
 def active(unit: str) -> bool:
@@ -44,6 +52,6 @@ def apart(unit: str, *command: str | Path, options: Sequence[str] = ()) -> bool:
     return succeeds("systemd-run", "--collect", "--no-block", "--quiet", f"--unit={unit}", *options, *command)
 
 
-async def answer(*command: str | Path, seconds: float | None = None) -> str:
+async def answer(*command: str | Path, seconds: float | None = LONGEST) -> str:
     """output() while the others go on."""
     return await asyncio.to_thread(output, *command, timeout=seconds)

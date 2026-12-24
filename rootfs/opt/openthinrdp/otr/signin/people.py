@@ -15,7 +15,7 @@ from . import FOLDER
 
 PEOPLE = FOLDER / "p"
 ID = re.compile(r"[a-z0-9]{1,32}")
-NEW = ".new"
+NEW, OLD = ".new", ".old"  # being enrolled; the enrolment before, while its new one takes its place
 
 
 @dataclass(frozen=True)
@@ -43,7 +43,7 @@ def _enrolled(folder: Path) -> Person | None:
 
 
 def enrolled() -> list[Person]:
-    folders = (folder for folder in sorted(PEOPLE.glob("*/")) if folder.suffix != NEW)
+    folders = (folder for folder in sorted(PEOPLE.glob("*/")) if folder.suffix not in (NEW, OLD))
     return [person for folder in folders if (person := _enrolled(folder))]
 
 
@@ -85,14 +85,19 @@ def new(ident: str, user: str, tag: str) -> Iterator[Path]:
 
 
 def done(ident: str) -> None:
-    """Enrolled, in place of an enrolment before."""
-    shutil.rmtree(PEOPLE / ident, ignore_errors=True)
-    waiting(ident).rename(PEOPLE / ident)
+    """Enrolled, in place of an enrolment before: set aside whole, removed when the new one is there."""
+    there, before = PEOPLE / ident, PEOPLE / f"{ident}{OLD}"
+    shutil.rmtree(before, ignore_errors=True)
+    with contextlib.suppress(FileNotFoundError):
+        there.rename(before)
+    waiting(ident).rename(there)
+    shutil.rmtree(before, ignore_errors=True)
 
 
 def forget(ident: str) -> bool:
     """False: there was nobody."""
-    folders = [folder for folder in (PEOPLE / ident, waiting(ident)) if folder.is_dir()]
+    each = (PEOPLE / ident, waiting(ident), PEOPLE / f"{ident}{OLD}")
+    folders = [folder for folder in each if folder.is_dir()]
     for folder in folders:
         shutil.rmtree(folder)
     return bool(folders)

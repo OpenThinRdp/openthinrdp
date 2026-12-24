@@ -169,7 +169,7 @@ class Session(Device):
         self.settings(
             DOMAIN="example.test", BROKER="broker.example.test", BROKER_FALLBACK="b2.example.test", RDP_AUTH="ntlm"
         )
-        self.patch_port("open")
+        self.port_is("open")
         self.turns(CONNECTING + ended(131))
         self.assertEqual(self.sign_in(), Result.SIGN_IN)
         self.assertEqual(
@@ -201,17 +201,15 @@ class Session(Device):
         self.assertEqual(self.sign_in(who=Who("frank", PASSWORD, kind="password", person="7")), Result.SIGN_IN)
         self.said("left the device after ", "2 minutes without keyboard and mouse")
 
-    def patch_port(self, state: str) -> None:
+    def port_is(self, state: str) -> None:
         async def diagnose(server: str) -> str:
             return "rdp-answers" if state == "open" else "off"
-
-        from otr import connect
 
         self.patch(connect, "diagnose", diagnose)
 
     def test_one_pc_that_is_off_has_the_help_at_once(self) -> None:
         self.settings(SETUP="workgroup", BROKER="pc.example.test", RDP_AUTH="ntlm")
-        self.patch_port("off")
+        self.port_is("off")
         self.turns(ended(131), DESKTOP + ended(12))
         self.assertEqual(self.sign_in(Person(["retry"])), Result.OVER)
         self.said(

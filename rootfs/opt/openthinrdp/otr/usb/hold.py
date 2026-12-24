@@ -10,44 +10,56 @@ the display cannot report ready, and Windows closes the session (reason 15). Arr
 own, as on a physical PC. The port, not the device: one only deauthorized (authorized=0) is still listed by libusb,
 FreeRDP takes it without a configuration, and given back it raises no "plugged in" event."""
 
+import contextlib
 import re
 import sys
+from pathlib import Path
 
 from .. import files, hardware, paths, redirect, shell
 from ..settings import values
 
-HELD = paths.RUN / "openthinrdp-usb-held"  # the ports switched off; the session looks at it too
 LONGEST = 120  # seconds
 UNIT = "openthinrdp-usb-release"
 PORT = re.compile(r"/devices/(?:[A-Za-z0-9:._-]+/)*[A-Za-z0-9:._-]+-port[0-9]+")  # in /sys
 TYPED_ON = {(redirect.HID, "01"), (redirect.HID, "02")}  # a keyboard, a mouse
 
 
+def _switch(port: str) -> Path | None:
+    """The switch of a port named in USB_HELD; None for anything that is not a hub port of /sys."""
+    inside = port.removeprefix(str(hardware.SYS))
+    if inside == port or not PORT.fullmatch(inside) or ".." in inside:
+        return None
+    switch = hardware.SYS / inside.lstrip("/") / "disable"
+    return switch if switch.is_file() else None
+
+
 def release() -> None:
-    for port in set(files.value(HELD).split()):
-        inside = port.removeprefix(str(hardware.SYS))
-        if inside != port and PORT.fullmatch(inside) and ".." not in inside:
-            switch = hardware.SYS / inside.lstrip("/") / "disable"
-            if switch.is_file():
+    for port in set(files.value(paths.USB_HELD).split()):
+        if switch := _switch(port):
+            with contextlib.suppress(OSError):  # its device is gone: the others are still given back
                 switch.write_text("0\n")
-    HELD.unlink(missing_ok=True)
+    paths.USB_HELD.unlink(missing_ok=True)
 
 
 def hold(ids: list[str]) -> None:
     """Never the disk of the running system nor what the person types on, whatever is asked."""
     release()  # what a connection before this one left
     shell.succeeds("systemctl", "stop", f"{UNIT}.timer")
-    held = []
+    ports = []
     for device in redirect.read_usb():
         port = (hardware.SYS / "bus/usb/devices" / device.port / "port").resolve()
-        if device.id not in ids or device.system or TYPED_ON & set(device.interfaces):
-            continue
-        if (port / "disable").is_file():
-            (port / "disable").write_text("1\n")
-            held.append(f"{port}\n")
-    if held:
-        HELD.write_text("".join(held))
-        shell.apart(UNIT, paths.HOME / "run", "usb.hold", "release", options=(f"--on-active={LONGEST}",))
+        wanted = device.id in ids and not device.system and not TYPED_ON & set(device.interfaces)
+        if wanted and (port / "disable").is_file():
+            ports.append(port)
+    if not ports:
+        return
+    # written down, and the way back armed, before the first port goes off: none stays off after an error on a later one
+    files.write(paths.USB_HELD, "".join(f"{port}\n" for port in ports))
+    if not shell.apart(UNIT, paths.HOME / "run", "usb.hold", "release", options=(f"--on-active={LONGEST}",)):
+        paths.USB_HELD.unlink()
+        return
+    for port in ports:
+        (port / "disable").write_text("1\n")
 
 
 def main(arguments: list[str]) -> int:

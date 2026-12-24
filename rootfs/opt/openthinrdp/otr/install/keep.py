@@ -123,7 +123,7 @@ class Import:
                 for found in tree(top):
                     self.take(found.relative_to(self.kept).as_posix())
         if self.copied or self.deleted:
-            self.say()
+            self.log_summary()
 
     def take(self, name: str) -> None:
         if any(fnmatch(name, pattern) for pattern in NEVER):
@@ -173,7 +173,7 @@ class Import:
         os.chown(target, like.st_uid, like.st_gid)
         target.chmod(stat.S_IMODE(like.st_mode))
 
-    def say(self) -> None:
+    def log_summary(self) -> None:
         if self.same:
             what = "set up live on this machine: everything kept"
         else:

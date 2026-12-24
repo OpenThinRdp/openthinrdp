@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 
 MOUNTS = Path("/proc/mounts")
 SAID = 6  # seconds a notice stays
-# seconds between looks at the pointer (the session has it: no event says it moved) and, once a second, at the mounts
-EVERY = 0.15
+EVERY = 0.15  # seconds between looks at the pointer: the session has it, no event says it moved
+MOUNTS_EVERY = 1  # seconds
 CLOCK = 48  # pixels at 100%: the taskbar of Windows
 
 
@@ -176,17 +176,17 @@ async def _plugging(corner: UsbCorner, changes: uevents.Changes) -> None:
 
 async def over_session(kiosk: "Kiosk") -> None:
     """Until cancelled."""
-    corner, turn = UsbCorner(kiosk), 0
+    corner, look_at_mounts = UsbCorner(kiosk), 0.0
     plugging = asyncio.create_task(_plugging(corner, uevents.Changes("usb")))
     try:
         while True:
-            if turn % round(1 / EVERY) == 0:
+            if time.monotonic() >= look_at_mounts:
                 corner.eject_tab(mounted())
+                look_at_mounts = time.monotonic() + MOUNTS_EVERY
             if corner.pressed.is_set():
                 await corner.eject()
-                turn = -1  # the tab goes, or stays, at once
+                look_at_mounts = 0.0  # the tab goes, or stays, at once
             corner.look()
-            turn += 1
             await asyncio.sleep(EVERY)
     finally:
         plugging.cancel()

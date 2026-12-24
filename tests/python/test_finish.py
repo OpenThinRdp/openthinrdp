@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import debs
+import fakes
 from otr import apt, boot_menu, device, events, initramfs, paths, secret, shell
 from otr.install import finish, site, stick
 from otr.settings import pin
@@ -122,18 +123,18 @@ class Site(unittest.TestCase):
         self.dir = Path(folder.name)
         self.etc = self.dir / "etc"
         self.said: list[str] = []
-        for target, name, value in (
-            (paths, "ETC", self.etc),
-            (secret, "SEALED", self.etc / "sealed"),
-            (secret, "MEMORY", self.dir / "secrets"),
-            (secret, "PLAIN", {"smb.cred": self.etc / "smb.cred"}),
-            (pin, "SITE", self.etc / "settings-pin-site"),
-            (site, "TAKEN", self.dir / "site-stick"),
-            (events, "event", self.said.append),
-        ):
-            patch = mock.patch.object(target, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (paths, "ETC", self.etc),
+                (secret, "SEALED", self.etc / "sealed"),
+                (secret, "MEMORY", self.dir / "secrets"),
+                (secret, "PLAIN", {"smb.cred": self.etc / "smb.cred"}),
+                (pin, "SITE", self.etc / "settings-pin-site"),
+                (site, "TAKEN", self.dir / "site-stick"),
+                (events, "event", self.said.append),
+            ),
+        )
         self.etc.mkdir()
 
     def tar(self, files: dict[str, str], mark: str = site.MARK, link: str = "") -> bytes:
