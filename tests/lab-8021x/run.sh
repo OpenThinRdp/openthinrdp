@@ -150,8 +150,8 @@ upto '[ "$(state)" = off ]' 20
 ok "off: no supplicant" '[ "$(state)" = off ] && ! in_device pgrep -f "wpa_supplicant -D wired" >/dev/null'
 ok "secrets: never in the settings, the status or the events" \
   'in_device /opt/openthinrdp/run report.run >/dev/null 2>&1;
-    ! in_device grep -rqE "Secret-Pw1|Wrong-Pw9|PRIVATE KEY" /etc/openthinrdp/openthinrdp.conf
-    /run/openthinrdp-status.txt /var/log/openthinrdp/events.log'
+    ! in_device grep -rqE "Secret-Pw1|Wrong-Pw9|PRIVATE KEY" /etc/openthinrdp/openthinrdp.conf \
+      /run/openthinrdp-status.txt /var/log/openthinrdp/events.log'
 
 if [ "${WIFI:-1}" = 1 ] && modprobe -n mac80211_hwsim 2>/dev/null; then
   "$LAB/lab.sh" wifi-up >/dev/null

@@ -13,14 +13,14 @@ scenario() {
   nla_server
   # SHUTDOWN_SECS=0: the end of a session asks, nothing switches off
   device bios "BROKER=10.0.2.2:$NLA_PORT" DEFAULT_USER=tester RDP_CERT=ignore LANGUAGE=it KEYBOARD=us SHUTDOWN_SECS=0
-  signin_screen 330
+  signin_screen 330 'accedi|desktop remoto'
   sign_in 'Wrong-9999!'
   need 90 "wrong password: said in Italian" screen_has 'password.*(non valid|errat)|non validi'
   vm_key ret
   gssh "sudo -n sed -i 's/^BROKER=.*/BROKER=10.0.2.2:$RDP_PORT/' /etc/openthinrdp/site.conf"
   vm_off
   vm_start --fw bios --disk "$DISK"
-  signin_screen 330
+  signin_screen 330 'accedi|desktop remoto'
   sign_in "$PASSWORD"
   need 120 "right password: the session on the server" rdp_session
   need 90 "the session on the screen" screen_has 'OTR.?SESSION.?OK'
@@ -50,7 +50,7 @@ scenario() {
 
   docker stop -t 1 "$RDP_CT" >/dev/null
   vm_start --fw bios --disk "$DISK"
-  signin_screen 330
+  signin_screen 330 'accedi|desktop remoto'
   sign_in "$PASSWORD"
   need 180 "server off: said on the screen" screen_has 'non raggiungibile|nessun|non risponde|non disponibile'
   vm_off

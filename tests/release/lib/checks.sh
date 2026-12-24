@@ -3,9 +3,10 @@
 gssh() { vm_ssh "$@" 2>/dev/null; }
 booted() { case "$(gssh systemctl is-system-running)" in running | degraded) true ;; *) false ;; esac; }
 
-# signin_screen: the sign-in screen is really there: a picture with its words (judged from outside, not by what runs)
+# signin_screen [LIMIT WORDS]: the sign-in screen is really there: a picture with its words, in any language unless said
+# (judged from outside, not by what runs)
 signin_screen() {
-  local words='sign.?in|remote desktop|desktop remoto|accedi'
+  local words=${2:-'sign.?in|remote desktop|desktop remoto|accedi'}
   need "${1:-270}" "the sign-in screen drawn (picture and words)" screen_has "$words"
 }
 
