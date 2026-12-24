@@ -1,14 +1,13 @@
-"""The X server and what stands beside it: the window manager, the keyboard, NumLock."""
+"""The X server."""
 
 import asyncio
 import contextlib
 import os
 import secrets
 import struct
-import time
 from pathlib import Path
 
-from .. import client, events, shell
+from .. import client, shell
 
 DISPLAY = ":0"
 READY = 120  # seconds: a slow graphics card
@@ -78,29 +77,6 @@ async def start() -> asyncio.subprocess.Process:
         ready.close()
     await asyncio.gather(asyncio.to_thread(screen, "quit"), stay_on())
     return server
-
-
-async def window_manager(settings: Path) -> None:
-    """Openbox, started again if it ends: at once if it had run for a while, later each time if it keeps ending."""
-    pause = 1
-    while True:
-        started = time.monotonic()
-        openbox = await asyncio.create_subprocess_exec(
-            "openbox",
-            "--config-file",
-            str(settings),
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
-        await openbox.wait()
-        if time.monotonic() - started >= 60:
-            pause = 1
-        elif pause == 1:
-            events.event(
-                "Openbox ended within a minute of its start: started again, after a longer wait each time (up to 60 s)"
-            )
-        await asyncio.sleep(pause)
-        pause = min(pause * 2, 60)
 
 
 async def stay_on() -> None:

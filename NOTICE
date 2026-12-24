@@ -19,6 +19,8 @@ those releases) was published under the GNU GPL version 3 or later and stays und
 Parts under other licences, distributed with this program:
 - translations/nl.txt: Dutch translation by @wvanommen, contributed under the Apache License 2.0
   (compatible with the GPL version 3).
+- rootfs/opt/openthinrdp/otr/kiosk/wm: the window manager of the kiosk, derived from Openbox 3.6.1
+  (Copyright (c) 2003-2007 Dana Jansens, 2006 Mikael Magnusson and the Openbox authors, GPL version 2 or later).
 - rootfs/opt/openthinrdp/novnc: the noVNC viewer, unmodified, MPL 2.0 and BSD (see the files in that folder).
 - FreeRDP (Apache License 2.0) and the Debian packages of the image, under their own licences.
 

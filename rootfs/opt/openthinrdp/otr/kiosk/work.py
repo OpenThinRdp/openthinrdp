@@ -16,6 +16,8 @@ from .monitors import Monitors
 from .screens import update
 from .signin import SignInScreen
 from .state import Kiosk
+from .wm.manager import Manager
+from .wm.titlebar import Bars
 
 FAILURES, WITHIN = 3, 60  # that many errors in so many seconds: better a new start than a screen that flickers
 # what the page of now is drawn from, beside the monitors
@@ -76,6 +78,7 @@ async def _video_engine(kiosk: Kiosk) -> None:
 
 async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     (paths.KIOSK_RUN / paths.SESSION_USER).unlink(missing_ok=True)  # a session that ended with the kiosk of before
+    Manager(Bars())  # before the first window, and as long as this program
     settings = Layers()
     monitors = Monitors(settings)
     kiosk = Kiosk(settings, monitors, await monitors.arrange())
@@ -85,7 +88,6 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     watching = _watch_files(kiosk)
     async with asyncio.TaskGroup() as parts:
         for work in (
-            xserver.window_manager(paths.HOME / "openbox-rc.xml"),
             shell.answer("numlockx", "on"),
             monitors.watch(),
             update.watch(kiosk),
