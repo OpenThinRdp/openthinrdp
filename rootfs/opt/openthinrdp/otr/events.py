@@ -1,17 +1,20 @@
 """The events of the device: one line each, read by the report and by who looks at the device."""
 
-import fcntl
 import time
 from pathlib import Path
 
 from . import files, paths
 
 
+# seconds for another writer. The kiosk account writes the log too and can hold its lock: root never waits for ever
+LOCK_WAIT = 5
+
+
 def event(text: str) -> None:
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(text.splitlines())}\n"
     try:
         with open(paths.EVENTS, "ab") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)  # shorten() takes it too
+            files.take(f, LOCK_WAIT)  # shorten() takes it too; held for longer: written all the same
             f.write(files.to_bytes(line))
     except OSError:
         pass  # a full disk stops no work
@@ -32,9 +35,9 @@ def shorten(log: Path | None = None, over: int = 3000, keep: int = 2000) -> None
     the lock of its writers."""
     try:
         with open(log or paths.EVENTS, "r+b") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
+            mine = files.take(f, LOCK_WAIT)
             lines = f.readlines()
-            if len(lines) > over:
+            if mine and len(lines) > over:
                 f.seek(0)
                 f.writelines(lines[-keep:])
                 f.truncate()

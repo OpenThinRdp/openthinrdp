@@ -75,16 +75,17 @@ def install(version: str, *, back: bool) -> int:
     work.say(f"installing: {version} (since {work.now()})")
     events.event(f"software update {version}: installing")
     pin.HANDBACK.unlink(missing_ok=True)
-    with files.locked(device.UPDATE, LONGEST) as mine:  # its lock says that an update runs, however it ends
+    with files.locked(device.UPDATE_LOCK, LONGEST) as mine:
         if not mine:
             events.event(f"software update {version} not installed: another one is still installing")
             return 1
-        device.UPDATE.write_text(f"2 {version}\n")
-        try:
-            return _attempt(version, package, log, back=back)
-        finally:
-            device.UPDATE.unlink(missing_ok=True)
-            _power_off_if_asked()
+        with files.shown(device.UPDATE):  # its lock says that an update runs, however it ends
+            device.UPDATE.write_text(f"2 {version}\n")
+            try:
+                return _attempt(version, package, log, back=back)
+            finally:
+                device.UPDATE.unlink(missing_ok=True)
+                _power_off_if_asked()
 
 
 def _attempt(version: str, package: Path, log: Path, *, back: bool) -> int:

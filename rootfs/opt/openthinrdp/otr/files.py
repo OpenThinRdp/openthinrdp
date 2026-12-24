@@ -7,7 +7,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 ENCODING = "utf-8"
 ERRORS = "surrogateescape"  # a byte that is not UTF-8 comes back out as it went in
@@ -23,6 +23,13 @@ def read(path: Path) -> str | None:
         return path.read_bytes().decode(ENCODING, ERRORS)
     except OSError:
         return None
+
+
+def lines(text: str | None) -> list[str]:
+    """The lines of a file of ours, of the folder or of what was typed: they end at LF or CR LF alone. str.splitlines()
+    also cuts at U+2028, U+0085, FF and others, which a value may hold: one line of it would become several."""
+    found = (text or "").replace("\r\n", "\n").split("\n")
+    return found if found[-1] else found[:-1]
 
 
 def value(path: Path) -> str:
@@ -42,7 +49,7 @@ def held(path: Path) -> bool:
     return False
 
 
-def _lock(f: IO[str], wait: float) -> bool:
+def take(f: IO[Any], wait: float) -> bool:
     """The lock of F taken, tried for WAIT seconds."""
     end = time.monotonic() + wait
     while True:
@@ -57,9 +64,22 @@ def _lock(f: IO[str], wait: float) -> bool:
 
 @contextlib.contextmanager
 def locked(path: Path, wait: float) -> Iterator[bool]:
-    """One program at a time; False when another still holds the lock of PATH after WAIT seconds."""
-    with open(path, "a", encoding="ascii") as f:  # what it holds is not ours to clear
-        yield _lock(f, wait)
+    """One program at a time; False when another still holds the lock of PATH after WAIT seconds. Only its owner can
+    open it: who can read a lock file can hold it, and make root wait."""
+    # "a": what it holds is not ours to clear
+    with open(path, "a", encoding="ascii", opener=lambda name, flags: os.open(name, flags, 0o600)) as f:
+        os.fchmod(f.fileno(), 0o600)  # one made by an older version was open to all
+        yield take(f, wait)
+
+
+@contextlib.contextmanager
+def shown(path: Path) -> Iterator[None]:
+    """held(PATH) is True for everybody while we are in here. It keeps no two of us apart (locked does): who can read
+    the file could hold it, so nobody waits for it."""
+    with open(path, "a", encoding="ascii") as f:
+        os.fchmod(f.fileno(), 0o644)
+        take(f, 1)  # a second: somebody asking held() right now
+        yield
 
 
 def write(path: Path, content: str | bytes, mode: int = 0o644) -> None:

@@ -187,13 +187,14 @@ STEPS: tuple[Callable[[Run], None], ...] = (
 
 
 def main(arguments: list[str]) -> int:
-    with files.locked(device.APPLYING, LOCK_WAIT) as mine:
+    with files.locked(device.APPLY_LOCK, LOCK_WAIT) as mine:
         if not mine:
             events.event("apply: the lock of another apply was not released in time, gave up")
             return 1
-        pin.migrate()  # a PIN hash that came in a settings file (site stick, package) goes to its file of root
-        run = Run(conf.Layers(), now=arguments == ["now"])
-        steps.each("apply", STEPS, run)
+        with files.shown(device.APPLYING):
+            pin.migrate()  # a PIN hash that came in a settings file (site stick, package) goes to its file of root
+            run = Run(conf.Layers(), now=arguments == ["now"])
+            steps.each("apply", STEPS, run)
     return 0
 
 
