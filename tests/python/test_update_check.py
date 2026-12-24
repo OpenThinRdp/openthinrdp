@@ -1,6 +1,8 @@
-"""The check for an update: the room a package asks for."""
+"""The check for an update: the room a package asks for, how often and where it is installed."""
 
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -12,12 +14,15 @@ from otr.updates import check, work
 from otr.updates.source import Index
 
 
-class Download(unittest.TestCase):
+class Checking(unittest.TestCase):
+    """A check in a folder of its own, for the version "9"."""
+
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.asked: list[int] = []
+        self.index = Index("9", "openthinrdp-9.tar.gz", "0" * 64, "", "")
         settings = layers()
         fakes.patch_all(
             self,
@@ -29,11 +34,12 @@ class Download(unittest.TestCase):
             ),
         )
 
+
+class Download(Checking):
     def download(self, management: Path | None) -> None:
         updater = check.Updater(management, pressed=False)
-        index = Index("9", "openthinrdp-9.tar.gz", "0" * 64, "", "")
         with self.assertRaisesRegex(check.Ends, "download of openthinrdp-9.tar.gz failed"):
-            updater._download(mock.Mock(get=lambda *_: False), index)
+            updater._download(mock.Mock(get=lambda *_: False), self.index)
 
     def test_what_is_left_of_a_package_says_nothing_of_its_size(self) -> None:
         (self.folder / "openthinrdp-9.tar.gz").write_bytes(b"cut")
@@ -45,6 +51,55 @@ class Download(unittest.TestCase):
         (self.folder / "updates/openthinrdp-9.tar.gz").write_bytes(bytes(5 << 10))
         self.download(self.folder)
         self.assertEqual(self.asked, [15])
+
+
+class Install(Checking):
+    def setUp(self) -> None:
+        super().setUp()
+        self.attempts = work.Attempts("9")
+        fakes.patch_all(
+            self,
+            (
+                (check.device, "version", lambda: "8"),
+                (check.device, "not_kept_now", lambda: False),
+                (check, "unpack", lambda *_: True),
+                (work, "NOW", self.folder / "now"),
+                (work, "say", lambda _: None),
+            ),
+        )
+
+    def tried(self, count: int, ago: float) -> str:
+        """What the check says after COUNT installs, the last one AGO seconds before; "" = nothing."""
+        self.attempts.count = count
+        os.utime(self.attempts.file, (time.time() - ago,) * 2)
+        try:
+            check.Updater(None, pressed=False)._wanted(self.index)
+        except check.Ends as why:
+            return str(why)
+        return "installs"
+
+    def test_three_installs_at_most_ten_minutes_apart(self) -> None:
+        # on a new device apt is busy for minutes: tries one after the other would all be spent
+        self.assertEqual(self.tried(1, ago=590), "")
+        self.assertEqual(self.tried(1, ago=610), "installs")
+        self.assertIn("3 failed attempts", self.tried(3, ago=3600))
+
+    def test_in_a_unit_of_its_own_and_counted_only_when_it_started(self) -> None:
+        # a child of the service that checks would be killed with it, half way through the install
+        systemd_run = self.folder / "systemd-run"
+        systemd_run.write_text(f'#!/bin/sh\necho "$@" >>{self.folder}/asked\n[ ! -e {self.folder}/fail ]\n')
+        systemd_run.chmod(0o755)
+        updater = check.Updater(None, pressed=False)
+        with mock.patch.dict(os.environ, PATH=f"{self.folder}:{os.environ['PATH']}"):
+            updater._start(self.index, self.folder / "package", False)
+            self.assertEqual(self.attempts.count, 1)
+            (self.folder / "fail").touch()
+            with self.assertRaisesRegex(check.Ends, "could not be started"):
+                updater._start(self.index, self.folder / "package", False)
+        self.assertEqual(self.attempts.count, 1)
+        asked = (self.folder / "asked").read_text().splitlines()[0].split()
+        self.assertIn("--unit=openthinrdp-update", asked)
+        self.assertEqual(asked[-4:], [str(paths.HOME / "run"), "updates.main", "install", "9"])
 
 
 if __name__ == "__main__":

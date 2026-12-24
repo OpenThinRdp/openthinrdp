@@ -1,6 +1,8 @@
 """The packages of the device, with the real apt and a mirror of small packages."""
 
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 from unittest import mock
@@ -66,6 +68,20 @@ class Packages(debs.Mirror):
         self.assertEqual(need.main(["wireguard"]), 1)
         self.assertIn("wireguard could not be installed: E: ", self.said[-1])
         self.assertIn("otrtest-bad", (self.folder / "need-wireguard.log").read_text())
+
+    def test_an_apt_already_running_is_waited_for(self) -> None:
+        self.deb("otrtest-one")
+        apt.refresh()
+        # the lock as another apt holds it (Debian's security updates at the first start)
+        held = (
+            "import fcntl, time; f = open('/var/lib/dpkg/lock-frontend', 'a'); fcntl.lockf(f, fcntl.LOCK_EX)\n"
+            "print(flush=True); time.sleep(3)"
+        )
+        with subprocess.Popen([sys.executable, "-c", held], stdout=subprocess.PIPE) as other:
+            assert other.stdout
+            other.stdout.readline()
+            apt.add("otrtest-one")
+        self.assertTrue(self.has("otrtest-one"))
 
     def test_cost_measures_and_installs_nothing(self) -> None:
         deb = self.deb("otrtest-big", Installed_Size="5000")
