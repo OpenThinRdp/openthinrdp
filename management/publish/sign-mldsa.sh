@@ -2,8 +2,7 @@
 # The post-quantum signature of a file: <file>.mldsa, next to its OpenPGP signature
 # (docs/management.md#post-quantum-signatures).
 #   sign-mldsa.sh <private key PEM> <file> [<public key PEM it must match>]
-# Two lines: "OTR-MLDSA65 1", then the ML-DSA-65 signature (pure, empty context, 3309 bytes) of the exact bytes of
-# <file> in base64 on one line; the devices check it with otr/signed.py. The signature is checked again
+# The format is in mldsa.sh; the ML-DSA-65 signature is pure, empty context, 3309 bytes. It is checked again
 # with the public half of the key before it is written, and against the public key given (the one the devices have:
 # a key that would sign for nobody is refused). Needs OpenSSL 3.5 or later (Debian 13); the key comes from
 # make-mldsa-key.sh.
@@ -45,14 +44,15 @@ openssl pkeyutl -sign -inkey "$K" -rawin -in "$F" -out "$T/sig" 2>/dev/null || {
   echo "unexpected signature length"
   exit 1
 }
-openssl pkeyutl -verify -pubin -inkey "$T/pub.pem" -rawin -in "$F" -sigfile "$T/sig" >/dev/null 2>&1 || {
-  echo "the new signature does not verify"
-  exit 1
-}
 {
-  echo "OTR-MLDSA65 1"
+  echo "$MLDSA_HEADER"
   base64 -w0 "$T/sig"
   echo
 } >"$F.mldsa.new"
+mldsa_verify "$T/pub.pem" "$F" "$F.mldsa.new" || {
+  rm -f "$F.mldsa.new"
+  echo "the new signature does not verify"
+  exit 1
+}
 mv -f "$F.mldsa.new" "$F.mldsa"
 echo "signed (ML-DSA-65, key $(mldsa_fingerprint "$T/pub.pem")): $F.mldsa"

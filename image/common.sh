@@ -113,10 +113,16 @@ site_copy() {
   return 0
 }
 
+# freerdp_stamp DIR (image/freerdp): what the packages are built from, the recipe, the sources and the patch. Kept with
+# them (BUILT-FROM): packages built from something else are not taken for built
+freerdp_stamp() {
+  (cd "$1" && cat freerdp.conf inside-*.sh ./*.patch ../debian-source.sh 2>/dev/null) | sha256sum | cut -c1-64
+}
+
 # freerdp_debs ARCH, run by the build scripts (HERE, ROOT and SITE set): out/freerdp/<commit> (-arm64) filled for a
 # site that takes OpenThinRDP's FreeRDP: the archive of the release, checked against its sums, else built here
 freerdp_debs() {
-  local arch=$1 suffix="" sums tar fd
+  local arch=$1 suffix="" sums tar fd stamp
   [ "$(
     . "$SITE/build.conf"
     echo "${FREERDP_FROM:-}"
@@ -125,6 +131,12 @@ freerdp_debs() {
   [ "$arch" = amd64 ] || suffix=-$arch
   sums=$HERE/freerdp/SHA256SUMS${suffix/-/.}
   fd=$ROOT/out/freerdp/$FREERDP_COMMIT$suffix
+  stamp=$(freerdp_stamp "$HERE/freerdp")
+  if [ -f "$fd/SHA256SUMS" ] && [ "$(cat "$fd/BUILT-FROM" 2>/dev/null)" != "$stamp" ]; then
+    echo "The packages in $fd are of another recipe: moved to ${fd##*/}.old"
+    rm -rf "$fd.old"
+    mv "$fd" "$fd.old"
+  fi
   if [ ! -f "$fd/SHA256SUMS" ] && [ -s "$sums" ]; then
     tar=$(awk '{print $2}' "$sums")
     echo "Downloading the FreeRDP packages: $FREERDP_RELEASE_URL/$tar"
@@ -133,6 +145,7 @@ freerdp_debs() {
     if curl -fsSL -o "$fd.part/$tar" "$FREERDP_RELEASE_URL/$tar" &&
       (cd "$fd.part" && sha256sum -c --quiet "$sums" && tar -xf "$tar" && rm "$tar" &&
         sha256sum -c --quiet SHA256SUMS); then
+      echo "$stamp" >"$fd.part/BUILT-FROM"
       rm -rf "$fd"
       mv "$fd.part" "$fd"
     else
