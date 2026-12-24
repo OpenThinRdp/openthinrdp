@@ -3,9 +3,8 @@ answer."""
 
 import asyncio
 import time
-from pathlib import Path
 
-from .. import client, connect, device, events, hardware, paths, shell
+from .. import client, connect, device, events, hardware, net, paths, shell, tasks
 from ..broadcom import card as card_of_broadcom
 from ..session.person import Button, Message, ok
 from ..settings import central
@@ -22,7 +21,7 @@ NAME_MOST = 20
 
 async def run(kiosk: Kiosk) -> None:
     if not TESTED.is_file():
-        kiosk.beside(_test_hardware(kiosk))
+        tasks.alone(_test_hardware(kiosk))
     if kiosk.settings.get("BROKER"):
         return
     if not central.setup_kind(kiosk.settings) and not central.managed() and not kiosk.settings.decided("LANGUAGE"):
@@ -72,9 +71,9 @@ async def _network(kiosk: Kiosk) -> None:
     settings."""
     say = kiosk.say
     if not await _online(kiosk, NETWORK_SOON):
-        if any(Path("/sys/class/net").glob("wl*")):
+        if net.wireless():
             events.event("first start without a network: Wi-Fi page")
-            await wifi.open(kiosk)
+            await wifi.show(kiosk)
         elif card := await _unbound_card():
             events.event(f"first start without a network: Wi-Fi card without a driver ({card})")
             blocked = f"\n\n{say.show('WP_NODRIVER_SB')}" if card_of_broadcom.REFUSED.exists() else ""
@@ -117,4 +116,4 @@ async def _new(kiosk: Kiosk) -> None:
     if not kiosk.settings.decided("ANON_STATS"):
         kiosk.screens.toast(f"{say.show('ANON_NOTICE_T')}\n{say.show('ANON_NOTICE')}", 12)
     events.event("no broker configured: settings dialog opened")
-    await settings_page.open(kiosk)
+    await settings_page.show(kiosk)

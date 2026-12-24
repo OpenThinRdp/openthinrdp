@@ -55,9 +55,7 @@ class Around:
 
 
 def corner(name: str, page: Page, tip: str, pressed: Callable[[], object]) -> Gtk.Button:
-    made = button("", "corner", pressed, focus=False)
-    made.remove(made.get_child())
-    made.add(icon(name, page.display.look.ink))
+    made = button(icon(name, page.display.look.ink), "corner", pressed, focus=False)
     made.set_tooltip_text(tip)
     return made
 
@@ -84,9 +82,7 @@ def clock(settings: Layers, say: Texts) -> Gtk.Box:
 def network_button(page: Page, around: Around, say: Texts, device: Gtk.Label) -> Gtk.Button:
     """Kept current: cable, Wi-Fi with its name and strength, or red without a network or an address."""
     drawing, text = Icon(20), Gtk.Label()
-    made = button("", "netpill", lambda: page.answer(Choice.NETWORK), focus=False)
-    made.remove(made.get_child())
-    made.add(row(drawing, text, gap=8))
+    made = button(row(drawing, text, gap=8), "netpill", lambda: page.answer(Choice.NETWORK), focus=False)
 
     async def look() -> None:
         while True:

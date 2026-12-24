@@ -75,12 +75,11 @@ class Screens:
         said = label(text, "text")
         with self._page("busy", heading, said) as page:
             working = Working(said, Gtk.ProgressBar())
-            page.card.add(working.bar)
+            below = [working.bar]
             if cancel:  # by mouse or touch only: an Enter pressed twice after the password would press it
-                page.card.add(
-                    row(button(cancel, "secondary", working.cancelled.set, focus=False), halign=Gtk.Align.CENTER)
-                )
-            page.body.show_all()
+                pressed = button(cancel, "secondary", working.cancelled.set, focus=False)
+                below.append(row(pressed, halign=Gtk.Align.CENTER))
+            page.show(*below)
             yield working
 
     async def ask(self, message: Message, buttons: Sequence[Button] = (), seconds: float = 0) -> str:
@@ -90,13 +89,14 @@ class Screens:
             words = label(message.beside, "small", chars=22)
             said = row(said, column(Gtk.Image.new_from_pixbuf(drawn), words, gap=6), gap=22)
         with self._page(message.icon, message.heading, said, 700 if drawn else 460) as page:
+            below = []
             if seconds:
-                page.card.add(countdown(seconds))
+                below.append(countdown(seconds))
             if message.small:
-                page.card.add(label(message.small, "small"))
+                below.append(label(message.small, "small"))
             if buttons:
-                page.card.add(actions(page, buttons, halign=Gtk.Align.CENTER, margin_top=dp(8)))
-            page.body.show_all()
+                below.append(actions(page, buttons, halign=Gtk.Align.CENTER, margin_top=dp(8)))
+            page.show(*below)
             return await page.wait(seconds, "")
 
     def toast(self, text: str, seconds: float) -> None:

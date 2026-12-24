@@ -21,10 +21,8 @@ ROOTFS = Path(__file__).resolve().parents[4]  # of the package: opt/openthinrdp/
 PROGRAMS = ROOTFS / "opt/openthinrdp"
 REPOSITORY = "OpenThinRdp/openthinrdp"
 DIR = work.DIR / "bridge"
-WHOLE, LEAST = (
-    1750,
-    int(os.environ.get("OTR_BRIDGE_MIN", "900")),
-)  # seconds: the updater that runs this gives it 30 minutes
+WHOLE = 1750  # seconds: the updater that runs this gives it 30 minutes
+LEAST = int(os.environ.get("OTR_BRIDGE_MIN", "900"))  # of them, for the install
 
 
 class Failed(Exception):
@@ -49,7 +47,7 @@ def _fetch(version: str) -> Path:
         if not index or index.version != version:
             raise Failed(f"{INDEX} of {version} is not valid")
         package = DIR / index.package
-        if short := disk.lacks((50 << 10) * 3):
+        if short := disk.lacks(work.GUESS * 3):
             raise Failed(short)
         if not index.is_of(package) and not (source.get(index.package, package) and index.is_of(package)):
             raise Failed(f"{index.package} did not come whole")

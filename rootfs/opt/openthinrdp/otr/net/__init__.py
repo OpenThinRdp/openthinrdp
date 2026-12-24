@@ -8,7 +8,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import files, paths, secret
+from .. import files, paths
 
 SYS = Path(os.environ.get("NETSYS", "/sys/class/net"))
 # who is in charge: "new VERSION", "trying VERSION", "failed VERSION why"; no file = the old network (ifupdown)
@@ -66,6 +66,11 @@ def address(nic: str | None = None) -> str:
     return next((f"{a['local']}/{a['prefixlen']}" for link in found for a in link.get("addr_info", [])), "")
 
 
+def ip(nic: str | None = None) -> str:
+    """That address without its prefix."""
+    return address(nic).partition("/")[0]
+
+
 def nameservers() -> list[str]:
     """Those asked, not the address of resolved itself."""
     return re.findall(r"^nameserver\s+(\S+)", files.read(RESOLVED) or files.read(RESOLV) or "", re.MULTILINE)
@@ -77,15 +82,3 @@ def renew(nic: str) -> None:
         run("networkctl", "reconfigure", nic)
     elif run("pgrep", "-f", f"^dhcpcd: {nic} ").returncode == 0:
         run("dhcpcd", "-n", nic)
-
-
-def secret_path(name: str) -> Path:
-    return secret.Secret(name).path()
-
-
-def store_secret(name: str, text: str) -> bool:
-    return secret.Secret(name).keep(text)
-
-
-def forget_secret(name: str) -> None:
-    secret.Secret(name).forget()

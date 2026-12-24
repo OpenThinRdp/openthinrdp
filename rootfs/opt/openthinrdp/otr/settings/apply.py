@@ -5,8 +5,9 @@ import socket
 import subprocess
 from pathlib import Path
 
-from .. import events, files, net, paths, shell
-from ..net import wifi
+from .. import events, files, paths, shell
+from ..net import eap, wifi
+from ..secret import Secret
 from .check import Check
 
 HOSTS = Path("/etc/hosts")
@@ -33,13 +34,13 @@ def secrets(check: Check) -> list[str]:
     kept = {}
     password = check.given.get("EAP_PASSWORD", "")
     if password and password != check.device.eap_password:
-        kept["eap-password"] = net.store_secret("eap-password", password + "\n")
+        kept["eap-password"] = eap.PASSWORD.keep(password + "\n")
     kept["wifi"] = wifi.update(check.wifi_keys)
     if user := check.values["MGMT_USER"]:
         name, domain = split_account(user, check.values["DOMAIN"])
         login = account_file(name, check.given.get("MGMT_PASSWORD") or check.device.folder_password, domain)
         if login != check.device.folder_login:
-            kept["smb.cred"] = net.store_secret("smb.cred", login)
+            kept["smb.cred"] = Secret("smb.cred").keep(login)
     return [name for name, done in kept.items() if not done]
 
 

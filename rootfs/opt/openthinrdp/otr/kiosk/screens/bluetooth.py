@@ -59,16 +59,14 @@ def _laid_out(page: Page, devices: _Devices) -> None:
         Button("pair", say.show("BT_PAIR"), main=True),
     ]
     buttons.pack_end(actions(page, changes), False, False, 0)
-    for widget in (
+    page.show(
         label(say.show("BT_HEADING"), "heading", left=True),
         label(say.show("BT_HINT"), "text", chars=80, left=True),
         scrolled(devices.listed),
         devices.result,
         buttons,
-    ):
-        page.card.add(widget)
-    page.escape("close")
-    page.body.show_all()
+        escape="close",
+    )
 
 
 async def page(kiosk: "Kiosk", typed: str) -> None:

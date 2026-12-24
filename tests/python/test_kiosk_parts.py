@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, device, events, files, hardware, paths
+from otr import client, conf, device, events, files, hardware, paths, tasks
 from otr.kiosk import badge, browser, firststart, notice, power
 from otr.texts import Texts
 
@@ -123,7 +123,6 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
             closed=set(),
             busy=False,
             device="thin01",
-            beside=lambda work: self.work.append(work),
             screens=mock.Mock(ask=mock.AsyncMock(return_value="workgroup"), busy=mock.MagicMock()),
             save=mock.AsyncMock(return_value=client.Answer()),
             reload=mock.AsyncMock(),
@@ -140,6 +139,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
             (device, "APPLYING", self.run_folder / "applying"),
             (paths, "KIOSK_RUN", self.run_folder),
             (power, "STOPPING", 0),
+            (tasks, "alone", self.work.append),
             (client, "request", self.request),
             (firststart, "TESTED", self.run_folder / "selftest.md"),
             (firststart.central, "managed", lambda: False),
@@ -225,8 +225,8 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
 
         with (
             mock.patch.object(firststart.region, "choose", page("region", ("it", "it"))),
-            mock.patch.object(firststart.wifi, "open", page("wifi")),
-            mock.patch.object(firststart.settings_page, "open", page("settings")),
+            mock.patch.object(firststart.wifi, "show", page("wifi")),
+            mock.patch.object(firststart.settings_page, "show", page("settings")),
             mock.patch.object(firststart, "NETWORK_SOON", 0),
             mock.patch.object(firststart.connect, "lacking", mock.AsyncMock(return_value=online)),
         ):

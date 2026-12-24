@@ -8,7 +8,6 @@ from .. import files
 from . import RESOLV, run, switched
 
 ROOM = Path("/run/openthinrdp/vpn")
-
 STATE = ROOM / "state"
 
 
@@ -27,7 +26,6 @@ def lock(wait: float) -> Iterator[bool]:
 # --- the DNS of the tunnel ------------------------------------------------------------------------------------------
 # Until a device is switched to resolved (migrate.py) the tunnel's servers go in front of resolv.conf instead
 RESOLV_BEFORE = ROOM / "resolv.before"
-
 OURS = "# OpenThinRDP VPN"
 
 

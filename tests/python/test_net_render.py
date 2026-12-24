@@ -3,6 +3,7 @@
 import unittest
 
 from otr.net import render
+from fakes import layers
 
 DHCP = {"NETMODE": "dhcp", "NETMASK": "255.255.255.0"}
 FIXED = {
@@ -23,7 +24,7 @@ def lines(text: str) -> set[str]:
 
 class Networks(unittest.TestCase):
     def test_dhcp(self) -> None:
-        made = render.networks(lambda k: DHCP.get(k, ""), "")
+        made = render.networks(layers(**DHCP), "")
         self.assertEqual(sorted(made), ["20-otr-wired.network", "30-otr-wifi.network"])
         wired, wifi = lines(made["20-otr-wired.network"]), lines(made["30-otr-wifi.network"])
         self.assertLessEqual(
@@ -42,7 +43,7 @@ class Networks(unittest.TestCase):
         self.assertLessEqual({"Name=wl*", "RouteMetric=600"}, wifi)
 
     def test_fixed_address_and_servers_of_the_settings(self) -> None:
-        made = render.networks(lambda k: FIXED.get(k, ""), "enp1s0")
+        made = render.networks(layers(**FIXED), "enp1s0")
         self.assertLessEqual(
             {
                 "Name=enp1s0",
@@ -77,7 +78,7 @@ class Tunnel(unittest.TestCase):
 
     def test_some_networks(self) -> None:
         settings = {**self.SET, "VPN_ROUTES": "10.1.0.0/16, 10.2.0.0/16"}
-        netdev, network = render.wireguard(lambda k: settings.get(k, ""), "PRIV", "", "198.51.100.1:51820")
+        netdev, network = render.wireguard(layers(**settings), "PRIV", "", "198.51.100.1:51820")
         self.assertLessEqual(
             {"PrivateKey=PRIV", "Endpoint=198.51.100.1:51820", "AllowedIPs=10.1.0.0/16,10.2.0.0/16"}, lines(netdev)
         )
@@ -90,7 +91,7 @@ class Tunnel(unittest.TestCase):
         self.assertNotIn("RoutingPolicyRule", network)
 
     def test_everything(self) -> None:
-        netdev, network = render.wireguard(lambda k: self.SET.get(k, ""), "PRIV", "PSK", "198.51.100.1:51820")
+        netdev, network = render.wireguard(layers(**self.SET), "PRIV", "PSK", "198.51.100.1:51820")
         self.assertLessEqual({"FirewallMark=51820", "AllowedIPs=0.0.0.0/0", "PresharedKey=PSK"}, lines(netdev))
         self.assertLessEqual(
             {"Destination=0.0.0.0/0", "Table=51820", "SuppressPrefixLength=0", "InvertRule=yes"}, lines(network)

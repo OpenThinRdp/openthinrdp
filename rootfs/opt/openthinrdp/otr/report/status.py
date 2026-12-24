@@ -64,10 +64,6 @@ def setting(key: str) -> Callable[[Facts], str]:
     return lambda d: d.settings.get(key)
 
 
-def fact(name: str, missing: str = "") -> Callable[[Facts], str]:
-    return lambda d: d.facts[name] or missing
-
-
 def account(d: Facts) -> str:
     """The account of the management folder, never the password."""
     login = conf.parse(d.folder_login)
@@ -75,6 +71,11 @@ def account(d: Facts) -> str:
     if domain and not re.search(r"[\\@]", user):
         return f"{domain}\\{user or 'none'}"
     return user or "none"
+
+
+def keyboard_of_x(d: Facts) -> str | None:
+    layout = d.kiosk(paths.KEYBOARD, 64)
+    return layout if re.fullmatch(r"[a-z][a-z0-9_,-]{0,40}", layout) else None
 
 
 def pending(_d: Facts) -> str:
@@ -133,7 +134,7 @@ VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("FW_AC_RECOVERY", ac_recovery),
     ("SESSION_QUALITY", quality),
     ("KEYBOARD", lambda d: keyboard.wanted(d.settings)),
-    ("KEYBOARD_X", lambda d: k if re.fullmatch(r"[a-z][a-z0-9_,-]{0,40}", k := d.facts["kbd_x"]) else None),
+    ("KEYBOARD_X", keyboard_of_x),
     ("JOBS", jobs),
     ("TEMPERATURE", temperature),
     ("DISK_FREE", disk_free),
@@ -191,7 +192,7 @@ def values(d: Facts) -> Iterator[str]:
             yield line(key, value)
     for key in (k for k in d.settings.keys if k != "HOSTNAME"):
         # never the Wi-Fi key; the PIN only as (set): the folder is readable by many and a short PIN is soon reversed
-        value = ("(set)" if pin.is_set(d.settings) else "") if key == "SETTINGS_PIN_SHA256" else d.settings.get(key)
+        value = ("(set)" if pin.is_set(d.settings) else "") if key == pin.KEY else d.settings.get(key)
         yield line(f"CFG_{key}", value)
 
 

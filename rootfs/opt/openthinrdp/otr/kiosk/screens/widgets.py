@@ -30,8 +30,13 @@ def label(text: str, style: str, *, chars: int = 52, left: bool = False) -> Gtk.
     return styled(made, style)
 
 
-def button(text: str, style: str, pressed: Callable[[], object], *, focus: bool = True) -> Gtk.Button:
-    made = Gtk.Button(label=text, can_focus=focus)
+def button(content: str | Gtk.Widget, style: str, pressed: Callable[[], object], *, focus: bool = True) -> Gtk.Button:
+    """CONTENT: its text, or what is drawn in it."""
+    made = Gtk.Button(can_focus=focus)
+    if isinstance(content, str):
+        made.set_label(content)
+    else:
+        made.add(content)
     made.connect("clicked", lambda _: pressed())
     return styled(made, style)
 

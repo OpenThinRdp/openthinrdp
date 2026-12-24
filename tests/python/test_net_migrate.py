@@ -123,7 +123,7 @@ class Boot(unittest.TestCase):
                 mock.patch.object(migrate_device, "RESOLVED", Path(folder, "no")),
                 mock.patch.object(migrate_device, "RESOLV_WAS", Path(folder, "was")),
             ):
-                self.assertEqual(migrate_device.This().prepare(), "")
+                self.assertEqual(migrate_device.Migrating().prepare(), "")
             lines = said.read_text().splitlines()
             install = max(
                 n
@@ -146,9 +146,9 @@ class Boot(unittest.TestCase):
             mock.patch.object(migrate_device, "apply"),
             mock.patch.object(migrate_device, "vpn"),
             mock.patch.object(migrate_device, "RESOLV", Path(folder, "resolv.conf")),
-            mock.patch.object(migrate_device.This, "has_old", return_value=True),
+            mock.patch.object(migrate_device.Migrating, "has_old", return_value=True),
         ):
-            self.assertEqual(migrate_device.This().to_new(), "")
+            self.assertEqual(migrate_device.Migrating().to_new(), "")
         down, stop = (
             next(n for n, line in enumerate(called) if line.startswith(start)) for start in ("ifdown", "systemctl stop")
         )

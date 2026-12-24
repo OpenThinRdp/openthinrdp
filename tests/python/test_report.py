@@ -409,13 +409,39 @@ class Summary(Folder):
 
 
 class Status(unittest.TestCase):
-    def device(self, **facts: str) -> mock.Mock:
-        return mock.Mock(facts=facts, in_session=True)
+    def kiosk(self, name: str, text: str) -> about.Facts:
+        """In a session whose kiosk left TEXT in the file NAME."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        (Path(folder.name) / name).write_text(text)
+        for patch in (
+            mock.patch.object(paths, "KIOSK_RUN", Path(folder.name)),
+            mock.patch.object(about.device, "session", lambda: "mario"),
+            mock.patch.object(session.shell, "output", lambda *_, **__: ""),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return about.Facts()
 
     def test_the_quality_from_numbers_only(self) -> None:
-        self.assertEqual(session.quality(self.device(quality="10 5000 0 25000 0 5")), "50.0 ms 40 kbit/s")
-        for text in ("5 x[$(touch /tmp/q)] 1 1 1 1 1", "0 0 0 0 0 0", "1 2"):
-            self.assertIsNone(session.quality(self.device(quality=text)))
+        for text, said in (
+            ("10 5000 0 25000 0 5\nmore\n", "50.0 ms 40 kbit/s"),
+            ("5 x[$(touch /tmp/q)] 1 1 1 1 1", None),
+            ("0 0 0 0 0 0", None),
+            ("1 2", None),
+        ):
+            with self.subTest(text):
+                self.assertEqual(session.quality(self.kiosk(paths.SESSION_QUALITY, text)), said)
+
+    def test_the_computer_the_broker_chose_and_the_layout_of_x(self) -> None:
+        for name, read, text, said in (
+            (paths.SESSION_SERVER, session.session_server, "192.0.2.7:3389\n", "192.0.2.7"),
+            (paths.SESSION_SERVER, session.session_server, "$(reboot):3389\n", None),
+            (paths.KEYBOARD, status.keyboard_of_x, "it\n", "it"),
+            (paths.KEYBOARD, status.keyboard_of_x, "It; reboot\n", None),
+        ):
+            with self.subTest(text):
+                self.assertEqual(read(self.kiosk(name, text)), said)
 
     def test_the_package_of_freerdp_says_whether_it_has_udp(self) -> None:
         idle = mock.Mock(in_session=False, settings={"TRANSPORT": "auto"})

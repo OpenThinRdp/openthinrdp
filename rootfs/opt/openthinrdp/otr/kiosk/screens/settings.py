@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import client, connect, events, files, hardware, net, paths, shell
+from ... import client, connect, events, files, hardware, net, paths, shell, tasks
 from ...freerdp import Who
 from ...net import ports
 from ...session import tell
@@ -17,9 +17,9 @@ from ...settings.schema import Schema, Setting
 from .. import diagnostics, keyboard
 from . import bluetooth, pin, wifi
 from .display import Page
-from .fields import PASSWORDS, Field, field
+from .fields import Field, field, PASSWORDS, Suggestions
 from .style import dp
-from .widgets import actions, button, label, restyle, row, scrolled
+from .widgets import actions, button, label, restyle, row, scrolled, styled
 
 if TYPE_CHECKING:
     from ..state import Kiosk
@@ -65,7 +65,6 @@ class Form:
     ) -> None:
         self.kiosk, self.pin, self.before = kiosk, pin_typed, edits
         self.fields: dict[str, Field] = {}
-        self.first: dict[str, str] = {}  # what each held when the page opened
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True)
         kind = shown["SETUP"]
         for section, items in pages.pages.items():
@@ -111,23 +110,17 @@ class Form:
         """A state to read, or the field to fill in, with what was typed before the page was drawn again."""
         key = setting.key
         if key.endswith("_STATE"):
-            entry = Gtk.Entry(text=value, editable=False, can_focus=False, hexpand=True)
-            entry.get_style_context().add_class("readonly")
-            return entry
-        made = field(self.kiosk, setting, value)
-        self.first[key] = made[1]()
-        self.fields[key] = field(self.kiosk, setting, self.before[key]) if key in self.before else made
-        widget = self.fields[key][0]
-        if key == "BROKER" and isinstance(widget, Gtk.ComboBoxText):
-            self.kiosk.beside(self._found(widget))
-        return widget
+            return styled(Gtk.Entry(text=value, editable=False, can_focus=False, hexpand=True), "readonly")
+        made = self.fields[key] = field(self.kiosk, setting, value, self.before.get(key))
+        if key == "BROKER" and isinstance(made.widget, Suggestions):
+            tasks.alone(self._found(made.widget))
+        return made.widget
 
-    async def _found(self, combo: Gtk.ComboBoxText) -> None:
+    async def _found(self, broker: Suggestions) -> None:
         """The computers with Remote Desktop on this network, offered once they are found."""
         own = net.address().partition("/")[0]
         for computer in await asyncio.to_thread(ports.scan, own) if own else []:
-            combo.append(computer, computer)
-            combo.get_child().get_completion().get_model().append([computer])
+            broker.offer(computer)
 
     def _share_test(self, grid: Gtk.Grid, at: int) -> None:
         """The management folder tried with what is typed, before Save."""
@@ -137,7 +130,7 @@ class Form:
             pressed.set_sensitive(False)
             answer.set_text(say.show("SHARE_TESTING"))
             typed = {
-                name: self.fields[key][1]()
+                name: self.fields[key].now()
                 for name, key in (
                     ("share", "MGMT_SHARE"),
                     ("user", "MGMT_USER"),
@@ -150,7 +143,7 @@ class Form:
             answer.set_text(said.lines[-1] if said.lines else "")
             pressed.set_sensitive(True)
 
-        made = button(say.show("TestBtn"), "secondary", lambda: self.kiosk.beside(test(made)))
+        made = button(say.show("TestBtn"), "secondary", lambda: tasks.alone(test(made)))
         made.set_halign(Gtk.Align.START)
         made.set_margin_top(dp(10))
         grid.attach(made, 1, at, 1, 1)
@@ -158,12 +151,12 @@ class Form:
 
     def edits(self) -> dict[str, str]:
         """The fields the person touched: they are put back when the page is drawn again."""
-        return {key: now for key, (_, get) in self.fields.items() if (now := get()) != self.first[key]}
+        return {key: now for key, made in self.fields.items() if (now := made.now()) != made.first}
 
     def changes(self) -> dict[str, str]:
         """What the person changed, or what the field shows and the settings do not say."""
         settings = self.kiosk.settings
-        now = {key: get() for key, (_, get) in self.fields.items()}
+        now = {key: made.now() for key, made in self.fields.items()}
         stored = {key: self.kiosk.device if key == "HOSTNAME" else settings.get(key) for key in now}
         changed = {
             key: value
@@ -175,13 +168,13 @@ class Form:
         # on following the language; else the one the field shows, so changing the language never changes the keys under
         # the fingers
         if "KEYBOARD" in now and (
-            now["KEYBOARD"] != self.first["KEYBOARD"] or now["LANGUAGE"] != self.first["LANGUAGE"]
+            now["KEYBOARD"] != self.fields["KEYBOARD"].first or now["LANGUAGE"] != self.fields["LANGUAGE"].first
         ):
             changed["KEYBOARD"] = "" if now["KEYBOARD"] == keyboard.of_language(now["LANGUAGE"]) else now["KEYBOARD"]
         return changed
 
 
-async def open(kiosk: "Kiosk") -> None:
+async def show(kiosk: "Kiosk") -> None:
     """Drawn again, with what was typed, after the terminal and the pages of the Wi-Fi and of Bluetooth; and when the
     kind of setup changes."""
     typed = await pin.ask(kiosk)
@@ -207,16 +200,14 @@ async def _laid_out(kiosk: "Kiosk", page: Page, form: Form) -> Gtk.Label:
     buttons.pack_end(actions(page, closing), False, False, 0)
     page.card.set_spacing(dp(14))
     status = await diagnostics.status(kiosk)
-    for widget in (
+    page.show(
         label(say.show("SETTINGS"), "heading", left=True),
         label(status, "small", chars=140, left=True),
         body,
         said,
         buttons,
-    ):
-        page.card.add(widget)
-    page.escape("close")
-    page.body.show_all()
+        escape="close",
+    )
     return said
 
 

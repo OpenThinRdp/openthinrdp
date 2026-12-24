@@ -48,7 +48,7 @@ def choose(console: Console, found: list[disks.Disk], mode: str, named: str) -> 
 def answers(console: Console) -> dict[str, str]:
     """AUTO_INSTALL=no: what the person may set on the installed system."""
     keyboard = conf.parse(files.read(Path("/etc/default/keyboard"))).get("XKBLAYOUT", "").strip('"') or "us"
-    zone = (files.read(Path("/etc/timezone")) or "Etc/UTC").strip()
+    zone = files.value(Path("/etc/timezone")) or "Etc/UTC"
     while True:
         keyboard = console.ask("F_KEYBOARD", keyboard)
         if keyboard.isalpha():
@@ -105,7 +105,7 @@ def medium_device() -> str:
 
 
 def language(answers_file: dict[str, str]) -> str:
-    # the project's own LANGUAGE=en is left out: as before, the installer speaks the language of the build
+    # LANGUAGE=en of the project counts as not chosen: the installer speaks the language of the build
     chosen = conf.Layers((paths.CONF, paths.SITE)).get("LANGUAGE") or answers_file.get("LOCALE", "en")[:2]
     return "en" if chosen == "zh" else chosen  # the text console has no Chinese characters
 

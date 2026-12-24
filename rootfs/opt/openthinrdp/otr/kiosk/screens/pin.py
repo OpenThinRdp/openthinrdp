@@ -25,15 +25,13 @@ async def ask(kiosk: "Kiosk") -> str | None:
         entry.connect("activate", lambda _: page.answer("ok"))
         entry.connect("map", lambda _: entry.grab_focus())
         buttons = [Button("cancel", say.show("CANCEL")), Button("ok", say.show("OK"), main=True)]
-        for widget in (
+        page.show(
             icon("gear", size=40),
             label(say.show("PIN_ASK"), "heading"),
             entry,
             actions(page, buttons, halign=Gtk.Align.END),
-        ):
-            page.card.add(widget)
-        page.escape("cancel")
-        page.body.show_all()
+            escape="cancel",
+        )
         while True:
             if await page.wait() == "cancel":
                 return None

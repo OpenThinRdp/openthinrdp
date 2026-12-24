@@ -2,7 +2,7 @@
 
 import re
 
-from .. import device, shell
+from .. import device, paths, shell
 from .about import Facts
 
 
@@ -15,7 +15,7 @@ def session(d: Facts) -> str:
 def session_server(d: Facts) -> str | None:
     """The session host after the broker's redirect (address:port, written by the kiosk), by its name in the DNS. Read
     as data: an address only, a name only of the letters of a host name."""
-    address = d.facts["vm"].rpartition(":")[0].removeprefix("[").removesuffix("]")
+    address = d.kiosk(paths.SESSION_SERVER, 80).rpartition(":")[0].removeprefix("[").removesuffix("]")
     if not d.in_session or not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,3}){3}|[0-9a-fA-F:]{2,39}", address):
         return None
     words = shell.output("getent", "hosts", address, timeout=3).split()
@@ -25,7 +25,7 @@ def session_server(d: Facts) -> str | None:
 
 def quality(d: Facts) -> str | None:
     """Latency and traffic of the session. The kiosk account writes the file: numbers only."""
-    q = d.facts["quality"].split()[:6]
+    q = d.kiosk(paths.SESSION_QUALITY, 256).split()[:6]
     if not d.in_session or len(q) < 6 or not all(re.fullmatch(r"0|[1-9][0-9]{0,14}", x) for x in q) or q[0] == "0":
         return None
     samples, total, _, received, _, seconds = map(int, q)

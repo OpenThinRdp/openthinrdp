@@ -34,12 +34,17 @@ class Page:
     def answer(self, value: Any) -> None:
         self.answers.put_nowait(value)
 
-    def escape(self, value: Any) -> None:
-        # not while the card is at work (insensitive): it would close once the work is done
-        self.body.connect(
-            "key-press-event",
-            lambda _, key: key.keyval == Gdk.KEY_Escape and self.card.get_sensitive() and self.answer(value),
-        )
+    def show(self, *widgets: Gtk.Widget, escape: Any = None) -> None:
+        """WIDGETS added to the card, and all of the page made visible; the Esc key answers ESCAPE."""
+        for widget in widgets:
+            self.card.add(widget)
+        if escape is not None:
+            # not while the card is at work (insensitive): it would close once the work is done
+            self.body.connect(
+                "key-press-event",
+                lambda _, key: key.keyval == Gdk.KEY_Escape and self.card.get_sensitive() and self.answer(escape),
+            )
+        self.body.show_all()
 
     async def wait(self, seconds: float = 0, over: Any = None) -> Any:
         """The next answer; OVER when the seconds are over (0 = no limit)."""

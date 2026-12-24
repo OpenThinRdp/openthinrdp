@@ -7,19 +7,17 @@ import math
 import re
 
 import cairo
-from gi.repository import Gdk, Gtk
+from gi.repository import Gtk
 
 from .style import ACCENT, COLOURS, RGB, WHITE, dp
 from .widgets import every
 
 RED: RGB = (0.94, 0.27, 0.27)
-GREY: RGB = (0.29, 0.33, 0.39)
 ALERT = "o .5 .5 .42  l .5 .26 .5 .58  O .5 .72 .06"
 TEETH = (
     "l .5 .03 .5 .23  l .5 .77 .5 .97  l .03 .5 .23 .5  l .77 .5 .97 .5  "
     "l .17 .17 .31 .31  l .83 .83 .69 .69  l .17 .83 .31 .69  l .83 .17 .69 .31"
 )
-EYE = "a .5 .83 .55 217 323  a .5 .17 .55 37 143  O .5 .5 .15"
 SHAPES = {
     "info": "o .5 .5 .42  O .5 .3 .06  l .5 .44 .5 .74",
     "warn": ALERT,
@@ -100,24 +98,3 @@ def network(kind: str, bars: int, colour: RGB) -> list[Part]:
     dot = ("O .5 .86 .07", colour, 1 if kind == "wifi" else 0.3)
     crossed = [("l .15 .15 .85 .85", WHITE if colour == WHITE else RED, 1)] if kind == "none" else []
     return [*waves, dot, *crossed]
-
-
-def secret(entry: Gtk.Entry) -> Gtk.Entry:
-    """A field that hides what is typed, with the eye that shows it."""
-
-    def eye() -> None:
-        size = dp(18)
-        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
-        draw(cairo.Context(surface), size, [(EYE + ("  l .14 .86 .86 .14" if entry.get_visibility() else ""), GREY, 1)])
-        entry.set_icon_from_pixbuf(
-            Gtk.EntryIconPosition.SECONDARY, Gdk.pixbuf_get_from_surface(surface, 0, 0, size, size)
-        )
-
-    def pressed(*_: object) -> None:
-        entry.set_visibility(not entry.get_visibility())
-        eye()
-
-    entry.set_visibility(False)
-    entry.connect("icon-press", pressed)
-    eye()
-    return entry

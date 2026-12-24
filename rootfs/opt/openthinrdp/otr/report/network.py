@@ -10,7 +10,7 @@ def _enterprise(d: Facts) -> str:
     """ " (802.1X PEAP)" with what to warn about, "" for a network with a password."""
     if (security := d.settings.get("WIFI_SECURITY")) not in ("peap", "tls"):
         return ""
-    warnings = "".join(f", {w}" for w in eap.warning(d.settings.get).splitlines())
+    warnings = "".join(f", {w}" for w in eap.warning(d.settings).splitlines())
     return f" (802.1X {security.upper()}{warnings})"
 
 
@@ -29,7 +29,7 @@ def wifi_status(d: Facts) -> str:
         return _connected(nic, link, enterprise)
     if d.settings.get("WIFI") != "on":
         return "off"
-    missing = eap.missing(d.settings.get, d.settings.get("WIFI_SECURITY")) if enterprise else ""
+    missing = eap.missing(d.settings, d.settings.get("WIFI_SECURITY")) if enterprise else ""
     incomplete = f": 802.1X settings incomplete, {missing}" if missing else ""
     return f"on but NOT connected ({d.settings.get('WIFI_SSID')}){enterprise}{incomplete}"
 

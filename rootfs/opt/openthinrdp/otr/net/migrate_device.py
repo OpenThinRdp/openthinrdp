@@ -10,18 +10,14 @@ from pathlib import Path
 
 from .. import apt, conf, device, events, files, paths
 from ..settings import values
+from ..updates import work
 from . import address, apply, ports, RECORD, RESOLV, run, vpn, wired, wireless
 
-LIMIT = 60
-
+LIMIT = 60  # seconds for the new network to reach what the old one did
 RESOLV_WAS = paths.STATE / "resolv.conf.before"
-
 STUB = Path("/run/systemd/resolve/stub-resolv.conf")
-
 RESOLVED = Path("/usr/lib/systemd/system/systemd-resolved.service")
-
 OLD_UNITS = ("networking.service", "ifup@.service")
-
 NEW_UNITS = ("systemd-networkd.service", "systemd-resolved.service")
 
 
@@ -44,8 +40,8 @@ class Reach:
         return ", ".join(missing + [f"{server} not reached" for server in sorted(before.servers - self.servers)])
 
 
-class This:
-    """The device this runs on."""
+class Migrating:
+    """The device this runs on, taken to the new network and back."""
 
     def __init__(self) -> None:
         self.version = device.version()
@@ -69,7 +65,7 @@ class This:
         )
 
     def older(self, version: str) -> bool:
-        return run("dpkg", "--compare-versions", self.version, "lt", version).returncode == 0
+        return not work.reaches(self.version, version)
 
     def reach(self, wanted: Reach | None) -> Reach:
         """Waited for: what WANTED had, or without it an address and its gateway."""

@@ -168,12 +168,11 @@ def firmware(r: Report) -> None:
     folder = Path(os.environ.get("FW_DIR") or "/lib/firmware")
     missing = missing_firmware(shell.output("journalctl", "-k", "-b", "--no-pager", "-q"), folder)
     r.check(not missing, "Missing firmware", "none", "".join(f"{line};" for line in missing))
-    errors = shell.output("journalctl", "-k", "-b", "-p", "err", "--no-pager", "-q").splitlines()
+    errors = shell.output("journalctl", "-k", "-b", "-p", "err", "--no-pager", "-q", "-o", "cat").splitlines()
     r.check(not errors, "Kernel errors", "none since boot", f"{len(errors)} since boot (journalctl -k -p err)")
     if errors:
         # which ones: a count alone says nothing to fix
-        said = shell.output("journalctl", "-k", "-b", "-p", "err", "--no-pager", "-q", "-o", "cat").splitlines()
-        r.lines += [f"    - `{line}`" for line in anonymous(said, [os.uname().nodename, hardware.model().serial])]
+        r.lines += [f"    - `{line}`" for line in anonymous(errors, [os.uname().nodename, hardware.model().serial])]
 
 
 def network(r: Report, settings: conf.Layers) -> bool:

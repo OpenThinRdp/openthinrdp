@@ -1,17 +1,19 @@
 """The Wi-Fi: the search read, the file of wpa_supplicant, a join and each way it can stop."""
 
 import hashlib
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, paths
+from otr import conf, paths, secret
 from otr.net import eap, wifi, wifi_adapter, wifi_page
 from otr.net.render import hexed
 from otr.settings import apply, central, pin, save
 from otr.settings import device as settings_device
+from fakes import layers
 
 SCAN = """BSS 00:11:22:33:44:55(on wlan0)
 \tsignal: -70.00 dBm
@@ -62,7 +64,7 @@ class Configuration(unittest.TestCase):
     def names(
         self, settings: dict[str, str], keys: dict[str, str], own: list[tuple[str, str]], **saved: str
     ) -> tuple[list[str], bool]:
-        blocks, missing = wifi.configuration(lambda k: settings.get(k, ""), keys, Device(**saved), own)
+        blocks, missing = wifi.configuration(layers(**settings), keys, Device(**saved), own)
         return [b[0][5:] for b in blocks], missing
 
     def test_the_networks_in_order_each_once(self) -> None:
@@ -80,7 +82,7 @@ class Configuration(unittest.TestCase):
             mock.patch.object(eap, "missing", return_value=""),
             mock.patch.object(eap, "block", return_value=["eap=PEAP"]),
         ):
-            blocks, missing = wifi.configuration({"WIFI_SSID": "Corp", "WIFI_SECURITY": "peap"}.get, {}, Device(), [])
+            blocks, missing = wifi.configuration(layers(WIFI_SSID="Corp", WIFI_SECURITY="peap"), {}, Device(), [])
         self.assertEqual(
             (blocks, missing), ([['ssid="Corp"', "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", "eap=PEAP"]], False)
         )
@@ -88,19 +90,17 @@ class Configuration(unittest.TestCase):
 
 class Own(unittest.TestCase):
     def test_at_most_ten_the_last_first_forgetting_the_last_removes_the_secret(self) -> None:
-        kept: dict[str, str] = {}
         with (
-            mock.patch.object(wifi, "store_secret", lambda n, t: kept.update({n: t})),
-            mock.patch.object(wifi, "forget_secret", kept.pop),
-            mock.patch.object(wifi, "secret_path"),
-            mock.patch.object(wifi.files, "read", lambda _: kept.get("wifi-known")),
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.dict(secret.PLAIN, {"wifi-known": Path(folder, "known")}),
+            mock.patch.object(secret, "enabled", return_value=False),
         ):
             for name in [*"abcdefghijkl", "c"]:
                 wifi.add(name, "0" * 64)
             self.assertEqual(wifi.known_names(), [*"clkjihgfed"])
             for name in wifi.known_names():
                 wifi.forget_known(name)
-        self.assertEqual(kept, {})
+            self.assertEqual(os.listdir(folder), [])
 
     def test_a_search_that_fails_five_times_says_so(self) -> None:
         busy = subprocess.CompletedProcess([], 240, "", "busy")
@@ -119,14 +119,16 @@ class Join(unittest.TestCase):
         self.done: list[str] = []
         self.refused = ""
         self.tried = "ok"
-        layers = mock.Mock(get=lambda k: self.settings.get(k, ""))
+
+        settings = layers()
+        settings.layers = [self.settings]  # what a test changes later counts
 
         def save(given: dict[str, str], device: object, *, only_check: bool = False) -> str:
             self.done.append(("check " if only_check else "save ") + " ".join(sorted(given)))
             return self.refused
 
         for patch in (
-            mock.patch.object(wifi_page.conf, "Layers", return_value=layers),
+            mock.patch.object(wifi_page.conf, "Layers", return_value=settings),
             mock.patch.object(wifi_page, "_save", save),
             mock.patch.object(wifi_page, "radio", lambda nic, on: self.done.append("on" if on else "off")),
             mock.patch.object(wifi_page, "run"),

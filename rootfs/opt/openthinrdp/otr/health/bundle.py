@@ -75,7 +75,7 @@ def sections(*parts: tuple[str, str]) -> str:
 def summary(name: str, reason: str) -> str:
     model = hardware.model()
     version = device.version()
-    update = (files.read(paths.STATE / "update-version") or "none").strip()
+    update = files.value(paths.STATE / "update-version") or "none"
     return "".join(
         f"{line}\n"
         for line in (

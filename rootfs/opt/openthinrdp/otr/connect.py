@@ -49,7 +49,7 @@ async def still_there(host: str, port: int) -> bool:
 
 async def own_ip() -> str:
     """The first global IPv4 address of the device: what users and support look for."""
-    return (await asyncio.to_thread(net.address)).partition("/")[0]
+    return await asyncio.to_thread(net.ip)
 
 
 async def lacking(settings: conf.Layers) -> str:
