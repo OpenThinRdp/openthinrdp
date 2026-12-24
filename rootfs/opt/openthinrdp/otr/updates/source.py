@@ -74,8 +74,7 @@ Source = Folder | Release
 
 def get_signed(source: Source, name: str, target: Path, keys: Sequence[signed.Key]) -> bool:
     """NAME with its signatures beside it, for signed.verify. The post-quantum one only with a key to check it."""
-    for suffix in signed.SUFFIXES:
-        Path(f"{target}{suffix}").unlink(missing_ok=True)
+    signed.forget(target)
     if not source.get(name, target):
         return False
     source.get(f"{name}.sig", Path(f"{target}.sig"))

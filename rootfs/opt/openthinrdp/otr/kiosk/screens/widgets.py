@@ -84,6 +84,13 @@ def row(*widgets: Gtk.Widget, gap: int = 0, **properties: object) -> Gtk.Box:
     return _box(Gtk.Orientation.HORIZONTAL, widgets, gap, properties)
 
 
+def titled(grid: Gtk.Grid, at: int, title: Gtk.Widget | None, widget: Gtk.Widget) -> None:
+    """A line of a form: the title on the left, what is set on the right."""
+    if title:
+        grid.attach(title, 0, at, 1, 1)
+    grid.attach(widget, 1, at, 1, 1)
+
+
 def _box(
     orientation: Gtk.Orientation, widgets: tuple[Gtk.Widget, ...], gap: int, properties: dict[str, object]
 ) -> Gtk.Box:

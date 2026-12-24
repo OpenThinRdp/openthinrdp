@@ -25,7 +25,7 @@ PERIPHERALS = {
 
 
 def monitors(_d: Facts) -> str:
-    return "".join(f"{s.name} {s.mode}  " for s in hardware.screens()) or "none"
+    return "".join(f"{s}  " for s in hardware.screens()) or "none"
 
 
 def webcam(_d: Facts) -> str:
@@ -33,7 +33,7 @@ def webcam(_d: Facts) -> str:
 
 
 def usb(_d: Facts) -> str:
-    return "".join(f"{u.ident} {u.name}; " for u in hardware.usb())
+    return "".join(f"{u}; " for u in hardware.usb())
 
 
 def peripherals(_d: Facts) -> str:

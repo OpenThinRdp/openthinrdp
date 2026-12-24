@@ -19,3 +19,7 @@ LIM=$(PYTHONDONTWRITEBYTECODE=1 python3 /src/tests/python/limits.py /src 2>&1)
 LIMR=$?
 [ $LIMR = 0 ] || printf '%s\n' "$LIM"
 ok "no Python function, file or line and no shell line over the limits of their style (tests/python/limits.py)" '[ $LIMR = 0 ]'
+COP=$(PYTHONDONTWRITEBYTECODE=1 python3 /src/tests/python/copies.py /src 2>&1)
+COPR=$?
+[ $COPR = 0 ] || printf '%s\n' "$COP"
+ok "no Python code written twice (tests/python/copies.py)" '[ $COPR = 0 ]'

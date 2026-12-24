@@ -99,14 +99,12 @@ def main(version: str) -> int:
     except TimeoutError:
         print("ERROR: the download took too long, the package is kept: installed at the next try")
         return 1
-    except (ChildProcessError, subprocess.TimeoutExpired) as why:  # the package stays: the next start runs it again
+    except (Failed, OSError, subprocess.TimeoutExpired) as why:
         print(f"ERROR: {why}")
         events.event(f"{said} FAILED: {why}")
-        return 1
-    except (Failed, OSError) as why:
-        print(f"ERROR: {why}")
-        events.event(f"{said} FAILED: {why}")
-        shutil.rmtree(DIR, ignore_errors=True)
+        # an installation that did not end keeps its package: the next start runs it again
+        if not isinstance(why, (ChildProcessError, subprocess.TimeoutExpired)):
+            shutil.rmtree(DIR, ignore_errors=True)
         return 1
     events.event(f"{said} installed")
     shutil.rmtree(DIR, ignore_errors=True)

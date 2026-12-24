@@ -94,8 +94,7 @@ def pin_gate() -> None:
     """Pairing and removing are behind the PIN of the settings: the kiosk account types it, on standard input."""
     if not started_by_kiosk():
         return
-    typed = sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
-    if why := pin.refusal(typed, "bt.sh"):
+    if why := pin.refusal(pin.from_input(), "bt.sh"):
         raise Ends(5, why)
 
 

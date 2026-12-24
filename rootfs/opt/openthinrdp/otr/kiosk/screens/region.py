@@ -12,7 +12,7 @@ from .display import Page
 from .fields import chooser
 from .icons import icon
 from .style import dp
-from .widgets import actions, label
+from .widgets import actions, label, titled
 
 if TYPE_CHECKING:
     from ..state import Kiosk
@@ -57,9 +57,7 @@ class Region:
         grid = Gtk.Grid(column_spacing=dp(16), row_spacing=dp(10), margin_top=dp(10))
         widgets = (self.languages, self.keyboards, self.trying)
         for at, (title, widget) in enumerate(zip((*self.titles, None), widgets)):
-            if title:
-                grid.attach(title, 0, at, 1, 1)
-            grid.attach(widget, 1, at, 1, 1)
+            titled(grid, at, title, widget)
         self.translate()
         self.languages.connect("map", lambda w: w.grab_focus())
         self.page.show(icon("globe", size=46), self.heading, self.intro, grid, self.buttons)

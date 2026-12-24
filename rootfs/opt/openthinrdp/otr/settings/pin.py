@@ -96,6 +96,11 @@ def _upgrade(stored: str, typed: str) -> None:
         events.event("settings: the PIN hash is in the salted form now")
 
 
+def from_input() -> str:
+    """The PIN on the standard input, never among the arguments: every account reads those."""
+    return sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
+
+
 def refusal(typed: str, asked_by: str = "save-config.sh") -> str:
     """The key of the text that says why the PIN typed is not taken; "" = it is."""
     return check(typed, asked_by).value
@@ -170,9 +175,8 @@ def hand_back() -> None:
 def main(arguments: list[str]) -> int:
     match arguments:
         case ["check"]:
-            typed = sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
             said = {Verdict.RIGHT: "ok", Verdict.WRONG: "wrong", Verdict.LOCKED: "locked"}
-            print(said[check(typed, "settings-pin.sh")])
+            print(said[check(from_input(), "settings-pin.sh")])
         case ["migrate"]:
             migrate()
         case _:

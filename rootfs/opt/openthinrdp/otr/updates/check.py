@@ -153,8 +153,8 @@ class Updater:
         version, last = (conf.parse(files.read(file)).get("version", "") for file in (other, copy))
         if not version or (release and last and work.reaches(last, version)):
             return release
+        signed.forget(copy)
         for suffix in signed.SUFFIXES:
-            Path(f"{copy}{suffix}").unlink(missing_ok=True)
             if (part := Path(f"{other}{suffix}")).exists():
                 part.rename(f"{copy}{suffix}")
         self.note += ", beta"
