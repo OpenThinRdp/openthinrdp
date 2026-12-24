@@ -44,11 +44,11 @@ def own_name() -> None:
     why = ""
     if not done:  # another setting is not valid (written by hand, or by the image): the name does not depend on it
         settings_apply.host_name(name, conf.Layers().get("DOMAIN"))
-        why = f"; settings not valid, fix them in the settings dialog: {said(lines)}"
+        why = f"; settings not valid, fix them in the settings dialog: {on_one_line(lines)}"
     events.event(f"name of this device: {name} (from its MAC address){why}")
 
 
-def said(lines: list[str]) -> str:
+def on_one_line(lines: list[str]) -> str:
     return ";".join(line.removeprefix("- ") for line in lines)
 
 
@@ -59,7 +59,7 @@ def keep_old_share() -> None:
     if folder and re.fullmatch(FOLDER, folder) and not conf.Layers().get("MGMT_SHARE"):
         done, lines = save.save({"MGMT_SHARE": folder}, save.Device())
         if not done:
-            why = f"could not be kept as a setting, tried again at the next start: {said(lines)}"
+            why = f"could not be kept as a setting, tried again at the next start: {on_one_line(lines)}"
             events.event(f"management folder {folder} found in the domain {why}")
             return
         events.event(f"management folder {folder} kept as a setting (it was found in the domain)")

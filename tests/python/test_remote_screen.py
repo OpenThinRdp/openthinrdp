@@ -211,7 +211,7 @@ class Room(Device):
         self.patch(command.shell, "output", lambda *_: self.listening())
         self.patch(command.shell, "succeeds", lambda *c: self.ran.append(tuple(map(str, c))) or True)
         self.patch(command.shell, "active", lambda _: self.active)
-        self.patch(command.subprocess, "run", self.question)
+        self.patch(command.shell, "code", self.question)
         self.patch(command.time, "sleep", lambda _: None)
 
     def listening(self) -> str:
@@ -220,9 +220,9 @@ class Room(Device):
             for port, process in self.holders.items()
         )
 
-    def question(self, command: list[str], **_: object) -> mock.Mock:
-        self.shown = command
-        return mock.Mock(returncode=self.answer)
+    def question(self, *command: str, **_: object) -> int:
+        self.shown = list(command)
+        return self.answer
 
     def start(self, **settings: str) -> tuple[int, dict[str, str]]:
         self.settings(**settings)
@@ -328,7 +328,7 @@ class Served(Room):
         self.assertEqual(self.said[-1], "remote screen: stopped")
 
     def test_without_a_token_nothing_is_served(self) -> None:
-        """Before, an empty file let in everyone who sent an empty token."""
+        """An empty file is no token: an empty one sent must not match it."""
         self.patch(bridge, "log", self.said.append)
         self.secret.mkdir()
         for content in (None, "", "\n"):

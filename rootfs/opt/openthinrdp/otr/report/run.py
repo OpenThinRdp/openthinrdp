@@ -10,7 +10,6 @@ import hashlib
 import os
 import random
 import shutil
-import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -22,10 +21,6 @@ from ..updates import check, notice, work
 from . import parts, pictures, status, summary
 from .share import Share
 from .trust import Mode, Trust
-
-
-def program(module: str, *args: str, env: dict[str, str] | None = None) -> None:
-    subprocess.run([paths.HOME / "run", module, *args], env={**os.environ, **env} if env else None, check=False)
 
 
 def attempt(what: str, step: Callable[[], None]) -> None:
@@ -153,7 +148,7 @@ def statistics(level: str) -> None:
 
 def report() -> None:
     if conf.Layers().get("VPN") != "off":
-        program("net.vpn", "check")  # first: outside the office the folder is reached through it
+        shell.code(paths.HOME / "run", "net.vpn", "check")  # first: outside the office the folder is reached through it
     this = status.Facts()
     files.write(paths.STATUS, status.collect(this))
     events.shorten()
@@ -165,7 +160,7 @@ def report() -> None:
     # also when the folder does not answer (the last good copy); not while an update is installing: with half the files
     # new a valid setting could be refused
     if device.updating() is None:
-        program("settings.folder")
+        shell.code(paths.HOME / "run", "settings.folder")
     attempt("boot splash", splash.check)
     statistics("")
 

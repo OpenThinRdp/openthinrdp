@@ -58,7 +58,7 @@ def _lock(f: IO[str], wait: float) -> bool:
 @contextlib.contextmanager
 def locked(path: Path, wait: float) -> Iterator[bool]:
     """One program at a time; False when another still holds the lock of PATH after WAIT seconds."""
-    with open(path, "w", encoding="ascii") as f:
+    with open(path, "a", encoding="ascii") as f:  # what it holds is not ours to clear
         yield _lock(f, wait)
 
 

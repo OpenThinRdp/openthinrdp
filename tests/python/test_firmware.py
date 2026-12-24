@@ -193,7 +193,7 @@ class Installation(Device):
         self.assertIn("could not be told", self.said[0])
 
     def test_a_stick_that_cannot_be_read_is_an_error(self) -> None:
-        """Once: tar filled the file with zeros, and the installation went on with a broken firmware."""
+        """A file filled with zeros in its place would be a broken firmware installed."""
         self.on("pci:v0000AAAAd01")
         with mock.patch("shutil.copy2", side_effect=OSError(5, "Input/output error")), self.assertRaises(OSError):
             from_stick.install(self.stick)

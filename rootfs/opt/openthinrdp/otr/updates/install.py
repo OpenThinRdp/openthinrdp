@@ -1,7 +1,6 @@
 """The install of a package, in the background (unit openthinrdp-update), also while a session is open."""
 
 import contextlib
-import fcntl
 import os
 import shutil
 import subprocess
@@ -89,8 +88,10 @@ def install(version: str, *, back: bool) -> int:
     work.say(f"installing: {version} (since {work.now()})")
     events.event(f"software update {version}: installing")
     pin.HANDBACK.unlink(missing_ok=True)
-    with device.UPDATE.open("a") as progress:  # its lock says that an update runs, however it ends
-        fcntl.flock(progress, fcntl.LOCK_EX)
+    with files.locked(device.UPDATE, LONGEST) as mine:  # its lock says that an update runs, however it ends
+        if not mine:
+            events.event(f"software update {version} not installed: another one is still installing")
+            return 1
         device.UPDATE.write_text(f"2 {version}\n")
         try:
             return _attempt(version, package, log, back=back)

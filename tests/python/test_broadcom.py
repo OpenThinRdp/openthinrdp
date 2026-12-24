@@ -130,9 +130,9 @@ class Build(Device):
         self.assertEqual(apt.installed(), there)
 
     def test_a_write_cut_short_leaves_no_module_to_be_taken_for_one(self) -> None:
-        with mock.patch.object(files.os, "fsync", side_effect=OSError(28, "No space left on device")):
-            with self.assertRaises(OSError):
-                build.main([KERNEL])
+        full = OSError(28, "No space left on device")
+        with mock.patch.object(files.os, "fsync", side_effect=full), self.assertRaises(OSError):
+            build.main([KERNEL])
         self.assertEqual(list(self.modules.glob("*/extra/wl.ko*")), [])
 
     def test_what_apt_would_take_with_them_stays(self) -> None:

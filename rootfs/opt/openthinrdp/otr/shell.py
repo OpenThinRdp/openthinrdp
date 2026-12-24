@@ -8,8 +8,8 @@ from pathlib import Path
 
 from . import files
 
-
 LONGEST = 300  # seconds a program asked for its output may take
+NOT_RUN = 127  # as a shell says it
 
 
 def output(*command: str | Path, timeout: float | None = LONGEST, env: Mapping[str, str] | None = None) -> str:
@@ -28,14 +28,19 @@ def output(*command: str | Path, timeout: float | None = LONGEST, env: Mapping[s
     return done.stdout.decode(files.ENCODING, files.ERRORS)
 
 
-def succeeds(*command: str | Path, timeout: float | None = None) -> bool:
+def code(*command: str | Path, timeout: float | None = None, quiet: bool = False) -> int:
+    """The exit code of a program. What it says goes where ours goes, nowhere when QUIET, and then nothing is asked of
+    it either. NOT_RUN: it could not be started, or took too long."""
+    nowhere = subprocess.DEVNULL if quiet else None
     try:
-        done = subprocess.run(
-            command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout, check=False
-        )
+        done = subprocess.run(command, stdin=nowhere, stdout=nowhere, stderr=nowhere, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return done.returncode == 0
+        return NOT_RUN
+    return done.returncode
+
+
+def succeeds(*command: str | Path, timeout: float | None = None) -> bool:
+    return code(*command, timeout=timeout, quiet=True) == 0
 
 
 def active(unit: str) -> bool:

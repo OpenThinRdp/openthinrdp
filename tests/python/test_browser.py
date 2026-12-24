@@ -8,19 +8,14 @@ from pathlib import Path
 from unittest import mock
 
 import debs
-from otr import apt, browser, conf, paths, repository
+import fakes
+from otr import apt, browser, paths, repository
 from otr.browser import install, policy
 from otr.repository import Repository
 from otr.settings import schema
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 KEY1, KEY2 = "5C2CB92015758D6A9AA5FFC2623D2D4B367E743C", "A33E76C42F50770EBA266522C339CCB29394D399"
-
-
-def layers(**given: str) -> conf.Layers:
-    settings = conf.Layers(())
-    settings.layers = [given]
-    return settings
 
 
 class Rules(unittest.TestCase):
@@ -41,7 +36,7 @@ class Rules(unittest.TestCase):
             ),
         ):
             with self.subTest(home):
-                settings = layers(WEB_BUTTON="app", WEB_URL=home, WEB_ALLOW=others)
+                settings = fakes.layers(WEB_BUTTON="app", WEB_URL=home, WEB_ALLOW=others)
                 rules = policy.chromium(settings)
                 self.assertEqual((rules["URLBlocklist"], rules["URLAllowlist"]), (["*"], chromium))
                 self.assertEqual(rules["HomepageLocation"], home)
@@ -49,7 +44,11 @@ class Rules(unittest.TestCase):
                 self.assertEqual(sites, {"Block": ["<all_urls>"], "Exceptions": firefox})
 
     def test_free_but_for_the_device(self) -> None:
-        for settings in (layers(WEB_BUTTON="browser", WEB_URL="https://a.test"), layers(WEB_BUTTON="app"), layers()):
+        for settings in (
+            fakes.layers(WEB_BUTTON="browser", WEB_URL="https://a.test"),
+            fakes.layers(WEB_BUTTON="app"),
+            fakes.layers(),
+        ):
             rules = policy.chromium(settings)
             for inside in ("file://*", "view-source:*", "chrome://*", "edge://*", "brave://*"):
                 self.assertIn(inside, rules["URLBlocklist"])
@@ -69,7 +68,7 @@ class Rules(unittest.TestCase):
                 mock.patch.object(policy, "FIREFOX", folder / "firefox/policies.json"),
                 mock.patch.object(policy.paths, "ETC", folder),
             ):
-                policy.write(layers())
+                policy.write(fakes.layers())
             self.assertTrue(json.loads((folder / "edge/openthinrdp.json").read_text())["SyncDisabled"])
             said = json.loads((folder / "firefox/policies.json").read_text())["policies"]
             self.assertEqual(said["Certificates"], {"Install": [str(folder / "ca/org.crt")]})
@@ -85,7 +84,7 @@ class Choice(unittest.TestCase):
             ({"WEB_BUTTON": "browser", "BROWSER": "nonsense"}, "chromium"),
         ):
             with self.subTest(settings):
-                found = browser.wanted(layers(**settings))
+                found = browser.wanted(fakes.layers(**settings))
                 self.assertEqual(found and found.name, name)
 
     def test_the_names_of_the_settings_and_of_the_processor(self) -> None:
@@ -142,7 +141,7 @@ class Installs(debs.Mirror):
 
     def settled(self, wanted: browser.Browser | None) -> bool:
         with mock.patch.object(install, "wanted", return_value=wanted):
-            return install.settled(layers())
+            return install.settled(fakes.layers())
 
     def test_one_browser_at_a_time(self) -> None:
         self.assertTrue(self.settled(None))
@@ -164,7 +163,7 @@ class Installs(debs.Mirror):
         self.assertTrue(self.settled(None))
 
     def test_a_browser_apt_cannot_remove_keeps_its_repository(self) -> None:
-        """Once: said removed, its repository gone, and the browser stayed for ever without updates."""
+        """A browser still there without its repository would never be updated."""
         self.run_for(self.one)
         with mock.patch.object(apt, "remove", side_effect=apt.Refused("the removal failed")):
             self.assertEqual(self.run_for(self.chromium), 1)

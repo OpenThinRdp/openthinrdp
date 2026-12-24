@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import conf, paths, secret
 from otr.net import eap, wifi, wifi_adapter, wifi_page
 from otr.net.render import hexed
@@ -202,37 +203,37 @@ class Managed(unittest.TestCase):
         self.radio: list[bool] = []
         self.kept: list[str] = []
         layers = (self.dir / "conf", self.dir / "site", paths.HOME / "defaults.conf")
-        for owner, name, value in (
-            (conf.Layers.__init__, "__defaults__", (layers,)),
-            (paths, "CONF", self.dir / "conf"),
-            (paths, "STATE", self.dir),
-            (paths, "ETC", self.dir / "etc"),
-            (paths, "EVENTS", self.dir / "events"),
-            (central, "PENDING", self.dir / "local-pending.conf"),
-            (pin, "OWN", self.dir / "etc/settings-pin"),
-            (pin, "SITE", self.dir / "etc/settings-pin-site"),
-            (pin, "FAILS", self.dir / "pin-fails"),
-            (pin, "LOCK", self.dir / "pin.lock"),
-            (pin, "HANDBACK", self.dir / "handback"),
-            (save, "LOCK", self.dir / "settings.lock"),
-            (apply, "put_to_use", lambda check: []),
-            (wifi_page, "LOCK", self.dir / "wifi.lock"),
-            (wifi_page, "Device", Kiosk),
-            (wifi_page, "started_by_kiosk", lambda: True),
-            (wifi_page, "wireless", lambda: ["wlan0"]),
-            (wifi_page, "radio", lambda nic, on: self.radio.append(on)),
-            (wifi_page, "run", mock.Mock()),
-            (wifi_page, "try_key", lambda *a: "ok"),
-            (wifi_page, "routable", lambda *a: "192.0.2.9/24"),
-            (wifi_page, "prefer", lambda *a: ""),
-            (wifi_page, "add", lambda ssid, key: self.kept.append(ssid)),
-            (wifi_page, "update", mock.Mock()),
-            (wifi_page, "known", list),
-            (wifi_page, "_step", mock.Mock()),
-        ):
-            patch = mock.patch.object(owner, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (conf.Layers.__init__, "__defaults__", (layers,)),
+                (paths, "CONF", self.dir / "conf"),
+                (paths, "STATE", self.dir),
+                (paths, "ETC", self.dir / "etc"),
+                (paths, "EVENTS", self.dir / "events"),
+                (central, "PENDING", self.dir / "local-pending.conf"),
+                (pin, "OWN", self.dir / "etc/settings-pin"),
+                (pin, "SITE", self.dir / "etc/settings-pin-site"),
+                (pin, "FAILS", self.dir / "pin-fails"),
+                (pin, "LOCK", self.dir / "pin.lock"),
+                (pin, "HANDBACK", self.dir / "handback"),
+                (save, "LOCK", self.dir / "settings.lock"),
+                (apply, "put_to_use", lambda check: []),
+                (wifi_page, "LOCK", self.dir / "wifi.lock"),
+                (wifi_page, "Device", Kiosk),
+                (wifi_page, "started_by_kiosk", lambda: True),
+                (wifi_page, "wireless", lambda: ["wlan0"]),
+                (wifi_page, "radio", lambda nic, on: self.radio.append(on)),
+                (wifi_page, "run", mock.Mock()),
+                (wifi_page, "try_key", lambda *a: "ok"),
+                (wifi_page, "routable", lambda *a: "192.0.2.9/24"),
+                (wifi_page, "prefer", lambda *a: ""),
+                (wifi_page, "add", lambda ssid, key: self.kept.append(ssid)),
+                (wifi_page, "update", mock.Mock()),
+                (wifi_page, "known", list),
+                (wifi_page, "_step", mock.Mock()),
+            ),
+        )
 
     def device(self, settings: str, folder: str, typed_pin: str = "") -> None:
         (self.dir / "conf").write_text(settings)

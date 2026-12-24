@@ -428,7 +428,7 @@ class Screens(unittest.TestCase):
             await self.see("saved on it")
             await self.press("Close")
 
-        self.go(text.diagnostics, person())
+        self.go(text.show_diagnostics, person())
         self.assertEqual(self.fields("diagnostics.collect"), {"why": "device"})
 
     def test_the_report_of_the_hardware_goes_to_an_issue_when_something_fails(self) -> None:
@@ -438,7 +438,7 @@ class Screens(unittest.TestCase):
         async def person() -> None:
             await self.press("Send")
 
-        self.go(text.hardware, person())
+        self.go(text.check_hardware, person())
         address = text.browser.show.await_args.args[1]
         self.assertIn("/issues/new?labels=hardware-report&title=Hardware%20report", address)
         self.assertLess(len(address), 3000)
@@ -533,7 +533,7 @@ class Screens(unittest.TestCase):
     def test_otr_ask_keeps_the_notice_while_its_file_is_there(self) -> None:
         file = self.folder / "on"
         file.touch()
-        self.patch((ask, "EVERY", 0.05))
+        self.patch((ask, "RAISE_EVERY", 50))
 
         async def person() -> None:
             await self.see("being watched")

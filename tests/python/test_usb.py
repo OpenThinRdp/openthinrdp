@@ -139,10 +139,8 @@ class Mounts(Plugged):
                 self.assertTrue(self.mount().endswith(f"/media/{name}"))
 
     def test_a_mount_that_fails_is_not_said_as_done(self) -> None:
-        self.refused = {
-            f"systemd-mount --collect -t vfat -o nosuid,nodev,noexec,uid={os.getuid()},gid={os.getgid()},umask=022,"
-            f"utf8,flush /dev/sdz1 {self.folder}/media/STICK"
-        }
+        options = f"nosuid,nodev,noexec,uid={os.getuid()},gid={os.getgid()},umask=022,utf8,flush"
+        self.refused = {f"systemd-mount --collect -t vfat -o {options} /dev/sdz1 {self.folder}/media/STICK"}
         self.mount()
         self.assertIn("could not be mounted on", self.said[-1])
         self.assertNotIn(" mounted on", self.said[-1].replace("could not be mounted on", ""))

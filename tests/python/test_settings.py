@@ -1,13 +1,14 @@
 """The settings: values, kinds, the rules between them, what the kiosk may save."""
 
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from otr import conf, files, texts
 from otr.net import eap
-from otr.settings import apply, central, folder, kiosk, pin, schema, values
+from otr.settings import apply, central, folder, kiosk, pin, save, schema, values
 from otr.settings.check import Check
 from otr.secret import Secret
 
@@ -263,6 +264,34 @@ class Patterns(unittest.TestCase):
 
 
 class Apply(unittest.TestCase):
+    def test_hosts_is_written_whole_or_not_at_all(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        hosts = Path(folder.name) / "hosts"
+        hosts.write_text("127.0.0.1\tlocalhost\n")
+        with (
+            mock.patch.object(apply, "HOSTS", hosts),
+            mock.patch.object(apply.socket, "gethostname", return_value="thin1"),
+            mock.patch.object(files.os, "fsync", side_effect=OSError(28, "No space left on device")),
+            self.assertRaises(OSError),
+        ):
+            apply.host_name("thin1", "")
+        self.assertEqual(hosts.read_text(), "127.0.0.1\tlocalhost\n")
+
+    def test_a_save_that_waits_too_long_is_said_and_saves_nothing(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        lock = Path(folder.name) / "lock"
+        with (
+            mock.patch.object(save, "LOCK", lock),
+            mock.patch.object(save, "LOCK_WAIT", 0),
+            mock.patch.object(save, "store") as store,
+            files.locked(lock, 0),
+        ):
+            done, said = save.save({"TITLE": "a"}, mock.Mock())
+        self.assertEqual((done, len(said)), (False, 1))
+        store.assert_not_called()
+
     def test_the_domain_of_the_account_wins(self) -> None:
         self.assertEqual(apply.split_account("AD\\u", "other"), ("u", "AD"))
         self.assertEqual(apply.split_account("u@ad.example", ""), ("u", "ad.example"))

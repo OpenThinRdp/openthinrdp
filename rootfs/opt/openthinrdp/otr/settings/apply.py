@@ -2,7 +2,6 @@
 
 import re
 import socket
-import subprocess
 from pathlib import Path
 
 from .. import events, files, paths, shell
@@ -56,13 +55,11 @@ def host_name(name: str, domain: str) -> None:
     if line not in new.split("\n"):
         new = f"{old}{'' if old.endswith('\n') or not old else '\n'}{line}\n"
     if new != old:
-        HOSTS.write_bytes(files.to_bytes(new))
+        files.write(HOSTS, new)
 
 
 def put_to_use(check: Check) -> list[str]:
     """The secrets and the programs that failed: the settings are saved all the same."""
     failed = secrets(check)
     host_name(check.values["HOSTNAME"], check.values["DOMAIN"])
-    return failed + [
-        module[0] for module in PROGRAMS if subprocess.run([paths.HOME / "run", *module], check=False).returncode
-    ]
+    return failed + [module[0] for module in PROGRAMS if shell.code(paths.HOME / "run", *module)]

@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, paths
+import fakes
+from otr import conf, files, paths
 from otr.settings import apply, central, folder, pin, save
 
 
@@ -17,26 +18,26 @@ class NotApplied(unittest.TestCase):
         self.failed = ["apply"]
         self.runs = 0
         layers = (self.dir / "conf", self.dir / "site", paths.HOME / "defaults.conf")
-        for owner, name, value in (
-            (conf.Layers.__init__, "__defaults__", (layers,)),
-            (paths, "CONF", self.dir / "conf"),
-            (paths, "STATE", self.dir),
-            (paths, "ETC", self.dir / "etc"),
-            (paths, "EVENTS", self.dir / "events"),
-            (central, "PENDING", self.dir / "local-pending.conf"),
-            (pin, "OWN", self.dir / "etc/settings-pin"),
-            (pin, "SITE", self.dir / "etc/settings-pin-site"),
-            (save, "LOCK", self.dir / "settings.lock"),
-            (folder, "STATUS", self.dir / "central-status"),
-            (folder, "MANAGED", self.dir / "central-managed"),
-            (folder, "REJECTED", self.dir / "central-rejected"),
-            (folder, "KEPT", self.dir / "central-release-failed"),
-            (folder, "NOT_APPLIED", self.dir / "central-not-applied"),
-            (apply, "put_to_use", self.put_to_use),
-        ):
-            patch = mock.patch.object(owner, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (conf.Layers.__init__, "__defaults__", (layers,)),
+                (paths, "CONF", self.dir / "conf"),
+                (paths, "STATE", self.dir),
+                (paths, "ETC", self.dir / "etc"),
+                (paths, "EVENTS", self.dir / "events"),
+                (central, "PENDING", self.dir / "local-pending.conf"),
+                (pin, "OWN", self.dir / "etc/settings-pin"),
+                (pin, "SITE", self.dir / "etc/settings-pin-site"),
+                (save, "LOCK", self.dir / "settings.lock"),
+                (folder, "STATUS", self.dir / "central-status"),
+                (folder, "MANAGED", self.dir / "central-managed"),
+                (folder, "REJECTED", self.dir / "central-rejected"),
+                (folder, "KEPT", self.dir / "central-release-failed"),
+                (folder, "NOT_APPLIED", self.dir / "central-not-applied"),
+                (apply, "put_to_use", self.put_to_use),
+            ),
+        )
         (self.dir / "central-common.conf").write_text("NTP=ntp.example.test\n")
 
     def put_to_use(self, check: object) -> list[str]:
@@ -60,6 +61,12 @@ class NotApplied(unittest.TestCase):
         self.assertIn("all of it is in use now", self.events())
         self.apply()
         self.assertEqual(self.runs, 4)
+
+    def test_left_alone_while_a_save_is_going(self) -> None:
+        with files.locked(save.LOCK, 0), mock.patch.object(save, "LOCK_WAIT", 0):
+            self.assertEqual(folder.main(), 0)
+        self.assertFalse(folder.STATUS.exists())
+        self.assertIn("a save is still going", self.events())
 
     def test_tried_again_after_the_folder_let_the_keys_go(self) -> None:
         self.apply()

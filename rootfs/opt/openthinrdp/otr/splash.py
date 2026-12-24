@@ -49,7 +49,7 @@ def write() -> None:
     script = files.read(THEME / SCRIPT) or ""
     for end, colour in zip(("Top", "Bottom"), ends):
         script = re.sub(COLOUR.format(end), f"Window.SetBackground{end}Color({colour});", script, flags=re.MULTILINE)
-    (THEME / LOGO).write_bytes(chosen.read_bytes())
+    files.write(THEME / LOGO, chosen.read_bytes())
     files.write(THEME / SCRIPT, script)
 
 

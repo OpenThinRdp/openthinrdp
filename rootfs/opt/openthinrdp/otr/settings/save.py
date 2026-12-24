@@ -4,11 +4,8 @@ Nothing changes before everything is valid; what is wrong goes to stdout, a line
 ..." goes with a save that was done."""
 
 import argparse
-import contextlib
-import fcntl
 import hashlib
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 from .. import conf, events, files, paths, secret, texts
@@ -16,19 +13,13 @@ from . import apply, central, kiosk, pin, schema, values
 from .check import Check
 from .device import Device
 
+# one save at a time: the settings page and the folder never write over each other what they read before
 LOCK = Path("/run/openthinrdp-settings.lock")
+LOCK_WAIT = 600  # seconds: longer than any save, which puts its settings to use, takes
 
 
 class Failed(Exception):
     """Nothing was saved: the lines that say why."""
-
-
-@contextlib.contextmanager
-def lock() -> Iterator[None]:
-    """One save at a time: the settings page and the folder never write over each other what they read before."""
-    with open(LOCK, "w", encoding="ascii") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        yield
 
 
 def explained(check: Check, say: texts.Texts) -> list[str]:
@@ -135,7 +126,9 @@ def save(
     given: dict[str, str] | None, device: Device, *, heal: bool = False, only_check: bool = False
 ) -> tuple[bool, list[str]]:
     """Done or not, and the lines to say, in the language of the device."""
-    with lock():
+    with files.locked(LOCK, LOCK_WAIT) as mine:
+        if not mine:
+            return False, [texts.Texts(conf.Layers().get("LANGUAGE")).say("WP_BUSY")]
         pin.migrate()
         settings = conf.Layers()
         say = texts.Texts(settings.get("LANGUAGE"))

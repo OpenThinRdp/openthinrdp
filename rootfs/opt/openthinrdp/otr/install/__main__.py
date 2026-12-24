@@ -2,11 +2,10 @@
 otr.install=disk (asks before erasing), alongside (only the free space), unattended (no question when the disk is
 certain). Answers of build.conf in /etc/openthinrdp/install.conf: AUTO_INSTALL, INSTALL_DISK, LOCALE."""
 
-import subprocess
 import time
 from pathlib import Path
 
-from .. import conf, files, paths
+from .. import conf, files, paths, shell
 from ..texts import Texts
 from . import disks, layout, system
 from .ui import Console
@@ -113,7 +112,7 @@ def language(answers_file: dict[str, str]) -> str:
 def end(console: Console) -> None:
     """After an installation that did not happen, the person restarts or shuts the PC down."""
     chosen = console.choose("", [console.texts.show("RESTART"), console.texts.show("SHUTDOWN")], cancel=False)
-    subprocess.run(["systemctl", "reboot" if chosen == 1 else "poweroff"], check=False)
+    shell.code("systemctl", "reboot" if chosen == 1 else "poweroff")
 
 
 def main() -> None:
@@ -122,7 +121,7 @@ def main() -> None:
     cmdline = files.read(Path("/proc/cmdline")) or ""
     mode = option(cmdline, "otr.install")
     system.LOG.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["stty", "-isig", "eof", "undef"], check=False)  # no Ctrl+C or Ctrl+D in the middle of a disk
+    shell.code("stty", "-isig", "eof", "undef")  # no Ctrl+C or Ctrl+D in the middle of a disk
     print("\033[2J\033[H", end="")
     console.say("INST_TITLE")
     try:
@@ -146,7 +145,7 @@ def main() -> None:
     else:
         console.say("INST_DONE", str(RESTART_AFTER))
         time.sleep(RESTART_AFTER)
-        subprocess.run(["systemctl", "reboot"], check=False)
+        shell.code("systemctl", "reboot")
 
 
 if __name__ == "__main__":

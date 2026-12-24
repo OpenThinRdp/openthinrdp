@@ -10,7 +10,7 @@ from gi.repository import Gtk
 from ... import client, events, files, paths
 from ...session.person import Button, Message
 from ...hardware import model
-from .. import browser, diagnostics as device
+from .. import browser, diagnostics
 from .display import Page
 from .widgets import actions, label, scrolled, styled
 
@@ -57,7 +57,7 @@ def issue(report: str, title: str) -> str:
     return f"{PROJECT}/{where}title={urllib.parse.quote(title.strip())}&body={urllib.parse.quote(report)}"
 
 
-async def hardware(kiosk: "Kiosk") -> None:
+async def check_hardware(kiosk: "Kiosk") -> None:
     say = kiosk.say
     with kiosk.screens.busy(say.show("TEST"), say.show("TEST_RUN")):
         await client.request("hardware.test")
@@ -69,13 +69,13 @@ async def hardware(kiosk: "Kiosk") -> None:
     await browser.show(kiosk, issue(report, f"Hardware report: {pc.vendor} {pc.product}"), "kiosk")
 
 
-async def diagnostics(kiosk: "Kiosk") -> None:
+async def show_diagnostics(kiosk: "Kiosk") -> None:
     """Nothing can be changed here: no PIN."""
     say = kiosk.say
     more = [Button("test", say.show("TEST")), Button("send", say.show("DIAG_SEND"))]
-    match await show(kiosk, say.show("DIAG"), say.show("DIAG_TEXT"), await device.report(kiosk), more):
+    match await show(kiosk, say.show("DIAG"), say.show("DIAG_TEXT"), await diagnostics.report(kiosk), more):
         case "test":
-            await hardware(kiosk)
+            await check_hardware(kiosk)
         case "send":
             # the whole diagnostics for the administrator: into the management folder, else kept on the device
             with kiosk.screens.busy(say.show("DIAG"), say.show("DIAG_COLLECT")):

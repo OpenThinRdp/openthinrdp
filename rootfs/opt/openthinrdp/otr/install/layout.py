@@ -89,8 +89,8 @@ def _mbr_full(table: dict[str, Any], added: int) -> bool:
 def _laid(wanted: list[tuple[str, int, str]], start: int, sector: int) -> list[Partition]:
     """One after the other from START."""
     made = []
-    for role, bytes_, kind in wanted:
-        length = bytes_ // sector
+    for role, size, kind in wanted:
+        length = size // sector
         made.append(Partition(role, f"start={start}, size={length}, type={kind}"))
         start += length
     return made
@@ -121,6 +121,6 @@ def script(parts: list[Partition], new_label: bool) -> str:
     return "".join(f"{line}\n" for line in (["label: gpt"] if new_label else []) + [p.script for p in parts])
 
 
-def node(disk: str, number: int) -> str:
+def node(disk: str, partition: int) -> str:
     """The device of a partition: /dev/sda2, /dev/nvme0n1p2."""
-    return f"{disk}{'p' if disk[-1].isdigit() else ''}{number}"
+    return f"{disk}{'p' if disk[-1].isdigit() else ''}{partition}"

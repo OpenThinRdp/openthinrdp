@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     from .state import Kiosk
 
 
-def mac(nic: str) -> str:
-    return hardware.network().attribute(nic, "address") if nic else ""
+def mac(found: hardware.Network, nic: str) -> str:
+    return found.attribute(nic, "address") if nic else ""
 
 
 async def _synchronized() -> bool:
@@ -40,7 +40,7 @@ async def status(kiosk: "Kiosk") -> str:
     return say.show(
         "STATUS_LINE",
         address,
-        mac(found.main),
+        mac(found, found.main),
         texts.hour(kiosk.settings),
         say.show("TIME_SYNC" if await _synchronized() else "TIME_NOSYNC"),
         wifi,
@@ -60,10 +60,11 @@ async def _host(kiosk: "Kiosk", title: str, server: str, port: int = 0, more: st
 
 
 async def _network(kiosk: "Kiosk") -> list[str]:
-    nic, gateway = hardware.network().main, hardware.route()[0]
-    state = hardware.network().attribute(nic, "operstate") if nic else ""
+    found, gateway = hardware.network(), hardware.route()[0]
+    nic = found.main
+    state = found.attribute(nic, "operstate") if nic else ""
     link = await asyncio.to_thread(network.link)
-    lines = [f"Network card    {nic or 'none'}  {state}  MAC {mac(nic)}", f"IP address      {link.address}"]
+    lines = [f"Network card    {nic or 'none'}  {state}  MAC {mac(found, nic)}", f"IP address      {link.address}"]
     if kiosk.settings.get("DOT1X") != "off":
         lines.append(f"802.1X          {(await shell.answer(str(paths.HOME / 'run'), 'net.dot1x', 'status')).strip()}")
     pinged = gateway and "bytes from" in await shell.answer("ping", "-c1", "-W1", gateway)

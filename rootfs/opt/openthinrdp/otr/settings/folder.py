@@ -157,7 +157,10 @@ class FolderRun:
 
 
 def main() -> int:
-    with save.lock():
+    with files.locked(save.LOCK, save.LOCK_WAIT) as mine:
+        if not mine:
+            events.event("management folder: not looked at, a save is still going")
+            return 0
         run = FolderRun()
         try:
             status = run.status()

@@ -8,7 +8,7 @@ import shutil
 import tempfile
 import time
 import unittest
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -52,6 +52,14 @@ def alive(*, udp: bool = False, received: int = 1000) -> str:
 
 def ended(code: int, error: str = "", info: int = 0) -> str:
     return event("ended", code=code, error=error, info=info, info_name="") + f"exit {code}\n"
+
+
+def patch_all(test: unittest.TestCase, replaced: Iterable[tuple[object, str, object]]) -> None:
+    """Each (owner, name, value) replaced until the test ends."""
+    for owner, name, value in replaced:
+        patcher = mock.patch.object(owner, name, value)
+        patcher.start()
+        test.addCleanup(patcher.stop)
 
 
 def layers(**values: str) -> conf.Layers:

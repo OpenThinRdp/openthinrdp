@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from gi.repository import Gtk
 
 from ... import client, connect, events, files, hardware, net, paths, shell, tasks
-from ...freerdp import Who
 from ...net import ports
 from ...session import tell
 from ...session.person import Button, Message, ok
@@ -237,12 +236,12 @@ async def _page(kiosk: "Kiosk", typed: str, edits: dict[str, str]) -> dict[str, 
         form = Form(kiosk, schema.load(), await _values(kiosk), edits, typed)
         said = await _laid_out(kiosk, page, form)
         while True:
-            match what := await page.wait():
-                case "close":
-                    return None
-                case "wifi" | "bluetooth" | "terminal":
-                    await _other_page(kiosk, what, typed)
-                    return form.edits()
+            what = await page.wait()
+            if what == "close":
+                return None
+            if what != "save":
+                await _other_page(kiosk, what, typed)
+                return form.edits()
             broker, kind = kiosk.settings.get("BROKER"), central.setup_kind(kiosk.settings)
             changes = form.changes()
             answer = await _stored(kiosk, page, changes, typed)
@@ -283,7 +282,7 @@ async def _check(kiosk: "Kiosk", address: str) -> bool:
             message = Message("ok", say.show("HX_OK_T"), say.show("HX_OK", address))
             await kiosk.screens.ask(message, ok(say), seconds=5)
             return False
-        match await tell.help_screen(kiosk.screens, kiosk.desk(), Who("", "", address), found):
+        match await tell.help_screen(kiosk.screens, kiosk.desk(), address, found):
             case "address":
                 return True
             case "retry":

@@ -75,9 +75,11 @@ class Image(unittest.TestCase):
             "WP_KNOWN_MAIN",
             "WP_KNOWN_EXTRA",
         )
-        for language in ("en", "de", "fr", "it", "nl"):
-            found = dict(texts._entries((paths.HOME / "lang" / f"{language}.txt").read_text(encoding="utf-8")))
-            with self.subTest(language):
+        languages = sorted((paths.HOME / "lang").glob("*.txt"))
+        self.assertGreater(len(languages), 1)
+        for language in languages:
+            found = dict(texts._entries(language.read_text(encoding="utf-8")))
+            with self.subTest(language.stem):
                 self.assertEqual([key for key in keys if not found.get(key)], [])
 
 

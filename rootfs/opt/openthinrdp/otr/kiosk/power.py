@@ -42,7 +42,7 @@ async def _after_the_update(kiosk: Kiosk, what: str) -> None:
         return
     events.event(f"{what} waits for the software update to finish")
     # the update switches the device off by itself at its end, instead of starting the kiosk again
-    (paths.POWER_ASKED).write_text("reboot" if what == "restart" else "poweroff")
+    files.write(paths.POWER_ASKED, "reboot\n" if what == "restart" else "poweroff\n")
     end = time.monotonic() + UPDATE_MOST
     text = kiosk.say.show("WAIT_UPDATE")
     with kiosk.screens.busy(kiosk.say.show("UPDATE_RUNNING"), text) as busy:

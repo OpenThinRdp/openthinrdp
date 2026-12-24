@@ -11,6 +11,7 @@ from unittest import mock
 
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gtk
+import fakes
 from otr import client, conf, x11
 from otr.freerdp import Who
 from otr.kiosk import offer, signin, state
@@ -47,20 +48,20 @@ class SignIn(unittest.TestCase):
         self.asked: list[str] = []
         self.said: list[str] = []
         self.answers: dict[str, client.Answer] = {}
-        for target, name, new in (
-            (signin, "READY", self.run_folder / "ready"),
-            (signin.paths, "KIOSK_RUN", self.run_folder),
-            (state, "Layers", self.layers),
-            (signin.events, "event", self.said.append),
-            (client, "request", self.request),
-            (signin.run, "session", self.session),
-            (Monitors, "arrange", mock.AsyncMock(return_value=SCREEN)),
-            (state.keyboard, "use", mock.AsyncMock()),
-            (signin.power, "STOPPING", 0),
-        ):
-            patch = mock.patch.object(target, name, new)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (signin, "READY", self.run_folder / "ready"),
+                (signin.paths, "KIOSK_RUN", self.run_folder),
+                (state, "Layers", self.layers),
+                (signin.events, "event", self.said.append),
+                (client, "request", self.request),
+                (signin.run, "session", self.session),
+                (Monitors, "arrange", mock.AsyncMock(return_value=SCREEN)),
+                (state.keyboard, "use", mock.AsyncMock()),
+                (signin.power, "STOPPING", 0),
+            ),
+        )
 
     def layers(self) -> conf.Layers:
         return layers(**self.values)
