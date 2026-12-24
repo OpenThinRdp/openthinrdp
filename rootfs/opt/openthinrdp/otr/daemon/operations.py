@@ -10,6 +10,7 @@ from .fields import ACCOUNT, HOST, LINE, MAC, USB_ID, YES_NO, Check, settings, s
 from .script import Script
 
 SYSTEMCTL = "/usr/bin/systemctl"
+WORD = text(r"([^-\0\r\n][^\0\r\n]*)?")  # empty, or a word that is no option
 FOLDER = {"share": LINE, "user": LINE, "password": LINE, "domain": LINE, "pin": LINE}
 FOLDER_FORM = "MGMT_SHARE={share}\nMGMT_USER={user}\nMGMT_PASSWORD={password}\nDOMAIN={domain}\nSETTINGS_PIN={pin}\n"
 
@@ -65,6 +66,9 @@ OPERATIONS: dict[str, Script | Function] = {
     "browser.install": Script(("run", "need", "chromium"), seconds=1800),
     "hardware.test": Script(("run", "health.selftest", "--save"), seconds=600),
     "diagnostics.collect": Script(("run", "health.bundle", "{why}"), {"why": text("device|watchdog")}, seconds=300),
+    # the scripts of the site: the event alone, the name of the script is root's to read
+    "script.session": Script(("run", "scripts", "session", "{user}", "{computer}"), {"user": WORD, "computer": WORD}),
+    "script.end": Script(("run", "scripts", "end", "{code}"), {"code": text("[0-9]{0,3}")}),
     "screen.release": Script(("run", "screen_handover", "release")),
     "screen.quit": Script(("run", "screen_handover", "quit")),
     "power.off": Script((SYSTEMCTL, "poweroff"), with_errors=True),

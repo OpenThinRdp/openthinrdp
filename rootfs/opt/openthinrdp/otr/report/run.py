@@ -15,10 +15,10 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import conf, device, events, files, paths, shell, splash
+from .. import conf, device, events, files, paths, scripts, shell, splash
 from ..health import bundle
 from ..updates import check, notice, work
-from . import parts, pictures, status, summary
+from . import parts, pictures, site_scripts, status, summary
 from .share import Share
 from .trust import Mode, Trust
 
@@ -98,6 +98,8 @@ def exchange(share: Share, folder: str, d: status.Facts, log: Path) -> None:
         events.event(f"report: nothing taken from the management folder: {e}")
     else:
         attempt("languages", lambda: parts.languages(trust))
+        # before the jobs: one of them may run a script that came with it
+        attempt("scripts", lambda: site_scripts.sync(trust))
         attempt("central settings", lambda: parts.settings(trust, d.name, d.folder_login, d.settings))
         attempt("certificates", lambda: parts.certificates(trust))
         attempt("SSH keys", lambda: parts.ssh_keys(trust))
@@ -117,6 +119,7 @@ def folder(d: status.Facts) -> None:
     credentials = d.credentials
     if not unc:
         note(log, f"no management folder: status only in {paths.STATUS}")
+        attempt("scripts", site_scripts.forget)
     elif not credentials.is_file():
         note(log, f"no credentials in {credentials}: status only in {paths.STATUS}")
     else:
@@ -161,6 +164,7 @@ def report() -> None:
     # new a valid setting could be refused
     if device.updating() is None:
         shell.code(paths.HOME / "run", "settings.folder")
+        attempt("script of the start", scripts.start)
     attempt("boot splash", splash.check)
     statistics("")
 

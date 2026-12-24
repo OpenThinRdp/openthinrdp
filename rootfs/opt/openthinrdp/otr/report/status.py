@@ -70,6 +70,11 @@ def job_results(_d: Facts) -> str:
     return (files.read(paths.STATE / "jobs-last") or "").replace("\n", " ")
 
 
+def script_run(event: str) -> Callable[[Facts], str | None]:
+    """The last run of a script at EVENT: name|code|time."""
+    return lambda _d: conf.parse(files.read(paths.STATE / "scripts-last")).get(event)
+
+
 def branding(_d: Facts) -> str:
     return (files.read(paths.STATE / "branding/source") or "").replace("\n", " ").removesuffix(
         " "
@@ -118,6 +123,7 @@ VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("KEYBOARD", lambda d: keyboard.wanted(d.settings)),
     ("KEYBOARD_X", keyboard_of_x),
     ("JOBS", job_results),
+    *((f"SCRIPT_{event.upper()}", script_run(event)) for event in ("start", "session", "end", "job")),
     ("TEMPERATURE", temperature),
     ("DISK_FREE", disk_free),
     ("RAM", ram),

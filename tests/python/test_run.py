@@ -52,6 +52,19 @@ class Session(Device):
         self.assertEqual((self.run_folder / "kiosk.vm").read_text(), "192.0.2.1:3389\n")
         self.assertNotIn(PASSWORD, self.events())
 
+    def test_the_scripts_of_the_session_are_asked_of_root(self) -> None:
+        self.settings(DOMAIN="example.test", BROKER="broker.example.test", RDP_AUTH="ntlm", SCRIPT_END="out")
+        self.turns(DESKTOP + wait(30) + ended(147, "ERRCONNECT_CONNECT_TRANSPORT_FAILED"), DESKTOP + ended(12))
+        self.assertEqual(self.sign_in(), Result.OVER)
+        opened = ("script.session", {"user": "frank", "computer": "vm1.example.test"})
+        asked = [a for a in self.asked if a[0].startswith("script.")]
+        self.assertEqual(asked, [opened, opened, ("script.end", {"code": "12"})])
+
+    def test_without_scripts_nothing_is_asked(self) -> None:
+        self.turns(DESKTOP + ended(12))
+        self.sign_in()
+        self.assertEqual([a for a in self.asked if a[0].startswith("script.")], [])
+
     def test_a_refused_password_is_never_tried_again(self) -> None:
         for code, word in ((134, "INVALID"), (135, "LOCKED"), (148, "EXPIRED")):
             with self.subTest(code):
