@@ -2312,6 +2312,7 @@ HcWarnNoGuardians = Non letto: i guardian vTPM. Non si sa se {0} può avviarsi s
 HcWarnDesktopsNotRead = Non letti: i desktop. L'elenco dei broker e i permessi di {0} non sono controllati.
 HcWarnRebootPending = {0} aspetta ancora un riavvio di Windows: le VM che tornano si sposterebbero di nuovo a quel riavvio.
 HcWarnRebootNotRead = Non letto: se {0} aspetta un riavvio di Windows.
+HcWarnSqlNotRead = Non letto: {0}. Non si sa quali accessi e job manchino, né quali database siano fuori dal gruppo.
 HcConfCopyOnly = Backup COPY_ONLY di {0} su {1}. Non cambia la catena dei backup.
 HcConfDcRestart = Riavvia i servizi di dominio su {0}. L'altro DC continua a servire il dominio.
 HcConfFailover = Il gruppo {0} passa su {1} (oggi primario: {2}). Le applicazioni perdono la connessione per qualche secondo.

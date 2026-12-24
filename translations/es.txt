@@ -2312,6 +2312,7 @@ HcWarnNoGuardians = No leído: los guardianes vTPM. No se sabe si {0} puede arra
 HcWarnDesktopsNotRead = No leído: los escritorios. La lista de brokers y los permisos de {0} no se han comprobado.
 HcWarnRebootPending = {0} aún espera un reinicio de Windows: las máquinas que vuelvan se moverían otra vez en ese reinicio.
 HcWarnRebootNotRead = No leído: si {0} espera un reinicio de Windows.
+HcWarnSqlNotRead = No leído: {0}. No se conocen los inicios de sesión ni los trabajos que faltan, ni las bases fuera del grupo.
 HcConfCopyOnly = Copia de seguridad COPY_ONLY de {0} en {1}. No cambia la cadena de copias de seguridad.
 HcConfDcRestart = Reinicia los servicios de dominio en {0}. El otro DC sigue sirviendo al dominio.
 HcConfFailover = El grupo {0} pasa a {1} (principal ahora: {2}). Las aplicaciones pierden la conexión durante unos segundos.

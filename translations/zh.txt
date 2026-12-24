@@ -2312,6 +2312,7 @@ HcWarnNoGuardians = 未读取 vTPM 守护者。无法确定 {0} 能否在 {1} �
 HcWarnDesktopsNotRead = 未读取桌面。未检查 {0} 的代理列表和权限。
 HcWarnRebootPending = {0} 仍在等待 Windows 重启：迁回的虚拟机在重启时会再次迁移。
 HcWarnRebootNotRead = 未读取 {0} 是否在等待 Windows 重启。
+HcWarnSqlNotRead = 未读取 {0}。缺少哪些登录名和作业、哪些数据库在组外均未知。
 HcConfCopyOnly = 在 {1} 上对 {0} 进行 COPY_ONLY 备份。不会改变备份链。
 HcConfDcRestart = 重启 {0} 上的域服务。另一台 DC 继续为域提供服务。
 HcConfFailover = 组 {0} 转移到 {1}（当前主副本：{2}）。应用程序会断开连接几秒钟。

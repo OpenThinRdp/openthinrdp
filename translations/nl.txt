@@ -2312,6 +2312,7 @@ HcWarnNoGuardians = Niet gelezen: de vTPM-guardians. Onbekend of {0} op {1} kan 
 HcWarnDesktopsNotRead = Niet gelezen: de desktops. De brokerlijst en machtigingen van {0} zijn niet gecontroleerd.
 HcWarnRebootPending = {0} wacht nog op een herstart van Windows: teruggekeerde VM's worden dan opnieuw verplaatst.
 HcWarnRebootNotRead = Niet gelezen: of {0} op een herstart van Windows wacht.
+HcWarnSqlNotRead = Niet gelezen: {0}. Ontbrekende aanmeldingen en taken en databases buiten de groep zijn niet bekend.
 HcConfCopyOnly = COPY_ONLY-back-up van {0} op {1}. Hij wijzigt de back-upketen niet.
 HcConfDcRestart = Herstart de domeinservices op {0}. De andere DC blijft het domein bedienen.
 HcConfFailover = De groep {0} verhuist naar {1} (nu primair: {2}). Toepassingen verliezen de verbinding een paar seconden.
