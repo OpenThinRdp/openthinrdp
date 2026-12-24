@@ -58,7 +58,7 @@ class Script:
             except subprocess.TimeoutExpired:
                 return TOO_LONG
             finally:
-                _stop(process)
+                stop(process)
 
 
 def _type(process: subprocess.Popen[bytes], text: str) -> None:
@@ -93,19 +93,26 @@ def _chunks(process: subprocess.Popen[bytes], ended: int, seconds: float) -> Ite
             if chunk == b"" and output in events.get_map():
                 events.unregister(output)
             yield chunk or b""
+            if not over and time.monotonic() >= end:  # one that never stops writing is always ready
+                raise subprocess.TimeoutExpired(process.args, seconds)
+
+
+def chunks(process: subprocess.Popen[bytes], seconds: float) -> Iterator[bytes]:
+    """The output of PROCESS as it comes, until it ends; TimeoutExpired past SECONDS. A program it left behind may hold
+    its output open: that one is not waited for."""
+    ended = os.pidfd_open(process.pid)
+    try:
+        yield from _chunks(process, ended, seconds)
+    finally:
+        os.close(ended)
 
 
 def lines(process: subprocess.Popen[bytes], seconds: float) -> Iterator[str]:
-    """What PROCESS writes until it ends. A program it left behind may hold its output open: that one is not waited
-    for."""
+    """What PROCESS writes, line by line: chunks()."""
     rest = b""
-    ended = os.pidfd_open(process.pid)
-    try:
-        for chunk in _chunks(process, ended, seconds):
-            *full, rest = (rest + chunk).split(b"\n")
-            yield from map(_text, full)
-    finally:
-        os.close(ended)
+    for chunk in chunks(process, seconds):
+        *full, rest = (rest + chunk).split(b"\n")
+        yield from map(_text, full)
     if rest:
         yield _text(rest)
 
@@ -122,7 +129,7 @@ def _text(line: bytes) -> str:
     return line.decode(files.ENCODING, files.ERRORS)
 
 
-def _stop(process: subprocess.Popen[bytes]) -> None:
+def stop(process: subprocess.Popen[bytes]) -> None:
     """Still running (its limit, or an error here): asked to end, with all it started, then ended."""
     for how in (signal.SIGTERM, signal.SIGKILL):
         if process.poll() is not None:
