@@ -1,9 +1,10 @@
 #!/bin/bash
 # The release suite: every check of a release that a machine can make. Runs on a Linux test machine with KVM.
-#   tests/release/run.sh -p <update package folder> -i <iso> [-f "<old version> ..."] [-o <scenario>] [-j <n>] [-w <folder>]
+#   tests/release/run.sh -p <update package folder> -i <iso> [-f "<old version> ..."] [-o <scenario>] [-j <n>]
+#     [-w <folder>]
 #     -p  out/update-<version> of management/publish/make-update.sh (made without -k: the signing comes after)
 #     -i  the ISO of the release to install from; the ISOs of the old versions are looked for next to it
-#     -f  versions the updates start from (default: the last release, 0.4.3, 0.3.15)
+#     -f  versions the updates start from (default: LAST_RELEASE below, 0.4.3, 0.3.15)
 #     -o  only the scenarios whose name matches this pattern (the report then does not allow signing)
 #     -j  at most <n> VMs of 2 GB at once (default 3)
 #     -w  work folder: cache of installed disks, logs (default $OTR_RT_WORK or ~/otr-release-tests)
@@ -12,23 +13,35 @@ set -euo pipefail
 REL=$(dirname "$(readlink -f "$0")")
 ROOT=$(cd "$REL/../.." && pwd)
 usage() {
-  sed -n '2,9p' "$REL/run.sh"; exit 2
+  sed -n '2,10p' "$REL/run.sh"; exit 2
 }
 PKG=""
 ISO=""
-OLD="0.4.7 0.4.3 0.3.15"
+export LAST_RELEASE=0.4.7 # the scenarios of the updates from the last release read it
+# a release is judged from these versions at least: without one of them the report does not allow signing
+FROM="$LAST_RELEASE 0.4.3 0.3.15"
+OLD=$FROM
 ONLY=""
 J=3
 WORK=${OTR_RT_WORK:-$HOME/otr-release-tests}
 while getopts "p:i:f:o:j:w:" o; do
-  case $o in p) PKG=$OPTARG ;; i) ISO=$OPTARG ;; f) OLD=$OPTARG ;; o) ONLY=$OPTARG ;; j) J=$OPTARG ;; w) WORK=$OPTARG ;; *) usage ;; esac
+  case $o in
+    p) PKG=$OPTARG ;;
+    i) ISO=$OPTARG ;;
+    f) OLD=$OPTARG ;;
+    o) ONLY=$OPTARG ;;
+    j) J=$OPTARG ;;
+    w) WORK=$OPTARG ;;
+    *) usage ;;
+  esac
 done
 [ -f "$PKG/LATEST.txt" ] && [ -f "$ISO" ] || usage
 PKG=$(readlink -f "$PKG")
 ISO=$(readlink -f "$ISO")
 # every tool before anything is started: a suite that cannot check does not run
 PATH=$PATH:/usr/sbin:/sbin
-for t in qemu-system-x86_64 qemu-img qemu-nbd python3 convert tesseract ssh ssh-keygen docker flock sha256sum gpg openssl xorriso mksquashfs; do
+for t in qemu-system-x86_64 qemu-img qemu-nbd python3 convert tesseract ssh ssh-keygen docker flock sha256sum gpg \
+  openssl xorriso mksquashfs; do
   command -v $t >/dev/null || {
     echo "$t is missing on this machine"; exit 2
   }
@@ -57,7 +70,9 @@ if xorriso -osirrox on -indev "$ISO" -extract /.disk/commit "$T" >/dev/null 2>&1
 fi
 [ -n "$COMMIT" ] && [ "$COMMIT" = "$ISO_COMMIT" ] ||
   {
-    echo "the package is of commit ${COMMIT:-unknown}, the ISO of ${ISO_COMMIT:-unknown}: build both from the same sources"; exit 2
+    echo "the package is of commit ${COMMIT:-unknown}, the ISO of ${ISO_COMMIT:-unknown}:" \
+      "build both from the same sources"
+    exit 2
   }
 RUN=$WORK/runs/$(date +%Y%m%d-%H%M%S)-$$
 CACHE=$WORK/cache
@@ -79,8 +94,7 @@ for f in "$REL"/scenarios/*.sh; do
     for o in $OLD; do LIST+=("$n-$o $n.sh $o"); done
   else LIST+=("$n $n.sh"); fi
 done
-# a release is judged from these versions at least: without one of them the report does not allow signing
-for o in 0.4.7 0.4.3 0.3.15; do [[ " $OLD " == *" $o "* ]] || ALL=0; done
+for o in $FROM; do [[ " $OLD " == *" $o "* ]] || ALL=0; done
 if [ -n "$ONLY" ]; then
   ALL=0
   SEL=()

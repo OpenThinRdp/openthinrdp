@@ -15,7 +15,8 @@ scenario() {
 
   disk_mount "$stick"
   check "a settings partition made on the stick" grep -qx '/ union' "$S/mnt/persistence.conf"
-  check "the choices of the first start on it" sudo -n grep -q '^SETUP=workgroup' "$S/mnt/rw/etc/openthinrdp/openthinrdp.conf"
+  check "the choices of the first start on it" \
+    sudo -n grep -q '^SETUP=workgroup' "$S/mnt/rw/etc/openthinrdp/openthinrdp.conf"
   # the way in for the checks, and a server, so that the next start ends on the sign-in screen
   sudo -n mkdir -p "$S/mnt/rw/etc/openthinrdp"
   sudo -n install -m 644 "$KEY.pub" "$S/mnt/rw/etc/openthinrdp/authorized_keys"
@@ -26,7 +27,8 @@ scenario() {
   signin_screen
   need 180 "ssh answers" vm_ssh true
   check "the settings partition is in use" gssh "grep -q ' /run/live/persistence/' /proc/mounts"
-  check "the choice of the first start is still there" gssh "grep -q '^SETUP=workgroup' /etc/openthinrdp/openthinrdp.conf"
-  check "no failed unit" gssh '[ -z "$(systemctl --failed --no-legend --plain)" ]'
+  check "the choice of the first start is still there" \
+    gssh "grep -q '^SETUP=workgroup' /etc/openthinrdp/openthinrdp.conf"
+  no_failed_units
   vm_off
 }

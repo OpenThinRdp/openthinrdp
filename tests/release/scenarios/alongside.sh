@@ -3,12 +3,7 @@
 # the other partition stays byte for byte, OpenThinRDP starts and its boot menu is there.
 scenario() {
   local before
-  truncate -s 12G "$S/disk.raw"
-  echo 'label: dos
-,4G,83,*' | /usr/sbin/sfdisk -q "$S/disk.raw" || fail "no pretend disk"
-  mkdir -p "$S/other/Windows"
-  head -c 8M /dev/urandom >"$S/other/Windows/system.bin"
-  /usr/sbin/mkfs.ext4 -q -F -E offset=1048576 -d "$S/other" "$S/disk.raw" 4G || fail "no pretend file system"
+  other_system "$S/disk.raw" 12G 4G 4G
   part_sum() { dd if="$S/disk.raw" bs=1M skip=1 count=4096 status=none | sha256sum | cut -c1-64; }
   before=$(part_sum)
   vm_start --fw bios --disk "$S/disk.raw" --stick "$ISO" --no-reboot

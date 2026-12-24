@@ -9,11 +9,12 @@ NBD=""
 
 # vm_start [--fw bios|uefi|secureboot] [--vars FILE] [--disk FILE]... [--stick FILE] [--cdrom ISO] [--mem MB]
 #          [--no-reboot] [--no-net] [--usb FILE]... [--tpm]
-# Disks are virtio, in the order given, before the CD. --stick: an image as a USB stick (read only), which starts first; --live-stick: the same, written to.
+# Disks are virtio, in the order given, before the CD. --stick: an image as a USB stick (read only), which starts
+# first; --live-stick: the same, written to.
 # Secure Boot runs without KVM: nested KVM hangs with the SMM it needs.
 vm_start() {
-  local fw=bios vars="" mem=2048 net=on n=1 a=(-name otr-release -display none -vga std) accel=(-enable-kvm -cpu host -smp 4)
-  local code
+  local fw=bios vars="" mem=2048 net=on n=1
+  local a=(-name otr-release -display none -vga std) accel=(-enable-kvm -cpu host -smp 4)
   vm_running && fail "a VM of this scenario is already running"
   while [ $# -gt 0 ]; do
     case $1 in
@@ -28,7 +29,8 @@ vm_start() {
         n=$((n + 1)); shift
         ;;
       --usb)
-        a+=(-device "qemu-xhci,id=x$n" -drive "if=none,id=u$n,file=$2,format=$(disk_format "$2")" -device "usb-storage,bus=x$n.0,drive=u$n,removable=on")
+        a+=(-device "qemu-xhci,id=x$n" -drive "if=none,id=u$n,file=$2,format=$(disk_format "$2")"
+          -device "usb-storage,bus=x$n.0,drive=u$n,removable=on")
         n=$((n + 1)); shift
         ;;
       --tpm)
@@ -36,7 +38,9 @@ vm_start() {
         a+=(-chardev "socket,id=tpm,path=$QSOCK.tpm" -tpmdev emulator,id=t0,chardev=tpm -device tpm-tis,tpmdev=t0)
         ;;
       --stick | --live-stick)
-        a+=(-device qemu-xhci -drive "if=none,id=stick,readonly=$([ "$1" = --stick ] && echo on || echo off),file=$2,format=raw" -device "usb-storage,drive=stick,removable=on,bootindex=0"); shift
+        a+=(-device qemu-xhci
+          -drive "if=none,id=stick,readonly=$([ "$1" = --stick ] && echo on || echo off),file=$2,format=raw"
+          -device "usb-storage,drive=stick,removable=on,bootindex=0"); shift
         ;;
       --cdrom)
         a+=(-drive "if=none,id=cd,media=cdrom,readonly=on,file=$2" -device "ide-cd,drive=cd,bootindex=8"); shift
@@ -50,28 +54,36 @@ vm_start() {
     esac
     shift
   done
-  if [ "$fw" != bios ]; then
-    code=OVMF_CODE_4M.fd
-    if [ "$fw" = secureboot ]; then
-      code=OVMF_CODE_4M.secboot.fd
-      accel=(-accel tcg,thread=multi -cpu max -smp 4)
-      a+=(-machine q35,smm=on -global driver=cfi.pflash01,property=secure,value=on)
-    else a+=(-machine q35); fi
-    [ -n "$vars" ] || fail "vm_start: --vars needed with $fw"
-    [ -f "$vars" ] || cp "$OVMF/$([ "$fw" = secureboot ] && echo OVMF_VARS_4M.ms.fd || echo OVMF_VARS_4M.fd)" "$vars"
-    a+=(-drive "if=pflash,format=raw,unit=0,readonly=on,file=$OVMF/$code" -drive "if=pflash,format=raw,unit=1,file=$vars")
-  fi
+  [ "$fw" = bios ] || vm_firmware "$fw" "$vars"
   if [ $net = on ]; then
     SSH_PORT=$(free_port)
     a+=(-netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22" -device e1000,netdev=n0,id=nic0)
   else a+=(-nic none); fi
+  vm_launch "$mem"
+  say "VM started ($fw, pid $VM_PID)"
+}
+# vm_firmware FW VARS: UEFI or Secure Boot added to the arguments of vm_start (its a and accel)
+vm_firmware() {
+  local fw=$1 vars=$2 code=OVMF_CODE_4M.fd empty=OVMF_VARS_4M.fd
+  if [ "$fw" = secureboot ]; then
+    code=OVMF_CODE_4M.secboot.fd
+    empty=OVMF_VARS_4M.ms.fd
+    accel=(-accel tcg,thread=multi -cpu max -smp 4)
+    a+=(-machine q35,smm=on -global driver=cfi.pflash01,property=secure,value=on)
+  else a+=(-machine q35); fi
+  [ -n "$vars" ] || fail "vm_start: --vars needed with $fw"
+  [ -f "$vars" ] || cp "$OVMF/$empty" "$vars"
+  a+=(-drive "if=pflash,format=raw,unit=0,readonly=on,file=$OVMF/$code"
+    -drive "if=pflash,format=raw,unit=1,file=$vars")
+}
+# vm_launch MEMORY_MB: QEMU started with those arguments, its control socket waited for
+vm_launch() {
   rm -f "$QSOCK"
-  qemu-system-x86_64 "${accel[@]}" -m "$mem" "${a[@]}" -qmp "unix:$QSOCK,server,nowait" -serial "file:$S/serial.log" \
+  qemu-system-x86_64 "${accel[@]}" -m "$1" "${a[@]}" -qmp "unix:$QSOCK,server,nowait" -serial "file:$S/serial.log" \
     </dev/null >>"$S/qemu.log" 2>&1 &
   VM_PID=$!
   echo "$VM_PID" >"$S/vm.pid"
   waitfor 20 test -S "$QSOCK" || fail "QEMU did not start: $(tail -3 "$S/qemu.log")"
-  say "VM started ($fw, pid $VM_PID)"
 }
 
 disk_format() { case $1 in *.raw | *.img) echo raw ;; *) echo qcow2 ;; esac; }
@@ -97,10 +109,13 @@ vm_cut() {
 # slow_stop: what held the shutdown, from the journal on the disk: systemd says it when it gives up, after 90 seconds
 slow_stop() {
   waitfor 60 vm_stopped || vm_cut
-  disk_mount "$DISK"
-  sudo -n journalctl -D "$S/mnt/var/log/journal" -n 200 -o short-precise --no-pager >"$S/stop.log" 2>&1
-  disk_umount
-  fail "the VM did not shut down in time: $(grep -E 'timed out|Killing|SIGKILL' "$S/stop.log" | tail -3)"
+  # a scenario without an installed disk (the live stick) has no journal to read
+  if [ -n "${DISK:-}" ]; then
+    disk_mount "$DISK"
+    sudo -n journalctl -D "$S/mnt/var/log/journal" -n 200 -o short-precise --no-pager >"$S/stop.log" 2>&1
+    disk_umount
+  fi
+  fail "the VM did not shut down in time: $(grep -sE 'timed out|Killing|SIGKILL' "$S/stop.log" | tail -3)"
 }
 # vm_off [LIMIT]: the guest shuts itself down (the power button when ssh does not answer)
 vm_off() {
@@ -127,8 +142,16 @@ vm_type() {
   for ((i = 0; i < ${#1}; i++)); do
     c=${1:i:1}
     case $c in
-      [a-z0-9]) vm_key "$c" ;; [A-Z]) vm_key "shift-${c,}" ;; " ") vm_key spc ;; -) vm_key minus ;; .) vm_key dot ;;
-      !) vm_key shift-1 ;; @) vm_key shift-2 ;; _) vm_key shift-minus ;; :) vm_key shift-semicolon ;; /) vm_key slash ;;
+      [a-z0-9]) vm_key "$c" ;;
+      [A-Z]) vm_key "shift-${c,}" ;;
+      " ") vm_key spc ;;
+      -) vm_key minus ;;
+      .) vm_key dot ;;
+      !) vm_key shift-1 ;;
+      @) vm_key shift-2 ;;
+      _) vm_key shift-minus ;;
+      :) vm_key shift-semicolon ;;
+      /) vm_key slash ;;
       *) fail "vm_type: no key for '$c'" ;;
     esac
   done
@@ -148,7 +171,8 @@ screen_drawn() { vm_shot drawn && [ "$(convert "$S/drawn.png" -format %k info:)"
 
 # ssh into the device as its administrator, one connection kept open (the firewall limits new ones)
 ssh_opts() { echo "-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
-  -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ControlMaster=auto -o ControlPath=$QSOCK.ssh -o ControlPersist=60 -i $KEY"; }
+  -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ControlMaster=auto -o ControlPath=$QSOCK.ssh
+  -o ControlPersist=60 -i $KEY"; }
 # shellcheck disable=SC2046
 vm_ssh() { ssh $(ssh_opts) -p "$SSH_PORT" otradmin@127.0.0.1 "$@"; }
 # vm_put LOCAL REMOTE

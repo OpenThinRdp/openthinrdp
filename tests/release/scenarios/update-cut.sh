@@ -1,14 +1,13 @@
 # limit=5400
 # The power goes in the middle of the installation, at three points (of the progress the screen shows): the next
 # start shows the sign-in screen and the update is finished.
-OLD=0.4.7
 scenario() {
   local set point
   rdp_server
   mapfile -t set < <(kept_settings)
   publish "$LATEST"
   http_server
-  old_disk $OLD "${set[@]}" UPDATE_FROM=github
+  old_disk "$LAST_RELEASE" "${set[@]}" UPDATE_FROM=github
   github_disk "$DISK"
   mv "$DISK" "$S/prepared.qcow2"
   for point in 5 40 75; do
@@ -19,8 +18,12 @@ scenario() {
     need 180 "ssh answers" vm_ssh true
     # waits on the device itself, so that the cut comes right at the point
     timeout 900 bash -c "$(declare -f vm_ssh ssh_opts); QSOCK=$QSOCK KEY=$KEY SSH_PORT=$SSH_PORT
-      vm_ssh 'sudo -n rm -f /var/lib/openthinrdp/update/github-checked; sudo -n systemctl start --no-block openthinrdp-report
-        until read -r p v < /run/openthinrdp-update-progress 2>/dev/null && [ \"\$p\" -ge $point ]; do sleep 0.1; done; echo at \$p'" ||
+      vm_ssh 'sudo -n rm -f /var/lib/openthinrdp/update/github-checked
+        sudo -n systemctl start --no-block openthinrdp-report
+        until read -r p v < /run/openthinrdp-update-progress 2>/dev/null && [ \"\$p\" -ge $point ]; do
+          sleep 0.1
+        done
+        echo at \$p'" ||
       fail "the installation did not reach $point%"
     vm_cut
     vm_start --fw bios --disk "$DISK"
