@@ -272,7 +272,10 @@ class Client:
             async with asyncio.timeout(1):
                 async for _ in self.events():
                     pass
-        return replace(self.progress.end or End(0), code=code if code >= 0 else 128 - code)
+        said = self.progress.end
+        if said and code < 0:  # killed on its way out: what it had said stands
+            return said
+        return replace(said or End(0), code=code if code >= 0 else 128 - code)
 
     def udp_broke(self) -> bool:
         """It ended because its UDP tunnel went silent (FreeRDP's own limit, 16.5 s): only its log tells."""
