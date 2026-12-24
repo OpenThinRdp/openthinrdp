@@ -40,6 +40,7 @@ ok "update: every script of 0.4.x no longer shipped leaves the device, with the 
     lib/report-status lib/secrets lib/signatures lib/usb; do
     case $f in background | ui | vncbridge) : >$C/$f.py ;; *) : >$C/$f.sh ;; esac
   done
+  : >$C/openbox-rc.xml
   eval "$(fn $IS migrations)"; OTR=$C OTR_LIB=$C/state; migrations
   U=/src/rootfs/etc/systemd/system/openthinrdp-session.service
   joined() { sed -e :a -e "/\\\\\$/{N;s/\\\\\n//;ta}" "$1"; }
@@ -51,7 +52,7 @@ ok "keyboard: the settings take it empty (it follows the language) or a layout, 
 # the screen of the kiosk: a service, not an automatic login on tty1 (Debian's ~/.xinitrc, openbox-session and
 # /etc/xdg/openbox/autostart run with dash, common.sh is bash: sourced by dash it stops and X falls back to us). systemd
 # -> the session -> Xorg: no startx, no xinit, no shell of Debian in between, nothing of the home folder (no
-# ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start; Openbox beside the kiosk
+# ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start
 # (read, not run: no systemd as the first process in the container)
 # the key of X is for any name: X does not wait for the rename of a new device
 ok "screen of the kiosk: nothing of the old start left in the image (no auto login, no files in the home, no sh)" \

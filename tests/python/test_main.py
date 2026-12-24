@@ -84,7 +84,7 @@ class Whole(unittest.TestCase):
         while not (paths.KIOSK_RUN / "kiosk.bootready").exists() and time.monotonic() < end:
             time.sleep(0.2)
         self.assertTrue((paths.KIOSK_RUN / "kiosk.bootready").exists(), wrong())
-        # the keys go to the form, although Openbox came after its window
+        # the keys go to the form: the window manager is there before its window
         x = {**os.environ, "DISPLAY": ":0", "XAUTHORITY": str(self.home / "Xauthority")}
 
         def focused() -> str:
@@ -96,23 +96,19 @@ class Whole(unittest.TestCase):
         self.assertEqual(focused(), "OpenThinRDP", wrong())
         time.sleep(1)
         self.assertIsNone(kiosk.poll(), wrong())
-        # no accessibility bus for anything the kiosk starts once its screens are up (Openbox here; X came before)
-        started = subprocess.run(["pgrep", "-s", str(kiosk.pid)], capture_output=True, text=True).stdout.split()
-
-        def of(pid: str, file: str) -> bytes:  # read as its account: root here may not read another's
-            asked = ["cat", f"/proc/{pid}/{file}"]
-            return subprocess.run(asked, user=paths.KIOSK_USER, capture_output=True, check=True).stdout
-
-        children = (pid for pid in started if int(pid) != kiosk.pid)
-        environments = {of(pid, "comm").strip(): of(pid, "environ").split(b"\0") for pid in children}
-        environments.pop(b"Xvfb")
-        self.assertTrue(environments, wrong())
-        for name, environment in environments.items():
-            self.assertIn(b"NO_AT_BRIDGE=1", environment, name)
         paths.NEW_KIOSK.touch()  # as install.sh does; nobody has typed for 10 s: it ends by itself
         self.assertEqual(kiosk.wait(40), 0, wrong())
         self.assertTrue(self.said("new kiosk loaded", 1), wrong())
         self.assertNotIn("Traceback", wrong())
+
+
+class Started(unittest.TestCase):
+    def test_no_accessibility_bus_for_what_the_kiosk_starts(self) -> None:
+        # what the kiosk loads once X is up, then a program it starts: what that one is given
+        code = 'import subprocess, otr.kiosk.work; subprocess.run(["env"], check=True)'
+        env = {name: value for name, value in os.environ.items() if name != "NO_AT_BRIDGE"}
+        said = subprocess.run(["python3", "-c", code], env=env, capture_output=True, text=True, check=True).stdout
+        self.assertIn("NO_AT_BRIDGE=1", said.splitlines())
 
 
 if __name__ == "__main__":
