@@ -2729,6 +2729,7 @@ AccAddAsk_code = De naam van het nieuwe account van de manager (letters, cijfers
 AccAdded = Toegang voor {0}: {1}.
 AccAddFailed = {0} kon niet worden toegevoegd: {1}
 AccRemoveAsk = De toegang van {0} verwijderen?
+AccRemoveNeeds = Deze hebben een nieuw wachtwoord nodig, anders verliezen ook zij hun toegang: {0}.
   | 
   | De inhoud van de kluis krijgt een nieuwe sleutel, zodat een kopie van de oude toegang niets nieuws opent. De domeinaccounts volgen vanzelf; deze hebben nu een nieuw wachtwoord nodig: {1}. Wie zonder nieuw wachtwoord blijft, vervalt ook.
 AccNewPasswordFor = Het nieuwe wachtwoord van {0}, tweemaal. Annuleren = deze toegang vervalt ook.
@@ -3156,6 +3157,7 @@ CmdNew = Nieuwe opdracht
 CmdEdit = Wijzigen
 CmdRemove = Verwijderen
 CmdSignAll = Alles ondertekenen
+CmdSignAsk = Deze nog niet ondertekende opdrachten ondertekenen met de sleutel van de site: {0}?
 CmdConfRemove = De opdracht {0} verwijderen?
 CmdF_Where = Voor (hosts, dcs, brokers, sql, servers, vms of namen)
 CmdF_Level = Wie hem mag uitvoeren
