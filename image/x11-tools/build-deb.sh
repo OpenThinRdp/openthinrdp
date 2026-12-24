@@ -8,8 +8,9 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 . "$HERE/../common.sh"
+. "$HERE/x11-tools.conf"
 arch_container
-OUT=$ROOT/out/x11-tools/$(sed -n 's/^VER=//p' "$HERE/inside-deb.sh")$SUF
+OUT=$ROOT/out/x11-tools/$X11T_VERSION$SUF
 [ -f "$OUT/SHA256SUMS" ] && {
   echo "Already built: $OUT"
   exit 0
@@ -18,7 +19,8 @@ engine_find
 rm -rf "$OUT"
 mkdir -p "$OUT"
 "$ENGINE" run --rm --ulimit nofile=1024:524288 "${PLAT[@]}" ${MIRROR:+-e MIRROR="$MIRROR"} \
-  -v "$HERE/inside-deb.sh":/inside-deb.sh:ro -v "$OUT":/out \
+  -v "$HERE/inside-deb.sh":/inside-deb.sh:ro -v "$HERE/x11-tools.conf":/x11-tools.conf:ro \
+  -v "$OUT":/out \
   "$IMG" bash /inside-deb.sh || {
     rm -rf "$OUT"
     exit 1

@@ -46,20 +46,17 @@ S=$(ls -d /k/krb5-*/ | head -1)
 V=$(basename "$S" | sed 's/^krb5-//')
 cd "$S/src"
 # the client libraries and the PKINIT module only: no KDC, no LDAP, no admin tools are installed from this copy
-./configure -q --prefix=$P --sysconfdir=/etc --localstatedir=/var --disable-rpath --without-ldap \
-  --without-system-verto \
-  --with-system-et --with-system-ss --enable-dns-for-realm CFLAGS="-O2 -g" >>/k/build.log 2>&1 || {
+# logged COMMAND: quiet; its failure shows the end of what was written
+logged() {
+  "$@" >>/k/build.log 2>&1 || {
     tail -40 /k/build.log
     exit 1
   }
-make -j"${JOBS:-$(nproc)}" >>/k/build.log 2>&1 || {
-  tail -40 /k/build.log
-  exit 1
 }
-make install DESTDIR=/k/root >>/k/build.log 2>&1 || {
-  tail -40 /k/build.log
-  exit 1
-}
+logged ./configure -q --prefix=$P --sysconfdir=/etc --localstatedir=/var --disable-rpath --without-ldap \
+  --without-system-verto --with-system-et --with-system-ss --enable-dns-for-realm CFLAGS="-O2 -g"
+logged make -j"${JOBS:-$(nproc)}"
+logged make install DESTDIR=/k/root
 D=/k/pkg
 mkdir -p $D$P/lib/krb5/plugins/preauth $D/DEBIAN
 for l in libkrb5.so.3 libk5crypto.so.3 libkrb5support.so.0 libgssapi_krb5.so.2; do

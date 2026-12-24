@@ -29,9 +29,10 @@ echo "=== partitions $(date)"
 #    (openthinrdp-growroot). The labels are those of Debian's own Raspberry Pi images.
 # 3) the settings of the site, 16 MB, type da, empty here: OpenThinRDP Manager and the Assistant write them there with
 #    the card, and the first start takes them (otr/install/site.py). On the card it comes first: the root can then grow.
+FIRST_MB=4 # where the first partition starts
 SITE_MB=16
 FW_MB=512
-FW_AT=$((4 + SITE_MB))
+FW_AT=$((FIRST_MB + SITE_MB))
 ROOT_AT=$((FW_AT + FW_MB))
 mv $R/boot/firmware $W/firmware
 mkdir -m755 $R/boot/firmware
@@ -48,7 +49,7 @@ label: dos
 unit: sectors
 start=$((FW_AT * 2048)), size=$((FW_MB * 2048)), type=c, bootable
 start=$((ROOT_AT * 2048)), size=$((ROOT_MB * 2048)), type=83
-start=8192, size=$((SITE_MB * 2048)), type=da
+start=$((FIRST_MB * 2048)), size=$((SITE_MB * 2048)), type=da
 EOF
 dd if=$W/firmware.img of=$IMG bs=1M seek=$FW_AT conv=notrunc,sparse status=none
 dd if=$W/root.img of=$IMG bs=1M seek=$ROOT_AT conv=notrunc,sparse status=none
@@ -65,4 +66,4 @@ chroot $R dpkg-query -W -f '${Package} ${Version}\n' >/out/$OUTN.packages
   exit 1
 }
 ls -l /out/$OUTN.*
-echo "=== done $(date): $((USED)) MB of system, image $((ROOT_AT + ROOT_MB)) MB before compression"
+echo "=== done $(date): $USED MB of system, image $((ROOT_AT + ROOT_MB)) MB before compression"

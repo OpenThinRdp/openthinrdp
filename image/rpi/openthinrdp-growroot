@@ -4,9 +4,11 @@
 # done, the service turns itself off.
 set -u
 SYS=${OTR_SYS:-/sys} # another place, for the tests
+GROWFS=${OTR_GROWFS:-/usr/lib/systemd/systemd-growfs}
 log() { echo "openthinrdp-growroot: $*"; }
 off() {
-  systemctl disable openthinrdp-growroot.service >/dev/null 2>&1; exit 0
+  systemctl disable openthinrdp-growroot.service >/dev/null 2>&1
+  exit 0
 }
 DEV=$(readlink -f "$(findmnt -n -o SOURCE /)")
 P=${DEV##*/}
@@ -20,7 +22,7 @@ START=$(cat "$SYS/class/block/$P/start")
 SIZE=$(cat "$SYS/class/block/$P/size")
 TOTAL=$(cat "$SYS/class/block/$DISK/size")
 # only the last partition can grow
-for q in $SYS/class/block/"$DISK"/"$DISK"*; do
+for q in "$SYS/class/block/$DISK/$DISK"*; do
   [ -f "$q/start" ] && [ "$(cat "$q/start")" -gt "$START" ] && {
     log "$P is not the last partition of $DISK"
     off
@@ -31,18 +33,18 @@ if [ $((TOTAL - START - SIZE)) -gt 131072 ]; then
   log "growing $P to the end of $DISK ($((SIZE / 2048)) -> $(((TOTAL - START) / 2048)) MB)"
   # the disk is in use: the table is written, the kernel is told about the one partition (partx), no re-read
   echo ", +" | sfdisk -q --no-reread --no-tell-kernel -N "$N" "/dev/$DISK" || {
-    log "sfdisk failed"; exit 1
+    log "sfdisk failed"
+    exit 1
   }
   partx -u --nr "$N" "/dev/$DISK" || {
-    log "partx failed: the new size counts from the next boot"; exit 1
+    log "partx failed: the new size counts from the next boot"
+    exit 1
   }
 fi
-# the file system to the size of the partition (also after a growth that was cut short by a power loss)
-FS=$(($(dumpe2fs -h "$DEV" 2>/dev/null | awk -F: '/^Block count/{c=$2} /^Block size/{s=$2} END{print c*s}') / 512))
-if [ "$FS" -lt $(($(cat "$SYS/class/block/$P/size") - 8192)) ]; then
-  resize2fs "$DEV" >/dev/null 2>&1 || {
-    log "resize2fs failed"; exit 1
-  }
-  log "file system of $P: $(df -h / | awk 'NR==2{print $2}')"
-fi
+# the file system to the size of the partition (also after a growth that was cut short by a power loss); nothing is
+# written when it is that large already
+"$GROWFS" / || {
+  log "the file system of $P could not be grown"
+  exit 1
+}
 off

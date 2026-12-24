@@ -1,7 +1,7 @@
 # Tests of hardening, the kiosk account, settings.schema, a release complete. Sourced by run-tests.sh (ok, $OTR and what
 # the parts before set up), in its order.
 # --- hardening
-ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" '! grep -E "^\s+linux|^set install=" /src/image/iso/grub.cfg | grep -E "boot=live" | grep -vq " username=kiosk noroot "'
+ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" '! grep -E "^\s+linux|^set (live|install)=\"boot" /src/image/iso/grub.cfg | grep -E "boot=live" | grep -vq " username=kiosk noroot "'
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
 # --- the kiosk account. Its scripts run as root through otrd, which sets SUDO_UID (the kiosk cannot): asK calls them as
 # otrd does; root's own callers have no SUDO_UID. ksave FILE [--print] [--heal]: the save otrd makes for the kiosk

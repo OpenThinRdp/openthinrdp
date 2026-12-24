@@ -65,8 +65,8 @@ if [ "$FREERDP_FROM" = openthinrdp ]; then
   freerdp_copy /out/freerdp/$FREERDP_COMMIT$A "$T/tmp/otr-debs" >/dev/null
 fi
 # xrandr, xset and xhost (image/x11-tools)
-X11T=$(sed -n 's/^VER=//p' $B/image/x11-tools/inside-deb.sh)
-cp /out/x11-tools/$X11T$A/*.deb "$T/tmp/otr-debs/"
+. $B/image/x11-tools/x11-tools.conf
+cp /out/x11-tools/$X11T_VERSION$A/*.deb "$T/tmp/otr-debs/"
 mapfile -t DEBS < <(cd "$T" && ls tmp/otr-debs/*.deb | sed 's|^|/|')
 inch apt-get install -y -q "${DEBS[@]}"
 rm -rf "$T/tmp/otr-debs"

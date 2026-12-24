@@ -11,10 +11,4 @@ build_start "${1:-}"
 freerdp_debs amd64
 # xrandr, xset and xhost without the rest of x11-xserver-utils (image/x11-tools)
 "$HERE/x11-tools/build-deb.sh"
-# --ulimit nofile: Docker gives a container a limit of about a billion open files, and apt-get closes every one it could
-# have before it runs a program: minutes of one processor. With a normal limit: seconds.
-"$ENGINE" run --rm --privileged --ulimit nofile=1024:524288 \
-  -v "$ROOT/rootfs":/build/rootfs:ro -v "$HERE":/build/image:ro -v "$SITE":/build/site:ro \
-  -v "$ROOT/translations":/build/translations:ro \
-  -v "$ROOT/VERSION":/build/VERSION:ro -e COMMIT="$(bash "$HERE/commit.sh")" -v "$ROOT/out":/out \
-  debian:trixie bash /build/image/iso/inside.sh
+image_run iso/inside.sh -e COMMIT="$(bash "$HERE/commit.sh")"

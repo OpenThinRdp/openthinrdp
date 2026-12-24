@@ -43,14 +43,11 @@ dbus-user-session
 # Installed only where they are used, the first time (otr/need.py): Chromium (a web page in the settings),
 # Bluetooth (bluez, libspa-0.2-bluetooth: the Bluetooth page), smart cards (pcscd, libccid, opensc, pcsc-tools: a
 # reader plugged in), WireGuard and OpenVPN (the VPN chosen); Tailscale and the other browsers from their makers
+
 # Windows in the boot menu of a PC installed alongside it (otr/boot_menu.py: GRUB runs it there
-# only); a Raspberry Pi has no GRUB
+# only); a Raspberry Pi has no GRUB. Then video decoding on Intel
 #if ARCHITECTURES amd64
 os-prober
-#endif
-
-# video decoding on Intel
-#if ARCHITECTURES amd64
 intel-media-va-driver
 vainfo
 #endif
@@ -103,8 +100,9 @@ libtss2-mu-4.0.1-0t64
 libtss2-rc0t64
 libtss2-tcti-device0t64
 
-# firmware for the usual thin client and small PC hardware (with FIRMWARE=all in build.conf, firmware.list too): Intel and AMD graphics, Intel audio, Realtek
-# network, Intel Wi-Fi. Anything else: EXTRA_FIRMWARE in build.conf (e.g. firmware-atheros firmware-mediatek)
+# firmware for the usual thin client and small PC hardware (with FIRMWARE=all in build.conf, firmware.list too): Intel
+# and AMD graphics, Intel audio, Realtek network, Intel Wi-Fi. Anything else: EXTRA_FIRMWARE in build.conf (e.g.
+# firmware-atheros firmware-mediatek)
 #if ARCHITECTURES amd64
 firmware-intel-graphics
 firmware-amd-graphics

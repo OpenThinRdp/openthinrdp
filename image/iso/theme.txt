@@ -12,7 +12,7 @@ terminal-font: "Unifont Regular 16"
         text = "@KEYMAP_SHORT@"
         align = "center"
         color = "#a8b4c0"
-	font = "Unifont Regular 16"
+        font = "Unifont Regular 16"
 }
 
 #boot menu, under the logo
@@ -22,15 +22,15 @@ terminal-font: "Unifont Regular 16"
         top = 58%
         height = 42%-90
         item_color = "#a8b4c0"
-	item_font = "Unifont Regular 16"
-        selected_item_color= "#ffffff"
-	selected_item_font = "Unifont Regular 16"
+        item_font = "Unifont Regular 16"
+        selected_item_color = "#ffffff"
+        selected_item_font = "Unifont Regular 16"
         item_height = 16
         item_padding = 0
         item_spacing = 8
-	icon_width = 0
-	icon_height = 0
-	item_icon_space = 0
+        icon_width = 0
+        icon_height = 0
+        item_icon_space = 0
 }
 
 #countdown to the live system

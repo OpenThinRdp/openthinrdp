@@ -127,7 +127,7 @@ freerdp_builds() {
 # build, the devices of that architecture keep x11-xserver-utils, which works as well
 x11_builds() {
   for a in amd64 arm64; do
-    d="$ROOT/out/x11-tools/$(sed -n 's/^VER=//p' "$ROOT/image/x11-tools/inside-deb.sh")"
+    d="$ROOT/out/x11-tools/$(. "$ROOT/image/x11-tools/x11-tools.conf" && echo "$X11T_VERSION")"
     [ $a = amd64 ] || d="$d-$a"
     [ -f "$d/SHA256SUMS" ] || {
       echo "no $a openthinrdp-x11-tools in $d (ARCH=$a image/x11-tools/build-deb.sh): $a devices keep x11-xserver-utils"

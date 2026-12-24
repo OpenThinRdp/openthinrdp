@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs inside the debian:trixie container of build-debs.sh, after FreeRDP: the OpenSSL provider of the TPM
+# Runs inside a debian:trixie container of its own (build-debs.sh), before FreeRDP: the OpenSSL provider of the TPM
 # (tpm2-openssl, Debian trixie source) with one change of ours, packaged as tpm2-openssl <version>+otr1, so it
 # replaces Debian's package of the same version.
 #

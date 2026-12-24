@@ -40,6 +40,7 @@ else
   "$ENGINE" run --rm "${PLAT[@]}" ${JOBS:+-e JOBS="$JOBS"} -v "$HERE/inside-krb5.sh":/inside-krb5.sh:ro \
     -v "$OUT":/out "$IMG" bash /inside-krb5.sh
   "$ENGINE" run --rm "${PLAT[@]}" -e FREERDP_REPO="$FREERDP_REPO" -e FREERDP_COMMIT="$FREERDP_COMMIT" \
+    -e FREERDP_REQUIRED="$FREERDP_REQUIRED" \
     -e FREERDP_VERSION_BASE="$FREERDP_VERSION_BASE" -e FREERDP_OTR_REVISION="$FREERDP_OTR_REVISION" \
     ${JOBS:+-e JOBS="$JOBS"} ${PLAT:+-e RETRIES=3} -v "$HERE/inside-debs.sh":/inside-debs.sh:ro \
     -v "$OUT":/out "$IMG" bash /inside-debs.sh
@@ -59,6 +60,5 @@ mv "$OUT/SHA256SUMS.unchecked" "$OUT/SHA256SUMS"
 TAR=openthinrdp-freerdp-${FREERDP_COMMIT:0:9}$SUF.tar
 (cd "$OUT" && tar -cf "../$TAR" *.deb SHA256SUMS)
 echo "Packages in $OUT, release archive out/freerdp/$TAR"
-if [ "$ARCH" = amd64 ]; then
-  echo "Its line for image/freerdp/SHA256SUMS: $(cd "$OUT/.." && sha256sum "$TAR")"
-else echo "Its line for image/freerdp/SHA256SUMS.$ARCH: $(cd "$OUT/.." && sha256sum "$TAR")"; fi
+SUMS=SHA256SUMS${SUF/-/.}
+echo "Its line for image/freerdp/$SUMS: $(cd "$OUT/.." && sha256sum "$TAR")"

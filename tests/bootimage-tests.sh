@@ -58,10 +58,8 @@ printf '#!/bin/sh\necho /dev/mmcblk0p2\n' >$BI/bin/findmnt
 printf '#!/bin/sh\necho mmcblk0\n' >$BI/bin/lsblk
 printf '#!/bin/sh\necho "sfdisk $* < $(cat)" >> "$CALLS"; exit ${SFRC:-0}\n' >$BI/bin/sfdisk
 printf '#!/bin/sh\necho "partx $*" >> "$CALLS"; [ -n "$PXRC" ] && exit 1; echo $GROWN > "$OTR_SYS/class/block/mmcblk0p2/size"\n' >$BI/bin/partx
-printf '#!/bin/sh\necho "Block count: $BLOCKS"; echo "Block size: 4096"\n' >$BI/bin/dumpe2fs
-printf '#!/bin/sh\necho "resize2fs $*" >> "$CALLS"; exit ${RSRC:-0}\n' >$BI/bin/resize2fs
+printf '#!/bin/sh\necho "growfs $*" >> "$CALLS"; exit ${RSRC:-0}\n' >$BI/bin/growfs
 printf '#!/bin/sh\necho "systemctl $*" >> "$CALLS"\n' >$BI/bin/systemctl
-printf '#!/bin/sh\necho head; echo "x 6G"\n' >$BI/bin/df
 chmod +x $BI/bin/*
 # card CARD-SECTORS: partition 1 at 2048, partition 2 (the root) from 1050624 with 4194304 sectors
 card() {
@@ -79,7 +77,7 @@ card() {
 }
 grow() {
   : >$BI/calls
-  CALLS=$BI/calls OTR_SYS=$BI/sys PATH=$BI/bin:$PATH SFRC=${SFRC:-0} PXRC=${PXRC:-} RSRC=${RSRC:-0} GROWN=14000000 BLOCKS=${BLOCKS:-524288} bash /src/image/rpi/openthinrdp-growroot >$BI/out 2>&1
+  CALLS=$BI/calls OTR_SYS=$BI/sys PATH=$BI/bin:$PATH SFRC=${SFRC:-0} PXRC=${PXRC:-} RSRC=${RSRC:-0} GROWN=14000000 OTR_GROWFS=$BI/bin/growfs bash /src/image/rpi/openthinrdp-growroot >$BI/out 2>&1
   GRC=$?
 }
 groff() { grep -qx "systemctl disable openthinrdp-growroot.service" $BI/calls; }
@@ -87,40 +85,35 @@ card 15523840
 grow
 ok "growroot: the last partition grows to the end of the card, then its file system, and the service turns itself off" '[ $GRC = 0 ] && [ "$(sed "s/^systemctl.*/off/" $BI/calls)" = "sfdisk -q --no-reread --no-tell-kernel -N 2 /dev/mmcblk0 < , +
 partx -u --nr 2 /dev/mmcblk0
-resize2fs /dev/mmcblk0p2
+growfs /
 off" ]'
 card 15523840
 mkdir -p $BI/sys/class/block/mmcblk0/mmcblk0p3
 echo 6000000 >$BI/sys/class/block/mmcblk0/mmcblk0p3/start
 grow
-ok "growroot: a partition after the root: the table is not touched" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|resize2fs" $BI/calls && grep -q "not the last partition" $BI/out && groff'
+ok "growroot: a partition after the root: the table is not touched" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|growfs" $BI/calls && grep -q "not the last partition" $BI/out && groff'
 card 5300000
 grow
-ok "growroot: less than 64 MB left: nothing written, turned off" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|resize2fs" $BI/calls && groff'
-card 5300000
-BLOCKS=262144
-grow
-BLOCKS=
-ok "growroot: a file system cut short of its partition by a power loss is grown, the table not touched" '[ $GRC = 0 ] && grep -qx "resize2fs /dev/mmcblk0p2" $BI/calls && ! grep -q sfdisk $BI/calls && groff'
+ok "growroot: less than 64 MB left: the table is not written, the file system is grown should a power loss have cut it short, turned off" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx" $BI/calls && grep -qx "growfs /" $BI/calls && groff'
 card 15523840
 SFRC=1
 grow
 SFRC=0
-ok "growroot: sfdisk fails: an error, nothing more done, tried again at the next start" '[ $GRC = 1 ] && ! grep -q "partx\|resize2fs\|systemctl" $BI/calls'
+ok "growroot: sfdisk fails: an error, nothing more done, tried again at the next start" '[ $GRC = 1 ] && ! grep -q "partx\|growfs\|systemctl" $BI/calls'
 card 15523840
 PXRC=1
 grow
 PXRC=
-ok "growroot: partx fails: the file system waits for the next start, the service stays on" '[ $GRC = 1 ] && ! grep -q "resize2fs\|systemctl" $BI/calls'
+ok "growroot: partx fails: the file system waits for the next start, the service stays on" '[ $GRC = 1 ] && ! grep -q "growfs\|systemctl" $BI/calls'
 card 15523840
 RSRC=1
 grow
 RSRC=0
-ok "growroot: resize2fs fails: an error, the service stays on" '[ $GRC = 1 ] && ! grep -q systemctl $BI/calls'
+ok "growroot: growing the file system fails: an error, the service stays on" '[ $GRC = 1 ] && ! grep -q systemctl $BI/calls'
 printf '#!/bin/sh\necho ""\n' >$BI/bin/lsblk
 card 15523840
 grow
-ok "growroot: a root that is not a partition of a disk: nothing written, turned off" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|resize2fs" $BI/calls && groff'
+ok "growroot: a root that is not a partition of a disk: nothing written, turned off" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|growfs" $BI/calls && groff'
 rm -rf $BI
 
 # rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the

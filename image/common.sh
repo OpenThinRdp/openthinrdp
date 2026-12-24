@@ -25,6 +25,20 @@ build_start() {
   mkdir -p "$ROOT/out"
 }
 
+# image_run SCRIPT [OPTION...], run by the two image build scripts: SCRIPT of image/ in a privileged trixie container
+# with the sources in /build and the result in /out; OPTION: more of the "run" of the engine
+image_run() {
+  local script=$1
+  shift
+  # --ulimit nofile: Docker gives a container a limit of about a billion open files, and apt-get closes every one it
+  # could have before it runs a program: minutes of one processor. With a normal limit: seconds.
+  "$ENGINE" run --rm --privileged --ulimit nofile=1024:524288 \
+    -v "$ROOT/rootfs":/build/rootfs:ro -v "$HERE":/build/image:ro -v "$SITE":/build/site:ro \
+    -v "$ROOT/translations":/build/translations:ro \
+    -v "$ROOT/VERSION":/build/VERSION:ro -v "$ROOT/out":/out "$@" \
+    debian:trixie bash "/build/image/$script"
+}
+
 # arch_container: for ARCH (amd64 when not set) SUF, IMG and PLAT of the container that builds its packages. amd64
 # keeps the names it always had; another architecture gets "-<arch>" after the folder and the archive. Its container
 # image is the arm64 repository of the official Debian image, not "debian:trixie" with --platform: with Docker's
