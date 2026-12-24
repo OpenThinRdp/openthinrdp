@@ -36,7 +36,7 @@ def explained(check: Check, say: texts.Texts) -> list[str]:
 
 
 def printed(check: Check) -> list[str]:
-    """Every setting in its stored form, the secrets as a hash: central-apply.sh compares like with like."""
+    """Every setting in its stored form, the secrets as a hash: otr/settings/folder.py compares like with like."""
 
     def secret(value: str) -> str:
         return hashlib.sha256(files.to_bytes(value)).hexdigest() if value else ""

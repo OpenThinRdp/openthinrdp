@@ -1,5 +1,5 @@
-"""report.sh: the status of this device, the management folder, the updates, the anonymous data. Runs as root every few
-minutes (openthinrdp-report.timer), at boot and at every new event (.path).
+"""run report.run: the status of this device, the management folder, the updates, the anonymous data. Runs as root
+every few minutes (openthinrdp-report.timer), at boot and at every new event (.path).
 
 In the folder: status\\<hostname>.txt and -events.log, status\\SUMMARY.csv, config\\ (central settings, groups,
 languages, certificates, SSH keys, jobs, branding), updates\\ (signed updates), diag\\ (diagnostics asked by the
@@ -24,8 +24,8 @@ from .share import Share
 from .trust import Mode, Trust
 
 
-def program(name: str, *args: str, env: dict[str, str] | None = None) -> None:
-    subprocess.run([paths.HOME / name, *args], env={**os.environ, **env} if env else None, check=False)
+def program(module: str, *args: str, env: dict[str, str] | None = None) -> None:
+    subprocess.run([paths.HOME / "run", module, *args], env={**os.environ, **env} if env else None, check=False)
 
 
 def attempt(what: str, step: Callable[[], None]) -> None:
@@ -147,12 +147,12 @@ def statistics(level: str) -> None:
     """The anonymous data: LEVEL instead of the setting. In a unit of their own: this one is a oneshot service, and
     systemd ends every process it started."""
     unit = f"openthinrdp-stats-{os.getpid()}-{random.randrange(1 << 16)}"
-    shell.apart(unit, paths.HOME / "stats.sh", options=[f"--setenv=OTR_STATS_ANON={level}"])
+    shell.apart(unit, paths.HOME / "run", "stats", options=[f"--setenv=OTR_STATS_ANON={level}"])
 
 
 def report() -> None:
     if conf.Layers().get("VPN") != "off":
-        program("vpn.sh", "check")  # first: outside the office the folder is reached through it
+        program("net.vpn", "check")  # first: outside the office the folder is reached through it
     this = status.Facts()
     files.write(paths.STATUS, status.collect(this))
     events.shorten()
@@ -164,7 +164,7 @@ def report() -> None:
     # also when the folder does not answer (the last good copy); not while an update is installing: with half the files
     # new a valid setting could be refused
     if device.updating() is None:
-        program("central-apply.sh")
+        program("settings.folder")
     attempt("boot splash", splash.check)
     statistics("")
 

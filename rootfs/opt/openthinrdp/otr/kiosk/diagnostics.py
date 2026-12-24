@@ -65,7 +65,7 @@ async def _network(kiosk: "Kiosk") -> list[str]:
     link = await asyncio.to_thread(network.link)
     lines = [f"Network card    {nic or 'none'}  {state}  MAC {mac(nic)}", f"IP address      {link.address}"]
     if kiosk.settings.get("DOT1X") != "off":
-        lines.append(f"802.1X          {(await shell.answer(str(paths.HOME / 'dot1x.sh'), 'status')).strip()}")
+        lines.append(f"802.1X          {(await shell.answer(str(paths.HOME / 'run'), 'net.dot1x', 'status')).strip()}")
     pinged = gateway and "bytes from" in await shell.answer("ping", "-c1", "-W1", gateway)
     lines.append(
         f"Gateway         {gateway or 'none'}"

@@ -19,7 +19,7 @@ chmod 755 /usr/local/bin/systemd-run
 # later tests for other things
 notice_github_check() {
   rm -f $NU/github-checked
-  $OTR/auto-update.sh check-github
+  $OTR/run updates.main check-github
 }
 # a release as release() makes it, with its own install.sh (it puts its VERSION in place, as the real one does)
 mkrel() {
@@ -122,7 +122,7 @@ mknotice() {
 }
 notice_now() {
   rm -f $NU/notice-checked
-  $OTR/auto-update.sh check-notice
+  $OTR/run updates.main check-notice
 }
 nrun() { sed -n "s/^$1=//p" /run/openthinrdp-notice 2>/dev/null; }
 K=p@example.invalid
@@ -154,17 +154,17 @@ ok "notice: a device with a management folder does not contact GitHub for it" '[
 FM=$NT/mnt
 mkdir -p $FM/updates/notice
 mknotice -o $FM/updates/notice -i sec-fold -f 0.5.1 -t "From the folder."
-$OTR/auto-update.sh check-notice $FM
+$OTR/run updates.main check-notice $FM
 ok "notice: a device with a management folder reads the notice in updates/notice of the folder, verified like the one of GitHub" '[ "$(nrun id)" = sec-fold ] && [ "$(nrun text)" = "From the folder." ] && [ "$(nrun managed)" = yes ]'
 K=x@example.invalid
 mknotice -o $FM/updates/notice -i evil -f 9.9.9 -t "Install my program"
 K=p@example.invalid
-$OTR/auto-update.sh check-notice $FM
+$OTR/run updates.main check-notice $FM
 ok "notice: a notice of the folder signed by another key is ignored, the last good one stays" '[ "$(nrun id)" = sec-fold ]'
 rm -f $FM/updates/notice/NOTICE.txt*
-$OTR/auto-update.sh check-notice $FM
+$OTR/run updates.main check-notice $FM
 ok "notice: nothing in the folder at one check: the kept notice stays (an upload that replaces the files can leave it out for a moment)" '[ -e $OTR_LIB/notice.txt ]'
-$OTR/auto-update.sh check-notice $FM
+$OTR/run updates.main check-notice $FM
 ok "notice: nothing in the folder (any more): the device drops the notice" '[ ! -e /run/openthinrdp-notice ] && [ ! -e $OTR_LIB/notice.txt ]'
 rm -f $OTR_LIB/central-common.conf $NU/bad-notice
 mknotice -i sec-1 -f 0.5.1 -t "Update soon: a flaw in sign-in."
@@ -194,7 +194,7 @@ notice_now
 ok "notice: a good new one replaces the old" '[ "$(nrun id)" = sec-2 ] && [ "$(nrun text)" = "Second notice." ]'
 ok "notice: the channel is among the ones the status file says require a post-quantum signature (PQ_REQUIRED)" '[ -f $OTR_LIB/pq-required.notice ]'
 rm -f $NS/NOTICE.txt $NS/NOTICE.txt.sig $NS/NOTICE.txt.mldsa
-$OTR/auto-update.sh check-notice
+$OTR/run updates.main check-notice
 ok "notice: asked again only after 3 hours (what is gone from GitHub is kept until then)" '[ "$(nrun id)" = sec-2 ]'
 notice_now
 ok "notice: no file on GitHub at one check: the notice stays" '[ -e $OTR_LIB/notice.txt ]'
@@ -218,7 +218,7 @@ rm -f $OTR/keys/openthinrdp-release-mldsa.pem $OTR_LIB/pq-required.github
 mkrel 0.5.5 p@example.invalid /tmp/otr-release
 echo "latest stable" >$NU/github-checked
 nclean
-$OTR/auto-update.sh check-github
+$OTR/run updates.main check-github
 ok "update now from the band: the check of GitHub goes ahead although it asked less than 3 hours ago, and the file is used up" 'grep -q "^found 0.5.5 (github): install started" $NU/status && [ ! -e $OTR_KRUN/openthinrdp-update-now ] || { cat $NU/status; ls -la $OTR_KRUN; false; }'
 nclean
 kill $NP 2>/dev/null

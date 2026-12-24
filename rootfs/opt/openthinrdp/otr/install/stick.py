@@ -137,7 +137,7 @@ def make(disk: str) -> str:
         "-p",
         "RemainAfterExit=yes",
         "-p",
-        f"ExecStop={paths.HOME / 'persist.sh'} seed",
+        f"ExecStop={paths.HOME / 'run'} install.stick seed",
         "/bin/true",
     )
     return "made"
@@ -216,7 +216,7 @@ def main(arguments: list[str]) -> int:
         case ["import", installed_from]:
             bring(installed_from)
         case _:
-            print("usage: persist.sh [seed | status | import DEVICE]", file=sys.stderr)
+            print("usage: run install.stick [seed | status | import DEVICE]", file=sys.stderr)
             return 2
     return 0
 

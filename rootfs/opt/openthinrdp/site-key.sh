@@ -1,3 +1,3 @@
-#!/bin/bash
-# The public keys of the site, sent by the manager over SSH (otr/site_key.py).
+#!/bin/sh
+# The manager runs this path over SSH (the keys of the site, otr/site_key.py).
 exec /opt/openthinrdp/run site_key "$@"

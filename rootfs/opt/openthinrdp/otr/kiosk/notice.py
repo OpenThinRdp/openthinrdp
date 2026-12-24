@@ -42,7 +42,7 @@ def _pressed(kiosk: Kiosk, name: str, pressed: str) -> None:
 
 
 async def _update(kiosk: Kiosk, name: str) -> None:
-    """Asked to auto-update.sh, which says "started" or why not."""
+    """Asked to the updater (otr/updates), which says "started" or why not."""
 
     def answered() -> int:
         return paths.UPDATE_ANSWER.stat().st_mtime_ns if paths.UPDATE_ANSWER.is_file() else 0

@@ -35,32 +35,38 @@ def save_settings(given: Mapping[str, object], caller: Mapping[str, str]) -> Ite
 
 OPERATIONS: dict[str, Script | Function] = {
     "settings.save": Function(save_settings, {"settings": settings, "heal": YES_NO}),
-    "pin.check": Script(("settings-pin.sh", "check"), {"pin": LINE}, "{pin}\n"),
-    "folder.test": Script(("share-test.sh",), FOLDER, FOLDER_FORM, seconds=90),
+    "pin.check": Script(("run", "settings.pin", "check"), {"pin": LINE}, "{pin}\n"),
+    "folder.test": Script(("run", "report.probe"), FOLDER, FOLDER_FORM, seconds=90),
     "signin.find": Script(
         ("run", "signin", "find", "{user}"), {"user": ACCOUNT, "secret": LINE}, "{secret}\n", seconds=90
     ),
-    "password.get": Script(("remember.sh", "get")),
-    "password.keep": Script(("remember.sh", "store", "{user}"), {"user": LINE, "password": LINE}, "{password}"),
-    "password.forget": Script(("remember.sh", "forget")),
-    "wake.learn": Script(("remember.sh", "mac", "{host}", "{mac}"), {"host": HOST, "mac": MAC}),
-    "wifi.scan": Script(("wifi.sh", "scan")),
-    "wifi.known": Script(("wifi.sh", "known")),
+    "password.get": Script(("run", "remember", "get")),
+    "password.keep": Script(("run", "remember", "store", "{user}"), {"user": LINE, "password": LINE}, "{password}"),
+    "password.forget": Script(("run", "remember", "forget")),
+    "wake.learn": Script(("run", "remember", "mac", "{host}", "{mac}"), {"host": HOST, "mac": MAC}),
+    "wifi.scan": Script(("run", "net.wifi_page", "scan")),
+    "wifi.known": Script(("run", "net.wifi_page", "known")),
     "wifi.connect": Script(
-        ("wifi.sh", "connect"), {"name": LINE, "key": LINE, "pin": LINE}, "{name}\n{key}\n{pin}\n", seconds=120
+        ("run", "net.wifi_page", "connect"),
+        {"name": LINE, "key": LINE, "pin": LINE},
+        "{name}\n{key}\n{pin}\n",
+        seconds=120,
     ),
-    "wifi.forget": Script(("wifi.sh", "forget"), {"name": LINE, "pin": LINE}, "{name}\n{pin}\n"),
-    "bluetooth.scan": Script(("bt.sh", "scan"), seconds=600),  # the first time it installs the package
-    "bluetooth.pair": Script(("bt.sh", "pair", "{mac}"), {"mac": MAC, "pin": LINE}, "{pin}\n", seconds=600),
-    "bluetooth.remove": Script(("bt.sh", "remove", "{mac}"), {"mac": MAC, "pin": LINE}, "{pin}\n", seconds=600),
+    "wifi.forget": Script(("run", "net.wifi_page", "forget"), {"name": LINE, "pin": LINE}, "{name}\n{pin}\n"),
+    # the first time it installs the package
+    "bluetooth.scan": Script(("run", "bluetooth", "scan"), seconds=600),
+    "bluetooth.pair": Script(("run", "bluetooth", "pair", "{mac}"), {"mac": MAC, "pin": LINE}, "{pin}\n", seconds=600),
+    "bluetooth.remove": Script(
+        ("run", "bluetooth", "remove", "{mac}"), {"mac": MAC, "pin": LINE}, "{pin}\n", seconds=600
+    ),
     "usb.eject": Script(("run", "usb.eject"), seconds=300),  # a slow stick writes what is left
     "usb.hold": Script(("run", "usb.hold", "hold", "{ids}"), {"ids": several(USB_ID, 64)}),
     "usb.release": Script(("run", "usb.hold", "release")),
     "browser.install": Script(("run", "need", "chromium"), seconds=1800),
-    "hardware.test": Script(("selftest.sh", "--save"), seconds=600),
-    "diagnostics.collect": Script(("diag-bundle.sh", "{why}"), {"why": text("device|watchdog")}, seconds=300),
-    "screen.release": Script(("screen-handover.sh", "release")),
-    "screen.quit": Script(("screen-handover.sh", "quit")),
+    "hardware.test": Script(("run", "health.selftest", "--save"), seconds=600),
+    "diagnostics.collect": Script(("run", "health.bundle", "{why}"), {"why": text("device|watchdog")}, seconds=300),
+    "screen.release": Script(("run", "screen_handover", "release")),
+    "screen.quit": Script(("run", "screen_handover", "quit")),
     "power.off": Script((SYSTEMCTL, "poweroff"), with_errors=True),
     "power.restart": Script((SYSTEMCTL, "reboot"), with_errors=True),
 }

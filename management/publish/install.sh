@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installer inside every update package (run by auto-update.sh as root, from the unpacked package).
+# Installer inside every update package (run by the updater, otr/updates, as root, from the unpacked package).
 # Brings an installed thin client to the files of the package without interrupting a remote session:
 # if a session is open, the new kiosk starts at the next sign-in or boot. Cut off at any point (power, a reset), it is
 # run again at the next start by openthinrdp-update-resume.service (lib/resume.sh), with OTR_RESUME=1.
@@ -14,7 +14,7 @@ exec 6>>/run/openthinrdp-update-progress
 flock -n 6
 prog() { echo "$1 $(cat VERSION 2>/dev/null)" >/run/openthinrdp-update-progress 2>/dev/null; }
 # miss PACKAGES: written down (packages-missing): the update says DEGRADED in its status and the next checks try again
-# (auto-update.sh retry_missing)
+# (otr/updates/check.py retry_missing)
 miss() {
   local before
   before=$(cat "$OTR_LIB/packages-missing" 2>/dev/null)
@@ -125,8 +125,7 @@ apt-mark manual ifupdown dhcpcd-base >/dev/null 2>&1 || true
 # the packages of the list this device is to have
 wanted() { pkg_list "$ARCH" packages.list | grep -v '^firmware-' | efi_only; }
 if [ -f packages.list ]; then
-  MISSING=$(wanted | old_network |
-    while read -r p; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done | tr '\n' ' ')
+  MISSING=$(apt_missing $(wanted | old_network) | tr '\n' ' ')
   rm -f "$OTR_LIB/packages-missing"
   if [ -n "${MISSING// /}" ]; then
     apt_update
@@ -148,7 +147,9 @@ if [ -f packages.list ]; then
   # what the image has is never taken away by an autoremove, also when it came as a dependency of a package that goes
   # (plymouth-label, with plymouth-themes until 0.4.5)
   mapfile -t HAVE < <(wanted |
-    while read -r p; do dpkg -s "$p" >/dev/null 2>&1 && echo "$p"; done)
+    while read -r p; do
+      if apt_has "$p"; then echo "$p"; fi
+    done)
   [ ${#HAVE[@]} -eq 0 ] || apt-mark manual "${HAVE[@]}" >/dev/null 2>&1
 fi
 # packages the image no longer has (0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose
@@ -185,7 +186,7 @@ if [ -n "$DEBS" ]; then
   done
   if [ ${#INST[@]} -gt 0 ]; then
     apt_update
-    # one that does not fit stops the update before any file of it is copied (auto-update.sh tries again later)
+    # one that does not fit stops the update before any file of it is copied (the updater tries again later)
     KB=$(apt_need_kb install "${INST[@]}")
     # the provider of the TPM (PIN and badge sign-in) needs libraries of Debian: without a mirror the rest goes in
     # without it, and the next checks try again (packages-missing)
@@ -326,7 +327,8 @@ $OTR/run firmware ||
 # Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (otr/broadcom)
 $OTR/run broadcom.build new || log "WARNING: the Broadcom Wi-Fi driver could not be built now (see the events)"
 $OTR/run browser || log "WARNING: the browser policy could not be written"
-$OTR/apply.sh now || log "WARNING: apply.sh did not finish, the settings are applied again at the next start and report"
+$OTR/run apply now ||
+  log "WARNING: the settings were not all applied, again at the next start and report"
 # Openbox reads its settings again (openbox-rc.xml of this version)
 pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null &&
   runuser -u kiosk -- env DISPLAY=:0 openbox --reconfigure >/dev/null 2>&1

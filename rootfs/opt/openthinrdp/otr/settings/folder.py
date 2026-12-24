@@ -1,6 +1,6 @@
-"""The settings of the management folder put to use: central-apply.sh, at every report.
+"""The settings of the management folder put to use: run settings.folder, at every report.
 
-report.sh keeps the last good copies of the files of the folder (central-common, -group, -host.conf). Here they become
+The report keeps the last good copies of the files of the folder (central-common, -group, -host.conf). Here they become
 one set of settings, checked as those typed at the device; an invalid one is refused whole and the last good settings
 stay."""
 

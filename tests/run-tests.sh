@@ -22,12 +22,24 @@ chmod 755 $OTR/*.sh $OTR/run
 cp /src/VERSION $OTR/VERSION
 # the system side is not under test here: these programs become no-ops ($OTR/run.real runs them)
 mv $OTR/run $OTR/run.real
-printf '#!/bin/bash\n[[ $1 =~ ^(apply|browser|schedule|firmware|broadcom\\.build)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
+printf '#!/bin/bash\n[[ $1 = apply && -e /tmp/apply-fails ]] && exit 1\n[[ $1 =~ ^(apply|browser|schedule|firmware|broadcom\\.build)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
 chmod 755 $OTR/run
 OTR_PIN=/etc/openthinrdp/settings-pin
 mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp
 touch /var/log/openthinrdp/events.log /etc/openthinrdp/openthinrdp.conf /etc/openthinrdp/site.conf
 . $OTR/lib/common.sh
+. $OTR/lib/apt.sh
+OTR_CONF=$OTR_ETC/openthinrdp.conf
+OTR_SITE=$OTR_ETC/site.conf
+OTR_DEFAULTS=$OTR/defaults.conf
+OTR_KIOSK_USER=kiosk
+# cfg KEY: the value of a setting as the device reads it (otr/conf.py)
+cfg() {
+  python3 -I -c 'import sys
+sys.path.insert(0, sys.argv[1])
+from otr import conf
+print(conf.Layers().get(sys.argv[2]))' "$OTR" "$1"
+}
 # the kiosk account and the directory of the files it writes for root (openthinrdp-session.service makes it on a device)
 id kiosk >/dev/null 2>&1 || useradd -M kiosk
 install -d -m 700 -o kiosk -g kiosk $OTR_KRUN
@@ -69,7 +81,7 @@ none() {
 }
 reportrun() {
   rm -f /run/openthinrdp-status.txt
-  $OTR/report.sh >/dev/null 2>&1
+  $OTR/run report.run >/dev/null 2>&1
   REPORT_RC=$?
   [ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ] ||
     echo "ERROR: report.sh ended with $REPORT_RC or wrote no status file" >&2

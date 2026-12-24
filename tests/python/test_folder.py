@@ -14,7 +14,7 @@ class NotApplied(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.dir = Path(temporary.name)
-        self.failed = ["apply.sh"]
+        self.failed = ["apply"]
         self.runs = 0
         layers = (self.dir / "conf", self.dir / "site", paths.HOME / "defaults.conf")
         for owner, name, value in (
@@ -52,9 +52,9 @@ class NotApplied(unittest.TestCase):
 
     def test_said_once_tried_again_until_it_is_in_use(self) -> None:
         for _ in range(3):
-            self.assertRegex(self.apply(), "^NOT ALL APPLIED .*apply.sh failed")
+            self.assertRegex(self.apply(), "^NOT ALL APPLIED .*apply failed")
         self.assertEqual(self.runs, 3)
-        self.assertEqual(self.events().count("not all of it is in use: apply.sh failed"), 1)
+        self.assertEqual(self.events().count("not all of it is in use: apply failed"), 1)
         self.failed = []
         self.assertRegex(self.apply(), "^in line")
         self.assertIn("all of it is in use now", self.events())

@@ -1,4 +1,4 @@
-"""From ifupdown and dhcpcd to networkd and resolved on a device already installed, and back (network.sh).
+"""From ifupdown and dhcpcd to networkd and resolved on a device already installed, and back (run net.migrate).
 
 At every start (openthinrdp-network.service). The new network has to reach what the old one reached at this same start,
 within 60 s; if not the old one is back by itself, and no second try before another version or other network settings
@@ -82,7 +82,7 @@ def main(arguments: list[str]) -> int:
         case ["status"]:
             print(Migrating().record() or "old (ifupdown)")
         case _:
-            print("usage: network.sh boot | recover | status", file=sys.stderr)
+            print("usage: run net.migrate boot | recover | status", file=sys.stderr)
             return 2
     return 0
 

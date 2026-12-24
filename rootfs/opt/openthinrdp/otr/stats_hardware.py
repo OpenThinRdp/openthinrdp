@@ -27,7 +27,7 @@ def installation() -> list[tuple[str, object]]:
     if not hardware.live():
         windows = "Windows Boot Manager" in (files.read(Path("/boot/grub/grub.cfg")) or "")
         return [("alongside_windows", yes(windows))]
-    # why a stick keeps nothing (persist.sh): on, made, off, no-room, not-a-live-stick
+    # why a stick keeps nothing (otr/install/stick.py): on, made, off, no-room, not-a-live-stick
     why = re.sub("[^a-z ]", "", files.value(paths.PERSIST))[:20].replace(" ", "-")
     saved = any(Path("/run/live/persistence").glob("*"))
     return [("live_saved_settings", yes(saved)), ("live_persistence", why)]

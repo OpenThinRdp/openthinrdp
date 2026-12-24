@@ -6,9 +6,9 @@ Before=openthinrdp-boot.service
 
 [Service]
 Type=oneshot
-ExecStart=/opt/openthinrdp/network.sh boot
+ExecStart=/opt/openthinrdp/run net.migrate boot
 # also after a crash or the time limit: a switch left in the middle is undone
-ExecStopPost=/opt/openthinrdp/network.sh recover
+ExecStopPost=/opt/openthinrdp/run net.migrate recover
 TimeoutStartSec=10min
 
 [Install]

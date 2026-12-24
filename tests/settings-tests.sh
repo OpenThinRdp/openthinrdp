@@ -10,9 +10,6 @@ printf 'TITLE=\n' >>/etc/openthinrdp/openthinrdp.conf
 ok "empty device value clears the site value" '[ -z "$(cfg TITLE)" ]'
 : >/etc/openthinrdp/openthinrdp.conf
 : >/etc/openthinrdp/site.conf
-ok "kv: the first line of the key in the first file that has it, CR out; a key is no pattern; nothing and 1 when none has it" '( printf "version=0.4.8\r\nversion=0.1\nfile=a.tgz\n" > /tmp/kv1; printf "file=b.tgz\nmajor=1\n" > /tmp/kv2; [ "$(kv version /tmp/kv1 /tmp/kv2)" = 0.4.8 ] &&
-  [ "$(kv major /tmp/none /tmp/kv1 /tmp/kv2)" = 1 ] && [ "$(kv file /tmp/kv1 /tmp/kv2)" = a.tgz ] && [ -z "$(kv "vers.*" /tmp/kv1)" ] &&
-  ! kv nothing /tmp/kv1 /tmp/kv2; r=$?; rm -f /tmp/kv1 /tmp/kv2; exit $r )'
 : >/etc/openthinrdp/openthinrdp.conf
 
 # --- validation (save-config.sh --print changes nothing)
@@ -55,13 +52,13 @@ ok "Wi-Fi on with SSID and password accepted (no adapter needed)" 'check x "$(pr
 # a network set without its key could never be joined: refused, the password is asked for. A Wi-Fi that was on and
 # whose key is lost later (TPM) is saved with the rest by the settings dialog (--heal): see the tests below
 ok "Wi-Fi set now without a key: refused" '! check x "$(printf "WIFI=on\nWIFI_SSID=Office")"'
-printf '#!/bin/bash\nexit 1\n' >$OTR/apply.sh
+touch /tmp/apply-fails
 printf "TITLE=apply-fails\n" >"$T"
 ap_out=$($OTR/save-config.sh "$T" 2>&1)
 ap_rc=$?
-printf '#!/bin/bash\nexit 0\n' >$OTR/apply.sh
+rm /tmp/apply-fails
 sed -i '/^TITLE=/d' $OTR_CONF
-ok "save: apply.sh failing does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $($OTR/run texts BAD_APPLY)" ] && grep -q "saved, but not all of them are in use yet: apply.sh failed" $OTR_EVENTS'
+ok "save: a failing apply does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $($OTR/run texts BAD_APPLY)" ] && grep -q "saved, but not all of them are in use yet: apply failed" $OTR_EVENTS'
 ok "SESSION_THRESHOLD is no longer a setting: a value of it is not checked" 'check x "SESSION_THRESHOLD=200"'
 ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
@@ -270,105 +267,105 @@ ok "user@domain, an empty password keeps the saved one" 'grep -qx "username=othe
 sed -i '/^MGMT_USER=/d' $OTR_CONF
 # --- central configuration: a file written on Windows (BOM, CRLF, spaces, case, commas)
 printf '\xEF\xBB\xBF; common settings\r\nUSB_MODE = Dischi\r\nUSB_REDIRECT=1EAF:0009, 346D:5678\r\nHOSTNAME=not-allowed-here\r\nNTP=a.example.com,b.example.com\r\n' >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "central applied" 'grep -q "^applied" $OTR_LIB/central-status'
 ok "values stored normalized" 'grep -qx "USB_MODE=disks" $OTR_CONF && grep -qx "USB_REDIRECT=1eaf:0009 346d:5678" $OTR_CONF'
 ok "HOSTNAME ignored in common.conf" '! grep -q "^HOSTNAME" $OTR_CONF && [ "$(hostname)" != not-allowed-here ]'
 printf 'VPN_ADDRESS=10.8.0.99/24\r\n' >>$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "VPN_ADDRESS ignored in common.conf (one per device)" '! grep -q "^VPN_ADDRESS" $OTR_CONF'
 sed -i '/^VPN_ADDRESS/d' $OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 # a setting this version does not know yet (written by a newer manager): left out, the rest applied as before
 printf 'SOME_FUTURE_SETTING=on\r\n' >>$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "a setting unknown to this version (a newer manager) is left out, the central settings still applied" 'grep -qE "^(applied|in line)" $OTR_LIB/central-status && ! grep -q "^SOME_FUTURE_SETTING" $OTR_CONF && grep -qx "USB_MODE=disks" $OTR_CONF'
 sed -i '/^SOME_FUTURE_SETTING/d' $OTR_LIB/central-common.conf
-$OTR/central-apply.sh
-$OTR/central-apply.sh
+$OTR/run settings.folder
+$OTR/run settings.folder
 ok "second run: in line, no loop" 'grep -q "^in line" $OTR_LIB/central-status'
 N=$(grep -c "central configuration applied" $OTR_EVENTS)
-$OTR/central-apply.sh
-$OTR/central-apply.sh
+$OTR/run settings.folder
+$OTR/run settings.folder
 ok "no event on repeated runs" '[ "$(grep -c "central configuration applied" $OTR_EVENTS)" = "$N" ]'
 printf 'SHUTDOWN_SECS=99999\r\n' >$OTR_LIB/central-host.conf
-$OTR/central-apply.sh
-$OTR/central-apply.sh
+$OTR/run settings.folder
+$OTR/run settings.folder
 ok "invalid central refused once" 'grep -q "^REJECTED" $OTR_LIB/central-status && [ "$(grep -c "REJECTED" $OTR_EVENTS)" = 1 ]'
 ok "previous configuration kept" 'grep -qx "USB_MODE=disks" $OTR_CONF'
 # a refused value that is also a secret never reaches the events or the status (which is copied to the shared folder)
 printf 'MGMT_PASSWORD=hunter2zz:bad\r\nBROKER_FALLBACK=hunter2zz:bad\r\n' >$OTR_LIB/central-host.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "a refused value that is a secret is hidden in the events and the status" 'grep -q "^REJECTED" $OTR_LIB/central-status && ! grep -q "hunter2zz" $OTR_LIB/central-status $OTR_EVENTS'
 printf 'SHUTDOWN_SECS=99999\r\n' >$OTR_LIB/central-host.conf
 printf 'HOSTNAME=kiosk-test\r\n' >$OTR_LIB/central-host.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "host file may set HOSTNAME" 'grep -q "^applied" $OTR_LIB/central-status'
 
 # --- the group layer: between common.conf and the file of the device; it may not set what identifies a device
 printf 'USB_MODE=all\r\nSHUTDOWN_SECS=45\r\nHOSTNAME=from-group\r\nDEVICE_GROUP=other\r\n' >$OTR_LIB/central-group.conf
 printf 'HOSTNAME=kiosk-test\r\nSHUTDOWN_SECS=50\r\n' >$OTR_LIB/central-host.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "group: its values win over common.conf (all = the default: in effect, not stored in the device file)" '[ "$(cfg USB_MODE)" = all ]'
 ok "group: the file of the device wins over the group" 'grep -qx "SHUTDOWN_SECS=50" $OTR_CONF'
 ok "group: may not set HOSTNAME or DEVICE_GROUP" '[ "$(hostname)" != from-group ] && ! grep -q "^DEVICE_GROUP=other" $OTR_CONF'
 rm -f $OTR_LIB/central-group.conf
 printf 'HOSTNAME=kiosk-test\r\n' >$OTR_LIB/central-host.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "group: removed, its keys go back to common.conf" 'grep -qx "USB_MODE=disks" $OTR_CONF'
 ok "DEVICE_GROUP: a name, nothing else" 'check x "DEVICE_GROUP=shop-1" && ! check x "DEVICE_GROUP=a/b"'
 # the file of a group alone (no common.conf, no file of the device): applied as well
 mv $OTR_LIB/central-common.conf /tmp/cc.g
 rm -f $OTR_LIB/central-host.conf
 printf 'SHUTDOWN_SECS=46\r\n' >$OTR_LIB/central-group.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "group: the file of a group alone is applied" 'grep -qx "SHUTDOWN_SECS=46" $OTR_CONF && grep -q "^applied" $OTR_LIB/central-status'
 rm -f $OTR_LIB/central-group.conf
 mv /tmp/cc.g $OTR_LIB/central-common.conf
 printf 'HOSTNAME=kiosk-test\r\n' >$OTR_LIB/central-host.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 
 # --- central values win over local changes; keys removed centrally go back to the defaults
 : >$OTR_LIB/central-host.conf
 printf 'USB_MODE=disks\nNTP=a.example.com\n' >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 sed -i 's/^USB_MODE=.*/USB_MODE=all/' $OTR_CONF # someone changes it in the settings dialog
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "a local change of a central key is overwritten" 'grep -qx "USB_MODE=disks" $OTR_CONF'
 printf 'NTP=a.example.com\n' >$OTR_LIB/central-common.conf # USB_MODE removed from common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "a key removed centrally leaves the device settings" '! grep -q "^USB_MODE=" $OTR_CONF && [ "$(cfg USB_MODE)" = all ]'
 ok "the release is logged" 'grep -q "back to the defaults: USB_MODE" $OTR_EVENTS'
 ok "the other central key stays" 'grep -qx "NTP=a.example.com" $OTR_CONF'
 printf 'WEB_BUTTON=app\nWEB_URL=https://intranet.example.com/\n' >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 printf 'WEB_BUTTON=app\n' >$OTR_LIB/central-common.conf # URL removed, button kept: not valid
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "an invalid release is refused and the key kept" 'grep -q "^WEB_URL=https://intranet.example.com/" $OTR_CONF && grep -q "NOT released" $OTR_EVENTS'
 ok "the refused key stays managed for the next run" 'grep -qx WEB_URL $OTR_LIB/central-managed'
 : >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "everything released when the central files are empty" '! grep -qE "^(WEB_BUTTON|WEB_URL|NTP)=" $OTR_CONF'
 # secrets from the central files: compared by hash, applied with their real value (not the hash)
 printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123\nWIFI_SSID_2=Branch\nWIFI_PSK_2=password456\nMGMT_USER=svc\nMGMT_PASSWORD=Central-Pw\n' >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 PSK1=$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")
 PSK2=$(wpa_passphrase Branch password456 | sed -n "s/^[[:space:]]*psk=//p")
 ok "central Wi-Fi key applied with its real value (the expected hash made first; the second central network too)" '[ "${#PSK1}" = 64 ] && [ "${#PSK2}" = 64 ] && grep -q "psk=$PSK1" /etc/wpa_supplicant/openthinrdp-wifi.conf && grep -q "psk=$PSK2" /etc/wpa_supplicant/openthinrdp-wifi.conf'
 ok "central management password applied, hidden in the events (each secret by its own name)" 'grep -qx "password=Central-Pw" /etc/openthinrdp/smb.cred && grep -q "MGMT_PASSWORD(hidden)" $OTR_EVENTS &&
   ! grep -q "Central-Pw" $OTR_EVENTS && grep -q " WIFI_PSK_2(hidden)" $OTR_EVENTS && ! grep -q "(hidden)_2" $OTR_EVENTS'
 N=$(grep -c "central configuration applied" $OTR_EVENTS)
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "secrets in line: no loop" '[ "$(grep -c "central configuration applied" $OTR_EVENTS)" = "$N" ]'
 : >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 sed -i '/^WIFI/d; /^MGMT_USER/d' $OTR_CONF
 
 # a folder that moves the device to another one: the new folder need not name itself, the device stays there
 printf 'MGMT_SHARE=//fs/new-folder\n' >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 : >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "a management folder set centrally is never released" 'grep -qx "MGMT_SHARE=//fs/new-folder" $OTR_CONF'
 sed -i '/^MGMT_SHARE=/d' $OTR_CONF
 : >$OTR_LIB/central-managed

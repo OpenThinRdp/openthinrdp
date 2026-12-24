@@ -292,7 +292,7 @@ publish() {
 }
 
 # the last 3 packages stay, and every package a device is set to: UPDATE_TO in any .conf of config\ (the groups' too),
-# read as the devices read them (central-apply.sh: BOM, CRLF, spaces around the line and the "=")
+# read as the devices read them (otr/settings/folder.py: BOM, CRLF, spaces around the line and the "=")
 keep_three() {
   BL='[[:space:]]*'
   KEEP=$(find "$DEST/config" -type f -iname '*.conf' 2>/dev/null | while IFS= read -r c; do

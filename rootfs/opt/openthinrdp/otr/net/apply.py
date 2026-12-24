@@ -1,4 +1,4 @@
-"""The network as the settings say (apply.sh): the files of networkd, the supplicants of the Wi-Fi and of 802.1X."""
+"""The network as the settings say (run apply): the files of networkd, the supplicants of the Wi-Fi and of 802.1X."""
 
 import shutil
 from pathlib import Path

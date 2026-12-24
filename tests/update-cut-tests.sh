@@ -177,7 +177,7 @@ echo 0.5.0 >$OTR/VERSION
 mkdir -p $UC/pkg-0.9.0
 : >$UC/pkg-0.9.0/install.sh
 echo $UC/pkg-0.9.0 >$UC/unfinished
-$OTR/auto-update.sh check /tmp/uc.share >/dev/null 2>&1
+$OTR/run updates.main check /tmp/uc.share >/dev/null 2>&1
 ok "a cut update not finished yet: the check of a newer release keeps its package" '[ -f $UC/pkg-0.9.0/install.sh ]'
 uc_clean
 mkdir -p $UC/pkg-0.9.0 /tmp/uc.half
@@ -208,7 +208,7 @@ echo 0.5.0 >$OTR/VERSION
 mkdir -p $UC/pkg-0.4.7
 printf '#!/bin/bash\n/opt/openthinrdp/run settings.pin migrate\ncp VERSION /opt/openthinrdp/VERSION\n' >$UC/pkg-0.4.7/install.sh
 echo 0.4.7 >$UC/pkg-0.4.7/VERSION
-$OTR/auto-update.sh install 0.4.7 downgrade
+$OTR/run updates.main install 0.4.7 downgrade
 ok "going back below 0.5.0: the PIN set on the device is in its settings again, and stays through the install" '[ "$(sed -n "s/^SETTINGS_PIN_SHA256=//p" $OTR_CONF)" = $H1 ] && [ ! -e $OTR_PIN ] && [ "$(cfg SETTINGS_PIN_SHA256)" = $H1 ]'
 rm -f /run/openthinrdp-pin-handback
 $OTR/run settings.pin migrate
@@ -216,7 +216,7 @@ ok "at the next update the line is taken out of the settings again" '[ "$(cat $O
 mkdir -p $UC/pkg-0.5.1
 printf '#!/bin/bash\nexit 0\n' >$UC/pkg-0.5.1/install.sh
 printf '%s' $H1 >$OTR_PIN
-$OTR/auto-update.sh install 0.5.1 downgrade
+$OTR/run updates.main install 0.5.1 downgrade
 ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_PIN ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
 rm -f $OTR_PIN
 
@@ -236,7 +236,7 @@ press() {
   echo n1 >$OTR_KRUN/openthinrdp-update-now
   chown $OTR_KIOSK_USER $OTR_KRUN/openthinrdp-update-now
   rm -f /run/openthinrdp-update-answer
-  OTR_GITHUB=file:///tmp/uc.hub $OTR/auto-update.sh check-github
+  OTR_GITHUB=file:///tmp/uc.hub $OTR/run updates.main check-github
 }
 echo 3 >$UC/attempts-0.9.0
 press
@@ -256,7 +256,7 @@ hours() {
   uc_clean
   rm -f /run/openthinrdp-update-now
   [ -z "${2-}" ] || : >/run/openthinrdp-update-now
-  $OTR/auto-update.sh check /tmp/uc.share >/dev/null 2>&1
+  $OTR/run updates.main check /tmp/uc.share >/dev/null 2>&1
   grep -q "installs between" $UC/status && echo waits || { grep -q "install started" $UC/status && echo installs; }
 }
 win() {
@@ -275,7 +275,7 @@ retry() {
   rm -f $UC/packages-retry $OTR_LIB/.apt-updated
   echo otr-miss >$OTR_LIB/packages-missing
   : >/tmp/uc.apt
-  env "$@" PATH=$CB:$PATH $OTR/auto-update.sh check /tmp/uc.share
+  env "$@" PATH=$CB:$PATH $OTR/run updates.main check /tmp/uc.share
 }
 retry X=1
 ok "missing packages: installed at a later check, and said" '[ ! -e $OTR_LIB/packages-missing ] && grep -q "install .* otr-miss" /tmp/uc.apt && grep -q "installed now: otr-miss" $OTR_EVENTS'
@@ -287,7 +287,7 @@ retry OTR_DISK_RESERVE_MB=100000000
 ok "missing packages: no room on the disk, not installed" '[ -e $OTR_LIB/packages-missing ] && [ ! -s /tmp/uc.apt ]'
 touch $UC/packages-retry
 : >/tmp/uc.apt
-PATH=$CB:$PATH $OTR/auto-update.sh check /tmp/uc.share
+PATH=$CB:$PATH $OTR/run updates.main check /tmp/uc.share
 ok "missing packages: not tried again within the hour" '[ ! -s /tmp/uc.apt ] && [ -e $OTR_LIB/packages-missing ]'
 rm -f $OTR_LIB/packages-missing $OTR_LIB/central-common.conf /usr/local/bin/systemd-run
 

@@ -1,6 +1,7 @@
-"""stats.sh: the anonymous data for the project (ANON_STATS; docs/privacy.md says the same, item by item). Runs as root,
-from the report.    stats.sh: send when due.    stats.sh --print: what would be sent ("event key=value"), nothing is
-sent.
+"""run stats: the anonymous data for the project (ANON_STATS; docs/privacy.md says the same, item by item). Runs as
+root, from the report.
+    run stats           send when due
+    run stats --print   what would be sent ("event key=value"), nothing is sent.
 
 full (the default)  once a week what the device is, how it is used and how well it runs ("otr_week"); what went wrong
                     at once

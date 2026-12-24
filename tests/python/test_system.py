@@ -15,6 +15,11 @@ def unit(path: Path) -> list[tuple[str, str]]:
     return [(key.strip(), value.strip()) for key, _, value in (line.partition("=") for line in text.splitlines()) if _]
 
 
+def is_module(name: str) -> bool:
+    there = OTR / "otr" / name.replace(".", "/")
+    return there.with_suffix(".py").is_file() or (there / "__main__.py").is_file()
+
+
 class Units(unittest.TestCase):
     def test_every_program_of_a_unit_is_there(self) -> None:
         for path in [*ETC.rglob("*.service"), *ETC.rglob("*.service.d/*.conf"), *ETC.rglob("*.rules")]:
@@ -23,8 +28,7 @@ class Units(unittest.TestCase):
                     program, module = command
                     self.assertTrue((OTR / program).exists())
                     if program == "run":
-                        there = OTR / "otr" / module.replace(".", "/")
-                        self.assertTrue(there.with_suffix(".py").is_file() or (there / "__main__.py").is_file())
+                        self.assertTrue(is_module(module), module)
 
     def test_a_drop_in_never_hides_another(self) -> None:
         """systemd reads a name once, of the most specific folder: apt-daily.service.d before apt-.service.d."""
@@ -39,6 +43,16 @@ class Units(unittest.TestCase):
 
 
 class KnownToTheManager(unittest.TestCase):
+    def test_every_program_others_run_by_its_path_is_there(self) -> None:
+        """The managers in use (over SSH) and the kiosk of before 0.5.0 (sudo, until its last session is over)."""
+        manager = ("dot1x", "remote-screen", "signin-key", "site-key", "usb-stick", "vpn")
+        kiosk_of_before = ("bt", "diag-bundle", "remember", "save-config", "selftest", "share-test", "wifi")
+        for name in (*manager, *kiosk_of_before, "rdp-action"):
+            with self.subTest(name):
+                said = (OTR / f"{name}.sh").read_text(encoding="utf-8")
+                run = re.search(r"(?m)^exec /opt/openthinrdp/run (\S+) \"\$@\"$", said)
+                self.assertTrue(run and is_module(run[1]), said)
+
     def test_vpn_says_it_takes_a_preshared_key(self) -> None:
         """Once: the manager looks for this line, "grep '^  psk)'", and every device was "too old" for the key."""
         self.assertRegex((OTR / "vpn.sh").read_text(encoding="utf-8"), r"(?m)^  psk\)")

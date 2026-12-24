@@ -165,7 +165,7 @@ def network(run: Run) -> None:
     """Then the VPN, in a unit of its own: the server's name may need a network still coming, and a child of this
     program would end with the service that ran it."""
     network_apply.apply(run.settings)
-    shell.apart(f"openthinrdp-vpn-apply-{os.getpid()}", paths.HOME / "vpn.sh", "apply")
+    shell.apart(f"openthinrdp-vpn-apply-{os.getpid()}", paths.HOME / "run", "net.vpn", "apply")
 
 
 STEPS: tuple[Callable[[Run], None], ...] = (

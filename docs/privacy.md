@@ -22,12 +22,12 @@ wrong with it before it is tried on many sites: on the device that uses it, and 
 Turn the feature off and your choice holds again. Today one: the sign-in with a PIN, a badge or a QR card (`SIGNIN`
 other than `password`, OpenThinRDP 0.5.0 and later). The page of the feature in the manager says so.
 
-`sudo /opt/openthinrdp/stats.sh --print` on a device prints exactly what it would send now, and sends nothing.
+`sudo /opt/openthinrdp/run stats --print` on a device prints exactly what it would send now, and sends nothing.
 
 ## What a device sends
 
 The week once a week, and at once after an update; what went wrong as soon as it happens (at most one send every 10
-minutes). `stats.sh`, started by `report.sh`; the first time once its level is chosen.
+minutes). `run stats`, started by the report; the first time once its level is chosen.
 
 **The week** (`otr_week`, *Full* only):
 

@@ -1,4 +1,3 @@
-#!/bin/bash
-# The diagnostics of this device in one file (otr/health/bundle.py). Runs as root.
-#   diag-bundle.sh requested|device|watchdog|power-off
+#!/bin/sh
+# 0.5.0: the kiosk of before runs it until its last session is over (install.sh); goes when FROM_MIN passes 0.5.0
 exec /opt/openthinrdp/run health.bundle "$@"

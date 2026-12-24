@@ -100,8 +100,9 @@ mmd -i $ESP ::/EFI ::/EFI/boot ::/boot ::/boot/grub
 mcopy -i $ESP $I/EFI/boot/*.efi ::/EFI/boot/
 mcopy -i $ESP $W/esp.cfg ::/boot/grub/grub.cfg
 # The layout of Debian's own live images: an MBR, partition 1 the whole image and mountable as such, the EFI partition
-# appended. The stick keeps its settings on a partition of its own (persist.sh), which needs the image mounted from a
-# partition of the stick: with a GPT the whole disk is mounted and no partition of it can be made or mounted.
+# appended. The stick keeps its settings on a partition of its own (otr/install/stick.py), which needs the image
+# mounted from a partition of the stick: with a GPT the whole disk is mounted and no partition of it can be made or
+# mounted.
 xorriso -as mkisofs -r -J -l -V "OpenThinRDP $V" -A OpenThinRDP -o /out/openthinrdp-$V.iso \
   --grub2-mbr /usr/lib/grub/i386-pc/boot_hybrid.img -partition_offset 16 --mbr-force-bootable -partition_cyl_align off \
   -append_partition 2 0xef $ESP -iso_mbr_part_type 0xcd \

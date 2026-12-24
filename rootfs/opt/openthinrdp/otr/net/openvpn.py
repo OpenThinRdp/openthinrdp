@@ -74,7 +74,7 @@ def command(settings: conf.Layers) -> list[str]:
     for route in values.words(settings.get("VPN_ROUTES")):
         network = ipaddress.ip_network(route, strict=False)
         routes += ["--route", str(network.network_address), str(network.netmask)]
-    script = f"{paths.HOME}/vpn.sh openvpn-"
+    script = f"{paths.HOME}/run net.vpn openvpn-"
     return [
         "openvpn",
         "--config",

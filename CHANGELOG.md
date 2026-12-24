@@ -35,7 +35,7 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   (`security_since=`, in place of the `-S` option of `make-update.sh`).
 - **Security: the PIN of the settings cannot be guessed offline.** Its hash was in a settings file every account of the
   device reads, so whoever sat at the kiosk could try a 4 to 6 digit PIN against it at leisure. It now lives in a file
-  of root; the dialog asks root to check what is typed (`settings-pin.sh`, with the lockout of five wrong PINs). The plain
+  of root; the dialog asks root to check what is typed (with the lockout of five wrong PINs). The plain
   SHA-256 of the oldest settings is no longer taken on a save; one already on a device is replaced by the salted form the
   first time the right PIN is typed.
 - **The microphone of a USB headset is the one recorded** (#291, reported by @arnlav-dev with a Jabra SPEAK 510 on a

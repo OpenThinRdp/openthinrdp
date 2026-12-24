@@ -14,7 +14,6 @@ ok "save-config: a backslash in a refused value does not cut the messages after 
 # echo treated "-n" as an option and printed nothing: POWER_ON_DAYS=-n was accepted as all days
 ok "days: a value that looks like an echo option is refused, not read as all days" '! check x "POWER_ON_DAYS=-n"'
 # cfg() drops the spaces around a value, as save-config.sh does: a site.conf edited on Windows must still apply
-ok "cfg drops the spaces a hand-edited site.conf leaves around a value" 'printf "WIFI=on \n" > /etc/openthinrdp/site.conf; q="$(cfg WIFI)"; : > /etc/openthinrdp/site.conf; [ "$q" = on ]'
 ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" &&
   printf "RDP_GATEWAY_USE=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=always"'
 ok "bits per colour: by default nothing is touched (a change blacks the monitor out at every start), garbage neither" '[ ! -f /tmp/bpc.def ] && [ ! -f /tmp/bpc.bad ]'
@@ -285,8 +284,8 @@ $OTR/save-config.sh "$T" >/dev/null 2>&1
 # central settings: the password applied once, compared by hash; a Wi-Fi key left there does not loop on enterprise
 printf 'EAP_PASSWORD=Central-Eap1\r\nWIFI_SECURITY=peap\r\nWIFI_PSK=password123\r\n' >$OTR_LIB/central-common.conf
 : >$OTR_EVENTS
-$OTR/central-apply.sh
-$OTR/central-apply.sh
+$OTR/run settings.folder
+$OTR/run settings.folder
 ok "802.1X: the central password applied once (hidden in the events), then in line" '[ "$(cat $OTR_ETC/dot1x/password)" = Central-Eap1 ] &&
   [ "$(grep -c "central configuration applied" $OTR_EVENTS)" = 1 ] && grep -q "EAP_PASSWORD(hidden)" $OTR_EVENTS && grep -q "^in line" $OTR_LIB/central-status'
 rm -f $OTR_LIB/central-common.conf

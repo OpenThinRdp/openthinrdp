@@ -1,7 +1,7 @@
 """The VPN of the device (VPN=wireguard|openvpn|tailscale|off), for devices outside the office: the broker, the folder
-and the DNS of the office through the tunnel. vpn.sh, root.
-    vpn apply         the tunnel as the settings say (apply.sh)
-    vpn check         every 5 minutes (report.sh): the WireGuard server looked up again when the tunnel is silent
+and the DNS of the office through the tunnel. run net.vpn (the manager: vpn.sh), root.
+    vpn apply         the tunnel as the settings say (run apply)
+    vpn check         every 5 minutes (the report): the WireGuard server looked up again when the tunnel is silent
     vpn status | pubkey
     vpn profile       the OpenVPN profile on stdin (the manager, over SSH: it holds secrets and never goes through the
                       folder)

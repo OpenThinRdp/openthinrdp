@@ -45,7 +45,7 @@ async def _values(kiosk: "Kiosk") -> dict[str, str]:
         "HOSTNAME": kiosk.device,
         "SETUP": central.setup_kind(settings) or "workgroup",
         "KEYBOARD": keyboard.wanted(settings),
-        "DOT1X_STATE": (await shell.answer(paths.HOME / "dot1x.sh", "status")).strip(),
+        "DOT1X_STATE": (await shell.answer(paths.HOME / "run", "net.dot1x", "status")).strip(),
         "TS_STATE": _tailscale(kiosk),
     }
     found, gateway = net.address(hardware.network().main), hardware.route()[0]

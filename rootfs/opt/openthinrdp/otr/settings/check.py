@@ -77,7 +77,7 @@ class Check:
     @property
     def outdated(self) -> list[str]:
         """The settings to put back to their default. Never one the management folder sets: it is the folder's to mend,
-        stays as it is, and central-apply.sh tells the manager."""
+        stays as it is, and otr/settings/folder.py tells the manager."""
         folder = central.keys() or set()
         return sorted({k for w in self._wrong if self._mendable(w) and not set(w.keys) <= folder for k in w.keys})
 

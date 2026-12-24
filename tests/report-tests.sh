@@ -21,7 +21,7 @@ RH=$(hostname)
 RST=$RT/folder/status
 rrun() {
   printf 'MGMT_SHARE=//fs/folder\n' >"$OTR_CONF"
-  PATH=$RT/bin:$PATH $OTR/report.sh >/dev/null 2>&1
+  PATH=$RT/bin:$PATH $OTR/run report.run >/dev/null 2>&1
 }
 rm -f $OTR_LIB/events-sent
 echo "2026-01-01 00:00:00 first event" >$OTR_EVENTS
@@ -57,7 +57,7 @@ ok "report.sh: without the stamp of the last copy the log is copied once, and th
 rm -f "$RT/mount.calls" $OTR_LIB/share-from-domain
 : >$OTR_LOG/report.log
 : >"$OTR_CONF"
-PATH=$RT/bin:$PATH $OTR/report.sh >/dev/null 2>&1
+PATH=$RT/bin:$PATH $OTR/run report.run >/dev/null 2>&1
 ok "report.sh: no folder in the settings and an account in the credentials: nothing is mounted, no folder is looked for in the domain" '[ ! -e "$RT/mount.calls" ] &&
   [ ! -e $OTR_LIB/share-from-domain ] && grep -q "no management folder" $OTR_LOG/report.log'
 rm -f /run/openthinrdp-share

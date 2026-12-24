@@ -35,11 +35,11 @@ printf '#!/bin/sh\necho "$*" >> %s\n' "$AS/units" >"$AB/systemd-run"
 chmod +x "$AB"/*
 # the background parts apply.sh starts (vpn.sh, dot1x.sh) have to finish before the calls are counted
 apply_wait() { for _ in $(seq 100); do
-  pgrep -f "$OTR/(vpn|dot1x).sh" >/dev/null || return 0
+  pgrep -f "$OTR/(vpn|dot1x)[.]sh|$OTR/run net[.](vpn|dot1x)" >/dev/null || return 0
   sleep 0.2
 done; }
 apply_run() {
-  PATH=$AB:$PATH bash "$AO/apply.sh" "$@" >/dev/null 2>&1
+  PATH=$AB:$PATH "$AO/run" apply "$@" >/dev/null 2>&1
   apply_wait
 }
 # the calls that only ask (what is enabled, running, the state of the account)
@@ -62,7 +62,7 @@ cp "$AL" "$AS/run1"
 ok "apply.sh boot (first run): the system is brought to the settings: SSH enabled and started, the udev rules written and loaded, the report interval in a drop-in" 'grep -qx "systemctl enable ssh" "$AS/run1" &&
   grep -qx "systemctl start --no-block ssh" "$AS/run1" && grep -q "^udevadm control --reload" "$AS/run1" &&
   grep -qx "OnUnitActiveSec=5min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf && [ -s /etc/udev/rules.d/71-openthinrdp-usb-whole.rules ]'
-ok "apply.sh: the tunnel is set by a unit of its own (a child would end with the service that ran apply.sh)" 'grep -q -- "--collect .*vpn.sh apply" "$AS/units"'
+ok "apply.sh: the tunnel is set by a unit of its own (a child would end with the service that ran apply.sh)" 'grep -q -- "--collect .*run net.vpn apply" "$AS/units"'
 sleep 1.1
 touch "$AS/marker"
 sleep 1.1
@@ -136,7 +136,7 @@ lock_gives_up() { # LOCKFILE FD COMMAND...: the lock held by another process; th
   wait "$hp" 2>/dev/null
   [ $rc != 0 ] && [ $((SECONDS - t0)) -lt 5 ]
 }
-ok "apply.sh: a lock held by another run is waited for within the limit, then it gives up and says so" 'lock_gives_up /run/openthinrdp-apply.lock 7 bash "$AO/apply.sh" boot && grep -q "apply: .*gave up" $OTR_EVENTS'
+ok "apply.sh: a lock held by another run is waited for within the limit, then it gives up and says so" 'lock_gives_up /run/openthinrdp-apply.lock 7 "$AO/run" apply boot && grep -q "apply: .*gave up" $OTR_EVENTS'
 ok "vpn.sh apply: the lock of the tunnel held, it gives up and says so" 'lock_gives_up /run/openthinrdp/vpn/lock 7 bash "$AO/vpn.sh" apply && grep -q "VPN: .*gave up" $OTR_EVENTS'
 ok "vpn.sh apply: a lock nobody holds is taken at once, the run goes on" '( OTR_LOCK_WAIT=1 PATH=$AB:$PATH bash "$AO/vpn.sh" apply; [ $? = 0 ] ) >/dev/null 2>&1'
 : >"$OTR_EVENTS"

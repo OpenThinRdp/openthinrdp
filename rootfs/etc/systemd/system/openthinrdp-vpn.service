@@ -5,6 +5,6 @@ Wants=network-online.target
 
 [Service]
 # started and stopped by /opt/openthinrdp/vpn.sh (apply): not enabled by itself
-ExecStart=/opt/openthinrdp/vpn.sh openvpn-run
+ExecStart=/opt/openthinrdp/run net.vpn openvpn-run
 Restart=always
 RestartSec=15

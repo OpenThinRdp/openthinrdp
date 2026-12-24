@@ -1,12 +1,13 @@
 """The packages of the device, with the real apt and a mirror of small packages."""
 
 import os
+import subprocess
 import time
 from pathlib import Path
 from unittest import mock
 
 import debs
-from otr import apt, disk, need, security_updates
+from otr import apt, disk, need, paths, security_updates
 
 
 class Packages(debs.Mirror):
@@ -43,6 +44,16 @@ class Packages(debs.Mirror):
         self.assertEqual(apt.installed("otrtest-*"), {})
         self.assertTrue(apt.finish())
         self.assertTrue(self.has("otrtest-vpn"))
+
+    def test_an_update_counts_a_package_removed_with_its_settings_as_missing(self) -> None:
+        """Once: install.sh asked "dpkg -s", which answers yes for a removed package that left its settings."""
+        deb = self.deb("otrtest-vpn", settings=True)
+        debs.dpkg("-i", deb)
+        debs.dpkg("-r", "otrtest-vpn")
+        script = '. "$1/common.sh"; . "$1/apt.sh"; apt_missing otrtest-vpn bash'
+        asked = ["bash", "-c", script, "bash", paths.HOME / "lib"]
+        said = subprocess.run(asked, check=True, capture_output=True, text=True)
+        self.assertEqual(said.stdout.split(), ["otrtest-vpn"])
 
     def test_a_part_is_installed_at_its_first_use(self) -> None:
         self.deb("otrtest-vpn", settings=True)

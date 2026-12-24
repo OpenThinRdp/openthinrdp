@@ -157,7 +157,7 @@ freerdp_copy() {
 otr_rootfs() {
   local arch=$1 dir=$2 pk deb=${MIRROR:-http://deb.debian.org/debian} c="main contrib non-free non-free-firmware"
   pk=$(
-    . $B/rootfs/opt/openthinrdp/lib/common.sh
+    . $B/rootfs/opt/openthinrdp/lib/apt.sh
     pkg_list "$arch" $B/image/base.list
     pkg_list "$arch" $B/image/packages.list
   )

@@ -1,4 +1,4 @@
-"""What the management folder sets for this device: the last copies report.sh took, and how the device is set up."""
+"""What the management folder sets for this device: the last copies the report took, and how the device is set up."""
 
 import re
 

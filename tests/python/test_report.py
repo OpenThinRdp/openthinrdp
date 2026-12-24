@@ -360,7 +360,7 @@ class Sending(Folder):
             mock.patch.object(conf.Layers, "get", return_value="off"),
         ):
             run.report()
-        self.assertEqual(done, ["stats off", "central-apply.sh", "splash", "stats "])
+        self.assertEqual(done, ["stats off", "settings.folder", "splash", "stats "])
 
 
 def report(name: str, **values: str) -> dict[str, str]:

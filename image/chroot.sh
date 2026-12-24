@@ -85,7 +85,7 @@ printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\n' "$KEYB
 # services, timers and masked units: the list an update sets again too (lib/units.sh)
 . $OTR/lib/units.sh
 units_set
-systemctl disable ssh 2>/dev/null || true # apply.sh turns it on with SSH=on and a key
+systemctl disable ssh 2>/dev/null || true # otr/apply.py turns it on with SSH=on and a key
 
 # browser policies (security updates: their settings are files of the rootfs), boot splash
 $OTR/run browser policy
@@ -108,7 +108,7 @@ rm -f /var/cache/apt/*.bin
 rm -rf /var/lib/apt/lists/*
 
 # nothing that must differ from one device to another: each makes its own at the first start (the SSH host keys when
-# SSH is turned on, apply.sh)
+# SSH is turned on, otr/apply.py)
 rm -f /etc/ssh/ssh_host_* /var/lib/dbus/machine-id /var/lib/systemd/random-seed
 : >/etc/machine-id
 # nor the logs of the build

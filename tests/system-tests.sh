@@ -26,7 +26,7 @@ kf() {
   chown kiosk: $f
   echo $f
 }
-otr_pin_check() { case $(printf '%s\n' "$1" | $OTR/settings-pin.sh check) in ok) return 0 ;; locked) return 2 ;; *) return 1 ;; esac; }
+otr_pin_check() { case $(printf '%s\n' "$1" | $OTR/run settings.pin check) in ok) return 0 ;; locked) return 2 ;; *) return 1 ;; esac; }
 otr_pin_migrate() { $OTR/run settings.pin migrate; }
 otr_pin_isset() { python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; sys.exit(not pin.is_set(conf.Layers()))'; }
 # the save of the kiosk: the PIN, nothing of the management folder
@@ -130,7 +130,7 @@ rm -f $OTR_LIB/pin-fails
 rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
 : >$OTR_CONF
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" >$OTR_SITE
-pinsh() { printf '%s\n' "$1" | asK $OTR/settings-pin.sh check; }
+pinsh() { printf '%s\n' "$1" | asK $OTR/run settings.pin check; }
 sp1=$(pinsh 9999)
 sp2=$(pinsh 1234)
 for i in 1 2 3 4 5; do pinsh 0000 >/dev/null; done
@@ -138,7 +138,7 @@ sp3=$(pinsh 1234)
 rm -f $OTR_LIB/pin-fails
 ok "settings-pin.sh check (the kiosk's way to check the PIN): ok for the right one, wrong for another, locked after five wrong ones, the right one included" '[ "$sp1" = wrong ] && [ "$sp2" = ok ] && [ "$sp3" = locked ]'
 ok "the hash is moved out of the settings file into a file of root (600), the right PIN makes the plain SHA-256 the salted form (600000 rounds, new salt)" '! grep -q SETTINGS_PIN_SHA256 $OTR_SITE $OTR_CONF && [ "$(stat -c %a:%U $OTR_PIN_SITE)" = 600:root ] &&
-  grep -qE "^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$" $OTR_PIN_SITE && ! grep -q "^$PINH" $OTR_PIN_SITE && [ "$(printf "1234\n" | $OTR/settings-pin.sh check)" = ok ] &&
+  grep -qE "^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$" $OTR_PIN_SITE && ! grep -q "^$PINH" $OTR_PIN_SITE && [ "$(printf "1234\n" | $OTR/run settings.pin check)" = ok ] &&
   grep -q "settings: the PIN hash is in the salted form now" $OTR_EVENTS && [ "$(pinsh 1234)" = ok ]'
 kiosk_sees_a_pin() { runuser -u kiosk -- python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; s = conf.Layers(); sys.exit(not (pin.is_set(s) and not s.get(pin.KEY)))'; }
 ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" 'runuser -u kiosk -- true && [ -s $OTR_PIN_SITE ] && { runuser -u kiosk -- cat $OTR_PIN_SITE >/dev/null 2>&1; [ $? = 1 ]; } && grep -q . $OTR_PIN_SITE &&
@@ -196,7 +196,7 @@ ok "root with central settings: unchanged (central-apply.sh writes the folder's 
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" >$OTR_SITE
 rm -f $OTR_LIB/pin-fails $OTR_LIB/local-pending.conf
 printf 'BROKER=central.example.test\nTITLE=Site\n' >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 o=$(ksave $(kf "BROKER=pin.example.test\nSETTINGS_PIN=1234\n"))
 ok "kiosk with a PIN and central settings: a key of the folder changed and kept for the manager, said; its key in the status" '[ "$(cfg BROKER)" = pin.example.test ] &&
   grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf && [ "$(stat -c %a $OTR_LIB/local-pending.conf)" = 600 ] &&
@@ -208,10 +208,10 @@ o=$(ksave $(kf "TITLE=Mine\nSETTINGS_PIN=1234\n") --heal)
 ok "kiosk with a PIN and central settings, a saved value healed: the key of the folder changed is still kept for the manager" '[ "$(cfg TITLE)" = Mine ] &&
   grep -qx "TITLE=Mine" $OTR_LIB/local-pending.conf && grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf && ! grep -q "^SHUTDOWN_SECS=" $OTR_CONF'
 sed -i '/^TITLE=/d' $OTR_LIB/local-pending.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "central-apply.sh: a value changed with the PIN is not put back while the file of the device does not have it yet" '[ "$(cfg BROKER)" = pin.example.test ] && grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf'
 printf 'BROKER=pin.example.test\n' >$OTR_LIB/central-host.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 ok "central-apply.sh: once the file of the device has it, it is no longer pending (the folder decides again)" '[ "$(cfg BROKER)" = pin.example.test ] && [ ! -e $OTR_LIB/local-pending.conf ] &&
   grep -q "settings changed with the PIN: BROKER is now in the file of this device" $OTR_EVENTS'
 o=$(ksave $(kf "MGMT_SHARE=//evil.example.test/share\nSETTINGS_PIN=1234\n"))
@@ -231,7 +231,7 @@ ksave $(kf "DISPLAY_PRIMARY=1\n") >/dev/null
 r3=$?
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" >$OTR_SITE
 printf 'DISPLAY_ORDER=1,2\n' >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh
+$OTR/run settings.folder
 o=$(ksave $(kf "DISPLAY_ORDER=2,1\n"))
 r4=$?
 ok "Screens button: off = the PIN again; set by the folder = refused without the PIN, nothing kept for the manager" '[ $r3 != 0 ] && [ "$(cfg DISPLAY_PRIMARY)" = 2 ] && [ $r4 != 0 ] &&
@@ -243,9 +243,9 @@ rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf $OTR_LIB/central-m
 # taken for a change and applied again and again)
 P="pbkdf2-sha256:600000:$(printf 'a%.0s' {1..32}):$(printf 'b%.0s' {1..64})"
 printf 'TITLE=Pin\nSETTINGS_PIN_SHA256=%s\n' "$P" >$OTR_LIB/central-common.conf
-$OTR/central-apply.sh >/dev/null 2>&1
+$OTR/run settings.folder >/dev/null 2>&1
 n1=$(grep -c "central configuration applied" $OTR_EVENTS)
-$OTR/central-apply.sh >/dev/null 2>&1
+$OTR/run settings.folder >/dev/null 2>&1
 n2=$(grep -c "central configuration applied" $OTR_EVENTS)
 ok "central-apply.sh: a PIN of the folder applied once, kept apart from the settings and only for root, the same at the next run" '[ "$(cat $OTR_PIN)" = "$P" ] && [ "$(stat -c %a $OTR_PIN)" = 600 ] &&
   [ "$(cfg TITLE)" = Pin ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF && [ "$n1" -ge 1 ] && [ "$n1" = "$n2" ]'
@@ -260,7 +260,7 @@ printf '#!/bin/bash\necho "$*" >> %s/argv\nexec /usr/bin/python3 "$@"\n' $PB >$P
 chmod 755 $PB $PB/python3
 printf '%s' "$PINH" >$OTR_PIN_SITE
 rm -f $OTR_PIN $OTR_LIB/pin-fails
-ok "PIN: the stored hash is never on a command line, which every account can read while the PIN is checked" '[ "$(printf "1234\n" | PATH=$PB:$PATH $OTR/settings-pin.sh check)" = ok ] && ! grep -q "$PINH" $PB/argv 2>/dev/null'
+ok "PIN: the stored hash is never on a command line, which every account can read while the PIN is checked" '[ "$(printf "1234\n" | PATH=$PB:$PATH $OTR/run settings.pin check)" = ok ] && ! grep -q "$PINH" $PB/argv 2>/dev/null'
 rm -rf $PB
 rm -f $OTR_PIN_SITE
 # --- settings.schema, the one description of the settings (save-config.sh and the manager read it)

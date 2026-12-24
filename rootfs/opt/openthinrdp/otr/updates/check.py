@@ -254,7 +254,7 @@ class Updater:
         going = f"going back from {device.version()}, " if back else ""
         work.say(f"found {version} ({self.channel}{self.note}): {going}install started")
         attempts.count += 1
-        install = [paths.HOME / "auto-update.sh", "install", version, *(["downgrade"] if back else [])]
+        install = [paths.HOME / "run", "updates.main", "install", version, *(["downgrade"] if back else [])]
         if not shell.apart("openthinrdp-update", *install, options=["--property=Nice=10"]):
             attempts.count -= 1
             raise Ends(

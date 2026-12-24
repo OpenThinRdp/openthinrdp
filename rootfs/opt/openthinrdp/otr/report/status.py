@@ -51,9 +51,9 @@ def unattended(log: str) -> tuple[str, str]:
     return check, installed
 
 
-def program(name: str, *args: str) -> Callable[[Facts], str]:
+def program(module: str, *args: str) -> Callable[[Facts], str]:
     """What a program of ours says, without the newline at its end."""
-    return lambda _d: shell.output(paths.HOME / name, *args).rstrip("\n")
+    return lambda _d: shell.output(paths.HOME / "run", module, *args).rstrip("\n")
 
 
 def state_file(name: str, missing: str = "") -> Callable[[Facts], str]:
@@ -154,9 +154,9 @@ VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("SITE_KEY_PQ", lambda _d: signed.site().fingerprints[1] or "none"),
     ("PROJECT_KEY_PQ", lambda _d: signed.project().fingerprints[1] or "none"),
     ("PQ_REQUIRED", lambda _d: " ".join(signed.required())),
-    ("VPN", program("vpn.sh", "status")),
-    ("VPN_PUBLIC_KEY", lambda d: program("vpn.sh", "pubkey")(d) if d.settings.get("VPN") == "wireguard" else None),
-    ("DOT1X", program("dot1x.sh", "status")),
+    ("VPN", program("net.vpn", "status")),
+    ("VPN_PUBLIC_KEY", lambda d: program("net.vpn", "pubkey")(d) if d.settings.get("VPN") == "wireguard" else None),
+    ("DOT1X", program("net.dot1x", "status")),
     ("MGMT_ACCOUNT", account),
     ("GROUP", state_file("central-group-name")),
     ("BRANDING", branding),

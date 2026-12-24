@@ -42,7 +42,7 @@ ln -sfn /tmp/otr-beta $GH/beta
 # asked again at once
 github_check() {
   rm -f $OTR_LIB/update/github-checked
-  $OTR/auto-update.sh check-github
+  $OTR/run updates.main check-github
 }
 # otr/signed.py for the tests in shell: pq_verify FILE FILE.mldsa KEY.pem, pq_fingerprint KEY.pem, key_fingerprint
 # KEY.asc

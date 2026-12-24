@@ -1,4 +1,4 @@
-"""auto-update.sh check <management folder> | check-github | check-notice [<management folder>] | install <version>
+"""run updates.main check <management folder> | check-github | check-notice [<management folder>] | install <version>
 [downgrade]"""
 
 import sys

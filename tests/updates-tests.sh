@@ -32,11 +32,11 @@ release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0
 github_check
 ok "no management folder: a major release installs by itself too, nothing asked (a device left old keeps the faults fixed since)" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-newer ]'
 echo x >$U/status
-$OTR/auto-update.sh check-github
+$OTR/run updates.main check-github
 ok "github: asked again only after 3 hours" '[ "$(cat $U/status)" = x ]'
 rm -rf $U/pkg-* $U/attempts-*
 touch -d "-4 hours" $U/github-checked
-$OTR/auto-update.sh check-github
+$OTR/run updates.main check-github
 ok "github: a check older than 3 hours asks again" '[ "$(cat $U/status)" != x ]'
 # the beta channel: the newest of the release and of the beta (tag "beta"), its package from there; stable never
 # sees the beta; a release newer than the beta wins
@@ -68,40 +68,40 @@ rm -rf $U/pkg-* $U/attempts-*
 printf '# the central settings of the folder\n' >$OTR_LIB/central-common.conf
 mkdir -p /tmp/share
 release 0.3.0 s@example.invalid /tmp/share/updates
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share: the site key is accepted" 'grep -q "^found 0.3.0 (share)" $U/status'
 # no room on the disk: nothing downloaded, the reason in the status and once in the events, no attempt used up
 rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz
 : >$OTR_EVENTS
-for i in 1 2; do OTR_DISK_RESERVE_MB=100000000 $OTR/auto-update.sh check /tmp/share; done
+for i in 1 2; do OTR_DISK_RESERVE_MB=100000000 $OTR/run updates.main check /tmp/share; done
 ok "share: an update that does not fit waits, says why once, uses up no attempt" 'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status &&
   [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] && [ ! -f $U/attempts-0.3.0 ] && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share: with room again it goes ahead" 'grep -q "^found 0.3.0 (share)" $U/status && [ ! -f $U/room-0.3.0 ]'
 # a live system without its settings partition in use: nothing downloaded into the memory, to be lost at the next start
 rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz
 mkdir -p /run/live/medium
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 rm -rf /run/live
 ok "live system that keeps nothing: no update downloaded, the reason in the status" 'grep -q "^SKIPPED: a live system that keeps nothing" $U/status && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 rm -rf $U/pkg-* $U/attempts-*
 release 0.3.1 p@example.invalid /tmp/share/updates
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share: a release copied by the manager (project key) is accepted" 'grep -q "^found 0.3.1 (share)" $U/status'
 # UPDATE_KEY=site: the manager re-signs the releases with the site key, the project key alone is not enough
 rm -rf $U/pkg-* $U/attempts-*
 printf 'UPDATE_KEY=site\n' >>$OTR_CONF
 release 0.3.2 p@example.invalid /tmp/share/updates
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_KEY=site: a package signed by the project key only is ignored" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.3.2 ]'
 release 0.3.2 s@example.invalid /tmp/share/updates
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_KEY=site: the same release re-signed with the site key is taken" 'grep -q "^found 0.3.2 (share)" $U/status'
 rm -rf $U/pkg-* $U/attempts-*
 mv /etc/openthinrdp/update-key.asc /tmp/site-key.asc
 release 0.3.3 p@example.invalid /tmp/share/updates
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_KEY=site on a device without a site key: the project key still counts" 'grep -q "^found 0.3.3 (share)" $U/status'
 mv /tmp/site-key.asc /etc/openthinrdp/update-key.asc
 sed -i '/^UPDATE_KEY=/d' $OTR_CONF
@@ -139,23 +139,23 @@ release 0.3.1 p@example.invalid /tmp/r
 version_index 0.3.1
 echo 0.3.3 >$OTR/VERSION
 to 0.3.1
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_TO older than the installed version: going back" 'grep -q "^found 0.3.1 (share, UPDATE_TO=0.3.1): going back from 0.3.3, install started" $U/status &&
   [ -f $U/pkg-0.3.1/install.sh ] && grep -q "going back from 0.3.3 to 0.3.1" $OTR_EVENTS'
 to 0.3.0
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_TO a version not in the folder: said, nothing installed" 'grep -q "^UPDATE_TO=0.3.0: this version is not in the management folder" $U/status && [ ! -d $U/pkg-0.3.0 ]'
 cp /tmp/share/updates/versions/0.3.1.txt /tmp/share/updates/versions/0.3.0.txt
 cp /tmp/share/updates/versions/0.3.1.txt.sig /tmp/share/updates/versions/0.3.0.txt.sig
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, an index under the name of another version is ignored" 'grep -q "^IGNORED: UPDATE_TO=0.3.0 but the index found is for 0.3.1" $U/status && [ ! -d $U/pkg-0.3.1 ]'
 release 0.3.3 p@example.invalid /tmp/r
 version_index 0.3.3
 to 0.3.3
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "UPDATE_TO the installed version: up to date, nothing newer" 'grep -q "^up to date: 0.3.3 (share, UPDATE_TO=0.3.3" $U/status'
 to 0.1.5
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "UPDATE_TO below the first version that knows it: refused" 'grep -q "^IGNORED: UPDATE_TO=0.1.5, going back is possible to 0.2.0 or later" $U/status'
 release 0.3.1 p@example.invalid $GH/v0.3.1
 release 0.4.0 p@example.invalid /tmp/otr-release
@@ -163,7 +163,7 @@ to ""
 github_check
 rm -rf $U/pkg-* $U/attempts-*
 to 0.3.1
-$OTR/auto-update.sh check-github
+$OTR/run updates.main check-github
 ok "github: a changed UPDATE_TO is asked at once, the release v<version> is taken" 'grep -q "^found 0.3.1 (github, UPDATE_TO=0.3.1): going back from 0.3.3" $U/status && [ -f $U/pkg-0.3.1/install.sh ]'
 release 0.3.1 s@example.invalid $GH/v0.3.1
 to 0.3.1
@@ -181,7 +181,7 @@ printf '#!/bin/bash\ncp VERSION /opt/openthinrdp/VERSION\n' >$U/pkg-0.3.1/instal
 echo 0.3.1 >$U/pkg-0.3.1/VERSION
 dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
 printf "version=0.3.0\nsecurity_missing=no\n" >/run/openthinrdp-newer
-$OTR/auto-update.sh install 0.3.1 downgrade
+$OTR/run updates.main install 0.3.1 downgrade
 ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] &&
   [ "$(cat $OTR/VERSION)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
 ok "an install done: the band of a newer version (said before it) is gone" '[ ! -f /run/openthinrdp-newer ]'
@@ -195,7 +195,7 @@ echo 0.3.1 >$U/pkg-0.3.1/VERSION
 darch 1.5 amd64 $U/pkg-0.3.1/debs/amd64/otr-dummy_1.5_amd64.deb
 darch 1.0 arm64 $U/pkg-0.3.1/debs/arm64/otr-dummy_1.0_arm64.deb
 echo "stand-in-package" >$OTR_LIB/packages-missing
-$OTR/auto-update.sh install 0.3.1 downgrade
+$OTR/run updates.main install 0.3.1 downgrade
 ok "an install that left packages missing says so in its status at once, not only at the next check" 'grep -q "^up to date: 0.3.1 .*DEGRADED: missing packages stand-in-package" $U/status'
 rm -f $OTR_LIB/packages-missing
 ok "going back: the .deb of this architecture in debs/<arch>/ is put back, the other one ignored" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.5 ] && grep -q "^up to date: 0.3.1" $U/status'
@@ -211,11 +211,11 @@ ok "SIGN_PQ auto or required, never off" 'printf "SIGN_PQ=Required\n" > "$T"; $O
 pqclean
 release 0.6.0 s@example.invalid /tmp/share/updates
 printf 'OTR-MLDSA65 1\ngarbage\n' >/tmp/share/updates/LATEST.txt.mldsa
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "no post-quantum key on the device (the devices of today): as before, a .mldsa is not even read" 'grep -q "^found 0.6.0 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ] && [ ! -e $OTR_LIB/pq-required.github ] && [ ! -e $U/LATEST.txt.mldsa ]'
 pqclean
 printf 'SIGN_PQ=required\n' >>$OTR_CONF
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "SIGN_PQ=required on a device without a post-quantum key: nothing taken, said" 'grep -q "^IGNORED: LATEST.txt (share): SIGN_PQ=required but this device has no post-quantum key" $U/status && [ ! -d $U/pkg-0.6.0 ]'
 sed -i '/^SIGN_PQ=/d' $OTR_CONF
 # the post-quantum site key, sent by the manager over SSH (site-key.sh install-pq)
@@ -226,27 +226,27 @@ ok "site-key.sh install-pq: a private key, an Ed25519 key or garbage refused, th
   ! $OTR/site-key.sh install-pq < $PQ/ed.pem >/dev/null && ! echo garbage | $OTR/site-key.sh install-pq >/dev/null && [ "$($OTR/site-key.sh show-pq)" = "$(pq_fingerprint $PQ/site.pem)" ]'
 pqclean
 release 0.6.1 s@example.invalid /tmp/share/updates
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, with the post-quantum site key, no .mldsa ever seen: still taken (SIGN_PQ=auto)" 'grep -q "^found 0.6.1 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ]'
 pqclean
 release 0.6.2 s@example.invalid /tmp/share/updates
 pqs $PQ/stranger.key /tmp/share/updates/LATEST.txt
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share: a .mldsa of another key is refused like a bad .sig" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.2 ] &&
   grep -q "update from share refused: its post-quantum signature" $OTR_EVENTS'
 pqclean
 pqs $PQ/site.key /tmp/share/updates/LATEST.txt
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share: a good .mldsa of the site key taken, and from then on required on this channel" 'grep -q "^found 0.6.2 (share)" $U/status && [ -f $OTR_LIB/pq-required.share ] &&
   grep -q "post-quantum signature (share): a good one found, required from now on" $OTR_EVENTS'
 cp /tmp/share/updates/LATEST.txt.mldsa $PQ/old.mldsa
 pqclean
 release 0.6.3 s@example.invalid /tmp/share/updates
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share: the .mldsa taken away (back to the OpenPGP signature alone): refused" 'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature (.mldsa), and this device has had good ones" $U/status && [ ! -d $U/pkg-0.6.3 ]'
 cp $PQ/old.mldsa /tmp/share/updates/LATEST.txt.mldsa
 pqclean
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share: the good .mldsa of an older index next to a new one: refused" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.3 ]'
 release 0.6.3 s@example.invalid /tmp/r
 pqs $PQ/site.key /tmp/r/LATEST.txt
@@ -254,11 +254,11 @@ mkdir -p /tmp/share/updates/versions
 cp /tmp/r/*.tar.gz /tmp/share/updates/
 for x in "" .sig .mldsa; do cp /tmp/r/LATEST.txt$x /tmp/share/updates/versions/0.6.3.txt$x; done
 to 0.6.3
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_TO: versions/<version>.txt.mldsa checked as LATEST.txt.mldsa" 'grep -q "^found 0.6.3 (share, UPDATE_TO=0.6.3)" $U/status'
 rm /tmp/share/updates/versions/0.6.3.txt.mldsa
 to 0.6.3
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_TO: its .mldsa taken away, refused" 'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature" $U/status && [ ! -d $U/pkg-0.6.3 ]'
 to ""
 cp $PQ/project.pem $OTR_PQ_PROJECT
@@ -266,15 +266,15 @@ printf 'UPDATE_KEY=site\n' >>$OTR_CONF
 pqclean
 release 0.6.4 s@example.invalid /tmp/share/updates
 pqs $PQ/project.key /tmp/share/updates/LATEST.txt
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_KEY=site: a .mldsa of the project key is not enough" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status'
 sed -i '/^UPDATE_KEY=/d' $OTR_CONF
 pqclean
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_KEY=any: OpenPGP of the site with the ML-DSA of the project (two keys that do not belong together): refused" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.4 ]'
 pqclean
 pqs $PQ/site.key /tmp/share/updates/LATEST.txt
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "share, UPDATE_KEY=any: OpenPGP and ML-DSA of the same signer (the site): taken" 'grep -q "^found 0.6.4 (share)" $U/status'
 # GitHub: the project post-quantum key in the image
 pqclean
@@ -463,37 +463,37 @@ rm -f /tmp/sc.conf /tmp/sc.conf.sig
 ok "UPDATE_MAJOR a version or empty" 'check x "UPDATE_MAJOR=0.4.1" && check x "UPDATE_MAJOR=" && ! check x "UPDATE_MAJOR=0.4 1!"'
 echo 0.4.0 >$OTR/VERSION
 release 0.4.2 p@example.invalid /tmp/share/updates 0.4.1
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "major update, managed: crossing it without UPDATE_MAJOR from the manager, not installed (nor unpacked at every check)" 'grep -q "^found 0.4.2 (share): major update (0.4.1), installed once it is released from the manager" $U/status &&
   [ ! -f $U/attempts-0.4.2 ] && [ ! -d $U/pkg-0.4.2 ]'
 echo UPDATE_MAJOR=0.4.0 >>$OTR_CONF
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "major update, managed: an older UPDATE_MAJOR is not enough" 'grep -q "major update (0.4.1), installed once it is released" $U/status && [ ! -f $U/attempts-0.4.2 ]'
 sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF
 echo UPDATE_MAJOR=0.4.1 >>$OTR_CONF
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "major update, managed: released by the manager (UPDATE_MAJOR), installed" 'grep -q "^found 0.4.2 (share): install started" $U/status'
 sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF
 rm -rf $U/pkg-* $U/attempts-*
 echo 0.4.1 >$OTR/VERSION
 rm -f /tmp/sdrun.att
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "major update already installed: the next ones install by themselves" 'grep -q "^found 0.4.2 (share): install started" $U/status'
 ok "the attempt is counted before systemd-run starts the install (its failure message reads the count)" '[ -s /tmp/sdrun.att ]'
 rm -rf $U/pkg-* $U/attempts-*
 : >/tmp/sdrun.fail
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 rm -f /tmp/sdrun.fail
 ok "an install systemd does not start uses up no attempt, and is said" 'grep -q "^ERROR 0.4.2: the install could not be started (systemd-run)" $U/status && [ ! -f $U/attempts-0.4.2 ]'
 rm -rf $U/pkg-* $U/attempts-*
 echo 0.4.2 >$OTR/VERSION
 echo "stand-in-package" >$OTR_LIB/packages-missing
 touch $U/packages-retry
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "an update that left packages missing says so in its status (DEGRADED)" 'grep -q "^up to date: 0.4.2 .*DEGRADED: missing packages stand-in-package" $U/status'
 rm -f $OTR_LIB/packages-missing $U/packages-retry
 r=0
-for a in "install ../x" "install 1.0 sideways"; do $OTR/auto-update.sh $a >/dev/null 2>&1 && r=1; done
+for a in "install ../x" "install 1.0 sideways"; do $OTR/run updates.main $a >/dev/null 2>&1 && r=1; done
 ok "auto-update.sh install refuses a version that is not a version, and a mode that is not downgrade" '[ $r = 0 ]'
 # a managed device installs only what the site published; the newest release of the project (updates\available\,
 # put there by the manager, signed by the project) newer than it is said at the sign-in screen, until the site
@@ -507,41 +507,41 @@ avail() {
   fi
 }
 avail 0.5.0 p@example.invalid
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "managed: a newer release of the project is said for the band, nothing installed of it" '[ "$(cat /run/openthinrdp-newer)" = "$(printf "version=0.5.0\nsecurity_missing=no")" ] && [ ! -d $U/pkg-0.5.0 ] && [ ! -f $U/attempts-0.5.0 ]'
 echo UPDATE_IGNORE=0.5.0 >>$OTR_CONF
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "managed: the version the site ignores is not said" '[ ! -f /run/openthinrdp-newer ]'
 # the fix came with the release before the newest one: a device older than it is told, one that has it is not
 avail 0.5.0 p@example.invalid $(cat $OTR/VERSION | awk -F. '{print $1"."$2"."$3+1}')
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "managed: a device older than the last release with security fixes is told of the newest one although the site ignores it" 'grep -qx "security_missing=yes" /run/openthinrdp-newer && grep -qx "version=0.5.0" /run/openthinrdp-newer'
 avail 0.5.0 p@example.invalid $(cat $OTR/VERSION)
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "managed: a device that has the last security fix is not told of a version the site ignores" '[ ! -f /run/openthinrdp-newer ]'
 sed -i '/^UPDATE_IGNORE=/d' $OTR_CONF
 avail 0.5.0 s@example.invalid
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "managed: an index of the newest release signed by another key than the project's is not said (the site key is not enough)" '[ "$REL_OK" = 1 ] && [ ! -f /run/openthinrdp-newer ]'
 avail 0.4.2 p@example.invalid
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "managed: the newest release no newer than the device is not said" '[ ! -f /run/openthinrdp-newer ]'
 avail 0.5.0 p@example.invalid
-$OTR/auto-update.sh check /tmp/share
-$OTR/auto-update.sh check-github >/dev/null 2>&1
+$OTR/run updates.main check /tmp/share
+$OTR/run updates.main check-github >/dev/null 2>&1
 ok "an update check from GitHub never keeps the band of a management folder" '[ ! -f /run/openthinrdp-newer ]'
 rm -rf /tmp/share/updates/available
 rm -rf $U/pkg-* $U/attempts-*
 echo 0.4.0 >$OTR/VERSION
 mv $OTR_LIB/central-common.conf /tmp/cc2
-$OTR/auto-update.sh check /tmp/share
+$OTR/run updates.main check /tmp/share
 ok "major update, no management folder: installed by itself, nothing asked" 'grep -q "^found 0.4.2 (share): install started" $U/status'
 mv /tmp/cc2 $OTR_LIB/central-common.conf
 rm -rf $U/pkg-* $U/attempts-* /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
 rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
 
-# --- packages by architecture (lib/common.sh): the package list and the .deb files of an update package
+# --- packages by architecture (lib/apt.sh): the package list and the .deb files of an update package
 PL=/src/image/packages.list
 ok "package list on amd64: GRUB, shim and the Intel driver, nothing of the Raspberry Pi" 'pkg_list amd64 $PL | grep -qx grub-efi-amd64-signed && pkg_list amd64 $PL | grep -qx shim-signed &&
   pkg_list amd64 $PL | grep -qx intel-media-va-driver && ! pkg_list amd64 $PL | grep -qx raspi-firmware && ! pkg_list amd64 $PL | grep -q "^#"'

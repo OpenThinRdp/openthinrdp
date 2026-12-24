@@ -134,7 +134,7 @@ MARK "15 off"
 SET DOT1X=off
 upto '[ "$(ST)" = off ]' 20
 ok "off: no supplicant" '[ "$(ST)" = off ] && ! DX pgrep -f "wpa_supplicant -D wired" >/dev/null'
-ok "secrets: never in the settings, the status or the events" 'DX /opt/openthinrdp/report.sh >/dev/null 2>&1; ! DX grep -rqE "Secret-Pw1|Wrong-Pw9|PRIVATE KEY" /etc/openthinrdp/openthinrdp.conf /run/openthinrdp-status.txt /var/log/openthinrdp/events.log'
+ok "secrets: never in the settings, the status or the events" 'DX /opt/openthinrdp/run report.run >/dev/null 2>&1; ! DX grep -rqE "Secret-Pw1|Wrong-Pw9|PRIVATE KEY" /etc/openthinrdp/openthinrdp.conf /run/openthinrdp-status.txt /var/log/openthinrdp/events.log'
 
 if [ "${WIFI:-1}" = 1 ] && modprobe -n mac80211_hwsim 2>/dev/null; then
   "$LAB/lab.sh" wifi-up >/dev/null
@@ -161,7 +161,7 @@ if [ "${WIFI:-1}" = 1 ] && modprobe -n mac80211_hwsim 2>/dev/null; then
   A wlan other-server "WPA-EAP WPA-EAP-SHA256" 1
   upto 'DX journalctl -q --no-pager -t wpa_supplicant | grep -q "Domain suffix mismatch"' 40
   ok "Wi-Fi, server of another name: not connected, the certificate refused" '! W | grep -q "^wpa_state=COMPLETED" && DX journalctl -q --no-pager -t wpa_supplicant | grep -q "Domain suffix mismatch"'
-  DX /opt/openthinrdp/report.sh >/dev/null 2>&1
+  DX /opt/openthinrdp/run report.run >/dev/null 2>&1
   ok "Wi-Fi: the report says the network is enterprise" 'DX grep -q "^WIFI_STATUS=.*(802.1X PEAP)" /run/openthinrdp-status.txt'
 fi
 

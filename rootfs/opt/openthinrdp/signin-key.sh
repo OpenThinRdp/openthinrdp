@@ -1,3 +1,3 @@
 #!/bin/sh
-# Signing in with a PIN or a badge (otr/signin), for the manager: it runs this path over SSH
+# The manager runs this path over SSH (signing in with a PIN or a badge, otr/signin).
 exec /opt/openthinrdp/run signin "$@"

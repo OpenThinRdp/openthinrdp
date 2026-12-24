@@ -151,14 +151,14 @@ cp $OTR_CONF /tmp/wf.conf
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/wf.cc
 printf 'WIFI_SSID_3=Branch\r\nWIFI_PSK_3=branchpass1\r\n' >$OTR_LIB/central-common.conf
 : >$OTR_EVENTS
-$OTR/central-apply.sh
-$OTR/central-apply.sh
+$OTR/run settings.folder
+$OTR/run settings.folder
 ok "central settings: the key of another network is a secret like WIFI_PSK: applied once, compared by hash, never shown" '[ "$(grep -c "central configuration applied" $OTR_EVENTS)" = 1 ] &&
   grep -q "WIFI_PSK_3(hidden)" $OTR_EVENTS && ! grep -q branchpass1 $OTR_EVENTS $OTR_LIB/central-status && grep -q "^in line" $OTR_LIB/central-status'
 rm -f $OTR_LIB/central-common.conf
 [ -f /tmp/wf.cc ] && mv /tmp/wf.cc $OTR_LIB/central-common.conf
 cp /tmp/wf.conf $OTR_CONF
-ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'reportrun && grep -q "^WIFI_NETWORKS=" /run/openthinrdp-status.txt && $OTR/stats.sh --print | grep -q "^otr_week wifi_networks=[0-9]"'
+ok "report and anonymous data: the networks by name in the status, by number only in the anonymous data" 'reportrun && grep -q "^WIFI_NETWORKS=" /run/openthinrdp-status.txt && $OTR/run stats --print | grep -q "^otr_week wifi_networks=[0-9]"'
 rm -f $WC /etc/openthinrdp/wifi-known
 : >$OTR_CONF
 # --- what went wrong, sent at once
@@ -190,44 +190,44 @@ sent() {
 drop() { echo "$(date '+%F %T') session of u DROPPED after 5 s (error 147, code 147): x" >>$OTR_EVENTS; }
 rm -f $L/stats-sent $L/stats-version $L/stats-errors-sent $L/stats-errors-checked
 printf 'ANON_STATS=full\n' >$OTR_CONF
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data: the first week sent, its version kept" '[ "$(sent)" = 1 ] && [ "$(cat $L/stats-version)" = "$(cat $OTR/VERSION)" ]'
 touch -d "-5 sec" $L/stats-sent
 sleep 1
 drop
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data: an error sent at once, alone (no week)" '[ "$(sent)" = 2 ] && [ "$(evs)" = otr_errors ]'
 sleep 1
 drop
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data: another error within 10 minutes waits" '[ "$(sent)" = 2 ]'
 touch -d "-11 min" $L/stats-errors-sent
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data: after 10 minutes the waiting error is sent" '[ "$(sent)" = 3 ] && [ "$(evs)" = otr_errors ]'
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data: nothing new, nothing sent" '[ "$(sent)" = 3 ]'
 echo 0.0.1 >$L/stats-version
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data: after an update the week is sent at once" '[ "$(sent)" = 4 ] && [ "$(evs)" = otr_week ] && [ "$(cat $L/stats-version)" = "$(cat $OTR/VERSION)" ]'
 rm -f $L/stats-version
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data: a device with no version sent yet (stamp of the week, no version) sends its week at once" '[ "$(sent)" = 5 ]'
 printf 'ANON_STATS=errors\n' >$OTR_CONF
 sleep 1
 touch -d "-11 min" $L/stats-errors-sent
 drop
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data, errors only: the error at once too" '[ "$(sent)" = 6 ] && [ "$(evs)" = otr_errors ]'
 rm -f $L/stats-first-connection
 sleep 1
 touch -d "-11 min" $L/stats-errors-sent
 echo "$(date '+%F %T') session of u opened (broker x)" >>$OTR_EVENTS
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data: the first desktop sent at once, then marked" '[ "$(sent)" = 7 ] && evs | grep -qw otr_first && [ -f $L/stats-first-connection ]'
 sleep 1
 touch -d "-11 min" $L/stats-errors-sent
 drop
-OTR_STATS_URL=$GU $OTR/stats.sh
+OTR_STATS_URL=$GU $OTR/run stats
 ok "anonymous data: the first desktop never again" '[ "$(sent)" = 8 ] && ! evs | grep -qw otr_first'
 kill $GS 2>/dev/null
 wait $GS 2>/dev/null

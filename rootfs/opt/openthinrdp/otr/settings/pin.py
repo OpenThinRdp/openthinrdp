@@ -1,6 +1,6 @@
 """The hash of the PIN of the settings: in a file of root, never in the settings files anyone can read.
 
-run settings.pin check | migrate (settings-pin.sh, the boot, apply.sh, install.sh). The value is
+run settings.pin check | migrate (otrd, the boot, otr/apply.py, install.sh). The value is
 pbkdf2-sha256:<iterations>:<salt>:<key>. The plain SHA-256 of the oldest settings is not taken by a save any more; one
 already on a device keeps working, and the salted form takes its place the first time the right PIN is typed."""
 
@@ -176,11 +176,11 @@ def main(arguments: list[str]) -> int:
     match arguments:
         case ["check"]:
             said = {Verdict.RIGHT: "ok", Verdict.WRONG: "wrong", Verdict.LOCKED: "locked"}
-            print(said[check(from_input(), "settings-pin.sh")])
+            print(said[check(from_input(), "settings.pin")])
         case ["migrate"]:
             migrate()
         case _:
-            print("usage: settings-pin.sh check | migrate", file=sys.stderr)
+            print("usage: run settings.pin check | migrate", file=sys.stderr)
             return 2
     return 0
 

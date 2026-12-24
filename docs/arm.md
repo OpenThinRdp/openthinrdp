@@ -115,7 +115,7 @@ Signed update packages work the same way and are the same packages for PCs and P
   `debs/` and `debs/<architecture>/` only the `.deb` files built for the device's architecture
   (`dpkg --print-architecture`) or for `all`, and installs only the packages of `packages.list` for its
   architecture. A Pi never tries an amd64 package, a PC never tries `raspi-firmware`.
-- Going back to an older version (`UPDATE_TO`, `auto-update.sh install <version> downgrade`) puts back the FreeRDP of
+- Going back to an older version (`UPDATE_TO`, `run updates.main install <version> downgrade`) puts back the FreeRDP of
   that package by the same rule.
 - Kernel and firmware come from Debian (security updates, `SECURITY_UPDATES=on`); `raspi-firmware` copies each new
   kernel and initramfs to the firmware partition.
@@ -135,7 +135,7 @@ Read and checked for x86 assumptions: every script of `rootfs/`, the image hook,
 | Video decoding | VA-API on Intel (`intel-media-va-driver`) | none (see [Performance](#performance)) |
 | USB disk of the system | — | a Pi often boots from a USB disk: the kiosk never passes the disk the system runs from to Windows (also with `USB_MODE=all` or in `USB_REDIRECT`), `otr/usb/hold.py` never switches its port off, and `apply.sh` unmounts only USB storage that `usb-mount.sh` mounted in `/media` (it could unmount `/boot/firmware` of a Pi booting from USB when `USB_MODE` changed). The same protects the live system of the ISO running from a stick |
 | Display | the driver of the GPU | `vc4` (display) and `v3d` (3D) are two DRM devices: `30-openthinrdp-vc4.conf` makes X use `vc4` (as Raspberry Pi OS does). CMA 256 MB for the display buffers (Debian's default 64 MB is short for 4K or two monitors) |
-| 802.1X (`DOT1X`), enterprise Wi-Fi | `wpa_supplicant -D wired` on each wired adapter, `nl80211` for Wi-Fi | the same: the Pi's Ethernet is `eth0` (a wired adapter for `apply.sh` and `dot1x.sh`) and its Wi-Fi `wlan0` (`brcmfmac`, firmware in `firmware-brcm80211`); `openssl` and `wpasupplicant` are in the arm64 list too. Untested on a board |
+| 802.1X (`DOT1X`), enterprise Wi-Fi | `wpa_supplicant -D wired` on each wired adapter, `nl80211` for Wi-Fi | the same: the Pi's Ethernet is `eth0` (a wired adapter for the settings and 802.1X) and its Wi-Fi `wlan0` (`brcmfmac`, firmware in `firmware-brcm80211`); `openssl` and `wpasupplicant` are in the arm64 list too. Untested on a board |
 | `/dev/ttyS0` as COM1 | the PC's serial port | the same rule; on the Pi the serial console is `ttyS1` (pins 8/10) |
 
 **Physical security.** On a PC the TPM keeps the management folder password, the Wi-Fi key and the SSH host keys

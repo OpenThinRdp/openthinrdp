@@ -1,7 +1,6 @@
-# Debian packages and room on the disk, for everything that installs on the device: the software
-# updates (auto-update.sh, install.sh of a package), the firmware of the hardware (firmware.sh), Debian's own
-# security updates (security-updates.sh room), the parts installed at their first use (need.sh) and the browser
-# chosen (browser-install.sh). Sourced after lib/common.sh.
+# Debian packages and room on the disk for the installer of an update package (install.sh), in shell because it runs on
+# a device that may be old or half updated (otr/apt.py and otr/disk.py are what the device itself uses); the package
+# lists for the builders of the images too. Sourced, after lib/common.sh where it installs.
 #
 # Why: an IGEL with a 4 GB flash disk filled it up. apt checks the room for what it downloads, never for what
 # dpkg then unpacks, and unattended-upgrades checks nothing: a disk full in the middle of dpkg leaves half-installed
@@ -10,6 +9,39 @@
 
 # what always stays free on / after an install: room for the logs, the settings and a session (MB)
 OTR_DISK_RESERVE_MB=${OTR_DISK_RESERVE_MB:-150}
+
+# architecture of this device: amd64 on a PC, arm64 on a Raspberry Pi (OTR_ARCH: the tests)
+otr_arch() { echo "${OTR_ARCH:-$(dpkg --print-architecture 2>/dev/null)}"; }
+# pkg_list ARCH FILE: the packages of a package list (image/packages.list) for one architecture: what is between
+# "#if ARCHITECTURES <arch>..." (or "#nif") and "#endif" only when it applies, no comments, no empty lines
+pkg_list() {
+  awk -v a="$1" '
+    /^#if ARCHITECTURES / { s = 1; for (i = 3; i <= NF; i++) if ($i == a) s = 0; next }
+    /^#nif ARCHITECTURES / { s = 0; for (i = 3; i <= NF; i++) if ($i == a) s = 1; next }
+    /^#endif/ { s = 0; next }
+    /^[[:space:]]*(#|$)/ { next }
+    !s { print $1 }
+  ' "$2"
+}
+# pkg_debs DIR: the .deb files of an unpacked update package for this device: debs/*.deb and debs/<architecture>/*.deb,
+# and of those only the ones built for its architecture or for all: an arm64 device never gets the amd64 FreeRDP
+pkg_debs() {
+  local a d x
+  a=$(otr_arch)
+  for d in "$1"/debs/*.deb "$1/debs/$a"/*.deb; do
+    [ -f "$d" ] || continue
+    x=$(dpkg-deb -f "$d" Architecture 2>/dev/null)
+    if [ "$x" = all ] || [ "$x" = "$a" ]; then echo "$d"; fi
+  done
+}
+
+# apt_has PACKAGE: installed. Not one removed whose settings stayed, which "dpkg -s" still answers for
+apt_has() { [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
+# apt_missing PACKAGES...: those not installed, one a line
+apt_missing() {
+  local p
+  for p; do apt_has "$p" || echo "$p"; done
+}
 
 # disk_free_kb [PATH]: the kB free on the file system of PATH (/ by default): df's "available", without the blocks
 # kept for root (a full disk is full for the kiosk account first)
@@ -107,12 +139,11 @@ apt_purge() { DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 
 # apt_purge_only ALLOW PACKAGES...: those of PACKAGES installed, removed with their settings, and never anything else
 # apt would take with them (what depends on them) unless its name matches the extended regular expression ALLOW ('':
 # nothing else at all), checked first in apt's simulation. Nothing on the output when done (or nothing to do);
-# otherwise why not, and then nothing is removed. The firmware of other hardware (firmware.sh), the live packages at
-# the end of an installation (install-finish.sh), the packages the image no longer has (install.sh of an update).
+# otherwise why not, and then nothing is removed.
 apt_purge_only() {
   local allow=$1 p=() x other sim
   shift
-  for x in "$@"; do dpkg-query -W -f '${db:Status-Abbrev}' "$x" 2>/dev/null | grep -q '^ii' && p+=("$x"); done
+  for x in "$@"; do apt_has "$x" && p+=("$x"); done
   [ ${#p[@]} -gt 0 ] || return 0
   sim=$(LC_ALL=C apt-get -s purge "${p[@]}" 2>&1) || {
     echo "apt simulation failed: $sim"

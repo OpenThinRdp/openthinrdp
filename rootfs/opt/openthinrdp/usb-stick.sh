@@ -1,4 +1,3 @@
 #!/bin/sh
-# The stick of a site written on a USB stick of this device (otr/usb/stick.py), for the manager: it runs this path over
-# SSH
+# The manager runs this path over SSH (the stick of a site, otr/usb/stick.py).
 exec /opt/openthinrdp/run usb.stick "$@"

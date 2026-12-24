@@ -37,7 +37,7 @@ on_new() { [ "$(systemctl is-enabled networking.service)" = masked ] &&
   systemctl is-active -q systemd-networkd systemd-resolved &&
   ! pgrep -x dhcpcd >/dev/null && [ -L /etc/resolv.conf ]; }
 OTR=/opt/openthinrdp
-NET=$OTR/network.sh
+NET="$OTR/run net.migrate"
 
 # networkd in a container: no udev there, which it sees from a read-only /sys. resolv.conf: docker mounts its own
 mount -o remount,ro /sys
@@ -116,10 +116,10 @@ ok "switched: the files are networkd's, no key in them" 'ls /etc/systemd/network
 
 echo "--- settings"
 printf 'NETMODE=static\nIPADDR=10.9.0.10\nNETMASK=255.255.255.0\nGATEWAY=10.9.0.1\nDNS1=10.9.0.1\nDOMAIN=corp.local\nMGMT_SHARE=//server.corp.local/thin\n' >/etc/openthinrdp/openthinrdp.conf
-$OTR/apply.sh now
+$OTR/run apply now
 ok "fixed address, gateway and DNS of the settings" 'upto "[ \"\$(addr)\" = 10.9.0.10/24 ]" && ip route show default | grep -q "via 10.9.0.1" && resolvectl dns enlan0 | grep -q 10.9.0.1 && upto reaches'
 printf 'DOMAIN=corp.local\nMGMT_SHARE=//server.corp.local/thin\n' >/etc/openthinrdp/openthinrdp.conf
-$OTR/apply.sh now
+$OTR/run apply now
 ok "back to DHCP" 'upto "addr | grep -q \"^10.9.0.[5-9]\"" && upto reaches'
 ip link add enx0 type veth peer name lan1 netns lan
 ip -n lan addr add 10.8.8.1/24 dev lan1
