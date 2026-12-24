@@ -4133,6 +4133,7 @@ SvcUndoGmsaNotOurs = {0} stays in the domain: the manager did not make it.
 SvcUndoGroupMembers = The group {0} stays: it has other members.
 SvcUndoShare = Rights on {0} not taken away: {1}
 SvcUndoAd = {0} and its group not removed from the domain: {1}
+SvcUndoLeft = {0} is still there: delete it by hand.
 SvcBadAccount = The account is written DOMAIN\name (a gMSA DOMAIN\name$).
 SvcBadPort = The port is a number from 1 to 65535.
 SvcBadCert = Choose a certificate.

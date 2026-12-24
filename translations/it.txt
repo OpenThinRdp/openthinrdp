@@ -4133,6 +4133,7 @@ SvcUndoGmsaNotOurs = {0} resta nel dominio: non l'ha creato il gestore.
 SvcUndoGroupMembers = Il gruppo {0} resta: ha altri membri.
 SvcUndoShare = Permessi su {0} non tolti: {1}
 SvcUndoAd = {0} e il suo gruppo non tolti dal dominio: {1}
+SvcUndoLeft = {0} c'è ancora: cancellalo a mano.
 SvcBadAccount = L'account si scrive DOMINIO\nome (un gMSA DOMINIO\nome$).
 SvcBadPort = La porta è un numero da 1 a 65535.
 SvcBadCert = Scegli un certificato.

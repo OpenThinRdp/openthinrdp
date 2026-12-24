@@ -4133,6 +4133,7 @@ SvcUndoGmsaNotOurs = {0} blijft in het domein: de beheerder heeft het niet gemaa
 SvcUndoGroupMembers = De groep {0} blijft: hij heeft andere leden.
 SvcUndoShare = Rechten op {0} niet ingetrokken: {1}
 SvcUndoAd = {0} en zijn groep niet uit het domein verwijderd: {1}
+SvcUndoLeft = {0} is er nog: verwijder het handmatig.
 SvcBadAccount = Het account wordt geschreven als DOMEIN\naam (een gMSA DOMEIN\naam$).
 SvcBadPort = De poort is een getal van 1 tot 65535.
 SvcBadCert = Kies een certificaat.
