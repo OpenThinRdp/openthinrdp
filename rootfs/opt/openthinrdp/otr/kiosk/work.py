@@ -11,6 +11,7 @@ from gi.repository import Gio
 
 from .. import device, events, freerdp, paths, shell, tasks
 from ..conf import Layers
+from ..session.site_scripts import script_event
 from . import firststart, xserver
 from .monitors import Monitors
 from .screens import update
@@ -78,6 +79,7 @@ async def _video_engine(kiosk: Kiosk) -> None:
 
 async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     (paths.KIOSK_RUN / paths.SESSION_USER).unlink(missing_ok=True)  # a session that ended with the kiosk of before
+    await script_event("script.end", code="")  # its script of the end, if it had a script at all
     Manager(Bars())  # before the first window, and as long as this program
     settings = Layers()
     monitors = Monitors(settings)

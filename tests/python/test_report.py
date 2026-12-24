@@ -473,6 +473,22 @@ class Status(unittest.TestCase):
         self.assertEqual((status.signin_field("tpm")(given), status.signin_field("fails")(given)), ("yes", "3"))
         self.assertEqual(status.signin_people(given), "p1:cert:PESA-1 p2:password:ROSSI")
 
+    def test_the_last_runs_of_the_scripts(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        (Path(folder.name) / "scripts-last").write_text("end=b|124|2027-03-01T10:00\nstart=a|0|2027-03-01T09:00\n")
+        fakes.patch_all(self, ((paths, "STATE", Path(folder.name)),))
+        found = {key: read(mock.Mock()) for key, read in status.VALUES if key.startswith("SCRIPT_")}
+        self.assertEqual(
+            found,
+            {
+                "SCRIPT_START": "a|0|2027-03-01T09:00",
+                "SCRIPT_SESSION": None,
+                "SCRIPT_END": "b|124|2027-03-01T10:00",
+                "SCRIPT_JOB": None,
+            },
+        )
+
     def test_a_name_from_outside_adds_no_line(self) -> None:
         self.assertEqual(status.line("USB", "a\nSOFTWARE=fake\x7f"), "USB=aSOFTWARE=fake")
 

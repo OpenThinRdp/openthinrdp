@@ -7,7 +7,7 @@ import socket
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from . import conf, device, events, files, paths, shell, texts
+from . import conf, device, events, files, paths, scripts, shell, texts
 from .asking import cancelled, switch_off, window
 from .daytime import clock, latest
 from .updates import work
@@ -20,7 +20,7 @@ WHY = {
     "off": "switched on after the time",
     "waiting": "remote session open",
     "cancelled": "by the user of the device",
-    "failed": "an action this version does not know",
+    "failed": "an action or a script this device cannot run",
 }
 
 
@@ -139,6 +139,9 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
             elif job.forced or device.session() is None:  # a session may have started during the warning
                 results.put(job, at, "done")
                 switch_off("reboot" if job.action == "restart" else "poweroff")
+        case "script":
+            started = scripts.launch("job", job.text.strip())
+            results.put(job, at, "done" if started else "failed")
         case _:
             results.put(job, at, "failed")
 

@@ -371,6 +371,8 @@ HOST_FOOTER = %s  ·  IP 地址 %s  ·  %s
 HOST_IP = %s  ·  IP 地址 %s
 BAD_GROUP = 分组：只能有字母、数字、点、连字符或下划线
 BAD_SITE_ID = 站点 ID：由管理器生成的 ID，请勿手动修改
+BAD_SCRIPT = 脚本名称：1 到 40 个字母、数字、- 或 _
+BAD_SCRIPT_LOCKED = 脚本由管理员设置，不能在此设备上修改：%s
 NET_CABLE = 有线
 NET_NONE = 无网络
 NET_NOIP = 无地址
@@ -837,6 +839,12 @@ Label_MGMT_SHARE = 设备的管理文件夹
 Help_SHUTDOWN_SECS = 用户断开连接后多少秒关机（0 = 从不，最大 3600）。
 Help_SESSION_BAR = 会话顶部的 FreeRDP 工具栏，带一个关闭按钮（会话仍在电脑上保持打开，与“断开连接”相同）。关闭：用户从 Windows 退出会话（开始 > 用户 > 断开连接或注销）。需要 OpenThinRDP 0.3.6。
 Help_SESSION_CLOSE_KEY = 以同样方式关闭会话的组合键，例如 Ctrl+Alt+Q：Ctrl、Alt 或 Win（以及 Shift）加一个键；这些按键不会发送给 Windows。留空 = 无。需要 OpenThinRDP 0.3.6。
+Label_SCRIPT_START = 设备就绪时运行的脚本
+Help_SCRIPT_START = 管理文件夹中某个脚本的名称（不含 .sh），每次启动且设备就绪时运行一次。需要签名配置。留空 = 无。需要 OpenThinRDP 0.5.0。
+Label_SCRIPT_SESSION = 会话打开时运行的脚本
+Help_SCRIPT_SESSION = 管理文件夹中某个脚本的名称（不含 .sh），会话打开时运行；同一会话的自动重连不会再次运行。需要签名配置。留空 = 无。需要 OpenThinRDP 0.5.0。
+Label_SCRIPT_END = 会话结束时运行的脚本
+Help_SCRIPT_END = 管理文件夹中某个脚本的名称（不含 .sh），会话结束时运行，无论结束原因。需要签名配置。留空 = 无。需要 OpenThinRDP 0.5.0。
 Label_SIGNIN = 登录方式
 Help_SIGNIN = password = 照常使用密码；pin = 本人的 PIN；badge = 本人在读卡器上刷工卡或二维码卡；badge-pin = 先刷工卡或二维码卡，再输入 PIN。人员在管理器的“访问”页面注册；没有 TPM 2.0 的设备使用密码登录。需要 OpenThinRDP 0.5.0。 仅用工牌时，工牌号码是唯一的秘密：125 kHz 工牌可用廉价读卡器读取或复制，因此这类读卡器请使用 badge-pin。
 Label_SIGNIN_PASSWORD = 也可用 Windows 密码

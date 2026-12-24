@@ -14,8 +14,9 @@ from ..settings import central, values
 from ..tasks import first
 from . import after, shell_seen, tell, watch
 from .after import Attempt, Hand, Memory, Next, Outcome, Step
-from .person import Message, ok, Person
+from .person import Message, Person, ok
 from .progress import Progress, Stage
+from .site_scripts import script_event
 from .waits import Cancelled, Waits
 
 ATTEMPTS = 8
@@ -40,6 +41,7 @@ class Kept:
     memory: Memory = field(default_factory=Memory)  # of the last sign-in: after.py counts with it
     reclaimed: set[str] = field(default_factory=set)  # USB devices given back to their driver
     helped: str = ""  # the connection help shown last: a desktop after it is counted
+    code: str = ""  # of the last run of FreeRDP, for the script of the end
 
 
 class _Tries:
@@ -304,10 +306,12 @@ class _Tries:
         )
         with self.desk.window():
             remembering = asyncio.create_task(self._remember(settings, address))
+            script = asyncio.create_task(script_event("script.session", user=self.who.user, computer=name))
             try:
                 return await watch.opened(freerdp, self.who, self.desk, self.person, settings)
             finally:
                 await remembering
+                await script
 
     def _times(self, progress: Progress) -> None:
         """The broker, the machine made ready, Windows until the window. One PC alone has no machine to wait for."""
@@ -384,6 +388,15 @@ async def _shown(last: Next, who: Who, desk: Desk, person: Person, kept: Kept) -
 
 async def session(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     """From the sign-in to what the kiosk shows next. A session that drops is opened again without asking."""
+    kept.code = ""
+    try:
+        return await _until_over(who, desk, person, kept)
+    finally:
+        await script_event("script.end", code=kept.code)
+
+
+async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
+    """One run after another, until the session is not opened again."""
     settings = conf.Layers()
     for name in (paths.CLOSED_BY_MANAGER, paths.CLOSED_BY_KEY):
         (desk.run / name).unlink(missing_ok=True)
@@ -393,6 +406,7 @@ async def session(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     while True:
         tries = _Tries(who, desk, person, kept, again=again)
         last = await tries.run()
+        kept.code = str(tries.code) if tries.code is not None and tries.code >= 0 else ""
         match last.do:
             case Outcome.DROPPED:
                 drops = 1 if tries.seconds >= LASTING else drops + 1

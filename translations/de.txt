@@ -371,6 +371,8 @@ HOST_FOOTER = %s  ·  IP-Adresse %s  ·  %s
 HOST_IP = %s  ·  IP-Adresse %s
 BAD_GROUP = Gruppe: nur Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich
 BAD_SITE_ID = Standort-ID: eine vom Manager erzeugte ID, nicht von Hand ändern
+BAD_SCRIPT = Skriptname: 1 bis 40 Buchstaben, Ziffern, - oder _
+BAD_SCRIPT_LOCKED = Die Skripte legt der Administrator fest, nicht dieses Gerät: %s
 NET_CABLE = Kabel
 NET_NONE = Kein Netzwerk
 NET_NOIP = keine Adresse
@@ -837,6 +839,12 @@ Label_MGMT_SHARE = Verwaltungsordner der Geräte
 Help_SHUTDOWN_SECS = Sekunden bis zum Ausschalten, nachdem der Benutzer die Verbindung getrennt hat (0 = nie, max. 3600).
 Help_SESSION_BAR = Die Leiste von FreeRDP oben in der Sitzung, mit einer Schaltfläche zum Schließen (die Sitzung bleibt auf dem Computer offen, wie bei Trennen). Aus: Die Benutzer verlassen die Sitzung über Windows (Start > Benutzer > Trennen oder Abmelden). Braucht OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = Eine Tastenkombination, die die Sitzung auf dieselbe Weise schließt, z. B. Strg+Alt+Q: Strg, Alt oder Win (und Umschalt) mit einer Taste; die Tasten werden nicht an Windows gesendet. Leer = keine. Braucht OpenThinRDP 0.3.6.
+Label_SCRIPT_START = Skript, wenn das Gerät bereit ist
+Help_SCRIPT_START = Name (ohne .sh) eines Skripts des Verwaltungsordners, das bei jedem Start einmal ausgeführt wird, sobald das Gerät bereit ist. Braucht signierte Konfiguration. Leer = keines. Braucht OpenThinRDP 0.5.0.
+Label_SCRIPT_SESSION = Skript beim Öffnen einer Sitzung
+Help_SCRIPT_SESSION = Name (ohne .sh) eines Skripts des Verwaltungsordners, das beim Öffnen einer Sitzung ausgeführt wird; eine Wiederverbindung derselben Sitzung führt es nicht erneut aus. Braucht signierte Konfiguration. Leer = keines. Braucht OpenThinRDP 0.5.0.
+Label_SCRIPT_END = Skript nach dem Ende einer Sitzung
+Help_SCRIPT_END = Name (ohne .sh) eines Skripts des Verwaltungsordners, das nach dem Ende einer Sitzung ausgeführt wird, gleich aus welchem Grund. Braucht signierte Konfiguration. Leer = keines. Braucht OpenThinRDP 0.5.0.
 Label_SIGNIN = Anmelden mit
 Help_SIGNIN = password = wie immer; pin = die PIN der Person; badge = der Ausweis oder die QR-Karte der Person am Lesegerät; badge-pin = der Ausweis oder die QR-Karte, dann die PIN. Personen werden auf der Seite Zugang des Managers registriert; ein Gerät ohne TPM 2.0 meldet sich mit dem Kennwort an. Erfordert OpenThinRDP 0.5.0. Beim Badge allein ist die Nummer des Badges das einzige Geheimnis: Ein 125-kHz-Badge lässt sich mit einem billigen Lesegerät auslesen oder kopieren, daher bei diesen Lesegeräten badge-pin verwenden.
 Label_SIGNIN_PASSWORD = Auch das Windows-Kennwort

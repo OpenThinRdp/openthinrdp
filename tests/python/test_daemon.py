@@ -121,6 +121,16 @@ class Daemon(unittest.TestCase):
         self.assertEqual(client.ask("work").code, TOO_LONG)
         self.assertLess(time.monotonic() - start, 10)
 
+    def test_the_events_of_the_session_take_no_name_of_a_script(self) -> None:
+        for name, given in (
+            ("script.session", {"user": "ann", "computer": "vm1", "name": "x"}),
+            ("script.end", {"code": "0", "name": "x"}),
+            ("script.end", {"code": "1;id"}),
+        ):
+            self.assertIsNotNone(fields.wrong(OPERATIONS[name].fields, given), given)
+        for name in ("script.session", "script.end"):
+            self.assertEqual(OPERATIONS[name].words[1], "scripts")
+
     def test_the_kiosk_gone_the_work_ends_all_the_same(self) -> None:
         end = self.room / "end"
         self.start(work=Script((self.program(f"for i in 1 2 3 4 5; do echo $i; sleep 0.1; done; touch {end}"),)))

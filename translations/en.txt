@@ -371,6 +371,8 @@ HOST_FOOTER = %s  ·  IP %s  ·  %s
 HOST_IP = %s  ·  IP %s
 BAD_GROUP = Group: letters, digits, dot, dash or underscore only
 BAD_SITE_ID = Site id: an id the manager makes, not to be changed by hand
+BAD_SCRIPT = Script name: 1 to 40 letters, digits, - or _
+BAD_SCRIPT_LOCKED = The scripts are set by the administrator, not from this device: %s
 NET_CABLE = Cable
 NET_NONE = No network
 NET_NOIP = no address
@@ -837,6 +839,12 @@ Label_MGMT_SHARE = Management folder of the devices
 Help_SHUTDOWN_SECS = Seconds before switching off after the user disconnects (0 = never, max 3600).
 Help_SESSION_BAR = FreeRDP's bar at the top of the session, with a button that closes it (the session stays open on the computer, as with Disconnect). Off: people leave the session from Windows (Start > user > Disconnect or Sign out). Needs OpenThinRDP 0.3.6.
 Help_SESSION_CLOSE_KEY = A key combination that closes the session the same way, e.g. Ctrl+Alt+Q: Ctrl, Alt or Win (and Shift) with one key; the keys are not sent to Windows. Empty = none. Needs OpenThinRDP 0.3.6.
+Label_SCRIPT_START = Script when the device is ready
+Help_SCRIPT_START = Name (without .sh) of a script of the management folder, run once at every start, when the device is ready. Needs signed configuration. Empty = none. Needs OpenThinRDP 0.5.0.
+Label_SCRIPT_SESSION = Script when a session opens
+Help_SCRIPT_SESSION = Name (without .sh) of a script of the management folder, run when a session opens; a reconnection of the same session does not run it again. Needs signed configuration. Empty = none. Needs OpenThinRDP 0.5.0.
+Label_SCRIPT_END = Script when a session is over
+Help_SCRIPT_END = Name (without .sh) of a script of the management folder, run when a session is over, for whatever reason. Needs signed configuration. Empty = none. Needs OpenThinRDP 0.5.0.
 Label_SIGNIN = Sign in with
 Help_SIGNIN = password = as always; pin = the PIN of the person; badge = the badge or the QR card of the person on the reader; badge-pin = the badge or the QR card, then the PIN. People are enrolled on the Access page of the manager; a device without a TPM 2.0 signs in with the password. Needs OpenThinRDP 0.5.0. With badge alone the number of the badge is the only secret: a 125 kHz badge can be read or copied with a cheap reader, so use badge-pin with those readers.
 Label_SIGNIN_PASSWORD = Also the Windows password

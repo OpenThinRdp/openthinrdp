@@ -46,6 +46,7 @@
 @color       ^#[0-9a-fA-F]{6}$
 @repo        ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$
 @group       ^[A-Za-z0-9._-]{1,64}$
+@script      ^[A-Za-z0-9_-]{1,40}$
 @netbios     ^[A-Za-z0-9]([A-Za-z0-9-]{0,13}[A-Za-z0-9])?$
 @eapid       ^[A-Za-z0-9._@\\/$ +-]{1,253}$
 @siteid      ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
@@ -57,6 +58,7 @@
 &fixed TPM_SECRETS DOT1X EAP_IDENTITY EAP_ANONYMOUS EAP_CA EAP_SERVER_NAME EAP_PASSWORD VPN VPN_SERVER VPN_SERVER_KEY
 &fixed VPN_ADDRESS VPN_ROUTES VPN_DNS USB_MODE USB_REDIRECT USB_LOCAL WEB_BUTTON WEB_URL WEB_ALLOW BROWSER KIOSK_URL
 &fixed ANON_STATS
+&fixed SCRIPT_START SCRIPT_SESSION SCRIPT_END
 &fixed SIGNIN SIGNIN_PASSWORD SIGNIN_DESKTOP SIGNIN_LOCK SIGNIN_KDCS SIGNIN_NETBIOS BADGE_READER
 
 %onoff       choice off on=yes,true,1,si,sì,attivo,acceso
@@ -215,6 +217,9 @@ MGMT_USER           user? BAD_MGMT_USER
 REPORT_INTERVAL     interval
 LIVE_PERSISTENCE    onoff
 ANON_STATS          choice! full=on,yes,1,true,all,completo,tutto,volledig errors=errori,error,errors-only,fouten off=no,0,false,disattivato,spento,uit
+SCRIPT_START        script? BAD_SCRIPT
+SCRIPT_SESSION      script? BAD_SCRIPT
+SCRIPT_END          script? BAD_SCRIPT
 
 [-]
 DEVICE_GROUP        group? BAD_GROUP

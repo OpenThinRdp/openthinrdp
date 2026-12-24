@@ -191,7 +191,7 @@ class Effects(unittest.TestCase):
         self.assertIn(("systemctl", "start", "--no-block", "openthinrdp-report.service"), self.ran)
         self.assertTrue((self.dir / "now").exists())
         self.assertEqual([line.split("=")[0] for line in self.last().split()], ["m", "u", "x"])
-        self.assertIn("job x (format): failed, an action this version does not know", self.events)
+        self.assertIn("job x (format): failed, an action or a script this device cannot run", self.events)
 
     def test_a_time_with_a_zone_stops_no_other_job(self) -> None:
         zoned = datetime(2027, 3, 1, 9, 0, tzinfo=timezone.utc).astimezone().replace(tzinfo=None)

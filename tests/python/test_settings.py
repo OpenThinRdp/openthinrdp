@@ -247,6 +247,25 @@ class Kiosk(unittest.TestCase):
             with self.assertRaises(kiosk.Refused, msg=str(given)):
                 self.pending(given, with_pin=with_pin)
 
+    def test_the_scripts_are_not_the_kiosk_s_to_choose(self) -> None:
+        kiosk.scripts_locked(check({"SCRIPT_START": ""}))
+        with mock.patch.object(kiosk.events, "event"):
+            for key in ("SCRIPT_START", "SCRIPT_SESSION", "SCRIPT_END"):
+                with self.assertRaises(kiosk.Refused, msg=key):
+                    kiosk.scripts_locked(check({key: "a"}))
+
+    def test_a_save_of_the_kiosk_with_a_script_is_refused_even_with_the_pin(self) -> None:
+        with mock.patch.object(pin, "check", return_value=pin.Verdict.RIGHT), mock.patch.object(save, "store") as store:
+            with mock.patch.object(central, "keys", return_value=None), self.assertRaises(kiosk.Refused):
+                save._run(check({"SCRIPT_END": "a"}), Device(from_kiosk=True), texts.Texts("en"), only_check=False)
+        store.assert_not_called()
+
+    def test_the_name_of_a_script(self) -> None:
+        for good in ("a", "set-volume_2", "x" * 40, ""):
+            self.assertEqual(said(check({"SCRIPT_START": good})), [], good)
+        for bad in ("a.sh", "../a", "a b", "x" * 41):
+            self.assertEqual(said(check({"SCRIPT_START": bad})), ["BAD_SCRIPT"], bad)
+
 
 class Texts(unittest.TestCase):
     def test_a_value_is_never_a_format(self) -> None:
