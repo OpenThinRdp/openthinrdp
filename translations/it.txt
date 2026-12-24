@@ -3976,7 +3976,6 @@ WebAccSearchHint = es. rossi, admin, IT
 WebAccSearchBtn = Cerca nel dominio
 WebAccAddBtn = Aggiungi
 WebAccPickOne = Scegli un risultato con un clic, o scrivi DOMINIO\nome.
-WebAccPicked = Scelto: {0}
 WebAccGroup = gruppo
 WebAccUser = utente
 WebAccNone = Nessun risultato.

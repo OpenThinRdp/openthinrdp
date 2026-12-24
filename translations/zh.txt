@@ -3976,7 +3976,6 @@ WebAccSearchHint = 例如 john、admin、IT
 WebAccSearchBtn = 在域中搜索
 WebAccAddBtn = 添加
 WebAccPickOne = 单击选择一个结果，或输入 DOMAIN\name。
-WebAccPicked = 已选择：{0}
 WebAccGroup = 组
 WebAccUser = 用户
 WebAccNone = 没有结果。
