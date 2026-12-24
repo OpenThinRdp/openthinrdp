@@ -2730,6 +2730,7 @@ AccAddAsk_code = 新管理器账户的名称（字母、数字、点、短横线
 AccAdded = {0} 的访问权限：{1}。
 AccAddFailed = 无法添加 {0}：{1}
 AccRemoveAsk = 删除 {0} 的访问权限吗？
+AccRemoveNeeds = 以下账户需要设置新密码，否则也会失去访问权限：{0}。
   | 
   | 保管库的内容会获得新密钥，因此旧访问权限的副本打不开任何新内容。域账户会自动跟随；这些账户现在需要新密码：{1}。没有设置新密码的账户也会被删除。
 AccNewPasswordFor = {0} 的新密码，输入两次。取消 = 该访问权限也会被删除。
@@ -3158,6 +3159,7 @@ CmdNew = 新建命令
 CmdEdit = 更改
 CmdRemove = 删除
 CmdSignAll = 全部签名
+CmdSignAsk = 用站点密钥签名这些尚未签名的命令吗：{0}？
 CmdConfRemove = 删除命令 {0} 吗？
 CmdF_Where = 适用于（hosts、dcs、brokers、sql、servers、vms 或名称）
 CmdF_Level = 谁可以运行

@@ -2730,6 +2730,7 @@ AccAddAsk_code = Der Name des neuen Kontos des Managers (Buchstaben, Ziffern, Pu
 AccAdded = Zugang für {0}: {1}.
 AccAddFailed = {0} konnte nicht hinzugefügt werden: {1}
 AccRemoveAsk = Den Zugang von {0} entfernen?
+AccRemoveNeeds = Diese brauchen ein neues Passwort, sonst verlieren auch sie den Zugang: {0}.
   | 
   | Der Inhalt des Tresors erhält einen neuen Schlüssel, damit eine Kopie des alten Zugangs nichts Neues öffnet. Die Domänenkonten folgen von selbst; diese brauchen jetzt ein neues Kennwort: {1}. Eines, das kein neues Kennwort erhält, wird ebenfalls entfernt.
 AccNewPasswordFor = Das neue Kennwort von {0}, zweimal. Abbrechen = dieser Zugang wird ebenfalls entfernt.
@@ -3158,6 +3159,7 @@ CmdNew = Neuer Befehl
 CmdEdit = Ändern
 CmdRemove = Entfernen
 CmdSignAll = Alle signieren
+CmdSignAsk = Diese noch nicht signierten Befehle mit dem Schlüssel des Standorts signieren: {0}?
 CmdConfRemove = Den Befehl {0} entfernen?
 CmdF_Where = Für (hosts, dcs, brokers, sql, servers, vms oder Namen)
 CmdF_Level = Wer ihn ausführen darf

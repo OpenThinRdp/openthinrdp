@@ -2730,6 +2730,7 @@ AccAddAsk_code = Le nom du nouveau compte du gestionnaire (lettres, chiffres, po
 AccAdded = Accès pour {0} : {1}.
 AccAddFailed = Impossible d'ajouter {0} : {1}
 AccRemoveAsk = Supprimer l'accès de {0} ?
+AccRemoveNeeds = Ceux-ci ont besoin d'un nouveau mot de passe, sinon ils perdent aussi leur accès : {0}.
   | 
   | Le contenu du coffre-fort reçoit une nouvelle clé, de sorte qu'une copie de l'ancien accès n'ouvre rien de nouveau. Les comptes de domaine suivent d'eux-mêmes ; ceux-ci ont maintenant besoin d'un nouveau mot de passe : {1}. Celui qui reste sans nouveau mot de passe est également supprimé.
 AccNewPasswordFor = Le nouveau mot de passe de {0}, deux fois. Annuler = cet accès est également supprimé.
@@ -3158,6 +3159,7 @@ CmdNew = Nouvelle commande
 CmdEdit = Modifier
 CmdRemove = Supprimer
 CmdSignAll = Tout signer
+CmdSignAsk = Signer avec la clé du site ces commandes, pas encore signées : {0} ?
 CmdConfRemove = Supprimer la commande {0} ?
 CmdF_Where = Pour (hosts, dcs, brokers, sql, servers, vms ou noms)
 CmdF_Level = Qui peut l'exécuter

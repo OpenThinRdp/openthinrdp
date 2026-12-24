@@ -2730,6 +2730,7 @@ AccAddAsk_code = The name of the new account of the manager (letters, digits, do
 AccAdded = Access for {0}: {1}.
 AccAddFailed = {0} could not be added: {1}
 AccRemoveAsk = Remove the access of {0}?
+AccRemoveNeeds = These need a new password, or lose their access too: {0}.
   | 
   | The content of the vault gets a new key, so a copy of the old access opens nothing new. The domain accounts follow by themselves; these need a new password now: {1}. One left without a new password goes too.
 AccNewPasswordFor = The new password of {0}, twice. Cancel = this access goes too.
@@ -3158,6 +3159,7 @@ CmdNew = New command
 CmdEdit = Change
 CmdRemove = Remove
 CmdSignAll = Sign them all
+CmdSignAsk = Sign with the key of the site these commands, not signed yet: {0}?
 CmdConfRemove = Remove the command {0}?
 CmdF_Where = For (hosts, dcs, brokers, sql, servers, vms or names)
 CmdF_Level = Who may run it

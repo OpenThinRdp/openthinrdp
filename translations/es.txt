@@ -2730,6 +2730,7 @@ AccAddAsk_code = El nombre de la nueva cuenta del gestor (letras, dígitos, punt
 AccAdded = Acceso para {0}: {1}.
 AccAddFailed = No se pudo agregar {0}: {1}
 AccRemoveAsk = ¿Quitar el acceso de {0}?
+AccRemoveNeeds = Estos necesitan una contraseña nueva; si no, pierden también su acceso: {0}.
   | 
   | El contenido de la caja fuerte recibe una clave nueva, así que una copia del acceso antiguo no abre nada nuevo. Las cuentas del dominio se ajustan solas; estas necesitan ahora una contraseña nueva: {1}. Si alguna se queda sin contraseña nueva, también se quita.
 AccNewPasswordFor = La nueva contraseña de {0}, dos veces. Cancelar = también se quita este acceso.
@@ -3158,6 +3159,7 @@ CmdNew = Nuevo comando
 CmdEdit = Cambiar
 CmdRemove = Quitar
 CmdSignAll = Firmarlos todos
+CmdSignAsk = ¿Firmar con la clave del sitio estos comandos, todavía sin firmar: {0}?
 CmdConfRemove = ¿Quitar el comando {0}?
 CmdF_Where = Para (hosts, dcs, brokers, sql, servers, vms o nombres)
 CmdF_Level = Quién puede ejecutarlo
