@@ -11,8 +11,10 @@
 # 15 minutes and GitHub Pages serves for a few more: a FAIL of the site right after a release can be early, run it
 # again after 20 minutes.
 #   Also the line "Current release" at the top of README.md and README.it.md.
-# Needs: bash, curl, sha256sum, gpgv or sqv, openssl 3.5 or newer (ML-DSA), gh optional (Discussions, more requests).
+# Needs: bash, curl, python3, sha256sum, gpgv or sqv, openssl 3.5 or newer (ML-DSA), gh optional (Discussions, more
+# requests).
 set -u
+. "$(dirname "$0")/mldsa.sh"
 V="" M="" ISO=""
 while getopts "v:m:i" o; do
   case $o in
@@ -61,19 +63,24 @@ api() {
   fi
 }
 get() { curl -fsSL --retry 2 -o "$2" "$1"; }
-# a value of the JSON of the API, without jq: "key": "value" or "key": true/false/number (first one)
-jv() { grep -o "\"$2\": *\(\"[^\"]*\"\|[a-z0-9.]*\)" "$1" | head -1 | sed 's/^[^:]*: *//; s/^"//; s/"$//'; }
-# the sha256 GitHub gives each file of a release ("digest": "sha256:..."): the first digest after its name, and none
-# when the next "name" comes first (an asset without a digest never takes the one of the next asset; the uploader
-# inside each asset has no "name", the release itself no "digest"); empty when GitHub gives none
-digest() { tr -d ' \r\n' <"$1" | grep -o '"\(name\|digest\)":\("[^"]*"\|null\)' |
-  awk -v n="\"name\":\"$2\"" '
-    $0 == n { f = 1; next }
-    f && /^"name"/ { exit }
-    f && /^"digest"/ {
-      if (match($0, /sha256:[0-9a-f]+/)) print substr($0, RSTART + 7, RLENGTH - 7)
-      exit
-    }'; }
+# jv FILE PATH: a value of the JSON of the API, PATH as key.0.key; nothing when it is not there
+jv() {
+  python3 -I -c 'import json, sys
+try:
+    value = json.load(open(sys.argv[1], encoding="utf-8"))
+    for step in sys.argv[2].split("."):
+        value = value[int(step) if isinstance(value, list) else step]
+except (OSError, ValueError, LookupError, TypeError):
+    sys.exit(1)
+print(value if isinstance(value, str) else json.dumps(value))' "$1" "$2" 2>/dev/null
+}
+# the sha256 GitHub gives a file of a release ("digest": "sha256:..."); empty when GitHub gives none
+digest() {
+  python3 -I -c 'import json, sys
+for asset in json.load(open(sys.argv[1], encoding="utf-8"))["assets"]:
+    if asset["name"] == sys.argv[2] and asset.get("digest"):
+        print(asset["digest"].removeprefix("sha256:"))' "$1" "$2" 2>/dev/null
+}
 pgp_ok() {
   local kr="$T/kr.gpg"
   [ -s "$kr" ] || gpg --dearmor <"$KEYS/openthinrdp-release.asc" >"$kr" 2>/dev/null
@@ -83,10 +90,7 @@ pgp_ok() {
     gpgv --keyring "$kr" "$2" "$1" >/dev/null 2>&1
   fi
 }
-# (the format: otr/signed.py)
-pq_ok() { [ "$(head -1 "$2" | tr -d '\r')" = "OTR-MLDSA65 1" ] && sed -n 2p "$2" | tr -d '\r' | base64 -d >"$2.raw" &&
-  openssl pkeyutl -verify -pubin -inkey "$KEYS/openthinrdp-release-mldsa.pem" -rawin \
-    -in "$1" -sigfile "$2.raw" >/dev/null; }
+pq_ok() { mldsa_verify "$KEYS/openthinrdp-release-mldsa.pem" "$1" "$2"; }
 # the newest entry of a CHANGELOG.md is "## <version> (yyyy-mm-dd)"
 top_entry() { grep -m1 '^## ' "$1"; }
 # entry_ok <entry> <version>: the entry is "## <version> (yyyy-mm-dd)" (the quoted part is matched as it is)
@@ -211,7 +215,7 @@ site() {
     check "site: llms.txt says the current manager is $M" grep -q "OpenThinRDP Manager $M of " "$T/site-llms.txt"
   fi
   api "repos/OpenThinRdp/openthinrdp.github.io/actions/runs?per_page=1&status=completed" >"$T/runs.json" 2>/dev/null
-  ended=$(jv "$T/runs.json" conclusion)
+  ended=$(jv "$T/runs.json" workflow_runs.0.conclusion)
   check "site: its last build ended well ($ended)" [ "$ended" = success ]
 }
 

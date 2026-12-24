@@ -14,6 +14,7 @@ SITE = ETC / "site.conf"  # the organization, built into the image
 DEFAULTS = HOME / "defaults.conf"  # the project
 SCHEMA = HOME / "settings.schema"
 EVENTS = LOG / "events.log"
+SELFTEST_LOG = "selftest.md"  # in LOG: the last hardware test
 
 # what one program leaves for another: who writes it -> who reads it
 NEW_KIOSK = RUN / "openthinrdp/new-kiosk"  # an update (install.sh) -> the kiosk: it runs, but is not the one installed
@@ -23,6 +24,8 @@ TAILSCALE = RUN / "openthinrdp-tailscale"  # the VPN -> the settings page: "kind
 NOTICE = RUN / "openthinrdp-notice"  # the updater -> the sign-in screen: a security notice
 NEWER = RUN / "openthinrdp-newer"  # the updater -> the sign-in screen: a newer version, not for this device to install
 LIVE_OLD = RUN / "openthinrdp-live-old"  # the updater -> the sign-in screen: this stick has to be written again
+USB_HELD = RUN / "openthinrdp-usb-held"  # the hold of the USB devices -> the session: the ports switched off
+SELFTEST = RUN / "openthinrdp-selftest.md"  # the hardware test -> the kiosk
 UPDATE_ASKED = KIOSK_RUN / "openthinrdp-update-now"  # the kiosk -> the updater: "Update now" pressed
 UPDATE_ANSWER = RUN / "openthinrdp-update-answer"  # the updater -> the kiosk: "started", or why not
 POWER_ASKED = KIOSK_RUN / "openthinrdp-poweroff-pending"  # the kiosk -> the install: poweroff or reboot at its end

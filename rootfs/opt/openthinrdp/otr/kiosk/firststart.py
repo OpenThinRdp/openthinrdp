@@ -13,7 +13,7 @@ from .screens import region, wifi
 from .screens import settings as settings_page
 from .state import Kiosk
 
-TESTED = paths.LOG / "selftest.md"
+TESTED = paths.LOG / paths.SELFTEST_LOG
 NETWORK_SOON = 10  # seconds: a cable that is in has its address by then
 FOLDER_MOST = 60  # seconds for the settings of the management folder
 NAME_MOST = 20

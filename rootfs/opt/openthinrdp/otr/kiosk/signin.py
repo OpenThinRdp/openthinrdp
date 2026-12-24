@@ -107,7 +107,7 @@ class SignInScreen:
             case Choice.NETWORK:
                 await wifi.show(kiosk)
             case Choice.DIAGNOSTICS:
-                await text.diagnostics(kiosk)
+                await text.show_diagnostics(kiosk)
             case Choice.MONITORS:
                 await monitors.show(kiosk)
             case Choice.OTHER_WAY:
@@ -165,7 +165,7 @@ class SignInScreen:
         if found.code:
             self.memory.user = given.user
             icon, key = NOT_FOUND.get(found.code, ("error", "SIGNIN_UNAVAILABLE"))
-            await self._tell(icon, say.show(key, _wait(found.text)), 10)
+            await self._tell(icon, say.show(key, _duration(found.text)), 10)
             return None
         kind, person, user = found.lines[0].split(" ", 2)
         if kind == "cert" and not await kerberos.card_kerberos(kiosk.settings, paths.KIOSK_RUN):
@@ -249,7 +249,7 @@ class SignInScreen:
         return After.SIGN_IN
 
 
-def _wait(said: str) -> str:
+def _duration(said: str) -> str:
     """The seconds otr/signin answers, as a person reads them."""
     seconds = int(said) if said.strip().isdigit() else 60
     return f"{-(-seconds // 60)} min" if seconds >= 120 else f"{seconds} s"

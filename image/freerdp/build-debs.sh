@@ -14,10 +14,13 @@ ROOT=$(cd "$HERE/../.." && pwd)
 . "$HERE/../common.sh"
 arch_container
 OUT=$ROOT/out/freerdp/$FREERDP_COMMIT$SUF
-[ -f "$OUT/SHA256SUMS" ] && {
+STAMP=$(freerdp_stamp "$HERE")
+if [ "$(cat "$OUT/BUILT-FROM" 2>/dev/null)" != "$STAMP" ]; then
+  rm -rf "$OUT" # of another recipe: its packages would be taken along with the new ones
+elif [ -f "$OUT/SHA256SUMS" ]; then
   echo "Already built: $OUT"
   exit 0
-}
+fi
 engine_find
 if [ "$ARCH" != amd64 ] && [ "$(uname -m)" != aarch64 ]; then
   "$ENGINE" run --rm "${PLAT[@]}" "$IMG" true 2>/dev/null ||
@@ -46,6 +49,7 @@ else
     ${JOBS:+-e JOBS="$JOBS"} ${PLAT:+-e RETRIES=3} -v "$HERE/inside-debs.sh":/inside-debs.sh:ro \
     -v "$OUT":/out "$IMG" bash /inside-debs.sh
   mv "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.unchecked"
+  echo "$STAMP" >"$OUT/BUILT-FROM"
 fi
 # the build is checked where it will run: the packages are of its architecture, they install together on a plain
 # Debian 13 of it (with trixie-backports, where some of their libraries are, as in the images), and the client is there

@@ -1,5 +1,6 @@
 """What the device is and does, for the values of the status: whatever more than one of them needs is read once."""
 
+import re
 import socket
 from functools import cached_property
 from pathlib import Path
@@ -7,6 +8,20 @@ from pathlib import Path
 from .. import conf, device, files, hardware, net, paths, secret, shell
 
 UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
+
+
+def unattended(log: str) -> tuple[str, str]:
+    """The last real run of unattended-upgrades and the last one that installed something (dry runs do not count)."""
+    check, installed = "never", "never"
+    for run in re.split(r"(?=^.*Starting unattended upgrades script)", log, flags=re.MULTILINE):
+        if "Starting unattended upgrades script" not in run or "dry-run" in run:
+            continue
+        day, clock = run.split()[:2]
+        check = f"{day} {clock[:8]}"
+        said = re.findall(r"^.*Packages that will be upgraded:(.*)$", run, re.MULTILINE)
+        if said and (count := len(said[-1].split())):
+            installed = f"{check} ({count} packages)"
+    return check, installed
 
 
 class Facts:
@@ -23,8 +38,13 @@ class Facts:
             self.nic, self.address = routed, address
 
     @cached_property
-    def unattended_log(self) -> str:
-        return files.read(UNATTENDED) or ""
+    def unattended(self) -> tuple[str, str]:
+        return unattended(files.read(UNATTENDED) or "")
+
+    @cached_property
+    def journal_errors(self) -> list[str]:
+        """Of this start."""
+        return shell.output("journalctl", "-b", "-p", "err", "--no-pager", "-q").splitlines()
 
     @staticmethod
     def kiosk(name: str, last: int) -> str:

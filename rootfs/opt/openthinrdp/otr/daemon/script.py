@@ -1,6 +1,7 @@
 """An operation done by a program of the device, run as root."""
 
 import os
+import re
 import selectors
 import signal
 import subprocess
@@ -17,6 +18,12 @@ TOO_LONG = 124  # the code of a program stopped at its limit
 CHUNK = 65536  # what a pipe holds: one read after the end takes all that is left
 
 
+def _field_of(word: str) -> str:
+    """The name of the field a word is as a whole ("{ids}" is "ids"); "" for any other word."""
+    found = re.fullmatch(r"\{(\w+)\}", word)
+    return found[1] if found else ""
+
+
 @dataclass(frozen=True)
 class Script:
     """The words of the command and its input, with the fields in braces. A field never becomes more than a word."""
@@ -30,7 +37,7 @@ class Script:
     def command(self, given: Mapping[str, object]) -> list[str]:
         command = [str(paths.HOME / self.words[0])]  # an absolute path stays as it is
         for word in self.words[1:]:
-            value = given.get(word[1:-1])
+            value = given.get(_field_of(word))
             command += cast(list[str], value) if isinstance(value, list) else [word.format_map(given)]
         return command
 

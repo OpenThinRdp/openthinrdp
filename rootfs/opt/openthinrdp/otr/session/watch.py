@@ -6,7 +6,6 @@ import asyncio
 import functools
 import time
 from collections.abc import Coroutine
-from pathlib import Path
 from typing import Any
 
 from .. import client, conf, events, paths, redirect, tasks, uevents, x11
@@ -22,13 +21,12 @@ SILENT = 60  # seconds without a word of an open session: stuck, stopped or with
 NO_UDP = 10  # seconds after the window for the UDP tunnel, when only UDP is allowed
 NO_EVENTS = 10  # ours says which server it connects to at once
 RELEASE = 15  # seconds after the window for the USB devices held for the desktop
-HELD = Path("/run/openthinrdp-usb-held")  # written by otr/usb/hold.py
 Watch = Coroutine[Any, Any, Hand | None]
 
 
 async def release_usb() -> None:
     """A release still pending must not hit the next connection."""
-    if HELD.is_file() and HELD.stat().st_size:
+    if paths.USB_HELD.is_file() and paths.USB_HELD.stat().st_size:
         await client.request("usb.release")
 
 

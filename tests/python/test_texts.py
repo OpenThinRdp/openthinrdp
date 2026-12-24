@@ -3,8 +3,8 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
+import fakes
 from otr import paths, texts
 
 ENGLISH = "LANG_NAME = E\nSIGNIN = Sign in\nHELP_X = c\nNEXT = Next\nHI = Hello %s\n"
@@ -17,10 +17,7 @@ class Files(unittest.TestCase):
         self.home = Path(folder.name)
         (self.home / "lang").mkdir()
         (self.home / "lang/en.txt").write_text(ENGLISH)
-        for name in ("HOME", "STATE"):
-            patch = mock.patch.object(paths, name, self.home / ("" if name == "HOME" else "state"))
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(self, ((paths, "HOME", self.home), (paths, "STATE", self.home / "state")))
 
     def test_a_translation_over_english(self) -> None:
         (self.home / "lang/xx.txt").write_bytes(
@@ -75,9 +72,11 @@ class Image(unittest.TestCase):
             "WP_KNOWN_MAIN",
             "WP_KNOWN_EXTRA",
         )
-        for language in ("en", "de", "fr", "it", "nl"):
-            found = dict(texts._entries((paths.HOME / "lang" / f"{language}.txt").read_text(encoding="utf-8")))
-            with self.subTest(language):
+        languages = sorted((paths.HOME / "lang").glob("*.txt"))
+        self.assertGreater(len(languages), 1)
+        for language in languages:
+            found = dict(texts._entries(language.read_text(encoding="utf-8")))
+            with self.subTest(language.stem):
                 self.assertEqual([key for key in keys if not found.get(key)], [])
 
 

@@ -141,11 +141,10 @@ async def failed(person: Person, desk: Desk, who: Who, cause: Cause) -> None:
     await person.ask(Message("error", heading, text, small=footer), ok(desk.texts), seconds=60)
 
 
-async def help_screen(person: Person, desk: Desk, who: Who, found: str, code: int | None = None) -> str:
+async def help_screen(person: Person, desk: Desk, computer: str, found: str, code: int | None = None) -> str:
     """The help to connect with one PC (no domain): the steps for what was found, and the same on the site as a QR code.
     "retry", "address" (change it), "back" or "ok"."""
     t = desk.texts
-    computer = who.computer(conf.Layers())
     host, port = values.host_port(computer)
     heading, steps = HELP[found]
     value = str(port) if found in ("rdp-off", "far") else "?" if code is None else str(code)
@@ -182,7 +181,7 @@ async def refused(person: Person, desk: Desk, who: Who, word: str, why: str) -> 
         key = f"C_{word}"
     # without a domain the Microsoft account and the PIN of Windows Hello are the usual cause: its steps
     if key == "C_INVALID" and central.setup_kind(conf.Layers()) != "domain":
-        await help_screen(person, desk, who, "password")
+        await help_screen(person, desk, who.computer(conf.Layers()), "password")
         return "password"
     await person.ask(Message("error", "", desk.texts.show(key)), ok(desk.texts), seconds=20)
     return ""

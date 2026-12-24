@@ -57,7 +57,7 @@ def learn(host: str, mac: str) -> int:
     if not known.is_file() and folder.is_dir() and len(list(folder.iterdir())) >= MOST_COMPUTERS:
         return 1
     folder.mkdir(parents=True, exist_ok=True)
-    known.write_text(f"{mac}\n")
+    files.write(known, f"{mac}\n")
     events.event(f"Wake-on-LAN: MAC address of {host} learnt ({mac})")
     return 0
 

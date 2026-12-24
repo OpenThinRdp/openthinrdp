@@ -27,10 +27,11 @@ def once(mark: Path, about: str, said: str = "") -> None:
         event(said or about)
 
 
-def shorten(over: int = 3000, keep: int = 2000) -> None:
-    """The log never grows past OVER lines. The same file, which the kiosk writes too, under the lock of its writers."""
+def shorten(log: Path | None = None, over: int = 3000, keep: int = 2000) -> None:
+    """LOG, of events when none is named, never grows past OVER lines. The same file, which the kiosk writes too, under
+    the lock of its writers."""
     try:
-        with open(paths.EVENTS, "r+b") as f:
+        with open(log or paths.EVENTS, "r+b") as f:
             fcntl.flock(f, fcntl.LOCK_EX)
             lines = f.readlines()
             if len(lines) > over:

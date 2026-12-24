@@ -75,7 +75,10 @@ class Whole(unittest.TestCase):
                 env={"PATH": os.environ["PATH"], "HOME": str(self.home), "XDG_RUNTIME_DIR": str(self.home)},
             )
         self.addCleanup(lambda: subprocess.run(["pkill", "-s", str(kiosk.pid)], check=False))
-        wrong = lambda: (self.home / "said").read_text() + paths.EVENTS.read_text()[self.start :]  # noqa: E731
+
+        def wrong() -> str:
+            return (self.home / "said").read_text() + paths.EVENTS.read_text()[self.start :]
+
         self.assertTrue(self.said("kiosk started"), wrong())
         end = time.monotonic() + 40
         while not (paths.KIOSK_RUN / "kiosk.bootready").exists() and time.monotonic() < end:
@@ -83,9 +86,10 @@ class Whole(unittest.TestCase):
         self.assertTrue((paths.KIOSK_RUN / "kiosk.bootready").exists(), wrong())
         # the keys go to the form: the window manager is there before its window
         x = {**os.environ, "DISPLAY": ":0", "XAUTHORITY": str(self.home / "Xauthority")}
-        focused = lambda: subprocess.run(
-            ["python3", "-c", FOCUSED], env=x, capture_output=True, text=True
-        ).stdout.strip()  # noqa: E731
+
+        def focused() -> str:
+            return subprocess.run(["python3", "-c", FOCUSED], env=x, capture_output=True, text=True).stdout.strip()
+
         end = time.monotonic() + 20
         while focused() != "OpenThinRDP" and time.monotonic() < end:
             time.sleep(0.2)

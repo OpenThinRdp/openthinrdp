@@ -1,6 +1,5 @@
 """The question of the schedule on the screen, and the switch off that follows it."""
 
-import subprocess
 import sys
 import time
 from typing import NoReturn
@@ -29,14 +28,7 @@ def cancelled(say: texts.Texts, heading: str, text: str) -> bool:
     """Whoever is at the device has 60 seconds to say no; nobody there, or no screen: not cancelled."""
     if not screen_on():
         return False
-    asked = subprocess.run(
-        window(heading, text, f"{say.show('CANCEL')}:{CANCELLED}", 60),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    return asked.returncode == CANCELLED
+    return shell.code(*window(heading, text, f"{say.show('CANCEL')}:{CANCELLED}", 60), quiet=True) == CANCELLED
 
 
 def switch_off(verb: str = "poweroff") -> NoReturn:

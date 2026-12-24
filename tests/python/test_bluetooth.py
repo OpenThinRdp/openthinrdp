@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import bluetooth, files
 
 LISTED = (
@@ -29,20 +30,20 @@ class Page(unittest.TestCase):
             "devices Paired": (0, "Device AA:BB:CC:DD:EE:02 Mouse\n"),
             "info": (0, "\tName: Headset\n"),
         }
-        for target, name, value in (
-            (bluetooth, "ADAPTERS", self.dir),
-            (bluetooth, "LOCK", self.dir / "lock"),
-            (bluetooth, "LOCK_WAIT", 0),
-            (bluetooth, "bluetoothctl", self.ctl),
-            (bluetooth, "started_by_kiosk", lambda: False),
-            (bluetooth.shell, "succeeds", lambda *_: True),
-            (bluetooth.need, "install", lambda _: True),
-            (bluetooth.shutil, "which", lambda _: "/usr/bin/bluetoothctl"),
-            (bluetooth.events, "event", self.said.append),
-        ):
-            patch = mock.patch.object(target, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (bluetooth, "ADAPTERS", self.dir),
+                (bluetooth, "LOCK", self.dir / "lock"),
+                (bluetooth, "LOCK_WAIT", 0),
+                (bluetooth, "bluetoothctl", self.ctl),
+                (bluetooth, "started_by_kiosk", lambda: False),
+                (bluetooth.shell, "succeeds", lambda *_: True),
+                (bluetooth.need, "install", lambda _: True),
+                (bluetooth.shutil, "which", lambda _: "/usr/bin/bluetoothctl"),
+                (bluetooth.events, "event", self.said.append),
+            ),
+        )
 
     def ctl(self, *arguments: str) -> tuple[int, str]:
         self.asked.append(" ".join(arguments))

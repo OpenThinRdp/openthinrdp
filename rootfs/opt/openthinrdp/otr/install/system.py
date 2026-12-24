@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from .. import shell
 from . import layout
 
 MEDIUM = Path("/run/live/medium")  # the stick the installer started from
@@ -52,9 +53,7 @@ def table(disk: str) -> dict[str, Any]:
 
 
 def _blkid(part: str, tag: str) -> str:
-    return subprocess.run(
-        ["blkid", "-s", tag, "-o", "value", part], capture_output=True, text=True, check=False
-    ).stdout.strip()
+    return shell.output("blkid", "-s", tag, "-o", "value", part).strip()
 
 
 def clear_unfinished(disk: str) -> None:
@@ -111,7 +110,7 @@ def mounted(made: dict[str, str], efi: bool) -> Iterator[None]:
             run("mount", made["esp"], TARGET / "boot/efi")
         yield
     finally:
-        subprocess.run(["umount", "-R", str(TARGET)], check=False)
+        shell.code("umount", "-R", TARGET)
 
 
 def copy(made: dict[str, str], efi: bool) -> None:

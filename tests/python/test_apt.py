@@ -33,7 +33,7 @@ class Packages(debs.Mirror):
         return str(why.exception)
 
     def test_installed_is_neither_removed_nor_half_way(self) -> None:
-        """Once: a part removed with its settings left behind counted as installed, and never came back."""
+        """A part removed with its settings left behind is not installed: it has to come back."""
         deb = self.deb("otrtest-vpn", settings=True)
         debs.dpkg("-i", deb)
         self.assertEqual(apt.installed("otrtest-*"), {"otrtest-vpn": "1"})

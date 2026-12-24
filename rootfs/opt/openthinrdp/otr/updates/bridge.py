@@ -13,7 +13,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from .. import conf, disk, events, files, paths, signed
+from .. import conf, disk, events, files, paths, shell, signed
 from . import work
 from .source import INDEX, Index, Release, Silent, get_signed, unpack
 
@@ -60,10 +60,7 @@ def _fetch(version: str) -> Path:
 
 def _resume(step: str, *args: str) -> bool:
     """Cut off (power), the package installs again at the next start."""
-    return (
-        subprocess.run(["bash", "-c", f'. "$0/lib/resume.sh"; {step} "$@"', PROGRAMS, *args], check=False).returncode
-        == 0
-    )
+    return shell.code("bash", "-c", f'. "$0/lib/resume.sh"; {step} "$@"', PROGRAMS, *args) == 0
 
 
 def bridge(version: str) -> None:

@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import conf, paths, stats, stats_data, stats_log
 
 
@@ -15,14 +16,14 @@ class Sending(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.disk, self.memory = Path(folder.name) / "disk", Path(folder.name) / "memory"
         self.disk.mkdir()
-        for target, name, value in (
-            (paths, "STATE", self.disk),
-            (paths, "EVENTS", self.disk / "events"),
-            (stats_data.Stamps, "memory", self.memory),
-        ):
-            patch = mock.patch.object(target, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (paths, "STATE", self.disk),
+                (paths, "EVENTS", self.disk / "events"),
+                (stats_data.Stamps, "memory", self.memory),
+            ),
+        )
 
     def test_errors_not_sent_go_at_the_next_report_also_from_a_full_disk(self) -> None:
         paths.EVENTS.write_text("")

@@ -1,56 +1,77 @@
 # Tests of RD Gateway, VPN, 802.1X and Wi-Fi Enterprise, Kerberos names. Sourced by run-tests.sh (ok, $OTR and what the
 # parts before set up), in its order.
 # --- RD Gateway: validation, and the options connect() of the kiosk gives FreeRDP (FreeRDP replaced by a stub)
-ok "RD Gateway: a name, a name:port and an address are accepted" 'check x "RDP_GATEWAY=rdg.example.com" && check x "RDP_GATEWAY=rdg.example.com:8443" && check x "RDP_GATEWAY=192.0.2.10"'
-ok "RD Gateway: a bad name or port is refused" '! check x "RDP_GATEWAY=rdg example" && ! check x "RDP_GATEWAY=rdg.example.com:0" && ! check x "RDP_GATEWAY=rdg.example.com:70000"'
+ok "RD Gateway: a name, a name:port and an address are accepted" 'check x "RDP_GATEWAY=rdg.example.com" &&
+  check x "RDP_GATEWAY=rdg.example.com:8443" && check x "RDP_GATEWAY=192.0.2.10"'
+ok "RD Gateway: a bad name or port is refused" '! check x "RDP_GATEWAY=rdg example" &&
+  ! check x "RDP_GATEWAY=rdg.example.com:0" && ! check x "RDP_GATEWAY=rdg.example.com:70000"'
 # a computer or broker: the ports of the real networks (3389, 3390, ...), IPv6 (plain, and in brackets with a port) and
 # a fully qualified name copied with its trailing dot. A value with a stray colon is refused, never read as an address.
-ok "computer or broker: an IPv6 address, plain or in brackets with a port, and a name with a trailing dot" 'check x "BROKER=fd00::1" && check x "BROKER=[fd00::1]:3390" && check x "BROKER=pc.example.test." && check x "BROKER=192.168.1.50:3390"'
-ok "computer or broker: an address that is no IPv6 address is refused (a:b:c, two groups and a port)" '! check x "BROKER=a:b:c" && ! check x "BROKER=a:b:3390"'
+ok "computer or broker: an IPv6 address, plain or in brackets with a port, and a name with a trailing dot" \
+  'check x "BROKER=fd00::1" && check x "BROKER=[fd00::1]:3390" && check x "BROKER=pc.example.test." &&
+  check x "BROKER=192.168.1.50:3390"'
+ok "computer or broker: an address that is no IPv6 address is refused (a:b:c, two groups and a port)" \
+  '! check x "BROKER=a:b:c" && ! check x "BROKER=a:b:3390"'
 # the message says which value it refused: "Broker not valid" alone said nothing on the phone
-ok "broker refused: the message names the value" 'printf "BROKER=not a host\n" > "$T"; $OTR/save-config.sh "$T" 2>&1 | grep -q "Broker not valid.*not a host"'
+ok "broker refused: the message names the value" 'printf "BROKER=not a host\n" > "$T"; $OTR/save-config.sh "$T" 2>&1 |
+  grep -q "Broker not valid.*not a host"'
 # the messages are printed with %s, not %b: a backslash in a refused value does not cut what follows it
-ok "save-config: a backslash in a refused value does not cut the messages after it" 'printf "BROKER_FALLBACK=x\\\\c\nLANGUAGE=x1\n" > "$T"; $OTR/save-config.sh "$T" 2>&1 | grep -q "Language not available"'
+ok "save-config: a backslash in a refused value does not cut the messages after it" \
+  'printf "BROKER_FALLBACK=x\\\\c\nLANGUAGE=x1\n" > "$T"; $OTR/save-config.sh "$T" 2>&1 |
+  grep -q "Language not available"'
 # echo treated "-n" as an option and printed nothing: POWER_ON_DAYS=-n was accepted as all days
 ok "days: a value that looks like an echo option is refused, not read as all days" '! check x "POWER_ON_DAYS=-n"'
 # cfg() drops the spaces around a value, as save-config.sh does: a site.conf edited on Windows must still apply
-ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" &&
+ok "RD Gateway: use always, detect (rileva), anything else always" 'printf "RDP_GATEWAY_USE=Rileva\n" > "$T";
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=detect" &&
   printf "RDP_GATEWAY_USE=x\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "RDP_GATEWAY_USE=always"'
-ok "bits per colour: by default nothing is touched (a change blacks the monitor out at every start), garbage neither" '[ ! -f /tmp/bpc.def ] && [ ! -f /tmp/bpc.bad ]'
-rm -f /tmp/bpc.* /tmp/conf.save
-rm -f /tmp/lay.* /tmp/conf.save
-rm -f /tmp/disp.* /tmp/conf.save
-rm -f /tmp/frdp.* /tmp/conf.save $OTR_KRUN/kiosk.vm
-
 # --- VPN (vpn.sh): validation, the OpenVPN profile and password
 WGK=xZdCoEDtS1ifk4PSADylZOMj2EMm3Ik7bFRPoRxrxAo=
-ok "VPN: WireGuard settings accepted, wg and ovpn as aliases" 'check x "$(printf "VPN=WG\nVPN_SERVER=vpn.example.com\nVPN_SERVER_KEY=%s\nVPN_ADDRESS=10.8.0.15/24\nVPN_ROUTES=192.168.0.0/23, 10.1.0.0/16\nVPN_DNS=192.168.1.10" $WGK)" &&
-  printf "VPN=WG\nVPN_ROUTES=192.168.0.0/23, 10.1.0.0/16\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "VPN=wireguard" &&
-  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "VPN_ROUTES=192.168.0.0/23 10.1.0.0/16" && printf "VPN=ovpn\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "VPN=openvpn"'
+ok "VPN: WireGuard settings accepted, wg and ovpn as aliases" \
+  'check x "$(printf "VPN=WG\nVPN_SERVER=vpn.example.com\nVPN_SERVER_KEY=%s\nVPN_ADDRESS=10.8.0.15/24\nVPN_ROUTES=192.168.0.0/23, 10.1.0.0/16\nVPN_DNS=192.168.1.10" $WGK)" &&
+  printf "VPN=WG\nVPN_ROUTES=192.168.0.0/23, 10.1.0.0/16\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 |
+    grep -qx "VPN=wireguard" &&
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "VPN_ROUTES=192.168.0.0/23 10.1.0.0/16" &&
+    printf "VPN=ovpn\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "VPN=openvpn"'
 ok "VPN: anything else is off" 'printf "VPN=yes\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "VPN=off"'
-ok "VPN: a bad server, key, address, route or DNS is refused" '! check x "VPN_SERVER=vpn example" && ! check x "VPN_SERVER=vpn.example.com:0" && ! check x "VPN_SERVER_KEY=abc=" &&
-  ! check x "VPN_SERVER_KEY=${WGK%??}B=" && ! check x "VPN_ADDRESS=10.8.0.15" && ! check x "VPN_ADDRESS=10.8.0.15/33" && ! check x "VPN_ROUTES=192.168.0.0" && ! check x "VPN_DNS=dc1"'
+ok "VPN: a bad server, key, address, route or DNS is refused" '! check x "VPN_SERVER=vpn example" &&
+  ! check x "VPN_SERVER=vpn.example.com:0" && ! check x "VPN_SERVER_KEY=abc=" &&
+  ! check x "VPN_SERVER_KEY=${WGK%??}B=" && ! check x "VPN_ADDRESS=10.8.0.15" && ! check x "VPN_ADDRESS=10.8.0.15/33" &&
+    ! check x "VPN_ROUTES=192.168.0.0" && ! check x "VPN_DNS=dc1"'
 ok "VPN: WireGuard without its settings is no error (the address comes per device)" 'check x "VPN=wireguard"'
 rm -rf /tmp/vpnrun /tmp/vpnres*
 P='client\r\ndev tun\r\nremote vpn.example.com 1194\r\nauth-user-pass\r\n<key>\r\nKEY\r\n</key>\r\n'
-ok "VPN profile: one that runs a command is refused, nothing stored" 'printf "${P}up /tmp/x.sh\r\n" | $OTR/vpn.sh profile | grep -q "^ERROR=" &&
+ok "VPN profile: one that runs a command is refused, nothing stored" 'printf "${P}up /tmp/x.sh\r\n" |
+  $OTR/vpn.sh profile | grep -q "^ERROR=" &&
   printf "${P}  Script-Security 2\n" | $OTR/vpn.sh profile | grep -q "^ERROR=" && [ ! -e $OTR_ETC/vpn/openvpn.conf ]'
-ok "VPN profile: every option that runs a program or writes a file is refused, also as --option, quoted, or iproute" 'for l in "iproute /tmp/x.sh" "--up /tmp/x.sh" "\"up\" /tmp/x.sh" "tls-export-cert /tmp" "management-client-auth" "plugin /tmp/x.so" "config /tmp/more.conf" "ifconfig-pool-persist /tmp/p"; do
+ok "VPN profile: every option that runs a program or writes a file is refused, also as --option, quoted, or iproute" \
+  'for l in "iproute /tmp/x.sh" "--up /tmp/x.sh" "\"up\" /tmp/x.sh" "tls-export-cert /tmp" "management-client-auth" "plugin /tmp/x.so" "config /tmp/more.conf" "ifconfig-pool-persist /tmp/p";
+  do
   printf "${P}$l\n" | $OTR/vpn.sh profile | grep -q "^ERROR=" || exit 1; done; [ ! -e $OTR_ETC/vpn/openvpn.conf ]'
-ok "VPN profile: a file that is no client profile is refused" 'echo hello | $OTR/vpn.sh profile | grep -q "^ERROR=not an OpenVPN"'
-ok "VPN profile: stored root-only, without the Windows line ends and the UTF-8 mark" 'printf "\xef\xbb\xbf$P" | $OTR/vpn.sh profile | grep -qx OK=profile &&
-  [ "$(stat -c %a $OTR_ETC/vpn/openvpn.conf)" = 600 ] && head -1 $OTR_ETC/vpn/openvpn.conf | grep -qx client && ! grep -q $'"'"'\r'"'"' $OTR_ETC/vpn/openvpn.conf'
-ok "VPN password: two lines needed, stored root-only without the UTF-8 mark" '! printf "user\n" | $OTR/vpn.sh auth >/dev/null &&
-  printf "\xef\xbb\xbfmario\r\npass word\r\n" | $OTR/vpn.sh auth | grep -qx OK=auth && [ "$(head -1 $OTR_ETC/vpn/openvpn.auth)" = mario ] &&
+ok "VPN profile: a file that is no client profile is refused" 'echo hello | $OTR/vpn.sh profile |
+  grep -q "^ERROR=not an OpenVPN"'
+ok "VPN profile: stored root-only, without the Windows line ends and the UTF-8 mark" 'printf "\xef\xbb\xbf$P" |
+  $OTR/vpn.sh profile | grep -qx OK=profile &&
+  [ "$(stat -c %a $OTR_ETC/vpn/openvpn.conf)" = 600 ] && head -1 $OTR_ETC/vpn/openvpn.conf | grep -qx client &&
+    ! grep -q $'"'"'\r'"'"' $OTR_ETC/vpn/openvpn.conf'
+ok "VPN password: two lines needed, stored root-only without the UTF-8 mark" '! printf "user\n" |
+  $OTR/vpn.sh auth >/dev/null &&
+  printf "\xef\xbb\xbfmario\r\npass word\r\n" | $OTR/vpn.sh auth | grep -qx OK=auth &&
+    [ "$(head -1 $OTR_ETC/vpn/openvpn.auth)" = mario ] &&
   [ "$(sed -n 2p $OTR_ETC/vpn/openvpn.auth)" = "pass word" ] && [ "$(stat -c %a $OTR_ETC/vpn/openvpn.auth)" = 600 ] &&
-  printf "mario\nlast-line-no-newline" | $OTR/vpn.sh auth | grep -qx OK=auth && [ "$(sed -n 2p $OTR_ETC/vpn/openvpn.auth)" = last-line-no-newline ]'
+  printf "mario\nlast-line-no-newline" | $OTR/vpn.sh auth | grep -qx OK=auth &&
+    [ "$(sed -n 2p $OTR_ETC/vpn/openvpn.auth)" = last-line-no-newline ]'
 # the WireGuard pre-shared key from the manager (vpn.sh psk), post-quantum
 WGK=$(head -c 32 /dev/urandom | base64)
-ok "VPN WireGuard key: a pre-shared key stored root-only, a wrong one refused, empty takes it away" '( printf "%s\r\n" "$WGK" | $OTR/vpn.sh psk | grep -qx OK=psk &&
-  [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && [ "$(stat -c %a $OTR_ETC/vpn/wg.psk)" = 600 ] && printf "not a key\n" | $OTR/vpn.sh psk | grep -q "^ERROR=" &&
-  [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && printf "\n" | $OTR/vpn.sh psk | grep -qx OK=psk && [ ! -e $OTR_ETC/vpn/wg.psk ] )'
+ok "VPN WireGuard key: a pre-shared key stored root-only, a wrong one refused, empty takes it away" \
+  '( printf "%s\r\n" "$WGK" | $OTR/vpn.sh psk | grep -qx OK=psk &&
+  [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && [ "$(stat -c %a $OTR_ETC/vpn/wg.psk)" = 600 ] && printf "not a key\n" |
+    $OTR/vpn.sh psk | grep -q "^ERROR=" &&
+  [ "$(cat $OTR_ETC/vpn/wg.psk)" = "$WGK" ] && printf "\n" | $OTR/vpn.sh psk | grep -qx OK=psk &&
+    [ ! -e $OTR_ETC/vpn/wg.psk ] )'
 # SSH only with a post-quantum key exchange (SSH_PQ_ONLY), off by default, not changed from the kiosk
-ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk" '[ "$(cfg SSH_PQ_ONLY)" = off ] &&
+ok "SSH post-quantum only: off by default, on/off as the schema, a central-only key for the kiosk" \
+  '[ "$(cfg SSH_PQ_ONLY)" = off ] &&
   printf "SSH_PQ_ONLY=yes\n" > "$T" && [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH_PQ_ONLY=//p")" = on ] &&
   sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SSH_PQ_ONLY'
 mkdir -p /usr/local/bin
@@ -58,13 +79,19 @@ printf '#!/bin/bash\necho "$*" > /tmp/ovpn.args\necho "AUTH: Received control me
 chmod 755 /usr/local/bin/openvpn
 echo VPN_ROUTES=192.168.0.0/23 >>$OTR_CONF
 : >$OTR_EVENTS
-ok "VPN OpenVPN: profile, password, routes and the scripts of vpn.sh on the command line" '$OTR/vpn.sh openvpn-run >/dev/null; grep -q -- "--config $OTR_ETC/vpn/openvpn.conf --auth-user-pass $OTR_ETC/vpn/openvpn.auth --route 192.168.0.0 255.255.254.0" /tmp/ovpn.args &&
-  grep -q -- "--auth-retry none" /tmp/ovpn.args && grep -q -- "--up /opt/openthinrdp/run net.vpn openvpn-up" /tmp/ovpn.args'
-ok "VPN OpenVPN: a refused password is not tried again at once (account lockout)" '[ -f /run/openthinrdp/vpn/openvpn.authfail ] && grep -q "refused by the server: next try in an hour" $OTR_EVENTS'
-ok "VPN OpenVPN: new credentials from the manager clear the wait" 'printf "mario\nnew\n" | $OTR/vpn.sh auth >/dev/null && [ ! -e /run/openthinrdp/vpn/openvpn.authfail ]'
+ok "VPN OpenVPN: profile, password, routes and the scripts of vpn.sh on the command line" \
+  '$OTR/vpn.sh openvpn-run >/dev/null;
+  grep -q -- "--config $OTR_ETC/vpn/openvpn.conf --auth-user-pass $OTR_ETC/vpn/openvpn.auth --route 192.168.0.0 255.255.254.0" /tmp/ovpn.args &&
+  grep -q -- "--auth-retry none" /tmp/ovpn.args &&
+    grep -q -- "--up /opt/openthinrdp/run net.vpn openvpn-up" /tmp/ovpn.args'
+ok "VPN OpenVPN: a refused password is not tried again at once (account lockout)" \
+  '[ -f /run/openthinrdp/vpn/openvpn.authfail ] && grep -q "refused by the server: next try in an hour" $OTR_EVENTS'
+ok "VPN OpenVPN: new credentials from the manager clear the wait" 'printf "mario\nnew\n" |
+  $OTR/vpn.sh auth >/dev/null && [ ! -e /run/openthinrdp/vpn/openvpn.authfail ]'
 sed -i '/^VPN_ROUTES=/d' $OTR_CONF
 rm -rf /usr/local/bin/openvpn /tmp/ovpn.args $OTR_ETC/vpn /run/openthinrdp/vpn
-ok "VPN: status off when off; WireGuard without its settings says what is missing" '[ "$($OTR/vpn.sh status)" = off ] && echo VPN=wireguard >> $OTR_CONF && $OTR/vpn.sh apply &&
+ok "VPN: status off when off; WireGuard without its settings says what is missing" '[ "$($OTR/vpn.sh status)" = off ] &&
+  echo VPN=wireguard >> $OTR_CONF && $OTR/vpn.sh apply &&
   $OTR/vpn.sh status | grep -q "VPN_SERVER, VPN_SERVER_KEY and VPN_ADDRESS are needed"'
 sed -i '/^VPN=/d' $OTR_CONF
 $OTR/vpn.sh apply
@@ -75,22 +102,34 @@ rm -rf /run/openthinrdp/vpn
 # its fallback. The protocol itself is tested against hostapd and FreeRADIUS in a lab
 # (docs/configuration.md#8021x-and-wi-fi-enterprise); here wpa_supplicant, wpa_cli and systemd are stand-ins and the
 # adapter a directory with its carrier.
-ok "802.1X: peap, tls (eap-tls) and off, anything else off; Wi-Fi psk, peap, tls, anything else psk" 'printf "DOT1X=PEAP\nWIFI_SECURITY=EAP-TLS\n" > "$T"; P=$($OTR/save-config.sh "$T" --print 2>&1); echo "$P" | grep -qx DOT1X=peap &&
-  echo "$P" | grep -qx WIFI_SECURITY=tls && printf "DOT1X=yes\nWIFI_SECURITY=wpa3\n" > "$T" && P=$($OTR/save-config.sh "$T" --print 2>&1) && echo "$P" | grep -qx DOT1X=off &&
+ok "802.1X: peap, tls (eap-tls) and off, anything else off; Wi-Fi psk, peap, tls, anything else psk" \
+  'printf "DOT1X=PEAP\nWIFI_SECURITY=EAP-TLS\n" > "$T"; P=$($OTR/save-config.sh "$T" --print 2>&1); echo "$P" |
+  grep -qx DOT1X=peap &&
+  echo "$P" | grep -qx WIFI_SECURITY=tls && printf "DOT1X=yes\nWIFI_SECURITY=wpa3\n" > "$T" &&
+    P=$($OTR/save-config.sh "$T" --print 2>&1) && echo "$P" | grep -qx DOT1X=off &&
   echo "$P" | grep -qx WIFI_SECURITY=psk'
-ok "802.1X: identities DOMAIN\\user, user@domain, host/name, a computer account; quotes and ; refused" 'check x "EAP_IDENTITY=EXAMPLE\\thin-1" && check x "EAP_IDENTITY=host/pc1.example.com" &&
-  check x "EAP_IDENTITY=PC1\$" && check x "EAP_ANONYMOUS=anonymous@example.com" && ! check x "EAP_IDENTITY=a\"b" && ! check x "EAP_ANONYMOUS=a;b"'
-ok "802.1X: the CA is system (also when empty) or a .crt name of the site folder, never a path" 'printf "EAP_CA=\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx EAP_CA=system &&
-  check x "EAP_CA=System" && check x "EAP_CA=corp-root.crt" && ! check x "EAP_CA=../corp.crt" && ! check x "EAP_CA=/etc/ssl/corp.crt" && ! check x "EAP_CA=corp.pem"'
-ok "802.1X: server names normalized, a bad one refused" 'printf "EAP_SERVER_NAME=nps1.example.com, nps2.example.com;\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "EAP_SERVER_NAME=nps1.example.com nps2.example.com" &&
+ok "802.1X: identities DOMAIN\\user, user@domain, host/name, a computer account; quotes and ; refused" \
+  'check x "EAP_IDENTITY=EXAMPLE\\thin-1" && check x "EAP_IDENTITY=host/pc1.example.com" &&
+  check x "EAP_IDENTITY=PC1\$" && check x "EAP_ANONYMOUS=anonymous@example.com" && ! check x "EAP_IDENTITY=a\"b" &&
+    ! check x "EAP_ANONYMOUS=a;b"'
+ok "802.1X: the CA is system (also when empty) or a .crt name of the site folder, never a path" \
+  'printf "EAP_CA=\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx EAP_CA=system &&
+  check x "EAP_CA=System" && check x "EAP_CA=corp-root.crt" && ! check x "EAP_CA=../corp.crt" &&
+    ! check x "EAP_CA=/etc/ssl/corp.crt" && ! check x "EAP_CA=corp.pem"'
+ok "802.1X: server names normalized, a bad one refused" \
+  'printf "EAP_SERVER_NAME=nps1.example.com, nps2.example.com;\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
+  grep -qx "EAP_SERVER_NAME=nps1.example.com nps2.example.com" &&
   ! check x "EAP_SERVER_NAME=nps_1.example.com"'
-ok "802.1X: a missing password or certificate is no error (the device reports it)" 'check x "DOT1X=peap" && check x "DOT1X=tls" && check x "$(printf "WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=peap")"'
+ok "802.1X: a missing password or certificate is no error (the device reports it)" 'check x "DOT1X=peap" &&
+  check x "DOT1X=tls" && check x "$(printf "WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=peap")"'
 # A Wi-Fi whose key is lost (TPM cleared, manager never sent it) must not refuse every save for ever: the settings
 # dialog and the Wi-Fi page (--heal) save the rest and leave the Wi-Fi as it is (tests below). Set without a key it
 # is refused.
 ok "Wi-Fi set now with no key: refused" '! check x "$(printf "WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=psk")"'
-ok "802.1X password: 256 characters at most, printed only as a hash" '! check x "EAP_PASSWORD=$(printf "%0257d" 0)" && printf "EAP_PASSWORD=Pw|with=all \$tuff\n" > "$T" &&
-  P=$($OTR/save-config.sh "$T" --print 2>&1) && ! echo "$P" | grep -q "tuff" && echo "$P" | grep -qx "EAP_PASSWORD=$(printf "Pw|with=all \$tuff" | sha256sum | cut -c1-64)"'
+ok "802.1X password: 256 characters at most, printed only as a hash" '! check x "EAP_PASSWORD=$(printf "%0257d" 0)" &&
+  printf "EAP_PASSWORD=Pw|with=all \$tuff\n" > "$T" &&
+  P=$($OTR/save-config.sh "$T" --print 2>&1) && ! echo "$P" | grep -q "tuff" && echo "$P" |
+    grep -qx "EAP_PASSWORD=$(printf "Pw|with=all \$tuff" | sha256sum | cut -c1-64)"'
 # a test CA, a client of it, and the CA in the site folder
 X=/tmp/x509
 mkdir -p $X /etc/openthinrdp/ca
@@ -151,55 +190,81 @@ st() { cat /run/openthinrdp-dot1x/eth9 2>/dev/null; }
 : >$OTR_CONF
 printf 'DOT1X=peap\nEAP_IDENTITY=EXAMPLE\\thin\nEAP_ANONYMOUS=anonymous@example.test\nEAP_CA=test-ca.crt\nEAP_SERVER_NAME=nps1.example.test nps2.example.test\nEAP_PASSWORD=Pw "x" \\ y\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "802.1X password: stored root-only, never in the settings" '[ "$(cat $OTR_ETC/dot1x/password)" = "Pw \"x\" \\ y" ] && [ "$(stat -c %a $OTR_ETC/dot1x/password)" = 600 ] &&
+ok "802.1X password: stored root-only, never in the settings" '[ "$(cat $OTR_ETC/dot1x/password)" = "Pw \"x\" \\ y" ] &&
+  [ "$(stat -c %a $OTR_ETC/dot1x/password)" = 600 ] &&
   ! grep -q "Pw " $OTR_CONF && grep -qx "EAP_IDENTITY=EXAMPLE\\\\thin" $OTR_CONF'
 printf 'EAP_PASSWORD=\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "802.1X password: an empty one keeps the saved one" '[ "$(cat $OTR_ETC/dot1x/password)" = "Pw \"x\" \\ y" ]'
 scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "CTRL-EVENT-EAP-PEER-CERT depth=0 subject='/O=Test/CN=nps1.example.test' hash=00" \
   "CTRL-EVENT-EAP-SUCCESS EAP authentication completed successfully"
-ok "802.1X PEAP: DHCP waits for the authentication, state and event" '[ "$(st)" = "authenticated (PEAP, server nps1.example.test)" ] && [ $WAITED -le 3 ] && grep -q "802.1X: authenticated on eth9 (PEAP, server nps1.example.test)" $OTR_EVENTS'
-ok "802.1X PEAP: the configuration of the wired supplicant" 'grep -qx "ap_scan=0" /tmp/wpa.conf && grep -qx "	key_mgmt=IEEE8021X" /tmp/wpa.conf && grep -qx "	eap=PEAP" /tmp/wpa.conf &&
-  grep -qx "	identity=\"EXAMPLE\\\\thin\"" /tmp/wpa.conf && grep -qx "	anonymous_identity=\"anonymous@example.test\"" /tmp/wpa.conf &&
-  grep -qx "	ca_cert=\"/etc/openthinrdp/ca/test-ca.crt\"" /tmp/wpa.conf && grep -qx "	domain_suffix_match=\"nps1.example.test;nps2.example.test\"" /tmp/wpa.conf &&
+ok "802.1X PEAP: DHCP waits for the authentication, state and event" \
+  '[ "$(st)" = "authenticated (PEAP, server nps1.example.test)" ] && [ $WAITED -le 3 ] &&
+  grep -q "802.1X: authenticated on eth9 (PEAP, server nps1.example.test)" $OTR_EVENTS'
+ok "802.1X PEAP: the configuration of the wired supplicant" 'grep -qx "ap_scan=0" /tmp/wpa.conf &&
+  grep -qx "	key_mgmt=IEEE8021X" /tmp/wpa.conf && grep -qx "	eap=PEAP" /tmp/wpa.conf &&
+  grep -qx "	identity=\"EXAMPLE\\\\thin\"" /tmp/wpa.conf &&
+    grep -qx "	anonymous_identity=\"anonymous@example.test\"" /tmp/wpa.conf &&
+  grep -qx "	ca_cert=\"/etc/openthinrdp/ca/test-ca.crt\"" /tmp/wpa.conf &&
+    grep -qx "	domain_suffix_match=\"nps1.example.test;nps2.example.test\"" /tmp/wpa.conf &&
   grep -qx "	phase2=\"auth=MSCHAPV2\"" /tmp/wpa.conf'
-ok "802.1X PEAP: the password as hex, exactly (quotes, backslash, spaces)" '[ "$(sed -n "s/^	password=//p" /tmp/wpa.conf)" = "$(printf "Pw \"x\" \\\\ y" | od -An -v -tx1 | tr -d " \n")" ] && [ "$(stat -c %a /run/openthinrdp/dot1x/eth9.conf)" = 600 ]'
+ok "802.1X PEAP: the password as hex, exactly (quotes, backslash, spaces)" \
+  '[ "$(sed -n "s/^	password=//p" /tmp/wpa.conf)" = "$(printf "Pw \"x\" \\\\ y" | od -An -v -tx1 | tr -d " \n")" ] &&
+  [ "$(stat -c %a /run/openthinrdp/dot1x/eth9.conf)" = 600 ]'
 wpa_ctl() {
   printf "bogus line\n" >/tmp/wpa.ctl
   timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.ctl 2>&1 |
     grep -qE "Failed to read or parse|^Line [0-9]+:"
 } # the control: a broken file IS refused with that text
-ok "802.1X: the real wpa_supplicant reads the wired configuration (and refuses a broken one)" '[ -x /usr/sbin/wpa_supplicant ] && wpa_ctl && ! timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.conf 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:" &&
-  sed "s/eap=PEAP/eap=PEAPX/" /tmp/wpa.conf > /tmp/wpa.bad && timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.bad 2>&1 | grep -qE "^Line [0-9]+:"'
-ok "802.1X: the state readable by all, without secrets" '[ "$(stat -c %a /run/openthinrdp-dot1x/eth9)" = 644 ] && [ "$($OTR/dot1x.sh status)" = "eth9: authenticated (PEAP, server nps1.example.test)" ]'
+ok "802.1X: the real wpa_supplicant reads the wired configuration (and refuses a broken one)" \
+  '[ -x /usr/sbin/wpa_supplicant ] && wpa_ctl &&
+  ! timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.conf 2>&1 |
+  grep -qE "Failed to read or parse|^Line [0-9]+:" &&
+  sed "s/eap=PEAP/eap=PEAPX/" /tmp/wpa.conf > /tmp/wpa.bad &&
+    timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.bad 2>&1 | grep -qE "^Line [0-9]+:"'
+ok "802.1X: the state readable by all, without secrets" '[ "$(stat -c %a /run/openthinrdp-dot1x/eth9)" = 644 ] &&
+  [ "$($OTR/dot1x.sh status)" = "eth9: authenticated (PEAP, server nps1.example.test)" ]'
 scen
-ok "802.1X: no authenticator, DHCP after the timeout (with EAPOL-Start again meanwhile)" '[ "$(st)" = "no authenticator: DHCP without 802.1X" ] && [ $WAITED -ge 2 ] && [ $WAITED -le 5 ] &&
+ok "802.1X: no authenticator, DHCP after the timeout (with EAPOL-Start again meanwhile)" \
+  '[ "$(st)" = "no authenticator: DHCP without 802.1X" ] && [ $WAITED -ge 2 ] && [ $WAITED -le 5 ] &&
   grep -q "802.1X: no authenticator on eth9" $OTR_EVENTS && grep -q "reassociate" /tmp/wpa_cli.log'
 echo 0 >/tmp/sys/eth9/carrier
 scen
-ok "802.1X: no cable, ifup is not held (the supplicant authenticates when it comes)" '[ "$(st)" = "no link" ] && [ $WAITED -le 7 ]'
+ok "802.1X: no cable, ifup is not held (the supplicant authenticates when it comes)" '[ "$(st)" = "no link" ] &&
+  [ $WAITED -le 7 ]'
 echo 1 >/tmp/sys/eth9/carrier
 sleep 1.5
-ok "802.1X: the cable plugged in, authenticating again" '[ "$(st)" = authenticating ] || [ "$(st)" = "no authenticator: DHCP without 802.1X" ]'
+ok "802.1X: the cable plugged in, authenticating again" '[ "$(st)" = authenticating ] ||
+  [ "$(st)" = "no authenticator: DHCP without 802.1X" ]'
 scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "EAP-MSCHAPV2: failure message: 'FAILED' (retry not allowed, error 691)" "CTRL-EVENT-EAP-FAILURE EAP authentication failed"
 sleep 2
-ok "802.1X PEAP: a refused password stops the supplicant, not tried again for an hour (account lockout)" 'st | grep -q "^failed: password refused by the server: next try at [0-9][0-9]:[0-9][0-9], or as soon as a new password arrives$" &&
-  grep -q terminate /tmp/wpa_cli.log && [ -f /run/openthinrdp/dot1x/eth9.hold ] && [ "$(wc -l < /tmp/wpa.starts)" = 1 ] && [ $WAITED -le 3 ]'
+ok "802.1X PEAP: a refused password stops the supplicant, not tried again for an hour (account lockout)" 'st |
+  grep -q "^failed: password refused by the server: next try at [0-9][0-9]:[0-9][0-9], or as soon as a new password arrives$" &&
+  grep -q terminate /tmp/wpa_cli.log && [ -f /run/openthinrdp/dot1x/eth9.hold ] &&
+    [ "$(wc -l < /tmp/wpa.starts)" = 1 ] && [ $WAITED -le 3 ]'
 $OTR/dot1x.sh stop eth9
 S0=$(date +%s)
 $OTR/dot1x.sh wait eth9
 WAITED=$(($(date +%s) - S0))
-ok "802.1X PEAP: the adapter restarted meanwhile: still waiting, said at once, nothing sent" 'st | grep -q "^failed: password refused by the server: next try at" && [ $WAITED -le 3 ] && [ "$(wc -l < /tmp/wpa.starts)" = 1 ]'
-ok "802.1X: a new password from the manager clears the wait, stored as a secret" 'printf "\xef\xbb\xbfNew-Pw2\r\n" | $OTR/dot1x.sh password | grep -qx OK=password &&
-  [ "$(cat $OTR_ETC/dot1x/password)" = New-Pw2 ] && [ ! -f /run/openthinrdp/dot1x/eth9.hold ] && ! echo | $OTR/dot1x.sh password | grep -q OK'
+ok "802.1X PEAP: the adapter restarted meanwhile: still waiting, said at once, nothing sent" 'st |
+  grep -q "^failed: password refused by the server: next try at" && [ $WAITED -le 3 ] &&
+  [ "$(wc -l < /tmp/wpa.starts)" = 1 ]'
+ok "802.1X: a new password from the manager clears the wait, stored as a secret" 'printf "\xef\xbb\xbfNew-Pw2\r\n" |
+  $OTR/dot1x.sh password | grep -qx OK=password &&
+  [ "$(cat $OTR_ETC/dot1x/password)" = New-Pw2 ] && [ ! -f /run/openthinrdp/dot1x/eth9.hold ] && ! echo |
+    $OTR/dot1x.sh password | grep -q OK'
 scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "CTRL-EVENT-EAP-TLS-CERT-ERROR reason=9 depth=0 subject='/CN=rogue.example.test' err='Domain suffix mismatch'" "CTRL-EVENT-EAP-FAILURE EAP authentication failed"
-ok "802.1X: a server certificate refused is said, the password was not sent (no wait)" '[ "$(st)" = "failed: certificate of the server not accepted: Domain suffix mismatch (/CN=rogue.example.test)" ] &&
-  [ ! -f /run/openthinrdp/dot1x/eth9.hold ] && grep -q "802.1X: failed on eth9: certificate of the server not accepted" $OTR_EVENTS'
+ok "802.1X: a server certificate refused is said, the password was not sent (no wait)" \
+  '[ "$(st)" = "failed: certificate of the server not accepted: Domain suffix mismatch (/CN=rogue.example.test)" ] &&
+  [ ! -f /run/openthinrdp/dot1x/eth9.hold ] &&
+    grep -q "802.1X: failed on eth9: certificate of the server not accepted" $OTR_EVENTS'
 # a hostile server: control characters and a very long error and name in the certificate it presents reach neither the
 # state nor the events
 ER=$(printf 'E%.0s' $(seq 1 300))
 scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "CTRL-EVENT-EAP-TLS-CERT-ERROR reason=9 depth=0 subject='/CN=evil"$'\033'"[31m$ER' err='bad"$'\033'"[1mcert$ER'" "CTRL-EVENT-EAP-FAILURE EAP authentication failed"
-ok "802.1X: the error and the name of a refused server certificate are printable and cut to 120 characters in the state and the events" '! st | grep -q "[^[:print:]]" && ! grep -q "$(printf "\033")" $OTR_EVENTS && [ "$(st | grep -o "E\+" | awk "{ if (length(\$0) > m) m = length(\$0) } END { print m }")" -le 120 ]'
+ok "802.1X: the error and the name of a refused server certificate are printable and cut to 120 characters in the state and the events" \
+  '! st | grep -q "[^[:print:]]" && ! grep -q "$(printf "\033")" $OTR_EVENTS &&
+  [ "$(st | grep -o "E\+" | awk "{ if (length(\$0) > m) m = length(\$0) } END { print m }")" -le 120 ]'
 # the key of the client is taken away also when the program is ended by a signal
 rm -rf /run/openthinrdp/client.*
 (sleep 23 | $OTR/dot1x.sh client >/dev/null 2>&1) &
@@ -207,28 +272,43 @@ sleep 1
 pkill -TERM -f "dot1x.sh client"
 sleep 1
 pkill -f "sleep 23"
-ok "802.1X certificate: the folder with the decrypted key is gone after a SIGTERM" '! ls -d /run/openthinrdp/client.* >/dev/null 2>&1'
+ok "802.1X certificate: the folder with the decrypted key is gone after a SIGTERM" \
+  '! ls -d /run/openthinrdp/client.* >/dev/null 2>&1'
 # the client certificate from the manager
 I() { $OTR/dot1x.sh client; }
-ok "802.1X certificate: a key of another certificate, a wrong password, expired, garbage: refused, nothing stored" 'cat $X/client.crt $X/other.key | I | grep -qx "ERROR=the private key does not belong to the certificate" &&
-  { echo PASSWORD=nope; cat $X/client.crt $X/client-enc.key; } | I | grep -q "^ERROR=the private key cannot be read" && cat $X/old.crt $X/old.key | I | grep -q "^ERROR=the certificate expired" &&
-  echo hello | I | grep -qx "ERROR=no certificate" && { echo PASSWORD=nope; echo "PKCS12=$(base64 -w0 $X/client.p12)"; } | I | grep -q "^ERROR=the PKCS#12 file cannot be opened" &&
+ok "802.1X certificate: a key of another certificate, a wrong password, expired, garbage: refused, nothing stored" \
+  'cat $X/client.crt $X/other.key | I | grep -qx "ERROR=the private key does not belong to the certificate" &&
+  { echo PASSWORD=nope; cat $X/client.crt $X/client-enc.key; } | I | grep -q "^ERROR=the private key cannot be read" &&
+    cat $X/old.crt $X/old.key | I | grep -q "^ERROR=the certificate expired" &&
+  echo hello | I | grep -qx "ERROR=no certificate" && { echo PASSWORD=nope; echo "PKCS12=$(base64 -w0 $X/client.p12)";
+    } | I | grep -q "^ERROR=the PKCS#12 file cannot be opened" &&
   [ ! -e $OTR_ETC/dot1x/client.crt ] && [ ! -e $OTR_ETC/dot1x/client.key ]'
-ok "802.1X certificate: PEM with an encrypted key (Windows line ends), stored decrypted as a secret" '{ echo PASSWORD=Key-Pw1; cat $X/client.crt $X/client-enc.key; } | sed "s/\$/\r/" | I | grep -q "^OK=client CN=host/thin1.example.test" &&
-  [ "$(stat -c %a $OTR_ETC/dot1x/client.key)" = 600 ] && [ "$(stat -c %a $OTR_ETC/dot1x/client.crt)" = 644 ] && head -1 $OTR_ETC/dot1x/client.key | grep -qx -- "-----BEGIN PRIVATE KEY-----" &&
+ok "802.1X certificate: PEM with an encrypted key (Windows line ends), stored decrypted as a secret" \
+  '{ echo PASSWORD=Key-Pw1; cat $X/client.crt $X/client-enc.key; } | sed "s/\$/\r/" | I |
+  grep -q "^OK=client CN=host/thin1.example.test" &&
+  [ "$(stat -c %a $OTR_ETC/dot1x/client.key)" = 600 ] && [ "$(stat -c %a $OTR_ETC/dot1x/client.crt)" = 644 ] &&
+    head -1 $OTR_ETC/dot1x/client.key | grep -qx -- "-----BEGIN PRIVATE KEY-----" &&
   grep -q "802.1X: client certificate received from the manager (CN=host/thin1.example.test" $OTR_EVENTS'
-ok "802.1X certificate: a PKCS#12 file (.pfx) with its chain" '{ echo PASSWORD=Pfx-Pw1; echo "PKCS12=$(base64 -w0 $X/client.p12)"; } | I | grep -q "^OK=client" &&
-  [ "$(grep -c "BEGIN CERTIFICATE" $OTR_ETC/dot1x/client.crt)" = 2 ] && openssl x509 -in $OTR_ETC/dot1x/client.crt -noout -subject | grep -q thin1'
+ok "802.1X certificate: a PKCS#12 file (.pfx) with its chain" '{ echo PASSWORD=Pfx-Pw1;
+  echo "PKCS12=$(base64 -w0 $X/client.p12)"; } | I | grep -q "^OK=client" &&
+  [ "$(grep -c "BEGIN CERTIFICATE" $OTR_ETC/dot1x/client.crt)" = 2 ] &&
+    openssl x509 -in $OTR_ETC/dot1x/client.crt -noout -subject | grep -q thin1'
 printf 'DOT1X=tls\nEAP_IDENTITY=\nEAP_ANONYMOUS=\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 scen "CTRL-EVENT-EAP-STARTED EAP authentication started" "CTRL-EVENT-EAP-SUCCESS EAP authentication completed successfully"
-ok "802.1X EAP-TLS: the certificate and key, the identity from the certificate" '[ "$(st)" = "authenticated (EAP-TLS)" ] && grep -qx "	eap=TLS" /tmp/wpa.conf &&
-  grep -qx "	identity=\"host/thin1.example.test\"" /tmp/wpa.conf && grep -qx "	client_cert=\"/etc/openthinrdp/dot1x/client.crt\"" /tmp/wpa.conf &&
+ok "802.1X EAP-TLS: the certificate and key, the identity from the certificate" \
+  '[ "$(st)" = "authenticated (EAP-TLS)" ] && grep -qx "	eap=TLS" /tmp/wpa.conf &&
+  grep -qx "	identity=\"host/thin1.example.test\"" /tmp/wpa.conf &&
+    grep -qx "	client_cert=\"/etc/openthinrdp/dot1x/client.crt\"" /tmp/wpa.conf &&
   grep -qx "	private_key=\"/etc/openthinrdp/dot1x/client.key\"" /tmp/wpa.conf && ! grep -q "password=" /tmp/wpa.conf &&
-  [ -x /usr/sbin/wpa_supplicant ] && wpa_ctl && ! timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.conf 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:"'
+  [ -x /usr/sbin/wpa_supplicant ] && wpa_ctl &&
+    ! timeout 3 /usr/sbin/wpa_supplicant -D wired -i lo -c /tmp/wpa.conf 2>&1 |
+    grep -qE "Failed to read or parse|^Line [0-9]+:"'
 mv $OTR_ETC/dot1x/client.crt /tmp/client.crt.save
 scen
-ok "802.1X EAP-TLS without a certificate: says what is missing, DHCP at once" 'st | grep -q "^incomplete: no client certificate" && [ $WAITED -le 2 ] && grep -q "802.1X: settings incomplete on eth9: no client certificate" $OTR_EVENTS'
+ok "802.1X EAP-TLS without a certificate: says what is missing, DHCP at once" 'st |
+  grep -q "^incomplete: no client certificate" && [ $WAITED -le 2 ] &&
+  grep -q "802.1X: settings incomplete on eth9: no client certificate" $OTR_EVENTS'
 mv /tmp/client.crt.save $OTR_ETC/dot1x/client.crt
 printf 'EAP_SERVER_NAME=\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
@@ -239,19 +319,25 @@ $OTR/save-config.sh "$T" >/dev/null 2>&1
 W=/etc/wpa_supplicant/openthinrdp-wifi.conf
 printf 'WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=tls\nWIFI_COUNTRY=it\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "Wi-Fi Enterprise EAP-TLS: WPA2/WPA3 (WPA-EAP and SHA256, PMF when offered), the 802.1X certificate" 'grep -qx "country=IT" $W && grep -qx "	ssid=\"Corp\"" $W &&
-  grep -qx "	key_mgmt=WPA-EAP WPA-EAP-SHA256" $W && grep -qx "	ieee80211w=1" $W && grep -qx "	eap=TLS" $W && grep -qx "	private_key=\"/etc/openthinrdp/dot1x/client.key\"" $W &&
+ok "Wi-Fi Enterprise EAP-TLS: WPA2/WPA3 (WPA-EAP and SHA256, PMF when offered), the 802.1X certificate" \
+  'grep -qx "country=IT" $W && grep -qx "	ssid=\"Corp\"" $W &&
+  grep -qx "	key_mgmt=WPA-EAP WPA-EAP-SHA256" $W && grep -qx "	ieee80211w=1" $W && grep -qx "	eap=TLS" $W &&
+    grep -qx "	private_key=\"/etc/openthinrdp/dot1x/client.key\"" $W &&
   [ "$(stat -c %a $W)" = 600 ]'
 printf 'WIFI_SECURITY=peap\nEAP_IDENTITY=EXAMPLE\\thin\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "Wi-Fi Enterprise PEAP: the 802.1X password, read by the real wpa_supplicant" 'grep -qx "	eap=PEAP" $W && grep -q "^	password=$(printf New-Pw2 | od -An -v -tx1 | tr -d " \n")$" $W &&
-  [ -x /usr/sbin/wpa_supplicant ] && wpa_ctl && ! timeout 3 /usr/sbin/wpa_supplicant -D nl80211 -i lo -c $W 2>&1 | grep -qE "Failed to read or parse|^Line [0-9]+:"'
+ok "Wi-Fi Enterprise PEAP: the 802.1X password, read by the real wpa_supplicant" 'grep -qx "	eap=PEAP" $W &&
+  grep -q "^	password=$(printf New-Pw2 | od -An -v -tx1 | tr -d " \n")$" $W &&
+  [ -x /usr/sbin/wpa_supplicant ] && wpa_ctl && ! timeout 3 /usr/sbin/wpa_supplicant -D nl80211 -i lo -c $W 2>&1 |
+    grep -qE "Failed to read or parse|^Line [0-9]+:"'
 printf 'WIFI_SECURITY=psk\n' >"$T"
 # the key is not there any more: it must be given again
-ok "Wi-Fi back to a password: the key must be given again" '! check x "$(printf "WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=psk")"'
+ok "Wi-Fi back to a password: the key must be given again" \
+  '! check x "$(printf "WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=psk")"'
 printf 'WIFI_SECURITY=psk\nWIFI_PSK=password123\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "Wi-Fi personal: the file exactly as before" '[ "$(cat $W)" = "$(printf "ctrl_interface=/run/wpa_supplicant\ncountry=IT\nnetwork={\n\tssid=\"Corp\"\n\tpsk=%s\n\tkey_mgmt=WPA-PSK\n\tieee80211w=1\n}" "$(wpa_passphrase Corp password123 |
+ok "Wi-Fi personal: the file exactly as before" \
+  '[ "$(cat $W)" = "$(printf "ctrl_interface=/run/wpa_supplicant\ncountry=IT\nnetwork={\n\tssid=\"Corp\"\n\tpsk=%s\n\tkey_mgmt=WPA-PSK\n\tieee80211w=1\n}" "$(wpa_passphrase Corp password123 |
   sed -n "s/^[[:space:]]*psk=//p")")" ]'
 # the key of the passphrase is made without wpa_passphrase, which takes the passphrase as an argument (any process list
 # shows it): a stand-in on the PATH marks every call, and the keys must be the ones wpa_passphrase gives
@@ -275,9 +361,11 @@ ok "Wi-Fi key from a passphrase: the same as wpa_passphrase gives, for any name 
 rm -f /tmp/wpastub/called
 printf 'WIFI_SECURITY=psk\nWIFI_SSID=Corp\nWIFI_PSK=p\xc3\xa4ssword-123\n' >"$T"
 PATH=/tmp/wpastub:$PATH LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "Wi-Fi passphrase saved: its key is the one wpa_passphrase gives, and wpa_passphrase is never called" '[ ! -e /tmp/wpastub/called ] &&
+ok "Wi-Fi passphrase saved: its key is the one wpa_passphrase gives, and wpa_passphrase is never called" \
+  '[ ! -e /tmp/wpastub/called ] &&
   grep -qx "	psk=$(LC_ALL=C.UTF-8 $WPAREAL Corp "$(printf "p\xc3\xa4ssword-123")" | sed -n "s/^[[:space:]]*psk=//p")" $W'
-ok "no script runs wpa_passphrase any more (it would show the passphrase in a process list)" '! grep -rhE "^[^#]*\bwpa_passphrase\b" $OTR/*.sh $OTR/lib/*.sh'
+ok "no script runs wpa_passphrase any more (it would show the passphrase in a process list)" \
+  '! grep -rhE "^[^#]*\bwpa_passphrase\b" $OTR/*.sh $OTR/lib/*.sh'
 rm -rf /tmp/wpastub
 printf 'WIFI_SECURITY=psk\nWIFI_PSK=password123\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
@@ -286,30 +374,40 @@ printf 'EAP_PASSWORD=Central-Eap1\r\nWIFI_SECURITY=peap\r\nWIFI_PSK=password123\
 : >$OTR_EVENTS
 $OTR/run settings.folder
 $OTR/run settings.folder
-ok "802.1X: the central password applied once (hidden in the events), then in line" '[ "$(cat $OTR_ETC/dot1x/password)" = Central-Eap1 ] &&
-  [ "$(grep -c "central configuration applied" $OTR_EVENTS)" = 1 ] && grep -q "EAP_PASSWORD(hidden)" $OTR_EVENTS && grep -q "^in line" $OTR_LIB/central-status'
+ok "802.1X: the central password applied once (hidden in the events), then in line" \
+  '[ "$(cat $OTR_ETC/dot1x/password)" = Central-Eap1 ] &&
+  [ "$(grep -c "central configuration applied" $OTR_EVENTS)" = 1 ] && grep -q "EAP_PASSWORD(hidden)" $OTR_EVENTS &&
+    grep -q "^in line" $OTR_LIB/central-status'
 rm -f $OTR_LIB/central-common.conf
 : >$OTR_LIB/central-managed
 reportrun
-ok "802.1X: the report has the state, never the password or the key" 'grep -q "^DOT1X=eth9: " /run/openthinrdp-status.txt && grep -qx "CFG_DOT1X=tls" /run/openthinrdp-status.txt &&
+ok "802.1X: the report has the state, never the password or the key" \
+  'grep -q "^DOT1X=eth9: " /run/openthinrdp-status.txt && grep -qx "CFG_DOT1X=tls" /run/openthinrdp-status.txt &&
   ! grep -qE "Central-Eap1|New-Pw2|PRIVATE KEY|$(printf Central-Eap1 | od -An -v -tx1 | tr -d " \n")" /run/openthinrdp-status.txt $OTR_CONF $OTR_EVENTS &&
   ! grep -q "^CFG_EAP_PASSWORD" /run/openthinrdp-status.txt'
 printf 'DOT1X=off\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 $OTR/dot1x.sh apply
-ok "802.1X off: the supplicants stopped, the status says off" '! pgrep -f "dot1x.sh run" >/dev/null && [ "$($OTR/dot1x.sh status)" = off ] && [ -z "$(ls /run/openthinrdp-dot1x/)" ]'
+ok "802.1X off: the supplicants stopped, the status says off" '! pgrep -f "dot1x.sh run" >/dev/null &&
+  [ "$($OTR/dot1x.sh status)" = off ] && [ -z "$(ls /run/openthinrdp-dot1x/)" ]'
 printf 'SETUP=Dominio\nWAKE_MAC=AA-BB-CC-DD-EE-FF\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "environment and Wake-on-LAN normalized (dominio = domain, MAC in lower case with colons), a bad MAC refused" '[ "$(cfg SETUP)" = domain ] && [ "$(cfg WAKE_MAC)" = aa:bb:cc:dd:ee:ff ] &&
+ok "environment and Wake-on-LAN normalized (dominio = domain, MAC in lower case with colons), a bad MAC refused" \
+  '[ "$(cfg SETUP)" = domain ] && [ "$(cfg WAKE_MAC)" = aa:bb:cc:dd:ee:ff ] &&
   printf "WAKE_MAC=zz\n" > "$T" && ! $OTR/save-config.sh "$T" >/dev/null 2>&1'
 printf 'CONNECTIONS=pc2 192.168.1.30:3390,laptop\nVPN=Tailscale\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "other computers and Tailscale saved; a bad computer refused" '[ "$(cfg CONNECTIONS)" = "pc2 192.168.1.30:3390 laptop" ] && [ "$(cfg VPN)" = tailscale ] && printf "CONNECTIONS=bad_name\n" > "$T" && ! $OTR/save-config.sh "$T" >/dev/null 2>&1'
+ok "other computers and Tailscale saved; a bad computer refused" \
+  '[ "$(cfg CONNECTIONS)" = "pc2 192.168.1.30:3390 laptop" ] && [ "$(cfg VPN)" = tailscale ] &&
+  printf "CONNECTIONS=bad_name\n" > "$T" && ! $OTR/save-config.sh "$T" >/dev/null 2>&1'
 printf 'BROWSER=Firefox-ESR\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "browser: Firefox-ESR is firefox" '[ "$(cfg BROWSER)" = firefox ]'
-ok "browser: Chrome and Edge refused where they do not exist (arm64), with the reason; Firefox is accepted there" 'printf "BROWSER=edge\n" > "$T"; o=$(OTR_ARCH=arm64 LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" 2>&1); r=$?; [ $r != 0 ] && echo "$o" | grep -qF "$(sed -n "s/^BAD_BROWSER_ARCH = //p" $OTR/lang/en.txt)" &&
-  printf "BROWSER=firefox\n" > "$T" && OTR_ARCH=arm64 $OTR/save-config.sh "$T" >/dev/null 2>&1; k=$?; sed -i "/^BROWSER=/d" $OTR_CONF; [ $k = 0 ]'
+ok "browser: Chrome and Edge refused where they do not exist (arm64), with the reason; Firefox is accepted there" \
+  'printf "BROWSER=edge\n" > "$T"; o=$(OTR_ARCH=arm64 LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" 2>&1); r=$?;
+  [ $r != 0 ] && echo "$o" | grep -qF "$(sed -n "s/^BAD_BROWSER_ARCH = //p" $OTR/lang/en.txt)" &&
+  printf "BROWSER=firefox\n" > "$T" && OTR_ARCH=arm64 $OTR/save-config.sh "$T" >/dev/null 2>&1; k=$?;
+    sed -i "/^BROWSER=/d" $OTR_CONF; [ $k = 0 ]'
 sed -i '/^SETUP=/d; /^WAKE_MAC=/d; /^CONNECTIONS=/d; /^VPN=/d' $OTR_CONF
 rm -rf /usr/local/sbin/wpa_supplicant /usr/local/sbin/wpa_cli /usr/local/sbin/systemctl /tmp/sys /tmp/wpa.* /tmp/wpa_cli.log /tmp/spec* $X $OTR_ETC/dot1x /etc/openthinrdp/ca
 # no stand-in supplicant or dot1x loop of these scenarios outlives them
@@ -322,9 +420,10 @@ sed -i '/^WIFI/d; /^DOT1X/d; /^EAP_/d' $OTR_CONF
 rm -f $W
 unset OTR_DOT1X_SYS OTR_DOT1X_NOAUTH OTR_DOT1X_WAIT OTR_DOT1X_HOLD
 
-# connect.krb_host, the one the device runs
-krb_host() { python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1"; }
 # --- Kerberos: a server's own name instead of an alias shared by two brokers, or an address
+# connect.krb_host, the one the device runs
+krb_host() { python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1";
+  }
 # names from /etc/hosts only: the DNS of the CI runners (Azure) sometimes gives a name to any private address, and the
 # test failed now and then
 cp /etc/nsswitch.conf /tmp/nsswitch.keep
@@ -332,3 +431,17 @@ sed -i 's/^hosts:.*/hosts: files/' /etc/nsswitch.conf
 ok "Kerberos: an address with no name stays" '[ "$(krb_host 10.9.9.9)" = 10.9.9.9 ]'
 cp /tmp/nsswitch.keep /etc/nsswitch.conf
 ok "Kerberos: an unknown name stays" '[ "$(krb_host nowhere.example.test)" = nowhere.example.test ]'
+# connect.krb_host, the one the device runs
+krb_host() { python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1";
+  }
+ok "krb_host: an IPv6 address stays as it is, bare or in brackets with a port" '[ "$(krb_host fd00::1)" = fd00::1 ] &&
+  [ "$(krb_host [fd00::1]:3390)" = "[fd00::1]:3390" ]'
+# /etc/hosts of a container is a bind mount: written in place and put back in place (no sed -i, no mv)
+cp /etc/hosts /tmp/hosts.save
+printf '192.0.2.77 rdcb1.example.test\n192.0.2.77 rdalias.example.test\n' >>/etc/hosts
+ok "krb_host: the server's own name keeps the port, a name it cannot resolve stays as it is" \
+  '[ "$(krb_host rdalias.example.test:3390)" = "rdcb1.example.test:3390" ] &&
+  [ "$(krb_host rdalias.example.test)" = "rdcb1.example.test" ] &&
+    [ "$(krb_host nothing.invalid:3390)" = "nothing.invalid:3390" ]'
+cat /tmp/hosts.save >/etc/hosts
+rm -f /tmp/hosts.save

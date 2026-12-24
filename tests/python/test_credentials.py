@@ -273,6 +273,31 @@ class Enrolled(Room):
         self.assertEqual(sorted(p.name for p in (self.signin / "p").iterdir()), ["mario"])
         self.assertTrue(beside.is_dir() and inside.is_dir())
 
+    def test_what_cannot_be_removed_is_not_said_as_removed(self) -> None:
+        def refused(path: Path, ignore_errors: bool = False, **more: object) -> None:
+            if not ignore_errors:
+                raise OSError("read-only file system")
+
+        with mock.patch.object(enrol.shutil, "rmtree", refused), self.assertRaises(OSError):
+            self.ask("forget", "all")
+        self.assertNotIn("removed from this device", self.events())
+
+    def test_an_error_while_the_old_enrolment_goes_leaves_the_new_one(self) -> None:
+        real = shutil.rmtree
+
+        def breaks(path: Path, ignore_errors: bool = False, **more: object) -> None:
+            if (path / "user").exists() and path.suffix != ".new":  # the enrolment before: half of it goes
+                (path / "user").unlink()
+                if not ignore_errors:
+                    raise OSError("input/output error")
+                return
+            real(path, ignore_errors=ignore_errors)
+
+        with mock.patch.object(people.shutil, "rmtree", breaks):
+            self.assertEqual(self.enrol("mario", "550055"), 0)
+        self.assertEqual(self.find("550055")[1].split()[:2], ["password", "mario"])
+        self.assertEqual([line for line in self.status() if line.startswith("person=mario")].__len__(), 1)
+
     def test_only_root_asks(self) -> None:
         with mock.patch.object(os, "geteuid", return_value=1000):
             self.assertEqual(self.find("7731"), (2, ""))

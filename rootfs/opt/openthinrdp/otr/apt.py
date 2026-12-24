@@ -93,7 +93,7 @@ def cost(*arguments: str | Path) -> int:
 
 def _keep(log: Path, said: str) -> None:
     log.parent.mkdir(parents=True, exist_ok=True)
-    log.write_text("\n".join(said.splitlines()[-LOG:]) + "\n", errors=files.ERRORS)
+    files.write(log, "\n".join(said.splitlines()[-LOG:]) + "\n")
 
 
 def add(*packages: str | Path, options: Sequence[str] = (), log: Path | None = None) -> None:

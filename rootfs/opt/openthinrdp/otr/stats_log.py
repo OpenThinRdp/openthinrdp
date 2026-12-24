@@ -117,13 +117,21 @@ def first_desktop(lines: list[str]) -> tuple[int, str, str] | None:
     return None
 
 
+def failed_checks(report: str) -> list[tuple[str, str]]:
+    """(WARN or FAIL, the name of the check) of the report of the hardware test."""
+    return re.findall(r"^- `(WARN|FAIL)` \*\*([^*]+)\*\*", report, re.MULTILINE)
+
+
 def hardware_test_problems(report: str) -> list[str]:
     """The names of the checks that failed, sound or graphics missing, the firmware files the image lacks; never what a
     check found."""
-    found = []
-    for level, names in (("FAIL", "[^*]+"), ("WARN", "Graphics driver|Sound")):
-        for name in re.findall(rf"^- `{level}` \*\*({names})\*\*", report, re.MULTILINE):
-            found.append(f"hardware-test-{level.lower()} {name.lower().replace(' ', '-')}")
+    checks = failed_checks(report)
+    found = [f"hardware-test-fail {name.lower().replace(' ', '-')}" for level, name in checks if level == "FAIL"]
+    found += [
+        f"hardware-test-warn {name.lower().replace(' ', '-')}"
+        for level, name in checks
+        if level == "WARN" and name in ("Graphics driver", "Sound")
+    ]
     for listed in re.findall(r"^- `WARN` \*\*Missing firmware\*\*: (.*)$", report, re.MULTILINE):
         for line in listed.split(";"):
             if name := re.search(r".*failed to load ([^ ]+)", line) or re.search(r".*load for ([^ ]+)", line):
@@ -150,7 +158,7 @@ def problems(since: float) -> list[str]:
     lines = since_lines(since)
     found = [kind for line in lines if (kind := first_of(PROBLEMS, line))]
     if any("hardware test: " in line for line in lines):
-        found += hardware_test_problems(files.read(paths.LOG / "selftest.md") or "")
+        found += hardware_test_problems(files.read(paths.LOG / paths.SELFTEST_LOG) or "")
     kernel = shell.output("journalctl", "-k", "-q", "--no-pager", "-o", "cat", "--since", f"@{int(since)}").splitlines()
     found += [kind for line in kernel if (kind := first_of(KERNEL, line))]
     return found + ["stopped-without-shutdown"] * unclean_stops(since)

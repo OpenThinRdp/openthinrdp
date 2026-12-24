@@ -6,8 +6,8 @@
 #                  -k <gpg key id> -q <ML-DSA key PEM> [-o <folder>]
 #     -i  an id of the notice (letters, digits, . _ -, at most 40): a notice closed on a screen stays closed by its id
 #     -f  the version that fixes the problem: devices below it are affected
-#     -t  the text in English (required, one line, at most 400 characters); -l adds one in another language (it, de,
-#         fr, es, nl, zh), the devices of a language without one show the English
+#     -t  the text in English (required, one line, at most 400 characters); -l adds one in another language (one of
+#         translations/), the devices of a language without one show the English
 #     -u  a link with more (https only), shown under the text
 #     -k  the OpenPGP key that signs: the project key (as for make-update.sh -k)
 #     -q  its ML-DSA-65 private key (as make-update.sh -q): NOTICE.txt.mldsa, with the public key of the project it
@@ -76,8 +76,8 @@ mkdir -p "$OUT"
   for x in "${LT[@]}"; do
     l=${x%%=*}
     t=${x#*=}
-    [[ $l =~ ^(it|de|fr|es|nl|zh)$ ]] || {
-      echo "-l: <lang>=<text>, lang one of it de fr es nl zh"
+    [[ $l =~ ^[a-z]+$ && $l != en && -f $ROOT/translations/$l.txt ]] || {
+      echo "-l: <lang>=<text>, lang a language of translations/ (English is -t)"
       exit 2
     }
     one "-l $l" "$t"

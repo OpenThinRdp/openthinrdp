@@ -67,7 +67,7 @@ def _on_change(file: Path, event_set: asyncio.Event) -> Gio.FileMonitor:
 
 
 def _watch_files(kiosk: Kiosk) -> list[Gio.FileMonitor]:
-    """Kept by the caller: a monitor nobody holds stops."""
+    """Kept by the caller."""
     drawn = [_on_change(file, kiosk.changed) for file in DRAWN_FROM]
     return [*drawn, _on_change(device.UPDATE, kiosk.update_due)]
 
@@ -85,7 +85,7 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     await kiosk.reload()
     tasks.alone(_video_engine(kiosk))
     events.event("kiosk started")
-    watching = _watch_files(kiosk)
+    _watching = _watch_files(kiosk)  # held until the end: a monitor nobody holds stops
     async with asyncio.TaskGroup() as parts:
         for work in (
             shell.answer("numlockx", "on"),
@@ -96,5 +96,4 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
             parts.create_task(work)
         code = await server.wait()
         print(f"the X server ended (code {code}): the kiosk ends with it", file=sys.stderr)
-        del watching
         sys.exit(1)

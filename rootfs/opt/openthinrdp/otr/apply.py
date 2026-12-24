@@ -64,9 +64,11 @@ def time_zone(run: Run) -> None:
     wanted = paths.ZONES / zone
     if not zone or not wanted.is_file() or (clock.is_symlink() and clock.readlink() == wanted):
         return
-    clock.unlink(missing_ok=True)
-    clock.symlink_to(wanted)
-    (ETC / "timezone").write_text(f"{zone}\n")
+    new = clock.with_name(f".{clock.name}.new")
+    new.unlink(missing_ok=True)
+    new.symlink_to(wanted)
+    new.replace(clock)
+    files.write(ETC / "timezone", f"{zone}\n")
     events.event(f"time zone: {zone}")
     if run.now:  # the power-on alarm is in local time
         shell.succeeds(paths.HOME / "run", "schedule", "alarm")

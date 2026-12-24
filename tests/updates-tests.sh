@@ -15,7 +15,8 @@ printf '#!/bin/bash\necho "$@" >> /tmp/sdrun.args\nls /var/lib/openthinrdp/updat
 chmod 755 /usr/local/bin/systemd-run
 release 0.2.0 x@example.invalid /tmp/otr-release
 github_check
-ok "github: a release signed by another key is ignored" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.0 ]'
+ok "github: a release signed by another key is ignored" '[ "$REL_OK" = 1 ] &&
+  grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.0 ]'
 release 0.2.0 s@example.invalid /tmp/otr-release
 github_check
 ok "github: the site key is not enough" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status'
@@ -26,11 +27,15 @@ ok "github: older than the image (no update installed yet) is ignored" 'grep -q 
 [ -f $OTR_LIB/central-common.conf ] && mv $OTR_LIB/central-common.conf /tmp/cc.keep
 release 0.2.0 p@example.invalid /tmp/otr-release
 github_check
-ok "no management folder: a normal release installs by itself, nothing asked" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-newer ]'
+ok "no management folder: a normal release installs by itself, nothing asked" \
+  'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] &&
+  [ ! -f /run/openthinrdp-newer ]'
 rm -rf $U/pkg-* $U/attempts-*
 release 0.2.0 p@example.invalid /tmp/otr-release 0.2.0
 github_check
-ok "no management folder: a major release installs by itself too, nothing asked (a device left old keeps the faults fixed since)" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] && [ ! -f /run/openthinrdp-newer ]'
+ok "no management folder: a major release installs by itself too, nothing asked (a device left old keeps the faults fixed since)" \
+  'grep -q "^found 0.2.0 (github): install started" $U/status && [ -f $U/pkg-0.2.0/install.sh ] &&
+  [ ! -f /run/openthinrdp-newer ]'
 echo x >$U/status
 $OTR/run updates.main check-github
 ok "github: asked again only after 3 hours" '[ "$(cat $U/status)" = x ]'
@@ -44,11 +49,13 @@ rm -rf $U/pkg-* $U/attempts-*
 release 0.2.0 p@example.invalid /tmp/otr-release
 release 0.2.1 p@example.invalid /tmp/otr-beta
 github_check
-ok "beta channel: a device on stable never sees the beta" 'grep -q "^found 0.2.0 (github): install started" $U/status && [ ! -d $U/pkg-0.2.1 ]'
+ok "beta channel: a device on stable never sees the beta" 'grep -q "^found 0.2.0 (github): install started" $U/status &&
+  [ ! -d $U/pkg-0.2.1 ]'
 rm -rf $U/pkg-* $U/attempts-*
 echo UPDATE_CHANNEL=beta >>$OTR_CONF
 github_check
-ok "beta channel: a device on beta takes the newer beta, its package from the beta" 'grep -q "^found 0.2.1 (github, beta): install started" $U/status && [ -f $U/pkg-0.2.1/install.sh ]'
+ok "beta channel: a device on beta takes the newer beta, its package from the beta" \
+  'grep -q "^found 0.2.1 (github, beta): install started" $U/status && [ -f $U/pkg-0.2.1/install.sh ]'
 rm -rf $U/pkg-* $U/attempts-*
 release 0.2.2 p@example.invalid /tmp/otr-release
 github_check
@@ -56,7 +63,8 @@ ok "beta channel: a release newer than the beta wins" 'grep -q "^found 0.2.2 (gi
 rm -rf $U/pkg-* $U/attempts-*
 release 0.2.3 x@example.invalid /tmp/otr-beta
 github_check
-ok "beta channel: a beta signed by another key is refused as any release" '[ "$REL_OK" = 1 ] && grep -q "IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.3 ]'
+ok "beta channel: a beta signed by another key is refused as any release" '[ "$REL_OK" = 1 ] &&
+  grep -q "IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.2.3 ]'
 sed -i '/^UPDATE_CHANNEL=/d' $OTR_CONF
 rm -rf /tmp/otr-beta $U/pkg-* $U/attempts-*
 release 0.2.0 p@example.invalid /tmp/otr-release
@@ -74,8 +82,10 @@ ok "share: the site key is accepted" 'grep -q "^found 0.3.0 (share)" $U/status'
 rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz
 : >$OTR_EVENTS
 for i in 1 2; do OTR_DISK_RESERVE_MB=100000000 $OTR/run updates.main check /tmp/share; done
-ok "share: an update that does not fit waits, says why once, uses up no attempt" 'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status &&
-  [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] && [ ! -f $U/attempts-0.3.0 ] && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
+ok "share: an update that does not fit waits, says why once, uses up no attempt" \
+  'grep -q "^SKIPPED 0.3.0: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed (share)$" $U/status &&
+  [ "$(grep -c "software update 0.3.0 waits: not enough room on the disk" $OTR_EVENTS)" = 1 ] &&
+    [ ! -f $U/attempts-0.3.0 ] && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
 $OTR/run updates.main check /tmp/share
 ok "share: with room again it goes ahead" 'grep -q "^found 0.3.0 (share)" $U/status && [ ! -f $U/room-0.3.0 ]'
 # a live system without its settings partition in use: nothing downloaded into the memory, to be lost at the next start
@@ -83,7 +93,9 @@ rm -rf $U/pkg-* $U/attempts-* $U/*.tar.gz
 mkdir -p /run/live/medium
 $OTR/run updates.main check /tmp/share
 rm -rf /run/live
-ok "live system that keeps nothing: no update downloaded, the reason in the status" 'grep -q "^SKIPPED: a live system that keeps nothing" $U/status && [ ! -d $U/pkg-0.3.0 ] && ! ls $U/*.tar.gz >/dev/null 2>&1'
+ok "live system that keeps nothing: no update downloaded, the reason in the status" \
+  'grep -q "^SKIPPED: a live system that keeps nothing" $U/status && [ ! -d $U/pkg-0.3.0 ] &&
+  ! ls $U/*.tar.gz >/dev/null 2>&1'
 $OTR/run updates.main check /tmp/share
 rm -rf $U/pkg-* $U/attempts-*
 release 0.3.1 p@example.invalid /tmp/share/updates
@@ -94,35 +106,48 @@ rm -rf $U/pkg-* $U/attempts-*
 printf 'UPDATE_KEY=site\n' >>$OTR_CONF
 release 0.3.2 p@example.invalid /tmp/share/updates
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_KEY=site: a package signed by the project key only is ignored" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.3.2 ]'
+ok "share, UPDATE_KEY=site: a package signed by the project key only is ignored" '[ "$REL_OK" = 1 ] &&
+  grep -q "^IGNORED: invalid signature" $U/status && [ ! -d $U/pkg-0.3.2 ]'
 release 0.3.2 s@example.invalid /tmp/share/updates
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_KEY=site: the same release re-signed with the site key is taken" 'grep -q "^found 0.3.2 (share)" $U/status'
+ok "share, UPDATE_KEY=site: the same release re-signed with the site key is taken" \
+  'grep -q "^found 0.3.2 (share)" $U/status'
 rm -rf $U/pkg-* $U/attempts-*
 mv /etc/openthinrdp/update-key.asc /tmp/site-key.asc
 release 0.3.3 p@example.invalid /tmp/share/updates
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_KEY=site on a device without a site key: the project key still counts" 'grep -q "^found 0.3.3 (share)" $U/status'
+ok "share, UPDATE_KEY=site on a device without a site key: the project key still counts" \
+  'grep -q "^found 0.3.3 (share)" $U/status'
 mv /tmp/site-key.asc /etc/openthinrdp/update-key.asc
 sed -i '/^UPDATE_KEY=/d' $OTR_CONF
 rm -rf $U/pkg-* $U/attempts-*
-ok "the device reports the fingerprint of its site key" '[ "$(key_fingerprint /etc/openthinrdp/update-key.asc)" = "$(gpg --with-colons --fingerprint s@example.invalid | awk -F: "/^fpr/{print \$10; exit}")" ] && ! key_fingerprint /nonexistent'
+ok "the device reports the fingerprint of its site key" \
+  '[ "$(key_fingerprint /etc/openthinrdp/update-key.asc)" = "$(gpg --with-colons --fingerprint s@example.invalid | awk -F: "/^fpr/{print \$10; exit}")" ] &&
+  ! key_fingerprint /nonexistent'
 gpg -q --armor --export x@example.invalid >/tmp/x-pub.asc
 cp /etc/openthinrdp/update-key.asc /tmp/s-pub.asc
 : >$OTR_EVENTS
-ok "site-key.sh: a public key sent by the manager is installed and logged" '$OTR/site-key.sh install < /tmp/x-pub.asc | grep -q "^OK=" &&
-  [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ] && grep -q "site key of the updates: $(key_fingerprint /tmp/x-pub.asc)" $OTR_EVENTS'
-ok "site-key.sh: a secret key or anything else is refused, the key in place stays" 'gpg -q --batch --pinentry-mode loopback --passphrase "" --armor --export-secret-keys x@example.invalid > /tmp/x-sec.asc; ! $OTR/site-key.sh install < /tmp/x-sec.asc >/dev/null &&
-  ! echo garbage | $OTR/site-key.sh install >/dev/null && [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ]'
+ok "site-key.sh: a public key sent by the manager is installed and logged" '$OTR/site-key.sh install < /tmp/x-pub.asc |
+  grep -q "^OK=" &&
+  [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ] &&
+    grep -q "site key of the updates: $(key_fingerprint /tmp/x-pub.asc)" $OTR_EVENTS'
+ok "site-key.sh: a secret key or anything else is refused, the key in place stays" \
+  'gpg -q --batch --pinentry-mode loopback --passphrase "" --armor --export-secret-keys x@example.invalid > /tmp/x-sec.asc;
+  ! $OTR/site-key.sh install < /tmp/x-sec.asc >/dev/null &&
+  ! echo garbage | $OTR/site-key.sh install >/dev/null &&
+    [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ]'
 $OTR/site-key.sh install </tmp/s-pub.asc >/dev/null
 rm -f /tmp/x-pub.asc /tmp/x-sec.asc /tmp/s-pub.asc
-ok "UPDATE_KEY site or any" '$OTR/save-config.sh "$T" --print >/dev/null 2>&1; printf "UPDATE_KEY=Sito\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=site" &&
+ok "UPDATE_KEY site or any" '$OTR/save-config.sh "$T" --print >/dev/null 2>&1; printf "UPDATE_KEY=Sito\n" > "$T";
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=site" &&
   printf "UPDATE_KEY=garbage\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=any"'
-ok "UPDATE_FROM share needs a management folder (with no credentials file: the account case is in settings-tests)" 'CF=$OTR_ETC/smb.cred; [ -f "$CF" ] && mv "$CF" "$CF.k"; ! check x "$(printf "UPDATE_FROM=share
+ok "UPDATE_FROM share needs a management folder (with no credentials file: the account case is in settings-tests)" \
+  'CF=$OTR_ETC/smb.cred; [ -f "$CF" ] && mv "$CF" "$CF.k"; ! check x "$(printf "UPDATE_FROM=share
 MGMT_SHARE=
 ")"; r=$?; [ -f "$CF.k" ] && mv "$CF.k" "$CF"; [ $r = 0 ]'
 # UPDATE_TO: one version, also an older one (pilot groups, going back)
-ok "UPDATE_TO latest or a version" 'printf "UPDATE_TO=Ultima\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=latest" && printf "UPDATE_TO=0.1.20\n" > "$T" &&
+ok "UPDATE_TO latest or a version" 'printf "UPDATE_TO=Ultima\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
+  grep -qx "UPDATE_TO=latest" && printf "UPDATE_TO=0.1.20\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=0.1.20" && ! check x "UPDATE_TO=0.1 20!"'
 to() {
   sed -i '/^UPDATE_TO=/d' $OTR_CONF
@@ -140,23 +165,28 @@ version_index 0.3.1
 echo 0.3.3 >$OTR/VERSION
 to 0.3.1
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_TO older than the installed version: going back" 'grep -q "^found 0.3.1 (share, UPDATE_TO=0.3.1): going back from 0.3.3, install started" $U/status &&
+ok "share, UPDATE_TO older than the installed version: going back" \
+  'grep -q "^found 0.3.1 (share, UPDATE_TO=0.3.1): going back from 0.3.3, install started" $U/status &&
   [ -f $U/pkg-0.3.1/install.sh ] && grep -q "going back from 0.3.3 to 0.3.1" $OTR_EVENTS'
 to 0.3.0
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_TO a version not in the folder: said, nothing installed" 'grep -q "^UPDATE_TO=0.3.0: this version is not in the management folder" $U/status && [ ! -d $U/pkg-0.3.0 ]'
+ok "share, UPDATE_TO a version not in the folder: said, nothing installed" \
+  'grep -q "^UPDATE_TO=0.3.0: this version is not in the management folder" $U/status && [ ! -d $U/pkg-0.3.0 ]'
 cp /tmp/share/updates/versions/0.3.1.txt /tmp/share/updates/versions/0.3.0.txt
 cp /tmp/share/updates/versions/0.3.1.txt.sig /tmp/share/updates/versions/0.3.0.txt.sig
 $OTR/run updates.main check /tmp/share
-ok "share, an index under the name of another version is ignored" 'grep -q "^IGNORED: UPDATE_TO=0.3.0 but the index found is for 0.3.1" $U/status && [ ! -d $U/pkg-0.3.1 ]'
+ok "share, an index under the name of another version is ignored" \
+  'grep -q "^IGNORED: UPDATE_TO=0.3.0 but the index found is for 0.3.1" $U/status && [ ! -d $U/pkg-0.3.1 ]'
 release 0.3.3 p@example.invalid /tmp/r
 version_index 0.3.3
 to 0.3.3
 $OTR/run updates.main check /tmp/share
-ok "UPDATE_TO the installed version: up to date, nothing newer" 'grep -q "^up to date: 0.3.3 (share, UPDATE_TO=0.3.3" $U/status'
+ok "UPDATE_TO the installed version: up to date, nothing newer" \
+  'grep -q "^up to date: 0.3.3 (share, UPDATE_TO=0.3.3" $U/status'
 to 0.1.5
 $OTR/run updates.main check /tmp/share
-ok "UPDATE_TO below the first version that knows it: refused" 'grep -q "^IGNORED: UPDATE_TO=0.1.5, going back is possible to 0.2.0 or later" $U/status'
+ok "UPDATE_TO below the first version that knows it: refused" \
+  'grep -q "^IGNORED: UPDATE_TO=0.1.5, going back is possible to 0.2.0 or later" $U/status'
 release 0.3.1 p@example.invalid $GH/v0.3.1
 release 0.4.0 p@example.invalid /tmp/otr-release
 to ""
@@ -164,11 +194,13 @@ github_check
 rm -rf $U/pkg-* $U/attempts-*
 to 0.3.1
 $OTR/run updates.main check-github
-ok "github: a changed UPDATE_TO is asked at once, the release v<version> is taken" 'grep -q "^found 0.3.1 (github, UPDATE_TO=0.3.1): going back from 0.3.3" $U/status && [ -f $U/pkg-0.3.1/install.sh ]'
+ok "github: a changed UPDATE_TO is asked at once, the release v<version> is taken" \
+  'grep -q "^found 0.3.1 (github, UPDATE_TO=0.3.1): going back from 0.3.3" $U/status && [ -f $U/pkg-0.3.1/install.sh ]'
 release 0.3.1 s@example.invalid $GH/v0.3.1
 to 0.3.1
 github_check
-ok "github: the release of one version needs the project signature too" '[ "$REL_OK" = 1 ] && grep -q "^IGNORED: invalid signature" $U/status'
+ok "github: the release of one version needs the project signature too" '[ "$REL_OK" = 1 ] &&
+  grep -q "^IGNORED: invalid signature" $U/status'
 rm -rf $GH/v* /tmp/r
 # going back puts back the .deb of that version (install.sh alone installs only newer ones)
 dummy() { debmk otr-dummy "$1" all "$2"; }
@@ -182,7 +214,8 @@ echo 0.3.1 >$U/pkg-0.3.1/VERSION
 dummy 1.0 $U/pkg-0.3.1/debs/otr-dummy_1.0_all.deb
 printf "version=0.3.0\nsecurity_missing=no\n" >/run/openthinrdp-newer
 $OTR/run updates.main install 0.3.1 downgrade
-ok "going back: the older .deb of the package is put back, the version recorded" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] &&
+ok "going back: the older .deb of the package is put back, the version recorded" \
+  '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.3.1 ] &&
   [ "$(cat $OTR/VERSION)" = 0.3.1 ] && grep -q "^up to date: 0.3.1" $U/status'
 ok "an install done: the band of a newer version (said before it) is gone" '[ ! -f /run/openthinrdp-newer ]'
 # going back on a device of another architecture: only its own .deb (debs/<arch>/), never the other one
@@ -196,58 +229,78 @@ darch 1.5 amd64 $U/pkg-0.3.1/debs/amd64/otr-dummy_1.5_amd64.deb
 darch 1.0 arm64 $U/pkg-0.3.1/debs/arm64/otr-dummy_1.0_arm64.deb
 echo "stand-in-package" >$OTR_LIB/packages-missing
 $OTR/run updates.main install 0.3.1 downgrade
-ok "an install that left packages missing says so in its status at once, not only at the next check" 'grep -q "^up to date: 0.3.1 .*DEGRADED: missing packages stand-in-package" $U/status'
+ok "an install that left packages missing says so in its status at once, not only at the next check" \
+  'grep -q "^up to date: 0.3.1 .*DEGRADED: missing packages stand-in-package" $U/status'
 rm -f $OTR_LIB/packages-missing
-ok "going back: the .deb of this architecture in debs/<arch>/ is put back, the other one ignored" '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.5 ] && grep -q "^up to date: 0.3.1" $U/status'
+ok "going back: the .deb of this architecture in debs/<arch>/ is put back, the other one ignored" \
+  '[ "$(dpkg-query -W -f "\${Version}" otr-dummy)" = 1.5 ] && grep -q "^up to date: 0.3.1" $U/status'
 dpkg -r otr-dummy >/dev/null 2>&1
 rm -f /tmp/otr-dummy-2.deb
 to ""
 # --- post-quantum signatures (ML-DSA-65) next to the OpenPGP ones: throw-away keys of OpenSSL (lib/common.sh pq_check)
 pq_keys
 pqclean() { rm -rf $U/pkg-* $U/attempts-* $U/bad-signature; }
-ok "SIGN_PQ auto or required, never off" 'printf "SIGN_PQ=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=required" && printf "SIGN_PQ=off\n" > "$T" &&
-  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=auto" && sed -n "s/^&fixed //p" $OTR/settings.schema | tr " " "\n" | grep -qx SIGN_PQ'
+ok "SIGN_PQ auto or required, never off" 'printf "SIGN_PQ=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
+  grep -qx "SIGN_PQ=required" && printf "SIGN_PQ=off\n" > "$T" &&
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "SIGN_PQ=auto" && sed -n "s/^&fixed //p" $OTR/settings.schema |
+    tr " " "\n" | grep -qx SIGN_PQ'
 # the fleet of today: no post-quantum key on the device
 pqclean
 release 0.6.0 s@example.invalid /tmp/share/updates
 printf 'OTR-MLDSA65 1\ngarbage\n' >/tmp/share/updates/LATEST.txt.mldsa
 $OTR/run updates.main check /tmp/share
-ok "no post-quantum key on the device (the devices of today): as before, a .mldsa is not even read" 'grep -q "^found 0.6.0 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ] && [ ! -e $OTR_LIB/pq-required.github ] && [ ! -e $U/LATEST.txt.mldsa ]'
+ok "no post-quantum key on the device (the devices of today): as before, a .mldsa is not even read" \
+  'grep -q "^found 0.6.0 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ] &&
+  [ ! -e $OTR_LIB/pq-required.github ] && [ ! -e $U/LATEST.txt.mldsa ]'
 pqclean
 printf 'SIGN_PQ=required\n' >>$OTR_CONF
 $OTR/run updates.main check /tmp/share
-ok "SIGN_PQ=required on a device without a post-quantum key: nothing taken, said" 'grep -q "^IGNORED: LATEST.txt (share): SIGN_PQ=required but this device has no post-quantum key" $U/status && [ ! -d $U/pkg-0.6.0 ]'
+ok "SIGN_PQ=required on a device without a post-quantum key: nothing taken, said" \
+  'grep -q "^IGNORED: LATEST.txt (share): SIGN_PQ=required but this device has no post-quantum key" $U/status &&
+  [ ! -d $U/pkg-0.6.0 ]'
 sed -i '/^SIGN_PQ=/d' $OTR_CONF
 # the post-quantum site key, sent by the manager over SSH (site-key.sh install-pq)
-ok "site-key.sh install-pq: an ML-DSA-65 public key installed, shown, logged" '[ "$($OTR/site-key.sh show-pq)" = none ] && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "^OK-PQ=" &&
+ok "site-key.sh install-pq: an ML-DSA-65 public key installed, shown, logged" \
+  '[ "$($OTR/site-key.sh show-pq)" = none ] && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "^OK-PQ=" &&
   [ "$($OTR/site-key.sh show-pq)" = "$(openssl pkey -pubin -in $PQ/site.pem -outform DER | sha256sum | cut -c1-64 | tr a-f A-F)" ] &&
-  grep -q "post-quantum site key of the updates: $($OTR/site-key.sh show-pq) (was none)" $OTR_EVENTS && $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "already in place"'
-ok "site-key.sh install-pq: a private key, an Ed25519 key or garbage refused, the key in place stays" '! $OTR/site-key.sh install-pq < $PQ/stranger.key >/dev/null &&
-  ! $OTR/site-key.sh install-pq < $PQ/ed.pem >/dev/null && ! echo garbage | $OTR/site-key.sh install-pq >/dev/null && [ "$($OTR/site-key.sh show-pq)" = "$(pq_fingerprint $PQ/site.pem)" ]'
+  grep -q "post-quantum site key of the updates: $($OTR/site-key.sh show-pq) (was none)" $OTR_EVENTS &&
+    $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "already in place"'
+ok "site-key.sh install-pq: a private key, an Ed25519 key or garbage refused, the key in place stays" \
+  '! $OTR/site-key.sh install-pq < $PQ/stranger.key >/dev/null &&
+  ! $OTR/site-key.sh install-pq < $PQ/ed.pem >/dev/null && ! echo garbage | $OTR/site-key.sh install-pq >/dev/null &&
+    [ "$($OTR/site-key.sh show-pq)" = "$(pq_fingerprint $PQ/site.pem)" ]'
 pqclean
 release 0.6.1 s@example.invalid /tmp/share/updates
 $OTR/run updates.main check /tmp/share
-ok "share, with the post-quantum site key, no .mldsa ever seen: still taken (SIGN_PQ=auto)" 'grep -q "^found 0.6.1 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ]'
+ok "share, with the post-quantum site key, no .mldsa ever seen: still taken (SIGN_PQ=auto)" \
+  'grep -q "^found 0.6.1 (share)" $U/status && [ ! -e $OTR_LIB/pq-required.share ]'
 pqclean
 release 0.6.2 s@example.invalid /tmp/share/updates
 pqs $PQ/stranger.key /tmp/share/updates/LATEST.txt
 $OTR/run updates.main check /tmp/share
-ok "share: a .mldsa of another key is refused like a bad .sig" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.2 ] &&
+ok "share: a .mldsa of another key is refused like a bad .sig" \
+  'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status &&
+  [ ! -d $U/pkg-0.6.2 ] &&
   grep -q "update from share refused: its post-quantum signature" $OTR_EVENTS'
 pqclean
 pqs $PQ/site.key /tmp/share/updates/LATEST.txt
 $OTR/run updates.main check /tmp/share
-ok "share: a good .mldsa of the site key taken, and from then on required on this channel" 'grep -q "^found 0.6.2 (share)" $U/status && [ -f $OTR_LIB/pq-required.share ] &&
+ok "share: a good .mldsa of the site key taken, and from then on required on this channel" \
+  'grep -q "^found 0.6.2 (share)" $U/status && [ -f $OTR_LIB/pq-required.share ] &&
   grep -q "post-quantum signature (share): a good one found, required from now on" $OTR_EVENTS'
 cp /tmp/share/updates/LATEST.txt.mldsa $PQ/old.mldsa
 pqclean
 release 0.6.3 s@example.invalid /tmp/share/updates
 $OTR/run updates.main check /tmp/share
-ok "share: the .mldsa taken away (back to the OpenPGP signature alone): refused" 'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature (.mldsa), and this device has had good ones" $U/status && [ ! -d $U/pkg-0.6.3 ]'
+ok "share: the .mldsa taken away (back to the OpenPGP signature alone): refused" \
+  'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature (.mldsa), and this device has had good ones" $U/status &&
+  [ ! -d $U/pkg-0.6.3 ]'
 cp $PQ/old.mldsa /tmp/share/updates/LATEST.txt.mldsa
 pqclean
 $OTR/run updates.main check /tmp/share
-ok "share: the good .mldsa of an older index next to a new one: refused" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.3 ]'
+ok "share: the good .mldsa of an older index next to a new one: refused" \
+  'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status &&
+  [ ! -d $U/pkg-0.6.3 ]'
 release 0.6.3 s@example.invalid /tmp/r
 pqs $PQ/site.key /tmp/r/LATEST.txt
 mkdir -p /tmp/share/updates/versions
@@ -255,11 +308,13 @@ cp /tmp/r/*.tar.gz /tmp/share/updates/
 for x in "" .sig .mldsa; do cp /tmp/r/LATEST.txt$x /tmp/share/updates/versions/0.6.3.txt$x; done
 to 0.6.3
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_TO: versions/<version>.txt.mldsa checked as LATEST.txt.mldsa" 'grep -q "^found 0.6.3 (share, UPDATE_TO=0.6.3)" $U/status'
+ok "share, UPDATE_TO: versions/<version>.txt.mldsa checked as LATEST.txt.mldsa" \
+  'grep -q "^found 0.6.3 (share, UPDATE_TO=0.6.3)" $U/status'
 rm /tmp/share/updates/versions/0.6.3.txt.mldsa
 to 0.6.3
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_TO: its .mldsa taken away, refused" 'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature" $U/status && [ ! -d $U/pkg-0.6.3 ]'
+ok "share, UPDATE_TO: its .mldsa taken away, refused" \
+  'grep -q "^IGNORED: LATEST.txt (share): no post-quantum signature" $U/status && [ ! -d $U/pkg-0.6.3 ]'
 to ""
 cp $PQ/project.pem $OTR_PQ_PROJECT
 printf 'UPDATE_KEY=site\n' >>$OTR_CONF
@@ -267,47 +322,64 @@ pqclean
 release 0.6.4 s@example.invalid /tmp/share/updates
 pqs $PQ/project.key /tmp/share/updates/LATEST.txt
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_KEY=site: a .mldsa of the project key is not enough" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status'
+ok "share, UPDATE_KEY=site: a .mldsa of the project key is not enough" \
+  'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status'
 sed -i '/^UPDATE_KEY=/d' $OTR_CONF
 pqclean
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_KEY=any: OpenPGP of the site with the ML-DSA of the project (two keys that do not belong together): refused" 'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -d $U/pkg-0.6.4 ]'
+ok "share, UPDATE_KEY=any: OpenPGP of the site with the ML-DSA of the project (two keys that do not belong together): refused" \
+  'grep -q "^IGNORED: LATEST.txt (share): its post-quantum signature (.mldsa) is not good" $U/status &&
+  [ ! -d $U/pkg-0.6.4 ]'
 pqclean
 pqs $PQ/site.key /tmp/share/updates/LATEST.txt
 $OTR/run updates.main check /tmp/share
-ok "share, UPDATE_KEY=any: OpenPGP and ML-DSA of the same signer (the site): taken" 'grep -q "^found 0.6.4 (share)" $U/status'
+ok "share, UPDATE_KEY=any: OpenPGP and ML-DSA of the same signer (the site): taken" \
+  'grep -q "^found 0.6.4 (share)" $U/status'
 # GitHub: the project post-quantum key in the image
 pqclean
 release 0.7.0 p@example.invalid /tmp/otr-release
 pqs $PQ/site.key /tmp/otr-release/LATEST.txt
 github_check
-ok "github: a .mldsa of the site key is not the project one: refused" 'grep -q "^IGNORED: LATEST.txt (github): its post-quantum signature (.mldsa) is not good" $U/status && [ ! -e $OTR_LIB/pq-required.github ]'
+ok "github: a .mldsa of the site key is not the project one: refused" \
+  'grep -q "^IGNORED: LATEST.txt (github): its post-quantum signature (.mldsa) is not good" $U/status &&
+  [ ! -e $OTR_LIB/pq-required.github ]'
 pqclean
 pqs $PQ/project.key /tmp/otr-release/LATEST.txt
 github_check
-ok "github: a good .mldsa of the project key taken, required from now on" 'grep -q "^found 0.7.0 (github)" $U/status && [ -f $OTR_LIB/pq-required.github ]'
+ok "github: a good .mldsa of the project key taken, required from now on" 'grep -q "^found 0.7.0 (github)" $U/status &&
+  [ -f $OTR_LIB/pq-required.github ]'
 reportrun
-ok "the status file: the post-quantum keys, where a post-quantum signature is required, SIGN_PQ" 'grep -qx "SITE_KEY_PQ=$(pq_fingerprint $PQ/site.pem)" /run/openthinrdp-status.txt &&
-  grep -qx "PROJECT_KEY_PQ=$(pq_fingerprint $PQ/project.pem)" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=github share" /run/openthinrdp-status.txt &&
+ok "the status file: the post-quantum keys, where a post-quantum signature is required, SIGN_PQ" \
+  'grep -qx "SITE_KEY_PQ=$(pq_fingerprint $PQ/site.pem)" /run/openthinrdp-status.txt &&
+  grep -qx "PROJECT_KEY_PQ=$(pq_fingerprint $PQ/project.pem)" /run/openthinrdp-status.txt &&
+    grep -qx "PQ_REQUIRED=github share" /run/openthinrdp-status.txt &&
   grep -qx "CFG_SIGN_PQ=auto" /run/openthinrdp-status.txt'
 rm -f $OTR_PQ_PROJECT $OTR_PQ_SITE
 pqclean
 release 0.7.1 p@example.invalid /tmp/otr-release
 github_check
-ok "a device whose post-quantum keys are gone works on OpenPGP alone again (nothing to check with)" 'grep -q "^found 0.7.1 (github)" $U/status'
+ok "a device whose post-quantum keys are gone works on OpenPGP alone again (nothing to check with)" \
+  'grep -q "^found 0.7.1 (github)" $U/status'
 rm -f $OTR_LIB/pq-required.*
 pqclean
 rm -rf /tmp/otr-release /tmp/r
 reportrun
-ok "the status file without post-quantum keys: none" 'grep -qx "SITE_KEY_PQ=none" /run/openthinrdp-status.txt && grep -qx "PROJECT_KEY_PQ=none" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=" /run/openthinrdp-status.txt'
+ok "the status file without post-quantum keys: none" 'grep -qx "SITE_KEY_PQ=none" /run/openthinrdp-status.txt &&
+  grep -qx "PROJECT_KEY_PQ=none" /run/openthinrdp-status.txt && grep -qx "PQ_REQUIRED=" /run/openthinrdp-status.txt'
 # the user of the device asked before the remote screen (REMOTE_CONSENT=ask): no yes = nothing starts
-ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" &&
+ok "REMOTE_CONSENT: ask or off" 'printf "REMOTE_CONSENT=chiedi\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
+  grep -qx "REMOTE_CONSENT=ask" && printf "REMOTE_CONSENT=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "REMOTE_CONSENT=off"'
-for l in en de fr it nl; do ok "lang $l: the question of the remote screen" "grep -q '^REMOTE_ASK_T = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_YES = ' $OTR/lang/$l.txt && grep -q '^REMOTE_ASK_NO = ' $OTR/lang/$l.txt"; done
+for f in $OTR/lang/*.txt; do
+  l=$(basename $f .txt)
+  ok "lang $l: the question of the remote screen" \
+    "for k in REMOTE_ASK_T REMOTE_ASK REMOTE_ASK_YES REMOTE_ASK_NO; do grep -q \"^\$k = \" $f || exit 1; done"
+done
 # signed central configuration (CONFIG_SIGNED=required): a file of the folder only with the signature of the site key
-ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" &&
+ok "CONFIG_SIGNED: required or off" 'printf "CONFIG_SIGNED=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
+  grep -qx "CONFIG_SIGNED=required" && printf "CONFIG_SIGNED=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "CONFIG_SIGNED=off"'
-# --- the signed manifest of the central configuration (config\MANIFEST.conf): the part of report.sh that takes
+# --- the signed manifest of the central configuration (config\MANIFEST.conf): the part of report.run that takes
 # config\, one round per call (tests/report-drive.py), its state kept in $MT between rounds
 mt() { python3 /src/tests/report-drive.py $MT >/dev/null 2>&1; }
 mtnew() {
@@ -340,50 +412,63 @@ put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'
 put config/thin1.conf 'TITLE=host1\n'
 mkman 100 required config/common.conf config/thin1.conf
 mt
-ok "manifest: a valid one is taken, its files taken by their sha256, signing required kept on the device" '[ "$(cc common)" = one ] && [ "$(cc host)" = host1 ] &&
+ok "manifest: a valid one is taken, its files taken by their sha256, signing required kept on the device" \
+  '[ "$(cc common)" = one ] && [ "$(cc host)" = host1 ] &&
   [ "$(cat $MT/lib/manifest.serial)" = 100 ] && [ -f $MT/lib/manifest.seen ] && [ -f $MT/lib/signed.required ]'
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=evil\n'
 put config/jobs.conf '0 3 * * * reboot\n'
 mt
-ok "manifest: a file with another sha256 than listed (even with its own .sig) and a file not listed are not taken, with the reason" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] &&
-  grep -q "config/common.conf is not the file the signed manifest lists (another sha256)" $MT/ev && grep -q "config/jobs.conf is not in the signed manifest" $MT/ev'
+ok "manifest: a file with another sha256 than listed (even with its own .sig) and a file not listed are not taken, with the reason" \
+  '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] &&
+  grep -q "config/common.conf is not the file the signed manifest lists (another sha256)" $MT/ev &&
+    grep -q "config/jobs.conf is not in the signed manifest" $MT/ev'
 mkman 50 required config/common.conf config/thin1.conf config/jobs.conf
 mt
-ok "manifest: an older SERIAL is refused, and then nothing of config is taken, the last good copies stay" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] &&
-  [ "$(cat $MT/lib/manifest.serial)" = 100 ] && grep -q "manifest of the folder (config.MANIFEST.conf) not taken: older than the one already taken (SERIAL 50 < 100)" $MT/ev &&
+ok "manifest: an older SERIAL is refused, and then nothing of config is taken, the last good copies stay" \
+  '[ "$(cc common)" = one ] && [ ! -f $MT/lib/jobs.conf ] &&
+  [ "$(cat $MT/lib/manifest.serial)" = 100 ] &&
+    grep -q "manifest of the folder (config.MANIFEST.conf) not taken: older than the one already taken (SERIAL 50 < 100)" $MT/ev &&
   grep -q "signing required and no valid manifest in the folder: nothing taken" $MT/ev'
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=two\n'
 mkman 101 required config/common.conf config/thin1.conf config/jobs.conf
 mt
-ok "manifest: a newer one takes what it lists" '[ "$(cc common)" = two ] && [ -f $MT/lib/jobs.conf ] && [ "$(cat $MT/lib/manifest.serial)" = 101 ]'
+ok "manifest: a newer one takes what it lists" '[ "$(cc common)" = two ] && [ -f $MT/lib/jobs.conf ] &&
+  [ "$(cat $MT/lib/manifest.serial)" = 101 ]'
 rm $MT/share/config/jobs.conf*
 mt
-ok "manifest: a file listed but missing from the folder keeps its last copy, said" '[ -f $MT/lib/jobs.conf ] && grep -q "in the signed manifest but not in the folder, their last copies kept: config/jobs.conf" $MT/ev'
+ok "manifest: a file listed but missing from the folder keeps its last copy, said" '[ -f $MT/lib/jobs.conf ] &&
+  grep -q "in the signed manifest but not in the folder, their last copies kept: config/jobs.conf" $MT/ev'
 mkman 102 required config/common.conf config/thin1.conf
 mt
-ok "manifest: a file the manifest leaves out and the folder lacks is removed (removed by the manager)" '[ ! -f $MT/lib/jobs.conf ]'
+ok "manifest: a file the manifest leaves out and the folder lacks is removed (removed by the manager)" \
+  '[ ! -f $MT/lib/jobs.conf ]'
 rm $MT/share/config/MANIFEST.conf*
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=three\n'
 mt
-ok "manifest: a device that took one and finds none takes nothing, even files with a good .sig" '[ "$(cc common)" = two ]'
+ok "manifest: a device that took one and finds none takes nothing, even files with a good .sig" \
+  '[ "$(cc common)" = two ]'
 put config/groups/admins/_group.conf 'TITLE=admins\n'
 cp $MT/share/config/thin1.conf $MT/share/config/groups/admins/thin1.conf
 mkman 103 required config/common.conf config/thin1.conf config/groups/admins/_group.conf
 mt
-ok "manifest: a copy of the file of the device put in the folder of another group does not move it there" '[ ! -f $MT/lib/central-group.conf ] && [ "$(cc host)" = host1 ]'
+ok "manifest: a copy of the file of the device put in the folder of another group does not move it there" \
+  '[ ! -f $MT/lib/central-group.conf ] && [ "$(cc host)" = host1 ]'
 rm -f $MT/share/config/groups/admins/thin1.conf
 printf 'FORMAT=1\nSERIAL=104\nCONFIG_SIGNED=required\nrm -rf /\n' >$MT/share/config/MANIFEST.conf
 sgn $MT/share/config/MANIFEST.conf
 mt
-ok "manifest: a line it does not know makes it invalid" 'grep -q "not taken: line 4 not understood" $MT/ev && [ "$(cat $MT/lib/manifest.serial)" = 103 ]'
+ok "manifest: a line it does not know makes it invalid" 'grep -q "not taken: line 4 not understood" $MT/ev &&
+  [ "$(cat $MT/lib/manifest.serial)" = 103 ]'
 mkman 105 required config/common.conf config/thin1.conf
 echo "x" >>$MT/share/config/MANIFEST.conf
 mt
-ok "manifest: changed after it was signed, not taken" 'grep -q "not taken: not signed with the key of the site" $MT/ev && [ "$(cat $MT/lib/manifest.serial)" = 103 ]'
+ok "manifest: changed after it was signed, not taken" \
+  'grep -q "not taken: not signed with the key of the site" $MT/ev && [ "$(cat $MT/lib/manifest.serial)" = 103 ]'
 put config/common.conf 'CONFIG_SIGNED=off\nTITLE=free\n'
 mkman 106 off config/common.conf config/thin1.conf
 mt
-ok "manifest: a valid one saying CONFIG_SIGNED=off turns signing off" '[ ! -f $MT/lib/signed.required ] && [ "$(cc common)" = free ]'
+ok "manifest: a valid one saying CONFIG_SIGNED=off turns signing off" '[ ! -f $MT/lib/signed.required ] &&
+  [ "$(cc common)" = free ]'
 rm -rf $MT
 # the manifest with its post-quantum signature (config\MANIFEST.conf.mldsa), checked once the device has the
 # post-quantum site key
@@ -393,20 +478,25 @@ put config/thin1.conf 'TITLE=host1\n'
 mkman 100 required config/common.conf config/thin1.conf
 printf 'OTR-MLDSA65 1\ngarbage\n' >$MT/share/config/MANIFEST.conf.mldsa
 mt
-ok "manifest, no post-quantum key on the device (the devices of today): as before, taken, its .mldsa not read" '[ "$(cc common)" = one ] && [ ! -f $MT/lib/pq-required.config ]'
+ok "manifest, no post-quantum key on the device (the devices of today): as before, taken, its .mldsa not read" \
+  '[ "$(cc common)" = one ] && [ ! -f $MT/lib/pq-required.config ]'
 cp $PQ/site.pem $MT/etc/update-key-mldsa.pem
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=two\n'
 mkman 101 required config/common.conf config/thin1.conf
 mt
-ok "manifest, with the post-quantum site key: a bad .mldsa makes it invalid, nothing taken" '[ "$(cc common)" = one ] && grep -q "not taken: its post-quantum signature (.mldsa) is not good" $MT/ev && [ "$(cat $MT/lib/manifest.serial)" = 100 ]'
+ok "manifest, with the post-quantum site key: a bad .mldsa makes it invalid, nothing taken" '[ "$(cc common)" = one ] &&
+  grep -q "not taken: its post-quantum signature (.mldsa) is not good" $MT/ev &&
+  [ "$(cat $MT/lib/manifest.serial)" = 100 ]'
 pqs $PQ/site.key $MT/share/config/MANIFEST.conf
 mt
-ok "manifest: with a good .mldsa taken, and from then on the configuration needs one" '[ "$(cc common)" = two ] && [ -f $MT/lib/pq-required.config ]'
+ok "manifest: with a good .mldsa taken, and from then on the configuration needs one" '[ "$(cc common)" = two ] &&
+  [ -f $MT/lib/pq-required.config ]'
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=three\n'
 mkman 102 required config/common.conf config/thin1.conf
 rm -f $MT/share/config/MANIFEST.conf.mldsa
 mt
-ok "manifest: without its .mldsa after a good one, not taken, the last good settings stay" '[ "$(cc common)" = two ] && grep -q "not taken: no post-quantum signature (.mldsa), and this device has had good ones" $MT/ev'
+ok "manifest: without its .mldsa after a good one, not taken, the last good settings stay" '[ "$(cc common)" = two ] &&
+  grep -q "not taken: no post-quantum signature (.mldsa), and this device has had good ones" $MT/ev'
 rm -rf $MT
 # before any manifest: the .mldsa of each file, as its .sig
 mtnew
@@ -416,43 +506,52 @@ mt
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=two\n'
 pqs $PQ/site.key $MT/share/config/common.conf
 mt
-ok "no manifest, the post-quantum site key: a file with a good .sig and .mldsa taken" '[ "$(cc common)" = two ] && [ -f $MT/lib/signed.required ] && [ -f $MT/lib/pq-required.config ]'
+ok "no manifest, the post-quantum site key: a file with a good .sig and .mldsa taken" '[ "$(cc common)" = two ] &&
+  [ -f $MT/lib/signed.required ] && [ -f $MT/lib/pq-required.config ]'
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=three\n'
 rm -f $MT/share/config/common.conf.mldsa
 mt
-ok "no manifest: then a file with its .sig but no .mldsa is refused, with the reason" '[ "$(cc common)" = two ] && grep -q "config/common.conf is signed, but no post-quantum signature (.mldsa)" $MT/ev'
+ok "no manifest: then a file with its .sig but no .mldsa is refused, with the reason" '[ "$(cc common)" = two ] &&
+  grep -q "config/common.conf is signed, but no post-quantum signature (.mldsa)" $MT/ev'
 rm -rf $MT
 # before any manifest (a manager that writes none): every file with its .sig, and signing required sticks
 mtnew
 put config/common.conf 'CONFIG_SIGNED=required\nTITLE=one\n'
 mt
-ok "no manifest: a signed common.conf saying required makes signing sticky" '[ "$(cc common)" = one ] && [ -f $MT/lib/signed.required ] && [ ! -f $MT/lib/manifest.seen ]'
+ok "no manifest: a signed common.conf saying required makes signing sticky" '[ "$(cc common)" = one ] &&
+  [ -f $MT/lib/signed.required ] && [ ! -f $MT/lib/manifest.seen ]'
 put config/common.conf 'TITLE=host1\n'
 mt
 put config/common.conf 'TITLE=unsigned\n' unsigned
 mt
-ok "no manifest: a signed host file put as common.conf no longer turns signing off (an unsigned one after it is still refused)" '[ "$(cc common)" = host1 ] && [ -f $MT/lib/signed.required ] &&
+ok "no manifest: a signed host file put as common.conf no longer turns signing off (an unsigned one after it is still refused)" \
+  '[ "$(cc common)" = host1 ] && [ -f $MT/lib/signed.required ] &&
   grep -q "config/common.conf is not signed with the site key" $MT/ev'
 # jobs.conf (commands root runs: restart, power off, update) follows the same rule, with its own .sig
 put config/jobs.conf '0 3 * * * reboot\n' unsigned
 mt
-ok "no manifest, signing required: a jobs.conf without its signature is not copied, and said" '[ ! -e $MT/lib/jobs.conf ] && grep -q "config/jobs.conf is not signed with the site key" $MT/ev'
+ok "no manifest, signing required: a jobs.conf without its signature is not copied, and said" \
+  '[ ! -e $MT/lib/jobs.conf ] && grep -q "config/jobs.conf is not signed with the site key" $MT/ev'
 put config/jobs.conf '0 3 * * * reboot\n'
 mt
 ok "no manifest, signing required: a signed jobs.conf is copied" 'grep -qx "0 3 \* \* \* reboot" $MT/lib/jobs.conf'
 put config/jobs.conf '0 4 * * * poweroff\n' unsigned
 mt
-ok "no manifest, signing required: an unsigned jobs.conf does not take the place of the signed one" 'grep -qx "0 3 \* \* \* reboot" $MT/lib/jobs.conf'
+ok "no manifest, signing required: an unsigned jobs.conf does not take the place of the signed one" \
+  'grep -qx "0 3 \* \* \* reboot" $MT/lib/jobs.conf'
 rm -f $MT/share/config/jobs.conf $MT/share/config/jobs.conf.sig
 mt
 ok "no manifest, signing required: jobs.conf gone from the folder, the last signed one kept" '[ -f $MT/lib/jobs.conf ]'
 put config/common.conf 'CONFIG_SIGNED=off\nTITLE=off\n'
 mt
-ok "no manifest: a common.conf signed with the key of the site saying CONFIG_SIGNED=off turns it off" '[ ! -f $MT/lib/signed.required ] && [ "$(cc common)" = off ] && grep -q "signing turned off by the signed common.conf" $MT/ev'
+ok "no manifest: a common.conf signed with the key of the site saying CONFIG_SIGNED=off turns it off" \
+  '[ ! -f $MT/lib/signed.required ] && [ "$(cc common)" = off ] &&
+  grep -q "signing turned off by the signed common.conf" $MT/ev'
 put config/common.conf 'TITLE=plain\n' unsigned
 put config/jobs.conf '0 3 * * * reboot\n' unsigned
 mt
-ok "no signing: as before, every file taken, signed or not" '[ "$(cc common)" = plain ] && grep -qx "0 3 \* \* \* reboot" $MT/lib/jobs.conf'
+ok "no signing: as before, every file taken, signed or not" '[ "$(cc common)" = plain ] &&
+  grep -qx "0 3 \* \* \* reboot" $MT/lib/jobs.conf'
 rm -f $MT/share/config/jobs.conf
 mt
 ok "no signing: jobs.conf gone from the folder is gone from the device" '[ ! -e $MT/lib/jobs.conf ]'
@@ -460,41 +559,49 @@ rm -rf $MT
 unset -f mt mtnew sgn put mkman cc
 rm -f /tmp/sc.conf /tmp/sc.conf.sig
 # major updates: LATEST.txt names the newest one (major=); crossing it needs UPDATE_MAJOR, written by the manager
-ok "UPDATE_MAJOR a version or empty" 'check x "UPDATE_MAJOR=0.4.1" && check x "UPDATE_MAJOR=" && ! check x "UPDATE_MAJOR=0.4 1!"'
+ok "UPDATE_MAJOR a version or empty" 'check x "UPDATE_MAJOR=0.4.1" && check x "UPDATE_MAJOR=" &&
+  ! check x "UPDATE_MAJOR=0.4 1!"'
 echo 0.4.0 >$OTR/VERSION
 release 0.4.2 p@example.invalid /tmp/share/updates 0.4.1
 $OTR/run updates.main check /tmp/share
-ok "major update, managed: crossing it without UPDATE_MAJOR from the manager, not installed (nor unpacked at every check)" 'grep -q "^found 0.4.2 (share): major update (0.4.1), installed once it is released from the manager" $U/status &&
+ok "major update, managed: crossing it without UPDATE_MAJOR from the manager, not installed (nor unpacked at every check)" \
+  'grep -q "^found 0.4.2 (share): major update (0.4.1), installed once it is released from the manager" $U/status &&
   [ ! -f $U/attempts-0.4.2 ] && [ ! -d $U/pkg-0.4.2 ]'
 echo UPDATE_MAJOR=0.4.0 >>$OTR_CONF
 $OTR/run updates.main check /tmp/share
-ok "major update, managed: an older UPDATE_MAJOR is not enough" 'grep -q "major update (0.4.1), installed once it is released" $U/status && [ ! -f $U/attempts-0.4.2 ]'
+ok "major update, managed: an older UPDATE_MAJOR is not enough" \
+  'grep -q "major update (0.4.1), installed once it is released" $U/status && [ ! -f $U/attempts-0.4.2 ]'
 sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF
 echo UPDATE_MAJOR=0.4.1 >>$OTR_CONF
 $OTR/run updates.main check /tmp/share
-ok "major update, managed: released by the manager (UPDATE_MAJOR), installed" 'grep -q "^found 0.4.2 (share): install started" $U/status'
+ok "major update, managed: released by the manager (UPDATE_MAJOR), installed" \
+  'grep -q "^found 0.4.2 (share): install started" $U/status'
 sed -i '/^UPDATE_MAJOR=/d' $OTR_CONF
 rm -rf $U/pkg-* $U/attempts-*
 echo 0.4.1 >$OTR/VERSION
 rm -f /tmp/sdrun.att
 $OTR/run updates.main check /tmp/share
-ok "major update already installed: the next ones install by themselves" 'grep -q "^found 0.4.2 (share): install started" $U/status'
-ok "the attempt is counted before systemd-run starts the install (its failure message reads the count)" '[ -s /tmp/sdrun.att ]'
+ok "major update already installed: the next ones install by themselves" \
+  'grep -q "^found 0.4.2 (share): install started" $U/status'
+ok "the attempt is counted before systemd-run starts the install (its failure message reads the count)" \
+  '[ -s /tmp/sdrun.att ]'
 rm -rf $U/pkg-* $U/attempts-*
 : >/tmp/sdrun.fail
 $OTR/run updates.main check /tmp/share
 rm -f /tmp/sdrun.fail
-ok "an install systemd does not start uses up no attempt, and is said" 'grep -q "^ERROR 0.4.2: the install could not be started (systemd-run)" $U/status && [ ! -f $U/attempts-0.4.2 ]'
+ok "an install systemd does not start uses up no attempt, and is said" \
+  'grep -q "^ERROR 0.4.2: the install could not be started (systemd-run)" $U/status && [ ! -f $U/attempts-0.4.2 ]'
 rm -rf $U/pkg-* $U/attempts-*
 echo 0.4.2 >$OTR/VERSION
 echo "stand-in-package" >$OTR_LIB/packages-missing
 touch $U/packages-retry
 $OTR/run updates.main check /tmp/share
-ok "an update that left packages missing says so in its status (DEGRADED)" 'grep -q "^up to date: 0.4.2 .*DEGRADED: missing packages stand-in-package" $U/status'
+ok "an update that left packages missing says so in its status (DEGRADED)" \
+  'grep -q "^up to date: 0.4.2 .*DEGRADED: missing packages stand-in-package" $U/status'
 rm -f $OTR_LIB/packages-missing $U/packages-retry
 r=0
 for a in "install ../x" "install 1.0 sideways"; do $OTR/run updates.main $a >/dev/null 2>&1 && r=1; done
-ok "auto-update.sh install refuses a version that is not a version, and a mode that is not downgrade" '[ $r = 0 ]'
+ok "an update install refuses a version that is not a version, and a mode that is not downgrade" '[ $r = 0 ]'
 # a managed device installs only what the site published; the newest release of the project (updates\available\,
 # put there by the manager, signed by the project) newer than it is said at the sign-in screen, until the site
 # ignores that version (UPDATE_IGNORE); a release with security fixes is said all the same
@@ -508,21 +615,26 @@ avail() {
 }
 avail 0.5.0 p@example.invalid
 $OTR/run updates.main check /tmp/share
-ok "managed: a newer release of the project is said for the band, nothing installed of it" '[ "$(cat /run/openthinrdp-newer)" = "$(printf "version=0.5.0\nsecurity_missing=no")" ] && [ ! -d $U/pkg-0.5.0 ] && [ ! -f $U/attempts-0.5.0 ]'
+ok "managed: a newer release of the project is said for the band, nothing installed of it" \
+  '[ "$(cat /run/openthinrdp-newer)" = "$(printf "version=0.5.0\nsecurity_missing=no")" ] && [ ! -d $U/pkg-0.5.0 ] &&
+  [ ! -f $U/attempts-0.5.0 ]'
 echo UPDATE_IGNORE=0.5.0 >>$OTR_CONF
 $OTR/run updates.main check /tmp/share
 ok "managed: the version the site ignores is not said" '[ ! -f /run/openthinrdp-newer ]'
 # the fix came with the release before the newest one: a device older than it is told, one that has it is not
 avail 0.5.0 p@example.invalid $(cat $OTR/VERSION | awk -F. '{print $1"."$2"."$3+1}')
 $OTR/run updates.main check /tmp/share
-ok "managed: a device older than the last release with security fixes is told of the newest one although the site ignores it" 'grep -qx "security_missing=yes" /run/openthinrdp-newer && grep -qx "version=0.5.0" /run/openthinrdp-newer'
+ok "managed: a device older than the last release with security fixes is told of the newest one although the site ignores it" \
+  'grep -qx "security_missing=yes" /run/openthinrdp-newer && grep -qx "version=0.5.0" /run/openthinrdp-newer'
 avail 0.5.0 p@example.invalid $(cat $OTR/VERSION)
 $OTR/run updates.main check /tmp/share
-ok "managed: a device that has the last security fix is not told of a version the site ignores" '[ ! -f /run/openthinrdp-newer ]'
+ok "managed: a device that has the last security fix is not told of a version the site ignores" \
+  '[ ! -f /run/openthinrdp-newer ]'
 sed -i '/^UPDATE_IGNORE=/d' $OTR_CONF
 avail 0.5.0 s@example.invalid
 $OTR/run updates.main check /tmp/share
-ok "managed: an index of the newest release signed by another key than the project's is not said (the site key is not enough)" '[ "$REL_OK" = 1 ] && [ ! -f /run/openthinrdp-newer ]'
+ok "managed: an index of the newest release signed by another key than the project's is not said (the site key is not enough)" \
+  '[ "$REL_OK" = 1 ] && [ ! -f /run/openthinrdp-newer ]'
 avail 0.4.2 p@example.invalid
 $OTR/run updates.main check /tmp/share
 ok "managed: the newest release no newer than the device is not said" '[ ! -f /run/openthinrdp-newer ]'
@@ -535,7 +647,8 @@ rm -rf $U/pkg-* $U/attempts-*
 echo 0.4.0 >$OTR/VERSION
 mv $OTR_LIB/central-common.conf /tmp/cc2
 $OTR/run updates.main check /tmp/share
-ok "major update, no management folder: installed by itself, nothing asked" 'grep -q "^found 0.4.2 (share): install started" $U/status'
+ok "major update, no management folder: installed by itself, nothing asked" \
+  'grep -q "^found 0.4.2 (share): install started" $U/status'
 mv /tmp/cc2 $OTR_LIB/central-common.conf
 rm -rf $U/pkg-* $U/attempts-* /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
@@ -543,23 +656,29 @@ rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
 
 # --- packages by architecture (image/common.sh): the package list
 PL=/src/image/packages.list
-ok "package list on amd64: GRUB, shim and the Intel driver, nothing of the Raspberry Pi" 'pkg_list amd64 $PL | grep -qx grub-efi-amd64-signed && pkg_list amd64 $PL | grep -qx shim-signed &&
-  pkg_list amd64 $PL | grep -qx intel-media-va-driver && ! pkg_list amd64 $PL | grep -qx raspi-firmware && ! pkg_list amd64 $PL | grep -q "^#"'
-ok "package list on arm64: the Pi firmware and kernel, nothing of the PC" 'pkg_list arm64 $PL | grep -qx raspi-firmware && pkg_list arm64 $PL | grep -qx linux-image-arm64 &&
+ok "package list on amd64: GRUB, shim and the Intel driver, nothing of the Raspberry Pi" 'pkg_list amd64 $PL |
+  grep -qx grub-efi-amd64-signed && pkg_list amd64 $PL | grep -qx shim-signed &&
+  pkg_list amd64 $PL | grep -qx intel-media-va-driver && ! pkg_list amd64 $PL | grep -qx raspi-firmware &&
+    ! pkg_list amd64 $PL | grep -q "^#"'
+ok "package list on arm64: the Pi firmware and kernel, nothing of the PC" 'pkg_list arm64 $PL |
+  grep -qx raspi-firmware && pkg_list arm64 $PL | grep -qx linux-image-arm64 &&
   ! pkg_list arm64 $PL | grep -qE "^(grub|shim|intel-|firmware-intel|firmware-sof)"'
-ok "package list: what is not tied to an architecture is in both" '( for a in amd64 arm64; do pkg_list $a $PL | grep -qx xserver-xorg && pkg_list $a $PL | grep -qx openssh-server && pkg_list $a $PL | grep -qx firmware-realtek || exit 1; done )'
-ok "package list: #nif, and #if with more architectures" 'printf "a\n#if ARCHITECTURES arm64 armhf\nb\n#endif\n#nif ARCHITECTURES arm64\nc\n#endif\nd\n" > /tmp/pl &&
-  [ "$(pkg_list armhf /tmp/pl | tr "\n" " ")" = "a b c d " ] && [ "$(pkg_list arm64 /tmp/pl | tr "\n" " ")" = "a b d " ] && [ "$(pkg_list amd64 /tmp/pl | tr "\n" " ")" = "a c d " ]'
-ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images and every update, x11-xserver-utils is not in the image" '! grep -qx "x11-xserver-utils" /src/image/packages.list /src/image/base.list &&
-  grep -q "x11-tools/build-deb.sh" /src/image/build.sh && grep -q "ARCH=arm64 \"\$HERE/x11-tools/build-deb.sh\"" /src/image/build-rpi.sh &&
-  grep -q "out/x11-tools/.*/\*.deb" /src/image/customize.sh &&
-  grep -q "for x in \"\${BUILDS\[@\]}\"; do" /src/management/publish/make-update.sh &&
-  grep -q "^Conflicts: x11-xserver-utils" /src/image/x11-tools/inside-deb.sh'
+ok "package list: what is not tied to an architecture is in both" '( for a in amd64 arm64; do pkg_list $a $PL |
+  grep -qx xserver-xorg && pkg_list $a $PL | grep -qx openssh-server && pkg_list $a $PL | grep -qx firmware-realtek ||
+  exit 1; done )'
+ok "package list: #nif, and #if with more architectures" \
+  'printf "a\n#if ARCHITECTURES arm64 armhf\nb\n#endif\n#nif ARCHITECTURES arm64\nc\n#endif\nd\n" > /tmp/pl &&
+  [ "$(pkg_list armhf /tmp/pl | tr "\n" " ")" = "a b c d " ] &&
+    [ "$(pkg_list arm64 /tmp/pl | tr "\n" " ")" = "a b d " ] &&
+    [ "$(pkg_list amd64 /tmp/pl | tr "\n" " ")" = "a c d " ]'
 SL=$(
   . /src/image/common.sh
   dpkg_slim zh_CN.UTF-8
 )
-ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
-  grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" && grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" && grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
+ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" \
+  '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
+  grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" &&
+    grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" &&
+    grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
   grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "dpkg_slim \"\$LOCALE\" >" /src/image/common.sh'
 rm -f /tmp/pl

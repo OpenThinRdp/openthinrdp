@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import conf, events, paths, remember, secret, vault
 
 
@@ -19,23 +20,23 @@ class Device(unittest.TestCase):
         self.said: list[str] = []
         self.settings: dict[str, str] = {}
         plain = {name: self.dir / "plain" / name for name in secret.PLAIN}
-        for target, name, value in (
-            (secret, "PLAIN", plain),
-            (secret, "SEALED", self.dir / "sealed"),
-            (secret, "MEMORY", self.dir / "memory"),
-            (vault, "SSHD", self.dir / "sshd.conf"),
-            (secret, "SSH", self.dir / "plain"),
-            (paths, "STATE", self.dir),
-            (paths, "LOG", self.dir / "log"),
-            (secret, "tpm", lambda: self.has_tpm),
-            (secret, "creds", self.creds),
-            (secret.time, "sleep", lambda _: None),
-            (events, "event", self.said.append),
-            (conf, "Layers", self.layers),
-        ):
-            patch = mock.patch.object(target, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (secret, "PLAIN", plain),
+                (secret, "SEALED", self.dir / "sealed"),
+                (secret, "MEMORY", self.dir / "memory"),
+                (vault, "SSHD", self.dir / "sshd.conf"),
+                (secret, "SSH", self.dir / "plain"),
+                (paths, "STATE", self.dir),
+                (paths, "LOG", self.dir / "log"),
+                (secret, "tpm", lambda: self.has_tpm),
+                (secret, "creds", self.creds),
+                (secret.time, "sleep", lambda _: None),
+                (events, "event", self.said.append),
+                (conf, "Layers", self.layers),
+            ),
+        )
         self.tries = 0
 
     def layers(self) -> mock.Mock:

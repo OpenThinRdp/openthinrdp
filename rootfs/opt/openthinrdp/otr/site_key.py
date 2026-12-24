@@ -83,7 +83,7 @@ def main(args: list[str]) -> int:
         print(half.before)
         return 0
     if action not in ("install", "install-pq"):
-        print(f"usage: {__doc__}")
+        print(f"usage: {__doc__}", file=sys.stderr)
         return 2
     return _install(half)
 

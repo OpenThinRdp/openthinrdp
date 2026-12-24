@@ -33,25 +33,7 @@ def failed_units(_d: Facts) -> str:
     return "".join(f"{line.split()[0]} " for line in listed.splitlines() if line.strip()) or "none"
 
 
-def journal_errors(*options: str) -> list[str]:
-    return shell.output("journalctl", "-b", "-p", "err", "--no-pager", "-q", *options).splitlines()
-
-
-def unattended(log: str) -> tuple[str, str]:
-    """The last real run of unattended-upgrades and the last one that installed something (dry runs do not count)."""
-    check, installed = "never", "never"
-    for run in re.split(r"(?=^.*Starting unattended upgrades script)", log, flags=re.MULTILINE):
-        if "Starting unattended upgrades script" not in run or "dry-run" in run:
-            continue
-        day, clock = run.split()[:2]
-        check = f"{day} {clock[:8]}"
-        if packages := re.findall(r"^.*Packages that will be upgraded:.*$", run, re.MULTILINE):
-            if count := len(packages[-1].split()) - 8:
-                installed = f"{check} ({count} packages)"
-    return check, installed
-
-
-def program(module: str, *args: str) -> Callable[[Facts], str]:
+def said_by(module: str, *args: str) -> Callable[[Facts], str]:
     """What a program of ours says, without the newline at its end."""
     return lambda _d: shell.output(paths.HOME / "run", module, *args).rstrip("\n")
 
@@ -84,7 +66,7 @@ def pending(_d: Facts) -> str:
     return " ".join(re.findall(r"^([A-Z][A-Z0-9_]*)=", files.read(central.PENDING) or "", re.MULTILINE))
 
 
-def jobs(_d: Facts) -> str:
+def job_results(_d: Facts) -> str:
     return (files.read(paths.STATE / "jobs-last") or "").replace("\n", " ")
 
 
@@ -94,7 +76,7 @@ def branding(_d: Facts) -> str:
     ) or "logo=image splash=image"
 
 
-def signin(key: str) -> Callable[[Facts], str]:
+def signin_field(key: str) -> Callable[[Facts], str]:
     return lambda d: "".join(line.partition("=")[2] for line in d.signin.splitlines() if line.startswith(f"{key}="))
 
 
@@ -135,13 +117,13 @@ VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("SESSION_QUALITY", quality),
     ("KEYBOARD", lambda d: keyboard.wanted(d.settings)),
     ("KEYBOARD_X", keyboard_of_x),
-    ("JOBS", jobs),
+    ("JOBS", job_results),
     ("TEMPERATURE", temperature),
     ("DISK_FREE", disk_free),
     ("RAM", ram),
     ("CPU_LOAD", cpu_load),
     ("FAILED_UNITS", failed_units),
-    ("SYSTEM_ERRORS", lambda _d: len(journal_errors())),
+    ("SYSTEM_ERRORS", lambda d: len(d.journal_errors)),
     ("FREERDP", lambda _d: device.freerdp()),
     ("SOFTWARE", lambda _d: device.version()),
     ("UPDATE_VERSION", state_file("update-version", "none")),
@@ -154,9 +136,9 @@ VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("SITE_KEY_PQ", lambda _d: signed.site().fingerprints[1] or "none"),
     ("PROJECT_KEY_PQ", lambda _d: signed.project().fingerprints[1] or "none"),
     ("PQ_REQUIRED", lambda _d: " ".join(signed.required())),
-    ("VPN", program("net.vpn", "status")),
-    ("VPN_PUBLIC_KEY", lambda d: program("net.vpn", "pubkey")(d) if d.settings.get("VPN") == "wireguard" else None),
-    ("DOT1X", program("net.dot1x", "status")),
+    ("VPN", said_by("net.vpn", "status")),
+    ("VPN_PUBLIC_KEY", lambda d: said_by("net.vpn", "pubkey")(d) if d.settings.get("VPN") == "wireguard" else None),
+    ("DOT1X", said_by("net.dot1x", "status")),
     ("MGMT_ACCOUNT", account),
     ("GROUP", state_file("central-group-name")),
     ("BRANDING", branding),
@@ -165,13 +147,13 @@ VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("ANON_STATS", setting("ANON_STATS")),
     ("REPORT_INTERVAL", lambda d: d.settings.report_minutes()),
     ("SECRETS", lambda _d: secret.mode()),
-    ("LAST_UPDATE_CHECK", lambda d: unattended(d.unattended_log)[0]),
-    ("LAST_UPDATE", lambda d: unattended(d.unattended_log)[1]),
+    ("LAST_UPDATE_CHECK", lambda d: d.unattended[0]),
+    ("LAST_UPDATE", lambda d: d.unattended[1]),
     ("REBOOT_REQUIRED", lambda _d: "yes" if REBOOT_REQUIRED.is_file() else "no"),
     ("WIFI_STATUS", wifi_status),
     ("WIFI_NETWORKS", wifi_networks),
     ("NEXT_POWER_ON", next_power_on),
-    *((f"SIGNIN_{key.upper()}", signin(key)) for key in ("tpm", "lockout", "fp", "fails", "blocked")),
+    *((f"SIGNIN_{key.upper()}", signin_field(key)) for key in ("tpm", "lockout", "fp", "fails", "blocked")),
     ("SIGNIN_PEOPLE", signin_people),
 )
 
@@ -197,7 +179,7 @@ def values(d: Facts) -> Iterator[str]:
 
 
 def collect(d: Facts) -> str:
-    errors = journal_errors("-o", "short")[-5:]
+    errors = d.journal_errors[-5:]
     recent = (files.read(paths.EVENTS) or "").splitlines()[-15:]
     lines = [*values(d), "", "--- last system errors (current boot)", *errors, "", "--- last events", *recent]
     return "".join(f"{text}\n" for text in lines)

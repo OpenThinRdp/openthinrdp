@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from fakes import Device
 from otr import remote_screen
 from otr.remote_screen import __main__ as command
@@ -60,9 +61,7 @@ def received(browser: io.BufferedReader) -> tuple[int, bytes]:
 class Bridged(unittest.TestCase):
     def setUp(self) -> None:
         self.said: list[str] = []
-        patcher = mock.patch.object(bridge, "log", self.said.append)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        fakes.patch_all(self, [(bridge, "log", self.said.append)])
         web = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, web)
         (web / "index.html").write_text("<html>viewer</html>")
@@ -211,7 +210,7 @@ class Room(Device):
         self.patch(command.shell, "output", lambda *_: self.listening())
         self.patch(command.shell, "succeeds", lambda *c: self.ran.append(tuple(map(str, c))) or True)
         self.patch(command.shell, "active", lambda _: self.active)
-        self.patch(command.subprocess, "run", self.question)
+        self.patch(command.shell, "code", self.question)
         self.patch(command.time, "sleep", lambda _: None)
 
     def listening(self) -> str:
@@ -220,9 +219,9 @@ class Room(Device):
             for port, process in self.holders.items()
         )
 
-    def question(self, command: list[str], **_: object) -> mock.Mock:
-        self.shown = command
-        return mock.Mock(returncode=self.answer)
+    def question(self, *command: str, **_: object) -> int:
+        self.shown = list(command)
+        return self.answer
 
     def start(self, **settings: str) -> tuple[int, dict[str, str]]:
         self.settings(**settings)
@@ -328,7 +327,7 @@ class Served(Room):
         self.assertEqual(self.said[-1], "remote screen: stopped")
 
     def test_without_a_token_nothing_is_served(self) -> None:
-        """Before, an empty file let in everyone who sent an empty token."""
+        """An empty file is no token: an empty one sent must not match it."""
         self.patch(bridge, "log", self.said.append)
         self.secret.mkdir()
         for content in (None, "", "\n"):

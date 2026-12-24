@@ -68,7 +68,7 @@ class Share:
     def __exit__(
         self, kind: type[BaseException] | None, value: BaseException | None, trace: TracebackType | None
     ) -> None:
-        subprocess.run(["umount", MOUNT], stderr=subprocess.DEVNULL, check=False)
+        shell.succeeds("umount", MOUNT)
         self.private.cleanup()
 
     def has(self, name: str) -> bool:

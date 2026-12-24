@@ -1,7 +1,6 @@
 """What the device does by the clock, asked with a given now; the effects stood in for."""
 
 import os
-import subprocess
 import tempfile
 import time
 import unittest
@@ -10,6 +9,7 @@ from datetime import time as Time
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import asking, device, jobs, paths, schedule, texts
 from fakes import layers
 
@@ -121,26 +121,26 @@ class Effects(unittest.TestCase):
         self.events: list[str] = []
         self.ran: list[tuple[str, ...]] = []
         self.answer, self.users = 0, [None]
-        for target, name, value in (
-            (paths, "STATE", self.dir),
-            (schedule, "OFF_STATE", self.dir / "off"),
-            (schedule, "BOOT_SEEN", self.dir / "boot"),
-            (schedule, "ALARM_FAILED", self.dir / "err"),
-            (schedule, "RTC", self.dir / "rtc"),
-            (jobs, "FILE", self.dir / "jobs.conf"),
-            (jobs.work, "DIR", self.dir),
-            (jobs.work, "NOW", self.dir / "now"),
-            (schedule.events, "event", self.events.append),
-            (schedule.shell, "succeeds", self.succeeds),
-            (asking.subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, self.answer)),
-            (device, "session", lambda: self.users[0] if len(self.users) == 1 else self.users.pop(0)),
-            (device, "updating", lambda: None),
-            (schedule.time, "sleep", lambda _: None),
-            (jobs.socket, "gethostname", lambda: "thin1"),
-        ):
-            patch = mock.patch.object(target, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (paths, "STATE", self.dir),
+                (schedule, "OFF_STATE", self.dir / "off"),
+                (schedule, "BOOT_SEEN", self.dir / "boot"),
+                (schedule, "ALARM_FAILED", self.dir / "err"),
+                (schedule, "RTC", self.dir / "rtc"),
+                (jobs, "FILE", self.dir / "jobs.conf"),
+                (jobs.work, "DIR", self.dir),
+                (jobs.work, "NOW", self.dir / "now"),
+                (schedule.events, "event", self.events.append),
+                (schedule.shell, "succeeds", self.succeeds),
+                (asking.shell, "code", lambda *_, **__: self.answer),
+                (device, "session", lambda: self.users[0] if len(self.users) == 1 else self.users.pop(0)),
+                (device, "updating", lambda: None),
+                (schedule.time, "sleep", lambda _: None),
+                (jobs.socket, "gethostname", lambda: "thin1"),
+            ),
+        )
         self.say = texts.Texts("en")
 
     def succeeds(self, *command: str) -> bool:
@@ -169,6 +169,12 @@ class Effects(unittest.TestCase):
         self.assertNotIn(("systemctl", "reboot"), self.ran)
         self.jobs("b|09:00|daily||update|g:x|0|")
         self.assertEqual(self.last(), "")
+
+    def test_nothing_is_written_when_nothing_changed(self) -> None:
+        self.jobs("a|03:00|daily||message|nobody|0|x")
+        with mock.patch.object(jobs.files, "write") as write:
+            self.jobs("a|03:00|daily||message|nobody|0|x")
+        write.assert_not_called()
 
     def test_cancel(self) -> None:
         self.answer = asking.CANCELLED

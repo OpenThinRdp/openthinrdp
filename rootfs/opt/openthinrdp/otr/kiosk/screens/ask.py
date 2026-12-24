@@ -11,20 +11,19 @@ import sys
 from pathlib import Path
 
 import cairo
-import gi
+from gi.events import GLibEventLoopPolicy
 from gi.repository import Gtk
 
 from ...conf import Layers
 from . import style
 from .display import Display
 from .icons import icon
-from .message import countdown, popup
+from .message import RAISE_EVERY, countdown, popup
 from .style import ACCENT, Look, dp
 from .widgets import button, column, label, row
 
 NO_ANSWER = 70
 FRAME = 6  # pixels at 100%
-EVERY = 0.7  # seconds: above a window shown later (the session starting full screen, a dialog)
 
 
 async def ask(heading: str, text: str, buttons: list[str], primary: int, seconds: float) -> int:
@@ -81,13 +80,13 @@ async def toast(text: str, hide: str, while_file: Path) -> int:
     hidden = button(hide, "secondary", lambda: notice.hide(), focus=False)
     hidden.set_valign(Gtk.Align.CENTER)
     notice = popup(row(icon("warn", size=28), words, *([hidden] if hide else []), gap=14))
-    windows = [*_frame(), notice]
+    frame = _frame()
     while while_file.exists():
-        for window in windows:
-            if window.get_visible() and window.get_window():
+        for window in frame:  # the notice raises itself (popup)
+            if window.get_window():
                 window.get_window().raise_()
-        await asyncio.sleep(EVERY)
-    for window in windows:
+        await asyncio.sleep(RAISE_EVERY / 1000)
+    for window in [*frame, notice]:
         window.destroy()
     return 0
 
@@ -112,7 +111,7 @@ def main(arguments: list[str] | None = None) -> None:
         if given.command == "ask"
         else toast(given.text, given.t_hide, given.while_file)
     )
-    sys.exit(gi.events.GLibEventLoopPolicy().get_event_loop().run_until_complete(work))
+    sys.exit(GLibEventLoopPolicy().get_event_loop().run_until_complete(work))
 
 
 if __name__ == "__main__":

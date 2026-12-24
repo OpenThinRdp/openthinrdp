@@ -6,7 +6,6 @@ REMOTE_CONSENT=ask: a question on the screen first, a minute to say yes."""
 import re
 import secrets
 import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -37,7 +36,7 @@ def consent(settings: conf.Layers) -> None:
     buttons = (f"--button={say.show('REMOTE_ASK_NO')}:{NO}", f"--button={say.show('REMOTE_ASK_YES')}:{YES}")
     question = (f"--heading={say.show('REMOTE_ASK_T')}", f"--text={say.show('REMOTE_ASK')}")
     shown = asking.screen("ask", *question, *buttons, f"--primary={YES}", "--timeout=60")
-    answer = subprocess.run(shown, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode
+    answer = shell.code(*shown, quiet=True)
     if answer != YES:
         why = "no answer" if answer == asking.NO_ANSWER else "refused"
         events.event(f"remote screen: not allowed by the user of the device ({why})")

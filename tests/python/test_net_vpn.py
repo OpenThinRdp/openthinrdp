@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from fakes import layers
 from otr import secret
 from otr.net import openvpn, tailscale, tunnel, vpn, wg
@@ -24,16 +25,11 @@ class Room(unittest.TestCase):
         self.addCleanup(room.cleanup)
         self.room = Path(room.name)
         self.said: list[str] = []
-        self.patch(openvpn.events, "event", self.said.append)
-        self.patch(secret, "PLAIN", {name: self.room / name for name in secret.PLAIN})
-        self.patch(secret, "SEALED", self.room / "sealed")
-        self.patch(secret, "enabled", lambda: False)
-        self.patch(openvpn, "AUTH_REFUSED", self.room / "refused")
-
-    def patch(self, target: object, name: str, value: object) -> None:
-        patch = mock.patch.object(target, name, value)
-        patch.start()
-        self.addCleanup(patch.stop)
+        fakes.patch_all(self, [(openvpn.events, "event", self.said.append)])
+        fakes.patch_all(self, [(secret, "PLAIN", {name: self.room / name for name in secret.PLAIN})])
+        fakes.patch_all(self, [(secret, "SEALED", self.room / "sealed")])
+        fakes.patch_all(self, [(secret, "enabled", lambda: False)])
+        fakes.patch_all(self, [(openvpn, "AUTH_REFUSED", self.room / "refused")])
 
     def kept(self, name: str) -> str | None:
         return secret.Secret(name).read()
@@ -97,12 +93,12 @@ class OpenVpn(Room):
 
 class Kinds(Room):
     def test_the_others_stop_before_the_one_of_the_settings_starts(self) -> None:
-        self.patch(tunnel, "ROOM", self.room)
-        self.patch(vpn, "STATE", self.room / "state")
+        fakes.patch_all(self, [(tunnel, "ROOM", self.room)])
+        fakes.patch_all(self, [(vpn, "STATE", self.room / "state")])
         done: list[str] = []
         for name, kind in vpn.KINDS.items():
-            self.patch(kind, "stop", lambda name=name: done.append(f"{name} off"))
-            self.patch(kind, "start", lambda _, name=name: done.append(name))
+            fakes.patch_all(self, [(kind, "stop", lambda name=name: done.append(f"{name} off"))])
+            fakes.patch_all(self, [(kind, "start", lambda _, name=name: done.append(name))])
         for wanted, expected in (
             ("openvpn", ["tailscale off", "wireguard off", "openvpn"]),
             ("off", ["tailscale off", "openvpn off", "wireguard off"]),
@@ -120,9 +116,9 @@ class OldDns(Room):
     def test_in_front_and_back(self) -> None:
         resolv = self.room / "resolv.conf"
         resolv.write_text("search lan\nnameserver 192.0.2.1\nnameserver 192.0.2.2\n", encoding="utf-8")
-        self.patch(tunnel, "RESOLV", resolv)
-        self.patch(tunnel, "RESOLV_BEFORE", self.room / "before")
-        self.patch(tunnel, "switched", lambda: False)
+        fakes.patch_all(self, [(tunnel, "RESOLV", resolv)])
+        fakes.patch_all(self, [(tunnel, "RESOLV_BEFORE", self.room / "before")])
+        fakes.patch_all(self, [(tunnel, "switched", lambda: False)])
         before = resolv.read_text(encoding="utf-8")
         for _ in range(2):
             tunnel.dns_on("tun0", ["10.8.0.1", "10.8.0.2"], "example.test")
@@ -136,7 +132,7 @@ class OldDns(Room):
 
 class Tailscale(Room):
     def test_state(self) -> None:
-        self.patch(tailscale.shutil, "which", lambda name: name)
+        fakes.patch_all(self, [(tailscale.shutil, "which", lambda name: name)])
         for found, line, said in (
             (
                 {"BackendState": "NeedsLogin", "AuthURL": "https://login.example.test/a b"},
@@ -150,9 +146,9 @@ class Tailscale(Room):
                 self.assertEqual((tailscale.line(), tailscale.status(layers())), (line, said))
 
     def test_the_periodic_check_leaves_a_tailnet_that_is_up_alone(self) -> None:
-        self.patch(tailscale.shutil, "which", lambda name: name)
-        self.patch(tailscale, "line", lambda: "up")
-        self.patch(tailscale, "_write", lambda text: None)
+        fakes.patch_all(self, [(tailscale.shutil, "which", lambda name: name)])
+        fakes.patch_all(self, [(tailscale, "line", lambda: "up")])
+        fakes.patch_all(self, [(tailscale, "_write", lambda text: None)])
         for state, again in (("Running", False), ("NeedsLogin", True)):
             ups: list[int] = []
             with (

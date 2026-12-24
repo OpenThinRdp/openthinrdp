@@ -53,7 +53,7 @@ def install(browser: Browser) -> None:
     else:
         apt.refresh()
     if browser.defaults:
-        browser.defaults.write_text(MAKERS_JOB_OFF)
+        files.write(browser.defaults, MAKERS_JOB_OFF)
     apt.add(browser.package)
     events.event(f"browser: {browser.label} installed")
 

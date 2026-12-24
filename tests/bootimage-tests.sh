@@ -25,11 +25,15 @@ toram() {
 }
 # the system is 4096 KiB: 2625536 is the least memory that copies it (2.5 GiB left for the session)
 toram 2625536
-ok "toram: enough memory: the system copied, the other images linked, live-boot reads from the copy; its own check first" '[ "$TR" = "rc=0 root=$BI/ram" ] && [ "$(head -1 $BI/calls)" = "checksums $BI/medium" ] &&
-  grep -qx "mount -t tmpfs -o size=20480k,mode=0755 tmpfs $BI/ram" $BI/calls && cmp -s $BI/ram/live/filesystem.squashfs $BI/medium/live/filesystem.squashfs && [ ! -L $BI/ram/live/filesystem.squashfs ] &&
+ok "toram: enough memory: the system copied, the other images linked, live-boot reads from the copy; its own check first" \
+  '[ "$TR" = "rc=0 root=$BI/ram" ] && [ "$(head -1 $BI/calls)" = "checksums $BI/medium" ] &&
+  grep -qx "mount -t tmpfs -o size=20480k,mode=0755 tmpfs $BI/ram" $BI/calls &&
+    cmp -s $BI/ram/live/filesystem.squashfs $BI/medium/live/filesystem.squashfs &&
+    [ ! -L $BI/ram/live/filesystem.squashfs ] &&
   [ "$(readlink $BI/ram/live/firmware.squashfs)" = "$BI/medium/live/firmware.squashfs" ]'
 toram 2625535
-ok "toram: not memory enough: nothing mounted or copied, the stick is read" '[ "$TR" = "rc=0 root=before" ] && ! grep -q "^mount\|^cp" $BI/calls'
+ok "toram: not memory enough: nothing mounted or copied, the stick is read" '[ "$TR" = "rc=0 root=before" ] &&
+  ! grep -q "^mount\|^cp" $BI/calls'
 for c in otr.toram=off toram toram=filesystem.squashfs; do
   toram 8000000 $c
   ok "toram: off with $c on the kernel line" '[ "$TR" = "rc=0 root=before" ] && ! grep -q "^mount\|^cp" $BI/calls'
@@ -38,20 +42,24 @@ CPFAIL=1
 export CPFAIL
 toram 8000000
 unset CPFAIL
-ok "toram: a copy that fails leaves the stick as the source, the memory freed, said" '[ "$TR" = "rc=0 root=before" ] && grep -qx "umount $BI/ram" $BI/calls && grep -q "it starts from the stick" $BI/err'
+ok "toram: a copy that fails leaves the stick as the source, the memory freed, said" '[ "$TR" = "rc=0 root=before" ] &&
+  grep -qx "umount $BI/ram" $BI/calls && grep -q "it starts from the stick" $BI/err'
 MOUNTRC=1
 export MOUNTRC
 toram 8000000
 unset MOUNTRC
-ok "toram: no memory file system: the stick is read, nothing copied" '[ "$TR" = "rc=0 root=before" ] && ! grep -q "^cp" $BI/calls'
+ok "toram: no memory file system: the stick is read, nothing copied" '[ "$TR" = "rc=0 root=before" ] &&
+  ! grep -q "^cp" $BI/calls'
 CKRC=3
 export CKRC
 toram 8000000
 unset CKRC
-ok "toram: live-boot'\''s check failing is passed on, nothing copied" '[ "$TR" = "rc=3 root=before" ] && ! grep -q "^mount" $BI/calls'
+ok "toram: live-boot'\''s check failing is passed on, nothing copied" '[ "$TR" = "rc=3 root=before" ] &&
+  ! grep -q "^mount" $BI/calls'
 rm $BI/lb/0030-verify-checksums
 printf 'mount(){ :; }\n. /src/image/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' >$BI/nofn.sh
-ok "toram: a live-boot without that step: left alone and said, nothing defined in its place" '[ "$(OTR_LIVE_BOOT=$BI/lb sh $BI/nofn.sh 2>$BI/err)" = end ] && grep -q "Verify_checksums not found" $BI/err'
+ok "toram: a live-boot without that step: left alone and said, nothing defined in its place" \
+  '[ "$(OTR_LIVE_BOOT=$BI/lb sh $BI/nofn.sh 2>$BI/err)" = end ] && grep -q "Verify_checksums not found" $BI/err'
 
 # --- openthinrdp-growroot: the root on mmcblk0p2, the card larger
 printf '#!/bin/sh\necho /dev/mmcblk0p2\n' >$BI/bin/findmnt
@@ -83,7 +91,9 @@ grow() {
 groff() { grep -qx "systemctl disable openthinrdp-growroot.service" $BI/calls; }
 card 15523840
 grow
-ok "growroot: the last partition grows to the end of the card, then its file system, and the service turns itself off" '[ $GRC = 0 ] && [ "$(sed "s/^systemctl.*/off/" $BI/calls)" = "sfdisk -q --no-reread --no-tell-kernel -N 2 /dev/mmcblk0 < , +
+ok "growroot: the last partition grows to the end of the card, then its file system, and the service turns itself off" \
+  '[ $GRC = 0 ] &&
+  [ "$(sed "s/^systemctl.*/off/" $BI/calls)" = "sfdisk -q --no-reread --no-tell-kernel -N 2 /dev/mmcblk0 < , +
 partx -u --nr 2 /dev/mmcblk0
 growfs /
 off" ]'
@@ -91,29 +101,35 @@ card 15523840
 mkdir -p $BI/sys/class/block/mmcblk0/mmcblk0p3
 echo 6000000 >$BI/sys/class/block/mmcblk0/mmcblk0p3/start
 grow
-ok "growroot: a partition after the root: the table is not touched" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|growfs" $BI/calls && grep -q "not the last partition" $BI/out && groff'
+ok "growroot: a partition after the root: the table is not touched" '[ $GRC = 0 ] &&
+  ! grep -q "sfdisk\|partx\|growfs" $BI/calls && grep -q "not the last partition" $BI/out && groff'
 card 5300000
 grow
-ok "growroot: less than 64 MB left: the table is not written, the file system is grown should a power loss have cut it short, turned off" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx" $BI/calls && grep -qx "growfs /" $BI/calls && groff'
+ok "growroot: less than 64 MB left: the table is not written, the file system is grown should a power loss have cut it short, turned off" \
+  '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx" $BI/calls && grep -qx "growfs /" $BI/calls && groff'
 card 15523840
 SFRC=1
 grow
 SFRC=0
-ok "growroot: sfdisk fails: an error, nothing more done, tried again at the next start" '[ $GRC = 1 ] && ! grep -q "partx\|growfs\|systemctl" $BI/calls'
+ok "growroot: sfdisk fails: an error, nothing more done, tried again at the next start" '[ $GRC = 1 ] &&
+  ! grep -q "partx\|growfs\|systemctl" $BI/calls'
 card 15523840
 PXRC=1
 grow
 PXRC=
-ok "growroot: partx fails: the file system waits for the next start, the service stays on" '[ $GRC = 1 ] && ! grep -q "growfs\|systemctl" $BI/calls'
+ok "growroot: partx fails: the file system waits for the next start, the service stays on" '[ $GRC = 1 ] &&
+  ! grep -q "growfs\|systemctl" $BI/calls'
 card 15523840
 RSRC=1
 grow
 RSRC=0
-ok "growroot: growing the file system fails: an error, the service stays on" '[ $GRC = 1 ] && ! grep -q systemctl $BI/calls'
+ok "growroot: growing the file system fails: an error, the service stays on" '[ $GRC = 1 ] &&
+  ! grep -q systemctl $BI/calls'
 printf '#!/bin/sh\necho ""\n' >$BI/bin/lsblk
 card 15523840
 grow
-ok "growroot: a root that is not a partition of a disk: nothing written, turned off" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|growfs" $BI/calls && groff'
+ok "growroot: a root that is not a partition of a disk: nothing written, turned off" '[ $GRC = 0 ] &&
+  ! grep -q "sfdisk\|partx\|growfs" $BI/calls && groff'
 rm -rf $BI
 
 # rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the
@@ -121,8 +137,12 @@ rm -rf $BI
 # 1, a missing log too
 RQ=$(mktemp -d)
 printf 'kernel messages\nDebian GNU/Linux 13 openthinrdp ttyAMA0\n\nopenthinrdp login: ' >$RQ/serial.log
-ok "rpi-qemu.sh wait-boot: a login prompt on the serial log is a boot" 'POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 10 | grep -q "^booted after"'
+ok "rpi-qemu.sh wait-boot: a login prompt on the serial log is a boot" \
+  'POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 10 | grep -q "^booted after"'
 printf 'kernel messages\nstill starting\n' >$RQ/serial.log
-ok "rpi-qemu.sh wait-boot: no boot marker in the time given is a failure, said" '! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 2 2>$RQ/err && grep -q "no boot marker" $RQ/err'
-ok "rpi-qemu.sh wait-boot: a missing serial log is a failure, a marker of the caller is used" 'rm $RQ/serial.log; ! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 1 2>/dev/null && echo "up now" > $RQ/serial.log && BOOT_MARKER="up now" POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 5 >/dev/null'
+ok "rpi-qemu.sh wait-boot: no boot marker in the time given is a failure, said" \
+  '! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 2 2>$RQ/err && grep -q "no boot marker" $RQ/err'
+ok "rpi-qemu.sh wait-boot: a missing serial log is a failure, a marker of the caller is used" 'rm $RQ/serial.log;
+  ! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 1 2>/dev/null && echo "up now" > $RQ/serial.log &&
+  BOOT_MARKER="up now" POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 5 >/dev/null'
 rm -rf $RQ
