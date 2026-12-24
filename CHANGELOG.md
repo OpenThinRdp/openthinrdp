@@ -24,6 +24,10 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Less running at rest, less left on the disk**: no accessibility service behind the screen, Debian's shutdown
   helper runs only while its updates are installed (a shutdown waits for them as before), and what old kernels
   left behind is removed.
+- **Small things that stopped a device**: Ctrl+Alt+Del on the text console no longer restarts it; a user who signed out
+  while FreeRDP got stuck closing is no longer signed in again; an older FreeRDP is no longer given an option it does
+  not know. The report says the Deep Sleep Control of a Dell (`FW_DEEP_SLEEP`), which keeps `POWER_ON_TIME` from
+  waking it.
 - **New installations: the installer is our own** and asks only what it needs. It erases only a disk that is surely
   inside the PC and asks which one when there are more. Devices already installed do not change.
 - **Security: a badge signs in only while the sign-in screen that asks for it is up.** A badge read before, during
@@ -58,16 +62,17 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - Inside: one function checks a release index for the updater and for the step through 0.4.4; the checks of
   `save-config.sh` are one function for each part of the settings.
 - **Sign in with a PIN, a badge or a QR card** instead of the Windows password (`SIGNIN`, `SIGNIN_DESKTOP`,
-  `SIGNIN_PASSWORD`, `BADGE_READER`; beta). The device finds whose PIN or badge it is through a key inside its TPM
-  2.0, bound to a regular start; with the certificate authority of the site each person's key is made in the TPM and
-  never leaves it, otherwise the Windows password is sealed there. Wrong PINs make the device wait, then block it
-  until the manager unblocks it. People are enrolled from the manager.
+  `SIGNIN_PASSWORD`, `BADGE_READER`; beta). The credentials open in the TPM 2.0 of that device only, which judges
+  the PIN and counts the wrong ones, on a stolen device too; with the certificate authority of the site each person's
+  key is made in the TPM and never leaves it, otherwise the Windows password is sealed there. Wrong PINs make
+  the device wait, then block it until the manager unblocks it. People are enrolled from the manager.
   - A badge is 4 to 64 digits and lower case letters, a PIN 4 to 12 digits (with `badge-pin`, the badge then the
-    PIN): one rule on the device and in the manager.
+    PIN); a badge alone, or a PIN alone at a station, 6 at least, since it also says who the person is. One rule on
+    the device and in the manager.
   - With a badge on a personal desktop the badge says who signs in, never the name left in the field (another
     person's badge was refused). With `badge-pin` the PIN field never appeared after the badge.
-  - A change of Secure Boot (switched, its keys updated) leaves the key of the fingerprints unusable: the report says
-    so (`SIGNIN_FP=broken`), and the manager enrols everybody again under a new key.
+  - A TPM that was cleared, or a new one after a repair, is said by the report (`SIGNIN_FP=lost`), and the manager
+    enrols everybody again. A change of Secure Boot asks for nothing.
   - Unblocking a device without a lockout password of the manager no longer locks the TPM for a day.
   - A badge reader another program holds no longer leaves a file open behind it; it is tried again later.
 - **Screens: bits per colour left to the driver** (`DISPLAY_MAX_BPC=auto`, the new default): 0.4.5 asked 8 of every

@@ -2,10 +2,11 @@
 
 import asyncio
 import unittest
+from pathlib import Path
 
 from fakes import Device
-from otr import conf, paths
-from otr.freerdp import Client, Who, arguments
+from otr import conf, device, freerdp, paths
+from otr.freerdp import Client, Who, arguments, card_environment
 from otr.redirect import Devices
 
 
@@ -36,6 +37,35 @@ class Arguments(Device):
             with self.subTest(settings, tcp_only=tcp_only):
                 got = self.of({"tcp_only": tcp_only}, **settings)
                 self.assertEqual([o for o in got if "network" in o or "multitransport" in o], expected)
+
+    def test_udp_is_asked_only_of_a_freerdp_that_knows_the_option(self) -> None:
+        # an older one prints its help and ends: no session at all
+        cases = (
+            ("3.34.2~udp.20261201.914868315+otr1", True),
+            ("3.34.1+dfsg-1~bpo13+1", True),
+            ("4.0.0", True),
+            ("3.100.0", True),
+            ("3.15.0+dfsg-2.1+deb13u3", False),
+            ("3.33~udp", False),
+            ("", False),
+        )
+        for version, udp in cases:
+            with self.subTest(version):
+                self.patch(device, "freerdp", lambda version=version: version)
+                got = self.of()
+                self.assertIn("/network:auto", got)
+                self.assertEqual("/multitransport:udp" in got, udp)
+
+    def test_a_pin_or_a_badge_uses_the_kerberos_of_the_image(self) -> None:
+        # Debian trixie's (1.21) cannot sign in to a domain controller of Windows Server 2025
+        self.patch(freerdp, "Path", lambda path: self.folder / path.lstrip("/"))
+        run = Path("/run/kiosk")
+        without = card_environment(run)
+        self.assertEqual(without["KRB5_CONFIG"], "/run/kiosk/krb5-signin.conf")
+        self.assertNotIn("LD_LIBRARY_PATH", without)
+        library = self.folder / "usr/lib/openthinrdp/krb5/lib"
+        library.mkdir(parents=True)
+        self.assertEqual(card_environment(run)["LD_LIBRARY_PATH"], str(library))
 
     def test_each_setting_and_its_option(self) -> None:
         cases = (

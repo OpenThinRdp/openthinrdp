@@ -6,6 +6,7 @@ With OTR_SHOTS=folder each screen is also photographed there.
 
 import asyncio
 import os
+import sys
 import tempfile
 import unittest
 from collections.abc import Coroutine
@@ -18,9 +19,11 @@ from gi.repository import Gdk, Gtk
 import fakes
 from fakes import Uevents
 from otr import client, conf, device, events, hardware, net, paths, shell, texts, uevents
-from otr.kiosk import state, work
+from otr.freerdp import Who
+from otr.kiosk import power, signin, state, work
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens import ask, bluetooth, usb_corner, fields, monitors, region, settings, text, update, wifi
+from otr.kiosk.screens.display import Display
 from otr.settings import pin, schema
 from otr.settings.schema import Setting
 
@@ -514,6 +517,41 @@ class Screens(unittest.TestCase):
 
         running: asyncio.Task[None]
         self.go(screen, person())
+
+    # what Enter does, and a small screen
+
+    def test_enter_after_a_session_never_switches_the_device_off(self) -> None:
+        off = mock.AsyncMock()
+        self.patch((power, "off", off))
+
+        async def enter(words: str) -> None:
+            await self.see(words, Gtk.Button)
+            await asyncio.sleep(0.2)
+            self.kiosk.display.windows[0].activate_focus()  # Enter: the button that has the keys
+
+        for asked, words in (("_over", "Connect"), ("_elsewhere", "Back to sign-in")):
+            with self.subTest(asked):
+                screen = lambda kiosk, asked=asked: getattr(signin.SignInScreen(kiosk), asked)(Who("frank", "pw"))
+                self.assertEqual(self.go(screen, enter(words)), signin.After.SIGN_IN)
+                off.assert_not_awaited()
+
+    def test_the_settings_fit_a_screen_of_1024x768(self) -> None:
+        small = Gdk.Rectangle()
+        small.width, small.height = 1024, 768
+        self.patch(
+            (Display, "monitors", staticmethod(lambda: [small])),
+            (sys.modules[__name__], "CONNECTED", [Monitor("DP-1", True, (0, 0), 1024)]),
+        )
+
+        async def person() -> None:
+            await self.see("Save", Gtk.Button)
+            card = self.kiosk.display.pages[-1].card
+            across, down = self.kiosk.display.size
+            self.assertLessEqual(card.get_preferred_width()[0], across)
+            self.assertLessEqual(card.get_preferred_height()[0], down)
+            await self.press("Close")
+
+        self.go(settings.show, person())
 
     # otr-ask
 

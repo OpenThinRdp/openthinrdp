@@ -48,11 +48,22 @@ def peripherals(_d: Facts) -> str:
     return found
 
 
-def ac_recovery(d: Facts) -> str | None:
-    """What a Dell does when the power comes back (read without the BIOS password): Off = it stays off."""
+def _dell_setting(d: Facts, name: str) -> str | None:
+    """A setting of the BIOS of a Dell (read without its password), None on the others."""
     if d.model.vendor == "Dell Inc." and not DELL.is_dir():
         shell.succeeds("modprobe", "-q", "dell-wmi-sysman")
-    return files.read(DELL / "AcPwrRcvry/current_value")
+    return files.read(DELL / name / "current_value")
+
+
+def ac_recovery(d: Facts) -> str | None:
+    """What a Dell does when the power comes back: Off = it stays off."""
+    return _dell_setting(d, "AcPwrRcvry")
+
+
+def deep_sleep(d: Facts) -> str | None:
+    """Deep Sleep Control of a Dell: unless Disabled, the network card and the alarm of the clock can be without power
+    once switched off, and neither Wake-on-LAN nor POWER_ON_TIME wakes the device."""
+    return _dell_setting(d, "DeepSleepCtrl")
 
 
 def temperature(_d: Facts) -> str:

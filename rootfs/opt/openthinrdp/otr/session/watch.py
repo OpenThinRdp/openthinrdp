@@ -117,10 +117,10 @@ async def _follow(freerdp: Client, who: Who, desk: Desk, *, udp_only: bool) -> H
     return None
 
 
-async def _silent(freerdp: Client, who: Who) -> Hand:
+async def _silent(freerdp: Client, who: Who) -> Hand | None:
     """FreeRDP says it is alive every 5 s from its main loop: a silent one is stuck, whatever the way (a deadlock
     between USB and the channels, a socket nobody reads, a process stopped). What it was doing is kept before it is
-    killed."""
+    killed. One that had said its end was stuck on the way out: the session is over as it said, not opened again."""
     loop = asyncio.get_running_loop()
     while (rest := SILENT - freerdp.progress.silent(loop.time())) > 0:
         await asyncio.sleep(rest)
@@ -129,6 +129,9 @@ async def _silent(freerdp: Client, who: Who) -> Hand:
     events.event(f"watchdog: FreeRDP of {who.user} said nothing for {SILENT} s, killed (session-hang.log)")
     # the whole diagnostics a few seconds later, FreeRDP gone and its log complete
     loop.call_later(5, lambda: alone(client.request("diagnostics.collect", why="watchdog")))
+    if freerdp.progress.end:
+        await freerdp.stop()
+        return None
     return Hand.AGAIN
 
 

@@ -1,9 +1,11 @@
 """The kiosk, what needs no screen: the monitors."""
 
+import asyncio
 import unittest
+from unittest import mock
 
 from otr.kiosk import monitors, network
-from fakes import layers
+from fakes import layers, patch_all
 
 TWO = """Screen 0: minimum 320 x 200, current 3840 x 1080, maximum 16384 x 16384
 DP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 527mm x 296mm
@@ -58,6 +60,29 @@ class Monitors(unittest.TestCase):
         for said, values, asked in cases:
             with self.subTest(values=values):
                 self.assertEqual(" ".join(monitors.wanted(monitors.read(said), layers(**values))), asked)
+
+
+class Watching(unittest.IsolatedAsyncioTestCase):
+    async def test_a_monitor_still_dark_is_tried_again_without_an_event(self) -> None:
+        # a monitor that wakes after X says nothing more of itself
+        plugged: asyncio.Queue[None] = asyncio.Queue()
+        seen = [monitors.read(said) for said in (DARK, DARK, TWO, TWO)]
+        arrange = mock.AsyncMock(side_effect=seen)
+        patch_all(
+            self,
+            (
+                (monitors.uevents, "Changes", lambda _: mock.Mock(next=plugged.get)),
+                (monitors, "DARK_AGAIN", 0.02),
+                (monitors.Monitors, "arrange", arrange),
+            ),
+        )
+        watching = asyncio.create_task(monitors.Monitors(layers()).watch())
+        await asyncio.sleep(0.2)
+        self.assertEqual(arrange.await_count, 3)  # lit: only an event brings it back
+        plugged.put_nowait(None)
+        await asyncio.sleep(0.05)
+        self.assertEqual(arrange.await_count, 4)
+        watching.cancel()
 
 
 class Network(unittest.TestCase):
