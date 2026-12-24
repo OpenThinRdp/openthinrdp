@@ -17,7 +17,7 @@ from unittest import mock
 from otr import client, conf, connect, hardware, paths, redirect, shell, uevents, x11
 from otr.freerdp import Desk
 from otr.session import watch
-from otr.session.person import Button
+from otr.session.person import Button, Message
 
 SPEED = 50
 # A bash that reads its arguments as FreeRDP does, then runs the script of its turn (the last one for the turns after)
@@ -103,19 +103,8 @@ class Person:
             asyncio.get_running_loop().call_later(1, screen.cancelled.set)
         yield screen
 
-    async def ask(
-        self,
-        icon: str,
-        heading: str,
-        text: str,
-        buttons: Sequence[Button] = (),
-        *,
-        seconds: float = 0,
-        small: str = "",
-        picture: Path | None = None,
-        beside: str = "",
-    ) -> str:
-        self.asked.append((heading, text))
+    async def ask(self, message: Message, buttons: Sequence[Button] = (), seconds: float = 0) -> str:
+        self.asked.append((message.heading, message.text))
         return self.answers.pop(0) if self.answers else ""
 
     def toast(self, text: str, seconds: float) -> None:

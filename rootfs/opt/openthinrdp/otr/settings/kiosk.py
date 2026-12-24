@@ -4,10 +4,8 @@ them."""
 import re
 
 from .. import conf, events
-from . import central, pin
+from . import central, pin, values
 from .check import Check
-
-WIFI_KEYS = {"WIFI_PSK", "WIFI_PSK_2", "WIFI_PSK_3", "WIFI_PSK_4"}
 
 
 class Refused(Exception):
@@ -30,11 +28,8 @@ def pin_given(given: dict[str, str], settings: conf.Layers) -> bool:
     keys = {k for k in given if re.fullmatch("[A-Z][A-Z0-9_]*", k)} - {"SETTINGS_PIN"}
     if keys and all(_without_pin(k, settings) for k in keys):
         return False
-    match pin.check(given.get("SETTINGS_PIN", "")):
-        case pin.WRONG:
-            raise Refused("BAD_PIN_NEEDED")
-        case pin.LOCKED:
-            raise Refused("BAD_PIN_LOCKED")
+    if why := pin.refusal(given.get("SETTINGS_PIN", "")):
+        raise Refused(why)
     return True
 
 
@@ -46,18 +41,12 @@ def pending(check: Check, *, with_pin: bool) -> list[str]:
     if folder is None:
         return []
     fixed = check.schema.lists["fixed"]
-    changed = [k for k in dict.fromkeys([*fixed, *sorted(folder)]) if _changed(check, k)]
+    changed = [k for k in dict.fromkeys([*fixed, *sorted(folder)]) if check.changed(k)]
     allowed = with_pin and bool(pin.saved(check.settings))
-    locked = [k for k in changed if not allowed or k in fixed or k in WIFI_KEYS]
+    locked = [k for k in changed if not allowed or k in fixed or k in values.WIFI_KEYS]
     if locked:
         events.event(
             f"settings from the kiosk refused: set by the management folder or kept for it ({' '.join(locked)})"
         )
         raise Refused("BAD_CENTRAL_LOCKED", " ".join(locked))
     return changed
-
-
-def _changed(check: Check, key: str) -> bool:
-    if key == "HOSTNAME":  # not in a settings file
-        return key in check.given and check.new(key) != check.device.hostname
-    return check.changed(key)

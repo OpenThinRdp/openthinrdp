@@ -81,11 +81,11 @@ def install() -> None:
 
 def start_service() -> None:
     """The image keeps it off: started when the page is used, enabled once a device is paired."""
-    if shell.succeeds("systemctl", "is-active", "-q", "bluetooth"):
+    if shell.active("bluetooth"):
         return
     shell.succeeds("systemctl", "start", "bluetooth")
     time.sleep(1)
-    if not shell.succeeds("systemctl", "is-active", "-q", "bluetooth"):
+    if not shell.active("bluetooth"):
         events.event("Bluetooth: the service did not start")
         raise Ends(7, "BT_NOSTART")
 
@@ -95,8 +95,8 @@ def pin_gate() -> None:
     if not started_by_kiosk():
         return
     typed = sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
-    if answer := pin.check(typed, "bt.sh"):
-        raise Ends(5, "BAD_PIN_LOCKED" if answer == pin.LOCKED else "BAD_PIN_NEEDED")
+    if why := pin.refusal(typed, "bt.sh"):
+        raise Ends(5, why)
 
 
 def address(given: str) -> str:

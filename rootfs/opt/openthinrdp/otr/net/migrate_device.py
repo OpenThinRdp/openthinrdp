@@ -7,8 +7,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import conf, events, files, paths, shell
-from . import RECORD, RESOLV, address, apply, host_port, run, vpn, why, wired, wireless
+from .. import conf, device, events, files, paths, shell
+from ..settings import values
+from . import address, apply, ports, RECORD, RESOLV, run, vpn, wired, wireless
 
 LIMIT = 60
 
@@ -46,10 +47,10 @@ class This:
     """The device this runs on."""
 
     def __init__(self) -> None:
-        self.version = (files.read(paths.HOME / "VERSION") or "").strip()
+        self.version = device.version()
 
     def record(self) -> str:
-        return (files.read(RECORD) or "").strip()
+        return files.value(RECORD)
 
     def keep(self, record: str) -> None:
         RECORD.parent.mkdir(parents=True, exist_ok=True)
@@ -141,7 +142,7 @@ def _servers(settings: conf.Layers) -> dict[str, tuple[str, int]]:
     broker = settings.get("BROKER")
     found = [(share, 445)] if share else []
     if broker:
-        found.append(host_port(broker, 3389))
+        found.append(values.host_port(broker))
     return {f"{host}:{port}": (host, port) for host, port in found}
 
 
@@ -152,7 +153,7 @@ def _measure(servers: dict[str, tuple[str, int]]) -> Reach:
     return Reach(
         any(address(n) for n in nics),
         gateway is not None and _answers(gateway.get("gateway", ""), gateway["dev"]),
-        frozenset(name for name, (host, port) in servers.items() if why.knock(host, port, 3) == "open"),
+        frozenset(name for name, (host, port) in servers.items() if ports.knock(host, port, 3) == "open"),
     )
 
 

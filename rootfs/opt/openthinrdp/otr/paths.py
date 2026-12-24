@@ -38,3 +38,4 @@ UDP_STALLED = "kiosk.udpstall"  # UDP broke down since the device started
 KEYBOARD = "kiosk.kbd"  # the layout X really has: the report
 
 KIOSK_USER = "kiosk"
+ZONES = Path("/usr/share/zoneinfo")  # the time zones there are

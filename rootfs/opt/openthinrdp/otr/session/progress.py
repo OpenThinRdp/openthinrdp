@@ -5,9 +5,8 @@ import enum
 import json
 from dataclasses import dataclass, field
 
-SHELL_CHANNEL = (
-    "TextInput_ServerToClientDVC"  # Windows 10 and 11 open it with the desktop of the user, not at the welcome
-)
+# Windows 10 and 11 open it with the desktop of the user, not at the welcome
+SHELL_CHANNEL = "TextInput_ServerToClientDVC"
 
 
 class Stage(enum.IntEnum):

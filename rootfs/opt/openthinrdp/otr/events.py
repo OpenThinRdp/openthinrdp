@@ -17,13 +17,14 @@ def event(text: str) -> None:
         pass  # a full disk stops no work
 
 
-def once(mark: Path, about: str, said: str) -> None:
-    """The event SAID, unless the last one MARK remembers was about the same; ABOUT "" forgets it."""
+def once(mark: Path, about: str, said: str = "") -> None:
+    """The event SAID (else ABOUT itself), unless the last one was ABOUT the same: MARK remembers it. "" forgets it."""
+    about = about.strip()
     if not about:
         mark.unlink(missing_ok=True)
-    elif files.value(mark) != about.strip():
-        files.write(mark, f"{about.strip()}\n")
-        event(said)
+    elif files.value(mark) != about:
+        files.write(mark, f"{about}\n")
+        event(said or about)
 
 
 def shorten(over: int = 3000, keep: int = 2000) -> None:

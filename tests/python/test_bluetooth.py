@@ -89,7 +89,7 @@ class Page(unittest.TestCase):
             self.assertEqual(self.run_it("scan")[0], 6)
         with (
             mock.patch.object(bluetooth, "started_by_kiosk", lambda: True),
-            mock.patch.object(bluetooth.pin, "check", lambda *_: 1),
+            mock.patch.object(bluetooth.pin, "check", lambda *_: bluetooth.pin.Verdict.WRONG),
             mock.patch.object(bluetooth.sys, "stdin", mock.Mock(buffer=io.BytesIO(b"9999\n"))),
         ):
             code, shown = self.run_it("pair", MAC)

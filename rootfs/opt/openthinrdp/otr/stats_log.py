@@ -57,8 +57,9 @@ def since_lines(since: float) -> list[str]:
     return [line for line in (files.read(paths.EVENTS) or "").splitlines() if line[:19] > start]
 
 
-def first_of(rules: tuple[tuple[re.Pattern[str], str], ...], line: str) -> tuple[re.Match[str] | None, str]:
-    return next(((match, kind) for pattern, kind in rules if (match := pattern.search(line))), (None, ""))
+def first_of(rules: tuple[tuple[re.Pattern[str], str], ...], line: str) -> str:
+    """What the first rule that knows LINE makes of it; "" = none does."""
+    return next((match.expand(kind) for pattern, kind in rules if (match := pattern.search(line))), "")
 
 
 def _sessions(lines: list[str]) -> list[tuple[str, object]]:
@@ -119,12 +120,10 @@ def first_desktop(lines: list[str]) -> tuple[int, str, str] | None:
 def hardware_test_problems(report: str) -> list[str]:
     """The names of the checks that failed, sound or graphics missing, the firmware files the image lacks; never what a
     check found."""
-    found = [f"hardware-test-fail {name}" for name in re.findall(r"^- `FAIL` \*\*([^*]+)\*\*", report, re.MULTILINE)]
-    found += [
-        f"hardware-test-warn {name}"
-        for name in re.findall(r"^- `WARN` \*\*(Graphics driver|Sound)\*\*", report, re.MULTILINE)
-    ]
-    found = [f"{kind} {name.lower().replace(' ', '-')}" for kind, _, name in (f.partition(" ") for f in found)]
+    found = []
+    for level, names in (("FAIL", "[^*]+"), ("WARN", "Graphics driver|Sound")):
+        for name in re.findall(rf"^- `{level}` \*\*({names})\*\*", report, re.MULTILINE):
+            found.append(f"hardware-test-{level.lower()} {name.lower().replace(' ', '-')}")
     for listed in re.findall(r"^- `WARN` \*\*Missing firmware\*\*: (.*)$", report, re.MULTILINE):
         for line in listed.split(";"):
             if name := re.search(r".*failed to load ([^ ]+)", line) or re.search(r".*load for ([^ ]+)", line):
@@ -141,7 +140,7 @@ def unclean_stops(since: float) -> int:
         return 0
     last = (shell.output("journalctl", "-b", str(i), "-n", "1", "-q", "--no-pager", "-o", "short-unix") for i in ended)
     return sum(
-        line.partition(".")[0].isdigit() and int(line.partition(".")[0]) >= since and "Journal stopped" not in line
+        (seconds := line.partition(".")[0]).isdigit() and int(seconds) >= since and "Journal stopped" not in line
         for line in last
     )
 
@@ -149,9 +148,9 @@ def unclean_stops(since: float) -> int:
 def problems(since: float) -> list[str]:
     """What went wrong since SINCE, one "kind" or "kind code" per occurrence."""
     lines = since_lines(since)
-    found = [match.expand(kind) for line in lines for match, kind in [first_of(PROBLEMS, line)] if match]
+    found = [kind for line in lines if (kind := first_of(PROBLEMS, line))]
     if any("hardware test: " in line for line in lines):
         found += hardware_test_problems(files.read(paths.LOG / "selftest.md") or "")
     kernel = shell.output("journalctl", "-k", "-q", "--no-pager", "-o", "cat", "--since", f"@{int(since)}").splitlines()
-    found += [match.expand(kind) for line in kernel for match, kind in [first_of(KERNEL, line)] if match]
+    found += [kind for line in kernel if (kind := first_of(KERNEL, line))]
     return found + ["stopped-without-shutdown"] * unclean_stops(since)

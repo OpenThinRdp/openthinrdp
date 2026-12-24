@@ -7,9 +7,8 @@ import shutil
 import socket
 from functools import cached_property
 
-from .. import conf, files, paths, vault
+from .. import conf, files, paths, secret
 from ..browser import available
-from . import pin
 
 
 def started_by_kiosk() -> bool:
@@ -32,22 +31,18 @@ class Device:
     def has_wpa(self) -> bool:
         return shutil.which("wpa_supplicant") is not None
 
-    def prepare(self) -> None:
-        """Before the settings are read: a PIN hash left in a settings file goes to its own file of root."""
-        pin.migrate()
-
     @property
     def browsers(self) -> list[str]:
         return list(available())
 
     @property
     def eap_password(self) -> str:
-        return (vault.Secret("eap-password").read() or "").split("\n")[0]
+        return (secret.Secret("eap-password").read() or "").split("\n")[0]
 
     @property
     def folder_login(self) -> str:
         """The file with the account of the management folder, as mount.cifs reads it."""
-        return vault.Secret("smb.cred").read() or ""
+        return secret.Secret("smb.cred").read() or ""
 
     @property
     def folder_password(self) -> str:
@@ -57,7 +52,7 @@ class Device:
     def _wifi_keys(self) -> dict[str, str]:
         """The key of each network of the Wi-Fi file, by the name as it is written there (in quotes, or in hex)."""
         keys: dict[str, str] = {}
-        for block in re.findall(r"network=\{(.*?)\n\s*\}", vault.Secret("wifi.conf").read() or "", re.DOTALL):
+        for block in re.findall(r"network=\{(.*?)\n\s*\}", secret.Secret("wifi.conf").read() or "", re.DOTALL):
             lines = dict(line.strip().partition("=")[::2] for line in block.split("\n"))
             if lines.get("psk"):
                 keys.setdefault(lines.get("ssid", ""), lines["psk"])

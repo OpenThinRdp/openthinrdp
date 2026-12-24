@@ -12,8 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import files, signed
-from .events import event
+from . import events, files, signed
 
 
 class Refused(Exception):
@@ -72,7 +71,7 @@ def _install(half: Half) -> int:
     except (Refused, OSError) as why:
         print(f"ERROR{half.tag}={why}")
         return 1
-    event(f"{half.name} of the updates: {fingerprint} (was {half.before}), sent by the manager")
+    events.event(f"{half.name} of the updates: {fingerprint} (was {half.before}), sent by the manager")
     print(f"OK{half.tag}={fingerprint}")
     return 0
 

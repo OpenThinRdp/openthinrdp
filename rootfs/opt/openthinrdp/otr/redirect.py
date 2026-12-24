@@ -12,15 +12,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from . import conf, files, hardware, paths, shell
-from .events import event
+from . import conf, events, files, hardware, paths, shell
 from .hardware import driver as driver_of
 from .hardware import read, usb_above, usb_id
+from .settings import values
 
 DEV = Path("/dev")
 MOUNTS = Path("/proc/self/mountinfo")
 TOUCH_SEEN = paths.STATE / "touch-usb"  # written by otr/usb/touch.py
-ID = re.compile(r"[0-9a-f]{4}:[0-9a-f]{4}")
 STORAGE, SOUND, VIDEO, SMARTCARD, HID = "08", "01", "0e", "0b", "03"
 # A device with such an interface stays here: (class, HID boot protocol). One line each.
 STAYS = {
@@ -84,7 +83,7 @@ def touch_ids() -> set[str]:
             and (device := usb_above(entry / "device"))
         ):
             found.add(usb_id(device))
-    return {i for i in found if ID.fullmatch(i)}
+    return {i for i in found if re.fullmatch(values.USB_ID, i)}
 
 
 def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) -> UsbDevice:
@@ -102,16 +101,16 @@ def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) ->
     bus, number = read(folder / "busnum"), read(folder / "devnum")
     node = str(DEV / "bus/usb" / f"{int(bus):03}" / f"{int(number):03}") if bus.isdigit() and number.isdigit() else ""
     return UsbDevice(
-        folder.name,
-        found.ident,
-        found.name,
-        tuple(interfaces),
-        network,
-        touch,
-        system,
-        camera,
-        tuple(unbound),
-        node,
+        port=folder.name,
+        id=found.ident,
+        product=found.name,
+        interfaces=tuple(interfaces),
+        network=network,
+        touch=touch,
+        system=system,
+        camera=camera,
+        unbound=tuple(unbound),
+        node=node,
     )
 
 
@@ -144,7 +143,7 @@ def usb_ids(devices: Sequence[UsbDevice], mode: str, listed: set[str], local: se
     ruled = {d.id for d in devices if mode not in ("disks", "list") and goes_whole(d, auto=mode == "auto")}
     # readers and the disk of the system never go, even when listed
     never = {d.id for d in devices if d.system or (SMARTCARD, "") in d.interfaces} | local
-    return sorted(i for i in (listed | ruled) - never if ID.fullmatch(i))
+    return sorted(i for i in (listed | ruled) - never if re.fullmatch(values.USB_ID, i))
 
 
 def usb_option(ids: Sequence[str], mode: str) -> str:
@@ -198,9 +197,9 @@ async def reclaim(devices: Sequence[UsbDevice], done: set[str]) -> bool:
             continue
         done.add(device.id)
         if why := _attach(device.node, device.unbound):
-            event(f"USB: {device.product} ({device.id}) not given back: {why}")
+            events.event(f"USB: {device.product} ({device.id}) not given back: {why}")
         else:
-            event(f"USB: {device.product} ({device.id}) given back to the thin client")
+            events.event(f"USB: {device.product} ({device.id}) given back to the thin client")
             given = True
     if given:
         await asyncio.sleep(2)  # the drivers take a moment to make the sound card and /dev/video

@@ -8,11 +8,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, files, hardware, paths
-from otr.net import why
+from otr import conf, elsewhere, files, hardware, paths
 from otr.report import about, machine, parts, pictures, run, session, share, status, summary
 from otr.report.share import Share
 from otr.report.trust import Manifest, Mode, Refused, Trust, parse_manifest, says
+from otr.net import ports
 
 SHA = "a" * 64
 KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKey{} {}"
@@ -31,6 +31,7 @@ class Folder(unittest.TestCase):
             (self.dir / name).mkdir(parents=True)
         patched = (
             mock.patch.object(paths, "STATE", self.dir / "state"),
+            mock.patch.object(elsewhere, "LISTED", self.dir / "elsewhere"),
             mock.patch.object(paths, "ETC", self.dir / "etc"),
             mock.patch.object(paths, "LOG", self.dir / "log"),
             mock.patch.object(paths, "EVENTS", self.dir / "ev"),
@@ -72,7 +73,7 @@ class AtBoot(Folder):
         with (
             mock.patch.object(Share, "mounted", return_value=False),
             mock.patch.object(Share, "_mount", lambda _: asked.append(len(answers))),
-            mock.patch.object(why, "knock", lambda *_: answers.pop(0)),
+            mock.patch.object(ports, "knock", lambda *_: answers.pop(0)),
             mock.patch.object(hardware, "read", return_value="20 1"),
             mock.patch.object(time, "sleep"),
             mock.patch.object(share, "MOUNT", self.dir / "mnt"),
@@ -351,9 +352,9 @@ class Sending(Folder):
                 folder=mock.DEFAULT,
                 updates=mock.DEFAULT,
                 program=lambda name, *a, **k: done.append(name),
-                OUT=self.dir / "out",
             ),
-            mock.patch.object(status, "Device", device),
+            mock.patch.object(paths, "STATUS", self.dir / "out"),
+            mock.patch.object(status, "Facts", device),
             mock.patch.object(status, "collect", return_value=""),
             mock.patch("otr.shell.call", return_value=mock.Mock(returncode=1)),
             mock.patch.object(conf.Layers, "get", return_value="off"),
@@ -376,13 +377,17 @@ class Summary(Folder):
         self.assertTrue(summary.row(report("a;", DEFAULT_USER='=x"'), NOW).startswith('"ok";"a";'))
         self.assertIn('"\'=x"""', summary.row(report("a", DEFAULT_USER='=x"'), NOW))
         self.assertIn("NOT UPDATED for 20 min", summary.row(report("a"), NOW + 1200))
-        others = [
-            report("me", SESSION="active (x)"),
-            report("pc2", SESSION="active (DOM\\Mario@d.test)"),
-            report("pc3"),
-        ]
-        self.assertEqual(summary.elsewhere(others, "me", NOW), "mario|pc2|10.0.0.2\n")
-        self.assertEqual(summary.elsewhere(others, "me", NOW + 660), "")
+        (self.share.root / "status").mkdir()
+        for name, user in (("me", "x"), ("pc2", "DOM\\Mario@d.test"), ("pc3", "")):
+            lines = report(name, SESSION=f"active ({user})" if user else "none").items()
+            (self.share.root / f"status/{name}.txt").write_text("".join(f"{k}={v}\n" for k, v in lines))
+        for after, found in ((0, "mario|pc2|10.0.0.2\n"), (660, "")):
+            with (
+                self.subTest(after=after),
+                mock.patch.object(summary.time, "time", return_value=NOW + after),
+            ):
+                summary.write(self.share, "HOSTNAME=me\n")
+                self.assertEqual(elsewhere.LISTED.read_text(), found)
 
     def test_rewritten_only_when_old_or_the_own_line_changed(self) -> None:
         (self.share.root / "status").mkdir()
@@ -439,7 +444,7 @@ class Status(unittest.TestCase):
             mock.patch.object(about.hardware, "route", return_value=("10.0.0.1", "eth1")),
             mock.patch.object(about.net, "address", {"eth1": "10.0.0.5/24"}.get),
         ):
-            device = about.Device()
+            device = about.Facts()
         self.assertEqual((device.nic, device.address), ("eth1", "10.0.0.5/24"))
 
     def test_the_power_recovery_of_a_dell(self) -> None:

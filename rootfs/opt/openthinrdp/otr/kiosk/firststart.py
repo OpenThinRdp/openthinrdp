@@ -5,9 +5,8 @@ import asyncio
 import time
 from pathlib import Path
 
-from .. import client, connect, paths, shell
-from ..events import event
-from ..session.person import Button, ok
+from .. import client, connect, events, paths, shell
+from ..session.person import Button, Message, ok
 from ..settings import central
 from . import keyboard
 from .screens import region, wifi
@@ -48,13 +47,13 @@ async def _test_hardware(kiosk: Kiosk) -> None:
     """Once, with the network up if it comes."""
     await _online(kiosk, 180)
     if not (await client.request("hardware.test")).code:
-        event("hardware test of the first start done")
+        events.event("hardware test of the first start done")
 
 
 async def _region(kiosk: Kiosk) -> None:
     language, layout = await region.choose(kiosk)
     saved = await kiosk.save(LANGUAGE=language, KEYBOARD="" if layout == keyboard.of_language(language) else layout)
-    event(
+    events.event(
         "language and keyboard "
         f"{'of the first start not saved' if saved.code else 'chosen at the first start'}: {language} {layout}"
     )
@@ -72,22 +71,23 @@ async def _network(kiosk: Kiosk) -> None:
     say = kiosk.say
     if not await _online(kiosk, NETWORK_SOON):
         if any(Path("/sys/class/net").glob("wl*")):
-            event("first start without a network: Wi-Fi page")
+            events.event("first start without a network: Wi-Fi page")
             await wifi.open(kiosk)
         elif card := await _unbound_card():
-            event(f"first start without a network: Wi-Fi card without a driver ({card})")
+            events.event(f"first start without a network: Wi-Fi card without a driver ({card})")
             blocked = f"\n\n{say.show('WP_NODRIVER_SB')}" if NEEDS_NO_SECURE_BOOT.exists() else ""
-            await kiosk.screens.ask("warn", say.show("WP_NODRIVER_T"), say.show("WP_NODRIVER", card + blocked), ok(say))
+            message = Message("warn", say.show("WP_NODRIVER_T"), say.show("WP_NODRIVER", card + blocked))
+            await kiosk.screens.ask(message, ok(say))
     if not kiosk.settings.get("MGMT_SHARE") or await connect.lacking(kiosk.settings):
         return
-    event("first start: reading the settings of the site")
+    events.event("first start: reading the settings of the site")
     with kiosk.screens.busy(say.show("FIRST_SITE_T"), say.show("FIRST_SITE")) as busy:
         for second in range(FOLDER_MOST):
             if central.managed():
                 break
             busy.say(say.show("FIRST_SITE"), second * 100 // FOLDER_MOST)
             await asyncio.sleep(1)
-    event(
+    events.event(
         "first start: the settings of the site taken"
         if central.managed()
         else f"first start: the settings of the site not read within {FOLDER_MOST} s"
@@ -109,10 +109,10 @@ async def _new(kiosk: Kiosk) -> None:
             Button("domain", say.show("SETUP_DOMAIN")),
             Button("workgroup", say.show("SETUP_WORKGROUP"), main=True),
         ]
-        kind = await kiosk.screens.ask("info", say.show("SETUP_ASK_T"), say.show("SETUP_ASK"), buttons)
+        kind = await kiosk.screens.ask(Message("info", say.show("SETUP_ASK_T"), say.show("SETUP_ASK")), buttons)
         await kiosk.save(SETUP=kind)
-        event(f"kind of setup chosen at the first start: {kind}")
+        events.event(f"kind of setup chosen at the first start: {kind}")
     if not kiosk.settings.decided("ANON_STATS"):
         kiosk.screens.toast(f"{say.show('ANON_NOTICE_T')}\n{say.show('ANON_NOTICE')}", 12)
-    event("no broker configured: settings dialog opened")
+    events.event("no broker configured: settings dialog opened")
     await settings_page.open(kiosk)

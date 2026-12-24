@@ -5,9 +5,8 @@ import contextlib
 import re
 from dataclasses import dataclass, field
 
-from .. import shell, uevents
+from .. import events, shell, uevents
 from ..conf import Layers
-from ..events import event
 from .xserver import stay_on
 
 OUTPUT = re.compile(r"(\S+) connected (primary )?(?:(\d+)x(\d+)\+(\d+)\+(\d+))?")
@@ -125,7 +124,7 @@ class Monitors:
         changes = wanted(monitors, self.settings)
         if changes:
             if changes != self.tried:  # one that never lights is tried again without a word
-                event(f"screens: {' '.join(changes)}")
+                events.event(f"screens: {' '.join(changes)}")
             await shell.answer("xrandr", *changes)
             monitors = read(await shell.answer("xrandr", "--prop", "--current"))
             await stay_on()

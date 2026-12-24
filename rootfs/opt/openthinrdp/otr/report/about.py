@@ -4,7 +4,7 @@ import socket
 from functools import cached_property
 from pathlib import Path
 
-from .. import conf, device, files, hardware, net, paths, shell, vault
+from .. import conf, device, files, hardware, net, paths, secret, shell
 
 LIBRARIES = "common"
 
@@ -18,7 +18,7 @@ FACTS = {
 UNATTENDED = Path("/var/log/unattended-upgrades/unattended-upgrades.log")
 
 
-class Device:
+class Facts:
     """What more than one value needs, read once."""
 
     def __init__(self) -> None:
@@ -45,7 +45,7 @@ class Device:
     @cached_property
     def credentials(self) -> Path:
         """The file with the account of the management folder."""
-        return vault.Secret("smb.cred").path()
+        return secret.Secret("smb.cred").path()
 
     @cached_property
     def folder_login(self) -> str:

@@ -104,7 +104,7 @@ class Tailscale(Room):
                 self.subTest(state),
                 mock.patch.object(tailscale, "_state", return_value={"BackendState": state}),
                 mock.patch.object(tailscale, "up", lambda: ups.append(1)),
-                mock.patch.object(tailscale, "run", return_value=mock.Mock(returncode=0)),
+                mock.patch.object(tailscale.shell, "active", return_value=True),
             ):
                 vpn.check({"VPN": "tailscale"}.get)
                 self.assertEqual(bool(ups), again)

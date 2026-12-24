@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import conf, device, disk, files, hardware, paths
 from .net import wifi
-from .settings import central
+from .settings import central, values
 from .stats_hardware import controllers, installation, plugged, test_results, yes
 from .stats_log import Item, first_desktop, problems, usage, when
 
@@ -22,10 +22,8 @@ MAKERS = re.compile(
     r"unknown$|$",
     re.IGNORECASE,
 )
-
+WEEK = 7 * 86400  # seconds
 MEANINGLESS = ("O.E.M", "System manufacturer", "Default string")
-
-
 RESOLUTIONS = ((1600, "hd"), (2560, "full-hd"), (3840, "qhd"))
 
 
@@ -53,7 +51,7 @@ class Stamps:
 
     def text(self, name: str) -> str:
         found = self.copies(name)
-        return (files.read(found[-1]) or "").strip() if found else ""
+        return files.value(found[-1]) if found else ""
 
     def set(self, name: str, now: int, text: str | None = None) -> None:
         kept = self.memory / name
@@ -64,6 +62,10 @@ class Stamps:
             self._write(kept, now, text)
         else:
             kept.unlink(missing_ok=True)
+
+    def forget(self, name: str) -> None:
+        for copy in self.copies(name):
+            copy.unlink()
 
     @staticmethod
     def _write(path: Path, now: int, text: str | None) -> None:
@@ -96,16 +98,16 @@ class Data:
         self.settings = conf.Layers()
         self.stamps = Stamps()
         self.now = int(time.time())
-        self.version = (files.read(paths.HOME / "VERSION") or "").strip()
+        self.version = device.version()
 
     def week_since(self) -> int:
         """Since the week sent last; the first time, the week before."""
-        return self.stamps.time("stats-sent") if self.stamps.has("stats-sent") else self.now - 604800
+        return self.stamps.time("stats-sent") if self.stamps.has("stats-sent") else self.now - WEEK
 
     def week_due(self) -> bool:
         return (
             not self.stamps.has("stats-sent")
-            or self.now - self.stamps.time("stats-sent") >= 604800
+            or self.now - self.stamps.time("stats-sent") >= WEEK
             or self.stamps.text("stats-version") != self.version
         )
 
@@ -137,8 +139,8 @@ class Data:
         target = (
             "none" if not self.settings.get("BROKER") else "broker" if self.settings.get("LOAD_BALANCE_INFO") else "pc"
         )
-        device = hardware.route()[1]
-        cable = "none" if not device else "wifi" if device.startswith("wl") else "cable"
+        nic = hardware.route()[1]
+        cable = "none" if not nic else "wifi" if nic.startswith("wl") else "cable"
         return [(event, "target", target), (event, "network", cable)]
 
     def environment(self) -> list[Item]:
@@ -150,7 +152,7 @@ class Data:
         """What is set up on it."""
         get = self.settings.get
         networks = [
-            n for n in (get("WIFI_SSID"), *(get(f"WIFI_SSID_{n}") for n in (2, 3, 4)), *wifi.known_names()) if n
+            name for name in (*(get(f"WIFI_SSID{n}") for n in values.WIFI_NETWORKS), *wifi.known_names()) if name
         ]
         web = get("WEB_BUTTON") or "none"
         web = "kiosk" if get("KIOSK_URL") and web == "none" else web

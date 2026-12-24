@@ -84,12 +84,7 @@ def once(key: str, text: str) -> None:
 
 def mark(prefix: str, key: str, text: str) -> None:
     # the names of the marks are on the disks of installed devices
-    path = paths.STATE / f"{prefix}-{hashlib.md5(files.to_bytes(key)).hexdigest()[:8]}"
-    if not text:
-        path.unlink(missing_ok=True)
-    elif (files.read(path) or "").rstrip("\n") != text:
-        files.write(path, f"{text}\n")
-        events.event(text)
+    events.once(paths.STATE / f"{prefix}-{hashlib.md5(files.to_bytes(key)).hexdigest()[:8]}", text)
 
 
 class Trust:
@@ -162,7 +157,7 @@ class Trust:
         if not self.signed_by_site(copy):
             raise Refused(self.pq_why or "not signed with the key of the site")
         manifest = parse_manifest(files.read(copy) or "")
-        last = (files.read(paths.STATE / "manifest.serial") or "").strip()
+        last = files.value(paths.STATE / "manifest.serial")
         if re.fullmatch(r"[0-9]{1,15}", last) and manifest.serial < int(last):
             raise Refused(f"older than the one already taken (SERIAL {manifest.serial} < {int(last)})")
         return manifest

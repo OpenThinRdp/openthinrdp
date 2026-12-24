@@ -1,12 +1,19 @@
 """What a value is: an address, a name with a port, a key. Each answers a question about one text, nothing else."""
 
+import hashlib
 import ipaddress
 import re
+
+from .. import files
 
 IPV4 = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){3}")
 MAC = r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}"  # capitals or not: who uses it decides
 USB_ID = r"[0-9a-f]{4}:[0-9a-f]{4}"  # vendor:product
+RDP_PORT = 3389
 HOST = r"[A-Za-z0-9][A-Za-z0-9.:-]{0,252}"  # the name or the address of a computer, as learnt and asked for
+# the Wi-Fi networks of the settings, by the end of their keys (WIFI_SSID, WIFI_SSID_2...): the main one, the others
+WIFI_MAIN, *WIFI_OTHERS = WIFI_NETWORKS = ("", "_2", "_3", "_4")
+WIFI_KEYS = tuple(f"WIFI_PSK{n}" for n in WIFI_NETWORKS)
 LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
 
@@ -58,6 +65,23 @@ def split_port(value: str) -> tuple[str, str | None]:
 
 def is_port(value: str) -> bool:
     return re.fullmatch(r"[0-9]{1,5}", value) is not None and 1 <= int(value) <= 65535
+
+
+def host_port(value: str, default: int = RDP_PORT) -> tuple[str, int]:
+    """The host and the port of "name[:port]"; DEFAULT for a port not written, or that is none."""
+    host, port = split_port(value)
+    return host, int(port) if port and is_port(port) else default
+
+
+def wifi_key(ssid: str, typed: str) -> str | None:
+    """The 64 hex digits wpa_supplicant takes for the network SSID, from its password or from the digits themselves;
+    None = TYPED is neither."""
+    if re.fullmatch(r"[0-9a-fA-F]{64}", typed):
+        return typed.lower()
+    password = files.to_bytes(typed)
+    if not 8 <= len(password) <= 63:
+        return None
+    return hashlib.pbkdf2_hmac("sha1", password, files.to_bytes(ssid), 4096, 32).hex()
 
 
 def close_key(value: str) -> str | None:

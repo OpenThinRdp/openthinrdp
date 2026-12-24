@@ -21,6 +21,11 @@ async def first(*waits: Coroutine[Any, Any, T]) -> T:
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
+async def never() -> None:
+    """For a wait that only others end."""
+    await asyncio.Event().wait()
+
+
 def alone(work: Coroutine[Any, Any, Any]) -> None:
     """WORK goes on by itself, kept until it ends."""
     task = asyncio.ensure_future(work)

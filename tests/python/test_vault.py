@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, paths, remember, vault
+from otr import conf, events, paths, remember, secret, vault
 
 
 class Device(unittest.TestCase):
@@ -18,19 +18,19 @@ class Device(unittest.TestCase):
         self.has_tpm, self.answers, self.broken = True, True, False
         self.said: list[str] = []
         self.settings: dict[str, str] = {}
-        plain = {name: self.dir / "plain" / name for name in vault.PLAIN}
+        plain = {name: self.dir / "plain" / name for name in secret.PLAIN}
         for target, name, value in (
-            (vault, "PLAIN", plain),
-            (vault, "SEALED", self.dir / "sealed"),
-            (vault, "MEMORY", self.dir / "memory"),
+            (secret, "PLAIN", plain),
+            (secret, "SEALED", self.dir / "sealed"),
+            (secret, "MEMORY", self.dir / "memory"),
             (vault, "SSHD", self.dir / "sshd.conf"),
-            (vault, "SSH", self.dir / "plain"),
+            (secret, "SSH", self.dir / "plain"),
             (paths, "STATE", self.dir),
             (paths, "LOG", self.dir / "log"),
-            (vault, "tpm", lambda: self.has_tpm),
-            (vault, "creds", self.creds),
-            (vault.time, "sleep", lambda _: None),
-            (vault.events, "event", self.said.append),
+            (secret, "tpm", lambda: self.has_tpm),
+            (secret, "creds", self.creds),
+            (secret.time, "sleep", lambda _: None),
+            (events, "event", self.said.append),
             (conf, "Layers", self.layers),
         ):
             patch = mock.patch.object(target, name, value)
@@ -53,8 +53,8 @@ class Device(unittest.TestCase):
 
 
 class Vault(Device):
-    def secret(self, name: str, text: str = "") -> vault.Secret:
-        found = vault.Secret(name)
+    def plain(self, name: str, text: str = "") -> secret.Secret:
+        found = secret.Secret(name)
         if text:
             found.plain.parent.mkdir(exist_ok=True)
             found.plain.write_text(text)
@@ -62,21 +62,24 @@ class Vault(Device):
 
     def test_without_a_tpm(self) -> None:
         self.has_tpm = False
-        smb = self.secret("smb.cred")
+        smb = self.plain("smb.cred")
         self.assertTrue(smb.keep("password=1\n"))
         vault.at_boot()
         self.assertEqual((smb.path(), smb.read(), smb.plain.stat().st_mode & 0o777), (smb.plain, "password=1\n", 0o600))
-        self.assertEqual(vault.mode(), "file (no TPM)")
+        self.assertEqual(secret.mode(), "file (no TPM)")
 
     def test_into_the_tpm_and_out_at_each_start(self) -> None:
-        smb, eap = self.secret("smb.cred", "password=1\n"), self.secret("eap-password", "p\n")
+        smb, eap = self.plain("smb.cred", "password=1\n"), self.plain("eap-password", "p\n")
         vault.at_boot()
-        self.assertEqual((smb.plain.readlink(), smb.read(), eap.plain.exists()), (smb.memory, "password=1\n", False))
-        self.assertNotIn(b"password=1", smb.cred.read_bytes())
-        self.assertEqual(smb.memory.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(vault.mode(), "tpm")
+        self.assertEqual(
+            (smb.plain.readlink(), smb.read(), eap.plain.exists()),
+            ((self.dir / "memory/smb.cred"), "password=1\n", False),
+        )
+        self.assertNotIn(b"password=1", (self.dir / "sealed/smb.cred.cred").read_bytes())
+        self.assertEqual((self.dir / "memory/smb.cred").stat().st_mode & 0o777, 0o600)
+        self.assertEqual(secret.mode(), "tpm")
         self.assertIn("secrets moved into the TPM: smb.cred eap-password", self.said[-1])
-        smb.memory.unlink()
+        (self.dir / "memory/smb.cred").unlink()
         smb.plain.unlink()
         smb.plain.write_text("password=stray\n")
         vault.at_boot()
@@ -87,18 +90,18 @@ class Vault(Device):
         folder = self.dir / "etc"
         folder.mkdir()
         folder.chmod(0o755)  # the kiosk reads the settings in it
-        with mock.patch.object(vault, "SEALED", folder / "sealed"):
-            self.assertTrue(vault.Secret("smb.cred").keep("x\n"))
+        with mock.patch.object(secret, "SEALED", folder / "sealed"):
+            self.assertTrue(secret.Secret("smb.cred").keep("x\n"))
         self.assertEqual(folder.stat().st_mode & 0o777, 0o755)
 
     def test_off_brings_them_back(self) -> None:
-        smb = self.secret("smb.cred", "password=1\n")
+        smb = self.plain("smb.cred", "password=1\n")
         vault.at_boot()
         self.settings["TPM_SECRETS"] = "off"
         vault.at_boot()
         self.assertEqual((smb.plain.is_symlink(), smb.plain.read_text(), smb.sealed()), (False, "password=1\n", False))
         self.assertIn("secrets back to root-only files (TPM_SECRETS=off): smb.cred", self.said)
-        self.assertEqual(vault.mode(), "file (TPM_SECRETS=off)")
+        self.assertEqual(secret.mode(), "file (TPM_SECRETS=off)")
 
     def test_the_central_setting_first(self) -> None:
         for name, common, host, value in (
@@ -109,19 +112,19 @@ class Vault(Device):
             with self.subTest(name):
                 (self.dir / "central-common.conf").write_text(common)
                 (self.dir / "central-host.conf").write_text(host)
-                self.assertEqual(vault.setting(), value)
+                self.assertEqual(secret.setting(), value)
 
     def test_a_tpm_that_does_not_give_it_back(self) -> None:
         self.broken = True
-        smb = self.secret("smb.cred")
+        smb = self.plain("smb.cred")
         self.assertTrue(smb.keep("x\n"))
         self.assertEqual((smb.sealed(), smb.plain.read_text()), (False, "x\n"))
         self.assertIn("did not give it back correctly", self.said[-1])
 
     def test_given_up_after_three_starts(self) -> None:
-        smb = self.secret("smb.cred", "x\n")
+        smb = self.plain("smb.cred", "x\n")
         vault.at_boot()
-        smb.memory.unlink()
+        (self.dir / "memory/smb.cred").unlink()
         self.answers, self.tries = False, 0
         vault.at_boot()
         self.assertEqual((self.tries, smb.sealed()), (3, True))
@@ -134,9 +137,9 @@ class Vault(Device):
         self.assertEqual(sum("NOT readable" in line for line in self.said), 1)
 
     def test_a_count_of_failed_starts_that_cannot_be_read(self) -> None:
-        smb = self.secret("smb.cred", "x\n")
+        smb = self.plain("smb.cred", "x\n")
         vault.at_boot()
-        smb.memory.unlink()
+        (self.dir / "memory/smb.cred").unlink()
         self.answers = False
         fails = self.dir / "sealed/smb.cred.fails"
         for left in (b"\0\0\0\0", b"not a number\n", b""):  # a power cut leaves null bytes
@@ -147,10 +150,10 @@ class Vault(Device):
 
     def test_sshd(self) -> None:
         self.assertFalse(vault.sshd_told())
-        key = self.secret("ssh_host_ed25519_key", "key\n")
+        key = self.plain("ssh_host_ed25519_key", "key\n")
         self.assertTrue(key.keep("key\n"))
         self.assertEqual((vault.sshd_told(), vault.sshd_told()), (True, False))
-        self.assertIn(f"HostKey {key.memory}\n", (self.dir / "sshd.conf").read_text())
+        self.assertIn(f"HostKey {self.dir / 'memory' / key.name}\n", (self.dir / "sshd.conf").read_text())
         key.forget()
         self.assertEqual((vault.sshd_told(), (self.dir / "sshd.conf").exists()), (True, False))
 

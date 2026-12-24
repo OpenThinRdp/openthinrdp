@@ -11,6 +11,7 @@ from fakes import ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, Uevents,
 from otr import client, connect, shell
 from otr.freerdp import Who
 from otr.session.run import Kept, Result, session
+from otr.net import ports
 
 PASSWORD = "S3cret pass|w"
 
@@ -257,7 +258,7 @@ class Session(Device):
 
     def udp_goes_silent(self, machine: str) -> str:
         """The second session, after the first one ended by its silent UDP tunnel: how it asks for UDP."""
-        self.patch(connect, "port_state", mock.AsyncMock(return_value=machine))
+        self.patch(ports, "state", mock.AsyncMock(return_value=machine))
         broke = 'echo "[WARN] - the UDP tunnel broke down, ending the connection" >> $FAKE/run/kiosk.log\n'
         self.turns(DESKTOP + alive(udp=True) + broke + ended(147), DESKTOP + ended(12))
         self.assertEqual(self.sign_in(), Result.OVER)

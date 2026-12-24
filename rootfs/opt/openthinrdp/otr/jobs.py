@@ -123,16 +123,9 @@ class Results:
 def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say: texts.Texts) -> None:
     match job.action:
         case "message":
-            # a unit of its own: a child of this service would end with it, the window unseen
-            if shell.succeeds(
-                "systemd-run",
-                "--collect",
-                "--no-block",
-                "--quiet",
-                "--expand-environment=no",
-                f"--unit=openthinrdp-message-{os.getpid()}-{job.id}",
-                *window(settings.get("TITLE"), job.text, "OK:0", 900),
-            ):
+            shown = window(settings.get("TITLE"), job.text, "OK:0", 900)
+            unit = f"openthinrdp-message-{os.getpid()}-{job.id}"
+            if shell.apart(unit, *shown, options=["--expand-environment=no"]):
                 results.put(job, at, "done")
         case "update":
             work.github_answered().unlink(missing_ok=True)  # the check does not wait
@@ -156,7 +149,7 @@ def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.
         return
     lines = (line for line in text.removeprefix("\ufeff").split("\n") if not line.lstrip().startswith(("#", ";")))
     jobs = [job for job in map(Job.parse, lines) if job]
-    name, group = socket.gethostname(), (files.read(paths.STATE / "central-group-name") or "").strip()
+    name, group = socket.gethostname(), files.value(paths.STATE / "central-group-name")
     results = Results()
     for job in jobs:
         if not job.is_for(name, group) or (at := job.run_at(now)) is None:

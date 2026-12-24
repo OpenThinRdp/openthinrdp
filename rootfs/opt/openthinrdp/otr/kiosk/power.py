@@ -5,8 +5,7 @@ import asyncio
 import os
 import time
 
-from .. import client, device, files, paths
-from ..events import event
+from .. import client, device, events, files, paths
 from .state import Kiosk
 
 UPDATE_MOST = 900  # seconds: an update that takes longer is stuck
@@ -18,7 +17,7 @@ STOPPING = 60  # systemd ends the kiosk well before
 async def off(kiosk: Kiosk, why: str, *, restart: bool = False) -> None:
     """It comes back only if the device refused."""
     what = "restart" if restart else "power off"
-    event(f"{what} ({why})")
+    events.event(f"{what} ({why})")
     kiosk.busy = True
     try:
         await _after_the_update(kiosk, what)
@@ -31,7 +30,7 @@ async def off(kiosk: Kiosk, why: str, *, restart: bool = False) -> None:
                 await asyncio.sleep(STICK)
         answer = await client.request("power.restart" if restart else "power.off")
         if answer.code:
-            event(f"{what} refused: {answer.text[:150]}")
+            events.event(f"{what} refused: {answer.text[:150]}")
             return
         await asyncio.sleep(STOPPING)
     finally:
@@ -41,9 +40,9 @@ async def off(kiosk: Kiosk, why: str, *, restart: bool = False) -> None:
 async def _after_the_update(kiosk: Kiosk, what: str) -> None:
     if device.updating() is None:
         return
-    event(f"{what} waits for the software update to finish")
+    events.event(f"{what} waits for the software update to finish")
     # the update switches the device off by itself at its end, instead of starting the kiosk again
-    (paths.KIOSK_RUN / "openthinrdp-poweroff-pending").write_text("reboot" if what == "restart" else "poweroff")
+    (paths.POWER_ASKED).write_text("reboot" if what == "restart" else "poweroff")
     end = time.monotonic() + UPDATE_MOST
     text = kiosk.say.show("WAIT_UPDATE")
     with kiosk.screens.busy(kiosk.say.show("UPDATE_RUNNING"), text) as busy:

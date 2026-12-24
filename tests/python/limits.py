@@ -11,11 +11,6 @@ from pathlib import Path
 LIMITS = {"statements": 30, "decisions": 15, "variables": 10, "parameters": 5, "nesting": 3}
 FUNCTIONS = 25  # in a file
 WIDTH = 120  # of a line, in strings and comments too
-# the functions that stay over a limit, and why
-EXCEPTIONS = {
-    "session/person.py:ask": "the signature of a dialog: what it can show, all but four by name and with a default",
-    "kiosk/screens/message.py:ask": "the screens' side of the same signature",
-}
 # the lines of shell that stay over the width: the file, and how each of them starts
 SHELL_EXCEPTIONS = {
     # the table of the browsers: one browser a line, its fields addresses and fingerprints
@@ -94,8 +89,6 @@ def over(path: Path, text: str) -> Iterator[str]:
     if len(functions) > FUNCTIONS:
         yield f"{path}: {len(functions)} functions (at most {FUNCTIONS})"
     for function in functions:
-        if any(f"{path.as_posix()}:{function.name}".endswith(known) for known in EXCEPTIONS):
-            continue
         for what, found in measures(function).items():
             if found > LIMITS[what]:
                 yield f"{path}:{function.lineno} {function.name}: {what} {found} (at most {LIMITS[what]})"

@@ -107,7 +107,7 @@ class Test(unittest.TestCase):
                     self.assertEqual(probe.test(form, self.settings)[0], key)
             with (
                 mock.patch.object(probe, "started_by_kiosk", lambda: True),
-                mock.patch.object(probe.pin, "check", lambda *_: probe.pin.LOCKED),
+                mock.patch.object(probe.pin, "check", lambda *_: probe.pin.Verdict.LOCKED),
             ):
                 self.assertEqual(probe.test({"MGMT_SHARE": "//nas/otr"}, self.settings)[0], "BAD_PIN_LOCKED")
         self.assertEqual(self.mounted, [])

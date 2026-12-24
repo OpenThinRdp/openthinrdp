@@ -34,7 +34,7 @@ def make_rooms() -> None:
 
 
 def state(nic: str) -> str:
-    return (files.read(PUB / nic) or "").strip()
+    return files.value(PUB / nic)
 
 
 def keep_state(nic: str, text: str) -> None:

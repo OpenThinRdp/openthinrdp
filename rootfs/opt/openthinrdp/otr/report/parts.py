@@ -199,7 +199,7 @@ def certificates(trust: Trust) -> None:
         "".join(f"{hashlib.sha256(c.read_bytes()).hexdigest()}  -\n" for _, c in taken).encode()
     ).hexdigest()
     seen = paths.STATE / "central-ca.hash"
-    if keep or (files.read(seen) or "").strip() == digest:
+    if keep or files.value(seen) == digest:
         return
     store = paths.ETC / "ca"
     store.mkdir(parents=True, exist_ok=True)

@@ -7,11 +7,10 @@ import shutil
 import socket
 from pathlib import Path
 
-from .. import apt, events, files, paths
+from .. import apt, events, files, paths, shell
 from ..repository import Repository
 from . import run
 
-STATE = Path("/run/openthinrdp-tailscale")  # its state for the settings screen: "kind data"
 OF_DEBIAN = "https://pkgs.tailscale.com/stable/debian"
 
 
@@ -23,13 +22,13 @@ def _state() -> dict[str, str]:
 
 
 def line() -> str:
-    """notinstalled | up ADDRESS | signin LINK | down | other STATE"""
+    """notinstalled | up ADDRESS | signin LINK | down | other paths.TAILSCALE"""
     if not shutil.which("tailscale"):
         return "notinstalled"
     found = _state()
     match found.get("BackendState", ""):
         case "Running":
-            return f"up {run('tailscale', 'ip', '-4').stdout.partition(chr(10))[0]}"
+            return f"up {run('tailscale', 'ip', '-4').stdout.partition('\n')[0]}"
         case "NeedsLogin":  # the link comes from the local service: only what a link is made of
             return f"signin {re.sub(r'[^A-Za-z0-9:/._~?&=%+#-]', '', found.get('AuthURL', ''))}"
         case "":
@@ -51,9 +50,9 @@ def status() -> str:
 
 def _write(line: str) -> None:
     """For the kiosk only: the sign-in link lets who holds it add a device to the account while it is valid."""
-    files.write(STATE, line + "\n", 0o640)
+    files.write(paths.TAILSCALE, line + "\n", 0o640)
     with contextlib.suppress(LookupError, PermissionError):
-        shutil.chown(STATE, group=paths.KIOSK_USER)
+        shutil.chown(paths.TAILSCALE, group=paths.KIOSK_USER)
 
 
 def _repository() -> Repository:
@@ -95,7 +94,7 @@ def up() -> None:
 
 def check() -> None:
     """At every report: nothing to start while the tailnet is up."""
-    active = shutil.which("tailscale") and run("systemctl", "is-active", "-q", "tailscaled.service").returncode == 0
+    active = shutil.which("tailscale") and shell.active("tailscaled.service")
     if active and _state().get("BackendState") == "Running":
         _write(line())
     else:
@@ -104,7 +103,7 @@ def check() -> None:
 
 def down() -> None:
     if shutil.which("tailscale"):
-        if run("systemctl", "is-active", "-q", "tailscaled.service").returncode == 0:
+        if shell.active("tailscaled.service"):
             run("tailscale", "down")
             run("systemctl", "disable", "--now", "tailscaled.service")
         try:
@@ -114,4 +113,4 @@ def down() -> None:
         else:
             _repository().remove()
             events.event("Tailscale removed (turned off)")
-    STATE.unlink(missing_ok=True)
+    paths.TAILSCALE.unlink(missing_ok=True)

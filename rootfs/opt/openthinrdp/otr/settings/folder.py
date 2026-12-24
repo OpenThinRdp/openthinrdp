@@ -7,15 +7,14 @@ stay."""
 import hashlib
 import sys
 import time
-from pathlib import Path
 
 from .. import conf, events, files, paths, texts
-from . import central, save, schema
+from . import central, pin, save, schema, values
 from .check import Check
 from .device import Device
 
 SCOPES = ("common", "group", "host")
-SECRETS = ("WIFI_PSK", "WIFI_PSK_2", "WIFI_PSK_3", "WIFI_PSK_4", "MGMT_PASSWORD", "EAP_PASSWORD")
+SECRETS = (*values.WIFI_KEYS, "MGMT_PASSWORD", "EAP_PASSWORD")
 NEVER_RELEASED = {"HOSTNAME", "MGMT_SHARE", *SECRETS}  # without them the device would be lost to its manager
 STATUS = paths.STATE / "central-status"
 MANAGED = paths.STATE / "central-managed"  # the keys the folder set at the last run
@@ -62,17 +61,10 @@ class Folder:
         return text
 
 
-def once(mark: Path, said: str, event: str) -> None:
-    """The event, unless the last one was about the same."""
-    if files.read(mark) != said:
-        events.event(event)
-        files.write(mark, said)
-
-
-class Run:
+class FolderRun:
     def __init__(self) -> None:
         self.device, self.schema = Device(), schema.load()
-        self.device.prepare()
+        pin.migrate()
         self.settings = conf.Layers()
         self.say = texts.Texts(self.settings.get("LANGUAGE"))
         self.folder = Folder({*self.settings.keys, *SECRETS}, set(self.schema.lists["hostonly"]))
@@ -86,10 +78,10 @@ class Run:
 
     def put_in_use(self, check: Check) -> None:
         """Saved and in use. What failed is kept, said once and tried again at the next report."""
-        if failed := save.commit(check):
+        if failed := save.commit(check, self.say):
             names = " ".join(failed)
             event = f"central configuration saved, but not all of it is in use: {names} failed, tried again later"
-            once(NOT_APPLIED, names, event)
+            events.once(NOT_APPLIED, names, event)
         elif NOT_APPLIED.exists():
             NOT_APPLIED.unlink()
             events.event("central configuration: all of it is in use now")
@@ -108,7 +100,7 @@ class Run:
         check = self.check({})
         if check.errors:
             self.settings = settings
-            once(
+            events.once(
                 KEPT,
                 names,
                 "central configuration: keys removed centrally NOT released, the result would be invalid: "
@@ -121,7 +113,9 @@ class Run:
         return gone, []
 
     def reject(self, reasons: str) -> str:
-        once(REJECTED, self.folder.signature, f"central configuration REJECTED (the previous one stays): {reasons}")
+        events.once(
+            REJECTED, self.folder.signature, f"central configuration REJECTED (the previous one stays): {reasons}"
+        )
         return f"REJECTED {self.now}: {reasons[:120]}"
 
     def apply(self) -> str:
@@ -145,7 +139,7 @@ class Run:
     def status(self) -> str:
         """The status to write: what is not in use counts, unless the files were refused."""
         status = self._followed()
-        if (failed := files.read(NOT_APPLIED)) and not status.startswith("REJECTED"):
+        if (failed := files.value(NOT_APPLIED)) and not status.startswith("REJECTED"):
             return f"NOT ALL APPLIED {self.now}: {failed} failed"
         return status
 
@@ -164,11 +158,11 @@ class Run:
 
 def main() -> int:
     with save.lock():
-        run = Run()
+        run = FolderRun()
         try:
             status = run.status()
         except save.Failed as e:
-            status = run.reject(run.say.say(*e.args))
+            status = run.reject(" ".join(e.args))
     files.write(STATUS, status + "\n")
     return 0
 

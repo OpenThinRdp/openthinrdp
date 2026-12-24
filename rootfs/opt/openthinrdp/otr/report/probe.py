@@ -83,10 +83,8 @@ def judge(unc: str, folder: Path, code: int, error: str) -> tuple[str, str]:
 
 
 def test(form: dict[str, str], settings: conf.Layers) -> tuple[str, str]:
-    if started_by_kiosk():
-        answer = pin.check(form.get("SETTINGS_PIN", ""), "share-test.sh")
-        if answer:
-            return ("BAD_PIN_LOCKED" if answer == pin.LOCKED else "BAD_PIN_NEEDED"), ""
+    if started_by_kiosk() and (why := pin.refusal(form.get("SETTINGS_PIN", ""), "share-test.sh")):
+        return why, ""
     unc = form.get("MGMT_SHARE", "").replace("\\", "/")
     if not re.match(r"//[^/\s]+/[^/\s]", unc):
         return "SHARE_TEST_NONE", ""

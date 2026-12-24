@@ -69,7 +69,7 @@ class Configuration(unittest.TestCase):
         settings = {"WIFI_SSID": "Office", "WIFI_SECURITY": "psk", "WIFI_SSID_2": "Two", "WIFI_SSID_3": "Three"}
         own = [(hexed("Office"), K), (hexed("Phone"), K)]
         self.assertEqual(
-            self.names(settings, {"2": K}, own, Office=K), (['"Office"', hexed("Two"), hexed("Phone")], False)
+            self.names(settings, {"_2": K}, own, Office=K), (['"Office"', hexed("Two"), hexed("Phone")], False)
         )
 
     def test_no_key_of_the_main_network(self) -> None:
@@ -213,7 +213,7 @@ class Managed(unittest.TestCase):
             (pin, "LOCK", self.dir / "pin.lock"),
             (pin, "HANDBACK", self.dir / "handback"),
             (save, "LOCK", self.dir / "settings.lock"),
-            (apply, "everything", lambda check: []),
+            (apply, "put_to_use", lambda check: []),
             (wifi_page, "LOCK", self.dir / "wifi.lock"),
             (wifi_page, "Device", Kiosk),
             (wifi_page, "started_by_kiosk", lambda: True),

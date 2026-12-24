@@ -15,7 +15,7 @@ from . import keyboard
 from .badge import Readers
 from .monitors import Monitor, Monitors, same_picture
 from .pointer import Pointer
-from .screens import corner
+from .screens import usb_corner
 from .screens.display import Display
 from .screens.message import Screens
 from .screens.style import Look
@@ -121,7 +121,7 @@ class Kiosk:
 
     @contextmanager
     def _under_the_session(self) -> Iterator[None]:
-        above = asyncio.create_task(corner.over_session(self))
+        above = asyncio.create_task(usb_corner.over_session(self))
         try:
             with self.pointer.shown():
                 yield

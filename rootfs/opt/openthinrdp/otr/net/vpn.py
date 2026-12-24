@@ -88,7 +88,7 @@ def main(arguments: list[str]) -> int:
         case ["status"]:
             print(status(get))
         case ["pubkey"]:
-            if (private := (files.read(secret_path("vpn-wg.key")) or "").strip()) and shutil.which("wg"):
+            if (private := files.value(secret_path("vpn-wg.key"))) and shutil.which("wg"):
                 print(public(private))
         case ["profile" | "auth" | "psk" as what]:
             take, limit = SENT[what]

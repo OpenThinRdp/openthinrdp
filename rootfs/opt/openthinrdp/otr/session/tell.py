@@ -5,14 +5,13 @@ import socket
 import time
 from dataclasses import dataclass
 
-from .. import client, conf, connect, paths, texts
-from ..events import event
+from .. import client, conf, connect, events, paths, texts
 from ..freerdp import Desk, Who
-from ..settings import central
+from ..settings import central, values
 from ..texts import Texts
 from . import after
-from .after import Attempt, Hand, Next, Outcome
-from .person import Button, Person, ok
+from .after import Attempt, Hand, How, Next, Outcome
+from .person import Button, Message, ok, Person
 
 # why there is no desktop -> heading, text. One line each.
 FAILED = {
@@ -37,12 +36,22 @@ HELP = {
 }
 
 
-def _computer(settings: conf.Layers, who: Who) -> str:
-    return who.host or settings.get("BROKER")
-
-
 def duration(seconds: float) -> str:
     return f"{int(seconds)} s" if seconds < 120 else f"{int(seconds) // 60} min"
+
+
+def _left(run: Attempt, user: str, lasted: str, lock: str) -> str:
+    """Back to the sign-in screen from this device."""
+    match run.hand:
+        case Hand.CANCEL:
+            return f"connection of {user} cancelled with the button after {int(run.seconds)}s"
+        case Hand.MANAGER:
+            return f"session of {user} disconnected from the manager after {lasted}"
+        case Hand.BADGE:
+            return f"session of {user} left the device after {lasted}: a badge was shown"
+        case Hand.AWAY:
+            return f"session of {user} left the device after {lasted}: {lock} minutes without keyboard and mouse"
+    return ""
 
 
 def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
@@ -51,18 +60,8 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
     why, error = after.reason(run.end), run.end.words
     match judged.do:
         case Outcome.SIGN_IN:
-            left = f"session of {user} left the device after {lasted}: "
-            return (
-                {
-                    Hand.CANCEL: f"connection of {user} cancelled with the button after {int(run.seconds)}s",
-                    Hand.MANAGER: f"session of {user} disconnected from the manager after {lasted}",
-                    Hand.BADGE: f"{left}a badge was shown",
-                    Hand.AWAY: f"{left}{lock} minutes without keyboard and mouse",
-                }.get(run.hand, "")
-                if run.hand
-                else ""
-            )
-        case Outcome.OVER if judged.why.startswith("closed on"):
+            return _left(run, user, lasted, lock)
+        case Outcome.OVER if judged.how is How.HERE:
             return f"session of {user} ended after {lasted} ({judged.why})"
         case Outcome.OVER:
             return f"session of {user} ended after {lasted} ({why}, code {code})"
@@ -73,7 +72,7 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
                 f"session of {user} disconnected after {lasted} while its VM still runs (code {code}): "
                 "taken over by another device or disconnected on the server, no reconnection"
             )
-        case Outcome.DROPPED if judged.why == after.ONCE_MORE:
+        case Outcome.DROPPED if judged.how is How.ONCE_MORE:
             return (
                 f"session of {user} closed by the server {lasted} after the automatic reconnection (code "
                 f"{code}): reconnecting once more"
@@ -83,6 +82,23 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
                 f"session of {user} DROPPED after {lasted} ({why}, code {code}): "
                 f"reconnecting{f' - {error}' if error else ''}"
             )
+    return ""
+
+
+def closed(who: Who, judged: Next, run: Attempt) -> str:
+    """The event of a window that closed before the desktop; "" = said already."""
+    code, lasted = run.end.code, duration(run.seconds)
+    if judged.how is How.NOT_READY:
+        suffix = f" - {run.end.words}" if run.end.words else ""
+        return (
+            f"session of {who.user} dropped after {lasted} before the desktop was ready (code {code}): "
+            f"trying again{suffix}"
+        )
+    if judged.why:
+        return (
+            f"session of {who.user} closed by the server (code {code}) {lasted} after it started, "
+            "before the desktop was ready: the VM is restarting, signing in again"
+        )
     return ""
 
 
@@ -98,14 +114,14 @@ class Cause:
 
 def _explained(t: Texts, settings: conf.Layers, who: Who, cause: Cause) -> tuple[str, str]:
     """(heading, text) of the screen of a failure."""
-    computer = _computer(settings, who)
+    computer = who.computer(settings)
     support = settings.get("SUPPORT_TEXT") or t.show(
         "CALL_SUPPORT" if central.setup_kind(settings) == "domain" else "HX_SITE"
     )
     problem = "dns" if cause.found == "name" else cause.problem
     heading, key = FAILED.get(problem, FAILED["other"])
     if cause.found in FOUND:
-        text = f"{t.show(FOUND[cause.found], computer, str(connect.address(computer)[1]))}\n{support}"
+        text = f"{t.show(FOUND[cause.found], computer, str(values.host_port(computer)[1]))}\n{support}"
     else:
         brokers = who.host or f"{computer} {settings.get('BROKER_FALLBACK')}".strip()
         code = "" if cause.code is None else str(cause.code)
@@ -122,15 +138,15 @@ async def failed(person: Person, desk: Desk, who: Who, cause: Cause) -> None:
     footer = t.show(
         "HOST_FOOTER", socket.gethostname(), await connect.own_ip(), f"{time.strftime('%d/%m')} {texts.hour(settings)}"
     )
-    await person.ask("error", heading, text, ok(desk.texts), seconds=60, small=footer)
+    await person.ask(Message("error", heading, text, small=footer), ok(desk.texts), seconds=60)
 
 
 async def help_screen(person: Person, desk: Desk, who: Who, found: str, code: int | None = None) -> str:
     """The help to connect with one PC (no domain): the steps for what was found, and the same on the site as a QR code.
     "retry", "address" (change it), "back" or "ok"."""
     t = desk.texts
-    computer = _computer(conf.Layers(), who)
-    host, port = connect.address(computer)
+    computer = who.computer(conf.Layers())
+    host, port = values.host_port(computer)
     heading, steps = HELP[found]
     value = str(port) if found in ("rdp-off", "far") else "?" if code is None else str(code)
     if found == "password":
@@ -142,31 +158,31 @@ async def help_screen(person: Person, desk: Desk, who: Who, found: str, code: in
             Button("retry", t.show("HX_RETRY"), main=True),
         ]
         mode = "connect"
-    event(f"connection help shown ({mode}): {found}")
-    return await person.ask(
+    events.event(f"connection help shown ({mode}): {found}")
+    message = Message(
         "error",
         t.show(heading, computer if found != "far" else host),
         f"{t.show('HX_TOOL')}\n\n{t.show(steps, value)}",
-        buttons,
         small=t.show("HOST_IP", socket.gethostname(), await connect.own_ip()),
         picture=paths.HOME / "help" / f"qr-{found}.png",
         beside=t.show("HX_QR"),
     )
+    return await person.ask(message, buttons)
 
 
 async def refused(person: Person, desk: Desk, who: Who, word: str, why: str) -> str:
     """The user or the password refused: never tried again, the attempts would lock the account. The connection help
     shown, or ""."""
     if who.kind:  # the person was right (the TPM opened it): Windows refused what the device keeps, the administrator's
-        event(f"sign-in refused for {who.user} ({why}): the {who.kind} kept for {who.person} on this device")
+        events.event(f"sign-in refused for {who.user} ({why}): the {who.kind} kept for {who.person} on this device")
         key = "SIGNIN_REFUSED"
     else:
-        event(f"sign-in refused for {who.user} ({why})")
+        events.event(f"sign-in refused for {who.user} ({why})")
         await client.request("password.forget")
         key = f"C_{word}"
     # without a domain the Microsoft account and the PIN of Windows Hello are the usual cause: its steps
     if key == "C_INVALID" and central.setup_kind(conf.Layers()) != "domain":
         await help_screen(person, desk, who, "password")
         return "password"
-    await person.ask("error", "", desk.texts.show(key), ok(desk.texts), seconds=20)
+    await person.ask(Message("error", "", desk.texts.show(key)), ok(desk.texts), seconds=20)
     return ""

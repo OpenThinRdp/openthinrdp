@@ -29,7 +29,7 @@ def caller_of(connection: socket.socket) -> int:
     return int(uid)
 
 
-class Answer:
+class Reply:
     """To a kiosk that may have gone: the work goes on to its end all the same."""
 
     def __init__(self, stream: IO[bytes]) -> None:
@@ -65,7 +65,7 @@ class Server:
         """One request, its answer."""
         with connection, connection.makefile("rwb") as stream:
             uid = caller_of(connection)
-            answer = Answer(stream)
+            answer = Reply(stream)
             connection.settimeout(ASK)
             try:
                 request = wire.read(stream)
@@ -82,7 +82,7 @@ class Server:
             return {"SUDO_UID": str(uid), "SUDO_GID": str(self.kiosk.pw_gid)}
         return {} if uid == 0 else None
 
-    def do(self, request: dict[str, object], uid: int, answer: Answer) -> None:
+    def do(self, request: dict[str, object], uid: int, answer: Reply) -> None:
         caller, name = self._caller(uid), request.get("do")
         operation = self.operations.get(name) if isinstance(name, str) else None
         if caller is None or operation is None:

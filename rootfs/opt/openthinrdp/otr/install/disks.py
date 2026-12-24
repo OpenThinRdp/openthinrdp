@@ -22,7 +22,7 @@ class Disk:
 
 
 def _text(file: Path) -> str:
-    return (files.read(file) or "").strip()
+    return files.value(file)
 
 
 def _outside(device: Path, sys: Path) -> bool:

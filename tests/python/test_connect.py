@@ -2,13 +2,36 @@
 
 import asyncio
 import os
+import socket
+import time
 import unittest
 
 from fakes import Device
-from otr import conf, connect
+from otr import conf, connect, elsewhere, kerberos
+from otr.net import ports
+from otr.settings import values
 
 
 class Ways(Device):
+    def test_the_port_of_an_address(self) -> None:
+        for given, found in (
+            ("pc", ("pc", 3389)),
+            ("pc:4000", ("pc", 4000)),
+            ("[fd00::1]:4000", ("fd00::1", 4000)),
+            ("pc:99999", ("pc", 3389)),
+            ("pc:x", ("pc", 3389)),
+        ):
+            with self.subTest(given):
+                self.assertEqual(values.host_port(given), found)
+
+    def test_a_port_knocked_at(self) -> None:
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            port = server.getsockname()[1]
+            self.assertEqual(asyncio.run(ports.state("127.0.0.1", port, 3)), "open")
+        self.assertEqual(asyncio.run(ports.state("127.0.0.1", port, 3)), "refused")
+        self.patch(ports, "knock", lambda *_: time.sleep(0.3))  # names that no DNS answers for take longer
+        self.assertEqual(asyncio.run(ports.state("nobody", port, 0.05)), "silent")
+
     def test_the_brokers_in_turn(self) -> None:
         self.assertEqual([connect.broker_for(n, "a", ["b", "c"]) for n in range(1, 7)], ["a", "a", "b", "c", "b", "c"])
         self.assertEqual(connect.broker_for(5, "a", []), "a")
@@ -25,7 +48,9 @@ class Ways(Device):
                 self.assertEqual(connect.hosts(conf.Layers()), hosts)
 
     def test_signed_in_elsewhere(self) -> None:
-        (self.folder / "sessions-elsewhere").write_text("frank|desk2|192.0.2.7\nanna|desk3|\n")
+        listed = self.folder / "sessions-elsewhere"
+        self.patch(elsewhere, "LISTED", listed)
+        listed.write_text("frank|desk2|192.0.2.7\nanna|desk3|\n")
         cases = (
             ("EXAMPLE\\Frank", "desk2 (192.0.2.7)"),
             ("frank@example.test", "desk2 (192.0.2.7)"),
@@ -34,9 +59,9 @@ class Ways(Device):
         )
         for user, where in cases:
             with self.subTest(user):
-                self.assertEqual(connect.elsewhere(user), where)
-        os.utime(self.folder / "sessions-elsewhere", (0, 0))
-        self.assertEqual(connect.elsewhere("anna"), "")
+                self.assertEqual(elsewhere.of(user), where)
+        os.utime(listed, (0, 0))
+        self.assertEqual(elsewhere.of("anna"), "")
 
     def test_the_mac_to_wake(self) -> None:
         self.settings(BROKER="pc", WAKE_MAC="00:11:22:33:44:55")
@@ -60,18 +85,18 @@ class Ways(Device):
             ("pc:4000", "silent", "rdp-off"),
         ):
             with self.subTest(server, state=state):
-                self.patch(connect, "port_state", lambda *a, state=state: _now(state))
+                self.patch(ports, "state", lambda *a, state=state: _now(state))
                 self.assertEqual(asyncio.run(connect.diagnose(server)), found)
 
 
 class Kerberos(Device):
     def test_the_file_of_a_sign_in_with_a_certificate(self) -> None:
         self.settings(DOMAIN="example.test", SIGNIN_KDCS="dc1.example.test")
-        self.assertFalse(asyncio.run(connect.card_kerberos(conf.Layers(), self.run_folder)))
+        self.assertFalse(asyncio.run(kerberos.card_kerberos(conf.Layers(), self.run_folder)))
         self.assertIn("no authority certificate", self.events())
         (self.folder / "etc/ca").mkdir()
         (self.folder / "etc/ca/a.crt").write_text("-----BEGIN CERTIFICATE-----\n")
-        self.assertTrue(asyncio.run(connect.card_kerberos(conf.Layers(), self.run_folder)))
+        self.assertTrue(asyncio.run(kerberos.card_kerberos(conf.Layers(), self.run_folder)))
         written = (self.run_folder / "krb5-signin.conf").read_text()
         for line in (
             "default_realm = EXAMPLE.TEST",

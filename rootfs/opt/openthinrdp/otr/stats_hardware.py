@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from . import files, hardware
+from . import files, hardware, paths
 from .stats_log import Item
 
 USB_KINDS = {"0e": "camera", "0b": "smart-card", "01": "audio", "08": "storage", "07": "printer"}
@@ -28,7 +28,7 @@ def installation() -> list[tuple[str, object]]:
         windows = "Windows Boot Manager" in (files.read(Path("/boot/grub/grub.cfg")) or "")
         return [("alongside_windows", yes(windows))]
     # why a stick keeps nothing (persist.sh): on, made, off, no-room, not-a-live-stick
-    why = re.sub("[^a-z ]", "", hardware.read(Path("/run/openthinrdp-persist")))[:20].replace(" ", "-")
+    why = re.sub("[^a-z ]", "", files.value(paths.PERSIST))[:20].replace(" ", "-")
     saved = any(Path("/run/live/persistence").glob("*"))
     return [("live_saved_settings", yes(saved)), ("live_persistence", why)]
 

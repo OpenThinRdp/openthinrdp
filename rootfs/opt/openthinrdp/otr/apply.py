@@ -16,11 +16,10 @@ from pathlib import Path
 from . import conf, device, events, files, jobs, paths, shell, stats, vault
 from .kiosk import keyboard
 from .net import apply as network_apply
-from .settings import pin
+from .settings import pin, values
 from .usb import mount
 
 ETC = Path("/etc")
-ZONES = Path("/usr/share/zoneinfo")
 LOCK_WAIT = 300
 PQ_ONLY = "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com\n"
 
@@ -38,7 +37,7 @@ def want(on: bool, *units: str) -> None:
         enabled = shell.output("systemctl", "is-enabled", unit).strip() == "enabled"
         if enabled != on:
             shell.succeeds("systemctl", "enable" if on else "disable", unit)
-        if shell.succeeds("systemctl", "is-active", "-q", unit) != on:
+        if shell.active(unit) != on:
             shell.succeeds("systemctl", "start" if on else "stop", "--no-block", unit)
 
 
@@ -62,7 +61,7 @@ def report_interval(run: Run) -> None:
 def time_zone(run: Run) -> None:
     """Empty: the one of the image. The clock, the logs, the power schedule and, through FreeRDP, the session."""
     zone, clock = run.settings.get("TIMEZONE"), ETC / "localtime"
-    wanted = ZONES / zone
+    wanted = paths.ZONES / zone
     if not zone or not wanted.is_file() or (clock.is_symlink() and clock.readlink() == wanted):
         return
     clock.unlink(missing_ok=True)
@@ -105,7 +104,7 @@ def usb_rules(settings: conf.Layers) -> str:
         lines.append(f'SUBSYSTEM=="usb", {ignore}')
     for wanted in settings.get("USB_REDIRECT").split():
         # the rules are read by root: a quote in a value would add keys to them
-        if not re.fullmatch("[0-9a-f]{4}:[0-9a-f]{4}", wanted):
+        if not re.fullmatch(values.USB_ID, wanted):
             events.event(f"USB: {wanted} is not a vendor:product id, left out of the rules")
             continue
         vendor, _, product = wanted.partition(":")
@@ -167,15 +166,7 @@ def network(run: Run) -> None:
     """Then the VPN, in a unit of its own: the server's name may need a network still coming, and a child of this
     program would end with the service that ran it."""
     network_apply.apply(run.settings)
-    shell.succeeds(
-        "systemd-run",
-        "--collect",
-        "--no-block",
-        "--quiet",
-        f"--unit=openthinrdp-vpn-apply-{os.getpid()}",
-        paths.HOME / "vpn.sh",
-        "apply",
-    )
+    shell.apart(f"openthinrdp-vpn-apply-{os.getpid()}", paths.HOME / "vpn.sh", "apply")
 
 
 STEPS: tuple[Callable[[Run], None], ...] = (

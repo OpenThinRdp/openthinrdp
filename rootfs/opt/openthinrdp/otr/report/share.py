@@ -10,11 +10,10 @@ import time
 from pathlib import Path
 from types import TracebackType
 
-from .. import events, files, hardware, shell
-from ..net import why
+from .. import events, files, hardware, shell, signed
+from ..net import ports
 
 MOUNT = Path("/run/openthinrdp-share")
-SIGNATURES = ("", ".sig", ".mldsa")
 BOOT_SECONDS = 180  # right after it the network may still be coming up
 WAIT_FOR_SERVER = 30
 
@@ -60,7 +59,7 @@ class Share:
                 server = self.unc.removeprefix("//").partition("/")[0]
                 end = time.monotonic() + WAIT_FOR_SERVER
                 # no mount before it answers: without a network the kernel logs an error
-                while why.knock(server, 445, 3) != "open" and time.monotonic() < end:
+                while ports.knock(server, 445, 3) != "open" and time.monotonic() < end:
                     time.sleep(2)
             self._mount()
         self.private = tempfile.TemporaryDirectory(prefix="openthinrdp-take.", dir="/run")
@@ -78,13 +77,13 @@ class Share:
     def take(self, name: str) -> Path | None:
         """A private copy of a file, its signatures next to it; None when it cannot be copied."""
         copy = Path(self.private.name) / name.replace("/", "_")
-        for suffix in SIGNATURES:
+        for suffix in signed.SUFFIXES:
             Path(f"{copy}{suffix}").unlink(missing_ok=True)
         try:
             shutil.copyfile(self.root / name, copy)
         except OSError:
             return None
-        for suffix in SIGNATURES[1:]:
+        for suffix in signed.SUFFIXES[1:]:
             try:
                 shutil.copyfile(self.root / f"{name}{suffix}", f"{copy}{suffix}")
             except OSError:

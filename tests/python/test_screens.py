@@ -16,10 +16,10 @@ from unittest import mock
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gdk, Gtk
 from fakes import Uevents
-from otr import client, conf, device, hardware, net, paths, shell, texts, uevents
+from otr import client, conf, device, events, hardware, net, paths, shell, texts, uevents
 from otr.kiosk import state, work
 from otr.kiosk.monitors import Monitor, Monitors
-from otr.kiosk.screens import ask, bluetooth, corner, fields, monitors, region, settings, text, update, wifi
+from otr.kiosk.screens import ask, bluetooth, usb_corner, fields, monitors, region, settings, text, update, wifi
 from otr.settings import pin, schema
 
 SETTINGS = {
@@ -81,10 +81,7 @@ class Screens(unittest.TestCase):
             (pin, "SITE", self.folder / "pin-site"),
             (hardware, "SYS", self.folder),
             (settings, "BLUETOOTH", self.folder),
-            (settings, "event", self.said.append),
-            (monitors, "event", self.said.append),
-            (corner, "event", self.said.append),
-            (text, "event", self.said.append),
+            (events, "event", self.said.append),
             (shell, "call", mock.Mock(return_value=mock.Mock(stdout=b""))),
             (shell, "answer", mock.AsyncMock(return_value="")),
             (shell, "output", mock.Mock(return_value="")),
@@ -430,7 +427,7 @@ class Screens(unittest.TestCase):
         mounts.write_text("/dev/sdb1 /media/stick vfat rw 0 0\n")
         self.answers["usb.eject"] = client.Answer(lines=["BUSY stick"])
         Uevents.changed = asyncio.Queue()
-        self.patch((hardware, "SYS", self.folder), (corner, "MOUNTS", mounts), (uevents, "Changes", Uevents))
+        self.patch((hardware, "SYS", self.folder), (usb_corner, "MOUNTS", mounts), (uevents, "Changes", Uevents))
 
         async def person() -> None:
             await asyncio.sleep(0.5)
@@ -447,7 +444,7 @@ class Screens(unittest.TestCase):
 
         async def screen(kiosk: state.Kiosk) -> None:
             nonlocal running
-            running = asyncio.create_task(corner.over_session(kiosk))
+            running = asyncio.create_task(usb_corner.over_session(kiosk))
             await asyncio.wait([running])
 
         running: asyncio.Task[None]

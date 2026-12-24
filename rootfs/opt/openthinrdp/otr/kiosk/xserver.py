@@ -8,8 +8,7 @@ import struct
 import time
 from pathlib import Path
 
-from .. import client, shell
-from ..events import event
+from .. import client, events, shell
 
 DISPLAY = ":0"
 READY = 120  # seconds: a slow graphics card
@@ -97,7 +96,7 @@ async def window_manager(settings: Path) -> None:
         if time.monotonic() - started >= 60:
             pause = 1
         elif pause == 1:
-            event(
+            events.event(
                 "Openbox ended within a minute of its start: started again, after a longer wait each time (up to 60 s)"
             )
         await asyncio.sleep(pause)

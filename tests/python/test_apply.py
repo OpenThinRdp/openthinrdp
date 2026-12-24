@@ -19,7 +19,7 @@ class Steps(unittest.TestCase):
         self.enabled: set[str] = set()
         for target, name, value in (
             (apply, "ETC", self.dir),
-            (apply, "ZONES", self.dir / "zones"),
+            (paths, "ZONES", self.dir / "zones"),
             (apply.shell, "succeeds", self.succeeds),
             (apply.shell, "output", self.output),
             (apply.events, "event", self.said.append),

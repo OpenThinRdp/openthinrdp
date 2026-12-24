@@ -1,7 +1,6 @@
 """The rules between settings: what one asks of another, and the secrets that go with them. They run after every value
 was checked by itself (kinds.py) and find it in check.values in its stored form."""
 
-import hashlib
 import re
 from typing import TYPE_CHECKING
 
@@ -38,32 +37,34 @@ def address(c: "Check") -> None:
 def _wifi_key(c: "Check", number: str) -> str:
     """The key typed for a network, as the 64 hex digits wpa_supplicant takes ("" = none typed, or not one)."""
     key, network = f"WIFI_PSK{number}", f"WIFI_SSID{number}"
-    typed, ssid = files.to_bytes(c.given.get(key, "")), c.values[network]
+    typed, ssid = c.given.get(key, ""), c.values[network]
     if not typed:
         return ""
     c.need(bool(ssid), f"{key} {network}", "BAD_WIFINOSSID")
-    if re.fullmatch(rb"[0-9a-fA-F]{64}", typed):
-        return typed.decode().lower()
-    if not c.need(8 <= len(typed) <= 63, key, "BAD_WIFIPSK"):
-        return ""
-    return hashlib.pbkdf2_hmac("sha1", typed, files.to_bytes(ssid), 4096, 32).hex()
+    found = values.wifi_key(ssid, typed)
+    c.need(found is not None, key, "BAD_WIFIPSK")
+    return found or ""
 
 
 def wifi(c: "Check") -> None:
     """The keys live only in the TPM or in a root-only file; none typed keeps the saved one, for the same network only.
     Wi-Fi on without an adapter is no error: a common configuration may turn it on for every device."""
     v = c.values
-    c.wifi_keys = {n: key for n in ("", "_2", "_3", "_4") if (key := _wifi_key(c, n))}
+    c.wifi_keys = {n: key for n in values.WIFI_NETWORKS if (key := _wifi_key(c, n))}
     if v["WIFI"] == "on":
         c.need(bool(v["WIFI_SSID"]), "WIFI WIFI_SSID", "BAD_SSID")
         c.need(c.device.has_wpa, "WIFI", "BAD_NOWPA")
-        if v["WIFI_SECURITY"] == "psk" and "" not in c.wifi_keys and not c.device.wifi_key(v["WIFI_SSID"]):
+        if (
+            v["WIFI_SECURITY"] == "psk"
+            and values.WIFI_MAIN not in c.wifi_keys
+            and not c.device.wifi_key(v["WIFI_SSID"])
+        ):
             # set now without a key: it could never be joined. On already, its key lost with the TPM: the rest is saved
             if c.lenient and not any(c.changed(k) for k in ("WIFI", "WIFI_SSID", "WIFI_SECURITY")):
                 c.lost_wifi_key = True
             else:
                 c.refuse("BAD_WIFIMISSING", v["WIFI_SSID"])
-    for n in ("_2", "_3", "_4"):
+    for n in values.WIFI_OTHERS:
         network = f"WIFI_SSID{n}"
         if v[network] and n not in c.wifi_keys and c.changed(network):
             c.need(bool(c.device.wifi_key(v[network])), network, "BAD_WIFIMISSING", v[network])

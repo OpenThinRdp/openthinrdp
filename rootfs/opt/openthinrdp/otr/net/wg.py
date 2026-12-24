@@ -8,7 +8,8 @@ import time
 from pathlib import Path
 
 from .. import events, files, need
-from . import SYS, Refused, forget_secret, host_port, run, secret_path, store_secret, switched
+from ..settings import values
+from . import SYS, Refused, forget_secret, run, secret_path, store_secret, switched
 from .render import WG, Get, domain, wireguard
 from .tunnel import STATE, dns_off, dns_on, lock, say
 
@@ -28,7 +29,7 @@ def public(private: str) -> str:
 
 def _private_key() -> str:
     """Made the first time."""
-    if found := (files.read(secret_path("vpn-wg.key")) or "").strip():
+    if found := files.value(secret_path("vpn-wg.key")):
         return found
     made = run("wg", "genkey").stdout.strip()
     if not made or not store_secret("vpn-wg.key", made + "\n"):
@@ -39,7 +40,7 @@ def _private_key() -> str:
 
 def _endpoint(server: str) -> str:
     """address:port of a "name[:port]", "" when the name is not found."""
-    host, port = host_port(server, 51820)
+    host, port = values.host_port(server, 51820)
     try:
         return f"{socket.getaddrinfo(host, port, socket.AF_INET)[0][4][0]}:{port}"
     except OSError:
@@ -76,7 +77,7 @@ def wg_up(get: Get) -> None:
     if not (endpoint := _endpoint(server)):
         say(f"wireguard: {server} not resolved (DNS)")
         return
-    netdev, network = wireguard(get, private, (files.read(secret_path("vpn-wg.psk")) or "").strip(), endpoint)
+    netdev, network = wireguard(get, private, files.value(secret_path("vpn-wg.psk")), endpoint)
     changed = files.read(NETDEV) != netdev or not _linked()
     NETDEV.parent.mkdir(parents=True, exist_ok=True)
     files.write(NETDEV, netdev, 0o640)

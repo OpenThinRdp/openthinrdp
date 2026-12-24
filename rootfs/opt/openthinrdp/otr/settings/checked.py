@@ -2,14 +2,13 @@
 
 from collections.abc import Callable
 
-from .device import Device
 from .schema import Schema, Setting
 
 Problem = tuple[str, str]  # the key of a text, what is added to it
 
 Checked = tuple[str, list[Problem]]  # the stored form, the problems
 
-Kind = Callable[[Schema, Device, Setting, str], Checked]
+Kind = Callable[[Schema, Setting, str], Checked]
 
 # the text of a kind; of a key where its kind has more than one use
 MESSAGE = {

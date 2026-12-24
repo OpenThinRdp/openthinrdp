@@ -102,22 +102,24 @@ def power_off(now: datetime, booted: datetime, off: Time, say: texts.Texts) -> N
     if state not in ("due", "postponed"):
         return
 
-    def keep(new: str, event: str) -> None:
+    def keep(new: str) -> None:
         files.write(OFF_STATE, f"{day} {new}\n")
-        if event:
-            events.event(event)
 
     at = f"{off:%H:%M}"
-    keep(state, "")
+    keep(state)
     if device.session() is not None:
-        said = f"power off at {at} postponed: remote session open, switching off when it ends"
-        keep("postponed", said if state == "due" else "")
+        keep("postponed")
+        if state == "due":
+            events.event(f"power off at {at} postponed: remote session open, switching off when it ends")
     elif cancelled(say, say.show("SCHED_TITLE", at), say.show("SCHED_TEXT")):
-        keep("cancelled", f"power off at {at} cancelled by the user")
+        keep("cancelled")
+        events.event(f"power off at {at} cancelled by the user")
     elif device.session() is not None:
-        keep("postponed", f"power off at {at} postponed: session opened during the warning")
+        keep("postponed")
+        events.event(f"power off at {at} postponed: session opened during the warning")
     else:
-        keep("done", f"scheduled power off ({at})")
+        keep("done")
+        events.event(f"scheduled power off ({at})")
         switch_off()
 
 
@@ -129,7 +131,7 @@ def set_alarm(at: datetime | None, local_clock: Callable[[], bool]) -> None:
             events.event("ERROR: scheduled power on impossible, this device has no RTC alarm (rtc0)")
             ALARM_FAILED.touch()
         return
-    current = (files.read(RTC) or "").strip()
+    current = files.value(RTC)
     if current == value:
         return
     for new in ("0", value) if value else ("0",):
@@ -137,7 +139,7 @@ def set_alarm(at: datetime | None, local_clock: Callable[[], bool]) -> None:
             RTC.write_text(new)
     if at is None:
         events.event("scheduled power on removed")
-    elif (files.read(RTC) or "").strip() == value:
+    elif files.value(RTC) == value:
         events.event(f"power on scheduled: {at:%a %d/%m %H:%M}")
     elif files.read(ALARM_FAILED) != value:
         events.event(f"ERROR: the RTC does not accept the alarm for {at:%d/%m %H:%M}")

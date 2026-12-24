@@ -26,6 +26,9 @@ ARMOR = re.compile(
 )
 
 
+SUFFIXES = ("", ".sig", ".mldsa")  # a file, and beside it its two signatures
+
+
 class Refused(Exception):
     """Why a signed file is not taken."""
 

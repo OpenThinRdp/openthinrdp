@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from .. import files, hardware, shell
-from .about import Device
+from .about import Facts
 
 DELL = Path("/sys/class/firmware-attributes/dell-wmi-sysman/attributes")
 
@@ -24,19 +24,19 @@ PERIPHERALS = {
 }
 
 
-def monitors(_d: Device) -> str:
+def monitors(_d: Facts) -> str:
     return "".join(f"{s.name} {s.mode}  " for s in hardware.screens()) or "none"
 
 
-def webcam(_d: Device) -> str:
+def webcam(_d: Facts) -> str:
     return hardware.usb_of(hardware.SYS / "class/video4linux/video0") or "none"
 
 
-def usb(_d: Device) -> str:
+def usb(_d: Facts) -> str:
     return "".join(f"{u.ident} {u.name}; " for u in hardware.usb())
 
 
-def peripherals(_d: Device) -> str:
+def peripherals(_d: Facts) -> str:
     """<kind> <vendor:product> <name>, for the device page of the manager and its notice when a required one is gone."""
     found = ""
     for u in hardware.usb():
@@ -48,34 +48,34 @@ def peripherals(_d: Device) -> str:
     return found
 
 
-def ac_recovery(d: Device) -> str | None:
+def ac_recovery(d: Facts) -> str | None:
     """What a Dell does when the power comes back (read without the BIOS password): Off = it stays off."""
     if d.model.vendor == "Dell Inc." and not DELL.is_dir():
         shell.succeeds("modprobe", "-q", "dell-wmi-sysman")
     return files.read(DELL / "AcPwrRcvry/current_value")
 
 
-def temperature(_d: Device) -> str:
+def temperature(_d: Facts) -> str:
     zones = (hardware.read(z) for z in (hardware.SYS / "class/thermal").glob("thermal_zone*/temp"))
     return f"{max((int(t) for t in zones if t.isdigit()), default=0) // 1000} C"
 
 
-def ram(_d: Device) -> str:
+def ram(_d: Facts) -> str:
     kib = hardware.memory()
     return f"{(kib['MemTotal'] - kib['MemAvailable']) // 1024} / {kib['MemTotal'] // 1024} MB"
 
 
-def cpu_load(_d: Device) -> str:
+def cpu_load(_d: Facts) -> str:
     """The load of the last 5 minutes over the cores (100% = every core busy)."""
     load, cores = hardware.read(hardware.PROC / "loadavg").split()[1], len(os.sched_getaffinity(0))
     return f"{int(float(load) * 100 / cores + 0.5)}% ({load} / {cores})"
 
 
-def disk_free(_d: Device) -> str:
+def disk_free(_d: Facts) -> str:
     rows = shell.output("df", "-h", "/").splitlines()[1:]
     return rows[0].split()[3] if rows else ""
 
 
-def next_power_on(_d: Device) -> str:
+def next_power_on(_d: Facts) -> str:
     alarm = hardware.read(hardware.SYS / "class/rtc/rtc0/wakealarm")
     return time.strftime("%a %d/%m %H:%M", time.localtime(int(alarm))) if alarm.isdigit() else "none"

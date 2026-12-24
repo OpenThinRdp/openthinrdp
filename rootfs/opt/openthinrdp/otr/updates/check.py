@@ -4,22 +4,17 @@ github: the project's releases, asked at most every 3 hours. A device of a manag
 its site published there, never a release by itself. Never an older version than the running one, unless UPDATE_TO names
 it."""
 
-import fcntl
 import hashlib
 import re
 import shutil
 import time
 from pathlib import Path
 
-from .. import conf, device, disk, files, paths, shell, signed
-from ..events import event
+from .. import conf, device, disk, events, files, paths, shell, signed
 from ..settings import central
 from . import work
 from .source import INDEX, Folder, Index, Release, Silent, Source, get_signed, unpack
 
-ASKED = paths.KIOSK_RUN / "openthinrdp-update-now"  # "Update now" pressed on the sign-in screen
-ANSWER = paths.RUN / "openthinrdp-update-answer"  # for who pressed it: "started", or why not
-LIVE_OLD = paths.RUN / "openthinrdp-live-old"  # for the sign-in screen: this stick has to be written again
 OLDEST = "0.2.0"  # the first version that knows UPDATE_TO: an older one would go straight up again
 PAUSE = 3 * 3600
 GUESS = 50 << 10  # KB: the size of a package not downloaded yet
@@ -38,14 +33,7 @@ def outside(hours: str, hour: int) -> bool:
     return not start <= hour < end if start < end else end <= hour < start
 
 
-def _once(mark: Path, text: str, said: str) -> None:
-    """The event only when MARK does not hold TEXT already."""
-    if (files.read(mark) or "").strip() != text:
-        files.write(mark, f"{text}\n")
-        event(said)
-
-
-class Check:
+class Updater:
     def __init__(self, folder: Path | None, *, pressed: bool) -> None:
         self.settings = conf.Layers()
         self.folder, self.pressed = folder, pressed
@@ -76,7 +64,7 @@ class Check:
     def _newer(self) -> None:
         """A managed device only says that the project has a newer version (updates\\available, put there by the
         manager), until the site ignores it; never when it misses a security fix."""
-        band, running = "", work.running()
+        band, running = "", device.version()
         if self.folder and running:
             copy = work.DIR / "available.txt"
             keys = [signed.project()]
@@ -92,9 +80,9 @@ class Check:
                 if missing or self.settings.get("UPDATE_IGNORE") != index.version:
                     band = f"version={index.version}\nsecurity_missing={'yes' if missing else 'no'}\n"
         if not band:
-            work.NEWER.unlink(missing_ok=True)
-        elif files.read(work.NEWER) != band:
-            files.write(work.NEWER, band)
+            paths.NEWER.unlink(missing_ok=True)
+        elif files.read(paths.NEWER) != band:
+            files.write(paths.NEWER, band)
 
     def _keys(self) -> list[signed.Key]:
         project, site = signed.project(), signed.site()
@@ -118,10 +106,12 @@ class Check:
         try:
             signed.verify(self.channel, copy, keys)
         except signed.NotSigned:
-            _once(work.DIR / "bad-signature", digest, f"update from {self.channel} with an INVALID signature: ignored")
+            events.once(
+                work.DIR / "bad-signature", digest, f"update from {self.channel} with an INVALID signature: ignored"
+            )
             raise Ends(f"IGNORED: invalid signature on {INDEX} ({self.channel})") from None
         except signed.Refused as why:
-            _once(work.DIR / "bad-signature", f"pq {digest}", f"update from {self.channel} refused: {why}")
+            events.once(work.DIR / "bad-signature", f"pq {digest}", f"update from {self.channel} refused: {why}")
             raise Ends(f"IGNORED: {INDEX} ({self.channel}): {why}") from None
         index = Index.read(copy)
         if not index:
@@ -143,7 +133,7 @@ class Check:
         beta = self.to == "latest" and self.settings.get("UPDATE_CHANNEL") == "beta"
         asked = f"{self.to} {'beta' if beta else 'stable'}"
         answered = work.github_answered()
-        if not self.at_once and work.younger(answered, PAUSE) and (files.read(answered) or "").strip() == asked:
+        if not self.at_once and work.younger(answered, PAUSE) and files.value(answered) == asked:
             raise Ends
         answered.unlink(missing_ok=True)  # only an answer makes the next check wait
         source: Source | None = Release(self.repository, "" if self.to == "latest" else f"v{self.to}")
@@ -165,7 +155,7 @@ class Check:
         version, last = (conf.parse(files.read(file)).get("version", "") for file in (other, copy))
         if not version or (release and last and work.reaches(last, version)):
             return release
-        for suffix in ("", ".sig", ".mldsa"):
+        for suffix in signed.SUFFIXES:
             Path(f"{copy}{suffix}").unlink(missing_ok=True)
             if (part := Path(f"{other}{suffix}")).exists():
                 part.rename(f"{copy}{suffix}")
@@ -176,15 +166,15 @@ class Check:
 
     def _wanted(self, index: Index) -> bool:
         """The version is to be installed on this device; True = it goes back to it."""
-        version, running, attempts = index.version, work.running(), work.Attempts(index.version)
+        version, running, attempts = index.version, device.version(), work.Attempts(index.version)
         if version == running:
             raise Ends(f"up to date: {version} ({self.channel}{self.note}, {work.now()}){work.degraded()}")
         back = bool(running) and work.reaches(running, version)
         if back and self.to == "latest":
             raise Ends(f"up to date: {running} ({self.channel} has {version}, older: ignored)")
-        if device.keeps_nothing():
+        if device.not_kept_now():
             if not self.folder and not back:
-                files.write(LIVE_OLD, f"{running} {version}\n")
+                files.write(paths.LIVE_OLD, f"{running} {version}\n")
             raise Ends(
                 "SKIPPED: a live system that keeps nothing (no settings partition in use): an update now "
                 "would be lost at "
@@ -201,7 +191,7 @@ class Check:
     def _download(self, source: Source, index: Index) -> Path:
         """The package, here and whole. It must fit three times over: itself, unpacked, and what it installs."""
         package, version = work.DIR / index.package, index.version
-        cut = Path((files.read(work.DIR / "unfinished") or "").strip())  # lib/resume.sh: still to be finished
+        cut = Path(files.value(work.DIR / "unfinished"))  # lib/resume.sh: still to be finished
         for old in [*work.DIR.glob("pkg-*"), *work.DIR.glob("*.tar.gz"), *work.DIR.glob("*.part")]:
             if old not in (work.package(version), package, cut):
                 shutil.rmtree(old) if old.is_dir() else old.unlink()
@@ -232,7 +222,7 @@ class Check:
             return
         if not said.exists():
             said.touch()
-            event(f"software update {version} waits: {short}")
+            events.event(f"software update {version} waits: {short}")
         raise Ends(f"SKIPPED {version}: {short} ({self.channel})")
 
     def _allowed(self, index: Index, back: bool) -> None:
@@ -242,7 +232,7 @@ class Check:
         if not self.managed:
             return
         version, major, released = index.version, index.major, self.settings.get("UPDATE_MAJOR")
-        crosses = major and not back and not work.reaches(work.running(), major) and work.reaches(version, major)
+        crosses = major and not back and not work.reaches(device.version(), major) and work.reaches(version, major)
         if crosses and not (released and work.reaches(released, major)):
             raise Ends(
                 f"found {version} ({self.channel}): major update ({major}), installed once it is released "
@@ -262,26 +252,17 @@ class Check:
             raise Ends(f"ERROR {version}: package cannot be extracted")
         work.NOW.unlink(missing_ok=True)
         # said and counted first: the install, already running when systemd-run returns, writes its own after it
-        going = f"going back from {work.running()}, " if back else ""
+        going = f"going back from {device.version()}, " if back else ""
         work.say(f"found {version} ({self.channel}{self.note}): {going}install started")
         attempts.count += 1
-        if not shell.succeeds(
-            "systemd-run",
-            "--unit=openthinrdp-update",
-            "--collect",
-            "--no-block",
-            "--property=Nice=10",
-            paths.HOME / "auto-update.sh",
-            "install",
-            version,
-            *(["downgrade"] if back else []),
-        ):
+        install = [paths.HOME / "auto-update.sh", "install", version, *(["downgrade"] if back else [])]
+        if not shell.apart("openthinrdp-update", *install, options=["--property=Nice=10"]):
             attempts.count -= 1
             raise Ends(
                 f"ERROR {version}: the install could not be started (systemd-run), tried again at the next check"
             )
         if back:
-            event(f"software update: going back from {work.running()} to {version} (UPDATE_TO)")
+            events.event(f"software update: going back from {device.version()} to {version} (UPDATE_TO)")
 
 
 def _retry_missing() -> None:
@@ -297,29 +278,25 @@ def _retry_missing() -> None:
     )
     if done.returncode == 0:
         work.MISSING.unlink(missing_ok=True)
-        event(f"software update: the packages that were missing are installed now: {' '.join(packages)}")
+        events.event(f"software update: the packages that were missing are installed now: {' '.join(packages)}")
 
 
 def check(folder: Path | None = None) -> None:
     """FOLDER = the management folder, mounted; None = GitHub."""
-    with open(work.DIR / "check.lock", "a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+    with files.locked(work.DIR / "check.lock", 0) as mine:
+        if not mine or device.updating() is not None:
             return
-        if device.updating() is not None:
-            return
-        pressed = not folder and ASKED.is_file()
+        pressed = not folder and paths.UPDATE_ASKED.is_file()
         answer = "failed"
         try:
             if pressed:
-                ASKED.unlink(missing_ok=True)
-            Check(folder, pressed=pressed).run()
+                paths.UPDATE_ASKED.unlink(missing_ok=True)
+            Updater(folder, pressed=pressed).run()
             answer = "started"
         except Ends as status:
             if text := str(status):
                 work.say(text)
-            answer = text or (files.read(work.STATUS) or "").strip()
+            answer = text or files.value(work.STATUS)
         finally:
             if pressed:
-                files.write(ANSWER, f"{answer}\n")
+                files.write(paths.UPDATE_ANSWER, f"{answer}\n")

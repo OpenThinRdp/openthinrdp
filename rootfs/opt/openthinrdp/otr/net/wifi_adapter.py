@@ -107,7 +107,7 @@ def try_key(nic: str, ssid: str, key: str, country: str) -> str:
         try:
             return _watch(room, nic)
         finally:
-            if pid := (files.read(room / "pid") or "").strip():
+            if pid := files.value(room / "pid"):
                 run("kill", pid)
                 time.sleep(0.5)
 
