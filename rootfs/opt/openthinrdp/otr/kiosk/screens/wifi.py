@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from ..state import Kiosk
 
 STATE_EVERY = 4  # seconds: where the device is now
-NO_ADAPTER, SCAN_FAILED = 2, 3  # exit codes of wifi.sh scan
+NO_ADAPTER = 2  # exit code of wifi.sh scan; any other is a search that failed
 
 
 class Wifi:

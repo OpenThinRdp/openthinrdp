@@ -48,7 +48,7 @@ def choose(console: Console, found: list[disks.Disk], mode: str, named: str) -> 
 def answers(console: Console) -> dict[str, str]:
     """AUTO_INSTALL=no: what the person may set on the installed system."""
     keyboard = conf.parse(files.read(Path("/etc/default/keyboard"))).get("XKBLAYOUT", "").strip('"') or "us"
-    zone = (files.read(Path("/etc/timezone")) or "Etc/UTC").strip()
+    zone = files.value(Path("/etc/timezone")) or "Etc/UTC"
     while True:
         keyboard = console.ask("F_KEYBOARD", keyboard)
         if keyboard.isalpha():
