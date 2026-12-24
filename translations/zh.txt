@@ -4133,6 +4133,7 @@ SvcUndoGmsaNotOurs = {0} 保留在域中：它不是管理器创建的。
 SvcUndoGroupMembers = 组 {0} 保留：它还有其他成员。
 SvcUndoShare = 未能撤销 {0} 上的权限：{1}
 SvcUndoAd = 未能从域中删除 {0} 及其组：{1}
+SvcUndoLeft = {0} 仍然存在：请手动删除。
 SvcBadAccount = 账户的写法为 域\名称（gMSA 为 域\名称$）。
 SvcBadPort = 端口必须是 1 到 65535 之间的数字。
 SvcBadCert = 请选择证书。
