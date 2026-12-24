@@ -96,6 +96,18 @@ class Whole(unittest.TestCase):
         self.assertEqual(focused(), "OpenThinRDP", wrong())
         time.sleep(1)
         self.assertIsNone(kiosk.poll(), wrong())
+        # no accessibility bus for anything the kiosk starts once its screens are up (Openbox here; X came before)
+        started = subprocess.run(["pgrep", "-s", str(kiosk.pid)], capture_output=True, text=True).stdout.split()
+        def of(pid: str, file: str) -> bytes:  # read as its account: root here may not read another's
+            asked = ["cat", f"/proc/{pid}/{file}"]
+            return subprocess.run(asked, user=paths.KIOSK_USER, capture_output=True, check=True).stdout
+
+        children = (pid for pid in started if int(pid) != kiosk.pid)
+        environments = {of(pid, "comm").strip(): of(pid, "environ").split(b"\0") for pid in children}
+        environments.pop(b"Xvfb")
+        self.assertTrue(environments, wrong())
+        for name, environment in environments.items():
+            self.assertIn(b"NO_AT_BRIDGE=1", environment, name)
         paths.NEW_KIOSK.touch()  # as install.sh does; nobody has typed for 10 s: it ends by itself
         self.assertEqual(kiosk.wait(40), 0, wrong())
         self.assertTrue(self.said("new kiosk loaded", 1), wrong())
