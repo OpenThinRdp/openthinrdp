@@ -27,8 +27,10 @@ class Attempts:
         found = re.fullmatch(r"([0-9]{1,4}) ([0-9]{1,12})", first)
         return cls(int(found[1]), int(found[2]), names) if found else cls()
 
-    def _keep(self) -> None:
-        files.update(FILE, "\n".join((f"{self.wrong} {self.until}", *self.names, "")), 0o600)
+    def keep(self) -> None:
+        """Written even when nothing changed: OSError says that the next wrong one could not be counted."""
+        FILE.parent.mkdir(parents=True, exist_ok=True)
+        files.write(FILE, "\n".join((f"{self.wrong} {self.until}", *self.names, "")), 0o600)
 
     @property
     def blocked(self) -> bool:
@@ -46,7 +48,7 @@ class Attempts:
         seconds = min(FIRST_WAIT << later, LONGEST_WAIT) if later >= 0 and not self.blocked else 0
         self.until = int(time.time()) + seconds
         self.names.append(name.lower() or NOBODY)
-        self._keep()
+        self.keep()
         return seconds
 
     def got_in(self, user: str, enrolled: Collection[str], *, pin_alone: bool) -> None:
@@ -57,7 +59,7 @@ class Attempts:
         self.names = [name for name in self.names if name in others]
         self.wrong, self.until = len(self.names), 0
         if self.names:
-            self._keep()
+            self.keep()
         else:
             forget()
 

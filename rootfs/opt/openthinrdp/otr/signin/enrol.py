@@ -118,11 +118,11 @@ def install(ident: str, certificate: bytes, work: Path) -> None:
     if not (asked := files.value(folder / "req.pub")):
         raise Refused(5, f"no request pending for {ident}")
     file = work / "certificate"
-    files.write(file, certificate[:MOST])
+    files.write(file, certificate)
     if public_key("x509", file) != asked:
         raise Refused(2, "the certificate is not the one of the request")
     # the kiosk reads it, and the key as the TPM wraps it: of use only in this TPM, with the secret
-    files.write(folder / "cert.pem", certificate[:MOST], 0o644)
+    files.write(folder / "cert.pem", certificate, 0o644)
     (folder / "req.pub").unlink()
     people.done(ident)
     ends = shell.output("openssl", "x509", "-in", file, "-noout", "-enddate").strip().removeprefix("notAfter=")

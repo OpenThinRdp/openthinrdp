@@ -16,6 +16,7 @@ Exit codes: 2 a wrong request, 3 a secret of nobody and 4 wait (the seconds to w
 request pending, 6 the TPM failed, 7 not on this device, 8 the secret of somebody else."""
 
 import os
+import signal
 import sys
 import tempfile
 from pathlib import Path
@@ -96,4 +97,6 @@ def main(arguments: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    # ended by otrd when it takes too long: as an error, so that the secret in memory goes too
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     sys.exit(main(sys.argv[1:]))

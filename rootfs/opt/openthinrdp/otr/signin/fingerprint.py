@@ -5,6 +5,7 @@ make it.
 When the start changes for good (Secure Boot switched, its keys or its list of revoked ones updated) the key answers no
 more: the manager takes everybody away with the key ("forget all") and enrols them again."""
 
+import contextlib
 from pathlib import Path
 
 from .. import files
@@ -62,7 +63,8 @@ def of(secret: str, primary: Path, work: Path) -> str:
     except tpm.Failed as why:
         raise Changed(*why.args) if CHANGED in why.args[0].lower() else why
     finally:
-        tpm.run("tpm2_flushcontext", session)
+        with contextlib.suppress(tpm.Failed):  # the answer is there, or why there is none
+            tpm.run("tpm2_flushcontext", session)
     return tag.read_bytes().hex()
 
 

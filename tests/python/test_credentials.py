@@ -236,7 +236,7 @@ class Enrolled(Room):
         self.tpm.start = "Secure Boot off"
         self.assertEqual(self.find("7731"), (6, ""))
         self.assertIn("fp=broken", self.status())
-        self.assertFalse(self.fails.exists())
+        self.assertEqual(self.counted(), "0")
         self.assertIn("answers no more on this start", self.events())
         self.assertEqual(self.enrol("eva", "9999"), 6)
         self.assertIn("forget all, then enrol everybody again", self.why)
@@ -245,6 +245,12 @@ class Enrolled(Room):
         self.assertEqual((self.enrol("eva", "9999"), self.find("9999")[0]), (0, 0))
         self.assertIn("fp=ok", self.status())
 
+    def test_a_session_that_does_not_close_hides_nothing(self) -> None:
+        with mock.patch.object(self.tpm, "flushcontext", side_effect=tpm.Failed("no such session")):
+            self.assertEqual(self.find("7731")[0], 0)
+            self.tpm.start = "Secure Boot off"
+            self.assertIn("fp=broken", self.status())
+
     def test_the_tpm_does_not_answer(self) -> None:
         with mock.patch.object(self.tpm, "createprimary", side_effect=tpm.Failed("busy\nnow")):
             self.assertEqual(self.find("7731")[0], 6)
@@ -252,7 +258,7 @@ class Enrolled(Room):
         with mock.patch.object(self.tpm, "unseal", side_effect=tpm.Failed("busy")):
             self.assertEqual(self.find("7731"), (6, ""))
         self.assertIn("the TPM did not answer (busy now)", self.events())
-        self.assertFalse(self.fails.exists())
+        self.assertEqual(self.counted(), "0")
 
     def test_one_person_goes(self) -> None:
         """A name that is a path takes nothing away."""
@@ -308,6 +314,13 @@ class Counted(Room):
     def test_what_is_no_secret_counts_as_a_wrong_one(self) -> None:
         self.assertEqual((self.find("")[0], self.find("12")[0], self.find("ABCD EF")[0]), (3, 3, 3))
         self.assertEqual((self.counted(), self.mode(self.fails)), ("3", 0o600))
+
+    def test_what_cannot_be_counted_is_not_tried(self) -> None:
+        """On a full disk every wrong one would be free."""
+        with mock.patch.object(files, "write", side_effect=OSError(28, "No space left on device")):
+            self.assertEqual((self.find("0000"), self.find("4826")), ((6, ""), (6, "")))
+        self.assertIn("cannot be counted ([Errno 28] No space left on device)", self.events())
+        self.assertEqual(self.find("4826")[0], 0)
 
     def test_who_gets_in_forgets_their_own_wrong_ones_only(self) -> None:
         self.settings(SIGNIN="pin", SIGNIN_DESKTOP="personal")
@@ -468,6 +481,18 @@ class Program(unittest.TestCase):
         with self.assertRaises(tpm.Failed) as why:
             tpm.run("sh", "-c", "echo 'one\n two' >&2; exit 3")
         self.assertEqual((str(why.exception), why.exception.args[0]), ("one two", "one\n two\n"))
+
+    def test_ended_before_its_time_it_leaves_no_secret_behind(self) -> None:
+        there = set(paths.RUN.glob("signin.*"))
+        program = subprocess.Popen([paths.HOME / "run", "signin", "lockout"], stdin=subprocess.PIPE)
+        self.addCleanup(program.communicate)
+        end = time.monotonic() + 10
+        while not (work := set(paths.RUN.glob("signin.*")) - there) and time.monotonic() < end:
+            time.sleep(0.05)
+        self.assertTrue(work)
+        program.terminate()
+        self.assertNotEqual(program.wait(10), 0)
+        self.assertFalse(any(folder.exists() for folder in work))
 
     def key(self, file: str, authorization: str = "7" * 32) -> str:
         with self.assertRaises(tpm.Failed) as why:

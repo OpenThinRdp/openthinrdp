@@ -70,6 +70,11 @@ def find(named: str, secret: str, work: Path) -> bytes:
     if tried.wait:
         raise Refused(4, str(tried.wait))
     try:
+        tried.keep()  # what cannot be counted is not tried: it would cost nothing
+    except OSError as why:
+        event(f"the wrong ones cannot be counted ({why})")
+        raise Refused(6, "") from why
+    try:
         primary = tpm.primary(work)
     except tpm.Failed as why:
         event(f"the TPM did not answer ({why})")
