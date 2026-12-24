@@ -20,8 +20,10 @@ cp /src/translations/*.txt $OTR/lang/
 chmod 755 $OTR/*.sh $OTR/run
 # the installed version, as a device has it
 cp /src/VERSION $OTR/VERSION
-# the system side is not under test here: apply, browser policy and schedule become no-ops
-for s in apply.sh browser-policy.sh schedule.sh; do printf '#!/bin/bash\nexit 0\n' >$OTR/$s; done
+# the system side is not under test here: apply, browser and schedule become no-ops ($OTR/run.real runs them)
+mv $OTR/run $OTR/run.real
+printf '#!/bin/bash\n[[ $1 =~ ^(apply|browser|schedule)$ ]] || exec "$0.real" "$@"\n' >$OTR/run
+chmod 755 $OTR/run
 OTR_PIN=/etc/openthinrdp/settings-pin
 mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp
 touch /var/log/openthinrdp/events.log /etc/openthinrdp/openthinrdp.conf /etc/openthinrdp/site.conf

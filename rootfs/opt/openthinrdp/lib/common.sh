@@ -64,19 +64,6 @@ kv() {
   }; done
   return 1
 }
-# a web page in the settings (web button or kiosk page): the only reason a device has a browser
-web_used() {
-  local w
-  w=$(cfg WEB_BUTTON)
-  [ -n "$(cfg KIOSK_URL)" ] || { [ -n "$w" ] && [ "$w" != none ]; }
-}
-# the browser of this device: the one chosen (Chromium when none is), none without a web page
-browser_wanted() {
-  local b
-  b=$(cfg BROWSER)
-  if web_used; then echo "${b:-chromium}"; else echo none; fi
-}
-
 # bg_light TOP BOTTOM: the two background colours (#rrggbb) are light on average (perceived brightness over half)
 bg_light() {
   local c s=0 n=0

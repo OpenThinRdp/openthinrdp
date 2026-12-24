@@ -325,7 +325,7 @@ $OTR/firmware.sh check ||
   log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
 # Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (wl-build.sh)
 $OTR/wl-build.sh new || log "WARNING: the Broadcom Wi-Fi driver could not be built now (see the events)"
-$OTR/browser-policy.sh || log "WARNING: the browser policy could not be written"
+$OTR/run browser || log "WARNING: the browser policy could not be written"
 $OTR/apply.sh now || log "WARNING: apply.sh did not finish, the settings are applied again at the next start and report"
 # Openbox reads its settings again (openbox-rc.xml of this version)
 pgrep -xf "openbox --config-file $OTR/openbox-rc.xml" >/dev/null &&

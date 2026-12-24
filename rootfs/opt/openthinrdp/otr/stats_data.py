@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import conf, device, disk, files, hardware, paths, shell
+from . import conf, device, disk, files, hardware, paths
 from .net import wifi
 from .settings import central
 from .stats_hardware import controllers, installation, plugged, test_results, yes
@@ -116,7 +116,7 @@ class Data:
         if not maker or any(word in maker for word in MEANINGLESS):
             maker = "unknown"
         freerdp = re.match(r"[0-9]+\.[0-9]+\.[0-9]+", device.freerdp())
-        arch = os.environ.get("OTR_ARCH") or shell.output("dpkg", "--print-architecture").strip()
+        arch = device.architecture()
         found: list[tuple[str, object]] = [
             ("version", self.version or "unknown"),
             ("freerdp", freerdp[0] if freerdp else "unknown"),

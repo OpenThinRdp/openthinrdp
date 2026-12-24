@@ -7,12 +7,9 @@ import shutil
 import socket
 from functools import cached_property
 
-from .. import conf, files, paths, shell, vault
+from .. import conf, files, paths, vault
+from ..browser import available
 from . import pin
-
-LIBRARIES = "common browsers"
-# in one call: the browsers its processor can have
-FACTS = r"""bro_names "$(otr_arch)"; printf '\0'"""
 
 
 def started_by_kiosk() -> bool:
@@ -35,17 +32,13 @@ class Device:
     def has_wpa(self) -> bool:
         return shutil.which("wpa_supplicant") is not None
 
-    @cached_property
-    def _facts(self) -> list[str]:
-        return shell.fields(LIBRARIES, FACTS)
-
     def prepare(self) -> None:
         """Before the settings are read: a PIN hash left in a settings file goes to its own file of root."""
         pin.migrate()
 
     @property
     def browsers(self) -> list[str]:
-        return self._facts[0].split()
+        return list(available())
 
     @property
     def eap_password(self) -> str:

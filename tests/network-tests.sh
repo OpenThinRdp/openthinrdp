@@ -306,32 +306,11 @@ ok "environment and Wake-on-LAN normalized (dominio = domain, MAC in lower case 
 printf 'CONNECTIONS=pc2 192.168.1.30:3390,laptop\nVPN=Tailscale\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "other computers and Tailscale saved; a bad computer refused" '[ "$(cfg CONNECTIONS)" = "pc2 192.168.1.30:3390 laptop" ] && [ "$(cfg VPN)" = tailscale ] && printf "CONNECTIONS=bad_name\n" > "$T" && ! $OTR/save-config.sh "$T" >/dev/null 2>&1'
-printf 'BROWSER=Firefox-ESR\nWEB_BUTTON=app\nWEB_URL=https://portal.example.test/home\nWEB_ALLOW=https://docs.example.test/\n' >"$T"
+printf 'BROWSER=Firefox-ESR\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
-ok "browser: Firefox ESR chosen, the same rules for every browser (valid JSON, only the sites allowed)" '[ "$(cfg BROWSER)" = firefox ] &&
-  for f in /etc/chromium/policies/managed/openthinrdp.json /etc/brave/policies/managed/openthinrdp.json /etc/opt/edge/policies/managed/openthinrdp.json /etc/firefox/policies/policies.json; do python3 -m json.tool "$f" >/dev/null 2>&1 ||
-  echo bad; done | grep -q bad; [ $? = 1 ] && grep -q "\"Exceptions\": \[\"https://portal.example.test/\*\", \"https://docs.example.test/\*\"\]" /etc/firefox/policies/policies.json'
-mkdir -p "$OTR_ETC/ca"
-echo x >"$OTR_ETC/ca/org-test.crt"
-bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
-ok "browser: the certificate authorities of the organization reach the Firefox policy, and the sites stay as written" 'python3 -m json.tool /etc/firefox/policies/policies.json >/dev/null && grep -q "\"Certificates\": { \"Install\": \[.*\"$OTR_ETC/ca/org-test.crt\"" /etc/firefox/policies/policies.json && grep -q "\"Exceptions\": \[\"https://portal.example.test/\*\", \"https://docs.example.test/\*\"\]" /etc/firefox/policies/policies.json'
-rm -f "$OTR_ETC/ca/org-test.crt"
+ok "browser: Firefox-ESR is firefox" '[ "$(cfg BROWSER)" = firefox ]'
 ok "browser: Chrome and Edge refused where they do not exist (arm64), with the reason; Firefox is accepted there" 'printf "BROWSER=edge\n" > "$T"; o=$(OTR_ARCH=arm64 LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" 2>&1); r=$?; [ $r != 0 ] && echo "$o" | grep -qF "$(sed -n "s/^BAD_BROWSER_ARCH = //p" $OTR/lang/en.txt)" &&
   printf "BROWSER=firefox\n" > "$T" && OTR_ARCH=arm64 $OTR/save-config.sh "$T" >/dev/null 2>&1; k=$?; sed -i "/^BROWSER=/d" $OTR_CONF; [ $k = 0 ]'
-sed -i '/^BROWSER=/d; /^WEB_BUTTON=/d; /^WEB_URL=/d; /^WEB_ALLOW=/d' $OTR_CONF
-$OTR/browser-policy.sh nostart
-# the key of a browser repository is taken only when it holds the pinned main keys and no other (browser-install.sh):
-# the fingerprints are read by otr/signed.py (no gpg on the device), from an armored or a binary key file
-ok "browser keys: the fingerprints of an armored and of a binary key file are read; a key of the pins is taken, another one or an extra key is refused" '( . $OTR/lib/browsers.sh; F=/src/tests/fixtures; A=5C2CB92015758D6A9AA5FFC2623D2D4B367E743C; B=A33E76C42F50770EBA266522C339CCB29394D399
-  OTR_BROWSERS="t1|T|t|amd64|r|k|asc|l|$A
-t2|T|t|amd64|r|k|asc|l|$B
-t3|T|t|amd64|r|k|asc|l|$A $B
-t4|T|t|amd64|r|k|asc|l|"
-  [ "$($OTR/run signed $F/pgp-test-key1.txt)" = $A ] && [ "$($OTR/run signed $F/pgp-test-key1.bin)" = $A ] &&
-  bro_key_ok t1 $F/pgp-test-key1.txt && bro_key_ok t1 $F/pgp-test-key1.bin && ! bro_key_ok t1 $F/pgp-test-key2.txt && ! bro_key_ok t4 $F/pgp-test-key1.txt &&
-  cat $F/pgp-test-key1.txt $F/pgp-test-key2.txt > /tmp/pgp-two && ! bro_key_ok t1 /tmp/pgp-two && bro_key_ok t3 /tmp/pgp-two && ! bro_key_ok t1 /nonexistent; r=$?; rm -f /tmp/pgp-two; exit $r )'
-
 sed -i '/^SETUP=/d; /^WAKE_MAC=/d; /^CONNECTIONS=/d; /^VPN=/d' $OTR_CONF
 rm -rf /usr/local/sbin/wpa_supplicant /usr/local/sbin/wpa_cli /usr/local/sbin/systemctl /tmp/sys /tmp/wpa.* /tmp/wpa_cli.log /tmp/spec* $X $OTR_ETC/dot1x /etc/openthinrdp/ca
 # no stand-in supplicant or dot1x loop of these scenarios outlives them

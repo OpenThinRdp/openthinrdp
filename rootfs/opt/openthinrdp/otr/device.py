@@ -24,6 +24,11 @@ def version() -> str:
     return files.value(paths.HOME / "VERSION")
 
 
+def architecture() -> str:
+    """amd64 on a PC, arm64 on a Raspberry Pi, as Debian calls them (OTR_ARCH: the tests)."""
+    return os.environ.get("OTR_ARCH") or shell.output("dpkg", "--print-architecture").strip()
+
+
 def on_stick() -> bool:
     """The live system, started from the USB stick."""
     return (paths.RUN / "live/medium").is_dir() and not any(file.is_file() for file in INSTALLED)

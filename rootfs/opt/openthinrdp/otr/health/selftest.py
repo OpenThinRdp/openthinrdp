@@ -113,7 +113,7 @@ def system(r: Report) -> None:
         f"{freerdp}, with the UDP transport",
         f"{freerdp or 'not found'}, without the UDP transport",
     )
-    arch = os.environ.get("OTR_ARCH") or shell.output("dpkg", "--print-architecture").strip()
+    arch = device.architecture()
     r.add("OK", "Kernel", f"{os.uname().release}, {arch}")
     uefi = (hardware.SYS / "firmware/efi").is_dir()
     r.add("OK", "Firmware", f"UEFI, Secure Boot {'on' if hardware.secure_boot() else 'off'}" if uefi else "legacy BIOS")

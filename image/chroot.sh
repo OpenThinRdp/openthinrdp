@@ -90,7 +90,7 @@ units_set
 systemctl disable ssh 2>/dev/null || true # apply.sh turns it on with SSH=on and a key
 
 # browser policies (security updates: their settings are files of the rootfs), boot splash
-$OTR/browser-policy.sh
+$OTR/run browser policy
 plymouth-set-default-theme openthinrdp
 update-initramfs -u
 # the copy of a live stick into memory (image/live-toram.sh) is in the initramfs, else every start reads the stick

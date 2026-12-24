@@ -5,17 +5,14 @@ import json
 import re
 import shutil
 import socket
-import urllib.request
 from pathlib import Path
 
-from .. import events, files, paths, shell, signed
+from .. import apt, events, files, paths
+from ..repository import Repository
 from . import run
 
 STATE = Path("/run/openthinrdp-tailscale")  # its state for the settings screen: "kind data"
-KEY = Path("/usr/share/keyrings/tailscale-archive-keyring.gpg")
-LIST = Path("/etc/apt/sources.list.d/tailscale.list")
-ORIGIN = Path("/etc/apt/apt.conf.d/54openthinrdp-tailscale")
-FINGERPRINT = "2596A99EAAB33821893C0A79458CA832957F5868"
+OF_DEBIAN = "https://pkgs.tailscale.com/stable/debian"
 
 
 def _state() -> dict[str, str]:
@@ -59,34 +56,31 @@ def _write(line: str) -> None:
         shutil.chown(STATE, group=paths.KIOSK_USER)
 
 
+def _repository() -> Repository:
+    release = re.search(r"^VERSION_CODENAME=([a-z]+)$", files.read(Path("/etc/os-release")) or "", re.MULTILINE)
+    codename = release[1] if release else "trixie"
+    return Repository(
+        source=f"{OF_DEBIAN} {codename} main",
+        key=f"{OF_DEBIAN}/{codename}.noarmor.gpg",
+        pins=("2596A99EAAB33821893C0A79458CA832957F5868",),
+        keyring="tailscale-archive-keyring.gpg",
+        list="tailscale",
+        origin="54openthinrdp-tailscale",
+    )
+
+
 def install() -> None:
-    """Not in the image (few use it): from its signed repository, the key only when it is the one of Tailscale."""
+    """Not in the image (few use it)."""
     if shutil.which("tailscale"):
         return
     _write("installing")
-    release = re.search(r"^VERSION_CODENAME=([a-z]+)$", files.read(Path("/etc/os-release")) or "", re.MULTILINE)
-    codename = release[1] if release else "trixie"
-    why = ""
     try:
-        with urllib.request.urlopen(
-            f"https://pkgs.tailscale.com/stable/debian/{codename}.noarmor.gpg", timeout=120
-        ) as answer:
-            KEY.write_bytes(answer.read())
-        if signed.openpgp_fingerprints(KEY.read_bytes()) != [FINGERPRINT]:
-            KEY.unlink()
-            raise OSError("not the key of Tailscale")
-        LIST.write_text(f"deb [signed-by={KEY}] https://pkgs.tailscale.com/stable/debian {codename} main\n")
-        why = shell.call(
-            "common apt",
-            'apt_update now && w=$(apt_fits tailscale); [ -n "$w" ] || apt_install tailscale >&2; printf %s "$w"',
-        ).stdout.decode()
-    except OSError as e:
-        why = str(e)
-    if shutil.which("tailscale"):
-        ORIGIN.write_text('Unattended-Upgrade::Origins-Pattern {\n        "site=pkgs.tailscale.com";\n};\n')
-        events.event("Tailscale installed")
+        _repository().add()
+        apt.add("tailscale")
+    except apt.Refused as why:
+        events.event(f"Tailscale could not be installed: {why}")
     else:
-        events.event(f"Tailscale could not be installed ({why or 'no Internet, or no package for this processor'})")
+        events.event("Tailscale installed")
 
 
 def up() -> None:
@@ -113,8 +107,11 @@ def down() -> None:
         if run("systemctl", "is-active", "-q", "tailscaled.service").returncode == 0:
             run("tailscale", "down")
             run("systemctl", "disable", "--now", "tailscaled.service")
-        if shell.call("common apt", "apt_purge tailscale >&2").returncode == 0:
-            for file in (LIST, KEY, ORIGIN):
-                file.unlink(missing_ok=True)
+        try:
+            apt.remove("tailscale")
+        except apt.Refused as why:
+            events.event(f"Tailscale could not be removed: {why}")
+        else:
+            _repository().remove()
             events.event("Tailscale removed (turned off)")
     STATE.unlink(missing_ok=True)

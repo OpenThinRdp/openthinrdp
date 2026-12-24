@@ -2,6 +2,7 @@
 secret), its public key goes to the report."""
 
 import re
+import shutil
 import socket
 import time
 from pathlib import Path

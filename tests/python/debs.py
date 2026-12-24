@@ -28,13 +28,13 @@ class Mirror(unittest.TestCase):
         self.folder.chmod(0o755)  # apt reads the mirror as its own user
         self.mirror = self.folder / "mirror"
         self.mirror.mkdir()
-        for name in ("lists/partial", "parts"):
+        for name in ("lists/partial", "sources.list.d"):
             (self.folder / name).mkdir(parents=True)
         source = self.folder / "sources.list"
         source.write_text(f"deb [trusted=yes] file:{self.mirror} ./\n")
         settings = self.folder / "apt.conf"
         settings.write_text(
-            f'Dir::Etc::sourcelist "{source}";\nDir::Etc::sourceparts "{self.folder}/parts";\n'
+            f'Dir::Etc::sourcelist "{source}";\nDir::Etc::sourceparts "{self.folder}/sources.list.d";\n'
             f'Dir::State::lists "{self.folder}/lists";\nDir::Cache::pkgcache "";\nDir::Cache::srcpkgcache "";\n'
         )
         self.replace(mock.patch.dict(os.environ, {"APT_CONFIG": str(settings)}))

@@ -24,24 +24,30 @@ def missing(part: str) -> list[str]:
     return [package for package in PARTS[part] if package not in there]
 
 
-def install(part: str) -> bool:
+def add(part: str) -> None:
+    """PART on the device; Refused says why it is not."""
     if not missing(part):
-        return True
+        return
     with files.locked(LOCK, WAIT) as mine:
-        # looked at again: another program may have installed them while this one waited
-        if not mine or not (packages := missing(part)):
-            return mine
-        event(f"installing {part} (first use): {' '.join(packages)}")
-        apt.refresh()  # a device installed offline, or a live system, may have no lists
-        log = paths.LOG / f"need-{part}.log"
-        try:
+        if not mine:
+            raise apt.Refused("another install did not finish in time")
+        # looked at again: the other one may have installed them
+        if packages := missing(part):
+            event(f"installing {part} (first use): {' '.join(packages)}")
+            apt.refresh()  # a device installed offline, or a live system, may have no lists
+            log = paths.LOG / f"need-{part}.log"
             apt.add(*packages, log=log)
-        except apt.Refused as why:
-            event(f"{part} could not be installed: {why} ({' '.join(packages)})")
-            return False
-        log.unlink(missing_ok=True)
-        event(f"{part} installed")
-        return True
+            log.unlink(missing_ok=True)
+            event(f"{part} installed")
+
+
+def install(part: str) -> bool:
+    try:
+        add(part)
+    except apt.Refused as why:
+        event(f"{part} could not be installed: {why} ({' '.join(missing(part))})")
+        return False
+    return True
 
 
 def main(arguments: list[str]) -> int:

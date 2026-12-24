@@ -11,9 +11,9 @@ from .check import Check
 
 HOSTS = Path("/etc/hosts")
 PROGRAMS = (
-    ("browser-policy.sh",),
-    ("schedule.sh", "alarm"),
-    ("apply.sh", "now"),
+    ("browser",),
+    ("schedule", "alarm"),
+    ("apply", "now"),
 )  # the alarm at once with the new times
 
 
@@ -76,5 +76,5 @@ def everything(check: Check) -> list[str]:
     failed = secrets(check)
     host_name(check.values["HOSTNAME"], check.values["DOMAIN"])
     return failed + [
-        name for name, *args in PROGRAMS if subprocess.run([paths.HOME / name, *args], check=False).returncode
+        module[0] for module in PROGRAMS if subprocess.run([paths.HOME / "run", *module], check=False).returncode
     ]

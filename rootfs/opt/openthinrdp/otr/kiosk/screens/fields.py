@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import files, shell, texts
+from ... import files, texts
+from ...browser import available
 from ...settings import central
 from ...settings.schema import Setting
 from .. import keyboard
@@ -72,11 +73,7 @@ def _resolutions(kiosk: "Kiosk") -> Choices:
 
 
 def _browsers() -> Choices:
-    said = shell.fields(
-        "browsers",
-        r'for n in $(bro_names "$(otr_arch 2>/dev/null)"); do printf "%s\0%s\0" "$n" "$(bro "$n" label)"; done',
-    )
-    return dict(zip(said[::2], said[1::2]))
+    return {name: browser.label for name, browser in available().items()}
 
 
 def _scales(kiosk: "Kiosk") -> Choices:

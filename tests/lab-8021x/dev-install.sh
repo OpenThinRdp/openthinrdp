@@ -9,7 +9,9 @@ touch /var/log/openthinrdp/events.log
 id kiosk >/dev/null 2>&1 || useradd -m kiosk
 cp /lab/pki/ca.crt /etc/openthinrdp/ca/lab-ca.crt
 cp /lab/pki/rogue-ca.crt /etc/openthinrdp/ca/rogue-ca.crt
-for s in browser-policy.sh schedule.sh; do printf '#!/bin/bash\nexit 0\n' >/opt/openthinrdp/$s; done
+mv /opt/openthinrdp/run /opt/openthinrdp/run.real
+printf '#!/bin/bash\n[[ $1 =~ ^(browser|schedule)$ ]] || exec "$0.real" "$@"\n' >/opt/openthinrdp/run
+chmod 755 /opt/openthinrdp/run
 # a device already on networkd, as every new installation is
 echo "new lab" >/var/lib/openthinrdp/network
 # no udev in a container: systemd never sees an adapter as a device, networkd sees that there is none from a read-only

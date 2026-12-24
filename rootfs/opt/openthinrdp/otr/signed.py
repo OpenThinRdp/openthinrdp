@@ -10,7 +10,6 @@ without."""
 import base64
 import hashlib
 import re
-import sys
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -205,13 +204,3 @@ def verify(channel: str, file: Path, keys: Sequence[Key]) -> None:
         raise Refused("no post-quantum signature (.mldsa), SIGN_PQ=required")
     elif _required(channel).exists():
         raise Refused("no post-quantum signature (.mldsa), and this device has had good ones")
-
-
-def main(arguments: list[str]) -> None:
-    """run signed FILE: the fingerprints of the main keys of an OpenPGP key file, one a line (lib/browsers.sh)."""
-    for fingerprint in openpgp_fingerprints(_bytes(Path(arguments[0]))):
-        print(fingerprint)
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])

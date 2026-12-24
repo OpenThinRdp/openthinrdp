@@ -30,15 +30,6 @@ ok "USB storage: a label of dots ('..', '...', '.x') or an empty one never becom
 cp -a $UB/conf.keep $OTR_CONF
 rm -rf $UB /media/STICK /media/A.B-1 /media/USB-sdz1
 unset -f um
-# the browser outside app mode: no local files, no internal pages, no file dialogs (the real script: the installed one
-# is a no-op here)
-rm -f /etc/chromium/policies/managed/openthinrdp.json /etc/firefox/policies/policies.json # not the files of an earlier install
-bash /src/rootfs/opt/openthinrdp/browser-policy.sh nostart
-BPRC=$?
-ok "browser outside app mode: file://, view-source and the internal pages blocked (print and new tab left), no file dialogs, about:config closed; valid JSON" 'C=/etc/chromium/policies/managed/openthinrdp.json; F=/etc/firefox/policies/policies.json; python3 -m json.tool $C >/dev/null &&
-  python3 -m json.tool $F >/dev/null && grep -qF "\"URLBlocklist\": [\"file://*\", \"view-source:*\", \"chrome://*\", \"edge://*\", \"brave://*\"]" $C &&
-  grep -qF "\"URLAllowlist\": [\"chrome://print\"" $C && grep -qF "\"AllowFileSelectionDialogs\": false" $C && grep -qF "\"Block\": [\"file:///*\"]" $F && grep -qF "\"BlockAboutConfig\": true" $F &&
-  grep -qF "\"BlockAboutProfiles\": true" $F && [ $BPRC = 0 ]'
 ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
 # --- the kiosk account. Its scripts run as root through otrd, which sets SUDO_UID (the kiosk cannot): asK calls them as
 # otrd does; root's own callers have no SUDO_UID. ksave FILE [--print] [--heal]: the save otrd makes for the kiosk

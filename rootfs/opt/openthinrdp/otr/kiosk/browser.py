@@ -5,20 +5,22 @@ import contextlib
 import hashlib
 import os
 import re
+import shutil
 import signal
 import time
 from pathlib import Path
 
 from .. import client, files, paths, shell, x11
+from ..browser import CHROMIUM, Browser, chosen, install
 from ..events import event
 from ..session.person import ok
 from ..tasks import first
 from .state import Kiosk
 
-INSTALLING = 600  # seconds for a browser chosen in the settings to be installed (browser-install.sh)
+INSTALLING = 600  # seconds for a browser chosen in the settings to be installed (otr/browser/install.py)
 UNUSED = 60  # seconds without input before the page of the kiosk is loaded again
 CLOSING = 5
-CHROMIUM = (
+CHROMIUM_OPTIONS = (
     "--no-first-run",
     "--no-default-browser-check",
     "--password-store=basic",
@@ -32,26 +34,21 @@ FULL_SCREEN = (
 )
 
 
-def _command(name: str) -> str:
-    """The program of a browser, "" when it is not installed."""
-    return shell.call("browsers", 'command -v "$(bro "$1" pkg)"', name).stdout.decode().strip()
-
-
-async def _installed(kiosk: Kiosk, name: str) -> str:
-    """No browser is in the image: the first page that needs one waits for it."""
-    if program := _command(name):
+async def _installed(kiosk: Kiosk, browser: Browser) -> str:
+    """Its program; "" when it cannot be had. No browser is in the image: the first page that needs one waits for it."""
+    if program := shutil.which(browser.package):
         return program
     say = kiosk.say
     with kiosk.screens.busy(say.show("BROWSER_INSTALL_T"), say.show("BROWSER_INSTALL")):
-        if name == "chromium":
+        if browser is CHROMIUM:
             await client.request("browser.install")
         else:  # started when the setting was saved, or at the start of the device
             end = time.monotonic() + INSTALLING
             while (
-                await shell.answer("systemctl", "is-active", "openthinrdp-browser-install")
+                await shell.answer("systemctl", "is-active", install.UNIT)
             ).strip() == "active" and time.monotonic() < end:
                 await asyncio.sleep(2)
-    if program := _command(name):
+    if program := shutil.which(browser.package):
         return program
     await kiosk.screens.ask("error", say.show("NO_BROWSER"), say.show("BROWSER_INSTALL_FAIL"), ok(say), seconds=8)
     return ""
@@ -93,7 +90,7 @@ def _chromium(profile: Path, scale: float, how: str) -> list[str]:
     return [
         f"--user-data-dir={profile}",
         "--class=OtrWeb",
-        *CHROMIUM,
+        *CHROMIUM_OPTIONS,
         *page,
         *([f"--force-device-scale-factor={scale}"] if scale != 1 else []),
     ]
@@ -102,34 +99,34 @@ def _chromium(profile: Path, scale: float, how: str) -> list[str]:
 async def show(kiosk: Kiosk, address: str, how: str) -> None:
     """HOW (WEB_BUTTON): app = only the sites allowed, browser = free, kiosk = full screen. Until the person closes it;
     the page of the kiosk also when its settings change. The profile stays, for the cookies; the passwords are not kept
-    (browser-policy.sh)."""
-    name = kiosk.settings.get("BROWSER") or "chromium"
-    program = await _installed(kiosk, name)
+    (otr/browser/policy.py)."""
+    browser = chosen(kiosk.settings)
+    program = await _installed(kiosk, browser)
     if not program:
         return
     profile, scale = Path.home() / ".config" / ("otr-kiosk" if how == "kiosk" else "otr-web"), kiosk.display.look.scale
-    if name == "firefox":
+    if browser.name == "firefox":
         command = [*_firefox(profile.with_name(f"{profile.name}-ff"), scale, kiosk=how == "kiosk"), address]
     else:
         await _trust(Path.home() / ".pki/nssdb")
         command = [*_chromium(profile, scale, how), f"--app={address}" if how == "app" else address]
     event(f"{'kiosk page: opening' if how == 'kiosk' else f'{how} opened:'} {address}")
-    browser = await asyncio.create_subprocess_exec(
+    process = await asyncio.create_subprocess_exec(
         program, *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, start_new_session=True
     )
     try:
-        await (first(browser.wait(), _reload(kiosk), _other_page(kiosk, address)) if how == "kiosk" else browser.wait())
+        await (first(process.wait(), _reload(kiosk), _other_page(kiosk, address)) if how == "kiosk" else process.wait())
     finally:
-        await _close(browser)
+        await _close(process)
 
 
-async def _close(browser: asyncio.subprocess.Process) -> None:
+async def _close(process: asyncio.subprocess.Process) -> None:
     """No window of it stays behind the sign-in screen."""
     for how in (signal.SIGTERM, signal.SIGKILL):
         with contextlib.suppress(ProcessLookupError, TimeoutError):
-            os.killpg(browser.pid, how)
+            os.killpg(process.pid, how)
             async with asyncio.timeout(CLOSING):
-                await browser.wait()
+                await process.wait()
 
 
 async def _reload(kiosk: Kiosk) -> None:
