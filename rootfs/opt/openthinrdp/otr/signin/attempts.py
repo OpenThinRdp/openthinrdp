@@ -23,7 +23,7 @@ class Attempts:
 
     @classmethod
     def read(cls) -> "Attempts":
-        first, *names = (files.read(FILE) or "").splitlines() or [""]
+        first, *names = files.lines(files.read(FILE)) or [""]
         found = re.fullmatch(r"([0-9]{1,4}) ([0-9]{1,12})", first)
         return cls(int(found[1]), int(found[2]), names) if found else cls()
 

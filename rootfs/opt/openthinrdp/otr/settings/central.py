@@ -37,7 +37,7 @@ def names() -> set[str]:
 
 
 def keep_pending(changed: dict[str, str]) -> None:
-    lines = [line for line in (files.read(PENDING) or "").splitlines() if line.partition("=")[0] not in changed]
+    lines = [line for line in files.lines(files.read(PENDING)) if line.partition("=")[0] not in changed]
     files.write(PENDING, "".join(f"{line}\n" for line in [*lines, *(f"{k}={v}" for k, v in changed.items())]), 0o600)
 
 

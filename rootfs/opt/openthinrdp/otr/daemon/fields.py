@@ -9,7 +9,7 @@ from ..settings import values
 Check = Callable[[object], bool]
 
 
-def text(rule: str = r"[^\0\r\n]*", size: int = 1024) -> Check:
+def text(rule: str = rf"[^{values.CONTROL}]*", size: int = 1024) -> Check:
     """One line that is all of RULE, SIZE bytes at most."""
     pattern = re.compile(rule)
     return lambda v: isinstance(v, str) and pattern.fullmatch(v) is not None and len(files.to_bytes(v)) <= size

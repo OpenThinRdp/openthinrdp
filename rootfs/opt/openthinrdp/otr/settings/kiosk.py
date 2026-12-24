@@ -6,6 +6,7 @@ import re
 from .. import conf, events
 from . import central, pin, values
 from .check import Check
+from .schema import Schema
 
 
 class Refused(Exception):
@@ -40,6 +41,11 @@ def scripts_locked(check: Check) -> None:
         raise Refused("BAD_SCRIPT_LOCKED", " ".join(changed))
 
 
+def forbidden(schema: Schema) -> set[str]:
+    """Never changed at the device over a management folder, PIN or not: who controls the device, and the Wi-Fi keys."""
+    return {*schema.lists["fixed"], *values.WIFI_KEYS}
+
+
 def pending(check: Check, *, with_pin: bool) -> list[str]:
     """With a management folder: the keys it sets, changed here by who has the PIN. They are in use at once and kept for
     the file of this device: the manager takes them over SSH, the device never writes the folder. Refused: the keys that
@@ -50,7 +56,7 @@ def pending(check: Check, *, with_pin: bool) -> list[str]:
     fixed = check.schema.lists["fixed"]
     changed = [k for k in dict.fromkeys([*fixed, *sorted(folder)]) if check.changed(k)]
     allowed = with_pin and bool(pin.saved(check.settings))
-    locked = [k for k in changed if not allowed or k in fixed or k in values.WIFI_KEYS]
+    locked = [k for k in changed if not allowed or k in forbidden(check.schema)]
     if locked:
         events.event(
             f"settings from the kiosk refused: set by the management folder or kept for it ({' '.join(locked)})"

@@ -14,7 +14,7 @@ LINE = re.compile(r"([A-Za-z0-9_]+)=(.*)")
 def parse(text: str | None) -> dict[str, str]:
     """The first line of each key, its value as written (without the CR of Windows)."""
     found: dict[str, str] = {}
-    for line in (text or "").split("\n"):
+    for line in files.lines(text):
         m = LINE.fullmatch(line.replace("\r", ""))
         if m:
             found.setdefault(m[1], m[2])

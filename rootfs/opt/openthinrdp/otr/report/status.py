@@ -83,11 +83,11 @@ def branding(_d: Facts) -> str:
 
 
 def signin_field(key: str) -> Callable[[Facts], str]:
-    return lambda d: "".join(line.partition("=")[2] for line in d.signin.splitlines() if line.startswith(f"{key}="))
+    return lambda d: "".join(line.partition("=")[2] for line in files.lines(d.signin) if line.startswith(f"{key}="))
 
 
 def signin_people(d: Facts) -> str:
-    people = (line.partition("=")[2].split() for line in d.signin.splitlines() if line.startswith("person="))
+    people = (line.partition("=")[2].split() for line in files.lines(d.signin) if line.startswith("person="))
     return " ".join(":".join(person[:3]) for person in people)
 
 
@@ -188,6 +188,6 @@ def values(d: Facts) -> Iterator[str]:
 
 def collect(d: Facts) -> str:
     errors = d.journal_errors[-5:]
-    recent = (files.read(paths.EVENTS) or "").splitlines()[-15:]
+    recent = files.lines(files.read(paths.EVENTS))[-15:]
     lines = [*values(d), "", "--- last system errors (current boot)", *errors, "", "--- last events", *recent]
     return "".join(f"{text}\n" for text in lines)

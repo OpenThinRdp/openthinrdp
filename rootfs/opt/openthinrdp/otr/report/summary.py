@@ -71,7 +71,7 @@ def due(share: Share, own: dict[str, str], now: float) -> bool:
     if age >= conf.Layers().report_minutes() * 30:
         return True
     name = cell(own["HOSTNAME"])
-    before = next((line for line in (files.read(summary) or "").splitlines() if line.split(";")[1:2] == [name]), "")
+    before = next((line for line in files.lines(files.read(summary)) if line.split(";")[1:2] == [name]), "")
     return TIMES.sub("", before) != TIMES.sub("", row(own, now))
 
 
