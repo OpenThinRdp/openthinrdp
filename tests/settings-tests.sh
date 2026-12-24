@@ -10,36 +10,50 @@ printf 'TITLE=\n' >>/etc/openthinrdp/openthinrdp.conf
 ok "empty device value clears the site value" '[ -z "$(cfg TITLE)" ]'
 : >/etc/openthinrdp/openthinrdp.conf
 : >/etc/openthinrdp/site.conf
-: >/etc/openthinrdp/openthinrdp.conf
 
 # --- validation (save-config.sh --print changes nothing)
 ok "empty input is valid with defaults" 'check x ""'
 ok "hostname only digits refused" '! check x "HOSTNAME=12345"'
 ok "good hostname" 'check x "HOSTNAME=reception-1"'
-ok "static without DNS refused" '! check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1")"'
-ok "static gateway in another network refused" '! check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=198.51.100.1\nDNS1=192.0.2.53")"'
-ok "good static" 'check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53")"'
-ok "bad netmask refused" '! check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.0.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53")"'
+ok "static without DNS refused" \
+  '! check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1")"'
+ok "static gateway in another network refused" \
+  '! check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=198.51.100.1\nDNS1=192.0.2.53")"'
+ok "good static" \
+  'check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53")"'
+ok "bad netmask refused" \
+  '! check x "$(printf "NETMODE=static\nIPADDR=192.0.2.10\nNETMASK=255.0.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53")"'
 ok "share with one backslash refused" '! check x "MGMT_SHARE=\\fileserver\\thinclients"'
-ok "salted PIN hash accepted" 'check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:$(printf %032d 0):$(printf 1234 | sha256sum | cut -c1-64)"'
+ok "salted PIN hash accepted" \
+  'check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:$(printf %032d 0):$(printf 1234 | sha256sum | cut -c1-64)"'
 PLAIN=$(printf 1234 | sha256sum | cut -c1-64)
-ok "PIN hash of the first format (plain SHA-256) refused on a new save: a short PIN is reversed from it in seconds" '! check x "SETTINGS_PIN_SHA256=$PLAIN"'
+ok "PIN hash of the first format (plain SHA-256) refused on a new save: a short PIN is reversed from it in seconds" \
+  '! check x "SETTINGS_PIN_SHA256=$PLAIN"'
 # one already on a device is not an error of every later save (it stays until the right PIN upgrades it, lib/common.sh)
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PLAIN" >$OTR_SITE
-ok "PIN hash of the first format already on the device: kept as it is, no error, the value of the file of root" 'check x "TITLE=a" && check x "SETTINGS_PIN_SHA256=$PLAIN" && [ "$(cat $OTR_PIN_SITE)" = "$PLAIN" ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_SITE'
+ok "PIN hash of the first format already on the device: kept as it is, no error, the value of the file of root" \
+  'check x "TITLE=a" && check x "SETTINGS_PIN_SHA256=$PLAIN" && [ "$(cat $OTR_PIN_SITE)" = "$PLAIN" ] &&
+  ! grep -q SETTINGS_PIN_SHA256 $OTR_SITE'
 : >$OTR_SITE
 rm -f $OTR_PIN $OTR_PIN_SITE
-ok "malformed PIN hash refused" '! check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:short:$(printf 1234 | sha256sum | cut -c1-64)"'
+ok "malformed PIN hash refused" \
+  '! check x "SETTINGS_PIN_SHA256=pbkdf2-sha256:600000:short:$(printf 1234 | sha256sum | cut -c1-64)"'
 # the limits of the Wi-Fi are bytes: a name of 32, a passphrase of 8-63 (the image runs in UTF-8, where ${#x} counts
 # characters)
 E17=$(printf '\xc3\xa9%.0s' $(seq 1 17))
 E16=$(printf '\xc3\xa9%.0s' $(seq 1 16))
 E32=$(printf '\xc3\xa9%.0s' $(seq 1 32))
 E31=$(printf '\xc3\xa9%.0s' $(seq 1 31))
-ok "Wi-Fi name: counted in bytes (17 accented letters = 34 refused, 16 = 32 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "WIFI_SSID=$E17" && LC_ALL=C.UTF-8 check x "WIFI_SSID=$E16" &&
-  printf "WIFI_SSID_2=%s\n" "$E17" > "$T" && LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$($OTR/run texts BAD_SSID)" && printf "WIFI_SSID_2=%s\n" "$E16" > "$T" && ! LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$($OTR/run texts BAD_SSID)"'
-ok "Wi-Fi passphrase: counted in bytes (32 accented letters = 64 refused, 31 = 62 accepted), also the other networks" '! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E31")" &&
-  ! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E32")" && LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E31")"'
+ok "Wi-Fi name: counted in bytes (17 accented letters = 34 refused, 16 = 32 accepted), also the other networks" \
+  '! LC_ALL=C.UTF-8 check x "WIFI_SSID=$E17" && LC_ALL=C.UTF-8 check x "WIFI_SSID=$E16" &&
+  printf "WIFI_SSID_2=%s\n" "$E17" > "$T" && LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print |
+    grep -qF "$($OTR/run texts BAD_SSID)" && printf "WIFI_SSID_2=%s\n" "$E16" > "$T" &&
+    ! LC_ALL=C.UTF-8 $OTR/save-config.sh "$T" --print | grep -qF "$($OTR/run texts BAD_SSID)"'
+ok "Wi-Fi passphrase: counted in bytes (32 accented letters = 64 refused, 31 = 62 accepted), also the other networks" \
+  '! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E32")" &&
+  LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID=Net\nWIFI_PSK=%s" "$E31")" &&
+  ! LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E32")" &&
+    LC_ALL=C.UTF-8 check x "$(printf "WIFI_SSID_2=Net\nWIFI_PSK_2=%s" "$E31")"'
 ok "good share" 'check x "MGMT_SHARE=\\\\fileserver\\thinclients"'
 ok "app button without URL refused" '! check x "WEB_BUTTON=app"'
 ok "kiosk without page refused" '! check x "WEB_BUTTON=kiosk"'
@@ -48,9 +62,10 @@ ok "title with markup refused" '! check x "TITLE=<b>x</b>"'
 ok "SSID with a quote refused" '! check x "$(printf "WIFI_SSID=a\"b")"'
 ok "SSID with a pipe refused" '! check x "$(printf "WIFI_SSID=a|b")"'
 ok "Wi-Fi password without SSID refused" '! check x "WIFI_PSK=password123"'
-ok "Wi-Fi on with SSID and password accepted (no adapter needed)" 'check x "$(printf "WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123")"'
+ok "Wi-Fi on with SSID and password accepted (no adapter needed)" \
+  'check x "$(printf "WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123")"'
 # a network set without its key could never be joined: refused, the password is asked for. A Wi-Fi that was on and
-# whose key is lost later (TPM) is saved with the rest by the settings dialog (--heal): see the tests below
+# whose key is lost later (TPM) is saved with the rest by the settings dialog (--heal): settings-heal-tests.sh
 ok "Wi-Fi set now without a key: refused" '! check x "$(printf "WIFI=on\nWIFI_SSID=Office")"'
 touch /tmp/apply-fails
 printf "TITLE=apply-fails\n" >"$T"
@@ -58,14 +73,17 @@ ap_out=$($OTR/save-config.sh "$T" 2>&1)
 ap_rc=$?
 rm /tmp/apply-fails
 sed -i '/^TITLE=/d' $OTR_CONF
-ok "save: a failing apply does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $($OTR/run texts BAD_APPLY)" ] && grep -q "saved, but not all of them are in use yet: apply failed" $OTR_EVENTS'
+ok "save: a failing apply does not hide it: saved (exit 0), a NOTE line for the dialog and the events say it is not all in use yet" \
+  '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $($OTR/run texts BAD_APPLY)" ] &&
+  grep -q "saved, but not all of them are in use yet: apply failed" $OTR_EVENTS'
 ok "SESSION_THRESHOLD is no longer a setting: a value of it is not checked" 'check x "SESSION_THRESHOLD=200"'
 ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
 ok "bad USB id refused" '! check x "USB_REDIRECT=1eaf:00x9"'
 ok "a language code that is not two letters refused" '! check x "LANGUAGE=x1" && ! check x "LANGUAGE=xyz"'
 # a language with no file here (central settings ahead of the language files): English, said in the events
-ok "a language with no file on the device: saved as English, not refused" 'printf "LANGUAGE=xx\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "LANGUAGE=en"'
+ok "a language with no file on the device: saved as English, not refused" 'printf "LANGUAGE=xx\n" > "$T";
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "LANGUAGE=en"'
 ok "Dutch accepted" 'check x "LANGUAGE=nl"'
 ok "German accepted" 'check x "LANGUAGE=de"'
 ok "French accepted" 'check x "LANGUAGE=fr"'
@@ -73,8 +91,10 @@ ok "French accepted" 'check x "LANGUAGE=fr"'
 # never run; languages from the management folder
 mkdir -p $OTR_LIB/lang
 sed 's/^LANG_NAME = .*/LANG_NAME = Esperanto/; s/^SIGNIN = .*/SIGNIN = Ensaluti/' $OTR/lang/en.txt >$OTR_LIB/lang/eo.txt
-ok "a language of the management folder: accepted by LANGUAGE, its texts used" 'check x "LANGUAGE=eo" && ! check x "LANGUAGE=e1" &&
-  ( printf "LANGUAGE=eo\n" > $OTR_CONF; [ "$($OTR/run texts SIGNIN)" = Ensaluti ] && [ "$($OTR/run texts CONNECT)" = Connect ] )'
+ok "a language of the management folder: accepted by LANGUAGE, its texts used" 'check x "LANGUAGE=eo" &&
+  ! check x "LANGUAGE=e1" &&
+  ( printf "LANGUAGE=eo\n" > $OTR_CONF; [ "$($OTR/run texts SIGNIN)" = Ensaluti ] &&
+    [ "$($OTR/run texts CONNECT)" = Connect ] )'
 printf 'LANGUAGE=xx\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "a language with no file, saved: English, and the events say which one was missing" '[ "$(cfg LANGUAGE)" = en ] &&
@@ -88,7 +108,8 @@ print(*notes, sep="\n", end="\n" if notes else "")' "$@"; }
 # the checks of a language file before it is taken (texts.check): every language of the image passes as it is; a
 # file that is not a language file is refused with the reason, the first one found; a text that would print something
 # else stays English, as a note
-ok "language check: every language of the image passes, with no note" '( for f in $OTR/lang/*.txt; do c=$(basename $f .txt); [ $c = en ] && c=""; o=$(otr_lang_check $f $c) ||
+ok "language check: every language of the image passes, with no note" '( for f in $OTR/lang/*.txt;
+  do c=$(basename $f .txt); [ $c = en ] && c=""; o=$(otr_lang_check $f $c) ||
   { echo "$f: $o"; exit 1; }; [ -z "$o" ] || { echo "$f: $o"; exit 1; }; done )'
 LC=$(mktemp -d)
 N='LANG_NAME = Test'
@@ -104,68 +125,86 @@ lcb() {
   }
 }
 NOTE="texts kept in English (not the same %s as English, a % that is not %s, %d or %%, or a <...> English does not have)"
-ok "language check: a wrong name, or en, refused" '[ "$(otr_lang_check $OTR/lang/it.txt IT)" = "the name must be the two letters of the language, as pt.txt (en is the image'"'"'s)" ] &&
-  ! otr_lang_check $OTR/lang/it.txt en >/dev/null && ! otr_lang_check $OTR/lang/it.txt xyz >/dev/null && [ "$(otr_lang_check $LC/none.txt xx)" = "no such file" ]'
-ok "language check: larger than 2 MB, not UTF-8, a line too long" '{ echo "$N"; head -c 2100000 /dev/zero | tr "\0" "#"; } > $LC/xx.txt; [ "$(otr_lang_check $LC/xx.txt xx)" = "larger than 2 MB" ] &&
-  printf "LANG_NAME = \xff\xfe\n" > $LC/xx.txt && [ "$(otr_lang_check $LC/xx.txt xx)" = "not UTF-8 text" ] && lcb "line 2 is longer than 4096 bytes" "SIGNIN = $(head -c 5000 /dev/zero | tr "\0" a)"'
-ok "language check: a line that is not key = text, a | with no text before it, a control character refused; \$( ) and backticks are text, nothing runs" 'lcb "line 2 is not key = text" "touch /tmp/otr-pwnc" &&
+ok "language check: a wrong name, or en, refused" \
+  '[ "$(otr_lang_check $OTR/lang/it.txt IT)" = "the name must be the two letters of the language, as pt.txt (en is the image'"'"'s)" ] &&
+  ! otr_lang_check $OTR/lang/it.txt en >/dev/null && ! otr_lang_check $OTR/lang/it.txt xyz >/dev/null &&
+    [ "$(otr_lang_check $LC/none.txt xx)" = "no such file" ]'
+ok "language check: larger than 2 MB, not UTF-8, a line too long" '{ echo "$N"; head -c 2100000 /dev/zero | tr "\0" "#";
+  } > $LC/xx.txt; [ "$(otr_lang_check $LC/xx.txt xx)" = "larger than 2 MB" ] &&
+  printf "LANG_NAME = \xff\xfe\n" > $LC/xx.txt && [ "$(otr_lang_check $LC/xx.txt xx)" = "not UTF-8 text" ] &&
+    lcb "line 2 is longer than 4096 bytes" "SIGNIN = $(head -c 5000 /dev/zero | tr "\0" a)"'
+ok "language check: a line that is not key = text, a | with no text before it, a control character refused; \$( ) and backticks are text, nothing runs" \
+  'lcb "line 2 is not key = text" "touch /tmp/otr-pwnc" &&
   lcb "line 3 goes on a text (|) with no text before it" "" "  | x" &&
     lcb "line 2: a control character" "SIGNIN = a$(printf "\033")[31mb" &&
   [ -z "$(lc "SIGNIN = \$(touch /tmp/otr-pwnc) \`id\` \$HOME \"q\"")" ] && [ ! -e /tmp/otr-pwnc ]'
-ok "language check: markup other than <b> <small> <code> stays English (a note); a placeholder <...> as English has it is translated" '[ "$(lc "SIGNIN = <img src=x onerror=y>")" = "$NOTE: SIGNIN" ] &&
+ok "language check: markup other than <b> <small> <code> stays English (a note); a placeholder <...> as English has it is translated" \
+  '[ "$(lc "SIGNIN = <img src=x onerror=y>")" = "$NOTE: SIGNIN" ] &&
   [ "$(lc "SIGNIN = x <a")" = "$NOTE: SIGNIN" ] &&
     [ -z "$(lc "SIGNIN = <b>a</b> <small>b</small> <code>c</code> \"q\" 50%%")" ] &&
-  P=$(grep -m1 -oE "^[A-Za-z][A-Za-z0-9_]* = [^<%{]*<[a-z][^>]*>[^<%{]*$" $OTR/lang/en.txt | cut -d" " -f1) && [ -z "$(lc "$P = x <y>")" ] && [ "$(lc "$P = x <y> <z>")" = "$NOTE: $P" ]'
-ok "language check: the name of the language missing refused" '( N="# no name"; lcb "the line LANG_NAME = ... with the name of the language is missing" "SIGNIN = x" )'
+  P=$(grep -m1 -oE "^[A-Za-z][A-Za-z0-9_]* = [^<%{]*<[a-z][^>]*>[^<%{]*$" $OTR/lang/en.txt | cut -d" " -f1) &&
+    [ -z "$(lc "$P = x <y>")" ] && [ "$(lc "$P = x <y> <z>")" = "$NOTE: $P" ]'
+ok "language check: the name of the language missing refused" '( N="# no name";
+  lcb "the line LANG_NAME = ... with the name of the language is missing" "SIGNIN = x" )'
 K=$(grep -m1 -oE '^[A-Z][A-Z0-9_]* = [^%]*%s' $OTR/lang/en.txt | cut -d' ' -f1)
-ok "language check: keys this version does not have and texts with other %s are only notes, the file is taken" 'o=$(lc "NOT_A_KEY = x" "$K = no place for the name") &&
+ok "language check: keys this version does not have and texts with other %s are only notes, the file is taken" \
+  'o=$(lc "NOT_A_KEY = x" "$K = no place for the name") &&
   [ "$o" = "$(printf "keys this version does not have, ignored: NOT_A_KEY\n%s: %s" "$NOTE" "$K")" ]'
 rm -rf $LC
 unset -f lc lcb
 # the remote computer or broker: name:port too, the fallbacks and the other computers the same way
-ok "computer or broker: name:port and address:port accepted, also among the fallbacks" 'check x "BROKER=pc.example.test:3390" && check x "BROKER=192.0.2.10:3390" &&
-  check x "BROKER_FALLBACK=rdcb2.example.test:3391 192.0.2.11" && check x "$(printf "SETUP=workgroup\nBROKER=192.0.2.10:3390")"'
-ok "computer or broker: port 0, a port above 65535, an empty port and two colons refused" '! check x "BROKER=pc.example.test:0" && ! check x "BROKER=pc.example.test:65536" &&
-  ! check x "BROKER=pc.example.test:" && ! check x "BROKER=a:b:3390" && ! check x "BROKER_FALLBACK=rdcb2.example.test:x" && ! check x "CONNECTIONS=pc2:99999"'
-ok "without a domain the message names the remote computer, with a domain the broker" 'printf "SETUP=workgroup\nBROKER=bad_name\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -q "Remote computer not valid" &&
-  printf "SETUP=domain\nBROKER=bad_name\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -q "^- Broker not valid"'
-# connect.krb_host, the one the device runs
-krb_host() { python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1"; }
-ok "krb_host: an IPv6 address stays as it is, bare or in brackets with a port" '[ "$(krb_host fd00::1)" = fd00::1 ] && [ "$(krb_host [fd00::1]:3390)" = "[fd00::1]:3390" ]'
-# /etc/hosts of a container is a bind mount: written in place and put back in place (no sed -i, no mv)
-cp /etc/hosts /tmp/hosts.save
-printf '192.0.2.77 rdcb1.example.test\n192.0.2.77 rdalias.example.test\n' >>/etc/hosts
-ok "krb_host: the server's own name keeps the port, a name it cannot resolve stays as it is" '[ "$(krb_host rdalias.example.test:3390)" = "rdcb1.example.test:3390" ] &&
-  [ "$(krb_host rdalias.example.test)" = "rdcb1.example.test" ] && [ "$(krb_host nothing.invalid:3390)" = "nothing.invalid:3390" ]'
-cat /tmp/hosts.save >/etc/hosts
-rm -f /tmp/hosts.save
+ok "computer or broker: name:port and address:port accepted, also among the fallbacks" \
+  'check x "BROKER=pc.example.test:3390" && check x "BROKER=192.0.2.10:3390" &&
+  check x "BROKER_FALLBACK=rdcb2.example.test:3391 192.0.2.11" &&
+    check x "$(printf "SETUP=workgroup\nBROKER=192.0.2.10:3390")"'
+ok "computer or broker: port 0, a port above 65535, an empty port and two colons refused" \
+  '! check x "BROKER=pc.example.test:0" && ! check x "BROKER=pc.example.test:65536" &&
+  ! check x "BROKER=pc.example.test:" && ! check x "BROKER=a:b:3390" &&
+    ! check x "BROKER_FALLBACK=rdcb2.example.test:x" && ! check x "CONNECTIONS=pc2:99999"'
+ok "without a domain the message names the remote computer, with a domain the broker" \
+  'printf "SETUP=workgroup\nBROKER=bad_name\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
+  grep -q "Remote computer not valid" &&
+  printf "SETUP=domain\nBROKER=bad_name\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 |
+    grep -q "^- Broker not valid"'
 # the screen: native or WIDTHxHEIGHT, a scale of 100-200 in steps of 25, anything else auto
-ok "screen: native (also nativa, empty), 1920x1080 and \"1920 x 1080\" accepted and normalized, garbage refused" 'printf "DISPLAY_RESOLUTION=Nativa\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_RESOLUTION=native" &&
+ok "screen: native (also nativa, empty), 1920x1080 and \"1920 x 1080\" accepted and normalized, garbage refused" \
+  'printf "DISPLAY_RESOLUTION=Nativa\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
+  grep -qx "DISPLAY_RESOLUTION=native" &&
   printf "DISPLAY_RESOLUTION=1920 x 1080\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 |
     grep -qx "DISPLAY_RESOLUTION=1920x1080" && ! check x "DISPLAY_RESOLUTION=big" &&
   ! check x "DISPLAY_RESOLUTION=0x0"'
-ok "screen: scale 150 and 150% kept, 300 and garbage become auto" 'printf "DISPLAY_SCALE=150%%\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=150" &&
+ok "screen: scale 150 and 150% kept, 300 and garbage become auto" 'printf "DISPLAY_SCALE=150%%\n" > "$T";
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=150" &&
   printf "DISPLAY_SCALE=300\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=auto" &&
     printf "DISPLAY_SCALE=x\n" > "$T" &&
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "DISPLAY_SCALE=auto"'
 # the hardware test: a report with its counts, and nothing in it that identifies the device or the network
 ST=$($OTR/selftest.sh 2>/dev/null)
-ok "selftest.sh: a report with its counts and its sections" 'echo "$ST" | grep -qE "^[0-9]+ OK, [0-9]+ warnings, [0-9]+ problems" && echo "$ST" | grep -q "^### Network" && echo "$ST" | grep -q "^### Remote desktop"'
+ok "selftest.sh: a report with its counts and its sections" 'echo "$ST" |
+  grep -qE "^[0-9]+ OK, [0-9]+ warnings, [0-9]+ problems" && echo "$ST" | grep -q "^### Network" && echo "$ST" |
+  grep -q "^### Remote desktop"'
 mkdir -p /tmp/hn-bin
 printf '#!/bin/sh\necho otr-secret-name-7\n' >/tmp/hn-bin/hostname
 printf '#!/bin/sh\n[ "$1" = -n ] && echo otr-secret-name-7 || exec /usr/bin/uname "$@"\n' >/tmp/hn-bin/uname
 chmod +x /tmp/hn-bin/*
 ST2=$(HOSTNAME=otr-secret-name-7 PATH=/tmp/hn-bin:$PATH $OTR/selftest.sh 2>/dev/null)
 rm -rf /tmp/hn-bin
-ok "selftest.sh: no IPv4 or MAC address in the report, and never the name of the device (run with a known name; the real one is absent too)" '! echo "$ST" | grep -qE "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}" && echo "$ST2" | grep -qE "^[0-9]+ OK, [0-9]+ warnings" &&
+ok "selftest.sh: no IPv4 or MAC address in the report, and never the name of the device (run with a known name; the real one is absent too)" \
+  '! echo "$ST" | grep -qE "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}" && echo "$ST2" |
+  grep -qE "^[0-9]+ OK, [0-9]+ warnings" &&
   ! echo "$ST2" | grep -qF otr-secret-name-7 && ! echo "$ST" | grep -qF "$(cat /proc/sys/kernel/hostname)"'
-ok "selftest.sh: no broker set yet is a warning, not a problem" 'echo "$ST" | grep -qF -- "- \`WARN\` **Broker or PC**: not set yet" &&
+ok "selftest.sh: no broker set yet is a warning, not a problem" 'echo "$ST" |
+  grep -qF -- "- \`WARN\` **Broker or PC**: not set yet" &&
   ! echo "$ST" | grep -q "FAIL\` \*\*Broker"'
 # the kernel errors listed (a count alone says nothing to fix): different messages once, MAC and IP taken out
-mkdir -p /tmp/fakejc && printf '#!/bin/sh\ncase "$*" in *"-p err"*) printf "%%s\n" "e1000e 0000:00:1f.6 eth0: NIC hang, mac 3c:52:82:aa:bb:cc" "e1000e 0000:00:1f.6 eth0: NIC hang, mac 3c:52:82:aa:bb:cc" "nfs: server 10.1.2.3 not responding" ;; esac\n' >/tmp/fakejc/journalctl && chmod +x /tmp/fakejc/journalctl
+mkdir -p /tmp/fakejc &&
+  printf '#!/bin/sh\ncase "$*" in *"-p err"*) printf "%%s\n" "e1000e 0000:00:1f.6 eth0: NIC hang, mac 3c:52:82:aa:bb:cc" "e1000e 0000:00:1f.6 eth0: NIC hang, mac 3c:52:82:aa:bb:cc" "nfs: server 10.1.2.3 not responding" ;; esac\n' >/tmp/fakejc/journalctl &&
+  chmod +x /tmp/fakejc/journalctl
 ST2=$(PATH=/tmp/fakejc:$PATH $OTR/selftest.sh 2>/dev/null)
-ok "selftest.sh: the kernel errors listed under their count, each once, MAC and IP addresses taken out" 'echo "$ST2" | grep -qF "**Kernel errors**: 3 since boot" &&
-  [ "$(echo "$ST2" | grep -c "NIC hang, mac <mac>")" = 1 ] && echo "$ST2" | grep -qF "nfs: server <ip> not responding" && ! echo "$ST2" | grep -qE "3c:52:82|10\.1\.2\.3"'
+ok "selftest.sh: the kernel errors listed under their count, each once, MAC and IP addresses taken out" 'echo "$ST2" |
+  grep -qF "**Kernel errors**: 3 since boot" &&
+  [ "$(echo "$ST2" | grep -c "NIC hang, mac <mac>")" = 1 ] && echo "$ST2" |
+    grep -qF "nfs: server <ip> not responding" && ! echo "$ST2" | grep -qE "3c:52:82|10\.1\.2\.3"'
 rm -rf /tmp/fakejc
 # updates from the folder need the folder itself: refused without one, with or without an account (the account alone
 # does not name a folder), accepted with it
@@ -173,9 +212,11 @@ ok "no folder and no account: folder updates refused" '! check x "$(printf "UPDA
 CF=$OTR_ETC/smb.cred
 mkdir -p "$(dirname "$CF")"
 printf 'username=svc\npassword=x\n' >"$CF"
-ok "no folder, account only in the credentials file: folder updates still refused" '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
+ok "no folder, account only in the credentials file: folder updates still refused" \
+  '! check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=")"'
 rm -f "$CF"
-ok "a folder set: folder updates accepted" 'check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=//fs.example.test/Devices")"'
+ok "a folder set: folder updates accepted" \
+  'check x "$(printf "UPDATE_FROM=share\nMGMT_SHARE=//fs.example.test/Devices")"'
 ok "RDP_EXTRA with shell characters refused" '! check x "RDP_EXTRA=/foo;reboot"'
 # the messages follow the language the device is using
 printf 'LANGUAGE=it\n' >/etc/openthinrdp/openthinrdp.conf
@@ -186,21 +227,29 @@ ok "messages in Italian" '$OTR/save-config.sh "$T" --print 2>&1 | grep -q "Nome 
 # --- normalization: the stored form
 printf 'USB_MODE=Dischi\nUSB_REDIRECT=1EAF:0009,346d:5678\nNTP=a.example.com;b.example.com\nSECURITY_UPDATES=Yes\nPOWER_ON_DAYS=5,1,3\nSHUTDOWN_SECS=030\n' >"$T"
 P=$($OTR/save-config.sh "$T" --print 2>&1)
-ok "aliases and separators normalized" 'echo "$P" | grep -qx "USB_MODE=disks" && echo "$P" | grep -qx "USB_REDIRECT=1eaf:0009 346d:5678" && echo "$P" | grep -qx "NTP=a.example.com b.example.com" &&
-  echo "$P" | grep -qx "SECURITY_UPDATES=on" && echo "$P" | grep -qx "POWER_ON_DAYS=135" && echo "$P" | grep -qx "SHUTDOWN_SECS=30"'
+ok "aliases and separators normalized" 'echo "$P" | grep -qx "USB_MODE=disks" && echo "$P" |
+  grep -qx "USB_REDIRECT=1eaf:0009 346d:5678" && echo "$P" | grep -qx "NTP=a.example.com b.example.com" &&
+  echo "$P" | grep -qx "SECURITY_UPDATES=on" && echo "$P" | grep -qx "POWER_ON_DAYS=135" && echo "$P" |
+    grep -qx "SHUTDOWN_SECS=30"'
 # time zone: a zone the image has, nothing else
-ok "time zone: Europe/Amsterdam and UTC accepted, a made-up zone or a path refused" 'check x "TIMEZONE=Europe/Amsterdam" && check x "TIMEZONE=UTC" && check x "TIMEZONE=" &&
-  ! check x "TIMEZONE=Mars/Base" && ! check x "TIMEZONE=../../etc/passwd" && ! check x "TIMEZONE=Europe/../../etc/passwd"'
+ok "time zone: Europe/Amsterdam and UTC accepted, a made-up zone or a path refused" \
+  'check x "TIMEZONE=Europe/Amsterdam" && check x "TIMEZONE=UTC" && check x "TIMEZONE=" &&
+  ! check x "TIMEZONE=Mars/Base" && ! check x "TIMEZONE=../../etc/passwd" &&
+    ! check x "TIMEZONE=Europe/../../etc/passwd"'
 # report interval: 2 to 30 minutes, applied as a drop-in of the timer; reports spread at random (a large fleet)
-ok "REPORT_INTERVAL: 2 to 30 minutes, 5 when empty" 'check x "REPORT_INTERVAL=10" && check x "REPORT_INTERVAL=" && ! check x "REPORT_INTERVAL=1" && ! check x "REPORT_INTERVAL=31" && ! check x "REPORT_INTERVAL=x"'
+ok "REPORT_INTERVAL: 2 to 30 minutes, 5 when empty" 'check x "REPORT_INTERVAL=10" && check x "REPORT_INTERVAL=" &&
+  ! check x "REPORT_INTERVAL=1" && ! check x "REPORT_INTERVAL=31" && ! check x "REPORT_INTERVAL=x"'
 printf 'REPORT_INTERVAL=10\n' >/etc/openthinrdp/openthinrdp.conf
-ok "REPORT_INTERVAL: said in the report, a minute at random on top of the timer" 'grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && reportrun && grep -qx REPORT_INTERVAL=10 /run/openthinrdp-status.txt'
+ok "REPORT_INTERVAL: said in the report, a minute at random on top of the timer" \
+  'grep -qx "RandomizedDelaySec=60" /etc/systemd/system/openthinrdp-report.timer && reportrun &&
+  grep -qx REPORT_INTERVAL=10 /run/openthinrdp-status.txt'
 : >/etc/openthinrdp/openthinrdp.conf
 um_of() {
   printf 'USB_MODE=%s\n' "$1" >"$T"
   $OTR/save-config.sh "$T" --print 2>&1 | sed -n 's/^USB_MODE=//p'
 }
-ok "USB_MODE auto, all and disks kept, anything else is all" '[ "$(um_of Auto)" = auto ] && [ "$(um_of disks)" = disks ] && [ "$(um_of all)" = all ] && [ "$(um_of garbage)" = all ]'
+ok "USB_MODE auto, all and disks kept, anything else is all" '[ "$(um_of Auto)" = auto ] &&
+  [ "$(um_of disks)" = disks ] && [ "$(um_of all)" = all ] && [ "$(um_of garbage)" = all ]'
 
 : >/etc/openthinrdp/openthinrdp.conf
 printf 'NETMODE=Statico\nIPADDR=192.0.2.10\nNETMASK=255.255.255.0\nGATEWAY=192.0.2.1\nDNS1=192.0.2.53\n' >"$T"
@@ -211,19 +260,24 @@ tr_of() {
   printf 'TRANSPORT=%s\n' "$1" >"$T"
   $OTR/save-config.sh "$T" --print 2>&1 | sed -n 's/^TRANSPORT=//p'
 }
-ok "transport modes kept, anything else is auto" '[ "$(tr_of UDP)" = udp ] && [ "$(tr_of tcp)" = tcp ] && [ "$(tr_of auto)" = auto ] && [ "$(tr_of garbage)" = auto ]'
+ok "transport modes kept, anything else is auto" '[ "$(tr_of UDP)" = udp ] && [ "$(tr_of tcp)" = tcp ] &&
+  [ "$(tr_of auto)" = auto ] && [ "$(tr_of garbage)" = auto ]'
 au_of() {
   printf 'RDP_AUTH=%s\n' "$1" >"$T"
   $OTR/save-config.sh "$T" --print 2>&1 | sed -n 's/^RDP_AUTH=//p'
 }
-ok "authentication kerberos and ntlm kept, anything else is negotiate" '[ "$(au_of Kerberos)" = kerberos ] && [ "$(au_of ntlm)" = ntlm ] && [ "$(au_of garbage)" = negotiate ]'
+ok "authentication kerberos and ntlm kept, anything else is negotiate" '[ "$(au_of Kerberos)" = kerberos ] &&
+  [ "$(au_of ntlm)" = ntlm ] && [ "$(au_of garbage)" = negotiate ]'
 mm_of() {
   printf 'MULTIMON=%s\n' "$1" >"$T"
   $OTR/save-config.sh "$T" --print 2>&1 | sed -n 's/^MULTIMON=//p'
 }
 ok "MULTIMON auto or off" '[ "$(mm_of off)" = off ] && [ "$(mm_of AUTO)" = auto ] && [ "$(mm_of garbage)" = auto ]'
-ok "secrets printed only as a hash" 'printf "WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123\nMGMT_USER=svc\nMGMT_PASSWORD=Secret|1\n" > "$T"; P=$($OTR/save-config.sh "$T" --print 2>&1); ! echo "$P" | grep -q "Secret|1" &&
-  ! echo "$P" | grep -q "$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")" && echo "$P" | grep -Eq "^MGMT_PASSWORD=[0-9a-f]{64}$"'
+ok "secrets printed only as a hash" \
+  'printf "WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123\nMGMT_USER=svc\nMGMT_PASSWORD=Secret|1\n" > "$T";
+  P=$($OTR/save-config.sh "$T" --print 2>&1); ! echo "$P" | grep -q "Secret|1" &&
+  ! echo "$P" | grep -q "$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")" && echo "$P" |
+    grep -Eq "^MGMT_PASSWORD=[0-9a-f]{64}$"'
 ok "management user without any password refused" '! check x "MGMT_USER=svc"'
 ok "management password without user refused" '! check x "MGMT_PASSWORD=x"'
 
@@ -231,7 +285,8 @@ ok "management password without user refused" '! check x "MGMT_PASSWORD=x"'
 : >/etc/openthinrdp/openthinrdp.conf
 printf 'BROKER=rdbroker.example.com\nDEFAULT_USER=alice\n' >"$T"
 ok "save works" '$OTR/save-config.sh "$T" >/dev/null 2>&1'
-ok "device file has the given keys" 'grep -qx "BROKER=rdbroker.example.com" $OTR_CONF && grep -qx "DEFAULT_USER=alice" $OTR_CONF'
+ok "device file has the given keys" 'grep -qx "BROKER=rdbroker.example.com" $OTR_CONF &&
+  grep -qx "DEFAULT_USER=alice" $OTR_CONF'
 ok "device file has no other keys" '[ "$(grep -c "^[A-Z]" $OTR_CONF)" = 2 ]'
 
 # The device file holds the choices of this device, not a copy of the site file and the defaults: a key whose value is
@@ -242,13 +297,17 @@ ok "device file has no other keys" '[ "$(grep -c "^[A-Z]" $OTR_CONF)" = 2 ]'
 printf 'LANGUAGE=zh\nKEYBOARD=cn\nTIMEZONE=Asia/Shanghai\nTITLE=远程桌面\n' >/etc/openthinrdp/site.conf
 : >"$T"
 $OTR/save-config.sh "$T" --print >/tmp/all-fields.conf 2>/dev/null
-ok "a whole screen sent back unchanged stores nothing (ANON_STATS only: the question of the first start answered)" '$OTR/save-config.sh /tmp/all-fields.conf >/dev/null 2>&1; [ "$(grep "^[A-Z]" $OTR_CONF | grep -vc "^ANON_STATS=")" = 0 ]'
+ok "a whole screen sent back unchanged stores nothing (ANON_STATS only: the question of the first start answered)" \
+  '$OTR/save-config.sh /tmp/all-fields.conf >/dev/null 2>&1;
+  [ "$(grep "^[A-Z]" $OTR_CONF | grep -vc "^ANON_STATS=")" = 0 ]'
 printf 'BROKER=rdbroker.example.com:3390\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "a key that differs from the site file is stored" 'grep -qx "BROKER=rdbroker.example.com:3390" $OTR_CONF && [ "$(grep "^[A-Z]" $OTR_CONF | grep -vc "^ANON_STATS=")" = 1 ]'
+ok "a key that differs from the site file is stored" 'grep -qx "BROKER=rdbroker.example.com:3390" $OTR_CONF &&
+  [ "$(grep "^[A-Z]" $OTR_CONF | grep -vc "^ANON_STATS=")" = 1 ]'
 printf 'LANGUAGE=zh\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "a value equal to the site file is not stored (and an old copy is dropped)" '! grep -q "^LANGUAGE=" $OTR_CONF && [ "$(cfg LANGUAGE)" = zh ]'
+ok "a value equal to the site file is not stored (and an old copy is dropped)" '! grep -q "^LANGUAGE=" $OTR_CONF &&
+  [ "$(cfg LANGUAGE)" = zh ]'
 printf 'BROKER=\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "clearing a key removes it from the device file" '! grep -q "^BROKER=" $OTR_CONF'
@@ -258,18 +317,21 @@ ok "clearing a key removes it from the device file" '! grep -q "^BROKER=" $OTR_C
 CRED=/etc/openthinrdp/smb.cred
 printf 'MGMT_USER=EXAMPLE\\svc-tc\nMGMT_PASSWORD=p|w=x y\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "smb.cred written with user, domain and password" 'grep -qx "username=svc-tc" $CRED && grep -qx "password=p|w=x y" $CRED && grep -qx "domain=EXAMPLE" $CRED'
+ok "smb.cred written with user, domain and password" 'grep -qx "username=svc-tc" $CRED &&
+  grep -qx "password=p|w=x y" $CRED && grep -qx "domain=EXAMPLE" $CRED'
 ok "smb.cred root only" '[ "$(stat -c %a $CRED)" = 600 ]'
 ok "user in the settings, password not" 'grep -qx "MGMT_USER=EXAMPLE\\\\svc-tc" $OTR_CONF && ! grep -q "p|w" $OTR_CONF'
 printf 'MGMT_USER=other@corp.example\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
-ok "user@domain, an empty password keeps the saved one" 'grep -qx "username=other" $CRED && grep -qx "domain=corp.example" $CRED && grep -qx "password=p|w=x y" $CRED'
+ok "user@domain, an empty password keeps the saved one" 'grep -qx "username=other" $CRED &&
+  grep -qx "domain=corp.example" $CRED && grep -qx "password=p|w=x y" $CRED'
 sed -i '/^MGMT_USER=/d' $OTR_CONF
 # --- central configuration: a file written on Windows (BOM, CRLF, spaces, case, commas)
 printf '\xEF\xBB\xBF; common settings\r\nUSB_MODE = Dischi\r\nUSB_REDIRECT=1EAF:0009, 346D:5678\r\nHOSTNAME=not-allowed-here\r\nNTP=a.example.com,b.example.com\r\n' >$OTR_LIB/central-common.conf
 $OTR/run settings.folder
 ok "central applied" 'grep -q "^applied" $OTR_LIB/central-status'
-ok "values stored normalized" 'grep -qx "USB_MODE=disks" $OTR_CONF && grep -qx "USB_REDIRECT=1eaf:0009 346d:5678" $OTR_CONF'
+ok "values stored normalized" 'grep -qx "USB_MODE=disks" $OTR_CONF &&
+  grep -qx "USB_REDIRECT=1eaf:0009 346d:5678" $OTR_CONF'
 ok "HOSTNAME ignored in common.conf" '! grep -q "^HOSTNAME" $OTR_CONF && [ "$(hostname)" != not-allowed-here ]'
 printf 'VPN_ADDRESS=10.8.0.99/24\r\n' >>$OTR_LIB/central-common.conf
 $OTR/run settings.folder
@@ -279,7 +341,9 @@ $OTR/run settings.folder
 # a setting this version does not know yet (written by a newer manager): left out, the rest applied as before
 printf 'SOME_FUTURE_SETTING=on\r\n' >>$OTR_LIB/central-common.conf
 $OTR/run settings.folder
-ok "a setting unknown to this version (a newer manager) is left out, the central settings still applied" 'grep -qE "^(applied|in line)" $OTR_LIB/central-status && ! grep -q "^SOME_FUTURE_SETTING" $OTR_CONF && grep -qx "USB_MODE=disks" $OTR_CONF'
+ok "a setting unknown to this version (a newer manager) is left out, the central settings still applied" \
+  'grep -qE "^(applied|in line)" $OTR_LIB/central-status && ! grep -q "^SOME_FUTURE_SETTING" $OTR_CONF &&
+  grep -qx "USB_MODE=disks" $OTR_CONF'
 sed -i '/^SOME_FUTURE_SETTING/d' $OTR_LIB/central-common.conf
 $OTR/run settings.folder
 $OTR/run settings.folder
@@ -291,12 +355,14 @@ ok "no event on repeated runs" '[ "$(grep -c "central configuration applied" $OT
 printf 'SHUTDOWN_SECS=99999\r\n' >$OTR_LIB/central-host.conf
 $OTR/run settings.folder
 $OTR/run settings.folder
-ok "invalid central refused once" 'grep -q "^REJECTED" $OTR_LIB/central-status && [ "$(grep -c "REJECTED" $OTR_EVENTS)" = 1 ]'
+ok "invalid central refused once" 'grep -q "^REJECTED" $OTR_LIB/central-status &&
+  [ "$(grep -c "REJECTED" $OTR_EVENTS)" = 1 ]'
 ok "previous configuration kept" 'grep -qx "USB_MODE=disks" $OTR_CONF'
 # a refused value that is also a secret never reaches the events or the status (which is copied to the shared folder)
 printf 'MGMT_PASSWORD=hunter2zz:bad\r\nBROKER_FALLBACK=hunter2zz:bad\r\n' >$OTR_LIB/central-host.conf
 $OTR/run settings.folder
-ok "a refused value that is a secret is hidden in the events and the status" 'grep -q "^REJECTED" $OTR_LIB/central-status && ! grep -q "hunter2zz" $OTR_LIB/central-status $OTR_EVENTS'
+ok "a refused value that is a secret is hidden in the events and the status" \
+  'grep -q "^REJECTED" $OTR_LIB/central-status && ! grep -q "hunter2zz" $OTR_LIB/central-status $OTR_EVENTS'
 printf 'SHUTDOWN_SECS=99999\r\n' >$OTR_LIB/central-host.conf
 printf 'HOSTNAME=kiosk-test\r\n' >$OTR_LIB/central-host.conf
 $OTR/run settings.folder
@@ -306,9 +372,11 @@ ok "host file may set HOSTNAME" 'grep -q "^applied" $OTR_LIB/central-status'
 printf 'USB_MODE=all\r\nSHUTDOWN_SECS=45\r\nHOSTNAME=from-group\r\nDEVICE_GROUP=other\r\n' >$OTR_LIB/central-group.conf
 printf 'HOSTNAME=kiosk-test\r\nSHUTDOWN_SECS=50\r\n' >$OTR_LIB/central-host.conf
 $OTR/run settings.folder
-ok "group: its values win over common.conf (all = the default: in effect, not stored in the device file)" '[ "$(cfg USB_MODE)" = all ]'
+ok "group: its values win over common.conf (all = the default: in effect, not stored in the device file)" \
+  '[ "$(cfg USB_MODE)" = all ]'
 ok "group: the file of the device wins over the group" 'grep -qx "SHUTDOWN_SECS=50" $OTR_CONF'
-ok "group: may not set HOSTNAME or DEVICE_GROUP" '[ "$(hostname)" != from-group ] && ! grep -q "^DEVICE_GROUP=other" $OTR_CONF'
+ok "group: may not set HOSTNAME or DEVICE_GROUP" '[ "$(hostname)" != from-group ] &&
+  ! grep -q "^DEVICE_GROUP=other" $OTR_CONF'
 rm -f $OTR_LIB/central-group.conf
 printf 'HOSTNAME=kiosk-test\r\n' >$OTR_LIB/central-host.conf
 $OTR/run settings.folder
@@ -319,7 +387,8 @@ mv $OTR_LIB/central-common.conf /tmp/cc.g
 rm -f $OTR_LIB/central-host.conf
 printf 'SHUTDOWN_SECS=46\r\n' >$OTR_LIB/central-group.conf
 $OTR/run settings.folder
-ok "group: the file of a group alone is applied" 'grep -qx "SHUTDOWN_SECS=46" $OTR_CONF && grep -q "^applied" $OTR_LIB/central-status'
+ok "group: the file of a group alone is applied" 'grep -qx "SHUTDOWN_SECS=46" $OTR_CONF &&
+  grep -q "^applied" $OTR_LIB/central-status'
 rm -f $OTR_LIB/central-group.conf
 mv /tmp/cc.g $OTR_LIB/central-common.conf
 printf 'HOSTNAME=kiosk-test\r\n' >$OTR_LIB/central-host.conf
@@ -334,14 +403,16 @@ $OTR/run settings.folder
 ok "a local change of a central key is overwritten" 'grep -qx "USB_MODE=disks" $OTR_CONF'
 printf 'NTP=a.example.com\n' >$OTR_LIB/central-common.conf # USB_MODE removed from common.conf
 $OTR/run settings.folder
-ok "a key removed centrally leaves the device settings" '! grep -q "^USB_MODE=" $OTR_CONF && [ "$(cfg USB_MODE)" = all ]'
+ok "a key removed centrally leaves the device settings" '! grep -q "^USB_MODE=" $OTR_CONF &&
+  [ "$(cfg USB_MODE)" = all ]'
 ok "the release is logged" 'grep -q "back to the defaults: USB_MODE" $OTR_EVENTS'
 ok "the other central key stays" 'grep -qx "NTP=a.example.com" $OTR_CONF'
 printf 'WEB_BUTTON=app\nWEB_URL=https://intranet.example.com/\n' >$OTR_LIB/central-common.conf
 $OTR/run settings.folder
 printf 'WEB_BUTTON=app\n' >$OTR_LIB/central-common.conf # URL removed, button kept: not valid
 $OTR/run settings.folder
-ok "an invalid release is refused and the key kept" 'grep -q "^WEB_URL=https://intranet.example.com/" $OTR_CONF && grep -q "NOT released" $OTR_EVENTS'
+ok "an invalid release is refused and the key kept" 'grep -q "^WEB_URL=https://intranet.example.com/" $OTR_CONF &&
+  grep -q "NOT released" $OTR_EVENTS'
 ok "the refused key stays managed for the next run" 'grep -qx WEB_URL $OTR_LIB/central-managed'
 : >$OTR_LIB/central-common.conf
 $OTR/run settings.folder
@@ -351,8 +422,11 @@ printf 'WIFI=on\nWIFI_SSID=Office\nWIFI_PSK=password123\nWIFI_SSID_2=Branch\nWIF
 $OTR/run settings.folder
 PSK1=$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")
 PSK2=$(wpa_passphrase Branch password456 | sed -n "s/^[[:space:]]*psk=//p")
-ok "central Wi-Fi key applied with its real value (the expected hash made first; the second central network too)" '[ "${#PSK1}" = 64 ] && [ "${#PSK2}" = 64 ] && grep -q "psk=$PSK1" /etc/wpa_supplicant/openthinrdp-wifi.conf && grep -q "psk=$PSK2" /etc/wpa_supplicant/openthinrdp-wifi.conf'
-ok "central management password applied, hidden in the events (each secret by its own name)" 'grep -qx "password=Central-Pw" /etc/openthinrdp/smb.cred && grep -q "MGMT_PASSWORD(hidden)" $OTR_EVENTS &&
+ok "central Wi-Fi key applied with its real value (the expected hash made first; the second central network too)" \
+  '[ "${#PSK1}" = 64 ] && [ "${#PSK2}" = 64 ] && grep -q "psk=$PSK1" /etc/wpa_supplicant/openthinrdp-wifi.conf &&
+  grep -q "psk=$PSK2" /etc/wpa_supplicant/openthinrdp-wifi.conf'
+ok "central management password applied, hidden in the events (each secret by its own name)" \
+  'grep -qx "password=Central-Pw" /etc/openthinrdp/smb.cred && grep -q "MGMT_PASSWORD(hidden)" $OTR_EVENTS &&
   ! grep -q "Central-Pw" $OTR_EVENTS && grep -q " WIFI_PSK_2(hidden)" $OTR_EVENTS && ! grep -q "(hidden)_2" $OTR_EVENTS'
 N=$(grep -c "central configuration applied" $OTR_EVENTS)
 $OTR/run settings.folder
@@ -372,15 +446,23 @@ sed -i '/^MGMT_SHARE=/d' $OTR_CONF
 # --- status file: no Wi-Fi key, PIN only as (set)
 printf 'SETTINGS_PIN_SHA256=%s\n' "$(printf 1234 | sha256sum | cut -c1-64)" >>$OTR_CONF
 reportrun
-ok "status written (by this run of report.sh, which ended well)" '[ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ]'
-ok "PIN hash not in the status" '! grep -q "$(printf 1234 | sha256sum | cut -c1-64)" /run/openthinrdp-status.txt && grep -qx "CFG_SETTINGS_PIN_SHA256=(set)" /run/openthinrdp-status.txt'
+ok "status written (by this run of report.run, which ended well)" '[ "$REPORT_RC" = 0 ] &&
+  [ -s /run/openthinrdp-status.txt ]'
+ok "PIN hash not in the status" '! grep -q "$(printf 1234 | sha256sum | cut -c1-64)" /run/openthinrdp-status.txt &&
+  grep -qx "CFG_SETTINGS_PIN_SHA256=(set)" /run/openthinrdp-status.txt'
 sed -i '/^SETTINGS_PIN_SHA256=/d' $OTR_CONF
 rm -f $OTR_PIN $OTR_PIN_SITE
 # (the names of the secret keys may appear in the events, "WIFI_PSK(hidden)": never their values)
-ok "no Wi-Fi key in the status" '! grep -qE "password123|$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")" /run/openthinrdp-status.txt && ! grep -q "^CFG_WIFI_PSK" /run/openthinrdp-status.txt'
-ok "no management password in the status" '! grep -qE "Central-Pw|p\|w=x" /run/openthinrdp-status.txt && ! grep -q "^CFG_MGMT_PASSWORD" /run/openthinrdp-status.txt'
-ok "selftest.sh: without an address DNS and the broker are not checked (one problem, not three)" 'mkdir -p /tmp/fakeip && printf "#!/bin/sh\nexit 0\n" > /tmp/fakeip/ip && chmod +x /tmp/fakeip/ip &&
+ok "no Wi-Fi key in the status" \
+  '! grep -qE "password123|$(wpa_passphrase Office password123 | sed -n "s/^[[:space:]]*psk=//p")" /run/openthinrdp-status.txt &&
+  ! grep -q "^CFG_WIFI_PSK" /run/openthinrdp-status.txt'
+ok "no management password in the status" '! grep -qE "Central-Pw|p\|w=x" /run/openthinrdp-status.txt &&
+  ! grep -q "^CFG_MGMT_PASSWORD" /run/openthinrdp-status.txt'
+ok "selftest.sh: without an address DNS and the broker are not checked (one problem, not three)" \
+  'mkdir -p /tmp/fakeip && printf "#!/bin/sh\nexit 0\n" > /tmp/fakeip/ip && chmod +x /tmp/fakeip/ip &&
   cp $OTR_CONF /tmp/conf.st && printf "BROKER=pc.example.test\n" > $OTR_CONF &&
-  S3=$(PATH=/tmp/fakeip:$PATH $OTR/selftest.sh 2>/dev/null); cp /tmp/conf.st $OTR_CONF; rm -rf /tmp/fakeip; echo "$S3" | grep -qF -- "- \`FAIL\` **IP address**: none on the main card" &&
-  echo "$S3" | grep -qF -- "- \`WARN\` **DNS**: not checked: no address" && echo "$S3" | grep -qF -- "- \`WARN\` **Broker or PC**: set, not checked: no address" &&
+  S3=$(PATH=/tmp/fakeip:$PATH $OTR/selftest.sh 2>/dev/null); cp /tmp/conf.st $OTR_CONF; rm -rf /tmp/fakeip; echo "$S3" |
+    grep -qF -- "- \`FAIL\` **IP address**: none on the main card" &&
+  echo "$S3" | grep -qF -- "- \`WARN\` **DNS**: not checked: no address" && echo "$S3" |
+    grep -qF -- "- \`WARN\` **Broker or PC**: set, not checked: no address" &&
   ! echo "$S3" | grep -qE "FAIL.*\*\*(DNS|Broker)"'

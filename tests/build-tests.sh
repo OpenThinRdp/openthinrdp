@@ -17,15 +17,26 @@ fwc() { (
 ) >$BD/out 2>&1; }
 ok "ISO check: the system without the firmware files, the firmware squashfs with all of them: passes" 'fwc'
 echo usr/lib/firmware/b.bin >>$BD/sys
-ok "ISO check: a firmware file left in the system fails it, named" '! fwc && grep -q "firmware files still in .*/sys: usr/lib/firmware/b.bin" $BD/out'
+ok "ISO check: a firmware file left in the system fails it, named" '! fwc &&
+  grep -q "firmware files still in .*/sys: usr/lib/firmware/b.bin" $BD/out'
 printf 'usr/bin/x\n' >$BD/sys
 echo usr/lib/firmware/a.bin >$BD/fw
-ok "ISO check: a file missing from the firmware squashfs fails it, named" '! fwc && grep -q "lacks files: usr/lib/firmware/b.bin" $BD/out'
+ok "ISO check: a file missing from the firmware squashfs fails it, named" '! fwc &&
+  grep -q "lacks files: usr/lib/firmware/b.bin" $BD/out'
 cp $BD/list $BD/fw
 rm $BD/sys
-ok "ISO check: a system squashfs that cannot be read fails it (not \"no firmware in it\")" '! fwc && grep -q "cannot be listed: Could not open" $BD/out'
+ok "ISO check: a system squashfs that cannot be read fails it (not \"no firmware in it\")" '! fwc &&
+  grep -q "cannot be listed: Could not open" $BD/out'
 : >$BD/sys
 ok "ISO check: an empty list fails it" '! fwc && grep -q "cannot be listed" $BD/out'
+# the FreeRDP of an image: a value of build.conf nobody knows stops the build
+frp() { (
+  apt-get() { echo "apt $*"; }
+  eval "$(fn /src/image/chroot.sh freerdp)"
+  FREERDP_FROM=$1 freerdp
+); }
+ok "image: FREERDP_FROM=debian takes Debian's FreeRDP, a value not known stops the build and installs nothing" \
+  '[[ $(frp debian) == "apt install"* ]] && ! o=$(frp bakports) && [[ $o != *"apt "* && $o == *"not known"* ]]'
 # the signature of a release, with keys of the test
 (
   export GNUPGHOME=$BD/gpg
@@ -41,15 +52,19 @@ latest() {
 }
 sigrel() { SIGN_KEYS=$BD/keys bash /src/management/publish/sign-release.sh "$1" $BD/r $BD/pq.key >$BD/out 2>&1; }
 latest 9.1.0
-ok "release signature: LATEST.txt of the version of the tag, with the project's signature, gets the post-quantum one" 'sigrel v9.1.0 && pq_verify $BD/r/LATEST.txt $BD/r/LATEST.txt.mldsa $BD/keys/openthinrdp-release-mldsa.pem'
+ok "release signature: LATEST.txt of the version of the tag, with the project's signature, gets the post-quantum one" \
+  'sigrel v9.1.0 && pq_verify $BD/r/LATEST.txt $BD/r/LATEST.txt.mldsa $BD/keys/openthinrdp-release-mldsa.pem'
 latest 9.0.0
-ok "release signature: an older signed LATEST.txt attached to a newer release is not signed" '! sigrel v9.1.0 && grep -q "is of version 9.0.0: not signed" $BD/out && [ ! -e $BD/r/LATEST.txt.mldsa ]'
+ok "release signature: an older signed LATEST.txt attached to a newer release is not signed" '! sigrel v9.1.0 &&
+  grep -q "is of version 9.0.0: not signed" $BD/out && [ ! -e $BD/r/LATEST.txt.mldsa ]'
 latest 9.1.0
 echo "security=yes" >>$BD/r/LATEST.txt
-ok "release signature: a LATEST.txt changed after its signature is not signed" '! sigrel v9.1.0 && grep -q "no good signature of the project key" $BD/out && [ ! -e $BD/r/LATEST.txt.mldsa ]'
+ok "release signature: a LATEST.txt changed after its signature is not signed" '! sigrel v9.1.0 &&
+  grep -q "no good signature of the project key" $BD/out && [ ! -e $BD/r/LATEST.txt.mldsa ]'
 latest 9.1.0
 mv $BD/keys/openthinrdp-release-mldsa.pem $BD/pq.pem
-ok "release signature: without the public key the devices have, there is nothing to compare with: not signed" '! sigrel v9.1.0 && [ ! -e $BD/r/LATEST.txt.mldsa ]'
+ok "release signature: without the public key the devices have, there is nothing to compare with: not signed" \
+  '! sigrel v9.1.0 && [ ! -e $BD/r/LATEST.txt.mldsa ]'
 mv $BD/pq.pem $BD/keys/openthinrdp-release-mldsa.pem
 # the source of a package of Debian, from an archive that is a folder
 SRC=$BD/archive/pool/main/t/tool
@@ -63,12 +78,18 @@ fetch() (
   curl() { cp "${6#file://}" "$5" 2>/dev/null; } # curl -fsSL --retry 3 -o FILE ADDRESS
   debian_source tool 1 "$1"
 ) >$BD/out 2>&1
-ok "Debian source: the version asked, by the sum of its .dsc, unpacked in a folder of its name" 'fetch "$(sha256sum <$SRC/tool_1.dsc | cut -d" " -f1)" && [ -s $BD/unpack/tool/tool_1.debian.tar.xz ]'
-ok "Debian source: another sum stops the build, nothing is unpacked" '! fetch 1234 && grep -q "tool 1 not found with its SHA-256" $BD/out && [ ! -e $BD/unpack/tool ]'
+ok "Debian source: the version asked, by the sum of its .dsc, unpacked in a folder of its name" \
+  'fetch "$(sha256sum <$SRC/tool_1.dsc | cut -d" " -f1)" && [ -s $BD/unpack/tool/tool_1.debian.tar.xz ]'
+ok "Debian source: another sum stops the build, nothing is unpacked" '! fetch 1234 &&
+  grep -q "tool 1 not found with its SHA-256" $BD/out && [ ! -e $BD/unpack/tool ]'
 # the workflow cannot run here (GitHub): source checks of what protects the key
 W=/src/.github/workflows/release-pq-sign.yml
-ok "release workflow: the action by commit, the image by digest, no network while the key is mounted, the signing through sign-release.sh" '! grep -E "uses: " $W | grep -vqE "uses: [^@]+@[0-9a-f]{40}( |$)" && grep -q "FROM debian:trixie@sha256:[0-9a-f]\{64\}" $W &&
-  [ "$(grep -c "docker run" $W)" = 1 ] && grep -q "docker run --rm --network none " $W && grep -q "bash /src/management/publish/sign-release.sh \"\$TAG\" /w/r /w/k.pem" $W &&
+ok "release workflow: the action by commit, the image by digest, no network while the key is mounted, the signing through sign-release.sh" \
+  '! grep -E "uses: " $W | grep -vqE "uses: [^@]+@[0-9a-f]{40}( |$)" &&
+  grep -q "FROM debian:trixie@sha256:[0-9a-f]\{64\}" $W &&
+  [ "$(grep -c "docker run" $W)" = 1 ] && grep -q "docker run --rm --network none " $W &&
+    grep -q "bash /src/management/publish/sign-release.sh \"\$TAG\" /w/r /w/k.pem" $W &&
   [ "$(grep -n "docker build" $W | cut -d: -f1)" -lt "$(grep -n "> \"\$W/k.pem\"" $W | cut -d: -f1)" ]'
-ok "ISO build from a git checkout: the script build.sh runs by itself is executable" '[ -x /src/image/x11-tools/build-deb.sh ]'
+ok "ISO build from a git checkout: the script build.sh runs by itself is executable" \
+  '[ -x /src/image/x11-tools/build-deb.sh ]'
 rm -rf $BD

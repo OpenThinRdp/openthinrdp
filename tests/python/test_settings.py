@@ -264,20 +264,6 @@ class Patterns(unittest.TestCase):
 
 
 class Apply(unittest.TestCase):
-    def test_hosts_is_written_whole_or_not_at_all(self) -> None:
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        hosts = Path(folder.name) / "hosts"
-        hosts.write_text("127.0.0.1\tlocalhost\n")
-        with (
-            mock.patch.object(apply, "HOSTS", hosts),
-            mock.patch.object(apply.socket, "gethostname", return_value="thin1"),
-            mock.patch.object(files.os, "fsync", side_effect=OSError(28, "No space left on device")),
-            self.assertRaises(OSError),
-        ):
-            apply.host_name("thin1", "")
-        self.assertEqual(hosts.read_text(), "127.0.0.1\tlocalhost\n")
-
     def test_a_save_that_waits_too_long_is_said_and_saves_nothing(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

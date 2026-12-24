@@ -51,8 +51,11 @@ sys.path.insert(0, "/opt/openthinrdp" if __import__("os").path.isdir("/opt/opent
 from pathlib import Path
 from otr import signed
 '"$1"'' "${@:2}"; }
-pq_verify() { signed_py 'sys.exit(not signed.Key("", Path(), Path(sys.argv[2])).signed_mldsa(Path(sys.argv[1])))' "$1" "$3"; }
-pq_fingerprint() { signed_py 'print(f := signed.mldsa_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not f)' "$1"; }
-key_fingerprint() { signed_py 'print(f := signed.openpgp_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not f)' "$1" 2>/dev/null; }
+pq_verify() { signed_py 'sys.exit(not signed.Key("", Path(), Path(sys.argv[2])).signed_mldsa(Path(sys.argv[1])))' "$1" "$3";
+  }
+pq_fingerprint() { signed_py 'print(f := signed.mldsa_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not f)' "$1";
+  }
+key_fingerprint() { signed_py 'print(f := signed.openpgp_fingerprint(Path(sys.argv[1]).read_bytes())); sys.exit(not f)' "$1" 2>/dev/null;
+  }
 OTR_PQ_PROJECT=/opt/openthinrdp/keys/openthinrdp-release-mldsa.pem
 OTR_PQ_SITE=/etc/openthinrdp/update-key-mldsa.pem

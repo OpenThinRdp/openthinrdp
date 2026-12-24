@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from otr import conf, elsewhere, files, hardware, paths
 from otr.report import about, machine, parts, pictures, run, session, share, status, summary
 from otr.report.share import Share
@@ -426,13 +427,14 @@ class Status(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         (Path(folder.name) / name).write_text(text)
-        for patch in (
-            mock.patch.object(paths, "KIOSK_RUN", Path(folder.name)),
-            mock.patch.object(about.device, "session", lambda: "mario"),
-            mock.patch.object(session.shell, "output", lambda *_, **__: ""),
-        ):
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (paths, "KIOSK_RUN", Path(folder.name)),
+                (about.device, "session", lambda: "mario"),
+                (session.shell, "output", lambda *_, **__: ""),
+            ),
+        )
         return about.Facts()
 
     def test_the_quality_from_numbers_only(self) -> None:

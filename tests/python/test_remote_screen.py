@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import fakes
 from fakes import Device
 from otr import remote_screen
 from otr.remote_screen import __main__ as command
@@ -60,9 +61,7 @@ def received(browser: io.BufferedReader) -> tuple[int, bytes]:
 class Bridged(unittest.TestCase):
     def setUp(self) -> None:
         self.said: list[str] = []
-        patcher = mock.patch.object(bridge, "log", self.said.append)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        fakes.patch_all(self, [(bridge, "log", self.said.append)])
         web = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, web)
         (web / "index.html").write_text("<html>viewer</html>")

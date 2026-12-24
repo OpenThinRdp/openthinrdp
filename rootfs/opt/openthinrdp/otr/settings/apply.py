@@ -55,7 +55,7 @@ def host_name(name: str, domain: str) -> None:
     if line not in new.split("\n"):
         new = f"{old}{'' if old.endswith('\n') or not old else '\n'}{line}\n"
     if new != old:
-        files.write(HOSTS, new)
+        HOSTS.write_bytes(files.to_bytes(new))  # in place: it can be a mount point, nothing takes its place
 
 
 def put_to_use(check: Check) -> list[str]:

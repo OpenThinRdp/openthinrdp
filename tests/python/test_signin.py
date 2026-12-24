@@ -201,16 +201,11 @@ class SignIn(unittest.TestCase):
         person = Path(folder.name, "p1")
         person.mkdir()
         (person / "user").write_text("till")
-        for name, new in (("PEOPLE", Path(folder.name)), ("TPM", Path("/dev/null"))):
-            patch = mock.patch.object(offer, name, new)
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(self, ((offer, "PEOPLE", Path(folder.name)), (offer, "TPM", Path("/dev/null"))))
 
     def badge(self) -> None:
         self.values |= {"SIGNIN": "badge", "SIGNIN_DESKTOP": "personal"}
-        patch = mock.patch.object(offer, "way", lambda _: offer.Way.BADGE)
-        patch.start()
-        self.addCleanup(patch.stop)
+        fakes.patch_all(self, [(offer, "way", lambda _: offer.Way.BADGE)])
 
     def test_a_badge_signs_in_and_the_next_one_ends_the_session(self) -> None:
         self.badge()

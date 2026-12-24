@@ -3,8 +3,8 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
+import fakes
 from otr import paths, texts
 
 ENGLISH = "LANG_NAME = E\nSIGNIN = Sign in\nHELP_X = c\nNEXT = Next\nHI = Hello %s\n"
@@ -17,10 +17,7 @@ class Files(unittest.TestCase):
         self.home = Path(folder.name)
         (self.home / "lang").mkdir()
         (self.home / "lang/en.txt").write_text(ENGLISH)
-        for name in ("HOME", "STATE"):
-            patch = mock.patch.object(paths, name, self.home / ("" if name == "HOME" else "state"))
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(self, ((paths, "HOME", self.home), (paths, "STATE", self.home / "state")))
 
     def test_a_translation_over_english(self) -> None:
         (self.home / "lang/xx.txt").write_bytes(

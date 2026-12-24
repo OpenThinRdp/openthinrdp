@@ -15,6 +15,7 @@ from unittest import mock
 
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gdk, Gtk
+import fakes
 from fakes import Uevents
 from otr import client, conf, device, events, hardware, net, paths, shell, texts, uevents
 from otr.kiosk import state, work
@@ -88,10 +89,7 @@ class Screens(unittest.TestCase):
         )
 
     def patch(self, *changes: tuple[object, str, object]) -> None:
-        for target, name, new in changes:
-            patcher = mock.patch.object(target, name, new)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        fakes.patch_all(self, changes)
 
     def layers(self) -> conf.Layers:
         layers = conf.Layers(())

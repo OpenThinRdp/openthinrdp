@@ -9,7 +9,7 @@ apt-get update -qq >/dev/null &&
   apt-get install -y -qq wpasupplicant iproute2 procps systemd python3 gnupg sqv openssl tzdata xauth nftables sudo fdisk >/dev/null 2>&1
 # software updates are fetched from local files: no test ever talks to GitHub
 # nor does the check of the security notice: nothing there either
-# and no test sends anonymous counts (report.sh starts stats.sh): to a closed local port
+# and no test sends anonymous counts (the report starts stats): to a closed local port
 export OTR_STATS_URL=http://127.0.0.1:9/count
 # (owned by root, as on a device: sudo refuses a sudoers file of another owner)
 cp -a --no-preserve=ownership /src/rootfs/. /
@@ -57,10 +57,8 @@ ok() { if eval "$2"; then PASS=$((PASS + 1)); else
   FAIL=$((FAIL + 1))
   echo "FAIL: $1"
 fi; }
-# report.sh with a new status file: the old one is removed first, so what the checks read was written by THIS run;
-# REPORT_RC is the status of report.sh (an error is said, and the tests that read the file then find it missing or
-# incomplete) xne: code cut out of a script of the system to be evaluated (eval "$(sed -n ... | xne)"): nothing cut out
-# is an error said, not an empty eval that tests nothing; the code goes on unchanged
+# xne: code cut out of a script of the system to be evaluated (eval "$(sed -n ... | xne)"): nothing cut out is an error
+# said, not an empty eval that tests nothing; the code goes on unchanged
 xne() {
   local t
   t=$(cat)
@@ -72,19 +70,22 @@ xne() {
 }
 # fn FILE NAME: the text of a function of a script (in the format of shfmt), for eval; one that is not there is an error
 # said
-fn() { awk -v start="^$2[(][)] [{]" '$0 ~ start { on = 1; one = /[;}] }$/ } on { print; if (one || /^}/ || /; }$/) exit }' "$1" | xne; }
+fn() { awk -v start="^$2[(][)] [{]" '$0 ~ start { on = 1; one = /[;}] }$/ } on { print; if (one || /^}/ || /; }$/) exit }' "$1" |
+  xne; }
 # none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a
 # pass, which "! grep" would call a pass
 none() {
   grep -q "$@" 2>/dev/null
   [ $? = 1 ]
 }
+# report.run with a new status file: the old one is removed first, so what the checks read was written by THIS run;
+# REPORT_RC is its status (an error is said, and the tests that read the file then find it missing or incomplete)
 reportrun() {
   rm -f /run/openthinrdp-status.txt
   $OTR/run report.run >/dev/null 2>&1
   REPORT_RC=$?
   [ "$REPORT_RC" = 0 ] && [ -s /run/openthinrdp-status.txt ] ||
-    echo "ERROR: report.sh ended with $REPORT_RC or wrote no status file" >&2
+    echo "ERROR: report.run ended with $REPORT_RC or wrote no status file" >&2
 }
 T=$(mktemp)
 # the keys a settings file may have
@@ -102,6 +103,7 @@ check() {
 . /src/tests/lib-release.sh
 . /src/tests/lib-pq.sh
 . /src/tests/lib-sudo.sh
+. /src/tests/lib-posthog.sh
 # OTR_TESTS="updates-tests.sh notice-tests.sh" (docker run -e OTR_TESTS=...) runs only those files after the common
 # setup above, to iterate on a part; empty runs everything. Run the whole set before anything is committed
 . /src/tests/lib-state.sh
@@ -135,7 +137,11 @@ t kiosk-tests.sh
 
 t stats-tests.sh
 
-t versions-tests.sh
+t report-session-tests.sh
+
+t settings-heal-tests.sh
+
+t stats-events-tests.sh
 
 t system-tests.sh
 
@@ -145,7 +151,7 @@ t notice-tests.sh
 
 t report-tests.sh
 
-# apply.sh itself (the real one, from /src) and the locks: last, it writes system files of the container
+# the apply itself (the real one, from /src) and the locks: last, it writes system files of the container
 t apply-tests.sh
 
 while read -r name; do

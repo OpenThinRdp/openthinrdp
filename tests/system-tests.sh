@@ -5,7 +5,13 @@ ok "the live system boots with noroot (live-config gives the kiosk account no su
   '( G=/src/image/iso/grub.cfg; iso_path=; eval "$(sed -n "s/^set \(live\|install\)=/\1=/p" $G)"
   for c in "$live" "$install"; do [[ " $c " == *" boot=live "*" username=kiosk noroot "* ]] || exit 1; done
   ! grep -E "^\s+linux" $G | grep -q "boot=live" )'
-ok "no names of devices or people of a real site in the code, the issues are named by number" '! grep -rqiE "soso192|VM-MARIA|vendite" /src/rootfs /src/image'
+# the names to look for are of real sites: kept out of the repository, given in OTR_REAL_NAMES (a regex for grep -E)
+if [ -n "${OTR_REAL_NAMES-}" ]; then
+  ok "no names of devices or people of a real site in the code, the issues are named by number" \
+    'none -rniE "$OTR_REAL_NAMES" /src/rootfs /src/image'
+else
+  echo "SKIP: no names of real sites to look for in the code (OTR_REAL_NAMES not set)"
+fi
 # --- the kiosk account. Its scripts run as root through otrd, which sets SUDO_UID (the kiosk cannot): asK calls them as
 # otrd does; root's own callers have no SUDO_UID. ksave FILE [--print] [--heal]: the save otrd makes for the kiosk
 KU=$(id -u kiosk)
@@ -29,24 +35,33 @@ kf() {
   chown kiosk: $f
   echo $f
 }
-otr_pin_check() { case $(printf '%s\n' "$1" | $OTR/run settings.pin check) in ok) return 0 ;; locked) return 2 ;; *) return 1 ;; esac; }
+otr_pin_check() { case $(printf '%s\n' "$1" | $OTR/run settings.pin check) in ok) return 0 ;; locked) return 2 ;;
+  *) return 1 ;; esac; }
 otr_pin_migrate() { $OTR/run settings.pin migrate; }
-otr_pin_isset() { python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; sys.exit(not pin.is_set(conf.Layers()))'; }
+otr_pin_isset() { python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; sys.exit(not pin.is_set(conf.Layers()))';
+  }
 # the save of the kiosk: the PIN, nothing of the management folder
 PINH=$(printf 1234 | sha256sum | cut -c1-64)
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" >$OTR_SITE
 : >$OTR_CONF
 rm -f $OTR_LIB/pin-fails
-ok "kiosk: with a PIN set, a save without it or with a wrong one is refused, with the right one taken; the PIN is never stored" 'f=$(kf "TITLE=a\n"); ksave $f | grep -q "PIN of the settings is missing or wrong" &&
-  [ "$(cfg TITLE)" != a ] && f=$(kf "TITLE=a\nSETTINGS_PIN=9999\n") && ! ksave $f >/dev/null && f=$(kf "TITLE=a\nSETTINGS_PIN=1234\n") && ksave $f >/dev/null &&
-  [ "$(cfg TITLE)" = a ] && ! grep -q "^SETTINGS_PIN=" $OTR_CONF && grep -q "settings: wrong PIN (save-config.sh for the kiosk account)" $OTR_EVENTS'
-ok "kiosk: the same save from root (central-apply.sh, the first boot) needs no PIN" 'printf "TITLE=b\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null && [ "$(cfg TITLE)" = b ]'
-ok "kiosk: five wrong PINs lock the PIN for a minute, the right one included" 'for i in 1 2 3 4 5; do ksave $(kf "TITLE=x\nSETTINGS_PIN=0000\n") >/dev/null; done; ksave $(kf "TITLE=c\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" &&
-  [ "$(cfg TITLE)" = b ] && rm -f $OTR_LIB/pin-fails && ksave $(kf "TITLE=c\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = c ]'
+ok "kiosk: with a PIN set, a save without it or with a wrong one is refused, with the right one taken; the PIN is never stored" \
+  'f=$(kf "TITLE=a\n"); ksave $f | grep -q "PIN of the settings is missing or wrong" &&
+  [ "$(cfg TITLE)" != a ] && f=$(kf "TITLE=a\nSETTINGS_PIN=9999\n") && ! ksave $f >/dev/null &&
+    f=$(kf "TITLE=a\nSETTINGS_PIN=1234\n") && ksave $f >/dev/null &&
+  [ "$(cfg TITLE)" = a ] && ! grep -q "^SETTINGS_PIN=" $OTR_CONF &&
+    grep -q "settings: wrong PIN (save-config.sh for the kiosk account)" $OTR_EVENTS'
+ok "kiosk: the same save from root (settings.folder, the first boot) needs no PIN" 'printf "TITLE=b\n" > "$T";
+  $OTR/save-config.sh "$T" >/dev/null && [ "$(cfg TITLE)" = b ]'
+ok "kiosk: five wrong PINs lock the PIN for a minute, the right one included" 'for i in 1 2 3 4 5;
+  do ksave $(kf "TITLE=x\nSETTINGS_PIN=0000\n") >/dev/null; done; ksave $(kf "TITLE=c\nSETTINGS_PIN=1234\n") |
+  grep -q "Too many wrong PINs" &&
+  [ "$(cfg TITLE)" = b ] && rm -f $OTR_LIB/pin-fails && ksave $(kf "TITLE=c\nSETTINGS_PIN=1234\n") >/dev/null &&
+    [ "$(cfg TITLE)" = c ]'
 # The saved password of the management folder stays with the saved server. The kiosk may name any server in MGMT_SHARE
-# (the settings screen is its own), and report.sh would mount the new one with the saved account: a save from the kiosk
+# (the settings screen is its own), and report.run would mount the new one with the saved account: a save from the kiosk
 # that names another server without a password typed now is refused, with a PIN set (the right one typed) and without.
-# One of root (central-apply.sh moves the folder, the devices follow with their saved account) is not asked, nor a
+# One of root (settings.folder moves the folder, the devices follow with their saved account) is not asked, nor a
 # folder of the same server.
 MPS=/tmp/mgmt-pinstate
 rm -rf $MPS
@@ -71,45 +86,60 @@ MR2=$?
 MS2=$(cfg MGMT_SHARE)
 MG2B=$(ksave $(kf "MGMT_SHARE=\\\\\\\\attacker\\\\x\nMGMT_USER=svc\n"))
 MR2B=$?
-ok "kiosk: another server in MGMT_SHARE without a password typed is refused (a PIN set and typed, or none), the saved password stays where it was" '[ $MR1 != 0 ] && [ $MR2 != 0 ] && [ $MR2B != 0 ] &&
-  grep -q "For a different management server" <<< "$MG1" && grep -q "For a different management server" <<< "$MG2" && grep -q "For a different management server" <<< "$MG2B" &&
+ok "kiosk: another server in MGMT_SHARE without a password typed is refused (a PIN set and typed, or none), the saved password stays where it was" \
+  '[ $MR1 != 0 ] && [ $MR2 != 0 ] && [ $MR2B != 0 ] &&
+  grep -q "For a different management server" <<< "$MG1" && grep -q "For a different management server" <<< "$MG2" &&
+    grep -q "For a different management server" <<< "$MG2B" &&
   [ "$MS1" = //nas/otr ] && [ "$MS2" = //nas/otr ] && grep -qx password=Saved1 $OTR_ETC/smb.cred'
 ksave $(kf "MGMT_SHARE=//NAS/other\nMGMT_USER=svc\n") >/dev/null
 MS3=$(cfg MGMT_SHARE)
-ok "kiosk: another folder of the same server keeps the saved password" '[ "$MS3" = //NAS/other ] && grep -qx password=Saved1 $OTR_ETC/smb.cred'
+ok "kiosk: another folder of the same server keeps the saved password" '[ "$MS3" = //NAS/other ] &&
+  grep -qx password=Saved1 $OTR_ETC/smb.cred'
 ksave $(kf "MGMT_SHARE=//newsrv/x\nMGMT_USER=svc\nMGMT_PASSWORD=Typed1\n") >/dev/null
 MS4=$(cfg MGMT_SHARE)
-ok "kiosk: another server with its password typed is saved, with that password" '[ "$MS4" = //newsrv/x ] && grep -qx password=Typed1 $OTR_ETC/smb.cred'
+ok "kiosk: another server with its password typed is saved, with that password" '[ "$MS4" = //newsrv/x ] &&
+  grep -qx password=Typed1 $OTR_ETC/smb.cred'
 printf 'MGMT_SHARE=//moved/x\n' >$T
 $OTR/save-config.sh $T >/dev/null
 MS5=$(cfg MGMT_SHARE)
-ok "root (central-apply.sh, the first boot): the folder moves to another server and the saved account follows" '[ "$MS5" = //moved/x ] && grep -qx password=Typed1 $OTR_ETC/smb.cred'
+ok "root (settings.folder, the first boot): the folder moves to another server and the saved account follows" \
+  '[ "$MS5" = //moved/x ] && grep -qx password=Typed1 $OTR_ETC/smb.cred'
 rm -f $OTR_ETC/smb.cred $OTR_LIB/pin-fails
 for f in OTR_SITE OTR_PIN OTR_PIN_SITE; do if [ -e $MPS/$f ]; then cp -a $MPS/$f "${!f}"; else rm -f "${!f}"; fi; done
 cp $MPS/conf $OTR_CONF
 [ -e $MPS/cred ] && cp -a $MPS/cred $OTR_ETC/smb.cred
 rm -rf $MPS
 : >$OTR_CONF
-ok "kiosk: the language and the keyboard of the first start without the PIN while that question is open; then the PIN again" 'ksave $(kf "LANGUAGE=it\nKEYBOARD=ch\n") >/dev/null &&
-  [ "$(cfg LANGUAGE)" = it ] && [ "$(cfg KEYBOARD)" = ch ] && ! ksave $(kf "LANGUAGE=de\n") > /tmp/pl.out && grep -q PIN /tmp/pl.out && [ "$(cfg LANGUAGE)" = it ] &&
+ok "kiosk: the language and the keyboard of the first start without the PIN while that question is open; then the PIN again" \
+  'ksave $(kf "LANGUAGE=it\nKEYBOARD=ch\n") >/dev/null &&
+  [ "$(cfg LANGUAGE)" = it ] && [ "$(cfg KEYBOARD)" = ch ] && ! ksave $(kf "LANGUAGE=de\n") > /tmp/pl.out &&
+    grep -q PIN /tmp/pl.out && [ "$(cfg LANGUAGE)" = it ] &&
   ! ksave $(kf "LANGUAGE=it\nTITLE=z\n") > /tmp/pl.out && grep -q PIN /tmp/pl.out && [ "$(cfg TITLE)" != z ]'
 : >$OTR_CONF
-ok "kiosk: the two questions of the first start without the PIN, each once; after that the PIN again" 'ksave $(kf "SETUP=workgroup\n") >/dev/null &&
+ok "kiosk: the two questions of the first start without the PIN, each once; after that the PIN again" \
+  'ksave $(kf "SETUP=workgroup\n") >/dev/null &&
   ksave $(kf "ANON_STATS=errors\n") >/dev/null && [ "$(cfg SETUP)" = workgroup ] && [ "$(cfg ANON_STATS)" = errors ] &&
   ksave $(kf "SETUP=domain\n") | grep -q "PIN of the settings" && [ "$(cfg SETUP)" = workgroup ]'
 cp $OTR_CONF /tmp/conf.fq
 cp $OTR_SITE /tmp/site.fq
-ok "kiosk: not without the PIN on a device set up (a broker), nor against the anonymous data the site chose" 'printf "BROKER=pc1\n" > $OTR_CONF &&
-  ksave $(kf "SETUP=domain\n") | grep -q "PIN of the settings" && [ -z "$(cfg SETUP)" ] && ksave $(kf "ANON_STATS=full\n") | grep -q "PIN of the settings" &&
-  : > $OTR_CONF && printf "ANON_STATS=off\n" >> $OTR_SITE && ksave $(kf "ANON_STATS=full\n") | grep -q "PIN of the settings" && [ "$(cfg ANON_STATS)" = off ]'
+ok "kiosk: not without the PIN on a device set up (a broker), nor against the anonymous data the site chose" \
+  'printf "BROKER=pc1\n" > $OTR_CONF &&
+  ksave $(kf "SETUP=domain\n") | grep -q "PIN of the settings" && [ -z "$(cfg SETUP)" ] &&
+    ksave $(kf "ANON_STATS=full\n") | grep -q "PIN of the settings" &&
+  : > $OTR_CONF && printf "ANON_STATS=off\n" >> $OTR_SITE && ksave $(kf "ANON_STATS=full\n") |
+    grep -q "PIN of the settings" && [ "$(cfg ANON_STATS)" = off ]'
 cp /tmp/conf.fq $OTR_CONF
 cp /tmp/site.fq $OTR_SITE
 P2=$(python3 -c "import hashlib;print('pbkdf2-sha256:1000:'+'00'*16+':'+hashlib.pbkdf2_hmac('sha256',b'4321',bytes(16),1000).hex())")
-ok "wifi.sh for the kiosk: the PIN checked again (a wrong one: result pin), the right one goes on" 'printf "net\n9999\n" | asK $OTR/wifi.sh forget | grep -qx "result pin" &&
+ok "wifi.sh for the kiosk: the PIN checked again (a wrong one: result pin), the right one goes on" \
+  'printf "net\n9999\n" | asK $OTR/wifi.sh forget | grep -qx "result pin" &&
   printf "net\n1234\n" | asK $OTR/wifi.sh forget | grep -qx "result notpersonal"'
-ok "PIN: each new round of five wrong ones waits twice as long (second round two minutes), at most an hour" 'n=$(date +%s); echo "5 $((n - 90)) 1" > $OTR_LIB/pin-fails &&
-  ksave $(kf "TITLE=r\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" && echo "5 $((n - 130)) 1" > $OTR_LIB/pin-fails &&
-  ksave $(kf "TITLE=r\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = r ] && echo "5 $((n - 3500)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234; [ $? = 2 ] &&
+ok "PIN: each new round of five wrong ones waits twice as long (second round two minutes), at most an hour" \
+  'n=$(date +%s); echo "5 $((n - 90)) 1" > $OTR_LIB/pin-fails &&
+  ksave $(kf "TITLE=r\nSETTINGS_PIN=1234\n") | grep -q "Too many wrong PINs" &&
+    echo "5 $((n - 130)) 1" > $OTR_LIB/pin-fails &&
+  ksave $(kf "TITLE=r\nSETTINGS_PIN=1234\n") >/dev/null && [ "$(cfg TITLE)" = r ] &&
+    echo "5 $((n - 3500)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234; [ $? = 2 ] &&
   echo "5 $((n - 3601)) 40" > $OTR_LIB/pin-fails && otr_pin_check 1234 && [ ! -e $OTR_LIB/pin-fails ]'
 rm -f $OTR_LIB/pin-fails
 # wrong PINs in parallel (sudo calls of the kiosk at the same time): each is counted, the count is not read by all from
@@ -118,17 +148,19 @@ rm -f $OTR_LIB/pin-fails
 rm -f $OTR_LIB/pin-fails
 for i in 1 2 3 4; do (otr_pin_check 000$i >/dev/null) & done
 wait
-ok "PIN: four wrong ones tried at the same time are four in the count (a lock around the count)" '[ "$(cut -d" " -f1 $OTR_LIB/pin-fails)" = 4 ]'
+ok "PIN: four wrong ones tried at the same time are four in the count (a lock around the count)" \
+  '[ "$(cut -d" " -f1 $OTR_LIB/pin-fails)" = 4 ]'
 rm -f $OTR_LIB/pin-fails
 flock /run/openthinrdp-pin.lock sleep 4 &
 sleep 0.5
 OTR_LOCK_WAIT=1 otr_pin_check 1234
 PLR=$?
 wait
-ok "PIN: while another try holds the lock and does not let go in time, the answer is locked (2) and the count is untouched" '[ $PLR = 2 ] && [ ! -e $OTR_LIB/pin-fails ]'
+ok "PIN: while another try holds the lock and does not let go in time, the answer is locked (2) and the count is untouched" \
+  '[ $PLR = 2 ] && [ ! -e $OTR_LIB/pin-fails ]'
 rm -f $OTR_LIB/pin-fails
 # The PIN hash is a secret of root: the kiosk account reads the settings files, so it is in none of them. What is typed
-# is checked by settings-pin.sh (sudo), with the lockout; the plain SHA-256 of the oldest settings is no longer taken on
+# is checked by settings.pin (sudo), with the lockout; the plain SHA-256 of the oldest settings is no longer taken on
 # a save, and one already there is made the salted form by root when the right PIN is typed.
 rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
 : >$OTR_CONF
@@ -139,12 +171,18 @@ sp2=$(pinsh 1234)
 for i in 1 2 3 4 5; do pinsh 0000 >/dev/null; done
 sp3=$(pinsh 1234)
 rm -f $OTR_LIB/pin-fails
-ok "settings-pin.sh check (the kiosk's way to check the PIN): ok for the right one, wrong for another, locked after five wrong ones, the right one included" '[ "$sp1" = wrong ] && [ "$sp2" = ok ] && [ "$sp3" = locked ]'
-ok "the hash is moved out of the settings file into a file of root (600), the right PIN makes the plain SHA-256 the salted form (600000 rounds, new salt)" '! grep -q SETTINGS_PIN_SHA256 $OTR_SITE $OTR_CONF && [ "$(stat -c %a:%U $OTR_PIN_SITE)" = 600:root ] &&
-  grep -qE "^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$" $OTR_PIN_SITE && ! grep -q "^$PINH" $OTR_PIN_SITE && [ "$(printf "1234\n" | $OTR/run settings.pin check)" = ok ] &&
+ok "settings.pin check (the kiosk's way to check the PIN): ok for the right one, wrong for another, locked after five wrong ones, the right one included" \
+  '[ "$sp1" = wrong ] && [ "$sp2" = ok ] && [ "$sp3" = locked ]'
+ok "the hash is moved out of the settings file into a file of root (600), the right PIN makes the plain SHA-256 the salted form (600000 rounds, new salt)" \
+  '! grep -q SETTINGS_PIN_SHA256 $OTR_SITE $OTR_CONF && [ "$(stat -c %a:%U $OTR_PIN_SITE)" = 600:root ] &&
+  grep -qE "^pbkdf2-sha256:600000:[0-9a-f]{32}:[0-9a-f]{64}$" $OTR_PIN_SITE && ! grep -q "^$PINH" $OTR_PIN_SITE &&
+    [ "$(printf "1234\n" | $OTR/run settings.pin check)" = ok ] &&
   grep -q "settings: the PIN hash is in the salted form now" $OTR_EVENTS && [ "$(pinsh 1234)" = ok ]'
-kiosk_sees_a_pin() { runuser -u kiosk -- python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; s = conf.Layers(); sys.exit(not (pin.is_set(s) and not s.get(pin.KEY)))'; }
-ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" 'runuser -u kiosk -- true && [ -s $OTR_PIN_SITE ] && { runuser -u kiosk -- cat $OTR_PIN_SITE >/dev/null 2>&1; [ $? = 1 ]; } && grep -q . $OTR_PIN_SITE &&
+kiosk_sees_a_pin() { runuser -u kiosk -- python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp"); from otr import conf; from otr.settings import pin; s = conf.Layers(); sys.exit(not (pin.is_set(s) and not s.get(pin.KEY)))';
+  }
+ok "the kiosk account reads no hash anywhere (settings files, the files of root), and still knows a PIN is set" \
+  'runuser -u kiosk -- true && [ -s $OTR_PIN_SITE ] && { runuser -u kiosk -- cat $OTR_PIN_SITE >/dev/null 2>&1;
+  [ $? = 1 ]; } && grep -q . $OTR_PIN_SITE &&
   [ -z "$(runuser -u kiosk -- grep -rs SETTINGS_PIN_SHA256 /etc/openthinrdp /var/lib/openthinrdp)" ] &&
   kiosk_sees_a_pin'
 # a new save: the salted form only; stored in the file of root, no line in the settings file; dropped when it is the
@@ -155,14 +193,18 @@ r1=$?
 printf 'SETTINGS_PIN_SHA256=%s\nTITLE=pin1\n' "$P2" >"$T"
 $OTR/save-config.sh "$T" >/dev/null
 r2=$?
-ok "save-config.sh: the plain SHA-256 is refused on a new save; the salted form is stored in the file of root, never in the settings file" '[ $r1 = 1 ] && grep -q "PIN" /tmp/pin.plain && [ $r2 = 0 ] && [ "$(cat $OTR_PIN)" = "$P2" ] &&
-  [ "$(stat -c %a:%U $OTR_PIN)" = 600:root ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF && [ "$(cfg TITLE)" = pin1 ] && [ "$(pinsh 4321)" = ok ] && [ "$(pinsh 1234)" = wrong ]'
+ok "save-config.sh: the plain SHA-256 is refused on a new save; the salted form is stored in the file of root, never in the settings file" \
+  '[ $r1 = 1 ] && grep -q "PIN" /tmp/pin.plain && [ $r2 = 0 ] && [ "$(cat $OTR_PIN)" = "$P2" ] &&
+  [ "$(stat -c %a:%U $OTR_PIN)" = 600:root ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF && [ "$(cfg TITLE)" = pin1 ] &&
+    [ "$(pinsh 4321)" = ok ] && [ "$(pinsh 1234)" = wrong ]'
 printf 'SETTINGS_PIN_SHA256=%s\n' "$(cat $OTR_PIN_SITE)" >"$T"
 $OTR/save-config.sh "$T" >/dev/null
 r3=$?
 e3=$([ -e $OTR_PIN ] && echo yes)
-ok "save-config.sh: the PIN of the site given again drops the one of the device; given empty it clears the PIN for this device" '[ $r3 = 0 ] && [ -z "$e3" ] && [ "$(pinsh 1234)" = ok ] && printf "SETTINGS_PIN_SHA256=\n" > "$T" &&
-  $OTR/save-config.sh "$T" >/dev/null && [ -e $OTR_PIN ] && [ ! -s $OTR_PIN ] && [ "$(pinsh anything)" = ok ] && ! otr_pin_isset && ! ksave $(kf "TITLE=q\nSETTINGS_PIN=x\n") | grep -q "PIN"'
+ok "save-config.sh: the PIN of the site given again drops the one of the device; given empty it clears the PIN for this device" \
+  '[ $r3 = 0 ] && [ -z "$e3" ] && [ "$(pinsh 1234)" = ok ] && printf "SETTINGS_PIN_SHA256=\n" > "$T" &&
+  $OTR/save-config.sh "$T" >/dev/null && [ -e $OTR_PIN ] && [ ! -s $OTR_PIN ] && [ "$(pinsh anything)" = ok ] &&
+    ! otr_pin_isset && ! ksave $(kf "TITLE=q\nSETTINGS_PIN=x\n") | grep -q "PIN"'
 # a hash in the file of the device from before this version (and an empty line, which cleared the PIN of the site) is
 # moved too
 printf 'SETTINGS_PIN_SHA256=%s\nTITLE=legacy\n' "$PINH" >$OTR_CONF
@@ -171,15 +213,19 @@ otr_pin_migrate
 m1=$(cat $OTR_PIN 2>/dev/null)
 printf 'TITLE=legacy\nSETTINGS_PIN_SHA256=\n' >$OTR_CONF
 otr_pin_migrate
-ok "PIN: a hash left in the file of the device is moved to the file of root, the line out; an empty line there clears the PIN of the site for this device" '[ "$m1" = "$PINH" ] && grep -qx "TITLE=legacy" $OTR_CONF && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF &&
+ok "PIN: a hash left in the file of the device is moved to the file of root, the line out; an empty line there clears the PIN of the site for this device" \
+  '[ "$m1" = "$PINH" ] && grep -qx "TITLE=legacy" $OTR_CONF && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF &&
   [ "$(stat -c %a:%U $OTR_PIN)" = 600:root ] && [ ! -s $OTR_PIN ] && ! otr_pin_isset && [ -s $OTR_PIN_SITE ]'
 rm -f $OTR_PIN $OTR_PIN_SITE $OTR_LIB/pin-fails
 : >$OTR_SITE
 : >$OTR_CONF
 rm -f /tmp/pin.plain $OTR_PIN
-ok "a check for the kiosk: valid or not and nothing else (no value, no hash of a secret); for root the hashes as before" '[ -z "$(ksave $(kf "TITLE=p\n") --print)" ] &&
-  ksave $(kf "TITLE=p\n") --print && printf "TITLE=p\n" > "$T" && $OTR/save-config.sh "$T" --print | grep -q "^MGMT_PASSWORD=" &&
-  printf "SHUTDOWN_SECS=abc\n" > $OTR_CONF && $OTR/save-config.sh "$T" --print --heal | grep -qx "SHUTDOWN_SECS=10" && [ -z "$(ksave $(kf "TITLE=p\n") --print --heal)" ]'
+ok "a check for the kiosk: valid or not and nothing else (no value, no hash of a secret); for root the hashes as before" \
+  '[ -z "$(ksave $(kf "TITLE=p\n") --print)" ] &&
+  ksave $(kf "TITLE=p\n") --print && printf "TITLE=p\n" > "$T" && $OTR/save-config.sh "$T" --print |
+    grep -q "^MGMT_PASSWORD=" &&
+  printf "SHUTDOWN_SECS=abc\n" > $OTR_CONF && $OTR/save-config.sh "$T" --print --heal | grep -qx "SHUTDOWN_SECS=10" &&
+    [ -z "$(ksave $(kf "TITLE=p\n") --print --heal)" ]'
 rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
 : >$OTR_SITE
 : >$OTR_CONF
@@ -187,13 +233,20 @@ rm -f $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
 # it
 printf 'BROKER=central.example.test\n' >$OTR_LIB/central-common.conf
 printf 'BROKER=central.example.test\n' >$OTR_CONF
-ok "kiosk with central settings: a key of the folder not changed, said" 'ksave $(kf "BROKER=other.example.test\n") | grep -q "Set by the management folder, not changed on the device: BROKER" &&
+ok "kiosk with central settings: a key of the folder not changed, said" 'ksave $(kf "BROKER=other.example.test\n") |
+  grep -q "Set by the management folder, not changed on the device: BROKER" &&
   [ "$(cfg BROKER)" = central.example.test ] && grep -q "settings from the kiosk refused" $OTR_EVENTS'
-ok "kiosk with central settings: the management folder, the updates, SSH, the PIN, the name refused even when the folder does not set them" 'o=$(ksave $(kf "MGMT_SHARE=//evil.example.test/share\nUPDATE_FROM=off\nSSH=on\nSETTINGS_PIN_SHA256=$(printf 1 | sha256sum | cut -c1-64)\nHOSTNAME=another1\n")); echo "$o" | grep -q "MGMT_SHARE" &&
-  echo "$o" | grep -q "UPDATE_FROM" && echo "$o" | grep -q "SSH" && echo "$o" | grep -q "SETTINGS_PIN_SHA256" && echo "$o" | grep -q "HOSTNAME" && [ -z "$(cfg MGMT_SHARE)" ] && [ "$(cfg SSH)" != on ]'
-ok "kiosk with central settings: the rest saved, the keys of the folder sent back unchanged too (the dialog sends every field)" 'ksave $(kf "BROKER=central.example.test\nTITLE=desk\nHOSTNAME=$(hostname)\n") >/dev/null &&
+ok "kiosk with central settings: the management folder, the updates, SSH, the PIN, the name refused even when the folder does not set them" \
+  'o=$(ksave $(kf "MGMT_SHARE=//evil.example.test/share\nUPDATE_FROM=off\nSSH=on\nSETTINGS_PIN_SHA256=$(printf 1 | sha256sum | cut -c1-64)\nHOSTNAME=another1\n"));
+  echo "$o" | grep -q "MGMT_SHARE" &&
+  echo "$o" | grep -q "UPDATE_FROM" && echo "$o" | grep -q "SSH" && echo "$o" | grep -q "SETTINGS_PIN_SHA256" &&
+    echo "$o" | grep -q "HOSTNAME" && [ -z "$(cfg MGMT_SHARE)" ] && [ "$(cfg SSH)" != on ]'
+ok "kiosk with central settings: the rest saved, the keys of the folder sent back unchanged too (the dialog sends every field)" \
+  'ksave $(kf "BROKER=central.example.test\nTITLE=desk\nHOSTNAME=$(hostname)\n") >/dev/null &&
   [ "$(cfg TITLE)" = desk ]'
-ok "root with central settings: unchanged (central-apply.sh writes the folder's values)" 'printf "BROKER=other.example.test\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null && [ "$(cfg BROKER)" = other.example.test ]'
+ok "root with central settings: unchanged (settings.folder writes the folder's values)" \
+  'printf "BROKER=other.example.test\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null &&
+  [ "$(cfg BROKER)" = other.example.test ]'
 # with a settings PIN: who has it changes on the device what the folder sets, and it stays until the manager wrote it
 # into the file of this device; KSEC and the passwords stay refused
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PINH" >$OTR_SITE
@@ -201,24 +254,33 @@ rm -f $OTR_LIB/pin-fails $OTR_LIB/local-pending.conf
 printf 'BROKER=central.example.test\nTITLE=Site\n' >$OTR_LIB/central-common.conf
 $OTR/run settings.folder
 o=$(ksave $(kf "BROKER=pin.example.test\nSETTINGS_PIN=1234\n"))
-ok "kiosk with a PIN and central settings: a key of the folder changed and kept for the manager, said; its key in the status" '[ "$(cfg BROKER)" = pin.example.test ] &&
-  grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf && [ "$(stat -c %a $OTR_LIB/local-pending.conf)" = 600 ] &&
+ok "kiosk with a PIN and central settings: a key of the folder changed and kept for the manager, said; its key in the status" \
+  '[ "$(cfg BROKER)" = pin.example.test ] &&
+  grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf &&
+    [ "$(stat -c %a $OTR_LIB/local-pending.conf)" = 600 ] &&
   grep -qF "NOTE: $($OTR/run texts PENDING_FOR_MANAGER BROKER)" <<< "$o" &&
-  grep -q "settings changed with the PIN over the management folder, kept for the file of this device in the folder: BROKER" $OTR_EVENTS && reportrun && grep -qx "LOCAL_PENDING=BROKER" /run/openthinrdp-status.txt'
+  grep -q "settings changed with the PIN over the management folder, kept for the file of this device in the folder: BROKER" $OTR_EVENTS &&
+    reportrun && grep -qx "LOCAL_PENDING=BROKER" /run/openthinrdp-status.txt'
 # the same with a saved value no longer valid (--heal: save-config.sh runs again with the default in its place)
 printf 'SHUTDOWN_SECS=abc\n' >>$OTR_CONF
 o=$(ksave $(kf "TITLE=Mine\nSETTINGS_PIN=1234\n") --heal)
-ok "kiosk with a PIN and central settings, a saved value healed: the key of the folder changed is still kept for the manager" '[ "$(cfg TITLE)" = Mine ] &&
-  grep -qx "TITLE=Mine" $OTR_LIB/local-pending.conf && grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf && ! grep -q "^SHUTDOWN_SECS=" $OTR_CONF'
+ok "kiosk with a PIN and central settings, a saved value healed: the key of the folder changed is still kept for the manager" \
+  '[ "$(cfg TITLE)" = Mine ] &&
+  grep -qx "TITLE=Mine" $OTR_LIB/local-pending.conf && grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf &&
+    ! grep -q "^SHUTDOWN_SECS=" $OTR_CONF'
 sed -i '/^TITLE=/d' $OTR_LIB/local-pending.conf
 $OTR/run settings.folder
-ok "central-apply.sh: a value changed with the PIN is not put back while the file of the device does not have it yet" '[ "$(cfg BROKER)" = pin.example.test ] && grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf'
+ok "settings.folder: a value changed with the PIN is not put back while the file of the device does not have it yet" \
+  '[ "$(cfg BROKER)" = pin.example.test ] && grep -qx "BROKER=pin.example.test" $OTR_LIB/local-pending.conf'
 printf 'BROKER=pin.example.test\n' >$OTR_LIB/central-host.conf
 $OTR/run settings.folder
-ok "central-apply.sh: once the file of the device has it, it is no longer pending (the folder decides again)" '[ "$(cfg BROKER)" = pin.example.test ] && [ ! -e $OTR_LIB/local-pending.conf ] &&
+ok "settings.folder: once the file of the device has it, it is no longer pending (the folder decides again)" \
+  '[ "$(cfg BROKER)" = pin.example.test ] && [ ! -e $OTR_LIB/local-pending.conf ] &&
   grep -q "settings changed with the PIN: BROKER is now in the file of this device" $OTR_EVENTS'
 o=$(ksave $(kf "MGMT_SHARE=//evil.example.test/share\nSETTINGS_PIN=1234\n"))
-ok "kiosk with a PIN and central settings: the keys that decide who runs the device still refused, nothing pending" 'grep -q "Set by the management folder, not changed on the device: MGMT_SHARE" <<< "$o" && [ ! -e $OTR_LIB/local-pending.conf ]'
+ok "kiosk with a PIN and central settings: the keys that decide who runs the device still refused, nothing pending" \
+  'grep -q "Set by the management folder, not changed on the device: MGMT_SHARE" <<< "$o" &&
+  [ ! -e $OTR_LIB/local-pending.conf ]'
 # the Screens button of the sign-in screen: the main screen and the order without the PIN while SCREENS_BUTTON is
 # on, nothing else with them; not when the folder sets them (refused, never kept for the manager without the PIN)
 rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf $OTR_LIB/central-managed $OTR_LIB/pin-fails $OTR_LIB/local-pending.conf
@@ -228,7 +290,8 @@ ksave $(kf "DISPLAY_ORDER=2,1\nDISPLAY_PRIMARY=2\n") >/dev/null
 r1=$?
 ksave $(kf "DISPLAY_ORDER=1,2\nTITLE=x\n") >/dev/null
 r2=$?
-ok "Screens button: main screen and order saved without the PIN, anything else with them still needs it" '[ $r1 = 0 ] && [ "$(cfg DISPLAY_ORDER)" = 2,1 ] && [ "$(cfg DISPLAY_PRIMARY)" = 2 ] && [ $r2 != 0 ] && [ "$(cfg TITLE)" != x ]'
+ok "Screens button: main screen and order saved without the PIN, anything else with them still needs it" '[ $r1 = 0 ] &&
+  [ "$(cfg DISPLAY_ORDER)" = 2,1 ] && [ "$(cfg DISPLAY_PRIMARY)" = 2 ] && [ $r2 != 0 ] && [ "$(cfg TITLE)" != x ]'
 printf 'SCREENS_BUTTON=off\n' >>$OTR_SITE
 ksave $(kf "DISPLAY_PRIMARY=1\n") >/dev/null
 r3=$?
@@ -237,7 +300,8 @@ printf 'DISPLAY_ORDER=1,2\n' >$OTR_LIB/central-common.conf
 $OTR/run settings.folder
 o=$(ksave $(kf "DISPLAY_ORDER=2,1\n"))
 r4=$?
-ok "Screens button: off = the PIN again; set by the folder = refused without the PIN, nothing kept for the manager" '[ $r3 != 0 ] && [ "$(cfg DISPLAY_PRIMARY)" = 2 ] && [ $r4 != 0 ] &&
+ok "Screens button: off = the PIN again; set by the folder = refused without the PIN, nothing kept for the manager" \
+  '[ $r3 != 0 ] && [ "$(cfg DISPLAY_PRIMARY)" = 2 ] && [ $r4 != 0 ] &&
   [ "$(cfg DISPLAY_ORDER)" = 1,2 ] && [ ! -e $OTR_LIB/local-pending.conf ]'
 rm -f $OTR_LIB/central-common.conf $OTR_LIB/central-host.conf $OTR_LIB/central-managed $OTR_LIB/pin-fails $OTR_PIN $OTR_PIN_SITE
 : >$OTR_SITE
@@ -250,12 +314,14 @@ $OTR/run settings.folder >/dev/null 2>&1
 n1=$(grep -c "central configuration applied" $OTR_EVENTS)
 $OTR/run settings.folder >/dev/null 2>&1
 n2=$(grep -c "central configuration applied" $OTR_EVENTS)
-ok "central-apply.sh: a PIN of the folder applied once, kept apart from the settings and only for root, the same at the next run" '[ "$(cat $OTR_PIN)" = "$P" ] && [ "$(stat -c %a $OTR_PIN)" = 600 ] &&
+ok "settings.folder: a PIN of the folder applied once, kept apart from the settings and only for root, the same at the next run" \
+  '[ "$(cat $OTR_PIN)" = "$P" ] && [ "$(stat -c %a $OTR_PIN)" = 600 ] &&
   [ "$(cfg TITLE)" = Pin ] && ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF && [ "$n1" -ge 1 ] && [ "$n1" = "$n2" ]'
 rm -f $OTR_LIB/central-common.conf $OTR_PIN
 : >$OTR_CONF
-# the other scripts of the kiosk in sudoers
-ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a minute" 'rm -rf $OTR_LIB/diag; asK $OTR/diag-bundle.sh requested >/dev/null; asK $OTR/diag-bundle.sh device >/dev/null; [ $(ls $OTR_LIB/diag/*-device.tar.gz 2>/dev/null | wc -l) = 1 ] &&
+ok "diag-bundle.sh for the kiosk: only its reasons, the button at most once a minute" 'rm -rf $OTR_LIB/diag;
+  asK $OTR/diag-bundle.sh requested >/dev/null; asK $OTR/diag-bundle.sh device >/dev/null;
+  [ $(ls $OTR_LIB/diag/*-device.tar.gz 2>/dev/null | wc -l) = 1 ] &&
   ! ls $OTR_LIB/diag/*-requested.tar.gz >/dev/null 2>&1'
 rm -rf $OTR_LIB/diag
 PB=$(mktemp -d)
@@ -263,36 +329,55 @@ printf '#!/bin/bash\necho "$*" >> %s/argv\nexec /usr/bin/python3 "$@"\n' $PB >$P
 chmod 755 $PB $PB/python3
 printf '%s' "$PINH" >$OTR_PIN_SITE
 rm -f $OTR_PIN $OTR_LIB/pin-fails
-ok "PIN: the stored hash is never on a command line, which every account can read while the PIN is checked" '[ "$(printf "1234\n" | PATH=$PB:$PATH $OTR/run settings.pin check)" = ok ] && ! grep -q "$PINH" $PB/argv 2>/dev/null'
+ok "PIN: the stored hash is never on a command line, which every account can read while the PIN is checked" \
+  '[ "$(printf "1234\n" | PATH=$PB:$PATH $OTR/run settings.pin check)" = ok ] && ! grep -q "$PINH" $PB/argv 2>/dev/null'
 rm -rf $PB
 rm -f $OTR_PIN_SITE
 # --- settings.schema, the one description of the settings (save-config.sh and the manager read it)
 SCH=$OTR/settings.schema
-ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi keys (never stored as settings), and nothing else" '[ "$(awk "/^[A-Z]/{print \$1}" $SCH | sort)" = "$( { cfg_keys; printf "WIFI_PSK\nWIFI_PSK_2\nWIFI_PSK_3\nWIFI_PSK_4\n"; } | sort)" ]'
-ok "schema: every message named is a text of the device, every pattern kind has its pattern" '( for m in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ {print \$3}" $SCH | sort -u) $(sed -n "s/^\[\([A-Za-z_]*\)\]$/\1/p" $SCH | grep -vx -- -); do grep -q "^$m = " $OTR/lang/en.txt ||
-  { echo "no $m"; exit 1; }; done; for p in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ && \$2 !~ /^(int|text)\$/ {sub(/\\?\$/, \"\", \$2); print \$2}" $SCH | sort -u); do grep -q "^@$p " $SCH ||
+ok "schema: one line for every key of defaults.conf, plus HOSTNAME and the Wi-Fi keys (never stored as settings), and nothing else" \
+  '[ "$(awk "/^[A-Z]/{print \$1}" $SCH | sort)" = "$( { cfg_keys; printf "WIFI_PSK\nWIFI_PSK_2\nWIFI_PSK_3\nWIFI_PSK_4\n"; } | sort)" ]'
+ok "schema: every message named is a text of the device, every pattern kind has its pattern" \
+  '( for m in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ {print \$3}" $SCH |
+  sort -u) $(sed -n "s/^\[\([A-Za-z_]*\)\]$/\1/p" $SCH | grep -vx -- -); do grep -q "^$m = " $OTR/lang/en.txt ||
+  { echo "no $m"; exit 1; }; done;
+    for p in $(awk "/^[A-Z]/ && \$3 ~ /^BAD_/ && \$2 !~ /^(int|text)\$/ {sub(/\\?\$/, \"\", \$2); print \$2}" $SCH |
+    sort -u); do grep -q "^@$p " $SCH ||
   { echo "no @$p"; exit 1; }; done )'
-ok "schema: on/off and the anonymous data as save-config writes them" '( for v in on yes true 1 si sì attivo acceso ON off no x ""; do printf "SSH=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH=//p")" = "$(case "$(echo "$v" | tr A-Z a-z)" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac)" ] ||
-  exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full; do printf "ANON_STATS=%s\n" "$v" > "$T"; [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(case "$v" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; full) echo full ;; esac)" ] ||
+ok "schema: on/off and the anonymous data as save-config writes them" \
+  '( for v in on yes true 1 si sì attivo acceso ON off no x ""; do printf "SSH=%s\n" "$v" > "$T";
+  [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^SSH=//p")" = "$(case "$(echo "$v" | tr A-Z a-z)" in on|yes|true|1|si|sì|attivo|acceso) echo on ;; *) echo off ;; esac)" ] ||
+  exit 1; done; for v in off no 0 false disattivato spento uit errors errori error errors-only fouten full;
+    do printf "ANON_STATS=%s\n" "$v" > "$T";
+    [ "$($OTR/save-config.sh "$T" --print | sed -n "s/^ANON_STATS=//p")" = "$(case "$v" in off|no|0|false|disattivato|spento|uit) echo off ;; errors|errori|error|errors-only|fouten) echo errors ;; full) echo full ;; esac)" ] ||
   exit 1; done )'
-ok "schema: &fixed lists only keys of the settings, every key of the management folder and of who controls the device among them" '( F=$(sed -n "s/^&fixed //p" $SCH | tr " " "\n"); for k in $F; do { grep -q "^$k " $SCH ||
+ok "schema: &fixed lists only keys of the settings, every key of the management folder and of who controls the device among them" \
+  '( F=$(sed -n "s/^&fixed //p" $SCH | tr " " "\n"); for k in $F; do { grep -q "^$k " $SCH ||
   cfg_keys | grep -qx $k || [[ $k == *_PASSWORD ]]; } ||
-  { echo "not a key: $k"; exit 1; }; done; for k in MGMT_SHARE MGMT_PASSWORD CONFIG_SIGNED UPDATE_KEY SETTINGS_PIN_SHA256 SSH DEVICE_GROUP HOSTNAME; do echo "$F" | grep -qx $k ||
+  { echo "not a key: $k"; exit 1; }; done;
+    for k in MGMT_SHARE MGMT_PASSWORD CONFIG_SIGNED UPDATE_KEY SETTINGS_PIN_SHA256 SSH DEVICE_GROUP HOSTNAME;
+    do echo "$F" | grep -qx $k ||
   { echo "missing: $k"; exit 1; }; done )'
-ok "schema: without the file nothing is saved" '( mv $SCH $SCH.away; printf "TITLE=no-schema\n" > "$T"; o=$($OTR/save-config.sh "$T"); r=$?; mv $SCH.away $SCH; [ $r != 0 ] &&
+ok "schema: without the file nothing is saved" '( mv $SCH $SCH.away; printf "TITLE=no-schema\n" > "$T";
+  o=$($OTR/save-config.sh "$T"); r=$?; mv $SCH.away $SCH; [ $r != 0 ] &&
   echo "$o" | grep -q "settings.schema missing" && [ "$(cfg TITLE)" != no-schema ] )'
 # docs/configuration.md: every key in a table, with the default of defaults.conf when the row is about one key
 docrow() { awk -F'|' -v k="\`$1\`" '/^\| `/ && index($2, k) { print; exit }' /src/docs/configuration.md; }
-ok "docs: every key of the settings has its row in docs/configuration.md, and its default there is the one of defaults.conf" '( for k in $(awk "/^[A-Z]/{print \$1}" $SCH); do r=$(docrow $k); [ -n "$r" ] ||
-  { echo "no row: $k"; exit 1; }; c1=$(echo "$r" | cut -d"|" -f2); c2=$(echo "$r" | cut -d"|" -f3 | sed "s/^ *//; s/ *$//; s/^\`//; s/\`$//"); [ "$(echo "$c1" | grep -o "\`" | wc -l)" = 2 ] &&
-  grep -q "^$k=" $OTR_DEFAULTS || continue; d=$(sed -n "s/^$k=//p" $OTR_DEFAULTS); [ "$c2" = "$d" ] || { echo "$k: docs \"$c2\", defaults \"$d\""; exit 1; }; done )'
+ok "docs: every key of the settings has its row in docs/configuration.md, and its default there is the one of defaults.conf" \
+  '( for k in $(awk "/^[A-Z]/{print \$1}" $SCH); do r=$(docrow $k); [ -n "$r" ] ||
+  { echo "no row: $k"; exit 1; }; c1=$(echo "$r" | cut -d"|" -f2); c2=$(echo "$r" | cut -d"|" -f3 |
+    sed "s/^ *//; s/ *$//; s/^\`//; s/\`$//"); [ "$(echo "$c1" | grep -o "\`" | wc -l)" = 2 ] &&
+  grep -q "^$k=" $OTR_DEFAULTS || continue; d=$(sed -n "s/^$k=//p" $OTR_DEFAULTS); [ "$c2" = "$d" ] ||
+    { echo "$k: docs \"$c2\", defaults \"$d\""; exit 1; }; done )'
 # --- a release is complete: the version has its dated entry in the changelog, the newest entry is never behind it, and
 # the one file per language (translations/, what translators get) holds the texts of the devices as they are now
 VER=$(tr -d '[:space:]' </src/VERSION)
 TOPV=$(sed -n 's/^## \([0-9][0-9.]*\).*/\1/p' /src/CHANGELOG.md | head -1)
-ok "release: VERSION ($VER) has its dated entry in CHANGELOG.md, and the newest entry ($TOPV) is not older" 'grep -qE "^## ${VER//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" /src/CHANGELOG.md &&
+ok "release: VERSION ($VER) has its dated entry in CHANGELOG.md, and the newest entry ($TOPV) is not older" \
+  'grep -qE "^## ${VER//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" /src/CHANGELOG.md &&
   [ "$(printf "%s\n%s\n" "$VER" "$TOPV" | sort -V | tail -1)" = "$TOPV" ]'
-ok "release: every entry of CHANGELOG.md below the newest one is dated (a release that went out has its day)" '[ -z "$(grep "^## " /src/CHANGELOG.md | tail -n +2 | grep -vE "^## [0-9][0-9.]* \([0-9]{4}-[0-9]{2}-[0-9]{2}(, pre-release)?\)$")" ]'
+ok "release: every entry of CHANGELOG.md below the newest one is dated (a release that went out has its day)" \
+  '[ -z "$(grep "^## " /src/CHANGELOG.md | tail -n +2 | grep -vE "^## [0-9][0-9.]* \([0-9]{4}-[0-9]{2}-[0-9]{2}(, pre-release)?\)$")" ]'
 # ShellCheck at the level of errors on every script of the devices, the images and the update package (its warnings
 # are read by hand: the commas of FreeRDP options, "fi" the Finnish keyboard, globals of the kiosk across its files)
 apt-get install -y -qq --no-install-recommends shellcheck >/dev/null 2>&1
@@ -300,22 +385,29 @@ SCF=$(cd /src && {
   find rootfs image management/publish -type f -name "*.sh"
   grep -rlE "^#!/bin/(ba)?sh" rootfs/opt/openthinrdp rootfs/usr image --exclude="*.py" 2>/dev/null
 } | sort -u)
-ok "shellcheck: no error in the scripts of the devices, the images and the update package" '[ -n "$SCF" ] && (cd /src && shellcheck -s bash -S error $SCF) > /tmp/sc.out 2>&1 || { cat /tmp/sc.out | head -20; false; }'
+ok "shellcheck: no error in the scripts of the devices, the images and the update package" '[ -n "$SCF" ] && (cd /src &&
+  shellcheck -s bash -S error $SCF) > /tmp/sc.out 2>&1 || { cat /tmp/sc.out | head -20; false; }'
 # the one file of each language: every key once; a language has only keys of English; two keys never say the same
 # sentence in every language (one text, said where it is needed).
 trk() { grep -oE '^[A-Za-z][A-Za-z0-9_]* =' /src/translations/$1.txt | cut -d' ' -f1; }
-ok "translations: every key once in each file (small or capital letters alike: Windows reads them so), every key of a language one of English, and every key of English in every language" '( for f in /src/translations/*.txt; do l=$(basename $f .txt); [ -z "$(trk $l | sort -f | uniq -di)" ] ||
-  { echo "twice in $l: $(trk $l | sort -f | uniq -di | head -3)"; exit 1; }; [ -z "$(comm -13 <(trk en | sort) <(trk $l | sort))" ] ||
-  { echo "not in English, $l: $(comm -13 <(trk en | sort) <(trk $l | sort) | head -3)"; exit 1; }; [ -z "$(comm -23 <(trk en | sort) <(trk $l | sort))" ] ||
+ok "translations: every key once in each file (small or capital letters alike: Windows reads them so), every key of a language one of English, and every key of English in every language" \
+  '( for f in /src/translations/*.txt; do l=$(basename $f .txt); [ -z "$(trk $l | sort -f | uniq -di)" ] ||
+  { echo "twice in $l: $(trk $l | sort -f | uniq -di | head -3)"; exit 1; };
+    [ -z "$(comm -13 <(trk en | sort) <(trk $l | sort))" ] ||
+  { echo "not in English, $l: $(comm -13 <(trk en | sort) <(trk $l | sort) | head -3)"; exit 1; };
+    [ -z "$(comm -23 <(trk en | sort) <(trk $l | sort))" ] ||
   { echo "missing from $l: $(comm -23 <(trk en | sort) <(trk $l | sort) | head -3)"; exit 1; }; done )'
 trdup() { (cd /src/translations && LC_ALL=C awk '
   FNR == 1 { f = FILENAME; k = "" }
   /^[A-Za-z][A-Za-z0-9_]* = / { k = $1; T[k] = T[k] "\001" f "=" substr($0, length(k) + 4); next }
   /^[ \t]*\|/ { if (k != "") T[k] = T[k] "\n" $0; next }
   { k = "" }
-  END { for (k in T) { if (T[k] in S) print S[T[k]], k; S[T[k]] = k } }' en.txt de.txt es.txt fr.txt it.txt nl.txt zh.txt); }
-ok "translations: no two keys with the same sentence in every language" 'd=$(trdup); [ -z "$d" ] || { echo "$d" | head -5; false; }'
-ok "release: every file of translations/ says the version it holds the texts of (the newest entry of the changelog), in its heading" '( for f in /src/translations/*.txt; do sed "/^[^#]/q" "$f" | tr "\n" " " | grep -qF "Texts of OpenThinRDP $TOPV. " ||
+  END { for (k in T) { if (T[k] in S) print S[T[k]], k; S[T[k]] = k } }' en.txt de.txt es.txt fr.txt it.txt nl.txt zh.txt);
+    }
+ok "translations: no two keys with the same sentence in every language" 'd=$(trdup); [ -z "$d" ] || { echo "$d" |
+  head -5; false; }'
+ok "release: every file of translations/ says the version it holds the texts of (the newest entry of the changelog), in its heading" \
+  '( for f in /src/translations/*.txt; do sed "/^[^#]/q" "$f" | tr "\n" " " | grep -qF "Texts of OpenThinRDP $TOPV. " ||
   exit 1; done )'
 # check-release.sh (after a release): the sha256 of a file read from the JSON of GitHub as it comes (the uploader of
 # each file has fields of its own, a file may have no digest), and its ML-DSA check the one of the devices
@@ -325,25 +417,34 @@ printf '%s\n' '{"name": "v9", "assets": [ {"url": "u", "name": "a.tar.gz", "uplo
   ' "digest": "sha256:'"$(printf 'a%.0s' $(seq 64))"'"}, {"name": "b.iso", "uploader": {"login": "x"}, "digest": null},' \
   ' {"name": "e.txt", "uploader": {"login": "x"}}, {"name": "c.zip", "digest": "sha256:'"$(printf 'c%.0s' $(seq 64))"'"} ]}' >/tmp/crs.json
 ok "release: check-release.sh is valid bash and reads the sha256 of each file of a release, none when GitHub gives none" \
-  'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] && [ -z "$(digest /tmp/crs.json d.zip)" ] && [ -z "$(digest /tmp/crs.json e.txt)" ]'
-ok "release: check-release.sh checks ML-DSA against the project key: a good signature passes, another key's and a changed file fail" '( C=$(mktemp -d); trap "rm -rf $C" EXIT; mkdir $C/keys; 
-  eval "$(fn $CRS pq_ok)"; KEYS=$C/keys
-  for n in project stranger; do openssl genpkey -algorithm ML-DSA-65 -out $C/$n.key 2>/dev/null && openssl pkey -in $C/$n.key -pubout -out $C/$n.pem 2>/dev/null || exit 1; done
+  'bash -n $CRS && [ "$(digest /tmp/crs.json a.tar.gz)" = "$(printf "a%.0s" $(seq 64))" ] &&
+    [ -z "$(digest /tmp/crs.json b.iso)" ] && [ "$(digest /tmp/crs.json c.zip)" = "$(printf "c%.0s" $(seq 64))" ] &&
+    [ -z "$(digest /tmp/crs.json d.zip)" ] && [ -z "$(digest /tmp/crs.json e.txt)" ]'
+ok "release: check-release.sh checks ML-DSA against the project key: a good signature passes, another key's and a changed file fail" \
+  '( C=$(mktemp -d); trap "rm -rf $C" EXIT; mkdir $C/keys; 
+  . /src/management/publish/mldsa.sh; eval "$(fn $CRS pq_ok)"; KEYS=$C/keys
+  for n in project stranger; do openssl genpkey -algorithm ML-DSA-65 -out $C/$n.key 2>/dev/null &&
+    openssl pkey -in $C/$n.key -pubout -out $C/$n.pem 2>/dev/null || exit 1; done
   cp $C/project.pem $KEYS/openthinrdp-release-mldsa.pem; echo "version=9.9.9" > $C/L; cp $C/L $C/L2
-  bash /src/management/publish/sign-mldsa.sh $C/project.key $C/L >/dev/null 2>&1 && bash /src/management/publish/sign-mldsa.sh $C/stranger.key $C/L2 >/dev/null 2>&1 || exit 1
+  bash /src/management/publish/sign-mldsa.sh $C/project.key $C/L >/dev/null 2>&1 &&
+    bash /src/management/publish/sign-mldsa.sh $C/stranger.key $C/L2 >/dev/null 2>&1 || exit 1
   pq_ok $C/L $C/L.mldsa && ! pq_ok $C/L2 $C/L2.mldsa && echo more >> $C/L && ! pq_ok $C/L $C/L.mldsa )'
-ok "release: check-release.sh -i fails when the ISO's .sha256 cannot be downloaded, and only then" '( C=$(mktemp -d); trap "rm -rf $C" EXIT
+ok "release: check-release.sh -i fails when the ISO's .sha256 cannot be downloaded, and only then" '( C=$(mktemp -d);
+  trap "rm -rf $C" EXIT
   printf "%s\n" "#!/bin/bash" "o= u=" "while [ \$# -gt 0 ]; do case \$1 in -o) o=\$2; shift ;; http*) u=\$1 ;; esac; shift; done" \
-    "[[ \$u == *.iso.sha256 && -n \${CR_ISO_GONE:-} ]] && exit 22" "[ -z \"\$o\" ] || : >\"\$o\"" >$C/curl; chmod +x $C/curl
+    "[[ \$u == *.iso.sha256 && -n \${CR_ISO_GONE:-} ]] && exit 22" "[ -z \"\$o\" ] || : >\"\$o\"" >$C/curl;
+      chmod +x $C/curl
   gone="FAIL  OpenThinRdp/openthinrdp: openthinrdp-9.9.9.iso.sha256 not downloaded"
-  with=$(PATH=$C:$PATH bash $CRS -v 9.9.9 -i 2>&1); without=$(CR_ISO_GONE=1 PATH=$C:$PATH bash $CRS -v 9.9.9 -i 2>&1); r=$?
-  [ $r = 1 ] && grep -qxF "$gone" <<<"$without" && ! grep -qxF "$gone" <<<"$with" && grep -q "iso.sha256 is the hash" <<<"$with" )'
-# the old save-config.sh against the new one, when given (tests/compare-save-config.sh)
-[ -z "${OTR_COMPARE_OLD:-}" ] || . /src/tests/compare-save-config.sh
+  with=$(PATH=$C:$PATH bash $CRS -v 9.9.9 -i 2>&1); without=$(CR_ISO_GONE=1 PATH=$C:$PATH bash $CRS -v 9.9.9 -i 2>&1);
+    r=$?
+  [ $r = 1 ] && grep -qxF "$gone" <<<"$without" && ! grep -qxF "$gone" <<<"$with" &&
+    grep -q "iso.sha256 is the hash" <<<"$with" )'
 
 # the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3,
 # libfreerdp-client3-3, libwinpr3-3)
-ok "security updates: the blacklist covers freerdp, libfreerdp, libwinpr and winpr, matched from the start of the name" '( for p in freerdp libfreerdp libwinpr winpr; do grep -q "^ *\"^$p\";" /src/rootfs/etc/apt/apt.conf.d/52openthinrdp-security || exit 1; done )'
+ok "security updates: the blacklist covers freerdp, libfreerdp, libwinpr and winpr, matched from the start of the name" \
+  '( for p in freerdp libfreerdp libwinpr winpr;
+  do grep -q "^ *\"^$p\";" /src/rootfs/etc/apt/apt.conf.d/52openthinrdp-security || exit 1; done )'
 # --- the checks that guard the system, each with the stand-ins of the commands it calls: the check fails the run when
 # its guard is taken out
 G=/tmp/guards
@@ -364,12 +465,15 @@ cat >$G/bin/df <<'EOS'
 printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 1000 1 %s 1 /\n' "$(cat /tmp/guards/avail)"
 EOS
 chmod +x $G/bin/*
-ok "apt_purge_only: apt's simulation failing stops the removal (nothing is purged on a failed check); another package taken stops it; a clean one removes" '( export PATH=$G/bin:$PATH; . $OTR/lib/apt.sh
-  : > $G/real.log; touch $G/simfail; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"apt simulation failed"* ]] && [ ! -s $G/real.log ] || exit 1
-  rm -f $G/simfail; printf "Purg foo [1] ()\nPurg bar [1] ()\n" > $G/sim; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"would take bar"* ]] && [ ! -s $G/real.log ] || exit 1
+ok "apt_purge_only: apt's simulation failing stops the removal (nothing is purged on a failed check); another package taken stops it; a clean one removes" \
+  '( export PATH=$G/bin:$PATH; . $OTR/lib/apt.sh
+  : > $G/real.log; touch $G/simfail; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"apt simulation failed"* ]] &&
+    [ ! -s $G/real.log ] || exit 1
+  rm -f $G/simfail; printf "Purg foo [1] ()\nPurg bar [1] ()\n" > $G/sim; o=$(apt_purge_only "" foo); [ $? = 1 ] &&
+    [[ $o == *"would take bar"* ]] && [ ! -s $G/real.log ] || exit 1
   printf "Purg foo [1] ()\n" > $G/sim; apt_purge_only "" foo; [ $? = 0 ] && grep -q "purge -y -q foo" $G/real.log )'
-ok "sudoers: every command of the kiosk is listed with its arguments (\"\" = none, a word, or * checked by the script), none bare" '[ -z "$(grep "^kiosk ALL" /src/rootfs/etc/sudoers.d/openthinrdp | sed "s/^[^:]*: //" | tr "," "\n" | sed "s/^ *//" | grep -E "^[^ ]+$")" ]'
-# a password with a newline inside comes back whole (store and get agree), and the file for the store is made in /run
+ok "sudoers: the kiosk has no command of root at all, as sudo itself says" \
+  'LC_ALL=C sudo -n -l -U kiosk 2>&1 | grep -q "User kiosk is not allowed to run sudo"'
 rm -rf $KFD
 unset -f asK ksave kf
 ok "session unit: systemd makes the folder the kiosk writes in, of its account, and keeps it after it ends" \

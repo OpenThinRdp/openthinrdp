@@ -3,7 +3,7 @@ name: tests
 # The system tests (settings layers, validation, central configuration, status file, updates) at every push and
 # pull request, in a throw-away Debian 13 container as on a device. No hardware and no network beyond Debian.
 # not for changes to the texts alone (README, CHANGELOG, docs): they change no file the tests run, and the website is
-# rebuilt from them by its own workflow (24/11/2026)
+# rebuilt from them by its own workflow
 on:
   push:
     paths-ignore:
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Shell syntax of every script
-        run: for f in rootfs/opt/openthinrdp/*.sh rootfs/opt/openthinrdp/lib/*.sh management/publish/*.sh image/*.sh image/freerdp/*.sh image/rpi/*.sh image/rpi/openthinrdp-growroot image/iso/*.sh image/x11-tools/*.sh tests/*.sh tests/udp-bench/*.sh tests/lab-8021x/*.sh; do bash -n "$f" || exit 1; done
+        run: for f in $(git ls-files '*.sh') image/rpi/openthinrdp-growroot; do bash -n "$f" || exit 1; done
       - name: Every test file of run-tests.sh is in exactly one group
         run: |
           diff <(sed -n 's/^t \([a-z0-9-]*\.sh\).*/\1/p' tests/run-tests.sh | sort) <(sed -n 's/^ *files: "\(.*\)"$/\1/p' .github/workflows/tests.yml | tr ' ' '\n' | sort)
@@ -34,7 +34,7 @@ jobs:
           - group: 1
             files: "settings-tests.sh report-tests.sh apply-tests.sh python-tests.sh firewall-tests.sh"
           - group: 2
-            files: "versions-tests.sh"
+            files: "report-session-tests.sh settings-heal-tests.sh stats-events-tests.sh"
           - group: 3
             files: "network-tests.sh install-tests.sh bootimage-tests.sh"
           - group: 4

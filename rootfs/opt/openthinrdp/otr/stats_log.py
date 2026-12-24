@@ -158,7 +158,7 @@ def problems(since: float) -> list[str]:
     lines = since_lines(since)
     found = [kind for line in lines if (kind := first_of(PROBLEMS, line))]
     if any("hardware test: " in line for line in lines):
-        found += hardware_test_problems(files.read(paths.SELFTEST_LOG) or "")
+        found += hardware_test_problems(files.read(paths.LOG / paths.SELFTEST_LOG) or "")
     kernel = shell.output("journalctl", "-k", "-q", "--no-pager", "-o", "cat", "--since", f"@{int(since)}").splitlines()
     found += [kind for line in kernel if (kind := first_of(KERNEL, line))]
     return found + ["stopped-without-shutdown"] * unclean_stops(since)

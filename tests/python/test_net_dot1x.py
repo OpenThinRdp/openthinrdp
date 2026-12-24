@@ -3,8 +3,8 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
+import fakes
 from otr.net import dot1x_port
 
 
@@ -14,14 +14,15 @@ class Port(unittest.TestCase):
         self.addCleanup(room.cleanup)
         self.said: list[str] = []
         self.renewed: list[str] = []
-        for patch in (
-            mock.patch.object(dot1x_port, "PUB", Path(room.name)),
-            mock.patch.object(dot1x_port, "PRIVATE", Path(room.name)),
-            mock.patch.object(dot1x_port.events, "event", self.said.append),
-            mock.patch.object(dot1x_port, "renew", self.renewed.append),
-        ):
-            patch.start()
-            self.addCleanup(patch.stop)
+        fakes.patch_all(
+            self,
+            (
+                (dot1x_port, "PUB", Path(room.name)),
+                (dot1x_port, "PRIVATE", Path(room.name)),
+                (dot1x_port.events, "event", self.said.append),
+                (dot1x_port, "renew", self.renewed.append),
+            ),
+        )
 
     def hear(self, mode: str, *lines: str) -> dot1x_port.Port:
         port = dot1x_port.Port("en0", mode)
