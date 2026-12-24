@@ -393,7 +393,7 @@ desktops, and session hosts when there are some).
 </p>
 
 <p align="center">
-<img src="screenshots/manager-desktops.png" alt="Health Center, Distribution: one row per user with the device, the desktop, its host, the state of the VM, the session and the last sign-in" width="100%">
+<img src="screenshots/manager-desktops.png" alt="Sessions: one row per user with the device, the desktop, its host, the state of the VM, the session and the last sign-in" width="100%">
 </p>
 
 - **One row per user and device**: the device, the personal desktop (VM), its Hyper-V host, the state of the VM
@@ -499,7 +499,7 @@ Cluster Manager, Hyper-V Manager, Server Manager, SQL Server Management Studio a
 |---|---|
 | **Every server** (host, DC, broker, SQL replica) | free memory and disk, services stuck in *StopPending*/*StartPending*, automatic services stopped with an error, a restart pending (updates), critical events and errors of the last day, the clock against the PDC emulator (SNTP) and where it takes its time from, the secure channel with the domain, active adapters with a 169.254 address |
 | **Hyper-V host** | `vmms`, the cluster service, the RDVH agent (when the Desktops page does not watch it), its state in the cluster (up, paused, down), the guardian keys a VM with a vTPM needs on every node |
-| **Cluster** | nodes up, the witness online (and its share answering), roles and resources failed, CSVs online and their free space, the storage pool, virtual and physical disks (disks in maintenance while a node is paused are said so), storage repair jobs, cluster networks and the ones live migration may use, *DrainOnShutdown*, VMs with a vTPM it would **save** (`OfflineAction` 1), room on the other nodes for the VMs of each node |
+| **Cluster** | nodes up, the witness online (and its share answering), roles and resources failed, CSVs online and their free space, the health of the storage pool and of the virtual disks as the cluster keeps it (only a warning while a node is paused), cluster networks and the ones live migration may use, *DrainOnShutdown*, VMs with a vTPM it would **save** (`OfflineAction` 1), room on the other nodes for the VMs of each node |
 | **VM** | state, heartbeat (not responding), saved (a problem with a vTPM), paused, a running VM whose cluster role is offline (not watched), not a role of the cluster, checkpoints older than 3 days, the stop action of a VM outside a cluster, the disks inside when it answers WinRM by its name |
 | **Domain and DCs** | the domain ports from this PC (LDAP, Kerberos, DNS, SMB, global catalog, ADWS), the DC services and their start mode (a *disabled* one is said so), SYSVOL and NETLOGON, inbound replication, the owners of the FSMO roles answering, 127.0.0.1 first in the DNS servers of a DC, the DCs alike (services, DNS zones) |
 | **DNS** | every DNS server answers and how fast, every server name resolves to one address of its own and back (a storage or APIPA address registered under the name is the classic way of losing seconds at every connection), reverse lookups that are slow, reverse zones for the networks of the servers |
@@ -532,8 +532,8 @@ or for an item, first lists what it would repair right now, with *No* as the def
 
 Never, by hand or by itself: a VM saved or switched off (a VM is shut down, Windows closes inside it), two DCs, two SQL
 replicas or two brokers acted on within 10 minutes, SQL Server ended or failed over, a server restarted. **Drain the
-node** refuses while another node is not up, the witness is not online (or a two-node cluster has none), a storage
-repair runs, or the other nodes have not the memory for its VMs: then it moves them live and pauses the node, which can
+node** refuses while another node is not up, the witness is not online (or a two-node cluster has none), the pool or a
+virtual disk is not healthy, or the other nodes have not the memory for its VMs: then it moves them live and pauses the node, which can
 be restarted; **Resume** puts it back with its VMs. One action at a time on both pages; what stops something is not
 offered on data older than 5 minutes; `OTR_MANAGER_VDI_DRYRUN=1` makes every action say what it would run.
 
