@@ -1,12 +1,158 @@
-"""The packages of Debian that come in a package of OpenThinRDP: FreeRDP and the others built here."""
+"""The packages of Debian of a version of OpenThinRDP: those its image has, those it no longer has, and the .deb files
+that come with it (FreeRDP and the others built here).
 
+    run updates.packages listed|carried   for install.sh, in the folder of the package of an update. carried: 1 when
+                                          nothing of the update may follow, the last line says why"""
+
+import sys
+import time
+from collections.abc import Iterable
 from pathlib import Path
 
-from .. import device, shell
+from .. import apt, device, events, files, hardware, paths, shell
+from . import work
+
+# 0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose background the kiosk draws
+GONE = ("fuse3", "plymouth-themes", "hsetroot")
+# 0.5.0: the kiosk draws its own windows. The one of before still needs them until its last session is over
+GONE_WITH_THE_OLD_KIOSK = ("yad", "xprintidle", "xdotool")
+OLD_KIOSK = paths.HOME / "kiosk.sh"
+OLD_NETWORK = Path("/usr/sbin/ifup")
+SECURE_BOOT = ("shim-signed", "grub-efi-amd64-signed")
+TPM = "tpm2-openssl"  # its provider: PIN and badge sign-in
+PINNED = paths.ETC / "freerdp-pinned"  # FreeRDP stays as it is on this device; the reason is inside
 
 
-def debs(package: Path) -> list[Path]:
-    """Those for this device, of debs/ and debs/ARCHITECTURE: a Raspberry Pi never gets the FreeRDP of a PC."""
-    ours = device.architecture()
-    found = [*sorted((package / "debs").glob("*.deb")), *sorted((package / "debs" / ours).glob("*.deb"))]
-    return [deb for deb in found if shell.output("dpkg-deb", "-f", deb, "Architecture").strip() in (ours, "all")]
+def _log(text: str) -> None:
+    print(time.strftime("%H:%M:%S"), text, flush=True)
+
+
+def _miss(names: Iterable[str], why: object) -> None:
+    """Written down: the update says DEGRADED in its status, and the next checks try again (updates/check.py)."""
+    missing = " ".join(names)
+    _log(f"WARNING: not installed, {why}: {missing}")
+    files.write(work.MISSING, f"{files.value(work.MISSING)} {missing}".strip() + "\n")
+    events.event(f"software update: packages missing, the device runs without them: {missing}")
+
+
+def _wanted(package: Path) -> list[str]:
+    """Those of the image that this device is to have. Not the Secure Boot chain on a PC started with a legacy BIOS:
+    its installation removed it."""
+    listed = files.read(package / f"packages.{device.architecture()}") or ""
+    efi = (hardware.SYS / "firmware/efi").is_dir()
+    return [name for name in listed.split() if efi or name not in SECURE_BOOT]
+
+
+def _add(wanted: list[str]) -> None:
+    work.MISSING.unlink(missing_ok=True)
+    here = apt.installed()
+    # not resolved on a device still on the network of before 0.5.0 (net/migrate.py moves it at the next start): its
+    # setup takes resolv.conf over at once
+    waits = {"systemd-resolved"} if OLD_NETWORK.exists() else set()
+    missing = [name for name in wanted if name not in here and name not in waits]
+    if not missing:
+        return
+    apt.refresh()
+    _log(f"installing missing packages: {' '.join(missing)}")
+    try:
+        apt.add(*missing)
+    except apt.Refused as why:
+        _miss(missing, why)
+
+
+def _keep(names: Iterable[str]) -> None:
+    """Never taken away by an autoremove, also when they came with a package that goes."""
+    here = apt.installed()
+    if there := [name for name in names if name in here]:
+        shell.succeeds("apt-mark", "manual", *there)
+
+
+def _drop() -> None:
+    """With what only they had brought, and only when nothing else goes with them: a site that installed a program
+    needing one keeps it."""
+    names = GONE if OLD_KIOSK.exists() else GONE + GONE_WITH_THE_OLD_KIOSK
+    if not apt.installed().keys() & set(names):
+        return
+    before = apt.orphans()
+    try:
+        apt.remove(*names)
+        apt.sweep(before)
+    except apt.Refused as why:
+        _log(f"kept, {why}: {' '.join(names)}")
+
+
+def listed(package: Path) -> int:
+    wanted = _wanted(package)
+    _keep(("ifupdown", "dhcpcd-base"))  # the network of before 0.5.0, to go back to it
+    _add(wanted)
+    _keep(wanted)
+    _drop()
+    return 0
+
+
+def _for_here(deb: Path, here: dict[str, str], back: bool) -> bool:
+    shown = shell.output("dpkg-deb", "-W", "--showformat=${Package}\n${Version}\n${Architecture}", deb)
+    name, version, architecture = shown.split("\n")
+    if architecture not in (device.architecture(), "all"):
+        return False
+    if PINNED.exists() and ("freerdp" in name or "winpr" in name):
+        _log(f"{name} stays as it is, pinned: {files.value(PINNED)}")
+        return False
+    has = here.get(name)
+    return has != version if back else has is None or not work.reaches(has, version)
+
+
+def debs(package: Path, *, back: bool = False) -> list[Path]:
+    """The .deb files of PACKAGE to install here: newer than what the device has, or any other version when going BACK.
+    Of debs/ and debs/ARCHITECTURE those for this device: a Raspberry Pi never gets the FreeRDP of a PC."""
+    here = apt.installed()
+    folders = (package / "debs", package / "debs" / device.architecture())
+    return [deb for folder in folders for deb in sorted(folder.glob("*.deb")) if _for_here(deb, here, back)]
+
+
+def _without_the_tpm(chosen: list[Path]) -> list[Path]:
+    """Its provider needs libraries of Debian: without a mirror the others are installed without it."""
+    others = [deb for deb in chosen if not deb.name.startswith(f"{TPM}_")]
+    if others != chosen:
+        try:
+            apt.cost("install", "--no-install-recommends", *chosen)
+        except apt.Refused as why:
+            _miss([TPM], why)
+            return others
+    return chosen
+
+
+def carried(package: Path) -> int:
+    newer = debs(package)
+    if not newer:
+        return 0
+    before = apt.orphans()
+    apt.refresh()
+    if chosen := _without_the_tpm(newer):
+        names = " ".join(deb.name for deb in chosen)
+        try:
+            apt.add(*chosen)
+        except apt.Refused as why:
+            _log(f"ERROR: installing {names}: {why}")
+            return 1
+        _log(f"installed: {names}")
+    # openthinrdp-x11-tools takes the place of x11-xserver-utils, which had brought a C preprocessor
+    try:
+        apt.sweep(before)
+    except apt.Refused as why:
+        _log(f"kept, {why}: what these packages left needed by nothing")
+    return 0
+
+
+def main(arguments: list[str]) -> int:
+    match arguments:
+        case ["listed"]:
+            return listed(Path.cwd())
+        case ["carried"]:
+            return carried(Path.cwd())
+    print("usage: run updates.packages listed | carried", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

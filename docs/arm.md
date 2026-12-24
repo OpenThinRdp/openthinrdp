@@ -113,8 +113,8 @@ Signed update packages work the same way and are the same packages for PCs and P
   they have). Packages given with `-d` go in `debs/`.
 - `install.sh` (it travels with the package, so devices of any older version run the new one) takes from
   `debs/` and `debs/<architecture>/` only the `.deb` files built for the device's architecture
-  (`dpkg --print-architecture`) or for `all`, and installs only the packages of `packages.list` for its
-  architecture. A Pi never tries an amd64 package, a PC never tries `raspi-firmware`.
+  (`dpkg --print-architecture`) or for `all`, and installs only the packages of `packages.<architecture>`,
+  which `make-update.sh` writes from `image/packages.list`. A Pi never tries an amd64 package, a PC never tries `raspi-firmware`.
 - Going back to an older version (`UPDATE_TO`, `run updates.main install <version> downgrade`) puts back the FreeRDP of
   that package by the same rule.
 - Kernel and firmware come from Debian (security updates, `SECURITY_UPDATES=on`); `raspi-firmware` copies each new

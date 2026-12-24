@@ -73,8 +73,8 @@ printf '#!/bin/sh\necho built $ARCH\n' >$F/here/freerdp/build-debs.sh
 printf '#!/bin/sh\ncp %s/a.tar "$3"\n' $F >$F/bin/curl
 chmod +x $F/bin/curl $F/here/freerdp/build-debs.sh
 (cd $F/pkg && echo p >p.deb && sha256sum p.deb >SHA256SUMS && tar -cf ../a.tar p.deb SHA256SUMS)
-(cd $F && sha256sum a.tar >here/freerdp/SHA256SUMS &&
-  sed "s/^./0/; s/ a.tar/ a.tar/" here/freerdp/SHA256SUMS >here/freerdp/SHA256SUMS.arm64)
+(cd $F && sha256sum a.tar >here/freerdp/SHA256SUMS)
+printf '%064d  a.tar\n' 0 >$F/here/freerdp/SHA256SUMS.arm64
 fd() { (
   . /src/image/common.sh
   HERE=$F/here ROOT=$F/root SITE=$F

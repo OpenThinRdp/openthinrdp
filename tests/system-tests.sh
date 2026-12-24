@@ -344,30 +344,6 @@ ok "release: check-release.sh -i fails when the ISO's .sha256 cannot be download
 # the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3,
 # libfreerdp-client3-3, libwinpr3-3)
 ok "security updates: the blacklist covers freerdp, libfreerdp, libwinpr and winpr, matched from the start of the name" '( for p in freerdp libfreerdp libwinpr winpr; do grep -q "^ *\"^$p\";" /src/rootfs/etc/apt/apt.conf.d/52openthinrdp-security || exit 1; done )'
-# --- the checks that guard the system, each with the stand-ins of the commands it calls: the check fails the run when
-# its guard is taken out
-G=/tmp/guards
-rm -rf $G
-mkdir -p $G/bin
-cat >$G/bin/apt-get <<'EOS'
-#!/bin/bash
-if [ "$1" = -s ]; then   # the simulation
-  [ -f /tmp/guards/simfail ] && { echo "E: the simulation failed" >&2; exit 100; }
-  cat /tmp/guards/sim 2>/dev/null; exit 0
-fi
-echo "$*" >> /tmp/guards/real.log
-EOS
-printf '#!/bin/bash\necho installed\n' >$G/bin/dpkg-query
-printf '#!/bin/bash\nprintf "Size: 1048576000\\nInstalled-Size: 100000\\n"\n' >$G/bin/apt-cache
-cat >$G/bin/df <<'EOS'
-#!/bin/bash
-printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 1000 1 %s 1 /\n' "$(cat /tmp/guards/avail)"
-EOS
-chmod +x $G/bin/*
-ok "apt_purge_only: apt's simulation failing stops the removal (nothing is purged on a failed check); another package taken stops it; a clean one removes" '( export PATH=$G/bin:$PATH; . $OTR/lib/apt.sh
-  : > $G/real.log; touch $G/simfail; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"apt simulation failed"* ]] && [ ! -s $G/real.log ] || exit 1
-  rm -f $G/simfail; printf "Purg foo [1] ()\nPurg bar [1] ()\n" > $G/sim; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"would take bar"* ]] && [ ! -s $G/real.log ] || exit 1
-  printf "Purg foo [1] ()\n" > $G/sim; apt_purge_only "" foo; [ $? = 0 ] && grep -q "purge -y -q foo" $G/real.log )'
 ok "sudoers: every command of the kiosk is listed with its arguments (\"\" = none, a word, or * checked by the script), none bare" '[ -z "$(grep "^kiosk ALL" /src/rootfs/etc/sudoers.d/openthinrdp | sed "s/^[^:]*: //" | tr "," "\n" | sed "s/^ *//" | grep -E "^[^ ]+$")" ]'
 # a password with a newline inside comes back whole (store and get agree), and the file for the store is made in /run
 rm -rf $KFD

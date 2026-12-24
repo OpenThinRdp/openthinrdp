@@ -168,12 +168,23 @@ freerdp_copy() {
   done
 }
 
+# pkg_list ARCH FILE: the packages of a package list (image/packages.list) for one architecture: what is between
+# "#if ARCHITECTURES <arch>..." (or "#nif") and "#endif" only when it applies, no comments, no empty lines
+pkg_list() {
+  awk -v a="$1" '
+    /^#if ARCHITECTURES / { s = 1; for (i = 3; i <= NF; i++) if ($i == a) s = 0; next }
+    /^#nif ARCHITECTURES / { s = 0; for (i = 3; i <= NF; i++) if ($i == a) s = 1; next }
+    /^#endif/ { s = 0; next }
+    /^[[:space:]]*(#|$)/ { next }
+    !s { print $1 }
+  ' "$2"
+}
+
 # otr_rootfs ARCH DIR: the system of an image in DIR (ARCH amd64 or arm64), build.conf sourced: Debian's essential and
 # required packages, those of base.list and packages.list and those build.conf asks, then OpenThinRDP (customize.sh)
 otr_rootfs() {
   local arch=$1 dir=$2 pk deb=${MIRROR:-http://deb.debian.org/debian} c="main contrib non-free non-free-firmware"
   pk=$(
-    . $B/rootfs/opt/openthinrdp/lib/apt.sh
     pkg_list "$arch" $B/image/base.list
     pkg_list "$arch" $B/image/packages.list
   )

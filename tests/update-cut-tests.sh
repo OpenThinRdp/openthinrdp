@@ -26,7 +26,7 @@ exit 0
 S
 cat >$CB/apt-get <<'S'
 #!/bin/bash
-[ -n "${CUT_APT-}" ] && { kill -9 $PPID; exit 1; }
+[ -n "${CUT_APT-}" ] && { kill -9 $(cut -d" " -f4 /proc/$PPID/stat) $PPID; exit 1; } # install.sh, and the program it runs
 case " $* " in *" -s "*) [ -f /tmp/uc.nomirror ] && [[ "$*" == *tpm2-openssl* ]] && exit 100; exit 0 ;; *" install "*) [ -f /tmp/uc.apt-fail ] && exit 100; echo "$*" >> /tmp/uc.apt ;; esac
 exit 0
 S
@@ -38,6 +38,7 @@ cut_pkg() {
   mkdir -p $CP/rootfs/opt/openthinrdp/lib $CP/rootfs/etc/sudoers.d $CP/rootfs/etc/systemd/system $CP/rootfs/opt/cutprobe /opt/cutprobe
   cp /src/management/publish/install.sh $CP/
   cp $OTR/lib/*.sh $CP/rootfs/opt/openthinrdp/lib/
+  cp -a $OTR/run $OTR/run.real $OTR/otr $CP/rootfs/opt/openthinrdp/
   cp $OTR/update-resume.sh $CP/rootfs/opt/openthinrdp/
   cp /src/rootfs/etc/sudoers.d/openthinrdp $CP/rootfs/etc/sudoers.d/
   cp /src/rootfs/etc/systemd/system/openthinrdp-update-resume.service $CP/rootfs/etc/systemd/system/
@@ -47,7 +48,7 @@ cut_pkg() {
     printf 'old %s\nwhole\n' $i >/opt/cutprobe/f$i
   done
   echo 0.5.0 >$CP/VERSION
-  echo otr-not-a-package >$CP/packages.list
+  echo otr-not-a-package >$CP/packages.amd64
   echo 0.4.7 >$OTR/VERSION
   rm -f $UC/unfinished* $OTR_LIB/.apt-updated $OTR_LIB/packages-missing /tmp/uc.apt-fail /etc/systemd/system/multi-user.target.wants/openthinrdp-update-resume.service
   : >/tmp/uc.systemctl
@@ -88,11 +89,11 @@ cut_pkg
 mkdir -p $CP/debs/amd64 $CP/debs/arm64
 debmk otr-deb-amd64 1 amd64 $CP/debs/amd64/otr-deb-amd64_1_amd64.deb
 debmk otr-deb-arm64 1 arm64 $CP/debs/arm64/otr-deb-arm64_1_arm64.deb
-printf 'firmware-otr-listed\n#if ARCHITECTURES arm64\notr-only-arm64\n#endif\n#if ARCHITECTURES amd64\notr-only-amd64\n#endif\n' >$CP/packages.list
+for a in amd64 arm64; do echo otr-only-$a >$CP/packages.$a; done
 cut_run OTR_ARCH=amd64
 r=$?
-ok "update: the package list and the .deb files of this architecture only, no firmware of the list" '[ $r = 0 ] && grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
-  ! grep -qE "arm64|firmware-otr-listed" /tmp/uc.apt || { cat /tmp/uc.out /tmp/uc.apt; false; }'
+ok "update: the package list and the .deb files of this architecture only" '[ $r = 0 ] && grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
+  ! grep -q arm64 /tmp/uc.apt || { cat /tmp/uc.out /tmp/uc.apt; false; }'
 rm -f /tmp/uc.apt
 cut_pkg
 mkdir -p $CP/debs/amd64

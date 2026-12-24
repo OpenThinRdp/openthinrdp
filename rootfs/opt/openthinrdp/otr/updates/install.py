@@ -5,7 +5,6 @@ import fcntl
 import os
 import shutil
 import subprocess
-from collections.abc import Iterator
 from pathlib import Path
 
 from .. import apt, device, events, files, paths, shell
@@ -19,21 +18,9 @@ class Failed(Exception):
     """Why the version is not installed."""
 
 
-def _others(package: Path) -> Iterator[Path]:
-    """The packages of Debian in PACKAGE, for this processor, that are not the version installed here."""
-    pinned = (paths.ETC / "freerdp-pinned").exists()
-    for deb in packages.debs(package):
-        name, version = shell.output("dpkg-deb", "-W", "--showformat=${Package}\n${Version}", deb).split("\n")
-        if (
-            not (pinned and ("freerdp" in name or "winpr" in name))
-            and shell.output("dpkg-query", "-W", "-f", "${Version}", name) != version
-        ):
-            yield deb
-
-
 def _put_back(version: str, package: Path, log: Path) -> None:
     """An install.sh knows only newer packages, and the reason to go back is often FreeRDP itself."""
-    if debs := list(_others(package)):
+    if debs := packages.debs(package, back=True):
         try:
             apt.add(*debs, options=("--allow-downgrades",), log=log)
         except apt.Refused as why:

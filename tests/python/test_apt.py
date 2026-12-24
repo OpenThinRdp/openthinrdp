@@ -1,7 +1,6 @@
 """The packages of the device, with the real apt and a mirror of small packages."""
 
 import os
-import subprocess
 import time
 from pathlib import Path
 from unittest import mock
@@ -44,22 +43,6 @@ class Packages(debs.Mirror):
         self.assertEqual(apt.installed("otrtest-*"), {})
         self.assertTrue(apt.finish())
         self.assertTrue(self.has("otrtest-vpn"))
-
-    def test_an_update_counts_a_package_removed_with_its_settings_as_missing(self) -> None:
-        """Once: install.sh asked "dpkg -s", which answers yes for a removed package that left its settings."""
-        deb = self.deb("otrtest-vpn", settings=True)
-        debs.dpkg("-i", deb)
-        debs.dpkg("-r", "otrtest-vpn")
-        script = '. "$1/common.sh"; . "$1/apt.sh"; apt_missing otrtest-vpn bash'
-        asked = ["bash", "-c", script, "bash", paths.HOME / "lib"]
-        said = subprocess.run(asked, check=True, capture_output=True, text=True)
-        self.assertEqual(said.stdout.split(), ["otrtest-vpn"])
-
-    def test_an_update_dropping_what_is_not_installed_asks_apt_nothing(self) -> None:
-        script = '. "$1/common.sh"; . "$1/apt.sh"; apt-get() { echo asked; }; apt_drop otrtest-none'
-        asked = ["bash", "-c", script, "bash", paths.HOME / "lib"]
-        said = subprocess.run(asked, check=True, capture_output=True, text=True)
-        self.assertEqual(said.stdout, "")
 
     def test_a_part_is_installed_at_its_first_use(self) -> None:
         self.deb("otrtest-vpn", settings=True)

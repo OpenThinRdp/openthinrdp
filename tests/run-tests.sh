@@ -28,7 +28,6 @@ OTR_PIN=/etc/openthinrdp/settings-pin
 mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp
 touch /var/log/openthinrdp/events.log /etc/openthinrdp/openthinrdp.conf /etc/openthinrdp/site.conf
 . $OTR/lib/common.sh
-. $OTR/lib/apt.sh
 OTR_CONF=$OTR_ETC/openthinrdp.conf
 OTR_SITE=$OTR_ETC/site.conf
 OTR_DEFAULTS=$OTR/defaults.conf
@@ -73,6 +72,7 @@ xne() {
 # fn FILE NAME: the text of a function of a script (in the format of shfmt), for eval; one that is not there is an error
 # said
 fn() { awk -v start="^$2[(][)] [{]" '$0 ~ start { on = 1; one = /[;}] }$/ } on { print; if (one || /^}/ || /; }$/) exit }' "$1" | xne; }
+eval "$(fn /src/image/common.sh pkg_list)"
 # none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a
 # pass, which "! grep" would call a pass
 none() {

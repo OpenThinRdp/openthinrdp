@@ -541,7 +541,7 @@ rm -rf $U/pkg-* $U/attempts-* /tmp/share/updates
 if [ -f /tmp/cc.keep ]; then mv /tmp/cc.keep $OTR_LIB/central-common.conf; else rm -f $OTR_LIB/central-common.conf; fi
 rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
 
-# --- packages by architecture (lib/apt.sh): the package list and the .deb files of an update package
+# --- packages by architecture (image/common.sh): the package list
 PL=/src/image/packages.list
 ok "package list on amd64: GRUB, shim and the Intel driver, nothing of the Raspberry Pi" 'pkg_list amd64 $PL | grep -qx grub-efi-amd64-signed && pkg_list amd64 $PL | grep -qx shim-signed &&
   pkg_list amd64 $PL | grep -qx intel-media-va-driver && ! pkg_list amd64 $PL | grep -qx raspi-firmware && ! pkg_list amd64 $PL | grep -q "^#"'
@@ -550,19 +550,10 @@ ok "package list on arm64: the Pi firmware and kernel, nothing of the PC" 'pkg_l
 ok "package list: what is not tied to an architecture is in both" '( for a in amd64 arm64; do pkg_list $a $PL | grep -qx xserver-xorg && pkg_list $a $PL | grep -qx openssh-server && pkg_list $a $PL | grep -qx firmware-realtek || exit 1; done )'
 ok "package list: #nif, and #if with more architectures" 'printf "a\n#if ARCHITECTURES arm64 armhf\nb\n#endif\n#nif ARCHITECTURES arm64\nc\n#endif\nd\n" > /tmp/pl &&
   [ "$(pkg_list armhf /tmp/pl | tr "\n" " ")" = "a b c d " ] && [ "$(pkg_list arm64 /tmp/pl | tr "\n" " ")" = "a b d " ] && [ "$(pkg_list amd64 /tmp/pl | tr "\n" " ")" = "a c d " ]'
-PD=/tmp/pd
-rm -rf $PD
-mkdir -p $PD/debs/amd64 $PD/debs/arm64
-darch 1 all $PD/debs/x_all.deb
-darch 1 amd64 $PD/debs/site_amd64.deb
-darch 1 amd64 $PD/debs/amd64/f_amd64.deb
-darch 1 arm64 $PD/debs/arm64/f_arm64.deb
-ok "debs of an update package on amd64: its own and the ones for all" '[ "$(OTR_ARCH=amd64 pkg_debs $PD | xargs -n1 basename | sort | tr "\n" " ")" = "f_amd64.deb site_amd64.deb x_all.deb " ]'
-ok "debs of an update package on arm64: never an amd64 one" '[ "$(OTR_ARCH=arm64 pkg_debs $PD | xargs -n1 basename | sort | tr "\n" " ")" = "f_arm64.deb x_all.deb " ]'
 ok "x11-tools: xrandr, xset and xhost are openthinrdp-x11-tools in both images and every update, x11-xserver-utils is not in the image" '! grep -qx "x11-xserver-utils" /src/image/packages.list /src/image/base.list &&
   grep -q "x11-tools/build-deb.sh" /src/image/build.sh && grep -q "ARCH=arm64 \"\$HERE/x11-tools/build-deb.sh\"" /src/image/build-rpi.sh &&
   grep -q "out/x11-tools/.*/\*.deb" /src/image/customize.sh &&
-  grep -q "for x in \"\${BUILDS\[@\]}\"; do" /src/management/publish/make-update.sh && grep -q "apt_drop_orphans \"\$orphans\"" /src/management/publish/install.sh &&
+  grep -q "for x in \"\${BUILDS\[@\]}\"; do" /src/management/publish/make-update.sh &&
   grep -q "^Conflicts: x11-xserver-utils" /src/image/x11-tools/inside-deb.sh'
 SL=$(
   . /src/image/common.sh
@@ -571,4 +562,4 @@ SL=$(
 ok "images: one dpkg filter for both (image/common.sh), the languages en, it and both forms of the locale kept, licenses kept" '[ "$(grep -c "^path-include=/usr/share/locale/" <<< "$SL")" = 5 ] &&
   grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" && grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" && grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
   grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "dpkg_slim \"\$LOCALE\" >" /src/image/common.sh'
-rm -rf $PD /tmp/pl
+rm -f /tmp/pl

@@ -3,23 +3,14 @@
 # Brings an installed thin client to the files of the package without interrupting a remote session: if a session is
 # open, the new kiosk starts at the next sign-in or boot. Cut off at any point (power, a reset), it is run again at the
 # next start by openthinrdp-update-resume.service (lib/resume.sh), with OTR_RESUME=1.
-# In shell, and with nothing of the device's own programs before the files are copied: it runs on a device that may be
-# old or half updated. The steps, in their order, are at the end of the file.
+# With nothing of the device's own programs before the files are copied, those of the package instead: it runs on a
+# device that may be old or half updated. The steps, in their order, are at the end of the file.
 set -u
 cd "$(dirname "$0")" || exit 1
 OTR=/opt/openthinrdp
 log() { echo "$(date '+%H:%M:%S') $*"; }
 # progress for the screens of the device: "percent version"
 prog() { echo "$1 $(cat VERSION 2>/dev/null)" >/run/openthinrdp-update-progress 2>/dev/null; }
-# miss PACKAGES: written down (packages-missing): the update says DEGRADED in its status and the next checks try again
-# (otr/updates/check.py)
-miss() {
-  local before
-  before=$(cat "$OTR_LIB/packages-missing" 2>/dev/null)
-  echo "${before:+$before }$*" >"$OTR_LIB/packages-missing"
-  ev "software update: packages missing, the device runs without them: $*"
-}
-
 # 1) everything must be valid before anything is touched
 # The versions this package updates: 0.4.3 and later. What an older one needed on the way (its migrations) is no
 # longer here; such a device goes through 0.4.4 first, whose update still carries them. With a management folder the
@@ -88,10 +79,9 @@ check_package() {
 }
 
 # 2) from here on the device changes
-# the helpers of the NEW version: the paths and events, the packages and the room on the disk, finishing after a cut
+# the helpers of the NEW version: the paths and events, finishing after a cut
 load_libraries() {
   . rootfs/opt/openthinrdp/lib/common.sh
-  . rootfs/opt/openthinrdp/lib/apt.sh
   . rootfs/opt/openthinrdp/lib/resume.sh
 }
 # armed to run again should it be cut off (at a start that does so it is armed already)
@@ -103,119 +93,18 @@ prepare() {
   # a package left half installed by an install cut off before
   DEBIAN_FRONTEND=noninteractive dpkg --configure -a >/dev/null 2>&1 || log "WARNING: dpkg --configure -a failed"
 }
-# an error before any file was replaced: nothing to finish, the next check of the updater tries again
-give_up() {
-  log "ERROR: $*"
-  [ -n "${OTR_RESUME-}" ] || resume_disarm
-  exit 1
+# the packages of Debian (otr/updates/packages.py of the NEW version): those the image has and this device lacks, those
+# it no longer has
+listed_packages() {
+  rootfs/opt/openthinrdp/run updates.packages listed || log "WARNING: the packages of Debian were not all looked at"
 }
-
-# Debian packages the new version needs and that are missing (needs the Debian mirror). Those of this architecture only:
-# packages.list keeps the PC-only ones (GRUB, Intel drivers) and the Raspberry Pi ones apart. Never the firmware of the
-# list: which firmware a device has is up to its hardware (otr/firmware, apply_again); taken from the list, every
-# update put back the firmware of hardware the device does not have (#271).
-# Never the Secure Boot chain on a PC started with a legacy BIOS: its installation removed it (grub-pc boots it,
-# otr/install), and every update installed it again (0.4.3). INSTALL_EFI: another /sys/firmware/efi, for the tests.
-efi_only() {
-  if [ -d "${INSTALL_EFI:-/sys/firmware/efi}" ]; then
-    cat
-  else
-    grep -vxE 'shim-signed|grub-efi-amd64-signed'
-  fi
-}
-# 0.5.0: the network moves from ifupdown and dhcpcd to networkd and resolved at the next start (otr/net/migrate.py). Not
-# installed here on a device still on the old network: the setup of systemd-resolved takes resolv.conf over at once. The
-# old programs stay, to go back to them
-old_network() { if [ -x /usr/sbin/ifup ]; then grep -vx systemd-resolved; else cat; fi; }
-# the packages of the list this device is to have
-wanted() { pkg_list "$(otr_arch)" packages.list | grep -v '^firmware-' | efi_only; }
-# install_missing PACKAGES: only when they fit on the disk with room to spare; otherwise at the next update
-install_missing() {
-  local kb
-  apt_update
-  kb=$(apt_need_kb install --no-install-recommends $1)
-  if [ -z "$kb" ]; then
-    log "WARNING: apt refuses to install the missing packages (no Debian mirror?): $1"
-    miss "$1"
-  elif ! disk_room "$kb"; then
-    log "WARNING: missing packages not installed, $(disk_short "$kb"): $1"
-    miss "$1"
-  else
-    log "installing missing packages: $1"
-    apt_install $1 >/dev/null 2>&1 || {
-      log "WARNING: some packages could not be installed: $1"
-      miss "$1"
-    }
-  fi
-}
-missing_packages() {
-  local missing have
-  apt-mark manual ifupdown dhcpcd-base >/dev/null 2>&1 || true
-  [ -f packages.list ] || return 0
-  missing=$(apt_missing $(wanted | old_network) | tr '\n' ' ')
-  rm -f "$OTR_LIB/packages-missing"
-  [ -z "${missing// /}" ] || install_missing "$missing"
-  # what the image has is never taken away by an autoremove, also when it came as a dependency of a package that goes
-  # (plymouth-label, with plymouth-themes until 0.4.5)
-  mapfile -t have < <(apt_present $(wanted))
-  [ ${#have[@]} -eq 0 ] || apt-mark manual "${have[@]}" >/dev/null 2>&1
-}
-# packages the image no longer has (0.4.5: fuse3, unused; plymouth-themes, eight themes nobody sees; hsetroot, whose
-# background the kiosk draws, with Ghostscript and Poppler under it): removed from the devices too, with what only they
-# had brought, and only when nothing else would go with them (a site that installed a program needing one keeps it)
-dropped_packages() {
-  local dropped="fuse3 plymouth-themes hsetroot" why
-  # 0.5.0: the kiosk is one program and draws its own windows. The one of before still needs them until its last
-  # session is over
-  [ -e $OTR/kiosk.sh ] || dropped="$dropped yad xprintidle xdotool"
-  why=$(apt_drop $dropped) || log "kept, $why: $dropped"
-}
-
-# 3) .deb files shipped in the package (e.g. a FreeRDP build): only when newer than the installed ones.
-# /etc/openthinrdp/freerdp-pinned (with the reason inside) keeps FreeRDP as it is on this device.
-# debs/*.deb and debs/<architecture>/*.deb (make-update.sh -f: FreeRDP for amd64 and arm64), only those built for
-# this architecture or for all.
-# newer_debs: those of the package to install, in INST
-newer_debs() {
-  local d n v cur
-  INST=()
-  for d in $(pkg_debs .); do
-    n=$(dpkg-deb -f "$d" Package)
-    v=$(dpkg-deb -f "$d" Version)
-    # (a package unpacked half way counts as not there, and is installed again)
-    cur=""
-    if apt_has "$n"; then cur=$(dpkg-query -W -f '${Version}' "$n"); fi
-    if [[ $n == *freerdp* || $n == *winpr* ]] && [ -f /etc/openthinrdp/freerdp-pinned ]; then
-      log "$n not updated: pinned ($(head -1 /etc/openthinrdp/freerdp-pinned))"
-      continue
-    fi
-    { [ -z "$cur" ] || dpkg --compare-versions "$v" gt "$cur"; } && INST+=("$d") # ./debs/...: a path for apt
-  done
-}
-# openthinrdp-x11-tools (xrandr, xset, xhost) takes the place of x11-xserver-utils: apt removes that one with it, and
-# then what only it had brought (the C preprocessor, 0.4.5) goes as the dropped packages do
-own_debs() {
-  local kb i orphans why
-  newer_debs
-  [ ${#INST[@]} -gt 0 ] || return 0
-  orphans=$(apt_orphans)
-  apt_update
-  # one that does not fit stops the update before any file of it is copied (the updater tries again later)
-  kb=$(apt_need_kb install "${INST[@]}")
-  # the provider of the TPM (PIN and badge sign-in) needs libraries of Debian: without a mirror the rest goes in
-  # without it, and the next checks try again (packages-missing)
-  if [ -z "$kb" ] && [[ " ${INST[*]} " == */tpm2-openssl_* ]]; then
-    for i in "${!INST[@]}"; do [[ ${INST[i]} != */tpm2-openssl_* ]] || unset "INST[$i]"; done
-    miss tpm2-openssl
-    kb=$(apt_need_kb install "${INST[@]}")
-  fi
-  [ -n "$kb" ] && ! disk_room "$kb" && give_up "$(disk_short "$kb") for ${INST[*]}"
-  if apt_install "${INST[@]}" >/dev/null 2>&1; then
-    log "installed: ${INST[*]}"
-  else
-    give_up "installing ${INST[*]}"
-  fi
-  why=$(apt_drop_orphans "$orphans") || log "kept, $why: what ${INST[*]} left needed by nothing"
+# 3) the .deb files shipped in the package (FreeRDP), the newer ones only. When they cannot be installed no file was
+# replaced yet: nothing to finish, the next check of the updater tries again
+carried_packages() {
+  rootfs/opt/openthinrdp/run updates.packages carried || {
+    [ -n "${OTR_RESUME-}" ] || resume_disarm
+    exit 1
+  }
 }
 
 # 4) files: the whole rootfs of the package. The device settings (/etc/openthinrdp/openthinrdp.conf, smb.cred, keys) are
@@ -250,6 +139,7 @@ copy_tree() {
   )
 }
 copy_files() {
+  find rootfs -name __pycache__ -prune -exec rm -rf {} + # of the programs that ran from here
   must chmod -R u=rwX,go=rX rootfs
   # the kiosk of before 0.5.0 asks root through sudo until its last session is over (openthinrdp-session.service
   # removes this)
@@ -373,10 +263,9 @@ check_package
 load_libraries
 prepare
 prog 15
-missing_packages
-dropped_packages
+listed_packages
 prog 40
-own_debs
+carried_packages
 prog 75
 copy_files
 migrations

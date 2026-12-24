@@ -9,10 +9,4 @@ ok "image: zstd for the initramfs and zram instead of a swap partition, on every
 ok "the kiosk account exists in the image" 'grep -q "useradd -m -s /bin/bash kiosk" /src/image/chroot.sh'
 ok "site on the stick: the live system before the secrets, the boot and the session" 'U=/src/rootfs/etc/systemd/system/openthinrdp-site-stick.service; grep -q "^Before=openthinrdp-secrets.service openthinrdp-boot.service openthinrdp-session.service" $U &&
   grep -qx "ConditionPathIsDirectory=|/run/live/medium" $U'
-# --- install.sh (an update): never the Secure Boot chain on a PC started with a legacy BIOS (its installation removed
-# it, every update put it back); the restart of the kiosk by the update is not a start of the device
-IS=/src/management/publish/install.sh
-eval "$(fn $IS efi_only)"
-ok "update: a BIOS PC does not get shim-signed and grub-efi-amd64-signed back, a UEFI one keeps the list whole" '[ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed os-prober | INSTALL_EFI=/nonexistent efi_only | tr "\n" " ")" = "zstd os-prober " ] &&
-  mkdir -p $IT/efi && [ "$(printf "%s\n" zstd shim-signed grub-efi-amd64-signed | INSTALL_EFI=$IT/efi efi_only | tr "\n" " ")" = "zstd shim-signed grub-efi-amd64-signed " ]'
 rm -rf $IT
