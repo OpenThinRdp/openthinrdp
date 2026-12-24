@@ -7,4 +7,4 @@
 <!-- tests/run-tests.sh, image build, which device or VM, which Windows side -->
 
 - [ ] `tests/run-tests.sh` passes
-- [ ] Settings, texts and docs updated (`defaults.conf`, `save-config.sh`, manager, `docs/`, both languages) if needed
+- [ ] Settings, texts and docs updated (`defaults.conf`, `settings.schema`, manager, `docs/`, both languages) if needed
