@@ -122,3 +122,14 @@ card 15523840
 grow
 ok "growroot: a root that is not a partition of a disk: nothing written, turned off" '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx\|resize2fs" $BI/calls && groff'
 rm -rf $BI
+
+# rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the
+# waiting is tested against a serial.log written here): the marker found ends it with 0, no marker in the time given is
+# 1, a missing log too
+RQ=$(mktemp -d)
+printf 'kernel messages\nDebian GNU/Linux 13 openthinrdp ttyAMA0\n\nopenthinrdp login: ' >$RQ/serial.log
+ok "rpi-qemu.sh wait-boot: a login prompt on the serial log is a boot" 'POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 10 | grep -q "^booted after"'
+printf 'kernel messages\nstill starting\n' >$RQ/serial.log
+ok "rpi-qemu.sh wait-boot: no boot marker in the time given is a failure, said" '! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 2 2>$RQ/err && grep -q "no boot marker" $RQ/err'
+ok "rpi-qemu.sh wait-boot: a missing serial log is a failure, a marker of the caller is used" 'rm $RQ/serial.log; ! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 1 2>/dev/null && echo "up now" > $RQ/serial.log && BOOT_MARKER="up now" POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 5 >/dev/null'
+rm -rf $RQ

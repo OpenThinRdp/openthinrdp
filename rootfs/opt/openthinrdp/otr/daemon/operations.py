@@ -38,7 +38,7 @@ OPERATIONS: dict[str, Script | Function] = {
     "pin.check": Script(("settings-pin.sh", "check"), {"pin": LINE}, "{pin}\n"),
     "folder.test": Script(("share-test.sh",), FOLDER, FOLDER_FORM, seconds=90),
     "signin.find": Script(
-        ("signin-key.sh", "find", "{user}"), {"user": ACCOUNT, "secret": LINE}, "{secret}\n", seconds=90
+        ("run", "signin", "find", "{user}"), {"user": ACCOUNT, "secret": LINE}, "{secret}\n", seconds=90
     ),
     "password.get": Script(("remember.sh", "get")),
     "password.keep": Script(("remember.sh", "store", "{user}"), {"user": LINE, "password": LINE}, "{password}"),

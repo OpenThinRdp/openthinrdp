@@ -29,7 +29,7 @@ class Memory:
 
 def way(kiosk: Kiosk) -> Way:
     """PIN or badge, once somebody is enrolled here and their keys can be used. The desktop of a station needs its user
-    too: without it no PIN opens anything (signin-key.sh), and the Windows password is asked."""
+    too: without it no PIN opens anything (otr/signin), and the Windows password is asked."""
     settings = kiosk.settings
     asked = settings.get("SIGNIN")
     if asked not in ("pin", "badge", "badge-pin") or not (_personal(settings) or settings.get("DEFAULT_USER")):

@@ -12,6 +12,7 @@ from pathlib import Path
 from . import conf, events, files, paths, shell, texts
 from .redirect import Devices
 from .session.progress import End, Progress
+from .signin import tpm
 
 # NTLM or Kerberos alone: from FreeRDP 3.17 on "ntlm,!kerberos" does not leave Kerberos out, "none,ntlm" does
 ONLY = {"ntlm": "none,ntlm", "kerberos": "none,kerberos"}
@@ -78,8 +79,7 @@ def card_environment(run: Path) -> dict[str, str]:
     its file), OpenSSL with the provider of the TPM."""
     env = {
         "KRB5_CONFIG": str(run / "krb5-signin.conf"),
-        "OPENSSL_CONF": str(paths.HOME / "lib/openssl-tpm2.cnf"),
-        "TPM2OPENSSL_TCTI": "device:/dev/tpmrm0",
+        **tpm.OPENSSL,
     }
     library = Path("/usr/lib/openthinrdp/krb5/lib")
     if library.is_dir():

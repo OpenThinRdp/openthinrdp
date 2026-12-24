@@ -50,5 +50,5 @@ class Facts:
 
     @cached_property
     def signin(self) -> str:
-        """signin-key.sh status: the TPM, its lockout, who is enrolled here (never a secret)."""
-        return shell.output(paths.HOME / "signin-key.sh", "status")
+        """The TPM, its lockout, who is enrolled here (never a secret)."""
+        return shell.output(paths.HOME / "run", "signin", "status")

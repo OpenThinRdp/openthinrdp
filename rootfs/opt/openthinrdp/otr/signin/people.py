@@ -1,0 +1,98 @@
+"""The people enrolled on this device, a folder each: whose it is (user), the fingerprint of the secret (tag) and the
+credential: key.tss and cert.pem, or the sealed password (pw.pub, pw.priv). NAME.new is one being enrolled, or waiting
+for its certificate."""
+
+import contextlib
+import re
+import shutil
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+from .. import files
+from . import FOLDER
+
+PEOPLE = FOLDER / "p"
+ID = re.compile(r"[a-z0-9]{1,32}")
+NEW = ".new"
+
+
+@dataclass(frozen=True)
+class Person:
+    id: str
+    kind: str  # cert, password
+    user: str
+    tag: str
+    since: str
+
+    @property
+    def folder(self) -> Path:
+        return PEOPLE / self.id
+
+
+def _enrolled(folder: Path) -> Person | None:
+    def holds(name: str) -> bool:
+        return bool(files.read(folder / name))
+
+    user, tag = files.value(folder / "user"), files.value(folder / "tag")
+    if not (user and tag and (holds("key.tss") or holds("pw.priv"))):
+        return None
+    since = time.strftime("%Y-%m-%dT%H:%M", time.localtime((folder / "tag").stat().st_mtime))
+    return Person(folder.name, "cert" if holds("cert.pem") else "password", user, tag, since)
+
+
+def enrolled() -> list[Person]:
+    folders = (folder for folder in sorted(PEOPLE.glob("*/")) if folder.suffix != NEW)
+    return [person for folder in folders if (person := _enrolled(folder))]
+
+
+def find(tag: str, user: str) -> Person | None:
+    """Who has the secret of this fingerprint; USER, when named, must be theirs."""
+    found = (person for person in enrolled() if person.tag == tag)
+    return next((person for person in found if user.lower() in ("", person.user.lower())), None)
+
+
+def taken(tag: str, ident: str) -> bool:
+    """By another one, enrolled or being enrolled: the fingerprint would not tell them apart."""
+    return any(file.parent.stem != ident and files.value(file) == tag for file in PEOPLE.glob("*/tag"))
+
+
+def readable(folder: Path) -> None:
+    """A folder the kiosk goes through, to the key and the certificate its FreeRDP reads."""
+    folder.mkdir(exist_ok=True)
+    folder.chmod(0o755)
+
+
+def waiting(ident: str) -> Path:
+    return PEOPLE / f"{ident}{NEW}"
+
+
+@contextlib.contextmanager
+def new(ident: str, user: str, tag: str) -> Iterator[Path]:
+    """The folder of one being enrolled; nothing is left of it after an error."""
+    folder = waiting(ident)
+    shutil.rmtree(folder, ignore_errors=True)
+    for each in (PEOPLE, folder):
+        readable(each)
+    try:
+        yield folder
+        files.write(folder / "user", f"{user}\n", 0o600)
+        files.write(folder / "tag", f"{tag}\n", 0o600)
+    except BaseException:
+        shutil.rmtree(folder)
+        raise
+
+
+def done(ident: str) -> None:
+    """Enrolled, in place of an enrolment before."""
+    shutil.rmtree(PEOPLE / ident, ignore_errors=True)
+    waiting(ident).rename(PEOPLE / ident)
+
+
+def forget(ident: str) -> bool:
+    """False: there was nobody."""
+    folders = [folder for folder in (PEOPLE / ident, waiting(ident)) if folder.is_dir()]
+    for folder in folders:
+        shutil.rmtree(folder)
+    return bool(folders)

@@ -23,7 +23,7 @@ UNTOUCHED = 10  # seconds without input before a page is drawn again under the e
 PAGE_LATER = 300  # seconds without input before the page of the kiosk, once somebody was there
 PAGE_CLOSED = 10  # seconds: a page closed sooner has failed, the next one waits longer
 PAGE_FAILED = (30, 600)  # seconds: the first wait after that, and the longest
-# what signin-key.sh answers -> icon, text. One line each.
+# what otr/signin answers -> icon, text. One line each.
 NOT_FOUND = {3: ("warn", "SIGNIN_WRONG"), 4: ("error", "SIGNIN_WAIT"), 5: ("error", "SIGNIN_BLOCKED")}
 
 
@@ -250,6 +250,6 @@ class SignInScreen:
 
 
 def _wait(said: str) -> str:
-    """The seconds signin-key.sh answers, as a person reads them."""
+    """The seconds otr/signin answers, as a person reads them."""
     seconds = int(said) if said.strip().isdigit() else 60
     return f"{-(-seconds // 60)} min" if seconds >= 120 else f"{seconds} s"

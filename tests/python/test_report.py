@@ -452,6 +452,13 @@ class Status(unittest.TestCase):
             with self.subTest(version), mock.patch.object(session.device, "freerdp", lambda version=version: version):
                 self.assertEqual(session.transport(idle), said)
 
+    def test_the_sign_in_with_a_pin(self) -> None:
+        """Who is enrolled: the id, the kind and the user."""
+        said = "tpm=yes\nfails=3\nperson=p1 cert PESA-1 2026-12-01T10:00\nperson=p2 password ROSSI 2026-12-02T10:00\n"
+        given = mock.Mock(signin=said)
+        self.assertEqual((status.signin("tpm")(given), status.signin("fails")(given)), ("yes", "3"))
+        self.assertEqual(status.signin_people(given), "p1:cert:PESA-1 p2:password:ROSSI")
+
     def test_a_name_from_outside_adds_no_line(self) -> None:
         self.assertEqual(status.line("USB", "a\nSOFTWARE=fake\x7f"), "USB=aSOFTWARE=fake")
 

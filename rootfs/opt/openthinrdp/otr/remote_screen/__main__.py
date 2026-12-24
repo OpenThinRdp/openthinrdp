@@ -12,19 +12,12 @@ import time
 from pathlib import Path
 
 from .. import asking, conf, events, files, paths, shell, texts
+from ..refused import Refused
 from . import FOLDER, LONGEST, PASSWORD, TOKEN, UNIT, VIEWER, VNC
 
 PROCESSES = Path("/proc")
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"  # none that looks like another
 YES, NO = 0, 11
-
-
-class Refused(Exception):
-    """Why it did not start, and the exit code the manager knows it by."""
-
-    def __init__(self, code: int, why: str) -> None:
-        super().__init__(why)
-        self.code = code
 
 
 def check(settings: conf.Layers) -> None:

@@ -22,17 +22,12 @@ from pathlib import Path
 from typing import BinaryIO
 
 from .. import conf, events, hardware, shell
+from ..refused import Refused
 from . import MEDIA, redirected
 
 SECTOR, MIB = 512, 1 << 20
 BLOCK = 4 * MIB
 USAGE = "usage: run usb.stick list | write DEV BYTES | sum DEV BYTES"
-
-
-class Refused(Exception):
-    def __init__(self, code: int, why: str) -> None:
-        super().__init__(why)
-        self.code = code
 
 
 @dataclass(frozen=True)

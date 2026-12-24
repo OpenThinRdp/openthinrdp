@@ -112,8 +112,6 @@ t build-tests.sh
 t release-gate-tests.sh
 # --- the firewall
 t firewall-tests.sh
-# --- the Python programs of the thin client: the VNC bridge and the TPM key
-t pyprograms-tests.sh
 
 t publish-tests.sh
 # --- updates cut off, going back, the bands, the hours, publishing
