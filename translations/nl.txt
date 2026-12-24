@@ -2895,6 +2895,7 @@ HcRepairText = Voortaan draaien de VEILIGE herstelacties vanzelf, elk vastgelegd
   | 
   | Aanzetten?
 HcRepairNone = - niets: alles wat het mag herstellen is in orde
+HcRepairStopped = {1}: {0} keer in 24 uur vanzelf hersteld en het probleem kwam terug. Wordt niet meer vanzelf uitgevoerd: kijk naar de oorzaak.
 MnuHcFalsePositive = Een fout-positief melden...
 HcFpTitle = Een fout-positief melden
 HcFpText = Dit komt in een nieuwe GitHub-issue, openbaar: de controle en wat hij zei, met de namen van uw servers, het domein, uw gebruiker en de adressen vervangen. Lees het, wijzig wat u wilt en kies dan Openen op GitHub (u verstuurt het daar nog zelf).

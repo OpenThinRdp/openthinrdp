@@ -2895,6 +2895,7 @@ HcRepairText = 从现在起，安全的修复会自动执行，每次都记入 c
   | 
   | 要开启吗？
 HcRepairNone = - 无：它可以修复的一切都正常
+HcRepairStopped = {1}：24 小时内已自动修复 {0} 次，问题仍再次出现。不再自动执行：请查明原因。
 MnuHcFalsePositive = 报告误报...
 HcFpTitle = 报告误报
 HcFpText = 这些内容会公开发布到一个新的 GitHub 问题中：检查及其结果，你的服务器名称、域、用户和地址都已被替换。请阅读，按需修改，然后点“在 GitHub 上打开”（最后仍由你在那里提交）。

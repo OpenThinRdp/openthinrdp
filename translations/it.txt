@@ -2895,6 +2895,7 @@ HcRepairText = Da adesso le riparazioni SICURE partono da sole, ognuna in config
   | 
   | La attivo?
 HcRepairNone = - niente: tutto quello che può riparare è a posto
+HcRepairStopped = {1}: riparato da solo {0} volte in 24 ore e il problema è tornato. Non parte più da solo: guarda la causa.
 MnuHcFalsePositive = Segnala un falso positivo...
 HcFpTitle = Segnala un falso positivo
 HcFpText = Questo va in una nuova issue su GitHub, in pubblico: il controllo e cosa ha detto, con i nomi dei server, il dominio, il tuo utente e gli indirizzi sostituiti. Leggilo, cambia quello che vuoi, poi Apri su GitHub (l'invio lo fai sempre tu, lì).

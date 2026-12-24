@@ -2895,6 +2895,7 @@ HcRepairText = A partir de ahora las reparaciones SEGURAS se ejecutan solas, cad
   | 
   | ¿Activarlo?
 HcRepairNone = - nada: todo lo que puede reparar está bien
+HcRepairStopped = {1}: reparado solo {0} veces en 24 horas y el problema volvió. Ya no se ejecuta solo: revise la causa.
 MnuHcFalsePositive = Notificar un falso positivo...
 HcFpTitle = Notificar un falso positivo
 HcFpText = Esto va a una nueva incidencia de GitHub, en público: la comprobación y lo que indicó, con los nombres de tus servidores, el dominio, tu usuario y las direcciones sustituidos. Léelo, cambia lo que quieras y luego Abrir en GitHub (el envío lo haces tú allí).

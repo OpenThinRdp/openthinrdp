@@ -2895,6 +2895,7 @@ HcRepairText = Ab jetzt laufen die SICHEREN Reparaturen von selbst, jede in conf
   | 
   | Einschalten?
 HcRepairNone = - nichts: alles, was repariert werden darf, ist in Ordnung
+HcRepairStopped = {1}: schon {0} Mal in 24 Stunden von selbst repariert und das Problem kam zurück. Wird nicht mehr von selbst ausgeführt: die Ursache ansehen.
 MnuHcFalsePositive = Fehlalarm melden...
 HcFpTitle = Fehlalarm melden
 HcFpText = Das kommt in ein neues, öffentliches GitHub-Issue: die Prüfung und was sie gemeldet hat, mit ersetzten Namen Ihrer Server, der Domäne, Ihres Benutzers und der Adressen. Lesen Sie es, ändern Sie, was Sie möchten, dann Auf GitHub öffnen (dort senden Sie es selbst ab).

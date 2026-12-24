@@ -2895,6 +2895,7 @@ HcRepairText = From now on the SAFE repairs run by themselves, each one in confi
   | 
   | Turn it on?
 HcRepairNone = - nothing: everything it may repair is fine
+HcRepairStopped = {1}: repaired by itself {0} times in 24 hours and the problem came back. It no longer runs by itself: look at the cause.
 MnuHcFalsePositive = Report a false positive...
 HcFpTitle = Report a false positive
 HcFpText = This goes into a new GitHub issue, in public: the check and what it said, with the names of your servers, the domain, your user and the addresses replaced. Read it, change what you want, then Open on GitHub (you still send it there).
