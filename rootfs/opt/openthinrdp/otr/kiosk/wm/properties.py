@@ -36,8 +36,9 @@ class Properties:
         return found
 
     def text(self, window: int, name: str) -> str:
+        """A property of text; some programs end it with a NUL, or write more texts after one."""
         form, data, count = self._property(window, name)
-        found = ctypes.string_at(data, count).decode(errors="replace") if form == 8 else ""
+        found = ctypes.string_at(data, count).partition(b"\0")[0].decode(errors="replace") if form == 8 else ""
         if data:
             self.lib.XFree(data)
         return found
