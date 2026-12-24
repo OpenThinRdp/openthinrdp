@@ -3979,7 +3979,6 @@ WebAccSearchHint = p. ej. juan, admin, TI
 WebAccSearchBtn = Buscar en el dominio
 WebAccAddBtn = Agregar
 WebAccPickOne = Elige un resultado con un clic o escribe DOMINIO\nombre.
-WebAccPicked = Elegido: {0}
 WebAccGroup = grupo
 WebAccUser = usuario
 WebAccNone = Ningún resultado.
@@ -4057,6 +4056,7 @@ SvcStopAsk = ¿Detener el servicio? Lecturas, avisos y web se detienen hasta que
 SvcRemoveAsk = ¿Quitar el servicio y todo lo que el gestor puso para él? Se quitan: su tarea, su dirección web, su regla del firewall y el certificado creado para él; su cuenta (local, o el gMSA creado por el gestor) y su grupo, si lo creó el gestor y quedó vacío; los permisos en las carpetas de red; su lugar en el endpoint JEA (el endpoint mismo, si se puso para él y no tiene otros operadores) y su lectura en SQL; su acceso a la caja fuerte (claves nuevas, como para todo acceso quitado). La cuenta de una persona se queda, sin los derechos que le dio el gestor.
 SvcRemoving = Quitando el servicio y lo que el gestor puso para él: este PC, el dominio, las carpetas de red, los servidores y SQL. Puede tardar un par de minutos; esta ventana se cierra sola.
 SvcUndoDone = Servicio quitado, con todo lo que el gestor había puesto para él.
+SvcAccessKept = El acceso del servicio a la caja fuerte sigue ahí: quítalo en Ajustes, Quién puede abrir el gestor.
 SvcUndoFailedInstall = El servicio no se instaló: {0}
   | 
   | El gestor quitó lo que ya había puesto.

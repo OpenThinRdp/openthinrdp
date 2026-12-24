@@ -3979,7 +3979,6 @@ WebAccSearchHint = e.g. john, admin, IT
 WebAccSearchBtn = Search the domain
 WebAccAddBtn = Add
 WebAccPickOne = Pick a result with a click, or type DOMAIN\name.
-WebAccPicked = Chosen: {0}
 WebAccGroup = group
 WebAccUser = user
 WebAccNone = No result.
@@ -4057,6 +4056,7 @@ SvcStopAsk = Stop the service? Readings, notices and the web stop until it is st
 SvcRemoveAsk = Remove the service and everything the manager put there for it? These go: its task, web address, firewall rule and the certificate made for it; its account (local, or the gMSA the manager made) and its group, if the manager made it and it is left empty; the rights on the network folders; its place in the JEA endpoint (the endpoint itself, if it was put there for it and has no other operators) and its reading in SQL; its access to the vault (new keys, as for any access taken away). An account of a person stays, without the rights the manager gave it.
 SvcRemoving = Removing the service and what the manager put there for it: this PC, the domain, the network folders, the servers and SQL. It can take a couple of minutes; this window closes by itself.
 SvcUndoDone = Service removed, with everything the manager put there for it.
+SvcAccessKept = The access of the service to the vault is still there: remove it in Settings, Who can open the manager.
 SvcUndoFailedInstall = The service was not installed: {0}
   | 
   | The manager removed what it had already put there.
