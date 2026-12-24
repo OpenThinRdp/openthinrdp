@@ -12,7 +12,7 @@ body:
     attributes:
       label: OpenThinRDP version
       description: SOFTWARE= in the status file, or the first line of the ℹ diagnostics
-      placeholder: "0.1.2"
+      placeholder: "0.5.0"
     validations:
       required: true
   - type: input

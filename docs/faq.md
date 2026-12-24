@@ -31,7 +31,7 @@ either a thin client or a mini PC (or an old PC) into a thin client for Windows 
 
 ### What is the OpenThinRDP Manager?
 
-A free Windows application (Windows 10/11 and Windows Server, English and Italian, nothing to install) with two parts
+A free Windows application (Windows 10/11 and Windows Server, seven languages, nothing to install) with two parts
 in one window: a **health center for the Windows infrastructure**, also without any OpenThinRDP device (Hyper-V hosts
 and failover clusters, Remote Desktop, domain controllers and DNS, SQL Server AlwaysOn, backups, Dell iDRAC and other
 Redfish controllers, Proxmox, vSphere, Veeam, Citrix, certificates: what is wrong, in a sentence, and the repair after
@@ -50,10 +50,10 @@ runs on your servers can be read in it before they run): no cost per device, no 
 ### Is it not too young to use in production?
 
 It is young as a public project (October 2026), but not as a system. It comes from the thin client fleet of a
-company, where it replaced a commercial thin client OS. It runs there every day on 12 devices at desks, tills, a
+company, where it replaced a commercial thin client OS. It runs there every day at desks, tills, a
 laboratory and weighing stations, and every release reaches that fleet. On top of that:
 
-- 170+ system tests run on every commit;
+- the system tests run on every commit;
 - every release is installed in QEMU/KVM with Secure Boot;
 - UDP was tested for hours with packet loss, cut networks and killed clients.
 

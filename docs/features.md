@@ -132,5 +132,5 @@ install, patch or license on the server side, and the settings are plain text fi
 up.
 
 **Why Debian.** Stable, security updates for years, every driver and firmware package, and a kiosk on top of it
-that you can read: the whole client side is a few shell scripts in `rootfs/opt/openthinrdp`.
+that you can read: the whole client side is a Python program and a few shell scripts in `rootfs/opt/openthinrdp`.
 

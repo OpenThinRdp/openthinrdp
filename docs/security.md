@@ -18,16 +18,16 @@ keyboard is untrusted and that the management folder is readable by the devices 
   another broker. The "Terminal" button of the dialog opens a shell as the `kiosk` user.
   The hash of the PIN is readable by root only (not in the settings files the `kiosk` user reads): the dialog asks
   root to check what is typed, with the lockout of five wrong PINs, so a short PIN cannot be reversed offline.
-- **`kiosk` has one root privilege:** `save-config.sh`, which validates every value before touching the system.
+- **`kiosk` has no sudo:** it asks the daemon `otrd`, which does only a closed list of operations and checks every
+  value of them (`otr/daemon/operations.py`).
 - **No password in the image.** `root` is locked; `otradmin` has no password unless you set a hash in
   `build.conf`; SSH is off by default and accepts only keys.
 - **Signed updates.** A package is installed only with a valid signature (verified with `sqv`): the
   project key, or with `UPDATE_FROM=share` also your own key ([management.md](management.md#signed-updates)),
-  and a matching hash; never an older version.
+  and a matching hash; never an older version unless `UPDATE_TO` names it.
 - **Credentials.** The user's password goes to FreeRDP on its command line, which FreeRDP overwrites with `*`
   right after start (visible to the local `kiosk` account for a moment at most); it is never stored. The Wi-Fi
-  key and the management folder password are never reported or printed back (`save-config.sh --print` shows
-  only their hash). The settings PIN hash is never written to the status files.
+  key and the management folder password are never reported or printed back. The settings PIN hash is never written to the status files.
 - **The device's secrets in the TPM, when there is one.** The management folder password, the Wi-Fi key, the
   SSH host keys, the VPN key and profile, and the 802.1X password and the private key of the 802.1X certificate
   ([configuration.md](configuration.md#8021x-and-wi-fi-enterprise)) are the only secrets on the device. With a TPM 2.0 (most PCs and thin clients since about 2016)
@@ -66,7 +66,7 @@ keyboard is untrusted and that the management folder is readable by the devices 
   server; `verify` requires certificates trusted by the system.
 - The PIN is a speed bump, not a vault. The manager stores it salted and stretched (PBKDF2-SHA256, 600,000
   iterations, about 0.2 s per try on a thin client): a 6-digit PIN takes days to brute-force from a stolen
-  settings file, a 4-digit one less than an hour, so use 6 digits or more. A PIN set by 0.1.4 or earlier is a
+  disk, a 4-digit one less than an hour, so use 6 digits or more. A PIN set by 0.1.4 or earlier is a
   plain SHA-256 and still works; set it again from the manager to store it the new way.
 - The disk is not encrypted as a whole: the code is public and no user data is stored on the device, so only the
   secrets above are protected, and only with a TPM. Without one, physical access to the disk gives them. With one,
