@@ -24,6 +24,10 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Less running at rest, less left on the disk**: no accessibility service behind the screen, Debian's shutdown
   helper runs only while its updates are installed (a shutdown waits for them as before), and what old kernels
   left behind is removed.
+- **Small things that stopped a device**: Ctrl+Alt+Del on the text console no longer restarts it; a user who signed out
+  while FreeRDP got stuck closing is no longer signed in again; an older FreeRDP is no longer given an option it does
+  not know. The report says the Deep Sleep Control of a Dell (`FW_DEEP_SLEEP`), which keeps `POWER_ON_TIME` from
+  waking it.
 - **New installations: the installer is our own** and asks only what it needs. It erases only a disk that is surely
   inside the PC and asks which one when there are more. Devices already installed do not change.
 - **Security: a badge signs in only while the sign-in screen that asks for it is up.** A badge read before, during
