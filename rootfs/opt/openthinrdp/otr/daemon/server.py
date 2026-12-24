@@ -76,8 +76,8 @@ class Server:
                 self.do(request, uid, answer)
 
     def _caller(self, uid: int) -> dict[str, str] | None:
-        """What the programs find in their environment: for the kiosk as sudo says it (otr_from_kiosk), nothing for
-        root."""
+        """What the programs find in their environment: for the kiosk as sudo says it (settings/device.py checks it),
+        nothing for root."""
         if uid == self.kiosk.pw_uid:
             return {"SUDO_UID": str(uid), "SUDO_GID": str(self.kiosk.pw_gid)}
         return {} if uid == 0 else None

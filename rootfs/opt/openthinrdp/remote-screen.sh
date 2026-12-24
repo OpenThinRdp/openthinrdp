@@ -57,26 +57,25 @@ consent() {
   }
   ev "remote screen: allowed by the user of the device"
 }
+# a file of root, never over an existing entry (set -C), then given to the kiosk account without following a link
+kiosk_secret() {
+  (
+    umask 077
+    set -C
+    printf '%s\n' "$2" >"$1"
+  ) && chown -h "$OTR_KIOSK_USER" "$1"
+}
 # PW and TK: a new password and token, each in a file that only the kiosk account reads
 credentials() {
   # VNC authentication uses 8 characters at most
   PW=$(tr -dc 'A-HJ-NP-Za-km-z2-9' </dev/urandom | head -c 8)
   TK=$(tr -dc 'A-Za-z0-9_-' </dev/urandom | head -c 24)
-  # a fresh folder owned by root: nothing in it can be a link planted by the kiosk account; every file is created new
-  # by root (set -C: never over an existing entry), then given to the kiosk account without following a link
+  # a fresh folder owned by root: nothing in it can be a link planted by the kiosk account
   rm -rf "$RD"
   install -d -m 755 -o root -g root "$RD"
   # the password goes into a file of the kiosk account (mode 600, in the folder above), read by x11vnc as -passwdfile:
   # never on a command line, where "ps" would show it (x11vnc -storepasswd takes it as an argument)
-  (
-    umask 077
-    set -C
-    printf '%s\n' "$PW" >"$PF"
-  ) && chown -h "$OTR_KIOSK_USER" "$PF" && (
-    umask 077
-    set -C
-    printf '%s\n' "$TK" >"$RD/token"
-  ) && chown -h "$OTR_KIOSK_USER" "$RD/token" || {
+  kiosk_secret "$PF" "$PW" && kiosk_secret "$RD/token" "$TK" || {
     echo "ERROR=password"
     exit 6
   }
