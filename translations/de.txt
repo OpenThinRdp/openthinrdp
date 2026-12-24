@@ -4053,6 +4053,7 @@ SvcStopAsk = Dienst beenden? Abfragen, Hinweise und Web stoppen, bis er im Fenst
 SvcRemoveAsk = Den Dienst und alles entfernen, was der Manager dafür eingerichtet hat? Entfernt werden: Aufgabe, Webadresse, Firewallregel und das dafür erstellte Zertifikat; das Konto (lokal oder das vom Manager erstellte gMSA) und seine Gruppe, wenn der Manager sie erstellt hat und sie leer ist; die Rechte auf den Netzwerkordnern; sein Platz im JEA-Endpunkt (der Endpunkt selbst, wenn er dafür eingerichtet wurde und keine anderen Operatoren hat) und das Leserecht in SQL; sein Zugang zum Tresor (neue Schlüssel, wie bei jedem entfernten Zugang). Das Konto einer Person bleibt, ohne die vom Manager vergebenen Rechte.
 SvcRemoving = Der Dienst und alles, was der Manager dafür eingerichtet hat, wird entfernt: dieser PC, die Domäne, die Netzwerkordner, die Server und SQL. Das kann ein paar Minuten dauern; dieses Fenster schließt sich von selbst.
 SvcUndoDone = Dienst entfernt, mit allem, was der Manager dafür eingerichtet hatte.
+SvcAccessKept = Der Zugang des Dienstes zum Tresor ist noch vorhanden: Entfernen Sie ihn in den Einstellungen unter Wer den Manager öffnen kann.
 SvcUndoFailedInstall = Der Dienst wurde nicht installiert: {0}
   | 
   | Der Manager hat entfernt, was er bereits eingerichtet hatte.
