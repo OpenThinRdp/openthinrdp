@@ -1264,7 +1264,8 @@ InstPickGroups = Marca los grupos que instalan la {0}. Los demás se quedan como
 InstPickDevices = Marca los dispositivos que instalan la {0}, también apagados. Los demás se quedan como están.
 InstNoneTicked = No has marcado nada: no cambia nada.
 InstOwnGroup = grupo {0} ({1})
-InstOwnAsk = Estos tienen una versión elegida aparte: {0}.\n¿Pasan también a la {1}?
+InstOwnAsk = Estos tienen una versión elegida aparte: {0}.
+| ¿Pasan también a la {1}?
 InstOwnAll = Sí, también a la {0}
 InstOwnKeep = No, mantienen su versión
 InstConfirm = {0} dispositivos instalan la {1} ({2} ya la tienen).
@@ -1359,7 +1360,8 @@ TrackNewest = la más reciente ({0})
 BtnGroupUpdate = Actualizar a...
 GroupVerTitle = Versión del grupo {0}
 GroupVerText = El grupo {0} tiene {1} equipos y ahora instala: {2}.
-GroupVerConfirm = El grupo {0} pasa de: {1}\na: {2}
+GroupVerConfirm = El grupo {0} pasa de: {1}
+| a: {2}
 GroupStepConfirm = {0} dispositivos del grupo tienen una versión anterior a la {1}: solo ellos instalan primero la {2} y luego, solos, la {3}. Los demás dispositivos del grupo pasan directamente a la {3}.
 GroupOptBeta = Beta: las versiones de prueba en cuanto salen (ahora {0})
 GroupBetaNone = ninguna beta más nueva que la versión estable
@@ -2737,7 +2739,8 @@ AccLevelNeedsPassword = El acceso de {0} necesita una contraseña para cambiar s
 AccLevelPasswordFor = La contraseña con la que {0} abrirá como {1}, dos veces: la suya o una nueva que le comunicarás. Cancelar = no cambia nada.
 AccLevelsOld = La caja fuerte sigue siendo la de antes de la 1.2.0: cada acceso abre todos los secretos, sea cual sea su nivel. Con los niveles, un acceso de solo lectura no abre ningún secreto y un operador solo la clave SSH de los dispositivos y las cuentas de los brokers.
 AccLevelsGo = Secretos por nivel
-AccLevelsText = A partir de ahora cada nivel abre solo sus secretos: solo lectura ninguno, operador la clave SSH de los dispositivos y las cuentas de los brokers, administrador todo.\nLas cuentas y grupos de Windows se ajustan solos. Se conserva una copia de la caja fuerte anterior, legible solo por tu cuenta de Windows en este PC.
+AccLevelsText = A partir de ahora cada nivel abre solo sus secretos: solo lectura ninguno, operador la clave SSH de los dispositivos y las cuentas de los brokers, administrador todo.
+| Las cuentas y grupos de Windows se ajustan solos. Se conserva una copia de la caja fuerte anterior, legible solo por tu cuenta de Windows en este PC.
 AccLevelsPasswords = Las cuentas del gestor y el código de emergencia: la contraseña con la que abre cada una, o una nueva que les comunicarás. Una que quede vacía pasa a solo lectura hasta que reciba una contraseña nueva.
 AccLevelsDone = La caja fuerte guarda los secretos por nivel.
 AccLevelsDoneLeft = La caja fuerte guarda los secretos por nivel. Solo lectura hasta que reciban una contraseña nueva (Configuración > Seguridad, su nivel): {0}.
@@ -3956,7 +3959,10 @@ WebAccOneCode = Ahora: un código para todos
 WebAccOffText = Quien conoce el código entra como administrador, y el registro no sabe quién fue. Con el acceso personal cada uno entra con su cuenta de Windows del dominio (sin código) o con un nombre y una contraseña propios, con su propio nivel, y el registro dice quién hizo qué.
 WebAccNoDomain = Este PC no está en un dominio: la caja fuerte se abre con su código. El acceso personal pasa por las cuentas de Windows de un dominio, para las que Windows sabe proteger la caja fuerte.
 WebAccSwitch = Pasar al acceso personal
-WebAccSwitchText = Tres pasos:\n1. El código de hoy pasa a ser el código de emergencia: guárdalo en un lugar seguro (un sobre, una caja fuerte), es para cuando ninguna cuenta funcione.\n2. Tú ({0}) pasas a ser administrador: desde el siguiente inicio el gestor se abre solo con tu cuenta de Windows, sin código.\n3. Después agrega a los demás: usuarios o grupos del dominio, o cuentas con nombre y contraseña para quien no tenga cuenta del dominio.
+WebAccSwitchText = Tres pasos:
+| 1. El código de hoy pasa a ser el código de emergencia: guárdalo en un lugar seguro (un sobre, una caja fuerte), es para cuando ninguna cuenta funcione.
+| 2. Tú ({0}) pasas a ser administrador: desde el siguiente inicio el gestor se abre solo con tu cuenta de Windows, sin código.
+| 3. Después agrega a los demás: usuarios o grupos del dominio, o cuentas con nombre y contraseña para quien no tenga cuenta del dominio.
 WebAccSwitchGo = Activar
 AccSwitchNeedsWindows = Este cambio da acceso de administrador a la cuenta de Windows con la que ha iniciado sesión. Entre en el gestor con una cuenta de Windows para usarlo.
 WebAccSwitchDone = Hecho. {0} es administrador y desde el siguiente inicio entra sin código. El código anterior es ahora el código de emergencia. Agrega a los demás desde aquí.
@@ -4042,7 +4048,8 @@ JeaWorking = Registrando el punto de conexión en los servidores marcados: cada 
 SvcCert = Certificado de la web
 SvcCertHelp = Uno de los certificados de servidor de este equipo, o uno nuevo.
 SvcNoteUntrusted = Este PC tiene la nota de un servicio instalado por una versión anterior, que no se usa: {0}. Instalado de nuevo desde aquí, el servicio queda en orden; los permisos que tenía en los servidores y en SQL ya no se conocen y se quitan a mano.
-SvcInstallText = Windows pide permisos de administrador. El servicio funciona como administrador de este PC y abre la caja fuerte como administrador; las ventanas y los navegadores sobre él actúan al nivel de quien accede, y el registro de cambios lo nombra.\nLa web solo está abierta a la red interna y a la VPN.
+SvcInstallText = Windows pide permisos de administrador. El servicio funciona como administrador de este PC y abre la caja fuerte como administrador; las ventanas y los navegadores sobre él actúan al nivel de quien accede, y el registro de cambios lo nombra.
+| La web solo está abierta a la red interna y a la VPN.
 SvcStopAsk = ¿Detener el servicio? Lecturas, avisos y web se detienen hasta que se inicie desde la ventana de este PC o Windows arranque de nuevo; cada ventana sobre él se cierra.
 SvcRemoveAsk = ¿Quitar el servicio y todo lo que el gestor puso para él? Se quitan: su tarea, su dirección web, su regla del firewall y el certificado creado para él; su cuenta (local, o el gMSA creado por el gestor) y su grupo, si lo creó el gestor y quedó vacío; los permisos en las carpetas de red; su lugar en el endpoint JEA (el endpoint mismo, si se puso para él y no tiene otros operadores) y su lectura en SQL; su acceso a la caja fuerte (claves nuevas, como para todo acceso quitado). La cuenta de una persona se queda, sin los derechos que le dio el gestor.
 SvcRemoving = Quitando el servicio y lo que el gestor puso para él: este PC, el dominio, las carpetas de red, los servidores y SQL. Puede tardar un par de minutos; esta ventana se cierra sola.
@@ -4719,7 +4726,9 @@ SgnCardSave = Guardar la tarjeta para imprimir
 SgnCardLine = Acércala al lector del dispositivo para iniciar sesión.
 SgnLogCardNew = Nueva tarjeta QR para {0} (la anterior ya no funciona)
 SgnLogCard = Tarjeta QR de {0} guardada para imprimir
-SgnCardSaved = Guardada: {0}\n\nImprímela a tamaño real (100 %): es una tarjeta de crédito. Abre el escritorio como una tarjeta, en los dispositivos que inician sesión con tarjeta (o tarjeta y PIN) y tienen un lector QR indicado en Lectores de tarjetas: guárdala como una llave.
+SgnCardSaved = Guardada: {0}
+|
+| Imprímela a tamaño real (100 %): es una tarjeta de crédito. Abre el escritorio como una tarjeta, en los dispositivos que inician sesión con tarjeta (o tarjeta y PIN) y tienen un lector QR indicado en Lectores de tarjetas: guárdala como una llave.
 SgnNoPinSet = Sin PIN: solo la tarjeta.
 SgnOffTitle = Desactivar {0}
 SgnOffText = La persona ya no inicia sesión en ningún sitio: sus claves se quitan ahora de todos los dispositivos que responden y de los demás cuando vuelvan a enviar su informe. La persona sigue en la lista y se puede volver a activar.

@@ -1264,7 +1264,8 @@ InstPickGroups = Vink de groepen aan die {0} installeren. De andere blijven zoal
 InstPickDevices = Vink de apparaten aan die {0} installeren, ook als ze uit staan. De andere blijven zoals ze zijn.
 InstNoneTicked = Niets aangevinkt: er verandert niets.
 InstOwnGroup = groep {0} ({1})
-InstOwnAsk = Deze hebben een eigen gekozen versie: {0}.\nGaan zij ook naar {1}?
+InstOwnAsk = Deze hebben een eigen gekozen versie: {0}.
+| Gaan zij ook naar {1}?
 InstOwnAll = Ja, ook naar {0}
 InstOwnKeep = Nee, ze houden hun versie
 InstConfirm = {0} apparaten installeren {1} ({2} hebben hem al).
@@ -1359,7 +1360,8 @@ TrackNewest = de nieuwste ({0})
 BtnGroupUpdate = Bijwerken naar...
 GroupVerTitle = Versie van de groep {0}
 GroupVerText = De groep {0} heeft {1} apparaten en installeert nu: {2}.
-GroupVerConfirm = De groep {0} gaat van: {1}\nnaar: {2}
+GroupVerConfirm = De groep {0} gaat van: {1}
+| naar: {2}
 GroupStepConfirm = {0} apparaten van de groep hebben een versie ouder dan {1}: alleen zij installeren eerst {2} en daarna vanzelf {3}. De andere apparaten van de groep gaan direct naar {3}.
 GroupOptBeta = Bèta: de testversies zodra ze uitkomen (nu {0})
 GroupBetaNone = geen bèta nieuwer dan de stabiele versie
@@ -2737,7 +2739,8 @@ AccLevelNeedsPassword = De toegang van {0} heeft een wachtwoord nodig om zijn ni
 AccLevelPasswordFor = Het wachtwoord waarmee {0} opent als {1}, tweemaal: zijn eigen of een nieuw om door te geven. Annuleren = er verandert niets.
 AccLevelsOld = De kluis is nog die van vóór 1.2.0: elke toegang opent elk geheim, ongeacht het niveau. Na de overgang naar niveaus opent een alleen-lezentoegang geen enkel geheim en een operator alleen de SSH-sleutel van de apparaten en de accounts van de brokers.
 AccLevelsGo = Geheimen per niveau
-AccLevelsText = Vanaf nu opent elk niveau alleen zijn geheimen: alleen lezen geen, operator de SSH-sleutel van de apparaten en de accounts van de brokers, beheerder alles.\nDe Windows-accounts en -groepen volgen vanzelf. Een kopie van de vorige kluis blijft bewaard, alleen leesbaar voor uw Windows-account op deze pc.
+AccLevelsText = Vanaf nu opent elk niveau alleen zijn geheimen: alleen lezen geen, operator de SSH-sleutel van de apparaten en de accounts van de brokers, beheerder alles.
+| De Windows-accounts en -groepen volgen vanzelf. Een kopie van de vorige kluis blijft bewaard, alleen leesbaar voor uw Windows-account op deze pc.
 AccLevelsPasswords = De accounts van de manager en de noodcode: het wachtwoord waarmee elk opent, of een nieuw om door te geven. Een leeg gelaten wachtwoord wordt alleen lezen tot er een nieuw komt.
 AccLevelsDone = De kluis bewaart de geheimen per niveau.
 AccLevelsDoneLeft = De kluis bewaart de geheimen per niveau. Alleen lezen tot ze een nieuw wachtwoord krijgen (Instellingen > Beveiliging, hun niveau): {0}.
@@ -3956,7 +3959,10 @@ WebAccOneCode = Nu: één code voor iedereen
 WebAccOffText = Wie de code kent komt binnen als beheerder, en het logboek weet niet wie het was. Met persoonlijke toegang komt iedereen binnen met zijn Windows-account van het domein (geen code) of met een eigen naam en wachtwoord, op zijn eigen niveau, en het logboek zegt wie wat deed.
 WebAccNoDomain = Deze pc zit niet in een domein: de kluis opent met zijn code. Persoonlijke toegang gaat via de Windows-accounts van een domein, waarvoor Windows de kluis kan beschermen.
 WebAccSwitch = Overschakelen op persoonlijke toegang
-WebAccSwitchText = Drie stappen:\n1. De code van vandaag wordt de noodcode: bewaar hem veilig (een envelop, een kluis), hij is voor als geen enkel account werkt.\n2. U ({0}) wordt beheerder: vanaf de volgende start opent de manager zichzelf met uw Windows-account, zonder code.\n3. Voeg daarna de anderen toe: gebruikers of groepen van het domein, of accounts met een naam en wachtwoord voor wie geen domeinaccount heeft.
+WebAccSwitchText = Drie stappen:
+| 1. De code van vandaag wordt de noodcode: bewaar hem veilig (een envelop, een kluis), hij is voor als geen enkel account werkt.
+| 2. U ({0}) wordt beheerder: vanaf de volgende start opent de manager zichzelf met uw Windows-account, zonder code.
+| 3. Voeg daarna de anderen toe: gebruikers of groepen van het domein, of accounts met een naam en wachtwoord voor wie geen domeinaccount heeft.
 WebAccSwitchGo = Inschakelen
 AccSwitchNeedsWindows = Deze overstap geeft beheerderstoegang aan het Windows-account waarmee u bent aangemeld. Meld u met een Windows-account aan bij de beheerder om hem te gebruiken.
 WebAccSwitchDone = Klaar. {0} is beheerder en komt vanaf de volgende start zonder code binnen. De vorige code is nu de noodcode. Voeg de anderen vanaf hier toe.
@@ -4042,7 +4048,8 @@ JeaWorking = Het eindpunt wordt geregistreerd op de aangevinkte servers: elk her
 SvcCert = Certificaat van het web
 SvcCertHelp = Een van de servercertificaten van deze computer, of een nieuw.
 SvcNoteUntrusted = Deze pc heeft de notitie van een dienst die een eerdere versie installeerde; die wordt niet gebruikt: {0}. Hier opnieuw geïnstalleerd is de dienst weer in orde; de rechten die hij op de servers en in SQL had, zijn niet meer bekend en worden met de hand verwijderd.
-SvcInstallText = Windows vraagt om beheerdersrechten. De service draait als beheerder van deze pc en opent de kluis als beheerder; de vensters en browsers erop handelen op het niveau van wie zich aanmeldt, en het wijzigingslogboek noemt hen.\nHet web staat alleen open voor het interne netwerk en de VPN.
+SvcInstallText = Windows vraagt om beheerdersrechten. De service draait als beheerder van deze pc en opent de kluis als beheerder; de vensters en browsers erop handelen op het niveau van wie zich aanmeldt, en het wijzigingslogboek noemt hen.
+| Het web staat alleen open voor het interne netwerk en de VPN.
 SvcStopAsk = Service stoppen? Uitlezingen, meldingen en web stoppen totdat hij vanuit het venster van deze pc wordt gestart of Windows opnieuw start; elk venster erop sluit.
 SvcRemoveAsk = De service verwijderen, met alles wat de beheerder ervoor heeft ingesteld? Weg gaan: de taak, het webadres, de firewallregel en het certificaat dat ervoor is gemaakt; het account (lokaal, of de gMSA die de beheerder maakte) en de groep, als de beheerder die maakte en hij leeg is; de rechten op de netwerkmappen; de plaats in het JEA-eindpunt (het eindpunt zelf, als het ervoor is ingesteld en geen andere operators heeft) en het leesrecht in SQL; de toegang tot de kluis (nieuwe sleutels, zoals bij elke ingetrokken toegang). Het account van een persoon blijft, zonder de rechten die de beheerder gaf.
 SvcRemoving = De service en wat de beheerder ervoor heeft ingesteld worden verwijderd: deze pc, het domein, de netwerkmappen, de servers en SQL. Dit kan een paar minuten duren; dit venster sluit vanzelf.
@@ -4719,7 +4726,9 @@ SgnCardSave = De kaart opslaan om af te drukken
 SgnCardLine = Houd hem onder de lezer van het apparaat om aan te melden.
 SgnLogCardNew = Nieuwe QR-kaart voor {0} (de vorige werkt niet meer)
 SgnLogCard = QR-kaart van {0} opgeslagen om af te drukken
-SgnCardSaved = Opgeslagen: {0}\n\nDruk hem af op ware grootte (100%): het is een creditcardformaat. Hij opent het bureaublad zoals een badge dat doet, op de apparaten die met een badge (of badge en pincode) aanmelden en een QR-lezer hebben ingesteld bij Badgelezers: bewaar hem als een sleutel.
+SgnCardSaved = Opgeslagen: {0}
+|
+| Druk hem af op ware grootte (100%): het is een creditcardformaat. Hij opent het bureaublad zoals een badge dat doet, op de apparaten die met een badge (of badge en pincode) aanmelden en een QR-lezer hebben ingesteld bij Badgelezers: bewaar hem als een sleutel.
 SgnNoPinSet = Geen pincode: alleen de badge.
 SgnOffTitle = {0} uitschakelen
 SgnOffText = De persoon meldt nergens meer aan: zijn sleutels worden weggehaald van elk apparaat dat nu antwoordt, van de andere wanneer ze weer rapporteren. De persoon blijft in de lijst staan en kan weer worden ingeschakeld.

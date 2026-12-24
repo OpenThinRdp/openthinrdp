@@ -1264,7 +1264,8 @@ InstPickGroups = Hake die Gruppen an, die {0} installieren. Die anderen bleiben,
 InstPickDevices = Hake die Geräte an, die {0} installieren, auch ausgeschaltete. Die anderen bleiben, wie sie sind.
 InstNoneTicked = Nichts angehakt: Es ändert sich nichts.
 InstOwnGroup = Gruppe {0} ({1})
-InstOwnAsk = Diese haben eine eigene Version: {0}.\nWechseln sie auch auf {1}?
+InstOwnAsk = Diese haben eine eigene Version: {0}.
+| Wechseln sie auch auf {1}?
 InstOwnAll = Ja, auch sie auf {0}
 InstOwnKeep = Nein, sie behalten ihre Version
 InstConfirm = {0} Geräte installieren {1} ({2} haben sie schon).
@@ -1359,7 +1360,8 @@ TrackNewest = die neueste ({0})
 BtnGroupUpdate = Aktualisieren auf...
 GroupVerTitle = Version der Gruppe {0}
 GroupVerText = Die Gruppe {0} hat {1} Geräte und installiert jetzt: {2}.
-GroupVerConfirm = Die Gruppe {0} wechselt von: {1}\nzu: {2}
+GroupVerConfirm = Die Gruppe {0} wechselt von: {1}
+| zu: {2}
 GroupStepConfirm = {0} Geräte der Gruppe haben eine Version älter als {1}: Nur sie installieren zuerst {2} und dann von selbst {3}. Die anderen Geräte der Gruppe gehen direkt auf {3}.
 GroupOptBeta = Beta: die Testversionen, sobald sie erscheinen (jetzt {0})
 GroupBetaNone = keine Beta neuer als die stabile Version
@@ -2737,7 +2739,8 @@ AccLevelNeedsPassword = Der Zugang von {0} braucht ein Passwort, um die Stufe zu
 AccLevelPasswordFor = Das Passwort, mit dem {0} als {1} öffnen wird, zweimal: das eigene oder ein neues zum Mitteilen. Abbrechen = nichts ändert sich.
 AccLevelsOld = Der Tresor ist noch der von vor 1.2.0: Jeder Zugang öffnet alle Geheimnisse, egal welche Stufe er hat. Nach Stufen getrennt öffnet ein Zugang mit Nur-Lesen kein Geheimnis und ein Bediener nur den SSH-Schlüssel der Geräte und die Konten der Broker.
 AccLevelsGo = Geheimnisse nach Stufe
-AccLevelsText = Ab jetzt öffnet jede Stufe nur ihre Geheimnisse: Nur-Lesen keines, Bediener den SSH-Schlüssel der Geräte und die Konten der Broker, Administrator alles.\nDie Windows-Konten und -Gruppen folgen von selbst. Eine Kopie des bisherigen Tresors bleibt, lesbar nur für Ihr Windows-Konto auf diesem PC.
+AccLevelsText = Ab jetzt öffnet jede Stufe nur ihre Geheimnisse: Nur-Lesen keines, Bediener den SSH-Schlüssel der Geräte und die Konten der Broker, Administrator alles.
+| Die Windows-Konten und -Gruppen folgen von selbst. Eine Kopie des bisherigen Tresors bleibt, lesbar nur für Ihr Windows-Konto auf diesem PC.
 AccLevelsPasswords = Die Konten des Managers und der Notfallcode: das Passwort, mit dem jedes öffnet, oder ein neues zum Mitteilen. Ein leer gelassenes wird Nur-Lesen, bis es ein neues Passwort bekommt.
 AccLevelsDone = Der Tresor hält die Geheimnisse nach Stufe getrennt.
 AccLevelsDoneLeft = Der Tresor hält die Geheimnisse nach Stufe getrennt. Nur-Lesen, bis sie ein neues Passwort bekommen (Einstellungen > Sicherheit, ihre Stufe): {0}.
@@ -3956,7 +3959,10 @@ WebAccOneCode = Jetzt: ein Code für alle
 WebAccOffText = Wer den Code kennt, kommt als Administrator hinein, und das Protokoll weiß nicht, wer es war. Mit persönlichem Zugang kommt jeder mit seinem Windows-Konto der Domäne (ohne Code) oder mit eigenem Namen und Kennwort hinein, auf seiner eigenen Stufe, und das Protokoll sagt, wer was getan hat.
 WebAccNoDomain = Dieser PC ist in keiner Domäne: der Tresor öffnet sich mit seinem Code. Der persönliche Zugang geht über die Windows-Konten einer Domäne, für die Windows den Tresor schützen kann.
 WebAccSwitch = Auf persönlichen Zugang umstellen
-WebAccSwitchText = Drei Schritte:\n1. Der heutige Code wird zum Notfallcode: Bewahren Sie ihn sicher auf (ein Umschlag, ein Tresor); er ist für den Fall, dass kein Konto funktioniert.\n2. Sie ({0}) werden Administrator: Ab dem nächsten Start öffnet sich der Manager von selbst mit Ihrem Windows-Konto, ohne Code.\n3. Fügen Sie dann die anderen hinzu: Benutzer oder Gruppen der Domäne, oder Konten mit Name und Kennwort für alle ohne Domänenkonto.
+WebAccSwitchText = Drei Schritte:
+| 1. Der heutige Code wird zum Notfallcode: Bewahren Sie ihn sicher auf (ein Umschlag, ein Tresor); er ist für den Fall, dass kein Konto funktioniert.
+| 2. Sie ({0}) werden Administrator: Ab dem nächsten Start öffnet sich der Manager von selbst mit Ihrem Windows-Konto, ohne Code.
+| 3. Fügen Sie dann die anderen hinzu: Benutzer oder Gruppen der Domäne, oder Konten mit Name und Kennwort für alle ohne Domänenkonto.
 WebAccSwitchGo = Einschalten
 AccSwitchNeedsWindows = Dieser Wechsel gibt dem Windows-Konto, mit dem Sie angemeldet sind, Administratorzugriff. Melden Sie sich mit einem Windows-Konto am Manager an, um ihn zu nutzen.
 WebAccSwitchDone = Erledigt. {0} ist Administrator und kommt ab dem nächsten Start ohne Code hinein. Der bisherige Code ist jetzt der Notfallcode. Fügen Sie die anderen von hier aus hinzu.
@@ -4042,7 +4048,8 @@ JeaWorking = Der Endpunkt wird auf den angehakten Servern registriert: jeder sta
 SvcCert = Zertifikat des Webs
 SvcCertHelp = Eines der Serverzertifikate dieses Computers, oder ein neues.
 SvcNoteUntrusted = Dieser PC hat die Notiz eines Dienstes, den eine frühere Version installiert hat; sie wird nicht verwendet: {0}. Von hier neu installiert, ist der Dienst wieder in Ordnung; die Rechte, die er auf den Servern und in SQL hatte, sind nicht mehr bekannt und werden von Hand entfernt.
-SvcInstallText = Windows fragt nach Administratorrechten. Der Dienst läuft als Administrator dieses PCs und öffnet den Tresor als Administrator; die Fenster und Browser darauf handeln auf der Stufe dessen, der sich anmeldet, und das Änderungsprotokoll nennt ihn.\nDas Web ist nur für das interne Netz und das VPN offen.
+SvcInstallText = Windows fragt nach Administratorrechten. Der Dienst läuft als Administrator dieses PCs und öffnet den Tresor als Administrator; die Fenster und Browser darauf handeln auf der Stufe dessen, der sich anmeldet, und das Änderungsprotokoll nennt ihn.
+| Das Web ist nur für das interne Netz und das VPN offen.
 SvcStopAsk = Dienst beenden? Abfragen, Hinweise und Web stoppen, bis er im Fenster dieses PCs gestartet wird oder Windows neu startet; jedes Fenster darauf schließt sich.
 SvcRemoveAsk = Den Dienst und alles entfernen, was der Manager dafür eingerichtet hat? Entfernt werden: Aufgabe, Webadresse, Firewallregel und das dafür erstellte Zertifikat; das Konto (lokal oder das vom Manager erstellte gMSA) und seine Gruppe, wenn der Manager sie erstellt hat und sie leer ist; die Rechte auf den Netzwerkordnern; sein Platz im JEA-Endpunkt (der Endpunkt selbst, wenn er dafür eingerichtet wurde und keine anderen Operatoren hat) und das Leserecht in SQL; sein Zugang zum Tresor (neue Schlüssel, wie bei jedem entfernten Zugang). Das Konto einer Person bleibt, ohne die vom Manager vergebenen Rechte.
 SvcRemoving = Der Dienst und alles, was der Manager dafür eingerichtet hat, wird entfernt: dieser PC, die Domäne, die Netzwerkordner, die Server und SQL. Das kann ein paar Minuten dauern; dieses Fenster schließt sich von selbst.
@@ -4719,7 +4726,9 @@ SgnCardSave = Karte zum Drucken speichern
 SgnCardLine = Zum Anmelden unter den Leser des Geräts halten.
 SgnLogCardNew = Neue QR-Karte für {0} (die vorherige funktioniert nicht mehr)
 SgnLogCard = QR-Karte von {0} zum Drucken gespeichert
-SgnCardSaved = Gespeichert: {0}\n\nIn Originalgröße (100 %) drucken: Sie hat das Format einer Kreditkarte. Sie öffnet den Desktop wie ein Ausweis, an den Geräten, die sich mit Ausweis (oder Ausweis und PIN) anmelden und einen QR-Leser unter Ausweisleser eingetragen haben: wie einen Schlüssel aufbewahren.
+SgnCardSaved = Gespeichert: {0}
+|
+| In Originalgröße (100 %) drucken: Sie hat das Format einer Kreditkarte. Sie öffnet den Desktop wie ein Ausweis, an den Geräten, die sich mit Ausweis (oder Ausweis und PIN) anmelden und einen QR-Leser unter Ausweisleser eingetragen haben: wie einen Schlüssel aufbewahren.
 SgnNoPinSet = Keine PIN: nur der Ausweis.
 SgnOffTitle = {0} ausschalten
 SgnOffText = Die Person kann sich nirgends mehr anmelden: Ihre Schlüssel werden von jedem Gerät entfernt, das jetzt antwortet, von den anderen bei ihrer nächsten Meldung. Die Person bleibt in der Liste und kann wieder eingeschaltet werden.

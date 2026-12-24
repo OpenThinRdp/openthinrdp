@@ -1264,7 +1264,8 @@ InstPickGroups = Tick the groups that install {0}. The others stay as they are.
 InstPickDevices = Tick the devices that install {0}, off ones too. The others stay as they are.
 InstNoneTicked = Nothing is ticked: nothing changes.
 InstOwnGroup = group {0} ({1})
-InstOwnAsk = These have a version chosen for them: {0}.\nDo they go to {1} too?
+InstOwnAsk = These have a version chosen for them: {0}.
+| Do they go to {1} too?
 InstOwnAll = Yes, them too to {0}
 InstOwnKeep = No, they keep their version
 InstConfirm = {0} devices install {1} ({2} have it already).
@@ -1359,7 +1360,8 @@ TrackNewest = the newest ({0})
 BtnGroupUpdate = Update to...
 GroupVerTitle = Version of the group {0}
 GroupVerText = The group {0} has {1} devices and now installs: {2}.
-GroupVerConfirm = The group {0} goes from: {1}\nto: {2}
+GroupVerConfirm = The group {0} goes from: {1}
+| to: {2}
 GroupStepConfirm = {0} devices of the group run a version older than {1}: only they install {2} first and then {3} by themselves. The other devices of the group go straight to {3}.
 GroupOptBeta = Beta: the test releases as they come out (now {0})
 GroupBetaNone = no beta newer than the stable release
@@ -2737,7 +2739,8 @@ AccLevelNeedsPassword = The access of {0} needs a password to change its level: 
 AccLevelPasswordFor = The password {0} will open with as {1}, twice: its own or a new one to tell them. Cancel = nothing changes.
 AccLevelsOld = The vault is still the one of before 1.2.0: every access opens every secret, whatever its level. Passed to the levels, a read-only access opens no secret and an operator only the SSH key of the devices and the accounts of the brokers.
 AccLevelsGo = Secrets by level
-AccLevelsText = From now on each level opens only its secrets: read only none, operator the SSH key of the devices and the accounts of the brokers, administrator everything.\nThe Windows accounts and groups follow by themselves. A copy of the vault of before stays, readable only by your Windows account on this PC.
+AccLevelsText = From now on each level opens only its secrets: read only none, operator the SSH key of the devices and the accounts of the brokers, administrator everything.
+| The Windows accounts and groups follow by themselves. A copy of the vault of before stays, readable only by your Windows account on this PC.
 AccLevelsPasswords = The accounts of the manager and the emergency code: the password each opens with, or a new one to tell them. One left empty becomes read only until it gets a new password.
 AccLevelsDone = The vault keeps the secrets by level.
 AccLevelsDoneLeft = The vault keeps the secrets by level. Read only until they get a new password (Settings > Security, their level): {0}.
@@ -3956,7 +3959,10 @@ WebAccOneCode = Now: one code for everybody
 WebAccOffText = Whoever knows the code gets in as administrator, and the log does not know who it was. With personal access everybody gets in with their Windows account of the domain (no code) or with a name and password of their own, at their own level, and the log says who did what.
 WebAccNoDomain = This PC is not in a domain: the vault opens with its code. Personal access goes by the Windows accounts of a domain, which Windows can protect the vault for.
 WebAccSwitch = Switch to personal access
-WebAccSwitchText = Three steps:\n1. The code of today becomes the emergency code: keep it somewhere safe (an envelope, a safe), it is for when no account works.\n2. You ({0}) become administrator: from the next start the manager opens by itself with your Windows account, no code.\n3. Then add the others: users or groups of the domain, or accounts with a name and password for who has no domain account.
+WebAccSwitchText = Three steps:
+| 1. The code of today becomes the emergency code: keep it somewhere safe (an envelope, a safe), it is for when no account works.
+| 2. You ({0}) become administrator: from the next start the manager opens by itself with your Windows account, no code.
+| 3. Then add the others: users or groups of the domain, or accounts with a name and password for who has no domain account.
 WebAccSwitchGo = Switch on
 AccSwitchNeedsWindows = This switch gives administrator access to the Windows account you are signed in with. Sign in to the manager with a Windows account to use it.
 WebAccSwitchDone = Done. {0} is administrator and from the next start gets in without a code. The code of before is now the emergency code. Add the others from here.
@@ -4042,7 +4048,8 @@ JeaWorking = Registering the endpoint on the servers ticked: each restarts its r
 SvcCert = Certificate of the web
 SvcCertHelp = One of the certificates of this computer for servers, or a new one.
 SvcNoteUntrusted = This PC has the note of a service an earlier version installed, and it is not used: {0}. Installed again from here, the service is in order; the rights it had been given on the servers and in SQL are not known any more and are taken away by hand.
-SvcInstallText = Windows asks for the rights of an administrator. The service runs as an administrator of this PC and opens the vault as an administrator; the windows and the browsers on it act at the level of who signs in, and the changes log names them.\nThe web is open to the internal network and the VPN only.
+SvcInstallText = Windows asks for the rights of an administrator. The service runs as an administrator of this PC and opens the vault as an administrator; the windows and the browsers on it act at the level of who signs in, and the changes log names them.
+| The web is open to the internal network and the VPN only.
 SvcStopAsk = Stop the service? Readings, notices and the web stop until it is started from the window of this PC or Windows starts again; every window on it closes.
 SvcRemoveAsk = Remove the service and everything the manager put there for it? These go: its task, web address, firewall rule and the certificate made for it; its account (local, or the gMSA the manager made) and its group, if the manager made it and it is left empty; the rights on the network folders; its place in the JEA endpoint (the endpoint itself, if it was put there for it and has no other operators) and its reading in SQL; its access to the vault (new keys, as for any access taken away). An account of a person stays, without the rights the manager gave it.
 SvcRemoving = Removing the service and what the manager put there for it: this PC, the domain, the network folders, the servers and SQL. It can take a couple of minutes; this window closes by itself.
@@ -4719,7 +4726,9 @@ SgnCardSave = Save the card to print
 SgnCardLine = Hold it under the reader of the device to sign in.
 SgnLogCardNew = New QR card for {0} (the one before no longer works)
 SgnLogCard = QR card of {0} saved to print
-SgnCardSaved = Saved: {0}\n\nPrint it at actual size (100%): it is a credit card. It opens the desktop as a badge does, at the devices that sign in with a badge (or badge and PIN) and have a QR reader set in Badge readers: keep it as a key.
+SgnCardSaved = Saved: {0}
+|
+| Print it at actual size (100%): it is a credit card. It opens the desktop as a badge does, at the devices that sign in with a badge (or badge and PIN) and have a QR reader set in Badge readers: keep it as a key.
 SgnNoPinSet = No PIN: the badge only.
 SgnOffTitle = Switch off {0}
 SgnOffText = The person no longer signs in anywhere: their keys are taken away from every device that answers now, the others when they report again. The person stays in the list and can be switched on again.

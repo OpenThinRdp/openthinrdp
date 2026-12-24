@@ -1264,7 +1264,8 @@ InstPickGroups = Cochez les groupes qui installent la {0}. Les autres restent co
 InstPickDevices = Cochez les appareils qui installent la {0}, même éteints. Les autres restent comme ils sont.
 InstNoneTicked = Rien n'est coché : rien ne change.
 InstOwnGroup = groupe {0} ({1})
-InstOwnAsk = Ceux-ci ont une version choisie à part : {0}.\nPassent-ils aussi à la {1} ?
+InstOwnAsk = Ceux-ci ont une version choisie à part : {0}.
+| Passent-ils aussi à la {1} ?
 InstOwnAll = Oui, eux aussi à la {0}
 InstOwnKeep = Non, ils gardent leur version
 InstConfirm = {0} appareils installent la {1} ({2} l'ont déjà).
@@ -1359,7 +1360,8 @@ TrackNewest = la plus récente ({0})
 BtnGroupUpdate = Mettre à jour vers...
 GroupVerTitle = Version du groupe {0}
 GroupVerText = Le groupe {0} a {1} postes et installe maintenant : {2}.
-GroupVerConfirm = Le groupe {0} passe de : {1}\nà : {2}
+GroupVerConfirm = Le groupe {0} passe de : {1}
+| à : {2}
 GroupStepConfirm = {0} appareils du groupe ont une version antérieure à la {1} : eux seuls installent d'abord la {2} puis, tout seuls, la {3}. Les autres appareils du groupe passent directement à la {3}.
 GroupOptBeta = Bêta : les versions de test dès leur sortie (maintenant {0})
 GroupBetaNone = aucune bêta plus récente que la version stable
@@ -2737,7 +2739,8 @@ AccLevelNeedsPassword = L'accès de {0} nécessite un mot de passe pour changer 
 AccLevelPasswordFor = Le mot de passe avec lequel {0} ouvrira en tant que {1}, deux fois : le sien ou un nouveau à lui communiquer. Annuler = rien ne change.
 AccLevelsOld = Le coffre-fort est toujours celui d'avant la 1.2.0 : chaque accès ouvre tous les secrets, quel que soit son niveau. Passé aux niveaux, un accès en lecture seule n'ouvre aucun secret et un opérateur uniquement la clé SSH des appareils et les comptes des brokers.
 AccLevelsGo = Secrets par niveau
-AccLevelsText = Désormais, chaque niveau n'ouvre que ses secrets : lecture seule aucun, opérateur la clé SSH des appareils et les comptes des brokers, administrateur tout.\nLes comptes et groupes Windows suivent d'eux-mêmes. Une copie du coffre-fort d'avant reste, lisible uniquement par votre compte Windows sur ce PC.
+AccLevelsText = Désormais, chaque niveau n'ouvre que ses secrets : lecture seule aucun, opérateur la clé SSH des appareils et les comptes des brokers, administrateur tout.
+| Les comptes et groupes Windows suivent d'eux-mêmes. Une copie du coffre-fort d'avant reste, lisible uniquement par votre compte Windows sur ce PC.
 AccLevelsPasswords = Les comptes du gestionnaire et le code d'urgence : le mot de passe avec lequel chacun ouvre, ou un nouveau à leur communiquer. Celui laissé vide passe en lecture seule jusqu'à ce qu'il reçoive un nouveau mot de passe.
 AccLevelsDone = Le coffre-fort conserve les secrets par niveau.
 AccLevelsDoneLeft = Le coffre-fort conserve les secrets par niveau. En lecture seule jusqu'à ce qu'ils reçoivent un nouveau mot de passe (Paramètres > Sécurité, leur niveau) : {0}.
@@ -3956,7 +3959,10 @@ WebAccOneCode = Actuellement : un code pour tout le monde
 WebAccOffText = Quiconque connaît le code entre en tant qu'administrateur, et le journal ne sait pas qui c'était. Avec l'accès personnel, chacun entre avec son compte Windows du domaine (sans code) ou avec un nom et un mot de passe propres, à son niveau, et le journal indique qui a fait quoi.
 WebAccNoDomain = Ce PC n'est pas dans un domaine : le coffre s'ouvre avec son code. L'accès personnel passe par les comptes Windows d'un domaine, pour lesquels Windows sait protéger le coffre.
 WebAccSwitch = Passer à l'accès personnel
-WebAccSwitchText = Trois étapes :\n1. Le code actuel devient le code d'urgence : conservez-le en lieu sûr (une enveloppe, un coffre), il sert lorsqu'aucun compte ne fonctionne.\n2. Vous ({0}) devenez administrateur : à partir du prochain démarrage, le gestionnaire s'ouvre de lui-même avec votre compte Windows, sans code.\n3. Ajoutez ensuite les autres : utilisateurs ou groupes du domaine, ou comptes avec un nom et un mot de passe pour ceux qui n'ont pas de compte de domaine.
+WebAccSwitchText = Trois étapes :
+| 1. Le code actuel devient le code d'urgence : conservez-le en lieu sûr (une enveloppe, un coffre), il sert lorsqu'aucun compte ne fonctionne.
+| 2. Vous ({0}) devenez administrateur : à partir du prochain démarrage, le gestionnaire s'ouvre de lui-même avec votre compte Windows, sans code.
+| 3. Ajoutez ensuite les autres : utilisateurs ou groupes du domaine, ou comptes avec un nom et un mot de passe pour ceux qui n'ont pas de compte de domaine.
 WebAccSwitchGo = Activer
 AccSwitchNeedsWindows = Ce changement donne l'accès administrateur au compte Windows avec lequel vous êtes connecté. Connectez-vous au gestionnaire avec un compte Windows pour l'utiliser.
 WebAccSwitchDone = Terminé. {0} est administrateur et, à partir du prochain démarrage, entre sans code. L'ancien code est désormais le code d'urgence. Ajoutez les autres depuis ici.
@@ -4042,7 +4048,8 @@ JeaWorking = Enregistrement du point de terminaison sur les serveurs cochés : c
 SvcCert = Certificat du web
 SvcCertHelp = Un des certificats serveur de cet ordinateur, ou un nouveau.
 SvcNoteUntrusted = Ce PC a la note d'un service installé par une version précédente, qui n'est pas utilisée : {0}. Installé de nouveau d'ici, le service est en ordre ; les droits qu'il avait sur les serveurs et dans SQL ne sont plus connus et se retirent à la main.
-SvcInstallText = Windows demande les droits d'administrateur. Le service tourne en administrateur de ce PC et ouvre le coffre en administrateur ; les fenêtres et les navigateurs dessus agissent au niveau de qui se connecte, et le journal des modifications le nomme.\nLe web n'est ouvert qu'au réseau interne et au VPN.
+SvcInstallText = Windows demande les droits d'administrateur. Le service tourne en administrateur de ce PC et ouvre le coffre en administrateur ; les fenêtres et les navigateurs dessus agissent au niveau de qui se connecte, et le journal des modifications le nomme.
+| Le web n'est ouvert qu'au réseau interne et au VPN.
 SvcStopAsk = Arrêter le service ? Lectures, avis et web s'arrêtent jusqu'à ce qu'il soit démarré depuis la fenêtre de ce PC ou que Windows redémarre ; chaque fenêtre dessus se ferme.
 SvcRemoveAsk = Supprimer le service et tout ce que le gestionnaire a mis en place pour lui ? Sont supprimés : sa tâche, son adresse web, sa règle de pare-feu et le certificat créé pour lui ; son compte (local, ou le gMSA créé par le gestionnaire) et son groupe, si le gestionnaire l'a créé et qu'il est resté vide ; les droits sur les dossiers réseau ; sa place dans le point de terminaison JEA (le point de terminaison lui-même, s'il a été mis en place pour lui et n'a pas d'autres opérateurs) et sa lecture dans SQL ; son accès au coffre (nouvelles clés, comme pour tout accès retiré). Le compte d'une personne reste, sans les droits donnés par le gestionnaire.
 SvcRemoving = Suppression du service et de ce que le gestionnaire a mis en place pour lui : ce PC, le domaine, les dossiers réseau, les serveurs et SQL. Cela peut prendre quelques minutes ; cette fenêtre se ferme toute seule.
@@ -4719,7 +4726,9 @@ SgnCardSave = Enregistrer la carte à imprimer
 SgnCardLine = Présentez-la sous le lecteur de l'appareil pour vous connecter.
 SgnLogCardNew = Nouvelle carte QR pour {0} (la précédente ne fonctionne plus)
 SgnLogCard = Carte QR de {0} enregistrée pour l'impression
-SgnCardSaved = Enregistrée : {0}\n\nImprimez-la en taille réelle (100 %) : c'est une carte de crédit. Elle ouvre le bureau comme un badge, sur les appareils qui se connectent avec un badge (ou badge et PIN) et ont un lecteur QR indiqué dans Lecteurs de badges : gardez-la comme une clé.
+SgnCardSaved = Enregistrée : {0}
+|
+| Imprimez-la en taille réelle (100 %) : c'est une carte de crédit. Elle ouvre le bureau comme un badge, sur les appareils qui se connectent avec un badge (ou badge et PIN) et ont un lecteur QR indiqué dans Lecteurs de badges : gardez-la comme une clé.
 SgnNoPinSet = Pas de PIN : seulement le badge.
 SgnOffTitle = Désactiver {0}
 SgnOffText = La personne ne se connecte plus nulle part : ses clés sont retirées tout de suite des appareils qui répondent, des autres à leur prochain rapport. La personne reste dans la liste et peut être réactivée.
