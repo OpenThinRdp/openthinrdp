@@ -111,11 +111,15 @@ class Secret:
         new.chmod(0o600)
         new.replace(self._cred)
         self._remember(text)
+        self._sealed()
+        return True
+
+    def _sealed(self) -> None:
+        """No plain copy next to the sealed one: one made again by an upgrade is never used."""
         if self.name in LINKED:
             self._link()
         else:
             self.plain.unlink(missing_ok=True)
-        return True
 
     def _keep_plain(self, text: str) -> bool:
         try:
@@ -170,10 +174,7 @@ class Secret:
         fails.unlink(missing_ok=True)
         if back:
             return "back" if self._keep_plain(files.read(self._memory) or "") else ""
-        if self.name in LINKED:
-            self._link()
-        else:
-            self.plain.unlink(missing_ok=True)  # a plain copy (keys made again by an upgrade) is never used
+        self._sealed()
         return ""
 
     def _failed(self, fails: Path) -> str:

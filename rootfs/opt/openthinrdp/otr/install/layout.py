@@ -59,16 +59,20 @@ def _gaps(table: dict[str, Any], sectors: int, sector: int) -> list[tuple[int, i
     return gaps
 
 
+def _types(table: dict[str, Any]) -> set[str]:
+    return {str(p.get("type", "")).upper() for p in table.get("partitions", [])}
+
+
 def _other_boot(table: dict[str, Any], efi: bool) -> bool:
     """The other system starts another way than this PC did now: its boot menu entry would not work."""
-    types = {str(p.get("type", "")).upper() for p in table.get("partitions", [])}
+    types = _types(table)
     gpt, has_esp = table.get("label", "") == "gpt", ESP in types or "EF" in types
     return not types or (efi and not has_esp and not gpt) or (not efi and gpt and has_esp)
 
 
 def _needed(table: dict[str, Any], efi: bool) -> list[tuple[str, int, str]]:
     """(role, bytes, type) of what the system needs to start, besides its root."""
-    types = {str(p.get("type", "")).upper() for p in table.get("partitions", [])}
+    types = _types(table)
     if efi and ESP not in types and "EF" not in types:
         return [("esp", ESP_SIZE, ESP)]
     if not efi and table.get("label") == "gpt" and BIOS_BOOT not in types:

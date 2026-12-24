@@ -159,7 +159,7 @@ def graphics(r: Report) -> None:
         drivers + "".join(f"{name} " for name in listed[:2]),
         "no DRM driver: generic framebuffer only",
     )
-    screens = "".join(f"{s.name} {s.mode} " for s in hardware.screens())
+    screens = "".join(f"{s} " for s in hardware.screens())
     r.check(bool(screens), "Screens", screens, "none reported as connected")
 
 
@@ -226,7 +226,7 @@ def sound_and_usb(r: Report) -> None:
     controllers = sum(p.kind == "0c03" for p in hardware.pci())
     roots = len(list((hardware.SYS / "bus/usb/devices").glob("usb*")))
     r.add("OK", "USB controllers", f"{controllers} ({roots} root hubs)")
-    r.add("OK", "USB devices", "".join(f"{u.ident} {u.name}; " for u in hardware.usb()) or "none")
+    r.add("OK", "USB devices", "".join(f"{u}; " for u in hardware.usb()) or "none")
 
 
 def remote_desktop(r: Report, settings: conf.Layers, address: bool) -> None:

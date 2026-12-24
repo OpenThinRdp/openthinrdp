@@ -77,8 +77,7 @@ class Share:
     def take(self, name: str) -> Path | None:
         """A private copy of a file, its signatures next to it; None when it cannot be copied."""
         copy = Path(self.private.name) / name.replace("/", "_")
-        for suffix in signed.SUFFIXES:
-            Path(f"{copy}{suffix}").unlink(missing_ok=True)
+        signed.forget(copy)
         try:
             shutil.copyfile(self.root / name, copy)
         except OSError:

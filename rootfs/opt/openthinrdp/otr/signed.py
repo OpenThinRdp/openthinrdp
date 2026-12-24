@@ -29,6 +29,12 @@ ARMOR = re.compile(
 SUFFIXES = ("", ".sig", ".mldsa")  # a file, and beside it its two signatures
 
 
+def forget(file: Path) -> None:
+    """The file and its signatures."""
+    for suffix in SUFFIXES:
+        Path(f"{file}{suffix}").unlink(missing_ok=True)
+
+
 class Refused(Exception):
     """Why a signed file is not taken."""
 

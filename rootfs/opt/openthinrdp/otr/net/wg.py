@@ -94,6 +94,11 @@ def start(settings: conf.Layers) -> None:
     run("systemctl", "start", "systemd-networkd.service")
     run("networkctl", "reload")
     say("wireguard: up")
+    _names(settings)
+
+
+def _names(settings: conf.Layers) -> None:
+    """The DNS of the tunnel, where networkd does not set it."""
     if not switched():
         dns_on(WG, settings.get("VPN_DNS").split(), domain(settings))
 
@@ -123,8 +128,7 @@ def check(settings: conf.Layers) -> None:
         if now and f"Endpoint={now}\n" not in (files.read(NETDEV) or ""):
             start(settings)
             events.event(f"VPN: WireGuard server now at {now}")
-    if not switched():
-        dns_on(WG, settings.get("VPN_DNS").split(), domain(settings))
+    _names(settings)
 
 
 def psk(settings: conf.Layers, sent: str) -> str:

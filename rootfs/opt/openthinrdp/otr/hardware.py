@@ -63,6 +63,9 @@ class Screen:
     name: str
     mode: str  # the one it prefers: "1920x1080"
 
+    def __str__(self) -> str:
+        return f"{self.name} {self.mode}"
+
 
 def screens() -> list[Screen]:
     """The screens connected."""
@@ -80,6 +83,9 @@ class Usb:
     name: str
     device_class: str
     interfaces: tuple[str, ...]  # their classes, the first interface first
+
+    def __str__(self) -> str:
+        return f"{self.ident} {self.name}"
 
 
 def usb_device(folder: Path) -> Usb:

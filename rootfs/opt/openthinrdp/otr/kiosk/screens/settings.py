@@ -19,7 +19,7 @@ from . import bluetooth, pin, wifi
 from .display import Page
 from .fields import Field, field, PASSWORDS, Suggestions
 from .style import dp
-from .widgets import actions, button, label, restyle, row, scrolled, styled
+from .widgets import actions, button, label, restyle, row, scrolled, styled, titled
 
 if TYPE_CHECKING:
     from ..state import Kiosk
@@ -100,8 +100,7 @@ class Form:
         for part in (title, widget):
             part.set_margin_top(dp(10))
         widget.set_valign(Gtk.Align.CENTER)
-        grid.attach(title, 0, at, 1, 1)
-        grid.attach(widget, 1, at, 1, 1)
+        titled(grid, at, title, widget)
         kind = shown["SETUP"].upper()
         if hint := say.show(f"H_{text}_{kind}") or say.show(f"H_{text}") or say.show(f"Help_{key}"):
             grid.attach(label(hint, "hint", chars=72, left=True), 1, at + 1, 1, 1)
