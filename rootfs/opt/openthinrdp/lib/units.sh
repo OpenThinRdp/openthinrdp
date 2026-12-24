@@ -10,9 +10,10 @@ OTR_UNITS_ON="openthinrdp-broadcom.service openthinrdp-firewall.service openthin
   openthinrdp-session.service openthinrdp-update-resume.service systemd-timesyncd.service"
 # never: a kiosk does not sleep (its sessions would drop); e2scrub_all, a weekly check of LVM snapshots the device has
 # none of; console-setup, the console font, while the screen is the kiosk's from the boot splash on; wait-online, which
-# would hold the boot for a network the sign-in screen does not need
+# would hold the boot for a network the sign-in screen does not need; ctrl-alt-del, which restarts the device from the
+# text console seen while X is not there (with X the keys are its own)
 OTR_UNITS_MASKED="sleep.target suspend.target hibernate.target hybrid-sleep.target e2scrub_all.timer
-  console-setup.service systemd-networkd-wait-online.service"
+  console-setup.service systemd-networkd-wait-online.service ctrl-alt-del.target"
 # generators never run: systemd-ssh-generator (systemd 256 and later) opens SSH on vsock and on a local socket for
 # virtual machines and containers; the device has its own sshd (SSH=on). Where vsock has no address of its
 # own it writes "Failed to query local AF_VSOCK CID" at every reload, errors for the self test. Masked the way

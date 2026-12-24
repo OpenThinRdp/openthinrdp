@@ -1,7 +1,9 @@
 """What stands beside the sign-in screen: badge readers, notices, switching off, the first start."""
 
 import asyncio
+import ctypes
 import fcntl
+import os
 import shutil
 import tempfile
 import unittest
@@ -12,7 +14,7 @@ from unittest import mock
 
 import fakes
 from otr import client, device, events, files, hardware, paths, tasks
-from otr.kiosk import badge, browser, firststart, notice, power
+from otr.kiosk import badge, browser, firststart, notice, power, xserver
 from otr.texts import Texts
 
 
@@ -45,6 +47,22 @@ class Badges(unittest.TestCase):
                     (Path(folder) / file).write_text(f"{text}\n")
                 with self.subTest(name=name, ids=ids):
                     self.assertIs(badge.is_reader(Path(folder), set(ids.split())), reader)
+
+
+class XKey(unittest.TestCase):
+    def test_it_is_good_whatever_the_name_of_the_device(self) -> None:
+        # X may start before a new device has its name: a key for the old one would leave the screen black
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(Path, "home", lambda: Path(folder)):
+            file = Path(folder) / "Xauthority"
+            xserver.key(file)
+            # as the programs of X look for it: by the name of the device (family 256) and the number of the screen
+            find = ctypes.CDLL("libXau.so.6").XauGetBestAuthByAddr
+            find.restype = ctypes.c_void_p
+            kinds, lengths = (ctypes.c_char_p * 1)(xserver.COOKIE), (ctypes.c_int * 1)(len(xserver.COOKIE))
+            with mock.patch.dict(os.environ, XAUTHORITY=str(file)):
+                for name in (b"openthinrdp", b"otr-1a2b3c"):
+                    with self.subTest(name):
+                        self.assertIsNotNone(find(256, len(name), name, 1, b"0", 1, kinds, lengths))
 
 
 class Browser(unittest.TestCase):

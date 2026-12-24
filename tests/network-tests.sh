@@ -478,3 +478,11 @@ ok "krb_host: the server's own name keeps the port, a name it cannot resolve sta
     [ "$(krb_host nothing.invalid:3390)" = "nothing.invalid:3390" ]'
 cat /tmp/hosts.save >/etc/hosts
 rm -f /tmp/hosts.save
+# the udev rules of the network, as udev reads them: an adapter that is there only after the boot (a slow driver, a USB
+# one) still asks systemd for its units
+x_pkgs udev
+ip link add enxotr0 type dummy
+UD=$(udevadm test /sys/class/net/enxotr0 2>&1)
+ip link del enxotr0
+ok "network: an adapter that appears gets its 802.1X unit from udev (systemd starts it, no race with the boot)" \
+  'grep -q "SYSTEMD_WANTS=openthinrdp-dot1x@enxotr0.service" <<<"$UD"'

@@ -170,6 +170,17 @@ class Session(Device):
         )
         self.assertIn(" FreeRDP ", (self.folder / "session-hang.log").read_text())
 
+    def test_a_freerdp_stuck_after_its_end_is_killed_and_the_end_stands(self) -> None:
+        # it says the end before it disconnects: the user who signed out must not be signed in again
+        self.turns(DESKTOP + ended(12).replace("exit 12\n", "exec sleep 30\n"))
+        self.assertEqual(self.sign_in(), Result.OVER)
+        self.assertEqual(self.runs(), 1)
+        self.said(
+            "watchdog: FreeRDP of frank said nothing for 60 s, killed",
+            "(user disconnect or sign out, code 12)",
+        )
+        self.assertIn(" FreeRDP ", (self.folder / "session-hang.log").read_text())
+
     def test_a_badge_shown_leaves_the_session(self) -> None:
         self.turns(f"{DESKTOP}{wait(5)}touch $FAKE/tap\nexec sleep 30\n")
         self.tap_when(self.folder / "tap")

@@ -93,6 +93,21 @@ ok "update: a settings folder left closed to the kiosk (remember.sh, up to 0.4.x
   '[ "$(stat -c %a /etc/openthinrdp)" = 755 ]'
 ok "update not cut: installed, nothing left armed" '[ $r = 0 ] && allnew && [ "$(cat $OTR/VERSION)" = 0.5.0 ] &&
   [ ! -e $UC/unfinished ] || { cat /tmp/uc.out; false; }'
+# a package made on a computer with umask 002 has folders and files writable by their group: on the device that opens
+# /etc to a group, and ssh refuses keys in such folders
+(
+  umask 002
+  cut_pkg
+  mkdir -p $CP/rootfs/opt/cutprobe/new
+  echo x >$CP/rootfs/opt/cutprobe/new/file
+  cut_run
+)
+r=$?
+ok "update from a package made with umask 002: nothing on the device is left writable by a group" '[ $r = 0 ] &&
+  [ "$(stat -c %a /opt/cutprobe /opt/cutprobe/new /opt/cutprobe/new/file /opt/cutprobe/f1)" = "755
+755
+644
+644" ] || { stat -c "%a %n" /opt/cutprobe /opt/cutprobe/* /opt/cutprobe/new/*; false; }'
 # the package list and the .deb files by architecture, and never the firmware of the list
 rm -f /tmp/uc.apt
 cut_pkg
