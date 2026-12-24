@@ -18,7 +18,7 @@ libxtst6
 # sign-in with a PIN or a badge (signin-key.sh): the fingerprint key and the sealed passwords in the TPM. Small, and in the
 # image: the PIN is typed on devices that may never reach Debian (the Kerberos and the TPM provider come with FreeRDP)
 tpm2-tools
-# remote screen from the manager (remote-screen.sh): x11vnc only, the viewer and its bridge come with OpenThinRDP
+# remote screen from the manager (otr/remote_screen): x11vnc only, the viewer and its bridge come with OpenThinRDP
 x11vnc
 # hides the pointer on the kiosk screens while the mouse is still
 unclutter-xfixes

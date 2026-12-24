@@ -7,22 +7,18 @@ from typing import NoReturn
 
 from . import device, paths, shell, texts
 
-CANCELLED = 1  # the exit of kiosk.screens.ask for the button
+CANCELLED, NO_ANSWER = 1, 70  # exits of kiosk.screens.ask: the button of the question, nobody
+AS_KIOSK = ("runuser", "-u", paths.KIOSK_USER, "--", "env", "DISPLAY=:0")  # on its screen, for a program of root
+
+
+def screen(*arguments: str) -> list[str]:
+    """A window over whatever is on the screen, the session too (kiosk/screens/ask.py)."""
+    return [*AS_KIOSK, str(paths.HOME / "run"), "kiosk.screens.ask", *arguments]
 
 
 def window(heading: str, text: str, button: str, seconds: int) -> list[str]:
-    """The question over whatever is on the screen, the session too (kiosk/screens/ask.py)."""
-    as_kiosk = ["runuser", "-u", paths.KIOSK_USER, "--", "env", "DISPLAY=:0"]
-    return [
-        *as_kiosk,
-        str(paths.HOME / "run"),
-        "kiosk.screens.ask",
-        "ask",
-        f"--heading={heading}",
-        f"--text={text}",
-        f"--button={button}",
-        f"--timeout={seconds}",
-    ]
+    """A question with one button."""
+    return screen("ask", f"--heading={heading}", f"--text={text}", f"--button={button}", f"--timeout={seconds}")
 
 
 def screen_on() -> bool:

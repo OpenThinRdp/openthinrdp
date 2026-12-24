@@ -1,38 +1,34 @@
-#!/usr/bin/python3
-"""Remote screen (remote-screen.sh): serves the noVNC viewer and bridges its WebSocket to x11vnc, on 127.0.0.1 only; the
-administrator reaches it through the SSH tunnel the manager opens. Standard library only: websockify would bring about
-50 MB of Python dependencies to the device.
+"""run remote_screen.bridge: the viewer (noVNC) served to the browser of the administrator, its WebSocket carried to
+x11vnc. Standard library only: websockify would bring about 50 MB of Python packages to the device.
 
-  vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR [TOKEN_FILE]
-
-TOKEN_FILE holds the per-session token: the WebSocket path must carry ?token=<it> (an older manager does not send one:
-such a connection is accepted only from the viewer page this bridge served, its Origin). A request with a Host or an
-Origin that is not the bridge's own is refused; after MOST_REFUSED wrong tokens the bridge ends, and with it the remote
-screen."""
+A request with a Host or an Origin that is not the bridge's own is refused. The WebSocket must carry ?token= as the
+file TOKEN holds it; the bridge ends after MOST_REFUSED wrong ones, and with it the remote screen."""
 
 import base64
 import contextlib
 import hashlib
 import hmac
 import http.server
-import os
 import socket
 import struct
 import sys
 import threading
-from pathlib import Path
 from typing import BinaryIO, NamedTuple
 from urllib.parse import parse_qs, urlsplit
+
+from .. import files, paths
+from . import TOKEN, VIEWER, VNC
 
 GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 LARGEST_FRAME = 1 << 20  # noVNC sends small messages (keys, pointer, clipboard); anything larger is refused
 MOST_REFUSED = 5  # wrong or missing tokens before the bridge ends
 MOST_VIEWERS = 4  # open WebSockets at once: more are refused with 503
-CONTINUED, TEXT, BINARY, CLOSE, PING, PONG = 0, 1, 2, 8, 9, 10
+TEXT, BINARY, CLOSE, PING, PONG = 1, 2, 8, 9, 10
 
 
 def log(message: str) -> None:
-    print(f"vncbridge: {message}", file=sys.stderr, flush=True)
+    """To the journal of the unit, which stays after the end."""
+    print(f"remote screen: {message}", file=sys.stderr, flush=True)
 
 
 class Refused(Exception):
@@ -112,7 +108,7 @@ class Viewer:
         while (frame := Frame.read(self.sent)).kind != CLOSE:
             if frame.kind == PING:
                 self._send(Frame(PONG, frame.data))
-            elif frame.kind in (CONTINUED, TEXT, BINARY):
+            elif frame.kind in (TEXT, BINARY):
                 self.vnc.sendall(frame.data)
 
     def _screen(self) -> None:
@@ -132,11 +128,12 @@ class Bridge(http.server.ThreadingHTTPServer):
         self.viewers = threading.BoundedSemaphore(MOST_VIEWERS)
         self.wrong, self.counting = 0, threading.Lock()
 
-    def wrong_token(self) -> bool:
-        """Counted; True: one too many."""
+    def wrong_token(self) -> None:
         with self.counting:
             self.wrong += 1
-            return self.wrong >= MOST_REFUSED
+        if self.wrong >= MOST_REFUSED:  # a client that guesses
+            log("too many refused requests: stopping")
+            self.shutdown()
 
 
 class Request(http.server.SimpleHTTPRequestHandler):
@@ -164,11 +161,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
         elif self.headers.get("Upgrade", "").lower() != "websocket":
             super().do_GET()
         elif not self._has_token():
-            last = self.server.wrong_token()
             self._refuse("token")
-            if last:  # a guessing client: remote-screen.sh then ends the screen
-                log("too many refused requests: stopping")
-                os._exit(3)
+            self.server.wrong_token()
         elif not self.server.viewers.acquire(blocking=False):
             log("too many viewers")
             self.send_error(503)
@@ -198,10 +192,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
         return origin is None or origin.lower() == f"http://{host}"
 
     def _has_token(self) -> bool:
-        """Without one (an older manager) only the viewer page of this bridge passes: its Origin must be there, and
-        _ours has checked whose it is."""
-        if not self.server.token:
-            return True
+        """A manager before 1.3.5 sends none: then only the page of the viewer passes, its Origin there and already
+        found to be ours."""
         given = parse_qs(urlsplit(self.path).query).get("token")
         if given is None:
             return self.headers.get("Origin") is not None
@@ -228,17 +220,13 @@ class Request(http.server.SimpleHTTPRequestHandler):
         self.close_connection = True
 
 
-def main(given: list[str]) -> int:
-    try:
-        port, vnc_port, web, *token_file = given
-        token = Path(*token_file).read_text(encoding="ascii").strip() if token_file else ""
-        bridge = Bridge(int(port), int(vnc_port), web, token)
-    except (ValueError, OSError, TypeError) as e:
-        print(f"usage: vncbridge.py LISTEN_PORT VNC_PORT WEB_DIR [TOKEN_FILE] ({e})", file=sys.stderr)
+def main() -> int:
+    if not (token := files.value(TOKEN)):
+        log(f"no token in {TOKEN}: nothing is served")
         return 2
-    bridge.serve_forever()
-    return 0
+    Bridge(VIEWER, VNC, str(paths.HOME / "novnc"), token).serve_forever()
+    return 3
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

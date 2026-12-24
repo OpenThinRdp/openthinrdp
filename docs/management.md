@@ -285,7 +285,7 @@ sign-in in its profile).
 
 **How it works**
 1. Over SSH, as `otradmin`, the manager asks the device to start the remote screen (`remote-screen.sh start`). The
-   device starts x11vnc on its screen and the noVNC viewer with a small WebSocket bridge (`vncbridge.py`), both on
+   device starts x11vnc on its screen and the noVNC viewer with a small WebSocket bridge (`otr/remote_screen/bridge.py`), both on
    127.0.0.1 only and as the account that owns the screen, not root, with a one-time password.
 2. The manager opens an SSH tunnel from a free port of your PC to the viewer and opens your browser on it with that
    password. The screen is reached only through the tunnel: nothing new listens on the network.
