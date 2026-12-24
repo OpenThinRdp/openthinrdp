@@ -38,7 +38,7 @@ def receive(take: Callable[[str], str], limit: int) -> int:
     with CR."""
     sent = sys.stdin.buffer.read(limit).decode(errors="replace")
     try:
-        print(f"OK={take(sent.removeprefix(chr(0xFEFF)).replace(chr(13), ''))}")
+        print(f"OK={take(sent.removeprefix('\ufeff').replace('\r', ''))}")
     except Refused as why:
         print(f"ERROR={why}")
         return 1

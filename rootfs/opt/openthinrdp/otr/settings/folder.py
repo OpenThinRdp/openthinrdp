@@ -9,12 +9,12 @@ import sys
 import time
 
 from .. import conf, events, files, paths, texts
-from . import central, save, schema
+from . import central, pin, save, schema, values
 from .check import Check
 from .device import Device
 
 SCOPES = ("common", "group", "host")
-SECRETS = ("WIFI_PSK", "WIFI_PSK_2", "WIFI_PSK_3", "WIFI_PSK_4", "MGMT_PASSWORD", "EAP_PASSWORD")
+SECRETS = (*values.WIFI_KEYS, "MGMT_PASSWORD", "EAP_PASSWORD")
 NEVER_RELEASED = {"HOSTNAME", "MGMT_SHARE", *SECRETS}  # without them the device would be lost to its manager
 STATUS = paths.STATE / "central-status"
 MANAGED = paths.STATE / "central-managed"  # the keys the folder set at the last run
@@ -64,7 +64,7 @@ class Folder:
 class FolderRun:
     def __init__(self) -> None:
         self.device, self.schema = Device(), schema.load()
-        self.device.prepare()
+        pin.migrate()
         self.settings = conf.Layers()
         self.say = texts.Texts(self.settings.get("LANGUAGE"))
         self.folder = Folder({*self.settings.keys, *SECRETS}, set(self.schema.lists["hostonly"]))
@@ -78,7 +78,7 @@ class FolderRun:
 
     def put_in_use(self, check: Check) -> None:
         """Saved and in use. What failed is kept, said once and tried again at the next report."""
-        if failed := save.commit(check):
+        if failed := save.commit(check, self.say):
             names = " ".join(failed)
             event = f"central configuration saved, but not all of it is in use: {names} failed, tried again later"
             events.once(NOT_APPLIED, names, event)
@@ -162,7 +162,7 @@ def main() -> int:
         try:
             status = run.status()
         except save.Failed as e:
-            status = run.reject(run.say.say(*e.args))
+            status = run.reject(" ".join(e.args))
     files.write(STATUS, status + "\n")
     return 0
 

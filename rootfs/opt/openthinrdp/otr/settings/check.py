@@ -31,7 +31,7 @@ class Check:
         self.setup_kind = central.setup_kind(settings)
         self._wrong: list[Wrong] = []
         for key, setting in schema.settings.items():
-            self.values[key], problems = KINDS.get(setting.kind, pattern)(schema, device, setting, self.new(key))
+            self.values[key], problems = KINDS.get(setting.kind, pattern)(schema, setting, self.new(key))
             self._wrong += [Wrong((key,), p) for p in problems]
         language = self.new("LANGUAGE").lower()
         if self.values["LANGUAGE"] == "en" and language != "en" and not texts.file_of(language):
@@ -40,11 +40,14 @@ class Check:
             rule(self)
 
     def saved(self, key: str) -> str:
+        if key == "HOSTNAME":  # not in a settings file
+            return self.device.hostname
         return pin.saved(self.settings) if key == pin.KEY else self.settings.get(key)
 
     def new(self, key: str) -> str:
-        """The value given, else the one in use."""
-        return self.given[key].strip(" ") if key in self.given else self.saved(key)
+        """The value given, else the one in use. An empty name of the device is no change either."""
+        value = self.given[key].strip(" ") if key in self.given else self.saved(key)
+        return value or (self.device.hostname if key == "HOSTNAME" else "")
 
     def changed(self, key: str) -> bool:
         return key in self.given and self.new(key) != self.saved(key)

@@ -14,7 +14,6 @@ from .ui import Console
 SYS = Path("/sys")
 ANSWERS = paths.ETC / "install.conf"
 RESTART_AFTER = 10
-ZONES = Path("/usr/share/zoneinfo")
 
 
 def option(cmdline: str, key: str) -> str:
@@ -57,7 +56,7 @@ def answers(console: Console) -> dict[str, str]:
         console.say("BAD_KEYBOARD")
     while True:
         zone = console.ask("F_TZ", zone)
-        if (ZONES / zone).is_file() and ".." not in zone:
+        if (paths.ZONES / zone).is_file() and ".." not in zone:
             break
         console.say("BAD_TZ")
     while True:
@@ -74,7 +73,7 @@ def apply_answers(given: dict[str, str]) -> None:
     ]
     files.write(keyboard, "".join(f"{line}\n" for line in lines))
     files.write(system.TARGET / "etc/timezone", f"{given['zone']}\n")
-    system.run("ln", "-sfn", f"/usr/share/zoneinfo/{given['zone']}", system.TARGET / "etc/localtime")
+    system.run("ln", "-sfn", f"{paths.ZONES}/{given['zone']}", system.TARGET / "etc/localtime")
     if given["password"]:
         system.chroot("chpasswd", stdin=f"otradmin:{given['password']}\n")
 

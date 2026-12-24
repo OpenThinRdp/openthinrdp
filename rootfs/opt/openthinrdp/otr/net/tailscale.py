@@ -31,7 +31,7 @@ def line() -> str:
     found = _state()
     match found.get("BackendState", ""):
         case "Running":
-            return f"up {run('tailscale', 'ip', '-4').stdout.partition(chr(10))[0]}"
+            return f"up {run('tailscale', 'ip', '-4').stdout.partition('\n')[0]}"
         case "NeedsLogin":  # the link comes from the local service: only what a link is made of
             return f"signin {re.sub(r'[^A-Za-z0-9:/._~?&=%+#-]', '', found.get('AuthURL', ''))}"
         case "":

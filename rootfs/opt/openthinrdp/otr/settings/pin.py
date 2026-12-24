@@ -12,7 +12,6 @@ import os
 import re
 import sys
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 from .. import conf, device, events, files, paths
@@ -34,29 +33,28 @@ class Verdict(enum.Enum):
     LOCKED = "BAD_PIN_LOCKED"
 
 
-def _in(text: str | None) -> str | None:
-    return None if text is None else "".join(text.split())
+def _place() -> Path | None:
+    """The file with the hash that counts: the device's own, else the organization's; None = the settings files."""
+    return next((file for file in (OWN, SITE) if file.exists()), None)
 
 
-def _hashes(*places: Path) -> Iterator[str]:
-    """What the files of PLACES hold, in their order: the one that counts first."""
-    return (text for file in places if (text := _in(files.read(file))) is not None)
+def _held(file: Path) -> str:
+    """The hash in FILE; an empty one = no PIN."""
+    return "".join((files.read(file) or "").split())
 
 
 def saved(settings: conf.Layers) -> str:
-    return next(_hashes(OWN), base(settings))
+    return _held(place) if (place := _place()) else settings.get(KEY)
 
 
 def base(settings: conf.Layers) -> str:
-    return next(_hashes(SITE), settings.base(KEY))
+    """The one of the organization."""
+    return _held(SITE) if SITE.exists() else settings.base(KEY)
 
 
 def is_set(settings: conf.Layers) -> bool:
     """Whether one is asked, for who cannot read the hash (the kiosk)."""
-    for file in (OWN, SITE):
-        if file.exists():
-            return file.stat().st_size > 0
-    return bool(settings.get(KEY))
+    return place.stat().st_size > 0 if (place := _place()) else bool(settings.get(KEY))
 
 
 def store(value: str, settings: conf.Layers) -> None:
@@ -91,7 +89,7 @@ def _upgrade(stored: str, typed: str) -> None:
     salt = os.urandom(16)
     with contextlib.suppress(OSError):
         files.write(
-            SITE if SITE.exists() and not OWN.exists() else OWN,
+            _place() or OWN,
             f"pbkdf2-sha256:{ROUNDS}:{salt.hex()}:{_derived(typed, salt, ROUNDS)}",
             0o600,
         )
@@ -112,7 +110,7 @@ def check(typed: str, asked_by: str) -> Verdict:
 
 def _check(typed: str, asked_by: str) -> Verdict:
     migrate()
-    stored = next(_hashes(OWN, SITE), conf.Layers().get(KEY))
+    stored = saved(conf.Layers())
     if not stored:
         return Verdict.RIGHT
     try:
@@ -141,7 +139,7 @@ def _rewrite(file: Path, add: str = "") -> None:
     lines = [line for line in (files.read(file) or "").split("\n") if not line.startswith(f"{KEY}=")]
     text = "\n".join(lines)
     if add:
-        text = f"{text.rstrip(chr(10))}\n{add}\n".lstrip("\n")
+        text = f"{text.rstrip('\n')}\n{add}\n".lstrip("\n")
     files.write(file, text, file.stat().st_mode & 0o777 if file.exists() else 0o644)
 
 
@@ -164,8 +162,8 @@ def hand_back() -> None:
     OSError: not done."""
     HANDBACK.touch()
     for own, settings_file in ((OWN, paths.CONF), (SITE, paths.SITE)):
-        if (value := _in(files.read(own))) is not None:
-            _rewrite(settings_file, f"{KEY}={value}")
+        if own.exists():
+            _rewrite(settings_file, f"{KEY}={_held(own)}")
             own.unlink()
 
 
@@ -178,7 +176,7 @@ def main(arguments: list[str]) -> int:
         case ["migrate"]:
             migrate()
         case _:
-            print("usage: settings-pin.sh check", file=sys.stderr)
+            print("usage: settings-pin.sh check | migrate", file=sys.stderr)
             return 2
     return 0
 

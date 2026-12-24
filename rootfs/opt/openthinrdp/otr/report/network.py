@@ -2,6 +2,7 @@
 
 from .. import net, shell
 from ..net import eap, wifi
+from ..settings import values
 from .about import Facts
 
 
@@ -37,7 +38,7 @@ def wifi_networks(d: Facts) -> str:
     """The networks it knows, by name: the main one, the others of the settings, its own."""
     lists = (
         ("main", [d.settings.get("WIFI_SSID")]),
-        ("settings", [d.settings.get(f"WIFI_SSID_{n}") for n in (2, 3, 4)]),
+        ("settings", [d.settings.get(f"WIFI_SSID{n}") for n in values.WIFI_OTHERS]),
         ("device", wifi.known_names()),
     )
     return "; ".join(f"{kind}: {', '.join(filter(None, names))}" for kind, names in lists if any(names))

@@ -4,10 +4,8 @@ them."""
 import re
 
 from .. import conf, events
-from . import central, pin
+from . import central, pin, values
 from .check import Check
-
-WIFI_KEYS = {"WIFI_PSK", "WIFI_PSK_2", "WIFI_PSK_3", "WIFI_PSK_4"}
 
 
 class Refused(Exception):
@@ -43,18 +41,12 @@ def pending(check: Check, *, with_pin: bool) -> list[str]:
     if folder is None:
         return []
     fixed = check.schema.lists["fixed"]
-    changed = [k for k in dict.fromkeys([*fixed, *sorted(folder)]) if _changed(check, k)]
+    changed = [k for k in dict.fromkeys([*fixed, *sorted(folder)]) if check.changed(k)]
     allowed = with_pin and bool(pin.saved(check.settings))
-    locked = [k for k in changed if not allowed or k in fixed or k in WIFI_KEYS]
+    locked = [k for k in changed if not allowed or k in fixed or k in values.WIFI_KEYS]
     if locked:
         events.event(
             f"settings from the kiosk refused: set by the management folder or kept for it ({' '.join(locked)})"
         )
         raise Refused("BAD_CENTRAL_LOCKED", " ".join(locked))
     return changed
-
-
-def _changed(check: Check, key: str) -> bool:
-    if key == "HOSTNAME":  # not in a settings file
-        return key in check.given and check.new(key) != check.device.hostname
-    return check.changed(key)

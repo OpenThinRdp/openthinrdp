@@ -21,7 +21,7 @@ from .. import conf, events, files, paths
 from ..settings import central, pin, save, values
 from ..settings.device import Device, started_by_kiosk
 from . import run, wireless
-from .wifi import KNOWN_MAX, OTHERS, add, forget_known, known, known_names, update
+from .wifi import KNOWN_MAX, add, forget_known, known, known_names, update
 from .wifi_adapter import prefer, radio, routable, scan, try_key
 
 LOCK = Path("/run/openthinrdp-wifi.lock")
@@ -73,9 +73,9 @@ class _Join:
 def _asked(ssid: str, psk: str, typed_pin: str) -> _Join:
     key, get = _network(ssid, psk), conf.Layers().get
     main = get("WIFI") != "on" or get("WIFI_SSID") in ("", ssid)
-    slot = next((n for n in OTHERS if get(f"WIFI_SSID_{n}") == ssid), "")
+    slot = next((n for n in values.WIFI_OTHERS if get(f"WIFI_SSID{n}") == ssid), "")
     given = (
-        {f"WIFI_PSK_{slot}": psk}
+        {f"WIFI_PSK{slot}": psk}
         if slot and not main
         else {"WIFI": "on", "WIFI_SSID": ssid, "WIFI_SECURITY": "psk", "WIFI_PSK": psk}
     )
@@ -186,7 +186,7 @@ def forget(typed: list[str]) -> str:
 def listed() -> list[tuple[str, str]]:
     get = conf.Layers().get
     main = [("main", get("WIFI_SSID"))] if get("WIFI") == "on" else []
-    others = [("extra", get(f"WIFI_SSID_{n}")) for n in OTHERS]
+    others = [("extra", get(f"WIFI_SSID{n}")) for n in values.WIFI_OTHERS]
     return [(kind, name) for kind, name in [*main, *others, *(("personal", n) for n in known_names())] if name]
 
 

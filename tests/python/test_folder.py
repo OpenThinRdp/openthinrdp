@@ -32,14 +32,14 @@ class NotApplied(unittest.TestCase):
             (folder, "REJECTED", self.dir / "central-rejected"),
             (folder, "KEPT", self.dir / "central-release-failed"),
             (folder, "NOT_APPLIED", self.dir / "central-not-applied"),
-            (apply, "everything", self.everything),
+            (apply, "put_to_use", self.put_to_use),
         ):
             patch = mock.patch.object(owner, name, value)
             patch.start()
             self.addCleanup(patch.stop)
         (self.dir / "central-common.conf").write_text("NTP=ntp.example.test\n")
 
-    def everything(self, check: object) -> list[str]:
+    def put_to_use(self, check: object) -> list[str]:
         self.runs += 1
         return self.failed
 

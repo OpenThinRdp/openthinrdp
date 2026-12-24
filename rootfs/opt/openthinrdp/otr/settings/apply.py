@@ -5,21 +5,13 @@ import socket
 import subprocess
 from pathlib import Path
 
-from .. import events, files, net, paths
-from ..net import wifi as net_wifi
+from .. import events, files, net, paths, shell
+from ..net import wifi
 from .check import Check
 
 HOSTS = Path("/etc/hosts")
-PROGRAMS = (
-    ("browser-policy.sh",),
-    ("schedule.sh", "alarm"),
-    ("apply.sh", "now"),
-)  # the alarm at once with the new times
-
-
-def wifi(keys: dict[str, str]) -> bool:
-    """The file of wpa_supplicant, with the keys typed now."""
-    return net_wifi.update({n.lstrip("_") or "1": key for n, key in keys.items()})
+# the alarm by itself: apply.sh sets it again only for a new time zone
+PROGRAMS = (("browser-policy.sh",), ("schedule.sh", "alarm"), ("apply.sh", "now"))
 
 
 def split_account(user: str, domain: str) -> tuple[str, str]:
@@ -42,7 +34,7 @@ def secrets(check: Check) -> list[str]:
     password = check.given.get("EAP_PASSWORD", "")
     if password and password != check.device.eap_password:
         kept["eap-password"] = net.store_secret("eap-password", password + "\n")
-    kept["wifi"] = wifi(check.wifi_keys)
+    kept["wifi"] = wifi.update(check.wifi_keys)
     if user := check.values["MGMT_USER"]:
         name, domain = split_account(user, check.values["DOMAIN"])
         login = account_file(name, check.given.get("MGMT_PASSWORD") or check.device.folder_password, domain)
@@ -52,26 +44,21 @@ def secrets(check: Check) -> list[str]:
 
 
 def host_name(name: str, domain: str) -> None:
-    if socket.gethostname() != name:
-        done = (
-            subprocess.run(["hostnamectl", "set-hostname", name], stderr=subprocess.DEVNULL, check=False).returncode
-            == 0
-        )
+    if socket.gethostname() != name and not shell.succeeds("hostnamectl", "set-hostname", name):
         try:
-            if not done:
-                socket.sethostname(name)
+            socket.sethostname(name)
         except OSError as e:
             events.event(f"settings: the name of this device could not be changed to {name}: {e.strerror}")
     full = f"{name}.{domain.lower()}\t{name}" if "." in domain else name
     line, old = f"127.0.1.1\t{full}", files.read(HOSTS) or ""
     new = re.sub(r"^127\.0\.1\.1.*$", lambda _: line, old, flags=re.MULTILINE)
     if line not in new.split("\n"):
-        new = f"{old}{'' if old.endswith(chr(10)) or not old else chr(10)}{line}\n"
+        new = f"{old}{'' if old.endswith('\n') or not old else '\n'}{line}\n"
     if new != old:
         HOSTS.write_bytes(files.to_bytes(new))
 
 
-def everything(check: Check) -> list[str]:
+def put_to_use(check: Check) -> list[str]:
     """The secrets and the programs that failed: the settings are saved all the same."""
     failed = secrets(check)
     host_name(check.values["HOSTNAME"], check.values["DOMAIN"])

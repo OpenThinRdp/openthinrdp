@@ -31,6 +31,7 @@ class Folder(unittest.TestCase):
             (self.dir / name).mkdir(parents=True)
         patched = (
             mock.patch.object(paths, "STATE", self.dir / "state"),
+            mock.patch.object(elsewhere, "LISTED", self.dir / "elsewhere"),
             mock.patch.object(paths, "ETC", self.dir / "etc"),
             mock.patch.object(paths, "LOG", self.dir / "log"),
             mock.patch.object(paths, "EVENTS", self.dir / "ev"),
@@ -380,15 +381,13 @@ class Summary(Folder):
         for name, user in (("me", "x"), ("pc2", "DOM\\Mario@d.test"), ("pc3", "")):
             lines = report(name, SESSION=f"active ({user})" if user else "none").items()
             (self.share.root / f"status/{name}.txt").write_text("".join(f"{k}={v}\n" for k, v in lines))
-        listed = self.dir / "elsewhere"
         for after, found in ((0, "mario|pc2|10.0.0.2\n"), (660, "")):
             with (
                 self.subTest(after=after),
-                mock.patch.object(elsewhere, "LISTED", listed),
                 mock.patch.object(summary.time, "time", return_value=NOW + after),
             ):
                 summary.write(self.share, "HOSTNAME=me\n")
-                self.assertEqual(listed.read_text(), found)
+                self.assertEqual(elsewhere.LISTED.read_text(), found)
 
     def test_rewritten_only_when_old_or_the_own_line_changed(self) -> None:
         (self.share.root / "status").mkdir()

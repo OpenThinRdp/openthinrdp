@@ -108,6 +108,11 @@ class Kinds(unittest.TestCase):
         ):
             self.assertIn(text, said(check({key: value})), (key, value))
 
+    def test_the_name_of_the_device_given_again_or_empty_is_no_change(self) -> None:
+        for given, changed in ((None, False), ("", False), ("thin-1", False), ("thin-2", True)):
+            with self.subTest(given):
+                self.assertEqual(check({} if given is None else {"HOSTNAME": given}).changed("HOSTNAME"), changed)
+
     def test_a_language_without_a_file_is_english_and_said(self) -> None:
         c = check({"LANGUAGE": "xx"})
         self.assertEqual((c.errors, c.values["LANGUAGE"], c.lost_language), ([], "en", "xx"))

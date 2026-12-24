@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import conf, device, disk, files, hardware, paths, shell
 from .net import wifi
-from .settings import central
+from .settings import central, values
 from .stats_hardware import controllers, installation, plugged, test_results, yes
 from .stats_log import Item, first_desktop, problems, usage, when
 
@@ -152,7 +152,7 @@ class Data:
         """What is set up on it."""
         get = self.settings.get
         networks = [
-            n for n in (get("WIFI_SSID"), *(get(f"WIFI_SSID_{n}") for n in (2, 3, 4)), *wifi.known_names()) if n
+            name for name in (*(get(f"WIFI_SSID{n}") for n in values.WIFI_NETWORKS), *wifi.known_names()) if name
         ]
         web = get("WEB_BUTTON") or "none"
         web = "kiosk" if get("KIOSK_URL") and web == "none" else web

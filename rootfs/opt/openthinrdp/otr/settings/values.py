@@ -11,6 +11,9 @@ MAC = r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}"  # capitals or not: who uses it deci
 USB_ID = r"[0-9a-f]{4}:[0-9a-f]{4}"  # vendor:product
 RDP_PORT = 3389
 HOST = r"[A-Za-z0-9][A-Za-z0-9.:-]{0,252}"  # the name or the address of a computer, as learnt and asked for
+# the Wi-Fi networks of the settings, by the end of their keys (WIFI_SSID, WIFI_SSID_2...): the main one, the others
+WIFI_MAIN, *WIFI_OTHERS = WIFI_NETWORKS = ("", "_2", "_3", "_4")
+WIFI_KEYS = tuple(f"WIFI_PSK{n}" for n in WIFI_NETWORKS)
 LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
 

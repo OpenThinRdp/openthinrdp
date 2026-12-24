@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import files, paths
 
+REPORT_LEAST, REPORT_USUAL, REPORT_MOST = 2, 5, 30  # minutes between two reports
 LINE = re.compile(r"([A-Za-z0-9_]+)=(.*)")
 
 
@@ -40,8 +41,8 @@ class Layers:
 
     def report_minutes(self) -> int:
         """How often the status is sent."""
-        minutes = self.number("REPORT_INTERVAL", 5)
-        return minutes if 2 <= minutes <= 30 else 5
+        minutes = self.number("REPORT_INTERVAL", REPORT_USUAL)
+        return minutes if REPORT_LEAST <= minutes <= REPORT_MOST else REPORT_USUAL
 
     def base(self, key: str) -> str:
         """The value without the device's own file."""

@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .. import conf, events, files, paths, secret, texts
-from . import apply, central, kiosk, pin, schema
+from . import apply, central, kiosk, pin, schema, values
 from .check import Check
 from .device import Device
 
@@ -20,7 +20,7 @@ LOCK = Path("/run/openthinrdp-settings.lock")
 
 
 class Failed(Exception):
-    """Lines to say; nothing was saved."""
+    """Nothing was saved: the lines that say why."""
 
 
 @contextlib.contextmanager
@@ -47,13 +47,13 @@ def printed(check: Check) -> list[str]:
         return secret(check.wifi_keys.get(number) or check.device.wifi_key(network)) if used else ""
 
     lines = [f"{k}={check.values.get(k, '')}" for k in check.settings.keys]
-    lines += [f"WIFI_PSK{n}={wifi(n)}" for n in ("", "_2", "_3", "_4")]
+    lines += [f"WIFI_PSK{n}={wifi(n)}" for n in values.WIFI_NETWORKS]
     lines.append(f"MGMT_PASSWORD={secret(check.given.get('MGMT_PASSWORD') or check.device.folder_password)}")
     lines.append(f"EAP_PASSWORD={secret(check.given.get('EAP_PASSWORD') or check.device.eap_password)}")
     return lines
 
 
-def store(check: Check) -> None:
+def store(check: Check, say: texts.Texts) -> None:
     """The settings file of the device: only what differs from the organization's and the project's. ANON_STATS stays
     even when it is the same: the line says that somebody chose it."""
     kept = [
@@ -75,13 +75,13 @@ def store(check: Check) -> None:
             ),
         )
     except OSError as e:
-        raise Failed("BAD_WRITE", str(where)) from e
+        raise Failed(say.say("BAD_WRITE", str(where))) from e
 
 
-def commit(check: Check) -> list[str]:
+def commit(check: Check, say: texts.Texts) -> list[str]:
     """Saved and in use; the programs that failed to put them to use."""
-    store(check)
-    return apply.everything(check)
+    store(check, say)
+    return apply.put_to_use(check)
 
 
 def notes(check: Check, pending: list[str], outdated: list[str], failed: list[str]) -> list[tuple[str, str]]:
@@ -124,10 +124,10 @@ def _run(check: Check, device: Device, say: texts.Texts, *, only_check: bool) ->
         raise Failed(*explained(check, say))
     if only_check:
         return [] if device.from_kiosk else printed(check)
-    store(check)
+    store(check, say)
     if pending:
         central.keep_pending({k: check.values[k] for k in pending})
-    failed = apply.everything(check)
+    failed = apply.put_to_use(check)
     return [f"NOTE: {say.say(text, value)}" for text, value in notes(check, pending, outdated, failed)]
 
 
@@ -136,12 +136,12 @@ def save(
 ) -> tuple[bool, list[str]]:
     """Done or not, and the lines to say, in the language of the device."""
     with lock():
-        device.prepare()
+        pin.migrate()
         settings = conf.Layers()
         say = texts.Texts(settings.get("LANGUAGE"))
+        if given is None:
+            return False, [say.say("BAD_NODATA")]
         try:
-            if given is None:
-                raise Failed("BAD_NODATA")
             check = Check(given, settings, schema.load(), device, lenient=heal)
             return True, _run(check, device, say, only_check=only_check)
         except schema.Missing as e:
@@ -149,7 +149,7 @@ def save(
         except kiosk.Refused as e:
             return False, [say.say(*e.args)]
         except Failed as e:
-            return False, list(e.args) if e.args[0].startswith("- ") else [say.say(*e.args)]
+            return False, list(e.args)
 
 
 def main(arguments: list[str]) -> int:

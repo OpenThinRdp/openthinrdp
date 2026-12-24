@@ -19,7 +19,6 @@ from .net import apply as network_apply
 from .settings import pin, values
 
 ETC = Path("/etc")
-ZONES = Path("/usr/share/zoneinfo")
 LOCK_WAIT = 300
 PQ_ONLY = "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com\n"
 
@@ -61,7 +60,7 @@ def report_interval(run: Run) -> None:
 def time_zone(run: Run) -> None:
     """Empty: the one of the image. The clock, the logs, the power schedule and, through FreeRDP, the session."""
     zone, clock = run.settings.get("TIMEZONE"), ETC / "localtime"
-    wanted = ZONES / zone
+    wanted = paths.ZONES / zone
     if not zone or not wanted.is_file() or (clock.is_symlink() and clock.readlink() == wanted):
         return
     clock.unlink(missing_ok=True)

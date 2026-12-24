@@ -8,11 +8,6 @@ import socket
 from functools import cached_property
 
 from .. import conf, files, paths, secret, shell
-from . import pin
-
-LIBRARIES = "common browsers"
-# in one call: the browsers its processor can have
-FACTS = r"""bro_names "$(otr_arch)"; printf '\0'"""
 
 
 def started_by_kiosk() -> bool:
@@ -36,16 +31,9 @@ class Device:
         return shutil.which("wpa_supplicant") is not None
 
     @cached_property
-    def _facts(self) -> list[str]:
-        return shell.fields(LIBRARIES, FACTS)
-
-    def prepare(self) -> None:
-        """Before the settings are read: a PIN hash left in a settings file goes to its own file of root."""
-        pin.migrate()
-
-    @property
     def browsers(self) -> list[str]:
-        return self._facts[0].split()
+        """Those its processor can have."""
+        return shell.call("common browsers", 'bro_names "$(otr_arch)"').stdout.decode().split()
 
     @property
     def eap_password(self) -> str:
