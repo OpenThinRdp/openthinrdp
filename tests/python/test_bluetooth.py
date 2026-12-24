@@ -36,6 +36,7 @@ class Page(unittest.TestCase):
             (bluetooth, "bluetoothctl", self.ctl),
             (bluetooth, "started_by_kiosk", lambda: False),
             (bluetooth.shell, "succeeds", lambda *_: True),
+            (bluetooth.need, "install", lambda _: True),
             (bluetooth.shutil, "which", lambda _: "/usr/bin/bluetoothctl"),
             (bluetooth.events, "event", self.said.append),
         ):

@@ -1,12 +1,12 @@
-// OpenThinRDP (security-updates.sh): Debian SECURITY updates only, FreeRDP excluded, never an automatic reboot. On/off:
-// SECURITY_UPDATES in the settings (apply.sh writes 20auto-upgrades); the timing is in the drop-ins of apt-daily*.
+// OpenThinRDP: Debian SECURITY updates only, FreeRDP excluded, never an automatic reboot. On/off: SECURITY_UPDATES in
+// the settings (otr/apply.py writes 20auto-upgrades); the timing is in the drop-ins of apt-daily*.
 // "#clear" removes the default origins of 50unattended-upgrades (which also include the regular point release updates)
 #clear Unattended-Upgrade::Origins-Pattern;
 Unattended-Upgrade::Origins-Pattern {
         "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
 };
 // FreeRDP is updated by hand after testing: a new version can change how sessions and devices behave
-// (patterns matched from the start of the package name: freerdp3-x11, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3...)
+// (patterns matched from the start of the package name: freerdp3-x11, libfreerdp3-3, libwinpr3-3...)
 Unattended-Upgrade::Package-Blacklist {
         "^freerdp";
         "^libfreerdp";

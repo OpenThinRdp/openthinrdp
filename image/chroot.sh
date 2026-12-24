@@ -69,9 +69,7 @@ chmod 0440 /etc/sudoers.d/openthinrdp
 
 # files of the kiosk user and of the services
 chmod 755 $OTR/*.sh $OTR/run
-mkdir -p /var/log/openthinrdp /var/lib/openthinrdp
-touch /var/log/openthinrdp/events.log
-chown kiosk: /var/log/openthinrdp/events.log
+systemd-tmpfiles --create /etc/tmpfiles.d/openthinrdp.conf
 # the map of the firmware files to their packages (firmware.sh): made here, where every firmware package of the image
 # is installed, so a device that removed the firmware of hardware it does not have still knows where to find it
 $OTR/firmware.sh map
@@ -91,7 +89,7 @@ printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\n' "$KEYB
 units_set
 systemctl disable ssh 2>/dev/null || true # apply.sh turns it on with SSH=on and a key
 
-# browser policies (security updates: their settings are files of the rootfs, security-updates.sh), boot splash
+# browser policies (security updates: their settings are files of the rootfs), boot splash
 $OTR/browser-policy.sh
 plymouth-set-default-theme openthinrdp
 update-initramfs -u

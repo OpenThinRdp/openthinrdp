@@ -2,7 +2,8 @@
 Description=OpenThinRDP: finish a software update that was cut off
 # armed by the update itself (lib/resume.sh), before anything of the device uses the files it was replacing
 ConditionPathExists=/var/lib/openthinrdp/update/unfinished
-Before=openthinrdp-session.service openthinrdp-boot.service openthinrdp-secrets.service openthinrdp-report.service openthinrdp-schedule.service
+Before=openthinrdp-session.service openthinrdp-boot.service openthinrdp-secrets.service
+Before=openthinrdp-report.service openthinrdp-schedule.service
 
 [Service]
 Type=oneshot

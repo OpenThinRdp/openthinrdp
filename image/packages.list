@@ -40,7 +40,7 @@ pipewire-pulse
 pipewire-alsa
 wireplumber
 dbus-user-session
-# Installed only where they are used, the first time (need.sh): Chromium (a web page in the settings),
+# Installed only where they are used, the first time (otr/need.py): Chromium (a web page in the settings),
 # Bluetooth (bluez, libspa-0.2-bluetooth: the Bluetooth page), smart cards (pcscd, libccid, opensc, pcsc-tools: a
 # reader plugged in), WireGuard and OpenVPN (the VPN chosen); Tailscale and the other browsers from their makers
 # Windows in the boot menu of a PC installed alongside it (lib/common.sh grub_setup, .dualboot: GRUB runs it there

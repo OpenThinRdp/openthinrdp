@@ -16,7 +16,7 @@ import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import conf, events, files, paths, shell, texts
+from . import conf, events, files, need, paths, shell, texts
 from .settings import pin, values
 from .settings.device import started_by_kiosk
 
@@ -61,7 +61,7 @@ def devices(*which: str) -> Iterator[tuple[str, str]]:
 
 def install() -> None:
     """Not in the image; the audio of the session is started again, so that it sees the Bluetooth part of PipeWire."""
-    if not shell.succeeds(paths.HOME / "need.sh", "bluetooth"):
+    if not need.install("bluetooth"):
         events.event("Bluetooth: the package could not be installed")
         raise Ends(4, "BT_NOINSTALL")
     user = pwd.getpwnam(paths.KIOSK_USER).pw_uid

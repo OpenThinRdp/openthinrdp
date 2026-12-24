@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import conf, device, events, files, hardware, paths, shell, stats, vault
+from . import conf, device, events, files, hardware, jobs, paths, shell, stats, vault
 from .kiosk import keyboard
 from .net import apply as network_apply
 from .settings import pin
@@ -69,17 +69,23 @@ def time_zone(run: Run) -> None:
     (ETC / "timezone").write_text(f"{zone}\n")
     events.event(f"time zone: {zone}")
     if run.now:  # the power-on alarm is in local time
-        shell.succeeds(paths.HOME / "schedule.sh", "alarm")
+        shell.succeeds(paths.HOME / "run", "schedule", "alarm")
+
+
+def by_the_clock(run: Run) -> None:
+    """Hours or jobs of the manager: looked at every minute (otr/schedule.py), on a device that has any."""
+    hours = run.settings.get("POWER_ON_TIME") or run.settings.get("POWER_OFF_TIME")
+    want(bool(hours) or jobs.FILE.exists(), "openthinrdp-schedule.timer")
 
 
 def anonymous_data(run: Run) -> None:
-    """Switched off: the id goes now, not at the next run of stats.sh."""
+    """Switched off: the id goes now, not at the next report."""
     if stats.level(run.settings) == "off":
         stats.forget()
 
 
 def security_updates(run: Run) -> None:
-    """Of Debian (FreeRDP aside: security-updates.sh), SECURITY_UPDATES=on|off."""
+    """Of Debian (FreeRDP aside: apt.conf.d/52openthinrdp-security), SECURITY_UPDATES=on|off."""
     if not shutil.which("unattended-upgrade"):
         return
     on = run.settings.get("SECURITY_UPDATES") != "off"
@@ -186,6 +192,7 @@ STEPS: tuple[Callable[[Run], None], ...] = (
     time_servers,
     report_interval,
     time_zone,
+    by_the_clock,
     anonymous_data,
     security_updates,
     usb,

@@ -8,7 +8,6 @@ RequiresMountsFor=/var/log /tmp
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/true
 ExecStop=/opt/openthinrdp/keep-session-log.sh
 # the diagnostics bundle of a session still open is written here before the stop (keep-session-log.sh)
 TimeoutStopSec=90

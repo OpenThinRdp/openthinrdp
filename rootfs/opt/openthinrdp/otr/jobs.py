@@ -12,6 +12,7 @@ from .asking import cancelled, switch_off, window
 from .daytime import clock, latest
 from .updates import work
 
+FILE = paths.STATE / "jobs.conf"  # the last good copy of the one of the folder
 LATE = timedelta(hours=3)  # a job runs within this time of its own
 
 WHY = {
@@ -150,7 +151,7 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
 
 
 def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:
-    text = files.read(paths.STATE / "jobs.conf")
+    text = files.read(FILE)
     if text is None:
         return
     lines = (line for line in text.removeprefix("\ufeff").split("\n") if not line.lstrip().startswith(("#", ";")))

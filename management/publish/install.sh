@@ -263,6 +263,8 @@ rm -f $OTR/fix-owners.sh $OTR_LIB/fix-owners-done $OTR_LIB/.initramfs-nowifi
 rm -f $OTR/lib/{signatures,report-status}.sh
 # 0.4.7: the kernel of trixie-backports, in the builds between 0.4.6 and 0.4.7
 rm -f /etc/apt/preferences.d/openthinrdp-kernel
+# 0.5.0: in apt-.service.d, for both services
+rm -f /etc/systemd/system/apt-daily.service.d/openthinrdp.conf
 # 0.5.0: remember.sh closed it to the kiosk (up to 0.4.x, with the password in the TPM)
 chmod 755 /etc/openthinrdp
 # site files, when the package carries them (make-update.sh -s)
@@ -301,7 +303,7 @@ prog 88
 # 5) services, rules and settings applied again
 systemctl daemon-reload
 # the units as the image of this version sets them (lib/units.sh). Debian's security updates: their settings are files
-# of the rootfs (security-updates.sh), taken by the daemon-reload above
+# of the rootfs, taken by the daemon-reload above
 . $OTR/lib/units.sh
 units_set >/dev/null 2>&1 || log "WARNING: a unit of OpenThinRDP could not be enabled or masked"
 # finishing at a start: the files are in place, the rest is done by the start that follows (update-resume.sh restarts)
@@ -314,9 +316,8 @@ systemctl reload-or-restart openthinrdp-firewall.service >/dev/null 2>&1 ||
 systemctl start openthinrdp-otrd.socket >/dev/null 2>&1 &&
   systemctl try-restart openthinrdp-otrd.service >/dev/null 2>&1 ||
   log "WARNING: the service of the kiosk (otrd) could not be started"
-systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-schedule.timer \
-  openthinrdp-keep-log.service >/dev/null 2>&1 ||
-  log "WARNING: the reporting timers, the schedule timer or the log keeper could not be started"
+systemctl start openthinrdp-report.timer openthinrdp-report.path openthinrdp-keep-log.service >/dev/null 2>&1 ||
+  log "WARNING: the reporting timers or the log keeper could not be started"
 udevadm control --reload
 udevadm trigger --subsystem-match=input --action=change
 # the firmware this hardware uses and the disk lacks (firmware.sh; never every firmware of the image, #271)

@@ -10,15 +10,8 @@ OTR_EVENTS=$OTR_LOG/events.log
 # the account that runs the X session and the kiosk (no password, no shell login over the network)
 OTR_KIOSK_USER=kiosk
 # the files the kiosk writes for root (its FreeRDP log, the quality of the session, an update accepted...): a directory
-# of its own, made by root at boot (otr_krun), never /tmp. Root reads them only with kread, as data.
+# of its own (openthinrdp-session.service makes it), never /tmp. Root reads them only with kread, as data.
 OTR_KRUN=/run/openthinrdp/kiosk
-# made by root (boot.sh, and install.sh after an update): /run/openthinrdp of root, the directory of the kiosk in it
-otr_krun() {
-  local u
-  u=$(id -u "$OTR_KIOSK_USER" 2>/dev/null) || return 0
-  install -d -m 755 -o root -g root /run/openthinrdp &&
-    install -d -m 700 -o "$u" -g "$(id -g "$OTR_KIOSK_USER")" "$OTR_KRUN"
-}
 
 # kread <name> <bytes>: a file of OTR_KRUN, at most its last <bytes>, read with the rights of the kiosk account when
 # root reads it (a link the kiosk put there in place of its file, to a file of root, gives nothing)
@@ -29,8 +22,7 @@ kread() {
     setpriv --reuid="$u" --regid="$g" --clear-groups -- tail -c "$2" -- "$f" 2>/dev/null
   else tail -c "$2" -- "$f" 2>/dev/null; fi
 }
-# the files of root with the hash of the PIN of the settings (otr/settings/pin.py)
-OTR_PIN=$OTR_ETC/settings-pin
+# the hash of the PIN of the settings the image or a package brought, in a file of root (otr/settings/pin.py)
 OTR_PIN_SITE=$OTR_ETC/settings-pin-site
 
 # otr_name_ok NAME: a name from outside (a stick label, a group, a file name) is safe to put in a path as one name: not
@@ -84,8 +76,6 @@ browser_wanted() {
   b=$(cfg BROWSER)
   if web_used; then echo "${b:-chromium}"; else echo none; fi
 }
-# a device with central settings (a management folder, the manager): the site decides, nothing is asked on the screen
-managed() { [ -s "$OTR_LIB/central-common.conf" ]; }
 
 # bg_light TOP BOTTOM: the two background colours (#rrggbb) are light on average (perceived brightness over half)
 bg_light() {

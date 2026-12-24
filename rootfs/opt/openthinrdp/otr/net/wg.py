@@ -2,12 +2,11 @@
 secret), its public key goes to the report."""
 
 import re
-import shutil
 import socket
 import time
 from pathlib import Path
 
-from .. import events, files, paths
+from .. import events, files, need
 from . import SYS, Refused, forget_secret, host_port, run, secret_path, store_secret, switched
 from .render import WG, Get, domain, wireguard
 from .tunnel import STATE, dns_off, dns_on, lock, say
@@ -64,7 +63,7 @@ def wg_up(get: Get) -> None:
         wg_down()
         return
     # not in the image: installed the first time this VPN is chosen
-    if not shutil.which("wg") and run(str(paths.HOME / "need.sh"), "wireguard").returncode:
+    if not need.install("wireguard"):
         say("wireguard: wireguard-tools could not be installed (no Internet?)")
         return
     # a tunnel made by a version before this one stays as it is until the switch to networkd

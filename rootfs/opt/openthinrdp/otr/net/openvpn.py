@@ -2,12 +2,11 @@
 
 import ipaddress
 import re
-import shutil
 import subprocess
 import time
 from pathlib import Path
 
-from .. import events, files, paths
+from .. import events, files, need, paths
 from . import Refused, run, secret_path, store_secret, switched
 from .render import Get, domain
 from .tunnel import ROOM, dns_off, dns_on, say
@@ -36,7 +35,7 @@ def ovpn_stop() -> None:
 
 
 def ovpn_start(get: Get) -> None:
-    if not shutil.which("openvpn") and run(str(paths.HOME / "need.sh"), "openvpn").returncode:
+    if not need.install("openvpn"):
         say("openvpn: openvpn could not be installed (no Internet?)")
         return
     if not files.read(secret_path("vpn-openvpn.conf")):

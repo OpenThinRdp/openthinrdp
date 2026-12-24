@@ -9,6 +9,8 @@ import shutil
 from pathlib import Path
 
 from .. import conf, events, files, paths, shell, texts
+from ..apply import Run, by_the_clock
+from ..jobs import FILE
 from ..settings import central, folder
 from .trust import Mode, Trust, once, says
 
@@ -121,12 +123,14 @@ def missing_language() -> None:
 
 
 def jobs(trust: Trust) -> None:
-    """The scheduled jobs (schedule.sh runs them): signed as the settings are; gone from the folder = none."""
-    name, target = "config/jobs.conf", paths.STATE / "jobs.conf"
+    """The scheduled jobs (otr/schedule.py runs them): signed as the settings are; gone from the folder = none."""
+    name, had = "config/jobs.conf", FILE.exists()
     if copy := trust.fetch(name):
-        copy_private(copy, target, 0o644)
+        copy_private(copy, FILE, 0o644)
     elif not trust.share.has(name) and not trust.gone_keep(name):
-        target.unlink(missing_ok=True)
+        FILE.unlink(missing_ok=True)
+    if FILE.exists() != had:
+        by_the_clock(Run(conf.Layers(), now=True))
 
 
 def languages(trust: Trust) -> None:
@@ -219,7 +223,7 @@ def key_lines(data: bytes) -> list[str]:
 
 def apply_keys(keys: Path, text: str) -> None:
     files.write(keys, text)
-    shell.succeeds(paths.HOME / "apply.sh", "now")
+    shell.succeeds(paths.HOME / "run", "apply", "now")
 
 
 def ssh_keys(trust: Trust) -> None:

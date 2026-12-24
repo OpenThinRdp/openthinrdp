@@ -5,13 +5,8 @@
 . /opt/openthinrdp/lib/common.sh
 # the errors of the settings ("- one a line") on one line, for the event log
 one_line() { sed 's/^- //' | paste -sd ';' -; }
-# the files the kiosk writes for root: in a directory of its own (lib/common.sh), never /tmp
-otr_krun
 # a hash of the PIN in a settings file goes to its file of root before the kiosk reads anything
 "$OTR/run" settings.pin migrate
-mkdir -p "$OTR_LIB" "$OTR_LOG"
-touch "$OTR_EVENTS" "$OTR_LOG/session-hang.log"
-chown "$OTR_KIOSK_USER:" "$OTR_EVENTS" "$OTR_LOG/session-hang.log" 2>/dev/null
 # The TPM for signing in with a PIN or a badge (signin-key.sh): FreeRDP of the kiosk uses the key of the person kept
 # there. A device installed before gets the group here; the session of the kiosk has it from its next start.
 if getent group tss >/dev/null && ! id -nG "$OTR_KIOSK_USER" 2>/dev/null | tr ' ' '\n' | grep -qx tss; then

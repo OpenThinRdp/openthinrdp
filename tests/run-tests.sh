@@ -22,12 +22,13 @@ chmod 755 $OTR/*.sh $OTR/run
 cp /src/VERSION $OTR/VERSION
 # the system side is not under test here: apply, browser policy and schedule become no-ops
 for s in apply.sh browser-policy.sh schedule.sh; do printf '#!/bin/bash\nexit 0\n' >$OTR/$s; done
+OTR_PIN=/etc/openthinrdp/settings-pin
 mkdir -p /etc/openthinrdp /var/lib/openthinrdp/update /var/log/openthinrdp
 touch /var/log/openthinrdp/events.log /etc/openthinrdp/openthinrdp.conf /etc/openthinrdp/site.conf
 . $OTR/lib/common.sh
-# the kiosk account and the directory of the files it writes for root (boot.sh makes it on a device)
+# the kiosk account and the directory of the files it writes for root (openthinrdp-session.service makes it on a device)
 id kiosk >/dev/null 2>&1 || useradd -M kiosk
-otr_krun
+install -d -m 700 -o kiosk -g kiosk $OTR_KRUN
 PASS=0
 FAIL=0
 # a test that calls what is not there (a function since removed) may pass without checking anything: each one is a

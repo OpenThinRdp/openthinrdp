@@ -63,8 +63,6 @@ kf() {
   chown kiosk: $f
   echo $f
 }
-ok "the directory of the files the kiosk writes for root: /run/openthinrdp of root, the kiosk's own inside, made at every boot" '[ "$(stat -c %U:%a /run/openthinrdp)" = root:755 ] &&
-  [ "$(stat -c %U:%a $OTR_KRUN)" = kiosk:700 ] && grep -q "^otr_krun" $OTR/boot.sh'
 ok "kread: what the kiosk wrote, read with its rights: a link it put there to a file of root gives nothing, a size limit" '( printf "secret-of-root\n" > /root/otr-secret; chmod 600 /root/otr-secret; ln -sf /root/otr-secret $OTR_KRUN/kiosk.log; [ -z "$(kread kiosk.log 100)" ] &&
   rm -f $OTR_KRUN/kiosk.log && printf "line\n%.0s" $(seq 1 100) > $OTR_KRUN/kiosk.log && [ "$(kread kiosk.log 10 | wc -c)" = 10 ] &&
   [ "$(kread ../../../root/otr-secret 100)" = "" ]; r=$?; rm -f /root/otr-secret $OTR_KRUN/kiosk.log; exit $r )'
@@ -445,10 +443,6 @@ ok "apt_purge_only: apt's simulation failing stops the removal (nothing is purge
   : > $G/real.log; touch $G/simfail; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"apt simulation failed"* ]] && [ ! -s $G/real.log ] || exit 1
   rm -f $G/simfail; printf "Purg foo [1] ()\nPurg bar [1] ()\n" > $G/sim; o=$(apt_purge_only "" foo); [ $? = 1 ] && [[ $o == *"would take bar"* ]] && [ ! -s $G/real.log ] || exit 1
   printf "Purg foo [1] ()\n" > $G/sim; apt_purge_only "" foo; [ $? = 0 ] && grep -q "purge -y -q foo" $G/real.log )'
-ok "security-updates.sh room: no room on the disk for the updates = the run is refused (exit 1) and the event written once; room = exit 0" '( export PATH=$G/bin:$PATH; printf "Inst foo [1] (2 Debian-Security)\n" > $G/sim
-  echo 1000 > $G/avail; : > $OTR_EVENTS; rm -f /run/openthinrdp-security-room; $OTR/security-updates.sh room; [ $? = 1 ] || exit 1; $OTR/security-updates.sh room; [ $? = 1 ] || exit 1
-  [ "$(grep -c "Debian security updates wait" $OTR_EVENTS)" = 1 ] || exit 1
-  echo 99999999 > $G/avail; $OTR/security-updates.sh room; r=$?; rm -f /run/openthinrdp-security-room; exit $r )'
 cat >$G/rdp-listen.py <<'EOS'
 import socket, sys, time
 s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

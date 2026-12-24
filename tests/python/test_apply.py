@@ -85,9 +85,23 @@ class Steps(unittest.TestCase):
         apply.time_zone(self.run_of(now=True, TIMEZONE="Europe/Rome"))
         self.assertEqual((self.dir / "localtime").readlink(), self.dir / "zones/Europe/Rome")
         self.assertEqual((self.dir / "timezone").read_text(), "Europe/Rome\n")
-        self.assertEqual(self.ran, [f"{paths.HOME / 'schedule.sh'} alarm"])
+        self.assertEqual(self.ran, [f"{paths.HOME / 'run'} schedule alarm"])
         apply.time_zone(self.run_of(now=True, TIMEZONE="Europe/Rome"))
         self.assertEqual((self.ran, self.said), ([], ["time zone: Europe/Rome"]))
+
+    def test_the_clock_is_looked_at_only_with_hours_or_jobs(self) -> None:
+        with mock.patch.object(apply.jobs, "FILE", self.dir / "jobs.conf"):
+            for name, settings, jobs, on in (
+                ("nothing", {}, False, False),
+                ("power on", {"POWER_ON_TIME": "07:00"}, False, True),
+                ("power off", {"POWER_OFF_TIME": "19:00"}, False, True),
+                ("a job of the manager", {}, True, True),
+            ):
+                with self.subTest(name):
+                    apply.jobs.FILE.touch() if jobs else apply.jobs.FILE.unlink(missing_ok=True)
+                    self.enabled = set() if on else {"openthinrdp-schedule.timer"}
+                    apply.by_the_clock(self.run_of(**settings))
+                    self.assertIn(f"systemctl {'enable' if on else 'disable'} openthinrdp-schedule.timer", self.ran)
 
     def test_keyboard(self) -> None:
         for name, settings, layout in (

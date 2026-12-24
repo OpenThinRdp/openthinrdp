@@ -19,6 +19,11 @@ def updating() -> int | None:
     return int(done) if done.isdigit() else 0
 
 
+def version() -> str:
+    """Of the files in place: of the image, or of the last package installed."""
+    return files.value(paths.HOME / "VERSION")
+
+
 def on_stick() -> bool:
     """The live system, started from the USB stick."""
     return (paths.RUN / "live/medium").is_dir() and not any(file.is_file() for file in INSTALLED)

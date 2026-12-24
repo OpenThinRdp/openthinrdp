@@ -55,7 +55,7 @@ ok "report: model, serial number and BIOS for the inventory, the peripherals by 
 # --- parts installed only where they are used
 ok "browser: only with a web button or a kiosk page in the settings" '! web_used && printf "WEB_BUTTON=browser\nWEB_URL=https://example.com\n" > "$T" && $OTR/save-config.sh "$T" >/dev/null 2>&1 &&
   web_used; r=$?; printf "WEB_BUTTON=none\n" > "$T"; $OTR/save-config.sh "$T" >/dev/null 2>&1; [ $r = 0 ] && ! web_used'
-ok "need.sh: only the parts it knows, none of them in the package list of the image" '$OTR/need.sh foo 2>/dev/null; [ $? = 2 ] && ! grep -qx -E "pcscd|bluez|openvpn|wireguard-tools|chromium" /src/image/packages.list'
+ok "the parts installed at their first use are not in the package list of the image" '! grep -qx -E "pcscd|bluez|openvpn|wireguard-tools|chromium" /src/image/packages.list'
 # --- the sign-in screen first on a device without a management folder
 # the sign-in screen closed to be drawn again (an offer, new settings or pictures, a monitor woken up): only after 10 s
 # without input, never under somebody typing; during a connection or a session nothing is closed

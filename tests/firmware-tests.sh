@@ -185,26 +185,6 @@ ok "install: hardware not told, every firmware copied, nothing removed" '[ -f /u
 ok "install: without the firmware squashfs it says so and stops" '! fw install $FWT/nothing-here >/dev/null 2>&1'
 [ -n "${FWKV:-}" ] && rm -rf /lib/modules/6.12.0-otrtest
 
-# the parts installed at their first use (need.sh) measured as every install: a part that does not fit is not
-# installed, and the events say why; one that fits is. A package "openvpn" of the local archive stands for Debian's
-fwpkg openvpn 99 otr-need/openvpn.bin
-apt_index $FWT/repo
-# the real name openvpn is the one need.sh is asked for: its state before the test is kept and put back after it
-OVPN_WAS=$(dpkg-query -W -f "\${Version}" openvpn 2>/dev/null)
-apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null 2>&1
-dpkg --purge openvpn >/dev/null 2>&1
-: >$OTR_EVENTS
-OTR_DISK_RESERVE_MB=100000000 $OTR/need.sh openvpn >/dev/null 2>&1
-rc=$?
-ok "need.sh: a part that does not fit on the disk is not installed, the reason in the events" '[ $rc = 1 ] && ! dpkg -s openvpn >/dev/null 2>&1 &&
-  grep -q "openvpn could not be installed: not enough room on the disk: [0-9]* MB free, [0-9]* MB needed" $OTR_EVENTS && grep -qx "openvpn: failed" /run/openthinrdp-need-openvpn'
-$OTR/need.sh openvpn >/dev/null 2>&1
-rc=$?
-ok "need.sh: a part that fits is installed, the downloads emptied" '[ $rc = 0 ] && dpkg -s openvpn >/dev/null 2>&1 && grep -q "openvpn installed" $OTR_EVENTS &&
-  [ ! -e /run/openthinrdp-need-openvpn ] && [ -z "$(ls /var/cache/apt/archives/*.deb 2>/dev/null)" ]'
-dpkg --purge openvpn >/dev/null 2>&1
-rm -f /run/openthinrdp-need-openvpn
-[ -z "$OVPN_WAS" ] || [ "$OVPN_WAS" = 99 ] || apt-get install -y -q "openvpn=$OVPN_WAS" >/dev/null 2>&1
 # a package the image no longer has (install.sh of an update, apt_drop): it goes with what only it had brought; an
 # orphan of an earlier install stays, and a package something else still needs is not taken
 dpkgdep() { # NAME DEPENDS

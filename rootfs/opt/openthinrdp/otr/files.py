@@ -25,6 +25,11 @@ def read(path: Path) -> str | None:
         return None
 
 
+def value(path: Path) -> str:
+    """What a file of one value holds, without the spaces and the line end around it; "" when there is none."""
+    return (read(path) or "").strip()
+
+
 def held(path: Path) -> bool:
     """Another program works under the lock of this file. The lock goes with its program, however it ends."""
     try:

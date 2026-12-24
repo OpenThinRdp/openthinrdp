@@ -56,7 +56,7 @@ OPERATIONS: dict[str, Script | Function] = {
     "usb.eject": Script(("usb-eject.sh",), seconds=300),  # a slow stick writes what is left
     "usb.hold": Script(("usb-hold.sh", "hold", "{ids}"), {"ids": several(USB_ID, 64)}),
     "usb.release": Script(("usb-hold.sh", "release")),
-    "browser.install": Script(("need.sh", "chromium"), seconds=1800),
+    "browser.install": Script(("run", "need", "chromium"), seconds=1800),
     "hardware.test": Script(("selftest.sh", "--save"), seconds=600),
     "diagnostics.collect": Script(("diag-bundle.sh", "{why}"), {"why": text("device|watchdog")}, seconds=300),
     "screen.release": Script(("screen-handover.sh", "release")),
