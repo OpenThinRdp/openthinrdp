@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, connect, device, hardware, paths, redirect, uevents, x11
+from otr import client, conf, connect, device, hardware, paths, redirect, x11
 from otr.signin import people
 from otr.freerdp import Desk
 from otr.session import hang
@@ -127,23 +127,6 @@ class Person:
         self.toasts.append(text)
 
 
-class Uevents:
-    changed: asyncio.Queue[None]
-
-    def __init__(self, subsystem: str) -> None:
-        pass
-
-    def __enter__(self) -> "Uevents":
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        pass
-
-    async def next(self) -> dict[str, str]:
-        await Uevents.changed.get()
-        return {}
-
-
 class Device(unittest.TestCase):
     """A device in a folder of its own: its settings, its events, nothing of the computer the test runs on."""
 
@@ -170,7 +153,6 @@ class Device(unittest.TestCase):
             (redirect, "DEV", self.folder / "dev"),
             (redirect, "TOUCH_SEEN", self.folder / "touch-usb"),
             (people, "PEOPLE", self.folder / "etc/signin/p"),
-            (uevents, "Changes", Uevents),
             (x11, "idle", lambda: self.idle),
             (hang, "REPORT", self.folder / "session-hang.log"),
             (client, "ask", self.otrd),

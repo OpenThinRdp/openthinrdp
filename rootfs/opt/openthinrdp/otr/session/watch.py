@@ -7,13 +7,13 @@ import time
 from collections.abc import Coroutine
 from typing import Any
 
-from .. import client, conf, connect, events, paths, redirect, tasks, uevents, x11
+from .. import client, conf, connect, events, paths, tasks, x11
 from ..freerdp import Client, Desk, Who
 from ..settings import central
 from ..tasks import alone, first
 from . import hang
 from .after import Hand
-from .person import Busy, Person
+from .person import Busy
 from .progress import Stage, Traffic
 
 NO_DESKTOP = 150  # seconds for an attempt; a machine that starts takes one or two minutes
@@ -52,14 +52,13 @@ async def to_window(freerdp: Client, busy: Busy, desk: Desk) -> None:
         _cancel(later)
 
 
-async def opened(freerdp: Client, who: Who, desk: Desk, person: Person, settings: conf.Layers) -> Hand | None:
+async def opened(freerdp: Client, who: Who, desk: Desk, settings: conf.Layers) -> Hand | None:
     """While the session is open."""
     udp_only = settings.get("TRANSPORT") == "udp" and not settings.get("RDP_GATEWAY")
     return await first(
         _follow(freerdp, who, desk, udp_only=udp_only),
         _silent(freerdp, who),
         _clock(who),
-        _webcams(who, desk, person),
         _leave(who, desk, settings),
     )
 
@@ -138,23 +137,6 @@ async def _clock(who: Who) -> Hand:
                 "opened again so Windows shows the new time"
             )
             return Hand.AGAIN
-
-
-async def _webcams(who: Who, desk: Desk, person: Person) -> Hand:
-    """FreeRDP announces the webcams to Windows only when it connects: another set of them needs another session."""
-    with uevents.Changes("usb") as changes:
-        before = redirect.webcams()
-        while True:
-            await changes.next()
-            if redirect.webcams() == before:
-                continue
-            person.toast(desk.texts.show("CAM_RECONNECT"), 8)
-            await asyncio.sleep(3)  # a change must last
-            if (now := redirect.webcams()) != before:
-                events.event(
-                    f"session of {who.user}: webcams changed ({before} to {now}), opened again so that Windows sees them"
-                )
-                return Hand.AGAIN
 
 
 async def _leave(who: Who, desk: Desk, settings: conf.Layers) -> Hand:

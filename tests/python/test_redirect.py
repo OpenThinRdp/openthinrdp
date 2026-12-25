@@ -98,7 +98,6 @@ class Sysfs(Device):
                 True,
             ),
         )
-        self.assertEqual(redirect.webcams(), "1-2 abcd:0002")
 
     def test_a_webcam_taken_whole_is_given_back_once(self) -> None:
         self.plug("1-1", "abcd:0002", ("0e", ""), product="Cam")

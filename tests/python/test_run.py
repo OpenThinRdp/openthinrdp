@@ -6,7 +6,7 @@ from collections.abc import Callable, Coroutine
 from pathlib import Path
 from unittest import mock
 
-from fakes import ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, Uevents, alive, ended, wait
+from fakes import ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, alive, ended, wait
 from otr import client, connect
 from otr.freerdp import Who
 from otr.session import shell_seen
@@ -24,7 +24,6 @@ class Session(Device):
         self.kept = kept or Kept()
 
         async def run() -> Result:
-            Uevents.changed = asyncio.Queue()
             self.reading = asyncio.ensure_future(self.beside()) if self.beside else None
             async with asyncio.timeout(3000):
                 return await session(who or Who("frank", PASSWORD), self.desk(), self.person, self.kept)
@@ -126,13 +125,6 @@ class Session(Device):
             )
             self.assertEqual(self.runs(), before)
         self.assertNotIn("desktop not available", self.events())
-
-    def plug_scale(self) -> Path:
-        device = self.folder / "sys/bus/usb/devices/1-1"
-        device.mkdir(parents=True)
-        (device / "idVendor").write_text("abcd\n")
-        (device / "idProduct").write_text("0001\n")
-        return device
 
     def test_no_desktop_in_time(self) -> None:
         self.turns(CONNECTING + "exec sleep 30\n")
@@ -260,7 +252,7 @@ class Session(Device):
     def udp_goes_silent(self, machine: str) -> str:
         """The second session, after the first one ended by its silent UDP tunnel: how it asks for UDP."""
         self.patch(ports, "state", mock.AsyncMock(return_value=machine))
-        self.turns(DESKTOP + alive(udp=True) + ended(147, udp_broke=True), DESKTOP + ended(12))
+        self.turns("echo tunnel; " + DESKTOP + alive(udp=True) + ended(147, udp_broke=True), DESKTOP + ended(12))
         self.assertEqual(self.sign_in(), Result.OVER)
         self.assertIn("/multitransport:udp", self.arguments_of(1))
         return self.arguments_of(2)
@@ -274,34 +266,6 @@ class Session(Device):
         self.assertIn("/multitransport:udp", self.udp_goes_silent("silent"))
         self.assertNotIn("watchdog", self.events())
         self.said("session of frank DROPPED after ")
-
-    def test_a_new_webcam_reopens_the_session(self) -> None:
-        device = self.plug_scale()
-        self.turns(
-            DESKTOP + f"for i in $(seq 40); do {wait(5).strip()}; {alive().strip()}; done\n", DESKTOP + ended(12)
-        )
-
-        async def webcam() -> None:
-            await asyncio.sleep(10)
-            camera = device / "1-1:1.0"
-            (self.folder / "uvcvideo").mkdir()
-            camera.mkdir()
-            (camera / "bInterfaceClass").write_text("0e\n")
-            (camera / "driver").symlink_to(self.folder / "uvcvideo")
-            Uevents.changed.put_nowait(None)
-
-        class Changing(Uevents):
-            def __init__(self, subsystem: str) -> None:
-                self.task = asyncio.ensure_future(webcam())
-
-        from otr import uevents
-
-        self.patch(uevents, "Changes", Changing)
-        self.assertEqual(self.sign_in(), Result.OVER)
-        self.assertIn("/usb:auto,id:abcd:0001,filter:03#09#0b#e0#01#0e#08,delay:15", self.arguments_of(1))
-        self.assertEqual(self.person.toasts, ["CAM_RECONNECT"])
-        self.said("webcams changed ( to 1-1 abcd:0001), opened again", "session of frank opened again after ")
-        self.assertNotIn("DROPPED", self.events())  # opened again on purpose: not counted as a drop
 
     def test_a_desktop_that_cannot_be_noted_does_not_end_the_session_in_error(self) -> None:
         self.patch(shell_seen, "_file", lambda: self.folder / "no/such/file")

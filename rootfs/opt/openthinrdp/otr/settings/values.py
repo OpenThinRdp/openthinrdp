@@ -104,8 +104,9 @@ def wifi_key(ssid: str, typed: str) -> str | None:
 
 # the names X gives its keys (FreeRDP refuses the command line, the whole session, for any other)
 KEY = re.compile(
-    "[a-z0-9]|f([1-9]|[12][0-9]|3[0-5])|escape|tab|return|space|backspace|delete|insert|home|end|prior|next|left|right|up|down|"
-    "print|pause|menu|minus|equal|comma|period|slash|backslash|semicolon|apostrophe|grave|bracketleft|bracketright|"
+    "[a-z0-9]|f([1-9]|[12][0-9]|3[0-5])|escape|tab|return|space|backspace|delete|insert|home|end|prior|next|"
+    "left|right|up|down|print|pause|menu|minus|equal|comma|period|slash|backslash|semicolon|apostrophe|grave|"
+    "bracketleft|bracketright|"
     "scroll_lock|num_lock|kp_[0-9]|kp_add|kp_subtract|kp_multiply|kp_divide|kp_enter"
 )
 

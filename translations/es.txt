@@ -501,7 +501,6 @@ BPC_AUTO = Automático (controlador de vídeo)
 SCREENS = Pantallas
 SCREENS_TEXT = Cada pantalla muestra su número. Elija la principal, donde Windows pone la barra de tareas, y su orden de izquierda a derecha.
 AUTOMATIC = Automático
-CAM_RECONNECT = Webcam conectada o desconectada: se vuelve a conectar la sesión para que Windows la vea. Sus programas siguen abiertos.
 USB_IN = Dispositivo conectado
 USB_OUT = Dispositivo desconectado
 EJECT = Quitar memoria USB

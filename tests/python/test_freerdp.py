@@ -60,7 +60,7 @@ class Arguments(Device):
             ({"RDP_AUTH": "kerberos"}, "/auth-pkg-list:none,kerberos"),
             ({"RDP_GFX": "AVC444"}, "/gfx:AVC444"),
             ({"RDP_KEYBOARD": "0x410"}, "/kbd:layout:0x410"),
-            ({"SESSION_CLOSE_KEY": "F12"}, "/close-key:f12"),
+            ({"SESSION_CLOSE_KEY": "Control+F12"}, "/close-key:ctrl+f12"),
             ({"SESSION_BAR": "on"}, "/floatbar:sticky:off,default:visible,show:fullscreen"),
             ({"RDP_GATEWAY": "g"}, "/gateway:g:g,type:auto,usage-method:direct"),
             ({"USB_MODE": "list", "USB_LOCAL": "1:2"}, "/drive:hotplug,*"),
@@ -77,6 +77,8 @@ class Arguments(Device):
             SESSION_BAR="off",
             SESSION_CLOSE_KEY="",
         )
+        # no key FreeRDP would refuse
+        self.assertNotIn("/close-key", " ".join(self.of(SESSION_CLOSE_KEY="ctrl+esc")))
         for start in (
             "/d:",
             "/load-balance-info",

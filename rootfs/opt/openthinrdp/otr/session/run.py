@@ -300,7 +300,7 @@ class _Attempts:
             remembering = asyncio.create_task(watch.learn(self.who, settings, address))
             script = asyncio.create_task(script_event("script.session", user=self.who.user, computer=name))
             try:
-                return await watch.opened(freerdp, self.who, self.desk, self.person, settings)
+                return await watch.opened(freerdp, self.who, self.desk, settings)
             finally:
                 await remembering
                 await script

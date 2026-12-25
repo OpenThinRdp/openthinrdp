@@ -12,6 +12,7 @@ from pathlib import Path
 from . import conf, events, files, paths, shell, texts
 from .redirect import Devices
 from .session.progress import End, Progress
+from .settings import values
 from .signin import people, tpm
 
 # NTLM or Kerberos alone: from FreeRDP 3.17 on "ntlm,!kerberos" does not leave Kerberos out, "none,ntlm" does
@@ -127,7 +128,8 @@ def _display(settings: conf.Layers, desk: Desk) -> list[str]:
     # two ways to close the session from the device, both off by default: FreeRDP's bar and a key of the site
     if settings.get("SESSION_BAR") == "on":
         options.append("/floatbar:sticky:off,default:visible,show:fullscreen")
-    if key := settings.get("SESSION_CLOSE_KEY"):
+    # only one FreeRDP takes: any other on its command line and no session opens
+    if key := values.close_key(settings.get("SESSION_CLOSE_KEY")):
         options.append(f"/close-key:{key}")
     # not on a clone: Windows would get one desktop per monitor, drawn on top of each other
     if settings.get("MULTIMON") != "off" and desk.monitors > 1 and desk.apart:

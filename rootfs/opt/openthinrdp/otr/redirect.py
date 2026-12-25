@@ -161,11 +161,6 @@ def serial_ports() -> tuple[str, ...]:
     return tuple(str(p) for pattern in ("ttyUSB*", "ttyACM*", "ttyS0") for p in sorted(DEV.glob(pattern)))
 
 
-def webcams() -> str:
-    """The cameras the camera channel can give now, "port id" each."""
-    return " ".join(f"{d.port} {d.id}" for d in read_usb() if d.camera)
-
-
 def _connect(device: IO[bytes], interfaces: Sequence[int]) -> str:
     """The kernel asked to give each interface its driver again."""
     size = struct.calcsize("iiP")  # struct usbdevfs_ioctl, the same request on 32 and 64 bit
