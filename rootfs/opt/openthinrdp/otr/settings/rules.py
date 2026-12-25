@@ -79,10 +79,6 @@ def enterprise(c: "Check") -> None:
     c.need(not used or c.device.has_wpa, "DOT1X WIFI WIFI_SECURITY", "BAD_NOWPA_8021X")
 
 
-def _server(share: str) -> str:
-    return values.lower(share).replace("\\", "/").removeprefix("//").split("/")[0]
-
-
 def management(c: "Check") -> None:
     v, typed = c.values, c.given.get("MGMT_PASSWORD", "")
     saved = c.device.folder_password
@@ -90,7 +86,7 @@ def management(c: "Check") -> None:
     c.need(not typed or bool(v["MGMT_USER"]), "MGMT_PASSWORD MGMT_USER", "BAD_MGMT_NOUSER")
     if c.device.from_kiosk and saved and not typed and v["MGMT_SHARE"]:
         # the saved password never goes to a server somebody typed at the device
-        same = _server(v["MGMT_SHARE"]) == _server(c.settings.get("MGMT_SHARE"))
+        same = values.share_server(v["MGMT_SHARE"]) == values.share_server(c.settings.get("MGMT_SHARE"))
         c.need(same, "MGMT_SHARE MGMT_PASSWORD", "BAD_MGMT_SHARE_NOPASSWORD")
     c.need(not v["MGMT_USER"] or bool(typed or saved), "MGMT_USER", "BAD_MGMT_NOPASSWORD")
     c.need(v["UPDATE_FROM"] != "share" or bool(v["MGMT_SHARE"]), "UPDATE_FROM MGMT_SHARE", "BAD_UPDATE_SHARE")
@@ -111,4 +107,10 @@ def pin_hash(c: "Check") -> None:
         c.accept(pin.KEY)
 
 
-RULES = (broker, address, wifi, enterprise, management, web, pin_hash)
+def anonymous(c: "Check") -> None:
+    """A word nobody knows must not turn the anonymous data on."""
+    typed = values.lower(c.new("ANON_STATS"))
+    c.need(not typed or typed in c.schema.settings["ANON_STATS"].words(), "ANON_STATS", "BAD_ANON_STATS")
+
+
+RULES = (broker, address, wifi, enterprise, management, web, anonymous, pin_hash)

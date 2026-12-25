@@ -39,6 +39,17 @@ def code(*command: str | Path, timeout: float | None = None, quiet: bool = False
     return done.returncode
 
 
+def run(*command: str | Path, stdin: str | None = None, timeout: float = LONGEST) -> subprocess.CompletedProcess[str]:
+    """A program that may fail or be missing: its code and what it says (NOT_RUN: not started, or stopped after TIMEOUT,
+    and then why as its errors)."""
+    try:
+        return subprocess.run(
+            command, input=stdin, capture_output=True, text=True, errors=files.ERRORS, timeout=timeout, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired) as why:
+        return subprocess.CompletedProcess(command, NOT_RUN, "", str(why))
+
+
 def succeeds(*command: str | Path, timeout: float | None = None) -> bool:
     return code(*command, timeout=timeout, quiet=True) == 0
 

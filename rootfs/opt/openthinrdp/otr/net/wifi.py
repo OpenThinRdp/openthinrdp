@@ -5,13 +5,13 @@ import re
 
 from .. import conf, files
 from ..settings.device import Device
-from ..secret import Secret
+from ..secret import WIFI, Secret
 from ..settings import values
-from . import eap, run, wireless
+from ..shell import run
+from . import eap, wireless
 from .render import hexed, psk_block, wpa
 from .wifi_adapter import WPA_CLI
 
-FILE = Secret("wifi.conf")
 # The networks the device keeps by itself, joined from the page while another one is the main network of the settings:
 # a secret, "name in hex<TAB>key" per line, the last joined first. They are the user's: the folder never touches them
 OWN = Secret("wifi-known")
@@ -27,19 +27,20 @@ def known_names() -> list[str]:
     return [bytes.fromhex(name).decode(files.ENCODING, files.ERRORS) for name, _ in known()]
 
 
-def _keep_known(networks: list[tuple[str, str]]) -> None:
+def _keep_known(networks: list[tuple[str, str]]) -> bool:
     if networks:
-        OWN.keep("".join(f"{name}\t{key}\n" for name, key in networks[:KNOWN_MAX]))
-    else:
-        OWN.forget()
+        return OWN.keep("".join(f"{name}\t{key}\n" for name, key in networks[:KNOWN_MAX]))
+    OWN.forget()
+    return True
 
 
-def add(ssid: str, key: str) -> None:
-    _keep_known([(hexed(ssid), key), *(n for n in known() if n[0] != hexed(ssid))])
+def add(ssid: str, key: str) -> bool:
+    """False: not written. A list the TPM does not give back now is not written over with this one alone."""
+    return not OWN.unreadable() and _keep_known([(hexed(ssid), key), *(n for n in known() if n[0] != hexed(ssid))])
 
 
-def forget_known(ssid: str) -> None:
-    _keep_known([n for n in known() if n[0] != hexed(ssid)])
+def forget_known(ssid: str) -> bool:
+    return _keep_known([n for n in known() if n[0] != hexed(ssid)])
 
 
 def configuration(
@@ -76,13 +77,16 @@ def update(keys: dict[str, str], *, force: bool = False) -> bool:
     network is left (the device's own just changed). False: not written."""
     settings = conf.Layers()
     blocks, missing = configuration(settings, keys, Device(), known())
-    if not force and (missing or not blocks):
+    # a main network not usable yet keeps the file there is; with none the others go in: they may bring what lacks
+    if not force and (not blocks or (missing and WIFI.read() is not None)):
         return True
+    if not keys and WIFI.unreadable():  # written now it would lose the keys it holds
+        return False
     country = [f"country={settings.get('WIFI_COUNTRY')}"] if settings.get("WIFI_COUNTRY") else []
     text = wpa(blocks, "ctrl_interface=/run/wpa_supplicant", *country)
-    if text == FILE.read():
+    if text == WIFI.read():
         return True
-    if not FILE.keep(text):
+    if not WIFI.keep(text):
         return False
     for nic in wireless():
         run(*WPA_CLI, nic, "reconfigure")

@@ -10,8 +10,10 @@ from pathlib import Path
 
 from .. import apt, conf, device, events, files, paths
 from ..settings import values
+from ..shell import run
 from ..updates import work
-from . import address, apply, ports, RECORD, RESOLV, run, vpn, wired, wireless
+from . import address, apply, ports, RECORD, RESOLV, vpn, wired, wireless
+from .render import WG
 
 LIMIT = 60  # seconds for the new network to reach what the old one did
 RESOLV_WAS = paths.STATE / "resolv.conf.before"
@@ -128,7 +130,7 @@ class Migrating:
             files.write(RESOLV, was)
             RESOLV_WAS.unlink()
         run("systemctl", "unmask", *OLD_UNITS)
-        run("ip", "link", "del", "otr-wg")
+        run("ip", "link", "del", WG)
         for nic in wired() + wireless():  # ifup refuses an address that is already there
             run("ip", "addr", "flush", "dev", nic)
         run("systemctl", "restart", "networking.service")
@@ -138,7 +140,7 @@ class Migrating:
 
 def _servers(settings: conf.Layers) -> dict[str, tuple[str, int]]:
     """The computers of the settings the device talks to: the folder and the broker."""
-    share = settings.get("MGMT_SHARE").replace("\\", "/").strip("/").split("/")[0]
+    share = values.share_server(settings.get("MGMT_SHARE"))
     broker = settings.get("BROKER")
     found = [(share, 445)] if share else []
     if broker:

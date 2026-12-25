@@ -17,7 +17,7 @@ def event(text: str) -> None:
         with open(paths.EVENTS, "ab") as f:
             # shorten() takes it too. The kiosk account may hold it for ever: then written all the same, an added line
             # is whole
-            files.lock(f, LOCK_WAIT)
+            files.take(f, LOCK_WAIT)
             f.write(files.to_bytes(line))
     except OSError:
         pass  # a full disk stops no work
@@ -39,7 +39,7 @@ def shorten(log: Path | None = None, over: int = 3000, keep: int = 2000) -> None
     writes too, under the lock of its writers."""
     try:
         with open(log or paths.EVENTS, "r+b") as f:
-            if not files.lock(f, LOCK_WAIT):
+            if not files.take(f, LOCK_WAIT):
                 return
             size = f.seek(0, os.SEEK_END)
             f.seek(max(0, size - LARGEST))  # never more of it in memory

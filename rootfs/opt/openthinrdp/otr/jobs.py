@@ -92,8 +92,8 @@ class Results:
     """jobs-state: a line for each run; jobs-last: the last run of each job, for the report."""
 
     def __init__(self) -> None:
-        self.runs = (files.read(paths.STATE / "jobs-state") or "").splitlines()
-        report = (files.read(paths.STATE / "jobs-last") or "").splitlines()
+        self.runs = files.lines(files.read(paths.STATE / "jobs-state"))
+        report = files.lines(files.read(paths.STATE / "jobs-last"))
         self.last = dict(line.split("=", 1) for line in report if "=" in line)
 
     def of(self, job: Job, at: datetime) -> str:
