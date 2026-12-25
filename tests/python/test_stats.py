@@ -1,6 +1,7 @@
 """The anonymous data: when it is sent again, and what the records of the device say."""
 
 import contextlib
+import http.client
 import json
 import os
 import tempfile
@@ -51,6 +52,12 @@ class Sending(unittest.TestCase):
                         with mock.patch("time.time", return_value=1_800_000_000 + later + 10_000 * full):
                             stats.send(stats_data.Data(printing=False), "errors")
                 self.assertEqual(len(posted), 2)
+
+    def test_an_answer_cut_short_is_not_a_send(self) -> None:
+        for error in (http.client.IncompleteRead(b""), http.client.BadStatusLine("x")):
+            with self.subTest(error=error), mock.patch("urllib.request.urlopen", side_effect=error) as asked:
+                self.assertFalse(stats.post([("e", "k", "v")]))
+                self.assertEqual(asked.call_count, 1)
 
     def test_the_report_of_the_hardware_goes_when_asked_also_with_the_data_off(self) -> None:
         text = "## OpenThinRDP hardware report\n- `OK  ` **Memory**: 4 GB\n"

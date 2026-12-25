@@ -9,6 +9,7 @@ sign_in() {
 }
 
 scenario() {
+  local session
   rdp_server
   nla_server
   # SHUTDOWN_SECS=0: the end of a session asks, nothing switches off
@@ -24,12 +25,13 @@ scenario() {
   sign_in "$PASSWORD"
   need 120 "right password: the session on the server" rdp_session
   need 90 "the session on the screen" screen_has 'OTR.?SESSION.?OK'
+  session=$(session_pid)
 
   vm_link off
   need 180 "network lost: the screen says it" screen_has 'riconnessione|rete assente|connessione persa|cavo'
   vm_link on
   need 180 "network back: the session is on the screen again" screen_has 'OTR.?SESSION.?OK'
-  check "the same session on the server" rdp_session
+  check "the same session on the server" same_session "$session"
 
   docker exec "$RDP_CT" pkill -u tester openbox
   need 90 "session ended: the question to connect again or switch off" screen_has 'spegn|riconnett'

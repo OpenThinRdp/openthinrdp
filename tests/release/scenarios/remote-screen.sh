@@ -39,8 +39,8 @@ scenario() {
   no_failed_units
 
   vm_key ctrl-alt-q
-  need 60 "the key of the site closes the session" eval '! gssh pgrep -x xfreerdp3 >/dev/null'
+  need 60 "the key of the site closes the session" absent "pgrep -x xfreerdp3" gssh
   sleep 15
-  check "and it is not opened again" eval '! gssh pgrep -x xfreerdp3 >/dev/null'
+  check "and it is not opened again" absent "pgrep -x xfreerdp3" gssh
   vm_off
 }

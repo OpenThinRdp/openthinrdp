@@ -74,9 +74,9 @@ touch -d 2000-01-02 "$AS/marker"
 apply_run boot
 cp "$AL" "$AS/run2"
 ok "apply boot (second run, same settings): no enable, disable, start, stop, restart, daemon-reload or anything" \
-  '! grep -vE "$AQ" "$AS/run2" | grep -q .'
+  'none -vE "$AQ" "$AS/run2"'
 ok "apply boot (second run, same settings): not one file of /etc rewritten" \
-  '[ -z "$(find /etc -xdev -type f -newer "$AS/marker" 2>/dev/null)" ]'
+  'silent find /etc -xdev -type f -newer "$AS/marker"'
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' >"$OTR_CONF"
 : >"$AL"
 apply_run boot
@@ -84,7 +84,7 @@ cp "$AL" "$AS/run3"
 ok "apply boot: one setting changed (REPORT_INTERVAL): exactly one daemon-reload, the new interval, nothing else" \
   '[ "$(grep -c "^systemctl daemon-reload" "$AS/run3")" = 1 ] &&
   grep -qx "OnUnitActiveSec=10min" /etc/systemd/system/openthinrdp-report.timer.d/interval.conf &&
-    ! grep -vE "$AQ|^systemctl daemon-reload" "$AS/run3" | grep -q .'
+    none -vE "$AQ|^systemctl daemon-reload" "$AS/run3"'
 # USB_REDIRECT goes into a udev rule that root runs: only vendor:product ids get in, a value with a quote or another key
 # is left out
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nUSB_REDIRECT=abcd:0001 1234:00"x 5678:0002",RUN+="/tmp/x"\n' \
@@ -93,7 +93,7 @@ printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\nUSB_REDIRECT=abcd:0001 1234:00
 apply_run boot
 ok "apply: only vendor:product ids of USB_REDIRECT reach the udev rule, anything else is left out and said" \
   'grep -q "idVendor}==\"abcd\", ATTRS{idProduct}==\"0001\"" /etc/udev/rules.d/71-openthinrdp-usb-whole.rules &&
-  ! grep -q "RUN\|1234\|5678" /etc/udev/rules.d/71-openthinrdp-usb-whole.rules &&
+  none "RUN\|1234\|5678" /etc/udev/rules.d/71-openthinrdp-usb-whole.rules &&
     grep -q "USB: .* is not a vendor:product id" "$OTR_EVENTS"'
 printf 'SSH=on\nREPORT_INTERVAL=10\nUSB_MODE=all\n' >"$OTR_CONF"
 apply_run boot

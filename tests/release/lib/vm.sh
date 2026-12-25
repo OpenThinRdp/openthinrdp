@@ -7,13 +7,13 @@ VM_PID=""
 SSH_PORT=""
 NBD=""
 
-# vm_start [--fw bios|uefi|secureboot] [--vars FILE] [--disk FILE]... [--stick FILE] [--cdrom ISO] [--mem MB]
-#          [--no-reboot] [--no-net] [--usb FILE]... [--tpm]
+# vm_start [--fw bios|uefi|secureboot] [--vars FILE] [--disk FILE]... [--stick FILE] [--live-stick FILE] [--cdrom ISO]
+#          [--no-reboot] [--usb FILE]... [--tpm]
 # Disks are virtio, in the order given, before the CD. --stick: an image as a USB stick (read only), which starts
 # first; --live-stick: the same, written to.
 # Secure Boot runs without KVM: nested KVM hangs with the SMM it needs.
 vm_start() {
-  local fw=bios vars="" mem=2048 net=on n=1
+  local fw=bios vars="" n=1
   local a=(-name otr-release -display none -vga std) accel=(-enable-kvm -cpu host -smp 4)
   vm_running && fail "a VM of this scenario is already running"
   while [ $# -gt 0 ]; do
@@ -45,24 +45,18 @@ vm_start() {
       --cdrom)
         a+=(-drive "if=none,id=cd,media=cdrom,readonly=on,file=$2" -device "ide-cd,drive=cd,bootindex=8"); shift
         ;;
-      --mem)
-        mem=$2; shift
-        ;;
       --no-reboot) a+=(-no-reboot) ;;
-      --no-net) net=off ;;
       *) fail "vm_start: unknown option $1" ;;
     esac
     shift
   done
   [ "$fw" = bios ] || vm_firmware "$fw" "$vars"
-  if [ $net = on ]; then
-    SSH_PORT=$(free_port)
-    local forward="user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22"
-    # github.com of a scenario with a web server of its own (lib/update.sh)
-    [ -z "${GITHUB_PORT-}" ] || forward+=",guestfwd=tcp:10.0.2.100:443-cmd:nc 127.0.0.1 $GITHUB_PORT"
-    a+=(-netdev "$forward" -device e1000,netdev=n0,id=nic0)
-  else a+=(-nic none); fi
-  vm_launch "$mem"
+  SSH_PORT=$(free_port)
+  local forward="user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22"
+  # github.com of a scenario with a web server of its own (lib/update.sh)
+  [ -z "${GITHUB_PORT-}" ] || forward+=",guestfwd=tcp:10.0.2.100:443-cmd:nc 127.0.0.1 $GITHUB_PORT"
+  a+=(-netdev "$forward" -device e1000,netdev=n0,id=nic0)
+  vm_launch 2048
   say "VM started ($fw, pid $VM_PID)"
 }
 # vm_firmware FW VARS: UEFI or Secure Boot added to the arguments of vm_start (its a and accel)
@@ -169,8 +163,6 @@ vm_shot() {
 vm_text() { vm_shot ocr && convert "$S/ocr.png" -colorspace gray -resize 200% "$S/ocr2.png" &&
   for m in 11 6; do tesseract "$S/ocr2.png" - --psm $m 2>/dev/null; done; }
 screen_has() { grep -qiE -- "$1" <<<"$(vm_text)"; } # not a pipe: grep -q would end the reading, a failure with pipefail
-# screen_drawn: more than a flat colour and a cursor
-screen_drawn() { vm_shot drawn && [ "$(convert "$S/drawn.png" -format %k info:)" -gt 16 ]; }
 
 # ssh into the device as its administrator, one connection kept open (the firewall limits new ones)
 ssh_opts() { echo "-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR

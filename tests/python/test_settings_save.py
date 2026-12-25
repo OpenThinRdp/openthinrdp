@@ -10,7 +10,7 @@ from unittest import mock
 import fakes
 from otr import conf, files, paths, secret, texts
 from otr.settings import apply, central, folder, pin, save
-from test_folder import Room
+from room import Room
 from test_settings import SettingsDevice, check
 
 HASH = f"pbkdf2-sha256:600000:{'a' * 32}:{'b' * 64}"
@@ -254,9 +254,6 @@ class FolderLeaves(Room):
         with mock.patch.object(pin, "migrate") as migrate:
             self.common("TITLE=x\n")
         migrate.assert_called()
-
-
-del Room  # its tests run in their own module
 
 
 class Account(unittest.TestCase):

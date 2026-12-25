@@ -11,7 +11,7 @@ import fakes
 from otr import apt, files, paths
 from otr.settings import pin
 from otr.updates import bridge, install, source, work
-from test_update_rules import World
+from world import World
 
 RESUME = """resume_arm(){ echo "arm $*" >>$FAKE/resume; [ ! -e $FAKE/arm-fails ]; }
 resume_disarm(){ echo disarm >>$FAKE/resume; }
@@ -289,9 +289,6 @@ class Step(World):
         with mock.patch.dict(os.environ, OTR_BRIDGE_DEPTH="1"), mock.patch("sys.stdout", new_callable=io.StringIO):
             self.assertEqual(self.step(), 1)
         self.assertEqual(self.asked_hub, [])
-
-
-del World  # its tests run in their own module
 
 
 if __name__ == "__main__":

@@ -126,7 +126,7 @@ class Mute(unittest.TestCase):
             with (
                 mock.patch.object(bluetooth, "ADAPTERS", Path(folder)),
                 mock.patch.object(bluetooth, "LOCK", Path(folder) / "lock"),
-                mock.patch.object(bluetooth, "CTL_MOST", 0.3, create=True),
+                mock.patch.object(bluetooth, "CTL_MOST", 0.3),
                 mock.patch.object(bluetooth.shell, "succeeds", lambda *_: True),
                 mock.patch.object(bluetooth.shell, "active", lambda _: True),
                 mock.patch.object(bluetooth.events, "event", lambda _: None),

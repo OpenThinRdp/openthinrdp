@@ -19,7 +19,12 @@ nla_server() {
   container_server otr-rt-nla "$LIB/nla"
   NLA_PORT=$SRV_PORT
 }
-rdp_session() { docker exec "$RDP_CT" pgrep -u tester xterm >/dev/null 2>&1; }
+# The session of tester on the Linux desktop is the xterm of its window manager: its pid
+session_pid() { docker exec "$RDP_CT" pgrep -u tester xterm 2>/dev/null; }
+rdp_session() { session_pid >/dev/null; }
+# same_session PID: still that one, not another opened after it
+same_session() { [ -n "$1" ] && [ "$(session_pid)" = "$1" ]; }
+no_session() { absent "pgrep -u tester xterm" docker exec "$RDP_CT" sh -c; }
 
 # smb_share FOLDER: FOLDER as the share \\10.0.2.2\otr. The port of SMB is one on the machine: one scenario at a time
 smb_share() {

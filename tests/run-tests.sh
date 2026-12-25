@@ -88,12 +88,7 @@ until_true() {
   done
   return 1
 }
-# none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a
-# pass, which "! grep" would call a pass
-none() {
-  grep -q "$@" 2>/dev/null
-  [ $? = 1 ]
-}
+. /src/tests/lib-absent.sh
 # report.run with a new status file: the old one is removed first, so what the checks read was written by THIS run;
 # REPORT_RC is its status (an error is said, and the tests that read the file then find it missing or incomplete)
 reportrun() {
@@ -114,6 +109,11 @@ check() {
   printf '%s\n' "$2" >"$T"
   $OTR/save-config.sh "$T" --print >/dev/null 2>&1
 }
+# refused x "KEY=value": save-config.sh says no to it and why
+refused() {
+  printf '%s\n' "$2" >"$T"
+  refuses $OTR/save-config.sh "$T" --print
+}
 # shared helpers: .deb packages, the throw-away keys and releases of the updater, the post-quantum keys
 . /src/tests/lib-debs.sh
 . /src/tests/lib-release.sh
@@ -129,6 +129,9 @@ t() { case " ${OTR_TESTS:-$1} " in *" $1 "*) run_file $1 ;; esac; }
 t settings-tests.sh
 # the Python package, function by function
 t python-tests.sh
+# what a check that looks for nothing is worth, and the scenarios of the release suite against a dead channel
+t absent-tests.sh
+t release-checks-tests.sh
 
 t updates-tests.sh
 

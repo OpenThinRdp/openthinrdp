@@ -39,7 +39,7 @@ cleanup() {
   for p in "${CT[@]}"; do docker rm -f "$p" >/dev/null 2>&1; done
   # the disks of the scenario and the pictures of the waits; logs, screens and journal stay
   find "${S:?}" -maxdepth 1 -type f \
-    \( -name '*.qcow2' -o -name '*.img' -o -name 'ocr*.png' -o -name drawn.png \) -delete
+    \( -name '*.qcow2' -o -name '*.img' -o -name 'ocr*.png' \) -delete
   rm -f "${QSOCK:?}"
   exit $rc
 }

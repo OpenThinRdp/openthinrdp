@@ -9,6 +9,7 @@
 set -u
 LAB=$(dirname "$(readlink -f "$0")")
 REPO=$(readlink -f "$LAB/../..")
+HWSIM_MARK=/run/dot1x-lab.hwsim-loaded
 pid() { docker inspect -f '{{.State.Pid}}' "$1"; }
 # iw from the lab image, in the network and process namespaces of the host (the host may not have it)
 iw() { docker run --rm --privileged --network host --pid host dot1x-lab:test iw "$@"; }
@@ -45,7 +46,7 @@ case "${1:-}" in
     ;;
   wifi-up)
     # two virtual radios, one in each container: the access point and the thin client
-    lsmod | grep -q '^mac80211_hwsim' || modprobe mac80211_hwsim radios=2
+    lsmod | grep -q '^mac80211_hwsim' || { modprobe mac80211_hwsim radios=2 && touch "$HWSIM_MARK"; }
     n=0
     for pd in /sys/class/ieee80211/*; do
       p=${pd##*/}
@@ -68,7 +69,8 @@ case "${1:-}" in
   down)
     docker rm -f d1x-auth d1x-dev >/dev/null 2>&1
     sleep 1
-    lsmod | grep -q '^mac80211_hwsim' && rmmod mac80211_hwsim
+    # only a module this lab loaded: one that was there before stays
+    [ ! -e "$HWSIM_MARK" ] || { rmmod mac80211_hwsim && rm -f "$HWSIM_MARK"; }
     echo down
     ;;
   *)

@@ -155,7 +155,7 @@ cut_run
 r=$?
 ok "update: the package list and the .deb files of this architecture only" '[ $r = 0 ] &&
   grep -q otr-only-amd64 /tmp/uc.apt && grep -q otr-deb-amd64 /tmp/uc.apt &&
-  ! grep -q arm64 /tmp/uc.apt || { cat /tmp/uc.out /tmp/uc.apt; false; }'
+  none arm64 /tmp/uc.apt || { cat /tmp/uc.out /tmp/uc.apt; false; }'
 rm -f /tmp/uc.apt
 cut_pkg
 mkdir -p $CP/debs/amd64
@@ -166,7 +166,7 @@ r=$?
 rm -f /tmp/uc.nomirror
 ok "update without a Debian mirror: TPM provider (libraries unobtainable) left for later, the rest installed" \
   '[ $r = 0 ] && grep -q "install .*otr-deb-amd64" /tmp/uc.apt &&
-  ! grep -q "install .*tpm2-openssl" /tmp/uc.apt && grep -qw tpm2-openssl $OTR_LIB/packages-missing ||
+  none "install .*tpm2-openssl" /tmp/uc.apt && grep -qw tpm2-openssl $OTR_LIB/packages-missing ||
     { cat /tmp/uc.out /tmp/uc.apt; false; }'
 rm -f $OTR_LIB/packages-missing
 cut_pkg
@@ -212,7 +212,7 @@ cut_run CUT_MV=/opt/cutprobe/f3
 echo 5 >$UC/unfinished.tries
 resume
 ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] &&
-  grep -q "left to the updater" $OTR_EVENTS && ! grep -q reboot /tmp/uc.systemctl'
+  grep -q "left to the updater" $OTR_EVENTS && none reboot /tmp/uc.systemctl'
 # the step through 0.4.4: a step that fails is tried 3 times, then once a day
 cut_pkg
 mkdir -p $CP/rootfs/opt/openthinrdp/otr/updates
@@ -310,13 +310,13 @@ ok "going back below 0.5.0: the PIN set on the device is in its settings again, 
 rm -f /run/openthinrdp-pin-handback
 $OTR/run settings.pin migrate
 ok "at the next update the line is taken out of the settings again" '[ "$(cat $OTR_PIN)" = $H1 ] &&
-  ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
+  none SETTINGS_PIN_SHA256 $OTR_CONF'
 mkdir -p $UC/pkg-0.5.1
 printf '#!/bin/bash\nexit 0\n' >$UC/pkg-0.5.1/install.sh
 printf '%s' $H1 >$OTR_PIN
 $OTR/run updates.main install 0.5.1 downgrade
 ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_PIN ] &&
-  ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
+  none SETTINGS_PIN_SHA256 $OTR_CONF'
 rm -f $OTR_PIN
 
 rm -f /run/openthinrdp-notice /run/openthinrdp-newer $OTR_KRUN/notice-closed
@@ -366,8 +366,8 @@ win() {
 ok "UPDATE_HOURS: inside them installs, outside waits; a job of the manager installs at once" \
   '[ "$(hours $(win 0 3))" = installs ] && [ "$(hours $(win 2 5))" = waits ] &&
   [ "$(hours $(win 2 5) now)" = installs ]'
-ok "UPDATE_HOURS: the same hour twice is refused when saved" '! check x "UPDATE_HOURS=3-3" &&
-  ! check x "UPDATE_HOURS=03-3" && check x "UPDATE_HOURS=3-4"'
+ok "UPDATE_HOURS: the same hour twice is refused when saved" 'refused x "UPDATE_HOURS=3-3" &&
+  refused x "UPDATE_HOURS=03-3" && check x "UPDATE_HOURS=3-4"'
 sed -i '/^UPDATE_HOURS=/d' $OTR_CONF
 rm -f /run/openthinrdp-update-now
 
@@ -421,7 +421,7 @@ ok "make-update: a management folder without config\\ is published to the end" '
   grep -q "^PUBLISHED 9.1.1" /tmp/uc.mu'
 ok "make-update: LATEST.txt says the last version with security fixes (SECURITY_SINCE)" \
   'grep -qx "security_since=$(grep -v "^#" $MU/SECURITY_SINCE)" $SH/updates/LATEST.txt &&
-  ! grep -q "^security=" $SH/updates/LATEST.txt'
+  none "^security=" $SH/updates/LATEST.txt'
 mu_refused() {
   rm -rf /tmp/mu2/out
   O=$($MU/make-update.sh -v 9.1.2 2>&1)

@@ -12,7 +12,7 @@ from unittest import mock
 
 import debs
 import fakes
-from otr import apt, browser, device, paths, repository, stats
+from otr import apt, browser, device, paths, repository
 from otr.browser import install, policy
 from otr.repository import Repository
 from otr.settings import schema
@@ -238,7 +238,6 @@ class Keys(unittest.TestCase):
             with self.subTest(error=error), mock.patch("urllib.request.urlopen", side_effect=error):
                 with self.assertRaises(apt.Refused):
                     maker.add()
-                self.assertFalse(stats.post([("e", "k", "v")]))
 
     def test_the_table_has_a_key_for_every_maker(self) -> None:
         makers = [b.repository for b in browser.TABLE.values() if b.repository]
