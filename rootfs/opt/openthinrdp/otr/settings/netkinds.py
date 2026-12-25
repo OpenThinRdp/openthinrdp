@@ -45,7 +45,7 @@ def cidr(_schema: Schema, s: Setting, value: str) -> Checked:
 
 def wg_key(_schema: Schema, s: Setting, value: str) -> Checked:
     v = "".join(value.split())
-    return result(not v or re.fullmatch(r"[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=", v) is not None, v, message(s))
+    return result(not v or re.fullmatch(values.WG_KEY, v) is not None, v, message(s))
 
 
 def mac(_schema: Schema, s: Setting, value: str) -> Checked:

@@ -29,7 +29,7 @@ def pin_given(given: dict[str, str], settings: conf.Layers) -> bool:
     keys = {k for k in given if re.fullmatch("[A-Z][A-Z0-9_]*", k)} - {"SETTINGS_PIN"}
     if keys and all(_without_pin(k, settings) for k in keys):
         return False
-    if why := pin.refusal(given.get("SETTINGS_PIN", "")):
+    if why := pin.refusal(given.get("SETTINGS_PIN", ""), "settings page"):
         raise Refused(why)
     return True
 

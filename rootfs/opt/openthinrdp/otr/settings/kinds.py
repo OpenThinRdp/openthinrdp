@@ -19,18 +19,21 @@ def choice(_schema: Schema, s: Setting, value: str) -> Checked:
     return names.get(values.lower(value), next(iter(names.values()))), []
 
 
+def _camera_size(value: str) -> str:
+    return next((size + "p" for size in ("720", "1080") if value.startswith(size)), value)
+
+
+# how people also write them, more ways than a list of words can say
+WRITTEN: dict[str, Callable[[str], str]] = {
+    "CAMERA_MAX": _camera_size,
+    "DISPLAY_SCALE": lambda value: re.sub("[ %]", "", value),
+}
+
+
 def loose_choice(schema: Schema, s: Setting, value: str) -> Checked:
-    """choice!: people write these in more ways than a list can say."""
+    """choice!: a choice written loosely."""
     v = values.lower(value)
-    if s.key == "CAMERA_MAX":
-        v = next((size + "p" for size in ("720", "1080") if v.startswith(size)), v)
-    elif s.key == "DISPLAY_SCALE":
-        v = re.sub("[ %]", "", v)
-    stored, _ = choice(schema, s, v)
-    if s.key != "ANON_STATS":
-        return stored, []
-    # a word nobody knows must not turn the anonymous data on
-    return result(not v or v in s.words(), stored, "BAD_ANON_STATS")
+    return choice(schema, s, WRITTEN.get(s.key, str)(v))
 
 
 def number(_schema: Schema, s: Setting, value: str) -> Checked:

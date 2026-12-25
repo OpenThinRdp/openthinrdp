@@ -7,6 +7,7 @@ import re
 from .. import files
 
 MAC = r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}"  # capitals or not: who uses it decides
+WG_KEY = r"[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]="  # 32 bytes in base64
 USB_ID = r"[0-9a-f]{4}:[0-9a-f]{4}"  # vendor:product
 RDP_PORT = 3389
 HOST = r"[A-Za-z0-9][A-Za-z0-9.:-]{0,252}"  # the name or the address of a computer, as learnt and asked for
@@ -26,6 +27,11 @@ def lower(value: str) -> str:
 def words(value: str) -> list[str]:
     """A list as people write it: separated by spaces, commas or semicolons."""
     return re.sub(r"[ ,;]+", " ", value).strip(" ").split(" ") if value.strip(" ,;") else []
+
+
+def share_server(share: str) -> str:
+    """The server of a shared folder, written //server/folder or with backslashes."""
+    return lower(share).replace("\\", "/").removeprefix("//").split("/")[0]
 
 
 def plain(value: str) -> str:
