@@ -28,11 +28,11 @@ same SHA-256 at both ends.
 
 | Value | Behaviour |
 |---|---|
-| `auto` (default) | UDP. When UDP is blocked, or fails during the session, FreeRDP goes on over TCP; the next connection tries UDP again |
-| `udp` | UDP only. A connection that runs without UDP for 30 s is closed and opened again; after 3 in a row the device shows "UDP not available". For networks where UDP is known to work, and for testing |
+| `auto` (default) | UDP, TCP when UDP is blocked. When the UDP tunnel breaks down during a session while the computer still answers, the device uses TCP until it restarts |
+| `udp` | UDP only. A connection without UDP 10 s after its window is up is closed and opened again; after 3 in a row the device shows "UDP not available". For networks where UDP is known to work, and for testing |
 | `tcp` | TCP only |
 
-The kiosk runs FreeRDP with `/network:auto` for `auto` and `udp`, and with `-multitransport` for `tcp`. It does
+The kiosk runs FreeRDP with `/network:auto` for `auto` and `udp`, and with `/network:lan -multitransport` for `tcp`. It does
 not use `/auto-reconnect`: when FreeRDP's own reconnection fails it exits with the same code as an
 administrator disconnect, and the device would stop. The kiosk reopens the session itself instead.
 
@@ -89,8 +89,8 @@ author fixed the root cause there (the client now skips channel sequence 0 like 
 
 `image/freerdp/freerdp.conf` names the exact source: branch
 [`otr-3.34.2`](https://github.com/Ceschi-ops/FreeRDP/tree/otr-3.34.2) of a FreeRDP fork, which is the **FreeRDP 3.34.2**
-release with ten commits of ours on top, each with its own description: the options of the webcam channel, and what
-signing in with a PIN or a badge needs. The UDP transport is in FreeRDP itself since 3.33, switched off by default; the
+release with commits of ours on top, each with its own description: the options of the webcam channel, what signing
+in with a PIN or a badge needs, and how the session goes, told to the kiosk. The UDP transport is in FreeRDP itself since 3.33, switched off by default; the
 packages of OpenThinRDP switch it on.
 
 What came out of our tests is in that release too: no false "stream is stuck" on lossy lines (see above), ten SYN
@@ -110,8 +110,8 @@ FreeRDP instead (TCP only), set `FREERDP_FROM=backports` in `build.conf`.
 Problems with UDP itself (a session that freezes, drops, falls back to TCP) are worth reporting to
 [FreeRDP](https://github.com/FreeRDP/FreeRDP/issues), with:
 
-- the FreeRDP log of the session (`/tmp/kiosk.log` on the device; for a session that dropped,
-  `/tmp/kiosk.log.prev`) and the events (`status\<hostname>-events.log` in the management folder: the DROPPED
+- the FreeRDP log of the session (`/run/openthinrdp/kiosk/kiosk.log` on the device; for a session that dropped,
+  `kiosk.log.prev` next to it; after a shutdown `/var/log/openthinrdp/last-session.log`) and the events (`status\<hostname>-events.log` in the management folder: the DROPPED
   event ends with FreeRDP's last error);
 - what the network was doing (Wi-Fi, VPN, loss), and the Windows version of the session host.
 

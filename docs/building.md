@@ -57,8 +57,9 @@ See [image/site.example/README.md](../image/site.example/README.md). In short:
 - `logo.png` (~200 px, dialogs), `splash.png` (~640 px, transparent, boot screen). Without them the image has
   OpenThinRDP's own: its boot picture is transparent on dark background colours and on its dark card on light ones
   (`BG_TOP`, `BG_BOTTOM`), chosen by itself; a `splash.png` of yours is always used as it is.
-- `ca/*.crt`: certificate authorities for the web button.
-- `smb.cred`, `update-key.asc`, `authorized_keys`: management (see [management.md](management.md)).
+- `ca/*.crt`: certificate authorities trusted by the whole device (web page, `RDP_CERT=verify`, updates, 802.1X).
+- `smb.cred`, `update-key.asc`, `update-key-mldsa.pem`, `authorized_keys`: management (see
+  [management.md](management.md)).
 - `debs/*.deb`: your own packages, e.g. a FreeRDP build.
 
 ## Installing
@@ -81,12 +82,12 @@ installation cut short (power, an error) is repeated from the stick: nothing of 
 `/var/log/openthinrdp/install.log` of the live system.
 
 At the first boot of the installed system the device shrinks its initramfs to its own hardware and makes the
-boot silent; the settings dialog opens if no broker is set.
+boot silent; with no broker set it asks what it needs.
 
 ## Accounts
 
 | Account | Purpose |
 |---|---|
-| `kiosk` | runs the X session and the kiosk, logs in automatically on tty1, locked password, no sudo |
+| `kiosk` | runs the X session and the kiosk (a service on tty1), locked password, no sudo |
 | `otradmin` | administration: SSH with a key (`SSH=on`), or `su otradmin` in the Terminal of the settings dialog with `ADMIN_PASSWORD_HASH`, sudo |
 | `root` | locked |

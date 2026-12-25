@@ -59,8 +59,6 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   a name. The try of the Wi-Fi page no longer leaves its lock to the supplicant it starts.
 - A key the management folder sets is never healed back to its default by the settings dialog; a password with a tab at
   either end is remembered as typed.
-- Inside: one function checks a release index for the updater and for the step through 0.4.4; the checks of
-  `save-config.sh` are one function for each part of the settings.
 - **Sign in with a PIN, a badge or a QR card** instead of the Windows password (`SIGNIN`, `SIGNIN_DESKTOP`,
   `SIGNIN_PASSWORD`, `BADGE_READER`; beta). The credentials open in the TPM 2.0 of that device only, which judges
   the PIN and counts the wrong ones, on a stolen device too; with the certificate authority of the site each person's
@@ -1127,7 +1125,7 @@ with a webcam.
   adapters and their drivers, UPS, the cluster volumes from each node, the witness on its device; new actions: move all
   VMs to the other node, restart or shut down a server with its guards, the LAPS password (read only), and on a
   personal desktop the session actions. Which check of the original runbook script is where:
-  [docs/health-center-coverage.md](docs/health-center-coverage.md).
+  `docs/health-center-coverage.md`.
 - **Health Center: every server entered by its role, nothing found by itself.** Settings > Health Center has one list
   per role (Hyper-V hosts with or without a cluster, DCs, DNS, brokers, RD Gateway, RD Web, SQL listener and replicas or
   single SQL servers, file servers, other servers, devices), each entry with a note; an empty part says *not
