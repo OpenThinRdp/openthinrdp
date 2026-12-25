@@ -8,6 +8,12 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## 0.5.0 (2026-12-24)
 
+- **Only the FreeRDP of OpenThinRDP**: the key that closes a session, the breakdown of UDP, the address of the computer
+  and the wait of the USB devices until the desktop are now in FreeRDP itself; the hub ports are no longer switched off.
+  An update whose FreeRDP cannot be installed is not installed at all. `FREERDP_FROM` in `build.conf` and
+  `/etc/openthinrdp/freerdp-pinned` are no longer read. In `SESSION_CLOSE_KEY` the key has the name X gives it
+  (`escape`, not `esc`). A webcam plugged in or
+  out during a session reaches Windows by itself: the session is no longer reconnected.
 - **A page left open goes back by itself**: after 5 minutes without keyboard and mouse the settings, their PIN, the
   diagnostics, the Wi-Fi, Bluetooth and screens pages answer as Esc, and so does a message with one button; what was
   typed and not saved is lost. Never while something is at work, during an update or at the first start of a new
@@ -34,7 +40,7 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Less running at rest, less left on the disk**: no accessibility service behind the screen, Debian's shutdown
   helper runs only while its updates are installed (a shutdown waits for them as before), and what old kernels
   left behind is removed.
-- **A session opened again on purpose is not a drop** (the clock changed, a webcam plugged in): its event no longer
+- **A session opened again on purpose is not a drop** (the clock changed): its event no longer
   says `DROPPED` with code 137, and it does not count towards the 20 drops in a row. A full disk no longer stops the
   scheduled jobs and power off, or ends a session in error; the events are written also while another account holds their
   log. `USB_REDIRECT` and `USB_LOCAL` may be written with commas too.

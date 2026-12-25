@@ -83,7 +83,6 @@ class Attempt:
     stage: Stage
     seconds: float
     hand: Hand | None = None
-    mute: bool = False  # an older FreeRDP (freerdp-pinned): it says nothing of the session
     close_button: bool = False  # the bar with the button that closes the session is on
     knows_desktop: bool = False  # this machine has told before when the desktop is ready
     reconnection: bool = False  # the first run after a drop
@@ -123,11 +122,6 @@ class Next:
     problem: str = ""  # what the screen says: REFUSED's words, or net, dns, broker, vm, udp, other
     pause: float = 0.0
     how: How | None = None
-
-
-def _opened(attempt: Attempt) -> bool:
-    """The window was there. A mute FreeRDP that ends the way a session ends, or that lasted, had one."""
-    return attempt.stage >= Stage.WINDOW or (attempt.mute and (on_purpose(attempt.end) or attempt.seconds >= YOUNG))
 
 
 def on_purpose(end: End) -> bool:
@@ -245,6 +239,6 @@ async def judge(attempt: Attempt, memory: Memory, now: float, still_there: Calla
         memory.early_ends += 1
         memory.waiting = True
         return Next(Step.WAIT, problem="vm", how=How.RESTARTING)
-    if _opened(attempt) and not closed_early(attempt):
+    if attempt.stage >= Stage.WINDOW and not closed_early(attempt):
         return await _was_open(attempt, memory, now, still_there)
     return _not_opened(attempt, memory)

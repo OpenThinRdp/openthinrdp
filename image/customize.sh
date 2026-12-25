@@ -61,10 +61,8 @@ for d in $S/debs/*.deb; do
 done
 A=
 [ $ARCH = amd64 ] || A=-$ARCH
-if [ "$FREERDP_FROM" = openthinrdp ]; then
-  . $B/image/freerdp/freerdp.conf
-  freerdp_copy /out/freerdp/$FREERDP_COMMIT$A "$T/tmp/otr-debs"
-fi
+. $B/image/freerdp/freerdp.conf
+freerdp_copy /out/freerdp/$FREERDP_COMMIT$A "$T/tmp/otr-debs"
 # xrandr, xset and xhost (image/x11-tools)
 . $B/image/x11-tools/x11-tools.conf
 cp /out/x11-tools/$X11T_VERSION$A/*.deb "$T/tmp/otr-debs/"
@@ -75,8 +73,8 @@ rm -rf "$T/tmp/otr-debs"
 # --- the settings of the build for chroot.sh, then chroot.sh (accounts, services, language, splash, initramfs)
 [ $ARCH != arm64 ] || . $B/image/rpi/customize.sh
 # (%q: the password hash is full of "$", and chroot.sh sources this file)
-printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nFREERDP_FROM=%q\nADMIN_PASSWORD_HASH=%q\n' \
-  "$LOCALE" "$TIMEZONE" "$KEYBOARD" "$FREERDP_FROM" "${ADMIN_PASSWORD_HASH:-}" >"$T/etc/openthinrdp/build.env"
+printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nADMIN_PASSWORD_HASH=%q\n' \
+  "$LOCALE" "$TIMEZONE" "$KEYBOARD" "${ADMIN_PASSWORD_HASH:-}" >"$T/etc/openthinrdp/build.env"
 # what the installer asks of build.conf (otr/install)
 printf 'AUTO_INSTALL=%s\nINSTALL_DISK=%s\nLOCALE=%s\n' \
   "${AUTO_INSTALL:-yes}" "${INSTALL_DISK:-}" "$LOCALE" >"$T/etc/openthinrdp/install.conf"

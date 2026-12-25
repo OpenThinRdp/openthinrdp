@@ -26,13 +26,15 @@ UtmpIdentifier=tty1
 UtmpMode=user
 # what the kiosk of before 0.5.0 needed until its last session was over (install.sh); goes when FROM_MIN passes 0.5.0
 ExecStartPre=+/bin/sh -c 'cd /opt/openthinrdp && rm -f kiosk.sh ui.py background.py browser.sh need.sh usb-eject.sh \
-  usb-hold.sh kiosk-after-session.sh openbox-rc.xml lib/kiosk-*.sh lib/apt.sh lib/browsers.sh lib/lang.sh lib/usb.sh \
+  usb-hold.sh rdp-action.sh kiosk-after-session.sh openbox-rc.xml lib/kiosk-*.sh lib/apt.sh lib/browsers.sh lib/lang.sh lib/usb.sh \
   /etc/sudoers.d/openthinrdp-before'
 # the folder of what the kiosk writes for root (its FreeRDP log, the quality of the session, an update accepted...),
 # never /tmp; it outlives the kiosk, for the report and the log kept at the power off
 RuntimeDirectory=openthinrdp/kiosk
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes
+# who the session is for, there while it is open: not left behind by a kiosk that is gone
+ExecStopPost=-/bin/rm -f /run/openthinrdp/kiosk/kiosk.user
 ExecStart=/opt/openthinrdp/run kiosk.main
 Restart=always
 RestartSec=1

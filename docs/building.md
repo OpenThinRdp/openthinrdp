@@ -13,7 +13,7 @@ image/build.sh
 Result: `out/openthinrdp-<version>.iso` and its `.sha256`. `image/site/` is ignored by git: it holds your
 credentials and keys.
 
-With `FREERDP_FROM=openthinrdp` the build first needs the FreeRDP packages of `image/freerdp/freerdp.conf`:
+The build first needs the FreeRDP packages of `image/freerdp/freerdp.conf`:
 it downloads the prebuilt ones (checked against `image/freerdp/SHA256SUMS`) or, when they are not published,
 builds them with `image/freerdp/build-debs.sh` (15-40 minutes, once: they stay in `out/freerdp/`).
 
@@ -49,8 +49,7 @@ See [image/site.example/README.md](../image/site.example/README.md). In short:
   own hardware ([hardware.md](hardware.md#drivers-all-of-debians)), so `all` no longer fills a 4 GB flash disk
   (#271). With `thinclient`, firmware the image does not have cannot be found again for hardware added later.
   `INCLUDE_BROWSER`, language (`LOCALE`), `TIMEZONE`, `KEYBOARD`, `ADMIN_PASSWORD_HASH` (password
-  of `otradmin` for `su` in the Terminal of the settings dialog, from `mkpasswd -m yescrypt`; empty = SSH key only), `FREERDP_FROM` (`openthinrdp`, the
-  default: FreeRDP with UDP, see [udp.md](udp.md); `backports`, `debian` or `site`), `AUTO_INSTALL`, `INSTALL_DISK`, and `MIRROR` /
+  of `otradmin` for `su` in the Terminal of the settings dialog, from `mkpasswd -m yescrypt`; empty = SSH key only), `AUTO_INSTALL`, `INSTALL_DISK`, and `MIRROR` /
   `MIRROR_SECURITY` (your own Debian mirror for a faster build, e.g. `https://mirrors.ustc.edu.cn/debian`; empty =
   Debian's own).
 - `site.conf`: default settings of every device.

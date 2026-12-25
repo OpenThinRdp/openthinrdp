@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from otr import client, conf, connect, device, hardware, paths, redirect, uevents, x11
+from otr import client, conf, connect, device, hardware, paths, redirect, x11
 from otr.signin import people
 from otr.freerdp import Desk
 from otr.session import hang
@@ -42,7 +42,7 @@ def wait(seconds: float) -> str:
 
 CONNECTING = event("connecting", server="broker.example.test", port=3389)
 MOVED = event("connecting", server="vm1.example.test", port=3389)
-ANSWERED = event("answered")
+ANSWERED = event("answered", address="192.0.2.1")
 WINDOW = CONNECTING + ANSWERED + MOVED + ANSWERED + event("window")
 DESKTOP = WINDOW + event("channel", name="TextInput_ServerToClientDVC", accepted=True)
 
@@ -51,8 +51,8 @@ def alive(*, udp: bool = False, received: int = 1000) -> str:
     return event("alive", udp=udp, received=received, sent=0, rtt=10, bandwidth=0)
 
 
-def ended(code: int, error: str = "", info: int = 0) -> str:
-    return event("ended", code=code, error=error, info=info, info_name="") + f"exit {code}\n"
+def ended(code: int, error: str = "", info: int = 0, **more: object) -> str:
+    return event("ended", code=code, error=error, info=info, info_name="", **more) + f"exit {code}\n"
 
 
 def patch_all(test: unittest.TestCase, replaced: Iterable[tuple[object, str, object]]) -> None:
@@ -132,23 +132,6 @@ class Person:
         self.toasts.append(text)
 
 
-class Uevents:
-    changed: asyncio.Queue[None]
-
-    def __init__(self, subsystem: str) -> None:
-        pass
-
-    def __enter__(self) -> "Uevents":
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        pass
-
-    async def next(self) -> dict[str, str]:
-        await Uevents.changed.get()
-        return {}
-
-
 class Device(unittest.TestCase):
     """A device in a folder of its own: its settings, its events, nothing of the computer the test runs on."""
 
@@ -175,9 +158,7 @@ class Device(unittest.TestCase):
             (redirect, "DEV", self.folder / "dev"),
             (redirect, "TOUCH_SEEN", self.folder / "touch-usb"),
             (people, "PEOPLE", self.folder / "etc/signin/p"),
-            (uevents, "Changes", Uevents),
             (x11, "idle", lambda: self.idle),
-            (paths, "USB_HELD", self.folder / "held"),
             (hang, "REPORT", self.folder / "session-hang.log"),
             (client, "ask", self.otrd),
             (device, "freerdp", lambda: "3.34.2~udp"),  # ours

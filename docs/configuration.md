@@ -115,8 +115,7 @@ own input is used. A device listed in `USB_REDIRECT` is still passed whole.
 
 Plugged in or out during a session (0.4.5): a headset or speakerphone becomes the speaker and the microphone of the
 session at once, and the built-in ones are used again when it is unplugged, without reconnecting. A webcam plugged in
-or out makes the session reconnect after a short notice, so that Windows sees it: a few seconds, the programs stay
-open.
+or out during a session reaches Windows by itself, without reconnecting.
 
 ## Network
 

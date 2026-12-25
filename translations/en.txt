@@ -501,7 +501,6 @@ BPC_AUTO = Automatic (video driver)
 SCREENS = Screens
 SCREENS_TEXT = Each screen shows its number. Choose the main one, where Windows puts its taskbar, and their order from left to right.
 AUTOMATIC = Automatic
-CAM_RECONNECT = Webcam plugged in or out: reconnecting the session so that Windows sees it. Your programs stay open.
 USB_IN = Device plugged in
 USB_OUT = Device unplugged
 EJECT = Remove stick

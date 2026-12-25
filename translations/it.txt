@@ -501,7 +501,6 @@ BPC_AUTO = Automatico (driver video)
 SCREENS = Schermi
 SCREENS_TEXT = Ogni schermo mostra il suo numero. Scegli quello principale, dove Windows mette la barra delle applicazioni, e il loro ordine da sinistra a destra.
 AUTOMATIC = Automatico
-CAM_RECONNECT = Webcam collegata o scollegata: ricollego la sessione perché Windows la veda. I programmi restano aperti.
 USB_IN = Dispositivo collegato
 USB_OUT = Dispositivo scollegato
 EJECT = Rimuovi chiavetta

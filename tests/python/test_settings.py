@@ -73,7 +73,10 @@ class Values(unittest.TestCase):
     def test_close_key(self) -> None:
         self.assertEqual(values.close_key("Alt + Ctrl + Q"), "ctrl+alt+q")
         self.assertEqual(values.close_key(" "), "")
-        for bad in ("q", "shift+q", "ctrl+", "ctrl++q", "ctrl+alt", "hyper+q"):
+        for key in ("f35", "escape", "kp_enter"):
+            self.assertEqual(values.close_key(f"ctrl+{key}"), f"ctrl+{key}")
+        # a name X does not know ends FreeRDP at its command line: no session at all
+        for bad in ("q", "shift+q", "ctrl+", "ctrl++q", "ctrl+alt", "hyper+q", "ctrl+esc", "ctrl+f36", "ctrl+page_up"):
             self.assertIsNone(values.close_key(bad), bad)
 
 

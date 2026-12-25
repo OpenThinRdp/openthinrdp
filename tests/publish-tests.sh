@@ -99,7 +99,7 @@ rm -rf /tmp/mu /tmp/mu-share /tmp/mu.log
 # the download both image builds use: a stand-in curl that gives the archive, a stand-in build-debs.sh that says it ran
 F=$(mktemp -d)
 mkdir -p $F/bin $F/here/freerdp $F/pkg $F/root
-echo FREERDP_FROM=openthinrdp >$F/build.conf
+: >$F/build.conf
 printf 'FREERDP_COMMIT=c1\nFREERDP_RELEASE_URL=http://x\n' >$F/here/freerdp/freerdp.conf
 printf '#!/bin/sh\necho built $ARCH\n' >$F/here/freerdp/build-debs.sh
 printf '#!/bin/sh\ncp %s/a.tar "$3"\n' $F >$F/bin/curl

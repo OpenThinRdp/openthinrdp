@@ -170,8 +170,8 @@ ask for comes first. Meanwhile, [the alternatives](alternatives.md).
 Yes:
 
 - Webcams through the RDP camera channel, and headsets through the RDP audio channels, so Teams, Zoom and the
-  browser in the session see them. A headset plugged in during the session is used at once; a webcam plugged in
-  during the session makes it reconnect for a few seconds, with the programs left open.
+  browser in the session see them. A headset or a webcam plugged in during the session is used at once, without
+  reconnecting.
 - USB keys go to Windows as drives, or as whole devices: signature keys, tachograph keys and other special devices,
   also when plugged in during the session. Every device plugged in or out is named for a few seconds in the bottom
   right corner, just above the clock of Windows; while a USB key is there as a drive, a thin tab stays on the edge of the

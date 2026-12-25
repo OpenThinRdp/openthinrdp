@@ -86,7 +86,7 @@ line; fixed in 0.2.4.
 
 **Covered**: every release has its notes in the [CHANGELOG](../CHANGELOG.md); a fleet can stay on a version
 (`UPDATE_TO`), try a new one on pilot devices first, and go back to an earlier one, FreeRDP included, from the
-manager; FreeRDP can be held on one device (`/etc/openthinrdp/freerdp-pinned`). Converting a fleet from Dell ThinOS
+manager. Converting a fleet from Dell ThinOS
 was done in place on the whole fleet ([guide](guides/replace-dell-thinos.md)).
 
 **Next**: builds are documented and scripted ([building.md](building.md)); bit-for-bit reproducible builds come next.

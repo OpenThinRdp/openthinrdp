@@ -82,14 +82,6 @@ class Daemon(unittest.TestCase):
             (answer.code, answer.lines), (3, ["1", "{pin} $(id) '; x", "\udcff à|{pin} $(id) '; x", "no end"])
         )
 
-    def test_a_list_is_a_word_each(self) -> None:
-        self.start(
-            work=Script((self.program('echo "$#:$*"'), "hold", "{ids}"), {"ids": fields.several(fields.USB_ID, 2)})
-        )
-        self.assertEqual(client.ask("work", ids=["046d:0825", "0483:5740"]).lines, ["3:hold 046d:0825 0483:5740"])
-        for bad in ([], ["046d:0825"] * 3, ["-x"], "046d:0825", [1]):
-            self.assertIn("field ids", self.refused("work", ids=bad))
-
     def test_the_lines_come_while_it_works(self) -> None:
         go_on = self.room / "go"
         self.start(

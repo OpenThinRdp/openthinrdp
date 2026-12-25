@@ -16,6 +16,7 @@ from pathlib import Path
 from .. import conf, device, events, files, hardware, net, paths, shell
 from ..install import stick
 from ..net import ports
+from ..updates import packages
 from ..settings import values
 
 FIRMWARE = Path("/lib/firmware")
@@ -100,10 +101,10 @@ def system(r: Report) -> None:
     r.add("OK", "OpenThinRDP", f"{version}, {kept}")
     freerdp = device.freerdp()
     r.check(
-        "~udp" in freerdp,
+        packages.freerdp() == 0,
         "FreeRDP",
-        f"{freerdp}, with the UDP transport",
-        f"{freerdp or 'not found'}, without the UDP transport",
+        freerdp,
+        f"{freerdp or 'not found'}, not the one this version needs",
     )
     arch = device.architecture()
     r.add("OK", "Kernel", f"{os.uname().release}, {arch}")
