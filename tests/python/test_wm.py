@@ -247,6 +247,12 @@ class WindowManager(unittest.TestCase):
         self.monitors(1536, 1024)
         self.wait_geometry("one", 0, 0, 1536, 800)
 
+    def test_one_without_a_title_bar_comes_back_from_a_monitor_taken_away(self) -> None:
+        self.addCleanup(self.monitors, 1280, 1280)
+        self.open("plain", decorated=False, at=[1600, 100], size=[400, 300])
+        self.monitors(1280)
+        until(lambda: self.geometry("plain")[0] + 400 <= 1280, "left on the monitor that is gone")
+
     def test_maximized_under_its_title_bar(self) -> None:
         self.open("one", at=[100, 100], size=[500, 400])
         self.tell("maximize", "one")

@@ -136,6 +136,8 @@ class Wifi:
         if found.code:
             return "WP_NOWIFI" if found.code == NO_ADAPTER else "WP_SCANFAIL"
         saved = await client.request("wifi.known")
+        if saved.code:  # not an empty list: the saved ones would be gone from the screen, with Forget
+            return "WP_SCANFAIL"
         self.known = {}
         for kind, _, name in (line.partition("\t") for line in saved.lines):
             if name:
@@ -159,8 +161,6 @@ class Wifi:
         if word in ("ok", "added"):
             if word == "added":  # in the list as saved, with Forget, without a new search
                 self.known[name] = "personal"
-                self.draw()
-                self.pick(name)
             return say.show(f"WP_{word.upper()}", name, address) + central, "result-ok"
         if word == "noip":
             return say.show("WP_NOIP", name) + central, "result-err"
@@ -179,16 +179,19 @@ class Wifi:
                 loop.call_soon_threadsafe(restyle, self.result, text, "result-busy")
 
         restyle(self.result, say.show("WP_STEP_STOP", name), "result-busy")
+        # no code: without a line "result" it is an error
         return _result((await client.request("wifi.connect", on_line=step, name=name, key=typed, pin=self.pin)).lines)
 
     async def drop(self) -> tuple[str, str]:
         say, name = self.kiosk.say, self.chosen
+        # no code: without a line "result" it is an error
         word, _ = _result((await client.request("wifi.forget", name=name, pin=self.pin)).lines)
         if word != "forgotten":
             key = f"WP_{word.upper()}" if word in ("notpersonal", "busy") else "WP_ERROR"
             return say.show("PIN_WRONG" if word == "pin" else key), "result-err"
         self.chosen = ""
-        await self.scan()
+        if (why := await self.scan()) not in ("", "WP_NONEFOUND"):  # the list is that of before
+            return say.show(why), "result-err"
         return say.show("WP_FORGOTTEN", name), "result-ok"
 
     async def work(self, what: str) -> None:
@@ -201,6 +204,7 @@ class Wifi:
         else:
             restyle(self.result, *await (self.join() if what == "connect" else self.drop()))
             await self.look()
+            self.draw()  # which one is joined now, and what is saved
         self.page.card.set_sensitive(True)
 
 

@@ -13,7 +13,7 @@ from . import requests, xlib
 from .geometry import Rect, centred, fitted, maximized, monitor_of, reachable, spread_over
 from .server import Server
 from .stacking import Stack
-from .window import STATES, Window, read
+from .window import FRAMED, STATES, Window, read
 
 NAME = "OpenThinRDP"
 SUPPORTED = (
@@ -121,7 +121,7 @@ class Manager:
         """A dialog in the middle of its window, one that did not say where in the middle of the main monitor; every
         one with its title bar on a monitor."""
         at, bar = window.at, self.bars.height if window.framed else 0
-        if "FULLSCREEN" in window.states or window.kind not in ("NORMAL", "DIALOG", "UTILITY"):
+        if "FULLSCREEN" in window.states or window.kind not in FRAMED:
             return at
         if parent := self.windows.get(window.parent):
             at = centred(at, parent.at)
@@ -251,8 +251,8 @@ class Manager:
         self.monitors = self.x.monitors()
         self._workarea()
         for window in self.windows.values():
-            if window.framed:
+            if window.kind in FRAMED:  # with or without a title bar; full screen: where it goes back to
                 area = monitor_of(window.normal, self.monitors)
-                window.normal = fitted(window.normal, area, self.bars.height)
+                window.normal = fitted(window.normal, area, self.bars.height if window.wants_bar else 0)
             self.arrange(window)
         self.settle()

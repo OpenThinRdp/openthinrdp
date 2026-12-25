@@ -22,6 +22,8 @@ SCALES = ("100", "125", "150", "175", "200")
 SENT, OWN = paths.STATE / "branding", paths.HOME / "branding"
 WIDE = 3200  # pixels: from here on a monitor is read from too far for 100%
 
+# the one state shared here, on purpose: there is one screen and one scale, set by use() with the style, and dp() sizes
+# every widget of every page; handed around it would be a parameter of all of them
 _scale = 1.0
 
 

@@ -245,11 +245,15 @@ that signs the update packages every device installs. The manager keeps both in 
 - At the first start the manager asks for the code (at least 8 characters) and creates the vault, with a new SSH
   key inside (`openthinrdp-manager`) that it adds to the **SSH keys of the devices** (**Devices**, tab *Keys and certificates*): Save there,
   and the devices take it within 5 minutes. At every later start it asks the code **before anything else** (no folder,
-  no device, no window behind it): **Exit** ends the manager, a wrong code can be typed again (after three, each try
+  no device, no window behind it): **Exit** ends the manager, a wrong code can be typed again (from the third on, each try
   waits longer), and the right one keeps the vault open for the session.
 - Every administrator who starts the same copy of the manager (e.g. from a file share only the administrators can
   write) opens the same vault with the same code: nothing to copy from PC to PC. **Change the code...** re-encrypts
   it, and the old code stops working at once.
+- With accesses by account, lowering a level or removing an access renews the keys it had: an old copy of the vault
+  opens nothing written after. The accounts with a password that hold those keys (the emergency code is one) have to
+  give it again; the domain accounts follow by themselves.
+- Whoever can write `vault.otr` can put another vault in its place: keep it where only the administrators can write.
 - The code is not stored anywhere. Keep it where you keep the other passwords of your servers: if it is lost, the
   keys are lost with it (a new SSH key is easy; a lost signing key means a key change, see
   [SECURITY.md](../SECURITY.md)).

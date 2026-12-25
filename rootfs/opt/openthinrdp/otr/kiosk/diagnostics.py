@@ -4,7 +4,6 @@ The labels of the diagnostics stay in English in every language: the support rea
 bundle."""
 
 import asyncio
-import socket
 import time
 from typing import TYPE_CHECKING
 
@@ -27,7 +26,7 @@ async def _synchronized() -> bool:
 
 def _last_report() -> str:
     lines = files.lines(files.read(paths.LOG / "report.log"))
-    return lines[-1][:90] if lines else ""
+    return lines[-1] if lines else ""
 
 
 async def dot1x() -> str:
@@ -53,15 +52,20 @@ async def status(kiosk: "Kiosk") -> str:
     )
 
 
-async def _host(kiosk: "Kiosk", title: str, server: str, port: int = 0, more: str = "") -> str:
+async def _host(kiosk: "Kiosk", title: str, server: str, default: int = values.RDP_PORT) -> str:
     """A computer: its name looked up, its port tried."""
-    host, own = values.host_port(server)
+    host, port = values.host_port(server, default)
     found = [host] if values.is_ip(host) else await connect.addresses(host)
     if not found:
         return f"{title} {host}: name {kiosk.say.show('DIAG_NOTFOUND')} (DNS)"
-    port = port or own
     reached = await ports.state(found[0], port, 3) == "open"
-    return f"{title} {host} ({found[0]}): port {port} {kiosk.say.show('DIAG_OK' if reached else 'DIAG_FAIL')}{more}"
+    return f"{title} {host} ({found[0]}): port {port} {kiosk.say.show('DIAG_OK' if reached else 'DIAG_FAIL')}"
+
+
+async def _gateway(kiosk: "Kiosk", gateway: str) -> str:
+    """The RD Gateway: tried on the HTTPS port, unless its name says another."""
+    said = await _host(kiosk, "RD Gateway     ", gateway, 443)
+    return f"{said}   use: {kiosk.settings.get('RDP_GATEWAY_USE')}"
 
 
 async def _network(kiosk: "Kiosk") -> list[str]:
@@ -89,16 +93,16 @@ async def _remote(kiosk: "Kiosk") -> list[str]:
     settings = kiosk.settings
     lines = [] if settings.get("BROKER") else ["Remote desktop  no broker or PC set"]
     # through an RD Gateway the brokers are not reached straight: the gateway on its HTTPS port is what counts
-    if gateway := settings.get("RDP_GATEWAY"):
-        lines.append(await _host(kiosk, "RD Gateway     ", gateway, 443, f"   use: {settings.get('RDP_GATEWAY_USE')}"))
+    tried = [_gateway(kiosk, gateway)] if (gateway := settings.get("RDP_GATEWAY")) else []
     others = settings.get("CONNECTIONS") if central.setup_kind(settings) == "workgroup" else ""
     for server in values.words(f"{settings.get('BROKER')} {settings.get('BROKER_FALLBACK')} {others}"):
-        lines.append(await _host(kiosk, "Remote desktop ", server))
+        tried.append(_host(kiosk, "Remote desktop ", server))
+    lines += await asyncio.gather(*tried)  # all at once: a name or a port that does not answer takes seconds
     version = await asyncio.to_thread(device.freerdp)
     lines.append(f"Transport       {settings.get('TRANSPORT')}, FreeRDP {version or '?'}")
     if settings.get("VPN") != "off":  # the state of the tunnel as the last report saw it (vpn.sh runs as root)
         lines.append(f"VPN             {conf.parse(files.read(paths.STATUS)).get('VPN', '')}")
-    share, last = settings.get("MGMT_SHARE"), _last_report()
+    share, last = settings.get("MGMT_SHARE"), _last_report()[:90]
     return [*lines, f"Management      {share or 'none'}" + (f"   last report: {last}" if share and last else "")]
 
 
@@ -106,5 +110,5 @@ async def report(kiosk: "Kiosk") -> str:
     """What the support asks first on the phone. A few seconds at most."""
     version = device.version()
     last = events.read()[-10:]
-    head = f"OpenThinRDP {version}   {socket.gethostname()}   {time.strftime(events.MINUTE)}"
+    head = f"OpenThinRDP {version}   {kiosk.device}   {time.strftime(events.MINUTE)}"
     return "\n".join([head, "", *await _network(kiosk), "", *await _remote(kiosk), "", "Last events:", *last])

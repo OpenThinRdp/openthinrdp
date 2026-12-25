@@ -7,13 +7,11 @@ from typing import TYPE_CHECKING
 
 import gi
 
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
+from ..screens.style import dp  # the versions of Gtk and Gdk are asked there (screens/__init__.py)
+from ..screens.widgets import row, styled
+
 gi.require_version("GdkX11", "3.0")
 from gi.repository import Gdk, GdkX11, Gtk, Pango  # noqa: E402
-
-from ..screens.style import dp  # noqa: E402
-from ..screens.widgets import row, styled  # noqa: E402
 
 if TYPE_CHECKING:
     from .geometry import Rect

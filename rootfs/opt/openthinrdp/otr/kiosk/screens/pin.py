@@ -40,6 +40,9 @@ async def ask(kiosk: "Kiosk") -> str | None:
     answer = await client.request("pin.check", pin=typed)
     if answer.text == "ok":
         return typed  # the programs that save check it again
-    words = say.show("BAD_PIN_LOCKED" if answer.text == "locked" else "PIN_WRONG")
+    if answer.code:
+        words = say.show("PIN_UNCHECKED")
+    else:
+        words = say.show("BAD_PIN_LOCKED" if answer.text == "locked" else "PIN_WRONG")
     await kiosk.screens.ask(Message("error", words, ""), seconds=3)
     return None
