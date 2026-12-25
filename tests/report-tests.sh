@@ -52,15 +52,14 @@ ok "report.run: the event log is copied when the copy in the folder has another 
 printf '1\nSOFTWARE=fake\n' >$OTR_LIB/update-version
 rrun
 ok "status file: a line break in a value adds no line of its own" \
-  'grep -qx "UPDATE_VERSION=1SOFTWARE=fake" "$RST/$RH.txt" && ! grep -qx SOFTWARE=fake "$RST/$RH.txt"'
+  'grep -qx "UPDATE_VERSION=1SOFTWARE=fake" "$RST/$RH.txt" && none -x SOFTWARE=fake "$RST/$RH.txt"'
 rm -f $OTR_LIB/update-version
 rm -f $OTR_LIB/events-sent
 touch -d 2020-01-01 "$RST/$RH-events.log"
 rrun
 ok "report.run: without the stamp of the last copy the log is copied once, and the stamp is written" \
   '[ "$(stat -c %Y "$RST/$RH-events.log")" -gt "$(date -d 2021-01-01 +%s)" ] && [ -s $OTR_LIB/events-sent ]'
-# the folder is not looked for in the domain any more: no folder in the settings, only the credentials, nothing is
-# mounted
+# the folder is only what the settings name: without it, credentials alone mount nothing
 rm -f "$RT/mount.calls" $OTR_LIB/share-from-domain
 : >$OTR_LOG/report.log
 : >"$OTR_CONF"

@@ -4,6 +4,8 @@
 vpn() { vm_ssh "sudo -n /opt/openthinrdp/vpn.sh $*" 2>&1; }
 vpn_says() { vpn status | grep -qE "$1"; }
 reached() { gssh ping -c1 -W2 "$1" >/dev/null; }
+# no reply to a ping the device did send
+unreached() { absent "ping -c1 -W2 $1" gssh; }
 # setting SETTING=VALUE...: written on the running device, then applied
 setting() {
   local s
@@ -33,7 +35,7 @@ scenario() {
 
   setting VPN=wireguard "VPN_SERVER=10.0.2.2:$udp" "VPN_SERVER_KEY=$(docker exec "$ct" cat /k/wg.pub)" \
     VPN_ADDRESS=10.9.0.2/24
-  check "the OpenVPN tunnel is gone" eval '! reached 10.8.0.1'
+  check "the OpenVPN tunnel is gone" unreached 10.8.0.1
   need 300 "the key of the device is made" eval 'vpn pubkey | grep -q ='
   pub=$(vpn pubkey | tail -1 | tr -d '\r')
   docker exec "$ct" wg set wg0 peer "$pub" allowed-ips 10.9.0.2/32
@@ -50,7 +52,7 @@ scenario() {
   need 180 "after a restart the tunnel is back" reached 10.9.0.1
   no_failed_units
   setting VPN=off
-  check "switched off: no tunnel" eval '! reached 10.9.0.1'
+  check "switched off: no tunnel" unreached 10.9.0.1
   check "and it says so" vpn_says '^off'
   journal_clean
   vm_off

@@ -1,5 +1,7 @@
 # Shared by every scenario: failures, waits and checks. Sourced, never run.
 # A scenario fails with "fail"; "notrun" is a failure too: a check that could not run is never a pass.
+# shellcheck source=../../lib-absent.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../lib-absent.sh"
 say() { echo "[$(date +%T)] $*"; }
 fail() {
   say "FAIL: $*"

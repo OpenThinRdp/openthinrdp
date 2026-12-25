@@ -55,7 +55,7 @@ RC=$?
 CUR=$(cat $OTR_LIB/update-version 2>/dev/null || cat $OTR/VERSION)
 ok "install.sh, a device before 0.4.3 without a management folder: 0.4.4 is fetched, checked and installed by itself" \
   '[ "$(cat $OTR/VERSION)" = 0.4.4 ] &&
-  ! printf "%s\n" "$R" | grep -q FELLTHROUGH && [ ! -f $NU/github-checked ] &&
+  lacks "$R" FELLTHROUGH && [ ! -f $NU/github-checked ] &&
     grep -q "software update 0.4.4 (the step before a newer release) installed" $OTR_EVENTS'
 ok "install.sh: the package still ends in error, last line says why, so the old updater does not record the release" \
   '[ $RC != 0 ] &&
@@ -196,7 +196,7 @@ K=p@example.invalid
 : >$OTR_EVENTS
 notice_now
 ok "notice: one signed by another key is ignored, said once in the events; the last good notice stays" \
-  '[ "$(nrun id)" = sec-1 ] && grep -q "security notice ignored" $OTR_EVENTS && ! grep -q evil $OTR_LIB/notice.txt'
+  '[ "$(nrun id)" = sec-1 ] && grep -q "security notice ignored" $OTR_EVENTS && none evil $OTR_LIB/notice.txt'
 mknotice -i sec-2 -f 0.5.1 -t "Second notice."
 sed -i 's/^text_en=.*/text_en=Changed after signing./' $NS/NOTICE.txt
 notice_now

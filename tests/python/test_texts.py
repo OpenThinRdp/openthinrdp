@@ -1,12 +1,16 @@
 """The language files: read as text, never run; English where a translation has nothing that fits."""
 
+import ast
+import re
 import tempfile
 import unittest
-from unittest import mock
+from collections.abc import Iterator
 from pathlib import Path
+from unittest import mock
 
 import fakes
 from otr import paths, texts
+from otr.settings import schema
 
 ENGLISH = "LANG_NAME = E\nSIGNIN = Sign in\nHELP_X = c\nNEXT = Next\nHI = Hello %s\n"
 
@@ -53,6 +57,32 @@ class Files(unittest.TestCase):
         self.assertEqual(texts.Texts("xx").say("SIGNIN"), evil)
 
 
+ROOT = Path(__file__).resolve().parents[2]
+# a constant of the program that is a text: what is handed to say, show, ask or choose, and every word of these families
+# (a refusal is often carried as a word to where it is said)
+SAYING = ("say", "show", "ask", "choose")
+KEY = re.compile(r"[A-Z][A-Z0-9]*(_[A-Z0-9]+)*")
+FAMILY = re.compile(r"(BAD|BT|E|F|H|HX|INST|K|P|T|WP)_[A-Z0-9_]*[A-Z0-9]")
+
+
+def constants(node: ast.AST) -> Iterator[str]:
+    for child in ast.walk(node):
+        if isinstance(child, ast.Constant) and isinstance(child.value, str) and KEY.fullmatch(child.value):
+            yield child.value
+
+
+def of_the_code() -> set[str]:
+    """The keys of the texts the program names."""
+    found: set[str] = set()
+    for file in (ROOT / "rootfs/opt/openthinrdp/otr").rglob("*.py"):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and node.args and getattr(node.func, "attr", "") in SAYING:
+                found.update(constants(node.args[0]))
+            elif isinstance(node, ast.Constant):
+                found.update(key for key in constants(node) if FAMILY.fullmatch(key))
+    return found
+
+
 class Command(unittest.TestCase):
     def test_without_a_key_the_usage(self) -> None:
         with mock.patch("sys.stderr"):
@@ -60,31 +90,32 @@ class Command(unittest.TestCase):
 
 
 class Image(unittest.TestCase):
-    """The texts some pages need are in every language of the image, not left in English."""
+    """Every text the program names is in every language of the image, not left in English or nowhere."""
 
-    def test_translated(self) -> None:
-        keys = (
-            "BAD_HEALED",
-            "BAD_WIFIKEYLOST",
-            "LIVE_UNSAVED",
-            "LIVE_SAVING",
-            "F_SESSIONBAR",
-            "H_SESSIONBAR",
-            "F_CLOSEKEY",
-            "BAD_CLOSEKEY",
-            "WP_ADDED",
-            "WP_FORGET",
-            "WP_FORGOTTEN",
-            "WP_AWAY",
-            "WP_KNOWN_MAIN",
-            "WP_KNOWN_EXTRA",
-        )
-        languages = sorted((paths.HOME / "lang").glob("*.txt"))
-        self.assertGreater(len(languages), 1)
-        for language in languages:
-            found = dict(texts._entries(language.read_text(encoding="utf-8")))
-            with self.subTest(language.stem):
-                self.assertEqual([key for key in keys if not found.get(key)], [])
+    def setUp(self) -> None:
+        files = sorted((ROOT / "translations").glob("*.txt"))
+        self.languages = {file.stem: dict(texts._entries(file.read_text(encoding="utf-8"))) for file in files}
+        self.assertGreater(len(self.languages), 1)
+
+    def test_the_keys_of_the_code(self) -> None:
+        keys = of_the_code()
+        self.assertLessEqual({"BAD_HEALED", "BAD_CLOSEKEY", "LIVE_UNSAVED", "E_NOUSER"}, keys)
+        for code, found in self.languages.items():
+            with self.subTest(code):
+                self.assertEqual(sorted(key for key in keys if not found.get(key)), [])
+
+    def test_every_section_and_field_of_the_settings_page_has_a_name(self) -> None:
+        nameless = []
+        for section, items in schema.load().pages.items():
+            for code, found in self.languages.items():
+                if section != "-" and not found.get(section):
+                    nameless.append(f"{code}: {section}")
+                for item in items:
+                    key, _, text = item.partition("@")[0].partition("=")
+                    name = text or key
+                    if key != "SHARE_TEST" and not any(map(found.get, (f"F_{name}", f"SEC_{name}", f"Label_{key}"))):
+                        nameless.append(f"{code}: {item}")
+        self.assertEqual(nameless, [])
 
 
 if __name__ == "__main__":

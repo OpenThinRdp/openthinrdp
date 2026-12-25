@@ -85,8 +85,11 @@ stand_in_key() {
 # update_failed: the event of an update that failed (the step before a newer release ends with one that is not)
 update_failed() { gssh "sudo -n grep -E 'software update .*FAILED' /var/log/openthinrdp/events.log" |
   grep -v 'as the step before' | tail -1 | grep .; }
-version_is() { [ "$(gssh cat /opt/openthinrdp/VERSION)" = "$1" ]; }
-update_done() { version_is "$V" && ! gssh systemctl is-active -q openthinrdp-update; }
+# version_is VERSION [CHANNEL]: the one installed, asked over CHANNEL (the ssh of the VM of the scenario unless said)
+version_is() { [ "$("${2:-gssh}" cat /opt/openthinrdp/VERSION)" = "$1" ]; }
+# the unit of the update has ended (nothing said: the device could not be asked)
+update_ended() { case "$(gssh systemctl is-active openthinrdp-update)" in inactive | failed) true ;; *) false ;; esac; }
+update_done() { version_is "$V" && update_ended; }
 # wait_update: until the device runs the version under test. A device before 0.5.0 asks on its screen before a major
 # update: answered yes. The check is asked again (the 3 hours between two questions do not count here)
 wait_update() {
@@ -136,8 +139,10 @@ updated_checks() {
   check "xfreerdp3 starts" gssh "xfreerdp3 /version | grep -q 'FreeRDP version'"
   # every client package of FreeRDP the release carries is installed at its version (freerdp-x11 since 3.34, where
   # freerdp3-x11 only holds the name)
-  local deb name want
-  for deb in $(tar -tzf "${1:-$PKG}"/*.tar.gz | grep -E '^\./debs/amd64/freerdp3?-x11_'); do
+  local deb name want debs
+  debs=$(tar -tzf "${1:-$PKG}"/*.tar.gz | grep -E '^\./debs/amd64/freerdp3?-x11_')
+  [ -n "$debs" ] || fail "the package carries no client package of FreeRDP (debs/amd64/freerdp*-x11_*)"
+  for deb in $debs; do
     deb=${deb##*/}
     name=${deb%%_*}
     want=${deb#*_}
@@ -164,9 +169,9 @@ network_is() {
   [ "$1" = new ] || unit=networking
   need 180 "the $1 network ($unit)" gssh "systemctl is-active -q $unit"
   if [ "$1" = new ]; then
-    check "the old dhcpcd is gone" gssh "! pgrep -x dhcpcd"
+    check "the old dhcpcd is gone" absent "pgrep -x dhcpcd" gssh
   else
-    check "networkd not started" gssh "! systemctl is-active -q systemd-networkd"
+    check "networkd not started" gssh "test \$(systemctl is-active systemd-networkd) = inactive"
   fi
   check "the same address" gssh "ip -4 -o addr show scope global | grep -qw 10.0.2.15"
 }

@@ -23,8 +23,7 @@ reportrun
 ok "report: a session open is in the status with its user, and the transport in use" \
   'grep -qx "SESSION=active (alice)" /run/openthinrdp-status.txt &&
   grep -q "^TRANSPORT=.*(in use: tcp" /run/openthinrdp-status.txt'
-# the names only from /etc/hosts: the DNS of the machine running the tests may know a name for any address (the one
-# of the GitHub runners answered for 10.9.8.6 once)
+# the names only from /etc/hosts: a DNS may give a name to any private address (the one of the GitHub runners does)
 mkdir -p $S/hosts-only
 printf '#!/bin/bash\n[ "$1" = hosts ] && awk -v a="$2" '"'"'$1 == a {print; f = 1} END {exit !f}'"'"' /etc/hosts\n' \
   >$S/hosts-only/getent
@@ -43,24 +42,33 @@ ok "report: the server of the session by its address when the DNS has no name fo
 printf '%s\n' '$(touch /tmp/otr-pwnv):3389' >$OTR_KRUN/kiosk.vm
 reportrun
 ok "report: a server file that is not an address gives no line and runs nothing" \
-  '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt && [ ! -e /tmp/otr-pwnv ]'
+  'none "^SESSION_SERVER=" /run/openthinrdp-status.txt && [ ! -e /tmp/otr-pwnv ]'
 rm -f $OTR_KRUN/kiosk.vm /tmp/hosts.otr
 sess_off
 reportrun
-ok "report: no session, SESSION=none" '! grep -q "^SESSION_SERVER=" /run/openthinrdp-status.txt &&
+ok "report: no session, SESSION=none" 'none "^SESSION_SERVER=" /run/openthinrdp-status.txt &&
   grep -qx "SESSION=none" /run/openthinrdp-status.txt &&
   grep -q "^TRANSPORT=.*(in use: no session" /run/openthinrdp-status.txt'
 rm -rf $S
 # --- the hours of the updates (UPDATE_HOURS), the report for the inventory and the peripherals, the sign-in times
 ok "UPDATE_HOURS: from-to hours or empty" 'printf "UPDATE_HOURS=2-5\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
   grep -qx "UPDATE_HOURS=2-5" && printf "UPDATE_HOURS=02:00\n" > "$T" &&
-  ! $OTR/save-config.sh "$T" --print >/dev/null 2>&1'
+  refuses $OTR/save-config.sh "$T" --print'
+# what the firmware of this PC says of itself: values of the test, in a /sys of its own
+DMI=$(mktemp -d)
+mkdir -p $DMI/class/dmi/id
+for f in sys_vendor=Acme "product_name=Thin 9" product_serial=SN123 bios_version=1.2.3 bios_date=04/05/2026; do
+  echo "${f#*=}" >$DMI/class/dmi/id/${f%%=*}
+done
+const $OTR/otr/hardware.py SYS "Path(\"$DMI\")"
 reportrun
+const_back $OTR/otr/hardware.py
+rm -rf $DMI
 ok "report: model, serial number and BIOS for the inventory, the peripherals by kind, the jobs" \
-  'grep -q "^HW_MODEL=" /run/openthinrdp-status.txt &&
-  grep -q "^HW_SERIAL=" /run/openthinrdp-status.txt && grep -q "^BIOS=" /run/openthinrdp-status.txt &&
-    grep -q "^PERIPHERALS=" /run/openthinrdp-status.txt &&
-  grep -q "^JOBS=" /run/openthinrdp-status.txt'
+  'grep -qx "HW_MODEL=Acme Thin 9" /run/openthinrdp-status.txt &&
+  grep -qx "HW_SERIAL=SN123" /run/openthinrdp-status.txt &&
+  grep -qx "BIOS=1.2.3 04/05/2026" /run/openthinrdp-status.txt &&
+    grep -q "^PERIPHERALS=" /run/openthinrdp-status.txt && grep -q "^JOBS=" /run/openthinrdp-status.txt'
 ok "the parts installed at their first use are not in the package list of the image" \
   'L=$(pkg_list amd64 /src/image/packages.list) && [ -n "$L" ] &&
-  ! grep -qx -E "pcscd|bluez|openvpn|wireguard-tools|chromium" <<<"$L"'
+  none -x -E "pcscd|bluez|openvpn|wireguard-tools|chromium" <<<"$L"'

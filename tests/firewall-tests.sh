@@ -50,7 +50,7 @@ ok "firewall: nothing forwarded" \
   'nft list chain inet openthinrdp forward | grep -q "hook forward priority filter; policy drop;"'
 ip link del otrfw0
 ok "firewall: the rules of others left alone (no flush of the whole ruleset)" \
-  '! grep -qE "^[[:space:]]*flush ruleset" $FWR && nft add table inet other && nft -f $FWR && nft list tables |
+  'none -E "^[[:space:]]*flush ruleset" $FWR && nft add table inet other && nft -f $FWR && nft list tables |
   grep -q "inet other" && nft delete table inet other'
 ok "firewall: the service loads this file before the network, reloads it, and its stop removes the table" \
   'U=/etc/systemd/system/openthinrdp-firewall.service &&

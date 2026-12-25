@@ -12,7 +12,7 @@ bs() { (
 mkdir -p $F/here/site.example $F/sites/acme
 touch $F/here/site.example/build.conf $F/sites/acme/build.conf
 ok "the image: a site folder that is not there stops the build, the example is for no folder at all" \
-  '! bs $F/sites/acm && [ "$(bs "")" = $F/here/site.example ]'
+  'exits 1 bs $F/sites/acm && [ "$(bs "")" = $F/here/site.example ]'
 ok "the image: a relative site folder is mounted by its whole path" \
   '[ "$(bs sites/acme)" = $F/sites/acme ] && [ "$(bs acme 2>/dev/null)" = "" ]'
 rm -rf $F
@@ -33,7 +33,7 @@ ok "the image: the zone, the keyboard and the locale of build.conf are set when 
   'lang Europe/Rome it,us it_IT.UTF-8 && grep -q "^it_IT.UTF-8 UTF-8" $LG/etc/locale.gen'
 for a in "Europe/Roma it it_IT.UTF-8" "zone.tab it it_IT.UTF-8" "Europe/Rome itt it_IT.UTF-8" \
   "Europe/Rome it,itt it_IT.UTF-8" "Europe/Rome it it_IT.utf8"; do
-  ok "the image: build.conf with $a stops the build" '! lang $a'
+  ok "the image: build.conf with $a stops the build" 'exits 1 lang $a'
 done
 rm -rf $LG
 # the commit the sources are of: a new file is a change, and a git that fails says nothing is known
@@ -43,8 +43,8 @@ printf '%s\n' '#!/bin/sh' 'case "$1" in rev-parse) printf "%040d\n" 1 ;; diff) e
 chmod +x $CM/git
 cm() { PATH=$CM:$PATH GS=$1 GR=$2 bash /src/image/commit.sh; }
 ok "the image: a new file not in git marks the commit -dirty, a clean tree does not" \
-  'cm "?? rootfs/new\n" 0 | grep -q -- -dirty && ! cm "" 0 | grep -q -- -'
-ok "the image: git status that fails: the commit is not said to be clean" '! cm "" 128 | grep -qx "0\{39\}1"'
+  'cm "?? rootfs/new\n" 0 | grep -q -- -dirty && lacks "$(cm "" 0)" -- -'
+ok "the image: git status that fails: the commit is not said to be clean" 'cm "" 128 | grep -q -- -dirty'
 rm -rf $CM
 # the packages a site brings, and the lists of the image: none left out without a word
 PD=$(mktemp -d)
@@ -59,10 +59,10 @@ debs_of() { (
 ok "the image: the packages of a site for this architecture, the others said" \
   'debs_of | grep -q "skipped (not amd64): other.deb" && [ -f $PD/out/own.deb ] && [ ! -e $PD/out/other.deb ]'
 echo broken >$PD/in/bad.deb
-ok "the image: a package of a site that cannot be read stops the build" '! debs_of'
+ok "the image: a package of a site that cannot be read stops the build" 'exits 1 debs_of'
 echo pciutils >$PD/b/image/packages.list
-# a shell of its own: inside "!" errexit would be off
-ok "the image: a package list that is not there stops the build" '! B=$PD/b LOCALE=en_US.UTF-8 bash -c \
+# a shell of its own: inside a check errexit is off
+ok "the image: a package list that is not there stops the build" 'B=$PD/b LOCALE=en_US.UTF-8 exits 2 bash -c \
   "set -euo pipefail; . /src/image/common.sh; mmdebstrap() { :; }; otr_rootfs amd64 $PD/out" 2>/dev/null'
 rm -rf $PD
 # x11-tools built from another recipe are built again
@@ -106,18 +106,18 @@ fwc() { (
 ) >$BD/out 2>&1; }
 ok "ISO check: the system without the firmware files, the firmware squashfs with all of them: passes" 'fwc'
 echo usr/lib/firmware/b.bin >>$BD/sys
-ok "ISO check: a firmware file left in the system fails it, named" '! fwc &&
+ok "ISO check: a firmware file left in the system fails it, named" 'exits 1 fwc &&
   grep -q "firmware files still in .*/sys: usr/lib/firmware/b.bin" $BD/out'
 printf 'usr/bin/x\n' >$BD/sys
 echo usr/lib/firmware/a.bin >$BD/fw
-ok "ISO check: a file missing from the firmware squashfs fails it, named" '! fwc &&
+ok "ISO check: a file missing from the firmware squashfs fails it, named" 'exits 1 fwc &&
   grep -q "lacks files: usr/lib/firmware/b.bin" $BD/out'
 cp $BD/list $BD/fw
 rm $BD/sys
-ok "ISO check: a system squashfs that cannot be read fails it (not \"no firmware in it\")" '! fwc &&
+ok "ISO check: a system squashfs that cannot be read fails it (not \"no firmware in it\")" 'exits 1 fwc &&
   grep -q "cannot be listed: Could not open" $BD/out'
 : >$BD/sys
-ok "ISO check: an empty list fails it" '! fwc && grep -q "cannot be listed" $BD/out'
+ok "ISO check: an empty list fails it" 'exits 1 fwc && grep -q "cannot be listed" $BD/out'
 # the FreeRDP of an image: without ours it is not built
 frp() { (
   OTR=$BD/frp
@@ -129,8 +129,8 @@ mkdir -p $BD/frp
 printf '#!/bin/sh\necho "$*" >%s/asked; exit $FRP\n' $BD/frp >$BD/frp/run
 chmod +x $BD/frp/run
 ok "image: no image without the FreeRDP of OpenThinRDP" \
-  '[ "$(FRP=0 frp)" = built ] && [ "$(cat $BD/frp/asked)" = "updates.packages freerdp" ] && ! o=$(FRP=1 frp) &&
-    [ -z "$o" ]'
+  '[ "$(FRP=0 frp)" = built ] && [ "$(cat $BD/frp/asked)" = "updates.packages freerdp" ] && o=$(FRP=1 exits 1 frp) &&
+    [ "$o" = "" ]'
 # the signature of a release, with keys of the test
 (
   export GNUPGHOME=$BD/gpg
@@ -149,16 +149,16 @@ latest 9.1.0
 ok "release signature: LATEST.txt of the version of the tag, with the project's signature, gets the post-quantum one" \
   'sigrel v9.1.0 && pq_verify $BD/r/LATEST.txt $BD/r/LATEST.txt.mldsa $BD/keys/openthinrdp-release-mldsa.pem'
 latest 9.0.0
-ok "release signature: an older signed LATEST.txt attached to a newer release is not signed" '! sigrel v9.1.0 &&
+ok "release signature: an older signed LATEST.txt attached to a newer release is not signed" 'exits 1 sigrel v9.1.0 &&
   grep -q "is of version 9.0.0: not signed" $BD/out && [ ! -e $BD/r/LATEST.txt.mldsa ]'
 latest 9.1.0
 echo "security=yes" >>$BD/r/LATEST.txt
-ok "release signature: a LATEST.txt changed after its signature is not signed" '! sigrel v9.1.0 &&
+ok "release signature: a LATEST.txt changed after its signature is not signed" 'exits 1 sigrel v9.1.0 &&
   grep -q "no good signature of the project key" $BD/out && [ ! -e $BD/r/LATEST.txt.mldsa ]'
 latest 9.1.0
 mv $BD/keys/openthinrdp-release-mldsa.pem $BD/pq.pem
 ok "release signature: without the public key the devices have, there is nothing to compare with: not signed" \
-  '! sigrel v9.1.0 && [ ! -e $BD/r/LATEST.txt.mldsa ]'
+  'exits 1 sigrel v9.1.0 && [ ! -e $BD/r/LATEST.txt.mldsa ]'
 mv $BD/pq.pem $BD/keys/openthinrdp-release-mldsa.pem
 # the source of a package of Debian, from an archive that is a folder
 SRC=$BD/archive/pool/main/t/tool
@@ -175,12 +175,12 @@ fetch() (
 ) >$BD/out 2>&1
 ok "Debian source: the version asked, by the sum of its .dsc, unpacked in a folder of its name" \
   'fetch "$(sha256sum <$SRC/tool_1.dsc | cut -d" " -f1)" && [ -s $BD/unpack/tool/tool_1.debian.tar.xz ]'
-ok "Debian source: another sum stops the build, nothing is unpacked" '! fetch 1234 &&
+ok "Debian source: another sum stops the build, nothing is unpacked" 'exits 1 fetch 1234 &&
   grep -q "tool 1 not found with its SHA-256" $BD/out && [ ! -e $BD/unpack/tool ]'
 # the workflow cannot run here (GitHub): source checks of what protects the key
 W=/src/.github/workflows/release-pq-sign.yml
 ok "release workflow: action by commit, image by digest, no network with the key mounted, signed by sign-release.sh" \
-  '! grep -E "uses: " $W | grep -vqE "uses: [^@]+@[0-9a-f]{40}( |$)" &&
+  'lacks "$(grep -E "uses: " $W)" -vE "uses: [^@]+@[0-9a-f]{40}( |$)" &&
   grep -q "FROM debian:trixie@sha256:[0-9a-f]\{64\}" $W &&
   [ "$(grep -c "docker run" $W)" = 1 ] && grep -q "docker run --rm --network none " $W &&
     grep -q "bash /src/management/publish/sign-release.sh \"\$TAG\" /w/r /w/k.pem" $W &&

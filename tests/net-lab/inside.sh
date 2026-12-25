@@ -15,11 +15,12 @@ addr() { ip -4 -o addr show dev "${1:-enlan0}" scope global 2>/dev/null | awk '{
 record() { cat /var/lib/openthinrdp/network 2>/dev/null; }
 reaches() { python3 -c 'import socket; socket.create_connection(("server.corp.local", 445), 3)' 2>/dev/null; }
 old_is_back() { [ "$(systemctl is-enabled networking.service)" != masked ] && pgrep -x dhcpcd >/dev/null &&
-  ! systemctl is-active -q systemd-networkd &&
-  ! dpkg -s systemd-resolved 2>/dev/null | grep -q '^Status: install ok installed' && [ ! -L /etc/resolv.conf ]; }
+  [[ $(systemctl is-active systemd-networkd) =~ ^(inactive|failed)$ ]] &&
+  lacks "$(dpkg-query -W -f '${Package} ${db:Status-Status}\n')" -x 'systemd-resolved installed' &&
+  [ ! -L /etc/resolv.conf ]; }
 on_new() { [ "$(systemctl is-enabled networking.service)" = masked ] &&
   systemctl is-active -q systemd-networkd systemd-resolved &&
-  ! pgrep -x dhcpcd >/dev/null && [ -L /etc/resolv.conf ]; }
+  absent "pgrep -x dhcpcd" bash -c && [ -L /etc/resolv.conf ]; }
 OTR=/opt/openthinrdp
 NET="$OTR/run net.migrate"
 
@@ -167,12 +168,12 @@ if ip link add wgt type wireguard 2>/dev/null; then
       ip route get 10.9.0.1 | grep -q enlan0'
   ok "the key only in memory, for root and networkd" \
     '[ "$(stat -c "%a %G" /run/systemd/network/40-otr-wg.netdev)" = "640 systemd-network" ] &&
-      ! grep -rq PrivateKey /etc/systemd/network'
+      none -r PrivateKey /etc/systemd/network'
   ok "status" '$OTR/vpn.sh status | grep -q "^wireguard: up, last handshake"'
   printf 'DOMAIN=corp.local\n' >/etc/openthinrdp/openthinrdp.conf
   $OTR/vpn.sh apply
   ok "off: the tunnel and its rules gone" \
-    '! ip link show otr-wg >/dev/null 2>&1 && upto "! ip rule | grep -q 51820" && upto reaches'
+    'absent "ip link show otr-wg" bash -c && upto "lacks \"\$(ip rule)\" 51820" && upto reaches'
 else echo "skip WireGuard: no kernel support"; fi
 
 echo "--- back to a version from before networkd"

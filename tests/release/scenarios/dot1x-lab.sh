@@ -2,7 +2,7 @@
 # The 802.1X lab (tests/lab-8021x), wired and Wi-Fi.
 scenario() {
   local lab=$ROOT/tests/lab-8021x
-  [ -z "$(docker ps -aq -f name='^d1x-')" ] ||
+  silent docker ps -aq -f name='^d1x-' ||
     notrun "the lab's containers (d1x-*) exist already: another run of the lab on this machine"
   sudo -n modprobe -n mac80211_hwsim 2>/dev/null || notrun "no mac80211_hwsim module: the Wi-Fi part cannot run"
   sudo -n "$lab/lab.sh" image || notrun "the lab image could not be built"

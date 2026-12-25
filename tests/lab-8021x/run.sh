@@ -111,7 +111,8 @@ set_settings DOT1X=peap EAP_IDENTITY=thinuser EAP_ANONYMOUS=anonymous@lab.exampl
 # the state of step 9 says the same words: a failure said after this mark; the switch is silent for a minute after one
 upto 'in_device sed -n "/===== 10 PEAP/,\$p" /var/log/openthinrdp/events.log | grep -q "802.1X: failed on eth0"' 90
 ok "PEAP, other name: refused before the password, no hour of wait" \
-  'state | grep -q "Domain suffix mismatch" && ! in_device ls /run/openthinrdp/dot1x/eth0.hold >/dev/null 2>&1'
+  'state | grep -q "Domain suffix mismatch" &&
+    absent "test -e /run/openthinrdp/dot1x/eth0.hold" in_device sh -c'
 
 mark "11-13 through FreeRADIUS"
 docker exec d1x-auth /lab/radius.sh >/dev/null && authenticator hostapd server radius && authenticator flap 1
@@ -147,11 +148,11 @@ ok "the certificate arrives: authenticated without touching anything else" \
 mark "15 off"
 set_settings DOT1X=off
 upto '[ "$(state)" = off ]' 20
-ok "off: no supplicant" '[ "$(state)" = off ] && ! in_device pgrep -f "wpa_supplicant -D wired" >/dev/null'
+ok "off: no supplicant" '[ "$(state)" = off ] && absent "pgrep -f \"[w]pa_supplicant -D wired\"" in_device sh -c'
 ok "secrets: never in the settings, the status or the events" \
   'in_device /opt/openthinrdp/run report.run >/dev/null 2>&1;
-    ! in_device grep -rqE "Secret-Pw1|Wrong-Pw9|PRIVATE KEY" /etc/openthinrdp/openthinrdp.conf \
-      /run/openthinrdp-status.txt /var/log/openthinrdp/events.log'
+    absent "grep -rqE \"Secret-Pw1|Wrong-Pw9|PRIVATE KEY\" /etc/openthinrdp/openthinrdp.conf \
+      /run/openthinrdp-status.txt /var/log/openthinrdp/events.log" in_device sh -c'
 
 if [ "${WIFI:-1}" = 1 ] && modprobe -n mac80211_hwsim 2>/dev/null; then
   "$LAB/lab.sh" wifi-up >/dev/null
@@ -181,11 +182,13 @@ if [ "${WIFI:-1}" = 1 ] && modprobe -n mac80211_hwsim 2>/dev/null; then
   ok "Wi-Fi WPA2-Enterprise without PMF: connected" \
     'wifi_state | grep -q "^key_mgmt=WPA2/IEEE 802.1X/EAP" && wifi_state | grep -q "^selectedMethod=25"'
   mark "W5 an access point with a server of another name"
+  # (only what the supplicant says from here on: the wired steps before said the same words)
+  since=$(in_device date +@%s)
+  w5_said() { in_device journalctl -q --no-pager -t wpa_supplicant --since "$since"; }
   authenticator wlan other-server "WPA-EAP WPA-EAP-SHA256" 1
-  upto 'in_device journalctl -q --no-pager -t wpa_supplicant | grep -q "Domain suffix mismatch"' 40
+  upto 'w5_said | grep -q "Domain suffix mismatch"' 40
   ok "Wi-Fi, server of another name: not connected, the certificate refused" \
-    '! wifi_state | grep -q "^wpa_state=COMPLETED" && in_device journalctl -q --no-pager -t wpa_supplicant |
-      grep -q "Domain suffix mismatch"'
+    'lacks "$(wifi_state)" "^wpa_state=COMPLETED" && w5_said | grep -q "Domain suffix mismatch"'
   in_device /opt/openthinrdp/run report.run >/dev/null 2>&1
   ok "Wi-Fi: the report says the network is enterprise" \
     'in_device grep -q "^WIFI_STATUS=.*(802.1X PEAP)" /run/openthinrdp-status.txt'

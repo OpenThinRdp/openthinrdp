@@ -58,7 +58,7 @@ later
 touch -d "-11 min" $L/stats-errors-sent
 drop
 $OTR/run stats
-ok "anonymous data: the first desktop never again" '[ "$(sent)" = 8 ] && ! evs | grep -qw otr_first'
+ok "anonymous data: the first desktop never again" '[ "$(sent)" = 8 ] && lacks "$(evs)" -w otr_first'
 kill $GS 2>/dev/null
 wait $GS 2>/dev/null
 rm -rf "$SB" $L/stats-sent $L/stats-version $L/stats-errors-sent $L/stats-errors-checked $L/stats-first-connection

@@ -27,10 +27,21 @@ export PYL OTR
 PYT=$(cd /src/tests/python && printf '%s\n' test_*.py | nl -v 100 | xargs -P 12 -L 1 bash -c 'py_file "$@"' - | sort -nr)
 echo "Python tests, the slowest files: $(head -5 <<<"$PYT" | awk '{ printf "%s %s s, ", $3, $1 }')"
 for f in $(awk '$2 != 0 { print $3 }' <<<"$PYT"); do cat "$PYL/$f.log"; done
+# ran_some LOG: at least one test of that file was run; a file skipped whole says OK too
+ran_some() {
+  awk '/^Ran [0-9]+ test/ { n = $2 } match($0, /skipped=[0-9]+/) { s = substr($0, RSTART + 8, RLENGTH - 8) }
+    END { exit !(n - s > 0) }' "$1"
+}
+printf 'Ran 2 tests in 0.1s\n\nOK (skipped=2)\n' >"$PYL/all.sample"
+printf 'Ran 2 tests in 0.1s\n\nOK (skipped=1)\n' >"$PYL/one.sample"
+ok "a file of Python tests that are all skipped does not count as passed" \
+  'exits 1 ran_some "$PYL/all.sample" && ran_some "$PYL/one.sample"'
+PYIDLE=$(for f in "$PYL"/*.log; do ran_some "$f" || basename "$f" .log; done)
+[ -z "$PYIDLE" ] || echo "Python tests, no test run in: $PYIDLE"
 PYN=$(cat "$PYL"/*.log | awk '/^Ran [0-9]+ test/ { n += $2 } END { print n + 0 }')
 ok "Python package: its $PYN unit tests, in every file of them" \
   '[ $(grep -cE "^[0-9]+ 0 " <<<"$PYT") = $(ls /src/tests/python/test_*.py | wc -l) ] &&
-    [ $(grep -lE "^Ran [1-9]" "$PYL"/*.log | wc -l) = $(ls /src/tests/python/test_*.py | wc -l) ]'
+    [ -z "$PYIDLE" ]'
 rm -rf "$PYL"
 LIM=$(PYTHONDONTWRITEBYTECODE=1 python3 /src/tests/python/limits.py /src 2>&1)
 LIMR=$?

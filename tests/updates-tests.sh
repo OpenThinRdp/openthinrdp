@@ -128,7 +128,7 @@ rm -rf $U/pkg-* $U/attempts-*
 ok "the device reports the fingerprint of its site key" \
   '[ "$(key_fingerprint /etc/openthinrdp/update-key.asc)" = "$(gpg --with-colons --fingerprint s@example.invalid | '\
 'awk -F: "/^fpr/{print \$10; exit}")" ] &&
-  ! key_fingerprint /nonexistent'
+  exits 1 key_fingerprint /nonexistent'
 gpg -q --armor --export x@example.invalid >/tmp/x-pub.asc
 cp /etc/openthinrdp/update-key.asc /tmp/s-pub.asc
 : >$OTR_EVENTS
@@ -139,8 +139,8 @@ ok "site-key.sh: a public key sent by the manager is installed and logged" '$OTR
 ok "site-key.sh: a secret key or anything else is refused, the key in place stays" \
   'gpg -q --batch --pinentry-mode loopback --passphrase "" --armor --export-secret-keys x@example.invalid > '\
 '/tmp/x-sec.asc;
-  ! $OTR/site-key.sh install < /tmp/x-sec.asc >/dev/null &&
-  ! echo garbage | $OTR/site-key.sh install >/dev/null &&
+  refuses $OTR/site-key.sh install < /tmp/x-sec.asc &&
+  echo garbage | refuses $OTR/site-key.sh install &&
     [ "$($OTR/site-key.sh show)" = "$(key_fingerprint /tmp/x-pub.asc)" ]'
 $OTR/site-key.sh install </tmp/s-pub.asc >/dev/null
 rm -f /tmp/x-pub.asc /tmp/x-sec.asc /tmp/s-pub.asc
@@ -148,13 +148,13 @@ ok "UPDATE_KEY site or any" '$OTR/save-config.sh "$T" --print >/dev/null 2>&1; p
   $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=site" &&
   printf "UPDATE_KEY=garbage\n" > "$T" && $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_KEY=any"'
 ok "UPDATE_FROM share needs a management folder (with no credentials file: the account case is in settings-tests)" \
-  'CF=$OTR_ETC/smb.cred; [ -f "$CF" ] && mv "$CF" "$CF.k"; ! check x "$(printf "UPDATE_FROM=share
+  'CF=$OTR_ETC/smb.cred; [ -f "$CF" ] && mv "$CF" "$CF.k"; refused x "$(printf "UPDATE_FROM=share
 MGMT_SHARE=
 ")"; r=$?; [ -f "$CF.k" ] && mv "$CF.k" "$CF"; [ $r = 0 ]'
 # UPDATE_TO: one version, also an older one (pilot groups, going back)
 ok "UPDATE_TO latest or a version" 'printf "UPDATE_TO=Ultima\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
   grep -qx "UPDATE_TO=latest" && printf "UPDATE_TO=0.1.20\n" > "$T" &&
-  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=0.1.20" && ! check x "UPDATE_TO=0.1 20!"'
+  $OTR/save-config.sh "$T" --print 2>&1 | grep -qx "UPDATE_TO=0.1.20" && refused x "UPDATE_TO=0.1 20!"'
 to() {
   sed -i '/^UPDATE_TO=/d' $OTR_CONF
   [ -n "$1" ] && echo "UPDATE_TO=$1" >>$OTR_CONF
@@ -273,8 +273,8 @@ ok "site-key.sh install-pq: an ML-DSA-65 public key installed, shown, logged" \
   grep -q "post-quantum site key of the updates: $($OTR/site-key.sh show-pq) (was none)" $OTR_EVENTS &&
     $OTR/site-key.sh install-pq < $PQ/site.pem | grep -q "already in place"'
 ok "site-key.sh install-pq: a private key, an Ed25519 key or garbage refused, the key in place stays" \
-  '! $OTR/site-key.sh install-pq < $PQ/stranger.key >/dev/null &&
-  ! $OTR/site-key.sh install-pq < $PQ/ed.pem >/dev/null && ! echo garbage | $OTR/site-key.sh install-pq >/dev/null &&
+  'refuses $OTR/site-key.sh install-pq < $PQ/stranger.key &&
+  refuses $OTR/site-key.sh install-pq < $PQ/ed.pem && echo garbage | refuses $OTR/site-key.sh install-pq &&
     [ "$($OTR/site-key.sh show-pq)" = "$(pq_fingerprint $PQ/site.pem)" ]'
 pqclean
 release 0.6.1 s@example.invalid /tmp/share/updates
@@ -569,7 +569,7 @@ unset -f mt mtnew sgn put mkman cc
 rm -f /tmp/sc.conf /tmp/sc.conf.sig
 # major updates: LATEST.txt names the newest one (major=); crossing it needs UPDATE_MAJOR, written by the manager
 ok "UPDATE_MAJOR a version or empty" 'check x "UPDATE_MAJOR=0.4.1" && check x "UPDATE_MAJOR=" &&
-  ! check x "UPDATE_MAJOR=0.4 1!"'
+  refused x "UPDATE_MAJOR=0.4 1!"'
 echo 0.4.0 >$OTR/VERSION
 release 0.4.2 p@example.invalid /tmp/share/updates 0.4.1
 $OTR/run updates.main check /tmp/share
@@ -668,11 +668,11 @@ rm -f /usr/local/bin/systemd-run /tmp/sdrun.args /tmp/sdrun.att
 PL=/src/image/packages.list
 ok "package list on amd64: GRUB, shim and the Intel driver, nothing of the Raspberry Pi" 'pkg_list amd64 $PL |
   grep -qx grub-efi-amd64-signed && pkg_list amd64 $PL | grep -qx shim-signed &&
-  pkg_list amd64 $PL | grep -qx intel-media-va-driver && ! pkg_list amd64 $PL | grep -qx raspi-firmware &&
-    ! pkg_list amd64 $PL | grep -q "^#"'
+  pkg_list amd64 $PL | grep -qx intel-media-va-driver && lacks "$(pkg_list amd64 $PL)" -x raspi-firmware &&
+    lacks "$(pkg_list amd64 $PL)" "^#"'
 ok "package list on arm64: the Pi firmware and kernel, nothing of the PC" 'pkg_list arm64 $PL |
   grep -qx raspi-firmware && pkg_list arm64 $PL | grep -qx linux-image-arm64 &&
-  ! pkg_list arm64 $PL | grep -qE "^(grub|shim|intel-|firmware-intel|firmware-sof)"'
+  lacks "$(pkg_list arm64 $PL)" -E "^(grub|shim|intel-|firmware-intel|firmware-sof)"'
 ok "package list: what is not tied to an architecture is in both" '( for a in amd64 arm64; do pkg_list $a $PL |
   grep -qx xserver-xorg && pkg_list $a $PL | grep -qx openssh-server && pkg_list $a $PL | grep -qx firmware-realtek ||
   exit 1; done )'

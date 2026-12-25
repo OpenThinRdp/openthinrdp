@@ -3,7 +3,6 @@
 # manager): the session stays, the new kiosk is loaded when it ends and nothing of the old one is left.
 OLD_KIOSK="kiosk.sh ui.py browser.sh need.sh usb-eject.sh usb-hold.sh kiosk-after-session.sh"
 old_kiosk_gone() { gssh "cd /opt/openthinrdp && for f in $OLD_KIOSK lib/kiosk-x.sh; do [ ! -e \$f ] || exit 1; done"; }
-session_pid() { docker exec "$RDP_CT" pgrep -u tester xterm; }
 scenario() {
   local set pid
   rdp_server
@@ -20,7 +19,7 @@ scenario() {
   managed_disk "$DISK"
   # a USB stick in the device all along: the old kiosk holds it for the session
   truncate -s 64M "$S/usb.img"
-  /usr/sbin/mkfs.vfat "$S/usb.img" >/dev/null || notrun "mkfs.vfat is missing"
+  mkfs.vfat "$S/usb.img" >/dev/null || notrun "mkfs.vfat is missing"
   vm_start --fw bios --disk "$DISK" --usb "$S/usb.img"
   need 180 "ssh answers" vm_ssh true
   check "the device starts as $LAST_RELEASE" version_is "$LAST_RELEASE"
@@ -32,7 +31,7 @@ scenario() {
   publish "$S/share/updates"
   check_now
   wait_update
-  check "the session is still the same one" test "$(session_pid)" = "$pid"
+  check "the session is still the same one" same_session "$pid"
   need 120 "the session still on the screen" screen_has 'OTR.?SESSION.?OK'
   no_failed_units
 

@@ -226,7 +226,6 @@ class Rules(unittest.TestCase):
         old = "a" * 64
         self.assertEqual(said(check({"SETTINGS_PIN_SHA256": old})), ["BAD_PIN"])
         saved = {"SETTINGS_PIN_SHA256": old}
-        from otr.settings.check import Check
         for given, expected in (({"TITLE": "a"}, []), ({"SETTINGS_PIN_SHA256": "b" * 64}, ["BAD_PIN"])):
             with mock.patch.object(pin, "saved", return_value=old):
                 c = Check(given, layers(saved), SCHEMA, SettingsDevice(), lenient=False)
