@@ -1047,7 +1047,6 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = La clé du projet : les appareils qui se mettent à jour depuis GitHub installent ce qu'elle signe.
 VaultRole_own = La clé de ce site : les appareils l'acceptent dès qu'ils ont sa partie publique (update-key.asc), et avec UPDATE_KEY = site rien d'autre. Version depuis GitHub signe à nouveau les versions avec elle.
-VaultRole_unknown = Le rôle de cette clé est inconnu : le fichier de la clé du projet n'a pas pu être lu. Rien n'est signé de nouveau avec elle tant que le fichier n'est pas lisible.
 BtnVaultSign = Signer une mise à jour...
 BtnVaultSignImport = Importer la clé...
 VaultSignImportTitle = Clé de signature exportée par gpg
@@ -2829,9 +2828,11 @@ AccRemoveNeeds = Ceux-ci ont besoin d'un nouveau mot de passe, sinon ils perdent
   | Le contenu du coffre-fort reçoit une nouvelle clé, de sorte qu'une copie de l'ancien accès n'ouvre rien de nouveau. Les comptes de domaine suivent d'eux-mêmes ; ceux-ci ont maintenant besoin d'un nouveau mot de passe : {1}. Celui qui reste sans nouveau mot de passe est également supprimé.
 AccNewPasswordFor = Le nouveau mot de passe de {0}, deux fois. Annuler = cet accès est également supprimé.
 AccRemoved = Accès de {0} supprimé ; le contenu du coffre-fort a une nouvelle clé.
+AccAddLower = {0} a déjà un accès au niveau {1} : changez son niveau au lieu de l’ajouter de nouveau plus bas.
 AccNoAdminLeft = Au moins un administrateur doit conserver l'accès.
 AccLevelNotHeld = Seul un accès de niveau {0} peut accorder ce niveau : les clés de ses secrets ne sont pas ouvertes ici.
-AccLevelNeedsPassword = L'accès de {0} nécessite un mot de passe pour changer de niveau : les clés de son nouveau niveau sont scellées avec celui-ci.
+AccLevelNeedsPassword = Un mot de passe est nécessaire pour : {0}. Leurs clés sont scellées avec lui : rien n’a été modifié.
+AccLevelRenews = Abaisser le niveau de {0} renouvelle les clés des niveaux supérieurs. Ceux-ci ont aussi besoin de leur mot de passe (le leur ou un nouveau) : {1}. S’il en manque un, rien ne change.
 AccLevelPasswordFor = Le mot de passe avec lequel {0} ouvrira en tant que {1}, deux fois : le sien ou un nouveau à lui communiquer. Annuler = rien ne change.
 AccLevelsOld = Le coffre-fort est toujours celui d'avant la 1.2.0 : chaque accès ouvre tous les secrets, quel que soit son niveau. Passé aux niveaux, un accès en lecture seule n'ouvre aucun secret et un opérateur uniquement la clé SSH des appareils et les comptes des brokers.
 AccLevelsGo = Secrets par niveau

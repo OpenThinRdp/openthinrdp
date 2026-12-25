@@ -1047,7 +1047,6 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = La clave del proyecto: los dispositivos que se actualizan desde GitHub instalan lo que ella firma.
 VaultRole_own = La clave de este sitio: los dispositivos la aceptan cuando tienen su mitad pública (update-key.asc) y, con UPDATE_KEY = site, no aceptan ninguna otra. Versión desde GitHub vuelve a firmar las versiones con ella.
-VaultRole_unknown = Se desconoce el papel de esta clave: no se pudo leer el archivo de la clave del proyecto. No se vuelve a firmar nada con ella hasta que el archivo se pueda leer.
 BtnVaultSign = Firmar una actualización...
 BtnVaultSignImport = Importar la clave...
 VaultSignImportTitle = Clave de firma exportada por gpg
@@ -2829,9 +2828,11 @@ AccRemoveNeeds = Estos necesitan una contraseña nueva; si no, pierden también 
   | El contenido de la caja fuerte recibe una clave nueva, así que una copia del acceso antiguo no abre nada nuevo. Las cuentas del dominio se ajustan solas; estas necesitan ahora una contraseña nueva: {1}. Si alguna se queda sin contraseña nueva, también se quita.
 AccNewPasswordFor = La nueva contraseña de {0}, dos veces. Cancelar = también se quita este acceso.
 AccRemoved = Acceso de {0} quitado; el contenido de la caja fuerte tiene una clave nueva.
+AccAddLower = {0} ya tiene acceso con el nivel {1}: cambie su nivel en lugar de añadirlo de nuevo más bajo.
 AccNoAdminLeft = Al menos un administrador debe conservar el acceso.
 AccLevelNotHeld = Solo un acceso de nivel {0} puede conceder ese nivel: las claves de sus secretos no están abiertas aquí.
-AccLevelNeedsPassword = El acceso de {0} necesita una contraseña para cambiar su nivel: las claves de su nuevo nivel se sellan con ella.
+AccLevelNeedsPassword = Falta la contraseña de: {0}. Sus claves se sellan con ella: no se ha cambiado nada.
+AccLevelRenews = Bajar el nivel de {0} renueva las claves de los niveles superiores. Estos también necesitan su contraseña (la suya o una nueva): {1}. Si falta una, no cambia nada.
 AccLevelPasswordFor = La contraseña con la que {0} abrirá como {1}, dos veces: la suya o una nueva que le comunicarás. Cancelar = no cambia nada.
 AccLevelsOld = La caja fuerte sigue siendo la de antes de la 1.2.0: cada acceso abre todos los secretos, sea cual sea su nivel. Con los niveles, un acceso de solo lectura no abre ningún secreto y un operador solo la clave SSH de los dispositivos y las cuentas de los brokers.
 AccLevelsGo = Secretos por nivel

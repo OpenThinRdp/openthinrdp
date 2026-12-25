@@ -1047,7 +1047,6 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = Der Projektschlüssel: Die Geräte, die von GitHub aktualisieren, installieren, was er signiert.
 VaultRole_own = Der Schlüssel dieses Standorts: Die Geräte akzeptieren ihn, sobald sie seine öffentliche Hälfte haben (update-key.asc), und mit UPDATE_KEY = site nichts anderes. Release von GitHub signiert die Releases damit erneut.
-VaultRole_unknown = Die Rolle dieses Schlüssels ist unbekannt: Die Datei des Projektschlüssels konnte nicht gelesen werden. Mit ihm wird nichts neu signiert, bis die Datei lesbar ist.
 BtnVaultSign = Ein Update signieren...
 BtnVaultSignImport = Den Schlüssel importieren...
 VaultSignImportTitle = Von gpg exportierter Signaturschlüssel
@@ -2829,9 +2828,11 @@ AccRemoveNeeds = Diese brauchen ein neues Passwort, sonst verlieren auch sie den
   | Der Inhalt des Tresors erhält einen neuen Schlüssel, damit eine Kopie des alten Zugangs nichts Neues öffnet. Die Domänenkonten folgen von selbst; diese brauchen jetzt ein neues Kennwort: {1}. Eines, das kein neues Kennwort erhält, wird ebenfalls entfernt.
 AccNewPasswordFor = Das neue Kennwort von {0}, zweimal. Abbrechen = dieser Zugang wird ebenfalls entfernt.
 AccRemoved = Zugang von {0} entfernt; der Inhalt des Tresors hat einen neuen Schlüssel.
+AccAddLower = {0} hat bereits Zugang auf der Stufe {1}: ändern Sie die Stufe, statt den Zugang tiefer neu hinzuzufügen.
 AccNoAdminLeft = Mindestens ein Administrator muss Zugang behalten.
 AccLevelNotHeld = Nur ein Zugang der Stufe {0} kann diese Stufe vergeben: Die Schlüssel ihrer Geheimnisse sind hier nicht geöffnet.
-AccLevelNeedsPassword = Der Zugang von {0} braucht ein Passwort, um die Stufe zu ändern: Die Schlüssel der neuen Stufe werden damit versiegelt.
+AccLevelNeedsPassword = Ein Passwort wird gebraucht für: {0}. Ihre Schlüssel werden damit versiegelt: nichts wurde geändert.
+AccLevelRenews = Wird die Stufe von {0} gesenkt, werden die Schlüssel der höheren Stufen erneuert. Auch diese brauchen ihr Passwort (das eigene oder ein neues): {1}. Fehlt eines, ändert sich nichts.
 AccLevelPasswordFor = Das Passwort, mit dem {0} als {1} öffnen wird, zweimal: das eigene oder ein neues zum Mitteilen. Abbrechen = nichts ändert sich.
 AccLevelsOld = Der Tresor ist noch der von vor 1.2.0: Jeder Zugang öffnet alle Geheimnisse, egal welche Stufe er hat. Nach Stufen getrennt öffnet ein Zugang mit Nur-Lesen kein Geheimnis und ein Bediener nur den SSH-Schlüssel der Geräte und die Konten der Broker.
 AccLevelsGo = Geheimnisse nach Stufe

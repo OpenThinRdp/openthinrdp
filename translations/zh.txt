@@ -1047,7 +1047,6 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = 项目密钥：从 GitHub 更新的设备会安装它签名的内容。
 VaultRole_own = 本站点的密钥：设备拥有其公钥部分（update-key.asc）后即接受它，且在 UPDATE_KEY = site 时只接受它。“从 GitHub 获取版本”会用它重新签名发布版本。
-VaultRole_unknown = 此密钥的角色未知：无法读取项目密钥文件。在该文件可读之前，不会用它重新签名任何内容。
 BtnVaultSign = 签名更新...
 BtnVaultSignImport = 导入密钥...
 VaultSignImportTitle = 由 gpg 导出的签名密钥
@@ -2829,9 +2828,11 @@ AccRemoveNeeds = 以下账户需要设置新密码，否则也会失去访问权
   | 保管库的内容会获得新密钥，因此旧访问权限的副本打不开任何新内容。域账户会自动跟随；这些账户现在需要新密码：{1}。没有设置新密码的账户也会被删除。
 AccNewPasswordFor = {0} 的新密码，输入两次。取消 = 该访问权限也会被删除。
 AccRemoved = 已删除 {0} 的访问权限；保管库的内容已有新密钥。
+AccAddLower = {0} 已拥有 {1} 级别的访问权限：请更改其级别，而不是以更低级别重新添加。
 AccNoAdminLeft = 至少必须有一个管理员保留访问权限。
 AccLevelNotHeld = 只有 {0} 级别的访问权限才能授予该级别：其机密的密钥在这里没有打开。
-AccLevelNeedsPassword = 更改 {0} 的级别需要其密码：新级别的密钥要用它来封存。
+AccLevelNeedsPassword = 需要以下账户的密码：{0}。它们的密钥要用密码封存：未做任何更改。
+AccLevelRenews = 降低 {0} 的级别会更换更高级别的密钥。以下账户也需要其密码（原密码或新密码）：{1}。缺少任何一个则不做任何更改。
 AccLevelPasswordFor = {0} 以 {1} 身份打开时使用的密码，输入两次：可以是其原密码，也可以是要告知对方的新密码。取消 = 不做任何更改。
 AccLevelsOld = 保管库仍是 1.2.0 之前的格式：每个访问权限都能打开所有机密，不论级别。改为按级别后，只读访问打不开任何机密，操作员只能打开设备的 SSH 密钥和代理的账户。
 AccLevelsGo = 按级别保管机密

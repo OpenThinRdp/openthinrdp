@@ -1047,7 +1047,6 @@ VaultSignSet = {0}
   | {3}
 VaultRole_project = De projectsleutel: de apparaten die via GitHub bijwerken installeren wat zij ondertekent.
 VaultRole_own = De sleutel van deze site: de apparaten accepteren hem zodra ze zijn openbare helft hebben (update-key.asc), en met UPDATE_KEY = site niets anders. Release van GitHub ondertekent de releases er opnieuw mee.
-VaultRole_unknown = De rol van deze sleutel is onbekend: het bestand van de projectsleutel kon niet worden gelezen. Er wordt niets opnieuw mee ondertekend zolang het bestand niet leesbaar is.
 BtnVaultSign = Een update ondertekenen...
 BtnVaultSignImport = De sleutel importeren...
 VaultSignImportTitle = Ondertekeningssleutel geëxporteerd door gpg
@@ -2829,9 +2828,11 @@ AccRemoveNeeds = Deze hebben een nieuw wachtwoord nodig, anders verliezen ook zi
   | De inhoud van de kluis krijgt een nieuwe sleutel, zodat een kopie van de oude toegang niets nieuws opent. De domeinaccounts volgen vanzelf; deze hebben nu een nieuw wachtwoord nodig: {1}. Wie zonder nieuw wachtwoord blijft, vervalt ook.
 AccNewPasswordFor = Het nieuwe wachtwoord van {0}, tweemaal. Annuleren = deze toegang vervalt ook.
 AccRemoved = Toegang van {0} verwijderd; de inhoud van de kluis heeft een nieuwe sleutel.
+AccAddLower = {0} heeft al toegang op het niveau {1}: wijzig het niveau in plaats van opnieuw lager toe te voegen.
 AccNoAdminLeft = Minstens één beheerder moet toegang houden.
 AccLevelNotHeld = Alleen een toegang van het niveau {0} kan dat niveau geven: de sleutels van zijn geheimen zijn hier niet geopend.
-AccLevelNeedsPassword = De toegang van {0} heeft een wachtwoord nodig om zijn niveau te wijzigen: de sleutels van zijn nieuwe niveau worden ermee verzegeld.
+AccLevelNeedsPassword = Er is een wachtwoord nodig voor: {0}. Hun sleutels worden ermee verzegeld: er is niets gewijzigd.
+AccLevelRenews = Het niveau van {0} verlagen vernieuwt de sleutels van de hogere niveaus. Ook deze hebben hun wachtwoord nodig (hun eigen of een nieuw): {1}. Ontbreekt er een, dan verandert er niets.
 AccLevelPasswordFor = Het wachtwoord waarmee {0} opent als {1}, tweemaal: zijn eigen of een nieuw om door te geven. Annuleren = er verandert niets.
 AccLevelsOld = De kluis is nog die van vóór 1.2.0: elke toegang opent elk geheim, ongeacht het niveau. Na de overgang naar niveaus opent een alleen-lezentoegang geen enkel geheim en een operator alleen de SSH-sleutel van de apparaten en de accounts van de brokers.
 AccLevelsGo = Geheimen per niveau
