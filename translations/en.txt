@@ -354,6 +354,7 @@ BAD_UPDATE_HOURS = Update hours: from-to, e.g. 02-05, or empty
 BAD_DAYS = Power on days: digits 1 (Monday) to 7 (Sunday), e.g. 12345
 BAD_LANGUAGE = Language not available
 BAD_KEYBOARD = Keyboard layout not valid (e.g. us, it, de)
+BAD_PASSWORD = The two passwords are not the same.
 BAD_TITLE = Title contains characters that are not allowed (angle brackets, &, |, quotes, dollar, backslash)
 BAD_SUPPORT = Support text contains characters that are not allowed (angle brackets, &, |, quotes, dollar, backslash)
 BAD_LOGO = Logo: full path of a .png file

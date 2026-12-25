@@ -354,6 +354,7 @@ BAD_UPDATE_HOURS = Update-Zeiten: von-bis, z. B. 02-05, oder leer
 BAD_DAYS = Einschalttage: Ziffern 1 (Montag) bis 7 (Sonntag), z. B. 12345
 BAD_LANGUAGE = Sprache nicht verfügbar
 BAD_KEYBOARD = Tastaturlayout ungültig (z. B. de, us, ch)
+BAD_PASSWORD = Die beiden Kennwörter sind nicht gleich.
 BAD_TITLE = Titel enthält unzulässige Zeichen (spitze Klammern, &, |, Anführungszeichen, Dollar, Backslash)
 BAD_SUPPORT = Support-Text enthält unzulässige Zeichen (spitze Klammern, &, |, Anführungszeichen, Dollar, Backslash)
 BAD_LOGO = Logo: vollständiger Pfad einer .png-Datei

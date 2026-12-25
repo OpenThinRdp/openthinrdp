@@ -354,6 +354,7 @@ BAD_UPDATE_HOURS = Uren voor updates: van-tot, bijvoorbeeld 02-05, of leeg
 BAD_DAYS = Aanzetten op dagen: cijfers 1 (Maandag) tot 7 (Zondag), bijvoorbeeld 12345
 BAD_LANGUAGE = Taal niet beschikbaar
 BAD_KEYBOARD = Keyboard layout niet geldig (bijvoorbeeld us, it, de)
+BAD_PASSWORD = De twee wachtwoorden zijn niet gelijk.
 BAD_TITLE = Titel bevat teken die niet toegestaan zijn (angle brackets, &, |, quotes, dollarteken, backslash)
 BAD_SUPPORT = Support text bevat tekens die niet toegestaan zijn (angle brackets, &, |, quotes, dollarteken, backslash)
 BAD_LOGO = Logo: volledig pad naar een .png bestand

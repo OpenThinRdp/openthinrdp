@@ -5,12 +5,11 @@ certain). Answers of build.conf in /etc/openthinrdp/install.conf: AUTO_INSTALL, 
 import time
 from pathlib import Path
 
-from .. import conf, files, paths, shell
+from .. import conf, files, hardware, paths, shell
 from ..texts import Texts
 from . import disks, layout, system
 from .ui import Console
 
-SYS = Path("/sys")
 ANSWERS = paths.ETC / "install.conf"
 RESTART_AFTER = 10
 
@@ -55,13 +54,14 @@ def answers(console: Console) -> dict[str, str]:
         console.say("BAD_KEYBOARD")
     while True:
         zone = console.ask("F_TZ", zone)
-        if (paths.ZONES / zone).is_file() and ".." not in zone:
+        if (paths.ZONES / zone).is_file() and ".." not in zone and not zone.startswith("/"):
             break
         console.say("BAD_TZ")
     while True:
         password = console.secret("INST_PASSWORD")
         if not password or password == console.secret("INST_PASSWORD_AGAIN"):
             return {"keyboard": keyboard, "zone": zone, "password": password}
+        console.say("BAD_PASSWORD")
 
 
 def apply_answers(given: dict[str, str]) -> None:
@@ -125,15 +125,15 @@ def main() -> None:
     print("\033[2J\033[H", end="")
     console.say("INST_TITLE")
     try:
-        busy = disks.used(SYS, files.read(Path("/proc/mounts")) or "", files.read(Path("/proc/swaps")) or "")
-        found = disks.internal(SYS, busy)
+        busy = disks.used(hardware.SYS, files.read(Path("/proc/mounts")) or "", files.read(Path("/proc/swaps")) or "")
+        found = disks.internal(hardware.SYS, busy)
         given = answers(console) if answers_file.get("AUTO_INSTALL") == "no" else {}
         disk = choose(console, found, mode, option(cmdline, "otr.disk") or answers_file.get("INSTALL_DISK", ""))
         if not disk:
             console.say("INST_CANCELLED")
             end(console)
             return
-        install(console, disk, mode == "alongside", (SYS / "firmware/efi").is_dir(), given)
+        install(console, disk, mode == "alongside", hardware.uefi(), given)
     except layout.Refused as why:
         console.say(why.key, *why.values)
         console.say("INST_CANCELLED")

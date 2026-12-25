@@ -354,6 +354,7 @@ BAD_UPDATE_HOURS = Plage horaire des mises à jour : format from-to, ex. 02-05, 
 BAD_DAYS = Jours de démarrage : chiffres de 1 (lundi) à 7 (dimanche), ex. 12345
 BAD_LANGUAGE = Langue non disponible
 BAD_KEYBOARD = Disposition du clavier invalide (ex. us, it, de)
+BAD_PASSWORD = Les deux mots de passe ne sont pas identiques.
 BAD_TITLE = Le titre contient des caractères non autorisés (chevrons, &, |, guillemets, signe dollar, barre oblique inverse)
 BAD_SUPPORT = Le texte d'assistance contient des caractères non autorisés (chevrons, &, |, guillemets, signe dollar, barre oblique inverse)
 BAD_LOGO = Logo : chemin complet d'un fichier .png
