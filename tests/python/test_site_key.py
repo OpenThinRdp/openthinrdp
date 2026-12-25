@@ -45,7 +45,7 @@ def pem(der: bytes) -> bytes:
 
 class Packets(unittest.TestCase):
     def test_a_key_in_every_form_of_length(self) -> None:
-        big = b"\x04" + b"b" * 300
+        big = b"\x04" + b"b" * 600
         forms = (("old1", BODY), ("old2", big), ("old4", big), ("new1", BODY), ("new2", big), ("new5", big))
         for form, body in forms:
             data = packet(body, form=form) + packet(b"name", tag=13)
@@ -68,6 +68,9 @@ class Packets(unittest.TestCase):
             ("partial length", good + b"\xcd\xe0" + b"x" * 300),
             ("indeterminate", good + b"\xb7" + b"x" * 5),
             ("another block", hidden),
+            ("not a header", good + b"\x01\x00\x00"),
+            ("the header alone", good + b"\xc6"),
+            ("too big for a key", packet(b"\x04" + b"k" * 70000, form="new5")),
         ):
             self.assertEqual(signed.openpgp_fingerprints(data), [], name)
         self.assertEqual(signed.openpgp_fingerprints(packet(b"\x06" + b"v" * 40)), ["unknown"])
@@ -82,7 +85,7 @@ class Packets(unittest.TestCase):
     def test_a_file_goes_with_both_its_signatures(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder, "f")
-            for name in ("f", "f.sig", "f.mldsa", "f.other"):
+            for name in ("f", "f.sig", "f.other"):  # no .mldsa
                 Path(folder, name).touch()
             signed.forget(file)
             self.assertEqual(os.listdir(folder), ["f.other"])

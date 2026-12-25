@@ -97,6 +97,12 @@ class SignedTest(unittest.TestCase):
         self.assertIn("has had good ones", self.refused())
         self.assertEqual(self.events.call_count, 1)
 
+    def test_every_channel_that_brought_one_is_named_to_the_manager(self) -> None:
+        self.sign(mldsa="site")
+        for channel in ("github", "share", "available", "config", "notice"):
+            signed.verify(channel, self.file, (self.keys["site"],))
+        self.assertEqual(signed.required(), ["github", "share", "available", "config", "notice"])
+
     def test_both_halves_of_one_signer(self) -> None:
         self.sign("site", mldsa="stranger")
         self.assertIn("is not good", self.refused(*self.keys.values()))
@@ -113,7 +119,8 @@ class SignedTest(unittest.TestCase):
         file, site = Path(f"{self.file}.mldsa"), self.keys["site"]
         good = file.read_text()
         self.assertTrue(site.signed_mldsa(self.file))
-        for bad in (good.split("\n")[1], good.replace(" 1\n", " 2\n"), good.replace("1\n", "1\nAAAA"), good[:-9], ""):
+        wrong = good.replace("1\n", "1\nAAAA"), good[:-9], "OTR-MLDSA65 1\nA\n", ""
+        for bad in (good.split("\n")[1], good.replace(" 1\n", " 2\n"), *wrong):
             file.write_text(bad)
             self.assertFalse(site.signed_mldsa(self.file), bad[:40])
 

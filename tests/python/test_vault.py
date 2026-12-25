@@ -202,6 +202,12 @@ class Starts(Device):
         self.assertTrue(secret.Secret("eap-password").keep("y\n"))
         self.assertEqual(list((self.dir / "sealed").glob("*.new")), [])
 
+    def test_a_tpm_that_cannot_encrypt_is_said_and_the_file_kept(self) -> None:
+        with mock.patch.object(secret, "creds", lambda *_, **__: None):
+            self.assertTrue(secret.Secret("smb.cred").keep("x\n"))
+        self.assertEqual(secret.Secret("smb.cred").plain.read_text(), "x\n")
+        self.assertIn("did not give it back correctly", self.said[-1])
+
     def test_the_new_folder_is_on_the_disk_before_the_plain_file_goes(self) -> None:
         synced: list[Path] = []
         smb = secret.Secret("smb.cred")
