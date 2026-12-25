@@ -63,6 +63,11 @@ def patch_all(test: unittest.TestCase, replaced: Iterable[tuple[object, str, obj
         test.addCleanup(patcher.stop)
 
 
+def read_only_from(test: unittest.TestCase, *files: Path) -> None:
+    """The layers of the settings made from now on read these files, not those of the computer."""
+    patch_all(test, [(conf.Layers.__init__, "__defaults__", (files,))])
+
+
 def layers(**values: str) -> conf.Layers:
     """These settings alone, no file read."""
     made = conf.Layers(())
@@ -161,7 +166,7 @@ class Device(unittest.TestCase):
         self.asked: list[tuple[str, dict[str, object]]] = []
         self.settings(DOMAIN="example.test", BROKER="broker.example.test", RDP_AUTH="ntlm")
         found = (self.folder / "conf", self.folder / "site", paths.HOME / "defaults.conf")
-        self.patch(conf.Layers.__init__, "__defaults__", (found,))
+        read_only_from(self, *found)
         for owner, name, value in (
             (paths, "EVENTS", self.folder / "events"),
             (paths, "STATE", self.folder),

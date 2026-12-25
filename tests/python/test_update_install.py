@@ -1,5 +1,6 @@
 """An install that stops in a way nobody foresaw."""
 
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -10,6 +11,8 @@ import fakes
 from otr import device, files, paths
 from otr.settings import pin
 from otr.updates import install, source, work
+from otr.updates.check import outside
+from otr.updates.source import Index, unpack
 
 
 class AnError(unittest.TestCase):
@@ -123,6 +126,51 @@ class Unpacking(unittest.TestCase):
             self.assertTrue((folder / "pkg-9/install.sh").is_file())
             self.assertTrue(source.unpack(folder / "package.tar.gz", folder / "pkg-9"))
             self.assertEqual(sorted(p.name for p in folder.glob("pkg-*")), ["pkg-9"])
+
+
+class Reading(unittest.TestCase):
+    """The hours of the updates, the index of a release, its package."""
+
+    def test_hours(self) -> None:
+        for hours, inside in (
+            ("02-05", {2, 3, 4}),
+            ("22-6", {22, 23, 0, 1, 2, 3, 4, 5}),
+            ("3-3", set(range(24))),
+            ("", set(range(24))),
+        ):
+            self.assertEqual({hour for hour in range(24) if not outside(hours, hour)}, inside, hours)
+
+    def test_index(self) -> None:
+        good = f"version=1.2.3\nfile=openthinrdp-update-1.2.3.tar.gz\nsha256={'0f' * 32}\n"
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "LATEST.txt"
+            self.assertIsNone(Index.read(file))
+            for text, version in (
+                (good, "1.2.3"),
+                (good.replace("\n", "\r\n"), "1.2.3"),
+                (good.replace("=1.2.3", "=1 2"), None),
+                (good.replace("=open", "=../open"), None),
+                (good.replace("tar.gz", "zip"), None),
+                (good[:-2], None),
+            ):
+                file.write_text(text, newline="")
+                index = Index.read(file)
+                self.assertEqual(index and index.version, version, text)
+
+    def test_a_package_is_whole_or_not_there(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            here = Path(folder)
+            (here / "in").mkdir()
+            (here / "in/install.sh").write_text("exit 0\n" * 2000)
+            subprocess.run(["tar", "-czf", here / "good.tar.gz", "-C", here / "in", "."], check=True)
+            (here / "cut.tar.gz").write_bytes((here / "good.tar.gz").read_bytes()[:60])
+            self.assertFalse(unpack(here / "cut.tar.gz", here / "pkg"))
+            self.assertEqual(sorted(p.name for p in here.iterdir()), ["cut.tar.gz", "good.tar.gz", "in"])
+            self.assertTrue(unpack(here / "good.tar.gz", here / "pkg"))
+            self.assertTrue((here / "pkg/install.sh").is_file())
+            self.assertFalse(unpack(here / "cut.tar.gz", here / "pkg"))
+            self.assertEqual(sorted(p.name for p in here.iterdir()), ["cut.tar.gz", "good.tar.gz", "in", "pkg"])
+            self.assertEqual((here / "pkg/install.sh").read_text(), "exit 0\n" * 2000)  # the one of before
 
 
 if __name__ == "__main__":

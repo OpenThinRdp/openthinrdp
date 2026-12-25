@@ -1,5 +1,4 @@
-# Tests of the report: the session, the hours of the updates, the inventory. Sourced by run-tests.sh (ok, $OTR and what
-# the parts before set up).
+# Tests of the report: the session, the hours of the updates, the inventory. Sourced by run-tests.sh (ok, $OTR).
 # --- the report while a session is open: the kiosk starts it with only /args-from on its command line,
 # its user in kiosk.user
 S=/tmp/sessions
@@ -20,7 +19,6 @@ sess_off() {
   rm -f $OTR_KRUN/kiosk.user
 }
 sess_on
-echo alice >$OTR_KRUN/kiosk.user
 reportrun
 ok "report: a session open is in the status with its user, and the transport in use" \
   'grep -qx "SESSION=active (alice)" /run/openthinrdp-status.txt &&
@@ -64,4 +62,5 @@ ok "report: model, serial number and BIOS for the inventory, the peripherals by 
     grep -q "^PERIPHERALS=" /run/openthinrdp-status.txt &&
   grep -q "^JOBS=" /run/openthinrdp-status.txt'
 ok "the parts installed at their first use are not in the package list of the image" \
-  '! grep -qx -E "pcscd|bluez|openvpn|wireguard-tools|chromium" /src/image/packages.list'
+  'L=$(pkg_list amd64 /src/image/packages.list) && [ -n "$L" ] &&
+  ! grep -qx -E "pcscd|bluez|openvpn|wireguard-tools|chromium" <<<"$L"'

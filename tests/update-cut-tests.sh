@@ -179,16 +179,9 @@ export GNUPGHOME=$(mktemp -d)
 gpg -q --batch --passphrase '' --quick-gen-key "project <p@example.invalid>" ed25519 sign never
 gpg -q --armor --export p@example.invalid >$OTR/keys/openthinrdp-release.asc
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem
+# uc_release VERSION DIR [what its install.sh does], signed by the key of this part
 uc_release() {
-  local v=$1 d=$2 s
-  s=$(mktemp -d)
-  mkdir -p "$d"
-  rm -f "$d"/LATEST.txt* "$d"/*.tar.gz
-  printf '%s\n' "${3:-exit 0}" >$s/install.sh
-  tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
-  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" \
-    "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
-  gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"
+  RELEASE_INSTALL=${3:-} release "$1" p@example.invalid "$2"
 }
 # cut while the step installs 0.4.4 with its own code: the next start runs it again
 uc_clean

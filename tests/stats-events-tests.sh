@@ -1,5 +1,4 @@
-# Tests of the anonymous data of what went wrong, sent at once. Sourced by run-tests.sh (ok, $OTR and what
-# the parts before set up).
+# Tests of the anonymous data of what went wrong, sent at once. Sourced by run-tests.sh (ok, $OTR).
 # --- what went wrong, sent at once
 cp $OTR_EVENTS /tmp/events.keep
 : >$OTR_EVENTS

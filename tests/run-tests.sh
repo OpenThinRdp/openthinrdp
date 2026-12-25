@@ -1,5 +1,7 @@
 #!/bin/bash
 # OpenThinRDP tests that need no hardware: settings layers, validation, central configuration, status file.
+# A check is what the program does. A file that only a part of the system not in the container reads (boot menu, units,
+# workflow of GitHub, image settings) is read for its lines: the one exception, never for a program of ours.
 # Runs as root inside a throw-away Debian 13 container (it installs the rootfs into /):
 #   docker run --rm --cap-add NET_ADMIN --ulimit nofile=1024:524288 -v "$PWD":/src:ro debian:trixie \
 #     bash /src/tests/run-tests.sh

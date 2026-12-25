@@ -149,13 +149,23 @@ class Mounts(Plugged):
         self.plug("1-2", "1234:0002", "08", disk="sdy")
         mounts = self.folder / "mounts"
 
+        # the first one is still mounting when the second asks for its turn: both at it at once
+        second, asked, turn = threading.Event(), [], mount.files.locked
+
+        def locked(*arguments: object) -> object:
+            asked.append(1)
+            if len(asked) == 2:
+                second.set()
+            return turn(*arguments)
+
         def slow(*command: object, timeout: float | None = None) -> bool:
-            time.sleep(0.3)
+            second.wait(2)
             with mounts.open("a") as f:
                 f.write(f"{command[-2]} {command[-1]} vfat rw 0 0\n")
             return True
 
         self.patch(mount.shell, "succeeds", slow)
+        self.patch(mount.files, "locked", locked)
         self.patch(usb, "MEDIA", f"{self.folder}/media/")  # where the second one looks
         settings = self.layers(USB_MODE="disks")
         both = [threading.Thread(target=mount.mount, args=(part, settings)) for part in ("sdz1", "sdy1")]

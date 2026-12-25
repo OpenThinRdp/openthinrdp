@@ -1,5 +1,4 @@
-# Tests of hardening, the kiosk account, settings.schema, a release complete. Sourced by run-tests.sh (ok, $OTR and what
-# the parts before set up), in its order.
+# Tests of hardening, the kiosk account, settings.schema, a release complete. Sourced by run-tests.sh (ok, $OTR).
 # --- hardening
 ok "the live system boots with noroot (live-config gives the kiosk account no sudo)" \
   '( G=/src/image/iso/grub.cfg; iso_path=; eval "$(sed -n "s/^set \(live\|install\)=/\1=/p" $G)"
@@ -418,7 +417,7 @@ trdup() { (cd /src/translations && LC_ALL=C awk '
   /^[ \t]*\|/ { if (k != "") T[k] = T[k] "\n" $0; next }
   { k = "" }
   END { for (k in T) { if (T[k] in S) print S[T[k]], k; S[T[k]] = k } '\
-'}' en.txt de.txt es.txt fr.txt it.txt nl.txt zh.txt);
+'}' en.txt $(ls *.txt | grep -vx en.txt));
     }
 ok "translations: no two keys with the same sentence in every language" 'd=$(trdup); [ -z "$d" ] || { echo "$d" |
   head -5; false; }'
@@ -463,8 +462,11 @@ ok "release: check-release.sh -i fails when the ISO's .sha256 cannot be download
 # the package policy names FreeRDP's packages as they are called (Debian: freerdp-x11, freerdp3-x11, libfreerdp3-3,
 # libfreerdp-client3-3, libwinpr3-3)
 ok "security updates: blacklist covers freerdp, libfreerdp, libwinpr, winpr, matched from the start of the name" \
-  '( for p in freerdp libfreerdp libwinpr winpr;
-  do grep -q "^ *\"^$p\";" /src/rootfs/etc/apt/apt.conf.d/52openthinrdp-security || exit 1; done )'
+  '( L=$(APT_CONFIG=/src/rootfs/etc/apt/apt.conf.d/52openthinrdp-security apt-config dump |
+  sed -n "s/^Unattended-Upgrade::Package-Blacklist:: \"\(.*\)\";/\1/p")
+  [ -n "$L" ] && for p in freerdp3-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3 winpr3-utils; do
+    grep -qE "$(paste -sd"|" <<<"$L" | sed "s/|/|^/g; s/^/^/; s/\^\^/^/g")" <<<"$p" || { echo "$p upgraded"; exit 1; }
+  done )'
 ok "sudoers: the kiosk has no command of root at all, as sudo itself says" \
   'LC_ALL=C sudo -n -l -U kiosk 2>&1 | grep -q "User kiosk is not allowed to run sudo"'
 rm -rf $KFD

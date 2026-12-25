@@ -1,5 +1,5 @@
-# Tests of the kiosk: brokers, keyboard, the screen of the kiosk, secrets in the TPM, USB devices held until the
-# desktop. Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
+# Tests of the kiosk: keyboard and language, the versions an update comes from, the units, the image per kind of PC,
+# the wait after a session. Sourced by run-tests.sh (ok, $OTR).
 ok "keyboard and language: none fixed by the site file of the ISO (asked at first start), no layout in the defaults" \
   'grep -qx "KEYBOARD=" $OTR/defaults.conf &&
   ! grep -q "^KEYBOARD=" /src/image/site.example/site.conf &&
@@ -49,17 +49,6 @@ ok "update: every script of 0.4.x no longer shipped leaves the device, with the 
   left=$(cd $C && find . -type f); [ -z "$left" ] || { echo "$left"; false; } )'
 ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" \
   'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x"'
-# the screen of the kiosk: a service, not an automatic login on tty1 (Debian's ~/.xinitrc, openbox-session and
-# /etc/xdg/openbox/autostart run with dash, common.sh is bash: sourced by dash it stops and X falls back to us). systemd
-# -> the session -> Xorg: no startx, no xinit, no shell of Debian in between, nothing of the home folder (no
-# ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start
-# (read, not run: no systemd as the first process in the container)
-# the key of X is for any name: X does not wait for the rename of a new device
-ok "screen of the kiosk: nothing of the old start left in the image (no auto login, no files in the home, no sh)" \
-  '[ ! -e /src/rootfs/etc/skel/.xinitrc ] &&
-  [ ! -e /src/rootfs/etc/skel/.bash_profile ] && [ ! -e /src/rootfs/etc/skel/.config/openbox/rc.xml ] &&
-    [ ! -e /src/rootfs/etc/xdg/openbox/autostart ] &&
-  [ ! -e /src/rootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ]'
 # the units: one list for the image and for an update (lib/units.sh), so what a new version enables or masks reaches
 # every device; systemctl faked, what it is asked written down
 mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' >/tmp/fakesc/systemctl &&
@@ -140,14 +129,6 @@ image_parts() {
 ok "image: firmware of recent PCs and Broadcom's wl for the image kernel on a PC, none of them on a Raspberry Pi" \
   'image_parts amd64 | grep -q "^apt .*firmware-iwlwifi" && image_parts amd64 |
     grep -qx "run -I $OTR/run broadcom.build 6.12.1-test" && ! image_parts arm64 | grep -q "iwlwifi\|broadcom"'
-# setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
-printf 'import os, pty, sys\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(["sh", "-c", "exec 3</dev/tty"])))\n' \
-  >/tmp/pty-open.py
-ok "setsid: no controlling terminal for the child (setsid is there; with a terminal the same open works)" \
-  'command -v setsid >/dev/null && ! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null &&
-  python3 /tmp/pty-open.py >/dev/null 2>&1; r=$?; rm -f /tmp/pty-open.py; [ $r = 0 ]'
-
-# --- the kiosk block of the audit (settings PIN window, Wake-on-LAN, the wait after a session, the redaction, texts)
 # the wait after a session never restarts X while FreeRDP runs (a fake one: a file says it is alive); when it ends the
 # restart is called
 t_after_wait() { (

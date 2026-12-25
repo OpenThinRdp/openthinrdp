@@ -1,5 +1,4 @@
-# Tests of RD Gateway, VPN, 802.1X and Wi-Fi Enterprise, Kerberos names. Sourced by run-tests.sh (ok, $OTR and what the
-# parts before set up), in its order.
+# Tests of RD Gateway, VPN, 802.1X and Wi-Fi Enterprise, Kerberos names. Sourced by run-tests.sh (ok, $OTR).
 # --- RD Gateway: validation, and the options connect() of the kiosk gives FreeRDP (FreeRDP replaced by a stub)
 ok "RD Gateway: a name, a name:port and an address are accepted" 'check x "RDP_GATEWAY=rdg.example.com" &&
   check x "RDP_GATEWAY=rdg.example.com:8443" && check x "RDP_GATEWAY=192.0.2.10"'
@@ -388,8 +387,6 @@ ok "Wi-Fi passphrase saved: its key is the one wpa_passphrase gives, and wpa_pas
   '[ ! -e /tmp/wpastub/called ] &&
   grep -qx "	psk=$(LC_ALL=C.UTF-8 $WPAREAL Corp "$(printf "p\xc3\xa4ssword-123")" | sed -n '\
 '"s/^[[:space:]]*psk=//p")" $W'
-ok "no script runs wpa_passphrase any more (it would show the passphrase in a process list)" \
-  '! grep -rhE "^[^#]*\bwpa_passphrase\b" $OTR/*.sh $OTR/lib/*.sh'
 rm -rf /tmp/wpastub
 printf 'WIFI_SECURITY=psk\nWIFI_PSK=password123\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
@@ -465,10 +462,6 @@ sed -i 's/^hosts:.*/hosts: files/' /etc/nsswitch.conf
 ok "Kerberos: an address with no name stays" '[ "$(krb_host 10.9.9.9)" = 10.9.9.9 ]'
 cp /tmp/nsswitch.keep /etc/nsswitch.conf
 ok "Kerberos: an unknown name stays" '[ "$(krb_host nowhere.example.test)" = nowhere.example.test ]'
-# connect.krb_host, the one the device runs
-krb_host() { python3 -c 'import asyncio, sys; sys.path.insert(0, "/opt/openthinrdp"); from otr.connect import '\
-'krb_host; print(asyncio.run(krb_host(sys.argv[1])))' "$1";
-  }
 ok "krb_host: an IPv6 address stays as it is, bare or in brackets with a port" '[ "$(krb_host fd00::1)" = fd00::1 ] &&
   [ "$(krb_host [fd00::1]:3390)" = "[fd00::1]:3390" ]'
 # /etc/hosts of a container is a bind mount: written in place and put back in place (no sed -i, no mv)

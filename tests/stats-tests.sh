@@ -1,5 +1,4 @@
-# Tests of anonymous data and diagnostics. Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its
-# order.
+# Tests of anonymous data and diagnostics. Sourced by run-tests.sh (ok, $OTR).
 # --- anonymous data: full by default, errors only, off; what each sends; nothing reaches PostHog (a local stand-in)
 # has_all TEXT EVENT ITEM...: every item is a line "EVENT ITEM" of TEXT; the missing ones are named
 has_all() {
@@ -314,7 +313,6 @@ ok "anonymous data: a new device sends its first data with its own setting, befo
 rm -f /var/lib/openthinrdp/stats-sent
 : >"$SB/sent"
 : >$OTR_CONF
-# (read, not run: no systemd as the first process in the container)
 # the hardware report really sent: once per run of the test (its stamp), not again at the next report
 # the send looks only when the event log is newer than the last look: made newer before each run
 ev5() { touch -d "@$(($(date +%s) + 5))" $OTR_EVENTS; }

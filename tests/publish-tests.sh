@@ -1,5 +1,4 @@
-# Tests of the image package list, and the update package as make-update.sh builds it. Sourced by run-tests.sh (ok, $OTR
-# and what the parts before set up), in its order.
+# Tests of the image package list, and the update package as make-update.sh builds it. Sourced by run-tests.sh (ok, $OTR).
 release_keys
 pq_keys
 PL=/src/image/packages.list

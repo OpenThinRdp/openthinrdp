@@ -17,7 +17,7 @@ SCHEMA = schema.load()
 KEY = "0" * 64
 
 
-class Device:
+class SettingsDevice:
     """A device without anything of its own."""
 
     hostname, from_kiosk, has_wpa = "thin-1", False, True
@@ -41,7 +41,7 @@ def check(
     given: dict[str, str], saved: dict[str, str] | None = None, *, lenient: bool = False, **facts: object
 ) -> Check:
     with mock.patch.object(pin, "saved", return_value=""):
-        return Check(given, layers(saved), SCHEMA, Device(**facts), lenient=lenient)
+        return Check(given, layers(saved), SCHEMA, SettingsDevice(**facts), lenient=lenient)
 
 
 def said(c: Check) -> list[str]:
@@ -280,7 +280,8 @@ class Kiosk(unittest.TestCase):
     def test_a_save_of_the_kiosk_with_a_script_is_refused_even_with_the_pin(self) -> None:
         with mock.patch.object(pin, "check", return_value=pin.Verdict.RIGHT), mock.patch.object(save, "store") as store:
             with mock.patch.object(central, "keys", return_value=None), self.assertRaises(kiosk.Refused):
-                save._run(check({"SCRIPT_END": "a"}), Device(from_kiosk=True), texts.Texts("en"), only_check=False)
+                given, device = check({"SCRIPT_END": "a"}), SettingsDevice(from_kiosk=True)
+                save._run(given, device, texts.Texts("en"), only_check=False)
         store.assert_not_called()
 
     def test_the_name_of_a_script(self) -> None:

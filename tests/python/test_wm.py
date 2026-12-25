@@ -116,8 +116,17 @@ class WindowManager(unittest.TestCase):
             self.wait_keys(name)
         else:
             until(lambda: "IsViewable" in run("xwininfo", "-id", str(self.ids[name])), f"{name} not shown")
-            time.sleep(0.3)
+            self.done()
         return self.ids[name]
+
+    def done(self) -> None:
+        """What was asked before has been handled: a window of its own, opened after it, has come and gone."""
+        self.tell("open", "marker", {"below": True, "at": [0, 0], "size": [10, 10]})
+        number = int(self.lines.wait("open marker ").split()[2])
+        listed = lambda: f"0x{number:x}" in run("xprop", "-root", "_NET_CLIENT_LIST")  # noqa: E731
+        until(listed, "the marker is not in the list")
+        self.tell("destroy", "marker")
+        until(lambda: not listed(), "the marker is still there")
 
     def typed_into(self) -> str:
         """The window a real key press reaches."""
@@ -200,7 +209,7 @@ class WindowManager(unittest.TestCase):
         parent = self.geometry("main")
         self.assertTrue(parent[0] < x and x + width < parent[0] + parent[2], "not over its window")
         self.click(parent[0] + 10, parent[1] + 10)
-        time.sleep(0.3)
+        self.done()
         self.lines.said.clear()
         self.click(x + 10, y + 10)
         self.lines.wait("click ask")
@@ -213,7 +222,7 @@ class WindowManager(unittest.TestCase):
         self.open("background", below=True, decorated=False, at=[0, 0], size=[1280, 800])
         self.tell("fullscreen", "background")
         self.tell("present", "background")
-        time.sleep(0.5)
+        self.done()
         self.assertEqual(self.typed_into(), "session")
         self.tell("destroy", "session")
         self.wait_keys("background")
@@ -296,7 +305,7 @@ class WindowManager(unittest.TestCase):
     def test_a_wish_to_be_minimized_is_not_granted(self) -> None:
         self.open("one")
         self.tell("iconify", "one")
-        time.sleep(0.5)
+        self.done()
         self.assertIn("IsViewable", run("xwininfo", "-id", str(self.ids["one"])))
         self.assertEqual(self.typed_into(), "one")
 
@@ -305,7 +314,7 @@ class WindowManager(unittest.TestCase):
         listed = lambda: run("xprop", "-root", "_NET_CLIENT_LIST")  # noqa: E731
         until(lambda: f"0x{number:x}" in listed(), "not in the list")
         self.tell("set_title", "one", "renamed")
-        time.sleep(0.3)
+        self.done()
         self.tell("destroy", "one")
         until(lambda: f"0x{number:x}" not in listed(), "still in the list")
 
@@ -318,8 +327,7 @@ class WindowManager(unittest.TestCase):
         before = memory()
         self.tell("churn", "brief", 200)
         self.lines.wait("churned", 120)
-        time.sleep(1)
-        self.assertLess(memory() - before, 3000, "KB kept after 200 windows")
+        until(lambda: memory() - before < 3000, "KB kept after 200 windows")
         self.open("after")
 
 

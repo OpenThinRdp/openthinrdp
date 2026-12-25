@@ -16,12 +16,14 @@ release_keys() {
   gpg -q --armor --export s@example.invalid >/etc/openthinrdp/update-key.asc
 }
 # release VERSION signed by KEY into DIR [MAJOR: the newest major update, major= of LATEST.txt]
+# RELEASE_INSTALL: what its install.sh does (nothing else when unset)
 release() {
   local v=$1 k=$2 d=$3 s
   s=$(mktemp -d)
   rm -rf "$d"
   mkdir -p "$d"
-  printf '#!/bin/bash\nexit 0\n' >$s/install.sh
+  printf '#!/bin/bash\n%s\n' "${RELEASE_INSTALL:-exit 0}" >$s/install.sh
+  echo "$v" >$s/VERSION
   printf '# Changelog\n\n## %s (2026-01-01)\n\n- **New** in %s\n\n## 0.1.5 (2025-12-01)\n\n- between\n
 ## 0.1.0 (2025-11-01)\n\n- the image\n' "$v" "$v" >$s/CHANGELOG.md
   tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
