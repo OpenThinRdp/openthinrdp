@@ -167,7 +167,8 @@ class Rules(unittest.TestCase):
 
     def test_what_is_said_of_it(self) -> None:
         quoted = 'a"b'
-        for given, detail in (({"BG_TOP": "red"}, "BG_TOP"), ({"WIFI_SSID": quoted}, ""), ({"WIFI_SSID_2": quoted}, quoted)):
+        cases = (({"BG_TOP": "red"}, "BG_TOP"), ({"WIFI_SSID": quoted}, ""), ({"WIFI_SSID_2": quoted}, quoted))
+        for given, detail in cases:
             with self.subTest(given):
                 self.assertEqual(check(given).errors[0][1], detail)
 
