@@ -17,7 +17,7 @@ from test_settings import SCHEMA, SettingsDevice, check, layers, said
 A_HASH = f"pbkdf2-sha256:600000:{'a' * 32}:{'b' * 64}"
 # key -> what is refused for it, with the text the person reads
 REFUSED = {
-    "HOSTNAME": (["a_b"], "BAD_HOSTNAME"),
+    "HOSTNAME": (["a_b", "12"], "BAD_HOSTNAME"),
     "VPN_ADDRESS": (["10.0.0.1"], "BAD_VPN_ADDRESS"),
     "VPN_ROUTES": (["10.0.0.0"], "BAD_VPN_ROUTE"),
     "VPN_DNS": (["10.0.0"], "BAD_VPN_DNS"),
@@ -55,12 +55,13 @@ REFUSED = {
 # key -> what is typed, what is stored
 TAKEN = {
     "SHUTDOWN_SECS": [("0", "0"), ("3600", "3600")],
-    "SIGNIN_LOCK": [("480", "480")],
+    "SIGNIN_LOCK": [("480", "480"), ("05", "5")],
     "REPORT_INTERVAL": [("", "5"), (str(conf.REPORT_LEAST), str(conf.REPORT_LEAST)), (" 1 0", "10")]
     + [(str(conf.REPORT_MOST), str(conf.REPORT_MOST))],
     "TITLE": [("x" * 200, "x" * 200)],
     "DEFAULT_USER": [("", "")],
-    "CAMERA_MAX": [("720p30", "720p"), ("fhd", "1080p")],
+    "CAMERA_MAX": [("720p30", "720p"), ("fhd", "1080p"), ("1080p60", "1080p")],
+    "SESSION_CLOSE_KEY": [("Alt+Ctrl+q", "ctrl+alt+q")],
     "DISPLAY_RESOLUTION": [("", "native"), ("Nativa", "native"), ("auto", "native"), ("800*600", "800x600")],
     "TIMEZONE": [("", ""), ("Europe/Rome", "Europe/Rome")],
     "LANGUAGE": [("EN", "en")],
@@ -131,6 +132,7 @@ class Rules(unittest.TestCase):
             ({"WIFI_SSID_2": "Other"}, ["BAD_WIFIMISSING"]),
             ({"WIFI_SSID_3": "Other", "WIFI_PSK_3": "password1"}, []),
             ({"WIFI_SSID_4": "Other"}, ["BAD_WIFIMISSING"]),
+            ({"WIFI_SSID_3": "Other"}, ["BAD_WIFIMISSING"]),
             ({"WIFI": "on", "WIFI_SSID": "Office", "WIFI_SECURITY": "peap"}, []),
             ({"EAP_PASSWORD": "x" * 256}, []),
             ({"EAP_PASSWORD": "é" * 129}, ["BAD_EAP_PASSWORD"]),
@@ -163,6 +165,21 @@ class Rules(unittest.TestCase):
             with self.subTest(given):
                 self.assertEqual(said(check(given, has_wpa=False)), expected)
 
+    def test_what_is_said_of_it(self) -> None:
+        quoted = 'a"b'
+        for given, detail in (({"BG_TOP": "red"}, "BG_TOP"), ({"WIFI_SSID": quoted}, ""), ({"WIFI_SSID_2": quoted}, quoted)):
+            with self.subTest(given):
+                self.assertEqual(check(given).errors[0][1], detail)
+
+    def test_with_dhcp_what_is_no_address_is_dropped(self) -> None:
+        made = check({"IPADDR": "x", "NETMASK": "y", "GATEWAY": "z"})
+        self.assertEqual([made.values[key] for key in ("IPADDR", "NETMASK", "GATEWAY")], ["", "", ""])
+
+    def test_a_language_with_a_file_is_taken(self) -> None:
+        with mock.patch.object(kinds.texts, "file_of", lambda language: language == "it"):
+            made = check({"LANGUAGE": "IT"})
+        self.assertEqual((made.values["LANGUAGE"], made.lost_language), ("it", ""))
+
     def test_english_typed_is_no_language_lost(self) -> None:
         self.assertEqual(check({"LANGUAGE": "en"}).lost_language, "")
 
@@ -172,6 +189,8 @@ class Rules(unittest.TestCase):
 
     def test_a_key_lost_with_the_tpm_refuses_a_change_of_the_network(self) -> None:
         saved = {"WIFI": "on", "WIFI_SSID": "Office"}
+        off = {"WIFI_SSID": "Office"}
+        self.assertIn("BAD_WIFIMISSING", said(check({"WIFI": "on"}, off, lenient=True)))
         for change in ({"WIFI_SSID": "Other"}, {"WIFI": "on", "WIFI_SECURITY": "psk", "WIFI_SSID": "Z"}):
             with self.subTest(change):
                 self.assertIn("BAD_WIFIMISSING", said(check(change, saved, lenient=True)))

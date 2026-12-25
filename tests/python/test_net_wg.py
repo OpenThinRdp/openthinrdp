@@ -231,6 +231,13 @@ class Looking(Tunnel):
         wg.check(layers(**SET))
         self.assertNotIn("networkctl reload", self.ran)
 
+    def test_a_link_that_went_is_made_again(self) -> None:
+        wg.check(layers(**SET))
+        self.handshake = 10**10  # its files still say the same
+        self.ran.clear()
+        wg.check(layers(**SET))
+        self.assertIn("networkctl reload", self.ran)
+
     def test_before_the_switch_the_dns_is_put_back_at_each_look(self) -> None:
         self.moved = False
         self.link.touch()
