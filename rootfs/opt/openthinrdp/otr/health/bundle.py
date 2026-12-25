@@ -41,7 +41,8 @@ REDACTED = (
     # a password in the options of FreeRDP (RDP_EXTRA, a command line), or before the @ of an address
     (r"(?<![\w/:.-])(/(?:p|gp|pth|password|pin):)" + VALUE, r"\1(removed)"),
     (r"(/gateway:[^\s\"']*?\bp:)[^,\s\"']*", r"\1(removed)"),
-    (r"([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@\"']*:)[^/\s\"']+@", r"\1(removed)@"),
+    # from "://" on: with the name of the scheme in front, a long line of letters takes hours (a log the kiosk writes)
+    (r"(://[^/\s:@\"']*:)[^/\s\"']+@", r"\1(removed)@"),
 )
 # an automatic one, or the button of the kiosk, not again within these minutes
 AGAIN_AFTER = {"watchdog": 60, "power-off": 60}

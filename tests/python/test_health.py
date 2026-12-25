@@ -155,3 +155,96 @@ class Firmware(unittest.TestCase):
             self.assertEqual(
                 selftest.missing_firmware(log, here), ["firmware load for i915/kbl.bin failed with error -2"]
             )
+
+
+class Contents(fakes.Device):
+    """What goes into the diagnostics, with stand-ins for the commands of the system."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.live = False
+        self.commands: list[tuple[str, ...]] = []
+        for owner, name, value in (
+            (paths, "LOG", self.folder / "log"),
+            (paths, "STATUS", self.folder / "status"),
+            (paths, "CONF", self.folder / "conf"),
+            (paths, "SITE", self.folder / "site"),
+            (paths, "KIOSK_RUN", self.folder / "kiosk"),
+            (bundle.net, "RECORD", self.folder / "network"),
+            (bundle.net, "nameservers", lambda: ["192.0.2.53", "192.0.2.54"]),
+            (bundle.shell, "output", self.output),
+            (bundle.hardware, "live", lambda: self.live),
+            (bundle.device, "version", lambda: "9"),
+            (bundle.device, "freerdp", lambda: "3~udp"),
+        ):
+            self.patch(owner, name, value)
+        for folder in ("log/", "update", "kiosk"):
+            (self.folder / folder).mkdir(exist_ok=True)
+
+    def output(self, *command: str) -> str:
+        self.commands.append(command)
+        if command[0] == "ss":
+            return "".join(f"tcp {n}\n" for n in range(60))
+        return f"<{' '.join(command)}>\n"
+
+    def contents(self) -> dict[str, str]:
+        return bundle.contents("thin", "requested")
+
+    def test_the_summary(self) -> None:
+        said = self.contents()["summary.txt"].splitlines()
+        self.assertEqual(said[1], "OpenThinRDP 9, update installed: none")
+        self.assertEqual(said[2], "FreeRDP 3~udp")
+        self.assertTrue(said[-1] == "Installed" and said[0].endswith("reason: requested"))
+        self.live = True
+        (self.folder / "update-version").write_text("10\n")
+        said = self.contents()["summary.txt"].splitlines()
+        self.assertEqual((said[1], said[-1]), ("OpenThinRDP 9, update installed: 10", "Live system"))
+
+    def test_the_files_that_are_there_and_no_empty_ones(self) -> None:
+        bare = set(self.contents())
+        (self.folder / "events").write_text("an event\n")
+        for name in ("session-hang.log", "last-session.log"):
+            (self.folder / "log" / name).write_text(f"{name}\n")
+        (self.folder / "update/status").write_text("up to date\n")
+        (self.folder / "status").write_text("fine\n")
+        (self.folder / "kiosk" / paths.SESSION_LOG).write_text("now\n")
+        for number in range(3):
+            log = self.folder / f"log/update-{number}.log"
+            log.write_text(f"update {number}\n" + "x" * 600_000)
+            os.utime(log, (number + 1,) * 2)
+        found = self.contents()
+        new = {"events", "session-hang.log", "last-session.log", "status", "kiosk-session-now.log"}
+        self.assertEqual(set(found) - bare, new | {"update-1.log", "update-2.log"})
+        self.assertEqual(len(found["update-2.log"]), 500_000)
+        self.assertEqual(found["kiosk-session-now.log"], "now\n")
+
+    def test_the_network_the_system_and_the_settings_without_secrets(self) -> None:
+        (self.folder / "conf").write_text("TITLE=a\nWIFI_PSK=hidden1\n")
+        (self.folder / "central-common.conf").write_text("NTP=b\n")
+        found = self.contents()
+        network = found["network.txt"]
+        for line in ("<ip -br addr>", "<ip route>", "192.0.2.53 192.0.2.54", "not switched", "tcp 49\n"):
+            self.assertIn(line, network)
+        self.assertNotIn("tcp 50\n", network)
+        self.assertIn("<lspci -nn>", found["system.txt"])
+        self.assertNotIn("hidden1", found["settings.txt"])
+        self.assertIn("central-common.conf\nNTP=b", found["settings.txt"])
+        self.assertNotIn("/site", found["settings.txt"])
+        (self.folder / "network").write_text("new 9\n")
+        self.assertIn("== networkd\nnew 9\n", self.contents()["network.txt"])
+        for name in ("journal-this-start.txt", "journal-previous-start.txt", "kernel.txt"):
+            self.assertIn("journalctl", found[name])
+
+    def test_only_the_end_of_a_long_file(self) -> None:
+        file = self.folder / "long"
+        file.write_bytes(b"a" * 10 + b"b" * 5)
+        self.assertEqual((bundle.tail(file, 5), bundle.tail(file, 100)), ("bbbbb", "a" * 10 + "bbbbb"))
+        self.assertEqual(bundle.tail(self.folder / "absent"), "")
+
+
+class LongLines(unittest.TestCase):
+    def test_a_log_with_a_very_long_line_is_redacted_in_seconds(self) -> None:
+        line = "x" * 200_000 + " http://ann:pw1@web.test/"
+        started = time.monotonic()
+        self.assertNotIn("pw1", bundle.redact(line))
+        self.assertLess(time.monotonic() - started, 5)
