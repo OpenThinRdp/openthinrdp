@@ -18,8 +18,8 @@ from ...asking import NO_ANSWER
 from ...conf import Layers
 from . import style
 from .display import Display
-from .icons import icon
-from .message import countdown, popup
+from .icons import warning
+from .message import corner_card, countdown, popup, words
 from .style import ACCENT, Look, dp
 from .widgets import button, column, keep_above, label, row
 
@@ -31,12 +31,11 @@ async def ask(heading: str, text: str, buttons: list[str], primary: int, seconds
     pressed: asyncio.Future[int] = asyncio.get_running_loop().create_future()
     made = []
     for given in buttons:
-        words, _, code = given.rpartition(":")
+        name, _, code = given.rpartition(":")
         kind = "primary" if int(code) == primary else "secondary"
-        made.append(button(words, kind, lambda code=int(code): pressed.done() or pressed.set_result(code), focus=False))
-    head = row(icon("warn", size=28), label(heading, "heading", chars=44, left=True), gap=12)
+        made.append(button(name, kind, lambda code=int(code): pressed.done() or pressed.set_result(code), focus=False))
     parts = [
-        head,
+        warning(heading),
         label(text.replace("\\n", "\n"), "text", left=True),
         *([countdown(seconds)] if seconds else []),
         row(*made, gap=10, halign=Gtk.Align.END),
@@ -78,10 +77,9 @@ def _frame() -> list[Gtk.Window]:
 
 async def toast(text: str, hide: str, while_file: Path) -> int:
     """The notice can be hidden (it may cover what the person needs), the frame stays."""
-    words = label(text, "text", chars=34, left=True)
     hidden = button(hide, "secondary", lambda: notice.hide(), focus=False)
     hidden.set_valign(Gtk.Align.CENTER)
-    notice = popup(row(icon("warn", size=28), words, *([hidden] if hide else []), gap=14))
+    notice = corner_card("warn", words(text), *([hidden] if hide else []))
     frame = _frame()
     while while_file.exists():
         await asyncio.sleep(LOOK_EVERY)

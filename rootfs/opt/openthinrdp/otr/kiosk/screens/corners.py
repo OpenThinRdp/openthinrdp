@@ -4,7 +4,7 @@ import asyncio
 import enum
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from gi.repository import Gtk
 
@@ -14,7 +14,7 @@ from ...session.person import Button
 from ...texts import Texts
 from ..network import Link
 from .display import Page
-from .icons import Icon, icon, network
+from .icons import Icon, icon, network, warning
 from .style import WHITE, dp
 from .widgets import action, button, column, every, label, row, styled
 
@@ -41,14 +41,14 @@ class Band:
     heading: str
     text: str
     buttons: Sequence[Button]
-    pressed: Callable[[str], object]  # with the name of the button; the band is gone then
+    pressed: Callable[[str], object] = field(compare=False)  # with the name of the button; the band is gone then
 
 
 @dataclass(frozen=True)
 class Around:
     device: str
-    link: Callable[[], Link]  # the network now; it may take a moment
-    settings: Layers
+    link: Callable[[], Link] = field(compare=False)  # the network now; it may take a moment
+    settings: Layers = field(compare=False)  # read while the page is up (the clock)
     monitors: bool = False  # more than one: which is the main one, and their order
     web: str = ""  # the text of the button of the web page
     band: Band | None = None
@@ -113,7 +113,7 @@ def band(what: Band) -> Gtk.Box:
     buttons = row(*(action(b, press, focus=False) for b in what.buttons), gap=10, halign=END)
     made = styled(
         column(
-            row(icon("warn", size=28), label(what.heading, "heading", chars=44, left=True), gap=12),
+            warning(what.heading),
             label(what.text, "text", left=True),
             buttons,
             gap=10,

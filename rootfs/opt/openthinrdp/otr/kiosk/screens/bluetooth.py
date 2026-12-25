@@ -41,7 +41,7 @@ class _Devices:
 
     async def act(self, what: str, mac: str, typed: str) -> None:
         """ "pair" or "remove" asked to otrd, then the list as it is."""
-        restyle(self.result, self.say.show("BT_SCANNING") if what == "pair" else "", "result-busy")
+        restyle(self.result, self.say.show("BT_PAIRING") if what == "pair" else "", "result-busy")
         answer = await client.request(f"bluetooth.{what}", mac=mac, pin=typed)
         if answer.code:
             restyle(self.result, answer.lines[0] if answer.lines else self.say.show("BT_FAIL"), "result-err")

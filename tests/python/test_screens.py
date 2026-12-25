@@ -24,6 +24,7 @@ from otr.kiosk import firststart, power, signin, state, work
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens import ask, bluetooth, usb_corner, fields, monitors, region, settings, text, update, wifi
 from otr.kiosk.screens import pin as pin_screen
+from otr.kiosk.screens import widgets as widgets_of_the_kiosk
 from otr.kiosk.screens import display
 from otr.kiosk.screens.display import Display
 from otr.session.person import Button, Message
@@ -64,6 +65,7 @@ class Screens(unittest.TestCase):
         self.asked: list[tuple[str, dict[str, object]]] = []
         self.answers: dict[str, client.Answer] = {}
         self.said: list[str] = []
+        self.held: dict[str, asyncio.Event] = {}  # operations otrd has not ended yet
         said = texts.Texts.show
 
         def show(these: texts.Texts, key: str, *values: str) -> str:
@@ -108,6 +110,8 @@ class Screens(unittest.TestCase):
         for line in answer.lines if on_line else []:
             on_line(line)
         await asyncio.sleep(0.05)  # the answer comes later than its lines
+        if operation in self.held:
+            await self.held[operation].wait()
         if operation == "settings.save" and not answer.code:
             self.values.update(fields["settings"])
         return answer
@@ -199,6 +203,10 @@ class Screens(unittest.TestCase):
             return GLibEventLoopPolicy().get_event_loop().run_until_complete(both())
         finally:
             self.assertEqual(UNKNOWN, set(), "texts no language has")
+
+    def test_what_a_file_holds_that_is_not_utf_8_is_still_shown(self) -> None:
+        # a notice, a last report: read from a file, they reach a label as they are
+        self.assertEqual(widgets_of_the_kiosk.label("Caff\udce8", "text").get_text(), "Caff?")
 
     # the settings
 
@@ -298,7 +306,32 @@ class Screens(unittest.TestCase):
             self.fields("settings.save")["settings"], {"BROKER": "other.example.test", "SETTINGS_PIN": "1234"}
         )
 
+    def has_an_address(self) -> None:
+        """Got by DHCP: the fields show it, the settings say nothing of it."""
+        self.patch(
+            (net, "address", lambda nic="": "192.0.2.57/24" if nic else ""),
+            (hardware, "route", lambda: ("192.0.2.1", "eth0")),
+        )
+
+    def test_a_static_address_starts_from_the_one_the_device_has(self) -> None:
+        self.has_an_address()
+
+        async def person() -> None:
+            await self.press("Network")
+            combo = next(w for w in self.shown() if isinstance(w, Gtk.ComboBoxText) and w.get_active_id() == "dhcp")
+            combo.set_active_id("static")
+            await self.press("Save")
+
+        self.go(settings.show, person())
+        self.assertEqual(
+            self.fields("settings.save")["settings"],
+            {"NETMODE": "static", "IPADDR": "192.0.2.57", "GATEWAY": "192.0.2.1"},
+        )
+
     def test_save_with_nothing_changed_only_says_saved(self) -> None:
+        self.has_an_address()
+        del self.values["SETUP"]  # nothing says the kind yet: the page shows the usual one
+
         async def person() -> None:
             await self.press("Save")
             await self.see("Settings saved")
@@ -348,7 +381,29 @@ class Screens(unittest.TestCase):
         self.go(settings.show, person())
         self.assertEqual([n for n, _ in self.asked], ["pin.check"])
 
+    def test_a_pin_that_could_not_be_checked_is_not_said_wrong(self) -> None:
+        (self.folder / "pin").write_text("hash")
+        self.answers["pin.check"] = client.Answer(code=1)
+
+        async def person() -> None:
+            await self.see("OK", Gtk.Button)
+            self.entries()[0].set_text("1234")
+            await self.press("OK")
+            await self.see("could not be checked")
+
+        self.go(settings.show, person())
+
     # the pages
+
+    def test_saved_networks_that_cannot_be_read_are_said(self) -> None:
+        self.answers["wifi.scan"] = client.Answer(lines=["-50\tpsk\toffice"])
+        self.answers["wifi.known"] = client.Answer(code=1)
+
+        async def person() -> None:
+            await self.see("did not answer")
+            await self.press("Close")
+
+        self.go(wifi.show, person())
 
     def test_wifi_scans_joins_and_forgets(self) -> None:
         self.answers["wifi.scan"] = client.Answer(lines=["-50\tpsk\toffice", "-80\topen\tcafe"])
@@ -356,11 +411,18 @@ class Screens(unittest.TestCase):
         self.answers["wifi.connect"] = client.Answer(lines=["step test", "result ok 10.0.0.5"])
         self.answers["wifi.forget"] = client.Answer(lines=["result forgotten"])
 
+        def link() -> wifi.network.Link:
+            joined = any(name == "wifi.connect" for name, _ in self.asked)
+            return wifi.network.Link("wifi", "office", 4, "10.0.0.5") if joined else wifi.network.Link()
+
+        self.patch((wifi.network, "link", link))
+
         async def person() -> None:
             await self.pick("office")
             self.entries()[0].set_text("password1")
             await self.press("Connect")
             await self.see("10.0.0.5")
+            await self.see("joined now")
             await self.shot("wifi")
             await self.pick("home")
             await self.press("Forget")
@@ -382,9 +444,13 @@ class Screens(unittest.TestCase):
         self.answers["bluetooth.scan"] = client.Answer(lines=["AA:BB:CC:DD:EE:FF\tHeadset\t0"])
 
         async def person() -> None:
+            self.held["bluetooth.pair"] = asyncio.Event()
             await self.pick("Headset")
             await self.shot("bluetooth")
             await self.press("Pair")
+            # the card takes no input while otrd works: see() would not count its words
+            await self.until(lambda: any(getattr(w, "get_label", str)() == "Pairing..." for w in self.shown()))
+            self.held["bluetooth.pair"].set()
             await self.see("Done", Gtk.Label)
             await self.press("Close")
 
@@ -444,7 +510,9 @@ class Screens(unittest.TestCase):
         self.assertEqual(self.fields("diagnostics.collect"), {"why": "device"})
 
     def test_the_report_of_the_hardware_goes_to_an_issue_when_something_fails(self) -> None:
-        (self.folder / "report.md").write_text("# Report\n- `FAIL` Wi-Fi\n" + "x" * 3000)
+        # a name the machine gives of itself may not be UTF-8
+        (self.folder / "report.md").write_bytes(b"# Report\n- `FAIL` Wi-Fi \xff\n" + b"x" * 3000)
+        self.values["WEB_BUTTON"] = "browser"
         self.patch((paths, "SELFTEST", self.folder / "report.md"), (text.browser, "show", mock.AsyncMock()))
 
         async def person() -> None:
@@ -487,28 +555,26 @@ class Screens(unittest.TestCase):
                 await asyncio.sleep(0.05)
             (self.folder / "close").touch()
 
-        for button, chosen in (("none", ""), ("browser", ""), ("kiosk", ""), ("none", "firefox")):
-            with self.subTest(button=button, chosen=chosen):
-                for left in (opened, closed, self.folder / "close"):
-                    left.unlink(missing_ok=True)
-                page = "https://intranet.example.test" if button == "kiosk" else ""
-                self.values.update(WEB_BUTTON=button, KIOSK_URL=page, BROWSER=chosen)
-                over_after_the_person.clear()
-                self.go(screen, person())
-                self.assertEqual(over_after_the_person, [True], "the screen did not wait for the person")
-                self.assertNotIn("--kiosk", opened.read_text())
+        self.values["WEB_BUTTON"] = "browser"
+        self.go(screen, person())
+        self.assertEqual(over_after_the_person, [True], "the screen did not wait for the person")
+        self.assertNotIn("--kiosk", opened.read_text())
 
-    def test_where_only_some_sites_open_the_report_is_not_sent(self) -> None:
+    def test_the_report_is_sent_from_here_only_where_a_browser_is_free_anyway(self) -> None:
+        """The page is reached without a PIN: it opens nothing the settings do not."""
         (self.folder / "report.md").write_text("# Report\n")
         self.patch((paths, "SELFTEST", self.folder / "report.md"))
-        self.values["WEB_BUTTON"] = "app"
+        for web, offered in (("none", False), ("app", False), ("kiosk", False), ("browser", True)):
+            with self.subTest(web):
+                self.values["WEB_BUTTON"] = web
 
-        async def person() -> None:
-            await self.see("Close")
-            self.assertFalse([w for w in self.shown() if "GitHub" in str(getattr(w, "get_label", str)())])
-            await self.press("Close")
+                async def person() -> None:
+                    await self.see("Close")
+                    buttons = [w.get_label() or "" for w in self.shown() if isinstance(w, Gtk.Button)]
+                    self.assertEqual(any("GitHub" in words for words in buttons), offered)
+                    await self.press("Close")
 
-        self.go(text.check_hardware, person())
+                self.go(text.check_hardware, person())
 
     def test_what_otrd_could_not_do_is_not_said_done(self) -> None:
         (self.folder / "report.md").write_text("# The report of before\n")
@@ -554,7 +620,10 @@ class Screens(unittest.TestCase):
             await self.see("Scanner")
             await self.shot("corner")
             button = [w for top in Gtk.Window.list_toplevels() for w in widgets(top) if isinstance(w, Gtk.Button)][-1]
+            self.held["usb.eject"] = asyncio.Event()
             button.clicked()
+            await self.see("Removing")  # before it has ended
+            self.held["usb.eject"].set()
             await self.see(said)
             running.cancel()
 
@@ -569,12 +638,12 @@ class Screens(unittest.TestCase):
         self.assertEqual(self.fields("usb.eject"), {})
 
     def test_usb_devices_are_said_and_the_stick_ejected(self) -> None:
-        self.eject(client.Answer(lines=["BUSY stick"]), "stick")
+        self.eject(client.Answer(lines=["BUSY stick"]), "still in use")
         self.assertIn("USB sticks removed from the corner: BUSY stick", self.said)
 
     def test_a_removal_that_failed_is_not_said_safe(self) -> None:
         # refused, cut by its time limit (one stick done, the other not) or broken: otrd answers a code
-        self.eject(client.Answer(code=1, lines=["OK one"]), "not pull it out")
+        self.eject(client.Answer(code=1, lines=["OK one"]), "was not removed")
         self.assertFalse([line for line in self.said if "sticks removed" in line])
 
     def test_an_update_is_said_in_the_corner_until_it_is_over(self) -> None:

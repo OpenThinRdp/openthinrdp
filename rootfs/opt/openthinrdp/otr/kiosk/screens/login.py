@@ -10,6 +10,7 @@ from gi.repository import Gtk
 from ...texts import Texts
 from .corners import Around, Choice, around
 from .display import Display, Page
+from .fields import Field, edits
 from .password import secret
 from .style import dp, pixels
 from .widgets import button, column, label, styled
@@ -57,9 +58,10 @@ def _field(name: str, entry: Gtk.Entry) -> Gtk.Box:
 
 
 class Card:
-    def __init__(self, page: Page, offer: Offer, say: Texts) -> None:
+    def __init__(self, page: Page, offer: Offer, say: Texts, typed: dict[str, str]) -> None:
+        """TYPED: what edits() said of the card this one takes the place of."""
         self.page, self.offer, self.say = page, offer, say
-        self.badge = ""  # shown, and waiting for its PIN
+        self.badge = typed.get("badge", "") if offer.way.badge else ""  # shown, and waiting for its PIN
         self.user = Gtk.Entry(text=offer.user)
         if offer.user_fixed:
             self.user.set_editable(False)
@@ -71,6 +73,17 @@ class Card:
         for server in offer.servers:
             self.server.append(server, server)
         self.server.set_active_id(offer.server if offer.server in offer.servers else next(iter(offer.servers), None))
+        # the secret goes by the way of signing in: a password typed is no PIN
+        self.fields = {
+            "server": Field(self.server, lambda: self.server.get_active_id() or "", self.server.get_active_id() or ""),
+            offer.way.value: Field(self.secret, self.secret.get_text, ""),
+        }
+        if not offer.user_fixed:
+            self.fields["user"] = Field(self.user, self.user.get_text, offer.user)
+            self.user.set_text(typed.get("user", offer.user))
+        self.secret.set_text(typed.get(offer.way.value, ""))
+        if typed.get("server") in offer.servers:
+            self.server.set_active_id(typed["server"])
         self.button = button(say.show("SIGNIN"), "signin", self.sign_in)
         self.asked, self.problem = label(say.show("SBADGE_SHOW"), "note", chars=46), label("", "result-err", chars=46)
         self.user.connect("activate", lambda _: self.secret.grab_focus())
@@ -94,8 +107,8 @@ class Card:
         for widget in (self.typed, self.button):
             card.add(widget)
             widget.show_all()
-            widget.set_visible(not offer.way.badge)  # they come with the badge
             widget.set_no_show_all(True)
+        self._ask_of_badge()
         if offer.other_way:
             card.add(button(offer.other_way, "other", lambda: self.page.answer(Choice.OTHER_WAY), focus=False))
         if offer.note:
@@ -103,9 +116,20 @@ class Card:
         card.add(self.problem)
         self.problem.set_no_show_all(True)
 
+    def edits(self) -> dict[str, str]:
+        return edits(self.fields) | ({"badge": self.badge} if self.badge else {})
+
     def focus(self) -> None:
         if not self.offer.way.badge:
-            (self.secret if self.offer.user or self.offer.user_fixed else self.user).grab_focus()
+            (self.secret if self.user.get_text() or self.offer.user_fixed else self.user).grab_focus()
+        elif self.badge:
+            self.secret.grab_focus()
+
+    def _ask_of_badge(self) -> None:
+        """With a badge, the PIN and the button come once it is read."""
+        self.asked.set_text(self.say.show("SBADGE_THEN_PIN" if self.badge else "SBADGE_SHOW"))
+        for widget in (self.typed, self.button):
+            widget.set_visible(not self.offer.way.badge or bool(self.badge))
 
     def sign_in(self) -> None:
         typed = self.secret.get_text()
@@ -134,22 +158,32 @@ class Card:
                 self.send(self.badge)
                 self.badge = ""
             self.secret.set_text("")
-            self.asked.set_text(self.say.show("SBADGE_THEN_PIN" if self.badge else "SBADGE_SHOW"))
-            for widget in (self.typed, self.button):
-                widget.set_visible(bool(self.badge))
+            self._ask_of_badge()
             if self.badge:
                 self.secret.grab_focus()
 
 
-async def sign_in(display: Display, say: Texts, offer: Offer, badges: "asyncio.Queue[str]") -> SignIn | Choice:
+async def sign_in(
+    display: Display, say: Texts, offer: Offer, badges: "asyncio.Queue[str]", typed: dict[str, str]
+) -> SignIn | Choice:
+    """TYPED: put back in the page, and what is typed in it when it goes."""
     with Page(display, 400) as page:
-        card = Card(page, offer, say)
+        card = Card(page, offer, say, typed)
         around(page, offer.around, say)
         page.show()
         card.focus()
-        async with asyncio.TaskGroup() as tasks:
-            reader = tasks.create_task(card.badges(badges)) if offer.way.badge else None
-            answer = await page.wait()
-            if reader:
-                reader.cancel()
-        return answer
+        try:
+            return await _answered(page, card, badges)
+        finally:
+            typed.clear()
+            typed.update(card.edits())
+
+
+async def _answered(page: Page, card: Card, badges: "asyncio.Queue[str]") -> SignIn | Choice:
+    """What the person does with the page, the badges read meanwhile."""
+    async with asyncio.TaskGroup() as tasks:
+        reader = tasks.create_task(card.badges(badges)) if card.offer.way.badge else None
+        answer = await page.wait()
+        if reader:
+            reader.cancel()
+    return answer
