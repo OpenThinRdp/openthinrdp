@@ -89,6 +89,31 @@ class AtBoot(Folder):
         self.assertEqual(asked, [0])
 
 
+class LeftMounted(Folder):
+    def test_a_folder_left_mounted_by_a_run_that_was_killed_is_mounted_anew(self) -> None:
+        # it may be the folder of before MGMT_SHARE changed
+        done: list[str] = []
+        state = [True]
+
+        def succeeds(*command: object) -> bool:
+            if command[0] == "umount":
+                state[0] = False
+                done.append("umount")
+            return True
+
+        with (
+            mock.patch.object(Share, "mounted", lambda _: state[0]),
+            mock.patch.object(Share, "_mount", lambda self: done.append(f"mount {self.unc}")),
+            mock.patch.object(share.shell, "succeeds", succeeds),
+            mock.patch.object(hardware, "read", return_value="9000 1"),
+            mock.patch.object(share, "MOUNT", self.dir / "mnt"),
+            mock.patch.object(tempfile, "TemporaryDirectory"),
+        ):
+            with Share("//fs/new", "", self.dir / "report.log"):
+                pass
+        self.assertEqual(done[:2], ["umount", "mount //fs/new"])
+
+
 class Manifests(unittest.TestCase):
     GOOD = f"# c\r\nFORMAT=1\r\nSERIAL=007\r\nCONFIG_SIGNED=required\r\nFILE {SHA} config/common.conf\r\n"
 

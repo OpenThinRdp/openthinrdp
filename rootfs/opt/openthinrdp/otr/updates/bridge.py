@@ -58,7 +58,7 @@ def _fetch(version: str) -> Path:
     return package
 
 
-def _resume(step: str, *args: str) -> bool:
+def _resume_sh(step: str, *args: str) -> bool:
     """Cut off (power), the package installs again at the next start."""
     return shell.code("bash", "-c", f'. "$0/lib/resume.sh"; {step} "$@"', PROGRAMS, *args) == 0
 
@@ -72,7 +72,7 @@ def bridge(version: str) -> None:
         raise TimeoutError
     if not unpack(package, folder):
         raise Failed(f"{package.name} cannot be unpacked")
-    if not _resume("resume_arm", str(folder), str(ROOTFS)):
+    if not _resume_sh("resume_arm", str(folder), str(ROOTFS)):
         raise Failed("the install cannot be prepared (disk full?)")
     # (OTR_BRIDGE_DEPTH: one step only)
     done = subprocess.run(
@@ -80,10 +80,10 @@ def bridge(version: str) -> None:
     )
     if done.returncode:
         raise ChildProcessError(f"its install.sh failed (code {done.returncode})")
-    _resume("resume_disarm")
+    _resume_sh("resume_disarm")
     # the updater that runs this would write the version of the package
     files.write(paths.STATE / "update-version", f"{version}\n")
-    work.github_answered().unlink(missing_ok=True)  # the next check, by the version installed now, does not wait
+    work.GITHUB_ANSWERED.unlink(missing_ok=True)  # the next check, by the version installed now, does not wait
 
 
 def main(version: str) -> int:

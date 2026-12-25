@@ -8,7 +8,13 @@ LOG=/var/log/openthinrdp
 U=$LIB/update
 M=$U/unfinished
 [ -f "$M" ] || exit 0
-say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG/events.log"; }
+# under the lock of the log, as every line of it (lib/common.sh)
+say() {
+  {
+    flock -w 5 9
+    printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >&9
+  } 9>>"$LOG/events.log"
+}
 P=""
 { read -r P <"$M"; } 2>/dev/null
 [ -n "$P" ] && [ -f "$P/install.sh" ] || {
@@ -37,11 +43,17 @@ rc=$?
   say "software update ${V:-unknown}: finishing it failed (code $rc), tried again at the next start"
   exit 1
 }
-if [ -n "$V" ]; then
+if [ -n "$V" ] && [ -d "$P/rootfs/opt/openthinrdp/otr" ]; then
+  # the same end as any install, by the code just installed, whole now (otr/updates/install.py)
+  /opt/openthinrdp/run updates.main installed "$V" "$P" >>"$LOG/update-resume.log" 2>&1
+elif [ -n "$V" ]; then
+  # a release before 0.5.0 (also the step through 0.4.4): what its own updater wrote
   echo "$V" >"$LIB/update-version"
   echo "up to date: $V ($(date '+%d/%m %H:%M'))" >"$U/status"
   rm -rf "$U"/pkg-* "$U"/attempts-* "$U"/*.tar.gz
 fi
+# the step through 0.4.4: what it unpacked, not needed once installed
+rm -rf "$U"/bridge
 rm -f "$M" "$M.tries"
 sync
 say "software update ${V:-unknown}: finished, restarting"

@@ -1,7 +1,6 @@
 """The install of a package, in the background (unit openthinrdp-update), also while a session is open."""
 
 import contextlib
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -40,15 +39,7 @@ def _last_line(log: Path) -> str:
 def _run(version: str, package: Path, log: Path, *, back: bool) -> None:
     if (inside := files.value(package / "VERSION")) != version:
         raise Failed(f"the package is of version {inside or 'unknown'}")
-    with log.open("wb") as out:
-        # a package left half installed by an install cut off before
-        subprocess.run(
-            ["dpkg", "--configure", "-a"],
-            env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
-            stdout=out,
-            stderr=subprocess.STDOUT,
-            check=False,
-        )
+    apt.finish(log)  # a package left half installed by an install cut off before
     if back:
         _put_back(version, package, log)
     with log.open("ab") as out:
@@ -68,7 +59,7 @@ def _run(version: str, package: Path, log: Path, *, back: bool) -> None:
 
 
 def install(version: str, *, back: bool) -> int:
-    package, log = work.package(version), paths.LOG / f"update-{version}.log"
+    package, log = work.unpacked(version), paths.LOG / f"update-{version}.log"
     if not (package / "install.sh").is_file():
         work.say(f"ERROR {version}: package not found")
         return 1
@@ -91,7 +82,7 @@ def install(version: str, *, back: bool) -> int:
 def _attempt(version: str, package: Path, log: Path, *, back: bool) -> int:
     try:
         _run(version, package, log, back=back)
-        _installed(version, package)
+        installed(version, package)
     except Exception as e:  # a full disk, a package that cannot be read: a failed install like any other
         why = str(e) if isinstance(e, Failed) else repr(e)
         attempt = work.Attempts(version).count
@@ -111,11 +102,14 @@ def _power_off_if_asked() -> None:
         shell.succeeds("systemctl", "--no-block", action)
 
 
-def _installed(version: str, package: Path) -> None:
+def installed(version: str, package: Path) -> None:
+    """The end of an install, also of one finished at the next start (update-resume.sh)."""
     files.write(paths.STATE / "update-version", f"{version}\n")
     paths.NEWER.unlink(missing_ok=True)
     work.say(f"up to date: {version} ({work.now()}){work.degraded()}")
     events.event(f"software update {version} installed{work.degraded()}")
-    shutil.rmtree(package, ignore_errors=True)
+    # only a copy the updater made: a folder installed by hand stays
+    if package.is_relative_to(work.DIR):
+        shutil.rmtree(package, ignore_errors=True)
     for used in [*work.DIR.glob("*.tar.gz"), *work.DIR.glob("attempts-*")]:
         used.unlink()

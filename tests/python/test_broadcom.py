@@ -135,6 +135,17 @@ class Build(Device):
             build.main([KERNEL])
         self.assertEqual(list(self.modules.glob("*/extra/wl.ko*")), [])
 
+    def test_the_tools_of_a_build_cut_by_a_power_cut_go_at_the_next_round(self) -> None:
+        there = apt.installed()
+        # nothing runs after the cut, the removal of the tools neither
+        with mock.patch.object(apt, "remove", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            build.main([KERNEL])
+        self.deb("otrtest-of-the-site")
+        apt.refresh(now=True)
+        apt.add("otrtest-of-the-site")
+        build.new()
+        self.assertEqual(apt.installed().keys() - there.keys(), {"otrtest-of-the-site"})
+
     def test_what_apt_would_take_with_them_stays(self) -> None:
         before = apt.installed().keys()
         with mock.patch.object(apt, "remove", side_effect=apt.Refused("apt would take other with them")) as remove:
