@@ -9,15 +9,23 @@ nft -f $FWR 2>>/tmp/fw.err
 r=$?
 ok "firewall: loaded again (an update) the table is made again, not added twice" '[ $r = 0 ] &&
   [ "$(nft list tables | grep -c "inet openthinrdp")" = 1 ] &&
-  [ "$(nft list chain inet openthinrdp input | grep -c "tcp dport 22 ct state new limit rate 30/minute burst 20 '\
-'packets accept")" = 1 ]'
+  [ "$(nft list chain inet openthinrdp input | grep -c "tcp dport 22 ct state new ")" = 2 ]'
 FL=$(nft list table inet openthinrdp 2>/dev/null)
 ok "firewall: in, nothing but SSH, ping, the network's own messages and the answers; nothing forwarded" 'echo "$FL" |
   grep -q "hook input priority filter; policy drop;" &&
   echo "$FL" | grep -q "hook forward priority filter; policy drop;" && echo "$FL" |
-    grep -q "ct state established,related accept" && [ "$(echo "$FL" | grep -cE "dport [0-9]+ accept")" = 3 ] &&
-    echo "$FL" | grep -q "tcp dport 22 ct state new limit rate" && ! echo "$FL" | grep -q "tcp dport 22 accept" &&
+    grep -q "ct state established,related accept" && [ "$(echo "$FL" | grep -cE "dport [0-9]+ accept")" = 2 ] &&
+    ! echo "$FL" | grep -q "tcp dport 22 accept" && echo "$FL" | grep -q "udp dport @tailscale_port accept" &&
   echo "$FL" | grep -q "udp dport 68 accept" && ! echo "$FL" | grep -qE "dport (5900|6080) "'
+# one limit for all would let one device of the LAN keep the manager out
+ok "firewall: the limit of new SSH connections is for each address, IPv4 and IPv6" 'echo "$FL" |
+  grep -qE "tcp dport 22 ct state new update @ssh_new4 \{ ip saddr limit rate 30/minute burst 20 packets ?\} accept" &&
+  echo "$FL" | grep -qE "@ssh_new6 \{ ip6 saddr limit rate 30/minute burst 20 packets ?\} accept"'
+ok "firewall: the port of Tailscale is closed until it is used, opened and closed again" '
+  ! nft list set inet openthinrdp tailscale_port | grep -q 41641 &&
+  nft add element inet openthinrdp tailscale_port "{ 41641 }" &&
+  nft list set inet openthinrdp tailscale_port | grep -q 41641 && nft flush set inet openthinrdp tailscale_port &&
+  ! nft list set inet openthinrdp tailscale_port | grep -q 41641'
 ok "firewall: the rules of others left alone (no flush of the whole ruleset)" \
   '! grep -qE "^[[:space:]]*flush ruleset" $FWR && nft add table inet other && nft -f $FWR && nft list tables |
   grep -q "inet other" && nft delete table inet other'
