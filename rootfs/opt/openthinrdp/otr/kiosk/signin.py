@@ -55,6 +55,8 @@ class SignInScreen:
         self.first = False
         if answer is None:
             answer = await first(self._ask(), self._outdated(), self._page_due())
+        if answer is not None:
+            self.memory.typed.clear()  # kept only for the same page drawn again
         match answer:
             case SignIn():
                 await self._sign_in(answer)
@@ -64,6 +66,7 @@ class SignInScreen:
     async def _remembered(self) -> SignIn | None:
         if self.kiosk.settings.get("REMEMBER_PASSWORD") != "on" or offer.way(self.kiosk) is not Way.PASSWORD:
             return None
+        # no code: what could not be read is no password remembered
         user, tab, password = (await client.request("password.get")).text.partition("\t")
         if tab:
             events.event(f"automatic sign-in of {user} (password remembered)")
@@ -75,16 +78,27 @@ class SignInScreen:
             READY.touch()
             if (since := time.clock_gettime(time.CLOCK_BOOTTIME)) < 600:
                 events.event(f"sign-in screen ready {since:.0f} s after power on")
-        answer = await login.sign_in(self.kiosk.display, self.kiosk.say, shown, self.kiosk.badges)
+        answer = await login.sign_in(self.kiosk.display, self.kiosk.say, shown, self.kiosk.badges, self.memory.typed)
         self.memory.used = True
         return answer
 
     async def _outdated(self) -> None:
-        """The settings, a picture, a notice or the monitors changed: drawn again, but never under the fingers of who is
-        typing."""
-        await self.kiosk.changed.wait()
-        while x11.idle() < UNTOUCHED:
-            await asyncio.sleep(1)
+        """Over when the page would be drawn otherwise, or an update brought a new kiosk; never under the fingers of who
+        is typing. A file written with what it held changes nothing."""
+        drawn = self._drawn()
+        while True:
+            await self.kiosk.changed.wait()
+            while x11.idle() < UNTOUCHED:
+                await asyncio.sleep(1)
+            await self.kiosk.reload()
+            if self.kiosk.replaced or self._drawn() != drawn:
+                return
+
+    def _drawn(self) -> tuple[object, ...]:
+        """All the sign-in page is made of: two that are equal look the same."""
+        kiosk = self.kiosk
+        language, clock = kiosk.settings.get("LANGUAGE"), kiosk.settings.get("CLOCK")
+        return offer.of(kiosk, self.memory), language, clock, kiosk.display.look, kiosk.display.size
 
     async def _page_due(self) -> Choice:
         """The page of the kiosk opens by itself: soon at the start, later once somebody has touched the screen."""
@@ -163,9 +177,7 @@ class SignInScreen:
                 return Who(user, given.secret, self.memory.server)
             await self._tell("warn", say.show("E_NOUSER"), 8)
             return None
-        found = await client.request(
-            "signin.find", user="" if usual.badge and not given.user else given.user, secret=given.secret
-        )
+        found = await client.request("signin.find", user=given.user, secret=given.secret)
         if found.code:
             self.memory.user = given.user
             icon, key = NOT_FOUND.get(found.code, ("error", "SIGNIN_UNAVAILABLE"))
@@ -245,6 +257,7 @@ class SignInScreen:
             return After.SIGN_IN
         if (
             settings.get("REMEMBER_PASSWORD") == "on"
+            # no code: what could not be read is not the password of the session, and it is asked
             and (await client.request("password.get")).text == f"{who.user}\t{who.secret}"
         ):
             return After.AGAIN

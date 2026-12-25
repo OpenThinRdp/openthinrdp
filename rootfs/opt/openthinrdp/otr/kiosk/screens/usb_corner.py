@@ -139,7 +139,9 @@ class UsbCorner:
     async def eject(self) -> None:
         """Every write finished, unmounted, switched off; a stick still in use is said, not unmounted."""
         self.pressed.clear()
-        say, answer = self.kiosk.say, await client.request("usb.eject")
+        say = self.kiosk.say
+        self.say((say.show("EJECT_WAIT"), say.show("EJECT_WAIT_HINT")))  # it can take long: the stick stays in
+        answer = await client.request("usb.eject")
         if answer.code:  # refused, too long or broken: what was written may not be on the stick
             self.say((say.show("EJECT_FAIL"), say.show("EJECT_FAIL_HINT")))
             events.event(f"USB sticks NOT removed from the corner: {', '.join(answer.lines)}")

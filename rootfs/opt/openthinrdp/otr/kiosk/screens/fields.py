@@ -1,7 +1,7 @@
 """A field of the settings page: what it can hold (its choices) and the widget to set it."""
 
 import itertools
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -71,8 +71,7 @@ def _orders(kiosk: "Kiosk") -> Choices:
 
 
 def _wide(mode: str) -> bool:
-    width = mode.partition("x")[0]
-    return files.digits(width) and int(width) >= NARROWEST and "i" not in mode
+    return int(mode.partition("x")[0]) >= NARROWEST
 
 
 def _resolutions(kiosk: "Kiosk") -> Choices:
@@ -165,6 +164,11 @@ class Field:
     widget: Gtk.Widget
     now: Callable[[], str]
     first: str  # what it holds when it opens on the value of the settings
+
+
+def edits(fields: Mapping[str, Field]) -> dict[str, str]:
+    """The fields the person touched: they are put back when the page is drawn again."""
+    return {key: now for key, made in fields.items() if (now := made.now()) != made.first}
 
 
 def field(kiosk: "Kiosk", setting: Setting, value: str, typed: str | None = None) -> Field:
