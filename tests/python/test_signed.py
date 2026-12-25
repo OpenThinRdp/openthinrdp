@@ -175,10 +175,13 @@ class UpdateTest(unittest.TestCase):
             (here / "in/install.sh").write_text("exit 0\n" * 2000)
             run("tar", "-czf", here / "good.tar.gz", "-C", here / "in", ".")
             (here / "cut.tar.gz").write_bytes((here / "good.tar.gz").read_bytes()[:60])
+            self.assertFalse(unpack(here / "cut.tar.gz", here / "pkg"))
+            self.assertEqual(sorted(p.name for p in here.iterdir()), ["cut.tar.gz", "good.tar.gz", "in"])
             self.assertTrue(unpack(here / "good.tar.gz", here / "pkg"))
             self.assertTrue((here / "pkg/install.sh").is_file())
             self.assertFalse(unpack(here / "cut.tar.gz", here / "pkg"))
-            self.assertEqual(sorted(p.name for p in here.iterdir()), ["cut.tar.gz", "good.tar.gz", "in"])
+            self.assertEqual(sorted(p.name for p in here.iterdir()), ["cut.tar.gz", "good.tar.gz", "in", "pkg"])
+            self.assertEqual((here / "pkg/install.sh").read_text(), "exit 0\n" * 2000)  # the one of before
 
 
 if __name__ == "__main__":

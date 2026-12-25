@@ -45,7 +45,7 @@ sys.exit(main(sys.argv[2]))' "$PWD/rootfs/opt/openthinrdp" "$BRIDGE"; then
     log "ERROR: $BRIDGE could not be installed, tried again at the next check"
     [ $((n + 1)) != 3 ] || {
       gave_up="software update $BRIDGE (the step before a newer release) failed 3 times: from now on one try a day"
-      echo "$(date '+%Y-%m-%d %H:%M:%S') $gave_up" >>/var/log/openthinrdp/events.log
+      (. rootfs/opt/openthinrdp/lib/common.sh && ev "$gave_up")
     }
   fi
   exit 1
