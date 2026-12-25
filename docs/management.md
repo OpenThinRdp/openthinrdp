@@ -99,7 +99,8 @@ central files do not set stay as set on the device.
 Removing a key from the central files gives it back to the device defaults: the device drops it from its
 settings and follows `site.conf` or the project defaults again, like a device installed today. If the result
 would not be valid (e.g. removing `WEB_URL` while `WEB_BUTTON=app` stays), the key is kept, the event is logged
-once and the release is retried at every run.
+once and the release is retried at every run. The name of the device, the management
+folder, its account and the passwords are never released: without them the device would be lost to its manager.
 
 The [Windows manager](https://github.com/OpenThinRdp/openthinrdp-manager) (`OpenThinRDP-Manager.exe`, in the zip of every release) shows the devices, their status and events,
 and edits these files with the same validation, a backup of every file it overwrites and a change log.

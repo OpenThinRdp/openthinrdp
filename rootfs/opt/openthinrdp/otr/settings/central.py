@@ -11,10 +11,9 @@ SCOPES = ("common", "group", "host")  # of the files of the folder, each counts 
 def parse(text: str) -> dict[str, str]:
     """A file of the folder, written by the manager or by hand: spaces around the = and the lines, the last line of a
     key wins (the settings files of the device are read by conf.parse)."""
-    lines = re.findall(
-        r"^[ \t]*([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*?)[ \t\r]*$", text.removeprefix("\ufeff"), re.MULTILINE
-    )
-    return dict(lines)
+    lines = re.findall(r"^[ \t]*([A-Z][A-Z0-9_]*)[ \t]*=(.*)$", text.removeprefix("\ufeff"), re.MULTILINE)
+    # stripped by hand: an expression for the spaces at the end takes the square of the time on a long run of them
+    return {key: value.strip(" \t\r") for key, value in lines}
 
 
 def managed() -> bool:

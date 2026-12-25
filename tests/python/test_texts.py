@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import fakes
@@ -50,6 +51,12 @@ class Files(unittest.TestCase):
         evil = '$(touch /tmp/otr-pwn) `id` $HOME "q"'
         (self.home / "lang/xx.txt").write_text(f"SIGNIN = {evil}\n")
         self.assertEqual(texts.Texts("xx").say("SIGNIN"), evil)
+
+
+class Command(unittest.TestCase):
+    def test_without_a_key_the_usage(self) -> None:
+        with mock.patch("sys.stderr"):
+            self.assertEqual(texts.main([]), 2)
 
 
 class Image(unittest.TestCase):

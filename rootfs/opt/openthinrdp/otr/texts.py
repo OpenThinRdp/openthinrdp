@@ -166,10 +166,14 @@ def hour(settings: conf.Layers, seconds: bool = False) -> str:
     return time.strftime("%I:%M:%S %p" if seconds else "%I:%M %p").lstrip("0")
 
 
-def main(arguments: list[str]) -> None:
+def main(arguments: list[str]) -> int:
+    if not arguments:
+        print("usage: run texts KEY [VALUE ...]", file=sys.stderr)
+        return 2
     key, *values = arguments
     print(Texts(conf.Layers().get("LANGUAGE")).say(key, *values))
+    return 0
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

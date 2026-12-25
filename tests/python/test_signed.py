@@ -3,12 +3,14 @@
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import fakes
 from otr import events, paths, signed
+from otr.settings import central
 
 WINDOWS = Path(__file__).parents[1] / "fixtures/mldsa"
 
@@ -145,6 +147,27 @@ class SignedTest(unittest.TestCase):
         run("openssl", "pkey", "-in", self.dir / "ed.key", "-pubout", "-out", self.dir / "ed.pem")
         for data in (b"", b"x", b"garbage\n", (self.dir / "ed.pem").read_bytes()):
             self.assertEqual((signed.openpgp_fingerprint(data), signed.mldsa_fingerprint(data)), ("", ""))
+
+
+class Time(unittest.TestCase):
+    """What comes from outside is read in a time that grows with its length, not with its square."""
+
+    def test_100000_characters(self) -> None:
+        public = b"-----BEGIN PUBLIC KEY-----"
+        block = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\n"
+        for name, read, data in (
+            ("spaces in a PEM", signed.mldsa_key, public + b" " * 100000 + b"x"),
+            ("lines in a PEM", signed.mldsa_key, public + b" \n" * 50000 + b"x"),
+            ("many PEM beginnings", signed.mldsa_key, public * 4000),
+            ("blank lines in armor", signed.openpgp_fingerprints, block + b"\n" * 100000 + b"x"),
+            ("paragraphs in armor", signed.openpgp_fingerprints, block + b"a\n\n" * 33000),
+            ("many beginnings", signed.openpgp_fingerprints, block * 2700),
+            ("spaces in a settings file", central.parse, "K=a" + " " * 100000 + "x"),
+        ):
+            with self.subTest(name):
+                start = time.monotonic()
+                read(data)
+                self.assertLess(time.monotonic() - start, 1)
 
 
 if __name__ == "__main__":

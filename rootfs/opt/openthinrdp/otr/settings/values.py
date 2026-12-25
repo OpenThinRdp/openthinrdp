@@ -40,6 +40,11 @@ def plain(value: str) -> str:
     return re.sub(r"(?<![0-9])0+(?=[0-9])", "", value)
 
 
+def routes(value: str) -> list[ipaddress.IPv4Network]:
+    """VPN_ROUTES as networks: the bits of the host written in one do not count."""
+    return [ipaddress.IPv4Network(route, strict=False) for route in words(plain(value))]
+
+
 def is_ip(value: str) -> bool:
     """As ipaddress takes it: the one rule of the screen, of the folder and of the network."""
     try:

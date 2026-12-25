@@ -40,8 +40,8 @@ def _place() -> Path | None:
 
 
 def _held(file: Path) -> str:
-    """The hash in FILE; an empty one = no PIN."""
-    return "".join((files.read(file) or "").split())
+    """The hash in FILE; an empty one = no PIN. OSError: one that cannot be read now is not "no PIN"."""
+    return "".join(files.old(file).split())
 
 
 def saved(settings: conf.Layers) -> str:
@@ -129,7 +129,11 @@ def _counted(now: int) -> tuple[int, int, int]:
 
 def _check(typed: str, asked_by: str) -> Verdict:
     migrate()
-    stored = saved(conf.Layers())
+    try:
+        stored = saved(conf.Layers())
+    except OSError as why:
+        events.event(f"settings: the PIN cannot be read ({why.strerror}), none is taken")
+        return Verdict.LOCKED
     if not stored:
         return Verdict.RIGHT
     now = int(time.time())

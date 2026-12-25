@@ -4,7 +4,7 @@ import contextlib
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import files, shell
+from .. import files, paths, shell
 from ..shell import run
 from . import RESOLV, switched
 
@@ -27,7 +27,7 @@ def lock(wait: float) -> Iterator[bool]:
 
 # --- the DNS of the tunnel ------------------------------------------------------------------------------------------
 # Until a device is switched to resolved (migrate.py) the tunnel's servers go in front of resolv.conf instead
-RESOLV_BEFORE = ROOM / "resolv.before"
+RESOLV_BEFORE = paths.STATE / "resolv.before"  # on the disk, as the resolv.conf it is put back into
 OURS = "# OpenThinRDP VPN"
 
 
@@ -51,6 +51,7 @@ def dns_on(device: str, servers: list[str], search: str) -> None:
         return
     now = files.read(RESOLV) or ""
     if not now.startswith(OURS):
+        RESOLV_BEFORE.parent.mkdir(parents=True, exist_ok=True)
         files.write(RESOLV_BEFORE, now)
     words = [line.split() for line in (files.read(RESOLV_BEFORE) or "").split("\n")]
     names = dict.fromkeys([*servers, *(w[1] for w in words if w[:1] == ["nameserver"])])

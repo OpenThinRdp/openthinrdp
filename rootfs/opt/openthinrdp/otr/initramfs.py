@@ -25,8 +25,10 @@ def rebuild(*options: str) -> None:
 def held() -> Iterator[None]:
     """Packages that come and go in the block do not make it again each."""
     settings = ETC / "update-initramfs.conf"
-    before = files.read(settings) or ""
-    files.write(settings, re.sub("^update_initramfs=.*", "update_initramfs=no", before, flags=re.MULTILINE))
+    ours = "update_initramfs=no # held by OpenThinRDP"
+    # a block cut in the middle (power off) left our line: it was "yes", as Debian has it
+    before = (files.read(settings) or "").replace(ours, "update_initramfs=yes")
+    files.write(settings, re.sub("^update_initramfs=.*", ours, before, flags=re.MULTILINE))
     try:
         yield
     finally:

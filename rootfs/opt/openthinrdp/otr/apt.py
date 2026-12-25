@@ -1,7 +1,6 @@
 """The Debian packages of the device. Whatever adds one measures it first, as apt itself does not: a disk full in the
 middle of dpkg leaves half-installed packages, and a session cannot even write its key (otr/disk.py)."""
 
-import os
 import re
 import subprocess
 from collections.abc import Iterable, Iterator, Sequence
@@ -23,16 +22,20 @@ class Refused(Exception):
 
 def _run(*command: str | Path) -> subprocess.CompletedProcess[str]:
     """No question asked, and what it says in English, which is read here."""
-    return subprocess.run(
-        command,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        errors=files.ERRORS,
-        env={**os.environ, "DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C.UTF-8"},
-        check=False,
-    )
+    env = {"DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C.UTF-8"}
+    done = shell.run(*command, stdin="", timeout=shell.MOST, env=env, merged=True)
+    if done.returncode == shell.TOO_LONG:
+        raise Refused(f"{command[0]} did not finish in {shell.MOST // 60} minutes")
+    return done
+
+
+def _said(*command: str | Path, nothing: int = 0) -> str:
+    """What a question about packages answers. Refused when it was not answered: that is never "none". NOTHING: the
+    exit code that means there is none."""
+    done = shell.run(*command)
+    if done.returncode not in (0, nothing):
+        raise Refused(f"{command[0]} did not answer (code {done.returncode})")
+    return done.stdout
 
 
 def _apt(*arguments: str | Path) -> subprocess.CompletedProcess[str]:
@@ -51,7 +54,8 @@ def removed(pattern: str = "*") -> list[str]:
 
 
 def _known(pattern: str) -> Iterator[list[str]]:
-    said = shell.output("dpkg-query", "-W", "-f", "${db:Status-Status}\t${Package}\t${Version}\n", pattern)
+    # 1: no package matches the pattern
+    said = _said("dpkg-query", "-W", "-f", "${db:Status-Status}\t${Package}\t${Version}\n", pattern, nothing=1)
     return (line.split("\t") for line in files.lines(said))
 
 
@@ -77,29 +81,34 @@ def _sizes(said: str) -> int:
 def _of_files(paths_or_names: Sequence[str | Path]) -> tuple[int, list[str]]:
     """The KiB and the names of the .deb files among them: no index knows those."""
     debs = [path for path in map(Path, paths_or_names) if path.suffix == ".deb" and path.is_file()]
-    described = "".join(shell.output("dpkg-deb", "-f", deb) for deb in debs)
+    described = "".join(_said("dpkg-deb", "-f", deb) for deb in debs)
     names = re.findall(r"^Package: (\S+)", described, re.MULTILINE)
     return sum(deb.stat().st_size for deb in debs) // 1024 + _sizes(described), names
 
 
+def _simulated(*arguments: str | Path) -> str:
+    """The plan of "apt-get ARGUMENTS", nothing done; Refused when apt has none."""
+    plan = _apt("-s", *arguments)
+    if plan.returncode or re.search("^E: ", plan.stdout, re.MULTILINE):
+        raise Refused(f"apt refuses to {arguments[0]} it (no Internet, or no such package)")
+    return plan.stdout
+
+
 def added(*packages: str) -> list[str]:
     """What installing PACKAGES would add to the device, what they bring too."""
-    plan = _apt("-s", "install", "--no-install-recommends", *packages)
-    return [name for name, was, _ in PLANNED.findall(plan.stdout) if not was]
+    plan = _simulated("install", "--no-install-recommends", *packages)
+    return [name for name, was, _ in PLANNED.findall(plan) if not was]
 
 
 def cost(*arguments: str | Path) -> int:
     """The KiB "apt-get ARGUMENTS" (install ..., upgrade) downloads and adds to the disk; Refused when apt would not do
     it. Only its simulation runs (-s): "--assume-no" would install what is named, as there is nothing to ask."""
-    plan = _apt("-s", *arguments)
-    if plan.returncode or re.search("^E: ", plan.stdout, re.MULTILINE):
-        raise Refused("apt refuses to install it (no Internet, or no such package)")
+    changes = PLANNED.findall(_simulated(*arguments))
     total, names = _of_files(arguments)
-    changes = PLANNED.findall(plan.stdout)
     if new := [f"{name}={version}" for name, _, version in changes if name not in names]:
-        total += _sizes(shell.output("apt-cache", "show", "--no-all-versions", *new))
+        total += _sizes(_said("apt-cache", "show", "--no-all-versions", *new))
     if old := [name for name, was, _ in changes if was]:
-        total -= _sizes(shell.output("dpkg-query", "-W", "-f", "Installed-Size: ${Installed-Size}\n", *old))
+        total -= _sizes(_said("dpkg-query", "-W", "-f", "Installed-Size: ${Installed-Size}\n", *old))
     return max(total, 0)
 
 
@@ -141,10 +150,7 @@ def purge(*packages: str) -> None:
 def _purge(here: list[str], also: str) -> None:
     if not here:
         return
-    plan = _apt("-s", "purge", *here)
-    if plan.returncode:
-        raise Refused(f"apt simulation failed: {plan.stdout.strip()}")
-    taken = set(re.findall(r"^Purg (\S+)", plan.stdout, re.MULTILINE)) - set(here)
+    taken = set(re.findall(r"^Purg (\S+)", _simulated("purge", *here), re.MULTILINE)) - set(here)
     if others := sorted(p for p in taken if not (also and re.match(also, p))):
         raise Refused(f"apt would take {' '.join(others)} with them")
     if _apt("purge", "-y", "-q", *here).returncode:
@@ -153,7 +159,7 @@ def _purge(here: list[str], also: str) -> None:
 
 def orphans() -> set[str]:
     """What apt would remove as no longer needed: it came with a package that is gone."""
-    return set(re.findall(r"^Remv (\S+)", _apt("-s", "autoremove").stdout, re.MULTILINE))
+    return set(re.findall(r"^Remv (\S+)", _simulated("autoremove"), re.MULTILINE))
 
 
 def sweep(before: Iterable[str]) -> None:

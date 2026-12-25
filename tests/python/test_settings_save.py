@@ -2,12 +2,14 @@
 
 import contextlib
 import io
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr import conf, files, paths, texts
-from otr.settings import central, folder, pin, save
+import fakes
+from otr import conf, files, paths, secret, texts
+from otr.settings import apply, central, folder, pin, save
 from test_folder import Room
 from test_settings import SettingsDevice, check
 
@@ -254,6 +256,36 @@ class FolderLeaves(Room):
 
 
 del Room  # its tests run in their own module
+
+
+class Account(unittest.TestCase):
+    """The file with the account of the management folder."""
+
+    def setUp(self) -> None:
+        room = tempfile.TemporaryDirectory()
+        self.addCleanup(room.cleanup)
+        self.file = Path(room.name, "smb.cred")
+        fakes.patch_all(
+            self,
+            (
+                (secret, "PLAIN", {name: Path(room.name, name) for name in secret.PLAIN}),
+                (secret, "SEALED", Path(room.name, "sealed")),
+                (secret, "enabled", lambda: False),
+                (apply.wifi, "update", lambda _: True),
+            ),
+        )
+
+    def test_gone_with_the_account_that_was_set_and_only_then(self) -> None:
+        for before, stays in (("admin", False), ("", True)):
+            with self.subTest(before=before):
+                self.file.write_text("username=a\npassword=b\n")
+                self.assertEqual(apply.secrets(check({"MGMT_USER": ""}, {"MGMT_USER": before})), [])
+                self.assertEqual(self.file.exists(), stays)
+
+    def test_a_password_not_readable_now_is_not_written_over_with_none(self) -> None:
+        with mock.patch.object(secret.Secret, "unreadable", lambda _: True):
+            self.assertEqual(apply.secrets(check({}, {"MGMT_USER": "admin"})), ["smb.cred"])
+        self.assertFalse(self.file.exists())
 
 
 if __name__ == "__main__":

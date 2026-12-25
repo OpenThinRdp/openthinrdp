@@ -22,6 +22,7 @@ PUB = Path("/run/openthinrdp-dot1x")
 PRIVATE = Path("/run/openthinrdp/dot1x")  # the configuration (with the password), the control socket: root only
 NOAUTH = 15  # no answer to EAPOL in this time: a port without 802.1X
 HOLD = 3600  # a refused PEAP password: the next try after this
+SOON = 15  # refused before the password went: the next try after this, twice as long each time, at most HOLD
 NAMES = {"peap": "PEAP", "tls": "EAP-TLS"}
 
 
@@ -67,20 +68,22 @@ def _quoted(name: str, line: str) -> str:
 class Port:
     """What the supplicant of one adapter says (wpa_supplicant 2.10/2.11, level info), and what the cable does."""
 
-    def __init__(self, nic: str, mode: str) -> None:
+    def __init__(self, nic: str, mode: str, early: int = 0) -> None:
         self.nic, self.mode = nic, mode
-        self.authed = self.heard = self.held = False
+        self.early = early  # failures in a row before the password went
+        self.authed = self.heard = self.held = self.trusted = False
         self.kind = self.why = self.server = ""
         self.plugged: bool | None = None
         self.since, self.asked = 0.0, 0
 
     def said(self, line: str) -> None:
         if "CTRL-EVENT-EAP-STARTED" in line:
-            self.heard, self.why, self.kind = True, "", ""
+            self.heard, self.why, self.kind, self.trusted = True, "", "", False
         elif "CTRL-EVENT-EAP-PEER-CERT" in line and "depth=0" in line:
             # the name of the server comes from the network: host name characters only
             name = re.sub(r"/.*", "", _quoted("subject", line).rpartition("CN=")[2])
             self.server = re.sub(r"[^A-Za-z0-9.-]", "", name)[:64]
+            self.trusted = True  # from here on the tunnel is made and the password may go
         elif "CTRL-EVENT-EAP-TLS-CERT-ERROR" in line:
             self.kind = "cert"
             self.why = f"certificate of the server not accepted: {_quoted('err', line)} ({_quoted('subject', line)})"
@@ -95,7 +98,7 @@ class Port:
             self._refused()
 
     def _opened(self) -> None:
-        self.heard = True
+        self.heard, self.early = True, 0
         if self.authed:
             return
         self.authed = True
@@ -110,18 +113,25 @@ class Port:
             renew(self.nic)
         what = "certificate, account or network policy" if self.mode == "tls" else "user, password or network policy"
         why = self.why or f"refused by the server ({what})"
-        # PEAP refused after the server was trusted: the credentials went, the account counts the failure
         if self.mode == "peap" and self.kind != "cert":
-            when = time.strftime("%H:%M", time.localtime(time.time() + HOLD))
-            why += f": next try at {when}, or as soon as a new password arrives"
-            # waited for on the clock that never jumps (the file is in /run: it ends with the start of the device)
-            end = int(time.monotonic()) + HOLD
-            files.write(PRIVATE / f"{self.nic}.hold", f"{end}\nfailed: {why}\n", 0o600)
-            self.held = True
+            why = self._hold(why)
         if state(self.nic) != f"failed: {why}":
             events.event(f"802.1X: failed on {self.nic}: {why}")
         keep_state(self.nic, f"failed: {why}")
         self.why = self.kind = ""
+
+    def _hold(self, why: str) -> str:
+        """No try before a time: an hour once the password has gone, as the account counts the failure; soon when it
+        has not (a RADIUS server that does not answer). WHY with the time said."""
+        sent = self.trusted or self.kind == "password"
+        wait = HOLD if sent else min(SOON << min(self.early, 8), HOLD)
+        self.early = 0 if sent else self.early + 1
+        when = time.strftime("%H:%M", time.localtime(time.time() + wait))
+        why += f": next try at {when}" + (", or as soon as a new password arrives" if sent else "")
+        # waited for on the clock that never jumps (the file is in /run: it ends with the start of the device)
+        files.write(PRIVATE / f"{self.nic}.hold", f"{int(time.monotonic()) + wait}\nfailed: {why}\n", 0o600)
+        self.held = True
+        return why
 
     def cable(self, plugged: bool, now: float) -> bool:
         """True: the switch has to be asked to start (the supplicant does not follow the link)."""
@@ -197,6 +207,7 @@ def _held(nic: str) -> None:
 
 def supervise(nic: str) -> None:
     make_rooms()
+    early = 0
     while (SYS / nic).exists():
         settings = conf.Layers()
         kind, text = what = wanted(settings)
@@ -211,10 +222,11 @@ def supervise(nic: str) -> None:
         _held(nic)
         files.write(PRIVATE / f"{nic}.conf", text, 0o600)
         keep_state(nic, "authenticating" if carrier(nic) else "no link")
-        port = Port(nic, settings.get("DOT1X"))
+        port = Port(nic, settings.get("DOT1X"), early)
         command = ["wpa_supplicant", "-D", "wired", "-i", nic, "-c", str(PRIVATE / f"{nic}.conf")]
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as supplicant:
             _follow(port, supplicant)
+        early = port.early
         if not port.held and (SYS / nic).exists():
             time.sleep(5)  # ended by itself: again in a few seconds
     (PUB / nic).unlink(missing_ok=True)

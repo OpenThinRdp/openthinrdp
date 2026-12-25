@@ -15,7 +15,8 @@ from .device import Device
 
 SCOPES = central.SCOPES
 SECRETS = (*values.WIFI_KEYS, "MGMT_PASSWORD", "EAP_PASSWORD")
-NEVER_RELEASED = {"HOSTNAME", "MGMT_SHARE", *SECRETS}  # without them the device would be lost to its manager
+# without these the device would be lost to its manager
+NEVER_RELEASED = {"HOSTNAME", "MGMT_SHARE", "MGMT_USER", *SECRETS}
 STATUS = paths.STATE / "central-status"
 MANAGED = paths.STATE / "central-managed"  # the keys the folder set at the last run
 REJECTED = paths.STATE / "central-rejected"  # the files refused, said once
@@ -119,7 +120,8 @@ class FolderRun:
         """One save: the keys that differ, and those released. The keys that differ."""
         self.settings = self.settings.without(released)
         current, new = (conf.parse("\n".join(save.printed(c))) for c in (self.check({}), wanted))
-        differ = [k for k in new if new[k] != current[k]]
+        # a secret the folder does not give stays the device's: it may differ with what goes with it (another network)
+        differ = [k for k in new if new[k] != current[k] and (k not in SECRETS or k in self.folder.given)]
         if differ or released or NOT_APPLIED.exists():
             changes = self.check({k: self.folder.given[k] if k in SECRETS else new[k] for k in differ})
             if changes.errors:
@@ -168,6 +170,10 @@ def main() -> int:
             status = run.status()
         except save.Failed as e:
             status = run.reject(" ".join(e.args))
+        except Exception as e:  # the status of the run before would go on saying "applied"
+            # the kind alone: the words of an error may hold a secret
+            files.write(STATUS, f"NOT ALL APPLIED {run.now}: stopped by an error ({type(e).__name__})\n")
+            raise
     files.write(STATUS, status + "\n")
     return 0
 

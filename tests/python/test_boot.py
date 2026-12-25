@@ -225,8 +225,12 @@ class Initramfs(Started):
     def test_held_while_packages_change(self) -> None:
         file = initramfs.ETC / "update-initramfs.conf"
         with self.assertRaises(KeyError), initramfs.held():
-            self.assertEqual(file.read_text(), "# x\nupdate_initramfs=no\n")
+            self.assertEqual(file.read_text(), "# x\nupdate_initramfs=no # held by OpenThinRDP\n")
             raise KeyError
+        self.assertEqual(file.read_text(), "# x\nupdate_initramfs=yes\n")
+        file.write_text("# x\nupdate_initramfs=no # held by OpenThinRDP\n")  # the power went off in the middle
+        with initramfs.held():
+            pass
         self.assertEqual(file.read_text(), "# x\nupdate_initramfs=yes\n")
 
     def test_one_at_a_time(self) -> None:

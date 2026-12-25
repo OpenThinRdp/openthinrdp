@@ -19,7 +19,7 @@ from typing import Protocol
 
 from .. import conf, events, steps
 from . import openvpn, receive, tailscale, wg
-from .tunnel import LOCK_WAIT, ROOM, STATE, lock
+from .tunnel import LOCK_WAIT, ROOM, STATE, dns_off, lock
 
 
 class Kind(Protocol):
@@ -47,6 +47,7 @@ def apply(settings: conf.Layers) -> int:
         if wanted in KINDS:
             KINDS[wanted].start(settings)
         else:
+            dns_off()  # a switch off with the tunnel up leaves its servers in resolv.conf, and nothing else to stop
             STATE.unlink(missing_ok=True)
     return 0
 
