@@ -1,5 +1,6 @@
 """otrd: who may ask, what may be asked, how a work ends. On a real socket, with programs written here."""
 
+import ast
 import contextlib
 import io
 import os
@@ -345,6 +346,23 @@ class Edges(unittest.TestCase):
 class TheList(unittest.TestCase):
     """The operations as they are: each program is there, each field is used, none can become an option of the
     program."""
+
+    def test_what_the_screen_and_the_session_ask_is_in_the_list(self) -> None:
+        """A name or a field that does not match is refused by otrd: the button would do nothing."""
+        asked = 0
+        for file in (operations.save.paths.HOME / "otr").rglob("*.py"):
+            for call in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+                if not (isinstance(call, ast.Call) and ast.unparse(call.func) in ("client.ask", "client.request")):
+                    continue
+                first = call.args[0]
+                for name in (first.body, first.orelse) if isinstance(first, ast.IfExp) else (first,):
+                    if isinstance(name, ast.Constant):
+                        asked += 1
+                        given = {word.arg for word in call.keywords} - {"on_line"}
+                        self.assertIn(name.value, OPERATIONS, file.name)
+                        if None not in {word.arg for word in call.keywords}:  # not **typed
+                            self.assertEqual(given, set(OPERATIONS[name.value].fields), f"{file.name}: {name.value}")
+        self.assertGreater(asked, 15)
 
     def test_the_programs_are_on_the_device(self) -> None:
         for name, work in OPERATIONS.items():

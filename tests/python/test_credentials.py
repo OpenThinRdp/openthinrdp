@@ -682,8 +682,12 @@ class Program(unittest.TestCase):
     def test_the_tools_find_the_tpm_and_openssl_its_provider(self) -> None:
         tpm.run("sh", "-c", f"cat >{self.folder}/typed; env >{self.folder}/env", typed="on the input")
         self.assertEqual((self.folder / "typed").read_text(), "on the input")
-        for line in ("TPM2TOOLS_TCTI=device:/dev/tpmrm0", "TPM2OPENSSL_TCTI=device:/dev/tpmrm0"):
+        provider = f"OPENSSL_CONF={paths.HOME}/lib/openssl-tpm2.cnf"
+        path = f"PATH={os.environ['PATH']}"  # the rest of the environment stays
+        for line in ("TPM2TOOLS_TCTI=device:/dev/tpmrm0", "TPM2OPENSSL_TCTI=device:/dev/tpmrm0", provider, path):
             self.assertIn(line, (self.folder / "env").read_text().splitlines())
+        with mock.patch.object(tpm, "LONGEST", 1), self.assertRaisesRegex(tpm.Failed, "did not answer in 1 seconds"):
+            tpm.run("sleep", "10")
         with self.assertRaises(tpm.Failed) as why:
             tpm.run("sh", "-c", "echo 'one\n two' >&2; exit 3")
         self.assertEqual((str(why.exception), why.exception.args[0]), ("one two", "one\n two\n"))
