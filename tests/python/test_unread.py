@@ -11,12 +11,14 @@ from types import SimpleNamespace
 from unittest import mock
 
 import fakes
-from otr import asking, boot, device, files, paths, shell, splash
+from otr import asking, boot, conf, device, events, files, paths, scripts, shell, splash, stats
+from otr.browser import __main__ as browser
 from otr.firmware import by_hand, catalog, drivers, from_stick
 from otr.kiosk import monitors
-from otr.net import RECORD, migrate_device, switched, tunnel
+from otr.net import RECORD, migrate_device, switched, tunnel, vpn
 from otr.remote_screen import __main__ as remote
 from otr.report import parts, status
+from otr.report import run as report
 from otr.settings import central, folder, save
 from otr.updates import notice, packages
 from otr.usb import disks, stick, touch
@@ -84,6 +86,60 @@ class Settings(Unread):
                     self.kept(lost, text, lambda: self.assertIn("cannot be read", made._followed()))
                 mock.patch.stopall()
                 self.setUp()
+
+
+class TheSettings(Unread):
+    """A settings file that is there and cannot be read is not "every value as the project has it"."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.conf = self.file("openthinrdp.conf", "LANGUAGE=it\nANON_STATS=off\nVPN=wireguard\n")
+        fakes.read_only_from(self, self.conf)
+        fakes.patch_all(self, [(conf, "UNREAD", self.dir / "unread"), (conf.Layers, "good", None)])
+        fakes.patch_all(self, [(conf.Layers, "lost", False)])
+        self.done: list[object] = []
+
+    def said(self) -> int:
+        return sum("cannot be read" in line for line in events.read())
+
+    def test_the_programs_of_root_change_nothing_and_say_it_once(self) -> None:
+        fakes.patch_all(
+            self,
+            [
+                (vpn, "ROOM", self.dir / "vpn"),
+                (vpn, "check", self.done.append),
+                (report, "attempt", lambda what, _: self.done.append(what)),
+                (report.scripts, "start", lambda: self.done.append("script")),
+                (browser.policy, "write", self.done.append),
+                (browser.install, "start", self.done.append),
+                (stats, "send", lambda *_: self.done.append("sent")),
+                (stats, "forget", lambda: self.done.append("forgotten")),
+            ],
+        )
+        self.unreadable(self.conf)
+        programs = (
+            ("VPN", lambda: vpn.main(["check"]), 1),
+            ("report: folder, scripts of the site, updates", report.report, None),
+            ("browser", lambda: browser.main([]), 1),
+            ("statistics, off as far as anybody knows", lambda: stats.main([]), 1),
+        )
+        for name, program, code in programs:
+            with self.subTest(name):
+                self.assertEqual(program(), code)
+        self.assertEqual((self.done, self.said()), ([], 1))
+
+    def test_a_script_of_the_start_waits(self) -> None:
+        fakes.patch_all(self, [(paths, "RUN", self.dir), (scripts, "launch", lambda *_: self.done.append(1))])
+        self.unreadable(self.conf)
+        with self.assertRaises(OSError):
+            scripts.start()
+        self.assertFalse((self.dir / scripts.STARTED).exists())
+
+    def test_the_screen_that_is_up_keeps_the_last_ones(self) -> None:
+        self.assertEqual(conf.Layers.now().get("LANGUAGE"), "it")
+        self.unreadable(self.conf)
+        self.assertEqual([conf.Layers.now().get("LANGUAGE") for _ in range(2)], ["it", "it"])
+        self.assertEqual(self.said(), 1)
 
 
 class AtTheStart(Unread):

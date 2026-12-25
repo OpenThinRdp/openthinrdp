@@ -161,7 +161,9 @@ def statistics(level: str) -> None:
 
 
 def report() -> None:
-    if conf.Layers().get("VPN") != "off":  # first: outside the office the folder is reached through it
+    if (settings := conf.for_a_program()) is None:
+        return  # no folder, VPN or updates known: nothing is sent, removed or switched
+    if settings.get("VPN") != "off":  # first: outside the office the folder is reached through it
         attempt("VPN", lambda: shell.code(paths.HOME / "run", "net.vpn", "check"))
     facts = status.Facts()
     attempt("status of the device", lambda: files.write(paths.STATUS, status.collect(facts)))

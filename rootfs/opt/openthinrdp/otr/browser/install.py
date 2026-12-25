@@ -75,7 +75,8 @@ def main() -> int:
         if not mine:
             events.event("browser: another install did not finish in time, gave up")
             return 1
-        settings = conf.Layers()
+        if (settings := conf.for_a_program()) is None:
+            return 1
         browser = wanted(settings)
         if browser and browser.name not in available():
             files.write(STATE, f"{unavailable(browser)}\n")

@@ -209,7 +209,9 @@ def supervise(nic: str) -> None:
     make_rooms()
     early = 0
     while (SYS / nic).exists():
-        settings = conf.Layers()
+        if (settings := conf.for_a_program()) is None:
+            time.sleep(5)  # the port stays as it is
+            continue
         kind, text = what = wanted(settings)
         if kind == "off":
             break

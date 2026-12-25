@@ -37,7 +37,7 @@ def _compile(kernel: str) -> Path:
 
 def _tidy() -> None:
     """The tools of a build removed, also those of one cut by a power cut."""
-    if not (tools := files.value(TOOLS).split()):
+    if not (tools := files.old(TOOLS).split()):
         return
     try:
         apt.finish()  # one unpacked half way is removed only once it is whole
@@ -52,7 +52,7 @@ def build(kernel: str) -> None:
     """Refused says why there is no module."""
     _tidy()
     tools = apt.added(f"linux-headers-{kernel}", PACKAGE)
-    files.update(TOOLS, " ".join(sorted({*files.value(TOOLS).split(), *tools})))
+    files.update(TOOLS, " ".join(sorted({*files.old(TOOLS).split(), *tools})))
     try:
         built = _compile(kernel)
         name, module = built.name, built.read_bytes()
@@ -80,7 +80,7 @@ def _follow(kernel: str) -> None:
 
 def new() -> None:
     _tidy()
-    if not device.installed() or not (files.value(CARD) or (hardware.SYS / "module/wl").is_dir()):
+    if not device.installed() or not (CARD.exists() or (hardware.SYS / "module/wl").is_dir()):
         return
     for folder in sorted(MODULES.iterdir()):
         kernel = folder.name

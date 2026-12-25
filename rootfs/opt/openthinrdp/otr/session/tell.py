@@ -162,7 +162,7 @@ def _explained(t: Texts, settings: conf.Layers, who: Who, cause: Cause) -> tuple
 
 async def failed(person: Person, desk: Desk, who: Who, cause: Cause) -> None:
     """After the last attempt: what happened and what to do."""
-    settings, t = conf.Layers(), desk.texts
+    settings, t = conf.Layers.now(), desk.texts
     heading, text = _explained(t, settings, who, cause)
     footer = t.show(
         "HOST_FOOTER", socket.gethostname(), await connect.own_ip(), f"{time.strftime('%d/%m')} {texts.hour(settings)}"
@@ -218,8 +218,8 @@ async def refused(person: Person, desk: Desk, who: Who, word: str, why: str) -> 
         await _forget_remembered(who)
         key = f"C_{word}"
     # without a domain the Microsoft account and the PIN of Windows Hello are the usual cause: its steps
-    if key == "C_INVALID" and central.setup_kind(conf.Layers()) != "domain":
-        await help_screen(person, desk, who.computer(conf.Layers()), "password")
+    if key == "C_INVALID" and central.setup_kind(conf.Layers.now()) != "domain":
+        await help_screen(person, desk, who.computer(conf.Layers.now()), "password")
         return "password"
     await person.ask(Message("error", "", desk.texts.show(key)), ok(desk.texts), seconds=20)
     return ""

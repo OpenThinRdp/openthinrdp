@@ -10,9 +10,10 @@ import struct
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import uevents
+from .. import events, uevents
 
 INPUT = Path("/sys/class/input")
+REFUSED_SAID = 5  # seconds in a row
 GRAB = 0x40044590  # EVIOCGRAB
 EVENT = struct.Struct("llHHi")  # input_event
 KEY, PRESSED = 1, 1
@@ -61,6 +62,7 @@ class Readers:
     def __init__(self, ids: str, shown: "asyncio.Queue[str]") -> None:
         self.ids, self.shown = set(ids.lower().split()), shown
         self.taken: dict[Path, int] = {}
+        self.refused: dict[Path, int] = {}  # the tries of one that could not be taken
 
     async def watch(self) -> None:
         """Every reader plugged in, now or later, until cancelled."""
@@ -86,16 +88,23 @@ class Readers:
         for node in nodes:
             if node in self.taken:
                 continue
-            with contextlib.suppress(OSError):
-                reader = os.open(node, os.O_RDONLY | os.O_NONBLOCK)
-                try:
-                    fcntl.ioctl(reader, GRAB, 1)
-                except OSError:
-                    os.close(reader)
-                    raise
-                self.taken[node] = reader
-                asyncio.get_running_loop().add_reader(reader, self._read, node, [])
+            try:
+                self._grab(node)
+            except OSError as e:
+                self.refused[node] = self.refused.get(node, 0) + 1
+                if self.refused[node] == REFUSED_SAID:  # the first ones: its permissions are still to come
+                    events.event(f"badge reader {node.name} cannot be taken ({e.strerror}): tried again every second")
         return all(node in self.taken for node in nodes)
+
+    def _grab(self, node: Path) -> None:
+        reader = os.open(node, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            fcntl.ioctl(reader, GRAB, 1)
+        except OSError:
+            os.close(reader)
+            raise
+        self.taken[node] = reader
+        asyncio.get_running_loop().add_reader(reader, self._read, node, [])
 
     def _read(self, node: Path, typed: list[str]) -> None:
         try:

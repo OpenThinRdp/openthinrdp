@@ -76,13 +76,12 @@ class Kiosk:
 
     async def reload(self) -> None:
         self.changed.clear()  # before reading: a change that comes meanwhile is for the next turn
-        self.settings = Layers()
+        self.settings = Layers.now()
         await self.monitors.arrange(self.settings)
         self.say = Texts(self.settings.get("LANGUAGE"))
         if (look := self._look()) != self.display.look:
             self.display.use(look)
-        if (layout := keyboard.wanted(self.settings)) != self.layout:
-            await keyboard.use(layout)
+        if (layout := keyboard.wanted(self.settings)) != self.layout and await keyboard.use(layout):
             self.layout = layout
         self._take_badges()
 

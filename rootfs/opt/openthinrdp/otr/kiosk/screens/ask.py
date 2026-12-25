@@ -15,7 +15,7 @@ from gi.events import GLibEventLoopPolicy
 from gi.repository import Gtk
 
 from ...asking import NO_ANSWER
-from ...conf import Layers
+from ...conf import for_words
 from . import style
 from .display import Display
 from .icons import warning
@@ -102,7 +102,7 @@ def main(arguments: list[str] | None = None) -> None:
     shown.add_argument("--t-hide", default="")
     shown.add_argument("--while-file", type=Path, required=True)
     given = parser.parse_args(arguments)
-    style.use(Look.of(Layers(), max(m.width for m in Display.monitors())), None)
+    style.use(Look.of(for_words(), max(m.width for m in Display.monitors())), None)
     work = (
         ask(given.heading, given.text, given.button, given.primary, given.timeout)
         if given.command == "ask"

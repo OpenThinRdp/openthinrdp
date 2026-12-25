@@ -164,7 +164,9 @@ def main(arguments: list[str]) -> int:
         case ["run", nic]:
             supervise(nic)
         case ["wait", nic]:
-            if conf.Layers().get("DOT1X") != "off":
+            if (settings := conf.for_a_program()) is None:
+                return 1
+            if settings.get("DOT1X") != "off":
                 wait(nic)
         case ["stop", nic]:
             shell.checked(run("systemctl", "stop", "--no-block", unit(nic)))

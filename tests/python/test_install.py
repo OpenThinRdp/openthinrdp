@@ -331,9 +331,9 @@ class Questions(unittest.TestCase):
         ):
             with mock.patch.object(
                 installer.conf.files,
-                "read",
+                "old",
                 lambda f, site=site: (
-                    "".join(f"{k}={v}\n" for k, v in site.items()) if f == installer.paths.SITE else None
+                    "".join(f"{k}={v}\n" for k, v in site.items()) if f == installer.paths.SITE else ""
                 ),
             ):
                 self.assertEqual(installer.language({"LOCALE": locale}), expected)

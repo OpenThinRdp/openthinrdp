@@ -171,7 +171,7 @@ def main(arguments: list[str]) -> int:
         print("usage: run texts KEY [VALUE ...]", file=sys.stderr)
         return 2
     key, *values = arguments
-    print(Texts(conf.Layers().get("LANGUAGE")).say(key, *values))
+    print(Texts(conf.for_words().get("LANGUAGE")).say(key, *values))
     return 0
 
 

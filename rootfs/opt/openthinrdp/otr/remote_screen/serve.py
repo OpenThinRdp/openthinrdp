@@ -16,7 +16,7 @@ async def _run(command: list[str]) -> None:
 async def _notice() -> None:
     """The notice and the blue frame around the screens, again after the X session restarts: never missing while someone
     watches."""
-    say = texts.Texts(conf.Layers().get("LANGUAGE"))
+    say = texts.Texts(conf.for_words().get("LANGUAGE"))
     words = (f"--text={say.show('REMOTE_SCREEN_ON')}", f"--t-hide={say.show('REMOTE_HIDE')}")
     while True:
         await _run(asking.screen("toast", *words, f"--while-file={ON}"))

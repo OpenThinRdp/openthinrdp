@@ -30,7 +30,7 @@ WORD = re.compile(r"""\s*(?:"((?:\\.|[^"\\])*)"|'([^']*)'|((?:\\.|[^\s\\#;"'])(?
 
 
 def stop() -> None:
-    active = shell.active(SERVICE)
+    active = shell.code("systemctl", "is-active", "-q", SERVICE) not in (3, 4)  # not said is not stopped
     stopped = False
     if active:
         stopped = shell.checked(run("systemctl", "stop", SERVICE))

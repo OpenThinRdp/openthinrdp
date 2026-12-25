@@ -293,6 +293,7 @@ JOB_POWEROFF = Spegnimento programmato
 JOB_IN60 = Tra 60 secondi. Annulla lascia la postazione com'è.
 BAD_NODATA = Dati della configurazione mancanti
 BAD_WRITE = Impossibile scrivere le impostazioni (%s): il disco è in sola lettura o pieno. Non è stato salvato niente
+SETTINGS_UNREAD = Le impostazioni di questo dispositivo non si possono leggere: non viene cambiato nulla. Se continua, riavvia il dispositivo o chiama l'amministratore.
 BAD_HOSTNAME = Nome macchina non valido (lettere, cifre e trattino; non solo cifre)
 BAD_USER = Utente predefinito non valido
 BAD_BROKER = Broker non valido (nome o indirizzo, eventualmente :porta)

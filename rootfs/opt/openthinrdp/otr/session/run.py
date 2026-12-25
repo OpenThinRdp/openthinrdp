@@ -74,7 +74,7 @@ class _Attempts:
     async def _all(self) -> Next:
         while self.count < self.most:
             self.count += 1
-            settings = conf.Layers()  # as they are now: central settings may come during a long wait
+            settings = conf.Layers.now()  # as they are now: central settings may come during a long wait
             if below := await self.waits.network(settings):
                 judged = await self._no_network(below)
             else:
@@ -314,11 +314,12 @@ class _Attempts:
         if self.again:
             await tell.failed(self.person, self.desk, self.who, replace(cause, before="E_NOTRESTORED"))
             return Result.SIGN_IN
-        if not self.found or central.setup_kind(conf.Layers()) == "domain":
+        if not self.found or central.setup_kind(conf.Layers.now()) == "domain":
             await tell.failed(self.person, self.desk, self.who, cause)
             return Result.SIGN_IN
         self.kept.helped = self.found
-        match await tell.help_screen(self.person, self.desk, self.who.computer(conf.Layers()), self.found, self.code):
+        computer = self.who.computer(conf.Layers.now())
+        match await tell.help_screen(self.person, self.desk, computer, self.found, self.code):
             case "retry":
                 events.event("connection help: trying again")
                 return None
@@ -364,7 +365,7 @@ def _in_a_row(drops: int, last: Next, seconds: float) -> int:
 
 async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     """One run after another, until the session is not opened again."""
-    settings = conf.Layers()
+    settings = conf.Layers.now()
     (desk.run / paths.CLOSED_BY_MANAGER).unlink(missing_ok=True)
     if settings.get("TRANSPORT") == "udp" and settings.get("RDP_GATEWAY"):
         events.event("TRANSPORT=udp with an RD Gateway: TCP used (FreeRDP carries no UDP through a gateway)")

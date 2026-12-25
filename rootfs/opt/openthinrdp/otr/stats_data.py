@@ -95,8 +95,8 @@ def _minutes(first: str, last: str) -> int | None:
 def installation() -> list[tuple[str, object]]:
     """A live stick: whether it keeps its settings. An installed system: whether Windows is beside it."""
     if not hardware.live():
-        windows = "Windows Boot Manager" in (files.read(Path("/boot/grub/grub.cfg")) or "")
-        return [("alongside_windows", yes(windows))]
+        menu = files.read(Path("/boot/grub/grub.cfg"))
+        return [] if menu is None else [("alongside_windows", yes("Windows Boot Manager" in menu))]
     # why a stick keeps nothing (otr/install/stick.py): on, made, off, no-room, not-a-live-stick
     why = re.sub("[^a-z ]", "", files.value(paths.PERSIST))[:20].replace(" ", "-")
     saved = any(Path("/run/live/persistence").glob("*"))
@@ -218,7 +218,7 @@ class Data:
         only marked."""
         if self.stamps.has("stats-first-connection"):
             return []
-        lines = events.read()
+        lines = events.read(files.old)
         if not (first := first_desktop(lines)):
             return []
         attempts, shown, line = first

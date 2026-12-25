@@ -209,7 +209,7 @@ def status() -> str:
 
 
 def seed() -> None:
-    part = files.value(PARTITION)
+    part = files.old(PARTITION).strip()
     if not Path(part).is_block_device():
         return
     with mounted(part) as folder:

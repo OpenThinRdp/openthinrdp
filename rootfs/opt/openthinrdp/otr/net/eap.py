@@ -48,7 +48,7 @@ def missing(settings: conf.Layers, mode: str) -> str:
     later, from the manager."""
     ca = ca_file(settings)
     if not files.read(Path(ca)):
-        return f"CA {settings.get('EAP_CA')} not found in {paths.ETC}/ca"
+        return f"CA {settings.get('EAP_CA')} not found or not readable in {paths.ETC}/ca"
     if mode == "peap":
         if not settings.get("EAP_IDENTITY"):
             return "no identity (EAP_IDENTITY)"

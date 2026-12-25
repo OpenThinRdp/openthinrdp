@@ -146,7 +146,9 @@ def ssh(run: Run) -> None:
 
 def kiosk_account(_run: Run) -> None:
     """Locked, never an empty password (anybody could log in on a console)."""
-    if shell.output("passwd", "-S", paths.KIOSK_USER).split()[1:2] == ["NP"]:
+    if not (said := shell.output("passwd", "-S", paths.KIOSK_USER).split()):
+        events.event(f"apply: whether the {paths.KIOSK_USER} account is locked could not be seen")
+    elif said[1:2] == ["NP"]:
         shell.done("passwd", "-l", paths.KIOSK_USER)
 
 
@@ -198,8 +200,9 @@ def main(arguments: list[str]) -> int:
             return 1
         with files.shown(device.APPLYING):
             pin.migrate()  # a PIN hash that came in a settings file (site stick, package) goes to its file of root
-            run = Run(conf.Layers(), now=arguments == ["now"])
-            steps.each("apply", STEPS, run)
+            if (settings := conf.for_a_program()) is None:
+                return 1
+            steps.each("apply", STEPS, Run(settings, now=arguments == ["now"]))
     return 0
 
 

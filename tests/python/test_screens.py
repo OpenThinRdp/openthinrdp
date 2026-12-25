@@ -5,6 +5,7 @@ With OTR_SHOTS=folder each screen is also photographed there.
 """
 
 import asyncio
+import errno
 import os
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import tempfile
 import unittest
 from collections.abc import Callable, Coroutine
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -81,7 +83,7 @@ class Screens(unittest.TestCase):
 
         self.patch(
             (texts.Texts, "show", show),
-            (state, "Layers", self.layers),
+            (state, "Layers", SimpleNamespace(now=self.layers)),
             (client, "request", self.request),
             (Monitors, "arrange", mock.AsyncMock(return_value=CONNECTED)),
             (state.keyboard, "use", mock.AsyncMock()),
@@ -204,6 +206,23 @@ class Screens(unittest.TestCase):
             return GLibEventLoopPolicy().get_event_loop().run_until_complete(both())
         finally:
             self.assertEqual(UNKNOWN, set(), "texts no language has")
+
+    def test_settings_not_read_at_the_start_are_said_on_the_screen_and_tried_again(self) -> None:
+        said, seen = texts.Texts("en").show("SETTINGS_UNREAD"), []
+        tries = [True, True, False]
+
+        def now() -> conf.Layers:
+            if tries.pop(0):
+                seen.append(any(isinstance(w, Gtk.Label) and w.get_label() == said for w in self.shown()))
+                raise OSError(errno.EIO, "I/O error")
+            return self.layers()
+
+        self.patch((work, "Layers", SimpleNamespace(now=now)), (work, "UNREAD_AGAIN", 0.3))
+        self.patch((work.conf, "for_words", self.layers))
+        kept = Monitors()
+        kept.connected = CONNECTED
+        read = GLibEventLoopPolicy().get_event_loop().run_until_complete(work.first_settings(kept))
+        self.assertEqual((read.get("BROKER"), seen, tries), (SETTINGS["BROKER"], [False, True], []))
 
     def test_what_a_file_holds_that_is_not_utf_8_is_still_shown(self) -> None:
         # a notice, a last report: read from a file, they reach a label as they are

@@ -293,6 +293,7 @@ JOB_POWEROFF = Geplantes Ausschalten
 JOB_IN60 = In 60 Sekunden. Abbrechen lässt das Gerät, wie es ist.
 BAD_NODATA = Einstellungsdaten fehlen
 BAD_WRITE = Die Einstellungen konnten nicht geschrieben werden (%s): Der Datenträger ist schreibgeschützt oder voll. Es wurde nichts gespeichert
+SETTINGS_UNREAD = Die Einstellungen dieses Geräts können nicht gelesen werden: Nichts wird geändert. Wenn das so bleibt, das Gerät neu starten oder den Administrator rufen.
 BAD_HOSTNAME = Gerätename ungültig (Buchstaben, Ziffern und Bindestrich; nicht nur Ziffern)
 BAD_USER = Standardbenutzer ungültig
 BAD_BROKER = Broker ungültig (Name oder Adresse, optional :port)

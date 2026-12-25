@@ -28,7 +28,9 @@ USAGE = "usage: run usb.stick list | write DEV BYTES | sum DEV BYTES"
 
 
 def usb_disks() -> list[disks.Disk]:
-    return [disk for disk in disks.read() or [] if disk.transport == "usb"]
+    if (found := disks.read()) is None:
+        raise Refused(3, "the disks cannot be read now")
+    return [disk for disk in found if disk.transport == "usb"]
 
 
 def writable(settings: conf.Layers) -> dict[str, disks.Disk]:

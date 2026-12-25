@@ -135,9 +135,10 @@ def session_opened(user: str, computer: str) -> None:
     """Once for a session: while its mark is there, a reconnection says nothing new."""
     if paths.SCRIPT_SESSION_MARK.exists():
         return
+    name = conf.Layers().get("SCRIPT_SESSION")  # before the mark: not read, the next connection asks again
     user, computer = _said(USER, user), _said(COMPUTER, computer)
     files.write(paths.SCRIPT_SESSION_MARK, f"{user}\n{computer}\n", 0o600)
-    if name := conf.Layers().get("SCRIPT_SESSION"):
+    if name:
         launch("session", name, user, computer)
 
 

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from collections.abc import Callable, Coroutine
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -57,7 +58,7 @@ class SignIn(unittest.TestCase):
             (
                 (signin, "READY", self.run_folder / "ready"),
                 (signin.paths, "KIOSK_RUN", self.run_folder),
-                (state, "Layers", self.layers),
+                (state, "Layers", SimpleNamespace(now=self.layers)),
                 (signin.events, "event", self.said.append),
                 (client, "request", self.request),
                 (signin.run, "session", self.session),

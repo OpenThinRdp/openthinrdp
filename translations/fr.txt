@@ -293,6 +293,7 @@ JOB_POWEROFF = Arrêt programmé
 JOB_IN60 = Dans 60 secondes. Annuler permet de conserver l’état actuel de l’appareil.
 BAD_NODATA = Données de configuration manquantes
 BAD_WRITE = Impossible d'enregistrer les paramètres (%s) : le disque est en lecture seule ou plein. Rien n'a été enregistré
+SETTINGS_UNREAD = Les réglages de cet appareil ne peuvent pas être lus : rien n'est modifié. Si cela persiste, redémarrez l'appareil ou appelez l'administrateur.
 BAD_HOSTNAME = Nom d'hôte invalide (lettres, chiffres et tiret ; pas uniquement des chiffres)
 BAD_USER = Utilisateur par défaut invalide
 BAD_BROKER = Broker invalide (nom ou adresse, éventuellement :port)

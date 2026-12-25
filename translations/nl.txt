@@ -293,6 +293,7 @@ JOB_POWEROFF = Gepland uitzetten
 JOB_IN60 = Over 60 seconden. Annuleren laat het apparaat zoals het is.
 BAD_NODATA = Instellingsgegevens ontbreken
 BAD_WRITE = De instellingen konden niet worden geschreven (%s): de schijf is alleen-lezen of vol. Er is niets opgeslagen
+SETTINGS_UNREAD = De instellingen van dit apparaat kunnen niet worden gelezen: er wordt niets gewijzigd. Blijft dit zo, herstart dan het apparaat of bel de beheerder.
 BAD_HOSTNAME = Hostnaam is niet geldig (alleen letters, cijfers en minteken; niet alleen cijfers)
 BAD_USER = Standaard gebruiker niet geldig
 BAD_BROKER = Broker niet geldig (naam of adres, eventueel :poort)

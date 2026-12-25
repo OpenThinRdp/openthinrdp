@@ -57,7 +57,7 @@ def when(seconds: float) -> str:
 def since_lines(since: float) -> list[str]:
     """The events after SINCE."""
     start = when(since)
-    return [line for line in events.read() if line[:19] > start]
+    return [line for line in events.read(files.old) if line[:19] > start]
 
 
 def first_of(rules: tuple[tuple[re.Pattern[str], str], ...], line: str) -> str:

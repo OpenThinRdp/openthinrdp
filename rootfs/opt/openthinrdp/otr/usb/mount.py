@@ -30,7 +30,10 @@ SYSTEMS = {
 
 
 def tag(node: Path, name: str) -> str:
-    return shell.output("blkid", "-o", "value", "-s", name, node).strip("\n")
+    asked = shell.run("blkid", "-o", "value", "-s", name, node)
+    if asked.returncode in (shell.NOT_RUN, shell.TOO_LONG):  # 2 is its "none"
+        events.event(f"USB storage {node.name}: blkid did not answer, plug it in again")
+    return asked.stdout.strip("\n")
 
 
 def folder(label: str, partition: str) -> str:
@@ -91,7 +94,9 @@ def unmount_passed(settings: conf.Layers) -> None:
 def main(arguments: list[str]) -> int:
     match arguments:
         case [partition]:
-            mount(partition, conf.Layers())
+            if (settings := conf.for_a_program()) is None:
+                return 1
+            mount(partition, settings)
         case _:
             print("usage: run usb.mount PARTITION", file=sys.stderr)
             return 2

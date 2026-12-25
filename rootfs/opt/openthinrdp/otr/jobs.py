@@ -153,19 +153,19 @@ def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.
     try:
         _run_due(now, booted, settings, say)
     except OSError as why:
-        failed = f"jobs: not written down ({why})"
+        failed = f"jobs: not read or not written down ({why})"
     except Exception as why:
         failed = f"jobs: stopped ({why})"
     events.once(paths.RUN / "openthinrdp-jobs-failed", failed)
 
 
 def _run_due(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:
-    text = files.read(FILE)
-    if text is None:
+    if not FILE.exists():
         return
+    text = files.old(FILE)  # there and not read is said (run_jobs)
     lines = (line for line in text.removeprefix("\ufeff").split("\n") if not line.lstrip().startswith(("#", ";")))
     jobs = [job for job in map(Job.parse, lines) if job]
-    name, group = socket.gethostname(), files.value(paths.STATE / "central-group-name")
+    name, group = socket.gethostname(), files.old(paths.STATE / "central-group-name").strip()
     results = Results()
     for job in jobs:
         if not job.is_for(name, group) or (at := job.run_at(now)) is None:

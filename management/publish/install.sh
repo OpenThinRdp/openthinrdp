@@ -53,7 +53,12 @@ sys.exit(main(sys.argv[2]))' "$PWD/rootfs/opt/openthinrdp" "$BRIDGE"; then
 }
 check_version() {
   local from old
-  from=$(cat $OTR/VERSION 2>/dev/null)
+  from=""
+  # not read is not "older than all": the step before would take the device back
+  [ ! -e $OTR/VERSION ] || from=$(cat $OTR/VERSION) || {
+    log "ERROR: $OTR/VERSION cannot be read, nothing changed (the next check tries again)"
+    exit 1
+  }
   # (compared by the Debian rule)
   if [ -z "$from" ] || dpkg --compare-versions "$from" lt "$FROM_MIN"; then
     old="this device has OpenThinRDP ${from:-of an unknown version}, this update needs $FROM_MIN or later"

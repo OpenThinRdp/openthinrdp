@@ -136,7 +136,8 @@ class FolderRun:
     def status(self) -> str:
         """The status to write: what is not in use counts, unless the files were refused."""
         status = self._followed()
-        if (failed := files.value(NOT_APPLIED)) and not status.startswith("REJECTED"):
+        if NOT_APPLIED.exists() and not status.startswith("REJECTED"):  # there and not read is still not in line
+            failed = files.value(NOT_APPLIED) or "something"
             return f"NOT ALL APPLIED {self.now}: {failed} failed"
         return status
 

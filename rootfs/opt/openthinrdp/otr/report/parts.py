@@ -19,7 +19,7 @@ GROUP_FILE = re.compile(r"config/groups/[^/]+/[^/]+")
 
 def copy_whole(source: Path, target: Path, mode: int = 0o600) -> None:
     """Whole, with its mode: for root only unless said, the settings may hold the Wi-Fi key."""
-    files.update(target, files.read(source) or "", mode)
+    files.update(target, files.old(source), mode)
 
 
 def host_file(trust: Trust, name: str) -> str:

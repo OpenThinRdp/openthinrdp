@@ -200,7 +200,10 @@ def values(facts: Facts) -> Iterator[str]:
 
 
 def collect(facts: Facts) -> str:
-    errors = facts.journal_errors[-5:]
+    try:
+        errors = facts.journal_errors[-5:]
+    except OSError as why:
+        errors = [f"(not read: {why})"]
     recent = events.read()[-15:]
     lines = [*values(facts), "", "--- last system errors (current boot)", *errors, "", "--- last events", *recent]
     return "".join(f"{text}\n" for text in lines)

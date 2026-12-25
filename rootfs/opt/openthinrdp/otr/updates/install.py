@@ -97,7 +97,8 @@ def _attempt(version: str, package: Path, log: Path, *, back: bool) -> int:
 def _power_off_if_asked() -> None:
     """Shut down or Restart was pressed while the install ran."""
     if paths.POWER_ASKED.is_file():
-        action = "reboot" if files.value(paths.POWER_ASKED) == "reboot" else "poweroff"
+        # not read: a restart, a device switched off far away stays off
+        action = "poweroff" if files.value(paths.POWER_ASKED) == "poweroff" else "reboot"
         events.event(f"{action} after the software update")
         shell.done("systemctl", "--no-block", action)
 

@@ -167,7 +167,11 @@ def graphics(r: Report, _settings: conf.Layers) -> None:
 
 def firmware(r: Report, _settings: conf.Layers) -> None:
     r.section("Firmware and drivers")
-    missing = missing_firmware(shell.output("journalctl", "-k", "-b", "--no-pager", "-q"), FIRMWARE)
+    log = shell.run("journalctl", "-k", "-b", "--no-pager", "-q")
+    if log.returncode:
+        r.add("WARN", "Kernel log", "not read: missing firmware and errors not checked")
+        return
+    missing = missing_firmware(log.stdout, FIRMWARE)
     r.check(not missing, "Missing firmware", "none", "".join(f"{line};" for line in missing))
     errors = files.lines(shell.output("journalctl", "-k", "-b", "-p", "err", "--no-pager", "-q", "-o", "cat"))
     r.check(not errors, "Kernel errors", "none since boot", f"{len(errors)} since boot (journalctl -k -p err)")
@@ -260,8 +264,11 @@ def remote_desktop(r: Report, settings: conf.Layers) -> None:
 def run() -> Report:
     r = Report()
     checks = (system, the_hardware, graphics, firmware, network, sound_and_usb, remote_desktop)
+    if (settings := conf.for_a_program()) is None:
+        r.add("FAIL", "Settings", "cannot be read: what depends on them is not checked")
+        settings, checks = conf.Layers(()), (system, the_hardware, graphics, firmware, sound_and_usb)
     # one that cannot be checked is said in the events, the report is made all the same
-    steps.each("hardware test", checks, r, conf.Layers())
+    steps.each("hardware test", checks, r, settings)
     return r
 
 

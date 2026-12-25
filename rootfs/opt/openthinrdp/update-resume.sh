@@ -16,7 +16,11 @@ say() {
   } 9>>"$LOG/events.log"
 }
 P=""
-{ read -r P <"$M"; } 2>/dev/null
+# not read is not "its package is gone": the mark stays
+{ read -r P <"$M"; } 2>/dev/null || {
+  say "software update: cut off, its mark cannot be read: tried again at the next start"
+  exit 1
+}
 [ -n "$P" ] && [ -f "$P/install.sh" ] || {
   say "software update: cut off, its package is gone: left to the updater"
   rm -f "$M" "$M.tries"

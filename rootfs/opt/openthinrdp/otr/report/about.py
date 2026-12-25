@@ -44,7 +44,10 @@ class Facts:
     @cached_property
     def journal_errors(self) -> list[str]:
         """Of this start."""
-        return files.lines(shell.output("journalctl", "-b", "-p", "err", "--no-pager", "-q"))
+        asked = shell.run("journalctl", "-b", "-p", "err", "--no-pager", "-q")
+        if asked.returncode:  # not "no error"
+            raise OSError("journalctl did not answer")
+        return files.lines(asked.stdout)
 
     @staticmethod
     def kiosk(name: str, last: int) -> str:
