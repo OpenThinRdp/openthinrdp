@@ -7,12 +7,13 @@ from pathlib import Path
 
 from . import files, paths
 
+TIME = "%Y-%m-%d %H:%M:%S"  # of an event, and of every time a report and the statistics write or read
 LOCK_WAIT = 2  # seconds
 LARGEST = 4_000_000  # bytes
 
 
 def event(text: str) -> None:
-    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(text.splitlines())}\n"
+    line = f"{time.strftime(TIME)} {' '.join(text.splitlines())}\n"
     try:
         with open(paths.EVENTS, "ab") as f:
             # shorten() takes it too. The kiosk account may hold it for ever: then written all the same, an added line

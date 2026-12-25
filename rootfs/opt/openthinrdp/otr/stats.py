@@ -13,6 +13,7 @@ EU: no person profile; the country and city PostHog finds from the address are k
 carries a random number made on the device at its first send, nothing derived from the hardware or a name; turning the
 data off deletes it."""
 
+import http.client
 import json
 import os
 import re
@@ -80,7 +81,7 @@ def post(items: list[Item]) -> bool:
     try:
         with urllib.request.urlopen(message, timeout=15) as answer:
             return answer.status == 200
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         return False
 
 

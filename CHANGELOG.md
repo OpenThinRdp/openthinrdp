@@ -132,6 +132,11 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - The download of Tailscale gives up after two minutes instead of holding the VPN page.
 - The sign-in screen and the Wi-Fi page set their exit code again (a typo of the sign-in work).
 - An update removes the kernel pin of the builds between 0.4.6 and 0.4.7.
+- The installer says when the two passwords typed are not the same, and takes a time zone only by its name.
+- A power cut no longer leaves behind the build tools of the Broadcom driver (the next round removes them), nor,
+  after an update that waited for a restart, the leftovers of the step through 0.4.4.
+- An answer of the network cut short is a failed try, not a crash; a management folder left mounted is mounted
+  again at the next report.
 - Inside: one function each for reading `KEY=value` files, checking a signature, trusting the authorities of the
   site, mounting a folder of the site, the account of the folder, Secure Boot, forgetting a secret, the USB id of a
   device; the scheduled power off asks through the same window as the jobs; code nobody called removed.

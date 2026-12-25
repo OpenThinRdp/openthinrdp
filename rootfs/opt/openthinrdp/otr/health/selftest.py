@@ -1,7 +1,7 @@
-"""selftest.sh: a hardware and system test, to know whether OpenThinRDP runs well here. Runs as root, by itself at the
-first start of every device and from Diagnostics.
-    selftest.sh          the report on stdout (Markdown, one line a check: OK, WARN or FAIL)
-    selftest.sh --save   also in /run/openthinrdp-selftest.md (readable by the kiosk) and in the log folder
+"""run health.selftest [--save]: a hardware and system test, to know whether OpenThinRDP runs well here. Runs as root,
+by itself at the first start of every device and from Diagnostics.
+    run health.selftest          the report on stdout (Markdown, one line a check: OK, WARN or FAIL)
+    run health.selftest --save   also in /run/openthinrdp-selftest.md (readable by the kiosk) and in the log folder
 Nothing that identifies the device or the network goes into it: no name, address, MAC, serial number or server name, so
 it can be published as a hardware report."""
 
@@ -18,8 +18,8 @@ from ..install import stick
 from ..net import ports
 from ..settings import values
 
-# the order matters: what an address is made of goes before the shorter forms
 FIRMWARE = Path("/lib/firmware")
+# the order matters: what an address is made of goes before the shorter forms
 HIDDEN = (
     (r"([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}", "<mac>"),
     (r"\b([0-9]{1,3}\.){3}[0-9]{1,3}\b", "<ip>"),
@@ -107,8 +107,8 @@ def system(r: Report) -> None:
     )
     arch = device.architecture()
     r.add("OK", "Kernel", f"{os.uname().release}, {arch}")
-    uefi = (hardware.SYS / "firmware/efi").is_dir()
-    r.add("OK", "Firmware", f"UEFI, Secure Boot {'on' if hardware.secure_boot() else 'off'}" if uefi else "legacy BIOS")
+    secure = f"UEFI, Secure Boot {'on' if hardware.secure_boot() else 'off'}"
+    r.add("OK", "Firmware", secure if hardware.uefi() else "legacy BIOS")
 
 
 def internal_disks() -> list[str]:
@@ -137,7 +137,7 @@ def the_hardware(r: Report) -> None:
     r.check(
         bool(disks), "Internal disk", "; ".join(disks), "none found (fine for the live system, 4 GB needed to install)"
     )
-    if Path("/dev/tpmrm0").exists() or Path("/dev/tpm0").exists():
+    if hardware.tpm():
         major = hardware.read(hardware.SYS / "class/tpm/tpm0/tpm_version_major")
         r.add("OK", "TPM", f"{ {'2': '2.0', '1': '1.2'}.get(major, major) } (secrets kept in it)")
     else:

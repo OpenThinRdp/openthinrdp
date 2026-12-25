@@ -7,7 +7,7 @@ import statistics
 import time
 from collections import Counter
 
-from . import files, paths, shell
+from . import events, files, paths, shell
 
 Item = tuple[str, str, object]  # event, key, value
 
@@ -48,7 +48,7 @@ KERNEL = tuple(
 
 
 def when(seconds: float) -> str:
-    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds))
+    return time.strftime(events.TIME, time.localtime(seconds))
 
 
 def since_lines(since: float) -> list[str]:

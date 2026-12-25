@@ -354,6 +354,7 @@ BAD_UPDATE_HOURS = Uren voor updates: van-tot, bijvoorbeeld 02-05, of leeg
 BAD_DAYS = Aanzetten op dagen: cijfers 1 (Maandag) tot 7 (Zondag), bijvoorbeeld 12345
 BAD_LANGUAGE = Taal niet beschikbaar
 BAD_KEYBOARD = Keyboard layout niet geldig (bijvoorbeeld us, it, de)
+BAD_PASSWORD = De twee wachtwoorden zijn niet gelijk.
 BAD_TITLE = Titel bevat teken die niet toegestaan zijn (angle brackets, &, |, quotes, dollarteken, backslash)
 BAD_SUPPORT = Support text bevat tekens die niet toegestaan zijn (angle brackets, &, |, quotes, dollarteken, backslash)
 BAD_LOGO = Logo: volledig pad naar een .png bestand
@@ -656,6 +657,7 @@ ErrRemoteFailed = Het externe scherm is niet gestart:
   | {0}
   | 
   | Controleer of SSH aan staat, of de sleutel van de manager (Instellingen > Beveiliging) bij de SSH-sleutels staat en of het apparaat de nieuwste versie heeft.
+ErrRemoteNotStopped = Het externe scherm van {0} kon op het apparaat niet worden gestopt en staat misschien nog aan: {1}
 ErrRemoteTunnel = de SSH-tunnel naar het apparaat kon niet worden geopend
 LogRemoteScreen = extern scherm van {0}
 BrandTitleCommon = Logo en achtergrond: elk apparaat

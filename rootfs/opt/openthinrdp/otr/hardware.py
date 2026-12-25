@@ -51,6 +51,14 @@ def live() -> bool:
     return "boot=live" in read(PROC / "cmdline").split()
 
 
+def uefi() -> bool:
+    return (SYS / "firmware/efi").is_dir()
+
+
+def tpm() -> bool:
+    return Path("/dev/tpmrm0").exists() or Path("/dev/tpm0").exists()
+
+
 def secure_boot() -> bool:
     try:
         return (SYS / SECURE_BOOT).read_bytes()[-1:] == b"\x01"

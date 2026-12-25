@@ -18,8 +18,8 @@ from .trust import Mode, Trust, once, says
 GROUP_FILE = re.compile(r"config/groups/[^/]+/[^/]+")
 
 
-def copy_private(source: Path, target: Path, mode: int = 0o600) -> None:
-    """Whole, with its mode: the settings may hold the Wi-Fi key."""
+def copy_whole(source: Path, target: Path, mode: int = 0o600) -> None:
+    """Whole, with its mode: for root only unless said, the settings may hold the Wi-Fi key."""
     files.write(target, files.read(source) or "", mode)
 
 
@@ -68,7 +68,7 @@ def setting_file(trust: Trust, scope: str, name: str) -> None:
     if name and trust.share.has(name):
         if not (copy := trust.fetch(name)):
             return
-        copy_private(copy, target)
+        copy_whole(copy, target)
         if scope == "host":
             lost.unlink(missing_ok=True)
         if scope == "common":
@@ -124,7 +124,7 @@ def jobs(trust: Trust) -> None:
     """The scheduled jobs (otr/schedule.py runs them): signed as the settings are; gone from the folder = none."""
     name, had = "config/jobs.conf", FILE.exists()
     if copy := trust.fetch(name):
-        copy_private(copy, FILE, 0o644)
+        copy_whole(copy, FILE, 0o644)
     elif not trust.share.has(name) and not trust.gone_keep(name):
         FILE.unlink(missing_ok=True)
     if FILE.exists() != had:

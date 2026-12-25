@@ -354,6 +354,7 @@ BAD_UPDATE_HOURS = Horario de actualización: desde-hasta, p. ej. 02-05, o vací
 BAD_DAYS = Días de encendido: dígitos de 1 (lunes) a 7 (domingo), p. ej. 12345
 BAD_LANGUAGE = Idioma no disponible
 BAD_KEYBOARD = Distribución de teclado no válida (p. ej. es, latam, us)
+BAD_PASSWORD = Las dos contraseñas no coinciden.
 BAD_TITLE = El título contiene caracteres no permitidos (corchetes angulares, &, |, comillas, signo de dólar, barra diagonal inversa)
 BAD_SUPPORT = El texto de soporte contiene caracteres no permitidos (corchetes angulares, &, |, comillas, signo de dólar, barra diagonal inversa)
 BAD_LOGO = Logotipo: ruta completa de un archivo .png
@@ -656,6 +657,7 @@ ErrRemoteFailed = La pantalla remota no se ha iniciado:
   | {0}
   | 
   | Comprueba que SSH está activado, que la clave del gestor (Configuración > Seguridad) está en las claves SSH y que el dispositivo tiene la última versión.
+ErrRemoteNotStopped = La pantalla remota de {0} no se pudo cerrar en el dispositivo y puede seguir activa: {1}
 ErrRemoteTunnel = no se pudo abrir el túnel SSH hacia el dispositivo
 LogRemoteScreen = pantalla remota de {0}
 BrandTitleCommon = Logotipo y fondo: todos los dispositivos

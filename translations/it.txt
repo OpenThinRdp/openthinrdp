@@ -354,6 +354,7 @@ BAD_UPDATE_HOURS = Ore degli aggiornamenti: da-a, es. 02-05, o vuoto
 BAD_DAYS = Giorni di accensione: cifre da 1 (lunedì) a 7 (domenica), es. 12345
 BAD_LANGUAGE = Lingua non disponibile
 BAD_KEYBOARD = Tastiera non valida (es. it, us, de)
+BAD_PASSWORD = Le due password non sono uguali.
 BAD_TITLE = Il titolo contiene caratteri non ammessi (parentesi angolari, &, |, virgolette, dollaro, barra rovescia)
 BAD_SUPPORT = Il testo dell'assistenza contiene caratteri non ammessi (parentesi angolari, &, |, virgolette, dollaro, barra rovescia)
 BAD_LOGO = Logo: percorso completo di un file .png
@@ -656,6 +657,7 @@ ErrRemoteFailed = Lo schermo remoto non è partito:
   | {0}
   | 
   | Controllare che SSH sia acceso, che la chiave del gestore (Impostazioni > Sicurezza) sia nelle chiavi SSH, e che il dispositivo abbia l'ultima versione.
+ErrRemoteNotStopped = Lo schermo remoto di {0} non è stato chiuso sul dispositivo e può essere ancora acceso: {1}
 ErrRemoteTunnel = non è stato possibile aprire il tunnel SSH verso il dispositivo
 LogRemoteScreen = schermo remoto di {0}
 BrandTitleCommon = Logo e sfondo: tutte le postazioni

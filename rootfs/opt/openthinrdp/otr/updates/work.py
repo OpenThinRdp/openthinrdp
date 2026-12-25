@@ -11,14 +11,10 @@ DIR = paths.STATE / "update"
 STATUS = DIR / "status"
 NOW = paths.RUN / "openthinrdp-update-now"  # a job of the manager asks for the update now
 MISSING = paths.STATE / "packages-missing"  # packages the last update could not install
+GITHUB_ANSWERED = DIR / "github-checked"  # what GitHub was asked when it last answered: the next check waits
 GITHUB_PAUSE = 3 * 3600  # seconds between two questions to GitHub, once it answered
 GUESS = 50 << 10  # KB: the size of a package not downloaded yet
 VERSION = re.compile(r"[0-9A-Za-z._-]+")
-
-
-def github_answered() -> Path:
-    """What GitHub was asked when it last answered: the next check waits from then."""
-    return DIR / "github-checked"
 
 
 def say(status: str) -> None:
@@ -39,7 +35,7 @@ def degraded() -> str:
     return f", DEGRADED: missing packages {missing}" if missing else ""
 
 
-def package(version: str) -> Path:
+def unpacked(version: str) -> Path:
     return DIR / f"pkg-{version}"
 
 
