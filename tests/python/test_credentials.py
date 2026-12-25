@@ -716,6 +716,37 @@ class Program(unittest.TestCase):
         self.assertIn("cannot write", self.key("no/k"))
         self.assertRegex(self.key("k"), "provider tpm2 is missing|did not make the key: .")
 
+    def library(self, fails: str = "") -> mock.Mock:
+        """OpenSSL with a TPM, stood in for; FAILS: the function that does not work."""
+        library = mock.Mock()
+        for name in tpm_key.FUNCTIONS:
+            getattr(library, name).return_value = 0 if name == fails else 1
+        return library
+
+    def test_the_key_is_asked_of_the_tpm_with_its_authorization(self) -> None:
+        """Without user-auth anybody with the device would sign in with it."""
+        library, key = self.library(), self.folder / "k"
+        with mock.patch.object(tpm_key, "openssl", lambda: library):
+            tpm_key.make(key, b"7" * 32)
+        asked = dict(call.args[1:] for call in library.EVP_PKEY_CTX_ctrl_str.call_args_list)
+        self.assertEqual((asked[b"user-auth"], asked[b"parent"], asked[b"bits"]), (b"7" * 32, b"0x4000000B", b"2048"))
+        self.assertEqual(stat.S_IMODE(key.stat().st_mode) & 0o077, 0)
+
+    def test_a_step_of_openssl_that_fails_leaves_no_key(self) -> None:
+        for step in (
+            "EVP_PKEY_CTX_new_from_name",
+            "EVP_PKEY_keygen_init",
+            "EVP_PKEY_CTX_ctrl_str",
+            "EVP_PKEY_generate",
+            "BIO_new_file",
+            "PEM_write_bio_PrivateKey",
+        ):
+            key = self.folder / step
+            with self.subTest(step), mock.patch.object(tpm_key, "openssl", lambda step=step: self.library(step)):
+                with self.assertRaisesRegex(tpm_key.Failed, "did not make the key"):
+                    tpm_key.make(key, b"7" * 32)
+                self.assertFalse(key.exists())
+
     def test_what_openssl_has_is_called_as_it_is(self) -> None:
         """The key itself needs a TPM: here every function is found, and the errors of OpenSSL are read."""
         library = tpm_key.ctypes.CDLL("libcrypto.so.3")
