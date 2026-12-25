@@ -15,9 +15,24 @@ set -euo pipefail
 cmd=${1:-}
 W=${3:-}
 [ "$cmd" = start ] || W=${2:-}
-[ -n "$W" ] || {
-  sed -n '2,13p' "$0"; exit 2
+usage() {
+  cat <<'USAGE'
+The Raspberry Pi image (image/build-rpi.sh) booted in QEMU, without a board: the same SD card image, kernel,
+initramfs and command line (cmdline.txt of its firmware partition), on QEMU's "virt" arm64 machine with a virtio
+disk, network and screen (the Pi's own SD controller, HDMI and USB are not emulated: see docs/arm.md).
+Needs qemu-system-arm, mtools, python3. Emulated (TCG) on a PC: the first boot takes a few minutes.
+  tests/rpi-qemu.sh start <image.img.gz|image.img> <work folder> [extra GB for the SD card]
+  tests/rpi-qemu.sh shot <work folder> <file.png>       screenshot of the virtual screen
+  tests/rpi-qemu.sh ssh <work folder> <key> [command]   as otradmin (SSH=on and the key in the image)
+  tests/rpi-qemu.sh wait <work folder> <key> [seconds]  until SSH answers (default 900 s), else exit 1
+  tests/rpi-qemu.sh wait-boot <work folder> [seconds]   until serial.log shows the boot marker (900 s), else 1
+                                   (marker: BOOT_MARKER, an extended regex; default: login prompt, multi-user target)
+  tests/rpi-qemu.sh stop <work folder>
+The serial console goes to <work folder>/serial.log; SSH of the guest is on 127.0.0.1:<port in work folder/port>.
+USAGE
+  exit 2
 }
+[ -n "$W" ] || usage
 hmp() { python3 - "$W/monitor.sock" "$1" <<'PY'
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.3); s.recv(65536)
@@ -118,6 +133,6 @@ case "$cmd" in
     echo stopped
     ;;
   *)
-    sed -n '2,13p' "$0"; exit 2
+    usage
     ;;
 esac

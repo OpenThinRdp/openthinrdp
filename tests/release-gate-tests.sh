@@ -35,6 +35,10 @@ ok "release gate: green for this very package (built again, byte for byte): sign
   gtsign 9.1.1 && [ -f /tmp/gt/out/update-9.1.1/LATEST.txt.sig ]'
 ok "release gate: report of another package refused" 'gtreport 9.1.2 "r[\"package_sha256\"]=\"0\"*64" &&
   gtrefused 9.1.2 && echo "$GT" | grep -q "another package"'
+ok "release gate: the report of another version refused" 'gtreport 9.1.9 "r[\"version\"]=\"9.0.0\"" &&
+  gtrefused 9.1.9 && echo "$GT" | grep -q "of version 9.0.0"'
+ok "release gate: every scenario there and passed, but the report not green: refused" \
+  'gtreport 9.1.10 "r[\"green\"]=False" && gtrefused 9.1.10 && echo "$GT" | grep -q "not green"'
 ok "release gate: only a part of the suite ran: refused" 'gtreport 9.1.3 "r[\"complete\"]=False" && gtrefused 9.1.3'
 ok "release gate: a scenario that did not run counts as failed" \
   'gtreport 9.1.4 "r[\"scenarios\"][0][\"result\"]=\"not run\"" && gtrefused 9.1.4'

@@ -40,7 +40,7 @@ BSS 00:11:22:33:44:59(on wlan0)
 K = "ab" * 32
 
 
-class Device:
+class WifiKeys:
     def __init__(self, **keys: str) -> None:
         self.keys, self.from_kiosk = keys, False
 
@@ -65,7 +65,7 @@ class Configuration(unittest.TestCase):
     def names(
         self, settings: dict[str, str], keys: dict[str, str], own: list[tuple[str, str]], **saved: str
     ) -> tuple[list[str], bool]:
-        blocks, missing = wifi.configuration(layers(**settings), keys, Device(**saved), own)
+        blocks, missing = wifi.configuration(layers(**settings), keys, WifiKeys(**saved), own)
         return [b[0][5:] for b in blocks], missing
 
     def test_the_networks_in_order_each_once(self) -> None:
@@ -83,7 +83,7 @@ class Configuration(unittest.TestCase):
             mock.patch.object(eap, "missing", return_value=""),
             mock.patch.object(eap, "block", return_value=["eap=PEAP"]),
         ):
-            blocks, missing = wifi.configuration(layers(WIFI_SSID="Corp", WIFI_SECURITY="peap"), {}, Device(), [])
+            blocks, missing = wifi.configuration(layers(WIFI_SSID="Corp", WIFI_SECURITY="peap"), {}, WifiKeys(), [])
         self.assertEqual(
             (blocks, missing), ([['ssid="Corp"', "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", "eap=PEAP"]], False)
         )
@@ -176,7 +176,7 @@ class Join(unittest.TestCase):
 
     def join(self, ssid: str, psk: str = "password1") -> str:
         try:
-            return wifi_page.join("wlan0", ssid, psk, "", Device())
+            return wifi_page.join("wlan0", ssid, psk, "", WifiKeys())
         except wifi_page.Ended as result:
             return str(result)
 

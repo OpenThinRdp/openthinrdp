@@ -33,13 +33,20 @@ print(name.value.decode() if w.value > 1 else "")
 
 
 class Whole(unittest.TestCase):
+    @staticmethod
+    def put_back(was: bytes | None) -> None:
+        if was:
+            XORG.write_bytes(was)
+        else:
+            XORG.unlink()
+
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = Path(folder.name)
         was = XORG.read_bytes() if XORG.exists() else None
         XORG.parent.mkdir(parents=True, exist_ok=True)
-        self.addCleanup(lambda: XORG.write_bytes(was) if was else XORG.unlink())
+        self.addCleanup(self.put_back, was)
         XORG.unlink(missing_ok=True)
         XORG.write_text(STAND_IN)
         XORG.chmod(0o755)

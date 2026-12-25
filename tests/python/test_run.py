@@ -133,14 +133,18 @@ class Session(Device):
         self.plug_scale()
         order: list[str] = []
 
+        person = Person(cancel_on="P_TITLE")
+
         def slow(operation: str, **fields: object) -> client.Answer:
-            if operation == "usb.hold":
-                time.sleep(0.3)  # the button is pressed in the middle of it
+            if operation == "usb.hold":  # the button is pressed in the middle of it
+                end = time.monotonic() + 10
+                while not any(screen.cancelled.is_set() for _, screen in person.screens) and time.monotonic() < end:
+                    time.sleep(0.01)
             order.append(operation)
             return client.Answer()
 
         self.patch(client, "ask", slow)
-        self.assertEqual(self.sign_in(Person(cancel_on="P_TITLE")), Result.SIGN_IN)
+        self.assertEqual(self.sign_in(person), Result.SIGN_IN)
         self.assertEqual((order, self.runs()), (["usb.hold", "usb.release"], 0))
 
     def test_a_freerdp_that_says_nothing_still_ends_as_a_session(self) -> None:

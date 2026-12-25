@@ -4,7 +4,20 @@ import asyncio
 import json
 import unittest
 
-from otr.session.after import RESTARTING, SHUTTING_DOWN, Attempt, Hand, Memory, Next, Outcome, Step, judge
+from otr.session.after import (
+    RESTARTING,
+    SHUTTING_DOWN,
+    Attempt,
+    Hand,
+    How,
+    Memory,
+    Next,
+    Outcome,
+    Step,
+    judge,
+    problem,
+    reason,
+)
 from otr.session.progress import End, Progress, Stage
 
 
@@ -70,8 +83,7 @@ class Reading(unittest.TestCase):
 
 
 class Ended(unittest.TestCase):
-    """The rules on the cases seen on real servers. The whole table was compared with the old rules, case by case
-    (80000)."""
+    """The rules on the cases seen on real servers."""
 
     def next(
         self,
@@ -104,6 +116,85 @@ class Ended(unittest.TestCase):
             (1, 0, False, Outcome.OVER),
         ):
             self.assertIs(self.next(code, info=info, there=there).do, outcome, (code, info, there))
+
+    def test_every_exit_code_and_what_follows_it(self) -> None:
+        """One row a code, written here on its own: a refused password tried again locks the account."""
+        refused = {
+            132: "INVALID",
+            134: "INVALID",
+            135: "LOCKED",
+            148: "EXPIRED",
+            149: "EXPIRED",
+            151: "DISABLED",
+            152: "EXPIRED",
+            154: "INVALID",
+            155: "DENIED",
+            156: "DENIED",
+            157: "DISABLED",
+            158: "DENIED",
+            159: "DENIED",
+        }
+        # ended on purpose (1: the machine no longer answers), taken by another device; every other code: dropped
+        other = {
+            0: Outcome.OVER,
+            1: Outcome.OVER,
+            2: Outcome.OVER,
+            3: Outcome.OVER,
+            5: Outcome.ELSEWHERE,
+            11: Outcome.OVER,
+            12: Outcome.OVER,
+        }
+        for code in range(256):
+            then = self.next(code)
+            if code in refused:
+                self.assertEqual(then, Next(Outcome.REFUSED, f"code {code}", refused[code]), code)
+            else:
+                self.assertEqual(then, Next(other.get(code, Outcome.DROPPED)), code)
+
+    def test_why_there_is_no_desktop(self) -> None:
+        dns, broker = {139, 140}, {131, 133, 141, 142, 143, 147, 150}
+        for code in range(129, 161):
+            said = "dns" if code in dns else "broker" if code in broker else "other"
+            self.assertEqual(problem(Attempt(End(code), Stage.MOVED, 3)), said, code)
+            self.assertEqual(problem(Attempt(End(code), Stage.ANSWERED, 3)), "dns" if code in dns else "vm", code)
+
+    def test_why_it_ended_in_the_events(self) -> None:
+        for end, said in (
+            (End(255, SHUTTING_DOWN), "VM shutting down"),
+            (End(255, RESTARTING), "VM restarting"),
+            (End(255, 7), "error 255"),
+            (End(1, 0), "VM shut down or disconnected by an administrator"),
+            (End(137, 0), "killed (watchdog or kill -9)"),
+            (End(147, 0), "network lost"),
+            (End(146, 0), "error 146"),
+        ):
+            self.assertEqual(reason(end), said, end)
+
+    def test_the_seconds_that_tell_a_session_from_an_attempt(self) -> None:
+        early = self.next(1, seconds=19, there=True)
+        self.assertEqual((early.do, self.next(1, seconds=20, there=True).do), (Step.RETRY, Outcome.ELSEWHERE))
+        # not ready: only under 90 s, of a machine that says so
+        timeout = "ERRCONNECT_ACTIVATION_TIMEOUT"
+        young = self.next(147, seconds=89, error=timeout)
+        self.assertEqual((young.how, young.pause), (How.NOT_READY, 2))
+        self.assertIs(self.next(147, seconds=90, error=timeout).do, Outcome.DROPPED)
+        self.assertIs(self.next(147, seconds=89).do, Outcome.DROPPED)
+        self.assertIs(self.next(147, seconds=89, memory=Memory(waiting=True)).do, Step.WAIT)
+        # closed by the server while it starts: from 20 s to 300 s, on a machine whose desktop is known
+        for seconds, how in ((20, How.RESTARTING), (299, How.RESTARTING), (300, None)):
+            self.assertEqual(self.next(1, seconds=seconds, knows_desktop=True).how, how, seconds)
+
+    def test_a_drop_right_after_a_reconnection_counts_once_in_five_minutes(self) -> None:
+        def then(seconds: float, before: float) -> Next:
+            memory = Memory(by_server_at=1000.0 - before)
+            return self.next(1, seconds=seconds, memory=memory, reconnection=True, there=True)
+
+        self.assertEqual(then(119, 301).how, How.ONCE_MORE)
+        self.assertEqual((then(120, 301).do, then(119, 300).do), (Outcome.ELSEWHERE, Outcome.ELSEWHERE))
+
+    def test_the_attempts_without_udp_and_to_a_machine_that_does_not_answer_wait_between(self) -> None:
+        self.assertEqual(self.next(147, hand=Hand.NO_UDP).pause, 5)
+        self.assertEqual(self.next(131, Stage.MOVED, 3).pause, 5)
 
     def test_a_refused_password_is_never_tried_again(self) -> None:
         for stage in Stage:

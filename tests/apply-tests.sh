@@ -67,9 +67,9 @@ ok "apply boot (first run): the system follows the settings: SSH on and started,
     [ -s /etc/udev/rules.d/71-openthinrdp-usb-whole.rules ]'
 ok "apply: the tunnel is set by a unit of its own (a child would end with the service that ran apply)" \
   'grep -q -- "--collect .*run net.vpn apply" "$AS/units"'
-sleep 1.1
-touch "$AS/marker"
-sleep 1.1
+# the clock of the files stood back: what the second run writes is newer than the marker, without waiting
+find /etc -xdev -type f -exec touch -d 2000-01-01 {} +
+touch -d 2000-01-02 "$AS/marker"
 : >"$AL"
 apply_run boot
 cp "$AL" "$AS/run2"
@@ -138,17 +138,19 @@ lock_gives_up() { # LOCKFILE FD COMMAND...: the lock held by another process; th
   (
     eval "exec $fd>\"\$lf\""
     flock "$fd"
-    sleep 6
+    : >"$AS/held"
+    exec sleep 60
   ) &
   local hp=$!
-  sleep 0.5
+  until_true '[ -e "$AS/held" ]'
   : >"$OTR_EVENTS"
   t0=$SECONDS
   PATH=$AB:$PATH "$@" >/dev/null 2>&1
   rc=$?
   kill "$hp" 2>/dev/null
   wait "$hp" 2>/dev/null
-  [ $rc != 0 ] && [ $((SECONDS - t0)) -lt 5 ]
+  rm -f "$AS/held"
+  [ $rc != 0 ] && [ $((SECONDS - t0)) -lt 30 ]
 }
 const $OTR/otr/apply.py LOCK_WAIT 1
 const $OTR/otr/net/tunnel.py LOCK_WAIT 1

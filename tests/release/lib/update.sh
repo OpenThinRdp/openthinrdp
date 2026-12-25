@@ -109,7 +109,7 @@ wait_update() {
   say "ok: updated to $V"
 }
 
-# old_device OLD SETTING...: a device installed from the ISO of the old version, not yet started
+# old_disk OLD SETTING...: a device installed from the ISO of the old version, not yet started
 old_disk() {
   local old=$1; shift
   local iso=$ISOS/openthinrdp-$old.iso
@@ -158,7 +158,6 @@ kept_settings() {
     "TITLE=Kept by the update"
 }
 
-# check_now: the device asks for the update now (not only every 5 minutes, or every 3 hours to GitHub)
 # network_is new|old: networkd (from 0.5.0) or what was there before, and the device still at its address
 network_is() {
   local unit=systemd-networkd
@@ -205,6 +204,7 @@ upgrade() {
   vm_off
 }
 
+# check_now: the device asks for the update now (not only every 5 minutes, or every 3 hours to GitHub)
 check_now() {
   gssh "sudo -n rm -f /var/lib/openthinrdp/update/github-checked /var/lib/openthinrdp/update/attempts-*
     sudo -n systemctl restart openthinrdp-report"

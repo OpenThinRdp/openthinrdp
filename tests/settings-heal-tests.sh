@@ -1,5 +1,4 @@
-# Tests of settings saved over values not valid any more, the logo, the Wi-Fi networks. Sourced by run-tests.sh (ok,
-# $OTR and what the parts before set up). --- a saved value no longer valid must not block every save, and the Wi-Fi
+# Tests of settings saved over values not valid any more, the logo, the Wi-Fi networks. Sourced by run-tests.sh (ok, $OTR). --- a saved value no longer valid must not block every save, and the Wi-Fi
 # page must not drop the Wi-Fi
 printf 'SHUTDOWN_SECS=abc\nDEFAULT_USER=anna\n' >$OTR_CONF
 printf 'SHUTDOWN_SECS=abc\nDEFAULT_USER=bruno\n' >"$T"

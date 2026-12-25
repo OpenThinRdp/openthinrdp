@@ -275,8 +275,7 @@ class SignIn(unittest.TestCase):
             await self.see("Sign in")
             self.values["DEFAULT_USER"] = "two"
             self.kiosk.changed.set()
-            await asyncio.sleep(0.3)
-            self.assertEqual([w.get_text() for w in self.shown() if isinstance(w, Gtk.Entry)][0], "two")
+            await self.until(lambda: [w.get_text() for w in self.shown() if isinstance(w, Gtk.Entry)][:1] == ["two"])
             await self.type("two", "")
             self.results = [Result.SIGN_IN]
             await self.type("two", "x")

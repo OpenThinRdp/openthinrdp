@@ -1,5 +1,4 @@
-# Tests of anonymous data and diagnostics. Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its
-# order.
+# Tests of anonymous data and diagnostics. Sourced by run-tests.sh (ok, $OTR).
 # --- anonymous data: full by default, errors only, off; what each sends; nothing reaches PostHog (a local stand-in)
 # has_all TEXT EVENT ITEM...: every item is a line "EVENT ITEM" of TEXT; the missing ones are named
 has_all() {
@@ -314,7 +313,6 @@ ok "anonymous data: a new device sends its first data with its own setting, befo
 rm -f /var/lib/openthinrdp/stats-sent
 : >"$SB/sent"
 : >$OTR_CONF
-# (read, not run: no systemd as the first process in the container)
 # the hardware report really sent: once per run of the test (its stamp), not again at the next report
 # the send looks only when the event log is newer than the last look: made newer before each run
 ev5() { touch -d "@$(($(date +%s) + 5))" $OTR_EVENTS; }
@@ -375,6 +373,27 @@ $OTR/diag-bundle.sh watchdog >/dev/null
 $OTR/diag-bundle.sh watchdog >/dev/null
 ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(ls $OTR_LIB/diag/*-watchdog.tar.gz |
   wc -l) -eq 1 ] && grep -q "diagnostics collected (watchdog)" $OTR_EVENTS'
+# every file of a secret of the device with a mark of its own, plain and sealed: none may be anywhere in the bundle
+# (secret.PLAIN is the list of the device, so a new secret is covered by being in it)
+MARKED=$(python3 -c 'import sys; sys.path.insert(0, "/opt/openthinrdp")
+from otr import secret
+from otr.settings import pin
+from otr.signin import people
+each = list(secret.PLAIN.values()) + [secret.SEALED / f"{n}.cred" for n in secret.PLAIN]
+each += [secret.MEMORY / n for n in secret.PLAIN] + [pin.OWN, pin.SITE, people.PEOPLE / "anna/key"]
+for n, file in enumerate(each):
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.unlink(missing_ok=True)
+    file.write_text(f"LEAKMARK{n}\n")
+print(len(each))')
+chmod 755 $OTR_LIB/diag # a bundle folder left open is shut again
+DB=$($OTR/diag-bundle.sh requested)
+rm -rf /tmp/db
+mkdir -p /tmp/db
+tar -xzf "$DB" -C /tmp/db 2>/dev/null
+ok "diagnostics: nothing of any file of a secret is in any file of the bundle" '[ $MARKED -ge 40 ] &&
+  [ -s /tmp/db/settings.txt ] && ! grep -r LEAKMARK /tmp/db'
+ok "diagnostics: the folder of the bundles is for root only" '[ "$(stat -c %a $OTR_LIB/diag)" = 700 ]'
 # (the request and the sending: update-cut-tests.sh runs report_send)
 cp -a /tmp/conf.keep3 $OTR_CONF
 rm -f /tmp/conf.keep3
