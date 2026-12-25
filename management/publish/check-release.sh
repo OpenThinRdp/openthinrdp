@@ -2,7 +2,7 @@
 # After a release: checks from the outside, as a device, a user and a search engine see it, that everything went out.
 #   management/publish/check-release.sh [-v <OpenThinRDP version>] [-m <manager version>] [-i]
 #     -v  the release of the devices: GitHub release (latest, not a draft), its files and signatures, VERSION and
-#         CHANGELOG.md on main
+#         CHANGELOG.md on main, and the line "Current release" at the top of README.md and README.it.md
 #     -m  the release of the manager: the same in OpenThinRdp/openthinrdp-manager
 #     -i  the release of the devices has an ISO (with its .sha256)
 #   Then the site, with what was given: the home page, the changelog, the manager page, llms.txt, llms-full.txt,
@@ -10,9 +10,8 @@
 # One line per check, "ok" or "FAIL" with what is wrong; exit 1 if anything failed. The site rebuilds itself every
 # 15 minutes and GitHub Pages serves for a few more: a FAIL of the site right after a release can be early, run it
 # again after 20 minutes.
-#   Also the line "Current release" at the top of README.md and README.it.md.
-# Needs: bash, curl, python3, sha256sum, gpgv or sqv, openssl 3.5 or newer (ML-DSA), gh optional (Discussions, more
-# requests).
+# Needs: bash, curl, python3, sha256sum, sqv (or gpgv with gpg), openssl 3.5 or newer (ML-DSA), gh optional
+# (Discussions, more requests).
 set -u
 . "$(dirname "$0")/mldsa.sh"
 V="" M="" ISO=""
@@ -83,10 +82,10 @@ for asset in json.load(open(sys.argv[1], encoding="utf-8"))["assets"]:
 }
 pgp_ok() {
   local kr="$T/kr.gpg"
-  [ -s "$kr" ] || gpg --dearmor <"$KEYS/openthinrdp-release.asc" >"$kr" 2>/dev/null
   if command -v sqv >/dev/null; then
     sqv --keyring "$KEYS/openthinrdp-release.asc" "$2" "$1" >/dev/null 2>&1
   else
+    [ -s "$kr" ] || gpg --dearmor <"$KEYS/openthinrdp-release.asc" >"$kr" 2>/dev/null
     gpgv --keyring "$kr" "$2" "$1" >/dev/null 2>&1
   fi
 }
