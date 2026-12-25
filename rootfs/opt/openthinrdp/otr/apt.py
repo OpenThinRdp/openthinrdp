@@ -89,8 +89,10 @@ def _of_files(paths_or_names: Sequence[str | Path]) -> tuple[int, list[str]]:
 def _simulated(*arguments: str | Path) -> str:
     """The plan of "apt-get ARGUMENTS", nothing done; Refused when apt has none."""
     plan = _apt("-s", *arguments)
-    if plan.returncode or re.search("^E: ", plan.stdout, re.MULTILINE):
-        raise Refused(f"apt refuses to {arguments[0]} it (no Internet, or no such package)")
+    said = re.search("^E: (.*)", plan.stdout, re.MULTILINE)
+    if plan.returncode or said:
+        why = f": {said[1][:160]}" if said else ""
+        raise Refused(f"apt refuses to {arguments[0]} it (no Internet, or no such package){why}")
     return plan.stdout
 
 
