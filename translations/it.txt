@@ -649,15 +649,15 @@ RemoteTitle = Schermo remoto: {0}
 RemoteStarting = Schermo remoto di {0}: avvio...
 RemoteRunning = Lo schermo di {0} è aperto nel browser. La postazione mostra "Assistenza remota attiva" e registra la sessione nei suoi eventi.
   | 
-  | Chiudere questa finestra per terminarla (termina da sola dopo 2 ore).
-ErrRemoteNoSshExe = ssh.exe non trovato. Installare la funzionalità facoltativa "Client OpenSSH" di Windows (Impostazioni > App > Funzionalità facoltative).
+  | Chiudi questa finestra per terminarla (termina da sola dopo 2 ore).
+ErrRemoteNoSshExe = ssh.exe non trovato. Installa la funzionalità facoltativa "Client OpenSSH" di Windows (Impostazioni > App > Funzionalità facoltative).
 ErrRemoteNoIp = La postazione non ha ancora comunicato un indirizzo.
-ErrRemoteNoSsh = SSH è spento su questa postazione. Accendere SSH (impostazioni comuni o della postazione): lo schermo remoto passa solo da SSH, con la chiave del gestore (Impostazioni > Sicurezza).
+ErrRemoteNoSsh = SSH è spento su questa postazione. Accendi SSH (impostazioni comuni o della postazione): lo schermo remoto passa solo da SSH, con la chiave del gestore (Impostazioni > Sicurezza).
 ErrRemoteFailed = Lo schermo remoto non è partito:
   | 
   | {0}
   | 
-  | Controllare che SSH sia acceso, che la chiave del gestore (Impostazioni > Sicurezza) sia nelle chiavi SSH, e che la postazione abbia l'ultima versione.
+  | Controlla che SSH sia acceso, che la chiave del gestore (Impostazioni > Sicurezza) sia nelle chiavi SSH, e che la postazione abbia l'ultima versione.
 ErrRemoteNotStopped = Lo schermo remoto di {0} non è stato chiuso sulla postazione e può essere ancora acceso: {1}
 ErrRemoteTunnel = non è stato possibile aprire il tunnel SSH verso la postazione
 LogRemoteScreen = schermo remoto di {0}
@@ -711,7 +711,7 @@ DurDays = {0} giorni
 FolderDialog = Cartella di gestione delle postazioni (quella che contiene status\ e config\)
 FolderNotFoundTitle = Cartella non trovata
 FolderNotFoundText = Non riesco a raggiungere {0}.
-  | Controllare la rete e i permessi sulla cartella.
+  | Controlla la rete e i permessi sulla cartella.
 EmptyFolderText = {0} non ha ancora una cartella status\ o config\: nessuna postazione ha inviato lo stato qui.
   | 
   | Usarla comunque?
@@ -742,7 +742,7 @@ ConfirmSaveKeys = Salvare {0} chiavi? Le postazioni con SSH = on le usano entro 
 ConfirmSaveKeysEmpty = L'elenco è VUOTO: ogni postazione toglie tutte le chiavi SSH e nessuno può più entrare via SSH. Salvare comunque?
 NoteRename = La postazione prende il nome {0} entro 5 minuti. Quando invia lo stato col nome nuovo, questo programma sposta da solo queste eccezioni in {0}.conf.
 NoteNetwork = Modifiche di rete: la postazione cambia indirizzo appena le legge (una sessione aperta può cadere e riconnettersi).
-NoteRisky = ATTENZIONE: {0} cambiato per TUTTE le postazioni. Un broker, un dominio o una cartella di gestione sbagliati lasciano tutte le postazioni senza connessione o fuori da questo programma. Controllare due volte.
+NoteRisky = ATTENZIONE: {0} cambiato per TUTTE le postazioni. Un broker, un dominio o una cartella di gestione sbagliati lasciano tutte le postazioni senza connessione o fuori da questo programma. Controlla due volte.
 WarnOwnWifiKey = {0}: la sua chiave Wi-Fi è stata calcolata per la rete '{1}': riscriverne la password nelle sue eccezioni
 ErrUnknownSetting = Impostazione sconosciuta {0}
 ErrControlChars = {0}: a capo e caratteri di controllo non ammessi
@@ -882,7 +882,7 @@ Help_WIFI_SSID = Da 1 a 32 caratteri, senza virgolette, | o barra rovescia.
 Label_WIFI_COUNTRY = Paese Wi-Fi
 Help_WIFI_COUNTRY = Due lettere (es. IT) o vuoto.
 Label_WIFI_PSK = Password Wi-Fi
-Help_WIFI_PSK = Scrivere la password (8-63 caratteri) o una chiave di 64 cifre esadecimali: nel file va solo la chiave WPA calcolata per l'SSID, mai la password. (salvata) = resta la chiave attuale.
+Help_WIFI_PSK = Scrivi la password (8-63 caratteri) o una chiave di 64 cifre esadecimali: nel file va solo la chiave WPA calcolata per l'SSID, mai la password. (salvata) = resta la chiave attuale.
 Label_WIFI_SSID_2 = Rete Wi-Fi 2 (SSID)
 Help_WIFI_SSID_2 = Un'altra rete a cui ogni postazione si collega da sola quando è in zona (WPA2-Personal), ad esempio un secondo edificio. Serve OpenThinRDP 0.3.6; gli utenti possono aggiungere le loro dalla pagina Wi-Fi della postazione.
 Label_WIFI_PSK_2 = Password Wi-Fi 2
@@ -936,7 +936,7 @@ Label_BG_BOTTOM = Colore dello sfondo in basso
 Label_SUPPORT_TEXT = Testo dell'assistenza
 Help_SUPPORT_TEXT = Riga in più nei messaggi di errore, es. Chiamare l'assistenza, interno 123. Vuoto = una frase generica.
 Label_SETTINGS_PIN_SHA256 = PIN della configurazione
-Help_SETTINGS_PIN_SHA256 = Protegge la configurazione della postazione. Scrivere il PIN (nel file va solo il suo SHA-256) o un hash di 64 cifre esadecimali; vuoto = nessun PIN. (impostato) = resta quello attuale.
+Help_SETTINGS_PIN_SHA256 = Protegge la configurazione della postazione. Scrivi il PIN (nel file va solo il suo SHA-256) o un hash di 64 cifre esadecimali; vuoto = nessun PIN. (impostato) = resta quello attuale.
 AppName = Gestione OpenThinRDP
 NavCommon = Impostazioni
 NavLog = Registro
@@ -1188,7 +1188,7 @@ VpnUser = Utente
 VpnAuthHint = Solo se il profilo li chiede (auth-user-pass). Una password che il server rifiuta viene riprovata dopo un'ora, per non bloccare l'account.
 VpnChooseTitle = Profilo OpenVPN
 VpnProfileRefused = {0} non viene inviato: {1}
-VpnNothing = Scegliere un profilo, oppure scrivere utente e password.
+VpnNothing = Scegli un profilo, oppure scrivi utente e password.
 VpnErrAuth = Utente e password: tutti e due, una riga ciascuno.
 VpnNoAuthConfirm = Il profilo chiede utente e password (auth-user-pass) e qui non ci sono: inviarlo lo stesso? La postazione tiene quelli che ha.
 VpnLogAuth = utente {0}
@@ -1231,7 +1231,7 @@ BtnDot1xSend = Manda
 Dot1xChooseCert = Certificato client
 Dot1xCertFilter = Certificati
 Dot1xChooseKey = Chiave privata del certificato
-Dot1xNothing = Scegliere un certificato, o scrivere una password.
+Dot1xNothing = Scegli un certificato, o scrivi una password.
 Dot1xErrPasswordLine = Una password è una riga di 256 caratteri al massimo.
 Dot1xRefused = {0} non viene mandato: {1}
 Dot1xCertInfo = Certificato: {0}, valido fino al {1}
@@ -4325,7 +4325,7 @@ UsbWayNotListed = resta sulla postazione (non in elenco: "intero" lo aggiunge)
 BtnTerminal = Terminale...
 TipTerminal = Apre un terminale SSH su questa postazione come otradmin, in una finestra a parte (servono SSH = on e la chiave del gestore in Chiavi SSH; solo amministratori).
 TerminalTitle = Terminale: {0}
-ErrTerminalNoSsh = SSH è spento su questa postazione. Accendere SSH (impostazioni comuni o della postazione): il terminale usa SSH con la chiave del gestore (Impostazioni > Sicurezza).
+ErrTerminalNoSsh = SSH è spento su questa postazione. Accendi SSH (impostazioni comuni o della postazione): il terminale usa SSH con la chiave del gestore (Impostazioni > Sicurezza).
 UsbWayLocal = come disco (modo della postazione)
 UsbWayAuto = automatico (modo della postazione)
 UsbWayLocalRule = come disco (regola)
