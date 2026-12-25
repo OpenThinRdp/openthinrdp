@@ -80,7 +80,11 @@ def get_signed(source: Source, name: str, target: Path, keys: Sequence[signed.Ke
     if not source.get(name, target):
         return False
     source.get(f"{name}.sig", Path(f"{target}.sig"))
-    if any(key.post_quantum for key in keys):
+    try:
+        checked = any(key.post_quantum for key in keys)
+    except OSError:  # a key not read now: signed.verify says so
+        checked = True
+    if checked:
         source.get(f"{name}.mldsa", Path(f"{target}.mldsa"))
     return True
 

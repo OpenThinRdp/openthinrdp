@@ -97,13 +97,18 @@ post_quantum_key() {
 }
 
 # is_project_key: -k is the project key, the one in rootfs/opt/openthinrdp/keys/openthinrdp-release.asc (its
-# fingerprint is read from there, so a rotation of the key needs no change here)
+# fingerprint is read from there, so a rotation of the key needs no change here). One that cannot be told ends the
+# script: it is not "another key", which needs neither the second signature nor the yes of the release suite
 is_project_key() {
-  local pfp
+  local pfp mine
   local key=$ROOT/rootfs/opt/openthinrdp/keys/openthinrdp-release.asc
-  pfp=$(gpg --batch --with-colons --show-keys "$key" 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')
-  [ -n "$pfp" ] && gpg --batch --with-colons --fingerprint "$KEY" 2>/dev/null | awk -F: '/^fpr/{print $10}' |
-    grep -qx "$pfp"
+  pfp=$(gpg --batch --with-colons --show-keys "$key" | awk -F: '/^fpr/ && !n++ {print $10}')
+  mine=$(gpg --batch --with-colons --fingerprint "$KEY" | awk -F: '/^fpr/{print $10}')
+  if [ -z "$pfp" ] || [ -z "$mine" ]; then
+    echo "the key -k $KEY or the one of the project cannot be read: not signed"
+    exit 2
+  fi
+  grep -qx "$pfp" <<<"$mine"
 }
 
 # a release of the project (signed with the project key) always carries its post-quantum signature: a manager or a

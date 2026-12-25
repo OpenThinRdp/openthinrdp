@@ -75,7 +75,11 @@ def main(args: list[str]) -> int:
     if action not in ("install", "install-pq", "show", "show-pq"):
         print(f"usage: {__doc__}", file=sys.stderr)
         return 2
-    half = _half(signed.site(), action.endswith("-pq"))
+    try:
+        half = _half(signed.site(), action.endswith("-pq"))
+    except OSError as why:  # not "none"
+        print(f"the key in place cannot be read: {why}", file=sys.stderr)
+        return 1
     if action.startswith("show"):
         print(half.before)
         return 0

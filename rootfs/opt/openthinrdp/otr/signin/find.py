@@ -33,10 +33,10 @@ def _nobody(user: str, tried: attempts.Attempts) -> Refused:
 
 def _tries() -> attempts.Attempts:
     """The wrong ones before this secret, which may be tried."""
-    tried = attempts.Attempts.read()
-    if tried.blocked:
-        raise Refused(5, "")
     try:
+        tried = attempts.Attempts.read()
+        if tried.blocked:
+            raise Refused(5, "")
         # what cannot be counted is not tried: it would cost nothing. Before the wait: what a clock put back left of it
         # is kept, and it ends
         tried.keep()

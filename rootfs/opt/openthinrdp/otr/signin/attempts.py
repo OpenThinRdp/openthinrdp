@@ -32,9 +32,9 @@ class Attempts:
     @classmethod
     def read(cls) -> "Attempts":
         """As it is now. The clock of the device may have been put back since it was written: a time of the future is
-        now, and a wait is never longer than its own."""
+        now, and a wait is never longer than its own. OSError: it cannot be read now, which is not "none"."""
         now = int(time.time())
-        first = (files.read(FILE) or "").partition("\n")[0]
+        first = files.old(FILE).partition("\n")[0]
         if not re.fullmatch(r"[0-9]{1,4} [0-9]{1,4} [0-9]{1,12} [0-9]{1,12}", first):
             return cls()
         row, total, until, since = (int(word) for word in first.split())

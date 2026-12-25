@@ -79,7 +79,10 @@ def update(keys: dict[str, str], *, force: bool = False) -> bool:
     # a main network not usable yet keeps the file there is; with none the others go in: they may bring what lacks
     if not force and (not blocks or (missing and WIFI.read() is not None)):
         return True
-    if not keys and WIFI.unreadable():  # written now it would lose the keys it holds
+    own_key = values.WIFI_OTHERS if settings.get("WIFI_SECURITY") in ("peap", "tls") else values.WIFI_NETWORKS
+    typed = all(keys.get(n) for n in own_key if settings.get(f"WIFI_SSID{n}"))
+    # written now it would lose the keys it holds, or the networks added at the device
+    if OWN.unreadable() or (WIFI.unreadable() and not typed):
         return False
     country = [f"country={settings.get('WIFI_COUNTRY')}"] if settings.get("WIFI_COUNTRY") else []
     text = wpa(blocks, "ctrl_interface=/run/wpa_supplicant", *country)
