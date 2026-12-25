@@ -1,12 +1,10 @@
 """The web page of the sign-in screen, and the page that is the whole kiosk (WEB_BUTTON=kiosk)."""
 
 import asyncio
-import contextlib
 import hashlib
 import os
 import re
 import shutil
-import signal
 import time
 from pathlib import Path
 
@@ -18,7 +16,6 @@ from .state import Kiosk
 
 INSTALLING = 600  # seconds for a browser chosen in the settings to be installed (otr/browser/install.py)
 UNUSED = 60  # seconds without input before the page of the kiosk is loaded again
-CLOSING = 5
 CHROMIUM_OPTIONS = (
     "--no-first-run",
     "--no-default-browser-check",
@@ -121,16 +118,7 @@ async def show(kiosk: Kiosk, address: str, how: str) -> None:
     try:
         await (first(process.wait(), _reload(kiosk), _other_page(kiosk, address)) if how == "kiosk" else process.wait())
     finally:
-        await _close(process)
-
-
-async def _close(process: asyncio.subprocess.Process) -> None:
-    """No window of it stays behind the sign-in screen."""
-    for how in (signal.SIGTERM, signal.SIGKILL):
-        with contextlib.suppress(ProcessLookupError, TimeoutError):
-            os.killpg(process.pid, how)
-            async with asyncio.timeout(CLOSING):
-                await process.wait()
+        await shell.end(process)  # no window of it stays behind the sign-in screen
 
 
 async def _reload(kiosk: Kiosk) -> None:

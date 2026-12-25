@@ -722,6 +722,21 @@ class Screens(unittest.TestCase):
         )
         self.go(firststart.run, self.stays("Close"))
 
+    def test_a_terminal_left_alone_is_closed_and_the_events_say_so(self) -> None:
+        self.left_alone(14 * 60)
+        self.patch((settings, "TERMINAL", ("sleep", "30")))
+
+        async def person() -> None:
+            await self.press("Terminal")
+            await asyncio.sleep(0.4)
+            self.assertNotIn("closed", " ".join(self.said))  # fifteen minutes, not five
+            self.idle = 16 * 60
+            while not any("terminal is closed" in line for line in self.said):
+                await asyncio.sleep(0.05)
+
+        self.go(settings.show, person())
+        self.assertIn("settings: the terminal is closed, nobody at it for 15 min", self.said)
+
     # what goes on is said
 
     def test_the_wait_for_the_network_before_the_page_of_the_kiosk_can_be_cancelled(self) -> None:

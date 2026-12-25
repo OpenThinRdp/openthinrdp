@@ -11,7 +11,7 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **A page left open goes back by itself**: after 5 minutes without keyboard and mouse the settings, their PIN, the
   diagnostics, the Wi-Fi, Bluetooth and screens pages answer as Esc, and so does a message with one button; what was
   typed and not saved is lost. Never while something is at work, during an update or at the first start of a new
-  device. A settings page left open no longer keeps the kiosk page and a new version away for ever.
+  device. A settings page left open no longer keeps the kiosk page and a new version away for ever. The Terminal of the settings closes after 15 minutes without keyboard and mouse (the events say so).
 - **Said while it happens, and when it fails**: the wait for the network before the kiosk page (with a Cancel button),
   the collection of the diagnostics and the check of a new address show what they are doing; a switch off the device
   refuses and a management folder that could not be tried are said.

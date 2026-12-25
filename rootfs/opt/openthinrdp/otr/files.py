@@ -54,8 +54,9 @@ def copy(source: Path, target: Path, most: int) -> None:
 
 
 def printable(text: str) -> str:
-    """TEXT from outside without control and format characters: no new line or column, nothing that turns it round."""
-    return "".join(c for c in text if unicodedata.category(c)[0] != "C")
+    """TEXT from outside without control and format characters, nor separators of lines: no new line or column,
+    nothing that turns it round."""
+    return "".join(c for c in text if not unicodedata.category(c).startswith(("C", "Zl", "Zp")))
 
 
 def lines(text: str | None) -> list[str]:

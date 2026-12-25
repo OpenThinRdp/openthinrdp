@@ -2,7 +2,6 @@
 
 import asyncio
 import contextlib
-import math
 from collections.abc import Iterator
 from typing import Any
 
@@ -66,13 +65,12 @@ class Page:
 
     async def _left_alone(self) -> Any:
         """Never while something goes on: a page at work (insensitive), one held open, a software update."""
-        loop, held = asyncio.get_running_loop(), -math.inf
-        while True:
-            await asyncio.sleep(IDLE_LOOK)
-            if self.display.held or not self.card.get_sensitive() or device.updating() is not None:
-                held = loop.time()
-            elif min(x11.idle(), loop.time() - held) >= IDLE_MOST:
-                return self.left
+
+        def going_on() -> bool:
+            return bool(self.display.held) or not self.card.get_sensitive() or device.updating() is not None
+
+        await x11.untouched(IDLE_MOST, IDLE_LOOK, going_on)
+        return self.left
 
     def __enter__(self) -> "Page":
         self.display.pages.append(self)

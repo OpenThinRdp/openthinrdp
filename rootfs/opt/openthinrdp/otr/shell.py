@@ -1,7 +1,9 @@
 """The programs of Debian on the device."""
 
 import asyncio
+import contextlib
 import os
+import signal
 import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -10,6 +12,7 @@ from . import files
 
 LONGEST = 300  # seconds a program asked for its output may take
 NOT_RUN = 127  # as a shell says it
+CLOSING = 5  # seconds a program has to end before it is killed
 
 
 def output(*command: str | Path, timeout: float | None = LONGEST, env: Mapping[str, str] | None = None) -> str:
@@ -66,3 +69,12 @@ def apart(unit: str, *command: str | Path, options: Sequence[str] = ()) -> bool:
 async def answer(*command: str | Path, seconds: float | None = LONGEST) -> str:
     """output() while the others go on."""
     return await asyncio.to_thread(output, *command, timeout=seconds)
+
+
+async def end(process: asyncio.subprocess.Process) -> None:
+    """PROCESS, started in a session of its own, ends with all it started: asked, then killed."""
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        with contextlib.suppress(ProcessLookupError, TimeoutError):
+            os.killpg(process.pid, how)
+            async with asyncio.timeout(CLOSING):
+                await process.wait()

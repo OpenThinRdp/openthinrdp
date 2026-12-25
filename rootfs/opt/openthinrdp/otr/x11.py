@@ -1,8 +1,11 @@
 """What only X itself can say or do: how long nobody has touched keyboard and mouse, a key pressed for the program in
 front."""
 
+import asyncio
 import ctypes
 import functools
+import math
+from collections.abc import Callable
 from typing import Any
 
 
@@ -57,6 +60,18 @@ def idle() -> float:
     said, x = _Idle(), library("libX11.so.6")
     library("libXss.so.1").XScreenSaverQueryInfo(_display(), x.XDefaultRootWindow(_display()), ctypes.byref(said))
     return said.idle / 1000
+
+
+async def untouched(most: float, look: float, going_on: Callable[[], bool] = lambda: False) -> None:
+    """Over once nobody has touched keyboard and mouse for MOST seconds, looked at every LOOK seconds; never while
+    something is GOING_ON, and counted again after it."""
+    loop, busy_at = asyncio.get_running_loop(), -math.inf
+    while True:
+        await asyncio.sleep(look)
+        if going_on():
+            busy_at = loop.time()
+        elif min(idle(), loop.time() - busy_at) >= most:
+            return
 
 
 def press(name: str) -> None:

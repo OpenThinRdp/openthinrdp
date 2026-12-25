@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gtk
 
-from ... import client, connect, events, files, hardware, net, paths, shell, tasks
+from ... import client, connect, events, files, hardware, net, paths, shell, tasks, x11
 from ...net import ports
 from ...session import tell
 from ...session.person import Button, Message, ok
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from ..state import Kiosk
 
 TERMINAL = ("xterm", "-fa", "Monospace", "-fs", "11")
+TERMINAL_MOST = 900  # seconds without keyboard and mouse: a shell behind the PIN is not left to who passes by
 BLUETOOTH = Path("/sys/class/bluetooth")
 
 
@@ -217,9 +218,19 @@ async def _other_page(kiosk: "Kiosk", what: str, typed: str) -> None:
         case "bluetooth":
             await bluetooth.page(kiosk, typed)
         case "terminal":
-            events.event("settings: the terminal is opened")
-            await (await asyncio.create_subprocess_exec(*TERMINAL)).wait()
-            events.event("settings: the terminal is closed")
+            await _terminal()
+
+
+async def _terminal() -> None:
+    """Until it is closed, or left alone."""
+    events.event("settings: the terminal is opened")
+    process = await asyncio.create_subprocess_exec(*TERMINAL, start_new_session=True)
+    try:
+        ended = await tasks.first(process.wait(), x11.untouched(TERMINAL_MOST, 1))
+    finally:
+        await shell.end(process)
+    why = f", nobody at it for {TERMINAL_MOST // 60} min" if ended is None else ""
+    events.event(f"settings: the terminal is closed{why}")
 
 
 async def _stored(kiosk: "Kiosk", page: Page, changes: dict[str, str], typed: str) -> client.Answer:
