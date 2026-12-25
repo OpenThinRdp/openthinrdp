@@ -102,11 +102,6 @@ def from_input() -> str:
     return sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
 
 
-def refusal(typed: str, asked_by: str) -> str:
-    """The key of the text that says why the PIN typed is not taken; "" = it is."""
-    return check(typed, asked_by).value
-
-
 def check(typed: str, asked_by: str) -> Verdict:
     """LOCKED after five wrong in a row: a minute without tries, twice as long at each new round of five, at most an
     hour. The count is read and written under a lock: tries made together all count."""

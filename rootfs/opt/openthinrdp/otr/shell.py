@@ -38,7 +38,7 @@ def code(*command: str | Path, timeout: float = MOST, quiet: bool = False) -> in
 def run(
     *command: str | Path,
     stdin: str | None = None,
-    timeout: float = LONGEST,
+    timeout: float | None = LONGEST,
     env: Mapping[str, str] | None = None,
     merged: bool = False,
 ) -> subprocess.CompletedProcess[str]:

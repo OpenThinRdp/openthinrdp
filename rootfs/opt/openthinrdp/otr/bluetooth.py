@@ -91,7 +91,7 @@ def pin_gate() -> None:
     """Pairing and removing are behind the PIN of the settings: the kiosk account types it, on standard input."""
     if not started_by_kiosk():
         return
-    if why := pin.refusal(pin.from_input(), "bt.sh"):
+    if why := pin.check(pin.from_input(), "bt.sh").value:
         raise Ends(5, why)
 
 

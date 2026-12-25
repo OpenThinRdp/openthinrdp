@@ -64,6 +64,7 @@ ALLOWED = {
         "usb/eject.py": "a file of the kernel (sysfs)",
     },
     "no limit": {
+        "apt.py": "an install is never stopped half way; apt gives up by itself on a lock or a mirror",
         "daemon/script.py": "its output is read under a deadline, then it is stopped",
         "kiosk/browser.py": "the browser, as long as the person has it open",
         "kiosk/pointer.py": "runs while no session; ended by the kiosk",

@@ -20,12 +20,12 @@ class Refused(Exception):
     """Why the packages of the device are as they were."""
 
 
-def _run(*command: str | Path) -> subprocess.CompletedProcess[str]:
+def _run(*command: str | Path, timeout: float | None) -> subprocess.CompletedProcess[str]:
     """No question asked, and what it says in English, which is read here."""
     env = {"DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C.UTF-8"}
-    done = shell.run(*command, stdin="", timeout=shell.MOST, env=env, merged=True)
+    done = shell.run(*command, stdin="", timeout=timeout, env=env, merged=True)
     if done.returncode == shell.TOO_LONG:
-        raise Refused(f"{command[0]} did not finish in {shell.MOST // 60} minutes")
+        raise Refused(f"{command[0]} did not finish in {shell.LONGEST // 60} minutes")
     return done
 
 
@@ -38,8 +38,10 @@ def _said(*command: str | Path, nothing: int = 0) -> str:
     return done.stdout
 
 
-def _apt(*arguments: str | Path) -> subprocess.CompletedProcess[str]:
-    return _run("apt-get", "-o", WAIT, *arguments)
+def _apt(*arguments: str | Path, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+    """No limit where the packages change: one stopped half way leaves them broken, and apt gives up by itself on a lock
+    or a mirror."""
+    return _run("apt-get", "-o", WAIT, *arguments, timeout=timeout)
 
 
 def installed(pattern: str = "*") -> dict[str, str]:
@@ -88,7 +90,7 @@ def _of_files(paths_or_names: Sequence[str | Path]) -> tuple[int, list[str]]:
 
 def _simulated(*arguments: str | Path) -> str:
     """The plan of "apt-get ARGUMENTS", nothing done; Refused when apt has none."""
-    plan = _apt("-s", *arguments)
+    plan = _apt("-s", *arguments, timeout=shell.LONGEST)
     said = re.search("^E: (.*)", plan.stdout, re.MULTILINE)
     if plan.returncode or said:
         why = f": {said[1][:160]}" if said else ""
@@ -171,7 +173,7 @@ def sweep(before: Iterable[str]) -> None:
 
 def finish(log: Path | None = None) -> bool:
     """The packages an install cut off left half installed; what dpkg says of it starts LOG."""
-    done = _run("dpkg", "--configure", "-a")
+    done = _run("dpkg", "--configure", "-a", timeout=None)
     if log:
         _keep(log, done.stdout)
     return done.returncode == 0

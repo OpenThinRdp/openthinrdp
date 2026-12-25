@@ -181,8 +181,15 @@ class NoAnswer(unittest.TestCase):
 
     def test_apt_that_hangs_is_left(self) -> None:
         self.program("apt-get", "exec sleep 30")
-        with mock.patch.object(shell, "MOST", 1):
+        with mock.patch.object(shell, "LONGEST", 1):
             self.assertRaisesRegex(apt.Refused, "did not finish", apt.orphans)
+
+    def test_an_install_is_never_stopped_half_way(self) -> None:
+        slow = f"*install*) sleep 2; touch {self.dir}/done ;;"
+        self.program("apt-get", f"case \"$*\" in *\"-s \"*) exit 0 ;; {slow} esac")
+        with mock.patch.object(shell, "LONGEST", 1), mock.patch.object(shell, "MOST", 1):
+            apt.add("otrtest-slow")
+        self.assertTrue((self.dir / "done").exists())
 
     def test_text_goes_in_and_out_byte_for_byte_errors_among_it_when_asked(self) -> None:
         text = "a\r\nb\udcff\n"
