@@ -50,7 +50,8 @@ def settings(trust: Trust, name: str, login: str, layers: conf.Layers) -> None:
     for scope, source in (("common", "config/common.conf"), ("group", shared if named else ""), ("host", host)):
         setting_file(trust, scope, source)
     keys = central.keys() or set()
-    files.update(paths.STATE / "central-keys", "".join(f"{k}\n" for k in sorted(keys)))
+    if not central.unread():  # else the list of before stays: the screens go on not offering those keys
+        files.update(paths.STATE / "central-keys", "".join(f"{k}\n" for k in sorted(keys)))
     missing_language()
     if trust.mode is not Mode.HOLD:
         mark = paths.STATE / "central-group-name"
@@ -181,6 +182,8 @@ def _authorities(trust: Trust) -> tuple[list[tuple[str, Path]], bool]:
             keep = True
         elif shell.succeeds("openssl", "x509", "-in", copy, "-noout"):
             taken.append((name, copy))
+        elif not shell.succeeds("openssl", "version"):  # it does not run: not a certificate to take away
+            keep = True
     # those the device has or the manifest lists: one of them gone from the folder may have to stay
     known = {n for n in (trust.manifest.files if trust.manifest else ()) if fnmatchcase(n, "config/ca/*.crt")}
     known |= {f"config/ca/{old.name.removeprefix('mgmt-')}" for old in (paths.ETC / "ca").glob("mgmt-*.crt")}
@@ -214,6 +217,17 @@ def apply_keys(keys: Path, text: str) -> None:
     shell.done(paths.HOME / "run", "apply", "now")
 
 
+def _revoke(keys: Path, image: Path, used: Path) -> None:
+    """Back to the keys of the image."""
+    back = files.old(image)  # read before "used" goes: not read, it is tried again, never emptied
+    os.replace(used, f"{used}.old")
+    events.event(
+        "SSH keys of the management folder removed (config\\authorized_keys is gone, as signed or at two "
+        "reports in a row): back to the keys of the image"
+    )
+    apply_keys(keys, back)
+
+
 def ssh_keys(trust: Trust) -> None:
     """The SSH keys of the administrators: config\\authorized_keys, only well-formed public key lines. Removed from the
     folder after being used = keys revoked: back to the keys of the image."""
@@ -233,12 +247,7 @@ def ssh_keys(trust: Trust) -> None:
             )
         else:
             gone.unlink(missing_ok=True)
-            os.replace(used, f"{used}.old")
-            events.event(
-                "SSH keys of the management folder removed (config\\authorized_keys is gone, as signed or at two "
-                "reports in a row): back to the keys of the image"
-            )
-            apply_keys(keys, files.read(image) or "")
+            _revoke(keys, image, used)
     if not (copy := trust.fetch(name)):
         return
     used.touch()

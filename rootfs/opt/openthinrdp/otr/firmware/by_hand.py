@@ -31,7 +31,7 @@ def _history() -> str:
 
 def removed() -> set[str]:
     """Those not installed again by hand since."""
-    before = set((files.read(REMOVED) or "").split())
+    before = set(files.old(REMOVED).split())
     now = set(before)
     for change in _history().split("\nEnd-Date:"):
         if "\nRequested-By:" not in change and "\nCommandline: apt " not in change:

@@ -17,7 +17,7 @@ def note(ident: str) -> None:
         if not mine:  # written without the lock, a line of the other one could be lost
             events.event(f"USB: touch screen {ident} not noted, another one is still being noted")
             return
-        known = files.read(redirect.TOUCH_SEEN) or ""
+        known = files.old(redirect.TOUCH_SEEN)
         if re.fullmatch(values.USB_ID, ident) and ident not in known.split():
             files.write(redirect.TOUCH_SEEN, f"{known}{ident}\n")
 

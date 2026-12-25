@@ -4,6 +4,7 @@ import gzip
 import runpy
 import os
 import shutil
+import subprocess
 from pathlib import Path
 from unittest import mock
 
@@ -31,9 +32,13 @@ class Kernel:
     log = "r8169 0000:01:00.0: Direct firmware load for ccc/c.bin failed with error -2\nnothing to do with it\n"
 
     def __init__(self) -> None:
-        self.output = shell.output
+        self.run = shell.run
 
-    def __call__(self, *command: str, **more) -> str:
+    def __call__(self, *command: str, **more) -> subprocess.CompletedProcess[str]:
+        said = self.said(*command)
+        return self.run(*command, **more) if said is None else subprocess.CompletedProcess(command, 0, said, "")
+
+    def said(self, *command: str) -> str | None:
         match command:
             case ["modinfo", "-k", kernel, "-F", "firmware", *names] if kernel == KERNEL:
                 return "".join(DECLARED.get(name, "") for name in names)
@@ -46,7 +51,7 @@ class Kernel:
                 return "".join(f"insmod /lib/modules/{KERNEL}/kernel/{module}.ko.xz \n" for module in needed)
             case ["journalctl", *_]:
                 return self.log
-        return self.output(*command, **more)
+        return None
 
 
 class Device(debs.Mirror):
@@ -64,7 +69,7 @@ class Device(debs.Mirror):
         self.modules = self.folder / "modules"
         self.modules.write_text("".join(f"{name} 16384 0 - Live 0x0\n" for name in ("drv_a", "drv_b", "plain")))
         for target, name, value in (
-            (shell, "output", Kernel()),
+            (shell, "run", Kernel()),
             (events, "event", self.said.append),
             (paths, "RUN", self.run),
             (apt, "UPDATED", self.folder / "updated"),

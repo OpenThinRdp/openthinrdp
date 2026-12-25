@@ -29,7 +29,10 @@ REBOOT_REQUIRED = Path("/run/reboot-required")
 
 
 def failed_units(_facts: Facts) -> str:
-    listed = shell.output("systemctl", "--failed", "--no-legend", "--plain")
+    asked = shell.run("systemctl", "--failed", "--no-legend", "--plain")
+    if asked.returncode:
+        raise OSError("systemctl did not answer")
+    listed = asked.stdout
     return "".join(f"{line.split()[0]} " for line in files.lines(listed) if line.strip()) or "none"
 
 

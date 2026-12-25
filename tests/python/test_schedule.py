@@ -219,7 +219,7 @@ class Effects(StoodIn):
         now = at("2027-03-01 03:00")
         for name, uptime, answer, users, said, seen in (
             ("warned, off", 120, 0, [None], "switched off, on again Mon 01/03 08:00", True),
-            ("kept by hand", 120, 1, [None], "kept on by the user", True),
+            ("kept by hand", 120, asking.CANCELLED, [None], "kept on by the user", True),
             ("a session open", 120, 0, ["ann"], "a session is open", True),
             ("opened meanwhile", 120, 0, [None, "ann"], "opened during the warning", True),
             ("long after the start", 1000, 0, [None], "", True),

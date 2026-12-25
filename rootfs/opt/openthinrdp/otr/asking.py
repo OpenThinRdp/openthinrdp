@@ -6,7 +6,8 @@ from typing import NoReturn
 
 from . import device, paths, shell, texts
 
-CANCELLED, NO_ANSWER = 1, 70  # exits of kiosk.screens.ask: the button of the question, nobody
+# exits of kiosk.screens.ask: the button of the question, nobody. Not 1: a window that crashed ends with it
+CANCELLED, NO_ANSWER = 3, 70
 AS_KIOSK = ("runuser", "-u", paths.KIOSK_USER, "--", "env", f"DISPLAY={paths.DISPLAY}")  # on its screen, for root
 
 

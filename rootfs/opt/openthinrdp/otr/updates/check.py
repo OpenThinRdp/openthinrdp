@@ -196,7 +196,7 @@ class Updater:
     def _download(self, source: Source, index: Index) -> Path:
         """The package, here and whole. It must fit three times over: itself, unpacked, and what it installs."""
         package, version = work.DIR / index.package, index.version
-        cut = Path(files.value(work.DIR / "unfinished"))  # lib/resume.sh: still to be finished
+        cut = Path(files.old(work.DIR / "unfinished").strip())  # lib/resume.sh: still to be finished
         for old in [*work.DIR.glob("pkg-*"), *work.DIR.glob("*.tar.gz"), *work.DIR.glob("*.part")]:
             if old not in (work.unpacked(version), package, cut):
                 shutil.rmtree(old) if old.is_dir() else old.unlink()

@@ -17,7 +17,7 @@ RESOLV, RESOLVED = Path("/etc/resolv.conf"), Path("/run/systemd/resolve/resolv.c
 
 
 def switched() -> bool:
-    return (files.read(RECORD) or "").startswith(("new", "trying"))
+    return files.old(RECORD).startswith(("new", "trying"))  # not read: nobody moves files around
 
 
 def keep(secret: Secret, text: str) -> None:

@@ -25,7 +25,7 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 def _publish(settings: conf.Layers) -> None:
     """For the sign-in screen, on a device below the version that fixes the problem."""
-    notice, running = conf.parse(files.read(KEPT)), device.version()
+    notice, running = conf.parse(files.old(KEPT)), device.version()
     text = CONTROL.sub("", notice.get(f"text_{settings.get('LANGUAGE').lower()}") or notice.get("text_en", ""))[:400]
     if not (text and running) or work.reaches(running, notice["fixed_in"]):
         paths.NOTICE.unlink(missing_ok=True)

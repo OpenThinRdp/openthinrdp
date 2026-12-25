@@ -55,12 +55,15 @@ def _checked(node: str, size: str) -> tuple[disks.Disk, int]:
 def _unmount(node: str) -> bool:
     """Nothing of the disk is mounted any more: looked at again, whatever umount said."""
 
-    def parts() -> list[str]:
-        return [part for disk in usb_disks() if disk.node == node for part, folders in disk.mounts.items() if folders]
+    def parts() -> list[str] | None:
+        """None: lsblk did not answer, which is not "nothing mounted"."""
+        if (found := disks.read()) is None:
+            return None
+        return [part for disk in found if disk.node == node for part, folders in disk.mounts.items() if folders]
 
-    for part in parts():
+    for part in parts() or []:
         shell.succeeds("umount", part)
-    return not parts()
+    return parts() == []
 
 
 def _reread_table(node: str) -> None:

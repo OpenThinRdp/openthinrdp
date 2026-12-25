@@ -46,7 +46,7 @@ def _on_theme() -> str:
 
 def write() -> None:
     chosen, *ends = _wanted()
-    script = files.read(THEME / SCRIPT) or ""
+    script = files.old(THEME / SCRIPT)
     for end, colour in zip(("Top", "Bottom"), ends):
         script = re.sub(COLOUR.format(end), f"Window.SetBackground{end}Color({colour});", script, flags=re.MULTILINE)
     files.write(THEME / LOGO, chosen.read_bytes())

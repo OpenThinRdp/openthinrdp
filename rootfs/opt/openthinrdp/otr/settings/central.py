@@ -2,6 +2,8 @@
 
 import re
 
+from pathlib import Path
+
 from .. import conf, files, paths
 
 PENDING = paths.STATE / "local-pending.conf"  # changed here with the PIN, for the file of this device in the folder
@@ -26,6 +28,16 @@ def managed() -> bool:
 def copies() -> dict[str, str]:
     """The last good copies of the files of the folder the report took, by scope."""
     return {s: text for s in SCOPES if (text := files.read(paths.STATE / f"central-{s}.conf")) is not None}
+
+
+def unread(*more: Path) -> str:
+    """The name of the first of the copies, or of MORE, that is there and cannot be read now; "" for none."""
+    for file in (*(paths.STATE / f"central-{s}.conf" for s in SCOPES), *more):
+        try:
+            files.old(file)
+        except OSError:
+            return file.name
+    return ""
 
 
 def keys() -> set[str] | None:

@@ -49,7 +49,7 @@ class Migrating:
         self.version = device.version()
 
     def record(self) -> str:
-        return files.value(RECORD)
+        return files.old(RECORD).strip()
 
     def keep(self, record: str) -> None:
         RECORD.parent.mkdir(parents=True, exist_ok=True)
@@ -60,7 +60,7 @@ class Migrating:
 
     def has_old(self) -> bool:
         """ifupdown is there and has adapters to bring up (an image may carry the program with nothing but lo)."""
-        configured = files.read(Path("/etc/network/interfaces")) or ""
+        configured = files.old(Path("/etc/network/interfaces"))
         return (
             Path("/usr/sbin/ifup").exists()
             and re.search(r"^iface (?!lo )\S+ inet ", configured, re.MULTILINE) is not None
@@ -83,7 +83,7 @@ class Migrating:
     def prepare(self) -> str:
         """resolved, installed here and not by the update: its setup takes resolv.conf over. Why it cannot be, "" when
         it is."""
-        if not RESOLV_WAS.exists() and (now := files.read(RESOLV)):
+        if not RESOLV_WAS.exists() and (now := files.old(RESOLV)):
             files.write(RESOLV_WAS, now)
         if RESOLVED.exists():
             return ""

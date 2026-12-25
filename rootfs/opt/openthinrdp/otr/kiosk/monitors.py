@@ -121,7 +121,9 @@ class Monitors:
         self.tried: list[str] = []
 
     async def arrange(self, settings: Layers) -> None:
-        monitors = read(await shell.answer("xrandr", "--prop"))
+        if not (said := await shell.answer("xrandr", "--prop")):
+            return  # X did not answer: the monitors stay as they were last seen
+        monitors = read(said)
         changes = wanted(monitors, settings)
         if changes:
             if changes != self.tried:  # one that never lights is tried again without a word

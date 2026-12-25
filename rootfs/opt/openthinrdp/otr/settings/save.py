@@ -59,6 +59,7 @@ def store(check: Check, say: texts.Texts) -> None:
         if pin.KEY in check.given or pin.OWN.exists():
             pin.store(check.values[pin.KEY], check.settings)
         where = paths.CONF
+        files.old(where)  # not read is not empty: written now, its settings would be gone
         files.write(
             where,
             "".join(
@@ -154,7 +155,8 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("--print", action="store_true", help="only check, and print every setting in its stored form")
     parser.add_argument("--heal", action="store_true", help="a saved value not valid any more goes back to its default")
     options = parser.parse_args(arguments)
-    given = conf.parse(files.read(Path(options.file))) if Path(options.file).is_file() else None
+    text = files.read(Path(options.file)) if Path(options.file).is_file() else None
+    given = None if text is None else conf.parse(text)
     done, lines = save(given, Device(), heal=options.heal, only_check=options.print)
     for line in lines:
         print(line)

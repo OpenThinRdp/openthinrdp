@@ -141,6 +141,11 @@ class FolderRun:
         return status
 
     def _followed(self) -> str:
+        # what was not read is not "no longer set": nothing is released, deleted nor written over, the next report tries
+        if lost := central.unread(central.PENDING, MANAGED):
+            events.once(paths.STATE / "central-unread", lost, f"central configuration: {lost} cannot be read now")
+            return f"NOT ALL APPLIED {self.now}: {lost} cannot be read"
+        events.once(paths.STATE / "central-unread", "", "")
         if not self.folder.copies and not files.read(MANAGED) and not NOT_APPLIED.exists():
             return "no central configuration"
         self.folder.add_pending(kiosk.forbidden(self.schema))

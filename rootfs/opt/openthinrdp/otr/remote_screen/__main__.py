@@ -98,7 +98,8 @@ def start() -> None:
 
 def stop() -> bool:
     """False: it still runs."""
-    if shell.succeeds("systemctl", "stop", UNIT) or not shell.active(UNIT):  # no unit: nothing to stop
+    # 3, 4: not running, no such unit. Any other: systemd did not say, and "stopped" is not said for it
+    if shell.succeeds("systemctl", "stop", UNIT) or shell.code("systemctl", "is-active", "-q", UNIT) in (3, 4):
         return True
     events.event("remote screen: could not be stopped")
     return False

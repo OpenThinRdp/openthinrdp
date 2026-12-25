@@ -50,6 +50,9 @@ def pending(check: Check, *, with_pin: bool) -> list[str]:
     """With a management folder: the keys it sets, changed here by who has the PIN. They are in use at once and kept for
     the file of this device: the manager takes them over SSH, the device never writes the folder. Refused: the keys that
     decide who controls the device, always; the others without a PIN."""
+    if unread := central.unread():  # which keys the folder sets is not known now: nothing changes from the kiosk
+        events.event(f"settings from the kiosk refused: {unread} of the management folder cannot be read now")
+        raise Refused("BAD_CENTRAL_LOCKED", unread)
     folder = central.keys()
     if folder is None:
         return []

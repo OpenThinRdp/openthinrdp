@@ -27,7 +27,7 @@ def bare(name: str) -> str:
 
 
 def _read() -> dict[str, str]:
-    lines = files.lines(files.read(CATALOG))
+    lines = files.lines(files.old(CATALOG))  # not read: never written again without what it knew
     return {name: package for name, _, package in (line.partition("\t") for line in lines)}
 
 

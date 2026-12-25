@@ -49,11 +49,11 @@ def dns_on(device: str, servers: list[str], search: str) -> None:
         shell.checked(run("resolvectl", "dns", device, *servers))
         shell.checked(run("resolvectl", "domain", device, *filter(None, (search,))))
         return
-    now = files.read(RESOLV) or ""
+    now = files.old(RESOLV)  # not read is not empty: the DNS to put back would be lost
     if not now.startswith(OURS):
         RESOLV_BEFORE.parent.mkdir(parents=True, exist_ok=True)
         files.write(RESOLV_BEFORE, now)
-    words = [line.split() for line in (files.read(RESOLV_BEFORE) or "").split("\n")]
+    words = [line.split() for line in files.old(RESOLV_BEFORE).split("\n")]
     names = dict.fromkeys([*servers, *(w[1] for w in words if w[:1] == ["nameserver"])])
     domains = dict.fromkeys(filter(None, [search, *(d for w in words if w[:1] == ["search"] for d in w[1:])]))
     text = "\n".join(
@@ -65,6 +65,6 @@ def dns_on(device: str, servers: list[str], search: str) -> None:
 
 def dns_off() -> None:
     """With resolved the servers of a tunnel go with its interface."""
-    if (files.read(RESOLV) or "").startswith(OURS) and (before := files.read(RESOLV_BEFORE)) is not None:
-        _write_resolv(before)
+    if files.old(RESOLV).startswith(OURS) and RESOLV_BEFORE.exists():
+        _write_resolv(files.old(RESOLV_BEFORE))
     RESOLV_BEFORE.unlink(missing_ok=True)

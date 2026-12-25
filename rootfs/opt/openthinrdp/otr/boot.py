@@ -55,7 +55,7 @@ def on_one_line(lines: list[str]) -> str:
 def keep_old_share() -> None:
     """The folder a version before 0.4.3 found in the domain becomes the setting, once; goes when FROM_MIN passes
     0.5.0."""
-    folder = files.value(OLD_SHARE)
+    folder = files.old(OLD_SHARE).strip()  # not read is not none: it would be removed below
     if folder and re.fullmatch(FOLDER, folder) and not conf.Layers().get("MGMT_SHARE"):
         done, lines = save.save({"MGMT_SHARE": folder}, save.Device())
         if not done:
@@ -79,7 +79,7 @@ def settings() -> None:
 def environment() -> None:
     """KRB5_CONFIG=/dev/null of the versions before 0.5.0 (RDP_AUTH=ntlm), which FreeRDP is now told by itself; goes
     when FROM_MIN passes 0.5.0."""
-    old = files.read(ENVIRONMENT) or ""
+    old = files.old(ENVIRONMENT)
     files.update(ENVIRONMENT, re.sub("^KRB5_CONFIG=/dev/null\n", "", old, flags=re.MULTILINE))
 
 

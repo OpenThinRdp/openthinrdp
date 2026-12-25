@@ -23,15 +23,21 @@ def _used(there: set[str]) -> set[str]:
     a device without its firmware is worse than a full disk. Drivers that use none are a virtual machine."""
     kernel = newest_kernel()
     known, found = catalog.update(whole=True), drivers.of_kernel(kernel)
+    try:
+        wanted = drivers.declared(found, kernel)
+    except OSError:
+        found = set()
     if not found:
         events.event("firmware: the hardware could not be told at the installation, every firmware copied")
         return there
-    return there & (ALWAYS | drivers.packages(drivers.declared(found, kernel), found, known))
+    return there & (ALWAYS | drivers.packages(wanted, found, known))
 
 
 def _copy(folder: Path, package: str) -> None:
     """The files of PACKAGE out of FOLDER of the stick."""
-    for name in catalog.files_of(package):
+    if not (names := catalog.files_of(package)):  # dpkg did not answer: it would count as copied
+        raise OSError(f"dpkg lists no file of {package}")
+    for name in names:
         source, target = folder / name, FIRMWARE / name
         if source.is_symlink() or source.is_file():  # an empty folder looks like a file in the records
             target.parent.mkdir(parents=True, exist_ok=True)

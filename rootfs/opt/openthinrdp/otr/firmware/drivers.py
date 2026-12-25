@@ -52,7 +52,12 @@ def not_found() -> list[str]:
 def declared(drivers: set[str], kernel: str = "") -> list[str]:
     """The files they may ask for, some as patterns (brcm/brcmfmac*-pcie.*.bin)."""
     of = ("-k", kernel) if kernel else ()
-    return files.lines(shell.output("modinfo", *of, "-F", "firmware", *sorted(drivers))) if drivers else []
+    if not drivers:
+        return []
+    said = shell.run("modinfo", *of, "-F", "firmware", *sorted(drivers))
+    if said.returncode in (shell.NOT_RUN, shell.TOO_LONG):  # "they ask for none" would leave the hardware without
+        raise OSError("modinfo did not answer")
+    return files.lines(said.stdout)
 
 
 def packages(wanted: list[str], drivers: set[str], catalog: dict[str, str]) -> set[str]:

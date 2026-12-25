@@ -36,7 +36,7 @@ def _miss(names: Iterable[str], why: object) -> None:
     """Written down: the update says DEGRADED in its status, and the next checks try again (updates/check.py)."""
     missing = " ".join(names)
     _log(f"WARNING: not installed, {why}: {missing}")
-    files.write(work.MISSING, f"{files.value(work.MISSING)} {missing}".strip() + "\n")
+    files.write(work.MISSING, f"{files.old(work.MISSING).strip()} {missing}".strip() + "\n")
     events.event(f"software update: packages missing, the device runs without them: {missing}")
 
 
@@ -75,7 +75,9 @@ def retry_missing() -> None:
 def _wanted(package: Path) -> list[str]:
     """Those of the image that this device is to have. Not the Secure Boot chain on a PC started with a legacy BIOS:
     its installation removed it."""
-    listed = files.read(package / f"packages.{device.architecture()}") or ""
+    if not (architecture := device.architecture()):  # no list would be found: "done" without a package
+        raise OSError("dpkg did not say the architecture")
+    listed = files.old(package / f"packages.{architecture}")
     efi = hardware.uefi()
     return [name for name in listed.split() if efi or name not in SECURE_BOOT]
 
