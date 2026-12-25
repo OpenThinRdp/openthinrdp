@@ -5181,6 +5181,7 @@ SgnDesktopStation = bureau de l'appareil
 SgnDesktopPersonal = bureau de la personne
 SgnTpmReady = TPM 2.0 prêt
 SgnTpmOpen = TPM 2.0 (déverrouillage encore sans le mot de passe du gestionnaire)
+SgnTpmUnknown = TPM 2.0 (il n’a pas dit si le déverrouillage est protégé : redemandé au prochain rapport)
 SgnDevOld = OpenThinRDP antérieur à 0.5.0 : pas de connexion avec PIN ou badge
 SgnDevNoTpm = pas de TPM 2.0 : seulement le mot de passe
 SgnDevForeign = TPM avec un mot de passe d'un autre système : effacez-le dans la configuration du BIOS
