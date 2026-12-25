@@ -83,7 +83,7 @@ def active(unit: str) -> bool:
 
 def apart(unit: str, *command: str | Path, options: Sequence[str] = ()) -> bool:
     """COMMAND started in a unit of its own: a child of a service ends with it. OPTIONS are of systemd-run."""
-    return done("systemd-run", "--collect", "--no-block", "--quiet", f"--unit={unit}", *options, *command)
+    return succeeds("systemd-run", "--collect", "--no-block", "--quiet", f"--unit={unit}", *options, *command)
 
 
 async def answer(*command: str | Path, seconds: float = LONGEST) -> str:

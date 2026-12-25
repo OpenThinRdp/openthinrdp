@@ -8,7 +8,7 @@ import socket
 import time
 from typing import TYPE_CHECKING
 
-from .. import conf, connect, device, files, hardware, net, paths, shell, texts
+from .. import conf, connect, device, events, files, hardware, net, paths, shell, texts
 from ..net import ports
 from ..settings import central, values
 from . import network

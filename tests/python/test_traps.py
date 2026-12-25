@@ -23,19 +23,12 @@ from otr.settings import save
 
 OTR = Path(os.path.dirname(files.__file__))
 # what a rule below forbids, and where it is allowed all the same, with the reason
-OTHER = "the folder of another family task"
 ALLOWED = {
     "splitlines": {
         "events.py": "every separator of an event becomes a space: one event, one line",
-        **dict.fromkeys(("session/hang.py", "session/shell_seen.py"), OTHER),
-        **dict.fromkeys(("firmware/catalog.py", "firmware/drivers.py"), OTHER),
-        **dict.fromkeys(("broadcom/card.py", "install/system.py", "install/disks.py", "install/__main__.py"), OTHER),
-        **dict.fromkeys(("freerdp.py", "initramfs.py", "usb/__init__.py"), OTHER),
     },
     "isdigit": {
         "files.py": "the rule itself",
-        **dict.fromkeys(("firmware/drivers.py", "install/disks.py", "install/layout.py"), OTHER),
-        **dict.fromkeys(("install/ui.py", "usb/stick.py"), OTHER),
     },
     "time.time": {
         "files.py": "the age of a file; one of the future is not young",
@@ -62,28 +55,28 @@ ALLOWED = {
         "report/summary.py": "a copy sent to the folder, then removed",
         "schedule.py": "the clock chip",
         "updates/install.py": "written in place: its lock is on this very file",
-        **dict.fromkeys(("freerdp.py", "install/stick.py", "install/system.py"), OTHER),
-        **dict.fromkeys(("session/run.py", "session/watch.py", "usb/eject.py", "usb/hold.py"), OTHER),
+        "freerdp.py": "in memory (/run), and emptied: nothing of it can be half",
+        "install/stick.py": "in memory (/run)",
+        "install/system.py": "the installer writes in the new system, used only when the installation ended well",
+        "session/run.py": "in memory (/run)",
+        "session/watch.py": "in memory (/run)",
+        "stats_data.py": "a stamp of one word, its time is what counts: a cut one is sent again",
+        "usb/eject.py": "a file of the kernel (sysfs)",
     },
     "no limit": {
         "apt.py": "apt is never stopped half way; it waits for its own lock and downloads",
         "daemon/script.py": "its output is read under a deadline, then it is stopped",
         "kiosk/browser.py": "the browser, as long as the person has it open",
-        "kiosk/main.py": "the X server, as long as the kiosk",
         "kiosk/pointer.py": "runs while no session; ended by the kiosk",
         "kiosk/screens/settings.py": "the terminal, closed when left alone",
-        "kiosk/work.py": "a session",
         "kiosk/xserver.py": "the X server, as long as the kiosk; its start has a deadline",
         "net/dot1x_port.py": "the supplicant, as long as the adapter",
         "net/openvpn.py": "the tunnel, as long as its service",
         "remote_screen/serve.py": "the unit ends after RuntimeMaxSec",
         "report/share.py": "coreutils timeout, 20 s",
         "scripts.py": "read under a deadline, then stopped",
-        "session/keep_log.py": OTHER,
         "freerdp.py": "a session",
-        "rdp_action.py": OTHER,
         "install/stick.py": "a copy of the whole system on a stick",
-        "install/system.py": OTHER,
     },
 }
 WRITES = ("write_text", "write_bytes", "copyfile")
@@ -105,10 +98,10 @@ class Guards(unittest.TestCase):
     """The same mistake does not come back: each rule, over the whole program."""
 
     def forbidden(self, rule: str, found: Callable[[ast.Call, str], bool]) -> None:
-        where = [
-            f"{name}:{call.lineno}" for name, call, what in calls() if found(call, what) and name not in ALLOWED[rule]
-        ]
-        self.assertEqual(where, [], rule)
+        hits = [(name, call.lineno) for name, call, what in calls() if found(call, what)]
+        self.assertEqual([f"{name}:{line}" for name, line in hits if name not in ALLOWED[rule]], [], rule)
+        # an exception nothing needs any more (a file gone, a line cured) leaves the list
+        self.assertEqual(sorted(set(ALLOWED[rule]) - {name for name, _ in hits}), [], f"{rule}: not needed")
 
     def test_no_line_of_ours_is_split_at_other_separators(self) -> None:
         self.forbidden("splitlines", lambda _, what: what.endswith(".splitlines"))

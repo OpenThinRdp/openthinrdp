@@ -36,9 +36,18 @@ class Failed(Exception):
 def run(*command: str | Path, stdin: str = "", show: bool = False) -> str:
     """A command of the installation, its output in the log (or SHOWn: the progress of a long one)."""
     words = [str(word) for word in command]
-    done = subprocess.run(
-        words, input=stdin, text=True, check=False, stderr=subprocess.PIPE, stdout=None if show else subprocess.PIPE
-    )
+    try:
+        done = subprocess.run(
+            words,
+            input=stdin,
+            text=True,
+            check=False,
+            timeout=shell.MOST,
+            stderr=subprocess.PIPE,
+            stdout=None if show else subprocess.PIPE,
+        )
+    except subprocess.TimeoutExpired:
+        raise Failed(f"{Path(words[0]).name}: no answer in {shell.MOST} seconds") from None
     with LOG.open("a", encoding="utf-8") as log:
         log.write(f"$ {' '.join(words)}\n{done.stdout or ''}{done.stderr}")
     if done.returncode:

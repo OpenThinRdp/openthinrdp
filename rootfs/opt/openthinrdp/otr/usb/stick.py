@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
-from .. import conf, events, hardware, shell
+from .. import conf, events, files, hardware, shell
 from ..refused import Refused
 from . import MEDIA, redirected
 
@@ -71,7 +71,7 @@ def writable(settings: conf.Layers) -> dict[str, Disk]:
 
 
 def _checked(node: str, size: str) -> tuple[Disk, int]:
-    if not (size.isascii() and size.isdigit()) or not int(size) or int(size) % SECTOR:
+    if not files.digits(size) or not int(size) or int(size) % SECTOR:
         raise Refused(2, "a size in sectors")
     disk = writable(conf.Layers()).get(node)
     if not disk:

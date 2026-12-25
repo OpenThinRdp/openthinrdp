@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from .. import events
+from .. import events, files
 
 
 def _file() -> Path:
@@ -11,7 +11,7 @@ def _file() -> Path:
 
 def seen(machine: str) -> bool:
     try:
-        return machine in _file().read_text().splitlines()
+        return machine in files.lines(_file().read_text())
     except OSError:
         return False
 

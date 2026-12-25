@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from .. import files
 from .disks import MIB
 
 ESP = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
@@ -124,4 +125,4 @@ def script(parts: list[Partition], new_label: bool) -> str:
 
 def node(disk: str, partition: int) -> str:
     """The device of a partition: /dev/sda2, /dev/nvme0n1p2."""
-    return f"{disk}{'p' if disk[-1].isdigit() else ''}{partition}"
+    return f"{disk}{'p' if files.digits(disk[-1]) else ''}{partition}"

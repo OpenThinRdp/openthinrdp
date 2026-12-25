@@ -135,6 +135,8 @@ class Steps(Started):
 class Units(unittest.TestCase):
     def test_a_step_of_the_start_never_holds_it_for_ever(self) -> None:
         """A oneshot unit waits without end: what others come after has its limit."""
+        # -report, -schedule, -firmware, -smartcard have none on purpose: what they launch has its own limit, and apt or
+        # a script of the site cut half way is worse
         units = Path(__file__).parents[2] / "rootfs/etc/systemd/system"
         endless = [
             unit.name

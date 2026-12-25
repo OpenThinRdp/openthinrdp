@@ -72,7 +72,7 @@ class Stamps:
     @staticmethod
     def _write(path: Path, now: int, text: str | None) -> None:
         if text is not None:
-            files.write(path, f"{text}\n")
+            path.write_text(f"{text}\n")
         path.touch()
         os.utime(path, (now, now))
 

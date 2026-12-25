@@ -55,7 +55,7 @@ async def video_engine() -> bool:
     """For Desk.h264: asked once, it takes a fraction of a second."""
     return any(
         "H264" in line and "EncSlice" in line
-        for line in (await shell.answer("vainfo", "--display", "drm")).splitlines()
+        for line in files.lines(await shell.answer("vainfo", "--display", "drm"))
     )
 
 
