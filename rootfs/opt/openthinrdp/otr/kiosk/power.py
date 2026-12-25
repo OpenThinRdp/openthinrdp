@@ -6,12 +6,13 @@ import os
 import time
 
 from .. import client, device, events, files, paths
+from ..session.person import Message, ok
 from .state import Kiosk
 
-UPDATE_MOST = 900  # seconds: an update that takes longer is stuck
 APPLY_MOST = 10
 STICK = 4  # seconds for a stick to write what is left, the person told not to take it out
 STOPPING = 60  # systemd ends the kiosk well before
+REFUSED_SHOWN = 60  # seconds: the device may have nobody at it
 
 
 async def off(kiosk: Kiosk, why: str, *, restart: bool = False) -> None:
@@ -31,6 +32,9 @@ async def off(kiosk: Kiosk, why: str, *, restart: bool = False) -> None:
         answer = await client.request("power.restart" if restart else "power.off")
         if answer.code:
             events.event(f"{what} refused: {answer.text[:150]}")
+            say = kiosk.say
+            message = Message("error", say.show("POWER"), say.show("POWER_REFUSED"))
+            await kiosk.screens.ask(message, ok(say), seconds=REFUSED_SHOWN)
             return
         await asyncio.sleep(STOPPING)
     finally:
@@ -43,9 +47,9 @@ async def _after_the_update(kiosk: Kiosk, what: str) -> None:
     events.event(f"{what} waits for the software update to finish")
     # the update switches the device off by itself at its end, instead of starting the kiosk again
     files.write(paths.POWER_ASKED, "reboot\n" if what == "restart" else "poweroff\n")
-    end = time.monotonic() + UPDATE_MOST
+    since = time.monotonic()
     text = kiosk.say.show("WAIT_UPDATE")
     with kiosk.screens.busy(kiosk.say.show("UPDATE_RUNNING"), text) as busy:
-        while (done := device.updating()) is not None and time.monotonic() < end:
+        while (done := device.still_updating(since)) is not None:
             busy.say(f"{text} ({done}%)", done)
             await asyncio.sleep(1)

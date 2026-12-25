@@ -3,6 +3,7 @@
 import os
 import platform
 import stat
+import time
 from pathlib import Path
 
 from . import files, paths, shell
@@ -13,6 +14,7 @@ GRUB = Path("/boot/grub/grub.cfg")  # how a PC starts
 PI_CONFIG = Path("/boot/firmware/config.txt")  # and a Raspberry Pi
 UNNAMED = "thinclient"  # the host name of every image: the first start gives the device its own
 NOT_A_STICK, NO_ROOM = "not a live stick", "no room"  # in paths.PERSIST: why nothing can be kept
+UPDATE_MOST = 900  # seconds a switch off waits for a software update: one that takes longer is stuck
 
 
 def updating() -> int | None:
@@ -21,6 +23,11 @@ def updating() -> int | None:
         return None
     done = (files.read(UPDATE) or "").split(" ")[0]
     return int(done) if done.isdigit() else 0
+
+
+def still_updating(since: float) -> int | None:
+    """updating() for who has waited for it since SINCE (time.monotonic): None also once it is taken for stuck."""
+    return updating() if time.monotonic() - since < UPDATE_MOST else None
 
 
 def version() -> str:
@@ -89,5 +96,5 @@ def session() -> str | None:
     for process in shell.output("pgrep", "-x", "xfreerdp3").split():
         if "\0/args-from:" in (files.read(Path("/proc") / process / "cmdline") or ""):
             user = kiosk_file(paths.SESSION_USER, 256).split("\n")[0]
-            return "".join(c for c in user if c >= " " and c != "\x7f")
+            return files.printable(user)
     return None

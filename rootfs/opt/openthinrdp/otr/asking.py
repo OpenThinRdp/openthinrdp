@@ -7,7 +7,7 @@ from typing import NoReturn
 from . import device, paths, shell, texts
 
 CANCELLED, NO_ANSWER = 1, 70  # exits of kiosk.screens.ask: the button of the question, nobody
-AS_KIOSK = ("runuser", "-u", paths.KIOSK_USER, "--", "env", "DISPLAY=:0")  # on its screen, for a program of root
+AS_KIOSK = ("runuser", "-u", paths.KIOSK_USER, "--", "env", f"DISPLAY={paths.DISPLAY}")  # on its screen, for root
 
 
 def screen(*arguments: str) -> list[str]:
@@ -32,10 +32,9 @@ def cancelled(say: texts.Texts, heading: str, text: str) -> bool:
 
 
 def switch_off(verb: str = "poweroff") -> NoReturn:
-    """Never in the middle of a software update: it is waited for, 15 minutes at most."""
-    for _ in range(180):
-        if device.updating() is None:
-            break
+    """Never in the middle of a software update: it is waited for."""
+    since = time.monotonic()
+    while device.still_updating(since) is not None:
         time.sleep(5)
     time.sleep(2)
     shell.succeeds("systemctl", verb)

@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from .. import conf, files, paths
 
-CHROMIUM = (
+CHROMIUM_FOLDERS = (
     Path("/etc/chromium/policies/managed"),
     Path("/etc/brave/policies/managed"),
     Path("/etc/opt/chrome/policies/managed"),
@@ -103,6 +103,6 @@ def firefox(settings: conf.Layers) -> dict[str, Any]:
 
 def write(settings: conf.Layers) -> None:
     rules = json.dumps(chromium(settings), indent=2) + "\n"
-    for folder in CHROMIUM:
+    for folder in CHROMIUM_FOLDERS:
         files.update(folder / "openthinrdp.json", rules)
     files.update(FIREFOX, json.dumps({"policies": firefox(settings)}, indent=2) + "\n")

@@ -12,7 +12,6 @@ import shutil
 import subprocess
 import sys
 import time
-import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from .settings.device import started_by_kiosk
 ADAPTERS = Path("/sys/class/bluetooth")
 LOCK = paths.RUN / "openthinrdp-bt.lock"  # one run at a time: two bluetoothctl sessions collide
 LOCK_WAIT = 60
+CTL_MOST = 40  # seconds for one bluetoothctl: with a mute bluetoothd it never ends; its own --timeout is shorter
 MAC = re.compile(values.MAC)
 
 
@@ -36,20 +36,25 @@ class Ends(Exception):
 
 def bluetoothctl(*arguments: str) -> tuple[int, str]:
     """Its exit code and all it says."""
-    done = subprocess.run(
-        ["bluetoothctl", *arguments],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        encoding=files.ENCODING,
-        errors="replace",
-        check=False,
-    )
+    try:
+        done = subprocess.run(
+            ["bluetoothctl", *arguments],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding=files.ENCODING,
+            errors="replace",
+            check=False,
+            timeout=CTL_MOST,
+        )
+    except subprocess.TimeoutExpired:
+        events.event(f"Bluetooth: bluetoothctl {' '.join(arguments)} did not answer")
+        raise Ends(1) from None
     return done.returncode, done.stdout
 
 
 def printable(text: str) -> str:
-    """A name from the air: no tab or control character (it could add a column, or fake the paired flag), 60 at most."""
-    return "".join(c for c in text if unicodedata.category(c) != "Cc")[:60]
+    """A name from the air, 60 characters at most: it cannot add a column, fake the paired flag or turn a line round."""
+    return files.printable(text)[:60]
 
 
 def devices(*which: str) -> Iterator[tuple[str, str]]:

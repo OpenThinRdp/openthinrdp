@@ -92,6 +92,5 @@ def chosen(settings: conf.Layers) -> Browser:
 
 
 def wanted(settings: conf.Layers) -> Browser | None:
-    """A web page, on a button or as the whole kiosk, is the only reason a device has a browser."""
-    page = settings.get("KIOSK_URL") or settings.get("WEB_BUTTON") not in ("", "none")
-    return chosen(settings) if page else None
+    """A web page, on a button or as the whole kiosk (WEB_BUTTON), is the only reason a device has a browser."""
+    return chosen(settings) if settings.get("WEB_BUTTON") not in ("", "none") else None

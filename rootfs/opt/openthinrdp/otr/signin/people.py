@@ -42,9 +42,18 @@ def _enrolled(folder: Path) -> Person | None:
     return Person(folder.name, "cert" if holds("cert.pem") else "password", user, tag, since)
 
 
+def _in_place() -> Iterator[Path]:
+    """The folders of those enrolled, not of one on the way in or out."""
+    return (folder for folder in sorted(PEOPLE.glob("*/")) if folder.suffix not in (NEW, OLD))
+
+
+def anybody() -> bool:
+    """For who may not read what the folders hold (the kiosk): whether somebody is enrolled."""
+    return any((folder / "user").is_file() for folder in _in_place())
+
+
 def enrolled() -> list[Person]:
-    folders = (folder for folder in sorted(PEOPLE.glob("*/")) if folder.suffix not in (NEW, OLD))
-    return [person for folder in folders if (person := _enrolled(folder))]
+    return [person for folder in _in_place() if (person := _enrolled(folder))]
 
 
 def find(tag: str, user: str) -> Person | None:

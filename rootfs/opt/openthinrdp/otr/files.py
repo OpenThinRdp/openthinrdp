@@ -7,6 +7,7 @@ import os
 import stat
 import tempfile
 import time
+import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 from typing import IO, Any
@@ -50,6 +51,11 @@ def copy(source: Path, target: Path, most: int) -> None:
     except OSError:
         target.unlink(missing_ok=True)
         raise
+
+
+def printable(text: str) -> str:
+    """TEXT from outside without control and format characters: no new line or column, nothing that turns it round."""
+    return "".join(c for c in text if unicodedata.category(c)[0] != "C")
 
 
 def value(path: Path) -> str:

@@ -10,7 +10,7 @@ from .geometry import Rect
 from .properties import Properties
 
 _ours: set[int] = set()
-_refused: list[int] = []  # our connections that had an error since they last looked
+_refused: set[int] = set()  # our connections that had an error since they last looked
 _next: xlib.ErrorHandler | None = None
 
 
@@ -18,7 +18,7 @@ _next: xlib.ErrorHandler | None = None
 def _error(display: int, event: int) -> int:
     """Xlib has one handler for all the connections of the program: ours say nothing, the others (GTK) keep theirs."""
     if display in _ours:
-        _refused.append(display)
+        _refused.add(display)
         return 0
     return _next(display, event) if _next else 0
 

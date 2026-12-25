@@ -6,12 +6,12 @@ from pathlib import Path
 from .. import connect, device, files, paths
 from ..conf import Layers
 from ..settings import central
+from ..signin import people
 from . import network, notice
 from .screens.corners import Around
 from .screens.login import Offer, Way
 from .state import Kiosk
 
-PEOPLE = paths.ETC / "signin/p"  # enrolled on this device by the manager, one folder each
 TPM = Path("/dev/tpmrm0")  # their keys are in it
 PAGE_SOON = 5  # seconds without input before the page of the kiosk, at the start
 
@@ -34,8 +34,7 @@ def way(kiosk: Kiosk) -> Way:
     asked = settings.get("SIGNIN")
     if asked not in ("pin", "badge", "badge-pin") or not (_personal(settings) or settings.get("DEFAULT_USER")):
         return Way.PASSWORD
-    enrolled = any(not user.parent.name.endswith(".new") for user in PEOPLE.glob("*/user"))
-    return Way(asked) if TPM.is_char_device() and enrolled else Way.PASSWORD
+    return Way(asked) if TPM.is_char_device() and people.anybody() else Way.PASSWORD
 
 
 def _personal(settings: Layers) -> bool:

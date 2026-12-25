@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 
 from .. import hardware, net, shell
+from ..net import wifi_adapter
 
 
 @dataclass(frozen=True)
@@ -27,5 +28,6 @@ def link() -> Link:
     for nic in network.wifi:
         if "Connected" in (said := shell.output("/usr/sbin/iw", "dev", nic, "link", timeout=3)):
             name, signal = re.search(r"SSID: (.*)", said), re.search(r"signal: (-?[0-9.]+)", said)
-            return Link("wifi", name[1] if name else "", bars(float(signal[1]) if signal else -90), net.ip(nic))
+            strength = bars(float(signal[1]) if signal else -90)
+            return Link("wifi", wifi_adapter._name(name[1]) if name else "", strength, net.ip(nic))
     return Link()

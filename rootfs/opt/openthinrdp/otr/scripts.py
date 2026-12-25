@@ -12,7 +12,6 @@ import stat
 import subprocess
 import sys
 import time
-import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
@@ -219,7 +218,7 @@ def _wait(process: subprocess.Popen[bytes], seconds: int) -> tuple[int, bool, by
 def _shown(tail: bytes) -> list[str]:
     """The last lines, without the characters that are not text."""
     lines = tail.decode(files.ENCODING, "replace").replace("\t", " ").split("\n")
-    clean = ["".join(c for c in line if unicodedata.category(c) != "Cc") for line in lines]
+    clean = [files.printable(line) for line in lines]
     end = "\n".join([line for line in clean if line][-LINES:])
     return end.encode(files.ENCODING)[-OUTPUT:].decode(files.ENCODING, "ignore").split("\n") if end else []
 
