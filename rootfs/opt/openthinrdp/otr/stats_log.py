@@ -122,13 +122,18 @@ def failed_checks(report: str) -> list[tuple[str, str]]:
     return re.findall(r"^- `(WARN|FAIL)` \*\*([^*]+)\*\*", report, re.MULTILINE)
 
 
+def check_key(name: str, between: str) -> str:
+    """The name of a check of the hardware test as the statistics write it."""
+    return name.lower().replace(" ", between)
+
+
 def hardware_test_problems(report: str) -> list[str]:
     """The names of the checks that failed, sound or graphics missing, the firmware files the image lacks; never what a
     check found."""
     checks = failed_checks(report)
-    found = [f"hardware-test-fail {name.lower().replace(' ', '-')}" for level, name in checks if level == "FAIL"]
+    found = [f"hardware-test-fail {check_key(name, '-')}" for level, name in checks if level == "FAIL"]
     found += [
-        f"hardware-test-warn {name.lower().replace(' ', '-')}"
+        f"hardware-test-warn {check_key(name, '-')}"
         for level, name in checks
         if level == "WARN" and name in ("Graphics driver", "Sound")
     ]
@@ -148,7 +153,7 @@ def unclean_stops(since: float) -> int:
         return 0
     last = (shell.output("journalctl", "-b", str(i), "-n", "1", "-q", "--no-pager", "-o", "short-unix") for i in ended)
     return sum(
-        (seconds := line.partition(".")[0]).isdigit() and int(seconds) >= since and "Journal stopped" not in line
+        files.digits(seconds := line.partition(".")[0]) and int(seconds) >= since and "Journal stopped" not in line
         for line in last
     )
 
@@ -159,6 +164,6 @@ def problems(since: float) -> list[str]:
     found = [kind for line in lines if (kind := first_of(PROBLEMS, line))]
     if any("hardware test: " in line for line in lines):
         found += hardware_test_problems(files.read(paths.LOG / paths.SELFTEST_LOG) or "")
-    kernel = shell.output("journalctl", "-k", "-q", "--no-pager", "-o", "cat", "--since", f"@{int(since)}").splitlines()
+    kernel = files.lines(shell.output("journalctl", "-k", "-q", "--no-pager", "-o", "cat", "--since", f"@{int(since)}"))
     found += [kind for line in kernel if (kind := first_of(KERNEL, line))]
     return found + ["stopped-without-shutdown"] * unclean_stops(since)

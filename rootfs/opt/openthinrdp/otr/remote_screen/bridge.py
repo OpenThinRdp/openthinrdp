@@ -21,6 +21,7 @@ from . import TOKEN, VIEWER, VNC
 
 GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 LARGEST_FRAME = 1 << 20  # noVNC sends small messages (keys, pointer, clipboard); anything larger is refused
+CONNECT_LONGEST = 10  # seconds for x11vnc, on this device, to take a viewer
 MOST_REFUSED = 5  # wrong or missing tokens before the bridge ends
 MOST_VIEWERS = 4  # open WebSockets at once: more are refused with 503
 TEXT, BINARY, CLOSE, PING, PONG = 1, 2, 8, 9, 10
@@ -186,7 +187,7 @@ class Request(http.server.SimpleHTTPRequestHandler):
         administrator's machine is refused too)."""
         host = self.headers.get("Host", "").lower()
         name, _, port = host.rpartition(":")
-        if (name if port.isdigit() else host) not in ("127.0.0.1", "localhost"):
+        if (name if files.digits(port) else host) not in ("127.0.0.1", "localhost"):
             return False
         origin = self.headers.get("Origin")
         return origin is None or origin.lower() == f"http://{host}"
@@ -202,7 +203,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
     def _websocket(self) -> None:
         self._upgrade()
         try:
-            vnc = socket.create_connection(("127.0.0.1", self.server.vnc_port))
+            vnc = socket.create_connection(("127.0.0.1", self.server.vnc_port), CONNECT_LONGEST)
+            vnc.settimeout(None)
         except OSError as e:
             log(f"cannot reach x11vnc on port {self.server.vnc_port}: {e}")
             return

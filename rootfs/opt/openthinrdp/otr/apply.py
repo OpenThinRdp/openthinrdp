@@ -36,9 +36,9 @@ def want(on: bool, *units: str) -> None:
     for unit in units:
         enabled = shell.output("systemctl", "is-enabled", unit).strip() == "enabled"
         if enabled != on:
-            shell.succeeds("systemctl", "enable" if on else "disable", unit)
+            shell.done("systemctl", "enable" if on else "disable", unit)
         if shell.active(unit) != on:
-            shell.succeeds("systemctl", "start" if on else "stop", "--no-block", unit)
+            shell.done("systemctl", "start" if on else "stop", "--no-block", unit)
 
 
 def time_servers(run: Run) -> None:
@@ -46,16 +46,16 @@ def time_servers(run: Run) -> None:
     servers = run.settings.get("NTP")
     text = f"[Time]\nNTP={servers}\nFallbackNTP=\n" if servers else ""
     if files.update(ETC / "systemd/timesyncd.conf.d/openthinrdp.conf", text) and run.now:
-        shell.succeeds("systemctl", "restart", "systemd-timesyncd")
+        shell.done("systemctl", "restart", "systemd-timesyncd")
 
 
 def report_interval(run: Run) -> None:
     """How often the status is sent: a drop-in of the report timer."""
     text = f"[Timer]\nOnUnitActiveSec=\nOnUnitActiveSec={run.settings.report_minutes()}min\n"
     if files.update(ETC / "systemd/system/openthinrdp-report.timer.d/interval.conf", text):
-        shell.succeeds("systemctl", "daemon-reload")
+        shell.done("systemctl", "daemon-reload")
         if run.now:
-            shell.succeeds("systemctl", "restart", "openthinrdp-report.timer")
+            shell.done("systemctl", "restart", "openthinrdp-report.timer")
 
 
 def time_zone(run: Run) -> None:
@@ -71,7 +71,7 @@ def time_zone(run: Run) -> None:
     files.write(ETC / "timezone", f"{zone}\n")
     events.event(f"time zone: {zone}")
     if run.now:  # the power-on alarm is in local time
-        shell.succeeds(paths.HOME / "run", "schedule", "alarm")
+        shell.done(paths.HOME / "run", "schedule", "alarm")
 
 
 def by_the_clock(run: Run) -> None:
@@ -120,9 +120,9 @@ def usb_rules(settings: conf.Layers) -> str:
 def usb(run: Run) -> None:
     if not files.update(ETC / "udev/rules.d/71-openthinrdp-usb-whole.rules", usb_rules(run.settings)):
         return
-    shell.succeeds("udevadm", "control", "--reload")
-    shell.succeeds("udevadm", "trigger", "--subsystem-match=usb", "--action=change")
-    shell.succeeds("systemctl", "try-restart", "pcscd.service")
+    shell.done("udevadm", "control", "--reload")
+    shell.done("udevadm", "trigger", "--subsystem-match=usb", "--action=change")
+    shell.done("systemctl", "try-restart", "pcscd.service")
     mount.unmount_passed(run.settings)
 
 
@@ -141,13 +141,13 @@ def ssh(run: Run) -> None:
     changed = vault.host_keys(create=on) or changed  # made at the first use of SSH
     want(on, "ssh")
     if on and changed:
-        shell.succeeds("systemctl", "try-reload-or-restart", "ssh")
+        shell.done("systemctl", "try-reload-or-restart", "ssh")
 
 
 def kiosk_account(_run: Run) -> None:
     """Locked, never an empty password (anybody could log in on a console)."""
     if shell.output("passwd", "-S", paths.KIOSK_USER).split()[1:2] == ["NP"]:
-        shell.succeeds("passwd", "-l", paths.KIOSK_USER)
+        shell.done("passwd", "-l", paths.KIOSK_USER)
 
 
 def certificates(_run: Run) -> None:
@@ -160,7 +160,7 @@ def keyboard_layout(run: Run) -> None:
     if f'XKBLAYOUT="{layout}"' in files.lines(files.read(file)):
         return
     files.update(file, f'XKBMODEL="pc105"\nXKBLAYOUT="{layout}"\nXKBVARIANT=""\nXKBOPTIONS=""\n')
-    shell.succeeds("setupcon", "-k", "--force")
+    shell.done("setupcon", "-k", "--force")
 
 
 def network(run: Run) -> None:

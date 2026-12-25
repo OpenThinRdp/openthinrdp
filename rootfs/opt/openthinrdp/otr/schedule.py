@@ -138,13 +138,15 @@ def set_alarm(at: datetime | None, local_clock: Callable[[], bool]) -> None:
     for new in ("0", value) if value else ("0",):
         with contextlib.suppress(OSError):
             RTC.write_text(new)
+    taken = files.value(RTC)
     if at is None:
-        events.event("scheduled power on removed")
-    elif files.value(RTC) == value:
+        events.event("scheduled power on removed" if taken in ("", "0") else "ERROR: the RTC keeps its alarm")
+    elif taken == value:
         events.event(f"power on scheduled: {at:%a %d/%m %H:%M}")
     elif files.read(ALARM_FAILED) != value:
         events.event(f"ERROR: the RTC does not accept the alarm for {at:%d/%m %H:%M}")
-        files.write(ALARM_FAILED, value)
+        with contextlib.suppress(OSError):  # a full disk: said again, the jobs and the power off go on
+            files.write(ALARM_FAILED, value)
 
 
 def rtc_is_local() -> bool:

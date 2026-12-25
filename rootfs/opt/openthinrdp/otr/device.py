@@ -24,7 +24,7 @@ def updating() -> int | None:
     if not files.held(UPDATE):
         return None
     done = (files.read(UPDATE) or "").split(" ")[0]
-    return int(done) if done.isdigit() else 0
+    return int(done) if files.digits(done) else 0
 
 
 def still_updating(since: float) -> int | None:

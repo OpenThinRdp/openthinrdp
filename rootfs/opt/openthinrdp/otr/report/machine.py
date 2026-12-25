@@ -68,7 +68,7 @@ def deep_sleep(facts: Facts) -> str | None:
 
 def temperature(_facts: Facts) -> str:
     zones = (hardware.read(z) for z in (hardware.SYS / "class/thermal").glob("thermal_zone*/temp"))
-    return f"{max((int(t) for t in zones if t.isdigit()), default=0) // 1000} C"
+    return f"{max((int(t) for t in zones if files.digits(t)), default=0) // 1000} C"
 
 
 def ram(_facts: Facts) -> str:
@@ -83,10 +83,10 @@ def cpu_load(_facts: Facts) -> str:
 
 
 def disk_free(_facts: Facts) -> str:
-    rows = shell.output("df", "-h", "/").splitlines()[1:]
+    rows = files.lines(shell.output("df", "-h", "/"))[1:]
     return rows[0].split()[3] if rows else ""
 
 
 def next_power_on(_facts: Facts) -> str:
     alarm = hardware.read(hardware.SYS / "class/rtc/rtc0/wakealarm")
-    return time.strftime("%a %d/%m %H:%M", time.localtime(int(alarm))) if alarm.isdigit() else "none"
+    return time.strftime("%a %d/%m %H:%M", time.localtime(int(alarm))) if files.digits(alarm) else "none"

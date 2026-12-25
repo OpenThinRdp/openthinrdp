@@ -13,6 +13,7 @@ OPENSSL = {"OPENSSL_CONF": str(paths.HOME / "lib/openssl-tpm2.cnf"), "TPM2OPENSS
 TOOLS = {"TPM2TOOLS_TCTI": f"device:{DEVICE}"}
 
 
+LONGEST = 120  # seconds a program of the TPM may take: a mute one is not waited for
 WRONG = "0x98e"  # TPM_RC_AUTH_FAIL: not the authorization, and counted
 
 
@@ -51,14 +52,18 @@ def wrong_ones() -> tuple[int, int, int]:
 
 def run(*command: str | Path, typed: str = "") -> None:
     """A program that works with the TPM. What it is TYPED no list of processes shows."""
-    done = subprocess.run(
-        command,
-        input=files.to_bytes(typed),
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        check=False,
-        env={**os.environ, **TOOLS, **OPENSSL},
-    )
+    try:
+        done = subprocess.run(
+            command,
+            input=files.to_bytes(typed),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            check=False,
+            timeout=LONGEST,
+            env={**os.environ, **TOOLS, **OPENSSL},
+        )
+    except subprocess.TimeoutExpired:
+        raise Failed(f"the TPM did not answer in {LONGEST} seconds") from None
     if done.returncode:
         raise Failed(done.stderr.decode(files.ENCODING, "replace"))
 

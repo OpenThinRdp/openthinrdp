@@ -47,7 +47,7 @@ def _zones() -> Choices:
     """UTC and every zone of tzdata, the list timedatectl shows."""
     found = {
         line.split("\t")[2].strip()
-        for line in (files.read(ZONES) or "").splitlines()
+        for line in files.lines(files.read(ZONES))
         if line.count("\t") > 1 and line[0] != "#"
     }
     return {zone: zone for zone in sorted(found | {"UTC"})}
@@ -72,7 +72,7 @@ def _orders(kiosk: "Kiosk") -> Choices:
 
 def _wide(mode: str) -> bool:
     width = mode.partition("x")[0]
-    return width.isdigit() and int(width) >= NARROWEST and "i" not in mode
+    return files.digits(width) and int(width) >= NARROWEST and "i" not in mode
 
 
 def _resolutions(kiosk: "Kiosk") -> Choices:

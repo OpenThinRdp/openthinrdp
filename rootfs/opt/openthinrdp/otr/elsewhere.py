@@ -2,7 +2,6 @@
 at a sign-in (a session taken from another device closes there)."""
 
 import re
-import time
 
 from . import files, paths
 
@@ -26,10 +25,7 @@ def keep(reports: list[dict[str, str]]) -> None:
 
 def of(user: str) -> str:
     """ "name (address)" of another thin client where the user has a session now; "" = none."""
-    try:
-        if time.time() - LISTED.stat().st_mtime > OLD:
-            return ""
-    except OSError:
+    if not files.younger(LISTED, OLD):
         return ""
     short = _short(user)
     for line in files.lines(files.read(LISTED)):

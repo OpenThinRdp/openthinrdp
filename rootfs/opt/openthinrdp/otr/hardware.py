@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import net, shell
+from . import files, net, shell
 
 SYS = Path("/sys")
 PROC = Path("/proc")
@@ -43,7 +43,7 @@ def processor() -> str:
 
 def memory() -> dict[str, int]:
     """/proc/meminfo, in KiB."""
-    lines = (PROC / "meminfo").read_text().splitlines()
+    lines = files.lines((PROC / "meminfo").read_text())
     return {key: int(value.split()[0]) for key, _, value in (line.partition(":") for line in lines)}
 
 

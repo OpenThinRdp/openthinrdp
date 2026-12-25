@@ -99,7 +99,7 @@ def _power_off_if_asked() -> None:
     if paths.POWER_ASKED.is_file():
         action = "reboot" if files.value(paths.POWER_ASKED) == "reboot" else "poweroff"
         events.event(f"{action} after the software update")
-        shell.succeeds("systemctl", "--no-block", action)
+        shell.done("systemctl", "--no-block", action)
 
 
 def installed(version: str, package: Path) -> None:

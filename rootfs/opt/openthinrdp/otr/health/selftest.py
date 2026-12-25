@@ -13,7 +13,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .. import conf, device, events, files, hardware, net, paths, shell
+from .. import conf, device, events, files, hardware, net, paths, shell, steps
 from ..install import stick
 from ..net import ports
 from ..settings import values
@@ -69,7 +69,7 @@ def missing_firmware(log: str, folder: Path) -> list[str]:
     """What the kernel could not load, without the files that have a fallback; at most 5."""
     said = {
         re.sub(r".*(firmware[^,]*)", r"\1", line)
-        for line in log.splitlines()
+        for line in files.lines(log)
         if re.search("firmware: failed|direct firmware load .* failed", line, re.IGNORECASE)
     }
     missing = []
@@ -113,7 +113,7 @@ def system(r: Report) -> None:
 
 def internal_disks() -> list[str]:
     disks = []
-    for line in shell.output("lsblk", "-dnbo", "NAME,SIZE,TRAN,TYPE").splitlines():
+    for line in files.lines(shell.output("lsblk", "-dnbo", "NAME,SIZE,TRAN,TYPE")):
         name, size, *bus, kind = line.split()
         if (
             kind == "disk"
@@ -150,7 +150,7 @@ def graphics(r: Report) -> None:
     drivers = "".join(f"{name} " for card in cards if (name := hardware.driver(card / "device")))
     listed = [
         line.partition(" ")[2]
-        for line in shell.output("lspci", "-nn").splitlines()
+        for line in files.lines(shell.output("lspci", "-nn"))
         if re.search("vga|display|3d", line, re.IGNORECASE)
     ]
     r.check(
@@ -167,7 +167,7 @@ def firmware(r: Report) -> None:
     r.section("Firmware and drivers")
     missing = missing_firmware(shell.output("journalctl", "-k", "-b", "--no-pager", "-q"), FIRMWARE)
     r.check(not missing, "Missing firmware", "none", "".join(f"{line};" for line in missing))
-    errors = shell.output("journalctl", "-k", "-b", "-p", "err", "--no-pager", "-q", "-o", "cat").splitlines()
+    errors = files.lines(shell.output("journalctl", "-k", "-b", "-p", "err", "--no-pager", "-q", "-o", "cat"))
     r.check(not errors, "Kernel errors", "none since boot", f"{len(errors)} since boot (journalctl -k -p err)")
     if errors:
         # which ones: a count alone says nothing to fix
@@ -257,13 +257,17 @@ def remote_desktop(r: Report, settings: conf.Layers, address: bool) -> None:
 
 def run() -> Report:
     r, settings = Report(), conf.Layers()
-    system(r)
-    the_hardware(r)
-    graphics(r)
-    firmware(r)
-    address = network(r, settings)
-    sound_and_usb(r)
-    remote_desktop(r, settings, address)
+    address = ""
+
+    def the_network(r: Report) -> None:
+        nonlocal address
+        address = network(r, settings)
+
+    def desktop(r: Report) -> None:
+        remote_desktop(r, settings, address)
+
+    # one that cannot be checked is said in the events, the report is made all the same
+    steps.each("hardware test", (system, the_hardware, graphics, firmware, the_network, sound_and_usb, desktop), r)
     return r
 
 

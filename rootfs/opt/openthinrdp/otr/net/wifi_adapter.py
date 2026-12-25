@@ -5,7 +5,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .. import events, files
+from .. import events, files, shell
 from ..shell import run
 from . import address, renew, switched
 from .render import hexed, wpa
@@ -67,7 +67,7 @@ def scan(nic: str) -> int:
 def radio(nic: str, on: bool) -> None:
     """The Wi-Fi of the settings stopped or started."""
     if switched():
-        run("systemctl", "restart" if on else "stop", f"openthinrdp-wifi@{nic}.service")
+        shell.checked(run("systemctl", "restart" if on else "stop", f"openthinrdp-wifi@{nic}.service"))
     elif on:  # in a scope of its own: wpa_supplicant and the DHCP client outlive whatever started this
         run("systemd-run", "--scope", "--quiet", "--collect", "ifup", nic)
     else:

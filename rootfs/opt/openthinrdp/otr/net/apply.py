@@ -3,7 +3,7 @@
 import shutil
 from pathlib import Path
 
-from .. import conf, events, files, paths, steps
+from .. import conf, events, files, paths, shell, steps
 from . import render as text
 from . import RECORD, carrier, dot1x, run, switched, wired, wireless
 
@@ -39,7 +39,7 @@ def wifi_units(settings: conf.Layers) -> None:
     else:
         WIFI_ON.unlink(missing_ok=True)
     for nic in wireless():
-        run("systemctl", "start" if on else "stop", "--no-block", f"openthinrdp-wifi@{nic}.service")
+        shell.checked(run("systemctl", "start" if on else "stop", "--no-block", f"openthinrdp-wifi@{nic}.service"))
 
 
 def _networkd(settings: conf.Layers) -> None:
@@ -49,7 +49,7 @@ def _networkd(settings: conf.Layers) -> None:
     changed = write(settings)
     if switched():
         if changed:
-            run("networkctl", "reload")
+            shell.checked(run("networkctl", "reload"))
     elif changed and known:
         RECORD.unlink(missing_ok=True)
         events.event("network: the new settings take effect at the next start of the device")

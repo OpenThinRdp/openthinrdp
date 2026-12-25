@@ -10,48 +10,128 @@ import sys
 import tempfile
 import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
 import fakes
 from fakes import layers
-from otr import apply, events, files, paths, secret, shell, signed, site_key, ssh_keys, vault
+from otr import apply, events, files, paths, secret, sent, shell, signed, site_key, ssh_keys, vault
 from otr.net import dot1x_port, openvpn, tailscale, vpn, wg, wifi, wifi_adapter, wifi_page
 from otr.settings import apply as settings_apply
 from otr.settings import save
 
 OTR = Path(os.path.dirname(files.__file__))
-# the files of settings, secrets and network; the folders whole
-OURS = """apply.py authorities.py conf.py files.py vault.py secret.py signed.py site_key.py ssh_keys.py paths.py
-    need.py refused.py sent.py shell.py""".split()
+# what a rule below forbids, and where it is allowed all the same, with the reason
+OTHER = "the folder of another family task"
+ALLOWED = {
+    "splitlines": {
+        "events.py": "every separator of an event becomes a space: one event, one line",
+        **dict.fromkeys(("session/hang.py", "session/shell_seen.py"), OTHER),
+        **dict.fromkeys(("firmware/catalog.py", "firmware/drivers.py"), OTHER),
+        **dict.fromkeys(("broadcom/card.py", "install/system.py", "install/disks.py", "install/__main__.py"), OTHER),
+        **dict.fromkeys(("freerdp.py", "initramfs.py", "usb/__init__.py"), OTHER),
+    },
+    "isdigit": {
+        "files.py": "the rule itself",
+        **dict.fromkeys(("firmware/drivers.py", "install/disks.py", "install/layout.py"), OTHER),
+        **dict.fromkeys(("install/ui.py", "usb/stick.py"), OTHER),
+    },
+    "time.time": {
+        "files.py": "the age of a file; one of the future is not young",
+        "health/bundle.py": "the date of the entries of an archive",
+        "net/dot1x_port.py": "an hour of the clock, said to a person",
+        "net/openvpn.py": "an hour of the clock, said to a person",
+        "net/wg.py": "the time of the handshake is of the clock",
+        "report/summary.py": "compared with the times other devices wrote",
+        "settings/pin.py": "a wait kept over a restart; a time of the future is now",
+        "signin/attempts.py": "a wait kept over a restart; a time of the future is now",
+        "stats.py": "a time kept over a restart, read by Stamps.time",
+        "stats_data.py": "times kept over a restart; one of the future is old",
+    },
+    "write": {
+        "files.py": "write() itself, and a file something is mounted on",
+        "authorities.py": "a folder aside, done again until it is whole",
+        "kiosk/browser.py": "a file of the profile, made at every start",
+        "kiosk/keyboard.py": "in memory (/run)",
+        "kiosk/main.py": "in memory (/run)",
+        "kiosk/notice.py": "in memory (/run)",
+        "kiosk/xserver.py": "in memory (/run)",
+        "net/dot1x.py": "a folder of its own while the certificate is looked at",
+        "report/share.py": "a copy under another name on the folder, then one rename",
+        "report/summary.py": "a copy sent to the folder, then removed",
+        "schedule.py": "the clock chip",
+        "updates/install.py": "written in place: its lock is on this very file",
+        **dict.fromkeys(("freerdp.py", "install/stick.py", "install/system.py"), OTHER),
+        **dict.fromkeys(("session/run.py", "session/watch.py", "usb/eject.py", "usb/hold.py"), OTHER),
+    },
+    "no limit": {
+        "apt.py": "apt is never stopped half way; it waits for its own lock and downloads",
+        "daemon/script.py": "its output is read under a deadline, then it is stopped",
+        "kiosk/browser.py": "the browser, as long as the person has it open",
+        "kiosk/main.py": "the X server, as long as the kiosk",
+        "kiosk/pointer.py": "runs while no session; ended by the kiosk",
+        "kiosk/screens/settings.py": "the terminal, closed when left alone",
+        "kiosk/work.py": "a session",
+        "kiosk/xserver.py": "the X server, as long as the kiosk; its start has a deadline",
+        "net/dot1x_port.py": "the supplicant, as long as the adapter",
+        "net/openvpn.py": "the tunnel, as long as its service",
+        "remote_screen/serve.py": "the unit ends after RuntimeMaxSec",
+        "report/share.py": "coreutils timeout, 20 s",
+        "scripts.py": "read under a deadline, then stopped",
+        "session/keep_log.py": OTHER,
+        "freerdp.py": "a session",
+        "rdp_action.py": OTHER,
+        "install/stick.py": "a copy of the whole system on a stick",
+        "install/system.py": OTHER,
+    },
+}
+WRITES = ("write_text", "write_bytes", "copyfile")
+LAUNCHES = ("subprocess.run", "subprocess.Popen", "asyncio.create_subprocess_exec", "subprocess.check_output")
 
 
-def sources() -> list[tuple[str, ast.Module]]:
-    found = [OTR / name for name in OURS if (OTR / name).is_file()]
-    found += [*sorted((OTR / "net").glob("*.py")), *sorted((OTR / "settings").glob("*.py"))]
-    return [(str(f.relative_to(OTR)), ast.parse(f.read_text())) for f in found]
-
-
-def calls(method: str) -> list[tuple[str, ast.Call]]:
-    return [
-        (name, node)
-        for name, tree in sources()
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == method
-    ]
+def calls() -> list[tuple[str, ast.Call, str]]:
+    """Every call in otr/: its file, itself, what is called as written."""
+    found = []
+    for file in sorted(OTR.rglob("*.py")):
+        name = file.relative_to(OTR).as_posix()
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call):
+                found.append((name, node, ast.unparse(node.func)))
+    return found
 
 
 class Guards(unittest.TestCase):
+    """The same mistake does not come back: each rule, over the whole program."""
+
+    def forbidden(self, rule: str, found: Callable[[ast.Call, str], bool]) -> None:
+        where = [
+            f"{name}:{call.lineno}" for name, call, what in calls() if found(call, what) and name not in ALLOWED[rule]
+        ]
+        self.assertEqual(where, [], rule)
+
     def test_no_line_of_ours_is_split_at_other_separators(self) -> None:
-        self.assertEqual([f"{name}:{c.lineno}" for name, c in calls("splitlines") if name != "events.py"], [])
+        self.forbidden("splitlines", lambda _, what: what.endswith(".splitlines"))
+
+    def test_a_number_is_read_by_one_rule(self) -> None:
+        methods = (".isdigit", ".isdecimal")
+        self.forbidden("isdigit", lambda _, what: what.endswith(methods) and what != "value.isdecimal")
+
+    def test_no_duration_from_the_clock_of_the_wall(self) -> None:
+        self.forbidden("time.time", lambda _, what: what == "time.time")
+
+    def test_no_file_written_half(self) -> None:
+        self.forbidden("write", lambda _, what: what.rpartition(".")[2] in WRITES)
 
     def test_no_program_waited_for_without_a_limit(self) -> None:
-        unbounded = [
-            f"{name}:{c.lineno}"
-            for name, c in calls("run")
-            if ast.unparse(c.func) == "subprocess.run" and "timeout" not in [k.arg for k in c.keywords]
-        ]
-        self.assertEqual(unbounded, [])
+        def unbounded(call: ast.Call, what: str) -> bool:
+            given = {k.arg: ast.unparse(k.value) for k in call.keywords}
+            return given.get("timeout") == "None" or (what in LAUNCHES and "timeout" not in given)
+
+        self.forbidden("no limit", unbounded)
+        for function in (shell.output, shell.code, shell.run, shell.succeeds):
+            with self.subTest(function.__name__):
+                self.assertGreater((function.__kwdefaults__ or {})["timeout"], 0)
 
 
 class Room(unittest.TestCase):
@@ -153,6 +233,26 @@ class Secrets(Room):
             vault.at_boot()
         self.assertEqual((started, told.call_count), (list(secret.PLAIN), 1))
         self.assertIn("disk full", " ".join(self.said))
+
+
+class Families(Room):
+    def test_what_cannot_be_read_now_is_not_written_over(self) -> None:
+        kept = self.dir / "kept"
+        self.assertEqual(files.old(kept), "")
+        kept.mkdir()  # there, and no read gets it
+        self.assertRaises(OSError, files.old, kept)
+
+    def test_a_number_int_does_not_take_is_none(self) -> None:
+        self.assertEqual([files.digits(t) for t in ("12", "\u00b2", "", "-1")], [True, False, False, False])
+
+    def test_a_program_that_has_to_work_and_does_not_is_said(self) -> None:
+        self.assertFalse(shell.done("false"))
+        self.assertFalse(shell.checked(shell.run("sh", "-c", "echo why >&2; exit 3")))
+        self.assertEqual(self.said, ["failed: false", "failed: sh -c echo why >&2; exit 3 (why)"])
+
+    def test_a_form_too_long_is_not_cut(self) -> None:
+        with mock.patch.object(sys, "stdin", mock.Mock(buffer=io.BytesIO(b"x" * (sent.TYPED + 1)))):
+            self.assertEqual(sent.typed(), "")
 
 
 class Programs(unittest.TestCase):

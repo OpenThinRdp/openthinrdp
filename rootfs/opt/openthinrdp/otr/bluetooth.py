@@ -70,7 +70,7 @@ def install() -> None:
         events.event("Bluetooth: the package could not be installed")
         raise Ends(4, "BT_NOINSTALL")
     user = pwd.getpwnam(paths.KIOSK_USER).pw_uid
-    shell.succeeds(
+    shell.done(
         "runuser",
         "-u",
         paths.KIOSK_USER,
@@ -112,7 +112,9 @@ def address(given: str) -> str:
 
 def scan() -> None:
     shell.succeeds("rfkill", "unblock", "bluetooth")
-    bluetoothctl("power", "on")
+    if bluetoothctl("power", "on")[0]:
+        events.event("Bluetooth: the adapter could not be switched on")
+        raise Ends(1)
     bluetoothctl("--timeout", "8", "scan", "on")
     paired = {mac for mac, _ in devices("Paired")}
     for mac, name in devices():
@@ -128,9 +130,11 @@ def pair(mac: str) -> None:
     if not re.search("Pairing successful|AlreadyExists", said, re.IGNORECASE):
         events.event(f"Bluetooth: pairing {name} ({mac}) failed")
         raise Ends(1)
-    bluetoothctl("trust", mac)
-    bluetoothctl("--timeout", "10", "connect", mac)
-    shell.succeeds("systemctl", "enable", "bluetooth")
+    # paired all the same: what did not follow is said, the device may not come back by itself
+    for step in (("trust", mac), ("--timeout", "10", "connect", mac)):
+        if bluetoothctl(*step)[0]:
+            events.event(f"Bluetooth: {name} ({mac}): {step[-2]} failed")
+    shell.done("systemctl", "enable", "bluetooth")
     events.event(f"Bluetooth: {name} ({mac}) paired")
 
 
@@ -143,7 +147,7 @@ def remove(mac: str) -> None:
         raise Ends(1, "BT_REMOVE_FAIL")
     events.event(f"Bluetooth: {mac} removed")
     if not list(devices("Paired")):  # the last one gone: the service off again at the next starts
-        shell.succeeds("systemctl", "disable", "bluetooth")
+        shell.done("systemctl", "disable", "bluetooth")
 
 
 def run(arguments: list[str]) -> None:

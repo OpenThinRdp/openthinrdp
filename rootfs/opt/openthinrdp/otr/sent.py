@@ -3,9 +3,20 @@
 import sys
 from collections.abc import Callable
 
+from . import files
+
 
 class Refused(Exception):
     """What is wrong with what the manager sent."""
+
+
+TYPED = 1 << 16  # bytes of a form
+
+
+def typed() -> str:
+    """What a page of the kiosk sends a program of root, on standard input. More than a form holds: nothing of it."""
+    data = sys.stdin.buffer.read(TYPED + 1)
+    return "" if len(data) > TYPED else data.decode(files.ENCODING, files.ERRORS)
 
 
 def receive(take: Callable[[str], str], limit: int, tag: str = "") -> int:

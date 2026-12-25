@@ -188,9 +188,9 @@ def _held(nic: str) -> None:
     """A refused password: nothing sent before its time (also after a restart of the adapter)."""
     hold = PRIVATE / f"{nic}.hold"
     lines = (files.read(hold) or "").split("\n")
-    if lines[0].isdigit():
+    if files.digits(lines[0]):
         keep_state(nic, lines[1])
-    while lines[0].isdigit() and hold.exists() and time.monotonic() < int(lines[0]):
+    while files.digits(lines[0]) and hold.exists() and time.monotonic() < int(lines[0]):
         time.sleep(5)
     hold.unlink(missing_ok=True)
 

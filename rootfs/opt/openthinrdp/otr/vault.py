@@ -27,7 +27,7 @@ def sshd_told() -> bool:
 
 
 def new_host_keys() -> None:
-    shell.succeeds("ssh-keygen", "-A")
+    shell.done("ssh-keygen", "-A")
     if not secret.enabled():
         return
     for key in map(Secret, secret.HOST_KEYS):

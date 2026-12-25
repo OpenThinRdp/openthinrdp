@@ -112,7 +112,7 @@ def contents(name: str, reason: str) -> dict[str, str]:
     found["journal-this-start.txt"] = journal("-b", "0", "-n", "5000")
     found["journal-previous-start.txt"] = journal("-b", "-1", "-n", "5000")
     found["kernel.txt"] = journal("-k", "-b", "0", "-n", "2000")
-    sockets = "".join(f"{line}\n" for line in shell.output("ss", "-tunpH").splitlines()[:50])
+    sockets = "".join(f"{line}\n" for line in files.lines(shell.output("ss", "-tunpH"))[:50])
     found["network.txt"] = sections(
         ("addresses", shell.output("ip", "-br", "addr")),
         ("routes", shell.output("ip", "route")),
@@ -137,7 +137,7 @@ def _just_made(folder: Path, reason: str) -> bool:
     minutes = 1 if reason == "device" and started_by_kiosk() else AGAIN_AFTER.get(reason)
     if not minutes:
         return False
-    return any(time.time() - f.stat().st_mtime < minutes * 60 for f in folder.glob(f"*-{reason}.tar.gz"))
+    return any(files.younger(f, minutes * 60) for f in folder.glob(f"*-{reason}.tar.gz"))
 
 
 def _pack(bundle: Path, texts: dict[str, str]) -> None:

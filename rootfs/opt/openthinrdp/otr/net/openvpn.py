@@ -32,12 +32,13 @@ WORD = re.compile(r"""\s*(?:"((?:\\.|[^"\\])*)"|'([^']*)'|((?:\\.|[^\s\\#;"'])(?
 
 def stop() -> None:
     active = shell.active(SERVICE)
+    stopped = False
     if active:
-        run("systemctl", "stop", SERVICE)
+        stopped = shell.checked(run("systemctl", "stop", SERVICE))
     if active or UP.exists():
         dns_off()
     UP.unlink(missing_ok=True)
-    if active:
+    if active and stopped:
         events.event("VPN: OpenVPN stopped")
 
 
@@ -59,7 +60,7 @@ def start(settings: conf.Layers) -> None:
     files.write(kept, wanted)
     if not (active or AUTH_REFUSED.exists()):
         say("openvpn: connecting")
-    run("systemctl", "restart" if active else "start", "--no-block", SERVICE)
+    shell.checked(run("systemctl", "restart" if active else "start", "--no-block", SERVICE))
 
 
 def check(settings: conf.Layers) -> None:
@@ -171,7 +172,7 @@ def _refused(name: str, *rest: str) -> bool:
 def _restart(settings: conf.Layers) -> None:
     AUTH_REFUSED.unlink(missing_ok=True)
     if settings.get("VPN") == "openvpn":
-        run("systemctl", "restart", "--no-block", SERVICE)
+        shell.checked(run("systemctl", "restart", "--no-block", SERVICE))
 
 
 def profile(settings: conf.Layers, sent: str) -> str:

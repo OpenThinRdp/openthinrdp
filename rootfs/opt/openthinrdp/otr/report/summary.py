@@ -36,7 +36,7 @@ def minutes_ago(report: dict[str, str], now: float) -> int:
     off)."""
     try:
         if report.get("UPDATED_UTC"):
-            then = timegm(time.strptime(report["UPDATED_UTC"], "%Y-%m-%dT%H:%M:%SZ"))
+            then = timegm(time.strptime(report["UPDATED_UTC"], events.UTC))
         else:
             then = time.mktime(time.strptime(report.get("UPDATED", ""), events.TIME))
     except ValueError:

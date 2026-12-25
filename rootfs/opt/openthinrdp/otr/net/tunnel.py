@@ -4,7 +4,7 @@ import contextlib
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import files
+from .. import files, shell
 from ..shell import run
 from . import RESOLV, switched
 
@@ -46,8 +46,8 @@ def dns_on(device: str, servers: list[str], search: str) -> None:
     if not servers:
         return
     if switched():
-        run("resolvectl", "dns", device, *servers)
-        run("resolvectl", "domain", device, *filter(None, (search,)))
+        shell.checked(run("resolvectl", "dns", device, *servers))
+        shell.checked(run("resolvectl", "domain", device, *filter(None, (search,))))
         return
     now = files.read(RESOLV) or ""
     if not now.startswith(OURS):

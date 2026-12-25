@@ -5,7 +5,7 @@ import sys
 
 from gi.events import GLibEventLoopPolicy
 
-from .. import events, paths
+from .. import events, files, paths
 from . import xserver
 
 SAID = paths.KIOSK_RUN / "kiosk.xfail"  # why X did not start: said once per reason, until the device restarts
@@ -15,7 +15,7 @@ async def _x() -> asyncio.subprocess.Process:
     try:
         return await xserver.start()
     except (xserver.NoScreen, OSError) as e:
-        said = SAID.read_text().splitlines() if SAID.is_file() else []
+        said = files.lines(SAID.read_text()) if SAID.is_file() else []
         if str(e) not in said:
             SAID.write_text("\n".join([*said, str(e)]) + "\n")
             events.event(f"screen: {e}; the kiosk tries again every {xserver.AGAIN} s (said once)")

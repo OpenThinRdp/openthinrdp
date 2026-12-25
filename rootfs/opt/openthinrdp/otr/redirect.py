@@ -59,7 +59,7 @@ class Devices:
 def _system_ids() -> set[str]:
     """The devices that hold the running system (root, boot partition, live medium): a mount outside /media."""
     found = set()
-    for line in (files.read(MOUNTS) or "").splitlines():
+    for line in files.lines(files.read(MOUNTS) or ""):
         words = line.split()
         if (
             len(words) > 4
@@ -84,6 +84,14 @@ def touch_ids() -> set[str]:
     return {i for i in found if re.fullmatch(values.USB_ID, i)}
 
 
+def _node(folder: Path) -> str:
+    """Where a program reaches the device of FOLDER, "" when it has no number."""
+    bus, number = hardware.read(folder / "busnum"), hardware.read(folder / "devnum")
+    if not (files.digits(bus) and files.digits(number)):
+        return ""
+    return str(DEV / "bus/usb" / f"{int(bus):03}" / f"{int(number):03}")
+
+
 def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) -> UsbDevice:
     folder = found.path
     interfaces, unbound, camera = [], [], False
@@ -96,8 +104,7 @@ def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) ->
             camera = camera or (kind == VIDEO and driver == "uvcvideo")
             if driver in ("", "usbfs"):
                 unbound.append(int(hardware.read(entry / "bInterfaceNumber") or "0", 16))
-    bus, number = hardware.read(folder / "busnum"), hardware.read(folder / "devnum")
-    node = str(DEV / "bus/usb" / f"{int(bus):03}" / f"{int(number):03}") if bus.isdigit() and number.isdigit() else ""
+    node = _node(folder)
     return UsbDevice(
         port=folder.name,
         id=found.ident,

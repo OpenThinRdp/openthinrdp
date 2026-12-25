@@ -55,7 +55,7 @@ class Share:
     def __enter__(self) -> "Share":
         MOUNT.mkdir(parents=True, exist_ok=True)
         if self.mounted():  # left by a run that was killed: maybe the folder of before MGMT_SHARE changed
-            shell.succeeds("umount", "-l", MOUNT)
+            shell.done("umount", "-l", MOUNT)
         MOUNT.chmod(0o700)
         if float(hardware.read(hardware.PROC / "uptime").split()[0]) < BOOT_SECONDS:
             server = self.unc.removeprefix("//").partition("/")[0]
@@ -70,7 +70,7 @@ class Share:
     def __exit__(
         self, kind: type[BaseException] | None, value: BaseException | None, trace: TracebackType | None
     ) -> None:
-        shell.succeeds("umount", MOUNT)
+        shell.done("umount", MOUNT)
         self.private.cleanup()
 
     def has(self, name: str) -> bool:
