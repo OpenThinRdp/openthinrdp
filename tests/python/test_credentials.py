@@ -188,6 +188,11 @@ class Enrolled(Room):
         self.assertEqual(self.enrol("bea", "889900", password="  pàss wörd\\ "), 0)
         self.assertEqual(self.find("889900")[1], "password bea SCALE-1\n  pàss wörd\\ \n")
 
+    def test_the_manager_reads_who_was_enrolled_and_removed(self) -> None:
+        self.assertIn("anna enrolled for SCALE-1 (password sealed in the TPM)", self.events())
+        self.assertEqual(self.ask("forget", "all")[0], 0)
+        self.assertIn("every person and the fingerprint key removed from this device", self.events())
+
     def test_the_same_secret_is_of_one_person_only(self) -> None:
         self.assertEqual(self.enrol("luca", "482691735204"), 8)
         self.assertFalse((self.signin / "p/luca").exists())
@@ -209,6 +214,17 @@ class Enrolled(Room):
         for name in ("", "p", "p/mario"):
             with self.subTest(name):
                 self.assertEqual(self.mode(self.signin / name), 0o755)
+
+    def test_what_the_tpm_programs_write_is_of_root(self) -> None:
+        create, masks = self.tpm.create, []
+
+        def created(words: list[str]) -> None:
+            masks.append(os.umask(0o077))
+            create(words)
+
+        with mock.patch.object(self.tpm, "create", created):
+            self.assertEqual(self.enrol("bea", "889900"), 0)
+        self.assertEqual(set(masks), {0o077})
 
     def test_the_secret_is_nowhere(self) -> None:
         secret = "482691735204"
@@ -325,6 +341,7 @@ class Counted(Room):
         self.wrong(19)
         self.assertEqual((self.find("000000"), self.find("482691")), ((5, ""), (5, "")))
         self.assertIn("blocked=yes", self.status())
+        self.assertIn("wait=0", self.status())  # no wait ends it
         self.assertIn("20 wrong in all, this device takes no more", self.events())
         self.assertEqual(self.ask("unlock", typed="\n")[0], 0)
         self.assertEqual(self.find("482691")[0], 0)
@@ -540,7 +557,9 @@ class Refusals(Room):
             ("", "", ""),
         ):
             with self.subTest((ident, kind, user)):
-                self.assertEqual(self.ask("enroll", ident, kind, user, typed="1234\npw\n")[0], 2)
+                self.assertEqual(self.ask("enroll", ident, kind, user, typed="482691\npw\n")[0], 2)
+                self.assertIn("usage: enroll ID cert|password USER", self.why)
+                self.assertEqual(list(self.signin.rglob("x*")), [])
         for secret in ("4826", "04A1B2C3", "04a1 b2", "04a1b2+12ab", "04a1b2+123", "#123456", "", "1" * 65):
             with self.subTest(secret):
                 self.assertEqual(self.enrol("p1", secret), 2)
@@ -553,6 +572,7 @@ class Refusals(Room):
     def test_without_a_tpm_of_ours(self) -> None:
         self.tpm.endorsement = True
         self.assertEqual((self.enrol("p1", "482691"), self.status()[0]), (7, "tpm=foreign"))
+        self.tpm.endorsement = False
         self.version.write_text("1\n")
         self.assertEqual((self.enrol("p1", "482691"), self.find("482691")[0], self.status()[0]), (7, 7, "tpm=no"))
         self.assertEqual(self.ask("lockout", typed=f"{PASSWORD}\n")[0], 7)
