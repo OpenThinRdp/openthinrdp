@@ -203,7 +203,8 @@ class Rules(unittest.TestCase):
         for change in ({"WIFI_SSID": "Other"}, {"WIFI": "on", "WIFI_SECURITY": "psk", "WIFI_SSID": "Z"}):
             with self.subTest(change):
                 self.assertIn("BAD_WIFIMISSING", said(check(change, saved, lenient=True)))
-        self.assertIn("BAD_WIFIMISSING", said(check({"WIFI_SECURITY": "psk"}, saved | {"WIFI_SECURITY": "peap"}, lenient=True)))
+        changed = check({"WIFI_SECURITY": "psk"}, saved | {"WIFI_SECURITY": "peap"}, lenient=True)
+        self.assertIn("BAD_WIFIMISSING", said(changed))
 
     def test_a_network_saved_without_a_key_is_no_news(self) -> None:
         self.assertEqual(said(check({"TITLE": "a"}, {"WIFI_SSID_2": "Other"})), [])
