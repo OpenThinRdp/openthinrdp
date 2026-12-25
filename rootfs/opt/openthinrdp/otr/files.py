@@ -1,6 +1,7 @@
 """Files read as text whatever their bytes are, and written whole or not at all."""
 
 import contextlib
+import errno
 import fcntl
 import os
 import tempfile
@@ -82,6 +83,24 @@ def shown(path: Path) -> Iterator[None]:
         yield
 
 
+def sync(path: Path) -> None:
+    """What PATH holds (a file, or the names in a folder) is on the disk."""
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def replace(new: Path, path: Path) -> None:
+    """NEW takes the place of PATH, on the disk before it does, and its new name after: a power cut leaves one of the
+    two, whole."""
+    sync(new)
+    os.replace(new, path)
+    with contextlib.suppress(OSError):  # a share may not sync a folder
+        sync(path.parent)
+
+
 def write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
     """The file with the new content, on the disk before it takes the place of the old one. OSError: the old one is
     there."""
@@ -89,13 +108,21 @@ def write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(content if isinstance(content, bytes) else to_bytes(content))
-            f.flush()
             os.fchmod(f.fileno(), mode)
-            os.fsync(f.fileno())
-        os.replace(new, path)
+        replace(Path(new), path)
     except OSError:
-        os.unlink(new)
+        Path(new).unlink(missing_ok=True)
         raise
+
+
+def write_mountable(path: Path, text: str) -> None:
+    """write() for a file something may be mounted on (/etc/hosts, resolv.conf): only then in place."""
+    try:
+        write(path, text)
+    except OSError as e:
+        if e.errno not in (errno.EBUSY, errno.EXDEV):
+            raise
+        path.write_bytes(to_bytes(text))
 
 
 def update(path: Path, text: str, mode: int = 0o644) -> bool:

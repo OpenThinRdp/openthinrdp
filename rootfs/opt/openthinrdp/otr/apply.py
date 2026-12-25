@@ -157,7 +157,7 @@ def certificates(_run: Run) -> None:
 def keyboard_layout(run: Run) -> None:
     """Of the console and of X, which takes it at the next start of the session."""
     layout, file = keyboard.wanted(run.settings), ETC / "default/keyboard"
-    if f'XKBLAYOUT="{layout}"' in (files.read(file) or "").splitlines():
+    if f'XKBLAYOUT="{layout}"' in files.lines(files.read(file)):
         return
     files.update(file, f'XKBMODEL="pc105"\nXKBLAYOUT="{layout}"\nXKBVARIANT=""\nXKBOPTIONS=""\n')
     shell.succeeds("setupcon", "-k", "--force")
@@ -187,6 +187,9 @@ STEPS: tuple[Callable[[Run], None], ...] = (
 
 
 def main(arguments: list[str]) -> int:
+    if arguments not in ([], ["boot"], ["now"]):  # none is boot
+        print("usage: run apply boot | now", file=sys.stderr)
+        return 2
     with files.locked(device.APPLY_LOCK, LOCK_WAIT) as mine:
         if not mine:
             events.event("apply: the lock of another apply was not released in time, gave up")

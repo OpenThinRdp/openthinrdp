@@ -5,10 +5,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .. import files
-from . import RESOLV, run, switched
+from ..shell import run
+from . import RESOLV, switched
 
 ROOM = Path("/run/openthinrdp/vpn")
 STATE = ROOM / "state"
+LOCK_WAIT = 300  # seconds for the tunnel of another run
 
 
 def say(text: str) -> None:
@@ -34,11 +36,10 @@ def _write_resolv(text: str) -> None:
     if fixed:
         run("chattr", "-i", str(RESOLV))
     try:
-        files.write(RESOLV, text)
-    except OSError:
-        RESOLV.write_bytes(files.to_bytes(text))  # a mount point: in place
-    if fixed:
-        run("chattr", "+i", str(RESOLV))
+        files.write_mountable(RESOLV, text)
+    finally:
+        if fixed:
+            run("chattr", "+i", str(RESOLV))
 
 
 def dns_on(device: str, servers: list[str], search: str) -> None:

@@ -9,7 +9,8 @@ from collections.abc import Iterator
 from .. import conf, events, files, need, paths, shell
 from ..secret import Secret
 from ..settings import values
-from . import Refused, keep, run, switched
+from ..shell import run
+from . import Refused, keep, switched
 from .render import domain
 from .tunnel import ROOM, STATE, dns_off, dns_on, say
 
@@ -43,6 +44,9 @@ def stop() -> None:
 def start(settings: conf.Layers) -> None:
     if not need.install("openvpn"):
         say("openvpn: openvpn could not be installed (no Internet?)")
+        return
+    if PROFILE.unreadable() or ACCOUNT.unreadable():
+        say("openvpn: profile or password not readable from the TPM")
         return
     if not PROFILE.read():
         say("openvpn: no profile (send it from the manager: VPN profile...)")

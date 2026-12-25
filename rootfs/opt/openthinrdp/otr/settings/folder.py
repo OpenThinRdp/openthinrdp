@@ -13,7 +13,7 @@ from . import central, kiosk, pin, save, schema, values
 from .check import Check
 from .device import Device
 
-SCOPES = ("common", "group", "host")
+SCOPES = central.SCOPES
 SECRETS = (*values.WIFI_KEYS, "MGMT_PASSWORD", "EAP_PASSWORD")
 NEVER_RELEASED = {"HOSTNAME", "MGMT_SHARE", *SECRETS}  # without them the device would be lost to its manager
 STATUS = paths.STATE / "central-status"
@@ -27,9 +27,7 @@ class Folder:
     """The settings the folder gives this device."""
 
     def __init__(self, known: set[str], own: set[str]) -> None:
-        self.copies = {
-            scope: text for scope in SCOPES if (text := files.read(paths.STATE / f"central-{scope}.conf")) is not None
-        }
+        self.copies = central.copies()
         self.given: dict[str, str] = {}
         for scope, text in self.copies.items():
             # what identifies one device is never taken from the site's or a group's file

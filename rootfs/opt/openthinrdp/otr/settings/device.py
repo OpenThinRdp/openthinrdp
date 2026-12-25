@@ -37,12 +37,12 @@ class Device:
 
     @property
     def eap_password(self) -> str:
-        return (secret.Secret("eap-password").read() or "").split("\n")[0]
+        return (secret.EAP_PASSWORD.read() or "").split("\n")[0]
 
     @property
     def folder_login(self) -> str:
         """The file with the account of the management folder, as mount.cifs reads it."""
-        return secret.Secret("smb.cred").read() or ""
+        return secret.SMB.read() or ""
 
     @property
     def folder_password(self) -> str:
@@ -52,7 +52,7 @@ class Device:
     def _wifi_keys(self) -> dict[str, str]:
         """The key of each network of the Wi-Fi file, by the name as it is written there (in quotes, or in hex)."""
         keys: dict[str, str] = {}
-        for block in re.findall(r"network=\{(.*?)\n\s*\}", secret.Secret("wifi.conf").read() or "", re.DOTALL):
+        for block in re.findall(r"network=\{(.*?)\n\s*\}", secret.WIFI.read() or "", re.DOTALL):
             lines = dict(line.strip().partition("=")[::2] for line in block.split("\n"))
             if lines.get("psk"):
                 keys.setdefault(lines.get("ssid", ""), lines["psk"])

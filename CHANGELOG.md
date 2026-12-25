@@ -58,6 +58,15 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Security: the kiosk account cannot hold up root.** It could open the lock files of the settings and keep them.
 - **A TPM that does not answer for once loses nothing**: the WireGuard key is kept, not made again, and the Wi-Fi
   networks of the device are not written over.
+- **Security: the limit of new SSH connections is for each address.** One device of the network opening them over and
+  over no longer keeps the manager out. The UDP port of Tailscale is open only while Tailscale is used.
+- **A TPM or a program that does not answer no longer holds up a start**, and with it the network and SSH; a secret
+  sealed in the TPM is on the disk before its plain file goes, and `TPM_SECRETS` is read as the settings read it, the
+  group's file of the management folder included.
+- **Network:** a WireGuard server with an IPv6 address only; a Wi-Fi name with accents is preferred like any other;
+  while 802.1X of the main Wi-Fi is not complete the other networks are written; a Wi-Fi page ended by its time limit
+  starts the Wi-Fi of before again; an OpenVPN profile too big is refused instead of cut; a site key file with more
+  than one public key is refused; `sk-ecdsa` SSH keys are taken; a full disk leaves `/etc/hosts` as it was.
 - **Addresses written with zeros in front** (`192.000.002.010`) are saved without them, and a network setting that
   fails no longer stops 802.1X and the VPN. The manager is answered `OK` for a password, a key or a profile only
   once it is written.

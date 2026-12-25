@@ -20,7 +20,9 @@ import time
 from pathlib import Path
 
 from .. import conf, events, files, shell
-from . import Refused, carrier, eap, keep, receive, run, wifi, wired
+from ..secret import EAP_PASSWORD
+from ..shell import run
+from . import Refused, carrier, eap, keep, receive, wifi, wired
 from .dot1x_port import PRIVATE, PUB, make_rooms, signature, state, supervise, unit, wanted
 
 
@@ -70,7 +72,8 @@ def _changed() -> None:
         hold.unlink()
     settings = conf.Layers()
     if settings.get("WIFI_SECURITY") in ("peap", "tls"):
-        wifi.update({})
+        if not wifi.update({}):
+            events.event("802.1X: the Wi-Fi configuration could not be written")
     apply_all(settings)
 
 
@@ -79,7 +82,7 @@ def password(sent: str) -> str:
     line = sent.split("\n")[0]
     if not 1 <= len(line) <= 256:
         raise Refused("one line of 1 to 256 characters is needed")
-    keep(eap.PASSWORD, line + "\n")
+    keep(EAP_PASSWORD, line + "\n")
     events.event("802.1X: password received from the manager")
     _changed()
     return "password"

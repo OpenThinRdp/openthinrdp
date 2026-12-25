@@ -1,4 +1,4 @@
-"""The network as the settings say (run apply): the files of networkd, the supplicants of the Wi-Fi and of 802.1X."""
+"""The network as the settings say, a step of otr/apply.py: networkd, the Wi-Fi and 802.1X."""
 
 import shutil
 from pathlib import Path
@@ -63,7 +63,3 @@ def _wifi(settings: conf.Layers) -> None:
 def apply(settings: conf.Layers) -> None:
     """A step that fails stops no other: a bad address leaves 802.1X, the Wi-Fi and the VPN after it."""
     steps.each("network", (_networkd, _wifi, dot1x.apply_all), settings)
-
-
-if __name__ == "__main__":
-    apply(conf.Layers())

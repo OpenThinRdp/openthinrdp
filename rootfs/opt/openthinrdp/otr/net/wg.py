@@ -10,9 +10,10 @@ from pathlib import Path
 from .. import conf, events, files, need
 from ..secret import Secret
 from ..settings import values
-from . import SYS, Refused, keep, run, switched
+from ..shell import run
+from . import SYS, Refused, keep, switched
 from .render import WG, domain, wireguard
-from .tunnel import STATE, dns_off, dns_on, lock, say
+from .tunnel import LOCK_WAIT, STATE, dns_off, dns_on, lock, say
 
 NETDEV = Path("/run/systemd/network/40-otr-wg.netdev")  # in memory: it holds the keys
 NETWORK = NETDEV.with_suffix(".network")
@@ -45,13 +46,26 @@ def _private_key() -> str:
     return made
 
 
+def _keys() -> tuple[str, str] | None:
+    """The private key and the pre-shared one; None, and said, when one cannot be had now: what is up stays."""
+    if not (private := _private_key()):
+        say(f"wireguard: key {'not readable from the TPM' if PRIVATE.unreadable() else 'not made'}")
+    elif SHARED.unreadable():  # without it the server would not answer
+        say("wireguard: pre-shared key not readable from the TPM")
+    else:
+        return private, files.value(SHARED.path())
+    return None
+
+
 def _endpoint(server: str) -> str:
-    """address:port of a "name[:port]", "" when the name is not found."""
+    """address:port of a "name[:port]", "" when the name is not found. IPv4 when it has one."""
     host, port = values.host_port(server, 51820)
     try:
-        return f"{socket.getaddrinfo(host, port, socket.AF_INET)[0][4][0]}:{port}"
+        found = socket.getaddrinfo(host, port, type=socket.SOCK_DGRAM)
     except OSError:
         return ""
+    family, *_, address = min(found, key=lambda one: one[0] != socket.AF_INET)
+    return f"[{address[0]}]:{port}" if family == socket.AF_INET6 else f"{address[0]}:{port}"
 
 
 def stop() -> None:
@@ -78,13 +92,12 @@ def start(settings: conf.Layers) -> None:
     # a tunnel made by a version before this one stays as it is until the switch to networkd
     if not switched() and _linked() and not NETDEV.exists():
         return
-    if not (private := _private_key()):
-        say(f"wireguard: key {'not readable from the TPM' if PRIVATE.unreadable() else 'not made'}")
+    if not (keys := _keys()):
         return
     if not (endpoint := _endpoint(server)):
         say(f"wireguard: {server} not resolved (DNS)")
         return
-    netdev, network = wireguard(settings, private, files.value(SHARED.path()), endpoint)
+    netdev, network = wireguard(settings, *keys, endpoint)
     changed = files.read(NETDEV) != netdev or not _linked()
     NETDEV.parent.mkdir(parents=True, exist_ok=True)
     files.write(NETDEV, netdev, 0o640)
@@ -117,7 +130,7 @@ def status(settings: conf.Layers) -> str:
     if not (last := _handshake()):
         return f"wireguard: no answer from {settings.get('VPN_SERVER')} yet (is this device a peer of the server?)"
     kind = "post-quantum (pre-shared key)" if SHARED.read() else "classic key exchange (no pre-shared key)"
-    return f"wireguard: up, last handshake {int(time.time()) - last} s ago, {kind}"
+    return f"wireguard: up, last handshake {max(0, int(time.time()) - last)} s ago, {kind}"
 
 
 def check(settings: conf.Layers) -> None:
@@ -125,7 +138,7 @@ def check(settings: conf.Layers) -> None:
         start(settings)
         return
     # silent for 3 minutes: the server's address may have changed (dynamic DNS)
-    if time.time() - _handshake() > 180:
+    if abs(time.time() - _handshake()) > 180:
         now = _endpoint(settings.get("VPN_SERVER"))
         if now and f"Endpoint={now}\n" not in (files.read(NETDEV) or ""):
             start(settings)
@@ -140,13 +153,15 @@ def psk(settings: conf.Layers, sent: str) -> str:
     if not key:
         SHARED.forget()
         events.event("VPN: WireGuard pre-shared key taken away by the manager")
-    elif re.fullmatch(r"[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=", key):
+    elif re.fullmatch(values.WG_KEY, key):
         keep(SHARED, key + "\n")
         events.event("VPN: WireGuard pre-shared key received from the manager (post-quantum)")
     else:
         raise Refused("not a WireGuard key (44 characters of base64)")
     if settings.get("VPN") == "wireguard":
-        with lock(300) as mine:
+        with lock(LOCK_WAIT) as mine:
             if mine:
                 start(settings)
+            else:
+                events.event("VPN: the tunnel is busy, the new pre-shared key counts from the next apply")
     return "psk"
