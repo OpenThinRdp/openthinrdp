@@ -64,6 +64,22 @@ options() {
       *) exit 2 ;;
     esac
   done
+  # after a word it does not take, getopts reads no option more: "-f stray -o <folder>" would publish nowhere
+  [ $OPTIND -gt $# ] || {
+    echo "too many arguments: ${!OPTIND}"
+    exit 2
+  }
+}
+
+# a folder named is there: a mistyped one is never "without it", nor a new folder that no device reads
+folders_are_there() {
+  local d
+  for d in "$SITE" "$DEBS" "$DEST"; do
+    [ -z "$d" ] || [ -d "$d" ] || {
+      echo "no such folder: $d"
+      exit 2
+    }
+  done
 }
 
 # the post-quantum key: only with -k (without -k the manager signs both), and readable before anything is built
@@ -175,6 +191,7 @@ stage() {
   rm -rf "$OUT"
   mkdir -p "$OUT"
   cp -a "$ROOT/rootfs" "$STAGE/rootfs"
+  no_bytecode "$STAGE/rootfs"
   # the texts: the one file of each language (translations/), as the image has them
   mkdir -p "$STAGE/rootfs/opt/openthinrdp/lang"
   cp "$ROOT"/translations/*.txt "$STAGE/rootfs/opt/openthinrdp/lang/"
@@ -211,11 +228,15 @@ stage() {
       mkdir -p "$STAGE/site/ca"
       cp "$SITE"/ca/*.crt "$STAGE/site/ca/"
     fi
+    [ -n "$(ls -A "$STAGE/site")" ] || {
+      echo "nothing of a site in $SITE (-s)"
+      exit 2
+    }
   fi
 }
 
 pack() {
-  local f mt
+  local f mt day
   # Unix line endings for the files of the site, written by hand on any system (those of the repository have them by
   # .gitattributes)
   for f in "$STAGE"/site/*.conf "$STAGE/site/authorized_keys"; do
@@ -228,7 +249,12 @@ pack() {
   F="openthinrdp-update-$V.tar.gz"
   # the same sources, the same bytes (the signing below checks the hash the release suite tested): names in order, the
   # date of the newest release of the CHANGELOG on every file, no date in the gzip header
-  mt=${SOURCE_DATE_EPOCH:-$(date -u -d "$(sed -n 's/^## .*(\([0-9-]*\)).*/\1/p' "$ROOT/CHANGELOG.md" | head -1)" +%s)}
+  day=$(sed -n '/^## .*([0-9-]\+)/{s/^## .*(\([0-9-]*\)).*/\1/p;q}' "$ROOT/CHANGELOG.md")
+  [ -n "$day" ] || { # "date" takes an empty one for today: other bytes every day
+    echo "CHANGELOG.md has no dated entry: ## <version> (yyyy-mm-dd)"
+    exit 2
+  }
+  mt=${SOURCE_DATE_EPOCH:-$(date -u -d "$day" +%s)}
   tar -cf - --sort=name --mtime="@$mt" --owner=0 --group=0 --numeric-owner -C "$STAGE" . | gzip -n >"$OUT/$F"
   H=$(sha256sum "$OUT/$F" | cut -c1-64)
 }
@@ -247,7 +273,7 @@ index() {
   # The newest major update (a change to how a session connects or runs), from the file MAJOR of the repository: a
   # managed device crosses it only once the manager released it (UPDATE_MAJOR), one without a management folder installs
   # it by itself. Under the signature, so it cannot be taken away.
-  major=$(grep -v '^#' "$ROOT/MAJOR" 2>/dev/null | tr -d ' \r\n' || true)
+  major=$(sed '/^#/d' "$ROOT/MAJOR" | tr -d ' \r\n') # not read is not "no major": the script stops
   if [ -n "$major" ]; then
     [[ $major =~ ^[0-9A-Za-z._-]+$ ]] || {
       echo "MAJOR: not a version: $major"
@@ -276,6 +302,9 @@ sign() {
 # copied under another name and renamed into place: a device reading the folder never sees half a file
 putf() { cp "$1" "$2.new" && mv -f "$2.new" "$2"; }
 
+# the post-quantum signature of the new index at DEST, or none left of before next to it: the devices refuse the pair
+pqput() { if [ -f "$OUT/LATEST.txt.mldsa" ]; then putf "$OUT/LATEST.txt.mldsa" "$1"; else rm -f "$1"; fi; }
+
 publish() {
   echo "package ready in $OUT"
   [ -z "$DEST" ] && exit 0
@@ -288,9 +317,7 @@ publish() {
   }
   # the index of this version too, for the devices set to it (UPDATE_TO=<version>: pilot groups, going back)
   mkdir -p "$DEST/updates/versions"
-  # (a post-quantum signature of before never stays next to a new index: the devices would refuse the pair)
   # The index first, its signatures last.
-  pqput() { if [ -f "$OUT/LATEST.txt.mldsa" ]; then putf "$OUT/LATEST.txt.mldsa" "$1"; else rm -f "$1"; fi; }
   putf "$OUT/LATEST.txt" "$DEST/updates/versions/$V.txt"
   pqput "$DEST/updates/versions/$V.txt.mldsa"
   putf "$OUT/LATEST.txt.sig" "$DEST/updates/versions/$V.txt.sig"
@@ -299,13 +326,14 @@ publish() {
   putf "$OUT/LATEST.txt.sig" "$DEST/updates/LATEST.txt.sig"
 }
 
-# the last 3 packages stay, and every package a device is set to: UPDATE_TO in any .conf of config\ (the groups' too),
+# the last 3 packages stay, each with the index of its version, and every package a device is set to: UPDATE_TO in
+# any .conf of config\ (the groups' too),
 # read as the devices read them (otr/settings/folder.py: BOM, CRLF, spaces around the line and the "=")
 keep_three() {
-  local blank='[[:space:]]*' set_to kept=""
+  local blank='[[:space:]]*' set_to kept="" v
   set_to="^${blank}UPDATE_TO$blank=$blank([0-9A-Za-z._-]+)$blank\$"
   [ ! -e "$DEST/config" ] || kept=$(find "$DEST/config" -type f -iname '*.conf' 2>/dev/null | while IFS= read -r c; do
-    sed '1s/^\xEF\xBB\xBF//' "$c"
+    sed '1s/^\xEF\xBB\xBF//' "$c" || exit 1
     echo
   done |
     tr -d '\r' |
@@ -314,7 +342,10 @@ keep_three() {
     return 0
   }
   ls -t "$DEST"/updates/openthinrdp-update-*.tar.gz | tail -n +4 | while read -r p; do
-    grep -qxF "${p##*/}" <<<"$kept" || rm -f "$p"
+    v=${p##*/openthinrdp-update-}
+    v=${v%.tar.gz}
+    # the index first: never one that names a package that is gone
+    grep -qxF "${p##*/}" <<<"$kept" || rm -f "$DEST/updates/versions/$v.txt"{,.sig,.mldsa} "$p"
   done
 }
 
@@ -324,6 +355,7 @@ needs_both_signatures
 freerdp_builds
 x11_builds
 version_checks
+folders_are_there
 stage
 pack
 suite_said_yes

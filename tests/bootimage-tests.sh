@@ -136,6 +136,10 @@ grow
 RSRC=0
 ok "growroot: growing the file system fails: an error, the service stays on" '[ $GRC = 1 ] &&
   ! grep -q systemctl $BI/calls'
+printf '#!/bin/sh\nexit 32\n' >$BI/bin/lsblk
+grow
+ok "growroot: lsblk fails: an error, tried again at the next start, the service stays on" '[ $GRC = 1 ] &&
+  ! groff && ! grep -q "^sfdisk\|^growfs" $BI/calls'
 printf '#!/bin/sh\necho ""\n' >$BI/bin/lsblk
 card 15523840
 grow

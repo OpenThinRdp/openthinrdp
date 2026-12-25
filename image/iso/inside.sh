@@ -70,6 +70,7 @@ echo "firmware split off: $(wc -l <$FWL) files, $(du -m $I/live/firmware.squashf
 
 echo "=== ISO $(date)"
 # the menu, over the splash on the colours of the site
+LOGO=$(base64 -w0 $R/usr/share/plymouth/themes/openthinrdp/logo.png) # in the text below a failure is not seen
 rsvg-convert -o $I/boot/grub/splash.png <<SVG
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
   width="800" height="600" viewBox="0 0 800 600">
@@ -78,7 +79,7 @@ rsvg-convert -o $I/boot/grub/splash.png <<SVG
 </linearGradient></defs>
 <rect width="800" height="600" fill="url(#g)"/>
 <image x="180" y="0" width="440" height="330" preserveAspectRatio="xMidYMid meet"
-  xlink:href="data:image/png;base64,$(base64 -w0 $R/usr/share/plymouth/themes/openthinrdp/logo.png)"/>
+  xlink:href="data:image/png;base64,$LOGO"/>
 </svg>
 SVG
 cp $B/image/iso/grub.cfg $B/image/iso/theme.txt $I/boot/grub/

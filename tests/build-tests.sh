@@ -1,3 +1,91 @@
+# a site folder named is there, and is given to the engine by its whole path
+F=$(mktemp -d)
+bs() { (
+  set -euo pipefail
+  . /src/image/common.sh
+  engine_find() { :; }
+  HERE=$F/here ROOT=$F/root
+  cd $F
+  build_start "$1" >$F/out || exit 1
+  echo "$SITE"
+); }
+mkdir -p $F/here/site.example $F/sites/acme
+touch $F/here/site.example/build.conf $F/sites/acme/build.conf
+ok "the image: a site folder that is not there stops the build, the example is for no folder at all" \
+  '! bs $F/sites/acm && [ "$(bs "")" = $F/here/site.example ]'
+ok "the image: a relative site folder is mounted by its whole path" \
+  '[ "$(bs sites/acme)" = $F/sites/acme ] && [ "$(bs acme 2>/dev/null)" = "" ]'
+rm -rf $F
+# TIMEZONE, KEYBOARD and LOCALE of build.conf name something that is there
+LG=$(mktemp -d)
+mkdir -p $LG/share/zoneinfo/Europe $LG/share/X11/xkb/symbols $LG/etc/default
+touch $LG/share/zoneinfo/Europe/Rome $LG/share/zoneinfo/zone.tab $LG/share/X11/xkb/symbols/{it,us}
+echo "# it_IT.UTF-8 UTF-8" >$LG/etc/locale.gen
+lang() { (
+  set -e
+  locale-gen() { :; }
+  update-locale() { :; }
+  eval "$(fn /src/image/chroot.sh language | sed "s|/usr/share|$LG/share|g; s|/etc/|$LG/etc/|g")"
+  TIMEZONE=$1 KEYBOARD=$2 LOCALE=$3
+  language
+) >$LG/out 2>&1; }
+ok "the image: the zone, the keyboard and the locale of build.conf are set when they are there" \
+  'lang Europe/Rome it,us it_IT.UTF-8 && grep -q "^it_IT.UTF-8 UTF-8" $LG/etc/locale.gen'
+for a in "Europe/Roma it it_IT.UTF-8" "zone.tab it it_IT.UTF-8" "Europe/Rome itt it_IT.UTF-8" \
+  "Europe/Rome it,itt it_IT.UTF-8" "Europe/Rome it it_IT.utf8"; do
+  ok "the image: build.conf with $a stops the build" '! lang $a'
+done
+rm -rf $LG
+# the commit the sources are of: a new file is a change, and a git that fails says nothing is known
+CM=$(mktemp -d)
+printf '%s\n' '#!/bin/sh' 'case "$1" in rev-parse) printf "%040d\n" 1 ;; diff) exit 0 ;;' \
+  'status) printf "%b" "$GS"; exit ${GR:-0} ;; esac' >$CM/git
+chmod +x $CM/git
+cm() { PATH=$CM:$PATH GS=$1 GR=$2 bash /src/image/commit.sh; }
+ok "the image: a new file not in git marks the commit -dirty, a clean tree does not" \
+  'cm "?? rootfs/new\n" 0 | grep -q -- -dirty && ! cm "" 0 | grep -q -- -'
+ok "the image: git status that fails: the commit is not said to be clean" '! cm "" 128 | grep -qx "0\{39\}1"'
+rm -rf $CM
+# the packages a site brings, and the lists of the image: none left out without a word
+PD=$(mktemp -d)
+mkdir -p $PD/in $PD/out $PD/b/image $PD/b/rootfs
+darch 1 amd64 $PD/in/own.deb
+darch 1 arm64 $PD/in/other.deb
+debs_of() { (
+  set -euo pipefail
+  . /src/image/common.sh
+  site_debs amd64 $PD/in $PD/out
+); }
+ok "the image: the packages of a site for this architecture, the others said" \
+  'debs_of | grep -q "skipped (not amd64): other.deb" && [ -f $PD/out/own.deb ] && [ ! -e $PD/out/other.deb ]'
+echo broken >$PD/in/bad.deb
+ok "the image: a package of a site that cannot be read stops the build" '! debs_of'
+echo pciutils >$PD/b/image/packages.list
+# a shell of its own: inside "!" errexit would be off
+ok "the image: a package list that is not there stops the build" '! B=$PD/b LOCALE=en_US.UTF-8 bash -c \
+  "set -euo pipefail; . /src/image/common.sh; mmdebstrap() { :; }; otr_rootfs amd64 $PD/out" 2>/dev/null'
+rm -rf $PD
+# x11-tools built from another recipe are built again
+XT=$(mktemp -d)
+cp -a /src/image $XT/
+XV=$(. /src/image/x11-tools/x11-tools.conf && echo $X11T_VERSION)
+mkdir -p $XT/bin
+printf '#!/bin/sh\necho run >>%s/runs\n' $XT >$XT/bin/docker
+chmod +x $XT/bin/docker
+xt() { PATH=$XT/bin:$PATH bash $XT/image/x11-tools/build-deb.sh "$@" >/dev/null 2>&1; }
+ok "the image: x11-tools built once from a recipe, again after the recipe changed" \
+  'xt && touch $XT/out/x11-tools/$XV/SHA256SUMS && xt && [ $(wc -l <$XT/runs) = 1 ] &&
+  echo "# changed" >>$XT/image/x11-tools/inside-deb.sh && xt && [ $(wc -l <$XT/runs) = 2 ]'
+# a script of the build or of a release takes no argument it does not know
+for s in "/src/management/publish/check-release.sh -v 1.0.0 1.0.1" \
+  "/src/management/publish/make-notice.sh -i a -f 1.0.0 -t x -k k -q q stray" \
+  "/src/management/publish/make-mldsa-key.sh $XT/k stray" "/src/management/publish/sign-mldsa.sh a b c stray" \
+  "/src/management/publish/sign-release.sh v1 a b stray" "$XT/image/x11-tools/build-deb.sh arm64" \
+  "$XT/image/build.sh a stray" "$XT/image/build-rpi.sh a stray"; do
+  ok "${s##*/}: an argument too many is refused" 'O=$(PATH=$XT/bin:$PATH timeout 20 bash $s 2>&1); [ $? = 2 ] &&
+    grep -q "too many arguments" <<<"$O"'
+done
+rm -rf $XT
 # What guards a release: the check of the two squashfs of the ISO (image/check-firmware-split.sh) and the
 # post-quantum signature of the release's LATEST.txt (management/publish/sign-release.sh, the workflow's). Sourced by
 # run-tests.sh (ok).

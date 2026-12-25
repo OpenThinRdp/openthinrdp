@@ -8,6 +8,10 @@
 # make-mldsa-key.sh.
 set -euo pipefail
 . "$(dirname "$0")/mldsa.sh"
+[ $# -le 3 ] || {
+  echo "too many arguments: $0 <private key PEM> <file> [<public key PEM>]"
+  exit 2
+}
 K=${1:-}
 F=${2:-}
 WANT=${3:-}

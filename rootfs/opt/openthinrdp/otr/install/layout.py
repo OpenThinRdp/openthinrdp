@@ -29,15 +29,16 @@ class Partition:
     script: str  # its line of sfdisk
 
 
-def gib(size: int) -> str:
-    return f"{size / (1024 * MIB):.1f} GB"
+def gb(size: int) -> str:
+    """As the label of a disk says it."""
+    return f"{size / 10**9:.1f} GB"
 
 
 def whole(size: int, efi: bool) -> list[Partition]:
     """The whole disk: the start of the system and the root on the rest. No swap: compressed memory (zram)."""
     first = ESP_SIZE if efi else BIOS_SIZE
     if size < first + ROOT_MIN + 2 * MIB:
-        raise Refused("INST_SMALL", gib(first + ROOT_MIN + 2 * MIB))
+        raise Refused("INST_SMALL", gb(first + ROOT_MIN + 2 * MIB))
     start = (
         Partition("esp", f"size={ESP_SIZE // MIB}MiB, type={ESP}")
         if efi
@@ -107,7 +108,7 @@ def beside(table: dict[str, Any], size: int, efi: bool) -> list[Partition]:
     extra = sum(size for _, size, _ in wanted)
     start, free = max(_gaps(table, size // sector, sector), key=lambda g: g[1], default=(0, 0))
     if free * sector < extra + ROOT_MIN:
-        raise Refused("INST_NO_SPACE", gib(extra + ROOT_MIN))
+        raise Refused("INST_NO_SPACE", gb(extra + ROOT_MIN))
     wanted.append(("root", free * sector - extra, f'{LINUX}, name="{NAME}"' if gpt else "83"))
     if not gpt and _mbr_full(table, len(wanted)):
         raise Refused("INST_FOUR")

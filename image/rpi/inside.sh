@@ -60,8 +60,8 @@ pigz -9 -p 2 -f $IMG
 mv $IMG.gz /out/
 cd /out && sha256sum $OUTN.img.gz >$OUTN.img.gz.sha256
 # the package list of the image, for the release notes and to compare with the ISO
-chroot $R dpkg-query -W -f '${Package} ${Version}\n' >/out/$OUTN.packages
-[ -s /out/$OUTN.packages ] || {
+chroot $R dpkg-query -W -f '${Package}\t${Version}\n' >/out/$OUTN.packages.txt
+[ -s /out/$OUTN.packages.txt ] || {
   echo "ERROR: the package list of the image is empty"
   exit 1
 }

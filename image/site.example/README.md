@@ -2,7 +2,7 @@
 
 Everything that makes the image yours. Copy this folder to `image/site` (ignored by git) and edit it.
 
-- `build.conf` (build only): language, time zone, keyboard, `otradmin` password, FreeRDP source.
+- `build.conf` (build only): language, time zone, keyboard, `otradmin` password.
 - `site.conf` → `/etc/openthinrdp/site.conf`: default settings for every device (broker, domain, management
   folder...).
 - `logo.png` → `/opt/openthinrdp/branding/logo.png`: logo in the dialogs, about 200 px wide.

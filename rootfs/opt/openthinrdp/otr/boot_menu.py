@@ -21,11 +21,11 @@ def _set(text: str, **values: str) -> str:
 
 def set_up() -> None:
     """Once. At the installation, as the first start is silent too, and at every start until it is done."""
-    text, done = files.read(SETTINGS), []
-    if text is None:
+    if not SETTINGS.exists():  # no GRUB
         return
+    text, done = SETTINGS.read_text(encoding=files.ENCODING, errors=files.ERRORS), []
     if not DONE.exists():
-        quiet = f'"{files.value(QUIET)}"'
+        quiet = f'"{QUIET.read_text(encoding="utf-8").strip()}"'
         text = _set(text, GRUB_TIMEOUT="0", GRUB_TIMEOUT_STYLE="hidden", GRUB_CMDLINE_LINUX_DEFAULT=quiet)
         done.append(DONE)
     if BESIDE.exists() and not DONE_BESIDE.exists():

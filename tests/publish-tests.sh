@@ -29,6 +29,8 @@ mkdir -p /tmp/mu-share/updates /tmp/mu-share/config
 printf 'UPDATE_TO=9.0.1\n' >/tmp/mu-share/config/thinclient-a.conf
 for p in 8.0.0:4 9.0.1:3 9.0.0:2 9.0.2:1;
   do touch -d "-${p#*:} days" /tmp/mu-share/updates/openthinrdp-update-${p%:*}.tar.gz; done
+mkdir -p /tmp/mu-share/updates/versions
+touch /tmp/mu-share/updates/versions/{8.0.0,9.0.1}.txt{,.sig,.mldsa}
 /tmp/mu/management/publish/make-update.sh -v 9.0.3 -k p@example.invalid -o /tmp/mu-share >/tmp/mu.log 2>&1
 ok "make-update -k: the index signed, with the package and nothing else to install" \
   'grep -qx "sha256=$(sha256sum </tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz | cut -c1-64)" '\
@@ -45,7 +47,45 @@ ok "make-update -o: the last 3 packages and the ones devices are set to are kept
     [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz ] &&
 [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.2.tar.gz ] &&
   [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.0.tar.gz ]'
-mkdir -p /tmp/mu-bin && printf '#!/bin/sh\nexit 1\n' >/tmp/mu-bin/find && chmod 755 /tmp/mu-bin/find
+ok "make-update -o: the index of a version goes with its package, that of a package kept stays" \
+  '[ -z "$(ls /tmp/mu-share/updates/versions/8.0.0.txt* 2>/dev/null)" ] &&
+  [ $(ls /tmp/mu-share/updates/versions/9.0.1.txt* | wc -l) = 3 ]'
+# a settings file that cannot be read: not by root, so keep_three alone, as another account
+KT=$(mktemp -d)
+mkdir -p $KT/updates $KT/config
+for n in 1 2 3 4 5; do touch -d "-$((6 - n)) days" $KT/updates/openthinrdp-update-0.5.$n.tar.gz; done
+echo UPDATE_TO=0.5.1 >$KT/config/pilot.conf
+chmod 000 $KT/config/pilot.conf
+chmod 755 $KT $KT/config
+chown -R nobody $KT/updates
+KF=$(fn /tmp/mu/management/publish/make-update.sh keep_three)
+KO=$(runuser -u nobody -- bash -c "set -euo pipefail; DEST=$KT; $KF; keep_three" 2>/dev/null)
+ok "make-update -o: a settings file that cannot be read: no old package removed, said" \
+  '[ $(ls $KT/updates | wc -l) = 5 ] && grep -q "no old package removed" <<<"$KO"'
+rm -rf $KT
+# a folder named that is not there is an error, never "without it" nor a folder of its own
+mkdir -p /tmp/mu-empty
+for a in "-s /tmp/mu-nowhere" "-d /tmp/mu-nowhere" "-k p@example.invalid -o /tmp/mu-nowhere" "-s /tmp/mu-empty" \
+  "-f stray"; do
+  ok "make-update $a: refused, nothing made" 'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.8 $a 2>&1); \
+    [ $? = 2 ] && [ ! -e /tmp/mu-nowhere ] && [ ! -e /tmp/mu/out/update-9.0.8/LATEST.txt ]'
+done
+mkdir -p /tmp/mu/rootfs/opt/openthinrdp/otr/__pycache__
+touch /tmp/mu/rootfs/opt/openthinrdp/otr/__pycache__/x.pyc
+ok "make-update: no bytecode of the build machine in the package" \
+  '/tmp/mu/management/publish/make-update.sh -v 9.0.9 >/tmp/mu.log 2>&1 &&
+  ! tar -tzf /tmp/mu/out/update-9.0.9/openthinrdp-update-9.0.9.tar.gz | grep -q __pycache__'
+cp /tmp/mu/CHANGELOG.md /tmp/mu.changelog
+echo "## Unreleased" >/tmp/mu/CHANGELOG.md
+ok "make-update: a CHANGELOG without a dated entry stops it (the date of the files would be today's)" \
+  'O=$(/tmp/mu/management/publish/make-update.sh -v 9.0.10 2>&1); [ $? != 0 ] && grep -q "no dated entry" <<<"$O"'
+cp /tmp/mu.changelog /tmp/mu/CHANGELOG.md
+mv /tmp/mu/MAJOR /tmp/mu.major && mkdir /tmp/mu/MAJOR
+ok "make-update: MAJOR that cannot be read stops it (an index without it lets every device cross the major)" \
+  '! /tmp/mu/management/publish/make-update.sh -v 9.0.11 >/tmp/mu.log 2>&1'
+rmdir /tmp/mu/MAJOR && mv /tmp/mu.major /tmp/mu/MAJOR
+mkdir -p /tmp/mu-bin && printf '#!/bin/sh\ncase $1 in */config) exit 1 ;; esac\nexec /usr/bin/find "$@"\n' \
+  >/tmp/mu-bin/find && chmod 755 /tmp/mu-bin/find
 touch -d "-9 days" /tmp/mu-share/updates/openthinrdp-update-8.1.0.tar.gz
 PATH=/tmp/mu-bin:$PATH /tmp/mu/management/publish/make-update.sh -v 9.0.3 -k p@example.invalid -o /tmp/mu-share \
   >/tmp/mu.log 2>&1

@@ -14,9 +14,15 @@ engine_find() {
 build_start() {
   SITE=${1:-$HERE/site}
   [ -d "$SITE" ] || {
+    # the example is for who named no folder: a mistyped one would build an image without the site
+    [ -z "${1:-}" ] || {
+      echo "No site folder $1"
+      return 1
+    }
     echo "No $SITE: building with image/site.example"
     SITE=$HERE/site.example
   }
+  SITE=$(cd "$SITE" && pwd) || return 1 # the engine takes a bare name for a volume of its own
   [ -f "$SITE/build.conf" ] || {
     echo "$SITE/build.conf missing"
     return 1
@@ -113,6 +119,22 @@ site_copy() {
   return 0
 }
 
+# site_debs ARCH FROM TO: the packages of the site for this architecture; one that cannot be read stops the build
+site_debs() {
+  local d a
+  for d in "$2"/*.deb; do
+    [ -f "$d" ] || continue
+    a=$(dpkg-deb -f "$d" Architecture) || return 1
+    case $a in
+      "$1" | all) cp "$d" "$3/" || return 1 ;;
+      *) echo "skipped (not $1): ${d##*/}" ;;
+    esac
+  done
+}
+
+# no_bytecode DIR: what a Python of the build machine left in a copy of the sources: the same sources, the same bytes
+no_bytecode() { find "$1" -name __pycache__ -type d -prune -exec rm -rf {} +; }
+
 # freerdp_stamp DIR (image/freerdp): what the packages are built from, the recipe, the sources and the patch. Kept with
 # them (BUILT-FROM): packages built from something else are not taken for built
 freerdp_stamp() {
@@ -192,10 +214,7 @@ pkg_list() {
 # required packages, those of base.list and packages.list and those build.conf asks, then OpenThinRDP (customize.sh)
 otr_rootfs() {
   local arch=$1 dir=$2 pk deb=${MIRROR:-http://deb.debian.org/debian} c="main contrib non-free non-free-firmware"
-  pk=$(
-    pkg_list "$arch" $B/image/base.list
-    pkg_list "$arch" $B/image/packages.list
-  )
+  pk=$(pkg_list "$arch" $B/image/base.list && pkg_list "$arch" $B/image/packages.list)
   [ "${INCLUDE_BROWSER:-no}" != yes ] || pk="$pk chromium fonts-liberation2 fonts-noto-color-emoji"
   # FIRMWARE=all: every firmware of a PC, so the image runs on any (the downloadable ISO); thinclient: ~600 MB less.
   # The Raspberry Pi firmware is in packages.list

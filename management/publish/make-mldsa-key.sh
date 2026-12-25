@@ -4,6 +4,10 @@
 #   make-mldsa-key.sh <folder>      writes <folder>/mldsa-private.pem (secret) and <folder>/mldsa-public.pem
 set -euo pipefail
 . "$(dirname "$0")/mldsa.sh"
+[ $# -le 1 ] || {
+  echo "too many arguments: $0 <folder for the two files>"
+  exit 2
+}
 O=${1:-}
 [ -n "$O" ] || {
   echo "usage: $0 <folder for the two files>"

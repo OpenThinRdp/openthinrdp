@@ -40,7 +40,7 @@ accounts() {
   id kiosk >/dev/null 2>&1 || useradd -m -s /bin/bash kiosk
   usermod -aG plugdev,video,audio,dialout,input kiosk
   # the TPM (group tss of tpm-udev): signing in with a PIN or a badge, FreeRDP uses the key kept there (otr/signin)
-  getent group tss >/dev/null && usermod -aG tss kiosk
+  if getent group tss >/dev/null; then usermod -aG tss kiosk; fi
   # locked, NOT empty: the session of the kiosk (openthinrdp-session.service) needs no password, while an empty one
   # would let anybody log in as kiosk on a console
   passwd -l kiosk >/dev/null
@@ -72,7 +72,24 @@ language() {
   # language, time zone, keyboard. The locale of build.conf is generated (the programs that have its words use it
   # through LANGUAGE); the system's own is C.UTF-8, the one the scripts that read the numbers of other programs expect
   # (a decimal comma under it_IT, for one), except in an image in Chinese
-  sed -i "s/^# *\(${LOCALE//./\\.}\)/\1/" /etc/locale.gen && locale-gen >/dev/null
+  # build.conf names what is there: else a broken link, or a system in English, and an image "built"
+  local k
+  [[ $TIMEZONE =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$ && -f /usr/share/zoneinfo/$TIMEZONE ]] || {
+    echo "build.conf: no time zone $TIMEZONE"
+    exit 1
+  }
+  for k in ${KEYBOARD//,/ }; do
+    [ -f "/usr/share/X11/xkb/symbols/$k" ] || {
+      echo "build.conf: no keyboard layout $k"
+      exit 1
+    }
+  done
+  grep -qE "^(# *)?${LOCALE//./\\.} " /etc/locale.gen || {
+    echo "build.conf: no locale $LOCALE in /etc/locale.gen"
+    exit 1
+  }
+  sed -i "s/^# *\(${LOCALE//./\\.}\)/\1/" /etc/locale.gen
+  locale-gen >/dev/null
   if [ "${LOCALE%%_*}" = zh ]; then update-locale LANG="$LOCALE"; else update-locale LANG=C.UTF-8; fi
   ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
   echo "$TIMEZONE" >/etc/timezone

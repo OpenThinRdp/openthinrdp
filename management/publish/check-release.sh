@@ -23,6 +23,10 @@ while getopts "v:m:i" o; do
     *) exit 2 ;;
   esac
 done
+[ $OPTIND -gt $# ] || {
+  echo "too many arguments: ${!OPTIND}"
+  exit 2
+}
 [ -n "$V$M" ] || {
   echo "usage: $0 [-v <version>] [-m <manager version>] [-i]"
   exit 2
@@ -117,6 +121,7 @@ release() {
   for f in LATEST.txt LATEST.txt.sig LATEST.txt.mldsa; do
     get "https://github.com/$repo/releases/download/v$v/$f" "$r-$f" || bad "$repo: $f not downloaded"
   done
+  check "$repo: LATEST.txt names its file or the manager" grep -qE '^(file|manager)=.' "$r-LATEST.txt"
   check "$repo: LATEST.txt says version=$v" grep -qx "version=$v" "$r-LATEST.txt"
   check "$repo: LATEST.txt signed with the project key (OpenPGP)" pgp_ok "$r-LATEST.txt" "$r-LATEST.txt.sig"
   check "$repo: LATEST.txt signed with the project key (ML-DSA-65)" pq_ok "$r-LATEST.txt" "$r-LATEST.txt.mldsa"

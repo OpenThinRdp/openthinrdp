@@ -62,15 +62,28 @@ def whole_initramfs(_medium: Medium) -> None:
 
 
 STEPS = (firmware, site_of_the_stick, settings_of_the_stick, menu, live_packages, microcode)
+# The installation is whole without these, by the text that names what is missing; the others have to work
+SPARE = {
+    firmware: "INST_PART_FIRMWARE",
+    site_of_the_stick: "INST_PART_SITE",
+    settings_of_the_stick: "INST_PART_SETTINGS",
+    live_packages: "INST_PART_PACKAGES",
+    microcode: "INST_PART_PACKAGES",
+}
 
 
 def main(medium: Medium) -> None:
     started = time.monotonic()
     with initramfs.held():
-        steps.each("installation", STEPS, medium)
-    steps.each("installation", (whole_initramfs,), medium)
-    done = "firmware, settings, boot menu, live packages, initramfs"
-    events.event(f"installation: finished in {time.monotonic() - started:.0f} s ({done})")
+        failed = steps.each("installation", STEPS, medium)
+    failed += steps.each("installation", (whole_initramfs,), medium)
+    if broken := [step.__name__ for step in failed if step not in SPARE]:
+        sys.exit(f"not done: {', '.join(broken)}")
+    missing = list(dict.fromkeys(SPARE[step] for step in failed))
+    without = f", without: {', '.join(step.__name__ for step in failed)}" if failed else ""
+    events.event(f"installation: finished in {time.monotonic() - started:.0f} s{without}")
+    if missing:
+        print("MISSING", *missing)  # read by system.finish
 
 
 if __name__ == "__main__":

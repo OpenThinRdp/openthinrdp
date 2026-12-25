@@ -50,6 +50,14 @@ class Units(unittest.TestCase):
         self.assertTrue(shared)
         self.assertFalse(shared & own)
 
+    def test_waiting_for_the_network_to_be_up_asks_for_it(self) -> None:
+        """After= alone orders nothing when no other unit wants the target."""
+        for path in ETC.rglob("*.service"):
+            said = unit(path)
+            if any(key == "After" and "network-online.target" in value for key, value in said):
+                with self.subTest(path.name):
+                    self.assertIn(("Wants", "network-online.target"), said)
+
     def test_the_clock_is_not_among_the_units_always_on(self) -> None:
         said = subprocess.run(
             ["bash", "-c", '. "$1" && echo $OTR_UNITS_ON', "-", str(OTR / "lib/units.sh")],

@@ -2,6 +2,7 @@
 store. The commands are stood in for."""
 
 import socket
+import subprocess
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -183,6 +184,12 @@ class Menu(Started):
         self.assertNotIn("GRUB_TIMEOUT=0", self.lines())
         self.assertEqual(self.ran, ["update-grub"])
 
+    def test_the_words_for_the_kernel_cannot_be_read(self) -> None:
+        self.patch(boot_menu, "QUIET", self.folder / "gone")
+        with self.assertRaises(OSError):
+            boot_menu.set_up()
+        self.assertEqual(boot_menu.SETTINGS.read_text(), self.BEFORE)
+
     def test_tried_again_when_it_fails(self) -> None:
         self.failing = "update-grub"
         with self.assertRaisesRegex(OSError, "update-grub failed"):
@@ -215,12 +222,27 @@ class Initramfs(Started):
         self.adapter("net/en1", "r8169")
         self.adapter("net/wl0", "iwlwifi")
         uses = {"iwlwifi": "cfg80211\n", "r8169": "libphy,mdio\n"}
-        with mock.patch.object(shell, "output", lambda *c, **_: uses.get(c[-1], "")):
+        said = lambda *c, **_: subprocess.CompletedProcess(c, 0, uses.get(c[-1], ""), "")
+        with mock.patch.object(shell, "run", said):
             initramfs.fit()
             initramfs.fit()
         self.assertEqual((initramfs.ETC / "initramfs.conf").read_text(), "MODULES=dep\nBUSYBOX=auto\n")
         self.assertEqual((initramfs.ETC / "modules").read_text(), "# list\ne1000e\ni915\nr8169\n")
         self.assertEqual([line for line in self.ran if "initramfs" in line], ["update-initramfs -u"])
+
+    def test_a_driver_nothing_is_known_of_is_fitted_at_a_later_start(self) -> None:
+        self.adapter("net/wl0", "iwlwifi")
+        broken = subprocess.CompletedProcess([], 1, "", "modinfo: broken")
+        with mock.patch.object(shell, "run", lambda *_, **__: broken), self.assertRaisesRegex(OSError, "broken"):
+            initramfs.fit()
+        self.assertEqual((initramfs.ETC / "modules").read_text(), "# list\ne1000e\n")
+        self.assertFalse(initramfs.FITTED.exists())
+
+    def test_settings_that_cannot_be_read_are_not_written_over(self) -> None:
+        (initramfs.ETC / "update-initramfs.conf").unlink()
+        with self.assertRaises(OSError), initramfs.held():
+            pass
+        self.assertFalse((initramfs.ETC / "update-initramfs.conf").exists())
 
     def test_held_while_packages_change(self) -> None:
         file = initramfs.ETC / "update-initramfs.conf"

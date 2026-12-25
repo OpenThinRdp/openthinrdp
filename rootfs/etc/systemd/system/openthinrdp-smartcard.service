@@ -1,6 +1,5 @@
 [Unit]
 Description=OpenThinRDP: smart card support, installed when a reader is first plugged in
-After=network-online.target
 # no Internet yet (a reader plugged in at boot): tried again every minute, for a while
 StartLimitIntervalSec=1h
 StartLimitBurst=20

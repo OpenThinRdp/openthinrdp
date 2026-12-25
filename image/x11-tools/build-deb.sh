@@ -9,12 +9,18 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 . "$HERE/../common.sh"
 . "$HERE/x11-tools.conf"
+[ $# = 0 ] || {
+  echo "too many arguments: the architecture is ARCH=arm64 image/x11-tools/build-deb.sh"
+  exit 2
+}
 arch_container
 OUT=$ROOT/out/x11-tools/$X11T_VERSION$SUF
-[ -f "$OUT/SHA256SUMS" ] && {
+# built from this recipe: what it is made of, kept with the package (BUILT-FROM), as for FreeRDP
+STAMP=$(cd "$HERE" && cat x11-tools.conf inside-deb.sh ../debian-source.sh | sha256sum | cut -c1-64)
+if [ -f "$OUT/SHA256SUMS" ] && [ "$(cat "$OUT/BUILT-FROM" 2>/dev/null)" = "$STAMP" ]; then
   echo "Already built: $OUT"
   exit 0
-}
+fi
 engine_find
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -25,4 +31,5 @@ mkdir -p "$OUT"
     rm -rf "$OUT"
     exit 1
   }
+echo "$STAMP" >"$OUT/BUILT-FROM"
 echo "Package in $OUT"

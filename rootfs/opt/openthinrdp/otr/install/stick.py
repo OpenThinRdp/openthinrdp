@@ -3,9 +3,9 @@
 
 With no word, at boot: the partition "persistence" (live-boot, "/ union") is made in the free space of the stick the
 system started from, when there is room; used from the next start. Never on an installed system or on another disk, nor
-on a stick started through Ventoy or from a CD. seed: at shutdown after that, this first start copied onto it. status:
-one line, on, made, no room, off or not a live stick. import: at the end of an installation, what the stick the
-installer started from (DEVICE) kept goes onto the disk (keep.py).
+on a stick started through Ventoy or from a CD. seed: at shutdown after that, this first start copied onto it.
+status: one line: on, made, not copied (made, without this start), no room, off or not a live stick. import: at the end
+of an installation, what the stick the installer started from (DEVICE) kept goes onto the disk (keep.py).
 
 The ext4 of the stick is not encrypted, whoever has the stick reads it: the copy of the first start leaves out the
 secrets that are plain files. What the live system writes later goes through the overlay as it is: for secrets on a
@@ -13,6 +13,7 @@ stick, TPM_SECRETS=on with a TPM is the way.
 """
 
 import contextlib
+import os
 import shutil
 import subprocess
 import sys
@@ -47,31 +48,33 @@ SEEDED = (
 
 def source_of(where: Path) -> str:
     """The partition of a disk or of a card mounted at WHERE; "" for anything else (a CD, Ventoy, nothing)."""
-    source = shell.output("findmnt", "-no", "SOURCE", where).strip()
+    source = (system.ask("findmnt", "-no", "SOURCE", str(where), none=1) or "").strip()
     return source if source.startswith(("/dev/sd", "/dev/nvme", "/dev/mmcblk", "/dev/vd")) else ""
 
 
 def disk_of(source: str) -> str:
     """The disk of a partition; a disk mounted whole is itself."""
-    parent = shell.output("lsblk", "-no", "PKNAME", source).split()
+    parent = (system.ask("lsblk", "-no", "PKNAME", source) or "").split()
     return f"/dev/{parent[0]}" if parent else source
 
 
 def settings_partition(disk: str) -> str:
-    found = shell.output("blkid", "-t", f"LABEL={LABEL}", "-o", "device").split()
+    found = (system.ask("blkid", "-t", f"LABEL={LABEL}", "-o", "device", none=2) or "").split()
     return next((part for part in found if disk_of(part) == disk), "")
 
 
 @contextlib.contextmanager
 def mounted(part: str, *options: str) -> Iterator[Path | None]:
     """PART in a folder of its own for the time of the block; None when it cannot be mounted."""
-    with tempfile.TemporaryDirectory() as folder:
-        done = shell.succeeds("mount", *options, part, folder)
-        try:
-            yield Path(folder) if done else None
-        finally:
-            if done:
-                shell.succeeds("umount", folder)
+    folder = tempfile.mkdtemp()
+    done = shell.succeeds("mount", *options, part, folder)
+    try:
+        yield Path(folder) if done else None
+    finally:
+        if done:
+            shell.succeeds("umount", folder)
+        with contextlib.suppress(OSError):  # never emptied: what did not unmount is still the partition
+            os.rmdir(folder)
 
 
 def stick_disk() -> str:
@@ -81,7 +84,7 @@ def stick_disk() -> str:
         return ""
     disk = disk_of(source)
     # mounted whole (not from partition 1 as the images write it): no partition can be made or mounted while it is
-    usb = shell.output("lsblk", "-dno", "TRAN", disk).strip() == "usb"
+    usb = (system.ask("lsblk", "-dno", "TRAN", disk) or "").strip() == "usb"
     return disk if usb and source != disk else ""
 
 
@@ -97,13 +100,8 @@ def image_end(disk: str) -> int:
 
 def add_partition(disk: str, end: int) -> str:
     """A partition after the image, "" when it could not be made."""
-    subprocess.run(
-        ["sfdisk", "--append", "--no-reread", "--force", "-q", disk],
-        input=b",,L\n",
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
+    # its exit code says nothing here: what counts is what the table holds afterwards
+    shell.run("sfdisk", "--append", "--no-reread", "--force", "-q", disk, stdin=",,L\n")
     newest = max(partitions(disk), key=lambda part: part["start"], default=None)
     if not newest or newest["start"] <= end:
         return ""
@@ -120,10 +118,7 @@ def cut_short(disk: str) -> str:
     last = max(partitions(disk), key=lambda part: part["start"], default=None)
     if not last or last.get("type", "").upper() not in ("83", layout.LINUX):
         return ""
-    try:
-        return last["node"] if system.blank(last["node"]) else ""
-    except system.Failed:
-        return ""
+    return last["node"] if system.blank(last["node"]) else ""
 
 
 def usable(part: str) -> bool:
@@ -145,8 +140,8 @@ def make(disk: str) -> str:
         return "made" if usable(part) else device.NO_ROOM
     if not (part := cut_short(disk)):
         end = image_end(disk)
-        size = shell.output("blockdev", "--getsz", disk).strip()
-        if int(size or 0) - end - 2048 < SMALLEST:
+        size = system.ask("blockdev", "--getsz", disk) or ""
+        if int(size) - end - 2048 < SMALLEST:
             return device.NO_ROOM
         part = add_partition(disk, end)
         if not part:
@@ -163,7 +158,7 @@ def make(disk: str) -> str:
         f"live persistence: partition {part} made on the stick ({mib} MiB), the settings stay "
         "from the next start"
     )
-    shell.succeeds(
+    seeding = shell.succeeds(
         "systemd-run",
         "--quiet",
         "--unit=openthinrdp-persist-seed",
@@ -173,6 +168,9 @@ def make(disk: str) -> str:
         f"ExecStop={paths.HOME / 'run'} install.stick seed",
         "/bin/true",
     )
+    if not seeding:
+        events.event("live persistence: what is set now will not be copied onto the stick (systemd-run failed)")
+        return "not copied"
     return "made"
 
 
@@ -187,8 +185,12 @@ def at_boot(settings: conf.Layers) -> None:
     elif settings.get("LIVE_PERSISTENCE") == "off":
         state = "off"
     else:
-        disk = stick_disk()
-        state = make(disk) if disk else device.NOT_A_STICK
+        try:
+            disk = stick_disk()
+            state = make(disk) if disk else device.NOT_A_STICK
+        except system.Failed as why:  # what cannot be read is not written on
+            events.event(f"live persistence: {why}")
+            state = device.NO_ROOM
     paths.PERSIST.write_text(f"{state}\n")
 
 
@@ -212,6 +214,7 @@ def seed() -> None:
         return
     with mounted(part) as folder:
         if not folder:
+            events.event(f"live persistence: {part} cannot be mounted, this start is not copied onto it")
             return
         # beside, and renamed once whole: a start never takes a copy that was cut
         upper, new = folder / "rw", folder / "rw.new"  # "rw" is "/" of the next start (union): its mode the usual one
@@ -247,6 +250,7 @@ def bring(installed_from: str) -> None:
             if folder:
                 keep.Import(folder / "rw", ROOT, keep.Machine.here()).run()
                 return
+    raise OSError(f"{part} of the live stick cannot be mounted")
 
 
 def main(arguments: list[str]) -> int:

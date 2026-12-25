@@ -38,7 +38,7 @@ def partition(disk: str) -> Path | None:
     """The one of the site on DISK."""
     with open(disk, "rb") as f:
         table = f.read(512)
-    for name in shell.output("lsblk", "-lnpo", "NAME", disk).split()[1:]:
+    for name in (system.ask("lsblk", "-lnpo", "NAME", disk) or "").split()[1:]:
         number = re.fullmatch("p?([1-4])", name.removeprefix(disk))
         if number and table[446 + 16 * (int(number[1]) - 1) + 4] == TYPE and _is_site(name):
             return Path(name)
