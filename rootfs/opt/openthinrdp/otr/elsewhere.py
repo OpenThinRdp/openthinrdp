@@ -9,7 +9,7 @@ LISTED = paths.STATE / "sessions-elsewhere"  # user|hostname|IP
 OLD = 900  # seconds without a new list: the management folder is out of reach, and the list says nothing
 
 
-def _short(user: str) -> str:
+def account(user: str) -> str:
     """The name alone of DOMAIN\\user or user@domain, in small letters: the same person however typed."""
     return user.lower().rpartition("\\")[2].partition("@")[0]
 
@@ -18,7 +18,7 @@ def keep(reports: list[dict[str, str]]) -> None:
     """The sessions in REPORTS, those of the other devices made in the last minutes."""
     lines = ""
     for r in reports:
-        if (session := re.fullmatch(r"active \((.*)\)", r.get("SESSION", ""))) and (user := _short(session[1])):
+        if (session := re.fullmatch(r"active \((.*)\)", r.get("SESSION", ""))) and (user := account(session[1])):
             lines += f"{user}|{r.get('HOSTNAME', '')}|{r.get('IP', '').partition('/')[0]}\n"
     files.write(LISTED, lines)
 
@@ -27,7 +27,7 @@ def of(user: str) -> str:
     """ "name (address)" of another thin client where the user has a session now; "" = none."""
     if not files.younger(LISTED, OLD):
         return ""
-    short = _short(user)
+    short = account(user)
     for line in files.lines(files.read(LISTED)):
         who, host, ip = [*line.split("|"), "", ""][:3]
         if who == short:

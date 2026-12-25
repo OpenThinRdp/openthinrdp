@@ -50,7 +50,8 @@ class Device:
 
     @cached_property
     def _wifi_keys(self) -> dict[str, str]:
-        """The key of each network of the Wi-Fi file, by the name as it is written there (in quotes, or in hex)."""
+        """The key of each network of the Wi-Fi file, by the name as it is written there: in hex, or in quotes as
+        versions before 0.5.0 wrote the main one (that goes when FROM_MIN passes 0.5.0)."""
         keys: dict[str, str] = {}
         for block in re.findall(r"network=\{(.*?)\n\s*\}", secret.WIFI.read() or "", re.DOTALL):
             lines = dict(line.strip().partition("=")[::2] for line in block.split("\n"))

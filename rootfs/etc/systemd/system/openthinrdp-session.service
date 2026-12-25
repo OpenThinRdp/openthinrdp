@@ -1,7 +1,7 @@
 [Unit]
 Description=OpenThinRDP: the screen of the kiosk on tty1 (X and the kiosk)
 # The whole start of the screen: systemd -> the kiosk (otr/kiosk/main.py) -> Xorg; the kiosk is its window manager. No
-# shell of Debian, no startx, no xinit, no wrapper of Xorg, nothing in the home folder of the kiosk account.
+# shell of Debian, no startx, no xinit, no wrapper of Xorg, nothing started from the home folder of the kiosk account.
 # The kiosk itself takes the screen from Plymouth, right before X starts (otr/kiosk/xserver.py).
 # Ordered only after what the screen needs: logind (the seat and the VT), the boot picture and the secrets out of the
 # TPM. Not after systemd-user-sessions, which waits for network.target: the screen does not need the network to come

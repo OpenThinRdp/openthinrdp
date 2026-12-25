@@ -63,6 +63,7 @@ OPERATIONS: dict[str, Script | Function] = {
     "usb.eject": Script(("run", "usb.eject"), seconds=300),  # a slow stick writes what is left
     "browser.install": Script(("run", "need", "chromium"), seconds=1800),
     "hardware.test": Script(("run", "health.selftest", "--save"), seconds=600),
+    "hardware.send": Script(("run", "stats", "--report"), seconds=60),
     "diagnostics.collect": Script(("run", "health.bundle", "{why}"), {"why": text("device|watchdog")}, seconds=300),
     # the scripts of the site: the event alone, the name of the script is root's to read
     "script.session": Script(("run", "scripts", "session", "{user}", "{computer}"), {"user": WORD, "computer": WORD}),

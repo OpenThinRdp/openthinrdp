@@ -8,24 +8,24 @@ from gi.events import GLibEventLoopPolicy
 from .. import events, files, paths
 from . import xserver
 
-SAID = paths.KIOSK_RUN / "kiosk.xfail"  # why X did not start: said once per reason, until the device restarts
+FAILURES_SAID = paths.KIOSK_RUN / "kiosk.xfail"  # why X did not start: said once per reason, until the device restarts
 
 
-async def _x() -> asyncio.subprocess.Process:
+async def _server_or_leave() -> asyncio.subprocess.Process:
     try:
         return await xserver.start()
     except (xserver.NoScreen, OSError) as e:
-        said = files.lines(SAID.read_text()) if SAID.is_file() else []
+        said = files.lines(FAILURES_SAID.read_text()) if FAILURES_SAID.is_file() else []
         if str(e) not in said:
-            SAID.write_text("\n".join([*said, str(e)]) + "\n")
+            FAILURES_SAID.write_text("\n".join([*said, str(e)]) + "\n")
             events.event(f"screen: {e}; the kiosk tries again every {xserver.AGAIN} s (said once)")
         await asyncio.sleep(xserver.AGAIN)
         sys.exit(1)
 
 
 async def main() -> None:
-    server = await _x()
-    SAID.unlink(missing_ok=True)
+    server = await _server_or_leave()
+    FAILURES_SAID.unlink(missing_ok=True)
     from .work import until_the_end_of  # GTK looks for the screen when it is imported, and never again
 
     await until_the_end_of(server)

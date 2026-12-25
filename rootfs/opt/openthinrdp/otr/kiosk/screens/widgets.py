@@ -20,10 +20,15 @@ def styled(widget: Gtk.Widget, *classes: str) -> Any:
     return widget
 
 
+def printable(text: str) -> str:
+    """Bytes of a file that are not UTF-8 (files.read keeps them as they are) stop GTK and the address of a page."""
+    return text.encode(errors="replace").decode()
+
+
 def label(text: str, style: str, *, chars: int = 52, left: bool = False) -> Gtk.Label:
     """Text on as many lines as it needs, CHARS wide at most."""
     made = Gtk.Label(
-        label=text,
+        label=printable(text),
         xalign=0 if left else 0.5,
         wrap=True,
         max_width_chars=chars,
@@ -66,7 +71,7 @@ def scrolled(child: Gtk.Widget, **properties: object) -> Gtk.ScrolledWindow:
 
 
 def restyle(made: Gtk.Label, text: str, style: str) -> None:
-    """The line under a page that says what goes on (result-busy) and how it went (result-ok, result-err; text)."""
+    """The line under a page, its words in one of four styles: text, result-busy, result-ok, result-err."""
     context = made.get_style_context()
     for name in ("text", "result-ok", "result-err", "result-busy"):
         context.remove_class(name)

@@ -35,12 +35,9 @@ class Attempts:
         now, and a wait is never longer than its own."""
         now = int(time.time())
         first = (files.read(FILE) or "").partition("\n")[0]
-        if not re.fullmatch(r"[0-9]{1,4} [0-9]{1,12}|[0-9]{1,4} [0-9]{1,4} [0-9]{1,12} [0-9]{1,12}", first):
+        if not re.fullmatch(r"[0-9]{1,4} [0-9]{1,4} [0-9]{1,12} [0-9]{1,12}", first):
             return cls()
-        numbers = [int(word) for word in first.split()]
-        if len(numbers) == 2:  # written by a version with one count: it is both
-            numbers = [numbers[0], numbers[0], numbers[1], now]
-        row, total, until, since = numbers
+        row, total, until, since = (int(word) for word in first.split())
         tried = cls(row, total, min(until, now + _brought(row)), min(since, now))
         tried._forgive(now)
         return tried

@@ -13,7 +13,15 @@ Check = Callable[[object], bool]
 def text(rule: str = rf"[^{values.CONTROL}]*", size: int = 1024) -> Check:
     """One line that is all of RULE, SIZE bytes at most."""
     pattern = re.compile(rule)
-    return lambda v: isinstance(v, str) and pattern.fullmatch(v) is not None and len(files.to_bytes(v)) <= size
+    return lambda v: isinstance(v, str) and pattern.fullmatch(v) is not None and _bytes(v, size) <= size
+
+
+def _bytes(value: str, most: int) -> int:
+    """MOST + 1 for text with a lone surrogate, which no file or program can be given."""
+    try:
+        return len(files.to_bytes(value))
+    except UnicodeEncodeError:
+        return most + 1
 
 
 def settings(value: object) -> bool:

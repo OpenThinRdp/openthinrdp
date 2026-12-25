@@ -111,8 +111,8 @@ def _drop() -> None:
     names = GONE if OLD_KIOSK.exists() else GONE + GONE_WITH_THE_OLD_KIOSK
     if not apt.installed().keys() & set(names):
         return
-    before = apt.orphans()
     try:
+        before = apt.orphans()
         apt.remove(*names)
         apt.sweep(before)
     except apt.Refused as why:
@@ -160,10 +160,15 @@ def _without_the_tpm(chosen: list[Path]) -> list[Path]:
     return chosen
 
 
+def new_enough(freerdp: str) -> bool:
+    """A FreeRDP of this version, one that this version of OpenThinRDP works with; "" = none."""
+    return bool(freerdp) and work.reaches(freerdp, FREERDP_NEEDED)
+
+
 def freerdp() -> int:
     """0 when the FreeRDP installed is one this version works with; else 1, and why as the last line."""
     has = device.freerdp()
-    if has and work.reaches(has, FREERDP_NEEDED):
+    if new_enough(has):
         return 0
     _log(f"ERROR: this version needs FreeRDP {FREERDP_NEEDED} or later, the device has {has or 'none'}")
     return 1
@@ -173,7 +178,11 @@ def carried(package: Path) -> int:
     newer = debs(package)
     if not newer:
         return freerdp()
-    before = apt.orphans()
+    try:
+        before = apt.orphans()
+    except apt.Refused as why:  # packages left broken: the install below says what is wrong with them
+        _log(f"what is needed by nothing not looked for: {why}")
+        before = None
     apt.refresh()
     if chosen := _without_the_tpm(newer):
         names = " ".join(deb.name for deb in chosen)
@@ -185,7 +194,8 @@ def carried(package: Path) -> int:
         _log(f"installed: {names}")
     # openthinrdp-x11-tools takes the place of x11-xserver-utils, which had brought a C preprocessor
     try:
-        apt.sweep(before)
+        if before is not None:
+            apt.sweep(before)
     except apt.Refused as why:
         _log(f"kept, {why}: what these packages left needed by nothing")
     return freerdp()

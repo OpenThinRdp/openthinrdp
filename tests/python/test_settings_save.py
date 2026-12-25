@@ -2,11 +2,13 @@
 
 import contextlib
 import io
+import tempfile
 import unittest
 from unittest import mock
 
-from otr import conf, files, paths, texts
-from otr.settings import central, folder, pin, save
+import fakes
+from otr import conf, files, paths, secret, texts
+from otr.settings import apply, central, folder, pin, save
 from room import Room
 from test_settings import SettingsDevice, check
 
@@ -98,7 +100,8 @@ class Notes(Saving):
 class FromTheKiosk(Saving):
     def test_with_a_folder_the_keys_it_sets_wait_for_the_manager(self) -> None:
         (self.dir / "central-common.conf").write_text("TITLE=site\n")
-        with mock.patch.object(pin, "refusal", lambda *_: ""), mock.patch.object(pin, "saved", lambda _: HASH):
+        right = mock.patch.object(pin, "check", lambda *_: pin.Verdict.RIGHT)
+        with right, mock.patch.object(pin, "saved", lambda _: HASH):
             done, lines = self.saved({"TITLE": "mine", "SETTINGS_PIN": "1"}, from_kiosk=True)
         note = f"NOTE: {self.say.say('PENDING_FOR_MANAGER', 'TITLE')}"
         self.assertEqual((done, lines), (True, [note]))
@@ -114,11 +117,11 @@ class FromTheKiosk(Saving):
         self.assertEqual(self.runs, 0)
 
     def test_root_needs_no_pin(self) -> None:
-        with mock.patch.object(pin, "refusal", side_effect=AssertionError):
+        with mock.patch.object(pin, "check", side_effect=AssertionError):
             self.assertTrue(self.saved({"TITLE": "a"})[0])
 
     def test_a_check_saves_nothing_and_tells_the_kiosk_nothing(self) -> None:
-        with mock.patch.object(pin, "refusal", lambda *_: ""):
+        with mock.patch.object(pin, "check", lambda *_: pin.Verdict.RIGHT):
             done, lines = save.save({"TITLE": "a"}, SettingsDevice(from_kiosk=True), only_check=True)
         self.assertEqual((done, lines), (True, []))
         done, lines = save.save({"TITLE": "a"}, SettingsDevice(), only_check=True)
@@ -250,6 +253,36 @@ class FolderLeaves(Room):
         with mock.patch.object(pin, "migrate") as migrate:
             self.common("TITLE=x\n")
         migrate.assert_called()
+
+
+class Account(unittest.TestCase):
+    """The file with the account of the management folder."""
+
+    def setUp(self) -> None:
+        room = tempfile.TemporaryDirectory()
+        self.addCleanup(room.cleanup)
+        self.file = Path(room.name, "smb.cred")
+        fakes.patch_all(
+            self,
+            (
+                (secret, "PLAIN", {name: Path(room.name, name) for name in secret.PLAIN}),
+                (secret, "SEALED", Path(room.name, "sealed")),
+                (secret, "enabled", lambda: False),
+                (apply.wifi, "update", lambda _: True),
+            ),
+        )
+
+    def test_gone_with_the_account_that_was_set_and_only_then(self) -> None:
+        for before, stays in (("admin", False), ("", True)):
+            with self.subTest(before=before):
+                self.file.write_text("username=a\npassword=b\n")
+                self.assertEqual(apply.secrets(check({"MGMT_USER": ""}, {"MGMT_USER": before})), [])
+                self.assertEqual(self.file.exists(), stays)
+
+    def test_a_password_not_readable_now_is_not_written_over_with_none(self) -> None:
+        with mock.patch.object(secret.Secret, "unreadable", lambda _: True):
+            self.assertEqual(apply.secrets(check({}, {"MGMT_USER": "admin"})), ["smb.cred"])
+        self.assertFalse(self.file.exists())
 
 
 if __name__ == "__main__":

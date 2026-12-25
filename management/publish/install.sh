@@ -119,25 +119,31 @@ must() { "$@" || {
   log "ERROR: $* failed, the update is not installed (the next check tries again)"
   exit 1
 }; }
+# The listings are checked to their end ("wait"): one cut short by a read error would leave files of before under the
+# new VERSION.
 copy_tree() {
-  local f PROGRAMS='./opt/openthinrdp/[^/]*'
+  local f programs='./opt/openthinrdp/*'
   while IFS= read -r -d '' f; do
     f=${f#.}
     mkdir -p "/${f#/}" && chmod 755 "/${f#/}" || return 1
   done < <(cd rootfs && find . -type d -print0)
+  wait $! || return 1
+  # The programs and their modules (otr/) change last, when what they use of the system (units, sudoers) is on the
+  # disk. A cut can still leave old and new ones side by side: the next start finishes the copy before the kiosk,
+  # the report and the schedule run (openthinrdp-update-resume.service, which needs none of them).
+  copy_files_of ! -path "$programs" && sync && copy_files_of -path "$programs"
+}
+# copy_files_of TEST...: the files of rootfs that "find" picks with TEST
+copy_files_of() {
+  local f
   while IFS= read -r -d '' f; do
     f=${f#./}
     cp -a --no-preserve=ownership "rootfs/$f" "/$f.otr-new" && mv -fT "/$f.otr-new" "/$f" || {
       rm -f "/$f.otr-new"
       return 1
     }
-    # the programs last, after all their modules are on the disk: cut anywhere, the old program or the new one finds
-    # what it imports
-  done < <(
-    cd rootfs && find . ! -type d ! -regex "$PROGRAMS" -print0
-    sync
-    find . ! -type d -regex "$PROGRAMS" -print0
-  )
+  done < <(cd rootfs && find . ! -type d "$@" -print0)
+  wait $!
 }
 # The session open in the kiosk of before 0.5.0 has a FreeRDP that runs rdp-action.sh of before at the close key, and
 # that reads the settings with the library of before (cfg): kept under a name that goes with the rest of that kiosk
@@ -250,8 +256,8 @@ services() {
 }
 apply_again() {
   # the firmware this hardware uses and the disk lacks (otr/firmware; never every firmware of the image, #271)
-  $OTR/run firmware ||
-    log "WARNING: missing firmware not installed now (see the events): the timer tries again every hour"
+  # (what cannot be had is in the events, and the timer tries again every hour)
+  $OTR/run firmware || log "WARNING: the firmware of this hardware could not be looked at"
   # what the kernels Debian removed left on the disk (otr/old_kernels.py)
   $OTR/run old_kernels || log "WARNING: what the removed kernels left could not be removed now"
   # Broadcom's Wi-Fi driver for a kernel that has none yet, on a device whose card runs with it (otr/broadcom)

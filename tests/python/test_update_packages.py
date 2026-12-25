@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import debs
-from otr import apt, files, hardware
+from otr import apt, files, hardware, shell
 from otr.updates import packages, work
 
 
@@ -152,6 +152,14 @@ class OfAnUpdate(debs.Mirror):
         code, said = self.run_it("carried")
         self.assertEqual((code, self.installed()), (1, {}))
         self.assertRegex(said.splitlines()[-1], "ERROR: installing otrtest-rdp_1_all.deb: apt refuses")
+
+    def test_packages_left_broken_stop_the_update_and_it_says_why(self) -> None:
+        broken = self.deb("otrtest-app", Depends="otrtest-lib")
+        shell.succeeds("dpkg", "--force-depends", "-i", broken)
+        self.carries("otrtest-lib")
+        code, said = self.run_it("carried")
+        self.assertEqual((code, self.installed()), (1, {"otrtest-app": "1"}))
+        self.assertRegex(said.splitlines()[-1], "ERROR: installing otrtest-lib_1_all.deb: .*Unmet dependencies")
 
     def test_what_a_replaced_package_had_brought_goes(self) -> None:
         self.deb("otrtest-cpp")

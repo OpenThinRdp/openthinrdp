@@ -40,7 +40,7 @@ def add(ssid: str, key: str) -> bool:
 
 
 def forget_known(ssid: str) -> bool:
-    return _keep_known([n for n in known() if n[0] != hexed(ssid)])
+    return not OWN.unreadable() and _keep_known([n for n in known() if n[0] != hexed(ssid)])
 
 
 def configuration(
@@ -53,12 +53,11 @@ def configuration(
     blocks, names, missing = [], {hexed(ssid)}, False
     if ssid and security in ("peap", "tls"):
         if not (missing := bool(eap.missing(settings, security))):
-            blocks.append(
-                [f'ssid="{ssid}"', "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", *eap.block(settings, security)]
-            )
+            head = [f"ssid={hexed(ssid)}", "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1"]
+            blocks.append([*head, *eap.block(settings, security)])
     elif ssid:
         if key := keys.get(values.WIFI_MAIN) or device.wifi_key(ssid):
-            blocks.append(psk_block(f'"{ssid}"', key))
+            blocks.append(psk_block(hexed(ssid), key))
         missing = not key
     others = [
         (hexed(name), keys.get(n) or device.wifi_key(name))

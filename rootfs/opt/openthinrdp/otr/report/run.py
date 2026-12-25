@@ -23,14 +23,17 @@ from .share import Share
 from .trust import Mode, Trust
 
 
-def attempt(what: str, step: Callable[[], None]) -> None:
-    """One part that fails is said, and the others still run."""
+def attempt(what: str, step: Callable[[], object]) -> None:
+    """One part that fails is said, once until it passes or fails otherwise (every new event starts a report), and the
+    others still run."""
+    why = ""
     try:
         step()
     except OSError as e:
-        events.event(f"report: {what} failed: {e}")
+        why = f"report: {what} failed: {e}"
     except Exception as e:  # something strange in what was read: this part fails, the updates still come
-        events.event(f"report: {what} failed: {e!r}")
+        why = f"report: {what} failed: {e!r}"
+    events.once(paths.STATE / f"failed-{what.replace(' ', '-')}", why)
 
 
 def note(log: Path, text: str, mode: str = "w") -> None:
@@ -59,8 +62,10 @@ def send(share: Share, folder: str, name: str, log: Path) -> None:
     # the status goes at every run: the manager takes its time as "last seen"
     if share.put(paths.STATUS, f"status/{name}.txt"):
         send_events(share, folder, name)
-        files.write(before, f"{name}\n")
+        files.update(before, f"{name}\n")
         note(log, f"sent to {folder}")
+    else:
+        note(log, f"ERROR: the status not written in {folder}", "a")
 
 
 def diagnostics(share: Share, name: str) -> None:
@@ -93,23 +98,24 @@ def diagnostics(share: Share, name: str) -> None:
             events.event(f"diagnostics in the management folder: diag\\{waiting.name}")
 
 
+def configuration(share: Share, facts: status.Facts) -> None:
+    """What the device takes from config\\ of the folder; without its trust, nothing."""
+    trust = Trust(share, facts.settings)
+    attempt("languages", lambda: parts.languages(trust))
+    # before the jobs: one of them may run a script that came with it
+    attempt("scripts", lambda: site_scripts.sync(trust))
+    attempt("central settings", lambda: parts.settings(trust, facts.name, facts.folder_login, facts.settings))
+    attempt("certificates", lambda: parts.certificates(trust))
+    attempt("SSH keys", lambda: parts.ssh_keys(trust))
+    if trust.mode is not Mode.HOLD:  # nothing new while no valid manifest holds
+        attempt("pictures", lambda: pictures.sync(trust, facts.name))
+
+
 def exchange(share: Share, folder: str, facts: status.Facts, log: Path) -> None:
     """Everything that goes to the mounted folder and comes back from it."""
     attempt("status", lambda: send(share, folder, facts.name, log))
     attempt("diagnostics", lambda: diagnostics(share, facts.name))
-    try:
-        trust = Trust(share, facts.settings)
-    except Exception as e:
-        events.event(f"report: nothing taken from the management folder: {e}")
-    else:
-        attempt("languages", lambda: parts.languages(trust))
-        # before the jobs: one of them may run a script that came with it
-        attempt("scripts", lambda: site_scripts.sync(trust))
-        attempt("central settings", lambda: parts.settings(trust, facts.name, facts.folder_login, facts.settings))
-        attempt("certificates", lambda: parts.certificates(trust))
-        attempt("SSH keys", lambda: parts.ssh_keys(trust))
-        if trust.mode is not Mode.HOLD:  # nothing new while no valid manifest holds
-            attempt("pictures", lambda: pictures.sync(trust, facts.name))
+    attempt("central configuration", lambda: configuration(share, facts))
     attempt("summary", lambda: summary.write(share, files.read(paths.STATUS) or ""))
     # copied while the folder is mounted; the install runs in the background
     if facts.settings.get("UPDATE_FROM") == "share":

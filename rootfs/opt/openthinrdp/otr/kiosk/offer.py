@@ -1,6 +1,6 @@
 """What the sign-in screen offers: who signs in and how, to which computer, the buttons around and the notes."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import connect, device, files, paths
@@ -25,6 +25,7 @@ class Memory:
     windows_password: bool = False  # asked for instead of the PIN or the badge
     used: bool = False  # somebody used the screen: the page of the kiosk comes later
     page_wait: int = PAGE_SOON
+    typed: dict[str, str] = field(default_factory=dict)  # in a page that is drawn again (login.Card.edits)
 
 
 def way(kiosk: Kiosk) -> Way:

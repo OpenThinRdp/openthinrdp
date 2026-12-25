@@ -17,7 +17,9 @@ keyboard is untrusted and that the management folder is readable by the devices 
   as that account on tty1.
 - **Diagnostics without a PIN** (the ℹ button of the sign-in form): it shows the network, the remote desktop hosts
   and the management folder the device is set to, whether they answer, and the last events. No secret is shown and
-  no setting can be changed. Its buttons test the hardware and send the diagnostics to the administrator.
+  no setting can be changed. Its buttons test the hardware and send the diagnostics to the administrator. The report
+  of the hardware test, which names neither the device nor the network, can also be sent to the project: by the device
+  itself, no browser opens ([what is sent](privacy.md#what-a-device-sends)).
 - **Settings dialog behind a PIN** (`SETTINGS_PIN_SHA256`). Without a PIN anyone at the device can point it to
   another broker. The "Terminal" button of the dialog opens a shell as the `kiosk` user.
   The hash of the PIN is readable by root only (not in the settings files the `kiosk` user reads): the dialog asks

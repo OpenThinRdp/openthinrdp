@@ -10,7 +10,7 @@ import cairo
 from gi.repository import Gtk
 
 from .style import ACCENT, COLOURS, RGB, WHITE, dp
-from .widgets import every
+from .widgets import every, label, row
 
 ALERT = "o .5 .5 .42  l .5 .26 .5 .58  O .5 .72 .06"
 TEETH = (
@@ -87,6 +87,11 @@ def icon(name: str, colour: RGB | None = None, size: int = 22) -> Icon:
 
     every(50, made, turn)
     return made
+
+
+def warning(heading: str) -> Gtk.Box:
+    """The heading of something to know."""
+    return row(icon("warn", size=28), label(heading, "heading", chars=44, left=True), gap=12)
 
 
 def network(kind: str, bars: int, colour: RGB) -> list[Part]:

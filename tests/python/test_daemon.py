@@ -259,6 +259,8 @@ class Edges(unittest.TestCase):
         self.assertTrue(fields.settings({"K" * 64: "v" * 16384}))
         self.assertEqual((fields.YES_NO("yes"), fields.YES_NO("no"), fields.YES_NO("maybe")), (True, True, False))
         self.assertEqual((fields.ACCOUNT(""), fields.ACCOUNT("A\\b@c"), fields.ACCOUNT("-x")), (True, True, False))
+        self.assertFalse(fields.LINE("\ud800") or fields.settings({"K": "a\udfff"}))
+        self.assertTrue(fields.LINE("\udcff"))  # a byte that is not UTF-8, as it came
         self.assertEqual(fields.wrong({}, []), "fields")
         self.assertEqual(fields.wrong({}, {1: 2}), "fields")
 
@@ -338,6 +340,45 @@ class Edges(unittest.TestCase):
             self.assertIn(b"refused", theirs.recv(100))
             made.join(3)
             self.assertFalse(made.is_alive())
+
+    def test_a_request_as_long_as_the_limit_waits_for_its_end_of_line(self) -> None:
+        ours, theirs = socket.socketpair()
+        with ours, theirs:
+            said = b'{"do": "x"}'.ljust(wire.LIMIT)
+            threading.Thread(target=theirs.sendall, args=(said,), daemon=True).start()
+            later = threading.Timer(0.5, theirs.sendall, (b"\n",))
+            later.start()
+            self.assertEqual(server.request_of(ours), {"do": "x"})
+            later.join()
+
+    def test_one_that_does_not_take_the_answer_does_not_hold_the_work(self) -> None:
+        def much(given: object, caller: object) -> object:
+            yield from ("x" * 65536 for _ in range(200))
+            return 0
+
+        ours, theirs = socket.socketpair()
+        with ours, theirs, mock.patch.object(server, "TAKE", 0.3):
+            theirs.sendall(b'{"do": "much"}\n')
+            made = server.Server(theirs, account(ME), {"much": Function(much, {})})
+            working = threading.Thread(target=made.serve, args=(ours,), daemon=True)
+            start = time.monotonic()
+            working.start()
+            working.join(20)
+            self.assertFalse(working.is_alive())
+            self.assertLess(time.monotonic() - start, 3)
+
+    def test_the_service_is_the_socket_of_systemd_for_the_kiosk(self) -> None:
+        served: list[tuple[object, str]] = []
+        with (
+            mock.patch.object(server, "given_by_systemd", return_value="the socket"),
+            mock.patch.object(server.pwd, "getpwnam", account_of := mock.Mock(return_value=account(ME))),
+            mock.patch.object(
+                server.Server, "forever", lambda made: served.append((made.listener, made.kiosk.pw_name))
+            ),
+        ):
+            server.main()
+        account_of.assert_called_once_with(server.paths.KIOSK_USER)
+        self.assertEqual((served, server.FIRST), ([("the socket", "kiosk")], 3))  # SD_LISTEN_FDS_START
 
     def test_one_that_ends_without_reading_what_is_typed(self) -> None:
         self.assertEqual(list(Script(("/bin/true",), typed="x" * (1 << 20)).run({}, {})), [])

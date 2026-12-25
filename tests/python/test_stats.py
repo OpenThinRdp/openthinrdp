@@ -1,6 +1,8 @@
 """The anonymous data: when it is sent again, and what the records of the device say."""
 
+import contextlib
 import http.client
+import json
 import os
 import tempfile
 import time
@@ -27,7 +29,7 @@ class Sending(unittest.TestCase):
             ),
         )
 
-    def test_errors_not_sent_go_at_the_next_report_also_from_a_full_disk(self) -> None:
+    def test_errors_not_sent_go_an_hour_later_also_from_a_full_disk(self) -> None:
         paths.EVENTS.write_text("")
         os.utime(paths.EVENTS, (1, 1))
         for full in (False, True):
@@ -46,8 +48,9 @@ class Sending(unittest.TestCase):
                     mock.patch.object(stats_data.Data, "everything", return_value=[("otr_errors", "e_x", 1)]),
                     mock.patch.object(stats, "post", lambda items: bool(posted.append(items))),
                 ):
-                    for _ in range(2):  # two reports, one after the other
-                        stats.send(stats_data.Data(printing=False), "errors")
+                    for later in (0, 3700):  # two reports, more than an hour apart
+                        with mock.patch("time.time", return_value=1_800_000_000 + later + 10_000 * full):
+                            stats.send(stats_data.Data(printing=False), "errors")
                 self.assertEqual(len(posted), 2)
 
     def test_an_answer_cut_short_is_not_a_send(self) -> None:
@@ -55,6 +58,39 @@ class Sending(unittest.TestCase):
             with self.subTest(error=error), mock.patch("urllib.request.urlopen", side_effect=error) as asked:
                 self.assertFalse(stats.post([("e", "k", "v")]))
                 self.assertEqual(asked.call_count, 1)
+
+    def test_the_report_of_the_hardware_goes_when_asked_also_with_the_data_off(self) -> None:
+        text = "## OpenThinRDP hardware report\n- `OK  ` **Memory**: 4 GB\n"
+        (self.disk / paths.SELFTEST_LOG).write_text(text)
+        site = "01234567-89ab-cdef-0123-456789abcdef"
+        base = [("otr_hardware_report", "version", "0.5.0"), ("otr_hardware_report", "site", site)]
+        posted: list[dict] = []
+
+        def answer(message, timeout: int):  # PostHog
+            posted.append(json.loads(message.data)["batch"][0])
+            return contextlib.nullcontext(mock.Mock(status=200))
+
+        self.enterContext(mock.patch.object(paths, "LOG", self.disk))
+        self.enterContext(mock.patch.object(stats_data.Data, "base", lambda *_: base))
+        with mock.patch("urllib.request.urlopen", answer):
+            for level in ("full", "errors", "off", "off"):
+                with mock.patch.object(stats, "level", return_value=level):
+                    self.assertEqual(stats.main(["--report"]), 0)
+        self.assertEqual({(e["event"], e["properties"]["report"]) for e in posted}, {("otr_hardware_report", text)})
+        kept = (self.disk / "anon-id").read_text().strip()
+        self.assertEqual([e["distinct_id"] == kept for e in posted], [True, True, False, False])
+        self.assertNotEqual(posted[2]["distinct_id"], posted[3]["distinct_id"])
+        self.assertEqual(["site" in e["properties"] for e in posted], [True, True, False, False])
+
+    def test_a_report_not_sent_is_said(self) -> None:
+        self.enterContext(mock.patch.object(paths, "LOG", self.disk))
+        self.enterContext(mock.patch.object(stats, "level", return_value="full"))
+        self.enterContext(mock.patch.object(stats_data.Data, "base", lambda *_: []))
+        with mock.patch("urllib.request.urlopen", side_effect=OSError):
+            self.assertEqual(stats.main(["--report"]), 1)  # no test was made
+            (self.disk / paths.SELFTEST_LOG).write_text("report")
+            self.assertEqual(stats.main(["--report"]), 1)  # no Internet
+        self.assertIn("hardware report not sent", paths.EVENTS.read_text())
 
     def test_switched_off_the_id_goes(self) -> None:
         (self.disk / "anon-id").write_text("x")
@@ -106,6 +142,47 @@ class Records(unittest.TestCase):
 
         with mock.patch.object(stats_log.shell, "output", journal):
             self.assertEqual((stats_log.unclean_stops(900), stats_log.unclean_stops(2000)), (1, 0))
+
+
+class Hostile(unittest.TestCase):
+    def test_numbers_that_are_none_in_the_log_the_kiosk_writes(self) -> None:
+        many = "9" * 1900
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "events"
+            log.write_text(
+                "".join(
+                    f"2026-12-25 10:00:00 {line}\n"
+                    for line in (
+                        "session quality of x: latency 1.2.3 ms, 10 kbit/s), 5 min, over UDP",
+                        "session quality of x: latency . ms, 10 kbit/s), 5 min, over UDP",
+                        f"session quality of x: latency 3 ms, 10 kbit/s), {many} min, over UDP",
+                        "sign-in of x: . s (broker 1 s, VM 1 s, Windows 1 s)",
+                        "sign-in of x: 2.5 s (broker 1..1 s, VM 1 s, Windows 1 s)",
+                        f"sign-in screen ready {many} s after power on",
+                    )
+                )
+            )
+            with mock.patch.object(paths, "EVENTS", log):
+                found = {key: value for _, key, value in stats_log.usage(0)}
+        self.assertEqual((found["latency_ms"], found["session_hours"]), ("3.0", "0.2"))
+
+
+class Offline(unittest.TestCase):
+    def test_without_internet_the_records_are_read_once_an_hour(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(paths, "STATE", Path(folder)):
+            read: list[int] = []
+            with (
+                mock.patch.object(paths, "EVENTS", Path(folder) / "events"),
+                mock.patch.object(stats_data.Stamps, "memory", Path(folder) / "memory"),
+                mock.patch.object(stats_data.Data, "week_due", return_value=True),
+                mock.patch.object(stats_data.Data, "everything", lambda *_: read.append(1) or [("e", "k", 1)]),
+                mock.patch.object(stats, "post", lambda _: False),
+            ):
+                for later, times in ((0, 1), (300, 1), (3500, 1), (3700, 2)):
+                    now = 1_800_000_000 + later
+                    with mock.patch("time.time", return_value=now):
+                        stats.send(stats_data.Data(printing=False), "full")
+                    self.assertEqual(len(read), times, later)
 
 
 if __name__ == "__main__":

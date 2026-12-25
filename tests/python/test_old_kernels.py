@@ -84,7 +84,7 @@ class Kernels(debs.Mirror):
             self.assertEqual(old_kernels.main(), 0)
         self.assertTrue(gone.exists())
         self.assertTrue((self.modules / "only-depmod").exists())
-        self.assertIn("old kernels kept: apt simulation failed", self.said[0])
+        self.assertIn("old kernels kept: apt refuses to purge it", self.said[0])
 
     def test_no_installed_kernel_known_nothing_is_judged(self) -> None:
         (self.modules / "only-depmod").mkdir()

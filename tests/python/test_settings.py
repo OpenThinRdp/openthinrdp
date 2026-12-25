@@ -370,5 +370,14 @@ class Apply(unittest.TestCase):
             old.unlink()
 
 
+class PinGiven(unittest.TestCase):
+    def test_what_needs_the_pin_says_whether_it_was_given_right(self) -> None:
+        with mock.patch.object(pin, "check", lambda *_: pin.Verdict.RIGHT):
+            self.assertIs(kiosk.pin_given({"TITLE": "a", "SETTINGS_PIN": "1"}, fakes.layers()), True)
+        with mock.patch.object(pin, "check", lambda *_: pin.Verdict.WRONG):
+            self.assertRaises(kiosk.Refused, kiosk.pin_given, {"TITLE": "a"}, fakes.layers())
+        self.assertIs(kiosk.pin_given({"LANGUAGE": "it"}, fakes.layers()), False)
+
+
 if __name__ == "__main__":
     unittest.main()

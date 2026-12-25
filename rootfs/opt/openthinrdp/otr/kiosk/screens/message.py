@@ -56,6 +56,16 @@ def popup(content: Gtk.Widget, *, centred: bool = False) -> Gtk.Window:
     return window
 
 
+def words(text: str) -> Gtk.Label:
+    """What a card in the corner says."""
+    return label(text, "text", chars=34, left=True)
+
+
+def corner_card(name: str, *parts: Gtk.Widget) -> Gtk.Window:
+    """A popup with its icon, then PARTS side by side."""
+    return popup(row(icon(name, size=28), *parts, gap=14))
+
+
 class Screens:
     """The Person of the session."""
 
@@ -96,11 +106,11 @@ class Screens:
                 below.append(label(message.small, "small"))
             if buttons:
                 below.append(actions(page, buttons, halign=Gtk.Align.CENTER, margin_top=dp(8)))
-            page.show(*below)
+            page.show(*below, escape=message.left)
             # one button says something and asks nothing: left alone it goes, as a page goes back
             page.left = "" if len(buttons) == 1 else message.left
             return await page.wait(seconds, "")
 
     def toast(self, text: str, seconds: float) -> None:
-        window = popup(row(icon("info", size=28), label(text, "text", chars=34, left=True), gap=14))
+        window = corner_card("info", words(text))
         GLib.timeout_add(int(seconds * 1000), lambda: window.destroy() or False)

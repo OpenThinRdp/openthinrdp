@@ -163,6 +163,9 @@ def collect(reason: str) -> Path | None:
     folder = paths.STATE / "diag"
     folder.mkdir(parents=True, exist_ok=True)
     folder.chmod(0o700)
+    for left in folder.glob("*.part"):  # of one that a power cut ended
+        if not files.younger(left, 3600):  # a younger one may be in the making
+            left.unlink(missing_ok=True)
     if _just_made(folder, reason):
         return None
     name = socket.gethostname()

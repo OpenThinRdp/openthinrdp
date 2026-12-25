@@ -72,7 +72,7 @@ class Configuration(unittest.TestCase):
         settings = {"WIFI_SSID": "Office", "WIFI_SECURITY": "psk", "WIFI_SSID_2": "Two", "WIFI_SSID_3": "Three"}
         own = [(hexed("Office"), K), (hexed("Phone"), K)]
         self.assertEqual(
-            self.names(settings, {"_2": K}, own, Office=K), (['"Office"', hexed("Two"), hexed("Phone")], False)
+            self.names(settings, {"_2": K}, own, Office=K), ([hexed("Office"), hexed("Two"), hexed("Phone")], False)
         )
 
     def test_no_key_of_the_main_network(self) -> None:
@@ -84,9 +84,8 @@ class Configuration(unittest.TestCase):
             mock.patch.object(eap, "block", return_value=["eap=PEAP"]),
         ):
             blocks, missing = wifi.configuration(layers(WIFI_SSID="Corp", WIFI_SECURITY="peap"), {}, WifiKeys(), [])
-        self.assertEqual(
-            (blocks, missing), ([['ssid="Corp"', "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", "eap=PEAP"]], False)
-        )
+        corp = [f"ssid={hexed('Corp')}", "key_mgmt=WPA-EAP WPA-EAP-SHA256", "ieee80211w=1", "eap=PEAP"]
+        self.assertEqual((blocks, missing), ([corp], False))
 
 
 class Own(unittest.TestCase):
@@ -303,6 +302,19 @@ class Managed(unittest.TestCase):
         with mock.patch.object(wifi_page, "add", side_effect=OSError("disk full")), self.assertRaises(OSError):
             self.join("Home")
         self.assertEqual(self.radio, [False, True])
+
+
+class NotReadableNow(unittest.TestCase):
+    def test_nothing_is_forgotten_and_the_password_is_not_said_missing(self) -> None:
+        with (
+            mock.patch.object(secret.Secret, "unreadable", lambda _: True),
+            mock.patch.object(secret.Secret, "forget") as forget,
+            mock.patch.object(secret.Secret, "read", lambda _: None),
+            mock.patch.object(eap.files, "read", return_value="ca"),
+        ):
+            self.assertFalse(wifi.forget_known("x"))
+            self.assertEqual(eap.missing(layers(EAP_IDENTITY="a"), "peap"), "password not readable from the TPM")
+        forget.assert_not_called()
 
 
 if __name__ == "__main__":

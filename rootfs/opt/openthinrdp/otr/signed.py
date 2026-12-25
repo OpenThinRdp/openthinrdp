@@ -20,10 +20,10 @@ from . import conf, events, files, paths, shell
 CHANNELS = ("github", "share", "available", "config", "notice")
 MLDSA_START = bytes.fromhex("308207b2300b0609608648016503040312038207a100")  # an ML-DSA-65 public key in DER
 MLDSA_KEY, MLDSA_SIGNATURE = 1974, 3309
-PEM = re.compile(r"-----BEGIN PUBLIC KEY-----\s+([A-Za-z0-9+/=\s]+?)\s*-----END PUBLIC KEY-----")
-ARMOR = re.compile(
-    r"-----BEGIN PGP PUBLIC KEY BLOCK-----\n(?:[^\n]+\n)*\s*\n(.+?)\n(?:=[^\n]{4}\n)?-----END", re.DOTALL
-)
+# neither has two ways to take the same characters: the time grows with the file, not with its square
+PEM = re.compile(r"-----BEGIN PUBLIC KEY-----([A-Za-z0-9+/=\s]*)-----END PUBLIC KEY-----")
+# header lines, a blank one, base64
+ARMOR = re.compile(r"-----BEGIN PGP PUBLIC KEY BLOCK-----((?:(?!-----BEGIN|-----END).)*)\n-----END", re.DOTALL)
 
 
 SUFFIXES = ("", ".sig", ".mldsa")  # a file, and beside it its two signatures
@@ -81,8 +81,9 @@ def _dearmored(data: bytes) -> bytes:
     if not data.lstrip().startswith(b"-----BEGIN"):
         return data
     text = "\n".join(line.strip() for line in data.decode("ascii", "replace").split("\n"))
-    blocks = ARMOR.findall(text)
-    if len(blocks) != text.count("-----BEGIN"):
+    # what follows the blank line, without the line of the checksum
+    blocks = [re.sub(r"\n=[^\n]{4}\Z", "", block.partition("\n\n")[2]) for block in ARMOR.findall(text)]
+    if len(blocks) != text.count("-----BEGIN") or not all(blocks):
         raise ValueError("a block that is not a public key")
     return b"".join(base64.b64decode(block) for block in blocks)
 
@@ -114,7 +115,7 @@ def mldsa_key(data: bytes) -> bytes:
     """The DER of the ML-DSA-65 public key in a PEM file; empty when it is not one."""
     found = PEM.search(data.decode("ascii", "replace"))
     try:
-        der = base64.b64decode(found[1]) if found else b""
+        der = base64.b64decode("".join(found[1].split())) if found else b""
     except ValueError:
         return b""
     return der if len(der) == MLDSA_KEY and der.startswith(MLDSA_START) else b""

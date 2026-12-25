@@ -83,6 +83,9 @@ KILLER=$!
 $NET boot
 wait $KILLER
 upto reaches 90
+ok "back: networkd has no file of an adapter, the VPN can start it" \
+  '! ls /etc/systemd/network/??-otr-*.network >/dev/null 2>&1 &&
+    { $OTR/run apply now; ! ls /etc/systemd/network/??-otr-*.network >/dev/null 2>&1; }'
 ok "no address on networkd: the old network back and working, the reason kept" \
   'old_is_back && reaches && record | grep -q "^failed .*no address"'
 ok "failed: no second try with the same version" \
@@ -125,6 +128,24 @@ ok "an adapter plugged in later gets its address by itself, the first one stays 
   'upto "addr enx0 | grep -q ^10.8.8." 30 &&
     [ "$(ip route get 1.1.1.1 | grep -o "dev [a-z0-9]*")" = "dev enlan0" ]'
 ip link del enx0
+
+echo "--- a fixed address and two ports"
+printf '%s\n' NETMODE=static IPADDR=10.9.0.10 NETMASK=255.255.255.0 GATEWAY=10.9.0.1 DNS1=10.9.0.1 DOMAIN=corp.local \
+  MGMT_SHARE=//server.corp.local/thin >/etc/openthinrdp/openthinrdp.conf
+ip link add enx1 type veth peer name lan2 netns lan
+ip -n lan link set lan2 up
+$OTR/run apply now
+ok "two cables: one port has the fixed address" \
+  'upto "[ \"\$(addr)\" = 10.9.0.10/24 ]" && sleep 3 && [ -z "$(addr enx1)" ]'
+ip -n lan link set lan0 down
+ok "the cable out of it: the address goes to the other port" \
+  'upto "[ \"\$(addr enx1)\" = 10.9.0.10/24 ] && [ -z \"\$(addr)\" ]" 30'
+ip -n lan link set lan0 up
+ip link del enx1
+ok "back to the first port" 'upto "[ \"\$(addr)\" = 10.9.0.10/24 ]" 30'
+printf 'DOMAIN=corp.local\nMGMT_SHARE=//server.corp.local/thin\n' >/etc/openthinrdp/openthinrdp.conf
+$OTR/run apply now
+ok "DHCP again: the cable no longer watched" '! systemctl is-active -q openthinrdp-cable.path && upto reaches'
 
 echo "--- WireGuard"
 if ip link add wgt type wireguard 2>/dev/null; then

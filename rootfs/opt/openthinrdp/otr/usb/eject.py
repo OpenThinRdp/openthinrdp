@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from .. import events, hardware, shell
-from . import MEDIA, mounted
+from . import MEDIA, disks, mounted
 
 
 def unmount(where: str) -> bool:
@@ -20,17 +20,20 @@ def unmount(where: str) -> bool:
 
 
 def main() -> None:
-    disks: dict[str, bool] = {}  # nothing of it is in use
+    free_disks: dict[str, bool] = {}  # nothing of it is in use
+    if (system := disks.system_blocks()) is None:
+        events.event("USB storage not removed: the disks of the device cannot be read")
+        return
     for partition, where in mounted():
-        if not re.match("sd[a-z]", partition):
+        if not re.match("sd[a-z]", partition) or partition in system:  # switched off, the system would be gone
             continue
         name, disk = where.removeprefix(MEDIA), partition.rstrip("0123456789")
         free = unmount(where)
-        disks[disk] = disks.get(disk, True) and free
+        free_disks[disk] = free_disks.get(disk, True) and free
         print("OK" if free else "BUSY", name, flush=True)
         said = f"removed safely ({name})" if free else f"still in use ({name}): not removed"
         events.event(f"USB storage {partition} {said}")
-    for disk in (disk for disk, free in disks.items() if free):
+    for disk in (disk for disk, free in free_disks.items() if free):
         # its light goes out; it comes back only when it is plugged in again
         with contextlib.suppress(OSError):
             (hardware.SYS / "block" / disk / "device/delete").write_text("1\n")

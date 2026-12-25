@@ -419,7 +419,7 @@ class Kiosk(fakes.Device):
     """Which questions of the kiosk need no PIN."""
 
     def needs_pin(self, keys: str, **saved: str) -> bool:
-        with mock.patch.object(pin, "refusal", lambda typed, by: "WRONG"):
+        with mock.patch.object(pin, "check", lambda *_: pin.Verdict.WRONG):
             try:
                 made = fakes.layers(**saved)
                 made.layers.append({})  # the defaults, which decide nothing

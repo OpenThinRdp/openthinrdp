@@ -28,6 +28,7 @@ OFF_STATE = paths.RUN / "openthinrdp-schedule-off"  # "<day of the power off> du
 BOOT_SEEN = paths.RUN / "openthinrdp-schedule-boot"  # the start has been looked at
 # said once: the alarm the clock refused (its value), or that this device has no alarm (empty)
 ALARM_FAILED = paths.RUN / "openthinrdp-schedule-err"
+ADJTIME = Path("/etc/adjtime")  # its third line: the time the clock chip keeps
 ON_TIME = timedelta(minutes=5)  # a timer this late still switches off
 JUST_STARTED = 900  # seconds: the warning outside the hours comes within them
 
@@ -150,7 +151,8 @@ def set_alarm(at: datetime | None, local_clock: Callable[[], bool]) -> None:
 
 
 def rtc_is_local() -> bool:
-    return shell.output("timedatectl", "show", "-p", "LocalRTC", "--value").strip() == "yes"
+    # read as systemd does (timedatectl would start a service, every minute)
+    return files.lines(files.read(ADJTIME))[2:3] == ["LOCAL"]
 
 
 def main(arguments: list[str]) -> None:

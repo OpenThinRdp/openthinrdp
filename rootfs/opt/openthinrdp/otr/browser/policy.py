@@ -3,7 +3,8 @@
 WEB_BUTTON=app opens WEB_URL and the sites of WEB_ALLOW alone; otherwise every site, never the files of the device (the
 settings, the logs) nor the pages of the browser itself. Always: no sign-in, no sync, no extensions, no downloads, no
 developer tools, no guest or private windows, no file dialogs. Every browser that can be chosen has the rules before it
-is there: Chromium and its kin read the same JSON, each in a folder of its own; Firefox has words of its own."""
+is there: Chromium and its kin read the same JSON, each in a folder of its own; Firefox has words of its own, and none
+that forbids downloads or closes about:preferences: what it downloads goes to /tmp, emptied at every start."""
 
 import json
 from pathlib import Path
@@ -47,6 +48,14 @@ CHROMIUM_ALWAYS = {
 FIREFOX_ALWAYS = {
     "BlockAboutConfig": True,
     "BlockAboutProfiles": True,
+    "BlockAboutAddons": True,
+    "BlockAboutSupport": True,
+    "AllowFileSelectionDialogs": False,
+    "DownloadDirectory": "/tmp/downloads",
+    "PromptForDownloadLocation": False,
+    "Permissions": {"Autoplay": {"Default": "block-audio-video", "Locked": True}},
+    "TranslateEnabled": False,
+    "UserMessaging": {"SkipOnboarding": True, "MoreFromMozilla": False, "FeatureRecommendations": False},
     "DisableFirefoxAccounts": True,
     "DisableDeveloperTools": True,
     "DisablePrivateBrowsing": True,

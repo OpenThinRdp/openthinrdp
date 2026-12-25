@@ -115,6 +115,7 @@ class Migrating:
             RESOLV.symlink_to(STUB)
         settings = conf.Layers()
         apply.apply(settings)
+        apply.write(settings, apply.NETDIR)  # also where the record does not say "switched" yet (a new image)
         run("networkctl", "reload")
         vpn.apply(settings)
         return ""
@@ -123,6 +124,7 @@ class Migrating:
         run("systemctl", "disable", "--now", "systemd-networkd.socket", *NEW_UNITS)
         run("systemctl", "stop", "openthinrdp-wifi@*.service")
         apply.WIFI_ON.unlink(missing_ok=True)
+        apply.put_aside()
         with contextlib.suppress(apt.Refused):
             apt.remove("systemd-resolved")
         if was := files.read(RESOLV_WAS):

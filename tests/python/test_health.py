@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import fakes
-from otr import paths
+from otr import conf, paths
 from otr.health import bundle, selftest
 
 
@@ -259,3 +259,50 @@ class LongLines(unittest.TestCase):
         for piece in ("x", "PASSWORD", " ", "/gateway:", "/gateway:p", "/p:", "://", "://a:", "?key", "&key="):
             bundle.redact(piece * (300_000 // len(piece)))
             self.assertLess(time.monotonic() - started, 20, piece)
+
+
+class Selftest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+        fakes.patch_all(self, ((paths, "LOG", self.folder), (paths, "EVENTS", self.folder / "events")))
+
+    def only(self, *real: str) -> "selftest.Report":
+        """A run with the steps REAL alone, the others doing nothing."""
+        every = ("system", "the_hardware", "graphics", "firmware", "network", "sound_and_usb", "remote_desktop")
+        fakes.patch_all(self, tuple((selftest, name, lambda *_: False) for name in every if name not in real))
+        return selftest.run()
+
+    def test_the_report_alone_on_its_output(self) -> None:
+        with (
+            mock.patch.object(selftest.device, "freerdp", return_value="3.0.0"),
+            mock.patch.object(selftest.device, "installed", return_value=True),
+            mock.patch("sys.stdout", new_callable=io.StringIO) as said,
+        ):
+            report = self.only("system")
+        self.assertEqual(said.getvalue(), "")
+        self.assertIn("3.0.0, not the one this version needs", "".join(report.lines))
+
+    def test_the_last_report_sent_whatever_is_said_after_it(self) -> None:
+        for log, sent in (
+            ("x sent to //f\ny diag/a not taken: gone\n", True),
+            ("x sent to //f\ny ERROR: management folder //f not reachable\n", False),
+            ("x sent to //f\ny ERROR: the status not written in //f\n", False),
+            ("x no credentials in /c: status only here\n", False),
+        ):
+            with self.subTest(log):
+                (self.folder / "report.log").write_text(log)
+                with mock.patch.object(conf.Layers, "get", lambda _, key: "//f" if key == "MGMT_SHARE" else ""):
+                    lines = "".join(self.only("remote_desktop").lines)
+                self.assertEqual("the last report was sent" in lines, sent)
+
+    def test_what_a_power_cut_left_of_a_bundle_goes(self) -> None:
+        with mock.patch.object(paths, "STATE", self.folder), mock.patch.object(bundle, "contents", lambda *_: {}):
+            (self.folder / "diag").mkdir()
+            left, being_made = self.folder / "diag/a.tar.gz.part", self.folder / "diag/b.tar.gz.part"
+            left.touch()
+            being_made.touch()
+            os.utime(left, (1, 1))
+            bundle.collect("requested")
+        self.assertEqual((left.exists(), being_made.exists()), (False, True))

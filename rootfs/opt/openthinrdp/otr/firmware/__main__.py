@@ -7,7 +7,7 @@ from . import catalog, missing
 
 match sys.argv[1:]:
     case []:
-        sys.exit(0 if missing.install() else 1)
+        missing.install()  # what cannot be had is in the events: no failed unit for it
     case ["catalog"]:
         catalog.update(whole=True)
     case _:

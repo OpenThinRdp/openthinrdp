@@ -9,10 +9,8 @@ PIN, 6 busy, 7 service not started."""
 import pwd
 import re
 import shutil
-import subprocess
 import sys
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 from . import conf, events, files, need, paths, shell, texts
@@ -36,19 +34,10 @@ class Ends(Exception):
 
 def bluetoothctl(*arguments: str) -> tuple[int, str]:
     """Its exit code and all it says."""
-    try:
-        done = subprocess.run(
-            ["bluetoothctl", *arguments],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            encoding=files.ENCODING,
-            errors="replace",
-            check=False,
-            timeout=CTL_MOST,
-        )
-    except subprocess.TimeoutExpired:
+    done = shell.run("bluetoothctl", *arguments, timeout=CTL_MOST, merged=True)
+    if done.returncode == shell.TOO_LONG:
         events.event(f"Bluetooth: bluetoothctl {' '.join(arguments)} did not answer")
-        raise Ends(1) from None
+        raise Ends(1)
     return done.returncode, done.stdout
 
 
@@ -57,11 +46,14 @@ def printable(text: str) -> str:
     return files.printable(text)[:60]
 
 
-def devices(*which: str) -> Iterator[tuple[str, str]]:
-    for line in files.lines(bluetoothctl("devices", *which)[1]):
-        words = line.split(maxsplit=2)
-        if len(words) == 3 and words[0] == "Device":
-            yield words[1], words[2]
+def devices(*which: str) -> list[tuple[str, str]] | None:
+    """(address, name) of each; None: bluetoothctl did not say, which is not "none"."""
+    code, said = bluetoothctl("devices", *which)
+    if code:
+        events.event(f"Bluetooth: the devices could not be listed (bluetoothctl {code})")
+        return None
+    found = (line.split(maxsplit=2) for line in files.lines(said))
+    return [(words[1], words[2]) for words in found if len(words) == 3 and words[0] == "Device"]
 
 
 def install() -> None:
@@ -99,7 +91,7 @@ def pin_gate() -> None:
     """Pairing and removing are behind the PIN of the settings: the kiosk account types it, on standard input."""
     if not started_by_kiosk():
         return
-    if why := pin.refusal(pin.from_input(), "bt.sh"):
+    if why := pin.check(pin.from_input(), "bt.sh").value:
         raise Ends(5, why)
 
 
@@ -116,11 +108,13 @@ def scan() -> None:
         events.event("Bluetooth: the adapter could not be switched on")
         raise Ends(1)
     bluetoothctl("--timeout", "8", "scan", "on")
-    paired = {mac for mac, _ in devices("Paired")}
-    for mac, name in devices():
+    paired, found = devices("Paired"), devices()
+    if paired is None or found is None:
+        raise Ends(1)
+    for mac, name in found:
         # a device without a name shows its address with dashes: nothing anybody recognises
         if MAC.fullmatch(mac) and name != mac.replace(":", "-") and printable(name).strip():
-            print(mac, printable(name), int(mac in paired), sep="\t")
+            print(mac, printable(name), int(mac in dict(paired)), sep="\t")
 
 
 def pair(mac: str) -> None:
@@ -146,7 +140,7 @@ def remove(mac: str) -> None:
         events.event(f"Bluetooth: removing {mac} failed: {last}")
         raise Ends(1, "BT_REMOVE_FAIL")
     events.event(f"Bluetooth: {mac} removed")
-    if not list(devices("Paired")):  # the last one gone: the service off again at the next starts
+    if devices("Paired") == []:  # the last one gone: the service off again at the next starts
         shell.done("systemctl", "disable", "bluetooth")
 
 

@@ -159,7 +159,7 @@ def _started(nic: str, asked: _Join) -> str:
 def _one_at_a_time(typed_pin: str, device: Device) -> Iterator[None]:
     """One change of the Wi-Fi at a time. The PIN is checked here too: the kiosk can ask otrd for it without its
     screen."""
-    if device.from_kiosk and pin.refusal(typed_pin, "Wi-Fi page"):
+    if device.from_kiosk and pin.check(typed_pin, "Wi-Fi page").value:
         raise Ended("pin")
     with files.locked(LOCK, 0) as mine:
         if not mine:

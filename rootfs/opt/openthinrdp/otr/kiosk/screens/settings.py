@@ -16,7 +16,7 @@ from ...settings.schema import Schema, Setting
 from .. import diagnostics, keyboard
 from . import bluetooth, pin, wifi
 from .display import Page
-from .fields import Field, field, PASSWORDS, Suggestions
+from .fields import Field, edits, field, PASSWORDS, Suggestions
 from .style import dp
 from .widgets import actions, button, label, restyle, row, scrolled, styled, titled
 
@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 TERMINAL = ("xterm", "-fa", "Monospace", "-fs", "11")
 TERMINAL_MOST = 900  # seconds without keyboard and mouse: a shell behind the PIN is not left to who passes by
 BLUETOOTH = Path("/sys/class/bluetooth")
+FROM_DEVICE = ("IPADDR", "NETMASK", "GATEWAY")  # shown as the device has them while the address is not static
 
 
 def _tailscale(kiosk: "Kiosk") -> str:
@@ -51,9 +52,8 @@ async def _values(kiosk: "Kiosk") -> dict[str, str]:
     found, gateway = net.address(hardware.network().main), hardware.route()[0]
     if settings.get("NETMODE") != "static" and found:
         address = ipaddress.ip_interface(found)
-        shown |= {"IPADDR": str(address.ip), "NETMASK": str(address.netmask)} | (
-            {"GATEWAY": gateway} if gateway else {}
-        )
+        has = zip(FROM_DEVICE, (str(address.ip), str(address.netmask), gateway))
+        shown |= {key: value for key, value in has if value}
     return shown
 
 
@@ -61,9 +61,9 @@ class Form:
     """The fields of the page, by section."""
 
     def __init__(
-        self, kiosk: "Kiosk", pages: Schema, shown: dict[str, str], edits: dict[str, str], pin_typed: str
+        self, kiosk: "Kiosk", pages: Schema, shown: dict[str, str], typed_edits: dict[str, str], pin_typed: str
     ) -> None:
-        self.kiosk, self.pin, self.before = kiosk, pin_typed, edits
+        self.kiosk, self.pin, self.shown, self.typed_edits = kiosk, pin_typed, shown, typed_edits
         self.fields: dict[str, Field] = {}
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True)
         kind = shown["SETUP"]
@@ -71,10 +71,10 @@ class Form:
             wanted = [item.partition("@") for item in items]
             here = [name for name, _, only in wanted if only in ("", kind)]
             if here:
-                grid = self._section(here, pages, shown)
+                grid = self._section(here, pages)
                 self.stack.add_titled(scrolled(grid), section, kiosk.say.show(section))
 
-    def _section(self, items: list[str], pages: Schema, shown: dict[str, str]) -> Gtk.Grid:
+    def _section(self, items: list[str], pages: Schema) -> Gtk.Grid:
         grid = Gtk.Grid(
             column_spacing=dp(22),
             row_spacing=dp(4),
@@ -83,17 +83,18 @@ class Form:
             margin_top=dp(4),
             margin_bottom=dp(10),
         )
-        for item in items:
+        for number, item in enumerate(items):
             key, _, text = item.partition("=")
-            self._add(grid, pages.settings.get(key) or Setting(key, "text"), text or key, shown)
+            # two lines of the grid each: the field, and its hint under it
+            self._add(grid, 2 * number, pages.settings.get(key) or Setting(key, "text"), text or key)
         return grid
 
-    def _add(self, grid: Gtk.Grid, setting: Setting, text: str, shown: dict[str, str]) -> None:
-        say, key, at = self.kiosk.say, setting.key, len(grid.get_children())
+    def _add(self, grid: Gtk.Grid, at: int, setting: Setting, text: str) -> None:
+        say, key = self.kiosk.say, setting.key
         if key == "SHARE_TEST":
             self._share_test(grid, at)
             return
-        widget = self._widget(setting, "" if key in PASSWORDS else shown.get(key, self.kiosk.settings.get(key)))
+        widget = self._widget(setting, "" if key in PASSWORDS else self.shown.get(key, self.kiosk.settings.get(key)))
         name = say.show(f"F_{text}") or say.show(f"SEC_{text}") or say.show(f"Label_{key}")
         title = label(name, "field", chars=28, left=True)
         title.set_size_request(dp(230), -1)
@@ -101,7 +102,7 @@ class Form:
             part.set_margin_top(dp(10))
         widget.set_valign(Gtk.Align.CENTER)
         titled(grid, at, title, widget)
-        kind = shown["SETUP"].upper()
+        kind = self.shown["SETUP"].upper()
         if hint := say.show(f"H_{text}_{kind}") or say.show(f"H_{text}") or say.show(f"Help_{key}"):
             grid.attach(label(hint, "hint", chars=72, left=True), 1, at + 1, 1, 1)
 
@@ -110,7 +111,7 @@ class Form:
         key = setting.key
         if key.endswith("_STATE"):
             return styled(Gtk.Entry(text=value, editable=False, can_focus=False, hexpand=True), "readonly")
-        made = self.fields[key] = field(self.kiosk, setting, value, self.before.get(key))
+        made = self.fields[key] = field(self.kiosk, setting, value, self.typed_edits.get(key))
         if key == "BROKER" and isinstance(made.widget, Suggestions):
             tasks.alone(self._found(made.widget))
         return made.widget
@@ -139,6 +140,7 @@ class Form:
                 if key in self.fields
             }
             with self.kiosk.display.held_open():
+                # no code: the last line says how it went, whatever the code
                 said = await client.request("folder.test", pin=self.pin, **typed)
             answer.set_text(said.lines[-1] if said.lines else say.show("SHARE_TEST_FAIL"))
             pressed.set_sensitive(True)
@@ -150,37 +152,43 @@ class Form:
         grid.attach(answer, 1, at + 1, 1, 1)
 
     def edits(self) -> dict[str, str]:
-        """The fields the person touched: they are put back when the page is drawn again."""
-        return {key: now for key, made in self.fields.items() if (now := made.now()) != made.first}
+        return edits(self.fields)
 
     def changes(self) -> dict[str, str]:
-        """What the person changed, or what the field shows and the settings do not say."""
+        """What the person changed, or what the field shows and the settings do not say. Not what is only shown: the
+        address the device has now while it is not static, and the kind of setup when nothing at all is to be saved."""
         settings = self.kiosk.settings
         now = {key: made.now() for key, made in self.fields.items()}
+        of_device = () if now.get("NETMODE") == "static" else FROM_DEVICE
         stored = {key: self.kiosk.device if key == "HOSTNAME" else settings.get(key) for key in now}
         changed = {
             key: value
             for key, value in now.items()
-            if key not in PASSWORDS and key != "KEYBOARD" and value != stored[key]
+            if key not in PASSWORDS
+            and key != "KEYBOARD"
+            and value != stored[key]
+            and not (key in of_device and value == self.fields[key].first)
         }
         changed |= {key: now[key] for key in PASSWORDS if now.get(key)}
-        # the keyboard only when it, or the language, was changed here: empty when it is the language's own, so it goes
-        # on following the language; else the one the field shows, so changing the language never changes the keys under
-        # the fingers
-        if "KEYBOARD" in now and (
-            now["KEYBOARD"] != self.fields["KEYBOARD"].first or now["LANGUAGE"] != self.fields["LANGUAGE"].first
-        ):
-            changed["KEYBOARD"] = "" if now["KEYBOARD"] == keyboard.of_language(now["LANGUAGE"]) else now["KEYBOARD"]
-        return changed
+        changed |= self._keyboard(now)
+        return {} if changed.keys() == {"SETUP"} and not self.edits() else changed
+
+    def _keyboard(self, now: dict[str, str]) -> dict[str, str]:
+        """Only when the keyboard, or the language, was changed here: empty when it is the language's own, so it goes on
+        following the language; else the one the field shows, so changing the language never changes the keys under the
+        fingers."""
+        if "KEYBOARD" not in now or all(now[key] == self.fields[key].first for key in ("KEYBOARD", "LANGUAGE")):
+            return {}
+        return {"KEYBOARD": "" if now["KEYBOARD"] == keyboard.of_language(now["LANGUAGE"]) else now["KEYBOARD"]}
 
 
 async def show(kiosk: "Kiosk") -> None:
     """Drawn again, with what was typed, after the terminal and the pages of the Wi-Fi and of Bluetooth; and when the
     kind of setup changes."""
     typed = await pin.ask(kiosk)
-    edits: dict[str, str] | None = {}
-    while typed is not None and edits is not None:
-        edits = await _page(kiosk, typed, edits)
+    kept: dict[str, str] | None = {}
+    while typed is not None and kept is not None:
+        kept = await _page(kiosk, typed, kept)
 
 
 async def _laid_out(kiosk: "Kiosk", page: Page, form: Form) -> Gtk.Label:
@@ -241,11 +249,11 @@ async def _stored(kiosk: "Kiosk", page: Page, changes: dict[str, str], typed: st
     return answer
 
 
-async def _page(kiosk: "Kiosk", typed: str, edits: dict[str, str]) -> dict[str, str] | None:
+async def _page(kiosk: "Kiosk", typed: str, typed_edits: dict[str, str]) -> dict[str, str] | None:
     """The edits not saved, for the page to be drawn again with them; None = done."""
     say = kiosk.say
     with Page(kiosk.display, 1060, 720) as page:
-        form = Form(kiosk, schema.load(), await _values(kiosk), edits, typed)
+        form = Form(kiosk, schema.load(), await _values(kiosk), typed_edits, typed)
         said = await _laid_out(kiosk, page, form)
         while True:
             what = await page.wait()
@@ -277,6 +285,7 @@ async def _saved(kiosk: "Kiosk", changes: dict[str, str], answer: client.Answer,
         events.event(f"kind of setup: {kind or 'workgroup'} -> {now}")
         return True  # the fields of the other kind
     if changes.get("REMEMBER_PASSWORD") == "off":
+        # no code: a password still kept is not used while the setting is off
         await client.request("password.forget")
     # one PC: a new address is checked at once, so a wrong one or Remote Desktop off is said now and not at the first
     # sign-in

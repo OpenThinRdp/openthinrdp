@@ -271,6 +271,7 @@ def main(arguments: list[str]) -> int:
         case ["end", code]:
             session_ended(code)
         case _:
+            print(f"usage: {__doc__}", file=sys.stderr)
             return 2
     return 0
 

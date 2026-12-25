@@ -1,5 +1,6 @@
 """The report of the device: what it takes from the management folder and what it puts there."""
 
+import contextlib
 import hashlib
 import os
 import shutil
@@ -324,6 +325,8 @@ class Keys(Folder):
         old = self.keys()
         self.put("config/authorized_keys", "# nothing\nnot a key\n")
         self.assertEqual(self.keys(), old)
+        self.assertEqual(self.keys(), old)
+        self.assertEqual(self.events().count("no valid key line"), 1)
         two = f"{KEY.format('A', 'a')}\n{KEY.format('B', 'b')}\n"
         self.put("config/authorized_keys", "\ufeff" + two.replace("\n", "\r\n"))
         self.assertEqual(self.keys(), two)
@@ -617,3 +620,183 @@ class Status(unittest.TestCase):
             sent = dict(status.VALUES)
             for key, expected in (("FW_AC_RECOVERY", "Off"), ("FW_DEEP_SLEEP", "S4AndS5")):
                 self.assertEqual(status.line(key, sent[key](dell)), f"{key}={expected}")
+
+
+class Gone(Folder):
+    """A file that is gone from the folder, and a folder that does not answer: each thing, each way of signing."""
+
+    THINGS = (
+        ("settings", "config/common.conf", "central-common.conf", "BROKER=b\n"),
+        ("jobs", "config/jobs.conf", "jobs.conf", "a|09:00|daily||update|*|0|\n"),
+        ("language", "config/lang/eo.txt", "lang/eo.txt", "LANG_NAME = E\n"),
+        ("certificate", "config/ca/x.crt", "../etc/ca/mgmt-x.crt", "certificate"),
+        ("picture", "config/branding/logo.png", "branding/logo.png", png(1, 1)),
+        ("SSH keys", "config/authorized_keys", "../etc/authorized_keys", KEY.format("A", "a") + "\n"),
+    )
+
+    def setUp(self) -> None:
+        super().setUp()
+        (self.dir / "image/lang").mkdir(parents=True)
+        fakes.patch_all(
+            self,
+            (
+                (paths, "HOME", self.dir / "image"),
+                (parts, "FILE", paths.STATE / "jobs.conf"),
+                (parts, "by_the_clock", lambda _: None),
+                (parts.shell, "succeeds", lambda *_: True),
+                (parts.shell, "done", lambda *_: True),
+                (parts.authorities, "install", lambda _: None),
+            ),
+        )
+
+    def judging(self, mode: str, manifest: Manifest) -> Trust:
+        with mock.patch.object(Trust, "_manifest", return_value=manifest if mode in ("listed", "unlisted") else None):
+            return self.trust(required=mode != "free")
+
+    def take(self, thing: str, trust: Trust) -> None:
+        match thing:
+            case "settings":
+                parts.settings(trust, "thin1", "", conf.Layers(()))
+            case "jobs":
+                parts.jobs(trust)
+            case "language":
+                parts.languages(trust)
+            case "certificate":
+                parts.certificates(trust)
+            case "picture":
+                pictures.sync(trust, "thin1")
+            case "SSH keys":
+                parts.ssh_keys(trust)
+
+    def clean(self) -> None:
+        for folder in ("state", "etc", "share/config"):
+            shutil.rmtree(self.dir / folder, ignore_errors=True)
+            (self.dir / folder).mkdir(parents=True)
+        (paths.ETC / "authorized_keys").write_text(KEY.format("Old", "old") + "\n")
+
+    def held(self, thing: str, name: str, device: str, content: str) -> None:
+        """The thing on the device, taken from the folder."""
+        self.clean()
+        self.put(name, content)
+        self.take(thing, self.judging("free", Manifest(1, "required", {})))
+        self.assertEqual((paths.STATE / device).read_bytes(), files.to_bytes(content))
+
+    def test_gone_from_the_folder(self) -> None:
+        for thing, name, device, content in self.THINGS:
+            listed = hashlib.sha256(files.to_bytes(content)).hexdigest()
+            for mode, kept in (("free", False), ("sig", True), ("listed", True), ("unlisted", False)):
+                with self.subTest(thing, mode=mode):
+                    self.held(thing, name, device, content)
+                    (self.share.root / name).unlink()
+                    manifest = Manifest(1, "required", {name: listed} if mode == "listed" else {})
+                    self.take(thing, self.judging(mode, manifest))
+                    self.take(thing, self.judging(mode, manifest))  # SSH keys with signing off go at the second report
+                    now = paths.STATE / device
+                    self.assertEqual(now.exists() and now.read_bytes() == files.to_bytes(content), kept)
+
+    def test_a_folder_that_does_not_answer(self) -> None:
+        stat, scandir = os.stat, os.scandir
+
+        def silent(real):
+            def of(path, *args, **kwargs):
+                if str(path).startswith(str(self.share.root / "config")):
+                    raise OSError(5, "Input/output error")
+                return real(path, *args, **kwargs)
+
+            return of
+
+        for thing, name, device, content in self.THINGS:
+            listed = hashlib.sha256(files.to_bytes(content)).hexdigest()
+            for mode in ("free", "sig", "listed", "unlisted"):
+                with self.subTest(thing, mode=mode):
+                    self.held(thing, name, device, content)
+                    manifest = Manifest(1, "required", {name: listed} if mode == "listed" else {})
+                    # the folder stops answering after the manifest: not at all, or only its listings
+                    for stats in (silent(stat), stat, stat):
+                        trust = self.judging(mode, manifest)
+                        listings = silent(scandir)
+                        with (
+                            mock.patch("os.stat", stats),
+                            mock.patch("os.scandir", listings),
+                            mock.patch("glob._StringGlobber.scandir", staticmethod(listings)),  # Path.glob has its own
+                            contextlib.suppress(OSError),  # the report says it and goes on
+                        ):
+                            self.take(thing, trust)
+                    self.assertEqual((paths.STATE / device).read_bytes(), files.to_bytes(content))
+
+    def test_a_group_and_the_other_devices_that_cannot_be_listed(self) -> None:
+        """Not listed is not empty: the settings of the group stay, and the sessions elsewhere."""
+        self.clean()
+        self.put("config/groups/sales/thin1.conf", "TITLE=t\n")
+        self.put("config/groups/sales/_group.conf", "BROKER=b\n")
+        self.put("status/pc2.txt", "HOSTNAME=pc2\n")
+        parts.settings(self.trust(), "thin1", "", conf.Layers(()))
+        elsewhere.LISTED.write_text("mario|pc2|10.0.0.2\n")
+        with mock.patch("os.scandir", side_effect=OSError(5, "Input/output error")):
+            for step in (
+                lambda: parts.settings(self.trust(), "thin1", "", conf.Layers(())),
+                lambda: summary.write(self.share, "HOSTNAME=me\n"),
+            ):
+                with self.assertRaises(OSError):
+                    step()
+        self.assertEqual(self.state("central-group.conf"), "BROKER=b\n")
+        self.assertEqual(elsewhere.LISTED.read_text(), "mario|pc2|10.0.0.2\n")
+
+
+class Listings(unittest.TestCase):
+    def test_the_folder_is_listed_by_share_names_alone(self) -> None:
+        """Path.glob calls a folder it cannot read empty, and "empty" removes things."""
+        for file in Path(parts.__file__).parent.glob("*.py"):
+            with self.subTest(file.name):
+                self.assertNotRegex(file.read_text(), r"share\.root[^\n]*\.(r?glob|iterdir)\(")
+
+
+class Unchanged(Folder):
+    def test_nothing_that_did_not_change_is_written_again(self) -> None:
+        """The kiosk draws again when one of these files is written."""
+        self.put("config/groups/sales/_group.conf", "LANGUAGE=it\n")
+        self.put("config/common.conf", "BROKER=b\n")
+        self.put("config/branding/logo.png", png(1, 1))
+
+        def report() -> None:
+            trust = self.trust()
+            parts.settings(trust, "thin1", "username=sales\n", conf.Layers(()))
+            pictures.sync(trust, "thin1")
+
+        report()
+        written = [file for file in paths.STATE.rglob("*") if file.is_file()]
+        for file in written:
+            os.utime(file, (1, 1))
+        report()
+        self.assertEqual([file.name for file in written if file.stat().st_mtime != 1], [])
+
+    def test_a_failure_is_said_once_until_it_passes(self) -> None:
+        def broken() -> None:
+            raise OSError(30, "Read-only file system")
+
+        for step in (broken, broken, lambda: None, broken):
+            run.attempt("diagnostics", step)
+        self.assertEqual(self.events().count("report: diagnostics failed"), 2)
+        (self.share.root / "status/thin1.txt").mkdir(parents=True)  # the copy fails
+        (self.dir / "mine").write_text("x")
+        for _ in range(2):
+            self.share.put(self.dir / "mine", "status/thin1.txt")
+        self.assertEqual(self.events().count("not written in the management folder"), 1)
+        facts = mock.Mock(settings=fakes.layers(), journal_errors=[])
+        with mock.patch.object(status, "VALUES", (("GATEWAY", lambda _: {}["x"]),)):
+            for _ in range(2):
+                status.collect(facts)
+        self.assertEqual(self.events().count("not read"), 1)
+
+    def test_a_clock_ahead(self) -> None:
+        """A device whose clock is far ahead is not "ok", and its session blocks nobody."""
+        (self.share.root / "status").mkdir()
+        self.assertIn("CLOCK WRONG, 43200 min ahead", summary.row(report("a"), NOW - 30 * 86400))
+        self.assertTrue(summary.row(report("a"), NOW - 300).startswith('"ok"'))
+        for ahead, found in ((300, "mario|pc2|10.0.0.2\n"), (86400, "")):
+            stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(NOW + ahead))
+            lines = report("pc2", SESSION="active (mario)", UPDATED=stamp).items()
+            self.put("status/pc2.txt", "".join(f"{k}={v}\n" for k, v in lines))
+            with mock.patch.object(summary.time, "time", return_value=NOW):
+                summary.write(self.share, "HOSTNAME=me\n")
+            self.assertEqual(elsewhere.LISTED.read_text(), found, ahead)

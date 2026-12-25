@@ -35,6 +35,7 @@ class Report:
     def __init__(self) -> None:
         self.lines: list[str] = []
         self.count: Counter[str] = Counter()
+        self.has_address = False  # DNS, the Internet and the broker cannot answer without one
 
     def add(self, level: str, name: str, text: str) -> None:
         self.count[level] += 1
@@ -94,14 +95,14 @@ def anonymous(lines: list[str], own_words: list[str]) -> list[str]:
     return list(dict.fromkeys(clean))[:8]
 
 
-def system(r: Report) -> None:
+def system(r: Report, _settings: conf.Layers) -> None:
     r.section("System")
     version = device.version()
     kept = "installed" if device.installed() else f"live system, settings kept: {stick.status()}"
     r.add("OK", "OpenThinRDP", f"{version}, {kept}")
     freerdp = device.freerdp()
     r.check(
-        packages.freerdp() == 0,
+        packages.new_enough(freerdp),
         "FreeRDP",
         freerdp,
         f"{freerdp or 'not found'}, not the one this version needs",
@@ -126,7 +127,7 @@ def internal_disks() -> list[str]:
     return disks
 
 
-def the_hardware(r: Report) -> None:
+def the_hardware(r: Report, _settings: conf.Layers) -> None:
     r.section("Hardware")
     model = hardware.model()
     r.add("OK", "Model", f"{model.vendor} {model.product} {model.version}")
@@ -145,7 +146,7 @@ def the_hardware(r: Report) -> None:
         r.add("OK", "TPM", "none (optional: the device works the same)")
 
 
-def graphics(r: Report) -> None:
+def graphics(r: Report, _settings: conf.Layers) -> None:
     r.section("Graphics and screens")
     cards = sorted((hardware.SYS / "class/drm").glob("card[0-9]"))
     drivers = "".join(f"{name} " for card in cards if (name := hardware.driver(card / "device")))
@@ -164,7 +165,7 @@ def graphics(r: Report) -> None:
     r.check(bool(screens), "Screens", screens, "none reported as connected")
 
 
-def firmware(r: Report) -> None:
+def firmware(r: Report, _settings: conf.Layers) -> None:
     r.section("Firmware and drivers")
     missing = missing_firmware(shell.output("journalctl", "-k", "-b", "--no-pager", "-q"), FIRMWARE)
     r.check(not missing, "Missing firmware", "none", "".join(f"{line};" for line in missing))
@@ -175,8 +176,7 @@ def firmware(r: Report) -> None:
         r.lines += [f"    - `{line}`" for line in anonymous(errors, [os.uname().nodename, hardware.model().serial])]
 
 
-def network(r: Report, settings: conf.Layers) -> bool:
-    """True when the device has an address: DNS, the Internet and the broker cannot answer without one."""
+def network(r: Report, settings: conf.Layers) -> None:
     r.section("Network")
     found = hardware.network()
     for nic in found.wired:
@@ -191,12 +191,12 @@ def network(r: Report, settings: conf.Layers) -> bool:
         r.add("OK", f"Wi-Fi ({found.driver(nic)})", "adapter found")
     if not found.wired + found.wifi:
         r.add("FAIL", "Network card", "none found: a driver or firmware is missing")
-    address = bool(net.address(found.main))
-    r.check(address, "IP address", f"yes ({settings.get('NETMODE')})", "none on the main card", "FAIL")
+    r.has_address = bool(net.address(found.main))
+    r.check(r.has_address, "IP address", f"yes ({settings.get('NETMODE')})", "none on the main card", "FAIL")
     gateway = hardware.route()[0]
     answers = bool(gateway) and shell.succeeds("ping", "-c1", "-W2", gateway)
     r.check(answers, "Gateway", "answers", "does not answer to ping" if gateway else "none")
-    if address:
+    if r.has_address:
         r.check(
             shell.succeeds("getent", "ahosts", "deb.debian.org"), "DNS", "names resolve", "names do not resolve", "FAIL"
         )
@@ -216,10 +216,9 @@ def network(r: Report, settings: conf.Layers) -> bool:
         "on: SSH and ping come in, and the answers to what the device opened",
         "off: every port of the device is open (journalctl -u openthinrdp-firewall)",
     )
-    return address
 
 
-def sound_and_usb(r: Report) -> None:
+def sound_and_usb(r: Report, _settings: conf.Layers) -> None:
     r.section("Sound and USB")
     cards = re.findall(r"^ *[0-9]* \[[^\]]*\]: (\S*)", files.read(hardware.PROC / "asound/cards") or "", re.MULTILINE)
     r.check(bool(cards), "Sound", "".join(f"{c} " for c in sorted(set(cards))), "no sound card")
@@ -229,12 +228,12 @@ def sound_and_usb(r: Report) -> None:
     r.add("OK", "USB devices", "".join(f"{u}; " for u in hardware.usb()) or "none")
 
 
-def remote_desktop(r: Report, settings: conf.Layers, address: bool) -> None:
+def remote_desktop(r: Report, settings: conf.Layers) -> None:
     r.section("Remote desktop")
     host, port = values.host_port(settings.get("BROKER"))
     if not host:
         r.add("WARN", "Broker or PC", "not set yet")
-    elif not address:
+    elif not r.has_address:
         r.add("WARN", "Broker or PC", "set, not checked: no address")
     else:
         r.check(
@@ -247,9 +246,11 @@ def remote_desktop(r: Report, settings: conf.Layers, address: bool) -> None:
     if not settings.get("MGMT_SHARE"):
         r.add("OK", "Management folder", "not set (optional)")
     else:
-        last = (files.read(paths.LOG / "report.log") or "").rstrip("\n").rpartition("\n")[2]
+        # how the last report went: other lines may follow that
+        said = files.lines(files.read(paths.LOG / "report.log"))
+        went = [line for line in said if " sent to " in line or " ERROR: " in line]
         r.check(
-            " sent to " in last,
+            bool(went) and " sent to " in went[-1],
             "Management folder",
             "set, the last report was sent",
             "set, the last report was not sent (see Diagnostics)",
@@ -257,18 +258,10 @@ def remote_desktop(r: Report, settings: conf.Layers, address: bool) -> None:
 
 
 def run() -> Report:
-    r, settings = Report(), conf.Layers()
-    address = ""
-
-    def the_network(r: Report) -> None:
-        nonlocal address
-        address = network(r, settings)
-
-    def desktop(r: Report) -> None:
-        remote_desktop(r, settings, address)
-
+    r = Report()
+    checks = (system, the_hardware, graphics, firmware, network, sound_and_usb, remote_desktop)
     # one that cannot be checked is said in the events, the report is made all the same
-    steps.each("hardware test", (system, the_hardware, graphics, firmware, the_network, sound_and_usb, desktop), r)
+    steps.each("hardware test", checks, r, conf.Layers())
     return r
 
 

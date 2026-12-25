@@ -40,8 +40,8 @@ def _place() -> Path | None:
 
 
 def _held(file: Path) -> str:
-    """The hash in FILE; an empty one = no PIN."""
-    return "".join((files.read(file) or "").split())
+    """The hash in FILE; an empty one = no PIN. OSError: one that cannot be read now is not "no PIN"."""
+    return "".join(files.old(file).split())
 
 
 def saved(settings: conf.Layers) -> str:
@@ -102,11 +102,6 @@ def from_input() -> str:
     return sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
 
 
-def refusal(typed: str, asked_by: str) -> str:
-    """The key of the text that says why the PIN typed is not taken; "" = it is."""
-    return check(typed, asked_by).value
-
-
 def check(typed: str, asked_by: str) -> Verdict:
     """LOCKED after five wrong in a row: a minute without tries, twice as long at each new round of five, at most an
     hour. The count is read and written under a lock: tries made together all count."""
@@ -129,7 +124,11 @@ def _counted(now: int) -> tuple[int, int, int]:
 
 def _check(typed: str, asked_by: str) -> Verdict:
     migrate()
-    stored = saved(conf.Layers())
+    try:
+        stored = saved(conf.Layers())
+    except OSError as why:
+        events.event(f"settings: the PIN cannot be read ({why.strerror}), none is taken")
+        return Verdict.LOCKED
     if not stored:
         return Verdict.RIGHT
     now = int(time.time())

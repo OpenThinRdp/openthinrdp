@@ -13,7 +13,7 @@ from unittest import mock
 
 from fakes import Device
 from otr import conf, hardware, paths, redirect, uevents, usb
-from otr.usb import eject, mount, stick, touch
+from otr.usb import disks, eject, mount, stick, touch
 
 MIB = 1 << 20
 
@@ -28,8 +28,12 @@ class Plugged(Device):
         self.patch(hardware, "SYS", self.sys)
         self.patch(hardware, "PROC", self.folder)
         self.patch(mount.shell, "succeeds", self.succeeds)
-        self.patch(redirect, "MOUNTS", self.folder / "mountinfo")
+        self.blocks: list[dict] = []  # what lsblk says
+        self.patch(disks.shell, "output", self.lsblk)
         (self.folder / "mounts").write_text("")
+
+    def lsblk(self, *_: str) -> str:
+        return json.dumps({"blockdevices": self.blocks})
 
     def succeeds(self, *command: object, timeout: float | None = None) -> bool:
         line = " ".join(map(str, command))
@@ -210,6 +214,67 @@ class Eject(Plugged):
         self.assertIn("USB storage sdc1 still in use (TWO): not removed", self.said)
 
 
+def block(name: str, *mounts: str, on: tuple = (), tran: str = "usb") -> dict:
+    """One of lsblk: its mounts, and what is on it (partitions, LUKS, LVM)."""
+    found = {"name": f"/dev/{name}", "type": "disk", "tran": tran, "size": 8 * MIB, "model": "x"}
+    return found | {"mountpoints": list(mounts) or [None], "children": list(on)}
+
+
+class SystemDisk(Plugged):
+    """Every way to a disk: to Windows, mounted here, ejected, written as a stick. None takes the running system's."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.plug("1-1", "1234:0001", "08", disk="sda")
+        self.plug("1-2", "1234:0002", "08", disk="sdb")
+        self.switch = self.sys / "block/sda/device/delete"
+        self.switch.parent.mkdir(parents=True)
+        self.patch(mount, "tag", lambda node, name: {"TYPE": "vfat", "LABEL": "EFI"}[name])
+        self.patch(mount.paths, "KIOSK_USER", pwd.getpwuid(os.getuid()).pw_name)
+        self.patch(mount, "LOCK", self.folder / "lock")
+        self.patch(mount, "MEDIA", f"{self.folder}/media/")
+
+    def taken(self) -> tuple[bool, bool, bool, bool]:
+        """Whether sda is: given to Windows, mounted here, switched off, offered to be written."""
+        settings = self.layers(USB_MODE="all", USB_LOCAL="")
+        plugged = redirect.read_usb()
+        ids = redirect.usb_ids(plugged, "all", set(), redirect.kept_ids(plugged, set(), set(), set()))
+        self.ran.clear()
+        (self.folder / "mounts").write_text("")
+        mount.mount("sda2", self.layers(USB_MODE="disks"))
+        mounted = any(line.startswith("systemd-mount") for line in self.ran)
+        self.switch.write_text("")
+        (self.folder / "mounts").write_text("/dev/sda2 /media/EFI vfat rw 0 0\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            eject.main()
+        written = "/dev/sda" in stick.writable(settings)
+        return "1234:0001" in ids, mounted, self.switch.read_text() == "1\n", written
+
+    def test_wherever_the_system_is_on_it(self) -> None:
+        root = block("luks", on=(block("vg-root", "/"),))
+        system = {
+            "a live stick": [block("sda1", "/run/live/medium"), block("sda2", "/media/EFI")],
+            "installed on a USB disk": [block("sda1", "/boot/efi"), block("sda2", "/")],
+            "/boot apart, the root in LUKS and LVM": [block("sda1", "/boot"), block("sda2", on=(root,))],
+            "swap alone": [block("sda1", "[SWAP]"), block("sda2")],
+        }
+        for name, parts in system.items():
+            with self.subTest(name):
+                self.blocks = [block("sda", on=tuple(parts)), block("sdb")]
+                self.assertEqual(self.taken(), (False, False, False, False))
+
+    def test_a_disk_of_data_is_free(self) -> None:
+        self.blocks = [block("nvme0n1", "/", tran="nvme"), block("sda", on=(block("sda2", "/media/EFI"),))]
+        self.assertEqual(self.taken(), (True, True, True, True))
+
+    def test_disks_that_cannot_be_read_are_all_the_systems(self) -> None:
+        for said in ("", "lsblk: failed"):
+            with self.subTest(said), mock.patch.object(disks.shell, "output", lambda *_, said=said: said):
+                self.assertEqual(self.taken(), (False, False, False, False))
+        self.assertIn("USB storage sda2 not mounted: the disks of the device cannot be read", self.said)
+        self.assertIn("USB storage not removed: the disks of the device cannot be read", self.said)
+
+
 class Touch(Plugged):
     def test_noted_once(self) -> None:
         self.patch(touch, "LOCK", self.folder / "lock")
@@ -253,7 +318,6 @@ class Stick(Plugged):
             os.truncate(os.open(self.folder / name, os.O_CREAT | os.O_WRONLY), size * MIB)
         self.plug("1-1", "aaaa:bbbb", "08", disk="sdb")
         self.plug("1-2", "1234:5678", "08", disk="sdd")
-        self.patch(stick.shell, "output", self.lsblk)
 
     def part(self, name: str, *children: dict) -> dict:
         found = {"name": f"{self.folder}/{name}", "mountpoints": self.mounted.get(name, [None])}

@@ -1,6 +1,6 @@
-"""run usb.mount PARTITION ("sda1"), from udev (70-openthinrdp-usb-mount.rules, in a unit
-of its own): a stick or a disk mounted in
-/media/LABEL when its storage is used here. FreeRDP (/drive:hotplug,*) shows it in Windows, also during a session."""
+"""run usb.mount PARTITION ("sda1"), from udev (70-openthinrdp-usb-mount.rules, in a unit of its own): a stick or a
+disk mounted in /media/LABEL when its storage is used here, never one of the disk of the running system. FreeRDP
+(/drive:hotplug,*) shows it in Windows, also during a session."""
 
 import pwd
 import re
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .. import conf, events, files, hardware, paths, shell
-from . import MEDIA, device_of, mounted, stays
+from . import MEDIA, device_of, disks, mounted, stays
 
 LOCK = paths.RUN / "openthinrdp-mount.lock"
 MOUNT_SECONDS = 60
@@ -57,6 +57,11 @@ def _mount(partition: str, settings: conf.Layers) -> None:
     if f"{node} " in (files.read(hardware.PROC / "mounts") or "") or not (kind := tag(node, "TYPE")):
         return
     if not stays(device_of(partition), settings):
+        return
+    if (system := disks.system_blocks()) is None:
+        events.event(f"USB storage {partition} not mounted: the disks of the device cannot be read")
+        return
+    if partition in system:  # not said: udev asks for it at every start
         return
     where = folder(tag(node, "LABEL"), partition)
     what = f"USB storage {partition} ({kind}, {where.removeprefix(MEDIA)})"

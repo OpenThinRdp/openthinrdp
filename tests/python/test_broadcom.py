@@ -64,12 +64,15 @@ class Start(Device):
 
     def test_refused_by_secure_boot(self) -> None:
         self.plug(OLD, "14e4", "4331")
+        for loaded in ("brcmsmac", "bcma", "cfg80211"):
+            (self.sys / "module" / loaded).mkdir(parents=True)
         self.loads = False
         with mock.patch.object(hardware, "secure_boot", return_value=True):
             card.main()
         self.assertTrue(card.REFUSED.exists())
         self.assertIn("refused with Secure Boot on", self.said[0])
-        self.assertEqual(self.asked[-2:], ["modprobe b43", "modprobe bcma"])
+        # those taken away come back, and no other
+        self.assertEqual(self.asked[-3:], ["modprobe wl", "modprobe brcmsmac", "modprobe bcma"])
 
     def test_a_kernel_without_it(self) -> None:
         self.known = ""

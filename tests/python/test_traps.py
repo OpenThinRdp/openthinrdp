@@ -139,7 +139,7 @@ class Families(Room):
 class Programs(unittest.TestCase):
     def test_one_that_hangs_is_given_up(self) -> None:
         done = shell.run("sleep", "10", timeout=0.2)
-        self.assertEqual((done.returncode, done.stdout), (shell.NOT_RUN, ""))
+        self.assertEqual((done.returncode, done.stdout), (shell.TOO_LONG, ""))
 
     def test_apply_takes_boot_now_or_nothing(self) -> None:
         with mock.patch.object(apply.files, "locked") as locked:

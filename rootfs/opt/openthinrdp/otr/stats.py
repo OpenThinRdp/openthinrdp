@@ -2,6 +2,7 @@
 root, from the report.
     run stats           send when due
     run stats --print   what would be sent ("event key=value"), nothing is sent.
+    run stats --report  the report of the last hardware test, at whatever level: somebody pressed Send under it
 
 full (the default)  once a week what the device is, how it is used and how well it runs ("otr_week"); what went wrong
                     at once
@@ -23,7 +24,7 @@ import urllib.request
 import uuid
 from datetime import UTC, datetime
 
-from . import conf, files, paths
+from . import conf, events, files, paths
 from .stats_data import Data, Stamps
 from .settings import schema
 from .stats_log import Item
@@ -71,11 +72,12 @@ def request(items: list[Item], identity: str) -> bytes:
     return json.dumps({"api_key": KEY, "batch": batch}).encode()
 
 
-def post(items: list[Item]) -> bool:
-    """One request with every event; true when PostHog answers 200."""
+def post(items: list[Item], identity: str = "") -> bool:
+    """One request with every event, from IDENTITY (empty: the anonymous id of the device); true when PostHog answers
+    200."""
     message = urllib.request.Request(
         URL,
-        data=request(items, device_id()),
+        data=request(items, identity or device_id()),
         headers={"Content-Type": "application/json", "User-Agent": "OpenThinRDP"},
     )
     try:
@@ -115,6 +117,9 @@ def _mark(data: Data, week: bool, sent: set[str]) -> None:
 def send(data: Data, level: str) -> None:
     """When: what went wrong at once (the first error at the next report, more of them together, at most a send every 10
     minutes); the week every 7 days, and at once after an update."""
+    # looking costs a read of the whole journal of a week: with no Internet, not again at every report
+    if data.now - data.stamps.time("stats-failed") < 3600:
+        return
     week = data.week_due()
     sent_errors = data.stamps.time("stats-errors-sent")
     if not week and _errors_wait(data, sent_errors):
@@ -122,9 +127,24 @@ def send(data: Data, level: str) -> None:
     items = data.everything(level, week, max(data.week_since(), sent_errors))
     # nothing to send (errors only, or nothing went wrong): the week is checked
     if items and not post(items):
-        data.stamps.forget("stats-errors-checked")  # no Internet: tried again at the next report
+        data.stamps.forget("stats-errors-checked")  # no Internet: the same errors go when it is tried again
+        data.stamps.set("stats-failed", data.now)
         return
     _mark(data, week, {event for event, _, _ in items})
+
+
+def send_report(data: Data, level: str) -> bool:
+    """The whole report of the last hardware test, as the screen shows it. With the data off it is the only thing sent,
+    tied to nothing: an id of its own that is not kept, no site."""
+    if not (report := files.read(paths.LOG / paths.SELFTEST_LOG)):
+        return False
+    items: list[Item] = [*data.base("otr_hardware_report"), ("otr_hardware_report", "report", report)]
+    identity = ""
+    if level == "off":
+        items, identity = [item for item in items if item[1] != "site"], str(uuid.uuid4())
+    sent = post(items, identity)
+    events.event(f"hardware report {'sent' if sent else 'not sent'} to the project")
+    return sent
 
 
 def level(settings: conf.Layers, given: str = "") -> str:
@@ -147,6 +167,8 @@ def forget() -> None:
 def main(arguments: list[str]) -> int:
     given = level(conf.Layers(), os.environ.get("OTR_STATS_ANON", ""))
     data = Data(printing=arguments[:1] == ["--print"])
+    if arguments[:1] == ["--report"]:
+        return 0 if send_report(data, given) else 1
     if data.printing:
         items = data.everything(given, True, data.week_since())
         sys.stdout.write("".join(f"{event} {key}={value}\n" for event, key, value in items))

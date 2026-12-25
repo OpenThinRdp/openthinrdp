@@ -18,6 +18,7 @@ say() {
 P=""
 { read -r P <"$M"; } 2>/dev/null
 [ -n "$P" ] && [ -f "$P/install.sh" ] || {
+  say "software update: cut off, its package is gone: left to the updater"
   rm -f "$M" "$M.tries"
   exit 0
 }

@@ -74,7 +74,7 @@ class Finish(debs.Mirror):
         during: list[str] = []
         self.replace(mock.patch.object(finish.apt, "remove", lambda *_: during.append(self.held())))
         self.finish(INTEL)
-        self.assertEqual(during, ["update_initramfs=no"] * 2)
+        self.assertEqual(during, ["update_initramfs=no # held by OpenThinRDP"] * 2)
 
     def test_the_site_before_the_settings_of_the_live_system(self) -> None:
         done: list[str] = []

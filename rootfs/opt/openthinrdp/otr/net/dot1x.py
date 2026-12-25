@@ -95,9 +95,9 @@ def _openssl(secret: str, *arguments: str) -> str:
 
 
 def _pem(text: str, kind: str) -> str:
-    return "".join(
-        m[0] + "\n" for m in re.finditer(rf"-----BEGIN {kind}-----\n.*?\n-----END {kind}-----", text, re.DOTALL)
-    )
+    # a block does not go past the dashes of another: many beginnings without end cost no more than one
+    whole = rf"-----BEGIN {kind}-----\n(?:(?!-----).)*\n-----END {kind}-----"
+    return "".join(m[0] + "\n" for m in re.finditer(whole, text, re.DOTALL))
 
 
 def _unpack(room: Path, sent: str) -> tuple[str, str]:

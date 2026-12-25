@@ -7,7 +7,6 @@ taken out of the device gives nothing. Else they are files of root. A secret nev
 log."""
 
 import shutil
-import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,22 +46,12 @@ def creds(*arguments: str, data: bytes = b"") -> bytes | None:
     global _silent_until
     if time.monotonic() < _silent_until:
         return None
-    try:
-        done = subprocess.run(
-            ["systemd-creds", *arguments],
-            input=data,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=TPM_LONGEST,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
+    sent = data.decode(files.ENCODING, files.ERRORS)
+    done = shell.run("systemd-creds", *arguments, stdin=sent, timeout=TPM_LONGEST)
+    if done.returncode == shell.TOO_LONG:
         _silent_until = time.monotonic() + SILENT
         events.event(f"TPM: no answer in {TPM_LONGEST} s, not asked again for {SILENT // 60} minutes")
-        return None
-    except OSError:
-        return None
-    return done.stdout if done.returncode == 0 else None
+    return files.to_bytes(done.stdout) if done.returncode == 0 else None
 
 
 def setting() -> str:

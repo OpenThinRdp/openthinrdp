@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from collections.abc import Iterator
 from pathlib import Path
+from unittest import mock
 
 import fakes
 from otr import paths, texts
@@ -80,6 +81,12 @@ def of_the_code() -> set[str]:
             elif isinstance(node, ast.Constant):
                 found.update(key for key in constants(node) if FAMILY.fullmatch(key))
     return found
+
+
+class Command(unittest.TestCase):
+    def test_without_a_key_the_usage(self) -> None:
+        with mock.patch("sys.stderr"):
+            self.assertEqual(texts.main([]), 2)
 
 
 class Image(unittest.TestCase):

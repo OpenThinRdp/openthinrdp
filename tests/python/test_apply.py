@@ -55,6 +55,18 @@ class Steps(unittest.TestCase):
         apply.want(True, "off")
         self.assertEqual(self.ran[-3::2], ["systemctl enable off", "systemctl start --no-block off"])
 
+    def test_the_cable_is_watched_with_a_fixed_address_on_networkd_alone(self) -> None:
+        for mode, moved, wanted in (("static", True, True), ("dhcp", True, False), ("static", False, False)):
+            with (
+                self.subTest(mode=mode, moved=moved),
+                mock.patch.object(apply.network_apply, "apply"),
+                mock.patch.object(apply.network_apply, "switched", return_value=moved),
+                mock.patch.object(apply.shell, "apart", return_value=True),
+                mock.patch.object(apply, "want") as want,
+            ):
+                apply.network(self.run_of(NETMODE=mode))
+            want.assert_called_once_with(wanted, "openthinrdp-cable.path")
+
     def test_written_only_when_changed(self) -> None:
         for name, step, settings, file, text, then in (
             (

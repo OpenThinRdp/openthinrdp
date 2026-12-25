@@ -18,7 +18,7 @@ VERSION = re.compile(r"[0-9A-Za-z._-]+")
 
 
 def say(status: str) -> None:
-    files.write(STATUS, f"{status}\n")
+    files.update(STATUS, f"{status}\n")
 
 
 def now() -> str:

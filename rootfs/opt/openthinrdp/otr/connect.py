@@ -60,7 +60,7 @@ async def lacking(settings: conf.Layers) -> str:
     if any("linkdown" not in route for route in routes) and await own_ip():
         return ""
     found = hardware.network()
-    if any(found.attribute(nic, "carrier") == "1" for nic in found.wired):
+    if any(net.carrier(nic) for nic in found.wired):
         return "cable"
     return "wifi" if settings.get("WIFI") == "on" and found.wifi else "none"
 

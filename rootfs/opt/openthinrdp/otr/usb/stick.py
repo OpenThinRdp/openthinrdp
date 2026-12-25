@@ -12,65 +12,38 @@ A refusal is a line "ERROR=why" and an exit code: 2 a size, 3 not one of the dis
 use."""
 
 import hashlib
-import json
 import mmap
 import os
 import sys
-from collections.abc import Iterator
-from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
 from .. import conf, events, files, hardware, shell
 from ..refused import Refused
-from . import MEDIA, redirected
+from . import disks, redirected
 
 SECTOR, MIB = 512, 1 << 20
 BLOCK = 4 * MIB
 USAGE = "usage: run usb.stick list | write DEV BYTES | sum DEV BYTES"
 
 
-@dataclass(frozen=True)
-class Disk:
-    node: str  # /dev/sdb
-    size: int
-    model: str
-    mounts: dict[str, list[str]]  # of the disk and of all that is on it (partitions, LVM, LUKS): node -> folders
+def usb_disks() -> list[disks.Disk]:
+    return [disk for disk in disks.read() or [] if disk.transport == "usb"]
 
 
-def _mounts(found: dict) -> Iterator[tuple[str, list[str]]]:
-    yield found["name"], [where for where in found["mountpoints"] if where]
-    for part in found.get("children", []):
-        yield from _mounts(part)
-
-
-def usb_disks() -> list[Disk]:
-    said = shell.output("lsblk", "--json", "-bpo", "NAME,TYPE,TRAN,SIZE,MODEL,MOUNTPOINTS")
-    return [
-        Disk(
-            found["name"],
-            int(found["size"] or 0),
-            "".join(c for c in found["model"] or "" if c.isprintable()).strip(),
-            dict(_mounts(found)),
-        )
-        for found in json.loads(said or '{"blockdevices": []}')["blockdevices"]
-        if found["type"] == "disk" and found["tran"] == "usb"
-    ]
-
-
-def writable(settings: conf.Layers) -> dict[str, Disk]:
-    """Never a disk with something mounted outside /media (the system, the live medium, its settings, the swap), nor one
-    Windows uses: then it is no disk of this device."""
+def writable(settings: conf.Layers) -> dict[str, disks.Disk]:
+    """Never a disk of the running system (the live medium too), nor one Windows uses: then it is no disk of this
+    device."""
     return {
         disk.node: disk
         for disk in usb_disks()
         if disk.size
-        and all(where.startswith(MEDIA) for folders in disk.mounts.values() for where in folders)
+        and not disk.system
         and not redirected(hardware.usb_of(hardware.SYS / "class/block" / Path(disk.node).name), settings)
     }
 
 
-def _checked(node: str, size: str) -> tuple[Disk, int]:
+def _checked(node: str, size: str) -> tuple[disks.Disk, int]:
     if not files.digits(size) or not int(size) or int(size) % SECTOR:
         raise Refused(2, "a size in sectors")
     disk = writable(conf.Layers()).get(node)

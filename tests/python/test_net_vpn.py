@@ -8,7 +8,7 @@ from unittest import mock
 import fakes
 from fakes import layers
 from otr import secret
-from otr.net import openvpn, tailscale, tunnel, vpn, wg
+from otr.net import openvpn, render, tailscale, tunnel, vpn, wg
 
 CLIENT = "client\nremote vpn.example.test 1194\n"
 # what openvpn(8) has to run a program, load code, write a file or send the output elsewhere
@@ -219,6 +219,39 @@ class Tailscale(Room):
             ):
                 vpn.check(layers(VPN="tailscale"))
                 self.assertEqual(bool(ups), again)
+
+
+class AfterASwitchOff(Room):
+    """The tunnel was up when the device was switched off: /run is empty, resolv.conf still has its servers."""
+
+    def test_vpn_off_puts_back_what_is_kept_on_the_disk(self) -> None:
+        self.assertEqual(tunnel.RESOLV_BEFORE.parent, tunnel.paths.STATE)
+        resolv = self.room / "resolv.conf"
+        resolv.write_text(f"{tunnel.OURS}\nnameserver 10.8.0.1\n")
+        (self.room / "before").write_text("nameserver 192.0.2.1\n")
+        fakes.patch_all(
+            self,
+            (
+                (tunnel, "RESOLV", resolv),
+                (tunnel, "RESOLV_BEFORE", self.room / "before"),
+                (tunnel, "ROOM", self.room),
+                (vpn, "STATE", self.room / "state"),
+                *((kind, "stop", lambda: None) for kind in vpn.KINDS.values()),
+            ),
+        )
+        vpn.apply(layers(VPN="off"))
+        self.assertEqual(resolv.read_text(), "nameserver 192.0.2.1\n")
+
+
+class Routes(unittest.TestCase):
+    def test_the_bits_of_the_host_do_not_count_for_either_kind(self) -> None:
+        settings = layers(VPN_ROUTES="010.1.2.3/24", VPN_ADDRESS="10.0.0.2/32")
+        netdev, network = render.wireguard(settings, "k", "", "192.0.2.1:1")
+        self.assertIn("AllowedIPs=10.1.2.0/24\n", netdev)
+        self.assertIn("Destination=10.1.2.0/24\n", network)
+        with mock.patch.object(openvpn.ACCOUNT.__class__, "read", lambda _: None):
+            words = openvpn.command(settings)
+        self.assertIn("--route 10.1.2.0 255.255.255.0", " ".join(words))
 
 
 if __name__ == "__main__":

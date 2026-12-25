@@ -83,7 +83,7 @@ def judge(unc: str, folder: Path, code: int, error: str) -> tuple[str, str]:
 
 
 def test(form: dict[str, str], settings: conf.Layers) -> tuple[str, str]:
-    if started_by_kiosk() and (why := pin.refusal(form.get("SETTINGS_PIN", ""), "share-test.sh")):
+    if started_by_kiosk() and (why := pin.check(form.get("SETTINGS_PIN", ""), "share-test.sh").value):
         return why, ""
     unc = form.get("MGMT_SHARE", "").replace("\\", "/")
     if not re.match(r"//[^/\s]+/[^/\s]", unc):
