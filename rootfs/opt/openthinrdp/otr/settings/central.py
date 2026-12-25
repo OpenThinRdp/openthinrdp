@@ -1,7 +1,6 @@
 """What the management folder sets for this device: the last copies the report took, and how the device is set up."""
 
 import re
-
 from pathlib import Path
 
 from .. import conf, files, paths
