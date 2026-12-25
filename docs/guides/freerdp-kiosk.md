@@ -89,6 +89,5 @@ The whole path, up to a managed fleet: [getting started](getting-started.md).
 
 ### Can I use my own FreeRDP options?
 
-Yes: `RDP_EXTRA` adds `xfreerdp3` options to every session, and a device can keep its FreeRDP as it is with
-`/etc/openthinrdp/freerdp-pinned`.
+Yes: `RDP_EXTRA` adds `xfreerdp3` options to every session.
 

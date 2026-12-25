@@ -2,7 +2,9 @@
 that come with it (FreeRDP and the others built here).
 
     run updates.packages listed|carried   for install.sh, in the folder of the package of an update. carried: 1 when
-                                          nothing of the update may follow, the last line says why"""
+                                          nothing of the update may follow, the last line says why
+    run updates.packages freerdp          1 when the FreeRDP installed is not one of this version: an image without it
+                                          is not built"""
 
 import shutil
 import sys
@@ -21,7 +23,9 @@ OLD_KIOSK = paths.HOME / "kiosk.sh"
 OLD_NETWORK = Path("/usr/sbin/ifup")
 SECURE_BOOT = ("shim-signed", "grub-efi-amd64-signed")
 TPM = "tpm2-openssl"  # its provider: PIN and badge sign-in
-PINNED = paths.ETC / "freerdp-pinned"  # FreeRDP stays as it is on this device; the reason is inside
+# the first FreeRDP of ours with all this version asks of it (/close-key, the events, /usb:delay): base and commit time of
+# image/freerdp, to be raised when the program comes to need a later commit
+FREERDP_NEEDED = "3.34.2~udp.202612250925"
 
 
 def _log(text: str) -> None:
@@ -129,9 +133,6 @@ def _for_here(deb: Path, here: dict[str, str], back: bool) -> bool:
     name, version, architecture = shown.split("\n")
     if architecture not in (device.architecture(), "all"):
         return False
-    if PINNED.exists() and ("freerdp" in name or "winpr" in name):
-        _log(f"{name} stays as it is, pinned: {files.value(PINNED)}")
-        return False
     has = here.get(name)
     return has != version if back else has is None or not work.reaches(has, version)
 
@@ -159,10 +160,19 @@ def _without_the_tpm(chosen: list[Path]) -> list[Path]:
     return chosen
 
 
+def freerdp() -> int:
+    """0 when the FreeRDP installed is one this version works with; else 1, and why as the last line."""
+    has = device.freerdp()
+    if has and work.reaches(has, FREERDP_NEEDED):
+        return 0
+    _log(f"ERROR: this version needs FreeRDP {FREERDP_NEEDED} or later, the device has {has or 'none'}")
+    return 1
+
+
 def carried(package: Path) -> int:
     newer = debs(package)
     if not newer:
-        return 0
+        return freerdp()
     before = apt.orphans()
     apt.refresh()
     if chosen := _without_the_tpm(newer):
@@ -178,7 +188,7 @@ def carried(package: Path) -> int:
         apt.sweep(before)
     except apt.Refused as why:
         _log(f"kept, {why}: what these packages left needed by nothing")
-    return 0
+    return freerdp()
 
 
 def main(arguments: list[str]) -> int:
@@ -187,7 +197,9 @@ def main(arguments: list[str]) -> int:
             return listed(Path.cwd())
         case ["carried"]:
             return carried(Path.cwd())
-    print("usage: run updates.packages listed | carried", file=sys.stderr)
+        case ["freerdp"]:
+            return freerdp()
+    print("usage: run updates.packages listed | carried | freerdp", file=sys.stderr)
     return 2
 
 

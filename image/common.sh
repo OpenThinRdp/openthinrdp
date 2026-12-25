@@ -119,14 +119,10 @@ freerdp_stamp() {
   (cd "$1" && cat freerdp.conf inside-*.sh ./*.patch ../debian-source.sh 2>/dev/null) | sha256sum | cut -c1-64
 }
 
-# freerdp_debs ARCH, run by the build scripts (HERE, ROOT and SITE set): out/freerdp/<commit> (-arm64) filled for a
-# site that takes OpenThinRDP's FreeRDP: the archive of the release, checked against its sums, else built here
+# freerdp_debs ARCH, run by the build scripts (HERE and ROOT set): out/freerdp/<commit> (-arm64) filled with
+# OpenThinRDP's FreeRDP: the archive of the release, checked against its sums, else built here
 freerdp_debs() {
   local arch=$1 suffix="" sums tar fd stamp
-  [ "$(
-    . "$SITE/build.conf"
-    echo "${FREERDP_FROM:-}"
-  )" = openthinrdp ] || return 0
   . "$HERE/freerdp/freerdp.conf"
   [ "$arch" = amd64 ] || suffix=-$arch
   sums=$HERE/freerdp/SHA256SUMS${suffix/-/.}

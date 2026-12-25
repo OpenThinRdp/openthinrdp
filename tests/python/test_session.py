@@ -51,6 +51,10 @@ class Reading(unittest.TestCase):
     def test_how_it_ended(self) -> None:
         p = told({"event": "ended", "code": 255, "error": "E", "info": SHUTTING_DOWN, "info_name": "I"})
         self.assertEqual(p.end, End(255, SHUTTING_DOWN, "E", "I"))
+        more = {"event": "ended", "code": 0, "error": "", "info": 0, "info_name": "", "udp_broke": True, "by": "key"}
+        self.assertEqual(told(more).end, End(0, udp_broke=True, by_key=True))
+        for said, address in (({"address": "2001:db8::1"}, "2001:db8::1"), ({}, "")):
+            self.assertEqual(told({"event": "answered", **said}).address, address)
 
     def test_silence_counts_from_the_window_on(self) -> None:
         self.assertEqual(told(to("a")).silent(100), 0)

@@ -31,13 +31,22 @@ ok "update: every migration says the version that made it needed, none older tha
     do dpkg --compare-versions "$v" ge "$(sed -n "s/^FROM_MIN=//p" $IS)" ||
   exit 1; done )'
 rm -rf $FM
+ok "update: the close key of the last session of the kiosk of before keeps the library that reads it" \
+  '( C=$(mktemp -d)
+  trap "rm -rf $C" EXIT; mkdir $C/lib
+  printf "cfg() { :; }\n" >$C/lib/common.sh
+  echo ". /opt/openthinrdp/lib/common.sh" >$C/rdp-action.sh
+  eval "$(fn $IS keep_close_key)"; must() { "$@"; }
+  OTR=$C; keep_close_key
+  grep -q "^cfg()" $C/lib/kiosk-common.sh && grep -qx ". /opt/openthinrdp/lib/kiosk-common.sh" $C/rdp-action.sh &&
+    : >$C/lib/common.sh && keep_close_key && grep -q "^cfg()" $C/lib/kiosk-common.sh )'
 ok "update: every script of 0.4.x no longer shipped leaves the device, with the update or with the next session" \
   '( C=$(mktemp -d)
   trap "rm -rf $C" EXIT; mkdir $C/lib
   for f in apply auto-update background boot branding browser browser-install browser-policy central-apply firmware \
     install-finish keep-session-log kiosk need persist report schedule secrets security-updates site-stick stats ui \
     usb-eject usb-hold usb-mount vncbridge wifi-broadcom wol lib/browsers lib/eap lib/kiosk-rdp lib/lang lib/netif \
-    lib/report-status lib/secrets lib/signatures lib/usb; do
+    lib/report-status lib/secrets lib/signatures lib/usb rdp-action; do
     case $f in background | ui | vncbridge) : >$C/$f.py ;; *) : >$C/$f.sh ;; esac
   done
   : >$C/openbox-rc.xml

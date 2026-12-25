@@ -447,9 +447,9 @@ Bash with Gpg4win; the folder mounted or reachable as a path):
 management/publish/make-update.sh -v 2026.10.1 -k it@example.com -o /mnt/thinclients
 ```
 
-`-d <folder>` adds `.deb` files (e.g. your own FreeRDP build, installed only when newer); `-s image/site`
-ships your site files too. To keep FreeRDP as it is on one device, create `/etc/openthinrdp/freerdp-pinned`
-with the reason inside.
+`-d <folder>` adds `.deb` files (installed only when newer); `-s image/site` ships your site files too. An update
+whose FreeRDP cannot be installed on a device is not installed on it at all: the device stays on its version and says
+why.
 
 ### Post-quantum signatures
 

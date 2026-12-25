@@ -1,14 +1,12 @@
 """An operation done by a program of the device, run as root."""
 
 import os
-import re
 import selectors
 import signal
 import subprocess
 import time
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import cast
 
 from .. import files, paths
 from .fields import Check
@@ -16,12 +14,6 @@ from .fields import Check
 GRACE = 10  # seconds a program has to put things back once told to stop
 TOO_LONG = 124  # the code of a program stopped at its limit
 CHUNK = 65536  # what a pipe holds: one read after the end takes all that is left
-
-
-def _field_of(word: str) -> str:
-    """The name of the field a word is as a whole ("{ids}" is "ids"); "" for any other word."""
-    found = re.fullmatch(r"\{(\w+)\}", word)
-    return found[1] if found else ""
 
 
 @dataclass(frozen=True)
@@ -35,11 +27,8 @@ class Script:
     with_errors: bool = False  # what it says on its error output goes to the kiosk too, not to the journal
 
     def command(self, given: Mapping[str, object]) -> list[str]:
-        command = [str(paths.HOME / self.words[0])]  # an absolute path stays as it is
-        for word in self.words[1:]:
-            value = given.get(_field_of(word))
-            command += cast(list[str], value) if isinstance(value, list) else [word.format_map(given)]
-        return command
+        program, *words = self.words  # an absolute path stays as it is
+        return [str(paths.HOME / program), *(word.format_map(given) for word in words)]
 
     def run(self, given: Mapping[str, object], caller: Mapping[str, str]) -> Iterator[str]:
         """The lines it writes, as they come. Returns its exit code."""

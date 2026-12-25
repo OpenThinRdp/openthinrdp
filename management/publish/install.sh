@@ -138,12 +138,20 @@ copy_tree() {
     find . ! -type d -regex "$PROGRAMS" -print0
   )
 }
+# The session open in the kiosk of before 0.5.0 has a FreeRDP that runs rdp-action.sh of before at the close key, and
+# that reads the settings with the library of before (cfg): kept under a name that goes with the rest of that kiosk
+keep_close_key() {
+  [ -e $OTR/rdp-action.sh ] && grep -q '^cfg()' $OTR/lib/common.sh || return 0
+  must cp -a $OTR/lib/common.sh $OTR/lib/kiosk-common.sh
+  must sed -i 's|/lib/common\.sh$|/lib/kiosk-common.sh|' $OTR/rdp-action.sh
+}
 copy_files() {
   find rootfs -name __pycache__ -prune -exec rm -rf {} + # of the programs that ran from here
   must chmod -R u=rwX,go=rX rootfs
   # the kiosk of before 0.5.0 asks root through sudo until its last session is over (openthinrdp-session.service
   # removes this)
   [ ! -e $OTR/kiosk.sh ] || must cp -a /etc/sudoers.d/openthinrdp /etc/sudoers.d/openthinrdp-before
+  keep_close_key
   must copy_tree
   chmod 755 $OTR/*.sh $OTR/run
   chmod 0440 /etc/sudoers.d/openthinrdp

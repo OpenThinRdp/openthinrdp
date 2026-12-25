@@ -3,7 +3,6 @@ one thing; the first that has something to say ends the run, with who ended it (
 itself."""
 
 import asyncio
-import functools
 import time
 from collections.abc import Coroutine
 from typing import Any
@@ -20,15 +19,7 @@ from .progress import Stage, Traffic
 NO_DESKTOP = 150  # seconds for an attempt; a machine that starts takes one or two minutes
 SILENT = 60  # seconds without a word of an open session: stuck, stopped or without its server
 NO_UDP = 10  # seconds after the window for the UDP tunnel, when only UDP is allowed
-NO_EVENTS = 10  # ours says which server it connects to at once
-RELEASE = 15  # seconds after the window for the USB devices held for the desktop
 Watch = Coroutine[Any, Any, Hand | None]
-
-
-async def release_usb() -> None:
-    """A release still pending must not hit the next connection."""
-    if paths.USB_HELD.is_file() and paths.USB_HELD.stat().st_size:
-        await client.request("usb.release")
 
 
 async def button(busy: Busy) -> Hand:
@@ -36,27 +27,14 @@ async def button(busy: Busy) -> Hand:
     return Hand.CANCEL
 
 
-@functools.cache
-def _older_package_said() -> None:
-    events.event("FreeRDP says nothing of the session: an older package of it is installed")
-
-
-def _no_events(freerdp: Client, limit: asyncio.Timeout) -> None:
-    """A FreeRDP without the events says nothing: then there is no telling that the desktop came, so no time limit."""
-    if freerdp.progress.server is None and freerdp.process and freerdp.process.returncode is None:
-        limit.reschedule(None)
-        _older_package_said()
-
-
 def _cancel(timer: asyncio.TimerHandle | None) -> None:
     if timer:
         timer.cancel()
 
 
-async def to_window(freerdp: Client, busy: Busy, desk: Desk, limit: asyncio.Timeout) -> None:
+async def to_window(freerdp: Client, busy: Busy, desk: Desk) -> None:
     """The steps on the screen, from what FreeRDP says, until the window is there or FreeRDP ends."""
     loop = asyncio.get_running_loop()
-    silent = loop.call_later(NO_EVENTS, _no_events, freerdp, limit)
     later = None
     try:
         async for progress in freerdp.events():
@@ -71,7 +49,6 @@ async def to_window(freerdp: Client, busy: Busy, desk: Desk, limit: asyncio.Time
                 # still on the broker after 5 s: it prepares the machine, usually starting it
                 later = loop.call_later(5, busy.say, desk.texts.show("P_VMSTART"), 45)
     finally:
-        silent.cancel()
         _cancel(later)
 
 
@@ -82,7 +59,7 @@ async def opened(freerdp: Client, who: Who, desk: Desk, person: Person, settings
         _follow(freerdp, who, desk, udp_only=udp_only),
         _silent(freerdp, who),
         _clock(who),
-        _devices(who, desk, person),
+        _webcams(who, desk, person),
         _leave(who, desk, settings),
     )
 
@@ -112,7 +89,7 @@ async def learn(who: Who, settings: conf.Layers, address: str) -> None:
         await client.request("password.keep", user=who.user, password=who.secret)
     if central.setup_kind(settings) != "workgroup" or (not who.host and settings.get("WAKE_MAC")):
         return
-    if mac := await connect.learnable_mac(address):
+    if address and (mac := await connect.learnable_mac(address)):
         await client.request("wake.learn", host=who.computer(settings), mac=mac)
 
 
@@ -124,7 +101,7 @@ async def _follow(freerdp: Client, who: Who, desk: Desk, *, udp_only: bool) -> H
         if not said and ready and ready - window < 300:
             said = True
             events.event(f"desktop of {who.user} ready {ready - window:.1f} s after the window")
-        if progress.traffic.samples:
+        if progress.traffic.first:
             (desk.run / paths.SESSION_QUALITY).write_text(quality(progress.traffic, progress.heard))
         if udp_only and not progress.udp and progress.heard - window >= NO_UDP:
             return Hand.NO_UDP
@@ -163,28 +140,21 @@ async def _clock(who: Who) -> Hand:
             return Hand.AGAIN
 
 
-async def _devices(who: Who, desk: Desk, person: Person) -> Hand:
-    """The USB devices held for the desktop, then the webcams: FreeRDP announces them to Windows only when it
-    connects."""
-    await asyncio.sleep(RELEASE)
+async def _webcams(who: Who, desk: Desk, person: Person) -> Hand:
+    """FreeRDP announces the webcams to Windows only when it connects: another set of them needs another session."""
     with uevents.Changes("usb") as changes:
-        await release_usb()
-        return await _new_webcams(changes, who, desk, person)
-
-
-async def _new_webcams(changes: uevents.Changes, who: Who, desk: Desk, person: Person) -> Hand:
-    before = redirect.webcams()
-    while True:
-        await changes.next()
-        if redirect.webcams() == before:
-            continue
-        person.toast(desk.texts.show("CAM_RECONNECT"), 8)
-        await asyncio.sleep(3)  # a change must last
-        if (now := redirect.webcams()) != before:
-            events.event(
-                f"session of {who.user}: webcams changed ({before} to {now}), opened again so that Windows sees them"
-            )
-            return Hand.AGAIN
+        before = redirect.webcams()
+        while True:
+            await changes.next()
+            if redirect.webcams() == before:
+                continue
+            person.toast(desk.texts.show("CAM_RECONNECT"), 8)
+            await asyncio.sleep(3)  # a change must last
+            if (now := redirect.webcams()) != before:
+                events.event(
+                    f"session of {who.user}: webcams changed ({before} to {now}), opened again so that Windows sees them"
+                )
+                return Hand.AGAIN
 
 
 async def _leave(who: Who, desk: Desk, settings: conf.Layers) -> Hand:

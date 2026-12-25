@@ -18,6 +18,9 @@ from .usb import HID, MEDIA, SMARTCARD, SOUND, STORAGE, VIDEO, listed, only_stor
 
 DEV = Path("/dev")
 MOUNTS = Path("/proc/self/mountinfo")
+# seconds after the window before FreeRDP takes a USB device: Windows starts the devices of a new session together with
+# its display, and one that hangs then makes it close the session
+USB_DELAY = 15
 TOUCH_SEEN = paths.STATE / "touch-usb"  # written by otr/usb/touch.py
 # A device with such an interface stays here: (class, HID boot protocol). One line each.
 STAYS = {
@@ -51,7 +54,6 @@ class Devices:
     """What one connection gets."""
 
     usb: str = ""  # the /usb option of FreeRDP
-    held: tuple[str, ...] = ()  # the ids in it: they wait for the desktop (otr/usb/hold.py)
     serial: tuple[str, ...] = ()
     touch: bool = False
 
@@ -150,9 +152,9 @@ def usb_option(ids: Sequence[str], mode: str) -> str:
     another mode is passed again."""
     listed = "#".join(ids)
     if mode == "list":
-        return f"/usb:id:{listed}" if listed else ""
+        return f"/usb:id:{listed},delay:{USB_DELAY}" if listed else ""
     kept = "#08" if mode in ("disks", "auto") else ""
-    return f"/usb:auto{',id:' + listed if listed else ''},filter:03#09#0b#e0#01#0e{kept}"
+    return f"/usb:auto{',id:' + listed if listed else ''},filter:03#09#0b#e0#01#0e{kept},delay:{USB_DELAY}"
 
 
 def serial_ports() -> tuple[str, ...]:
@@ -211,8 +213,7 @@ async def gather(settings: conf.Layers, reclaimed: set[str]) -> Devices:
         devices = read_usb()
     mode = settings.get("USB_MODE")
     ids = usb_ids(devices, mode, listed(settings, "USB_REDIRECT"), listed(settings, "USB_LOCAL"))
-    option = usb_option(ids, mode)
-    return Devices(option, tuple(ids) if option else (), serial_ports(), bool(touch_ids()))
+    return Devices(usb_option(ids, mode), serial_ports(), bool(touch_ids()))
 
 
 async def sound() -> str:

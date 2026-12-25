@@ -102,8 +102,7 @@ of the same key ([#14380](https://github.com/FreeRDP/FreeRDP/pull/14380)) and th
 
 The packages are built by `image/freerdp/build-debs.sh` (Debian's trixie-backports packaging, with
 `-DWITH_RDPEUDP=ON`). The image build downloads the prebuilt ones from the release named in `freerdp.conf`
-and checks them against `image/freerdp/SHA256SUMS`, or builds them when that file is missing. To use Debian's
-FreeRDP instead (TCP only), set `FREERDP_FROM=backports` in `build.conf`.
+and checks them against `image/freerdp/SHA256SUMS`, or builds them when that file is missing.
 
 ## Reporting
 

@@ -7,7 +7,7 @@ import enum
 import signal
 from dataclasses import dataclass, field, replace
 
-from .. import client, conf, connect, events, files, paths, redirect
+from .. import conf, connect, events, files, paths, redirect
 from ..freerdp import Client, Desk, Who, arguments, card_environment
 from ..net import ports
 from ..settings import central, values
@@ -15,7 +15,7 @@ from ..tasks import first
 from . import after, shell_seen, tell, watch
 from .after import Attempt, Hand, How, Memory, Next, Outcome, Step
 from .person import Message, Person, ok
-from .progress import Stage
+from .progress import End, Stage
 from .site_scripts import script_event
 from .waits import NETWORK, Cancelled, Waits
 
@@ -61,7 +61,6 @@ class _Attempts:
         self.seconds = 0.0  # of the last run
         self.server = ""  # the name FreeRDP was given
         self.answered = ("", "")  # a broker whose machine was not ready, and the name it was reached by
-        self.holding: asyncio.Task[client.Answer] | None = None  # the USB devices on their way out of Windows' start
 
     def _now(self) -> float:
         return asyncio.get_running_loop().time()
@@ -193,12 +192,9 @@ class _Attempts:
         finally:
             await freerdp.stop()
             (run / paths.SESSION_USER).unlink(missing_ok=True)
-            if self.holding:  # cancelled in the middle of it: only what is held can be given back
-                await self.holding
-            await watch.release_usb()
         progress = freerdp.progress
         machine = files.value(run / paths.SESSION_SERVER)
-        hand = hand or await self._ended_by_others(freerdp, settings, machine)
+        hand = hand or await self._ended_by_others(end, settings, machine)
         asked = "" if settings.get("RDP_GATEWAY") else machine
         known = bool(asked) and shell_seen.seen(asked)
         if asked and progress.stage >= Stage.DESKTOP and not known:
@@ -209,26 +205,25 @@ class _Attempts:
             progress.stage,
             self._now() - progress.reached[Stage.STARTED],
             hand,
-            mute=progress.server is None,
             close_button=settings.get("SESSION_BAR") == "on",
             knows_desktop=known,
             reconnection=self.again,
         ), asked
 
-    async def _ended_by_others(self, freerdp: Client, settings: conf.Layers, machine: str) -> Hand | None:
-        """FreeRDP ended: who else had a part in it, from the flags they leave, or its log."""
-        run = self.desk.run
-        # the key of SESSION_CLOSE_KEY (rdp-action.sh), an administrator from the manager
-        for name, hand in ((paths.CLOSED_BY_KEY, Hand.KEY), (paths.CLOSED_BY_MANAGER, Hand.MANAGER)):
-            if (run / name).exists():
-                (run / name).unlink()
-                return hand
-        return await self._udp_broke(freerdp, settings, machine)
+    async def _ended_by_others(self, end: End, settings: conf.Layers, machine: str) -> Hand | None:
+        """FreeRDP ended: who else had a part in it, as it says or as the manager left written."""
+        if end.by_key:
+            return Hand.KEY
+        flag = self.desk.run / paths.CLOSED_BY_MANAGER
+        if flag.exists():
+            flag.unlink()
+            return Hand.MANAGER
+        return await self._udp_broke(end, settings, machine)
 
-    async def _udp_broke(self, freerdp: Client, settings: conf.Layers, machine: str) -> Hand | None:
+    async def _udp_broke(self, end: End, settings: conf.Layers, machine: str) -> Hand | None:
         """FreeRDP ended because UDP went silent. A cable out or a machine that is gone silences it too, and says
         nothing of UDP: it is UDP that does not work here only when the machine still takes connections."""
-        if not freerdp.udp_broke():
+        if not end.udp_broke:
             return None
         if await ports.state(*values.host_port(machine or self.server), 3) != "open":
             return None
@@ -248,11 +243,11 @@ class _Attempts:
         with self.person.busy(t.show("P_TITLE"), words, t.show("CANCEL")) as busy:
             busy.say(words, 8)
             try:
-                async with asyncio.timeout(watch.NO_DESKTOP) as limit:
+                async with asyncio.timeout(watch.NO_DESKTOP):
 
                     async def opening() -> None:
                         await self._start(freerdp, settings, broker)
-                        await watch.to_window(freerdp, busy, self.desk, limit)
+                        await watch.to_window(freerdp, busy, self.desk)
 
                     return await first(watch.button(busy), opening())
             except TimeoutError:
@@ -271,9 +266,6 @@ class _Attempts:
                 "session on one screen"
             )
         events.event(f"sound: {await redirect.sound()}")
-        if devices.held:  # a device that hangs while Windows starts it must not hold up the display (otr/usb/hold.py)
-            self.holding = asyncio.create_task(client.request("usb.hold", ids=list(devices.held)))
-            await asyncio.shield(self.holding)
         (run / paths.SESSION_USER).write_text(f"{who.user}\n")
         environment = card_environment(run) if who.kind == "cert" else {}
         await freerdp.start(arguments(settings, who, self.server, desk, devices), environment)
@@ -301,10 +293,9 @@ class _Attempts:
             self.kept.helped = ""
         tell.signed_in(self.who.user, freerdp.progress, again=self.again)
         name, port = freerdp.progress.server or (self.server, values.RDP_PORT)
-        address = (await connect.addresses(name) or [name])[0]
-        (self.desk.run / paths.SESSION_SERVER).write_text(
-            f"[{address}]:{port}\n" if ":" in address else f"{address}:{port}\n"
-        )
+        address = freerdp.progress.address
+        host = address or name  # through a gateway or a proxy the name is all there is
+        (self.desk.run / paths.SESSION_SERVER).write_text(f"[{host}]:{port}\n" if ":" in host else f"{host}:{port}\n")
         with self.desk.window():
             remembering = asyncio.create_task(watch.learn(self.who, settings, address))
             script = asyncio.create_task(script_event("script.session", user=self.who.user, computer=name))
@@ -371,8 +362,7 @@ def _in_a_row(drops: int, last: Next, seconds: float) -> int:
 async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     """One run after another, until the session is not opened again."""
     settings = conf.Layers()
-    for name in (paths.CLOSED_BY_MANAGER, paths.CLOSED_BY_KEY):
-        (desk.run / name).unlink(missing_ok=True)
+    (desk.run / paths.CLOSED_BY_MANAGER).unlink(missing_ok=True)
     if settings.get("TRANSPORT") == "udp" and settings.get("RDP_GATEWAY"):
         events.event("TRANSPORT=udp with an RD Gateway: TCP used (FreeRDP carries no UDP through a gateway)")
     again, drops = False, 0

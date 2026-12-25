@@ -2,7 +2,7 @@
 
 import re
 
-from .. import device, paths, shell
+from .. import paths, shell
 from .about import Facts
 
 
@@ -13,14 +13,17 @@ def session(facts: Facts) -> str:
 
 
 def session_server(facts: Facts) -> str | None:
-    """The session host after the broker's redirect (address:port, written by the kiosk), by its name in the DNS. Read
-    as data: an address only, a name only of the letters of a host name."""
-    address = facts.kiosk(paths.SESSION_SERVER, 80).rpartition(":")[0].removeprefix("[").removesuffix("]")
-    if not facts.in_session or not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,3}){3}|[0-9a-fA-F:]{2,39}", address):
+    """The session host after the broker's redirect (address:port, written by the kiosk), by its name in the DNS;
+    through a gateway the kiosk has its name alone. Read as data: an address, or the letters of a host name."""
+    host = facts.kiosk(paths.SESSION_SERVER, 260).rpartition(":")[0].removeprefix("[").removesuffix("]")
+    named = r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}"
+    if not facts.in_session:
         return None
-    words = shell.output("getent", "hosts", address, timeout=3).split()
+    if not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,3}){3}|[0-9a-fA-F:]{2,39}", host):
+        return host if re.fullmatch(named, host) else None
+    words = shell.output("getent", "hosts", host, timeout=3).split()
     name = words[1] if len(words) > 1 else ""
-    return name if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}", name) else address
+    return name if re.fullmatch(named, name) else host
 
 
 def quality(facts: Facts) -> str | None:
@@ -34,8 +37,8 @@ def quality(facts: Facts) -> str | None:
 
 
 def transport(facts: Facts) -> str:
+    """The one in use: the last number of the quality line, which the kiosk writes from what FreeRDP says."""
     in_use = "no session"
     if facts.in_session:
-        in_use = "udp" if "xfreerdp3" in shell.output("ss", "-uanp") else "tcp"
-    udp = "" if "~udp" in device.freerdp() else ", FreeRDP without UDP"
-    return f"{facts.settings.get('TRANSPORT')} (in use: {in_use}{udp})"
+        in_use = "udp" if facts.kiosk(paths.SESSION_QUALITY, 256).split()[6:7] == ["1"] else "tcp"
+    return f"{facts.settings.get('TRANSPORT')} (in use: {in_use})"

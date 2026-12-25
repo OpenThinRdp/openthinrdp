@@ -8,6 +8,11 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## 0.5.0 (2026-12-24)
 
+- **Only the FreeRDP of OpenThinRDP**: the key that closes a session, the breakdown of UDP, the address of the computer
+  and the wait of the USB devices until the desktop are now in FreeRDP itself; the hub ports are no longer switched off.
+  An update whose FreeRDP cannot be installed is not installed at all. `FREERDP_FROM` in `build.conf` and
+  `/etc/openthinrdp/freerdp-pinned` are no longer read. In `SESSION_CLOSE_KEY` the key has the name X gives it
+  (`escape`, not `esc`).
 - **A page left open goes back by itself**: after 5 minutes without keyboard and mouse the settings, their PIN, the
   diagnostics, the Wi-Fi, Bluetooth and screens pages answer as Esc, and so does a message with one button; what was
   typed and not saved is lost. Never while something is at work, during an update or at the first start of a new

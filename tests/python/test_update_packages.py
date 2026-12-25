@@ -14,6 +14,7 @@ class OfAnUpdate(debs.Mirror):
     def setUp(self) -> None:
         super().setUp()
         self.said: list[str] = []
+        self.freerdp = packages.FREERDP_NEEDED + ".487442881+otr1"
         self.package = self.folder / "package"
         (self.package / "debs/amd64").mkdir(parents=True)
         (self.package / "debs/arm64").mkdir()
@@ -23,7 +24,7 @@ class OfAnUpdate(debs.Mirror):
             (work, "MISSING", self.folder / "missing"),
             (work, "DIR", self.folder),
             (packages.events, "event", self.said.append),
-            (packages, "PINNED", self.folder / "freerdp-pinned"),
+            (packages.device, "freerdp", lambda: self.freerdp),
             (packages, "OLD_KIOSK", self.folder / "kiosk.sh"),
             (packages, "OLD_NETWORK", self.folder / "ifup"),
             (packages, "GONE", ("otrtest-gone",)),
@@ -114,12 +115,13 @@ class OfAnUpdate(debs.Mirror):
         back = [deb.name for deb in packages.debs(self.package, back=True)]
         self.assertEqual(back, ["otrtest-old_2_all.deb"])
 
-    def test_freerdp_stays_as_it_is_where_it_is_pinned(self) -> None:
-        self.carries("otrtest-freerdp")
-        (self.folder / "freerdp-pinned").write_text("a reason\n")
-        code, said = self.run_it("carried")
-        self.assertEqual((code, self.installed()), (0, {}))
-        self.assertIn("otrtest-freerdp stays as it is, pinned: a reason\n", said)
+    def test_nothing_of_the_update_follows_without_its_freerdp(self) -> None:
+        for version in ("", "3.34.2~udp.202612222234.914868315+otr1", "3.15.0+dfsg-2.1+deb13u3"):
+            self.freerdp = version
+            with self.subTest(version):
+                code, said = self.run_it("carried")
+                self.assertEqual((code, self.run_it("freerdp")[0]), (1, 1))
+                self.assertIn(f"needs FreeRDP {packages.FREERDP_NEEDED} or later", said)
 
     def test_without_a_mirror_the_tpm_waits_and_the_rest_goes_in(self) -> None:
         self.replace(mock.patch.object(packages, "TPM", "otrtest-tpm"))

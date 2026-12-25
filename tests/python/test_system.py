@@ -66,7 +66,7 @@ class KnownToTheManager(unittest.TestCase):
         """The managers in use (over SSH) and the kiosk of before 0.5.0 (sudo, until its last session is over)."""
         manager = ("dot1x", "remote-screen", "signin-key", "site-key", "usb-stick", "vpn")
         kiosk_of_before = ("bt", "diag-bundle", "remember", "save-config", "selftest", "share-test", "wifi")
-        for name in (*manager, *kiosk_of_before, "rdp-action"):
+        for name in (*manager, *kiosk_of_before):
             with self.subTest(name):
                 said = (OTR / f"{name}.sh").read_text(encoding="utf-8")
                 run = re.search(r"(?m)^exec /opt/openthinrdp/run (\S+) \"\$@\"$", said)

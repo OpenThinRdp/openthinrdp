@@ -118,8 +118,8 @@ Settings: [docs/configuration.md](configuration.md#web-button-and-kiosk-page).
 OpenThinRDP. First, the image ships its own FreeRDP build with UDP, which Debian's packages would replace with a
 version without it. Second, the remote desktop client is the part users depend on: a new FreeRDP version can
 change how sessions, USB devices, smart cards or the graphics behave, and on a fleet a regression stops everyone
-at the same moment. So FreeRDP comes with OpenThinRDP releases, after testing on real devices, and you can still
-keep it as it is on one device (`/etc/openthinrdp/freerdp-pinned`).
+at the same moment. So FreeRDP comes with OpenThinRDP releases, after testing on real devices, and an update whose
+FreeRDP cannot be installed is not installed at all.
 
 **Why UDP on by default.** Over TCP, a busy server or a lossy line makes the screen fall behind; over UDP, Windows
 lowers quality instead. The transport is now part of FreeRDP ([#13608](https://github.com/FreeRDP/FreeRDP/pull/13608),

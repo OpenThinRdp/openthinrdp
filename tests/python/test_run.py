@@ -1,7 +1,6 @@
 """A whole sign-in: FreeRDP's end, what is tried again, what the person and the events are told."""
 
 import asyncio
-import time
 import unittest
 from collections.abc import Callable, Coroutine
 from pathlib import Path
@@ -96,17 +95,16 @@ class Session(Device):
         self.assertEqual(self.runs(), 1)
         self.said("session of frank taken over by another device after ")
 
-    def test_ended_on_the_device(self) -> None:
-        cases = (
-            ("kiosk.disconnect", Result.SIGN_IN, "disconnected from the manager"),
-            ("kiosk.userclose", Result.OVER, "closed on the device with the key"),
-        )
-        for flag, result, text in cases:
-            with self.subTest(flag):
-                self.turns(f"{DESKTOP}touch $FAKE/run/{flag}\n{ended(0)}")
-                self.assertEqual(self.sign_in(), result)
-                self.said(text)
-                self.assertFalse((self.run_folder / flag).exists())
+    def test_disconnected_from_the_manager(self) -> None:
+        self.turns(f"{DESKTOP}touch $FAKE/run/kiosk.disconnect\n{ended(0)}")
+        self.assertEqual(self.sign_in(), Result.SIGN_IN)
+        self.said("disconnected from the manager")
+        self.assertFalse((self.run_folder / "kiosk.disconnect").exists())
+
+    def test_closed_with_the_key_of_the_site(self) -> None:
+        self.turns(DESKTOP + ended(0, by="key"))
+        self.assertEqual(self.sign_in(), Result.OVER)
+        self.said("closed on the device with the key")
 
     def test_cancel_while_it_connects(self) -> None:
         self.turns(CONNECTING + "exec sleep 30\n")
@@ -129,31 +127,11 @@ class Session(Device):
             self.assertEqual(self.runs(), before)
         self.assertNotIn("desktop not available", self.events())
 
-    def test_devices_being_held_when_it_is_cancelled_are_given_back(self) -> None:
-        self.plug_scale()
-        order: list[str] = []
-
-        def slow(operation: str, **fields: object) -> client.Answer:
-            if operation == "usb.hold":
-                time.sleep(0.3)  # the button is pressed in the middle of it
-            order.append(operation)
-            return client.Answer()
-
-        self.patch(client, "ask", slow)
-        self.assertEqual(self.sign_in(Person(cancel_on="P_TITLE")), Result.SIGN_IN)
-        self.assertEqual((order, self.runs()), (["usb.hold", "usb.release"], 0))
-
-    def test_a_freerdp_that_says_nothing_still_ends_as_a_session(self) -> None:
-        self.turns(wait(100) + "exit 12\n")
-        self.assertEqual(self.sign_in(), Result.OVER)
-        self.assertEqual((self.runs(), self.person.asked), (1, []))
-
     def plug_scale(self) -> Path:
         device = self.folder / "sys/bus/usb/devices/1-1"
         device.mkdir(parents=True)
         (device / "idVendor").write_text("abcd\n")
         (device / "idProduct").write_text("0001\n")
-        (self.folder / "held").write_text("held\n")
         return device
 
     def test_no_desktop_in_time(self) -> None:
@@ -282,8 +260,7 @@ class Session(Device):
     def udp_goes_silent(self, machine: str) -> str:
         """The second session, after the first one ended by its silent UDP tunnel: how it asks for UDP."""
         self.patch(ports, "state", mock.AsyncMock(return_value=machine))
-        broke = 'echo "[WARN] - the UDP tunnel broke down, ending the connection" >> $FAKE/run/kiosk.log\n'
-        self.turns(DESKTOP + alive(udp=True) + broke + ended(147), DESKTOP + ended(12))
+        self.turns(DESKTOP + alive(udp=True) + ended(147, udp_broke=True), DESKTOP + ended(12))
         self.assertEqual(self.sign_in(), Result.OVER)
         self.assertIn("/multitransport:udp", self.arguments_of(1))
         return self.arguments_of(2)
@@ -298,14 +275,14 @@ class Session(Device):
         self.assertNotIn("watchdog", self.events())
         self.said("session of frank DROPPED after ")
 
-    def test_usb_devices_wait_for_the_desktop_and_a_new_webcam_reopens(self) -> None:
+    def test_a_new_webcam_reopens_the_session(self) -> None:
         device = self.plug_scale()
         self.turns(
             DESKTOP + f"for i in $(seq 40); do {wait(5).strip()}; {alive().strip()}; done\n", DESKTOP + ended(12)
         )
 
         async def webcam() -> None:
-            await asyncio.sleep(30)
+            await asyncio.sleep(10)
             camera = device / "1-1:1.0"
             (self.folder / "uvcvideo").mkdir()
             camera.mkdir()
@@ -321,7 +298,7 @@ class Session(Device):
 
         self.patch(uevents, "Changes", Changing)
         self.assertEqual(self.sign_in(), Result.OVER)
-        self.assertEqual(self.asked[:2], [("usb.hold", {"ids": ["abcd:0001"]}), ("usb.release", {})])
+        self.assertIn("/usb:auto,id:abcd:0001,filter:03#09#0b#e0#01#0e#08,delay:15", self.arguments_of(1))
         self.assertEqual(self.person.toasts, ["CAM_RECONNECT"])
         self.said("webcams changed ( to 1-1 abcd:0001), opened again", "session of frank opened again after ")
         self.assertNotIn("DROPPED", self.events())  # opened again on purpose: not counted as a drop

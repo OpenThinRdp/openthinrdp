@@ -6,7 +6,7 @@ from typing import cast
 
 from ..settings import save, values
 from ..settings.device import Device
-from .fields import ACCOUNT, HOST, LINE, MAC, USB_ID, YES_NO, Check, settings, several, text
+from .fields import ACCOUNT, HOST, LINE, MAC, YES_NO, Check, settings, text
 from .script import Script
 
 SYSTEMCTL = "/usr/bin/systemctl"
@@ -61,8 +61,6 @@ OPERATIONS: dict[str, Script | Function] = {
         ("run", "bluetooth", "remove", "{mac}"), {"mac": MAC, "pin": LINE}, "{pin}\n", seconds=600
     ),
     "usb.eject": Script(("run", "usb.eject"), seconds=300),  # a slow stick writes what is left
-    "usb.hold": Script(("run", "usb.hold", "hold", "{ids}"), {"ids": several(USB_ID, 64)}),
-    "usb.release": Script(("run", "usb.hold", "release")),
     "browser.install": Script(("run", "need", "chromium"), seconds=1800),
     "hardware.test": Script(("run", "health.selftest", "--save"), seconds=600),
     "diagnostics.collect": Script(("run", "health.bundle", "{why}"), {"why": text("device|watchdog")}, seconds=300),

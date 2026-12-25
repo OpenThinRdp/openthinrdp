@@ -90,16 +90,6 @@ ok "close key: written in FreeRDP's form (lower case, shift ctrl alt super, then
 ok "close key: Shift alone, no key, two keys or garbage refused" '! check x "SESSION_CLOSE_KEY=shift+q" &&
   ! check x "SESSION_CLOSE_KEY=ctrl+alt+" && ! check x "SESSION_CLOSE_KEY=ctrl+x+q" &&
   ! check x "SESSION_CLOSE_KEY=q" && ! check x "SESSION_CLOSE_KEY=ctrl+alt+é"'
-printf 'SESSION_CLOSE_KEY=ctrl+alt+q\n' >$OTR_CONF
-rm -f $OTR_KRUN/kiosk.userclose
-ok "rdp-action.sh: lists the combination, a press leaves the flag and keeps the keys from Windows, others nothing" \
-  '[ "$(bash $OTR/rdp-action.sh key)" = ctrl+alt+q ] &&
-  [ -z "$(bash $OTR/rdp-action.sh key ctrl+alt+x)" ] && [ ! -e $OTR_KRUN/kiosk.userclose ] &&
-    [ "$(bash $OTR/rdp-action.sh key ctrl+alt+q)" = key-local ] && [ -e $OTR_KRUN/kiosk.userclose ] &&
-  [ -z "$(bash $OTR/rdp-action.sh xevent)" ]'
-rm -f $OTR_KRUN/kiosk.userclose
-: >$OTR_CONF
-ok "rdp-action.sh: without a combination it watches nothing" '[ -z "$(bash $OTR/rdp-action.sh key)" ]'
 # --- more Wi-Fi networks (the main one, three more of the settings, up to 10 of the device itself)
 WC=/etc/wpa_supplicant/openthinrdp-wifi.conf
 rm -f $WC /etc/openthinrdp/wifi-known

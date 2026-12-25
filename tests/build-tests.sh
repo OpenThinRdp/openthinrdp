@@ -30,14 +30,19 @@ ok "ISO check: a system squashfs that cannot be read fails it (not \"no firmware
   grep -q "cannot be listed: Could not open" $BD/out'
 : >$BD/sys
 ok "ISO check: an empty list fails it" '! fwc && grep -q "cannot be listed" $BD/out'
-# the FreeRDP of an image: a value of build.conf nobody knows stops the build
+# the FreeRDP of an image: without ours it is not built
 frp() { (
-  apt-get() { echo "apt $*"; }
+  OTR=$BD/frp
   eval "$(fn /src/image/chroot.sh freerdp)"
-  FREERDP_FROM=$1 freerdp
+  freerdp
+  echo built
 ); }
-ok "image: FREERDP_FROM=debian takes Debian's FreeRDP, a value not known stops the build and installs nothing" \
-  '[[ $(frp debian) == "apt install"* ]] && ! o=$(frp bakports) && [[ $o != *"apt "* && $o == *"not known"* ]]'
+mkdir -p $BD/frp
+printf '#!/bin/sh\necho "$*" >%s/asked; exit $FRP\n' $BD/frp >$BD/frp/run
+chmod +x $BD/frp/run
+ok "image: no image without the FreeRDP of OpenThinRDP" \
+  '[ "$(FRP=0 frp)" = built ] && [ "$(cat $BD/frp/asked)" = "updates.packages freerdp" ] && ! o=$(FRP=1 frp) &&
+    [ -z "$o" ]'
 # the signature of a release, with keys of the test
 (
   export GNUPGHOME=$BD/gpg

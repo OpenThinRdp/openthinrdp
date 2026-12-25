@@ -29,7 +29,7 @@ that boots systemd (`docker run --privileged ... /sbin/init`) re-registers the b
 it starts, and arm64 programs no longer start (the labs of `tests/` mask that unit). `sudo systemctl restart systemd-binfmt` (or reinstalling
 `qemu-user-binfmt`) brings the entry back if it is gone; then build again.
 
-With `FREERDP_FROM=openthinrdp` (the default) the image needs the arm64 build of the FreeRDP of
+The image needs the arm64 build of the FreeRDP of
 `image/freerdp/freerdp.conf`. `build-rpi.sh` downloads it when `image/freerdp/SHA256SUMS.arm64` (absent until the arm64 archive of the pinned commit is attached to its release) names an archive of
 the release, otherwise it builds it first:
 
@@ -47,7 +47,7 @@ by nothing) and only checked again at the next run. To publish it, attach the ar
 `freerdp.conf` and put its line in `image/freerdp/SHA256SUMS.arm64`.
 
 The build options of `build.conf` apply as for the ISO (`LOCALE`, `TIMEZONE`, `KEYBOARD`, `ADMIN_PASSWORD_HASH`,
-`FREERDP_FROM`, `INCLUDE_BROWSER`, `EXTRA_FIRMWARE`), with two differences: `FIRMWARE` is about PCs and is ignored
+`INCLUDE_BROWSER`, `EXTRA_FIRMWARE`), with two differences: `FIRMWARE` is about PCs and is ignored
 (the Pi's own firmware is always there), `AUTO_INSTALL` has nothing to do (no installer).
 
 ### How the image is made
