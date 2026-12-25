@@ -1,7 +1,7 @@
 # OpenThinRDP: what each setting may hold. Read by the device (otr/settings) and by the manager (a copy next to it),
 # so the two check a value the same way. The defaults are in defaults.conf; docs/configuration.md describes each key.
 #
-#   @name REGEX                     a pattern (bash ERE and .NET read it the same; case-sensitive)
+#   @name REGEX                     a pattern (Python and .NET read it the same; case-sensitive)
 #   [TITLE]                         where the manager shows the keys that follow, under the text TITLE, a group that
 #                                   folds (the first one open); [-] = not shown
 #   %kind choice ...                a kind of choice used by several keys (below: onoff)

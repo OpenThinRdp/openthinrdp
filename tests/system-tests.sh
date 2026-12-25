@@ -51,7 +51,7 @@ ok "kiosk: with a PIN, a save without it or with a wrong one is refused, the rig
   [ "$(cfg TITLE)" != a ] && f=$(kf "TITLE=a\nSETTINGS_PIN=9999\n") && ! ksave $f >/dev/null &&
     f=$(kf "TITLE=a\nSETTINGS_PIN=1234\n") && ksave $f >/dev/null &&
   [ "$(cfg TITLE)" = a ] && ! grep -q "^SETTINGS_PIN=" $OTR_CONF &&
-    grep -q "settings: wrong PIN (save-config.sh for the kiosk account)" $OTR_EVENTS'
+    grep -q "settings: wrong PIN (settings page for the kiosk account)" $OTR_EVENTS'
 ok "kiosk: the same save from root (settings.folder, the first boot) needs no PIN" 'printf "TITLE=b\n" > "$T";
   $OTR/save-config.sh "$T" >/dev/null && [ "$(cfg TITLE)" = b ]'
 ok "kiosk: five wrong PINs lock the PIN for a minute, the right one included" 'for i in 1 2 3 4 5;

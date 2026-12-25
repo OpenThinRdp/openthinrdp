@@ -9,7 +9,7 @@ Everything that makes the image yours. Copy this folder to `image/site` (ignored
 - `splash.png` → boot splash and background: logo on the boot screen, about 640 px wide, transparent background; used
   as it is whatever the colours (without one, the project's logo: transparent on dark colours, on its dark card on light
   ones).
-- `ca/*.crt` → `/etc/openthinrdp/ca/`: certificate authorities trusted by the web button (PEM).
+- `ca/*.crt` → `/etc/openthinrdp/ca/`: certificate authorities trusted by the whole device (PEM).
 - `smb.cred` → `/etc/openthinrdp/smb.cred`: account for the management folder (`username=`, `password=`, `domain=`).
 - `update-key.asc` → `/etc/openthinrdp/update-key.asc`: public key that signs your updates (management/publish).
 - `update-key-mldsa.pem` → `/etc/openthinrdp/update-key-mldsa.pem`: its post-quantum half (ML-DSA-65), when you sign
@@ -19,4 +19,5 @@ Everything that makes the image yours. Copy this folder to `image/site` (ignored
 
 Missing files are simply left out: the project defaults are used.
 
-`smb.cred` ends up in every image: use an account that can only write the management folder.
+`smb.cred` ends up in every image: use an account that can read the management folder and write only its
+`status\` folder ([management.md](../../docs/management.md#account)).

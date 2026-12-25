@@ -20,6 +20,8 @@ from .work import VERSION
 INDEX = "LATEST.txt"
 SERVER = "https://github.com"
 LONGEST = 1800  # seconds for one file: a server that sends a trickle is cut
+# bytes of a file of the management folder: a package, or one that is read whole (an index, a signature, the notice)
+PACKAGE, SMALL = 2 << 30, 1 << 20
 
 
 def _copy(answer: IO[bytes], file: IO[bytes], end: float) -> None:
@@ -41,7 +43,7 @@ class Folder:
     def get(self, name: str, target: Path) -> bool:
         """The file NAME of this source as TARGET; False = it is not there."""
         try:
-            shutil.copyfile(self.root / name, target)
+            files.copy(self.root / name, target, PACKAGE if name.endswith(".tar.gz") else SMALL)
         except FileNotFoundError:
             return False
         except OSError as e:
@@ -116,16 +118,20 @@ class Index:
 
 def unpack(package: Path, folder: Path) -> bool:
     """FOLDER is there only when it is whole and on the disk: after a power cut the next start may run what is in it."""
-    new = Path(f"{folder}.new")
-    for old in (folder, new):
-        shutil.rmtree(old, ignore_errors=True)
+    new, old = Path(f"{folder}.new"), Path(f"{folder}.old")
+    for left in (new, old):
+        shutil.rmtree(left, ignore_errors=True)
     try:
         new.mkdir(parents=True)
         with tarfile.open(package) as tar:
             tar.extractall(new, filter="tar")
         os.sync()
+        # the one of an earlier try goes only now: an armed resume may be waiting for it (lib/resume.sh)
+        if folder.exists():
+            folder.rename(old)
         new.rename(folder)
     except (OSError, EOFError, tarfile.TarError):
         shutil.rmtree(new, ignore_errors=True)
         return False
+    shutil.rmtree(old, ignore_errors=True)
     return True

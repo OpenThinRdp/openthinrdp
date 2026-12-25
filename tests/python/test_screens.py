@@ -444,13 +444,81 @@ class Screens(unittest.TestCase):
         self.assertIn("/issues/new?labels=hardware-report&title=Hardware%20report", address)
         self.assertLess(len(address), 3000)
 
+    def browser_on_path(self) -> None:
+        """A program in the place of Chromium, the only thing not real: it says how it was started and stays until the
+        person closes it (the file "close")."""
+        program = self.folder / "bin/chromium"
+        program.parent.mkdir()
+        program.write_text(
+            f'#!/bin/sh\necho "$@" >{self.folder}/opened\n'
+            f"while [ ! -e {self.folder}/close ]; do sleep 0.05; done\n: >{self.folder}/closed-by-the-person\n"
+        )
+        program.chmod(0o755)
+        environment = {"PATH": f"{program.parent}:{os.environ['PATH']}", "HOME": str(self.folder)}
+        started = mock.patch.dict(os.environ, environment)
+        started.start()
+        self.addCleanup(started.stop)
+
+    def test_the_report_of_the_hardware_stays_open_until_the_person_closes_it(self) -> None:
+        self.browser_on_path()
+        (self.folder / "report.md").write_text("# Report\n")
+        self.patch((paths, "SELFTEST", self.folder / "report.md"))
+        opened, closed = self.folder / "opened", self.folder / "closed-by-the-person"
+
+        async def person() -> None:
+            await self.press("Send")
+            while not opened.exists():
+                await asyncio.sleep(0.05)
+            await asyncio.sleep(1)
+            (self.folder / "close").touch()
+
+        for button, chosen in (("none", ""), ("browser", ""), ("kiosk", ""), ("none", "firefox")):
+            with self.subTest(button=button, chosen=chosen):
+                for left in (opened, closed, self.folder / "close"):
+                    left.unlink(missing_ok=True)
+                page = "https://intranet.example.test" if button == "kiosk" else ""
+                self.values.update(WEB_BUTTON=button, KIOSK_URL=page, BROWSER=chosen)
+                self.go(text.check_hardware, person())
+                self.assertTrue(closed.exists(), "the program ended under the person")
+                self.assertNotIn("--kiosk", opened.read_text())
+
+    def test_where_only_some_sites_open_the_report_is_not_sent(self) -> None:
+        (self.folder / "report.md").write_text("# Report\n")
+        self.patch((paths, "SELFTEST", self.folder / "report.md"))
+        self.values["WEB_BUTTON"] = "app"
+
+        async def person() -> None:
+            await self.see("Close")
+            self.assertFalse([w for w in self.shown() if "GitHub" in str(getattr(w, "get_label", str)())])
+            await self.press("Close")
+
+        self.go(text.check_hardware, person())
+
+    def test_what_otrd_could_not_do_is_not_said_done(self) -> None:
+        (self.folder / "report.md").write_text("# The report of before\n")
+        self.patch((paths, "SELFTEST", self.folder / "report.md"))
+        self.answers["hardware.test"] = self.answers["diagnostics.collect"] = client.Answer(code=1)
+
+        async def tested() -> None:
+            await self.see("could not be tested")
+            await self.press("Close")
+
+        async def sent() -> None:
+            await self.press("Send to the administrator")
+            await self.see("could not be collected")
+            await self.press("Close")
+
+        self.go(text.check_hardware, tested())
+        self.go(text.show_diagnostics, sent())
+
     # beside a session
 
-    def test_usb_devices_are_said_and_the_stick_ejected(self) -> None:
+    def eject(self, answer: client.Answer, said: str) -> None:
+        """A stick mounted, a scanner plugged in, the button pressed: SAID is what the corner says then."""
         devices, mounts = self.folder / "bus/usb/devices", self.folder / "mounts"
         devices.mkdir(parents=True)
         mounts.write_text("/dev/sdb1 /media/stick vfat rw 0 0\n")
-        self.answers["usb.eject"] = client.Answer(lines=["BUSY stick"])
+        self.answers["usb.eject"] = answer
         Uevents.changed = asyncio.Queue()
         self.patch((hardware, "SYS", self.folder), (usb_corner, "MOUNTS", mounts), (uevents, "Changes", Uevents))
 
@@ -464,7 +532,7 @@ class Screens(unittest.TestCase):
             await self.shot("corner")
             button = [w for top in Gtk.Window.list_toplevels() for w in widgets(top) if isinstance(w, Gtk.Button)][-1]
             button.clicked()
-            await self.see("stick")
+            await self.see(said)
             running.cancel()
 
         async def screen(kiosk: state.Kiosk) -> None:
@@ -476,6 +544,15 @@ class Screens(unittest.TestCase):
         self.go(screen, person())
         self.assertIn("USB in the session: in Scanner", self.said)
         self.assertEqual(self.fields("usb.eject"), {})
+
+    def test_usb_devices_are_said_and_the_stick_ejected(self) -> None:
+        self.eject(client.Answer(lines=["BUSY stick"]), "stick")
+        self.assertIn("USB sticks removed from the corner: BUSY stick", self.said)
+
+    def test_a_removal_that_failed_is_not_said_safe(self) -> None:
+        # refused, cut by its time limit (one stick done, the other not) or broken: otrd answers a code
+        self.eject(client.Answer(code=1, lines=["OK one"]), "not pull it out")
+        self.assertFalse([line for line in self.said if "sticks removed" in line])
 
     def test_an_update_is_said_in_the_corner_until_it_is_over(self) -> None:
         done: list[int | None] = [40]

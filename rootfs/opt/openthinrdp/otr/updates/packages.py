@@ -4,6 +4,7 @@ that come with it (FreeRDP and the others built here).
     run updates.packages listed|carried   for install.sh, in the folder of the package of an update. carried: 1 when
                                           nothing of the update may follow, the last line says why"""
 
+import shutil
 import sys
 import time
 from collections.abc import Iterable
@@ -35,6 +36,38 @@ def _miss(names: Iterable[str], why: object) -> None:
     events.event(f"software update: packages missing, the device runs without them: {missing}")
 
 
+def _ours() -> Path:
+    """The .deb files of ours that could not be installed: tried again from there."""
+    return work.DIR / "waiting"
+
+
+def retry_missing() -> None:
+    """The packages the last update could not install, again at most once an hour. Debian has one of the name of ours
+    without our change (PIN and badge need it): that one is never installed in its place."""
+    missing, tried = files.value(work.MISSING).split(), work.DIR / "packages-retry"
+    if not missing or work.younger(tried, 3600):
+        return
+    tried.touch()
+    apt.finish()
+    apt.refresh()
+    ours = sorted(_ours().glob("*.deb"))
+    left = [] if ours else [name for name in missing if name == TPM]
+    wanted = [name for name in missing if name != TPM] + ours
+    if not wanted:
+        return
+    try:
+        apt.add(*wanted)
+    except apt.Refused:
+        return
+    if left:
+        files.write(work.MISSING, f"{' '.join(left)}\n")
+    else:
+        work.MISSING.unlink(missing_ok=True)
+    shutil.rmtree(_ours(), ignore_errors=True)
+    names = " ".join(name for name in missing if name not in left)
+    events.event(f"software update: the packages that were missing are installed now: {names}")
+
+
 def _wanted(package: Path) -> list[str]:
     """Those of the image that this device is to have. Not the Secure Boot chain on a PC started with a legacy BIOS:
     its installation removed it."""
@@ -45,6 +78,7 @@ def _wanted(package: Path) -> list[str]:
 
 def _add(wanted: list[str]) -> None:
     work.MISSING.unlink(missing_ok=True)
+    shutil.rmtree(_ours(), ignore_errors=True)
     here = apt.installed()
     # not resolved on a device still on the network of before 0.5.0 (net/migrate.py moves it at the next start): its
     # setup takes resolv.conf over at once
@@ -117,6 +151,9 @@ def _without_the_tpm(chosen: list[Path]) -> list[Path]:
         try:
             apt.cost("install", "--no-install-recommends", *chosen)
         except apt.Refused as why:
+            _ours().mkdir(parents=True, exist_ok=True)
+            for deb in set(chosen) - set(others):
+                shutil.copy(deb, _ours())
             _miss([TPM], why)
             return others
     return chosen

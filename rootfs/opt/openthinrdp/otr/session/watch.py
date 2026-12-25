@@ -8,8 +8,9 @@ import time
 from collections.abc import Coroutine
 from typing import Any
 
-from .. import client, conf, events, paths, redirect, tasks, uevents, x11
+from .. import client, conf, connect, events, paths, redirect, tasks, uevents, x11
 from ..freerdp import Client, Desk, Who
+from ..settings import central
 from ..tasks import alone, first
 from . import hang
 from .after import Hand
@@ -102,6 +103,19 @@ def quality(traffic: Traffic, now: float) -> str:
     return " ".join(str(n) for n in numbers) + "\n"
 
 
+async def learn(who: Who, settings: conf.Layers, address: str) -> None:
+    """The desktop opened: the password kept (otr/remember.py decides), and in a workgroup the MAC of the PC learnt for
+    Wake-on-LAN. Not after a PIN or a badge."""
+    if who.kind:
+        return
+    if settings.get("REMEMBER_PASSWORD") == "on":
+        await client.request("password.keep", user=who.user, password=who.secret)
+    if central.setup_kind(settings) != "workgroup" or (not who.host and settings.get("WAKE_MAC")):
+        return
+    if mac := await connect.learnable_mac(address):
+        await client.request("wake.learn", host=who.computer(settings), mac=mac)
+
+
 async def _follow(freerdp: Client, who: Who, desk: Desk, *, udp_only: bool) -> Hand | None:
     window = freerdp.progress.reached[Stage.WINDOW]
     said = False
@@ -132,7 +146,7 @@ async def _silent(freerdp: Client, who: Who) -> Hand | None:
     if freerdp.progress.end:
         await freerdp.stop()
         return None
-    return Hand.AGAIN
+    return Hand.STUCK
 
 
 async def _clock(who: Who) -> Hand:
@@ -153,8 +167,12 @@ async def _devices(who: Who, desk: Desk, person: Person) -> Hand:
     """The USB devices held for the desktop, then the webcams: FreeRDP announces them to Windows only when it
     connects."""
     await asyncio.sleep(RELEASE)
-    changes = uevents.Changes("usb")
-    await release_usb()
+    with uevents.Changes("usb") as changes:
+        await release_usb()
+        return await _new_webcams(changes, who, desk, person)
+
+
+async def _new_webcams(changes: uevents.Changes, who: Who, desk: Desk, person: Person) -> Hand:
     before = redirect.webcams()
     while True:
         await changes.next()

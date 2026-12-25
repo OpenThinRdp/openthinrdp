@@ -29,7 +29,7 @@ def of(user: str) -> str:
     except OSError:
         return ""
     short = user.lower().rpartition("\\")[2].partition("@")[0]
-    for line in (files.read(LISTED) or "").splitlines():
+    for line in files.lines(files.read(LISTED)):
         who, host, ip = [*line.split("|"), "", ""][:3]
         if who == short:
             return f"{host} ({ip})" if ip else host

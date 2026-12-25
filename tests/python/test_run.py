@@ -10,6 +10,7 @@ from unittest import mock
 from fakes import ANSWERED, CONNECTING, DESKTOP, Clock, Device, Person, Uevents, alive, ended, wait
 from otr import client, connect
 from otr.freerdp import Who
+from otr.session import shell_seen
 from otr.session.run import Kept, Result, session
 from otr.net import ports
 
@@ -184,7 +185,7 @@ class Session(Device):
     def test_a_badge_shown_leaves_the_session(self) -> None:
         self.turns(f"{DESKTOP}{wait(5)}touch $FAKE/tap\nexec sleep 30\n")
         self.tap_when(self.folder / "tap")
-        self.assertEqual(self.sign_in(who=Who("frank", PASSWORD, kind="password", person="7")), Result.SIGN_IN)
+        self.assertEqual(self.sign_in(who=Who("frank", PASSWORD, kind="password", person="7")), Result.BADGE)
         self.said("left the device after ", ": a badge was shown")
         self.assertEqual(self.badges.qsize(), 1)  # left for the sign-in screen
         self.assertNotIn("password.keep", [operation for operation, _ in self.asked])
@@ -322,7 +323,13 @@ class Session(Device):
         self.assertEqual(self.sign_in(), Result.OVER)
         self.assertEqual(self.asked[:2], [("usb.hold", {"ids": ["abcd:0001"]}), ("usb.release", {})])
         self.assertEqual(self.person.toasts, ["CAM_RECONNECT"])
-        self.said("webcams changed ( to 1-1 abcd:0001), opened again")
+        self.said("webcams changed ( to 1-1 abcd:0001), opened again", "session of frank opened again after ")
+        self.assertNotIn("DROPPED", self.events())  # opened again on purpose: not counted as a drop
+
+    def test_a_desktop_that_cannot_be_noted_does_not_end_the_session_in_error(self) -> None:
+        self.patch(shell_seen, "_file", lambda: self.folder / "no/such/file")
+        self.turns(DESKTOP + ended(12))
+        self.assertEqual(self.sign_in(), Result.OVER)
 
     def test_the_quality_of_a_session(self) -> None:
         self.turns(DESKTOP + "".join(wait(5) + alive(received=n * 100000, udp=True) for n in range(7)) + ended(12))

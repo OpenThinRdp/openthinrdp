@@ -40,6 +40,8 @@ SESSION_QUALITY = "kiosk.quality"  # the report
 CLOSED_BY_KEY = "kiosk.userclose"  # rdp-action.sh -> the session
 CLOSED_BY_MANAGER = "kiosk.disconnect"  # an administrator -> the session
 UDP_STALLED = "kiosk.udpstall"  # UDP broke down since the device started
+SIGNIN_KRB5 = "krb5-signin.conf"  # the Kerberos of a sign-in with a certificate
+SIGNIN_CA = "signin-ca.pem"  # the authority its domain controllers are checked with
 KEYBOARD = "kiosk.kbd"  # the layout X really has: the report
 
 KIOSK_USER = "kiosk"

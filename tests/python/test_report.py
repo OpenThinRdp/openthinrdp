@@ -2,6 +2,8 @@
 
 import hashlib
 import os
+import shutil
+import signal
 import tempfile
 import time
 import unittest
@@ -14,6 +16,7 @@ from otr.report import about, machine, parts, pictures, run, session, share, sta
 from otr.report.share import Share
 from otr.report.trust import Manifest, Mode, Refused, Trust, parse_manifest, says
 from otr.net import ports
+from otr.updates import source
 
 SHA = "a" * 64
 KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKey{} {}"
@@ -419,6 +422,63 @@ class Summary(Folder):
         os.utime(target, (0, 0))
         summary.write(self.share, text)
         self.assertGreater(target.stat().st_mtime, 0)
+
+
+class Hostile(Folder):
+    """Who can write in the folder puts there whatever they like."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        # a read that waits for ever ends the test
+        signal.signal(signal.SIGALRM, lambda *_: self.fail("the read did not end"))
+        signal.alarm(20)
+        self.addCleanup(signal.alarm, 0)
+
+    def huge(self, name: str, start: str) -> None:
+        self.put(name, start)
+        os.truncate(self.share.root / name, 100 << 20)
+
+    def test_a_huge_or_strange_status_of_another_device_is_left_out(self) -> None:
+        self.put("status/PC1.txt", "HOSTNAME=PC1\n")
+        self.huge("status/evil.txt", "HOSTNAME=evil\n")
+        os.mkfifo(self.share.root / "status/pipe.txt")
+        (self.share.root / "status/folder.txt").mkdir()
+        self.huge("status/SUMMARY.csv", "old\n")
+        with mock.patch.object(share.Share, "put", lambda _, source, name: shutil.copy(source, self.share.root / name)):
+            summary.write(self.share, "HOSTNAME=PC1\n")
+        written = (self.share.root / "status/SUMMARY.csv").read_text(encoding="utf-8-sig")
+        self.assertEqual([line.split(";")[1] for line in written.splitlines()[1:]], ['"PC1"'])
+
+    def test_a_huge_file_of_the_settings_is_not_taken(self) -> None:
+        self.huge("config/common.conf", "A=1\n")
+        os.mkfifo(self.share.root / "config/pipe.conf")
+        self.assertIsNone(self.share.take("config/common.conf"))
+        self.assertIsNone(self.share.take("config/pipe.conf"))
+
+    def test_a_huge_index_or_signature_of_the_updates_is_no_answer(self) -> None:
+        for name in ("LATEST.txt", "LATEST.txt.sig", "NOTICE.txt"):
+            self.huge(name, "version=9\n")
+            with self.assertRaises(source.Silent):
+                source.Folder(self.share.root).get(name, self.dir / "copy")
+            self.assertFalse((self.dir / "copy").exists())
+
+    def test_a_step_that_breaks_does_not_stop_the_others(self) -> None:
+        done: list[str] = []
+        with (
+            mock.patch.object(run, "folder", mock.Mock(side_effect=KeyError("HOSTNAME"))),
+            mock.patch.object(run, "updates", mock.Mock(side_effect=ValueError("strange"))),
+            mock.patch.object(run, "statistics", lambda level: done.append("statistics")),
+            mock.patch.object(run.status, "Facts", mock.Mock(return_value=mock.Mock(settings=conf.Layers(())))),
+            mock.patch.object(run.status, "collect", mock.Mock(return_value="")),
+            mock.patch.object(paths, "STATUS", self.dir / "status"),
+            mock.patch.object(run.shell, "code"),
+            mock.patch.object(run.scripts, "start"),
+            mock.patch.object(run.splash, "check", lambda: done.append("splash")),
+            mock.patch.object(run.device, "updating", return_value=None),
+        ):
+            run.report()
+        self.assertEqual(done[-2:], ["splash", "statistics"])
+        self.assertIn("management folder failed", self.events())
 
 
 class Status(unittest.TestCase):

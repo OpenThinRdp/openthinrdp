@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import conf, events, files, paths, shell
-from .settings import central
+from .settings import central, kinds, schema
 
 SEALED = paths.ETC / "sealed"  # encrypted by the TPM
 MEMORY = paths.RUN / "openthinrdp/secrets"  # decrypted
@@ -37,27 +37,49 @@ PLAIN = {
 LINKED = ("smb.cred", "wifi.conf", "eap-client.key")
 WAITS = (0, 2, 5)  # a TPM may answer late or fail once, a firmware TPM still busy at power on
 GIVEN_UP = 3  # starts in a row
+TPM_LONGEST = 60  # seconds a TPM may take to answer
+SILENT = 600  # seconds one that did not is not asked again: one wait at a start, not one for each secret
+_silent_until = 0.0
 
 
 def creds(*arguments: str, data: bytes = b"") -> bytes | None:
-    """What systemd-creds gives for DATA, None when it fails. Secrets go through pipes only."""
-    done = subprocess.run(
-        ["systemd-creds", *arguments], input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False
-    )
+    """What systemd-creds gives for DATA, None when it fails or does not answer. Secrets go through pipes only."""
+    global _silent_until
+    if time.monotonic() < _silent_until:
+        return None
+    try:
+        done = subprocess.run(
+            ["systemd-creds", *arguments],
+            input=data,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=TPM_LONGEST,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        _silent_until = time.monotonic() + SILENT
+        events.event(f"TPM: no answer in {TPM_LONGEST} s, not asked again for {SILENT // 60} minutes")
+        return None
+    except OSError:
+        return None
     return done.stdout if done.returncode == 0 else None
 
 
 def setting() -> str:
-    """TPM_SECRETS, "on" or "off". The central settings first: the last copies of the folder count before they are
-    applied, so that a folder that says off keeps every device out of the TPM from the first start."""
-    copies = (central.parse(files.read(paths.STATE / f"central-{scope}.conf") or "") for scope in ("host", "common"))
-    value = next((c["TPM_SECRETS"] for c in copies if c.get("TPM_SECRETS")), "") or conf.Layers().get("TPM_SECRETS")
-    return "off" if value.lower() in ("off", "no", "false", "0") else "on"
+    """TPM_SECRETS, "on" or "off". The files of the folder first: their last copies count before they are applied, so
+    that a folder that says off keeps every device out of the TPM from the first start."""
+    given: dict[str, str] = {}
+    for copy in central.copies().values():
+        given |= {key: value for key, value in central.parse(copy).items() if value}
+    known = schema.load()
+    typed = given.get("TPM_SECRETS") or conf.Layers().get("TPM_SECRETS")
+    return kinds.choice(known, known.settings["TPM_SECRETS"], typed)[0] if typed else "on"  # nothing said: the default
 
 
 def tpm() -> bool:
     """A TPM 2.0 that systemd can use: firmware, driver, device and libraries."""
-    return shutil.which("systemd-creds") is not None and shell.succeeds("systemd-analyze", "has-tpm2")
+    there = shutil.which("systemd-creds") is not None
+    return there and shell.succeeds("systemd-analyze", "has-tpm2", timeout=TPM_LONGEST)
 
 
 def enabled() -> bool:
@@ -91,16 +113,26 @@ class Secret:
             self._unseal()
         return self._memory
 
+    def unreadable(self) -> bool:
+        """There is one and the TPM does not give it back now: nothing is made or written over it."""
+        return self.sealed() and self.read() is None
+
     def read(self) -> str | None:
         return files.read(self.path())
 
     def keep(self, text: str) -> bool:
         """In the TPM when enabled, else a file of root. False: not written, what was there stays."""
-        return (enabled() and self._seal(text)) or self._keep_plain(text)
+        try:
+            if enabled() and self._seal(text):
+                return True
+        except OSError:
+            pass
+        return self._keep_plain(text)
 
     def _seal(self, text: str) -> bool:
         """Read back and compared before the plain file goes."""
         SEALED.mkdir(mode=0o700, parents=True, exist_ok=True)
+        files.sync(SEALED.parent)
         new = SEALED / f"{self.name}.cred.new"
         data = files.to_bytes(text)
         made = creds("encrypt", "--with-key=tpm2", "--tpm2-pcrs=", f"--name={self.name}", "-", str(new), data=data)
@@ -109,7 +141,7 @@ class Secret:
             events.event(f"secret {self.name}: the TPM did not give it back correctly, kept in a root-only file")
             return False
         new.chmod(0o600)
-        new.replace(self._cred)
+        files.replace(new, self._cred)
         self._remember(text)
         self._sealed()
         return True
@@ -191,6 +223,9 @@ class Secret:
         if self.name in LINKED:
             self.plain.unlink(missing_ok=True)
         return "lost"
+
+
+SMB, WIFI, EAP_PASSWORD = Secret("smb.cred"), Secret("wifi.conf"), Secret("eap-password")
 
 
 def mode() -> str:

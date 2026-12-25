@@ -117,6 +117,13 @@ ok "after an update with a session open: a Shut down from the kiosk of before is
   [ ! -e $AF/sc ]'
 ok "after an update with a session open: X gone with the session is restarted" 'after &&
   grep -qx "start openthinrdp-session.service" $AF/sc'
+# the person disconnects and connects again while X is about to be stopped: a session that came back is waited for
+printf '#!/bin/bash\ncase "$*" in *xfreerdp3*) n=$(($(cat /tmp/af/n)+1)); echo $n >/tmp/af/n; [ $n = 3 ] || [ $n = 4 ] ;; '\
+'*OtrLogin*) [ $(cat /tmp/af/n) -ge 5 ] ;; *Xorg*) grep -qx x /tmp/af/up ;; *) exit 1 ;; esac\n' >$AF/bin/pgrep
+printf '#!/bin/bash\necho "session checks before the kill: $(cat /tmp/af/n)" >>/tmp/af/killed\n' >$AF/bin/pkill
+echo 0 >$AF/n
+ok "after an update: a session opened again is never closed, the new kiosk waits for its end" 'after x &&
+  [ "$(wc -l <$AF/killed)" = 1 ] && [ $(sed "s/.*: //" $AF/killed) -ge 5 ]'
 rm -rf $AF $OTR_KRUN/openthinrdp-poweroff-pending
 ok "the secrets unit never pulls tpm2.target (on Debian it waits 90 s for a TPM a device may not have)" \
   '! grep -q "^Wants=.*tpm2.target" /src/rootfs/etc/systemd/system/openthinrdp-secrets.service'

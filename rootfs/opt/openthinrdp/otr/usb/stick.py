@@ -105,7 +105,8 @@ def _copy(source: BinaryIO, node: str, size: int) -> int:
             got = source.readinto(block[:wanted])  # type: ignore[attr-defined]
             if got < wanted:
                 return done + got
-            os.pwrite(disk, block[:got], SECTOR + done)
+            if os.pwrite(disk, block[:got], SECTOR + done) != got:
+                raise OSError("written short")  # a hole would be left behind it
             done += got
     finally:
         os.close(disk)

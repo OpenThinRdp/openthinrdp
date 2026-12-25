@@ -78,6 +78,34 @@ class Install(Checking):
             return str(why)
         return "installs"
 
+    def test_a_failed_install_from_github_is_tried_again_ten_minutes_later(self) -> None:
+        installs: list[tuple[object, ...]] = []
+
+        def get_signed(_: object, name: str, target: Path, __: object) -> bool:
+            target.write_text(f"version=9\nfile=openthinrdp-9.tar.gz\nsha256={'0' * 64}\n")
+            return True
+
+        fakes.patch_all(
+            self,
+            (
+                (check, "get_signed", get_signed),
+                (check.signed, "verify", lambda *_: None),
+                (check.Updater, "_keys", lambda _: []),
+                (check.Updater, "_download", lambda *_: self.folder / "package"),
+                (check.central, "managed", lambda: False),
+                (check.device, "updating", lambda: None),
+                (check.apt, "finish", lambda: True),
+                (check.shell, "apart", lambda *command, **_: installs.append(command) or True),
+                (check.events, "event", lambda _: None),
+                (paths, "UPDATE_ASKED", self.folder / "asked"),
+            ),
+        )
+        check.check()  # started; the install then fails, and writes nothing here
+        check.check()  # five minutes later: too soon
+        os.utime(self.attempts.file, (time.time() - 660,) * 2)
+        check.check()
+        self.assertEqual(len(installs), 2)
+
     def test_three_installs_at_most_ten_minutes_apart(self) -> None:
         # on a new device apt is busy for minutes: tries one after the other would all be spent
         self.assertEqual(self.tried(1, ago=590), "")

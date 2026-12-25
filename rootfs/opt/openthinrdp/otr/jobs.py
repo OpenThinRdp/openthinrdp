@@ -92,8 +92,8 @@ class Results:
     """jobs-state: a line for each run; jobs-last: the last run of each job, for the report."""
 
     def __init__(self) -> None:
-        self.runs = (files.read(paths.STATE / "jobs-state") or "").splitlines()
-        report = (files.read(paths.STATE / "jobs-last") or "").splitlines()
+        self.runs = files.lines(files.read(paths.STATE / "jobs-state"))
+        report = files.lines(files.read(paths.STATE / "jobs-last"))
         self.last = dict(line.split("=", 1) for line in report if "=" in line)
 
     def of(self, job: Job, at: datetime) -> str:
@@ -147,6 +147,14 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
 
 
 def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:
+    """A run that cannot be written down (a full disk) is said; the rest of the schedule, the power off too, goes on."""
+    try:
+        _run_due(now, booted, settings, say)
+    except OSError as why:
+        events.event(f"jobs: not written down ({why})")
+
+
+def _run_due(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:
     text = files.read(FILE)
     if text is None:
         return

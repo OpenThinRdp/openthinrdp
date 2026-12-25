@@ -115,8 +115,9 @@ the value in use on the device, where it comes from (*the device itself*, *commo
 exception) and *on its way* when a saved value has not reached the device yet (it reads the folder every 5 minutes;
 if it stays, the device has probably rejected the configuration: see its state). The help of the selected setting is
 under the list; the search box finds a setting by name, key or help text.
-It is available in English and Italian: it follows the Windows display language (English for any language
-without a file in `lang\` of the manager), or `-Language en` / `-Language it` chooses one.
+It is available in English, German, Spanish, French, Italian, Dutch and Chinese: it follows the Windows display
+language (English for any other), or the one chosen in **Settings > Manager**; `-Language <code>` (`en`, `it`, `de`...)
+wins over both.
 
 The window opens at 85% of the screen (at least 1440×880, maximized on a smaller screen) and works down to 860×560:
 the columns of every list and grid share the width instead of hiding behind a scroll bar, the rows of buttons wrap,
@@ -129,16 +130,16 @@ line). It is not signed with a certificate: Windows SmartScreen or an antivirus 
 ask the first time. Its arguments can live next to it, in `<name>.args` (one line, e.g.
 `-Folder "\\fileserver\thinclients" -Language en`), so a shortcut needs none.
 
-With the manager on a file share, a shortcut to the `.exe` on the share shows a blank icon: Windows reads the icon
-of a shortcut's program only from a local disk. On each PC that starts the manager, run once from the share:
+**Installing it on a PC.** `OpenThinRDP-Manager.exe -Install`, run once from the folder of a release:
 
 ```
 \\fileserver\it\manager\OpenThinRDP-Manager.exe -Install -Name "Thin clients" -Folder \\fileserver\thinclients
 ```
 
-It copies the `.exe` to `%ProgramData%\OpenThinRDP` with a `.script` file that points to the manager on the share
-(one copy of the manager for everybody), and puts a shortcut with the icon on the desktop. The manager keeps those
-copies up to date by itself. The `.cmd` and `.vbs` of the releases before 0.2.23 go to `previous\`.
+It asks for administrator rights and puts the signed release into `C:\Program Files\OpenThinRDP Manager`, with
+shortcuts on the desktop and in the Start menu of every user, an entry in the Apps of Windows (to remove it) and the
+task that keeps it up to date. A `vault.otr` and site key next to the copy it runs from move there too, when the
+installed folder has none yet.
 
 ### Diagnostics of a device
 
@@ -174,11 +175,11 @@ signed with the project key.
   `LATEST.txt` of the latest release of the manager, checked against the project key next to it
   (`openthinrdp-release.asc`). When it is a newer manager, the top bar shows *Manager X available*. The latest release
   of the devices (`UPDATE_GITHUB`) is read apart, for **Release from GitHub**.
-- **By itself** (on by default; **Updates > This manager**, *Update the manager by itself*): the check runs at the
-  start and every 6 hours, and a newer manager goes in at once with the steps below, when nothing is being edited
-  and no other window is open (otherwise it tries again every 10 minutes). It starts again on the same folder with
-  the vault still open: the access code passes to the new start in a file protected with DPAPI (this Windows user
-  on this PC only), read once and deleted at once, worth 60 seconds.
+- **By itself**: the window checks at the start and every 6 hours, and a newer manager goes in as soon as nothing is
+  being edited and no dialog is open (otherwise it tries again every 10 minutes). There is no switch to turn this off.
+  It starts again on the same folder with the vault still open: the access code passes to the new start in a file
+  protected with DPAPI (this Windows user on this PC only), read once and deleted at once, worth 60 seconds. The copy
+  installed in Program Files is updated by its own task too, with no window open.
 - **Update the manager** (that notice, or **Updates > This manager**) downloads the zip, checks its hash against the
   signed `LATEST.txt`, checks that it holds the manager and `VERSION` of that version, copies the files
   it replaces into `previous\` next to the manager (the copy of the update before goes), puts the new ones in place
@@ -186,9 +187,8 @@ signed with the project key.
   in the zip stay as they are. A file in use is renamed to `.old` and removed at the next start. If anything fails,
   the files of `previous\` go back.
 - The copy that matters is the one the administrators start: on a file share, update it from a PC that can write
-  there (the manager says so when it cannot). PCs with a launcher made by `-Install` start the share copy, so they get
-  the new version at their next start. A newer launcher in the release takes the place of the older ones (next to the
-  manager and in `%ProgramData%\OpenThinRDP`) at the next start of the manager on that PC.
+  there (the manager says so when it cannot). A newer launcher in the release takes the place of the older one at the
+  next start of the manager.
 - Without the window, from a console or a script: `OpenThinRDP-Manager.exe -UpdateManager` (exit code 0 =
   updated, 1 = error, 2 = nothing to do).
 - A copy without `VERSION` is a development copy and never updates itself.
@@ -223,8 +223,9 @@ Every device sends its event log to `status\<hostname>-events.log`. The **Histor
 (since 0.1.7) reads them all together for a period (today, 24 hours, 7 or 30 days) and groups what went wrong:
 sign-in attempts that failed (by the broker really contacted), desktops that did not start, sign-ins refused, sessions dropped (by
 cause: network lost, FreeRDP stuck, error code), sessions taken over, UDP blocked, failed updates, rejected settings.
-A dropped session's event ends with FreeRDP's last error, and the device keeps its FreeRDP log as
-`/tmp/kiosk.log.prev`. Each line of the tab says how many times, on which devices and for which users, first
+A dropped session's event ends with FreeRDP's last error, and the device keeps the FreeRDP log of the attempt
+before as `/run/openthinrdp/kiosk/kiosk.log.prev`, in memory (at a shutdown its end goes to
+`/var/log/openthinrdp/last-session.log`). Each line of the tab says how many times, on which devices and for which users, first
 and last time; a line is orange when the same problem hit 3 or more devices, which points at a server or the network rather than at a device. The line at
 the top sums up the problems that touched most devices; selecting a line shows its events. A device keeps the last
 2000 lines of its log, which is weeks for a normal device.

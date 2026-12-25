@@ -5,12 +5,15 @@
 . /opt/openthinrdp/lib/common.sh
 session() { pgrep -x xfreerdp3 >/dev/null; }
 ! session || ev "software update: waiting for the session to end before the new kiosk is loaded"
-while session; do sleep 2; done
-for _ in $(seq 7200); do
-  [ ! -f $OTR_KRUN/openthinrdp-poweroff-pending ] || exit 0
-  # back at the sign-in screen, a new connection, or X gone with the session
-  ! pgrep -f -- '--class=OtrLogin' >/dev/null && ! session && pgrep -x Xorg >/dev/null || break
-  sleep 1
+while :; do
+  while session; do sleep 2; done
+  for _ in $(seq 7200); do
+    [ ! -f $OTR_KRUN/openthinrdp-poweroff-pending ] || exit 0
+    # back at the sign-in screen, a new connection, or X gone with the session
+    ! pgrep -f -- '--class=OtrLogin' >/dev/null && ! session && pgrep -x Xorg >/dev/null || break
+    sleep 1
+  done
+  session || break # a session opened meanwhile is waited for too
 done
 ev "software update: new kiosk loaded"
 pkill -x Xorg

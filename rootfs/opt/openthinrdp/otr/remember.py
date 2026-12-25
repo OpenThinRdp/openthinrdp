@@ -8,6 +8,7 @@ Wake-on-LAN."""
 
 import re
 import sys
+from pathlib import Path
 
 from . import conf, events, files, paths
 from .settings import values
@@ -24,7 +25,7 @@ def allowed_user(settings: conf.Layers) -> str:
 
 
 def store(user: str, password: str) -> int:
-    """Exactly as typed, newlines too."""
+    """Exactly as typed."""
     if not user or user != allowed_user(conf.Layers()) or not password:
         return 1
     text = f"{user}\t{password}"
@@ -38,7 +39,7 @@ def store(user: str, password: str) -> int:
 
 def get() -> int:
     user = allowed_user(conf.Layers())
-    # split at the first tab only: the password may hold tabs and newlines
+    # split at the first tab only: the password may hold tabs
     kept, tab, password = (LOGIN.read() or "").partition("\t") if user else ("", "", "")
     if not tab or not password or kept != user:
         return 1
@@ -46,12 +47,16 @@ def get() -> int:
     return 0
 
 
+def wake_file(host: str) -> Path | None:
+    """Where the MAC address learnt for HOST is; None: no name of a computer."""
+    return paths.STATE / "wake" / host if re.fullmatch(values.HOST, host) else None
+
+
 def learn(host: str, mac: str) -> int:
     mac = mac.lower()
-    if not re.fullmatch(values.HOST, host) or not re.fullmatch(values.MAC, mac):
+    if not (known := wake_file(host)) or not re.fullmatch(values.MAC, mac):
         return 1
-    folder = paths.STATE / "wake"
-    known = folder / host
+    folder = known.parent
     if files.read(known) == f"{mac}\n":
         return 0
     if not known.is_file() and folder.is_dir() and len(list(folder.iterdir())) >= MOST_COMPUTERS:
@@ -74,7 +79,7 @@ def main(arguments: list[str]) -> int:
             if LOGIN.forget():
                 events.event("remembered password forgotten")
         case _:
-            print("usage: remember.sh store USER | get | mac HOST MAC | forget", file=sys.stderr)
+            print("usage: run remember store USER | get | mac HOST MAC | forget", file=sys.stderr)
             return 2
     return 0
 

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from . import conf, events, files, paths
 from .connect import addresses, name_of
+from .settings import values
 
 
 def _krb_conf(realm: str, netbios: str, kdcs: list[str], anchors: Path) -> str:
@@ -24,7 +25,7 @@ def _krb_conf(realm: str, netbios: str, kdcs: list[str], anchors: Path) -> str:
 async def _controllers(settings: conf.Layers, domain: str) -> list[str]:
     """MIT Kerberos accepts the certificate of a domain controller by its DNS name; every one registers an address of
     the domain name."""
-    return settings.get("SIGNIN_KDCS").split() or sorted(
+    return values.words(settings.get("SIGNIN_KDCS")) or sorted(
         {n for ip in await addresses(domain) if (n := await name_of(ip))}
     )
 
@@ -45,9 +46,9 @@ async def card_kerberos(settings: conf.Layers, run: Path) -> bool:
     if not (kdcs := await _controllers(settings, domain)):
         return _impossible(f"no domain controller found for {domain} (SIGNIN_KDCS)")
     netbios = (settings.get("SIGNIN_NETBIOS") or domain.partition(".")[0]).upper()
-    anchors = run / "signin-ca.pem"
+    anchors = run / paths.SIGNIN_CA
     files.write(anchors, authorities, 0o600)
-    files.write(run / "krb5-signin.conf", _krb_conf(domain.upper(), netbios, kdcs, anchors), 0o600)
+    files.write(run / paths.SIGNIN_KRB5, _krb_conf(domain.upper(), netbios, kdcs, anchors), 0o600)
     return True
 
 

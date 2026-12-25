@@ -4,13 +4,13 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import cast
 
-from ..settings import save
+from ..settings import save, values
 from ..settings.device import Device
 from .fields import ACCOUNT, HOST, LINE, MAC, USB_ID, YES_NO, Check, settings, several, text
 from .script import Script
 
 SYSTEMCTL = "/usr/bin/systemctl"
-WORD = text(r"([^-\0\r\n][^\0\r\n]*)?")  # empty, or a word that is no option
+WORD = text(rf"([^-{values.CONTROL}][^{values.CONTROL}]*)?")  # empty, or a word that is no option
 FOLDER = {"share": LINE, "user": LINE, "password": LINE, "domain": LINE, "pin": LINE}
 FOLDER_FORM = "MGMT_SHARE={share}\nMGMT_USER={user}\nMGMT_PASSWORD={password}\nDOMAIN={domain}\nSETTINGS_PIN={pin}\n"
 

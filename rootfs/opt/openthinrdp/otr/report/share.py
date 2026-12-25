@@ -16,6 +16,7 @@ from ..net import ports
 MOUNT = Path("/run/openthinrdp-share")
 BOOT_SECONDS = 180  # right after it the network may still be coming up
 WAIT_FOR_SERVER = 30
+LARGEST = 16 << 20  # bytes of a file of config\\
 
 
 def mount(unc: str, where: Path, credentials: str | Path, *options: str) -> subprocess.CompletedProcess[str]:
@@ -79,12 +80,14 @@ class Share:
         copy = Path(self.private.name) / name.replace("/", "_")
         signed.forget(copy)
         try:
-            shutil.copyfile(self.root / name, copy)
-        except OSError:
+            files.copy(self.root / name, copy, LARGEST)
+        except OSError as e:
+            with self.log.open("ab") as log:
+                log.write(files.to_bytes(f"{name} not taken: {e.strerror}\n"))
             return None
         for suffix in signed.SUFFIXES[1:]:
             try:
-                shutil.copyfile(self.root / f"{name}{suffix}", f"{copy}{suffix}")
+                files.copy(self.root / f"{name}{suffix}", Path(f"{copy}{suffix}"), LARGEST)
             except OSError:
                 pass  # no signature: the check says so
         return copy

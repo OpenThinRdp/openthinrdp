@@ -5,11 +5,12 @@ from collections.abc import Callable, Mapping
 
 from .. import files
 from ..settings import values
+from ..signin import USER
 
 Check = Callable[[object], bool]
 
 
-def text(rule: str = r"[^\0\r\n]*", size: int = 1024) -> Check:
+def text(rule: str = rf"[^{values.CONTROL}]*", size: int = 1024) -> Check:
     """One line that is all of RULE, SIZE bytes at most."""
     pattern = re.compile(rule)
     return lambda v: isinstance(v, str) and pattern.fullmatch(v) is not None and len(files.to_bytes(v)) <= size
@@ -28,7 +29,7 @@ LINE = text()
 MAC = text(values.MAC)
 USB_ID = text(values.USB_ID)
 HOST = text(values.HOST)
-ACCOUNT = text(r"([A-Za-z0-9][A-Za-z0-9._@\\-]{0,103})?")
+ACCOUNT = text(f"({USER.pattern})?")
 YES_NO = text("yes|no")
 
 

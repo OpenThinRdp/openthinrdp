@@ -52,20 +52,22 @@ def at_boot() -> None:
     move, back = secret.enabled(), secret.setting() == "off"
     found: dict[str, list[str]] = {}
     for name in secret.PLAIN:
-        found.setdefault(Secret(name).start(move, back), []).append(name)
+        try:
+            found.setdefault(Secret(name).start(move, back), []).append(name)
+        except OSError as e:  # one that cannot be written or removed stops no other
+            events.event(f"secret {name}: not handled at this start: {e}")
     said = {
         "moved": "secrets moved into the TPM: {} (plain files deleted; on flash memory old blocks may survive until "
         "overwritten)",
         "back": "secrets back to root-only files (TPM_SECRETS=off): {}",
-        "retry": f"secrets not readable from the TPM at this start: {{}} (kept, tried again at the next start; "
-        "given up after "
-        f"{secret.GIVEN_UP} starts in a row)",
+        "retry": "secrets not readable from the TPM at this start: {} (kept, tried again at the next start; given up "
+        "after {given_up} starts in a row)",
         "lost": "secrets NOT readable from the TPM: {} (TPM cleared or replaced, or the disk moved to another device): "
         "set them again",
     }
     for outcome, text in said.items():
         if names := found.get(outcome):
-            events.event(text.format(" ".join(names)))
+            events.event(text.format(" ".join(names), given_up=secret.GIVEN_UP))
     sshd_told()  # sshd starts after this: it must already know where its keys are
 
 

@@ -24,6 +24,7 @@ from .settings import central
 NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 LARGEST = 64 * 1024
 USUAL, LONGEST = 60, 900  # seconds a script may run
+LOCK_WAIT = 30  # seconds for the result of another script
 MARGIN = 30  # seconds beyond its time before systemd ends the unit: the script is stopped from inside first
 LIMITS = ("MemoryMax=256M", "TasksMax=64", "OOMPolicy=continue")
 LINES, OUTPUT = 20, 2048  # the end of what a script writes that goes to the events, in lines and bytes
@@ -226,10 +227,16 @@ def _shown(tail: bytes) -> list[str]:
 def _remember(event: str, name: str, code: int) -> None:
     """scripts-last, for the report: the last run at each event."""
     record = paths.STATE / "scripts-last"
-    with files.locked(paths.STATE / "scripts-last.lock", 30):
-        last = conf.parse(files.read(record))
-        last[event] = f"{name}|{code}|{time.strftime('%Y-%m-%dT%H:%M')}"
-        files.update(record, "".join(f"{key}={value}\n" for key, value in last.items()))
+    try:
+        with files.locked(paths.STATE / "scripts-last.lock", LOCK_WAIT) as mine:
+            if not mine:  # written without it, the line of another script could be lost
+                events.event(f"script {name} ({event}): its result not kept, another one is being written")
+                return
+            last = conf.parse(files.read(record))
+            last[event] = f"{name}|{code}|{time.strftime('%Y-%m-%dT%H:%M')}"
+            files.update(record, "".join(f"{key}={value}\n" for key, value in last.items()))
+    except OSError as why:
+        events.event(f"script {name} ({event}): its result not kept ({why})")
 
 
 def _execute(path: Path, asked: Asked) -> None:

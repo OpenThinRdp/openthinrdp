@@ -4,8 +4,55 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from unittest import mock
+
 import fakes
-from otr.net import dot1x_port
+from fakes import layers
+from otr import secret
+from otr.net import apply, dot1x, dot1x_port
+
+
+class Written(unittest.TestCase):
+    def test_nothing_is_said_received_that_was_not_written(self) -> None:
+        with tempfile.TemporaryDirectory() as room:
+            Path(room, "file").write_text("")  # no folder can be made under a file
+            said: list[str] = []
+            plain = {name: Path(room, "file", name) for name in secret.PLAIN}
+            with (
+                mock.patch.object(secret, "PLAIN", plain),
+                mock.patch.object(secret, "SEALED", Path(room, "sealed")),
+                mock.patch.object(secret, "enabled", return_value=False),
+                mock.patch.object(dot1x, "make_rooms"),
+                mock.patch.object(dot1x, "PRIVATE", Path(room)),
+                mock.patch.object(dot1x, "_changed"),
+                mock.patch.object(dot1x, "_checked", return_value=("CERT", "KEY", "CN=x", "2030")),
+                mock.patch.object(dot1x.eap, "DIR", Path(room, "eap")),
+                mock.patch.object(dot1x.eap, "CERT", Path(room, "eap/client.crt")),
+                mock.patch.object(dot1x.events, "event", said.append),
+            ):
+                for take in (dot1x.password, dot1x.client):
+                    with self.subTest(take.__name__):
+                        self.assertRaisesRegex(dot1x.Refused, "could not be written", take, "secret")
+            self.assertEqual(said, [])
+            self.assertFalse(Path(room, "eap/client.crt").exists())
+
+
+class Steps(unittest.TestCase):
+    def test_a_network_step_that_fails_stops_neither_802_1x_nor_the_rest(self) -> None:
+        def broken(_settings: object) -> bool:
+            raise ValueError("not an address")
+
+        with (
+            mock.patch.object(apply, "write", broken),
+            mock.patch.object(apply, "NETDIR", Path("/nowhere")),
+            mock.patch.object(apply, "switched", return_value=True),
+            mock.patch.object(apply, "wifi_units") as wifi,
+            mock.patch.object(apply.dot1x, "apply_all") as port,
+            mock.patch.object(apply.events, "event") as said,
+        ):
+            apply.apply(layers())
+        self.assertEqual((wifi.call_count, port.call_count), (1, 1))
+        self.assertIn("not an address", said.call_args[0][0])
 
 
 class Port(unittest.TestCase):

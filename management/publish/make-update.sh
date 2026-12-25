@@ -19,7 +19,8 @@
 #         (ARCH=arm64 image/freerdp/build-debs.sh); each device installs only its own (install.sh)
 #     -d  other .deb files to ship (e.g. your own FreeRDP build): installed only when newer, and only on the
 #         devices of their architecture
-#     -s  site folder to ship too (site.conf, logos, ca/, update-key.asc, authorized_keys). Never in a release
+#     -s  site folder to ship too (site.conf, logos, ca/, update-key.asc,
+#         update-key-mldsa.pem, authorized_keys). Never in a release
 #     -o  management folder (mounted, e.g. /mnt/thinclients): the package goes to <folder>/updates.
 #         Without -o the result stays in out/update-<version>/.
 #     -F  signing with the project key needs the release suite green for exactly this package (tests/release/run.sh
