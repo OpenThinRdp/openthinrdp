@@ -1,5 +1,6 @@
 """The browsers: their rules from the settings, the one chosen installed from its maker, the others gone."""
 
+import http.client
 import itertools
 import json
 import tempfile
@@ -9,7 +10,7 @@ from unittest import mock
 
 import debs
 import fakes
-from otr import apt, browser, device, paths, repository
+from otr import apt, browser, device, paths, repository, stats
 from otr.browser import install, policy
 from otr.repository import Repository
 from otr.settings import schema
@@ -204,6 +205,14 @@ class Keys(unittest.TestCase):
                     self.assertEqual(maker._fetched(), key)
                 else:
                     self.assertRaisesRegex(apt.Refused, "fingerprint", maker._fetched)
+
+    def test_an_answer_cut_short_is_a_refusal(self) -> None:
+        maker = Repository("https://a.test x", "https://a.test/key", ("A",), "k", "l", "o")
+        for error in (http.client.IncompleteRead(b""), http.client.BadStatusLine("x")):
+            with self.subTest(error=error), mock.patch("urllib.request.urlopen", side_effect=error):
+                with self.assertRaises(apt.Refused):
+                    maker.add()
+                self.assertFalse(stats.post([("e", "k", "v")]))
 
     def test_the_table_has_a_key_for_every_maker(self) -> None:
         makers = [b.repository for b in browser.TABLE.values() if b.repository]
