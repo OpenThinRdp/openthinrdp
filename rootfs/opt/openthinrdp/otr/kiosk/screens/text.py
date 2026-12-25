@@ -12,7 +12,7 @@ from ...session.person import Button, Message
 from ...hardware import model
 from .. import browser, diagnostics
 from .display import Page
-from .widgets import actions, label, scrolled, styled
+from .widgets import actions, label, printable, scrolled, styled
 
 if TYPE_CHECKING:
     from ..state import Kiosk
@@ -28,7 +28,7 @@ async def show(kiosk: "Kiosk", heading: str, intro: str, body: str, more: Sequen
         view = styled(
             Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=4), "mono"
         )
-        view.get_buffer().set_text(body)
+        view.get_buffer().set_text(printable(body))
         close = Button("close", say.show("CLOSE"), main=not any(b.main for b in more))
         page.show(
             label(heading, "heading", left=True),
@@ -42,6 +42,7 @@ async def show(kiosk: "Kiosk", heading: str, intro: str, body: str, more: Sequen
 
 def issue(report: str, title: str) -> str:
     """The address that opens the report on GitHub, filled in: the person sends it with their own account."""
+    report, title = printable(report), printable(title)
     if len(report.encode()) > LONGEST:  # the problems first (they stand at the end), cut at the end of a line, and said
         lines = report.split("\n")
         problems = [line for line in lines[1:] if line.startswith(("- `FAIL`", "- `WARN`"))]
@@ -65,13 +66,14 @@ async def check_hardware(kiosk: "Kiosk") -> None:
         await _say(kiosk, "error", "TEST", "TEST_FAIL")
         return
     report = files.read(paths.SELFTEST)
-    # where only the sites of the company open (WEB_BUTTON=app), GitHub does not
-    send = [Button("send", say.show("TEST_SEND"))] if kiosk.settings.get("WEB_BUTTON") != "app" else []
+    # this page asks no PIN: a browser with an address bar only where the settings already give one
+    send = [Button("send", say.show("TEST_SEND"))] if kiosk.settings.get("WEB_BUTTON") == "browser" else []
     if not report or await show(kiosk, say.show("TEST"), say.show("TEST_TEXT"), report, send) != "send":
         return
     pc = model()
-    # a browser as any other: the person writes in it, and closes it (the page of the kiosk is reloaded and reopened)
-    await browser.show(kiosk, issue(report, f"Hardware report: {pc.vendor} {pc.product}"), "browser")
+    # the browser of the web button: the person writes in it, and closes it
+    address = issue(report, f"Hardware report: {pc.vendor} {pc.product}")
+    await browser.show(kiosk, address, kiosk.settings.get("WEB_BUTTON"))
 
 
 async def _say(kiosk: "Kiosk", icon: str, heading: str, words: str) -> None:

@@ -1,5 +1,6 @@
 """What stands beside the sign-in screen: badge readers, notices, switching off, the first start."""
 
+import ast
 import asyncio
 import ctypes
 import fcntl
@@ -14,7 +15,7 @@ from unittest import mock
 
 import fakes
 from otr import asking, client, device, events, files, hardware, paths, tasks
-from otr.kiosk import badge, browser, firststart, network, notice, offer, power, xserver
+from otr.kiosk import badge, browser, diagnostics, firststart, network, notice, offer, power, xserver
 from otr.signin import people
 from otr.texts import Texts
 
@@ -48,6 +49,100 @@ class Badges(unittest.TestCase):
                     (Path(folder) / file).write_text(f"{text}\n")
                 with self.subTest(name=name, ids=ids):
                     self.assertIs(badge.is_reader(Path(folder), set(ids.split())), reader)
+
+
+class Taken(unittest.IsolatedAsyncioTestCase):
+    async def test_a_reader_is_taken_for_the_kiosk_alone_or_left(self) -> None:
+        """Not taken in the exclusive way, the number of a badge would be typed into the programs of the session."""
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "event3/device").mkdir(parents=True)
+            (Path(folder) / "event3/device/name").write_text("RFID Reader\n")
+            system = SimpleNamespace(open=lambda *_: 99, close=mock.Mock(), O_RDONLY=0, O_NONBLOCK=0)
+            for refused in (False, True):
+                with self.subTest(refused=refused):
+                    grab = mock.Mock(ioctl=mock.Mock(side_effect=OSError() if refused else None))
+                    readers = badge.Readers("", asyncio.Queue())
+                    with (
+                        mock.patch.object(badge, "INPUT", Path(folder)),
+                        mock.patch.object(badge, "os", system),
+                        mock.patch.object(badge, "fcntl", grab),
+                        mock.patch.object(asyncio.get_running_loop(), "add_reader"),
+                    ):
+                        self.assertIs(readers._take(), not refused)
+                    grab.ioctl.assert_called_once_with(99, badge.GRAB, 1)
+                    self.assertEqual(list(readers.taken.values()), [] if refused else [99])
+            system.close.assert_called_once_with(99)
+
+
+class Tried(unittest.IsolatedAsyncioTestCase):
+    """The computers of the diagnostics."""
+
+    async def test_each_on_its_own_port_and_all_at_once(self) -> None:
+        tried: list[int] = []
+        all_there = asyncio.Event()
+
+        async def state(_: str, port: int, __: float) -> str:
+            tried.append(port)
+            if len(tried) == 3:
+                all_there.set()
+            await all_there.wait()
+            return "open"
+
+        kiosk: Any = SimpleNamespace(
+            say=Texts("en"),
+            settings=fakes.layers(RDP_GATEWAY="192.0.2.1:8443", BROKER="192.0.2.2 192.0.2.3:3390", VPN="off"),
+        )
+        with mock.patch.object(diagnostics.ports, "state", state), mock.patch.object(device, "freerdp", lambda: "3"):
+            async with asyncio.timeout(5):
+                lines = await diagnostics._remote(kiosk)
+            self.assertEqual(sorted(tried), [3389, 3390, 8443])
+            self.assertIn("port 8443", lines[0])
+            kiosk.settings = fakes.layers(RDP_GATEWAY="192.0.2.1", VPN="off")
+            all_there.set()
+            await diagnostics._remote(kiosk)
+        self.assertEqual(tried[-1], 443)
+
+
+def calls(name: str) -> list[tuple[Path, ast.Module, ast.Call]]:
+    """Every call of NAME in the code of the kiosk, with the file and its tree."""
+    found = []
+    for file in sorted((paths.HOME / "otr/kiosk").rglob("*.py")):
+        tree = ast.parse(file.read_text(encoding="utf-8"))
+        found += [
+            (file, tree, node)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == name
+        ]
+    return found
+
+
+class Guards(unittest.TestCase):
+    def test_what_otrd_answers_is_looked_at(self) -> None:
+        """What could not be done is a code, not an empty answer: it is read, passed on, or a comment "no code:" at the
+        call says why not."""
+        unread = []
+        for file, tree, call in calls("client.request"):
+            lines = file.read_text(encoding="utf-8").split("\n")
+            function = next(
+                f for f in ast.walk(tree) if isinstance(f, ast.AsyncFunctionDef) and call in ast.walk(f)
+            )
+            body = ast.unparse(function)
+            names = [
+                node.targets[0].id
+                for node in ast.walk(function)
+                if isinstance(node, ast.Assign) and isinstance(node.value, ast.Await) and node.value.value is call
+                if isinstance(node.targets[0], ast.Name)
+            ]
+            read = any(f"{n}.code" in body or f"return {n}\n" in f"{body}\n" for n in names)
+            read = read or f"(await {ast.unparse(call)}).code" in body
+            if not read and "no code:" not in "\n".join(lines[call.lineno - 2 : call.end_lineno]):
+                unread.append(f"{file.name}:{call.lineno}")
+        self.assertEqual(unread, [])
+
+    def test_a_browser_opens_only_as_the_settings_say(self) -> None:
+        how = [ast.unparse(call.args[2]) for _, _, call in calls("browser.show")]
+        self.assertEqual(set(how) - {"kiosk.settings.get('WEB_BUTTON')", "'kiosk'"}, set())
+        self.assertTrue(how)
 
 
 class XKey(unittest.TestCase):
