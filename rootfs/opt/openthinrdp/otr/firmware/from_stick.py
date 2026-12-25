@@ -29,16 +29,27 @@ def _used(there: set[str]) -> set[str]:
     return there & (ALWAYS | drivers.packages(drivers.declared(found, kernel), found, known))
 
 
-def install(stick: Path) -> None:
-    """STICK: where firmware.squashfs is mounted. OSError: a file could not be read or written."""
-    folder, there = stick / "usr/lib/firmware", installed()
-    used = _used(there)
-    for name in (name for package in used for name in catalog.files_of(package)):
+def _copy(folder: Path, package: str) -> None:
+    """The files of PACKAGE out of FOLDER of the stick."""
+    for name in catalog.files_of(package):
         source, target = folder / name, FIRMWARE / name
         if source.is_symlink() or source.is_file():  # an empty folder looks like a file in the records
             target.parent.mkdir(parents=True, exist_ok=True)
             target.unlink(missing_ok=True)
             shutil.copy2(source, target, follow_symlinks=False)
+
+
+def install(stick: Path) -> None:
+    """STICK: where firmware.squashfs is mounted. A package with a file that cannot be copied leaves the records as
+    those of no use do, so the device fetches it from the mirror (missing.py)."""
+    there = installed()
+    used = _used(there)
+    for package in sorted(used):
+        try:
+            _copy(stick / "usr/lib/firmware", package)
+        except OSError as why:
+            events.event(f"firmware: {package} not copied from the stick, taken from the mirror later: {why}")
+            used -= {package}
     others = there - used
     try:
         apt.remove(*others, also="firmware-")

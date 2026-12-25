@@ -8,6 +8,7 @@ from .disks import MIB
 ESP = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
 BIOS_BOOT = "21686148-6449-6E6F-744E-656564454649"
 LINUX = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+NAME = "OpenThinRDP"  # of our root partition on a GPT
 ESP_SIZE = 300 * MIB
 BIOS_SIZE = MIB
 ROOT_MIN = 1800 * MIB  # what the system and its first updates need: a 4 GB disk has room to spare
@@ -106,7 +107,7 @@ def beside(table: dict[str, Any], size: int, efi: bool) -> list[Partition]:
     start, free = max(_gaps(table, size // sector, sector), key=lambda g: g[1], default=(0, 0))
     if free * sector < extra + ROOT_MIN:
         raise Refused("INST_NO_SPACE", gib(extra + ROOT_MIN))
-    wanted.append(("root", free * sector - extra, LINUX if gpt else "83"))
+    wanted.append(("root", free * sector - extra, f'{LINUX}, name="{NAME}"' if gpt else "83"))
     if not gpt and _mbr_full(table, len(wanted)):
         raise Refused("INST_FOUR")
     return _laid(wanted, start, sector)

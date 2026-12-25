@@ -1,17 +1,19 @@
 """What writes on the disk: partitions, file systems, the copy of the system, the boot loader."""
 
 import json
+import os
 import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from .. import shell
+from .. import files, shell
 from . import layout
 
 MEDIUM = Path("/run/live/medium")  # the stick the installer started from
 TARGET = Path("/mnt/otr-target")
+EDGE = layout.MIB  # what is read at the start and at the end of a partition before it is believed blank
 UNFINISHED = "OTR-INSTALLING"  # the label of a root file system until the installation is complete
 LOG = Path("/var/log/openthinrdp/install.log")
 # the chain of UEFI, useless on a classic BIOS
@@ -40,7 +42,7 @@ def run(*command: str | Path, stdin: str = "", show: bool = False) -> str:
     with LOG.open("a", encoding="utf-8") as log:
         log.write(f"$ {' '.join(words)}\n{done.stdout or ''}{done.stderr}")
     if done.returncode:
-        raise Failed(f"{Path(words[0]).name}: {(done.stderr.strip().splitlines() or [str(done.returncode)])[-1]}")
+        raise Failed(f"{Path(words[0]).name}: {(files.lines(done.stderr.strip()) or [str(done.returncode)])[-1]}")
     return done.stdout or ""
 
 
@@ -56,10 +58,38 @@ def _blkid(part: str, tag: str) -> str:
     return shell.output("blkid", "-s", tag, "-o", "value", part).strip()
 
 
+def _read_both_ends(part: str) -> None:
+    """Failed: PART cannot be read, or ends before it says."""
+    try:
+        with open(part, "rb") as device:
+            size = device.seek(0, os.SEEK_END)
+            device.seek(0)
+            first = device.read(EDGE)
+            device.seek(max(0, size - EDGE))
+            last = device.read(EDGE)
+    except OSError as why:
+        raise Failed(f"{part}: {why.strerror}") from why
+    if not size or min(len(first), len(last)) < min(size, EDGE):
+        raise Failed(f"{part}: not read whole")
+
+
+def blank(part: str) -> bool:
+    """Nothing is on PART. Only an answer of blkid says it (exit 2 and no error), and of one that can be read: of one
+    that cannot blkid says the same, without a word. Failed: it could not look."""
+    _read_both_ends(part)
+    answer = shell.run("blkid", "-p", "-s", "TYPE", "-o", "value", part)
+    if answer.returncode == 0:
+        return False
+    if answer.returncode == 2 and not answer.stderr.strip():
+        return True
+    raise Failed(f"blkid: {part}: {answer.stderr.strip() or answer.returncode}")
+
+
 def clear_unfinished(disk: str) -> None:
-    """Partitions of an installation cut short (power, a failure) go, so that their space is free again."""
+    """Partitions of an installation cut short (power, a failure) go, so that their space is free again: the root with
+    the label of an unfinished one, and on a GPT the one cut before it had a file system (our name, nothing on it)."""
     for part in reversed(table(disk).get("partitions", [])):
-        if _blkid(part["node"], "LABEL") == UNFINISHED:
+        if _blkid(part["node"], "LABEL") == UNFINISHED or (part.get("name") == layout.NAME and blank(part["node"])):
             run("sfdisk", "--delete", disk, str(layout.number(part["node"])))
 
 
@@ -86,7 +116,7 @@ def file_systems(made: dict[str, str], disk: str) -> dict[str, str]:
     esp = made.get("esp") or next(
         (p["node"] for p in table(disk)["partitions"] if p.get("type", "").upper() in (layout.ESP, "EF")), ""
     )
-    if esp and ("esp" in made or not _blkid(esp, "TYPE")):  # Windows' own is never formatted
+    if esp and ("esp" in made or blank(esp)):  # Windows' own is never formatted
         run("mkfs.vfat", "-F", "32", "-n", "OTR-EFI", esp)
     run("mkfs.ext4", "-q", "-F", "-L", UNFINISHED, made["root"])
     return {**made, "esp": esp} if esp else made
@@ -116,6 +146,8 @@ def mounted(made: dict[str, str], efi: bool) -> Iterator[None]:
 def copy(made: dict[str, str], efi: bool) -> None:
     run("unsquashfs", "-f", "-d", TARGET, MEDIUM / "live/filesystem.squashfs", show=True)
     uuids = _blkid(made["root"], "UUID"), _blkid(made["esp"], "UUID") if efi else ""
+    if not uuids[0] or (efi and not uuids[1]):
+        raise Failed("blkid: no UUID of a new file system")  # an fstab without it would not start
     (TARGET / "etc/fstab").write_text(fstab(*uuids), encoding="utf-8")
     (TARGET / "etc/machine-id").write_text("", encoding="utf-8")  # its own, at its first start
     for name in ("dev", "proc", "sys", "run/udev"):
@@ -184,5 +216,6 @@ def finish(medium_device: str) -> None:
 
 
 def complete(made: dict[str, str]) -> None:
+    run("sync")  # all of it on the disk before the label says the installation is whole
     run("e2label", made["root"], "otr-root")
     run("sync")

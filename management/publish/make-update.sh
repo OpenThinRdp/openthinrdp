@@ -273,12 +273,15 @@ sign() {
   "$HERE/sign-mldsa.sh" "$PQK" "$OUT/LATEST.txt" "${pub[@]}"
 }
 
+# copied under another name and renamed into place: a device reading the folder never sees half a file
+putf() { cp "$1" "$2.new" && mv -f "$2.new" "$2"; }
+
 publish() {
   echo "package ready in $OUT"
   [ -z "$DEST" ] && exit 0
   mkdir -p "$DEST/updates"
   # package first, then signature and index: a device never sees an index that points to a missing file
-  cp "$OUT/$F" "$DEST/updates/"
+  putf "$OUT/$F" "$DEST/updates/$F"
   [ "$(sha256sum "$DEST/updates/$F" | cut -c1-64)" = "$H" ] || {
     echo "the copy in $DEST/updates is not intact"
     exit 1
@@ -286,9 +289,7 @@ publish() {
   # the index of this version too, for the devices set to it (UPDATE_TO=<version>: pilot groups, going back)
   mkdir -p "$DEST/updates/versions"
   # (a post-quantum signature of before never stays next to a new index: the devices would refuse the pair)
-  # Each file is copied under another name and renamed into place (a device reading the folder never sees a half-written
-  # one): the index first, its signatures last.
-  putf() { cp "$1" "$2.new" && mv -f "$2.new" "$2"; }
+  # The index first, its signatures last.
   pqput() { if [ -f "$OUT/LATEST.txt.mldsa" ]; then putf "$OUT/LATEST.txt.mldsa" "$1"; else rm -f "$1"; fi; }
   putf "$OUT/LATEST.txt" "$DEST/updates/versions/$V.txt"
   pqput "$DEST/updates/versions/$V.txt.mldsa"
@@ -301,14 +302,17 @@ publish() {
 # the last 3 packages stay, and every package a device is set to: UPDATE_TO in any .conf of config\ (the groups' too),
 # read as the devices read them (otr/settings/folder.py: BOM, CRLF, spaces around the line and the "=")
 keep_three() {
-  local blank='[[:space:]]*' set_to kept
+  local blank='[[:space:]]*' set_to kept=""
   set_to="^${blank}UPDATE_TO$blank=$blank([0-9A-Za-z._-]+)$blank\$"
-  kept=$(find "$DEST/config" -type f -iname '*.conf' 2>/dev/null | while IFS= read -r c; do
+  [ ! -e "$DEST/config" ] || kept=$(find "$DEST/config" -type f -iname '*.conf' 2>/dev/null | while IFS= read -r c; do
     sed '1s/^\xEF\xBB\xBF//' "$c"
     echo
   done |
     tr -d '\r' |
-    sed -nE "s/$set_to/openthinrdp-update-\\1.tar.gz/p" | sort -u || true)
+    sed -nE "s/$set_to/openthinrdp-update-\\1.tar.gz/p" | sort -u) || {
+    echo "the settings in $DEST/config could not all be read: no old package removed"
+    return 0
+  }
   ls -t "$DEST"/updates/openthinrdp-update-*.tar.gz | tail -n +4 | while read -r p; do
     grep -qxF "${p##*/}" <<<"$kept" || rm -f "$p"
   done

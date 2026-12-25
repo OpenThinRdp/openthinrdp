@@ -170,6 +170,14 @@ class Build(Device):
         build.new()
         self.assertEqual(len(self.said), 3)  # the one that has it is not built again
 
+    def test_a_kernel_whose_module_cannot_be_written_stops_no_other(self) -> None:
+        self.kernel("9.8-otrtest")
+        self.card.write_text(f"{OLD}\n")
+        with mock.patch.object(build, "build", side_effect=OSError(28, "No space left on device")):
+            build.new()
+        self.assertEqual(len(self.said), 2)
+        self.assertIn("No space left", self.said[1])
+
     def test_a_kernel_is_a_folder_of_modules(self) -> None:
         for wrong in (["6.1/../.."], ["6.1-none"], [], ["new", "x"]):
             self.assertEqual(build.main(wrong), 2)

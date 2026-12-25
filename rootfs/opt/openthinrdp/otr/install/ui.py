@@ -29,7 +29,7 @@ class Console:
             print(f"  0) {self.texts.show('CANCEL')}")
         while True:
             answer = typed("\n> ") or ("0" if cancel else "1")
-            if answer.isdigit() and (0 if cancel else 1) <= int(answer) <= len(options):
+            if answer.isdecimal() and (0 if cancel else 1) <= int(answer) <= len(options):
                 return int(answer)
 
     def ask(self, key: str, value: str) -> str:

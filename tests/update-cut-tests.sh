@@ -191,8 +191,11 @@ n3=$(wc -l </tmp/uc.bridge)
 touch -d "-2 days" $UC/bridge-fails
 cut_run
 cut_run
+n4=$(wc -l </tmp/uc.bridge)
+touch -d "+2 days" $UC/bridge-fails # written while the clock was ahead: no reason to wait until then
+cut_run
 ok "the step through 0.4.4: 3 failures, then not downloaded again at every check, once a day" '[ $n3 = 3 ] &&
-  [ "$(wc -l < /tmp/uc.bridge)" = 4 ] && grep -q "failed 3 times" $OTR_EVENTS'
+  [ $n4 = 4 ] && [ "$(wc -l < /tmp/uc.bridge)" = 5 ] && grep -q "failed 3 times" $OTR_EVENTS'
 rm -f $UC/bridge-fails /tmp/uc.bridge
 
 # keys and releases of this part

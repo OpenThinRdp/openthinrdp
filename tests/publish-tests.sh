@@ -45,6 +45,12 @@ ok "make-update -o: the last 3 packages and the ones devices are set to are kept
     [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz ] &&
 [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.2.tar.gz ] &&
   [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.0.tar.gz ]'
+mkdir -p /tmp/mu-bin && printf '#!/bin/sh\nexit 1\n' >/tmp/mu-bin/find && chmod 755 /tmp/mu-bin/find
+touch -d "-9 days" /tmp/mu-share/updates/openthinrdp-update-8.1.0.tar.gz
+PATH=/tmp/mu-bin:$PATH /tmp/mu/management/publish/make-update.sh -v 9.0.3 -k p@example.invalid -o /tmp/mu-share \
+  >/tmp/mu.log 2>&1
+ok "make-update -o: the settings of the folder not read: no old package removed, said" \
+  '[ -e /tmp/mu-share/updates/openthinrdp-update-8.1.0.tar.gz ] && grep -q "no old package removed" /tmp/mu.log'
 # -q: the post-quantum signature too (sign-mldsa.sh)
 /tmp/mu/management/publish/make-update.sh -v 9.0.4 -k p@example.invalid -q $PQ/project.key -o /tmp/mu-share \
   >/tmp/mu.log 2>&1

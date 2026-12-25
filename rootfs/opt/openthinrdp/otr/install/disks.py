@@ -37,7 +37,7 @@ def parent(sys: Path, name: str) -> str:
 
 def used(sys: Path, mounts: str, swaps: str) -> set[str]:
     """The disks with something mounted or in use as swap: the installation stick among them."""
-    sources = [line.split()[0] for text in (mounts, swaps) for line in text.splitlines() if line.startswith("/dev/")]
+    sources = [line.split()[0] for text in (mounts, swaps) for line in files.lines(text) if line.startswith("/dev/")]
     return {parent(sys, Path(source).resolve().name) for source in sources}
 
 

@@ -51,7 +51,7 @@ def fit() -> None:
     adapters = [*(hardware.SYS / "class/drm").glob("card[0-9]/device"), *net.SYS.glob("*/device")]
     in_use = {hardware.driver(adapter) for adapter in adapters}
     wanted = {name for name in in_use if name and shell.succeeds("modinfo", name) and not _is_wifi(name)}
-    there = (files.read(listed) or "").splitlines()
+    there = files.lines(files.read(listed))
     files.update(listed, "".join(f"{line}\n" for line in [*there, *sorted(wanted - set(there))]))
     rebuild()
     FITTED.touch()
