@@ -1,6 +1,7 @@
 """A small Debian mirror: real packages made here with dpkg-deb, installed by the real apt of the container the tests
 run in. Never on a computer in use: the packages really go on it."""
 
+import fcntl
 import hashlib
 import os
 import subprocess
@@ -19,9 +20,13 @@ def dpkg(*arguments: str | Path) -> None:
 
 @unittest.skipUnless(CONTAINER, "only in a container: it installs packages")
 class Mirror(unittest.TestCase):
-    """apt knows the packages of self.mirror only, and those the image of the container has."""
+    """apt knows the packages of self.mirror only, and those the image of the container has. One test at a time,
+    whatever file it is in: they share the packages of the container."""
 
     def setUp(self) -> None:
+        turn = open("/run/otr-tests-packages.lock", "w", encoding="ascii")
+        self.addCleanup(turn.close)
+        fcntl.flock(turn, fcntl.LOCK_EX)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
