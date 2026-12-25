@@ -1400,7 +1400,6 @@ MgrStatus_Development = 旁边没有 VERSION 文件（仓库的副本）：永�
 MgrStatus_Unknown = 尚未检查。
 MgrStatus_Available = 管理器 {0} 可用：“更新管理器”会替换此文件夹中的文件（当前文件移到 previous\）并重新启动。
 MgrStatus_UpToDate = 已是最新（最新版本为 {0}）。
-MgrStatus_NoManager = 最新版本（{0}）没有管理器软件包。
 MgrStatus_BadSignature = 最新版本的 LATEST.txt 没有项目密钥的签名：不提供更新。请在项目的安全公告中报告。
 MgrStatus_NoKey = openthinrdp-release.asc 不在此管理器旁边：无法检查新管理器，因此不提供。
 MgrChecking = 正在检查最新版本...
