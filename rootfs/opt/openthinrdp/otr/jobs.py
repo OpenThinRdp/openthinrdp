@@ -147,6 +147,14 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
 
 
 def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:
+    """A run that cannot be written down (a full disk) is said; the rest of the schedule, the power off too, goes on."""
+    try:
+        _run_due(now, booted, settings, say)
+    except OSError as why:
+        events.event(f"jobs: not written down ({why})")
+
+
+def _run_due(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:
     text = files.read(FILE)
     if text is None:
         return

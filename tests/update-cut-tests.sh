@@ -210,7 +210,8 @@ ok "the step through 0.4.4 cut or failed while installing: run again at the next
   [ "$a" = $UC/bridge/pkg ] && [ "$(cat $OTR/VERSION)" = 0.4.4 ] && [ ! -e $UC/unfinished ] ||
   { cat /tmp/uc.out /tmp/uc.resume; false; }'
 
-# a failed update leaves its mark, and the power goes while the same package is unpacked again: no half package is run
+# a failed update leaves its mark, and the power goes while the same package is unpacked again: no half package is run,
+# the one of before is
 # the cut update could not be finished at this start and a newer release is out: its package stays for the next start
 uc_clean
 uc_release 0.9.1 /tmp/uc.share/updates
@@ -225,7 +226,7 @@ mkdir -p $UC/pkg-0.9.0 /tmp/uc.half
 printf '#!/bin/bash\necho ran >> /tmp/uc.ran\nexit 1\n' >$UC/pkg-0.9.0/install.sh
 echo $UC/pkg-0.9.0 >$UC/unfinished
 rm -f /tmp/uc.ran
-cp $UC/pkg-0.9.0/install.sh /tmp/uc.half/
+printf '#!/bin/bash\necho half >> /tmp/uc.ran\n' >/tmp/uc.half/install.sh
 tar -czf /tmp/uc.half.tgz -C /tmp/uc.half .
 (cd $OTR && python3 -c 'import os, signal, sys, tarfile
 from pathlib import Path
@@ -235,8 +236,8 @@ source.unpack(Path("/tmp/uc.half.tgz"), Path(sys.argv[1]))' $UC/pkg-0.9.0) >/dev
 r=$?
 cp $OTR/update-resume.sh $UC/resume.sh
 resume
-ok "update cut while its package is unpacked again: the next start runs nothing of it, the mark goes" '[ $r != 0 ] &&
-  [ ! -e /tmp/uc.ran ] && [ ! -e $UC/pkg-0.9.0 ] && [ ! -e $UC/unfinished ]'
+ok "update cut while its package is unpacked again: the next start finishes with the one of before" '[ $r != 0 ] &&
+  [ "$(cat /tmp/uc.ran)" = ran ] && [ -e $UC/unfinished ]'
 uc_clean
 
 # --- going back below 0.5.0 keeps the PIN of the settings (that version reads it from the settings files)

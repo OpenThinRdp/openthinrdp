@@ -211,6 +211,14 @@ class Pin(fakes.Device):
         self.assertEqual(said, {pin.Verdict.LOCKED})
         self.assertIn("cannot be counted (disk full)", self.events())
 
+    def test_a_clock_put_back_never_makes_the_lock_longer_than_its_own(self) -> None:
+        pin.OWN.write_text(pin.hashlib.sha256(b"1234").hexdigest())
+        pin.FAILS.parent.mkdir(parents=True, exist_ok=True)
+        pin.FAILS.write_text("5 32000000000 0\n")
+        self.assertEqual(pin.check("1234", "a test"), pin.Verdict.LOCKED)
+        with mock.patch.object(pin.time, "time", return_value=pin.time.time() + 61):
+            self.assertEqual(pin.check("1234", "a test"), pin.Verdict.RIGHT)
+
 
 class Kiosk(unittest.TestCase):
     def test_the_first_start_asks_no_pin_later_everything_does(self) -> None:

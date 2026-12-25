@@ -112,7 +112,8 @@ The Raspberry Pi 5 and ARM thin clients come after the Pi 4. Debian 13 runs on 6
 ## Monitors
 
 - A monitor switched on after the thin client (or a slow HDMI/DisplayPort link) leaves X without an output:
-  the kiosk checks every 2 s and enables it.
+  the kiosk enables it as soon as the system says it is there, and tries a monitor without a picture again every
+  minute.
 - Monitors with a built-in USB hub may expose a "Hub Controller" device: it is kept local.
 - Touch monitors stay local and their touches go to Windows as real touch input (`+multitouch`).
 

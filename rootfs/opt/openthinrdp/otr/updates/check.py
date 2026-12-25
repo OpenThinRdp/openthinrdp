@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .. import apt, conf, device, disk, events, files, paths, shell, signed
 from ..settings import central
-from . import work
+from . import packages, work
 from .source import INDEX, Folder, Index, Release, Silent, Source, get_signed, unpack
 
 OLDEST = "0.2.0"  # the first version that knows UPDATE_TO: an older one would go straight up again
@@ -51,7 +51,7 @@ class Updater:
             if not work.reaches(self.to, OLDEST):
                 raise Ends(f"IGNORED: UPDATE_TO={self.to}, going back is possible to {OLDEST} or later")
         source, index = self._find()
-        _retry_missing()
+        packages.retry_missing()
         back = self._wanted(index)
         package = self._download(source, index)
         self._allowed(index, back)
@@ -183,6 +183,7 @@ class Updater:
         if attempts.count >= attempts.MOST:
             raise Ends(f"ERROR {version}: 3 failed attempts, not retrying (log {paths.LOG}/update-{version}.log)")
         if attempts.count and attempts.pausing:
+            work.github_answered().unlink(missing_ok=True)  # its answer must not put off the next try by hours
             raise Ends
         return back
 
@@ -260,24 +261,9 @@ class Updater:
             raise Ends(
                 f"ERROR {version}: the install could not be started (systemd-run), tried again at the next check"
             )
+        work.github_answered().unlink(missing_ok=True)  # a failed one is tried again in ten minutes, not in hours
         if back:
             events.event(f"software update: going back from {device.version()} to {version} (UPDATE_TO)")
-
-
-def _retry_missing() -> None:
-    """The packages the last update could not install, again at most once an hour."""
-    missing, tried = (files.read(work.MISSING) or "").split(), work.DIR / "packages-retry"
-    if not missing or work.younger(tried, 3600):
-        return
-    tried.touch()
-    apt.finish()
-    apt.refresh()
-    try:
-        apt.add(*missing)
-    except apt.Refused:
-        return
-    work.MISSING.unlink(missing_ok=True)
-    events.event(f"software update: the packages that were missing are installed now: {' '.join(missing)}")
 
 
 def check(folder: Path | None = None) -> None:

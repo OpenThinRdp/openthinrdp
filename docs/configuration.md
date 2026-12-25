@@ -88,7 +88,7 @@ RDP_GATEWAY=rdgateway.example.com
   (a public certificate, or your CA in the `ca/` folder of the site files).
 - **Kerberos** needs the domain controllers: outside the office, with no KDC proxy, use `RDP_AUTH=negotiate` (NTLM
   when Kerberos cannot be reached) or `ntlm`.
-- The diagnostics of the device (settings, *Diagnostics*) test the gateway on its port instead of the brokers on
+- The diagnostics of the device (ℹ on the sign-in screen) test the gateway on its port instead of the brokers on
   3389. A session that the server closes with code 1 counts as ended: through a gateway the device cannot ask the
   virtual machine whether it still runs.
 
@@ -131,7 +131,7 @@ open.
 | `HOSTNAME` | `thinclient-` + the last 6 digits of the MAC address | name of the device (the system host name, not stored in the settings file) |
 | `WIFI` | `off` | `on` = use Wi-Fi when no cable is connected |
 | `WIFI_SSID`, `WIFI_COUNTRY` | | network name, regulatory country (two letters) |
-| `WIFI_PSK` | | password or 64-hex key. Only in central settings or the dialog; stored only in `/etc/wpa_supplicant` |
+| `WIFI_PSK` | | password or 64-hex key. Only in central settings or the dialog; kept as a secret of the device |
 | `WIFI_SSID_2`, `WIFI_SSID_3`, `WIFI_SSID_4`, `WIFI_PSK_2`, `WIFI_PSK_3`, `WIFI_PSK_4` | | up to three more networks (WPA2-Personal) for every device, e.g. two buildings: their keys kept as `WIFI_PSK`. The device joins whichever is around, the strongest when more are, as well as the networks a user adds from its Wi-Fi page (up to 10, *Forget* there) |
 | `WIFI_SECURITY` | `psk` | `psk` = a password (WPA2-Personal, `WIFI_PSK`); `peap` or `tls` = WPA2/WPA3-Enterprise with the 802.1X settings below. See [802.1X and Wi-Fi Enterprise](#8021x-and-wi-fi-enterprise) |
 | `DOT1X` | `off` | 802.1X on the cable: `peap` (an account and its password) or `tls` (a certificate of the device). See [802.1X and Wi-Fi Enterprise](#8021x-and-wi-fi-enterprise) |
@@ -197,7 +197,7 @@ device. Events: *VPN: ...* in the event log.
 Corporate networks often admit nothing on a switch port that has not authenticated with **802.1X**, and enterprise
 Wi-Fi uses **WPA2/WPA3-Enterprise**, the same protocol over the air. The device does both with `wpa_supplicant`:
 
-- `DOT1X=peap` or `tls`: 802.1X on every wired adapter (`dot1x.sh`, one `openthinrdp-dot1x@<adapter>` service each,
+- `DOT1X=peap` or `tls`: 802.1X on every wired adapter (one `openthinrdp-dot1x@<adapter>` service each,
   `wpa_supplicant -D wired`).
 - `WIFI_SECURITY=peap` or `tls`: the Wi-Fi network of `WIFI_SSID` as WPA2- or WPA3-Enterprise.
 - **One block of EAP settings serves both**: the same account (PEAP) or the same certificate (EAP-TLS) on the cable
@@ -232,21 +232,20 @@ manager notes it when the settings are saved.
 
 **On the cable**, in the order things happen:
 
-1. The adapter comes up (boot, cable plugged in, settings changed): its supplicant starts **before** the address is
-   asked (a `pre-up` of the adapter), and DHCP (or the static address) waits for the authentication, 40 s at most.
-2. **Authenticated**: the port is open, DHCP goes on. When the port was authenticated after the address was already
-   asked (a supplicant restarted, a switch that answered late), the address is asked again (`dhcpcd -n`): a switch may
-   put an authenticated device in another VLAN than before.
-3. **Refused**: DHCP goes on too, for the network the switch gives a refused device (a guest or restricted VLAN, or
-   none). The reason is in the state: *password refused by the server*, *certificate of the server not accepted:
+1. The adapter comes up (boot, a USB adapter plugged in, settings changed): its supplicant starts. The address is
+   asked at the same time (DHCP, or the static one): nothing waits for the authentication.
+2. **Authenticated**: the port is open, and the address is asked again (`networkctl reconfigure`): a switch may put an
+   authenticated device in another VLAN than before.
+3. **Refused**: the device keeps the network the switch gives a refused device (a guest or restricted VLAN, or
+   none); if the port was open before, the address is asked again. The reason is in the state: *password refused by the server*, *certificate of the server not accepted:
    Domain suffix mismatch (...)*, *refused by the server (certificate, account or network policy)*.
    A **PEAP password the server refuses is not tried again for an hour**, or until a new one arrives (dialog, central
    settings, manager): switches ask again every minute, and a domain account would be locked.
-4. **No authenticator**: a port that does not answer 802.1X at all (a switch without it, a desk at home) gets the
-   network without it after 15 s, and the state says *no authenticator: DHCP without 802.1X*. A device set up for
+4. **No authenticator**: a port that does not answer 802.1X at all (a switch without it, a desk at home) has the
+   network anyway, and after 15 s the state says *no authenticator: DHCP without 802.1X*. A device set up for
    802.1X works on any switch; the supplicant keeps listening, and a switch that starts 802.1X later is answered.
 5. **Cable out and in**: authenticated again (an EAPOL-Start of its own after 2 and 8 s, when the switch does not ask
-   first), then the address again.
+   first).
 
 Missing pieces are no error of the settings (the password or the certificate come later, from the manager): the state
 says *incomplete: no password* or *no client certificate*, and the network works without 802.1X meanwhile.
@@ -357,9 +356,9 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 
 | Key | Default | Meaning |
 |---|---|---|
-| `MGMT_SHARE` | | management folder, e.g. `\\fileserver\thinclients`, see [management.md](management.md); empty with a domain account (`MGMT_USER`): the folder the manager names for that account in the domain ([manager.md](manager.md#settings--manager-language-and-local-copy)) |
+| `MGMT_SHARE` | | management folder, e.g. `\\fileserver\thinclients`, see [management.md](management.md); empty with a domain account (`MGMT_USER`): the folder the manager names for that account in the domain ([manager.md](manager.md#signing-the-domain-name-and-moving-the-folder)) |
 | `MGMT_USER` | | account of the management folder: `user`, `DOMAIN\user` or `user@domain`. Empty = `smb.cred` of the image |
-| `MGMT_PASSWORD` | | its password. Only in central settings or the dialog; stored only in `/etc/openthinrdp/smb.cred` |
+| `MGMT_PASSWORD` | | its password. Only in central settings or the dialog; kept as a secret of the device (`/etc/openthinrdp/smb.cred`), never in a settings file |
 | `DEVICE_GROUP` | | the group of a device whose file is not in a group folder (`config\groups\<name>\`); empty = the group named as the account of the management folder |
 | `SITE_ID` | | the random id of the site, written once by the manager in `common.conf` (never by hand): the anonymous data of the manager and of the devices carry it, so that the project counts the sites and their devices, never which site ([privacy](privacy.md)) |
 | `LIVE_PERSISTENCE` | `on` | the live system on a USB stick keeps its settings and updates: at the first start a partition "persistence" is made in the free space of the stick (1 GiB at least). `off` = every start as new. Installing from the stick brings them onto the disk (0.4.3): everything when installed on the machine that ran the stick, otherwise the settings, the site and the certificates without the name, passwords and keys of that machine |
@@ -413,7 +412,7 @@ See [scripts.md](scripts.md): where the scripts are, how they run and what they 
 | Key | Default | Meaning |
 |---|---|---|
 | `WEB_BUTTON` | `none` | `app` (only `WEB_URL` and `WEB_ALLOW`), `browser` (free browsing), `kiosk` (page full screen at power on) |
-| `BROWSER` | `chromium` | the browser of the web button and the kiosk page: `chromium` (in the image), `firefox` (Firefox ESR), `brave`, `chrome` or `edge` (Chrome and Edge on PCs only, not on a Raspberry Pi). Another than Chromium is installed only on the devices that choose it, and kept up to date with the security updates |
+| `BROWSER` | `chromium` | the browser of the web button and the kiosk page: `chromium`, `firefox` (Firefox ESR), `brave`, `chrome` or `edge` (Chrome and Edge on PCs only, not on a Raspberry Pi). The ISO has no browser (`INCLUDE_BROWSER=yes` in `build.conf` puts Chromium in your image): the one chosen is downloaded the first time a web page needs it, on the devices that have one, and kept up to date with the security updates |
 | `WEB_LABEL` | `Web` | button label |
 | `WEB_URL` | | web address for `app` and `browser` |
 | `WEB_ALLOW` | | other sites allowed in `app` mode (URL prefixes) |

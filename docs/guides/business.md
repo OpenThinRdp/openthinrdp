@@ -32,7 +32,7 @@ already own, is managed from a shared folder you already have, and costs nothing
 ## What IT gets
 
 - **Zero-touch from the domain.** A new device needs a domain account and nothing else: it finds its management
-  folder in the domain by itself ([how](../manager.md#settings--manager-language-and-local-copy)).
+  folder in the domain by itself ([how](../manager.md#signing-the-domain-name-and-moving-the-folder)).
 - **No management server.** Settings, status and updates live in a shared folder (SMB). No agent, no database,
   nothing to install or license on the server side; the settings are text files you can read and back up.
 - **Updates you control.** Signed packages, installed in the background and applied when the session ends. A new

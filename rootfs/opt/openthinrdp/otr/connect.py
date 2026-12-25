@@ -8,7 +8,7 @@ import shutil
 import socket
 from collections.abc import Sequence
 
-from . import conf, events, files, hardware, net, paths, shell
+from . import conf, events, files, hardware, net, remember, shell
 from .net import ports
 from .settings import central, values
 
@@ -94,8 +94,8 @@ def hosts(settings: conf.Layers) -> list[str]:
 def wake_mac(settings: conf.Layers, host: str) -> str:
     """WAKE_MAC for the main computer, else the one learnt for this one."""
     mac = settings.get("WAKE_MAC") if host == settings.get("BROKER") else ""
-    if not mac and "/" not in host:  # the name rule of remember.sh, which writes the file
-        mac = files.value(paths.STATE / "wake" / host)
+    if not mac and (learnt := remember.wake_file(host)):
+        mac = files.value(learnt)
     if mac and not MAC.fullmatch(mac):
         events.event(f"Wake-on-LAN: '{mac}' is not a MAC address, nothing sent")
         return ""

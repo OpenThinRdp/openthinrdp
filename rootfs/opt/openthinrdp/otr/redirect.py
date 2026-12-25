@@ -13,14 +13,12 @@ from pathlib import Path
 from typing import IO
 
 from . import conf, events, files, hardware, paths, shell
-from .hardware import driver as driver_of
-from .hardware import read, usb_above, usb_id
 from .settings import values
+from .usb import HID, MEDIA, SMARTCARD, SOUND, STORAGE, VIDEO, listed, only_storage
 
 DEV = Path("/dev")
 MOUNTS = Path("/proc/self/mountinfo")
 TOUCH_SEEN = paths.STATE / "touch-usb"  # written by otr/usb/touch.py
-STORAGE, SOUND, VIDEO, SMARTCARD, HID = "08", "01", "0e", "0b", "03"
 # A device with such an interface stays here: (class, HID boot protocol). One line each.
 STAYS = {
     ("09", ""): "hub",
@@ -65,10 +63,10 @@ def _system_ids() -> set[str]:
         words = line.split()
         if (
             len(words) > 4
-            and not words[4].startswith("/media/")
-            and (device := usb_above(hardware.SYS / "dev/block" / words[2]))
+            and not words[4].startswith(MEDIA)
+            and (device := hardware.usb_above(hardware.SYS / "dev/block" / words[2]))
         ):
-            found.add(usb_id(device))
+            found.add(hardware.usb_id(device))
     return found
 
 
@@ -76,13 +74,13 @@ def touch_ids() -> set[str]:
     """Touch screens: the ones udev noted when they appeared, and the input devices the kernel marks as direct."""
     found = set((files.read(TOUCH_SEEN) or "").lower().split())
     for entry in hardware.SYS.glob("class/input/input*"):
-        properties = read(entry / "properties")
+        properties = hardware.read(entry / "properties")
         if (
             re.fullmatch("[0-9a-fA-F]+", properties)
             and int(properties, 16) & 2
-            and (device := usb_above(entry / "device"))
+            and (device := hardware.usb_above(entry / "device"))
         ):
-            found.add(usb_id(device))
+            found.add(hardware.usb_id(device))
     return {i for i in found if re.fullmatch(values.USB_ID, i)}
 
 
@@ -90,15 +88,15 @@ def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) ->
     folder = found.path
     interfaces, unbound, camera = [], [], False
     for entry in sorted(folder.glob("*:*")):
-        if not (kind := read(entry / "bInterfaceClass")):
+        if not (kind := hardware.read(entry / "bInterfaceClass")):
             continue
-        interfaces.append((kind, read(entry / "bInterfaceProtocol") if kind == HID else ""))
+        interfaces.append((kind, hardware.read(entry / "bInterfaceProtocol") if kind == HID else ""))
         if kind in (SOUND, VIDEO):
-            driver = driver_of(entry)
+            driver = hardware.driver(entry)
             camera = camera or (kind == VIDEO and driver == "uvcvideo")
             if driver in ("", "usbfs"):
-                unbound.append(int(read(entry / "bInterfaceNumber") or "0", 16))
-    bus, number = read(folder / "busnum"), read(folder / "devnum")
+                unbound.append(int(hardware.read(entry / "bInterfaceNumber") or "0", 16))
+    bus, number = hardware.read(folder / "busnum"), hardware.read(folder / "devnum")
     node = str(DEV / "bus/usb" / f"{int(bus):03}" / f"{int(number):03}") if bus.isdigit() and number.isdigit() else ""
     return UsbDevice(
         port=folder.name,
@@ -116,7 +114,7 @@ def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) ->
 
 def read_usb() -> list[UsbDevice]:
     """The USB devices plugged in now, hubs aside."""
-    adapters = {usb_above(a) for a in hardware.SYS.glob("class/net/*/device")}
+    adapters = {hardware.usb_above(a) for a in hardware.SYS.glob("class/net/*/device")}
     touch, system = touch_ids(), _system_ids()
     return [
         _device(u, network=u.path.resolve() in adapters, touch=u.ident in touch, system=u.ident in system)
@@ -127,23 +125,23 @@ def read_usb() -> list[UsbDevice]:
 def goes_whole(device: UsbDevice, *, auto: bool) -> bool:
     """With no list: every device but those that are of use here. AUTO: a device that is only storage stays, as a
     drive."""
-    storage_only = {kind for kind, _ in device.interfaces} == {STORAGE}
+    kinds = (kind for kind, _ in device.interfaces)
     # "Hub Controller": the service chip of the hubs in some monitors, a driver error in Windows
     return (
         not any(i in STAYS for i in device.interfaces)
         and not device.network
         and not device.touch
         and device.product != "Hub Controller"
-        and not (auto and storage_only)
+        and not (auto and only_storage(kinds))
     )
 
 
-def usb_ids(devices: Sequence[UsbDevice], mode: str, listed: set[str], local: set[str]) -> list[str]:
-    """The ids FreeRDP is given. LISTED = USB_REDIRECT, LOCAL = USB_LOCAL (stays here in every mode)."""
+def usb_ids(devices: Sequence[UsbDevice], mode: str, named: set[str], local: set[str]) -> list[str]:
+    """The ids FreeRDP is given. NAMED = USB_REDIRECT, LOCAL = USB_LOCAL (stays here in every mode)."""
     ruled = {d.id for d in devices if mode not in ("disks", "list") and goes_whole(d, auto=mode == "auto")}
     # readers and the disk of the system never go, even when listed
     never = {d.id for d in devices if d.system or (SMARTCARD, "") in d.interfaces} | local
-    return sorted(i for i in (listed | ruled) - never if re.fullmatch(values.USB_ID, i))
+    return sorted(i for i in (named | ruled) - never if re.fullmatch(values.USB_ID, i))
 
 
 def usb_option(ids: Sequence[str], mode: str) -> str:
@@ -212,9 +210,7 @@ async def gather(settings: conf.Layers, reclaimed: set[str]) -> Devices:
     if await reclaim(devices, reclaimed):
         devices = read_usb()
     mode = settings.get("USB_MODE")
-    ids = usb_ids(
-        devices, mode, set(settings.get("USB_REDIRECT").lower().split()), set(settings.get("USB_LOCAL").lower().split())
-    )
+    ids = usb_ids(devices, mode, listed(settings, "USB_REDIRECT"), listed(settings, "USB_LOCAL"))
     option = usb_option(ids, mode)
     return Devices(option, tuple(ids) if option else (), serial_ports(), bool(touch_ids()))
 

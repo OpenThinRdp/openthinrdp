@@ -15,6 +15,7 @@ from typing import Any
 from unittest import mock
 
 from otr import client, conf, connect, device, hardware, paths, redirect, uevents, x11
+from otr.signin import people
 from otr.freerdp import Desk
 from otr.session import hang
 from otr.session.person import Button, Message
@@ -132,6 +133,12 @@ class Uevents:
     def __init__(self, subsystem: str) -> None:
         pass
 
+    def __enter__(self) -> "Uevents":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        pass
+
     async def next(self) -> dict[str, str]:
         await Uevents.changed.get()
         return {}
@@ -162,6 +169,7 @@ class Device(unittest.TestCase):
             (hardware, "SYS", self.folder / "sys"),
             (redirect, "DEV", self.folder / "dev"),
             (redirect, "TOUCH_SEEN", self.folder / "touch-usb"),
+            (people, "PEOPLE", self.folder / "etc/signin/p"),
             (uevents, "Changes", Uevents),
             (x11, "idle", lambda: self.idle),
             (paths, "USB_HELD", self.folder / "held"),

@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping
 
 from .. import files
 from ..settings import values
+from ..signin import USER
 
 Check = Callable[[object], bool]
 
@@ -28,7 +29,7 @@ LINE = text()
 MAC = text(values.MAC)
 USB_ID = text(values.USB_ID)
 HOST = text(values.HOST)
-ACCOUNT = text(r"([A-Za-z0-9][A-Za-z0-9._@\\-]{0,103})?")
+ACCOUNT = text(f"({USER.pattern})?")
 YES_NO = text("yes|no")
 
 

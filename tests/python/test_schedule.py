@@ -176,6 +176,12 @@ class Effects(unittest.TestCase):
             self.jobs("a|03:00|daily||message|nobody|0|x")
         write.assert_not_called()
 
+    def test_jobs_that_cannot_be_written_down_stop_nothing_else(self) -> None:
+        """A full disk: said, and the rest of the schedule (the power off) goes on."""
+        with mock.patch.object(jobs.files, "update", side_effect=OSError(28, "No space left on device")):
+            self.jobs("a|09:00|daily||update|*|0|")
+        self.assertIn("jobs: not written down ([Errno 28] No space left on device)", self.events)
+
     def test_cancel(self) -> None:
         self.answer = asking.CANCELLED
         self.jobs("a|09:00|daily||poweroff|thin1|0|")

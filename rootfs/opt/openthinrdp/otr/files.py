@@ -2,12 +2,14 @@
 
 import contextlib
 import fcntl
+import errno
 import os
+import stat
 import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 ENCODING = "utf-8"
 ERRORS = "surrogateescape"  # a byte that is not UTF-8 comes back out as it went in
@@ -17,12 +19,37 @@ def to_bytes(text: str) -> bytes:
     return text.encode(ENCODING, ERRORS)
 
 
-def read(path: Path) -> str | None:
-    """The text of a file, None when there is none to read."""
+def _pieces(path: Path, most: int) -> Iterator[bytes]:
+    """A file anybody may have put there (the management folder). OSError: no plain file (a pipe would never end), or
+    one of more than MOST bytes."""
+    if not stat.S_ISREG(path.stat().st_mode):
+        raise OSError(errno.EINVAL, "not a plain file", str(path))
+    with path.open("rb") as f:
+        while piece := f.read(1 << 16):
+            most -= len(piece)
+            if most < 0:
+                raise OSError(errno.EFBIG, "too large", str(path))
+            yield piece
+
+
+def read(path: Path, most: int = 0) -> str | None:
+    """The text of a file, None when there is none to read. MOST: for a file others can write (_pieces)."""
     try:
-        return path.read_bytes().decode(ENCODING, ERRORS)
+        data = b"".join(_pieces(path, most)) if most else path.read_bytes()
     except OSError:
         return None
+    return data.decode(ENCODING, ERRORS)
+
+
+def copy(source: Path, target: Path, most: int) -> None:
+    """SOURCE, a file others can write (_pieces), as TARGET; OSError: TARGET is not there."""
+    try:
+        with target.open("wb") as out:
+            for piece in _pieces(source, most):
+                out.write(piece)
+    except OSError:
+        target.unlink(missing_ok=True)
+        raise
 
 
 def value(path: Path) -> str:
@@ -42,8 +69,8 @@ def held(path: Path) -> bool:
     return False
 
 
-def _lock(f: IO[str], wait: float) -> bool:
-    """The lock of F taken, tried for WAIT seconds."""
+def lock(f: IO[Any], wait: float) -> bool:
+    """The lock of F taken, tried for WAIT seconds; it goes when F is closed."""
     end = time.monotonic() + wait
     while True:
         try:
@@ -59,7 +86,7 @@ def _lock(f: IO[str], wait: float) -> bool:
 def locked(path: Path, wait: float) -> Iterator[bool]:
     """One program at a time; False when another still holds the lock of PATH after WAIT seconds."""
     with open(path, "a", encoding="ascii") as f:  # what it holds is not ours to clear
-        yield _lock(f, wait)
+        yield lock(f, wait)
 
 
 def write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
@@ -76,6 +103,16 @@ def write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
     except OSError:
         os.unlink(new)
         raise
+
+
+def sync(*paths: Path) -> None:
+    """On the disk now: files other programs wrote, and for a folder the names in it."""
+    for path in paths:
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
 
 
 def update(path: Path, text: str, mode: int = 0o644) -> bool:

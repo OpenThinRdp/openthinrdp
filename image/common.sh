@@ -161,7 +161,7 @@ freerdp_debs() {
 # The client is in freerdp-x11 since Debian's 3.34; freerdp3-x11 holds the name xfreerdp3, a link to it.
 FREERDP_REQUIRED="freerdp-x11 freerdp3-x11 libfreerdp3-3 libfreerdp-client3-3 libwinpr3-3"
 FREERDP_OPTIONAL="openthinrdp-krb5 tpm2-openssl"
-# freerdp_copy DIR DEST: the .deb files of those packages; echoes (one per line) the optional ones that were there
+# freerdp_copy DIR DEST: the .deb files of those packages
 freerdp_copy() {
   local p
   for p in $FREERDP_REQUIRED; do
@@ -174,7 +174,6 @@ freerdp_copy() {
   for p in $FREERDP_OPTIONAL; do
     if ls "$1"/${p}_*.deb >/dev/null 2>&1; then
       cp "$1"/${p}_*.deb "$2/" || return 1
-      echo "$p"
     else
       echo "note: $p was not built, the image has no $p" >&2
     fi

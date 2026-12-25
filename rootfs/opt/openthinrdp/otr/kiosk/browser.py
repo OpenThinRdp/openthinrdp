@@ -10,8 +10,8 @@ import signal
 import time
 from pathlib import Path
 
-from .. import client, events, files, paths, shell, tasks, x11
-from ..browser import CHROMIUM, UNIT, Browser, chosen
+from .. import client, conf, events, files, paths, shell, tasks, x11
+from ..browser import CHROMIUM, UNIT, Browser, chosen, wanted
 from ..session.person import Message, ok
 from ..tasks import first
 from .state import Kiosk
@@ -50,6 +50,12 @@ async def _installed(kiosk: Kiosk, browser: Browser) -> str:
     message = Message("error", say.show("NO_BROWSER"), say.show("BROWSER_INSTALL_FAIL"))
     await kiosk.screens.ask(message, ok(say), seconds=8)
     return ""
+
+
+def _usable(settings: conf.Layers) -> Browser:
+    """The one chosen. On a device with no web page nobody installs it: the report of the hardware then has Chromium."""
+    browser = chosen(settings)
+    return browser if wanted(settings) or shutil.which(browser.package) else CHROMIUM
 
 
 async def _trust(database: Path) -> None:
@@ -98,7 +104,7 @@ async def show(kiosk: Kiosk, address: str, how: str) -> None:
     """HOW (WEB_BUTTON): app = only the sites allowed, browser = free, kiosk = full screen. Until the person closes it;
     the page of the kiosk also when its settings change. The profile stays, for the cookies; the passwords are not kept
     (otr/browser/policy.py)."""
-    browser = chosen(kiosk.settings)
+    browser = _usable(kiosk.settings)
     program = await _installed(kiosk, browser)
     if not program:
         return

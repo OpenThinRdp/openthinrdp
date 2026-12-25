@@ -83,5 +83,15 @@ def unmount_passed(settings: conf.Layers) -> None:
             shell.succeeds("systemd-mount", "--umount", where)
 
 
+def main(arguments: list[str]) -> int:
+    match arguments:
+        case [partition]:
+            mount(partition, conf.Layers())
+        case _:
+            print("usage: run usb.mount PARTITION", file=sys.stderr)
+            return 2
+    return 0
+
+
 if __name__ == "__main__":
-    mount(sys.argv[1], conf.Layers())
+    sys.exit(main(sys.argv[1:]))

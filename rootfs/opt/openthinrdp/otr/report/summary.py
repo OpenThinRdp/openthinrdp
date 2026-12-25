@@ -23,6 +23,9 @@ COLUMNS = (
     "FREERDP",
     "CENTRAL_CONFIG",
 )
+# bytes: a device writes a status of a few KB, and any of them can write anything in status\\
+MOST_STATUS = 64 << 10
+MOST_SUMMARY = 16 << 20
 STALE_MINUTES = 15
 ELSEWHERE_MINUTES = 10  # a device switched off abruptly does not block anybody
 TIMES = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?")
@@ -71,15 +74,20 @@ def due(share: Share, own: dict[str, str], now: float) -> bool:
     if age >= conf.Layers().report_minutes() * 30:
         return True
     name = cell(own["HOSTNAME"])
-    before = next((line for line in (files.read(summary) or "").splitlines() if line.split(";")[1:2] == [name]), "")
+    lines = (files.read(summary, MOST_SUMMARY) or "").splitlines()
+    before = next((line for line in lines if line.split(";")[1:2] == [name]), "")
     return TIMES.sub("", before) != TIMES.sub("", row(own, now))
+
+
+def _reports(share: Share) -> list[dict[str, str]]:
+    """The last report of every device, as each of them wrote it."""
+    texts = (files.read(f, MOST_STATUS) for f in sorted((share.root / "status").glob("*.txt")))
+    return [conf.parse(text) for text in texts if text is not None]
 
 
 def write(share: Share, own: str) -> None:
     now, device = time.time(), conf.parse(own)
-    reports = [
-        conf.parse(text) for f in sorted((share.root / "status").glob("*.txt")) if (text := files.read(f)) is not None
-    ]
+    reports = _reports(share)
     if due(share, device, now):
         # in status\, the only folder the devices need to write to (docs/management.md#account)
         rows = "".join(f"{row(r, now)}\n" for r in reports)

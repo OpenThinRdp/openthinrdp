@@ -26,7 +26,8 @@ from .jobs import run_jobs
 RTC = Path("/sys/class/rtc/rtc0/wakealarm")
 OFF_STATE = paths.RUN / "openthinrdp-schedule-off"  # "<day of the power off> due|postponed|cancelled|done"
 BOOT_SEEN = paths.RUN / "openthinrdp-schedule-boot"  # the start has been looked at
-ALARM_FAILED = paths.RUN / "openthinrdp-schedule-err"  # the alarm the clock refused, said once
+# said once: the alarm the clock refused (its value), or that this device has no alarm (empty)
+ALARM_FAILED = paths.RUN / "openthinrdp-schedule-err"
 ON_TIME = timedelta(minutes=5)  # a timer this late still switches off
 JUST_STARTED = 900  # seconds: the warning outside the hours comes within them
 

@@ -42,15 +42,15 @@ class Waits:
 
     async def network(self, settings: conf.Layers) -> str:
         """What is missing below the address (connect.lacking), "" = there is a network. With the cable in or the Wi-Fi
-        on the address is on its way (DHCP, a switch port that passes traffic 30 s after the link): waited for, up to 2
-        minutes in all."""
+        on the address is on its way (DHCP, a switch port that passes traffic 30 s after the link): waited for, up to
+        NETWORK in all."""
         below = await connect.lacking(settings)
         if below in ("", "none"):
             return below
         if self.network_since is None:
             self.network_since = self._now()
             what = "Wi-Fi on, not connected yet" if below == "wifi" else "cable connected, no address yet"
-            events.event(f"{what}: {self.who.user} waits for the network up to 2 min")
+            events.event(f"{what}: {self.who.user} waits for the network up to {NETWORK // 60} min")
         t, message = self.texts, "P_WIFIWAIT" if below == "wifi" else "P_ADDRWAIT"
         with self.person.busy(t.show("P_NETWAIT_T"), t.show(message, "0"), t.show("CANCEL")) as busy:
             while below and (waited := self._now() - self.network_since) < NETWORK:
@@ -93,7 +93,7 @@ class Waits:
             self.machine_since = self.machine_said = now
             events.event(
                 f"desktop of {user} not ready: the broker answers, the virtual machine does not "
-                "(restarting or updating): waiting up to 20 min"
+                f"(restarting or updating): waiting up to {MACHINE // 60} min"
             )
         minutes = int(now - self.machine_since) // 60
         if now - self.machine_since >= MACHINE:
