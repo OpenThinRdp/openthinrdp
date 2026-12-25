@@ -14,7 +14,7 @@ UPDATED = paths.STATE / ".apt-updated"  # the lists were fetched by us
 DAILY = Path("/var/lib/apt/periodic/update-success-stamp")  # by Debian's daily job
 FRESH = 6 * 3600  # seconds: the devices of a fleet that update within minutes do not each ask the mirror again
 WAIT = "DPkg::Lock::Timeout=300"  # for an apt already running, the security updates
-LOG = 40  # lines of the output of apt kept of an install that failed
+LOG_LINES = 40  # of the output of apt kept of an install that failed
 PLANNED = re.compile(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+) ", re.MULTILINE)
 
 
@@ -84,9 +84,15 @@ def _of_files(paths_or_names: Sequence[str | Path]) -> tuple[int, list[str]]:
     return sum(deb.stat().st_size for deb in debs) // 1024 + _sizes(described), names
 
 
+def added(*packages: str) -> list[str]:
+    """What installing PACKAGES would add to the device, what they bring too."""
+    plan = _apt("-s", "install", "--no-install-recommends", *packages)
+    return [name for name, was, _ in PLANNED.findall(plan.stdout) if not was]
+
+
 def cost(*arguments: str | Path) -> int:
     """The KiB "apt-get ARGUMENTS" (install ..., upgrade) downloads and adds to the disk; Refused when apt would not do
-    it. Only its simulation runs: "--assume-no" installs what is named, as there is nothing to ask."""
+    it. Only its simulation runs (-s): "--assume-no" would install what is named, as there is nothing to ask."""
     plan = _apt("-s", *arguments)
     if plan.returncode or re.search("^E: ", plan.stdout, re.MULTILINE):
         raise Refused("apt refuses to install it (no Internet, or no such package)")
@@ -101,7 +107,7 @@ def cost(*arguments: str | Path) -> int:
 
 def _keep(log: Path, said: str) -> None:
     log.parent.mkdir(parents=True, exist_ok=True)
-    files.write(log, "\n".join(said.splitlines()[-LOG:]) + "\n")
+    files.write(log, "\n".join(said.splitlines()[-LOG_LINES:]) + "\n")
 
 
 def add(*packages: str | Path, options: Sequence[str] = (), log: Path | None = None) -> None:
@@ -157,6 +163,9 @@ def sweep(before: Iterable[str]) -> None:
     remove(*sorted(orphans() - set(before)))
 
 
-def finish() -> bool:
-    """The packages an install cut off left half installed."""
-    return _run("dpkg", "--configure", "-a").returncode == 0
+def finish(log: Path | None = None) -> bool:
+    """The packages an install cut off left half installed; what dpkg says of it starts LOG."""
+    done = _run("dpkg", "--configure", "-a")
+    if log:
+        _keep(log, done.stdout)
+    return done.returncode == 0

@@ -22,6 +22,12 @@ def _version(package: str) -> str:
     return found[1] if found else ""
 
 
+def bootable(folder: Path, boot: Path) -> bool:
+    """A folder of modules of a kernel that can be started: one without image in BOOT nor modules of its own is what a
+    removed kernel left."""
+    return (boot / f"vmlinuz-{folder.name}").exists() or (folder / "kernel").is_dir()
+
+
 def _purge(running: str) -> None:
     left = apt.removed("linux-image-*")
     apt.purge(*(name for name in left if _version(name) not in ("", running)))
@@ -43,10 +49,8 @@ def _sweep(running: str) -> None:
     if not installed:  # dpkg did not answer, or a kernel of somebody else: nothing is judged
         return
     for folder in sorted(MODULES.iterdir()):
-        kernel = folder.name
-        if kernel not in {running, *installed} and not (BOOT / f"vmlinuz-{kernel}").exists():
-            if not (folder / "kernel").exists():
-                _empty(folder)
+        if folder.name not in {running, *installed} and not bootable(folder, BOOT):
+            _empty(folder)
 
 
 def main() -> int:
