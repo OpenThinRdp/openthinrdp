@@ -85,6 +85,28 @@ for c in "CUT_APT=1:while apt runs" "CUT_MV=/opt/cutprobe/f3:in the middle of th
     [ "$(cat $OTR/VERSION)" = 0.5.0 ] && [ "$(cat $OTR_LIB/update-version)" = 0.5.0 ] && [ ! -e $UC/unfinished ] &&
     grep -q "reboot" /tmp/uc.systemctl || { cat /tmp/uc.resume $OTR_LOG/update-resume.log; false; }'
 done
+# the end of an installation finished at the start is that of any installation
+cut_pkg
+cut_run CUT_APT=1
+: >/run/openthinrdp-newer
+: >/tmp/uc.apt-fail
+resume
+rm -f /tmp/uc.apt-fail
+ok "update finished at the start: the same end as any install (what is missing is said, the band of newer goes)" \
+  'grep -q "^up to date: 0.5.0 .*DEGRADED: missing packages otr-not-a-package" $UC/status && [ ! -e /run/openthinrdp-newer ] ||
+    { cat /tmp/uc.resume $UC/status; false; }'
+rm -f $OTR_LIB/packages-missing
+# its line in the events waits for who is cutting the log, as every line does
+cut_pkg
+cut_run CUT_APT=1
+echo 5 >$UC/unfinished.tries
+flock $OTR_EVENTS sleep 3 &
+sleep 0.5
+a=$(date +%s%N)
+resume
+b=$(( ($(date +%s%N) - a) / 1000000 ))
+wait
+ok "update finished at the start: its event is written under the lock of the log" '[ $b -ge 1500 ]'
 cut_pkg
 chmod 700 /etc/openthinrdp
 cut_run
@@ -207,7 +229,7 @@ rm -f /tmp/uc.brfail
 a=$(cat $UC/unfinished)
 resume
 ok "the step through 0.4.4 cut or failed while installing: run again at the next start" '[ $r = 1 ] &&
-  [ "$a" = $UC/bridge/pkg ] && [ "$(cat $OTR/VERSION)" = 0.4.4 ] && [ ! -e $UC/unfinished ] ||
+  [ "$a" = $UC/bridge/pkg ] && [ "$(cat $OTR/VERSION)" = 0.4.4 ] && [ ! -e $UC/unfinished ] && [ ! -e $UC/bridge ] ||
   { cat /tmp/uc.out /tmp/uc.resume; false; }'
 
 # a failed update leaves its mark, and the power goes while the same package is unpacked again: no half package is run,

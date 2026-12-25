@@ -11,13 +11,13 @@ import re
 from pathlib import Path
 
 from .. import conf, files, paths
-from ..secret import Secret
-from . import run
+from ..secret import EAP_PASSWORD, Secret
+from ..shell import run
 from .render import hexed
 
 DIR = paths.ETC / "dot1x"
 CERT, KEY = DIR / "client.crt", DIR / "client.key"
-PASSWORD, CLIENT_KEY = Secret("eap-password"), Secret("eap-client.key")  # that of the certificate, linked at KEY
+CLIENT_KEY = Secret("eap-client.key")  # that of the certificate, linked at KEY
 SYSTEM_CA = "/etc/ssl/certs/ca-certificates.crt"
 # what an identity may hold (also settings.schema and the manager): EXAMPLE\user, user@example.com, host/pc1.example.com
 IDENTITY = re.compile(r"[A-Za-z0-9._@\\/$ +-]{1,253}")
@@ -40,7 +40,7 @@ def identity(settings: conf.Layers, mode: str) -> str:
 
 
 def _password() -> str:
-    return (PASSWORD.read() or "").split("\n")[0]
+    return (EAP_PASSWORD.read() or "").split("\n")[0]
 
 
 def missing(settings: conf.Layers, mode: str) -> str:

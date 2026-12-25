@@ -7,7 +7,7 @@ import statistics
 import time
 from collections import Counter
 
-from . import files, paths, shell
+from . import events, files, paths, shell
 
 Item = tuple[str, str, object]  # event, key, value
 
@@ -48,13 +48,13 @@ KERNEL = tuple(
 
 
 def when(seconds: float) -> str:
-    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds))
+    return time.strftime(events.TIME, time.localtime(seconds))
 
 
 def since_lines(since: float) -> list[str]:
     """The events after SINCE."""
     start = when(since)
-    return [line for line in (files.read(paths.EVENTS) or "").splitlines() if line[:19] > start]
+    return [line for line in files.lines(files.read(paths.EVENTS)) if line[:19] > start]
 
 
 def first_of(rules: tuple[tuple[re.Pattern[str], str], ...], line: str) -> str:

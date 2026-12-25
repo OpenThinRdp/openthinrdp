@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from .. import apt, device, events, files, hardware, paths, shell
+from ..old_kernels import bootable
 from . import CARD
 
 MODULES = Path("/usr/lib/modules")
@@ -17,6 +18,7 @@ BOOT = Path("/boot")
 DKMS = Path("/var/lib/dkms/broadcom-sta")
 LOG = paths.STATE / "wl-build.log"  # of the last build that failed
 PACKAGE = "broadcom-sta-dkms"
+TOOLS = paths.STATE / "wl-build-packages"  # added for a build, until they are gone again
 
 
 def _compile(kernel: str) -> Path:
@@ -33,17 +35,29 @@ def _compile(kernel: str) -> Path:
     return built[0]
 
 
+def _tidy() -> None:
+    """The tools of a build removed, also those of one cut by a power cut."""
+    if not (tools := files.value(TOOLS).split()):
+        return
+    try:
+        apt.finish()  # one unpacked half way is removed only once it is whole
+        apt.remove(*tools)
+    except apt.Refused as why:
+        events.event(f"Wi-Fi: the packages of the build of wl stayed: {why}")
+    else:
+        TOOLS.unlink()
+
+
 def build(kernel: str) -> None:
     """Refused says why there is no module."""
-    before = apt.installed().keys()
+    _tidy()
+    tools = apt.added(f"linux-headers-{kernel}", PACKAGE)
+    files.update(TOOLS, " ".join(sorted({*files.value(TOOLS).split(), *tools})))
     try:
         built = _compile(kernel)
         name, module = built.name, built.read_bytes()
     finally:
-        try:
-            apt.remove(*(apt.installed().keys() - before))
-        except apt.Refused as why:
-            events.event(f"Wi-Fi: the packages of the build of wl stayed: {why}")
+        _tidy()
     place = MODULES / kernel / "extra"
     place.mkdir(exist_ok=True)
     files.write(place / name, module)
@@ -65,13 +79,12 @@ def _follow(kernel: str) -> None:
 
 
 def new() -> None:
+    _tidy()
     if not device.installed() or not (files.value(CARD) or (hardware.SYS / "module/wl").is_dir()):
         return
     for folder in sorted(MODULES.iterdir()):
         kernel = folder.name
-        # a folder without either is what a removed kernel left (otr/old_kernels.py)
-        started = (BOOT / f"vmlinuz-{kernel}").exists() or (folder / "kernel").is_dir()
-        if started and not any(folder.glob("extra/wl.ko*")):
+        if bootable(folder, BOOT) and not any(folder.glob("extra/wl.ko*")):
             _follow(kernel)
 
 

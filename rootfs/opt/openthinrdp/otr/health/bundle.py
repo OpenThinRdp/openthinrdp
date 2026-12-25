@@ -1,4 +1,4 @@
-"""diag-bundle.sh REASON: the diagnostics of this device in one file, for the administrator (and, if they choose, the
+"""run health.bundle REASON: the diagnostics of this device in one file, for the administrator (and, if they choose, the
 project).
 
     REASON: requested   from the manager
@@ -79,7 +79,7 @@ def summary(name: str, reason: str) -> str:
     return "".join(
         f"{line}\n"
         for line in (
-            f"OpenThinRDP diagnostics: {name}, {time.strftime('%Y-%m-%d %H:%M:%S %Z')}, reason: {reason}",
+            f"OpenThinRDP diagnostics: {name}, {time.strftime(events.TIME + ' %Z')}, reason: {reason}",
             f"OpenThinRDP {version}, update installed: {update}",
             f"FreeRDP {device.freerdp()}",
             f"Computer {model.vendor} {model.product}",

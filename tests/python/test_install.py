@@ -200,6 +200,33 @@ class Questions(unittest.TestCase):
         self.assertEqual(self.choose([self.ONE], "disk", ["1"]), (self.ONE, 1))
         self.assertEqual(self.choose([self.ONE], "alongside", ["1"]), (self.ONE, 1))
 
+    def answers(self, typed: list[str], passwords: list[str]) -> tuple[dict[str, str], str]:
+        english = Path(__file__).parents[2] / "translations/en.txt"
+        with mock.patch.object(texts.files, "read", lambda f: english.read_text(encoding="utf-8")):
+            console = ui.Console(texts.Texts("en"))
+        with tempfile.TemporaryDirectory() as folder:
+            zones = Path(folder) / "zones"
+            (zones / "Europe").mkdir(parents=True)
+            (zones / "Europe/Rome").write_text("TZif")
+            (Path(folder) / "outside").write_text("TZif")
+            typed = [word.replace("OUTSIDE", f"{folder}/outside") for word in typed]
+            with (
+                mock.patch.object(installer.paths, "ZONES", zones),
+                mock.patch("builtins.input", side_effect=typed),
+                mock.patch("getpass.getpass", side_effect=passwords),
+                redirect_stdout(io.StringIO()) as screen,
+            ):
+                return installer.answers(console), screen.getvalue()
+
+    def test_two_passwords_not_the_same_are_said(self) -> None:
+        given, screen = self.answers(["it", "Europe/Rome"], ["one", "two", "three", "three"])
+        self.assertEqual(given["password"], "three")
+        self.assertIn("not the same", screen)
+
+    def test_a_time_zone_is_a_name_of_a_zone_never_a_path_of_the_disk(self) -> None:
+        given, _ = self.answers(["it", "OUTSIDE", "Europe/Rome"], ["", ""])
+        self.assertEqual(given["zone"], "Europe/Rome")
+
     def test_the_prompt_is_on_the_screen(self) -> None:
         with mock.patch("builtins.input", return_value=" x "), redirect_stdout(io.StringIO()) as screen:
             self.assertEqual(ui.typed("> "), "x")

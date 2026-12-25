@@ -40,7 +40,7 @@ class Schema:
 
 def parse(text: str) -> Schema:
     schema, macros = Schema(), {}
-    for line in text.splitlines():
+    for line in files.lines(text):
         if line.startswith("#page "):  # a comment for the manager, which shows its own pages
             section, *fields = line.split()[1:]
             schema.pages.setdefault(section, []).extend(fields)

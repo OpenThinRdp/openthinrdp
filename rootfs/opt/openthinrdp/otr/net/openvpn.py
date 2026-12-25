@@ -9,7 +9,8 @@ from collections.abc import Iterator
 from .. import conf, events, files, need, paths, shell
 from ..secret import Secret
 from ..settings import values
-from . import Refused, run, switched
+from ..shell import run
+from . import Refused, keep, switched
 from .render import domain
 from .tunnel import ROOM, STATE, dns_off, dns_on, say
 
@@ -44,6 +45,9 @@ def start(settings: conf.Layers) -> None:
     if not need.install("openvpn"):
         say("openvpn: openvpn could not be installed (no Internet?)")
         return
+    if PROFILE.unreadable() or ACCOUNT.unreadable():
+        say("openvpn: profile or password not readable from the TPM")
+        return
     if not PROFILE.read():
         say("openvpn: no profile (send it from the manager: VPN profile...)")
         return
@@ -71,7 +75,7 @@ def status(_settings: conf.Layers) -> str:
 def command(settings: conf.Layers) -> list[str]:
     account = ["--auth-user-pass", str(ACCOUNT.path())] if ACCOUNT.read() else []
     routes = []
-    for route in values.words(settings.get("VPN_ROUTES")):
+    for route in values.words(values.plain(settings.get("VPN_ROUTES"))):
         network = ipaddress.ip_network(route, strict=False)
         routes += ["--route", str(network.network_address), str(network.netmask)]
     script = f"{paths.HOME}/run net.vpn openvpn-"
@@ -176,7 +180,7 @@ def profile(settings: conf.Layers, sent: str) -> str:
         raise Refused("not an OpenVPN client profile (no remote or client line)")
     if refused := next((" ".join(option[:2]) for option in options if _refused(*option)), ""):
         raise Refused(f"the profile runs commands or writes files ({refused[:80]}): remove those lines")
-    PROFILE.keep(sent)
+    keep(PROFILE, sent)
     remote = next((":".join(option[1:3]) for option in options if option[0] == "remote"), "")
     events.event(f"VPN: OpenVPN profile received from the manager ({remote})")
     _restart(settings)
@@ -186,10 +190,10 @@ def profile(settings: conf.Layers, sent: str) -> str:
 
 
 def account(settings: conf.Layers, sent: str) -> str:
-    lines = sent.splitlines()[:2]
+    lines = files.lines(sent)[:2]
     if len(lines) < 2 or not lines[0]:
         raise Refused("two lines are needed: user and password")
-    ACCOUNT.keep("\n".join(lines) + "\n")
+    keep(ACCOUNT, "\n".join(lines) + "\n")
     events.event("VPN: OpenVPN user and password received from the manager")
     _restart(settings)
     return "auth"

@@ -8,10 +8,10 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import conf, device, disk, files, hardware, paths
+from . import conf, device, disk, events, files, hardware, paths
 from .net import wifi
 from .settings import central, values
-from .stats_hardware import controllers, installation, plugged, test_results, yes
+from .stats_hardware import controllers, plugged, test_results, yes
 from .stats_log import Item, first_desktop, problems, usage, when
 
 # Only a known maker keeps its model: both names are free text in the firmware of a PC built by hand
@@ -84,10 +84,21 @@ def _before_this_version(line: str) -> bool:
 def _minutes(first: str, last: str) -> int | None:
     """From one event to the other; None when a time cannot be read."""
     try:
-        start, end = (datetime.strptime(x[:19], "%Y-%m-%d %H:%M:%S") for x in (first, last))
+        start, end = (datetime.strptime(x[:19], events.TIME) for x in (first, last))
     except ValueError:
         return None
     return int((end - start).total_seconds()) // 60
+
+
+def installation() -> list[tuple[str, object]]:
+    """A live stick: whether it keeps its settings. An installed system: whether Windows is beside it."""
+    if not hardware.live():
+        windows = "Windows Boot Manager" in (files.read(Path("/boot/grub/grub.cfg")) or "")
+        return [("alongside_windows", yes(windows))]
+    # why a stick keeps nothing (otr/install/stick.py): on, made, off, no-room, not-a-live-stick
+    why = re.sub("[^a-z ]", "", files.value(paths.PERSIST))[:20].replace(" ", "-")
+    saved = any(Path("/run/live/persistence").glob("*"))
+    return [("live_saved_settings", yes(saved)), ("live_persistence", why)]
 
 
 class Data:
@@ -161,7 +172,7 @@ class Data:
             ("first", yes(not self.stamps.has("stats-sent"))),
             ("wifi_adapter", yes(hardware.network().wifi)),
             ("wifi_networks", len(networks)),
-            ("tpm", yes(Path("/dev/tpmrm0").exists() or Path("/dev/tpm0").exists())),
+            ("tpm", yes(hardware.tpm())),
             ("managed", yes(get("MGMT_SHARE"))),
             ("setup", central.setup_kind(self.settings) or "unset"),
             ("gateway", yes(get("RDP_GATEWAY"))),
@@ -205,7 +216,7 @@ class Data:
         only marked."""
         if self.stamps.has("stats-first-connection"):
             return []
-        lines = (files.read(paths.EVENTS) or "").splitlines()
+        lines = files.lines(files.read(paths.EVENTS))
         if not (first := first_desktop(lines)):
             return []
         attempts, shown, line = first

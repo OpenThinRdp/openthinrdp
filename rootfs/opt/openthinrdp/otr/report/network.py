@@ -1,44 +1,45 @@
 """The status of the Wi-Fi."""
 
 from .. import net, shell
-from ..net import eap, wifi
+from ..net import eap, wifi, wifi_adapter
 from ..settings import values
 from .about import Facts
 
 
-def _enterprise(d: Facts) -> str:
+def _enterprise(facts: Facts) -> str:
     """ " (802.1X PEAP)" with what to warn about, "" for a network with a password."""
-    if (security := d.settings.get("WIFI_SECURITY")) not in ("peap", "tls"):
+    if (security := facts.settings.get("WIFI_SECURITY")) not in ("peap", "tls"):
         return ""
-    warnings = "".join(f", {w}" for w in eap.warning(d.settings).splitlines())
+    warnings = "".join(f", {w}" for w in eap.warning(facts.settings).splitlines())
     return f" (802.1X {security.upper()}{warnings})"
 
 
 def _connected(nic: str, link: str, enterprise: str) -> str:
     told = {key.strip(): value for key, _, value in (line.partition(": ") for line in link.splitlines())}
-    return f"connected to {told.get('SSID', '')}{enterprise}, signal {told.get('signal', '')}, IP {net.address(nic)}"
+    name = wifi_adapter.shown_name(told.get("SSID", ""))
+    return f"connected to {name}{enterprise}, signal {told.get('signal', '')}, IP {net.address(nic)}"
 
 
-def wifi_status(d: Facts) -> str:
+def wifi_status(facts: Facts) -> str:
     """The network, signal and address of the Wi-Fi, never its key."""
-    if not (nic := next(iter(d.network.wifi), "")):
+    if not (nic := next(iter(facts.network.wifi), "")):
         return "no adapter"
-    enterprise = _enterprise(d)
+    enterprise = _enterprise(facts)
     link = shell.output("iw", "dev", nic, "link")
     if "Connected" in link:
         return _connected(nic, link, enterprise)
-    if d.settings.get("WIFI") != "on":
+    if facts.settings.get("WIFI") != "on":
         return "off"
-    missing = eap.missing(d.settings, d.settings.get("WIFI_SECURITY")) if enterprise else ""
+    missing = eap.missing(facts.settings, facts.settings.get("WIFI_SECURITY")) if enterprise else ""
     incomplete = f": 802.1X settings incomplete, {missing}" if missing else ""
-    return f"on but NOT connected ({d.settings.get('WIFI_SSID')}){enterprise}{incomplete}"
+    return f"on but NOT connected ({facts.settings.get('WIFI_SSID')}){enterprise}{incomplete}"
 
 
-def wifi_networks(d: Facts) -> str:
+def wifi_networks(facts: Facts) -> str:
     """The networks it knows, by name: the main one, the others of the settings, its own."""
     lists = (
-        ("main", [d.settings.get("WIFI_SSID")]),
-        ("settings", [d.settings.get(f"WIFI_SSID{n}") for n in values.WIFI_OTHERS]),
+        ("main", [facts.settings.get("WIFI_SSID")]),
+        ("settings", [facts.settings.get(f"WIFI_SSID{n}") for n in values.WIFI_OTHERS]),
         ("device", wifi.known_names()),
     )
     return "; ".join(f"{kind}: {', '.join(filter(None, names))}" for kind, names in lists if any(names))

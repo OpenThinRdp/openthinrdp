@@ -26,7 +26,7 @@ async def _synchronized() -> bool:
 
 
 def _last_report() -> str:
-    lines = (files.read(paths.LOG / "report.log") or "").splitlines()
+    lines = files.lines(files.read(paths.LOG / "report.log"))
     return lines[-1][:90] if lines else ""
 
 
@@ -105,6 +105,6 @@ async def _remote(kiosk: "Kiosk") -> list[str]:
 async def report(kiosk: "Kiosk") -> str:
     """What the support asks first on the phone. A few seconds at most."""
     version = device.version()
-    events = (files.read(paths.EVENTS) or "").splitlines()[-10:]
+    events = files.lines(files.read(paths.EVENTS))[-10:]
     head = f"OpenThinRDP {version}   {socket.gethostname()}   {time.strftime('%Y-%m-%d %H:%M')}"
     return "\n".join([head, "", *await _network(kiosk), "", *await _remote(kiosk), "", "Last events:", *events])

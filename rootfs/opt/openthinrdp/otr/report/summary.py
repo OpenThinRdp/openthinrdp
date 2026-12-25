@@ -4,7 +4,7 @@ import re
 import time
 from calendar import timegm
 
-from .. import conf, elsewhere, files, paths
+from .. import conf, elsewhere, events, files, paths
 from .share import Share
 
 COLUMNS = (
@@ -38,7 +38,7 @@ def minutes_ago(report: dict[str, str], now: float) -> int:
         if report.get("UPDATED_UTC"):
             then = timegm(time.strptime(report["UPDATED_UTC"], "%Y-%m-%dT%H:%M:%SZ"))
         else:
-            then = time.mktime(time.strptime(report.get("UPDATED", ""), "%Y-%m-%d %H:%M:%S"))
+            then = time.mktime(time.strptime(report.get("UPDATED", ""), events.TIME))
     except ValueError:
         then = 0
     return int((now - then) / 60)
@@ -74,7 +74,7 @@ def due(share: Share, own: dict[str, str], now: float) -> bool:
     if age >= conf.Layers().report_minutes() * 30:
         return True
     name = cell(own["HOSTNAME"])
-    lines = (files.read(summary, MOST_SUMMARY) or "").splitlines()
+    lines = files.lines(files.read(summary, MOST_SUMMARY))
     before = next((line for line in lines if line.split(";")[1:2] == [name]), "")
     return TIMES.sub("", before) != TIMES.sub("", row(own, now))
 

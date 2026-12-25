@@ -7,24 +7,28 @@ wifi connect    name, password and PIN of the settings (empty without one) on st
                 wrongkey | notfound | timeout | invalid | nowifi | busy | pin | saveerror <message>; "central" after
                 it when the folder sets another network, which will come back at its next check
 wifi known      "main|extra|personal<TAB>ssid" per line
-wifi forget     one of the device's own networks (name, then the PIN, on stdin)
+wifi forget     one of the device's own networks (name, then the PIN, on stdin): "result" forgotten, notpersonal,
+                busy, pin or saveerror <message>
 """
 
 import contextlib
+import signal
 import sys
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import conf, events, files, paths
+from .. import conf, events, files, texts
 from ..settings import central, pin, save, values
 from ..settings.device import Device, started_by_kiosk
-from . import run, wireless
-from .wifi import KNOWN_MAX, add, forget_known, known, known_names, update
+from ..shell import run
+from . import wireless
+from .wifi import KNOWN_MAX, OWN, add, forget_known, known, known_names, update
 from .wifi_adapter import prefer, radio, routable, scan, try_key
 
 LOCK = Path("/run/openthinrdp-wifi.lock")
+SAVE_WAIT = 15  # seconds for another save: the page is ended after two minutes, with the Wi-Fi of now stopped
 
 
 class Ended(Exception):
@@ -33,16 +37,12 @@ class Ended(Exception):
 
 def _save(given: dict[str, str], device: Device, *, only_check: bool = False) -> str:
     """ "" or why the settings were not saved (or would not be)."""
-    done, lines = save.save(given, device, heal=True, only_check=only_check)
+    done, lines = save.save(given, device, heal=True, only_check=only_check, wait=SAVE_WAIT)
     return "" if done else (lines or [""])[0]
 
 
 def _central_other(ssid: str) -> bool:
-    sets = [
-        v["WIFI_SSID"]
-        for f in paths.STATE.glob("central-*.conf")
-        if "WIFI_SSID" in (v := central.parse(files.read(f) or ""))
-    ]
+    sets = [v["WIFI_SSID"] for c in central.copies().values() if "WIFI_SSID" in (v := central.parse(c))]
     return bool(sets) and ssid not in sets
 
 
@@ -121,10 +121,15 @@ def _tried(nic: str, asked: _Join) -> None:
         raise Ended(tried)
 
 
+def _not_written() -> Ended:
+    say = texts.Texts(conf.Layers().get("LANGUAGE"))
+    return Ended(f"saveerror {say.say('BAD_WRITE', str(OWN.plain))}")
+
+
 def _keep(asked: _Join, device: Device) -> None:
     if asked.own:
-        add(asked.ssid, asked.key)
-        update({}, force=True)
+        if not (add(asked.ssid, asked.key) and update({}, force=True)):
+            raise _not_written()
         count = f"{len(known())} of {KNOWN_MAX}"
         events.event(f"Wi-Fi from the page: {asked.ssid} added to the networks of this device ({count})")
         return
@@ -154,7 +159,7 @@ def _started(nic: str, asked: _Join) -> str:
 def _one_at_a_time(typed_pin: str, device: Device) -> Iterator[None]:
     """One change of the Wi-Fi at a time. The PIN is checked here too: the kiosk can ask otrd for it without its
     screen."""
-    if device.from_kiosk and pin.refusal(typed_pin):
+    if device.from_kiosk and pin.refusal(typed_pin, "Wi-Fi page"):
         raise Ended("pin")
     with files.locked(LOCK, 0) as mine:
         if not mine:
@@ -176,9 +181,9 @@ def forget(typed: list[str]) -> str:
     with _one_at_a_time(typed_pin, Device(for_kiosk=started_by_kiosk())):
         if ssid not in known_names():
             raise Ended("notpersonal")
-        forget_known(ssid)
-        update({}, force=True)
-        time.sleep(2)  # a search right after found nothing: the adapter is busy with the new list
+        if not (forget_known(ssid) and update({}, force=True)):
+            raise _not_written()
+        time.sleep(2)  # the adapter is busy for a moment with the new list
         events.event(f"Wi-Fi from the page: {ssid} forgotten")
         return "forgotten"
 
@@ -198,6 +203,8 @@ def _typed(count: int) -> list[str]:
 def main(arguments: list[str]) -> int:
     sys.stdin.reconfigure(errors=files.ERRORS)  # type: ignore[union-attr]
     sys.stdout.reconfigure(errors=files.ERRORS)  # type: ignore[union-attr]
+    # otrd ends a page that takes too long: it leaves as by an error, the Wi-Fi of before started again
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     match arguments:
         case ["scan"]:
             return scan(wireless()[0]) if wireless() else 2

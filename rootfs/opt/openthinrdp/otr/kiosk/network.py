@@ -29,5 +29,5 @@ def link() -> Link:
         if "Connected" in (said := shell.output("/usr/sbin/iw", "dev", nic, "link", timeout=3)):
             name, signal = re.search(r"SSID: (.*)", said), re.search(r"signal: (-?[0-9.]+)", said)
             strength = bars(float(signal[1]) if signal else -90)
-            return Link("wifi", wifi_adapter._name(name[1]) if name else "", strength, net.ip(nic))
+            return Link("wifi", wifi_adapter.shown_name(name[1]) if name else "", strength, net.ip(nic))
     return Link()

@@ -63,8 +63,8 @@ class Page(unittest.TestCase):
         )
 
     def test_a_name_cannot_turn_the_line_around(self) -> None:
-        self.says["devices"] = (0, "Device AA:BB:CC:DD:EE:05 Pad\u202e1\u200b\n")
-        self.assertEqual(self.run_it("scan"), (0, "AA:BB:CC:DD:EE:05\tPad1\t0\n"))
+        self.says["devices"] = (0, "Device AA:BB:CC:DD:EE:05 Pad\u202e1\u200b\u2028x\n")
+        self.assertEqual(self.run_it("scan"), (0, "AA:BB:CC:DD:EE:05\tPad1x\t0\n"))
 
     def test_a_bad_address_is_not_asked(self) -> None:
         for arguments in (("pair", "AA:BB;id"), ("pair", "zz"), ("remove", ""), ("forget", MAC)):

@@ -92,8 +92,8 @@ class Results:
     """jobs-state: a line for each run; jobs-last: the last run of each job, for the report."""
 
     def __init__(self) -> None:
-        self.runs = (files.read(paths.STATE / "jobs-state") or "").splitlines()
-        report = (files.read(paths.STATE / "jobs-last") or "").splitlines()
+        self.runs = files.lines(files.read(paths.STATE / "jobs-state"))
+        report = files.lines(files.read(paths.STATE / "jobs-last"))
         self.last = dict(line.split("=", 1) for line in report if "=" in line)
 
     def of(self, job: Job, at: datetime) -> str:
@@ -128,7 +128,7 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
             if shell.apart(unit, *shown, options=["--expand-environment=no"]):
                 results.put(job, at, "done")
         case "update":
-            work.github_answered().unlink(missing_ok=True)  # the check does not wait
+            work.GITHUB_ANSWERED.unlink(missing_ok=True)  # the check does not wait
             work.NOW.touch()
             shell.succeeds("systemctl", "start", "--no-block", "openthinrdp-report.service")
             results.put(job, at, "done")

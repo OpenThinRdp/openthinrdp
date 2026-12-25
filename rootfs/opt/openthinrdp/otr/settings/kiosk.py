@@ -6,6 +6,7 @@ import re
 from .. import conf, events
 from . import central, pin, values
 from .check import Check
+from .schema import Schema
 
 
 class Refused(Exception):
@@ -28,7 +29,7 @@ def pin_given(given: dict[str, str], settings: conf.Layers) -> bool:
     keys = {k for k in given if re.fullmatch("[A-Z][A-Z0-9_]*", k)} - {"SETTINGS_PIN"}
     if keys and all(_without_pin(k, settings) for k in keys):
         return False
-    if why := pin.refusal(given.get("SETTINGS_PIN", "")):
+    if why := pin.refusal(given.get("SETTINGS_PIN", ""), "settings page"):
         raise Refused(why)
     return True
 
@@ -38,6 +39,11 @@ def scripts_locked(check: Check) -> None:
     if changed := [k for k in ("SCRIPT_START", "SCRIPT_SESSION", "SCRIPT_END") if check.changed(k)]:
         events.event(f"settings from the kiosk refused: the scripts are the administrator's ({' '.join(changed)})")
         raise Refused("BAD_SCRIPT_LOCKED", " ".join(changed))
+
+
+def forbidden(schema: Schema) -> set[str]:
+    """Never changed at the device over a management folder, PIN or not: who controls the device, and the Wi-Fi keys."""
+    return {*schema.lists["fixed"], *values.WIFI_KEYS}
 
 
 def pending(check: Check, *, with_pin: bool) -> list[str]:
@@ -50,7 +56,7 @@ def pending(check: Check, *, with_pin: bool) -> list[str]:
     fixed = check.schema.lists["fixed"]
     changed = [k for k in dict.fromkeys([*fixed, *sorted(folder)]) if check.changed(k)]
     allowed = with_pin and bool(pin.saved(check.settings))
-    locked = [k for k in changed if not allowed or k in fixed or k in values.WIFI_KEYS]
+    locked = [k for k in changed if not allowed or k in forbidden(check.schema)]
     if locked:
         events.event(
             f"settings from the kiosk refused: set by the management folder or kept for it ({' '.join(locked)})"

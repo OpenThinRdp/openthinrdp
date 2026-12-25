@@ -9,7 +9,9 @@ from pathlib import Path
 from . import files, paths, shell
 
 UPDATE = paths.RUN / "openthinrdp-update-progress"  # percent and version; its program holds the lock
-APPLYING = paths.RUN / "openthinrdp-apply.lock"  # the settings being put in place
+UPDATE_LOCK = paths.RUN / "openthinrdp-update.lock"  # one update at a time (UPDATE only shows it: the kiosk reads it)
+APPLYING = paths.RUN / "openthinrdp-applying"  # held while the settings are put in place, for who waits for the end
+APPLY_LOCK = paths.RUN / "openthinrdp-apply.lock"  # one apply at a time
 GRUB = Path("/boot/grub/grub.cfg")  # how a PC starts
 PI_CONFIG = Path("/boot/firmware/config.txt")  # and a Raspberry Pi
 UNNAMED = "thinclient"  # the host name of every image: the first start gives the device its own

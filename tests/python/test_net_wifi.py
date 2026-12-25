@@ -103,6 +103,33 @@ class Own(unittest.TestCase):
                 wifi.forget_known(name)
             self.assertEqual(os.listdir(folder), [])
 
+    def test_a_tpm_that_does_not_answer_loses_no_network(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("wifi-known", "wifi.conf"):
+                Path(folder, f"{name}.cred").write_bytes(b"OLD")
+
+            def tpm(action: str, *arguments: str, data: bytes = b"") -> bytes | None:
+                if action == "encrypt":
+                    Path(arguments[-1]).write_bytes(data)
+                    return b""
+                file = Path(arguments[-2])
+                return file.read_bytes() if file.suffix == ".new" else None
+
+            settings = layers(WIFI_SSID="Office")
+            with (
+                mock.patch.object(secret, "SEALED", Path(folder)),
+                mock.patch.object(secret, "MEMORY", Path(folder, "memory")),
+                mock.patch.dict(secret.PLAIN, {n: Path(folder, n) for n in ("wifi-known", "wifi.conf")}),
+                mock.patch.object(secret, "enabled", return_value=True),
+                mock.patch.object(secret, "creds", tpm),
+                mock.patch.object(wifi.conf, "Layers", return_value=settings),
+                mock.patch.object(wifi, "wireless", return_value=[]),
+            ):
+                self.assertFalse(wifi.add("Guest", "0" * 64))
+                self.assertFalse(wifi.update({}, force=True))
+            for name in ("wifi-known", "wifi.conf"):
+                self.assertEqual(Path(folder, f"{name}.cred").read_bytes(), b"OLD", name)
+
     def test_a_search_that_fails_five_times_says_so(self) -> None:
         busy = subprocess.CompletedProcess([], 240, "", "busy")
         with (
@@ -138,7 +165,7 @@ class Join(unittest.TestCase):
                 (wifi_page, "try_key", lambda *a: self.tried),
                 (wifi_page, "routable", mock.Mock(return_value="192.0.2.9/24")),
                 (wifi_page, "prefer", mock.Mock(return_value="")),
-                (wifi_page, "add", lambda s, k: self.done.append(f"add {s}")),
+                (wifi_page, "add", lambda s, k: self.done.append(f"add {s}") or True),
                 (wifi_page, "update", mock.Mock()),
                 (wifi_page, "known", mock.Mock(return_value=[])),
                 (wifi_page, "_central_other", mock.Mock(return_value=False)),
@@ -229,7 +256,7 @@ class Managed(unittest.TestCase):
                 (wifi_page, "try_key", lambda *a: "ok"),
                 (wifi_page, "routable", lambda *a: "192.0.2.9/24"),
                 (wifi_page, "prefer", lambda *a: ""),
-                (wifi_page, "add", lambda ssid, key: self.kept.append(ssid)),
+                (wifi_page, "add", lambda ssid, key: self.kept.append(ssid) or True),
                 (wifi_page, "update", mock.Mock()),
                 (wifi_page, "known", list),
                 (wifi_page, "_step", mock.Mock()),

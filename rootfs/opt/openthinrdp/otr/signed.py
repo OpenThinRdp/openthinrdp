@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import conf, events, paths, shell
+from . import conf, events, files, paths, shell
 
 CHANNELS = ("github", "share", "available", "config", "notice")
 MLDSA_START = bytes.fromhex("308207b2300b0609608648016503040312038207a100")  # an ML-DSA-65 public key in DER
@@ -149,7 +149,7 @@ class Key:
         return self.there and shell.succeeds("sqv", "--keyring", self.openpgp, f"{file}.sig", file)
 
     def signed_mldsa(self, file: Path) -> bool:
-        lines = _bytes(Path(f"{file}.mldsa"))[:8192].decode("ascii", "replace").splitlines()
+        lines = files.lines(_bytes(Path(f"{file}.mldsa"))[:8192].decode("ascii", "replace"))
         try:
             signature = base64.b64decode(lines[1], validate=True) if lines[0] == "OTR-MLDSA65 1" else b""
         except (IndexError, ValueError):

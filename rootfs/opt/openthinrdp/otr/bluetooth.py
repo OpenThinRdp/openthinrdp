@@ -58,7 +58,7 @@ def printable(text: str) -> str:
 
 
 def devices(*which: str) -> Iterator[tuple[str, str]]:
-    for line in bluetoothctl("devices", *which)[1].splitlines():
+    for line in files.lines(bluetoothctl("devices", *which)[1]):
         words = line.split(maxsplit=2)
         if len(words) == 3 and words[0] == "Device":
             yield words[1], words[2]
@@ -138,7 +138,7 @@ def remove(mac: str) -> None:
     code, said = bluetoothctl("remove", mac)
     # an older bluetoothctl exits 0 even when the device was not removed: its words count too
     if code or re.search("fail|not available", said, re.IGNORECASE):
-        last = printable((said.splitlines() or [""])[-1])
+        last = printable((files.lines(said) or [""])[-1])
         events.event(f"Bluetooth: removing {mac} failed: {last}")
         raise Ends(1, "BT_REMOVE_FAIL")
     events.event(f"Bluetooth: {mac} removed")
