@@ -155,11 +155,11 @@ class Ended(unittest.TestCase):
             else:
                 self.assertEqual(then, Next(other.get(code, Outcome.DROPPED)), code)
 
-    def test_why_there_is_no_desktop(self) -> None:
+    def test_every_code_names_its_reason(self) -> None:
         dns, broker = {139, 140}, {131, 133, 141, 142, 143, 147, 150}
         for code in range(129, 161):
             said = "dns" if code in dns else "broker" if code in broker else "other"
-            self.assertEqual(problem(Attempt(End(code), Stage.MOVED, 3)), said, code)
+            self.assertEqual(problem(Attempt(End(code), Stage.STARTED, 3)), said, code)
             self.assertEqual(problem(Attempt(End(code), Stage.ANSWERED, 3)), "dns" if code in dns else "vm", code)
 
     def test_why_it_ended_in_the_events(self) -> None:
