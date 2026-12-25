@@ -659,6 +659,7 @@ ErrRemoteFailed = Der Fernbildschirm ist nicht gestartet:
   | {0}
   | 
   | Prüfen Sie, ob SSH eingeschaltet ist, ob der Schlüssel des Managers (Einstellungen > Sicherheit) bei den SSH-Schlüsseln ist und ob das Gerät die neueste Version hat.
+ErrRemoteNotStopped = Der Remote-Bildschirm von {0} konnte auf dem Gerät nicht beendet werden und ist vielleicht noch an: {1}
 ErrRemoteTunnel = Der SSH-Tunnel zum Gerät konnte nicht geöffnet werden
 LogRemoteScreen = Fernbildschirm von {0}
 BrandTitleCommon = Logo und Hintergrund: alle Geräte
@@ -1888,8 +1889,11 @@ HcW_Svc_DFSR = SYSVOL wird nicht repliziert: Gruppenrichtlinien unterscheiden si
 HcW_Svc_ClusSvcSql = Dieses Replikat ist aus dem Cluster der Verfügbarkeitsgruppe heraus: kein automatisches Failover darauf.
 HcW_Svc_Mssql = SQL Server läuft auf diesem Replikat nicht: Seine Datenbanken sind nicht geschützt, und ein Failover darauf ist nicht möglich.
 HcW_Svc_Agent = Die Aufträge des SQL-Agenten (Sicherungen, Wartung) laufen auf diesem Replikat nicht.
+HcT_PartsUnread = Teile nicht gelesen
 HcT_ClusterUnread = Cluster nicht gelesen
+HcX_PartsUnread = Von diesem Server nicht gelesen: {0}
 HcX_ClusterUnread = Gelesen von {0}: {1}
+HcW_PartsUnread = Was davon abhängt, wird nicht geprüft: es gilt weder als in Ordnung noch als fehlerhaft.
 HcW_ClusterUnread = Die Knoten, der Zeuge, die Volumes und der Speicher des Clusters werden nicht geprüft.
 HcW_Witness = Der Cluster hat eine Stimme weniger: Fällt noch ein Knoten aus, hält er an, mit allen seinen VMs. Fahren Sie keinen Knoten herunter, bis der Zeuge wieder da ist.
 HcX_NoWitness = Kein Zeuge bei {0} Knoten.
@@ -5177,6 +5181,7 @@ SgnDesktopStation = Desktop des Geräts
 SgnDesktopPersonal = Desktop der Person
 SgnTpmReady = TPM 2.0 bereit
 SgnTpmOpen = TPM 2.0 (Sperrfreigabe noch ohne das Kennwort des Managers)
+SgnTpmUnknown = TPM 2.0 (hat nicht gemeldet, ob die Sperrfreigabe geschützt ist: beim nächsten Bericht erneut abgefragt)
 SgnDevOld = OpenThinRDP älter als 0.5.0: keine Anmeldung mit PIN oder Ausweis
 SgnDevNoTpm = kein TPM 2.0: nur das Kennwort
 SgnDevForeign = TPM mit einem Kennwort eines anderen Systems: im BIOS-Setup löschen

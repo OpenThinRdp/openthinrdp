@@ -659,6 +659,7 @@ ErrRemoteFailed = La pantalla remota no se ha iniciado:
   | {0}
   | 
   | Comprueba que SSH está activado, que la clave del gestor (Configuración > Seguridad) está en las claves SSH y que el dispositivo tiene la última versión.
+ErrRemoteNotStopped = La pantalla remota de {0} no se pudo cerrar en el dispositivo y puede seguir activa: {1}
 ErrRemoteTunnel = no se pudo abrir el túnel SSH hacia el dispositivo
 LogRemoteScreen = pantalla remota de {0}
 BrandTitleCommon = Logotipo y fondo: todos los dispositivos
@@ -1888,8 +1889,11 @@ HcW_Svc_DFSR = SYSVOL no se replica: las directivas de grupo difieren entre los 
 HcW_Svc_ClusSvcSql = Esta réplica está fuera del clúster del grupo de disponibilidad: no hay conmutación por error automática hacia ella.
 HcW_Svc_Mssql = SQL Server no está en ejecución en esta réplica: sus bases de datos no están protegidas y no es posible una conmutación por error hacia ella.
 HcW_Svc_Agent = Los trabajos del Agente SQL (copias de seguridad, mantenimiento) no se ejecutan en esta réplica.
+HcT_PartsUnread = Partes no leídas
 HcT_ClusterUnread = Clúster no leído
+HcX_PartsUnread = No leído de este servidor: {0}
 HcX_ClusterUnread = Lectura desde {0}: {1}
+HcW_PartsUnread = Lo que depende de ellas no se comprueba: no se da ni por sano ni por averiado.
 HcW_ClusterUnread = No se comprueban los nodos, el testigo, los volúmenes ni el almacenamiento del clúster.
 HcW_Witness = El clúster tiene un voto menos: perder un nodo más lo detiene, con todas sus VM. No apagues ningún nodo hasta que vuelva el testigo.
 HcX_NoWitness = Sin testigo para {0} nodos.
@@ -5177,6 +5181,7 @@ SgnDesktopStation = escritorio del dispositivo
 SgnDesktopPersonal = escritorio de la persona
 SgnTpmReady = TPM 2.0 listo
 SgnTpmOpen = TPM 2.0 (desbloqueo aún sin la contraseña del gestor)
+SgnTpmUnknown = TPM 2.0 (no ha dicho si el desbloqueo está protegido: se vuelve a pedir en el próximo informe)
 SgnDevOld = OpenThinRDP anterior a 0.5.0: sin inicio de sesión con PIN o tarjeta
 SgnDevNoTpm = sin TPM 2.0: solo la contraseña
 SgnDevForeign = TPM con una contraseña de otro sistema: bórrelo en la configuración del BIOS
