@@ -309,6 +309,35 @@ class Edges(unittest.TestCase):
                 os.close(keep)
         self.assertEqual((alone, both), (["out"], ["out", "err"]))
 
+    def test_one_that_closes_its_output_and_goes_on_costs_nothing(self) -> None:
+        program = ("/bin/sh", "-c", "echo on; exec >&-; sleep 1; exit 2")
+        spent, run = time.process_time(), Script(program).run({}, {})
+        self.assertEqual(next(run), "on")
+        with self.assertRaises(StopIteration) as end:
+            next(run)
+        self.assertEqual(end.exception.value, 2)
+        self.assertLess(time.process_time() - spent, 0.5)
+
+    def test_the_service_keeps_nothing_open_and_the_programs_see_its_environment(self) -> None:
+        program = Script(("/bin/sh", "-c", 'echo "$OTR_A $OTR_B"'))
+        with mock.patch.dict(os.environ, {"OTR_A": "service"}):
+            before = len(os.listdir("/proc/self/fd"))
+            for _ in range(5):
+                self.assertEqual(list(program.run({}, {"OTR_B": "caller"})), ["service caller"])
+        self.assertEqual(len(os.listdir("/proc/self/fd")), before)
+
+    def test_one_that_stops_in_the_middle_of_a_request_is_answered_at_once(self) -> None:
+        ours, theirs = socket.socketpair()
+        with ours, theirs:
+            theirs.sendall(b'{"do": "x"')
+            theirs.shutdown(socket.SHUT_WR)
+            made = threading.Thread(target=server.Server(theirs, account(ME)).serve, args=(ours,), daemon=True)
+            made.start()
+            theirs.settimeout(3)
+            self.assertIn(b"refused", theirs.recv(100))
+            made.join(3)
+            self.assertFalse(made.is_alive())
+
     def test_one_that_ends_without_reading_what_is_typed(self) -> None:
         self.assertEqual(list(Script(("/bin/true",), typed="x" * (1 << 20)).run({}, {})), [])
 
