@@ -72,6 +72,9 @@ the text console):
 - **Install OpenThinRDP** shows the disk and asks before erasing it ("Cancel" is what an empty answer means);
 - **Install alongside Windows** uses the largest free space of the disk only (shrink Windows first), and leaves what is
   on it as it is;
+  An installation cut half way gives its space back at the next try. On an old MBR disk a cut in the moment between the
+  new partition and its file system leaves it there, empty: such a partition has no name, and one that may not be ours
+  is never removed. When the installer then finds no room, delete the empty partition in *Disk Management*.
 - **Unattended install** erases the internal disk without asking, then restarts.
 
 Only a disk that is surely inside the PC is a target: never the stick the installer started from, a USB, removable or
