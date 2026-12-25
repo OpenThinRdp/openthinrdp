@@ -656,6 +656,7 @@ ErrRemoteFailed = The remote screen did not start:
   | {0}
   | 
   | Check that SSH is on, that the key of the manager (Settings > Security) is in the SSH keys, and that the device has the latest version.
+ErrRemoteNotStopped = The remote screen of {0} could not be ended on the device and may still be on: {1}
 ErrRemoteTunnel = the SSH tunnel to the device could not be opened
 LogRemoteScreen = remote screen of {0}
 BrandTitleCommon = Logo and background: every device

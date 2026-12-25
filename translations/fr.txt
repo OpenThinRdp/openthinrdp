@@ -656,6 +656,7 @@ ErrRemoteFailed = L'écran à distance n'a pas démarré :
   | {0}
   | 
   | Vérifiez que SSH est activé, que la clé du gestionnaire (Paramètres > Sécurité) figure dans les clés SSH et que l'appareil dispose de la dernière version.
+ErrRemoteNotStopped = L’écran à distance de {0} n’a pas pu être arrêté sur l’appareil et peut être encore actif : {1}
 ErrRemoteTunnel = le tunnel SSH vers l'appareil n'a pas pu être ouvert
 LogRemoteScreen = écran à distance de {0}
 BrandTitleCommon = Logo et arrière-plan : tous les appareils
