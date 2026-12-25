@@ -145,6 +145,7 @@ class OfAnUpdate(debs.Mirror):
         packages.retry_missing()
         self.assertEqual(self.installed(), {"otrtest-lib": "1", "otrtest-tpm": "1+otr1"})
         self.assertFalse(work.MISSING.exists())
+        self.assertFalse((work.DIR / "waiting").exists())  # not installed again from there
 
     def test_one_that_cannot_be_installed_stops_the_update_and_says_why(self) -> None:
         self.carries("otrtest-rdp", Depends="otrtest-nowhere")

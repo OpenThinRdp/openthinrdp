@@ -215,8 +215,10 @@ class FolderLeaves(Room):
         self.assertNotEqual(conf.Layers().get("TITLE"), "x")
 
     def test_a_secret_is_named_never_shown(self) -> None:
-        with mock.patch.object(folder.save, "commit", lambda *_: []):
+        typed: list[str] = []
+        with mock.patch.object(folder.save, "commit", lambda c, _: typed.append(c.given["MGMT_PASSWORD"]) or []):
             status = self.common("MGMT_PASSWORD=hunter22\nMGMT_USER=u\nMGMT_SHARE=//s/a\n")
+        self.assertEqual(typed, ["hunter22"])  # itself, not what it is compared by
         self.assertNotIn("hunter22", status + self.events())
         self.assertIn("MGMT_PASSWORD(hidden)", self.events())
 
@@ -233,6 +235,17 @@ class FolderLeaves(Room):
         (self.dir / "central-common.conf").unlink()
         self.assertRegex(self.apply(), r"^no central configuration \(released: .*TITLE")
         self.assertEqual(self.apply(), "no central configuration\n")
+
+    def test_a_secret_of_three_characters_is_hidden(self) -> None:
+        made = folder.Folder(set(), set())
+        made.given = {"MGMT_PASSWORD": "abc", "EAP_PASSWORD": "no"}
+        self.assertEqual(made.hide("abc and no"), "(hidden) and no")
+
+    def test_a_device_without_a_folder_is_left_alone(self) -> None:
+        (self.dir / "central-common.conf").unlink()
+        central.PENDING.write_text("TITLE=a\n")
+        self.assertEqual(self.apply(), "no central configuration\n")
+        self.assertEqual((self.runs, central.PENDING.exists(), folder.MANAGED.exists()), (0, True, False))
 
     def test_the_old_pin_of_a_settings_file_goes_to_its_file_first(self) -> None:
         with mock.patch.object(pin, "migrate") as migrate:

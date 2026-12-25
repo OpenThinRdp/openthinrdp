@@ -110,7 +110,7 @@ class Unpacked(Scratch):
         return source.unpack(self.folder / "package.tar.gz", self.folder / "pkg")
 
     def test_what_is_left_of_a_cut_try_goes(self) -> None:
-        for name in ("pkg.new", "pkg.old"):
+        for name in ("pkg", "pkg.new", "pkg.old"):
             (self.folder / name / "left").mkdir(parents=True)
         self.assertTrue(self.unpack())
         self.assertEqual(sorted(p.name for p in self.folder.rglob("*")), ["install.sh", "package.tar.gz", "pkg"])

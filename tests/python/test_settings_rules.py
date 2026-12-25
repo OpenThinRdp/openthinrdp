@@ -163,6 +163,9 @@ class Rules(unittest.TestCase):
             with self.subTest(given):
                 self.assertEqual(said(check(given, has_wpa=False)), expected)
 
+    def test_english_typed_is_no_language_lost(self) -> None:
+        self.assertEqual(check({"LANGUAGE": "en"}).lost_language, "")
+
     def test_the_computer_of_a_workgroup_is_named_as_one(self) -> None:
         self.assertEqual(said(check({"BROKER": "a_b"}, {"BROKER": "pc1"})), ["BAD_PC"])
         self.assertEqual(said(check({"BROKER": "a_b", "SETUP": "domain"}, {"BROKER": "pc1"})), ["BAD_BROKER"])
