@@ -105,6 +105,6 @@ async def _remote(kiosk: "Kiosk") -> list[str]:
 async def report(kiosk: "Kiosk") -> str:
     """What the support asks first on the phone. A few seconds at most."""
     version = device.version()
-    last = files.lines(files.read(paths.EVENTS))[-10:]
+    last = events.read()[-10:]
     head = f"OpenThinRDP {version}   {socket.gethostname()}   {time.strftime(events.MINUTE)}"
     return "\n".join([head, "", *await _network(kiosk), "", *await _remote(kiosk), "", "Last events:", *last])

@@ -2,12 +2,13 @@
 
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import fakes
-from otr import conf, paths, stats, stats_data, stats_log
+from otr import conf, events, paths, stats, stats_data, stats_log
 
 
 class Sending(unittest.TestCase):
@@ -58,6 +59,16 @@ class Sending(unittest.TestCase):
 
 
 class Records(unittest.TestCase):
+    def test_a_line_without_end_written_by_the_kiosk_holds_up_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "events"
+            log.write_text("2026-12-25 10:00:00" + " session of " * 40_000 + "\n2026-12-25 10:00:01 screen ready\n")
+            with mock.patch.object(paths, "EVENTS", log):
+                started = time.monotonic()
+                self.assertIn(("otr_week", "sessions", 0), stats_log.usage(0))
+                self.assertLess(time.monotonic() - started, 5)
+                self.assertEqual(events.read()[1], "2026-12-25 10:00:01 screen ready")
+
     def test_a_line_by_the_first_rule_that_knows_it(self) -> None:
         for line, kind in (
             ("attempt 2 for anna on b failed after 3s (code 131, vm): x", "connect-failed 131"),

@@ -29,9 +29,10 @@ from ..settings.device import started_by_kiosk
 # the value of an option: in quotes (spaces too, up to the end of the line without the second one), or one word
 VALUE = r"""(?:"[^"\n]*"?|'[^'\n]*'?|[^\s"']*)"""
 # a setting with a secret in its name loses its value; so do the secret values of a web address (?token=, &key=, ...)
+# The kiosk writes some of these logs: a pattern must not start again at every letter of a long line, that takes hours.
 REDACTED = (
     (
-        r"(?m)^([ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PSK|PIN|SECRET|PRIVATE|TOKEN)[A-Z0-9_]*)=.*",
+        r"(?m)^([ \t]*(?:export[ \t]+)?(?=[A-Z0-9_]*(?:PASSWORD|PSK|PIN|SECRET|PRIVATE|TOKEN))[A-Z0-9_]+)=.*",
         r"\1=(removed)",
     ),
     (
@@ -40,8 +41,7 @@ REDACTED = (
     ),
     # a password in the options of FreeRDP (RDP_EXTRA, a command line), or before the @ of an address
     (r"(?<![\w/:.-])(/(?:p|gp|pth|password|pin):)" + VALUE, r"\1(removed)"),
-    (r"(/gateway:[^\s\"']*?\bp:)[^,\s\"']*", r"\1(removed)"),
-    # from "://" on: with the name of the scheme in front, a long line of letters takes hours (a log the kiosk writes)
+    (r"(/gateway:(?:(?!/gateway:)[^\s\"'])*?\bp:)[^,\s\"']*", r"\1(removed)"),
     (r"(://[^/\s:@\"']*:)[^/\s\"']+@", r"\1(removed)@"),
 )
 # an automatic one, or the button of the kiosk, not again within these minutes

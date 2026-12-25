@@ -13,6 +13,7 @@ STAMP = "%Y-%m-%dT%H:%M"  # of the values of a report that are one word
 UTC = "%Y-%m-%dT%H:%M:%SZ"  # of the time the devices are compared by
 LOCK_WAIT = 2  # seconds
 LARGEST = 4_000_000  # bytes
+LONGEST = 2000  # characters of a line, for who reads them
 
 
 def event(text: str) -> None:
@@ -25,6 +26,12 @@ def event(text: str) -> None:
             f.write(files.to_bytes(line))
     except OSError:
         pass  # a full disk stops no work
+
+
+def read() -> list[str]:
+    """The events, the oldest first. The kiosk writes this file too: a line of any length would hold up who looks for
+    something in it, and fill a report."""
+    return [line[:LONGEST] for line in files.lines(files.read(paths.EVENTS))]
 
 
 def once(mark: Path, about: str, said: str = "") -> None:

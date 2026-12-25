@@ -194,6 +194,6 @@ def values(facts: Facts) -> Iterator[str]:
 
 def collect(facts: Facts) -> str:
     errors = facts.journal_errors[-5:]
-    recent = files.lines(files.read(paths.EVENTS))[-15:]
+    recent = events.read()[-15:]
     lines = [*values(facts), "", "--- last system errors (current boot)", *errors, "", "--- last events", *recent]
     return "".join(f"{text}\n" for text in lines)

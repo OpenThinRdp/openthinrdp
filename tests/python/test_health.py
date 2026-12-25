@@ -249,8 +249,13 @@ class Contents(fakes.Device):
 
 
 class LongLines(unittest.TestCase):
-    def test_a_log_with_a_very_long_line_is_redacted_in_seconds(self) -> None:
-        line = "x" * 200_000 + " http://ann:pw1@web.test/"
+    """A log the kiosk writes can hold a line of any length, and root reads it: no pattern may take the square of it."""
+
+    def test_the_secret_after_a_very_long_word_is_still_removed(self) -> None:
+        self.assertNotIn("pw1", bundle.redact("x" * 200_000 + " http://ann:pw1@web.test/"))
+
+    def test_no_line_takes_long(self) -> None:
         started = time.monotonic()
-        self.assertNotIn("pw1", bundle.redact(line))
-        self.assertLess(time.monotonic() - started, 5)
+        for piece in ("x", "PASSWORD", " ", "/gateway:", "/gateway:p", "/p:", "://", "://a:", "?key", "&key="):
+            bundle.redact(piece * (300_000 // len(piece)))
+            self.assertLess(time.monotonic() - started, 20, piece)
