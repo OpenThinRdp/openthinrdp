@@ -88,9 +88,10 @@ author fixed the root cause there (the client now skips channel sequence 0 like 
 ## The FreeRDP in the image
 
 `image/freerdp/freerdp.conf` names the exact source: branch
-[`otr-3.34.2`](https://github.com/Ceschi-ops/FreeRDP/tree/otr-3.34.2) of a FreeRDP fork, which is the **FreeRDP 3.34.2**
-release with commits of ours on top, each with its own description: the options of the webcam channel, what signing
-in with a PIN or a badge needs, and how the session goes, told to the kiosk. The UDP transport is in FreeRDP itself since 3.33, switched off by default; the
+[`otr-3.34.2-own`](https://github.com/Ceschi-ops/FreeRDP/tree/otr-3.34.2-own) of a FreeRDP fork, which is the
+**FreeRDP 3.34.2** release with commits of ours on top, each with its own description: the options of the webcam channel,
+what signing in with a PIN or a badge needs, how the session goes, told to the kiosk, the key that closes the session and
+the wait before a USB device is taken. The UDP transport is in FreeRDP itself since 3.33, switched off by default; the
 packages of OpenThinRDP switch it on.
 
 What came out of our tests is in that release too: no false "stream is stuck" on lossy lines (see above), ten SYN
