@@ -35,7 +35,7 @@ def attempt(what: str, step: Callable[[], None]) -> None:
 
 def note(log: Path, text: str, mode: str = "w") -> None:
     with log.open(mode) as f:
-        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+        f.write(f"{time.strftime(events.TIME)} {text}\n")
 
 
 def send_events(share: Share, folder: str, name: str) -> None:
@@ -90,35 +90,35 @@ def diagnostics(share: Share, name: str) -> None:
             events.event(f"diagnostics in the management folder: diag\\{waiting.name}")
 
 
-def exchange(share: Share, folder: str, d: status.Facts, log: Path) -> None:
+def exchange(share: Share, folder: str, facts: status.Facts, log: Path) -> None:
     """Everything that goes to the mounted folder and comes back from it."""
-    attempt("status", lambda: send(share, folder, d.name, log))
-    attempt("diagnostics", lambda: diagnostics(share, d.name))
+    attempt("status", lambda: send(share, folder, facts.name, log))
+    attempt("diagnostics", lambda: diagnostics(share, facts.name))
     try:
-        trust = Trust(share, d.settings)
+        trust = Trust(share, facts.settings)
     except Exception as e:
         events.event(f"report: nothing taken from the management folder: {e}")
     else:
         attempt("languages", lambda: parts.languages(trust))
         # before the jobs: one of them may run a script that came with it
         attempt("scripts", lambda: site_scripts.sync(trust))
-        attempt("central settings", lambda: parts.settings(trust, d.name, d.folder_login, d.settings))
+        attempt("central settings", lambda: parts.settings(trust, facts.name, facts.folder_login, facts.settings))
         attempt("certificates", lambda: parts.certificates(trust))
         attempt("SSH keys", lambda: parts.ssh_keys(trust))
         if trust.mode is not Mode.HOLD:  # nothing new while no valid manifest holds
-            attempt("pictures", lambda: pictures.sync(trust, d.name))
+            attempt("pictures", lambda: pictures.sync(trust, facts.name))
     attempt("summary", lambda: summary.write(share, files.read(paths.STATUS) or ""))
     # copied while the folder is mounted; the install runs in the background
-    if d.settings.get("UPDATE_FROM") == "share":
+    if facts.settings.get("UPDATE_FROM") == "share":
         attempt("software update", lambda: check.check(share.root))
-    if d.settings.get("UPDATE_FROM") != "off":
+    if facts.settings.get("UPDATE_FROM") != "off":
         attempt("security notice", lambda: notice.check(share.root))
 
 
-def folder(d: status.Facts) -> None:
-    unc, log = d.settings.get("MGMT_SHARE"), paths.LOG / "report.log"
+def folder(facts: status.Facts) -> None:
+    unc, log = facts.settings.get("MGMT_SHARE"), paths.LOG / "report.log"
     events.shorten(log, 500, 300)  # a folder out of reach adds to it at every run
-    credentials = d.credentials
+    credentials = facts.credentials
     if not unc:
         note(log, f"no management folder: status only in {paths.STATUS}")
         attempt("scripts", site_scripts.forget)
@@ -127,7 +127,7 @@ def folder(d: status.Facts) -> None:
     else:
         with Share(unc, credentials, log) as share:
             if share.mounted():
-                exchange(share, unc, d, log)
+                exchange(share, unc, facts, log)
             else:
                 note(log, f"ERROR: management folder {share.unc} not reachable", "a")
 
@@ -154,14 +154,14 @@ def statistics(level: str) -> None:
 def report() -> None:
     if conf.Layers().get("VPN") != "off":  # first: outside the office the folder is reached through it
         attempt("VPN", lambda: shell.code(paths.HOME / "run", "net.vpn", "check"))
-    this = status.Facts()
-    attempt("status of the device", lambda: files.write(paths.STATUS, status.collect(this)))
+    facts = status.Facts()
+    attempt("status of the device", lambda: files.write(paths.STATUS, status.collect(facts)))
     attempt("events", events.shorten)
-    attempt("management folder", lambda: folder(this))
-    attempt("updates", lambda: updates(this.settings.get("UPDATE_FROM")))
+    attempt("management folder", lambda: folder(facts))
+    attempt("updates", lambda: updates(facts.settings.get("UPDATE_FROM")))
     # a new device (it never sent its data nor took the central settings) sends the first with its own settings
     if not (paths.STATE / "stats-sent").exists() and not (paths.STATE / "central-common.conf").exists():
-        attempt("anonymous data", lambda: statistics(this.settings.get("ANON_STATS")))
+        attempt("anonymous data", lambda: statistics(facts.settings.get("ANON_STATS")))
     # also when the folder does not answer (the last good copy); not while an update is installing: with half the files
     # new a valid setting could be refused
     if device.updating() is None:

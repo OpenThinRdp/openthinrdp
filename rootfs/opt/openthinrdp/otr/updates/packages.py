@@ -72,7 +72,7 @@ def _wanted(package: Path) -> list[str]:
     """Those of the image that this device is to have. Not the Secure Boot chain on a PC started with a legacy BIOS:
     its installation removed it."""
     listed = files.read(package / f"packages.{device.architecture()}") or ""
-    efi = (hardware.SYS / "firmware/efi").is_dir()
+    efi = hardware.uefi()
     return [name for name in listed.split() if efi or name not in SECURE_BOOT]
 
 

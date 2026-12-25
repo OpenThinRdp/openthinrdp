@@ -29,6 +29,7 @@ class Checking(unittest.TestCase):
             (
                 (paths, "STATE", self.folder),
                 (work, "DIR", self.folder),
+                (work, "GITHUB_ANSWERED", self.folder / "github-checked"),
                 (conf, "Layers", lambda: settings),
                 (check.disk, "lacks", lambda kb: self.asked.append(kb) or ""),
             ),

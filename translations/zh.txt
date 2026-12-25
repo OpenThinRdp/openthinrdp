@@ -354,6 +354,7 @@ BAD_UPDATE_HOURS = 更新时段：起-止，例如 02-05，或留空
 BAD_DAYS = 开机星期：数字 1（周一）到 7（周日），例如 12345
 BAD_LANGUAGE = 语言不可用
 BAD_KEYBOARD = 键盘布局无效（例如 us、it、de）
+BAD_PASSWORD = 两次输入的密码不一致。
 BAD_TITLE = 标题含有不允许的字符（尖括号、&、|、引号、美元符号、反斜杠）
 BAD_SUPPORT = 支持信息含有不允许的字符（尖括号、&、|、引号、美元符号、反斜杠）
 BAD_LOGO = Logo：.png 文件的完整路径
