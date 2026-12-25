@@ -12,6 +12,7 @@ from ..texts import Texts
 from . import after
 from .after import Attempt, Hand, How, Next, Outcome
 from .person import Button, Message, ok, Person
+from .progress import Progress, Stage, Traffic
 
 # why there is no desktop -> heading, text. One line each.
 FAILED = {
@@ -40,6 +41,32 @@ def duration(seconds: float) -> str:
     return f"{int(seconds)} s" if seconds < 120 else f"{int(seconds) // 60} min"
 
 
+def signed_in(user: str, progress: Progress, *, again: bool) -> None:
+    """The times of a sign-in: the broker, the machine made ready, Windows until the window. One PC alone has no
+    machine to wait for."""
+    reached = progress.reached
+    start, broker, window = reached[Stage.STARTED], reached[Stage.ANSWERED], reached[Stage.WINDOW]
+    moved = reached[Stage.MOVED] if reached[Stage.MOVED] != window else broker
+    events.event(
+        f"sign-in of {user}: {window - start:.1f} s (broker {broker - start:.1f} s, VM {moved - broker:.1f} s, "
+        f"Windows {window - moved:.1f} s){', reconnection' if again else ''}"
+    )
+
+
+def session_quality(user: str, traffic: Traffic, now: float) -> None:
+    """The quality of a session, for the manager (Experience): from 30 s of it on."""
+    if traffic.samples < 6 or not traffic.first:
+        return
+    seconds = now - traffic.first[0]
+    average = int(traffic.received * 8 / 1000 / max(seconds, 1))
+    events.event(
+        f"session quality of {user}: latency {traffic.delay_total / traffic.samples:.1f} ms "
+        f"(max {traffic.delay_most:.1f} ms), "
+        f"{average} kbit/s average (peak {traffic.peak} kbit/s), {duration(seconds)}, over "
+        f"{'UDP' if traffic.udp else 'TCP'}"
+    )
+
+
 def _left(run: Attempt, user: str, lasted: str, lock: str) -> str:
     """Back to the sign-in screen from this device."""
     match run.hand:
@@ -59,7 +86,7 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
     user, lasted, code = who.user, duration(run.seconds), run.end.code
     why, error = after.reason(run.end), run.end.words
     match judged.do:
-        case Outcome.SIGN_IN:
+        case Outcome.SIGN_IN | Outcome.BADGE:
             return _left(run, user, lasted, lock)
         case Outcome.OVER if judged.how is How.HERE:
             return f"session of {user} ended after {lasted} ({judged.why})"
@@ -72,6 +99,8 @@ def ended(who: Who, judged: Next, run: Attempt, lock: str) -> str:
                 f"session of {user} disconnected after {lasted} while its VM still runs (code {code}): "
                 "taken over by another device or disconnected on the server, no reconnection"
             )
+        case Outcome.DROPPED if judged.how is How.REOPENED:
+            return f"session of {user} opened again after {lasted}"
         case Outcome.DROPPED if judged.how is How.ONCE_MORE:
             return (
                 f"session of {user} closed by the server {lasted} after the automatic reconnection (code "
@@ -94,7 +123,7 @@ def closed(who: Who, judged: Next, run: Attempt) -> str:
             f"session of {who.user} dropped after {lasted} before the desktop was ready (code {code}): "
             f"trying again{suffix}"
         )
-    if judged.why:
+    if judged.how is How.RESTARTING:
         return (
             f"session of {who.user} closed by the server (code {code}) {lasted} after it started, "
             "before the desktop was ready: the VM is restarting, signing in again"

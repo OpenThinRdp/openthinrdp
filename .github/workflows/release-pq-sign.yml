@@ -3,8 +3,8 @@ name: post-quantum signature of a release
 # Adds LATEST.txt.mldsa (ML-DSA-65, docs/management.md#post-quantum-signatures) to a published release, next to the
 # LATEST.txt.sig that the OpenPGP project key made on the build machine (make-update.sh -k): the two private keys never
 # sit in the same place. LATEST.txt is signed here only after its OpenPGP signature is found good with the project key
-# of this repository and its version is the one of the release, and only with the ML-DSA key whose public half is in it
-# (when it is there): management/publish/sign-release.sh. The private key is
+# of this repository and its version is the one of the release, and only with the ML-DSA key whose public half is in
+# it: management/publish/sign-release.sh. The private key is
 # the repository secret MLDSA_PRIVATE_KEY_PEM (management/publish/make-mldsa-key.sh); without it (a fork) the job only
 # warns. OpenSSL 3.5 (ML-DSA) comes from a Debian 13 container: the Ubuntu runners have 3.0.
 #

@@ -8,9 +8,11 @@ import socket
 
 from .. import apt, conf, device, events, files, paths, shell
 from ..repository import Repository
-from . import run
+from ..shell import run
 
 OF_DEBIAN = "https://pkgs.tailscale.com/stable/debian"
+PORT = 41641  # UDP, the direct connections between devices
+SET = ("inet", "openthinrdp", "tailscale_port")  # of firewall.nft: the ports open while Tailscale is used
 
 
 def _state() -> dict[str, str]:
@@ -66,6 +68,10 @@ def _repository() -> Repository:
     )
 
 
+def _open_port() -> None:
+    run("nft", "add", "element", *SET, f"{{ {PORT} }}")
+
+
 def install() -> None:
     """Not in the image (few use it)."""
     if shutil.which("tailscale"):
@@ -83,6 +89,7 @@ def install() -> None:
 def start(_settings: conf.Layers) -> None:
     install()
     if shutil.which("tailscale"):
+        _open_port()
         run("systemctl", "enable", "--now", "tailscaled.service")
         # not signed in yet: "up" asks the service for a sign-in link and waits; 10 s are enough for the link
         if _state().get("BackendState") != "Running":
@@ -94,12 +101,14 @@ def check(settings: conf.Layers) -> None:
     """At every report: nothing to start while the tailnet is up."""
     active = shutil.which("tailscale") and shell.active("tailscaled.service")
     if active and _state().get("BackendState") == "Running":
+        _open_port()  # the firewall loaded again closes it
         _write(line())
     else:
         start(settings)
 
 
 def stop() -> None:
+    run("nft", "flush", "set", *SET)
     if shutil.which("tailscale"):
         if shell.active("tailscaled.service"):
             run("tailscale", "down")

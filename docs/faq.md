@@ -61,7 +61,8 @@ What runs in production today and what comes next: [production readiness](maturi
 
 ### Who maintains it?
 
-The IT team of the company where it runs in production, in the open on GitHub. Bug reports, test reports on other
+One maintainer today, for the company that runs it in production, in the open on GitHub
+([MAINTAINERS.md](../MAINTAINERS.md)). Bug reports, test reports on other
 hardware and pull requests are welcome.
 
 ## Hardware
@@ -173,8 +174,9 @@ Yes:
   during the session makes it reconnect for a few seconds, with the programs left open.
 - USB keys go to Windows as drives, or as whole devices: signature keys, tachograph keys and other special devices,
   also when plugged in during the session. Every device plugged in or out is named for a few seconds in the bottom
-  right corner, just above the clock of Windows; while a USB key is there as a drive, a **Remove stick** button stays
-  in that corner: it finishes every write and says when the key can be taken out (or that a file on it is still open).
+  right corner, just above the clock of Windows; while a USB key is there as a drive, a thin tab stays on the edge of the
+  screen and opens under the pointer into a **Remove stick** button: it finishes every write and says when the key can
+  be taken out (or that a file on it is still open).
 - Smart card readers through the smart card channel.
 
 ## Management
@@ -195,7 +197,7 @@ themselves.
 ### Is it secure?
 
 - Updates are signed, and can be signed again with the key of your site only.
-- No desktop, no terminal, no text consoles.
+- No desktop, no text consoles; a terminal only from the settings dialog.
 - SSH with keys only, off by default.
 - The device secrets are sealed in the TPM when there is one.
 - The keys of the fleet are kept in a vault with an access code.
@@ -216,7 +218,7 @@ rollouts. Network boot (PXE) is on the list of what comes next.
 
 ### Does it support 802.1X?
 
-Yes, since 0.2.1: 802.1X on the cable and WPA2/WPA3-Enterprise Wi-Fi, with PEAP (a domain or machine account)
+Yes, since 0.2.1: 802.1X on the cable and WPA2/WPA3-Enterprise Wi-Fi, with PEAP (a domain account)
 or EAP-TLS (a certificate from your CA). The RADIUS server is checked against your CA before any password is sent,
 and on a switch without 802.1X the device goes on by itself. Setup with Windows NPS or FreeRADIUS:
 [802.1X and Wi-Fi Enterprise](configuration.md#8021x-and-wi-fi-enterprise).

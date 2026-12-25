@@ -13,11 +13,11 @@ from ..net import ports
 from ..settings import central, values
 from ..tasks import first
 from . import after, shell_seen, tell, watch
-from .after import Attempt, Hand, Memory, Next, Outcome, Step
+from .after import Attempt, Hand, How, Memory, Next, Outcome, Step
 from .person import Message, Person, ok
-from .progress import Progress, Stage
+from .progress import Stage
 from .site_scripts import script_event
-from .waits import Cancelled, Waits
+from .waits import NETWORK, Cancelled, Waits
 
 ATTEMPTS = 8
 ATTEMPTS_AGAIN = 40  # after a drop: the network is coming back
@@ -31,6 +31,7 @@ class Result(enum.Enum):
     OVER = "ended on purpose: the page of its end"
     ELSEWHERE = "taken by another device: asked what to do"
     SIGN_IN = "the sign-in screen"
+    BADGE = "the sign-in screen, and the badge that ended the session signs in"
     ADDRESS = "the settings, to change the address"
 
 
@@ -44,7 +45,7 @@ class Kept:
     code: str = ""  # of the last run of FreeRDP, for the script of the end
 
 
-class _Tries:
+class _Attempts:
     """The attempts until the session ends for good, or drops."""
 
     def __init__(self, who: Who, desk: Desk, person: Person, kept: Kept, *, again: bool) -> None:
@@ -102,7 +103,7 @@ class _Tries:
         problem, what, key = (
             ("net", "no cable and no Wi-Fi", "P_NONET")
             if below == "none"
-            else ("noaddr", "no address after 2 min", "P_NOADDR")
+            else ("noaddr", f"no address after {NETWORK // 60} min", "P_NOADDR")
         )
         self.code = None
         events.event(f"attempt {self.count} for {self.who.user}: no network ({what})")
@@ -202,7 +203,7 @@ class _Tries:
         known = bool(asked) and shell_seen.seen(asked)
         if asked and progress.stage >= Stage.DESKTOP and not known:
             shell_seen.remember(asked)
-        self._quality(progress)
+        tell.session_quality(self.who.user, progress.traffic, self._now())
         return Attempt(
             end,
             progress.stage,
@@ -298,57 +299,20 @@ class _Tries:
         if self.kept.helped:
             events.event(f"connected after the connection help ({self.kept.helped})")
             self.kept.helped = ""
-        self._times(freerdp.progress)
+        tell.signed_in(self.who.user, freerdp.progress, again=self.again)
         name, port = freerdp.progress.server or (self.server, values.RDP_PORT)
         address = (await connect.addresses(name) or [name])[0]
         (self.desk.run / paths.SESSION_SERVER).write_text(
             f"[{address}]:{port}\n" if ":" in address else f"{address}:{port}\n"
         )
         with self.desk.window():
-            remembering = asyncio.create_task(self._remember(settings, address))
+            remembering = asyncio.create_task(watch.learn(self.who, settings, address))
             script = asyncio.create_task(script_event("script.session", user=self.who.user, computer=name))
             try:
                 return await watch.opened(freerdp, self.who, self.desk, self.person, settings)
             finally:
                 await remembering
                 await script
-
-    def _times(self, progress: Progress) -> None:
-        """The broker, the machine made ready, Windows until the window. One PC alone has no machine to wait for."""
-        reached = progress.reached
-        start, broker, window = reached[Stage.STARTED], reached[Stage.ANSWERED], reached[Stage.WINDOW]
-        moved = reached[Stage.MOVED] if reached[Stage.MOVED] != window else broker
-        events.event(
-            f"sign-in of {self.who.user}: {window - start:.1f} s (broker {broker - start:.1f} s, VM "
-            f"{moved - broker:.1f} s, "
-            f"Windows {window - moved:.1f} s){', reconnection' if self.again else ''}"
-        )
-
-    def _quality(self, progress: Progress) -> None:
-        """The quality of the session, for the manager (Experience): from 30 s of it on."""
-        traffic = progress.traffic
-        if traffic.samples < 6 or not traffic.first:
-            return
-        seconds = self._now() - traffic.first[0]
-        average = int(traffic.received * 8 / 1000 / max(seconds, 1))
-        events.event(
-            f"session quality of {self.who.user}: latency {traffic.delay_total / traffic.samples:.1f} ms "
-            f"(max {traffic.delay_most:.1f} ms), "
-            f"{average} kbit/s average (peak {traffic.peak} kbit/s), {tell.duration(seconds)}, over "
-            f"{'UDP' if traffic.udp else 'TCP'}"
-        )
-
-    async def _remember(self, settings: conf.Layers, address: str) -> None:
-        """The desktop opened: the password kept (remember.sh decides), and in a workgroup the MAC of the PC learnt for
-        Wake-on-LAN. Not after a PIN or a badge."""
-        if self.who.kind:
-            return
-        if settings.get("REMEMBER_PASSWORD") == "on":
-            await client.request("password.keep", user=self.who.user, password=self.who.secret)
-        if central.setup_kind(settings) != "workgroup" or (not self.who.host and settings.get("WAKE_MAC")):
-            return
-        if mac := await connect.learnable_mac(address):
-            await client.request("wake.learn", host=self.who.computer(settings), mac=mac)
 
     async def unavailable(self) -> Result | None:
         """No desktop after the attempts: said. None = try again."""
@@ -377,6 +341,8 @@ async def _shown(last: Next, who: Who, desk: Desk, person: Person, kept: Kept) -
             return Result.OVER
         case Outcome.ELSEWHERE:
             return Result.ELSEWHERE
+        case Outcome.BADGE:
+            return Result.BADGE
         case Outcome.REFUSED:
             if shown := await tell.refused(person, desk, who, last.problem, last.why):
                 kept.helped = shown
@@ -395,6 +361,13 @@ async def session(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
         await script_event("script.end", code=kept.code)
 
 
+def _in_a_row(drops: int, last: Next, seconds: float) -> int:
+    """The drops in a row, LAST counted. A session opened again on purpose is none."""
+    if last.how is How.REOPENED:
+        return drops
+    return 1 if seconds >= LASTING else drops + 1
+
+
 async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Result:
     """One run after another, until the session is not opened again."""
     settings = conf.Layers()
@@ -404,19 +377,19 @@ async def _until_over(who: Who, desk: Desk, person: Person, kept: Kept) -> Resul
         events.event("TRANSPORT=udp with an RD Gateway: TCP used (FreeRDP carries no UDP through a gateway)")
     again, drops = False, 0
     while True:
-        tries = _Tries(who, desk, person, kept, again=again)
-        last = await tries.run()
-        kept.code = str(tries.code) if tries.code is not None and tries.code >= 0 else ""
+        attempts = _Attempts(who, desk, person, kept, again=again)
+        last = await attempts.run()
+        kept.code = str(attempts.code) if attempts.code is not None and attempts.code >= 0 else ""
         match last.do:
             case Outcome.DROPPED:
-                drops = 1 if tries.seconds >= LASTING else drops + 1
+                drops = _in_a_row(drops, last, attempts.seconds)
                 if drops > DROPS:
                     events.event(f"too many drops in a row for {who.user}: back to the login")
                     return Result.SIGN_IN
                 again = True
                 await asyncio.sleep(2)
             case Outcome.UNAVAILABLE:
-                if then := await tries.unavailable():
+                if then := await attempts.unavailable():
                     return then
                 again, drops = False, 0
             case _:

@@ -6,7 +6,8 @@ import time
 from pathlib import Path
 
 from .. import events, files
-from . import address, renew, run, switched
+from ..shell import run
+from . import address, renew, switched
 from .render import hexed, wpa
 
 WPA_CLI = ("wpa_cli", "-p", "/run/wpa_supplicant", "-i")
@@ -20,8 +21,13 @@ SECURITY = (
 
 
 def _name(said: str) -> str:
-    """iw writes every byte that is not printable ASCII as \\xNN; a name that is not text stays as iw says it."""
-    raw = re.sub(rb"\\x([0-9a-f]{2})", lambda byte: bytes([int(byte[1], 16)]), files.to_bytes(said))
+    """iw and wpa_cli write every byte that is not printable ASCII as \\xNN, wpa_cli a quote and a backslash behind a
+    backslash; a name that is not text stays as said."""
+
+    def byte(found: re.Match[bytes]) -> bytes:
+        return bytes([int(found[1][1:], 16)]) if len(found[1]) > 1 else found[1]
+
+    raw = re.sub(rb"""\\(x[0-9a-f]{2}|["\\])""", byte, files.to_bytes(said))
     name = raw.decode(files.ENCODING, files.ERRORS)
     return name if name.isprintable() else said
 
@@ -87,7 +93,7 @@ def try_key(nic: str, ssid: str, key: str, country: str) -> str:
         room = Path(private)
         head = [f"ctrl_interface={room}/ctrl", *([f"country={country}"] if country else [])]
         files.write(room / "conf", wpa([[f"ssid={hexed(ssid)}", "scan_ssid=1", f"psk={key}"]], *head), 0o600)
-        run(
+        started = run(
             "wpa_supplicant",
             "-B",
             "-i",
@@ -101,6 +107,10 @@ def try_key(nic: str, ssid: str, key: str, country: str) -> str:
             "-P",
             f"{room}/pid",
         )
+        if started.returncode:
+            why = (started.stderr or started.stdout).strip()[-120:]
+            events.event(f"Wi-Fi: wpa_supplicant could not be started: {why}")
+            return "timeout"
         try:
             return _watch(room, nic)
         finally:
@@ -132,10 +142,11 @@ def prefer(nic: str, ssid: str) -> str:
         time.sleep(0.5)
 
     def joined() -> bool:
-        return f"SSID: {ssid}" in [line.strip() for line in run("iw", "dev", nic, "link").stdout.split("\n")]
+        said = (line.strip() for line in run("iw", "dev", nic, "link").stdout.split("\n"))
+        return any(line.startswith("SSID: ") and _name(line.removeprefix("SSID: ")) == ssid for line in said)
 
     listed = [line.split("\t") for line in run(*cli, "list_networks").stdout.split("\n")[1:]]
-    number = next((f[0] for f in listed if len(f) > 1 and f[1] == ssid), "")
+    number = next((f[0] for f in listed if len(f) > 1 and _name(f[1]) == ssid), "")
     if not number or joined():
         return ""
     run(*cli, "select_network", number)

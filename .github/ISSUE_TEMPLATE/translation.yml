@@ -7,7 +7,7 @@ body:
       value: |
         Thank you! A translation is **one file**: the `.txt` of your language from
         [translations/](https://github.com/OpenThinRdp/openthinrdp/tree/main/translations), with the texts of the devices
-        and of the manager (or the file the manager makes with *Settings > The site > Send to the project*). Drag it
+        and of the manager (or the file the manager makes with *Settings > Manager > Send to the project...*). Drag it
         below. It is read as text and checked: [the rules](https://github.com/OpenThinRdp/openthinrdp/blob/main/docs/configuration.md#languages).
   - type: input
     id: language
@@ -21,8 +21,8 @@ body:
     attributes:
       label: What it translates
       options:
-        - The devices ([devices])
-        - The manager ([manager])
+        - The devices
+        - The manager
         - Both
     validations:
       required: true

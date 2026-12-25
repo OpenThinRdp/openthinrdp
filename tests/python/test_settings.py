@@ -60,6 +60,10 @@ class Values(unittest.TestCase):
             or values.is_cidr("10.0.0.0/33")
         )
 
+    def test_an_address_as_ipaddress_takes_it(self) -> None:
+        for bad in ("192.000.002.010", "255.255.255.000"):
+            self.assertFalse(values.is_ip(bad) or values.is_mask(bad) or values.is_cidr(f"{bad}/24"), bad)
+
     def test_a_port_is_not_the_end_of_an_ipv6_address(self) -> None:
         self.assertEqual(values.split_port("fd00::1"), ("fd00::1", None))
         self.assertEqual(values.split_port("[fd00::1]:3390"), ("fd00::1", "3390"))
@@ -82,6 +86,12 @@ class Kinds(unittest.TestCase):
             "DISPLAY_SCALE": ("125 %", "125"),
             "CAMERA_MAX": ("1080p60", "1080p"),
             "SHUTDOWN_SECS": ("007", "7"),
+            "IPADDR": ("192.000.002.010", "192.0.2.10"),
+            "NETMASK": ("255.255.255.000", "255.255.255.0"),
+            "DNS1": ("010.000.000.001", "10.0.0.1"),
+            "VPN_ADDRESS": ("10.000.000.002/32", "10.0.0.2/32"),
+            "VPN_ROUTES": ("198.051.100.0/24, 10.0.0.0/08", "198.51.100.0/24 10.0.0.0/8"),
+            "VPN_DNS": ("010.0.0.1", "10.0.0.1"),
             "CONNECTIONS": (" pc1 ,pc2;pc3 ", "pc1 pc2 pc3"),
             "WAKE_MAC": ("AA-BB-CC-DD-EE-FF", "aa:bb:cc:dd:ee:ff"),
             "POWER_ON_DAYS": ("5,3 1", "135"),
@@ -180,6 +190,11 @@ class Mending(unittest.TestCase):
     def test_never_what_the_folder_sets(self) -> None:
         self.assertEqual(self.mend({"SHUTDOWN_SECS"}, {"TITLE": "a"}, {"SHUTDOWN_SECS": "abc"}), ([], []))
 
+    def test_a_static_address_saved_with_zeros_stays_static(self) -> None:
+        saved = {"NETMODE": "static", "IPADDR": "192.000.002.010", "NETMASK": "255.255.255.000"}
+        saved |= {"GATEWAY": "192.0.2.1", "DNS1": "192.0.2.53"}
+        self.assertEqual(self.mend(None, {"TITLE": "a"}, saved), ([], []))
+
     def test_the_default_takes_its_place(self) -> None:
         with mock.patch.object(central, "keys", return_value=None):
             mended = check({"TITLE": "a"}, {"SHUTDOWN_SECS": "abc"}, lenient=True).mended()
@@ -210,6 +225,14 @@ class Pin(fakes.Device):
             said = {pin.check(typed, "a test") for typed in ("0", "1234")}
         self.assertEqual(said, {pin.Verdict.LOCKED})
         self.assertIn("cannot be counted (disk full)", self.events())
+
+    def test_a_clock_put_back_never_makes_the_lock_longer_than_its_own(self) -> None:
+        pin.OWN.write_text(pin.hashlib.sha256(b"1234").hexdigest())
+        pin.FAILS.parent.mkdir(parents=True, exist_ok=True)
+        pin.FAILS.write_text("5 32000000000 0\n")
+        self.assertEqual(pin.check("1234", "a test"), pin.Verdict.LOCKED)
+        with mock.patch.object(pin.time, "time", return_value=pin.time.time() + 61):
+            self.assertEqual(pin.check("1234", "a test"), pin.Verdict.RIGHT)
 
 
 class Kiosk(unittest.TestCase):

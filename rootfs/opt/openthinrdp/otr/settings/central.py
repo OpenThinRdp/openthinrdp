@@ -5,6 +5,7 @@ import re
 from .. import conf, files, paths
 
 PENDING = paths.STATE / "local-pending.conf"  # changed here with the PIN, for the file of this device in the folder
+SCOPES = ("common", "group", "host")  # of the files of the folder, each counts more than the one before
 
 
 def parse(text: str) -> dict[str, str]:
@@ -23,12 +24,16 @@ def managed() -> bool:
         return False
 
 
+def copies() -> dict[str, str]:
+    """The last good copies of the files of the folder the report took, by scope."""
+    return {s: text for s in SCOPES if (text := files.read(paths.STATE / f"central-{s}.conf")) is not None}
+
+
 def keys() -> set[str] | None:
     """The keys the folder sets; None when the device follows no folder."""
-    copies = [files.read(f) or "" for f in sorted(paths.STATE.glob("central-*.conf"))]
-    if not copies:
+    if not (found := copies()):
         return None
-    return {key for copy in copies for key in parse(copy)}
+    return {key for copy in found.values() for key in parse(copy)}
 
 
 def names() -> set[str]:
@@ -37,7 +42,7 @@ def names() -> set[str]:
 
 
 def keep_pending(changed: dict[str, str]) -> None:
-    lines = [line for line in (files.read(PENDING) or "").splitlines() if line.partition("=")[0] not in changed]
+    lines = [line for line in files.lines(files.read(PENDING)) if line.partition("=")[0] not in changed]
     files.write(PENDING, "".join(f"{line}\n" for line in [*lines, *(f"{k}={v}" for k, v in changed.items())]), 0o600)
 
 

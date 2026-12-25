@@ -102,7 +102,7 @@ def from_input() -> str:
     return sys.stdin.buffer.readline(256).decode(files.ENCODING, files.ERRORS).rstrip("\n")
 
 
-def refusal(typed: str, asked_by: str = "save-config.sh") -> str:
+def refusal(typed: str, asked_by: str) -> str:
     """The key of the text that says why the PIN typed is not taken; "" = it is."""
     return check(typed, asked_by).value
 
@@ -114,16 +114,26 @@ def check(typed: str, asked_by: str) -> Verdict:
         return _check(typed, asked_by) if mine else Verdict.LOCKED
 
 
+def _counted(now: int) -> tuple[int, int, int]:
+    """FAILS as it is now. A time of the future (the clock was put back) is now, and kept so: else the lock would last
+    until the clock got there."""
+    try:
+        wrong, last, rounds = (int(word) for word in (files.read(FAILS) or "").split())
+    except ValueError:
+        return 0, 0, 0
+    if last > now:
+        with contextlib.suppress(OSError):
+            files.write(FAILS, f"{wrong} {now} {rounds}\n")
+    return wrong, min(last, now), rounds
+
+
 def _check(typed: str, asked_by: str) -> Verdict:
     migrate()
     stored = saved(conf.Layers())
     if not stored:
         return Verdict.RIGHT
-    try:
-        wrong, last, rounds = (int(word) for word in (files.read(FAILS) or "").split())
-    except ValueError:
-        wrong = last = rounds = 0
     now = int(time.time())
+    wrong, last, rounds = _counted(now)
     if wrong >= TRIES and now - last < min(60 << min(rounds, 6), 3600):
         return Verdict.LOCKED
     if not typed:

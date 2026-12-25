@@ -42,6 +42,11 @@ class Networks(unittest.TestCase):
         )
         self.assertLessEqual({"Name=wl*", "RouteMetric=600"}, wifi)
 
+    def test_addresses_saved_with_zeros_in_front(self) -> None:
+        zeros = FIXED | {"IPADDR": "192.000.002.005", "NETMASK": "255.255.254.000", "DNS1": "192.000.002.053"}
+        fixed = lines(render.networks(layers(**zeros), "enp1s0")["10-otr-fixed.network"])
+        self.assertLessEqual({"Address=192.0.2.5/23", "DNS=192.0.2.53 192.0.2.54"}, fixed)
+
     def test_fixed_address_and_servers_of_the_settings(self) -> None:
         made = render.networks(layers(**FIXED), "enp1s0")
         self.assertLessEqual(

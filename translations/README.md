@@ -22,12 +22,12 @@ program gets the same file and takes the texts it needs. One file to translate, 
    Setting keys (`BROKER`...), values (`on`, `off`...), file names and product names stay as they are. A text on
    more lines goes on with lines that start with `|`.
 3. Do as much as you like: a line left in English stays English. The texts at the top, whose key is all capitals (as
-   `SIGNIN`, 439 short texts), already give your language to the thin clients; the manager offers a language once at
-   least half of the file is translated.
+   `SIGNIN`), already give your language to the thin clients; the manager offers a language once at least half of the
+   file is translated.
 4. Send it: open a [Translation issue](https://github.com/OpenThinRdp/openthinrdp/issues/new?template=translation.yml)
    and drag the `.txt` into it, or open a pull request with the changed file.
 
-Try it before sending: in the manager, *Settings > The site > Add a language* takes the `.txt` as it is. The devices
+Try it before sending: in the manager, *Settings > Manager > Add a language...* takes the `.txt` as it is. The devices
 get it at their next report, and the manager offers it in its language list once half of the file is translated, both
 marked *not signed*.
 

@@ -210,7 +210,7 @@ class SignIn(unittest.TestCase):
     def test_a_badge_signs_in_and_the_next_one_ends_the_session(self) -> None:
         self.badge()
         self.answers["signin.find"] = client.Answer(lines=["password p1 carol", "kept"])
-        self.results = [Result.SIGN_IN, Result.SIGN_IN]
+        self.results = [Result.BADGE, Result.SIGN_IN]
         shown = self.session
 
         async def session(who: Who, *_: object) -> Result:
@@ -227,6 +227,30 @@ class SignIn(unittest.TestCase):
         self.assertEqual(
             [(w.user, w.secret, w.kind, w.person) for w in self.sessions], [("carol", "kept", "password", "p1")] * 2
         )
+
+    def test_a_badge_nobody_asked_for_does_not_sign_in_later(self) -> None:
+        """Read during a session with the password, or while a screen that does not ask for it was up: thrown away."""
+        self.badge()
+        self.answers["signin.find"] = client.Answer(lines=["password p1 carol", "kept"])
+        self.results = [Result.SIGN_IN]
+        shown = self.session
+
+        async def session(who: Who, *_: object) -> Result:
+            self.kiosk.badges.put_nowait("22222")  # not what ended it
+            return await shown(who)
+
+        async def person() -> None:
+            await self.see("badge")
+            self.kiosk.badges.put_nowait("11111")
+            while not self.sessions:
+                await asyncio.sleep(0.02)
+            await self.see("badge")
+            await asyncio.sleep(0.5)
+            self.kiosk.changed.set()
+
+        with mock.patch.object(signin.run, "session", session), mock.patch.object(signin.x11, "idle", lambda: 100.0):
+            self.go(person(), times=2)
+        self.assertEqual(len(self.sessions), 1)
 
     def test_a_wrong_badge_waits(self) -> None:
         self.badge()

@@ -13,18 +13,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import events, files, signed
-
-
-class Refused(Exception):
-    """Why the key is not taken."""
+from .sent import Refused, receive
 
 
 def _openpgp(data: bytes) -> tuple[bytes, str]:
     if b"-----BEGIN PGP PUBLIC KEY BLOCK-----" not in data:
         raise Refused("not an armored OpenPGP public key")
-    if not (fingerprint := signed.openpgp_fingerprint(data)):
+    found = signed.openpgp_fingerprints(data)
+    if len(found) > 1:  # each of them would be trusted, only one said
+        raise Refused("more than one public key in it: send the key of the site alone")
+    if found[:1] in ([], ["unknown"]):
         raise Refused("no version 4 public key in it")
-    return data, fingerprint
+    return data, found[0]
 
 
 def _mldsa(data: bytes) -> tuple[bytes, str]:
@@ -55,37 +55,31 @@ def _half(key: signed.Key, post_quantum: bool) -> Half:
     return Half("site key", "", key.openpgp, _openpgp, openpgp or "none")
 
 
-def _install(half: Half) -> int:
-    """The key on standard input, in place of the one there."""
-    try:
-        if os.getuid():
-            raise Refused("run as root")
-        data = sys.stdin.buffer.read(1 << 16)
-        if b"PRIVATE KEY" in data:
-            raise Refused("a secret key: never on a device")
-        data, fingerprint = half.check(data)
-        if half.target.is_file() and half.target.read_bytes() == data:
-            print(f"OK{half.tag}={fingerprint} (already in place)")
-            return 0
-        files.write(half.target, data.decode(files.ENCODING, files.ERRORS))
-    except (Refused, OSError) as why:
-        print(f"ERROR{half.tag}={why}")
-        return 1
+def _install(half: Half, sent: str) -> str:
+    """The key sent, in place of the one there."""
+    if os.getuid():
+        raise Refused("run as root")
+    data = sent.encode()
+    if b"PRIVATE KEY" in data:
+        raise Refused("a secret key: never on a device")
+    data, fingerprint = half.check(data)
+    if half.target.is_file() and half.target.read_bytes() == data:
+        return f"{fingerprint} (already in place)"
+    files.write(half.target, data)
     events.event(f"{half.name} of the updates: {fingerprint} (was {half.before}), sent by the manager")
-    print(f"OK{half.tag}={fingerprint}")
-    return 0
+    return fingerprint
 
 
 def main(args: list[str]) -> int:
     action = args[0] if len(args) == 1 else ""
+    if action not in ("install", "install-pq", "show", "show-pq"):
+        print(f"usage: {__doc__}", file=sys.stderr)
+        return 2
     half = _half(signed.site(), action.endswith("-pq"))
     if action.startswith("show"):
         print(half.before)
         return 0
-    if action not in ("install", "install-pq"):
-        print(f"usage: {__doc__}", file=sys.stderr)
-        return 2
-    return _install(half)
+    return receive(lambda sent: _install(half, sent), 1 << 16, half.tag)
 
 
 if __name__ == "__main__":

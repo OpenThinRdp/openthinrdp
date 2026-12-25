@@ -9,11 +9,11 @@ import sys
 import time
 
 from .. import conf, events, files, paths, texts
-from . import central, pin, save, schema, values
+from . import central, kiosk, pin, save, schema, values
 from .check import Check
 from .device import Device
 
-SCOPES = ("common", "group", "host")
+SCOPES = central.SCOPES
 SECRETS = (*values.WIFI_KEYS, "MGMT_PASSWORD", "EAP_PASSWORD")
 NEVER_RELEASED = {"HOSTNAME", "MGMT_SHARE", *SECRETS}  # without them the device would be lost to its manager
 STATUS = paths.STATE / "central-status"
@@ -27,9 +27,7 @@ class Folder:
     """The settings the folder gives this device."""
 
     def __init__(self, known: set[str], own: set[str]) -> None:
-        self.copies = {
-            scope: text for scope in SCOPES if (text := files.read(paths.STATE / f"central-{scope}.conf")) is not None
-        }
+        self.copies = central.copies()
         self.given: dict[str, str] = {}
         for scope, text in self.copies.items():
             # what identifies one device is never taken from the site's or a group's file
@@ -41,13 +39,17 @@ class Folder:
     def signature(self) -> str:
         return hashlib.sha256(files.to_bytes("\0".join(self.copies.values()))).hexdigest()
 
-    def add_pending(self) -> None:
+    def add_pending(self, forbidden: set[str]) -> None:
         """What was changed at the device with its PIN counts more, until the manager has put it in the file of the
-        device."""
+        device. Checked again: the file may not hold what the device could not have saved."""
         waiting = central.parse(files.read(central.PENDING) or "")
         for key in [k for k, v in waiting.items() if self.given.get(k) == v]:
             events.event(f"settings changed with the PIN: {key} is now in the file of this device")
             del waiting[key]
+        if refused := sorted(waiting.keys() & forbidden):
+            names = " ".join(refused)
+            events.event(f"settings changed with the PIN NOT applied, not to be changed at the device: {names}")
+            waiting = {k: v for k, v in waiting.items() if k not in forbidden}
         self.given |= waiting
         if waiting:
             files.write(central.PENDING, "".join(f"{k}={v}\n" for k, v in waiting.items()), 0o600)
@@ -70,8 +72,8 @@ class FolderRun:
         self.folder = Folder({*self.settings.keys, *SECRETS}, set(self.schema.lists["hostonly"]))
         self.now = time.strftime("%Y-%m-%d %H:%M")
 
-    def check(self, given: dict[str, str]) -> Check:
-        return Check(given, self.settings, self.schema, self.device, lenient=False)
+    def check(self, given: dict[str, str], settings: conf.Layers | None = None) -> Check:
+        return Check(given, settings or self.settings, self.schema, self.device, lenient=False)
 
     def reasons(self, check: Check) -> str:
         return self.folder.hide(" ".join(save.explained(check, self.say)))
@@ -86,31 +88,26 @@ class FolderRun:
             NOT_APPLIED.unlink()
             events.event("central configuration: all of it is in use now")
 
-    def release(self) -> tuple[list[str], list[str]]:
-        """The keys the folder set before and no longer does go back to the default: (released, kept because the rest
-        would not be valid without them)."""
+    def checked(self) -> tuple[Check, list[str], list[str]]:
+        """What the folder gives, checked without the keys it set before and no longer does: they go back to the
+        default in the same save. With them when the rest would not be valid without: they stay managed. Nothing is
+        changed here. (the check, the keys released, the keys kept)"""
         before = (files.read(MANAGED) or "").split()
-        gone = [
-            k for k in before if k not in self.folder.given and k not in NEVER_RELEASED and k in self.settings.device
-        ]
-        if not gone:
-            return [], []
-        names, settings = " ".join(gone), self.settings
-        self.settings = settings.without(gone)
-        check = self.check({})
-        if check.errors:
-            self.settings = settings
+        given = self.folder.given
+        gone = [k for k in before if k not in given and k not in NEVER_RELEASED and k in self.settings.device]
+        released = self.check(given, self.settings.without(gone))
+        if not released.errors:
+            return released, gone, []
+        wanted = self.check(given)
+        if not wanted.errors:
+            names = " ".join(gone)
             events.once(
                 KEPT,
                 names,
                 "central configuration: keys removed centrally NOT released, the result would be invalid: "
-                f"{names} ({self.reasons(check)})",
+                f"{names} ({self.reasons(released)})",
             )
-            return [], gone
-        self.put_in_use(check)
-        KEPT.unlink(missing_ok=True)
-        events.event(f"central configuration: keys no longer managed centrally, back to the defaults: {names}")
-        return gone, []
+        return wanted, [], gone
 
     def reject(self, reasons: str) -> str:
         events.once(
@@ -118,23 +115,21 @@ class FolderRun:
         )
         return f"REJECTED {self.now}: {reasons[:120]}"
 
-    def apply(self) -> str:
-        """The status to write."""
-        wanted = self.check(self.folder.given)
-        if wanted.errors:
-            return self.reject(self.reasons(wanted))
+    def apply(self, wanted: Check, released: list[str]) -> list[str]:
+        """One save: the keys that differ, and those released. The keys that differ."""
+        self.settings = self.settings.without(released)
         current, new = (conf.parse("\n".join(save.printed(c))) for c in (self.check({}), wanted))
         differ = [k for k in new if new[k] != current[k]]
-        if differ or NOT_APPLIED.exists():
+        if differ or released or NOT_APPLIED.exists():
             changes = self.check({k: self.folder.given[k] if k in SECRETS else new[k] for k in differ})
             if changes.errors:
-                return self.reject(self.reasons(changes))
+                raise save.Failed(self.reasons(changes))
             self.put_in_use(changes)
-        if differ:
-            shown = " ".join(f"{k}(hidden)" if k in SECRETS else k for k in differ)
-            events.event(f"central configuration applied: {shown}")
-        REJECTED.unlink(missing_ok=True)
-        return f"applied {self.now}: {' '.join(differ)}" if differ else f"in line {self.now}"
+        if released:
+            KEPT.unlink(missing_ok=True)
+            names = " ".join(released)
+            events.event(f"central configuration: keys no longer managed centrally, back to the defaults: {names}")
+        return differ
 
     def status(self) -> str:
         """The status to write: what is not in use counts, unless the files were refused."""
@@ -146,14 +141,21 @@ class FolderRun:
     def _followed(self) -> str:
         if not self.folder.copies and not files.read(MANAGED) and not NOT_APPLIED.exists():
             return "no central configuration"
-        self.folder.add_pending()
-        released, kept = self.release()
+        self.folder.add_pending(kiosk.forbidden(self.schema))
+        wanted, released, kept = self.checked()
+        differ: list[str] = []
+        if not wanted.errors:
+            differ = self.apply(wanted, released)
+        elif self.folder.copies:
+            return self.reject(self.reasons(wanted))
         files.write(MANAGED, "".join(f"{k}\n" for k in sorted({*self.folder.given, *kept})))
         if not self.folder.copies:
-            if NOT_APPLIED.exists() and not (check := self.check({})).errors:
-                self.put_in_use(check)
             return "no central configuration" + (f" (released: {' '.join(released)})" if released else "")
-        return self.apply()
+        if differ:
+            shown = " ".join(f"{k}(hidden)" if k in SECRETS else k for k in differ)
+            events.event(f"central configuration applied: {shown}")
+        REJECTED.unlink(missing_ok=True)
+        return f"applied {self.now}: {' '.join(differ)}" if differ else f"in line {self.now}"
 
 
 def main() -> int:

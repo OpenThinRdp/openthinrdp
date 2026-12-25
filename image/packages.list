@@ -53,7 +53,7 @@ vainfo
 
 # network, management, updates (systemd-networkd is in systemd)
 systemd-resolved
-# Wi-Fi (personal and enterprise) and 802.1X on the cable (dot1x.sh, wpa_supplicant -D wired); openssl checks and
+# Wi-Fi (personal and enterprise) and 802.1X on the cable (net.dot1x, wpa_supplicant -D wired); openssl checks and
 # converts the 802.1X client certificate sent by the manager (PEM or PKCS#12)
 wpasupplicant
 openssl
@@ -115,10 +115,9 @@ firmware-realtek
 
 # Raspberry Pi 4 (image/build-rpi.sh, docs/arm.md): Debian's kernel and the Pi boot firmware (raspi-firmware puts
 # kernel, initramfs and device trees on the FAT partition at every kernel update), the Wi-Fi firmware of the
-# board, sfdisk for the first boot (the root partition grows to the SD card); zstd is above, for every architecture
+# board (sfdisk for the first boot is fdisk of base.list; zstd is above, for every architecture)
 #if ARCHITECTURES arm64
 linux-image-arm64
 raspi-firmware
 firmware-brcm80211
-fdisk
 #endif

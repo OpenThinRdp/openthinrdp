@@ -54,8 +54,7 @@ installa. Fa due cose in una finestra:
 
 Si aggiorna da solo dalle release firmate. Pagina del gestore: [openthinrdp.com/manager.html](https://openthinrdp.com/manager.html?from=readme-it) ·
 progetto: [OpenThinRdp/openthinrdp-manager](https://github.com/OpenThinRdp/openthinrdp-manager) ·
-guida: [docs/manager.md](docs/manager.md) ·
-[controllo di salute per Hyper-V e Desktop remoto](https://openthinrdp.com/manager.html).
+guida: [docs/manager.md](docs/manager.md).
 
 ## Domande rapide
 

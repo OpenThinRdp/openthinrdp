@@ -10,6 +10,7 @@ udev
 apt-utils
 cpio
 debconf-i18n
+# sfdisk: the installer, and the first boot of a Raspberry Pi (the root partition grows to the SD card)
 fdisk
 iputils-ping
 kmod

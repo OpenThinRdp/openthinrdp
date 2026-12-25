@@ -101,7 +101,7 @@ Known sites: **the two companies above**, and **1 testing** (HP and Intel NUC de
 | Gateway | RD Gateway, Windows Server 2025 |
 | Desktops | Windows 11 Enterprise 26H2, personal desktops (VDI); session hosts |
 | Domain | Active Directory, domain controllers on Windows Server 2025 |
-| Manager | Windows Server 2025 and Windows 11, Windows PowerShell 5.1 |
+| Manager | Windows Server 2025 and Windows 11 |
 
 Other versions should work: tell us what you run.
 
@@ -123,8 +123,8 @@ Other x86-64 PCs and thin clients with UEFI should work: reports in the
   configuration) and keeps working. The ℹ button of the sign-in screen shows the network and the reachability
   of the folder and of the brokers; the settings dialog (PIN) fixes the folder, user or password on the device.
 - **An update is interrupted.** A package is checked (signature, hash, syntax of every script) before anything
-  is touched; Shut down waits for a running install. If the power goes in the middle, the device installs the
-  same package again at its next check, because its version is still the old one.
+  is touched; Shut down waits for a running install. If the power goes in the middle, the device finishes the
+  install at its next start, before the sign-in screen (`openthinrdp-update-resume.service`).
 - **Going back.** A device installs an older version only when `UPDATE_TO=<version>` names it (0.2.0 or later), from
   the manager. A device reinstalled from the ISO takes its settings back from the management folder.
 - **A device is stolen.** Rotate the management folder password (`MGMT_PASSWORD` in the central settings) and,

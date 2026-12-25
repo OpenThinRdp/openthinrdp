@@ -23,10 +23,11 @@ Remove from logs and screenshots what you do not want public: domain, server nam
 1. Fork, make a branch, keep the change focused (one fix or feature per pull request).
 2. Follow the style of the file you touch: the client is Python (`rootfs/opt/openthinrdp/otr`, formatted and checked
    by ruff, `ruff.toml`; `tests/python/limits.py` for the size of its functions), the shell scripts are plain bash for
-   Debian 13; comments explain *why*; the Windows manager is PowerShell 5.1 (no newer syntax), every text in
-   `lang\*.psd1` of the [manager](https://github.com/OpenThinRdp/openthinrdp-manager) (an issue there with the file).
-3. A new setting goes into `defaults.conf` (with a comment), `settings.schema` and `otr/settings` (validation), the manager
-   (`New-Setting` and its texts), [docs/configuration.md](docs/configuration.md), and a test.
+   Debian 13; comments explain *why*. Every text on a screen is in [translations/](translations/), never in the code.
+3. A new setting goes into `defaults.conf` (with a comment), `settings.schema` and `otr/settings` (validation),
+   [docs/configuration.md](docs/configuration.md), and a test. The
+   [manager](https://github.com/OpenThinRdp/openthinrdp-manager) is a separate program whose code is not public: put
+   its texts for the setting in `translations/` and say in the pull request that it needs the setting too.
 4. Run the tests: `docker run --rm --cap-add NET_ADMIN -v "$PWD":/src:ro debian:trixie bash /src/tests/run-tests.sh`.
    For the image: `image/build.sh` and a try in a VM or on a device ([docs/building.md](docs/building.md)).
 5. Describe in the pull request what you tested and on what.
@@ -35,11 +36,11 @@ Translations are welcome, and they are **one file per language**: [translations/
 the devices and of the manager in each language (`es.txt`, `fr.txt`...). Download yours, or `en.txt` for a new
 language, translate what comes after `=` (as much as you like: a line left in English stays English), and send the
 file: open a *Translation* issue and drag the `.txt` into it, or send a pull request. You can try it without building
-anything: in the manager, *Settings > The site > Add a language* takes the `.txt` as it is; the devices get it at their
+anything: in the manager, *Settings > Manager > Add a language...* takes the `.txt` as it is; the devices get it at their
 next report, and the manager offers it in its language list once half of the file is translated, both marked *not
 signed*. The files are
-read as text, never run, and checked: [the rules](docs/configuration.md#languages). *Settings > The site > Send to the
-project* of the manager makes the file of a language you added by hand.
+read as text, never run, and checked: [the rules](docs/configuration.md#languages). *Settings > Manager > Send to the
+project...* of the manager gathers the files of the languages you added by hand.
 
 By contributing you agree that your contribution is licensed under the GNU GPL version 3 or later, like the project.
 Please follow the [code of conduct](CODE_OF_CONDUCT.md).
@@ -55,7 +56,8 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 | `tests/` | tests that run in a Debian container |
 | `docs/` | the documentation, also published as the [website](https://openthinrdp.com/) |
 
-The Windows manager is a separate project: [openthinrdp-manager](https://github.com/OpenThinRdp/openthinrdp-manager).
+The Windows manager is a separate program: [openthinrdp-manager](https://github.com/OpenThinRdp/openthinrdp-manager)
+holds its releases and issues; its code is not public. `management/windows/` here only says where it went.
 
 Your own image, with your logo, broker, settings and keys built in (Linux with Docker or Podman):
 

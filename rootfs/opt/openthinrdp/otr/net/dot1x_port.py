@@ -14,7 +14,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .. import conf, events, files
-from . import SYS, carrier, eap, renew, run
+from ..shell import run
+from . import SYS, carrier, eap, renew
 from .render import wpa
 
 PUB = Path("/run/openthinrdp-dot1x")
@@ -111,8 +112,10 @@ class Port:
         why = self.why or f"refused by the server ({what})"
         # PEAP refused after the server was trusted: the credentials went, the account counts the failure
         if self.mode == "peap" and self.kind != "cert":
-            end = int(time.time()) + HOLD
-            why += f": next try at {time.strftime('%H:%M', time.localtime(end))}, or as soon as a new password arrives"
+            when = time.strftime("%H:%M", time.localtime(time.time() + HOLD))
+            why += f": next try at {when}, or as soon as a new password arrives"
+            # waited for on the clock that never jumps (the file is in /run: it ends with the start of the device)
+            end = int(time.monotonic()) + HOLD
             files.write(PRIVATE / f"{self.nic}.hold", f"{end}\nfailed: {why}\n", 0o600)
             self.held = True
         if state(self.nic) != f"failed: {why}":
@@ -187,7 +190,7 @@ def _held(nic: str) -> None:
     lines = (files.read(hold) or "").split("\n")
     if lines[0].isdigit():
         keep_state(nic, lines[1])
-    while lines[0].isdigit() and hold.exists() and time.time() < int(lines[0]):
+    while lines[0].isdigit() and hold.exists() and time.monotonic() < int(lines[0]):
         time.sleep(5)
     hold.unlink(missing_ok=True)
 

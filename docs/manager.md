@@ -36,6 +36,7 @@ release of OpenThinRDP). Free for any use: [its license](https://github.com/Open
 - [Logo, background, SSH keys, permissions](#logo-background-ssh-keys-permissions)
 - [The manager updates itself](#the-manager-updates-itself)
 - [Power and commands of a device](#power-and-commands-of-a-device)
+- [Signing, the domain name and moving the folder](#signing-the-domain-name-and-moving-the-folder)
 - [Settings > Manager: language and local copy](#settings--manager-language-and-local-copy)
 - [Starting it, and the command line](#starting-it-and-the-command-line)
 
@@ -207,11 +208,11 @@ version when it comes, and install it only in those hours. A scheduled job *Inst
 ## Scheduled jobs
 
 **Scheduled** lists what the devices do at a time: **restart**, **switch off**, show a **message**, **install
-updates**; once, every day or on some days of the week; for all devices, groups or single devices. The devices run
+updates**, **run a script** ([scripts](scripts.md)); once, every day or on some days of the week; for all devices, groups or single devices. The devices run
 them by themselves, with the manager closed too (`config\jobs.conf`, signed with the site key as the settings are;
 read within 5 minutes). For each job the page shows the next time and, for the last one, what each device did:
 done, waiting for the session to end, not done because the session stayed open for 3 hours, cancelled by its
-user, off at the time, or no answer.
+user, off at the time, failed, or no answer.
 
 <p align="center">
 <img src="screenshots/manager-jobs.png" alt="Scheduled: a night restart, a closing message for the shop, the updates on Sunday; each with its next time and what the devices did the last time" width="100%">
@@ -312,9 +313,12 @@ in with **badge and PIN**.
 **How long a PIN has to be.** 4 to 12 digits where something else says who the person is: the badge, or the Windows user
 typed. At a station with the PIN alone, 6 at least: there the PIN also says who the person is.
 
-**Wrong ones.** The device counts those in a row: from 5 on a wait of 1 minute that doubles each time, at 20 it takes no
-more until the manager unblocks it (**Unblock** on the device). The TPM counts too, and nobody at the device can clear
-it: its lockout has a password of the manager, kept in the vault. After 28 it takes one more an hour.
+**Wrong ones.** The device keeps two counts, for every way of signing in. **In a row**: from 5 on a wait of 1 minute that
+doubles each time (a day at most), until somebody gets in. **In all**: getting in does not clear it, so knowing one good
+PIN buys no endless tries at the others; one is forgiven every hour, and at 20 the device takes no more until the manager
+unblocks it (**Unblock** on the device, which clears both). The errors the manager shows are those in all. The TPM counts
+too, and nobody at the device can clear it: its lockout has a password of the manager, kept in the vault. After 28 it
+takes one more an hour.
 
 **A device that is stolen.** The disk alone, read elsewhere, opens nothing: the credentials open in that TPM only. Who has
 the whole device and starts a system of their own on it is held by the TPM, one try an hour: with **badge and PIN**, or
@@ -485,12 +489,13 @@ Cluster Manager, Hyper-V Manager, Server Manager, SQL Server Management Studio a
   DCs and DNS; the SQL listener with its replicas; *Remote Desktop* with the brokers; the devices; the backups. Each
   item has a dot and a word (*Saved with a vTPM*, *Free memory*, *to see: 3*), never the colour alone.
 - **On the right the selected item**: what is wrong in one sentence, then **every check it ran with its result**
-  (*OK*, *Warning*, *Problem*, each with one short line: *Memory: 41% free*, *Clock: 0.2 s from the domain time*), its facts (up since, Windows, memory, disks,
-  clock, addresses, VMs...), its checks (each: what is wrong, with its numbers, and what it means in plain words) with a
-  **Fix** button where a fix exists, and its actions (*Drain the node*, *Resume the node*, *Start VM*, *Restart VM*,
-  *Shut down VM*, *Move all VMs to the other node*, *Restart the server*, *Shut down the server*, *Resynchronise the
-  clock*, *Replicate now*, *Wake up*, *Local administrator password (LAPS)*, and on a personal desktop the session
-  actions...). A button that cannot be used now is grey and its tooltip says why.
+  (*OK*, *Warning*, *Problem*, each with one short line: *Memory: 41% free*, *Clock: 0.2 s from the domain time*). A
+  check that found a problem says what is wrong, with its numbers, and what it means in plain words, with a **Fix**
+  button where a fix exists. Then its facts (up since, Windows, memory, disks, clock, addresses, VMs...) and its
+  actions (*Drain the node*, *Resume the node*, *Start VM*, *Restart VM*, *Shut down VM*, *Move all VMs to the other
+  node*, *Restart the server*, *Shut down the server*, *Resynchronise the clock*, *Replicate now*, *Wake up*, *Local
+  administrator password (LAPS)*, and on a personal desktop the session actions...). A button that cannot be used now
+  is grey and its tooltip says why.
 - **On top** the headline (*Everything OK: 2 hosts, 16 VMs, 2 domain controllers*, or the problems), when it was read,
   and the mode. Read in the background every 3 minutes from the start: the menu shows the count of problems on any page.
 - **With the desktops**: the findings of the brokers and hosts show up on the same items (read once, fixed the same
@@ -571,8 +576,9 @@ the first time. Servers given by IP address need WinRM over HTTPS or the address
 
 ### Notices, and the Health Center without the window
 
-*Infrastructure > Settings > Checks and notices > Notices*: when the problems change, a message with what came and what went to a webhook (or, ticked, structured JSON)
-(an incoming webhook of Teams or Slack, anything that takes `{"text": ...}`) and/or a mail through an SMTP relay
+*Infrastructure > Settings > Checks and notices > Notices*: when the problems change, a message says what came and
+what went. It goes to a webhook (an incoming webhook of Teams or Slack, anything that takes `{"text": ...}`; with the
+box ticked, structured JSON instead) and/or as a mail through an SMTP relay
 without a password. The last state is kept on the PC (`%LOCALAPPDATA%\OpenThinRDP\health-notice.txt`): the window and
 a scheduled run on the same PC do not repeat each other.
 
@@ -795,8 +801,6 @@ try {
 } catch { @{ State = 'error'; Text = $_.Exception.Message } }
 ```
 
-Which check of the original runbook script is where: [health-center-coverage.md](health-center-coverage.md).
-
 The manager runs as an account that administers the servers, with **WinRM** (5985) to the hosts, DCs, brokers and SQL
 replicas, NTP (UDP 123) from them to the PDC emulator, and a login on every SQL replica (Windows authentication). The
 probe only reads: `Get-*` commands, `repadmin /showrepl`, `w32tm /query`, `SELECT` on SQL; how it reads and why:
@@ -923,7 +927,7 @@ the list of those files. The key is the one written in the launcher, not just an
   the vault (SSH on for the device). Restart and switch off warn when someone is working on the device; a command
   shows its output and exit code (`sudo` in front for root). Every action goes to the change log.
 
-## Settings > Manager: language and local copy
+## Signing, the domain name and moving the folder
 
 - **Code signing** (tab *Security*): where only signed programs run (AppLocker, WDAC), *Sign the manager* signs its launcher with a code
   signing certificate of yours (Current user > Personal, from the CA of the site), again after every update. The
@@ -940,6 +944,8 @@ the list of those files. The key is the one written in the launcher, not just an
   goes on working on the new folder. Every device moves at its next report, those switched off when they start; the
   old folder stays until no device reports there any more.
 
+## Settings > Manager: language and local copy
+
 - **Language**: the language of the window for your Windows user (*Language of Windows* = as today); it applies from
   the next start. `-Language` on the command line still wins.
 - **Local copy of the management folder**: choose a folder on this PC and the manager mirrors the management folder
@@ -952,10 +958,9 @@ the list of those files. The key is the one written in the launcher, not just an
 ## Starting it, and the command line
 
 - `OpenThinRDP-Manager.exe` starts it: the access window at once, the manager loading behind it.
-  `OpenThinRDP-Manager.exe -Install [-Name <name>] [-Folder <folder>] [-Language <code>]` puts a copy on this PC with a
-  shortcut on the desktop, that starts the manager on the share ([details](management.md#central-settings)). An
-  update brings a newer launcher in place of the older ones by itself; the `.cmd` and `.vbs` of the releases before
-  0.2.23 go.
+  `OpenThinRDP-Manager.exe -Install [-Name <name>] [-Folder <folder>] [-Language <code>]` installs it in Program Files,
+  with shortcuts that start it there ([details](management.md#central-settings)). An update brings a newer launcher in
+  place of the older one by itself.
 - `OpenThinRDP-Manager.exe -Folder \\fileserver\thinclients -Language <code>`: the folder and the language (by default
   the Windows display language).
 - `OpenThinRDP-Manager.exe -Sign <folder>\LATEST.txt`: signs an update package you built with `make-update.sh`, with

@@ -4,7 +4,7 @@ After=network-online.target openthinrdp-secrets.service
 Wants=network-online.target
 
 [Service]
-# started and stopped by /opt/openthinrdp/vpn.sh (apply): not enabled by itself
+# started and stopped by "run net.vpn apply" (otr/apply.py): not enabled by itself
 ExecStart=/opt/openthinrdp/run net.vpn openvpn-run
 Restart=always
 RestartSec=15

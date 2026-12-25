@@ -81,6 +81,8 @@ def new(ident: str, user: str, tag: str) -> Iterator[Path]:
         yield folder
         files.write(folder / "tag", f"{tag}\n", 0o600)
         files.write(folder / "user", f"{user}\n", 0o600)
+        # what the programs of the TPM wrote too: else a power cut leaves somebody enrolled with an empty key
+        files.sync(*folder.iterdir(), folder, PEOPLE, PEOPLE.parent, PEOPLE.parent.parent)
     except BaseException:
         shutil.rmtree(folder)
         raise
@@ -90,9 +92,11 @@ def done(ident: str) -> None:
     """Enrolled, in place of an enrolment before: set aside whole, removed when the new one is there."""
     there, before = PEOPLE / ident, PEOPLE / f"{ident}{OLD}"
     shutil.rmtree(before, ignore_errors=True)
+    files.sync(waiting(ident))  # the certificate, when one came
     with contextlib.suppress(FileNotFoundError):
         there.rename(before)
     waiting(ident).rename(there)
+    files.sync(PEOPLE)
     shutil.rmtree(before, ignore_errors=True)
 
 

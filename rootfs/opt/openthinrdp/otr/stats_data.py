@@ -216,7 +216,7 @@ class Data:
         only marked."""
         if self.stamps.has("stats-first-connection"):
             return []
-        lines = (files.read(paths.EVENTS) or "").splitlines()
+        lines = files.lines(files.read(paths.EVENTS))
         if not (first := first_desktop(lines)):
             return []
         attempts, shown, line = first

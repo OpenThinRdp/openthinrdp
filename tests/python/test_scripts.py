@@ -1,5 +1,6 @@
 """The scripts of the site: what is taken from the folder, what runs, as whom and for how long, and who may ask."""
 
+import contextlib
 import hashlib
 import json
 import os
@@ -8,6 +9,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from fakes import patch_all
 from otr import conf, events, jobs, paths, scripts, shell
@@ -282,6 +284,18 @@ class Ran(Room):
         kept = dict(line.split("=") for line in (paths.STATE / "scripts-last").read_text().splitlines())
         self.assertEqual(sorted(kept), ["end", "start"])
         self.assertTrue(kept["start"].startswith("a|2|"))
+
+    def test_a_result_is_not_written_without_the_lock(self) -> None:
+        """Else the line of the other script writing now would be lost."""
+
+        @contextlib.contextmanager
+        def taken(path: Path, wait: float):
+            yield False
+
+        with mock.patch.object(scripts.files, "locked", taken):
+            self.run_script("true\n", "start")
+        self.assertFalse((paths.STATE / "scripts-last").exists())
+        self.assertIn("its result not kept", self.heard())
 
     def test_refused_when_it_runs(self) -> None:
         self.script("a", "true\n").chmod(0o666)

@@ -20,6 +20,11 @@ def ini(*sections: Section) -> str:
     return "\n".join(out)
 
 
+def _number(settings: conf.Layers, key: str) -> str:
+    """An address, a mask or a list of them; also as a version before 0.5.0 saved it."""
+    return values.plain(settings.get(key))
+
+
 def domain(settings: conf.Layers) -> str:
     found = settings.get("DOMAIN").lower()
     return found if "." in found else ""
@@ -27,12 +32,11 @@ def domain(settings: conf.Layers) -> str:
 
 def _addresses(settings: conf.Layers, fixed: bool, up: bool) -> tuple[str, str, str]:
     """(address, DNS servers, search domains) set on the adapter itself."""
-    own = [d for d in (settings.get("DNS1"), settings.get("DNS2")) if d] if settings.get("DNS1") else []
-    address = (
-        f"{settings.get('IPADDR')}/{ipaddress.ip_network('0.0.0.0/' + settings.get('NETMASK')).prefixlen}"
-        if fixed
-        else ""
-    )
+    own = [d for d in (_number(settings, "DNS1"), _number(settings, "DNS2")) if d] if settings.get("DNS1") else []
+    address = ""
+    if fixed:
+        prefix = ipaddress.ip_network("0.0.0.0/" + _number(settings, "NETMASK")).prefixlen
+        address = f"{_number(settings, 'IPADDR')}/{prefix}"
     if not up:
         return address, "", ""
     # ~local: the names of an Active Directory domain ending in .local go to the DNS servers, not to mDNS
@@ -75,7 +79,7 @@ def _network(settings: conf.Layers, match: str, *, metric: int = 0, fixed: bool 
         ("IPv6AcceptRA", [("UseDNS", "no"), ("DHCPv6Client", "no"), ("Token", "prefixstable")] if up else []),
         (
             "Route",
-            [("Gateway", settings.get("GATEWAY")), ("Metric", WIRED_METRIC)]
+            [("Gateway", _number(settings, "GATEWAY")), ("Metric", WIRED_METRIC)]
             if fixed and settings.get("GATEWAY")
             else [],
         ),
@@ -113,8 +117,8 @@ def wireguard(settings: conf.Layers, private_key: str, shared_key: str, endpoint
     """The .netdev and the .network of the tunnel. ENDPOINT is an address: networkd has no name to look up through the
     tunnel. Without VPN_ROUTES everything goes through it, but its own packets (marked) and the networks the device is
     on."""
-    routes = values.words(settings.get("VPN_ROUTES"))
-    full, dns = not routes, settings.get("VPN_DNS").split()
+    routes = values.words(_number(settings, "VPN_ROUTES"))
+    full, dns = not routes, _number(settings, "VPN_DNS").split()
     netdev = ini(
         ("NetDev", [("Name", WG), ("Kind", "wireguard"), ("MTUBytes", 1420)]),
         ("WireGuard", [("PrivateKey", private_key), ("FirewallMark", MARK if full else "")]),
@@ -135,7 +139,7 @@ def wireguard(settings: conf.Layers, private_key: str, shared_key: str, endpoint
         (
             "Network",
             [
-                ("Address", settings.get("VPN_ADDRESS")),
+                ("Address", _number(settings, "VPN_ADDRESS")),
                 ("DNS", " ".join(dns)),
                 ("Domains", domain(settings) if dns else ""),
             ],

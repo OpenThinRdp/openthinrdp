@@ -1,9 +1,9 @@
-"""The network as the settings say (run apply): the files of networkd, the supplicants of the Wi-Fi and of 802.1X."""
+"""The network as the settings say, a step of otr/apply.py: networkd, the Wi-Fi and 802.1X."""
 
 import shutil
 from pathlib import Path
 
-from .. import conf, events, files, paths
+from .. import conf, events, files, paths, steps
 from . import render as text
 from . import RECORD, carrier, dot1x, run, switched, wired, wireless
 
@@ -42,7 +42,7 @@ def wifi_units(settings: conf.Layers) -> None:
         run("systemctl", "start" if on else "stop", "--no-block", f"openthinrdp-wifi@{nic}.service")
 
 
-def apply(settings: conf.Layers) -> None:
+def _networkd(settings: conf.Layers) -> None:
     """On the old network nothing of it is touched: it stays as it was until the switch (migrate.py) at the next start,
     which takes the settings of now; also after a switch that failed with others."""
     known = any(NETDIR.glob("??-otr-*.network"))
@@ -50,12 +50,16 @@ def apply(settings: conf.Layers) -> None:
     if switched():
         if changed:
             run("networkctl", "reload")
-        wifi_units(settings)
     elif changed and known:
         RECORD.unlink(missing_ok=True)
         events.event("network: the new settings take effect at the next start of the device")
-    dot1x.apply_all(settings)
 
 
-if __name__ == "__main__":
-    apply(conf.Layers())
+def _wifi(settings: conf.Layers) -> None:
+    if switched():
+        wifi_units(settings)
+
+
+def apply(settings: conf.Layers) -> None:
+    """A step that fails stops no other: a bad address leaves 802.1X, the Wi-Fi and the VPN after it."""
+    steps.each("network", (_networkd, _wifi, dot1x.apply_all), settings)

@@ -125,10 +125,10 @@ def _run(check: Check, device: Device, say: texts.Texts, *, only_check: bool) ->
 
 
 def save(
-    given: dict[str, str] | None, device: Device, *, heal: bool = False, only_check: bool = False
+    given: dict[str, str] | None, device: Device, *, heal: bool = False, only_check: bool = False, wait: float = 0
 ) -> tuple[bool, list[str]]:
     """Done or not, and the lines to say, in the language of the device."""
-    with files.locked(LOCK, LOCK_WAIT) as mine:
+    with files.locked(LOCK, wait or LOCK_WAIT) as mine:
         if not mine:
             return False, [texts.Texts(conf.Layers().get("LANGUAGE")).say("WP_BUSY")]
         pin.migrate()

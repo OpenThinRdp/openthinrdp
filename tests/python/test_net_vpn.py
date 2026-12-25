@@ -77,6 +77,10 @@ class OpenVpn(Room):
             self.assertRaisesRegex(openvpn.Refused, "runs commands", openvpn.profile, layers(), f"{CLIENT}{line}\n")
             self.assertIsNone(self.kept("vpn-openvpn.conf"))
 
+    def test_routes_saved_with_zeros_in_front(self) -> None:
+        command = openvpn.command(layers(VPN_ROUTES="198.051.100.000/24"))
+        self.assertEqual(command[3:6], ["--route", "198.51.100.0", "255.255.255.0"])
+
     def test_account_and_shared_key(self) -> None:
         (self.room / "refused").touch()
         openvpn.account(layers(), "user\nsecret\n")
@@ -89,6 +93,62 @@ class OpenVpn(Room):
         self.assertRaises(wg.Refused, wg.psk, layers(), "short")
         wg.psk(layers(), "")
         self.assertIsNone(self.kept("vpn-wg.psk"))
+
+
+class Written(Room):
+    """What the manager sends is answered OK only when it is on the disk."""
+
+    def test_nothing_is_said_received_that_was_not_written(self) -> None:
+        (self.room / "file").write_text("")  # no folder can be made under a file
+        fakes.patch_all(self, [(secret, "PLAIN", {name: self.room / "file" / name for name in secret.PLAIN})])
+        sent = (
+            (wg.psk, "A" * 43 + "=", wg.Refused),
+            (openvpn.account, "user\nsecret\n", openvpn.Refused),
+            (openvpn.profile, CLIENT, openvpn.Refused),
+        )
+        for take, text, refused in sent:
+            with self.subTest(take.__name__):
+                self.assertRaisesRegex(refused, "could not be written", take, layers(), text)
+        self.assertEqual(self.said, [])
+
+    def test_a_password_keeps_every_character(self) -> None:
+        openvpn.account(layers(), "user\npa\u2028ss\x0cword\n")
+        self.assertEqual(self.kept("vpn-openvpn.auth"), "user\npa\u2028ss\x0cword\n")
+
+
+class Sealed(Room):
+    def test_a_tpm_that_does_not_answer_makes_no_new_key(self) -> None:
+        cred = self.room / "sealed/vpn-wg.key.cred"
+        cred.parent.mkdir()
+        cred.write_bytes(b"OLD")
+
+        def tpm(action: str, *arguments: str, data: bytes = b"") -> bytes | None:
+            if action == "encrypt":
+                Path(arguments[-1]).write_bytes(data)
+                return b""
+            file = Path(arguments[-2])
+            return file.read_bytes() if file.suffix == ".new" else None
+
+        def run(*command: str, stdin: str | None = None) -> mock.Mock:
+            return mock.Mock(stdout="NEWKEY\n", returncode=0)
+
+        said: list[str] = []
+        fakes.patch_all(
+            self,
+            (
+                (secret, "enabled", lambda: True),
+                (secret, "creds", tpm),
+                (secret, "MEMORY", self.room / "memory"),
+                (wg, "run", run),
+                (wg.need, "install", lambda _name: True),
+                (wg, "switched", lambda: True),
+                (wg, "say", said.append),
+                (wg.events, "event", self.said.append),
+            ),
+        )
+        wg.start(layers(VPN_SERVER="vpn.example.test", VPN_SERVER_KEY="k", VPN_ADDRESS="10.0.0.2/32"))
+        self.assertEqual(cred.read_bytes(), b"OLD")
+        self.assertEqual(said, ["wireguard: key not readable from the TPM"])
 
 
 class Kinds(Room):

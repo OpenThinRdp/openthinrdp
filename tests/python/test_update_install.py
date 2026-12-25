@@ -27,6 +27,7 @@ class AnError(unittest.TestCase):
                 (paths, "EVENTS", folder / "events"),
                 (paths, "LOG", folder),
                 (device, "UPDATE", folder / "running"),
+                (device, "UPDATE_LOCK", folder / "lock"),
                 (work, "DIR", folder),
                 (work, "STATUS", folder / "status"),
                 (pin, "HANDBACK", folder / "handback"),
@@ -45,7 +46,7 @@ class AnError(unittest.TestCase):
     def test_an_update_beside_another_one_leaves_its_progress_as_it_is(self) -> None:
         running = self.folder / "running"
         running.write_text("40 8\n")
-        with mock.patch.object(install, "LONGEST", 0), files.locked(running, 0):
+        with mock.patch.object(install, "LONGEST", 0), files.locked(device.UPDATE_LOCK, 0):
             self.assertEqual(install.install("9", back=False), 1)
         self.assertEqual(running.read_text(), "40 8\n")
 

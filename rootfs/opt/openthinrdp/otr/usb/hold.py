@@ -17,11 +17,12 @@ from pathlib import Path
 
 from .. import files, hardware, paths, redirect, shell
 from ..settings import values
+from . import HID
 
 LONGEST = 120  # seconds
 UNIT = "openthinrdp-usb-release"
 PORT = re.compile(r"/devices/(?:[A-Za-z0-9:._-]+/)*[A-Za-z0-9:._-]+-port[0-9]+")  # in /sys
-TYPED_ON = {(redirect.HID, "01"), (redirect.HID, "02")}  # a keyboard, a mouse
+TYPED_ON = {(HID, "01"), (HID, "02")}  # a keyboard, a mouse
 
 
 def _switch(port: str) -> Path | None:

@@ -24,6 +24,10 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Less running at rest, less left on the disk**: no accessibility service behind the screen, Debian's shutdown
   helper runs only while its updates are installed (a shutdown waits for them as before), and what old kernels
   left behind is removed.
+- **A session opened again on purpose is not a drop** (the clock changed, a webcam plugged in): its event no longer
+  says `DROPPED` with code 137, and it does not count towards the 20 drops in a row. A full disk no longer stops the
+  scheduled jobs and power off, or ends a session in error; the events are written also while another account holds their
+  log. `USB_REDIRECT` and `USB_LOCAL` may be written with commas too.
 - **Small things that stopped a device**: Ctrl+Alt+Del on the text console no longer restarts it; a user who signed out
   while FreeRDP got stuck closing is no longer signed in again; an older FreeRDP is no longer given an option it does
   not know. The report says the Deep Sleep Control of a Dell (`FW_DEEP_SLEEP`), which keeps `POWER_ON_TIME` from
@@ -49,10 +53,27 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   device reads, so whoever sat at the kiosk could try a 4 to 6 digit PIN against it at leisure. It now lives in a file
   of root; the dialog asks root to check what is typed (with the lockout of five wrong PINs). The plain
   SHA-256 of the oldest settings is no longer taken on a save; one already on a device is replaced by the salted form the
-  first time the right PIN is typed.
+  first time the right PIN is typed. A clock put back no longer keeps the PIN locked until it gets there again.
 - **The microphone of a USB headset is the one recorded** (#291, reported by @arnlav-dev with a Jabra SPEAK 510 on a
   ThinkCentre M900). Speaker and microphone had the same priority, and WirePlumber counts a speaker among the microphones
   too: when the speaker came up first, the session recorded what it played instead of the voice.
+- **A file of the management folder that is refused takes nothing away.** The keys the folder no longer set went back
+  to their defaults before the new files were checked: a mistake in a file could leave a device without its broker.
+- **Security: the kiosk account cannot hold up root.** It could open the lock files of the settings and keep them.
+- **A TPM that does not answer for once loses nothing**: the WireGuard key is kept, not made again, and the Wi-Fi
+  networks of the device are not written over.
+- **Security: the limit of new SSH connections is for each address.** One device of the network opening them over and
+  over no longer keeps the manager out. The UDP port of Tailscale is open only while Tailscale is used.
+- **A TPM or a program that does not answer no longer holds up a start**, and with it the network and SSH; a secret
+  sealed in the TPM is on the disk before its plain file goes, and `TPM_SECRETS` is read as the settings read it, the
+  group's file of the management folder included.
+- **Network:** a WireGuard server with an IPv6 address only; a Wi-Fi name with accents is preferred like any other;
+  while 802.1X of the main Wi-Fi is not complete the other networks are written; a Wi-Fi page ended by its time limit
+  starts the Wi-Fi of before again; an OpenVPN profile too big is refused instead of cut; a site key file with more
+  than one public key is refused; `sk-ecdsa` SSH keys are taken; a full disk leaves `/etc/hosts` as it was.
+- **Addresses written with zeros in front** (`192.000.002.010`) are saved without them, and a network setting that
+  fails no longer stops 802.1X and the VPN. The manager is answered `OK` for a password, a key or a profile only
+  once it is written.
 - **A failed copy ends an update with an error.** The files of a package were copied unchecked and `VERSION` written
   after them: a full or read-only disk still recorded the release as installed. `VERSION` is now the last file written.
 - **Wi-Fi names and passphrases are measured in bytes** (32, and 8 to 63), not characters: 17 accented letters passed as
@@ -70,13 +91,12 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   GitHub is tried again after ten minutes, not hours; where the TPM provider of this project could not be installed,
   Debian's (without the change PIN and badge need) is never installed in its place; the new kiosk of an update never
   closes a session opened meanwhile.
-- Inside: one function checks a release index for the updater and for the step through 0.4.4; the checks of
-  `save-config.sh` are one function for each part of the settings.
 - **Sign in with a PIN, a badge or a QR card** instead of the Windows password (`SIGNIN`, `SIGNIN_DESKTOP`,
   `SIGNIN_PASSWORD`, `BADGE_READER`; beta). The credentials open in the TPM 2.0 of that device only, which judges
   the PIN and counts the wrong ones, on a stolen device too; with the certificate authority of the site each person's
   key is made in the TPM and never leaves it, otherwise the Windows password is sealed there. Wrong PINs make
-  the device wait, then block it until the manager unblocks it. People are enrolled from the manager.
+  the device wait, then block it until the manager unblocks it: getting in with a good one does not clear the count,
+  one is forgiven every hour. People are enrolled from the manager.
   - A badge is 4 to 64 digits and lower case letters, a PIN 4 to 12 digits (with `badge-pin`, the badge then the
     PIN); a badge alone, or a PIN alone at a station, 6 at least, since it also says who the person is. One rule on
     the device and in the manager.
@@ -1143,7 +1163,7 @@ with a webcam.
   adapters and their drivers, UPS, the cluster volumes from each node, the witness on its device; new actions: move all
   VMs to the other node, restart or shut down a server with its guards, the LAPS password (read only), and on a
   personal desktop the session actions. Which check of the original runbook script is where:
-  [docs/health-center-coverage.md](docs/health-center-coverage.md).
+  `docs/health-center-coverage.md`.
 - **Health Center: every server entered by its role, nothing found by itself.** Settings > Health Center has one list
   per role (Hyper-V hosts with or without a cluster, DCs, DNS, brokers, RD Gateway, RD Web, SQL listener and replicas or
   single SQL servers, file servers, other servers, devices), each entry with a note; an empty part says *not

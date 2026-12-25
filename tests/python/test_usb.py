@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from fakes import Device
-from otr import conf, hardware, paths, redirect, usb
+from otr import conf, hardware, paths, redirect, uevents, usb
 from otr.usb import eject, hold, mount, stick, touch
 
 MIB = 1 << 20
@@ -273,6 +273,20 @@ class Touch(Plugged):
         self.assertEqual(redirect.TOUCH_SEEN.read_text(), "abcd:0001\nabcd:0002\n")
 
 
+class Changed(unittest.TestCase):
+    def test_the_socket_of_the_kernel_is_closed_after_use(self) -> None:
+        with uevents.Changes("usb") as changes:
+            self.assertGreaterEqual(changes.kernel.fileno(), 0)
+        self.assertEqual(changes.kernel.fileno(), -1)
+
+
+class Used(unittest.TestCase):
+    def test_run_without_a_partition_or_a_touch_screen(self) -> None:
+        for program in (mount, touch):
+            with self.subTest(program.__name__), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(program.main([]), 2)
+
+
 class Waited(Plugged):
     def test_a_touch_screen_is_not_written_without_the_lock(self) -> None:
         @contextlib.contextmanager
@@ -336,6 +350,21 @@ class Stick(Plugged):
         self.assertEqual(self.ask("write", "sdd", "512")[0], 3)
         self.settings(USB_REDIRECT="1234:5678", USB_LOCAL="1234:5678")
         self.assertEqual(self.ask("list"), (0, both))
+
+    def test_a_list_with_commas_is_read_as_one_with_spaces(self) -> None:
+        self.settings(USB_REDIRECT="1234:5678,9999:0000")
+        self.assertEqual(self.ask("list"), (0, "sdb\t8388608\tUltra Fit\n"))
+
+    def test_a_block_written_short_is_not_said_written(self) -> None:
+        real = os.pwrite
+
+        def short(disk: int, data: memoryview, where: int) -> int:
+            return real(disk, data[:512], where)
+
+        with mock.patch.object(stick.os, "pwrite", short):
+            answer = self.ask("write", "sdb", str(MIB), sent=os.urandom(MIB + 512))
+        self.assertEqual(answer, (5, "ERROR=writing sdb failed\n"))
+        self.assertEqual((self.folder / "sdb").read_bytes()[:512], bytes(512))
 
     def test_written_and_read_back(self) -> None:
         for size in (MIB, 5 * MIB + 512):

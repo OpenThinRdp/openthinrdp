@@ -123,9 +123,6 @@ splash() {
 }
 
 clean_up() {
-  # the build settings (with the admin password hash) are not needed on the device
-  rm -f /etc/openthinrdp/build.env
-
   # nothing of the package downloads and indexes in the image (the device fetches fresh indexes when it needs them)
   apt-get clean
   rm -f /var/cache/apt/*.bin

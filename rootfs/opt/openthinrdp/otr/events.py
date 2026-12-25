@@ -1,18 +1,24 @@
 """The events of the device: one line each, read by the report and by who looks at the device."""
 
-import fcntl
+import contextlib
+import os
 import time
 from pathlib import Path
 
 from . import files, paths
 
 TIME = "%Y-%m-%d %H:%M:%S"  # of an event, and of every time a report and the statistics write or read
+LOCK_WAIT = 2  # seconds
+LARGEST = 4_000_000  # bytes
+
 
 def event(text: str) -> None:
     line = f"{time.strftime(TIME)} {' '.join(text.splitlines())}\n"
     try:
         with open(paths.EVENTS, "ab") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)  # shorten() takes it too
+            # shorten() takes it too. The kiosk account may hold it for ever: then written all the same, an added line
+            # is whole
+            files.take(f, LOCK_WAIT)
             f.write(files.to_bytes(line))
     except OSError:
         pass  # a full disk stops no work
@@ -24,18 +30,22 @@ def once(mark: Path, about: str, said: str = "") -> None:
     if not about:
         mark.unlink(missing_ok=True)
     elif files.value(mark) != about:
-        files.write(mark, f"{about}\n")
+        with contextlib.suppress(OSError):  # a full disk: said again the next time
+            files.write(mark, f"{about}\n")
         event(said or about)
 
 
 def shorten(log: Path | None = None, over: int = 3000, keep: int = 2000) -> None:
-    """LOG, of events when none is named, never grows past OVER lines. The same file, which the kiosk writes too, under
-    the lock of its writers."""
+    """LOG, of events when none is named, never grows past OVER lines nor LARGEST bytes. The same file, which the kiosk
+    writes too, under the lock of its writers."""
     try:
         with open(log or paths.EVENTS, "r+b") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            lines = f.readlines()
-            if len(lines) > over:
+            if not files.take(f, LOCK_WAIT):
+                return
+            size = f.seek(0, os.SEEK_END)
+            f.seek(max(0, size - LARGEST))  # never more of it in memory
+            lines = f.readlines()[1 if size > LARGEST else 0 :]  # the first one of a cut file is half
+            if size > LARGEST or len(lines) > over:
                 f.seek(0)
                 f.writelines(lines[-keep:])
                 f.truncate()

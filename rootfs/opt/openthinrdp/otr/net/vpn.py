@@ -17,9 +17,9 @@ import os
 import sys
 from typing import Protocol
 
-from .. import conf, events
+from .. import conf, events, steps
 from . import openvpn, receive, tailscale, wg
-from .tunnel import ROOM, STATE, lock
+from .tunnel import LOCK_WAIT, ROOM, STATE, lock
 
 
 class Kind(Protocol):
@@ -43,7 +43,7 @@ def apply(settings: conf.Layers) -> int:
         wanted = settings.get("VPN")
         for name, kind in KINDS.items():
             if name != wanted:
-                kind.stop()
+                steps.each(f"VPN {name}", (kind.stop,))  # one that cannot stop does not keep the wanted one down
         if wanted in KINDS:
             KINDS[wanted].start(settings)
         else:
@@ -62,7 +62,6 @@ def status(settings: conf.Layers) -> str:
     return kind.status(settings) if kind else "off"
 
 
-LOCK_WAIT = 300  # seconds for the tunnel of another run
 SENT = {"profile": (openvpn.profile, 262144), "auth": (openvpn.account, 4096), "psk": (wg.psk, 200)}
 
 
