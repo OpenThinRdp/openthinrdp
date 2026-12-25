@@ -1,6 +1,7 @@
 """The firmware of this hardware: which packages it is, what comes back from the mirror, what an installation keeps."""
 
 import gzip
+import os
 import shutil
 from pathlib import Path
 from unittest import mock
@@ -126,6 +127,17 @@ class Running(Device):
         self.assertIn("removed by hand, not installed again: firmware-aaa (apt-get install firmware-aaa)", third)
         self.assertTrue(missing.install())
         self.assertEqual(len(self.said), 3)  # once
+
+    def test_a_log_of_apt_cut_by_a_power_cut_stops_nothing(self) -> None:
+        self.changed(self.history / "history.log", ("admin (1)", "Purge", "firmware-aaa"))
+        (self.history / "history.log.1.gz").write_bytes(gzip.compress(b"Start-Date: 2026-12-01\n" * 50)[:30])
+        (self.history / "history.log.2.gz").write_bytes(b"\0" * 40)
+        self.assertEqual(by_hand.removed(), {"firmware-aaa"})
+
+    def test_the_catalog_follows_dpkg_whatever_the_clock_says(self) -> None:
+        catalog.CATALOG.write_text("old\tfirmware-old\n")
+        os.utime(catalog.CATALOG, (4e9, 4e9))  # written while the clock was years ahead
+        self.assertIn("aaa/with space.bin", catalog.update())
 
     def test_a_removal_by_hand_outlives_the_history_until_it_is_undone(self) -> None:
         old = self.history / "history.log.10.gz"

@@ -11,6 +11,7 @@ Conflicts=shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/opt/openthinrdp/run install.site
+TimeoutStartSec=2min
 
 [Install]
 WantedBy=multi-user.target

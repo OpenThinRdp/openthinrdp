@@ -13,6 +13,7 @@ stick, TPM_SECRETS=on with a TPM is the way.
 """
 
 import contextlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -113,6 +114,18 @@ def add_partition(disk: str, end: int) -> str:
     return part if Path(part).is_block_device() else ""
 
 
+def cut_short(disk: str) -> str:
+    """The partition add_partition() made at a start that was cut before its file system: the last one, of Linux, with
+    nothing on it. "" when there is none."""
+    last = max(partitions(disk), key=lambda part: part["start"], default=None)
+    if not last or last.get("type", "").upper() not in ("83", layout.LINUX):
+        return ""
+    try:
+        return last["node"] if system.blank(last["node"]) else ""
+    except system.Failed:
+        return ""
+
+
 def usable(part: str) -> bool:
     """The live system keeps "/" in PART at the next start: persistence.conf is there, or written now."""
     with contextlib.suppress(OSError), mounted(part) as folder:
@@ -130,23 +143,24 @@ def make(disk: str) -> str:
     if part := settings_partition(disk):
         # made at a start before, and not used: a boot entry without "persistence", or that start was cut
         return "made" if usable(part) else device.NO_ROOM
-    end = image_end(disk)
-    size = shell.output("blockdev", "--getsz", disk).strip()
-    free = int(size or 0) - end - 2048
-    if free < SMALLEST:
-        return device.NO_ROOM
-    part = add_partition(disk, end)
-    if not part:
-        events.event(f"live persistence: the partition could not be made on {disk}")
-        return device.NO_ROOM
+    if not (part := cut_short(disk)):
+        end = image_end(disk)
+        size = shell.output("blockdev", "--getsz", disk).strip()
+        if int(size or 0) - end - 2048 < SMALLEST:
+            return device.NO_ROOM
+        part = add_partition(disk, end)
+        if not part:
+            events.event(f"live persistence: the partition could not be made on {disk}")
+            return device.NO_ROOM
     if not shell.succeeds("mkfs.ext4", "-q", "-F", "-L", LABEL, part):
         events.event(f"live persistence: {part} could not be formatted")
         return device.NO_ROOM
     if not usable(part):
         return device.NO_ROOM
     PARTITION.write_text(f"{part}\n")
+    mib = int(shell.output("blockdev", "--getsz", part).strip() or 0) // 2048
     events.event(
-        f"live persistence: partition {part} made on the stick ({free // 2048} MiB), the settings stay "
+        f"live persistence: partition {part} made on the stick ({mib} MiB), the settings stay "
         "from the next start"
     )
     shell.succeeds(
@@ -199,12 +213,14 @@ def seed() -> None:
     with mounted(part) as folder:
         if not folder:
             return
-        upper = folder / "rw"  # "/" of the next start (union): its mode stays the usual one
-        upper.mkdir(exist_ok=True)
+        # beside, and renamed once whole: a start never takes a copy that was cut
+        upper, new = folder / "rw", folder / "rw.new"  # "rw" is "/" of the next start (union): its mode the usual one
+        shutil.rmtree(new, ignore_errors=True)
+        new.mkdir()
 
         def copied(path: Path) -> bool:
-            """From ROOT: it keeps its name under upper/."""
-            return subprocess.run(["cp", "-a", "--parents", path, upper], cwd=ROOT, check=False).returncode == 0
+            """From ROOT: it keeps its name under new/."""
+            return subprocess.run(["cp", "-a", "--parents", path, new], cwd=ROOT, check=False).returncode == 0
 
         found = sorted(path.relative_to(ROOT) for pattern in SEEDED for path in ROOT.glob(pattern))
         if left := [str(path) for path in found if not copied(path)]:
@@ -212,7 +228,10 @@ def seed() -> None:
             copied(EVENTS)  # this start and its log end here
         # without the secrets that are plain files, and the record of networkd: its links are not in this copy
         for name in [*secret.PLAIN.values(), Path("/var/lib/openthinrdp/network")]:
-            (upper / name.relative_to("/")).unlink(missing_ok=True)
+            (new / name.relative_to("/")).unlink(missing_ok=True)
+        shell.succeeds("sync")
+        shutil.rmtree(upper, ignore_errors=True)  # no start has used it yet
+        new.rename(upper)
         shell.succeeds("sync")
 
 

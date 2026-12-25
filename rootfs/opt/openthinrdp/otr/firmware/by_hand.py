@@ -3,6 +3,7 @@ purge", as Requested-By), and the changes of the device itself have nobody there
 
 import gzip
 import re
+import zlib
 from pathlib import Path
 
 from .. import files, paths
@@ -12,12 +13,20 @@ HISTORY = Path("/var/log/apt")
 CHANGE = re.compile(r"^(Install|Reinstall|Upgrade|Purge|Remove): (.*)$", re.MULTILINE)
 
 
+def _log(path: Path) -> bytes:
+    """Nothing of one that a power cut left broken: the others still say what was removed."""
+    try:
+        data = path.read_bytes()
+        return gzip.decompress(data) if path.suffix == ".gz" else data
+    except (OSError, EOFError, zlib.error):
+        return b""
+
+
 def _history() -> str:
     """The oldest first: history.log.12.gz ... history.log.1.gz, history.log."""
     logs = HISTORY.glob("history.log*")
     oldest_first = sorted(logs, key=lambda log: int((re.findall(r"\d+", log.name) or ["0"])[0]), reverse=True)
-    texts = (gzip.decompress(log.read_bytes()) if log.suffix == ".gz" else log.read_bytes() for log in oldest_first)
-    return b"\n".join(texts).decode(files.ENCODING, files.ERRORS)
+    return b"\n".join(map(_log, oldest_first)).decode(files.ENCODING, files.ERRORS)
 
 
 def removed() -> set[str]:

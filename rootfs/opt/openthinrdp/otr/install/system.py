@@ -56,6 +56,16 @@ def _blkid(part: str, tag: str) -> str:
     return shell.output("blkid", "-s", tag, "-o", "value", part).strip()
 
 
+def blank(part: str) -> bool:
+    """Nothing is on PART. Only an answer of blkid says it (exit 2 and no error); Failed: it could not look."""
+    answer = shell.run("blkid", "-p", "-s", "TYPE", "-o", "value", part)
+    if answer.returncode == 0:
+        return False
+    if answer.returncode == 2 and not answer.stderr.strip():
+        return True
+    raise Failed(f"blkid: {part}: {answer.stderr.strip() or answer.returncode}")
+
+
 def clear_unfinished(disk: str) -> None:
     """Partitions of an installation cut short (power, a failure) go, so that their space is free again."""
     for part in reversed(table(disk).get("partitions", [])):
@@ -86,7 +96,7 @@ def file_systems(made: dict[str, str], disk: str) -> dict[str, str]:
     esp = made.get("esp") or next(
         (p["node"] for p in table(disk)["partitions"] if p.get("type", "").upper() in (layout.ESP, "EF")), ""
     )
-    if esp and ("esp" in made or not _blkid(esp, "TYPE")):  # Windows' own is never formatted
+    if esp and ("esp" in made or blank(esp)):  # Windows' own is never formatted
         run("mkfs.vfat", "-F", "32", "-n", "OTR-EFI", esp)
     run("mkfs.ext4", "-q", "-F", "-L", UNFINISHED, made["root"])
     return {**made, "esp": esp} if esp else made
@@ -116,6 +126,8 @@ def mounted(made: dict[str, str], efi: bool) -> Iterator[None]:
 def copy(made: dict[str, str], efi: bool) -> None:
     run("unsquashfs", "-f", "-d", TARGET, MEDIUM / "live/filesystem.squashfs", show=True)
     uuids = _blkid(made["root"], "UUID"), _blkid(made["esp"], "UUID") if efi else ""
+    if not uuids[0] or (efi and not uuids[1]):
+        raise Failed("blkid: no UUID of a new file system")  # an fstab without it would not start
     (TARGET / "etc/fstab").write_text(fstab(*uuids), encoding="utf-8")
     (TARGET / "etc/machine-id").write_text("", encoding="utf-8")  # its own, at its first start
     for name in ("dev", "proc", "sys", "run/udev"):
@@ -184,5 +196,6 @@ def finish(medium_device: str) -> None:
 
 
 def complete(made: dict[str, str]) -> None:
+    run("sync")  # all of it on the disk before the label says the installation is whole
     run("e2label", made["root"], "otr-root")
     run("sync")

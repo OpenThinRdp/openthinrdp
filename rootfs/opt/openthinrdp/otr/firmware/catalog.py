@@ -1,6 +1,7 @@
 """Which package a firmware file is in. Written when the image is built, with every package installed, and kept up to
 date from dpkg: once a package is removed dpkg forgets its files, the catalog does not."""
 
+import os
 from pathlib import Path, PurePosixPath
 
 from .. import files, paths, shell
@@ -34,8 +35,11 @@ def update(*, whole: bool = False) -> dict[str, str]:
     """The package of each file. A file that moved to another package has its new one. WHOLE: also when no package
     changed since it was written."""
     known = _read()
-    if known and not whole and CATALOG.stat().st_mtime > DPKG.stat().st_mtime:
+    # the catalog carries the time of the records it was made from: the same or not, never older or newer (the clock)
+    records = DPKG.stat().st_mtime_ns
+    if known and not whole and CATALOG.stat().st_mtime_ns == records:
         return known
     known |= {bare(name): package for package in installed() for name in files_of(package)}
     files.write(CATALOG, "".join(f"{name}\t{package}\n" for name, package in sorted(known.items())))
+    os.utime(CATALOG, ns=(records, records))
     return known

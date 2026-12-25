@@ -18,6 +18,11 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Small things**: a Wi-Fi name that is not ASCII is shown as it is; a Bluetooth name cannot turn the line around and
   a mute Bluetooth service no longer freezes its page; the keyboard tried at the first start is taken off when the
   settings are refused; `KIOSK_URL` without `WEB_BUTTON=kiosk` no longer installs a browser.
+- **A power cut in the middle of an installation or of a stick**: the partition of the settings of a live stick left
+  without a file system is formatted at the next start, and a first copy cut short is never used; an installation beside
+  Windows formats its EFI partition only when it is surely empty, and stops when a new file system cannot be read back.
+  A broken log of apt, a full disk during the build of the Wi-Fi driver or a clock that was wrong no longer stop what
+  comes after; four steps of the start have a time limit.
 - **Scripts of the site** (#295): a script of yours when the device is ready, when a session opens, when it is over
   (`SCRIPT_START`, `SCRIPT_SESSION`, `SCRIPT_END`) or when a job says so. From the management folder only with signed
   configuration; run as the kiosk account unless the script asks for root ([scripts](docs/scripts.md)).

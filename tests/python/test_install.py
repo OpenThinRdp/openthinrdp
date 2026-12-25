@@ -2,6 +2,7 @@
 
 import io
 import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -182,6 +183,39 @@ class OnAFile(unittest.TestCase):
         self.assertEqual(self.types(), [layout.BIOS_BOOT, layout.LINUX])
 
 
+class Kept(unittest.TestCase):
+    """What is on the disk is judged only from an answer: a tool that failed says nothing about it."""
+
+    TABLE = {"partitions": [{"node": "/dev/sda1", "type": layout.ESP}, {"node": "/dev/sda2", "type": layout.LINUX}]}
+
+    def made(self, probe: tuple[int, str, str]) -> list[str]:
+        """The file systems made beside Windows, when blkid answers PROBE about its EFI partition."""
+        ran: list[str] = []
+        answer = subprocess.CompletedProcess([], probe[0], probe[1], probe[2])
+        with (
+            mock.patch.object(system, "table", lambda _: self.TABLE),
+            mock.patch.object(system, "run", lambda *c, **_: ran.append(str(c[0])) or ""),
+            mock.patch.object(system.shell, "run", lambda *_, **__: answer),
+        ):
+            system.file_systems({"root": "/dev/sda2"}, "/dev/sda")
+        return ran
+
+    def test_the_efi_partition_of_another_system_is_never_formatted_on_a_guess(self) -> None:
+        self.assertEqual(self.made((0, "vfat\n", "")), ["mkfs.ext4"])
+        self.assertEqual(self.made((2, "", "")), ["mkfs.vfat", "mkfs.ext4"])
+        for probe in ((4, "", ""), (2, "", "blkid: cannot open"), (127, "", "timed out")):
+            with self.subTest(probe), self.assertRaises(system.Failed):
+                self.made(probe)
+
+    def test_an_fstab_without_the_name_of_the_root_is_no_installation(self) -> None:
+        with (
+            mock.patch.object(system, "run", lambda *_, **__: ""),
+            mock.patch.object(system, "_blkid", lambda *_: ""),
+            self.assertRaises(system.Failed),
+        ):
+            system.copy({"root": "/dev/sda2"}, False)
+
+
 class Questions(unittest.TestCase):
     ONE = disks.Disk("/dev/sda", 8 * GIB, "Disk", False)
     TWO = disks.Disk("/dev/sdb", 8 * GIB, "Disk", False)
@@ -226,6 +260,10 @@ class Questions(unittest.TestCase):
     def test_a_time_zone_is_a_name_of_a_zone_never_a_path_of_the_disk(self) -> None:
         given, _ = self.answers(["it", "OUTSIDE", "Europe/Rome"], ["", ""])
         self.assertEqual(given["zone"], "Europe/Rome")
+
+    def test_a_keyboard_is_the_name_of_a_layout(self) -> None:
+        given, _ = self.answers(["\u00e9", "it", "Europe/Rome"], ["", ""])
+        self.assertEqual(given["keyboard"], "it")
 
     def test_the_prompt_is_on_the_screen(self) -> None:
         with mock.patch("builtins.input", return_value=" x "), redirect_stdout(io.StringIO()) as screen:
