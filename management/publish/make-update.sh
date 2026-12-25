@@ -326,7 +326,8 @@ publish() {
   putf "$OUT/LATEST.txt.sig" "$DEST/updates/LATEST.txt.sig"
 }
 
-# the last 3 packages stay (with the index of their version), and every package a device is set to: UPDATE_TO in any .conf of config\ (the groups' too),
+# the last 3 packages stay, each with the index of its version, and every package a device is set to: UPDATE_TO in
+# any .conf of config\ (the groups' too),
 # read as the devices read them (otr/settings/folder.py: BOM, CRLF, spaces around the line and the "=")
 keep_three() {
   local blank='[[:space:]]*' set_to kept="" v
