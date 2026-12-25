@@ -14,16 +14,17 @@ import cairo
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gtk
 
+from ...asking import NO_ANSWER
 from ...conf import Layers
 from . import style
 from .display import Display
 from .icons import icon
-from .message import RAISE_EVERY, countdown, popup
+from .message import countdown, popup
 from .style import ACCENT, Look, dp
-from .widgets import button, column, label, row
+from .widgets import button, column, keep_above, label, row
 
-NO_ANSWER = 70
 FRAME = 6  # pixels at 100%
+LOOK_EVERY = 0.7  # seconds: the file of the notice
 
 
 async def ask(heading: str, text: str, buttons: list[str], primary: int, seconds: float) -> int:
@@ -70,6 +71,7 @@ def _frame() -> list[Gtk.Window]:
             window.move(x, y)
             window.show()
             window.input_shape_combine_region(cairo.Region())
+            keep_above(window)
             windows.append(window)
     return windows
 
@@ -82,10 +84,7 @@ async def toast(text: str, hide: str, while_file: Path) -> int:
     notice = popup(row(icon("warn", size=28), words, *([hidden] if hide else []), gap=14))
     frame = _frame()
     while while_file.exists():
-        for window in frame:  # the notice raises itself (popup)
-            if window.get_window():
-                window.get_window().raise_()
-        await asyncio.sleep(RAISE_EVERY / 1000)
+        await asyncio.sleep(LOOK_EVERY)
     for window in [*frame, notice]:
         window.destroy()
     return 0

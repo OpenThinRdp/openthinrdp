@@ -16,7 +16,7 @@ from gi.repository import Gdk, Gtk
 from ... import client, events, files, hardware, uevents
 from .icons import icon
 from .style import WHITE, dp
-from .widgets import button, column, fit, label, row, styled
+from .widgets import button, column, fit, keep_above, label, row, styled
 
 if TYPE_CHECKING:
     from ..state import Kiosk
@@ -71,6 +71,7 @@ def _shaped(child: Gtk.Widget, radius: int, *, left_only: bool = False) -> Gtk.W
 def _at(window: Gtk.Window, right: int, bottom: int) -> Gtk.Window:
     width, height = window.get_size()
     window.move(right - width, bottom - height)
+    keep_above(window, round(EVERY * 1000))  # the session has the screen under it
     return window
 
 
@@ -125,7 +126,7 @@ class UsbCorner:
 
     def look(self) -> None:
         """The button under the pointer (not on enter and leave events: none comes when a window appears under it), the
-        notice gone after its time, all of it above the session."""
+        notice gone after its time."""
         if self.opened and self.tab:
             _, x, y = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
             width, height = (self.opened if self.opened.get_visible() else self.tab).get_size()
@@ -134,9 +135,6 @@ class UsbCorner:
         if self.note and time.monotonic() >= self.until:
             self.note.destroy()
             self.note = None
-        for window in (self.tab, self.opened, self.note):
-            if window and window.get_visible() and window.get_window():
-                window.get_window().raise_()
 
     async def eject(self) -> None:
         """Every write finished, unmounted, switched off; a stick still in use is said, not unmounted."""
@@ -178,20 +176,27 @@ async def _plugging(corner: UsbCorner, changes: uevents.Changes) -> None:
         before = now
 
 
+async def _attend(corner: UsbCorner) -> None:
+    """The tab there while a stick is mounted, its button answered."""
+    look_at_mounts = 0.0
+    while True:
+        if time.monotonic() >= look_at_mounts:
+            corner.eject_tab(mounted())
+            look_at_mounts = time.monotonic() + MOUNTS_EVERY
+        if corner.pressed.is_set():
+            await corner.eject()
+            look_at_mounts = 0.0  # the tab goes, or stays, at once
+        corner.look()
+        await asyncio.sleep(EVERY)
+
+
 async def over_session(kiosk: "Kiosk") -> None:
     """Until cancelled."""
-    corner, look_at_mounts = UsbCorner(kiosk), 0.0
-    plugging = asyncio.create_task(_plugging(corner, uevents.Changes("usb")))
-    try:
-        while True:
-            if time.monotonic() >= look_at_mounts:
-                corner.eject_tab(mounted())
-                look_at_mounts = time.monotonic() + MOUNTS_EVERY
-            if corner.pressed.is_set():
-                await corner.eject()
-                look_at_mounts = 0.0  # the tab goes, or stays, at once
-            corner.look()
-            await asyncio.sleep(EVERY)
-    finally:
-        plugging.cancel()
-        corner.close()
+    corner = UsbCorner(kiosk)
+    with uevents.Changes("usb") as changes:
+        plugging = asyncio.create_task(_plugging(corner, changes))
+        try:
+            await _attend(corner)
+        finally:
+            plugging.cancel()
+            corner.close()

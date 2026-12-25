@@ -21,8 +21,8 @@ from .screens.style import Look
 
 
 class Kiosk:
-    def __init__(self, settings: Layers, monitors: Monitors, connected: list[Monitor]) -> None:
-        self.settings, self.monitors, self.connected = settings, monitors, connected
+    def __init__(self, settings: Layers, monitors: Monitors) -> None:
+        self.settings, self.monitors = settings, monitors
         self.say = Texts(settings.get("LANGUAGE"))
         self.display = Display(self._look())
         self.screens = Screens(self.display)
@@ -37,6 +37,10 @@ class Kiosk:
         self.reading: asyncio.Task[None] | None = None
         self.closed: set[str] = set()  # the notices read, until the kiosk starts again
         self.installed = self._mark()
+
+    @property
+    def connected(self) -> list[Monitor]:
+        return self.monitors.connected
 
     @property
     def busy(self) -> bool:
@@ -72,8 +76,8 @@ class Kiosk:
 
     async def reload(self) -> None:
         self.changed.clear()  # before reading: a change that comes meanwhile is for the next turn
-        self.settings = self.monitors.settings = Layers()
-        self.connected = await self.monitors.arrange()
+        self.settings = Layers()
+        await self.monitors.arrange(self.settings)
         self.say = Texts(self.settings.get("LANGUAGE"))
         if (look := self._look()) != self.display.look:
             self.display.use(look)

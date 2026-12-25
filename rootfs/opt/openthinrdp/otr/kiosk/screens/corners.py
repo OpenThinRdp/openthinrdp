@@ -16,7 +16,7 @@ from ..network import Link
 from .display import Page
 from .icons import Icon, icon, network
 from .style import WHITE, dp
-from .widgets import button, column, every, label, row, styled
+from .widgets import action, button, column, every, label, row, styled
 
 START, END = Gtk.Align.START, Gtk.Align.END
 
@@ -110,14 +110,7 @@ def band(what: Band) -> Gtk.Box:
         made.destroy()
         what.pressed(name)
 
-    buttons = row(
-        *(
-            button(b.text, "primary" if b.main else "secondary", lambda b=b: press(b.name), focus=False)
-            for b in what.buttons
-        ),
-        gap=10,
-        halign=END,
-    )
+    buttons = row(*(action(b, press, focus=False) for b in what.buttons), gap=10, halign=END)
     made = styled(
         column(
             row(icon("warn", size=28), label(what.heading, "heading", chars=44, left=True), gap=12),

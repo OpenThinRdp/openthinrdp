@@ -82,8 +82,9 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     await script_event("script.end", code="")  # its script of the end, if it had a script at all
     Manager(Bars())  # before the first window, and as long as this program
     settings = Layers()
-    monitors = Monitors(settings)
-    kiosk = Kiosk(settings, monitors, await monitors.arrange())
+    monitors = Monitors()
+    await monitors.arrange(settings)
+    kiosk = Kiosk(settings, monitors)
     await kiosk.reload()
     tasks.alone(_video_engine(kiosk))
     events.event("kiosk started")
@@ -91,7 +92,7 @@ async def until_the_end_of(server: asyncio.subprocess.Process) -> None:
     async with asyncio.TaskGroup() as parts:
         for work in (
             shell.answer("numlockx", "on"),
-            monitors.watch(),
+            monitors.watch(lambda: kiosk.settings),
             update.watch(kiosk),
             _forever(kiosk),
         ):

@@ -7,9 +7,8 @@ import secrets
 import struct
 from pathlib import Path
 
-from .. import client, shell
+from .. import client, paths, shell
 
-DISPLAY = ":0"
 READY = 120  # seconds: a slow graphics card
 AGAIN = 10  # seconds before systemd may start the kiosk again: a start a second would never end
 ANY_NAME = 0xFFFF  # FamilyWild: the key is good whatever the name of the device becomes
@@ -43,12 +42,12 @@ async def start() -> asyncio.subprocess.Process:
     """Xorg, once it takes connections. It writes its number on the descriptor given (-displayfd) at that moment."""
     authority = Path(os.environ["XDG_RUNTIME_DIR"]) / "Xauthority"
     key(authority)
-    os.environ.update(DISPLAY=DISPLAY, XAUTHORITY=str(authority))
+    os.environ.update(DISPLAY=paths.DISPLAY, XAUTHORITY=str(authority))
     await asyncio.to_thread(screen, "release")
     reading, writing = os.pipe()
     server = await asyncio.create_subprocess_exec(
         "/usr/lib/xorg/Xorg",
-        DISPLAY,
+        paths.DISPLAY,
         "vt1",
         "-keeptty",
         "-background",

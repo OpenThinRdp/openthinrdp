@@ -45,4 +45,5 @@ SIGNIN_CA = "signin-ca.pem"  # the authority its domain controllers are checked 
 KEYBOARD = "kiosk.kbd"  # the layout X really has: the report
 
 KIOSK_USER = "kiosk"
+DISPLAY = ":0"  # of its X server
 ZONES = Path("/usr/share/zoneinfo")  # the time zones there are

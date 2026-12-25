@@ -17,33 +17,52 @@ class _Idle(ctypes.Structure):  # XScreenSaverInfo
     )
 
 
+_DISPLAY, _ID = ctypes.c_void_p, ctypes.c_ulong
+# library -> name: what it gives back, what it takes. Without them a pointer or a window id is cut to 32 bits.
+_TYPES: dict[str, dict[str, tuple[Any, ...]]] = {
+    "libX11.so.6": {
+        "XOpenDisplay": (_DISPLAY, ctypes.c_char_p),
+        "XDefaultRootWindow": (_ID, _DISPLAY),
+        "XStringToKeysym": (_ID, ctypes.c_char_p),
+        "XKeysymToKeycode": (ctypes.c_ubyte, _DISPLAY, _ID),
+        "XFlush": (ctypes.c_int, _DISPLAY),
+    },
+    "libXss.so.1": {"XScreenSaverQueryInfo": (ctypes.c_int, _DISPLAY, _ID, ctypes.POINTER(_Idle))},
+    "libXtst.so.6": {"XTestFakeKeyEvent": (ctypes.c_int, _DISPLAY, ctypes.c_uint, ctypes.c_int, _ID)},
+}
+
+
+def declare(loaded: Any, table: dict[str, tuple[Any, ...]]) -> None:
+    """The types of the functions of TABLE, set on the library LOADED."""
+    for function, (result, *arguments) in table.items():
+        getattr(loaded, function).restype = result
+        getattr(loaded, function).argtypes = arguments
+
+
 @functools.cache
 def library(name: str) -> Any:
-    return ctypes.CDLL(name)
+    loaded = ctypes.CDLL(name)
+    declare(loaded, _TYPES.get(name, {}))
+    return loaded
 
 
 @functools.cache
-def _display() -> ctypes.c_void_p:
+def _display() -> int:
     """One connection, kept as long as the program."""
-    open_display = library("libX11.so.6").XOpenDisplay
-    open_display.restype = ctypes.c_void_p
-    return ctypes.c_void_p(open_display(None))
+    return library("libX11.so.6").XOpenDisplay(None)
 
 
 def idle() -> float:
     """Seconds."""
     said, x = _Idle(), library("libX11.so.6")
-    x.XDefaultRootWindow.restype = ctypes.c_ulong
-    root = ctypes.c_ulong(x.XDefaultRootWindow(_display()))
-    library("libXss.so.1").XScreenSaverQueryInfo(_display(), root, ctypes.byref(said))
+    library("libXss.so.1").XScreenSaverQueryInfo(_display(), x.XDefaultRootWindow(_display()), ctypes.byref(said))
     return said.idle / 1000
 
 
 def press(name: str) -> None:
     """A key by the name X gives it (F5)."""
     x = library("libX11.so.6")
-    x.XStringToKeysym.restype = ctypes.c_ulong
-    code = x.XKeysymToKeycode(_display(), ctypes.c_ulong(x.XStringToKeysym(name.encode())))
+    code = x.XKeysymToKeycode(_display(), x.XStringToKeysym(name.encode()))
     for down in (1, 0):
-        library("libXtst.so.6").XTestFakeKeyEvent(_display(), code, down, ctypes.c_ulong(0))
+        library("libXtst.so.6").XTestFakeKeyEvent(_display(), code, down, 0)
     x.XFlush(_display())

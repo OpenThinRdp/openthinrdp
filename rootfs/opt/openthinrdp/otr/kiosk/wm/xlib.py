@@ -6,7 +6,7 @@ import functools
 from ctypes import POINTER, c_char_p, c_int, c_long, c_uint, c_ulong, c_void_p
 from typing import Any
 
-from ...x11 import library
+from ...x11 import declare, library
 
 Display = c_void_p
 Window = Atom = Time = c_ulong
@@ -162,8 +162,6 @@ ErrorHandler = ctypes.CFUNCTYPE(c_int, Display, c_void_p)
 
 # name: what it gives back, what it takes (a table, one function a line)
 _X11: dict[str, tuple[Any, ...]] = {
-    "XOpenDisplay": (Display, c_char_p),
-    "XDefaultRootWindow": (Window, Display),
     "XInternAtom": (Atom, Display, c_char_p, c_int),
     "XConnectionNumber": (c_int, Display),
     "XPending": (c_int, Display),
@@ -204,7 +202,5 @@ def functions(name: str = "libX11.so.6") -> Any:
     """The library NAME with the types of the functions used here: without them a window id or a pointer is cut to
     32 bits."""
     loaded = library(name)
-    for function, (result, *arguments) in _OTHERS.get(name, _X11).items():
-        getattr(loaded, function).restype = result
-        getattr(loaded, function).argtypes = arguments
+    declare(loaded, _OTHERS.get(name, _X11))
     return loaded

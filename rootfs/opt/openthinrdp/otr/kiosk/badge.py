@@ -53,7 +53,8 @@ def is_reader(device: Path, ids: set[str]) -> bool:
 
     if ids:
         return f"{said('id/vendor')}:{said('id/product')}".lower() in ids
-    return bool(NAMES.search(said("name"))) and not NOT_NAMES.search(said("name"))
+    name = said("name")
+    return bool(NAMES.search(name)) and not NOT_NAMES.search(name)
 
 
 class Readers:

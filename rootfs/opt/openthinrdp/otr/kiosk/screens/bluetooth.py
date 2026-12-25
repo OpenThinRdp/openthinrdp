@@ -8,7 +8,7 @@ from gi.repository import Gtk
 from ... import client, texts
 from ...session.person import Button
 from .display import Page
-from .lists import listbox, refill
+from .lists import refill
 from .widgets import actions, label, restyle, row, scrolled
 
 if TYPE_CHECKING:
@@ -72,7 +72,7 @@ def _laid_out(page: Page, devices: _Devices) -> None:
 async def page(kiosk: "Kiosk", typed: str) -> None:
     say = kiosk.say
     with Page(kiosk.display, 640, 560) as shown:
-        devices = _Devices(listbox(), label("", "text", chars=80, left=True), say)
+        devices = _Devices(Gtk.ListBox(), label("", "text", chars=80, left=True), say)
         _laid_out(shown, devices)
         what = "scan"
         while what != "close":

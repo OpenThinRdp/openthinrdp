@@ -14,7 +14,7 @@ from . import pin
 from .display import Page
 from .icons import Icon
 from .icons import network as drawing
-from .lists import listbox, refill
+from .lists import refill
 from .password import secret
 from .style import ACCENT, dp
 from .widgets import actions, button, column, label, restyle, row, scrolled, styled
@@ -26,6 +26,13 @@ STATE_EVERY = 4  # seconds: where the device is now
 NO_ADAPTER = 2  # exit code of wifi.sh scan; any other is a search that failed
 
 
+def _result(lines: list[str]) -> tuple[str, list[str]]:
+    """The word of the last "result" line of wifi.sh and what follows it."""
+    said = (words for line in reversed(lines) if line.startswith("result ") and (words := line.split()[1:]))
+    word, *more = next(said, ["error"])
+    return word, more
+
+
 class Wifi:
     def __init__(self, kiosk: "Kiosk", page: Page, typed: str) -> None:
         self.kiosk, self.page, self.pin, say = kiosk, page, typed, kiosk.say
@@ -34,7 +41,7 @@ class Wifi:
         self.current = ""  # the one the device is joined to
         self.chosen = ""
         self.icon, self.state = Icon(22), label("", "text", chars=80, left=True)
-        self.list = listbox()
+        self.list = Gtk.ListBox()
         self.picked = label(say.show("WP_CHOOSE"), "text", chars=80, left=True)
         self.password = secret(
             Gtk.Entry(placeholder_text=say.show("PASSWORD"), input_purpose=Gtk.InputPurpose.PASSWORD, sensitive=False)
@@ -172,15 +179,11 @@ class Wifi:
                 loop.call_soon_threadsafe(restyle, self.result, text, "result-busy")
 
         restyle(self.result, say.show("WP_STEP_STOP", name), "result-busy")
-        answer = await client.request("wifi.connect", on_line=step, name=name, key=typed, pin=self.pin)
-        said = (line.split()[1:] for line in reversed(answer.lines) if line.startswith("result "))
-        word, *more = next(said, ["error"])
-        return word, more
+        return _result((await client.request("wifi.connect", on_line=step, name=name, key=typed, pin=self.pin)).lines)
 
     async def drop(self) -> tuple[str, str]:
         say, name = self.kiosk.say, self.chosen
-        answer = await client.request("wifi.forget", name=name, pin=self.pin)
-        word = (answer.text.split()[1:2] or ["error"])[0]
+        word, _ = _result((await client.request("wifi.forget", name=name, pin=self.pin)).lines)
         if word != "forgotten":
             key = f"WP_{word.upper()}" if word in ("notpersonal", "busy") else "WP_ERROR"
             return say.show("PIN_WRONG" if word == "pin" else key), "result-err"

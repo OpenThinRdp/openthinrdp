@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .. import events, shell, uevents
@@ -115,27 +116,30 @@ def wanted(monitors: list[Monitor], settings: Layers) -> list[str]:
 class Monitors:
     """The monitors kept as the settings say."""
 
-    def __init__(self, settings: Layers) -> None:
-        self.settings = settings
+    def __init__(self) -> None:
+        self.connected: list[Monitor] = []  # as they were last put
         self.tried: list[str] = []
 
-    async def arrange(self) -> list[Monitor]:
+    async def arrange(self, settings: Layers) -> None:
         monitors = read(await shell.answer("xrandr", "--prop"))
-        changes = wanted(monitors, self.settings)
+        changes = wanted(monitors, settings)
         if changes:
             if changes != self.tried:  # one that never lights is tried again without a word
                 events.event(f"screens: {' '.join(changes)}")
             await shell.answer("xrandr", *changes)
             monitors = read(await shell.answer("xrandr", "--prop", "--current"))
             await stay_on()
-        self.tried = changes
-        return monitors
+        self.tried, self.connected = changes, monitors
 
-    async def watch(self) -> None:
-        """A monitor plugged in, or that wakes up late, gets its picture."""
-        plugged = uevents.Changes("drm")
-        while True:
-            dark = any(m.place is None for m in await self.arrange())
-            with contextlib.suppress(TimeoutError):
-                async with asyncio.timeout(DARK_AGAIN if dark else None):
-                    await plugged.next()
+    async def watch(self, settings: Callable[[], Layers]) -> None:
+        """A monitor plugged in, or that wakes up late, gets its picture, as SETTINGS say then."""
+        with uevents.Changes("drm") as plugged:
+            while True:
+                await self.arrange(settings())
+                await self._next_look(plugged)
+
+    async def _next_look(self, plugged: uevents.Changes) -> None:
+        dark = any(m.place is None for m in self.connected)
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(DARK_AGAIN if dark else None):
+                await plugged.next()

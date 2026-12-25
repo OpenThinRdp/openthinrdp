@@ -11,6 +11,8 @@ from .style import dp
 if TYPE_CHECKING:
     from .display import Page
 
+RAISE_EVERY = 700  # ms: above a window shown later (the session starting full screen, a dialog)
+
 
 def styled(widget: Gtk.Widget, *classes: str) -> Any:
     for name in classes:
@@ -41,11 +43,16 @@ def button(content: str | Gtk.Widget, style: str, pressed: Callable[[], object],
     return styled(made, style)
 
 
+def action(what: Button, pressed: Callable[[str], object], *, focus: bool = True) -> Gtk.Button:
+    """The button of WHAT, which says its name to PRESSED."""
+    return button(what.text, "primary" if what.main else "secondary", lambda: pressed(what.name), focus=focus)
+
+
 def actions(page: "Page", buttons: Sequence[Button], **properties: object) -> Gtk.Box:
     """A row of buttons, each answering its name to the page; the main one has the focus."""
     made = []
     for b in buttons:
-        widget = button(b.text, "primary" if b.main else "secondary", lambda b=b: page.answer(b.name))
+        widget = action(b, page.answer)
         if b.main:
             widget.connect("map", lambda w: w.grab_focus())
         made.append(widget)
@@ -110,3 +117,13 @@ def every(milliseconds: int, widget: Gtk.Widget, work: Callable[[], object]) -> 
     again()
     timer = GLib.timeout_add(milliseconds, again)
     widget.connect("destroy", lambda _: GLib.source_remove(timer))
+
+
+def keep_above(window: Gtk.Window, milliseconds: int = RAISE_EVERY) -> None:
+    """While it is shown, above whatever is shown after it."""
+
+    def above() -> None:
+        if window.get_visible() and window.get_window():
+            window.get_window().raise_()
+
+    every(milliseconds, window, above)

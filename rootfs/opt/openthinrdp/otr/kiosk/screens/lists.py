@@ -6,10 +6,6 @@ from collections.abc import Sequence
 from gi.repository import Gtk
 
 
-def listbox() -> Gtk.ListBox:
-    return Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
-
-
 def refill(listed: Gtk.ListBox, rows: Sequence[tuple[str, Gtk.Widget]], chosen: str = "") -> None:
     """Each row by its key, which Gtk.ListBoxRow.get_name() gives back; the one of CHOSEN stays selected."""
     for row in listed.get_children():

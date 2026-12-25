@@ -30,6 +30,11 @@ def _last_report() -> str:
     return lines[-1][:90] if lines else ""
 
 
+async def dot1x() -> str:
+    """802.1X as its program says it."""
+    return (await shell.answer(str(paths.HOME / "run"), "net.dot1x", "status")).strip()
+
+
 async def status(kiosk: "Kiosk") -> str:
     """The line under the heading of the settings."""
     say, link, found = kiosk.say, await asyncio.to_thread(network.link), hardware.network()
@@ -66,7 +71,7 @@ async def _network(kiosk: "Kiosk") -> list[str]:
     link = await asyncio.to_thread(network.link)
     lines = [f"Network card    {nic or 'none'}  {state}  MAC {mac(found, nic)}", f"IP address      {link.address}"]
     if kiosk.settings.get("DOT1X") != "off":
-        lines.append(f"802.1X          {(await shell.answer(str(paths.HOME / 'run'), 'net.dot1x', 'status')).strip()}")
+        lines.append(f"802.1X          {await dot1x()}")
     pinged = gateway and "bytes from" in await shell.answer("ping", "-c1", "-W1", gateway)
     lines.append(
         f"Gateway         {gateway or 'none'}"

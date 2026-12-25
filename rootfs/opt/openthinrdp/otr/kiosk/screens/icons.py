@@ -12,7 +12,6 @@ from gi.repository import Gtk
 from .style import ACCENT, COLOURS, RGB, WHITE, dp
 from .widgets import every
 
-RED: RGB = (0.94, 0.27, 0.27)
 ALERT = "o .5 .5 .42  l .5 .26 .5 .58  O .5 .72 .06"
 TEETH = (
     "l .5 .03 .5 .23  l .5 .77 .5 .97  l .03 .5 .23 .5  l .77 .5 .97 .5  "
@@ -96,5 +95,5 @@ def network(kind: str, bars: int, colour: RGB) -> list[Part]:
         return [(SHAPES["wired"], colour, 1)]
     waves = [(f"a .5 .86 {0.22 * n} -140 -40", colour, 1 if kind == "wifi" and bars > n else 0.3) for n in (1, 2, 3)]
     dot = ("O .5 .86 .07", colour, 1 if kind == "wifi" else 0.3)
-    crossed = [("l .15 .15 .85 .85", WHITE if colour == WHITE else RED, 1)] if kind == "none" else []
+    crossed = [("l .15 .15 .85 .85", WHITE if colour == WHITE else COLOURS["error"], 1)] if kind == "none" else []
     return [*waves, dot, *crossed]
