@@ -286,7 +286,7 @@ class Edges(unittest.TestCase):
                 self.assertFalse(set(env) & set(os.environ))  # not passed on to the programs of root
 
     def test_a_program_that_will_not_end_is_ended(self) -> None:
-        program = ("/bin/sh", "-c", "trap '' TERM; echo on; while :; do sleep 0.1; done")
+        program = ("/bin/sh", "-c", "trap '' TERM; echo on; for i in $(seq 200); do sleep 0.1; done")  # ends alone
         with mock.patch.object(script, "GRACE", 0.3):
             run = Script(program, seconds=1).run({}, {})
             self.assertEqual(next(run), "on")
