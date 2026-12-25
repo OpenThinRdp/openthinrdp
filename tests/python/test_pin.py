@@ -75,6 +75,13 @@ class Typed(Kept):
                 self.assertEqual(pin.OWN.exists(), where == pin.OWN)
         self.assertIn("salted form", self.events())
 
+    def test_without_a_pin_anything_is_right_and_an_empty_one_never_counts(self) -> None:
+        self.assertIs(pin.check("", "a test"), pin.Verdict.RIGHT)
+        pin.OWN.write_text(PLAIN)
+        said = [pin.check("", "a test") for _ in range(pin.TRIES + 1)]
+        self.assertEqual(set(said), {pin.Verdict.WRONG})
+        self.assertIs(pin.check("1234", "a test"), pin.Verdict.RIGHT)
+
     def test_the_lock_doubles_from_a_minute_to_an_hour(self) -> None:
         pin.OWN.write_text(PLAIN)
         self.patch(pin.time, "time", lambda: 100_000.0)

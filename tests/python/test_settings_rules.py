@@ -56,10 +56,11 @@ REFUSED = {
 TAKEN = {
     "SHUTDOWN_SECS": [("0", "0"), ("3600", "3600")],
     "SIGNIN_LOCK": [("480", "480"), ("05", "5")],
-    "REPORT_INTERVAL": [("", "5"), (str(conf.REPORT_LEAST), str(conf.REPORT_LEAST)), (" 1 0", "10")]
+    "REPORT_INTERVAL": [("", "5"), ("07", "7"), (str(conf.REPORT_LEAST), str(conf.REPORT_LEAST)), (" 1 0", "10")]
     + [(str(conf.REPORT_MOST), str(conf.REPORT_MOST))],
     "TITLE": [("x" * 200, "x" * 200)],
     "DEFAULT_USER": [("", "")],
+    "DISPLAY_SCALE": [("125 %", "125")],
     "CAMERA_MAX": [("720p30", "720p"), ("fhd", "1080p"), ("1080p60", "1080p")],
     "SESSION_CLOSE_KEY": [("Alt+Ctrl+q", "ctrl+alt+q")],
     "DISPLAY_RESOLUTION": [("", "native"), ("Nativa", "native"), ("auto", "native"), ("800*600", "800x600")],
@@ -118,6 +119,8 @@ class Rules(unittest.TestCase):
         for given, expected in (
             (STATIC, []),
             (STATIC | {"IPADDR": "x"}, ["BAD_IP"]),
+            (STATIC | {"IPADDR": "198.51.100.10"}, ["BAD_SUBNET"]),
+            ({"ANON_STATS": "perhaps"}, ["BAD_ANON_STATS"]),
             (STATIC | {"NETMASK": "255.0.255.0"}, ["BAD_NETMASK"]),
             (STATIC | {"GATEWAY": "x"}, ["BAD_GATEWAY"]),
             (STATIC | {"DNS1": "x"}, ["BAD_DNS_STATIC"]),
@@ -175,6 +178,9 @@ class Rules(unittest.TestCase):
     def test_with_dhcp_what_is_no_address_is_dropped(self) -> None:
         made = check({"IPADDR": "x", "NETMASK": "y", "GATEWAY": "z"})
         self.assertEqual([made.values[key] for key in ("IPADDR", "NETMASK", "GATEWAY")], ["", "", ""])
+        typed_before = {key: STATIC[key] for key in ("IPADDR", "NETMASK", "GATEWAY")}
+        made = check(typed_before)
+        self.assertEqual({key: made.values[key] for key in typed_before}, typed_before)
 
     def test_a_language_with_a_file_is_taken(self) -> None:
         with mock.patch.object(kinds.texts, "file_of", lambda language: language == "it"):
@@ -190,6 +196,8 @@ class Rules(unittest.TestCase):
 
     def test_a_key_lost_with_the_tpm_refuses_a_change_of_the_network(self) -> None:
         saved = {"WIFI": "on", "WIFI_SSID": "Office"}
+        kept = check({}, saved, lenient=True)  # nothing of the network touched: the rest is saved
+        self.assertEqual((said(kept), kept.lost_wifi_key), ([], True))
         off = {"WIFI_SSID": "Office"}
         self.assertIn("BAD_WIFIMISSING", said(check({"WIFI": "on"}, off, lenient=True)))
         for change in ({"WIFI_SSID": "Other"}, {"WIFI": "on", "WIFI_SECURITY": "psk", "WIFI_SSID": "Z"}):
