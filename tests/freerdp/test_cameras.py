@@ -167,6 +167,7 @@ def closing_while_they_move() -> None:
 def one_at_the_start() -> None:
     print("== one camera at the start")
     unplug(1)
+    unplug(2)
     client = session()
     check("the camera of the start is announced", until(lambda: seen("added " + ID % 0)), client.text()[-1500:])
     check("... and streams", until(lambda: seen("sample " + ID % 0) > 3, 30), server.text()[-1500:])
