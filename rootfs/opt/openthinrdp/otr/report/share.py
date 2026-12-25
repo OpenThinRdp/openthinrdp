@@ -54,15 +54,16 @@ class Share:
 
     def __enter__(self) -> "Share":
         MOUNT.mkdir(parents=True, exist_ok=True)
-        if not self.mounted():
-            MOUNT.chmod(0o700)
-            if float(hardware.read(hardware.PROC / "uptime").split()[0]) < BOOT_SECONDS:
-                server = self.unc.removeprefix("//").partition("/")[0]
-                end = time.monotonic() + WAIT_FOR_SERVER
-                # no mount before it answers: without a network the kernel logs an error
-                while ports.knock(server, 445, 3) != "open" and time.monotonic() < end:
-                    time.sleep(2)
-            self._mount()
+        if self.mounted():  # left by a run that was killed: maybe the folder of before MGMT_SHARE changed
+            shell.succeeds("umount", "-l", MOUNT)
+        MOUNT.chmod(0o700)
+        if float(hardware.read(hardware.PROC / "uptime").split()[0]) < BOOT_SECONDS:
+            server = self.unc.removeprefix("//").partition("/")[0]
+            end = time.monotonic() + WAIT_FOR_SERVER
+            # no mount before it answers: without a network the kernel logs an error
+            while ports.knock(server, 445, 3) != "open" and time.monotonic() < end:
+                time.sleep(2)
+        self._mount()
         self.private = tempfile.TemporaryDirectory(prefix="openthinrdp-take.", dir="/run")
         return self
 

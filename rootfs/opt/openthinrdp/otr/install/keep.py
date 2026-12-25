@@ -24,7 +24,6 @@ SAME_MACHINE = (
     "var/lib/openthinrdp",
     "var/lib/bluetooth",
     "etc/timezone",
-    "etc/localtime",
     "etc/ssh/ssh_host_*",
 )
 # Another machine (a stick prepared on one device to install many) gets only what is the same for all of them.
@@ -38,7 +37,6 @@ ANY_MACHINE = (
     "etc/openthinrdp/update-key-mldsa.pem",
     SSH_ALLOWED,
     "etc/timezone",
-    "etc/localtime",
     "var/lib/openthinrdp/lang*",
 )
 # Never brought: the installation has its own.

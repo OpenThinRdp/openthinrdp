@@ -22,12 +22,17 @@ class Ends(Exception):
     """The check ends here. Its text is the new status; without one the last stays."""
 
 
+def hours_of(text: str) -> tuple[int, int] | None:
+    """The first and the last hour of "02-05"; None when TEXT says no hours."""
+    found = re.fullmatch(r"(\d{1,2})-(\d{1,2})", text)
+    return (int(found[1]), int(found[2])) if found else None
+
+
 def outside(hours: str, hour: int) -> bool:
     """HOUR is not in HOURS ("02-05", also across midnight: "22-06")."""
-    found = re.fullmatch(r"(\d{1,2})-(\d{1,2})", hours)
-    if not found:
+    if not (found := hours_of(hours)):
         return False
-    start, end = int(found[1]), int(found[2])
+    start, end = found
     return not start <= hour < end if start < end else end <= hour < start
 
 
@@ -37,19 +42,19 @@ class Updater:
         self.folder, self.pressed = folder, pressed
         self.at_once = pressed or work.younger(work.NOW, 3600)
         self.managed = central.managed()
-        self.to = self.settings.get("UPDATE_TO") or "latest"
-        self.note = "" if self.to == "latest" else f", UPDATE_TO={self.to}"
+        self.target = self.settings.get("UPDATE_TO") or "latest"
+        self.note = "" if self.target == "latest" else f", UPDATE_TO={self.target}"
         self.channel = "share" if folder else "github"
         self.repository = self.settings.get("UPDATE_GITHUB")
 
     def run(self) -> None:
         """Ends unless an install was started."""
         self._newer()
-        if self.to != "latest":
-            if not work.VERSION.fullmatch(self.to):
-                raise Ends(f"IGNORED: UPDATE_TO={self.to} is not a version")
-            if not work.reaches(self.to, OLDEST):
-                raise Ends(f"IGNORED: UPDATE_TO={self.to}, going back is possible to {OLDEST} or later")
+        if self.target != "latest":
+            if not work.VERSION.fullmatch(self.target):
+                raise Ends(f"IGNORED: UPDATE_TO={self.target} is not a version")
+            if not work.reaches(self.target, OLDEST):
+                raise Ends(f"IGNORED: UPDATE_TO={self.target}, going back is possible to {OLDEST} or later")
         source, index = self._find()
         packages.retry_missing()
         back = self._wanted(index)
@@ -114,27 +119,27 @@ class Updater:
         index = Index.read(copy)
         if not index:
             raise Ends(f"IGNORED: {INDEX} not valid")
-        if self.to not in ("latest", index.version):
-            raise Ends(f"IGNORED: UPDATE_TO={self.to} but the index found is for {index.version} ({self.channel})")
+        if self.target not in ("latest", index.version):
+            raise Ends(f"IGNORED: UPDATE_TO={self.target} but the index found is for {index.version} ({self.channel})")
         return source, index
 
     def _published(self, copy: Path, keys: list[signed.Key]) -> Source:
         source = Folder(self.folder / "updates")
-        if self.to == "latest":
+        if self.target == "latest":
             if not get_signed(source, INDEX, copy, keys):
                 raise Ends("no update published in the management folder")
-        elif not get_signed(source, f"versions/{self.to}.txt", copy, keys):
-            raise Ends(f"UPDATE_TO={self.to}: this version is not in the management folder (updates\\versions)")
+        elif not get_signed(source, f"versions/{self.target}.txt", copy, keys):
+            raise Ends(f"UPDATE_TO={self.target}: this version is not in the management folder (updates\\versions)")
         return source
 
     def _released(self, copy: Path, keys: list[signed.Key]) -> Source:
-        beta = self.to == "latest" and self.settings.get("UPDATE_CHANNEL") == "beta"
-        asked = f"{self.to} {'beta' if beta else 'stable'}"
-        answered = work.github_answered()
+        beta = self.target == "latest" and self.settings.get("UPDATE_CHANNEL") == "beta"
+        asked = f"{self.target} {'beta' if beta else 'stable'}"
+        answered = work.GITHUB_ANSWERED
         if not self.at_once and work.younger(answered, work.GITHUB_PAUSE) and files.value(answered) == asked:
             raise Ends
         answered.unlink(missing_ok=True)  # only an answer makes the next check wait
-        source: Source | None = Release(self.repository, "" if self.to == "latest" else f"v{self.to}")
+        source: Source | None = Release(self.repository, "" if self.target == "latest" else f"v{self.target}")
         if not get_signed(source, INDEX, copy, keys):
             source = None
         if beta:
@@ -168,7 +173,7 @@ class Updater:
         if version == running:
             raise Ends(f"up to date: {version} ({self.channel}{self.note}, {work.now()}){work.degraded()}")
         back = bool(running) and work.reaches(running, version)
-        if back and self.to == "latest":
+        if back and self.target == "latest":
             raise Ends(f"up to date: {running} ({self.channel} has {version}, older: ignored)")
         if device.not_kept_now():
             if not self.folder and not back:
@@ -183,7 +188,7 @@ class Updater:
         if attempts.count >= attempts.MOST:
             raise Ends(f"ERROR {version}: 3 failed attempts, not retrying (log {paths.LOG}/update-{version}.log)")
         if attempts.count and attempts.pausing:
-            work.github_answered().unlink(missing_ok=True)  # its answer must not put off the next try by hours
+            work.GITHUB_ANSWERED.unlink(missing_ok=True)  # its answer must not put off the next try by hours
             raise Ends
         return back
 
@@ -192,7 +197,7 @@ class Updater:
         package, version = work.DIR / index.package, index.version
         cut = Path(files.value(work.DIR / "unfinished"))  # lib/resume.sh: still to be finished
         for old in [*work.DIR.glob("pkg-*"), *work.DIR.glob("*.tar.gz"), *work.DIR.glob("*.part")]:
-            if old not in (work.package(version), package, cut):
+            if old not in (work.unpacked(version), package, cut):
                 shutil.rmtree(old) if old.is_dir() else old.unlink()
         if not index.is_of(package):
             published = self.folder / "updates" / index.package if self.folder else None
@@ -240,7 +245,7 @@ class Updater:
             )
         hours = self.settings.get("UPDATE_HOURS")
         if not self.at_once and outside(hours, time.localtime().tm_hour):
-            start, end = (int(hour) for hour in hours.split("-"))
+            start, end = hours_of(hours) or (0, 0)
             raise Ends(
                 f"found {version} ({self.channel}{self.note}): installs between {start}:00 and {end}:00 (UPDATE_HOURS)"
             )
@@ -248,7 +253,7 @@ class Updater:
     def _start(self, index: Index, package: Path, back: bool) -> None:
         """The install, in a unit of its own."""
         version, attempts = index.version, work.Attempts(index.version)
-        if not unpack(package, work.package(version)):
+        if not unpack(package, work.unpacked(version)):
             raise Ends(f"ERROR {version}: package cannot be extracted")
         work.NOW.unlink(missing_ok=True)
         # said and counted first: the install, already running when systemd-run returns, writes its own after it
@@ -261,7 +266,7 @@ class Updater:
             raise Ends(
                 f"ERROR {version}: the install could not be started (systemd-run), tried again at the next check"
             )
-        work.github_answered().unlink(missing_ok=True)  # a failed one is tried again in ten minutes, not in hours
+        work.GITHUB_ANSWERED.unlink(missing_ok=True)  # a failed one is tried again in ten minutes, not in hours
         if back:
             events.event(f"software update: going back from {device.version()} to {version} (UPDATE_TO)")
 

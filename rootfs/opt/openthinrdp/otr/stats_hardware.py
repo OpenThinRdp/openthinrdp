@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from . import files, hardware, paths
+from . import hardware
 from .stats_log import Item, failed_checks
 
 USB_KINDS = {"0e": "camera", "0b": "smart-card", "01": "audio", "08": "storage", "07": "printer"}
@@ -20,17 +20,6 @@ def plugged() -> list[tuple[str, object]]:
     """The kinds of USB devices plugged now, never which device."""
     classes = sorted({c for u in hardware.usb() for c in u.interfaces})
     return [("usb", USB_KINDS[c]) for c in classes if c in USB_KINDS]
-
-
-def installation() -> list[tuple[str, object]]:
-    """A live stick: whether it keeps its settings. An installed system: whether Windows is beside it."""
-    if not hardware.live():
-        windows = "Windows Boot Manager" in (files.read(Path("/boot/grub/grub.cfg")) or "")
-        return [("alongside_windows", yes(windows))]
-    # why a stick keeps nothing (otr/install/stick.py): on, made, off, no-room, not-a-live-stick
-    why = re.sub("[^a-z ]", "", files.value(paths.PERSIST))[:20].replace(" ", "-")
-    saved = any(Path("/run/live/persistence").glob("*"))
-    return [("live_saved_settings", yes(saved)), ("live_persistence", why)]
 
 
 def test_results(report: str) -> list[Item]:

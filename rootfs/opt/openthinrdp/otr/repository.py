@@ -1,6 +1,7 @@
 """The repository of a maker whose program is not in Debian: signed with the maker's own key, looked at by the security
 updates too."""
 
+import http.client
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,7 +44,7 @@ class Repository:
         try:
             with urllib.request.urlopen(self.key, timeout=LONGEST) as answer:
                 key = answer.read()
-        except OSError as why:
+        except (OSError, http.client.HTTPException) as why:
             raise apt.Refused(f"its key could not be fetched: {why}") from why
         found = signed.openpgp_fingerprints(key)
         if not found or not set(found) <= set(self.pins):

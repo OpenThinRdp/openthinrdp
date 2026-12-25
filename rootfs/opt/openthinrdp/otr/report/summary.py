@@ -4,7 +4,7 @@ import re
 import time
 from calendar import timegm
 
-from .. import conf, elsewhere, files, paths
+from .. import conf, elsewhere, events, files, paths
 from .share import Share
 
 COLUMNS = (
@@ -38,7 +38,7 @@ def minutes_ago(report: dict[str, str], now: float) -> int:
         if report.get("UPDATED_UTC"):
             then = timegm(time.strptime(report["UPDATED_UTC"], "%Y-%m-%dT%H:%M:%SZ"))
         else:
-            then = time.mktime(time.strptime(report.get("UPDATED", ""), "%Y-%m-%d %H:%M:%S"))
+            then = time.mktime(time.strptime(report.get("UPDATED", ""), events.TIME))
     except ValueError:
         then = 0
     return int((now - then) / 60)
