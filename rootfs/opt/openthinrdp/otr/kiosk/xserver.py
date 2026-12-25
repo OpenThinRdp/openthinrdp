@@ -13,6 +13,7 @@ READY = 120  # seconds: a slow graphics card
 AGAIN = 10  # seconds before systemd may start the kiosk again: a start a second would never end
 ANY_NAME = 0xFFFF  # FamilyWild: the key is good whatever the name of the device becomes
 COOKIE = b"MIT-MAGIC-COOKIE-1"
+XORG = "/usr/lib/xorg/Xorg"
 
 
 class NoScreen(Exception):
@@ -46,7 +47,7 @@ async def start() -> asyncio.subprocess.Process:
     await asyncio.to_thread(screen, "release")
     reading, writing = os.pipe()
     server = await asyncio.create_subprocess_exec(
-        "/usr/lib/xorg/Xorg",
+        XORG,
         paths.DISPLAY,
         "vt1",
         "-keeptty",

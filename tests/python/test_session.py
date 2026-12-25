@@ -248,3 +248,40 @@ class Ended(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Remembered(unittest.TestCase):
+    """What an attempt leaves to the next ones."""
+
+    def judged(self, memory: Memory, code: int, stage: Stage, seconds: float, **facts: object) -> Next:
+        async def still_there() -> bool:
+            return False
+
+        attempt = Attempt(End(code, 0x1001A if code == 255 else 0), stage, seconds, **facts)  # type: ignore[arg-type]
+        return asyncio.run(judge(attempt, memory, 1000.0, still_there))
+
+    def test_a_vm_restarting_is_told_by_its_code(self) -> None:
+        self.assertEqual(reason(End(255, 0x1001A)), "VM restarting")
+
+    def test_two_refusals_in_a_row_wait_and_so_does_what_follows(self) -> None:
+        memory = Memory()
+        first = self.judged(memory, 147, Stage.ANSWERED, 3)
+        second = self.judged(memory, 147, Stage.ANSWERED, 3)
+        self.assertEqual((first.do, second.do, second.pause), (Step.RETRY, Step.WAIT, 0))
+        self.assertIs(self.judged(memory, 147, Stage.ANSWERED, 3).do, Step.WAIT)
+        self.assertIs(self.judged(memory, 147, Stage.STARTED, 3).do, Step.WAIT)
+        self.assertEqual(memory.refusals, 0)
+        self.judged(memory, 12, Stage.DESKTOP, 600)
+        self.assertFalse(memory.waiting)
+
+    def test_a_broker_that_does_not_answer_breaks_the_row_of_refusals(self) -> None:
+        memory = Memory()
+        self.judged(memory, 147, Stage.ANSWERED, 3)
+        then = self.judged(memory, 147, Stage.STARTED, 3)
+        self.assertEqual((then.do, then.problem, then.pause, memory.refusals), (Step.RETRY, "broker", 5, 0))
+
+    def test_closed_by_the_server_while_it_starts_waits_for_the_restart(self) -> None:
+        memory = Memory()
+        then = self.judged(memory, 1, Stage.WINDOW, 30, knows_desktop=True)
+        self.assertEqual((then.do, memory.waiting, memory.early_ends), (Step.WAIT, True, 1))
+        self.assertIs(self.judged(memory, 147, Stage.STARTED, 3).do, Step.WAIT)

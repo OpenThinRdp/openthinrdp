@@ -475,12 +475,16 @@ class Screens(unittest.TestCase):
         (self.folder / "report.md").write_text("# Report\n")
         self.patch((paths, "SELFTEST", self.folder / "report.md"))
         opened, closed = self.folder / "opened", self.folder / "closed-by-the-person"
+        over_after_the_person: list[bool] = []
+
+        async def screen(kiosk: state.Kiosk) -> None:
+            await text.check_hardware(kiosk)
+            over_after_the_person.append(closed.exists())
 
         async def person() -> None:
             await self.press("Send")
             while not opened.exists():
                 await asyncio.sleep(0.05)
-            await asyncio.sleep(1)
             (self.folder / "close").touch()
 
         for button, chosen in (("none", ""), ("browser", ""), ("kiosk", ""), ("none", "firefox")):
@@ -489,8 +493,9 @@ class Screens(unittest.TestCase):
                     left.unlink(missing_ok=True)
                 page = "https://intranet.example.test" if button == "kiosk" else ""
                 self.values.update(WEB_BUTTON=button, KIOSK_URL=page, BROWSER=chosen)
-                self.go(text.check_hardware, person())
-                self.assertTrue(closed.exists(), "the program ended under the person")
+                over_after_the_person.clear()
+                self.go(screen, person())
+                self.assertEqual(over_after_the_person, [True], "the screen did not wait for the person")
                 self.assertNotIn("--kiosk", opened.read_text())
 
     def test_where_only_some_sites_open_the_report_is_not_sent(self) -> None:

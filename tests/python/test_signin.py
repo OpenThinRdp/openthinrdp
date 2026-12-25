@@ -241,11 +241,19 @@ class SignIn(unittest.TestCase):
         """Read during a session with the password, or while a screen that does not ask for it was up: thrown away."""
         self.badge()
         self.answers["signin.find"] = client.Answer(lines=["password p1 carol", "kept"])
-        self.results = [Result.SIGN_IN]
+        self.results = [Result.SIGN_IN, Result.SIGN_IN]
         shown = self.session
+        looked: list[str] = []
+        request = self.request
+
+        async def asked(operation: str, **fields: object) -> client.Answer:
+            if operation == "signin.find":
+                looked.append(str(fields["secret"]))
+            return await request(operation, **fields)
 
         async def session(who: Who, *_: object) -> Result:
-            self.kiosk.badges.put_nowait("22222")  # not what ended it
+            if not self.sessions:
+                self.kiosk.badges.put_nowait("22222")  # not what ended it
             return await shown(who)
 
         async def person() -> None:
@@ -254,12 +262,15 @@ class SignIn(unittest.TestCase):
             while not self.sessions:
                 await asyncio.sleep(0.02)
             await self.see("badge")
-            await asyncio.sleep(0.5)
-            self.kiosk.changed.set()
+            self.kiosk.badges.put_nowait("33333")  # one kept would be looked up before this one
 
-        with mock.patch.object(signin.run, "session", session), mock.patch.object(signin.x11, "idle", lambda: 100.0):
+        with (
+            mock.patch.object(signin.run, "session", session),
+            mock.patch.object(signin.x11, "idle", lambda: 100.0),
+            mock.patch.object(client, "request", asked),
+        ):
             self.go(person(), times=2)
-        self.assertEqual(len(self.sessions), 1)
+        self.assertEqual(looked, ["11111", "33333"])
 
     def test_a_wrong_badge_waits(self) -> None:
         self.badge()
