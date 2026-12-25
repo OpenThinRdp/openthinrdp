@@ -1,14 +1,16 @@
 """What stays of a session after it: the log at shutdown, what a FreeRDP that hangs was doing."""
 
+import fcntl
 import os
 import shutil
 import socket
 import subprocess
 import sys
+import threading
 from unittest import mock
 
 from fakes import Device
-from otr import files, paths, shell
+from otr import events, files, paths, shell
 from otr.session import hang, keep_log
 
 
@@ -47,6 +49,40 @@ class KeepLog(Device):
         self.assertIn("last session log: could not be written: disk full", self.events())
         self.assertEqual(self.bundles, ["power-off"])
         self.assertIn(f" FreeRDP {os.getpid()} ", hang.REPORT.read_text())
+
+    def test_a_frozen_session_that_cannot_be_written_down_keeps_the_rest(self) -> None:
+        self.running = f"{os.getpid()}\n"
+        (self.run_folder / paths.SESSION_LOG).write_text("the log\n")
+        self.patch(hang, "REPORT", self.folder / "no/such/file")
+        keep_log.main()
+        self.assertIn("the log\n", keep_log.LAST.read_text())
+        self.assertEqual(self.bundles, ["power-off"])
+
+
+class Events(Device):
+    def test_a_lock_held_by_another_stops_nobody(self) -> None:
+        """The kiosk account writes the events too: whatever it does, root goes on."""
+        with paths.EVENTS.open("ab") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            writer = threading.Thread(target=events.event, args=("said all the same",), daemon=True)
+            writer.start()
+            writer.join(10)
+            stuck = writer.is_alive()
+        writer.join(10)
+        self.assertFalse(stuck)
+        self.assertIn("said all the same", self.events())
+
+    def test_once_on_a_full_disk_still_says_it(self) -> None:
+        with mock.patch.object(files, "write", side_effect=OSError(28, "No space left on device")):
+            events.once(self.folder / "mark", "refused")
+        self.assertIn("refused", self.events())
+
+    def test_a_log_of_few_huge_lines_is_cut_too(self) -> None:
+        paths.EVENTS.write_text("".join(f"{n} {'x' * 1_000_000}\n" for n in range(10)))
+        events.shorten()
+        kept = paths.EVENTS.read_text().splitlines()
+        self.assertLessEqual(paths.EVENTS.stat().st_size, events.LARGEST)
+        self.assertEqual([line.split()[0] for line in kept], ["7", "8", "9"])
 
 
 class Hang(Device):

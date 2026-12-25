@@ -7,7 +7,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 ENCODING = "utf-8"
 ERRORS = "surrogateescape"  # a byte that is not UTF-8 comes back out as it went in
@@ -42,8 +42,8 @@ def held(path: Path) -> bool:
     return False
 
 
-def _lock(f: IO[str], wait: float) -> bool:
-    """The lock of F taken, tried for WAIT seconds."""
+def lock(f: IO[Any], wait: float) -> bool:
+    """The lock of F taken, tried for WAIT seconds; it goes when F is closed."""
     end = time.monotonic() + wait
     while True:
         try:
@@ -59,7 +59,7 @@ def _lock(f: IO[str], wait: float) -> bool:
 def locked(path: Path, wait: float) -> Iterator[bool]:
     """One program at a time; False when another still holds the lock of PATH after WAIT seconds."""
     with open(path, "a", encoding="ascii") as f:  # what it holds is not ours to clear
-        yield _lock(f, wait)
+        yield lock(f, wait)
 
 
 def write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
