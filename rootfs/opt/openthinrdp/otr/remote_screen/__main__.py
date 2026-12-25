@@ -50,7 +50,8 @@ def credentials() -> tuple[str, str]:
     token = secrets.token_urlsafe(18)
     shutil.rmtree(FOLDER, ignore_errors=True)
     try:
-        FOLDER.mkdir(mode=0o755)
+        FOLDER.mkdir()
+        FOLDER.chmod(0o755)  # whatever the umask of root: the kiosk account reads its files
         for file, secret in ((PASSWORD, password), (TOKEN, token)):
             files.write(file, f"{secret}\n", 0o600)
             shutil.chown(file, paths.KIOSK_USER)

@@ -14,10 +14,9 @@ from typing import IO
 
 from . import conf, events, files, hardware, paths, shell
 from .settings import values
-from .usb import HID, MEDIA, SMARTCARD, SOUND, STORAGE, VIDEO, listed, only_storage
+from .usb import HID, SMARTCARD, SOUND, STORAGE, VIDEO, disks, listed, only_storage
 
 DEV = Path("/dev")
-MOUNTS = Path("/proc/self/mountinfo")
 # seconds after the window before FreeRDP takes a USB device: Windows starts the devices of a new session together with
 # its display, and one that hangs then makes it close the session
 USB_DELAY = 15
@@ -44,7 +43,6 @@ class UsbDevice:
     network: bool = False  # an adapter of the device: without it there is no session
     touch: bool = False  # its touches go through the RDP channel
     system: bool = False  # the running system is on it
-    camera: bool = False  # the Linux driver holds it: the camera channel can give it
     unbound: tuple[int, ...] = ()  # sound and video interfaces left without their driver
     node: str = ""  # /dev/bus/usb/BBB/DDD
 
@@ -56,20 +54,6 @@ class Devices:
     usb: str = ""  # the /usb option of FreeRDP
     serial: tuple[str, ...] = ()
     touch: bool = False
-
-
-def _system_ids() -> set[str]:
-    """The devices that hold the running system (root, boot partition, live medium): a mount outside /media."""
-    found = set()
-    for line in files.lines(files.read(MOUNTS) or ""):
-        words = line.split()
-        if (
-            len(words) > 4
-            and not words[4].startswith(MEDIA)
-            and (device := hardware.usb_above(hardware.SYS / "dev/block" / words[2]))
-        ):
-            found.add(hardware.usb_id(device))
-    return found
 
 
 def touch_ids() -> set[str]:
@@ -96,16 +80,13 @@ def _node(folder: Path) -> str:
 
 def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) -> UsbDevice:
     folder = found.path
-    interfaces, unbound, camera = [], [], False
+    interfaces, unbound = [], []
     for entry in sorted(folder.glob("*:*")):
         if not (kind := hardware.read(entry / "bInterfaceClass")):
             continue
         interfaces.append((kind, hardware.read(entry / "bInterfaceProtocol") if kind == HID else ""))
-        if kind in (SOUND, VIDEO):
-            driver = hardware.driver(entry)
-            camera = camera or (kind == VIDEO and driver == "uvcvideo")
-            if driver in ("", "usbfs"):
-                unbound.append(int(hardware.read(entry / "bInterfaceNumber") or "0", 16))
+        if kind in (SOUND, VIDEO) and hardware.driver(entry) in ("", "usbfs"):
+            unbound.append(int(hardware.read(entry / "bInterfaceNumber") or "0", 16))
     node = _node(folder)
     return UsbDevice(
         port=folder.name,
@@ -115,57 +96,80 @@ def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) ->
         network=network,
         touch=touch,
         system=system,
-        camera=camera,
         unbound=tuple(unbound),
         node=node,
     )
 
 
+def _of_the_system(found: hardware.Usb, blocks: set[str] | None) -> bool:
+    """BLOCKS: disks.system_blocks(). When they cannot be read, any storage may be the system's."""
+    if blocks is None:
+        return STORAGE in found.interfaces
+    return any(hardware.usb_of(hardware.SYS / "class/block" / block) == found.ident for block in blocks)
+
+
 def read_usb() -> list[UsbDevice]:
     """The USB devices plugged in now, hubs aside."""
     adapters = {hardware.usb_above(a) for a in hardware.SYS.glob("class/net/*/device")}
-    touch, system = touch_ids(), _system_ids()
+    touch, blocks = touch_ids(), disks.system_blocks()
     return [
-        _device(u, network=u.path.resolve() in adapters, touch=u.ident in touch, system=u.ident in system)
+        _device(u, network=u.path.resolve() in adapters, touch=u.ident in touch, system=_of_the_system(u, blocks))
         for u in hardware.usb()
     ]
+
+
+def _serves_here(device: UsbDevice) -> bool:
+    """An adapter, a touch screen, or "Hub Controller": the service chip of the hubs in some monitors, a driver error
+    in Windows."""
+    return device.network or device.touch or device.product == "Hub Controller"
 
 
 def goes_whole(device: UsbDevice, *, auto: bool) -> bool:
     """With no list: every device but those that are of use here. AUTO: a device that is only storage stays, as a
     drive."""
     kinds = (kind for kind, _ in device.interfaces)
-    # "Hub Controller": the service chip of the hubs in some monitors, a driver error in Windows
     return (
         not any(i in STAYS for i in device.interfaces)
-        and not device.network
-        and not device.touch
-        and device.product != "Hub Controller"
+        and not _serves_here(device)
         and not (auto and only_storage(kinds))
     )
 
 
-def usb_ids(devices: Sequence[UsbDevice], mode: str, named: set[str], local: set[str]) -> list[str]:
-    """The ids FreeRDP is given. NAMED = USB_REDIRECT, LOCAL = USB_LOCAL (stays here in every mode)."""
-    ruled = {d.id for d in devices if mode not in ("disks", "list") and goes_whole(d, auto=mode == "auto")}
-    # readers and the disk of the system never go, even when listed
+def kept_ids(devices: Sequence[UsbDevice], named: set[str], local: set[str], touched: set[str]) -> set[str]:
+    """What never goes to Windows. In every case USB_LOCAL, the disk of the system and the smart card readers; adapters,
+    touch screens and hub chips unless the site names them (NAMED = USB_REDIRECT). TOUCHED: the touch screens known,
+    unplugged ones too."""
     never = {d.id for d in devices if d.system or (SMARTCARD, "") in d.interfaces} | local
-    return sorted(i for i in (named | ruled) - never if re.fullmatch(values.USB_ID, i))
+    own = {d.id for d in devices if _serves_here(d)} | touched
+    return {i for i in never | (own - named) if re.fullmatch(values.USB_ID, i)}
 
 
-def usb_option(ids: Sequence[str], mode: str) -> str:
-    """ "list": those and no other, also when plugged in later. Else every device, also plugged in later, by FreeRDP's
-    filter (the classes of STAYS; storage too with disks and auto, which mount it here); a device that restarts in
-    another mode is passed again."""
-    listed = "#".join(ids)
+def usb_ids(devices: Sequence[UsbDevice], mode: str, named: set[str], kept: set[str]) -> list[str]:
+    """The ids FreeRDP is given. NAMED = USB_REDIRECT, KEPT = kept_ids()."""
+    ruled = {d.id for d in devices if mode not in ("disks", "list") and goes_whole(d, auto=mode == "auto")}
+    return sorted(i for i in (named | ruled) - kept if re.fullmatch(values.USB_ID, i))
+
+
+def usb_option(ids: Sequence[str], mode: str, kept: set[str]) -> str:
+    """ "list": those and no other, also when plugged in later. Else every device, also plugged in later, but the KEPT
+    ones ("not:") and by FreeRDP's filter (the classes of STAYS; storage too with disks and auto, which mount it here);
+    a device that restarts in another mode is passed again."""
+    named = "#".join(ids)
     if mode == "list":
-        return f"/usb:id:{listed},delay:{USB_DELAY}" if listed else ""
-    kept = "#08" if mode in ("disks", "auto") else ""
-    return f"/usb:auto{',id:' + listed if listed else ''},filter:03#09#0b#e0#01#0e{kept},delay:{USB_DELAY}"
+        return f"/usb:id:{named},delay:{USB_DELAY}" if named else ""
+    options = ["auto"]
+    if named:
+        options.append(f"id:{named}")
+    if kept:
+        options.append(f"not:{'#'.join(sorted(kept))}")
+    storage = "#08" if mode in ("disks", "auto") else ""
+    return f"/usb:{','.join(options)},filter:03#09#0b#e0#01#0e{storage},delay:{USB_DELAY}"
 
 
-def serial_ports() -> tuple[str, ...]:
-    return tuple(str(p) for pattern in ("ttyUSB*", "ttyACM*", "ttyS0") for p in sorted(DEV.glob(pattern)))
+def serial_ports(whole: Sequence[str]) -> tuple[str, ...]:
+    """The ports given as COM ports: not those of an adapter that goes to Windows WHOLE, which takes its driver."""
+    ports = (p for pattern in ("ttyUSB*", "ttyACM*", "ttyS0") for p in sorted(DEV.glob(pattern)))
+    return tuple(str(p) for p in ports if hardware.usb_of(hardware.SYS / "class/tty" / p.name / "device") not in whole)
 
 
 def _connect(device: IO[bytes], interfaces: Sequence[int]) -> str:
@@ -213,9 +217,10 @@ async def gather(settings: conf.Layers, reclaimed: set[str]) -> Devices:
     devices = read_usb()
     if await reclaim(devices, reclaimed):
         devices = read_usb()
-    mode = settings.get("USB_MODE")
-    ids = usb_ids(devices, mode, listed(settings, "USB_REDIRECT"), listed(settings, "USB_LOCAL"))
-    return Devices(usb_option(ids, mode), serial_ports(), bool(touch_ids()))
+    mode, named, touched = settings.get("USB_MODE"), listed(settings, "USB_REDIRECT"), touch_ids()
+    kept = kept_ids(devices, named, listed(settings, "USB_LOCAL"), touched)
+    ids = usb_ids(devices, mode, named, kept)
+    return Devices(usb_option(ids, mode, kept), serial_ports(ids), bool(touched))
 
 
 async def sound() -> str:

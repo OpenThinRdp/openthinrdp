@@ -5,7 +5,7 @@ import socket
 import time
 from dataclasses import dataclass
 
-from .. import client, conf, connect, events, paths, texts
+from .. import client, conf, connect, elsewhere, events, paths, texts
 from ..freerdp import Desk, Who
 from ..settings import central, values
 from ..texts import Texts
@@ -199,6 +199,14 @@ async def help_screen(person: Person, desk: Desk, computer: str, found: str, cod
     return await person.ask(message, buttons)
 
 
+async def _forget_remembered(who: Who) -> None:
+    """A refusal is about the password remembered only when it was that one, for that user: anyone at the keyboard can
+    have another refused."""
+    user, tab, password = (await client.request("password.get")).text.partition("\t")
+    if tab and password == who.secret and elsewhere.account(user) == elsewhere.account(who.user):
+        await client.request("password.forget")
+
+
 async def refused(person: Person, desk: Desk, who: Who, word: str, why: str) -> str:
     """The user or the password refused: never tried again, the attempts would lock the account. The connection help
     shown, or ""."""
@@ -207,7 +215,7 @@ async def refused(person: Person, desk: Desk, who: Who, word: str, why: str) -> 
         key = "SIGNIN_REFUSED"
     else:
         events.event(f"sign-in refused for {who.user} ({why})")
-        await client.request("password.forget")
+        await _forget_remembered(who)
         key = f"C_{word}"
     # without a domain the Microsoft account and the PIN of Windows Hello are the usual cause: its steps
     if key == "C_INVALID" and central.setup_kind(conf.Layers()) != "domain":

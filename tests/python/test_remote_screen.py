@@ -3,6 +3,7 @@ ends."""
 
 import contextlib
 import io
+import os
 import shutil
 import socket
 import stat
@@ -253,6 +254,14 @@ class Started(Room):
         for name in ("vnc.pass", "token"):
             file = (self.secret / name).lstat()
             self.assertEqual((file.st_mode, Path(self.secret / name).owner()), (stat.S_IFREG | 0o600, "kiosk"))
+
+    def test_the_kiosk_reads_the_folder_whatever_the_umask_of_root(self) -> None:
+        before = os.umask(0o077)
+        try:
+            self.start()
+        finally:
+            os.umask(before)
+        self.assertEqual(stat.S_IMODE(self.secret.stat().st_mode), 0o755)
 
     def test_a_unit_that_ends_by_itself_and_is_cleaned_up_after(self) -> None:
         _, said = self.start()

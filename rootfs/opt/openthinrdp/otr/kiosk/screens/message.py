@@ -96,7 +96,7 @@ class Screens:
                 below.append(label(message.small, "small"))
             if buttons:
                 below.append(actions(page, buttons, halign=Gtk.Align.CENTER, margin_top=dp(8)))
-            page.show(*below)
+            page.show(*below, escape=message.left)
             # one button says something and asks nothing: left alone it goes, as a page goes back
             page.left = "" if len(buttons) == 1 else message.left
             return await page.wait(seconds, "")

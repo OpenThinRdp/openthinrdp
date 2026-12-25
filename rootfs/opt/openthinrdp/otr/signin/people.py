@@ -56,12 +56,12 @@ def enrolled() -> list[Person]:
     return [person for folder in _in_place() if (person := _enrolled(folder))]
 
 
-def find(tag: str, user: str) -> Person | None:
-    """Who has this fingerprint and this user, or the one that is given; nobody for neither."""
+def find(tag: str, user: str) -> list[Person]:
+    """Who has this fingerprint and this user, or the one that is given; nobody for neither. Several only by the user
+    typed: two may sign in as one Windows user, each with their own PIN."""
     if not (tag or user):
-        return None
-    found = (person for person in enrolled() if person.tag == tag)
-    return next((person for person in found if user.lower() in ("", person.user.lower())), None)
+        return []
+    return [person for person in enrolled() if person.tag == tag and user.lower() in ("", person.user.lower())]
 
 
 def taken(tag: str, ident: str) -> bool:

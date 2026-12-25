@@ -61,6 +61,22 @@ class Rules(unittest.TestCase):
             self.assertEqual(of_firefox["WebsiteFilter"], {"Block": ["file:///*"]})
             self.assertTrue(of_firefox["BlockAboutConfig"] and of_firefox["BlockAboutProfiles"])
 
+    def test_firefox_has_the_rules_the_others_always_have(self) -> None:
+        chromium, firefox = policy.chromium(fakes.layers()), policy.firefox(fakes.layers())
+        for theirs, ours, value in (
+            ("AllowFileSelectionDialogs", "AllowFileSelectionDialogs", False),
+            ("DownloadRestrictions", "DownloadDirectory", "/tmp/downloads"),
+            ("DownloadRestrictions", "PromptForDownloadLocation", False),
+            ("AutoplayAllowed", "Permissions", {"Autoplay": {"Default": "block-audio-video", "Locked": True}}),
+            ("TranslateEnabled", "TranslateEnabled", False),
+            ("PromotionalTabsEnabled", "UserMessaging", policy.FIREFOX_ALWAYS["UserMessaging"]),
+            ("URLBlocklist", "BlockAboutSupport", True),
+            ("ExtensionInstallBlocklist", "BlockAboutAddons", True),
+        ):
+            with self.subTest(ours):
+                self.assertIn(theirs, chromium)
+                self.assertEqual(firefox.get(ours), value)
+
     def test_written_for_every_browser_with_the_authorities(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)

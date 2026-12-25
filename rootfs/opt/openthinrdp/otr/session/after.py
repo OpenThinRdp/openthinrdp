@@ -46,6 +46,7 @@ STARTING = 300  # seconds: a machine that restarts to finish its updates does it
 EARLY_ENDS = 3  # times a machine may do that before it is taken for an administrator who switches it off
 WITHOUT_UDP = 3  # sessions without UDP, when only UDP is allowed, before it is said
 SERVER_AGAIN = 300  # seconds in which an end by the server after a reconnection counts as a drop only once
+SOON_AFTER_RECONNECTION = 120  # seconds: an end by the server within them may be the server closing the session again
 
 
 class Outcome(enum.Enum):
@@ -72,7 +73,7 @@ class Hand(enum.Enum):
     TIMEOUT = enum.auto()  # no desktop in time
     NO_UDP = enum.auto()  # without UDP, the only transport allowed
     STUCK = enum.auto()  # the watchdog: FreeRDP said nothing any more
-    AGAIN = enum.auto()  # to open it again at once: the time changed, or a webcam
+    AGAIN = enum.auto()  # to open it again at once: the time changed
 
 
 @dataclass(frozen=True)
@@ -193,7 +194,8 @@ async def _was_open(attempt: Attempt, memory: Memory, now: float, still_there: C
         return _wait_or(memory, Next(Step.RETRY, problem="vm", pause=2, how=How.NOT_READY))
     if end.code == BY_THE_SERVER:
         # the server also sends it when it closes a session just opened again after a drop: one more drop, but only once
-        if attempt.reconnection and attempt.seconds < 120 and now - memory.by_server_at > SERVER_AGAIN:
+        soon = attempt.reconnection and attempt.seconds < SOON_AFTER_RECONNECTION
+        if soon and now - memory.by_server_at > SERVER_AGAIN:
             memory.by_server_at = now
             return Next(Outcome.DROPPED, how=How.ONCE_MORE)
         if await still_there():

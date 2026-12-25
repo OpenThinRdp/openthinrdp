@@ -6,6 +6,7 @@ With OTR_SHOTS=folder each screen is also photographed there.
 
 import asyncio
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -696,6 +697,18 @@ class Screens(unittest.TestCase):
         self.assertEqual(self.by_itself(lambda kiosk: kiosk.screens.ask(said, [Button("ok", "OK")])), "")
         self.patch((settings.connect, "diagnose", mock.AsyncMock(return_value="off")))
         self.assertFalse(self.by_itself(lambda kiosk: settings._check(kiosk, "pc.example.test")))
+
+    async def escape(self, words: str) -> None:
+        """The Esc key on the screen whose button has these words."""
+        shown = await self.see(words, Gtk.Button)
+        await self.until(shown.has_focus)
+        subprocess.run(["xdotool", "key", "Escape"], check=True)  # a real one: GTK drops one made by hand
+
+    def test_a_screen_with_a_way_back_takes_esc(self) -> None:
+        said = Message("warn", "No network", "Cable out", left="cancel")
+        buttons = [Button("cancel", "Cancel", main=True)]
+        asked = lambda kiosk: kiosk.screens.ask(said, buttons, seconds=20)
+        self.assertEqual(self.go(asked, self.escape("Cancel")), "cancel")
 
     async def stays(self, words: str) -> None:
         """Still there after many looks at a device nobody touches: then pressed."""

@@ -51,11 +51,12 @@ def _tries() -> attempts.Attempts:
     return tried
 
 
-def _person(user: str, secret: str, primary: Path, work: Path, *, by_name: bool) -> people.Person | None:
+def _people(user: str, secret: str, primary: Path, work: Path, *, by_name: bool) -> list[people.Person]:
+    """Those whose secret it may be."""
     if by_name:
-        return people.find("", user) if PIN.fullmatch(secret) else None
+        return people.find("", user) if PIN.fullmatch(secret) else []
     name = names(secret)
-    return people.find(fingerprint.of(name, primary, work), user) if name else None
+    return people.find(fingerprint.of(name, primary, work), user) if name else []
 
 
 def _opened(person: people.Person, secret: str, primary: Path, work: Path) -> bytes | None:
@@ -70,6 +71,16 @@ def _opened(person: people.Person, secret: str, primary: Path, work: Path) -> by
         raise
 
 
+def _whose_it_opens(
+    candidates: list[people.Person], secret: str, primary: Path, work: Path
+) -> tuple[people.Person, bytes] | None:
+    """Each tried in turn, until the secret opens what is kept for one."""
+    for person in candidates:
+        if (opened := _opened(person, secret, primary, work)) is not None:
+            return person, opened
+    return None
+
+
 def find(named: str, secret: str, work: Path) -> bytes:
     """ "KIND ID USER", a line, and the credential: the PIN of the key, or the password. Under LOCK: tries at the same
     moment would each count one more from the same number, and the limits never be reached."""
@@ -80,16 +91,17 @@ def find(named: str, secret: str, work: Path) -> bytes:
     try:
         tried = _tries()
         primary = tpm.primary(work)
-        person = _person(user, secret, primary, work, by_name=named_by_user(settings))
-        opened = _opened(person, secret, primary, work) if person else None
+        candidates = _people(user, secret, primary, work, by_name=named_by_user(settings))
+        found = _whose_it_opens(candidates, secret, primary, work)
     except fingerprint.Lost as why:
         event("the TPM was cleared, or is another one: nobody can sign in until the manager enrols everybody again")
         raise Refused(6, "") from why
     except tpm.Failed as why:
         event(f"the TPM did not answer ({why})")
         raise Refused(6, "") from why
-    if not person or opened is None:
-        raise _nobody(person.user if person else user, tried)
+    if not found:  # one wrong one, however many were tried
+        raise _nobody(candidates[0].user if candidates else user, tried)
+    person, opened = found
     tried.got_in()
     event(f"{person.id} for {person.user}")
     return files.to_bytes(f"{person.kind} {person.id} {person.user}\n") + opened + b"\n"

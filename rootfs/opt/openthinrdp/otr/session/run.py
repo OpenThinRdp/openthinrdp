@@ -14,7 +14,7 @@ from ..settings import central, values
 from ..tasks import first
 from . import after, shell_seen, tell, watch
 from .after import Attempt, Hand, How, Memory, Next, Outcome, Step
-from .person import Message, Person, ok
+from .person import Button, Message, Person, ok
 from .progress import End, Stage
 from .site_scripts import script_event
 from .waits import NETWORK, Cancelled, Waits
@@ -106,7 +106,10 @@ class _Attempts:
         )
         self.code = None
         events.event(f"attempt {self.count} for {self.who.user}: no network ({what})")
-        await self.person.ask(Message("warn", t.show("E_NET"), t.show(key, str(self.count), str(self.most))), seconds=5)
+        said = Message("warn", t.show("E_NET"), t.show(key, str(self.count), str(self.most)), left="cancel")
+        if await self.person.ask(said, [Button("cancel", t.show("CANCEL"), main=True)], seconds=5) == "cancel":
+            events.event(f"waiting for the network cancelled by the user after attempt {self.count}")
+            raise Cancelled
         return Next(Step.RETRY, problem=problem)
 
     async def _judge(self, settings: conf.Layers) -> Next:

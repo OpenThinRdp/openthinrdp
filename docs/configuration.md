@@ -97,10 +97,20 @@ RDP_GATEWAY=rdgateway.example.com
 |---|---|---|
 | `USB_MODE` | `all` | `all` = every device except keyboard, mouse, touch screen, hub, Bluetooth adapter, network adapter, smart card reader, webcam and USB headset goes to Windows as a whole device (RemoteFX USB redirection). `disks` = USB sticks stay on the thin client, are mounted there and appear in Windows as redirected drives (`\\tsclient`), also when plugged in during a session (since 0.1.7). `auto` = device by device: a device that is only storage (every interface mass storage: a stick, a card reader, a disk) as a drive, as with `disks`; a device with storage and something else (an instrument with a serial port, a key with its own Windows driver) whole, as with `all`, so that its driver gets all of it. Plugged in during a session, `auto` works as `disks`: FreeRDP's filter sees a class on any interface, so a device with storage and something else stays here too. `list` (0.3.14) = only the devices listed in `USB_REDIRECT` go to Windows, whole, also when plugged in during a session; nothing else does, and no USB stick appears as a drive unless its `VID:PID` is in `USB_LOCAL`. For sites where USB storage must not reach the session: keyboard, mouse and touch screen keep working on the device, sound devices and webcams through their own channels |
 | `USB_REDIRECT` | | `VID:PID` list always passed whole, in every mode (smart card readers excepted: they always go through the smart card channel) |
-| `USB_LOCAL` | | `VID:PID` list never passed whole, in every mode: their storage appears in Windows as a drive (a stick that should be a drive while `USB_MODE=all`). Wins over `USB_REDIRECT`. The manager sets it from the peripherals of a device |
+| `USB_LOCAL` | | `VID:PID` list never passed whole, in every mode, also plugged in during a session: their storage appears in Windows as a drive (a stick that should be a drive while `USB_MODE=all`). Wins over `USB_REDIRECT`. The manager sets it from the peripherals of a device |
 | `CAMERA_H264` | `off` | `on` = the H.264 a webcam produces itself goes to Windows as it is (no work here, but no frame can be dropped: a late one holds the next); `off` = the webcam is read in MJPEG and encoded here, where a frame that comes late is dropped and the picture keeps up |
 | `CAMERA_HWACCEL` | `on` | the webcam encoded on the video engine of the processor (Intel Quick Sync, VA-API); `off` = on the processor itself. Without a video engine it falls back to the processor |
 | `CAMERA_MAX` | `auto` | the largest resolution of the webcam offered to Windows, which picks the largest it is offered: `auto` = 1080p when the video engine encodes H.264, else 720p; `720p`, `1080p`, `max` (the largest of the webcam, 2K and more) |
+
+What stays here stays also when it is plugged in during a session (0.5.0): the devices of `USB_LOCAL`, smart card
+readers, network adapters (also one the device had not seen before), the touch screens it has seen and the disk the
+system runs from.
+That disk is never mounted, ejected or written as a stick either, and while the device cannot read which disks it
+runs from, no USB storage is touched.
+
+A USB serial adapter is a COM port of the session (COM1, COM2..., the built-in port too) as long as it stays on the
+thin client. One that goes to Windows whole (`USB_MODE=all` or `auto`, `USB_REDIRECT`) is not also a COM port: Windows
+drives it with its own driver. To have it as a COM port instead, put its `VID:PID` in `USB_LOCAL`.
 
 A USB stick passed whole (`USB_MODE=all`) gets its drive letter from Windows inside the session of the user it is
 redirected to, as on a physical PC. That letter is not visible to services or to other sessions, so a tool running

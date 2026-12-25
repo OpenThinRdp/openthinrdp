@@ -64,7 +64,18 @@ class Session(Device):
         self.sign_in()
         self.assertEqual([a for a in self.asked if a[0].startswith("script.")], [])
 
+    def remembered(self, kept: str) -> None:
+        """What otrd answers when asked for the password remembered: "user<TAB>password"."""
+        answer = client.Answer(lines=kept.splitlines())
+
+        def ask(operation: str, **fields: object) -> client.Answer:
+            self.otrd(operation, **fields)
+            return answer
+
+        self.patch(client, "ask", ask)
+
     def test_a_refused_password_is_never_tried_again(self) -> None:
+        self.remembered(f"frank\t{PASSWORD}")
         for code, word in ((134, "INVALID"), (135, "LOCKED"), (148, "EXPIRED")):
             with self.subTest(code):
                 (self.folder / "runs").unlink(missing_ok=True)
@@ -72,6 +83,29 @@ class Session(Device):
                 self.assertEqual(self.sign_in(), Result.SIGN_IN)
                 self.assertEqual((self.runs(), self.person.asked), (1, [("", f"C_{word}")]))
                 self.assertIn(("password.forget", {}), self.asked)
+
+    def test_only_the_password_remembered_refused_for_its_user_is_forgotten(self) -> None:
+        self.turns(CONNECTING + ended(132))
+        for kept, forgotten in (
+            (f"frank\t{PASSWORD}", True),
+            (f"EXAMPLE\\Frank\t{PASSWORD}", True),
+            (f"frank@example.test\t{PASSWORD}", True),
+            (f"till\t{PASSWORD}", False),
+            ("frank\tanother one", False),
+            ("", False),
+        ):
+            with self.subTest(kept):
+                self.asked.clear()
+                self.remembered(kept)
+                self.sign_in()
+                self.assertEqual(("password.forget", {}) in self.asked, forgotten)
+
+    def test_the_wait_for_a_cable_has_a_way_back(self) -> None:
+        connect.lacking.return_value = "none"  # type: ignore[attr-defined]
+        person = Person(["cancel"])
+        self.assertEqual(self.sign_in(person), Result.SIGN_IN)
+        self.assertEqual((len(person.asked), self.runs()), (1, 0))
+        self.said("waiting for the network cancelled by the user after attempt 1")
 
     def test_a_password_with_a_line_break_is_not_given(self) -> None:
         self.turns(ended(0))

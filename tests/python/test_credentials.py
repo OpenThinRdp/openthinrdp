@@ -165,7 +165,7 @@ class Room(Device):
         return self.ask("status")[1].splitlines()
 
     def wrong(self, times: int) -> None:
-        self.fails.write_text(f"{times} 0\n")
+        self.fails.write_text(f"{times} {times} 0 {int(time.time())}\n")
 
     def counted(self) -> str:
         return next(line for line in self.status() if line.startswith("fails=")).removeprefix("fails=")
@@ -391,6 +391,15 @@ class Counted(Room):
         self.assertEqual(self.counted(), "8")
         self.assertIn("wait=0", self.status())
 
+    def test_an_hour_is_3600_seconds_and_a_new_count_starts_at_nothing(self) -> None:
+        with mock.patch.object(time, "time", return_value=1_000_000):
+            self.assertEqual(self.counted(), "0")
+            self.find("000000")
+        self.assertIn("(1 wrong in a row, 1 in all)", self.events())
+        for seconds, counted in ((3599, "1"), (3600, "0")):
+            with mock.patch.object(time, "time", return_value=1_000_000 + seconds):
+                self.assertEqual(self.counted(), counted)
+
     def test_one_wrong_one_is_forgiven_every_hour(self) -> None:
         start = time.time()
         for _ in range(3):
@@ -407,7 +416,7 @@ class Counted(Room):
 
     def test_a_clock_put_back_never_makes_a_wait_longer_than_its_own(self) -> None:
         """A wrong one counted with the clock years ahead: the wait is the one of the fifth, from now."""
-        self.fails.write_text("5 32000000000\n-\n")
+        self.fails.write_text("5 5 32000000000 32000000000\n-\n")
         code, seconds = self.find("482691")
         self.assertEqual(code, 4)
         self.assertLessEqual(int(seconds), 60)
@@ -470,6 +479,14 @@ class CountedByTheTpm(Room):
         self.assertEqual(self.find("5555", "rossi"), (0, "password rossi ROSSI\nPw\n"))
         self.assertEqual((self.find("5556", "Rossi")[0], self.find("5555")[0]), (3, 3))
         self.assertEqual(self.tpm.wrong, 1)
+
+    def test_two_people_of_one_windows_user_each_with_their_own_pin(self) -> None:
+        self.settings(SIGNIN="pin", SIGNIN_DESKTOP="personal")
+        for ident, pin in (("first", "1111"), ("second", "2222")):
+            self.assertEqual(self.enrol(ident, pin, "SHARED", f"Pw.{ident}"), 0)
+        self.assertEqual(self.find("2222", "shared"), (0, "password second SHARED\nPw.second\n"))
+        self.assertEqual(self.find("1111", "SHARED"), (0, "password first SHARED\nPw.first\n"))
+        self.assertEqual((self.find("3333", "shared")[0], self.counted()), (3, "1"))  # tried on both, counted once
 
     def test_the_last_tries_are_for_the_secrets_of_the_device(self) -> None:
         """A TPM that reached its limit does not open the password of the folder either."""
