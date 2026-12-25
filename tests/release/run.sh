@@ -1,13 +1,6 @@
 #!/bin/bash
 # The release suite: every check of a release that a machine can make. Runs on a Linux test machine with KVM.
-#   tests/release/run.sh -p <update package folder> -i <iso> [-f "<old version> ..."] [-o <scenario>] [-j <n>]
-#     [-w <folder>]
-#     -p  out/update-<version> of management/publish/make-update.sh (made without -k: the signing comes after)
-#     -i  the ISO of the release to install from; the ISOs of the old versions are looked for next to it
-#     -f  versions the updates start from (default: LAST_RELEASE below, 0.4.3, 0.3.15)
-#     -o  only the scenarios whose name matches this pattern (the report then does not allow signing)
-#     -j  at most <n> VMs of 2 GB at once (default 3)
-#     -w  work folder: cache of installed disks, logs (default $OTR_RT_WORK or ~/otr-release-tests)
+# Its options: run.sh without any (usage below).
 # Result: out/report-<version>.json (or $OTR_RT_REPORT) and a table. Exit 0 only when everything ran and passed.
 set -euo pipefail
 REL=$(dirname "$(readlink -f "$0")")
@@ -16,12 +9,14 @@ usage() {
   cat <<'USAGE'
 The release suite: every check of a release that a machine can make. Runs on a Linux test machine with KVM.
   tests/release/run.sh -p <update package folder> -i <iso> [-f "<old version> ..."] [-o <scenario>] [-j <n>]
-    [-w <folder>]
+    [-w <folder>] [-r <run folder>]
     -p  out/update-<version> of management/publish/make-update.sh (made without -k: the signing comes after)
     -i  the ISO of the release to install from; the ISOs of the old versions are looked for next to it
     -f  versions the updates start from (default: LAST_RELEASE below, 0.4.3, 0.3.15)
     -o  only the scenarios whose name matches this pattern (the report then does not allow signing)
     -j  at most <n> VMs of 2 GB at once (default 3)
+    -r  a finished run again (its "logs in"): only the scenarios of -o, on the same ISO and package; the others keep
+        their result, and the report allows signing as that of a whole run
     -w  work folder: cache of installed disks, logs (default $OTR_RT_WORK or ~/otr-release-tests)
 USAGE
   exit 2
@@ -35,7 +30,8 @@ OLD=$FROM
 ONLY=""
 J=3
 WORK=${OTR_RT_WORK:-$HOME/otr-release-tests}
-while getopts "p:i:f:o:j:w:" o; do
+AGAIN=""
+while getopts "p:i:f:o:j:w:r:" o; do
   case $o in
     p) PKG=$OPTARG ;;
     i) ISO=$OPTARG ;;
@@ -43,6 +39,7 @@ while getopts "p:i:f:o:j:w:" o; do
     o) ONLY=$OPTARG ;;
     j) J=$OPTARG ;;
     w) WORK=$OPTARG ;;
+    r) AGAIN=$OPTARG ;;
     *) usage ;;
   esac
 done
@@ -85,14 +82,19 @@ fi
       "build both from the same sources"
     exit 2
   }
-RUN=$WORK/runs/$(date +%Y%m%d-%H%M%S)-$$
+RUN=${AGAIN:-$WORK/runs/$(date +%Y%m%d-%H%M%S)-$$}
+if [ -n "$AGAIN" ] && { [ -z "$ONLY" ] || [ "$(cat "$AGAIN/images" 2>/dev/null)" != "$ISO_SHA $PKG_SHA" ]; }; then
+  echo "-r needs -o, and the run of this very ISO and package"
+  exit 2
+fi
 CACHE=$WORK/cache
 mkdir -p "$RUN" "$CACHE"
 REPORT=${OTR_RT_REPORT:-$ROOT/out/report-$V.json}
 mkdir -p "$(dirname "$REPORT")"
 # the old report of this version must not let through what this run is about to judge
 rm -f "${REPORT:?}"
-ssh-keygen -q -t ed25519 -N '' -f "$RUN/key"
+echo "$ISO_SHA $PKG_SHA" >"$RUN/images"
+[ -f "$RUN/key" ] || ssh-keygen -q -t ed25519 -N '' -f "$RUN/key"
 ISOS=$(dirname "$ISO")
 export PKG ISO ISO_SHA ISOS V CACHE KEY=$RUN/key
 
@@ -106,8 +108,10 @@ for f in "$REL"/scenarios/*.sh; do
   else LIST+=("$n $n.sh"); fi
 done
 for o in $FROM; do [[ " $OLD " == *" $o "* ]] || ALL=0; done
+NAMES=()
+for l in "${LIST[@]}"; do NAMES+=("${l%% *}"); done
 if [ -n "$ONLY" ]; then
-  ALL=0
+  [ -n "$AGAIN" ] || ALL=0
   SEL=()
   # shellcheck disable=SC2053   # a pattern is meant
   for l in "${LIST[@]}"; do [[ ${l%% *} == $ONLY ]] && SEL+=("$l"); done
@@ -115,11 +119,16 @@ if [ -n "$ONLY" ]; then
     echo "no scenario matches $ONLY"; exit 2
   }
   LIST=("${SEL[@]}")
+  [ -n "$AGAIN" ] || {
+    NAMES=()
+    for l in "${LIST[@]}"; do NAMES+=("${l%% *}"); done
+  }
 fi
 
 . "$REL/lib/common.sh"
 one() {
   local name=$1 file=$2 arg=${3:-} S=$RUN/$1 t0=$SECONDS limit rc=0 status
+  rm -rf "${S:?}" # of the run before (-r)
   mkdir -p "$S"
   limit=$(sed -n 's/^# limit=//p' "$REL/scenarios/$file" | head -1)
   S=$S timeout -k 60 "${limit:-1800}" bash "$REL/lib/scenario.sh" "$file" $arg >"$S/log" 2>&1 || rc=$?
@@ -141,8 +150,6 @@ for l in "${LIST[@]}"; do
   one $l &
 done
 wait
-NAMES=()
-for l in "${LIST[@]}"; do NAMES+=("${l%% *}"); done
 python3 "$REL/lib/report.py" write "$REPORT" "$RUN" --version "$V" \
   --commit "$COMMIT" \
   --iso "$ISO_SHA" --package "$PKG_SHA" --complete "$ALL" --old "$OLD" --seconds "$((SECONDS - START))" "${NAMES[@]}"
