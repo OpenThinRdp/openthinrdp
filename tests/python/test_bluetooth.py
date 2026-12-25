@@ -26,6 +26,7 @@ class Page(unittest.TestCase):
         self.dir = Path(folder.name)
         (self.dir / "hci0").mkdir()
         self.asked: list[str] = []
+        self.ran: list[str] = []
         self.said: list[str] = []
         self.says = {
             "devices": (0, LISTED),
@@ -40,7 +41,7 @@ class Page(unittest.TestCase):
                 (bluetooth, "LOCK_WAIT", 0),
                 (bluetooth, "bluetoothctl", self.ctl),
                 (bluetooth, "started_by_kiosk", lambda: False),
-                (bluetooth.shell, "succeeds", lambda *_: True),
+                (bluetooth.shell, "succeeds", lambda *c: self.ran.append(" ".join(c)) or True),
                 (bluetooth.need, "install", lambda _: True),
                 (bluetooth.shutil, "which", lambda _: "/usr/bin/bluetoothctl"),
                 (bluetooth.events, "event", self.said.append),
@@ -90,6 +91,15 @@ class Page(unittest.TestCase):
                 found, shown = self.run_it("remove", MAC)
                 self.assertEqual((found, bool(shown)), (result, bool(result)))
         self.assertEqual(self.said[0], f"Bluetooth: {MAC} removed")
+
+    def test_a_list_not_given_is_not_an_empty_one(self) -> None:
+        self.says["devices Paired"] = (1, "")
+        self.assertEqual(self.run_it("remove", MAC)[0], 0)
+        self.assertNotIn("systemctl disable bluetooth", self.ran)
+        self.assertEqual(self.run_it("scan"), (1, ""))
+        self.says["devices Paired"] = (0, "")
+        self.run_it("remove", MAC)
+        self.assertIn("systemctl disable bluetooth", self.ran)
 
     def test_busy_no_adapter_and_wrong_pin(self) -> None:
         with files.locked(self.dir / "lock", 0):

@@ -1,6 +1,7 @@
 """The network as the settings say, a step of otr/apply.py: networkd, the Wi-Fi and 802.1X."""
 
 import shutil
+import sys
 from pathlib import Path
 
 from .. import conf, events, files, paths, shell, steps
@@ -8,6 +9,9 @@ from . import render as text
 from . import RECORD, carrier, dot1x, run, switched, wired, wireless
 
 NETDIR = Path("/etc/systemd/network")
+ASIDE = paths.STATE / "networkd"  # on the old network: what networkd is to be given, out of its sight
+FILES = "??-otr-*.network"
+CABLE = "openthinrdp-cable.path"  # a cable moved: the fixed address after it
 WIFI_ON = paths.STATE / "wifi-on"  # read by openthinrdp-wifi@.service, also before anything applies the settings
 
 
@@ -19,17 +23,28 @@ def _fixed_nic(settings: conf.Layers) -> str:
     return next((nic for nic in adapters if carrier(nic)), "") or next(iter(adapters), "")
 
 
-def write(settings: conf.Layers) -> bool:
-    """True when a file of networkd changed."""
+def write(settings: conf.Layers, folder: Path) -> bool:
+    """The files of networkd in FOLDER. True when one changed."""
     wanted = text.networks(settings, _fixed_nic(settings))
-    NETDIR.mkdir(parents=True, exist_ok=True)
-    stale = [f for f in NETDIR.glob("??-otr-*.network") if f.name not in wanted]
+    folder.mkdir(parents=True, exist_ok=True)
+    stale = [f for f in folder.glob(FILES) if f.name not in wanted]
     for file in stale:
         file.unlink()
-    new = {name: t for name, t in wanted.items() if files.read(NETDIR / name) != t}
-    for name, content in new.items():
-        files.write(NETDIR / name, content)
-    return bool(stale or new)
+    changed = [files.update(folder / name, content) for name, content in wanted.items()]
+    return bool(stale or any(changed))
+
+
+def put_aside() -> None:
+    """Out of networkd's sight: started for the VPN on the old network, it would take the adapters too."""
+    for file in NETDIR.glob(FILES):
+        ASIDE.mkdir(parents=True, exist_ok=True)
+        file.replace(ASIDE / file.name)
+
+
+def follow(settings: conf.Layers) -> None:
+    """networkd told when its files change."""
+    if write(settings, NETDIR):
+        shell.checked(run("networkctl", "reload"))
 
 
 def wifi_units(settings: conf.Layers) -> None:
@@ -45,12 +60,12 @@ def wifi_units(settings: conf.Layers) -> None:
 def _networkd(settings: conf.Layers) -> None:
     """On the old network nothing of it is touched: it stays as it was until the switch (migrate.py) at the next start,
     which takes the settings of now; also after a switch that failed with others."""
-    known = any(NETDIR.glob("??-otr-*.network"))
-    changed = write(settings)
     if switched():
-        if changed:
-            shell.checked(run("networkctl", "reload"))
-    elif changed and known:
+        follow(settings)
+        return
+    put_aside()
+    known = any(ASIDE.glob(FILES))
+    if write(settings, ASIDE) and known:
         RECORD.unlink(missing_ok=True)
         events.event("network: the new settings take effect at the next start of the device")
 
@@ -63,3 +78,16 @@ def _wifi(settings: conf.Layers) -> None:
 def apply(settings: conf.Layers) -> None:
     """A step that fails stops no other: a bad address leaves 802.1X, the Wi-Fi and the VPN after it."""
     steps.each("network", (_networkd, _wifi, dot1x.apply_all), settings)
+
+
+def main(arguments: list[str]) -> int:
+    if arguments != ["cable"]:
+        print("usage: run net.apply cable", file=sys.stderr)
+        return 2
+    if switched():
+        follow(conf.Layers())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

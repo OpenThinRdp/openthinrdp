@@ -131,7 +131,7 @@ or out during a session reaches Windows by itself, without reconnecting.
 | Key | Default | Meaning |
 |---|---|---|
 | `NETMODE` | `dhcp` | `dhcp` or `static` |
-| `IPADDR`, `NETMASK`, `GATEWAY` | | static address (static mode only) |
+| `IPADDR`, `NETMASK`, `GATEWAY` | | static address (static mode only). On a device with two network ports it is given to the one with the cable, also after the cable moves |
 | `DNS1`, `DNS2` | | DNS servers; empty = from DHCP. Required with a static address |
 | `NTP` | | time servers; empty = Debian pool |
 | `TIMEZONE` | | time zone of the device, as Linux names it (`Europe/Amsterdam`, `Europe/Rome`, `UTC`): the clock, the logs, the power schedule and the time zone of the session. Empty = the one of the image (`Etc/UTC` in the published ISO, so set it) |
@@ -248,7 +248,9 @@ manager notes it when the settings are saved.
    none); if the port was open before, the address is asked again. The reason is in the state: *password refused by the server*, *certificate of the server not accepted:
    Domain suffix mismatch (...)*, *refused by the server (certificate, account or network policy)*.
    A **PEAP password the server refuses is not tried again for an hour**, or until a new one arrives (dialog, central
-   settings, manager): switches ask again every minute, and a domain account would be locked.
+   settings, manager): switches ask again every minute, and a domain account would be locked. A refusal that comes
+   before the password was sent (a RADIUS server that does not answer) is tried again after 15 s, then 30 s, and so on
+   up to an hour.
 4. **No authenticator**: a port that does not answer 802.1X at all (a switch without it, a desk at home) has the
    network anyway, and after 15 s the state says *no authenticator: DHCP without 802.1X*. A device set up for
    802.1X works on any switch; the supplicant keeps listening, and a switch that starts 802.1X later is answered.
@@ -365,7 +367,7 @@ how it goes in the [Discussions](https://github.com/OpenThinRdp/openthinrdp/disc
 | Key | Default | Meaning |
 |---|---|---|
 | `MGMT_SHARE` | | management folder, e.g. `\\fileserver\thinclients`, see [management.md](management.md); empty with a domain account (`MGMT_USER`): the folder the manager names for that account in the domain ([manager.md](manager.md#signing-the-domain-name-and-moving-the-folder)) |
-| `MGMT_USER` | | account of the management folder: `user`, `DOMAIN\user` or `user@domain`. Empty = `smb.cred` of the image |
+| `MGMT_USER` | | account of the management folder: `user`, `DOMAIN\user` or `user@domain`. Empty = `smb.cred` of the image; emptying it after it was set removes the account and its password from the device. Removing the line from the central files changes nothing |
 | `MGMT_PASSWORD` | | its password. Only in central settings or the dialog; kept as a secret of the device (`/etc/openthinrdp/smb.cred`), never in a settings file |
 | `DEVICE_GROUP` | | the group of a device whose file is not in a group folder (`config\groups\<name>\`); empty = the group named as the account of the management folder |
 | `SITE_ID` | | the random id of the site, written once by the manager in `common.conf` (never by hand): the anonymous data of the manager and of the devices carry it, so that the project counts the sites and their devices, never which site ([privacy](privacy.md)) |

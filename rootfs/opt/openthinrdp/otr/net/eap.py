@@ -52,6 +52,8 @@ def missing(settings: conf.Layers, mode: str) -> str:
     if mode == "peap":
         if not settings.get("EAP_IDENTITY"):
             return "no identity (EAP_IDENTITY)"
+        if EAP_PASSWORD.unreadable():
+            return "password not readable from the TPM"
         return (
             "" if _password() else "no password (set EAP_PASSWORD, or send one with the 802.1X button of the manager)"
         )

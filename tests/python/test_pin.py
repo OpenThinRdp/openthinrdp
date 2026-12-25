@@ -160,5 +160,12 @@ class Moved(Kept):
         self.assertTrue(pin.HANDBACK.exists())
 
 
+class NotReadable(Kept):
+    def test_a_hash_that_cannot_be_read_is_not_no_pin(self) -> None:
+        pin.OWN.mkdir()  # there, and reading it fails
+        with mock.patch.object(pin, "LOCK_WAIT", 0), mock.patch.object(pin.events, "event"):
+            self.assertEqual(pin.check("", "test"), pin.Verdict.LOCKED)
+
+
 if __name__ == "__main__":
     unittest.main()

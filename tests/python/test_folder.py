@@ -9,6 +9,7 @@ import fakes
 from otr import conf, files, paths
 from otr.daemon import fields
 from otr.settings import apply, central, folder, pin, save
+from test_settings import SettingsDevice
 
 
 class Room(unittest.TestCase):
@@ -145,6 +146,47 @@ class Pending(Room):
                 self.assertFalse(fields.settings({"TITLE": f"a{bad}SSH=on"}))
                 self.assertFalse(fields.LINE(f"a{bad}b"))
         self.assertTrue(fields.settings({"TITLE": "Caff\u00e8 \u00a0 2"}))
+
+
+class SecretsNotGiven(Room):
+    """A secret the folder does not give is the device's own business, whatever else the folder changes."""
+
+    def put_to_use(self, check: object) -> list[str]:
+        self.given = check.given
+        return []
+
+    BEFORE = "WIFI=on\nWIFI_SSID=office\nWIFI_SSID_2=a2\nWIFI_SSID_3=a3\nWIFI_SSID_4=a4\nMGMT_USER=admin\n"
+    SENT = {"WIFI_SSID": "guest", "WIFI_SSID_2": "b2", "WIFI_SSID_3": "b3", "WIFI_SSID_4": "b4"}
+
+    def test_one_at_a_time_never_an_error_and_the_rest_applied(self) -> None:
+        keys = {name: f"{n:02}" * 32 for n, name in enumerate(("office", "a2", "a3", "a4", *self.SENT.values()))}
+        device = SettingsDevice(wifi=keys, folder_password="kept", eap_password="kept")
+        fakes.patch_all(self, [(folder, "Device", lambda: device)])
+        for missing in folder.SECRETS:
+            with self.subTest(missing):
+                (self.dir / "conf").write_text(self.BEFORE)
+                given = self.SENT | {name: "password-1" for name in folder.SECRETS if name != missing}
+                status = self.common("".join(f"{k}={v}\n" for k, v in given.items()))
+                self.assertRegex(status, "^applied .*WIFI_SSID")
+                self.assertNotIn(missing, self.given)
+                self.assertEqual(conf.parse((self.dir / "conf").read_text())["WIFI_SSID"], "guest")
+
+
+class Stopped(Room):
+    def test_a_round_that_did_not_end_is_never_left_as_applied(self) -> None:
+        (self.dir / "central-status").write_text("applied before\n")
+        with mock.patch.object(save, "commit", side_effect=KeyError("secret-word")):
+            self.assertRaises(KeyError, folder.main)
+        status = (self.dir / "central-status").read_text()
+        self.assertRegex(status, "^NOT ALL APPLIED .*KeyError")
+        self.assertNotIn("secret-word", status)
+
+    def test_the_account_of_the_folder_is_never_released(self) -> None:
+        self.failed = []
+        (self.dir / "conf").write_text("MGMT_USER=admin\n")
+        (self.dir / "central-managed").write_text("MGMT_USER\n")
+        self.apply()
+        self.assertEqual(conf.parse((self.dir / "conf").read_text()).get("MGMT_USER"), "admin")
 
 
 if __name__ == "__main__":

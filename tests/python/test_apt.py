@@ -3,12 +3,14 @@
 import os
 import subprocess
 import sys
+import tempfile
 import time
+import unittest
 from pathlib import Path
 from unittest import mock
 
 import debs
-from otr import apt, disk, need, security_updates
+from otr import apt, disk, need, security_updates, shell
 
 
 class Packages(debs.Mirror):
@@ -148,3 +150,43 @@ class Packages(debs.Mirror):
         Path(apt.DAILY).touch()  # Debian's own job did it
         with mock.patch.object(apt, "_apt", side_effect=AssertionError):
             self.assertTrue(apt.refresh())
+
+
+class NoAnswer(unittest.TestCase):
+    """dpkg and apt stood in for by programs that fail or hang: that is never "nothing"."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        path = mock.patch.dict(os.environ, {"PATH": f"{self.dir}:{os.environ['PATH']}"})
+        path.start()
+        self.addCleanup(path.stop)
+
+    def program(self, name: str, text: str) -> None:
+        (self.dir / name).write_text(f"#!/bin/sh\n{text}\n")
+        (self.dir / name).chmod(0o755)
+
+    def test_dpkg_that_does_not_answer(self) -> None:
+        self.program("dpkg-query", "exit 2")
+        for ask in (apt.installed, apt.removed, lambda: apt.remove("tailscale")):
+            self.assertRaisesRegex(apt.Refused, "did not answer", ask)
+        self.program("dpkg-query", "exit 1")  # no package matches
+        self.assertEqual((apt.installed(), apt.removed()), ({}, []))
+
+    def test_apt_that_has_no_plan(self) -> None:
+        self.program("apt-get", "exit 100")
+        for ask in (apt.orphans, lambda: apt.added("x"), lambda: apt.cost("upgrade")):
+            self.assertRaisesRegex(apt.Refused, "apt refuses", ask)
+
+    def test_apt_that_hangs_is_left(self) -> None:
+        self.program("apt-get", "exec sleep 30")
+        with mock.patch.object(shell, "MOST", 1):
+            self.assertRaisesRegex(apt.Refused, "did not finish", apt.orphans)
+
+    def test_text_goes_in_and_out_byte_for_byte_errors_among_it_when_asked(self) -> None:
+        text = "a\r\nb\udcff\n"
+        self.assertEqual(shell.run("cat", stdin=text).stdout, text)
+        done = shell.run("sh", "-c", "echo one; echo two >&2", merged=True)
+        self.assertEqual(done.stdout, "one\ntwo\n")
+        self.assertEqual(shell.run("sleep", "3", timeout=0.1).returncode, shell.TOO_LONG)

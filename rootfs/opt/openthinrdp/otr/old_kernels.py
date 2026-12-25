@@ -46,7 +46,7 @@ def _empty(folder: Path) -> None:
 def _sweep(running: str) -> None:
     """The folders of modules of no kernel: no package, no image in /boot, no modules of its own."""
     installed = {_version(name) for name in apt.installed("linux-image-*")} - {""}
-    if not installed:  # dpkg did not answer, or a kernel of somebody else: nothing is judged
+    if not installed:  # a kernel of somebody else: nothing is judged
         return
     for folder in sorted(MODULES.iterdir()):
         if folder.name not in {running, *installed} and not bootable(folder, BOOT):

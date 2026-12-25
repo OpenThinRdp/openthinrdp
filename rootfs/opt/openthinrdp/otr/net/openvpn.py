@@ -1,6 +1,5 @@
 """OpenVPN: its own service, its profile and password from the manager, the DNS of the tunnel set at up and down."""
 
-import ipaddress
 import re
 import subprocess
 import time
@@ -76,8 +75,7 @@ def status(_settings: conf.Layers) -> str:
 def command(settings: conf.Layers) -> list[str]:
     account = ["--auth-user-pass", str(ACCOUNT.path())] if ACCOUNT.read() else []
     routes = []
-    for route in values.words(values.plain(settings.get("VPN_ROUTES"))):
-        network = ipaddress.ip_network(route, strict=False)
+    for network in values.routes(settings.get("VPN_ROUTES")):
         routes += ["--route", str(network.network_address), str(network.netmask)]
     script = f"{paths.HOME}/run net.vpn openvpn-"
     return [

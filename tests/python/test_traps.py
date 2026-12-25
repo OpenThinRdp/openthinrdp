@@ -64,7 +64,6 @@ ALLOWED = {
         "usb/eject.py": "a file of the kernel (sysfs)",
     },
     "no limit": {
-        "apt.py": "apt is never stopped half way; it waits for its own lock and downloads",
         "daemon/script.py": "its output is read under a deadline, then it is stopped",
         "kiosk/browser.py": "the browser, as long as the person has it open",
         "kiosk/pointer.py": "runs while no session; ended by the kiosk",
@@ -251,7 +250,7 @@ class Families(Room):
 class Programs(unittest.TestCase):
     def test_one_that_hangs_is_given_up(self) -> None:
         done = shell.run("sleep", "10", timeout=0.2)
-        self.assertEqual((done.returncode, done.stdout), (shell.NOT_RUN, ""))
+        self.assertEqual((done.returncode, done.stdout), (shell.TOO_LONG, ""))
 
     def test_apply_takes_boot_now_or_nothing(self) -> None:
         with mock.patch.object(apply.files, "locked") as locked:

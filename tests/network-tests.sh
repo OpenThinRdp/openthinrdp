@@ -340,7 +340,7 @@ W=/etc/wpa_supplicant/openthinrdp-wifi.conf
 printf 'WIFI=on\nWIFI_SSID=Corp\nWIFI_SECURITY=tls\nWIFI_COUNTRY=it\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "Wi-Fi Enterprise EAP-TLS: WPA2/WPA3 (WPA-EAP and SHA256, PMF when offered), the 802.1X certificate" \
-  'grep -qx "country=IT" $W && grep -qx "	ssid=\"Corp\"" $W &&
+  'grep -qx "country=IT" $W && grep -qx "	ssid=436f7270" $W &&
   grep -qx "	key_mgmt=WPA-EAP WPA-EAP-SHA256" $W && grep -qx "	ieee80211w=1" $W && grep -qx "	eap=TLS" $W &&
     grep -qx "	private_key=\"/etc/openthinrdp/dot1x/client.key\"" $W &&
   [ "$(stat -c %a $W)" = 600 ]'
@@ -358,7 +358,7 @@ printf 'WIFI_SECURITY=psk\nWIFI_PSK=password123\n' >"$T"
 $OTR/save-config.sh "$T" >/dev/null 2>&1
 ok "Wi-Fi personal: the file exactly as before" \
   '[ "$(cat $W)" = "$(printf "ctrl_interface=/run/wpa_supplicant\ncountry=IT
-network={\n\tssid=\"Corp\"\n\tpsk=%s\n\tkey_mgmt=WPA-PSK\n\tieee80211w=1\n}" "$(wpa_passphrase Corp password123 |
+network={\n\tssid=436f7270\n\tpsk=%s\n\tkey_mgmt=WPA-PSK\n\tieee80211w=1\n}" "$(wpa_passphrase Corp password123 |
   sed -n "s/^[[:space:]]*psk=//p")")" ]'
 # the key of the passphrase is made without wpa_passphrase, which takes the passphrase as an argument (any process list
 # shows it): a stand-in on the PATH marks every call, and the keys must be the ones wpa_passphrase gives

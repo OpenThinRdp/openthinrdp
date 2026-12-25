@@ -36,9 +36,13 @@ def secrets(check: Check) -> list[str]:
     kept["wifi"] = wifi.update(check.wifi_keys)
     if user := check.values["MGMT_USER"]:
         name, domain = split_account(user, check.values["DOMAIN"])
-        login = account_file(name, check.given.get("MGMT_PASSWORD") or check.device.folder_password, domain)
-        if login != check.device.folder_login:
+        typed = check.given.get("MGMT_PASSWORD")
+        if not typed and secret.SMB.unreadable():  # written now it would hold no password
+            kept["smb.cred"] = False
+        elif (login := account_file(name, typed or check.device.folder_password, domain)) != check.device.folder_login:
             kept["smb.cred"] = secret.SMB.keep(login)
+    elif check.saved("MGMT_USER"):  # taken away now: an account file of the image was never one of these
+        secret.SMB.forget()
     return [name for name, done in kept.items() if not done]
 
 

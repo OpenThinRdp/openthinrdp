@@ -104,7 +104,7 @@ def wpa(blocks: Iterable[Sequence[str]], *head: str) -> str:
 
 
 def psk_block(ssid: str, key: str) -> list[str]:
-    """SSID as the file takes it: in quotes, or in hex."""
+    """SSID in hex (hexed)."""
     return [f"ssid={ssid}", f"psk={key}", "key_mgmt=WPA-PSK", "ieee80211w=1"]
 
 
@@ -117,7 +117,7 @@ def wireguard(settings: conf.Layers, private_key: str, shared_key: str, endpoint
     """The .netdev and the .network of the tunnel. ENDPOINT is an address: networkd has no name to look up through the
     tunnel. Without VPN_ROUTES everything goes through it, but its own packets (marked) and the networks the device is
     on."""
-    routes = values.words(_number(settings, "VPN_ROUTES"))
+    routes = [str(network) for network in values.routes(settings.get("VPN_ROUTES"))]
     full, dns = not routes, _number(settings, "VPN_DNS").split()
     netdev = ini(
         ("NetDev", [("Name", WG), ("Kind", "wireguard"), ("MTUBytes", 1420)]),

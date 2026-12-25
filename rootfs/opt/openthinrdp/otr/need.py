@@ -44,7 +44,7 @@ def install(part: str) -> bool:
     try:
         add(part)
     except apt.Refused as why:
-        events.event(f"{part} could not be installed: {why} ({' '.join(missing(part))})")
+        events.event(f"{part} could not be installed: {why} ({' '.join(PARTS[part])})")
         return False
     return True
 

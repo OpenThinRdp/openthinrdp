@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from otr.net import migrate, migrate_device
+from fakes import layers
+from otr.net import apply, migrate, migrate_device
 from otr.net.migrate_device import Reach
 
 ALL = Reach(True, True, frozenset({"fs:445"}))
@@ -154,6 +155,94 @@ class Boot(unittest.TestCase):
             next(n for n, line in enumerate(called) if line.startswith(start)) for start in ("ifdown", "systemctl stop")
         )
         self.assertLess(down, stop)
+
+
+class Files(unittest.TestCase):
+    """Where the files of the adapters are, and which adapter has the fixed address."""
+
+    def setUp(self) -> None:
+        room = tempfile.TemporaryDirectory()
+        self.addCleanup(room.cleanup)
+        self.room = Path(room.name)
+        self.netdir, self.aside, self.record = self.room / "network", self.room / "aside", self.room / "record"
+        self.netdir.mkdir()
+        self.record.write_text("failed 0.5.0 x")
+        self.switched = False
+        self.cable = "en0"
+        self.ran: list[str] = []
+        for owner, name, value in (
+            (apply, "NETDIR", self.netdir),
+            (apply, "ASIDE", self.aside),
+            (apply, "RECORD", self.record),
+            (apply, "switched", lambda: self.switched),
+            (apply, "wired", lambda: ["en0", "en1"]),
+            (apply, "carrier", lambda nic: nic == self.cable),
+            (apply, "run", lambda *words: self.ran.append(" ".join(words))),
+            (apply.shell, "checked", lambda _: True),
+            (apply.events, "event", lambda _: None),
+        ):
+            patch = mock.patch.object(owner, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def fixed(self, address: str = "10.0.0.5") -> object:
+        return layers(NETMODE="static", IPADDR=address, NETMASK="255.255.255.0")
+
+    def names(self, folder: Path) -> list[str]:
+        return sorted(f.name for f in folder.glob("*"))
+
+    def test_on_the_old_network_networkd_has_none_of_them(self) -> None:
+        (self.netdir / "20-otr-wired.network").write_text("left by an older version")
+        apply._networkd(self.fixed())
+        self.assertEqual(self.names(self.netdir), [])
+        self.assertIn("20-otr-wired.network", self.names(self.aside))
+        self.assertFalse(self.record.exists(), "other settings: the switch is tried again")
+        self.record.write_text("failed 0.5.0 x")
+        apply._networkd(self.fixed())
+        self.assertTrue(self.record.exists(), "the same settings: no other try")
+        apply._networkd(self.fixed("10.0.0.6"))
+        self.assertFalse(self.record.exists())
+        self.assertEqual(self.ran, [])
+
+    def test_the_way_back_takes_them_from_networkd(self) -> None:
+        (self.netdir / "10-otr-fixed.network").write_text("x")
+        with (
+            mock.patch.object(migrate_device, "run"),
+            mock.patch.object(migrate_device, "wired", return_value=[]),
+            mock.patch.object(migrate_device, "wireless", return_value=[]),
+            mock.patch.object(migrate_device.apt, "remove"),
+            mock.patch.object(migrate_device.shell, "checked"),
+            mock.patch.object(migrate_device, "RESOLV_WAS", self.room / "was"),
+            mock.patch.object(migrate_device.apply, "WIFI_ON", self.room / "wifi-on"),
+        ):
+            migrate_device.Migrating().to_old()
+        self.assertEqual((self.names(self.netdir), self.names(self.aside)), ([], ["10-otr-fixed.network"]))
+
+    def test_an_image_made_for_networkd_has_its_files_before_the_record_says_so(self) -> None:
+        with (
+            mock.patch.object(migrate_device, "run", return_value=subprocess.CompletedProcess([], 0, "", "")),
+            mock.patch.object(migrate_device, "vpn"),
+            mock.patch.object(migrate_device, "RESOLV", self.room / "resolv.conf"),
+            mock.patch.object(migrate_device.Migrating, "has_old", return_value=False),
+            mock.patch.object(migrate_device.conf, "Layers", return_value=self.fixed()),
+            mock.patch.object(apply.dot1x, "apply_all"),
+        ):
+            self.assertEqual(migrate_device.Migrating().to_new(), "")
+        self.assertIn("10-otr-fixed.network", self.names(self.netdir))
+
+    def test_the_fixed_address_follows_the_cable(self) -> None:
+        self.switched = True
+        with mock.patch.object(apply.conf, "Layers", return_value=self.fixed()):
+            for cable, reloads in (("en0", 1), ("en0", 1), ("en1", 2)):
+                self.cable = cable
+                self.assertEqual(apply.main(["cable"]), 0)
+                self.assertIn(f"Name={cable}\n", (self.netdir / "10-otr-fixed.network").read_text())
+                self.assertEqual(self.ran.count("networkctl reload"), reloads)
+            self.switched, self.cable = False, "en0"
+            self.assertEqual(apply.main(["cable"]), 0)
+            self.assertEqual(self.ran.count("networkctl reload"), 2)
+        with mock.patch("sys.stderr"):
+            self.assertEqual(apply.main([]), 2)
 
 
 if __name__ == "__main__":

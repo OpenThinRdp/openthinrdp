@@ -37,6 +37,15 @@ def store(user: str, password: str) -> int:
     return 0
 
 
+def store_typed(user: str) -> int:
+    """The password on the standard input; one longer than we keep is not kept cut."""
+    typed = sys.stdin.buffer.read(LONGEST + 1)
+    if len(typed) > LONGEST:
+        events.event(f"password of {user} not remembered: longer than {LONGEST} bytes")
+        return 1
+    return store(user, typed.decode(files.ENCODING, files.ERRORS))
+
+
 def get() -> int:
     user = allowed_user(conf.Layers())
     # split at the first tab only: the password may hold tabs
@@ -70,7 +79,7 @@ def learn(host: str, mac: str) -> int:
 def main(arguments: list[str]) -> int:
     match arguments:
         case ["store", user]:
-            return store(user, sys.stdin.buffer.read(LONGEST).decode(files.ENCODING, files.ERRORS))
+            return store_typed(user)
         case ["get"]:
             return get()
         case ["mac", host, mac]:

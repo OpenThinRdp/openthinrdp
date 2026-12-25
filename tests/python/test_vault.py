@@ -3,6 +3,8 @@
 import base64
 import io
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -396,6 +398,33 @@ class Remember(Device):
         for change in ({"DEFAULT_USER": "bob"}, {"REMEMBER_PASSWORD": "off"}):
             with self.subTest(change), mock.patch.dict(self.settings, change):
                 self.assertEqual(self.get()[0], 1)
+
+    def typed(self, data: bytes) -> int:
+        with mock.patch.object(remember.sys, "stdin", mock.Mock(buffer=io.BytesIO(data))):
+            return remember.main(["store", "anna"])
+
+    def test_a_password_too_long_is_not_kept_cut(self) -> None:
+        self.assertEqual((self.typed(b"x" * 1025), self.get()[0]), (1, 1))
+        self.assertIn("longer than 1024 bytes", self.said[-1])
+        self.assertEqual((self.typed(b"x" * 1024), len(self.get()[1])), (0, 1030))
+
+    def test_how_many_computers_and_the_codes(self) -> None:
+        self.assertEqual(remember.main(["mac", "pc0", "aa:bb:cc:dd:ee:01"]), 0)
+        self.assertEqual(remember.learn("pc1", "aa:bb:cc:dd:ee:01"), 0)
+        for number in range(2, 256):
+            (self.dir / f"wake/pc{number}").touch()
+        self.assertEqual(remember.learn("new", "aa:bb:cc:dd:ee:01"), 1)
+        self.assertEqual(remember.learn("pc1", "aa:bb:cc:dd:ee:02"), 0)
+        with mock.patch("sys.stderr"):
+            self.assertEqual(remember.main(["x"]), 2)
+        command = [sys.executable, "-m", "otr.remember", "get"]  # nothing kept there
+        self.assertEqual(subprocess.run(command, capture_output=True, check=False).returncode, 1)
+
+    def test_what_cannot_be_kept_and_a_computer_known_already(self) -> None:
+        with mock.patch.object(secret.Secret, "keep", return_value=False):
+            self.assertEqual(remember.store("anna", "x"), 1)
+        with mock.patch.object(paths, "STATE", self.dir / "not/yet"):
+            self.assertEqual([remember.learn("pc1", "aa:bb:cc:dd:ee:01") for _ in range(2)], [0, 0])
 
     def test_the_computers_learnt(self) -> None:
         self.assertEqual(
