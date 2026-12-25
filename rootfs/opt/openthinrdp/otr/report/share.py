@@ -7,10 +7,11 @@ import shutil
 import subprocess
 import tempfile
 import time
+from fnmatch import fnmatchcase
 from pathlib import Path
 from types import TracebackType
 
-from .. import events, files, hardware, shell, signed
+from .. import events, files, hardware, paths, shell, signed
 from ..net import ports
 
 MOUNT = Path("/run/openthinrdp-share")
@@ -97,11 +98,23 @@ class Share:
         """Whole files only, the manager reads them at any moment: a copy under another name, then one rename."""
         target = self.root / name
         new = Path(f"{target}.new")
+        # said once: a folder that is full or read-only stays so for every report
+        mark = paths.STATE / f"not-written-{name.replace('/', '-')}"
         try:
             shutil.copyfile(source, new)
             os.replace(new, target)
         except OSError as e:
             new.unlink(missing_ok=True)
-            events.event(f"report: {name} not written in the management folder: {e.strerror}")
+            events.once(mark, f"report: {name} not written in the management folder: {e.strerror}")
             return False
+        events.once(mark, "")
         return True
+
+    def names(self, folder: str, pattern: str = "*") -> list[str]:
+        """The names in FOLDER of the management folder that match PATTERN, sorted; none when there is no such folder.
+        OSError: it cannot be listed (Path.glob would call that empty)."""
+        try:
+            with os.scandir(self.root / folder) as entries:
+                return sorted(entry.name for entry in entries if fnmatchcase(entry.name, pattern))
+        except FileNotFoundError:
+            return []

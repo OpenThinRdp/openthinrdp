@@ -1,10 +1,10 @@
 """What the device takes from config\\ of the management folder: settings and jobs, languages, certificates, SSH
 keys."""
 
-import fnmatch
 import hashlib
 import os
 import re
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .. import authorities, conf, events, files, paths, shell, texts
@@ -12,14 +12,14 @@ from ..apply import Run, by_the_clock
 from ..jobs import FILE
 from ..settings import central, folder
 from ..ssh_keys import well_formed
-from .trust import Mode, Trust, once, says
+from .trust import Mode, Trust, say_once, says
 
 GROUP_FILE = re.compile(r"config/groups/[^/]+/[^/]+")
 
 
 def copy_whole(source: Path, target: Path, mode: int = 0o600) -> None:
     """Whole, with its mode: for root only unless said, the settings may hold the Wi-Fi key."""
-    files.write(target, files.read(source) or "", mode)
+    files.update(target, files.read(source) or "", mode)
 
 
 def host_file(trust: Trust, name: str) -> str:
@@ -32,8 +32,8 @@ def host_file(trust: Trust, name: str) -> str:
             if GROUP_FILE.fullmatch(n) and n.endswith(f"/{name}.conf") and trust.share.has(n)
         )
         return next(listed, "")
-    found = sorted((trust.share.root / "config/groups").glob(f"*/{name}.conf"))
-    return str(found[0].relative_to(trust.share.root)) if found else ""
+    places = (f"config/groups/{group}/{name}.conf" for group in trust.share.names("config/groups"))
+    return next(filter(trust.share.has, places), "")
 
 
 def settings(trust: Trust, name: str, login: str, layers: conf.Layers) -> None:
@@ -50,12 +50,12 @@ def settings(trust: Trust, name: str, login: str, layers: conf.Layers) -> None:
     for scope, source in (("common", "config/common.conf"), ("group", shared if named else ""), ("host", host)):
         setting_file(trust, scope, source)
     keys = central.keys() or set()
-    files.write(paths.STATE / "central-keys", "".join(f"{k}\n" for k in sorted(keys)))
+    files.update(paths.STATE / "central-keys", "".join(f"{k}\n" for k in sorted(keys)))
     missing_language()
     if trust.mode is not Mode.HOLD:
         mark = paths.STATE / "central-group-name"
         if named or host.startswith("config/groups/"):
-            files.write(mark, f"{group}\n")
+            files.update(mark, f"{group}\n")
         else:
             mark.unlink(missing_ok=True)
     jobs(trust)
@@ -110,7 +110,7 @@ def missing_language() -> None:
         given |= central.parse(files.read(paths.STATE / f"central-{scope}.conf") or "")
     language = given.get("LANGUAGE", "").lower()
     missing = re.fullmatch(r"[a-z]{2}", language) and not texts.file_of(language)
-    once(
+    say_once(
         "lang-missing",
         f"language {language} of the central settings: no file on this device (not in the image, not in "
         "config\\lang of the management folder), English used"
@@ -138,10 +138,10 @@ def languages(trust: Trust) -> None:
     own.mkdir(parents=True, exist_ok=True)
     for old in own.glob("*.sh"):  # the old form is not read
         old.unlink()
-    for found in sorted((trust.share.root / "config/lang").glob("*.txt")):
-        code = found.stem
-        if re.fullmatch(r"[a-z]{2}", code) and code != "en" and (copy := trust.fetch(f"config/lang/{found.name}")):
-            language(trust, code, copy, own / found.name)
+    for name in trust.share.names("config/lang", "*.txt"):
+        code = name.removesuffix(".txt")
+        if re.fullmatch(r"[a-z]{2}", code) and code != "en" and (copy := trust.fetch(f"config/lang/{name}")):
+            language(trust, code, copy, own / name)
     for target in own.glob("*.txt"):
         name = f"config/lang/{target.name}"
         if not trust.share.has(name) and not trust.gone_keep(name):
@@ -156,15 +156,15 @@ def language(trust: Trust, code: str, copy: Path, target: Path) -> None:
     signed = trust.site_signed(f"config/lang/{target.name}", copy)
     if of_image is not None and not signed and text != of_image:
         target.unlink(missing_ok=True)
-        once(f"lang-{code}", f"language {code}: a language of the image is replaced only by a signed file")
+        say_once(f"lang-{code}", f"language {code}: a language of the image is replaced only by a signed file")
         return
     try:
         notes = texts.check(copy, code)
     except texts.Unfit as why:
         target.unlink(missing_ok=True)
-        once(f"lang-{code}", f"language {code} from the management folder refused: {why}")
+        say_once(f"lang-{code}", f"language {code} from the management folder refused: {why}")
         return
-    once(f"lang-{code}", "")
+    say_once(f"lang-{code}", "")
     if not target.is_file() or target.read_bytes() != text:
         files.write(target, text.decode(files.ENCODING, files.ERRORS))
         unsigned = "" if signed or text == of_image else " (not signed)"
@@ -176,14 +176,15 @@ def language(trust: Trust, code: str, copy: Path, target: Path) -> None:
 def _authorities(trust: Trust) -> tuple[list[tuple[str, Path]], bool]:
     """The certificates of the folder that can be taken, and whether the set of the device must stay as it is."""
     taken, keep = [], trust.mode is Mode.HOLD
-    for found in sorted((trust.share.root / "config/ca").glob("*.crt")):
-        if not (copy := trust.fetch(f"config/ca/{found.name}")):
+    for name in trust.share.names("config/ca", "*.crt"):
+        if not (copy := trust.fetch(f"config/ca/{name}")):
             keep = True
         elif shell.succeeds("openssl", "x509", "-in", copy, "-noout"):
-            taken.append((found.name, copy))
-    listed = trust.manifest.files if trust.manifest else {}
-    missing = trust.signed and any(fnmatch.fnmatchcase(n, "config/ca/*.crt") and not trust.share.has(n) for n in listed)
-    return taken, keep or missing
+            taken.append((name, copy))
+    # those the device has or the manifest lists: one of them gone from the folder may have to stay
+    known = {n for n in (trust.manifest.files if trust.manifest else ()) if fnmatchcase(n, "config/ca/*.crt")}
+    known |= {f"config/ca/{old.name.removeprefix('mgmt-')}" for old in (paths.ETC / "ca").glob("mgmt-*.crt")}
+    return taken, keep or any(not trust.share.has(n) and trust.gone_keep(n) for n in known)
 
 
 def certificates(trust: Trust) -> None:
@@ -244,10 +245,12 @@ def ssh_keys(trust: Trust) -> None:
     lines = well_formed(copy.read_bytes())
     text = "".join(f"{line}\n" for line in lines)
     # no valid key line: the file in use stays (an empty authorized_keys locks the administrators out)
-    if not lines:
-        events.event(
-            "SSH keys of the management folder: no valid key line in config\\authorized_keys, the keys in use are kept"
-        )
-    elif text != files.read(keys):
+    say_once(
+        "ssh-no-key",
+        ""
+        if lines
+        else "SSH keys of the management folder: no valid key line in config\\authorized_keys, the keys in use are kept",
+    )
+    if lines and text != files.read(keys):
         events.event(f"SSH keys updated from the management folder ({len(lines)})")
         apply_keys(keys, text)

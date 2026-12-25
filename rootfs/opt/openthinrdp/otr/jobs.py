@@ -125,8 +125,8 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
         case "message":
             shown = window(settings.get("TITLE"), job.text, "OK:0", 900)
             unit = f"openthinrdp-message-{os.getpid()}-{job.id}"
-            if shell.apart(unit, *shown, options=["--expand-environment=no"]):
-                results.put(job, at, "done")
+            started = shell.apart(unit, *shown, options=["--expand-environment=no"])
+            results.put(job, at, "done" if started else "failed")
         case "update":
             work.GITHUB_ANSWERED.unlink(missing_ok=True)  # the check does not wait
             work.NOW.touch()
@@ -147,13 +147,16 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
 
 
 def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:
-    """What fails (a run not written down, a full disk) is said; the schedule goes on, the power off too."""
+    """What fails (a run not written down, a full disk) is said once (this runs every minute); the schedule goes on, the
+    power off too."""
+    failed = ""
     try:
         _run_due(now, booted, settings, say)
     except OSError as why:
-        events.event(f"jobs: not written down ({why})")
+        failed = f"jobs: not written down ({why})"
     except Exception as why:
-        events.event(f"jobs: stopped ({why})")
+        failed = f"jobs: stopped ({why})"
+    events.once(paths.RUN / "openthinrdp-jobs-failed", failed)
 
 
 def _run_due(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:

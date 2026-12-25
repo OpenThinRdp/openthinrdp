@@ -178,14 +178,18 @@ def line(key: str, value: object) -> str:
 
 
 def values(facts: Facts) -> Iterator[str]:
+    unread = []
     for key, read in VALUES:
         try:
             value = read(facts)
         except (OSError, ValueError, KeyError, IndexError) as e:  # one value missing, never a report not sent
-            events.event(f"report: {key} not read ({e})")
+            unread.append(f"{key} ({e})")
             value = ""
         if value is not None:
             yield line(key, value)
+    # once until they change: every new event starts a report
+    said = f"report: not read: {', '.join(unread)}" if unread else ""
+    events.once(paths.STATE / "unread-values", said)
     for key in (k for k in facts.settings.keys if k != "HOSTNAME"):
         # never the Wi-Fi key; the PIN only as (set): the folder is readable by many and a short PIN is soon reversed
         value = ("(set)" if pin.is_set(facts.settings) else "") if key == pin.KEY else facts.settings.get(key)

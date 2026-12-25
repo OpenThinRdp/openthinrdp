@@ -56,6 +56,8 @@ def row(report: dict[str, str], now: float) -> str:
     minutes = minutes_ago(report, now)
     if minutes > STALE_MINUTES:
         state = f"NOT UPDATED for {minutes} min (off or offline)"
+    elif minutes < -STALE_MINUTES:
+        state = f"CLOCK WRONG, {-minutes} min ahead"
     elif get["FAILED_UNITS"] not in ("", "none"):
         state = "FAILED units"
     else:
@@ -81,7 +83,7 @@ def due(share: Share, own: dict[str, str], now: float) -> bool:
 
 def _reports(share: Share) -> list[dict[str, str]]:
     """The last report of every device, as each of them wrote it."""
-    texts = (files.read(f, MOST_STATUS) for f in sorted((share.root / "status").glob("*.txt")))
+    texts = (files.read(share.root / "status" / name, MOST_STATUS) for name in share.names("status", "*.txt"))
     return [conf.parse(text) for text in texts if text is not None]
 
 
@@ -96,4 +98,5 @@ def write(share: Share, own: str) -> None:
         share.put(new, "status/SUMMARY.csv")
         new.unlink()
     others = [r for r in reports if r.get("HOSTNAME") != device["HOSTNAME"]]
-    elsewhere.keep([r for r in others if minutes_ago(r, now) <= ELSEWHERE_MINUTES])
+    # one far ahead either way says nothing of now
+    elsewhere.keep([r for r in others if abs(minutes_ago(r, now)) <= ELSEWHERE_MINUTES])

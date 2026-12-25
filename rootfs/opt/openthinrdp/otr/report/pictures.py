@@ -5,7 +5,7 @@ that is refused or cannot be copied leaves the picture in use."""
 from pathlib import Path
 
 from .. import events, files, paths
-from .trust import Mode, Trust, sha256
+from .trust import Trust, sha256
 
 LARGEST = 2 * 1024 * 1024
 # what a picture is called in the events, and its largest width and height in pixels
@@ -35,9 +35,8 @@ def _reject(kept: Path, name: str, copy: Path, why: str, origin: str) -> None:
 
 
 def _removed(trust: Trust, places: list[str], target: Path, what: str) -> str | None:
-    """No picture of this name in the folder: the image's own; None while the folder may be copied in part."""
-    # with signing on, one the signed manifest lists is a folder copied in part
-    if trust.mode is Mode.MANIFEST and trust.manifest and any(place in trust.manifest.files for place in places):
+    """No picture of this name in the folder: the image's own; None while the one in use stays (Trust.gone_keep)."""
+    if any(map(trust.gone_keep, places)):
         return None
     if target.exists():
         target.unlink()
@@ -53,11 +52,11 @@ def _take(trust: Trust, kept: Path, name: str, device: str) -> str | None:
     place = next((p for p in places if trust.share.has(p)), None)
     if place is None:
         return _removed(trust, list(places), target, what)
-    if not (copy := trust.share.take(place)):
+    copy, why = trust.judged(place)
+    if not copy:
         return None
-    why = trust.refusal(place, copy) or (
-        "" if fits(copy, width, height) else f"not a PNG, or over 2 MB or {width}x{height} pixels"
-    )
+    if not why and not fits(copy, width, height):
+        why = f"not a PNG, or over 2 MB or {width}x{height} pixels"
     if why:
         _reject(kept, name, copy, why, places[place])
         return None
@@ -72,4 +71,4 @@ def sync(trust: Trust, device: str) -> None:
     kept.mkdir(parents=True, exist_ok=True)
     before = dict(line.partition("=")[::2] for line in (files.read(kept / "source") or "").split("\n") if line)
     now = {name: _take(trust, kept, name, device) or before.get(name) for name in PICTURES}
-    files.write(kept / "source", "".join(f"{name}={origin}\n" for name, origin in now.items() if origin))
+    files.update(kept / "source", "".join(f"{name}={origin}\n" for name, origin in now.items() if origin))

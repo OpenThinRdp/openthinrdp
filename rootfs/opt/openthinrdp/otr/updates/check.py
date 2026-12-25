@@ -28,12 +28,13 @@ def hours_of(text: str) -> tuple[int, int] | None:
     return (int(found[1]), int(found[2])) if found else None
 
 
-def outside(hours: str, hour: int) -> bool:
-    """HOUR is not in HOURS ("02-05", also across midnight: "22-06")."""
+def outside(hours: str, hour: int) -> tuple[int, int] | None:
+    """HOURS ("02-05", also across midnight: "22-06") when HOUR is not in them; None: it is, or they say no hours."""
     if not (found := hours_of(hours)):
-        return False
+        return None
     start, end = found
-    return not start <= hour < end if start < end else end <= hour < start
+    out = not start <= hour < end if start < end else end <= hour < start
+    return found if out else None
 
 
 class Updater:
@@ -49,14 +50,13 @@ class Updater:
 
     def run(self) -> None:
         """Ends unless an install was started."""
-        self._newer()
+        self._say_newer_version()
         if self.target != "latest":
             if not work.VERSION.fullmatch(self.target):
                 raise Ends(f"IGNORED: UPDATE_TO={self.target} is not a version")
             if not work.reaches(self.target, OLDEST):
                 raise Ends(f"IGNORED: UPDATE_TO={self.target}, going back is possible to {OLDEST} or later")
         source, index = self._find()
-        packages.retry_missing()
         back = self._wanted(index)
         package = self._download(source, index)
         self._allowed(index, back)
@@ -64,9 +64,10 @@ class Updater:
 
     # the index
 
-    def _newer(self) -> None:
+    def _say_newer_version(self) -> None:
         """A managed device only says that the project has a newer version (updates\\available, put there by the
-        manager), until the site ignores it; never when it misses a security fix."""
+        manager), until the site ignores it; never when it misses a security fix. A folder that does not answer, or a
+        file that does not verify, leaves what was said."""
         band, running = "", device.version()
         if self.folder and running:
             copy = work.DIR / "available.txt"
@@ -76,7 +77,7 @@ class Updater:
                 if there:
                     signed.verify("available", copy, keys)
             except (Silent, signed.Refused):
-                there = False
+                return
             index = Index.read(copy) if there else None
             if index and not work.reaches(running, index.version):
                 missing = bool(index.security_since) and not work.reaches(running, index.security_since)
@@ -244,8 +245,8 @@ class Updater:
                 "from the manager"
             )
         hours = self.settings.get("UPDATE_HOURS")
-        if not self.at_once and outside(hours, time.localtime().tm_hour):
-            start, end = hours_of(hours) or (0, 0)
+        if not self.at_once and (window := outside(hours, time.localtime().tm_hour)):
+            start, end = window
             raise Ends(
                 f"found {version} ({self.channel}{self.note}): installs between {start}:00 and {end}:00 (UPDATE_HOURS)"
             )
@@ -281,6 +282,7 @@ def check(folder: Path | None = None) -> None:
         try:
             if pressed:
                 paths.UPDATE_ASKED.unlink(missing_ok=True)
+            packages.retry_missing()  # whatever the check finds, and also when it finds nothing
             Updater(folder, pressed=pressed).run()
             answer = "started"
         except Ends as status:

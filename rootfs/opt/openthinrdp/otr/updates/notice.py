@@ -32,7 +32,7 @@ def _publish(settings: conf.Layers) -> None:
         return
     url = notice.get("url", "").strip()
     url = url if re.fullmatch(r"https://[A-Za-z0-9./_~%?=&#:+-]{1,200}", url) else ""
-    files.write(
+    files.update(
         paths.NOTICE,
         f"id={notice['id']}\ntext={text}\nurl={url}\nmanaged={'yes' if central.managed() else 'no'}\n"
         f"fixed_in={notice['fixed_in']}\n",

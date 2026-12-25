@@ -77,12 +77,13 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def once(key: str, text: str) -> None:
+def say_once(key: str, text: str) -> None:
     """Said once until the message changes (every report would repeat it); "" forgets it."""
-    mark("said", key, text)
+    say_once_as("said", key, text)
 
 
-def mark(prefix: str, key: str, text: str) -> None:
+def say_once_as(prefix: str, key: str, text: str) -> None:
+    """say_once(), with marks of the name PREFIX."""
     # the names of the marks are on the disks of installed devices
     events.once(paths.STATE / f"{prefix}-{hashlib.md5(files.to_bytes(key)).hexdigest()[:8]}", text)
 
@@ -110,7 +111,7 @@ class Trust:
         return asked or required.exists()
 
     def _say_state(self) -> None:
-        once(
+        say_once(
             "manifest-hold",
             "central configuration: signing required and no valid manifest in the folder: nothing taken, "
             "the last good settings stay"
@@ -119,7 +120,7 @@ class Trust:
         )
         if self.manifest and self.mode is Mode.MANIFEST:
             missing = "".join(f"{n} " for n in sorted(n for n in self.manifest.files if not self.share.has(n))[:5])
-            once(
+            say_once(
                 "manifest-missing",
                 f"central configuration: in the signed manifest but not in the folder, their last copies "
                 f"kept: {missing}"
@@ -133,19 +134,19 @@ class Trust:
         try:
             manifest = self._read_manifest()
         except Refused as why:
-            once(
+            say_once(
                 "manifest",
                 f"central configuration: the manifest of the folder (config\\MANIFEST.conf) not taken: {why}",
             )
             return None
         required = paths.STATE / "signed.required"
-        files.write(paths.STATE / "manifest.serial", f"{manifest.serial}\n")
+        files.update(paths.STATE / "manifest.serial", f"{manifest.serial}\n")
         (paths.STATE / "manifest.seen").touch()
         if manifest.signed == "required":
             required.touch()
         else:
             required.unlink(missing_ok=True)
-        once("manifest", "")
+        say_once("manifest", "")
         return manifest
 
     def _read_manifest(self) -> Manifest:
@@ -195,16 +196,24 @@ class Trust:
             return "is not the file the signed manifest lists (another sha256)"
         return "is not in the signed manifest"
 
+    def judged(self, name: str) -> tuple[Path | None, str]:
+        """The private copy of a file of the folder, and why it is not taken as the settings want it ("" when it is).
+        (None, ""): not there, or not copied."""
+        if not self.share.has(name) or not (copy := self.share.take(name)):
+            return None, ""
+        return copy, self.refusal(name, copy)
+
     def fetch(self, name: str) -> Path | None:
         """The private copy of a file of the folder that may be used; None: not there, not copied or refused."""
-        if self.mode is Mode.HOLD or not self.share.has(name) or not (copy := self.share.take(name)):
+        if self.mode is Mode.HOLD:
             return None
-        why = self.refusal(name, copy)
-        mark(
-            "unsigned-",
-            name,
-            f"central configuration: {name} {why}: not taken, the last good settings stay" if why else "",
-        )
+        copy, why = self.judged(name)
+        if copy:
+            say_once_as(
+                "unsigned-",
+                name,
+                f"central configuration: {name} {why}: not taken, the last good settings stay" if why else "",
+            )
         return None if why else copy
 
     def gone_keep(self, name: str) -> bool:
