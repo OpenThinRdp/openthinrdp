@@ -95,6 +95,11 @@ class Vault(Device):
             self.assertTrue(secret.Secret("smb.cred").keep("x\n"))
         self.assertEqual(folder.stat().st_mode & 0o777, 0o755)
 
+    def test_the_folders_of_the_secrets_are_for_root_only(self) -> None:
+        self.assertTrue(secret.Secret("smb.cred").keep("x\n"))
+        for folder in ("sealed", "memory"):
+            self.assertEqual((self.dir / folder).stat().st_mode & 0o777, 0o700, folder)
+
     def test_off_brings_them_back(self) -> None:
         smb = self.plain("smb.cred", "password=1\n")
         vault.at_boot()

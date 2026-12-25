@@ -142,6 +142,42 @@ class Daemon(unittest.TestCase):
             time.sleep(0.05)
         self.assertTrue(end.exists())
 
+    def test_no_more_works_at_once_than_the_limit(self) -> None:
+        started: list[int] = []
+        all_busy, full, one_more = threading.Event(), threading.Event(), threading.Event()
+        done = threading.Semaphore(0)
+
+        def held(given: object, caller: object) -> object:
+            started.append(1)
+            if len(started) == 16:
+                all_busy.set()
+            if len(started) == 17:
+                one_more.set()
+            self.assertTrue(done.acquire(timeout=20))
+            return 0
+            yield
+
+        made = self.start(work=Function(held, {}), kiosk=ME)
+        take = made.free.acquire
+
+        def acquire() -> None:
+            if not take(blocking=False):
+                full.set()
+                take()
+
+        made.free.acquire = acquire  # type: ignore[method-assign, assignment]
+        askers = [threading.Thread(target=client.ask, args=("work",), daemon=True) for _ in range(17)]
+        for asker in askers:
+            asker.start()
+        self.assertTrue(all_busy.wait(10))
+        self.assertTrue(full.wait(10), "the request past the limit found a place")
+        self.assertFalse(one_more.is_set())
+        done.release()
+        self.assertTrue(one_more.wait(10), "the request past the limit starts when a place is free")
+        done.release(16)
+        for asker in askers:
+            asker.join(10)
+
     def test_who_asks(self) -> None:
         who = self.program('echo "${SUDO_UID-none}:${SUDO_GID-none}"')
         made = self.start(kiosk=ME, work=Script((who,)))

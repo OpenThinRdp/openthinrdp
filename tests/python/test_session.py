@@ -105,6 +105,40 @@ class Ended(unittest.TestCase):
         ):
             self.assertIs(self.next(code, info=info, there=there).do, outcome, (code, info, there))
 
+    def test_every_exit_code_and_what_follows_it(self) -> None:
+        """One row a code, written here on its own: a refused password tried again locks the account."""
+        refused = {
+            132: "INVALID",
+            134: "INVALID",
+            135: "LOCKED",
+            148: "EXPIRED",
+            149: "EXPIRED",
+            151: "DISABLED",
+            152: "EXPIRED",
+            154: "INVALID",
+            155: "DENIED",
+            156: "DENIED",
+            157: "DISABLED",
+            158: "DENIED",
+            159: "DENIED",
+        }
+        # ended on purpose (1: the machine no longer answers), taken by another device; every other code: dropped
+        other = {
+            0: Outcome.OVER,
+            1: Outcome.OVER,
+            2: Outcome.OVER,
+            3: Outcome.OVER,
+            5: Outcome.ELSEWHERE,
+            11: Outcome.OVER,
+            12: Outcome.OVER,
+        }
+        for code in range(256):
+            then = self.next(code)
+            if code in refused:
+                self.assertEqual(then, Next(Outcome.REFUSED, f"code {code}", refused[code]), code)
+            else:
+                self.assertEqual(then, Next(other.get(code, Outcome.DROPPED)), code)
+
     def test_a_refused_password_is_never_tried_again(self) -> None:
         for stage in Stage:
             self.assertEqual(

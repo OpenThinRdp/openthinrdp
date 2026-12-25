@@ -156,8 +156,6 @@ echo 5 >$UC/unfinished.tries
 resume
 ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] &&
   grep -q "left to the updater" $OTR_EVENTS && ! grep -q reboot /tmp/uc.systemctl'
-cut_run "CUT_MV=*/openthinrdp/screens/wifi.py"
-r=$?
 # the step through 0.4.4: a step that fails is tried 3 times, then once a day
 cut_pkg
 mkdir -p $CP/rootfs/opt/openthinrdp/otr/updates
@@ -268,9 +266,7 @@ ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_
   ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
 rm -f $OTR_PIN
 
-# --- two bands, one after the other, never again (the security notice and the newer version)
 rm -f /run/openthinrdp-notice /run/openthinrdp-newer $OTR_KRUN/notice-closed
-
 # --- "Update now": the person is told what happened; failed attempts do not keep it from trying
 printf '#!/bin/bash\nexit 0\n' >/usr/local/bin/systemd-run
 chmod 755 /usr/local/bin/systemd-run

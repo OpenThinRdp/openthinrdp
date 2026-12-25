@@ -56,7 +56,58 @@ class AnError(unittest.TestCase):
         self.assertIn("software update 9 FAILED", (self.folder / "events").read_text())
 
 
+class OfAnotherVersion(unittest.TestCase):
+    def test_a_package_that_says_another_version_is_not_installed(self) -> None:
+        with tempfile.TemporaryDirectory() as made:
+            folder = Path(made)
+            (folder / "pkg-9").mkdir()
+            (folder / "pkg-9/VERSION").write_text("8\n")
+            (folder / "pkg-9/install.sh").write_text(f"touch {folder}/ran\n")
+            patches = (
+                (paths, "EVENTS", folder / "events"),
+                (paths, "LOG", folder),
+                (paths, "STATE", folder),
+                (paths, "NEWER", folder / "newer"),
+                (paths, "POWER_ASKED", folder / "power"),
+                (device, "UPDATE", folder / "running"),
+                (device, "UPDATE_LOCK", folder / "lock"),
+                (work, "DIR", folder),
+                (work, "STATUS", folder / "status"),
+                (pin, "HANDBACK", folder / "handback"),
+            )
+            fakes.patch_all(self, patches)
+            self.assertEqual(install.install("9", back=False), 1)
+            self.assertIn("ERROR 9: the package is of version 8", (folder / "status").read_text())
+            self.assertFalse((folder / "ran").exists())
+            self.assertFalse((folder / "update-version").exists())
+
+
+def _member(name: str, link: str = "") -> tarfile.TarInfo:
+    info = tarfile.TarInfo(name)
+    if link:
+        info.type, info.linkname = tarfile.SYMTYPE, link
+    return info
+
+
 class Unpacking(unittest.TestCase):
+    def test_nothing_of_a_package_lands_outside_its_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as made:
+            folder = Path(made)
+            package, out = folder / "package.tar.gz", folder / "out"
+            out.mkdir()
+            for case, members, taken in (
+                ("a name that climbs out", [_member("../out/a")], False),
+                ("through a link that leads out", [_member("l", str(out)), _member("l/b")], False),
+                ("through a relative link that leads out", [_member("l", "../out"), _member("l/c")], False),
+                ("a name from the root of the disk, taken as one inside", [_member(f"{out}/d")], True),
+            ):
+                with self.subTest(case):
+                    with tarfile.open(package, "w:gz") as tar:
+                        for each in members:
+                            tar.addfile(each)
+                    self.assertEqual(source.unpack(package, folder / "pkg-9"), taken)
+                    self.assertEqual(list(out.iterdir()), [])
+
     def test_a_try_cut_while_it_unpacks_leaves_the_package_of_before(self) -> None:
         """Its install.sh is what an armed resume finishes at the next start."""
         with tempfile.TemporaryDirectory() as made:

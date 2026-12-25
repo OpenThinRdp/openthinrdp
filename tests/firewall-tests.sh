@@ -10,22 +10,45 @@ r=$?
 ok "firewall: loaded again (an update) the table is made again, not added twice" '[ $r = 0 ] &&
   [ "$(nft list tables | grep -c "inet openthinrdp")" = 1 ] &&
   [ "$(nft list chain inet openthinrdp input | grep -c "tcp dport 22 ct state new ")" = 2 ]'
-FL=$(nft list table inet openthinrdp 2>/dev/null)
-ok "firewall: in, nothing but SSH, ping, the network's own messages and the answers; nothing forwarded" 'echo "$FL" |
-  grep -q "hook input priority filter; policy drop;" &&
-  echo "$FL" | grep -q "hook forward priority filter; policy drop;" && echo "$FL" |
-    grep -q "ct state established,related accept" && [ "$(echo "$FL" | grep -cE "dport [0-9]+ accept")" = 2 ] &&
-    ! echo "$FL" | grep -q "tcp dport 22 accept" && echo "$FL" | grep -q "udp dport @tailscale_port accept" &&
-  echo "$FL" | grep -q "udp dport 68 accept" && ! echo "$FL" | grep -qE "dport (5900|6080) "'
+# real packets from a neighbour, the other end of a veth pair (tests/firewall-probe.py):
+# got SOURCE PROTOCOL PORT [HOW_MANY] says how many got in
+ip link add otrfw0 type veth peer name otrfw1
+ip link set otrfw0 up
+ip link set otrfw1 up
+ip addr add 10.77.0.1/24 dev otrfw0
+ip addr add fd77::1/64 dev otrfw0 nodad
+NB=$(cat /sys/class/net/otrfw1/address)
+for a in 10.77.0.2 10.77.0.3 10.77.0.4 fd77::2 fd77::3; do ip neigh replace $a lladdr $NB dev otrfw0 nud permanent; done
+got() { timeout 30 python3 -B /src/tests/firewall-probe.py "$@" 2>>/tmp/fw.err; }
+# shut SOURCE PROTOCOL PORT...: none of these gets in
+shut() {
+  local a=$1 p=$2 n
+  shift 2
+  for n in "$@"; do [ "$(got $a $p $n)" = 0 ] || { echo "$p $n open for $a"; return 1; }; done
+}
+TCP="23 80 443 3389 5900 6080 8080 41641"
+ok "firewall: from the network SSH gets in; no other TCP port, listening or not (IPv4 and IPv6)" \
+  '[ "$(got 10.77.0.2 tcp 22)" = 1 ] && [ "$(got fd77::2 tcp 22)" = 1 ] && shut 10.77.0.2 tcp $TCP &&
+  shut fd77::2 tcp $TCP'
+ok "firewall: of UDP only the answers of DHCP get in" '[ "$(got 10.77.0.2 udp 68)" = 1 ] &&
+  [ "$(got fd77::2 udp 68)" = 1 ] && shut 10.77.0.2 udp 53 67 123 161 5353 9999 41641 && shut fd77::2 udp 546'
 # one limit for all would let one device of the LAN keep the manager out
-ok "firewall: the limit of new SSH connections is for each address, IPv4 and IPv6" 'echo "$FL" |
-  grep -qE "tcp dport 22 ct state new update @ssh_new4 \{ ip saddr limit rate 30/minute burst 20 packets ?\} accept" &&
-  echo "$FL" | grep -qE "@ssh_new6 \{ ip6 saddr limit rate 30/minute burst 20 packets ?\} accept"'
+# limited ONE ANOTHER: of 40 new connections of one address about 20 get in, and at once all 5 of another
+limited() {
+  local n m
+  n=$(got $1 tcp 22 40) m=$(got $2 tcp 22 5)
+  [ "$n" -ge 15 ] && [ "$n" -le 25 ] && [ "$m" = 5 ] || { echo "$n of 40 of $1, $m of 5 of $2"; return 1; }
+}
+ok "firewall: the limit of new SSH connections is for each address, IPv4 and IPv6" \
+  'limited 10.77.0.3 10.77.0.4 && limited fd77::2 fd77::3'
 ok "firewall: the port of Tailscale is closed until it is used, opened and closed again" '
-  ! nft list set inet openthinrdp tailscale_port | grep -q 41641 &&
-  nft add element inet openthinrdp tailscale_port "{ 41641 }" &&
-  nft list set inet openthinrdp tailscale_port | grep -q 41641 && nft flush set inet openthinrdp tailscale_port &&
-  ! nft list set inet openthinrdp tailscale_port | grep -q 41641'
+  [ "$(got 10.77.0.2 udp 41641)" = 0 ] && nft add element inet openthinrdp tailscale_port "{ 41641 }" &&
+  [ "$(got 10.77.0.2 udp 41641)" = 1 ] && nft flush set inet openthinrdp tailscale_port &&
+  [ "$(got 10.77.0.2 udp 41641)" = 0 ]'
+# forwarding needs a second network to be seen: the policy is read
+ok "firewall: nothing forwarded" \
+  'nft list chain inet openthinrdp forward | grep -q "hook forward priority filter; policy drop;"'
+ip link del otrfw0
 ok "firewall: the rules of others left alone (no flush of the whole ruleset)" \
   '! grep -qE "^[[:space:]]*flush ruleset" $FWR && nft add table inet other && nft -f $FWR && nft list tables |
   grep -q "inet other" && nft delete table inet other'
