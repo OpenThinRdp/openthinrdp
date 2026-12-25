@@ -182,6 +182,7 @@ class Enrolled(Room):
 
     def test_each_secret_opens_the_password_of_its_person(self) -> None:
         self.assertEqual(self.find("773195", "SCALE-1"), (0, "password anna SCALE-1\nPassword.Scale1\n"))
+        self.assertIn("anna for SCALE-1", self.events())  # who got in
         self.assertRegex(self.status()[-1], r"\Aperson=mario password SCALE-1 \d{4}-\d\d-\d\dT\d\d:\d\d\Z")
 
     def test_a_password_comes_out_as_it_went_in(self) -> None:
@@ -269,6 +270,11 @@ class Enrolled(Room):
             self.assertEqual(self.find("773195"), (6, ""))
         self.assertIn("the TPM did not answer (busy now)", self.events())
         self.assertEqual(self.counted(), "0")
+
+    def test_a_device_whose_tpm_is_gone_says_so_and_not_lost(self) -> None:
+        self.version.write_text("1\n")
+        with mock.patch.object(self.tpm, "createprimary", side_effect=AssertionError("no TPM to ask")):
+            self.assertIn("fp=unknown", self.status())
 
     def test_one_person_goes(self) -> None:
         """A name that is a path takes nothing away."""
@@ -507,6 +513,7 @@ class CutAndUnanswered(Room):
         synced: list[str] = []
         with self.disk(synced):
             self.assertEqual(self.enrol("mario", "482691"), 0)
+        self.assertIn("fingerprint key made in the TPM", self.events())
         new = self.signin / "p/mario.new"
         for name in ("opens.priv", "opens.pub"):
             self.assertIn(str(new / name), synced)
