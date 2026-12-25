@@ -15,7 +15,9 @@ tests/release/run.sh -p out/update-<version> -i out/openthinrdp-<version>.iso
 management/publish/make-update.sh -v <version> -f -k <key> -q <ML-DSA key>   # the same bytes, signed
 ```
 
-`run.sh -o <name>` runs one scenario while working on it (such a report does not allow signing). The report is
+`run.sh -o <name>` runs one scenario while working on it (such a report does not allow signing). When a scenario of a
+whole run failed because of the test itself, `run.sh ... -r <its log folder> -o <name>` repeats it alone on the same ISO
+and package, and the report stays that of the whole suite. The report is
 `out/report-<version>.json` (versions, hashes, every scenario with its result); logs, screens and journals are in
 the folder it names. A check that could not run counts as failed.
 
