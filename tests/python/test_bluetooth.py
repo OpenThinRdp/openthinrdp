@@ -2,7 +2,9 @@
 
 import contextlib
 import io
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -60,6 +62,10 @@ class Page(unittest.TestCase):
             (0, "AA:BB:CC:DD:EE:01\tSpeaker1\t0\nAA:BB:CC:DD:EE:02\tMouse\t1\nAA:BB:CC:DD:EE:04\tKeyboard\t0\n"),
         )
 
+    def test_a_name_cannot_turn_the_line_around(self) -> None:
+        self.says["devices"] = (0, "Device AA:BB:CC:DD:EE:05 Pad\u202e1\u200b\n")
+        self.assertEqual(self.run_it("scan"), (0, "AA:BB:CC:DD:EE:05\tPad1\t0\n"))
+
     def test_a_bad_address_is_not_asked(self) -> None:
         for arguments in (("pair", "AA:BB;id"), ("pair", "zz"), ("remove", ""), ("forget", MAC)):
             with self.subTest(arguments):
@@ -98,6 +104,27 @@ class Page(unittest.TestCase):
         self.assertIn("PIN", shown)
         (self.dir / "hci0").rmdir()
         self.assertEqual(self.run_it("scan")[0], 3)
+
+
+class Mute(unittest.TestCase):
+    def test_a_bluetoothctl_that_does_not_answer_is_left(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "hci0").mkdir()
+            program = Path(folder) / "bluetoothctl"
+            program.write_text("#!/bin/sh\nexec sleep 8\n")
+            program.chmod(0o755)
+            with (
+                mock.patch.object(bluetooth, "ADAPTERS", Path(folder)),
+                mock.patch.object(bluetooth, "LOCK", Path(folder) / "lock"),
+                mock.patch.object(bluetooth, "CTL_MOST", 0.3, create=True),
+                mock.patch.object(bluetooth.shell, "succeeds", lambda *_: True),
+                mock.patch.object(bluetooth.shell, "active", lambda _: True),
+                mock.patch.object(bluetooth.events, "event", lambda _: None),
+                mock.patch.dict(os.environ, PATH=f"{folder}:{os.environ['PATH']}"),
+            ):
+                started = time.monotonic()
+                self.assertEqual(bluetooth.main(["scan"]), 1)
+            self.assertLess(time.monotonic() - started, 4)
 
 
 if __name__ == "__main__":

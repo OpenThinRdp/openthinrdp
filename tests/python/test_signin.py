@@ -12,7 +12,8 @@ from unittest import mock
 from gi.events import GLibEventLoopPolicy
 from gi.repository import Gtk
 import fakes
-from otr import client, conf, x11
+from otr import client, conf, connect, x11
+from otr.signin import people
 from otr.freerdp import Who
 from otr.kiosk import offer, signin, state
 from otr.kiosk.monitors import Monitor, Monitors
@@ -115,7 +116,9 @@ class SignIn(unittest.TestCase):
                 await self.screen.turn()
 
         async def start() -> None:
-            self.kiosk = state.Kiosk(self.layers(), Monitors(self.layers()), SCREEN)
+            kept = Monitors()
+            kept.connected = SCREEN
+            self.kiosk = state.Kiosk(self.layers(), kept)
             self.screen = signin.SignInScreen(self.kiosk)
             await both()
 
@@ -201,7 +204,7 @@ class SignIn(unittest.TestCase):
         person = Path(folder.name, "p1")
         person.mkdir()
         (person / "user").write_text("till")
-        fakes.patch_all(self, ((offer, "PEOPLE", Path(folder.name)), (offer, "TPM", Path("/dev/null"))))
+        fakes.patch_all(self, ((people, "PEOPLE", Path(folder.name)), (offer, "TPM", Path("/dev/null"))))
 
     def badge(self) -> None:
         self.values |= {"SIGNIN": "badge", "SIGNIN_DESKTOP": "personal"}
@@ -287,7 +290,7 @@ class SignIn(unittest.TestCase):
         opened = mock.AsyncMock()
         with (
             mock.patch.object(signin.browser, "show", opened),
-            mock.patch.object(signin.connect, "lacking", mock.AsyncMock(return_value="")),
+            mock.patch.object(connect, "lacking", mock.AsyncMock(return_value="")),
             mock.patch.object(signin.x11, "idle", lambda: 100.0),
         ):
             with mock.patch.object(signin, "Memory", lambda: offer.Memory(page_wait=1)):

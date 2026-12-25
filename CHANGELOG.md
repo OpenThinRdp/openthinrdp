@@ -8,6 +8,16 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## 0.5.0 (2026-12-24)
 
+- **A page left open goes back by itself**: after 5 minutes without keyboard and mouse the settings, their PIN, the
+  diagnostics, the Wi-Fi, Bluetooth and screens pages answer as Esc, and so does a message with one button; what was
+  typed and not saved is lost. Never while something is at work, during an update or at the first start of a new
+  device. A settings page left open no longer keeps the kiosk page and a new version away for ever.
+- **Said while it happens, and when it fails**: the wait for the network before the kiosk page (with a Cancel button),
+  the collection of the diagnostics and the check of a new address show what they are doing; a switch off the device
+  refuses and a management folder that could not be tried are said.
+- **Small things**: a Wi-Fi name that is not ASCII is shown as it is; a Bluetooth name cannot turn the line around and
+  a mute Bluetooth service no longer freezes its page; the keyboard tried at the first start is taken off when the
+  settings are refused; `KIOSK_URL` without `WEB_BUTTON=kiosk` no longer installs a browser.
 - **Scripts of the site** (#295): a script of yours when the device is ready, when a session opens, when it is over
   (`SCRIPT_START`, `SCRIPT_SESSION`, `SCRIPT_END`) or when a job says so. From the management folder only with signed
   configuration; run as the kiosk account unless the script asks for root ([scripts](docs/scripts.md)).

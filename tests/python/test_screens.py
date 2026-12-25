@@ -18,12 +18,15 @@ from gi.events import GLibEventLoopPolicy
 from gi.repository import Gdk, Gtk
 import fakes
 from fakes import Uevents
-from otr import client, conf, device, events, hardware, net, paths, shell, texts, uevents
+from otr import client, conf, connect, device, events, hardware, net, paths, shell, texts, uevents, x11
 from otr.freerdp import Who
-from otr.kiosk import power, signin, state, work
+from otr.kiosk import firststart, power, signin, state, work
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens import ask, bluetooth, usb_corner, fields, monitors, region, settings, text, update, wifi
+from otr.kiosk.screens import pin as pin_screen
+from otr.kiosk.screens import display
 from otr.kiosk.screens.display import Display
+from otr.session.person import Button, Message
 from otr.settings import pin, schema
 from otr.settings.schema import Setting
 
@@ -177,7 +180,9 @@ class Screens(unittest.TestCase):
         """What the screen SCREEN(kiosk) answers, while the person uses it."""
 
         async def both() -> Any:
-            self.kiosk = state.Kiosk(self.layers(), Monitors(self.layers()), CONNECTED)
+            kept = Monitors()
+            kept.connected = CONNECTED
+            self.kiosk = state.Kiosk(self.layers(), kept)
             async with asyncio.timeout(30), asyncio.TaskGroup() as tasks:
                 shown = tasks.create_task(screen(self.kiosk))
                 tasks.create_task(person)
@@ -308,9 +313,8 @@ class Screens(unittest.TestCase):
 
     def test_settings_that_change_while_they_are_read_are_read_again(self) -> None:
         async def reload(kiosk: state.Kiosk) -> bool:
-            async def arrange() -> list[Monitor]:
+            async def arrange(_: object) -> None:
                 kiosk.changed.set()
-                return CONNECTED
 
             self.patch((Monitors, "arrange", mock.AsyncMock(side_effect=arrange)))
             await kiosk.reload()
@@ -630,6 +634,179 @@ class Screens(unittest.TestCase):
 
         self.go(settings.show, person())
 
+    # a page left alone
+
+    def left_alone(self, seconds: float = 1000) -> None:
+        """Nobody has touched keyboard and mouse for SECONDS; the pages look often."""
+        self.idle = seconds
+        for owner, name, value in ((x11, "idle", lambda: self.idle), (display, "IDLE_LOOK", 0.02)):
+            patcher = mock.patch.object(owner, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def by_itself(self, screen: Any) -> Any:
+        """What SCREEN answers when nobody touches anything."""
+
+        async def timed(kiosk: state.Kiosk) -> Any:
+            async with asyncio.timeout(3):
+                return await screen(kiosk)
+
+        return self.go(timed, asyncio.sleep(0))
+
+    def test_a_page_left_alone_answers_as_esc(self) -> None:
+        (self.folder / "pin").write_text("hash")
+        self.left_alone()
+        self.assertIsNone(self.by_itself(pin_screen.ask))
+        (self.folder / "pin").unlink()
+        alone = (
+            ("settings", settings.show),
+            ("diagnostics", text.show_diagnostics),
+            ("wifi", lambda kiosk: wifi.page(kiosk, "")),
+            ("bluetooth", lambda kiosk: bluetooth.page(kiosk, "")),
+            ("screens", monitors.show),
+        )
+        for name, screen in alone:
+            with self.subTest(name):
+                self.assertIsNone(self.by_itself(screen))
+        self.assertEqual([n for n, _ in self.asked if n in ("settings.save", "wifi.connect")], [])
+
+    def test_a_message_with_one_button_left_alone_goes_and_the_help_goes_back(self) -> None:
+        self.left_alone()
+        said = Message("warn", "Saved", "a note")
+        self.assertEqual(self.by_itself(lambda kiosk: kiosk.screens.ask(said, [Button("ok", "OK")])), "")
+        self.patch((settings.connect, "diagnose", mock.AsyncMock(return_value="off")))
+        self.assertFalse(self.by_itself(lambda kiosk: settings._check(kiosk, "pc.example.test")))
+
+    async def stays(self, words: str) -> None:
+        """Still there after many looks at a device nobody touches: then pressed."""
+        await self.see(words, Gtk.Button)
+        await asyncio.sleep(0.4)
+        await self.press(words)
+
+    def test_a_question_and_a_page_during_an_update_stay(self) -> None:
+        self.left_alone()
+        two = [Button("no", "No"), Button("yes", "Yes")]
+        asked = lambda kiosk: kiosk.screens.ask(Message("warn", "", "Which?"), two)
+        self.assertEqual(self.go(asked, self.stays("Yes")), "yes")
+        self.patch((device, "updating", lambda: 40))
+        self.go(monitors.show, self.stays("Cancel"))
+
+    def test_the_folder_being_tried_keeps_the_settings_open(self) -> None:
+        self.left_alone(0)
+
+        async def slow(operation: str, **fields: object) -> client.Answer:
+            await asyncio.sleep(0.6)
+            return client.Answer(lines=["OK: the folder can be read"])
+
+        self.patch((client, "request", slow))
+
+        async def person() -> None:
+            await self.press("Management")
+            await self.press("Test")
+            await self.see("Testing the folder")  # the try is on its way; a press is input, so idle only from now
+            self.idle = 1000
+            await self.see("OK: the folder can be read")
+            await asyncio.sleep(0.2)
+            await self.stays("Close")
+
+        self.go(settings.show, person())
+
+    def test_the_first_start_waits_for_its_person(self) -> None:
+        self.values.update(BROKER="", SETUP="workgroup", ANON_STATS="off")
+        (self.folder / "selftest.md").write_text("done")
+        self.left_alone()
+        self.patch(
+            (firststart, "TESTED", self.folder / "selftest.md"),
+            (firststart.central, "managed", lambda: False),
+            (firststart.connect, "lacking", mock.AsyncMock(return_value="")),
+        )
+        self.go(firststart.run, self.stays("Close"))
+
+    # what goes on is said
+
+    def test_the_wait_for_the_network_before_the_page_of_the_kiosk_can_be_cancelled(self) -> None:
+        self.values.update(WEB_BUTTON="kiosk", KIOSK_URL="https://example.test/")
+        self.patch(
+            (connect, "lacking", mock.AsyncMock(return_value="cable")),
+            (signin.browser, "show", mock.AsyncMock()),
+        )
+        made: list[signin.SignInScreen] = []
+
+        async def page(kiosk: state.Kiosk) -> None:
+            made.append(signin.SignInScreen(kiosk))
+            await made[0]._page()
+
+        async def person() -> None:
+            await self.see("Waiting for the network")
+            await self.shot("network-wait")
+            await self.press("Cancel")
+
+        self.go(page, person())
+        signin.browser.show.assert_not_awaited()
+        self.assertTrue(made[0].memory.used)
+
+    def test_the_diagnostics_and_the_check_of_a_new_address_are_said_while_they_run(self) -> None:
+        seen_it: list[str] = []
+
+        async def until_seen() -> None:
+            while not seen_it:
+                await asyncio.sleep(0.02)
+
+        async def report(kiosk: state.Kiosk) -> str:
+            await until_seen()
+            return "the report"
+
+        async def diagnose(server: str) -> str:
+            await until_seen()
+            return "rdp-answers"
+
+        self.patch((text.diagnostics, "report", report), (settings.connect, "diagnose", diagnose))
+
+        def seen(words: str, then: str) -> Coroutine[Any, Any, None]:
+            async def person() -> None:
+                await self.see(words)
+                seen_it.append(words)
+                await self.press(then)
+
+            return person()
+
+        self.go(text.show_diagnostics, seen("Collecting the diagnostics", "Close"))
+        seen_it.clear()
+        self.go(lambda kiosk: settings._check(kiosk, "pc.example.test"), seen("Looking for pc.example.test", "OK"))
+
+    def test_a_folder_that_could_not_be_tried_is_said(self) -> None:
+        self.answers["folder.test"] = client.Answer(code=1)
+
+        async def person() -> None:
+            await self.press("Management")
+            await self.press("Test")
+            await self.see("could not be tried")
+            await self.shot("settings-folder-failed")
+            await self.press("Close")
+
+        self.go(settings.show, person())
+
+    def test_the_keyboard_on_trial_is_taken_off(self) -> None:
+        tried: list[str] = []
+
+        async def use(layout: str) -> None:
+            await asyncio.sleep(0.3)
+            tried.append(layout)
+
+        self.patch((state.keyboard, "use", use))
+
+        async def person() -> None:
+            await self.see("Next")
+            (await self.field("Language")).set_active_id("it")
+            await self.press("Avanti")
+
+        async def screen(kiosk: state.Kiosk) -> tuple[list[str], str]:
+            kiosk.layout = "us"
+            await region.choose(kiosk)
+            return list(tried), kiosk.layout
+
+        self.assertEqual(self.go(screen, person()), (["it"], ""))
+
     # otr-ask
 
     def test_otr_ask_ends_with_the_code_of_the_button_or_70(self) -> None:
@@ -646,7 +823,7 @@ class Screens(unittest.TestCase):
     def test_otr_ask_keeps_the_notice_while_its_file_is_there(self) -> None:
         file = self.folder / "on"
         file.touch()
-        self.patch((ask, "RAISE_EVERY", 50))
+        self.patch((ask, "LOOK_EVERY", 0.05))
 
         async def person() -> None:
             await self.see("being watched")

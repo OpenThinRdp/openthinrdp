@@ -1,10 +1,12 @@
 """The kiosk, what needs no screen: the monitors."""
 
 import asyncio
+import contextlib
 import unittest
 from unittest import mock
 
 from otr.kiosk import monitors, network
+from otr.kiosk.wm import server
 from fakes import layers, patch_all
 
 TWO = """Screen 0: minimum 320 x 200, current 3840 x 1080, maximum 16384 x 16384
@@ -67,22 +69,75 @@ class Watching(unittest.IsolatedAsyncioTestCase):
         # a monitor that wakes after X says nothing more of itself
         plugged: asyncio.Queue[None] = asyncio.Queue()
         seen = [monitors.read(said) for said in (DARK, DARK, TWO, TWO)]
-        arrange = mock.AsyncMock(side_effect=seen)
+        arranged: list[bool] = []
+
+        async def arrange(kept: monitors.Monitors, _: object) -> None:
+            kept.connected = seen[len(arranged)]
+            arranged.append(True)
+
         patch_all(
             self,
             (
-                (monitors.uevents, "Changes", lambda _: mock.Mock(next=plugged.get)),
+                (monitors.uevents, "Changes", lambda _: contextlib.nullcontext(mock.Mock(next=plugged.get))),
                 (monitors, "DARK_AGAIN", 0.02),
                 (monitors.Monitors, "arrange", arrange),
             ),
         )
-        watching = asyncio.create_task(monitors.Monitors(layers()).watch())
+        watching = asyncio.create_task(monitors.Monitors().watch(lambda: layers()))
         await asyncio.sleep(0.2)
-        self.assertEqual(arrange.await_count, 3)  # lit: only an event brings it back
+        self.assertEqual(len(arranged), 3)  # lit: only an event brings it back
         plugged.put_nowait(None)
         await asyncio.sleep(0.05)
-        self.assertEqual(arrange.await_count, 4)
+        self.assertEqual(len(arranged), 4)
         watching.cancel()
+
+
+class Plugged(unittest.IsolatedAsyncioTestCase):
+    async def test_a_monitor_plugged_in_is_known_and_the_socket_is_closed_at_the_end(self) -> None:
+        plugged: asyncio.Queue[None] = asyncio.Queue()
+        said, closed = [TWO.split("HDMI-1")[0]], []
+
+        class Changes:
+            def __init__(self, _: str) -> None:
+                self.next = plugged.get
+
+            def __enter__(self) -> "Changes":
+                return self
+
+            def __exit__(self, *_: object) -> None:
+                closed.append(True)
+
+        async def xrandr(*_: str) -> str:
+            return said[-1]
+
+        patch_all(
+            self,
+            (
+                (monitors.uevents, "Changes", Changes),
+                (monitors.shell, "answer", xrandr),
+                (monitors, "stay_on", mock.AsyncMock()),
+                (monitors.events, "event", lambda _: None),
+            ),
+        )
+        kept = monitors.Monitors()
+        watching = asyncio.create_task(kept.watch(lambda: layers()))
+        await asyncio.sleep(0.05)
+        self.assertEqual([m.name for m in kept.connected], ["DP-1"])
+        said.append(TWO)
+        plugged.put_nowait(None)
+        await asyncio.sleep(0.05)
+        self.assertEqual([m.name for m in kept.connected], ["DP-1", "HDMI-1"])
+        watching.cancel()
+        await asyncio.gather(watching, return_exceptions=True)
+        self.assertEqual(closed, [True])
+
+
+class Errors(unittest.TestCase):
+    def test_the_errors_of_x_are_not_counted_up_for_ever(self) -> None:
+        with mock.patch.object(server, "_ours", {5}), mock.patch.object(server, "_refused", type(server._refused)()):
+            for _ in range(1000):
+                server._error(5, 0)
+            self.assertEqual(len(server._refused), 1)
 
 
 class Network(unittest.TestCase):

@@ -13,8 +13,9 @@ from typing import Any
 from unittest import mock
 
 import fakes
-from otr import client, device, events, files, hardware, paths, tasks
-from otr.kiosk import badge, browser, firststart, notice, power, xserver
+from otr import asking, client, device, events, files, hardware, paths, tasks
+from otr.kiosk import badge, browser, firststart, network, notice, offer, power, xserver
+from otr.signin import people
 from otr.texts import Texts
 
 
@@ -121,6 +122,35 @@ class Authorities(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(names, [])
 
 
+class Network(unittest.TestCase):
+    def test_a_wifi_name_that_is_not_ascii_is_read_as_the_wifi_page_reads_it(self) -> None:
+        nic = mock.Mock(wired=[], wifi=["wlan0"])
+        said = "Connected to 00:11:22:33:44:55\n\tSSID: Caff\\xc3\\xa8\n\tsignal: -50 dBm\n"
+        with (
+            mock.patch.object(network.hardware, "network", lambda: nic),
+            mock.patch.object(network.shell, "output", lambda *_, **__: said),
+            mock.patch.object(network.net, "ip", lambda _: "192.0.2.9"),
+        ):
+            self.assertEqual(network.link().name, "Caff\u00e8")
+
+
+class Enrolled(unittest.TestCase):
+    def test_only_a_person_in_place_asks_for_a_pin(self) -> None:
+        kiosk: Any = SimpleNamespace(settings=fakes.layers(SIGNIN="pin", SIGNIN_DESKTOP="personal"))
+        with tempfile.TemporaryDirectory() as folder:
+            kept, tpm = Path(folder), mock.Mock(is_char_device=lambda: True)
+            with (
+                mock.patch.object(offer, "TPM", tpm),
+                mock.patch.object(offer, "PEOPLE", kept, create=True),
+                mock.patch.object(people, "PEOPLE", kept),
+            ):
+                for name, way in (("a.new", offer.Way.PASSWORD), ("a.old", offer.Way.PASSWORD), ("a", offer.Way.PIN)):
+                    with self.subTest(name):
+                        (kept / name).mkdir()
+                        (kept / name / "user").write_text("frank\n")
+                        self.assertIs(offer.way(kiosk), way)
+
+
 class Kiosk(unittest.IsolatedAsyncioTestCase):
     """With a kiosk that has no screen: what is asked and said."""
 
@@ -139,6 +169,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
             screens=mock.Mock(ask=mock.AsyncMock(return_value="workgroup"), busy=mock.MagicMock()),
             save=mock.AsyncMock(return_value=client.Answer()),
             reload=mock.AsyncMock(),
+            display=mock.MagicMock(),
         )
         self.work: list[Any] = []
         fakes.patch_all(
@@ -204,6 +235,35 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
         update.close()
         await off
         self.assertEqual(self.done, ["power.off"])
+
+    async def test_a_switch_off_the_device_refuses_is_said(self) -> None:
+        with mock.patch.object(client, "request", mock.AsyncMock(return_value=client.Answer(code=1))):
+            for restart in (False, True):
+                with self.subTest(restart=restart):
+                    self.kiosk.screens.ask.reset_mock()
+                    await power.off(self.kiosk, "Shut down button", restart=restart)
+                    message = self.kiosk.screens.ask.await_args.args[0]
+                    self.assertEqual(message.icon, "error")
+                    self.assertTrue(self.kiosk.screens.ask.await_args.kwargs["seconds"])  # not for ever
+                    self.assertFalse(self.kiosk.busy)
+
+    def test_an_update_is_waited_for_as_long_by_everybody(self) -> None:
+        with (
+            mock.patch.object(device, "updating", lambda: 40),
+            mock.patch.object(device, "UPDATE_MOST", 0, create=True),
+            mock.patch.object(asking.time, "sleep") as sleep,
+            mock.patch.object(asking.shell, "succeeds"),
+            self.assertRaises(SystemExit),
+        ):
+            asking.switch_off()
+        self.assertEqual(sleep.call_count, 1)
+
+    async def test_a_kind_of_setup_not_saved_is_not_said_chosen(self) -> None:
+        self.kiosk.settings = fakes.layers(LANGUAGE="en")
+        self.kiosk.save.return_value = client.Answer(code=1)
+        with mock.patch.object(firststart.central, "setup_kind", lambda _: ""):
+            await self.start()
+        self.assertFalse([line for line in self.said if "kind of setup chosen" in line])
 
     async def test_a_security_notice_can_start_the_update(self) -> None:
         paths.NOTICE.write_text("id=n1\ntext=Fixes a = b\nurl=https://example.test\nmanaged=no\n")

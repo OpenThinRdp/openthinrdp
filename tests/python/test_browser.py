@@ -2,6 +2,8 @@
 
 import itertools
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,7 +66,7 @@ class Rules(unittest.TestCase):
             (folder / "ca").mkdir()
             (folder / "ca/org.crt").write_text("x")
             with (
-                mock.patch.object(policy, "CHROMIUM", (folder / "chromium", folder / "edge")),
+                mock.patch.object(policy, "CHROMIUM_FOLDERS", (folder / "chromium", folder / "edge")),
                 mock.patch.object(policy, "FIREFOX", folder / "firefox/policies.json"),
                 mock.patch.object(policy.paths, "ETC", folder),
             ):
@@ -80,12 +82,20 @@ class Choice(unittest.TestCase):
             ({}, None),
             ({"WEB_BUTTON": "none"}, None),
             ({"WEB_BUTTON": "app"}, "chromium"),
-            ({"KIOSK_URL": "https://a.test", "BROWSER": "edge"}, "edge"),
+            ({"KIOSK_URL": "https://a.test"}, None),  # a page no button shows
+            ({"WEB_BUTTON": "kiosk", "KIOSK_URL": "https://a.test", "BROWSER": "edge"}, "edge"),
             ({"WEB_BUTTON": "browser", "BROWSER": "nonsense"}, "chromium"),
         ):
             with self.subTest(settings):
                 found = browser.wanted(fakes.layers(**settings))
                 self.assertEqual(found and found.name, name)
+
+    def test_the_program_takes_policy_or_nothing(self) -> None:
+        said = subprocess.run(
+            [sys.executable, "-B", "-m", "otr.browser", "polcy"], capture_output=True, check=False
+        )
+        self.assertEqual(said.returncode, 2)
+        self.assertIn(b"usage", said.stderr)
 
     def test_the_names_of_the_settings_and_of_the_processor(self) -> None:
         choices = schema.parse(paths.SCHEMA.read_text(encoding="utf-8")).settings["BROWSER"].args
