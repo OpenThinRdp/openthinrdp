@@ -6,10 +6,9 @@ from typing import TYPE_CHECKING
 from gi.repository import Gtk
 
 from ... import device
-from .icons import icon
-from .message import popup
+from .message import corner_card, words
 from .style import dp
-from .widgets import column, label, row
+from .widgets import column
 
 if TYPE_CHECKING:
     from ..state import Kiosk
@@ -28,9 +27,9 @@ async def watch(kiosk: "Kiosk") -> None:
                 window.destroy()
                 window = None
             elif done is not None and not window:
-                bar, text = Gtk.ProgressBar(), label(kiosk.say.show("UPDATE_RUNNING"), "text", chars=34, left=True)
+                bar, text = Gtk.ProgressBar(), words(kiosk.say.show("UPDATE_RUNNING"))
                 bar.set_size_request(dp(260), -1)
-                window = popup(row(icon("update", size=28), column(text, bar, gap=6), gap=14))
+                window = corner_card("update", column(text, bar, gap=6))
             if done is not None:
                 bar.set_fraction(done / 100)
             if window:  # its progress, and an updater that ends without a word

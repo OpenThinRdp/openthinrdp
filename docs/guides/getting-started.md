@@ -16,8 +16,10 @@ with 2 GB of RAM, and a USB stick.
    and write it to a USB stick (Rufus in DD mode, balenaEtcher or `dd`).
 2. Boot the device from the stick. The menu starts the live system after 10 seconds; it never writes to the disk.
 3. The **hardware test** runs by itself: processor, memory, disk, graphics, firmware, network, sound, USB, TPM.
-   Read it, and if you like, *Send to the OpenThinRDP project* opens a ready-made hardware report on GitHub that you
-   send with your own account (nothing in it identifies the device or the network).
+   Read it. Where the web button is a free browser (`WEB_BUTTON=browser` with its address: set in the settings of a
+   domain device, or from the manager), the test run again from the diagnostics (ℹ) also offers *Send to the
+   OpenThinRDP project*: a ready-made hardware report on GitHub that you send with your own account (nothing in it
+   identifies the device or the network).
 4. The settings open: set the **broker** (or the Windows PC) and the **domain** (its full DNS name, e.g.
    `example.local`). If your DHCP does not hand out the DNS servers of the domain, put your domain controllers in
    **Primary DNS** and **Secondary DNS**. Save, sign in with your own account: your Windows desktop opens.
