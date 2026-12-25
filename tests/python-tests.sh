@@ -5,17 +5,18 @@ x_pkgs xvfb xdotool x11-utils python3-gi python3-gi-cairo gir1.2-gtk-3.0 x11-xse
 mkdir -p $OTR/branding
 cp /src/image/branding/*.png $OTR/branding/
 PYL=$(mktemp -d)
-# py_file FILE: the tests of one file on an X of its own; what they said in $PYL/<name>.log, "<seconds> <exit code> <name>"
+# py_file NUMBER FILE: the tests of one file on the X display NUMBER, from 100 up: the kiosk of test_main.py takes :0
+# and test_wm.py :7, whatever else runs; what they said in $PYL/<name>.log, "<seconds> <exit code> <name>"
 py_file() {
   local name x code start=$SECONDS
-  name=$(basename "$1" .py)
-  Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp 3>"$PYL/$name.x" >/dev/null 2>&1 &
+  name=$(basename "$2" .py)
+  Xvfb ":$1" -displayfd 3 -screen 0 1280x800x24 -nolisten tcp 3>"$PYL/$name.x" >/dev/null 2>&1 &
   x=$!
   for _ in $(seq 100); do
     [ ! -s "$PYL/$name.x" ] || break
     sleep 0.1
   done
-  DISPLAY=:$(cat "$PYL/$name.x") PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$OTR python3 -m unittest -q "$name" \
+  DISPLAY=:$1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$OTR python3 -m unittest -q "$name" \
     >"$PYL/$name.log" 2>&1
   code=$?
   kill $x
@@ -23,7 +24,7 @@ py_file() {
 }
 export -f py_file
 export PYL OTR
-PYT=$(cd /src/tests/python && printf '%s\0' test_*.py | xargs -0 -P 12 -I{} bash -c 'py_file {}' | sort -nr)
+PYT=$(cd /src/tests/python && printf '%s\n' test_*.py | nl -v 100 | xargs -P 12 -L 1 bash -c 'py_file "$@"' - | sort -nr)
 echo "Python tests, the slowest files: $(head -5 <<<"$PYT" | awk '{ printf "%s %s s, ", $3, $1 }')"
 for f in $(awk '$2 != 0 { print $3 }' <<<"$PYT"); do cat "$PYL/$f.log"; done
 PYN=$(cat "$PYL"/*.log | awk '/^Ran [0-9]+ test/ { n += $2 } END { print n + 0 }')

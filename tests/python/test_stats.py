@@ -1,5 +1,7 @@
 """The anonymous data: when it is sent again, and what the records of the device say."""
 
+import contextlib
+import json
 import os
 import tempfile
 import time
@@ -49,6 +51,39 @@ class Sending(unittest.TestCase):
                         with mock.patch("time.time", return_value=1_800_000_000 + later + 10_000 * full):
                             stats.send(stats_data.Data(printing=False), "errors")
                 self.assertEqual(len(posted), 2)
+
+    def test_the_report_of_the_hardware_goes_when_asked_also_with_the_data_off(self) -> None:
+        text = "## OpenThinRDP hardware report\n- `OK  ` **Memory**: 4 GB\n"
+        (self.disk / paths.SELFTEST_LOG).write_text(text)
+        site = "01234567-89ab-cdef-0123-456789abcdef"
+        base = [("otr_hardware_report", "version", "0.5.0"), ("otr_hardware_report", "site", site)]
+        posted: list[dict] = []
+
+        def answer(message, timeout: int):  # PostHog
+            posted.append(json.loads(message.data)["batch"][0])
+            return contextlib.nullcontext(mock.Mock(status=200))
+
+        self.enterContext(mock.patch.object(paths, "LOG", self.disk))
+        self.enterContext(mock.patch.object(stats_data.Data, "base", lambda *_: base))
+        with mock.patch("urllib.request.urlopen", answer):
+            for level in ("full", "errors", "off", "off"):
+                with mock.patch.object(stats, "level", return_value=level):
+                    self.assertEqual(stats.main(["--report"]), 0)
+        self.assertEqual({(e["event"], e["properties"]["report"]) for e in posted}, {("otr_hardware_report", text)})
+        kept = (self.disk / "anon-id").read_text().strip()
+        self.assertEqual([e["distinct_id"] == kept for e in posted], [True, True, False, False])
+        self.assertNotEqual(posted[2]["distinct_id"], posted[3]["distinct_id"])
+        self.assertEqual(["site" in e["properties"] for e in posted], [True, True, False, False])
+
+    def test_a_report_not_sent_is_said(self) -> None:
+        self.enterContext(mock.patch.object(paths, "LOG", self.disk))
+        self.enterContext(mock.patch.object(stats, "level", return_value="full"))
+        self.enterContext(mock.patch.object(stats_data.Data, "base", lambda *_: []))
+        with mock.patch("urllib.request.urlopen", side_effect=OSError):
+            self.assertEqual(stats.main(["--report"]), 1)  # no test was made
+            (self.disk / paths.SELFTEST_LOG).write_text("report")
+            self.assertEqual(stats.main(["--report"]), 1)  # no Internet
+        self.assertIn("hardware report not sent", paths.EVENTS.read_text())
 
     def test_switched_off_the_id_goes(self) -> None:
         (self.disk / "anon-id").write_text("x")

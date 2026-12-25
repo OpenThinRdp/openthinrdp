@@ -90,6 +90,11 @@ version of the kernel. It tells which computers OpenThinRDP runs on and which ca
 | A card by its PCI ids and its driver | `pci_wifi_1`, `8086:7740 none` |
 | The version of the kernel | `6.12.57` |
 
+**The hardware report** (`otr_hardware_report`, only when somebody presses *Send to the OpenThinRDP project* under the
+hardware test, never by itself): the text of the test exactly as the screen shows it, with the version, model and the
+rest as above. It holds no name, address, serial number or server. Pressing the button sends it also with the anonymous
+data *Off*: then under a random identifier made for it alone and not kept, without the identifier of the site.
+
 **The first desktop** (`otr_first`, *Full* and *Errors only*, once in the life of a device): the version, model and the
 rest as above, and how it got to its first desktop. With the new devices of the week it tells how many get that far.
 
@@ -202,4 +207,4 @@ stories page only when you allowed it, with the name and company you wrote, and 
   a new device sends its first data before that, with *Full*.
 - **The manager**: *Settings > Manager > Anonymous data for the project*.
 
-When it is off, nothing is sent. A device with no internet sends nothing and tries again at its next report.
+When it is off, nothing is sent by itself. A device with no internet sends nothing and tries again at its next report.

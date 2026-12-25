@@ -21,7 +21,7 @@ import fakes
 from fakes import Uevents
 from otr import client, conf, connect, device, events, hardware, net, paths, shell, texts, uevents, x11
 from otr.freerdp import Who
-from otr.kiosk import firststart, power, signin, state, work
+from otr.kiosk import browser, firststart, power, signin, state, work
 from otr.kiosk.monitors import Monitor, Monitors
 from otr.kiosk.screens import ask, bluetooth, usb_corner, fields, monitors, region, settings, text, update, wifi
 from otr.kiosk.screens import pin as pin_screen
@@ -510,19 +510,36 @@ class Screens(unittest.TestCase):
         self.go(text.show_diagnostics, person())
         self.assertEqual(self.fields("diagnostics.collect"), {"why": "device"})
 
-    def test_the_report_of_the_hardware_goes_to_an_issue_when_something_fails(self) -> None:
+    def test_the_report_of_the_hardware_is_sent_by_the_device_whatever_the_web_button_is(self) -> None:
         # a name the machine gives of itself may not be UTF-8
-        (self.folder / "report.md").write_bytes(b"# Report\n- `FAIL` Wi-Fi \xff\n" + b"x" * 3000)
-        self.values["WEB_BUTTON"] = "browser"
-        self.patch((paths, "SELFTEST", self.folder / "report.md"), (text.browser, "show", mock.AsyncMock()))
+        (self.folder / "report.md").write_bytes(b"# Report\n- `FAIL` Wi-Fi \xff\n")
+        self.patch((paths, "SELFTEST", self.folder / "report.md"))
+        for web, code, words in (
+            ("none", 0, "has been sent"),
+            ("app", 0, "has been sent"),
+            ("kiosk", 0, "has been sent"),
+            ("browser", 1, "could not be sent"),
+        ):
+            with self.subTest(web):
+                self.values["WEB_BUTTON"] = web
+                self.answers["hardware.send"] = client.Answer(code=code)
+
+                async def person(words: str = words) -> None:
+                    await self.press("Send to the OpenThinRDP project")
+                    await self.see(words)
+                    await self.press("Close")
+
+                self.go(text.check_hardware, person())
+
+    def test_the_report_of_the_hardware_closed_is_not_sent(self) -> None:
+        (self.folder / "report.md").write_text("# Report\n")
+        self.patch((paths, "SELFTEST", self.folder / "report.md"))
 
         async def person() -> None:
-            await self.press("Send")
+            await self.press("Close")
 
         self.go(text.check_hardware, person())
-        address = text.browser.show.await_args.args[1]
-        self.assertIn("/issues/new?labels=hardware-report&title=Hardware%20report", address)
-        self.assertLess(len(address), 3000)
+        self.assertNotIn("hardware.send", [operation for operation, *_ in self.asked])
 
     def browser_on_path(self) -> None:
         """A program in the place of Chromium, the only thing not real: it says how it was started and stays until the
@@ -539,43 +556,23 @@ class Screens(unittest.TestCase):
         started.start()
         self.addCleanup(started.stop)
 
-    def test_the_report_of_the_hardware_stays_open_until_the_person_closes_it(self) -> None:
+    def test_a_browser_stays_open_until_the_person_closes_it(self) -> None:
         self.browser_on_path()
-        (self.folder / "report.md").write_text("# Report\n")
-        self.patch((paths, "SELFTEST", self.folder / "report.md"))
         opened, closed = self.folder / "opened", self.folder / "closed-by-the-person"
         over_after_the_person: list[bool] = []
 
         async def screen(kiosk: state.Kiosk) -> None:
-            await text.check_hardware(kiosk)
+            await browser.show(kiosk, "https://example.org/", "browser")
             over_after_the_person.append(closed.exists())
 
         async def person() -> None:
-            await self.press("Send")
             while not opened.exists():
                 await asyncio.sleep(0.05)
             (self.folder / "close").touch()
 
-        self.values["WEB_BUTTON"] = "browser"
         self.go(screen, person())
         self.assertEqual(over_after_the_person, [True], "the screen did not wait for the person")
         self.assertNotIn("--kiosk", opened.read_text())
-
-    def test_the_report_is_sent_from_here_only_where_a_browser_is_free_anyway(self) -> None:
-        """The page is reached without a PIN: it opens nothing the settings do not."""
-        (self.folder / "report.md").write_text("# Report\n")
-        self.patch((paths, "SELFTEST", self.folder / "report.md"))
-        for web, offered in (("none", False), ("app", False), ("kiosk", False), ("browser", True)):
-            with self.subTest(web):
-                self.values["WEB_BUTTON"] = web
-
-                async def person() -> None:
-                    await self.see("Close")
-                    buttons = [w.get_label() or "" for w in self.shown() if isinstance(w, Gtk.Button)]
-                    self.assertEqual(any("GitHub" in words for words in buttons), offered)
-                    await self.press("Close")
-
-                self.go(text.check_hardware, person())
 
     def test_what_otrd_could_not_do_is_not_said_done(self) -> None:
         (self.folder / "report.md").write_text("# The report of before\n")
