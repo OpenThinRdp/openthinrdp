@@ -1401,7 +1401,6 @@ MgrStatus_Development = Geen VERSION-bestand ernaast (een kopie van de repositor
 MgrStatus_Unknown = Nog niet gecontroleerd.
 MgrStatus_Available = Manager {0} is beschikbaar: De manager bijwerken vervangt de bestanden van deze map (de huidige gaan naar previous\) en start hem opnieuw.
 MgrStatus_UpToDate = Actueel (de laatste release is {0}).
-MgrStatus_NoManager = De laatste release ({0}) heeft geen managerpakket.
 MgrStatus_BadSignature = De LATEST.txt van de laatste release is NIET ondertekend door de projectsleutel: niets aangeboden. Meld dit in de beveiligingsmeldingen van het project.
 MgrStatus_NoKey = openthinrdp-release.asc staat niet naast deze manager: een nieuwe manager kon niet worden gecontroleerd, dus wordt er geen aangeboden.
 MgrChecking = De laatste release controleren...

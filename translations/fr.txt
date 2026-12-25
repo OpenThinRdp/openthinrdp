@@ -1401,7 +1401,6 @@ MgrStatus_Development = Pas de fichier VERSION à côté (une copie du dépôt) 
 MgrStatus_Unknown = Pas encore vérifié.
 MgrStatus_Available = Le gestionnaire {0} est disponible : Mettre à jour le gestionnaire remplace les fichiers de ce dossier (les fichiers actuels vont dans previous\) et le redémarre.
 MgrStatus_UpToDate = À jour (la dernière version est la {0}).
-MgrStatus_NoManager = La dernière version ({0}) n'a pas de paquet du gestionnaire.
 MgrStatus_BadSignature = Le LATEST.txt de la dernière version n'est PAS signé par la clé du projet : rien n'est proposé. Signalez-le dans les avis de sécurité du projet.
 MgrStatus_NoKey = openthinrdp-release.asc n'est pas à côté de ce gestionnaire : un nouveau gestionnaire ne pourrait pas être vérifié, aucun n'est donc proposé.
 MgrChecking = Vérification de la dernière version...
