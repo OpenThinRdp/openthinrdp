@@ -40,10 +40,18 @@ def wait(seconds: float) -> str:
     return f"sleep {seconds / SPEED}\n"
 
 
-CONNECTING = event("connecting", server="broker.example.test", port=3389)
-MOVED = event("connecting", server="vm1.example.test", port=3389)
-ANSWERED = event("answered", address="192.0.2.1")
-WINDOW = CONNECTING + ANSWERED + MOVED + ANSWERED + event("window")
+BROKER, MACHINE = "broker.example.test", "vm1.example.test"
+
+
+def answered(server: str) -> str:
+    """As xfreerdp says it with every security, NLA too (tests/freerdp)."""
+    return event("answered", server=server, port=3389, address="192.0.2.1")
+
+
+CONNECTING = event("connecting", server=BROKER, port=3389)
+MOVED = event("connecting", server=MACHINE, port=3389)
+ANSWERED = answered(BROKER)
+WINDOW = CONNECTING + ANSWERED + MOVED + answered(MACHINE) + event("window")
 DESKTOP = WINDOW + event("channel", name="TextInput_ServerToClientDVC", accepted=True)
 
 
