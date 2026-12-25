@@ -99,8 +99,8 @@ card in the Pi, connect the monitor (the HDMI port next to the USB-C power, HDMI
   again only when they change.
 - The root partition (`RASPIROOT`, ext4) is just larger than the system in the image; at the first boot
   `openthinrdp-growroot` grows it to the whole card (online, a few seconds) and turns itself off.
-- Then it is a new device as on a PC: its name becomes `thinclient-<end of the MAC address>`, and the settings
-  dialog opens since no broker is set (or the sign-in form, with a `site.conf` that sets one).
+- Then it is a new device as on a PC: its name becomes `thinclient-<end of the MAC address>`, and it asks what it
+  needs at its first start (or shows the sign-in form, with a `site.conf` that sets the broker).
 - Network names are `eth0` / `wlan0` (`net.ifnames=0`, from raspi-firmware), which the kiosk handles like the
   `en*` / `wl*` names of a PC.
 
@@ -194,25 +194,6 @@ tests/rpi-qemu.sh ssh /tmp/rpi <key> systemctl --failed                         
 tests/rpi-qemu.sh stop /tmp/rpi
 ```
 
-What it showed with the 0.2.1 image (2 emulated cores, TCG, so every time is about ten times a board's):
-
-- The kernel, initramfs and command line of the firmware partition boot; `root=LABEL=RASPIROOT` is found, systemd
-  reaches `graphical.target` with no failed unit (`Startup finished in 14.8s (kernel) + 2min 38s (userspace)`).
-- First boot: `openthinrdp-growroot` grew the root partition from 2.3 GB to the 6.4 GB "card" and the file system
-  with it; the device named itself `thinclient-123456` from its MAC; SSH with the key of the site; `SECRETS=file (no
-  TPM)` and no wait for a TPM (no ACPI on this machine, as on a Pi); `NIC=eth0`; `DOT1X=off`, `dot1x.sh status` off.
-- X (modesetting on the virtio screen, software rendering), Openbox and the kiosk start, the background picture and
-  then the settings dialog of a new device ("no broker configured: settings dialog opened").
-- FreeRDP `3.33.0~udp...+otr1` arm64 is installed and `xfreerdp3 --buildconfig` shows `WITH_RDPEUDP=ON`.
-- An update package made by `make-update.sh -f` with both FreeRDP builds: its `install.sh` on the arm64 guest took the
-  five packages of `debs/arm64/` (over Debian's 3.32.1 from backports, installed first to see it happen), never the
-  amd64 ones, installed the missing packages of the arm64 list, and restarted the kiosk.
-
-Two things seen only because emulation is slow: the first X session started before the device had renamed itself
-(the automatic login waits 10 s for it; under TCG the rename came later) and the kiosk came up at the next session,
-about 8 minutes after power on; and the console showed systemd's messages before the kiosk instead of the boot
-splash. Both are on the checklist below.
-
 What emulation cannot show: the Pi's firmware and its reading of `config.txt`, the SD card controller, HDMI (`vc4`),
 the Pi's USB and Ethernet controllers, the Wi-Fi chip, audio, and the speed (TCG emulation is far slower than the
 board). QEMU's `raspi4b` machine emulates the SoC but not its PCIe (no USB), Ethernet or a display that Debian's
@@ -221,9 +202,8 @@ kernel can drive, so it adds little.
 ## First test on a board
 
 1. Write the image to an SD card, boot with the monitor on HDMI 0, a USB keyboard and mouse, Ethernet.
-2. The boot splash (not systemd's messages), then the settings dialog without a black screen in between: note the
-   time from power on to the dialog. Since 0.4.3 X no longer waits for the rename of a new device (its key is for
-   any name, made by the kiosk as it starts X): a black screen at the first boot is a bug to report.
+2. The boot splash (not systemd's messages), then the first questions without a black screen in between: note the
+   time from power on to the first one. A black screen at the first boot is a bug to report.
 3. `SSH=on` + your key (or the Terminal of the dialog and `su otradmin`), then:
    `df -h /` (the root partition grew to the card), `systemctl --failed` (nothing),
    `journalctl -b -p err`, `cat /boot/firmware/cmdline.txt`, `ls /dev/dri` (card0/card1 and renderD128),
@@ -231,7 +211,7 @@ kernel can drive, so it adds little.
 4. A session: sign in through the broker with UDP (`TRANSPORT=auto`), check `TRANSPORT=... (in use: udp)` in the
    status, move windows, scroll a long document, play a video in the session; watch `top` (FreeRDP's CPU) on SSH.
 5. Two monitors (both HDMI ports), a 4K monitor if there is one.
-6. USB: a stick (drive in Windows), a smart card reader, a headset (audio both ways), a webcam (`HASCAM` channel).
+6. USB: a stick (drive in Windows), a smart card reader, a headset (audio both ways), a webcam (`/dev/video*`, shown in Windows).
 7. Sound out of HDMI; the 3.5 mm jack (Debian's kernel has `snd-bcm2835`, the firmware-based audio driver from
    staging: check that it loads and that PipeWire shows the jack).
 8. Wi-Fi (`WIFI=on`), and a boot from a USB disk instead of the SD card (the same image).

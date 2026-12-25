@@ -63,7 +63,7 @@ A=
 [ $ARCH = amd64 ] || A=-$ARCH
 if [ "$FREERDP_FROM" = openthinrdp ]; then
   . $B/image/freerdp/freerdp.conf
-  freerdp_copy /out/freerdp/$FREERDP_COMMIT$A "$T/tmp/otr-debs" >/dev/null
+  freerdp_copy /out/freerdp/$FREERDP_COMMIT$A "$T/tmp/otr-debs"
 fi
 # xrandr, xset and xhost (image/x11-tools)
 . $B/image/x11-tools/x11-tools.conf
@@ -81,6 +81,7 @@ printf 'LOCALE=%q\nTIMEZONE=%q\nKEYBOARD=%q\nFREERDP_FROM=%q\nADMIN_PASSWORD_HAS
 printf 'AUTO_INSTALL=%s\nINSTALL_DISK=%s\nLOCALE=%s\n' \
   "${AUTO_INSTALL:-yes}" "${INSTALL_DISK:-}" "$LOCALE" >"$T/etc/openthinrdp/install.conf"
 cp $B/image/chroot.sh "$T/tmp/openthinrdp.chroot"
+# build.env has the hash of the admin password: not kept on the device
 inch bash /tmp/openthinrdp.chroot
 rm -f "$T/tmp/openthinrdp.chroot" "$T/etc/openthinrdp/build.env"
 [ $ARCH != arm64 ] || rpi_boot_files

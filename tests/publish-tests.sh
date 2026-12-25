@@ -147,5 +147,6 @@ ok "the image: site_copy says each file it copies and that there is none; freerd
   [ "$(site_copy $d/in "*.crt" $d/out | grep -c "^site: ")" = 2 ] && [ -f $d/out/b.crt ] &&
     site_copy $d/in "*.deb" $d/out | grep -q "^site: no \*.deb" &&
   for p in $FREERDP_REQUIRED; do touch $d/in/${p}_1_amd64.deb; done && touch $d/in/tpm2-openssl_1_amd64.deb &&
-  [ "$(freerdp_copy $d/in $d/out 2>/dev/null)" = tpm2-openssl ] && rm $d/in/libwinpr3-3_1_amd64.deb &&
+  freerdp_copy $d/in $d/out 2>/dev/null && [ -f $d/out/tpm2-openssl_1_amd64.deb ] &&
+    [ -f $d/out/freerdp-x11_1_amd64.deb ] && rm $d/in/libwinpr3-3_1_amd64.deb &&
     ! freerdp_copy $d/in $d/out 2>/tmp/sc.err >/dev/null && grep -q "libwinpr3-3 is missing" /tmp/sc.err )'

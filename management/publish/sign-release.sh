@@ -3,7 +3,7 @@
 #   sign-release.sh <tag> <folder with LATEST.txt and LATEST.txt.sig> <private key PEM>
 # Signed only when the OpenPGP signature is good with the project key of this repository and the version LATEST.txt
 # names is the one of the tag (an older LATEST.txt, signed in its day, attached to a newer release is not signed
-# again), and only with the ML-DSA key whose public half is in the repository (when it is there).
+# again), and only with the ML-DSA key whose public half is in the repository.
 # SIGN_KEYS: another folder of public keys, for the tests.
 set -euo pipefail
 TAG=${1:-}

@@ -15,7 +15,8 @@ and what comes next. It is updated when something changes. What runs where: [sta
 - The keys of the manager live in an encrypted vault; device secrets (folder password, Wi-Fi key, SSH host keys) are
   kept in the TPM when there is one. The model and its known limits: [security.md](security.md).
 - The packages of an image (name and version) are published with every ISO (`openthinrdp-<version>.packages.txt`);
-  update packages change only OpenThinRDP and FreeRDP, Debian security updates come from Debian.
+  update packages change OpenThinRDP and FreeRDP and add the Debian packages a new version needs; Debian security
+  updates come from Debian.
 
 **Next**
 - An independent security audit. Reviews and reports are welcome in the meantime.
@@ -24,11 +25,12 @@ and what comes next. It is updated when something changes. What runs where: [sta
 
 **Covered**
 - System tests on every commit ([CI](https://github.com/OpenThinRdp/openthinrdp/actions/workflows/tests.yml),
-  `tests/run-tests.sh`, 600+ checks): settings validation, central settings and their layers, updates with
+  `tests/run-tests.sh`): settings validation, central settings and their layers, updates with
   signature checks, pilot devices and **rollback**, interrupted and repeated installs, USB classification, secrets
   in a simulated TPM, language files.
-- Manager tests (in its own repository, about 400 checks in Windows PowerShell 5.1, at every change): save plans, the configuration as text,
-  permissions, the Health Center model, actions in dry-run mode.
+- Manager tests (in its own repository, at every change): tests of its engine in C#, and of its scripts and window in
+  Windows PowerShell 5.1: save plans, the configuration as text, permissions, the Health Center model, actions in
+  dry-run mode.
 - At every release the ISO boots in QEMU/KVM with Secure Boot; the UDP transport has a reproducible lossy-line bench
   ([tests/udp-bench](../tests/udp-bench/README.md)); 802.1X has a lab with hostapd and FreeRADIUS (`tests/lab-8021x`).
 
@@ -108,7 +110,7 @@ devices) puts it on this page and helps everyone.
 the whole client is a Python program and a few shell scripts in `rootfs/opt/openthinrdp`, on Debian, with no proprietary part; GPLv3 keeps every
 copy open.
 
-**Next**: more maintainers. The project is maintained by the team that runs it in production every day, and
+**Next**: more maintainers. The project has one maintainer today ([MAINTAINERS.md](../MAINTAINERS.md)), and
 contributions are welcome.
 
 ## In short
