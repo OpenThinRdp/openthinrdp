@@ -2,6 +2,7 @@
 
 import base64
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -162,6 +163,136 @@ class Vault(Device):
         self.assertIn(f"HostKey {self.dir / 'memory' / key.name}\n", (self.dir / "sshd.conf").read_text())
         key.forget()
         self.assertEqual((vault.sshd_told(), (self.dir / "sshd.conf").exists()), (True, False))
+
+
+class Starts(Device):
+    """What a secret looks like after what a device goes through: power cuts, a TPM late or mute, a stray file."""
+
+    def lose_memory(self) -> None:
+        for file in (self.dir / "memory").glob("*"):
+            file.unlink()
+
+    def test_every_secret_of_the_device_moves_and_the_linked_ones_keep_their_path(self) -> None:
+        for name, plain in secret.PLAIN.items():
+            plain.parent.mkdir(exist_ok=True)
+            plain.write_text(f"{name}\n")
+        vault.at_boot()
+        for name in ("ssh_host_ed25519_key", "ssh_host_ecdsa_key", "ssh_host_rsa_key", "vpn-wg.key", "rdp-login"):
+            self.assertEqual((secret.Secret(name).sealed(), secret.PLAIN[name].exists()), (True, False), name)
+        for name in ("smb.cred", "wifi.conf", "eap-client.key"):
+            self.assertEqual((secret.PLAIN[name].is_symlink(), secret.PLAIN[name].read_text()), (True, f"{name}\n"))
+
+    def test_a_link_that_points_elsewhere_or_whose_folder_is_gone(self) -> None:
+        wifi = secret.Secret("wifi.conf")
+        deep = self.dir / "etc/wpa/wifi.conf"
+        with mock.patch.dict(secret.PLAIN, {"wifi.conf": deep}):
+            self.assertTrue(wifi.keep("psk\n"))
+            self.assertEqual(deep.read_text(), "psk\n")
+            deep.unlink()
+            deep.symlink_to(self.dir / "stale")
+            vault.at_boot()
+            self.assertEqual(deep.readlink(), self.dir / "memory/wifi.conf")
+
+    def test_the_sealed_file_is_of_root_and_nothing_is_left_of_a_failed_one(self) -> None:
+        self.addCleanup(os.umask, os.umask(0o022))
+        smb = secret.Secret("smb.cred")
+        self.assertTrue(smb.keep("x\n"))
+        self.assertEqual((self.dir / "sealed/smb.cred.cred").stat().st_mode & 0o777, 0o600)
+        self.broken = True
+        self.assertTrue(secret.Secret("eap-password").keep("y\n"))
+        self.assertEqual(list((self.dir / "sealed").glob("*.new")), [])
+
+    def test_the_new_folder_is_on_the_disk_before_the_plain_file_goes(self) -> None:
+        synced: list[Path] = []
+        smb = secret.Secret("smb.cred")
+        with mock.patch.object(secret.files, "sync", lambda *paths: synced.extend(paths)):
+            self.assertTrue(smb.keep("x\n"))
+        self.assertIn(self.dir, synced)
+
+    def test_an_empty_file_left_by_a_power_cut_is_no_secret(self) -> None:
+        smb = secret.Secret("smb.cred")
+        self.assertTrue(smb.keep("x\n"))
+        (self.dir / "memory/smb.cred").write_text("")
+        self.assertEqual(smb.read(), "x\n")  # out of the TPM again
+        (self.dir / "sealed/smb.cred.cred").write_bytes(b"")
+        self.assertEqual((smb.sealed(), smb.path()), (False, smb.plain))
+
+    def test_back_in_a_file_no_copy_stays_in_memory_and_forget_leaves_nothing(self) -> None:
+        key = secret.Secret("ssh_host_ed25519_key")
+        self.assertTrue(key.keep("k\n"))
+        self.has_tpm = False
+        self.assertTrue(key.keep("k2\n"))
+        self.assertEqual((key.read(), (self.dir / "memory" / key.name).exists()), ("k2\n", False))
+        self.has_tpm = True
+        self.assertTrue(key.keep("k3\n"))
+        self.assertTrue(key.forget())  # sealed alone: there was one
+        self.assertEqual([p for p in self.dir.rglob("ssh_host_ed25519_key*") if p.is_file()], [])
+        self.assertFalse(key.forget())
+
+    def test_failed_starts_count_only_in_a_row(self) -> None:
+        smb = secret.Secret("smb.cred")
+        self.assertTrue(smb.keep("x\n"))
+        waited: list[float] = []
+        with mock.patch.object(secret.time, "sleep", waited.append):
+            for answers in (False, False, True, False, False):
+                self.answers = answers
+                self.lose_memory()
+                vault.at_boot()
+        self.assertEqual(smb.sealed(), True)
+        self.assertGreater(sum(waited), 0)  # a TPM busy at power on is given time
+
+    def test_given_up_when_the_link_is_already_gone(self) -> None:
+        smb = secret.Secret("smb.cred")
+        self.assertTrue(smb.keep("x\n"))
+        smb.plain.unlink()
+        self.answers = False
+        for _ in range(3):
+            self.lose_memory()
+            (self.dir / "sealed/smb.cred.fails").write_text("2\n")
+            vault.at_boot()
+        self.assertIn("NOT readable from the TPM: smb.cred", "\n".join(self.said))
+
+    def test_what_the_status_says(self) -> None:
+        self.assertEqual(secret.mode(), "tpm (nothing stored yet)")
+
+
+class TheTpm(unittest.TestCase):
+    """systemd-creds and systemd-analyze, stood in for by programs of ours."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        fakes.patch_all(
+            self,
+            ((secret, "_silent_until", 0.0), (secret, "TPM_LONGEST", 1), (events, "event", lambda _: None)),
+        )
+        path = mock.patch.dict(os.environ, {"PATH": f"{self.dir}:/usr/bin:/bin"})
+        path.start()
+        self.addCleanup(path.stop)
+
+    def program(self, name: str, text: str) -> None:
+        (self.dir / name).write_text(f"#!/bin/sh\n{text}\n")
+        (self.dir / name).chmod(0o700)
+
+    def test_what_it_gives_and_when_it_fails(self) -> None:
+        self.program("systemd-creds", '[ "$1" = good ] && cat || { echo half; exit 1; }')
+        self.assertEqual(secret.creds("good", data=b"s3cret"), b"s3cret")
+        self.assertIsNone(secret.creds("bad", data=b"s3cret"))
+
+    def test_one_that_does_not_answer_is_not_asked_again_for_a_while(self) -> None:
+        self.program("systemd-creds", f"echo x >>{self.dir}/asked; exec sleep 30")
+        self.assertEqual((secret.creds("a"), secret.creds("b")), (None, None))
+        self.assertEqual((self.dir / "asked").read_text(), "x\n")
+
+    def test_without_systemd_creds_or_without_a_tpm_there_is_none(self) -> None:
+        self.program("systemd-analyze", "exit 0")
+        with mock.patch.object(secret.shutil, "which", lambda _: None):
+            self.assertFalse(secret.tpm())
+        self.program("systemd-creds", "exit 0")
+        self.assertTrue(secret.tpm())
+        self.program("systemd-analyze", "exit 1")
+        self.assertFalse(secret.tpm())
 
 
 class Remember(Device):
