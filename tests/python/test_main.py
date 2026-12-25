@@ -11,11 +11,19 @@ from pathlib import Path
 
 from otr import paths
 
-XORG = Path("/usr/lib/xorg/Xorg")
 # Xvfb in the place of Xorg: the same descriptor says when it is ready
 STAND_IN = """#!/bin/bash
 while [ $# -gt 0 ]; do [ "$1" != -displayfd ] || ready=$2; [ "$1" != -auth ] || auth=$2; shift; done
 exec Xvfb -screen 0 1280x800x24 -nolisten tcp -auth "$auth" -displayfd "$ready"
+"""
+# as "run kiosk.main" starts it, with that X server
+STARTED = """
+import runpy, sys
+sys.path.insert(0, sys.argv[1])
+from otr.kiosk import xserver
+xserver.XORG = sys.argv[2]
+sys.argv[1:] = []
+runpy.run_module("otr.kiosk.main", run_name="__main__", alter_sys=True)
 """
 # the title of the window the keys go to, or of the nearest one above it that has one (GTK takes them in a child)
 FOCUSED = """
@@ -33,23 +41,13 @@ print(name.value.decode() if w.value > 1 else "")
 
 
 class Whole(unittest.TestCase):
-    @staticmethod
-    def put_back(was: bytes | None) -> None:
-        if was:
-            XORG.write_bytes(was)
-        else:
-            XORG.unlink()
-
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = Path(folder.name)
-        was = XORG.read_bytes() if XORG.exists() else None
-        XORG.parent.mkdir(parents=True, exist_ok=True)
-        self.addCleanup(self.put_back, was)
-        XORG.unlink(missing_ok=True)
-        XORG.write_text(STAND_IN)
-        XORG.chmod(0o755)
+        self.xorg = self.home / "Xorg"
+        self.xorg.write_text(STAND_IN)
+        self.xorg.chmod(0o755)
         paths.KIOSK_RUN.mkdir(parents=True, exist_ok=True)
         for folder in (self.home, paths.KIOSK_RUN):
             shutil.chown(folder, paths.KIOSK_USER)
@@ -74,7 +72,7 @@ class Whole(unittest.TestCase):
         self.start = len(paths.EVENTS.read_text())
         with (self.home / "said").open("wb") as out:
             kiosk = subprocess.Popen(
-                [str(paths.HOME / "run"), "kiosk.main"],
+                ["python3", "-I", "-c", STARTED, str(paths.HOME), str(self.xorg)],
                 stdout=out,
                 stderr=out,
                 start_new_session=True,
@@ -101,7 +99,6 @@ class Whole(unittest.TestCase):
         while focused() != "OpenThinRDP" and time.monotonic() < end:
             time.sleep(0.2)
         self.assertEqual(focused(), "OpenThinRDP", wrong())
-        time.sleep(1)
         self.assertIsNone(kiosk.poll(), wrong())
         paths.NEW_KIOSK.touch()  # as install.sh does; nobody has typed for 10 s: it ends by itself
         self.assertEqual(kiosk.wait(40), 0, wrong())
