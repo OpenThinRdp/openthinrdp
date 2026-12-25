@@ -1,6 +1,6 @@
 """The status of the Wi-Fi."""
 
-from .. import net, shell
+from .. import files, net, shell
 from ..net import eap, wifi, wifi_adapter
 from ..settings import values
 from .about import Facts
@@ -10,12 +10,12 @@ def _enterprise(facts: Facts) -> str:
     """ " (802.1X PEAP)" with what to warn about, "" for a network with a password."""
     if (security := facts.settings.get("WIFI_SECURITY")) not in ("peap", "tls"):
         return ""
-    warnings = "".join(f", {w}" for w in eap.warning(facts.settings).splitlines())
+    warnings = "".join(f", {w}" for w in files.lines(eap.warning(facts.settings)))
     return f" (802.1X {security.upper()}{warnings})"
 
 
 def _connected(nic: str, link: str, enterprise: str) -> str:
-    told = {key.strip(): value for key, _, value in (line.partition(": ") for line in link.splitlines())}
+    told = {key.strip(): value for key, _, value in (line.partition(": ") for line in files.lines(link))}
     name = wifi_adapter.shown_name(told.get("SSID", ""))
     return f"connected to {name}{enterprise}, signal {told.get('signal', '')}, IP {net.address(nic)}"
 

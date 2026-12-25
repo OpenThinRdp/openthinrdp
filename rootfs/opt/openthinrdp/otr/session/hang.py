@@ -11,7 +11,7 @@ MOST, KEPT = 1_000_000, 500_000  # bytes
 
 def _sockets(process: int) -> str:
     """A socket nobody reads has bytes unread."""
-    ours = [line.split() for line in shell.output("ss", "-tunpH").splitlines() if f"pid={process}," in line]
+    ours = [line.split() for line in files.lines(shell.output("ss", "-tunpH")) if f"pid={process}," in line]
     return "".join(f"  {kind} {state} unread {read} unsent {sent}\n" for kind, state, read, sent, *_ in ours)
 
 
@@ -27,11 +27,11 @@ def _threads(process: int) -> str:
 
 def _stacks(process: int) -> str:
     """Only where an administrator installed eu-stack."""
-    return "".join(shell.output("eu-stack", "-p", str(process), timeout=20).splitlines(keepends=True)[:400])
+    return "\n".join(files.lines(shell.output("eu-stack", "-p", str(process), timeout=20))[:400])
 
 
 def report(process: int) -> None:
-    log = "\n".join(device.kiosk_file(paths.SESSION_LOG, 200_000).splitlines()[-80:])
+    log = "\n".join(files.lines(device.kiosk_file(paths.SESSION_LOG, 200_000))[-80:])
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     said = (
         f"=== {now} FreeRDP {process} ({device.freerdp()}), sockets:\n{_sockets(process)}{_threads(process)}"

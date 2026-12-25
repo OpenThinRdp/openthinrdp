@@ -13,7 +13,7 @@ if [ "$(uname -m)" != aarch64 ] && ! grep -qs '^flags:.*F' /proc/sys/fs/binfmt_m
   echo "This machine cannot run arm64 programs: install the qemu-user emulation (Debian: apt install qemu-user-binfmt)"
   exit 1
 fi
-# FREERDP_FROM=openthinrdp (default): the arm64 build of the FreeRDP of image/freerdp/freerdp.conf
+# our FreeRDP: the arm64 build of image/freerdp/freerdp.conf
 freerdp_debs arm64
 # xrandr, xset and xhost without the rest of x11-xserver-utils (image/x11-tools), built for arm64
 ARCH=arm64 "$HERE/x11-tools/build-deb.sh"

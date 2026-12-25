@@ -92,8 +92,8 @@ class Results:
     """jobs-state: a line for each run; jobs-last: the last run of each job, for the report."""
 
     def __init__(self) -> None:
-        self.runs = files.lines(files.read(paths.STATE / "jobs-state"))
-        report = files.lines(files.read(paths.STATE / "jobs-last"))
+        self.runs = files.lines(files.old(paths.STATE / "jobs-state"))
+        report = files.lines(files.old(paths.STATE / "jobs-last"))
         self.last = dict(line.split("=", 1) for line in report if "=" in line)
 
     def of(self, job: Job, at: datetime) -> str:
@@ -103,7 +103,7 @@ class Results:
     def put(self, job: Job, at: datetime, result: str) -> None:
         self.runs.append(f"{job.id}@{int(at.timestamp())} {result}")
         self.last.pop(job.id, None)
-        self.last[job.id] = f"{result}@{at:%Y-%m-%dT%H:%M}"
+        self.last[job.id] = f"{result}@{at.strftime(events.STAMP)}"
         self.save()
         why = f", {WHY[result]}" if result in WHY else ""
         events.event(f"job {job.id} ({job.action}): {result}{why}")
@@ -130,8 +130,8 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
         case "update":
             work.GITHUB_ANSWERED.unlink(missing_ok=True)  # the check does not wait
             work.NOW.touch()
-            shell.succeeds("systemctl", "start", "--no-block", "openthinrdp-report.service")
-            results.put(job, at, "done")
+            asked = shell.done("systemctl", "start", "--no-block", "openthinrdp-report.service")
+            results.put(job, at, "done" if asked else "failed")
         case "restart" | "poweroff":
             heading = say.show("JOB_RESTART" if job.action == "restart" else "JOB_POWEROFF")
             if cancelled(say, heading, job.text or say.show("JOB_IN60")):
@@ -147,11 +147,13 @@ def run_job(job: Job, at: datetime, results: Results, settings: conf.Layers, say
 
 
 def run_jobs(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:
-    """A run that cannot be written down (a full disk) is said; the rest of the schedule, the power off too, goes on."""
+    """What fails (a run not written down, a full disk) is said; the schedule goes on, the power off too."""
     try:
         _run_due(now, booted, settings, say)
     except OSError as why:
         events.event(f"jobs: not written down ({why})")
+    except Exception as why:
+        events.event(f"jobs: stopped ({why})")
 
 
 def _run_due(now: datetime, booted: datetime, settings: conf.Layers, say: texts.Texts) -> None:

@@ -102,6 +102,15 @@ def wifi_key(ssid: str, typed: str) -> str | None:
     return hashlib.pbkdf2_hmac("sha1", password, files.to_bytes(ssid), 4096, 32).hex()
 
 
+# the names X gives its keys (FreeRDP refuses the command line, the whole session, for any other)
+KEY = re.compile(
+    "[a-z0-9]|f([1-9]|[12][0-9]|3[0-5])|escape|tab|return|space|backspace|delete|insert|home|end|prior|next|"
+    "left|right|up|down|print|pause|menu|minus|equal|comma|period|slash|backslash|semicolon|apostrophe|grave|"
+    "bracketleft|bracketright|"
+    "scroll_lock|num_lock|kp_[0-9]|kp_add|kp_subtract|kp_multiply|kp_divide|kp_enter"
+)
+
+
 def close_key(value: str) -> str | None:
     """ctrl+alt+q: Ctrl, Alt or Win (and Shift) with one key, in one order; "" stays empty, None = not one."""
     names = {"control": "ctrl", "win": "super", "windows": "super", "meta": "super"}
@@ -110,6 +119,6 @@ def close_key(value: str) -> str | None:
     if not value:
         return ""
     *held, key = (names.get(k, k) for k in value.split("+"))
-    if key in order or not re.fullmatch(r"[a-z0-9_]+", key) or not set(held) <= set(order) or not set(held) - {"shift"}:
+    if not KEY.fullmatch(key) or not set(held) <= set(order) or not set(held) - {"shift"}:
         return None
     return "+".join([*(m for m in order if m in held), key])

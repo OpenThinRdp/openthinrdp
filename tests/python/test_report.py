@@ -542,14 +542,17 @@ class Status(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(read(self.kiosk(name, text)), said)
 
-    def test_the_package_of_freerdp_says_whether_it_has_udp(self) -> None:
-        idle = mock.Mock(in_session=False, settings={"TRANSPORT": "auto"})
-        for version, said in (
-            ("3.34.2~udp.202612222234.914868315+otr1", "auto (in use: no session)"),
-            ("3.34.2+dfsg-1~bpo13+1", "auto (in use: no session, FreeRDP without UDP)"),
-        ):
-            with self.subTest(version), mock.patch.object(session.device, "freerdp", lambda version=version: version):
-                self.assertEqual(session.transport(idle), said)
+    def test_the_transport_in_use_is_the_one_freerdp_says(self) -> None:
+        for line, said in (("0 0 0 9 0 5 1\n", "udp"), ("7 700 100 9 0 30 0\n", "tcp"), ("", "tcp")):
+            facts = mock.Mock(in_session=True, settings={"TRANSPORT": "auto"}, kiosk=lambda *_, line=line: line)
+            with self.subTest(line):
+                self.assertEqual(session.transport(facts), f"auto (in use: {said})")
+
+    def test_through_a_gateway_the_computer_is_told_by_its_name(self) -> None:
+        for line, said in (("pc1.example.test:3389\n", "pc1.example.test"), ("$(id):3389\n", None)):
+            facts = mock.Mock(in_session=True, kiosk=lambda *_, line=line: line)
+            with self.subTest(line):
+                self.assertEqual(session.session_server(facts), said)
 
     def test_the_sign_in_with_a_pin(self) -> None:
         """Who is enrolled: the id, the kind and the user."""

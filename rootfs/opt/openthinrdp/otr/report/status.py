@@ -30,7 +30,7 @@ REBOOT_REQUIRED = Path("/run/reboot-required")
 
 def failed_units(_facts: Facts) -> str:
     listed = shell.output("systemctl", "--failed", "--no-legend", "--plain")
-    return "".join(f"{line.split()[0]} " for line in listed.splitlines() if line.strip()) or "none"
+    return "".join(f"{line.split()[0]} " for line in files.lines(listed) if line.strip()) or "none"
 
 
 def said_by(module: str, *args: str) -> Callable[[Facts], str]:
@@ -101,7 +101,7 @@ def vpn_public_key(facts: Facts) -> str | None:
 VALUES: tuple[tuple[str, Callable[[Facts], object]], ...] = (
     ("UPDATED", lambda _facts: time.strftime(events.TIME)),
     # the same moment in UTC: the manager may be in another time zone than the device
-    ("UPDATED_UTC", lambda _facts: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
+    ("UPDATED_UTC", lambda _facts: time.strftime(events.UTC, time.gmtime())),
     ("HOSTNAME", lambda facts: facts.name),
     ("IP", lambda facts: facts.address or "none"),
     ("MAC", lambda facts: facts.network.attribute(facts.nic, "address")),

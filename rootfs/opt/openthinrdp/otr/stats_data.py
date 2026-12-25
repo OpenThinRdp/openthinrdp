@@ -44,7 +44,9 @@ class Stamps:
         return sorted(found, key=lambda f: f.stat().st_mtime)
 
     def time(self, name: str) -> int:
-        return max((int(f.stat().st_mtime) for f in self.copies(name)), default=0)
+        """One of the future (a clock set back) is a week old: nothing waits for the clock to catch up."""
+        found, now = max((int(f.stat().st_mtime) for f in self.copies(name)), default=0), int(time.time())
+        return found if found <= now else now - WEEK
 
     def has(self, name: str) -> bool:
         return bool(self.copies(name))
@@ -190,7 +192,7 @@ class Data:
 
     def screens(self) -> list[tuple[str, object]]:
         screens = hardware.screens()
-        widest = max((int(w) for s in screens if (w := s.mode.partition("x")[0]).isdigit()), default=0)
+        widest = max((int(w) for s in screens if files.digits(w := s.mode.partition("x")[0])), default=0)
         kind = "unknown" if not widest else next((kind for below, kind in RESOLUTIONS if widest < below), "4k")
         chosen = "native" if self.settings.get("DISPLAY_RESOLUTION") == "native" else "fixed"
         return [

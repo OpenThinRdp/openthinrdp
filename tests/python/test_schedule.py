@@ -276,21 +276,12 @@ class Session(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(paths, "KIOSK_RUN", Path(folder)):
             user = Path(folder) / "kiosk.user"
             user.write_bytes(b"al\x1b]0;x\x07ice\nsecond\n")
-            own = str(os.getpid())
-            for name, command, found in (
-                ("the kiosk's", "xfreerdp3\0/args-from:fd:3\0", "al]0;xice"),
-                ("asked its version", "xfreerdp3\0--version\0", None),
-            ):
-                with (
-                    self.subTest(name),
-                    mock.patch.object(device.shell, "output", lambda *_: own),
-                    mock.patch.object(device.files, "read", lambda _: command),
-                ):
-                    self.assertEqual(device.session(), found)
+            self.assertEqual(device.session(), "al]0;xice")  # no control character goes on
             self.assertEqual(device.kiosk_file("kiosk.user", 4), "ond\n")
             user.unlink()
             user.symlink_to("/etc/hostname")
             self.assertEqual(device.kiosk_file("kiosk.user", 100), "")
+            self.assertIsNone(device.session())
 
 
 if __name__ == "__main__":

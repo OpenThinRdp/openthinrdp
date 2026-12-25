@@ -40,7 +40,7 @@ class Updater:
     def __init__(self, folder: Path | None, *, pressed: bool) -> None:
         self.settings = conf.Layers()
         self.folder, self.pressed = folder, pressed
-        self.at_once = pressed or work.younger(work.NOW, 3600)
+        self.at_once = pressed or files.younger(work.NOW, 3600)
         self.managed = central.managed()
         self.target = self.settings.get("UPDATE_TO") or "latest"
         self.note = "" if self.target == "latest" else f", UPDATE_TO={self.target}"
@@ -136,7 +136,7 @@ class Updater:
         beta = self.target == "latest" and self.settings.get("UPDATE_CHANNEL") == "beta"
         asked = f"{self.target} {'beta' if beta else 'stable'}"
         answered = work.GITHUB_ANSWERED
-        if not self.at_once and work.younger(answered, work.GITHUB_PAUSE) and files.value(answered) == asked:
+        if not self.at_once and files.younger(answered, work.GITHUB_PAUSE) and files.value(answered) == asked:
             raise Ends
         answered.unlink(missing_ok=True)  # only an answer makes the next check wait
         source: Source | None = Release(self.repository, "" if self.target == "latest" else f"v{self.target}")

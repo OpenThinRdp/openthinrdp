@@ -501,7 +501,6 @@ BPC_AUTO = Automatisch (videostuurprogramma)
 SCREENS = Schermen
 SCREENS_TEXT = Elk scherm toont zijn nummer. Kies het hoofdscherm, waar Windows de taakbalk plaatst, en hun volgorde van links naar rechts.
 AUTOMATIC = Automatisch
-CAM_RECONNECT = Webcam aangesloten of losgekoppeld: de sessie wordt opnieuw verbonden zodat Windows hem ziet. Uw programma's blijven open.
 USB_IN = Apparaat aangesloten
 USB_OUT = Apparaat losgekoppeld
 EJECT = USB-stick verwijderen

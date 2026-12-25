@@ -2,6 +2,7 @@
 command, name, options) and says on its output what reaches them."""
 
 import json
+import os
 import sys
 from typing import Any
 
@@ -13,6 +14,7 @@ gi.require_version("GdkX11", "3.0")
 from gi.repository import Gdk, GdkX11, GLib, Gtk  # noqa: E402
 
 windows: dict[str, Gtk.Window] = {}
+unread = bytearray()  # the start of a command not whole yet
 
 
 def say(*words: object) -> None:
@@ -82,11 +84,15 @@ def do(command: str, name: str, *values: Any) -> None:
 
 
 def read(source: int, _: GLib.IOCondition) -> bool:
-    line = sys.stdin.readline()
-    if not line:
+    """Every command that has come: two sent together are both done, none waits for a third."""
+    got = os.read(source, 65536)
+    if not got:
         Gtk.main_quit()
         return False
-    do(*json.loads(line))
+    *lines, rest = (bytes(unread) + got).split(b"\n")
+    unread[:] = rest
+    for line in lines:
+        do(*json.loads(line))
     return True
 
 

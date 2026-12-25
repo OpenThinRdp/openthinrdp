@@ -49,7 +49,7 @@ def host_name(name: str, domain: str) -> None:
         except OSError as e:
             events.event(f"settings: the name of this device could not be changed to {name}: {e.strerror}")
     full = f"{name}.{domain.lower()}\t{name}" if "." in domain else name
-    line, old = f"127.0.1.1\t{full}", files.read(HOSTS) or ""
+    line, old = f"127.0.1.1\t{full}", files.old(HOSTS)
     new = re.sub(r"^127\.0\.1\.1.*$", lambda _: line, old, flags=re.MULTILINE)
     if line not in new.split("\n"):
         new = f"{old}{'' if old.endswith('\n') or not old else '\n'}{line}\n"

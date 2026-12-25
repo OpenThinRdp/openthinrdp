@@ -231,8 +231,8 @@ def _remember(event: str, name: str, code: int) -> None:
             if not mine:  # written without it, the line of another script could be lost
                 events.event(f"script {name} ({event}): its result not kept, another one is being written")
                 return
-            last = conf.parse(files.read(record))
-            last[event] = f"{name}|{code}|{time.strftime('%Y-%m-%dT%H:%M')}"
+            last = conf.parse(files.old(record))
+            last[event] = f"{name}|{code}|{time.strftime(events.STAMP)}"
             files.update(record, "".join(f"{key}={value}\n" for key, value in last.items()))
     except OSError as why:
         events.event(f"script {name} ({event}): its result not kept ({why})")

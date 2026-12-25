@@ -1,5 +1,5 @@
 # Tests of branding, signed software updates, post-quantum signatures, the signed manifest, packages by architecture.
-# Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
+# Sourced by run-tests.sh (ok, $OTR).
 mkdir -p $OTR_LIB/branding
 printf 'logo=image\nsplash=image\n' >$OTR_LIB/branding/source
 reportrun
@@ -243,7 +243,7 @@ ok "going back: the .deb of this architecture in debs/<arch>/ is put back, the o
 dpkg -r otr-dummy >/dev/null 2>&1
 rm -f /tmp/otr-dummy-2.deb
 to ""
-# --- post-quantum signatures (ML-DSA-65) next to the OpenPGP ones: throw-away keys of OpenSSL (lib/common.sh pq_check)
+# --- post-quantum signatures (ML-DSA-65) next to the OpenPGP ones: throw-away keys of OpenSSL (otr/signed.py)
 pq_keys
 pqclean() { rm -rf $U/pkg-* $U/attempts-* $U/bad-signature; }
 ok "SIGN_PQ auto or required, never off" 'printf "SIGN_PQ=Required\n" > "$T"; $OTR/save-config.sh "$T" --print 2>&1 |
@@ -690,5 +690,5 @@ ok "images: one dpkg filter for both (image/common.sh), languages en, it, both l
   grep -qx "path-include=/usr/share/locale/zh_CN/\*" <<< "$SL" &&
     grep -qx "path-include=/usr/share/locale/zh/\*" <<< "$SL" &&
     grep -qx "path-include=/usr/share/doc/\*/copyright" <<< "$SL" &&
-  grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL" && grep -q "dpkg_slim \"\$LOCALE\" >" /src/image/common.sh'
+  grep -qx "path-exclude=/usr/share/doc/\*" <<< "$SL"'
 rm -f /tmp/pl

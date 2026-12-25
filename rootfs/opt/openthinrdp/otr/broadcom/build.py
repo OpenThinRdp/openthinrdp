@@ -71,7 +71,7 @@ def _follow(kernel: str) -> None:
         if not apt.refresh():
             raise apt.Refused("no Debian mirror")
         build(kernel)
-    except apt.Refused as why:
+    except (apt.Refused, OSError) as why:  # a full disk too: the other kernels are still tried
         said = f"not built for the kernel {kernel}: {why}; tried again after the next Debian updates"
     else:
         said = f"built for the kernel {kernel}, which came with Debian's updates"

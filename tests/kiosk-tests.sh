@@ -1,5 +1,5 @@
-# Tests of the kiosk: brokers, keyboard, the screen of the kiosk, secrets in the TPM, USB devices held until the
-# desktop. Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
+# Tests of the kiosk: keyboard and language, the versions an update comes from, the units, the image per kind of PC,
+# the wait after a session. Sourced by run-tests.sh (ok, $OTR).
 ok "keyboard and language: none fixed by the site file of the ISO (asked at first start), no layout in the defaults" \
   'grep -qx "KEYBOARD=" $OTR/defaults.conf &&
   ! grep -q "^KEYBOARD=" /src/image/site.example/site.conf &&
@@ -31,13 +31,22 @@ ok "update: every migration says the version that made it needed, none older tha
     do dpkg --compare-versions "$v" ge "$(sed -n "s/^FROM_MIN=//p" $IS)" ||
   exit 1; done )'
 rm -rf $FM
+ok "update: the close key of the last session of the kiosk of before keeps the library that reads it" \
+  '( C=$(mktemp -d)
+  trap "rm -rf $C" EXIT; mkdir $C/lib
+  printf "cfg() { :; }\n" >$C/lib/common.sh
+  echo ". /opt/openthinrdp/lib/common.sh" >$C/rdp-action.sh
+  eval "$(fn $IS keep_close_key)"; must() { "$@"; }
+  OTR=$C; keep_close_key
+  grep -q "^cfg()" $C/lib/kiosk-common.sh && grep -qx ". /opt/openthinrdp/lib/kiosk-common.sh" $C/rdp-action.sh &&
+    : >$C/lib/common.sh && keep_close_key && grep -q "^cfg()" $C/lib/kiosk-common.sh )'
 ok "update: every script of 0.4.x no longer shipped leaves the device, with the update or with the next session" \
   '( C=$(mktemp -d)
   trap "rm -rf $C" EXIT; mkdir $C/lib
   for f in apply auto-update background boot branding browser browser-install browser-policy central-apply firmware \
     install-finish keep-session-log kiosk need persist report schedule secrets security-updates site-stick stats ui \
     usb-eject usb-hold usb-mount vncbridge wifi-broadcom wol lib/browsers lib/eap lib/kiosk-rdp lib/lang lib/netif \
-    lib/report-status lib/secrets lib/signatures lib/usb; do
+    lib/report-status lib/secrets lib/signatures lib/usb rdp-action; do
     case $f in background | ui | vncbridge) : >$C/$f.py ;; *) : >$C/$f.sh ;; esac
   done
   : >$C/openbox-rc.xml
@@ -49,17 +58,6 @@ ok "update: every script of 0.4.x no longer shipped leaves the device, with the 
   left=$(cd $C && find . -type f); [ -z "$left" ] || { echo "$left"; false; } )'
 ok "keyboard: the settings take it empty (it follows the language) or a layout, never a malformed one" \
   'check x "KEYBOARD=" && check x "KEYBOARD=fr" && ! check x "KEYBOARD=fr;x"'
-# the screen of the kiosk: a service, not an automatic login on tty1 (Debian's ~/.xinitrc, openbox-session and
-# /etc/xdg/openbox/autostart run with dash, common.sh is bash: sourced by dash it stops and X falls back to us). systemd
-# -> the session -> Xorg: no startx, no xinit, no shell of Debian in between, nothing of the home folder (no
-# ~/.bash_profile, no ~/.config/openbox/rc.xml) runs at the start
-# (read, not run: no systemd as the first process in the container)
-# the key of X is for any name: X does not wait for the rename of a new device
-ok "screen of the kiosk: nothing of the old start left in the image (no auto login, no files in the home, no sh)" \
-  '[ ! -e /src/rootfs/etc/skel/.xinitrc ] &&
-  [ ! -e /src/rootfs/etc/skel/.bash_profile ] && [ ! -e /src/rootfs/etc/skel/.config/openbox/rc.xml ] &&
-    [ ! -e /src/rootfs/etc/xdg/openbox/autostart ] &&
-  [ ! -e /src/rootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ]'
 # the units: one list for the image and for an update (lib/units.sh), so what a new version enables or masks reaches
 # every device; systemctl faked, what it is asked written down
 mkdir -p /tmp/fakesc && printf '#!/bin/sh\necho "$*" >> /tmp/fakesc/log\n' >/tmp/fakesc/systemctl &&
@@ -86,18 +84,6 @@ ok "units: Ctrl+Alt+Del on a text console (X not there) does not restart the dev
   'grep -q "^mask .*ctrl-alt-del.target" /tmp/fakesc/log'
 const_back $OTR/lib/units.sh
 rm -rf /tmp/fakesc
-# otr_session_restart with systemctl, pkill and pgrep stand-ins: the order of what it does
-sr() {
-  (
-    systemctl() { echo "systemctl $*" >>/tmp/sr.log; }
-    pkill() { echo "pkill $*" >>/tmp/sr.log; }
-    pgrep() { return 1; }
-    : >/tmp/sr.log
-    otr_session_restart
-  )
-  cat /tmp/sr.log
-}
-rm -f /tmp/sr.log
 # kiosk-after-session.sh as it is, with pgrep, pkill and systemctl stand-ins (the sign-in screen and X: names in
 # /tmp/af/up; the wait for the session: further down)
 AF=/tmp/af
@@ -152,20 +138,12 @@ image_parts() {
 ok "image: firmware of recent PCs and Broadcom's wl for the image kernel on a PC, none of them on a Raspberry Pi" \
   'image_parts amd64 | grep -q "^apt .*firmware-iwlwifi" && image_parts amd64 |
     grep -qx "run -I $OTR/run broadcom.build 6.12.1-test" && ! image_parts arm64 | grep -q "iwlwifi\|broadcom"'
-# setsid really leaves no console: a program that opens /dev/tty fails at once instead of waiting
-printf 'import os, pty, sys\nsys.exit(os.waitstatus_to_exitcode(pty.spawn(["sh", "-c", "exec 3</dev/tty"])))\n' \
-  >/tmp/pty-open.py
-ok "setsid: no controlling terminal for the child (setsid is there; with a terminal the same open works)" \
-  'command -v setsid >/dev/null && ! setsid -w sh -c "exec 3</dev/tty" 2>/dev/null &&
-  python3 /tmp/pty-open.py >/dev/null 2>&1; r=$?; rm -f /tmp/pty-open.py; [ $r = 0 ]'
-
-# --- the kiosk block of the audit (settings PIN window, Wake-on-LAN, the wait after a session, the redaction, texts)
 # the wait after a session never restarts X while FreeRDP runs (a fake one: a file says it is alive); when it ends the
 # restart is called
 t_after_wait() { (
   d=$(mktemp -d)
   touch $d/alive
-  printf '#!/bin/sh\ncase "$*" in *xfreerdp3*) [ -e %s/alive ] ;; *) exit 1 ;; esac\n' $d >$d/pgrep
+  printf '#!/bin/sh\necho >>%s/asked\ncase "$*" in *xfreerdp3*) [ -e %s/alive ] ;; *) exit 1 ;; esac\n' $d $d >$d/pgrep
   printf '#!/bin/sh\nexec /bin/sleep 0.1\n' >$d/sleep
   printf '#!/bin/sh\nexit 0\n' >$d/pkill
   printf '#!/bin/sh\necho "$*" >> %s/restart\n' $d >$d/systemctl
@@ -173,7 +151,7 @@ t_after_wait() { (
   : >$OTR_EVENTS
   PATH=$d:$PATH $OTR/kiosk-after-session.sh &
   p=$!
-  /bin/sleep 2
+  until_true '[ "$(wc -l <$d/asked)" -ge 5 ]' # it has looked for the session, again and again
   a=0
   [ ! -e $d/restart ] && kill -0 $p 2>/dev/null && a=1
   rm -f $d/alive

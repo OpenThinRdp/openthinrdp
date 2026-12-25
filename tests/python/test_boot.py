@@ -2,6 +2,7 @@
 store. The commands are stood in for."""
 
 import socket
+import unittest
 from pathlib import Path
 from unittest import mock
 
@@ -131,6 +132,22 @@ class Steps(Started):
         self.assertIn("boot: breaks failed: no such thing", self.events())
 
 
+class Units(unittest.TestCase):
+    def test_a_step_of_the_start_never_holds_it_for_ever(self) -> None:
+        """A oneshot unit waits without end: what others come after has its limit."""
+        # -report, -schedule, -firmware, -smartcard have none on purpose: what they launch has its own limit, and apt or
+        # a script of the site cut half way is worse
+        units = Path(__file__).parents[2] / "rootfs/etc/systemd/system"
+        endless = [
+            unit.name
+            for unit in sorted(units.glob("*.service"))
+            if "\nType=oneshot\n" in (text := unit.read_text(encoding="utf-8"))
+            and "\nBefore=" in text
+            and "\nTimeoutStartSec=" not in text
+        ]
+        self.assertEqual(endless, [])
+
+
 class Menu(Started):
     BEFORE = 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="quiet"\n#GRUB_DISABLE_OS_PROBER=false\n'
 
@@ -151,6 +168,11 @@ class Menu(Started):
         self.assertEqual(self.lines(), [*kept, "GRUB_TIMEOUT=0", "GRUB_TIMEOUT_STYLE=hidden", silent])
         self.assertIn("quiet splash ", silent)
         self.assertEqual(self.ran, ["update-grub"])
+
+    def test_a_file_written_by_hand_without_its_last_line_end(self) -> None:
+        boot_menu.SETTINGS.write_text("GRUB_DEFAULT=0")
+        boot_menu.set_up()
+        self.assertEqual(self.lines()[:2], ["GRUB_DEFAULT=0", "GRUB_TIMEOUT=0"])
 
     def test_beside_windows_the_menu_stays(self) -> None:
         boot_menu.BESIDE.touch()

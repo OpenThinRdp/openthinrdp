@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import files
+from .. import events, files
 from . import FOLDER
 
 PEOPLE = FOLDER / "p"
@@ -38,7 +38,7 @@ def _enrolled(folder: Path) -> Person | None:
     user, tag = files.value(folder / "user"), files.value(folder / "tag")
     if not (user and holds("opens.priv")):
         return None
-    since = time.strftime("%Y-%m-%dT%H:%M", time.localtime((folder / "user").stat().st_mtime))
+    since = time.strftime(events.STAMP, time.localtime((folder / "user").stat().st_mtime))
     return Person(folder.name, "cert" if holds("cert.pem") else "password", user, tag, since)
 
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the FreeRDP packages of OpenThinRDP (see freerdp.conf). Needs Docker or Podman, ~6 GB of disk, and
-# 15-40 minutes. The image build (FREERDP_FROM=openthinrdp) runs it on its own when the packages are missing.
+# 15-40 minutes. The image build runs it on its own when the packages are missing.
 # Usage: image/freerdp/build-debs.sh                 packages for amd64 (the PC image)
 #        ARCH=arm64 image/freerdp/build-debs.sh      packages for arm64 (the Raspberry Pi image, docs/arm.md)
 # Result: out/freerdp/<commit>/*.deb (the packages a thin client needs), debug/*.deb (debug symbols), SHA256SUMS;

@@ -1,5 +1,7 @@
 #!/bin/bash
 # OpenThinRDP tests that need no hardware: settings layers, validation, central configuration, status file.
+# A check is what the program does. A file that only a part of the system not in the container reads (boot menu, units,
+# workflow of GitHub, image settings) is read for its lines: the one exception, never for a program of ours.
 # Runs as root inside a throw-away Debian 13 container (it installs the rootfs into /):
 #   docker run --rm --cap-add NET_ADMIN --ulimit nofile=1024:524288 -v "$PWD":/src:ro debian:trixie \
 #     bash /src/tests/run-tests.sh
@@ -77,6 +79,15 @@ fn() { awk -v start="^$2[(][)] [{]" '$0 ~ start { on = 1; one = /[;}] }$/ } on {
 'exit }' "$1" |
   xne; }
 eval "$(fn /src/image/common.sh pkg_list)"
+# until_true SHELL_WORDS [TIMES]: looked at until it holds, never a fixed wait; the limit (30 s) is for a broken device
+until_true() {
+  local i
+  for ((i = 0; i < ${2:-600}; i++)); do
+    eval "$1" 2>/dev/null && return 0
+    sleep 0.05
+  done
+  return 1
+}
 # none PATTERN... FILE: the patterns are not in the file; a file that is not there (or a bad pattern) is an error, not a
 # pass, which "! grep" would call a pass
 none() {

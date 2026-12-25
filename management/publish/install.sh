@@ -24,11 +24,12 @@ BRIDGE=0.4.4
 # installed, and a step is not an attempt to be counted. So the count is cleared in both cases, and the end is an error
 # even when the step worked, which leaves the version the step wrote in place.
 bridge_step() {
-  local n gave_up BF=/var/lib/openthinrdp/update/bridge-fails
+  local n age gave_up BF=/var/lib/openthinrdp/update/bridge-fails
   # a step that keeps failing is not downloaded again at every check: after 3 failures one try a day
   n=$(cat "$BF" 2>/dev/null)
   [[ $n =~ ^[0-9]{1,4}$ ]] || n=0
-  if [ "$n" -ge 3 ] && [ $(($(date +%s) - $(stat -c %Y "$BF" 2>/dev/null || echo 0))) -lt 86400 ]; then
+  age=$(($(date +%s) - $(stat -c %Y "$BF" 2>/dev/null || echo 0))) # below 0: written while the clock was ahead
+  if [ "$n" -ge 3 ] && [ $age -ge 0 ] && [ $age -lt 86400 ]; then
     rm -f /var/lib/openthinrdp/update/attempts-*
     log "ERROR: $BRIDGE could not be installed $n times, next try a day after the last one"
     exit 1
@@ -138,12 +139,20 @@ copy_tree() {
     find . ! -type d -regex "$PROGRAMS" -print0
   )
 }
+# The session open in the kiosk of before 0.5.0 has a FreeRDP that runs rdp-action.sh of before at the close key, and
+# that reads the settings with the library of before (cfg): kept under a name that goes with the rest of that kiosk
+keep_close_key() {
+  [ -e $OTR/rdp-action.sh ] && grep -q '^cfg()' $OTR/lib/common.sh || return 0
+  must cp -a $OTR/lib/common.sh $OTR/lib/kiosk-common.sh
+  must sed -i 's|/lib/common\.sh$|/lib/kiosk-common.sh|' $OTR/rdp-action.sh
+}
 copy_files() {
   find rootfs -name __pycache__ -prune -exec rm -rf {} + # of the programs that ran from here
   must chmod -R u=rwX,go=rX rootfs
   # the kiosk of before 0.5.0 asks root through sudo until its last session is over (openthinrdp-session.service
   # removes this)
   [ ! -e $OTR/kiosk.sh ] || must cp -a /etc/sudoers.d/openthinrdp /etc/sudoers.d/openthinrdp-before
+  keep_close_key
   must copy_tree
   chmod 755 $OTR/*.sh $OTR/run
   chmod 0440 /etc/sudoers.d/openthinrdp

@@ -21,18 +21,9 @@ notice_github_check() {
   rm -f $NU/github-checked
   $OTR/run updates.main check-github
 }
-# a release as release() makes it, with its own install.sh (it puts its VERSION in place, as the real one does)
+# a release with an install.sh that puts its VERSION in place, as the real one does
 mkrel() {
-  local v=$1 k=$2 d=$3 s
-  release "$v" "$k" "$d"
-  s=$(mktemp -d)
-  printf '#!/bin/bash\ncp VERSION /opt/openthinrdp/VERSION\n' >$s/install.sh
-  echo "$v" >$s/VERSION
-  tar -xzf "$d/openthinrdp-update-$v.tar.gz" -C $s ./CHANGELOG.md
-  tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
-  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" \
-    "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
-  gpg -q --batch --yes --local-user "$k" --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"
+  RELEASE_INSTALL='cp VERSION /opt/openthinrdp/VERSION' release "$@"
 }
 
 # --- A: a device before 0.4.3 without a management folder takes the step through 0.4.4 itself
@@ -299,7 +290,7 @@ ok "live stick: an index that does not verify gives no line either" '[ ! -e /run
   grep -q "^IGNORED: invalid signature" $NU/status'
 rm -rf /run/live /tmp/otr-release
 ok "the line for a live stick says the two versions and the Assistant, in every language" \
-  '( for l in en it de fr es nl zh; do t=$(sed -n "s/^LIVE_OLD = //p" $OTR/lang/$l.txt); [[ $t == *%s*%s* ]] &&
+  '( for f in /src/translations/*.txt; do l=$(basename $f .txt); t=$(sed -n "s/^LIVE_OLD = //p" $OTR/lang/$l.txt); [[ $t == *%s*%s* ]] &&
   [[ $t == *"OpenThinRDP Assistant"* ]] || exit 1; done )'
 
 # put back

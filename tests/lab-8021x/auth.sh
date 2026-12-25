@@ -6,6 +6,7 @@
 #   auth.sh hostapd SERVER [RAD]  (re)start hostapd with the certificate SERVER (server, rogue-server, other-server);
 #                                 RAD=radius: hostapd as a plain authenticator, the EAP server is FreeRADIUS
 #   auth.sh nohostapd             no authenticator at all (a port without 802.1X): the port open
+#   auth.sh closeport             the port closed again, DHCP only for who authenticated
 #   auth.sh flap                  link down and up (cable out and in), the port closed again
 #   auth.sh wlan SERVER KEYMGMT PMF   hostapd as a Wi-Fi access point on wlan0 (mac80211_hwsim), WPA-Enterprise
 L=/lab

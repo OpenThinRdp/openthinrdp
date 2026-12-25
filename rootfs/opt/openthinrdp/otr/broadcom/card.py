@@ -42,7 +42,7 @@ def main() -> None:
     if not cards:  # most PCs: no wait for udev
         CARD.unlink(missing_ok=True)
         return
-    known = shell.output("modinfo", "-F", "alias", "wl").splitlines()
+    known = files.lines(shell.output("modinfo", "-F", "alias", "wl"))
     if not known:
         if card := files.value(CARD):
             why = f"needs Broadcom's driver (wl), not built for the kernel {os.uname().release} yet"

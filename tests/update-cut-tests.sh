@@ -33,6 +33,12 @@ case " $* " in
 exit 0
 S
 printf '#!/bin/bash\nexit 0\n' >$CB/udevadm
+# the FreeRDP of ours this version asks for, which the container has not
+cat >$CB/dpkg-query <<'S'
+#!/bin/bash
+[[ "$*" == *libfreerdp-client3-3 ]] && { printf '%s' '3.34.2~udp.209901010000'; exit 0; }
+exec /usr/bin/dpkg-query "$@"
+S
 chmod 755 $CB/*
 # a package of the release 0.5.0 with the real install.sh, the real libraries and six probe files
 cut_pkg() {
@@ -178,8 +184,6 @@ echo 5 >$UC/unfinished.tries
 resume
 ok "update cut: after 5 starts that could not finish it, it is left to the updater" '[ ! -e $UC/unfinished ] &&
   grep -q "left to the updater" $OTR_EVENTS && ! grep -q reboot /tmp/uc.systemctl'
-cut_run "CUT_MV=*/openthinrdp/screens/wifi.py"
-r=$?
 # the step through 0.4.4: a step that fails is tried 3 times, then once a day
 cut_pkg
 mkdir -p $CP/rootfs/opt/openthinrdp/otr/updates
@@ -193,8 +197,11 @@ n3=$(wc -l </tmp/uc.bridge)
 touch -d "-2 days" $UC/bridge-fails
 cut_run
 cut_run
+n4=$(wc -l </tmp/uc.bridge)
+touch -d "+2 days" $UC/bridge-fails # written while the clock was ahead: no reason to wait until then
+cut_run
 ok "the step through 0.4.4: 3 failures, then not downloaded again at every check, once a day" '[ $n3 = 3 ] &&
-  [ "$(wc -l < /tmp/uc.bridge)" = 4 ] && grep -q "failed 3 times" $OTR_EVENTS'
+  [ $n4 = 4 ] && [ "$(wc -l < /tmp/uc.bridge)" = 5 ] && grep -q "failed 3 times" $OTR_EVENTS'
 rm -f $UC/bridge-fails /tmp/uc.bridge
 
 # keys and releases of this part
@@ -203,16 +210,9 @@ export GNUPGHOME=$(mktemp -d)
 gpg -q --batch --passphrase '' --quick-gen-key "project <p@example.invalid>" ed25519 sign never
 gpg -q --armor --export p@example.invalid >$OTR/keys/openthinrdp-release.asc
 rm -f $OTR/keys/openthinrdp-release-mldsa.pem
+# uc_release VERSION DIR [what its install.sh does], signed by the key of this part
 uc_release() {
-  local v=$1 d=$2 s
-  s=$(mktemp -d)
-  mkdir -p "$d"
-  rm -f "$d"/LATEST.txt* "$d"/*.tar.gz
-  printf '%s\n' "${3:-exit 0}" >$s/install.sh
-  tar -czf "$d/openthinrdp-update-$v.tar.gz" -C $s .
-  printf 'version=%s\nfile=openthinrdp-update-%s.tar.gz\nsha256=%s\n' "$v" "$v" \
-    "$(sha256sum <"$d/openthinrdp-update-$v.tar.gz" | cut -c1-64)" >"$d/LATEST.txt"
-  gpg -q --batch --yes --local-user p@example.invalid --armor --detach-sign -o "$d/LATEST.txt.sig" "$d/LATEST.txt"
+  RELEASE_INSTALL=${3:-} release "$1" p@example.invalid "$2"
 }
 # cut while the step installs 0.4.4 with its own code: the next start runs it again
 uc_clean
@@ -290,9 +290,7 @@ ok "going back to 0.5.0 or later: the PIN stays in its file of root" '[ -s $OTR_
   ! grep -q SETTINGS_PIN_SHA256 $OTR_CONF'
 rm -f $OTR_PIN
 
-# --- two bands, one after the other, never again (the security notice and the newer version)
 rm -f /run/openthinrdp-notice /run/openthinrdp-newer $OTR_KRUN/notice-closed
-
 # --- "Update now": the person is told what happened; failed attempts do not keep it from trying
 printf '#!/bin/bash\nexit 0\n' >/usr/local/bin/systemd-run
 chmod 755 /usr/local/bin/systemd-run

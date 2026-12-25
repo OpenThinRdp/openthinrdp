@@ -9,7 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -173,8 +173,15 @@ class Screens(unittest.TestCase):
             )
 
     async def shot(self, name: str) -> None:
-        await asyncio.sleep(0.3)
-        self.photograph(name)
+        if os.environ.get("OTR_SHOTS"):
+            await asyncio.sleep(0.3)  # drawn whole before its picture
+            self.photograph(name)
+
+    async def until(self, true: Callable[[], object]) -> None:
+        """Looked at until it holds: the limit is for a screen that never gets there."""
+        async with asyncio.timeout(5):
+            while not true():
+                await asyncio.sleep(0.02)
 
     def go(self, screen: Any, person: Coroutine[Any, Any, None]) -> Any:
         """What the screen SCREEN(kiosk) answers, while the person uses it."""
@@ -358,7 +365,7 @@ class Screens(unittest.TestCase):
             await self.pick("home")
             await self.press("Forget")
             await self.see("home", Gtk.Label)
-            await asyncio.sleep(0.2)
+            await self.until(lambda: any(name == "wifi.forget" for name, _ in self.asked))
             await self.press("Close")
 
         self.go(wifi.show, person())
@@ -524,10 +531,17 @@ class Screens(unittest.TestCase):
         mounts.write_text("/dev/sdb1 /media/stick vfat rw 0 0\n")
         self.answers["usb.eject"] = answer
         Uevents.changed = asyncio.Queue()
-        self.patch((hardware, "SYS", self.folder), (usb_corner, "MOUNTS", mounts), (uevents, "Changes", Uevents))
+        listening = asyncio.Event()
+
+        class Listened(Uevents):
+            async def next(self) -> dict[str, str]:
+                listening.set()  # what was there before has been read
+                return await super().next()
+
+        self.patch((hardware, "SYS", self.folder), (usb_corner, "MOUNTS", mounts), (uevents, "Changes", Listened))
 
         async def person() -> None:
-            await asyncio.sleep(0.5)
+            await listening.wait()
             (devices / "1-2").mkdir()
             (devices / "1-2/product").write_text("Scanner")
             (devices / "1-2/idVendor").write_text("04b8")
@@ -571,8 +585,7 @@ class Screens(unittest.TestCase):
             await self.see("Software update")
             await self.shot("update")
             done[0] = None
-            await asyncio.sleep(0.2)
-            self.assertFalse([w for w in self.shown() if isinstance(w, Gtk.ProgressBar)])
+            await self.until(lambda: not [w for w in self.shown() if isinstance(w, Gtk.ProgressBar)])
             running.cancel()
 
         running: asyncio.Task[None]
@@ -580,7 +593,9 @@ class Screens(unittest.TestCase):
 
     def test_an_update_that_starts_later_is_said_as_its_file_appears(self) -> None:
         done: list[int | None] = [None]
-        self.patch((update.device, "updating", lambda: done[0]), (device, "UPDATE", self.folder / "progress"))
+        looked: list[int] = []
+        updating = lambda: looked.append(1) or done[0]  # noqa: E731
+        self.patch((update.device, "updating", updating), (device, "UPDATE", self.folder / "progress"))
 
         async def screen(kiosk: state.Kiosk) -> None:
             nonlocal running
@@ -590,7 +605,7 @@ class Screens(unittest.TestCase):
             del watching
 
         async def person() -> None:
-            await asyncio.sleep(0.2)
+            await self.until(lambda: looked)  # it has seen there is none, and waits for the file
             done[0] = 10
             device.UPDATE.write_text("10 0.5.0\n")
             await self.see("Software update")
@@ -607,7 +622,7 @@ class Screens(unittest.TestCase):
 
         async def enter(words: str) -> None:
             await self.see(words, Gtk.Button)
-            await asyncio.sleep(0.2)
+            await self.until(lambda: isinstance(self.kiosk.display.windows[0].get_focus(), Gtk.Button))
             self.kiosk.display.windows[0].activate_focus()  # Enter: the button that has the keys
 
         for asked, words in (("_over", "Connect"), ("_elsewhere", "Back to sign-in")):
@@ -844,8 +859,7 @@ class Screens(unittest.TestCase):
             await self.see("being watched")
             await self.shot("remote-frame")
             await self.press("Hide")
-            await asyncio.sleep(0.1)
-            self.assertFalse([w for w in self.shown() if isinstance(w, Gtk.Button)])
+            await self.until(lambda: not [w for w in self.shown() if isinstance(w, Gtk.Button)])
             file.unlink()
 
         self.assertEqual(self.go(lambda _: ask.toast("Your screen is being watched", "Hide", file), person()), 0)

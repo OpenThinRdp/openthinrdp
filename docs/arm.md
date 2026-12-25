@@ -29,7 +29,7 @@ that boots systemd (`docker run --privileged ... /sbin/init`) re-registers the b
 it starts, and arm64 programs no longer start (the labs of `tests/` mask that unit). `sudo systemctl restart systemd-binfmt` (or reinstalling
 `qemu-user-binfmt`) brings the entry back if it is gone; then build again.
 
-With `FREERDP_FROM=openthinrdp` (the default) the image needs the arm64 build of the FreeRDP of
+The image needs the arm64 build of the FreeRDP of
 `image/freerdp/freerdp.conf`. `build-rpi.sh` downloads it when `image/freerdp/SHA256SUMS.arm64` (absent until the arm64 archive of the pinned commit is attached to its release) names an archive of
 the release, otherwise it builds it first:
 
@@ -47,7 +47,7 @@ by nothing) and only checked again at the next run. To publish it, attach the ar
 `freerdp.conf` and put its line in `image/freerdp/SHA256SUMS.arm64`.
 
 The build options of `build.conf` apply as for the ISO (`LOCALE`, `TIMEZONE`, `KEYBOARD`, `ADMIN_PASSWORD_HASH`,
-`FREERDP_FROM`, `INCLUDE_BROWSER`, `EXTRA_FIRMWARE`), with two differences: `FIRMWARE` is about PCs and is ignored
+`INCLUDE_BROWSER`, `EXTRA_FIRMWARE`), with two differences: `FIRMWARE` is about PCs and is ignored
 (the Pi's own firmware is always there), `AUTO_INSTALL` has nothing to do (no installer).
 
 ### How the image is made
@@ -133,7 +133,7 @@ Read and checked for x86 assumptions: every script of `rootfs/`, the image hook,
 | Scheduled power on (`POWER_ON_TIME`) | RTC wake alarm | the Pi 4 has no RTC: the device logs once "no RTC alarm" and only the scheduled power off works. The clock starts from the last saved time until NTP answers |
 | Wake-on-LAN | `99-default.link.d/openthinrdp.conf` (systemd) | the Pi 4 cannot be woken from power off: the setting does nothing harmful (only what the driver offers) |
 | Video decoding | VA-API on Intel (`intel-media-va-driver`) | none (see [Performance](#performance)) |
-| USB disk of the system | — | a Pi often boots from a USB disk: the kiosk never passes the disk the system runs from to Windows (also with `USB_MODE=all` or in `USB_REDIRECT`), `otr/usb/hold.py` never switches its port off, and after a change of the settings only storage mounted in `/media` is unmounted (`otr/usb/mount.py`), never `/boot/firmware` of a Pi booting from USB. The same protects the live system of the ISO running from a stick |
+| USB disk of the system | — | a Pi often boots from a USB disk: the kiosk never passes the disk the system runs from to Windows (also with `USB_MODE=all` or in `USB_REDIRECT`), and after a change of the settings only storage mounted in `/media` is unmounted (`otr/usb/mount.py`), never `/boot/firmware` of a Pi booting from USB. The same protects the live system of the ISO running from a stick |
 | Display | the driver of the GPU | `vc4` (display) and `v3d` (3D) are two DRM devices: `30-openthinrdp-vc4.conf` makes X use `vc4` (as Raspberry Pi OS does). CMA 256 MB for the display buffers (Debian's default 64 MB is short for 4K or two monitors) |
 | 802.1X (`DOT1X`), enterprise Wi-Fi | `wpa_supplicant -D wired` on each wired adapter, `nl80211` for Wi-Fi | the same: the Pi's Ethernet is `eth0` (a wired adapter for the settings and 802.1X) and its Wi-Fi `wlan0` (`brcmfmac`, firmware in `firmware-brcm80211`); `openssl` and `wpasupplicant` are in the arm64 list too. Untested on a board |
 | `/dev/ttyS0` as COM1 | the PC's serial port | the same rule; on the Pi the serial console is `ttyS1` (pins 8/10) |

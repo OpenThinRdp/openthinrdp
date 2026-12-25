@@ -56,10 +56,10 @@ class Rule(Device):
 
     def test_the_option(self) -> None:
         cases = (
-            (["a:1", "b:2"], "list", "/usb:id:a:1#b:2"),
+            (["a:1", "b:2"], "list", "/usb:id:a:1#b:2,delay:15"),
             ([], "list", ""),
-            (["a:1"], "auto", "/usb:auto,id:a:1,filter:03#09#0b#e0#01#0e#08"),
-            ([], "all", "/usb:auto,filter:03#09#0b#e0#01#0e"),
+            (["a:1"], "auto", "/usb:auto,id:a:1,filter:03#09#0b#e0#01#0e#08,delay:15"),
+            ([], "all", "/usb:auto,filter:03#09#0b#e0#01#0e,delay:15"),
         )
         for ids, mode, option in cases:
             with self.subTest(mode, ids=ids):
@@ -93,13 +93,11 @@ class Sysfs(Device):
         self.assertEqual(
             got,
             redirect.Devices(
-                "/usb:auto,id:abcd:0001,filter:03#09#0b#e0#01#0e#08",
-                ("abcd:0001",),
+                "/usb:auto,id:abcd:0001,filter:03#09#0b#e0#01#0e#08,delay:15",
                 (str(self.folder / "dev/ttyUSB0"),),
                 True,
             ),
         )
-        self.assertEqual(redirect.webcams(), "1-2 abcd:0002")
 
     def test_a_webcam_taken_whole_is_given_back_once(self) -> None:
         self.plug("1-1", "abcd:0002", ("0e", ""), product="Cam")

@@ -25,6 +25,8 @@ class End:
     info: int = 0  # why, as the server said it (MS-RDPBCGR 2.2.5.1.1); 0 = it did not
     error: str = ""  # ERRCONNECT_...
     info_name: str = ""  # ERRINFO_...
+    udp_broke: bool = False  # its UDP tunnel went silent and that ended the connection
+    by_key: bool = False  # the key of SESSION_CLOSE_KEY was pressed
 
     @property
     def words(self) -> str:
@@ -68,6 +70,7 @@ class Progress:
     stage: Stage = Stage.STARTED
     server: tuple[str, int] | None = None  # the one it talks to now
     reached: dict[Stage, float] = field(default_factory=dict)
+    address: str = ""  # the numbers it connected to; "" through a gateway or a proxy
     heard: float = 0.0  # the last line: from the window on there is one every 5 s
     udp: bool = False
     end: End | None = None
@@ -95,6 +98,7 @@ class Progress:
                     self._reach(Stage.MOVED, now)
                 self.server = (name, port)
             case {"event": "answered"}:
+                self.address = str(said.get("address", ""))
                 self._reach(Stage.ANSWERED, now)
             case {"event": "window"}:
                 self._reach(Stage.WINDOW, now)
@@ -110,7 +114,8 @@ class Progress:
                 "error": str(error),
                 "info_name": str(info_name),
             }:
-                self.end = End(code, info, error, info_name)
+                udp_broke, by_key = said.get("udp_broke") is True, said.get("by") == "key"
+                self.end = End(code, info, error, info_name, udp_broke, by_key)
 
     def silent(self, now: float) -> float:
         """Seconds without a word, once there is one every 5 s: a FreeRDP that is stuck, stopped, or without its

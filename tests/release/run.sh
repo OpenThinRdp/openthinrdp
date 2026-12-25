@@ -1,21 +1,32 @@
 #!/bin/bash
 # The release suite: every check of a release that a machine can make. Runs on a Linux test machine with KVM.
 #   tests/release/run.sh -p <update package folder> -i <iso> [-f "<old version> ..."] [-o <scenario>] [-j <n>]
-#     [-w <folder>] [-r <run folder>]
+#     [-w <folder>]
 #     -p  out/update-<version> of management/publish/make-update.sh (made without -k: the signing comes after)
 #     -i  the ISO of the release to install from; the ISOs of the old versions are looked for next to it
 #     -f  versions the updates start from (default: LAST_RELEASE below, 0.4.3, 0.3.15)
 #     -o  only the scenarios whose name matches this pattern (the report then does not allow signing)
 #     -j  at most <n> VMs of 2 GB at once (default 3)
 #     -w  work folder: cache of installed disks, logs (default $OTR_RT_WORK or ~/otr-release-tests)
-#     -r  a finished run again (its "logs in"): only the scenarios of -o, on the same ISO and package; the others keep
-#         their result, and the report allows signing as that of a whole run
 # Result: out/report-<version>.json (or $OTR_RT_REPORT) and a table. Exit 0 only when everything ran and passed.
 set -euo pipefail
 REL=$(dirname "$(readlink -f "$0")")
 ROOT=$(cd "$REL/../.." && pwd)
 usage() {
-  sed -n '2,13p' "$REL/run.sh"; exit 2
+  cat <<'USAGE'
+The release suite: every check of a release that a machine can make. Runs on a Linux test machine with KVM.
+  tests/release/run.sh -p <update package folder> -i <iso> [-f "<old version> ..."] [-o <scenario>] [-j <n>]
+    [-w <folder>] [-r <run folder>]
+    -p  out/update-<version> of management/publish/make-update.sh (made without -k: the signing comes after)
+    -i  the ISO of the release to install from; the ISOs of the old versions are looked for next to it
+    -f  versions the updates start from (default: LAST_RELEASE below, 0.4.3, 0.3.15)
+    -o  only the scenarios whose name matches this pattern (the report then does not allow signing)
+    -j  at most <n> VMs of 2 GB at once (default 3)
+    -r  a finished run again (its "logs in"): only the scenarios of -o, on the same ISO and package; the others keep
+        their result, and the report allows signing as that of a whole run
+    -w  work folder: cache of installed disks, logs (default $OTR_RT_WORK or ~/otr-release-tests)
+USAGE
+  exit 2
 }
 PKG=""
 ISO=""

@@ -156,7 +156,7 @@ def _check(typed: str, asked_by: str) -> Verdict:
 
 def _rewrite(file: Path, add: str = "") -> None:
     """FILE without its PIN lines, with ADD at the end; its mode stays."""
-    lines = [line for line in (files.read(file) or "").split("\n") if not line.startswith(f"{KEY}=")]
+    lines = [line for line in files.old(file).split("\n") if not line.startswith(f"{KEY}=")]
     text = "\n".join(lines)
     if add:
         text = f"{text.rstrip('\n')}\n{add}\n".lstrip("\n")

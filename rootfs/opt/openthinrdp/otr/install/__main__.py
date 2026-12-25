@@ -2,6 +2,7 @@
 otr.install=disk (asks before erasing), alongside (only the free space), unattended (no question when the disk is
 certain). Answers of build.conf in /etc/openthinrdp/install.conf: AUTO_INSTALL, INSTALL_DISK, LOCALE."""
 
+import re
 import time
 from pathlib import Path
 
@@ -49,7 +50,7 @@ def answers(console: Console) -> dict[str, str]:
     zone = files.value(Path("/etc/timezone")) or "Etc/UTC"
     while True:
         keyboard = console.ask("F_KEYBOARD", keyboard)
-        if keyboard.isalpha():
+        if re.fullmatch("[a-z]+", keyboard):  # the name of a layout
             break
         console.say("BAD_KEYBOARD")
     while True:
@@ -68,7 +69,7 @@ def apply_answers(given: dict[str, str]) -> None:
     keyboard = system.TARGET / "etc/default/keyboard"
     lines = [
         f'XKBLAYOUT="{given["keyboard"]}"' if line.startswith("XKBLAYOUT=") else line
-        for line in (files.read(keyboard) or "").splitlines()
+        for line in files.lines(files.read(keyboard))
     ]
     files.write(keyboard, "".join(f"{line}\n" for line in lines))
     files.write(system.TARGET / "etc/timezone", f"{given['zone']}\n")

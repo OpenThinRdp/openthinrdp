@@ -44,7 +44,7 @@ class Facts:
     @cached_property
     def journal_errors(self) -> list[str]:
         """Of this start."""
-        return shell.output("journalctl", "-b", "-p", "err", "--no-pager", "-q").splitlines()
+        return files.lines(shell.output("journalctl", "-b", "-p", "err", "--no-pager", "-q"))
 
     @staticmethod
     def kiosk(name: str, last: int) -> str:

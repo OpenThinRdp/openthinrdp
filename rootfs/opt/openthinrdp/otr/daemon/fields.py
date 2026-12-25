@@ -16,10 +16,6 @@ def text(rule: str = rf"[^{values.CONTROL}]*", size: int = 1024) -> Check:
     return lambda v: isinstance(v, str) and pattern.fullmatch(v) is not None and len(files.to_bytes(v)) <= size
 
 
-def several(one: Check, most: int) -> Check:
-    return lambda v: isinstance(v, list) and 0 < len(v) <= most and all(one(x) for x in v)
-
-
 def settings(value: object) -> bool:
     key, line = text("[A-Z][A-Z0-9_]*", 64), text(size=16384)
     return isinstance(value, dict) and 0 < len(value) <= 512 and all(key(k) and line(v) for k, v in value.items())
@@ -27,7 +23,6 @@ def settings(value: object) -> bool:
 
 LINE = text()
 MAC = text(values.MAC)
-USB_ID = text(values.USB_ID)
 HOST = text(values.HOST)
 ACCOUNT = text(f"({USER.pattern})?")
 YES_NO = text("yes|no")

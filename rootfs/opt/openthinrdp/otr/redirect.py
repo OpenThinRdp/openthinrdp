@@ -18,6 +18,9 @@ from .usb import HID, MEDIA, SMARTCARD, SOUND, STORAGE, VIDEO, listed, only_stor
 
 DEV = Path("/dev")
 MOUNTS = Path("/proc/self/mountinfo")
+# seconds after the window before FreeRDP takes a USB device: Windows starts the devices of a new session together with
+# its display, and one that hangs then makes it close the session
+USB_DELAY = 15
 TOUCH_SEEN = paths.STATE / "touch-usb"  # written by otr/usb/touch.py
 # A device with such an interface stays here: (class, HID boot protocol). One line each.
 STAYS = {
@@ -51,7 +54,6 @@ class Devices:
     """What one connection gets."""
 
     usb: str = ""  # the /usb option of FreeRDP
-    held: tuple[str, ...] = ()  # the ids in it: they wait for the desktop (otr/usb/hold.py)
     serial: tuple[str, ...] = ()
     touch: bool = False
 
@@ -59,7 +61,7 @@ class Devices:
 def _system_ids() -> set[str]:
     """The devices that hold the running system (root, boot partition, live medium): a mount outside /media."""
     found = set()
-    for line in (files.read(MOUNTS) or "").splitlines():
+    for line in files.lines(files.read(MOUNTS) or ""):
         words = line.split()
         if (
             len(words) > 4
@@ -84,6 +86,14 @@ def touch_ids() -> set[str]:
     return {i for i in found if re.fullmatch(values.USB_ID, i)}
 
 
+def _node(folder: Path) -> str:
+    """Where a program reaches the device of FOLDER, "" when it has no number."""
+    bus, number = hardware.read(folder / "busnum"), hardware.read(folder / "devnum")
+    if not (files.digits(bus) and files.digits(number)):
+        return ""
+    return str(DEV / "bus/usb" / f"{int(bus):03}" / f"{int(number):03}")
+
+
 def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) -> UsbDevice:
     folder = found.path
     interfaces, unbound, camera = [], [], False
@@ -96,8 +106,7 @@ def _device(found: hardware.Usb, *, network: bool, touch: bool, system: bool) ->
             camera = camera or (kind == VIDEO and driver == "uvcvideo")
             if driver in ("", "usbfs"):
                 unbound.append(int(hardware.read(entry / "bInterfaceNumber") or "0", 16))
-    bus, number = hardware.read(folder / "busnum"), hardware.read(folder / "devnum")
-    node = str(DEV / "bus/usb" / f"{int(bus):03}" / f"{int(number):03}") if bus.isdigit() and number.isdigit() else ""
+    node = _node(folder)
     return UsbDevice(
         port=folder.name,
         id=found.ident,
@@ -150,18 +159,13 @@ def usb_option(ids: Sequence[str], mode: str) -> str:
     another mode is passed again."""
     listed = "#".join(ids)
     if mode == "list":
-        return f"/usb:id:{listed}" if listed else ""
+        return f"/usb:id:{listed},delay:{USB_DELAY}" if listed else ""
     kept = "#08" if mode in ("disks", "auto") else ""
-    return f"/usb:auto{',id:' + listed if listed else ''},filter:03#09#0b#e0#01#0e{kept}"
+    return f"/usb:auto{',id:' + listed if listed else ''},filter:03#09#0b#e0#01#0e{kept},delay:{USB_DELAY}"
 
 
 def serial_ports() -> tuple[str, ...]:
     return tuple(str(p) for pattern in ("ttyUSB*", "ttyACM*", "ttyS0") for p in sorted(DEV.glob(pattern)))
-
-
-def webcams() -> str:
-    """The cameras the camera channel can give now, "port id" each."""
-    return " ".join(f"{d.port} {d.id}" for d in read_usb() if d.camera)
 
 
 def _connect(device: IO[bytes], interfaces: Sequence[int]) -> str:
@@ -211,8 +215,7 @@ async def gather(settings: conf.Layers, reclaimed: set[str]) -> Devices:
         devices = read_usb()
     mode = settings.get("USB_MODE")
     ids = usb_ids(devices, mode, listed(settings, "USB_REDIRECT"), listed(settings, "USB_LOCAL"))
-    option = usb_option(ids, mode)
-    return Devices(option, tuple(ids) if option else (), serial_ports(), bool(touch_ids()))
+    return Devices(usb_option(ids, mode), serial_ports(), bool(touch_ids()))
 
 
 async def sound() -> str:

@@ -8,6 +8,9 @@ from pathlib import Path
 from . import files, paths
 
 TIME = "%Y-%m-%d %H:%M:%S"  # of an event, and of every time a report and the statistics write or read
+MINUTE = "%Y-%m-%d %H:%M"  # of the heads a person reads
+STAMP = "%Y-%m-%dT%H:%M"  # of the values of a report that are one word
+UTC = "%Y-%m-%dT%H:%M:%SZ"  # of the time the devices are compared by
 LOCK_WAIT = 2  # seconds
 LARGEST = 4_000_000  # bytes
 

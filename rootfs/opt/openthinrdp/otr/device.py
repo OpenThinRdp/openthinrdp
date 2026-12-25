@@ -24,7 +24,7 @@ def updating() -> int | None:
     if not files.held(UPDATE):
         return None
     done = (files.read(UPDATE) or "").split(" ")[0]
-    return int(done) if done.isdigit() else 0
+    return int(done) if files.digits(done) else 0
 
 
 def still_updating(since: float) -> int | None:
@@ -87,16 +87,13 @@ def kiosk_file(name: str, last: int) -> str:
 
 
 def freerdp() -> str:
-    """The version of FreeRDP, as its package says it: "~udp" in it = built with the UDP transport. Never asked of the
-    program: stopped while it answers it can hang for good, and a shutdown waited 90 seconds for it."""
+    """The version of FreeRDP, as its package says it. Never asked of the program: stopped while it answers it can
+    hang for good, and a shutdown waited 90 seconds for it."""
     return shell.output("dpkg-query", "-W", "-f", "${Version}", "libfreerdp-client3-3")
 
 
 def session() -> str | None:
-    """The user of the remote session open now ("" when the kiosk did not say it), None without one: a FreeRDP
-    that takes its arguments through a pipe, as the kiosk starts it (no user or password on its command line)."""
-    for process in shell.output("pgrep", "-x", "xfreerdp3").split():
-        if "\0/args-from:" in (files.read(Path("/proc") / process / "cmdline") or ""):
-            user = kiosk_file(paths.SESSION_USER, 256).split("\n")[0]
-            return files.printable(user)
-    return None
+    """The user of the remote session open now, None without one: the kiosk has this file while its FreeRDP runs
+    (the kiosk of before 0.5.0 too)."""
+    said = kiosk_file(paths.SESSION_USER, 256)
+    return files.printable(said.split("\n")[0]) if said else None

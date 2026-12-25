@@ -1,6 +1,7 @@
 """The firmware of this hardware: which packages it is, what comes back from the mirror, what an installation keeps."""
 
 import gzip
+import os
 import shutil
 from pathlib import Path
 from unittest import mock
@@ -127,6 +128,17 @@ class Running(Device):
         self.assertTrue(missing.install())
         self.assertEqual(len(self.said), 3)  # once
 
+    def test_a_log_of_apt_cut_by_a_power_cut_stops_nothing(self) -> None:
+        self.changed(self.history / "history.log", ("admin (1)", "Purge", "firmware-aaa"))
+        (self.history / "history.log.1.gz").write_bytes(gzip.compress(b"Start-Date: 2026-12-01\n" * 50)[:30])
+        (self.history / "history.log.2.gz").write_bytes(b"\0" * 40)
+        self.assertEqual(by_hand.removed(), {"firmware-aaa"})
+
+    def test_the_catalog_follows_dpkg_whatever_the_clock_says(self) -> None:
+        catalog.CATALOG.write_text("old\tfirmware-old\n")
+        os.utime(catalog.CATALOG, (4e9, 4e9))  # written while the clock was years ahead
+        self.assertIn("aaa/with space.bin", catalog.update())
+
     def test_a_removal_by_hand_outlives_the_history_until_it_is_undone(self) -> None:
         old = self.history / "history.log.10.gz"
         self.changed(old, ("admin (1)", "Purge", "firmware-aaa"), ("admin (1)", "Remove", "firmware-bbb"))
@@ -182,6 +194,21 @@ class Installation(Device):
         expected = f"firmware: installed for this hardware: {names}; left out: firmware-ddd firmware-sof-signed"
         self.assertEqual(self.said, [expected])
 
+    def test_a_file_the_stick_cannot_give_leaves_its_package_to_the_mirror(self) -> None:
+        self.on("pci:v0000AAAAd01", "usb:v0000BBBBp02")
+        copy, bad = shutil.copy2, PACKAGES["firmware-aaa"][0]
+
+        def read(source: Path, target: Path, **more: bool) -> object:
+            if source.as_posix().endswith(bad):
+                raise OSError(5, "Input/output error")
+            return copy(source, target, **more)
+
+        with mock.patch.object(from_stick.shutil, "copy2", read):
+            from_stick.install(self.stick)
+        self.assertNotIn("firmware-aaa", installed())
+        self.assertLessEqual({"firmware-bbb", "firmware-ccc"}, installed() & self.has())
+        self.assertIn("Input/output error", self.said[0])
+
     def test_a_virtual_machine_uses_none(self) -> None:
         self.on("pci:v0000EEEEd01")
         from_stick.install(self.stick)
@@ -192,9 +219,9 @@ class Installation(Device):
         self.assertEqual((installed(), self.has()), (PACKAGES.keys(), PACKAGES.keys()))
         self.assertIn("could not be told", self.said[0])
 
-    def test_a_stick_that_cannot_be_read_is_an_error(self) -> None:
-        """A file filled with zeros in its place would be a broken firmware installed."""
+    def test_a_stick_that_cannot_be_read_leaves_nothing_broken_on_the_records(self) -> None:
+        """A package recorded without its files would never be fetched again."""
         self.on("pci:v0000AAAAd01")
-        with mock.patch("shutil.copy2", side_effect=OSError(5, "Input/output error")), self.assertRaises(OSError):
+        with mock.patch("shutil.copy2", side_effect=OSError(5, "Input/output error")):
             from_stick.install(self.stick)
-        self.assertEqual(installed(), PACKAGES.keys())
+        self.assertEqual(installed(), set())

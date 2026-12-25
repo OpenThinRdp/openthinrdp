@@ -1,5 +1,5 @@
 # Tests of the settings: layers, validation, texts, USB devices by interface, saving, the central configuration, status.
-# Sourced by run-tests.sh (ok, $OTR and what the parts before set up), in its order.
+# Sourced by run-tests.sh (ok, $OTR).
 # --- layers: device > site > defaults
 ok "default when nothing set" '[ "$(cfg TRANSPORT)" = auto ]'
 printf 'TRANSPORT=udp\nTITLE=Site title\n' >/etc/openthinrdp/site.conf
@@ -30,7 +30,7 @@ ok "salted PIN hash accepted" \
 PLAIN=$(printf 1234 | sha256sum | cut -c1-64)
 ok "PIN hash of the first format (plain SHA-256) refused on a new save: a short PIN is reversed from it in seconds" \
   '! check x "SETTINGS_PIN_SHA256=$PLAIN"'
-# one already on a device is not an error of every later save (it stays until the right PIN upgrades it, lib/common.sh)
+# one already on a device is not an error of every later save (it stays until the right PIN upgrades it, otr/settings/pin.py)
 printf 'SETTINGS_PIN_SHA256=%s\n' "$PLAIN" >$OTR_SITE
 ok "PIN hash of the first format already on the device: kept as it is, no error, the value of the file of root" \
   'check x "TITLE=a" && check x "SETTINGS_PIN_SHA256=$PLAIN" && [ "$(cat $OTR_PIN_SITE)" = "$PLAIN" ] &&
@@ -77,7 +77,6 @@ sed -i '/^TITLE=/d' $OTR_CONF
 ok "save: a failing apply is not hidden: saved (exit 0), NOTE line for the dialog, events say not all in use yet" \
   '[ $ap_rc = 0 ] && [ "$(grep "^NOTE: " <<< "$ap_out")" = "NOTE: $($OTR/run texts BAD_APPLY)" ] &&
   grep -q "saved, but not all of them are in use yet: apply failed" $OTR_EVENTS'
-ok "SESSION_THRESHOLD is no longer a setting: a value of it is not checked" 'check x "SESSION_THRESHOLD=200"'
 ok "bad days refused" '! check x "POWER_ON_DAYS=1289"'
 ok "bad time refused" '! check x "POWER_ON_TIME=25:00"'
 ok "bad USB id refused" '! check x "USB_REDIRECT=1eaf:00x9"'
@@ -372,7 +371,6 @@ printf 'MGMT_PASSWORD=hunter2zz:bad\r\nBROKER_FALLBACK=hunter2zz:bad\r\n' >$OTR_
 $OTR/run settings.folder
 ok "a refused value that is a secret is hidden in the events and the status" \
   'grep -q "^REJECTED" $OTR_LIB/central-status && ! grep -q "hunter2zz" $OTR_LIB/central-status $OTR_EVENTS'
-printf 'SHUTDOWN_SECS=99999\r\n' >$OTR_LIB/central-host.conf
 printf 'HOSTNAME=kiosk-test\r\n' >$OTR_LIB/central-host.conf
 $OTR/run settings.folder
 ok "host file may set HOSTNAME" 'grep -q "^applied" $OTR_LIB/central-status'

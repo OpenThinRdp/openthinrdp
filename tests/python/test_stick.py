@@ -83,6 +83,12 @@ class Brought(unittest.TestCase):
         keep.Import(self.kept, self.root, MINE).run()
         return {path.relative_to(self.root).as_posix() for path in self.root.rglob("*") if path.is_file()}
 
+    def test_a_file_that_cannot_be_brought_stops_no_other(self) -> None:
+        (self.root / "etc/openthinrdp/site.conf").mkdir(parents=True)  # no file can take its place
+        found = self.bring(MINE)
+        self.assertLessEqual({keep.SETTINGS, "var/lib/bluetooth/AA/info", "etc/ssh/ssh_host_ed25519_key"}, found)
+        self.assertIn("etc/openthinrdp/site.conf of the live stick not brought", self.said[0])
+
     def test_the_same_machine(self) -> None:
         found = self.bring(MINE)
         self.assertEqual(
@@ -219,9 +225,24 @@ class Stick(unittest.TestCase):
                 self.assertEqual(files.read(inside), after)
                 self.assertEqual(self.said, [] if mounts else ["live persistence: /dev/sda3 cannot be used"])
 
+    def test_a_partition_cut_before_its_file_system_is_formatted_at_the_next_start(self) -> None:
+        table = [{"node": "/dev/sda1", "type": "cd", "start": 64}, {"node": "/dev/sda3", "type": "83", "start": 9000}]
+        ran: list[tuple[str, ...]] = []
+        with (
+            mock.patch.object(stick, "settings_partition", lambda _: ""),
+            mock.patch.object(stick, "partitions", lambda _: table),
+            mock.patch.object(stick.system, "blank", lambda part: part == "/dev/sda3"),
+            mock.patch.object(stick.shell, "succeeds", lambda *c, **_: ran.append(c) or True),
+            mock.patch.object(stick, "usable", lambda _: True),
+            mock.patch.object(stick, "add_partition", lambda *_: self.fail("there is one already")),
+        ):
+            self.assertEqual(stick.make("/dev/sda"), "made")
+        self.assertEqual((ran[0][0], ran[0][-1]), ("mkfs.ext4", "/dev/sda3"))
+
     def test_a_new_partition_that_cannot_be_used_is_not_said_to_keep(self) -> None:
         with (
             mock.patch.object(stick, "settings_partition", lambda _: ""),
+            mock.patch.object(stick, "partitions", lambda _: []),
             mock.patch.object(stick, "image_end", lambda _: 10),
             mock.patch.object(stick.shell, "output", lambda *_: "100000000"),
             mock.patch.object(stick.shell, "succeeds", lambda *_: True),
@@ -285,6 +306,29 @@ class Stick(unittest.TestCase):
         upper = partition / "rw"
         copied = {path.name for path in upper.rglob("*") if path.is_file()}
         self.assertEqual((copied, self.said), ({"openthinrdp.conf", "pairing"}, []))
+
+    def test_a_first_copy_cut_short_is_no_part_of_the_next_start(self) -> None:
+        root, partition = self.dir / "root", self.dir / "mnt"
+        partition.mkdir()
+        put(root, "etc/hostname")
+        put(root, "etc/hosts")
+        (self.dir / "part").write_text(f"{partition}\n")
+        run = stick.subprocess.run
+
+        def cut(command: list[object], **more: object) -> object:
+            if Path("etc/hosts") in command:
+                raise KeyboardInterrupt
+            return run(command, **more)
+
+        with (
+            mock.patch.object(stick, "ROOT", root),
+            mock.patch.object(stick, "mounted", lambda _: contextlib.nullcontext(partition)),
+            mock.patch.object(stick.Path, "is_block_device", lambda _: True),
+            mock.patch.object(stick.subprocess, "run", cut),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            stick.seed()
+        self.assertFalse((partition / "rw").exists())
 
     def test_what_the_first_copy_left_out_is_said_on_the_stick(self) -> None:
         root, partition = self.dir / "root", self.dir / "mnt"

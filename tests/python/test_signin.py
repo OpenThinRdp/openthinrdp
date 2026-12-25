@@ -4,7 +4,7 @@ stand-in."""
 import asyncio
 import tempfile
 import unittest
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -94,6 +94,12 @@ class SignIn(unittest.TestCase):
         while not isinstance(widget, Gtk.Button):
             widget = widget.get_parent()
         widget.clicked()
+
+    async def until(self, true: Callable[[], object]) -> None:
+        """Looked at until it holds: the limit is for a screen that never gets there."""
+        async with asyncio.timeout(5):
+            while not true():
+                await asyncio.sleep(0.02)
 
     async def type(self, user: str, secret: str) -> None:
         await self.see("Sign in")
@@ -275,8 +281,7 @@ class SignIn(unittest.TestCase):
             await self.see("Sign in")
             self.values["DEFAULT_USER"] = "two"
             self.kiosk.changed.set()
-            await asyncio.sleep(0.3)
-            self.assertEqual([w.get_text() for w in self.shown() if isinstance(w, Gtk.Entry)][0], "two")
+            await self.until(lambda: [w.get_text() for w in self.shown() if isinstance(w, Gtk.Entry)][:1] == ["two"])
             await self.type("two", "")
             self.results = [Result.SIGN_IN]
             await self.type("two", "x")

@@ -501,7 +501,6 @@ BPC_AUTO = Automatique (pilote vidéo)
 SCREENS = Écrans
 SCREENS_TEXT = Chaque écran affiche son numéro. Choisissez l'écran principal, où Windows place la barre des tâches, et leur ordre de gauche à droite.
 AUTOMATIC = Automatique
-CAM_RECONNECT = Webcam branchée ou débranchée : la session se reconnecte pour que Windows la voie. Vos programmes restent ouverts.
 USB_IN = Périphérique branché
 USB_OUT = Périphérique débranché
 EJECT = Retirer la clé USB

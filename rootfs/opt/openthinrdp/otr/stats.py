@@ -51,9 +51,9 @@ def device_id() -> str:
 def number(value: object) -> object:
     """A value that reads as a number is sent as one."""
     text = str(value)
-    if text.lstrip("-").isdigit():
+    if files.digits(text.lstrip("-")):
         return int(text)
-    return float(text) if text.replace(".", "", 1).lstrip("-").isdigit() else text
+    return float(text) if files.digits(text.replace(".", "", 1).lstrip("-")) else text
 
 
 def request(items: list[Item], identity: str) -> bytes:

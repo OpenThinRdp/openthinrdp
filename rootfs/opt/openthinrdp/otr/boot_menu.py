@@ -14,8 +14,8 @@ DONE, DONE_BESIDE = paths.STATE / ".grub-silent", paths.STATE / ".grub-dualboot"
 
 def _set(text: str, **values: str) -> str:
     for key, value in values.items():
-        others = re.sub(rf"^#*{key}=.*\n", "", text, flags=re.MULTILINE)
-        text = f"{others}{key}={value}\n"
+        others = [line for line in files.lines(text) if not re.match(rf"#*{key}=", line)]
+        text = "".join(f"{line}\n" for line in [*others, f"{key}={value}"])
     return text
 
 

@@ -79,7 +79,7 @@ def check(folder: Path | None = None) -> None:
     settings = conf.Layers()
     if folder:
         source: Source | None = Folder(folder / "updates/notice")
-    elif central.managed() or work.younger(ASKED, work.GITHUB_PAUSE):
+    elif central.managed() or files.younger(ASKED, work.GITHUB_PAUSE):
         source = None
     else:
         source = Release(settings.get("UPDATE_GITHUB"), "notice")

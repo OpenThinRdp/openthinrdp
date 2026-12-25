@@ -501,7 +501,6 @@ BPC_AUTO = 自动（显卡驱动）
 SCREENS = 屏幕
 SCREENS_TEXT = 每个屏幕显示其编号。选择主屏幕（Windows 在其上显示任务栏）以及它们从左到右的顺序。
 AUTOMATIC = 自动
-CAM_RECONNECT = 已插入或拔出网络摄像头：正在重新连接会话以便 Windows 识别。您的程序保持打开。
 USB_IN = 设备已连接
 USB_OUT = 设备已断开
 EJECT = 移除U盘

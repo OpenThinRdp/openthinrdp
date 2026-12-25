@@ -13,7 +13,7 @@ from unittest import mock
 
 from fakes import Device
 from otr import conf, hardware, paths, redirect, uevents, usb
-from otr.usb import eject, hold, mount, stick, touch
+from otr.usb import eject, mount, stick, touch
 
 MIB = 1 << 20
 
@@ -149,13 +149,23 @@ class Mounts(Plugged):
         self.plug("1-2", "1234:0002", "08", disk="sdy")
         mounts = self.folder / "mounts"
 
+        # the first one is still mounting when the second asks for its turn: both at it at once
+        second, asked, turn = threading.Event(), [], mount.files.locked
+
+        def locked(*arguments: object) -> object:
+            asked.append(1)
+            if len(asked) == 2:
+                second.set()
+            return turn(*arguments)
+
         def slow(*command: object, timeout: float | None = None) -> bool:
-            time.sleep(0.3)
+            second.wait(2)
             with mounts.open("a") as f:
                 f.write(f"{command[-2]} {command[-1]} vfat rw 0 0\n")
             return True
 
         self.patch(mount.shell, "succeeds", slow)
+        self.patch(mount.files, "locked", locked)
         self.patch(usb, "MEDIA", f"{self.folder}/media/")  # where the second one looks
         settings = self.layers(USB_MODE="disks")
         both = [threading.Thread(target=mount.mount, args=(part, settings)) for part in ("sdz1", "sdy1")]
@@ -198,71 +208,6 @@ class Eject(Plugged):
         self.assertEqual({disk: s.read_text() for disk, s in switches.items()}, {"sda": "", "sdb": "1\n", "sdc": ""})
         self.assertLess(self.ran.index("sync -f /media/TWO"), self.ran.index("umount /media/TWO"))
         self.assertIn("USB storage sdc1 still in use (TWO): not removed", self.said)
-
-
-class Hold(Plugged):
-    def setUp(self) -> None:
-        super().setUp()
-        self.patch(paths, "USB_HELD", self.folder / "held")
-
-    def test_the_ports_off_and_on_again(self) -> None:
-        (self.folder / "mountinfo").write_text("22 1 8:2 / / rw - ext4 /dev/sda2 rw\n")
-        ports = {
-            "stick": self.plug("1-1", "abcd:0001", "ff"),
-            "keyboard": self.plug("1-2", "abcd:0002", "03/01"),
-            "system": self.plug("1-3", "abcd:0003", "08", disk="sda"),
-            "other": self.plug("1-4", "abcd:0004", "ff"),
-        }
-        (self.sys / "dev/block").mkdir(parents=True)
-        (self.sys / "dev/block/8:2").symlink_to(self.sys / "class/block/sda1")
-        self.assertEqual(hold.main(["hold", "abcd:0001", "abcd:0002", "abcd:0003"]), 0)
-        state = {name: port.read_text().strip() for name, port in ports.items()}
-        self.assertEqual(state, {"stick": "1", "keyboard": "0", "system": "0", "other": "0"})
-        self.assertIn("--on-active=120", self.ran[-1])
-        self.assertTrue(self.ran[-1].endswith("/run usb.hold release"))
-        self.assertEqual(hold.main(["release"]), 0)
-        self.assertEqual(ports["stick"].read_text().strip(), "0")
-        self.assertFalse(paths.USB_HELD.exists())
-
-    def test_an_error_on_a_later_port_leaves_none_off_for_good(self) -> None:
-        first, second = self.plug("1-1", "abcd:0001", "ff"), self.plug("1-2", "abcd:0001", "ff")
-        real = Path.write_text
-
-        def write(path: Path, text: str) -> int:
-            if path.resolve() == second.resolve():
-                raise OSError("no such device")
-            return real(path, text)
-
-        with mock.patch.object(Path, "write_text", write):
-            with self.assertRaises(OSError):
-                hold.hold(["abcd:0001"])
-            self.assertIn("--on-active=120", self.ran[-1])
-            hold.release()
-        self.assertEqual(first.read_text(), "0\n")
-
-    def test_no_port_goes_off_without_the_way_back(self) -> None:
-        port = self.plug("1-1", "abcd:0001", "ff")
-        with mock.patch.object(hold.shell, "apart", return_value=False):
-            hold.hold(["abcd:0001"])
-        self.assertEqual((port.read_text(), paths.USB_HELD.exists()), ("0\n", False))
-
-    def test_only_a_hub_port_is_ever_written(self) -> None:
-        for path in ("x-port1", "sys/devices/x/other", "sys/devices/x-port1"):
-            (self.folder / path).mkdir(parents=True)
-            (self.folder / path / "disable").write_text("1")
-        paths.USB_HELD.write_text(
-            f"{self.folder}/x-port1\n{self.sys}/devices/../../x-port1\n{self.sys}/devices/x/other\n"
-            f"{self.sys}/devices/x-port1\n"
-        )
-        hold.release()
-        left = {p: (self.folder / p / "disable").read_text().strip() for p in ("x-port1", "sys/devices/x/other")}
-        self.assertEqual(set(left.values()), {"1"})
-        self.assertEqual((self.sys / "devices/x-port1/disable").read_text(), "0\n")
-
-    def test_only_ids(self) -> None:
-        with contextlib.redirect_stderr(io.StringIO()) as said:
-            self.assertEqual(hold.main(["hold", "../x"]), 2)
-        self.assertEqual(said.getvalue(), "not a VID:PID: ../x\n")
 
 
 class Touch(Plugged):

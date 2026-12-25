@@ -4,6 +4,8 @@ import contextlib
 import subprocess
 from collections.abc import Iterator
 
+from .. import shell
+
 HIDER = ("unclutter", "--timeout", "2", "--jitter", "3", "--start-hidden", "--hide-on-touch")
 
 
@@ -21,7 +23,11 @@ class Pointer:
         """In a session the pointer is the business of Windows."""
         if self.hider:
             self.hider.terminate()
-            self.hider.wait()
+            try:
+                self.hider.wait(shell.CLOSING)
+            except subprocess.TimeoutExpired:
+                self.hider.kill()
+                self.hider.wait(shell.CLOSING)
         try:
             yield
         finally:

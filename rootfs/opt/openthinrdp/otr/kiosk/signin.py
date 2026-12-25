@@ -4,7 +4,7 @@ import asyncio
 import enum
 import time
 
-from .. import client, elsewhere, events, kerberos, paths, tasks, x11
+from .. import client, elsewhere, events, files, kerberos, paths, tasks, x11
 from ..freerdp import Who
 from ..session import run
 from ..session.person import Button, Message, ok
@@ -255,5 +255,5 @@ class SignInScreen:
 
 def _duration(said: str) -> str:
     """The seconds otr/signin answers, as a person reads them."""
-    seconds = int(said) if said.strip().isdigit() else 60
+    seconds = int(said) if files.digits(said.strip()) else 60
     return f"{-(-seconds // 60)} min" if seconds >= 120 else f"{seconds} s"

@@ -8,6 +8,12 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 
 ## 0.5.0 (2026-12-24)
 
+- **Only the FreeRDP of OpenThinRDP**: the key that closes a session, the breakdown of UDP, the address of the computer
+  and the wait of the USB devices until the desktop are now in FreeRDP itself; the hub ports are no longer switched off.
+  An update whose FreeRDP cannot be installed is not installed at all. `FREERDP_FROM` in `build.conf` and
+  `/etc/openthinrdp/freerdp-pinned` are no longer read. In `SESSION_CLOSE_KEY` the key has the name X gives it
+  (`escape`, not `esc`). A webcam plugged in or
+  out during a session reaches Windows by itself: the session is no longer reconnected.
 - **A page left open goes back by itself**: after 5 minutes without keyboard and mouse the settings, their PIN, the
   diagnostics, the Wi-Fi, Bluetooth and screens pages answer as Esc, and so does a message with one button; what was
   typed and not saved is lost. Never while something is at work, during an update or at the first start of a new
@@ -15,9 +21,19 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Said while it happens, and when it fails**: the wait for the network before the kiosk page (with a Cancel button),
   the collection of the diagnostics and the check of a new address show what they are doing; a switch off the device
   refuses and a management folder that could not be tried are said.
+- **What fails is said**: a service or a unit that could not be changed, a VPN that did not go down, a Bluetooth
+  device that could not be trusted, a remote screen that could not be stopped are in the events; a file that cannot be
+  read at that moment is no longer written over, and a program of the TPM that does not answer is given up.
 - **Small things**: a Wi-Fi name that is not ASCII is shown as it is; a Bluetooth name cannot turn the line around and
   a mute Bluetooth service no longer freezes its page; the keyboard tried at the first start is taken off when the
   settings are refused; `KIOSK_URL` without `WEB_BUTTON=kiosk` no longer installs a browser.
+- **A power cut in the middle of an installation or of a stick**: the partition of the settings of a live stick left
+  without a file system is formatted at the next start, and a first copy cut short is never used; an installation beside
+  Windows formats its EFI partition only when it is surely empty, and stops when a new file system cannot be read back.
+  A broken log of apt, a full disk during the build of the Wi-Fi driver or a clock that was wrong no longer stop what
+  comes after; four steps of the start have a time limit. A damaged file on a live stick no longer stops the rest of what an
+  installation takes from it, an installation beside Windows cut at the start frees its partition at the next try, and
+  an old device still steps through 0.4.4 when its clock was wrong.
 - **Scripts of the site** (#295): a script of yours when the device is ready, when a session opens, when it is over
   (`SCRIPT_START`, `SCRIPT_SESSION`, `SCRIPT_END`) or when a job says so. From the management folder only with signed
   configuration; run as the kiosk account unless the script asks for root ([scripts](docs/scripts.md)).
@@ -34,7 +50,7 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Less running at rest, less left on the disk**: no accessibility service behind the screen, Debian's shutdown
   helper runs only while its updates are installed (a shutdown waits for them as before), and what old kernels
   left behind is removed.
-- **A session opened again on purpose is not a drop** (the clock changed, a webcam plugged in): its event no longer
+- **A session opened again on purpose is not a drop** (the clock changed): its event no longer
   says `DROPPED` with code 137, and it does not count towards the 20 drops in a row. A full disk no longer stops the
   scheduled jobs and power off, or ends a session in error; the events are written also while another account holds their
   log. `USB_REDIRECT` and `USB_LOCAL` may be written with commas too.

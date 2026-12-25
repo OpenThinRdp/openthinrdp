@@ -37,5 +37,4 @@ def switch_off(verb: str = "poweroff") -> NoReturn:
     while device.still_updating(since) is not None:
         time.sleep(5)
     time.sleep(2)
-    shell.succeeds("systemctl", verb)
-    sys.exit(0)
+    sys.exit(0 if shell.done("systemctl", verb) else 1)

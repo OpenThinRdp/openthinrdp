@@ -36,7 +36,7 @@ def devices() -> dict[str, str]:
 def mounted() -> bool:
     return any(
         line.startswith("/dev/sd") and line.split()[1].startswith("/media/")
-        for line in (files.read(MOUNTS) or "").splitlines()
+        for line in files.lines(files.read(MOUNTS))
     )
 
 

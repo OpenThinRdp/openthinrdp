@@ -46,5 +46,5 @@ def device_of(block: str) -> hardware.Usb | None:
 
 def mounted() -> list[tuple[str, str]]:
     """The storage mounted here: the name of its partition, its folder."""
-    pairs = (line.split()[:2] for line in (files.read(hardware.PROC / "mounts") or "").splitlines())
+    pairs = (line.split()[:2] for line in files.lines(files.read(hardware.PROC / "mounts")))
     return [(node.removeprefix("/dev/"), where) for node, where in pairs if where.startswith(MEDIA)]

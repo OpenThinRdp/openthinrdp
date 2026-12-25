@@ -1,5 +1,4 @@
-# Tests of the image package list, and the update package as make-update.sh builds it. Sourced by run-tests.sh (ok, $OTR
-# and what the parts before set up), in its order.
+# Tests of the image package list, and the update package as make-update.sh builds it. Sourced by run-tests.sh (ok, $OTR).
 release_keys
 pq_keys
 PL=/src/image/packages.list
@@ -46,6 +45,12 @@ ok "make-update -o: the last 3 packages and the ones devices are set to are kept
     [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz ] &&
 [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.2.tar.gz ] &&
   [ -e /tmp/mu-share/updates/openthinrdp-update-9.0.0.tar.gz ]'
+mkdir -p /tmp/mu-bin && printf '#!/bin/sh\nexit 1\n' >/tmp/mu-bin/find && chmod 755 /tmp/mu-bin/find
+touch -d "-9 days" /tmp/mu-share/updates/openthinrdp-update-8.1.0.tar.gz
+PATH=/tmp/mu-bin:$PATH /tmp/mu/management/publish/make-update.sh -v 9.0.3 -k p@example.invalid -o /tmp/mu-share \
+  >/tmp/mu.log 2>&1
+ok "make-update -o: the settings of the folder not read: no old package removed, said" \
+  '[ -e /tmp/mu-share/updates/openthinrdp-update-8.1.0.tar.gz ] && grep -q "no old package removed" /tmp/mu.log'
 # -q: the post-quantum signature too (sign-mldsa.sh)
 /tmp/mu/management/publish/make-update.sh -v 9.0.4 -k p@example.invalid -q $PQ/project.key -o /tmp/mu-share \
   >/tmp/mu.log 2>&1
@@ -100,7 +105,7 @@ rm -rf /tmp/mu /tmp/mu-share /tmp/mu.log
 # the download both image builds use: a stand-in curl that gives the archive, a stand-in build-debs.sh that says it ran
 F=$(mktemp -d)
 mkdir -p $F/bin $F/here/freerdp $F/pkg $F/root
-echo FREERDP_FROM=openthinrdp >$F/build.conf
+: >$F/build.conf
 printf 'FREERDP_COMMIT=c1\nFREERDP_RELEASE_URL=http://x\n' >$F/here/freerdp/freerdp.conf
 printf '#!/bin/sh\necho built $ARCH\n' >$F/here/freerdp/build-debs.sh
 printf '#!/bin/sh\ncp %s/a.tar "$3"\n' $F >$F/bin/curl

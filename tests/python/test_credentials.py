@@ -290,7 +290,7 @@ class Enrolled(Room):
         with mock.patch.object(people.shutil, "rmtree", breaks):
             self.assertEqual(self.enrol("mario", "550055"), 0)
         self.assertEqual(self.find("550055")[1].split()[:2], ["password", "mario"])
-        self.assertEqual([line for line in self.status() if line.startswith("person=mario")].__len__(), 1)
+        self.assertEqual(len([line for line in self.status() if line.startswith("person=mario")]), 1)
 
     def test_only_root_asks(self) -> None:
         with mock.patch.object(os, "geteuid", return_value=1000):
@@ -394,8 +394,9 @@ class Counted(Room):
             slow(words)
 
         def one() -> None:
-            with files.locked(command.LOCK, 5), tempfile_folder() as work, contextlib.suppress(find.Refused):
-                find.find("", "000000", work)
+            with files.locked(command.LOCK, 5), command.tempfile.TemporaryDirectory() as work:
+                with contextlib.suppress(find.Refused):
+                    find.find("", "000000", Path(work))
 
         with mock.patch.object(self.tpm, "hmac", hmac_slow):
             tries = [threading.Thread(target=one) for _ in range(4)]
@@ -451,12 +452,6 @@ class CountedByTheTpm(Room):
         with mock.patch.object(tpm, "_properties", return_value=""):
             self.assertEqual(self.find("482691"), (6, ""))
             self.assertIn("blocked=no", self.status())
-
-
-@contextlib.contextmanager
-def tempfile_folder():
-    with command.tempfile.TemporaryDirectory() as folder:
-        yield Path(folder)
 
 
 class PowerCut(BaseException):

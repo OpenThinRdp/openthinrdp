@@ -1,18 +1,18 @@
-"""FreeRDP for one connection: its arguments, its process, what it says. Ours is 3.34 with the events; an older one
-(Debian's own, or one pinned) still connects: the program is never asked, only the version of its package."""
+"""FreeRDP for one connection: its arguments, its process, what it says. It is ours (image/freerdp): the events and the
+options of ours are always there."""
 
 import asyncio
 import os
-import re
 import signal
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import conf, device, events, files, paths, shell, texts
+from . import conf, events, files, paths, shell, texts
 from .redirect import Devices
 from .session.progress import End, Progress
+from .settings import values
 from .signin import people, tpm
 
 # NTLM or Kerberos alone: from FreeRDP 3.17 on "ntlm,!kerberos" does not leave Kerberos out, "none,ntlm" does
@@ -55,7 +55,7 @@ async def video_engine() -> bool:
     """For Desk.h264: asked once, it takes a fraction of a second."""
     return any(
         "H264" in line and "EncSlice" in line
-        for line in (await shell.answer("vainfo", "--display", "drm")).splitlines()
+        for line in files.lines(await shell.answer("vainfo", "--display", "drm"))
     )
 
 
@@ -101,12 +101,6 @@ def _target(settings: conf.Layers, who: Who, server: str, run: Path) -> list[str
     return options
 
 
-def _knows_udp_option() -> bool:
-    """/multitransport:udp is of FreeRDP 3.34: an older one prints its help and ends, no session at all."""
-    version = re.match(r"(\d+)\.(\d+)", device.freerdp())
-    return bool(version) and (int(version[1]), int(version[2])) >= (3, 34)
-
-
 def _network(settings: conf.Layers, *, tcp_only: bool) -> list[str]:
     # /timeout (TcpAckTimeout, 9 s by default) bounds how long the connection may take to become active (a broker
     # preparing a machine took 15 s) and how long the TCP connection beside the UDP tunnel may go unacknowledged (lines
@@ -124,7 +118,7 @@ def _network(settings: conf.Layers, *, tcp_only: bool) -> list[str]:
     transport = settings.get("TRANSPORT")
     if transport == "tcp" or (tcp_only and transport != "udp"):
         return [*options, "/network:lan", "-multitransport"]
-    return [*options, "/network:auto", *(["/multitransport:udp"] if _knows_udp_option() else [])]
+    return [*options, "/network:auto", "/multitransport:udp"]
 
 
 def _display(settings: conf.Layers, desk: Desk) -> list[str]:
@@ -132,11 +126,11 @@ def _display(settings: conf.Layers, desk: Desk) -> list[str]:
     if layout := settings.get("RDP_KEYBOARD"):
         options.append(f"/kbd:layout:{layout}")
     # two ways to close the session from the device, both off by default: FreeRDP's bar and a key of the site
-    # (rdp-action.sh)
     if settings.get("SESSION_BAR") == "on":
         options.append("/floatbar:sticky:off,default:visible,show:fullscreen")
-    if settings.get("SESSION_CLOSE_KEY"):
-        options.append(f"/action-script:{paths.HOME}/rdp-action.sh")
+    # only one FreeRDP takes: any other on its command line and no session opens
+    if key := values.close_key(settings.get("SESSION_CLOSE_KEY")):
+        options.append(f"/close-key:{key}")
     # not on a clone: Windows would get one desktop per monitor, drawn on top of each other
     if settings.get("MULTIMON") != "off" and desk.monitors > 1 and desk.apart:
         options.append("/multimon")
@@ -283,10 +277,3 @@ class Client:
         if said and code < 0:  # killed on its way out: what it had said stands
             return said
         return replace(said or End(0), code=code if code >= 0 else 128 - code)
-
-    def udp_broke(self) -> bool:
-        """It ended because its UDP tunnel went silent (FreeRDP's own limit, 16.5 s): only its log tells."""
-        try:
-            return b"the UDP tunnel broke down" in self.log.read_bytes()
-        except OSError:
-            return False
