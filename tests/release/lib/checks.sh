@@ -18,6 +18,7 @@ journal_clean() {
     grep -vE '^(#|$)' "$REL/journal-allowed.txt"
     echo "${JOURNAL_ALSO:-^$}"
   ) "$S/journal-err.txt")
+  [ $? -le 1 ] || fail "the journal could not be compared with journal-allowed.txt"
   [ -z "$out" ] || {
     echo "$out" | head -30
     echo "--- who said it:"
@@ -34,7 +35,7 @@ journal_clean() {
 # no_failed_units [COMMAND]: asked over COMMAND, the ssh of the VM of the scenario unless said
 no_failed_units() {
   local failed
-  failed=$("${1:-gssh}" systemctl --failed --no-legend --plain)
+  failed=$("${1:-gssh}" systemctl --failed --no-legend --plain) || fail "the units could not be asked"
   [ -z "$failed" ] || fail "failed units: $(echo "$failed" | awk '{print $1}' | paste -sd ' ')"
   say "ok: no failed unit"
 }
@@ -49,8 +50,8 @@ healthy() {
   case $fw in
     bios)
       check "started by the BIOS" gssh "test ! -d /sys/firmware/efi"
-      check "grub-pc installed, the EFI chain removed" gssh "dpkg -s grub-pc | grep -q 'ok installed' &&
-        ! dpkg -s shim-signed 2>/dev/null | grep -q 'ok installed'"
+      check "grub-pc installed" gssh "dpkg -s grub-pc | grep -q 'ok installed'"
+      check "the EFI chain removed" absent "dpkg -s shim-signed | grep -q 'ok installed'" gssh
       ;;
     *)
       check "started by UEFI" gssh "test -d /sys/firmware/efi"

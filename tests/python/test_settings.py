@@ -230,7 +230,6 @@ class Pin(fakes.Device):
         self.assertIn("cannot be counted (disk full)", self.events())
 
     def test_a_clock_put_back_never_makes_the_lock_longer_than_its_own(self) -> None:
-        pin.OWN.write_text(pin.hashlib.sha256(b"1234").hexdigest())
         pin.FAILS.parent.mkdir(parents=True, exist_ok=True)
         pin.FAILS.write_text("5 32000000000 0\n")
         self.assertEqual(pin.check("1234", "a test"), pin.Verdict.LOCKED)

@@ -25,19 +25,18 @@ AK='version|freerdp|model|cpu|ram_gb|arch|mode|language|first|wifi_adapter|wifi_
 'signin_windows_s|start_to_signin_s|problems'
 ok "anonymous data, full: one week event, listed items only, no address or name; no problem, no error event" \
   '[ -n "$SP" ] &&
-  ! printf "%s\n" "$SP" | grep -vE "^otr_week ($AK)=" | grep -q . && printf "%s\n" "$SP" |
+  lacks "$SP" -vE "^otr_week ($AK)=" && printf "%s\n" "$SP" |
     grep -qx "otr_week problems=0" && printf "%s\n" "$SP" | grep -qx "otr_week sessions=0" &&
-  ! printf "%s\n" "$SP" | grep -q "^otr_errors" && ! printf "%s\n" "$SP" |
-    grep -qE "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}|$(hostname)"'
+  lacks "$SP" "^otr_errors" && lacks "$SP" -E "([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-f]{2}:){5}[0-9a-f]{2}|$(hostname)"'
 ok "anonymous data, errors only: nothing at all in a week with no problem" \
-  '[ -z "$(OTR_STATS_ANON=errors $OTR/run stats --print)" ] && [ -z "$(OTR_STATS_ANON=off $OTR/run stats --print)" ]'
+  'OTR_STATS_ANON=errors silent $OTR/run stats --print && OTR_STATS_ANON=off silent $OTR/run stats --print'
 # a feature in beta on (the sign-in with a PIN): full whatever is chosen, while it is on
 cp $OTR_CONF /tmp/conf.beta.keep
 printf 'SIGNIN=pin\n' >>$OTR_CONF
 SPB=$(OTR_STATS_ANON=off $OTR/run stats --print)
 cp /tmp/conf.beta.keep $OTR_CONF
 ok "anonymous data: a feature in beta on (SIGNIN=pin) sends full even with off chosen; with the password, off holds" \
-  'printf "%s\n" "$SPB" | grep -q "^otr_week " && [ -z "$(OTR_STATS_ANON=off $OTR/run stats --print)" ]'
+  'printf "%s\n" "$SPB" | grep -q "^otr_week " && OTR_STATS_ANON=off silent $OTR/run stats --print'
 # how the device was used and how fast it was: numbers from its event log, medians
 n=$(date '+%Y-%m-%d %H:%M:%S')
 {
@@ -54,8 +53,7 @@ s, over TCP"
 SPU=$($OTR/run stats --print)
 ok "anonymous data, full: sessions, days, hours, UDP/TCP, latency, sign-in steps, start time; nothing of messages" \
   'has_all "$SPU" otr_week sessions=2 days_used=1 session_hours=0.5 sessions_udp=1 sessions_tcp=1 latency_ms=20.0 '\
-'signin_s=3.0 signin_broker_s=1.5 signin_vm_s=0.8 signin_windows_s=0.8 start_to_signin_s=41 &&! printf "%s\n" "$SPU" |
-  grep -qi "mario\|srv-secret"'
+'signin_s=3.0 signin_broker_s=1.5 signin_vm_s=0.8 signin_windows_s=0.8 start_to_signin_s=41 &&lacks "$SPU" -i "mario\|srv-secret"'
 # problems: counted by kind, with the exit code; older than the last send left out; users and servers never leave
 {
   echo "2000-01-01 00:00:00 software update 0.0.1 FAILED (code 1): old"
@@ -75,10 +73,9 @@ ok "anonymous data: what went wrong by kind and code, with version and model; no
 '"detail=session-dropped 145" "detail=session-dropped 147" "detail=session-dropped vm-restart" '\
 '"detail=connect-failed 131" "version=$(cat $OTR/VERSION)" &&printf "%s\n" "$SP" |
   grep -qx "otr_week problems=4" &&
-  ! printf "%s\n" "$SP" | grep -q "update_failed" && ! printf "%s\n" "$SP" |
-    grep -qi "mario\|srv-secret\|ERRCONNECT\|refused"'
+  lacks "$SP" "update_failed" && lacks "$SP" -i "mario\|srv-secret\|ERRCONNECT\|refused"'
 ok "anonymous data, errors only: the same error event, and no week event" 'printf "%s\n" "$SPE" |
-  grep -qx "otr_errors e_session_dropped=3" && ! printf "%s\n" "$SPE" | grep -q "^otr_week" &&
+  grep -qx "otr_errors e_session_dropped=3" && lacks "$SPE" "^otr_week" &&
   [ "$(printf "%s\n" "$SP" | grep "^otr_errors")" = "$SPE" ]'
 # with what went wrong, how the device is connected and what kind of target it has: words of ours, never a name or an
 # address
@@ -119,19 +116,18 @@ SPH=$($OTR/run stats --print | grep "^otr_errors")
 ok "anonymous data: hardware test: failed check names, sound/graphics missing, firmware files; no address; none unrun" \
   'has_all "$SPH" otr_errors "detail=hardware-test-fail ip-address" "detail=hardware-test-fail dns" '\
 '"detail=hardware-test-warn sound" "detail=missing-firmware iwlwifi-8265-36.ucode" "detail=missing-firmware '\
-'i915_kbl_dmc_ver1_04.bin" e_hardware_test_fail=2 &&! printf "%s\n" "$SPH" |
-  grep -qi "192.0.2\|internet\|github" &&
-  ! printf "%s\n" "$SPN" | grep -q "hardware-test"'
+'i915_kbl_dmc_ver1_04.bin" e_hardware_test_fail=2 &&lacks "$SPH" -i "192.0.2\|internet\|github" &&
+  lacks "$SPN" "hardware-test"'
 # the hardware report, once per run of the test: each check by its name and result, the network, graphics and
 # sound cards by their PCI ids and drivers, the kernel; nothing of the network or the device that identifies it
 SPW=$($OTR/run stats --print | grep "^otr_hardware")
 ok "anonymous data: the hardware report (otr_hardware) of the test, by check names, PCI ids and kernel; no address" \
   'printf "%s\n" "$SPW" | grep -qx "otr_hardware t_ip_address=FAIL" &&
   printf "%s\n" "$SPW" | grep -qx "otr_hardware t_sound=WARN" && printf "%s\n" "$SPW" |
-    grep -q "^otr_hardware kernel=" && ! printf "%s\n" "$SPW" | grep -qE "192\.0\.2|([0-9a-f]{2}:){5}"'
+    grep -q "^otr_hardware kernel=" && lacks "$SPW" -E "192\.0\.2|([0-9a-f]{2}:){5}"'
 ok "anonymous data: the hardware report is sent with every level but off, and not again once sent" \
   '[ -n "$(OTR_STATS_ANON=errors $OTR/run stats --print | grep "^otr_hardware")" ] &&
-  [ -z "$(OTR_STATS_ANON=off $OTR/run stats --print)" ]'
+  OTR_STATS_ANON=off silent $OTR/run stats --print'
 if [ -f /tmp/selftest.keep ]; then mv /tmp/selftest.keep "$OTR_LOG/selftest.md"; else rm -f "$OTR_LOG/selftest.md"; fi
 echo "$n watchdog: FreeRDP received nothing over UDP for 75 s while it sent 40 datagrams, killed: TCP until the \
 device restarts (session-hang.log)" >$OTR_EVENTS
@@ -140,8 +136,7 @@ last-session.log" >>$OTR_EVENTS
 SP=$($OTR/run stats --print | grep "^otr_errors")
 ok "anonymous data: a UDP stall and a power off in a session are kinds of their own" 'printf "%s\n" "$SP" |
   grep -qx "otr_errors e_udp_stalled=1" &&
-  printf "%s\n" "$SP" | grep -qx "otr_errors e_switched_off_in_session=1" && ! printf "%s\n" "$SP" |
-    grep -q session_frozen'
+  printf "%s\n" "$SP" | grep -qx "otr_errors e_switched_off_in_session=1" && lacks "$SP" session_frozen'
 # the help to connect: why a computer could not be reached, the check after saving, a sign-in refused and
 # a connection that worked after the help, by kind; never the computer or the user
 {
@@ -156,10 +151,10 @@ ok "anonymous data: cannot-connect, setup-check, sign-in-refused, connected-afte
   'has_all "$SP" otr_errors e_cannot_connect=1 "detail=cannot-connect rdp-off" e_setup_check=1 "detail=setup-check '\
 'name" e_sign_in_refused=1 "detail=sign-in-refused 134" e_connected_after_help=1 "detail=connected-after-help '\
 'rdp-off" &&
-  ! printf "%s\n" "$SP" | grep -qi "192.0.2\|mario"'
+  lacks "$SP" -i "192.0.2\|mario"'
 echo "$n connection check after saving: rdp-answers" >$OTR_EVENTS
 ok "anonymous data: the check after saving that finds the computer answering is the good outcome, not a problem" \
-  'o=$($OTR/run stats --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && ! echo "$o" | grep -q "setup-check"'
+  'o=$($OTR/run stats --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && lacks "$o" "setup-check"'
 # the first desktop of the device: once, with the minutes from its first start, the attempts that failed and the help
 # seen; a device that had a desktop before its version (an update) sends nothing; --print changes nothing
 FS=/var/lib/openthinrdp/stats-first-connection
@@ -176,12 +171,12 @@ t0=$(date -d "$n 7 minutes ago" '+%Y-%m-%d %H:%M:%S')
 SPF=$($OTR/run stats --print | grep "^otr_first")
 ok "anonymous data: first desktop, its minutes, failed attempts before it, help seen; nothing of the messages" \
   'has_all "$SPF" otr_first minutes=7 failed_attempts=2 help=rdp-off "version=$(cat $OTR/VERSION)" &&
-  ! printf "%s\n" "$SPF" | grep -qi "mario\|pc-casa" && OTR_STATS_ANON=errors $OTR/run stats --print |
-    grep -q "^otr_first minutes=7" && ! OTR_STATS_ANON=off $OTR/run stats --print | grep -q . &&
+  lacks "$SPF" -i "mario\|pc-casa" && OTR_STATS_ANON=errors $OTR/run stats --print |
+    grep -q "^otr_first minutes=7" && OTR_STATS_ANON=off silent $OTR/run stats --print &&
   [ ! -f $FS ]'
 sed -i "s/^$n session of/2000-01-01 00:00:00 session of/" $OTR_EVENTS
 ok "anonymous data: a device whose first desktop came before its version sends no first desktop" \
-  'o=$($OTR/run stats --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && ! echo "$o" | grep -q "^otr_first" && [ ! -f $FS ]'
+  'o=$($OTR/run stats --print); r=$?; [ $r = 0 ] && [ -n "$o" ] && lacks "$o" "^otr_first" && [ ! -f $FS ]'
 ok "the QR codes of the help: one per case, each a picture" '( for k in name off rdp-off far rdp-answers password;
   do [ "$(head -c 4 $OTR/help/qr-$k.png | tail -c 3)" = PNG ] || exit 1; done )'
 : >$OTR_EVENTS
@@ -295,7 +290,7 @@ SPR=$(spf 999999999)
 rm -f $SL/stats-errors-sent
 ok "anonymous data: full disk: one error property (disk_full=yes), once a day, no details; with room, nothing" \
   'printf "%s\n" "$SPD" | grep -qx "otr_errors disk_full=yes" &&
-  ! printf "%s\n" "$SPD" | grep -q "^otr_errors \(e_\|detail\)" && [ -z "$SPG" ] && [ -z "$SPR" ]'
+  lacks "$SPD" "^otr_errors \(e_\|detail\)" && [ -z "$SPG" ] && [ -z "$SPR" ]'
 : >$OTR_CONF
 rm -f /var/lib/openthinrdp/stats-sent
 : >"$SB/sent"
@@ -339,12 +334,18 @@ ok "anonymous data: the hardware report goes out once per test run: not at the n
 touch $OTR_EVENTS
 kill $GS 2>/dev/null
 wait $GS 2>/dev/null
+posthog_stand_in 18099 hang-up
 rm -f /var/lib/openthinrdp/stats-sent
+: >"$SB/sent"
 printf 'ANON_STATS=full\n' >$OTR_CONF
 $OTR/run stats
+ok "anonymous data: no answer to a send that arrived = not marked as sent" \
+  '[ "$(sent)" = 1 ] && [ ! -e /var/lib/openthinrdp/stats-sent ]'
+$OTR/run stats
+ok "anonymous data: and it is sent again at the next report" '[ "$(sent)" = 2 ]'
+kill $GS 2>/dev/null
+wait $GS 2>/dev/null
 : >$OTR_CONF
-ok "anonymous data: no answer = not marked as sent, tried again at the next report" \
-  '[ ! -e /var/lib/openthinrdp/stats-sent ]'
 ok "nothing of the client calls curl (not in the image)" \
   'none -nE "^[^#]*\bcurl " $OTR/*.sh $OTR/lib/*.sh && none -rnE --include="*.py" "[\"\x27]curl[\"\x27 ]" $OTR/otr'
 rm -rf "$SB" /var/lib/openthinrdp/stats-sent
@@ -364,11 +365,11 @@ ok "diagnostics: one file with summary, events, journal and settings; passwords,
   [ -f /tmp/db/journal-this-start.txt ] && grep -qx "WIFI_PSK=(removed)" /tmp/db/settings.txt &&
     grep -qx "EAP_PASSWORD=(removed)" /tmp/db/settings.txt &&
   grep -qx "SETTINGS_PIN_SHA256=(removed)" /tmp/db/settings.txt &&
-    ! grep -rqE "supersecretpsk|hunter2pw|abcabc" /tmp/db && grep -qx "DEFAULT_USER=mario" /tmp/db/settings.txt &&
+    none -rE "supersecretpsk|hunter2pw|abcabc" /tmp/db && grep -qx "DEFAULT_USER=mario" /tmp/db/settings.txt &&
   [ "$(stat -c %a "$DB")" = 600 ]'
 ok "diagnostics: a token in a web address of the events is removed too, the rest of the line stays" \
   'grep -q "kiosk page: opening https://dash.example.test/?token=(removed)&x=1" /tmp/db/events.log &&
-  ! grep -rq eventtoken77 /tmp/db'
+  none -r eventtoken77 /tmp/db'
 $OTR/diag-bundle.sh watchdog >/dev/null
 $OTR/diag-bundle.sh watchdog >/dev/null
 ok "diagnostics: an automatic one (a frozen session) at most once an hour" '[ $(ls $OTR_LIB/diag/*-watchdog.tar.gz |
@@ -392,7 +393,7 @@ rm -rf /tmp/db
 mkdir -p /tmp/db
 tar -xzf "$DB" -C /tmp/db 2>/dev/null
 ok "diagnostics: nothing of any file of a secret is in any file of the bundle" '[ $MARKED -ge 40 ] &&
-  [ -s /tmp/db/settings.txt ] && ! grep -r LEAKMARK /tmp/db'
+  [ -s /tmp/db/settings.txt ] && none -r LEAKMARK /tmp/db'
 ok "diagnostics: the folder of the bundles is for root only" '[ "$(stat -c %a $OTR_LIB/diag)" = 700 ]'
 # (the request and the sending: update-cut-tests.sh runs report_send)
 cp -a /tmp/conf.keep3 $OTR_CONF

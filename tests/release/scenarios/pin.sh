@@ -2,6 +2,13 @@
 # Sign-in with a PIN, on a TPM (emulated): a person enrolled as the manager does it (without a domain: the Windows
 # password sealed in the TPM), then the PIN alone opens the session; a wrong PIN opens nothing. Badges and cards use
 # the same path, typed by their reader: the reader itself is hardware (docs/release-checklist.md).
+# the card of the sign-in screen with a PIN: its heading and the name of its field, alone on its line (the words of the
+# screen, without it, are there with a password too; "PIN or badge not valid" is another screen)
+pin_asked() {
+  local text
+  text=$(vm_text)
+  grep -qiE 'remote desktop' <<<"$text" && grep -qE '^[^[:alnum:]]*PIN[^[:alnum:]]*$' <<<"$text"
+}
 scenario() {
   rdp_server
   VM_EXTRA=--tpm
@@ -13,7 +20,7 @@ scenario() {
   # the screen of the PIN, as after the next start
   vm_off
   vm_start --fw bios --disk "$DISK" --tpm
-  waitfor 330 screen_has 'PIN' || {
+  waitfor 330 pin_asked || {
     gssh "ls -la /dev/tpm*; sudo -n find /etc/openthinrdp/signin -ls
       sudo -n grep -rn SIGNIN /etc/openthinrdp --include=*.conf; sudo -n /opt/openthinrdp/signin-key.sh status
       journalctl -b -o short-monotonic | grep -iE 'tpm|openthinrdp-(session|secrets)' | head -40" || true
@@ -22,9 +29,9 @@ scenario() {
   vm_type 111111
   vm_key ret
   need 60 "the wrong PIN is said" screen_has 'badge not valid'
-  check "a wrong PIN opens no session" eval '! rdp_session'
+  check "a wrong PIN opens no session" no_session
   vm_key ret
-  need 90 "the PIN asked again" screen_has 'remote desktop'
+  need 90 "the PIN asked again" pin_asked
   vm_type 482915
   vm_key ret
   need 120 "the right PIN: a session on the server" rdp_session

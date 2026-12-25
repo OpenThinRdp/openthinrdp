@@ -1,5 +1,6 @@
 """The anonymous data: when it is sent again, and what the records of the device say."""
 
+import http.client
 import os
 import tempfile
 import time
@@ -48,6 +49,12 @@ class Sending(unittest.TestCase):
                     for _ in range(2):  # two reports, one after the other
                         stats.send(stats_data.Data(printing=False), "errors")
                 self.assertEqual(len(posted), 2)
+
+    def test_an_answer_cut_short_is_not_a_send(self) -> None:
+        for error in (http.client.IncompleteRead(b""), http.client.BadStatusLine("x")):
+            with self.subTest(error=error), mock.patch("urllib.request.urlopen", side_effect=error) as asked:
+                self.assertFalse(stats.post([("e", "k", "v")]))
+                self.assertEqual(asked.call_count, 1)
 
     def test_switched_off_the_id_goes(self) -> None:
         (self.disk / "anon-id").write_text("x")

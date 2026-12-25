@@ -208,6 +208,9 @@ class Locks(unittest.TestCase):
         lock = self.dir / "settings.lock"
         lock.touch()
         lock.chmod(0o644)
+        first = self.kiosk(lock, fcntl.LOCK_SH)
+        self.assertEqual(first.stdout.readline(), "held\n")  # open to all, it answers
+        first.communicate()  # and lets go
         with files.locked(lock, 0) as mine:
             self.assertTrue(mine)
         self.assertEqual(self.kiosk(lock).stdout.readline(), "")
@@ -217,7 +220,7 @@ class Locks(unittest.TestCase):
         with (
             mock.patch.object(apply, "STEPS", (lambda _run: seen.append(files.held(apply.device.APPLYING)),)),
             mock.patch.object(apply.device, "APPLYING", self.dir / "applying"),
-            mock.patch.object(apply.device, "APPLY_LOCK", self.dir / "apply.lock", create=True),
+            mock.patch.object(apply.device, "APPLY_LOCK", self.dir / "apply.lock"),
             mock.patch.object(apply.pin, "migrate"),
             mock.patch.object(apply, "LOCK_WAIT", 0),
         ):
@@ -230,7 +233,7 @@ class Locks(unittest.TestCase):
     def test_an_event_is_written_whoever_holds_the_log(self) -> None:
         log = self.dir / "events.log"
         log.touch()
-        with mock.patch.object(paths, "EVENTS", log), mock.patch.object(events, "LOCK_WAIT", 0, create=True):
+        with mock.patch.object(paths, "EVENTS", log), mock.patch.object(events, "LOCK_WAIT", 0):
             with log.open("rb") as holder:
                 fcntl.flock(holder, fcntl.LOCK_SH)
                 writer = threading.Thread(target=events.event, args=("still said",), daemon=True)

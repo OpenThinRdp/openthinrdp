@@ -3,12 +3,11 @@
 import contextlib
 import io
 import unittest
-from pathlib import Path
 from unittest import mock
 
 from otr import conf, files, paths, texts
 from otr.settings import central, folder, pin, save
-from test_folder import Room
+from room import Room
 from test_settings import SettingsDevice, check
 
 HASH = f"pbkdf2-sha256:600000:{'a' * 32}:{'b' * 64}"
@@ -251,9 +250,6 @@ class FolderLeaves(Room):
         with mock.patch.object(pin, "migrate") as migrate:
             self.common("TITLE=x\n")
         migrate.assert_called()
-
-
-del Room  # its tests run in their own module
 
 
 if __name__ == "__main__":

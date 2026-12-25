@@ -16,7 +16,7 @@ scenario() {
   wait "$VM_PID" 2>/dev/null
   VM_PID=""
   check "the other system is untouched" test "$(part_sum)" = "$before"
-  /usr/sbin/sfdisk -d "$S/disk.raw" | tee "$S/table.txt"
+  sfdisk -d "$S/disk.raw" | tee "$S/table.txt"
   local start
   start=$(sed -n 's/.*disk.raw2 : start= *\([0-9]*\).*/\1/p' "$S/table.txt")
   [ -n "$start" ] || fail "no second partition"

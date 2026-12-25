@@ -1,5 +1,7 @@
 # The checks of the labs (lab-8021x/run.sh, net-lab/inside.sh). Sourced, never run; the lab defines show, what is said
 # of its state under a check that failed.
+# shellcheck source=lib-absent.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib-absent.sh"
 PASS=0
 FAIL=0
 # ok NAME SHELL_WORDS: a check, counted

@@ -22,7 +22,7 @@ scenario() {
   rssh() { "$ROOT/tests/rpi-qemu.sh" ssh "$S/rpi" "$KEY" "$@"; }
   rpi_checks "at the first start"
   check "the settings of the site taken" rssh "grep -qx 'TITLE=Site of the card' /etc/openthinrdp/site.conf"
-  check "the root file system grown to the card" test "$(rssh "df -BG --output=size / | tail -1 | tr -dc 0-9")" -ge 5
+  check "the root file system grown to the card" root_grown
   rssh 'mkdir /tmp/p && sudo -n tar -xzf - -C /tmp/p' <"$(ls "$PKG"/*.tar.gz)" || fail "the package could not be copied"
   rssh 'cd /tmp/p && sudo -n bash ./install.sh' >"$S/install.log" 2>&1 || {
     tail -30 "$S/install.log"
@@ -33,8 +33,9 @@ scenario() {
   "$ROOT/tests/rpi-qemu.sh" stop "$S/rpi"
 }
 
+root_grown() { [ "$(rssh "df -BG --output=size / | tail -1 | tr -dc 0-9")" -ge 5 ]; }
 rpi_checks() {
-  check "version $V $1" test "$(rssh cat /opt/openthinrdp/VERSION)" = "$V"
+  check "version $V $1" version_is "$V" rssh
   no_failed_units rssh
   check "xfreerdp3 starts $1" rssh "xfreerdp3 /version | grep -q 'FreeRDP version'"
 }

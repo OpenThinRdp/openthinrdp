@@ -4,7 +4,7 @@ pq_keys
 PL=/src/image/packages.list
 ok "the image: lspci and lsusb for the hardware test and the diagnostics" 'pkg_list amd64 $PL | grep -qx pciutils &&
   pkg_list arm64 $PL | grep -qx usbutils'
-ok "UPDATE_GITHUB must be owner/repository" '! check x "UPDATE_GITHUB=not a repo"'
+ok "UPDATE_GITHUB must be owner/repository" 'refused x "UPDATE_GITHUB=not a repo"'
 # make-update.sh without -k: the package and LATEST.txt for the manager to sign (vault), never published unsigned
 rm -rf /tmp/mu
 cp -a /src /tmp/mu
@@ -33,7 +33,7 @@ for p in 8.0.0:4 9.0.1:3 9.0.0:2 9.0.2:1;
 ok "make-update -k: the index signed, with the package and nothing else to install" \
   'grep -qx "sha256=$(sha256sum </tmp/mu-share/updates/openthinrdp-update-9.0.3.tar.gz | cut -c1-64)" '\
 '/tmp/mu-share/updates/LATEST.txt &&
-  ! grep -q "^manager" /tmp/mu-share/updates/LATEST.txt &&
+  none "^manager" /tmp/mu-share/updates/LATEST.txt &&
     sqv --keyring $OTR/keys/openthinrdp-release.asc /tmp/mu-share/updates/LATEST.txt.sig '\
 '/tmp/mu-share/updates/LATEST.txt >/dev/null 2>&1'
 ok "make-update -o: the index of the version in updates/versions" \
@@ -75,7 +75,7 @@ ok "make-mldsa-key.sh: a key pair that signs and verifies, the private half read
   [ "$(stat -c %a $D/mldsa-private.pem)" = 600 ] && pq_fingerprint $D/mldsa-public.pem >/dev/null && echo y > $D/m &&
   bash /src/management/publish/sign-mldsa.sh $D/mldsa-private.pem $D/m $D/mldsa-public.pem >/dev/null &&
     pq_verify $D/m $D/m.mldsa $D/mldsa-public.pem &&
-  ! bash /src/management/publish/make-mldsa-key.sh $D >/dev/null 2>&1; r=$?; rm -rf ${D%/k}; exit $r )'
+  exits 1 bash /src/management/publish/make-mldsa-key.sh $D >/dev/null 2>&1; r=$?; rm -rf ${D%/k}; exit $r )'
 rm -rf "${PQ:?}"
 # -f: the FreeRDP builds of every architecture, each in debs/<arch>/ (stand-in packages)
 FC=$(
@@ -123,15 +123,14 @@ ok "the image: the FreeRDP archive of the release is taken when its sum holds, e
   [ "$(fd arm64 2>/dev/null | tail -1)" = "built arm64" ] && [ ! -e $F/root/out/freerdp/c1-arm64.part ]'
 echo FREERDP_OTR_REVISION=2 >>$F/here/freerdp/freerdp.conf
 ok "the image: packages of another recipe are not taken as built, they are moved aside" \
-  'fd amd64 | grep -q "another recipe" && [ -f $F/root/out/freerdp/c1.old/p.deb ] && ! fd amd64 |
-    grep -q "another recipe"'
+  'fd amd64 | grep -q "another recipe" && [ -f $F/root/out/freerdp/c1.old/p.deb ] && lacks "$(fd amd64)" "another recipe"'
 rm -rf $F
 MKB=$(mktemp -d)
 printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && : > "$2"; shift; done\necho boom >&2\nexit 1\n' \
   >$MKB/openssl
 chmod +x $MKB/openssl
 ok "make-mldsa-key.sh: when OpenSSL fails no empty mldsa-private.pem is left, and its error is shown" \
-  '! PATH=$MKB:$PATH bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&
+  'PATH=$MKB:$PATH exits 1 bash /src/management/publish/make-mldsa-key.sh $MKB/k > $MKB/out 2>&1 &&
   [ ! -e $MKB/k/mldsa-private.pem ] && grep -q boom $MKB/out'
 rm -rf $MKB
 # the FreeRDP pins name the archive of the pinned commit (an archive of another commit would be downloaded, fail its
@@ -143,9 +142,9 @@ ok "the image: the FreeRDP archives named in SHA256SUMS and SHA256SUMS.arm64 are
 ok "the image: the colours of the site are checked (#rrggbb), a wrong one stops the build naming the key" '( B=/src;
   S=/tmp/sc-site; mkdir -p $S; . /src/image/common.sh;
   printf "BG_TOP=#0a1b2c\nBG_BOTTOM=#ffffff\n" > $S/site.conf; site_colors &&
-    printf "BG_TOP=red\nBG_BOTTOM=#ffffff\n" > $S/site.conf && ! site_colors 2>/tmp/sc.err &&
+    printf "BG_TOP=red\nBG_BOTTOM=#ffffff\n" > $S/site.conf && exits 1 site_colors 2>/tmp/sc.err &&
     grep -q "BG_TOP in site.conf must be" /tmp/sc.err &&
-  printf "BG_TOP=#0a1b2c\nBG_BOTTOM=#12345\n" > $S/site.conf && ! site_colors 2>/tmp/sc.err &&
+  printf "BG_TOP=#0a1b2c\nBG_BOTTOM=#12345\n" > $S/site.conf && exits 1 site_colors 2>/tmp/sc.err &&
     grep -q "BG_BOTTOM" /tmp/sc.err )'
 ok "the image: site_copy says each file it copies and that there is none; freerdp_copy fails on a missing package" \
   '( . /src/image/common.sh; d=/tmp/sc-d; rm -rf $d; mkdir -p $d/in $d/out; touch $d/in/a.crt $d/in/b.crt;
@@ -154,4 +153,4 @@ ok "the image: site_copy says each file it copies and that there is none; freerd
   for p in $FREERDP_REQUIRED; do touch $d/in/${p}_1_amd64.deb; done && touch $d/in/tpm2-openssl_1_amd64.deb &&
   freerdp_copy $d/in $d/out 2>/dev/null && [ -f $d/out/tpm2-openssl_1_amd64.deb ] &&
     [ -f $d/out/freerdp-x11_1_amd64.deb ] && rm $d/in/libwinpr3-3_1_amd64.deb &&
-    ! freerdp_copy $d/in $d/out 2>/tmp/sc.err >/dev/null && grep -q "libwinpr3-3 is missing" /tmp/sc.err )'
+    exits 1 freerdp_copy $d/in $d/out 2>/tmp/sc.err >/dev/null && grep -q "libwinpr3-3 is missing" /tmp/sc.err )'

@@ -660,7 +660,7 @@ class Screens(unittest.TestCase):
         """Nobody has touched keyboard and mouse for SECONDS; the pages look often."""
         self.idle = seconds
         for owner, name, value in ((x11, "idle", lambda: self.idle), (display, "IDLE_LOOK", 0.02)):
-            patcher = mock.patch.object(owner, name, value, create=True)
+            patcher = mock.patch.object(owner, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
 

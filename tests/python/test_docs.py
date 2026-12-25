@@ -12,6 +12,9 @@ PAGES = sorted(page for pattern in FOLDERS for page in ROOT.glob(pattern))
 NOW = [page for page in PAGES if page.name != "CHANGELOG.md"]
 # names of other programs (FreeRDP's build options, the hooks of the manager, WirePlumber's), and the examples' own
 OTHERS = ("WITH_", "OTR_MANAGER_", "EXAMPLE_", "DEFAULT_AUDIO_")
+# the variables of the tests, named where the documents say how to run them
+OF_TESTS = {"NET_ADMIN", "RDP_DOMAIN", "RDP_HOST", "RDP_PASSWORD", "RDP_USER", "VM_IP"}
+PRODUCT = ("rootfs/opt/openthinrdp", "rootfs/etc", "image", "management")
 LINK = re.compile(r"\]\(([^)\s]+)\)|<a [^>]*href=\"([^\"]+)\"")
 FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 CODE = re.compile(r"```.*?```|`[^`\n]+`", re.DOTALL)
@@ -35,10 +38,10 @@ def anchors(page: Path) -> set[str]:
     return found
 
 
-def sources() -> str:
-    """Everything that is not a document, in one text."""
+def sources(folders: tuple[str, ...] = PRODUCT) -> str:
+    """Everything of FOLDERS that is not a document, in one text."""
     found = []
-    for folder in ("rootfs/opt/openthinrdp", "rootfs/etc", "image", "management", "tests"):
+    for folder in folders:
         for path in (ROOT / folder).rglob("*"):
             if path.is_file() and path.suffix not in (".md", ".png", ".pyc") and "novnc" not in path.parts:
                 found.append(path.read_text(encoding="utf-8", errors="ignore"))
@@ -78,7 +81,7 @@ class Documents(unittest.TestCase):
     def test_settings(self) -> None:
         code = sources()
         name = re.compile(r"(?<![\w$-])([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])(?![\w])")
-        self.missing(NOW, name, lambda found: found.startswith(OTHERS) or found in code)
+        self.missing(NOW, name, lambda found: found.startswith(OTHERS) or found in OF_TESTS or found in code)
 
     def test_units(self) -> None:
         units = {path.name for path in (ROOT / "rootfs/etc/systemd/system").iterdir()}
@@ -100,7 +103,7 @@ class Documents(unittest.TestCase):
         self.missing(NOW, re.compile(r"/opt/openthinrdp/run ([a-z_][a-z_.]*[a-z_])"), module)
 
     def test_files(self) -> None:
-        code = sources()
+        code = sources((*PRODUCT, "tests"))
         self.missing(
             NOW,
             re.compile(r"(?<![\w/.-])((?:image|management|tests|rootfs)/[\w./-]*\w)"),

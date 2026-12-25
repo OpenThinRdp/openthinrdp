@@ -41,10 +41,10 @@ ok "toram: enough memory: system copied, other images linked, live-boot reads fr
   [ "$(readlink $BI/ram/live/firmware.squashfs)" = "$BI/medium/live/firmware.squashfs" ]'
 toram 2625535
 ok "toram: not memory enough: nothing mounted or copied, the stick is read" '[ "$TR" = "rc=0 root=before" ] &&
-  ! grep -q "^mount\|^cp" $BI/calls'
+  none "^mount\|^cp" $BI/calls'
 for c in otr.toram=off toram toram=filesystem.squashfs; do
   toram 8000000 $c
-  ok "toram: off with $c on the kernel line" '[ "$TR" = "rc=0 root=before" ] && ! grep -q "^mount\|^cp" $BI/calls'
+  ok "toram: off with $c on the kernel line" '[ "$TR" = "rc=0 root=before" ] && none "^mount\|^cp" $BI/calls'
 done
 CPFAIL=1
 export CPFAIL
@@ -57,13 +57,13 @@ export MOUNTRC
 toram 8000000
 unset MOUNTRC
 ok "toram: no memory file system: the stick is read, nothing copied" '[ "$TR" = "rc=0 root=before" ] &&
-  ! grep -q "^cp" $BI/calls'
+  none "^cp" $BI/calls'
 CKRC=3
 export CKRC
 toram 8000000
 unset CKRC
 ok "toram: live-boot'\''s check failing is passed on, nothing copied" '[ "$TR" = "rc=3 root=before" ] &&
-  ! grep -q "^mount" $BI/calls'
+  none "^mount" $BI/calls'
 rm $BI/lb/0030-verify-checksums
 printf 'mount(){ :; }\n. ${0%%/*}/live-toram.sh\ntype Verify_checksums >/dev/null 2>&1 && echo wrapped\necho end\n' \
   >$BI/nofn.sh
@@ -113,34 +113,34 @@ mkdir -p $BI/sys/class/block/mmcblk0/mmcblk0p3
 echo 6000000 >$BI/sys/class/block/mmcblk0/mmcblk0p3/start
 grow
 ok "growroot: a partition after the root: the table is not touched" '[ $GRC = 0 ] &&
-  ! grep -q "sfdisk\|partx\|growfs" $BI/calls && grep -q "not the last partition" $BI/out && groff'
+  none "sfdisk\|partx\|growfs" $BI/calls && grep -q "not the last partition" $BI/out && groff'
 card 5300000
 grow
 ok "growroot: under 64 MB left: table not written, file system grown in case a power loss cut it short, turned off" \
-  '[ $GRC = 0 ] && ! grep -q "sfdisk\|partx" $BI/calls && grep -qx "growfs /" $BI/calls && groff'
+  '[ $GRC = 0 ] && none "sfdisk\|partx" $BI/calls && grep -qx "growfs /" $BI/calls && groff'
 card 15523840
 SFRC=1
 grow
 SFRC=0
 ok "growroot: sfdisk fails: an error, nothing more done, tried again at the next start" '[ $GRC = 1 ] &&
-  ! grep -q "partx\|growfs\|systemctl" $BI/calls'
+  none "partx\|growfs\|systemctl" $BI/calls'
 card 15523840
 PXRC=1
 grow
 PXRC=
 ok "growroot: partx fails: the file system waits for the next start, the service stays on" '[ $GRC = 1 ] &&
-  ! grep -q "growfs\|systemctl" $BI/calls'
+  none "growfs\|systemctl" $BI/calls'
 card 15523840
 RSRC=1
 grow
 RSRC=0
 ok "growroot: growing the file system fails: an error, the service stays on" '[ $GRC = 1 ] &&
-  ! grep -q systemctl $BI/calls'
+  none systemctl $BI/calls'
 printf '#!/bin/sh\necho ""\n' >$BI/bin/lsblk
 card 15523840
 grow
 ok "growroot: a root that is not a partition of a disk: nothing written, turned off" '[ $GRC = 0 ] &&
-  ! grep -q "sfdisk\|partx\|growfs" $BI/calls && groff'
+  none "sfdisk\|partx\|growfs" $BI/calls && groff'
 rm -rf $BI
 
 # rpi-qemu.sh wait-boot (the Raspberry Pi image booted in QEMU needs the built image: no CI runner has it, so the
@@ -152,8 +152,8 @@ ok "rpi-qemu.sh wait-boot: a login prompt on the serial log is a boot" \
   'POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 10 | grep -q "^booted after"'
 printf 'kernel messages\nstill starting\n' >$RQ/serial.log
 ok "rpi-qemu.sh wait-boot: no boot marker in the time given is a failure, said" \
-  '! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 2 2>$RQ/err && grep -q "no boot marker" $RQ/err'
+  'POLL=1 exits 1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 2 2>$RQ/err && grep -q "no boot marker" $RQ/err'
 ok "rpi-qemu.sh wait-boot: a missing serial log is a failure, a marker of the caller is used" 'rm $RQ/serial.log;
-  ! POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 1 2>/dev/null && echo "up now" > $RQ/serial.log &&
+  POLL=1 exits 1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 1 2>/dev/null && echo "up now" > $RQ/serial.log &&
   BOOT_MARKER="up now" POLL=1 bash /src/tests/rpi-qemu.sh wait-boot $RQ 5 >/dev/null'
 rm -rf $RQ

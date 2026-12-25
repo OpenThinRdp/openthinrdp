@@ -141,7 +141,6 @@ class Enrolled(unittest.TestCase):
             kept, tpm = Path(folder), mock.Mock(is_char_device=lambda: True)
             with (
                 mock.patch.object(offer, "TPM", tpm),
-                mock.patch.object(offer, "PEOPLE", kept, create=True),
                 mock.patch.object(people, "PEOPLE", kept),
             ):
                 for name, way in (("a.new", offer.Way.PASSWORD), ("a.old", offer.Way.PASSWORD), ("a", offer.Way.PIN)):
@@ -250,7 +249,7 @@ class Kiosk(unittest.IsolatedAsyncioTestCase):
     def test_an_update_is_waited_for_as_long_by_everybody(self) -> None:
         with (
             mock.patch.object(device, "updating", lambda: 40),
-            mock.patch.object(device, "UPDATE_MOST", 0, create=True),
+            mock.patch.object(device, "UPDATE_MOST", 0),
             mock.patch.object(asking.time, "sleep") as sleep,
             mock.patch.object(asking.shell, "succeeds"),
             self.assertRaises(SystemExit),
