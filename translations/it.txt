@@ -659,6 +659,7 @@ ErrRemoteFailed = Lo schermo remoto non è partito:
   | {0}
   | 
   | Controllare che SSH sia acceso, che la chiave del gestore (Impostazioni > Sicurezza) sia nelle chiavi SSH, e che il dispositivo abbia l'ultima versione.
+ErrRemoteNotStopped = Lo schermo remoto di {0} non è stato chiuso sul dispositivo e può essere ancora acceso: {1}
 ErrRemoteTunnel = non è stato possibile aprire il tunnel SSH verso il dispositivo
 LogRemoteScreen = schermo remoto di {0}
 BrandTitleCommon = Logo e sfondo: tutte le postazioni

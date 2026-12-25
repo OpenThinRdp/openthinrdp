@@ -659,6 +659,7 @@ ErrRemoteFailed = 远程屏幕未能启动：
   | {0}
   | 
   | 请检查 SSH 已开启、管理器的密钥（设置 > 安全）在 SSH 密钥中，并且设备是最新版本。
+ErrRemoteNotStopped = 无法在设备上结束 {0} 的远程屏幕，它可能仍处于开启状态：{1}
 ErrRemoteTunnel = 无法打开到设备的 SSH 隧道
 LogRemoteScreen = {0} 的远程屏幕
 BrandTitleCommon = 徽标和背景：所有设备
