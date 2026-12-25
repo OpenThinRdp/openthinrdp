@@ -96,7 +96,7 @@ def asked(arguments: list[str], work: Path) -> Callable[[], object]:
         case ["unlock"]:
             return functools.partial(lockout.unlock, line(), work)
         case ["find", *named] if len(named) <= 1:
-            return functools.partial(_find, "".join(named), line(), work)
+            return functools.partial(_find, named[0] if named else "", line(), work)
     raise Refused(2, f"usage: signin-key.sh {USAGE}")
 
 

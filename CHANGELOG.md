@@ -24,6 +24,10 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
 - **Less running at rest, less left on the disk**: no accessibility service behind the screen, Debian's shutdown
   helper runs only while its updates are installed (a shutdown waits for them as before), and what old kernels
   left behind is removed.
+- **A session opened again on purpose is not a drop** (the clock changed, a webcam plugged in): its event no longer
+  says `DROPPED` with code 137, and it does not count towards the 20 drops in a row. A full disk no longer stops the
+  scheduled jobs and power off, or ends a session in error; the events are written also while another account holds their
+  log. `USB_REDIRECT` and `USB_LOCAL` may be written with commas too.
 - **Small things that stopped a device**: Ctrl+Alt+Del on the text console no longer restarts it; a user who signed out
   while FreeRDP got stuck closing is no longer signed in again; an older FreeRDP is no longer given an option it does
   not know. The report says the Deep Sleep Control of a Dell (`FW_DEEP_SLEEP`), which keeps `POWER_ON_TIME` from

@@ -1,7 +1,7 @@
 """The limit of the TPM itself on wrong secrets, the one a stolen device keeps. Its counter is cleared with a password
 of the manager only.
 
-A TPM that reached it opens nothing, not even what the device keeps for itself (otr/secrets.py: the password of the
+A TPM that reached it opens nothing, not even what the device keeps for itself (otr/secret.py: the password of the
 folder, the key of the Wi-Fi). So the device stops a few before."""
 
 from pathlib import Path
@@ -12,7 +12,8 @@ from . import FOLDER, attempts, event, people, tpm
 
 OURS = FOLDER / "lockout"  # the password is the manager's
 SHORTEST = 16  # a password; anything shorter is not tried: a wrong one closes the lockout for a day
-MOST, ONE_MORE, CLOSED = 32, 3600, 86400  # wrong ones; seconds until one is forgotten; seconds after a wrong password
+MOST, ONE_MORE = 32, 3600  # wrong ones; seconds until one is forgotten
+AFTER_WRONG_PASSWORD = 86400  # seconds the lockout takes no password
 KEPT = 4  # wrong ones never tried
 
 
@@ -58,7 +59,7 @@ def protect(password: str, work: Path) -> None:
             )
     file = work / "password"
     files.write(file, password, 0o600)
-    limits = ("-n", str(MOST), "-t", str(ONE_MORE), "-l", str(CLOSED))
+    limits = ("-n", str(MOST), "-t", str(ONE_MORE), "-l", str(AFTER_WRONG_PASSWORD))
     tpm.run("tpm2_dictionarylockout", "-Q", "-s", *limits)
     _mark()
     tpm.run("tpm2_changeauth", "-Q", "-c", "l", f"file:{file}")
