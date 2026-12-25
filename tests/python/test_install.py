@@ -207,6 +207,22 @@ class Kept(unittest.TestCase):
             with self.subTest(probe), self.assertRaises(system.Failed):
                 self.made(probe)
 
+    def test_a_root_cut_before_its_file_system_frees_its_space_for_the_next_try(self) -> None:
+        parts = [("/dev/sda1", "", True), ("/dev/sda2", "OpenThinRDP", False), ("/dev/sda3", "OpenThinRDP", True)]
+        table = {"partitions": [{"node": node, "name": name} for node, name, _ in parts]}
+        empty = {node for node, _, blank in parts if blank}
+        deleted: list[str] = []
+        with (
+            mock.patch.object(system, "table", lambda _: table),
+            mock.patch.object(system, "_blkid", lambda *_: ""),
+            mock.patch.object(system, "blank", lambda part: part in empty),
+            mock.patch.object(system, "run", lambda *c, **_: deleted.append(str(c[-1])) or ""),
+        ):
+            system.clear_unfinished("/dev/sda")
+        self.assertEqual(deleted, ["3"])  # ours and empty: not Windows', not ours with a system on it
+        windows = {"label": "gpt", "partitions": [{"node": "/dev/sda1", "type": layout.ESP, "start": 2048, "size": 9}]}
+        self.assertIn('name="OpenThinRDP"', layout.beside(windows, 40 * GIB, True)[-1].script)
+
     def test_an_fstab_without_the_name_of_the_root_is_no_installation(self) -> None:
         with (
             mock.patch.object(system, "run", lambda *_, **__: ""),
@@ -264,6 +280,10 @@ class Questions(unittest.TestCase):
     def test_a_keyboard_is_the_name_of_a_layout(self) -> None:
         given, _ = self.answers(["\u00e9", "it", "Europe/Rome"], ["", ""])
         self.assertEqual(given["keyboard"], "it")
+
+    def test_a_figure_that_is_no_number_is_no_choice(self) -> None:
+        with mock.patch("builtins.input", side_effect=["\u00b2", "1"]), redirect_stdout(io.StringIO()):
+            self.assertEqual(ui.Console(mock.Mock()).choose("?", ["a"], cancel=False), 1)
 
     def test_the_prompt_is_on_the_screen(self) -> None:
         with mock.patch("builtins.input", return_value=" x "), redirect_stdout(io.StringIO()) as screen:

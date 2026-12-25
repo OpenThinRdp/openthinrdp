@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from .. import shell
+from .. import files, shell
 from . import layout
 
 MEDIUM = Path("/run/live/medium")  # the stick the installer started from
@@ -40,7 +40,7 @@ def run(*command: str | Path, stdin: str = "", show: bool = False) -> str:
     with LOG.open("a", encoding="utf-8") as log:
         log.write(f"$ {' '.join(words)}\n{done.stdout or ''}{done.stderr}")
     if done.returncode:
-        raise Failed(f"{Path(words[0]).name}: {(done.stderr.strip().splitlines() or [str(done.returncode)])[-1]}")
+        raise Failed(f"{Path(words[0]).name}: {(files.lines(done.stderr.strip()) or [str(done.returncode)])[-1]}")
     return done.stdout or ""
 
 
@@ -67,9 +67,10 @@ def blank(part: str) -> bool:
 
 
 def clear_unfinished(disk: str) -> None:
-    """Partitions of an installation cut short (power, a failure) go, so that their space is free again."""
+    """Partitions of an installation cut short (power, a failure) go, so that their space is free again: the root with
+    the label of an unfinished one, and on a GPT the one cut before it had a file system (our name, nothing on it)."""
     for part in reversed(table(disk).get("partitions", [])):
-        if _blkid(part["node"], "LABEL") == UNFINISHED:
+        if _blkid(part["node"], "LABEL") == UNFINISHED or (part.get("name") == layout.NAME and blank(part["node"])):
             run("sfdisk", "--delete", disk, str(layout.number(part["node"])))
 
 

@@ -69,7 +69,7 @@ def apply_answers(given: dict[str, str]) -> None:
     keyboard = system.TARGET / "etc/default/keyboard"
     lines = [
         f'XKBLAYOUT="{given["keyboard"]}"' if line.startswith("XKBLAYOUT=") else line
-        for line in (files.read(keyboard) or "").splitlines()
+        for line in files.lines(files.read(keyboard))
     ]
     files.write(keyboard, "".join(f"{line}\n" for line in lines))
     files.write(system.TARGET / "etc/timezone", f"{given['zone']}\n")

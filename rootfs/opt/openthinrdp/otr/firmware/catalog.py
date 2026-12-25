@@ -15,7 +15,7 @@ FOLDER = "/lib/firmware/"
 def files_of(package: str) -> list[str]:
     """Its files, by their names below the firmware folder. From the records alone: at the installation the files are
     not on the disk yet, and only the names tell a folder from a file."""
-    listed = shell.output("dpkg-query", "-L", package).splitlines()
+    listed = files.lines(shell.output("dpkg-query", "-L", package))
     names = [name for _, _, name in (line.partition(FOLDER) for line in listed if line.startswith("/")) if name]
     folders = {str(folder) for name in names for folder in PurePosixPath(name).parents}
     return [name for name in names if name not in folders]
@@ -27,7 +27,7 @@ def bare(name: str) -> str:
 
 
 def _read() -> dict[str, str]:
-    lines = (files.read(CATALOG) or "").splitlines()
+    lines = files.lines(files.read(CATALOG))
     return {name: package for name, _, package in (line.partition("\t") for line in lines)}
 
 

@@ -119,9 +119,15 @@ class Import:
         for pattern in SAME_MACHINE if self.same else ANY_MACHINE:
             for top in sorted(self.kept.glob(pattern)):
                 for found in tree(top):
-                    self.take(found.relative_to(self.kept).as_posix())
+                    self._tried(found.relative_to(self.kept).as_posix())
         if self.copied or self.deleted:
             self.log_summary()
+
+    def _tried(self, name: str) -> None:
+        try:
+            self.take(name)
+        except OSError as why:  # a stick pulled out while it wrote: the other files are still brought
+            events.event(f"installation: {name} of the live stick not brought: {why}")
 
     def take(self, name: str) -> None:
         if any(fnmatch(name, pattern) for pattern in NEVER):

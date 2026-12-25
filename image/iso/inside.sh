@@ -30,7 +30,7 @@ otr_rootfs amd64 $R \
   --customize-hook="cp $B/image/iso/debian.sources \"\$1\"/etc/apt/sources.list.d/"
 
 # outside /home no file may belong to a user account
-BAD=$(find $R -xdev -uid +999 ! -uid 65534 ! -path "$R/home/*" ! -path "$R/var/log/openthinrdp/*" | head -5)
+BAD=$(find $R -xdev -uid +999 ! -uid 65534 ! -path "$R/home/*" ! -path "$R/var/log/openthinrdp/*" | sed -n 1,5p)
 [ -z "$BAD" ] || {
   echo "ERROR: files of the image owned by a user account:"
   echo "$BAD"

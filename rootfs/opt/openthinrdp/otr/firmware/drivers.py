@@ -30,7 +30,7 @@ NOT_FOUND = re.compile(r"Direct firmware load for (\S+) failed|firmware: failed 
 
 def loaded() -> set[str]:
     """The drivers of a running system."""
-    return {line.split()[0] for line in (files.read(MODULES) or "").splitlines()}
+    return {line.split()[0] for line in files.lines(files.read(MODULES))}
 
 
 def of_kernel(kernel: str) -> set[str]:
@@ -52,7 +52,7 @@ def not_found() -> list[str]:
 def declared(drivers: set[str], kernel: str = "") -> list[str]:
     """The files they may ask for, some as patterns (brcm/brcmfmac*-pcie.*.bin)."""
     of = ("-k", kernel) if kernel else ()
-    return shell.output("modinfo", *of, "-F", "firmware", *sorted(drivers)).splitlines() if drivers else []
+    return files.lines(shell.output("modinfo", *of, "-F", "firmware", *sorted(drivers))) if drivers else []
 
 
 def packages(wanted: list[str], drivers: set[str], catalog: dict[str, str]) -> set[str]:

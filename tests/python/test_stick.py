@@ -83,6 +83,12 @@ class Brought(unittest.TestCase):
         keep.Import(self.kept, self.root, MINE).run()
         return {path.relative_to(self.root).as_posix() for path in self.root.rglob("*") if path.is_file()}
 
+    def test_a_file_that_cannot_be_brought_stops_no_other(self) -> None:
+        (self.root / "etc/openthinrdp/site.conf").mkdir(parents=True)  # no file can take its place
+        found = self.bring(MINE)
+        self.assertLessEqual({keep.SETTINGS, "var/lib/bluetooth/AA/info", "etc/ssh/ssh_host_ed25519_key"}, found)
+        self.assertIn("etc/openthinrdp/site.conf of the live stick not brought", self.said[0])
+
     def test_the_same_machine(self) -> None:
         found = self.bring(MINE)
         self.assertEqual(

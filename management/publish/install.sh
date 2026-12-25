@@ -24,11 +24,12 @@ BRIDGE=0.4.4
 # installed, and a step is not an attempt to be counted. So the count is cleared in both cases, and the end is an error
 # even when the step worked, which leaves the version the step wrote in place.
 bridge_step() {
-  local n gave_up BF=/var/lib/openthinrdp/update/bridge-fails
+  local n age gave_up BF=/var/lib/openthinrdp/update/bridge-fails
   # a step that keeps failing is not downloaded again at every check: after 3 failures one try a day
   n=$(cat "$BF" 2>/dev/null)
   [[ $n =~ ^[0-9]{1,4}$ ]] || n=0
-  if [ "$n" -ge 3 ] && [ $(($(date +%s) - $(stat -c %Y "$BF" 2>/dev/null || echo 0))) -lt 86400 ]; then
+  age=$(($(date +%s) - $(stat -c %Y "$BF" 2>/dev/null || echo 0))) # below 0: written while the clock was ahead
+  if [ "$n" -ge 3 ] && [ $age -ge 0 ] && [ $age -lt 86400 ]; then
     rm -f /var/lib/openthinrdp/update/attempts-*
     log "ERROR: $BRIDGE could not be installed $n times, next try a day after the last one"
     exit 1

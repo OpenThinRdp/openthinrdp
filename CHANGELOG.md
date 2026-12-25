@@ -22,7 +22,9 @@ Downloads and signed update packages: [releases](https://github.com/OpenThinRdp/
   without a file system is formatted at the next start, and a first copy cut short is never used; an installation beside
   Windows formats its EFI partition only when it is surely empty, and stops when a new file system cannot be read back.
   A broken log of apt, a full disk during the build of the Wi-Fi driver or a clock that was wrong no longer stop what
-  comes after; four steps of the start have a time limit.
+  comes after; four steps of the start have a time limit. A damaged file on a live stick no longer stops the rest of what an
+  installation takes from it, an installation beside Windows cut at the start frees its partition at the next try, and
+  an old device still steps through 0.4.4 when its clock was wrong.
 - **Scripts of the site** (#295): a script of yours when the device is ready, when a session opens, when it is over
   (`SCRIPT_START`, `SCRIPT_SESSION`, `SCRIPT_END`) or when a job says so. From the management folder only with signed
   configuration; run as the kiosk account unless the script asks for root ([scripts](docs/scripts.md)).
